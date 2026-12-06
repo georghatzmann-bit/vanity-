@@ -1320,10 +1320,12 @@ function Get-VxExeIconPng([string]$Exe) {
         if (-not $ok) {
             $tmp = $png + '.tmp'
             Add-Type -AssemblyName System.Drawing -ErrorAction Stop
-            $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($Exe)
+            # types resolved by name at run time: a [System.Drawing...] literal is bound when the function is
+            # first compiled, which on non-Windows PowerShell 7 already throws (System.Drawing is Windows-only)
+            $ico = ('System.Drawing.Icon' -as [type])::ExtractAssociatedIcon($Exe)
             if ($null -ne $ico) {
                 $bmp = $ico.ToBitmap()
-                try { $bmp.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png); $ok = $true } finally { $bmp.Dispose(); $ico.Dispose() }
+                try { $bmp.Save($tmp, ('System.Drawing.Imaging.ImageFormat' -as [type])::Png); $ok = $true } finally { $bmp.Dispose(); $ico.Dispose() }
             }
         }
         if ($ok -and [IO.File]::Exists($tmp)) {
