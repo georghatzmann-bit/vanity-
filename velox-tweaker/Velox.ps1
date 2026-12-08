@@ -177,7 +177,7 @@ if ($VxIsWindows) {
 # Each core file is read once; the job runspaces get exactly this text later (Get-VxCoreSources),
 # never a fresh read of files the normal user could change while VELOX runs as admin.
 Write-VxHostStatus 'core'
-$VxCoreNames = @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Extras', 'Clean', 'Bios', 'Jobs', 'Server')
+$VxCoreNames = @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Jobs', 'Server')
 $VxCoreText = @{}
 foreach ($n in $VxCoreNames) {
     $f = Join-Path (Join-Path $VxRoot 'core') ($n + '.ps1')
@@ -377,6 +377,10 @@ Write-VxLog 'info' ('VELOX gestartet auf ' + $srv.url + ' (Testmodus: ' + $ctx.S
 
 if (-not $NoBrowser) { Open-VxAppWindow $appUrl }
 
+# ---- Gaming Lab: its own background runspace (live monitor + game-mode watcher, core/LabMon.ps1);
+#      it reverts a running game session when VELOX closes
+try { $null = Start-VxLabService } catch { Write-VxLog 'warn' ('Gaming-Lab-Dienst nicht gestartet: ' + $_.Exception.Message) }
+
 # -HostPid: a small watcher runspace asks the server loop to end (the normal shutdown path, so a
 # running job still finishes) as soon as VELOX.exe is gone. Normally the host's job object ends the
 # backend anyway; this covers a host that could not create one.
@@ -419,6 +423,8 @@ try {
 } finally {
     if ($null -ne $VxHostWatch) { try { $ctx.Life.stop = $true; $VxHostWatch.Stop(); $VxHostWatch.Dispose() } catch { $null = $_ } }
     Write-VxConsole '  VELOX wird beendet ...'
+    # ---- Gaming Lab: end a running game session (power plan, paused apps, notifications back)
+    try { Stop-VxLabService } catch { $null = $_ }
     try { Stop-VxAllJobs 15 } catch { $null = $_ }
     try { $VxListener.Stop(); $VxListener.Close() } catch { $null = $_ }
     try { Save-VxState } catch { $null = $_ }

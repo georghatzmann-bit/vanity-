@@ -135,6 +135,8 @@ function fillDetails(ctx, t, box) {
   box.appendChild(h('div', { class: 'trow-details-inner' },
     t.info && h('p', { class: 'trow-info', text: t.info }),
     t.warning && h('div', { class: 'note note-warn' }, icon('alert', 15), h('span', { text: 'Nachteil: ' + t.warning })),
+    // Presets & KI: "Genauer erklären" - a KI explanation of this tweak for THIS PC (pages/assistant.js)
+    (t.kind || 'toggle') === 'toggle' && h('div', { class: 'trow-explain' }, button({ label: 'Genauer erklären', icon: 'sparkles', size: 'sm', variant: 'ghost', attrs: { 'data-testid': 'explain-' + t.id, title: 'KI erklärt dir diesen Tweak für deinen PC' }, onClick: () => import('./pages/assistant.js').then(m => m.openExplain(ctx, t.id)) })),
     (st === 'custom' || st === 'partial') && h('div', { class: 'note note-info' }, icon('info', 15), h('span', { text: st === 'partial' ? 'Nur ein Teil dieser Werte ist gesetzt – vermutlich von einem anderen Tweaker. Einschalten setzt alle Werte sauber, Detweak setzt sie auf Windows-Standard zurück.' : 'Ein anderes Tool hat hier einen eigenen Wert eingetragen. Einschalten überschreibt ihn, Detweak setzt ihn auf Windows-Standard zurück.' })),
     !ctx.applicable(t) && h('div', { class: 'note note-info' }, icon('lock', 15), h('span', { text: 'Nicht verfügbar: ' + (t.naReason || 'passt nicht zu deinem PC.') })),
     h('div', { class: 'trow-sub', text: 'Was genau geändert wird' }),

@@ -258,7 +258,8 @@ test('bootstrap renders, first-run scan, token removed from URL', async (t) => {
   const stored = await page.evaluate(() => sessionStorage.getItem('velox.token'));
   assert(stored && stored.length >= 32, 'token kept in sessionStorage');
   assert((await page.textContent('#topbar-title')) === 'Übersicht', 'overview title');
-  assert((await page.$$('#nav .nav-item')).length === 11, '11 nav items');
+  // 11 pages of 1.x plus the pages VELOX 2.0 areas add (Gaming Lab, PC-Doktor, ...)
+  assert((await page.$$('#nav .nav-item')).length >= 12, 'nav items');
   assert(/Testmodus/.test(await page.textContent('#mode-chips')), 'Testmodus chip');
   await page.waitForFunction(() => document.querySelectorAll('.sys-card:not(.is-loading)').length === 6, null, { timeout: 30000 });
   const csp = await page.$eval('meta[http-equiv="Content-Security-Policy"]', m => m.content);
@@ -490,7 +491,7 @@ test('splash: M in the intro writes settings.startSound; the next start respects
 
 test('brand: no violet left, signal only where the kit allows it, AA contrast of accent text and badges', async (t) => {
   // the stylesheets themselves
-  for (const f of ['css/app.css', 'css/games.css', 'css/cleanup.css', 'css/bios.css', 'brand/tokens.css', 'brand/tokens-app.css', 'brand/intro.css', 'index.html']) {
+  for (const f of ['css/app.css', 'css/games.css', 'css/cleanup.css', 'css/bios.css', 'css/doctor.css', 'brand/tokens.css', 'brand/tokens-app.css', 'brand/intro.css', 'index.html']) {
     const r = await rawRequest(t.server, 'GET', '/' + f);
     assert(r.status === 200, f + ' served');
     assert(!/7C5CFF|124,\s*92,\s*255|22D3EE|34,\s*211,\s*238/i.test(r.text), f + ' still contains the old violet/cyan');
@@ -581,6 +582,9 @@ test('CSP: no violations anywhere (splash, every page, palette, dialogs, replay)
 
 test('navigation: every page at 1360x880 and 900x600, no horizontal overflow', async (t) => {
   const ids = ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'backups', 'settings'];
+  ids.push('lab');   // ---- Gaming Lab
+  ids.push('doctor');   // ---- PC-Doktor
+  ids.push('tuner');   // ---- KI-Spiel-Tuner
   for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
     const page = await openApp(t, '', { viewport: vp });
     for (const id of ids) {
@@ -730,7 +734,7 @@ test('hover feedback on every kind of control', async (t) => {
   await goPage(page, 'tweaks');
   for (const sel of ['.chip[data-filter="risk:safe"]', '.rail-item[aria-pressed="false"]', '.tw-list .trow', '.tw-list .trow .trow-expand', '.tw-list .trow .switch:not([disabled])']) await check(sel);
   await goPage(page, 'presets');
-  if (await page.$('.preset-card')) await check('.preset-card');
+  if (await page.$('.pk-base')) await check('.pk-base');
   await goPage(page, 'settings');
   for (const sel of ['.switch.start-sound', '[data-testid="intro-replay"]', '.model:not([aria-checked="true"])']) await check(sel);
 });
@@ -752,20 +756,22 @@ test('keyboard: switch with Space, Escape closes dialogs, focus ring', async (t)
 
 test('presets: preview drawer lists real changes, apply, detweak routing', async (t) => {
   const page = await openApp(t, 'presets');
-  const cards = await page.$$('.preset-card');
-  if (!cards.length) { assert(await page.$('.preset-grid .empty'), 'empty state when the catalog has no presets'); console.log('    (no presets in catalog: empty state checked)'); return; }
+  const cards = await page.$$('.pk-base');
+  if (!cards.length) { assert(await page.$('.page .empty'), 'empty state when the catalog has no presets'); console.log('    (no presets in catalog: empty state checked)'); return; }
   let applied = false;
   for (let i = 0; i < cards.length && !applied; i++) {
-    await page.click('.preset-card >> nth=' + i);
+    await page.click('.pk-base >> nth=' + i);
+    if (await page.$eval('[data-testid="pk-review"]', b => b.disabled)) continue; // already everything active on this PC
+    await page.click('[data-testid="pk-review"]');
     await page.waitForSelector('.drawer');
     const btn = await page.$('[data-testid="preset-apply"]');
     if (await btn.isDisabled()) { await page.keyboard.press('Escape'); await page.waitForSelector('.drawer', { state: 'detached' }); continue; }
-    const items = await page.$$('.drawer .pv-will');
+    const items = await page.$$('.drawer [data-testid="pv-will"] .pv-item, .drawer [data-testid="pv-rev"] .pv-item, .drawer [data-testid="pv-actions"] .pv-item');
     assert(items.length > 0, 'preview lists changes');
     await shot(page, 'state-preset-preview');
-    const pid = await page.$eval('.preset-card >> nth=' + i, c => c.dataset.preset);
+    const pid = await page.$eval('.pk-base >> nth=' + i, c => c.dataset.preset);
     // the card promises exactly what the drawer will change
-    const cardN = await page.$eval('.preset-card >> nth=' + i, c => (c.querySelector('.preset-count strong') || {}).textContent);
+    const cardN = await page.$eval('.pk-base >> nth=' + i, c => (c.querySelector('.pk-count strong') || {}).textContent);
     assert(cardN === String(items.length), 'card count ' + cardN + ' = drawer changes ' + items.length);
     await clickLikeAMouse(page, '[data-testid="preset-apply"]');
     await waitJobDone(page);
@@ -773,7 +779,16 @@ test('presets: preview drawer lists real changes, apply, detweak routing', async
   }
   assert(applied, 'applied one preset');
   // routing to detweak with the preset preselected: the hint stays and the scan starts by itself
-  await page.click('.preset-card[data-preset="' + applied + '"]');
+  // (the applied base has nothing left to change now: route with the biggest base that still has changes)
+  const rest = await page.$$eval('.pk-base', els => els.map(e => e.dataset.preset));
+  let routed = null;
+  for (const id of rest.slice().reverse()) {
+    await page.click('.pk-base[data-preset="' + id + '"]');
+    if (!(await page.$eval('[data-testid="pk-review"]', b => b.disabled))) { routed = id; break; }
+  }
+  if (!routed) { console.log('    (everything active: Detweak routing not testable)'); return; }
+  applied = routed;
+  await page.click('[data-testid="pk-review"]');
   await page.waitForSelector('.drawer');
   await page.click('.drawer .cb');
   assert(/Detweak/.test(await page.textContent('[data-testid="preset-apply"]')), 'button switches to Detweak');
@@ -790,10 +805,11 @@ test('presets: preview drawer lists real changes, apply, detweak routing', async
 test('presets: drawer footer is reachable with the mouse at 1360x880 and 900x600', async (t) => {
   for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
     const page = await openApp(t, 'presets', { viewport: vp });
-    if (!(await page.$('.preset-card'))) return;
-    // the preset with the most entries makes the longest drawer
-    const pid = await page.evaluate(() => window.__velox.presets.slice().sort((a, b) => b.ids.length - a.ids.length)[0].id);
-    await page.click('.preset-card[data-preset="' + pid + '"]');
+    if (!(await page.$('.pk-base'))) return;
+    // the base with the most entries makes the longest drawer
+    const pid = await page.evaluate(() => { const bs = Array.from(document.querySelectorAll('.pk-base')).map(c => c.dataset.preset); return window.__velox.presets.filter(p => bs.includes(p.id)).sort((a, b) => b.ids.length - a.ids.length)[0].id; });
+    await page.click('.pk-base[data-preset="' + pid + '"]');
+    await page.click('[data-testid="pk-review"]');
     await page.waitForSelector('.drawer');
     await page.waitForTimeout(400);
     for (const d of await page.$$('.drawer details')) await d.evaluate(e => { e.open = true; });
@@ -991,6 +1007,152 @@ test('KI-Optimierer: Claude Code empfohlen und vorausgewählt, Fortschritt, Fehl
     assert(/claude auth login/.test(await page.textContent(aiCardSel('claude-code'))), 'login steps in the settings');
   }
   await page.evaluate(() => { window.__velox.cache.engine = null; });
+  await aiReset(t);
+});
+
+// ---- Presets & KI (area "Presets & KI"): builder, Frag VELOX, Problem-Doktor, Genauer erklären, Claude-Code-Setup
+test('Presets: Baukasten – Grundpaket + Module, „N Änderungen bei dir“, Streamer-Modus nimmt weg, Vormerken', async (t) => {
+  const page = await openApp(t, 'presets');
+  await page.waitForSelector('[data-testid="pk-bases"] .pk-base');
+  const bases = await page.$$eval('.pk-base', els => els.map(e => e.dataset.base));
+  assert(bases.length >= 3, 'at least 3 base packages: ' + bases);
+  const num = async () => Number(String(await page.textContent('[data-testid="pk-count"]')).replace(/\D/g, ''));
+  // each bigger base keeps everything of the smaller one: counts never shrink along the extends chain
+  const counts = [];
+  for (const b of bases) { await page.click('.pk-base[data-base="' + b + '"]'); await page.waitForTimeout(80); counts.push(await num()); assert((await page.$eval('.pk-base[data-base="' + b + '"]', e => e.getAttribute('aria-checked'))) === 'true', 'radio checked ' + b); }
+  assert(counts.some(c => c > 0), 'at least one base changes something: ' + counts);
+  // pick the first base with changes, switch on every add-on one by one: summary reacts, the card says what it does
+  await page.click('.pk-base[data-base="' + bases[bases.length > 1 ? 1 : 0] + '"]');
+  const before = await num();
+  const addons = await page.$$eval('.pk-addon', els => els.map(e => e.dataset.addon));
+  assert(addons.length >= 3, 'add-on modules exist: ' + addons);
+  assert(addons.includes('streaming'), 'Streamer-Modus is an add-on');
+  for (const a of addons) {
+    await page.click('.pk-addon[data-addon="' + a + '"]');
+    assert((await page.$eval('.pk-addon[data-addon="' + a + '"]', e => e.getAttribute('aria-checked'))) === 'true', 'add-on on ' + a);
+    assert(/\S/.test(await page.textContent('.pk-addon[data-addon="' + a + '"] .pk-effect')), 'add-on says its effect: ' + a);
+  }
+  assert(/\+|−|lässt/.test(await page.textContent('.pk-addons')), 'effects shown');
+  assert(await page.$('[data-testid="pk-lost"]') || await page.$('[data-testid="pk-kept"]'), 'streamer add-on: „Fällt weg / Bleibt“ is listed');
+  await shot(page, 'state-presets-builder');
+  // the drawer lists exactly the number the summary promises
+  const n = await num();
+  if (n > 0) {
+    await page.click('[data-testid="pk-review"]');
+    await page.waitForSelector('.drawer');
+    const items = await page.$$('.drawer [data-testid="pv-will"] .pv-item, .drawer [data-testid="pv-rev"] .pv-item, .drawer [data-testid="pv-actions"] .pv-item');
+    assert(items.length === n, 'drawer lists ' + items.length + ' = summary ' + n);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.drawer', { state: 'detached' });
+    // "Nur vormerken" stages without applying
+    await page.click('[data-testid="pk-stage"]');
+    await page.waitForSelector('#pending.show');
+  }
+  for (const a of addons) await page.click('.pk-addon[data-addon="' + a + '"]');
+  assert(await num() === before, 'turning every add-on off again restores the count (' + before + ')');
+  // keyboard: arrows move between the bases
+  await page.focus('.pk-base[aria-checked="true"]');
+  await page.keyboard.press('ArrowRight');
+  assert(await page.$('.pk-base[aria-checked="true"]'), 'arrow key keeps one base selected');
+  for (const vp of [{ width: 900, height: 600 }, { width: 1360, height: 880 }]) {
+    await page.setViewportSize(vp); await page.waitForTimeout(250);
+    const o = await overflow(page);
+    // (o.main is the shared shell problem the Themes step owns - it also shows on Sicherungen)
+    assert(o.doc <= 0 && !o.offenders.length, 'no overflow on the presets page at ' + vp.width + ': ' + JSON.stringify(o));
+  }
+});
+
+test('Frag VELOX: Antwort mit Aktionskarten (Tweaks vormerken, Seiten öffnen, KI-Spiel-Tuner), Problem-Doktor', async (t) => {
+  await aiReset(t);
+  const page = await openApp(t, 'assistant');
+  await page.waitForSelector('[data-testid="ki-input"]');
+  await page.waitForSelector('.ki-prov[data-provider="offline"]');
+  await page.click('.ki-prov[data-provider="offline"]');
+  assert(/Hardware|Tweak/.test(await page.textContent('[data-testid="ki-sees"]')), 'says what is sent');
+  await page.fill('[data-testid="ki-input"]', 'Warum ruckelt FiveM bei mir?');
+  await page.click('[data-testid="ki-send"]');
+  await page.waitForSelector('[data-testid="ki-answer"]', { timeout: 60000 });
+  assert(/\S{3}/.test(await page.textContent('[data-testid="ki-answer"]')), 'answer text');
+  await page.waitForSelector('[data-testid="ki-actions"] .ki-act', { timeout: 10000 });
+  const acts = await page.$$('[data-testid="ki-actions"] .ki-act');
+  assert(acts.length >= 1, 'action cards under the answer');
+  // the KI-Spiel-Tuner card exists; it is only enabled once that page ships
+  const tunerCard = await page.$('[data-testid="ki-open-tuner"]');
+  assert(tunerCard, 'KI-Spiel-Tuner action for a FiveM question');
+  const tunerThere = await page.evaluate(() => !!document.querySelector('#nav .nav-item[data-page="tuner"]'));
+  assert((await tunerCard.isDisabled()) === !tunerThere, 'tuner button disabled only while the page does not exist');
+  // stage the proposed tweaks with one click
+  const stage = await page.$('[data-testid="ki-stage"]');
+  if (stage && !(await stage.isDisabled())) {
+    await stage.click();
+    await page.waitForSelector('#pending.show');
+  }
+  await shot(page, 'state-assistant-chat');
+  // follow-up: the thread keeps both turns
+  await page.fill('[data-testid="ki-input"]', 'Lohnt sich XMP bei mir?');
+  await page.click('[data-testid="ki-send"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="ki-answer"]').length >= 2, null, { timeout: 60000 });
+  // open a page from an action card
+  const open = await page.$('[data-testid="ki-open-bios"]:not([disabled])') || await page.$('[data-testid="ki-open-lab"]:not([disabled])') || await page.$('[data-testid="ki-open-doctor"]:not([disabled])');
+  if (open) { await open.click(); await page.waitForSelector('.page:not([data-page="assistant"])'); await goPage(page, 'assistant'); }
+  // Problem-Doktor
+  await page.click('.ki-mode .seg-btn[data-value="doctor"]');
+  await page.waitForSelector('[data-testid="doc-input"]');
+  await page.fill('[data-testid="doc-input"]', 'FiveM ruckelt alle paar Sekunden, besonders in der Stadt.');
+  await page.click('[data-testid="doc-start"]');
+  await page.waitForSelector('[data-testid="doc-result"]', { timeout: 60000 });
+  assert((await page.$$('[data-testid="doc-steps"] .ki-step')).length >= 1 || (await page.$$('[data-testid="doc-causes"] .ki-cause')).length >= 1, 'diagnosis lists causes or steps');
+  await shot(page, 'state-assistant-doctor');
+  const o = await overflow(page);
+  assert(o.doc <= 0 && !o.offenders.length, 'no overflow: ' + JSON.stringify(o));
+  await page.setViewportSize({ width: 900, height: 600 }); await page.waitForTimeout(250);
+  const o2 = await overflow(page);
+  assert(o2.doc <= 0 && !o2.offenders.length, 'no overflow at 900x600: ' + JSON.stringify(o2));
+});
+
+test('Genauer erklären: KI-Erklärung für einen Tweak mit Urteil und Aktion', async (t) => {
+  await aiReset(t);
+  const page = await openApp(t, 'tweaks');
+  const id = await firstRow(page, { status: 'default', risk: 'safe' });
+  await page.click(rowSel(id) + ' .trow-expand').catch(() => {});
+  const btn = '[data-testid="explain-' + id + '"]';
+  await page.waitForSelector(btn, { state: 'attached' });
+  await page.$eval(btn, b => b.scrollIntoView({ block: 'center' }));
+  await page.click(btn);
+  await page.waitForSelector('[data-testid="explain-body"]', { timeout: 15000 });
+  const offline = await page.$('.drawer .ki-prov[data-provider="offline"]');
+  if (offline) {
+    // the drawer started the default provider already: let that job end before switching (one job at a time)
+    await page.waitForFunction(() => window.__velox && !window.__velox.busy, null, { timeout: 60000 });
+    await offline.click();
+  }
+  await page.waitForFunction(() => { const b = document.querySelector('[data-testid="explain-body"]'); return b && b.textContent.trim().length > 40; }, null, { timeout: 60000 });
+  assert(await page.$('[data-testid="explain-verdict"]') || /Bei dir|PC/.test(await page.textContent('[data-testid="explain-body"]')), 'verdict for this PC: ' + (await page.textContent('[data-testid="explain-body"]')).slice(0, 300));
+  await shot(page, 'state-explain-drawer');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.drawer', { state: 'detached' });
+});
+
+test('Claude Code: „für mich installieren“, Fortschritt, „Jetzt anmelden“, „Fertig, prüfen“', async (t) => {
+  if (MODE !== 'mock') return;
+  await aiReset(t);
+  await aiMock(t, { claudeCode: 'missing' });
+  const page = await openApp(t, 'settings');
+  await page.waitForSelector('[data-testid="cc-install"]', { timeout: 30000 });
+  assert(await page.$('[data-testid="cc-install-info"]'), 'what gets installed from where');
+  await page.$eval('[data-testid="cc-install-info"] summary', s => s.click());
+  assert(/claude\.ai|Anthropic/.test(await page.textContent('[data-testid="cc-install-info"]')), 'official source named');
+  assert(await page.$('a[href*="console.groq.com/keys"]'), 'Groq-Key holen link next to the Groq field');
+  await page.click('[data-testid="cc-install"]');
+  await waitJobDone(page, 60000).catch(() => {});
+  await page.waitForSelector('[data-testid="cc-login"]', { timeout: 60000 });
+  await shot(page, 'state-cc-installed');
+  await page.click('[data-testid="cc-login"]');
+  await page.waitForSelector('[data-testid="cc-login-steps"]', { timeout: 15000 });
+  assert((await page.$$('[data-testid="cc-login-steps"] li')).length >= 2, 'German step list');
+  await page.waitForTimeout(3500);
+  await page.click('[data-testid="cc-login-check"]').catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('[data-testid="cc-login-steps"]') && !document.querySelector('[data-testid="cc-install"]'), null, { timeout: 30000 });
   await aiReset(t);
 });
 
@@ -1380,7 +1542,7 @@ test('settings: a failed save shows what is really saved', async (t) => {
   assert(await page.$('#toasts .toast-error.is-sticky'), 'error toast stays until closed');
   await page.click('.seg-btn[data-value="reduced"]');
   await page.waitForTimeout(400);
-  assert(await page.$eval('.seg-btn[data-value="full"]', b => b.getAttribute('aria-checked') === 'true'), 'motion control reverted');
+  assert(await page.$eval('.seg-btn[data-value="max"]', b => b.getAttribute('aria-checked') === 'true'), 'motion control reverted');
   await page.unroute('**/api/settings');
 });
 
@@ -1657,9 +1819,10 @@ test('Wiederherstellungspunkt: "Überspringen" beendet nur diesen Schritt', asyn
   assert(/übersprungen/i.test(await toastText(page)), 'toast says skipped: ' + await toastText(page));
 }, { mockOnly: true });
 
-test('Einstellungen: Start-Sound and motion persist; one signal colour, no accent picker', async (t) => {
+test('Einstellungen: Start-Sound and motion persist; colour themes instead of the old accent picker', async (t) => {
   const page = await openApp(t, 'settings');
-  assert(!(await page.$('.swatch')), 'no accent swatches: the brand has one signal colour');
+  assert(!(await page.$('.swatch')), 'the 1.x accent swatches are gone: colours come as complete themes');
+  assert((await page.$$('[data-testid="theme-grid"] .theme-tile')).length === 8, 'seven themes + Eigene Farbe');
   const desc = await page.$eval('.switch.start-sound', b => b.closest('.opt-row').querySelector('.opt-desc').textContent);
   assert(desc.length > 20, 'Start-Sound has one grey explanation line');
   assert((await page.$eval('.switch.start-sound', b => b.getAttribute('aria-checked'))) === 'true', 'Start-Sound on by default');
@@ -1674,9 +1837,19 @@ test('Einstellungen: Start-Sound and motion persist; one signal colour, no accen
   await page.waitForFunction(() => window.__velox.settings.startSound === true);
   await page.click('.seg-btn[data-value="reduced"]');
   await page.waitForFunction(() => document.documentElement.dataset.motion === 'reduced');
-  await page.click('.seg-btn[data-value="full"]');
-  await page.waitForFunction(() => document.documentElement.dataset.motion === 'full');
+  await page.click('.seg-btn[data-value="max"]');
+  await page.waitForFunction(() => document.documentElement.dataset.motion === 'full' && document.documentElement.dataset.fx === 'max');
+  await page.click('.seg-btn[data-value="normal"]');
+  await page.waitForFunction(() => document.documentElement.dataset.motion === 'full' && document.documentElement.dataset.fx === 'normal');
+  await page.click('.seg-btn[data-value="off"]');
+  await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');
+  await page.waitForTimeout(500);
+  const running = await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#splash'))).map(a => (a.effect && a.effect.target && a.effect.target.className) + ':' + (a.animationName || a.transitionProperty)));
+  assert(running.length === 0, 'Aus: no running animations: ' + running.slice(0, 5).join(', '));
+  await page.click('.seg-btn[data-value="max"]');
+  await page.waitForFunction(() => document.documentElement.dataset.fx === 'max' && document.documentElement.dataset.motion === 'full');
   await page.waitForTimeout(300);
+  await api(t.server, 'POST', '/api/settings', { motion: 'auto' });
 });
 
 test('Einstellungen: Wiederherstellungspunkte – drei Stufen mit Erklärung, gespeichert', async (t) => {
@@ -1968,6 +2141,323 @@ test('Übersicht: Mainboard, BIOS-Version und RAM-Profil, Klick öffnet den BIOS
   assert((await page.textContent('#topbar-title')) === 'BIOS', 'navigated');
 });
 
+// ------------------------------------------------------------------ Gaming Lab (ui/js/pages/lab.js)
+async function labTab(page, id) {
+  await page.click('.lab-tab[data-tab="' + id + '"]');
+  await page.waitForSelector('.lab-tab[data-tab="' + id + '"][aria-selected="true"]');
+  await page.waitForTimeout(400);
+}
+async function labJob(page, sel) {
+  await page.click(sel);
+  await page.waitForTimeout(150);
+  await idle(page, 90000);
+}
+const canvasInk = (page, sel) => page.$eval(sel, (c) => { const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 0) n++; return n; });
+
+test('Gaming Lab: PresentMon laden, FPS-Messung mit Kennzahlen und Frame-Zeit-Diagramm, Vorher/Nachher, KI-Tuner-Abzeichen', async (t) => {
+  const page = await openApp(t, 'lab');
+  await page.waitForSelector('.page-lab .lab-tool');
+  assert((await page.$$('.lab-tab')).length === 5, 'five tabs');
+  assert(/MIT-Lizenz/.test(await page.textContent('.lab-tool')), 'license credited');
+  if (await page.$('[data-testid="lab-tool-install"]')) await labJob(page, '[data-testid="lab-tool-install"]');
+  await page.waitForFunction(() => /PresentMon 2\.6\.1/.test(document.querySelector('.lab-tool').textContent) && !document.querySelector('[data-testid="lab-tool-install"]'));
+  await page.fill('.lab-bench-setup input.mono', 'GTA5.exe');
+  await page.click('.lab-bench-setup .seg-btn[data-value="0"]');
+  await page.click('.lab-bench-setup .seg-btn[data-value="30"]');
+  for (const label of ['Vorher', 'Nachher']) {
+    await page.fill('.lab-bench-setup input[maxlength="40"]', label);
+    await labJob(page, '[data-testid="lab-bench-start"]');
+    await page.waitForFunction((l) => { const e = document.querySelector('.lab-result-title'); return !!e && e.textContent.startsWith(l); }, label, { timeout: 15000 });
+  }
+  await page.waitForFunction(() => !document.querySelector('[data-testid="lab-avg"] .lab-stat-value')._cu, null, { timeout: 5000 });
+  const avg = Number((await page.$eval('[data-testid="lab-avg"] .lab-stat-value', e => e.textContent)).replace(/\./g, '').replace(',', '.'));
+  assert(avg > 100 && avg < 200, 'Ø FPS shown: ' + avg);
+  assert((await page.$$('.lab-pct-cell')).length === 6, 'percentiles');
+  assert((await canvasInk(page, '.lab-result .lab-chart')) > 200, 'frame-time chart drawn');
+  await page.hover('.lab-result .lab-chart', { position: { x: 300, y: 80 } });
+  await page.waitForSelector('.lab-result .lab-chart-tip:not([hidden])');
+  assert(/ms/.test(await page.textContent('.lab-result .lab-chart-tip')), 'hover readout');
+  assert((await page.$$('.lab-run')).length >= 2, 'run list');
+  await page.waitForSelector('[data-testid="lab-verdict"]', { timeout: 15000 });
+  assert(/Messschwankung/.test(await page.textContent('[data-testid="lab-verdict"]')), 'honest verdict: ' + await page.textContent('[data-testid="lab-verdict"]'));
+  assert((await page.$$('.lab-cmp-row')).length >= 4, 'compare table');
+  await page.evaluate(() => document.querySelector('.lab-compare-card').scrollIntoView());
+  await shot(page, 'state-lab-compare');
+  // the KI-Spiel-Tuner starts runs with a tag/source: they carry a badge
+  const j = await api(t.server, 'POST', '/api/jobs', { type: 'lab-bench', params: { exe: 'GTA5.exe', seconds: 10, delay: 0, label: 'Runde 1', tag: 'tuner:gta5:round1:before', source: 'tuner' } });
+  assert(j.status === 200, 'tuner run started');
+  for (let i = 0; i < 120; i++) { const s = await api(t.server, 'GET', '/api/jobs/' + j.json.jobId); if (s.json.status !== 'running') break; await sleep(250); }
+  await labTab(page, 'live'); await labTab(page, 'bench');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.lab-run')).some(r => /KI-Tuner/.test(r.textContent)), null, { timeout: 15000 });
+  await page.evaluate(() => document.getElementById('main').scrollTo(0, 0));
+  await shot(page, 'lab-bench-1360');
+});
+
+test('Gaming Lab: Live-Monitor jede Sekunde, Netz-Check (Ping, Bufferbloat, DNS + schnellsten DNS setzen), Latenz + Maus-Hz', async (t) => {
+  const page = await openApp(t, 'lab/live');
+  await page.waitForSelector('.lab-tab[data-tab="live"][aria-selected="true"]');
+  await page.waitForFunction(() => /%/.test((document.querySelector('[data-tile="cpu"] .lab-live-value') || {}).textContent || ''), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="lab-procs"] .lab-proc').length >= 3, null, { timeout: 10000 });
+  assert((await page.$$('.lab-core')).length >= 8, 'per-core bars');
+  await page.waitForTimeout(2500);
+  assert((await canvasInk(page, '[data-tile="cpu"] .lab-spark')) > 10, 'sparkline drawn');
+  await shot(page, 'lab-live-1360');
+  await labTab(page, 'net');
+  await page.fill('[data-testid="lab-net-server"]', '123.45.67.89:30120');
+  await labJob(page, '[data-testid="lab-ping-start"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="lab-ping"] .lab-net-row:not(.is-head)').length >= 3, null, { timeout: 15000 });
+  assert(/Spieler/.test(await page.textContent('[data-testid="lab-ping"]')), 'FiveM server name + players');
+  await page.click('[data-testid="lab-bb-start"]');
+  await page.click('.layer [data-action="confirm"]');
+  await page.waitForTimeout(200); await idle(page, 90000);
+  await page.waitForSelector('[data-testid="lab-grade"]');
+  await labJob(page, '[data-testid="lab-dns-start"]');
+  await page.waitForSelector('.lab-dns-row.is-fastest');
+  await page.click('[data-testid="lab-dns-set"]');
+  await page.click('.layer [data-action="confirm"]');
+  await page.waitForTimeout(200); await idle(page, 90000);
+  await page.waitForFunction(() => window.__velox.state.statuses['network.dns-cloudflare'] === 'applied', null, { timeout: 15000 });
+  await page.waitForSelector('.lab-dns-applied');
+  await shot(page, 'lab-net-1360');
+  await labTab(page, 'latency');
+  await labJob(page, '[data-testid="lab-lat-start"]');
+  await page.waitForSelector('.lab-dpc-bar');
+  const box = await page.$eval('[data-testid="lab-mouse-pad"]', e => { e.scrollIntoView(); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  for (let i = 0; i < 160; i++) { const a = i / 8; await page.mouse.move(box.x + Math.cos(a) * 60, box.y + Math.sin(a) * 50); }
+  await page.waitForFunction(() => /Hz/.test(document.querySelector('[data-testid="lab-hz"]').textContent), null, { timeout: 5000 });
+  await shot(page, 'lab-latency-1360');
+});
+
+test('Gaming Lab: Spielmodus – Regel anlegen, Spielstart (Testmodus) erkannt, Aktionen + Chip in der Kopfzeile, Jetzt beenden', async (t) => {
+  const page = await openApp(t, 'lab/mode');
+  await page.waitForSelector('[data-testid="lab-gm-status"] .lab-gm-head');
+  await page.waitForFunction(() => document.querySelectorAll('.lab-add-rule select option').length > 1, null, { timeout: 60000 });
+  await page.selectOption('.lab-add-rule select', { index: 1 });
+  await page.click('[data-testid="lab-rule-add"]');
+  await page.waitForSelector('.lab-rule');
+  await page.waitForFunction(() => /Gespeichert/.test(document.querySelector('.lab-saved').textContent), null, { timeout: 5000 });
+  const exe = await page.$eval('.lab-rule', e => e.dataset.exe);
+  await page.click('[data-testid="lab-sim-' + exe.toLowerCase() + '"]');
+  await page.waitForSelector('.lab-gm-head.is-active', { timeout: 20000 });
+  assert((await page.$$('.lab-action')).length >= 3, 'actions listed');
+  await page.waitForSelector('#lab-chip:not([hidden])', { timeout: 10000 });
+  await page.evaluate(() => document.getElementById('main').scrollTo(0, 0));
+  await shot(page, 'state-lab-gamemode');
+  await page.click('[data-testid="lab-gm-stop"]');
+  await page.waitForSelector('.lab-gm-head:not(.is-active)', { timeout: 20000 });
+  assert(/Von dir beendet/.test(await page.textContent('.lab-last')), 'ended by the user');
+  await page.waitForFunction(() => document.getElementById('lab-chip').hidden, null, { timeout: 10000 });
+  await shot(page, 'lab-mode-1360');
+});
+
+// ------------------------------------------------------------------ PC-Doktor (core/Doctor.ps1, ui/js/pages/doctor.js)
+test('PC-Doktor: Befund, Top 3, Bereiche, Datenträger, Speicher-Analyse, Bericht teilen, Update-Check', async (t) => {
+  const page = await openApp(t, 'doctor');
+  await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+  assert(/PC-Doktor/.test(await page.textContent('#topbar-title')), 'title');
+  assert(/Der PC-Doktor liest nur/.test(await page.textContent('.page-doctor')), 'says read-only');
+  const top = await page.$$('[data-testid="doctor-top"] .dr-top-item');
+  assert(top.length === 3, 'top 3: ' + top.length);
+  assert(/Ausfall erwartet/.test(await top[0].textContent()), 'failing SSD first');
+  assert((await page.$$('[data-testid="doctor-rail"] .dr-tab')).length >= 8, 'tabs for every area');
+  await shot(page, 'state-doctor-overview');
+  // disks
+  await page.click('.dr-tab[data-area="disks"]');
+  await page.waitForSelector('[data-finding="disk-failing"]');
+  assert(await page.$('[data-finding="trim-off"]'), 'TRIM finding');
+  await shot(page, 'state-doctor-disks');
+  // crashes: BSOD explained
+  await page.click('.dr-tab[data-area="crashes"]');
+  await page.waitForSelector('[data-finding="crash-bsod"]');
+  assert(/RAM|Übertakt|XMP|Treiber/i.test(await page.textContent('.dr-panel')), 'stop code causes in plain German');
+  // space analysis
+  await page.click('.dr-tab[data-area="space"]');
+  await page.click('[data-testid="doctor-space-run"]');
+  await page.waitForSelector('[data-testid="doctor-treemap"] .dr-tm-box', { timeout: 60000 });
+  assert((await page.$$('[data-testid="doctor-space-list"] > *')).length >= 3, 'space list');
+  await shot(page, 'state-doctor-space');
+  // update check
+  await page.click('.dr-tab[data-area="velox"]');
+  await page.waitForSelector('[data-testid="doctor-velox"]');
+  await page.click('[data-testid="doctor-velox-recheck"]');
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="doctor-velox"]') && !document.querySelector('[data-testid="doctor-progress"]:not([hidden])'), null, { timeout: 30000 });
+  // report export
+  await page.click('[data-testid="doctor-export"]');
+  await page.waitForFunction(() => /Bericht gespeichert/.test(document.getElementById('toasts').textContent), null, { timeout: 30000 });
+  assert(/VELOX-PC-Bericht-\d{4}-\d{2}-\d{2}\.html/.test(await toastText(page)), 'file name in toast: ' + await toastText(page));
+  assert(await page.$eval('.dr-tab[aria-selected="true"]', e => e.getAttribute('tabindex') === '0'), 'roving tabindex');
+});
+
+// ------------------------------------------------------------------ KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1, ui/js/pages/tuner.js)
+async function tunerConfirm(page) { await page.waitForSelector('.layer .dialog [data-action="confirm"]'); await page.click('.layer .dialog [data-action="confirm"]'); }
+async function tunerMock(t, body) { if (MODE === 'mock') await api(t.server, 'POST', '/__mock/tuner', body); }
+async function tunerAnalyze(page, key, goal) {
+  await page.waitForSelector('[data-testid="tuner-game-' + key + '"]', { timeout: 60000 });
+  await page.click('[data-testid="tuner-game-' + key + '"]');
+  await page.click('[data-testid="tuner-goal-' + goal + '"]');
+  await page.click('[data-testid="tuner-start"]');
+  await page.waitForSelector('[data-testid="tuner-research"]', { timeout: 60000 });
+}
+async function tunerResearch(page) {
+  await page.click('[data-testid="tuner-research"]');
+  await page.waitForSelector('[data-testid="tuner-live"]', { timeout: 10000 });
+  await page.waitForSelector('[data-testid="tuner-plan"]', { timeout: 90000 });
+}
+
+test('KI-Spiel-Tuner: ganzer Ablauf - Spiel, Analyse, Recherche mit Live-Protokoll und Quellen, Plan, VORHER, Anwenden, NACHHER, Ergebnis, Alles zurück', async (t) => {
+  await tunerMock(t, { running: false, lowDrop: false, noEffect: false, aiFail: '' });
+  const page = await openApp(t, 'tuner');
+  assert(/KI-Spiel-Tuner/.test(await page.textContent('#topbar-title')), 'title');
+  await page.waitForSelector('[data-testid="tuner-game-gta5"]', { timeout: 60000 });
+  assert((await page.$$('.tn-game')).length >= 5, 'games listed');
+  assert(/keine Namen, keine Pfade/.test(await page.textContent('.tn-hero')), 'privacy sentence');
+  assert(/Einstellungsdatei, die das Spiel selbst schreibt/.test(await page.textContent('.tn-hero')), 'anti-cheat safety sentence');
+  await shot(page, 'state-tuner-pick');
+  await tunerAnalyze(page, 'gta5', 'fps');
+  assert(/Das hat VELOX gefunden/.test(await page.textContent('.page-tuner')), 'analysis shown');
+  assert((await page.$$('.tn-value')).length >= 10, 'current values read from the settings file');
+  assert(/Schattenqualität[\s\S]*Sehr hoch/.test(await page.textContent('.tn-values')), 'a real value in plain German');
+  await shot(page, 'state-tuner-analyze');
+  // research with the live log
+  await page.click('.tn-provider .seg-btn[data-value="claude-code"]');
+  await page.click('[data-testid="tuner-research"]');
+  await page.waitForSelector('[data-testid="tuner-live"]', { timeout: 10000 });
+  assert(await page.$('[data-testid="tuner-cancel"]'), 'cancel button while the KI works');
+  await page.waitForTimeout(700);
+  await shot(page, 'state-tuner-research');
+  await page.waitForSelector('[data-testid="tuner-plan"]', { timeout: 90000 });
+  assert(/Suche:/.test(await page.$eval('[data-testid="tuner-log"]', e => e.textContent)), 'the research log with the real searches is kept');
+  const nCh = (await page.$$('[data-testid="tuner-change"]')).length;
+  assert(nCh >= 4, 'plan changes: ' + nCh);
+  assert(await page.$('[data-testid="tuner-change"] .tn-sources a[href^="https://"]'), 'sources are links');
+  assert((await page.$eval('[data-testid="tuner-change"] .tn-sources a', a => a.rel)).includes('noopener'), 'noopener on links');
+  assert(await page.$('[data-testid="tuner-rejected"]'), 'rejected proposals disclosed');
+  assert(await page.$('[data-testid="tuner-manual"]'), 'manual checklist');
+  assert(await page.$('[data-testid="tuner-sources"]'), 'sources list');
+  assert(/Wirkung/.test(await page.textContent('[data-testid="tuner-change"]')) && /Preis/.test(await page.textContent('[data-testid="tuner-change"]')), 'effect + trade-off per change');
+  await shot(page, 'state-tuner-plan');
+  // VORHER
+  await page.click('[data-testid="tuner-bench-before"]');
+  await page.waitForFunction(() => /VORHER gemessen/.test(document.querySelector('.page-tuner').textContent), null, { timeout: 90000 });
+  // deselect one change: the button counts
+  const all = nCh;
+  await page.click('[data-testid="tuner-change"] .cb');
+  assert(new RegExp((all - 1) + ' Änderungen anwenden').test(await page.textContent('[data-testid="tuner-apply"]')), 'apply count follows the checkboxes: ' + await page.textContent('[data-testid="tuner-apply"]'));
+  await page.click('[data-testid="tuner-apply"]');
+  await tunerConfirm(page);
+  await page.waitForSelector('[data-testid="tuner-measure"]', { timeout: 90000 });
+  await shot(page, 'state-tuner-measure');
+  await page.click('[data-testid="tuner-bench-after"]');
+  await page.waitForSelector('[data-testid="tuner-result"]', { timeout: 90000 });
+  assert(await page.$eval('[data-testid="tuner-result"]', e => e.dataset.verdict === 'better'), 'verdict better');
+  await page.waitForSelector('.tn-chart-canvas');
+  assert(await page.$eval('.tn-chart-canvas', c => c.width > 100 && c.height > 100), 'chart canvas sized');
+  assert(await page.$('[data-testid="tuner-decision"]'), 'decision card');
+  assert(/Messschwankung|echt/.test(await page.textContent('.tn-table')), 'noise-aware table');
+  await page.waitForTimeout(900);
+  await shot(page, 'state-tuner-result');
+  // theme change redraws the chart without errors
+  await page.evaluate(() => window.dispatchEvent(new Event('vx-themechange')));
+  // Alles zurück
+  await page.click('[data-testid="tuner-revert-all"]');
+  await tunerConfirm(page);
+  await page.waitForSelector('[data-testid="tuner-plan"]', { timeout: 90000 });
+  assert((await page.$$('.tn-change.is-applied')).length === 0, 'nothing active after Alles zurück');
+  assert(/zurück/i.test(await toastText(page)), 'toast');
+  // the profile + the dashboard tile
+  await page.click('[data-testid="tuner-other"]');
+  await page.waitForSelector('[data-testid="tuner-profile"]', { timeout: 30000 });
+  assert(/Mein GTA V-Profil/.test(await page.textContent('[data-testid="tuner-profile"]')), 'profile named after the game');
+  await goPage(page, 'overview');
+  await page.waitForFunction(() => /Zuletzt getunt: GTA V/.test((document.querySelector('[data-testid="tile-tuner"]') || {}).textContent || ''), null, { timeout: 15000 });
+}, { });
+
+test('KI-Spiel-Tuner: Abbrechen mitten in der Recherche, Wissensbasis offline, Checkliste für Spiele ohne Einstellungsdatei, Esport nur bei Shootern', async (t) => {
+  await tunerMock(t, { running: false, lowDrop: false, noEffect: false, aiFail: '' });
+  const page = await openApp(t, 'tuner');
+  await page.waitForSelector('[data-testid="tuner-game-cs2"]', { timeout: 60000 });
+  await page.click('[data-testid="tuner-game-gta5"]');
+  assert(await page.$eval('[data-testid="tuner-goal-esport"]', b => b.disabled), 'Esport disabled for GTA V');
+  await page.click('[data-testid="tuner-game-cs2"]');
+  assert(!(await page.$eval('[data-testid="tuner-goal-esport"]', b => b.disabled)), 'Esport enabled for CS2');
+  await tunerAnalyze(page, 'gta5', 'balanced');
+  await page.click('.tn-provider .seg-btn[data-value="claude-code"]');
+  await page.click('[data-testid="tuner-research"]');
+  await page.waitForSelector('[data-testid="tuner-cancel"]', { timeout: 10000 });
+  await page.click('[data-testid="tuner-cancel"]');
+  await page.waitForSelector('[data-testid="tuner-research"]', { timeout: 60000 });
+  assert(!(await page.$('[data-testid="tuner-plan"]')), 'no plan after cancel');
+  // the offline knowledge base
+  await page.click('.tn-provider .seg-btn[data-value="offline"]');
+  await tunerResearch(page);
+  assert(/Wissensbasis/.test(await page.textContent('.tn-plan-meta')), 'says it is the knowledge base');
+  // a game that has no settings file VELOX may edit
+  await page.click('[data-testid="tuner-other"]');
+  await tunerAnalyze(page, 'valorant', 'fps');
+  await page.click('.tn-provider .seg-btn[data-value="offline"]');
+  await tunerResearch(page);
+  assert(!/Grafik/.test((await page.$$eval('.tn-group', els => els.map(e => e.textContent))).join(' ')), 'no game-file group for a guide-only game');
+  assert(await page.$('[data-testid="tuner-manual"]'), 'checklist instead');
+  await shot(page, 'state-tuner-guide');
+});
+
+test('KI-Spiel-Tuner: Runde 2 nach schlechteren Lows, Spiel läuft noch, KI-Rückfall auf die Wissensbasis', async (t) => {
+  await tunerMock(t, { running: false, lowDrop: true, noEffect: false, aiFail: 'Claude Code ist nicht angemeldet.' });
+  const page = await openApp(t, 'tuner');
+  await tunerAnalyze(page, 'fivem', 'balanced');
+  await page.click('.tn-provider .seg-btn[data-value="claude-code"]');
+  await tunerResearch(page);
+  assert(/Rückfall|ging nicht/.test(await page.textContent('.tn-plan-head')), 'fallback explained');
+  assert(/Wissensbasis/.test(await page.textContent('.tn-plan-meta')), 'knowledge base badge');
+  await page.click('[data-testid="tuner-bench-before"]');
+  await page.waitForFunction(() => /VORHER gemessen/.test(document.querySelector('.page-tuner').textContent), null, { timeout: 90000 });
+  // the game runs: friendly refusal
+  await tunerMock(t, { running: true });
+  await page.click('[data-testid="tuner-apply"]');
+  await tunerConfirm(page);
+  await page.waitForFunction(() => /Schließ das Spiel zuerst|Das Spiel läuft noch/.test(document.getElementById('toasts').textContent), null, { timeout: 30000 });
+  await tunerMock(t, { running: false });
+  await page.click('[data-testid="tuner-apply"]');
+  await tunerConfirm(page);
+  await page.waitForSelector('[data-testid="tuner-measure"]', { timeout: 90000 });
+  await page.click('[data-testid="tuner-bench-after"]');
+  await page.waitForSelector('[data-testid="tuner-decision"]', { timeout: 90000 });
+  assert(await page.$eval('[data-testid="tuner-decision"]', e => e.dataset.action === 'revert-some'), 'AI-less decision: take back the most suspect change');
+  await shot(page, 'state-tuner-decision');
+  await page.click('[data-testid="tuner-decision-apply"]');
+  await tunerConfirm(page);
+  await page.waitForSelector('[data-testid="tuner-measure"]', { timeout: 90000 });
+  await page.click('[data-testid="tuner-bench-after"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="tuner-round"]').length >= 2, null, { timeout: 90000 });
+  assert((await page.$$('[data-testid="tuner-round"]')).length === 2, 'two rounds in the history');
+  await shot(page, 'state-tuner-round2');
+}, { mockOnly: true });
+
+test('KI-Spiel-Tuner: "Mit KI tunen" auf der Spiele-Seite und die Karte im Assistenten öffnen den Tuner mit dem Spiel', async (t) => {
+  const page = await openApp(t, 'games');
+  await page.waitForSelector('.game-card [data-testid="game-tune"]', { timeout: 60000 });
+  const names = await page.$$eval('.game-card .game-name', els => els.map(e => e.textContent));
+  const idx = names.findIndex(n => /FiveM/i.test(n));
+  assert(idx >= 0, 'FiveM card: ' + names.join(','));
+  await (await page.$$('.game-card [data-testid="game-tune"]'))[idx].click();
+  await page.waitForSelector('.page-tuner [data-testid="tuner-game-fivem"].is-on', { timeout: 60000 });
+});
+
+test('KI-Spiel-Tuner: Seite bei 900x600 ohne Überlauf, mit Tastatur bedienbar', async (t) => {
+  const page = await openApp(t, 'tuner', { viewport: { width: 900, height: 600 } });
+  await page.waitForSelector('[data-testid="tuner-game-gta5"]', { timeout: 60000 });
+  await page.focus('[data-testid="tuner-game-gta5"]');
+  await page.keyboard.press('Enter');
+  assert(await page.$eval('[data-testid="tuner-game-gta5"]', b => b.getAttribute('aria-checked') === 'true'), 'keyboard picks the game');
+  const ov = await overflow(page);
+  assert(ov.doc <= 0, 'no horizontal overflow: ' + JSON.stringify(ov));
+  await tunerAnalyze(page, 'gta5', 'fps');
+  await tunerResearch(page);
+  const ov2 = await overflow(page);
+  assert(ov2.doc <= 0, 'plan: no horizontal overflow: ' + JSON.stringify(ov2));
+  await shot(page, 'state-tuner-plan-900x600');
+});
+
 test('heartbeat and shutdown beacon', async (t) => {
   const before = (await api(t.server, 'GET', '/__mock/stats')).json;
   const page = await openApp(t, 'overview');
@@ -1979,6 +2469,126 @@ test('heartbeat and shutdown beacon', async (t) => {
   const after = (await api(t.server, 'GET', '/__mock/stats')).json;
   assert(after.shutdowns > before.shutdowns, 'shutdown beacon sent on pagehide');
 }, { mockOnly: true });
+
+// ---- Themes & Motion (VELOX 2.0)
+const THEME_IDS = ['signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold'];
+
+test('Farbthemen: Kontrast jeder Kombination, Eigene Farbe wird korrigiert', async (t) => {
+  const page = await openApp(t, 'overview');
+  const res = await page.evaluate(async (ids) => {
+    const th = await import('/js/theme.js');
+    const root = document.documentElement;
+    const out = [];
+    const check = (label) => {
+      const cs = getComputedStyle(root);
+      const v = (n) => th.parseColor(cs.getPropertyValue(n));
+      const bg = v('--bg'), s1 = v('--s1'), text = v('--text'), muted = v('--muted'), acc = v('--accent'), onAcc = v('--on-accent'), hi = v('--accent-hi'), press = v('--accent-press'), ring = v('--focus-ring') || acc;
+      const c = th.contrast;
+      out.push({ label,
+        textBg: c(text, bg), textCard: c(text, s1), mutedBg: c(muted, bg), mutedCard: c(muted, s1),
+        onAcc: Math.min(c(onAcc, acc), c(onAcc, hi), c(onAcc, press)), accBg: c(acc, bg), ring: c(ring, s1),
+        ok: th.deltaE(v('--ok'), acc), warn: th.deltaE(v('--warn'), acc), err: th.deltaE(v('--err'), acc),
+        a2: !!cs.getPropertyValue('--accent-2').trim() });
+    };
+    for (const id of ids) { th.applyTheme(id); await new Promise(r => setTimeout(r, 30)); check(id); }
+    for (const col of ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000', '#ffee00', '#7a7a7a', '#ff00ff']) { th.applyTheme('custom', col); await new Promise(r => setTimeout(r, 30)); check('custom ' + col); }
+    th.applyTheme('signal');
+    return out;
+  }, THEME_IDS);
+  for (const r of res) {
+    const f = (x) => x.toFixed(2);
+    assert(r.textBg >= 7 && r.textCard >= 7, r.label + ': text 7:1 (' + f(r.textBg) + '/' + f(r.textCard) + ')');
+    assert(r.mutedBg >= 4.5 && r.mutedCard >= 4.5, r.label + ': muted 4.5:1 (' + f(r.mutedBg) + '/' + f(r.mutedCard) + ')');
+    assert(r.onAcc >= 4.5, r.label + ': text on accent 4.5:1 (' + f(r.onAcc) + ')');
+    assert(r.accBg >= 3, r.label + ': accent on ground 3:1 (' + f(r.accBg) + ')');
+    assert(r.ring >= 3, r.label + ': focus ring visible 3:1 (' + f(r.ring) + ')');
+    assert(r.ok >= 15 && r.warn >= 15 && r.err >= 15, r.label + ': risk colours stay apart from the accent (' + [r.ok, r.warn, r.err].map(f).join('/') + ')');
+    assert(r.a2, r.label + ': second accent defined');
+  }
+});
+
+test('Farbthemen: Wechsel, Speichern, Neuladen ohne Blitz, Ereignis, Diagramme zeichnen neu', async (t) => {
+  const page = await openApp(t, 'settings');
+  await page.evaluate(() => { window.__tc = []; window.addEventListener('vx-themechange', (e) => window.__tc.push(e.detail.theme)); });
+  const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.click('[data-testid="theme-grid"] [data-theme-id="cyber"]');
+  await page.waitForFunction(() => window.__velox.settings.theme === 'cyber' && document.documentElement.dataset.theme === 'cyber');
+  assert(await page.evaluate(() => window.__tc.includes('cyber')), 'vx-themechange fired');
+  assert(await page.$eval('[data-theme-id="cyber"]', b => b.getAttribute('aria-checked') === 'true'), 'tile checked');
+  await page.waitForTimeout(700);
+  const bgAfter = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert(bgAfter !== bgBefore, 'surfaces changed: ' + bgBefore + ' -> ' + bgAfter);
+  await page.reload();
+  // before the app is up: the boot script already put the theme on <html>
+  const early = await page.evaluate(() => document.documentElement.dataset.theme);
+  assert(early === 'cyber', 'theme on <html> from the first frame: ' + early);
+  await ready(page);
+  assert(await page.evaluate(() => window.__velox.settings.theme === 'cyber'), 'backend remembers the theme');
+  // a chart page picks the colours up
+  await goPage(page, 'lab');
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('vx-themechange')));
+  await goPage(page, 'settings');
+  await page.click('[data-testid="theme-grid"] [data-theme-id="signal"]');
+  await page.waitForFunction(() => window.__velox.settings.theme === 'signal');
+  await page.waitForTimeout(700);
+});
+
+test('Animationen: Reduziert und Aus halten alles an, Hintergrund-Schalter', async (t) => {
+  const page = await openApp(t, 'overview');
+  for (const level of ['reduced', 'off']) {
+    await api(t.server, 'POST', '/api/settings', { motion: level });
+    await page.reload(); await ready(page);
+    assert(await page.evaluate(() => document.documentElement.dataset.motion) === level, level + ' applied');
+    await goPage(page, 'tweaks'); await goPage(page, 'overview');
+    await page.waitForTimeout(500);
+    const running = await page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#splash'))).map(a => (a.animationName || a.transitionProperty) + ''));
+    if (level === 'off') assert(running.length === 0, 'Aus: nothing runs: ' + running.slice(0, 5));
+    assert(await page.evaluate(() => !window.__vxFx || !window.__vxFx.bgRunning || window.__vxFx.level !== 'off'), level + ': no background loop when off');
+  }
+  await api(t.server, 'POST', '/api/settings', { motion: 'max', bgAnim: false });
+  await page.reload(); await ready(page);
+  assert(await page.evaluate(() => document.documentElement.dataset.bg) === 'off' && !(await page.evaluate(() => window.__vxFx.bgRunning)), 'background off: no frame loop');
+  await api(t.server, 'POST', '/api/settings', { motion: 'auto', bgAnim: true });
+});
+
+test('Animationen: Leistungsbudget – keine langen Tasks beim Seitenwechsel, Hintergrund unter 2 ms', async (t) => {
+  const page = await openApp(t, 'overview');
+  await page.evaluate(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); window.__vxFx.resetStats(); });
+  const per = {};
+  for (const id of ['tweaks', 'presets', 'doctor', 'lab', 'tuner', 'settings', 'overview']) { const n = await page.evaluate(() => window.__lt.length); await goPage(page, id); await page.waitForTimeout(400); per[id] = await page.evaluate((k) => window.__lt.slice(k), n); }
+  await page.waitForTimeout(1000);
+
+  const r = await page.evaluate(() => ({ lt: window.__lt, avg: window.__vxFx.avgDrawMs, max: window.__vxFx.maxDrawMs, frames: window.__vxFx.frames }));
+  // the Tweaks list builds 470 rows on its first visit (page work, not animation): judged on the other pages
+  const anim = Object.entries(per).filter(([k]) => k !== 'tweaks').flatMap(([, v]) => v);
+  assert(anim.every(d => d <= 80), 'no long task above 80 ms from page changes and animations: ' + JSON.stringify(per));
+  assert(r.frames === 0 || r.avg < 2, 'background costs ' + r.avg.toFixed(2) + ' ms per frame (budget 2 ms)');
+  // only compositor-friendly properties animate
+  const bad = await page.evaluate(() => { const ok = /^(opacity|transform|filter|translate|scale|rotate|clip-path|background-color|color|box-shadow|border-color|fill|stroke|stroke-dashoffset|background-position|--.*)$/; const out = new Set(); for (const a of document.getAnimations()) { const k = a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : []; for (const f of k) for (const p of Object.keys(f)) if (!['offset', 'easing', 'composite', 'computedOffset'].includes(p) && !ok.test(p.replace(/[A-Z]/g, m => '-' + m.toLowerCase()))) out.add(p); } return [...out]; });
+  assert(!bad.length, 'layout properties animated: ' + bad.join(', '));
+  // hidden window: the loop stops
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__vxFx.resetStats());
+  await page.waitForTimeout(600);
+  assert(await page.evaluate(() => window.__vxFx.frames) <= 2, 'rAF loop stops when the window is hidden');
+});
+
+test('Farbthemen: jede Kombination auf Übersicht, Lab, Doktor, Presets, Tuner (900x600 und 1360x880)', async (t) => {
+  for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
+    const page = await openApp(t, 'overview', { viewport: vp });
+    for (const id of THEME_IDS.concat(['custom'])) {
+      await page.evaluate(async (i) => { const th = await import('/js/theme.js'); await th.applyTheme(i, '#e0457b'); }, id);
+      for (const pg of ['overview', 'lab', 'doctor', 'presets', 'tuner']) {
+        await goPage(page, pg);
+        await page.waitForTimeout(450);
+        const ov = await overflow(page);
+        assert(ov.doc <= 0 && ov.main <= 0, id + ' ' + pg + ' ' + vp.width + ': overflow ' + JSON.stringify(ov));
+        await shot(page, 'theme-' + id + '-' + pg + '-' + vp.width);
+      }
+    }
+  }
+});
 
 test('performance: 600 extra rows stay responsive', async (t) => {
   const big = await startServer(['--bulk', '600', '--fresh-scan']);

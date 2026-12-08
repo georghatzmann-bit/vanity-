@@ -1,0 +1,42 @@
+{
+  "id": "r6siege",
+  "name": "Rainbow Six Siege",
+  "fullName": "Tom Clancy's Rainbow Six Siege",
+  "mode": "files",
+  "competitive": true,
+  "antiCheat": "BattlEye",
+  "match": { "exe": ["rainbowsix.exe", "rainbowsix_dx12.exe", "rainbowsix_vulkan.exe"], "names": ["rainbow six siege", "rainbow six - siege"], "sources": ["ubisoft", "steam"] },
+  "processes": ["RainbowSix.exe", "RainbowSix_DX12.exe", "RainbowSix_Vulkan.exe", "RainbowSix_BE.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.r6siege-priority", "gaming.gamemode-on", "latency.mouse-accel-off"],
+  "note": "Siege speichert pro Ubisoft-Konto eine GameSettings.ini. Die FPS-Grenze im Abschnitt [DISPLAY] beschreibt Ubisoft selbst.",
+  "configs": [
+    {
+      "id": "settings",
+      "label": "Spiel-Einstellungen (GameSettings.ini)",
+      "format": "ini",
+      "paths": ["%DOCUMENTS%\\My Games\\Rainbow Six - Siege\\*\\GameSettings.ini"],
+      "sources": ["ubi-cpu", "steam-r6"],
+      "readOnly": { "allowed": false, "why": "", "sources": [] },
+      "keys": [
+        { "key": "DISPLAY|FPSLimit", "label": "FPS-Grenze", "group": "Anzeige", "type": "int", "min": 0, "max": 1000, "role": "fpscap", "unlimited": "0", "minNonZero": 30, "impact": 2, "suspect": 0, "effect": "Eine Grenze knapp an deinen Monitor-Hz senkt die Prozessorlast (Ubisoft empfiehlt sie bei 100 % CPU).", "tradeoff": "0 = unbegrenzt; Werte unter 30 schalten die Grenze ab.", "sources": ["ubi-cpu", "steam-r6"] },
+        { "key": "DISPLAY|VSync", "label": "V-Sync", "group": "Anzeige", "type": "enum", "values": [{ "v": "0", "label": "Aus" }, { "v": "1", "label": "An" }], "role": "vsync", "impact": 1, "suspect": 0, "effect": "Aus = weniger Eingabeverzögerung.", "tradeoff": "Aus = mögliches Bildreißen.", "sources": ["steam-r6"] }
+      ]
+    }
+  ],
+  "presets": {
+    "fps": { "low": { "DISPLAY|FPSLimit": "$unlimited", "DISPLAY|VSync": "0" }, "mid": { "DISPLAY|FPSLimit": "$unlimited", "DISPLAY|VSync": "0" }, "high": { "DISPLAY|FPSLimit": "$unlimited", "DISPLAY|VSync": "0" } },
+    "balanced": { "low": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "mid": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "high": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" } },
+    "quality": { "low": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "mid": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "high": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" } },
+    "esport": { "low": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "mid": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" }, "high": { "DISPLAY|FPSLimit": "$target", "DISPLAY|VSync": "0" } }
+  },
+  "checklist": [
+    { "id": "r6-reflex", "text": "NVIDIA-Grafikkarte: im Spiel „NVIDIA Reflex“ auf „An + Boost“.", "goals": ["esport", "fps"] },
+    { "id": "r6-lens", "text": "Linseneffekte und Zoom-Tiefenschärfe aus – sie stören die Sicht.", "goals": ["esport", "fps", "balanced"] },
+    { "id": "r6-shadows", "text": "Schatten auf Mittel statt Niedrig: Gegner-Schatten verraten Positionen.", "goals": ["esport"] }
+  ],
+  "launchOptions": [],
+  "sources": [
+    { "id": "ubi-cpu", "title": "Ubisoft: 100 % CPU-Auslastung in Rainbow Six Siege (FPS-Grenze)", "url": "https://www.ubisoft.com/de-de/game/rainbow-six/siege/news-updates/7MPHeuO6hPcy49Mdc3rbDg/100-cpuauslastung", "kind": "official", "about": "FPS-Grenze in GameSettings.ini, Abschnitt [DISPLAY]" },
+    { "id": "steam-r6", "title": "Steam-Diskussion: GameSettings.ini (FPSLimit, VSync)", "url": "https://steamcommunity.com/app/359550/discussions/0/3276824488726693041", "kind": "community", "about": "Pfad Dokumente\\My Games\\Rainbow Six - Siege\\<ID>\\GameSettings.ini, Mindestwert 30" }
+  ]
+}

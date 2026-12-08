@@ -415,27 +415,308 @@ foreach ($f in @($others + $files)) {
     foreach ($t in $tw) { Test-Tweak $f.Name $cat $t }
 }
 
-# ---------------------------------------------------------------- presets
+# ---------------------------------------------------------------- presets (schema 2: bases + add-ons)
+# Presets & KI: data/presets.json is a construction kit. "base" entries are strict supersets of their
+# "extends" parent (one root, the safest), "addon" entries add tweaks and/or remove ("removes") ones
+# that do not fit them. A preset the user builds = one base + any add-ons:
+#   (base.ids + addon.ids, in that order) minus every selected addon's removes.
+# Every claim the data makes is proven here: supersets, "keine riskanten", laptop safety, what an
+# add-on removes, the keeps/loses features (data "features": a breaker tweak in a set = that feature
+# is lost), words in the descriptions, X3D notes, maxRisk, and that no base, add-on or combination
+# contains two conflicting tweaks (same target, or the same "exclusive" group of the catalog).
+function Get-Arr($o, [string]$n) { return @(@(Get-Prop $o $n) | Where-Object { $null -ne $_ }) }
+$AdvisorGoals = @('gaming', 'competitive', 'balanced', 'privacy', 'laptop', 'streaming', 'fivem')
+
+# Target keys two tweaks must never share (= Get-VxTweakTargetKeys in core/Advisor.ps1).
+function Get-TargetKeys($t) {
+    $keys = @()
+    foreach ($a in @(Get-Arr $t 'actions')) {
+        switch ([string](Get-Prop $a 'type')) {
+            'powerplan' { $keys += 'powerplan' }
+            'service' { $keys += ('svc|' + ([string]$a.name).ToLowerInvariant()) }
+            'bcd' { $keys += ('bcd|' + ([string]$a.name).ToLowerInvariant()) }
+            'powersetting' { $keys += ('pws|' + ([string]$a.subgroup + '|' + [string]$a.setting).ToLowerInvariant()) }
+            'reg' { $keys += ('reg|' + ([string]$a.path + '|' + [string]$a.name).ToLowerInvariant()) }
+        }
+    }
+    $ex = [string](Get-Prop $t 'exclusive')
+    if ($ex) { $keys += ('x|' + $ex) }
+    return $keys
+}
+
+# Ryzen X3D with two chiplets: power plans, core parking and every tweak whose text names X3D
+# (= Test-VxX3dHostile in core/Advisor.ps1).
+function Test-X3dHostile($t) {
+    foreach ($a in @(Get-Arr $t 'actions')) {
+        $type = [string](Get-Prop $a 'type')
+        if ($type -eq 'powerplan') { return $true }
+        if ($type -eq 'powersetting' -and @('0cc5b647-c1df-4637-891a-dec35c318583', 'ea062031-0e34-4ff1-9b6d-eb1059334028') -contains ([string](Get-Prop $a 'setting')).ToLowerInvariant()) { return $true }
+    }
+    return (([string](Get-Prop $t 'warning') + ' ' + [string](Get-Prop $t 'info')) -match 'X3D')
+}
+
+# Returns the first conflicting pair in a list of tweak ids as text, or $null.
+function Find-Conflict([string[]]$idsOf) {
+    $claimed = @{}
+    foreach ($id in $idsOf) {
+        if (-not $AllTweaks.ContainsKey($id)) { continue }
+        foreach ($k in @(Get-TargetKeys $AllTweaks[$id])) {
+            if ($claimed.ContainsKey($k) -and $claimed[$k] -ne $id) { return ("'{0}' und '{1}' ({2})" -f $claimed[$k], $id, $k) }
+            $claimed[$k] = $id
+        }
+    }
+    return $null
+}
+
+# the catalog side of conflicts: two toggles that share a non-registry target (power plan,
+# service, BCD value, power setting) must be declared mutually exclusive with the same "exclusive"
+# group, so the advisors, the KI plans and the presets keep them apart (registry values are
+# already unique per tweak, see "two tweaks must not fight over one value")
+$exGroups = @{}
+$shared = @{}
+foreach ($id in @($AllTweaks.Keys | Sort-Object)) {
+    $t = $AllTweaks[$id]
+    $ex = [string](Get-Prop $t 'exclusive')
+    if (Has-Prop $t 'exclusive') {
+        if ($ex -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { Add-Err "tweaks :: $id" "exclusive must be a lower-case group name (got '$ex')" }
+        $tk = 'toggle'; if (Has-Prop $t 'kind') { $tk = [string]$t.kind }
+        if ($tk -ne 'toggle') { Add-Err "tweaks :: $id" 'exclusive only makes sense for toggles' }
+        if (-not $exGroups.ContainsKey($ex)) { $exGroups[$ex] = New-Object System.Collections.Generic.List[string] }
+        $exGroups[$ex].Add($id)
+    }
+    foreach ($k in @(Get-TargetKeys $t | Where-Object { $_ -notmatch '^(reg|x)\|' } | Select-Object -Unique)) {
+        if (-not $shared.ContainsKey($k)) { $shared[$k] = New-Object System.Collections.Generic.List[string] }
+        $shared[$k].Add($id)
+    }
+}
+foreach ($g in @($exGroups.Keys)) { if ($exGroups[$g].Count -lt 2) { Add-Err "tweaks :: $($exGroups[$g][0])" "exclusive group '$g' has only one member" } }
+if (-not $File) {
+    foreach ($k in @($shared.Keys)) {
+        $list = $shared[$k]
+        for ($i = 0; $i -lt $list.Count; $i++) {
+            for ($j = $i + 1; $j -lt $list.Count; $j++) {
+                $a = [string](Get-Prop $AllTweaks[$list[$i]] 'exclusive'); $b = [string](Get-Prop $AllTweaks[$list[$j]] 'exclusive')
+                if (-not $a -or $a -ne $b) { Add-Err "tweaks :: $($list[$i])" "shares '$k' with '$($list[$j])' - give both the same 'exclusive' group" }
+            }
+        }
+    }
+}
+
 $presetFile = Join-Path $DataDir 'presets.json'
 if (Test-Path $presetFile) {
     $pd = Read-JsonFile $presetFile
-    $pids = @{}
-    foreach ($p in @(Get-Prop $pd 'presets')) {
-        $pw = "presets.json :: $($p.id)"
-        foreach ($f in @('id','name','tagline','desc','icon','maxRisk','ids')) { if (-not (Has-Prop $p $f)) { Add-Err $pw "missing '$f'" } }
-        if ($pids.ContainsKey([string]$p.id)) { Add-Err $pw 'duplicate preset id' } else { $pids[[string]$p.id] = 1 }
-        if (@('safe','moderate') -notcontains [string]$p.maxRisk) { Add-Err $pw "maxRisk must be safe|moderate" }
-        $seen = @{}
-        foreach ($tid in @($p.ids)) {
-            if ($seen.ContainsKey([string]$tid)) { Add-Err $pw "id '$tid' listed twice" }; $seen[[string]$tid] = 1
-            if (-not $AllTweaks.ContainsKey([string]$tid)) { if (-not $File) { Add-Err $pw "unknown tweak id '$tid'" }; continue }
-            $t = $AllTweaks[[string]$tid]
-            $tk = 'toggle'; if (Has-Prop $t 'kind') { $tk = [string]$t.kind }
-            if ($RiskRank[[string]$t.risk] -gt $RiskRank[[string]$p.maxRisk]) { Add-Err $pw "'$tid' is $($t.risk), above maxRisk $($p.maxRisk)" }
-            if ([string]$t.risk -eq 'risky') { Add-Err $pw "'$tid' is risky - never allowed in presets" }
-            if ($tk -eq 'remove') { Add-Err $pw "'$tid' is an Appx removal - not allowed in presets" }
-            if ($tk -eq 'action' -and [string]$p.id -ne 'clean') { Add-Err $pw "'$tid' is a one-shot action - only allowed in the 'clean' preset" }
-            if ([string]$p.id -eq 'laptop' -and @($t.tags) -contains 'laptop-bad') { Add-Err $pw "'$tid' is tagged laptop-bad" }
+    if ($null -ne $pd) {
+        if ([string](Get-Prop $pd 'version') -ne '2') { Add-Err 'presets.json' "version must be 2 (bases + add-ons, docs/ARCHITECTURE.md section 4)" }
+        # features: the claims a preset can make ("keeps" = no breaker inside, "loses" = one is)
+        $Features = @{}
+        $fd = Get-Prop $pd 'features'
+        if ($null -ne $fd) {
+            foreach ($fp in @($fd.PSObject.Properties)) {
+                $fw = "presets.json :: features.$($fp.Name)"
+                if ($fp.Name -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { Add-Err $fw 'feature id must be lower-case words with -' }
+                $f = $fp.Value
+                foreach ($k in @('keep', 'lose')) {
+                    $s = Get-Prop $f $k
+                    if ($null -ne $s -and ([string]::IsNullOrWhiteSpace([string]$s) -or ([string]$s).Length -gt 80)) { Add-Err $fw "'$k' must be a short text (<= 80 chars)" }
+                }
+                if ($null -eq (Get-Prop $f 'keep') -and $null -eq (Get-Prop $f 'lose')) { Add-Err $fw "needs 'keep' and/or 'lose' text" }
+                if (@(Get-Arr $f 'words').Count -eq 0) { Add-Err $fw "'words' (how descriptions name it) must not be empty" }
+                $br = @(Get-Arr $f 'breakers')
+                if ($br.Count -eq 0) { Add-Err $fw "'breakers' must name at least one tweak - a claim nothing can break proves nothing" }
+                foreach ($x in $br) { if (-not $File -and -not $AllTweaks.ContainsKey([string]$x)) { Add-Err $fw "unknown breaker tweak '$x'" } }
+                $Features[$fp.Name] = $f
+            }
+        }
+        $entries = @(Get-Prop $pd 'presets')
+        if ($entries.Count -eq 0) { Add-Err 'presets.json' "'presets' must be a non-empty array" }
+        $PE = [ordered]@{}
+        $bases = New-Object System.Collections.Generic.List[string]
+        $addons = New-Object System.Collections.Generic.List[string]
+        foreach ($p in $entries) {
+            $prid = [string](Get-Prop $p 'id')
+            $pw = "presets.json :: $prid"
+            foreach ($f in @('id', 'type', 'name', 'tagline', 'desc', 'icon', 'maxRisk', 'ids', 'keeps', 'loses')) { if (-not (Has-Prop $p $f)) { Add-Err $pw "missing '$f'" } }
+            if ($prid -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { Add-Err $pw 'id must be lower-case words with -' }
+            if ($PE.Contains($prid)) { Add-Err $pw 'duplicate preset id'; continue }
+            $PE[$prid] = $p
+            $type = [string](Get-Prop $p 'type')
+            if ($type -eq 'base') { $bases.Add($prid) } elseif ($type -eq 'addon') { $addons.Add($prid) } else { Add-Err $pw "type must be base|addon" }
+            if (([string](Get-Prop $p 'name')).Length -gt 40) { Add-Err $pw 'name longer than 40 chars' }
+            if (([string](Get-Prop $p 'tagline')).Length -gt 60) { Add-Err $pw 'tagline longer than 60 chars' }
+            $desc = [string](Get-Prop $p 'desc')
+            if ([string]::IsNullOrWhiteSpace($desc) -or $desc.Length -gt 400) { Add-Err $pw 'desc must be 1..400 chars' }
+            if ($desc -match '\d+\s+(Tweaks|Änderungen)') { Add-Err $pw 'desc must not state counts - the UI shows the real number for this PC' }
+            if (@('safe', 'moderate') -notcontains [string]$p.maxRisk) { Add-Err $pw 'maxRisk must be safe|moderate' }
+            foreach ($fid in @(@(Get-Arr $p 'keeps') + @(Get-Arr $p 'loses'))) { if (-not $Features.ContainsKey([string]$fid)) { Add-Err $pw "unknown feature '$fid' in keeps/loses" } }
+            foreach ($fid in @(Get-Arr $p 'keeps')) { if (@(Get-Arr $p 'loses') -contains $fid) { Add-Err $pw "feature '$fid' is in keeps AND loses" } }
+            if ($type -eq 'base') {
+                foreach ($ff in @(Get-Arr $p 'recommendedFor')) { if (@('desktop', 'laptop') -notcontains [string]$ff) { Add-Err $pw 'recommendedFor: desktop|laptop only' } }
+                if (-not (Has-Prop $p 'extends')) { Add-Err $pw "missing 'extends' (null for the root base)" }
+                if (@(Get-Arr $p 'ids').Count -eq 0) { Add-Err $pw 'a base needs ids' }
+                if (Has-Prop $p 'removes') { Add-Err $pw "'removes' is only for add-ons" }
+            } elseif ($type -eq 'addon') {
+                if (Has-Prop $p 'extends') { Add-Err $pw "'extends' is only for bases" }
+                if (Has-Prop $p 'recommendedFor') { Add-Err $pw "'recommendedFor' is only for bases" }
+                if (@(Get-Arr $p 'ids').Count -eq 0 -and @(Get-Arr $p 'removes').Count -eq 0) { Add-Err $pw 'an add-on must add or remove something' }
+            }
+            # the tweaks themselves
+            $seen = @{}
+            $risk = 0
+            $hasAction = $false; $hasToggle = $false
+            foreach ($tid in @(Get-Arr $p 'ids')) {
+                if ($seen.ContainsKey([string]$tid)) { Add-Err $pw "id '$tid' listed twice" }; $seen[[string]$tid] = 1
+                if (-not $AllTweaks.ContainsKey([string]$tid)) { if (-not $File) { Add-Err $pw "unknown tweak id '$tid'" }; continue }
+                $t = $AllTweaks[[string]$tid]
+                $tk = 'toggle'; if (Has-Prop $t 'kind') { $tk = [string]$t.kind }
+                if ($RiskRank[[string]$t.risk] -gt $risk) { $risk = $RiskRank[[string]$t.risk] }
+                if ($RiskRank[[string]$t.risk] -gt $RiskRank[[string]$p.maxRisk]) { Add-Err $pw "'$tid' is $($t.risk), above maxRisk $($p.maxRisk)" }
+                if ([string]$t.risk -eq 'risky') { Add-Err $pw "'$tid' is risky - never allowed in presets" }
+                if (@($t.tags) -contains 'security-off') { Add-Err $pw "'$tid' switches protection off - never in presets" }
+                if ($tk -eq 'remove') { Add-Err $pw "'$tid' is an Appx removal - not allowed in presets" }
+                if ($tk -eq 'action') {
+                    $hasAction = $true
+                    if ($prid -ne 'clean') { Add-Err $pw "'$tid' is a one-shot action - only allowed in the 'clean' add-on" }
+                    if ([string](Get-Prop $t 'tier') -eq 'optin') { Add-Err $pw "'$tid' is an opt-in clean item - never in presets" }
+                } else { $hasToggle = $true }
+            }
+            if ($hasAction -and $hasToggle) { Add-Err $pw 'toggles and one-shot actions must not be mixed in one entry' }
+            if (-not $File -and $AllTweaks.Count -gt 0 -and @(Get-Arr $p 'ids').Count -gt 0 -and $RiskRank[[string]$p.maxRisk] -ne $risk) { Add-Err $pw ("maxRisk says {0}, but the riskiest tweak inside is {1} - the badge must tell the truth" -f $p.maxRisk, (@('safe', 'moderate', 'risky')[$risk])) }
+            if (@(Get-Arr $p 'loses').Count -eq 0 -and @(Get-Arr $p 'ids').Count -gt 0 -and $risk -gt 0) { Add-Err $pw "contains moderate tweaks (trade-offs) but 'loses' is empty" }
+            $i = 0
+            foreach ($r in @(Get-Arr $p 'removes')) {
+                $rw = "$pw removes[$i]"
+                $rid = [string](Get-Prop $r 'id')
+                if (-not $File -and -not $AllTweaks.ContainsKey($rid)) { Add-Err $rw "unknown tweak id '$rid'" }
+                if ($seen.ContainsKey($rid)) { Add-Err $rw "'$rid' is added and removed by the same add-on" }
+                $why = [string](Get-Prop $r 'why')
+                if ([string]::IsNullOrWhiteSpace($why) -or $why.Length -gt 200) { Add-Err $rw "'why' must say in 1..200 chars why it does not fit" }
+                $i++
+            }
+        }
+        # composition helpers over the parsed entries
+        $idsOf = { param($x) @(@(Get-Arr $PE[$x] 'ids') | ForEach-Object { [string]$_ }) }
+        $compose = {
+            param([string]$b, [string[]]$adds)
+            $list = New-Object System.Collections.Generic.List[string]
+            $have = @{}
+            foreach ($x in @(@(& $idsOf $b) + @($adds | ForEach-Object { & $idsOf $_ }))) { if (-not $have.ContainsKey($x)) { $have[$x] = 1; $list.Add($x) } }
+            $rm = @{}
+            foreach ($a in $adds) { foreach ($r in @(Get-Arr $PE[$a] 'removes')) { $rm[[string]$r.id] = 1 } }
+            return @($list | Where-Object { -not $rm.ContainsKey($_) })
+        }
+        $breaks = { param([string]$fid, [string[]]$set) @(@(Get-Arr $Features[$fid] 'breakers') | Where-Object { $set -contains [string]$_ }) }
+        # bases: one root, strict supersets along "extends", the parent named in the text
+        $roots = @($bases | Where-Object { $null -eq (Get-Prop $PE[$_] 'extends') })
+        if ($bases.Count -gt 0 -and $roots.Count -ne 1) { Add-Err 'presets.json' ("exactly one root base (extends: null) required, found {0}" -f $roots.Count) }
+        foreach ($b in $bases) {
+            $pw = "presets.json :: $b"
+            $par = Get-Prop $PE[$b] 'extends'
+            if ($null -ne $par) {
+                $par = [string]$par
+                if (-not $PE.Contains($par) -or [string]$PE[$par].type -ne 'base') { Add-Err $pw "extends '$par' is not a base"; continue }
+                $mine = @(& $idsOf $b); $theirs = @(& $idsOf $par)
+                $missing = @($theirs | Where-Object { $mine -notcontains $_ })
+                if ($missing.Count -gt 0) { Add-Err $pw ("claims to extend '{0}' but lacks {1}: {2}" -f $par, $missing.Count, (($missing | Select-Object -First 5) -join ', ')) }
+                if ($mine.Count -le $theirs.Count) { Add-Err $pw "must add something to '$par' (strict superset)" }
+                $pn = [string]$PE[$par].name
+                if (([string]$PE[$b].desc) -notmatch [regex]::Escape('„' + $pn + '“')) { Add-Err $pw "desc must name its parent as „$pn“ (it is everything from it plus more)" }
+                # no cycles
+                $seenB = @{ $b = 1 }; $cur = $par
+                while ($null -ne $cur -and $PE.Contains([string]$cur)) { if ($seenB.ContainsKey([string]$cur)) { Add-Err $pw 'extends forms a cycle'; break }; $seenB[[string]$cur] = 1; $cur = Get-Prop $PE[[string]$cur] 'extends' }
+            }
+        }
+        foreach ($a in $addons) {
+            $pw = "presets.json :: $a"
+            if ($roots.Count -eq 1) {
+                $dup = @(@(& $idsOf $a) | Where-Object { @(& $idsOf $roots[0]) -contains $_ })
+                if ($dup.Count -gt 0) { Add-Err $pw ("adds what every base already has (root '{0}'): {1}" -f $roots[0], (($dup | Select-Object -First 5) -join ', ')) }
+            }
+            $everywhere = @($bases | ForEach-Object { & $idsOf $_ }) + @($addons | ForEach-Object { & $idsOf $_ })
+            foreach ($r in @(Get-Arr $PE[$a] 'removes')) { if ($everywhere -notcontains [string]$r.id) { Add-Err $pw "removes '$($r.id)', which no base or add-on contains" } }
+            $useful = $false
+            foreach ($b in $bases) {
+                $with = @(& $compose $b @($a)); $without = @(& $idsOf $b)
+                if ($with.Count -ne $without.Count -or @($with | Where-Object { $without -notcontains $_ }).Count -gt 0) { $useful = $true }
+            }
+            if (-not $useful -and $bases.Count -gt 0) { Add-Err $pw 'changes nothing on any base' }
+        }
+        # every combination: no conflicts, laptop safety, keeps hold
+        $combos = New-Object System.Collections.Generic.List[object]
+        $n = $addons.Count
+        if ($n -le 10) {
+            for ($mask = 0; $mask -lt [math]::Pow(2, $n); $mask++) {
+                $sel = @(); for ($k = 0; $k -lt $n; $k++) { if (($mask -band [int][math]::Pow(2, $k)) -ne 0) { $sel += $addons[$k] } }
+                foreach ($b in $bases) { $combos.Add(@{ base = $b; addons = $sel }) }
+            }
+        }
+        foreach ($c in $combos) {
+            $set = @(& $compose $c.base $c.addons)
+            $label = (@($c.base) + @($c.addons)) -join '+'
+            $cf = Find-Conflict $set
+            if ($cf) { Add-Err "presets.json :: $label" "conflicting tweaks in one preset: $cf" }
+            if (@(Get-Arr $PE[$c.base] 'recommendedFor') -contains 'laptop') {
+                foreach ($x in $set) {
+                    if (-not $AllTweaks.ContainsKey($x)) { continue }
+                    $tags = @($AllTweaks[$x].tags)
+                    $ff = [string](Get-Prop (Get-Prop $AllTweaks[$x] 'when') 'formFactor')
+                    if ($tags -contains 'laptop-bad') { Add-Err "presets.json :: $label" "'$x' is tagged laptop-bad, but '$($c.base)' is recommended for laptops" }
+                    elseif ($tags -contains 'desktop' -and $ff -ne 'desktop') { Add-Err "presets.json :: $label" "'$x' is a desktop tweak without when.formFactor=desktop, but '$($c.base)' is recommended for laptops" }
+                }
+            }
+            foreach ($e in @(@($c.base) + @($c.addons))) {
+                foreach ($fid in @(Get-Arr $PE[$e] 'keeps')) {
+                    if (-not $Features.ContainsKey([string]$fid)) { continue }
+                    # a base's promise holds for the base alone; an add-on's promise holds in EVERY combination with it
+                    if ($e -eq $c.base -and $c.addons.Count -gt 0) { continue }
+                    $hit = @(& $breaks ([string]$fid) $set)
+                    if ($hit.Count -gt 0) { Add-Err "presets.json :: $label" ("'{0}' promises to keep '{1}', but contains {2}" -f $e, $fid, ($hit -join ', ')) }
+                }
+            }
+        }
+        foreach ($e in @($PE.Keys)) {
+            $pw = "presets.json :: $e"
+            $own = @(& $idsOf $e)
+            foreach ($fid in @($Features.Keys)) {
+                $hit = @(& $breaks $fid $own)
+                $loses = @(Get-Arr $PE[$e] 'loses') -contains $fid
+                if ($hit.Count -gt 0 -and -not $loses) { Add-Err $pw ("contains {0} - list '{1}' in 'loses' so the UI says what falls away" -f ($hit -join ', '), $fid) }
+                if ($loses -and $hit.Count -eq 0) { Add-Err $pw "says it loses '$fid', but contains none of its breakers" }
+                $words = @(Get-Arr $Features[$fid] 'words')
+                $named = @($words | Where-Object { ([string]$PE[$e].desc) -match ('(?<![\w-])' + [regex]::Escape([string]$_) + '(?![\w-])') })
+                if ($named.Count -gt 0 -and @(@(Get-Arr $PE[$e] 'keeps') + @(Get-Arr $PE[$e] 'loses')) -notcontains $fid) { Add-Err $pw ("desc mentions '{0}' - make it a checked claim (keeps or loses '{1}')" -f $named[0], $fid) }
+            }
+            $hostile = @($own | Where-Object { $AllTweaks.ContainsKey($_) -and (Test-X3dHostile $AllTweaks[$_]) })
+            $saysX3d = ([string]$PE[$e].desc) -match 'X3D'
+            if ($hostile.Count -gt 0 -and -not $saysX3d) { Add-Err $pw ("contains {0} - the desc must say what happens on Ryzen X3D with two chiplets" -f ($hostile -join ', ')) }
+            if ($saysX3d -and $hostile.Count -eq 0) { Add-Err $pw 'desc talks about X3D, but nothing inside is X3D-relevant' }
+            if ([string]$PE[$e].type -eq 'base' -and @(Get-Arr $PE[$e] 'recommendedFor') -contains 'laptop') {
+                foreach ($x in $own) { if ($AllTweaks.ContainsKey($x) -and @($AllTweaks[$x].tags) -contains 'laptop-bad') { Add-Err $pw "'$x' is tagged laptop-bad" } }
+            }
+        }
+        # composition keys: goals (KI goal -> preset) and legacy ids (presets of VELOX 1.x)
+        $keyOk = {
+            param([string]$key)
+            $tok = @($key -split '\+')
+            if ($tok.Count -lt 1 -or -not $PE.Contains($tok[0]) -or [string]$PE[$tok[0]].type -ne 'base') { return $false }
+            $rest = @($tok | Select-Object -Skip 1)
+            if (@($rest | Select-Object -Unique).Count -ne $rest.Count) { return $false }
+            foreach ($t in $rest) { if (-not $PE.Contains($t) -or [string]$PE[$t].type -ne 'addon') { return $false } }
+            return $true
+        }
+        $goals = Get-Prop $pd 'goals'
+        if ($null -ne $goals) {
+            foreach ($g in @($goals.PSObject.Properties)) {
+                if ($AdvisorGoals -notcontains $g.Name) { Add-Err 'presets.json :: goals' "unknown KI goal '$($g.Name)'" }
+                if (-not (& $keyOk ([string]$g.Value))) { Add-Err 'presets.json :: goals' "goal '$($g.Name)': '$($g.Value)' is not base[+add-on...]" }
+            }
+            foreach ($g in $AdvisorGoals) { if (-not (Has-Prop $goals $g)) { Add-Err 'presets.json :: goals' "KI goal '$g' has no preset" } }
+        }
+        $legacy = Get-Prop $pd 'legacy'
+        if ($null -ne $legacy) {
+            foreach ($l in @($legacy.PSObject.Properties)) {
+                if ($PE.Contains($l.Name) -and [string]$PE[$l.Name].type -eq 'base') { Add-Err 'presets.json :: legacy' "'$($l.Name)' is a base today - no mapping needed" }
+                if (-not (& $keyOk ([string]$l.Value))) { Add-Err 'presets.json :: legacy' "'$($l.Name)': '$($l.Value)' is not base[+add-on...]" }
+            }
         }
     }
 } elseif (-not $AllowMissing) { Add-Err $presetFile 'missing' }

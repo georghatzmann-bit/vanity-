@@ -4,7 +4,7 @@
 import { icon } from '../icons.js';
 import { h, clear, button, toast, confirmDialog, badge, append, radioKeys, spinner } from '../ui.js';
 import { api } from '../api.js';
-import { PROVIDER_BY_ID, CLAUDE_CODE_MODELS, GROQ_MODELS, PRIVACY_TEXT, providerStatus, statusText, statusTone, loadAiStatus } from '../ai.js';
+import { PROVIDER_BY_ID, CLAUDE_CODE_MODELS, GROQ_MODELS, PRIVACY_TEXT, providerStatus, statusText, statusTone, loadAiStatus, installClaudeCode, loginClaudeCode, checkClaudeLogin, stopLoginPoll } from '../ai.js';
 
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 – beste Qualität (Standard)', desc: 'Gründlichste Analyse. Dauert etwas länger und kostet mehr pro Anfrage.' },
@@ -136,7 +136,10 @@ export function aiSection(ctx) {
     const tone = st.state === 'ready' ? 'ok' : (st.state === 'checking' || st.state === 'unknown') ? 'info' : 'warn';
     body.push(h('div', { class: 'ai-msg is-' + tone, 'data-testid': 'ai-cc-message' },
       st.state === 'checking' ? spinner(16) : icon(tone === 'ok' ? 'checkCircle' : tone === 'warn' ? 'alert' : 'info', 18), h('span', { text: msg })));
-    if (st.steps && st.steps.length && st.state !== 'ready') body.push(stepList(st.steps));
+    // Presets & KI: one click instead of typing commands (install / log in), the manual way stays below
+    const setup = claudeCodeSetup(ctx);
+    if (setup) body.push(setup);
+    if (st.steps && st.steps.length && st.state !== 'ready') body.push(h('details', { class: 'ai-manual' }, h('summary', {}, icon('chevronRight', 13), h('span', { text: 'Lieber selbst in PowerShell?' })), stepList(st.steps)));
     if ((ctx.mode || {}).desktopUser) body.push(h('div', { class: 'note note-info' }, icon('user', 15), h('span', { text: 'VELOX läuft mit dem Konto eines anderen Administrators. Claude Code wird trotzdem unter deinem Windows-Konto „' + ctx.mode.desktopUser + '“ gestartet – ohne Adminrechte.' })));
     const recheck = button({ label: st.state === 'ready' ? 'Erneut prüfen' : 'Erneut prüfen', icon: 'refresh', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'ai-cc-recheck' }, disabled: st.state === 'checking', onClick: async () => {
       await loadAiStatus(ctx, { test: 'claude-code' });
@@ -188,7 +191,9 @@ export function aiSection(ctx) {
         if (rr) { results.groq = rr; toast({ type: rr.ok ? 'ok' : 'warn', title: rr.ok ? 'Verbindung klappt' : 'Verbindung klappt nicht', text: rr.message }); render(); }
       } }),
       testNote('groq'),
-      h('p', { class: 'fine', text: 'Kostenlos: bei console.groq.com anmelden → „API Keys“ → „Create API Key“. Das Gratis-Kontingent reicht für viele Analysen am Tag. Der Verbindungstest ist kostenlos.' }),
+      h('div', { class: 'ai-keylink' },
+        h('p', { class: 'fine', text: 'Kostenlos: bei console.groq.com anmelden → „API Keys“ → „Create API Key“. Das Gratis-Kontingent reicht für viele Analysen am Tag. Der Verbindungstest ist kostenlos.' }),
+        h('a', { class: 'btn btn-secondary btn-sm', href: 'https://console.groq.com/keys', target: '_blank', rel: 'noopener noreferrer', 'data-testid': 'groq-get-key' }, icon('external', 15), h('span', { class: 'btn-label', text: 'Groq-Key holen' }))),
       h('div', { class: 'field-label', text: live ? 'Modell (' + live.length + ' verfügbar)' : 'Modell' }),
       modelList({ label: 'Groq-Modell', items, value: g.model || '', attr: 'data-groq-model', onPick: async (m) => {
         const ok = await ctx.saveSettings({ ai: { groq: { model: m } } }, { silent: true });
@@ -229,4 +234,57 @@ export function aiSection(ctx) {
       if (i) i.focus({ preventScroll: true });
     }
   };
+}
+
+// ------------------------------------------------------------------ Presets & KI: Claude Code setup block
+/**
+ * "Claude Code für mich installieren" / "Jetzt anmelden" with what gets installed from where, the
+ * login steps while VELOX waits for the login, "Fertig, prüfen". Returns null when Claude Code is
+ * ready (or its state is not known yet). compact: smaller variant for the KI pages.
+ */
+export function claudeCodeSetup(ctx, { compact = false } = {}) {
+  const st = providerStatus(ctx, 'claude-code');
+  const login = ctx.cache.ccLogin;
+  if (st.state === 'ready' || st.state === 'checking' || st.state === 'unknown') return null;
+  const box = h('div', { class: ['cc-setup', compact && 'is-compact'], 'data-testid': 'cc-setup', 'data-state': login ? 'login' : st.state });
+  if (login) {
+    const check = button({ label: 'Fertig, prüfen', icon: 'refresh', variant: 'primary', size: 'sm', attrs: { 'data-testid': 'cc-login-check' }, onClick: async () => {
+      check.disabled = true;
+      const ok = await checkClaudeLogin(ctx);
+      check.disabled = false;
+      if (!ok) toast({ type: 'warn', title: 'Noch nicht angemeldet', text: 'Melde dich im Browser an und drück im PowerShell-Fenster Enter – dann noch einmal prüfen.' });
+    } });
+    const cancel = button({ label: 'Abbrechen', variant: 'ghost', size: 'sm', onClick: () => stopLoginPoll(ctx) });
+    const steps = (login.steps && login.steps.length ? login.steps : ['Melde dich im Browser mit deinem Claude-Konto an.', 'Drück im PowerShell-Fenster Enter.', 'Klick auf „Fertig, prüfen“.']);
+    box.append(
+      h('div', { class: 'cc-head' }, login.active ? spinner(14) : icon('clock', 15), h('strong', { text: login.active ? (login.simulated ? 'Testmodus: Anmeldung wird simuliert …' : 'Warte auf deine Anmeldung …') : 'Keine Anmeldung erkannt' })),
+      h('ol', { class: 'ai-steps cc-steps', 'data-testid': 'cc-login-steps' }, steps.map(x => h('li', { text: x }))),
+      login.timedOut ? h('p', { class: 'fine', text: 'Nach 5 Minuten hat VELOX aufgehört zu warten. Bist du fertig, klick auf „Fertig, prüfen“.' }) : null,
+      h('div', { class: 'ai-card-actions' }, check, cancel));
+    return box;
+  }
+  if (st.state === 'missing' || (st.canInstall && !st.installed)) {
+    const info = st.install || {};
+    const go = button({ label: 'Claude Code für mich installieren', icon: 'download', variant: 'primary', size: compact ? 'sm' : undefined, attrs: { 'data-testid': 'cc-install' }, onClick: async () => {
+      go.disabled = true;
+      try { if (await installClaudeCode(ctx)) { const now = providerStatus(ctx, 'claude-code'); if (!now.ready && now.canLogin !== false) { /* the next step is offered right away */ } } }
+      finally { go.disabled = false; }
+    } });
+    box.append(
+      compact ? null : h('p', { class: 'fine', text: 'VELOX kann Claude Code für dich installieren – mit einem Klick, ohne Adminrechte und ohne dass du Befehle tippst.' }),
+      h('div', { class: 'ai-card-actions' }, go),
+      h('details', { class: 'cc-info', 'data-testid': 'cc-install-info' },
+        h('summary', {}, icon('chevronRight', 13), h('span', { text: 'Was wird installiert – und woher?' })),
+        h('ul', { class: 'cc-points' }, (info.points || ['Das offizielle Installationsprogramm von Anthropic (claude.ai/install.ps1).', 'Installiert nur für dein Windows-Konto, ohne Adminrechte.']).map(x => h('li', { text: x }))),
+        h('p', { class: 'fine' }, h('span', { text: 'Quelle: ' }), h('a', { href: info.docs || 'https://code.claude.com/docs/en/setup', target: '_blank', rel: 'noopener noreferrer', text: 'Anleitung von Anthropic (code.claude.com)' }))));
+    return box;
+  }
+  if (st.state === 'logged-out' || st.canLogin) {
+    const go = button({ label: 'Jetzt anmelden', icon: 'user', variant: 'primary', size: compact ? 'sm' : undefined, attrs: { 'data-testid': 'cc-login' }, onClick: async () => { go.disabled = true; try { await loginClaudeCode(ctx); } finally { go.disabled = false; } } });
+    box.append(
+      compact ? null : h('p', { class: 'fine', text: 'Es öffnet sich ein PowerShell-Fenster (ohne Adminrechte) und dein Browser. Dort meldest du dich mit deinem Claude-Konto (Pro oder Max) an – VELOX merkt es von selbst.' }),
+      h('div', { class: 'ai-card-actions' }, go));
+    return box;
+  }
+  return null;
 }

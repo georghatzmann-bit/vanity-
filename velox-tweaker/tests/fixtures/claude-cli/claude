@@ -3,6 +3,7 @@
 //   VELOX_FAKE_CLAUDE_MODE  ok (default) | logged-out | old | text | limit | slow | schema-fail
 //   VELOX_FAKE_CLAUDE_LOG   file: one JSON line per call { argv, cwd, stdin, systemFile, env }
 //   VELOX_FAKE_CLAUDE_PLAN  file with the advisor JSON (default ../claude/plan-ok.json)
+//   VELOX_FAKE_CLAUDE_ANSWER file with the assistant JSON (default ../claude/assistant-ok.json)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -47,7 +48,26 @@ if (has('-p') || has('--print')) {
     }
   }
   if (mode === 'slow') { setTimeout(() => process.exit(0), 60000); return; }
-  const planFile = process.env.VELOX_FAKE_CLAUDE_PLAN || path.join(__dirname, '..', 'claude', 'plan-ok.json');
+  // Presets & KI: "Frag VELOX" / "Genauer erklären" / "Problem-Doktor" (system text names "Frag VELOX")
+  const assistant = /Frag VELOX/.test(system || '') || /Frag VELOX/.test(stdin) || /"verdict"/.test(val('--json-schema') || '');
+  const planFile = assistant
+    ? (process.env.VELOX_FAKE_CLAUDE_ANSWER || path.join(__dirname, '..', 'claude', 'assistant-ok.json'))
+    : (process.env.VELOX_FAKE_CLAUDE_PLAN || path.join(__dirname, '..', 'claude', 'plan-ok.json'));
+  // KI-Spiel-Tuner research: stream-json with real tool_use events (web tools only), answer = research-ok.json
+  if (/KI-Spiel-Tuner/.test(system || '') && val('--output-format') === 'stream-json') {
+    const research = fs.readFileSync(process.env.VELOX_FAKE_CLAUDE_RESEARCH || path.join(__dirname, '..', 'tuner', 'research-ok.json'), 'utf8').trim();
+    const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+    if (mode === 'logged-out') { out({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login' }); process.exit(1); }
+    out({ type: 'system', subtype: 'init', tools: (val('--tools') || '').split(',') });
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'WebSearch', input: { query: 'GTA V best graphics settings RTX 3060' } }] } });
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'Results: https://www.nvidia.com/en-us/geforce/news/grand-theft-auto-v-pc-graphics-and-performance-guide/ and https://example.org/gta-v-guide' }] } });
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'WebFetch', input: { url: 'https://www.nvidia.com/en-us/geforce/news/grand-theft-auto-v-pc-graphics-and-performance-guide/', prompt: 'x' } }] } });
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', content: [{ type: 'text', text: 'page text' }] }] } });
+    const base2 = { type: 'result', subtype: 'success', is_error: false, num_turns: 3, usage: { input_tokens: 30000, output_tokens: 2100 }, modelUsage: { 'claude-sonnet-5-5': {} } };
+    if (has('--json-schema')) out(Object.assign(base2, { result: '', structured_output: JSON.parse(research) }));
+    else out(Object.assign(base2, { result: '```json\n' + research + '\n```' }));
+    process.exit(0);
+  }
   const planText = fs.readFileSync(planFile, 'utf8').trim();
   const base = { type: 'result', duration_ms: 1234, duration_api_ms: 1100, num_turns: 1, session_id: 'fake-session', total_cost_usd: 0.0421,
     usage: { input_tokens: 21000, output_tokens: 900, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },

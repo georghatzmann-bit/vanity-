@@ -9,6 +9,11 @@
 //   setting. When Edge blocks autoplay the intro says "Ton: klicken" and the first click replays
 //   it with sound (the kit does that).
 //
+// Colours (2.0, Themes & Motion): app.js applies settings.theme before configure() mounts the
+// intro; ui/css/motion.css then shows the intro's light through the theme's --intro-fx filter and
+// the settled word in the theme's exact accent (brand/themes.css). VELOX.exe's own start screen keeps
+// the signal orange (native/ is unchanged).
+//
 // settings.introSeen (1.2.x: the VERSION whose full intro last played here) is no longer read or
 // written by the splash (since 1.3.0); the backend still keeps the key. Contract: ARCHITECTURE.md §7 / §11.
 import { VeloxIntro } from '../brand/intro.js';
@@ -108,7 +113,7 @@ export const splash = {
     mount({
       variant, labels,
       sound: true, muted: !startSound,                     // muted: the button says "Ton aus", M turns it on
-      reducedMotion: settings.motion === 'reduced' ? true : 'auto',
+      reducedMotion: settings.motion === 'reduced' || settings.motion === 'off' ? true : 'auto',
       statusText: 'Bereit',
       onMuteChange: (muted) => { info.sound = !muted; if (saveFn) saveFn({ startSound: !muted }); },
     });
@@ -208,7 +213,7 @@ export const splash = {
     const s = settings || {};
     const p = VeloxIntro.mount(stage(), {
       variant: 'long', place: 'hero', sound: true, muted: s.startSound === false, statusText: 'Bereit',
-      reducedMotion: s.motion === 'reduced' ? true : 'auto',
+      reducedMotion: s.motion === 'reduced' || s.motion === 'off' ? true : 'auto',
       onMuteChange: (muted) => { if (saveFn) saveFn({ startSound: !muted }); },
     });
     preview.intro = p;

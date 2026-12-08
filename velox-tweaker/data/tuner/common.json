@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "checked": "2026-12-07",
+  "comment": "KI-Spiel-Tuner (core/Tuner.ps1): goals, Windows-level items, hardware tiers and the texts every game shares. Every path, format and key in data/tuner/games/*.json was checked on the date above; the sources are listed per game. Validated by Test-VxTunerData (tests group 'tuner').",
+  "goals": [
+    { "id": "fps", "label": "Maximale FPS", "desc": "So viele Bilder pro Sekunde wie möglich – die Grafik darf dafür einfacher aussehen." },
+    { "id": "balanced", "label": "Ausgewogen", "desc": "Flüssig und trotzdem schön – der beste Kompromiss für die meisten." },
+    { "id": "quality", "label": "Schön bei Ziel-FPS", "desc": "So schön wie möglich, solange dein Ziel (z. B. deine Monitor-Hz) gehalten wird." },
+    { "id": "esport", "label": "Esport / Wettkampf", "desc": "Niedrigste Verzögerung und gute Sichtbarkeit – nur bei Wettkampf-Shootern.", "competitiveOnly": true }
+  ],
+  "tiers": [
+    { "id": "low", "label": "Einsteiger-Hardware", "desc": "Grafikkarte mit weniger als 4 GB Speicher oder Grafik im Prozessor" },
+    { "id": "mid", "label": "Mittelklasse", "desc": "Grafikkarte mit 4 bis 7 GB Speicher" },
+    { "id": "high", "label": "Oberklasse", "desc": "Grafikkarte mit 8 GB Speicher oder mehr" }
+  ],
+  "windows": [
+    {
+      "id": "gpu",
+      "label": "Grafikkarte: Höchstleistung für dieses Spiel",
+      "why": "Windows startet das Spiel immer auf der schnellsten Grafikkarte. Das zählt vor allem bei Laptops mit zwei Grafikchips.",
+      "effect": "Bei Laptops mit zwei Grafikchips oft ein großer Unterschied, bei einem PC mit nur einer Grafikkarte kaum messbar.",
+      "tradeoff": "Auf Laptops etwas mehr Stromverbrauch und Wärme.",
+      "risk": "safe",
+      "sources": ["ms-gpu-pref", "ms-gpu-settings"]
+    },
+    {
+      "id": "fso",
+      "label": "Vollbild-Optimierung aus (nur dieses Spiel)",
+      "why": "Echtes Vollbild statt des optimierten randlosen Modus. Hilft manchmal, wenn ein Spiel im Vollbild verzögert wirkt.",
+      "effect": "Laut Microsoft bei fast allen Spielen gleich schnell – meist kaum messbar. Nur behalten, wenn deine Messung es zeigt.",
+      "tradeoff": "Alt+Tab kann ein bisschen länger dauern.",
+      "risk": "safe",
+      "sources": ["ms-fso"]
+    }
+  ],
+  "privacy": "An die KI gehen nur: deine Hardware (Prozessor, Grafikkarte, Arbeitsspeicher, Windows-Version, Monitor-Hz), der Spielname und die Werte der freigegebenen Einstellungen. Keine Namen, keine Pfade, keine Dateien.",
+  "safety": "VELOX ändert nur die Einstellungsdatei, die das Spiel selbst schreibt – genau so, als würdest du im Grafikmenü klicken. Nie Spieldateien, nie eingeschleuste Dateien, nichts, was ein Anti-Cheat prüft.",
+  "sources": [
+    { "id": "ms-gpu-pref", "title": "Microsoft Support: Grafikeinstellungen pro App (Optimierungen für Spiele im Fenstermodus)", "url": "https://support.microsoft.com/en-us/topic/3f006843-2c7e-4ed0-9a5e-f9389e535952", "kind": "official", "about": "Grafik-Vorgabe pro App: „Höchstleistung“ nutzt die stärkste Grafikkarte" },
+    { "id": "ms-gpu-settings", "title": "Microsoft DirectX Blog: Navigating the redesigned Graphics Settings page", "url": "https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page", "kind": "official", "about": "Wo Windows die Grafik-Vorgabe pro App speichert und anzeigt" },
+    { "id": "ms-fso", "title": "Microsoft DirectX Blog: Demystifying Full Screen Optimizations", "url": "https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations", "kind": "official", "about": "Vollbild-Optimierung: fast immer gleich schnell wie exklusives Vollbild" }
+  ]
+}

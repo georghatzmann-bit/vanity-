@@ -1,7 +1,7 @@
 // Übersicht: score hero, system cards, stats, top findings, quick tiles.
 import { icon } from '../icons.js';
 import { h, clear, scoreRing, button, countUp, fmtRelative, fmtDate, fmtNumber, emptyState, stagger, badge, append, plural, reducedMotion } from '../ui.js';
-import { api } from '../api.js';
+import { api, request } from '../api.js';
 import { severityBadge, applyFix } from './advisor.js';
 import { engineShort } from '../ai.js';
 
@@ -267,11 +267,25 @@ export default {
       t.addEventListener('click', () => ctx.navigate(page, opts));
       return t;
     };
+    // ---- KI-Spiel-Tuner: "Zuletzt getunt" (GET /api/tuner/state, quiet - the tile works without it)
+    function tunerTile() {
+      const t = tile('sliders', 'KI-Spiel-Tuner', 'Die KI recherchiert, stellt ein und misst – pro Spiel', 'tuner');
+      request('GET', '/api/tuner/state', undefined, { quietNetwork: true, timeout: 4000 }).then((st) => {
+        const r = st && (st.recent || [])[0];
+        const d = t.querySelector('.tile-desc');
+        if (!r || !d || !t.isConnected) return;
+        const v = r.verdict && r.verdict.avgPct !== undefined && r.verdict.avgPct !== null ? ' · ' + (r.verdict.avgPct > 0 ? '+' : '') + fmtNumber(Number(r.verdict.avgPct), 1) + ' % FPS' : '';
+        d.textContent = 'Zuletzt getunt: ' + r.name + v;
+        t.dataset.recent = r.id;
+      }).catch(() => {});
+      return t;
+    }
     const tiles = h('div', { class: 'tile-grid' },
       tile('stack', 'Preset anwenden', 'Fertige Pakete für Gaming, Esport, Laptop …', 'presets'),
       tile('undo', 'Detweak', 'Tweaks anderer Tools sauber zurücksetzen', 'detweak'),
       tile('broom', 'Reinigung', 'Temp-Dateien und Caches löschen', 'cleanup'),
       tile('gamepad', 'Spiele boosten', 'Priorität und Grafikkarte pro Spiel', 'games'),
+      tunerTile(),
       tile('board', 'BIOS-Check', 'Was du im BIOS für deine Spiele einstellen solltest', 'bios'));
 
     append(el, 

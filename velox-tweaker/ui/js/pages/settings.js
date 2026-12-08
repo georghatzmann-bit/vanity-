@@ -4,6 +4,8 @@ import { icon } from '../icons.js';
 import { h, clear, button, toggle, segmented, optionRow, toast, confirmDialog, badge, append, radioKeys, startHint } from '../ui.js';
 import { aiSection } from './settings-ai.js';
 import { splash } from '../splash.js';
+// ---- Themes & Motion (VELOX 2.0): Aussehen (colour themes, motion levels, living background)
+import { lookSection } from './settings-look.js';
 
 // Windows restore points (settings.restorePoints, docs/ARCHITECTURE.md section 8)
 export const RP_MODES = [
@@ -31,7 +33,7 @@ export function introMode(settings) {
 export { MODELS } from './settings-ai.js';
 
 export default {
-  id: 'settings', title: 'Einstellungen', icon: 'cog', desc: 'Start, Sicherheit und KI', keywords: 'optionen ton sound start animation startanimation intro lang kurz aus api key claude code groq ki',
+  id: 'settings', title: 'Einstellungen', icon: 'cog', desc: 'Aussehen, Start, Sicherheit und KI', keywords: 'optionen ton sound start animation startanimation intro lang kurz aus api key claude code groq ki aussehen farbe farben thema theme design cyber toxic blutmond ultraviolett eis gold hintergrund bewegung',
   mount(el, ctx, opts) {
     const s = () => ctx.settings;
 
@@ -64,17 +66,8 @@ export default {
     });
     intro.dataset.testid = 'intro-mode';
     introRow.querySelector('.opt-control').append(h('div', { class: 'intro-ctl' }, intro, replay));
-    const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const motion = segmented({
-      label: 'Animationen', value: s().motion === 'reduced' ? 'reduced' : 'full',
-      options: [{ value: 'full', label: 'Voll', icon: 'sparkles' }, { value: 'reduced', label: 'Reduziert', icon: 'motion' }],
-      onChange: async (v) => {
-        const prev = s().motion === 'reduced' ? 'reduced' : 'full';
-        const ok = await ctx.saveSettings({ motion: v }, { silent: true });
-        if (ok) toast({ type: 'ok', title: v === 'reduced' ? 'Animationen reduziert' : 'Alle Animationen an' });
-        else motion.select(prev);
-      }
-    });
+    // ---- Themes & Motion: the motion setting moved to "Aussehen" (four levels, settings-look.js)
+    const look = lookSection(ctx);
 
     // ---------- safety
     const risky = toggle({ checked: s().confirmRisky !== false, label: 'Bei riskanten Tweaks nachfragen', onChange: async (v) => {
@@ -115,10 +108,10 @@ export default {
       h('div', { class: 'set-head' }, h('span', { class: 'set-icon' }, icon(ic, 18)), h('div', {}, h('h2', { class: 'section-title', text: title }), h('p', { class: 'section-desc', text: desc }))), ...children);
 
     append(el, h('div', { class: 'set-grid' },
-      section('look', 'sparkles', 'Start und Bewegung', 'Wie VELOX startet und sich bewegt.',
+      section('theme', 'palette', 'Aussehen', 'Farbthema, Animationen und Hintergrund – wirkt sofort.', look.el),
+      section('look', 'sparkles', 'Start', 'Wie VELOX startet.',
         optionRow({ icon: 'volume', title: 'Start-Sound', desc: 'Ein kurzer Klang zur Startanimation. Taste M schaltet ihn auch beim Start um.', control: startSound }),
-        introRow,
-        optionRow({ icon: 'motion', title: 'Animationen', desc: osReduced ? 'Windows wünscht weniger Bewegung – VELOX hält sich daran.' : 'Reduziert schaltet Bewegungen ab und lässt nur sanfte Überblendungen.', control: motion })),
+        introRow),
       section('safety', 'shield', 'Sicherheit', 'Schutz vor ungewollten Änderungen.',
         optionRow({ title: 'Bei riskanten Tweaks nachfragen', desc: 'Zeigt eine Warnung mit Häkchen, bevor ein riskanter Tweak vorgemerkt wird.', control: risky }),
         h('div', { class: 'rp-block' },
@@ -138,6 +131,7 @@ export default {
     ctx.on('settings', () => {
       startSound.setChecked(s().startSound !== false); markRp(rpMode(s()));
       intro.select(introMode(s())); introRow.querySelector('.opt-desc').textContent = introDesc(introMode(s()));
+      look.refresh();   // ---- Themes & Motion
     });
   }
 };

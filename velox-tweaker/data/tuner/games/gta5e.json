@@ -1,0 +1,73 @@
+{
+  "id": "gta5e",
+  "name": "GTA V Enhanced",
+  "fullName": "Grand Theft Auto V Enhanced",
+  "mode": "guide",
+  "competitive": false,
+  "antiCheat": "Rockstar-eigene Erkennung im Online-Modus",
+  "match": {
+    "exe": [
+      "gta5_enhanced.exe"
+    ],
+    "names": [
+      "grand theft auto v enhanced",
+      "gta v enhanced"
+    ],
+    "sources": [
+      "steam",
+      "rockstar",
+      "epic"
+    ]
+  },
+  "processes": [
+    "GTA5_Enhanced.exe",
+    "PlayGTAV.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on"
+  ],
+  "note": "Die Enhanced-Version speichert ihre Grafik in Dokumente\\Rockstar Games\\GTAV Enhanced\\settings.xml, aber mit anderen Optionen (Raytracing, DLSS/FSR) als die Legacy-Version. Die Schlüssel sind noch nicht sicher genug belegt – darum Checkliste.",
+  "guideReason": "Die Enhanced-Version speichert ihre Grafik in Dokumente\\Rockstar Games\\GTAV Enhanced\\settings.xml, aber mit anderen Optionen (Raytracing, DLSS/FSR) als die Legacy-Version. Die Schlüssel sind noch nicht sicher genug belegt – darum Checkliste.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "gtae-rt",
+      "text": "Raytracing aus, wenn die FPS nicht reichen – kostet am meisten.",
+      "goals": [
+        "fps",
+        "balanced"
+      ]
+    },
+    {
+      "id": "gtae-up",
+      "text": "DLSS/FSR auf „Qualität“.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality"
+      ]
+    },
+    {
+      "id": "gtae-grass",
+      "text": "Grasqualität höchstens „Sehr hoch“ – Ultra kostet viel.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "minitool-gtae",
+      "title": "MiniTool: Speicherort GTA V Enhanced (settings.xml)",
+      "url": "https://www.minitool.com/news/grand-theft-auto-v-enhanced-save-file-location.html",
+      "kind": "community",
+      "about": "Dokumente\\Rockstar Games\\GTAV Enhanced\\settings.xml"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+/* Presets & KI: the preset construction kit (ui/js/pages/presets.js). Colours only from the theme
+   variables (brand/themes.css redefines them per theme); motion only transform/opacity. */
+.pk { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+@media (max-width: 1180px) { .pk { grid-template-columns: 1fr; } }
+.pk-main { display: grid; gap: 24px; min-width: 0; }
+.pk-step { display: grid; gap: 12px; }
+.pk-step-head { display: flex; align-items: flex-start; gap: 12px; }
+.pk-step-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 var(--fs-3)/1 var(--mono); color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+
+/* bases: radio cards */
+.pk-bases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1360px) { .pk-bases { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pk-base {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; min-width: 0; text-align: left; color: inherit;
+  border: 0; border-radius: var(--r-card); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); cursor: pointer;
+  transition: background-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease);
+}
+.pk-base:hover { background: var(--s3); box-shadow: var(--edge-hi); transform: translateY(-1px); }
+.pk-base:active { transform: scale(.985); }
+.pk-base.is-on { background: var(--sel-bg); box-shadow: var(--sel-edge); }
+.pk-base-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 4px; }
+.pk-icon { flex: none; width: 38px; height: 38px; border-radius: var(--r-ctl); display: grid; place-items: center; color: var(--muted); background: var(--s3); box-shadow: inset 0 0 0 1px var(--vx-line-2); transition: color var(--t-fast), background-color var(--t-fast); }
+.pk-base.is-on .pk-icon, .pk-addon.is-on .pk-icon { color: var(--bg); background: var(--text); box-shadow: none; }
+.pk-radio { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--vx-line-2); transition: box-shadow var(--t-fast); }
+.pk-base.is-on .pk-radio { box-shadow: inset 0 0 0 5px var(--text); }
+.pk-tip { white-space: nowrap; }
+.pk-name { font: 600 var(--fs-2)/1.3 var(--font-display); }
+.pk-tagline { font-size: var(--fs-3); color: var(--muted); }
+.pk-rel { font: 500 11px/1.4 var(--mono); color: var(--faint); }
+.pk-count { margin-top: auto; padding-top: 8px; font-size: var(--fs-3); color: var(--muted); }
+.pk-count strong { color: var(--text); font: 600 var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; }
+
+/* add-ons: switch cards */
+.pk-addons { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.pk-addon {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; color: inherit;
+  border: 0; border-radius: var(--r-card); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); cursor: pointer;
+  transition: background-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease);
+}
+.pk-addon .pk-icon { width: 32px; height: 32px; }
+.pk-addon:hover { background: var(--s3); box-shadow: var(--edge-hi); }
+.pk-addon:active { transform: scale(.99); }
+.pk-addon.is-on { background: var(--sel-bg); box-shadow: var(--sel-edge); }
+.pk-addon-text { display: flex; flex-direction: column; min-width: 0; }
+.pk-effect { font: 600 var(--fs-3)/1 var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pk-addon.is-on .pk-effect { color: var(--text); }
+.pk-switch { position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--s4); box-shadow: inset 0 0 0 1px var(--vx-line-2); transition: background-color var(--t-fast); }
+.pk-switch-knob { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform var(--t) var(--spring), background-color var(--t-fast); }
+.pk-addon.is-on .pk-switch { background: var(--text); }
+.pk-addon.is-on .pk-switch-knob { transform: translateX(14px); background: var(--bg); }
+
+/* summary */
+.pk-summary { position: sticky; top: 16px; display: grid; gap: 12px; padding: 20px; }
+@media (max-width: 1180px) { .pk-summary { position: static; } }
+.pk-sum-name { margin: 0; font: 600 var(--fs-1)/1.25 var(--font-display); }
+.pk-big { display: flex; align-items: baseline; gap: 8px; }
+.pk-big-n { font: 600 var(--fs-display)/1 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pk-big span { color: var(--muted); }
+.pk-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pk-row { display: flex; gap: 8px; font-size: var(--fs-3); color: var(--text-2); }
+.pk-row strong { min-width: 32px; font: 600 var(--fs-3) var(--mono); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.pk-row.is-muted, .pk-row.is-muted strong { color: var(--muted); }
+.pk-feat { display: grid; gap: 6px; }
+.pk-feat-head { font-size: 11px; font-weight: 600; color: var(--faint); }
+.pk-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pk-chip { padding: 2px 8px; border-radius: var(--r-chip); font-size: 11px; color: var(--text-2); background: var(--tint-2); box-shadow: inset 0 0 0 1px var(--s4); }
+.pk-chip.is-lost { color: var(--warn); background: rgba(var(--vx-bone-rgb), .03); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.pk-risk { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid var(--s4); }
+.pk-actions { display: grid; gap: 8px; }
+.pk-go { width: 100%; justify-content: center; }
+.pv-parts { display: grid; gap: 6px; }
+.pv-parts strong { color: var(--text); }
+.pv-rev .pv-name { color: var(--text-2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]):not([data-motion="off"]) .pk-big-n { transition: opacity var(--t) var(--ease); }
+}

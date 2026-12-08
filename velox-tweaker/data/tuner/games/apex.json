@@ -1,0 +1,47 @@
+{
+  "id": "apex",
+  "name": "Apex Legends",
+  "fullName": "Apex Legends",
+  "mode": "files",
+  "competitive": true,
+  "antiCheat": "Easy Anti-Cheat",
+  "match": { "exe": ["r5apex.exe", "r5apex_dx12.exe"], "names": ["apex legends"], "sources": ["steam", "ea"] },
+  "processes": ["r5apex.exe", "r5apex_dx12.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.apex-priority", "gaming.gamemode-on", "latency.mouse-accel-off"],
+  "note": "VELOX ändert in videoconfig.txt nur Werte, die du auch im Videomenü einstellen kannst – nichts unterhalb der Menü-Grenzen, wie es manche Anleitungen tun.",
+  "configs": [
+    {
+      "id": "video",
+      "label": "Videoeinstellungen (videoconfig.txt)",
+      "format": "vdf",
+      "paths": ["%SAVEDGAMES%\\Respawn\\Apex\\local\\videoconfig.txt"],
+      "sources": ["ea-videoconfig", "esportstales-apex"],
+      "readOnly": { "allowed": true, "why": "Apex setzt die Datei nach Updates manchmal zurück. Schreibgeschützt bleiben deine Werte – das Videomenü im Spiel ist dann aber gesperrt, bis du den Schutz wieder aufhebst.", "sources": ["ea-readonly"] },
+      "keys": [
+        { "key": "setting.mat_vsync_mode", "label": "V-Sync", "group": "Anzeige", "type": "enum", "values": [{ "v": "0", "label": "Aus" }, { "v": "1", "label": "An" }], "role": "vsync", "impact": 1, "suspect": 0, "effect": "Aus = weniger Eingabeverzögerung.", "tradeoff": "Aus = mögliches Bildreißen.", "sources": ["esportstales-apex", "bili-apex"] },
+        { "key": "setting.ssao_enabled", "label": "Umgebungsverdeckung", "group": "Grafik", "type": "bool", "boolStyle": "1/0", "costOn": true, "impact": 2, "suspect": 0, "effect": "Spürbar.", "tradeoff": "Aus = etwas flacheres Bild.", "sources": ["esportstales-apex", "bili-apex"] }
+      ]
+    }
+  ],
+  "presets": {
+    "fps": { "low": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "mid": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "high": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" } },
+    "balanced": { "low": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "mid": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "1" }, "high": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "1" } },
+    "quality": { "low": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "mid": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "1" }, "high": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "1" } },
+    "esport": { "low": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "mid": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" }, "high": { "setting.mat_vsync_mode": "0", "setting.ssao_enabled": "0" } }
+  },
+  "checklist": [
+    { "id": "apex-reflex", "text": "NVIDIA-Grafikkarte: im Videomenü „NVIDIA Reflex“ auf „Aktiviert + Boost“.", "goals": ["esport", "fps"] },
+    { "id": "apex-shadow", "text": "Schatten (Sonnenschatten-Abdeckung, Spot-Schatten) auf Niedrig – das bringt in Apex am meisten FPS.", "goals": ["fps", "esport"] },
+    { "id": "apex-texture", "text": "Textur-Streaming-Budget passend zum Grafikspeicher wählen – zu hoch führt zu Rucklern.", "goals": ["fps", "balanced", "quality", "esport"] },
+    { "id": "apex-fullscreen", "text": "Anzeigemodus „Vollbild“ wählen.", "goals": ["fps", "esport"] }
+  ],
+  "launchOptions": [
+    { "text": "+fps_max 0", "why": "Hebt die feste FPS-Grenze von Apex auf. Mit einer Zahl knapp über deinen Monitor-Hz bekommst du gleichmäßigere Bildzeiten.", "where": "Steam: Eigenschaften → Startoptionen · EA app: Spiel → Verwalten → Eigenschaften → Erweiterte Startoptionen", "sources": ["esportstales-apex"] }
+  ],
+  "sources": [
+    { "id": "ea-videoconfig", "title": "EA-Forum: videoconfig-Datei fehlt (Speicherort)", "url": "https://forums.ea.com/discussions/apex-legends-technical-issues-en/videoconfig-file-missing/5668809", "kind": "community", "about": "%UserProfile%\\Saved Games\\Respawn\\Apex\\local\\videoconfig.txt; das Spiel erzeugt sie neu" },
+    { "id": "ea-readonly", "title": "EA-Forum: Apex setzt Videoeinstellungen zurück (Schreibschutz)", "url": "https://forums.ea.com/discussions/apex-legends-technical-issues-en/apex-always-resetting-video-settings/5494455", "kind": "community", "about": "Schreibschutz hält die Werte, sperrt aber das Videomenü" },
+    { "id": "esportstales-apex", "title": "EsportsTales: Apex Legends – videoconfig, Einstellungen, Startoptionen", "url": "https://www.esportstales.com/apex-legends/how-to-increase-fps-videoconfig-settings-launch-options", "kind": "community", "about": "Schlüssel der videoconfig.txt und Startoption +fps_max" },
+    { "id": "bili-apex", "title": "Bilibili: Apex-videoconfig Übersetzung der Schlüssel", "url": "https://www.bilibili.com/opus/621965926517259925", "kind": "community", "about": "Bedeutung von setting.mat_vsync_mode und setting.ssao_enabled" }
+  ]
+}

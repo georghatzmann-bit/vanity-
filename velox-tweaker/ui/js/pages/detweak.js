@@ -3,12 +3,15 @@
 import { icon } from '../icons.js';
 import { h, clear, button, checkbox, badge, riskBadge, confirmDialog, emptyState, stagger, plural, countUp, toast, fmtRelative, append, reducedMotion } from '../ui.js';
 import { fmtValue, describeAction } from '../tweakrow.js';
+// Presets & KI: "danach anwenden" takes a preset key of the construction kit (base+add-ons, old ids map)
+import { composePreset, presetChoices } from './presets.js';
 
 export default {
   id: 'detweak', title: 'Detweak', icon: 'undo', desc: 'Tweaks anderer Tools finden und sauber zurücksetzen', keywords: 'zurücksetzen reset fremd standard default',
   mount(el, ctx, opts) {
     opts = opts || {};
     let thenApply = opts.thenApply ? 'preset:' + opts.thenApply : (ctx.cache.detweakThen || '');
+    if (thenApply.startsWith('preset:')) { const c0 = composePreset(ctx, thenApply); thenApply = c0 ? 'preset:' + c0.key : ''; } // old ids ("ultimate") map to the kit
     const selected = new Set();
     const cmdSel = new Set();
     const restorePoint = true; // allows the policy's extra point (settings.restorePoints), never forces one
@@ -29,18 +32,19 @@ export default {
         h('div', { class: 'hero-actions' }, scanBtn)));
     const body = h('div', { class: 'dt-body' });
     append(el, hero, body);
-    const fromPreset = opts.thenApply ? ctx.presets.find(x => x.id === opts.thenApply) : null;
+    const fromPreset = opts.thenApply ? composePreset(ctx, opts.thenApply) : null;
+    const thenComp = () => thenApply && thenApply !== 'ai' ? composePreset(ctx, thenApply) : null;
 
     function thenIds() {
       if (!thenApply) return [];
       if (thenApply === 'ai') return ((ctx.cache.advisor && ctx.cache.advisor.plan) || []).map(p => p.id).filter(id => { const t = ctx.byId.get(id); return t && t.kind === 'toggle' && ctx.applicable(t); });
-      const p = ctx.presets.find(x => 'preset:' + x.id === thenApply);
+      const p = thenComp();
       return p ? (p.ids || []).filter(id => { const t = ctx.byId.get(id); return t && (t.kind || 'toggle') === 'toggle' && ctx.applicable(t); }) : [];
     }
     function thenName() {
       if (!thenApply) return '';
       if (thenApply === 'ai') return 'dein letzter KI-Plan';
-      const p = ctx.presets.find(x => 'preset:' + x.id === thenApply);
+      const p = thenComp();
       return p ? '„' + p.name + '“' : '';
     }
 
@@ -170,7 +174,7 @@ export default {
       });
       const select = h('select', { class: 'select', 'aria-label': 'Danach anwenden', 'data-testid': 'detweak-then' },
         h('option', { value: '', text: 'Nichts – nur zurücksetzen' }),
-        ctx.presets.map(p => h('option', { value: 'preset:' + p.id, text: 'Preset: ' + p.name })),
+        presetChoices(ctx, thenApply && thenApply !== 'ai' ? thenApply.replace(/^preset:/, '') : '').map(p => h('option', { value: 'preset:' + p.key, text: 'Preset: ' + p.name })),
         ctx.cache.advisor ? h('option', { value: 'ai', text: 'Letzter KI-Plan (' + (ctx.cache.advisor.plan || []).length + ' Tweaks)' }) : null);
       select.value = thenApply;
       if (select.value !== thenApply) thenApply = '';

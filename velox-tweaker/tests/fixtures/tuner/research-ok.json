@@ -1,0 +1,15 @@
+{
+  "summary": "Mit dieser Hardware lohnen sich vor allem Schatten, Spiegelungen und Kantenglättung zu kürzen – Texturen kannst du hoch lassen.",
+  "changes": [
+    { "key": "graphics/ShadowQuality", "to": "1", "why": "Schatten kosten in der Stadt am meisten Leistung.", "effect": "Laut NVIDIA-Messung gut 10 bis 20 % mehr FPS in Stadtszenen.", "tradeoff": "Gröbere Schattenkanten.", "risk": "safe", "sources": ["https://www.nvidia.com/en-us/geforce/news/grand-theft-auto-v-pc-graphics-and-performance-guide/", "https://example.org/gta-v-guide"] },
+    { "key": "graphics/MSAA", "to": "0", "why": "MSAA ist die teuerste Kantenglättung.", "effect": "Je nach Stufe 10 bis 30 % mehr FPS.", "tradeoff": "Kanten sehen treppiger aus.", "risk": "safe", "sources": ["https://example.org/gta-v-guide"] },
+    { "key": "graphics/TextureQuality", "to": "2", "why": "Texturen kosten kaum Leistung.", "effect": "kaum messbar", "tradeoff": "Keiner.", "risk": "safe", "sources": [] },
+    { "key": "graphics/DoesNotExist", "to": "3", "why": "Diese Einstellung gibt es nicht.", "effect": "", "tradeoff": "", "risk": "safe", "sources": [] },
+    { "key": "graphics/SSAO", "to": "9", "why": "Falscher Wert.", "effect": "", "tradeoff": "", "risk": "safe", "sources": [] }
+  ],
+  "windows": [ { "id": "gpu", "why": "Windows soll das Spiel auf der schnellsten Grafikkarte starten.", "effect": "Bei Laptops mit zwei Grafikchips oft viel, sonst kaum messbar.", "sources": [] } ],
+  "tweaks": [ { "id": "gaming.gamedvr-off", "why": "Die Xbox-Aufnahme im Hintergrund kostet Leistung." }, { "id": "security.vbs-off", "why": "Nicht erlaubt." } ],
+  "manual": [ { "text": "Im Spiel die Auflösungsskalierung auf 100 % lassen.", "why": "Alles andere macht das Bild unscharf.", "sources": [] } ],
+  "launch": [ { "text": "-nobenchmark", "why": "Überspringt den Benchmark-Check beim Start." }, { "text": "rm -rf /", "why": "Böse." } ],
+  "sources": [ { "url": "https://www.nvidia.com/en-us/geforce/news/grand-theft-auto-v-pc-graphics-and-performance-guide/", "title": "NVIDIA: GTA V Grafik-Guide" }, { "url": "https://example.org/gta-v-guide", "title": "Community-Guide mit Messwerten" } ]
+}

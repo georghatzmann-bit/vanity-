@@ -1,0 +1,17 @@
+"VideoConfig"
+{
+	"setting.cl_gib_allow"		"0"
+	"setting.cl_particle_fallback_base"		"3"
+	"setting.csm_enabled"		"1"
+	"setting.csm_coverage"		"2"
+	"setting.csm_cascade_res"		"1024"
+	"setting.fadedistance_scale"		"1.000000"
+	"setting.mat_vsync_mode"		"1"
+	"setting.mat_antialias_mode"		"12"
+	"setting.ssao_enabled"		"1"
+	"setting.r_lod_switch_scale"		"1"
+	"setting.defaultres"		"1920"
+	"setting.defaultresheight"		"1080"
+	"setting.fullscreen"		"1"
+	"setting.nowindowborder"		"0"
+}

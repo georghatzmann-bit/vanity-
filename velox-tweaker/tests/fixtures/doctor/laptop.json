@@ -1,0 +1,74 @@
+{
+  "comment": "Laptop für den PC-Doktor (core/Doctor.ps1): i7-12700H + RTX 3060 Laptop (BIOS-Fixture laptop-intel, passt zum simulierten Laptop-Profil). Akku 26 % verschlissen (412 Zyklen, powercfg-Akkubericht in laptop-battery.xml), C: knapp, Grafiktreiber über ein Jahr alt, ein Bluescreen 0x9F beim Aufwachen, Schnellstart an. Gleiche Felder wie die echten Proben.",
+  "now": "2026-12-06T18:00:00",
+  "admin": true,
+  "user": "Spieler",
+  "computer": "LAPTOP-ZOCK3R",
+  "bios": "laptop-intel",
+  "formFactor": "laptop",
+  "os": { "caption": "Microsoft Windows 11 Home", "build": 26200, "ubr": 10075, "displayVersion": "25H2", "edition": "Core", "lastBoot": "2026-12-04T13:36:00", "installDate": "2024-02-20T09:00:00" },
+  "disks": {
+    "disks": [
+      { "number": 0, "model": "SAMSUNG MZVL2512HCJQ-00BL7", "bus": "nvme", "media": "ssd", "sizeGB": 512, "health": "Healthy", "opStatus": [2], "system": true,
+        "rel": { "wear": 12, "temperature": 52, "temperatureMax": 71, "readErrorsTotal": 0, "readErrorsUncorrected": 0, "writeErrorsTotal": 0, "writeErrorsUncorrected": 0, "powerOnHours": 6120, "startStopCycles": 4210 } }
+    ],
+    "volumes": [ { "letter": "C", "sizeGB": 475.8, "freeGB": 38.5, "fs": "NTFS", "system": true } ]
+  },
+  "trim": { "ntfs": 0, "refs": 0, "source": "fsutil" },
+  "events": {
+    "days": 30,
+    "bugchecks": [ { "time": "2026-11-26T07:58:12", "code": "0x0000009f", "params": "0x00000003, 0xffffc58a1d2e8060, 0xfffff8062a677850, 0xffffc58a2470a5e0" } ],
+    "kernelPower": [ { "time": "2026-11-26T07:58:40", "code": "0x0000009f" } ],
+    "unexpected": [],
+    "whea": [],
+    "minidumps": { "readable": true, "files": [ { "time": "2026-11-26T07:58:50", "sizeKB": 1402 } ] },
+    "memoryDump": { "exists": false, "sizeMB": 0 }
+  },
+  "apps": { "source": "reliability", "crashes": [ { "time": "2026-11-30T16:11:02", "app": "Teams.exe", "module": "", "kind": "hang" } ] },
+  "devices": { "devices": [] },
+  "drivers": {
+    "drivers": [
+      { "name": "NVIDIA GeForce RTX 3060 Laptop GPU", "cls": "DISPLAY", "provider": "NVIDIA", "version": "31.0.15.5222", "date": "2024-03-28", "manufacturer": "NVIDIA" },
+      { "name": "Intel(R) Iris(R) Xe Graphics", "cls": "DISPLAY", "provider": "Intel Corporation", "version": "31.0.101.5186", "date": "2024-01-11", "manufacturer": "Intel Corporation" },
+      { "name": "Intel(R) Wi-Fi 6 AX201 160MHz", "cls": "NET", "provider": "Intel", "version": "23.60.1.2", "date": "2024-09-06", "manufacturer": "Intel Corporation" },
+      { "name": "Intel(R) Management Engine Interface #1", "cls": "SYSTEM", "provider": "Intel", "version": "2406.5.5.0", "date": "2024-02-22", "manufacturer": "Intel" },
+      { "name": "Realtek(R) Audio", "cls": "MEDIA", "provider": "Realtek Semiconductor Corp.", "version": "6.0.9549.1", "date": "2023-08-17", "manufacturer": "Realtek" }
+    ]
+  },
+  "boot": {
+    "boots": [
+      { "time": "2026-12-04T13:36:00", "bootMs": 31220, "mainMs": 19840, "postMs": 11380 },
+      { "time": "2026-11-26T08:00:10", "bootMs": 33410, "mainMs": 21330, "postMs": 12080 },
+      { "time": "2026-11-17T12:22:45", "bootMs": 29800, "mainMs": 18910, "postMs": 10890 },
+      { "time": "2026-11-08T09:50:30", "bootMs": 30950, "mainMs": 19500, "postMs": 11450 }
+    ],
+    "slow": [ { "time": "2026-11-26T08:01:05", "id": 101, "name": "Teams.exe", "friendly": "Microsoft Teams", "totalMs": 7820, "degradationMs": 5110 } ]
+  },
+  "pending": { "cbs": false, "wu": false, "fileRename": false, "fastStartup": true, "hibernate": true },
+  "startupCount": 9,
+  "security": {
+    "uac": { "lua": 1, "consentAdmin": 5, "secureDesktop": 1 },
+    "smartScreen": { "explorer": "Warn", "policy": null },
+    "firewall": { "domain": true, "private": true, "public": true, "source": "netsecurity" }
+  },
+  "defender": { "present": true, "antivirusEnabled": true, "realTime": true, "signatureAgeDays": 1, "tamper": true, "mode": "Normal", "avProducts": [ { "name": "Windows Defender", "enabled": true, "upToDate": true, "defender": true } ] },
+  "updates": { "lastInstall": "2026-11-20T02:41:00", "lastSearch": "2026-12-06T08:00:00", "source": "wua" },
+  "battery": { "present": true, "xmlFile": "laptop-battery.xml" },
+  "velox": { "latest": "same" },
+  "space": {
+    "root": "C:\\", "drive": "C", "totalBytes": 510888280064, "freeBytes": 41338591232, "partial": false, "ms": 9120, "files": 301120, "dirs": 55210, "skipped": 80,
+    "tree": { "name": "C:\\", "path": "C:\\", "bytes": 458264371200, "files": 301120, "children": [
+      { "name": "Users", "path": "C:\\Users", "bytes": 205084016640, "files": 150220, "children": [
+        { "name": "Spieler", "path": "C:\\Users\\Spieler", "bytes": 204010274816, "files": 149810, "children": [
+          { "name": "OneDrive", "path": "C:\\Users\\Spieler\\OneDrive", "bytes": 64424509440, "files": 22100 },
+          { "name": "Downloads", "path": "C:\\Users\\Spieler\\Downloads", "bytes": 55834574848, "files": 1210 },
+          { "name": "AppData", "path": "C:\\Users\\Spieler\\AppData", "bytes": 48318382080, "files": 110220 } ] } ] },
+      { "name": "Program Files (x86)", "path": "C:\\Program Files (x86)", "bytes": 141733920768, "files": 51110 },
+      { "name": "Program Files", "path": "C:\\Program Files", "bytes": 47244640256, "files": 50210 },
+      { "name": "Windows", "path": "C:\\Windows", "bytes": 32212254720, "files": 45110 },
+      { "name": "hiberfil.sys", "path": "C:\\hiberfil.sys", "bytes": 6710886400, "files": 1, "kind": "file" },
+      { "name": "pagefile.sys", "path": "C:\\pagefile.sys", "bytes": 4294967296, "files": 1, "kind": "file" }
+    ] },
+    "topFiles": [ { "path": "C:\\hiberfil.sys", "bytes": 6710886400 } ]
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "pingTargets": [
+    {
+      "id": "cloudflare",
+      "label": "Cloudflare",
+      "host": "1.1.1.1",
+      "desc": "Weltweites Anycast-Netz – meist ein Rechenzentrum in deiner Nähe (Frankfurt, Düsseldorf, Berlin …)."
+    },
+    {
+      "id": "google",
+      "label": "Google",
+      "host": "8.8.8.8",
+      "desc": "Googles öffentlicher DNS, ebenfalls Anycast."
+    },
+    {
+      "id": "quad9",
+      "label": "Quad9",
+      "host": "9.9.9.9",
+      "desc": "Gemeinnütziger DNS-Dienst aus der Schweiz, Anycast."
+    }
+  ],
+  "regionNote": "Offizielle Ping-Adressen für Spiele-Regionen veröffentlichen die großen Hersteller nicht – deshalb misst VELOX nur deinen eigenen Server (z. B. FiveM-IP:Port) und die öffentlichen Anycast-Ziele.",
+  "load": {
+    "download": "https://speed.cloudflare.com/__down?bytes=100000000",
+    "upload": "https://speed.cloudflare.com/__up",
+    "pingHost": "1.1.1.1",
+    "source": "speed.cloudflare.com – die Messpunkte von Cloudflares offiziellem Speedtest (github.com/cloudflare/speedtest)",
+    "maxDownloadMB": 300,
+    "maxUploadMB": 60
+  },
+  "grades": [
+    {
+      "grade": "A+",
+      "maxMs": 5,
+      "text": "Praktisch kein Bufferbloat – perfekt für Online-Spiele."
+    },
+    {
+      "grade": "A",
+      "maxMs": 30,
+      "text": "Sehr gut: Unter Last steigt der Ping kaum."
+    },
+    {
+      "grade": "B",
+      "maxMs": 60,
+      "text": "Gut: Lädt jemand etwas herunter, merkst du es im Spiel leicht."
+    },
+    {
+      "grade": "C",
+      "maxMs": 200,
+      "text": "Spürbar: Downloads oder Streams im Haushalt lassen den Ping deutlich steigen."
+    },
+    {
+      "grade": "D",
+      "maxMs": 400,
+      "text": "Schlecht: Unter Last laggt es stark. Im Router „SQM“ oder „Smart Queue“ einschalten hilft oft."
+    },
+    {
+      "grade": "F",
+      "maxMs": null,
+      "text": "Sehr schlecht: Unter Last wird Online-Spielen fast unmöglich. Router-Einstellung „SQM“/„QoS“ prüfen."
+    }
+  ],
+  "dnsResolvers": [
+    {
+      "id": "cloudflare",
+      "label": "Cloudflare",
+      "ip": "1.1.1.1",
+      "tweak": "network.dns-cloudflare",
+      "ip2": "1.0.0.1"
+    },
+    {
+      "id": "google",
+      "label": "Google",
+      "ip": "8.8.8.8",
+      "tweak": "network.dns-google",
+      "ip2": "8.8.4.4"
+    },
+    {
+      "id": "quad9",
+      "label": "Quad9",
+      "ip": "9.9.9.9",
+      "tweak": "network.dns-quad9",
+      "ip2": "149.112.112.112"
+    },
+    {
+      "id": "adguard",
+      "label": "AdGuard",
+      "ip": "94.140.14.14",
+      "tweak": "network.dns-adguard",
+      "ip2": "94.140.15.15"
+    }
+  ],
+  "dnsDomains": [
+    "google.com",
+    "youtube.com",
+    "discord.com",
+    "store.steampowered.com",
+    "epicgames.com",
+    "fivem.net",
+    "twitch.tv",
+    "reddit.com",
+    "microsoft.com",
+    "riotgames.com",
+    "rockstargames.com",
+    "amazon.de",
+    "wikipedia.org",
+    "spotify.com",
+    "ea.com",
+    "whatsapp.com"
+  ],
+  "fivemPort": 30120
+}

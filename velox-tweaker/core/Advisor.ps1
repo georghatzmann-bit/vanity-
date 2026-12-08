@@ -91,13 +91,12 @@ function Test-VxWifiTweak($Tweak) {
     return (([string]$Tweak.id + ' ' + [string]$Tweak.name) -match '(?i)wifi|wlan|wi-fi')
 }
 
-# Preset that matches an advisor goal; its tweak list was reviewed by hand.
+# Preset that matches an advisor goal; its tweak list was reviewed by hand. Presets & KI: the goal
+# maps to a base + add-ons of the construction kit (data/presets.json "goals", core/Presets.ps1).
 function Get-VxGoalPresetIds([string]$Goal) {
-    $presetId = $Goal
-    if ($Goal -eq 'balanced') { $presetId = 'safe' }
-    $p = @(@($global:VxCtx.Catalog.presets) | Where-Object { [string](Get-VxProp $_ 'id') -eq $presetId })[0]
-    if ($null -eq $p) { return @() }
-    return @(@(Get-VxProp $p 'ids' @()) | ForEach-Object { [string]$_ })
+    $r = Resolve-VxPreset $Goal $null -Goal
+    if ($null -eq $r) { return @() }
+    return @(@($r.ids) | ForEach-Object { [string]$_ })
 }
 
 # Exe names a tweak raises the priority of (IFEO\<exe>\PerfOptions), e.g. games.*-priority.
@@ -386,6 +385,9 @@ function Get-VxTweakTargetKeys($Tweak) {
             'reg' { $keys += ('reg|' + ([string]$a.path + '|' + [string]$a.name).ToLowerInvariant()) }
         }
     }
+    # Presets & KI: tweaks of one catalog "exclusive" group (DNS provider, power plan) exclude each other
+    $ex = [string](Get-VxProp $Tweak 'exclusive' '')
+    if ($ex) { $keys += ('x|' + $ex) }
     return $keys
 }
 

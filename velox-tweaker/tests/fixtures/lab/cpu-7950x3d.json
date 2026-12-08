@@ -1,0 +1,7 @@
+{
+  "name": "AMD Ryzen 9 7950X3D 16-Core Processor",
+  "caches": [
+    { "size": 100663296, "group": 0, "mask": "0x000000000000FFFF" },
+    { "size": 33554432, "group": 0, "mask": "0x00000000FFFF0000" }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "cs2",
+  "name": "Counter-Strike 2",
+  "fullName": "Counter-Strike 2",
+  "mode": "files",
+  "competitive": true,
+  "antiCheat": "Valve Anti-Cheat (VAC)",
+  "match": { "exe": ["cs2.exe"], "names": ["counter-strike 2", "counter strike 2", "cs2"], "sources": ["steam"] },
+  "processes": ["cs2.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.cs2-priority", "gaming.gamemode-on", "latency.mouse-accel-off"],
+  "note": "Die Videoeinstellungen liegen pro Steam-Konto in cs2_video.txt. VELOX ändert nur Werte, die es dort schon gibt.",
+  "configs": [
+    {
+      "id": "video",
+      "label": "Videoeinstellungen (cs2_video.txt)",
+      "format": "vdf",
+      "paths": ["%STEAM%\\userdata\\*\\730\\local\\cfg\\cs2_video.txt"],
+      "sources": ["valve-vcfg", "swap-cfg", "escorenews-cs2"],
+      "readOnly": { "allowed": false, "why": "", "sources": [] },
+      "keys": [
+        { "key": "setting.mat_vsync", "label": "V-Sync", "group": "Anzeige", "type": "enum", "values": [{ "v": "0", "label": "Aus" }, { "v": "1", "label": "An" }], "role": "vsync", "impact": 1, "suspect": 0, "effect": "Aus = weniger Eingabeverzögerung.", "tradeoff": "Aus = mögliches Bildreißen.", "sources": ["scribd-cs2", "gist-video"] },
+        { "key": "setting.msaa_samples", "label": "Kantenglättung (MSAA)", "group": "Grafik", "type": "enum", "values": [{ "v": "0", "label": "Aus" }, { "v": "2", "label": "2×" }, { "v": "4", "label": "4×" }, { "v": "8", "label": "8×" }], "impact": 2, "suspect": 1, "effect": "Spürbar; 4× ist bei vielen Profis Standard für klare Kanten.", "tradeoff": "Aus = flimmernde Kanten, Gegner an Kanten schwerer zu erkennen.", "sources": ["scribd-cs2", "gist-video"] },
+        { "key": "setting.videocfg_shadow_quality", "label": "Schattenqualität", "group": "Grafik", "type": "enum", "values": [{ "v": "0", "label": "Niedrig" }, { "v": "1", "label": "Mittel" }, { "v": "2", "label": "Hoch" }, { "v": "3", "label": "Sehr hoch" }], "impact": 2, "suspect": 1, "effect": "Spürbar. Höhere Schatten zeigen Gegner-Schatten früher – ein echter Vorteil.", "tradeoff": "Niedrig = mehr FPS, weniger Spieler-Schatten.", "sources": ["escorenews-cs2", "scribd-cs2"] },
+        { "key": "setting.r_low_latency", "label": "NVIDIA Reflex (geringe Latenz)", "group": "Anzeige", "type": "enum", "values": [{ "v": "0", "label": "Aus" }, { "v": "1", "label": "An" }], "role": "latency", "impact": 1, "suspect": 0, "effect": "Weniger Eingabeverzögerung auf NVIDIA-Karten, FPS fast gleich.", "tradeoff": "Nur bei NVIDIA wirksam.", "sources": ["scribd-cs2"] }
+      ]
+    }
+  ],
+  "presets": {
+    "fps": {
+      "low": { "setting.mat_vsync": "0", "setting.msaa_samples": "0", "setting.videocfg_shadow_quality": "0", "setting.r_low_latency": "1" },
+      "mid": { "setting.mat_vsync": "0", "setting.msaa_samples": "0", "setting.videocfg_shadow_quality": "1", "setting.r_low_latency": "1" },
+      "high": { "setting.mat_vsync": "0", "setting.msaa_samples": "2", "setting.videocfg_shadow_quality": "1", "setting.r_low_latency": "1" }
+    },
+    "balanced": {
+      "low": { "setting.mat_vsync": "0", "setting.msaa_samples": "2", "setting.videocfg_shadow_quality": "1", "setting.r_low_latency": "1" },
+      "mid": { "setting.mat_vsync": "0", "setting.msaa_samples": "4", "setting.videocfg_shadow_quality": "2", "setting.r_low_latency": "1" },
+      "high": { "setting.mat_vsync": "0", "setting.msaa_samples": "4", "setting.videocfg_shadow_quality": "2", "setting.r_low_latency": "1" }
+    },
+    "quality": {
+      "low": { "setting.mat_vsync": "0", "setting.msaa_samples": "2", "setting.videocfg_shadow_quality": "1" },
+      "mid": { "setting.mat_vsync": "0", "setting.msaa_samples": "4", "setting.videocfg_shadow_quality": "2" },
+      "high": { "setting.mat_vsync": "0", "setting.msaa_samples": "8", "setting.videocfg_shadow_quality": "3" }
+    },
+    "esport": {
+      "low": { "setting.mat_vsync": "0", "setting.msaa_samples": "2", "setting.videocfg_shadow_quality": "1", "setting.r_low_latency": "1" },
+      "mid": { "setting.mat_vsync": "0", "setting.msaa_samples": "4", "setting.videocfg_shadow_quality": "2", "setting.r_low_latency": "1" },
+      "high": { "setting.mat_vsync": "0", "setting.msaa_samples": "4", "setting.videocfg_shadow_quality": "2", "setting.r_low_latency": "1" }
+    }
+  },
+  "checklist": [
+    { "id": "cs2-contrast", "text": "Im Spiel unter Video → Erweitert „Spielerkontrast verstärken“ einschalten – Gegner heben sich besser ab.", "goals": ["esport", "balanced"] },
+    { "id": "cs2-fsr", "text": "FidelityFX Super Resolution nur nutzen, wenn die FPS sonst nicht reichen – es macht das Bild weicher.", "goals": ["fps", "balanced", "quality", "esport"] },
+    { "id": "cs2-fullscreen", "text": "Anzeigemodus „Vollbild“ wählen.", "goals": ["fps", "esport"] }
+  ],
+  "launchOptions": [
+    { "text": "+fps_max 0", "why": "Hebt die FPS-Grenze auf. Willst du eine feste Grenze, nimm statt 0 eine Zahl knapp über deinen Monitor-Hz.", "where": "Steam → Bibliothek → Rechtsklick auf Counter-Strike 2 → Eigenschaften → Startoptionen", "sources": ["swap-cfg"] }
+  ],
+  "sources": [
+    { "id": "valve-vcfg", "title": "Valve Developer Community: VCFG (Speicherort der CS2-Konfiguration)", "url": "https://developer.valvesoftware.com/wiki/VCFG", "kind": "official", "about": "CS2-Konfiguration unter Steam\\userdata\\<SteamID>\\730\\local\\cfg" },
+    { "id": "swap-cfg", "title": "swap.gg: Wo liegt die CS2-Konfigurationsdatei?", "url": "https://swap.gg/blog/where-is-the-cs2-config-file-located", "kind": "community", "about": "Pfad von cs2_video.txt, Startoptionen" },
+    { "id": "escorenews-cs2", "title": "Escorenews: CS2-Spielerschatten auf niedrigen Einstellungen", "url": "https://escorenews.com/en/csgo/article/53451-how-to-enable-cs2-player-shadows-on-low-settings-without-losing-fps", "kind": "community", "about": "cs2_video.txt ist eine Textdatei im cfg-Ordner; Schatten-Einstellungen" },
+    { "id": "scribd-cs2", "title": "Beispiel einer cs2_video.txt (Schlüssel und Werte)", "url": "https://www.scribd.com/document/889449359/cs2-video", "kind": "community", "about": "setting.r_low_latency, setting.videocfg_shadow_quality, setting.msaa_samples" },
+    { "id": "gist-video", "title": "GitHub Gist: Valve-Videoconfig mit setting.mat_vsync", "url": "https://gist.github.com/JMorell/12278de3b904ae75a07321705761cff7", "kind": "community", "about": "Format \"setting.mat_vsync\" \"0\" in Valves Video-Konfiguration" }
+  ]
+}

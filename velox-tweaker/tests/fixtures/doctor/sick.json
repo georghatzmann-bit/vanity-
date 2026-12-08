@@ -1,0 +1,179 @@
+{
+  "comment": "Kranker PC für den PC-Doktor (core/Doctor.ps1): der simulierte Desktop (Ryzen 7 5800X3D, RTX 4070, BIOS-Fixture asus-5800x3d). System-SSD meldet Warnung (97 % verschlissen, Lesefehler, heiß), C: fast voll, TRIM aus, Bluescreens 0x124 + 0x3B, WHEA-Fehler, FiveM stürzt ab, zwei Geräte mit Fehler, alter Grafiktreiber, langsamer werdender Start, Neustart ausstehend, Windows 11 23H2 ohne Support, Updates seit Juli nicht installiert, Firewall (öffentlich) aus, SmartScreen aus, UAC fragt nie. Gleiche Felder wie die echten Proben (Get-VxDoctorRealRaw). Benutzer- und PC-Name sind erfunden und dürfen in keinem Bericht auftauchen.",
+  "now": "2026-12-06T18:00:00",
+  "admin": true,
+  "user": "Spieler",
+  "computer": "GAMING-PC-7F3K",
+  "bios": "asus-5800x3d",
+  "formFactor": "desktop",
+  "os": { "caption": "Microsoft Windows 11 Pro", "build": 22631, "ubr": 4602, "displayVersion": "23H2", "edition": "Professional", "lastBoot": "2026-11-18T08:41:00", "installDate": "2023-04-02T15:20:00" },
+  "disks": {
+    "disks": [
+      { "number": 0, "model": "Samsung SSD 980 PRO 1TB", "bus": "nvme", "media": "ssd", "sizeGB": 1000, "health": "Warning", "opStatus": [5], "system": true,
+        "rel": { "wear": 97, "temperature": 74, "temperatureMax": 84, "readErrorsTotal": 152, "readErrorsUncorrected": 12, "writeErrorsTotal": 0, "writeErrorsUncorrected": 0, "powerOnHours": 21400, "startStopCycles": 2410 } },
+      { "number": 1, "model": "ST2000DM008-2FR102", "bus": "sata", "media": "hdd", "sizeGB": 2000, "health": "Healthy", "opStatus": [2], "system": false,
+        "rel": { "wear": 0, "temperature": 46, "temperatureMax": 51, "readErrorsTotal": 0, "readErrorsUncorrected": 0, "writeErrorsTotal": 0, "writeErrorsUncorrected": 0, "powerOnHours": 31050, "startStopCycles": 3980 } }
+    ],
+    "volumes": [
+      { "letter": "C", "sizeGB": 930.6, "freeGB": 38.2, "fs": "NTFS", "system": true },
+      { "letter": "D", "sizeGB": 1863.0, "freeGB": 214.5, "fs": "NTFS", "system": false }
+    ]
+  },
+  "trim": { "ntfs": 1, "refs": 0, "source": "fsutil" },
+  "events": {
+    "days": 30,
+    "bugchecks": [
+      { "time": "2026-12-04T21:17:44", "code": "0x00000124", "params": "0x00000000, 0xffffb60c3f4a2028, 0x00000000be000000, 0x0000000000800400" },
+      { "time": "2026-11-29T23:02:10", "code": "0x00000124", "params": "0x00000000, 0xffffb60c3e1f1028, 0x00000000be000000, 0x0000000000800400" },
+      { "time": "2026-11-21T20:45:31", "code": "0x0000003b", "params": "0xc0000005, 0xfffff8045a1c3f20, 0xffffd481e2f7e930, 0x0000000000000000" },
+      { "time": "2026-11-14T22:30:02", "code": "0x00000124", "params": "0x00000000, 0xffffb60c3dc8e028, 0x00000000be000000, 0x0000000000800400" }
+    ],
+    "kernelPower": [
+      { "time": "2026-12-04T21:19:02", "code": "0x00000124" },
+      { "time": "2026-12-01T19:56:13", "code": "0x00000000" },
+      { "time": "2026-11-29T23:03:30", "code": "0x00000124" },
+      { "time": "2026-11-10T18:11:47", "code": "0x00000000" }
+    ],
+    "unexpected": ["2026-12-01T19:55:40", "2026-11-10T18:11:20"],
+    "whea": [
+      { "time": "2026-12-05T20:12:01", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-12-05T19:40:55", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-12-04T21:17:40", "id": 18, "detail": "Bus/Interconnect Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-12-03T22:05:17", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-12-02T21:44:09", "id": 47, "detail": "Korrigierter Speicherfehler" },
+      { "time": "2026-11-30T20:31:12", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 2" },
+      { "time": "2026-11-28T18:02:33", "id": 17, "detail": "PCI Express Root Port, Bus 0 Gerät 1 Funktion 1" },
+      { "time": "2026-11-27T21:15:52", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-11-24T22:48:01", "id": 47, "detail": "Korrigierter Speicherfehler" },
+      { "time": "2026-11-20T19:20:45", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-11-17T20:03:31", "id": 19, "detail": "Cache Hierarchy Error, Prozessor-APIC-ID 6" },
+      { "time": "2026-11-12T21:58:13", "id": 47, "detail": "Korrigierter Speicherfehler" }
+    ],
+    "minidumps": { "readable": true, "files": [
+      { "time": "2026-12-04T21:19:10", "sizeKB": 2316 },
+      { "time": "2026-11-29T23:03:41", "sizeKB": 2290 },
+      { "time": "2026-11-21T20:47:05", "sizeKB": 1874 },
+      { "time": "2026-11-14T22:31:22", "sizeKB": 2302 }
+    ] },
+    "memoryDump": { "exists": true, "sizeMB": 1830 }
+  },
+  "apps": {
+    "source": "reliability",
+    "crashes": [
+      { "time": "2026-12-05T21:32:10", "app": "FiveM_b3258_GTAProcess.exe", "module": "citizen-scripting-lua.dll", "kind": "crash" },
+      { "time": "2026-12-03T22:12:44", "app": "FiveM_b3258_GTAProcess.exe", "module": "nvwgf2umx.dll", "kind": "crash" },
+      { "time": "2026-12-01T20:01:17", "app": "FiveM_b3258_GTAProcess.exe", "module": "ntdll.dll", "kind": "crash" },
+      { "time": "2026-11-28T19:44:51", "app": "FiveM_b3258_GTAProcess.exe", "module": "citizen-scripting-lua.dll", "kind": "crash" },
+      { "time": "2026-11-26T23:10:02", "app": "FiveM_b3258_GTAProcess.exe", "module": "unknown", "kind": "crash" },
+      { "time": "2026-11-19T21:27:39", "app": "FiveM_b3258_GTAProcess.exe", "module": "citizen-scripting-lua.dll", "kind": "crash" },
+      { "time": "2026-11-30T20:15:12", "app": "GTA5.exe", "module": "GTA5.exe", "kind": "crash" },
+      { "time": "2026-11-16T20:09:58", "app": "GTA5.exe", "module": "ntdll.dll", "kind": "crash" },
+      { "time": "2026-11-23T10:40:19", "app": "chrome.exe", "module": "", "kind": "hang" },
+      { "time": "2026-11-15T17:01:44", "app": "Discord.exe", "module": "ffmpeg.dll", "kind": "crash" }
+    ]
+  },
+  "devices": {
+    "devices": [
+      { "name": "Unbekanntes USB-Gerät (Fehler beim Anfordern einer Gerätebeschreibung)", "cls": "USB", "code": 43, "present": true },
+      { "name": "PCI-Datenerfassungs- und Signalverarbeitungscontroller", "cls": "", "code": 28, "present": true },
+      { "name": "Bluetooth-Gerät (RFCOMM-Protokoll-TDI)", "cls": "Bluetooth", "code": 22, "present": true },
+      { "name": "Generisches Volume", "cls": "Volume", "code": 45, "present": false }
+    ]
+  },
+  "drivers": {
+    "drivers": [
+      { "name": "NVIDIA GeForce RTX 4070", "cls": "DISPLAY", "provider": "NVIDIA", "version": "31.0.15.3742", "date": "2023-09-12", "manufacturer": "NVIDIA" },
+      { "name": "Realtek PCIe GbE Family Controller", "cls": "NET", "provider": "Realtek", "version": "10.38.1118.2019", "date": "2019-11-18", "manufacturer": "Realtek" },
+      { "name": "AMD SMBus", "cls": "SYSTEM", "provider": "Advanced Micro Devices, Inc", "version": "5.12.0.38", "date": "2021-03-04", "manufacturer": "Advanced Micro Devices, Inc" },
+      { "name": "AMD PSP 11.0 Device", "cls": "SYSTEM", "provider": "Advanced Micro Devices Inc.", "version": "5.17.0.0", "date": "2021-08-11", "manufacturer": "Advanced Micro Devices Inc." },
+      { "name": "Realtek High Definition Audio", "cls": "MEDIA", "provider": "Realtek Semiconductor Corp.", "version": "6.0.9235.1", "date": "2021-09-10", "manufacturer": "Realtek" },
+      { "name": "NVIDIA High Definition Audio", "cls": "MEDIA", "provider": "NVIDIA Corporation", "version": "1.3.40.14", "date": "2023-06-21", "manufacturer": "NVIDIA" }
+    ]
+  },
+  "boot": {
+    "boots": [
+      { "time": "2026-11-18T08:41:00", "bootMs": 118420, "mainMs": 74210, "postMs": 44210 },
+      { "time": "2026-11-10T18:15:02", "bootMs": 104330, "mainMs": 69880, "postMs": 34450 },
+      { "time": "2026-11-02T17:22:51", "bootMs": 98120, "mainMs": 61040, "postMs": 37080 },
+      { "time": "2026-10-25T16:03:10", "bootMs": 81200, "mainMs": 52930, "postMs": 28270 },
+      { "time": "2026-10-14T19:48:33", "bootMs": 70110, "mainMs": 44510, "postMs": 25600 },
+      { "time": "2026-10-03T12:11:45", "bootMs": 62300, "mainMs": 40220, "postMs": 22080 },
+      { "time": "2026-09-21T09:30:08", "bootMs": 58420, "mainMs": 38150, "postMs": 20270 },
+      { "time": "2026-09-09T20:00:19", "bootMs": 55180, "mainMs": 36090, "postMs": 19090 }
+    ],
+    "slow": [
+      { "time": "2026-11-18T08:42:10", "id": 101, "name": "RazerCentralService.exe", "friendly": "Razer Synapse", "totalMs": 21440, "degradationMs": 18320 },
+      { "time": "2026-11-10T18:16:11", "id": 101, "name": "RazerCentralService.exe", "friendly": "Razer Synapse", "totalMs": 19810, "degradationMs": 16590 },
+      { "time": "2026-11-18T08:42:02", "id": 101, "name": "steamwebhelper.exe", "friendly": "Steam Client WebHelper", "totalMs": 9620, "degradationMs": 7110 },
+      { "time": "2026-11-18T08:41:40", "id": 103, "name": "Razer Game Manager Service 3", "friendly": "Razer Game Manager Service 3", "totalMs": 12010, "degradationMs": 10540 },
+      { "time": "2026-11-02T17:23:30", "id": 102, "name": "atvi-randgrid_sr.sys", "friendly": "atvi-randgrid_sr", "totalMs": 3210, "degradationMs": 2950 },
+      { "time": "2026-10-25T16:03:51", "id": 109, "name": "PCI-Express-Root-Port", "friendly": "PCI-Express-Root-Port", "totalMs": 2310, "degradationMs": 1980 }
+    ]
+  },
+  "pending": { "cbs": true, "wu": true, "fileRename": true, "fastStartup": true, "hibernate": true },
+  "startupCount": 19,
+  "security": {
+    "uac": { "lua": 1, "consentAdmin": 0, "secureDesktop": 0 },
+    "smartScreen": { "explorer": "Off", "policy": null },
+    "firewall": { "domain": true, "private": true, "public": false, "source": "netsecurity" }
+  },
+  "defender": { "present": true, "antivirusEnabled": true, "realTime": true, "signatureAgeDays": 12, "tamper": false, "mode": "Normal", "avProducts": [ { "name": "Windows Defender", "enabled": true, "upToDate": false, "defender": true } ] },
+  "updates": { "lastInstall": "2026-07-01T03:12:00", "lastSearch": "2026-12-06T10:02:00", "source": "wua" },
+  "battery": { "present": false },
+  "velox": { "latest": "newer" },
+  "space": {
+    "root": "C:\\", "drive": "C", "totalBytes": 999205089280, "freeBytes": 41017082675, "partial": false, "ms": 21840, "files": 812440, "dirs": 141022, "skipped": 214,
+    "tree": { "name": "C:\\", "path": "C:\\", "bytes": 938871398400, "files": 812440, "children": [
+      { "name": "Program Files (x86)", "path": "C:\\Program Files (x86)", "bytes": 352187637760, "files": 98214, "children": [
+        { "name": "Steam", "path": "C:\\Program Files (x86)\\Steam", "bytes": 339152076800, "files": 91420, "children": [
+          { "name": "steamapps", "path": "C:\\Program Files (x86)\\Steam\\steamapps", "bytes": 335183298560, "files": 88210, "children": [
+            { "name": "common", "path": "C:\\Program Files (x86)\\Steam\\steamapps\\common", "bytes": 325517557760, "files": 80114 },
+            { "name": "shadercache", "path": "C:\\Program Files (x86)\\Steam\\steamapps\\shadercache", "bytes": 6979321856, "files": 6120 },
+            { "name": "workshop", "path": "C:\\Program Files (x86)\\Steam\\steamapps\\workshop", "bytes": 2686418944, "files": 1976 } ] },
+          { "name": "appcache", "path": "C:\\Program Files (x86)\\Steam\\appcache", "bytes": 2254857830, "files": 2850 },
+          { "name": "logs", "path": "C:\\Program Files (x86)\\Steam\\logs", "bytes": 418381824, "files": 211 } ] },
+        { "name": "Epic Games", "path": "C:\\Program Files (x86)\\Epic Games", "bytes": 9126805504, "files": 4120 },
+        { "name": "Microsoft", "path": "C:\\Program Files (x86)\\Microsoft", "bytes": 1503238553, "files": 1980 } ] },
+      { "name": "Users", "path": "C:\\Users", "bytes": 291648487424, "files": 401882, "children": [
+        { "name": "Spieler", "path": "C:\\Users\\Spieler", "bytes": 289338490880, "files": 398120, "children": [
+          { "name": "Downloads", "path": "C:\\Users\\Spieler\\Downloads", "bytes": 103079215104, "files": 1840 },
+          { "name": "Videos", "path": "C:\\Users\\Spieler\\Videos", "bytes": 94489280512, "files": 612 },
+          { "name": "AppData", "path": "C:\\Users\\Spieler\\AppData", "bytes": 76235669504, "files": 380110, "children": [
+            { "name": "Local", "path": "C:\\Users\\Spieler\\AppData\\Local", "bytes": 63350767616, "files": 312040, "children": [
+              { "name": "FiveM", "path": "C:\\Users\\Spieler\\AppData\\Local\\FiveM", "bytes": 31138512896, "files": 98110, "children": [
+                { "name": "FiveM.app", "path": "C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app", "bytes": 31138512896, "files": 98110, "children": [
+                  { "name": "data", "path": "C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data", "bytes": 27917287424, "files": 90110 },
+                  { "name": "crashes", "path": "C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\crashes", "bytes": 1932735283, "files": 410 },
+                  { "name": "logs", "path": "C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\logs", "bytes": 1288490188, "files": 3120 } ] } ] },
+              { "name": "Temp", "path": "C:\\Users\\Spieler\\AppData\\Local\\Temp", "bytes": 19864223744, "files": 112840 },
+              { "name": "NVIDIA", "path": "C:\\Users\\Spieler\\AppData\\Local\\NVIDIA", "bytes": 4724464025, "files": 2210 },
+              { "name": "Google", "path": "C:\\Users\\Spieler\\AppData\\Local\\Google", "bytes": 3221225472, "files": 18802 } ] },
+            { "name": "Roaming", "path": "C:\\Users\\Spieler\\AppData\\Roaming", "bytes": 11811160064, "files": 52880 },
+            { "name": "LocalLow", "path": "C:\\Users\\Spieler\\AppData\\LocalLow", "bytes": 1073741824, "files": 15190 } ] },
+          { "name": "Documents", "path": "C:\\Users\\Spieler\\Documents", "bytes": 12884901888, "files": 14220 } ] },
+        { "name": "Public", "path": "C:\\Users\\Public", "bytes": 2309996544, "files": 3762 } ] },
+      { "name": "Windows", "path": "C:\\Windows", "bytes": 44023414784, "files": 214810, "children": [
+        { "name": "WinSxS", "path": "C:\\Windows\\WinSxS", "bytes": 13421772800, "files": 92440 },
+        { "name": "SoftwareDistribution", "path": "C:\\Windows\\SoftwareDistribution", "bytes": 9663676416, "files": 3120, "children": [
+          { "name": "Download", "path": "C:\\Windows\\SoftwareDistribution\\Download", "bytes": 9126805504, "files": 2410 } ] },
+        { "name": "System32", "path": "C:\\Windows\\System32", "bytes": 8589934592, "files": 61240 },
+        { "name": "Installer", "path": "C:\\Windows\\Installer", "bytes": 6442450944, "files": 1520 },
+        { "name": "MEMORY.DMP", "path": "C:\\Windows\\MEMORY.DMP", "bytes": 1918894080, "files": 1, "kind": "file" },
+        { "name": "Temp", "path": "C:\\Windows\\Temp", "bytes": 1610612736, "files": 4410 } ] },
+      { "name": "Windows.old", "path": "C:\\Windows.old", "bytes": 25769803776, "files": 151220 },
+      { "name": "pagefile.sys", "path": "C:\\pagefile.sys", "bytes": 17179869184, "files": 1, "kind": "file" },
+      { "name": "hiberfil.sys", "path": "C:\\hiberfil.sys", "bytes": 13690208256, "files": 1, "kind": "file" },
+      { "name": "Program Files", "path": "C:\\Program Files", "bytes": 76235669504, "files": 120210 },
+      { "name": "ProgramData", "path": "C:\\ProgramData", "bytes": 15032385536, "files": 40110 },
+      { "name": "$Recycle.Bin", "path": "C:\\$Recycle.Bin", "bytes": 6442450944, "files": 812 }
+    ] },
+    "topFiles": [
+      { "path": "C:\\Users\\Spieler\\Downloads\\GTAV-Backup-2024.zip", "bytes": 42949672960 },
+      { "path": "C:\\Users\\Spieler\\Videos\\Clips\\Ranked-Highlights-4K.mp4", "bytes": 21474836480 },
+      { "path": "C:\\pagefile.sys", "bytes": 17179869184 },
+      { "path": "C:\\hiberfil.sys", "bytes": 13690208256 },
+      { "path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto V\\x64w.rpf", "bytes": 2537553920 },
+      { "path": "C:\\Windows\\MEMORY.DMP", "bytes": 1918894080 }
+    ]
+  }
+}

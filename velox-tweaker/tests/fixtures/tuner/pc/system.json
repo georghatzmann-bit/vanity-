@@ -1,0 +1,13 @@
+{
+  "comment": "Fake PC for the KI-Spiel-Tuner (core/Tuner.ps1): C/ is drive C:. The config files are realistic copies of what the games write (formats: xml, ini, vdf, kv; CRLF and LF, one with BOM). Off Windows the Testmodus copies this folder into <dataRoot>\\tuner-sim\\pc and reads/writes there.",
+  "user": "Gamer",
+  "folders": {
+    "profile": "C:\\Users\\Gamer",
+    "documents": "C:\\Users\\Gamer\\Documents",
+    "appData": "C:\\Users\\Gamer\\AppData\\Roaming",
+    "localAppData": "C:\\Users\\Gamer\\AppData\\Local",
+    "savedGames": "C:\\Users\\Gamer\\Saved Games",
+    "steam": "C:\\Program Files (x86)\\Steam"
+  },
+  "running": []
+}

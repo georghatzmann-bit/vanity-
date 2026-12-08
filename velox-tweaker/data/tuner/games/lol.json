@@ -1,0 +1,80 @@
+{
+  "id": "lol",
+  "name": "League of Legends",
+  "fullName": "League of Legends",
+  "mode": "guide",
+  "competitive": true,
+  "antiCheat": "Riot Vanguard (Kernel-Anti-Cheat)",
+  "match": {
+    "exe": [
+      "league of legends.exe",
+      "leagueclient.exe"
+    ],
+    "names": [
+      "league of legends"
+    ],
+    "sources": [
+      "riot"
+    ]
+  },
+  "processes": [
+    "League of Legends.exe",
+    "LeagueClient.exe",
+    "LeagueClientUx.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on"
+  ],
+  "note": "League gleicht die Einstellungen über den Client mit deinem Konto ab (PersistedSettings.json) und schreibt game.cfg dabei neu. Dateiänderungen halten deshalb nicht verlässlich – VELOX gibt dir eine Checkliste für das Menü.",
+  "guideReason": "League gleicht die Einstellungen über den Client mit deinem Konto ab (PersistedSettings.json) und schreibt game.cfg dabei neu. Dateiänderungen halten deshalb nicht verlässlich – VELOX gibt dir eine Checkliste für das Menü.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "lol-fps",
+      "text": "Bildrate begrenzen auf deine Monitor-Hz (Video → Bildratenbegrenzung).",
+      "goals": [
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "lol-shadows",
+      "text": "Schatten aus und Umgebungsqualität Mittel – größter Hebel in Teamkämpfen.",
+      "goals": [
+        "fps",
+        "esport"
+      ]
+    },
+    {
+      "id": "lol-vsync",
+      "text": "Vertikale Synchronisierung aus.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "lol-window",
+      "text": "Fenstermodus „Vollbild“.",
+      "goals": [
+        "fps",
+        "esport"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "riot-reset",
+      "title": "Riot Support: Konfigurationsdateien zurücksetzen",
+      "url": "https://support.riotgames.com/en-us/riot/performance/reset-configuration-files",
+      "kind": "official",
+      "about": "Einstellungen liegen im Config-Ordner und werden vom Client neu erzeugt"
+    }
+  ]
+}

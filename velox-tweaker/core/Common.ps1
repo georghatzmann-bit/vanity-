@@ -609,10 +609,38 @@ function Get-VxErrorText($ErrorRecord, [string]$Prefix = '') {
 # at most one per 24 h), 'off' = none (the JSON journals still make everything undoable).
 function Get-VxRestorePointModes { return @('first', 'presets', 'off') }
 
+# ---- Themes & Motion (VELOX 2.0) -----------------------------------------------------------------
+# settings.theme: colour theme of the UI (brand/themes.css, ui/js/theme.js); 'custom' uses themeColor
+# settings.themeColor: '#rrggbb', the colour picked for "Eigene Farbe" (the UI derives the corrected theme)
+# settings.motion: 'auto' (not chosen: Windows' reduced-motion wish decides, else Maximal) | 'max' |
+#   'normal' | 'reduced' | 'off'; 'full' of 1.x (always written as the default) is read as 'auto'
+# settings.bgAnim: the living background (bool, default true)
+function Get-VxThemeIds { return @('signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom') }
+function Get-VxMotionModes { return @('auto', 'max', 'normal', 'reduced', 'off') }
+function ConvertTo-VxMotionMode($Value) {
+    if (-not ($Value -is [string])) { return $null }
+    if ($Value -ceq 'full') { return 'auto' }
+    if ((Get-VxMotionModes) -ccontains $Value) { return $Value }
+    return $null
+}
+function Test-VxThemeColor($Value) { return ($Value -is [string] -and $Value -cmatch '^#[0-9a-fA-F]{6}$') }
+# Applies the look keys of a (partial) settings hashtable $P onto $S; invalid values are ignored.
+function Merge-VxLookSettings($S, $P) {
+    if ($P.ContainsKey('theme') -and $P.theme -is [string] -and (Get-VxThemeIds) -ccontains $P.theme) { $S.theme = [string]$P.theme }
+    if ($P.ContainsKey('themeColor') -and (Test-VxThemeColor $P.themeColor)) { $S.themeColor = ([string]$P.themeColor).ToLowerInvariant() }
+    if ($P.ContainsKey('motion')) { $m = ConvertTo-VxMotionMode $P.motion; if ($null -ne $m) { $S.motion = $m } }
+    if ($P.ContainsKey('bgAnim') -and $P.bgAnim -is [bool]) { $S.bgAnim = $P.bgAnim }
+}
+# ---- end Themes & Motion
+
 function Get-VxDefaultSettings {
     return @{
         accent = 'violet'
-        motion = 'full'
+        motion = 'auto'
+        # ---- Themes & Motion
+        theme = 'signal'
+        themeColor = '#3da9ff'
+        bgAnim = $true
         confirmRisky = $true
         restorePoints = 'first'
         # start sequence (brand/intro.js): its sound may play (also read by VELOX.exe, see ARCHITECTURE §11)
@@ -678,9 +706,10 @@ function Import-VxSettings {
         try {
             $loaded = ConvertTo-VxHashtable (Read-VxJsonFile $path)
             if ($loaded -is [hashtable]) {
-                foreach ($k in @('accent', 'motion', 'confirmRisky')) {
+                foreach ($k in @('accent', 'confirmRisky')) {
                     if ($loaded.ContainsKey($k)) { $s[$k] = $loaded[$k] }
                 }
+                Merge-VxLookSettings $s $loaded   # ---- Themes & Motion: theme, themeColor, motion, bgAnim
                 # older versions stored the bool autoRestorePoint: on -> 'first', off -> 'off'
                 if ($loaded.ContainsKey('restorePoints') -and (Get-VxRestorePointModes) -contains [string]$loaded.restorePoints) { $s.restorePoints = [string]$loaded.restorePoints }
                 elseif ($loaded.ContainsKey('autoRestorePoint') -and $loaded.autoRestorePoint -is [bool]) {
@@ -708,6 +737,7 @@ function Save-VxSettings {
     $s = $ctx.Settings
     $out = [ordered]@{
         accent = $s.accent; motion = $s.motion; confirmRisky = [bool]$s.confirmRisky
+        theme = [string]$s.theme; themeColor = [string]$s.themeColor; bgAnim = ($s.bgAnim -ne $false)
         restorePoints = (Get-VxRestorePointMode)
         startSound = ($s.startSound -ne $false)
         introMode = (Get-VxIntroMode)
@@ -726,6 +756,9 @@ function Get-VxSettingsDto {
     return [ordered]@{
         accent = $s.accent
         motion = $s.motion
+        theme = [string]$s.theme
+        themeColor = [string]$s.themeColor
+        bgAnim = ($s.bgAnim -ne $false)
         confirmRisky = [bool]$s.confirmRisky
         restorePoints = (Get-VxRestorePointMode)
         # read-only, for older UIs: any automatic restore point at all
@@ -750,7 +783,7 @@ function Update-VxSettings($Partial) {
     $p = ConvertTo-VxHashtable $Partial
     if (-not ($p -is [hashtable])) { return }
     if ($p.ContainsKey('accent') -and @('violet', 'blue', 'cyan', 'green', 'pink', 'orange') -contains [string]$p.accent) { $s.accent = [string]$p.accent }
-    if ($p.ContainsKey('motion') -and @('full', 'reduced') -contains [string]$p.motion) { $s.motion = [string]$p.motion }
+    Merge-VxLookSettings $s $p   # ---- Themes & Motion: theme, themeColor, motion (auto|max|normal|reduced|off, 1.x 'full' = auto), bgAnim
     if ($p.ContainsKey('confirmRisky') -and $p.confirmRisky -is [bool]) { $s.confirmRisky = $p.confirmRisky }
     if ($p.ContainsKey('startSound') -and $p.startSound -is [bool]) { $s.startSound = $p.startSound }
     if ($p.ContainsKey('introMode') -and $p.introMode -is [string] -and (Get-VxIntroModes) -ccontains $p.introMode) { $s.introMode = [string]$p.introMode }

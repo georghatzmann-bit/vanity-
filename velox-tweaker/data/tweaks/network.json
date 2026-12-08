@@ -401,6 +401,7 @@
       "risk": "moderate",
       "warning": "Lokale Namen vom Router (z. B. fritz.box) und DNS-Filter wie Pi-hole oder Kinderschutz im Router greifen dann nicht mehr.",
       "needs": "none",
+      "exclusive": "dns-server",
       "tags": [
         "network",
         "privacy"
@@ -425,6 +426,7 @@
       "risk": "moderate",
       "warning": "Lokale Namen vom Router (z. B. fritz.box) und DNS-Filter wie Pi-hole oder Kinderschutz im Router greifen dann nicht mehr.",
       "needs": "none",
+      "exclusive": "dns-server",
       "tags": [
         "network"
       ],
@@ -448,6 +450,7 @@
       "risk": "moderate",
       "warning": "Lokale Namen vom Router (z. B. fritz.box) und DNS-Filter wie Pi-hole oder Kinderschutz im Router greifen dann nicht mehr.",
       "needs": "none",
+      "exclusive": "dns-server",
       "tags": [
         "network",
         "privacy"
@@ -472,6 +475,7 @@
       "risk": "moderate",
       "warning": "Werbe-Links, manche Shops und Spiele-Werbung (Belohnungsvideos) funktionieren nicht mehr. Lokale Router-Namen wie fritz.box gehen nicht mehr.",
       "needs": "none",
+      "exclusive": "dns-server",
       "tags": [
         "network",
         "privacy",

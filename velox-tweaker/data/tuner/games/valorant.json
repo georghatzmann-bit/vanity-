@@ -1,0 +1,96 @@
+{
+  "id": "valorant",
+  "name": "VALORANT",
+  "fullName": "VALORANT",
+  "mode": "guide",
+  "competitive": true,
+  "antiCheat": "Riot Vanguard (Kernel-Anti-Cheat)",
+  "match": {
+    "exe": [
+      "valorant-win64-shipping.exe",
+      "valorant.exe"
+    ],
+    "names": [
+      "valorant"
+    ],
+    "sources": [
+      "riot"
+    ]
+  },
+  "processes": [
+    "VALORANT-Win64-Shipping.exe",
+    "VALORANT.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on",
+    "latency.mouse-accel-off"
+  ],
+  "note": "VALORANT speichert die Einstellungen in deinem Riot-Konto auf dem Server und gleicht sie beim Start ab. Eine geänderte Datei würde überschrieben – und neben Vanguard fasst VELOX hier keine Spieldatei an. Darum: Windows-Ebene plus Checkliste.",
+  "guideReason": "VALORANT speichert die Einstellungen in deinem Riot-Konto auf dem Server und gleicht sie beim Start ab. Eine geänderte Datei würde überschrieben – und neben Vanguard fasst VELOX hier keine Spieldatei an. Darum: Windows-Ebene plus Checkliste.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "val-material",
+      "text": "Material-, Textur- und Detailqualität auf Niedrig oder Mittel – kaum Sichtnachteil, deutlich mehr FPS.",
+      "goals": [
+        "fps",
+        "esport",
+        "balanced"
+      ]
+    },
+    {
+      "id": "val-reflex",
+      "text": "NVIDIA-Grafikkarte: „NVIDIA Reflex Low Latency“ auf „An + Boost“.",
+      "goals": [
+        "esport",
+        "fps"
+      ]
+    },
+    {
+      "id": "val-limit",
+      "text": "„FPS-Begrenzung immer“ auf deine Monitor-Hz plus etwas Puffer, wenn die Bildzeiten schwanken.",
+      "goals": [
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "val-vsync",
+      "text": "V-Sync aus.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "val-msaa",
+      "text": "Kantenglättung MSAA 2× reicht – 4× kostet viel bei kaum besserem Bild.",
+      "goals": [
+        "esport",
+        "balanced"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "riot-reset",
+      "title": "Riot Support: Konfigurationsdateien zurücksetzen",
+      "url": "https://support.riotgames.com/en-us/riot/performance/reset-configuration-files",
+      "kind": "official",
+      "about": "Einstellungen liegen im Config-Ordner und werden vom Client neu erzeugt"
+    },
+    {
+      "id": "riot-settings",
+      "title": "Riot Support: „Fehler beim Abrufen der Einstellungen vom Server“",
+      "url": "https://support.riotgames.com/en-us/valorant/support-tools/how-to-fix-error-retrieving-settings-from-server",
+      "kind": "official",
+      "about": "VALORANT speichert Einstellungen auf dem Server"
+    }
+  ]
+}

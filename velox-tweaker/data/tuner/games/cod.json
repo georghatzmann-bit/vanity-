@@ -1,0 +1,86 @@
+{
+  "id": "cod",
+  "name": "Call of Duty",
+  "fullName": "Call of Duty (Black Ops / Warzone / Modern Warfare)",
+  "mode": "guide",
+  "competitive": true,
+  "antiCheat": "RICOCHET (Kernel-Anti-Cheat)",
+  "match": {
+    "exe": [
+      "cod.exe",
+      "cod24-cod.exe",
+      "blackops6.exe"
+    ],
+    "names": [
+      "call of duty",
+      "warzone",
+      "black ops"
+    ],
+    "sources": [
+      "battlenet",
+      "steam",
+      "xbox"
+    ]
+  },
+  "processes": [
+    "cod.exe",
+    "cod24-cod.exe",
+    "BlackOps6.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on",
+    "latency.mouse-accel-off"
+  ],
+  "note": "Die Einstellungsdateien von Call of Duty haben ein eigenes, nicht dokumentiertes Format mit Prüfsummen. Ein Fehler darin kann das Spiel zurücksetzen – darum ändert VELOX hier nichts, sondern gibt dir eine Checkliste.",
+  "guideReason": "Die Einstellungsdateien von Call of Duty haben ein eigenes, nicht dokumentiertes Format mit Prüfsummen. Ein Fehler darin kann das Spiel zurücksetzen – darum ändert VELOX hier nichts, sondern gibt dir eine Checkliste.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "cod-upscale",
+      "text": "Upscaling (DLSS/FSR/XeSS) auf „Qualität“ – mehr FPS bei fast gleichem Bild.",
+      "goals": [
+        "fps",
+        "balanced",
+        "esport"
+      ]
+    },
+    {
+      "id": "cod-vram",
+      "text": "„VRAM-Nutzungsziel“ nicht über 80–90 % stellen, sonst Ruckler.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "cod-reflex",
+      "text": "NVIDIA Reflex „An + Boost“.",
+      "goals": [
+        "esport",
+        "fps"
+      ]
+    },
+    {
+      "id": "cod-ondemand",
+      "text": "„On-Demand-Texturstreaming“ aus, wenn deine Leitung langsam ist.",
+      "goals": [
+        "fps",
+        "balanced"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "cod-ricochet",
+      "title": "Call of Duty: RICOCHET Anti-Cheat (offizielle Seite)",
+      "url": "https://www.callofduty.com/ricochet",
+      "kind": "official",
+      "about": "Kernel-Anti-Cheat – deshalb keine Dateiänderungen"
+    }
+  ]
+}

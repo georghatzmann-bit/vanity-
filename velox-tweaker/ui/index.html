@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-motion="full">
+<html lang="de" data-motion="full" data-fx="max" data-bg="on" data-theme="signal">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,10 +12,20 @@
   <link rel="stylesheet" href="css/games.css">
   <link rel="stylesheet" href="css/cleanup.css">
   <link rel="stylesheet" href="css/bios.css">
+  <link rel="stylesheet" href="css/doctor.css">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/tuner.css">
+  <link rel="stylesheet" href="css/presets.css">
+  <link rel="stylesheet" href="css/ki.css">
   <!-- brand kit (byte-identical copies of brand/, see tools/sync-brand.mjs): the palette mapping
        must come AFTER app.css; intro.css is linked here so the splash has no unstyled frame -->
   <link rel="stylesheet" href="brand/tokens-app.css">
   <link rel="stylesheet" href="brand/intro.css">
+  <!-- Themes & Motion (2.0): the colour themes (brand/themes.css copy) and the motion system come
+       last; theme-boot.js is a classic script so the stored theme is on <html> before the first paint -->
+  <link rel="stylesheet" href="brand/themes.css">
+  <link rel="stylesheet" href="css/motion.css">
+  <script src="js/theme-boot.js"></script>
   <script type="module" src="js/app.js"></script>
 </head>
 <body>

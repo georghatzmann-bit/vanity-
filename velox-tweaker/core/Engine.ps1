@@ -1244,6 +1244,8 @@ function Restore-VxEntry($J, $E) {
     $op = [string](Get-VxProp $E 'op')
     $before = Get-VxProp $E 'before'
     switch ($op) {
+        # ---- KI-Spiel-Tuner (core/Tuner.ps1): a game settings file goes back to its backed-up bytes
+        'gamecfg' { Restore-VxTunerFileEntry $J $E }
         'reg' {
             if ($null -ne $before -and (Get-VxProp $before 'exists') -eq $true) {
                 $val = Get-VxProp $before 'value'
@@ -1363,6 +1365,7 @@ function Invoke-VxRestoreJob($Params) {
 function Get-VxEntryLabel($E) {
     $op = [string](Get-VxProp $E 'op')
     switch ($op) {
+        'gamecfg' { return (Get-VxTunerEntryLabel $E) }
         'reg' { return ('{0}\{1}' -f $E.path, $E.name) }
         'regkey' { return [string]$E.path }
         'service' { return ('Dienst ' + $E.name) }
@@ -1432,6 +1435,7 @@ function Test-VxEntryAllowed($E, $Allow) {
     $no = 'passt zu keiner VELOX-Einstellung und wird aus Sicherheitsgründen nicht wiederhergestellt.'
     $op = [string](Get-VxProp $E 'op')
     switch ($op) {
+        'gamecfg' { return (Test-VxTunerFileEntryAllowed $E) }
         'reg' {
             $lp = ([string](Get-VxProp $E 'path')).ToLowerInvariant()
             $nm = [string](Get-VxProp $E 'name')

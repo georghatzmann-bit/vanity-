@@ -1,0 +1,77 @@
+{
+  "id": "overwatch2",
+  "name": "Overwatch 2",
+  "fullName": "Overwatch 2",
+  "mode": "guide",
+  "competitive": true,
+  "antiCheat": "Blizzard-eigener Schutz",
+  "match": {
+    "exe": [
+      "overwatch.exe"
+    ],
+    "names": [
+      "overwatch"
+    ],
+    "sources": [
+      "battlenet",
+      "steam"
+    ]
+  },
+  "processes": [
+    "Overwatch.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "games.overwatch-priority",
+    "gaming.gamemode-on",
+    "latency.mouse-accel-off"
+  ],
+  "note": "Overwatch hält einen Teil der Einstellungen im Battle.net-Konto und überschreibt die Datei Settings_v0.ini teils beim Öffnen der Optionen. Abschnitte und Grenzen sind nicht sauber dokumentiert – deshalb Checkliste statt Dateiänderung.",
+  "guideReason": "Overwatch hält einen Teil der Einstellungen im Battle.net-Konto und überschreibt die Datei Settings_v0.ini teils beim Öffnen der Optionen. Abschnitte und Grenzen sind nicht sauber dokumentiert – deshalb Checkliste statt Dateiänderung.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "ow-cap",
+      "text": "Bildratenbegrenzung „Benutzerdefiniert“ knapp an deinen Monitor-Hz – Blizzard erlaubt bis 600.",
+      "goals": [
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    },
+    {
+      "id": "ow-reflex",
+      "text": "NVIDIA Reflex „Aktiviert + Boost“.",
+      "goals": [
+        "esport",
+        "fps"
+      ]
+    },
+    {
+      "id": "ow-render",
+      "text": "Renderskalierung 100 % lassen und lieber Schatten/Effekte senken.",
+      "goals": [
+        "esport",
+        "fps"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "ow-forum",
+      "title": "Blizzard-Forum: FrameRateCap in Settings_v0.ini",
+      "url": "https://us.forums.blizzard.com/en/overwatch/t/fps-locked-to-refresh-rate-value-on-fullscreen/798009",
+      "kind": "official",
+      "about": "Dokumente\\Overwatch\\Settings\\Settings_v0.ini, FrameRateCap"
+    },
+    {
+      "id": "ow-600",
+      "title": "PC Gamer: Overwatch 2 FPS-Grenze 600",
+      "url": "https://pcgamer.com/blizzard-bumped-the-frame-cap-in-overwatch-2-to-600fps-because-the-rtx-4090-is-so-fast",
+      "kind": "community",
+      "about": "Maximale Bildratengrenze 600"
+    }
+  ]
+}

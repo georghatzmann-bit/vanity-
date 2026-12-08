@@ -6,7 +6,7 @@
 .EXAMPLE
   pwsh tests/Run-Tests.ps1
   pwsh tests/Run-Tests.ps1 -Strict          # also fail when the real data/ catalog has errors
-  pwsh tests/Run-Tests.ps1 -Only engine     # run one group (compat, catalog, engine, realcatalog, detweak, advisor, claude, ai, server, review, restorepoint, speed, games, settings, clean, bios)
+  pwsh tests/Run-Tests.ps1 -Only engine     # run one group (compat, catalog, engine, realcatalog, detweak, advisor, claude, ai, server, review, restorepoint, speed, games, settings, clean, bios, presets, lab)
 #>
 param(
     [switch]$Strict,
@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Extras', 'Clean', 'Bios', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -954,7 +954,10 @@ function Start-MockAnthropic {
             $bytes = [Text.Encoding]::UTF8.GetBytes([string]$resp.body)
             $c.Response.StatusCode = [int]$resp.status
             if ($resp.ContainsKey('headers')) { foreach ($hk in @($resp.headers.Keys)) { $c.Response.AddHeader([string]$hk, [string]$resp.headers[$hk]) } }
-            $c.Response.ContentType = 'application/json'
+            # Presets & KI: a queued response may name its own type (the fake Claude Code installer is text)
+            $ct = 'application/json'
+            if ($resp.ContainsKey('contentType')) { $ct = [string]$resp.contentType }
+            $c.Response.ContentType = $ct
             $c.Response.ContentLength64 = $bytes.Length
             $c.Response.OutputStream.Write($bytes, 0, $bytes.Length)
             $c.Response.Close()
@@ -1881,7 +1884,7 @@ Test-Case 'review' 'Kleinkram: BitLocker-Liste, Codepage, Wildcard ohne Leserech
     $ctx.CoreSources = @('function Get-VxMarker { 1 }')
     Assert-Equal @('function Get-VxMarker { 1 }') @(Get-VxCoreSources) 'gespeicherter Quelltext'
     $ctx.CoreSources = $null
-    Assert-Equal 12 @(Get-VxCoreSources).Count 'einmal gelesen'
+    Assert-Equal @(Get-VxCoreNames).Count @(Get-VxCoreSources).Count 'einmal gelesen' # one text per core file (the list grows with new areas)
     $vx = [IO.File]::ReadAllText((Join-Path $AppRoot 'Velox.ps1'))
     Assert-True ($vx -notmatch 'LiteralPath \$VxRoot -Recurse') 'Unblock nicht rekursiv über den Startordner'
     Assert-True ($vx -notmatch "'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths") 'kein Browser aus HKCU'
@@ -2824,6 +2827,57 @@ Test-Case 'settings' 'introMode: Standard lang, gespeichert, nur long/short/off,
     Assert-True ([IO.File]::ReadAllText($path) -match '"introMode"\s*:\s*"long"') 'nie ein ungültiger Wert in settings.json'
 }
 
+# ---- Themes & Motion (VELOX 2.0)
+Test-Case 'settings' 'Aussehen: theme, themeColor, motion (4 Stufen + auto), bgAnim - gespeichert, Altwerte gelesen' {
+    $ctx = New-TestContext
+    $d = Get-VxSettingsDto
+    Assert-True ($d.theme -eq 'signal' -and $d.themeColor -eq '#3da9ff' -and $d.motion -eq 'auto' -and $d.bgAnim -eq $true) ('Standard: ' + ($d | ConvertTo-Json -Compress))
+    $path = Get-VxDataPath 'settings.json'
+    foreach ($t in @('cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom', 'signal')) {
+        Update-VxSettings ([pscustomobject]@{ theme = $t })
+        Assert-Equal $t (Get-VxSettingsDto).theme ('Thema gesetzt: ' + $t)
+    }
+    Update-VxSettings ([pscustomobject]@{ theme = 'cyber' })
+    foreach ($bad in @('Cyber', 'rainbow', '', 5, $true, $null)) {
+        Update-VxSettings ([pscustomobject]@{ theme = $bad })
+        Assert-Equal 'cyber' (Get-VxSettingsDto).theme ('ungültiges Thema ignoriert: ' + [string]$bad)
+    }
+    Update-VxSettings ([pscustomobject]@{ themeColor = '#FF00AA' })
+    Assert-Equal '#ff00aa' (Get-VxSettingsDto).themeColor 'Farbe klein geschrieben gespeichert'
+    foreach ($bad in @('red', '#fff', '#12345g', 'ff00aa', '#ff00aa00', 7)) {
+        Update-VxSettings ([pscustomobject]@{ themeColor = $bad })
+        Assert-Equal '#ff00aa' (Get-VxSettingsDto).themeColor ('ungültige Farbe ignoriert: ' + [string]$bad)
+    }
+    foreach ($m in @('max', 'normal', 'reduced', 'off', 'auto')) {
+        Update-VxSettings ([pscustomobject]@{ motion = $m })
+        Assert-Equal $m (Get-VxSettingsDto).motion ('Animationen: ' + $m)
+    }
+    Update-VxSettings ([pscustomobject]@{ motion = 'full' })
+    Assert-Equal 'auto' (Get-VxSettingsDto).motion "1.x 'full' = nicht gewählt (auto)"
+    Update-VxSettings ([pscustomobject]@{ motion = 'normal' })
+    foreach ($bad in @('MAX', 'turbo', '', 1, $null)) {
+        Update-VxSettings ([pscustomobject]@{ motion = $bad })
+        Assert-Equal 'normal' (Get-VxSettingsDto).motion ('ungültige Stufe ignoriert: ' + [string]$bad)
+    }
+    Update-VxSettings ([pscustomobject]@{ bgAnim = $false })
+    Update-VxSettings ([pscustomobject]@{ bgAnim = 'nein' })
+    Assert-Equal $false (Get-VxSettingsDto).bgAnim 'bgAnim nur als bool'
+    $raw = [IO.File]::ReadAllText($path)
+    Assert-True ($raw -match '"theme"\s*:\s*"cyber"' -and $raw -match '"themeColor"\s*:\s*"#ff00aa"' -and $raw -match '"motion"\s*:\s*"normal"' -and $raw -match '"bgAnim"\s*:\s*false') ('settings.json: ' + $raw)
+    $null = Import-VxSettings
+    $d = Get-VxSettingsDto
+    Assert-True ($d.theme -eq 'cyber' -and $d.themeColor -eq '#ff00aa' -and $d.motion -eq 'normal' -and $d.bgAnim -eq $false) 'nach Neustart noch da'
+    # 1.x files: motion 'full' was always written -> auto; 'reduced' was the user's choice -> stays
+    [IO.File]::WriteAllText($path, '{"accent":"violet","motion":"full"}')
+    $null = Import-VxSettings
+    $d = Get-VxSettingsDto
+    Assert-True ($d.motion -eq 'auto' -and $d.theme -eq 'signal' -and $d.bgAnim -eq $true) ('1.x-Datei: ' + ($d | ConvertTo-Json -Compress))
+    [IO.File]::WriteAllText($path, '{"motion":"reduced","theme":"rainbow","themeColor":"blau","bgAnim":"ja"}')
+    $null = Import-VxSettings
+    $d = Get-VxSettingsDto
+    Assert-True ($d.motion -eq 'reduced' -and $d.theme -eq 'signal' -and $d.themeColor -eq '#3da9ff' -and $d.bgAnim -eq $true) ('kaputte Werte -> Standard: ' + ($d | ConvertTo-Json -Compress))
+}
+
 Test-Case 'settings' 'bootstrap.mode.hosted nur unter VELOX.exe (-HostPid + -NoBrowser)' {
     $ctx = New-TestContext
     $ctx.Life = New-VxLifecycle
@@ -3365,6 +3419,306 @@ Test-Case 'bios' 'Daten: Validator prüft data/bios/recommendations.json; Link-K
     $cmp = ConvertTo-Json -InputObject (ConvertFrom-Json $nowJson) -Depth 30 -Compress
     Assert-True ($old -eq $cmp) 'tests/ui/bios-sample.json ist veraltet: VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only bios'
 }
+
+# ==================================================================== Presets & KI (presets, ai)
+# Preset construction kit (core/Presets.ps1, data/presets.json schema 2), "Frag VELOX" / "Genauer
+# erklären" / "Problem-Doktor" (core/Assistant.ps1), Claude Code one-click setup (core/Claude.ps1).
+
+function Get-PresetCombos($Ctx) {
+    $bases = @($Ctx.Catalog.presets | Where-Object { $_.type -eq 'base' } | ForEach-Object { [string]$_.id })
+    $addons = @($Ctx.Catalog.presets | Where-Object { $_.type -eq 'addon' } | ForEach-Object { [string]$_.id })
+    $out = @()
+    for ($m = 0; $m -lt [math]::Pow(2, $addons.Count); $m++) {
+        $sel = @(); for ($k = 0; $k -lt $addons.Count; $k++) { if (($m -band [int][math]::Pow(2, $k)) -ne 0) { $sel += $addons[$k] } }
+        foreach ($b in $bases) { $out += ((@($b) + $sel) -join '+') }
+    }
+    return $out
+}
+
+Test-Case 'presets' 'Baukasten (echte Daten): Basen sind echte Obermengen, Add-ons, Streamer nimmt weg, X3D, keine Konflikte in 128 Kombinationen' {
+    $realData = Join-Path $AppRoot 'data'
+    $ctx = New-TestContext -DataDir $realData
+    $ids = { param($k) @((Resolve-VxPreset $k).ids) }
+    $safe = & $ids 'safe'; $gaming = & $ids 'gaming'; $comp = & $ids 'competitive'; $laptop = & $ids 'laptop'
+    foreach ($pair in @(@('gaming', $gaming, $safe), @('competitive', $comp, $gaming), @('laptop', $laptop, $safe))) {
+        $missing = @($pair[2] | Where-Object { $pair[1] -notcontains $_ })
+        Assert-True ($missing.Count -eq 0 -and $pair[1].Count -gt $pair[2].Count) ('{0} ist eine echte Obermenge (fehlt: {1})' -f $pair[0], ($missing -join ', '))
+    }
+    foreach ($p in @($ctx.Catalog.presets)) {
+        foreach ($i in @($p.ids)) { Assert-True ([string](Get-VxTweak $i).risk -ne 'risky') ("kein riskanter Tweak in $($p.id): $i") }
+    }
+    # Streamer-Modus: lässt Aufnahme, Game Bar und Spiel-Priorität weg - auch zusammen mit FiveM und Esport
+    $st = Resolve-VxPreset 'competitive+fivem+streaming'
+    $gone = @($st.removes | ForEach-Object { $_.id })
+    Assert-True ($gone -contains 'gaming.gamedvr-off' -and $gone -contains 'games.fivem-priority' -and $gone -contains 'games.cs2-priority') 'Streamer nennt, was wegfällt'
+    Assert-True (@($st.ids | Where-Object { $gone -contains $_ }).Count -eq 0) 'Streamer gewinnt gegen andere Module'
+    Assert-True (@($st.removes | Where-Object { -not $_.why }).Count -eq 0) 'jede Wegnahme hat einen Grund'
+    # one-shot clean actions only through the Aufräumen add-on, after the toggles
+    $all = Resolve-VxPreset 'competitive+privacy+polish+clean'
+    Assert-True (@($all.actions).Count -eq 10 -and @($all.toggles | Where-Object { (Get-VxTweakKind (Get-VxTweak $_)) -eq 'action' }).Count -eq 0) 'Aufräumen als eigene Aktionen'
+    # X3D with two chiplets: power plan left out, single-chiplet X3D keeps it
+    $p = Get-VxSimProfile 'desktop'
+    $p.cpu.name = 'AMD Ryzen 9 7950X3D 16-Core Processor'
+    Assert-True (@((Resolve-VxPreset 'competitive' $p).x3dSkipped) -contains 'power.ultimate-plan') '7950X3D: kein Energieplan-Wechsel'
+    Assert-True (@((Resolve-VxPreset 'competitive' $p).ids) -notcontains 'power.ultimate-plan') '7950X3D: nicht in den ids'
+    $p.cpu.name = 'AMD Ryzen 7 5800X3D 8-Core Processor'
+    Assert-True (@((Resolve-VxPreset 'competitive' $p).x3dSkipped).Count -eq 0) '5800X3D (ein Chiplet): bleibt'
+    # every combination: no two tweaks on one target (backend conflict rule), laptop bases laptop-safe
+    $n = 0
+    foreach ($k in @(Get-PresetCombos $ctx)) {
+        $r = Resolve-VxPreset $k
+        $claimed = @{}
+        foreach ($i in @($r.ids)) {
+            foreach ($tk in @(Get-VxTweakTargetKeys (Get-VxTweak $i))) {
+                Assert-True (-not $claimed.ContainsKey($tk)) ("Konflikt in {0}: {1} und {2}" -f $k, $claimed[$tk], $i)
+                $claimed[$tk] = $i
+            }
+            if ($r.base -eq 'laptop' -or $r.base -eq 'safe') { Assert-True (@((Get-VxTweak $i).tags) -notcontains 'laptop-bad') ("laptop-bad in {0}: {1}" -f $k, $i) }
+        }
+        $n++
+    }
+    Assert-Equal 128 $n '4 Basen × 32 Modul-Kombinationen'
+    Add-Note ('Presets: Sicher {0}, Gaming {1}, Esport {2}, Laptop {3}, Alles {4} Tweaks' -f $safe.Count, $gaming.Count, $comp.Count, $laptop.Count, @($all.ids).Count)
+}
+
+Test-Case 'presets' 'Migration: alte Preset-ids (Journale, Detweak-Ziel, Website), KI-Ziele, Namen' {
+    $ctx = New-TestContext -DataDir (Join-Path $AppRoot 'data')
+    $map = [ordered]@{ 'safe' = 'safe'; 'gaming' = 'gaming'; 'competitive' = 'competitive'; 'laptop' = 'laptop'; 'preset:ultimate' = 'competitive+privacy+polish+clean'
+        'ultimate' = 'competitive+privacy+polish+clean'; 'streaming' = 'gaming+streaming'; 'fivem' = 'gaming+fivem'; 'privacy' = 'safe+privacy'; 'clean' = 'safe+clean'
+        'competitive+clean+privacy' = 'competitive+privacy+clean'; 'gaming+fivem+fivem' = 'gaming+fivem' }
+    foreach ($k in @($map.Keys)) { Assert-Equal $map[$k] (ConvertTo-VxPresetKey $k).key ("Schlüssel $k") }
+    Assert-True ($null -eq (ConvertTo-VxPresetKey 'nonsense') -and $null -eq (ConvertTo-VxPresetKey 'privacy+gaming')) 'Unsinn wird abgelehnt'
+    foreach ($g in @('gaming', 'competitive', 'balanced', 'privacy', 'laptop', 'streaming', 'fivem')) {
+        Assert-True (@(Get-VxGoalPresetIds $g).Count -gt 20) "KI-Ziel $g hat ein Preset"
+    }
+    Assert-Equal 'safe+privacy' (Get-VxGoalPresetKey 'privacy') 'Datenschutz-Ziel'
+    Assert-True (@(Get-VxGoalPresetIds 'streaming') -notcontains 'gaming.gamedvr-off') 'Streaming-Ziel ohne Aufnahme-Sperre'
+    Assert-Equal 'Esport + Datenschutz + Feinschliff + Aufräumen' (Get-VxPresetName 'ultimate') 'Name des alten Ultimate'
+    # the Smart-Analyse keeps working on the new kit
+    $r = Invoke-VxAdvisor 'streaming' '' (Get-VxSimProfile 'desktop')
+    Assert-True (@($r.plan).Count -gt 0 -and @($r.plan | Where-Object { $_.id -eq 'gaming.gamedvr-off' }).Count -eq 0) 'Smart-Analyse Streaming'
+}
+
+Test-Case 'presets' 'Validator beweist jede Behauptung: Obermenge, Konflikte, Laptop, Versprechen, Texte, X3D, maxRisk, exclusive' {
+    $dir = New-TempDir 'badpresets'
+    $null = Copy-Item -Path (Join-Path (Join-Path $AppRoot 'data') '*') -Destination $dir -Recurse
+    $pf = Join-Path $dir 'presets.json'
+    $d = [IO.File]::ReadAllText($pf, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $get = { param($id) @($d.presets | Where-Object { $_.id -eq $id })[0] }
+    $c = & $get 'competitive'
+    $c.ids = @(@($c.ids) | Where-Object { $_ -ne 'gaming.gamemode-on' }) + @('power.high-plan', 'security.vbs-off')
+    $c.desc = ([string]$c.desc) -replace ' Auf Ryzen-X3D.*$', ''
+    $l = & $get 'laptop'; $l.ids = @($l.ids) + @('power.epp-performance')
+    $s = & $get 'streaming'; $s.removes = @(@($s.removes) | Where-Object { $_.id -ne 'gaming.gamedvr-off' })
+    $po = & $get 'polish'; $po.desc = [string]$po.desc + ' Bluetooth bleibt an.'
+    $g = & $get 'gaming'; $g.maxRisk = 'safe'
+    $pr = & $get 'privacy'; $pr.ids = @($pr.ids) + @('cleanup.user-temp')
+    $d.legacy | Add-Member -NotePropertyName 'foo' -NotePropertyValue 'privacy+gaming'
+    [IO.File]::WriteAllText($pf, (ConvertTo-Json -InputObject $d -Depth 30), (New-Object Text.UTF8Encoding($false)))
+    $pw = Join-Path (Join-Path $dir 'tweaks') 'power.json'
+    $ptxt = [IO.File]::ReadAllText($pw, [Text.Encoding]::UTF8)
+    $i = $ptxt.IndexOf('"id": "power.high-plan"'); $j = $ptxt.IndexOf('"exclusive": "power-plan",', $i)
+    $ptxt = $ptxt.Substring(0, $j) + $ptxt.Substring($j + '"exclusive": "power-plan",'.Length)
+    [IO.File]::WriteAllText($pw, $ptxt, (New-Object Text.UTF8Encoding($false)))
+    $out = @(& $HostExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Join-Path $AppRoot 'tools') 'Validate-Catalog.ps1') -DataDir $dir 2>&1 | ForEach-Object { [string]$_ })
+    $txt = $out -join "`n"
+    foreach ($want in @("claims to extend 'gaming' but lacks", 'conflicting tweaks in one preset', "'power.epp-performance' is tagged laptop-bad", "promises to keep 'capture'",
+            "desc mentions 'Bluetooth'", 'risky - never allowed in presets', 'above maxRisk safe', "only allowed in the 'clean' add-on", 'X3D with two chiplets',
+            "'foo': 'privacy+gaming' is not base", "give both the same 'exclusive' group")) {
+        Assert-True ($txt -match [regex]::Escape($want)) ('Validator meldet: ' + $want)
+    }
+    Assert-True ($LASTEXITCODE -ne 0) 'Exit-Code 1'
+}
+
+Test-Case 'ai' 'Frag VELOX offline: Antwort der Smart-Analyse mit Aktionskarten (Tweaks, BIOS, Messen, KI-Spiel-Tuner); Erklären; Problem-Doktor' {
+    $ctx = New-TestContext -DataDir (Join-Path $AppRoot 'data')
+    Assert-True ((Get-VxJobTypes) -contains 'assistant' -and (Get-VxJobTypes) -contains 'cc-install' -and (Get-VxJobTypes) -contains 'cc-login' -and (Get-VxMutatingJobTypes) -notcontains 'assistant') 'Job-Typen'
+    $j = Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'chat'; provider = 'offline'; question = 'Warum ruckelt FiveM bei mir?' })
+    Assert-Equal 'done' $j.status ('lief: ' + $j.error)
+    $r = $j.result
+    Assert-True ($r.offline -and $r.engine -eq 'local' -and $r.answer -match 'Smart-Analyse') 'offline-Antwort'
+    $kinds = @($r.actions | ForEach-Object { $_.kind + ':' + [string]$_.target })
+    Assert-True ($kinds -contains 'check:lab-bench' -and $kinds -contains 'page:tuner' -and $kinds -contains 'tweaks:') ('Aktionen: ' + ($kinds -join ', '))
+    $tun = @($r.actions | Where-Object { $_.target -eq 'tuner' })[0]
+    Assert-True ($tun.label -eq 'Mit dem KI-Spiel-Tuner einrichten' -and $tun.game -eq 'FiveM') 'Tuner-Karte für das Spiel'
+    $tw = @($r.actions | Where-Object { $_.kind -eq 'tweaks' })[0]
+    foreach ($i in @($tw.ids)) { Assert-True ([string](Get-VxTweak $i).risk -ne 'risky' -and $ctx.State.statuses[$i] -ne 'applied') "vorgeschlagener Tweak $i ist sicher und nicht aktiv" }
+    Assert-True (@($r.sent).Count -ge 3) 'sagt, was die KI bekäme'
+    $x = (Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'chat'; provider = 'offline'; question = 'Lohnt sich XMP bei mir?' })).result
+    Assert-True (@($x.actions | Where-Object { $_.kind -eq 'page' -and $_.target -eq 'bios' }).Count -eq 1 -and $x.answer -match '2133 MHz') 'XMP: BIOS-Karte und der Befund'
+    Assert-True (@($x.actions | Where-Object { $_.kind -eq 'tweaks' }).Count -eq 0) 'XMP: keine Tweak-Flut'
+    # explain: verdicts follow the same rules as the plans
+    $e = (Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'explain'; provider = 'offline'; tweakId = 'security.vbs-off' })).result
+    Assert-True ($e.verdict -eq 'eher-nicht' -and $e.tweakId -eq 'security.vbs-off' -and @($e.actions | Where-Object { $_.kind -eq 'tweaks' }).Count -eq 0) 'riskant: eher nicht, nichts vormerken'
+    $lap = New-TestContext -DataDir (Join-Path $AppRoot 'data') -SimProfile 'laptop'
+    $e2 = (Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'explain'; provider = 'offline'; tweakId = 'power.epp-performance' })).result
+    Assert-True ($e2.verdict -eq 'passt-nicht' -and $e2.answer -match 'Laptop') 'laptop-bad auf dem Laptop: passt nicht'
+    $bad = Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'explain'; provider = 'offline'; tweakId = 'gibt.es-nicht' })
+    Assert-True ($bad.status -eq 'error' -and $bad.error -match 'gibt es nicht') 'unbekannter Tweak'
+    $ctx = New-TestContext -DataDir (Join-Path $AppRoot 'data')
+    $dr = (Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'doctor'; provider = 'offline'; text = 'Mein PC stürzt im Spiel ab und ruckelt' })).result
+    Assert-True (@($dr.causes).Count -ge 2 -and @($dr.steps).Count -ge 2 -and @($dr.actions | Where-Object { $_.target -eq 'doctor' }).Count -eq 1) 'Problem-Doktor: Ursachen, Schritte, PC-Doktor-Check'
+    $empty = Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'chat'; provider = 'offline'; question = '  ' })
+    Assert-True ($empty.status -eq 'error' -and $empty.error -match 'Frage') 'leere Frage'
+}
+
+Test-Case 'ai' 'Frag VELOX über die Fake-CLI: gleicher Filter wie KI-Pläne, Seiten/Presets geprüft, Tuner-Karte, nur PC-Daten, Rückfall auf offline' {
+    $ctx = New-TestContext
+    Use-FakeClaude 'ok' {
+        param($log)
+        $r = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'chat'; provider = 'claude-code'; question = 'Warum ruckelt GTA bei mir?'; history = @([pscustomobject]@{ role = 'user'; text = 'Hallo' }, [pscustomobject]@{ role = 'assistant'; text = 'Hi!' }) })
+        Assert-True (-not $r.offline -and $r.engine -eq 'claude-code' -and $r.model -eq 'claude-sonnet-5-5' -and $r.answer -match 'Hintergrund-Aufnahme') ('Antwort von Claude Code: ' + $r.engine)
+        $tw = @($r.actions | Where-Object { $_.kind -eq 'tweaks' })[0]
+        Assert-Equal @('gaming.gamedvr-off', 'gaming.mmcss-games', 'power.ultimate-plan') @($tw.ids) 'unbekannt, riskant, einmalig und der zweite Energieplan fallen weg'
+        $kinds = @($r.actions | ForEach-Object { $_.kind + ':' + [string]$_.target })
+        Assert-True ($kinds -contains 'page:lab' -and $kinds -contains 'check:lab-net' -and $kinds -contains 'preset:gaming+clean' -and $kinds -contains 'page:tuner') ('Aktionen: ' + ($kinds -join ', '))
+        Assert-True (@($r.actions | Where-Object { [string]$_.target -match 'evil' }).Count -eq 0 -and @($r.dropped | Where-Object { $_ -match 'evil' }).Count -eq 1) 'fremde Seite verworfen'
+        Assert-True (@($r.actions | Where-Object { $_.target -eq 'tuner' })[0].game -eq 'GTA V') 'Tuner mit Spiel'
+        $call = @(Read-FakeClaudeCalls $log | Where-Object { $_.argv -contains '-p' })[0]
+        Assert-True ($call.systemHead -match 'Frag VELOX' -and ($call.argv -join ' ') -match '--tools' -and $call.argv -contains '--json-schema') 'ohne Werkzeuge, mit Schema, eigene Regeln'
+        $payload = ([string]$call.stdin).Substring(([string]$call.stdin).IndexOf('{')) | ConvertFrom-Json
+        Assert-True ($payload.mode -eq 'chat' -and @($payload.conversation).Count -eq 2 -and $null -ne $payload.pc.profile -and $null -ne $payload.pc.findings) 'Frage, Verlauf, PC-Daten'
+        Assert-True ($null -eq $payload.pc.profile.PSObject.Properties['computerName'] -and $null -eq $payload.pc.profile.PSObject.Properties['userName']) 'keine Namen'
+        $e = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'explain'; provider = 'claude-code'; tweakId = 'gaming.gamedvr-off' })
+        $call2 = @(Read-FakeClaudeCalls $log | Where-Object { $_.argv -contains '-p' })[1]
+        Assert-True (([string]$call2.stdin) -match '"tweak":\{"id":"gaming\.gamedvr-off"' -and $e.mode -eq 'explain') 'Erklären schickt den einen Tweak'
+    }
+    Use-FakeClaude 'logged-out' {
+        $r = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'chat'; provider = 'claude-code'; question = 'Was bringt mir am meisten?' })
+        Assert-True ($r.offline -and $r.engine -eq 'local' -and $r.fallback.provider -eq 'claude-code' -and $r.fallback.error -match 'nicht angemeldet' -and $r.answer) 'abgemeldet: verständlicher Fehler + Smart-Analyse antwortet'
+    }
+}
+
+Test-Case 'ai' 'Frag VELOX über Claude-API und Groq (Mock): eigenes Schema, gleiche Prüfung, Fehler -> Smart-Analyse' {
+    $ctx = New-TestContext
+    $mock = Start-MockAnthropic
+    $oldA = [Environment]::GetEnvironmentVariable('VELOX_ANTHROPIC_BASE_URL'); $oldG = [Environment]::GetEnvironmentVariable('VELOX_GROQ_BASE_URL')
+    [Environment]::SetEnvironmentVariable('VELOX_ANTHROPIC_BASE_URL', $mock.url)
+    [Environment]::SetEnvironmentVariable('VELOX_GROQ_BASE_URL', ($mock.url + '/openai/v1'))
+    try {
+        $ans = [IO.File]::ReadAllText((Join-Path $claudeFix 'assistant-ok.json'), [Text.Encoding]::UTF8)
+        $q = $mock.state.queue
+        Set-VxClaudeKey 'sk-ant-api03-MOCKKEY0123456789abcdefABCDEF'
+        [void]$q.Add(@{ status = 200; body = (New-MockMessage $ans) })
+        $r = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'doctor'; provider = 'claude-api'; text = 'FiveM ruckelt in der Stadt' })
+        Assert-True ($r.engine -eq 'claude' -and @(@($r.actions | Where-Object { $_.kind -eq 'tweaks' })[0].ids).Count -eq 3) 'Claude API: gleiche Prüfung'
+        $b = $mock.state.requests[0].body | ConvertFrom-Json
+        Assert-True ($null -ne $b.output_config.format.schema.properties.actions -and $b.system[0].text -match 'MODE doctor' -and $b.system[1].cache_control.type -eq 'ephemeral') 'eigenes Schema, Regeln, Katalog im Cache'
+        Set-VxGroqKey $groqKey
+        $ctx.Settings.ai.groq.model = 'openai/gpt-oss-120b'
+        [void]$q.Add(@{ status = 200; body = (New-GroqChat $ans) })
+        $g = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'chat'; provider = 'groq'; question = 'Wie bekomme ich mehr FPS?' })
+        Assert-True ($g.engine -eq 'groq' -and $g.model -eq 'openai/gpt-oss-120b' -and @($g.actions).Count -ge 3) 'Groq: Antwort + Aktionen'
+        $gb = $mock.state.requests[$mock.state.requests.Count - 1].body | ConvertFrom-Json
+        Assert-True ($gb.response_format.type -eq 'json_schema' -and $gb.response_format.json_schema.name -eq 'velox_assistant' -and $gb.messages[0].content -match 'Candidate tweaks') 'Groq: strenges Schema + kompakte Liste'
+        Assert-True ($gb.messages[0].content.Length -lt 14000) ('Groq: kleine Anfrage ({0} Zeichen)' -f $gb.messages[0].content.Length)
+        [void]$q.Add(@{ status = 401; body = '{"error":{"message":"Invalid API Key"}}' })
+        $f = Invoke-VxAssistantJob ([pscustomobject]@{ mode = 'chat'; provider = 'groq'; question = 'Wie bekomme ich mehr FPS?' })
+        Assert-True ($f.offline -and $f.fallback.error -match 'Groq-API-Key ungültig') 'Groq 401: deutscher Fehler + Smart-Analyse'
+        Remove-VxClaudeKey
+        $nk = Invoke-TestJob 'assistant' ([pscustomobject]@{ mode = 'chat'; provider = 'claude-api'; question = 'x' })
+        Assert-True ($nk.status -eq 'error' -and $nk.error -match 'kein Claude-API-Key') 'ohne Key: Fehler vor dem Scan'
+    } finally {
+        [Environment]::SetEnvironmentVariable('VELOX_ANTHROPIC_BASE_URL', $oldA); [Environment]::SetEnvironmentVariable('VELOX_GROQ_BASE_URL', $oldG)
+        Stop-MockAnthropic $mock
+    }
+}
+
+Test-Case 'ai' 'Claude Code einrichten im Testmodus: Installation live (Fehler, Zeitlimit), Anmeldung + auth status simuliert, Texte, Override nur im Testmodus' {
+    $ctx = New-TestContext
+    $ctx.TestCcInstallMs = 120
+    $oldMode = [Environment]::GetEnvironmentVariable('VELOX_FAKE_CC_INSTALL')
+    try {
+        Use-FakeClaude 'ok' {
+            $j = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-True ($j.status -eq 'done' -and $j.result.alreadyInstalled) 'schon installiert: nichts zu tun'
+        }
+        Use-FakeClaude 'ok' {
+            $j = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-Equal 'done' $j.status ('lief: ' + $j.error)
+            Assert-True ($j.result.simulated -and $j.result.status.installed -and $j.result.status.state -eq 'logged-out' -and $j.result.status.canLogin) 'installiert (simuliert), noch nicht angemeldet'
+            $msgs = @($j.log | ForEach-Object { $_.msg })
+            Assert-True (@($msgs | Where-Object { $_ -eq 'Installer: Setting up Claude Code...' }).Count -eq 1 -and @($msgs | Where-Object { $_ -match 'Testmodus' }).Count -ge 1) 'Ausgabe live im Log'
+            $st = (Invoke-VxAiStatusJob ([pscustomobject]@{ test = 'claude-code' })).providers[0]
+            Assert-True ($st.state -eq 'logged-out' -and $st.simulated) 'ai-status kennt die simulierte Installation'
+            $l = Invoke-TestJob 'cc-login' ([pscustomobject]@{})
+            Assert-True ($l.status -eq 'done' -and $l.result.simulated -and -not $l.result.opened -and @($l.result.steps).Count -eq 3) 'Anmeldefenster simuliert'
+            Assert-Equal 'logged-out' (Get-VxClaudeCodeStatus).state 'gleich danach noch nicht angemeldet'
+            $ctx.Sim['cc'] = @{ installed = $true; loggedIn = $false; loginAt = ([DateTime]::UtcNow.AddSeconds(-4)).Ticks }
+            $ready = Get-VxClaudeCodeStatus
+            Assert-True ($ready.ready -and $ready.account -eq 'testmodus@velox.local' -and $ready.message -match 'simuliert') 'auth status: angemeldet'
+            Assert-True ((Get-AiError { Invoke-VxAiJob ([pscustomobject]@{ provider = 'claude-code'; goal = 'gaming' }) }) -match 'nur zum Schein') 'keine falsche Analyse im Testmodus'
+            $ctx.Sim.Remove('cc')
+            [Environment]::SetEnvironmentVariable('VELOX_FAKE_CC_INSTALL', 'fail')
+            $f = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-True ($f.status -eq 'error' -and $f.error -match 'Prüfsumme') ('Fehler verständlich: ' + $f.error)
+            [Environment]::SetEnvironmentVariable('VELOX_FAKE_CC_INSTALL', 'offline')
+            $f = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-True ($f.status -eq 'error' -and $f.error -match 'Internetverbindung') ('offline: ' + $f.error)
+            [Environment]::SetEnvironmentVariable('VELOX_FAKE_CC_INSTALL', 'slow')
+            $ctx.TestCcInstallSec = 2
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $f = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-True ($f.status -eq 'error' -and $f.error -match 'nicht geendet' -and $sw.Elapsed.TotalSeconds -lt 15) ('Zeitlimit beendet den Prozess: ' + $f.error)
+            $ctx.TestCcInstallSec = 0
+        } -NoCli
+    } finally { [Environment]::SetEnvironmentVariable('VELOX_FAKE_CC_INSTALL', $oldMode) }
+    # the real script: the official URL, TLS 1.2, the documented scriptblock form, ASCII, no -EncodedCommand
+    $s = Get-VxCcInstallScript -Url (Get-VxCcInstallUrl)
+    Assert-True ($s.Contains("Invoke-RestMethod -Uri 'https://claude.ai/install.ps1'") -and $s.Contains('[scriptblock]::Create($text)') -and $s.Contains('Tls12')) 'offizielles Skript'
+    Assert-True (@($s.ToCharArray() | Where-Object { [int]$_ -gt 127 }).Count -eq 0 -and $s -notmatch '(?i)encodedcommand') 'ASCII, kein -EncodedCommand'
+    $ls = Get-VxCcLoginScript "C:\Users\Jörg O'Neil\.local\bin\claude.exe"
+    Assert-True ($ls.Contains("& 'C:\Users\Jörg O''Neil\.local\bin\claude.exe' auth login") -and $ls -match '/login') 'Anmeldeskript: Pfad sicher zitiert, Rückfall /login'
+    $info = Get-VxCcInstallInfo
+    Assert-True ($info.source -eq 'https://claude.ai/install.ps1' -and (@($info.points) -join ' ') -match 'SHA-256' -and (@($info.points) -join ' ') -match 'ohne Adminrechte') 'Hinweis: was woher installiert wird'
+    # a planted variable never redirects the real installer
+    [Environment]::SetEnvironmentVariable('VELOX_CC_INSTALL_URL', 'http://evil.example/x.ps1')
+    $ctx.Simulate = $false; $ctx.Windows = $true
+    try { Assert-Equal 'https://claude.ai/install.ps1' (Get-VxCcInstallUrl) 'Override im echten Modus ignoriert' }
+    finally { [Environment]::SetEnvironmentVariable('VELOX_CC_INSTALL_URL', $null); $ctx.Simulate = $true; $ctx.Windows = $false }
+}
+
+Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download (Skript laden, ausführen, live lesen, neu erkennen)' {
+    $ctx = New-TestContext
+    $mock = Start-MockAnthropic
+    $dest = New-TempDir 'ccdest'
+    $oldU = [Environment]::GetEnvironmentVariable('VELOX_CC_INSTALL_URL')
+    try {
+        # the "official" script of the mock copies the fake CLI onto PATH, like the real one installs claude.exe
+        $fake = "Write-Output 'Setting up Claude Code...'`n`$d = [Environment]::GetEnvironmentVariable('VELOX_TEST_CC_DEST')`n" +
+            "Copy-Item -LiteralPath ([Environment]::GetEnvironmentVariable('VELOX_TEST_CC_SRC')) -Destination (Join-Path `$d 'claude')`n" +
+            "if (-not `$IsWindows) { [IO.File]::SetUnixFileMode((Join-Path `$d 'claude'), [IO.UnixFileMode]'UserRead,UserWrite,UserExecute') }`nWrite-Output 'Installation complete!'`n# claude`n"
+        [void]$mock.state.queue.Add(@{ status = 200; body = $fake; contentType = 'text/plain; charset=utf-8' })
+        [Environment]::SetEnvironmentVariable('VELOX_CC_INSTALL_URL', ($mock.url + '/install.ps1'))
+        [Environment]::SetEnvironmentVariable('VELOX_TEST_CC_DEST', $dest)
+        [Environment]::SetEnvironmentVariable('VELOX_TEST_CC_SRC', (Join-Path $FakeClaudeDir 'claude'))
+        if (Test-VxWindows) { Add-Note 'nur unter Linux/macOS (Fake-CLI ohne .cmd)'; return }
+        # node only (its folder may hold a real "claude" that must never run in the tests)
+        $nodeDir = New-TempDir 'nodeonly'
+        $null = New-Item -ItemType SymbolicLink -Path (Join-Path $nodeDir 'node') -Target ([string]@(Get-Command node -CommandType Application)[0].Source)
+        Use-FakeClaude 'logged-out' {
+            [Environment]::SetEnvironmentVariable('PATH', ($dest + [IO.Path]::PathSeparator + $nodeDir))
+            $j = Invoke-TestJob 'cc-install' ([pscustomobject]@{})
+            Assert-Equal 'done' $j.status ('lief: ' + $j.error)
+            Assert-True (-not $j.result.simulated -and $j.result.status.installed -and $j.result.status.state -eq 'logged-out') ('gefunden, abgemeldet: ' + $j.result.status.state + ' ' + $j.result.status.path)
+            Assert-True ($mock.state.requests[0].path -eq '/install.ps1') 'Skript vom Server geladen'
+            Assert-True (@($j.log | Where-Object { $_.msg -eq 'Installer: Installation complete!' }).Count -eq 1) 'Ausgabe des Skripts live'
+        } -NoCli
+    } finally {
+        [Environment]::SetEnvironmentVariable('VELOX_CC_INSTALL_URL', $oldU)
+        [Environment]::SetEnvironmentVariable('VELOX_TEST_CC_DEST', $null); [Environment]::SetEnvironmentVariable('VELOX_TEST_CC_SRC', $null)
+        Stop-MockAnthropic $mock
+    }
+}
+
+# ==================================================================== lab (Gaming Lab, tests/Lab.Tests.ps1)
+. (Join-Path $TestRoot 'Lab.Tests.ps1')
+
+# ==================================================================== doctor (PC-Doktor, tests/Doctor.Tests.ps1)
+. (Join-Path $TestRoot 'Doctor.Tests.ps1')
+
+# ==================================================================== tuner (KI-Spiel-Tuner, tests/Tuner.Tests.ps1)
+. (Join-Path $TestRoot 'Tuner.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }

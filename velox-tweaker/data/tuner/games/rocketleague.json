@@ -1,0 +1,46 @@
+{
+  "id": "rocketleague",
+  "name": "Rocket League",
+  "fullName": "Rocket League",
+  "mode": "files",
+  "competitive": true,
+  "antiCheat": "Easy Anti-Cheat",
+  "match": { "exe": ["rocketleague.exe"], "names": ["rocket league"], "sources": ["epic", "steam"] },
+  "processes": ["RocketLeague.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.rocketleague-priority", "gaming.gamemode-on"],
+  "note": "Rocket League schreibt seine Grafik-Schalter in TASystemSettings.ini. Schreibschutz bietet VELOX nicht an: laut Epic verhindert er, dass das Spiel speichert.",
+  "configs": [
+    {
+      "id": "system",
+      "label": "Grafik-Einstellungen (TASystemSettings.ini)",
+      "format": "ini",
+      "paths": ["%DOCUMENTS%\\My Games\\Rocket League\\TAGame\\Config\\TASystemSettings.ini"],
+      "sources": ["epic-rl", "esportstales-rl"],
+      "readOnly": { "allowed": false, "why": "", "sources": ["epic-rl"] },
+      "keys": [
+        { "key": "SystemSettings|MotionBlur", "label": "Bewegungsunschärfe", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 0, "suspect": 0, "effect": "Kaum messbar – ohne siehst du den Ball klarer.", "tradeoff": "Geschmackssache.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|AmbientOcclusion", "label": "Umgebungsverdeckung", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = flacheres Bild.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|Bloom", "label": "Bloom (Leuchteffekt)", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = weniger Glanz.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|LensFlares", "label": "Linsenreflexe", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 0, "suspect": 0, "effect": "Kaum messbar, blendet aber weniger.", "tradeoff": "Geschmackssache.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|DepthOfField", "label": "Tiefenschärfe", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = kein weicher Hintergrund.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|DynamicShadows", "label": "Dynamische Schatten", "group": "Grafik", "type": "bool", "boolStyle": "True/False", "costOn": true, "impact": 2, "suspect": 1, "effect": "Spürbar.", "tradeoff": "Aus = keine Schatten von Autos.", "sources": ["esportstales-rl"] },
+        { "key": "SystemSettings|UseVsync", "label": "V-Sync", "group": "Anzeige", "type": "bool", "boolStyle": "True/False", "costOn": true, "role": "vsync", "impact": 1, "suspect": 0, "effect": "Aus = weniger Eingabeverzögerung.", "tradeoff": "Aus = mögliches Bildreißen.", "sources": ["esportstales-rl"] }
+      ]
+    }
+  ],
+  "presets": {
+    "fps": { "low": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|Bloom": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|DynamicShadows": "False", "SystemSettings|UseVsync": "False" }, "mid": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|Bloom": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|DynamicShadows": "False", "SystemSettings|UseVsync": "False" }, "high": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|UseVsync": "False" } },
+    "balanced": { "low": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|UseVsync": "False" }, "mid": { "SystemSettings|MotionBlur": "False", "SystemSettings|LensFlares": "False", "SystemSettings|UseVsync": "False" }, "high": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "True", "SystemSettings|DynamicShadows": "True", "SystemSettings|UseVsync": "False" } },
+    "quality": { "low": { "SystemSettings|MotionBlur": "False", "SystemSettings|UseVsync": "False" }, "mid": { "SystemSettings|AmbientOcclusion": "True", "SystemSettings|Bloom": "True", "SystemSettings|DynamicShadows": "True", "SystemSettings|UseVsync": "False" }, "high": { "SystemSettings|AmbientOcclusion": "True", "SystemSettings|Bloom": "True", "SystemSettings|DynamicShadows": "True", "SystemSettings|DepthOfField": "True", "SystemSettings|UseVsync": "False" } },
+    "esport": { "low": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|Bloom": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|DynamicShadows": "False", "SystemSettings|UseVsync": "False" }, "mid": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|Bloom": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|DynamicShadows": "False", "SystemSettings|UseVsync": "False" }, "high": { "SystemSettings|MotionBlur": "False", "SystemSettings|AmbientOcclusion": "False", "SystemSettings|Bloom": "False", "SystemSettings|LensFlares": "False", "SystemSettings|DepthOfField": "False", "SystemSettings|UseVsync": "False" } }
+  },
+  "checklist": [
+    { "id": "rl-fps", "text": "Im Spiel unter Video die FPS-Grenze auf deine Monitor-Hz oder „Unbegrenzt“ stellen.", "goals": ["fps", "esport", "balanced"] },
+    { "id": "rl-render", "text": "Renderqualität „Hohe Qualität“ lassen und lieber Detail-Stufen senken – niedrige Renderqualität macht den Ball unscharf.", "goals": ["fps", "esport"] }
+  ],
+  "launchOptions": [],
+  "sources": [
+    { "id": "epic-rl", "title": "Epic Games Hilfe: Rocket League speichert meine Einstellungen nicht", "url": "https://www.epicgames.com/help/rocket-league-c-202300000001622/technical-support-c-202300000001679/what-do-i-do-if-rocket-league-doesn-t-save-my-settings-a202300000082700", "kind": "official", "about": "Pfad Dokumente\\My Games\\Rocket League\\TAGame\\Config; Schreibschutz aufheben" },
+    { "id": "esportstales-rl", "title": "EsportsTales: Rocket League – TASystemSettings und Videooptionen", "url": "https://esportstales.com/rocket-league/how-to-increase-fps-tasystemsettings-video-options", "kind": "community", "about": "Schlüssel MotionBlur, AmbientOcclusion, Bloom … unter [SystemSettings]" }
+  ]
+}

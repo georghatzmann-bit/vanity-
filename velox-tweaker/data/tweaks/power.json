@@ -12,6 +12,7 @@
       "risk": "moderate",
       "warning": "Mehr Stromverbrauch und Wärme. Bei Ryzen-X3D-CPUs mit zwei Chiplets (z. B. 7950X3D, 9950X3D) kann es FPS kosten – dort „Ausbalanciert“ lassen.",
       "needs": "none",
+      "exclusive": "power-plan",
       "tags": ["fps", "latency", "stutter", "desktop", "laptop-bad"],
       "actions": [
         { "type": "powerplan", "plan": "ultimate", "default": "balanced" }
@@ -28,6 +29,7 @@
       "risk": "moderate",
       "warning": "Mehr Stromverbrauch und Wärme. Bei Ryzen-X3D-CPUs mit zwei Chiplets (z. B. 7950X3D, 9950X3D) kann es FPS kosten – dort „Ausbalanciert“ lassen.",
       "needs": "none",
+      "exclusive": "power-plan",
       "tags": ["fps", "latency", "laptop-bad", "stutter"],
       "actions": [
         { "type": "powerplan", "plan": "high", "default": "balanced" }

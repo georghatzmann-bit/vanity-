@@ -2,10 +2,10 @@
   "category": "power",
   "tweaks": [
     { "id": "power.ultimate-plan", "name": "Energieplan Ultimative Leistung", "desc": "Der Prozessor taktet nicht mehr herunter.",
-      "impact": 2, "risk": "safe", "needs": "none", "tags": ["fps", "latency", "laptop-bad", "desktop"],
+      "impact": 2, "risk": "safe", "needs": "none", "exclusive": "power-plan", "tags": ["fps", "latency", "laptop-bad", "desktop"],
       "actions": [ { "type": "powerplan", "plan": "ultimate", "default": "balanced" } ] },
     { "id": "power.high-plan", "name": "Energieplan Höchstleistung", "desc": "Der Prozessor bleibt schneller wach als im Plan Ausbalanciert.",
-      "impact": 1, "risk": "safe", "needs": "none", "tags": ["fps", "laptop-bad"],
+      "impact": 1, "risk": "safe", "needs": "none", "exclusive": "power-plan", "tags": ["fps", "laptop-bad"],
       "actions": [ { "type": "powerplan", "plan": "high", "default": "balanced" } ] },
     { "id": "power.core-parking-off", "name": "Core Parking aus", "desc": "Alle CPU-Kerne bleiben wach. Weniger Ruckler.",
       "impact": 2, "risk": "safe", "needs": "none", "tags": ["fps", "stutter", "laptop-bad"],

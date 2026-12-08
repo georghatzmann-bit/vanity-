@@ -24,6 +24,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as sample from './sample-data.mjs';
+// ---- Gaming Lab: /api/lab/* + lab-* jobs (tests/ui/mock-lab.mjs)
+import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
+// ---- PC-Doktor: /api/doctor/* + doctor-* jobs (tests/ui/mock-doctor.mjs)
+import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
+// ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
+import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -137,6 +143,8 @@ function buildWorld() {
   const cats = firstJson('categories.json', j => Array.isArray(j.categories) ? j.categories : undefined);
   const tw = loadTweakFiles();
   const pr = firstJson('presets.json', j => Array.isArray(j.presets) ? j.presets : undefined);
+  // Presets & KI: the kit around the entries (features, goals, legacy ids), like core/Presets.ps1 Get-VxPresetKitDto
+  const prKit = firstJson('presets.json', j => Array.isArray(j.presets) ? { version: j.version || 1, features: j.features || null, goals: j.goals || null, legacy: j.legacy || null } : undefined).value || null;
   const dt = firstJson('detweak.json', j => (j && typeof j === 'object' && (j.registry || j.services || j.bcd)) ? j : undefined);
   const categories = JSON.parse(JSON.stringify(cats.value || sample.categories));
   let tweaks = tw.tweaks;
@@ -198,8 +206,8 @@ function buildWorld() {
 
   log('catalog:', 'categories from', cats.from, '| tweaks', decorated.length, 'from', tw.from, '| presets from', pr.from, '| detweak from', dt.from);
   return {
-    categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak,
-    settings: { accent: 'violet', motion: 'full', confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
+    categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
+    settings: { accent: 'violet', motion: 'full', theme: 'signal', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
       ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
     state: { statuses, profile: opt.freshScan ? profile : null, lastScan: opt.freshScan ? iso(new Date()) : null, needs: { explorer: false, reboot: false, logoff: false } },
@@ -578,6 +586,66 @@ const JOBS = {
     return { reset, resetValues, commandsRun, failed, applied, backupId, needs: W.state.needs, errors: [], foreignCount: typeof W.state.foreignCount === 'number' ? W.state.foreignCount : 0 };
   },
   async advisor(p, ctx) { return advise(p, ctx, 'local'); },
+  // ---- Presets & KI: "Frag VELOX" / Problem-Doktor / Genauer erklären (core/Assistant.ps1) + Claude Code setup (core/Claude.ps1)
+  async assistant(p, ctx) {
+    const prov = p.provider || 'offline';
+    const mode = ['chat', 'explain', 'doctor'].includes(p.mode) ? p.mode : 'chat';
+    const q = String(p.question || p.text || '').trim();
+    if (mode === 'explain' && !W.byId.get(p.tweakId)) throw new Error('Diesen Tweak gibt es nicht (mehr) im Katalog.');
+    if (mode !== 'explain' && !q) throw new Error('Schreib zuerst deine Frage.');
+    const name = AI_NAMES[prov === 'claude-api' ? 'claude' : prov];
+    ctx.step('Stelle die Daten deines PCs zusammen …', 0.3); await ctx.tick(1);
+    let fallback = null; let offline = prov === 'offline';
+    if (!offline && prov === 'claude-code' && W.claudeCode !== 'ready') { fallback = { provider: prov, error: 'Claude Code ist nicht angemeldet. Öffne PowerShell (nicht als Administrator), gib „claude auth login“ ein und melde dich an. Dann noch einmal versuchen.' }; offline = true; }
+    if (!offline) { ctx.step((name || 'Die KI') + ' denkt nach …', 0.6); await ctx.tick(3); }
+    const open = W.tweaks.filter(t => t.kind === 'toggle' && t.applicable && t.risk !== 'risky' && W.state.statuses[t.id] !== 'applied');
+    const pick = (re) => open.filter(t => re.test(t.id + ' ' + (t.tags || []).join(' '))).slice(0, 6).map(t => t.id);
+    const game = /fivem|gta/i.test(q) ? (/fivem/i.test(q) ? 'FiveM' : 'GTA V') : /valorant/i.test(q) ? 'Valorant' : null;
+    const sent = ['Hardware (ohne Namen)', 'Tweak-Status (' + W.tweaks.filter(t => W.state.statuses[t.id] === 'applied').length + ' aktiv)', '3 Befunde der Smart-Analyse'];
+    const base = { mode, provider: prov, engine: offline ? 'local' : prov, model: offline ? null : (prov === 'groq' ? 'openai/gpt-oss-120b' : prov === 'claude-api' ? W.settings.claude.model : 'claude-sonnet-5-5'), usage: null, offline, fallback, sent, tweakId: mode === 'explain' ? p.tweakId : null, dropped: [] };
+    if (mode === 'explain') {
+      const t = W.byId.get(p.tweakId);
+      const verdict = !t.applicable ? 'passt-nicht' : t.risk === 'risky' ? 'eher-nicht' : (t.tags || []).some(x => ['fps', 'stutter', 'latency'].includes(x)) ? 'empfohlen' : 'neutral';
+      const acts = verdict === 'empfohlen' && W.state.statuses[t.id] !== 'applied' ? [{ kind: 'tweaks', ids: [t.id], label: 'Diesen Tweak vormerken', reason: 'Passt zu deinem PC.' }, { kind: 'check', target: 'lab-bench', label: 'Vorher/Nachher messen', reason: 'Mit dem FPS-Benchmark siehst du, ob es bei dir etwas bringt.' }] : [];
+      return Object.assign(base, { answer: t.desc + '\n' + (t.info || '') + '\nBei dir: ' + (verdict === 'empfohlen' ? 'empfohlen – deine Hardware profitiert davon.' : verdict === 'passt-nicht' ? (t.naReason || 'passt nicht zu deinem PC.') : 'kein Muss.'), verdict, causes: [], steps: [], actions: acts });
+    }
+    const acts = [];
+    const tw = pick(/stutter|fps|latency/);
+    if (/xmp|ram/i.test(q)) acts.push({ kind: 'page', target: 'bios', label: 'BIOS-Optimierer öffnen', reason: 'Dort steht, wie du XMP/EXPO für dein Mainboard einschaltest.' });
+    if (tw.length) acts.push({ kind: 'tweaks', ids: tw, label: tw.length + ' passende Tweaks vormerken', reason: 'Weniger Hintergrund-Last und Ruckler für dein Spiel.' });
+    acts.push({ kind: 'check', target: 'lab-bench', label: 'FPS messen', reason: 'Ein Benchmark zeigt, ob eine Änderung wirklich hilft – vorher und nachher.' });
+    if (/stream|obs/i.test(q)) acts.push({ kind: 'preset', target: 'gaming+streaming', name: 'Gaming Max + Streamer-Modus', label: 'Preset mit Streamer-Modus', reason: 'Aufnahme und Overlays bleiben an.' });
+    if (game) acts.push({ kind: 'page', target: 'tuner', game, label: 'Mit dem KI-Spiel-Tuner einrichten', reason: 'Der KI-Spiel-Tuner stellt ' + game + ' gezielt für deinen PC ein und misst das Ergebnis.' });
+    if (mode === 'doctor') {
+      acts.splice(1, 0, { kind: 'check', target: 'doctor', label: 'PC-Doktor-Check', reason: 'Liest Bluescreens, Absturzberichte und Hardware-Fehler aus – nur lesend.' });
+      return Object.assign(base, { answer: offline ? 'Ohne KI kann VELOX nur die lokale Smart-Analyse befragen. Das fällt bei dir auf – und das kannst du gleich tun:' : 'Am wahrscheinlichsten bremst dein Arbeitsspeicher: er läuft ohne XMP-Profil. Dazu kommt Hintergrund-Last durch die Spielaufnahme.',
+        verdict: 'keins', causes: [{ title: 'Arbeitsspeicher läuft nur mit 2133 MHz', detail: 'Dein DDR4 schafft deutlich mehr. Ohne XMP-Profil fehlen in CPU-lastigen Szenen spürbar Bilder.', likelihood: 'hoch' }, { title: 'Hintergrund-Aufnahme der Game Bar', detail: 'Windows hält eine Aufnahme bereit und kostet dabei etwas Leistung.', likelihood: 'mittel' }, { title: 'Shader-Cache des Spiels', detail: 'Nach Treiber-Updates baut das Spiel Shader neu – das ruckelt die ersten Minuten.', likelihood: 'gering' }],
+        steps: [{ title: 'Miss einmal deine FPS', detail: 'Dann siehst du später, ob die Änderungen wirken.' }, { title: 'Schalte im BIOS XMP ein', detail: 'Der BIOS-Optimierer zeigt dir die Schritte für dein Mainboard.' }, { title: 'Merk die passenden Tweaks vor und wende sie an', detail: 'Alles wird vorher gesichert.' }, { title: 'Miss danach noch einmal', detail: 'Vergleich Vorher und Nachher im Gaming Lab.' }], actions: acts });
+    }
+    const answer = offline ? 'Das sagt die lokale Smart-Analyse zu deiner Frage (ohne KI, offline):\n- Bildschirm läuft nur mit 60 Hz: Stell in den Anzeigeeinstellungen 165 Hz ein.\n- Arbeitsspeicher läuft nur mit 2133 MHz: Schalte im BIOS XMP ein.\nFür eine richtige Antwort wähl oben eine KI.'
+      : /xmp/i.test(q) ? 'Ja, bei dir lohnt sich XMP: dein DDR4-RAM läuft nur mit 2133 MHz, typisch für deine Riegel sind 3200 MHz. Das bringt in CPU-lastigen Spielen spürbar flüssigere Bilder.\n- Das geht nur im BIOS, nicht per Software.\n- Danach einmal FPS messen, dann siehst du den Unterschied.'
+      : 'Bei dir bremst vor allem die Hintergrund-Aufnahme der Game Bar, und dein Bildschirm läuft nur mit 60 statt 165 Hz.\n- Stell die Bildwiederholrate in Windows auf 165 Hz.\n- Merk die Ruckler-Tweaks unten vor.\n- Miss vorher und nachher im Gaming Lab.';
+    return Object.assign(base, { answer, verdict: 'keins', causes: [], steps: [], actions: acts.slice(0, 5) });
+  },
+  async 'cc-install'(p, ctx) {
+    if (W.claudeCode !== 'missing') return { ok: true, alreadyInstalled: true, simulated: true, message: claudeCodeRow().message, status: claudeCodeRow() };
+    ctx.log('info', 'Testmodus: Es wird nichts heruntergeladen oder installiert – VELOX spielt die Installation nur durch.');
+    ctx.step('Lade das offizielle Installationsprogramm …', 0.12); await ctx.tick(2);
+    ctx.step('Lädt Claude Code von downloads.claude.ai und prüft die Prüfsumme …', 0.3); await ctx.tick(3);
+    ctx.log('info', 'Installer: Setting up Claude Code...');
+    ctx.step('Richtet Claude Code für dein Konto ein …', 0.75); await ctx.tick(2);
+    ctx.log('info', 'Installer: Claude Code successfully installed!'); ctx.log('info', 'Installer: Installation complete!');
+    W.claudeCode = 'logged-out';
+    const st = Object.assign(claudeCodeRow(), { simulated: true, canLogin: true });
+    ctx.log('ok', 'Claude Code ist installiert (2.1.289). Jetzt noch anmelden.');
+    return { ok: true, alreadyInstalled: false, simulated: true, message: st.message, status: st };
+  },
+  async 'cc-login'(p, ctx) {
+    if (W.claudeCode === 'missing') throw new Error('Claude Code ist auf diesem PC nicht installiert.');
+    ctx.log('info', 'Testmodus: Das Anmeldefenster wird nur simuliert – die Anmeldung gilt in 3 Sekunden als erledigt.');
+    setTimeout(() => { if (W.claudeCode === 'logged-out') W.claudeCode = 'ready'; }, 3000);
+    return { ok: true, opened: false, simulated: true, message: 'Testmodus: Anmeldung wird simuliert.', steps: ['Im neuen Fenster öffnet sich dein Browser – melde dich mit deinem Claude-Konto (Pro oder Max) an.', 'Steht im Fenster „Login successful“, drück dort Enter.', 'VELOX merkt die Anmeldung von selbst – oder klick auf „Fertig, prüfen“.'] };
+  },
   async 'ai-status'(p, ctx) {
     const rows = [];
     if (!p.test || p.test === 'claude-code') {
@@ -749,6 +817,12 @@ const JOBS = {
     return { ok: true, simulated: true, bitlockerPaused: paused };
   }
 };
+// ---- Gaming Lab jobs
+Object.assign(JOBS, labJobs);
+// ---- PC-Doktor jobs
+Object.assign(JOBS, doctorJobs);
+// ---- KI-Spiel-Tuner jobs
+Object.assign(JOBS, tunerJobs);
 
 let BIOS_SAMPLE = null;
 function biosSample() {
@@ -798,9 +872,9 @@ function claudeCodeRow() {
   const st = W.claudeCode;
   const base = { id: 'claude-code', name: 'Claude Code', model: W.settings.ai.claudeCode.model, installCommand: 'irm https://claude.ai/install.ps1 | iex', runsAs: null };
   if (st === 'ready') return Object.assign(base, { ready: true, installed: true, loggedIn: true, state: 'ready', version: '2.1.289', account: 'gamer@example.com', subscription: 'max', authMethod: 'claude.ai', message: 'Claude Code 2.1.289 gefunden – angemeldet als gamer@example.com (Max).', steps: [] });
-  if (st === 'logged-out') return Object.assign(base, { ready: false, installed: true, loggedIn: false, state: 'logged-out', version: '2.1.289', message: 'Claude Code ist installiert, aber nicht angemeldet.',
+  if (st === 'logged-out') return Object.assign(base, { canLogin: true, ready: false, installed: true, loggedIn: false, state: 'logged-out', version: '2.1.289', message: 'Claude Code ist installiert, aber nicht angemeldet.',
     steps: ['Öffne PowerShell als normaler Benutzer (Startmenü → „PowerShell“, nicht als Administrator).', 'Gib ein: claude auth login – oder starte „claude“ und tippe /login.', 'Melde dich im Browser mit deinem Claude-Konto (Pro oder Max) an.', 'Zurück in VELOX auf „Erneut prüfen“ klicken.'] });
-  return Object.assign(base, { ready: false, installed: false, loggedIn: false, state: 'missing', message: 'Claude Code ist auf diesem PC nicht installiert. Mit deinem Claude-Abo (Pro oder Max) ist es die beste Wahl – ganz ohne API-Key.',
+  return Object.assign(base, { canInstall: true, canLogin: false, install: { source: 'https://claude.ai/install.ps1', docs: 'https://code.claude.com/docs/en/setup', target: '%USERPROFILE%\\.local\\bin\\claude.exe', points: ['Das offizielle Installationsprogramm von Anthropic (claude.ai/install.ps1) – derselbe Befehl, den die Anleitung von Anthropic nennt.', 'Es lädt claude.exe von downloads.claude.ai und prüft die SHA-256-Prüfsumme gegen die signierte Liste von Anthropic.', 'Installiert nur für dein Windows-Konto nach %USERPROFILE%\\.local\\bin – ohne Adminrechte, VELOX startet es ohne seine Rechte.', 'Git for Windows ist nicht nötig. Claude Code aktualisiert sich danach selbst; es gelten die Bedingungen von Anthropic.'] } }, { ready: false, installed: false, loggedIn: false, state: 'missing', message: 'Claude Code ist auf diesem PC nicht installiert. Mit deinem Claude-Abo (Pro oder Max) ist es die beste Wahl – ganz ohne API-Key.',
     steps: ['Öffne PowerShell als normaler Benutzer (Startmenü → „PowerShell“, nicht als Administrator).', 'Gib ein: irm https://claude.ai/install.ps1 | iex – und drück Enter.', 'Danach „claude“ eingeben und dich im Browser mit deinem Claude-Konto (Pro oder Max) anmelden.', 'Zurück in VELOX auf „Erneut prüfen“ klicken.'] });
 }
 async function advise(p, ctx, engine) {
@@ -905,7 +979,7 @@ async function handle(req, res) {
     return send(res, 200, {
       app: { name: 'VELOX', version: APP_VERSION },
       mode: { simulate: true, admin: opt.admin, windows: false, os: profile.os.caption + ' ' + profile.os.displayVersion + ' (' + profile.os.build + ')', ps: '7.6.0 (Mock)', userMismatch: false, hosted: !!W.hosted },
-      categories: W.categories, tweaks: W.tweaks, presets: W.presets, settings: W.settings, state: stateDto(),
+      categories: W.categories, tweaks: W.tweaks, presets: W.presets, presetKit: W.presetKit, settings: W.settings, state: stateDto(),
       // same as core/Server.ps1: busy is a boolean, activeJob tells which job to attach to
       busy: !!W.running,
       activeJob: W.running ? { id: W.running, type: W.jobs.get(W.running).type } : null
@@ -945,6 +1019,12 @@ async function handle(req, res) {
     const s = W.settings;
     if (['violet', 'blue', 'cyan', 'green', 'pink', 'orange'].includes(body.accent)) s.accent = body.accent;
     if (['full', 'reduced'].includes(body.motion)) s.motion = body.motion;
+    // ---- Themes & Motion (like core/Common.ps1 Merge-VxLookSettings)
+    if (['auto', 'max', 'normal', 'reduced', 'off'].includes(body.motion)) s.motion = body.motion;
+    if (body.motion === 'full') s.motion = 'auto';
+    if (['signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom'].includes(body.theme)) s.theme = body.theme;
+    if (typeof body.themeColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.themeColor)) s.themeColor = body.themeColor.toLowerCase();
+    if (typeof body.bgAnim === 'boolean') s.bgAnim = body.bgAnim;
     if (typeof body.confirmRisky === 'boolean') s.confirmRisky = body.confirmRisky;
     if (typeof body.startSound === 'boolean') s.startSound = body.startSound;
     if (['long', 'short', 'off'].includes(body.introMode)) s.introMode = body.introMode;   // like core/Common.ps1
@@ -1027,7 +1107,15 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); return send(res, 200, { ok: true }); }
+  // ---- Gaming Lab routes
+  if (p.startsWith('/api/lab/') && labRoute(req, p, url, body, send, res)) return;
+  // ---- PC-Doktor routes
+  if (p.startsWith('/api/doctor/') && doctorRoute(req, p, url, body, send, res)) return;
+  // ---- KI-Spiel-Tuner routes
+  if (p.startsWith('/api/tuner/') && tunerRoute(req, p, url, body, send, res)) return;
+  if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
+  if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture) });
   if (m('POST', /^\/__mock\/ai$/)) {
     if (['ready', 'logged-out', 'missing'].includes(body.claudeCode)) W.claudeCode = body.claudeCode;
     if ('failNext' in body) W.aiFailNext = body.failNext || null;

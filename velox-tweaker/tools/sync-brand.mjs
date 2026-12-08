@@ -11,7 +11,7 @@ const brand = path.join(root, 'brand');
 const CORE = ['intro.js', 'light-worker.js', 'sound.js', 'glyphs.js', 'intro.css', 'tokens.css'];
 const SVG = ['mark.svg', 'mark-16.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-small.svg', 'wordmark-small-light.svg', 'lockup.svg'];
 const SURFACES = {
-  'ui/brand': [...CORE, 'tokens-app.css', ...SVG],          // web UI: in-app splash, sidebar, favicon
+  'ui/brand': [...CORE, 'tokens-app.css', 'themes.css', ...SVG],   // web UI: in-app splash, sidebar, favicon, colour themes (2.0)
   'native/host/start/brand': [...CORE],                       // VELOX.exe start screen
   'native/setup-ui/brand': [...CORE, 'ticks.js', 'kit.css'],  // VeloxSetup.exe intro + screens
 };

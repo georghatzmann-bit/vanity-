@@ -43,7 +43,8 @@ export function clear(el) { while (el.firstChild) el.removeChild(el.firstChild);
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-export function reducedMotion() { return document.documentElement.dataset.motion === 'reduced'; }
+// 2.0 (Themes & Motion): 'off' (Einstellungen -> Animationen: Aus) counts as reduced everywhere
+export function reducedMotion() { const m = document.documentElement.dataset.motion; return m === 'reduced' || m === 'off'; }
 
 // ------------------------------------------------------------------ formatting
 const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });

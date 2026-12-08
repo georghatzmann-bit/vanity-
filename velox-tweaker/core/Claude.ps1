@@ -1004,6 +1004,47 @@ namespace VxAi
             }
         }
 
+        // Presets & KI: a VISIBLE console window as the desktop user (no admin rights, no redirected
+        // pipes) - for "Jetzt anmelden", where the user has to log in to Claude Code in the browser.
+        // Returns the process id; the handles are closed at once.
+        public static int StartVisible(string app, string commandLine, string cwd, string[] extraEnv)
+        {
+            IntPtr shell = GetShellWindow();
+            if (shell == IntPtr.Zero) throw new InvalidOperationException("No desktop shell window.");
+            uint pid = 0;
+            GetWindowThreadProcessId(shell, out pid);
+            if (pid == 0) throw new InvalidOperationException("No desktop shell process.");
+            IntPtr hProc = OpenProcess(0x1000, false, pid);
+            if (hProc == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            IntPtr tok = IntPtr.Zero, prim = IntPtr.Zero, envBlock = IntPtr.Zero, envMem = IntPtr.Zero;
+            try
+            {
+                if (!OpenProcessToken(hProc, 0x0002 | 0x0008 | 0x0001, out tok)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                if (!DuplicateTokenEx(tok, 0x02000000, IntPtr.Zero, 2, 1, out prim)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                if (!CreateEnvironmentBlock(out envBlock, prim, false)) envBlock = IntPtr.Zero;
+                envMem = Marshal.StringToHGlobalUni(BuildEnv(envBlock, extraEnv));
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                si.lpDesktop = "winsta0\\default";
+                si.dwFlags = 0x1;
+                si.wShowWindow = 1;
+                PROCESS_INFORMATION pi;
+                StringBuilder cl = new StringBuilder(commandLine, commandLine.Length + 1);
+                if (!CreateProcessWithTokenW(prim, 1, app, cl, 0x00000010 | 0x00000400, envMem, cwd, ref si, out pi))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                return pi.dwProcessId;
+            }
+            finally
+            {
+                foreach (IntPtr h in new IntPtr[] { tok, prim, hProc })
+                    if (h != IntPtr.Zero) CloseHandle(h);
+                if (envBlock != IntPtr.Zero) DestroyEnvironmentBlock(envBlock);
+                if (envMem != IntPtr.Zero) Marshal.FreeHGlobal(envMem);
+            }
+        }
+
         static string BuildEnv(IntPtr block, string[] extra)
         {
             SortedDictionary<string, string> d = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1225,8 +1266,27 @@ function Get-VxClaudeCodeStatus {
     if ($null -ne $ctx -and $null -ne $ctx.DesktopUser) { $st.runsAs = [string]$ctx.DesktopUser.name }
     $cli = Find-VxClaudeCli
     if ($null -eq $cli) {
+        # Presets & KI: the Testmodus "installs" and "logs in" only in its simulation (cc-install / cc-login)
+        $sim = Get-VxSimClaudeCode
+        if ($null -ne $sim) {
+            $st.installed = $true; $st.simulated = $true; $st.version = '2.1.289'; $st.path = '(Testmodus – nur simuliert)'
+            if ($sim.loggedIn) {
+                $st.loggedIn = $true; $st.ready = $true; $st.state = 'ready'; $st.account = 'testmodus@velox.local'; $st.subscription = 'max'; $st.authMethod = 'claude.ai'
+                $st.message = 'Claude Code 2.1.289 gefunden – angemeldet als testmodus@velox.local (Max). (Testmodus: nur simuliert.)'
+            } else {
+                $st.state = 'logged-out'
+                $st.message = 'Claude Code ist installiert, aber nicht angemeldet. (Testmodus: nur simuliert.)'
+                $st.steps = @(Get-VxClaudeCodeLoginSteps)
+            }
+            $st.canInstall = $false
+            $st.canLogin = -not $sim.loggedIn
+            return $st
+        }
         $st.message = 'Claude Code ist auf diesem PC nicht installiert. Mit deinem Claude-Abo (Pro oder Max) ist es die beste Wahl – ganz ohne API-Key.'
         $st.steps = @(Get-VxClaudeCodeInstallSteps)
+        $st.canInstall = $true
+        $st.canLogin = $false
+        $st.install = (Get-VxCcInstallInfo)
         return $st
     }
     $st.installed = $true
@@ -1265,6 +1325,7 @@ function Get-VxClaudeCodeStatus {
         $st.state = 'logged-out'
         $st.message = 'Claude Code ist installiert, aber nicht angemeldet.'
         $st.steps = @(Get-VxClaudeCodeLoginSteps)
+        $st.canLogin = $true
         return $st
     }
     $st.ready = $true
@@ -1315,9 +1376,7 @@ function New-VxAiTempDir {
 
 function Invoke-VxClaudeCodeAdvisor([string]$Goal, [string]$Text, [bool]$AllowRisky, $VxProfile) {
     $cli = Find-VxClaudeCli
-    if ($null -eq $cli) {
-        throw ('Claude Code ist auf diesem PC nicht installiert. Installier es in PowerShell (nicht als Administrator) mit: ' + (Get-VxClaudeInstallCommand) + ' – dann „claude“ starten und mit deinem Claude-Konto anmelden.')
-    }
+    if ($null -eq $cli) { throw (Get-VxClaudeCliMissingText) }
     $model = Get-VxClaudeCodeModel
     $label = $model.Substring(0, 1).ToUpperInvariant() + $model.Substring(1)
     $dir = New-VxAiTempDir
@@ -1475,4 +1534,541 @@ function Invoke-VxAiJob($Params) {
 function Invoke-VxClaudeJob($Params) {
     $p = [ordered]@{ provider = 'claude-api'; goal = (Get-VxProp $Params 'goal' 'gaming'); text = (Get-VxProp $Params 'text' ''); allowRisky = (Get-VxProp $Params 'allowRisky' $false) }
     return (Invoke-VxAiJob $p)
+}
+
+# ================================================================== Presets & KI: Claude Code one-click setup
+# "Claude Code für mich installieren" runs the OFFICIAL Windows installer (code.claude.com/docs/en/setup,
+# checked 2026-12: PowerShell "irm https://claude.ai/install.ps1 | iex", no admin rights, Git for Windows
+# optional) as the DESKTOP USER without admin rights (VxAi.ShellChild), in its own powershell.exe with
+# live output, a timeout and "Abbrechen", then detects Claude Code again. The script downloads claude.exe
+# from downloads.claude.ai, checks its SHA-256 against the signed release manifest and installs it to
+# %USERPROFILE%\.local\bin. "Jetzt anmelden" opens a visible PowerShell window as the desktop user that
+# runs "claude auth login"; the UI then polls "claude auth status" (ai-status test claude-code).
+# Testmodus: a fake installer runs through the same reader, login and auth status are simulated.
+
+function Get-VxCcInstallUrl {
+    $u = $null
+    if (Test-VxAiTestMode) { $u = [Environment]::GetEnvironmentVariable('VELOX_CC_INSTALL_URL') }
+    if ([string]::IsNullOrWhiteSpace($u)) { $u = 'https://claude.ai/install.ps1' }
+    return $u.Trim()
+}
+
+function Get-VxCcInstallTimeoutSec {
+    $t = [int](Get-VxProp $global:VxCtx 'TestCcInstallSec' 0)
+    if ($t -gt 0) { return $t }
+    return 900
+}
+
+# What the UI shows next to the button: what gets installed from where (honest, short German).
+function Get-VxCcInstallInfo {
+    return [ordered]@{
+        source = 'https://claude.ai/install.ps1'
+        docs = 'https://code.claude.com/docs/en/setup'
+        target = '%USERPROFILE%\.local\bin\claude.exe'
+        command = (Get-VxClaudeInstallCommand)
+        points = @(
+            'Das offizielle Installationsprogramm von Anthropic (claude.ai/install.ps1) – derselbe Befehl, den die Anleitung von Anthropic nennt.',
+            'Es lädt claude.exe von downloads.claude.ai und prüft die SHA-256-Prüfsumme gegen die signierte Liste von Anthropic.',
+            'Installiert nur für dein Windows-Konto nach %USERPROFILE%\.local\bin – ohne Adminrechte, VELOX startet es ohne seine Rechte.',
+            'Git for Windows ist nicht nötig. Claude Code aktualisiert sich danach selbst; es gelten die Bedingungen von Anthropic.'
+        )
+    }
+}
+
+# Simulated Claude Code of the Testmodus: $null or @{ loggedIn; pending } (Sim.cc, written by cc-install / cc-login).
+function Get-VxSimClaudeCode {
+    $ctx = $global:VxCtx
+    if ($null -eq $ctx -or -not $ctx.Simulate -or $null -eq $ctx.Sim) { return $null }
+    $cc = $ctx.Sim['cc']
+    if ($null -eq $cc) { return $null }
+    $logged = [bool](Get-VxProp $cc 'loggedIn' $false)
+    $at = [long](Get-VxProp $cc 'loginAt' 0)
+    # "Jetzt anmelden" in the Testmodus: the simulated browser login finishes 3 s later
+    if (-not $logged -and $at -gt 0 -and ([DateTime]::UtcNow.Ticks - $at) -gt 30000000) {
+        $logged = $true
+        $ctx.Sim['cc'] = @{ installed = $true; loggedIn = $true; loginAt = 0 }
+        try { Save-VxSim } catch { $null = $_ }
+    }
+    return @{ loggedIn = $logged; pending = ($at -gt 0 -and -not $logged) }
+}
+
+function Get-VxClaudeCliMissingText {
+    if ($null -ne (Get-VxSimClaudeCode)) {
+        return 'Im Testmodus ist Claude Code nur zum Schein installiert und angemeldet – eine echte Antwort gibt es damit nicht. Nimm die Smart-Analyse oder installier Claude Code im normalen Modus.'
+    }
+    return ('Claude Code ist auf diesem PC nicht installiert. Installier es in Einstellungen → KI mit „Claude Code für mich installieren“ – oder selbst in PowerShell (nicht als Administrator) mit: ' + (Get-VxClaudeInstallCommand) + ' – dann „claude“ starten und mit deinem Claude-Konto anmelden.')
+}
+
+# The script the installer process runs (ASCII, written UTF-8 with BOM). Real: download the official
+# script and run it exactly like "& ([scriptblock]::Create((irm https://claude.ai/install.ps1)))"
+# (the documented form with arguments). Fake (Testmodus): prints what the real one prints, slowly.
+function Get-VxCcInstallScript([string]$Url, [switch]$Fake, [string]$FakeMode = 'ok', [int]$FakeMs = 400) {
+    $head = "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding(`$false) } catch { `$null = `$_ }`r`n" +
+        "`$ProgressPreference = 'SilentlyContinue'`r`n"
+    if ($Fake) {
+        $ms = [math]::Max(50, $FakeMs)
+        $body = "Write-Output 'VXPHASE download'`r`nStart-Sleep -Milliseconds $ms`r`n" +
+            "Write-Output 'VXPHASE run'`r`nWrite-Output 'Setting up Claude Code...'`r`nStart-Sleep -Milliseconds $ms`r`n"
+        switch ($FakeMode) {
+            'fail' { $body += "[Console]::Error.WriteLine('Checksum verification failed')`r`nexit 1`r`n" }
+            'slow' { $body += "Start-Sleep -Seconds 120`r`n" }
+            'offline' { $body = "Write-Output 'VXPHASE download'`r`nWrite-Output 'VXERROR download Die Verbindung mit dem Remoteserver kann nicht hergestellt werden.'`r`nexit 21`r`n" }
+        }
+        $body += "Write-Output 'Claude Code successfully installed!'`r`nWrite-Output ''`r`nWrite-Output 'Installation complete!'`r`nWrite-Output 'VXPHASE done'`r`nexit 0`r`n"
+        return ($head + $body)
+    }
+    $u = ([string]$Url).Replace("'", "''")
+    return $head +
+        "try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { `$null = `$_ }`r`n" +
+        "Write-Output 'VXPHASE download'`r`n" +
+        "try { `$text = Invoke-RestMethod -Uri '$u' -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop } catch { Write-Output ('VXERROR download ' + `$_.Exception.Message); exit 21 }`r`n" +
+        "if (-not (`$text -is [string]) -or `$text -notmatch 'claude') { Write-Output 'VXERROR script'; exit 22 }`r`n" +
+        "Write-Output 'VXPHASE run'`r`n" +
+        "& ([scriptblock]::Create(`$text))`r`n" +
+        "if (`$LASTEXITCODE -is [int] -and `$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }`r`n" +
+        "Write-Output 'VXPHASE done'`r`nexit 0`r`n"
+}
+
+# German phase text for a VXPHASE marker or an output line of the official installer.
+function Get-VxCcInstallPhase([string]$Line, [string]$Current) {
+    if ($Line -match '^VXPHASE download') { return 'Lade das offizielle Installationsprogramm …' }
+    if ($Line -match '^VXPHASE run') { return 'Lädt Claude Code von downloads.claude.ai und prüft die Prüfsumme …' }
+    if ($Line -match '(?i)setting up claude code') { return 'Richtet Claude Code für dein Konto ein …' }
+    if ($Line -match '(?i)installation complete|successfully installed|^VXPHASE done') { return 'Fertig – prüfe die Installation …' }
+    return $Current
+}
+
+# German text for a failed install (exit code + output), never a stack trace.
+function Get-VxCcInstallErrorText([int]$Code, [string]$Text) {
+    $t = [string]$Text
+    if ($t -match 'VXERROR download|(?i)remote|resolve|Verbindung|connect|timed out|Zeitüberschreitung|SSL|TLS') { return 'Das Installationsprogramm konnte nicht von claude.ai geladen werden. Prüf deine Internetverbindung (oder ob eine Firewall/ein Virenscanner claude.ai blockiert) und versuch es noch einmal.' }
+    if ($t -match 'VXERROR script') { return 'claude.ai hat statt des Installationsprogramms etwas anderes geschickt (z. B. eine Fehlerseite). Versuch es später noch einmal.' }
+    if ($t -match '(?i)checksum') { return 'Die heruntergeladene Datei war beschädigt (Prüfsumme passt nicht) und wurde gelöscht. Versuch es noch einmal.' }
+    if ($t -match '(?i)32-bit') { return 'Claude Code läuft nur auf 64-Bit-Windows.' }
+    if ($t -match '(?i)not available in your region|supported-countries|unexpected content') { return 'Claude Code ist in deiner Region nicht verfügbar oder downloads.claude.ai war nicht erreichbar.' }
+    if ($t -match '(?i)execution.?policy|AuthorizationManager|is not digitally signed|nicht digital signiert') { return 'Windows blockiert PowerShell-Skripte auf diesem PC (Richtlinie). Installier Claude Code selbst in PowerShell mit dem Befehl unten.' }
+    $short = (($t -split "`n" | Where-Object { $_ -notmatch '^VX' }) -join ' ') -replace '\s+', ' '
+    $short = $short.Trim()
+    if ($short.Length -gt 200) { $short = $short.Substring(0, 200) + ' …' }
+    if (-not $short) { $short = 'ohne Meldung' }
+    return ('Die Installation ist fehlgeschlagen (Code {0}): {1}' -f $Code, $short)
+}
+
+# Reads a pipe stream line by line while the process runs. Only completed reads are looked at
+# (ARCHITECTURE rule 15): a grandchild holding the pipe can never block the job.
+function New-VxLineReader($Stream) {
+    return @{ stream = $Stream; buf = (New-Object byte[] 4096); task = $null; dec = (New-Object System.Text.UTF8Encoding($false)).GetDecoder(); text = ''; done = $false }
+}
+
+function Read-VxLines($R, [switch]$Final) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    for ($n = 0; $n -lt 64 -and -not $R.done; $n++) {
+        if ($null -eq $R.task) {
+            try { $R.task = $R.stream.ReadAsync($R.buf, 0, $R.buf.Length) } catch { $R.done = $true; break }
+        }
+        if (-not $R.task.IsCompleted) { break }
+        $got = 0
+        try { if (-not $R.task.IsFaulted -and -not $R.task.IsCanceled) { $got = [int]$R.task.Result } } catch { $got = 0 }
+        $R.task = $null
+        if ($got -le 0) { $R.done = $true; break }
+        $chars = New-Object char[] ($R.dec.GetCharCount($R.buf, 0, $got))
+        [void]$R.dec.GetChars($R.buf, 0, $got, $chars, 0)
+        $R.text += (New-Object string (, $chars))
+    }
+    $parts = $R.text -split "\r\n|\r|\n"
+    $R.text = $parts[$parts.Count - 1]
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) { $lines.Add($parts[$i]) }
+    if (($Final -or $R.done) -and $R.text) { $lines.Add($R.text); $R.text = '' }
+    return $lines.ToArray()
+}
+
+# Runs a PowerShell script file as the desktop user (VELOX elevated on Windows) or as a plain child
+# process, with live lines (OnLine scriptblock), a hard timeout and "Abbrechen" (kills the tree).
+# Returns @{ started; exitCode; timedOut; output; error; ms; message }.
+function Invoke-VxUserScript {
+    param([string]$ScriptFile, [int]$TimeoutSec = 900, [string]$Cwd = '', [scriptblock]$OnLine = $null, [scriptblock]$OnTick = $null)
+    $ctx = $global:VxCtx
+    $res = @{ started = $false; exitCode = -1; timedOut = $false; output = ''; error = ''; ms = 0; message = '' }
+    $exe = Get-VxPowerShellExe
+    $argLine = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + (ConvertTo-VxArgument $ScriptFile)
+    if (-not $Cwd -or -not [IO.Directory]::Exists($Cwd)) { $Cwd = [IO.Path]::GetDirectoryName($ScriptFile) }
+    $job = $global:VxJob
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $shell = $null; $p = $null
+    $out = New-Object System.Text.StringBuilder
+    $err = New-Object System.Text.StringBuilder
+    try {
+        if ((Test-VxClaudeShellLaunch) -and (Initialize-VxShellLauncher)) {
+            try { $shell = [VxAi.ShellChild]::Start($exe, ((ConvertTo-VxArgument $exe) + ' ' + $argLine), $Cwd, [string[]]@('NO_COLOR=1')) }
+            catch {
+                $shell = $null
+                Write-VxFileLog 'warn' ('Start ohne Adminrechte fehlgeschlagen: ' + $_.Exception.Message)
+                $res.message = 'VELOX konnte das Installationsprogramm nicht ohne Adminrechte unter deinem Windows-Konto starten (ist der Dienst „Sekundäre Anmeldung“ aus?). Installier Claude Code dann selbst in PowerShell – der Befehl steht unten.'
+                return $res
+            }
+            try { $shell.StdIn.Dispose() } catch { $null = $_ }
+            $ro = New-VxLineReader $shell.StdOut
+            $re = New-VxLineReader $shell.StdErr
+        } else {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $exe
+            $psi.Arguments = $argLine
+            $psi.WorkingDirectory = $Cwd
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            try { $p = [System.Diagnostics.Process]::Start($psi) }
+            catch { $res.message = ('PowerShell konnte nicht gestartet werden: ' + $_.Exception.Message); return $res }
+            try { $p.StandardInput.Close() } catch { $null = $_ }
+            $ro = New-VxLineReader $p.StandardOutput.BaseStream
+            $re = New-VxLineReader $p.StandardError.BaseStream
+        }
+        $res.started = $true
+        $cancelled = $false
+        while ($true) {
+            $done = $false
+            if ($null -ne $shell) { $done = $shell.Wait(150) } else { $done = $p.WaitForExit(150) }
+            foreach ($l in @(Read-VxLines $ro)) { [void]$out.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'out' } }
+            foreach ($l in @(Read-VxLines $re)) { [void]$err.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'err' } }
+            if ($done) { break }
+            if ($null -ne $job -and $job.cancel) { $cancelled = $true; break }
+            if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) { $res.timedOut = $true; break }
+            if ($null -ne $OnTick) { & $OnTick ([int][math]::Floor($sw.Elapsed.TotalSeconds)) }
+        }
+        if ($cancelled -or $res.timedOut) {
+            if ($null -ne $shell) {
+                try { $null = Invoke-VxNative -FilePath (Get-VxSystemTool 'taskkill.exe') -Arguments @('/PID', [string]$shell.Pid, '/T', '/F') -TimeoutSec 10 } catch { $null = $_ }
+                $shell.Kill()
+            } else { Stop-VxProcessTree $p }
+            if ($cancelled) { throw 'VX_CANCELLED' }
+        } else {
+            if ($null -ne $p) { $p.WaitForExit() }
+            if ($null -ne $shell) { $res.exitCode = $shell.ExitCode } else { $res.exitCode = $p.ExitCode }
+            # the rest of the output (bounded: a grandchild may still hold the pipe)
+            $until = [DateTime]::UtcNow.AddSeconds(3)
+            while ((-not $ro.done -or -not $re.done) -and [DateTime]::UtcNow -lt $until) {
+                foreach ($l in @(Read-VxLines $ro)) { [void]$out.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'out' } }
+                foreach ($l in @(Read-VxLines $re)) { [void]$err.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'err' } }
+                Start-Sleep -Milliseconds 30
+            }
+            foreach ($l in @(Read-VxLines $ro -Final)) { [void]$out.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'out' } }
+            foreach ($l in @(Read-VxLines $re -Final)) { [void]$err.AppendLine($l); if ($null -ne $OnLine) { & $OnLine $l 'err' } }
+        }
+    } finally {
+        if ($null -ne $shell) { try { $shell.Dispose() } catch { $null = $_ } }
+        if ($null -ne $p) { try { $p.Dispose() } catch { $null = $_ } }
+        $res.output = $out.ToString()
+        $res.error = $err.ToString().Trim()
+        $res.ms = [int]$sw.ElapsedMilliseconds
+    }
+    return $res
+}
+
+# cc-install: installs Claude Code for the desktop user. Result { ok, alreadyInstalled, simulated,
+# message, status:<claude-code row>, durationMs }.
+function Invoke-VxCcInstallJob($Params) {
+    $ctx = $global:VxCtx
+    Set-VxProgress 0.03 'Prüfe, ob Claude Code schon da ist …'
+    $cli = Find-VxClaudeCli
+    if ($null -ne $cli -or ($null -ne (Get-VxSimClaudeCode))) {
+        $st = Get-VxClaudeCodeStatus
+        Write-VxLog 'ok' 'Claude Code ist schon installiert – nichts zu tun.'
+        Set-VxProgress 1 'Fertig'
+        return [ordered]@{ ok = $true; alreadyInstalled = $true; simulated = [bool]$ctx.Simulate; message = $st.message; status = $st }
+    }
+    $fake = [bool]$ctx.Simulate
+    $url = Get-VxCcInstallUrl
+    if ($fake -and (Test-VxAiTestMode) -and [Environment]::GetEnvironmentVariable('VELOX_CC_INSTALL_URL')) { $fake = $false }
+    if ($fake) { Write-VxLog 'info' 'Testmodus: Es wird nichts heruntergeladen oder installiert – VELOX spielt die Installation nur durch.' }
+    else {
+        Write-VxLog 'info' ('Starte das offizielle Installationsprogramm von Anthropic ({0}) – ohne Adminrechte, nur für dein Windows-Konto.' -f $url)
+        if ($null -ne $ctx.DesktopUser) { Write-VxLog 'info' ('Installiert für dein Windows-Konto „{0}“.' -f [string]$ctx.DesktopUser.name) }
+    }
+    $mode = 'ok'
+    if (Test-VxAiTestMode) { $m = [Environment]::GetEnvironmentVariable('VELOX_FAKE_CC_INSTALL'); if ($m) { $mode = $m } }
+    $ms = [int](Get-VxProp $ctx 'TestCcInstallMs' 0); if ($ms -le 0) { $ms = 700 }
+    $dir = New-VxAiTempDir
+    $phase = 'Starte das Installationsprogramm …'
+    try {
+        $file = [IO.Path]::Combine($dir, 'velox-claude-install.ps1')
+        [IO.File]::WriteAllText($file, (Get-VxCcInstallScript -Url $url -Fake:$fake -FakeMode $mode -FakeMs $ms), (New-Object System.Text.UTF8Encoding($true)))
+        $state = @{ phase = $phase; sec = 0; prog = 0.05 }
+        $onLine = {
+            param($line, $kind)
+            $l = ([string]$line).Trim()
+            if (-not $l) { return }
+            $np = Get-VxCcInstallPhase $l $state.phase
+            if ($np -ne $state.phase) {
+                $state.phase = $np
+                if ($np -match '^Lädt') { $state.prog = 0.3 } elseif ($np -match '^Richtet') { $state.prog = 0.75 } elseif ($np -match '^Fertig') { $state.prog = 0.95 } else { $state.prog = 0.12 }
+                Set-VxProgress $state.prog ('{0} ({1}:{2:00})' -f $state.phase, [int][math]::Floor($state.sec / 60), ($state.sec % 60))
+            }
+            if ($l -match '^VX') { return }
+            $lvl = 'info'; if ($kind -eq 'err') { $lvl = 'warn' }
+            if ($l.Length -gt 300) { $l = $l.Substring(0, 300) + ' …' }
+            Write-VxLog $lvl ('Installer: ' + $l)
+        }
+        $onTick = {
+            param($sec)
+            if ($sec -eq $state.sec) { return }
+            $state.sec = $sec
+            # the official installer prints nothing while it downloads: the bar creeps, the clock runs
+            $creep = $state.prog + (0.9 - $state.prog) * (1 - [math]::Exp(-$sec / 240.0)) * 0.5
+            Set-VxProgress $creep ('{0} ({1}:{2:00})' -f $state.phase, [int][math]::Floor($sec / 60), ($sec % 60))
+        }
+        $r = Invoke-VxUserScript -ScriptFile $file -TimeoutSec (Get-VxCcInstallTimeoutSec) -Cwd $dir -OnLine $onLine -OnTick $onTick
+        if (-not $r.started) { throw $r.message }
+        if ($r.timedOut) { throw ('Die Installation hat nach {0} Minuten nicht geendet und wurde abgebrochen. Prüf deine Internetverbindung und versuch es noch einmal.' -f [int]((Get-VxCcInstallTimeoutSec) / 60)) }
+        if ($r.exitCode -ne 0) { throw (Get-VxCcInstallErrorText $r.exitCode ($r.output + "`n" + $r.error)) }
+    } finally {
+        try { [IO.Directory]::Delete($dir, $true) } catch { $null = $_ }
+    }
+    if ($fake) {
+        $ctx.Sim['cc'] = @{ installed = $true; loggedIn = $false; loginAt = 0 }
+        try { Save-VxSim } catch { $null = $_ }
+    }
+    Set-VxProgress 0.97 'Suche Claude Code …'
+    $st = Get-VxClaudeCodeStatus
+    if (-not $st.installed) {
+        throw 'Das Installationsprogramm ist durchgelaufen, aber VELOX findet Claude Code noch nicht. Starte VELOX einmal neu oder klick auf „Erneut prüfen“.'
+    }
+    Write-VxLog 'ok' ('Claude Code ist installiert{0}. Jetzt noch anmelden.' -f $(if ($st.version) { ' (' + $st.version + ')' } else { '' }))
+    Set-VxProgress 1 'Fertig'
+    return [ordered]@{ ok = $true; alreadyInstalled = $false; simulated = $fake; message = $st.message; status = $st }
+}
+
+function Get-VxCcLoginScript([string]$Cli, [string]$Prefix = '') {
+    $c = ([string]$Cli).Replace("'", "''")
+    $pre = ''
+    if ($Prefix) { $pre = "'" + $Prefix.Replace("'", "''") + "' " }
+    return "try { `$Host.UI.RawUI.WindowTitle = 'VELOX - Claude Code anmelden' } catch { `$null = `$_ }`r`n" +
+        "Write-Host ''`r`nWrite-Host '  VELOX: Claude Code anmelden'`r`nWrite-Host ''`r`n" +
+        "Write-Host '  1. Gleich öffnet sich dein Browser. Melde dich dort mit deinem Claude-Konto (Pro oder Max) an.'`r`n" +
+        "Write-Host '     Öffnet sich nichts: Taste c drücken, den Link kopieren und im Browser einfügen.'`r`n" +
+        "Write-Host '  2. Steht hier ""Login successful"", drück Enter.'`r`n" +
+        "Write-Host '  3. Zurück in VELOX auf ""Fertig, prüfen"" klicken. Dieses Fenster kannst du dann schließen.'`r`nWrite-Host ''`r`n" +
+        "& '$c' $($pre)auth login`r`n" +
+        "if (`$LASTEXITCODE -ne 0) { Write-Host ''; Write-Host '  Falls das nicht geklappt hat: Claude Code startet jetzt, tippe dort /login und drück Enter.'; & '$c' $pre}`r`n" +
+        "Write-Host ''`r`n[void](Read-Host '  Fertig? Enter schließt dieses Fenster')`r`n" +
+        "try { Remove-Item -LiteralPath `$PSCommandPath -Force -ErrorAction SilentlyContinue } catch { `$null = `$_ }`r`n"
+}
+
+# cc-login: opens the login window as the desktop user. Result { ok, opened, simulated, message, steps }.
+function Invoke-VxCcLoginJob($Params) {
+    $ctx = $global:VxCtx
+    $steps = @('Im neuen Fenster öffnet sich dein Browser – melde dich mit deinem Claude-Konto (Pro oder Max) an.',
+        'Steht im Fenster „Login successful“, drück dort Enter.', 'VELOX merkt die Anmeldung von selbst – oder klick auf „Fertig, prüfen“.')
+    $cli = Find-VxClaudeCli
+    $sim = Get-VxSimClaudeCode
+    if ($null -eq $cli -and $null -ne $sim -and $ctx.Simulate) {
+        $ctx.Sim['cc'] = @{ installed = $true; loggedIn = $false; loginAt = [DateTime]::UtcNow.Ticks }
+        try { Save-VxSim } catch { $null = $_ }
+        Write-VxLog 'info' 'Testmodus: Das Anmeldefenster wird nur simuliert – die Anmeldung gilt in 3 Sekunden als erledigt.'
+        Set-VxProgress 1 'Fertig'
+        return [ordered]@{ ok = $true; opened = $false; simulated = $true; message = 'Testmodus: Anmeldung wird simuliert.'; steps = $steps }
+    }
+    if ($null -eq $cli) { throw (Get-VxClaudeCliMissingText) }
+    if ($ctx.Simulate -and -not (Test-VxWindows)) {
+        Write-VxLog 'info' 'Testmodus ohne Windows: Es öffnet sich kein Fenster.'
+        return [ordered]@{ ok = $true; opened = $false; simulated = $true; message = 'Testmodus ohne Windows: kein Fenster.'; steps = $steps }
+    }
+    $target = [string]$cli.path
+    $prefix = ''
+    if (-not $cli.viaCmd -and $cli.file -ne $cli.path) { $target = [string]$cli.file; $prefix = [string](@($cli.prefix)[0]) }
+    $dir = New-VxAiTempDir
+    $file = [IO.Path]::Combine($dir, 'velox-claude-login.ps1')
+    [IO.File]::WriteAllText($file, (Get-VxCcLoginScript $target $prefix), (New-Object System.Text.UTF8Encoding($true)))
+    $exe = Get-VxPowerShellExe
+    $line = (ConvertTo-VxArgument $exe) + ' -NoProfile -ExecutionPolicy Bypass -File ' + (ConvertTo-VxArgument $file)
+    $cwd = Get-VxUserFolder 'profile'
+    if (-not $cwd -or -not [IO.Directory]::Exists($cwd)) { $cwd = $dir }
+    $opened = $false
+    if (Test-VxClaudeShellLaunch) {
+        if (Initialize-VxShellLauncher) {
+            try { $null = [VxAi.ShellChild]::StartVisible($exe, $line, $cwd, [string[]]@()); $opened = $true }
+            catch { Write-VxFileLog 'warn' ('Anmeldefenster ohne Adminrechte: ' + $_.Exception.Message) }
+        }
+        if (-not $opened) {
+            # never with VELOX's admin rights: Claude Code's login belongs to the user's own account
+            throw 'VELOX konnte das Anmeldefenster nicht ohne Adminrechte öffnen. Öffne PowerShell selbst (Startmenü → „PowerShell“, nicht als Administrator), gib „claude auth login“ ein und melde dich an.'
+        }
+    } else {
+        # VELOX itself runs without admin rights: a normal window as the same user
+        try { $null = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (ConvertTo-VxArgument $file)) -WorkingDirectory $cwd; $opened = $true }
+        catch { throw ('Das Anmeldefenster ließ sich nicht öffnen: ' + $_.Exception.Message) }
+    }
+    Write-VxLog 'ok' 'Anmeldefenster geöffnet – melde dich im Browser an.'
+    Set-VxProgress 1 'Fertig'
+    return [ordered]@{ ok = $true; opened = $opened; simulated = $false; message = 'Anmeldefenster geöffnet.'; steps = $steps }
+}
+
+# ================================================================== Presets & KI: one structured question to any provider
+# Invoke-VxAiStructured is the provider layer for every KI feature that is not the optimizer plan
+# ("Frag VELOX", "Genauer erklären", "Problem-Doktor", and other areas such as the KI-Spiel-Tuner):
+# same providers, keys, CLI start without admin rights, retries and German errors as the KI-Optimierer,
+# but a caller-given system text, digest, user content and JSON schema. Returns
+# @{ parsed; provider; model; usage }. Throws German text on failure (VX_CANCELLED on "Abbrechen").
+#   -System   rules (English is fine, answers are asked for in German)
+#   -Digest   big, stable context (catalog digest) - cached by the Claude API, a file for Claude Code
+#   -Compact  small context for Groq's free tier (≈ 6 000 characters); '' = Digest
+function Invoke-VxAiStructured {
+    param([string]$Provider, [string]$System, [string]$Digest = '', [string]$Compact = $null, [string]$User, $Schema,
+        [string]$SchemaName = 'velox_answer', [int]$MaxTokens = 4000, [string]$Effort = 'medium', [string]$Step = '')
+    if ($null -eq $Compact) { $Compact = $Digest }
+    switch ($Provider) {
+        'claude-api' { return (Invoke-VxAiStructuredClaudeApi $System $Digest $User $Schema $MaxTokens $Effort $Step) }
+        'groq' { return (Invoke-VxAiStructuredGroq $System $Compact $User $Schema $SchemaName $MaxTokens $Step) }
+        'claude-code' { return (Invoke-VxAiStructuredClaudeCode $System $Digest $User $Schema $Step) }
+    }
+    throw ("Unbekannte KI '{0}'." -f $Provider)
+}
+
+function Invoke-VxAiStructuredClaudeApi([string]$System, [string]$Digest, [string]$User, $Schema, [int]$MaxTokens, [string]$Effort, [string]$Step) {
+    $key = Get-VxClaudeKey
+    if (-not $key) { throw 'Es ist noch kein Claude-API-Key hinterlegt. Trag ihn in den Einstellungen unter „KI“ ein.' }
+    $model = [string]$global:VxCtx.Settings.claude.model
+    if (-not $model) { $model = 'claude-opus-5-5' }
+    if (-not $Step) { $Step = 'Claude ({0}) denkt nach …' }
+    Set-VxProgress 0.6 ($Step -f $model)
+    $body = [ordered]@{ model = $model; max_tokens = $MaxTokens; fallbacks = 'default' }
+    $body.output_config = [ordered]@{ effort = $Effort; format = [ordered]@{ type = 'json_schema'; schema = $Schema } }
+    $sys = @([ordered]@{ type = 'text'; text = $System })
+    if ($Digest) { $sys += [ordered]@{ type = 'text'; text = $Digest; cache_control = [ordered]@{ type = 'ephemeral' } } }
+    $body.system = $sys
+    $body.messages = @([ordered]@{ role = 'user'; content = $User })
+    $resp = Invoke-VxClaudeApi $key $body
+    $stop = [string](Get-VxProp $resp 'stop_reason')
+    if ($stop -eq 'refusal') { throw 'Claude hat diese Anfrage abgelehnt. Formuliere sie anders.' }
+    if ($stop -eq 'max_tokens') { throw 'Die Antwort von Claude war zu lang und wurde abgeschnitten. Bitte versuch es noch einmal.' }
+    $tb = @(@(Get-VxProp $resp 'content' @()) | Where-Object { [string](Get-VxProp $_ 'type') -eq 'text' })
+    if ($tb.Count -eq 0) { throw 'Claude hat keine Antwort geliefert.' }
+    $parsed = ConvertFrom-VxAiJsonText ([string]$tb[0].text)
+    if ($null -eq $parsed) { throw 'Claude hat keine lesbare Antwort geliefert.' }
+    $usage = Get-VxProp $resp 'usage'
+    return @{ parsed = $parsed; provider = 'claude-api'; model = [string](Get-VxProp $resp 'model' $model)
+        usage = [ordered]@{ input_tokens = Get-VxProp $usage 'input_tokens' 0; output_tokens = Get-VxProp $usage 'output_tokens' 0 } }
+}
+
+function Invoke-VxAiStructuredGroq([string]$System, [string]$Compact, [string]$User, $Schema, [string]$SchemaName, [int]$MaxTokens, [string]$Step) {
+    $key = Get-VxGroqKey
+    if (-not $key) { throw 'Es ist noch kein Groq-API-Key hinterlegt. Trag ihn in den Einstellungen unter „KI“ ein – er ist kostenlos (console.groq.com/keys).' }
+    Set-VxProgress 0.55 'Wähle das Groq-Modell …'
+    $model = Resolve-VxGroqModel $key
+    $strict = Test-VxGroqStrictModel $model
+    $extras = $true; $switched = $false; $retried429 = $false; $retried5xx = $false; $retriedFormat = $false
+    if (-not $Step) { $Step = 'Groq ({0}) denkt nach …' }
+    $sys = $System
+    if ($Compact) { $sys += "`n`n" + $Compact }
+    for ($attempt = 0; $attempt -lt 7; $attempt++) {
+        Test-VxCancel
+        Set-VxProgress 0.7 ($Step -f $model)
+        $body = [ordered]@{ model = $model; messages = @([ordered]@{ role = 'system'; content = $sys }, [ordered]@{ role = 'user'; content = $User }); temperature = 0.3; max_completion_tokens = $MaxTokens }
+        if ($strict) { $body.response_format = [ordered]@{ type = 'json_schema'; json_schema = [ordered]@{ name = $SchemaName; strict = $true; schema = $Schema } } }
+        else { $body.response_format = [ordered]@{ type = 'json_object' } }
+        if ($extras -and $model -match 'gpt-oss') { $body.reasoning_effort = 'low'; $body.include_reasoning = $false }
+        $r = Send-VxHttpRequest -Method 'POST' -Url ((Get-VxGroqBaseUrl) + '/chat/completions') -Headers @{ 'Authorization' = ('Bearer ' + $key) } -Json (ConvertTo-VxJson $body) -TimeoutSec (Get-VxGroqTimeoutSec) -Service 'Groq' -HostText 'api.groq.com'
+        $msg = Get-VxApiErrorMessage $r.text
+        if ($r.status -eq 200) {
+            $j = $null
+            try { $j = ConvertFrom-VxJsonText $r.text } catch { $j = $null }
+            $ch = @(Get-VxProp $j 'choices' @())
+            $content = ''
+            if ($ch.Count -gt 0) { $content = [string](Get-VxProp (Get-VxProp $ch[0] 'message') 'content') }
+            $parsed = ConvertFrom-VxAiJsonText $content
+            if ($null -ne $parsed) {
+                $u = Get-VxProp $j 'usage'
+                return @{ parsed = $parsed; provider = 'groq'; model = [string](Get-VxProp $j 'model' $model)
+                    usage = [ordered]@{ input_tokens = Get-VxProp $u 'prompt_tokens' 0; output_tokens = Get-VxProp $u 'completion_tokens' 0 } }
+            }
+            if (-not $retriedFormat) { $retriedFormat = $true; $strict = $false; Write-VxLog 'warn' 'Groq hat kein lesbares JSON geschickt – neuer Versuch.'; continue }
+            throw 'Groq hat keine gültige Antwort geliefert. Versuch es noch einmal oder wähle in den Einstellungen ein anderes Modell.'
+        }
+        if ($r.status -eq 0) { throw $r.text }
+        if ($r.status -eq 401) { throw 'Groq-API-Key ungültig. Bitte prüfe den Key in den Einstellungen.' }
+        if ($r.status -eq 413 -or ($r.status -eq 429 -and $msg -match '(?i)request too large|requested \d+')) { throw 'Die Frage ist zu lang für dein kostenloses Groq-Limit. Kürze sie oder nimm Claude bzw. die Smart-Analyse.' }
+        if ($r.status -eq 429) {
+            $wait = [int]$r.retryAfter
+            if (-not $retried429 -and $wait -ge 0 -and $wait -le 20) { $retried429 = $true; Write-VxLog 'warn' ('Groq-Limit kurz erreicht – neuer Versuch in {0} Sekunden.' -f [math]::Max(1, $wait)); Wait-VxAiSeconds ([math]::Max(1, $wait)); continue }
+            throw 'Dein kostenloses Groq-Limit ist gerade aufgebraucht. Versuch es in ein paar Minuten noch einmal oder nimm solange die Smart-Analyse.'
+        }
+        if (($r.status -eq 404 -or $r.text -match '(?i)model_not_found|decommissioned|does not exist') -and -not $switched) {
+            $switched = $true; $old = $model; $model = Resolve-VxGroqModel $key $old; $strict = Test-VxGroqStrictModel $model
+            Write-VxLog 'warn' ('Das Groq-Modell „{0}“ gibt es nicht mehr – nehme „{1}“.' -f $old, $model)
+            continue
+        }
+        if ($r.status -eq 400) {
+            if ($r.text -match '(?i)json_validate|response_format|json_schema|schema|generate JSON' -and -not $retriedFormat) { $retriedFormat = $true; $strict = $false; continue }
+            if ($extras -and $msg -match '(?i)reasoning|include_reasoning|property|unsupported|not supported') { $extras = $false; continue }
+            throw ('Groq hat die Anfrage abgelehnt (400): ' + $msg)
+        }
+        if ($r.status -ge 500 -and -not $retried5xx) { $retried5xx = $true; Write-VxLog 'warn' ('Groq ist gerade überlastet (HTTP {0}) – neuer Versuch in 3 Sekunden.' -f $r.status); Wait-VxAiSeconds 3; continue }
+        if ($r.status -ge 500) { throw ('Groq ist gerade nicht erreichbar oder überlastet (HTTP {0}). Versuch es später noch einmal.' -f $r.status) }
+        throw ('Unerwartete Antwort von Groq (HTTP {0}): {1}' -f $r.status, $msg)
+    }
+    throw 'Groq hat keine gültige Antwort geliefert. Versuch es noch einmal.'
+}
+
+function Invoke-VxAiStructuredClaudeCode([string]$System, [string]$Digest, [string]$User, $Schema, [string]$Step) {
+    $cli = Find-VxClaudeCli
+    if ($null -eq $cli) { throw (Get-VxClaudeCliMissingText) }
+    $model = Get-VxClaudeCodeModel
+    $label = $model.Substring(0, 1).ToUpperInvariant() + $model.Substring(1)
+    if (-not $Step) { $Step = 'Claude Code ({0}) denkt nach' }
+    $dir = New-VxAiTempDir
+    try {
+        $sysFile = [IO.Path]::Combine($dir, 'velox-system.txt')
+        $sysText = $System
+        if ($Digest) { $sysText += "`n`n" + $Digest }
+        [IO.File]::WriteAllText($sysFile, $sysText, (New-Object System.Text.UTF8Encoding($false)))
+        $schemaJson = ConvertTo-VxJson $Schema
+        $mode = 'full'
+        if ($cli.viaCmd) { $mode = 'noschema' }
+        $out = $null
+        for ($attempt = 0; $attempt -lt 3; $attempt++) {
+            Test-VxCancel
+            $cliArgs = @('-p', '--output-format', 'json', '--model', $model)
+            $stdin = $User
+            if ($mode -eq 'compat') { $stdin = $sysText + "`n`n---`n`n" + $User }
+            else {
+                $cliArgs += @('--tools', '', '--no-session-persistence', '--setting-sources', '', '--system-prompt-file', $sysFile)
+                if ($mode -eq 'full') {
+                    $with = @($cliArgs) + @('--json-schema', $schemaJson)
+                    if ((Test-VxClaudeShellLaunch) -and (Get-VxClaudeCliLine $cli $with).Length -gt (Get-VxShellCommandLineMax)) { $mode = 'noschema' } else { $cliArgs = $with }
+                }
+            }
+            $r = Invoke-VxClaudeCli -Cli $cli -Arguments $cliArgs -StdinText $stdin -TimeoutSec (Get-VxClaudeCodeTimeoutSec) -Cwd $dir -Step ($Step -f $label) -ProgFrom 0.6 -ProgTo 0.92
+            if (-not $r.started) { $m = $r.message; if (-not $m) { $m = 'Claude Code konnte nicht gestartet werden.' }; throw $m }
+            if ($r.timedOut) { throw ('Claude Code hat nach {0} Minuten nicht geantwortet. Versuch es noch einmal oder wähle das schnellere Modell „Sonnet“ bzw. „Haiku“.' -f [int]((Get-VxClaudeCodeTimeoutSec) / 60)) }
+            $all = ([string]$r.output) + "`n" + ([string]$r.error)
+            if ($r.exitCode -ne 0 -and $mode -ne 'compat' -and $all -match "(?i)unknown option|unrecognized option|unknown argument|error: option '") { $mode = 'compat'; continue }
+            $j = ConvertFrom-VxAiJsonText ([string]$r.output)
+            if ($null -eq $j -or -not ((Test-VxProp $j 'result') -or (Test-VxProp $j 'structured_output'))) { throw (Get-VxClaudeCodeErrorText $all $model) }
+            if ([bool](Get-VxProp $j 'is_error' $false)) {
+                $sub = [string](Get-VxProp $j 'subtype' '')
+                if ($mode -eq 'full' -and $sub -match '(?i)structured') { $mode = 'noschema'; continue }
+                throw (Get-VxClaudeCodeErrorText (([string](Get-VxProp $j 'result' '')) + ' ' + $sub + ' ' + [string]$r.error) $model)
+            }
+            $out = $j
+            break
+        }
+        if ($null -eq $out) { throw 'Claude Code hat keine gültige Antwort geliefert. Versuch es noch einmal.' }
+        $parsed = Get-VxProp $out 'structured_output'
+        if ($null -eq $parsed) { $parsed = ConvertFrom-VxAiJsonText ([string](Get-VxProp $out 'result' '')) }
+        if ($null -eq $parsed) { throw 'Claude Code hat keine lesbare Antwort geliefert. Versuch es noch einmal.' }
+        $usage = Get-VxProp $out 'usage'
+        $served = $model
+        $mu = Get-VxProp $out 'modelUsage'
+        if ($null -ne $mu) {
+            $names = @()
+            if ($mu -is [System.Collections.IDictionary]) { $names = @($mu.Keys) } else { $names = @($mu.PSObject.Properties | ForEach-Object { $_.Name }) }
+            $names = @($names | Where-Object { [string]$_ -match '^claude-' })
+            if ($names.Count -gt 0) { $served = [string]$names[0] }
+        }
+        return @{ parsed = $parsed; provider = 'claude-code'; model = $served
+            usage = [ordered]@{ input_tokens = Get-VxProp $usage 'input_tokens' 0; output_tokens = Get-VxProp $usage 'output_tokens' 0 } }
+    } finally {
+        try { [IO.Directory]::Delete($dir, $true) } catch { $null = $_ }
+    }
 }

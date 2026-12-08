@@ -5,6 +5,8 @@ import { icon } from '../icons.js';
 import { h, clear, button, checkbox, scoreRing, toast, plural, riskBadge, badge, stagger, reducedMotion, emptyState, confirmDialog, append, radioKeys, spinner, setBar } from '../ui.js';
 import { api } from '../api.js';
 import { PROVIDERS, PROVIDER_BY_ID, providerStatus, statusText, statusTone, defaultProvider, loadAiStatus, engineLabel, engineShort } from '../ai.js';
+// Presets & KI: Claude Code one-click install / login right where it is missing
+import { claudeCodeSetup } from './settings-ai.js';
 
 export const GOALS = [
   { id: 'gaming', label: 'Gaming', icon: 'gamepad', desc: 'Mehr FPS, weniger Ruckler' },
@@ -99,7 +101,8 @@ export default {
           ? (st.state === 'logged-out' ? 'Claude Code ist installiert, aber nicht angemeldet.' : st.state === 'missing' ? 'Claude Code ist noch nicht installiert.' : (st.message || 'Claude Code wurde noch nicht geprüft.'))
           : st.state === 'error' ? (st.message || 'Die Verbindung klappt gerade nicht.') : 'Dafür brauchst du einen API-Key' + (engine === 'groq' ? ' – bei Groq ist er kostenlos.' : '.');
         const go = button({ label: engine === 'claude-code' ? 'So richtest du es ein' : 'Key eintragen', icon: 'arrowRight', size: 'sm', variant: 'secondary', attrs: { 'data-testid': 'prov-setup' }, onClick: () => ctx.navigate('settings', { focus: engine }) });
-        provHint.appendChild(h('div', { class: 'note note-warn prov-note' }, icon('alert', 15), h('div', {}, h('span', { text: setupText }), h('div', { class: 'prov-note-act' }, go))));
+        const cc = engine === 'claude-code' ? claudeCodeSetup(ctx, { compact: true }) : null;
+        provHint.appendChild(h('div', { class: 'note note-warn prov-note' }, icon('alert', 15), h('div', {}, h('span', { text: setupText }), cc, h('div', { class: 'prov-note-act' }, go))));
       }
       startBtn.disabled = running || !st.ready;
       const lbl = startBtn.querySelector('.btn-label');

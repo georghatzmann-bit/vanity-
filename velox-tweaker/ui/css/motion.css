@@ -1,0 +1,253 @@
+/* VELOX 2.0 - Themes & Motion: every app-wide animation and the theme-dependent light.
+   Linked by ui/index.html AFTER app.css and brand/themes.css. Colours only from the theme
+   variables (brand/themes.css); --vx-ink-rgb / --vx-bone-rgb / --accent-rgb / --accent-2-rgb for tints.
+
+   <html> carries (ui/js/motion.js):
+     data-motion = full | reduced | off   the shared contract (pages use it too)
+     data-fx     = max | normal           how intense "full" is (Maximal / Normal in Einstellungen)
+     data-bg     = on | off               the living background
+   Only transform / opacity / filter / clip-path are animated here (tests/ui checks it). */
+
+/* ------------------------------------------------------------------ the living background */
+#vx-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; contain: strict; }
+#vx-bg::before {   /* a faint hardware dot grid, strongest at the top, gone towards the bottom */
+  content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(var(--vx-bone-rgb), .055) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(180deg, #000 0, rgba(0, 0, 0, .35) 55%, transparent 100%);
+}
+#vx-bg::after { content: ""; position: absolute; inset: 0; background-image: var(--vx-grain, none); background-size: 128px 128px; opacity: .3; }
+.vx-field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+:root[data-bg="off"] .vx-field, :root[data-motion="off"] .vx-field { display: none; }
+/* the shell lets the aurora through its frame (no backdrop blur: it would re-blur every frame) */
+.sidebar { background: rgba(var(--vx-ink-rgb), .55); background-image: linear-gradient(180deg, var(--s1), rgba(var(--vx-ink-rgb), .2)); }
+.topbar { background: rgba(var(--vx-ink-rgb), .72); }
+
+/* ------------------------------------------------------------------ Aus: nothing moves at all */
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+  animation-duration: .001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+  transition: none !important; scroll-behavior: auto !important;
+}
+:root[data-motion="off"] .ripple, :root[data-motion="off"] .fx-spotlight, :root[data-motion="off"] .fly-dot { display: none !important; }
+:root[data-motion="off"] ::view-transition-group(*), :root[data-motion="off"] ::view-transition-old(*), :root[data-motion="off"] ::view-transition-new(*) { animation: none !important; }
+:root[data-motion="off"] .btn:hover, :root[data-motion="off"] .card.clickable:hover, :root[data-motion="off"] .tile:hover, :root[data-motion="off"] .trow:hover,
+:root[data-motion="off"] .btn:active, :root[data-motion="off"] .card.clickable:active, :root[data-motion="off"] .goal:hover, :root[data-motion="off"] .nav-item:active { transform: none !important; }
+:root[data-motion="reduced"] .fx-spotlight { display: none; }
+
+/* ------------------------------------------------------------------ page transitions */
+/* View Transitions: the old page slips away, the new one wipes in along the travel direction
+   (down the sidebar = from below). Short on purpose: about 300 ms, then the page is live. */
+:root[data-motion="full"][data-fx="max"]::view-transition-old(page) { animation: vt-max-out 160ms cubic-bezier(.4, 0, 1, 1) both; }
+:root[data-motion="full"][data-fx="max"]::view-transition-new(page) { animation: vt-max-in 300ms cubic-bezier(.16, 1, .3, 1) both; }
+:root[data-motion="full"][data-fx="max"][data-nav-dir="up"]::view-transition-old(page) { animation-name: vt-max-out-up; }
+:root[data-motion="full"][data-fx="max"][data-nav-dir="up"]::view-transition-new(page) { animation-name: vt-max-in-up; }
+@keyframes vt-max-out { to { opacity: 0; transform: translateY(-18px) scale(.985); filter: blur(3px); } }
+@keyframes vt-max-in { from { opacity: 0; transform: translateY(36px); clip-path: inset(30% 0 0 0); filter: blur(4px) brightness(1.4); } to { opacity: 1; transform: none; clip-path: inset(0); filter: none; } }
+@keyframes vt-max-out-up { to { opacity: 0; transform: translateY(18px) scale(.985); filter: blur(3px); } }
+@keyframes vt-max-in-up { from { opacity: 0; transform: translateY(-36px); clip-path: inset(0 0 30% 0); filter: blur(4px) brightness(1.4); } to { opacity: 1; transform: none; clip-path: inset(0); filter: none; } }
+:root[data-motion="full"][data-fx="normal"]::view-transition-new(page) { animation: vt-in 220ms var(--ease) both; }
+:root[data-motion="full"][data-fx="normal"][data-nav-dir="up"]::view-transition-new(page) { animation-name: vt-normal-up; }
+@keyframes vt-normal-up { from { opacity: 0; transform: translateY(-6px); } }
+/* without the API: the page itself arrives (the same directions) */
+:root[data-motion="full"][data-fx="max"] .page { animation: page-max-in 340ms cubic-bezier(.16, 1, .3, 1) backwards; }
+:root[data-motion="full"][data-fx="max"][data-nav-dir="up"] .page { animation-name: page-max-in-up; }
+@keyframes page-max-in { from { opacity: 0; transform: translateY(28px); filter: blur(3px); } }
+@keyframes page-max-in-up { from { opacity: 0; transform: translateY(-28px); filter: blur(3px); } }
+
+/* ------------------------------------------------------------------ staggered entrance (motion.js staggerIn / enterPage) */
+.fx-in { animation: fx-in-normal 300ms var(--ease) backwards; animation-delay: calc(var(--i, 0) * 26ms); }
+:root[data-fx="max"] .fx-in { animation: fx-in-max 520ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 38ms + 40ms); }
+:root[data-fx="max"] .enter { animation: fx-in-max 480ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--i, 0) * 32ms); }
+@keyframes fx-in-normal { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fx-in-max { from { opacity: 0; transform: translateY(22px) scale(.97); filter: blur(4px); } 60% { filter: none; } to { opacity: 1; transform: none; filter: none; } }
+:root[data-motion="reduced"] .fx-in { animation-name: fade !important; }
+
+/* ------------------------------------------------------------------ buttons: light, press physics, sweep */
+.btn-primary, .btn-brand {
+  background-image: linear-gradient(180deg, rgba(var(--vx-bone-rgb), .14), transparent 55%);
+  box-shadow: inset 0 1px 0 rgba(var(--vx-bone-rgb), .28), 0 6px 18px -10px rgba(var(--accent-rgb), calc(.9 * var(--glow-a, 1)));
+}
+.btn-primary:hover:not(:disabled), .btn-brand:hover:not(:disabled) { box-shadow: inset 0 1px 0 rgba(var(--vx-bone-rgb), .32), var(--glow); }
+:root[data-motion="full"] .btn { transition: transform 260ms cubic-bezier(.3, 1.6, .5, 1), background-color var(--t-fast) var(--ease), box-shadow 200ms var(--ease), color var(--t-fast) var(--ease), opacity var(--t) var(--ease); }
+:root[data-motion="full"] .btn:active:not(:disabled) { transform: scale(.95); transition-duration: 70ms; transition-timing-function: var(--ease); }
+:root[data-fx="max"] .btn-primary, :root[data-fx="max"] .btn-brand { overflow: hidden; isolation: isolate; }
+:root[data-fx="max"] .btn-primary::before, :root[data-fx="max"] .btn-brand::before {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 46%; z-index: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(var(--vx-bone-rgb), .55) 50%, transparent);
+  transform: translateX(-160%) skewX(-18deg); opacity: 0;
+}
+:root[data-fx="max"] .btn-primary:hover:not(:disabled)::before, :root[data-fx="max"] .btn-brand:hover:not(:disabled)::before {
+  animation: btn-sweep 720ms cubic-bezier(.3, 0, .2, 1) both;
+}
+@keyframes btn-sweep { 0% { transform: translateX(-160%) skewX(-18deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateX(330%) skewX(-18deg); opacity: 0; } }
+/* ripples take the accent's light (ink on the accent button) */
+:root[data-fx="max"] .ripple { background: radial-gradient(circle, rgba(var(--accent-rgb), .28) 0%, rgba(var(--accent-rgb), .08) 42%, transparent 70%); }
+:root[data-fx="max"] .btn-primary .ripple, :root[data-fx="max"] .btn-brand .ripple { background: radial-gradient(circle, rgba(var(--vx-bone-rgb), .5) 0%, rgba(var(--vx-bone-rgb), .12) 45%, transparent 70%); }
+
+/* the wordmark and mark (SVG files with the signal orange) take the theme's accent */
+.brand-word, .brand-mark { filter: var(--intro-fx, none); }
+
+/* ------------------------------------------------------------------ switches: on = the accent, lit */
+.switch[aria-checked="true"] .switch-track { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 14px -3px rgba(var(--accent-rgb), calc(.9 * var(--glow-a, 1))); }
+.switch[aria-checked="true"] .switch-thumb { background: var(--on-accent); }
+.switch[aria-checked="true"]:hover .switch-track { box-shadow: inset 0 0 0 1px var(--accent-hi), 0 0 0 3px rgba(var(--accent-rgb), .18), 0 0 16px -2px rgba(var(--accent-rgb), .9); }
+
+/* ------------------------------------------------------------------ nav: the active item glows */
+.nav-pill { transform-origin: 0 0; background: linear-gradient(90deg, rgba(var(--accent-rgb), .16), rgba(var(--accent-rgb), .03) 70%), var(--nav-active-bg); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .14); }
+.nav-pill::before { box-shadow: 0 0 10px 1px rgba(var(--accent-rgb), calc(.85 * var(--glow-a, 1))); border-radius: 2px; }
+:root[data-fx="max"] .nav-pill { transition: opacity var(--t); }
+.nav-item[aria-current="page"] .nav-icon { color: var(--accent); filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), .55)); }
+:root[data-motion="full"] .nav-item:hover .nav-icon { transform: translateX(2px) scale(1.06); }
+.nav-item[aria-current="page"] .nav-num { color: var(--accent); }
+
+/* ------------------------------------------------------------------ cards: spotlight + rim light under the pointer */
+.fx-spotlight {
+  position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-rgb), .085), transparent 48%);
+  mix-blend-mode: screen; transition: opacity 260ms var(--ease);
+}
+.fx-spotlight.on { opacity: 1; }
+/* hidden: zero size after the fade, so a stale width never widens #main (scrollWidth) */
+.fx-spotlight:not(.on) { width: 0 !important; height: 0 !important; transition: opacity 260ms var(--ease), width 0s 260ms, height 0s 260ms; }
+:root[data-fx="normal"] .fx-spotlight { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-rgb), .05), transparent 45%); }
+.fx-rim {
+  position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--accent-rgb), .85), rgba(var(--accent-2-rgb), .25) 45%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:root[data-fx="normal"] .fx-rim { opacity: .55; }
+:root[data-motion="full"] .card.clickable:hover, :root[data-motion="full"] .tile:hover { transform: translateY(-2px); }
+:root[data-fx="max"] :is(.card.clickable, button.card, .tile):hover { transform: perspective(900px) rotateX(var(--fx-rx, 0deg)) rotateY(var(--fx-ry, 0deg)) translateY(-3px); box-shadow: var(--edge-hi), 0 18px 36px -18px rgba(var(--accent-rgb), .45), 0 12px 28px -18px rgba(0, 0, 0, .9); }
+:root[data-fx="max"] :is(.card.clickable, button.card, .tile):active { transform: perspective(900px) scale(.98); }
+
+/* ------------------------------------------------------------------ page scan line (Maximal) */
+.fx-scan { position: fixed; height: 2px; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .9) 20%, rgba(var(--vx-bone-rgb), .95) 50%, rgba(var(--accent-2-rgb), .9) 80%, transparent);
+  box-shadow: 0 0 18px 2px rgba(var(--accent-rgb), .55); opacity: 0;
+  animation: fx-scan 620ms cubic-bezier(.3, .1, .2, 1) forwards; }
+.fx-scan.up { animation-name: fx-scan-up; }
+@keyframes fx-scan { 0% { opacity: 0; transform: translateY(0) scaleX(.3); } 12% { opacity: 1; transform: translateY(calc(var(--h) * .06)) scaleX(1); } 100% { opacity: 0; transform: translateY(var(--h)) scaleX(1); } }
+@keyframes fx-scan-up { 0% { opacity: 0; transform: translateY(var(--h)) scaleX(.3); } 12% { opacity: 1; transform: translateY(calc(var(--h) * .94)) scaleX(1); } 100% { opacity: 0; transform: translateY(0) scaleX(1); } }
+
+/* ------------------------------------------------------------------ toasts spring in, with the type's light */
+:root[data-fx="max"] .toast { animation: toast-max-in 560ms cubic-bezier(.2, 1.35, .35, 1) both; }
+:root[data-fx="max"] .toast.leaving { animation: toast-max-out 220ms cubic-bezier(.5, 0, .9, .4) both; }
+@keyframes toast-max-in { from { opacity: 0; transform: translateX(70%) scale(.92); filter: blur(4px); } 55% { opacity: 1; filter: none; } to { opacity: 1; transform: none; } }
+@keyframes toast-max-out { to { opacity: 0; transform: translateX(40%) scale(.96); } }
+.toast::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: currentColor; opacity: .9; }
+.toast-ok::before { color: var(--ok); } .toast-info::before { color: var(--accent); } .toast-warn::before { color: var(--warn); } .toast-error::before { color: var(--err); }
+.toast { box-shadow: inset 0 0 0 1px var(--vx-line-2), 0 18px 40px -16px rgba(0, 0, 0, .8), 0 0 30px -14px rgba(var(--accent-rgb), .35); }
+
+/* ------------------------------------------------------------------ progress: accent fill, white-hot head, an energy band */
+.pbar-fill { background: linear-gradient(90deg, rgba(var(--accent-rgb), .35), var(--accent)); }
+.pbar-fill::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(var(--vx-bone-rgb), .65), transparent);
+  transform: translateX(-100%); opacity: 0;
+}
+:root[data-motion="full"] .pbar-fill::after { opacity: 1; animation: energy 1.25s linear infinite; }
+:root[data-fx="normal"] .pbar-fill::after { opacity: .5; animation-duration: 1.9s; }
+@keyframes energy { to { transform: translateX(340%); } }
+.job[data-job="done"] .pbar-fill::after, .job[data-job="error"] .pbar-fill::after, .job[data-job="cancelled"] .pbar-fill::after { animation: none; opacity: 0; }
+.job[data-job="error"] .pbar-fill { background: var(--err); }
+/* the topbar's hairline carries a light while any job runs */
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  transform: translateX(-50%); transition: opacity 300ms var(--ease); }
+:root.is-busy[data-motion="full"] .topbar::after { opacity: 1; animation: busy-line 1.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes busy-line { from { transform: translateX(-50%); } to { transform: translateX(100%); } }
+
+/* ------------------------------------------------------------------ POWER-UP (motion.js powerUp) */
+.fx-power { position: fixed; inset: 0; z-index: 75; pointer-events: none; overflow: hidden; }
+.fx-power.out { opacity: 0; transition: opacity 240ms linear; }
+.fx-sparks { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 76; pointer-events: none; }
+.fx-flash { position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgba(var(--accent-rgb), .55), rgba(var(--accent-2-rgb), .14) 32%, transparent 62%);
+  animation: fx-flash 900ms cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes fx-flash { 12% { opacity: 1; } to { opacity: 0; } }
+.fx-wave, .fx-ring { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; opacity: 0; transform: scale(.02); }
+.fx-wave { box-shadow: inset 0 0 0 3px rgba(var(--accent-rgb), .95), inset 0 0 60px 6px rgba(var(--accent-rgb), .35), 0 0 40px 4px rgba(var(--accent-rgb), .35);
+  animation: fx-wave 1100ms cubic-bezier(.12, .7, .25, 1) both; }
+.fx-wave-2 { box-shadow: inset 0 0 0 2px rgba(var(--accent-2-rgb), .9), inset 0 0 40px 2px rgba(var(--accent-2-rgb), .25); animation-delay: 140ms; animation-duration: 1300ms; }
+@keyframes fx-wave { 0% { opacity: 1; transform: scale(.02); } 70% { opacity: .55; } 100% { opacity: 0; transform: scale(1); } }
+.fx-ring { width: 220px; height: 220px; left: calc(var(--x) - 110px); top: calc(var(--y) - 110px);
+  background: conic-gradient(from 0deg, transparent, rgba(var(--accent-rgb), .9), transparent 30%, rgba(var(--accent-2-rgb), .8), transparent 65%);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%, #000 66%, transparent 68%); mask: radial-gradient(circle, transparent 58%, #000 60%, #000 66%, transparent 68%);
+  animation: fx-ring 1300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes fx-ring { 0% { opacity: 0; transform: scale(.3) rotate(0deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5) rotate(200deg); } }
+.fx-readout { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); text-align: center; z-index: 77;
+  animation: fx-readout 1700ms cubic-bezier(.2, 1.3, .3, 1) both; }
+.fx-power:not(.is-max) .fx-readout { animation-duration: 1300ms; }
+@keyframes fx-readout { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); filter: blur(6px); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -62%) scale(.96); } }
+.fx-num { font: 700 72px/1 var(--mono); letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--text);
+  text-shadow: 0 0 24px rgba(var(--accent-rgb), .9), 0 0 2px rgba(var(--accent-rgb), 1); }
+.fx-label { margin-top: 8px; font: 600 15px/1.3 var(--font); color: var(--accent); text-shadow: 0 0 14px rgba(var(--vx-ink-rgb), .9), 0 1px 2px rgba(var(--vx-ink-rgb), 1); }
+
+/* ------------------------------------------------------------------ theme switch: ripple (View Transitions) or a cross-fade */
+:root.vt-theme .view { view-transition-name: none; }
+:root.vt-theme::view-transition-old(root), :root.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root.theme-fade body, :root.theme-fade body * { transition: background-color 480ms var(--ease), color 480ms var(--ease), border-color 480ms var(--ease), box-shadow 480ms var(--ease), fill 480ms var(--ease), stroke 480ms var(--ease) !important; }
+
+/* ------------------------------------------------------------------ the start sequence in the theme's colours */
+/* The intro's light is a canvas with a fixed heat ramp from signal orange: while it plays, the
+   word, blade, loader and light are shown through --intro-fx (brand/themes.css), which maps the
+   orange onto the theme's accent. Settled, the word shows the theme's exact colours. */
+#splash { --vx-ink: var(--bg); background: var(--bg); }
+#splash .vx:not(.vx--settled) { --vx-signal: #FF5A1F; --vx-bone: #ECE9E2; }
+#splash .vx:not(.vx--settled) .vx-word, #splash .vx:not(.vx--settled) .vx-blade, #splash .vx:not(.vx--settled) .vx-load,
+#splash .vx-light, #splash .vx-needle { filter: var(--intro-fx, none); }
+#splash .vx { background: radial-gradient(70% 60% at 50% 46%, rgba(var(--accent-rgb), .07), transparent 70%), var(--bg); }
+
+/* ------------------------------------------------------------------ Einstellungen -> Aussehen */
+#set-theme { grid-area: theme; }
+.set-grid { grid-template-areas: "theme theme" "look safety" "about safety" "ai ai"; }
+@media (max-width: 1100px) { .set-grid { grid-template-areas: "theme" "look" "safety" "ai" "about"; } }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 4px 0 8px; }
+.theme-tile {
+  position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 8px 10px; border-radius: var(--r-card); text-align: left;
+  background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4); color: var(--text);
+  transition: transform 220ms cubic-bezier(.3, 1.5, .5, 1), box-shadow 160ms var(--ease);
+}
+.theme-tile:hover { box-shadow: inset 0 0 0 1px var(--vx-line-2), 0 10px 30px -16px rgba(var(--accent-rgb), .8); }
+:root[data-motion="full"] .theme-tile:hover { transform: translateY(-3px); }
+:root[data-motion="full"] .theme-tile:active { transform: scale(.97); transition-duration: 70ms; }
+.theme-tile[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px rgba(var(--accent-rgb), .3), 0 12px 32px -14px rgba(var(--accent-rgb), .9); }
+.theme-tile[aria-checked="true"] .theme-check { opacity: 1; transform: none; }
+/* the live preview: a tiny VELOX in that theme (the tile's own data-theme) */
+.theme-prev { position: relative; height: 76px; border-radius: 6px; overflow: hidden; display: grid; grid-template-columns: 22px 1fr; background: var(--bg); box-shadow: inset 0 0 0 1px var(--s4); }
+.theme-prev::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(80% 90% at 100% 0%, rgba(var(--accent-rgb), .30), transparent 60%), radial-gradient(70% 80% at 0% 100%, rgba(var(--accent-2-rgb), .22), transparent 60%); }
+.tp-side { position: relative; background: var(--s1); box-shadow: inset -1px 0 0 var(--s4); display: grid; align-content: start; gap: 5px; padding: 8px 5px; }
+.tp-side i { display: block; height: 3px; border-radius: 2px; background: var(--s4); }
+.tp-side i:first-child { background: var(--accent); box-shadow: 0 0 6px rgba(var(--accent-rgb), .9); }
+.tp-main { position: relative; padding: 8px; display: grid; gap: 6px; align-content: start; }
+.tp-card { height: 30px; border-radius: 4px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4); display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.tp-line { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--text) 0 38%, var(--muted) 38% 70%, transparent 70%); opacity: .8; }
+.tp-btn { width: 26px; height: 12px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 10px -2px rgba(var(--accent-rgb), .9); }
+.tp-bar { height: 3px; border-radius: 2px; background: var(--s4); overflow: hidden; position: relative; }
+.tp-bar::after { content: ""; position: absolute; inset: 0; width: 64%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+:root[data-motion="full"] .theme-tile:hover .tp-bar::after { animation: tp-fill 900ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes tp-fill { from { transform: translateX(-100%); } }
+.theme-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; padding: 0 2px; }
+.theme-dots { display: inline-flex; gap: 3px; margin-left: auto; }
+.theme-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px rgba(var(--vx-ink-rgb), .6); }
+.theme-dots i + i { background: var(--accent-2); }
+.theme-check { position: absolute; top: 14px; right: 14px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--on-accent); background: var(--accent); opacity: 0; transform: scale(.5); transition: opacity 160ms, transform 260ms cubic-bezier(.3, 1.6, .5, 1); }
+.theme-desc { font-size: 11.5px; color: var(--muted); padding: 0 2px; margin-top: -6px; line-height: 1.35; }
+.fx-label-only { font: 700 26px/1.2 var(--font-display); color: var(--text); letter-spacing: -.01em; text-shadow: 0 0 22px rgba(var(--accent-rgb), .9), 0 1px 2px rgba(var(--vx-ink-rgb), 1); }
+.custom-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.color-pick { position: relative; width: 44px; height: 36px; border-radius: var(--r-ctl); overflow: hidden; box-shadow: inset 0 0 0 1px var(--vx-line-2); flex: none; }
+.color-pick input { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); border: 0; padding: 0; cursor: pointer; background: none; }
+.color-pick:focus-within { outline: var(--focus-outline); outline-offset: 2px; }
+.custom-read { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.custom-read .mono { color: var(--text); }
+.custom-note { font-size: var(--fs-3); color: var(--muted); }
+.contrast-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.motion-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* print: no theme and no motion leaks into a printed page (the BIOS list stays black on white) */
+@media print {
+  :root:root:root, :root:root:root body, :root:root:root body *, :root:root:root *::before, :root:root:root *::after { transition: none !important; animation: none !important; }
+  #vx-bg, .fx-spotlight, #splash { display: none !important; }
+}

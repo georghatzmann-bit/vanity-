@@ -209,6 +209,8 @@ function Get-VxBootstrapDto {
         categories = @($cat.categories)
         tweaks = @(Get-VxTweakDtos)
         presets = @($cat.presets)
+        # Presets & KI: features (keeps/loses texts), goals and legacy ids of the preset kit (core/Presets.ps1)
+        presetKit = (Get-VxPresetKitDto)
         settings = (Get-VxSettingsDto)
         state = (Get-VxStateDto)
         busy = (Test-VxBusy)
@@ -530,6 +532,12 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
         if ($Method -eq 'GET') { $res.OutputStream.Write($bytes, 0, $bytes.Length) }
         return
     }
+    # ---- Gaming Lab: /api/lab/* (core/Lab.ps1 Invoke-VxLabApi)
+    if ($Path.StartsWith('/api/lab/')) { Invoke-VxLabApi $Context $Method $Path; return }
+    # ---- PC-Doktor: GET /api/doctor/last|summary, POST /api/doctor/open (core/Doctor.ps1 Invoke-VxDoctorApi)
+    if ($Path.StartsWith('/api/doctor/')) { if (Invoke-VxDoctorApi $Context $Method $Path) { return } }
+    # ---- KI-Spiel-Tuner: GET /api/tuner/state|session/<id>, POST /api/tuner/profile (core/Tuner.ps1 Invoke-VxTunerApi)
+    if ($Path.StartsWith('/api/tuner/')) { Invoke-VxTunerApi $Context $Method $Path; return }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

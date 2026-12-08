@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BatteryReport xmlns="http://schemas.microsoft.com/battery/2012">
+  <ReportInformation>
+    <ReportVersion>1</ReportVersion>
+    <ScanTime>2026-12-06T17:00:00Z</ScanTime>
+    <LocalScanTime>2026-12-06T18:00:00</LocalScanTime>
+    <UtcOffset>PT1H</UtcOffset>
+  </ReportInformation>
+  <SystemInformation>
+    <ComputerName>LAPTOP-ZOCK3R</ComputerName>
+    <SystemManufacturer>LENOVO</SystemManufacturer>
+    <SystemProductName>82JY</SystemProductName>
+    <BIOSDate>05/16/2025</BIOSDate>
+    <BIOSVersion>H1CN56WW</BIOSVersion>
+    <OSBuild>26200.1.amd64fre.ge_release.240331-1435</OSBuild>
+    <PlatformRole>Mobile</PlatformRole>
+    <ConnectedStandby>0</ConnectedStandby>
+  </SystemInformation>
+  <Batteries>
+    <Battery>
+      <Id>L20M4PC1</Id>
+      <Manufacturer>Celxpert</Manufacturer>
+      <SerialNumber>  4711</SerialNumber>
+      <ManufactureDate/>
+      <Chemistry>LiP</Chemistry>
+      <LongTerm>1</LongTerm>
+      <RelativeCapacity>0</RelativeCapacity>
+      <DesignCapacity>80000</DesignCapacity>
+      <FullChargeCapacity>59240</FullChargeCapacity>
+      <CycleCount>412</CycleCount>
+    </Battery>
+  </Batteries>
+  <RuntimeEstimates>
+    <FullChargeCapacity>
+      <ActiveRuntime>PT3H48M12S</ActiveRuntime>
+      <ActiveRuntimeAtDesignCapacity>PT5H8M2S</ActiveRuntimeAtDesignCapacity>
+      <ModernStandby>PT0S</ModernStandby>
+      <ModernStandbyAtDesignCapacity>PT0S</ModernStandbyAtDesignCapacity>
+    </FullChargeCapacity>
+  </RuntimeEstimates>
+  <History>
+    <HistoryEntry LocalStartDate="2026-06-01T00:00:00" LocalEndDate="2026-07-01T00:00:00" StartDate="2026-05-31T22:00:00Z" EndDate="2026-06-30T22:00:00Z" FullChargeCapacity="66410" DesignCapacity="80000" CycleCount="340" ActiveRuntime="PT4H15M" />
+    <HistoryEntry LocalStartDate="2026-07-01T00:00:00" LocalEndDate="2026-08-01T00:00:00" StartDate="2026-06-30T22:00:00Z" EndDate="2026-07-31T22:00:00Z" FullChargeCapacity="65020" DesignCapacity="80000" CycleCount="355" ActiveRuntime="PT4H10M" />
+    <HistoryEntry LocalStartDate="2026-08-01T00:00:00" LocalEndDate="2026-09-01T00:00:00" StartDate="2026-07-31T22:00:00Z" EndDate="2026-08-31T22:00:00Z" FullChargeCapacity="63470" DesignCapacity="80000" CycleCount="371" ActiveRuntime="PT4H03M" />
+    <HistoryEntry LocalStartDate="2026-09-01T00:00:00" LocalEndDate="2026-10-01T00:00:00" StartDate="2026-08-31T22:00:00Z" EndDate="2026-09-30T22:00:00Z" FullChargeCapacity="61980" DesignCapacity="80000" CycleCount="385" ActiveRuntime="PT3H59M" />
+    <HistoryEntry LocalStartDate="2026-10-01T00:00:00" LocalEndDate="2026-11-01T00:00:00" StartDate="2026-09-30T22:00:00Z" EndDate="2026-10-31T23:00:00Z" FullChargeCapacity="60590" DesignCapacity="80000" CycleCount="398" ActiveRuntime="PT3H52M" />
+    <HistoryEntry LocalStartDate="2026-11-01T00:00:00" LocalEndDate="2026-12-01T00:00:00" StartDate="2026-10-31T23:00:00Z" EndDate="2026-11-30T23:00:00Z" FullChargeCapacity="59240" DesignCapacity="80000" CycleCount="410" ActiveRuntime="PT3H48M" />
+  </History>
+</BatteryReport>

@@ -788,6 +788,39 @@ Codes (the `bios` backend test checks that every code of the JSON is listed here
 
 ---
 
+### 7c. KI-Spiel-Tuner (`tuner-*` jobs, core/Tuner.ps1, core/TunerAi.ps1, data/tuner/, ui/js/pages/tuner.js)
+
+A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> Ergebnis (up to 3 rounds).
+
+- **Data** (`data/tuner/common.json`, `data/tuner/games/<id>.json`, validated by `Test-VxTunerData`): per game the
+  config file(s) (`%DOCUMENTS%` / `%APPDATA%` / `%LOCALAPPDATA%` / `%SAVEDGAMES%` / `%STEAM%` paths of the *desktop
+  user*, format xml / ini / vdf / kv / cfg / json), every key VELOX may touch (type, allowed values or range, German
+  label, impact, suspect, effect, trade-off, sources), presets per goal (`fps`, `balanced`, `quality`, `esport`) and
+  hardware tier (`low`, `mid`, `high`), checklist, launch options, sources with URL. `mode: "guide"` = no editable
+  file (Valorant, Call of Duty, Roblox, LoL, Overwatch 2, Rust, GTA V Enhanced): Windows level + checklist only.
+- **Jobs**: `tuner-scan` `{}` -> `{ games, state }`; `tuner-analyze` `{ key, goal, targetFps, game? }` -> `{ session }`;
+  `tuner-research` `{ sessionId, provider }` -> `{ session }` (plan); `tuner-apply` `{ sessionId, changeIds, readOnly }`;
+  `tuner-revert` `{ sessionId, all | changeIds, nextRound }`; `tuner-bench` `{ sessionId, phase: before|after, seconds,
+  delay }` -> `{ run, compare, decision, valuesCheck, session }` (measures with the Gaming Lab, tag `tuner:...`).
+  Routes: `GET /api/tuner/state`, `GET /api/tuner/session/<id>`, `POST /api/tuner/profile { key, name }`.
+- **Research** (`tuner-research`): Claude Code CLI with `--tools WebSearch,WebFetch --allowedTools WebSearch,WebFetch`
+  (stream-json, the tool calls become the live log), Claude API with the `web_search_20250305` server tool, Groq with
+  `browser_search` on the gpt-oss models, or `offline` (knowledge base = the schema presets). Provider errors fall back to
+  the knowledge base with the reason in `plan.fallback`. Only hardware, game name, goal and the schema's key values are
+  sent (`plan.sent` shows exactly what).
+- **The filter** (`ConvertTo-VxTunerPlan`): an AI answer is never trusted. Only schema keys with allowed values that exist
+  in the file and differ from the current value become changes; unknown keys become "manuell im Spiel" items, everything
+  else lands in `plan.rejected`. Windows items only `gpu` / `fso` with a known .exe, tweaks only from the game's list
+  (never `risky`), launch options only as copy text. Sources: https only; `verified` = the AI really opened it or got it
+  in search results.
+- **Apply / revert**: the game must be closed (`Schließ das Spiel zuerst`), one journal per run (op `gamecfg`, byte-exact
+  backup under `<data>\tuner\backups\<session>`), only value spans are replaced, read back after writing; "Alles zurück"
+  restores the original bytes (and the read-only flag); the Sicherungen page restores `gamecfg` entries too.
+- **Decision** (`Get-VxTunerDecisionFor`): keep / take back the most suspect change(s) / take everything back, honest about
+  "innerhalb der Messschwankung"; revert with `nextRound` opens round 2 / 3.
+- **Simulate**: `tests/fixtures/tuner/pc` is the fake PC (copied to `<data>\tuner-sim`), the research is played back
+  (`Invoke-VxTunerResearchSim`, `TestTunerLive` runs the real provider code against the fake CLI), benchmarks come from the Gaming Lab.
+
 ## 8. Journal / backups
 
 `backups\<id>.json` where id = `yyyyMMdd-HHmmss-<kind>`:

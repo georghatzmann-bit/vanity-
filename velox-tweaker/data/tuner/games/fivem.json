@@ -1,0 +1,35 @@
+{
+  "id": "fivem",
+  "name": "FiveM",
+  "fullName": "FiveM (GTA V Multiplayer)",
+  "mode": "files",
+  "competitive": false,
+  "antiCheat": "FiveM-eigener Schutz (Adhesive) und Server-Regeln",
+  "match": { "exe": ["fivem.exe", "fivem_*gtaprocess.exe"], "names": ["fivem"], "sources": ["fivem"] },
+  "processes": ["FiveM.exe", "FiveM_*GTAProcess.exe", "FiveM_ChromeBrowser.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.fivem-priority", "gaming.gamemode-on"],
+  "note": "FiveM hat eine eigene Kopie der GTA-V-Grafikeinstellungen (gta5_settings.xml). Es sind dieselben Optionen wie im Grafikmenü von GTA V. Bevölkerungsdichte steuert auf den meisten Servern der Server selbst.",
+  "configs": [
+    {
+      "id": "settings",
+      "label": "Grafik-Einstellungen (gta5_settings.xml)",
+      "format": "xml",
+      "paths": ["%APPDATA%\\CitizenFX\\gta5_settings.xml"],
+      "sources": ["cfx-settings", "cfx-new-settings"],
+      "readOnly": { "allowed": false, "why": "", "sources": [] },
+      "keysFrom": "gta5:settings"
+    }
+  ],
+  "presetsFrom": "gta5",
+  "checklist": [
+    { "id": "fivem-cache", "text": "Bei Rucklern nach einem Update: in VELOX unter „Spiele-Tweaks“ den FiveM-Cache leeren (Einmal-Aktion).", "goals": ["fps", "balanced", "quality"] },
+    { "id": "fivem-refresh", "text": "Im Spiel unter Grafik die Bildwiederholrate auf die Hz deines Monitors stellen.", "goals": ["fps", "balanced", "quality"] },
+    { "id": "fivem-overlays", "text": "Browser und Aufnahme-Programme schließen, die du beim Spielen nicht brauchst.", "goals": ["fps", "balanced", "quality"] }
+  ],
+  "launchOptions": [],
+  "sources": [
+    { "id": "cfx-settings", "title": "Cfx.re-Forum: gta5_settings.xml im Ordner %AppData%\\CitizenFX", "url": "https://forum.cfx.re/t/fivem-is-not-following-or-using-settings-xml/1369432", "kind": "community", "about": "FiveM liest seine Grafik-Einstellungen aus %AppData%\\CitizenFX\\gta5_settings.xml" },
+    { "id": "cfx-new-settings", "title": "Cfx.re-Forum: Wo liegen die neuen Einstellungen?", "url": "https://forum.cfx.re/t/help-where-is-the-new-settings-located/4763451", "kind": "community", "about": "Die Dokumente-settings.xml von GTA V wirkt in FiveM nicht mehr" },
+    { "id": "fivem-docs", "title": "FiveM-Dokumentation: CitizenFX.ini", "url": "https://docs.fivem.net/docs/client-manual/citizenfx/", "kind": "official", "about": "FiveM-Programmordner %LocalAppData%\\FiveM\\FiveM.app (nur der Spielpfad, keine Grafik)" }
+  ]
+}

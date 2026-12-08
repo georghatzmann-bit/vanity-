@@ -1,0 +1,66 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "fullName": "Rust",
+  "mode": "guide",
+  "competitive": false,
+  "antiCheat": "Easy Anti-Cheat",
+  "match": {
+    "exe": [
+      "rustclient.exe"
+    ],
+    "names": [
+      "rust"
+    ],
+    "sources": [
+      "steam"
+    ]
+  },
+  "processes": [
+    "RustClient.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "games.rust-priority",
+    "gaming.gamemode-on"
+  ],
+  "note": "Rust schreibt client.cfg selbst; welche Schlüssel dort stehen, ist nicht verlässlich dokumentiert. VELOX gibt dir deshalb eine Checkliste statt einer Dateiänderung.",
+  "guideReason": "Rust schreibt client.cfg selbst; welche Schlüssel dort stehen, ist nicht verlässlich dokumentiert. VELOX gibt dir deshalb eine Checkliste statt einer Dateiänderung.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "rust-quality",
+      "text": "Grafikqualität und Schattenqualität im Menü senken – größter Hebel.",
+      "goals": [
+        "fps",
+        "balanced"
+      ]
+    },
+    {
+      "id": "rust-grass",
+      "text": "Gras-Verschiebung aus und Gras-Distanz senken, wenn es in Wiesen ruckelt.",
+      "goals": [
+        "fps"
+      ]
+    },
+    {
+      "id": "rust-fps",
+      "text": "Maximale FPS im Menü auf deine Monitor-Hz.",
+      "goals": [
+        "balanced",
+        "quality"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "steam-rust",
+      "title": "Steam-Diskussion: Rust-Einstellungen in cfg\\client.cfg",
+      "url": "https://steamcommunity.com/app/252490/discussions/0/630802344822081720",
+      "kind": "community",
+      "about": "client.cfg im Rust-Ordner, vom Spiel geschrieben"
+    }
+  ]
+}

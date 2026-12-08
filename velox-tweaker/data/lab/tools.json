@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "presentmon": {
+    "name": "Intel PresentMon",
+    "vendor": "Intel Corporation (GameTechDev)",
+    "version": "2.6.1",
+    "file": "PresentMon-2.6.1-x64.exe",
+    "url": "https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe",
+    "sha256": "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a",
+    "size": 980320,
+    "license": "MIT",
+    "licenseUrl": "https://github.com/GameTechDev/PresentMon/blob/v2.6.1/LICENSE.txt",
+    "copyright": "Copyright (C) 2017-2024 Intel Corporation",
+    "home": "https://github.com/GameTechDev/PresentMon",
+    "docs": "https://github.com/GameTechDev/PresentMon/blob/v2.6.1/README-ConsoleApplication.md"
+  }
+}

@@ -7,16 +7,24 @@
 function Get-VxJobTypes {
     return @('scan', 'apply', 'revert', 'restorepoint', 'restore', 'detweak-scan', 'detweak', 'advisor', 'claude', 'ai', 'ai-status',
         'clean-scan', 'run-action', 'startup-list', 'startup-set', 'games-detect', 'game-boost', 'pick-file',
-        'explorer-restart', 'reboot', 'restorepoint-list', 'restorepoint-clean', 'bios-scan', 'bios-reboot')
+        'explorer-restart', 'reboot', 'restorepoint-list', 'restorepoint-clean', 'bios-scan', 'bios-reboot',
+        # ---- Gaming Lab (core/Lab*.ps1)
+        'lab-tool-install', 'lab-bench', 'lab-latency', 'lab-net', 'lab-bufferbloat', 'lab-dns-bench',
+        # ---- Presets & KI (core/Assistant.ps1, core/Claude.ps1)
+        'assistant', 'cc-install', 'cc-login',
+        # ---- PC-Doktor (core/Doctor.ps1, read-only)
+        'doctor-scan', 'doctor-space', 'doctor-export',
+        # ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1)
+        'tuner-scan', 'tuner-analyze', 'tuner-research', 'tuner-apply', 'tuner-revert', 'tuner-bench')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Extras', 'Clean', 'Bios', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -332,6 +340,28 @@ function Invoke-VxJobBody {
             'reboot' { $r = Invoke-VxRebootJob $p }
             'bios-scan' { $r = Invoke-VxBiosScanJob $p }
             'bios-reboot' { $r = Invoke-VxBiosRebootJob $p }
+            # ---- Gaming Lab (core/Lab.ps1, core/LabNet.ps1)
+            'lab-tool-install' { $r = Invoke-VxLabToolInstallJob $p }
+            'lab-bench' { $r = Invoke-VxLabBenchJob $p }
+            'lab-latency' { $r = Invoke-VxLabLatencyJob $p }
+            'lab-net' { $r = Invoke-VxLabNetJob $p }
+            'lab-bufferbloat' { $r = Invoke-VxLabBufferbloatJob $p }
+            'lab-dns-bench' { $r = Invoke-VxLabDnsBenchJob $p }
+            # ---- Presets & KI (core/Assistant.ps1, core/Claude.ps1)
+            'assistant' { $r = Invoke-VxAssistantJob $p }
+            'cc-install' { $r = Invoke-VxCcInstallJob $p }
+            'cc-login' { $r = Invoke-VxCcLoginJob $p }
+            # ---- PC-Doktor (core/Doctor.ps1)
+            'doctor-scan' { $r = Invoke-VxDoctorScanJob $p }
+            'doctor-space' { $r = Invoke-VxDoctorSpaceJob $p }
+            'doctor-export' { $r = Invoke-VxDoctorExportJob $p }
+            # ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1)
+            'tuner-scan' { $r = Invoke-VxTunerScanJob $p }
+            'tuner-analyze' { $r = Invoke-VxTunerAnalyzeJob $p }
+            'tuner-research' { $r = Invoke-VxTunerResearchJob $p }
+            'tuner-apply' { $r = Invoke-VxTunerApplyJob $p }
+            'tuner-revert' { $r = Invoke-VxTunerRevertJob $p }
+            'tuner-bench' { $r = Invoke-VxTunerBenchJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

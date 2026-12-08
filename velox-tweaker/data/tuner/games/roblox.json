@@ -1,0 +1,60 @@
+{
+  "id": "roblox",
+  "name": "Roblox",
+  "fullName": "Roblox",
+  "mode": "guide",
+  "competitive": false,
+  "antiCheat": "Hyperion (Byfron)",
+  "match": {
+    "exe": [
+      "robloxplayerbeta.exe"
+    ],
+    "names": [
+      "roblox"
+    ],
+    "sources": [
+      "roblox"
+    ]
+  },
+  "processes": [
+    "RobloxPlayerBeta.exe"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on"
+  ],
+  "note": "Roblox erlaubt seit 2025 nur noch eine kleine Liste von Fast Flags; alle anderen werden ignoriert. VELOX bearbeitet keine Fast Flags und keine Roblox-Dateien – du bekommst Windows-Ebene plus Checkliste.",
+  "guideReason": "Roblox erlaubt seit 2025 nur noch eine kleine Liste von Fast Flags; alle anderen werden ignoriert. VELOX bearbeitet keine Fast Flags und keine Roblox-Dateien – du bekommst Windows-Ebene plus Checkliste.",
+  "configs": [],
+  "presets": {},
+  "checklist": [
+    {
+      "id": "rbx-quality",
+      "text": "Grafikqualität manuell (Einstellungen → Grafikmodus „Manuell“) auf 3–5 statt automatisch.",
+      "goals": [
+        "fps",
+        "balanced"
+      ]
+    },
+    {
+      "id": "rbx-fps",
+      "text": "Unter Einstellungen die maximale Bildrate auf deine Monitor-Hz stellen.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality",
+        "esport"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "rbx-allowlist",
+      "title": "Roblox DevForum: Allowlist for local client configuration via Fast Flags",
+      "url": "https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569",
+      "kind": "official",
+      "about": "Nur erlaubte Fast Flags wirken, alle anderen werden ignoriert"
+    }
+  ]
+}

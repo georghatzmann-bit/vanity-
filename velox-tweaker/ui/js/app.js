@@ -8,6 +8,9 @@ import {
 } from './ui.js';
 import { tweakScore, textScore } from './search.js';
 import { splash } from './splash.js';
+// ---- Themes & Motion (VELOX 2.0): colour themes + the app-wide motion system
+import { applyThemeSettings } from './theme.js';
+import { applyMotion, installMotion, pageTransition, glide, enterPage, powerUp } from './motion.js';
 
 import overview from './pages/overview.js';
 import tweaks from './pages/tweaks.js';
@@ -20,8 +23,24 @@ import cleanup from './pages/cleanup.js';
 import apps from './pages/apps.js';
 import backups from './pages/backups.js';
 import settings from './pages/settings.js';
+// ---- PC-Doktor (VELOX 2.0)
+import doctor from './pages/doctor.js';
+// ---- Gaming Lab (VELOX 2.0)
+import lab, { mountLabChip } from './pages/lab.js';
+// ---- Presets & KI (VELOX 2.0): "Frag VELOX" + Problem-Doktor
+import assistant from './pages/assistant.js';
+// ---- KI-Spiel-Tuner (VELOX 2.0)
+import tuner from './pages/tuner.js';
 
 const PAGES = [overview, tweaks, presets, advisor, detweak, games, bios, cleanup, apps, backups, settings];
+// ---- PC-Doktor: right after the Übersicht (a health check is the second thing to look at)
+PAGES.splice(PAGES.indexOf(overview) + 1, 0, doctor);
+// ---- Gaming Lab: right after Spiele (benchmark, live monitor, network, game mode)
+PAGES.splice(PAGES.indexOf(games) + 1, 0, lab);
+// ---- KI-Spiel-Tuner: right after Spiele (before the Gaming Lab it measures with)
+PAGES.splice(PAGES.indexOf(games) + 1, 0, tuner);
+// ---- Presets & KI: "Frag VELOX" right after the KI-Optimierer
+PAGES.splice(PAGES.indexOf(advisor) + 1, 0, assistant);
 const PAGE_BY_ID = new Map(PAGES.map(p => [p.id, p]));
 const root = document.documentElement;
 const SCAN_FRESH_MS = 30 * 60 * 1000;
@@ -54,6 +73,36 @@ const JOB_META = {
   'restorepoint-list': { title: 'Wiederherstellungspunkte werden gelesen', fail: 'Wiederherstellungspunkte nicht lesbar', icon: 'shieldCheck', cancel: true },
   'restorepoint-clean': { title: 'Alte Wiederherstellungspunkte werden gelöscht', fail: 'Löschen fehlgeschlagen', icon: 'trash', cancel: true, mutating: true }
 };
+// ---- Presets & KI (VELOX 2.0)
+Object.assign(JOB_META, {
+  assistant: { title: 'VELOX denkt nach', fail: 'KI-Antwort fehlgeschlagen', icon: 'sparkles', cancel: true },
+  'cc-install': { title: 'Claude Code wird installiert', fail: 'Installation fehlgeschlagen', icon: 'download', cancel: true },
+  'cc-login': { title: 'Anmeldefenster wird geöffnet', fail: 'Anmeldefenster ließ sich nicht öffnen', icon: 'user' }
+});
+// ---- PC-Doktor (core/Doctor.ps1): read-only jobs
+Object.assign(JOB_META, {
+  'doctor-scan': { title: 'PC-Doktor untersucht deinen PC', fail: 'PC-Doktor-Untersuchung fehlgeschlagen', icon: 'hz', cancel: true },
+  'doctor-space': { title: 'Speicher-Analyse läuft', fail: 'Speicher-Analyse fehlgeschlagen', icon: 'layers', cancel: true },
+  'doctor-export': { title: 'Bericht wird gespeichert', fail: 'Bericht nicht gespeichert', icon: 'file' }
+});
+// ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1): apply/revert change game files (journalled)
+Object.assign(JOB_META, {
+  'tuner-scan': { title: 'Spiele werden gesucht', fail: 'Spielesuche fehlgeschlagen', icon: 'gamepad', cancel: true },
+  'tuner-analyze': { title: 'Spiel wird analysiert', fail: 'Analyse fehlgeschlagen', icon: 'search', cancel: true },
+  'tuner-research': { title: 'KI recherchiert', fail: 'Recherche fehlgeschlagen', icon: 'sparkles', cancel: true },
+  'tuner-apply': { title: 'Änderungen werden angewendet', fail: 'Anwenden fehlgeschlagen', icon: 'bolt', cancel: true, mutating: true },
+  'tuner-revert': { title: 'Änderungen werden zurückgenommen', fail: 'Zurücknehmen fehlgeschlagen', icon: 'undo', cancel: true, mutating: true },
+  'tuner-bench': { title: 'FPS-Messung läuft', fail: 'FPS-Messung fehlgeschlagen', icon: 'gauge', cancel: true }
+});
+// ---- Gaming Lab (core/Lab.ps1, core/LabNet.ps1): read-only measurements (the DNS change uses "apply")
+Object.assign(JOB_META, {
+  'lab-tool-install': { title: 'PresentMon wird geladen', fail: 'PresentMon konnte nicht geladen werden', icon: 'download', cancel: true },
+  'lab-bench': { title: 'FPS-Messung läuft', fail: 'FPS-Messung fehlgeschlagen', icon: 'gauge', cancel: true },
+  'lab-latency': { title: 'Latenz-Check', fail: 'Latenz-Check fehlgeschlagen', icon: 'hz', cancel: true },
+  'lab-net': { title: 'Ping wird gemessen', fail: 'Ping-Messung fehlgeschlagen', icon: 'wifi', cancel: true },
+  'lab-bufferbloat': { title: 'Bufferbloat-Test läuft', fail: 'Bufferbloat-Test fehlgeschlagen', icon: 'wifi', cancel: true },
+  'lab-dns-bench': { title: 'DNS-Server werden verglichen', fail: 'DNS-Vergleich fehlgeschlagen', icon: 'radar', cancel: true }
+});
 
 /** "0,4 s", "2,4 s", "27 s", "1:05 min" - how long a job took (result.durationMs). */
 function fmtDuration(ms) {
@@ -110,16 +159,19 @@ ctx.splash = splash;   // tests + dev tools: splash.info (variant, hosted, sound
 
 // ------------------------------------------------------------------ theme
 const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-// One identity, one signal colour (brand/): settings.accent of older versions is kept in
-// settings.json but no longer applied.
+// ---- Themes & Motion (VELOX 2.0): settings.theme / settings.themeColor (ui/js/theme.js) and
+// settings.motion / settings.bgAnim (ui/js/motion.js) -> <html> data-theme, data-motion, data-fx,
+// data-bg. settings.accent of 1.x is kept in settings.json but not applied.
 function applyTheme() {
-  root.dataset.motion = (ctx.settings.motion === 'reduced' || mqReduced.matches) ? 'reduced' : 'full';
+  applyThemeSettings(ctx.settings);
+  applyMotion(ctx.settings);
 }
 mqReduced.addEventListener('change', applyTheme);
 
 // ------------------------------------------------------------------ boot
 async function boot() {
   installEffects();
+  installMotion();   // ---- Themes & Motion: background, spotlight, stats
   // the splash covers the app: keyboard focus must not wander into the controls behind it
   $('#app').setAttribute('inert', '');
   $('#app').setAttribute('data-splash', '');
@@ -139,6 +191,7 @@ async function boot() {
     return;
   }
   ingest(data);
+  applyTheme();   // ---- Themes & Motion: the theme is on screen before the intro mounts in its colours
   splash.configure(data, (partial) => saveSettings(partial, { silent: true }));
   restorePending();
   applyTheme();
@@ -150,6 +203,8 @@ async function boot() {
   window.addEventListener('hashchange', route);
   route();
   startHeartbeat((busy) => { ctx.backendBusy = busy || null; });
+  // ---- Gaming Lab: "Spielmodus: <Spiel>" chip in the top bar while a game session runs
+  mountLabChip(ctx);
 
   // Backend: busy is a boolean plus activeJob { id, type }. Older shapes (busy as id/object) are accepted too.
   const active = data.activeJob || (data.busy && typeof data.busy === 'object' ? data.busy : null) || (typeof data.busy === 'string' ? { id: data.busy } : null);
@@ -177,6 +232,7 @@ function ingest(d) {
   ctx.tweaks = (d.tweaks || []).map(t => Object.assign({ kind: 'toggle' }, t));
   ctx.byId = new Map(ctx.tweaks.map(t => [t.id, t]));
   ctx.presets = d.presets || [];
+  ctx.presetKit = d.presetKit || null; // Presets & KI: features, goals, legacy ids (pages/presets.js)
   ctx.settings = d.settings || {};
   ctx.settings.claude = ctx.settings.claude || { hasKey: false, model: 'claude-opus-5-5' };
   ctx.settings.ai = Object.assign({ provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } }, ctx.settings.ai || {});
@@ -317,10 +373,9 @@ function placePill() {
   const cur = $('#nav .nav-item[aria-current="page"]');
   if (!pill) return;
   if (!cur) { pill.style.opacity = '0'; return; }
+  // ---- Themes & Motion: transform-only glide (Maximal: the pill stretches towards the new item)
+  glide(pill, { x: cur.offsetLeft, y: cur.offsetTop, w: cur.offsetWidth, h: cur.offsetHeight });
   pill.style.opacity = '1';
-  pill.style.height = cur.offsetHeight + 'px';
-  pill.style.width = cur.offsetWidth + 'px';
-  pill.style.transform = 'translate(' + cur.offsetLeft + 'px,' + cur.offsetTop + 'px)';
 }
 
 function renderChips() {
@@ -419,6 +474,7 @@ function route(force) {
     let inst = null;
     try { inst = page.mount(el, scope, opts) || null; } catch (e) { console.error(e); el.appendChild(h('div', { class: 'card pad-24', text: 'Diese Seite konnte nicht geladen werden: ' + e.message })); }
     active = { id, inst, el, unsubs };
+    enterPage(el);   // ---- Themes & Motion: the page's blocks and grid cards rise in one after the other
     ctx.page = id;
     renderBanners();
     $('#topbar-title').textContent = page.title;
@@ -430,7 +486,8 @@ function route(force) {
     for (const a of $$('#nav .nav-item')) if (a.dataset.page !== id) a.removeAttribute('aria-current');
     placePill();
   };
-  if (active) viewTransition(swap); else swap();
+  // ---- Themes & Motion: direction-aware transition (down the sidebar = the new page comes from below)
+  if (active) { const from = PAGES.findIndex(p => p.id === active.id); const to = PAGES.findIndex(p => p.id === id); pageTransition(swap, from < 0 || to < 0 ? 0 : Math.sign(to - from)); } else swap();
 }
 
 // ------------------------------------------------------------------ staging
@@ -725,12 +782,13 @@ function detweakLine(r) {
   return parts.join(' · ');
 }
 
-/** A short particle burst when something worked out completely. */
+/** ---- Themes & Motion: the POWER-UP moment when something worked out completely - the real count. */
 function celebrate(type, r) {
   const res = r.results || [];
   if (res.some(x => x && x.ok === false) || r.failed) return;
-  const m = $('#main').getBoundingClientRect();
-  setTimeout(() => burst(m.left + m.width / 2, m.top + Math.min(m.height * 0.42, 320)), 380);
+  const n = type === 'restore' ? (r.restored || 0) : type === 'detweak' ? (r.reset || 0) : res.filter(x => x && x.ok !== false).length;
+  const label = type === 'apply' ? (n === 1 ? 'Änderung angewendet' : 'Änderungen angewendet') : type === 'detweak' ? 'Werte zurückgesetzt' : type === 'restore' ? 'Werte wiederhergestellt' : 'Erledigt';
+  setTimeout(() => powerUp(n > 0 ? { value: n, from: 0, prefix: type === 'apply' ? '+' : '', label } : {}), 380);
 }
 
 function applyResultLocally(type, r) {
@@ -902,7 +960,7 @@ function openPalette() {
     { label: 'Explorer neu starten', hint: 'Taskleiste und Explorer neu laden', icon: 'refresh', run: () => runJob('explorer-restart', {}) },
     { label: 'BIOS-Check öffnen', hint: 'Was du im BIOS für deine Spiele einstellen solltest', icon: 'chip', run: () => navigate('bios') },
     { label: 'Vorgemerkte Änderungen anwenden', hint: 'Anwenden-Leiste ausführen', icon: 'check', run: () => applyPending(), when: () => ctx.pending.size > 0 },
-    { label: 'Animationen umschalten', hint: 'Voll / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' ? 'full' : 'reduced' }) }
+    { label: 'Animationen umschalten', hint: 'Maximal / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' || ctx.settings.motion === 'off' ? 'max' : 'reduced' }) }
   ];
   function build() {
     const q = input.value.trim();

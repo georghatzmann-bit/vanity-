@@ -1,0 +1,76 @@
+{
+  "comment": "Gesunder PC für den PC-Doktor (core/Doctor.ps1): Ryzen 7 7800X3D + Radeon RX 7800 XT (BIOS-Fixture msi-7800x3d), Windows 11 25H2, zwei gesunde NVMe-SSDs, keine Abstürze, aktuelle Treiber, schneller Start, alles geschützt. Nur ein einzelner Discord-Absturz als Hinweis. Gleiche Felder wie die echten Proben.",
+  "now": "2026-12-06T18:00:00",
+  "admin": true,
+  "user": "Spieler",
+  "computer": "DESKTOP-K2M9Q",
+  "bios": "msi-7800x3d",
+  "formFactor": "desktop",
+  "os": { "caption": "Microsoft Windows 11 Pro", "build": 26200, "ubr": 10075, "displayVersion": "25H2", "edition": "Professional", "lastBoot": "2026-12-05T09:12:00", "installDate": "2025-06-14T11:05:00" },
+  "disks": {
+    "disks": [
+      { "number": 0, "model": "Samsung SSD 990 PRO 2TB", "bus": "nvme", "media": "ssd", "sizeGB": 2000, "health": "Healthy", "opStatus": [2], "system": true,
+        "rel": { "wear": 3, "temperature": 41, "temperatureMax": 58, "readErrorsTotal": 0, "readErrorsUncorrected": 0, "writeErrorsTotal": 0, "writeErrorsUncorrected": 0, "powerOnHours": 1850, "startStopCycles": 512 } },
+      { "number": 1, "model": "WD_BLACK SN850X 1000GB", "bus": "nvme", "media": "ssd", "sizeGB": 1000, "health": "Healthy", "opStatus": [2], "system": false,
+        "rel": { "wear": 1, "temperature": 38, "temperatureMax": 55, "readErrorsTotal": 0, "readErrorsUncorrected": 0, "writeErrorsTotal": 0, "writeErrorsUncorrected": 0, "powerOnHours": 1790, "startStopCycles": 498 } }
+    ],
+    "volumes": [
+      { "letter": "C", "sizeGB": 1862.4, "freeGB": 1104.7, "fs": "NTFS", "system": true },
+      { "letter": "D", "sizeGB": 931.5, "freeGB": 520.3, "fs": "NTFS", "system": false }
+    ]
+  },
+  "trim": { "ntfs": 0, "refs": 0, "source": "fsutil" },
+  "events": { "days": 30, "bugchecks": [], "kernelPower": [], "unexpected": [], "whea": [], "minidumps": { "readable": true, "files": [] }, "memoryDump": { "exists": false, "sizeMB": 0 } },
+  "apps": { "source": "reliability", "crashes": [ { "time": "2026-11-22T19:20:33", "app": "Discord.exe", "module": "ffmpeg.dll", "kind": "crash" } ] },
+  "devices": { "devices": [] },
+  "drivers": {
+    "drivers": [
+      { "name": "AMD Radeon RX 7800 XT", "cls": "DISPLAY", "provider": "Advanced Micro Devices, Inc.", "version": "32.0.21030.2001", "date": "2026-10-20", "manufacturer": "Advanced Micro Devices, Inc." },
+      { "name": "AMD Radeon(TM) Graphics", "cls": "DISPLAY", "provider": "Advanced Micro Devices, Inc.", "version": "32.0.21030.2001", "date": "2026-10-20", "manufacturer": "Advanced Micro Devices, Inc." },
+      { "name": "Realtek Gaming 2.5GbE Family Controller", "cls": "NET", "provider": "Realtek", "version": "1125.21.903.2025", "date": "2025-09-03", "manufacturer": "Realtek" },
+      { "name": "AMD SMBus", "cls": "SYSTEM", "provider": "Advanced Micro Devices, Inc", "version": "5.12.0.44", "date": "2025-08-12", "manufacturer": "Advanced Micro Devices, Inc" },
+      { "name": "Realtek USB Audio", "cls": "MEDIA", "provider": "Realtek Semiconductor Corp.", "version": "6.4.0.2380", "date": "2025-04-17", "manufacturer": "Realtek" }
+    ]
+  },
+  "boot": {
+    "boots": [
+      { "time": "2026-12-05T09:12:00", "bootMs": 21430, "mainMs": 13110, "postMs": 8320 },
+      { "time": "2026-11-30T10:01:14", "bootMs": 22810, "mainMs": 13940, "postMs": 8870 },
+      { "time": "2026-11-23T08:47:51", "bootMs": 20970, "mainMs": 12880, "postMs": 8090 },
+      { "time": "2026-11-16T09:30:02", "bootMs": 23440, "mainMs": 14210, "postMs": 9230 },
+      { "time": "2026-11-09T11:15:40", "bootMs": 21980, "mainMs": 13500, "postMs": 8480 },
+      { "time": "2026-11-02T10:05:19", "bootMs": 22110, "mainMs": 13620, "postMs": 8490 }
+    ],
+    "slow": []
+  },
+  "pending": { "cbs": false, "wu": false, "fileRename": false, "fastStartup": false, "hibernate": false },
+  "startupCount": 6,
+  "security": {
+    "uac": { "lua": 1, "consentAdmin": 5, "secureDesktop": 1 },
+    "smartScreen": { "explorer": null, "policy": null },
+    "firewall": { "domain": true, "private": true, "public": true, "source": "netsecurity" }
+  },
+  "defender": { "present": true, "antivirusEnabled": true, "realTime": true, "signatureAgeDays": 0, "tamper": true, "mode": "Normal", "avProducts": [ { "name": "Windows Defender", "enabled": true, "upToDate": true, "defender": true } ] },
+  "updates": { "lastInstall": "2026-11-12T03:05:00", "lastSearch": "2026-12-06T09:40:00", "source": "wua" },
+  "battery": { "present": false },
+  "velox": { "latest": "same" },
+  "space": {
+    "root": "C:\\", "drive": "C", "totalBytes": 1999777660928, "freeBytes": 1186145574912, "partial": false, "ms": 12410, "files": 402210, "dirs": 72140, "skipped": 120,
+    "tree": { "name": "C:\\", "path": "C:\\", "bytes": 798863917056, "files": 402210, "children": [
+      { "name": "Program Files (x86)", "path": "C:\\Program Files (x86)", "bytes": 492581209088, "files": 72110, "children": [
+        { "name": "Steam", "path": "C:\\Program Files (x86)\\Steam", "bytes": 489626271744, "files": 70210 } ] },
+      { "name": "Users", "path": "C:\\Users", "bytes": 132070244352, "files": 201120, "children": [
+        { "name": "Spieler", "path": "C:\\Users\\Spieler", "bytes": 130996502528, "files": 199880 } ] },
+      { "name": "Program Files", "path": "C:\\Program Files", "bytes": 98784247808, "files": 70110 },
+      { "name": "Windows", "path": "C:\\Windows", "bytes": 35433480192, "files": 51220, "children": [
+        { "name": "WinSxS", "path": "C:\\Windows\\WinSxS", "bytes": 10737418240, "files": 30440 },
+        { "name": "SoftwareDistribution", "path": "C:\\Windows\\SoftwareDistribution", "bytes": 1073741824, "files": 410 } ] },
+      { "name": "pagefile.sys", "path": "C:\\pagefile.sys", "bytes": 12884901888, "files": 1, "kind": "file" },
+      { "name": "ProgramData", "path": "C:\\ProgramData", "bytes": 9663676416, "files": 7650 }
+    ] },
+    "topFiles": [
+      { "path": "C:\\pagefile.sys", "bytes": 12884901888 },
+      { "path": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Call of Duty\\main\\data0.dcache", "bytes": 5905580032 }
+    ]
+  }
+}

@@ -1,10 +1,16 @@
 {
+  "version": 2,
+  "features": {
+    "power-plan": { "keep": "Dein Energieplan bleibt", "lose": "Energieplan „Ultimative Leistung“", "words": ["Energieplan"], "breakers": ["power.ultimate-plan"] }
+  },
+  "goals": { "balanced": "safe", "gaming": "gaming", "competitive": "gaming", "laptop": "safe", "privacy": "safe", "streaming": "gaming", "fivem": "gaming" },
+  "legacy": { "ultimate": "gaming+clean" },
   "presets": [
-    { "id": "safe", "name": "Sicherer Boost", "tagline": "Nur sichere Tweaks", "desc": "Für jeden PC.", "icon": "shield", "maxRisk": "safe",
-      "recommendedFor": ["desktop", "laptop"], "ids": ["gaming.gamedvr-off", "gaming.gamemode-on", "privacy.ads-id-off"] },
-    { "id": "gaming", "name": "Gaming Max", "tagline": "Maximale FPS", "desc": "Für Gaming-PCs.", "icon": "gamepad", "maxRisk": "moderate",
-      "recommendedFor": ["desktop"], "ids": ["gaming.gamedvr-off", "gaming.mmcss-games", "power.ultimate-plan", "latency.timer-bcd"] },
-    { "id": "clean", "name": "Aufräumen", "tagline": "Platz schaffen", "desc": "Löscht Datenmüll.", "icon": "broom", "maxRisk": "safe",
-      "recommendedFor": ["desktop", "laptop"], "ids": ["cleanup.temp"] }
+    { "id": "safe", "type": "base", "name": "Sicherer Boost", "tagline": "Nur sichere Tweaks", "desc": "Für jeden PC und Laptop.", "icon": "shield", "maxRisk": "safe",
+      "recommendedFor": ["desktop", "laptop"], "extends": null, "keeps": ["power-plan"], "loses": [], "ids": ["gaming.gamedvr-off", "gaming.gamemode-on", "privacy.ads-id-off"] },
+    { "id": "gaming", "type": "base", "name": "Gaming Max", "tagline": "Maximale FPS", "desc": "Alles aus „Sicherer Boost“ plus Energieplan „Ultimative Leistung“. Auf Ryzen-X3D-CPUs mit zwei Chiplets lässt VELOX ihn weg.", "icon": "gamepad", "maxRisk": "moderate",
+      "recommendedFor": ["desktop"], "extends": "safe", "keeps": [], "loses": ["power-plan"], "ids": ["gaming.gamedvr-off", "gaming.gamemode-on", "privacy.ads-id-off", "gaming.mmcss-games", "power.ultimate-plan", "latency.timer-bcd"] },
+    { "id": "clean", "type": "addon", "name": "Aufräumen", "tagline": "Platz schaffen", "desc": "Löscht einmalig Datenmüll.", "icon": "broom", "maxRisk": "safe",
+      "keeps": [], "loses": [], "ids": ["cleanup.temp"] }
   ]
 }

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "comment": "PC-Doktor, Bereich „Treiber & Geräte“: Geräte-Fehlercodes (Win32_PnPEntity.ConfigManagerErrorCode, Microsoft-Liste „Device Manager error codes“) in einfachem Deutsch, offizielle Treiber-Seiten der Hersteller und die DDU-Anleitung (nur Link, VELOX lädt nichts herunter). severity: warn = Gerät geht nicht richtig, info = nur Hinweis, ignore = nicht anzeigen.",
+  "codes": {
+    "1": { "severity": "warn", "title": "Nicht richtig eingerichtet", "text": "Windows hat für das Gerät keinen passenden Treiber eingerichtet." },
+    "3": { "severity": "warn", "title": "Treiber beschädigt", "text": "Der Treiber ist beschädigt oder dem PC geht der Speicher aus." },
+    "10": { "severity": "warn", "title": "Startet nicht", "text": "Das Gerät kann nicht starten – meist hilft ein aktueller Treiber vom Hersteller." },
+    "12": { "severity": "warn", "title": "Keine freien Ressourcen", "text": "Das Gerät findet keine freien Ressourcen. Oft hilft ein BIOS-Update oder ein anderer Steckplatz." },
+    "14": { "severity": "info", "title": "Neustart nötig", "text": "Das Gerät funktioniert erst nach einem Neustart." },
+    "18": { "severity": "warn", "title": "Treiber neu installieren", "text": "Der Treiber muss neu installiert werden." },
+    "19": { "severity": "warn", "title": "Registry-Eintrag kaputt", "text": "Die Einstellungen des Geräts in der Registry sind beschädigt – Gerät im Geräte-Manager deinstallieren und neu erkennen lassen." },
+    "21": { "severity": "info", "title": "Wird entfernt", "text": "Windows entfernt das Gerät gerade." },
+    "22": { "severity": "info", "title": "Deaktiviert", "text": "Das Gerät wurde von Hand deaktiviert. Brauchst du es, aktiviere es im Geräte-Manager." },
+    "24": { "severity": "warn", "title": "Nicht vorhanden oder ohne Treiber", "text": "Das Gerät ist nicht richtig angeschlossen oder es fehlt der Treiber." },
+    "28": { "severity": "warn", "title": "Kein Treiber installiert", "text": "Für dieses Gerät ist kein Treiber installiert – hol ihn von der Seite des Herstellers (Mainboard oder Laptop)." },
+    "29": { "severity": "warn", "title": "Im BIOS abgeschaltet", "text": "Das Gerät ist in der Firmware (BIOS) ausgeschaltet." },
+    "31": { "severity": "warn", "title": "Funktioniert nicht richtig", "text": "Windows kann den Treiber nicht laden – ein aktueller Treiber hilft meist." },
+    "32": { "severity": "warn", "title": "Treiberdienst deaktiviert", "text": "Der Dienst des Treibers ist deaktiviert. Oft hat ein Tweaker ihn abgeschaltet – Detweak in VELOX kann das zurücksetzen." },
+    "33": { "severity": "warn", "title": "Ressourcen unklar", "text": "Windows kann nicht feststellen, welche Ressourcen das Gerät braucht." },
+    "35": { "severity": "warn", "title": "BIOS veraltet", "text": "Dem BIOS fehlen Angaben für das Gerät – ein BIOS-Update hilft meist." },
+    "37": { "severity": "warn", "title": "Treiber-Start fehlgeschlagen", "text": "Der Treiber ist beim Starten gescheitert." },
+    "38": { "severity": "info", "title": "Alter Treiber noch geladen", "text": "Eine alte Version des Treibers ist noch geladen – ein Neustart behebt das." },
+    "39": { "severity": "warn", "title": "Treiber fehlt oder ist kaputt", "text": "Der Treiber fehlt oder ist beschädigt – neu installieren." },
+    "40": { "severity": "warn", "title": "Registry-Eintrag fehlt", "text": "Der Dienst-Eintrag des Treibers fehlt oder ist falsch." },
+    "41": { "severity": "warn", "title": "Gerät nicht gefunden", "text": "Der Treiber ist geladen, findet aber das Gerät nicht." },
+    "43": { "severity": "warn", "title": "Gerät hat einen Fehler gemeldet", "text": "Windows hat das Gerät angehalten, weil es Probleme gemeldet hat. Bei USB: anderer Anschluss oder Kabel; bei Grafikkarten: Treiber sauber neu installieren." },
+    "44": { "severity": "warn", "title": "Von einem Programm abgeschaltet", "text": "Ein Programm oder Dienst hat das Gerät heruntergefahren." },
+    "45": { "severity": "ignore", "title": "Nicht angeschlossen", "text": "Das Gerät ist gerade nicht angeschlossen." },
+    "47": { "severity": "info", "title": "Zum Entfernen vorbereitet", "text": "Das Gerät wurde für das sichere Entfernen vorbereitet – einmal ab- und wieder anstecken." },
+    "48": { "severity": "warn", "title": "Treiber gesperrt", "text": "Windows hat den Treiber gesperrt, weil er bekannte Probleme macht – hol eine neuere Version vom Hersteller." },
+    "49": { "severity": "warn", "title": "Registry zu groß", "text": "Die System-Registry ist zu groß, neue Geräte können nicht starten." },
+    "52": { "severity": "warn", "title": "Treiber nicht signiert", "text": "Windows kann die digitale Signatur des Treibers nicht prüfen – nimm einen offiziellen Treiber des Herstellers." },
+    "54": { "severity": "info", "title": "Wird zurückgesetzt", "text": "Das Gerät wird gerade zurückgesetzt." }
+  },
+  "unknownCode": { "severity": "warn", "title": "Gerät hat ein Problem", "text": "Windows meldet ein Problem mit diesem Gerät. Im Geräte-Manager steht der genaue Grund." },
+  "vendors": {
+    "nvidia": { "name": "NVIDIA", "label": "Treiber bei NVIDIA holen", "url": "https://www.nvidia.com/de-de/drivers/" },
+    "amd": { "name": "AMD", "label": "Treiber bei AMD holen", "url": "https://www.amd.com/de/support/download/drivers.html" },
+    "intel": { "name": "Intel", "label": "Treiber bei Intel holen", "url": "https://www.intel.de/content/www/de/de/support/detect.html" }
+  },
+  "ddu": {
+    "name": "Display Driver Uninstaller (DDU)",
+    "url": "https://www.wagnardsoft.com/display-driver-uninstaller-ddu-",
+    "license": "Freeware von Wagnardsoft",
+    "note": "Nur nötig, wenn ein normales Treiber-Update nicht hilft (Bluescreens 0x116/0x117, Grafikfehler, Wechsel von NVIDIA zu AMD oder umgekehrt). VELOX lädt DDU nicht herunter – nur von der offiziellen Seite holen.",
+    "steps": [
+      "Neuen Grafiktreiber vorher von der offiziellen Seite des Herstellers herunterladen und speichern.",
+      "DDU von der offiziellen Wagnardsoft-Seite herunterladen und entpacken.",
+      "Internet trennen (WLAN aus oder Kabel ziehen), damit Windows nicht dazwischen selbst einen Treiber installiert.",
+      "Windows im abgesicherten Modus starten: Einstellungen → System → Wiederherstellung → „Erweiterter Start“ → Problembehandlung → Starteinstellungen → 4.",
+      "DDU starten, Gerätetyp „GPU“ und deinen Hersteller wählen, dann „Bereinigen und neu starten“.",
+      "Nach dem Neustart den gespeicherten Treiber installieren und das Internet wieder verbinden."
+    ]
+  },
+  "ageDays": { "gpuHint": 180, "gpuWarn": 365, "chipset": 730, "net": 730, "audio": 1095 }
+}

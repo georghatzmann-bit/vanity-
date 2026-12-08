@@ -254,7 +254,9 @@ export default {
           h('div', { class: 'game-top' }, iconSlot(g, iconUrl),
             h('div', { class: 'game-titles' }, h('div', { class: 'game-name', text: g.name, title: g.name }), h('div', { class: 'game-path mono', text: g.path, title: g.path }))),
           h('div', { class: 'boost-list' }, rows),
-          h('div', { class: 'game-foot' }, countEl)));
+          h('div', { class: 'game-foot' }, countEl,
+            // ---- KI-Spiel-Tuner: this game, tuned by the AI (ui/js/pages/tuner.js)
+            button({ label: 'Mit KI tunen', icon: 'sparkles', variant: 'secondary', size: 'sm', cls: 'game-tune', attrs: { 'data-testid': 'game-tune', title: 'Der KI-Spiel-Tuner recherchiert die besten Einstellungen für ' + g.name + ' und misst das Ergebnis' }, onClick: () => ctx.navigate('tuner', { game: { id: g.id, name: g.name, path: g.path, source: g.source } }) }))));
       return card;
     }
 

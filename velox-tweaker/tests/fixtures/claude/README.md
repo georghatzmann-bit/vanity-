@@ -8,3 +8,10 @@ Fake Claude API data for `tests/Run-Tests.ps1` (group `claude`).
 - The surrounding message envelopes (refusal, max_tokens, 401, 429, 400 mentioning
   `fallbacks`, 529) are built in the test itself and served by a local HttpListener mock
   (`VELOX_ANTHROPIC_BASE_URL`).
+- `assistant-ok.json` (Presets & KI) is an answer of "Frag VELOX" (`core/Assistant.ps1`, schema
+  `Get-VxAssistantSchema`): its tweak action holds an unknown, a risky, a one-shot id and two power
+  plans of the same `exclusive` group; a page action points at an unknown target; the preset action
+  uses the legacy id `ultimate`. `Select-VxAssistantActions` keeps `gaming.gamedvr-off`,
+  `gaming.mmcss-games`, `power.ultimate-plan`, the Gaming-Lab page, the legacy preset (mapped) and the
+  check, and adds the KI-Spiel-Tuner card for a question about one game. The fake CLI
+  (`tests/fixtures/claude-cli/claude`) answers with it whenever the system text names "Frag VELOX".

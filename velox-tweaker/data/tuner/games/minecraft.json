@@ -1,0 +1,62 @@
+{
+  "id": "minecraft",
+  "name": "Minecraft Java",
+  "fullName": "Minecraft: Java Edition",
+  "mode": "files",
+  "competitive": false,
+  "antiCheat": "kein Anti-Cheat im Spiel (Server haben eigene Regeln)",
+  "match": { "exe": ["minecraftlauncher.exe", "minecraft.exe"], "names": ["minecraft: java edition", "minecraft java"], "notNames": ["for windows", "bedrock"], "sources": ["minecraft"] },
+  "processes": ["MinecraftLauncher.exe", "Minecraft.exe", "javaw.exe"],
+  "tweaks": ["gaming.gamedvr-off", "games.minecraft-java-priority", "gaming.gamemode-on"],
+  "note": "Minecraft speichert alle Video-Optionen in options.txt (eine Zeile pro Option). Das Spiel läuft als javaw.exe – schließ es ganz, bevor VELOX etwas ändert.",
+  "configs": [
+    {
+      "id": "options",
+      "label": "Optionen (options.txt)",
+      "format": "kv",
+      "paths": ["%APPDATA%\\.minecraft\\options.txt"],
+      "sources": ["mcwiki-dotminecraft", "mcwiki-options"],
+      "readOnly": { "allowed": false, "why": "", "sources": [] },
+      "keys": [
+        { "key": "renderDistance", "label": "Sichtweite (Chunks)", "group": "Grafik", "type": "int", "min": 2, "max": 32, "costHigh": true, "impact": 3, "suspect": 2, "effect": "Der größte Hebel in Minecraft.", "tradeoff": "Niedriger = die Welt endet früher im Nebel.", "sources": ["mcwiki-options"] },
+        { "key": "simulationDistance", "label": "Simulationsdistanz", "group": "Grafik", "type": "int", "min": 5, "max": 32, "costHigh": true, "impact": 2, "suspect": 2, "effect": "Spürbar für den Prozessor (Tiere, Farmen, Redstone).", "tradeoff": "Niedriger = weit weg passiert nichts.", "sources": ["mcwiki-options"] },
+        { "key": "maxFps", "label": "Maximale Bildrate", "group": "Anzeige", "type": "int", "min": 10, "max": 260, "role": "fpscap", "unlimited": "260", "impact": 2, "suspect": 0, "effect": "260 bedeutet unbegrenzt. Eine Grenze an deinen Monitor-Hz spart Strom und Wärme.", "tradeoff": "Unbegrenzt = mehr Wärme.", "sources": ["mcwiki-options"] },
+        { "key": "enableVsync", "label": "V-Sync", "group": "Anzeige", "type": "bool", "boolStyle": "true/false", "costOn": true, "role": "vsync", "impact": 1, "suspect": 0, "effect": "Aus = weniger Eingabeverzögerung.", "tradeoff": "Aus = mögliches Bildreißen.", "sources": ["mcwiki-options"] },
+        { "key": "graphicsMode", "label": "Grafikmodus", "group": "Grafik", "type": "enum", "values": [{ "v": "0", "label": "Schnell" }, { "v": "1", "label": "Schön" }, { "v": "2", "label": "Fabelhaft" }], "impact": 2, "suspect": 1, "effect": "Spürbar; „Fabelhaft“ kostet am meisten.", "tradeoff": "Schnell = keine durchsichtigen Blätter, einfacheres Wetter.", "sources": ["mcwiki-options"] },
+        { "key": "graphicsPreset", "label": "Grafik-Voreinstellung", "group": "Grafik", "type": "enum", "values": [{ "v": "fast", "label": "Schnell" }, { "v": "fancy", "label": "Schön" }, { "v": "fabulous", "label": "Fabelhaft" }], "impact": 2, "suspect": 1, "effect": "Spürbar (ab Version 1.21.11 statt „Grafikmodus“).", "tradeoff": "Schnell = einfachere Optik.", "sources": ["mcwiki-options"] },
+        { "key": "particles", "label": "Partikel", "group": "Grafik", "type": "enum", "values": [{ "v": "2", "label": "Minimal" }, { "v": "1", "label": "Weniger" }, { "v": "0", "label": "Alle" }], "impact": 1, "suspect": 1, "effect": "Gering, bei Explosionen und Farmen spürbar.", "tradeoff": "Weniger = weniger Effekte.", "sources": ["mcwiki-options"] },
+        { "key": "entityShadows", "label": "Objektschatten", "group": "Grafik", "type": "bool", "boolStyle": "true/false", "costOn": true, "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = keine Schatten unter Tieren und Spielern.", "sources": ["mcwiki-options"] },
+        { "key": "biomeBlendRadius", "label": "Biom-Übergang", "group": "Grafik", "type": "int", "min": 0, "max": 7, "costHigh": true, "impact": 1, "suspect": 1, "effect": "Gering bis spürbar beim Laden neuer Chunks.", "tradeoff": "Niedriger = härtere Farbkanten zwischen Biomen.", "sources": ["mcwiki-options"] },
+        { "key": "ao", "label": "Weiche Beleuchtung", "group": "Grafik", "type": "bool", "boolStyle": "true/false", "costOn": true, "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = flacheres Licht.", "sources": ["mcwiki-options"] },
+        { "key": "renderClouds", "label": "Wolken", "group": "Grafik", "type": "enum", "values": [{ "v": "false", "label": "Aus" }, { "v": "fast", "label": "Schnell" }, { "v": "true", "label": "Schön" }], "impact": 1, "suspect": 0, "effect": "Gering.", "tradeoff": "Aus = kein Himmel mit Wolken.", "sources": ["mcwiki-options"] },
+        { "key": "entityDistanceScaling", "label": "Objekt-Sichtweite", "group": "Grafik", "type": "number", "min": 0.5, "max": 5, "decimals": 1, "costHigh": true, "impact": 1, "suspect": 1, "effect": "Gering bis spürbar in Farmen.", "tradeoff": "Niedriger = Tiere und Spieler erscheinen später.", "sources": ["mcwiki-options"] }
+      ]
+    }
+  ],
+  "presets": {
+    "fps": {
+      "low": { "renderDistance": "6", "simulationDistance": "5", "maxFps": "$unlimited", "enableVsync": "false", "graphicsMode": "0", "graphicsPreset": "fast", "particles": "2", "entityShadows": "false", "biomeBlendRadius": "0", "ao": "false", "renderClouds": "false", "entityDistanceScaling": "0.5" },
+      "mid": { "renderDistance": "10", "simulationDistance": "8", "maxFps": "$unlimited", "enableVsync": "false", "graphicsMode": "0", "graphicsPreset": "fast", "particles": "1", "entityShadows": "false", "biomeBlendRadius": "1", "renderClouds": "fast", "entityDistanceScaling": "0.8" },
+      "high": { "renderDistance": "16", "simulationDistance": "10", "maxFps": "$unlimited", "enableVsync": "false", "graphicsMode": "1", "graphicsPreset": "fancy", "particles": "1", "biomeBlendRadius": "2", "renderClouds": "fast" }
+    },
+    "balanced": {
+      "low": { "renderDistance": "8", "simulationDistance": "6", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "0", "graphicsPreset": "fast", "particles": "1", "biomeBlendRadius": "1", "renderClouds": "fast" },
+      "mid": { "renderDistance": "12", "simulationDistance": "10", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "1", "graphicsPreset": "fancy", "particles": "0", "biomeBlendRadius": "2", "renderClouds": "true" },
+      "high": { "renderDistance": "16", "simulationDistance": "12", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "1", "graphicsPreset": "fancy", "particles": "0", "biomeBlendRadius": "3", "renderClouds": "true" }
+    },
+    "quality": {
+      "low": { "renderDistance": "10", "simulationDistance": "8", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "1", "graphicsPreset": "fancy", "particles": "1", "renderClouds": "fast" },
+      "mid": { "renderDistance": "16", "simulationDistance": "12", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "1", "graphicsPreset": "fancy", "particles": "0", "biomeBlendRadius": "3", "renderClouds": "true" },
+      "high": { "renderDistance": "24", "simulationDistance": "12", "maxFps": "$target", "enableVsync": "false", "graphicsMode": "2", "graphicsPreset": "fabulous", "particles": "0", "biomeBlendRadius": "5", "renderClouds": "true", "entityShadows": "true", "ao": "true" }
+    }
+  },
+  "checklist": [
+    { "id": "mc-ram", "text": "Im Launcher unter Installationen → Mehr Optionen nicht mehr als die Hälfte deines Arbeitsspeichers für Java einstellen (meist 4–6 GB) – mehr hilft nicht.", "goals": ["fps", "balanced", "quality"] },
+    { "id": "mc-mods", "text": "Für deutlich mehr FPS gibt es Optimierungs-Mods (z. B. Sodium) – die installierst du selbst, VELOX lädt nichts herunter.", "goals": ["fps", "balanced", "quality"] }
+  ],
+  "launchOptions": [],
+  "sources": [
+    { "id": "mcwiki-options", "title": "Minecraft Wiki: options.txt (Java Edition)", "url": "https://minecraft.wiki/w/Options.txt_(Java_Edition)", "kind": "community", "about": "Alle Schlüssel mit erlaubten Werten und Standardwerten" },
+    { "id": "mcwiki-dotminecraft", "title": "Minecraft Wiki: .minecraft-Ordner", "url": "https://minecraft.wiki/w/.minecraft", "kind": "community", "about": "Speicherort %AppData%\\.minecraft unter Windows" }
+  ]
+}

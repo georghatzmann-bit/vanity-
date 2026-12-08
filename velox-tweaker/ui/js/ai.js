@@ -2,6 +2,8 @@
 // the Übersicht. The backend reports which provider is ready through the "ai-status" job; the
 // result is kept in ctx.cache.aiStatus (rows merged by id) and announced with the "ai-status" event.
 
+import { toast } from './ui.js';
+
 export const PROVIDERS = [
   { id: 'claude-code', name: 'Claude Code', icon: 'sparkles', recommended: true,
     desc: 'Nutzt dein Claude-Abo (Pro oder Max) über Claude Code auf deinem PC. Kein API-Key, keine Extrakosten.' },
@@ -80,7 +82,7 @@ export function defaultProvider(ctx) {
  * Runs the ai-status job. test = 'claude-code' | 'claude-api' | 'groq' runs that provider's free
  * connection test. Background runs never block a job the user starts. Resolves with the result or null.
  */
-export async function loadAiStatus(ctx, { test = '', force = false } = {}) {
+export async function loadAiStatus(ctx, { test = '', force = false, background = false } = {}) {
   const c = ctx.cache;
   if (!test && !force && c.aiStatus && c.aiStatus.at && Date.now() - c.aiStatus.at < 5 * 60 * 1000) return c.aiStatus;
   if (!test && c.aiStatusLoading) return c.aiStatusLoading;
@@ -92,7 +94,7 @@ export async function loadAiStatus(ctx, { test = '', force = false } = {}) {
   try {
     // another job (the first scan, an apply …) runs: check right after it instead of giving up
     for (let i = 0; i < 300 && ctx.busy && !ctx.busy.background; i++) await new Promise(r => setTimeout(r, 400));
-    const job = await ctx.runJob('ai-status', test ? { test } : {}, { overlay: false, quiet: true, background: !test, quietBusy: !test });
+    const job = await ctx.runJob('ai-status', test ? { test } : {}, { overlay: false, quiet: true, background: !test || background, quietBusy: !test || background });
     res = job && job.status === 'done' ? job.result : null;
     if (res) {
       const rows = Object.assign({}, (c.aiStatus && c.aiStatus.rows) || {});
@@ -136,4 +138,62 @@ export function engineLabel(r) {
 export function engineShort(r) {
   const id = resultProvider(r);
   return id === 'offline' ? 'Smart-Analyse' : (PROVIDER_BY_ID.get(id) || { name: 'KI' }).name;
+}
+
+// ------------------------------------------------------------------ Presets & KI: Claude Code one-click setup
+// "Claude Code für mich installieren" (job cc-install: the official installer as the desktop user,
+// live output, cancel) and "Jetzt anmelden" (job cc-login: a visible PowerShell window runs
+// "claude auth login"; then "claude auth status" is polled until the login is there).
+
+/** Installs Claude Code. Resolves true when it is installed afterwards. */
+export async function installClaudeCode(ctx) {
+  const job = await ctx.runJob('cc-install', {}, { title: 'Claude Code wird installiert', subtitle: 'Offizielles Installationsprogramm von Anthropic – ohne Adminrechte, nur für dein Windows-Konto.', keepOpen: true, quiet: true });
+  if (!job || job.status !== 'done' || !job.result) return false;
+  const st = job.result.status;
+  if (st) {
+    const rows = Object.assign({}, (ctx.cache.aiStatus && ctx.cache.aiStatus.rows) || {}, { 'claude-code': st });
+    ctx.cache.aiStatus = { at: Date.now(), rows };
+    ctx.emit('ai-status');
+  }
+  toast({ type: 'ok', title: job.result.alreadyInstalled ? 'Claude Code ist schon da' : 'Claude Code ist installiert', text: st && st.ready ? 'Du kannst es sofort nutzen.' : 'Jetzt noch anmelden – dafür gibt es den Knopf „Jetzt anmelden“.' });
+  return !!(st && st.installed);
+}
+
+/** Opens the login window and polls "claude auth status" (every 4 s, at most 5 min). */
+export async function loginClaudeCode(ctx) {
+  const c = ctx.cache;
+  const job = await ctx.runJob('cc-login', {}, { overlay: false, quiet: true });
+  if (!job || job.status !== 'done' || !job.result) return false;
+  c.ccLogin = { active: true, startedAt: Date.now(), steps: job.result.steps || [], opened: !!job.result.opened, simulated: !!job.result.simulated };
+  ctx.emit('ai-status');
+  pollLogin(ctx);
+  return true;
+}
+
+/** One manual check ("Fertig, prüfen"). Resolves true when logged in. */
+export async function checkClaudeLogin(ctx) {
+  await loadAiStatus(ctx, { test: 'claude-code' });
+  const ok = providerStatus(ctx, 'claude-code').ready;
+  if (ok && ctx.cache.ccLogin) { ctx.cache.ccLogin = null; ctx.emit('ai-status'); }
+  return ok;
+}
+
+export function stopLoginPoll(ctx) { if (ctx.cache.ccLogin) { ctx.cache.ccLogin = null; ctx.emit('ai-status'); } }
+
+async function pollLogin(ctx) {
+  const c = ctx.cache;
+  const me = c.ccLogin;
+  while (c.ccLogin === me && me && me.active && Date.now() - me.startedAt < 5 * 60 * 1000) {
+    await new Promise(r => setTimeout(r, 4000));
+    if (c.ccLogin !== me) return;
+    if (ctx.busy && !ctx.busy.background) continue;
+    await loadAiStatus(ctx, { test: 'claude-code', background: true });
+    if (providerStatus(ctx, 'claude-code').ready) {
+      c.ccLogin = null;
+      ctx.emit('ai-status');
+      toast({ type: 'ok', title: 'Claude Code ist angemeldet', text: 'Du kannst es jetzt im KI-Optimierer und bei „Frag VELOX“ nutzen.' });
+      return;
+    }
+  }
+  if (c.ccLogin === me) { me.active = false; me.timedOut = true; ctx.emit('ai-status'); }
 }
