@@ -4,7 +4,7 @@
 //
 //   node tests/ui/mock-server.mjs [--port 0] [--token <hex>] [--profile desktop|laptop]
 //        [--speed <ms per job step>] [--latency <ms per API call>] [--bulk <n extra tweaks>]
-//        [--fresh-scan] [--no-admin] [--exit-on-shutdown] [--quiet]
+//        [--fresh-scan] [--fresh-setup] [--no-admin] [--exit-on-shutdown] [--quiet]
 //
 // Prints exactly one line "VELOX_READY http://127.0.0.1:<port>/?t=<token>" when listening.
 // Catalog: data/ first, then tests/fixtures/, then the built-in sample (tests/ui/sample-data.mjs),
@@ -30,6 +30,8 @@ import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
 import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
 // ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
 import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
+// ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen (tests/ui/mock-wave2.mjs)
+import { createWave2 } from './mock-wave2.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -56,7 +58,10 @@ const opt = {
   quiet: !!arg('quiet', false),
   dataRoot: String(arg('data-root', appRoot)),
   sample: !!arg('sample', false),
-  claudeCode: String(arg('claude-code', 'missing'))
+  claudeCode: String(arg('claude-code', 'missing')),
+  // ---- VELOX 2.1: the Einrichtungs-Assistent is open on a new install (real backend); the mock starts "done" so the old
+  // tests and servers need no setup step - the wizard tests post { setup: { done: false } } or pass --fresh-setup
+  freshSetup: !!arg('fresh-setup', false)
 };
 // the one version number, like Velox.ps1 ($ctx.Version from VERSION)
 const APP_VERSION = (() => { try { const v = fs.readFileSync(path.join(appRoot, 'VERSION'), 'utf8').trim(); return /^\d+\.\d+\.\d+$/.test(v) ? v : '1.0.0'; } catch { return '1.0.0'; } })();
@@ -208,6 +213,7 @@ function buildWorld() {
   return {
     categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
     settings: { accent: 'violet', motion: 'full', theme: 'signal', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
+      setup: { done: !opt.freshSetup, skipped: false, at: opt.freshSetup ? '' : iso(new Date()), goal: '', version: APP_VERSION },
       ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
     state: { statuses, profile: opt.freshScan ? profile : null, lastScan: opt.freshScan ? iso(new Date()) : null, needs: { explorer: false, reboot: false, logoff: false } },
@@ -274,7 +280,7 @@ function journalFor(t, mode) {
 
 // ---------------------------------------------------------------- jobs
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot']);
+const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'profile-apply']);
 
 function newJob(type, params) {
   const job = { id: crypto.randomBytes(6).toString('hex'), type, status: 'running', progress: 0, step: 'Wird vorbereitet …', log: [], result: null, error: null, _cancel: false, _params: params,
@@ -307,6 +313,7 @@ function newJob(type, params) {
     try {
       const fn = JOBS[type];
       job.result = await fn(params || {}, ctx, job);
+      try { wave2.after(type); } catch (e) { log('score', e.message); }   // ---- PC-Score: a point after jobs that change the picture
       job.durationMs = Date.now() - job._start;
       if (job.result && typeof job.result === 'object' && !Array.isArray(job.result)) job.result.durationMs = job.durationMs;
       job.progress = 1;
@@ -823,6 +830,9 @@ Object.assign(JOBS, labJobs);
 Object.assign(JOBS, doctorJobs);
 // ---- KI-Spiel-Tuner jobs
 Object.assign(JOBS, tunerJobs);
+// ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
+const wave2 = createWave2({ W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode) });
+Object.assign(JOBS, wave2.jobs);
 
 let BIOS_SAMPLE = null;
 function biosSample() {
@@ -1029,6 +1039,13 @@ async function handle(req, res) {
     if (typeof body.startSound === 'boolean') s.startSound = body.startSound;
     if (['long', 'short', 'off'].includes(body.introMode)) s.introMode = body.introMode;   // like core/Common.ps1
     if (typeof body.introSeen === 'string' && (body.introSeen === '' || /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(body.introSeen))) s.introSeen = body.introSeen;
+    // ---- Einrichtungs-Assistent (like core/Common.ps1 Merge-VxSetupSettings): at / version are stamped here, never taken from the request
+    if (body.setup && typeof body.setup === 'object' && !Array.isArray(body.setup)) {
+      const su = s.setup; const bs = body.setup;
+      if (typeof bs.goal === 'string' && (bs.goal === '' || ['gaming', 'esport', 'laptop', 'streamer', 'safe'].includes(bs.goal))) su.goal = bs.goal;
+      if (typeof bs.skipped === 'boolean') su.skipped = bs.skipped;
+      if (typeof bs.done === 'boolean') { if (bs.done && !su.done) { su.at = iso(new Date()); su.version = APP_VERSION; } su.done = bs.done; }
+    }
     W.stats.settingsPosts.push(Object.keys(body).sort().join(','));
     if (['first', 'presets', 'off'].includes(body.restorePoints)) s.restorePoints = body.restorePoints;
     else if (typeof body.autoRestorePoint === 'boolean') s.restorePoints = body.autoRestorePoint ? (s.restorePoints === 'off' ? 'first' : s.restorePoints) : 'off';
@@ -1107,13 +1124,15 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); wave2.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (p.startsWith('/api/lab/') && labRoute(req, p, url, body, send, res)) return;
   // ---- PC-Doktor routes
   if (p.startsWith('/api/doctor/') && doctorRoute(req, p, url, body, send, res)) return;
   // ---- KI-Spiel-Tuner routes
   if (p.startsWith('/api/tuner/') && tunerRoute(req, p, url, body, send, res)) return;
+  // ---- VELOX 2.1 routes: /api/setup/info, /api/score, /api/timeline, /api/profile/current
+  if ((p.startsWith('/api/setup/') || p === '/api/score' || p === '/api/timeline' || p.startsWith('/api/profile/')) && wave2.route(req, p, url, body, send, res)) return;
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
   if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture) });
   if (m('POST', /^\/__mock\/ai$/)) {

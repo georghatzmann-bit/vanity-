@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
+import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -2640,6 +2641,9 @@ test('backend gone: calm "VELOX wurde beendet" screen', async (t) => {
   t.expectNetworkErrors = true;
 }, { last: true });
 
+// ---- VELOX 2.1 (tests/ui/wave2-tests.mjs)
+registerWave2({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+
 // ------------------------------------------------------------------ runner
 async function main() {
   console.log('VELOX UI tests (' + MODE + ')');
@@ -2668,6 +2672,8 @@ async function main() {
       // the long intro (~3 s, the default) only where a test asks for it: every other test opens the
       // app with the short one, like 1.2 did after the first start
       if (!tc.opts.longIntro) await api(server, 'POST', '/api/settings', { introMode: 'short' });
+      // ---- VELOX 2.1: the Einrichtungs-Assistent opens on a fresh install - only the tests about it want that
+      if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
       await tc.fn(t);
       if (!t.expectNetworkErrors && problems.length) throw new AssertError('console/network problems:\n      ' + problems.slice(0, 8).join('\n      '));
       pass++;

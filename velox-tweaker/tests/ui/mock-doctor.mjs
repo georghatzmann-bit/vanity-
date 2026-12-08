@@ -60,3 +60,5 @@ export function doctorRoute(req, p, url, body, send, res) {
   return false;
 }
 export function doctorFixture(name) { if (sample()[name]) D.fixture = name; return D.fixture; }
+/** The last report of this mock (wave 2: the PC-Score reads the grades). */
+export function doctorLastReport() { return D.last ? clone(D.last) : null; }
