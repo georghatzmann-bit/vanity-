@@ -1,6 +1,7 @@
 // Every surface embeds brand/ unchanged. This checks that each copy is byte-identical.
 //   node brand/tools/check-copies.mjs            -> exit 1 on any difference
-// A "copy" is any folder named brand (or velox-brand) elsewhere in velox-tweaker/ that holds
+// A "copy" is any folder named brand (or velox-brand) elsewhere in velox-tweaker/ (the website's frozen 2.x
+// kit lives in website/brand-v2, so it is not one) that holds
 // one of the runtime files below. Missing files in a copy are fine (a surface may need only
 // some); a file that exists must match the canonical one byte for byte.
 import fs from 'node:fs';
@@ -9,8 +10,11 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const brand = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(brand, '..');
-const RUNTIME = ['intro.js', 'light-worker.js', 'sound.js', 'glyphs.js', 'ticks.js', 'intro.css', 'kit.css', 'tokens.css', 'tokens-app.css', 'mark.svg', 'mark-16.svg', 'app-icon.svg',
-  'wordmark.svg', 'wordmark-light.svg', 'wordmark-small.svg', 'wordmark-small-light.svg', 'lockup.svg'];
+const RUNTIME = ['intro.js', 'sound.js', 'ticks.js', 'intro.css', 'kit.css', 'tokens.css', 'tokens-app.css', 'themes.css', 'fonts.css',
+  'font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt',
+  'mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
+// files of the 2.x kit: a copy must not carry them any more (a stale file would be dead weight, or worse, the old look)
+const STALE = ['glyphs.js', 'light-worker.js', 'lockup.svg', 'mark-16.svg', 'wordmark-small.svg', 'wordmark-small-light.svg'];
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const canon = Object.fromEntries(RUNTIME.map((f) => [f, hash(path.join(brand, f))]));
 const copies = [];
@@ -30,5 +34,6 @@ for (const c of copies) for (const f of RUNTIME) {
   checked++;
   if (hash(p) !== canon[f]) { bad++; console.log('DIFFERENT  ' + path.relative(root, p)); }
 }
+for (const c of copies) for (const f of STALE) if (fs.existsSync(path.join(c, f))) { bad++; console.log('STALE      ' + path.relative(root, path.join(c, f))); }
 console.log(`${copies.length} copies, ${checked} files checked, ${bad} different`);
 process.exit(bad ? 1 : 0);

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "zitrus",
+  "name": "Zitrus",
+  "desc": "Zitrusgelb auf Tinte – die Standardfarbe"
+ },
+ {
+  "id": "tag",
+  "name": "Tag",
+  "desc": "Hell: Knochen, Tinte und Zitrus"
+ },
+ {
+  "id": "lagune",
+  "name": "Lagune",
+  "desc": "Tiefes Petrol mit Türkis"
+ },
+ {
+  "id": "koralle",
+  "name": "Koralle",
+  "desc": "Warmes Dunkelbraun mit Koralle"
+ },
+ {
+  "id": "bernstein",
+  "name": "Bernstein",
+  "desc": "Dunkles Oliv mit Bernstein"
+ },
+ {
+  "id": "eis",
+  "name": "Eis",
+  "desc": "Kühles Schiefer mit Eisblau"
+ },
+ {
+  "id": "flieder",
+  "name": "Flieder",
+  "desc": "Violettgrau mit Flieder"
+ },
+ {
+  "id": "graphit",
+  "name": "Graphit",
+  "desc": "Neutrales Graphit, ohne Farbe"
+ }
+]

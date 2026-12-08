@@ -8,13 +8,16 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const brand = path.join(root, 'brand');
-const CORE = ['intro.js', 'light-worker.js', 'sound.js', 'glyphs.js', 'intro.css', 'tokens.css'];
-const SVG = ['mark.svg', 'mark-16.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-small.svg', 'wordmark-small-light.svg', 'lockup.svg'];
+const FONTS = ['font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt'];   // self-hosted, SIL OFL 1.1: the licence texts travel with the fonts
+const CORE = ['intro.js', 'sound.js', 'intro.css', 'tokens.css', 'themes.css', 'fonts.css', ...FONTS];
+const SVG = ['mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
 const SURFACES = {
-  'ui/brand': [...CORE, 'tokens-app.css', 'themes.css', ...SVG],   // web UI: in-app splash, sidebar, favicon, colour themes (2.0)
+  'ui/brand': [...CORE, 'tokens-app.css', ...SVG],            // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen
   'native/host/start/brand': [...CORE],                       // VELOX.exe start screen
   'native/setup-ui/brand': [...CORE, 'ticks.js', 'kit.css'],  // VeloxSetup.exe intro + screens
 };
+// files that an older kit shipped and a surface must no longer carry (removed on sync, reported by --check)
+const STALE = ['glyphs.js', 'light-worker.js', 'lockup.svg', 'mark-16.svg', 'wordmark-small.svg', 'wordmark-small-light.svg'];
 
 const check = process.argv.includes('--check');
 let bad = 0, written = 0;
@@ -29,6 +32,12 @@ for (const [dir, files] of Object.entries(SURFACES)) {
     if (check) { bad++; console.log((fs.existsSync(p) ? 'DIFFERENT  ' : 'MISSING    ') + path.join(dir, f)); continue; }
     fs.writeFileSync(p, src);
     written++;
+  }
+  for (const f of STALE) {
+    const p = path.join(dst, f);
+    if (!fs.existsSync(p)) continue;
+    if (check) { bad++; console.log('STALE      ' + path.join(dir, f)); continue; }
+    fs.rmSync(p); written++;
   }
 }
 if (check) {
