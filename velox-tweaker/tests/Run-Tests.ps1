@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -3719,6 +3719,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== tuner (KI-Spiel-Tuner, tests/Tuner.Tests.ps1)
 . (Join-Path $TestRoot 'Tuner.Tests.ps1')
+
+# ==================================================================== wave2 (Einrichtung, PC-Score, Zeitleiste, Profil teilen, tests/Wave2.Tests.ps1)
+. (Join-Path $TestRoot 'Wave2.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }

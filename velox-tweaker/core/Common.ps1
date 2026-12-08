@@ -633,6 +633,35 @@ function Merge-VxLookSettings($S, $P) {
 }
 # ---- end Themes & Motion
 
+# ---- Einrichtungs-Assistent (VELOX 2.1, core/Setup.ps1) -----------------------------------------------
+# settings.setup = { done, skipped, at, goal, version }: the first-start wizard finished (or was skipped),
+# when, the usage goal that was picked ('' | gaming | esport | laptop | streamer | safe) and the VELOX
+# version it ran in. An older settings.json without the key belongs to an existing install: done = true.
+function Get-VxSetupGoalIds { return @('gaming', 'esport', 'laptop', 'streamer', 'safe') }
+function Get-VxSetupDefault { return @{ done = $false; skipped = $false; at = ''; goal = ''; version = '' } }
+function Merge-VxSetupSettings($S, $P) {
+    if (-not $P.ContainsKey('setup') -or -not ($P.setup -is [hashtable])) { return }
+    $in = $P.setup
+    if (-not ($S.setup -is [hashtable])) { $S.setup = Get-VxSetupDefault }
+    if ($in.ContainsKey('goal') -and $in.goal -is [string] -and ($in.goal -eq '' -or (Get-VxSetupGoalIds) -ccontains $in.goal)) { $S.setup.goal = [string]$in.goal }
+    if ($in.ContainsKey('skipped') -and $in.skipped -is [bool]) { $S.setup.skipped = $in.skipped }
+    if ($in.ContainsKey('done') -and $in.done -is [bool]) {
+        # the time and version are stamped here, never taken from the request
+        if ($in.done -and -not $S.setup.done) {
+            $S.setup.at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
+            $v = ''
+            try { $v = [string]$global:VxCtx.Version } catch { $v = '' }
+            $S.setup.version = $v
+        }
+        $S.setup.done = $in.done
+    }
+}
+function Get-VxSetupDto($S) {
+    $x = $S.setup
+    if (-not ($x -is [hashtable])) { $x = Get-VxSetupDefault }
+    return [ordered]@{ done = [bool]$x.done; skipped = [bool]$x.skipped; at = [string]$x.at; goal = [string]$x.goal; version = [string]$x.version }
+}
+
 function Get-VxDefaultSettings {
     return @{
         accent = 'violet'
@@ -654,6 +683,7 @@ function Get-VxDefaultSettings {
         # KI-Optimierer (core/Claude.ps1): provider '' = automatic (first ready one)
         ai = @{ provider = ''; claudeCode = @{ model = 'sonnet' }; groq = @{ model = '' } }
         games = @()
+        setup = (Get-VxSetupDefault)
     }
 }
 
@@ -710,6 +740,8 @@ function Import-VxSettings {
                     if ($loaded.ContainsKey($k)) { $s[$k] = $loaded[$k] }
                 }
                 Merge-VxLookSettings $s $loaded   # ---- Themes & Motion: theme, themeColor, motion, bgAnim
+                # ---- Einrichtungs-Assistent: a settings.json without the key is an existing install (no forced wizard)
+                if ($loaded.ContainsKey('setup')) { Merge-VxSetupSettings $s $loaded } else { $s.setup.done = $true }
                 # older versions stored the bool autoRestorePoint: on -> 'first', off -> 'off'
                 if ($loaded.ContainsKey('restorePoints') -and (Get-VxRestorePointModes) -contains [string]$loaded.restorePoints) { $s.restorePoints = [string]$loaded.restorePoints }
                 elseif ($loaded.ContainsKey('autoRestorePoint') -and $loaded.autoRestorePoint -is [bool]) {
@@ -745,6 +777,7 @@ function Save-VxSettings {
         claude = [ordered]@{ model = [string]$s.claude.model }
         ai = [ordered]@{ provider = [string]$s.ai.provider; claudeCode = [ordered]@{ model = [string]$s.ai.claudeCode.model }; groq = [ordered]@{ model = [string]$s.ai.groq.model } }
         games = @($s.games)
+        setup = (Get-VxSetupDto $s)
     }
     Write-VxJsonFile -Path (Get-VxDataPath 'settings.json') -InputObject $out
 }
@@ -773,6 +806,7 @@ function Get-VxSettingsDto {
             groq = [ordered]@{ hasKey = (Test-VxGroqKey); model = [string]$s.ai.groq.model }
         }
         games = @($s.games)
+        setup = (Get-VxSetupDto $s)
     }
 }
 
@@ -784,6 +818,7 @@ function Update-VxSettings($Partial) {
     if (-not ($p -is [hashtable])) { return }
     if ($p.ContainsKey('accent') -and @('violet', 'blue', 'cyan', 'green', 'pink', 'orange') -contains [string]$p.accent) { $s.accent = [string]$p.accent }
     Merge-VxLookSettings $s $p   # ---- Themes & Motion: theme, themeColor, motion (auto|max|normal|reduced|off, 1.x 'full' = auto), bgAnim
+    Merge-VxSetupSettings $s $p   # ---- Einrichtungs-Assistent: setup.done / skipped / goal
     if ($p.ContainsKey('confirmRisky') -and $p.confirmRisky -is [bool]) { $s.confirmRisky = $p.confirmRisky }
     if ($p.ContainsKey('startSound') -and $p.startSound -is [bool]) { $s.startSound = $p.startSound }
     if ($p.ContainsKey('introMode') -and $p.introMode -is [string] -and (Get-VxIntroModes) -ccontains $p.introMode) { $s.introMode = [string]$p.introMode }

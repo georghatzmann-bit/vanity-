@@ -538,6 +538,11 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/doctor/')) { if (Invoke-VxDoctorApi $Context $Method $Path) { return } }
     # ---- KI-Spiel-Tuner: GET /api/tuner/state|session/<id>, POST /api/tuner/profile (core/Tuner.ps1 Invoke-VxTunerApi)
     if ($Path.StartsWith('/api/tuner/')) { Invoke-VxTunerApi $Context $Method $Path; return }
+    # ---- Einrichtung, PC-Score, Zeitleiste, Profil teilen: GET /api/setup/info, /api/score, /api/timeline, /api/profile/current
+    if ($Path.StartsWith('/api/setup/')) { if (Invoke-VxSetupApi $Context $Method $Path) { return } }
+    if ($Path -eq '/api/score') { if (Invoke-VxScoreApi $Context $Method $Path) { return } }
+    if ($Path -eq '/api/timeline') { if (Invoke-VxTimelineApi $Context $Method $Path) { return } }
+    if ($Path.StartsWith('/api/profile/')) { if (Invoke-VxProfileApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

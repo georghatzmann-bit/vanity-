@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "goals": [
+    { "id": "gaming", "name": "Gaming", "tagline": "Mehr FPS, ruhige Frametimes", "desc": "Das Gaming-Max-Paket: weniger Hintergrundlast, bessere Energie- und Grafik-Einstellungen. Windows-Schutz bleibt an.", "icon": "gamepad", "preset": "gaming", "fivemAddon": true },
+    { "id": "esport", "name": "Esport", "tagline": "Jede Millisekunde zählt", "desc": "Alles aus Gaming Max plus Eingabe- und Latenz-Feinschliff für kompetitive Shooter. Etwas mehr Stromverbrauch.", "icon": "bolt", "preset": "competitive", "fivemAddon": false },
+    { "id": "laptop", "name": "Laptop", "tagline": "Flüssig und lange Akkulaufzeit", "desc": "Das Laptop-Paket: schlanker Autostart und Energie-Einstellungen, die den Akku schonen.", "icon": "battery", "preset": "laptop", "fivemAddon": false },
+    { "id": "streamer", "name": "Streamer", "tagline": "Aufnahme und Overlays bleiben an", "desc": "Gaming Max mit dem Streamer-Modul: Clips, Game Bar und Overlays werden nicht abgeschaltet.", "icon": "video", "preset": "gaming+streaming", "fivemAddon": false },
+    { "id": "safe", "name": "Sicher", "tagline": "Ohne Risiko, ohne Nachdenken", "desc": "Nur das Sicherer-Boost-Paket: kleine, gut erprobte Änderungen. Der ruhigste Einstieg.", "icon": "shieldCheck", "preset": "safe", "fivemAddon": false }
+  ]
+}

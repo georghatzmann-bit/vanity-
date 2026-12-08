@@ -39,6 +39,7 @@ velox-tweaker/
     Clean.ps1             Reinigung: clean-scan / run-action, allow-list, junction-safe walk, long-running tools
                           (DISM, SFC, CHKDSK, Datenträgerbereinigung) with live percent, timeout, cancel, skip (§3a)
     Bios.ps1              BIOS-Optimierer: read-only firmware/hardware facts, checklist from data/bios, "Neustart ins BIOS" (§7a)
+    Setup.ps1 / Score.ps1 / Timeline.ps1 / Profile.ps1   VELOX 2.1: Einrichtungs-Assistent goals, PC-Score 2.0, Änderungs-Zeitleiste, Profil teilen (§7d)
     Jobs.ps1              background job runner: one reused worker runspace, one job at a time
     Server.ps1            HttpListener, routing, auth, static files
   data/
@@ -506,6 +507,8 @@ settings = { accent:"violet"|…,       // legacy (≤ 1.1): still stored and ac
              ai:{ provider:""|"claude-code"|"claude-api"|"groq"|"offline",   // "" = first ready one
                   claudeCode:{ model:"sonnet"|"opus"|"haiku" },              // default sonnet
                   groq:{ hasKey:false, model:"" } },                         // "" = automatic
+             setup:{ done, skipped, at, goal, version },   // Einrichtungs-Assistent (§7d): written by POST /api/settings { setup:{ done?, skipped?, goal? } };
+                                    // at / version are stamped by the backend; a settings.json without the key is an existing install (done = true)
              games:[...boosted games] }
              // settings.json of older versions stored the bool autoRestorePoint: true -> "first",
              // false -> "off" (migrated on load). POST /api/settings still accepts autoRestorePoint:
@@ -559,6 +562,10 @@ mixed; `custom` a value is neither (set by another tool); `na` not applicable/no
 | `reboot` | `{}` | `{ ok }` (`shutdown /r /t 10`; simulate: logged only) |
 | `bios-scan` | `{}` | `biosReport` (§7a) - read-only; also refreshes `state.profile.board` / `ram.profile` |
 | `bios-reboot` | `{ suspendBitLocker }` | `{ ok, simulated, bitlockerPaused }` - `shutdown /r /fw /t 10` (§7a); simulate: logged only |
+| `score-check` | `{}` | `{ point, history }` - PC-Score 2.0 (§7d), read-only |
+| `profile-export` | `{ name }` | `{ ok, path, fileName, folder, bytes, asUser, code, summary }` - writes `<name>.veloxprofile` to the Downloads folder (§7d) |
+| `profile-preview` | `{ text }` | `{ ok, error, plan }` - validates a profile file / share code and returns the diff for this PC, read-only (§7d) |
+| `profile-apply` | `{ text, parts?:{ tweaks, theme, tuner } }` | `{ applied, failed, results, theme, tuner:[…], backupIds, backupId, needs, name }` - journalled (label `Profil: <name>`, restore point like a preset) (§7d) |
 
 `goal` ∈ `gaming`, `competitive`, `balanced`, `privacy`, `laptop`, `streaming`, `fivem`.
 
@@ -820,6 +827,36 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
   "innerhalb der Messschwankung"; revert with `nextRound` opens round 2 / 3.
 - **Simulate**: `tests/fixtures/tuner/pc` is the fake PC (copied to `<data>\tuner-sim`), the research is played back
   (`Invoke-VxTunerResearchSim`, `TestTunerLive` runs the real provider code against the fake CLI), benchmarks come from the Gaming Lab.
+
+### 7d. Einrichtungs-Assistent, PC-Score 2.0, Änderungs-Zeitleiste, Profil teilen (VELOX 2.1; core/Setup.ps1, Score.ps1, Timeline.ps1, Profile.ps1)
+
+- **Einrichtungs-Assistent** (`ui/js/pages/setup.js`, full-screen layer, skippable, re-openable from Einstellungen / the palette): Dein PC (scan
+  profile + `games-detect`) -> Dein Ziel (`GET /api/setup/info` -> `{ goals:[ { id, name, tagline, desc, icon, preset, fivemAddon } ], setup }` from
+  `data/setup/goals.json`: gaming, esport, laptop, streamer, safe; a goal is a preset key) -> Aussehen (`settings-look.js`, live) -> KI (Claude Code
+  one-click install via `claudeCodeSetup`, or offline / later) -> Vorschau (`composePreset` / `presetPlan`: the real diff count, modules switchable,
+  `restorePoints` mode switchable) -> one `apply` job labelled `Einrichtung: <Paket>` (`purpose: preset`, so the restore point policy of §8 applies) ->
+  Fertig (`powerUp`). It opens when `settings.setup.done === false` after the intro and the first scan; skipping stores `done + skipped`, nothing else changes.
+- **PC-Score 2.0** (`GET /api/score` -> `{ history:[point], last, defs, goal }`, job `score-check`, card `ui/js/pages/score.js` on the Übersicht). 0-100 from
+  five real signals, re-weighted over the ones that could be measured: `coverage` 30 (share of the goal's preset that is applied), `doctor` 30 (PC-Doktor
+  grades of crashes / drivers / security / battery / velox), `disks` 15 (grades of disks + space, system drive free %), `startup` 15 (enabled autostart
+  entries), `order` 10 (foreign tweaks of the last Detweak scan). No benchmark, no estimate. Every point stores the facts per component, so
+  `point.changes` can name the cause of a move ("11 empfohlene Tweaks mehr aktiv (22 von 67)"). History in `score-history[-sim].json`, newest 60;
+  `Invoke-VxJobBody` adds a point after `scan apply revert restore detweak run-action startup-set tuner-apply tuner-revert doctor-scan profile-apply`
+  when a signal changed (never fails a job). The chart is a canvas that reads the CSS variables at draw time and redraws on `vx-themechange`.
+- **Änderungs-Zeitleiste** (`GET /api/timeline[?limit]` -> `{ events, types }`, page `timeline` = "Verlauf"): the journals of `<data>\backups` classified by
+  kind + label (tweak-on / tweak-off / preset / plan / profile / setup / cleanup / tuner / gamemode / detweak / restore / game / startup) plus baseline
+  restore point, setup completion, PC-Doktor scan and PC-Score checks. A journal event carries `backupId` + `restorable`; "Rückgängig" runs the normal
+  `restore` job. Filter chips by group, search over title / detail / source / tweak names, expandable entries.
+- **Profil teilen** (`GET /api/profile/current[?name]` -> `{ profile, code, text, summary }`, jobs above, page `share`): `.veloxprofile` =
+  `{ format:"veloxprofile", version:1, app, appVersion, created:"yyyyMMdd", name, setup:{ base, addons[] }, tweaks:{ extraIds[] }, theme:{ theme, themeColor? },
+  tuner:{ games:[ { schemaId, goal, values:{ "<config>|<key>": "<value>" } } ] }, checksum:"sha256:<hex>" }`; checksum = SHA-256 of the canonical JSON
+  (keys sorted ordinally, no spaces, without `checksum`). Share code = `VXP1:` + base64url(deflate(JSON)). The export picks the Grundpaket + Module that
+  match the applied tweaks best (>= 60 % and 5 tweaks) and lists the rest as `extraIds`; no names, paths, hardware or keys. The import (`Read-VxProfile`
+  + `Get-VxProfilePlan`) rejects unknown keys at every level, a wrong version or checksum, and filters the content with the rules of a KI plan:
+  package / module ids must exist, extra ids go through `Select-VxClaudePlan` (known, toggle, never risky, laptop / X3D rules, applicable, no conflicts,
+  none that fight the package), the theme must be known, game values must be keys of the game's schema with an allowed value that exists in the file
+  (`Test-VxTunerValue`; applied through the KI-Spiel-Tuner pipeline: analysis, `ConvertTo-VxTunerPlan`, journalled `tuner-apply`). One-shot actions
+  are never imported. The preview lists will / done / n.a. / revert / rejected with reasons before anything is applied.
 
 ## 8. Journal / backups
 
@@ -1098,7 +1135,7 @@ instead of glossy: ink and bone, one signal colour, hairlines, mono readouts.
   mark) with mono page indices; top bar with command palette trigger (Ctrl+K), mode chips (Admin /
   Testmodus / Neustart nötig); content max 1180 px; sticky bottom bar for staged changes
   ("3 Änderungen · Verwerfen · Anwenden"). Works down to 900×600.
-- **Pages**: Übersicht (dashboard), Tweaks (category tabs + search + risk filter), Presets,
+- **Pages**: Übersicht (dashboard, PC-Score card §7d), Profil teilen and Verlauf (§7d), Tweaks (category tabs + search + risk filter), Presets,
   KI-Optimierer (Claude Code / Claude API / Groq / Smart-Analyse), Detweak, Spiele (game booster), BIOS (§7a), Reinigung (scan → grouped list with sizes → Schnell / Gründlich / Alles → live progress per item, repair tools with duration note and live percent on the card; both without the modal overlay, the page re-attaches to a running job),
   Apps (autostart + bloatware), Sicherungen (backups/journal), Einstellungen.
 - Every option has one grey line of explanation. Empty states explain what to do. Every action gives

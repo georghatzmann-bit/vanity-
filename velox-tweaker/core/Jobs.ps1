@@ -15,16 +15,18 @@ function Get-VxJobTypes {
         # ---- PC-Doktor (core/Doctor.ps1, read-only)
         'doctor-scan', 'doctor-space', 'doctor-export',
         # ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1)
-        'tuner-scan', 'tuner-analyze', 'tuner-research', 'tuner-apply', 'tuner-revert', 'tuner-bench')
+        'tuner-scan', 'tuner-analyze', 'tuner-research', 'tuner-apply', 'tuner-revert', 'tuner-bench',
+        # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
+        'score-check', 'profile-export', 'profile-preview', 'profile-apply')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -362,6 +364,11 @@ function Invoke-VxJobBody {
             'tuner-apply' { $r = Invoke-VxTunerApplyJob $p }
             'tuner-revert' { $r = Invoke-VxTunerRevertJob $p }
             'tuner-bench' { $r = Invoke-VxTunerBenchJob $p }
+            # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
+            'score-check' { $r = Invoke-VxScoreCheckJob $p }
+            'profile-export' { $r = Invoke-VxProfileExportJob $p }
+            'profile-preview' { $r = Invoke-VxProfilePreviewJob $p }
+            'profile-apply' { $r = Invoke-VxProfileApplyJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }
@@ -369,6 +376,8 @@ function Invoke-VxJobBody {
         if ($r -is [System.Collections.IDictionary]) { $r['durationMs'] = $ms }
         elseif ($r -is [System.Management.Automation.PSCustomObject]) { $r | Add-Member -NotePropertyName 'durationMs' -NotePropertyValue $ms -Force }
         $job.durationMs = $ms
+        # ---- PC-Score 2.0: a job that changes the picture leaves a point in the score history (never fails the job)
+        if ((Get-VxScoreAutoJobTypes) -contains [string]$job.type) { Add-VxScoreAuto ([string]$job.type) }
         $job.result = $r
         $job.progress = 1.0
         if (-not $job.step -or $job.step -eq 'Starte ...') { $job.step = 'Fertig' }
