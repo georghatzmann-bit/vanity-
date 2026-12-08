@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
+import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigation, Wartung
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -162,7 +163,13 @@ async function idle(page, timeout = 60000) {
   if (await page.$('.layer:not(.closing) .job .job-close:not([hidden])')) await page.click('.layer:not(.closing) .job .job-close');
   await page.waitForFunction(() => !document.querySelector('.layer .job'), null, { timeout: 5000 });
 }
+async function openNavGroup(page, id) {
+  // VELOX 2.2: the sidebar is grouped; on a short window the other groups start collapsed - open the page's group like a user would
+  const closed = await page.evaluate((pid) => { const it = document.querySelector('#nav .nav-item[data-page="' + pid + '"]'); const g = it && it.closest('.nav-group.is-collapsed'); return g && getComputedStyle(it.closest('.nav-group-body')).visibility === 'hidden' ? g.dataset.group : null; }, id);
+  if (closed) { await page.click('#nav .nav-group-head[data-group="' + closed + '"]'); await page.waitForTimeout(300); }
+}
 async function goPage(page, id) {
+  await openNavGroup(page, id);
   await page.click('#nav .nav-item[data-page="' + id + '"]');
   await page.waitForSelector('.page[data-page="' + id + '"]');
   await page.waitForTimeout(250);
@@ -260,7 +267,7 @@ test('bootstrap renders, first-run scan, token removed from URL', async (t) => {
   assert(stored && stored.length >= 32, 'token kept in sessionStorage');
   assert((await page.textContent('#topbar-title')) === 'Übersicht', 'overview title');
   // 11 pages of 1.x plus the pages VELOX 2.0 areas add (Gaming Lab, PC-Doktor, ...)
-  assert((await page.$$('#nav .nav-item')).length >= 12, 'nav items');
+  assert((await page.$$('#nav .nav-item')).length >= 18, 'nav items (6 groups, 18 pages)');
   assert(/Testmodus/.test(await page.textContent('#mode-chips')), 'Testmodus chip');
   await page.waitForFunction(() => document.querySelectorAll('.sys-card:not(.is-loading)').length === 6, null, { timeout: 30000 });
   const csp = await page.$eval('meta[http-equiv="Content-Security-Policy"]', m => m.content);
@@ -586,6 +593,7 @@ test('navigation: every page at 1360x880 and 900x600, no horizontal overflow', a
   ids.push('lab');   // ---- Gaming Lab
   ids.push('doctor');   // ---- PC-Doktor
   ids.push('tuner');   // ---- KI-Spiel-Tuner
+  ids.push('assistant', 'share', 'timeline', 'maintenance');   // ---- 2.0 / 2.1 / 2.2 pages
   for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
     const page = await openApp(t, '', { viewport: vp });
     for (const id of ids) {
@@ -905,7 +913,7 @@ test('KI-Optimierer: Claude API braucht einen Key; Key, Verbindungstest und Mode
   await page.click('[data-testid="claude-delete"]');
   await page.click('.layer .dialog [data-action="confirm"]');
   await page.waitForSelector('.claude-box .key-status.is-off');
-  await page.click('#nav .nav-item[data-page="advisor"]');
+  await goPage(page, 'advisor');
   await page.waitForSelector(provSel('claude-api') + '[data-ready="false"]');
   await aiReset(t);
 });
@@ -2643,6 +2651,8 @@ test('backend gone: calm "VELOX wurde beendet" screen', async (t) => {
 
 // ---- VELOX 2.1 (tests/ui/wave2-tests.mjs)
 registerWave2({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
+registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {

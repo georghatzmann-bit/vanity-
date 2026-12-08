@@ -9,10 +9,10 @@ import { request, api } from '../api.js';
 import { staggerIn } from '../motion.js';
 import { describeEntry } from './backups.js';
 
-const GROUP_FALLBACK = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
+const GROUP_FALLBACK = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
 const TYPE_WORD = {
   'tweak-on': 'Angewendet', 'tweak-off': 'Zurückgesetzt', preset: 'Preset', plan: 'KI-Plan', profile: 'Profil', setup: 'Einrichtung', cleanup: 'Aufgeräumt', tuner: 'Spiel-Tuning', gamemode: 'Spielmodus',
-  detweak: 'Detweak', restore: 'Wiederhergestellt', game: 'Spiel-Boost', startup: 'Autostart', restorepoint: 'Wiederherstellungspunkt', 'setup-done': 'Einrichtung', doctor: 'PC-Doktor', score: 'PC-Score', other: 'Änderung'
+  detweak: 'Detweak', restore: 'Wiederhergestellt', game: 'Spiel-Boost', startup: 'Autostart', restorepoint: 'Wiederherstellungspunkt', 'setup-done': 'Einrichtung', doctor: 'PC-Doktor', score: 'PC-Score', maintenance: 'Wartung', 'maintenance-plan': 'Wartung', other: 'Änderung'
 };
 
 const pad = (n) => String(n).padStart(2, '0');

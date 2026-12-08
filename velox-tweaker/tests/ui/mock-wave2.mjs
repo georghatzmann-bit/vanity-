@@ -167,6 +167,7 @@ export function createWave2(env) {
       case 'clean': return ['cleanup', 'cleanup', 'Reinigung', 'broom'];
       case 'tuner': return ['tuner', 'tuner', 'KI-Spiel-Tuner', 'gamepad'];
       case 'gamemode': return ['gamemode', 'gamemode', 'Gaming Lab · Spielmodus', 'bolt'];
+      case 'maintenance': return ['maintenance-plan', 'maintenance', 'Wartung', 'calendar'];
       case 'detweak': return ['detweak', 'other', 'Detweak', 'undo'];
       case 'restore': return ['restore', 'other', 'Sicherungen', 'history'];
       case 'game': return ['game', 'other', 'Spiele', 'gamepad'];
@@ -174,7 +175,7 @@ export function createWave2(env) {
       default: return ['other', 'other', 'VELOX', 'archive'];
     }
   }
-  const TYPES = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
+  const TYPES = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
   function timeline(limit) {
     const w = W(); const ev = [];
     for (const b of w.backups.slice(0, limit)) {
@@ -192,6 +193,7 @@ export function createWave2(env) {
     const rep = doctorLastReport();
     if (rep) ev.push({ id: 'doctor:last', at: rep.scanned, type: 'doctor', group: 'checks', title: 'PC-Doktor-Untersuchung', detail: rep.counts.bad + ' kritisch · ' + rep.counts.warn + ' zum Prüfen · ' + rep.counts.good + ' gut', source: 'PC-Doktor', count: 0, tweakCount: 0, tweakIds: [], backupId: null, restorable: false, simulate: true, icon: 'hz' });
     for (const p of H.points) ev.push({ id: 'score:' + p.at, at: p.at, type: 'score', group: 'checks', title: p.score === null ? 'PC-Score: –' : 'PC-Score: ' + p.score + ' von 100' + (p.delta ? ' (' + (p.delta > 0 ? '+' : '−') + Math.abs(p.delta) + ')' : ''), detail: p.reasonLabel, source: 'PC-Score', count: 0, tweakCount: 0, tweakIds: [], backupId: null, restorable: false, simulate: true, icon: 'gauge' });
+    if (env.extraEvents) ev.push(...env.extraEvents());
     return ev.sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
   }
 

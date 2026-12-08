@@ -30,6 +30,7 @@ export function describeEntry(e) {
     case 'reg': return { what: 'Registry', target: (e.path || '') + (e.name !== undefined ? '\\' + (e.name === '' ? '(Standard)' : e.name) : ''), from: regVal(e.before), to: regVal(e.after) };
     case 'regkey': return { what: 'Registry-Schlüssel', target: e.path, from: e.before ? 'vorhanden' : 'nicht vorhanden', to: e.after ? 'vorhanden' : 'nicht vorhanden' };
     case 'service': return { what: 'Dienst', target: e.name, from: START[e.before] || fmtValue(e.before), to: START[e.after] || fmtValue(e.after) };
+    case 'maintask': return { what: 'Geplante Wartung', target: e.label || e.item || '', from: e.before && e.before.enabled ? 'an' : 'aus', to: e.after && e.after.enabled ? 'an' : 'aus' };
     case 'task': return { what: 'Geplante Aufgabe', target: e.path, from: onOff(e.before), to: onOff(e.after) };
     case 'bcd': return { what: 'Boot-Einstellung', target: e.name, from: e.before === null || e.before === undefined ? 'nicht gesetzt' : String(e.before), to: e.after === null || e.after === undefined ? 'nicht gesetzt' : String(e.after) };
     case 'powerplan': return { what: 'Energieplan', target: 'Aktiver Plan', from: PLANS[String(e.before).toLowerCase()] || fmtValue(e.before), to: PLANS[String(e.after).toLowerCase()] || fmtValue(e.after) };

@@ -34,6 +34,7 @@ import tuner from './pages/tuner.js';
 // ---- VELOX 2.1: Verlauf (Zeitleiste), Profil teilen, Einrichtungs-Assistent (PC-Score lives on the Übersicht)
 import timeline from './pages/timeline.js';
 import share from './pages/share.js';
+import maintenance from './pages/maintenance.js';
 import { openSetup, setupOpen } from './pages/setup.js';
 
 const PAGES = [overview, tweaks, presets, advisor, detweak, games, bios, cleanup, apps, backups, settings];
@@ -48,6 +49,22 @@ PAGES.splice(PAGES.indexOf(advisor) + 1, 0, assistant);
 // ---- VELOX 2.1: Profil teilen right after the Presets, the Verlauf right after the Sicherungen
 PAGES.splice(PAGES.indexOf(presets) + 1, 0, share);
 PAGES.splice(PAGES.indexOf(backups) + 1, 0, timeline);
+// ---- VELOX 2.2: Wartung (geplante Aufgaben) and the grouped sidebar. NAV_GROUPS is the one place that decides
+//      the order: PAGES is re-sorted from it, so the numbers, the page transitions and the palette follow the sidebar.
+PAGES.push(maintenance);
+const NAV_GROUPS = [
+  { id: 'start', label: 'Start', pages: ['overview'] },
+  { id: 'optimize', label: 'Optimieren', pages: ['tweaks', 'presets', 'share', 'detweak'] },
+  { id: 'gaming', label: 'Gaming', pages: ['games', 'tuner', 'lab', 'bios'] },
+  { id: 'health', label: 'Gesundheit', pages: ['doctor', 'cleanup', 'apps', 'maintenance'] },
+  { id: 'ai', label: 'KI', pages: ['advisor', 'assistant'] },
+  { id: 'system', label: 'System', pages: ['timeline', 'backups', 'settings'] }
+];
+{
+  const order = NAV_GROUPS.flatMap(g => g.pages);
+  PAGES.sort((a, b) => { const x = order.indexOf(a.id), y = order.indexOf(b.id); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y); });
+}
+const groupOfPage = (id) => (NAV_GROUPS.find(g => g.pages.includes(id)) || NAV_GROUPS[0]).id;
 const PAGE_BY_ID = new Map(PAGES.map(p => [p.id, p]));
 const root = document.documentElement;
 const SCAN_FRESH_MS = 30 * 60 * 1000;
@@ -113,6 +130,7 @@ Object.assign(JOB_META, {
 
 // ---- VELOX 2.1: PC-Score check, Profil teilen (core/Score.ps1, core/Profile.ps1); profile-apply changes the system (journalled)
 Object.assign(JOB_META, {
+  'maintenance-run': { title: 'Wartung läuft', fail: 'Wartung hat nicht geklappt', icon: 'calendar', cancel: true, mutating: true },
   'score-check': { title: 'PC-Score wird berechnet', fail: 'PC-Score konnte nicht berechnet werden', icon: 'gauge' },
   'profile-export': { title: 'Profil wird gespeichert', fail: 'Profil nicht gespeichert', icon: 'upload' },
   'profile-preview': { title: 'Profil wird geprüft', fail: 'Profil konnte nicht geprüft werden', icon: 'search' },
@@ -374,23 +392,70 @@ function buildShell() {
   ctx.on('pending', savePending);
 }
 
+// ---- grouped sidebar: sections with a header button (collapsible), items stay plain links in tab order
+let navCollapsed = null;
+function loadNavCollapsed() {
+  if (navCollapsed) return navCollapsed;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('velox.navgroups') || 'null'); } catch { saved = null; }
+  if (saved && typeof saved === 'object') navCollapsed = saved;
+  else {
+    // first start: on a short window only the group of the open page stays open (the nav would scroll otherwise)
+    navCollapsed = {};
+    if (window.innerHeight < 760) for (const g of NAV_GROUPS) navCollapsed[g.id] = g.id !== groupOfPage(currentPageId());
+  }
+  return navCollapsed;
+}
+function saveNavCollapsed() { try { localStorage.setItem('velox.navgroups', JSON.stringify(navCollapsed)); } catch { /* ignore */ } }
+const navGroupObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => placePill()) : null;
+function setGroupCollapsed(el, collapsed) {
+  const head = el.querySelector('.nav-group-head');
+  el.classList.toggle('is-collapsed', collapsed);
+  head.setAttribute('aria-expanded', String(!collapsed));
+}
 function renderNav() {
   const nav = $('#nav');
   const current = currentPageId();
-  const items = PAGES.map(p => {
-    const badgeVal = navBadge(p.id);
-    const b = h('a', { class: 'nav-item', href: '#/' + p.id, 'aria-current': p.id === current ? 'page' : null, 'data-page': p.id, 'data-tip': p.title },
-      h('span', { class: 'nav-icon' }, icon(p.icon, 19)),
-      h('span', { class: 'nav-label', text: p.title }),
-      badgeVal ? h('span', { class: 'nav-badge', text: badgeVal.text, title: badgeVal.title }) : null,
-      h('span', { class: 'nav-num', 'aria-hidden': 'true', text: String(PAGES.indexOf(p) + 1).padStart(2, '0') }));
-    return b;
-  });
+  const collapsed = loadNavCollapsed();
   const pill = $('#nav-pill') || h('span', { id: 'nav-pill', class: 'nav-pill', 'aria-hidden': 'true' });
   clear(nav);
   nav.appendChild(pill);
-  for (const it of items) nav.appendChild(it);
+  if (navGroupObserver) navGroupObserver.disconnect();
+  for (const g of NAV_GROUPS) {
+    const items = g.pages.map(id => PAGE_BY_ID.get(id)).filter(Boolean).map(p => {
+      const badgeVal = navBadge(p.id);
+      return h('a', { class: 'nav-item', href: '#/' + p.id, 'aria-current': p.id === current ? 'page' : null, 'data-page': p.id, 'data-tip': p.title },
+        h('span', { class: 'nav-icon' }, icon(p.icon, 19)),
+        h('span', { class: 'nav-label', text: p.title }),
+        badgeVal ? h('span', { class: 'nav-badge', text: badgeVal.text, title: badgeVal.title }) : null,
+        h('span', { class: 'nav-num', 'aria-hidden': 'true', text: String(PAGES.indexOf(p) + 1).padStart(2, '0') }));
+    });
+    if (!items.length) continue;
+    const bodyId = 'nav-group-' + g.id;
+    const head = h('button', { class: 'nav-group-head', type: 'button', 'aria-expanded': 'true', 'aria-controls': bodyId, 'data-group': g.id },
+      h('span', { class: 'nav-group-label', text: g.label }),
+      h('span', { class: 'nav-group-dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'nav-group-chev', 'aria-hidden': 'true' }, icon('chevronDown', 13)));
+    const body = h('div', { class: 'nav-group-body', id: bodyId, role: 'group', 'aria-label': g.label }, h('div', { class: 'nav-group-inner' }, ...items));
+    const sec = h('section', { class: 'nav-group', 'data-group': g.id }, head, body);
+    head.addEventListener('click', () => {
+      const now = !sec.classList.contains('is-collapsed');
+      navCollapsed[g.id] = now; saveNavCollapsed(); setGroupCollapsed(sec, now); placePill();
+    });
+    nav.appendChild(sec);
+    setGroupCollapsed(sec, !!collapsed[g.id] && g.id !== groupOfPage(current));
+    if (navGroupObserver) navGroupObserver.observe(body);
+  }
+  markNavActive(current);
   placePill();
+}
+/** The open page's group stays open and shows a dot while collapsed. */
+function markNavActive(id) {
+  const gid = groupOfPage(id);
+  for (const sec of $$('#nav .nav-group')) {
+    sec.classList.toggle('has-active', sec.dataset.group === gid);
+    if (sec.dataset.group === gid && sec.classList.contains('is-collapsed')) { navCollapsed = loadNavCollapsed(); navCollapsed[gid] = false; setGroupCollapsed(sec, false); }
+  }
 }
 function navBadge(id) {
   if (id === 'tweaks' && ctx.pending.size) return { text: String(ctx.pending.size), title: 'Vorgemerkte Änderungen' };
@@ -401,7 +466,7 @@ function placePill() {
   const pill = $('#nav-pill');
   const cur = $('#nav .nav-item[aria-current="page"]');
   if (!pill) return;
-  if (!cur) { pill.style.opacity = '0'; return; }
+  if (!cur || cur.closest('.nav-group.is-collapsed')) { pill.style.opacity = '0'; return; }
   // ---- Themes & Motion: transform-only glide (Maximal: the pill stretches towards the new item)
   glide(pill, { x: cur.offsetLeft, y: cur.offsetTop, w: cur.offsetWidth, h: cur.offsetHeight });
   pill.style.opacity = '1';
@@ -513,6 +578,7 @@ function route(force) {
     $('#main').scrollTop = 0;
     for (const a of $$('#nav .nav-item')) a.setAttribute('aria-current', a.dataset.page === id ? 'page' : 'false');
     for (const a of $$('#nav .nav-item')) if (a.dataset.page !== id) a.removeAttribute('aria-current');
+    markNavActive(id);
     placePill();
   };
   // ---- Themes & Motion: direction-aware transition (down the sidebar = the new page comes from below)
@@ -990,6 +1056,7 @@ function openPalette() {
     { label: 'Explorer neu starten', hint: 'Taskleiste und Explorer neu laden', icon: 'refresh', run: () => runJob('explorer-restart', {}) },
     { label: 'BIOS-Check öffnen', hint: 'Was du im BIOS für deine Spiele einstellen solltest', icon: 'chip', run: () => navigate('bios') },
     { label: 'Vorgemerkte Änderungen anwenden', hint: 'Anwenden-Leiste ausführen', icon: 'check', run: () => applyPending(), when: () => ctx.pending.size > 0 },
+    { label: 'Wartung öffnen', hint: 'Geplante Reinigung, PC-Doktor und Score einrichten', icon: 'calendar', run: () => navigate('maintenance') },
     { label: 'Einrichtungs-Assistent starten', hint: 'PC erkennen, Ziel wählen, Paket anwenden', icon: 'rocket', run: () => openSetup(ctx, { reopen: true }) },
     { label: 'PC-Score neu prüfen', hint: 'Score aus echten Signalen berechnen', icon: 'gauge', run: () => { navigate('overview'); runJob('score-check', {}, { overlay: false, quiet: true }).then(() => ctx.emit('backups')); } },
     { label: 'Animationen umschalten', hint: 'Maximal / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' || ctx.settings.motion === 'off' ? 'max' : 'reduced' }) }
