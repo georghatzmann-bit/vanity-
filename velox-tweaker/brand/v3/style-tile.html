@@ -1,0 +1,162 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VELOX 3 – Style Tile</title>
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url("fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{
+ --ease-snap:cubic-bezier(.2,.9,.1,1);--ease-soft:cubic-bezier(.3,0,.1,1);--ease-in:cubic-bezier(.5,0,.9,.4);
+ --d1:120ms;--d2:200ms;--d3:320ms;--d4:560ms;
+ --f-display:"Bricolage Grotesque","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+ --f-text:"Hanken Grotesk","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+ --r-s:8px;--r-m:12px;--r-l:20px;
+ /* dark = default */
+ --bg:#09120F;--s1:#0E1A16;--s2:#14231E;--s3:#1B2E28;--line:#223730;--line-strong:#5C7A6B;
+ --text:#EAF2ED;--text-2:#A3B8AE;--text-3:#7C9488;--accent:#D6F23E;--accent-text:#D6F23E;--accent-ink:#0A130B;
+ --btn-bg:#D6F23E;--btn-fg:#0A130B;
+ --ok:#4DDB9A;--warn:#F4B03A;--danger:#FF7468;--info:#5DC8E8;
+}
+.t-light{
+ --bg:#F3F1E8;--s1:#FBFAF4;--s2:#EAE8DB;--s3:#DFDCCB;--line:#D6D3C3;--line-strong:#808D7F;
+ --text:#12201A;--text-2:#475A50;--text-3:#5B6C62;--accent-text:#3E5A06;
+ --btn-bg:#12201A;--btn-fg:#D6F23E;
+ --ok:#0F7A48;--warn:#8A5600;--danger:#B3261E;--info:#0B6B85;
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--text);font:400 16px/1.55 var(--f-text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.eyebrow{font:600 12px/1 var(--f-text);letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+h1,h2,h3,h4{font-family:var(--f-display);font-weight:700;letter-spacing:-.02em;line-height:1.05}
+/* hero */
+.hero{padding:clamp(56px,10vw,120px) 0 clamp(48px,8vw,96px);position:relative}
+.hero .eyebrow{margin-bottom:clamp(28px,5vw,56px);display:flex;gap:14px;align-items:center}
+.hero .eyebrow b{color:var(--accent-text);font-weight:600}
+.stage{position:relative;max-width:760px}
+.wm{display:block;width:100%;height:auto;overflow:hidden;fill:var(--text)}
+.wm .vb path,.wm .vt path{fill:var(--accent)}
+.takt{height:2px;margin-top:clamp(20px,3vw,36px);background:var(--accent);transform-origin:0 50%;max-width:760px}
+.hero p.lead{font:500 clamp(20px,2.4vw,28px)/1.3 var(--f-display);letter-spacing:-.01em;max-width:26ch;margin-top:clamp(28px,4vw,44px);color:var(--text)}
+.hero p.sub{color:var(--text-2);max-width:46ch;margin-top:14px}
+.replay{margin-top:28px;background:none;border:1px solid var(--line-strong);color:var(--text-2);padding:9px 16px;border-radius:99px;font:500 13px var(--f-text);cursor:pointer;transition:color var(--d2),border-color var(--d2)}
+.replay:hover{color:var(--text);border-color:var(--text-2)}
+/* motion: Einrasten */
+.stage.play .vb{animation:vb var(--d4) var(--ease-snap) both}
+.stage.play .vt{animation:vt var(--d3) var(--ease-snap) 220ms both}
+.stage.play .ch{animation:ch var(--d4) var(--ease-snap) both}
+.stage.play .c1{animation-delay:300ms}.stage.play .c2{animation-delay:350ms}.stage.play .c3{animation-delay:400ms}.stage.play .c4{animation-delay:450ms}
+.stage.play + .takt{animation:takt 900ms var(--ease-soft) 80ms both}
+@keyframes vb{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes vt{from{transform:translate(-14px,14px);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@keyframes ch{from{transform:translateY(64px)}to{transform:none}}
+@keyframes takt{from{transform:scaleX(0);opacity:1}70%{transform:scaleX(1);opacity:1}to{transform:scaleX(1);opacity:.28}}
+.wm path,.wm g{transform-box:fill-box}
+/* sections */
+section.blk{padding:clamp(48px,7vw,88px) 0;border-top:1px solid var(--line)}
+.blk header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:clamp(28px,4vw,48px);gap:16px;flex-wrap:wrap}
+.blk h2{font-size:clamp(28px,3.4vw,40px)}
+.blk header p{color:var(--text-2);max-width:42ch}
+/* logo */
+.logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.tile{border-radius:var(--r-l);padding:28px;min-height:200px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;border:1px solid var(--line)}
+.tile.ink{background:#09120F;color:#EAF2ED;border-color:#223730}
+.tile.paper{background:#F3F1E8;color:#12201A;border-color:#D6D3C3}
+.tile.cit{background:#D6F23E;color:#0A130B;border-color:transparent}
+.tile small{font:500 12px var(--f-text);opacity:.7}
+.row-i{display:flex;gap:18px;align-items:flex-end}
+.mk{fill:#D6F23E;display:block}
+.paper .mk{fill:#12201A}.cit .mk{fill:#0A130B}
+.icon{width:96px;height:96px;border-radius:22px;background:#09120F;display:grid;place-items:center;border:1px solid #223730}
+/* panels */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.panel{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--r-l);padding:clamp(20px,3vw,32px)}
+.panel.t-light{border-color:#D6D3C3}
+.panel h3{font-size:22px;margin-bottom:20px}
+ul.sw{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;margin-bottom:12px}
+ul.sw li{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--text-2);min-width:0}
+ul.sw i{display:block;height:44px;border-radius:var(--r-s);background:var(--c);border:1px solid color-mix(in srgb,var(--text) 14%,transparent);margin-bottom:6px}
+ul.sw b{font-weight:600;color:var(--text);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.sw span{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+ul.sem{margin-top:18px}
+.mini{margin-top:26px;display:grid;gap:16px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-m);padding:18px 20px}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.card h4{font-size:18px;margin-bottom:2px;letter-spacing:-.01em}
+.card p{font-size:14px;color:var(--text-2)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:600 15px var(--f-text);height:44px;padding:0 22px;border-radius:var(--r-m);border:1px solid transparent;cursor:pointer;transition:transform var(--d1) var(--ease-snap),background var(--d2),border-color var(--d2)}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn.pri{background:var(--btn-bg);color:var(--btn-fg)}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn.sec{background:transparent;color:var(--text);border-color:var(--line-strong)}
+.btn.sec:hover{border-color:var(--text-2)}
+.btn:focus-visible,.sw-t input:focus-visible+span,.seg button:focus-visible{outline:2px solid var(--accent-text);outline-offset:3px}
+.chip{font:600 12px var(--f-text);padding:5px 10px;border-radius:99px;border:1px solid currentColor}
+.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}
+.sw-t{position:relative;display:inline-block;width:46px;height:28px;flex:none}
+.sw-t input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw-t span{position:absolute;inset:0;border-radius:99px;background:var(--s3);border:1px solid var(--line-strong);transition:background var(--d2) var(--ease-soft),border-color var(--d2)}
+.sw-t span::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--text-2);transition:transform var(--d3) var(--ease-snap),background var(--d2)}
+.sw-t input:checked+span{background:var(--btn-bg);border-color:transparent}
+.sw-t input:checked+span::after{transform:translateX(18px);background:var(--btn-fg)}
+/* themes */
+ul.themes{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+ul.themes li{border-radius:var(--r-m);background:var(--b);border:1px solid color-mix(in srgb,var(--t) 14%,transparent);padding:16px;display:flex;flex-direction:column;gap:4px;color:var(--t)}
+ul.themes .th{display:flex;gap:6px;margin-bottom:14px}
+ul.themes .th i{width:22px;height:22px;border-radius:50%;background:var(--s)}
+ul.themes .th i:nth-child(2){background:var(--a)}ul.themes .th i:nth-child(3){background:var(--t)}
+ul.themes b{font:700 15px var(--f-display)}ul.themes span:last-child{font-size:12px;opacity:.7}
+/* type */
+.type{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.type .box{border:1px solid var(--line);border-radius:var(--r-l);padding:clamp(20px,3vw,32px)}
+.type .box>.eyebrow{display:block;margin-bottom:18px}
+.ds{font:700 clamp(44px,7vw,84px)/.95 var(--f-display);letter-spacing:-.035em;margin-bottom:14px}
+.type .scale{display:grid;gap:10px;margin-top:22px}
+.type .scale div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding-top:10px;color:var(--text-2);font-size:12px;white-space:nowrap}
+.type .scale em{font-style:normal;color:var(--text);white-space:normal;overflow:hidden;text-overflow:ellipsis}
+.s72{font:700 clamp(36px,5vw,56px)/1 var(--f-display);letter-spacing:-.03em}.s40{font:700 40px/1.05 var(--f-display);letter-spacing:-.02em}.s28{font:600 28px/1.15 var(--f-display);letter-spacing:-.015em}.s20{font:500 20px/1.35 var(--f-text)}.s16{font:400 16px/1.55 var(--f-text)}.s14{font:400 14px/1.5 var(--f-text)}.s12{font:600 12px/1.3 var(--f-text);letter-spacing:.12em;text-transform:uppercase}
+.seg{display:inline-flex;background:var(--s2);border:1px solid var(--line);border-radius:99px;padding:3px;gap:2px;margin-top:20px}
+.seg button{font:600 14px var(--f-text);border:0;background:none;color:var(--text-2);padding:8px 20px;border-radius:99px;cursor:pointer;transition:background var(--d2),color var(--d2)}
+.seg button[aria-pressed=true]{background:var(--btn-bg);color:var(--btn-fg)}
+footer{padding:48px 0 72px;border-top:1px solid var(--line);color:var(--text-3);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:860px){.pair,.type{grid-template-columns:1fr}ul.sw{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:480px){ul.sw{grid-template-columns:repeat(2,1fr)}.tile{padding:22px}}
+@media(prefers-reduced-motion:reduce){.stage.play *,.stage.play + .takt{animation:none!important}.takt{opacity:.28}}
+</style></head><body>
+<div class="wrap">
+<div class="hero">
+ <div class="eyebrow"><b>3.0</b><span>Style Tile</span></div>
+ <div class="stage play" id="stage"><svg class="wm " viewBox="-2 -2 228.52 60" role="img" aria-label="VELOX"><g class="vb"><path d="M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z"/></g><g class="vt"><path d="M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z"/></g><path class="ch c1" d="M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28z"/><path class="ch c2" d="M96.52 0h11v56h-11zM96.52 45h26v11h-26z"/><path class="ch c3" fill-rule="evenodd" d="M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z"/><path class="ch c4" d="M180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z"/></svg></div><div class="takt"></div>
+ <p class="lead">Ein Klick. Dein PC, schneller.</p>
+ <p class="sub">Ruhig, scharf, ohne Schnickschnack. Der Schnitt in der Spitze des V ist das Zeichen: ein Schritt voraus.</p>
+ <button class="replay" id="replay" type="button">Bewegung nochmal</button>
+</div>
+
+<section class="blk"><header><h2>Zeichen</h2><p>Ein V mit abgesetzter Spitze. Funktioniert bei 16 Pixeln und in einer Farbe.</p></header>
+<div class="logos">
+ <div class="tile ink"><div class="row-i"><svg class="mk" width="88" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg><svg class="mk" width="32" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg><svg class="mk" width="16" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg></div><small>Zitrus auf Tinte, 88 / 32 / 16 px</small></div>
+ <div class="tile paper"><div class="row-i"><svg class="mk" width="88" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg><svg class="mk" width="32" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg><svg class="mk" width="16" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg></div><small>Einfarbig auf Tag</small></div>
+ <div class="tile cit"><div class="row-i"><svg class="mk" width="88" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg></div><small>Tinte auf Zitrus</small></div>
+ <div class="tile ink"><div class="icon"><svg class="mk" width="56" viewBox="4 0 58 62" aria-hidden="true"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg></div><small>App-Symbol</small></div>
+</div></section>
+
+<section class="blk"><header><h2>Farbe</h2><p>Dunkel ist Standard, Hell ist gleichwertig. Ein Akzent, vier Signalfarben, nichts Violettes.</p></header>
+<div class="pair"><section class="panel "><h3>Nacht</h3><ul class="sw"><li style="--c:#09120F"><i></i><b>Tinte  bg</b><span>#09120F</span></li><li style="--c:#0E1A16"><i></i><b>Fläche 1</b><span>#0E1A16</span></li><li style="--c:#14231E"><i></i><b>Fläche 2</b><span>#14231E</span></li><li style="--c:#1B2E28"><i></i><b>Fläche 3</b><span>#1B2E28</span></li><li style="--c:#223730"><i></i><b>Linie</b><span>#223730</span></li><li style="--c:#EAF2ED"><i></i><b>Text</b><span>#EAF2ED</span></li><li style="--c:#A3B8AE"><i></i><b>Text 2</b><span>#A3B8AE</span></li><li style="--c:#D6F23E"><i></i><b>Zitrus</b><span>#D6F23E</span></li></ul><ul class="sw sem"><li style="--c:#4DDB9A"><i></i><b>OK</b><span>#4DDB9A</span></li><li style="--c:#F4B03A"><i></i><b>Achtung</b><span>#F4B03A</span></li><li style="--c:#FF7468"><i></i><b>Fehler</b><span>#FF7468</span></li><li style="--c:#5DC8E8"><i></i><b>Info</b><span>#5DC8E8</span></li></ul>
+<div class="mini"><div class="card"><div class="row"><div><h4>Spiele-Boost</h4><p>FiveM erkannt. Bereit.</p></div><label class="sw-t"><input type="checkbox" checked><span></span></label></div></div>
+<div class="btns"><button class="btn pri">PC optimieren</button><button class="btn sec">Anpassen</button><span class="chip ok">Sicher</span><span class="chip warn">Neustart</span></div></div></section><section class="panel t-light"><h3>Tag</h3><ul class="sw"><li style="--c:#F3F1E8"><i></i><b>Tag  bg</b><span>#F3F1E8</span></li><li style="--c:#FBFAF4"><i></i><b>Fläche 1</b><span>#FBFAF4</span></li><li style="--c:#EAE8DB"><i></i><b>Fläche 2</b><span>#EAE8DB</span></li><li style="--c:#DFDCCB"><i></i><b>Fläche 3</b><span>#DFDCCB</span></li><li style="--c:#D6D3C3"><i></i><b>Linie</b><span>#D6D3C3</span></li><li style="--c:#12201A"><i></i><b>Text</b><span>#12201A</span></li><li style="--c:#475A50"><i></i><b>Text 2</b><span>#475A50</span></li><li style="--c:#3E5A06"><i></i><b>Moos</b><span>#3E5A06</span></li></ul><ul class="sw sem"><li style="--c:#0F7A48"><i></i><b>OK</b><span>#0F7A48</span></li><li style="--c:#8A5600"><i></i><b>Achtung</b><span>#8A5600</span></li><li style="--c:#B3261E"><i></i><b>Fehler</b><span>#B3261E</span></li><li style="--c:#0B6B85"><i></i><b>Info</b><span>#0B6B85</span></li></ul>
+<div class="mini"><div class="card"><div class="row"><div><h4>Spiele-Boost</h4><p>FiveM erkannt. Bereit.</p></div><label class="sw-t"><input type="checkbox" checked><span></span></label></div></div>
+<div class="btns"><button class="btn pri">PC optimieren</button><button class="btn sec">Anpassen</button><span class="chip ok">Sicher</span><span class="chip warn">Neustart</span></div></div></section></div></section>
+
+<section class="blk"><header><h2>Sechs weitere Themen</h2><p>Gleiche Struktur, anderer Akzent. Jedes besteht den Kontrasttest.</p></header><ul class="themes"><li style="--b:#071214;--s:#0C1C1F;--a:#46D6D0;--t:#E6F4F3"><span class="th"><i></i><i></i><i></i></span><b>Lagune</b><span>#46D6D0</span></li><li style="--b:#130E0C;--s:#1B1411;--a:#FF8466;--t:#F6EDE8"><span class="th"><i></i><i></i><i></i></span><b>Koralle</b><span>#FF8466</span></li><li style="--b:#120F08;--s:#1A160C;--a:#FFB938;--t:#F5F0E3"><span class="th"><i></i><i></i><i></i></span><b>Bernstein</b><span>#FFB938</span></li><li style="--b:#0A1118;--s:#101A24;--a:#8FD0FF;--t:#E8F1F8"><span class="th"><i></i><i></i><i></i></span><b>Eis</b><span>#8FD0FF</span></li><li style="--b:#110F16;--s:#181621;--a:#C7ACFF;--t:#EFEBF6"><span class="th"><i></i><i></i><i></i></span><b>Flieder</b><span>#C7ACFF</span></li><li style="--b:#0D0F0E;--s:#151817;--a:#E9EDEA;--t:#ECEFED"><span class="th"><i></i><i></i><i></i></span><b>Graphit</b><span>#E9EDEA</span></li></ul></section>
+
+<section class="blk"><header><h2>Schrift</h2><p>Zwei freie Schriften (OFL), beide mitgeliefert.</p></header>
+<div class="type"><div class="box"><span class="eyebrow">Bricolage Grotesque · Titel</span><div class="ds">Schneller. Leiser.</div><p style="color:var(--text-2)">Charakter in den Rundungen, enge Laufweite, nur für Titel und Zahlen.</p>
+<div class="seg" role="group" aria-label="Modus"><button aria-pressed="true">Einfach</button><button aria-pressed="false">Profi</button></div></div>
+<div class="box"><span class="eyebrow">Hanken Grotesk · Text</span><div class="scale"><div><em class="s72">72 Titel</em><span>56–72 / 1.0</span></div><div><em class="s40">40 Seite</em><span>40 / 1.05</span></div><div><em class="s28">28 Abschnitt</em><span>28 / 1.15</span></div><div><em class="s20">20 Einleitung</em><span>20 / 1.35</span></div><div><em class="s16">16 Fließtext für Beschreibungen</em><span>16 / 1.55</span></div><div><em class="s14">14 Kleintext und Hinweise</em><span>14 / 1.5</span></div><div><em class="s12">12 Beschriftung</em><span>12 · +12%</span></div></div></div></div></section>
+<footer><span>VELOX 3 · Identität · Schriften unter SIL OFL 1.1</span><span>Keine externen Anfragen.</span></footer>
+</div>
+<script>
+(function(){var s=document.getElementById('stage');var t=s.nextElementSibling;
+function play(){s.classList.remove('play');t.style.animation='none';void s.offsetWidth;t.style.animation='';s.classList.add('play')}
+document.getElementById('replay').addEventListener('click',play);
+document.querySelectorAll('.seg').forEach(function(g){g.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')})})});
+})();
+</script></body></html>
