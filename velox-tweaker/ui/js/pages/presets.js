@@ -153,23 +153,26 @@ export function presetChoices(ctx, extraKey) {
  * "preset"), what the Streamer-Modus takes away in one revert job, cleanup actions via run-action.
  * Also accepts (ctx, presetObject, ids) of the schema-1 API.
  */
-export async function applyPreset(ctx, comp, ids) {
+export async function applyPreset(ctx, comp, ids, opts) {
   const name = comp.name;
+  // ---- Einrichtungs-Assistent: its apply job is labelled "Einrichtung: …" (opts.label) - the Verlauf tells it apart
+  const label = (opts && opts.label) || ('Preset: ' + name);
+  const what = (opts && opts.label) ? 'Einrichtung „' + name + '“' : 'Preset „' + name + '“';
   const plan = presetPlan(ctx, comp);
   const toggles = ids ? ids.filter(id => (ctx.byId.get(id) || {}).kind !== 'action') : plan.will.map(t => t.id);
   const actions = ids ? ids.filter(id => (ctx.byId.get(id) || {}).kind === 'action') : plan.actions.map(t => t.id);
   const reverts = ids ? [] : plan.revert.map(r => r.id);
   let ok = true;
   if (toggles.length) {
-    const job = await ctx.runJob('apply', { ids: toggles, label: 'Preset: ' + name, purpose: 'preset' }, { title: 'Preset „' + name + '“ wird angewendet' });
+    const job = await ctx.runJob('apply', { ids: toggles, label, purpose: 'preset' }, { title: what + ' wird angewendet' });
     ok = !!job && job.status === 'done';
   }
   if (ok && reverts.length) {
-    const job = await ctx.runJob('revert', { ids: reverts, label: 'Preset: ' + name + ' – Streamer-Modus' }, { title: 'Streamer-Modus: ' + plural(reverts.length, 'Tweak wird', 'Tweaks werden') + ' zurückgesetzt', quiet: !!toggles.length });
+    const job = await ctx.runJob('revert', { ids: reverts, label: label + ' – Streamer-Modus' }, { title: 'Streamer-Modus: ' + plural(reverts.length, 'Tweak wird', 'Tweaks werden') + ' zurückgesetzt', quiet: !!toggles.length });
     ok = !!job && job.status === 'done';
   }
   if (ok && actions.length) {
-    const job = await ctx.runJob('run-action', { ids: actions }, { title: 'Preset „' + name + '“: Aufräumen', quiet: true });
+    const job = await ctx.runJob('run-action', { ids: actions }, { title: what + ': Aufräumen', quiet: true });
     ok = !!job && job.status === 'done';
     if (ok) toast({ type: 'ok', title: 'Aufgeräumt', text: plural(actions.length, 'Aktion', 'Aktionen') + ' ausgeführt.' });
   }

@@ -31,6 +31,10 @@ import lab, { mountLabChip } from './pages/lab.js';
 import assistant from './pages/assistant.js';
 // ---- KI-Spiel-Tuner (VELOX 2.0)
 import tuner from './pages/tuner.js';
+// ---- VELOX 2.1: Verlauf (Zeitleiste), Profil teilen, Einrichtungs-Assistent (PC-Score lives on the Übersicht)
+import timeline from './pages/timeline.js';
+import share from './pages/share.js';
+import { openSetup, setupOpen } from './pages/setup.js';
 
 const PAGES = [overview, tweaks, presets, advisor, detweak, games, bios, cleanup, apps, backups, settings];
 // ---- PC-Doktor: right after the Übersicht (a health check is the second thing to look at)
@@ -41,6 +45,9 @@ PAGES.splice(PAGES.indexOf(games) + 1, 0, lab);
 PAGES.splice(PAGES.indexOf(games) + 1, 0, tuner);
 // ---- Presets & KI: "Frag VELOX" right after the KI-Optimierer
 PAGES.splice(PAGES.indexOf(advisor) + 1, 0, assistant);
+// ---- VELOX 2.1: Profil teilen right after the Presets, the Verlauf right after the Sicherungen
+PAGES.splice(PAGES.indexOf(presets) + 1, 0, share);
+PAGES.splice(PAGES.indexOf(backups) + 1, 0, timeline);
 const PAGE_BY_ID = new Map(PAGES.map(p => [p.id, p]));
 const root = document.documentElement;
 const SCAN_FRESH_MS = 30 * 60 * 1000;
@@ -104,6 +111,14 @@ Object.assign(JOB_META, {
   'lab-dns-bench': { title: 'DNS-Server werden verglichen', fail: 'DNS-Vergleich fehlgeschlagen', icon: 'radar', cancel: true }
 });
 
+// ---- VELOX 2.1: PC-Score check, Profil teilen (core/Score.ps1, core/Profile.ps1); profile-apply changes the system (journalled)
+Object.assign(JOB_META, {
+  'score-check': { title: 'PC-Score wird berechnet', fail: 'PC-Score konnte nicht berechnet werden', icon: 'gauge' },
+  'profile-export': { title: 'Profil wird gespeichert', fail: 'Profil nicht gespeichert', icon: 'upload' },
+  'profile-preview': { title: 'Profil wird geprüft', fail: 'Profil konnte nicht geprüft werden', icon: 'search' },
+  'profile-apply': { title: 'Profil wird angewendet', fail: 'Profil anwenden fehlgeschlagen', icon: 'share', cancel: true, mutating: true }
+});
+
 /** "0,4 s", "2,4 s", "27 s", "1:05 min" - how long a job took (result.durationMs). */
 function fmtDuration(ms) {
   const n = Number(ms);
@@ -138,6 +153,7 @@ const ctx = {
   emit(evt, data) { for (const fn of Array.from(bus.get(evt) || [])) { try { fn(data); } catch (e) { console.error(e); } } },
   navigate, runJob, stage, stageMany, unstage, clearPending, applyPending, refreshState, reloadCatalog, saveSettings, openPalette,
   undoBackups, detweakLine, successLine, needsSuffix, friendlyError, rescan: () => initialScan(false, true),
+  openSetup: (o) => openSetup(ctx, o),   // ---- Einrichtungs-Assistent (also from Einstellungen)
   status(id) { return ctx.state.statuses[id] || (ctx.byId.get(id) && ctx.byId.get(id).applicable === false ? 'na' : 'unknown'); },
   applicable(t) { if (typeof t === 'string') t = ctx.byId.get(t); return !!t && t.applicable !== false && ctx.status(t.id) !== 'na'; },
   isApplied(id) { return ctx.status(id) === 'applied'; },
@@ -222,6 +238,19 @@ async function boot() {
   } else if (!fresh) {
     initialScan(firstRun);
   }
+  maybeOpenSetup();
+}
+
+// ---- Einrichtungs-Assistent: the first start opens it once the intro and the first scan are over
+// (settings.setup.done === false; an install of an older version has done = true and never sees it unasked)
+let setupOpened = false;
+function maybeOpenSetup() {
+  const st = ctx.settings && ctx.settings.setup;
+  if (setupOpened || ended || !st || st.done !== false) return;
+  if (ctx.scanning || ctx.busy) return;                       // initialScan / the running job call this again when done
+  if ($('#app').hasAttribute('data-splash')) { setTimeout(maybeOpenSetup, 250); return; }
+  setupOpened = true;
+  openSetup(ctx).then(() => { setupOpened = false; });
 }
 
 function ingest(d) {
@@ -285,7 +314,7 @@ async function initialScan(firstRun, manual) {
   ctx.scanning = false;
   ctx.emit('scanning', false);
   renderChips();
-  hideSplash();
+  hideSplash().then(maybeOpenSetup);
   if (job && job.status === 'done') {
     await reloadCatalog();
     if (firstRun) toast({ type: 'ok', title: 'System erkannt', text: 'Alles bereit. Starte mit „Jetzt analysieren“ oder einem Preset.' });
@@ -784,6 +813,7 @@ function detweakLine(r) {
 
 /** ---- Themes & Motion: the POWER-UP moment when something worked out completely - the real count. */
 function celebrate(type, r) {
+  if (setupOpen()) return;   // the Einrichtungs-Assistent ends with its own power-up
   const res = r.results || [];
   if (res.some(x => x && x.ok === false) || r.failed) return;
   const n = type === 'restore' ? (r.restored || 0) : type === 'detweak' ? (r.reset || 0) : res.filter(x => x && x.ok !== false).length;
@@ -960,6 +990,8 @@ function openPalette() {
     { label: 'Explorer neu starten', hint: 'Taskleiste und Explorer neu laden', icon: 'refresh', run: () => runJob('explorer-restart', {}) },
     { label: 'BIOS-Check öffnen', hint: 'Was du im BIOS für deine Spiele einstellen solltest', icon: 'chip', run: () => navigate('bios') },
     { label: 'Vorgemerkte Änderungen anwenden', hint: 'Anwenden-Leiste ausführen', icon: 'check', run: () => applyPending(), when: () => ctx.pending.size > 0 },
+    { label: 'Einrichtungs-Assistent starten', hint: 'PC erkennen, Ziel wählen, Paket anwenden', icon: 'rocket', run: () => openSetup(ctx, { reopen: true }) },
+    { label: 'PC-Score neu prüfen', hint: 'Score aus echten Signalen berechnen', icon: 'gauge', run: () => { navigate('overview'); runJob('score-check', {}, { overlay: false, quiet: true }).then(() => ctx.emit('backups')); } },
     { label: 'Animationen umschalten', hint: 'Maximal / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' || ctx.settings.motion === 'off' ? 'max' : 'reduced' }) }
   ];
   function build() {

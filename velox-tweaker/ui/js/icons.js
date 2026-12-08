@@ -78,6 +78,12 @@ const P = {
   log: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".9" fill="currentColor"/><circle cx="4" cy="12" r=".9" fill="currentColor"/><circle cx="4" cy="18" r=".9" fill="currentColor"/>',
   download: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M4.5 19.5h15"/>',
   pin: '<path d="M12 21s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.2 6.5 11 6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  // ---- wave 2 (Zeitleiste, Profil teilen, PC-Score)
+  share: '<circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="m8.1 10.8 7.8-3.6M8.1 13.2l7.8 3.6"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.8"/><path d="M15.5 8.5V6A1.8 1.8 0 0 0 13.7 4.2H6A1.8 1.8 0 0 0 4.2 6v7.7A1.8 1.8 0 0 0 6 15.5h2.5"/>',
+  upload: '<path d="M12 15.5v-11M7 9.5l5-5 5 5"/><path d="M4.5 19.5h15"/>',
+  timeline: '<path d="M6 3.5v17"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><path d="M11 7h8.5M11 12h6M11 17h8.5"/>',
+  trend: '<path d="m3.5 16.5 5.2-5.2 3.6 3.6 6.2-7"/><path d="M14.5 7.9h4v4"/>',
   gauge: '<path d="M4.2 17.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13.5 3.5-4.5"/><circle cx="12" cy="13.5" r="1.3"/>',
   zap: '<path d="M13 2.8 4.8 13.2c-.3.4 0 .8.4.8H11l-1 7.2 8.2-10.4c.3-.4 0-.8-.4-.8H12l1-7.2Z"/>',
   keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9"/>',

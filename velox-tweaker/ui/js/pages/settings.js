@@ -1,7 +1,7 @@
 // Einstellungen: start sound + replay, motion, safety switches, KI providers (settings-ai.js), about + Testmodus.
 // (The accent picker is gone: the brand has one signal colour. settings.accent stays in settings.json, unused.)
 import { icon } from '../icons.js';
-import { h, clear, button, toggle, segmented, optionRow, toast, confirmDialog, badge, append, radioKeys, startHint } from '../ui.js';
+import { h, clear, button, toggle, segmented, optionRow, toast, confirmDialog, badge, append, radioKeys, startHint, fmtDate } from '../ui.js';
 import { aiSection } from './settings-ai.js';
 import { splash } from '../splash.js';
 // ---- Themes & Motion (VELOX 2.0): Aussehen (colour themes, motion levels, living background)
@@ -91,6 +91,16 @@ export default {
     }
     radioKeys(rpList, (b) => b.click());
 
+    // ---------- Einrichtungs-Assistent (VELOX 2.1): re-open the first-start flow
+    const GOAL_NAMES = { gaming: 'Gaming', esport: 'Esport', laptop: 'Laptop', streamer: 'Streamer', safe: 'Sicher' };
+    const setupText = () => {
+      const st = s().setup || {};
+      if (!st.done) return 'Noch nicht abgeschlossen.';
+      return (st.skipped ? 'Übersprungen am ' : 'Abgeschlossen am ') + (st.at ? fmtDate(st.at) : '–') + (st.goal ? ' · Ziel: ' + (GOAL_NAMES[st.goal] || st.goal) : '') + '.';
+    };
+    const setupState = h('span', { class: 'fine', 'data-testid': 'setup-state', text: setupText() });
+    const setupBtn = button({ label: 'Einrichtung starten', icon: 'rocket', size: 'sm', attrs: { 'data-testid': 'setup-reopen' }, onClick: () => ctx.openSetup({ reopen: true }) });
+
     // ---------- KI providers
     const ai = aiSection(ctx);
 
@@ -118,6 +128,9 @@ export default {
           h('div', { class: 'field-label', text: 'Windows-Wiederherstellungspunkte' }),
           h('p', { class: 'fine', text: 'Ein Wiederherstellungspunkt kann mehrere GB Speicher belegen. VELOX braucht ihn nicht, um etwas rückgängig zu machen – er ist nur ein zusätzliches Netz.' }),
           rpList)),
+      section('setup', 'rocket', 'Einrichtungs-Assistent', 'Der geführte Start: PC erkennen, Ziel wählen, Paket anwenden.',
+        optionRow({ icon: 'rocket', title: 'Einrichtung erneut durchgehen', desc: 'PC erkennen, Ziel und Look wählen, optional eine KI – und dein Paket mit einem Klick anwenden. Nichts passiert ohne Vorschau.', control: setupBtn }),
+        h('div', { class: 'wz-state' }, setupState)),
       section('ai', 'sparkles', 'KI', 'Welche KI der KI-Optimierer nutzt. Am besten: Claude Code mit deinem Claude-Abo.', ai.el),
       section('about', 'info', 'Über VELOX', 'Version und Umgebung.', aboutBrand, about,
         h('div', { class: 'note ' + (m.simulate ? 'note-warn' : 'note-info') + ' mt-16' }, icon('flask', 15), h('span', { text: m.simulate
@@ -132,6 +145,7 @@ export default {
       startSound.setChecked(s().startSound !== false); markRp(rpMode(s()));
       intro.select(introMode(s())); introRow.querySelector('.opt-desc').textContent = introDesc(introMode(s()));
       look.refresh();   // ---- Themes & Motion
+      setupState.textContent = setupText();
     });
   }
 };

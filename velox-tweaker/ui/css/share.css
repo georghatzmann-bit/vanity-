@@ -1,0 +1,80 @@
+/* VELOX - Profil teilen (ui/js/pages/share.js). Same system as app.css / presets.css (the diff lists reuse the
+   .pv-* classes of the Preset preview); colours only through the theme variables. */
+
+.sh-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.sh-card { display: grid; gap: 16px; align-content: start; }
+.sh-field { display: grid; gap: 8px; }
+.sh-input, .sh-paste, .sh-code {
+  width: 100%; border: 0; border-radius: var(--r-ctl); background: var(--s1); color: var(--text); font: inherit; font-size: var(--fs-2); padding: 0 12px; box-shadow: inset 0 0 0 1px var(--s4);
+  transition: box-shadow var(--t) var(--ease);
+}
+.sh-input { height: 40px; }
+.sh-input:focus, .sh-paste:focus, .sh-code:focus { outline: none; box-shadow: inset 0 0 0 1px var(--muted); }
+.sh-input:focus-visible, .sh-paste:focus-visible, .sh-code:focus-visible { outline: var(--focus-outline, 2px solid var(--accent)); outline-offset: 2px; }
+.sh-paste, .sh-code { padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.5; resize: vertical; min-height: 84px; word-break: break-all; }
+.sh-code { background: var(--well); color: var(--text-2); }
+.sh-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.sh-sum-list { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; border-radius: var(--r-ctl); overflow: hidden; background: var(--s4); box-shadow: inset 0 0 0 1px var(--s4); }
+.sh-sum-row { display: grid; grid-template-columns: 24px 150px minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px; background: var(--card); font-size: var(--fs-3); }
+.sh-sum-ic { color: var(--muted); display: grid; place-items: center; }
+.sh-sum-l { color: var(--muted); }
+.sh-sum-v { color: var(--text); font-weight: 600; font-size: var(--fs-2); min-width: 0; overflow-wrap: anywhere; }
+.sh-sum-load { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-3); padding: 8px 0; }
+.sh-saved { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-ctl); background: var(--risk-safe-bg); color: var(--risk-safe); flex-wrap: wrap; }
+.sh-saved[hidden] { display: none; }
+.sh-saved-text { display: grid; gap: 2px; flex: 1; min-width: 200px; font-size: var(--fs-3); color: var(--text-2); }
+.sh-saved-text strong { color: var(--text); font-size: var(--fs-2); overflow-wrap: anywhere; }
+.sh-details summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: var(--fs-3); color: var(--muted); list-style: none; padding: 4px 0; }
+.sh-details summary::-webkit-details-marker { display: none; }
+.sh-details summary svg { transition: transform var(--t) var(--ease); }
+.sh-details[open] summary svg { transform: rotate(90deg); }
+.sh-details summary:hover { color: var(--text); }
+.sh-details .sh-code { margin-top: 8px; }
+.sh-priv { display: flex; gap: 8px; align-items: flex-start; color: var(--faint); }
+.sh-priv svg { flex: none; margin-top: 2px; }
+.sh-priv p { margin: 0; }
+
+/* import */
+.sh-dropzone {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px; border-radius: var(--r-card); background: var(--tint-1);
+  box-shadow: inset 0 0 0 1px var(--s4); border: 1px dashed var(--s4); transition: background var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+.sh-dropzone.is-over { background: rgba(var(--accent-rgb), .08); box-shadow: inset 0 0 0 1px var(--accent); }
+.sh-drop { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-3); }
+.sh-drop strong { color: var(--text); font-size: var(--fs-2); }
+.sh-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sh-error { margin-top: 0; }
+
+/* preview */
+.sh-result { display: grid; gap: 16px; margin-top: 24px; }
+.sh-result:empty { display: none; }
+.sh-preview { display: grid; gap: 16px; }
+.sh-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sh-result-head > div { display: grid; gap: 4px; min-width: 0; }
+.sh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sh-stat { display: grid; gap: 4px; padding: 12px 16px; border-radius: var(--r-ctl); background: var(--tint-1); box-shadow: inset 0 0 0 1px var(--s4); }
+.sh-stat strong { font-size: 24px; line-height: 1; font-weight: 600; color: var(--text); }
+.sh-stat span { font-size: var(--fs-3); color: var(--muted); }
+.sh-stat.is-muted strong { color: var(--muted); }
+.sh-stat.is-warn strong { color: var(--warn); }
+.sh-theme { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-ctl); background: var(--tint-1); box-shadow: inset 0 0 0 1px var(--s4); font-size: var(--fs-3); color: var(--muted); }
+.sh-theme.is-change { color: var(--text); }
+.sh-h3 { font-size: var(--fs-2); font-weight: 600; }
+.sh-games { display: grid; gap: 8px; }
+.sh-game { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--r-ctl); background: var(--tint-1); box-shadow: inset 0 0 0 1px var(--s4); }
+.sh-game-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sh-game-list, .sh-rej-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-3); }
+.sh-game-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; box-shadow: inset 0 1px 0 var(--s4); flex-wrap: wrap; }
+.sh-game-row:first-child { box-shadow: none; }
+.sh-game-key { color: var(--text-2); }
+.sh-game-chg { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.sh-rej-list li { color: var(--muted); }
+.sh-rej-list strong { color: var(--text-2); }
+.sh-apply { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 16px; box-shadow: inset 0 1px 0 var(--s4); }
+.sh-parts { display: grid; gap: 8px; }
+.sh-apply-btns { display: flex; gap: 8px; margin-left: auto; }
+
+@media (max-width: 1080px) { .sh-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .sh-sum-row { grid-template-columns: 24px minmax(0, 1fr); } .sh-sum-v { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .sh-details summary svg, .sh-dropzone, .sh-input { transition: none; } }

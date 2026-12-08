@@ -4,6 +4,8 @@ import { h, clear, scoreRing, button, countUp, fmtRelative, fmtDate, fmtNumber, 
 import { api, request } from '../api.js';
 import { severityBadge, applyFix } from './advisor.js';
 import { engineShort } from '../ai.js';
+// ---- PC-Score 2.0: the honest score with history (core/Score.ps1)
+import { mountScoreCard } from './score.js';
 
 const pick = (...v) => v.find(x => x !== undefined && x !== null && x !== '');
 
@@ -288,8 +290,11 @@ export default {
       tunerTile(),
       tile('board', 'BIOS-Check', 'Was du im BIOS für deine Spiele einstellen solltest', 'bios'));
 
+    // ---- PC-Score 2.0 (score.js): right below the hero
+    const scoreCard = mountScoreCard(ctx);
     append(el, 
       hero,
+      scoreCard.el,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Erkannt beim letzten Scan. VELOX wählt passende Tweaks automatisch danach aus.' })),
         scanBadge),
       sysGrid,

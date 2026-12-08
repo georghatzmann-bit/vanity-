@@ -1,0 +1,102 @@
+/* VELOX - Verlauf / Änderungs-Zeitleiste (ui/js/pages/timeline.js). Same system as app.css; colours only through
+   the theme variables (--accent, --ok / --warn / --err, --text / --muted / --faint, --s1..s4, --tint-*). */
+
+.tl-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.tl-head-icon { flex: none; width: 48px; height: 48px; border-radius: var(--r-card); display: grid; place-items: center; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); color: var(--text); }
+.tl-head-text { flex: 1; min-width: 240px; display: grid; gap: 4px; }
+.tl-head-actions { display: flex; align-items: center; gap: 12px; }
+.tl-count { font-size: var(--fs-3); color: var(--muted); white-space: nowrap; }
+
+.tl-tools { display: grid; gap: 12px; }
+.tl-search {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border-radius: var(--r-ctl); background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4);
+  color: var(--muted); transition: box-shadow var(--t) var(--ease);
+}
+.tl-search:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
+.tl-search-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-2); }
+.tl-search-input::-webkit-search-cancel-button { display: none; }
+.tl-search-input:focus-visible { outline: none; }
+.tl-search-clear[hidden] { display: none; }
+.tl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); cursor: pointer; font: inherit; font-size: var(--fs-3); font-weight: 600;
+  color: var(--muted); background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 80ms var(--ease);
+}
+.tl-chip:hover { color: var(--text); background: var(--s2); }
+.tl-chip:active { transform: scale(.97); }
+.tl-chip:focus-visible { outline: var(--focus-outline, 2px solid var(--accent)); outline-offset: 2px; }
+.tl-chip.is-on { color: var(--text); background: var(--sel-bg); box-shadow: var(--sel-edge); }
+.tl-chip-n { font-size: 11px; color: var(--faint); }
+.tl-chip.is-on .tl-chip-n { color: var(--text-2); }
+
+/* ------------------------------------------------------------------ days + events */
+.tl-list { display: grid; gap: 8px; }
+.tl-day { margin: 16px 0 4px; font-size: var(--fs-2); font-weight: 600; color: var(--text); }
+.tl-day:first-child { margin-top: 0; }
+.tl-day-list { display: grid; }
+.tl-event { display: grid; grid-template-columns: 48px 32px minmax(0, 1fr); gap: 0 12px; position: relative; }
+.tl-time { padding-top: 14px; font-size: var(--fs-3); color: var(--faint); text-align: right; }
+.tl-rail { position: relative; display: flex; justify-content: center; padding-top: 8px; }
+.tl-rail::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--s4); }
+.tl-day-list > .tl-event:first-child .tl-rail::before { top: 22px; }
+.tl-day-list > .tl-event:last-child .tl-rail::before { bottom: calc(100% - 22px); }
+.tl-day-list > .tl-event:only-child .tl-rail::before { display: none; }
+.tl-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); color: var(--muted); }
+.tl-tweak-on .tl-dot, .tl-preset .tl-dot, .tl-profile .tl-dot, .tl-plan .tl-dot, .tl-setup .tl-dot { color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .55); }
+.tl-tweak-off .tl-dot, .tl-restore .tl-dot { color: var(--text); }
+.tl-score .tl-dot, .tl-doctor .tl-dot, .tl-restorepoint .tl-dot, .tl-setup-done .tl-dot { color: var(--ok); }
+.tl-card {
+  display: flex; align-items: flex-start; gap: 16px; margin: 4px 0; padding: 12px 16px; min-width: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--edge), var(--shadow);
+  transition: box-shadow var(--t) var(--ease), transform var(--t) var(--ease);
+}
+.tl-event:hover .tl-card { box-shadow: var(--edge-hi), var(--shadow); }
+.tl-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.tl-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-3); }
+.tl-kind { font-weight: 600; color: var(--text-2); }
+.tl-source { color: var(--faint); }
+.tl-source::before { content: "·"; margin-right: 8px; }
+.tl-title { font-size: var(--fs-2); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.tl-detail { margin: 0; font-size: var(--fs-3); color: var(--muted); overflow-wrap: anywhere; }
+.tl-chipsline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.tl-fact { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-chip); font-size: 11.5px; color: var(--muted); background: var(--tint-2); }
+.tl-fact.is-rel { background: transparent; padding-left: 0; color: var(--faint); }
+.tl-fact.is-lock { color: var(--faint); }
+.tl-actions { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.tl-more {
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-3); cursor: pointer;
+}
+.tl-more:hover { color: var(--text); background: var(--tint-2); }
+.tl-more:focus-visible { outline: var(--focus-outline, 2px solid var(--accent)); outline-offset: 2px; }
+.tl-more svg { transition: transform var(--t) var(--ease); }
+.tl-event.open .tl-more svg { transform: rotate(180deg); }
+.tl-details { grid-column: 3; margin: 0 0 8px; padding: 12px 16px; border-radius: var(--r-card); background: var(--well); box-shadow: inset 0 0 0 1px var(--s4); min-width: 0; }
+.tl-details[hidden] { display: none; }
+.tl-entries { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tl-entry { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 4px 16px; font-size: var(--fs-3); }
+.tl-entry-what { color: var(--text); font-weight: 600; }
+.tl-entry-target { grid-column: 2; color: var(--faint); overflow-wrap: anywhere; font-size: 11px; }
+.tl-entry-change { grid-column: 2; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 11.5px; flex-wrap: wrap; }
+.tl-skel { padding: 16px; }
+/* checks (PC-Score, PC-Doktor, restore point): quieter than the changes they sit between */
+.tl-event.is-minor .tl-card { background: transparent; box-shadow: none; padding: 6px 16px; margin: 0; }
+.tl-event.is-minor .tl-title { font-size: var(--fs-3); font-weight: 500; color: var(--text-2); }
+.tl-event.is-minor .tl-top { display: none; }
+.tl-event.is-minor .tl-detail { display: none; }
+.tl-event.is-minor .tl-chipsline { display: none; }
+.tl-event.is-minor .tl-time { padding-top: 8px; }
+.tl-event.is-minor .tl-rail { padding-top: 4px; }
+.tl-event.is-minor .tl-dot { width: 20px; height: 20px; align-self: start; margin-top: 4px; }
+.tl-event.is-minor .tl-dot svg { width: 11px; height: 11px; }
+.tl-event.is-minor .tl-main { grid-template-columns: 1fr; }
+.tl-event.is-minor .tl-title::after { content: attr(data-sub); margin-left: 12px; color: var(--faint); font-weight: 400; }
+.tl-event.is-sim .tl-card { box-shadow: var(--edge), var(--shadow); }
+
+@media (max-width: 900px) {
+  .tl-event { grid-template-columns: 40px 28px minmax(0, 1fr); gap: 0 8px; }
+  .tl-card { flex-wrap: wrap; padding: 12px; }
+  .tl-actions { justify-content: flex-start; }
+  .tl-entry { grid-template-columns: minmax(0, 1fr); }
+  .tl-entry-target, .tl-entry-change { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .tl-card, .tl-more svg, .tl-chip { transition: none; } }
+html[data-motion="reduced"] .tl-card, html[data-motion="off"] .tl-card, html[data-motion="reduced"] .tl-more svg, html[data-motion="off"] .tl-more svg { transition: none; }
