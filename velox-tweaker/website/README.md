@@ -8,7 +8,8 @@ oder jedem anderen Webspace.
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Startseite als scroll-gesteuerter Film (VELOX 2.0): 3D-Zündung als Hero, Prolog mit echten Zahlen, 9 gepinnte Kapitel (KI-Spiel-Tuner, Gaming Lab, PC-Doktor, Frag VELOX, Pakete, Farben, Reinigung, BIOS, Alles zurück) mit echten App-Screenshots in 3D-Rahmen, danach Fundament, Vergleich, Sicherheit, Download, FAQ, Changelog |
+| `index.html` | Startseite als **ein durchgehender Film** (Redesign zu VELOX 2.1): acht Kapitel, je eine Überschrift (2–5 Wörter) und eine kurze Zeile – Zündung, KI-Spiel-Tuner, Gaming Lab, PC-Doktor, Pakete, Farben, Alles rückgängig, Download. Jedes Kapitel hat ein kleines Klick-/Touch-Spielzeug. Darunter nur eine winzige Fußzeile |
+| `faq.html` | Alles, was nicht in den Film passt: Installieren (mit SmartScreen-Hinweis und Systemvoraussetzungen), häufige Fragen, Vergleich „Selbst machen oder VELOX“, Sicherheit, Zahlen und der **Changelog** |
 | `bios.html` | Die Handy-Checkliste zum BIOS-Optimierer (öffnet sich über den QR-Code in VELOX) |
 | `impressum.html`, `datenschutz.html` | **Vorlagen** – müssen vor dem Veröffentlichen ausgefüllt werden (siehe unten) |
 | `404.html` | Seite für falsche Links |
@@ -19,9 +20,9 @@ oder jedem anderen Webspace.
 | `assets/img/app/` | Echte App-Screenshots (WebP, 1360 und 760 px) – erzeugt von `tools/capture-screens.mjs` |
 | `assets/img/hero-*.webp` | Hero-Standbild (ohne WebGL, ohne JavaScript, bei „Bewegung reduzieren“) – erzeugt von `tools/capture-hero.mjs` aus der echten 3D-Szene |
 | `assets/img/` | außerdem Handy-Bild und Vorschaubild für Social Media (`og.png`) |
-| `assets/js/film/` | `film.js` (Scroll-Film, Typografie, Zähler, Farben-Demo, Paket-Baukasten), `scene.js` (WebGL-Szene) |
+| `assets/js/film/` | `film.js` (Scroll-Film: ein Wert `f` aus der Scroll-Position, Kapitel, Schnitte, HUD, Wischen, Tastatur, Ton), `widgets.js` (die Spielzeuge: Tuner-Demo, Frametime-Kurve, App-Fenster, Farben, Pakete, Zurückspulen, Download-Knopf), `scene.js` (die eine WebGL-Welt) |
 | `assets/vendor/three/` | three.js r170 (MIT-Lizenz, Datei `LICENSE`), lokal – kein CDN. Wird erst nach dem ersten Bild nachgeladen |
-| `assets/css/film.css`, `accents.css` | Film-Layout; `accents.css` wird **erzeugt** (nicht von Hand ändern) |
+| `assets/css/film.css`, `faq.css`, `accents.css` | Film-Layout; Zusatz-Stile der FAQ-Seite; `accents.css` wird **erzeugt** (nicht von Hand ändern) |
 | `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/themes.css` – alle Zahlen und Farbthemen der Seite |
 | `tools/` | `build-stats.mjs`, `capture-screens.mjs`, `capture-hero.mjs` |
 | `assets/data/bios/recommendations.json` | Kopie von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) |
@@ -40,21 +41,22 @@ oder jedem anderen Webspace.
 ## Was du bei einem neuen Release änderst
 
 1. **Version und Download-Link:** in `assets/js/config.js` (`version`, `download`, `size`).
-   Die gleiche Versionsnummer steht als Rückfall (für Besucher ohne JavaScript) auch noch an drei
-   Stellen in `index.html` – einfach mit „Suchen und Ersetzen“ `1.3.0` durch die neue Nummer ersetzen.
+   Die gleiche Versionsnummer steht als Rückfall (für Besucher ohne JavaScript) auch noch in `index.html`
+   und `faq.html` – einfach mit „Suchen und Ersetzen“ `2.1.0` durch die neue Nummer ersetzen.
    Der Test (`tests/site-test.mjs`) meldet, wenn etwas nicht zusammenpasst – auch, wenn die Nummer
    nicht zu `velox-tweaker/VERSION` passt.
-2. **Changelog:** in `index.html` im Abschnitt `id="changelog"` einen neuen Eintrag oben einfügen und
+2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"` einen neuen Eintrag oben einfügen und
    `latest` vom alten zum neuen Eintrag verschieben.
 3. **Download-Link:** Er zeigt im Moment auf den Branch `claude/new-session-apxmkj`. Wenn alles in
    `main` landet, wird daraus
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe`
-   (in `config.js` **und** in `index.html` ersetzen). Noch besser auf Dauer: eine GitHub-Release mit
+   (in `config.js` **und** in `index.html` / `faq.html` ersetzen). Noch besser auf Dauer: eine GitHub-Release mit
    der `VeloxSetup.exe` als Anhang, dann den Release-Link nehmen.
 4. **Zahlen** (472 Tweaks, 9 Presets, 636 Detweak-Stellen, 291/171/10 Risiko-Stufen, 37 Reinigungs­ziele,
    14 Reparatur-Werkzeuge) kommen aus `velox-tweaker/data/`. Ändert sich der Katalog, sagt dir der
-   Test genau, welche Zahl auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` in
-   `index.html`, die Balken-Anteile in `assets/css/site.css` bei `.riskbar-track`).
+   Test genau, welche Zahl auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` im Abschnitt „In Zahlen“
+   von `faq.html`, die Balken-Anteile in `assets/css/site.css` bei `.riskbar-track`). Der Film selbst zeigt nur
+   wenige Zahlen (Spiel-Profile, Module, Farbthemen); `film.js` füllt sie aus `stats.json`.
 5. **BIOS-Texte geändert?** `velox-tweaker/data/bios/recommendations.json` wieder nach
    `assets/data/bios/recommendations.json` kopieren.
 6. **Neue Screenshots?** Aus `velox-tweaker/tests/ui/screenshots/` (neu erzeugen mit
@@ -150,7 +152,9 @@ python -m http.server 8000        # dann http://localhost:8000/ öffnen
 ```
 
 Tests (Playwright mit Chromium; prüft alle Seiten hell/dunkel auf PC und Handy, Links, Zahlen,
-Version, BIOS-Checkliste inkl. Offline-Betrieb, und speichert Screenshots in `tests/screenshots/`):
+Version, den Film (Textmenge pro Kapitel, jede Klick-Funktion mit Maus, Touch und Tastatur, Wischen, Download-Halten),
+Rückfälle (ohne JavaScript/WebGL, reduzierte Bewegung), BIOS-Checkliste inkl. Offline-Betrieb, und speichert
+Screenshots in `tests/screenshots/`):
 
 ```
 node velox-tweaker/website/tests/site-test.mjs
@@ -166,31 +170,47 @@ node velox-tweaker/brand/tools/check-copies.mjs    # brand/-Kopien noch identisc
 - Orange (`#FF5A1F`) nur für die Haupt-Knöpfe, den Fokus-Rahmen und die kleinen „Schnitt“-Striche.
 
 
-## Der Film – so ist er gebaut (VELOX 2.0)
+## Der Film – so ist er gebaut (Redesign zu VELOX 2.1)
 
-- **Hero:** echte 3D-Szene (three.js, lokal). Das VELOX-Wortzeichen als 3D-Buchstaben, jeder einmal geschnitten und
-  in den „Versatz“ geschlagen (Zündung, ca. 1,6 s). Scrollen öffnet den Schnitt, die Kamera fährt durch das Licht
-  ins Datenfeld. Ton ist aus; „Ton: an“ spielt einen kleinen selbst erzeugten Zündungs-Ton (Web Audio, keine Datei).
-- **Kapitel:** `<section data-film data-len="…">` – die Länge in Bildschirmhöhen. Elemente mit `data-r="von,bis"`
-  bekommen `--r` (0..1) aus dem Fortschritt des Kapitels; Kapitel bekommen `--t`. Schritte (`.step`) und Bilder
-  (`.shot-layer data-for="0,1"`) schalten mit dem Scroll um. Pro Kapitel gibt es ein 3D-Motiv in `scene.js`.
-- **Farben-Demo:** `html[data-accent="cyber"]` färbt Seite und 3D-Szene mit den Farbthemen der App um
-  (`accents.css`, erzeugt aus `brand/themes.css`). Die Wahl wird im Browser gemerkt.
-- **Ohne Film:** Ohne JavaScript, ohne WebGL oder bei „Bewegung reduzieren“ ist die Seite normaler, vollständig
-  lesbarer Text mit Hero-Standbild. Bei „Bewegung reduzieren“ wird three.js nicht einmal geladen. Auf Handys
-  (< 900 px) gibt es keine gepinnten Kapitel und eine einfachere Szene.
-- **Leistung:** Pixel-Verhältnis der Leinwand maximal 1,6 (Handy 1,25); die Szene pausiert, wenn der Tab verdeckt ist
-  oder der Film vorbei ist; sinkt die Bildrate, nimmt sie automatisch Qualität zurück. Eigenes JavaScript klein
-  (Test: < 250 KB gzip ohne three.js), alle Screenshots sind `loading="lazy"`.
-- **Ehrlich:** Keine erfundenen Zahlen. Zähler lesen `stats.json`; die Beispielkurve im Gaming Lab ist als solche
-  beschriftet; die Screenshots stammen aus dem Testmodus (Beispieldaten) und der Seite steht das dabei. Das
-  „Vorher/Nachher“-Ergebnisbild des KI-Tuners wird bewusst **nicht** gezeigt (Beispiel-Prozentzahl).
+Die Seite ist ein einziger, durchgehender Film. Wenig Text, große Schrift, viel Bild – für Handy und PC.
+
+- **Ein Film, eine Welt:** Eine feste Leinwand (WebGL, three.js lokal) hinter allem. Die Welt „endet“ nie: ein
+  Partikelfeld, das von Kapitel zu Kapitel seine Form wechselt (Feld → Netz → Kamm → Radar → Sockel → Ring →
+  Zifferblatt → Kern), dazu die Kamera, die den Weg abfliegt. Das VELOX-Zeichen (jeder Buchstabe einmal geschnitten)
+  zündet im ersten Kapitel; scrollen öffnet den Schnitt, die Kamera fliegt durch das Licht.
+- **Scroll = Zeit:** `film.js` macht aus der Scroll-Position eine einzige Zahl `f` (0..7). Ganze Zahlen = Kapitel
+  „hält“ (hier kann man spielen), dazwischen läuft ein Schnitt (Speedlines, Klinge, Ring; Überschrift-Hälften gleiten
+  durcheinander). Alles andere (HUD, Wörter, Spielzeuge) ist eine reine Funktion von `f` – rückwärts scrollen spielt
+  den Film rückwärts. Längen der Kapitel: `LEN` in `film.js`.
+- **HUD:** Timecode, Kapitelname und acht Kapitel-Punkte auf einer Zeitleiste (antippen = springen).
+- **Klick-/Touch-Funktionen** (Maus, Touch und Tastatur): Hero antippen = Funken + Stoßwelle, halten = aufladen,
+  ziehen = Logo kippen; Pfeiltasten und Wischen links/rechts = Kapitel; KI-Tuner-Demo; Frametime-Kurve durchfahren;
+  App-Fenster antippen = nächster echter Screenshot (Flug durch das alte Bild); Pakete antippen = 3D-Blöcke stapeln
+  mit Zähler; Farbpunkt antippen = alles umfärben (UI + 3D + App-Fenster, Welle, wird gemerkt); Zurückspulen;
+  Download-Knopf 0,6 s halten (oder einfach klicken / Enter). Vibration (`navigator.vibrate`), wo es geht; Ton-Schalter
+  (standardmäßig aus) mit selbst erzeugtem Zündungs-Ton.
+- **Kapitel = `<section class="scene" data-scene>`** mit genau einer Überschrift (`.ttl`) und einer Zeile (`.line`),
+  dazu optional ein Spielzeug (`.widget`). Neue Kapitel: Abschnitt in `index.html` ergänzen, `LEN`, `CUTS` in `film.js`
+  und eine Formation in `scene.js` (`makeForms`) anpassen.
+- **Farben:** `html[data-accent="cyber"]` färbt Seite und 3D-Welt mit den Farbthemen der App um (`accents.css`, erzeugt
+  aus `brand/themes.css`). Die Wahl wird im Browser gemerkt. Hell/Dunkel (Knopf oben) wirkt auch im Film.
+- **Ohne Film:** Ohne JavaScript, bei „Bewegung reduzieren“ oder ohne WebGL gibt es Rückfälle: ohne JavaScript und bei
+  „Bewegung reduzieren“ eine normale, lesbare Seite mit denselben acht kurzen Texten (bei „Bewegung reduzieren“ laufen
+  die Spielzeuge ohne Animation, three.js wird nicht einmal geladen); ohne WebGL läuft der Film mit DOM-Effekten, HUD
+  und Spielzeugen auf dunklem Grund mit dem Hero-Standbild.
+- **Handy zuerst:** Getestet bei 390×844 und 360×740: gepinnte Szenen funktionieren per Touch, 3D mit niedrigerem
+  Pixel-Verhältnis (max. 1,25), Tippflächen ≥ 44 px, kein seitliches Scrollen, `svh`-Einheiten, Safe-Area-Abstände.
+- **Leistung:** Pixel-Verhältnis der Leinwand maximal 1,6 (Handy 1,25); sinkt die Bildrate, nimmt die Welt automatisch
+  Qualität zurück (weniger Partikel, kleinere Auflösung). Eigenes JavaScript klein (Test: < 250 KB gzip ohne
+  three.js), three.js wird erst nach dem ersten Bild nachgeladen, Bilder höchstens 150 KB.
+- **Ehrlich:** Keine erfundenen Zahlen. Die Tuner-Demo sagt „Demo – keine Messung“, die Kurve im Gaming Lab ist als
+  „Beispielkurve“ beschriftet, die App-Fenster stammen aus dem Testmodus („Beispieldaten“).
 
 ## Vor jedem Release erneuern
 
 ```
 node velox-tweaker/website/tools/capture-screens.mjs     # alle App-Seiten neu fotografieren (Mock-Backend, ändert nichts)
-node velox-tweaker/website/tools/capture-hero.mjs        # Hero-Standbild aus der 3D-Szene
+node velox-tweaker/website/tools/capture-hero.mjs        # Hero-Standbild aus der 3D-Welt (?poster)
 node velox-tweaker/website/tools/build-stats.mjs         # Zahlen + Farbthemen aus data/ und brand/
 node velox-tweaker/website/tests/site-test.mjs           # alles prüfen (Screenshots in tests/screenshots/)
 ```

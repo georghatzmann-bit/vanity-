@@ -1,0 +1,12 @@
+/* VELOX website - faq.html only: the in-page menu and the numbers row. Everything else comes from site.css. */
+.faq-top { padding-block: clamp(48px, 8vw, 96px) 0; border-top: 0; }
+.faq-top h1 { font-size: clamp(2.2rem, 6vw, 4.2rem); letter-spacing: -.035em; max-width: 18ch; }
+.subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.subnav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 999px; text-decoration: none; font-weight: 600; font-size: .9375rem; color: var(--text-2); }
+.subnav a:hover { color: var(--text); border-color: var(--text-3); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--line-2); }
+.facts .fact { padding: 18px 16px 18px 0; }
+.facts dd { margin: 0; font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight: 700; line-height: 1; color: var(--text); }
+.facts dt { margin-top: 8px; font-size: .8125rem; color: var(--text-2); line-height: 1.35; }
+.risk-line { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 24px 0 0; font-size: .875rem; }
+.risk-line .risk { display: inline-flex; align-items: center; gap: 8px; }

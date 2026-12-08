@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Fragen, Vergleich und Neues – VELOX</title>
+<meta name="description" content="Alles, was nicht in den Film passt: so installierst du VELOX, häufige Fragen, der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
+<meta name="theme-color" content="#0C0D0F">
+<link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/faq.html">
+<link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/app-icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="assets/icons/app-icon-256.png">
+<link rel="stylesheet" href="brand/tokens.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/accents.css">
+<link rel="stylesheet" href="assets/css/faq.css">
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/config.js" defer></script>
+<script src="assets/js/site.js" defer></script>
+</head>
+<body>
+<svg class="visually-hidden" aria-hidden="true" focusable="false">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-journal" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16.5 6.5l3 3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4M12 17h.01"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite">
+      <img class="on-dark" src="brand/wordmark-small.svg" alt="VELOX" width="68" height="16">
+      <img class="on-light" src="brand/wordmark-small-light.svg" alt="VELOX" width="68" height="16">
+    </a>
+    <div class="header-actions">
+      <a class="btn btn-ghost btn-sm" href="./">Zum Film</a>
+      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Helles Design einschalten">
+        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="btn btn-primary btn-sm header-cta header-cta-sm" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">Download</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="section faq-top" aria-labelledby="faq-h1">
+    <div class="wrap">
+      <p class="eyebrow">Alles, was nicht in den Film passt</p>
+      <h1 id="faq-h1">Fragen, Vergleich und Neues</h1>
+      <nav class="subnav" aria-label="Auf dieser Seite">
+        <a href="#installieren">Installieren</a>
+        <a href="#faq">Häufige Fragen</a>
+        <a href="#vergleich">Vergleich</a>
+        <a href="#sicherheit">Sicherheit</a>
+        <a href="#zahlen">In Zahlen</a>
+        <a href="#changelog">Neu in VELOX</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="section" id="installieren" aria-labelledby="installieren-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Installieren</p>
+        <h2 id="installieren-title">In zwei Minuten installiert.</h2>
+        <p>Eine einzige Datei, <span data-velox="size">rund 1,7 MB</span>. Updates installierst du genauso – deine Einstellungen und Sicherungen bleiben.</p>
+      </div>
+      <div class="download-card reveal">
+        <div class="download-main">
+          <h3>So geht’s</h3>
+          <ol class="steps">
+            <li>
+              <h4>VeloxSetup.exe herunterladen</h4>
+              <p>Über den Knopf unten. Dein Browser fragt vielleicht nach, ob du die Datei behalten willst – ja.</p>
+            </li>
+            <li>
+              <h4>Doppelklick auf VeloxSetup.exe</h4>
+              <p>Zeigt Windows „Der Computer wurde durch Windows geschützt“? Das kommt, weil das Setup nicht digital signiert ist.</p>
+              <div class="smartscreen">
+                Klick dann auf:
+                <div class="smartscreen-path"><span class="ui-chip">Weitere Informationen</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg><span class="ui-chip">Trotzdem ausführen</span></div>
+              </div>
+            </li>
+            <li>
+              <h4>Mit „Ja“ bestätigen und installieren</h4>
+              <p>Die Frage „Möchten Sie zulassen, dass …“ mit <strong>Ja</strong> beantworten, dann <strong>Installieren</strong>. Unter „Optionen“ kannst du Ordner und Verknüpfungen ändern.</p>
+            </li>
+            <li>
+              <h4>VELOX starten</h4>
+              <p>Ab jetzt über das VELOX-Symbol auf dem Desktop oder im Startmenü. Nur mal schauen? Nimm <strong>VELOX Testmodus</strong> – der ändert nichts.</p>
+            </li>
+          </ol>
+          <div class="download-cta">
+            <a class="btn btn-primary btn-lg" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Kostenlos herunterladen
+            </a>
+            <p>Version <span class="mono" data-velox="version">2.1.0</span> · <a href="#changelog">Was ist neu?</a></p>
+          </div>
+        </div>
+        <div class="download-side">
+          <h3>Systemvoraussetzungen</h3>
+          <dl class="specs">
+            <div><dt>Windows</dt><dd>Windows 11 oder Windows 10 ab Version 1803</dd></div>
+            <div><dt>.NET Framework</dt><dd>4.7.2 oder neuer<small>ist bei Windows 10 ab 1803 und bei Windows 11 schon dabei</small></dd></div>
+            <div><dt>WebView2</dt><dd>Microsoft Edge WebView2<small>bei Windows 11 dabei – fehlt sie, lädt das Setup sie selbst nach</small></dd></div>
+            <div><dt>Rechte</dt><dd>Administrator<small>VELOX ändert Windows-Einstellungen, dafür fragt Windows nach</small></dd></div>
+            <div><dt>Download</dt><dd><span data-velox="size">rund 1,7 MB</span>, eine Datei</dd></div>
+            <div><dt>Preis</dt><dd>kostenlos</dd></div>
+          </dl>
+          <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg><span>Entfernen: Windows-Einstellungen → Apps → VELOX → Deinstallieren.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="section-head center">
+        <p class="eyebrow">FAQ</p>
+        <h2 id="faq-title">Häufige Fragen</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Ist VELOX sicher?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>VELOX ist so gebaut, dass du nichts kaputt machen kannst, ohne es zu merken: Vor der ersten Änderung gibt es einen Windows-Wiederherstellungspunkt, jede Änderung landet im Protokoll und lässt sich zurückspielen, und jeder Schalter zeigt sein Risiko.</p>
+            <p>Dinge, die Windows kaputt machen oder dich ungeschützt lassen – Defender aus, Firewall aus, Updates komplett aus, Store löschen – sind gar nicht erst eingebaut. Riskante Tweaks sind in keinem Preset und brauchen deine Bestätigung.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Kostet VELOX etwas?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p><strong>Nein.</strong> VELOX ist kostenlos – ohne Abo, ohne Konto, ohne Testphase. Kosten können nur entstehen, wenn du im KI-Optimierer die <strong>Claude API</strong> mit eigenem Key nutzt (ein paar Cent pro Analyse beim Anbieter). Claude Code läuft über dein bestehendes Claude-Abo, Groq und die Smart-Analyse sind kostenlos.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Kann ich alles rückgängig machen?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Alle Einstellungen ja: Unter <strong>Sicherungen</strong> findest du jede Änderung mit dem alten Wert und holst ihn mit „Wiederherstellen“ zurück. Zusätzlich gibt es den Windows-Wiederherstellungspunkt.</p>
+            <p>Zwei Ausnahmen, die vorher als „Nicht umkehrbar“ markiert sind: Dateien, die die Reinigung gelöscht hat, und vorinstallierte Apps, die du entfernt hast. Die meisten dieser Apps kannst du aber über den Microsoft Store wieder installieren.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Bekomme ich Probleme mit Anti-Cheat (Vanguard, FACEIT, EasyAntiCheat)?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>VELOX greift nicht in Spiele ein: Es spritzt nichts in Spiele, liest keinen Spielspeicher und läuft nicht im Spiel mit. Es ändert Windows-Einstellungen – genau die, die du auch selbst ändern könntest.</p>
+            <p><strong>Wichtig:</strong> Riot Vanguard (Valorant) und FACEIT können Windows-Schutzfunktionen wie Speicher-Integrität, VBS oder CFG voraussetzen. Die Tweaks, die diese abschalten, sind in VELOX als <strong>Riskant</strong> markiert, stehen mit genau dieser Warnung da und sind in keinem Preset. Spielst du solche Spiele, lass sie aus. Eine Garantie für jedes Anti-Cheat der Welt kann niemand geben.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Warum braucht VELOX Administrator-Rechte?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Viele Einstellungen – Dienste, Energieplan, systemweite Registry-Werte, Wiederherstellungspunkte – darf unter Windows nur ein Administrator ändern. Deshalb fragt Windows beim Start nach. Die Oberfläche selbst läuft nur auf deinem PC und ist von außen nicht erreichbar.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Was schickt der KI-Optimierer ins Internet?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Mit der <strong>Smart-Analyse</strong>: gar nichts, sie läuft offline. Mit einer Online-KI (Claude oder Groq) gehen nur <strong>Hardware-Daten und die Liste, welche Tweaks aktiv sind</strong> an den gewählten Anbieter – ohne Benutzer-, Computer- oder Netzwerknamen und ohne Dateien.</p>
+            <p>Claude Code startet VELOX ohne Admin-Rechte, ohne Werkzeuge und ohne Zugriff auf deine Dateien. Jeder Vorschlag der KI wird von VELOX noch einmal geprüft.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Warum warnt Windows beim Start des Setups?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Das Setup ist nicht digital signiert. Windows SmartScreen warnt bei solchen Dateien, solange sie noch nicht oft heruntergeladen wurden. Klick auf <strong>Weitere Informationen</strong> und dann auf <strong>Trotzdem ausführen</strong>. Lade VELOX nur von dieser Seite oder aus dem offiziellen GitHub-Projekt herunter.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Bringt VELOX mehr FPS?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Das hängt von deinem PC ab – deshalb nennen wir keine Zahlen. Am meisten bringt es, wenn Windows vorher ungünstig eingestellt war: Bildschirm auf 60 Hz statt 144 Hz, Arbeitsspeicher ohne XMP/EXPO, Energiesparplan, viel Hintergrund-Ballast. Auf einem schon gut eingestellten PC ändert sich weniger. Der KI-Optimierer zeigt dir vorher, was bei dir bremst.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Funktioniert VELOX auch auf Laptops?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Ja. Es gibt ein eigenes Preset „Laptop &amp; Akku“, und Tweaks, die auf Laptops schaden würden, schlägt VELOX dort nicht vor. Desktop-Presets wie „Ultimate“ sind ausdrücklich nur für Desktop-PCs gedacht – das steht auch dabei.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Ich habe schon andere Tweaker benutzt. Ist das ein Problem?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Nein, genau dafür gibt es <strong>Detweak</strong>: Es findet, was andere Tools verstellt haben, zeigt dir den aktuellen Wert und den Windows-Standard und setzt auf Wunsch alles sauber zurück – gesichert wie jede andere Änderung. Danach kannst du direkt ein Preset anwenden.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Wie bekomme ich Updates – und wie werde ich VELOX wieder los?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>Update: neue VeloxSetup.exe herunterladen, starten, <strong>Aktualisieren</strong> klicken. Einstellungen und Sicherungen bleiben. Entfernen: Windows-Einstellungen → Apps → VELOX → Deinstallieren. Willst du vorher deine Änderungen loswerden, stell sie unter „Sicherungen“ wieder her.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="vergleich" aria-labelledby="vergleich-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Vergleich</p>
+        <h2 id="vergleich-title">Selbst machen oder VELOX?</h2>
+        <p>Alles, was VELOX macht, kannst du auch von Hand machen. Die Frage ist nur, wie lange es dauert – und ob du danach noch weißt, was du geändert hast.</p>
+      </div>
+      <table class="compare reveal">
+        <caption class="visually-hidden">Vergleich: Windows selbst einstellen oder mit VELOX</caption>
+        <thead>
+          <tr><th scope="col">Thema</th><th scope="col">Selbst machen</th><th scope="col" class="col-velox"><span>Mit VELOX</span></th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Zeit</th>
+            <td><span class="cmp-label">Selbst machen</span>Anleitungen lesen, Registry-Pfade suchen, jeden Wert einzeln setzen – schnell ein ganzer Abend.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Preset wählen, Änderungen ansehen, anwenden – ein paar Minuten.</td>
+          </tr>
+          <tr>
+            <th scope="row">Windows-Tweaks</th>
+            <td><span class="cmp-label">Selbst machen</span>Du musst selbst wissen, welcher Tipp noch stimmt. Viele alte Foren-Tweaks schaden heute eher.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>472 geprüfte Einträge, jeder mit Erklärung, Risiko-Stufe und dem genauen Wert.</td>
+          </tr>
+          <tr>
+            <th scope="row">BIOS</th>
+            <td><span class="cmp-label">Selbst machen</span>Handbuch suchen und Begriffe wie XMP, EXPO oder Resizable BAR selbst zuordnen.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Zeigt, was bei deinem Mainboard fehlt – als Checkliste aufs Handy. Einstellen musst du es trotzdem selbst.</td>
+          </tr>
+          <tr>
+            <th scope="row">Sicherheit &amp; Rückgängig</th>
+            <td><span class="cmp-label">Selbst machen</span>Nur, wenn du dir jeden alten Wert aufschreibst.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Wiederherstellungspunkt zuerst, jede Änderung protokolliert, ein Klick zurück.</td>
+          </tr>
+          <tr>
+            <th scope="row">Alte Tweaks anderer Tools</th>
+            <td><span class="cmp-label">Selbst machen</span>Was frühere Programme verstellt haben, findest du kaum wieder.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Detweak prüft 636 bekannte Stellen und setzt sie auf Standard zurück.</td>
+          </tr>
+          <tr>
+            <th scope="row">Kosten</th>
+            <td><span class="cmp-label">Selbst machen</span>0 € – aber viel Zeit.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>0 € – kein Abo, kein Konto. Nur die Claude API kostet ein paar Cent, wenn du sie nutzt.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="honest reveal">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+        <div>
+          <h3>Was VELOX nicht kann</h3>
+          <p>Kein Tool macht aus alter Hardware einen neuen PC. Wie viel du merkst, hängt davon ab, wie dein Windows vorher eingestellt war. Deshalb versprechen wir dir keine FPS-Zahlen – der KI-Optimierer zeigt dir stattdessen, was bei <em>deinem</em> PC wirklich bremst.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="sicherheit" aria-labelledby="sicherheit-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Sicherheit</p>
+        <h2 id="sicherheit-title">Gebaut, damit nichts kaputtgeht.</h2>
+        <p>VELOX ändert Windows-Einstellungen. Das soll nie heißen, dass du danach Angst vor deinem PC haben musst.</p>
+      </div>
+      <ul class="grid-3">
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></div><h3>Wiederherstellungspunkt zuerst</h3><p>Vor der ersten Änderung legt VELOX einen Windows-Wiederherstellungspunkt an. Ist der Computerschutz aus, sagt VELOX es dir.</p></li>
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-journal"/></svg></div><h3>Jede Änderung protokolliert</h3><p>Alter Wert, neuer Wert, Zeitpunkt. „Wiederherstellen“ spielt das Protokoll rückwärts ab – bis genau der alte Stand wieder da ist.</p></li>
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Risiko an jedem Schalter</h3><p>Sicher, Mittel oder Riskant – immer mit Wort und Symbol, nie nur als Farbe. Bei Mittel und Riskant steht der konkrete Nachteil dabei.</p></li>
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></div><h3>Riskantes nie im Preset</h3><p>Riskante Tweaks sind in keinem Preset und werden nie automatisch gewählt – auch nicht von der KI. Du musst sie ausdrücklich bestätigen.</p></li>
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-ban"/></svg></div><h3>Gefährliches ist gar nicht drin</h3><p>Defender aus, Firewall aus, Updates komplett aus oder den Store löschen: So etwas ist in VELOX nicht eingebaut.</p></li>
+        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></div><h3>Testmodus zum Reinschauen</h3><p>Im Testmodus siehst du deinen echten PC, aber VELOX ändert nichts. Ideal, um erst mal in Ruhe zu schauen.</p></li>
+      </ul>
+      <div class="split">
+        <div class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI bleibt alles auf deinem PC.</p></div>
+        <div class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></div><h3>Schlüssel bleiben verschlüsselt</h3><p>API-Keys für die KI speichert VELOX verschlüsselt mit Windows-Bordmitteln, nur für dein Benutzerkonto. Sie tauchen nie in der Oberfläche oder in Logs auf.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="zahlen" aria-labelledby="zahlen-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">In Zahlen</p>
+        <h2 id="zahlen-title">Was alles drinsteckt.</h2>
+        <p>Die Zahlen kommen aus dem Katalog der App – nichts davon ist gerundet oder geschätzt.</p>
+      </div>
+      <dl class="facts reveal">
+        <div class="fact"><dd class="mono"><span data-count="tweaks">472</span></dd><dt>Tweaks in 16 Kategorien</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="presets">9</span></dd><dt>Pakete: 4 Basis, 5 Module</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="games">15</span></dd><dt>Spiel-Profile im KI-Tuner</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="detweak">636</span></dd><dt>Stellen, die Detweak prüft</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="cleanup">37</span></dd><dt>Reinigungsziele</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="repair">14</span></dd><dt>Reparatur-Werkzeuge</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="themes">7</span></dd><dt>Farbthemen</dt></div>
+      </dl>
+      <p class="risk-line mono"><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher <span data-count="safe">291</span></span> <span class="risk risk-mid"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg>Mittel <span data-count="moderate">171</span></span> <span class="risk risk-high"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Riskant <span data-count="risky">10</span></span></p>
+    </div>
+  </section>
+
+  <section class="section" id="changelog" aria-labelledby="changelog-title">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Changelog</p>
+        <h2 id="changelog-title">Was ist neu?</h2>
+        <p>Jede Version in einfachen Worten.</p>
+      </div>
+      <ol class="changelog">
+        <li class="release latest reveal">
+          <div class="release-meta"><span class="ver">2.1.0</span><time datetime="2026-12-08">8. Dezember 2026</time></div>
+          <div>
+            <h3>VELOX 2.1: Einrichtung, PC-Score, Wartung und Taskleiste</h3>
+            <ul>
+              <li>Einrichtungs-Assistent beim ersten Start: PC erkennen, Ziel wählen, Aussehen und KI einstellen, Vorschau mit genauer Zahl – erst dann wird etwas angewendet.</li>
+              <li>PC-Score mit Verlauf: aus echten Signalen deines PCs berechnet, jede Komponente erklärt, mit Kurve und dem, was sich seit dem letzten Mal geändert hat. Kein Benchmark, keine erfundenen Zahlen.</li>
+              <li>Verlauf: alles, was VELOX an deinem PC gemacht hat, in einer Zeitleiste – mit Filter, Suche und Rückgängig.</li>
+              <li>Profil teilen: dein Setup als Datei oder Code speichern und das von Freunden mit voller Vorschau übernehmen.</li>
+              <li>Geplante Wartung: Reinigung, PC-Doktor, PC-Score und Update-Check wöchentlich, monatlich oder bei jeder Anmeldung – als Windows-Aufgabe in deinem Konto, ohne Administratorrechte, mit Hinweis danach. Standardmäßig alles aus, jederzeit entfernbar.</li>
+              <li>Neue Navigation: sechs Gruppen (Start, Optimieren, Gaming, Gesundheit, KI, System), einklappbar und per Tastatur bedienbar.</li>
+              <li>Taskleisten-Symbol (optional): VELOX bleibt beim Schließen neben der Uhr, mit Schnellzugriff auf Spielmodus-Status, PC-Score, Reinigung und Beenden.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">2.0.0</span><time datetime="2026-12-08">8. Dezember 2026</time></div>
+          <div>
+            <h3>VELOX 2.0: Gaming Lab, PC-Doktor und KI</h3>
+            <ul>
+              <li>Preset-Baukasten: 4 Grundpakete und 5 Module ohne Überschneidungen – vor dem Anwenden siehst du genau, was sich ändert.</li>
+              <li>Frag VELOX, Problem-Doktor und „Genauer erklären“: KI-Antworten mit Aktionskarten, die du selbst bestätigst.</li>
+              <li>Claude Code mit einem Klick installieren, mit Anmelde-Hilfe.</li>
+              <li>Gaming Lab: FPS-Messung mit PresentMon (Vorher/Nachher), Live-Monitor, Netz-Check mit Bufferbloat, DNS-Vergleich, Spielmodus-Automatik, X3D-Zuweisung, Latenz-Check und Maus-Polling-Test.</li>
+              <li>PC-Doktor: Datenträger und SMART, Speicher-Analyse, Abstürze, Bluescreens und WHEA, Treiber, Start und Laufzeit, Sicherheit, Akku, Update-Check und Bericht teilen.</li>
+              <li>KI-Spiel-Tuner: recherchiert online pro Spiel, erstellt einen geprüften Plan, wendet ihn mit Backup an und misst vorher und nachher – bis zu 3 Runden, mit Profilen, für 15 Spiele. Ohne FPS-Versprechen: gemessen wird auf deinem PC.</li>
+              <li>7 Farbthemen plus eigene Farbe, Animationen in vier Stufen (Maximal, Normal, Reduziert, Aus), animierter Hintergrund, Seitenübergänge und Power-Up-Effekt.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.4.0</span><time datetime="2026-11-03">3. November 2026</time></div>
+          <div>
+            <h3>BIOS-Optimierer</h3>
+            <ul>
+              <li>Neue Seite „BIOS“: VELOX liest Mainboard, BIOS-Version, CPU, RAM und Grafikkarte aus und zeigt, was im BIOS schon passt – zum Beispiel ob dein RAM-Profil (XMP/EXPO) an ist.</li>
+              <li>Für jede Einstellung der Weg durchs BIOS deiner Mainboard-Marke, abgestimmt auf deine Spiele (Valorant, FACEIT &amp; Co.).</li>
+              <li>Checkliste per QR-Code aufs Handy, Druckansicht und „Neustart ins BIOS“ mit BitLocker-Hinweis. VELOX verändert dein BIOS nie selbst.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.3.0</span><time datetime="2026-10-07">7. Oktober 2026</time></div>
+          <div>
+            <h3>Zündung: die neue Startanimation</h3>
+            <ul>
+              <li>Längere Startanimation mit Licht und Ton – bei jedem Start. Unter Einstellungen wählst du Lang, Kurz oder Aus.</li>
+              <li>Das Setup schließt die Installation mit einer kurzen Animation ab.</li>
+              <li>Flüssiger auf schwächeren PCs: Das Licht wird im Hintergrund gezeichnet und schaltet bei Bedarf automatisch einen Gang zurück.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.2.2</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
+          <div>
+            <h3>Reinigung neu gebaut</h3>
+            <ul>
+              <li>DISM, SFC und CHKDSK hängen VELOX nicht mehr auf – mit Live-Prozent, Abbrechen und verständlichen Meldungen.</li>
+              <li>Erst scannen, dann löschen: jedes Reinigungsziel mit Größe, Umfang Schnell, Gründlich oder Alles.</li>
+              <li>Browser und Apps: nur der Cache wird geleert – Logins, Cookies und Verlauf bleiben.</li>
+              <li>Laufende Programme werden übersprungen.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.2.1</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
+          <div>
+            <h3>Startfehler behoben</h3>
+            <ul>
+              <li>Behoben: „Das Datenverzeichnis konnte nicht erstellt werden“ im Setup.</li>
+              <li>Behoben: Fehlerseite statt Startbildschirm beim Start von VELOX auf manchen Windows-11-PCs.</li>
+              <li>Lädt eine Seite nicht, springt VELOX auf einen Ersatz um, statt hängen zu bleiben.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.2.0</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
+          <div>
+            <h3>Neues Gesicht: „Versatz“</h3>
+            <ul>
+              <li>Neues Logo und neue Farben – überall gleich: im Setup, beim Start und in der App.</li>
+              <li>Startanimation mit Ton, abschaltbar unter Einstellungen.</li>
+              <li>Ruhigere Oberfläche: eine Akzentfarbe, klare Risiko-Farben, Zahlen gut lesbar untereinander.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.1.1</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
+          <div>
+            <h3>Stabiler Start</h3>
+            <ul>
+              <li>Behoben: „Die Side-by-Side-Konfiguration ist ungültig“ beim Start von 1.1.0.</li>
+              <li>VELOX beendet sich nicht mehr, wenn der PC aus dem Standby aufwacht.</li>
+              <li>Klare Meldungen auf Deutsch, wenn PowerShell blockiert ist – etwa durch den Virenschutz.</li>
+              <li>Läuft jetzt schon ab .NET Framework 4.7.2, also auch auf Windows 10 LTSC 2019.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release reveal">
+          <div class="release-meta"><span class="ver">1.1.0</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
+          <div>
+            <h3>Setup und eigenes Fenster</h3>
+            <ul>
+              <li>VeloxSetup.exe: eine Datei zum Installieren, Aktualisieren und Entfernen.</li>
+              <li>VELOX läuft in einem eigenen Fenster mit Startbildschirm.</li>
+              <li>Nur noch ein Wiederherstellungspunkt statt einem pro Aktion – und schnelleres Anwenden.</li>
+              <li>Viel mehr Spiele mit echten Cover-Bildern: Steam, Epic, GOG, Ubisoft, EA, Battle.net, Riot, Xbox, Rockstar, FiveM.</li>
+              <li>Echte KI im KI-Optimierer: Claude Code, Claude API, Groq oder offline.</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> VELOX · Version <span class="mono" data-velox="version">2.1.0</span></span>
+      <span><a href="./">Startseite</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="https://github.com/georghatzmann-bit/vanity-/tree/claude/new-session-apxmkj/velox-tweaker" data-velox="source" rel="noopener">Quellcode</a></span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
