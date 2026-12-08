@@ -1,26 +1,29 @@
-/* VELOX installer kit - the pieces that sit in intro.slot under the wordmark:
- * mono readouts (Ziel, Größe, Version) and the tick-row progress (ticks.js).
- * Imports the --vx-* palette only. Sentence case, no tracking, no uppercase labels. */
+/* VELOX 3 installer kit - the pieces that sit in intro.slot under the wordmark: readouts (Ziel, Größe, Version)
+ * and the progress line (ticks.js). Imports the --vx-* tokens only. Sentence case, no tracking, no uppercase labels. */
 @import url("tokens.css");
 
-/* readouts: a two-column list, labels in ash, values in bone, all mono and tabular.
+/* readouts: a two-column list, labels in ash, values in bone, tabular figures
  *   <dl class="vx-readout"><dt>Ziel</dt><dd>C:\Program Files\VELOX</dd> ...</dl> */
 .vx-readout {
-  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 16px; margin: 0;
-  font: 400 12px/1.8 var(--vx-mono); font-variant-numeric: tabular-nums;
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 20px; margin: 0;
+  font: 400 13px/1.7 var(--vx-font); font-variant-numeric: tabular-nums;
 }
 .vx-readout dt { color: var(--vx-ash-2); }
 .vx-readout dd { margin: 0; color: var(--vx-bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* tick-row progress */
+/* progress line */
 .vx-ticks { display: block; min-width: 160px; }
 .vx-ticks-meta {
   display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 0 10px;
-  font: 400 13px/1.4 var(--vx-font); color: var(--vx-ash);
+  font: 400 14px/1.4 var(--vx-font); color: var(--vx-ash);
 }
 .vx-ticks-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.vx-ticks-read { display: inline-flex; gap: 14px; font: 400 12px/1 var(--vx-mono); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); white-space: nowrap; }
+.vx-ticks-read { display: inline-flex; gap: 14px; font: 500 13px/1 var(--vx-font); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); white-space: nowrap; }
 .vx-ticks-pct { color: var(--vx-bone); min-width: 5ch; text-align: right; }
 .vx-ticks-step:empty { display: none; }
-.vx-ticks-canvas { display: block; width: 100%; height: var(--vx-ticks-h, 9px); }   /* ticks.js resizes it to whole device pixels */
+.vx-ticks-line { position: relative; height: 2px; background: rgba(var(--vx-signal-rgb), .28); overflow: hidden; }
+.vx-ticks-fill { position: absolute; inset: 0; background: var(--vx-signal); transform-origin: 0 50%; transform: scaleX(0); transition: transform var(--vx-t) var(--vx-ease-soft); will-change: transform; }
+.vx-ticks--seek .vx-ticks-fill { transition: none; }
 .vx-ticks--fail .vx-ticks-status { color: var(--vx-risk); }
+.vx-ticks--fail .vx-ticks-fill { background: var(--vx-risk); }
+@media (prefers-reduced-motion: reduce) { .vx-ticks-fill { transition: none; } }

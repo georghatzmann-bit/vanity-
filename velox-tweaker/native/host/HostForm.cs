@@ -60,10 +60,10 @@ namespace Velox.Host
         // hand-over: a broken start screen may delay the app by at most this much after VELOX_READY ...
         private const int HandoverCapMs = 1000;
         // ... a working one by its own announced rest of the intro + this, never more than HandoverMaxMs.
-        // The longest honest announcement: READY right as the long intro boots = up to 450 ms boot and audio lead
-        // (splash.js BOOT_MS) + 2550 ms to "calm" (the end of the light sweep, where intro.done() may hand over)
-        // + the 430 ms hand-over = 3430 ms (+ grace 3680); the cap bounds a page that announces nonsense.
-        private const int HandoverGraceMs = 250, HandoverMaxMs = 3800;
+        // The longest honest announcement: READY right as the long intro boots = up to 450 ms boot (css, fonts, two
+        // painted frames; splash.js BOOT_MS) + 1500 ms to "calm" (the end of the motion, where intro.done() may hand
+        // over) + the 160 ms hand-over = 2110 ms (+ grace 2360); the cap bounds a page that announces nonsense.
+        private const int HandoverGraceMs = 250, HandoverMaxMs = 2600;
         // a start screen that has not reported "splash-ready" this long after its navigation began counts as
         // broken (not loaded, or its modules failed): VELOX then goes straight to the app / the Edge window
         private const int SplashReadyTimeoutMs = 12000;
@@ -123,7 +123,7 @@ namespace Velox.Host
             // WebView2 paints this colour until the first page is ready: never a white flash. The env var only
             // counts for the non-elevated Testmodus (the runtime ignores it for elevated hosts); the control
             // property below is what works in every case (applied to the controller when it is created)
-            try { Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0C0D0F"); } catch (Exception) { }
+            try { Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF09120F"); } catch (Exception) { }
             _web = new WebView2 { Dock = DockStyle.Fill };
             try { _web.DefaultBackgroundColor = Brand.Bg; } catch (Exception) { }
             Controls.Add(_web);
@@ -241,10 +241,15 @@ namespace Velox.Host
         protected override async void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            StartBackend();
+            // VELOX 3: the backend (Windows PowerShell: ~1 s of CPU while it loads the modules) is NOT started here any
+            // more. It competed with WebView2's start-up and the start screen's first frames; it starts when the
+            // start screen reports that its intro is running ("intro-started", +150 ms), after BackendGateMs at the
+            // latest, and never when there is no start screen (the Edge window's own host starts it).
             _webWatchdog.Start();
             _startSite = StartPage.Load(_log);
-            if (_startSite == null) { UseFallback(); return; }   // no start screen: the Edge window has its own
+            if (_startSite == null) { UseFallback(); return; }   // the Edge window has its own
+            _backendGate.Tick += (s, ev) => ReleaseBackendGate(_introRunning ? "Startbild läuft" : "Zeitnetz");
+            _backendGate.Start();
             _introVariant = StartVariant(Program.IntroMode, Program.FromSetup);
             string udf = null;
             try
@@ -321,6 +326,7 @@ namespace Velox.Host
         /// <summary>WebView2 cannot be used: end this window and its backend; Program starts FallbackHost.</summary>
         private void UseFallback()
         {
+            _backendGate.Stop(); _backendStarted = true;   // this window ends: FallbackHost starts its own backend
             _webWatchdog.Stop();
             _timeout.Stop();
             FallbackRequested = true;
@@ -390,6 +396,21 @@ namespace Velox.Host
             try { a(); } catch (Exception ex) { _log.Warn("WebView2-Einstellung nicht verfügbar: " + ex.Message); }
         }
 
+        private const int BackendGateMs = 2500;      // the net: the start screen reports "intro-started" within ~200 ms of its first paint
+        private const int BackendAfterIntroMs = 150;     // after the first frames of the intro, then the backend may use the CPU
+        private readonly Timer _backendGate = new Timer { Interval = BackendGateMs };
+        private bool _backendStarted, _introRunning;
+
+        /// <summary>Starts the backend once (the first caller wins); later calls do nothing.</summary>
+        private void ReleaseBackendGate(string why)
+        {
+            _backendGate.Stop();
+            if (_backendStarted || _closing) return;
+            _backendStarted = true;
+            _log.Info("Backend wird gestartet (" + why + ").");
+            StartBackend();
+        }
+
         private void StartBackend()
         {
             if (_backend != null) { _backend.Dispose(); _backend = null; }
@@ -412,6 +433,7 @@ namespace Velox.Host
                 ShowError("VELOX konnte nicht starten", err ?? "PowerShell ließ sich nicht starten.", b.Tail(40));
                 return;
             }
+            b.LowerPriorityFor(2600);   // the intro's last frames are never starved by the module load
         }
 
         private void OnBackendStatus(Backend b, string key)
@@ -724,6 +746,11 @@ namespace Velox.Host
             {
                 case "splash-ready":
                     OnSplashReady();
+                    break;
+                case "intro-started":
+                    // the first painted frames of the intro are out: the backend may start now
+                    _introRunning = true;
+                    if (!_backendStarted) { _backendGate.Stop(); _backendGate.Interval = BackendAfterIntroMs; _backendGate.Start(); }
                     break;
                 case "retry":
                     PostToSplash("{\"type\":\"starting\",\"text\":\"VELOX wird neu gestartet …\"}");

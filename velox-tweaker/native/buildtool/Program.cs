@@ -264,16 +264,23 @@ internal static class Program
         Check(html != null && html.Status == 200 && html.ContentType == "text/html; charset=utf-8", $"{label}: {page} with a query string -> 200 text/html; charset=utf-8");
         var js = site.Resolve(o + "brand/intro.js", "GET");
         Check(js != null && js.ContentType == "text/javascript; charset=utf-8", $"{label}: ES modules as text/javascript");
-        // the light's module worker: a worker script must come with a JavaScript MIME type or it does not start
-        var worker = site.Resolve(o + "brand/light-worker.js", "GET");
-        Check(worker != null && worker.Status == 200 && worker.ContentType == "text/javascript; charset=utf-8" && worker.Headers.Contains("X-Content-Type-Options: nosniff"),
-            $"{label}: brand/light-worker.js (module worker) -> 200 text/javascript, nosniff");
+        // VELOX 3: no worker, no canvas - the intro is CSS / Web Animations. The fonts are real files: woff2 must come
+        // with its font type, the OFL licence texts as plain text (the licence ships with the fonts)
+        foreach (var fnt in new[] { "brand/font-bricolage.woff2", "brand/font-hanken.woff2" })
+        {
+            var rf = site.Resolve(o + fnt, "GET");
+            Check(rf != null && rf.Status == 200 && rf.ContentType == "font/woff2" && rf.Body != null && rf.Body.Length > 10000 && rf.Headers.Contains("X-Content-Type-Options: nosniff"),
+                $"{label}: {fnt} -> 200 font/woff2 (self-hosted font)");
+        }
+        foreach (var lic in new[] { "brand/OFL-Bricolage-Grotesque.txt", "brand/OFL-Hanken-Grotesk.txt" })
+        {
+            var rl = site.Resolve(o + lic, "GET");
+            Check(rl != null && rl.Status == 200 && rl.ContentType == "text/plain; charset=utf-8" && rl.Body != null && Encoding.UTF8.GetString(rl.Body).Contains("SIL OPEN FONT LICENSE"),
+                $"{label}: {lic} -> 200 text/plain, SIL Open Font License text");
+        }
         string csp = html == null || html.Body == null ? "" : Encoding.UTF8.GetString(html.Body);
         Check(Regex.IsMatch(csp, "http-equiv=\"Content-Security-Policy\"[^>]*script-src 'self'") && !csp.Contains("unsafe-inline") && !csp.Contains("unsafe-eval"),
             $"{label}: {page} keeps its strict CSP (script-src 'self', nothing unsafe)");
-        string workerSrc = CspWorkerSource(csp, out string from);
-        Check(workerSrc != null && Regex.IsMatch(workerSrc, "(^|\\s)'self'(\\s|$)"),
-            $"{label}: {page}'s CSP lets the same-origin light worker start ({from ?? "no directive"}: {workerSrc ?? "-"})");
         var head = site.Resolve(o + page, "HEAD");
         Check(head != null && head.Status == 200 && head.Body == null, $"{label}: HEAD -> 200 without body");
         bool all404 = true;
@@ -337,6 +344,14 @@ internal static class Program
         Check(files.Count > 10 && found.Count == 0, $"native sources ({files.Count} files): no folder mapping for WebView2, every user data folder from WebViewData (never TempDir / CreatePrivateTempDir)");
         int creates = files.Sum(f => Regex.Matches(StripComments(f.text), @"CoreWebView2Environment\.CreateAsync\s*\(").Count);
         Check(creates >= 2, $"native sources: {creates} CoreWebView2Environment.CreateAsync calls checked (host + setup)");
+        {   // VELOX 3: the backend starts after the start screen's first intro frames, never straight from OnLoad (it starved them)
+            string hf = files.FirstOrDefault(f => f.name == "native/host/HostForm.cs").text ?? "";
+            string loadBody = Regex.Match(StripComments(hf), @"override async void OnLoad\(EventArgs e\)\s*\{(?<b>.*?)\n        \}", RegexOptions.Singleline).Groups["b"].Value;
+            Check(hf.Contains("case \"intro-started\"") && hf.Contains("ReleaseBackendGate(") && loadBody.Length > 100 && !Regex.IsMatch(loadBody, @"\bStartBackend\s*\("),
+                "native/host/HostForm.cs: the backend starts after \"intro-started\" (or the gate's timeout), not straight from OnLoad");
+            string sj = File.ReadAllText(Path.Combine(app, "native", "host", "start", "splash.js"));
+            Check(sj.Contains("send('intro-started')"), "native/host/start/splash.js: reports \"intro-started\" when the intro's first frames are painted");
+        }
         foreach (string front in new[] { "native/host/HostForm.cs", "native/setup/SetupWindow.cs" })
         {
             string t = files.FirstOrDefault(f => f.name == front).text ?? "";
@@ -468,9 +483,9 @@ internal static class Program
 
     // The brand kit (velox-tweaker/brand) is the single source of truth: each surface embeds byte-identical
     // copies of exactly the runtime files it needs (the lists of tools/sync-brand.mjs) and nothing else.
-    // light-worker.js is runtime: intro.js starts it as a module worker (new URL('./light-worker.js', import.meta.url))
-    private static readonly string[] HostBrand = { "glyphs.js", "intro.css", "intro.js", "light-worker.js", "sound.js", "tokens.css" };
-    private static readonly string[] SetupBrand = { "glyphs.js", "intro.css", "intro.js", "kit.css", "light-worker.js", "sound.js", "ticks.js", "tokens.css" };
+    // VELOX 3: no worker and no glyph data any more; the fonts (woff2) and their OFL licence texts travel with the kit
+    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
+    private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
 
     private static void CheckBrandCopies(string label, PeInfo pe, string prefix, string app, string[] files)
     {

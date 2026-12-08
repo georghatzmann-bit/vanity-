@@ -11,25 +11,25 @@ namespace Velox.Native
 {
     internal static class Brand
     {
-        // brand/tokens.css ("Versatz"): ink + bone, one signal colour, no gradients, no glow
-        public static readonly Color Bg = Color.FromArgb(0x0C, 0x0D, 0x0F);       // --vx-ink
-        public static readonly Color S1 = Color.FromArgb(0x14, 0x15, 0x18);       // --vx-ink-2
-        public static readonly Color S2 = Color.FromArgb(0x1A, 0x1B, 0x1F);       // --vx-ink-3 (the icon tile)
-        public static readonly Color S3 = Color.FromArgb(0x21, 0x23, 0x28);       // --vx-ink-4
-        public static readonly Color Line = Color.FromArgb(0x2A, 0x2C, 0x31);     // --vx-line
-        public static readonly Color Line2 = Color.FromArgb(0x45, 0x48, 0x4F);    // --vx-line-2
-        public static readonly Color Text = Color.FromArgb(0xEC, 0xE9, 0xE2);     // --vx-bone
-        public static readonly Color Muted = Color.FromArgb(0x8E, 0x8B, 0x85);    // --vx-ash
-        public static readonly Color Faint = Color.FromArgb(0x80, 0x7D, 0x77);    // --vx-ash-2
-        public static readonly Color Accent = Color.FromArgb(0xFF, 0x5A, 0x1F);   // --vx-signal
-        public static readonly Color AccentHi = Color.FromArgb(0xFF, 0x70, 0x38); // --vx-signal-hi
-        public static readonly Color OnAccent = Color.FromArgb(0x0C, 0x0D, 0x0F); // --vx-on-signal (never bone on signal)
-        public static readonly Color Ok = Color.FromArgb(0x3F, 0xC9, 0x8A);       // --vx-safe
-        public static readonly Color Err = Color.FromArgb(0xF2, 0x5A, 0x80);      // --vx-risk
-        /// <summary>#0C0D0F as COLORREF (0x00BBGGRR) for DWMWA_CAPTION_COLOR.</summary>
-        public const int CaptionBgr = 0x000F0D0C;
-        /// <summary>#2A2C31 as COLORREF for DWMWA_BORDER_COLOR (the borderless setup window's hairline).</summary>
-        public const int LineBgr = 0x00312C2A;
+        // brand/themes.css, theme "Zitrus" (Nacht): Tinte + Knochen, one citrus accent, no gradients, no glow, no shadows
+        public static readonly Color Bg = Color.FromArgb(0x09, 0x12, 0x0F);       // --vx-ink
+        public static readonly Color S1 = Color.FromArgb(0x0E, 0x1A, 0x16);       // --vx-ink-2
+        public static readonly Color S2 = Color.FromArgb(0x14, 0x23, 0x1E);       // --vx-ink-3
+        public static readonly Color S3 = Color.FromArgb(0x1B, 0x2E, 0x28);       // --vx-ink-4
+        public static readonly Color Line = Color.FromArgb(0x22, 0x37, 0x30);     // --vx-line
+        public static readonly Color Line2 = Color.FromArgb(0x5C, 0x7A, 0x6B);    // --vx-line-2 (input border, 3:1)
+        public static readonly Color Text = Color.FromArgb(0xEA, 0xF2, 0xED);     // --vx-bone
+        public static readonly Color Muted = Color.FromArgb(0xA3, 0xB8, 0xAE);    // --vx-ash
+        public static readonly Color Faint = Color.FromArgb(0x7C, 0x94, 0x88);    // --vx-ash-2
+        public static readonly Color Accent = Color.FromArgb(0xD6, 0xF2, 0x3E);   // --vx-signal (Zitrus)
+        public static readonly Color AccentHi = Color.FromArgb(0xE4, 0xFF, 0x65); // --vx-signal-hi
+        public static readonly Color OnAccent = Color.FromArgb(0x0A, 0x13, 0x0B); // --vx-on-signal (ink on citrus, 15:1)
+        public static readonly Color Ok = Color.FromArgb(0x4D, 0xDB, 0x9A);       // --vx-safe
+        public static readonly Color Err = Color.FromArgb(0xFF, 0x74, 0x68);      // --vx-risk
+        /// <summary>#09120F as COLORREF (0x00BBGGRR) for DWMWA_CAPTION_COLOR.</summary>
+        public const int CaptionBgr = 0x000F1209;
+        /// <summary>#223730 as COLORREF for DWMWA_BORDER_COLOR (the borderless setup window's hairline).</summary>
+        public const int LineBgr = 0x00303722;
 
         public static Font UiFont(float px, FontStyle style)
         {
@@ -53,14 +53,13 @@ namespace Velox.Native
             return p;
         }
 
-        // brand/mark.svg (viewBox 0 0 106.84 100): the wordmark's V, cut at 44-52, the upper half one step ahead
-        private static readonly PointF[] MarkTopL = { new PointF(22.84f, 0), new PointF(47.84f, 0), new PointF(52.56f, 44), new PointF(28.63f, 44) };
-        private static readonly PointF[] MarkTopR = { new PointF(63.18f, 44), new PointF(81.84f, 0), new PointF(106.84f, 0), new PointF(87.11f, 44) };
-        private static readonly PointF[] MarkFoot = { new PointF(46.41f, 52), new PointF(47.7f, 64), new PointF(52.79f, 52), new PointF(76.52f, 52), new PointF(55, 100), new PointF(29, 100), new PointF(22.68f, 52) };
+        // brand/mark.svg ("Schnitt"; viewBox 4 0 58 62): the V and its cut-off tip, one step ahead
+        private static readonly PointF[] MarkV = { new PointF(10, 14), new PointF(30, 56), new PointF(45.55f, 26.1f), new PointF(30.55f, 26.1f), new PointF(30.66f, 25.89f), new PointF(25, 14) };
+        private static readonly PointF[] MarkTip = { new PointF(47.73f, 21.9f), new PointF(56, 6), new PointF(41, 6), new PointF(32.73f, 21.9f) };
 
         /// <summary>
-        /// The VELOX mark (brand/mark.svg) centred in a box. <paramref name="shift"/> moves the bone upper half
-        /// sideways in mark units (0 = the canonical pose, where it already sits one step ahead).
+        /// The VELOX mark (brand/mark.svg) centred in a box, in citrus. <paramref name="shift"/> moves the tip
+        /// away from its place (lower left, in mark units; 0 = the canonical pose).
         /// </summary>
         public static void DrawLogo(Graphics g, RectangleF box, float shift)
         {
@@ -69,70 +68,65 @@ namespace Velox.Native
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                float s = Math.Min(box.Width / 106.84f, box.Height / 100f);
-                g.TranslateTransform(box.X + (box.Width - 106.84f * s) / 2, box.Y + (box.Height - 100f * s) / 2);
+                float s = Math.Min(box.Width / 58f, box.Height / 62f);
+                g.TranslateTransform(box.X + (box.Width - 58f * s) / 2, box.Y + (box.Height - 62f * s) / 2);
                 g.ScaleTransform(s, s);
-                using (var foot = new SolidBrush(Accent)) g.FillPolygon(foot, MarkFoot);
-                g.TranslateTransform(shift, 0);
-                using (var top = new SolidBrush(Text))
-                {
-                    g.FillPolygon(top, MarkTopL);
-                    g.FillPolygon(top, MarkTopR);
-                }
+                g.TranslateTransform(-4f, 0);
+                using (var br = new SolidBrush(Accent)) g.FillPolygon(br, MarkV);
+                g.TranslateTransform(-shift, shift);
+                using (var br = new SolidBrush(Accent)) g.FillPolygon(br, MarkTip);
             }
             finally { g.Restore(state); }
         }
 
         /// <summary>
-        /// The kit's loader (brand/intro.css .vx-track): a 1 px hairline with a 2 px signal segment. pct &lt; 0 =
-        /// indeterminate (the segment slides along every 1.7 s, <paramref name="seconds"/> = a running clock);
-        /// 0..100 = the finished part in bone with the signal only at its head (brand/ticks.js: orange is the
-        /// current position, never "finished"); 100 = all bone.
+        /// The kit's loader (brand/intro.css .vx-hair): a 2 px line, its track at 28 % citrus. pct &lt; 0 = indeterminate
+        /// (a segment slides along every 1.5 s, <paramref name="seconds"/> = a running clock); 0..100 = the finished
+        /// part in citrus.
         /// </summary>
         public static void DrawLoader(Graphics g, RectangleF r, float k, double seconds, double pct)
         {
             var mode = g.SmoothingMode;
             g.SmoothingMode = SmoothingMode.None;
-            float thick = Math.Max(1, (float)Math.Round(2 * k)), hair = Math.Max(1, (float)Math.Round(k));
+            float thick = Math.Max(1, (float)Math.Round(2 * k));
             float y = (float)Math.Round(r.Y), x0 = (float)Math.Round(r.X), w = (float)Math.Round(r.Width);
-            using (var line = new SolidBrush(Line)) g.FillRectangle(line, x0, y + (float)Math.Floor((thick - hair) / 2), w, hair);
+            using (var track = new SolidBrush(Color.FromArgb(71, Accent))) g.FillRectangle(track, x0, y, w, thick);
             if (pct < 0)
             {
-                double u = (seconds % 1.7) / 1.7;
+                double u = (seconds % 1.5) / 1.5;
                 double a = u < 0.5 ? 2 * u * u : 1 - Math.Pow(-2 * u + 2, 2) / 2;     // ease in-out across the track
-                float segW = w * 0.22f, sx = x0 + (float)((w + segW) * a) - segW;
+                float segW = w * 0.34f, sx = x0 + (float)((w + segW) * a) - segW;
                 float l = Math.Max(x0, sx), rgt = Math.Min(x0 + w, sx + segW);
                 if (rgt - l >= 1) using (var b = new SolidBrush(Accent)) g.FillRectangle(b, l, y, rgt - l, thick);
             }
             else
             {
                 float fw = (float)Math.Round(w * Math.Max(0, Math.Min(100, pct)) / 100.0);
-                if (fw >= 1) using (var b = new SolidBrush(Text)) g.FillRectangle(b, x0, y, fw, thick);
-                if (pct < 100) using (var b = new SolidBrush(Accent)) g.FillRectangle(b, x0 + Math.Max(0, fw - thick), y - thick, thick, thick * 3);
+                if (fw >= 1) using (var b = new SolidBrush(Accent)) g.FillRectangle(b, x0, y, fw, thick);
             }
             g.SmoothingMode = mode;
         }
 
-        /// <summary>The app icon: the mark on the lifted tile (brand/app-icon.svg: #1A1B1F, 1 px keyline #45484F).</summary>
+        /// <summary>The app icon (brand/app-icon.svg): the citrus mark on a Tinte tile, corner radius 15/64.</summary>
         public static void DrawAppIcon(Graphics g, RectangleF box)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            float r = box.Width * 54.72f / 256f;
-            var tile = new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1, box.Height - 1);
-            using (var p = Rounded(tile, r))
-            using (var br = new SolidBrush(S2))
-            using (var pen = new Pen(Line2, 1f))
+            float k = box.Width / 64f;
+            using (var p = Rounded(new RectangleF(box.X, box.Y, box.Width, box.Height), 15f * k))
+            using (var br = new SolidBrush(Bg)) g.FillPath(br, p);
+            var state = g.Save();
+            try
             {
-                g.FillPath(br, p);
-                g.DrawPath(pen, p);
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.TranslateTransform(box.X + 1.64f * k, box.Y + 3.48f * k);
+                g.ScaleTransform(0.92f * k, 0.92f * k);
+                using (var br = new SolidBrush(Accent)) { g.FillPolygon(br, MarkV); g.FillPolygon(br, MarkTip); }
             }
-            // app-icon.svg: the mark at translate(44.41 51.2) scale(1.536) inside the 256 tile
-            float k = box.Width / 256f;
-            DrawLogo(g, new RectangleF(box.X + 44.41f * k, box.Y + 51.2f * k, 106.84f * 1.536f * k, 100f * 1.536f * k), 0);
+            finally { g.Restore(state); }
         }
     }
 
-    /// <summary>Flat button: "primary" = solid signal with ink text, otherwise a hairline button (brand/tokens.css).</summary>
+    /// <summary>Flat button: "primary" = citrus with ink text, otherwise a hairline button (brand/tokens.css).</summary>
     internal sealed class FlatButton : Control
     {
         private bool _hover, _down;
@@ -173,7 +167,7 @@ namespace Velox.Native
             using (var bg = new SolidBrush(Parent != null ? Parent.BackColor : Brand.Bg)) g.FillRectangle(bg, ClientRectangle);
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             if (_down) r.Inflate(-1, -1);
-            float radius = 6 * UiScale;
+            float radius = 8 * UiScale;
             using (var path = Brand.Rounded(r, radius))
             {
                 if (Primary)

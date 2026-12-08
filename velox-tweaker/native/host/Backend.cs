@@ -157,6 +157,22 @@ namespace Velox.Host
         }
 
         /// <summary>
+        /// The backend runs at BelowNormal priority for <paramref name="ms"/> ms, then at Normal again: while the start
+        /// intro plays, the PowerShell module load must not take the CPU from the browser's compositor.
+        /// </summary>
+        public void LowerPriorityFor(int ms)
+        {
+            Process p = _proc;
+            if (p == null) return;
+            try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { return; }
+            _prioTimer = new System.Threading.Timer(state =>
+            {
+                try { if (!p.HasExited) p.PriorityClass = ProcessPriorityClass.Normal; } catch (Exception) { }
+            }, null, ms, System.Threading.Timeout.Infinite);
+        }
+        private System.Threading.Timer _prioTimer;   // (kept in a field: a collected timer would never restore the priority)
+
+        /// <summary>
         /// What Windows PowerShell 5.1 writes redirected output in: [Console]::OutputEncoding, i.e. the console code
         /// page of its (hidden) console, which starts as the system's OEM code page - GetOEMCP(), not the user
         /// culture's OEMCodePage (they differ with another display language, or 65001 with the "Beta: UTF-8" option).
@@ -315,6 +331,7 @@ namespace Velox.Host
             }
             catch (Exception) { }
             try { if (_job != null) _job.Dispose(); } catch (Exception) { }
+            try { if (_prioTimer != null) _prioTimer.Dispose(); } catch (Exception) { }
             try { if (_proc != null) _proc.Dispose(); } catch (Exception) { }
             _job = null;
             _proc = null;

@@ -14,7 +14,7 @@ oder jedem anderen Webspace.
 | `impressum.html`, `datenschutz.html` | **Vorlagen** – müssen vor dem Veröffentlichen ausgefüllt werden (siehe unten) |
 | `404.html` | Seite für falsche Links |
 | `sw.js` | Offline-Speicher nur für die BIOS-Checkliste |
-| `brand/` | Kopien aus `velox-tweaker/brand/` (Animation, Ton, Logo, Farben). **Nie hier ändern**, nur in `brand/` und dann neu kopieren |
+| `brand-v2/` | Eingefrorener Stand des 2.x-Markenkits (Versatz) bis zum Neubau der Seite für VELOX 3 (Schritt E). **Nicht ändern.** Das Kit der App ist `velox-tweaker/brand/` |
 | `assets/js/config.js` | **Version, Download-Link, Größe** – hier änderst du sie |
 | `assets/css/`, `assets/js/` | Aussehen und Verhalten |
 | `assets/img/app/` | Echte App-Screenshots (WebP, 1360 und 760 px) – erzeugt von `tools/capture-screens.mjs` |

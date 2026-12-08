@@ -7,7 +7,7 @@
 //   - a few crisp line pieces per chapter (network, ridge rows, radar rings, 3D blocks, colour orbs, dial, pulses),
 //   - sparks and shock rings that answer taps and holds.
 // Nothing here is a measurement or a promise: it is scenery. All colours come from the page's CSS variables, so the
-// colour themes recolour the scene (with a short tween); nothing is loaded except the wordmark SVG from brand/.
+// colour themes recolour the scene (with a short tween); nothing is loaded except the wordmark SVG from brand-v2/.
 //
 // The engine (film.js) calls frame(state) once per animation frame; this module never reads the scroll position.
 import * as THREE from '../../vendor/three/three.module.min.js';
@@ -258,7 +258,7 @@ export async function createScene({ canvas, mobile, themes = [], still = false }
   // ---- wordmark
   let word = null; const wordGroup = new THREE.Group(); scene.add(wordGroup);
   try {
-    const svg = await (await fetch(new URL('../../../brand/wordmark.svg', import.meta.url))).text();
+    const svg = await (await fetch(new URL('../../../brand-v2/wordmark.svg', import.meta.url))).text();
     word = buildWordmark(parseWordmark(svg), colors); wordGroup.add(word.group);
   } catch (e) { console.warn('VELOX scene: wordmark not available', e); }
 

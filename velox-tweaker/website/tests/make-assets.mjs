@@ -31,7 +31,7 @@ try {
   // 2. OpenGraph image: the wordmark on ink, one line of text
   const og = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await og.setContent(`<!doctype html><html><body style="margin:0;background:#0C0D0F;width:1200px;height:630px;position:relative;overflow:hidden;font-family:'Segoe UI','Noto Sans','DejaVu Sans',sans-serif">
-    <img src="${server.url}brand/wordmark.svg" style="position:absolute;left:52px;top:170px;width:720px;height:auto">
+    <img src="${server.url}brand-v2/wordmark.svg" style="position:absolute;left:52px;top:170px;width:720px;height:auto">
     <div style="position:absolute;left:96px;top:392px;width:40px;height:3px;background:#FF5A1F"></div>
     <div style="position:absolute;left:96px;top:416px;color:#ECE9E2;font-size:40px;font-weight:600;letter-spacing:-0.5px">Der kostenlose PC-Tweaker für Windows</div>
     <div style="position:absolute;left:96px;top:474px;color:#8E8B85;font-size:26px">472 erklärte Tweaks · Presets · KI-Optimierer · alles rückgängig</div>

@@ -1,10 +1,10 @@
-/* VELOX Setup - the screens around brand/intro.js. Palette, type and motion: brand/tokens.css (via
- * brand/intro.css and brand/kit.css). Ink and bone, one signal colour: orange only on the V's foot, the
- * primary button, the active tick and the focus ring. No gradients, no glow, no particles.
+/* VELOX Setup (VELOX 3) - the screens around brand/intro.js. Palette, type and motion: brand/tokens.css (via
+ * brand/intro.css and brand/kit.css). Tinte and Zitrus: citrus only on the mark, the primary button, the switches
+ * that are on, the progress line and the focus ring. Flat surfaces, 1 px lines, no gradients, no glow, no shadows.
  * Every screen lives in the intro's slot under the wordmark: the word never moves, content arrives under it. */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--vx-ink); }
-body { color: var(--vx-bone); font: 400 13px/1.45 var(--vx-font); -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+body { color: var(--vx-bone); font: 400 14px/1.5 var(--vx-font); -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
 button { font: inherit; color: inherit; }
 .win { position: fixed; inset: 0; overflow: hidden; }
 .stage { position: absolute; inset: 0; }
@@ -13,9 +13,9 @@ button { font: inherit; color: inherit; }
 .titlebar {
   position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: 36px;
   display: flex; align-items: center; gap: 10px; padding-left: var(--m, 56px);
-  font: 400 12px/1 var(--vx-font); color: var(--vx-ash-2);
+  font: 500 12px/1 var(--vx-font); color: var(--vx-ash-2);
 }
-.tb-ver { font-family: var(--vx-mono); font-variant-numeric: tabular-nums; }
+.tb-ver { font-variant-numeric: tabular-nums; }
 .tb-ver:empty { display: none; }
 .tb-buttons { display: flex; margin-left: auto; height: 100%; }
 .tb-btn {
@@ -26,47 +26,47 @@ button { font: inherit; color: inherit; }
 .tb-btn:hover { background: var(--vx-ink-3); color: var(--vx-bone); }
 .tb-close:hover { background: var(--vx-risk); color: var(--vx-ink); }
 .tb-btn:disabled { opacity: .35; pointer-events: none; }
-.tb-btn:focus-visible { outline: 2px solid var(--vx-signal); outline-offset: -2px; }
+.tb-btn:focus-visible { outline: 2px solid var(--vx-signal-text); outline-offset: -2px; }
 
 /* ------------------------------------------------------------------ screens (inside intro.slot) */
 .screens { height: 100%; padding-bottom: 24px; }
 .screen { display: none; max-width: 640px; }
-.screen.active { display: flex; flex-direction: column; align-items: flex-start; animation: arrive 460ms var(--vx-ease) both; }
-/* the kit's arrival: 8 px up, expo-out (brand/intro.css .vx-slot) */
-@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+.screen.active { display: flex; flex-direction: column; align-items: flex-start; animation: arrive var(--vx-t-slow) var(--vx-ease) both; }
+/* the kit's arrival: 8 px up, snap (brand/intro.css .vx-slot) */
+@keyframes arrive { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
 
-.h1 { margin: 0 0 8px; font: 600 26px/1.15 var(--vx-font-display); letter-spacing: -.01em; color: var(--vx-bone); }
-.h2 { margin: 0 0 10px; font: 600 20px/1.2 var(--vx-font-display); letter-spacing: -.005em; color: var(--vx-bone); }
+.h1 { margin: 0 0 8px; font: 700 28px/1.12 var(--vx-font-display); letter-spacing: -.02em; color: var(--vx-bone); }
+.h2 { margin: 0 0 10px; font: 700 22px/1.2 var(--vx-font-display); letter-spacing: -.015em; color: var(--vx-bone); }
 .sub { margin: 0 0 16px; max-width: 54ch; color: var(--vx-ash); }
 .read { margin: 0 0 18px; width: 100%; }
 .read dd { max-width: 520px; }
-.meta { margin: -4px 0 12px; font: 400 12px/1.4 var(--vx-mono); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); }
+.meta { margin: -4px 0 12px; font: 400 13px/1.4 var(--vx-font); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); }
 .meta:empty { display: none; }
-.note { margin: 12px 0 0; font-size: 12px; color: var(--vx-ash); }
-.fail { margin: -6px 0 12px; font-size: 12px; color: var(--vx-risk); }
-.file { margin: 8px 0 0; width: 100%; font: 400 12px/1.4 var(--vx-mono); color: var(--vx-ash-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
+.note { margin: 12px 0 0; font-size: 13px; color: var(--vx-ash); }
+.fail { margin: -6px 0 12px; font-size: 13px; color: var(--vx-risk); }
+.file { margin: 8px 0 0; width: 100%; font: 400 12px/1.4 var(--vx-font); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar { width: 100%; max-width: 560px; }
 .bar:empty { display: none; }
 .done .bar, .error .bar { margin-bottom: 18px; }
 
-/* buttons: primary = solid signal with ink text (bone on signal is 2.6:1 - never); others = hairline */
+/* buttons: primary = the theme's button pair (citrus with ink text); others = hairline */
 .btn {
   white-space: nowrap;
-  position: relative; height: 34px; padding: 0 16px; border-radius: 6px; cursor: pointer;
-  font: 600 13px/1 var(--vx-font); color: var(--vx-bone); background: transparent; border: 1px solid var(--vx-line-2);
+  position: relative; height: 40px; padding: 0 18px; border-radius: var(--vx-r-s); cursor: pointer;
+  font: 600 14px/1 var(--vx-font); color: var(--vx-bone); background: transparent; border: 1px solid var(--vx-line-2);
   transition: background-color var(--vx-t-fast) linear, border-color var(--vx-t-fast) linear, color var(--vx-t-fast) linear;
 }
 .btn:hover { background: var(--vx-ink-3); }
 .btn:active { background: var(--vx-ink-4); }
-.btn.primary { color: var(--vx-on-signal); background: var(--vx-signal); border-color: var(--vx-signal); }
-.btn.primary:hover { background: var(--vx-signal-hi); border-color: var(--vx-signal-hi); }
-.btn.primary:active { background: var(--vx-signal-lo); border-color: var(--vx-signal-lo); }
+.btn.primary { color: var(--vx-btn-fg); background: var(--vx-btn-bg); border-color: var(--vx-btn-bg); }
+.btn.primary:hover { background: var(--vx-signal-hi); border-color: var(--vx-signal-hi); color: var(--vx-on-signal); }
+.btn.primary:active { background: var(--vx-signal-lo); border-color: var(--vx-signal-lo); color: var(--vx-on-signal); }
 .btn.quiet { border-color: transparent; color: var(--vx-ash); }
 .btn.quiet:hover { color: var(--vx-bone); background: var(--vx-ink-2); }
-.btn.small { height: 28px; padding: 0 12px; font-size: 12px; }
+.btn.small { height: 32px; padding: 0 14px; font-size: 13px; }
 .btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
-.btn:focus-visible, .switch:focus-visible { outline: 2px solid var(--vx-signal); outline-offset: 2px; }
+.btn:focus-visible, .switch:focus-visible { outline: 2px solid var(--vx-signal-text); outline-offset: 3px; }
 .btn[hidden] { display: none; }
 
 /* options: folder readout + switches */
@@ -76,23 +76,23 @@ button { font: inherit; color: inherit; }
 .toggle { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 6px 0; border-bottom: 1px solid var(--vx-line); cursor: pointer; }
 .t-text { display: flex; flex-direction: column; min-width: 0; }
 .t-label { color: var(--vx-bone); }
-.t-sub { font-size: 12px; color: var(--vx-ash-2); }
-/* switch: monochrome. Off = hairline track, ash knob; on = bone track, ink knob. No orange (not a primary action). */
+.t-sub { font-size: 13px; color: var(--vx-ash-2); }
+/* switch (46 x 28, as in the identity): off = line track, ash knob; on = the theme's button colour (citrus), ink knob */
 .switch {
-  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 30px; height: 16px; margin: 0; border-radius: 8px;
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; border-radius: 14px;
   background: var(--vx-ink-3); border: 1px solid var(--vx-line-2); cursor: pointer;
-  transition: background-color var(--vx-t) var(--vx-ease), border-color var(--vx-t) var(--vx-ease);
+  transition: background-color var(--vx-t) var(--vx-ease-soft), border-color var(--vx-t) var(--vx-ease-soft);
 }
 .switch::after {
-  content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--vx-ash);
-  transition: transform var(--vx-t) var(--vx-ease), background-color var(--vx-t) var(--vx-ease);
+  content: ""; position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--vx-ash);
+  transition: transform var(--vx-t-mid) var(--vx-ease), background-color var(--vx-t) var(--vx-ease-soft);
 }
-.switch:checked { background: var(--vx-bone); border-color: var(--vx-bone); }
-.switch:checked::after { transform: translateX(14px); background: var(--vx-ink); }
+.switch:checked { background: var(--vx-btn-bg); border-color: var(--vx-btn-bg); }
+.switch:checked::after { transform: translateX(18px); background: var(--vx-btn-fg); }
 
 /* error */
 .hint { display: flex; flex-direction: column; gap: 2px; margin: 0 0 18px; padding-left: 12px; border-left: 2px solid var(--vx-line-2); max-width: 60ch; color: var(--vx-bone); }
-.hint-label { font-size: 12px; color: var(--vx-ash-2); }
+.hint-label { font-size: 13px; color: var(--vx-ash-2); }
 
 /* uninstall */
 .uninstall .toggles { margin-bottom: 14px; }
@@ -100,10 +100,10 @@ button { font: inherit; color: inherit; }
 .callout b { color: var(--vx-bone); font-weight: 600; }
 
 /* ------------------------------------------------------------------ confirm dialog */
-.layer { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(12, 13, 15, .78); animation: fade 160ms linear both; }
+.layer { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(var(--vx-ink-rgb), .82); animation: fade 160ms linear both; }
 .layer[hidden] { display: none; }
-.dialog { width: min(420px, calc(100vw - 48px)); padding: 20px 22px; background: var(--vx-ink-2); border: 1px solid var(--vx-line-2); border-radius: 8px; animation: arrive 320ms var(--vx-ease) both; }
-.dialog h2 { margin: 0 0 8px; font: 600 16px/1.3 var(--vx-font-display); }
+.dialog { width: min(420px, calc(100vw - 48px)); padding: 22px 24px; background: var(--vx-ink-2); border: 1px solid var(--vx-line-2); border-radius: var(--vx-r-m); animation: arrive var(--vx-t-mid) var(--vx-ease) both; }
+.dialog h2 { margin: 0 0 8px; font: 700 18px/1.25 var(--vx-font-display); letter-spacing: -.01em; }
 .dialog p { margin: 0 0 18px; color: var(--vx-ash); }
 @keyframes fade { from { opacity: 0; } }
 

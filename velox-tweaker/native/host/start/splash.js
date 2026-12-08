@@ -7,7 +7,9 @@
 //   sound    settings.json "startSound" (VELOX.exe reads it; 0 = mounted muted)
 // Messages (JSON, docs/ARCHITECTURE.md section 11):
 //   host -> page  mode{test} · status{text} · starting{text} · ready · error{title,message,log,canTest}
-//   page -> host  splash-ready · retry · test · openlog
+//   page -> host  splash-ready · intro-started · retry · test · openlog
+//                 intro-started   the intro's first frames are painted and its animations run: only now does the host
+//                                 start the PowerShell backend (VELOX 3: it must not compete with the first frames)
 //                 sound{on}       the user pressed M / the sound button (the host forwards it to the app)
 //                 handover{ms}    answer to "ready": how long the hand-over will still take
 //                 continue        the hand-over is done (intro.done() resolved): navigate now
@@ -38,7 +40,7 @@ const intro = VeloxIntro.mount(stage, {
 
 // the Testmodus label sits on the same margin as the word
 function placeMode() { try { document.body.style.setProperty('--m', intro.layout().m + 'px'); } catch (e) { /* not laid out yet */ } }
-intro.ready.then(placeMode);
+intro.ready.then(() => { placeMode(); send('intro-started'); });
 window.addEventListener('resize', placeMode);
 
 // ---------------------------------------------------------------- slot content (hint / error)
@@ -78,9 +80,9 @@ function starting(text) {
 }
 
 // ---------------------------------------------------------------- hand-over
-// intro.done() waits for `calm` (the end of the light sweep: 2.55 s into the long intro, the settle in the
-// others; at once after a skip), then plays the 430 ms hand-over. Before the intro's clock runs (boot, the
-// sound scheduled 250 ms ahead) the whole intro is still ahead: BOOT_MS covers that lead.
+// intro.done() waits for `calm` (the end of the motion: 1.5 s into the long intro, 0.9 s into the short one; at once
+// after a skip), then the 160 ms hand-over. Before the intro's clock runs (css + fonts + two painted frames) the whole
+// intro is still ahead: BOOT_MS covers that lead.
 const BOOT_MS = 450;
 let atRest = false;
 intro.settled.then(() => { atRest = true; });

@@ -150,18 +150,19 @@ const spyCelebrate = (page) => page.evaluate(() => {
 async function watchCelebrate(page, frames = [], name = 'celebrate') {
   const called = await page.waitForFunction(() => window.__celeb && window.__celeb.length > 0, null, { timeout: 3000 }).then(() => true, () => false);
   if (!called) return { called };
-  const rest = await page.evaluate(() => window.__veloxSetup.intro.lightProbe());
-  let peak = 0;
+  const running = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running').length);   // VELOX 3: the finale is Web Animations (the tip snaps in, the line breathes)
+  const rest = 0;
+  let peak = await running();
   for (const ms of frames) {
     await page.waitForFunction(ms => performance.now() - window.__celeb[0].at >= ms, ms, { timeout: 4000, polling: 'raf' });
     const t = await page.evaluate(() => Math.round(performance.now() - window.__celeb[0].at));
-    peak = Math.max(peak, await page.evaluate(() => window.__veloxSetup.intro.lightProbe()));
+    peak = Math.max(peak, await running());
     if (name) await page.screenshot({ path: path.join(SHOTS, `${name}-${String(t).padStart(4, '0')}ms.png`) });
   }
   await page.waitForFunction(() => window.__celeb[0].end !== null, null, { timeout: 4000 }).catch(() => {});
   await page.waitForTimeout(80);
   const r = await page.evaluate(() => window.__celeb[0]);
-  const after = await page.evaluate(() => window.__veloxSetup.intro.lightProbe());
+  const after = await running();
   return { called, rest, peak, after, ms: r.end === null ? null : Math.round(r.end - r.at), audio: r.audio, count: await page.evaluate(() => window.__celeb.length) };
 }
 
@@ -198,7 +199,7 @@ async function layoutProblems(page, scope = '.screen.active') {
 async function oldLook(page) {
   return page.evaluate(() => {
     const bad = [];
-    const OLD = [/124,\s*92,\s*255/, /34,\s*211,\s*238/, /142,\s*115,\s*255/, /156,\s*134,\s*255/, /232,\s*234,\s*240/, /15,\s*17,\s*21\)/];
+    const OLD = [/124,\s*92,\s*255/, /34,\s*211,\s*238/, /142,\s*115,\s*255/, /156,\s*134,\s*255/, /232,\s*234,\s*240/, /15,\s*17,\s*21\)/, /255,\s*90,\s*31/, /12,\s*13,\s*15\)/];
     for (const el of [document.documentElement, ...document.querySelectorAll('*')]) {
       const cs = getComputedStyle(el);
       for (const p of ['color', 'background-color', 'border-top-color', 'border-left-color', 'outline-color', 'fill', 'stroke', 'box-shadow', 'background-image', 'filter']) {
@@ -212,21 +213,16 @@ async function oldLook(page) {
   });
 }
 
-/** Colours of the pixels in a tick-row canvas (counts). */
+/** The progress line (brand/ticks.js, VELOX 3: a scaled element, no canvas): how far it is filled, its colour, its state. */
 async function tickColours(page, sel) {
   return page.evaluate((sel) => {
-    const c = document.querySelector(sel + ' canvas');
-    if (!c) return null;
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    const n = { signal: 0, risk: 0, bone: 0, line: 0, other: 0 };
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 200) continue;
-      const k = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
-      if (k === '255,90,31') n.signal++; else if (k === '242,90,128') n.risk++; else if (k === '236,233,226') n.bone++; else if (k === '42,44,49') n.line++; else n.other++;
-    }
-    return n;
+    const root = document.querySelector(sel + ' .vx-ticks'), f = document.querySelector(sel + ' .vx-ticks-fill');
+    if (!root || !f) return null;
+    const m = /scaleX\(([\d.]+)\)/.exec(f.style.transform || '');
+    return { fill: m ? +m[1] : null, color: getComputedStyle(f).backgroundColor, done: root.classList.contains('vx-ticks--done'), fail: root.classList.contains('vx-ticks--fail'), canvases: root.querySelectorAll('canvas').length };
   }, sel);
 }
+const CITRUS = 'rgb(214, 242, 62)', ERR = 'rgb(255, 116, 104)', INK_ON = 'rgb(10, 19, 11)';
 
 // ================================================================== static: no old look in the sources
 console.log('sources');
@@ -236,7 +232,7 @@ console.log('sources');
   ok(bad.length === 0, 'no old purple / cyan / gradients / confetti / aurora in the setup and start-screen sources ' + bad.join(', '));
   const inline = files.filter(f => f.endsWith('.html')).filter(f => /<style|<script(?![^>]*\bsrc=)|\sstyle=|\son[a-z]+=/i.test(fs.readFileSync(path.join(APP, f), 'utf8')));
   ok(inline.length === 0, 'no inline <style>, inline <script>, style= or on*= attributes (strict CSP) ' + inline.join(', '));
-  for (const [dir, list] of [['native/setup-ui/brand', ['glyphs.js', 'intro.css', 'intro.js', 'kit.css', 'light-worker.js', 'sound.js', 'ticks.js', 'tokens.css']], ['native/host/start/brand', ['glyphs.js', 'intro.css', 'intro.js', 'light-worker.js', 'sound.js', 'tokens.css']]]) {
+  for (const [dir, list] of [['native/setup-ui/brand', ['OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt', 'font-bricolage.woff2', 'font-hanken.woff2', 'fonts.css', 'intro.css', 'intro.js', 'kit.css', 'sound.js', 'themes.css', 'ticks.js', 'tokens.css']], ['native/host/start/brand', ['OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt', 'font-bricolage.woff2', 'font-hanken.woff2', 'fonts.css', 'intro.css', 'intro.js', 'sound.js', 'themes.css', 'tokens.css']]]) {
     const same = list.filter(f => Buffer.compare(fs.readFileSync(path.join(APP, dir, f)), fs.readFileSync(path.join(APP, 'brand', f))) === 0);
     ok(same.length === list.length, `${dir}: byte-identical copies of brand/ (${same.length}/${list.length})`);
   }
@@ -248,41 +244,36 @@ console.log('installer intro');
   const { page, context, errors } = await openSetup('install');
   await started(page);
   const info = await page.evaluate(() => { const i = window.__veloxSetup.intro; return { variant: i.variant, name: i.timeline().name, settled: i.timeline().settled, audible: i.audible, blocked: i.blocked, keys: i.keysActive }; });
-  ok(info.variant === 'long' && info.name === 'long' && info.settled >= 2800 && info.settled <= 3300, `installer plays the long intro "Zündung" (variant ${info.variant}, settles at ${info.settled} ms)`);
-  ok(await page.waitForFunction(() => window.__veloxSetup.intro.lightThread === 'worker', null, { timeout: 3000 }).then(() => true, () => false),
-    `the light is drawn in the module worker (lightThread ${await page.evaluate(() => window.__veloxSetup.intro.lightThread)}; brand/light-worker.js under the page's CSP)`);
+  ok(info.variant === 'long' && info.name === 'long' && info.settled === 1500, `installer plays the long intro "Einrasten" (variant ${info.variant}, settles at ${info.settled} ms)`);
+  ok(await page.evaluate(() => window.__veloxSetup.intro.thread === 'compositor' && document.querySelectorAll('canvas').length === 0), 'the intro is Web Animations on the compositor: no canvas, no worker');
   ok(info.audible === true && info.blocked === false, `sound plays without a click (autoplay flag, like SetupWindow.cs): audible=${info.audible} blocked=${info.blocked}`);
   ok((await page.textContent('.vx-sound span')) === 'Ton an', 'sound button: "Ton an"');
   ok(info.keys, 'intro listens for M / Esc while it runs');
   // frames at the beats of the sequence; the name carries the measured intro time
-  // the beats of "Zündung" (brand/README.md): ember, charge, the streak drawing the outlines, the blade, the
-  // push / silhouette, the held breath, the strike, the sparks, the settle, the sweep, at rest
-  const beats = [80, 260, 560, 900, 1250, 1500, 1660, 1728, 1790, 2000, 2330, 2650, 3050];
-  const lit = [];
+  // the beats of "Einrasten" (brand/V3-IDENTITY.md e): the line runs, the V rises, the tip slides in, E L O X rise, the hairline stays
+  const beats = [80, 250, 450, 700, 950, 1150, 1350];
   for (let i = 0; i < beats.length; i++) {
     await page.waitForFunction(ms => performance.now() - window.__veloxSetup.intro.startedAt >= ms, beats[i], { timeout: 6000, polling: 'raf' });
     const t = await page.evaluate(() => Math.round(performance.now() - window.__veloxSetup.intro.startedAt));
     await shot(page, `intro-${String(i + 1).padStart(2, '0')}-${String(t).padStart(4, '0')}ms`);
-    if (beats[i] === 560 || beats[i] === 1790) lit.push(await page.evaluate(() => window.__veloxSetup.intro.lightProbe()));
-    if (beats[i] === 2330) ok(await page.evaluate(() => getComputedStyle(document.querySelector('.vx-slot')).opacity === '0'), 'welcome stays hidden while the intro runs (2.3 s, the sweep)');
+    if (beats[i] === 1150) ok(await page.evaluate(() => getComputedStyle(document.querySelector('.vx-slot')).opacity === '0'), 'welcome stays hidden while the intro runs (1.15 s)');
   }
-  ok(lit.length === 2 && lit.every(n => n > 0), `the light is lit while the intro runs (lit light pixels at the streak / after the strike: ${lit.join(' / ')})`);
-  ok(await waitSettled(page, 1500), 'intro settles (3.0 s)');
+  ok(await waitSettled(page, 1500), 'intro settles (1.5 s)');
   const tSettle = await page.evaluate(() => Math.round(performance.now() - window.__veloxSetup.intro.startedAt));
-  ok(tSettle < 3700, `settled within the long variant's timeline (${tSettle} ms after the start)`);
+  ok(tSettle < 2300, `settled within the long variant's timeline (${tSettle} ms after the start)`);
   ok(!(await page.evaluate(() => window.__veloxSetup.intro.keysActive)), 'the intro releases the keyboard when it settles (M in the form changes nothing)');
-  const w0 = await page.evaluate(() => JSON.stringify(document.querySelector('.vx-word').getBoundingClientRect()));
+  const w0 = await page.evaluate(() => JSON.stringify(document.querySelector('.vx-lock').getBoundingClientRect()));
   await quiet(page);
   ok((await page.evaluate(() => getComputedStyle(document.querySelector('.vx-slot')).opacity)) === '1', 'welcome arrives under the settled word (same surface)');
-  ok(w0 === await page.evaluate(() => JSON.stringify(document.querySelector('.vx-word').getBoundingClientRect())), 'the word does not move when the welcome arrives');
+  ok(w0 === await page.evaluate(() => JSON.stringify(document.querySelector('.vx-lock').getBoundingClientRect())), 'the word does not move when the welcome arrives');
   await shot(page, 'welcome-install');
   ok((await page.textContent('#btn-install-label')) === 'Installieren', 'Welcome: "Installieren"');
   ok((await page.textContent('#w-dir')) === 'C:\\Program Files\\VELOX' && (await page.textContent('#u-to')) === '1.2.0' && (await page.textContent('#w-size')).includes('frei'), 'Welcome: readouts Ziel / Größe / Version from init');
   ok((await page.textContent('#tb-ver')) === '1.2.0', 'title bar shows the version');
   ok(await page.isHidden('#update-note'), 'Welcome: no "from -> to" on a fresh install');
   ok((await sent(page)).some(m => m.type === 'ready'), 'page announces itself with "ready"');
-  ok(await page.evaluate(() => [...document.querySelectorAll('.btn.primary')].filter(b => b.offsetParent).length === 1), 'exactly one orange (primary) button on the screen');
-  ok((await page.evaluate(() => getComputedStyle(document.getElementById('btn-install')).color)) === 'rgb(12, 13, 15)', 'primary button: ink text on signal (never bone on orange)');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.btn.primary')].filter(b => b.offsetParent).length === 1), 'exactly one primary (citrus) button on the screen');
+  ok((await page.evaluate(() => getComputedStyle(document.getElementById('btn-install')).color)) === INK_ON, 'primary button: ink text on citrus');
   ok((await layoutProblems(page)).length === 0, 'welcome: layout fits ' + (await layoutProblems(page)).join('; '));
   await page.keyboard.press('m');
   ok(!(await lastSent(page, 'sound')), 'M after the settle does nothing (no sound message)');
@@ -370,7 +361,7 @@ console.log('install flow');
   ok((await page.textContent('#o-dir')) === 'D:\\Spiele\\VELOX', 'folder reply updates the path');
   await emit(page, { type: 'folder', dir: 'D:\\Spiele\\VELOX', error: 'In diesen Ordner kann VELOX nicht installiert werden.', freeMB: -1 });
   ok(await page.isVisible('#o-dir-error'), 'folder error is shown');
-  ok((await page.evaluate(() => getComputedStyle(document.getElementById('o-dir-error')).color)) === 'rgb(242, 90, 128)', 'folder error in "Riskant" rose, not orange');
+  ok((await page.evaluate(() => getComputedStyle(document.getElementById('o-dir-error')).color)) === ERR, 'folder error in the error colour, not citrus');
   await shot(page, 'options-folder-error');
   await emit(page, { type: 'folder', dir: 'D:\\Spiele\\VELOX', error: '', freeMB: 900000 });
   ok(await page.isHidden('#o-dir-error'), 'a good folder clears the error');
@@ -395,7 +386,7 @@ console.log('install flow');
   ok((await page.textContent('#p-bar .vx-ticks-status')) === 'Dateien werden kopiert', 'current step shown (without the trailing ellipsis)');
   ok((await page.textContent('#p-file')) === 'data/tweaks/privacy.json', 'current file shown in mono');
   const c61 = await tickColours(page, '#p-bar');
-  ok(c61 && c61.signal > 0 && c61.bone > 0 && c61.line > 0, `tick row: done ticks bone, the current one orange, the rest hairline (${JSON.stringify(c61)})`);
+  ok(c61 && Math.abs(c61.fill - 0.61) < 0.01 && c61.color === CITRUS && c61.canvases === 0, `progress line: filled to 61 % in citrus, an element not a canvas (${JSON.stringify(c61)})`);
   await shot(page, 'progress');
   ok((await layoutProblems(page)).length === 0, 'progress: layout fits ' + (await layoutProblems(page)).join('; '));
   await spyCelebrate(page);
@@ -404,20 +395,20 @@ console.log('install flow');
   await emit(page, { type: 'done', mode: 'install', launched: false });
   await page.waitForTimeout(500);
   const cDone = await tickColours(page, '#p-bar');
-  ok(cDone && cDone.signal === 0 && cDone.line === 0 && cDone.bone > 0, `at 100 % the row is all bone, no orange (${JSON.stringify(cDone)})`);
+  ok(cDone && cDone.fill === 1 && cDone.done, `at 100 % the line is full (${JSON.stringify(cDone)})`);
   await shot(page, 'progress-complete');
   ok(await page.evaluate(() => window.__celeb.length === 0), 'celebrate() waits for the done screen (not while the row runs out)');
   ok(await waitScreen(page, 'done', 3000), 'done message leads to the Done screen');
   const cel = await watchCelebrate(page, [60, 200, 330, 480, 650, 900, 1250], 'done-celebrate');
   ok(cel.called && cel.count === 1, 'the Done screen calls intro.celebrate() once');
-  ok(cel.peak > cel.rest * 3 && cel.peak > 200, `celebrate(): the cut lights up (lit light pixels: rest ${cel.rest}, peak ${cel.peak})`);
-  ok(cel.ms !== null && cel.ms >= 1250 && cel.ms <= 1800, `celebrate() resolves after ~1.3 s (${cel.ms} ms)`);
+  ok(cel.peak >= 1, `celebrate(): the tip snaps in and the line breathes (running animations: ${cel.peak})`);
+  ok(cel.ms !== null && cel.ms >= 600 && cel.ms <= 1400, `celebrate() resolves after ~0.7 s (${cel.ms} ms)`);
   ok(cel.audio > 0, `celebrate() plays its sound (${cel.audio} sound sources started)`);
-  ok(cel.after <= cel.rest * 1.5 + 50, `after celebrate() only the resting ember is left (lit: ${cel.after}, rest ${cel.rest})`);
+  ok(cel.after === 0, `after celebrate() nothing is left running (${cel.after})`);
   await quiet(page);
   await shot(page, 'done');
   ok((await page.textContent('#d-title')).includes('installiert'), 'Done: "Fertig. VELOX ist installiert."');
-  ok((await page.textContent('#d-bar .vx-ticks-status')) === 'Installiert' && (await tickColours(page, '#d-bar')).signal === 0, 'Done: the finished tick row stays as a quiet trace (all bone)');
+  ok((await page.textContent('#d-bar .vx-ticks-status')) === 'Installiert' && (await tickColours(page, '#d-bar')).done, 'Done: the finished line stays as a quiet trace');
   ok(await page.isVisible('#btn-launch'), 'Done: "VELOX starten" button');
   ok(await page.evaluate(() => document.querySelectorAll('canvas.fx, .confetti, .aurora, .ring').length === 0), 'no confetti, rings or aurora anywhere');
   ok((await layoutProblems(page)).length === 0, 'done: layout fits ' + (await layoutProblems(page)).join('; '));
@@ -441,7 +432,7 @@ for (const how of ['M during the intro', 'settings.json startSound=false (?sound
   await emit(page, { type: 'done', mode: 'install', launched: true });
   ok(await waitScreen(page, 'done', 3000), `${how}: done screen`);
   const cel = await watchCelebrate(page, [450], null);
-  ok(cel.called && cel.peak > cel.rest, `${how}: celebrate() still shows its light (rest ${cel.rest}, peak ${cel.peak})`);
+  ok(cel.called && cel.peak >= 1, `${how}: celebrate() still plays its motion (running ${cel.peak})`);
   ok(cel.audio === 0, `${how}: celebrate() plays no sound (${cel.audio} sound sources started)`);
   ok(errors.length === 0, `${how}: no console errors ${errors.join(' | ')}`);
   await context.close();
@@ -462,7 +453,7 @@ console.log('error');
   ok((await page.textContent('#e-msg')) === 'Eine Datei konnte nicht geschrieben werden.', 'Error: message from setup');
   ok((await page.textContent('#e-hint')).startsWith('Schließe'), 'Error: what to do');
   const ce = await tickColours(page, '#e-bar');
-  ok(ce && ce.risk > 0 && ce.signal === 0, `Error: the tick row stops where it failed, its current tick rose (${JSON.stringify(ce)})`);
+  ok(ce && ce.fail && ce.color === ERR && Math.abs(ce.fill - 0.2) < 0.01, `Error: the line stops where it failed, in the error colour (${JSON.stringify(ce)})`);
   ok((await page.textContent('#e-bar .vx-ticks-status')).includes('20 %'), 'Error: "Abgebrochen bei 20 %"');
   ok(!(await page.isDisabled('#btn-close')), 'close works again after an error');
   await shot(page, 'error');
@@ -583,7 +574,7 @@ console.log('reduced motion');
   await waitScreen(page, 'progress');
   await emit(page, { type: 'progress', percent: 50, step: 'Dateien werden kopiert …', file: 'x' });
   await page.waitForTimeout(120);
-  ok((await tickColours(page, '#p-bar')).signal > 0 && (await page.textContent('#p-bar .vx-ticks-pct')) === '50 %', 'progress jumps without easing');
+  ok((await tickColours(page, '#p-bar')).fill === 0.5 && (await page.textContent('#p-bar .vx-ticks-pct')) === '50 %', 'progress jumps without easing');
   await emit(page, { type: 'done', mode: 'install', launched: false });
   ok(await waitScreen(page, 'done', 600), 'done at once (reduced)');
   ok(await page.evaluate(() => window.__veloxSetup.state.celebrated), 'reduced motion: celebrate() (the calm ember pulse and the chime)');
@@ -654,7 +645,7 @@ console.log('VELOX.exe start screen');
   ok((await sent(page)).some(m => m.type === 'splash-ready'), 'start screen announces "splash-ready"');
   const s = await page.evaluate(() => ({ v: window.__intro.variant, name: window.__intro.timeline().name, calm: window.__intro.timeline().calm, a: window.__intro.audible, label: document.querySelector('.vx-label-r').textContent }));
   ok(s.v === 'long' && s.name === 'long' && s.a, `introMode long (variant=long): the long intro, sound plays without a click (audible=${s.a})`);
-  ok(s.calm >= 2400 && s.calm <= 2700, `the long intro may hand over from "calm" (${s.calm} ms)`);
+  ok(s.calm === 1500, `the long intro may hand over from "calm" (${s.calm} ms)`);
   {
     // VELOX.exe's hard cap must leave room for the longest honest announcement (READY before the intro's clock runs)
     const hf = fs.readFileSync(path.join(APP, 'native/host/HostForm.cs'), 'utf8');
@@ -666,8 +657,7 @@ console.log('VELOX.exe start screen');
   }
   ok(s.label === 'Version 1.3.0', 'version label: "Version 1.3.0"');
   ok(await page.isHidden('#mode'), 'no Testmodus label in the real mode');
-  ok(await page.waitForFunction(() => window.__intro.lightThread === 'worker', null, { timeout: 3000 }).then(() => true, () => false),
-    `the light is drawn in the module worker (lightThread ${await page.evaluate(() => window.__intro.lightThread)}) under the start screen's CSP (default-src 'none'; script-src 'self')`);
+  ok(await page.evaluate(() => window.__intro.thread === 'compositor' && document.querySelectorAll('canvas').length === 0), `the intro is Web Animations (no canvas, no worker) under the start screen's CSP (default-src 'none'; script-src 'self')`);
   const beats = [80, 300, 560, 900, 1250, 1500, 1660, 1728, 1790, 2050, 2350, 2650];
   for (let i = 0; i < beats.length; i++) {
     await page.waitForFunction(ms => performance.now() - window.__intro.startedAt >= ms, beats[i], { timeout: 6000, polling: 'raf' });
@@ -689,12 +679,12 @@ console.log('VELOX.exe start screen');
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 3000 }).catch(() => {});
   const ho = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue') }));
-  ok(ho.h && ho.h.ms >= 400 && ho.h.ms <= 460, `"ready" after the settle is answered with handover{ms} (${ho.h && ho.h.ms} ms: only the hand-over)`);
-  ok(ho.c && ho.c.at - tReady >= 400 && ho.c.at - tReady < 700, `"continue" when intro.done() resolves (${ho.c ? Math.round(ho.c.at - tReady) : '-'} ms after ready)`);
+  ok(ho.h && ho.h.ms >= 140 && ho.h.ms <= 180, `"ready" after the settle is answered with handover{ms} (${ho.h && ho.h.ms} ms: only the 160 ms hand-over)`);
+  ok(ho.c && ho.c.at - tReady >= 140 && ho.c.at - tReady < 500, `"continue" when intro.done() resolves (${ho.c ? Math.round(ho.c.at - tReady) : '-'} ms after ready)`);
   ok(!(await page.evaluate(() => window.__intro.keysActive)), 'the hand-over releases the keyboard');
   await shot(page, 'host-handover-end');
   ok((await oldLook(page)).length === 0, 'start screen: no old look ' + (await oldLook(page)).join(' | '));
-  ok((await cspViolations(page)).length === 0, 'start screen: no CSP violations (worker included) ' + (await cspViolations(page)).join(' | '));
+  ok((await cspViolations(page)).length === 0, 'start screen: no CSP violations ' + (await cspViolations(page)).join(' | '));
   ok(errors.length === 0, 'start screen: no console errors ' + errors.join(' | '));
   await context.close();
 }
@@ -707,10 +697,10 @@ console.log('VELOX.exe start screen');
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 5000 }).catch(() => {});
   const r = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue'), s: window.__intro.startedAt, calm: window.__intro.timeline().calm }));
   // (startedAt can lie up to 250 ms ahead of the page clock: with sound, t = 0 is put on the cue's start)
-  const want = r.h ? Math.round(r.calm - (r.h.at - r.s) + 430) : 0;
-  ok(r.h && Math.abs(r.h.ms - want) <= 40 && r.h.ms > 2300, `early ready: the page announces the rest of the intro + hand-over (${r.h && r.h.ms} ms, ~${want}; host cap = min(ms + 250, 3800))`);
-  ok(r.h && r.h.ms + 250 <= 3800, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 3800)');
-  ok(r.c && r.c.at - r.s >= r.calm + 400 && r.c.at - r.s < r.calm + 430 + 400, `early ready: "continue" after calm + hand-over (${r.c ? Math.round(r.c.at - r.s) : '-'} ms after the start), never during the strike or the sweep`);
+  const want = r.h ? Math.round(r.calm - (r.h.at - r.s) + 160) : 0;
+  ok(r.h && Math.abs(r.h.ms - want) <= 40 && r.h.ms > 1300, `early ready: the page announces the rest of the intro + hand-over (${r.h && r.h.ms} ms, ~${want}; host cap = min(ms + 250, 2600))`);
+  ok(r.h && r.h.ms + 250 <= 2600, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 2600)');
+  ok(r.c && r.c.at - r.s >= r.calm + 100 && r.c.at - r.s < r.calm + 160 + 500, `early ready: "continue" after calm + hand-over (${r.c ? Math.round(r.c.at - r.s) : '-'} ms after the start), never during the motion`);
   ok(r.c && r.h && (r.c.at - r.s) - 300 <= r.h.ms + 250, 'early ready: "continue" comes before the host\'s announced deadline (ms + 250)');
   await context.close();
 }
@@ -721,7 +711,7 @@ console.log('VELOX.exe start screen');
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 6000 }).catch(() => {});
   const r = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue') }));
-  ok(r.h && r.h.ms + 250 <= 3800 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 3800 ms cap)`);
+  ok(r.h && r.h.ms + 250 <= 2600 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 2600 ms cap)`);
   await context.close();
 }
 {
@@ -751,7 +741,7 @@ for (const legacy of ['variant=full', '']) {
   const s = await page.evaluate(() => ({ v: window.__intro.variant, m: window.__intro.muted, a: window.__intro.audible, label: document.querySelector('.vx-sound span').textContent }));
   ok(s.v === 'short', 'introMode short (variant=short): the short intro');
   ok(s.m && !s.a && s.label === 'Ton aus', 'settings.json startSound=false (?sound=0): starts muted, "Ton aus"');
-  ok(await page.waitForFunction(() => window.__intro.lightThread === 'worker', null, { timeout: 3000 }).then(() => true, () => false), 'short intro: the light in the worker too');
+  ok(await page.evaluate(() => window.__intro.thread === 'compositor'), 'short intro: on the compositor too');
   ok(await page.isVisible('#mode') && (await page.textContent('#mode')) === 'Testmodus', 'Testmodus label (top left, on the word\'s margin)');
   await emit(page, { type: 'mode', test: false });
   ok(await page.isHidden('#mode'), 'mode{test:false} hides it');
@@ -764,7 +754,7 @@ for (const legacy of ['variant=full', '']) {
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 3000 }).catch(() => {});
   const h = await page.evaluate(() => window.__sent.find(m => m.type === 'handover'));
-  ok(h && h.ms >= 400 && h.ms <= 460, `short: hand-over announced ${h && h.ms} ms`);
+  ok(h && h.ms >= 140 && h.ms <= 180, `short: hand-over announced ${h && h.ms} ms`);
   ok((await cspViolations(page)).length === 0 && errors.length === 0, 'short start screen: no CSP violations, no console errors ' + errors.join(' | '));
   await context.close();
 }
@@ -780,7 +770,7 @@ for (const legacy of ['variant=full', '']) {
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 3000 }).catch(() => {});
   const r = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue') }));
-  ok(r.h && r.h.ms >= 400 && r.h.ms <= 460 && r.c && r.c.at - t0 < 700, `introMode off: ready -> continue after ${r.c ? Math.round(r.c.at - t0) : '-'} ms (only the 430 ms hand-over)`);
+  ok(r.h && r.h.ms >= 140 && r.h.ms <= 180 && r.c && r.c.at - t0 < 700, `introMode off: ready -> continue after ${r.c ? Math.round(r.c.at - t0) : '-'} ms (only the 160 ms hand-over)`);
   ok(errors.length === 0, 'off start screen: no console errors ' + errors.join(' | '));
   await context.close();
 }

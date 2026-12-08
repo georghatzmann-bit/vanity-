@@ -1,12 +1,8 @@
 #!/usr/bin/env node
-// Renders velox.ico (16..256 px) and velox-256.png from the brand kit (velox-tweaker/brand), the single
-// source of truth for the app icon. Same sources as brand/tools/export-icons.mjs:
-//   16 px       brand/mark-16.svg              (pixel master: every pixel on or off)
-//   20, 24 px   brand/src/fit/mark-20/24.svg   (pixel-fitted masters, drawn by rule in brand/src/pixelfit.mjs)
-//   32 - 256 px brand/src/fit/app-icon-<n>.svg (brand/app-icon.svg with every horizontal edge and the
-//                                                keyline snapped to whole pixels at that size)
-// Chromium renders each size 1:1 (no resampling), ImageMagick unpacks the pixels, and the frames are packed
-// into one .ico. The result is compared with brand/export/app-icon-<n>.png.
+// Renders velox.ico (16..256 px), velox-256.png and brand/export/app-icon-<n>.png (also the website's favicons) from the
+// brand kit (velox-tweaker/brand/app-icon.svg), the single source of truth for the app icon.
+// The VELOX 3 icon is plain geometry (Tinte tile, citrus "Schnitt" mark), so every size is the same vector rendered 1:1
+// by Chromium (no resampling); ImageMagick unpacks the pixels, and the frames are packed into one .ico.
 //   node native/assets/make-icon.mjs   (needs the global Playwright + ImageMagick "convert")
 import { createRequire } from 'node:module';
 import { execFileSync, execSync } from 'node:child_process';
@@ -26,8 +22,8 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
-const source = (n) => (n === 16 ? 'mark-16.svg' : n <= 24 ? `src/fit/mark-${n}.svg` : `src/fit/app-icon-${n}.svg`);
-const svg = (n) => fs.readFileSync(path.join(brand, source(n)), 'utf8');
+const source = () => 'app-icon.svg';
+const svg = (n) => fs.readFileSync(path.join(brand, source(n)), 'utf8').replace('<svg ', `<svg width="${n}" height="${n}" `);
 
 // ICO with classic 32-bit DIB frames up to 48 px (every Windows API and .NET's Icon class reads
 // them) and PNG-compressed frames from 64 px up (Vista+), which keeps the file - and both exes - small.
@@ -74,17 +70,14 @@ try {
     const file = path.join(tmp, `icon-${s}.png`);
     await page.screenshot({ path: file, omitBackground: true, clip: { x: 0, y: 0, width: s, height: s } });
     pngs.push(file);
-    // same pixels as the kit's export (decoded RGBA, so PNG encoder differences do not count)
-    const ref = path.join(brand, 'export', `app-icon-${s}.png`);
-    if (fs.existsSync(ref)) {
-      const a = execFileSync('convert', [file, '-depth', '8', 'RGBA:-'], { maxBuffer: 1 << 24 });
-      const b = execFileSync('convert', [ref, '-depth', '8', 'RGBA:-'], { maxBuffer: 1 << 24 });
-      console.log(`${String(s).padStart(3)} px  ${source(s).padEnd(26)} ${Buffer.compare(a, b) === 0 ? 'identical to brand/export' : 'DIFFERS from brand/export/app-icon-' + s + '.png'}`);
-    }
+    fs.mkdirSync(path.join(brand, 'export'), { recursive: true });
+    fs.copyFileSync(file, path.join(brand, 'export', `app-icon-${s}.png`));
   }
   const out = path.join(here, 'velox.ico');
   fs.writeFileSync(out, packIco(SIZES.map((s, i) => ({ size: s, png: pngs[i] }))));
   fs.copyFileSync(path.join(tmp, 'icon-256.png'), path.join(here, 'velox-256.png'));
+  const fav = path.resolve(here, '../../website/assets/icons');
+  if (fs.existsSync(fav)) for (const n of [32, 128, 256]) fs.copyFileSync(path.join(tmp, `icon-${n}.png`), path.join(fav, `app-icon-${n}.png`));
   console.log('wrote ' + out + ' (' + fs.statSync(out).size + ' bytes)');
 } finally {
   await browser.close();

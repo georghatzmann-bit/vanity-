@@ -36,11 +36,12 @@ for (const p of PAGES) {
   check(`${p}: lang="de" and viewport`, /<html lang="de"/.test(html) && /name="viewport"/.test(html));
 }
 
-// brand copies are byte-identical to velox-tweaker/brand
-const brandFiles = fs.readdirSync(path.join(site, 'brand'));
-const brandDiff = brandFiles.filter((f) => sha(path.join(site, 'brand', f)) !== sha(path.join(app, 'brand', f)));
-check(`brand/ copies identical to velox-tweaker/brand (${brandFiles.length} files)`, brandDiff.length === 0, brandDiff.join(', '));
-for (const f of ['intro.js', 'light-worker.js', 'sound.js', 'glyphs.js', 'intro.css', 'tokens.css']) check(`brand runtime file present: ${f}`, brandFiles.includes(f));
+// the website keeps the frozen VELOX 2.x kit in brand-v2/ until its redesign (step E); the app's kit is brand/ (VELOX 3)
+const frozen = read(path.join(site, 'brand-v2/SHA256SUMS')).trim().split('\n').map((l) => l.trim().split(/\s+/));
+const brandDiff = frozen.filter(([h, f]) => !fs.existsSync(path.join(site, 'brand-v2', f)) || sha(path.join(site, 'brand-v2', f)) !== h).map(([, f]) => f);
+check(`brand-v2/ (frozen 2.x kit) unchanged (${frozen.length} files)`, brandDiff.length === 0, brandDiff.join(', '));
+const brandFiles = frozen.map(([, f]) => f);
+for (const f of ['intro.js', 'light-worker.js', 'sound.js', 'glyphs.js', 'intro.css', 'tokens.css', 'themes.css']) check(`brand-v2 runtime file present: ${f}`, brandFiles.includes(f));
 
 // BIOS texts are a copy of data/bios/recommendations.json
 const recSrc = path.join(app, 'data/bios/recommendations.json'), recDst = path.join(site, 'assets/data/bios/recommendations.json');

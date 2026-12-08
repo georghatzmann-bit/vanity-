@@ -1,6 +1,6 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark.svg">
     <img src="docs/logo.svg" alt="VELOX" width="330">
   </picture>
 </p>

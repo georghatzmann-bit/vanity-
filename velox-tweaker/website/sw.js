@@ -6,10 +6,10 @@
 const CACHE = 'velox-bios-v1';
 const FILES = [
   'bios.html',
-  'brand/tokens.css',
-  'brand/app-icon.svg',
-  'brand/wordmark-small.svg',
-  'brand/wordmark-small-light.svg',
+  'brand-v2/tokens.css',
+  'brand-v2/app-icon.svg',
+  'brand-v2/wordmark-small.svg',
+  'brand-v2/wordmark-small-light.svg',
   'assets/css/site.css',
   'assets/css/bios.css',
   'assets/js/theme.js',
