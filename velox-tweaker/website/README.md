@@ -8,7 +8,7 @@ oder jedem anderen Webspace.
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Startseite: Startanimation mit Ton-Knopf, Funktionen mit echten Screenshots, Vergleich „Selbst machen oder VELOX?“, Sicherheit, Download mit Installations-Schritten, FAQ, Changelog |
+| `index.html` | Startseite als scroll-gesteuerter Film (VELOX 2.0): 3D-Zündung als Hero, Prolog mit echten Zahlen, 9 gepinnte Kapitel (KI-Spiel-Tuner, Gaming Lab, PC-Doktor, Frag VELOX, Pakete, Farben, Reinigung, BIOS, Alles zurück) mit echten App-Screenshots in 3D-Rahmen, danach Fundament, Vergleich, Sicherheit, Download, FAQ, Changelog |
 | `bios.html` | Die Handy-Checkliste zum BIOS-Optimierer (öffnet sich über den QR-Code in VELOX) |
 | `impressum.html`, `datenschutz.html` | **Vorlagen** – müssen vor dem Veröffentlichen ausgefüllt werden (siehe unten) |
 | `404.html` | Seite für falsche Links |
@@ -16,7 +16,14 @@ oder jedem anderen Webspace.
 | `brand/` | Kopien aus `velox-tweaker/brand/` (Animation, Ton, Logo, Farben). **Nie hier ändern**, nur in `brand/` und dann neu kopieren |
 | `assets/js/config.js` | **Version, Download-Link, Größe** – hier änderst du sie |
 | `assets/css/`, `assets/js/` | Aussehen und Verhalten |
-| `assets/img/` | Screenshots (WebP), Handy-Bild, Vorschaubild für Social Media (`og.png`) |
+| `assets/img/app/` | Echte App-Screenshots (WebP, 1360 und 760 px) – erzeugt von `tools/capture-screens.mjs` |
+| `assets/img/hero-*.webp` | Hero-Standbild (ohne WebGL, ohne JavaScript, bei „Bewegung reduzieren“) – erzeugt von `tools/capture-hero.mjs` aus der echten 3D-Szene |
+| `assets/img/` | außerdem Handy-Bild und Vorschaubild für Social Media (`og.png`) |
+| `assets/js/film/` | `film.js` (Scroll-Film, Typografie, Zähler, Farben-Demo, Paket-Baukasten), `scene.js` (WebGL-Szene) |
+| `assets/vendor/three/` | three.js r170 (MIT-Lizenz, Datei `LICENSE`), lokal – kein CDN. Wird erst nach dem ersten Bild nachgeladen |
+| `assets/css/film.css`, `accents.css` | Film-Layout; `accents.css` wird **erzeugt** (nicht von Hand ändern) |
+| `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/themes.css` – alle Zahlen und Farbthemen der Seite |
+| `tools/` | `build-stats.mjs`, `capture-screens.mjs`, `capture-hero.mjs` |
 | `assets/data/bios/recommendations.json` | Kopie von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) |
 | `tests/` | Automatische Tests und Bild-Erzeugung (werden nicht gebraucht, um die Seite zu zeigen) |
 
@@ -157,3 +164,34 @@ node velox-tweaker/brand/tools/check-copies.mjs    # brand/-Kopien noch identisc
 - Kein JavaScript oder CSS direkt im HTML (die Seiten haben eine strenge Content-Security-Policy).
 - Keine erfundenen Bewertungen, Nutzerzahlen, Siegel oder FPS-Versprechen.
 - Orange (`#FF5A1F`) nur für die Haupt-Knöpfe, den Fokus-Rahmen und die kleinen „Schnitt“-Striche.
+
+
+## Der Film – so ist er gebaut (VELOX 2.0)
+
+- **Hero:** echte 3D-Szene (three.js, lokal). Das VELOX-Wortzeichen als 3D-Buchstaben, jeder einmal geschnitten und
+  in den „Versatz“ geschlagen (Zündung, ca. 1,6 s). Scrollen öffnet den Schnitt, die Kamera fährt durch das Licht
+  ins Datenfeld. Ton ist aus; „Ton: an“ spielt einen kleinen selbst erzeugten Zündungs-Ton (Web Audio, keine Datei).
+- **Kapitel:** `<section data-film data-len="…">` – die Länge in Bildschirmhöhen. Elemente mit `data-r="von,bis"`
+  bekommen `--r` (0..1) aus dem Fortschritt des Kapitels; Kapitel bekommen `--t`. Schritte (`.step`) und Bilder
+  (`.shot-layer data-for="0,1"`) schalten mit dem Scroll um. Pro Kapitel gibt es ein 3D-Motiv in `scene.js`.
+- **Farben-Demo:** `html[data-accent="cyber"]` färbt Seite und 3D-Szene mit den Farbthemen der App um
+  (`accents.css`, erzeugt aus `brand/themes.css`). Die Wahl wird im Browser gemerkt.
+- **Ohne Film:** Ohne JavaScript, ohne WebGL oder bei „Bewegung reduzieren“ ist die Seite normaler, vollständig
+  lesbarer Text mit Hero-Standbild. Bei „Bewegung reduzieren“ wird three.js nicht einmal geladen. Auf Handys
+  (< 900 px) gibt es keine gepinnten Kapitel und eine einfachere Szene.
+- **Leistung:** Pixel-Verhältnis der Leinwand maximal 1,6 (Handy 1,25); die Szene pausiert, wenn der Tab verdeckt ist
+  oder der Film vorbei ist; sinkt die Bildrate, nimmt sie automatisch Qualität zurück. Eigenes JavaScript klein
+  (Test: < 250 KB gzip ohne three.js), alle Screenshots sind `loading="lazy"`.
+- **Ehrlich:** Keine erfundenen Zahlen. Zähler lesen `stats.json`; die Beispielkurve im Gaming Lab ist als solche
+  beschriftet; die Screenshots stammen aus dem Testmodus (Beispieldaten) und der Seite steht das dabei. Das
+  „Vorher/Nachher“-Ergebnisbild des KI-Tuners wird bewusst **nicht** gezeigt (Beispiel-Prozentzahl).
+
+## Vor jedem Release erneuern
+
+```
+node velox-tweaker/website/tools/capture-screens.mjs     # alle App-Seiten neu fotografieren (Mock-Backend, ändert nichts)
+node velox-tweaker/website/tools/capture-hero.mjs        # Hero-Standbild aus der 3D-Szene
+node velox-tweaker/website/tools/build-stats.mjs         # Zahlen + Farbthemen aus data/ und brand/
+node velox-tweaker/website/tests/site-test.mjs           # alles prüfen (Screenshots in tests/screenshots/)
+```
+`capture-screens.mjs <name> …` fotografiert nur einzelne Bilder, `--list` zeigt alle. Braucht ImageMagick (`convert`).

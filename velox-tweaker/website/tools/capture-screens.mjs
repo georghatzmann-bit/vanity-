@@ -56,6 +56,49 @@ const SHOTS = [
   { name: 'look', page: 'settings', alt: 'Einstellungen: Aussehen',
     prep: async (p) => { await p.evaluate(() => { const s = document.getElementById('set-look') || document.querySelector('[id^="set-look"], .set-section'); if (s) s.scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(500); } },
 ];
+
+// Multi-step flows (the page is driven like a player would, with the mock backend running fast).
+// Each flow lists the shots it produces; a flow whose page is missing is skipped like a shot.
+const idle = (page, ms = 90000) => page.waitForFunction(() => window.__velox && !window.__velox.busy, null, { timeout: ms }).catch(() => {});
+const FLOWS = [
+  { page: 'tuner', shots: { 'tuner-research': 'KI-Spiel-Tuner: die KI recherchiert', 'tuner-plan': 'KI-Spiel-Tuner: geprüfter Plan mit Quellen' },
+    run: async (page, shoot, want) => {
+      await page.waitForSelector('[data-testid="tuner-game-gta5"]', { timeout: 60000 });
+      await page.click('[data-testid="tuner-game-gta5"]');
+      await page.click('[data-testid="tuner-goal-fps"]');
+      await page.click('[data-testid="tuner-start"]');
+      await page.waitForSelector('[data-testid="tuner-research"]', { timeout: 60000 });
+      await page.click('.tn-provider .seg-btn[data-value="claude-code"]').catch(() => {});
+      await page.click('[data-testid="tuner-research"]');
+      await page.waitForSelector('[data-testid="tuner-live"]', { timeout: 10000 });
+      await page.waitForTimeout(1100);
+      if (want('tuner-research')) await shoot('tuner-research');
+      await page.waitForSelector('[data-testid="tuner-plan"]', { timeout: 90000 });
+      await page.waitForTimeout(600);
+      if (want('tuner-plan')) await shoot('tuner-plan');
+      // The result page ("Vorher/Nachher") is deliberately not captured: its headline is an example
+      // percentage from the test mode, and the website makes no performance promises.
+    } },
+  { page: 'lab', shots: { 'lab-result': 'Gaming Lab: FPS-Messung mit Frame-Zeit-Diagramm' },
+    run: async (page, shoot) => {
+      await page.waitForSelector('.page-lab .lab-tool');
+      if (await page.$('[data-testid="lab-tool-install"]')) { await page.click('[data-testid="lab-tool-install"]'); await page.waitForTimeout(200); await idle(page); }
+      await page.waitForFunction(() => /PresentMon 2\.6\.1/.test(document.querySelector('.lab-tool').textContent) && !document.querySelector('[data-testid="lab-tool-install"]'), null, { timeout: 30000 });
+      await page.waitForTimeout(1200);   // the page re-renders once after the tool is ready
+      await page.fill('.lab-bench-setup input.mono', 'GTA5.exe');
+      await page.click('.lab-bench-setup .seg-btn[data-value="0"]');
+      await page.click('.lab-bench-setup .seg-btn[data-value="30"]');
+      for (const label of ['Vorher', 'Nachher']) {
+        await page.waitForTimeout(1800);
+        await page.fill('.lab-bench-setup input[maxlength="40"]', label);
+        await page.click('[data-testid="lab-bench-start"]'); await page.waitForTimeout(200); await idle(page);
+        await page.waitForFunction((l) => { const e = document.querySelector('.lab-result-title'); return !!e && e.textContent.startsWith(l); }, label, { timeout: 40000 }).catch(async (e) => { if (process.env.DBG_SHOT) await page.screenshot({ path: process.env.DBG_SHOT }); throw new Error('lab title "' + label + '" never showed; titles: ' + JSON.stringify(await page.$$eval('.lab-result-title', (els) => els.map((x) => x.textContent))) + ' state=' + JSON.stringify(await page.evaluate(() => ({ v: typeof window.__velox, url: location.href, hash: location.hash, pages: [...document.querySelectorAll('.page')].map((x) => x.dataset.page), txt: document.body.innerText.slice(0, 200) })))); });
+      }
+      await page.evaluate(() => { const r = document.querySelector('.lab-result'); if (r) r.scrollIntoView({ block: 'start' }); });
+      await page.waitForTimeout(1800);
+      await shoot('lab-result');
+    } },
+];
 // The colour themes shown in the "Farben-Kombis" chapter (ids of brand/themes.css).
 const THEME_PAGE = 'overview';
 
@@ -85,6 +128,9 @@ async function ready(page) {
 // No toasts, tooltips or blinking carets in a marketing shot.
 const CLEAN_CSS = '#toasts{display:none!important} .tip,[role="tooltip"]{display:none!important} *{caret-color:transparent!important}';
 
+// CSSOM, not a <style> tag: the app's CSP forbids inline styles.
+const CLEAN_JS = (css) => { const sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; };
+
 function encode(png, name, widths) {
   const out = [];
   for (const w of widths) {
@@ -100,7 +146,8 @@ function encode(png, name, widths) {
 
 // ---------------------------------------------------------------- main
 const argv = process.argv.slice(2);
-if (argv.includes('--list')) { for (const s of SHOTS) console.log(s.name.padEnd(12), '#/' + s.page); console.log('theme-<id>    #/' + THEME_PAGE + ' in every colour theme'); process.exit(0); }
+if (argv.includes('--list')) { for (const s of SHOTS) console.log(s.name.padEnd(12), '#/' + s.page);
+  for (const f of FLOWS) for (const n of Object.keys(f.shots)) console.log(n.padEnd(12), '#/' + f.page + ' (flow)'); console.log('theme-<id>    #/' + THEME_PAGE + ' in every colour theme'); process.exit(0); }
 const only = argv.filter((a) => !a.startsWith('--'));
 const want = (n) => !only.length || only.includes(n) || (n.startsWith('theme-') && only.includes('themes'));
 
@@ -118,7 +165,7 @@ try {
   page.on('pageerror', (e) => console.warn('  page error:', e.message));
   await page.goto(mock.url);
   await ready(page);
-  await page.addStyleTag({ content: CLEAN_CSS });
+  await page.evaluate(CLEAN_JS, CLEAN_CSS);
   const has = async (id) => !!(await page.$(`#nav .nav-item[data-page="${id}"]`));
   async function go(id) {
     await page.evaluate((i) => { location.hash = '#/' + i; }, id);
@@ -144,6 +191,30 @@ try {
       skipped.push(`${s.name} (${e.message.split('\n')[0]})`);
     }
   }
+
+
+  // flows (own page load each, so a failed flow cannot poison the next one)
+  for (const f of FLOWS) {
+    const names = Object.keys(f.shots).filter(want);
+    if (!names.length) continue;
+    if (!(await has(f.page))) { skipped.push(`${names.join(', ')} (page "${f.page}" not in the app yet)`); continue; }
+    try {
+      await page.goto(mock.url); await ready(page);
+      await page.evaluate(CLEAN_JS, CLEAN_CSS);
+      await go(f.page);
+      const shoot = async (name) => {
+        await page.mouse.move(W - 4, H - 4);
+        const png = path.join(tmp, name + '.png');
+        await page.screenshot({ path: png });
+        const files = encode(png, name, [W, 760]);
+        manifest.shots[name] = { page: f.page, alt: f.shots[name], files, width: W, height: H, captured: new Date().toISOString().slice(0, 10) };
+        done.push(name);
+      };
+      await f.run(page, shoot, want);
+    } catch (e) { skipped.push(`${names.join(', ')} (${e.message.split('\n').slice(0, 4).join(' ')})`); }
+  }
+  await page.goto(mock.url); await ready(page);
+  await page.evaluate(CLEAN_JS, CLEAN_CSS);
 
   // colour themes: the same page in every curated theme (only if the app has themes)
   const themeIds = await page.evaluate(async () => {

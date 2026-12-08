@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>VELOX – der kostenlose PC-Tweaker für Windows 10 und 11</title>
-<meta name="description" content="VELOX macht Windows 10 und 11 schneller, ruhiger und privater: 472 erklärte Tweaks, fertige Presets, KI-Optimierer, Detweak, Spiele-Boost, Reinigung – und jede Änderung lässt sich rückgängig machen. Kostenlos.">
+<meta name="description" content="VELOX 2.0 macht Windows 10 und 11 schneller, ruhiger und privater: 472 erklärte Tweaks, fertige Presets, KI-Optimierer, Detweak, Spiele-Boost, Reinigung – und jede Änderung lässt sich rückgängig machen. Kostenlos.">
 <meta name="theme-color" content="#0C0D0F">
 <link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/">
 <meta property="og:type" content="website">
@@ -20,16 +20,18 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Der VELOX-Schriftzug auf dunklem Grund">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="assets/img/hero-1440.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/app-icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/app-icon-256.png">
 <link rel="stylesheet" href="brand/tokens.css">
-<link rel="stylesheet" href="brand/intro.css">
 <link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/accents.css">
+<link rel="stylesheet" href="assets/css/film.css">
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/config.js" defer></script>
 <script src="assets/js/site.js" defer></script>
-<script src="assets/js/hero.js" type="module"></script>
+<script src="assets/js/film/film.js" type="module"></script>
 </head>
 <body>
 <svg class="visually-hidden" aria-hidden="true" focusable="false">
@@ -77,7 +79,8 @@
     </a>
     <nav class="nav" id="site-nav" aria-label="Hauptmenü">
       <ul>
-        <li><a href="#funktionen">Funktionen</a></li>
+        <li><a href="#tuner">Film</a></li>
+        <li><a href="#fundament">Funktionen</a></li>
         <li><a href="#vergleich">Vergleich</a></li>
         <li><a href="#sicherheit">Sicherheit</a></li>
         <li><a href="#download">Download</a></li>
@@ -100,91 +103,250 @@
 
 <main id="main">
   <!-- ============================================================ hero -->
-  <div class="hero-shell">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-stage" id="hero-stage" aria-label="VELOX-Startanimation">
-        <img class="hero-fallback" src="brand/wordmark.svg" alt="" width="850" height="200">
-      </div>
-      <div class="hero-body">
-        <div>
-          <p class="eyebrow">Kostenloser PC-Tweaker für Windows 10 und 11</p>
-          <h1 id="hero-title"><span>Mach Windows schneller.</span> <span>Und jederzeit rückgängig.</span></h1>
-          <p class="hero-lead">VELOX stellt deinen PC <strong>fürs Spielen und Arbeiten</strong> ein: 472 Tweaks mit Erklärung, fertige Presets, eine KI, die sich deinen PC ansieht – und vor jeder Änderung eine Sicherung.</p>
-          <div class="cta-row">
-            <a class="btn btn-primary btn-lg" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">
-              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-              Kostenlos herunterladen
-            </a>
-            <a class="btn btn-lg" href="#funktionen">Was VELOX kann</a>
-          </div>
-          <p class="cta-note"><span>Version <span data-velox="version">2.0.0</span></span><span>Windows 10 und 11</span><span data-velox="size">rund 1,7 MB</span><span>ohne Konto</span></p>
+  <section class="film-hero force-dark" id="film-start" data-film data-len="230" aria-labelledby="hero-title">
+    <picture class="hero-poster" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" srcset="assets/img/hero-720.webp"><img src="assets/img/hero-1440.webp" alt="" width="1440" height="810" fetchpriority="high" decoding="async"></picture>
+    <div class="chapter-pin">
+      <div class="hero-copy">
+        <p class="eyebrow">VELOX 2.0 · kostenlos für Windows 10 und 11</p>
+        <h1 id="hero-title"><span>Mach Windows schneller.</span> <span>Und jederzeit rückgängig.</span></h1>
+        <p class="hero-lead">VELOX stellt deinen PC fürs Spielen und Arbeiten ein – mit Messung statt Bauchgefühl: Eine KI recherchiert pro Spiel, du prüfst, VELOX misst vorher und nachher. Vor jeder Änderung liegt eine Sicherung bereit.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Kostenlos herunterladen</a>
+          <a class="btn btn-lg" href="#funktionen">Was VELOX kann</a>
         </div>
-        <div class="intro-panel">
-          <p><strong>Das ist die echte Startanimation.</strong>So begrüßt dich VELOX bei jedem Start. Mit Ton wirkt sie erst richtig – dein Browser spielt ihn aber erst nach einem Klick ab.</p>
-          <div class="intro-controls">
-            <button class="btn sound-btn" id="intro-sound" type="button" data-on="false">
-              <svg class="icon icon-sm i-vol-on" aria-hidden="true"><use href="#i-vol-on"/></svg>
-              <svg class="icon icon-sm i-vol-off" aria-hidden="true"><use href="#i-vol-off"/></svg>
-              <span data-label>Mit Ton abspielen</span>
-            </button>
-            <button class="btn" id="intro-replay" type="button">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-replay"/></svg>
-              Nochmal
-            </button>
+        <p class="cta-note"><span>Version <span data-velox="version">2.0.0</span></span><span>Windows 10 und 11</span><span data-velox="size">rund 1,7 MB</span><span>ohne Konto</span></p>
+      </div>
+      <div class="hero-tools">
+        <button class="mini-btn mono" id="film-sound" type="button" data-on="false" aria-pressed="false">Ton: aus</button>
+        <button class="mini-btn mono" id="film-replay" type="button">Zündung wiederholen</button>
+      </div>
+      <p class="scroll-hint mono" aria-hidden="true">Scrollen <span></span></p>
+    </div>
+  </section>
+
+  <!-- ============================================================ prologue -->
+  <section class="chapter prolog force-dark" id="prolog" data-film data-len="210" aria-label="Prolog">
+    <div class="chapter-pin">
+      <p class="prolog-text kin" data-words data-r="0.05,0.55">Jeder Buchstabe von VELOX ist einmal geschnitten. So arbeitet auch das Programm: ein sauberer Schnitt pro Änderung – vorher gesichert und jederzeit rückgängig.</p>
+      <dl class="facts-row" data-r="0.55,0.8">
+        <div class="fact"><dd class="mono"><span data-count="tweaks">472</span></dd><dt>Tweaks in 16 Kategorien</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="presets">9</span></dd><dt>Pakete: 4 Basis, 5 Module</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="games">15</span></dd><dt>Spiel-Profile im KI-Tuner</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="detweak">636</span></dd><dt>Stellen, die Detweak prüft</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="themes">7</span></dd><dt>Farbthemen</dt></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============================================================ the film -->
+  <div id="funktionen" class="film-zone force-dark">
+
+    <section class="chapter" id="tuner" data-film data-len="460" aria-labelledby="tuner-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 01</span> · KI-SPIEL-TUNER</p>
+          <h2 class="cut" id="tuner-title" data-r="0.02,0.2">KI-SPIEL-TUNER</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Die KI recherchiert online, wie dein Spiel am besten läuft. Du prüfst jeden Vorschlag. VELOX misst vorher und nachher.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Spiel und Ziel</h3><p>Du wählst eines von 15 Spiel-Profilen und ein Ziel: Maximale FPS, Ausgewogen, Schön bei Ziel-FPS oder Esport.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Analyse</h3><p>VELOX liest nur die Einstellungsdatei, die das Spiel selbst schreibt – wie im Grafikmenü. Nie Spieldateien, nie Anti-Cheat-Bereiche.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Recherche</h3><p>Die KI sucht im Web nach den besten Einstellungen für genau dein Spiel auf genau deinem PC. An sie gehen nur Hardware, Spielname und Einstellungswerte – keine Namen, keine Pfade.</p></div></li><li class="step" data-step="3"><span class="step-n mono">04</span><div><h3>Plan</h3><p>Du prüfst jede Änderung mit Wirkung, Preis und verlinkten Quellen. Erfundene oder unpassende Vorschläge sortiert VELOX aus und zeigt dir, welche.</p></div></li><li class="step" data-step="4"><span class="step-n mono">05</span><div><h3>Messen</h3><p>VELOX sichert die Originaldatei, wendet an und misst vorher und nachher – bis zu 3 Runden. Wenn der Unterschied nur Messschwankung ist, sagt es das.</p></div></li></ol>
+            <p class="ch-note mono">15 Spiel-Profile · <span data-stat="tuner.sources">35</span> verlinkte Quellen · keine FPS-Versprechen: gemessen wird auf deinem PC. Bilder: echte Aufnahmen im Testmodus.</p>
           </div>
-          <p class="intro-hint" id="intro-hint" aria-live="polite">Esc überspringt die Animation.</p>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0"><img class="shot-img " src="assets/img/app/tuner-1360.webp" srcset="assets/img/app/tuner-760.webp 760w, assets/img/app/tuner-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="KI-Spiel-Tuner: Auswahl des Spiels und des Ziels"></div><div class="shot-layer" data-for="1,2"><img class="shot-img " src="assets/img/app/tuner-research-1360.webp" srcset="assets/img/app/tuner-research-760.webp 760w, assets/img/app/tuner-research-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="KI-Spiel-Tuner: Schritt Recherche mit Live-Protokoll"></div><div class="shot-layer" data-for="3"><img class="shot-img " src="assets/img/app/tuner-plan-1360.webp" srcset="assets/img/app/tuner-plan-760.webp 760w, assets/img/app/tuner-plan-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="KI-Spiel-Tuner: der Plan mit Einstellungen, Wirkung und Quellen"></div><div class="shot-layer" data-for="4"><img class="shot-img " src="assets/img/app/lab-result-1360.webp" srcset="assets/img/app/lab-result-760.webp 760w, assets/img/app/lab-result-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Gaming Lab: Messung mit Frame-Zeit-Diagramm"></div></div>
+              <div class="float f1 mono">Backup vor jeder Änderung</div><div class="float f2 mono">nur Werte aus dem Grafikmenü</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter flip" id="lab" data-film data-len="340" aria-labelledby="lab-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 02</span> · MESSEN STATT RATEN</p>
+          <h2 class="cut" id="lab-title" data-r="0.02,0.2">GAMING LAB</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Echte Frame-Zeiten, echte Live-Werte, echter Ping – und ein Spielmodus, der nur so lange wirkt, wie du spielst.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>FPS-Benchmark</h3><p>Misst jeden einzelnen Frame mit Intel PresentMon (MIT-Lizenz). Das Werkzeug lädt VELOX von der offiziellen Seite, prüft die SHA-256-Summe und legt es nie in den Installer.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Live-Monitor</h3><p>Prozessor, Grafikkarte, Speicher, Datenträger, Netz – und was gerade am meisten rechnet. Nur Zähler von Windows, VELOX ändert dabei nichts.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Netz-Check</h3><p>Ping zu deinem Server, Bufferbloat und ein DNS-Vergleich.</p></div></li><li class="step" data-step="3"><span class="step-n mono">04</span><div><h3>Spielmodus und Latenz</h3><p>Spielmodus-Automatik, X3D-Zuweisung, Latenz-Check und Maus-Polling-Test.</p></div></li></ol>
+            <div class="chartcard"><canvas class="lab-chart" width="560" height="150" aria-hidden="true"></canvas><p class="mono">Beispielkurve zur Veranschaulichung – keine Messung.</p></div>
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0"><img class="shot-img " src="assets/img/app/lab-result-1360.webp" srcset="assets/img/app/lab-result-760.webp 760w, assets/img/app/lab-result-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Gaming Lab: FPS-Messung mit Frame-Zeit-Diagramm"></div><div class="shot-layer" data-for="1,2,3"><img class="shot-img " src="assets/img/app/lab-live-1360.webp" srcset="assets/img/app/lab-live-760.webp 760w, assets/img/app/lab-live-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Gaming Lab: Live-Monitor mit Prozessor, Grafikkarte und Speicher"></div></div>
+              <div class="float f1 mono">PresentMon · MIT · SHA-256 geprüft</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter" id="doktor" data-film data-len="300" aria-labelledby="doktor-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 03</span> · GESUNDHEIT DEINES PCs</p>
+          <h2 class="cut" id="doktor-title" data-r="0.02,0.2">PC-DOKTOR</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Gesundheit deines PCs – einfach erklärt. Der PC-Doktor liest nur und ändert nichts.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Datenträger und Speicher</h3><p>SMART-Werte, Speicher-Analyse: was Platz frisst und was bald ausfallen könnte.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Abstürze und Treiber</h3><p>Bluescreens, WHEA-Fehler und Treiber – mit Erklärung in normalen Worten.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Start und Sicherheit</h3><p>Was den Start bremst, wie es um Windows-Updates und Schutz steht, dazu der Akku.</p></div></li><li class="step" data-step="3"><span class="step-n mono">04</span><div><h3>Bericht teilen</h3><p>Das Ergebnis als Bericht – zum Beispiel für den Support im Discord.</p></div></li></ol>
+            <ul class="areas mono" aria-label="Bereiche des PC-Doktors"><li>Datenträger</li><li>Speicher</li><li>Abstürze</li><li>Treiber</li><li>Start</li><li>Sicherheit</li><li>Akku</li><li>Update</li></ul>
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2,3"><img class="shot-img " src="assets/img/app/doctor-1360.webp" srcset="assets/img/app/doctor-760.webp 760w, assets/img/app/doctor-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="PC-Doktor: Befund mit den wichtigsten Punkten und Bereichen"></div></div>
+              <div class="float f1 mono">liest nur · ändert nichts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter flip" id="assistent" data-film data-len="260" aria-labelledby="assistent-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 04</span> · FRAG VELOX</p>
+          <h2 class="cut" id="assistent-title" data-r="0.02,0.2">FRAG VELOX</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Frag in normalen Worten. Antworten kommen mit Aktionskarten, die du selbst bestätigst.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Fragen und „Genauer erklären“</h3><p>Problem-Doktor und Erklärungen zu jedem Befund – in Du-Form, ohne Fachchinesisch.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Du entscheidest</h3><p>Schlägt die KI etwas vor, ist das eine Karte mit Knopf. Nichts passiert ohne deinen Klick.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Claude, Groq oder offline</h3><p>Claude Code lässt sich mit einem Klick installieren (mit Anmelde-Hilfe). Ohne KI-Konto arbeitet die Smart-Analyse offline.</p></div></li></ol>
+            
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2"><img class="shot-img " src="assets/img/app/assistant-1360.webp" srcset="assets/img/app/assistant-760.webp 760w, assets/img/app/assistant-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Frag VELOX: Antwort mit Aktionskarten"></div></div>
+              <div class="float f1 mono">Aktionskarten bestätigst du selbst</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter" id="pakete" data-film data-len="320" aria-labelledby="pakete-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 05</span> · BAUKASTEN</p>
+          <h2 class="cut" id="pakete-title" data-r="0.02,0.2">PAKETE</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Ein Grundpaket. Dazu Module. Nichts doppelt, nichts versteckt.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>4 Grundpakete</h3><p>Sicherer Boost, Gaming Max, Esport, Laptop &amp; Akku – jedes enthält alles aus dem Paket darunter.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>5 Module</h3><p>Datenschutz, Streamer-Modus, FiveM / GTA V, Feinschliff, Aufräumen – ohne Überschneidungen dazu.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Vorher ansehen</h3><p>Bevor etwas angewendet wird, siehst du, was sich bei dir ändert und was wegfällt. Riskante Tweaks sind in keinem Paket.</p></div></li></ol>
+            <div class="builder" data-builder><div class="b-row" role="group" aria-label="Grundpaket"></div><div class="b-row b-mods" role="group" aria-label="Module"></div><p class="b-out" aria-live="polite"></p></div>
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2"><img class="shot-img " src="assets/img/app/presets-1360.webp" srcset="assets/img/app/presets-760.webp 760w, assets/img/app/presets-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Pakete: Grundpaket wählen und Module dazu"></div></div>
+              <div class="float f1 mono">Änderungen vorab sichtbar</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter flip" id="farben" data-film data-len="300" aria-labelledby="farben-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 06</span> · NEXT LEVEL</p>
+          <h2 class="cut" id="farben-title" data-r="0.02,0.2">FARBEN</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">7 Farbthemen – und diese Seite zieht mit. Suche dir eine aus.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Farb-Kombis</h3><p>Jedes Thema ist eine Kombination aus zwei Akzenten und passend getönten Flächen.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Lesbar bleiben</h3><p>Im Test des Programms geprüft: Fließtext mindestens 7:1 Kontrast, Schaltflächen mindestens 4,5:1. Dazu „Eigene Farbe“, automatisch gut lesbar gemacht.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Bewegung nach Wunsch</h3><p>Animationen in vier Stufen: Maximal, Normal, Reduziert, Aus.</p></div></li></ol>
+            <div class="swatches" data-swatches role="group" aria-label="Farbthema dieser Seite"></div>
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2"><img class="shot-img " src="assets/img/app/theme-signal-760.webp" width="760" height="492" loading="lazy" decoding="async" alt="VELOX im Farbthema Signal"></div></div>
+              <div class="float f1 mono" data-theme-name>Signal</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter" id="reinigung" data-film data-len="260" aria-labelledby="reinigung-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 07</span> · ERST MESSEN</p>
+          <h2 class="cut" id="reinigung-title" data-r="0.02,0.2">REINIGUNG</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Erst messen, dann löschen.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Scannen</h3><p>Vorher siehst du, wie viel Platz frei wird – nach Bereichen getrennt. Umfang: Schnell, Gründlich oder Alles.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3><span data-count="cleanup">37</span> Reinigungsziele</h3><p>Temp-Dateien, Browser- und App-Caches, Shader-Caches, Update-Reste, Absturzberichte. Nur Cache – Logins, Cookies und Verlauf bleiben.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Mit Häkchen</h3><p>Papierkorb, Windows.old &amp; Co. nur, wenn du es willst. Laufende Programme werden übersprungen.</p></div></li><li class="step" data-step="3"><span class="step-n mono">04</span><div><h3><span data-count="repair">14</span> Reparatur-Werkzeuge</h3><p>DISM, SFC, CHKDSK, Netzwerk-Reset und mehr – mit Live-Prozent, Abbrechen und Überspringen.</p></div></li></ol>
+            
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2,3"><img class="shot-img " src="assets/img/app/cleanup-1360.webp" srcset="assets/img/app/cleanup-760.webp 760w, assets/img/app/cleanup-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Reinigung: Umfang wählen und Liste der Reinigungsziele"></div></div>
+              <div class="float f1 mono">Browser: nur der Cache</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter" id="bios" data-film data-len="260" aria-labelledby="bios-title">
+      <div class="chapter-pin">
+        <div class="ch-title"><p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 08</span> · WAS WINDOWS NICHT ERREICHT</p><h2 class="cut" id="bios-title" data-r="0.02,0.2">BIOS</h2><p class="ch-sub kin" data-r="0.08,0.28">Die Einstellungen, an die Windows nicht rankommt – als Checkliste auf dein Handy.</p></div>
+        <div class="ch-detail">
+          <div class="ch-copy"><ol class="steps" data-steps>
+            <li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Mainboard erkennen</h3><p>VELOX liest Mainboard, BIOS-Version, CPU und Arbeitsspeicher und zeigt, was schon passt – etwa ob dein RAM-Profil (XMP oder EXPO) an ist.</p></div></li>
+            <li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Der Weg durchs BIOS</h3><p>Für jede Einstellung der Weg in deiner Mainboard-Marke, abgestimmt auf deine Spiele.</p></div></li>
+            <li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Checkliste aufs Handy</h3><p>Per QR-Code. Die Seite läuft nur in deinem Browser – kein Konto, kein Server, keine Daten an uns. VELOX verändert dein BIOS nie selbst.</p></div></li></ol>
+            <div class="cta-row"><a class="btn" href="bios.html#v=1&amp;p=asus&amp;c=amd&amp;s=rpt.dcu.rbo.csu.sbt.tpo.xlu.vtu.fcu&amp;w=bo.bl.vb&amp;g=val.fct&amp;b=ROG%20STRIX%20B550-F%20GAMING&amp;i=2803&amp;d=20220312"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"/></svg>Beispiel-Checkliste ansehen</a></div>
+          </div>
+          <div class="stage3d"><div class="win win-pair" data-r="0.3,0.46"><div class="win-ghost" aria-hidden="true"></div>
+            <div class="win-body"><div class="shot-layer" data-for="0,1,2"><img class="shot-img " src="assets/img/app/bios-1360.webp" srcset="assets/img/app/bios-760.webp 760w, assets/img/app/bios-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="BIOS-Optimierer in VELOX: erkannte Hardware und Einstellungen"></div></div>
+            <div class="phone float-phone"><img src="assets/img/bios-phone.webp" width="390" height="800" loading="lazy" decoding="async" alt="Die BIOS-Checkliste auf dem Handy: Mainboard ROG STRIX B550-F GAMING, erledigte und offene Punkte zum Abhaken"></div></div></div>
+        </div>
+      </div>
+    </section>
+    <section class="chapter flip" id="sicherungen" data-film data-len="300" aria-labelledby="sicherungen-title">
+      <div class="chapter-pin">
+        <div class="ch-title">
+          <p class="ch-kicker mono" data-r="0,0.08"><span>KAPITEL 09</span> · ALLES ZURÜCK</p>
+          <h2 class="cut" id="sicherungen-title" data-r="0.02,0.2">ALLES ZURÜCK</h2>
+          <p class="ch-sub kin" data-r="0.08,0.28">Jede Änderung wird protokolliert. Jede lässt sich rückgängig machen – wirklich alles, was geht.</p>
+        </div>
+        <div class="ch-detail">
+          <div class="ch-copy">
+            <ol class="steps" data-steps><li class="step" data-step="0"><span class="step-n mono">01</span><div><h3>Wiederherstellungspunkt</h3><p>Vor der ersten Änderung legt VELOX einen Windows-Wiederherstellungspunkt an.</p></div></li><li class="step" data-step="1"><span class="step-n mono">02</span><div><h3>Protokoll</h3><p>Jede Änderung mit vorher, nachher und Zeitpunkt – für Tweaks, Pakete, Detweak, Spiele-Boosts und den KI-Tuner.</p></div></li><li class="step" data-step="2"><span class="step-n mono">03</span><div><h3>Wiederherstellen</h3><p>Pro Sicherung ein Klick, und genau dieser Stand kommt zurück.</p></div></li><li class="step" data-step="3"><span class="step-n mono">04</span><div><h3>Ehrlich</h3><p>Gelöschte Dateien aus der Reinigung und entfernte vorinstallierte Apps kommen nicht zurück. Das steht vorher dran: „Nicht umkehrbar“.</p></div></li></ol>
+            
+          </div>
+          <div class="stage3d" aria-hidden="false">
+            <div class="win" data-r="0.3,0.46">
+              <div class="win-ghost" aria-hidden="true"></div><div class="win-ghost g2" aria-hidden="true"></div>
+              <div class="win-body"><div class="shot-layer" data-for="0,1,2,3"><img class="shot-img " src="assets/img/app/backups-1360.webp" srcset="assets/img/app/backups-760.webp 760w, assets/img/app/backups-1360.webp 1360w" sizes="(max-width: 900px) 92vw, 54vw" width="1360" height="880" loading="lazy" decoding="async" alt="Sicherungen: aufgeklappte Sicherung mit Vorher und Nachher und dem Knopf Wiederherstellen"></div></div>
+              <div class="float f1 mono">vorher · nachher · wann</div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- ============================================================ facts -->
-  <section class="facts" aria-label="VELOX in Zahlen">
-    <div class="wrap">
-      <dl>
-        <div class="fact"><dt>Tweaks in 16 Kategorien</dt><dd data-count="tweaks">472</dd></div>
-        <div class="fact"><dt>fertige Presets</dt><dd data-count="presets">9</dd></div>
-        <div class="fact"><dt>Stellen, die Detweak prüft</dt><dd data-count="detweak">636</dd></div>
-        <div class="fact"><dt>kostenlos, ohne Abo</dt><dd>0&nbsp;€</dd></div>
-      </dl>
-    </div>
-  </section>
-
-  <!-- ============================================================ showcase -->
-  <div class="wrap showcase">
-    <figure class="shot reveal">
-      <button class="shot-frame" type="button" data-full="assets/img/overview-1360.webp" aria-label="Screenshot vergrößern: Übersicht">
-        <img src="assets/img/overview-1360.webp" srcset="assets/img/overview-760.webp 760w, assets/img/overview-1360.webp 1360w" sizes="(max-width: 1120px) 100vw, 1080px" width="1360" height="612" alt="VELOX-Übersicht mit Leistungs-Score 87 von 100 und erkannter Hardware" decoding="async" fetchpriority="low">
-        <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
-      </button>
-      <figcaption>Die Übersicht: dein PC auf einen Blick – Score, Hardware und der nächste sinnvolle Schritt. Alle Bilder auf dieser Seite sind echte Aufnahmen aus VELOX (im Testmodus).</figcaption>
-    </figure>
-  </div>
-
-  <!-- ============================================================ features -->
-  <section class="section" id="funktionen" aria-labelledby="funktionen-title">
+  <!-- ============================================================ fundament -->
+  <section class="section" id="fundament" aria-labelledby="fundament-title">
     <div class="wrap">
       <div class="section-head">
-        <p class="eyebrow">Funktionen</p>
-        <h2 id="funktionen-title">Ein Werkzeug statt zehn Anleitungen.</h2>
-        <p>Von einzelnen Schaltern bis zum fertigen Plan: Du siehst vorher, was sich ändert, und holst jederzeit den alten Stand zurück.</p>
+        <p class="eyebrow">Das Fundament</p>
+        <h2 id="fundament-title">Und das, worauf alles aufbaut.</h2>
+        <p>Der Katalog, der KI-Optimierer, Detweak und die Spiele-Boosts – seit den ersten Versionen dabei, alle mit Sicherung.</p>
       </div>
 
-      <ul class="tiles">
-        <li class="tile"><a href="#tweaks"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg></span><h3>Tweaks</h3><p>472 Schalter, jeder mit Erklärung und Risiko-Stufe.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#presets"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><h3>Presets</h3><p>9 fertige Pakete – von „Sicherer Boost“ bis „Esport“.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#ki"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span><h3>KI-Optimierer</h3><p>Ein Plan mit Begründung – mit Claude, Groq oder offline.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#detweak"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></span><h3>Detweak</h3><p>Setzt Tweaks anderer Tools sauber auf Standard zurück.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#spiele"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"/></svg></span><h3>Spiele</h3><p>Findet deine Spiele und boostet jedes einzeln.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#reinigung"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-broom"/></svg></span><h3>Reinigung</h3><p>Erst messen, dann löschen. Dazu DISM und SFC mit Live-Prozent.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#bios"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg></span><h3>BIOS-Optimierer <span class="badge-new">Neu</span></h3><p>Zeigt, was du im BIOS einstellen kannst – als Checkliste aufs Handy.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-        <li class="tile"><a href="#sicherungen"><span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg></span><h3>Sicherungen</h3><p>Jede Änderung protokolliert, alles rückgängig.</p><span class="tile-more">Ansehen <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li>
-      </ul>
-
-      <!-- Tweaks -->
       <article class="feature" id="tweaks" aria-labelledby="tweaks-title">
         <div class="feature-text reveal">
-          <p class="eyebrow">01 · Tweaks</p>
+          <p class="eyebrow">Tweaks</p>
           <h3 id="tweaks-title">472 Tweaks. Jeder erklärt.</h3>
           <p>Jeder Schalter sagt dir in einfachen Worten, <strong>was er macht, was du davon hast und was dabei wegfällt</strong>. Dazu die Risiko-Stufe – und für Profis der genaue Wert in der Registry, vorher und nachher.</p>
           <ul class="checks">
@@ -204,44 +366,16 @@
           <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg><span><strong>Mittel</strong> heißt: Es gibt einen Nachteil, und der steht dabei – zum Beispiel „Drucken geht danach nicht mehr“. <strong>Riskant</strong> heißt: Sicherheit oder Stabilität gegen Leistung. Diese Tweaks brauchen deine ausdrückliche Bestätigung.</span></p>
         </div>
         <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/tweaks-1360.webp" aria-label="Screenshot vergrößern: Tweaks">
-            <img src="assets/img/tweaks-1360.webp" srcset="assets/img/tweaks-760.webp 760w, assets/img/tweaks-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="845" loading="lazy" decoding="async" alt="Tweaks-Seite: der Schalter „Spielmodus fest an“ mit Erklärung, Risiko „Sicher“ und den Registry-Werten vorher und nachher">
+          <button class="shot-frame" type="button" data-full="assets/img/app/tweaks-1360.webp" aria-label="Screenshot vergrößern: Tweaks">
+            <img src="assets/img/app/tweaks-1360.webp" srcset="assets/img/app/tweaks-760.webp 760w, assets/img/app/tweaks-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="845" loading="lazy" decoding="async" alt="Tweaks-Seite: der Schalter „Spielmodus fest an“ mit Erklärung, Risiko „Sicher“ und den Registry-Werten vorher und nachher">
             <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
           </button>
         </figure>
       </article>
 
-      <!-- Presets -->
-      <article class="feature flip" id="presets" aria-labelledby="presets-title">
-        <div class="feature-text reveal">
-          <p class="eyebrow">02 · Presets</p>
-          <h3 id="presets-title">Ein Klick, alles passend eingestellt.</h3>
-          <p>Neun fertige Pakete für typische Ziele. Vor dem Anwenden siehst du <strong>jede einzelne Änderung</strong>, und die Zahl auf der Karte zeigt, was sich bei dir wirklich ändert.</p>
-          <div class="pill-row">
-            <span class="pill"><strong>Sicherer Boost</strong></span>
-            <span class="pill"><strong>Gaming Max</strong></span>
-            <span class="pill"><strong>Esport / Low Latency</strong></span>
-            <span class="pill"><strong>Laptop &amp; Akku</strong></span>
-            <span class="pill"><strong>Datenschutz</strong></span>
-            <span class="pill"><strong>Streamer-Modus</strong></span>
-            <span class="pill"><strong>FiveM / GTA V</strong></span>
-            <span class="pill"><strong>Aufräumen</strong></span>
-            <span class="pill"><strong>Feinschliff</strong></span>
-          </div>
-          <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg><span>Riskante Tweaks sind in <strong>keinem</strong> Preset. Und jede Beschreibung sagt ehrlich, was wegfällt – bei „Gaming Max“ zum Beispiel die Clips über die Game Bar.</span></p>
-        </div>
-        <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/presets-1360.webp" aria-label="Screenshot vergrößern: Presets">
-            <img src="assets/img/presets-1360.webp" srcset="assets/img/presets-760.webp 760w, assets/img/presets-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="712" loading="lazy" decoding="async" alt="Presets-Seite mit den Karten Sicherer Boost, Gaming Max, Esport, Laptop &amp; Akku, Datenschutz und Streamer">
-            <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
-          </button>
-        </figure>
-      </article>
-
-      <!-- KI -->
       <article class="feature" id="ki" aria-labelledby="ki-title">
         <div class="feature-text reveal">
-          <p class="eyebrow">03 · KI-Optimierer</p>
+          <p class="eyebrow">KI-Optimierer</p>
           <h3 id="ki-title">Ein Plan für genau deinen PC.</h3>
           <p>Der KI-Optimierer schaut sich Hardware, Windows-Einstellungen und dein Ziel an und schlägt einen <strong>Plan mit Begründung</strong> vor. Er findet auch Dinge, die kein Tweak löst – etwa einen Bildschirm, der nur mit 60 Hz läuft. Du entscheidest, was angewendet wird.</p>
           <dl class="specs">
@@ -253,17 +387,16 @@
           <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-lock"/></svg><span>An eine Online-KI gehen nur <strong>Hardware-Daten und welche Tweaks aktiv sind</strong> – keine Namen, keine Dateien. VELOX prüft jeden Vorschlag: erfundene, unpassende oder riskante Tweaks fliegen raus.</span></p>
         </div>
         <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/advisor-1360.webp" aria-label="Screenshot vergrößern: KI-Optimierer">
-            <img src="assets/img/advisor-1360.webp" srcset="assets/img/advisor-760.webp 760w, assets/img/advisor-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="780" loading="lazy" decoding="async" alt="KI-Optimierer: Score 53 jetzt, 87 mit Plan, darunter Befunde wie „Bildschirm läuft nur mit 60 Hz“ und „Arbeitsspeicher läuft nur mit 2133 MHz“">
+          <button class="shot-frame" type="button" data-full="assets/img/app/advisor-1360.webp" aria-label="Screenshot vergrößern: KI-Optimierer">
+            <img src="assets/img/app/advisor-1360.webp" srcset="assets/img/app/advisor-760.webp 760w, assets/img/app/advisor-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="780" loading="lazy" decoding="async" alt="KI-Optimierer: Score 53 jetzt, 87 mit Plan, darunter Befunde wie „Bildschirm läuft nur mit 60 Hz“ und „Arbeitsspeicher läuft nur mit 2133 MHz“">
             <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
           </button>
         </figure>
       </article>
 
-      <!-- Detweak -->
       <article class="feature flip" id="detweak" aria-labelledby="detweak-title">
         <div class="feature-text reveal">
-          <p class="eyebrow">04 · Detweak</p>
+          <p class="eyebrow">Detweak</p>
           <h3 id="detweak-title">Erst aufräumen, was andere Tools verstellt haben.</h3>
           <p>Viele PCs haben schon Tweaks von anderen Programmen drauf – oft alte Tipps, die heute eher bremsen. Detweak findet sie und setzt sie <strong>sauber auf Windows-Standard</strong> zurück.</p>
           <ul class="checks">
@@ -274,17 +407,16 @@
           </ul>
         </div>
         <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/detweak-1360.webp" aria-label="Screenshot vergrößern: Detweak">
-            <img src="assets/img/detweak-1360.webp" srcset="assets/img/detweak-760.webp 760w, assets/img/detweak-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="668" loading="lazy" decoding="async" alt="Detweak: 3 Fremd-Tweaks gefunden, zum Beispiel „SysMain (Superfetch) aus“ – jetzt Deaktiviert, Standard Automatisch">
+          <button class="shot-frame" type="button" data-full="assets/img/app/detweak-1360.webp" aria-label="Screenshot vergrößern: Detweak">
+            <img src="assets/img/app/detweak-1360.webp" srcset="assets/img/app/detweak-760.webp 760w, assets/img/app/detweak-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="668" loading="lazy" decoding="async" alt="Detweak: 3 Fremd-Tweaks gefunden, zum Beispiel „SysMain (Superfetch) aus“ – jetzt Deaktiviert, Standard Automatisch">
             <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
           </button>
         </figure>
       </article>
 
-      <!-- Spiele -->
       <article class="feature" id="spiele" aria-labelledby="spiele-title">
         <div class="feature-text reveal">
-          <p class="eyebrow">05 · Spiele</p>
+          <p class="eyebrow">Spiele</p>
           <h3 id="spiele-title">Deine Spiele, erkannt und einzeln geboostet.</h3>
           <p>VELOX findet Spiele aus <strong>Steam, Epic, GOG, Ubisoft, EA, Battle.net, Riot, Xbox/Game Pass, Rockstar, FiveM, Minecraft und Roblox</strong> – oder du gibst den Pfad zur .exe selbst an.</p>
           <ul class="checks">
@@ -295,91 +427,16 @@
           </ul>
         </div>
         <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/games-1360.webp" aria-label="Screenshot vergrößern: Spiele">
-            <img src="assets/img/games-1360.webp" srcset="assets/img/games-760.webp 760w, assets/img/games-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="795" loading="lazy" decoding="async" alt="Spiele-Seite: 21 Spiele aus 14 Quellen gefunden, Karten für Counter-Strike 2, FiveM und Fortnite mit Boost-Schaltern">
+          <button class="shot-frame" type="button" data-full="assets/img/app/games-1360.webp" aria-label="Screenshot vergrößern: Spiele">
+            <img src="assets/img/app/games-1360.webp" srcset="assets/img/app/games-760.webp 760w, assets/img/app/games-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="795" loading="lazy" decoding="async" alt="Spiele-Seite: gefundene Spiele als Karten mit Boost-Schaltern">
             <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
           </button>
         </figure>
       </article>
 
-      <!-- Reinigung -->
-      <article class="feature flip" id="reinigung" aria-labelledby="reinigung-title">
-        <div class="feature-text reveal">
-          <p class="eyebrow">06 · Reinigung</p>
-          <h3 id="reinigung-title">Erst messen, dann löschen.</h3>
-          <p>VELOX zeigt dir vorher, wie viel Platz frei wird – nach Bereichen getrennt. Du wählst den Umfang: <strong>Schnell, Gründlich oder Alles</strong>.</p>
-          <ul class="checks">
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg><span class="num" data-count="cleanup">37</span> Reinigungsziele <span>– Temp-Dateien, Browser- und App-Caches, Shader-Caches, Update-Reste, Absturzberichte</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Nur Cache <span>– Logins, Cookies, Verlauf und Passwörter bleiben</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Papierkorb, Windows.old &amp; Co. <span>nur mit deinem Häkchen</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Laufende Programme <span>werden übersprungen</span></li>
-          </ul>
-          <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg><span><strong><span data-count="repair">14</span> Reparatur-Werkzeuge</strong> – DISM, SFC, CHKDSK, Netzwerk-Reset und mehr – mit Live-Prozent. DISM und SFC dauern oft 5–30 Minuten; der PC bleibt dabei benutzbar.</span></p>
-        </div>
-        <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/cleanup-1360.webp" aria-label="Screenshot vergrößern: Reinigung">
-            <img src="assets/img/cleanup-1360.webp" srcset="assets/img/cleanup-760.webp 760w, assets/img/cleanup-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="880" loading="lazy" decoding="async" alt="Reinigung: Umfang Schnell, Gründlich oder Alles, darunter die Liste, was gelöscht werden kann, mit Größe pro Bereich">
-            <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
-          </button>
-        </figure>
-      </article>
-
-      <!-- BIOS -->
-      <article class="feature" id="bios" aria-labelledby="bios-title">
-        <div class="feature-text reveal">
-          <p class="eyebrow">07 · BIOS-Optimierer <span class="badge-new">Neu</span></p>
-          <h3 id="bios-title">Die Einstellungen, an die Windows nicht rankommt.</h3>
-          <p>Manche Bremsen sitzen im BIOS – zum Beispiel ein Arbeitsspeicher, der ohne XMP- oder EXPO-Profil langsamer läuft, als er kann. VELOX liest dein Mainboard aus und zeigt dir, <strong>was du dort einstellen kannst und warum</strong>.</p>
-          <ul class="checks">
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Erkennt Mainboard, BIOS-Version, CPU und Arbeitsspeicher</li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Zeigt, was schon passt <span>und was noch fehlt</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Checkliste aufs Handy per QR-Code <span>– abhaken, während du im BIOS bist</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Die Handy-Seite läuft nur in deinem Browser <span>– kein Konto, kein Server, keine Daten an uns</span></li>
-          </ul>
-          <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg><span>VELOX verändert dein BIOS <strong>nicht selbst</strong> – du stellst die Werte ein, die Checkliste zeigt dir, wo. Der BIOS-Optimierer gibt es seit Version 1.4.0.</span></p>
-          <div class="cta-row">
-            <a class="btn" href="bios.html#v=1&amp;p=asus&amp;c=amd&amp;s=rpt.dcu.rbo.csu.sbt.tpo.xlu.vtu.fcu&amp;w=bo.bl.vb&amp;g=val.fct&amp;b=ROG%20STRIX%20B550-F%20GAMING&amp;i=2803&amp;d=20220312">
-              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-phone"/></svg>
-              Beispiel-Checkliste ansehen
-            </a>
-          </div>
-        </div>
-        <div class="phone-wrap reveal">
-          <div class="qr-card" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 24 24"><use href="#i-qr"/></svg>
-            QR-Code in VELOX scannen – die Checkliste öffnet sich auf dem Handy.
-          </div>
-          <div class="phone">
-            <img src="assets/img/bios-phone.webp" width="390" height="800" loading="lazy" decoding="async" alt="Die BIOS-Checkliste auf dem Handy: Mainboard ROG STRIX B550-F GAMING, erledigte und offene Punkte zum Abhaken">
-          </div>
-        </div>
-      </article>
-
-      <!-- Sicherungen -->
-      <article class="feature flip" id="sicherungen" aria-labelledby="sicherungen-title">
-        <div class="feature-text reveal">
-          <p class="eyebrow">08 · Sicherungen</p>
-          <h3 id="sicherungen-title">Alles rückgängig. Wirklich alles, was geht.</h3>
-          <p>VELOX speichert vor jeder Änderung den alten Wert. Mit <strong>„Wiederherstellen“</strong> kommt genau dieser Stand zurück – pro Sicherung, mit einem Klick.</p>
-          <ul class="checks">
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Windows-Wiederherstellungspunkt <span>vor der ersten Änderung</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Jede Änderung im Protokoll <span>– vorher, nachher, wann</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Gilt für Tweaks, Presets, Detweak <span>und Spiele-Boosts</span></li>
-            <li><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Überzählige VELOX-Wiederherstellungspunkte <span>räumt VELOX auf – deine eigenen bleiben</span></li>
-          </ul>
-          <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg><span>Ehrlich gesagt: Gelöschte Dateien aus der Reinigung und entfernte vorinstallierte Apps kommen nicht über VELOX zurück. Das steht vorher dran – als <strong>„Nicht umkehrbar“</strong>.</span></p>
-        </div>
-        <figure class="shot reveal">
-          <button class="shot-frame" type="button" data-full="assets/img/backups-1360.webp" aria-label="Screenshot vergrößern: Sicherungen">
-            <img src="assets/img/backups-1360.webp" srcset="assets/img/backups-760.webp 760w, assets/img/backups-1360.webp 1360w" sizes="(max-width: 900px) 100vw, 680px" width="1360" height="680" loading="lazy" decoding="async" alt="Sicherungen: eine aufgeklappte Sicherung zeigt drei Registry-Werte mit Vorher und Nachher und den Knopf „Wiederherstellen“">
-            <span class="zoom-hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-expand"/></svg>Vergrößern</span>
-          </button>
-        </figure>
-      </article>
     </div>
   </section>
 
-  <!-- ============================================================ comparison -->
   <section class="section" id="vergleich" aria-labelledby="vergleich-title">
     <div class="wrap">
       <div class="section-head">
@@ -616,7 +673,7 @@
               <li>Claude Code mit einem Klick installieren, mit Anmelde-Hilfe.</li>
               <li>Gaming Lab: FPS-Messung mit PresentMon (Vorher/Nachher), Live-Monitor, Netz-Check mit Bufferbloat, DNS-Vergleich, Spielmodus-Automatik, X3D-Zuweisung, Latenz-Check und Maus-Polling-Test.</li>
               <li>PC-Doktor: Datenträger und SMART, Speicher-Analyse, Abstürze, Bluescreens und WHEA, Treiber, Start und Laufzeit, Sicherheit, Akku, Update-Check und Bericht teilen.</li>
-              <li>KI-Spiel-Tuner: recherchiert online pro Spiel, erstellt einen geprüften Plan, wendet ihn mit Backup an und misst vorher und nachher – bis zu 3 Runden, mit Profilen, für 14 Spiele. Ohne FPS-Versprechen: gemessen wird auf deinem PC.</li>
+              <li>KI-Spiel-Tuner: recherchiert online pro Spiel, erstellt einen geprüften Plan, wendet ihn mit Backup an und misst vorher und nachher – bis zu 3 Runden, mit Profilen, für 15 Spiele. Ohne FPS-Versprechen: gemessen wird auf deinem PC.</li>
               <li>7 Farbthemen plus eigene Farbe, Animationen in vier Stufen (Maximal, Normal, Reduziert, Aus), animierter Hintergrund, Seitenübergänge und Power-Up-Effekt.</li>
             </ul>
           </div>

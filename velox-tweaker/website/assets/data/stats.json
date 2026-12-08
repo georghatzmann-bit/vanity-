@@ -1,0 +1,165 @@
+{
+  "app": "2.0.0",
+  "catalog": {
+    "tweaks": 472,
+    "categories": 16,
+    "risk": {
+      "safe": 291,
+      "moderate": 171,
+      "risky": 10
+    },
+    "detweak": 636,
+    "cleanup": 37,
+    "repair": 14,
+    "bases": 4,
+    "addons": 5
+  },
+  "presets": [
+    {
+      "id": "safe",
+      "name": "Sicherer Boost",
+      "type": "base",
+      "desc": "Schaltet Werbung, Telemetrie und Stromspar-Bremsen ab, ohne dass dir eine Funktion fehlt. Für jeden PC und Laptop – die Grundlage aller anderen Pakete."
+    },
+    {
+      "id": "gaming",
+      "name": "Gaming Max",
+      "type": "base",
+      "desc": "Alles aus „Sicherer Boost“ plus mehr FPS und Flüssigkeit für deinen Gaming-PC. Xbox, Game Pass, Bluetooth, Drucken und Suche funktionieren weiter, dein Energieplan bleibt, wie er ist – nur Clips über die Game Bar fallen weg."
+    },
+    {
+      "id": "competitive",
+      "name": "Esport",
+      "type": "base",
+      "desc": "Alles aus „Gaming Max“ plus Energieplan „Ultimative Leistung“, hohe CPU-Priorität für beliebte Shooter und Extra-Tuning für Maus, Timer und Netzwerk. Mehr Strom und Wärme – für Desktop-PCs. Auf Ryzen-X3D-CPUs mit zwei Chiplets lässt VELOX den Energieplan automatisch weg."
+    },
+    {
+      "id": "laptop",
+      "name": "Laptop & Akku",
+      "type": "base",
+      "desc": "Alles aus „Sicherer Boost“ plus weniger Hintergrund-Aktivität und kein Aufwachen in der Tasche. Im Akkubetrieb läuft die CPU ohne Turbo: kühler und leiser, aber langsamer. Am Netzteil bleibt die volle Leistung."
+    },
+    {
+      "id": "privacy",
+      "name": "Datenschutz",
+      "type": "addon",
+      "desc": "Schaltet zusätzlich Cloud-Abgleich, KI-Funktionen und App-Zugriffe auf deine Daten ab. Updates und Smartphone-Link funktionieren weiter. Es fallen weg: Zwischenablage-Verlauf (Win+V), Diktieren (Win+H) und die Liste zuletzt geöffneter Dateien."
+    },
+    {
+      "id": "streaming",
+      "name": "Streamer-Modus",
+      "type": "addon",
+      "desc": "Für alle, die mit OBS & Co. streamen oder aufnehmen: Clips und Overlays der Game Bar bleiben voll nutzbar, und Spiele bekommen keine hohe CPU-Priorität, damit OBS und Discord nicht stocken. Fügt nichts hinzu – lässt nur weg, was beim Streamen stört, und setzt es zurück, falls es schon aktiv ist."
+    },
+    {
+      "id": "fivem",
+      "name": "FiveM / GTA V",
+      "type": "addon",
+      "desc": "Hohe CPU-Priorität für FiveM und GTA V. Hilft, wenn die CPU am Limit ist – dafür können Discord und andere Programme im Hintergrund kurz stocken. Zusammen mit dem Streamer-Modus fällt das weg."
+    },
+    {
+      "id": "polish",
+      "name": "Feinschliff",
+      "type": "addon",
+      "desc": "Schaltet Dienste für Firmennetze, Mixed Reality und Medienfreigabe ab, zeigt Dateiendungen, öffnet Menüs schneller und lässt Fenster-Animationen weg. Für Desktop und Laptop."
+    },
+    {
+      "id": "clean",
+      "name": "Aufräumen",
+      "type": "addon",
+      "desc": "Löscht einmalig temporäre Dateien, alte Update-Downloads, Absturzberichte und Treiber-Reste. Deine eigenen Dateien und der Papierkorb bleiben unberührt."
+    }
+  ],
+  "tuner": {
+    "games": 15,
+    "withFiles": 8,
+    "guides": 7,
+    "sources": 35,
+    "settings": 62,
+    "names": [
+      "Apex Legends",
+      "Call of Duty",
+      "Counter-Strike 2",
+      "FiveM",
+      "Fortnite",
+      "GTA V",
+      "GTA V Enhanced",
+      "League of Legends",
+      "Minecraft Java",
+      "Overwatch 2",
+      "Rainbow Six Siege",
+      "Roblox",
+      "Rocket League",
+      "Rust",
+      "VALORANT"
+    ]
+  },
+  "doctor": {
+    "stopCodes": 38
+  },
+  "themes": [
+    {
+      "id": "signal",
+      "name": "Signal",
+      "desc": "Signalorange und Glut – das VELOX-Original",
+      "accent": "#FF5A1F",
+      "accent2": "#FFA53A",
+      "ink": "#0C0D0F",
+      "bone": "#ECE9E2"
+    },
+    {
+      "id": "cyber",
+      "name": "Cyber",
+      "desc": "Elektrisches Cyan und heißes Magenta",
+      "accent": "#00E5FF",
+      "accent2": "#FF2BD6",
+      "ink": "#05070E",
+      "bone": "#E6F0FF"
+    },
+    {
+      "id": "toxic",
+      "name": "Toxic",
+      "desc": "Säuregrün und Türkis",
+      "accent": "#B8FF29",
+      "accent2": "#14E0C0",
+      "ink": "#060A07",
+      "bone": "#E8F5EB"
+    },
+    {
+      "id": "blutmond",
+      "name": "Blutmond",
+      "desc": "Karmesinrot und Bernstein",
+      "accent": "#FF2E4D",
+      "accent2": "#FFAE2E",
+      "ink": "#0C0607",
+      "bone": "#F6EAE7"
+    },
+    {
+      "id": "ultraviolett",
+      "name": "Ultraviolett",
+      "desc": "Violett und Elektroblau",
+      "accent": "#A877FF",
+      "accent2": "#2F8CFF",
+      "ink": "#08060F",
+      "bone": "#EFEBFF"
+    },
+    {
+      "id": "eis",
+      "name": "Eis",
+      "desc": "Gletscherblau und Weiß",
+      "accent": "#8EDBFF",
+      "accent2": "#F2FBFF",
+      "ink": "#050A0F",
+      "bone": "#EEF7FF"
+    },
+    {
+      "id": "gold",
+      "name": "Gold",
+      "desc": "Gold auf echtem Schwarz",
+      "accent": "#FFC53D",
+      "accent2": "#FFE7A8",
+      "ink": "#000000",
+      "bone": "#F4EEDF"
+    }
+  ]
+}

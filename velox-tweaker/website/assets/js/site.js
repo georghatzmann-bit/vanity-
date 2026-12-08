@@ -122,7 +122,4 @@
     });
   }
 
-  // ---- hero: if the intro module never starts (old browser, opened as a file), show the still wordmark
-  var stage = doc.getElementById('hero-stage');
-  if (stage) setTimeout(function () { if (!window.__veloxHero) root.classList.add('hero-failed'); }, 2500);
 })();
