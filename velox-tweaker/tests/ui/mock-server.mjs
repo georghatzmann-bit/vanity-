@@ -214,7 +214,7 @@ function buildWorld() {
   log('catalog:', 'categories from', cats.from, '| tweaks', decorated.length, 'from', tw.from, '| presets from', pr.from, '| detweak from', dt.from);
   return {
     categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
-    settings: { accent: 'violet', motion: 'full', theme: 'signal', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
+    settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
       setup: { done: !opt.freshSetup, skipped: false, at: opt.freshSetup ? '' : iso(new Date()), goal: '', version: APP_VERSION },
       ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
@@ -926,7 +926,7 @@ function serveGameArt(req, res, p, url) {
   res.end(req.method === 'HEAD' ? undefined : buf);
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 let port = 0;
 
 function send(res, code, obj) {
@@ -1036,7 +1036,9 @@ async function handle(req, res) {
     // ---- Themes & Motion (like core/Common.ps1 Merge-VxLookSettings)
     if (['auto', 'max', 'normal', 'reduced', 'off'].includes(body.motion)) s.motion = body.motion;
     if (body.motion === 'full') s.motion = 'auto';
-    if (['signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom'].includes(body.theme)) s.theme = body.theme;
+    { const LEG = { signal: 'zitrus', cyber: 'lagune', toxic: 'zitrus', blutmond: 'koralle', ultraviolett: 'flieder', gold: 'bernstein' };   // VELOX 2 ids are mapped like core/Common.ps1 does
+      const t = typeof body.theme === 'string' && Object.prototype.hasOwnProperty.call(LEG, body.theme) ? LEG[body.theme] : body.theme;
+      if (['zitrus', 'tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit', 'custom'].includes(t)) s.theme = t; }
     if (typeof body.themeColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.themeColor)) s.themeColor = body.themeColor.toLowerCase();
     if (typeof body.bgAnim === 'boolean') s.bgAnim = body.bgAnim;
     if (typeof body.confirmRisky === 'boolean') s.confirmRisky = body.confirmRisky;

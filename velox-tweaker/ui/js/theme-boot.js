@@ -1,11 +1,13 @@
 // Runs synchronously in <head> (a classic script - CSP script-src 'self'), before the first paint:
 // the colour theme and the motion level this window showed last (localStorage, written by
 // js/theme.js and js/motion.js). The backend's settings stay the truth and replace this as soon as
-// /api/bootstrap answers; without anything stored, index.html's defaults (Signal, motion full) stay.
+// /api/bootstrap answers; without anything stored, index.html's defaults (Zitrus, motion full) stay. VELOX 2 theme ids are mapped to their VELOX 3 successors (ui/js/theme.js LEGACY).
 (function () {
   var root = document.documentElement;
   try {
     var t = JSON.parse(localStorage.getItem('velox.theme') || 'null');
+    var legacy = { signal: 'zitrus', cyber: 'lagune', toxic: 'zitrus', blutmond: 'koralle', ultraviolett: 'flieder', gold: 'bernstein' };
+    if (t && typeof t.id === 'string' && Object.prototype.hasOwnProperty.call(legacy, t.id)) t = { id: legacy[t.id] };
     if (t && typeof t.id === 'string' && /^[a-z]{2,16}$/.test(t.id)) {
       if (t.id === 'custom' && t.vars && typeof t.vars === 'object') {
         for (var k in t.vars) {

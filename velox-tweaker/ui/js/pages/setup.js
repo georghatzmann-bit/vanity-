@@ -5,7 +5,7 @@
 // restore point per settings.restorePoints) -> Fertig (powerUp). Completion is stored in settings.setup.
 // It only composes what already exists: the scan profile, games-detect, presets.js (composePreset /
 // presetPlan / applyPreset), settings-look.js, settings-ai.js and the apply job. Backend: core/Setup.ps1.
-import { icon } from '../icons.js';
+import { icon, wordmark } from '../icons.js';
 import { h, clear, button, badge, riskBadge, needsBadge, openLayer, segmented, confirmDialog, spinner, plural, toast, append, fmtNumber, radioKeys } from '../ui.js';
 import { request } from '../api.js';
 import { countUp, powerUp, animating, staggerIn } from '../motion.js';
@@ -56,7 +56,7 @@ export function openSetup(ctx, opts = {}) {
   const titleEl = h('div', { class: 'wz-top-title' });
   const panel = h('div', { class: 'setup', tabindex: '-1', 'data-testid': 'setup', 'data-step': STEPS[0].id },
     h('header', { class: 'wz-top' },
-      h('img', { class: 'wz-logo', src: 'brand/wordmark-small.svg', alt: 'VELOX', width: '68', height: '16' }),
+      wordmark(20, 'wz-logo'),
       titleEl,
       skipBtn),
     stepper,

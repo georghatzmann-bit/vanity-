@@ -26,7 +26,8 @@ const GO = {
 function cssColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n, d) => (cs.getPropertyValue(n) || '').trim() || d;
-  return { accent: v('--accent', '#ff5a1f'), accentRgb: v('--accent-rgb', '255, 90, 31').split(/[\s,]+/).filter(Boolean).join(','), text: v('--text', '#ece9e2'), muted: v('--muted', '#8e8b85'), faint: v('--faint', '#807d77'), line: v('--s4', '#2a2c31'), card: v('--s1', '#141518'), ok: v('--ok', '#3fc98a'), err: v('--err', '#f25a80') };
+  const at = v('--accent-text', '#d6f23e'), hx = /^#([0-9a-f]{6})$/i.exec(at), rgbOf = hx ? [1, 3, 5].map(i => parseInt(hx[1].slice(i - 1, i + 1), 16)).join(',') : v('--accent-rgb', '214, 242, 62').split(/[\s,]+/).filter(Boolean).join(',');
+  return { accent: at, accentRgb: rgbOf, text: v('--text', '#ece9e2'), muted: v('--muted', '#8e8b85'), faint: v('--faint', '#807d77'), line: v('--s4', '#2a2c31'), card: v('--s1', '#141518'), ok: v('--ok', '#3fc98a'), err: v('--err', '#f25a80') };
 }
 
 /**

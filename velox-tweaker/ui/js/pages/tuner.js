@@ -40,7 +40,7 @@ const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g,
 function palette() {
   const cs = getComputedStyle(document.documentElement);
   const g = (n, f) => cs.getPropertyValue(n).trim() || f || '';
-  return { text: g('--text'), muted: g('--muted'), faint: g('--faint'), line: g('--s4'), ok: g('--ok'), err: g('--err'), warn: g('--warn'), accent: g('--accent'), alt: g('--accent-2') || g('--muted'), mono: g('--mono'), font: g('--font') };
+  return { text: g('--text'), muted: g('--muted'), faint: g('--faint'), line: g('--s4'), ok: g('--ok'), err: g('--err'), warn: g('--warn'), accent: g('--accent-text'), alt: g('--accent-2') || g('--muted'), mono: g('--mono'), font: g('--font') };
 }
 function fitCanvas(c) {
   const r = c.getBoundingClientRect();

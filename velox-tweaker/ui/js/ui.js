@@ -81,51 +81,9 @@ export function fmtRelative(s) {
 export function plural(n, one, many) { return fmtNumber(n) + ' ' + (n === 1 ? one : many); }
 
 // ------------------------------------------------------------------ global effects
-/** Ripple on every button / clickable card, spotlight that follows the pointer on cards. */
+/** Tooltips for [data-tip] (VELOX 2's ripple and pointer spotlight are gone). */
 export function installEffects() {
-  document.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || reducedMotion()) return;
-    const target = e.target.closest('.btn, .ripple-host, .nav-item, .chip, .tile, .card.clickable, .seg-btn, .icon-btn, .switch, .rail-item, .goal, .model, .palette-item');
-    if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return;
-    const r = target.getBoundingClientRect();
-    const size = Math.max(r.width, r.height) * 2.2;
-    let box = target.querySelector(':scope > .ripple-box');
-    if (!box) {
-      box = document.createElement('span');
-      box.className = 'ripple-box';
-      box.setAttribute('aria-hidden', 'true');
-      if (getComputedStyle(target).position === 'static') target.style.position = 'relative';
-      target.appendChild(box);
-    }
-    const wave = document.createElement('span');
-    wave.className = 'ripple';
-    wave.style.setProperty('width', size + 'px');
-    wave.style.setProperty('height', size + 'px');
-    wave.style.setProperty('left', (e.clientX - r.left - size / 2) + 'px');
-    wave.style.setProperty('top', (e.clientY - r.top - size / 2) + 'px');
-    box.appendChild(wave);
-    wave.addEventListener('animationend', () => wave.remove());
-    setTimeout(() => wave.remove(), 900);
-  }, { passive: true });
-
-  // Spotlight: cards with .spot get --mx/--my following the pointer.
-  let raf = 0; let last = null;
-  document.addEventListener('pointermove', (e) => {
-    last = e;
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      const el = last.target instanceof Element ? last.target.closest('.spot') : null;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--mx', (last.clientX - r.left) + 'px');
-      el.style.setProperty('--my', (last.clientY - r.top) + 'px');
-      if (el.classList.contains('tilt') && !reducedMotion()) {
-        el.style.setProperty('--ry', (((last.clientX - r.left) / r.width - 0.5) * 5).toFixed(2) + 'deg');
-        el.style.setProperty('--rx', (((last.clientY - r.top) / r.height - 0.5) * -5).toFixed(2) + 'deg');
-      }
-    });
-  }, { passive: true });
+  // VELOX 3: no ripple, no pointer spotlight, no tilt - a control answers with its colour and its line (CSS only).
 
   // Tooltips for [data-tip]: one floating element, so nothing gets clipped by overflow.
   const tip = document.createElement('div');
@@ -166,33 +124,8 @@ export function installEffects() {
   document.addEventListener('scroll', hideTip, { passive: true, capture: true });
 }
 
-/** Celebration: a short particle burst at (x, y). Off with reduced motion. */
-export function burst(x, y, n = 30) {
-  if (reducedMotion() || !Element.prototype.animate) return;
-  const layer = document.createElement('div');
-  layer.className = 'burst';
-  layer.setAttribute('aria-hidden', 'true');
-  layer.style.left = x + 'px';
-  layer.style.top = y + 'px';
-  document.body.appendChild(layer);
-  // bone and ash flakes - the identity has one signal colour and it is not confetti
-  const colors = ['var(--vx-bone)', 'var(--vx-ash)', 'var(--vx-bone)', 'var(--vx-line-2)'];
-  for (let i = 0; i < n; i++) {
-    const p = document.createElement('i');
-    p.style.background = colors[i % colors.length];
-    if (i % 3 === 0) p.style.borderRadius = '50%';
-    layer.appendChild(p);
-    const ang = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-    const dist = 70 + Math.random() * 130;
-    const dx = Math.cos(ang) * dist; const dy = Math.sin(ang) * dist * 0.75;
-    p.animate([
-      { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
-      { transform: 'translate(' + dx * 0.85 + 'px,' + (dy * 0.85 - 10) + 'px) rotate(' + (Math.random() * 360) + 'deg) scale(1)', opacity: 1, offset: 0.6 },
-      { transform: 'translate(' + dx + 'px,' + (dy + 46) + 'px) rotate(' + (Math.random() * 540) + 'deg) scale(.3)', opacity: 0 }
-    ], { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
-  }
-  setTimeout(() => layer.remove(), 1600);
-}
+/** VELOX 2's particle burst is gone (identity: no particles). Kept so callers keep working. */
+export function burst() { /* nothing */ }
 
 // ------------------------------------------------------------------ small pieces
 export function button({ label, icon: ic, variant = 'secondary', size, onClick, disabled, title, attrs, cls, type = 'button', iconRight }) {
@@ -738,7 +671,7 @@ export function edgeFade(el) {
 
 // ------------------------------------------------------------------ fly-to (staging feedback)
 /**
- * A small accent dot springs from `from` (element or {x, y}) to `to` (element); onArrive runs when it
+ * A small accent dot travels from `from` (element or {x, y}) to `to` (element); onArrive runs when it
  * lands. Off with reduced motion (onArrive runs at once).
  */
 export function flyTo(from, to, onArrive) {
@@ -758,10 +691,10 @@ export function flyTo(from, to, onArrive) {
   const dx = x1 - x0; const dy = y1 - y0;
   const lift = Math.min(120, Math.abs(dx) * 0.25 + 40);
   const anim = dot.animate([
-    { transform: 'translate(-50%,-50%) translate(0,0) scale(.6)', opacity: 0 },
-    { transform: 'translate(-50%,-50%) translate(' + dx * 0.35 + 'px,' + (dy * 0.35 - lift) + 'px) scale(1.15)', opacity: 1, offset: 0.35 },
-    { transform: 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: .9 }
-  ], { duration: 520, easing: 'cubic-bezier(.5,0,.3,1)' });
+    { transform: 'translate(-50%,-50%) translate(0,0)', opacity: 0 },
+    { transform: 'translate(-50%,-50%) translate(' + dx * 0.15 + 'px,' + (dy * 0.15 - lift * 0.4) + 'px)', opacity: 1, offset: 0.2 },
+    { transform: 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px)', opacity: .9 }
+  ], { duration: 360, easing: 'cubic-bezier(.2,.9,.1,1)' });
   anim.onfinish = () => { dot.remove(); done(); };
   anim.oncancel = () => { dot.remove(); done(); };
 }

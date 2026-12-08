@@ -39,8 +39,8 @@
 .ki-user p { margin: 0; white-space: pre-wrap; }
 .ki-bot { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
 .ki-bot-mark { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--on-accent, var(--bg)); background: var(--accent); }
-.ki-bot-body { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 4px 14px 14px 14px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
-.ki-source { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); color: var(--faint); }
+.ki-bot-body { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 6px 14px 14px 14px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.ki-source { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--faint); }
 .ki-text { display: grid; gap: 8px; line-height: 1.6; }
 .ki-text p { margin: 0; }
 .ki-text ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -68,7 +68,7 @@
 .ki-act-icon { flex: none; width: 28px; height: 28px; border-radius: var(--r-ctl); display: grid; place-items: center; color: var(--text); background: var(--s3); }
 .ki-act-title { font-size: var(--fs-2); line-height: 1.3; }
 .ki-act-why { margin: 0; font-size: var(--fs-3); color: var(--muted); line-height: 1.5; }
-.ki-act-tag { align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); font: 500 11px/1.5 var(--mono); color: var(--text-2); background: var(--tint-2); }
+.ki-act-tag { align-self: flex-start; padding: 2px 8px; border-radius: var(--r-chip); font: 500 11px/1.5 var(--font); font-variant-numeric: tabular-nums; color: var(--text-2); background: var(--tint-2); }
 .ki-act-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ki-act-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: var(--fs-3); }
 .ki-act-list li > .badge { justify-self: end; }
@@ -97,13 +97,13 @@
 .ki-cause { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--tint-1); box-shadow: inset 0 0 0 1px var(--s4); }
 .ki-cause p { margin: 0; font-size: var(--fs-3); color: var(--muted); line-height: 1.5; }
 .ki-cause-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ki-likely { flex: none; display: inline-flex; align-items: center; gap: 3px; font: 500 11px/1 var(--mono); color: var(--muted); }
+.ki-likely { flex: none; display: inline-flex; align-items: center; gap: 3px; font: 500 11px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--muted); }
 .ki-likely i { width: 14px; height: 4px; border-radius: 2px; background: var(--s4); }
 .ki-likely span { margin-left: 4px; }
 .ki-likely[data-level="1"] i:nth-child(-n+1), .ki-likely[data-level="2"] i:nth-child(-n+2), .ki-likely[data-level="3"] i:nth-child(-n+3) { background: var(--text); }
 .ki-likely[data-level="3"] i:nth-child(-n+3) { background: var(--accent); }
 .ki-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
-.ki-step-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 var(--fs-3)/1 var(--mono); color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.ki-step-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 var(--fs-3)/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
 .ki-step p { margin: 2px 0 0; font-size: var(--fs-3); color: var(--muted); }
 .ki-doc-acts { display: grid; gap: 8px; }
 

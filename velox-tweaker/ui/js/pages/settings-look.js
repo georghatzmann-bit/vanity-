@@ -1,15 +1,15 @@
-// Einstellungen -> Aussehen (VELOX 2.0, area "Themes & Motion"): colour themes with live preview
-// tiles, "Eigene Farbe" (corrected for contrast, ui/js/theme.js), the four motion levels and the
-// living background (ui/js/motion.js). Writes settings.theme / themeColor / motion / bgAnim.
+// Einstellungen -> Aussehen (VELOX 3): colour themes (Zitrus, Tag + six more) with live preview tiles, "Eigene Farbe"
+// (corrected for contrast, ui/js/theme.js) and the four motion levels (ui/js/motion.js).
+// Writes settings.theme / themeColor / motion.
 import { icon } from '../icons.js';
-import { h, toggle, segmented, optionRow, toast, radioKeys, button, badge } from '../ui.js';
+import { h, segmented, optionRow, toast, radioKeys, button, badge } from '../ui.js';
 import { THEMES, CUSTOM_THEME, themeOf, applyTheme, customTheme, contrast, themeName } from '../theme.js';
 import { MOTION_LEVELS, levelOf, userChoseMotion, powerUp } from '../motion.js';
 
 const MOTION_DESC = {
-  max: 'Maximal: Seiten wischen herein, Karten leuchten unter der Maus, Erfolge gibt es mit Power-up.',
-  normal: 'Normal: dieselben Effekte, nur ruhiger und kürzer.',
-  reduced: 'Reduziert: nur sanfte Überblendungen, nichts fliegt oder blinkt.',
+  max: 'Voll: Seiten gleiten kurz herein, Listen bauen sich nacheinander auf, Erfolge bekommen einen ruhigen Moment mit der Zahl.',
+  normal: 'Ruhig: dieselben Übergänge, nur kürzer und ohne Staffelung.',
+  reduced: 'Reduziert: nur sanfte Überblendungen, nichts bewegt sich.',
   off: 'Aus: keine Animationen – alles erscheint sofort.'
 };
 const fmt = (n) => n.toFixed(1).replace('.', ',') + ':1';
@@ -114,24 +114,17 @@ export function lookSection(ctx) {
   const demo = button({ label: 'Vorschau', icon: 'sparkles', size: 'sm', attrs: { 'data-testid': 'powerup-demo', title: 'Zeigt den Erfolgsmoment nach einem Preset oder Tuning' }, onClick: () => {
     const lv = levelOf(s());
     if (lv === 'reduced' || lv === 'off') { toast({ type: 'info', title: 'Animationen sind ' + (lv === 'off' ? 'aus' : 'reduziert'), text: 'Dann gibt es den Erfolgsmoment nur als Meldung.' }); return; }
-    powerUp({ label: 'So feiert VELOX einen Erfolg' });
+    powerUp({ value: 12, from: 0, prefix: '+', label: 'So zeigt VELOX einen Erfolg' });
   } });
   const motionRow = optionRow({ icon: 'motion', title: 'Animationen', desc: motionDesc(), control: null });
   motionRow.classList.add('opt-row-stack');
   motionRow.querySelector('.opt-control').append(h('div', { class: 'motion-ctl' }, motion, demo));
 
-  const bg = toggle({ checked: s().bgAnim !== false, label: 'Hintergrund-Animation', cls: 'bg-anim', onChange: async (v) => {
-    const ok = await ctx.saveSettings({ bgAnim: v }, { silent: true });
-    if (ok) toast({ type: 'ok', title: v ? 'Hintergrund lebt' : 'Hintergrund ruhig' });
-    return ok;
-  } });
-
   const el = h('div', { class: 'stack-12' },
     h('div', { class: 'field-label', text: 'Farbthema' }),
     grid,
     customRow,
-    motionRow,
-    optionRow({ icon: 'layers', title: 'Hintergrund-Animation', desc: 'Ein langsames Leuchten in deinen Themenfarben, schneller während VELOX arbeitet. Pausiert, wenn das Fenster nicht zu sehen ist.', control: bg }));
+    motionRow);
 
   function refresh() {
     const t = themeOf(s());
@@ -139,7 +132,6 @@ export function lookSection(ctx) {
     if (document.activeElement !== colorInput && t.id === 'custom') { colorInput.value = t.color; showCustom(t.color); }
     motion.select(levelOf(s()));
     motionRow.querySelector('.opt-desc').textContent = motionDesc();
-    bg.setChecked(s().bgAnim !== false);
   }
   refresh();
   return { el, refresh };

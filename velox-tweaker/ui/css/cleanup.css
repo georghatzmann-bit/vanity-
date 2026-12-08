@@ -6,7 +6,7 @@
 .cl-hero { position: relative; display: grid; gap: 20px; padding: 24px 32px; overflow: hidden; }
 .cl-hero-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 32px; }
 .cl-total { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cl-total-num { font: 600 56px/1.05 var(--mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--text); }
+.cl-total-num { font: 700 56px/1.05 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--text); }
 .cl-total-sub { font-size: var(--fs-3); color: var(--muted); }
 .cl-hero-side { display: grid; gap: 8px; justify-items: stretch; }
 .cl-presets { width: 100%; }
@@ -21,7 +21,7 @@
 .cl-live-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cl-live-text { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-live-label { font-size: var(--fs-3); color: var(--muted); }
-.cl-live-freed { font: 600 var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; }
+.cl-live-freed { font: 600 var(--fs-2) var(--font); font-variant-numeric: tabular-nums; }
 .cl-live-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .cl-hero.is-running .cl-total-num { color: var(--muted); }
 
@@ -31,7 +31,7 @@
 .cl-result-icon { color: var(--ok); display: grid; }
 .cl-result.is-warn .cl-result-icon { color: var(--warn); }
 .cl-result-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.cl-result-title { font: 600 var(--fs-1)/1.25 var(--mono); font-variant-numeric: tabular-nums; }
+.cl-result-title { font: 600 var(--fs-1)/1.25 var(--font); font-variant-numeric: tabular-nums; }
 .cl-result-notes { font-size: var(--fs-3); color: var(--muted); }
 
 /* "Chrome läuft gerade" */
@@ -44,8 +44,8 @@
 .cl-group { padding: 8px; }
 .cl-group-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
 .cl-group-name { font-size: var(--fs-2); font-weight: 600; }
-.cl-group-count { font: 500 var(--fs-3) var(--mono); color: var(--faint); }
-.cl-group-sum { font: 600 var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.cl-group-count { font: 500 var(--fs-3) var(--font); font-variant-numeric: tabular-nums; color: var(--faint); }
+.cl-group-sum { font: 600 var(--fs-2) var(--font); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .cl-group-rows { display: grid; }
 .cl-row { display: flex; align-items: flex-start; gap: 16px; padding: 12px; border-radius: var(--r-ctl); transition: background-color var(--t-fast); }
 .cl-row:hover { background: var(--tint-2); }
@@ -58,7 +58,7 @@
 .cl-warn { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-3); color: var(--warn); }
 .cl-warn .icon { flex: none; margin-top: 2px; }
 .cl-size { flex: none; display: flex; flex-direction: column; align-items: flex-end; min-width: 104px; text-align: right; }
-.cl-bytes { font: 600 var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; }
+.cl-bytes { font: 600 var(--fs-2) var(--font); font-variant-numeric: tabular-nums; }
 .cl-files { font-size: var(--fs-3); color: var(--faint); }
 
 /* per-row live status */
@@ -90,7 +90,7 @@
 .repair-live { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--well); box-shadow: inset 0 0 0 1px var(--s4); animation: enter 220ms var(--ease) both; }
 .repair-live-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-3); }
 .repair-step { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
-.repair-pct { font: 600 var(--fs-2) var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.repair-pct { font: 600 var(--fs-2) var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .repair-note { font-size: var(--fs-3); color: var(--warn); }
 .repair-live-actions { display: flex; justify-content: flex-end; }
 .repair-card.is-running { box-shadow: inset 0 0 0 1px var(--vx-line-2); }

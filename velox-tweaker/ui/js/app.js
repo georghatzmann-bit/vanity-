@@ -205,10 +205,11 @@ mqReduced.addEventListener('change', applyTheme);
 // ------------------------------------------------------------------ boot
 async function boot() {
   installEffects();
-  installMotion();   // ---- Themes & Motion: background, spotlight, stats
+  installMotion();   // ---- Themes & Motion: stats hook for tests
   // the splash covers the app: keyboard focus must not wander into the controls behind it
   $('#app').setAttribute('inert', '');
   $('#app').setAttribute('data-splash', '');
+  $('#app').hidden = true;   // VELOX 3: nothing of the app is laid out or painted while the intro's motion plays (see splash.whenCalm)
   if (!initToken() && !hasToken()) { showEnded('token'); return; }
   splash.early();
   onApi('lost', () => showEnded('lost'));
@@ -227,6 +228,8 @@ async function boot() {
   ingest(data);
   applyTheme();   // ---- Themes & Motion: the theme is on screen before the intro mounts in its colours
   splash.configure(data, (partial) => saveSettings(partial, { silent: true }));
+  await splash.whenCalm();   // VELOX 3: the first page is rendered after the intro's motion, never during it (no layout work competes with it)
+  $('#app').hidden = false;
   restorePending();
   applyTheme();
   renderNav();

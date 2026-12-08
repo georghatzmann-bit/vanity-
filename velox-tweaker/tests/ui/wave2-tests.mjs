@@ -54,10 +54,10 @@ export function registerWave2(H) {
       await shot(page, 'setup-2-goal-1360');
       await page.click('[data-testid="setup-next"]');
       // 3 Aussehen: the same theme tiles as Einstellungen, live
-      await page.waitForSelector('[data-testid="setup-look"] [data-theme-id="cyber"]');
-      await page.click('[data-testid="setup-look"] [data-theme-id="cyber"]');
-      await page.waitForFunction(() => document.documentElement.dataset.theme === 'cyber' && window.__velox.settings.theme === 'cyber', null, { timeout: 15000 });
-      assert((await settings(s)).theme === 'cyber', 'the theme is saved at once');
+      await page.waitForSelector('[data-testid="setup-look"] [data-theme-id="lagune"]');
+      await page.click('[data-testid="setup-look"] [data-theme-id="lagune"]');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'lagune' && window.__velox.settings.theme === 'lagune', null, { timeout: 15000 });
+      assert((await settings(s)).theme === 'lagune', 'the theme is saved at once');
       await shot(page, 'setup-3-look-1360');
       await page.click('[data-testid="setup-next"]');
       // 4 KI
@@ -205,11 +205,11 @@ export function registerWave2(H) {
       await page.waitForTimeout(1200);
       const c0 = await px();
       assert(c0 && c0[3] > 20, 'the line is painted: ' + JSON.stringify(c0));
-      await page.evaluate(async () => { const th = await import('/js/theme.js'); await th.applyTheme('cyber', '#e0457b'); });
+      await page.evaluate(async () => { const th = await import('/js/theme.js'); await th.applyTheme('lagune', '#e0457b'); });
       await page.waitForTimeout(500);
       const c1 = await px();
       assert(c1 && Math.abs(c1[0] - c0[0]) + Math.abs(c1[1] - c0[1]) + Math.abs(c1[2] - c0[2]) > 60, 'the canvas follows the theme: ' + JSON.stringify(c0) + ' -> ' + JSON.stringify(c1));
-      await page.evaluate(async () => { const th = await import('/js/theme.js'); await th.applyTheme('signal'); });
+      await page.evaluate(async () => { const th = await import('/js/theme.js'); await th.applyTheme('zitrus'); });
       // the chart can be read with the keyboard
       await page.focus('[data-testid="score-chart"]');
       await page.keyboard.press('ArrowLeft');
@@ -313,7 +313,7 @@ export function registerWave2(H) {
     for (const vp of [{ width: 900, height: 600 }, { width: 1360, height: 880 }]) {
       const p2 = await openApp(t, 'timeline', { viewport: vp });
       await p2.waitForSelector('.tl-event');
-      for (const th of ['signal', 'cyber']) {
+      for (const th of ['zitrus', 'tag']) {
         await p2.evaluate(async (i) => { const m = await import('/js/theme.js'); await m.applyTheme(i, '#e0457b'); }, th);
         await p2.waitForTimeout(400);
         const ov = await overflow(p2);
@@ -372,7 +372,7 @@ export function registerWave2(H) {
       // take 6 tweaks back and change the theme, then import the code
       const taken = await page.evaluate(() => { const c = window.__velox; return c.tweaks.filter(x => (x.kind || 'toggle') === 'toggle' && c.isApplied(x.id)).slice(0, 6).map(x => x.id); });
       assert((await job(page, 'revert', { ids: taken, label: 'Tweaks: 6 zurückgesetzt' })).status === 'done', 'reverted');
-      await api(s, 'POST', '/api/settings', { theme: 'gold' });
+      await api(s, 'POST', '/api/settings', { theme: 'bernstein' });
       await page.fill('[data-testid="share-paste"]', code);
       await page.click('[data-testid="share-check"]');
       await page.waitForSelector('[data-testid="share-preview"]', { timeout: 60000 });
@@ -381,7 +381,7 @@ export function registerWave2(H) {
       assert(will >= 6, 'the 6 taken-back tweaks come back: ' + will);
       const listed = await page.$$eval('[data-testid="share-will"] .pv-item', els => els.map(e => e.dataset.id));
       assert(taken.every(id => listed.includes(id)), 'each taken-back tweak is in the diff');
-      assert(/Eis/.test(await page.textContent('[data-testid="share-theme"]')) && /Gold/.test(await page.textContent('[data-testid="share-theme"]')), 'theme diff: ' + await page.textContent('[data-testid="share-theme"]'));
+      assert(/Eis/.test(await page.textContent('[data-testid="share-theme"]')) && /Bernstein/.test(await page.textContent('[data-testid="share-theme"]')), 'theme diff: ' + await page.textContent('[data-testid="share-theme"]'));
       assert(/Prüfsumme stimmt/.test(await page.textContent('[data-testid="share-preview"]')), 'checksum badge');
       await shot(page, 'share-1360-preview');
       const a0 = await applied(s);
@@ -412,7 +412,7 @@ export function registerWave2(H) {
       await page.click('[data-testid="share-check"]');
       await page.waitForFunction(() => /Prüfsumme stimmt nicht/.test((document.querySelector('[data-testid="share-error"]') || {}).textContent || ''), null, { timeout: 30000 });
       const risky = await page.evaluate(() => { const c = window.__velox; const t = c.tweaks.find(x => (x.kind || 'toggle') === 'toggle' && x.risk === 'risky' && c.applicable(x)); return t ? { id: t.id, name: t.name } : null; });
-      const crafted = { format: 'veloxprofile', version: 1, app: 'VELOX', appVersion: '2.0.0', created: '20261201', name: 'Fremdes Profil', setup: { base: 'gaming', addons: ['streaming', 'gibtsnicht'] }, tweaks: { extraIds: [(risky || { id: 'nope.nope' }).id, 'gibt.es-nicht', 'kein id'] }, theme: { theme: 'cyber' }, tuner: { games: [{ schemaId: 'nogame', goal: 'fps', values: { 'a|b': '1' } }] } };
+      const crafted = { format: 'veloxprofile', version: 1, app: 'VELOX', appVersion: '2.0.0', created: '20261201', name: 'Fremdes Profil', setup: { base: 'gaming', addons: ['streaming', 'gibtsnicht'] }, tweaks: { extraIds: [(risky || { id: 'nope.nope' }).id, 'gibt.es-nicht', 'kein id'] }, theme: { theme: 'lagune' }, tuner: { games: [{ schemaId: 'nogame', goal: 'fps', values: { 'a|b': '1' } }] } };
       crafted.checksum = profileChecksum(crafted);
       await page.setInputFiles('[data-testid="share-file"]', { name: 'fremd.veloxprofile', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(crafted)) });
       await page.waitForSelector('[data-testid="share-preview"]', { timeout: 60000 });
@@ -437,7 +437,7 @@ export function registerWave2(H) {
   test('Neue Seiten 2.1: Übersicht mit Score, Verlauf, Profil teilen und Einrichtung in zwei Farbthemen bei 900x600 und 1360x880', async (t) => {
     for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
       const page = await openApp(t, 'overview', { viewport: vp });
-      for (const th of ['signal', 'toxic']) {
+      for (const th of ['zitrus', 'tag']) {
         await page.evaluate(async (i) => { const m = await import('/js/theme.js'); await m.applyTheme(i, '#e0457b'); }, th);
         for (const pg of ['overview', 'timeline', 'share']) {
           await goPage(page, pg);

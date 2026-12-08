@@ -2831,16 +2831,22 @@ Test-Case 'settings' 'introMode: Standard lang, gespeichert, nur long/short/off,
 Test-Case 'settings' 'Aussehen: theme, themeColor, motion (4 Stufen + auto), bgAnim - gespeichert, Altwerte gelesen' {
     $ctx = New-TestContext
     $d = Get-VxSettingsDto
-    Assert-True ($d.theme -eq 'signal' -and $d.themeColor -eq '#3da9ff' -and $d.motion -eq 'auto' -and $d.bgAnim -eq $true) ('Standard: ' + ($d | ConvertTo-Json -Compress))
+    Assert-True ($d.theme -eq 'zitrus' -and $d.themeColor -eq '#3da9ff' -and $d.motion -eq 'auto' -and $d.bgAnim -eq $true) ('Standard: ' + ($d | ConvertTo-Json -Compress))
     $path = Get-VxDataPath 'settings.json'
-    foreach ($t in @('cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom', 'signal')) {
+    foreach ($t in @('tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit', 'custom', 'zitrus')) {
         Update-VxSettings ([pscustomobject]@{ theme = $t })
         Assert-Equal $t (Get-VxSettingsDto).theme ('Thema gesetzt: ' + $t)
     }
-    Update-VxSettings ([pscustomobject]@{ theme = 'cyber' })
-    foreach ($bad in @('Cyber', 'rainbow', '', 5, $true, $null)) {
+    # VELOX 2 ids are mapped to their VELOX 3 successors, never stored as they were
+    foreach ($pair in @(@('signal', 'zitrus'), @('cyber', 'lagune'), @('toxic', 'zitrus'), @('blutmond', 'koralle'), @('ultraviolett', 'flieder'), @('gold', 'bernstein'))) {
+        Update-VxSettings ([pscustomobject]@{ theme = 'tag' })
+        Update-VxSettings ([pscustomobject]@{ theme = $pair[0] })
+        Assert-Equal $pair[1] (Get-VxSettingsDto).theme ('2.x-Thema ' + $pair[0] + ' -> ' + $pair[1])
+    }
+    Update-VxSettings ([pscustomobject]@{ theme = 'lagune' })
+    foreach ($bad in @('Lagune', 'rainbow', '', 5, $true, $null)) {
         Update-VxSettings ([pscustomobject]@{ theme = $bad })
-        Assert-Equal 'cyber' (Get-VxSettingsDto).theme ('ungültiges Thema ignoriert: ' + [string]$bad)
+        Assert-Equal 'lagune' (Get-VxSettingsDto).theme ('ungültiges Thema ignoriert: ' + [string]$bad)
     }
     Update-VxSettings ([pscustomobject]@{ themeColor = '#FF00AA' })
     Assert-Equal '#ff00aa' (Get-VxSettingsDto).themeColor 'Farbe klein geschrieben gespeichert'
@@ -2863,19 +2869,22 @@ Test-Case 'settings' 'Aussehen: theme, themeColor, motion (4 Stufen + auto), bgA
     Update-VxSettings ([pscustomobject]@{ bgAnim = 'nein' })
     Assert-Equal $false (Get-VxSettingsDto).bgAnim 'bgAnim nur als bool'
     $raw = [IO.File]::ReadAllText($path)
-    Assert-True ($raw -match '"theme"\s*:\s*"cyber"' -and $raw -match '"themeColor"\s*:\s*"#ff00aa"' -and $raw -match '"motion"\s*:\s*"normal"' -and $raw -match '"bgAnim"\s*:\s*false') ('settings.json: ' + $raw)
+    Assert-True ($raw -match '"theme"\s*:\s*"lagune"' -and $raw -match '"themeColor"\s*:\s*"#ff00aa"' -and $raw -match '"motion"\s*:\s*"normal"' -and $raw -match '"bgAnim"\s*:\s*false') ('settings.json: ' + $raw)
     $null = Import-VxSettings
     $d = Get-VxSettingsDto
-    Assert-True ($d.theme -eq 'cyber' -and $d.themeColor -eq '#ff00aa' -and $d.motion -eq 'normal' -and $d.bgAnim -eq $false) 'nach Neustart noch da'
+    Assert-True ($d.theme -eq 'lagune' -and $d.themeColor -eq '#ff00aa' -and $d.motion -eq 'normal' -and $d.bgAnim -eq $false) 'nach Neustart noch da'
     # 1.x files: motion 'full' was always written -> auto; 'reduced' was the user's choice -> stays
     [IO.File]::WriteAllText($path, '{"accent":"violet","motion":"full"}')
     $null = Import-VxSettings
     $d = Get-VxSettingsDto
-    Assert-True ($d.motion -eq 'auto' -and $d.theme -eq 'signal' -and $d.bgAnim -eq $true) ('1.x-Datei: ' + ($d | ConvertTo-Json -Compress))
+    Assert-True ($d.motion -eq 'auto' -and $d.theme -eq 'zitrus' -and $d.bgAnim -eq $true) ('1.x-Datei: ' + ($d | ConvertTo-Json -Compress))
+    [IO.File]::WriteAllText($path, '{"theme":"blutmond"}')
+    $null = Import-VxSettings
+    Assert-Equal 'koralle' (Get-VxSettingsDto).theme 'gespeichertes 2.x-Thema blutmond -> koralle'
     [IO.File]::WriteAllText($path, '{"motion":"reduced","theme":"rainbow","themeColor":"blau","bgAnim":"ja"}')
     $null = Import-VxSettings
     $d = Get-VxSettingsDto
-    Assert-True ($d.motion -eq 'reduced' -and $d.theme -eq 'signal' -and $d.themeColor -eq '#3da9ff' -and $d.bgAnim -eq $true) ('kaputte Werte -> Standard: ' + ($d | ConvertTo-Json -Compress))
+    Assert-True ($d.motion -eq 'reduced' -and $d.theme -eq 'zitrus' -and $d.themeColor -eq '#3da9ff' -and $d.bgAnim -eq $true) ('kaputte Werte -> Standard: ' + ($d | ConvertTo-Json -Compress))
 }
 
 Test-Case 'settings' 'bootstrap.mode.hosted nur unter VELOX.exe (-HostPid + -NoBrowser)' {

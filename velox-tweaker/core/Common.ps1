@@ -614,8 +614,19 @@ function Get-VxRestorePointModes { return @('first', 'presets', 'off') }
 # settings.themeColor: '#rrggbb', the colour picked for "Eigene Farbe" (the UI derives the corrected theme)
 # settings.motion: 'auto' (not chosen: Windows' reduced-motion wish decides, else Maximal) | 'max' |
 #   'normal' | 'reduced' | 'off'; 'full' of 1.x (always written as the default) is read as 'auto'
-# settings.bgAnim: the living background (bool, default true)
-function Get-VxThemeIds { return @('signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom') }
+# settings.bgAnim: kept for old settings files (bool, default true); VELOX 3 has no animated background any more
+# VELOX 3 themes: 'zitrus' (Nacht, the default), 'tag' (light), lagune, koralle, bernstein, eis, flieder, graphit, custom.
+# The 2.x ids are read and mapped (a stored 'signal' becomes 'zitrus'), never written back:
+#   signal -> zitrus, cyber -> lagune, toxic -> zitrus, blutmond -> koralle, ultraviolett -> flieder, eis -> eis, gold -> bernstein
+function Get-VxThemeIds { return @('zitrus', 'tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit', 'custom') }
+function Get-VxThemeLegacyMap { return @{ signal = 'zitrus'; cyber = 'lagune'; toxic = 'zitrus'; blutmond = 'koralle'; ultraviolett = 'flieder'; gold = 'bernstein' } }
+function ConvertTo-VxThemeId($Value) {
+    if (-not ($Value -is [string])) { return $null }
+    if ((Get-VxThemeIds) -ccontains $Value) { return $Value }
+    $map = Get-VxThemeLegacyMap
+    if ($map.ContainsKey($Value) -and $Value -ceq $Value.ToLowerInvariant()) { return [string]$map[$Value] }
+    return $null
+}
 function Get-VxMotionModes { return @('auto', 'max', 'normal', 'reduced', 'off') }
 function ConvertTo-VxMotionMode($Value) {
     if (-not ($Value -is [string])) { return $null }
@@ -626,7 +637,7 @@ function ConvertTo-VxMotionMode($Value) {
 function Test-VxThemeColor($Value) { return ($Value -is [string] -and $Value -cmatch '^#[0-9a-fA-F]{6}$') }
 # Applies the look keys of a (partial) settings hashtable $P onto $S; invalid values are ignored.
 function Merge-VxLookSettings($S, $P) {
-    if ($P.ContainsKey('theme') -and $P.theme -is [string] -and (Get-VxThemeIds) -ccontains $P.theme) { $S.theme = [string]$P.theme }
+    if ($P.ContainsKey('theme')) { $t = ConvertTo-VxThemeId $P.theme; if ($null -ne $t) { $S.theme = $t } }
     if ($P.ContainsKey('themeColor') -and (Test-VxThemeColor $P.themeColor)) { $S.themeColor = ([string]$P.themeColor).ToLowerInvariant() }
     if ($P.ContainsKey('motion')) { $m = ConvertTo-VxMotionMode $P.motion; if ($null -ne $m) { $S.motion = $m } }
     if ($P.ContainsKey('bgAnim') -and $P.bgAnim -is [bool]) { $S.bgAnim = $P.bgAnim }
@@ -667,7 +678,7 @@ function Get-VxDefaultSettings {
         accent = 'violet'
         motion = 'auto'
         # ---- Themes & Motion
-        theme = 'signal'
+        theme = 'zitrus'
         themeColor = '#3da9ff'
         bgAnim = $true
         confirmRisky = $true

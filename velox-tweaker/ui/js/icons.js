@@ -101,8 +101,8 @@ const P = {
   printer: '<path d="M7 8.5V3.5h10v5"/><rect x="3.5" y="8.5" width="17" height="8" rx="1.8"/><path d="M7 14h10v6.5H7z"/><path d="M16.5 11.5h.01"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 18.5v2M18 14h2.5"/>',
   board: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><rect x="8" y="8" width="5.5" height="5.5" rx=".8"/><path d="M16.5 7v3M16.5 13v4M7 16.5h5.5M3.5 6.5H6M3.5 10H6M3.5 13.5H6"/>',
-  // the brand mark (brand/mark.svg): the wordmark's V, cut once, the upper half one step ahead, the foot in signal
-  logo: '<g transform="translate(1.3 2) scale(.2)" stroke="none"><path fill="currentColor" d="M22.84 0L47.84 0L52.56 44L28.63 44ZM63.18 44L81.84 0L106.84 0L87.11 44Z"/><path fill="#FF5A1F" d="M46.41 52L47.7 64L52.79 52L76.52 52L55 100L29 100L22.68 52Z"/></g>'
+  // the brand mark (brand/mark.svg): the V and its cut-off tip ("Schnitt"); .mk takes the theme's mark colour (citrus, ink on Tag)
+  logo: '<g transform="translate(-3.2 -2.3) scale(.46)" stroke="none"><path class="mk" d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path class="mk" d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></g>'
 };
 
 const ALIAS = {
@@ -147,3 +147,24 @@ export function icon(name, size = 18, cls = '') {
 }
 
 export const iconNames = Object.keys(P);
+
+// the wordmark (brand/wordmark.svg) as inline SVG, so it takes the theme: the V and its tip in the mark colour
+// (.wm-m), the letters in the text colour (.wm-l). Static path data only.
+const WORD_V = 'M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96ZM42.26 17.81L51.52 0L34.72 0L25.46 17.81Z';
+const WORD_L = 'M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28zM96.52 0h11v56h-11zM96.52 45h26v11h-26zM180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z';
+const WORD_O = 'M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z';
+export function wordmark(height = 20, cls = '') {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '-2 -2 228.52 60');
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('width', String(Math.round(height * 228.52 / 60)));
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'VELOX'); svg.setAttribute('focusable', 'false');
+  svg.setAttribute('class', ('wordmark ' + cls).trim());
+  for (const [d, c, rule] of [[WORD_V, 'wm-m'], [WORD_L, 'wm-l'], [WORD_O, 'wm-l', 'evenodd']]) {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d); p.setAttribute('class', c);
+    if (rule) p.setAttribute('fill-rule', rule);
+    svg.appendChild(p);
+  }
+  return svg;
+}

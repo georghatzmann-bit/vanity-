@@ -230,13 +230,13 @@ Test-Case 'wave2' 'Profil: Export enthält Paket, Zusatz-Tweaks, Theme – ohne 
     $one = [string]@($global:VxCtx.Catalog.tweaks | Where-Object { (Get-VxTweakKind $_) -eq 'toggle' -and [string]$_.risk -eq 'safe' -and -not $inGaming.ContainsKey([string]$_.id) -and [string]$global:VxCtx.State.statuses[[string]$_.id] -eq 'default' } | Select-Object -First 1 | ForEach-Object { $_.id })[0]
     Assert-True ($one) 'ein zusätzlicher sicherer Tweak ist verfügbar'
     $null = Invoke-TestJob 'apply' @{ ids = @($one); label = 'Tweaks: 1 aktiviert' }
-    Update-VxSettings @{ theme = 'cyber' }
+    Update-VxSettings @{ theme = 'lagune' }
     $p = Get-VxProfileCurrent 'Mein Gaming-PC'
     Assert-Equal 'veloxprofile' $p.format 'Format'
     Assert-Equal 1 $p.version 'Version'
     Assert-Equal 'gaming' $p.setup.base 'Grundpaket erkannt'
     Assert-True (@($p.tweaks.extraIds) -contains $one) 'Zusatz-Tweak steht drin'
-    Assert-Equal 'cyber' $p.theme.theme 'Theme'
+    Assert-Equal 'lagune' $p.theme.theme 'Theme'
     Assert-True (-not $p.theme.Contains('themeColor')) 'Farbe nur bei „Eigene Farbe“'
     Assert-True ($p.checksum -match '^sha256:[0-9a-f]{64}$') 'Prüfsumme'
     Assert-Equal $p.checksum (Get-VxProfileChecksum $p) 'Prüfsumme reproduzierbar'
@@ -350,7 +350,7 @@ Test-Case 'wave2' 'Profil: Vorschau verwirft unbekannte und riskante Einträge w
     Assert-True ($pl.counts.rejected -ge 4) 'verworfen gezählt'
     # the preview changed nothing
     Assert-Equal $appliedBefore @($global:VxCtx.State.statuses.Keys | Where-Object { $global:VxCtx.State.statuses[$_] -eq 'applied' }).Count 'Vorschau ändert nichts'
-    Assert-Equal 'signal' $global:VxCtx.Settings.theme 'Theme unverändert'
+    Assert-Equal 'zitrus' $global:VxCtx.Settings.theme 'Theme unverändert'
     # broken file -> ok:false with a German reason
     $bad = Invoke-TestJob 'profile-preview' ([pscustomobject]@{ text = '{"format":"veloxprofile"}' })
     Assert-True ($bad.status -eq 'done' -and -not $bad.result.ok -and $bad.result.error) ('kaputte Datei: ' + $bad.result.error)
@@ -363,7 +363,7 @@ Test-Case 'wave2' 'Profil: Anwenden setzt die geprüften Tweaks (ein Journal „
         format = 'veloxprofile'; version = 1; app = 'VELOX'; appVersion = '2.0.0'; created = '20261201'; name = 'Kumpel-Setup'
         setup = [ordered]@{ base = 'safe'; addons = @() }
         tweaks = [ordered]@{ extraIds = @() }
-        theme = [ordered]@{ theme = 'gold' }
+        theme = [ordered]@{ theme = 'bernstein' }
         tuner = [ordered]@{ games = @() }
     }
     $o['checksum'] = Get-VxProfileChecksum $o
@@ -374,7 +374,7 @@ Test-Case 'wave2' 'Profil: Anwenden setzt die geprüften Tweaks (ein Journal „
     Assert-True ($j.result.applied -ge 30) ('Tweaks angewendet: ' + $j.result.applied)
     Assert-Equal 0 @($j.result.failed).Count 'nichts fehlgeschlagen'
     Assert-True $j.result.theme 'Theme gesetzt'
-    Assert-Equal 'gold' $global:VxCtx.Settings.theme 'Theme gespeichert'
+    Assert-Equal 'bernstein' $global:VxCtx.Settings.theme 'Theme gespeichert'
     $b = Read-VxBackup $j.result.backupId
     Assert-Equal 'Profil: Kumpel-Setup' $b.label 'Journal-Name'
     $ev = @(Get-VxTimelineEvents | Where-Object { $_.backupId -eq $j.result.backupId })[0]

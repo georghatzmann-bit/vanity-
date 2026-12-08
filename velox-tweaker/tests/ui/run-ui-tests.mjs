@@ -295,11 +295,11 @@ async function introMounted(page) {
 }
 async function settingsNow(t) { return (await api(t.server, 'GET', '/api/bootstrap')).json.settings; }
 
-/** The light of the running intro: which thread draws it (after boot), and the timeline that plays. */
+/** VELOX 3: the intro is CSS / Web Animations on the compositor (no canvas, no worker): which thread runs it, the timeline that plays. */
 const introLight = (page) => page.evaluate(async () => {
   const i = window.__velox.splash.intro;
   await i.ready;
-  return { thread: i.lightThread, timeline: i.timeline().name, variant: i.variant };
+  return { thread: i.thread, timeline: i.timeline().name, variant: i.variant, canvases: document.querySelectorAll('#splash canvas').length };
 });
 
 test('splash: settings.introMode - long on every launch (default), short, off; the hand-over then the app', async (t) => {
@@ -311,19 +311,19 @@ test('splash: settings.introMode - long on every launch (default), short, off; t
   assert(a.variant === 'long' && a.mode === 'long' && !a.hosted, 'introMode long: the long intro, ' + JSON.stringify(a));
   assert(a.sound === true && a.muted === false, 'sound allowed by the setting: ' + JSON.stringify(a));
   const light = await introLight(page);
-  assert(light.thread === 'worker' && light.timeline === 'long', 'the light runs in the module worker under the app CSP: ' + JSON.stringify(light));
+  assert(light.thread === 'compositor' && light.timeline === 'long' && light.canvases === 0, 'the intro is Web Animations on the compositor, no canvas, no worker: ' + JSON.stringify(light));
   assert((await page.$eval('#splash .vx-label-r', e => e.textContent)) === 'Version ' + version, 'version label');
   assert(await page.$eval('#app', e => e.hasAttribute('inert')), 'the app behind the splash is inert');
   // frames of the long intro as they play (real time: the names say roughly where)
-  for (const [ms, name] of [[450, 'a-ember'], [900, 'b-blade'], [1400, 'c-streaks'], [1760, 'd-ignition'], [2350, 'e-sweep']]) {
+  for (const [ms, name] of [[300, 'a-line'], [600, 'b-v'], [900, 'c-letters'], [1250, 'd-hairline']]) {
     const wait = ms - (Date.now() - t0);
     if (wait > 0) await sleep(wait);
     await shot(page, 'state-splash-long-' + name);
   }
-  // the hand-over waits for the intro's calm (2.55 s on its clock) - it never cuts the strike or the sweep short
+  // the hand-over waits for the intro's calm (1.5 s on its clock) - it never cuts the motion short
   await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 15000 });
   const dt = Date.now() - t0;
-  assert(dt > 2600 && dt < 9000, 'long intro + hand-over took ' + dt + ' ms');
+  assert(dt > 1500 && dt < 9000, 'long intro + hand-over took ' + dt + ' ms');
   await ready(page);
   assert(!(await page.$('#splash .vx')), 'intro destroyed after the hand-over');
   assert(!(await page.$eval('#app', e => e.hasAttribute('inert'))), 'app usable after the splash');
@@ -344,7 +344,7 @@ test('splash: settings.introMode - long on every launch (default), short, off; t
   const page3 = await openRaw(t);
   const c = await introMounted(page3);
   assert(c.variant === 'short' && c.mode === 'short' && c.sound === true, 'introMode short: the short intro, ' + JSON.stringify(c));
-  assert((await introLight(page3)).thread === 'worker', 'short intro: light in the worker too');
+  assert((await introLight(page3)).thread === 'compositor', 'short intro: on the compositor too');
   await ready(page3);
   // Aus: the still frame - no motion, no sound, no sound button, no skip, no keys
   await api(t.server, 'POST', '/api/settings', { introMode: 'off', startSound: true });
@@ -490,19 +490,20 @@ test('splash: M in the intro writes settings.startSound; the next start respects
   await p2.click('[data-testid="intro-replay"]');
   await p2.waitForFunction(() => window.__velox.splash.info.preview === true);
   assert(!(await p2.$eval('#splash', e => e.hidden)), 'replay shows the splash');
-  const pv = await p2.evaluate(async () => { const i = window.__velox.splash.previewIntro; await i.ready; return { variant: i.variant, timeline: i.timeline().name, thread: i.lightThread }; });
-  assert(pv.variant === 'long' && pv.timeline === 'long' && pv.thread === 'worker', 'Abspielen plays the long intro, light in the worker: ' + JSON.stringify(pv));
+  const pv = await p2.evaluate(async () => { const i = window.__velox.splash.previewIntro; await i.ready; return { variant: i.variant, timeline: i.timeline().name, thread: i.thread }; });
+  assert(pv.variant === 'long' && pv.timeline === 'long' && pv.thread === 'compositor', 'Abspielen plays the long intro on the compositor: ' + JSON.stringify(pv));
   await p2.keyboard.press('Escape');
   await p2.waitForFunction(() => document.getElementById('splash').hidden && !window.__velox.splash.info.preview, null, { timeout: 8000 });
   assert(!(await p2.$eval('#app', e => e.hasAttribute('inert'))), 'app usable after the replay');
 });
 
-test('brand: no violet left, signal only where the kit allows it, AA contrast of accent text and badges', async (t) => {
+test('brand: no v2 colours left, citrus only where the identity allows it, AA contrast of accent text and badges', async (t) => {
   // the stylesheets themselves
   for (const f of ['css/app.css', 'css/games.css', 'css/cleanup.css', 'css/bios.css', 'css/doctor.css', 'brand/tokens.css', 'brand/tokens-app.css', 'brand/intro.css', 'index.html']) {
     const r = await rawRequest(t.server, 'GET', '/' + f);
     assert(r.status === 200, f + ' served');
     assert(!/7C5CFF|124,\s*92,\s*255|22D3EE|34,\s*211,\s*238/i.test(r.text), f + ' still contains the old violet/cyan');
+    assert(!/FF5A1F|255,\s*90,\s*31|#0C0D0F|12,\s*13,\s*15\b/i.test(r.text.replace(/^.*\bVELOX 2\b.*$/gm, '')), f + ' still contains the VELOX 2 orange / ink');
     assert(!/data-accent/.test(r.text), f + ' still has accent variants');
   }
   const page = await openApp(t, 'overview');
@@ -534,16 +535,18 @@ test('brand: no violet left, signal only where the kit allows it, AA contrast of
     const bar = getComputedStyle(document.getElementById('nav-pill'), '::before').backgroundColor;
     return { bg: getComputedStyle(btn).backgroundColor, fg: getComputedStyle(btn).color, bar, ring: getComputedStyle(document.documentElement).getPropertyValue('--focus-outline') };
   });
-  assert(sig.bg === 'rgb(255, 90, 31)' && sig.fg === 'rgb(12, 13, 15)', 'primary = signal with ink text: ' + JSON.stringify(sig));
-  assert(sig.bar === 'rgb(255, 90, 31)', 'active nav bar in signal: ' + sig.bar);
-  assert(/FF5A1F|var\(--vx-signal\)/i.test(sig.ring), 'focus ring in signal: ' + sig.ring);
+  assert(sig.bg === 'rgb(214, 242, 62)' && sig.fg === 'rgb(10, 19, 11)', 'primary = Zitrus with ink text: ' + JSON.stringify(sig));
+  assert(sig.bar === 'rgb(214, 242, 62)', 'active nav bar in Zitrus: ' + sig.bar);
+  assert(/D6F23E|var\(--vx-signal-text\)/i.test(sig.ring), 'focus ring in the accent-text colour: ' + sig.ring);
+  const fonts = await page.evaluate(async () => { await document.fonts.ready; return { body: getComputedStyle(document.body).fontFamily, h1: getComputedStyle(document.getElementById('topbar-title')).fontFamily, hanken: document.fonts.check('600 14px "Hanken Grotesk"'), bricolage: document.fonts.check('700 24px "Bricolage Grotesque"') }; });
+  assert(/Hanken Grotesk/.test(fonts.body) && /Bricolage Grotesque/.test(fonts.h1) && fonts.hanken && fonts.bricolage, 'self-hosted fonts in use: ' + JSON.stringify(fonts));
   // contrast (WCAG 2.x) of every badge and every accent button on the tweaks page, against what
   // is really behind them (semi-transparent tints composited over the card)
   await goPage(page, 'tweaks');
   const res = await page.evaluate(() => {
     const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
     const over = (top, bot) => ({ r: top.r * top.a + bot.r * (1 - top.a), g: top.g * top.a + bot.g * (1 - top.a), b: top.b * top.a + bot.b * (1 - top.a), a: 1 });
-    const bgOf = (el) => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } } let acc = { r: 12, g: 13, b: 15, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) acc = over(stack[i], acc); return acc; };
+    const bgOf = (el) => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } } let acc = { r: 9, g: 18, b: 15, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) acc = over(stack[i], acc); return acc; };
     const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const rows = [];
@@ -558,8 +561,20 @@ test('brand: no violet left, signal only where the kit allows it, AA contrast of
   const low = res.filter(r => r.ratio < 4.5);
   assert(!low.length, 'below AA 4.5:1: ' + JSON.stringify(low.slice(0, 5)));
   const kinds = await page.evaluate(() => ['ok', 'warn', 'error'].map(k => { const b = document.querySelector('.badge-' + k); return b ? getComputedStyle(b).color : null; }));
-  assert(new Set(kinds.filter(Boolean)).size === kinds.filter(Boolean).length && !kinds.includes('rgb(255, 90, 31)'), 'Sicher/Mittel/Riskant distinct and never the signal: ' + kinds.join(' / '));
+  assert(new Set(kinds.filter(Boolean)).size === kinds.filter(Boolean).length && !kinds.includes('rgb(214, 242, 62)'), 'Sicher/Mittel/Riskant distinct and never the accent: ' + kinds.join(' / '));
 });
+
+test('intro: no stutter - frame times of the start sequence on all three surfaces (brand/tools/measure-intro.mjs)', async (t) => {
+  // measured in a fresh Chromium against its own mock server: main-thread frames (rAF) and the compositor's draws while the
+  // intro plays; fails on a frame over 25 ms, a long task, a compositor gap over 50 ms (VELOX 2.1: 50-83 ms frames and
+  // 200 ms long tasks from the app's boot and the light's canvas)
+  const out = await new Promise((resolve) => {
+    const c = spawn(process.execPath, [path.join(appRoot, 'brand', 'tools', 'measure-intro.mjs'), '--assert', '--runs', '2'], { env: Object.assign({}, process.env, { PLAYWRIGHT: '/opt/node22/lib/node_modules/playwright/index.mjs' }) });
+    let text = ''; c.stdout.on('data', d => { text += d; }); c.stderr.on('data', d => { text += d; });
+    c.on('exit', (code) => resolve({ code, text }));
+  });
+  assert(out.code === 0, 'intro frame times:\n' + out.text.slice(-1500));
+}, { mockOnly: true });
 
 test('CSP: no violations anywhere (splash, every page, palette, dialogs, replay)', async (t) => {
   const init = () => { window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || '') + ' ' + (e.sourceFile || '') + ':' + e.lineNumber)); };
@@ -569,11 +584,11 @@ test('CSP: no violations anywhere (splash, every page, palette, dialogs, replay)
   page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) consoleCsp.push(m.text()); });
   await introMounted(page);
   const light = await introLight(page);
-  assert(light.thread === 'worker', 'module worker loads under script-src \'self\' (worker-src falls back to it): ' + JSON.stringify(light));
-  const workers = page.workers().map(w => w.url());
-  assert(workers.some(u => /\/brand\/light-worker\.js$/.test(u)), 'the worker is brand/light-worker.js: ' + JSON.stringify(workers));
-  const wjs = await rawRequest(t.server, 'GET', '/brand/light-worker.js');
-  assert(wjs.status === 200 && /^text\/javascript/.test(wjs.headers['content-type'] || ''), 'light-worker.js served as JavaScript: ' + wjs.status + ' ' + wjs.headers['content-type']);
+  assert(light.thread === 'compositor' && !page.workers().length, 'no worker at all: ' + JSON.stringify(light));
+  for (const [f, type] of [['font-bricolage.woff2', /^font\/woff2/], ['font-hanken.woff2', /^font\/woff2/], ['OFL-Bricolage-Grotesque.txt', /^text\/plain/], ['OFL-Hanken-Grotesk.txt', /^text\/plain/]]) {
+    const r = await rawRequest(t.server, 'GET', '/brand/' + f);
+    assert(r.status === 200 && type.test(r.headers['content-type'] || ''), f + ' served: ' + r.status + ' ' + r.headers['content-type']);
+  }
   await ready(page);
   for (const id of ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'backups', 'settings']) await goPage(page, id);
   await page.keyboard.press('Control+k');
@@ -1597,7 +1612,7 @@ test('reduced motion before boot: the intro fades instead of striking, nothing e
   await page.route('**/api/bootstrap', async (r) => { await sleep(1200); await r.continue(); });
   await page.goto(t.server.url);
   // the backend is slow: after 700 ms the splash starts a silent short intro, which under
-  // prefers-reduced-motion is the kit's reduced variant (a 0.6 s fade, no blade, no travel)
+  // prefers-reduced-motion is the kit's reduced variant (a 0.24 s fade, no line, no travel)
   await page.waitForSelector('#splash .vx');
   const st = await page.evaluate(() => ({ variant: document.querySelector('#splash .vx').className, anims: Array.from(document.querySelectorAll('#splash, #splash *')).map(e => getComputedStyle(e).animationName).filter(a => a && a !== 'none') }));
   assert(/vx--reduced/.test(st.variant), 'reduced intro variant: ' + st.variant);
@@ -1831,7 +1846,16 @@ test('Wiederherstellungspunkt: "Überspringen" beendet nur diesen Schritt', asyn
 test('Einstellungen: Start-Sound and motion persist; colour themes instead of the old accent picker', async (t) => {
   const page = await openApp(t, 'settings');
   assert(!(await page.$('.swatch')), 'the 1.x accent swatches are gone: colours come as complete themes');
-  assert((await page.$$('[data-testid="theme-grid"] .theme-tile')).length === 8, 'seven themes + Eigene Farbe');
+  assert((await page.$$('[data-testid="theme-grid"] .theme-tile')).length === 9, 'eight themes (Zitrus, Tag + six) + Eigene Farbe');
+  assert(await page.$eval('[data-testid="theme-grid"] [data-theme-id="zitrus"]', b => b.getAttribute('aria-checked') === 'true'), 'Zitrus is the default theme');
+  assert(!(await page.$('.switch.bg-anim')), 'no background-animation switch any more');
+  // Lizenzen: both fonts listed, the licence text opens
+  assert((await page.$$('[data-testid="licenses"] .lic-item')).length === 2, 'two font licences listed');
+  await page.click('[data-testid="license-hanken"]');
+  await page.waitForSelector('[data-testid="license-text"]');
+  assert(/SIL OPEN FONT LICENSE/.test(await page.textContent('[data-testid="license-text"]')), 'the OFL text is shown');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="license-text"]'));
   const desc = await page.$eval('.switch.start-sound', b => b.closest('.opt-row').querySelector('.opt-desc').textContent);
   assert(desc.length > 20, 'Start-Sound has one grey explanation line');
   assert((await page.$eval('.switch.start-sound', b => b.getAttribute('aria-checked'))) === 'true', 'Start-Sound on by default');
@@ -2480,7 +2504,7 @@ test('heartbeat and shutdown beacon', async (t) => {
 }, { mockOnly: true });
 
 // ---- Themes & Motion (VELOX 2.0)
-const THEME_IDS = ['signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold'];
+const THEME_IDS = ['zitrus', 'tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'];
 
 test('Farbthemen: Kontrast jeder Kombination, Eigene Farbe wird korrigiert', async (t) => {
   const page = await openApp(t, 'overview');
@@ -2491,17 +2515,20 @@ test('Farbthemen: Kontrast jeder Kombination, Eigene Farbe wird korrigiert', asy
     const check = (label) => {
       const cs = getComputedStyle(root);
       const v = (n) => th.parseColor(cs.getPropertyValue(n));
-      const bg = v('--bg'), s1 = v('--s1'), text = v('--text'), muted = v('--muted'), acc = v('--accent'), onAcc = v('--on-accent'), hi = v('--accent-hi'), press = v('--accent-press'), ring = v('--focus-ring') || acc;
+      const bg = v('--bg'), s1 = v('--s1'), text = v('--text'), muted = v('--muted'), acc = v('--accent'), accT = v('--accent-text'), onAcc = v('--on-accent'), hi = v('--accent-hi'), press = v('--accent-press'), ring = v('--vx-signal-text') || accT, btnBg = v('--btn-bg'), btnFg = v('--btn-fg');
       const c = th.contrast;
       out.push({ label,
         textBg: c(text, bg), textCard: c(text, s1), mutedBg: c(muted, bg), mutedCard: c(muted, s1),
-        onAcc: Math.min(c(onAcc, acc), c(onAcc, hi), c(onAcc, press)), accBg: c(acc, bg), ring: c(ring, s1),
-        ok: th.deltaE(v('--ok'), acc), warn: th.deltaE(v('--warn'), acc), err: th.deltaE(v('--err'), acc),
+        onAcc: Math.min(c(onAcc, acc), c(onAcc, hi), c(onAcc, press)), accBg: c(accT, bg), btn: c(btnFg, btnBg), btnGround: c(btnBg, bg), ring: c(ring, s1),
+        ok: Math.min(th.deltaE(v('--ok'), acc), th.deltaE(v('--ok'), accT)), warn: Math.min(th.deltaE(v('--warn'), acc), th.deltaE(v('--warn'), accT)), err: Math.min(th.deltaE(v('--err'), acc), th.deltaE(v('--err'), accT)), info: Math.min(th.deltaE(v('--info'), acc), th.deltaE(v('--info'), accT)),
+        sem: Math.min(...[['--ok', '--warn'], ['--ok', '--err'], ['--ok', '--info'], ['--warn', '--err'], ['--warn', '--info'], ['--err', '--info']].map(([a, b]) => th.deltaE(v(a), v(b)))),
+        semText: Math.min(...['--ok', '--warn', '--err', '--info'].map((n) => c(v(n), bg))),
+        scheme: cs.getPropertyValue('color-scheme').trim(),
         a2: !!cs.getPropertyValue('--accent-2').trim() });
     };
     for (const id of ids) { th.applyTheme(id); await new Promise(r => setTimeout(r, 30)); check(id); }
     for (const col of ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000', '#ffee00', '#7a7a7a', '#ff00ff']) { th.applyTheme('custom', col); await new Promise(r => setTimeout(r, 30)); check('custom ' + col); }
-    th.applyTheme('signal');
+    th.applyTheme('zitrus');
     return out;
   }, THEME_IDS);
   for (const r of res) {
@@ -2509,9 +2536,14 @@ test('Farbthemen: Kontrast jeder Kombination, Eigene Farbe wird korrigiert', asy
     assert(r.textBg >= 7 && r.textCard >= 7, r.label + ': text 7:1 (' + f(r.textBg) + '/' + f(r.textCard) + ')');
     assert(r.mutedBg >= 4.5 && r.mutedCard >= 4.5, r.label + ': muted 4.5:1 (' + f(r.mutedBg) + '/' + f(r.mutedCard) + ')');
     assert(r.onAcc >= 4.5, r.label + ': text on accent 4.5:1 (' + f(r.onAcc) + ')');
-    assert(r.accBg >= 3, r.label + ': accent on ground 3:1 (' + f(r.accBg) + ')');
+    assert(r.accBg >= 4.5, r.label + ': accent as text on ground 4.5:1 (' + f(r.accBg) + ')');
+    assert(r.btn >= 4.5 && r.btnGround >= 3, r.label + ': button text 4.5:1 and the button against the ground 3:1 (' + f(r.btn) + '/' + f(r.btnGround) + ')');
     assert(r.ring >= 3, r.label + ': focus ring visible 3:1 (' + f(r.ring) + ')');
-    assert(r.ok >= 15 && r.warn >= 15 && r.err >= 15, r.label + ': risk colours stay apart from the accent (' + [r.ok, r.warn, r.err].map(f).join('/') + ')');
+    const minDE = /^custom/.test(r.label) ? 15 : 20;
+    assert(r.ok >= minDE && r.warn >= minDE && r.err >= minDE && r.info >= minDE, r.label + ': status colours (ok / warn / error / info) stay apart from the accent (' + [r.ok, r.warn, r.err, r.info].map(f).join('/') + ')');
+    assert(r.sem >= (/^custom/.test(r.label) ? 15 : 20), r.label + ': status colours stay apart from each other (' + f(r.sem) + ')');
+    assert(r.semText >= 4.5, r.label + ': status colours readable on the ground (' + f(r.semText) + ')');
+    assert(r.label !== 'tag' || r.scheme === 'light', 'Tag is a light colour scheme: ' + r.scheme);
     assert(r.a2, r.label + ': second accent defined');
   }
 });
@@ -2520,29 +2552,34 @@ test('Farbthemen: Wechsel, Speichern, Neuladen ohne Blitz, Ereignis, Diagramme z
   const page = await openApp(t, 'settings');
   await page.evaluate(() => { window.__tc = []; window.addEventListener('vx-themechange', (e) => window.__tc.push(e.detail.theme)); });
   const bgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.click('[data-testid="theme-grid"] [data-theme-id="cyber"]');
-  await page.waitForFunction(() => window.__velox.settings.theme === 'cyber' && document.documentElement.dataset.theme === 'cyber');
-  assert(await page.evaluate(() => window.__tc.includes('cyber')), 'vx-themechange fired');
-  assert(await page.$eval('[data-theme-id="cyber"]', b => b.getAttribute('aria-checked') === 'true'), 'tile checked');
+  await page.click('[data-testid="theme-grid"] [data-theme-id="tag"]');
+  await page.waitForFunction(() => window.__velox.settings.theme === 'tag' && document.documentElement.dataset.theme === 'tag');
+  assert(await page.evaluate(() => window.__tc.includes('tag')), 'vx-themechange fired');
+  assert(await page.$eval('[data-theme-id="tag"]', b => b.getAttribute('aria-checked') === 'true'), 'tile checked');
   await page.waitForTimeout(700);
   const bgAfter = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert(bgAfter !== bgBefore, 'surfaces changed: ' + bgBefore + ' -> ' + bgAfter);
   await page.reload();
   // before the app is up: the boot script already put the theme on <html>
   const early = await page.evaluate(() => document.documentElement.dataset.theme);
-  assert(early === 'cyber', 'theme on <html> from the first frame: ' + early);
+  assert(early === 'tag', 'theme on <html> from the first frame: ' + early);
   await ready(page);
-  assert(await page.evaluate(() => window.__velox.settings.theme === 'cyber'), 'backend remembers the theme');
+  assert(await page.evaluate(() => window.__velox.settings.theme === 'tag'), 'backend remembers the theme');
+  // a stored VELOX 2 theme id is mapped, not lost
+  await page.evaluate(() => localStorage.setItem('velox.theme', JSON.stringify({ id: 'blutmond' })));
+  await page.reload();
+  assert(await page.evaluate(() => document.documentElement.dataset.theme) === 'koralle', 'VELOX 2 id blutmond -> koralle at the first frame');
+  await ready(page);
   // a chart page picks the colours up
   await goPage(page, 'lab');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('vx-themechange')));
   await goPage(page, 'settings');
-  await page.click('[data-testid="theme-grid"] [data-theme-id="signal"]');
-  await page.waitForFunction(() => window.__velox.settings.theme === 'signal');
+  await page.click('[data-testid="theme-grid"] [data-theme-id="zitrus"]');
+  await page.waitForFunction(() => window.__velox.settings.theme === 'zitrus');
   await page.waitForTimeout(700);
 });
 
-test('Animationen: Reduziert und Aus halten alles an, Hintergrund-Schalter', async (t) => {
+test('Animationen: Reduziert und Aus halten alles an, es gibt keinen Hintergrund mehr', async (t) => {
   const page = await openApp(t, 'overview');
   for (const level of ['reduced', 'off']) {
     await api(t.server, 'POST', '/api/settings', { motion: level });
@@ -2554,13 +2591,13 @@ test('Animationen: Reduziert und Aus halten alles an, Hintergrund-Schalter', asy
     if (level === 'off') assert(running.length === 0, 'Aus: nothing runs: ' + running.slice(0, 5));
     assert(await page.evaluate(() => !window.__vxFx || !window.__vxFx.bgRunning || window.__vxFx.level !== 'off'), level + ': no background loop when off');
   }
-  await api(t.server, 'POST', '/api/settings', { motion: 'max', bgAnim: false });
+  await api(t.server, 'POST', '/api/settings', { motion: 'max' });
   await page.reload(); await ready(page);
-  assert(await page.evaluate(() => document.documentElement.dataset.bg) === 'off' && !(await page.evaluate(() => window.__vxFx.bgRunning)), 'background off: no frame loop');
-  await api(t.server, 'POST', '/api/settings', { motion: 'auto', bgAnim: true });
+  assert(!(await page.$('#vx-bg')) && !(await page.$('.vx-field')) && !(await page.evaluate(() => window.__vxFx.bgRunning)), 'VELOX 3: no animated background, no canvas loop');
+  await api(t.server, 'POST', '/api/settings', { motion: 'auto' });
 });
 
-test('Animationen: Leistungsbudget – keine langen Tasks beim Seitenwechsel, Hintergrund unter 2 ms', async (t) => {
+test('Animationen: Leistungsbudget – keine langen Tasks beim Seitenwechsel, keine Canvas-Schleife', async (t) => {
   const page = await openApp(t, 'overview');
   await page.evaluate(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); window.__vxFx.resetStats(); });
   const per = {};
@@ -2571,23 +2608,17 @@ test('Animationen: Leistungsbudget – keine langen Tasks beim Seitenwechsel, Hi
   // the Tweaks list builds 470 rows on its first visit (page work, not animation): judged on the other pages
   const anim = Object.entries(per).filter(([k]) => k !== 'tweaks').flatMap(([, v]) => v);
   assert(anim.every(d => d <= 80), 'no long task above 80 ms from page changes and animations: ' + JSON.stringify(per));
-  assert(r.frames === 0 || r.avg < 2, 'background costs ' + r.avg.toFixed(2) + ' ms per frame (budget 2 ms)');
+  assert(r.frames === 0 && !(await page.$('canvas.vx-field')), 'no background canvas draws frames');
   // only compositor-friendly properties animate
   const bad = await page.evaluate(() => { const ok = /^(opacity|transform|filter|translate|scale|rotate|clip-path|background-color|color|box-shadow|border-color|fill|stroke|stroke-dashoffset|background-position|--.*)$/; const out = new Set(); for (const a of document.getAnimations()) { const k = a.effect && a.effect.getKeyframes ? a.effect.getKeyframes() : []; for (const f of k) for (const p of Object.keys(f)) if (!['offset', 'easing', 'composite', 'computedOffset'].includes(p) && !ok.test(p.replace(/[A-Z]/g, m => '-' + m.toLowerCase()))) out.add(p); } return [...out]; });
   assert(!bad.length, 'layout properties animated: ' + bad.join(', '));
-  // hidden window: the loop stops
-  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => window.__vxFx.resetStats());
-  await page.waitForTimeout(600);
-  assert(await page.evaluate(() => window.__vxFx.frames) <= 2, 'rAF loop stops when the window is hidden');
 });
 
 test('Farbthemen: jede Kombination auf Übersicht, Lab, Doktor, Presets, Tuner (900x600 und 1360x880)', async (t) => {
   for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
     const page = await openApp(t, 'overview', { viewport: vp });
     for (const id of THEME_IDS.concat(['custom'])) {
-      await page.evaluate(async (i) => { const th = await import('/js/theme.js'); await th.applyTheme(i, '#e0457b'); }, id);
+      await page.evaluate(async (i) => { const th = await import('/js/theme.js'); await th.applyTheme(i, '#e0457b'); }, id);   // (Tag included: the light theme gets every page too)
       for (const pg of ['overview', 'lab', 'doctor', 'presets', 'tuner']) {
         await goPage(page, pg);
         await page.waitForTimeout(450);
@@ -2681,7 +2712,7 @@ async function main() {
     try {
       // the long intro (~3 s, the default) only where a test asks for it: every other test opens the
       // app with the short one, like 1.2 did after the first start
-      if (!tc.opts.longIntro) await api(server, 'POST', '/api/settings', { introMode: 'short' });
+      if (!tc.opts.longIntro) await api(server, 'POST', '/api/settings', { introMode: 'off' });
       // ---- VELOX 2.1: the Einrichtungs-Assistent opens on a fresh install - only the tests about it want that
       if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
       await tc.fn(t);

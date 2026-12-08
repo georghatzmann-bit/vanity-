@@ -1,7 +1,7 @@
-// Einstellungen: start sound + replay, motion, safety switches, KI providers (settings-ai.js), about + Testmodus.
-// (The accent picker is gone: the brand has one signal colour. settings.accent stays in settings.json, unused.)
-import { icon } from '../icons.js';
-import { h, clear, button, toggle, segmented, optionRow, toast, confirmDialog, badge, append, radioKeys, startHint, fmtDate } from '../ui.js';
+// Einstellungen: start sound + replay, look (themes, motion), safety switches, KI providers (settings-ai.js), about + Testmodus,
+// Lizenzen (the self-hosted fonts, SIL OFL 1.1). (settings.accent stays in settings.json, unused.)
+import { icon, wordmark } from '../icons.js';
+import { h, clear, button, toggle, segmented, optionRow, toast, confirmDialog, dialog, badge, append, radioKeys, startHint, fmtDate } from '../ui.js';
 import { aiSection } from './settings-ai.js';
 import { splash } from '../splash.js';
 // ---- Themes & Motion (VELOX 2.0): Aussehen (colour themes, motion levels, living background)
@@ -32,8 +32,14 @@ export function introMode(settings) {
 
 export { MODELS } from './settings-ai.js';
 
+// Fonts shipped with VELOX 3 (brand/fonts.css): SIL Open Font License 1.1, the texts live next to the font files
+export const FONT_LICENSES = [
+  { id: 'bricolage', name: 'Bricolage Grotesque', use: 'Titel und Zahlen', license: 'SIL Open Font License 1.1', file: 'brand/OFL-Bricolage-Grotesque.txt', credit: '© The Bricolage Grotesque Project Authors. Schrift für Titel und Zahlen in VELOX.' },
+  { id: 'hanken', name: 'Hanken Grotesk', use: 'Text und Bedienelemente', license: 'SIL Open Font License 1.1', file: 'brand/OFL-Hanken-Grotesk.txt', credit: '© The Hanken Grotesk Project Authors. Schrift für Text und Bedienelemente in VELOX.' }
+];
+
 export default {
-  id: 'settings', title: 'Einstellungen', icon: 'cog', desc: 'Aussehen, Start, Sicherheit und KI', keywords: 'optionen ton sound start animation startanimation intro lang kurz aus api key claude code groq ki aussehen farbe farben thema theme design cyber toxic blutmond ultraviolett eis gold hintergrund bewegung',
+  id: 'settings', title: 'Einstellungen', icon: 'cog', desc: 'Aussehen, Start, Sicherheit und KI', keywords: 'optionen ton sound start animation startanimation intro lang kurz aus api key claude code groq ki aussehen farbe farben thema theme design zitrus tag hell dunkel lagune koralle bernstein eis flieder graphit bewegung lizenz lizenzen schrift schriften',
   mount(el, ctx, opts) {
     const s = () => ctx.settings;
 
@@ -49,7 +55,7 @@ export default {
       ? 'Aus: beim Start nur das Logo, ohne Bewegung und ohne Ton. Abspielen zeigt die lange Fassung.'
       : m === 'short'
         ? 'Kurz: unter einer Sekunde. Abspielen zeigt die lange Fassung.'
-        : 'Lang: rund drei Sekunden, bei jedem Start. Esc oder ein Klick überspringt sie.';
+        : 'Lang: anderthalb Sekunden, bei jedem Start. Esc oder ein Klick überspringt sie.';
     const introRow = optionRow({ icon: 'play', title: 'Startanimation', desc: introDesc(introMode(s())), control: null });
     introRow.classList.add('opt-row-stack');   // the choice + Abspielen sit under the text (the card is narrow)
     const intro = segmented({
@@ -112,13 +118,23 @@ export default {
       h('dt', { text: 'Rechte' }), h('dd', {}, m.admin ? badge('Administrator', 'ok', 'shieldCheck') : badge('Ohne Adminrechte', 'warn', 'alert')),
       h('dt', { text: 'Windows' }), h('dd', { text: m.os || 'unbekannt' }),
       h('dt', { text: 'PowerShell' }), h('dd', { class: 'about-mono', text: m.ps || 'unbekannt' }));
-    const aboutBrand = h('div', { class: 'about-brand' }, h('img', { src: 'brand/wordmark.svg', alt: 'VELOX', width: '136', height: '32' }));
+    const aboutBrand = h('div', { class: 'about-brand' }, wordmark(36));
+
+    // ---------- Lizenzen: the fonts are self-hosted under the SIL Open Font License 1.1; the texts ship in brand/
+    const showLicense = async (f) => {
+      let text = '';
+      try { const r = await fetch(f.file, { cache: 'no-store' }); text = r.ok ? await r.text() : ''; } catch { text = ''; }
+      dialog({ title: f.name + ' – Lizenz', text: f.credit, body: h('pre', { class: 'code lic-text', tabindex: '0', 'data-testid': 'license-text', text: text || 'Der Lizenztext konnte nicht geladen werden. Du findest ihn im Installationsordner unter ui\\brand.' }), icon: 'info', wide: true });
+    };
+    const licItems = FONT_LICENSES.map(f => h('div', { class: 'lic-item', 'data-lic': f.id },
+      h('div', {}, h('div', { class: 'lic-name', text: f.name }), h('div', { class: 'lic-meta', text: f.use + ' · ' + f.license })),
+      button({ label: 'Lizenztext', icon: 'info', size: 'sm', attrs: { 'data-testid': 'license-' + f.id }, onClick: () => showLicense(f) })));
 
     const section = (id, ic, title, desc, ...children) => h('section', { class: 'card pad-24 set-section', id: 'set-' + id },
       h('div', { class: 'set-head' }, h('span', { class: 'set-icon' }, icon(ic, 18)), h('div', {}, h('h2', { class: 'section-title', text: title }), h('p', { class: 'section-desc', text: desc }))), ...children);
 
     append(el, h('div', { class: 'set-grid' },
-      section('theme', 'palette', 'Aussehen', 'Farbthema, Animationen und Hintergrund – wirkt sofort.', look.el),
+      section('theme', 'palette', 'Aussehen', 'Farbthema und Animationen – wirkt sofort.', look.el),
       section('look', 'sparkles', 'Start', 'Wie VELOX startet.',
         optionRow({ icon: 'volume', title: 'Start-Sound', desc: 'Ein kurzer Klang zur Startanimation. Taste M schaltet ihn auch beim Start um.', control: startSound }),
         introRow),
@@ -132,6 +148,9 @@ export default {
         optionRow({ icon: 'rocket', title: 'Einrichtung erneut durchgehen', desc: 'PC erkennen, Ziel und Look wählen, optional eine KI – und dein Paket mit einem Klick anwenden. Nichts passiert ohne Vorschau.', control: setupBtn }),
         h('div', { class: 'wz-state' }, setupState)),
       section('ai', 'sparkles', 'KI', 'Welche KI der KI-Optimierer nutzt. Am besten: Claude Code mit deinem Claude-Abo.', ai.el),
+      section('lic', 'info', 'Lizenzen', 'Schriften und Fremdsoftware, die in VELOX stecken.',
+        h('div', { class: 'lic-list', 'data-testid': 'licenses' }, ...licItems),
+        h('p', { class: 'fine mt-16', text: 'Die Schriften liegen als Dateien in VELOX (nichts wird aus dem Netz geladen). Die Lizenztexte findest du auch im Installationsordner unter ui\\brand.' })),
       section('about', 'info', 'Über VELOX', 'Version und Umgebung.', aboutBrand, about,
         h('div', { class: 'note ' + (m.simulate ? 'note-warn' : 'note-info') + ' mt-16' }, icon('flask', 15), h('span', { text: m.simulate
           ? 'Testmodus ist an: VELOX zeigt dir alles und tut so, als würde es Änderungen anwenden – an deinem PC wird aber nichts verändert. Zum echten Anwenden schließ VELOX und starte ' + startHint(false) + '.'

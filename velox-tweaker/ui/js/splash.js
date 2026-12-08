@@ -9,10 +9,11 @@
 //   setting. When Edge blocks autoplay the intro says "Ton: klicken" and the first click replays
 //   it with sound (the kit does that).
 //
-// Colours (2.0, Themes & Motion): app.js applies settings.theme before configure() mounts the
-// intro; ui/css/motion.css then shows the intro's light through the theme's --intro-fx filter and
-// the settled word in the theme's exact accent (brand/themes.css). VELOX.exe's own start screen keeps
-// the signal orange (native/ is unchanged).
+// Colours (VELOX 3): app.js applies settings.theme before configure() mounts the intro; the intro takes the
+// theme's tokens directly (brand/themes.css: the V and the line in the mark colour, the letters in the text colour).
+// Smoothness: the intro is CSS / Web Animations on the compositor (brand/intro.js); on top of that app.js waits
+// for splash.whenCalm() before it renders the first page, so no layout or paint work of the app competes with
+// the 1.5 s of motion (the hand-over waits for the motion anyway, so this costs no time).
 //
 // settings.introSeen (1.2.x: the VERSION whose full intro last played here) is no longer read or
 // written by the splash (since 1.3.0); the backend still keeps the key. Contract: ARCHITECTURE.md §7 / §11.
@@ -117,6 +118,15 @@ export const splash = {
       statusText: 'Bereit',
       onMuteChange: (muted) => { info.sound = !muted; if (saveFn) saveFn({ startSound: !muted }); },
     });
+  },
+
+  /**
+   * Resolves when the intro's motion is over (settled). Resolves at once when there is no moving intro (introMode Aus,
+   * hosted pose, nothing mounted). app.js awaits it before the first page is rendered.
+   */
+  whenCalm() {
+    if (!intro || info.hosted || info.mode === 'off') return Promise.resolve();
+    return Promise.race([intro.settled, new Promise((r) => setTimeout(r, 3000))]);
   },
 
   /** First-run scan: show what is happening under the word. */

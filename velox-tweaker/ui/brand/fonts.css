@@ -1,0 +1,15 @@
+/* VELOX 3 fonts - self-hosted, never loaded from anywhere else. Both are variable fonts under the SIL Open Font
+ * License 1.1 (the licence texts ship next to them: OFL-Bricolage-Grotesque.txt, OFL-Hanken-Grotesk.txt; the app lists
+ * them under Einstellungen -> Lizenzen, the installer carries them). Latin subset: German and English, umlauts and ss.
+ *   Bricolage Grotesque  titles, numbers, big button labels      (c) The Bricolage Grotesque Project Authors
+ *   Hanken Grotesk       text, controls, tables                  (c) The Hanken Grotesk Project Authors */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("font-bricolage.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("font-hanken.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}

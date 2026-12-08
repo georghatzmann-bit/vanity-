@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="de" data-motion="full" data-fx="max" data-bg="on" data-theme="signal">
+<html lang="de" data-motion="full" data-fx="max" data-bg="on" data-theme="zitrus">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>VELOX</title>
   <link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
+  <!-- the two self-hosted fonts (SIL OFL 1.1, brand/fonts.css) start loading before the stylesheets have been parsed -->
+  <link rel="preload" href="brand/font-hanken.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="brand/font-bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/games.css">
   <link rel="stylesheet" href="css/cleanup.css">
@@ -23,13 +26,14 @@
   <link rel="stylesheet" href="css/share.css">
   <link rel="stylesheet" href="css/maintenance.css">
   <link rel="stylesheet" href="css/setup.css">
-  <!-- brand kit (byte-identical copies of brand/, see tools/sync-brand.mjs): the palette mapping
-       must come AFTER app.css; intro.css is linked here so the splash has no unstyled frame -->
+  <!-- brand kit (byte-identical copies of brand/, see tools/sync-brand.mjs): fonts, then the themes' palettes, then the
+       mapping onto the app's names - AFTER app.css; intro.css is linked here so the splash has no unstyled frame -->
+  <link rel="stylesheet" href="brand/fonts.css">
+  <link rel="stylesheet" href="brand/themes.css">
   <link rel="stylesheet" href="brand/tokens-app.css">
   <link rel="stylesheet" href="brand/intro.css">
-  <!-- Themes & Motion (2.0): the colour themes (brand/themes.css copy) and the motion system come
-       last; theme-boot.js is a classic script so the stored theme is on <html> before the first paint -->
-  <link rel="stylesheet" href="brand/themes.css">
+  <!-- VELOX 3 motion ("Einrasten"): page transitions, the confirmation moment, the Aussehen tiles; theme-boot.js is a
+       classic script so the stored theme is on <html> before the first paint -->
   <link rel="stylesheet" href="css/motion.css">
   <script src="js/theme-boot.js"></script>
   <script type="module" src="js/app.js"></script>
@@ -38,8 +42,8 @@
   <div id="app" class="shell">
     <aside id="sidebar" class="sidebar">
       <div class="brand">
-        <img class="brand-word" src="brand/wordmark-small.svg" alt="VELOX" width="68" height="16">
-        <img class="brand-mark" src="brand/mark.svg" alt="" width="26" height="24">
+        <svg class="wordmark brand-word" viewBox="-2 -2 228.52 60" width="76" height="20" role="img" aria-label="VELOX" focusable="false"><path class="wm-m" d="M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96ZM42.26 17.81L51.52 0L34.72 0L25.46 17.81Z"/><path class="wm-l" d="M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28zM96.52 0h11v56h-11zM96.52 45h26v11h-26zM180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z"/><path class="wm-l" fill-rule="evenodd" d="M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z"/></svg>
+        <svg class="brand-mark" viewBox="4 0 58 62" width="26" height="28" aria-hidden="true" focusable="false"><path class="wm-m" d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path class="wm-m" d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg>
         <span id="brand-ver" class="brand-ver"></span>
       </div>
       <nav id="nav" class="nav" aria-label="Hauptmenü"></nav>
@@ -103,7 +107,7 @@
   <div id="layers" class="layers"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
-  <!-- the start sequence (brand/intro.js, mounted by js/splash.js): plain ink until it starts -->
+  <!-- the start sequence "Einrasten" (brand/intro.js, mounted by js/splash.js): plain ground until it starts -->
   <div id="splash" class="splash">
     <div id="splash-stage" class="splash-stage"></div>
   </div>

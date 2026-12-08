@@ -42,7 +42,7 @@
   border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4), var(--shadow-lg); font-size: var(--fs-3);
 }
 .sc-tip[hidden] { display: none; }
-.sc-tip-n { font: 600 18px/1.1 var(--mono); color: var(--text); }
+.sc-tip-n { font: 600 18px/1.1 var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
 .sc-tip-t { color: var(--muted); }
 .sc-tip-r { color: var(--faint); }
 .sc-chart-note { margin: 0; }

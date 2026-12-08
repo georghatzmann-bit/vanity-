@@ -14,11 +14,11 @@
 .tn-hero { display: grid; gap: 16px; padding: 24px 32px; position: relative; overflow: hidden; }
 .tn-hero::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent)) 60%, transparent);
+  background: var(--accent);
 }
 .tn-hero::after {
   content: ""; position: absolute; right: -80px; top: -120px; width: 360px; height: 360px; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(var(--accent-rgb, 255, 255, 255), .10), transparent);
+  display: none;
 }
 .tn-hero-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; position: relative; z-index: 1; }
 .tn-hero-text { display: grid; gap: 4px; min-width: 0; }
@@ -37,7 +37,7 @@
 .tn-step-btn { width: 100%; display: grid; justify-items: center; gap: 6px; padding: 0 4px; color: var(--muted); position: relative; }
 .tn-step-btn:disabled { cursor: default; }
 .tn-step-dot {
-  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--mono);
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--font); font-variant-numeric: tabular-nums;
   background: var(--s2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--s4); transition: transform var(--t) var(--ease), background var(--t), color var(--t);
 }
 .tn-step.is-done .tn-step-dot { background: rgba(var(--accent-rgb, 255, 255, 255), .16); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb, 255, 255, 255), .5); }
@@ -65,7 +65,7 @@
 .tn-game:hover { box-shadow: var(--edge-hi); transform: translateY(-1px); }
 .tn-game.is-on { background: var(--sel-bg); box-shadow: var(--sel-edge), inset 0 0 0 1px rgba(var(--accent-rgb, 255, 255, 255), .55); }
 .tn-art { width: 44px; height: 44px; flex: none; border-radius: var(--r-ctl); display: grid; place-items: center; font: 700 14px var(--font-display);
-  color: var(--text); background: linear-gradient(135deg, rgba(var(--accent-rgb, 255, 255, 255), .22), var(--s3)); box-shadow: inset 0 0 0 1px var(--s4); }
+  color: var(--text); background: var(--s3); box-shadow: inset 0 0 0 1px var(--s4); }
 .tn-game-text { display: grid; gap: 4px; min-width: 0; }
 .tn-game-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn-game-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -181,8 +181,8 @@
 .tn-verdict.is-worse::before { background: var(--err); }
 .tn-verdict.is-same::before { background: var(--warn); }
 .tn-verdict-num { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
-.tn-big-num, .tn-big-sign { font: 600 56px/1 var(--mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.tn-big-unit { font: 600 24px var(--mono); }
+.tn-big-num, .tn-big-sign { font: 700 56px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tn-big-unit { font: 700 24px var(--font-display); }
 .tn-verdict.is-better .tn-big-num, .tn-verdict.is-better .tn-big-sign, .tn-verdict.is-better .tn-big-unit { color: var(--ok); }
 .tn-verdict.is-worse .tn-big-num, .tn-verdict.is-worse .tn-big-sign, .tn-verdict.is-worse .tn-big-unit { color: var(--err); }
 .tn-verdict-num .tn-muted { margin-left: 8px; }

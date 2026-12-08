@@ -218,7 +218,7 @@ export function registerMaint(H) {
         await page.click(card('score') + ' [data-testid="mt-run"]');
         await page.waitForFunction(() => document.querySelectorAll('[data-testid="mt-run-row"]').length >= 1, null, { timeout: 90000 });
         await settled(page);
-        for (const th of ['signal', 'cyber']) {
+        for (const th of ['zitrus', 'tag']) {
           await page.evaluate(async (i) => { const m = await import('/js/theme.js'); await m.applyTheme(i, '#e0457b'); }, th);
           await page.waitForTimeout(700);
           const ov = await overflow(page);

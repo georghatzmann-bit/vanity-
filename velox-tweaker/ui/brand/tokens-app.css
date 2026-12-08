@@ -1,56 +1,95 @@
-/* VELOX app mapping - the brand palette (tokens.css) under the variable names ui/css/app.css
- * already uses. Link it from ui/ AFTER app.css (or replace app.css's :root palette with this
- * block). It is deliberately NOT imported by intro.css: mounting the intro must never retheme
- * the host page. Values that were gradients, glass or glow become solid. */
-@import url("tokens.css");
+/* VELOX app mapping - the brand palette (tokens.css + themes.css) under the variable names ui/css/*.css use.
+ * ui/index.html links it AFTER app.css. It is deliberately NOT imported by intro.css: mounting the intro must never
+ * retheme a host page. It is declared on :root AND on every [data-theme] element, so a theme preview tile in
+ * Einstellungen -> Aussehen is the real theme, live (a variable resolves where it is declared).
+ *
+ * Two families of names live here:
+ *   - the v3 identity names:  --bg --s1 --s2 --s3 --line --line-strong --text --text-2 --text-3 --accent --accent-text
+ *                             --accent-ink --btn-bg --btn-fg --ok --warn --danger --info --r-s --r-m --r-l
+ *   - the names the pages already use (kept as aliases): --s4 (= line), --muted (= text-2), --faint (= text-3), --err ...
+ * Rule for pages: --accent is a FILL (citrus; the same in every theme but Graphit), never a text colour - text takes
+ * --accent-text (citrus on Nacht, moss on Tag). The primary button is --btn-bg / --btn-fg (citrus with ink on Nacht,
+ * ink with citrus on Tag). Status colours (--ok --warn --danger --info) only ever mean a state. */
+:root, [data-theme] {
+  color-scheme: var(--vx-scheme, dark);
 
-:root {
   --bg: var(--vx-ink);
   --s1: var(--vx-ink-2);
   --s2: var(--vx-ink-3);
   --s3: var(--vx-ink-4);
+  --line: var(--vx-line);
+  --line-strong: var(--vx-line-2);
   --s4: var(--vx-line);
-  --hair: rgba(236, 233, 226, .07);
-  --hair-2: rgba(236, 233, 226, .12);
+  --hair: rgba(var(--vx-bone-rgb), .07);
+  --hair-2: rgba(var(--vx-bone-rgb), .12);
   --text: var(--vx-bone);
+  --text-2: var(--vx-bone-2);
+  --text-3: var(--vx-ash-2);
   --muted: var(--vx-ash);
   --faint: var(--vx-ash-2);
+  --bone-rgb: var(--vx-bone-rgb);
+  --ink-rgb: var(--vx-ink-rgb);
 
   --ok: var(--vx-safe);   --ok-rgb: var(--vx-safe-rgb);
   --warn: var(--vx-mid);  --warn-rgb: var(--vx-mid-rgb);
+  --danger: var(--vx-risk); --danger-rgb: var(--vx-risk-rgb);
   --err: var(--vx-risk);  --err-rgb: var(--vx-risk-rgb);
+  --info: var(--vx-info); --info-rgb: var(--vx-info-rgb);
 
   --accent: var(--vx-signal);
   --accent-rgb: var(--vx-signal-rgb);
   --accent-hi: var(--vx-signal-hi);
   --accent-press: var(--vx-signal-lo);
+  --accent-2: var(--vx-signal-2);
+  --accent-2-rgb: var(--vx-signal-2-rgb);
+  --accent-text: var(--vx-signal-text);
+  --accent-ink: var(--vx-on-signal);
   --on-accent: var(--vx-on-signal);
-  --brand-2: var(--vx-signal);               /* the cyan is gone */
-  --brand: var(--vx-signal);                 /* was a gradient; now one solid colour */
+  --btn-bg: var(--vx-btn-bg);
+  --btn-fg: var(--vx-btn-fg);
+  --brand: var(--vx-signal);
+  --brand-2: var(--vx-signal-2);
 
+  --card: var(--vx-ink-2);
   --glass: var(--vx-ink-2);                  /* no glassmorphism */
   --glass-2: var(--vx-ink-3);
-  --card: var(--vx-ink-2);
   --edge: inset 0 0 0 1px var(--vx-line);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .45);
-  --shadow-lg: 0 18px 40px -18px rgba(0, 0, 0, .75), 0 1px 0 rgba(0, 0, 0, .4);
-  --glow: none;                              /* no accent glow on hover */
+  --edge-hi: inset 0 0 0 1px var(--vx-line-2);
+  --shadow: 0 0 0 0 transparent;             /* depth is surface + 1 px line, never a shadow */
+  --shadow-lg: 0 0 0 1px var(--vx-line-2);   /* floating things (menus, dialogs, toasts): the stronger line */
+  --glow: none;
 
-  /* focus: a 2 px signal ring with a 2 px ink gap - 5.9:1 against ink-2 */
-  --focus-ring: 0 0 0 2px var(--vx-ink), 0 0 0 4px var(--vx-signal);
-  --focus-outline: 2px solid var(--vx-signal);
-  /* selection: signal at 32 % on ink (#5A2614), bone text on it 10.1:1 */
-  --selection-bg: rgba(255, 90, 31, .32);
+  --tint-1: rgba(var(--vx-bone-rgb), .035);
+  --tint-2: rgba(var(--vx-bone-rgb), .06);
+  --tint-3: rgba(var(--vx-bone-rgb), .09);
+  --tint-4: rgba(var(--vx-bone-rgb), .13);
+  --sel-bg: var(--vx-ink-4);
+  --sel-edge: inset 0 0 0 1px var(--vx-line-2);
+  --well: rgba(var(--vx-ink-rgb), .55);
+
+  /* focus: a 2 px ring in the accent-text colour with a 3 px gap (identity: Fokusring) */
+  --focus-outline: 2px solid var(--vx-signal-text);
+  --focus-ring: 0 0 0 3px var(--vx-ink), 0 0 0 5px var(--vx-signal-text);
+  --selection-bg: rgba(var(--vx-signal-rgb), .30);
   --selection-fg: var(--vx-bone);
 
-  /* risk badges: text in the risk colour on a 12 % tint of it, always with the word
-   * ("Sicher" / "Mittel" / "Riskant") and an icon - colour is never the only cue.
-   * text on its own 12 % tint over ink-2: safe 7.0:1, mid 8.5:1, risk 5.0:1 */
+  /* "on" parts: switches and progress. Nacht: citrus with ink; Tag: ink with citrus (the button principle) */
+  --on-fill: var(--vx-btn-bg);
+  --on-fill-fg: var(--vx-btn-fg);
+
+  /* risk badges: text in the status colour on a 12 % tint of it, always with the word and an icon */
   --risk-safe: var(--vx-safe);  --risk-safe-bg: rgba(var(--vx-safe-rgb), .12);
   --risk-mid: var(--vx-mid);    --risk-mid-bg: rgba(var(--vx-mid-rgb), .12);
   --risk-high: var(--vx-risk);  --risk-high-bg: rgba(var(--vx-risk-rgb), .12);
 
-  /* nav: the active item gets a 2 px signal bar on its left edge, nothing else turns orange */
-  --nav-active-bar: var(--vx-signal);
+  --nav-active-bar: var(--vx-signal-text);
   --nav-active-bg: var(--vx-ink-3);
+
+  /* shape, motion, type */
+  --r-s: var(--vx-r-s); --r-m: var(--vx-r-m); --r-l: var(--vx-r-l);
+  --r-chip: 8px; --r-ctl: 8px; --r-card: 12px;
+  --ease: var(--vx-ease); --ease-snap: var(--vx-ease); --ease-soft: var(--vx-ease-soft); --ease-in: var(--vx-ease-in);
+  --t-fast: var(--vx-t-fast); --t: var(--vx-t); --t-mid: var(--vx-t-mid); --t-slow: var(--vx-t-slow);
+  --font: var(--vx-font); --font-display: var(--vx-font-display); --mono: var(--vx-mono);
+  --fs-display: 40px; --fs-1: 20px; --fs-2: 15px; --fs-3: 13px;
 }

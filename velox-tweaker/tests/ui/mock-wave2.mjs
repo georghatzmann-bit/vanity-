@@ -22,7 +22,7 @@ const REASON = { manual: 'Manuell geprüft', scan: 'Nach dem System-Scan', apply
 const AUTO = new Set(['scan', 'apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'tuner-apply', 'tuner-revert', 'doctor-scan', 'profile-apply']);
 const AREA = { disks: 'Datenträger', space: 'Speicher', crashes: 'Abstürze', drivers: 'Treiber', startup: 'Startzeit', security: 'Sicherheit', battery: 'Akku', velox: 'VELOX-Update' };
 const WORD = { good: 'gut', warn: 'prüfen', bad: 'kritisch' };
-const THEMES = ['signal', 'cyber', 'toxic', 'blutmond', 'ultraviolett', 'eis', 'gold', 'custom'];
+const THEMES = ['zitrus', 'tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit', 'custom'];
 const de1 = (n) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(n);
 
 // canonical JSON like core/Profile.ps1 ConvertTo-VxCanonicalJson
