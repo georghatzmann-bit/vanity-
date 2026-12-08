@@ -148,6 +148,19 @@ if ($url) {
             Check ($stored -ceq $case[1]) ('POST /api/settings {introMode:"' + $case[0] + '"} -> settings.json "introMode":"' + $stored + '" (expected "' + $case[1] + '", a string VELOX.exe can read)')
         } catch { Check $false ('introMode ' + $case[0] + ': ' + $_.Exception.Message) }
     }
+    # settings.json "minimizeToTray" (Taskleisten-Symbol): a top-level JSON boolean, off by default; the host reads it with UserSettings.MinimizeToTray
+    $settingsCs2 = [IO.File]::ReadAllText((Join-Path $root 'native/shared/Settings.cs'))
+    Check ($settingsCs2 -match 'MinimizeToTray\(string dataDir, Log log\)' -and $settingsCs2 -match '"minimizeToTray"') 'Settings.cs reads "minimizeToTray" (UserSettings.MinimizeToTray)'
+    Check ($txt -notmatch '"minimizeToTray"\s*:\s*true') 'minimizeToTray is off by default'
+    foreach ($case in @(@('true', 'true'), @('"ja"', 'true'), @('false', 'false'))) {
+        try {
+            $null = Invoke-RestMethod -Method Post -Uri ((Get-Origin $url) + 'api/settings') -Headers @{ 'X-Velox-Token' = (Get-Token $url) } -ContentType 'application/json' -Body ('{"minimizeToTray":' + $case[0] + '}') -TimeoutSec 10
+            $txt = [IO.File]::ReadAllText($settingsFile)
+            $stored = ''
+            if ($txt -match '"minimizeToTray"\s*:\s*(true|false)') { $stored = $Matches[1] }
+            Check ($stored -ceq $case[1]) ('POST /api/settings {minimizeToTray:' + $case[0] + '} -> settings.json "minimizeToTray":' + $stored + ' (expected ' + $case[1] + ', a boolean VELOX.exe can read)')
+        } catch { Check $false ('minimizeToTray ' + $case[0] + ': ' + $_.Exception.Message) }
+    }
     try { $null = Invoke-RestMethod -Method Post -Uri ((Get-Origin $url) + 'api/shutdown?t=' + (Get-Token $url)) -TimeoutSec 10 } catch { $null = $_ }
 }
 if (-not $be.WaitForExit(20000)) { try { $be.Kill() } catch { $null = $_ } }

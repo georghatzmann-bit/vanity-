@@ -27,6 +27,16 @@ namespace Velox.Native
             return v is bool ? (bool)v : true;
         }
 
+        /// <summary>
+        /// settings.json "minimizeToTray": closing / minimising the window keeps VELOX in the tray (the Taskleisten-Symbol).
+        /// Missing file, unreadable JSON, missing key or a non-boolean value all mean false (off by default).
+        /// </summary>
+        public static bool MinimizeToTray(string dataDir, Log log)
+        {
+            object v = Value(dataDir, "minimizeToTray", log, "Taskleisten-Symbol bleibt aus");
+            return v is bool && (bool)v;
+        }
+
         /// <summary>The values of settings.json "introMode" (core/Common.ps1 Get-VxIntroModes; compared ordinally like the backend).</summary>
         public static readonly string[] IntroModes = { "long", "short", "off" };
 

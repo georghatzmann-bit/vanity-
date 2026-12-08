@@ -347,6 +347,22 @@ internal static class Program
             Check(Regex.IsMatch(t, @"AddWebResourceRequestedFilter\([^;]*CoreWebView2WebResourceRequestSourceKinds\.(Document|All)\b"),
                 $"{front}: the resource filter covers the page and its dedicated workers (source kind Document)");
         }
+        // VELOX 2.2: the scheduled maintenance never elevates and the tray never exposes the API token
+        string mrSrc = files.FirstOrDefault(f => f.name == "native/host/MaintenanceRun.cs").text ?? "";
+        string trSrc = files.FirstOrDefault(f => f.name == "native/host/Tray.cs").text ?? "";
+        string apiSrc = files.FirstOrDefault(f => f.name == "native/host/LocalApi.cs").text ?? "";
+        string progSrc = files.FirstOrDefault(f => f.name == "native/host/Program.cs").text ?? "";
+        Check(mrSrc.Contains("-Maintenance") && !StripComments(mrSrc).Contains("runas") && !StripComments(mrSrc).Contains("RelaunchElevated"),
+            "native/host/MaintenanceRun.cs: scheduled run starts Velox.ps1 -Maintenance and never asks for elevation");
+        int mi = progSrc.IndexOf("--maintenance", StringComparison.Ordinal), ei = progSrc.IndexOf("RelaunchElevated(args)", StringComparison.Ordinal);
+        Check(mi > 0 && ei > mi, "native/host/Program.cs: --maintenance is handled before any elevation or window");
+        Check(apiSrc.Contains("X-Velox-Token") && !Regex.IsMatch(StripComments(trSrc + mrSrc), @"\.Token\b"),
+            "native/host: the API token is only used inside LocalApi (header), never by the tray menu or the maintenance run");
+        Check(trSrc.Contains("NotifyIcon") && trSrc.Contains("VELOX öffnen") && trSrc.Contains("Spielmodus") && trSrc.Contains("PC-Score prüfen") && trSrc.Contains("Reinigung (schnell)") && trSrc.Contains("Beenden"),
+            "native/host/Tray.cs: tray menu with VELOX öffnen, Spielmodus-Status, PC-Score prüfen, Reinigung (schnell), Beenden");
+        string maintPs = File.ReadAllText(Path.Combine(app, "core", "Maintenance.ps1"));
+        Check(maintPs.Contains("<RunLevel>LeastPrivilege</RunLevel>") && !maintPs.Contains("HighestAvailable") && maintPs.Contains("InteractiveToken"),
+            "core/Maintenance.ps1: the scheduled task runs with the limited token (LeastPrivilege, InteractiveToken), never HighestAvailable");
         // a page that does not load (Edge error page) or never reports in must not stay on screen
         string hostSrc = files.FirstOrDefault(f => f.name == "native/host/HostForm.cs").text ?? "";
         string setupSrc = files.FirstOrDefault(f => f.name == "native/setup/SetupWindow.cs").text ?? "";

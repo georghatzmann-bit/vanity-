@@ -99,6 +99,9 @@ namespace Velox.Host
         private bool _failed;
         private bool _restoreMaximized;
         private int _navFailures;
+        private TrayController _tray;       // Taskleisten-Symbol (Tray.cs), only visible with settings.json minimizeToTray
+        private bool _inTray;               // the window is hidden, VELOX lives in the tray
+        private bool _quitRequested;        // "Beenden" in the tray menu: close for real
 
         public bool FallbackRequested { get; private set; }
         public bool IsTest { get; private set; }
@@ -125,6 +128,7 @@ namespace Velox.Host
             try { _web.DefaultBackgroundColor = Brand.Bg; } catch (Exception) { }
             Controls.Add(_web);
 
+            _tray = new TrayController(this, () => _backend, test, RestoreFromTray, QuitFromTray, delegate { if (_inTray) RestoreFromTray(); });
             _timeout = new StartTimer(OnStartTimeout);
             _webWatchdog.Tick += (s, e) => { _webWatchdog.Stop(); OnWebViewStuck(); };
             _handover.Tick += (s, e) => { _handover.Stop(); Continue("Zeitlimit"); };
@@ -163,7 +167,7 @@ namespace Velox.Host
             if (Program.ActivateMessage != 0 && m.Msg == (int)Program.ActivateMessage)
             {
                 long mode = m.WParam.ToInt64();
-                if ((mode == 2) == IsTest && !_closing) { Win.BringToFront(Handle); Activate(); }
+                if ((mode == 2) == IsTest && !_closing) { if (_inTray) RestoreFromTray(); else { Win.BringToFront(Handle); Activate(); } }
                 return;
             }
             if (m.Msg == NativeMethods.WM_DPICHANGED)
@@ -177,6 +181,53 @@ namespace Velox.Host
                 return;
             }
             base.WndProc(ref m);
+        }
+
+        // ------------------------------------------------------------ tray (Taskleisten-Symbol)
+
+        /// <summary>The tray only takes over once the app is up (never while the start screen or an error is shown).</summary>
+        private bool CanUseTray()
+        {
+            return _tray != null && !_closing && !_failed && !_exitNow && _backend != null && !string.IsNullOrEmpty(_backend.Origin) && _tray.Enabled;
+        }
+
+        private void HideToTray()
+        {
+            if (_inTray || !CanUseTray()) return;
+            WindowPlacement.Save(this);
+            _inTray = true;
+            _tray.Sync();
+            Hide();
+            _tray.HintOnce();
+            _log.Info("Fenster im Infobereich.");
+        }
+
+        private void RestoreFromTray()
+        {
+            if (_closing && !_quitRequested) return;
+            _inTray = false;
+            try
+            {
+                Show();
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Win.BringToFront(Handle);
+                Activate();
+            }
+            catch (Exception ex) { _log.Warn("Fenster zurückholen: " + ex.Message); }
+        }
+
+        private void QuitFromTray()
+        {
+            _quitRequested = true;
+            RestoreFromTray();
+            Close();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState == FormWindowState.Minimized && !_inTray && CanUseTray())
+                BeginInvoke(new Action(HideToTray));
         }
 
         protected override void OnShown(EventArgs e)
@@ -732,6 +783,12 @@ namespace Velox.Host
                 base.OnFormClosing(e);
                 return;
             }
+            if (!_quitRequested && e.CloseReason == CloseReason.UserClosing && CanUseTray())
+            {
+                e.Cancel = true;
+                HideToTray();
+                return;
+            }
             e.Cancel = true;
             if (_closing) return;
             _closing = true;
@@ -772,6 +829,7 @@ namespace Velox.Host
             catch (Exception ex) { _log.Error("Beenden: " + ex.Message); }
             _backend = null;
             _exitNow = true;
+            try { if (_tray != null) { _tray.Dispose(); _tray = null; } } catch (Exception) { }
             Close();
         }
 
@@ -779,6 +837,7 @@ namespace Velox.Host
         {
             if (disposing)
             {
+                try { if (_tray != null) { _tray.Dispose(); _tray = null; } } catch (Exception) { }
                 try { _timeout.Dispose(); } catch (Exception) { }
                 try { _webWatchdog.Dispose(); } catch (Exception) { }
                 try { _handover.Dispose(); } catch (Exception) { }

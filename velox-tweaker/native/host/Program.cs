@@ -2,6 +2,7 @@
 //
 //   VELOX.exe            real mode: elevates itself (UAC), starts Velox.ps1 hidden, shows the UI
 //   VELOX.exe --test     Testmodus: no elevation, Velox.ps1 -Simulate (nothing on the PC is changed)
+//   VELOX.exe --maintenance <item>   geplante Wartung (Aufgabenplanung): no window, no elevation, notification only
 //
 // Internal switch: --elevated (set on the relaunch through UAC, prevents a relaunch loop).
 using System;
@@ -39,6 +40,10 @@ namespace Velox.Host
             FromSetup = HasArg(args, "--from-setup");
             QuietStart = HasArg(args, "--quiet-start");
             Log.Info("VELOX.exe " + Util.Version() + " startet (" + (test ? "Testmodus" : "echter Modus") + ", Admin: " + Util.IsElevated() + ", " + (IntPtr.Size * 8) + "-Bit)");
+
+            // geplante Wartung (Windows-Aufgabe "\\VELOX\\Wartung-<item>"): headless, never elevates, no window, no single-instance lock
+            for (int i = 0; i < args.Length - 1; i++)
+                if (string.Equals(args[i], "--maintenance", StringComparison.OrdinalIgnoreCase)) return MaintenanceRun.Run(args[i + 1]);
 
             try { Application.EnableVisualStyles(); } catch (Exception) { }
             try { Application.SetCompatibleTextRenderingDefault(false); } catch (Exception) { }

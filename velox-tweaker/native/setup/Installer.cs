@@ -626,6 +626,8 @@ namespace Velox.Setup
                 report(5, "VELOX wird geschlossen …", null);
                 CloseVelox(dir);
             }
+            report(10, "Geplante Wartung wird entfernt …", null);
+            RemoveMaintenanceTasks();
             report(12, "Verknüpfungen werden entfernt …", null);
             DeleteFile(Path.Combine(CommonPrograms() ?? "", "VELOX.lnk"));
             DeleteFile(Path.Combine(CommonPrograms() ?? "", "VELOX Testmodus.lnk"));
@@ -643,6 +645,26 @@ namespace Velox.Setup
             try { NativeMethods.SHChangeNotify(NativeMethods.SHCNE_ASSOCCHANGED, NativeMethods.SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero); } catch (Exception) { }
             report(100, "Fertig", null);
             Log.Info("Deinstallation abgeschlossen.");
+        }
+
+        /// <summary>The scheduled maintenance tasks VELOX created (\VELOX\Wartung-*): they would point at a missing VELOX.exe. Never fatal.</summary>
+        private static void RemoveMaintenanceTasks()
+        {
+            string schtasks = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System)), "schtasks.exe");
+            foreach (string item in new[] { "clean", "doctor", "score", "update" })
+            {
+                try
+                {
+                    var psi = new ProcessStartInfo(schtasks, "/Delete /TN \"\\VELOX\\Wartung-" + item + "\" /F") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                    using (Process p = Process.Start(psi))
+                    {
+                        p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
+                        if (!p.WaitForExit(15000)) { try { p.Kill(); } catch (Exception) { } }
+                        else if (p.ExitCode == 0) Log.Info("Wartungsaufgabe entfernt: " + item);
+                    }
+                }
+                catch (Exception ex) { Log.Warn("Wartungsaufgabe " + item + ": " + ex.Message); }
+            }
         }
 
         // ------------------------------------------------------------ start VELOX
