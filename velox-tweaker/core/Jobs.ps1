@@ -17,16 +17,18 @@ function Get-VxJobTypes {
         # ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1)
         'tuner-scan', 'tuner-analyze', 'tuner-research', 'tuner-apply', 'tuner-revert', 'tuner-bench',
         # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
-        'score-check', 'profile-export', 'profile-preview', 'profile-apply')
+        'score-check', 'profile-export', 'profile-preview', 'profile-apply',
+        # ---- Geplante Wartung (core/Maintenance.ps1)
+        'maintenance-run')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -369,6 +371,7 @@ function Invoke-VxJobBody {
             'profile-export' { $r = Invoke-VxProfileExportJob $p }
             'profile-preview' { $r = Invoke-VxProfilePreviewJob $p }
             'profile-apply' { $r = Invoke-VxProfileApplyJob $p }
+            'maintenance-run' { $r = Invoke-VxMaintJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

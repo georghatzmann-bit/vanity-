@@ -19,6 +19,7 @@ function Get-VxTimelineTypes {
         [ordered]@{ id = 'tuner'; label = 'Spiel-Tuning'; icon = 'gamepad' }
         [ordered]@{ id = 'gamemode'; label = 'Spielmodus'; icon = 'bolt' }
         [ordered]@{ id = 'checks'; label = 'Prüfungen'; icon = 'gauge' }
+        [ordered]@{ id = 'maintenance'; label = 'Wartung'; icon = 'calendar' }
         [ordered]@{ id = 'other'; label = 'Sonstiges'; icon = 'archive' }
     )
 }
@@ -40,6 +41,7 @@ function Get-VxTimelineClass([string]$Kind, [string]$Label) {
         'clean' { return @{ type = 'cleanup'; group = 'cleanup'; source = 'Reinigung'; icon = 'broom' } }
         'tuner' { return @{ type = 'tuner'; group = 'tuner'; source = 'KI-Spiel-Tuner'; icon = 'gamepad' } }
         'gamemode' { return @{ type = 'gamemode'; group = 'gamemode'; source = 'Gaming Lab · Spielmodus'; icon = 'bolt' } }
+        'maintenance' { return @{ type = 'maintenance-plan'; group = 'maintenance'; source = 'Wartung'; icon = 'calendar' } }
         'detweak' { return @{ type = 'detweak'; group = 'other'; source = 'Detweak'; icon = 'undo' } }
         'restore' { return @{ type = 'restore'; group = 'other'; source = 'Sicherungen'; icon = 'history' } }
         'game' { return @{ type = 'game'; group = 'other'; source = 'Spiele'; icon = 'gamepad' } }
@@ -133,6 +135,7 @@ function Get-VxTimelineEvents([int]$Limit = 250) {
         }
         [void]$ev.Add([ordered]@{ id = ('score:' + [string]$p.at); at = [string]$p.at; type = 'score'; group = 'checks'; title = $t; detail = [string](Get-VxProp $p 'reasonLabel' ''); source = 'PC-Score'; count = 0; tweakCount = 0; tweakIds = @(); backupId = $null; restorable = $false; simulate = [bool](Get-VxProp $p 'simulated' $false); icon = 'gauge' })
     }
+    foreach ($m in @(Get-VxMaintEvents)) { [void]$ev.Add($m) }
     return @($ev.ToArray() | Sort-Object -Property @{ Expression = { [string]$_.at } }, @{ Expression = { [string]$_.id } } -Descending)
 }
 

@@ -13,6 +13,8 @@
 .PARAMETER DataRoot     Folder for settings, backups and logs (default %LOCALAPPDATA%\Velox).
 .PARAMETER SimProfile   Simulated hardware outside Windows: desktop or laptop.
 .PARAMETER SimReset     Start the simulation from a fresh state.
+.PARAMETER Maintenance Geplante Wartung (Aufgabenplanung): fuehrt die genannten Punkte (clean, doctor, score, update) ohne Fenster und ohne
+                        Administratorrechte aus, schreibt das Ergebnis ins Wartungsprotokoll und beendet sich (core/Maintenance.ps1).
 .PARAMETER HostPid      Process id of the native host (VELOX.exe). The backend ends by itself once
                         that process is gone, never waits for Enter, and reports start errors as
                         "VELOX_ERROR <text>" lines (docs/ARCHITECTURE.md, "Native host & installer").
@@ -26,7 +28,8 @@ param(
     [string]$DataRoot = '',
     [ValidateSet('desktop', 'laptop')][string]$SimProfile = 'desktop',
     [switch]$SimReset,
-    [int]$HostPid = 0
+    [int]$HostPid = 0,
+    [string]$Maintenance = ''
 )
 
 function Write-VxConsole([string]$Text) {
@@ -91,7 +94,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $VxRoot 'core'))) {
 
 # ------------------------------------------------------------------ elevation (real mode only)
 
-if ($VxIsWindows -and -not $Simulate) {
+if ($VxIsWindows -and -not $Simulate -and -not $Maintenance) {
     $isAdmin = $false
     try {
         $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -177,7 +180,7 @@ if ($VxIsWindows) {
 # Each core file is read once; the job runspaces get exactly this text later (Get-VxCoreSources),
 # never a fresh read of files the normal user could change while VELOX runs as admin.
 Write-VxHostStatus 'core'
-$VxCoreNames = @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Jobs', 'Server')
+$VxCoreNames = @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')
 $VxCoreText = @{}
 foreach ($n in $VxCoreNames) {
     $f = Join-Path (Join-Path $VxRoot 'core') ($n + '.ps1')
@@ -206,6 +209,26 @@ try {
         if ($vxVersion -match '^\d+\.\d+\.\d+$') { $ctx.Version = $vxVersion }
     }
 } catch { $null = $_ }
+
+# ------------------------------------------------------------------ geplante Wartung (Aufgabenplanung, kein Server, kein Fenster)
+# Runs as the desktop user WITHOUT elevation; what needs admin rights is reported as "nur beim Oeffnen von VELOX".
+if ($Maintenance) {
+    $vxCode = 0
+    try {
+        Initialize-VxOsInfo
+        $null = Import-VxSettings
+        $null = Import-VxState
+        $null = Import-VxCatalog
+        if ($ctx.Simulate) { Import-VxSim -Reset $false }
+        $vxRun = Invoke-VxMaintHeadless $Maintenance
+        Write-VxConsole ('VELOX_MAINT ' + (ConvertTo-VxJson ([ordered]@{ id = $vxRun.id; ok = $vxRun.ok; title = $vxRun.title; text = $vxRun.text; notify = $vxRun.notify })))
+    } catch {
+        Write-VxLog 'error' ('Wartung fehlgeschlagen: ' + $_.Exception.Message)
+        Write-VxConsole ('VELOX_ERROR ' + (($_.Exception.Message) -replace '[\r\n]+', ' '))
+        $vxCode = 1
+    }
+    exit $vxCode
+}
 
 # ------------------------------------------------------------------ app window
 

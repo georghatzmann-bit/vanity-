@@ -1268,6 +1268,7 @@ function Restore-VxEntry($J, $E) {
             $startNow = ($b -eq 'Automatic' -or $b -eq 'AutomaticDelayed')
             $null = Set-VxServiceJ $J ([string]$E.name) $b $false $startNow 'restore'
         }
+        'maintask' { Restore-VxMaintEntry $J $E }
         'task' { $null = Set-VxTaskJ $J ([string]$E.path) ([bool]$before) 'restore' }
         'bcd' { $null = Set-VxBcdJ $J ([string]$E.name) $before 'restore' }
         'powerplan' { if ($before) { $null = Set-VxPlanJ $J ([string]$before) 'restore' } }
@@ -1369,6 +1370,7 @@ function Get-VxEntryLabel($E) {
         'reg' { return ('{0}\{1}' -f $E.path, $E.name) }
         'regkey' { return [string]$E.path }
         'service' { return ('Dienst ' + $E.name) }
+        'maintask' { return ('Wartung ' + $E.item) }
         'task' { return ('Aufgabe ' + $E.path) }
         'bcd' { return ('Boot-Wert ' + $E.name) }
         'powerplan' { return 'Energieplan' }
@@ -1467,6 +1469,7 @@ function Test-VxEntryAllowed($E, $Allow) {
             return $null
         }
         'service' { if ($Allow.svc.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }
+        'maintask' { if ((Get-VxMaintItemIds) -ccontains [string](Get-VxProp $E 'item')) { return $null }; return $no }
         'task' { if ($Allow.task.ContainsKey(([string](Get-VxProp $E 'path')).ToLowerInvariant())) { return $null }; return $no }
         'bcd' { if ($Allow.bcd.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }
         'feature' { if ($Allow.feature.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }

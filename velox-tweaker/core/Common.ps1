@@ -674,6 +674,8 @@ function Get-VxDefaultSettings {
         restorePoints = 'first'
         # start sequence (brand/intro.js): its sound may play (also read by VELOX.exe, see ARCHITECTURE §11)
         startSound = $true
+        # Taskleisten-Symbol (read by VELOX.exe): closing / minimising the window keeps VELOX in the tray
+        minimizeToTray = $false
         # which start sequence plays (also read by VELOX.exe): 'long' = the long intro on every launch,
         # 'short' = the short one, 'off' = no animation and no sound (the still frame)
         introMode = 'long'
@@ -752,6 +754,7 @@ function Import-VxSettings {
                 }
                 if ($loaded.ContainsKey('ai')) { Merge-VxAiSettings $s $loaded.ai }
                 if ($loaded.ContainsKey('startSound') -and $loaded.startSound -is [bool]) { $s.startSound = $loaded.startSound }
+                if ($loaded.ContainsKey('minimizeToTray') -and $loaded.minimizeToTray -is [bool]) { $s.minimizeToTray = $loaded.minimizeToTray }
                 if ($loaded.ContainsKey('introMode') -and $loaded.introMode -is [string] -and (Get-VxIntroModes) -ccontains $loaded.introMode) { $s.introMode = [string]$loaded.introMode }
                 if ($loaded.ContainsKey('introSeen') -and (Test-VxIntroSeenValue $loaded.introSeen)) { $s.introSeen = [string]$loaded.introSeen }
                 if ($loaded.ContainsKey('games') -and $null -ne $loaded.games) { $s.games = @($loaded.games) }
@@ -772,6 +775,7 @@ function Save-VxSettings {
         theme = [string]$s.theme; themeColor = [string]$s.themeColor; bgAnim = ($s.bgAnim -ne $false)
         restorePoints = (Get-VxRestorePointMode)
         startSound = ($s.startSound -ne $false)
+        minimizeToTray = ($s.minimizeToTray -eq $true)
         introMode = (Get-VxIntroMode)
         introSeen = [string]$s.introSeen
         claude = [ordered]@{ model = [string]$s.claude.model }
@@ -797,6 +801,7 @@ function Get-VxSettingsDto {
         # read-only, for older UIs: any automatic restore point at all
         autoRestorePoint = ((Get-VxRestorePointMode) -ne 'off')
         startSound = ($s.startSound -ne $false)
+        minimizeToTray = ($s.minimizeToTray -eq $true)
         introMode = (Get-VxIntroMode)
         introSeen = [string]$s.introSeen
         claude = [ordered]@{ hasKey = (Test-VxClaudeKey); model = [string]$s.claude.model }
@@ -821,6 +826,7 @@ function Update-VxSettings($Partial) {
     Merge-VxSetupSettings $s $p   # ---- Einrichtungs-Assistent: setup.done / skipped / goal
     if ($p.ContainsKey('confirmRisky') -and $p.confirmRisky -is [bool]) { $s.confirmRisky = $p.confirmRisky }
     if ($p.ContainsKey('startSound') -and $p.startSound -is [bool]) { $s.startSound = $p.startSound }
+    if ($p.ContainsKey('minimizeToTray') -and $p.minimizeToTray -is [bool]) { $s.minimizeToTray = $p.minimizeToTray }
     if ($p.ContainsKey('introMode') -and $p.introMode -is [string] -and (Get-VxIntroModes) -ccontains $p.introMode) { $s.introMode = [string]$p.introMode }
     if ($p.ContainsKey('introSeen') -and (Test-VxIntroSeenValue $p.introSeen)) { $s.introSeen = [string]$p.introSeen }
     if ($p.ContainsKey('restorePoints') -and (Get-VxRestorePointModes) -contains [string]$p.restorePoints) { $s.restorePoints = [string]$p.restorePoints }

@@ -542,6 +542,7 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/setup/')) { if (Invoke-VxSetupApi $Context $Method $Path) { return } }
     if ($Path -eq '/api/score') { if (Invoke-VxScoreApi $Context $Method $Path) { return } }
     if ($Path -eq '/api/timeline') { if (Invoke-VxTimelineApi $Context $Method $Path) { return } }
+    if ($Path.StartsWith('/api/maintenance')) { if (Invoke-VxMaintApi $Context $Method $Path) { return } }
     if ($Path.StartsWith('/api/profile/')) { if (Invoke-VxProfileApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }

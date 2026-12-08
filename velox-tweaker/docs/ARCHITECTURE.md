@@ -858,6 +858,36 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
   (`Test-VxTunerValue`; applied through the KI-Spiel-Tuner pipeline: analysis, `ConvertTo-VxTunerPlan`, journalled `tuner-apply`). One-shot actions
   are never imported. The preview lists will / done / n.a. / revert / rejected with reasons before anything is applied.
 
+### 7e. Geplante Wartung, Navigation, Taskleisten-Symbol (VELOX 2.2; core/Maintenance.ps1, ui/js/pages/maintenance.js, native/host/Tray.cs, MaintenanceRun.cs, LocalApi.cs)
+
+- **Items** (`Get-VxMaintItems`): `clean` (Reinigung schnell), `doctor` (PC-Doktor-Untersuchung), `score` (PC-Score prüfen), `update` (VELOX-Update prüfen).
+  Every item has ITS OWN schedule `{ enabled, freq: weekly|monthly|startup, day 1-7 (Mo=1), dom 1-28, time HH:mm }`, stored in
+  `<data>\maintenance-<real|sim>.json` (+ `notify`); the last 40 runs in `maintenance-log-<mode>.json`. Everything is OFF until the user turns it on.
+- **Windows task:** turning an item on creates ONE task `\VELOX\Wartung-<item>` (`New-VxMaintTaskXml`, registered with
+  `schtasks /Create /XML`): principal = the desktop user, `LogonType InteractiveToken`, `RunLevel LeastPrivilege` (never HighestAvailable; a check in
+  `buildtool verify` guards that), action `VELOX.exe --maintenance <item>` (without VELOX.exe next to Velox.ps1: `powershell.exe -WindowStyle Hidden ...
+  Velox.ps1 -Maintenance <item>`, no notification then). "Beim Start" = LogonTrigger with 3 min delay. `StartWhenAvailable`, no start on battery, 30 min limit.
+  VELOX running as ANOTHER account than the desktop user (`$ctx.DesktopUser`): no schedules (German reason in the DTO). Removing = switch the item off, or
+  "Alles entfernen"; the uninstaller deletes the four tasks too. Simulate: the task lives in `$ctx.Sim.maint`.
+- **Journal:** every schedule change is a journal entry `op = 'maintask'` (`before` / `after` plan, restorable: the restore re-applies the old plan and
+  creates / removes the task) in a backup of kind `maintenance`; shows in Sicherungen and Verlauf (filter "Wartung").
+- **A scheduled run never elevates** (`Velox.ps1 -Maintenance <items>`: no elevation check, no server, no mutex; prints `VELOX_MAINT {id,ok,title,text,notify}`).
+  `Invoke-VxMaintRun -Source scheduled|manual|tray`: only a manual / tray run inside VELOX counts as elevated. Reinigung = quick-tier targets that are `clean`-only
+  (no tools, no scripts, no services; `cleanup.wu-download-cache` and `cleanup.driver-installer-leftovers` never); in a scheduled run only targets under
+  %TEMP% / %LOCALAPPDATA% / %APPDATA% / %STEAM%, the Windows folders are reported as "nur beim Öffnen von VELOX" (status `admin`). Doctor / Score / Update are read-only.
+  Results: log + Verlauf event `maintenance` + a Windows notification from VELOX.exe (see below).
+- **API:** `GET /api/maintenance` (items, schedules, task state, next run, last result, runs, `canSchedule`, `via`), `GET /api/maintenance/last`,
+  `POST /api/maintenance/schedule {item, enabled, freq, day, dom, time}` (validated, unknown values fall back to defaults), `/notify {notify}`, `/remove-all`;
+  job `maintenance-run {items, source}`; setting `minimizeToTray` (bool, default false, also read by VELOX.exe).
+- **Navigation:** `NAV_GROUPS` in `ui/js/app.js` (Start, Optimieren, Gaming, Gesundheit, KI, System) is the one place that orders the pages (numbers,
+  transitions and the palette follow it). Groups are collapsible (header button, `aria-expanded`, state in `localStorage velox.navgroups`); on a window
+  shorter than 760 px only the open page's group starts unfolded; in the icon rail (< 1100 px) the groups are hairlines and always open; the open page's group
+  can never stay folded; the active pill is hidden while its group is folded.
+- **Taskleisten-Symbol** (`Tray.cs`, only with `minimizeToTray`): closing / minimising hides the window to a NotifyIcon (once: balloon "VELOX läuft weiter");
+  menu: VELOX öffnen, Spielmodus-Status (`GET /api/lab/gamemode`), PC-Score prüfen (job `score-check`), Reinigung (schnell) (job `maintenance-run` clean, source `tray`),
+  Beenden. The menu talks to the running backend through `LocalApi` (header `X-Velox-Token`, the token never leaves the process). `MaintenanceRun.cs` shows the
+  result of a scheduled run as a balloon (a short-lived NotifyIcon; Windows 10/11 show it as a notification) if `notify` is on.
+
 ## 8. Journal / backups
 
 `backups\<id>.json` where id = `yyyyMMdd-HHmmss-<kind>`:
