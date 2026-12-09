@@ -214,7 +214,7 @@ function buildWorld() {
   log('catalog:', 'categories from', cats.from, '| tweaks', decorated.length, 'from', tw.from, '| presets from', pr.from, '| detweak from', dt.from);
   return {
     categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
-    settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', claude: { hasKey: false, model: 'claude-opus-5-5' },
+    settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', uiMode: 'einfach', uiHintSeen: false, claude: { hasKey: false, model: 'claude-opus-5-5' },
       setup: { done: !opt.freshSetup, skipped: false, at: opt.freshSetup ? '' : iso(new Date()), goal: '', version: APP_VERSION },
       ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
@@ -1045,6 +1045,9 @@ async function handle(req, res) {
     if (typeof body.startSound === 'boolean') s.startSound = body.startSound;
     if (typeof body.minimizeToTray === 'boolean') s.minimizeToTray = body.minimizeToTray;
     if (['long', 'short', 'off'].includes(body.introMode)) s.introMode = body.introMode;   // like core/Common.ps1
+    // ---- VELOX 3 (like core/Common.ps1): Einfach | Profi and the one-time hint
+    if (body.uiMode === 'einfach' || body.uiMode === 'profi') s.uiMode = body.uiMode;
+    if (typeof body.uiHintSeen === 'boolean') s.uiHintSeen = body.uiHintSeen;
     if (typeof body.introSeen === 'string' && (body.introSeen === '' || /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(body.introSeen))) s.introSeen = body.introSeen;
     // ---- Einrichtungs-Assistent (like core/Common.ps1 Merge-VxSetupSettings): at / version are stamped here, never taken from the request
     if (body.setup && typeof body.setup === 'object' && !Array.isArray(body.setup)) {

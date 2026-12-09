@@ -51,6 +51,34 @@ Test-Case 'wave2' 'Einrichtung: eine settings.json ohne setup ist eine bestehend
     Assert-True (-not (Get-VxSettingsDto).setup.done) 'ohne Datei: offen'
 }
 
+Test-Case 'wave2' 'VELOX 3: uiMode ist Einfach (auch bei bestehenden Installationen), nur einfach|profi wird übernommen, bleibt nach dem Neuladen' {
+    $null = New-TestContext
+    $d = Get-VxSettingsDto
+    Assert-Equal 'einfach' $d.uiMode 'neue Installation: Einfach'
+    Assert-True ($d.uiHintSeen -eq $false) 'Hinweis noch nicht gesehen'
+    Update-VxSettings @{ uiMode = 'profi' }
+    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Profi gespeichert'
+    Update-VxSettings @{ uiMode = 'Experte' }
+    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'unbekannter Modus ignoriert'
+    Update-VxSettings @{ uiMode = 'PROFI' }
+    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Groß-/Kleinschreibung zählt (nur Kleinbuchstaben)'
+    Update-VxSettings @{ uiMode = 5; uiHintSeen = 'ja' }
+    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Zahl ignoriert'
+    Assert-True ((Get-VxSettingsDto).uiHintSeen -eq $false) 'uiHintSeen nur als Bool'
+    Update-VxSettings @{ uiHintSeen = $true; uiMode = 'einfach' }
+    $null = Import-VxSettings
+    $d = Get-VxSettingsDto
+    Assert-True ($d.uiMode -eq 'einfach' -and $d.uiHintSeen -eq $true) 'bleibt nach dem Neuladen'
+    # an install of VELOX 2 (settings.json without the keys) opens in Einfach and still owes the hint
+    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"confirmRisky":true,"restorePoints":"first","motion":"max","setup":{"done":true}}'
+    $null = Import-VxSettings
+    $d = Get-VxSettingsDto
+    Assert-True ($d.uiMode -eq 'einfach' -and $d.uiHintSeen -eq $false -and $d.setup.done) 'VELOX-2-Installation: Einfach + Hinweis offen'
+    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"uiMode":"chaos","uiHintSeen":"x"}'
+    $null = Import-VxSettings
+    Assert-Equal 'einfach' (Get-VxSettingsDto).uiMode 'kaputter Wert in der Datei -> Einfach'
+}
+
 Test-Case 'wave2' 'Einrichtung: die Ziele (data/setup/goals.json) zeigen auf echte Pakete, Streamer = Gaming + Streamer-Modul, FiveM nur wo erlaubt' {
     $null = New-TestContext -DataDir (Join-Path $AppRoot 'data')
     $g = @(Get-VxSetupGoals)
