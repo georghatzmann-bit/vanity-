@@ -45,7 +45,7 @@ function Get-VxTimelineClass([string]$Kind, [string]$Label) {
         'gamemode' { return @{ type = 'gamemode'; group = 'gamemode'; source = 'Gaming Lab · Spielmodus'; icon = 'bolt' } }
         'maintenance' { return @{ type = 'maintenance-plan'; group = 'maintenance'; source = 'Wartung'; icon = 'calendar' } }
         'detweak' { return @{ type = 'detweak'; group = 'other'; source = 'Detweak'; icon = 'undo' } }
-        'restore' { return @{ type = 'restore'; group = 'other'; source = 'Sicherungen'; icon = 'history' } }
+        'restore' { return @{ type = 'restore'; group = 'other'; source = 'Rückgängig'; icon = 'history' } }
         'game' { return @{ type = 'game'; group = 'other'; source = 'Spiele'; icon = 'gamepad' } }
         'startup' { return @{ type = 'startup'; group = 'other'; source = 'Apps · Autostart'; icon = 'power' } }
         default { return @{ type = 'other'; group = 'other'; source = 'VELOX'; icon = 'archive' } }

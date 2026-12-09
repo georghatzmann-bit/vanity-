@@ -17,7 +17,7 @@ const TYPE_WORD = {
 };
 
 /** The journal keeps its stored words ("Preset: …"); the Verlauf says them the VELOX 4 way. */
-const say = (t) => String(t == null ? '' : t).replace(/\bPresets\b/g, 'Pakete').replace(/\bPreset\b/g, 'Paket').replace(/\bDetweak\b/g, 'Fremd-Tweaks');
+const say = (t) => String(t == null ? '' : t).replace(/\bPresets\b/g, 'Pakete').replace(/\bPreset\b/g, 'Paket').replace(/\bDetweak\b/g, 'Fremd-Tweaks').replace(/\bSicherungen\b/g, 'Rückgängig');
 
 const plainTitle = (t) => { const r = t.replace(/^(Paket|Profil|Einrichtung|KI-Plan)[^:]{0,24}:\s*/, ''); return r || t; };
 const pad = (n) => String(n).padStart(2, '0');

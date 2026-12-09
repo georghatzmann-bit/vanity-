@@ -169,7 +169,7 @@ export function createWave2(env) {
       case 'gamemode': return ['gamemode', 'gamemode', 'Gaming Lab · Spielmodus', 'bolt'];
       case 'maintenance': return ['maintenance-plan', 'maintenance', 'Wartung', 'calendar'];
       case 'detweak': return ['detweak', 'other', 'Detweak', 'undo'];
-      case 'restore': return ['restore', 'other', 'Sicherungen', 'history'];
+      case 'restore': return ['restore', 'other', 'Rückgängig', 'history'];
       case 'game': return ['game', 'other', 'Spiele', 'gamepad'];
       case 'startup': return ['startup', 'other', 'Apps · Autostart', 'power'];
       default: return ['other', 'other', 'VELOX', 'archive'];

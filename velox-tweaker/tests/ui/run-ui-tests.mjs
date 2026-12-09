@@ -4,7 +4,7 @@
 //   node tests/ui/run-ui-tests.mjs            # against tests/ui/mock-server.mjs (default)
 //   node tests/ui/run-ui-tests.mjs --mock
 //   node tests/ui/run-ui-tests.mjs --real     # spawns: pwsh Velox.ps1 -Simulate -NoBrowser -Port 0 -Token <t> -DataRoot <tmp>
-//   options: --only <substring>  --headed  --no-screens  --keep (keep the server running on failure)
+//   options: --only <substring>[|<substring>...]  --headed  --no-screens  --keep (keep the server running on failure)
 //
 // Screenshots of every page (1360x880 and 900x600) and of key states land in tests/ui/screenshots/.
 // Uses the globally installed Playwright with its preinstalled Chromium (never runs "playwright install").
@@ -1660,7 +1660,8 @@ test('Spiele: detect, boost, add by path', async (t) => {
     await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') !== b; }, [sel, before], { timeout: 30000 });
     await idle(page);
     await page.click(sel);
-    await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') === b; }, [sel, before], { timeout: 30000 });
+    try { await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') === b; }, [sel, before], { timeout: 30000 }); }
+    catch (e) { throw new Error('the second click did not put the card back to aria-pressed=' + before + ': ' + JSON.stringify(await page.evaluate(([q]) => { const b = document.querySelector(q); return { pressed: b && b.getAttribute('aria-pressed'), disabled: b && b.disabled, label: b && b.textContent, toasts: document.getElementById('toasts').textContent, busy: window.__velox.busy, job: (document.querySelector('.layer .job') || {}).textContent }; }, [sel]))); }
     await idle(page);
   }
   // "Spiel hinzufügen": a sheet with the path; the file has to exist on the (fake) PC in real mode
@@ -2752,7 +2753,7 @@ async function main() {
   const browser = await chromium.launch({ headless: !HEADED });
   let pass = 0; let fail = 0; let skip = 0;
   const failures = [];
-  const list = tests.filter(t => !ONLY || t.name.includes(ONLY)).sort((a, b) => Number(!!a.opts.last) - Number(!!b.opts.last));
+  const list = tests.filter(t => !ONLY || ONLY.split('|').some(o => t.name.includes(o))).sort((a, b) => Number(!!a.opts.last) - Number(!!b.opts.last));
   // The real backend ends itself ~4 s after its last window closed (core/Server.ps1 heartbeat rule). Tests that work on a SECOND backend
   // (Spiele 4 withPc4, BIOS-Automatik) leave the main one without a window for longer than that - it would vanish and every later test
   // would see "connection refused". The runner is the "Haltefenster" of the main backend: a sessionless heartbeat every second,
