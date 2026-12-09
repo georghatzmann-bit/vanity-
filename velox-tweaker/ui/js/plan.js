@@ -5,24 +5,30 @@
 // 'revert' / 'restore'). tests/ui/register-test.mjs fails when a page does.
 //
 //   plan = { v:1, source, label, ref?, items:[ { kind:'tweak', id, op:'on'|'off' } | { kind:'action', id } ], options }
-//   ctx.plan.make({ source, label, ref, on:[ids], off:[ids], actions:[ids], options })  -> plan
+//   ctx.plan.make({ source, label, ref, on:[ids], off:[ids], actions:[ids], extras:[{ kind, id, ... }], options })  -> plan
 //   ctx.plan.preview(plan)        -> what it does on this PC right now (job 'plan-preview', read-only)
 //   ctx.plan.run(plan, opts)      -> { ok, job, result }  (job 'plan-apply': restore point -> apply -> verify -> report)
 //   ctx.plan.undo({ runId } | { backupIds }, opts) -> { ok, restored, failed }  (job 'plan-undo', ONE job)
+//   ctx.plan.review(plan, opts)   the ONE preview (drawer) -> { plan, choices } | null          (ui/js/planview.js)
+//   ctx.plan.go(plan, opts)       preview -> confirm -> run -> the ONE report (with "Alles rückgängig" by runId)
+//   ctx.plan.report(run, opts)    the report card as an element
 
 /** The entry points that may build a plan (core/Plan.ps1 Get-VxPlanSources). */
+import { reviewPlan, goPlan, planReport } from './planview.js';
+
 export const PLAN_SOURCES = ['auto', 'package', 'setup', 'manual', 'ai', 'assistant', 'profile', 'apps', 'network', 'game', 'maintenance'];
 
 const uniq = (a) => Array.from(new Set((a || []).filter(Boolean).map(String)));
 
 /** Builds a plan object. on / off = tweak ids, actions = ids of one-shot actions (kind "action"). */
-export function makePlan({ source = 'manual', label = '', ref = '', on = [], off = [], actions = [], options = {} } = {}) {
+export function makePlan({ source = 'manual', label = '', ref = '', on = [], off = [], actions = [], extras = [], options = {} } = {}) {
   if (!PLAN_SOURCES.includes(source)) throw new Error('Unbekannte Plan-Quelle: ' + source);
   const items = [];
   for (const id of uniq(on)) items.push({ kind: 'tweak', id, op: 'on' });
   for (const id of uniq(off)) items.push({ kind: 'tweak', id, op: 'off' });
   for (const id of uniq(actions)) items.push({ kind: 'action', id });
-  return { v: 1, source, label: String(label || ''), ref: String(ref || ''), items, options: Object.assign({ allowRisky: false, restorePoint: 'policy', confirmOptIn: false }, options) };
+  for (const x of extras || []) if (x && x.kind && x.id) items.push(Object.assign({}, x));   // startup, netcfg, gameboost, gamecfg, maintask (core/PlanKinds.ps1)
+  return { v: 1, source, label: String(label || ''), ref: String(ref || ''), items, options: Object.assign({ allowRisky: false, restorePoint: 'policy', confirmOptIn: false, measure: false, autopilot: false }, options) };
 }
 
 /** A plan split by the catalog (kind "action" ids land in actions whatever list they came in). */
@@ -60,6 +66,9 @@ export function installPlan(ctx) {
   }
 
   ctx.plan = { make: makePlan, fromIds: (o) => planFromIds(ctx, o), preview, run, undo };
+  ctx.plan.review = (plan, o) => reviewPlan(ctx, plan, o);
+  ctx.plan.go = (plan, o) => goPlan(ctx, plan, o);
+  ctx.plan.report = (run, o) => planReport(ctx, run, o);
   return ctx.plan;
 }
 
@@ -67,5 +76,5 @@ export function installPlan(ctx) {
 export function runCounts(result) {
   const c = (result && result.counts) || {};
   const acts = (result && result.actions && result.actions.results) || [];
-  return { ok: c.ok || 0, failed: c.failed || 0, on: c.on || 0, off: c.off || 0, actions: acts.filter(x => x.ok !== false).length };
+  return { ok: c.ok || 0, extras: c.extras || 0, failed: c.failed || 0, on: c.on || 0, off: c.off || 0, actions: acts.filter(x => x.ok !== false).length };
 }

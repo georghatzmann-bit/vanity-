@@ -178,13 +178,26 @@ export function createWave2(env) {
   const TYPES = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
   function timeline(limit) {
     const w = W(); const ev = [];
+    // one event per Plan-Motor run (like core/Timeline.ps1): the run's journals are folded into the event of its main journal
+    const runOf = new Map(); for (const r of w.planRuns || []) for (const j of r.journalIds || r.backupIds || []) if (!runOf.has(j)) runOf.set(j, r);
+    const folded = new Map();
     for (const b of w.backups.slice(0, limit)) {
       const tids = [...new Set(b.entries.map(e => e.tweakId).filter(x => /^[a-z0-9]+(\.[a-z0-9-]+)+$/.test(String(x))))];
       const [tp, grp, src, ic] = classify(b.kind, b.label || '');
       let detail = '';
       if (['apply', 'revert'].includes(b.kind) && tids.length) { const n = tids.slice(0, 3).map(id => (w.byId.get(id) || { name: id }).name); detail = n.join(', ') + (tids.length > 3 ? ' und ' + (tids.length - 3) + ' weitere' : ''); }
       else if (b.entries.length) detail = b.entries.length === 1 ? '1 Wert geändert' : b.entries.length + ' Werte geändert';
-      ev.push({ id: 'bk:' + b.id, at: b.created, type: tp, group: grp, title: b.label || (b.kind === 'apply' ? 'Tweaks angewendet' : 'Änderung'), detail, source: src, count: b.entries.length, tweakCount: tids.length, tweakIds: tids.slice(0, 8), backupId: b.id, restorable: b.kind !== 'restore' && b.entries.some(e => e.op !== 'appx'), simulate: !!b.simulate, icon: ic });
+      const evt = { id: 'bk:' + b.id, at: b.created, type: tp, group: grp, title: b.label || (b.kind === 'apply' ? 'Tweaks angewendet' : 'Änderung'), detail, source: src, count: b.entries.length, tweakCount: tids.length, tweakIds: tids.slice(0, 8), backupId: b.id, restorable: b.kind !== 'restore' && b.entries.some(e => e.op !== 'appx'), simulate: !!b.simulate, icon: ic };
+      const run = runOf.get(b.id);
+      if (run) { if (!folded.has(run.runId)) folded.set(run.runId, { run, parts: [] }); folded.get(run.runId).parts.push({ b, evt }); continue; }
+      ev.push(evt);
+    }
+    for (const { run, parts } of folded.values()) {
+      const main = parts.filter(x => ['apply', 'revert'].includes(x.b.kind)).sort((a, c) => a.b.id.localeCompare(c.b.id))[0] || parts.sort((a, c) => a.b.id.localeCompare(c.b.id))[0];
+      const more = []; let count = 0;
+      for (const x of parts) { count += x.evt.count; if (x === main) continue; const n = x.b.kind === 'clean' ? 'Aufräum-Aktionen' : x.evt.source; if (!more.includes(n)) more.push(n); }
+      const e = Object.assign({}, main.evt, { id: 'run:' + run.runId, title: run.journalLabel || main.evt.title, detail: main.evt.detail ? (more.length ? main.evt.detail + ' · dazu ' + more.join(', ') : main.evt.detail) : (more.length ? 'dazu ' + more.join(', ') : ''), count, restorable: parts.some(x => x.evt.restorable), runId: run.runId, runSource: run.source, backupIds: (run.backupIds || []).slice(), journals: parts.length, undone: !!run.undone, autopilot: !!run.autopilot });
+      ev.push(e);
     }
     const base = w.restorePointBaseline;
     if (base && base.created && ['created', 'adopted'].includes(base.status)) ev.push({ id: 'rp:baseline', at: base.created, type: 'restorepoint', group: 'checks', title: 'Wiederherstellungspunkt als Ausgangspunkt', detail: base.description || '', source: 'Windows', count: 0, tweakCount: 0, tweakIds: [], backupId: null, restorable: false, simulate: true, icon: 'shieldCheck' });
@@ -305,17 +318,21 @@ export function createWave2(env) {
       if (!r.ok) return { ok: false, error: r.error, plan: null };
       return { ok: true, error: '', plan: plan(r.profile) };
     },
-    async 'profile-apply'(p, ctx) {
+    async 'profile-apply'(p, ctx, job) {
       const r = readProfile(p.text);
       if (!r.ok) throw new Error(r.error);
       const pl = plan(r.profile); const parts = p.parts || {};
-      const label = ('Profil: ' + pl.name).slice(0, 60);
-      let res = { results: [], backupId: null, needs: {} }; const backupIds = [];
-      if (parts.tweaks !== false && pl.tweaks.will.length) { res = await env.applyRevert({ ids: pl.tweaks.will.map(t => t.id), label, purpose: 'preset' }, ctx, 'apply'); backupIds.push(res.backupId); }
-      if (parts.tweaks !== false && pl.tweaks.revert.length) { const r2 = await env.applyRevert({ ids: pl.tweaks.revert.map(t => t.id), label: label + ' – Streamer-Modus' }, ctx, 'revert'); backupIds.push(r2.backupId); }
+      const label = String(pl.name).slice(0, 52);
+      // like core/Profile.ps1: the tweaks of the profile are ONE plan of the source "profile" (Plan-Motor: one journal, run record, verify)
+      let report = null; let res = { results: [], needs: {} }; let backupIds = [];
+      if (parts.tweaks !== false && (pl.tweaks.will.length || pl.tweaks.revert.length)) {
+        const items = pl.tweaks.will.map(t => ({ kind: 'tweak', id: t.id, op: 'on' })).concat(pl.tweaks.revert.map(t => ({ kind: 'tweak', id: t.id, op: 'off' })));
+        report = await env.planApply({ plan: { source: 'profile', label, ref: label, items } }, ctx, job);
+        res = { results: report.results.filter(x => x.op === 'on'), needs: report.needs }; backupIds = report.journalIds.slice();
+      }
       let theme = false;
       if (parts.theme !== false && pl.theme && pl.theme.changed) { W().settings.theme = pl.theme.theme; if (pl.theme.theme === 'custom') W().settings.themeColor = pl.theme.themeColor; theme = true; }
-      return { applied: res.results.filter(x => x.ok).length, failed: res.results.filter(x => !x.ok).map(x => ({ id: x.id, error: x.error })), results: res.results, theme, tuner: [], backupIds, backupId: backupIds[0] || null, needs: res.needs, name: pl.name };
+      return { applied: res.results.filter(x => x.ok).length, failed: res.results.filter(x => !x.ok).map(x => ({ id: x.id, error: x.error })), results: res.results, theme, tuner: [], backupIds, backupId: backupIds[0] || null, needs: res.needs, name: pl.name, runId: report ? report.runId : '', report };
     }
   };
 

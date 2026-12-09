@@ -146,11 +146,12 @@ export function mountStatus(ctx) {
       clear(scoreBtn).append(h('strong', { class: 'mono', text: String(S.score) }), h('small', { text: '/100' }), h('span', { text: 'PC-Score' }));
     } else scoreBtn.hidden = true;
     clear(last);
-    const ch = S.events && S.events.find(e => e.restorable && e.backupId);
+    const ch = S.events && S.events.find(e => e.restorable && e.backupId && !e.undone);
     if (ch) {
       const undo = button({ label: 'Rückgängig', icon: 'undo', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'home-undo', title: 'Nimmt „' + ch.title + '“ zurück' }, onClick: async () => {
         undo.disabled = true;
-        await ctx.undoBackups([ch.backupId]);
+        // a Plan-Motor run (one event) is taken back as a whole - the same single undo as "Alles rückgängig" on its report
+        await ctx.undoBackups(ch.runId && ch.backupIds && ch.backupIds.length ? ch.backupIds.slice().reverse() : [ch.backupId]);
         load();
       } });
       last.append(h('span', { class: 'hs-last-t' }, h('span', { text: 'Letzte Änderung: ' }), h('strong', { text: plainTitle(ch.title) }), h('span', { class: 'muted', text: ' · ' + whenWords(ch.at) })), undo);
@@ -178,7 +179,7 @@ export function mountDoors(ctx) {
     return b;
   };
   return h('section', { class: 'home-doors', 'data-testid': 'home-doors', 'aria-label': 'Weitere Wege' },
-    door('wish', 'brain', 'Sag, was du willst', 'Schreib in deinen Worten, was dich stört – die KI baut den Plan, du entscheidest.', 'advisor'),
+    door('wish', 'brain', 'Sag, was du willst', 'Schreib in deinen Worten, was dich stört – die KI baut den Plan, du entscheidest.', 'advisor', { focus: 'wish' }),
     door('ask', 'sparkles', 'Frag die KI', 'Stell eine Frage zu deinem PC. Die Antwort zeigt dir, was zu tun ist.', 'assistant'));
 }
 

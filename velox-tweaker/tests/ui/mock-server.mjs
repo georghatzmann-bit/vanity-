@@ -901,7 +901,7 @@ const maint = createMaint({ W: () => W });
 const hintsMock = createHints({ appRoot, hubs: REGISTER.hubs, now: () => iso(new Date()) });
 const net = createNet({ W: () => W, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), saveBackup: (kind, label, entries) => saveBackup(kind, label, entries) });
 Object.assign(JOBS, net.jobs);
-const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode) });
+const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), planApply: (p, ctx, job) => planApply(p, ctx, job) });
 Object.assign(JOBS, wave2.jobs);
 Object.assign(JOBS, maint.jobs);
 
@@ -912,6 +912,65 @@ function biosSample() {
 }
 
 // ---------------------------------------------------------------- VELOX 4 Plan-Motor (like core/Plan.ps1)
+// ---- VELOX 4 step B: the extra plan kinds (like core/PlanKinds.ps1)
+const EXTRA_KINDS = ['startup', 'netcfg', 'gameboost', 'gamecfg', 'maintask'];
+function planExtra(kind, it) {
+  const id = String(it.id || ''); const op = it.op === 'off' ? 'off' : 'on';
+  const R = (state, reason, row, item) => ({ state, reason: reason || '', row: row || null, item: item || null });
+  const row = (name, detail, risk, category, o) => Object.assign({ kind, id, op, name, detail, risk, needs: 'none', category, removes: false }, o || {});
+  if (kind === 'startup') {
+    if (!/^[A-Za-z0-9_|:. -]{1,200}$/.test(id)) return R('rejected', 'Ungültige Autostart-Kennung.');
+    const e = W.startup.find(i => i.id === id);
+    if (!e) return R('rejected', 'Diesen Autostart-Eintrag gibt es nicht (mehr).');
+    if (!!e.enabled === (op === 'on')) return R('done', '', null, { kind, id, op });
+    return R('will', '', row(e.name, 'Autostart – ' + e.location, 'safe', 'startup'), { kind, id, op });
+  }
+  if (kind === 'netcfg') {
+    const v = it.value || {}; const item = { kind, id };
+    if (id === 'autotuning') return R('will', '', row('TCP-Empfangspuffer auf „normal“', 'Netzwerk', 'safe', 'network'), item);
+    if (id === 'flushdns') return R('will', '', row('DNS-Zwischenspeicher leeren', 'Netzwerk', 'safe', 'network'), item);
+    if (id === 'dns') {
+      const servers = (Array.isArray(v.servers) ? v.servers : []).map(s => String(s).trim()).filter(Boolean);
+      if (servers.length > 4) return R('rejected', 'Höchstens vier DNS-Server.');
+      for (const s of servers) if (!/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]{3,45}$/.test(s)) return R('rejected', "'" + s.slice(0, 40) + "' ist keine gültige IP-Adresse.");
+      item.value = { servers, adapters: v.adapters || 'all' };
+      return R('will', '', row(servers.length ? 'DNS-Server: ' + servers.join(', ') : 'DNS wieder automatisch (vom Router)', 'Netzwerk', 'moderate', 'network'), item);
+    }
+    if (id === 'mtu') {
+      const mtu = Number(v.mtu);
+      if (!Number.isInteger(mtu) || mtu < 576 || mtu > 9000) return R('rejected', 'Die MTU muss zwischen 576 und 9000 liegen.');
+      if (!/^\{?[0-9a-fA-F-]{36}\}?$/.test(String(v.guid || ''))) return R('rejected', 'Ungültige Adapter-Kennung.');
+      item.value = { guid: v.guid, mtu };
+      return R('will', '', row('MTU auf ' + mtu, 'Netzwerk', 'moderate', 'network'), item);
+    }
+    if (id === 'qos') {
+      const dscp = Number(v.dscp);
+      if (!/^[A-Za-z0-9_. -]{1,64}\.exe$/.test(String(v.exe || ''))) return R('rejected', 'Ungültiger Programmname.');
+      if (!Number.isInteger(dscp) || dscp < 0 || dscp > 63) return R('rejected', 'DSCP muss zwischen 0 und 63 liegen.');
+      item.value = { exe: v.exe, dscp };
+      return R('will', '', row('Netzwerk-Priorität für ' + v.exe, 'DSCP ' + dscp, 'safe', 'network'), item);
+    }
+    if (id === 'qos-remove') {
+      if (!/^[A-Za-z0-9_. -]{1,80}$/.test(String(v.name || ''))) return R('rejected', 'Ungültiger Regelname.');
+      item.value = { name: v.name };
+      return R('will', '', row('Netzwerk-Regel „' + v.name + '“ entfernen', 'Netzwerk', 'safe', 'network', { op: 'off' }), item);
+    }
+    return R('rejected', 'Unbekannte Netzwerk-Einstellung.');
+  }
+  if (kind === 'maintask') {
+    const defs = { clean: 'Reinigung (schnell)', doctor: 'PC-Doktor-Untersuchung', score: 'PC-Score prüfen', update: 'VELOX-Update prüfen' };
+    if (!defs[id]) return R('rejected', 'Diese Wartungsaufgabe gibt es nicht.');
+    return R('will', '', row('Wartung: ' + defs[id], '', 'safe', 'maintenance'), { kind, id });
+  }
+  return R('rejected', 'Dieses Spiel kennt VELOX nicht – suche zuerst nach Spielen.');   // gameboost / gamecfg: the mock has no game library behind the plan
+}
+// a stand-in for the PC-Score signals: how much of the safe tweaks is active (the backend uses core/Score.ps1)
+function mockMeasure() {
+  const safe = W.tweaks.filter(t => (t.kind || 'toggle') === 'toggle' && t.risk === 'safe' && W.state.statuses[t.id] !== 'na');
+  const applied = safe.filter(t => W.state.statuses[t.id] === 'applied').length;
+  return { score: safe.length ? Math.round(100 * applied / safe.length) : null, measured: 2, confidence: 'low', applied, total: safe.length };
+}
+
 const PLAN_SOURCES = {
   auto: { name: 'PC optimieren (automatisch passend)', format: 'Preset: {0}', purpose: 'preset', risky: false }, package: { name: 'Paket', format: 'Preset: {0}', purpose: 'preset', risky: false },
   setup: { name: 'Einrichtungs-Assistent', format: 'Einrichtung: {0}', purpose: 'preset', risky: false }, manual: { name: 'Einzel-Anpassungen', format: '{0}', purpose: 'toggles', risky: true },
@@ -928,8 +987,20 @@ function planPreview(raw) {
   const o = raw.options || {};
   const allowRisky = o.allowRisky === true; const rp = o.restorePoint === 'skip' ? 'skip' : 'policy';
   const will = []; const done = []; const na = []; const rejected = []; const actions = []; const items = []; const seen = new Map();
+  const extras = []; const conflicts = []; const autopilot = o.autopilot === true; const measure = o.measure === true || autopilot;
+  const cpuName = String(((W.state.profile || {}).cpu || {}).name || '');
+  const dualX3d = source !== 'manual' && /\b(7900|7950|9900|9950)X3D\b/i.test(cpuName);
+  const x3dHostile = (t) => (t.actions || []).some(a => a.type === 'powerplan' || (a.type === 'powersetting' && ['0cc5b647-c1df-4637-891a-dec35c318583', 'ea062031-0e34-4ff1-9b6d-eb1059334028'].includes(String(a.setting || '').toLowerCase()))) || /X3D/.test(String(t.warning || '') + ' ' + String(t.info || ''));
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
     const id = String((it && it.id) || ''); const kind = (it && it.kind) || 'tweak';
+    if (EXTRA_KINDS.includes(kind)) {   // like core/PlanKinds.ps1
+      const xk = kind + ':' + id;
+      if (seen.has(xk)) { if (seen.get(xk).op !== String(it.op || '')) rejected.push({ kind, id, reason: 'Steht im Plan gleichzeitig auf An und Aus.' }); continue; }
+      seen.set(xk, { op: String(it.op || '') });
+      const x = planExtra(kind, it);
+      if (x.state === 'will') { extras.push(x.row); items.push(x.item); } else if (x.state === 'done') done.push({ kind, id, op: it.op || 'on' }); else if (x.state === 'na') na.push({ kind, id, reason: x.reason }); else rejected.push({ kind, id, reason: x.reason });
+      continue;
+    }
     if (!/^[a-z0-9]+(\.[a-z0-9-]+)+$/.test(id)) { rejected.push({ id, reason: 'Ungültige Kennung.' }); continue; }
     const t = W.byId.get(id);
     if (!t) { rejected.push({ id, reason: 'Unbekannt - steht nicht im Katalog.' }); continue; }
@@ -941,10 +1012,11 @@ function planPreview(raw) {
       actions.push({ kind: 'action', id, name: t.name, category: t.category, warning: t.warning || null }); items.push({ kind: 'action', id });
       continue;
     }
-    if (kind !== 'tweak') { rejected.push({ id, reason: "Die Art '" + kind + "' führt der Plan-Motor noch nicht aus." }); continue; }
+    if (kind !== 'tweak') { rejected.push({ id, reason: "Die Art '" + kind + "' kennt der Plan-Motor nicht." }); continue; }
     const op = it.op === 'off' ? 'off' : 'on';
     if (seen.has(id)) { if (seen.get(id) !== op) rejected.push({ id, reason: 'Steht im Plan gleichzeitig auf An und Aus.' }); continue; }
     seen.set(id, op);
+    if (op === 'on' && dualX3d && x3dHostile(t)) { const why = 'Würde bei deinem Ryzen X3D mit zwei Chiplets Leistung kosten - VELOX lässt es weg.'; na.push({ id, reason: why }); conflicts.push({ rule: 'x3d', id, name: t.name, reason: why }); continue; }
     if (t.kind === 'remove' && op === 'off') { rejected.push({ id, reason: 'Entfernte Apps kommen nur über den Microsoft Store zurück.' }); continue; }
     if (op === 'on' && t.risk === 'risky') {
       if (!src.risky) { rejected.push({ id, reason: 'Riskant - nie Teil von „' + src.name + '“.' }); continue; }
@@ -953,25 +1025,45 @@ function planPreview(raw) {
     const st = W.state.statuses[id];
     if (!t.applicable || st === 'na') { na.push({ id, reason: t.naReason || 'Auf diesem PC nicht vorhanden.' }); continue; }
     if ((op === 'on' && st === 'applied') || (op === 'off' && st === 'default')) { done.push({ id, op }); continue; }
-    will.push({ kind: 'tweak', id, op, name: t.name, risk: t.risk, needs: t.needs || 'none', category: t.category, removes: t.kind === 'remove' });
+    will.push({ kind: 'tweak', id, op, name: t.name, risk: t.risk, needs: t.needs || 'none', category: t.category, removes: t.kind === 'remove', exclusive: t.exclusive || '' });
     items.push({ kind: 'tweak', id, op });
+  }
+  // exclusive groups: one winner per group (the active one first, else the first in the plan) - like ConvertTo-VxPlanPreview
+  const claim = new Map();
+  for (const d of done) { const dt = d.kind ? null : W.byId.get(d.id); if (dt && d.op === 'on' && dt.exclusive && !claim.has(dt.exclusive)) claim.set(dt.exclusive, d.id); }
+  for (const w of will.slice()) {
+    if (w.op !== 'on' || !w.exclusive) continue;
+    if (!claim.has(w.exclusive)) { claim.set(w.exclusive, w.id); continue; }
+    const keep = W.byId.get(claim.get(w.exclusive)); const why = 'Schließt sich mit „' + (keep ? keep.name : claim.get(w.exclusive)) + '“ aus - beides geht nicht zugleich.';
+    conflicts.push({ rule: 'exclusive', group: w.exclusive, id: w.id, name: w.name, keptId: claim.get(w.exclusive), keptName: keep ? keep.name : '', reason: why });
+    rejected.push({ id: w.id, reason: why }); will.splice(will.indexOf(w), 1); const ii = items.findIndex(i => i.kind === 'tweak' && i.id === w.id); if (ii >= 0) items.splice(ii, 1);
+  }
+  if (claim.has('dns-server')) for (const x of extras.slice()) if (x.kind === 'netcfg' && x.id === 'dns') {
+    const why = 'Ein DNS-Anbieter des Plans setzt die DNS-Server schon - die eigene DNS-Einstellung wird nicht zusätzlich gesetzt.';
+    conflicts.push({ rule: 'exclusive', group: 'dns-server', id: 'dns', name: x.name, keptId: claim.get('dns-server'), reason: why }); rejected.push({ kind: 'netcfg', id: 'dns', reason: why });
+    extras.splice(extras.indexOf(x), 1); items.splice(items.findIndex(i => i.kind === 'netcfg' && i.id === 'dns'), 1);
+  }
+  for (const w of will) {
+    if (w.op !== 'on' || !w.exclusive) continue;
+    const rep = W.tweaks.filter(t2 => t2.exclusive === w.exclusive && t2.id !== w.id && W.state.statuses[t2.id] === 'applied').map(t2 => t2.name);
+    if (rep.length) conflicts.push({ rule: 'replaces', group: w.exclusive, id: w.id, name: w.name, replaces: rep, reason: 'Ersetzt: ' + rep.join(', ') });
   }
   const on = will.filter(w => w.op === 'on').length; const off = will.length - on;
   const ord = { safe: 0, moderate: 1, risky: 2 };
   let maxRisk = 'safe'; const needs = { explorer: false, reboot: false, logoff: false };
-  for (const w of will) { if (w.op === 'on' && ord[w.risk] > ord[maxRisk]) maxRisk = w.risk; if (needs[w.needs] !== undefined) needs[w.needs] = true; }
+  for (const w of will.concat(extras)) { if (w.op === 'on' && ord[w.risk] > ord[maxRisk]) maxRisk = w.risk; if (needs[w.needs] !== undefined) needs[w.needs] = true; }
   let label = String(raw.label || '').trim().slice(0, 120);
   if (!label) label = on && off ? 'Tweaks: ' + on + ' aktiviert, ' + off + ' zurückgesetzt' : off ? 'Tweaks: ' + off + ' zurückgesetzt' : on ? 'Tweaks: ' + on + ' aktiviert' : src.name;
   let purpose = rp === 'skip' ? 'toggles' : src.purpose;
-  if (!on && off) purpose = 'revert';
+  if (!on && off && !extras.length) purpose = 'revert';
   const mode = rpMode(); const b = W.restorePointBaseline;
   const settled = b && ['created', 'adopted', 'skipped'].includes(b.status);
   const forecast = { mode, willCreate: mode !== 'off' && (!settled ? !W.rpTried : (mode === 'presets' && ['preset', 'plan', 'detweak'].includes(purpose) && will.length >= 10 && !(W.restorePointLast && Date.now() - Date.parse(W.restorePointLast) < 86400000))), why: '' };
   return {
-    plan: { v: 1, source, label, ref: String(raw.ref || '').slice(0, 120), items, options: { allowRisky, restorePoint: rp, confirmOptIn: o.confirmOptIn === true } },
-    journalLabel: src.format.replace('{0}', label), purpose, will, done, na, rejected, actions,
-    counts: { will: will.length, on, off, actions: actions.length, done: done.length, na: na.length, rejected: rejected.length },
-    maxRisk, needs, undoable: will.some(w => !w.removes), restorePoint: forecast
+    plan: { v: 1, source, label, ref: String(raw.ref || '').slice(0, 120), items, options: { allowRisky, restorePoint: rp, confirmOptIn: o.confirmOptIn === true, measure, autopilot } },
+    journalLabel: src.format.replace('{0}', label), purpose, will, extras, done, na, rejected, actions, conflicts,
+    counts: { will: will.length, on, off, actions: actions.length, extras: extras.length, done: done.length, na: na.length, rejected: rejected.length, conflicts: conflicts.filter(c => c.rule !== 'replaces').length },
+    maxRisk, needs, undoable: will.some(w => !w.removes) || extras.some(x => !['maintask'].includes(x.kind) && !(x.kind === 'netcfg' && x.id === 'flushdns')), measure, autopilot, restorePoint: forecast
   };
 }
 async function planApply(p, ctx, job) {
@@ -980,6 +1072,7 @@ async function planApply(p, ctx, job) {
   const runId = stamp(new Date()) + '-' + crypto.randomBytes(2).toString('hex');
   for (const x of pv.rejected) ctx.log('warn', 'Nicht im Plan: ' + x.id + ' - ' + x.reason);
   const steps = pv.will.filter(w => w.op === 'on').concat(pv.will.filter(w => w.op === 'off'));
+  const measureBefore = pv.measure ? mockMeasure() : null;
   const results = []; const entries = []; const backupIds = [];
   let rpMade = false;
   if (steps.length) {
@@ -999,22 +1092,44 @@ async function planApply(p, ctx, job) {
       ctx.log('ok', (mode === 'apply' ? 'Angewendet: ' : 'Zurückgesetzt: ') + t.name);
       results.push({ id: t.id, op: w.op, ok: true, status, error: null });
     }
-    if (entries.length) backupIds.push(saveBackup(steps.some(w => w.op === 'on') ? 'apply' : 'revert', pv.journalLabel, entries));
+    if (entries.length) { const bid = saveBackup(steps.some(w => w.op === 'on') ? 'apply' : 'revert', pv.journalLabel, entries); backupIds.push(bid); }
     dropForeign(results.filter(r => r.ok).map(r => 'tweak:' + r.id));
   }
-  let act = null;
-  if (pv.actions.length) act = await JOBS['run-action']({ ids: pv.actions.map(a => a.id), confirmOptIn: pv.plan.options.confirmOptIn }, ctx, job);
+  let act = null; const journalIds = backupIds.slice();
+  const newJournals = (before) => W.backups.map(b => b.id).filter(id => !before.has(id)).sort();
+  if (pv.actions.length) { const before = new Set(W.backups.map(b => b.id)); act = await JOBS['run-action']({ ids: pv.actions.map(a => a.id), confirmOptIn: pv.plan.options.confirmOptIn }, ctx, job); journalIds.push(...newJournals(before)); }
+  // the extra kinds: each executor keeps its own journal (like core/PlanKinds.ps1 Invoke-VxPlanExtras)
+  const exResults = [];
+  for (const kind of EXTRA_KINDS) {
+    const its = pv.plan.items.filter(i => i.kind === kind);
+    if (!its.length) continue;
+    const before = new Set(W.backups.map(b => b.id));
+    for (const it of its) {
+      try {
+        if (kind === 'startup') await JOBS['startup-set']({ id: it.id, enabled: it.op === 'on' }, ctx, job);
+        else if (kind === 'netcfg') await JOBS['net-apply']({ label: pv.journalLabel, tweaks: [], revertTweaks: [], autotuning: it.id === 'autotuning', flushDns: it.id === 'flushdns', dns: it.id === 'dns' ? it.value : undefined, mtu: it.id === 'mtu' ? it.value : undefined, qos: it.id === 'qos' ? it.value : undefined, qosRemove: it.id === 'qos-remove' ? it.value.name : undefined }, ctx, job);
+        else if (kind === 'maintask') await JOBS['maintenance-run']({ items: [it.id] }, ctx, job);
+        exResults.push({ kind, id: it.id, op: it.op || '', ok: true, error: '', summary: '' });
+      } catch (e) { if (e && e.cancelled) throw e; exResults.push({ kind, id: it.id, op: it.op || '', ok: false, error: e.message, summary: '' }); }
+    }
+    journalIds.push(...newJournals(before));
+  }
   ctx.step('Prüfe das Ergebnis ...', 0.96); await ctx.tick(0.3);
+  let measure = null;
+  if (pv.measure) { const after = mockMeasure(); measure = { kind: 'score', before: measureBefore, after, delta: measureBefore.score !== null && after.score !== null ? after.score - measureBefore.score : null, note: 'Der PC-Score zählt, wie vollständig dein Setup ist. Er misst keine FPS - dafür gibt es unter „Spiele › Messen“ die Messung im Spiel.' }; }
   const ok = results.filter(r => r.ok).length;
   const actOk = act ? act.results.filter(r => r.ok !== false).length : 0;
-  const counts = { ok, failed: results.length - ok, on: results.filter(r => r.ok && r.op === 'on').length, off: results.filter(r => r.ok && r.op === 'off').length, actions: actOk, done: pv.counts.done, na: pv.counts.na, rejected: pv.counts.rejected };
-  const undoable = backupIds.length > 0 && pv.undoable;
-  if (backupIds.length || actOk) W.planRuns.unshift({ runId, at: iso(new Date()), source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, ref: pv.plan.ref, counts, backupIds: backupIds.slice(), undoable, undone: false });
+  const exOk = exResults.filter(r => r.ok).length;
+  const restorableJ = journalIds.filter(id => { const b = W.backups.find(x => x.id === id); return backupIds.includes(id) || (b && b.entries.some(e => e.op !== 'appx' && e.op !== 'cmd')); });
+  const counts = { ok, failed: results.length - ok + (exResults.length - exOk), on: results.filter(r => r.ok && r.op === 'on').length, off: results.filter(r => r.ok && r.op === 'off').length, actions: actOk, extras: exOk, done: pv.counts.done, na: pv.counts.na, rejected: pv.counts.rejected, conflicts: pv.counts.conflicts };
+  const undoable = restorableJ.length > 0 && pv.undoable;
+  backupIds.splice(0, backupIds.length, ...Array.from(new Set(restorableJ)).sort());
+  if (journalIds.length || actOk || exOk) W.planRuns.unshift({ runId, at: iso(new Date()), source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, ref: pv.plan.ref, counts, backupIds: backupIds.slice(), journalIds: Array.from(new Set(journalIds)).sort(), undoable, undone: false, autopilot: pv.autopilot, measure });
   const needs = { explorer: false, reboot: false, logoff: false };
   for (const r of results) { const t = W.byId.get(r.id); if (r.ok && t && needs[t.needs] !== undefined) needs[t.needs] = true; }
-  return { runId, source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, plan: pv.plan, results, actions: act, counts,
-    verify: { checked: ok, ok, mismatches: [] }, skipped: { done: pv.done, na: pv.na, rejected: pv.rejected },
-    backupId: backupIds[0] || null, backupIds, undoable, needs, restorePoint: { created: rpMade, forecast: pv.restorePoint }, timing: null };
+  return { runId, source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, plan: pv.plan, results, actions: act, extras: { results: exResults }, counts,
+    verify: { checked: ok, ok, mismatches: [] }, skipped: { done: pv.done, na: pv.na, rejected: pv.rejected }, conflicts: pv.conflicts,
+    backupId: journalIds[0] || null, backupIds, journalIds: Array.from(new Set(journalIds)).sort(), undoable, needs, autopilot: pv.autopilot, measure, restorePoint: { created: rpMade, forecast: pv.restorePoint }, timing: null, durationMs: 800 };
 }
 
 async function applyRevert(p, ctx, mode) {
@@ -1314,7 +1429,7 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetGames(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetGames(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); hintsMock.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (m('GET', /^\/api\/plan\/runs$/)) return send(res, 200, { runs: W.planRuns });
   if (m('GET', /^\/api\/plan\/sources$/)) return send(res, 200, { sources: Object.entries(PLAN_SOURCES).map(([id, x]) => ({ id, name: x.name, purpose: x.purpose, risky: x.risky })), kinds: ['tweak', 'action'], reserved: ['netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask'] });

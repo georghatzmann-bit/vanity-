@@ -297,30 +297,34 @@ catalog homes.
 | Spiele-Boost (`game-boost`), KI-Tuner (`tuner-apply/-revert`), Autostart (`startup-set`), Detweak (`detweak`) | own jobs | **own executors still** (each journalled, each undone through `plan-undo`) |
 | Geplante Wartung (`maintenance-run`) | own job | **own executor still** |
 
-### What step B must finish (precisely)
+### What step B did (VELOX 4 step B)
 
-1. **The package chooser** on Optimieren (and as the Start hero): bases + modules + "Automatisch passend" as ONE
-   editor that builds a plan; make `presets` a simple tab (register: `advanced: false`, first in the area) and
-   retire the separate "PC optimieren" composer in `ui/js/optimize.js` (`recommend()` becomes the `auto` package).
-2. **One preview UI**: today three previews exist (the dialog of `optimize.js`, the drawer of `presets.js
-   openPreview`, the plan list of `advisor.js`). Build ONE component on `ctx.plan.preview()` (will / done / n.a. /
-   rejected, risk, restart, restore point forecast) and use it for every source; delete the three.
-3. **One report UI**: a result card from the run report (counts, `verify.mismatches`, `skipped`, "Alles
-   rückgängig" by `runId`) for every source; today the pages still compose their own toasts.
-4. **"Wunsch in Worten"**: the text field of KI-Vorschlag becomes the wish entry (Start door → here); its result is
-   a plan of source `ai` shown in the ONE preview. No second KI planner.
-5. **`profile-apply` → plan** of source `profile` (tweaks through `plan-apply`; theme and game values as reserved
-   kinds or as the profile page's own follow-up), then delete the tweak loop in `core/Profile.ps1`.
-6. **Reserved kinds into the engine**, one executor at a time, each keeping its journal op: `netcfg` (step D takes
-   `net-apply`), `gameboost` + `gamecfg` (step C), `startup`, `maintask`. A kind is "in" when `plan-apply` runs
-   it, `plan-preview` describes it and its old job is a primitive.
-7. **Autopilot run** (scan → plan → restore point → apply → measure → report) as a plan of source `auto` with a
-   measurement step; scheduled re-check through `maintenance` (source `maintenance`).
-8. **Conflict rules in the preview** (exclusive groups such as the DNS providers; X3D rule) — today the sources
-   filter them (`composePreset`, `Select-VxClaudePlan`); move the rule into `ConvertTo-VxPlanPreview` so no source
-   can forget it.
-9. **Run records in the Verlauf**: show one event per run (`runId`) with its action journal folded in, and undo by
-   `runId`; today the Verlauf lists journals and a run with actions is two events.
+1. **Pakete** is the simple first tab of Optimieren (`ui/js/pages/presets.js`): "Automatisch passend" (= the Start button's package, source
+   `auto`), four bases and the modules, each card with its risk and "Neustart"; the old composer in `ui/js/optimize.js` is gone, `recommend()`
+   is `autoPackage()` of the Pakete page, the word "Dein Preset" is gone.
+2. **ONE preview** (`ui/js/planview.js`, `ctx.plan.review`): will / extras / clean-up / conflicts / already so / n.a. / rejected, risk, restart, restore
+   point, a tick per change; it replaced the dialog of `optimize.js`, the drawer of `presets.js` and the plan list of `advisor.js`.
+3. **ONE report** (`ctx.plan.report`, `ctx.plan.go` = preview -> run -> report): counts, failures, what Windows read back differently, the measuring
+   step, "Alles rückgängig" by `runId`. Used by Pakete, Start, KI-Vorschlag and the profile import.
+4. **Sag, was du willst**: the field of KI-Vorschlag is the first thing on the page; its plan is a plan of the source `ai` (`label` carries the wish);
+   only catalog tweaks get through (`Select-VxClaudePlan`, and the Plan-Motor checks every id again).
+5. **`profile-apply` is a plan** of the source `profile` (one journal for on + off); theme and game values hang on the same run (`Add-VxPlanRunJournals`).
+6. **The reserved kinds are in** (`core/PlanKinds.ps1`): `startup`, `netcfg`, `gameboost`, `gamecfg`, `maintask` - thin fronts for the existing executors
+   (startup-set, net-apply, game-boost, game-profile-apply, maintenance-run); each keeps its journal, the run record collects them.
+7. **Autopilot**: option `autopilot` (implies `measure`): the Start button's plan reads the PC-Score before and after (`measure` in the report, with the honest
+   note that it measures configuration, not FPS). The scan before the plan stays the caller's job (it is skipped when younger than 30 minutes).
+8. **Conflict rules in the preview** (`ConvertTo-VxPlanPreview`): `exclusive` groups (one winner: the active one, else the first), the X3D rule (every source
+   but the single switch), `replaces` as information; `conflicts` in the preview and the report.
+9. **One Verlauf event per run** (`core/Timeline.ps1`): id `run:<runId>`, the run's journals (`journalIds`, incl. the clean-up journal) folded into it,
+   `undone`, `backupIds` for the one undo.
+
+Extra item shapes (`core/PlanKinds.ps1`): `{kind:'startup', id:'<Ort>|<Name>', op}`, `{kind:'netcfg', id:'autotuning'|'flushdns'|'dns'|'mtu'|'qos'|'qos-remove', value?}`,
+`{kind:'gameboost', id:'<Spiel-ID>', op, priority?, gpu?, fso?}`, `{kind:'gamecfg', id:'<Spiel-ID>', level:'auto'|'custom'|'off', effects?}`, `{kind:'maintask', id}`.
+Preview: `extras:[{kind,id,op,name,detail,risk,needs,category}]`, `conflicts:[{rule:'exclusive'|'x3d'|'replaces',...}]`, `counts.extras`, `counts.conflicts`.
+Report: `extras:{results}`, `journalIds`, `measure`, `conflicts`, `durationMs`.
+
+Open: the scheduled re-check (a maintenance item that builds an `auto` plan), UI callers for the extra kinds besides the API (Netzwerk, Spiele and Autostart
+still start their own jobs - moving them onto `ctx.plan.go` is a UI step of their pages), and the Verlauf wording "Presets" in the group chip.
 
 ---
 

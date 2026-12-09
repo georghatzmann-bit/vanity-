@@ -80,7 +80,7 @@ export default {
       const d = parseDate(e.at) || new Date();
       const details = h('div', { class: 'tl-details', hidden: true });
       const expand = e.backupId ? h('button', { class: 'tl-more', type: 'button', 'aria-expanded': 'false', 'data-tip': 'Was genau geändert wurde' }, icon('chevronDown', 14), h('span', { text: 'Details' })) : null;
-      const undo = e.backupId && e.restorable ? button({ label: 'Rückgängig', icon: 'undo', size: 'sm', variant: 'secondary', attrs: { 'data-testid': 'tl-undo', 'data-backup': e.backupId, title: 'Setzt genau die Werte dieser Änderung auf den Stand davor zurück' }, onClick: () => undoEvent(e) }) : null;
+      const undo = e.backupId && e.restorable && !e.undone ? button({ label: 'Rückgängig', icon: 'undo', size: 'sm', variant: 'secondary', attrs: { 'data-testid': 'tl-undo', 'data-backup': e.backupId, title: 'Setzt genau die Werte dieser Änderung auf den Stand davor zurück' }, onClick: () => undoEvent(e) }) : null;
       const names3 = e.type === 'tweak-on' || e.type === 'tweak-off' || e.type === 'plan' || e.type === 'preset' || e.type === 'profile' ? e.detail : '';
       const minor = e.group === 'checks';
       const row = h('article', { class: ['tl-event', 'tl-' + e.type, e.simulate && 'is-sim', minor && 'is-minor'], 'data-event': e.id, 'data-type': e.type, 'data-group': e.group },
@@ -95,7 +95,8 @@ export default {
             h('div', { class: 'tl-chipsline' },
               e.tweakCount ? h('span', { class: 'tl-fact', text: plural(e.tweakCount, 'Tweak', 'Tweaks') }) : null,
               e.count ? h('span', { class: 'tl-fact', text: plural(e.count, 'Wert', 'Werte') }) : null,
-              e.backupId && !e.restorable ? h('span', { class: 'tl-fact is-lock' }, icon('lock', 12), h('span', { text: 'nicht umkehrbar' })) : null,
+              e.undone ? h('span', { class: 'tl-fact is-lock', 'data-testid': 'tl-undone' }, icon('undo', 12), h('span', { text: 'zurückgenommen' })) : e.backupId && !e.restorable ? h('span', { class: 'tl-fact is-lock' }, icon('lock', 12), h('span', { text: 'nicht umkehrbar' })) : null,
+              e.journals > 1 ? h('span', { class: 'tl-fact', 'data-testid': 'tl-run-parts', title: 'Alle Schritte dieses Laufs sind hier zusammengefasst und werden mit EINEM Klick zurückgenommen', text: e.journals + ' Schritte' }) : null,
               h('span', { class: 'tl-fact is-rel', text: fmtRelative(e.at) }))),
           h('div', { class: 'tl-actions' }, undo, expand)),
         details);
@@ -108,9 +109,10 @@ export default {
           details.dataset.loaded = '1';
           details.appendChild(skeleton(3));
           try {
-            const full = await api.backup(e.backupId);
+            // one event per Plan-Motor run: the entries of all its journals, in the order they were written
+            const parts = await Promise.all((e.runId && e.backupIds && e.backupIds.length ? e.backupIds : [e.backupId]).map(id => api.backup(id).catch(() => ({ entries: [] }))));
             clear(details);
-            const entries = full.entries || [];
+            const entries = parts.flatMap(f => f.entries || []);
             if (!entries.length) { details.appendChild(h('p', { class: 'fine', text: 'Diese Sicherung enthält keine Einzelwerte.' })); return; }
             const ul = h('ul', { class: 'tl-entries' });
             for (const x of entries.slice(0, 200)) {
@@ -159,7 +161,8 @@ export default {
         text: plural(e.count || 0, 'Wert wird', 'Werte werden') + ' auf den Stand vor dieser Änderung zurückgesetzt. Auch das wird wieder gesichert und steht danach hier im Verlauf.', confirmLabel: 'Zurücknehmen'
       });
       if (!ok) return;
-      await ctx.undoBackups([e.backupId]);
+      // a Plan-Motor run is taken back as a whole (newest journal first) - the same single undo as "Alles rückgängig" on its report
+      await ctx.undoBackups(e.runId && e.backupIds && e.backupIds.length ? e.backupIds.slice().reverse() : [e.backupId]);
       load(false);
     }
 

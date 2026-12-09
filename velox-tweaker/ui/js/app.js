@@ -1038,11 +1038,12 @@ function jobSummary(type, r) {
     const ok = res.filter(x => x.ok).length; const fail = res.length - ok;
     const W = ctx.words();
     const acts = ((r.actions && r.actions.results) || []).filter(x => x.ok !== false).length;
-    if (!res.length && !acts) return 'Es gab nichts zu ändern – alles ist schon so eingestellt.';
+    const exs = ((r.extras && r.extras.results) || []).filter(x => x.ok).length;   // Autostart, Netzwerk, Spiele, Wartung (core/PlanKinds.ps1)
+    if (!res.length && !acts && !exs) return 'Es gab nichts zu ändern – alles ist schon so eingestellt.';
     const removed = res.length && ctx.onlyRemovals(res.map(x => x.id));
     const off = res.length && res.every(x => x.op === 'off');
     const what = removed ? plural(ok, 'App', 'Apps') + inDuration(r) + ' entfernt' : res.length ? plural(ok, W.tweak, W.tweaks) + inDuration(r) + (off ? ' ' + W.reverted : ' angewendet') : '';
-    return [what, acts ? plural(acts, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' erledigt' : ''].filter(Boolean).join(' · ') + (fail ? ' · ' + fail + ' fehlgeschlagen' : '') + needsSuffix(r.needs);
+    return [what, acts ? plural(acts, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' erledigt' : '', exs ? plural(exs, 'weitere Einstellung', 'weitere Einstellungen') + ' gesetzt' : ''].filter(Boolean).join(' · ') + (fail ? ' · ' + fail + ' fehlgeschlagen' : '') + needsSuffix(r.needs);
   }
   if (type === 'apply' || type === 'revert') {
     const ok = res.filter(x => x.ok).length; const fail = res.length - ok;
@@ -1108,8 +1109,9 @@ function resultToast(type, r, opts = {}) {
       const ok = res.filter(x => x.ok).length; const fail = res.length - ok;
       const firstErr = res.find(x => !x.ok);
       const acts = ((r.actions && r.actions.results) || []).filter(x => x.ok !== false).length;
+      const exs = ((r.extras && r.extras.results) || []).filter(x => x.ok).length;
       const skipped = ((r.skipped && r.skipped.rejected) || []).concat((r.skipped && r.skipped.na) || []);
-      if (!res.length && !acts) {
+      if (!res.length && !acts && !exs) {
         toast(skipped.length ? { type: 'warn', title: 'Nichts geändert', text: tweakName(skipped[0].id) + ': ' + (skipped[0].reason || 'passt nicht zu deinem PC') } : { type: 'info', title: 'Schon alles eingestellt', text: 'Es gab nichts zu ändern.' });
         break;
       }
@@ -1120,7 +1122,7 @@ function resultToast(type, r, opts = {}) {
       const noun = removed ? ['App', 'Apps', 'entfernt'] : allOff ? [W.tweak, W.tweaks, W.reverted] : [W.tweak, W.tweaks, 'angewendet'];
       toast({
         type: fail ? 'warn' : 'ok',
-        title: fail ? ok + ' erledigt, ' + fail + ' fehlgeschlagen' : (opts.doneTitle || (res.length ? plural(ok, noun[0], noun[1]) + inDuration(r) + ' ' + noun[2] : plural(acts, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' erledigt')),
+        title: fail ? ok + ' erledigt, ' + fail + ' fehlgeschlagen' : (opts.doneTitle || (res.length ? plural(ok, noun[0], noun[1]) + inDuration(r) + ' ' + noun[2] : exs && !acts ? plural(exs, 'Einstellung', 'Einstellungen') + ' gesetzt' : plural(acts, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' erledigt')),
         text: fail && firstErr ? tweakName(firstErr.id) + ': ' + (firstErr.error || 'Fehler') : removed ? 'Nicht rückgängig zu machen. Neu installieren geht über den Microsoft Store.' + needsSuffix(r.needs).replace(' · ', ' ') : successLine(r.needs, anyRemoved),
         action: r.undoable && !removed ? { label: 'Rückgängig', onClick: () => undoBackups(r.backupIds || []) } : null
       });

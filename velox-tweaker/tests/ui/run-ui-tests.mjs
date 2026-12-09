@@ -21,11 +21,12 @@ import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
 import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigation, Wartung
 import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
-import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerGames } from './games-tests.mjs';   // ---- VELOX 4 step C: Spiele (Varianten, Profil, KI-Optimierung, Bearbeiten)
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
+import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Pakete, ONE preview, ONE report, wish in words, conflicts, extra plan kinds
+import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -802,17 +803,19 @@ test('presets: preview drawer lists real changes, apply, detweak routing', async
     if (await page.$eval('[data-testid="pk-review"]', b => b.disabled)) continue; // already everything active on this PC
     await page.click('[data-testid="pk-review"]');
     await page.waitForSelector('.drawer');
-    const btn = await page.$('[data-testid="preset-apply"]');
+    const btn = await page.$('[data-testid="pvw-confirm"]');
     if (await btn.isDisabled()) { await page.keyboard.press('Escape'); await page.waitForSelector('.drawer', { state: 'detached' }); continue; }
-    const items = await page.$$('.drawer [data-testid="pv-will"] .pv-item, .drawer [data-testid="pv-rev"] .pv-item, .drawer [data-testid="pv-actions"] .pv-item');
-    assert(items.length > 0, 'preview lists changes');
+    const pvN = Number((await page.textContent('[data-testid="pvw-count"]')).replace(/\D/g, ''));
+    assert(pvN > 0, 'preview lists changes');
     await shot(page, 'state-preset-preview');
     const pid = await page.$eval('.pk-base >> nth=' + i, c => c.dataset.preset);
     // the card promises exactly what the drawer will change
     const cardN = await page.$eval('.pk-base >> nth=' + i, c => (c.querySelector('.pk-count strong') || {}).textContent);
-    assert(cardN === String(items.length), 'card count ' + cardN + ' = drawer changes ' + items.length);
-    await clickLikeAMouse(page, '[data-testid="preset-apply"]');
-    await waitJobDone(page);
+    assert(cardN === String(pvN), 'card count ' + cardN + ' = drawer changes ' + pvN);
+    await clickLikeAMouse(page, '[data-testid="pvw-confirm"]');
+    await page.waitForSelector('[data-testid="plan-report"]', { timeout: 180000 });   // the ONE report of the Plan-Motor
+    await page.click('[data-testid="rp-close"]');
+    await idle(page);
     applied = pid;
   }
   assert(applied, 'applied one preset');
@@ -828,9 +831,9 @@ test('presets: preview drawer lists real changes, apply, detweak routing', async
   applied = routed;
   await page.click('[data-testid="pk-review"]');
   await page.waitForSelector('.drawer');
-  await page.click('.drawer .cb');
-  assert(/Detweak/.test(await page.textContent('[data-testid="preset-apply"]')), 'button switches to Detweak');
-  await clickLikeAMouse(page, '[data-testid="preset-apply"]');
+  await page.click('.drawer .pvw-choices .cb');
+  assert(/Detweak/.test(await page.textContent('.drawer .pvw-choices')), 'the choice „Vorher Detweak ausführen“ is offered in the preview');
+  await clickLikeAMouse(page, '[data-testid="pvw-confirm"]');
   await page.waitForSelector('.page[data-page="detweak"]');
   await page.waitForSelector('[data-testid="detweak-then-note"]', { timeout: 5000 });
   await idle(page);
@@ -854,7 +857,7 @@ test('presets: drawer footer is reachable with the mouse at 1360x880 and 900x600
     const geo = await page.evaluate(() => {
       const r = (s) => document.querySelector(s).getBoundingClientRect();
       const b = document.querySelector('.drawer-body');
-      return { drawer: r('.drawer'), foot: r('.drawer-foot'), btn: r('[data-testid="preset-apply"]'), scrollable: b.scrollHeight > b.clientHeight, vh: innerHeight };
+      return { drawer: r('.drawer'), foot: r('.drawer-foot'), btn: r('[data-testid="pvw-confirm"]'), scrollable: b.scrollHeight > b.clientHeight, vh: innerHeight };
     });
     assert(geo.drawer.height <= geo.vh + 1, 'drawer fits the window (' + Math.round(geo.drawer.height) + ' > ' + geo.vh + ')');
     assert(geo.btn.bottom <= geo.vh && geo.btn.top >= 0, 'apply button on screen at ' + vp.width + ': y=' + Math.round(geo.btn.top));
@@ -866,7 +869,7 @@ test('presets: drawer footer is reachable with the mouse at 1360x880 and 900x600
       assert((await page.$eval('.drawer-body', b => b.scrollTop)) > before, 'mouse wheel scrolls the drawer body');
     }
     // a real mouse click on the button reaches it (nothing on top of it)
-    const hit = await page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return !!(el && el.closest('[data-testid="preset-apply"]')); }, { x: geo.btn.left + geo.btn.width / 2, y: geo.btn.top + geo.btn.height / 2 });
+    const hit = await page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return !!(el && el.closest('[data-testid="pvw-confirm"]')); }, { x: geo.btn.left + geo.btn.width / 2, y: geo.btn.top + geo.btn.height / 2 });
     assert(hit, 'the button itself is under the pointer');
     await shot(page, 'state-preset-drawer-' + vp.width);
     await page.keyboard.press('Escape');
@@ -895,8 +898,12 @@ test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) 
     const btn = await page.$('[data-testid="plan-apply"]');
     if (!(await btn.isDisabled())) {
       const ids = await page.$$eval('.plan-item:not(.is-done)', els => els.map(e => e.dataset.id));
-      await btn.click();
-      await waitJobDone(page);
+      await btn.click();   // the ONE preview of the Plan-Motor, then the ONE report
+      await page.waitForSelector('[data-testid="pvw-confirm"]', { timeout: 30000 });
+      await page.click('[data-testid="pvw-confirm"]');
+      await page.waitForSelector('[data-testid="plan-report"]', { timeout: 120000 });
+      await page.click('[data-testid="rp-close"]');
+      await idle(page);
       await page.waitForFunction((i) => { const el = document.querySelector('.plan-item[data-id="' + i + '"]'); return el && el.classList.contains('is-done'); }, ids[0], { timeout: 15000 });
     }
   }
@@ -1080,8 +1087,9 @@ test('Presets: Baukasten – Grundpaket + Module, „N Änderungen bei dir“, S
   if (n > 0) {
     await page.click('[data-testid="pk-review"]');
     await page.waitForSelector('.drawer');
-    const items = await page.$$('.drawer [data-testid="pv-will"] .pv-item, .drawer [data-testid="pv-rev"] .pv-item, .drawer [data-testid="pv-actions"] .pv-item');
-    assert(items.length === n, 'drawer lists ' + items.length + ' = summary ' + n);
+    await page.waitForSelector('[data-testid="plan-preview"]');
+    const pvN = Number((await page.textContent('[data-testid="pvw-count"]')).replace(/\D/g, ''));
+    assert(pvN === n, 'drawer lists ' + pvN + ' = summary ' + n);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.drawer', { state: 'detached' });
     // "Nur vormerken" stages without applying
@@ -2722,10 +2730,12 @@ registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, sta
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step C (tests/ui/games-tests.mjs)
 registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
-// ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
-registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step B (tests/ui/plan-tests.mjs)
+registerPlan({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
+registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {

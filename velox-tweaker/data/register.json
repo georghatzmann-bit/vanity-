@@ -7,9 +7,9 @@
       "pages": [ { "id": "overview", "label": "Start", "advanced": false, "deep": true } ] },
     { "id": "optimize", "label": "Optimieren", "icon": "bolt",
       "pages": [
+        { "id": "presets", "label": "Pakete", "advanced": false },
         { "id": "tweaks", "label": "Anpassungen", "advanced": false, "deep": true },
         { "id": "advisor", "label": "KI-Vorschlag", "advanced": false },
-        { "id": "presets", "label": "Pakete", "advanced": true },
         { "id": "share", "label": "Profil", "advanced": true }
       ] },
     { "id": "games", "label": "Spiele", "icon": "gamepad",
@@ -60,6 +60,7 @@
     "shell": ["ui/js/app.js"],
     "services": {
       "ui/js/plan.js": "Plan-Motor: der einzige Weg, Tweaks anzuwenden, zurückzusetzen oder rückgängig zu machen",
+      "ui/js/planview.js": "Plan-Motor-Oberfläche: DIE Vorschau und DER Bericht für jede Quelle (ctx.plan.review / go / report) – ersetzt die drei früheren Vorschauen",
       "ui/js/gamekit.js": "Spiele: Erkennung, Boost, Zustand – von Spiele, Start und Messen benutzt",
       "ui/js/ai.js": "KI-Anbieter: Status, Auswahl, Claude-Code-Einrichtung",
       "ui/js/hints.js": "Hinweise: Punkte am Menü und an den Reitern, Karte „Hier zuerst“ (nur echte Befunde, core/Hints.ps1)",
@@ -107,7 +108,7 @@
       "note": "Besitzer ist die Kopfzeile (Chip + Banner auf Start). Der PC-Doktor und der BIOS-Check (nach einer BIOS-Änderung: „Jetzt neu starten“) dürfen den Neustart-Dialog auslösen." },
 
     { "id": "plan.engine", "name": "Plan-Motor: Vorschau, Wiederherstellungspunkt, Anwenden, Prüfen, Bericht",
-      "modules": ["Plan", "Engine"], "page": "service:ui/js/plan.js", "jobs": ["plan-preview", "plan-apply", "apply", "revert"], "routes": ["/api/plan"],
+      "modules": ["Plan", "PlanKinds", "Engine"], "page": "service:ui/js/plan.js", "jobs": ["plan-preview", "plan-apply", "apply", "revert"], "routes": ["/api/plan"],
       "primitives": ["apply", "revert"],
       "launchers": [],
       "note": "Keine Seite ruft diese Jobs direkt. Jede Quelle baut ein Plan-Objekt und gibt es an ctx.plan (ui/js/plan.js). 'apply' und 'revert' sind die Bausteine des Motors und bleiben für ältere Aufrufer der HTTP-API bestehen." },
@@ -115,7 +116,7 @@
     { "id": "plan.packages", "name": "Pakete: Grundpaket und Module, auch 'automatisch passend' (PC optimieren)",
       "modules": ["Presets"], "page": "presets", "jobs": [], "routes": [],
       "launchers": ["overview", "tweaks", "setup", "assistant", "detweak"],
-      "note": "Start-Knopf, die Seite „Anpassungen“ und der Einrichtungs-Assistent starten denselben Plan über ctx.plan." },
+      "note": "Erster, einfacher Reiter von Optimieren: „Automatisch passend“ (das Paket des Start-Knopfs, Quelle auto), vier Grundpakete und Module. Start-Knopf, die Seite „Anpassungen“ und der Einrichtungs-Assistent starten denselben Plan über ctx.plan; Vorschau und Bericht sind die des Plan-Motors." },
 
     { "id": "plan.single", "name": "Einzel-Anpassungen: jeder Katalog-Schalter, Vormerken-Leiste",
       "modules": ["Catalog"], "page": "tweaks", "jobs": [], "routes": [],
@@ -125,12 +126,12 @@
     { "id": "plan.ai", "name": "KI-Vorschlag: Plan aus Ziel und Wunsch in Worten",
       "modules": ["Advisor", "Claude"], "page": "advisor", "jobs": ["advisor", "claude", "ai"], "routes": [],
       "launchers": ["overview", "assistant"],
-      "note": "Liefert nur einen Plan; angewendet wird er vom Plan-Motor." },
+      "note": "Liefert nur einen Plan (Quelle ai) aus dem Wunsch in Worten, dem Ziel und den Befunden – nur Katalog-Tweaks kommen durch; angewendet wird er vom Plan-Motor (ONE Vorschau, ONE Bericht)." },
 
     { "id": "plan.profile", "name": "Profil: Setup als Datei oder Code teilen und übernehmen",
       "modules": ["Profile"], "page": "share", "jobs": ["profile-export", "profile-preview", "profile-apply"], "routes": ["/api/profile"],
       "launchers": [],
-      "note": "profile-apply ist heute ein eigener Ausführer (Tweaks über den Motor-Baustein, dazu Theme und Spiel-Werte). Schritt B macht daraus einen Plan der Quelle 'profile'." },
+      "note": "profile-apply baut einen Plan der Quelle 'profile' für die Tweaks (Plan-Motor: ein Journal für An und Aus, Lauf-Kennung, Prüfung); Theme und Spiel-Werte hängen als Nachlauf am selben Lauf, EIN Rückgängig nimmt alles zurück." },
 
     { "id": "setup.wizard", "name": "Einrichtungs-Assistent (erster Start)",
       "modules": ["Setup"], "page": "overlay:setup", "jobs": [], "routes": ["/api/setup"],
@@ -185,7 +186,7 @@
     { "id": "net.optimize", "name": "Netzwerk einstellen: Plan aus dem Test, DNS, MTU, Auto-Tuning, Priorität, Zurücksetzen",
       "modules": ["Network"], "page": "network", "jobs": ["net-apply", "net-reset"], "routes": [],
       "launchers": [],
-      "note": "Eigener Ausführer (Journal-Art 'netcfg'). Schritt D macht daraus Plan-Einträge der Art 'netcfg'." },
+      "note": "net-apply bleibt der Ausführer (Journal-Art 'netcfg'); der Plan-Motor ruft ihn für Einträge der Art 'netcfg' auf (core/PlanKinds.ps1)." },
 
     { "id": "health.doctor", "name": "PC-Doktor: Untersuchung (schnell beim Öffnen, gründlich auf Knopfdruck), Bericht",
       "modules": ["Doctor", "DoctorReport"], "page": "doctor", "jobs": ["doctor-scan", "doctor-export"], "routes": ["/api/doctor"],

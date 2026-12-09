@@ -8,6 +8,8 @@
 #   Get-VxTimelineEvents [-Limit n]   -> events, newest first
 #   Invoke-VxTimelineApi              GET /api/timeline[?limit=n] -> { events, types, simulate }
 # Event = { id, at, type, group, title, detail, source, count, tweakIds, backupId, restorable, simulate, icon }.
+# VELOX 4: ONE event per Plan-Motor run (id 'run:<runId>', fields runId, backupIds, journals, undone) - the run's journals
+# (tweaks, clean-up, startup, network, games ...) are folded into it; journals without a run record stay single events.
 # Only function definitions.
 
 # group = the filter chips of the page
@@ -78,6 +80,18 @@ function Get-VxTimelineEvents([int]$Limit = 250) {
     $ctx = $global:VxCtx
     $ev = New-Object System.Collections.ArrayList
     $ids = @(Get-VxBackupIds | Select-Object -First $Limit)
+    # journal -> the Plan-Motor run it belongs to (ONE event per run)
+    $runOf = @{}
+    $runList = @{}
+    try {
+        foreach ($rr in @(Get-VxPlanRuns)) {
+            $rj = @(@(Get-VxProp $rr 'journalIds' @(Get-VxProp $rr 'backupIds' @())) | ForEach-Object { [string]$_ })
+            if ($rj.Count -eq 0) { continue }
+            $runList[[string]$rr.runId] = $rr
+            foreach ($x in $rj) { if (-not $runOf.ContainsKey($x)) { $runOf[$x] = [string]$rr.runId } }
+        }
+    } catch { $runOf = @{}; $runList = @{} }
+    $folded = @{}
     foreach ($id in $ids) {
         try {
             $b = Read-VxBackup $id
@@ -93,13 +107,60 @@ function Get-VxTimelineEvents([int]$Limit = 250) {
             }
             $cls = Get-VxTimelineClass $kind $label
             $restorable = (@($entries | Where-Object { Test-VxEntryRestorable $_ }).Count -gt 0)
-            [void]$ev.Add([ordered]@{
-                    id = ('bk:' + $id); at = (ConvertTo-VxIsoText (Get-VxProp $b 'created')); type = [string]$cls.type; group = [string]$cls.group
-                    title = (Get-VxTimelineTitle $kind $label $tids.Count $entries.Count); detail = (Get-VxTimelineDetail $kind $entries $tids.ToArray() $tids.Count)
-                    source = [string]$cls.source; count = $entries.Count; tweakCount = $tids.Count; tweakIds = @($tids | Select-Object -First 8); backupId = $id
-                    restorable = $restorable; simulate = [bool](Get-VxProp $b 'simulate' $false); icon = [string]$cls.icon
-                })
+            $evt = [ordered]@{
+                id = ('bk:' + $id); at = (ConvertTo-VxIsoText (Get-VxProp $b 'created')); type = [string]$cls.type; group = [string]$cls.group
+                title = (Get-VxTimelineTitle $kind $label $tids.Count $entries.Count); detail = (Get-VxTimelineDetail $kind $entries $tids.ToArray() $tids.Count)
+                source = [string]$cls.source; count = $entries.Count; tweakCount = $tids.Count; tweakIds = @($tids | Select-Object -First 8); backupId = $id
+                restorable = $restorable; simulate = [bool](Get-VxProp $b 'simulate' $false); icon = [string]$cls.icon
+            }
+            if ($runOf.ContainsKey($id)) {
+                $rid = [string]$runOf[$id]
+                if (-not $folded.ContainsKey($rid)) { $folded[$rid] = New-Object System.Collections.ArrayList }
+                [void]$folded[$rid].Add([ordered]@{ id = $id; kind = $kind; event = $evt })
+                continue
+            }
+            [void]$ev.Add($evt)
         } catch { Write-VxFileLog 'warn' ("Zeitleiste: Sicherung $id unlesbar: " + $_.Exception.Message) }
+    }
+    # one event per run: the journal of the tweaks is the main one, the others are folded into its text
+    foreach ($rid in @($folded.Keys)) {
+        try {
+            $rr = $runList[$rid]
+            $parts = @($folded[$rid])
+            $main = @($parts | Where-Object { @('apply', 'revert') -contains [string]$_.kind } | Sort-Object { [string]$_.id })[0]
+            if ($null -eq $main) { $main = @($parts | Sort-Object { [string]$_.id })[0] }
+            $m = $main.event
+            $more = New-Object System.Collections.ArrayList
+            $count = 0
+            $anyRestorable = $false
+            foreach ($p in $parts) {
+                $count += [int]$p.event.count
+                if ($p.event.restorable) { $anyRestorable = $true }
+                if ($p.id -eq $main.id) { continue }
+                $name = [string]$p.event.source
+                if ([string]$p.kind -eq 'clean') { $name = 'Aufräum-Aktionen' }
+                if ($more -notcontains $name) { [void]$more.Add($name) }
+            }
+            $detail = [string]$m.detail
+            if ($more.Count -gt 0) {
+                $extra = ('dazu ' + ($more -join ', '))
+                if ($detail) { $detail = $detail + ' · ' + $extra } else { $detail = $extra }
+            }
+            $title = [string](Get-VxProp $rr 'journalLabel' '')
+            if (-not $title) { $title = [string]$m.title }
+            $m['id'] = ('run:' + $rid)
+            $m['title'] = $title
+            $m['detail'] = $detail
+            $m['count'] = $count
+            $m['restorable'] = $anyRestorable
+            $m['runId'] = $rid
+            $m['runSource'] = [string](Get-VxProp $rr 'source' '')
+            $m['backupIds'] = @(@(Get-VxProp $rr 'backupIds' @()) | ForEach-Object { [string]$_ })
+            $m['journals'] = $parts.Count
+            $m['undone'] = [bool](Get-VxProp $rr 'undone' $false)
+            $m['autopilot'] = [bool](Get-VxProp $rr 'autopilot' $false)
+            [void]$ev.Add($m)
+        } catch { Write-VxFileLog 'warn' ("Zeitleiste: Lauf $rid nicht lesbar: " + $_.Exception.Message) }
     }
     # ---- moments around the changes
     $base = $null

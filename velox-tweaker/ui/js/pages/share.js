@@ -4,9 +4,8 @@
 // A profile holds the Grundpaket + Module, extra tweak ids, the colour theme and the KI-Spiel-Tuner game
 // settings - never names, paths, hardware or keys. Unknown or risky entries are rejected and listed.
 import { icon } from '../icons.js';
-import { h, clear, button, badge, riskBadge, needsBadge, checkbox, confirmDialog, emptyState, plural, toast, append, fmtNumber, spinner } from '../ui.js';
+import { h, clear, button, badge, riskBadge, needsBadge, checkbox, confirmDialog, plural, toast, append, fmtNumber, spinner } from '../ui.js';
 import { request } from '../api.js';
-import { powerUp } from '../motion.js';
 import { themeName } from '../theme.js';
 
 const MAX_BYTES = 262144;
@@ -213,16 +212,18 @@ export default {
         await ctx.saveSettings({}, { silent: true });   // the theme may have changed: re-read and apply it
         const tn = (r.tuner || []).reduce((s, x) => s + (x.applied || 0), 0);
         const tErr = (r.tuner || []).filter(x => x.error);
-        const failN = (r.failed || []).length;
-        toast({
-          type: failN || tErr.length ? 'warn' : 'ok',
-          title: plural(r.applied || 0, 'Tweak', 'Tweaks') + (tn ? ' · ' + plural(tn, 'Spiel-Wert', 'Spiel-Werte') : '') + (r.theme ? ' · Farbthema' : '') + ' übernommen',
-          text: tErr.length ? tErr[0].name + ': ' + tErr[0].error : failN ? failN + ' Tweaks sind fehlgeschlagen.' : 'Gesichert – zurücknehmen geht im Verlauf.',
-          action: r.backupIds && r.backupIds.length ? { label: 'Rückgängig', onClick: () => ctx.undoBackups(r.backupIds.slice().reverse()) } : null
-        });
-        if (!failN && !tErr.length) setTimeout(() => powerUp({ value: (r.applied || 0) + tn, from: 0, prefix: '+', label: 'Änderungen aus dem Profil' }), 300);
+        // the profile's tweaks ran as ONE plan of the source "profile" (r.report); the theme and the game values hang on the same run,
+        // so the ONE report and its "Alles rückgängig" cover the whole profile
+        const base = r.report || { runId: r.runId, journalLabel: 'Profil: ' + (pl.name || ''), counts: { ok: 0, failed: 0, on: 0, off: 0, actions: 0, extras: 0 }, results: [], verify: { mismatches: [] }, skipped: {}, needs: r.needs || {} };
+        const run = Object.assign({}, base, { runId: r.runId || base.runId, undoable: !!r.runId, counts: Object.assign({}, base.counts, { extras: (base.counts.extras || 0) + tn + (r.theme ? 1 : 0) }) });
+        const lines = [];
+        if (r.theme) lines.push({ icon: 'palette', text: 'Farbthema „' + themeName(pl.theme.theme) + '“ übernommen' });
+        if (tn) lines.push({ icon: 'gamepad', text: plural(tn, 'Spiel-Wert', 'Spiel-Werte') + ' in den Einstellungsdateien gesetzt' });
+        for (const x of tErr) lines.push({ icon: 'alert', tone: 'warn', text: x.name + ': ' + x.error });
         preview = null;
-        clear(result).appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'checkCircle', title: 'Profil angewendet', text: 'Schau im Verlauf nach, was genau passiert ist.', action: button({ label: 'Zum Verlauf', icon: 'timeline', size: 'sm', variant: 'secondary', onClick: () => ctx.navigate('timeline') }) })));
+        const view = ctx.plan.report(run, { embedded: true, lines, onClose: () => { clear(result); }, onUndone: () => { ctx.saveSettings({}, { silent: true }); } });
+        clear(result).appendChild(h('div', { class: 'card pad-24', 'data-testid': 'share-done' }, view.el));
+        result.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
     }
 

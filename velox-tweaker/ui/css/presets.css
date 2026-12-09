@@ -75,3 +75,80 @@
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]):not([data-motion="off"]) .pk-big-n { transition: opacity var(--t) var(--ease); }
 }
+
+/* ------------------------------------------------------------------ Pakete: "Automatisch passend" + Risiko / Neustart je Karte */
+.pk-auto-wrap:empty { display: none; }
+.pk-auto {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; padding: 16px 18px; text-align: left; color: inherit;
+  border: 0; border-radius: var(--r-card); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); cursor: pointer;
+  transition: background-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease);
+}
+.pk-auto:hover { background: var(--s3); box-shadow: var(--edge-hi); transform: translateY(-1px); }
+.pk-auto:active { transform: scale(.992); }
+.pk-auto.is-on { background: var(--sel-bg); box-shadow: var(--sel-edge); }
+.pk-auto.is-on .pk-icon { color: var(--bg); background: var(--text); box-shadow: none; }
+.pk-auto-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pk-auto-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pk-auto-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.pk-auto-badges, .pk-card-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-card-badges { margin-top: 6px; }
+.pk-auto + .pk-bases, .pk-auto-wrap + .pk-bases { margin-top: 0; }
+.pk-sum-sub { margin: -6px 0 0; }
+.pk-restart { color: var(--text-2); }
+@media (max-width: 760px) { .pk-auto { grid-template-columns: auto minmax(0, 1fr); } .pk-auto-meta { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; } }
+
+/* ------------------------------------------------------------------ the ONE preview (ui/js/planview.js) */
+.pvw { display: grid; gap: 14px; }
+.pvw-lead { margin: 0; color: var(--muted); }
+.pvw-big { display: flex; align-items: baseline; gap: 12px; }
+.pvw-n { font: 700 56px/1 var(--font-display); letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.pvw-big span { font-size: 16px; color: var(--muted); }
+.pvw-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.pvw-cat { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: var(--r-chip); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); font-size: var(--fs-3); color: var(--text-2); }
+.pvw-cat b { font-size: 12px; color: var(--text); }
+.pvw-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pvw-facts li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--text-2); }
+.pvw-facts .icon { flex: none; margin-top: 2px; color: var(--accent-text); }
+.pvw-clean { padding: 12px 14px; border-radius: var(--r-ctl); background: var(--s2); }
+.pvw-choices { display: grid; gap: 8px; padding-top: 4px; }
+.pvw-note { margin: 0 4px 6px; }
+.pvw-scroll { max-height: min(46vh, 420px); overflow: auto; }
+.pvw-cb { flex: none; }
+.pvw .pv-item { align-items: flex-start; }
+.pvw .pv-item .pv-badges { align-items: center; }
+
+/* ------------------------------------------------------------------ the ONE report (ui/js/planview.js) */
+.rp { display: grid; justify-items: center; gap: 0; width: 100%; padding: 28px 28px 22px; text-align: center; }
+.rp.is-embedded { padding: 4px 0 0; }
+.rp-ring { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; background: var(--btn-bg); color: var(--btn-fg); }
+.rp-ring.is-warn { background: rgba(var(--accent-rgb), .12); color: var(--warn); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.rp[data-state="undone"] .rp-ring { background: var(--s3); color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.rp-title { margin: 0; font: 700 30px/1.15 var(--font-display); letter-spacing: -.02em; }
+.rp-line-big { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-top: 12px; font-size: 16px; color: var(--muted); }
+.rp-n { font: 700 44px/1 var(--font-display); letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
+.rp-sub { margin: 6px 0 0; font-size: var(--fs-3); color: var(--faint); }
+.rp-lead { margin: 12px 0 0; color: var(--muted); }
+.rp-lines { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; justify-items: start; text-align: left; width: min(520px, 100%); }
+.rp-line { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--text-2); }
+.rp-line .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.rp-line.is-ok .icon { color: var(--ok); }
+.rp-warn { margin-top: 14px; width: min(520px, 100%); text-align: left; }
+.rp-fl { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 2px; font-size: var(--fs-3); }
+.rp-skip { margin-top: 12px; width: min(520px, 100%); text-align: left; border-radius: var(--r-ctl); box-shadow: inset 0 0 0 1px var(--s4); }
+.rp-skip summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; cursor: pointer; font-weight: 600; font-size: var(--fs-3); list-style: none; }
+.rp-skip summary::-webkit-details-marker { display: none; }
+.rp-skip summary .icon { transition: transform var(--t) var(--ease); }
+.rp-skip[open] summary .icon { transform: rotate(90deg); }
+.rp-skip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-height: 200px; overflow: auto; border-top: 1px solid var(--s4); }
+.rp-skip li { padding: 8px 12px; border-bottom: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
+.rp-skip li strong { color: var(--text); font-weight: 600; }
+.rp-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.rp-dialog { padding: 0; }
+@media (max-height: 700px) { .rp { padding: 18px 20px 16px; } .rp-title { font-size: 26px; } .rp-n { font-size: 36px; } .pvw-n { font-size: 44px; } }
+
+/* ------------------------------------------------------------------ KI-Vorschlag: "Sag, was du willst" */
+.ai-wish { display: grid; gap: 10px; }
+.wish-text { min-height: 84px; font-size: 16px; }
+.wish-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wish-chip { min-height: 30px; padding: 0 12px; border-radius: var(--r-chip); font-size: var(--fs-3); color: var(--text-2); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); transition: background-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.wish-chip:hover { background: var(--s3); color: var(--text); box-shadow: var(--edge-hi); }

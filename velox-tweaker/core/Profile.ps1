@@ -512,29 +512,31 @@ function Invoke-VxProfileApplyJob($Params) {
     $wantTheme = [bool](Get-VxProp $parts 'theme' $true)
     $wantTuner = [bool](Get-VxProp $parts 'tuner' $true)
     $plan = Get-VxProfilePlan $r.profile
-    $label = 'Profil: ' + [string]$plan.name
-    if ($label.Length -gt 60) { $label = $label.Substring(0, 60) }
+    $label = [string]$plan.name
+    if ($label.Length -gt 52) { $label = $label.Substring(0, 52) }
     $results = @(); $backups = New-Object System.Collections.ArrayList
     $needs = @{}
     $failed = New-Object System.Collections.ArrayList
     $applied = 0
-    if ($wantTweaks -and @($plan.tweaks.will).Count -gt 0) {
+    $report = $null
+    $runId = ''
+    # ---- the tweaks of the profile are ONE plan of the source "profile" (VELOX 4): the Plan-Motor previews, backs up, applies on + off in
+    # ONE journal, verifies and records the run - this function only builds the plan
+    if ($wantTweaks -and (@($plan.tweaks.will).Count + @($plan.tweaks.revert).Count) -gt 0) {
         Set-VxProgress 0.05 'Wende die Tweaks des Profils an …'
-        $ids = @($plan.tweaks.will | ForEach-Object { [string]$_.id })
-        $a = Invoke-VxApplyJob @{ ids = $ids; label = $label; purpose = 'preset' } 'apply'
-        $results += @($a.results)
-        if ($a.backupId) { [void]$backups.Add([string]$a.backupId) }
-        foreach ($k in @($a.needs.Keys)) { if ($a.needs[$k]) { $needs[$k] = $true } }
-    }
-    if ($wantTweaks -and @($plan.tweaks.revert).Count -gt 0) {
-        $ids = @($plan.tweaks.revert | ForEach-Object { [string]$_.id })
-        $a = Invoke-VxApplyJob @{ ids = $ids; label = ($label + ' – Streamer-Modus') } 'revert'
-        if ($a.backupId) { [void]$backups.Add([string]$a.backupId) }
+        $items = New-Object System.Collections.ArrayList
+        foreach ($t in @($plan.tweaks.will)) { [void]$items.Add(@{ kind = 'tweak'; id = [string]$t.id; op = 'on' }) }
+        foreach ($t in @($plan.tweaks.revert)) { [void]$items.Add(@{ kind = 'tweak'; id = [string]$t.id; op = 'off' }) }
+        $report = Invoke-VxPlanApplyJob @{ plan = @{ source = 'profile'; label = $label; ref = $label; items = $items.ToArray() } }
+        $runId = [string]$report.runId
+        $results = @(@($report.results) | Where-Object { [string]$_.op -eq 'on' })
+        foreach ($j in @($report.journalIds)) { [void]$backups.Add([string]$j) }
+        foreach ($k in @($report.needs.Keys)) { if ($report.needs[$k]) { $needs[$k] = $true } }
     }
     foreach ($x in $results) { if ($x.ok) { $applied++ } else { [void]$failed.Add([ordered]@{ id = [string]$x.id; error = [string]$x.error }) } }
     $themeDone = $false
     if ($wantTheme -and $null -ne $plan.theme -and [bool]$plan.theme.changed) {
-        Set-VxProgress 0.6 'Setze das Farbthema …'
+        Set-VxProgress 0.92 'Setze das Farbthema …'
         $p = @{ theme = [string]$plan.theme.theme }
         if ([string]$plan.theme.theme -eq 'custom') { $p['themeColor'] = [string]$plan.theme.themeColor }
         Update-VxSettings $p
@@ -543,13 +545,14 @@ function Invoke-VxProfileApplyJob($Params) {
     }
     # ---- game settings: the same pipeline as the KI-Spiel-Tuner (analysis, plan through the same filter, journalled apply)
     $tunerOut = New-Object System.Collections.ArrayList
+    $tunerJournals = New-Object System.Collections.ArrayList
     if ($wantTuner) {
         $n = 0
         foreach ($tp in @($plan.tuner)) {
             $n++
             $row = [ordered]@{ schemaId = [string]$tp.schemaId; name = [string]$tp.name; applied = 0; same = [int]$tp.same; error = '' }
             if (-not $tp.ok -or @($tp.changes).Count -eq 0) { [void]$tunerOut.Add($row); continue }
-            Set-VxProgress (0.65 + 0.3 * $n / [math]::Max(1, @($plan.tuner).Count)) ('Stelle ' + [string]$tp.name + ' ein …')
+            Set-VxProgress (0.93 + 0.06 * $n / [math]::Max(1, @($plan.tuner).Count)) ('Stelle ' + [string]$tp.name + ' ein …')
             try {
                 $an = Invoke-VxTunerAnalyzeJob ([pscustomobject]@{ key = [string]$tp.schemaId; goal = [string]$tp.goal })
                 $sess = Get-VxTunerSession ([string]$an.session.id)
@@ -564,7 +567,7 @@ function Invoke-VxProfileApplyJob($Params) {
                 if ($chIds.Count -gt 0) {
                     $ap = Invoke-VxTunerApplyJob ([pscustomobject]@{ sessionId = [string]$sess.id; changeIds = $chIds })
                     $row.applied = @($ap.applied).Count
-                    if ($ap.backupId) { [void]$backups.Add([string]$ap.backupId) }
+                    if ($ap.backupId) { [void]$backups.Add([string]$ap.backupId); [void]$tunerJournals.Add([string]$ap.backupId) }
                     foreach ($f in @($ap.failed)) { [void]$failed.Add([ordered]@{ id = ([string]$tp.schemaId + ':' + [string]$f.id); error = [string]$f.error }) }
                 }
             } catch {
@@ -575,9 +578,21 @@ function Invoke-VxProfileApplyJob($Params) {
             [void]$tunerOut.Add($row)
         }
     }
+    # the game values (own journals of the KI-Spiel-Tuner) join the run, so ONE undo of the run takes the whole profile back
+    if ($tunerJournals.Count -gt 0) {
+        if ($runId) { Add-VxPlanRunJournals $runId @($tunerJournals) }
+        else {
+            $runId = (Get-Date).ToString('yyyyMMdd-HHmmss') + '-' + (New-VxRandomHex 2)
+            try {
+                Add-VxPlanRun ([ordered]@{ runId = $runId; at = (Get-VxNowIso); source = 'profile'; label = $label; journalLabel = ('Profil: ' + $label); ref = $label
+                        counts = [ordered]@{ ok = 0; failed = $failed.Count; on = 0; off = 0; actions = 0; extras = 0 }
+                        backupIds = @($tunerJournals | Sort-Object); journalIds = @($tunerJournals | Sort-Object); undoable = $true; undone = $false })
+            } catch { $runId = '' }
+        }
+    }
     Set-VxProgress 1 'Fertig'
     Write-VxLog 'ok' ('Profil „{0}“: {1} Tweaks angewendet.' -f [string]$plan.name, $applied)
-    return [ordered]@{ applied = $applied; failed = $failed.ToArray(); results = $results; theme = $themeDone; tuner = $tunerOut.ToArray(); backupIds = $backups.ToArray(); backupId = $(if ($backups.Count -gt 0) { [string]$backups[0] } else { $null }); needs = $needs; name = [string]$plan.name }
+    return [ordered]@{ applied = $applied; failed = $failed.ToArray(); results = $results; theme = $themeDone; tuner = $tunerOut.ToArray(); backupIds = $backups.ToArray(); backupId = $(if ($backups.Count -gt 0) { [string]$backups[0] } else { $null }); needs = $needs; name = [string]$plan.name; runId = $runId; report = $report }
 }
 
 function Invoke-VxProfileApi($Context, [string]$Method, [string]$Path) {

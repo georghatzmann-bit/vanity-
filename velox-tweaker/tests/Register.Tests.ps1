@@ -1,5 +1,5 @@
 ﻿# VELOX 4 - tests of the Fähigkeiten-Register (group "register", data/register.json + core/Register.ps1) and of the
-# Plan-Motor (group "plan", core/Plan.ps1). Dot-sourced by tests/Run-Tests.ps1. Simulate mode only.
+# Plan-Motor (group "plan", core/Plan.ps1 + core/PlanKinds.ps1). Dot-sourced by tests/Run-Tests.ps1. Simulate mode only.
 # These are the guard rails of docs/V4-ARCHITECTURE.md: they fail when a job type, a route or a core file has no owner,
 # when two capabilities claim the same one, or when a page is in two areas - i.e. when duplication comes back.
 
@@ -142,7 +142,7 @@ Test-Case 'plan' 'Vorschau: ändert nichts; unbekannt, riskant, widersprüchlich
     $before = Get-SimSnapshot
     $risky = [string]@($ctx.Catalog.tweaks | Where-Object { $_.risk -eq 'risky' -and (Get-VxTweakKind $_) -eq 'toggle' })[0].id
     $items = @(New-PlanItems -On @('gaming.gamedvr-off', 'power.ultimate-plan', 'nope.does-not-exist', $risky, 'gaming.gamedvr-off') -Off @('power.ultimate-plan'))
-    $items += @{ kind = 'netcfg'; id = 'gaming.gamedvr-off' }
+    $items += @{ kind = 'fantasy'; id = 'gaming.gamedvr-off' }
     $items += @{ kind = 'tweak'; id = '../etc'; op = 'on' }
     $pv = ConvertTo-VxPlanPreview @{ source = 'package'; label = 'Test'; items = $items }
     Assert-Equal 'Preset: Test' $pv.journalLabel 'Journal-Name der Quelle'
@@ -153,7 +153,7 @@ Test-Case 'plan' 'Vorschau: ändert nichts; unbekannt, riskant, widersprüchlich
     Assert-True ($why[$risky] -match 'Riskant') 'riskant nie in einem Paket'
     Assert-True ($why['power.ultimate-plan'] -match 'gleichzeitig') 'An und Aus zugleich'
     Assert-True ($why['../etc'] -match 'Ungültige') 'ungültige Kennung'
-    Assert-True (@($pv.rejected | Where-Object { $_.reason -match 'noch nicht' }).Count -eq 1) 'reservierte Art netcfg wird noch nicht ausgeführt'
+    Assert-True (@($pv.rejected | Where-Object { $_.reason -match 'kennt der Plan-Motor nicht' }).Count -eq 1) 'eine unbekannte Art wird abgelehnt'
     Assert-Equal 'preset' $pv.purpose 'Wiederherstellungspunkt-Gruppe'
     Assert-True ($pv.restorePoint.willCreate -and $pv.restorePoint.why -eq 'baseline') 'der allererste Lauf bekommt den Ausgangspunkt'
     Assert-Equal $before (Get-SimSnapshot) 'die Vorschau schreibt nichts'

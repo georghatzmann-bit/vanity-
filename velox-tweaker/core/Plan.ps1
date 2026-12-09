@@ -3,9 +3,10 @@
 # catalog tweaks on or off - whoever built the plan (a package, single switches, a KI suggestion, a wish in words,
 # a profile, the Einrichtungs-Assistent, the Start button, scheduled maintenance).
 #
-#   plan    = { v:1, source, label, ref?, items:[ { kind:'tweak', id, op:'on'|'off', reason? } | { kind:'action', id } ],
-#               options:{ allowRisky?, restorePoint?:'policy'|'skip', confirmOptIn? } }
-#   preview = ConvertTo-VxPlanPreview: what the plan does on THIS PC right now (will / done / na / rejected / actions)
+#   plan    = { v:1, source, label, ref?, items:[ { kind:'tweak', id, op:'on'|'off', reason? } | { kind:'action', id } | an extra kind
+#               of core/PlanKinds.ps1: startup, netcfg, gameboost, gamecfg, maintask ],
+#               options:{ allowRisky?, restorePoint?:'policy'|'skip', confirmOptIn?, measure?, autopilot? } }
+#   preview = ConvertTo-VxPlanPreview: what the plan does on THIS PC right now (will / extras / done / na / rejected / actions / conflicts)
 #   run     = preview -> restore point (policy) -> apply (ONE journal) -> verify -> report; stored as a run so that
 #             ONE undo takes the whole run back
 #
@@ -99,6 +100,14 @@ function Get-VxPlanRestorePointForecast([string]$Purpose, [int]$Count) {
     return $out
 }
 
+# Conflict rules, in ONE place so no source can forget them (V4-ARCHITECTURE section 4, item 8):
+#   exclusive  tweaks of one catalog "exclusive" group (DNS provider, power plan) exclude each other - the one that is
+#              already active wins, else the first in the plan; the others are dropped with the reason
+#   x3d        Ryzen X3D with two chiplets: power plans, core parking and everything the catalog warns about for X3D are
+#              left out (every source but the single switch, where the user decides and the switch itself warns)
+#   replaces   information: this switch replaces the active member of its group (e.g. another DNS provider)
+function Get-VxPlanExclusiveOf($Tweak) { return [string](Get-VxProp $Tweak 'exclusive' '') }
+
 # Normalises and checks a plan against the catalog and this PC. Never changes anything.
 function ConvertTo-VxPlanPreview($Raw) {
     $sources = Get-VxPlanSources
@@ -110,23 +119,51 @@ function ConvertTo-VxPlanPreview($Raw) {
     $rp = [string](Get-VxProp $opt 'restorePoint' 'policy')
     if (@('policy', 'skip') -notcontains $rp) { $rp = 'policy' }
     $optIn = [bool](Get-VxProp $opt 'confirmOptIn' $false)
+    $autopilot = [bool](Get-VxProp $opt 'autopilot' $false)
+    $measure = ([bool](Get-VxProp $opt 'measure' $false) -or $autopilot)
     $label = ([string](Get-VxProp $Raw 'label' '')).Trim()
     if ($label.Length -gt 120) { $label = $label.Substring(0, 120) }
     $ref = [string](Get-VxProp $Raw 'ref' '')
     if ($ref.Length -gt 120) { $ref = $ref.Substring(0, 120) }
+    $ctx = $global:VxCtx
+    $dual = $false
+    try { $dual = (Test-VxDualCcdX3d $ctx.State.profile) -and ($source -ne 'manual') } catch { $dual = $false }
 
     $will = New-Object System.Collections.ArrayList
     $done = New-Object System.Collections.ArrayList
     $na = New-Object System.Collections.ArrayList
     $rejected = New-Object System.Collections.ArrayList
     $actions = New-Object System.Collections.ArrayList
+    $extras = New-Object System.Collections.ArrayList
+    $conflicts = New-Object System.Collections.ArrayList
     $items = New-Object System.Collections.ArrayList
     $seen = @{}
+    $cache = @{}
+    $extraKinds = @(Get-VxPlanExtraKinds)
     $raw = @(Get-VxProp $Raw 'items' @())
     if ($raw.Count -gt 2000) { throw 'Der Plan hat zu viele Einträge.' }
     foreach ($it in $raw) {
         $id = [string](Get-VxProp $it 'id' '')
         $kind = [string](Get-VxProp $it 'kind' 'tweak')
+        if ($extraKinds -contains $kind) {
+            $xk = $kind + ':' + $id
+            $xo = [string](Get-VxProp $it 'op' '')
+            $xl = [string](Get-VxProp $it 'level' '')
+            if ($seen.ContainsKey($xk)) {
+                if ($seen[$xk].op -ne $xo) { [void]$rejected.Add([ordered]@{ kind = $kind; id = $id; reason = 'Steht im Plan gleichzeitig auf An und Aus.' }) }
+                elseif ($seen[$xk].level -ne $xl) { [void]$rejected.Add([ordered]@{ kind = $kind; id = $id; reason = 'Steht im Plan doppelt - mit verschiedenen Stufen.' }) }
+                continue
+            }
+            $seen[$xk] = @{ op = $xo; level = $xl }
+            $x = ConvertTo-VxPlanExtra $kind $it $cache
+            switch ($x.state) {
+                'will' { [void]$extras.Add($x.row); [void]$items.Add($x.item) }
+                'done' { [void]$done.Add([ordered]@{ kind = $kind; id = $id; op = [string](Get-VxProp $it 'op' 'on') }) }
+                'na' { [void]$na.Add([ordered]@{ kind = $kind; id = $id; reason = [string]$x.reason }) }
+                default { [void]$rejected.Add([ordered]@{ kind = $kind; id = $id; reason = [string]$x.reason }) }
+            }
+            continue
+        }
         if ($id -notmatch '^[a-z0-9]+(\.[a-z0-9-]+)+$') { [void]$rejected.Add([ordered]@{ id = $id; reason = 'Ungültige Kennung.' }); continue }
         $t = Get-VxTweak $id
         if ($null -eq $t) { [void]$rejected.Add([ordered]@{ id = $id; reason = 'Unbekannt - steht nicht im Katalog.' }); continue }
@@ -141,7 +178,7 @@ function ConvertTo-VxPlanPreview($Raw) {
             [void]$items.Add([ordered]@{ kind = 'action'; id = $id })
             continue
         }
-        if ($kind -ne 'tweak') { [void]$rejected.Add([ordered]@{ id = $id; reason = ("Die Art '{0}' führt der Plan-Motor noch nicht aus." -f $kind) }); continue }
+        if ($kind -ne 'tweak') { [void]$rejected.Add([ordered]@{ id = $id; reason = ("Die Art '{0}' kennt der Plan-Motor nicht." -f $kind) }); continue }
         $op = [string](Get-VxProp $it 'op' 'on')
         if (@('on', 'off') -notcontains $op) { [void]$rejected.Add([ordered]@{ id = $id; reason = 'Unbekannte Richtung.' }); continue }
         if ($seen.ContainsKey($id)) {
@@ -149,21 +186,67 @@ function ConvertTo-VxPlanPreview($Raw) {
             continue
         }
         $seen[$id] = $op
+        if ($op -eq 'on' -and $dual -and (Test-VxX3dHostile $t)) {
+            $why = 'Würde bei deinem Ryzen X3D mit zwei Chiplets Leistung kosten - VELOX lässt es weg.'
+            [void]$na.Add([ordered]@{ id = $id; reason = $why })
+            [void]$conflicts.Add([ordered]@{ rule = 'x3d'; id = $id; name = [string]$t.name; reason = $why })
+            continue
+        }
         $s = Get-VxPlanItemState $t $op $src $allowRisky
-        $row = [ordered]@{ kind = 'tweak'; id = $id; op = $op; name = [string]$t.name; risk = [string]$t.risk; needs = [string](Get-VxProp $t 'needs' 'none'); category = [string]$t.category; removes = ($tk -eq 'remove') }
+        $row = [ordered]@{ kind = 'tweak'; id = $id; op = $op; name = [string]$t.name; risk = [string]$t.risk; needs = [string](Get-VxProp $t 'needs' 'none'); category = [string]$t.category; removes = ($tk -eq 'remove'); exclusive = (Get-VxPlanExclusiveOf $t) }
         switch ($s.state) {
             'will' { [void]$will.Add($row); [void]$items.Add([ordered]@{ kind = 'tweak'; id = $id; op = $op }) }
-            'done' { [void]$done.Add([ordered]@{ id = $id; op = $op }) }
+            'done' { [void]$done.Add([ordered]@{ id = $id; op = $op; exclusive = $row.exclusive }) }
             'na' { [void]$na.Add([ordered]@{ id = $id; reason = [string]$s.reason }) }
             default { [void]$rejected.Add([ordered]@{ id = $id; reason = [string]$s.reason }) }
         }
+    }
+    # ---- exclusive groups: one winner per group
+    $claim = @{}
+    foreach ($d in $done) { if ([string]$d.op -eq 'on' -and [string](Get-VxProp $d 'exclusive' '')) { $g = [string]$d.exclusive; if (-not $claim.ContainsKey($g)) { $claim[$g] = [string]$d.id } } }
+    foreach ($w in @($will.ToArray())) {
+        $g = [string]$w.exclusive
+        if ($w.op -ne 'on' -or -not $g) { continue }
+        if (-not $claim.ContainsKey($g)) { $claim[$g] = [string]$w.id; continue }
+        $keepId = [string]$claim[$g]
+        $kt = Get-VxTweak $keepId
+        $keepName = $keepId
+        if ($null -ne $kt) { $keepName = [string]$kt.name }
+        $why = ('Schließt sich mit „{0}“ aus - beides geht nicht zugleich.' -f $keepName)
+        [void]$conflicts.Add([ordered]@{ rule = 'exclusive'; group = $g; id = [string]$w.id; name = [string]$w.name; keptId = $keepId; keptName = $keepName; reason = $why })
+        [void]$rejected.Add([ordered]@{ id = [string]$w.id; reason = $why })
+        $will.Remove($w)
+        foreach ($i in @($items.ToArray())) { if ([string](Get-VxProp $i 'id' '') -eq [string]$w.id -and [string](Get-VxProp $i 'kind' '') -eq 'tweak') { $items.Remove($i); break } }
+    }
+    # a DNS server set by hand (netcfg) cannot be combined with a DNS provider tweak of the plan
+    if ($claim.ContainsKey('dns-server')) {
+        foreach ($x in @($extras.ToArray())) {
+            if ([string]$x.kind -eq 'netcfg' -and [string]$x.id -eq 'dns') {
+                $why = 'Ein DNS-Anbieter des Plans setzt die DNS-Server schon - die eigene DNS-Einstellung wird nicht zusätzlich gesetzt.'
+                [void]$conflicts.Add([ordered]@{ rule = 'exclusive'; group = 'dns-server'; id = 'dns'; name = [string]$x.name; keptId = [string]$claim['dns-server']; reason = $why })
+                [void]$rejected.Add([ordered]@{ kind = 'netcfg'; id = 'dns'; reason = $why })
+                $extras.Remove($x)
+                foreach ($i in @($items.ToArray())) { if ([string](Get-VxProp $i 'kind' '') -eq 'netcfg' -and [string](Get-VxProp $i 'id' '') -eq 'dns') { $items.Remove($i); break } }
+            }
+        }
+    }
+    # information: what a switch of a group replaces
+    foreach ($w in $will) {
+        $g = [string]$w.exclusive
+        if ($w.op -ne 'on' -or -not $g) { continue }
+        $rep = New-Object System.Collections.ArrayList
+        foreach ($t2 in @($ctx.Catalog.tweaks)) {
+            if ([string](Get-VxProp $t2 'exclusive' '') -ne $g -or [string]$t2.id -eq [string]$w.id) { continue }
+            if ([string]$ctx.State.statuses[[string]$t2.id] -eq 'applied') { [void]$rep.Add([string]$t2.name) }
+        }
+        if ($rep.Count -gt 0) { [void]$conflicts.Add([ordered]@{ rule = 'replaces'; group = $g; id = [string]$w.id; name = [string]$w.name; replaces = $rep.ToArray(); reason = ('Ersetzt: ' + ($rep -join ', ')) }) }
     }
     $on = @($will | Where-Object { $_.op -eq 'on' }).Count
     $off = $will.Count - $on
     $order = @{ safe = 0; moderate = 1; risky = 2 }
     $maxRisk = 'safe'
     $needs = [ordered]@{ explorer = $false; reboot = $false; logoff = $false }
-    foreach ($w in $will) {
+    foreach ($w in @($will.ToArray()) + @($extras.ToArray())) {
         if ($w.op -eq 'on' -and $order.ContainsKey([string]$w.risk) -and $order[[string]$w.risk] -gt $order[$maxRisk]) { $maxRisk = [string]$w.risk }
         if ($needs.Contains([string]$w.needs)) { $needs[[string]$w.needs] = $true }
     }
@@ -175,18 +258,20 @@ function ConvertTo-VxPlanPreview($Raw) {
     }
     $purpose = [string]$src.purpose
     if ($rp -eq 'skip') { $purpose = 'toggles' }
-    if ($on -eq 0 -and $off -gt 0) { $purpose = 'revert' }
+    if ($on -eq 0 -and $off -gt 0 -and $extras.Count -eq 0) { $purpose = 'revert' }
     $plan = [ordered]@{
         v = 1; source = $source; label = $label; ref = $ref; items = $items.ToArray()
-        options = [ordered]@{ allowRisky = $allowRisky; restorePoint = $rp; confirmOptIn = $optIn }
+        options = [ordered]@{ allowRisky = $allowRisky; restorePoint = $rp; confirmOptIn = $optIn; measure = $measure; autopilot = $autopilot }
     }
+    $journalKinds = @($extras | Where-Object { [string]$_.kind -ne 'maintask' -and -not ([string]$_.kind -eq 'netcfg' -and [string]$_.id -eq 'flushdns') })
     return [ordered]@{
         plan = $plan; journalLabel = ([string]$src.format -f $label); purpose = $purpose
-        will = $will.ToArray(); done = $done.ToArray(); na = $na.ToArray(); rejected = $rejected.ToArray(); actions = $actions.ToArray()
-        counts = [ordered]@{ will = $will.Count; on = $on; off = $off; actions = $actions.Count; done = $done.Count; na = $na.Count; rejected = $rejected.Count }
+        will = $will.ToArray(); extras = $extras.ToArray(); done = $done.ToArray(); na = $na.ToArray(); rejected = $rejected.ToArray(); actions = $actions.ToArray(); conflicts = $conflicts.ToArray()
+        counts = [ordered]@{ will = $will.Count; on = $on; off = $off; actions = $actions.Count; extras = $extras.Count; done = $done.Count; na = $na.Count; rejected = $rejected.Count; conflicts = @($conflicts | Where-Object { [string]$_.rule -ne 'replaces' }).Count }
         maxRisk = $maxRisk; needs = $needs
-        undoable = (@($will | Where-Object { -not $_.removes }).Count -gt 0)
-        restorePoint = (Get-VxPlanRestorePointForecast $purpose $will.Count)
+        undoable = ((@($will | Where-Object { -not $_.removes }).Count -gt 0) -or $journalKinds.Count -gt 0)
+        measure = $measure; autopilot = $autopilot
+        restorePoint = (Get-VxPlanRestorePointForecast $purpose ($will.Count + $extras.Count))
     }
 }
 
@@ -198,7 +283,26 @@ function Invoke-VxPlanPreviewJob($Params) {
     return $pv
 }
 
+# A run that other executors added journals to afterwards (the profile page's theme / game values): the journals join the
+# run record, so ONE undo of the run takes them back too.
+function Add-VxPlanRunJournals([string]$RunId, $Ids) {
+    $ids = @(@($Ids) | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    if (-not $RunId -or $ids.Count -eq 0) { return }
+    $runs = @(Get-VxPlanRuns)
+    $x = @($runs | Where-Object { [string]$_.runId -eq $RunId })[0]
+    if ($null -eq $x) { return }
+    $rest = @(Get-VxPlanRestorableJournals $ids)
+    $all = @(@(Get-VxProp $x 'journalIds' @(Get-VxProp $x 'backupIds' @())) | ForEach-Object { [string]$_ }) + $ids | Select-Object -Unique
+    $back = @(@(Get-VxProp $x 'backupIds' @()) | ForEach-Object { [string]$_ }) + $rest | Select-Object -Unique
+    $x | Add-Member -NotePropertyName 'journalIds' -NotePropertyValue @($all | Sort-Object) -Force
+    $x | Add-Member -NotePropertyName 'backupIds' -NotePropertyValue @($back | Sort-Object) -Force
+    $x | Add-Member -NotePropertyName 'undoable' -NotePropertyValue ($back.Count -gt 0) -Force
+    Save-VxPlanRuns $runs
+}
+
 # Job 'plan-apply': { plan } -> run report. preview -> restore point -> apply -> verify -> report.
+# Order: catalog tweaks (ONE journal) -> one-shot actions (Aufräumen) -> the extra kinds (core/PlanKinds.ps1, each with its own
+# journal) -> measuring step (autopilot) -> verify -> report. Every journal of the run is in the run record.
 function Invoke-VxPlanApplyJob($Params) {
     $ctx = $global:VxCtx
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -208,42 +312,58 @@ function Invoke-VxPlanApplyJob($Params) {
     $plan = $pv.plan
     $runId = (Get-Date).ToString('yyyyMMdd-HHmmss') + '-' + (New-VxRandomHex 2)
     foreach ($x in @($pv.rejected)) { Write-VxLog 'warn' ("Nicht im Plan: {0} - {1}" -f $x.id, $x.reason) }
+    $measureBefore = $null
+    if ([bool]$pv.measure) { $measureBefore = Get-VxPlanMeasureSnapshot }
     $onIds = @(Get-VxPowerOrderedIds @(@($pv.will | Where-Object { $_.op -eq 'on' }) | ForEach-Object { [string]$_.id }) 'apply')
     $offIds = @(Get-VxPowerOrderedIds @(@($pv.will | Where-Object { $_.op -eq 'off' }) | ForEach-Object { [string]$_.id }) 'revert')
     $steps = New-Object System.Collections.ArrayList
     foreach ($id in $onIds) { [void]$steps.Add(@{ id = $id; mode = 'apply' }) }
     foreach ($id in $offIds) { [void]$steps.Add(@{ id = $id; mode = 'revert' }) }
     $actionIds = @(@($pv.actions) | ForEach-Object { [string]$_.id })
+    $extraItems = @(@($plan.items) | Where-Object { (Get-VxPlanExtraKinds) -contains [string](Get-VxProp $_ 'kind' '') })
     $results = @()
-    $backupIds = New-Object System.Collections.ArrayList
+    $journalIds = New-Object System.Collections.ArrayList
     $needs = [ordered]@{ explorer = $false; reboot = $false; logoff = $false }
     $timing = $null
     $rpMade = $false
+    $more = ($actionIds.Count -gt 0 -or $extraItems.Count -gt 0)
     # ---- 2 + 3 restore point (policy of settings.restorePoints) and the changes, ONE journal
     if ($steps.Count -gt 0) {
         $kind = 'apply'
         if ($onIds.Count -eq 0) { $kind = 'revert' }
-        $to = 0.94
-        if ($actionIds.Count -gt 0) { $to = 0.78 }
+        $to = 0.9
+        if ($more) { $to = 0.55 }
         Set-VxProgressRange 0.02 $to
         try { $run = Invoke-VxTweakRun $steps.ToArray() ([string]$pv.journalLabel) $kind ([string]$pv.purpose) }
         finally { Clear-VxProgressRange }
         $results = @($run.results)
-        if ($run.backupId) { [void]$backupIds.Add([string]$run.backupId) }
+        if ($run.backupId) { [void]$journalIds.Add([string]$run.backupId) }
         $needs = $run.needs
         $timing = $run.timing
         $rpMade = [bool]$run.restorePoint
     }
+    $tweakJournal = $null
+    if ($journalIds.Count -gt 0) { $tweakJournal = [string]$journalIds[0] }
     # ---- one-shot actions (Aufräumen): the Reinigung's own executor, its own journal (deleted files do not come back)
     $act = $null
     if ($actionIds.Count -gt 0) {
         Test-VxCancel
-        Set-VxProgressRange 0.78 0.94
+        Set-VxProgressRange 0.55 0.72
+        $before = @(Get-VxBackupIds)
         try { $act = Invoke-VxRunActionJob @{ ids = $actionIds; confirmOptIn = [bool]$plan.options.confirmOptIn } }
+        finally { Clear-VxProgressRange; foreach ($j in @(Get-VxPlanNewJournals $before)) { [void]$journalIds.Add([string]$j) } }
+    }
+    # ---- the extra kinds: Autostart, Netzwerk, Spiele, Wartung - each executor keeps its own journal
+    $ex = $null
+    if ($extraItems.Count -gt 0) {
+        Test-VxCancel
+        Set-VxProgressRange 0.72 0.9
+        try { $ex = Invoke-VxPlanExtras $extraItems ([string]$pv.journalLabel) }
         finally { Clear-VxProgressRange }
+        foreach ($j in @($ex.journals)) { [void]$journalIds.Add([string]$j) }
     }
     # ---- 4 verify: read every changed tweak back
-    Set-VxProgress 0.96 'Prüfe das Ergebnis ...'
+    Set-VxProgress 0.92 'Prüfe das Ergebnis ...'
     $mismatch = New-Object System.Collections.ArrayList
     $checked = 0
     foreach ($r in $results) {
@@ -260,35 +380,53 @@ function Invoke-VxPlanApplyJob($Params) {
             Write-VxLog 'warn' ('{0}: gesetzt, liest sich aber als „{1}“ (erwartet „{2}“).' -f $name, $now, $expect)
         }
     }
+    # ---- measuring step (autopilot): the same score signals before and after - what was measured, not what was promised
+    $measure = $null
+    if ([bool]$pv.measure) {
+        Set-VxProgress 0.95 'Messe das Ergebnis ...'
+        $after = Get-VxPlanMeasureSnapshot
+        $measure = [ordered]@{ kind = 'score'; before = $measureBefore; after = $after; delta = $null; note = 'Der PC-Score zählt, wie vollständig dein Setup ist. Er misst keine FPS - dafür gibt es unter „Spiele › Messen“ die Messung im Spiel.' }
+        if ($null -ne $measureBefore -and $null -ne $after -and $null -ne $measureBefore.score -and $null -ne $after.score) { $measure.delta = [int]$after.score - [int]$measureBefore.score }
+    }
     # ---- 5 report + the run record (ONE undo for everything this run changed)
+    $backupIds = @(Get-VxPlanRestorableJournals @($journalIds))
+    if ($null -ne $tweakJournal -and $backupIds -notcontains $tweakJournal) { $backupIds = @($tweakJournal) + $backupIds }
+    $backupIds = @($backupIds | Sort-Object)
     $ok = @($results | Where-Object { $_.ok }).Count
     $failed = @($results).Count - $ok
+    $exOk = 0
+    $exResults = @()
+    if ($null -ne $ex) { $exResults = @($ex.results); $exOk = @($exResults | Where-Object { $_.ok }).Count; $failed += ($exResults.Count - $exOk) }
     $actOk = 0
     if ($null -ne $act) { $actOk = @(@($act.results) | Where-Object { $_.ok }).Count }
     $counts = [ordered]@{
         ok = $ok; failed = $failed
         on = @($results | Where-Object { $_.ok -and $_.op -eq 'on' }).Count; off = @($results | Where-Object { $_.ok -and $_.op -eq 'off' }).Count
-        actions = $actOk; done = [int]$pv.counts.done; na = [int]$pv.counts.na; rejected = [int]$pv.counts.rejected
+        actions = $actOk; extras = $exOk; done = @($pv.done).Count; na = @($pv.na).Count; rejected = @($pv.rejected).Count; conflicts = [int]$pv.counts.conflicts
     }
     $undoable = ($backupIds.Count -gt 0 -and [bool]$pv.undoable)
-    if ($backupIds.Count -gt 0 -or $actOk -gt 0) {
+    if ($journalIds.Count -gt 0 -or $actOk -gt 0 -or $exOk -gt 0) {
         try {
             Add-VxPlanRun ([ordered]@{ runId = $runId; at = (Get-VxNowIso); source = [string]$plan.source; label = [string]$plan.label; journalLabel = [string]$pv.journalLabel
-                    ref = [string]$plan.ref; counts = $counts; backupIds = $backupIds.ToArray(); undoable = $undoable; undone = $false })
+                    ref = [string]$plan.ref; counts = $counts; backupIds = $backupIds; journalIds = @($journalIds | Sort-Object); undoable = $undoable; undone = $false
+                    autopilot = [bool]$pv.autopilot; measure = $measure })
         } catch { Write-VxFileLog 'warn' ('Plan-Lauf nicht gespeichert: ' + $_.Exception.Message) }
     }
-    Write-VxFileLog 'info' ("Plan '{0}' ({1}): {2} ok, {3} fehlgeschlagen, {4} Aktionen, {5} ms" -f $pv.journalLabel, $plan.source, $ok, $failed, $actOk, $sw.ElapsedMilliseconds)
+    Write-VxFileLog 'info' ("Plan '{0}' ({1}): {2} ok, {3} fehlgeschlagen, {4} Aktionen, {5} weitere, {6} ms" -f $pv.journalLabel, $plan.source, $ok, $failed, $actOk, $exOk, $sw.ElapsedMilliseconds)
     Set-VxProgress 1 'Fertig'
     $first = $null
     if ($backupIds.Count -gt 0) { $first = [string]$backupIds[0] }
+    if ($null -ne $tweakJournal) { $first = $tweakJournal }
     return [ordered]@{
         runId = $runId; source = [string]$plan.source; label = [string]$plan.label; journalLabel = [string]$pv.journalLabel; plan = $plan
-        results = $results; actions = $act; counts = $counts
+        results = $results; actions = $act; extras = [ordered]@{ results = $exResults }; counts = $counts
         verify = [ordered]@{ checked = $checked; ok = ($checked - $mismatch.Count); mismatches = $mismatch.ToArray() }
         skipped = [ordered]@{ done = @($pv.done); na = @($pv.na); rejected = @($pv.rejected) }
-        backupId = $first; backupIds = $backupIds.ToArray(); undoable = $undoable; needs = $needs
+        conflicts = @($pv.conflicts)
+        backupId = $first; backupIds = $backupIds; journalIds = @($journalIds | Sort-Object); undoable = $undoable; needs = $needs
+        autopilot = [bool]$pv.autopilot; measure = $measure
         restorePoint = [ordered]@{ created = $rpMade; forecast = $pv.restorePoint }
-        timing = $timing
+        timing = $timing; durationMs = [int]$sw.ElapsedMilliseconds
     }
 }
 
@@ -357,7 +495,7 @@ function Invoke-VxPlanApi($Context, [string]$Method, [string]$Path) {
         $out = New-Object System.Collections.ArrayList
         $s = Get-VxPlanSources
         foreach ($k in $s.Keys) { [void]$out.Add([ordered]@{ id = [string]$k; name = [string]$s[$k].name; purpose = [string]$s[$k].purpose; risky = [bool]$s[$k].risky }) }
-        Send-VxJson $Context 200 ([ordered]@{ sources = $out.ToArray(); kinds = @('tweak', 'action'); reserved = @('netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask') })
+        Send-VxJson $Context 200 ([ordered]@{ sources = $out.ToArray(); kinds = (@('tweak', 'action') + @(Get-VxPlanExtraKinds)); reserved = @() })
         return $true
     }
     return $false

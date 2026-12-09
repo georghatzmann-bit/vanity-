@@ -148,30 +148,33 @@ export function registerV3(H) {
     const before = beforeIds.length;
     const nb = (await api(t.server, 'GET', '/api/backups')).json.backups.length;
     await page.click('[data-testid="home-optimize"]');
-    await page.waitForSelector('[data-testid="opt-preview"]', { timeout: 120000 });
-    const n = Number((await page.textContent('[data-testid="opt-count"]')).replace(/\./g, ''));
+    await page.waitForSelector('[data-testid="plan-preview"]', { timeout: 120000 });
+    const n = Number((await page.textContent('[data-testid="pvw-count"]')).replace(/\./g, ''));
     assert(n > 0, 'preview count ' + n);
-    assert(/Nichts Riskantes/.test(await page.textContent('[data-testid="opt-preview"]')), 'says nothing risky');
+    assert(/Nichts Riskantes/.test(await page.textContent('[data-testid="plan-preview"]')), 'says nothing risky');
     await shot(page, 'v3-optimize-preview-1360');
     // cancel changes nothing
-    await page.click('[data-testid="opt-cancel"]');
-    await page.waitForFunction(() => !document.querySelector('[data-testid="opt-preview"]'), null, { timeout: 5000 });
+    await page.click('[data-testid="pvw-cancel"]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="plan-preview"]'), null, { timeout: 5000 });
     assert((await applied(t)) === before, 'cancel changes nothing');
     await page.click('[data-testid="home-optimize"]');
-    await page.waitForSelector('[data-testid="opt-confirm"]', { timeout: 60000 });
-    await page.click('[data-testid="opt-confirm"]');
-    await page.waitForSelector('[data-testid="opt-done-count"]', { timeout: 180000 });
+    await page.waitForSelector('[data-testid="pvw-confirm"]', { timeout: 60000 });
+    await page.click('[data-testid="pvw-confirm"]');
+    await page.waitForSelector('[data-testid="rp-count"]', { timeout: 180000 });
     await page.waitForTimeout(1200);
-    const shown = Number((await page.textContent('[data-testid="opt-done-count"]')).replace(/\./g, ''));
+    const shown = Number((await page.textContent('[data-testid="rp-count"]')).replace(/\./g, ''));
     const after = await applied(t);
     assert(shown > 0 && after - before === shown, 'the real number: shown ' + shown + ', applied ' + (after - before));
     assert((await api(t.server, 'GET', '/api/backups')).json.backups.length > nb, 'one journal written');
     await shot(page, 'v3-optimize-done-1360');
-    await page.click('[data-testid="opt-undo"]');
+    await page.click('[data-testid="rp-undo"]');
     await page.waitForFunction(() => /Rückgängig gemacht/.test(document.getElementById('toasts').textContent), null, { timeout: 120000 });
     await settled(page);
     { // power settings are read from the ACTIVE plan: a plan switch must refresh every power tweak (core/Engine.ps1 Update-VxPowerStatuses), also the ones that were not in the job
       const left = (await idsOf()).filter(i => !beforeIds.includes(i)); assert(left.length === 0, 'Alles rückgängig brings the tweaks back, still applied: ' + left.join(', ')); }
+    await page.waitForSelector('[data-testid="rp-undone"]', { timeout: 30000 });   // the report says it was taken back
+    await page.click('[data-testid="rp-close"]');
+    await page.waitForSelector('[data-testid="home-optimize"]', { timeout: 5000 });
     assert(!!(await page.$('[data-testid="home-optimize"]')), 'idle again');
   }, E);
 

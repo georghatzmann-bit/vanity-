@@ -1,11 +1,11 @@
-// Pakete (Presets): the construction kit of data/presets.json (schema 2, docs/ARCHITECTURE.md section 4).
-// Pick ONE base (Sicherer Boost, Gaming Max, Esport, Laptop & Akku - each a strict superset of the
-// one it extends) and tick add-on modules (Datenschutz, Streamer-Modus, FiveM / GTA V, Feinschliff,
-// Aufräumen). The summary shows live what really changes on THIS PC ("N Änderungen bei dir"), what
-// stays and what falls away; "Änderungen ansehen" opens the full diff before anything is applied.
+// Pakete: the first and simplest tab of Optimieren (VELOX 4 step B). Pick "Automatisch passend" (VELOX chooses for this PC - the
+// same package the Start button applies) or ONE base of data/presets.json (schema 2: Sicherer Boost, Gaming Max, Esport, Laptop &
+// Akku - each a strict superset of the one it extends) and tick add-on modules (Datenschutz, Streamer-Modus, FiveM / GTA V,
+// Feinschliff, Aufräumen). Every card says what it does, how risky it is and whether it needs a restart; the summary shows live what
+// really changes on THIS PC. "Prüfen und anwenden" hands the plan to the Plan-Motor (ctx.plan.go): ONE preview, ONE report, ONE undo.
 // composePreset() resolves exactly like core/Presets.ps1 Resolve-VxPreset.
 import { icon } from '../icons.js';
-import { h, clear, button, drawer, badge, riskBadge, needsBadge, checkbox, emptyState, stagger, plural, toast, RISK, append, viewTransition } from '../ui.js';
+import { h, clear, button, emptyState, stagger, plural, toast, RISK, append } from '../ui.js';
 
 const ORDER = { safe: 0, moderate: 1, risky: 2 };
 
@@ -169,184 +169,227 @@ export async function applyPreset(ctx, comp, ids, opts) {
 
 const fmt = (n) => new Intl.NumberFormat('de-DE').format(n);
 
+/**
+ * "Automatisch passend" - what the Start button applies: the package that fits this PC (tipKey + the Aufräumen module), only
+ * safe tweaks, as a plan of the source "auto" with the autopilot's measuring step. null while the PC is not recognised yet.
+ * { key, comp, plan (presetPlan), will, actions, done, more, cats, reboot, planObject() }
+ */
+export function autoPackage(ctx) {
+  if (!ctx.state.profile) return null;
+  const key = tipKey(ctx);
+  if (!key) return null;
+  const full = composePreset(ctx, key + '+clean');
+  if (!full) return null;
+  const safeIds = full.ids.filter(id => { const t = ctx.byId.get(id); return t && (t.risk === 'safe' || t.kind === 'action'); });
+  const comp = Object.assign({}, full, { ids: safeIds });
+  const plan = presetPlan(ctx, comp);
+  const bigPlan = presetPlan(ctx, full);
+  const will = plan.will.filter(t => t.risk === 'safe');
+  const byCat = new Map();
+  for (const t of will) { const n = ctx.catName(t.category); byCat.set(n, (byCat.get(n) || 0) + 1); }
+  return {
+    key, comp, plan, will, actions: plan.actions, done: plan.done.length,
+    more: Math.max(0, bigPlan.will.filter(t => !will.includes(t)).length),
+    cats: Array.from(byCat, ([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+    reboot: will.some(t => t.needs === 'reboot'),
+    name: 'Automatisch passend',
+    /** The plan of the source "auto". The one-shot clean-up is part of it; the preview lets the user untick it. */
+    planObject: () => ctx.plan.make({ source: 'auto', label: 'PC optimieren', ref: key, on: will.map(t => t.id), actions: plan.actions.map(t => t.id), options: { autopilot: true } })
+  };
+}
+
+/** A composition as a plan of the source "package": what it switches on, what the Streamer-Modus takes away and its clean-up actions. */
+export function packagePlanObject(ctx, comp, source = 'package') {
+  const isAction = (id) => (ctx.byId.get(id) || {}).kind === 'action';
+  const p = presetPlan(ctx, comp);
+  return ctx.plan.make({ source, label: comp.name, ref: comp.key || '', on: comp.ids.filter(id => !isAction(id)), off: p.revert.map(r => r.id), actions: comp.ids.filter(isAction) });
+}
+
+/** The option set the preview gets for every package: a tick per change, the clean-up as one tick, Detweak first as a choice. */
+export function packageReviewOptions(ctx, comp, extra = {}) {
+  return Object.assign({
+    title: comp.name, subtitle: 'Noch ist nichts passiert. Du siehst jede Änderung und kannst einzelne abwählen.', icon: (byId(ctx, comp.base) || {}).icon || 'stack',
+    selectable: true, cleanOptional: true, confirmLabel: 'Anwenden', runTitle: 'Dein PC wird eingestellt',
+    choices: comp.key ? [{ id: 'detweak', label: 'Vorher Detweak ausführen', desc: 'Setzt zuerst Tweaks anderer Tools auf Windows-Standard zurück und wendet danach dieses Paket an.', checked: false }] : []
+  }, extra);
+}
+
+const RISK_ORDER = ORDER;
+
 export default {
-  id: 'presets', title: 'Pakete', icon: 'stack', desc: 'Grundpaket wählen, Module dazu – du siehst genau, was sich bei dir ändert', keywords: 'profile pakete gaming esport laptop baukasten module streamer fivem datenschutz',
+  id: 'presets', title: 'Pakete', icon: 'stack', desc: 'Ein Paket wählen, Module dazu – du siehst genau, was sich bei dir ändert', keywords: 'profile pakete paket gaming esport laptop baukasten module streamer fivem datenschutz automatisch optimieren',
   mount(el, ctx, opts) {
     opts = opts || {};
     const kit = presetKit(ctx);
     if (!kit.bases.length) {
-      el.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'stack', title: 'Noch keine Presets', text: 'Die Paket-Liste ist leer. Du kannst Tweaks trotzdem einzeln unter „Anpassungen“ vormerken.', action: button({ label: 'Zu den Tweaks', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('tweaks') }) })));
+      el.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'stack', title: 'Noch keine Pakete', text: 'Die Paket-Liste ist leer. Du kannst Anpassungen trotzdem einzeln unter „Anpassungen“ vormerken.', action: button({ label: 'Zu den Anpassungen', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('tweaks') }) })));
       return;
     }
-    const start = parsePresetKey(ctx, opts.key || (ctx.cache.presetBuild && ctx.cache.presetBuild.key) || tipKey(ctx)) || parsePresetKey(ctx, kit.bases[0].id);
+    const tipStart = parsePresetKey(ctx, tipKey(ctx)) || parsePresetKey(ctx, kit.bases[0].id);
+    const given = opts.key ? parsePresetKey(ctx, opts.key) : (ctx.cache.presetBuild && ctx.cache.presetBuild.key ? parsePresetKey(ctx, ctx.cache.presetBuild.key) : null);
+    // "Automatisch passend" is the starting point (and what Start applies); a given key or an earlier choice of this visit wins
+    let auto = !given && !(ctx.cache.presetBuild && ctx.cache.presetBuild.custom);
+    const start = given || tipStart;
     let base = start.base;
     const addons = new Set(start.addons);
     let first = true;
+    let running = false;
 
+    const autoCard = h('div', { class: 'pk-auto-wrap', 'data-testid': 'pk-auto-wrap' });
     const baseGrid = h('div', { class: 'pk-bases', role: 'radiogroup', 'aria-label': 'Grundpaket', 'data-testid': 'pk-bases' });
     const addonGrid = h('div', { class: 'pk-addons', 'data-testid': 'pk-addons' });
     const summary = h('aside', { class: 'card pk-summary', 'aria-live': 'polite', 'data-testid': 'pk-summary' });
     const keyOf = () => [base].concat(kit.addons.filter(a => addons.has(a.id)).map(a => a.id)).join('+');
+    const choose = (fn) => { if (auto) { auto = false; const t = tipStart; base = t.base; addons.clear(); for (const a of t.addons) addons.add(a); } fn(); ctx.cache.presetBuild = { key: keyOf(), custom: true }; render(); };
+    const rebootCount = (pl) => pl.will.filter(t => t.needs === 'reboot').length;
+    const riskBadgeOf = (r) => { const x = RISK[r] || RISK.safe; return h('span', { class: 'badge badge-' + x.tone + ' pk-risk-b', 'data-risk': r, title: 'Höchstes Risiko: ' + x.label }, icon(x.icon, 12), h('span', { text: x.label })); };
 
     function render() {
       const key = keyOf();
-      ctx.cache.presetBuild = { key };
-      const comp = composePreset(ctx, key);
-      const plan = presetPlan(ctx, comp);
+      if (!auto) ctx.cache.presetBuild = { key, custom: true };
+      else ctx.cache.presetBuild = null;
+      const a = autoPackage(ctx);
+      const comp = auto && a ? a.comp : composePreset(ctx, key);
+      const plan = auto && a ? a.plan : presetPlan(ctx, comp);
       const tip = parsePresetKey(ctx, tipKey(ctx));
+      // ---- "Automatisch passend"
+      clear(autoCard);
+      if (a) {
+        const tipName = a.comp.name.replace(/ \+ Aufräumen$/, '');
+        const c = h('button', { class: ['pk-auto', 'ripple-host', auto && 'is-on'], type: 'button', role: 'radio', 'aria-checked': String(auto), 'data-testid': 'pk-auto', 'data-base': 'auto', 'data-preset': 'auto' },
+          h('span', { class: 'pk-icon' }, icon('sparkles', 20)),
+          h('span', { class: 'pk-auto-text' },
+            h('span', { class: 'pk-auto-top' }, h('span', { class: 'pk-name', text: 'Automatisch passend' }), h('span', { class: 'badge badge-accent pk-tip' }, icon('star', 11), h('span', { text: 'Empfohlen' }))),
+            h('span', { class: 'pk-tagline', text: 'VELOX wählt für deinen PC: ' + tipName + '. Nur sichere Anpassungen – nichts Riskantes.' })),
+          h('span', { class: 'pk-auto-meta' },
+            h('span', { class: 'pk-count' }, h('strong', { text: fmt(a.will.length + a.actions.length) }), h('span', { text: ' Änderungen bei dir' })),
+            h('span', { class: 'pk-auto-badges' }, riskBadgeOf('safe'), a.reboot ? h('span', { class: 'badge badge-neutral' }, icon('restart', 12), h('span', { text: 'Neustart empfohlen' })) : null)));
+        c.addEventListener('click', () => { if (auto) return; auto = true; render(); });
+        autoCard.appendChild(c);
+      }
       // ---- bases
       clear(baseGrid);
       for (const p of kit.bases) {
         const c = composePreset(ctx, [p.id].concat(Array.from(addons)).join('+'));
-        const n = changeCount(presetPlan(ctx, c));
+        const pl = presetPlan(ctx, c);
+        const n = changeCount(pl);
+        const rb = rebootCount(pl);
         const parent = p.extends ? byId(ctx, p.extends) : null;
         const extra = parent ? (p.ids || []).filter(id => !(parent.ids || []).includes(id)).length : 0;
-        const on = p.id === base;
+        const on = !auto && p.id === base;
         const isTip = tip && tip.base === p.id;
-        const card = h('button', { class: ['pk-base', 'ripple-host', on && 'is-on'], type: 'button', role: 'radio', 'aria-checked': String(on), 'data-base': p.id, 'data-preset': p.id },
+        const card = h('button', { class: ['pk-base', 'ripple-host', on && 'is-on'], type: 'button', role: 'radio', 'aria-checked': String(on), 'data-base': p.id, 'data-preset': p.id, title: p.desc || '' },
           h('span', { class: 'pk-base-top' },
             h('span', { class: 'pk-icon' }, icon(p.icon || 'stack', 20)),
             isTip ? h('span', { class: 'badge badge-accent pk-tip' }, icon('star', 11), h('span', { text: 'Tipp für dich' })) : h('span', { class: 'pk-radio', 'aria-hidden': 'true' })),
           h('span', { class: 'pk-name', text: p.name }),
           h('span', { class: 'pk-tagline', text: p.tagline || '' }),
           h('span', { class: 'pk-rel', text: parent ? '= ' + parent.name + ' + ' + fmt(extra) : 'Die Grundlage' }),
-          h('span', { class: 'pk-count' }, h('strong', { text: fmt(n) }), h('span', { text: n === 1 ? ' Änderung bei dir' : ' Änderungen bei dir' })));
-        card.addEventListener('click', () => { if (base === p.id) return; base = p.id; render(); });
+          h('span', { class: 'pk-count' }, h('strong', { text: fmt(n) }), h('span', { text: n === 1 ? ' Änderung bei dir' : ' Änderungen bei dir' })),
+          h('span', { class: 'pk-card-badges' }, riskBadgeOf(p.maxRisk || 'safe'), rb ? h('span', { class: 'badge badge-neutral', title: plural(rb, 'Anpassung wirkt', 'Anpassungen wirken') + ' erst nach einem Neustart' }, icon('restart', 12), h('span', { text: 'Neustart' })) : null));
+        card.addEventListener('click', () => { if (!auto && base === p.id) return; choose(() => { base = p.id; }); });
         card.addEventListener('keydown', (e) => {
           if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
           const i = kit.bases.findIndex(b => b.id === base); const d = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
-          base = kit.bases[(i + d + kit.bases.length) % kit.bases.length].id; render();
-          const nb = baseGrid.querySelector('[data-base="' + base + '"]'); if (nb) nb.focus(); e.preventDefault();
+          const nb = kit.bases[(i + d + kit.bases.length) % kit.bases.length].id;
+          choose(() => { base = nb; });
+          const f = baseGrid.querySelector('[data-base="' + nb + '"]'); if (f) f.focus(); e.preventDefault();
         });
-        card.tabIndex = on ? 0 : -1;
+        card.tabIndex = on || (auto && p === kit.bases[0]) ? 0 : -1;
         baseGrid.appendChild(card);
       }
       // ---- add-ons
       clear(addonGrid);
       const baseIds = new Set((composePreset(ctx, base) || { ids: [] }).ids);
-      for (const a of kit.addons) {
-        const on = addons.has(a.id);
-        const others = Array.from(addons).filter(x => x !== a.id);
+      for (const ad of kit.addons) {
+        const on = addons.has(ad.id) && !auto;
+        const others = Array.from(addons).filter(x => x !== ad.id);
         const without = presetPlan(ctx, composePreset(ctx, [base].concat(others).join('+')));
-        const withIt = presetPlan(ctx, composePreset(ctx, [base].concat(others, [a.id]).join('+')));
+        const withIt = presetPlan(ctx, composePreset(ctx, [base].concat(others, [ad.id]).join('+')));
         const delta = changeCount(withIt) - changeCount(without);
-        const adds = (a.ids || []).filter(id => !baseIds.has(id)).length;
-        const takes = (a.removes || []).length;
+        const adds = (ad.ids || []).filter(id => !baseIds.has(id)).length;
+        const takes = (ad.removes || []).length;
         let effect;
-        if (takes && !(a.ids || []).length) effect = 'lässt ' + fmt((a.removes || []).filter(r => comp.ids.includes(r.id) || baseIds.has(r.id) || withIt.revert.some(x => x.id === r.id)).length) + ' weg';
+        if (takes && !(ad.ids || []).length) effect = 'lässt ' + fmt((ad.removes || []).filter(r => comp.ids.includes(r.id) || baseIds.has(r.id) || withIt.revert.some(x => x.id === r.id)).length) + ' weg';
         else effect = (delta >= 0 ? '+' : '−') + fmt(Math.abs(delta)) + ' bei dir';
         // an add-on that the Streamer-Modus cancels out says so
-        const cancelled = on && a.id !== 'streaming' && addons.has('streaming') && (a.ids || []).length > 0 && (a.ids || []).every(id => ((byId(ctx, 'streaming') || {}).removes || []).some(r => r.id === id));
+        const cancelled = on && ad.id !== 'streaming' && addons.has('streaming') && (ad.ids || []).length > 0 && (ad.ids || []).every(id => ((byId(ctx, 'streaming') || {}).removes || []).some(r => r.id === id));
         const sw = h('span', { class: 'pk-switch', 'aria-hidden': 'true' }, h('span', { class: 'pk-switch-knob' }));
-        const card = h('button', { class: ['pk-addon', 'ripple-host', on && 'is-on'], type: 'button', role: 'switch', 'aria-checked': String(on), 'data-addon': a.id },
-          h('span', { class: 'pk-icon' }, icon(a.icon || 'plus', 18)),
+        const card = h('button', { class: ['pk-addon', 'ripple-host', on && 'is-on'], type: 'button', role: 'switch', 'aria-checked': String(on), 'data-addon': ad.id },
+          h('span', { class: 'pk-icon' }, icon(ad.icon || 'plus', 18)),
           h('span', { class: 'pk-addon-text' },
-            h('span', { class: 'pk-name', text: a.name }),
-            h('span', { class: 'pk-tagline', text: cancelled ? 'Mit Streamer-Modus ohne Wirkung – OBS hat Vorrang' : (a.tagline || '') })),
-          h('span', { class: 'pk-effect', text: effect, title: adds ? plural(adds, 'Tweak', 'Tweaks') + ' kommen zu „' + (byId(ctx, base) || {}).name + '“ dazu' : '' }),
+            h('span', { class: 'pk-name', text: ad.name }),
+            h('span', { class: 'pk-tagline', text: cancelled ? 'Mit Streamer-Modus ohne Wirkung – OBS hat Vorrang' : (ad.tagline || '') })),
+          h('span', { class: 'pk-effect', text: effect, title: adds ? plural(adds, 'Anpassung', 'Anpassungen') + ' kommen zu „' + (byId(ctx, base) || {}).name + '“ dazu' : '' }),
           sw);
-        card.addEventListener('click', () => { if (addons.has(a.id)) addons.delete(a.id); else addons.add(a.id); render(); });
+        card.addEventListener('click', () => choose(() => { if (addons.has(ad.id)) addons.delete(ad.id); else addons.add(ad.id); }));
         addonGrid.appendChild(card);
       }
-      renderSummary(comp, plan);
+      renderSummary(comp, plan, a);
       if (first) { stagger(baseGrid); stagger(addonGrid); first = false; }
     }
 
-    function renderSummary(comp, plan) {
+    function renderSummary(comp, plan, a) {
       clear(summary);
-      const n = changeCount(plan);
+      const n = auto && a ? a.will.length + a.actions.length : changeCount(plan);
       const feats = presetFeatures(ctx, comp);
-      const maxRisk = plan.all.reduce((m, t) => ORDER[t.risk] > ORDER[m] ? t.risk : m, 'safe');
-      const r = RISK[maxRisk];
+      const maxRisk = auto ? 'safe' : plan.all.reduce((m, t) => RISK_ORDER[t.risk] > RISK_ORDER[m] ? t.risk : m, 'safe');
+      const rb = rebootCount(plan);
       const row = (num, text, tone) => h('li', { class: 'pk-row' + (tone ? ' is-' + tone : '') }, h('strong', { text: fmt(num) }), h('span', { text }));
-      const view = button({ label: n ? 'Änderungen ansehen (' + fmt(n) + ')' : 'Alles schon aktiv', icon: n ? 'eye' : 'check', variant: 'primary', cls: 'btn-brand pk-go', disabled: !n, attrs: { 'data-testid': 'pk-review' }, onClick: () => openPreview(ctx, comp) });
+      const go = button({ label: n ? 'Prüfen und anwenden (' + fmt(n) + ')' : 'Alles schon aktiv', icon: n ? 'eye' : 'check', variant: 'primary', cls: 'btn-brand pk-go', disabled: !n || running, attrs: { 'data-testid': 'pk-review' }, onClick: () => review(comp, a) });
       const stageBtn = button({ label: 'Nur vormerken', icon: 'plus', variant: 'secondary', size: 'sm', disabled: !(plan.will.length + plan.revert.length), attrs: { 'data-testid': 'pk-stage' }, onClick: async () => {
-        const a = await ctx.stageMany(plan.will.map(t => t.id), true, { confirmed: true });
-        const b = plan.revert.length ? await ctx.stageMany(plan.revert.map(x => x.id), false, { confirmed: true }) : 0;
-        toast({ type: 'ok', title: plural(a + b, 'Änderung', 'Änderungen') + ' vorgemerkt', text: (plan.actions.length ? 'Aufräum-Aktionen laufen nur über „Anwenden“. ' : '') + 'Du findest alles unten in der Leiste.' });
+        const x = await ctx.stageMany(plan.will.map(t => t.id), true, { confirmed: true });
+        const y = plan.revert.length ? await ctx.stageMany(plan.revert.map(r => r.id), false, { confirmed: true }) : 0;
+        toast({ type: 'ok', title: plural(x + y, 'Änderung', 'Änderungen') + ' vorgemerkt', text: (plan.actions.length ? 'Aufräum-Aktionen laufen nur über „Anwenden“. ' : '') + 'Du findest alles unten in der Leiste.' });
       } });
+      const r = RISK[maxRisk];
       append(summary,
-        h('div', { class: 'eyebrow', text: 'Dein Preset' }),
-        h('h2', { class: 'pk-sum-name', 'data-testid': 'pk-name', text: comp.name }),
+        h('div', { class: 'eyebrow', text: 'Dein Paket' }),
+        h('h2', { class: 'pk-sum-name', 'data-testid': 'pk-name', text: auto ? 'Automatisch passend' : comp.name }),
+        auto && a ? h('p', { class: 'fine pk-sum-sub', text: 'Gewählt für deinen PC: ' + a.comp.name.replace(/ \+ Aufräumen$/, '') + '.' }) : null,
         h('div', { class: 'pk-big' }, h('strong', { class: 'pk-big-n', 'data-testid': 'pk-count', text: fmt(n) }), h('span', { text: n === 1 ? 'Änderung bei dir' : 'Änderungen bei dir' })),
         h('ul', { class: 'pk-rows' },
-          plan.will.length ? row(plan.will.length, plan.will.length === 1 ? 'wird eingeschaltet' : 'werden eingeschaltet') : null,
-          plan.revert.length ? row(plan.revert.length, 'zurückgesetzt (Streamer-Modus)', 'rev') : null,
+          (auto && a ? a.will.length : plan.will.length) ? row(auto && a ? a.will.length : plan.will.length, (auto && a ? a.will.length : plan.will.length) === 1 ? 'wird eingeschaltet' : 'werden eingeschaltet') : null,
+          !auto && plan.revert.length ? row(plan.revert.length, 'zurückgesetzt (Streamer-Modus)', 'rev') : null,
           plan.actions.length ? row(plan.actions.length, plan.actions.length === 1 ? 'einmalige Aufräum-Aktion' : 'einmalige Aufräum-Aktionen') : null,
           plan.done.length ? row(plan.done.length, 'schon aktiv', 'muted') : null,
           plan.na.length ? row(plan.na.length, 'passen nicht zu deinem PC', 'muted') : null),
         plan.x3d.length ? h('div', { class: 'note note-info pk-x3d', 'data-testid': 'pk-x3d' }, icon('cpu', 15), h('span', { text: 'Deine Ryzen-X3D-CPU mit zwei Chiplets braucht „Ausbalanciert“: ' + plan.x3d.map(t => t.name).join(', ') + ' lässt VELOX weg.' })) : null,
-        feats.lost.length ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Fällt weg' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-lost' }, feats.lost.map(f => h('span', { class: 'pk-chip is-lost', text: f.text })))) : null,
-        feats.kept.length ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Bleibt' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-kept' }, feats.kept.map(f => h('span', { class: 'pk-chip', text: f.text })))) : null,
+        feats.lost.length && !auto ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Fällt weg' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-lost' }, feats.lost.map(f => h('span', { class: 'pk-chip is-lost', text: f.text })))) : null,
+        feats.kept.length && !auto ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Bleibt' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-kept' }, feats.kept.map(f => h('span', { class: 'pk-chip', text: f.text })))) : null,
         h('div', { class: 'pk-risk' }, h('span', { class: 'fine', text: 'Höchstes Risiko' }), h('span', { class: 'badge badge-' + r.tone }, icon(r.icon, 12), h('span', { text: r.label }))),
-        h('div', { class: 'pk-actions' }, view, stageBtn),
-        h('p', { class: 'fine', text: 'Vor dem Anwenden siehst du jede einzelne Änderung. Riskante Tweaks sind nie dabei, alles wird gesichert.' }));
+        h('div', { class: 'pk-risk' }, h('span', { class: 'fine', text: 'Neustart' }), h('span', { class: 'fine pk-restart', 'data-testid': 'pk-restart', text: (auto && a ? a.reboot : rb > 0) ? 'empfohlen' : 'nicht nötig' })),
+        h('div', { class: 'pk-actions' }, go, stageBtn),
+        h('p', { class: 'fine', text: 'Vor dem Anwenden siehst du jede einzelne Änderung. Alles wird gesichert – „Alles rückgängig“ gibt es danach mit einem Klick.' }));
+    }
+
+    async function review(comp, a) {
+      if (running) return;
+      running = true; render();
+      try {
+        const plan = auto && a ? a.planObject() : packagePlanObject(ctx, comp);
+        const o = auto && a
+          ? { title: 'Automatisch passend', subtitle: 'Noch ist nichts passiert. Du siehst jede Änderung und kannst einzelne abwählen.', icon: 'sparkles', selectable: true, cleanOptional: true, confirmLabel: 'Optimieren', runTitle: 'Dein PC wird optimiert' }
+          : packageReviewOptions(ctx, comp);
+        o.beforeRun = (c) => { if (c.choices && c.choices.detweak) { ctx.navigate('detweak', { thenApply: comp.key }); return false; } return true; };
+        await ctx.plan.go(plan, o);
+      } finally { running = false; if (el.isConnected) render(); }
     }
 
     append(el,
       h('div', { class: 'pk' },
         h('div', { class: 'pk-main' },
           h('section', { class: 'pk-step' },
-            h('div', { class: 'pk-step-head' }, h('span', { class: 'pk-step-n', text: '1' }), h('div', {}, h('h2', { class: 'section-title', text: 'Grundpaket' }), h('p', { class: 'section-desc', text: 'Jedes Paket enthält alles aus dem davor – nichts doppelt, nichts versteckt.' }))),
-            baseGrid),
+            h('div', { class: 'pk-step-head' }, h('span', { class: 'pk-step-n', text: '1' }), h('div', {}, h('h2', { class: 'section-title', text: 'Dein Paket' }), h('p', { class: 'section-desc', text: 'Lass VELOX wählen – oder nimm ein Grundpaket. Jedes enthält alles aus dem davor, nichts doppelt, nichts versteckt.' }))),
+            autoCard, baseGrid),
           h('section', { class: 'pk-step' },
-            h('div', { class: 'pk-step-head' }, h('span', { class: 'pk-step-n', text: '2' }), h('div', {}, h('h2', { class: 'section-title', text: 'Module dazu' }), h('p', { class: 'section-desc', text: 'Kreuz an, was du zusätzlich willst. Der Streamer-Modus nimmt weg, was beim Streamen stört.' }))),
+            h('div', { class: 'pk-step-head' }, h('span', { class: 'pk-step-n', text: '2' }), h('div', {}, h('h2', { class: 'section-title', text: 'Module dazu' }), h('p', { class: 'section-desc', text: 'Kreuz an, was du zusätzlich willst – Pakete lassen sich kombinieren. Der Streamer-Modus nimmt weg, was beim Streamen stört.' }))),
             addonGrid)),
         summary));
     render();
-    const rerender = () => { if (el.isConnected) render(); };
+    const rerender = () => { if (el.isConnected && !running) render(); };
     ctx.on('statuses', rerender);
     ctx.on('catalog', rerender);
     ctx.on('state', rerender);
   }
 };
-
-/** The full diff before anything happens (drawer). */
-export function openPreview(ctx, comp) {
-  const plan = presetPlan(ctx, comp);
-  let detweakFirst = false;
-  const n = changeCount(plan);
-  const listItem = (t, state, why) => h('li', { class: 'pv-item pv-' + state, 'data-id': t.id },
-    h('div', { class: 'pv-text' }, h('div', { class: 'pv-name', text: t.name }), h('div', { class: 'pv-desc', text: why || (state === 'na' ? (t.naReason || 'Passt nicht zu deinem PC') : t.desc) })),
-    h('div', { class: 'pv-badges' }, state === 'will' ? riskBadge(t.risk) : null, state === 'will' || state === 'rev' ? needsBadge(t.needs) : null, state === 'done' ? badge('Schon aktiv', 'ok', 'check') : null,
-      state === 'rev' ? badge('Wird zurückgesetzt', 'neutral', 'undo') : null, state === 'na' ? badge('Nicht verfügbar', 'neutral', 'lock') : null, state === 'x3d' ? badge('Bei deiner CPU weggelassen', 'neutral', 'cpu') : null,
-      t.kind === 'action' ? badge('Einmalig', 'neutral', 'play') : null));
-  const sect = (title, items, state, open, testid) => {
-    if (!items.length) return null;
-    return h('details', { class: 'pv-sect', open: !!open, 'data-testid': testid }, h('summary', {}, icon('chevronRight', 14), h('span', { text: title }), h('span', { class: 'pv-count', text: String(items.length) })),
-      h('ul', { class: 'pv-list' }, items.map(x => x.t ? listItem(x.t, state, x.why) : listItem(x, state))));
-  };
-  const needsReboot = plan.will.concat(plan.revert.map(r => r.t)).some(t => t.needs === 'reboot');
-  const summary = h('div', { class: 'pv-summary' },
-    h('div', { class: 'pv-stat' }, h('strong', { text: fmt(plan.will.length + plan.actions.length) }), h('span', { text: 'werden geändert' })),
-    h('div', { class: 'pv-stat' }, h('strong', { text: fmt(plan.revert.length) }), h('span', { text: 'zurückgesetzt' })),
-    h('div', { class: 'pv-stat' }, h('strong', { text: fmt(plan.done.length) }), h('span', { text: 'schon aktiv' })));
-  const label = () => detweakFirst ? 'Weiter zu Detweak' : (n ? 'Anwenden (' + fmt(n) + ')' : 'Alles schon aktiv');
-  const applyBtn = button({ label: label(), icon: n ? 'bolt' : 'check', variant: 'primary', disabled: !n, attrs: { 'data-testid': 'preset-apply' } });
-  const dtBox = checkbox({
-    label: 'Vorher Detweak ausführen', desc: 'Setzt zuerst Tweaks anderer Tools auf Windows-Standard zurück und wendet danach dieses Preset an.',
-    onChange: (v) => { detweakFirst = v; applyBtn.querySelector('.btn-label').textContent = label(); applyBtn.disabled = !v && !n; }
-  });
-  const descs = [comp.base].concat(comp.addons).map(id => (ctx.presets.find(p => p.id === id) || {}));
-  const body = h('div', { class: 'pv' },
-    h('div', { class: 'pv-parts' }, descs.map(p => h('p', { class: 'pv-desc-main' }, h('strong', { text: p.name + ': ' }), h('span', { text: p.desc || '' })))),
-    summary,
-    needsReboot ? h('div', { class: 'note note-info' }, icon('restart', 15), h('span', { text: 'Einige Änderungen wirken erst nach einem Neustart.' })) : null,
-    n ? null : h('div', { class: 'note note-ok' }, icon('checkCircle', 15), h('span', { text: 'Alles aus diesem Preset ist bei dir schon eingestellt.' })),
-    sect('Wird eingeschaltet', plan.will, 'will', true, 'pv-will'),
-    sect('Wird zurückgesetzt – passt nicht zum Streamer-Modus', plan.revert, 'rev', true, 'pv-rev'),
-    sect('Einmalige Aufräum-Aktionen', plan.actions, 'will', true, 'pv-actions'),
-    sect('Schon aktiv', plan.done, 'done', false, 'pv-done'),
-    sect('Bei deiner CPU weggelassen (Ryzen X3D)', plan.x3d, 'x3d', false, 'pv-x3d'),
-    sect('Passt nicht zu deinem PC', plan.na, 'na', false, 'pv-na'),
-    dtBox);
-  let d;
-  const cancel = button({ label: 'Abbrechen', variant: 'ghost', onClick: () => d.close(false) });
-  const base = ctx.presets.find(p => p.id === comp.base) || {};
-  viewTransition(() => { d = drawer({ title: comp.name, subtitle: base.tagline, icon: base.icon || 'stack', body, footer: [cancel, applyBtn] }); }, 'vt-shared');
-  applyBtn.addEventListener('click', async () => {
-    d.close(true);
-    if (detweakFirst) { ctx.navigate('detweak', { thenApply: comp.key }); return; }
-    await applyPreset(ctx, comp);
-  });
-}

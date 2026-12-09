@@ -1,6 +1,8 @@
-// KI-Optimierer: goal, free text, KI provider (Claude Code / Claude API / Groq / Smart-Analyse, see
-// ui/js/ai.js), radar scan driven by the job log, then before -> after score rings, findings with
-// fixes and a selectable plan.
+// KI-Vorschlag: "Sag, was du willst" (the wish in your own words, VELOX 4 step B) plus an optional goal, KI provider
+// (Claude Code / Claude API / Groq / Smart-Analyse, see ui/js/ai.js), radar scan driven by the job log, then before -> after score
+// rings, findings with fixes and the plan. The plan is shown as a short list; "Plan ansehen und anwenden" hands it to the Plan-Motor
+// as a plan of the source "ai" (ONE preview with a tick per change, ONE report with "Alles rückgängig") - the KI only suggests,
+// and only tweaks of the catalog get through (core/Claude.ps1 Select-VxClaudePlan; the Plan-Motor checks every id again).
 import { icon } from '../icons.js';
 import { h, clear, button, checkbox, scoreRing, toast, plural, riskBadge, badge, stagger, reducedMotion, emptyState, confirmDialog, append, radioKeys, spinner, setBar } from '../ui.js';
 import { api } from '../api.js';
@@ -17,6 +19,8 @@ export const GOALS = [
   { id: 'streaming', label: 'Streaming', icon: 'broadcast', desc: 'Spielen und streamen' },
   { id: 'fivem', label: 'FiveM', icon: 'car', desc: 'FiveM und GTA V' }
 ];
+
+const WISH_EXAMPLES = ['Mehr FPS in FiveM', 'Weniger Ruckler beim Streamen', 'Mein PC soll leiser und kühler sein', 'Schneller starten und weniger Hintergrund-Programme'];
 
 const SEV = { good: ['Gut', 'ok', 'checkCircle'], info: ['Hinweis', 'info', 'info'], warn: ['Warnung', 'warn', 'warn'], bad: ['Problem', 'error', 'xCircle'] };
 export function severityBadge(sev) {
@@ -62,7 +66,11 @@ export default {
       goalBox.appendChild(b);
     }
     radioKeys(goalBox, (b) => b.click());
-    const text = h('textarea', { class: 'textarea', rows: 3, maxLength: 600, placeholder: 'Beschreib dein Problem, z. B. „FiveM ruckelt in der Stadt“', 'aria-label': 'Problem beschreiben (optional)', value: ctx.cache.advisorText || '' });
+    const text = h('textarea', { class: 'textarea wish-text', rows: 3, maxLength: 600, placeholder: 'z. B. „Mehr FPS in FiveM“, „Mein PC soll leiser und kühler sein“ oder „Weniger Ruckler beim Streamen“', 'aria-label': 'Dein Wunsch in Worten', 'data-testid': 'advisor-wish', value: ctx.cache.advisorText || '' });
+    const wishChips = h('div', { class: 'wish-chips', 'aria-label': 'Beispiele' }, WISH_EXAMPLES.map(w => {
+      const b = h('button', { class: 'wish-chip', type: 'button', 'data-testid': 'wish-example', onClick: () => { text.value = w; text.focus(); } }, h('span', { text: w }));
+      return b;
+    }));
     const eng = h('div', { class: 'prov-grid', role: 'radiogroup', 'aria-label': 'KI auswählen', 'data-testid': 'ai-providers' });
     const provHint = h('div', { class: 'prov-hint' });
     const claudeOpts = h('div', { class: 'claude-opts' },
@@ -111,10 +119,10 @@ export default {
     const startBtn = button({ label: 'Analyse starten', icon: 'sparkles', variant: 'primary', cls: 'btn-brand btn-lg', onClick: () => start(), attrs: { 'data-testid': 'advisor-start' } });
     const setup = h('section', { class: 'card ai-setup pad-24' },
       h('div', { class: 'ai-setup-grid' },
+        h('div', { class: 'ai-field ai-wish' }, h('div', { class: 'field-label', text: 'Sag, was du willst' }), text, wishChips),
         h('div', { class: 'ai-field' }, h('div', { class: 'field-label', text: 'Worauf soll optimiert werden?' }), goalBox),
-        h('div', { class: 'ai-field' }, h('div', { class: 'field-label', text: 'Was stört dich? (optional)' }), text),
         h('div', { class: 'ai-field' }, h('div', { class: 'field-label', text: 'Welche KI?' }), eng, provHint, claudeOpts)),
-      h('div', { class: 'ai-setup-foot' }, h('p', { class: 'fine', text: 'Die Analyse verändert nichts. Du entscheidest danach, was angewendet wird.' }), startBtn));
+      h('div', { class: 'ai-setup-foot' }, h('p', { class: 'fine', text: 'Die KI schlägt nur vor – es verändert sich nichts, bevor du den Plan siehst und bestätigst.' }), startBtn));
 
     const stage = h('div', { class: 'ai-stage' });
     append(el, setup, stage);
@@ -245,16 +253,16 @@ export default {
           f.fix ? button({ label: fixLabel, size: 'sm', variant: f.severity === 'good' ? 'ghost' : 'secondary', icon: f.fix.type === 'tweaks' ? 'bolt' : f.fix.type === 'open' ? 'external' : 'arrowRight', onClick: () => applyFix(ctx, f.fix), cls: 'finding-fix' }) : null));
       }
 
-      // plan
+      // plan - a short list; ticking single changes happens in the ONE preview of the Plan-Motor
       const planItems = (r.plan || []).map(p => ({ p, t: ctx.byId.get(p.id) })).filter(x => x.t);
-      const sel = new Set(planItems.filter(x => ctx.applicable(x.t) && !ctx.isApplied(x.t.id)).map(x => x.t.id));
+      const open = () => planItems.filter(x => ctx.applicable(x.t) && !ctx.isApplied(x.t.id)).map(x => x.t.id);
       const planList = h('div', { class: 'plan-list' });
-      const SHOW = 12;
+      const SHOW = 8;
       let firstPlan = true;
-      let showAll = planItems.length <= SHOW + 3;
+      let showAll = planItems.length <= SHOW + 2;
       const moreBtn = button({ label: '', variant: 'ghost', size: 'sm', iconRight: 'chevronDown', cls: 'plan-more', onClick: () => { showAll = true; renderPlan(); } });
-      const applyBtn = button({ label: '', icon: 'bolt', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'plan-apply' } });
-      const stageBtn = button({ label: 'Nur vormerken', icon: 'plus', variant: 'secondary' });
+      const applyBtn = button({ label: '', icon: 'eye', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'plan-apply' } });
+      const stageBtn = button({ label: 'Nur vormerken', icon: 'plus', variant: 'secondary', attrs: { 'data-testid': 'plan-stage' } });
       const PRIO = { 1: 'Priorität hoch', 2: 'Priorität mittel', 3: 'Priorität niedrig' };
       function renderPlan() {
         clear(planList);
@@ -263,19 +271,14 @@ export default {
         const visible = showAll ? ordered : ordered.slice(0, SHOW);
         visible.forEach(({ p, t }, i) => {
           const done = ctx.isApplied(t.id); const na = !ctx.applicable(t);
-          const cb = checkbox({ checked: sel.has(t.id), disabled: done || na, onChange: (v) => { if (v) sel.add(t.id); else sel.delete(t.id); updateBtns(); } });
-          cb.input.setAttribute('aria-label', t.name);
           planList.appendChild(h('div', { class: ['plan-item', (done || na) && 'is-done'], 'data-id': t.id, style: { '--i': String(Math.min(i, 20)) } },
-            cb,
             h('div', { class: 'plan-text' }, h('div', { class: 'plan-name', text: t.name }), h('div', { class: 'plan-reason', text: p.reason || t.desc })),
             h('div', { class: 'plan-badges' },
               done ? badge('Schon aktiv', 'ok', 'check') : na ? badge('Nicht verfügbar', 'neutral', 'lock') : badge(PRIO[p.priority] || PRIO[2], p.priority === 1 ? 'accent' : 'neutral'),
               riskBadge(t.risk))));
         });
         if (!showAll) {
-          const hidden = ordered.length - visible.length;
-          const hiddenSel = ordered.slice(SHOW).filter(x => sel.has(x.t.id)).length;
-          moreBtn.querySelector('.btn-label').textContent = 'Weitere ' + hidden + ' Vorschläge anzeigen' + (hiddenSel ? ' (' + hiddenSel + ' davon ausgewählt)' : '');
+          moreBtn.querySelector('.btn-label').textContent = 'Weitere ' + (ordered.length - visible.length) + ' Vorschläge anzeigen';
           planList.appendChild(moreBtn);
         }
         if (animate && firstPlan) stagger(planList);
@@ -283,33 +286,43 @@ export default {
         updateBtns();
       }
       function updateBtns() {
-        applyBtn.querySelector('.btn-label').textContent = 'Plan anwenden (' + sel.size + ')';
-        applyBtn.disabled = !sel.size;
-        stageBtn.disabled = !sel.size;
+        const n = open().length;
+        applyBtn.querySelector('.btn-label').textContent = n ? 'Plan ansehen und anwenden (' + n + ')' : 'Alles schon aktiv';
+        applyBtn.disabled = !n;
+        stageBtn.disabled = !n;
       }
       applyBtn.addEventListener('click', async () => {
-        const ids = Array.from(sel);
+        const ids = open();
+        if (!ids.length) return;
         const risky = ids.map(id => ctx.byId.get(id)).filter(t => t && t.risk === 'risky');
         if (risky.length && ctx.settings.confirmRisky !== false) {
-          const ok = await confirmDialog({ title: 'Plan enthält riskante Tweaks', text: risky.map(t => t.name + ': ' + (t.warning || '')).join(' '), danger: true, checkbox: 'Ich weiß, was ich tue', confirmLabel: 'Anwenden' });
+          const ok = await confirmDialog({ title: 'Plan enthält riskante Tweaks', text: risky.map(t => t.name + ': ' + (t.warning || '')).join(' '), danger: true, checkbox: 'Ich weiß, was ich tue', confirmLabel: 'Weiter zur Vorschau' });
           if (!ok) return;
         }
-        // the KI only suggests: the plan runs through the Plan-Motor like every other one (source "ai")
-        const run = await ctx.plan.run(ctx.plan.make({ source: 'ai', label: engineShort(r), on: ids, options: { allowRisky: risky.length > 0 } }), { title: 'KI-Plan wird angewendet' });
-        if (run.ok) {
-          for (const id of ids) { sel.delete(id); ctx.pending.delete(id); }
-          r.planApplied = planItems.every(({ t }) => ctx.isApplied(t.id) || !ctx.applicable(t));
-          ctx.emit('pending'); ctx.emit('advisor'); renderPlan();
-        }
+        // the KI only suggests: the plan runs through the Plan-Motor like every other one (source "ai"): ONE preview, ONE report
+        const wish = (ctx.cache.advisorText || '').replace(/\s+/g, ' ').trim();
+        const label = engineShort(r) + (wish ? ': „' + (wish.length > 36 ? wish.slice(0, 35) + '…' : wish) + '“' : '');
+        applyBtn.disabled = true;
+        try {
+          const res = await ctx.plan.go(ctx.plan.make({ source: 'ai', label, ref: wish.slice(0, 120), on: ids, options: { allowRisky: risky.length > 0 } }), {
+            title: 'Dein Plan', subtitle: (wish ? '„' + (wish.length > 80 ? wish.slice(0, 79) + '…' : wish) + '“ – ' : '') + 'Noch ist nichts passiert. Du kannst einzelne Änderungen abwählen.', icon: 'brain',
+            selectable: true, confirmLabel: 'Plan anwenden', runTitle: 'KI-Plan wird angewendet'
+          });
+          if (res && res.ok) {
+            for (const id of ids) ctx.pending.delete(id);
+            r.planApplied = planItems.every(({ t }) => ctx.isApplied(t.id) || !ctx.applicable(t));
+            ctx.emit('pending'); ctx.emit('advisor');
+          }
+        } finally { if (applyBtn.isConnected) renderPlan(); }
       });
       stageBtn.addEventListener('click', async () => {
-        const n = await ctx.stageMany(Array.from(sel), true, { confirmed: false });
+        const n = await ctx.stageMany(open(), true, { confirmed: false });
         toast({ type: 'ok', title: plural(n, 'Tweak', 'Tweaks') + ' vorgemerkt', text: 'Du findest sie unten in der Leiste.' });
       });
       renderPlan();
 
       const planCard = h('section', { class: 'card pad-24' },
-        h('div', { class: 'card-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein Plan' }), h('p', { class: 'section-desc', text: planItems.length ? 'Abgehakte Tweaks werden angewendet. Alles wird vorher gesichert.' : 'Keine Vorschläge – dein PC ist für dieses Ziel schon optimal eingestellt.' })),
+        h('div', { class: 'card-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein Plan' }), h('p', { class: 'section-desc', text: planItems.length ? 'In der Vorschau siehst du jede Änderung und kannst einzelne abwählen. Alles wird vorher gesichert.' : 'Keine Vorschläge – dein PC ist für dieses Ziel schon optimal eingestellt.' })),
           planItems.length ? h('div', { class: 'card-actions' }, stageBtn, applyBtn) : null),
         planItems.length ? planList : emptyState({ icon: 'checkCircle', title: 'Nichts zu tun', text: 'Alle passenden Tweaks sind schon aktiv.' }));
 
@@ -324,6 +337,7 @@ export default {
 
     idle();
     if (opts && opts.autostart) requestAnimationFrame(() => start());
+    else if (opts && opts.focus === 'wish') requestAnimationFrame(() => text.focus());
   }
 };
 
