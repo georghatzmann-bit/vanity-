@@ -29,6 +29,27 @@ export function displayOrder(r) {
   return { core, optional };
 }
 
+/** The Einfach BIOS-Check: the items flagged easy in the data (rank order, at most 7), the ones to do first. */
+export const EASY_MAX = 7;
+export function easyItems(r, texts) {
+  const byId = new Map(((texts && texts.items) || []).map(t => [t.id, t]));
+  const picked = [];
+  for (const it of (r && r.items) || []) {
+    const t = byId.get(it.id);
+    if (!t || !t.easy) continue;
+    if (t.easy.hideWhenUnknown && it.status === 'unknown') continue;
+    picked.push({ it, t, rank: Number(t.easy.rank) || 99 });
+  }
+  const top = picked.sort((a, b) => a.rank - b.rank).slice(0, EASY_MAX);
+  return top.sort((a, b) => (STATUS_RANK[a.it.status] - STATUS_RANK[b.it.status]) || (a.rank - b.rank));
+}
+/** First sentence of a text (the plain "Warum" of the Einfach check). */
+export function firstSentence(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^.*?[.!?](?=\s|$)/);
+  return (m ? m[0] : t).trim();
+}
+
 const cut = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 /** The phone link (docs/ARCHITECTURE.md "BIOS checklist link format"): everything after the #. */
@@ -73,6 +94,7 @@ const cleanCpu = (n) => String(n || '').replace(/\((R|TM|C)\)/gi, '').replace(/\
 export default {
   id: 'bios', title: 'BIOS', icon: 'board', desc: 'Was du im BIOS für deine Spiele einstellen solltest', keywords: 'bios uefi mainboard xmp expo docp resizable bar rebar secure boot tpm csm pbo curve optimizer x3d bitlocker',
   mount(el, ctx) {
+    const einfach = ctx.isEinfach();
     let res = ctx.cache.bios || null;
     let scanning = false;
     const open = new Set();   // expanded item ids (survive a re-render)
@@ -107,7 +129,21 @@ export default {
     const keyLine = h('p', { class: 'bs-key' });
     const printHead = h('header', { class: 'bs-print-head', 'aria-hidden': 'true' });
 
-    append(el,
+    const warnHead = h('div', { class: 'section-head', hidden: true }, h('div', {}, h('h2', { class: 'section-title', text: 'Gut zu wissen' }), h('p', { class: 'section-desc', text: 'Das solltest du vor dem Ändern im BIOS im Kopf haben.' })));
+    const sysLine = h('p', { class: 'bs-sysline', 'data-testid': 'bios-sysline' });
+    const easyBox = h('div', { class: 'bs-list', 'data-testid': 'bios-easy' });
+    const stabBox = h('section', { class: 'card bs-stab', 'data-testid': 'bios-stability', hidden: true });
+    if (einfach) {
+      append(el,
+        printHead,
+        hero,
+        sysLine,
+        h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), keyLine)),
+        h('section', { class: 'card bs-list-card' }, easyBox),
+        warnHead,
+        warnBox,
+        h('div', { class: 'bs-more' }, ctx.moreControlLink('bios', 'Alle Punkte, Risiko-Hinweise und Feintuning in Profi')));
+    } else append(el,
       printHead,
       hero,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Was VELOX über Mainboard, BIOS und Hardware gelesen hat.' }))),
@@ -116,7 +152,8 @@ export default {
       warnBox,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Deine Checkliste' }), keyLine)),
       h('section', { class: 'card bs-list-card' }, coreList),
-      h('div', { class: 'section-head bs-opt-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Optional – für Fortgeschrittene' }), h('p', { class: 'section-desc', text: 'Bringt etwas mehr, braucht aber Zeit zum Testen oder hilft nur bei bestimmten Problemen.' }))),
+      h('div', { class: 'section-head bs-opt-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Feintuning – für Erfahrene' }), h('p', { class: 'section-desc', text: 'Bringt etwas mehr, braucht aber Zeit zum Testen oder hilft nur bei bestimmten Problemen. Jeder Punkt zeigt sein Risiko.' }))),
+      stabBox,
       h('section', { class: 'card bs-list-card' }, optList),
       hiddenBox);
     stagger(el, ':scope > *');
@@ -141,6 +178,7 @@ export default {
       rebootBtn.title = rb.available ? 'Der PC startet neu und öffnet direkt das BIOS' : (rb.reason || '');
       rebootNote.hidden = !!rb.available;
       rebootNote.textContent = rb.available ? '' : (rb.reason || '');
+      if (einfach) { renderEasyAll(); return; }
       renderSys();
       renderWarnings();
       const v = vendorInfo();
@@ -151,7 +189,74 @@ export default {
       renderList(coreList, core, 'Für deinen PC gibt es hier nichts zu tun.');
       renderList(optList, optional, 'Keine optionalen Punkte für deinen PC.');
       renderHidden();
+      renderStability();
       renderPrintHead();
+    }
+
+    // ---------------------------------------------------------------- Einfach: the BIOS-Check
+    function renderEasyAll() {
+      const f = res.facts || {};
+      const rows = easyItems(res, texts());
+      const ok = rows.filter(x => x.it.status === 'ok').length;
+      const todo = rows.filter(x => x.it.status === 'todo').length;
+      const unk = rows.filter(x => x.it.status === 'unknown').length;
+      countNum.textContent = String(ok);
+      countOf.textContent = ' von ' + rows.length;
+      countSub.textContent = !rows.length ? 'Für deinen PC gibt es nichts zu prüfen.' : todo || unk ? [todo ? (todo === 1 ? '1 Punkt solltest du einstellen' : todo + ' Punkte solltest du einstellen') : null, unk ? unk + ' kann nur das BIOS selbst sagen' : null].filter(Boolean).join(' · ') : 'Alles passt – dein BIOS ist gut eingestellt.';
+      countSub.classList.toggle('is-todo', !!todo);
+      const b = f.board || {}; const c = f.cpu || {}; const r = f.ram || {};
+      sysLine.textContent = [[b.vendorName, b.model].filter(Boolean).join(' '), cleanCpu(c.name), r.totalGB ? fmtNumber(r.totalGB) + ' GB ' + (r.type && r.type !== 'unknown' ? r.type : 'RAM') : null].filter(Boolean).join('  ·  ');
+      renderWarnings(true);
+      const v = vendorInfo();
+      keyLine.className = 'section-desc bs-key';
+      clear(keyLine);
+      append(keyLine, 'BIOS öffnen: beim Start ', h('strong', { text: v.biosKey || 'Entf oder F2' }), ' drücken. ', v.save || '');
+      clear(easyBox);
+      if (!rows.length) easyBox.appendChild(h('p', { class: 'bs-empty muted', text: 'Für deinen PC gibt es hier nichts zu tun.' }));
+      for (const x of rows) easyBox.appendChild(easyRow(x.it, x.t));
+      renderPrintHead();
+    }
+
+    function easyRow(it, txt) {
+      const detailId = 'bs-e-' + it.id;
+      const isOpen = open.has(it.id);
+      const ic = { ok: 'checkCircle', todo: 'alert', unknown: 'info' }[it.status];
+      const head = h('button', { class: 'bs-ehead', type: 'button', 'aria-expanded': String(isOpen), 'aria-controls': detailId },
+        h('span', { class: 'bs-emark is-' + it.status, 'data-status': it.status, 'aria-label': statusLabel(it, txt) }, icon(ic, 20)),
+        h('span', { class: 'bs-etext' },
+          h('span', { class: 'bs-title', text: txt.title }),
+          h('span', { class: 'bs-ewhy', text: it.note && it.status !== 'unknown' ? it.note : firstSentence(txt.why) })),
+        h('span', { class: 'bs-estate', text: statusLabel(it, txt) }),
+        icon('chevronDown', 16, 'bs-chev'));
+      const { steps, own } = stepsFor(txt, res.vendor, res.cpuVendor);
+      const v = vendorInfo();
+      const verified = own && (txt.verified || []).includes(res.vendor);
+      const detail = h('div', { class: 'bs-detail', id: detailId, hidden: !isOpen },
+        h('p', { class: 'bs-why', text: txt.why || '' }),
+        (it.neededBy || []).length ? h('p', { class: 'bs-info' }, badge('Wichtig für ' + it.neededBy.join(', '), 'info', 'gamepad')) : null,
+        steps.length ? h('div', { class: 'bs-steps-wrap' },
+          h('div', { class: 'bs-steps-title', text: own ? 'So geht’s bei ' + (v.name || 'deinem Mainboard') : 'So geht’s' }),
+          h('ol', { class: 'bs-steps' }, steps.map(x => h('li', { text: x }))),
+          verified ? null : h('p', { class: 'bs-path-note', 'data-testid': 'bios-path-note', text: own ? (texts().general || {}).pathNote : (texts().general || {}).unknownPath })) : null);
+      const art = h('article', { class: 'bs-item bs-easy-item' + (isOpen ? ' is-open' : ''), 'data-id': it.id, 'data-status': it.status }, head, detail);
+      head.addEventListener('click', () => {
+        const now = head.getAttribute('aria-expanded') !== 'true';
+        head.setAttribute('aria-expanded', String(now));
+        detail.hidden = !now;
+        art.classList.toggle('is-open', now);
+        if (now) open.add(it.id); else open.delete(it.id);
+      });
+      return art;
+    }
+
+    /** Profi: how to test stability, once, above the fine-tuning list. */
+    function renderStability() {
+      clear(stabBox);
+      const g = (texts().general || {}).stability;
+      const any = optList.querySelector('[data-advanced="true"]');
+      stabBox.hidden = !g || !any;
+      if (stabBox.hidden) return;
+      append(stabBox, h('div', { class: 'bs-stab-head' }, icon('shieldCheck', 18), h('h3', { text: g.title })), h('p', { class: 'muted', text: g.intro }), h('ol', { class: 'bs-steps' }, (g.steps || []).map(x => h('li', { text: x }))));
     }
 
     function renderEmpty() {
@@ -161,7 +266,8 @@ export default {
       clear(sys);
       if (scanning) { for (let i = 0; i < 6; i++) sys.appendChild(h('div', { class: 'card bs-fact is-loading' }, skeleton(3))); }
       clear(warnBox); clear(coreList); clear(optList);
-      if (!scanning) coreList.appendChild(emptyState({ icon: 'board', title: 'Noch nicht geprüft', text: 'VELOX liest Mainboard, BIOS und Hardware aus – das dauert nur ein paar Sekunden.', action: button({ label: 'Jetzt prüfen', icon: 'search', variant: 'secondary', size: 'sm', onClick: () => scan(true) }) }));
+      if (einfach) { clear(easyBox); sysLine.textContent = scanning ? '' : sysLine.textContent; }
+      if (!scanning) (einfach ? easyBox : coreList).appendChild(emptyState({ icon: 'board', title: 'Noch nicht geprüft', text: 'VELOX liest Mainboard, BIOS und Hardware aus – das dauert nur ein paar Sekunden.', action: button({ label: 'Jetzt prüfen', icon: 'search', variant: 'secondary', size: 'sm', onClick: () => scan(true) }) }));
     }
 
     function fact(key, ic, label, value, subs, state) {
@@ -192,9 +298,13 @@ export default {
         fact('boot', 'shieldCheck', 'Start & Sicherheit', mode, [onOff(fw.secureBoot, 'Secure Boot an', 'Secure Boot aus'), tpm.state === 'on' ? pill('TPM ' + (tpm.version || '2.0'), 'ok') : tpm.state === 'off' ? pill('TPM aus', 'todo') : tpm.state === 'old' ? pill('TPM ' + tpm.version, 'todo') : null, bl === 'on' ? pill('BitLocker an') : bl === 'suspended' ? pill('BitLocker pausiert') : null]));
     }
 
-    function renderWarnings() {
+    function renderWarnings(onlyImportant) {
       clear(warnBox);
-      const ws = res.warnings || [];
+      let ws = res.warnings || [];
+      if (onlyImportant) ws = ws.filter(w => w.severity === 'bad' || w.severity === 'warn');
+      warnBox.hidden = !!onlyImportant && !ws.length;
+      warnHead.hidden = warnBox.hidden || !onlyImportant;
+      if (warnBox.hidden) return;
       const byId = new Map((texts().warnings || []).map(w => [w.id, w]));
       if (!ws.length) {
         warnBox.appendChild(h('div', { class: 'bs-ok-line' }, icon('checkCircle', 18), h('span', { text: 'Alles im grünen Bereich: kein altes BIOS, kein Legacy-Start, kein BitLocker-Stolperstein.' })));
@@ -208,7 +318,7 @@ export default {
         else if (w.tweak && ctx.byId.get(w.tweak)) act = button({ label: 'In VELOX ansehen', size: 'sm', variant: 'ghost', iconRight: 'arrowRight', onClick: () => ctx.navigate('tweaks', { query: ctx.byId.get(w.tweak).name }) });
         warnBox.appendChild(h('div', { class: 'bs-warn ' + sev.cls, 'data-warning': w.id },
           h('span', { class: 'bs-warn-icon' }, icon(sev.icon, 18)),
-          h('div', { class: 'bs-warn-text' }, h('strong', { text: t.title || w.id }), h('p', { text: t.text || '' }), w.detail ? h('p', { class: 'bs-warn-detail', text: w.detail }) : null),
+          h('div', { class: 'bs-warn-text' }, h('strong', { text: t.title || w.id }), h('p', { text: onlyImportant ? firstSentence(t.text) : (t.text || '') }), w.detail ? h('p', { class: 'bs-warn-detail', text: w.detail }) : null),
           act));
       }
     }
@@ -228,6 +338,7 @@ export default {
         h('span', { class: 'bs-title', text: txt.title }),
         h('span', { class: 'bs-badges' },
           (it.neededBy || []).length ? badge('Wichtig für ' + it.neededBy.join(', '), 'info', 'gamepad') : null,
+          txt.advanced ? badge('Für Erfahrene', 'neutral', 'wrench') : null,
           riskBadge(txt.risk || 'safe')),
         icon('chevronDown', 16, 'bs-chev'));
       const v = vendorInfo();
@@ -239,8 +350,9 @@ export default {
         steps.length ? h('div', { class: 'bs-steps-wrap' },
           h('div', { class: 'bs-steps-title', text: own ? 'So geht’s bei ' + (v.name || 'deinem Mainboard') : 'So geht’s (allgemein)' }),
           h('ol', { class: 'bs-steps' }, steps.map(s => h('li', { text: s }))),
-          verified ? null : h('p', { class: 'bs-path-note', text: (texts().general || {}).pathNote || 'Menünamen können je nach BIOS-Version anders heißen.' })) : null);
-      const art = h('article', { class: 'bs-item' + (isOpen ? ' is-open' : ''), 'data-id': it.id, 'data-status': it.status },
+          verified ? null : h('p', { class: 'bs-path-note', text: own ? ((texts().general || {}).pathNote || 'Menünamen können je nach BIOS-Version anders heißen.') : ((texts().general || {}).unknownPath || 'Bei deinem Board anders benannt.') })) : null,
+        (txt.stability || []).length ? h('div', { class: 'bs-stability' }, h('div', { class: 'bs-steps-title', text: 'Stabilität testen' }), h('ul', {}, txt.stability.map(x => h('li', { text: x })))) : null);
+      const art = h('article', { class: 'bs-item' + (isOpen ? ' is-open' : ''), 'data-id': it.id, 'data-status': it.status, 'data-advanced': String(!!txt.advanced) },
         head,
         it.note ? h('p', { class: 'bs-note', text: it.note }) : null,
         detail);
@@ -307,6 +419,9 @@ export default {
       const url = biosLink(res);
       let svg;
       try { svg = qrSvg(url, { label: 'QR-Code: BIOS-Checkliste fürs Handy' }); } catch (e) { toast({ type: 'error', title: 'QR-Code geht nicht', text: e.message }); return; }
+      // a longer list = a denser code: give every module at least 5 px so a phone camera reads it from a normal distance
+      const modules = Number(String(svg.getAttribute('viewBox') || '').split(/\s+/)[2]) || 0;
+      const tileSize = Math.max(216, Math.ceil(modules * 5));
       const urlBox = h('code', { class: 'bs-url', 'data-testid': 'bios-link', text: url });
       let entry;
       const copy = button({ label: 'Link kopieren', icon: 'file', variant: 'secondary', onClick: async () => {
@@ -318,7 +433,7 @@ export default {
         title: 'Checkliste aufs Handy', icon: 'phone',
         text: 'Scanne den Code mit der Kamera deines Handys. Die Liste öffnet sich auf der VELOX-Website – so hast du die Schritte vor Augen, während der PC im BIOS ist.',
         body: h('div', { class: 'bs-qr-body' },
-          h('div', { class: 'bs-qr-tile', 'data-testid': 'bios-qr-code' }, svg),
+          h('div', { class: 'bs-qr-tile', 'data-testid': 'bios-qr-code', style: { width: tileSize + 'px', height: tileSize + 'px' } }, svg),
           h('div', { class: 'bs-qr-side' },
             h('p', { class: 'bs-qr-privacy' }, icon('lock', 14), h('span', { text: 'Im Link stehen nur Kürzel wie „RAM-Profil: fehlt“ und dein Mainboard-Modell – nach dem #-Zeichen. Diesen Teil schickt kein Browser an einen Server.' })),
             urlBox)),

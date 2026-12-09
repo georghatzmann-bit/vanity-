@@ -805,7 +805,7 @@ $BiosGpuTags = @('rebar-capable')
 $BiosFacts = @{
     'ram.profile' = @('on', 'off', 'unknown'); 'ram.dualChannel' = @('yes', 'no', 'unknown'); 'gpu.rebar' = @('on', 'off', 'unknown')
     'firmware.mode' = @('uefi', 'legacy', 'unknown'); 'firmware.csm' = @('on', 'off', 'unknown'); 'firmware.secureBoot' = @('on', 'off', 'unknown')
-    'tpm.state' = @('on', 'off', 'old', 'unknown'); 'virtualization.advice' = @('needed', 'nocost', 'optional', 'unknown')
+    'tpm.state' = @('on', 'off', 'old', 'unknown'); 'tpm.ftpmStutter' = @('low', 'high', 'unknown'); 'virtualization.advice' = @('needed', 'nocost', 'optional', 'unknown')
     'bitlocker.state' = @('on', 'off', 'suspended', 'unknown')
 }
 # warning ids core/Bios.ps1 Get-VxBiosReport has a rule for
@@ -852,6 +852,16 @@ if (-not $File -and (Test-Path -LiteralPath $biosFile)) {
         if (Has-Prop $rl 'risky') { Add-Err $bw 'no risky BIOS recommendations (riskLabels.risky)' }
         $gen = Get-Prop $bd 'general'
         foreach ($k in @('pathNote', 'intro', 'saveNote')) { Test-BiosText "$bw general.$k" (Get-Prop $gen $k) 300 }
+        foreach ($k in @('easyIntro', 'unknownPath')) { Test-BiosText "$bw general.$k" (Get-Prop $gen $k) 300 }
+        $gst = Get-Prop $gen 'stability'
+        if ($null -eq $gst) { Add-Err $bw 'general.stability missing (the "so testest du" guidance)' }
+        else {
+            Test-BiosText "$bw general.stability.title" (Get-Prop $gst 'title') 60
+            Test-BiosText "$bw general.stability.intro" (Get-Prop $gst 'intro') 300
+            $gsteps = @(Get-Prop $gst 'steps')
+            if ($gsteps.Count -lt 2 -or $gsteps.Count -gt 6) { Add-Err $bw 'general.stability.steps needs 2-6 steps' }
+            $gi = 0; foreach ($x in $gsteps) { Test-BiosText "$bw general.stability.steps[$gi]" $x 260; $gi++ }
+        }
         if ([string](Get-Prop $gen 'recoveryUrl') -ne 'https://aka.ms/myrecoverykey') { Add-Err $bw 'general.recoveryUrl must be https://aka.ms/myrecoverykey' }
         $ven = Get-Prop $bd 'vendors'
         foreach ($v in $BiosVendors) {
@@ -911,6 +921,20 @@ if (-not $File -and (Test-Path -LiteralPath $biosFile)) {
                     if (@(Get-Prop $chk 'ok').Count -eq 0) { Add-Err $iw 'check.ok must name at least one value' }
                 }
             }
+            # VELOX 3: the Einfach BIOS-Check (easy.rank orders it, at most 7 are shown), the "für Erfahrene" flag, the stability guidance
+            $easy = Get-Prop $it 'easy'
+            if ($null -ne $easy) {
+                if (-not (Test-IsInt (Get-Prop $easy 'rank')) -or [int](Get-Prop $easy 'rank') -lt 1 -or [int](Get-Prop $easy 'rank') -gt 12) { Add-Err $iw 'easy.rank must be 1..12' }
+                foreach ($k in @($easy.PSObject.Properties.Name)) { if (@('rank', 'hideWhenUnknown') -notcontains $k) { Add-Err $iw "easy.${k}: only rank|hideWhenUnknown" } }
+            }
+            if ((Has-Prop $it 'advanced') -and -not ((Get-Prop $it 'advanced') -is [bool])) { Add-Err $iw 'advanced must be true|false' }
+            if ((Has-Prop $it 'stability')) {
+                $stl = @(Get-Prop $it 'stability')
+                if ($stl.Count -lt 1 -or $stl.Count -gt 4) { Add-Err $iw 'stability needs 1-4 lines' }
+                $si = 0; foreach ($x in $stl) { Test-BiosText "$iw stability[$si]" $x 220; $si++ }
+                if ([string](Get-Prop $it 'risk') -eq 'safe' -and -not (Get-Prop $it 'advanced')) { Add-Err $iw 'stability guidance belongs to moderate or advanced items' }
+            }
+            if ($null -ne $easy -and [string](Get-Prop $it 'risk') -eq 'moderate' -and [string](Get-Prop $it 'id') -ne 'virtualization') { Add-Err $iw 'a moderate item is not part of the Einfach check' }
             $feat = Get-Prop $it 'feature'
             if ($null -ne $feat -and $BiosNeeds -notcontains [string]$feat) { Add-Err $iw "unknown feature '$feat'" }
             if ((Has-Prop $it 'direction') -and @('on', 'off') -notcontains [string](Get-Prop $it 'direction')) { Add-Err $iw 'direction must be on|off' }

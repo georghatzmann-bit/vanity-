@@ -71,7 +71,8 @@
       "tpm": {
         "state": "on",
         "version": "2.0",
-        "kind": "firmware"
+        "kind": "firmware",
+        "ftpmStutter": "high"
       },
       "games": [
         {
@@ -190,6 +191,42 @@
         "priority": "normal",
         "neededBy": [],
         "note": ""
+      },
+      {
+        "id": "ftpm-stutter",
+        "code": "ft",
+        "section": "optional",
+        "status": "todo",
+        "priority": "normal",
+        "neededBy": [],
+        "note": "Dein BIOS ist 55 Monate alt. Bei AMD mit fTPM waren kurze Ruckler bekannt – BIOS-Updates beheben sie."
+      },
+      {
+        "id": "fast-boot",
+        "code": "fb",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
+      },
+      {
+        "id": "mem-timings",
+        "code": "mt",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
+      },
+      {
+        "id": "power-limits",
+        "code": "pl",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
       }
     ],
     "hidden": [
@@ -266,7 +303,19 @@
         "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
         "intro": "VELOX ändert nichts im BIOS – es liest nur aus und zeigt dir, was du selbst einstellen kannst.",
         "saveNote": "Im BIOS gilt eine Änderung erst nach „Speichern und neu starten“. Weißt du nicht weiter: „Load Optimized Defaults“ setzt alles auf Werkseinstellung.",
-        "recoveryUrl": "https://aka.ms/myrecoverykey"
+        "recoveryUrl": "https://aka.ms/myrecoverykey",
+        "easyIntro": "Die wichtigsten Punkte für deinen PC. Ein Haken heißt: passt schon. Ein Ausrufezeichen: das solltest du im BIOS einstellen. Ein Fragezeichen: das kann nur das BIOS selbst sagen.",
+        "unknownPath": "Bei deinem Board anders benannt – such im BIOS nach den Begriffen aus den Schritten.",
+        "stability": {
+          "title": "So testest du, ob es stabil ist",
+          "intro": "Jede Änderung an Takt, Spannung oder Timings kann den PC instabil machen. VELOX verspricht dafür keinen Gewinn – ändere in kleinen Schritten und teste nach jedem.",
+          "steps": [
+            "Pro Schritt nur eine Einstellung ändern, dann speichern und neu starten.",
+            "20–30 Minuten Volllast fahren, zum Beispiel mit Cinebench, OCCT oder y-cruncher. Bei Arbeitsspeicher: ein Speichertest über mehrere Stunden.",
+            "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde spielen.",
+            "Abstürze, Neustarts oder blaue Bildschirme heißen: letzten Schritt zurücknehmen. Im Zweifel hilft „Load Optimized Defaults“."
+          ]
+        }
       },
       "vendors": {
         "asus": {
@@ -356,6 +405,9 @@
           "section": "core",
           "impact": 3,
           "risk": "safe",
+          "easy": {
+            "rank": 1
+          },
           "title": "RAM-Profil an (XMP / EXPO)",
           "why": "Ohne Profil läuft dein Arbeitsspeicher oft nur mit Grundtakt – zum Beispiel 2133 statt 3600 MHz. Mit Profil läuft er so schnell, wie es auf der Packung steht. Das bringt in vielen Spielen spürbar mehr FPS und ruhigere Bildzeiten.",
           "info": "Das Profil hat der RAM-Hersteller getestet. Der erste Start danach kann bei DDR5 ein paar Minuten dauern (der Speicher wird eingemessen) – nicht ausschalten. Stürzt der PC danach ab oder startet nicht sauber, schalte das Profil wieder aus.",
@@ -401,6 +453,9 @@
           "section": "core",
           "impact": 3,
           "risk": "safe",
+          "easy": {
+            "rank": 2
+          },
           "title": "RAM im Dual-Channel (richtige Steckplätze)",
           "why": "Mit zwei Riegeln in den richtigen Steckplätzen arbeitet der Speicher doppelt so breit. Nur ein Riegel – oder zwei im selben Kanal – kostet in CPU-lastigen Spielen viele FPS.",
           "info": "Das ist keine BIOS-Einstellung, sondern eine Frage der Steckplätze. Bei Laptops ist der Speicher oft fest verlötet.",
@@ -419,6 +474,9 @@
           "section": "core",
           "impact": 2,
           "risk": "safe",
+          "easy": {
+            "rank": 3
+          },
           "title": "Resizable BAR an (mit Above 4G Decoding)",
           "why": "Damit kann der Prozessor auf den ganzen Grafikspeicher auf einmal zugreifen. Das bringt in vielen neuen Spielen ein paar Prozent mehr FPS – bei Intel-Arc-Karten ist es Pflicht.",
           "info": "Geht nur, wenn Windows im UEFI-Modus startet (CSM aus). Erst „Above 4G Decoding“ einschalten, dann „Re-Size BAR“. Manche Boards zeigen die zweite Option erst nach einmal Speichern und Neustart. Fehlt sie ganz, hilft oft ein BIOS-Update.",
@@ -504,6 +562,9 @@
           "section": "core",
           "impact": 1,
           "risk": "safe",
+          "easy": {
+            "rank": 4
+          },
           "title": "Secure Boot an",
           "why": "Schützt den Start von Windows vor Schadsoftware. Viele Anti-Cheats verlangen es inzwischen: Valorant, League of Legends, FACEIT, Battlefield 6 und Call of Duty starten sonst nicht. Kostet keine FPS.",
           "info": "Geht nur im UEFI-Modus (CSM aus). Zeigt das BIOS „Setup Mode“ oder ist Secure Boot ausgegraut, lade zuerst die Standardschlüssel („Install Default Secure Boot Keys“ / „Restore Factory Keys“).",
@@ -543,6 +604,9 @@
           "section": "core",
           "impact": 1,
           "risk": "safe",
+          "easy": {
+            "rank": 5
+          },
           "title": "TPM 2.0 an (fTPM / Intel PTT)",
           "why": "Windows 11 braucht es, und Anti-Cheats wie Riot Vanguard, FACEIT und Call of Duty prüfen es. Bei fast allen PCs steckt das TPM im Prozessor und muss nur eingeschaltet werden.",
           "info": "Ruckelt ein AMD-PC alle paar Minuten ganz kurz, war früher oft das fTPM schuld – ein BIOS-Update behebt das. Schalte TPM nie aus, solange BitLocker an ist: Dann fragt Windows beim Start nach dem Wiederherstellungsschlüssel.",
@@ -661,6 +725,13 @@
           "section": "optional",
           "impact": 2,
           "risk": "moderate",
+          "stability": [
+            "Nach jeder Änderung 20–30 Minuten Volllast, zum Beispiel Cinebench-Schleife, OCCT oder y-cruncher.",
+            "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde.",
+            "Abstürze, Neustarts oder „WHEA“-Fehler im Ereignisprotokoll: den Wert um 5 verkleinern.",
+            "Ein bestandener Test ist eine Momentaufnahme – kein Garant für immer."
+          ],
+          "advanced": true,
           "title": "Curve Optimizer (Undervolting) für Ryzen",
           "why": "Mit einem negativen Curve-Optimizer-Wert braucht der Prozessor weniger Spannung: Er bleibt kühler und hält seinen Boost-Takt länger. Typisch sind ein paar Prozent mehr Leistung bei weniger Hitze.",
           "info": "Nur, wenn du gern testest: in kleinen Schritten (−10, dann −15, −20) und nach jedem Schritt Spiele und einen Stabilitätstest laufen lassen. Bei Abstürzen den Wert verkleinern. Niemals Spannungen erhöhen – VELOX empfiehlt nur das Absenken. Bei X3D-Prozessoren: kein Übertakten, nur Curve Optimizer.",
@@ -707,6 +778,11 @@
           "section": "optional",
           "impact": 2,
           "risk": "moderate",
+          "stability": [
+            "Nach jeder Änderung 20–30 Minuten Volllast und danach ein anspruchsvolles Spiel.",
+            "Bei Abstürzen oder Neustarts den Wert verkleinern oder zurück auf „Auto“."
+          ],
+          "advanced": true,
           "title": "5800X3D & Co.: nur sanft undervolten",
           "why": "Die X3D-Prozessoren der Ryzen-5000-Reihe sind gesperrt: Übertakten geht nicht. Erlaubt ist nur ein negativer Curve Optimizer – er macht den Prozessor kühler und hält den Takt höher.",
           "info": "Je nach Mainboard geht das im BIOS (neuere BIOS-Versionen, bei MSI „Kombo Strike“) oder unter Windows mit dem kostenlosen Programm „PBO2 Tuner“, das dann bei jedem Start mitlaufen muss. Fang mit −10 an, teste, geh höchstens bis −30. Niemals Spannung erhöhen.",
@@ -733,6 +809,10 @@
           "section": "optional",
           "impact": 1,
           "risk": "moderate",
+          "stability": [
+            "Ein paar Tage normal nutzen. Hängt der PC beim Start oder stürzt er ab, die Option wieder auf „Auto“ stellen."
+          ],
+          "advanced": true,
           "title": "Schneller starten: Memory Context Restore",
           "why": "PCs mit Ryzen 7000/9000 und DDR5 messen den Speicher oft bei jedem Start neu ein – das dauert. Mit „Memory Context Restore“ merkt sich das Board das Ergebnis und startet deutlich schneller.",
           "info": "Bringt keine FPS, nur einen schnelleren Start. Wird der PC danach instabil oder startet nicht, schalte es wieder aus – bei manchen Speicher-Kits und BIOS-Versionen macht es Probleme.",
@@ -754,6 +834,7 @@
           "section": "optional",
           "impact": 1,
           "risk": "safe",
+          "advanced": true,
           "title": "C-States: nur bei Rucklern anfassen",
           "why": "C-States lassen den Prozessor in Pausen Strom sparen. Normal bleiben sie an („Auto“). Nur wenn ein Spiel trotz hoher FPS immer wieder kurz hakt, kann Ausschalten helfen – der PC braucht dann mehr Strom und wird wärmer.",
           "steps": {
@@ -786,6 +867,10 @@
           "section": "optional",
           "impact": 1,
           "risk": "moderate",
+          "easy": {
+            "rank": 7,
+            "hideWhenUnknown": true
+          },
           "title": "Virtualisierung (SVM / VT-x): nur aus, wenn du sie nie brauchst",
           "why": "Ist Virtualisierung an, nutzt Windows sie für die „Speicher-Integrität“ (VBS). Das kann ein paar Prozent FPS kosten. Ausschalten lohnt sich nur, wenn du keine virtuellen Maschinen, kein WSL und keine Android-Emulatoren (BlueStacks & Co.) nutzt.",
           "info": "Einfacher und jederzeit umkehrbar: die Speicher-Integrität direkt in Windows ausschalten (Windows-Sicherheit → Gerätesicherheit → Kernisolierung). Battlefield 6 und FACEIT verlangen VBS – dann muss es an bleiben.",
@@ -852,6 +937,112 @@
           },
           "statusText": {
             "u": "optional"
+          },
+          "verified": []
+        },
+        {
+          "id": "ftpm-stutter",
+          "code": "ft",
+          "section": "optional",
+          "impact": 2,
+          "risk": "safe",
+          "easy": {
+            "rank": 6
+          },
+          "title": "AMD: kurze Ruckler durch fTPM – BIOS aktuell halten",
+          "why": "Bei manchen AMD-Ryzen-PCs hat der Firmware-TPM (fTPM) früher alle paar Minuten ein kurzes Ruckeln verursacht. AMD hat das mit BIOS-Updates behoben. Die Lösung ist ein aktuelles BIOS – nicht, das TPM auszuschalten.",
+          "info": "Schalte fTPM nicht aus, wenn du Windows 11 oder Anti-Cheats wie Vanguard nutzt – sie brauchen ein TPM. Vor einem BIOS-Update: wichtige Dateien sichern und den BitLocker-Schlüssel bereithalten. Ein Update ist immer ein kleines Risiko – mach es nur, wenn du wirklich Ruckler hast.",
+          "steps": {
+            "generic": [
+              "Auf der Support-Seite deines Mainboards die neueste BIOS-Version suchen und herunterladen.",
+              "Die Datei auf einen USB-Stick (FAT32) kopieren und entpacken.",
+              "Im BIOS die Update-Funktion öffnen (ASUS: „EZ Flash“, MSI: „M-Flash“, Gigabyte: „Q-Flash“, ASRock: „Instant Flash“).",
+              "Die Datei wählen und den PC währenddessen nicht ausschalten. Danach das BIOS neu einstellen, vor allem das RAM-Profil."
+            ]
+          },
+          "statusText": {
+            "o": "BIOS ist aktuell genug",
+            "t": "BIOS-Update empfohlen",
+            "u": "im Blick behalten"
+          },
+          "verified": []
+        },
+        {
+          "id": "fast-boot",
+          "code": "fb",
+          "section": "optional",
+          "impact": 1,
+          "risk": "safe",
+          "easy": {
+            "rank": 8
+          },
+          "title": "Fast Boot im BIOS: Komfort, kein FPS-Thema",
+          "why": "Fast Boot überspringt beim Start Prüfungen und kann den Start verkürzen. Mit FPS hat das nichts zu tun. Es kann aber dazu führen, dass USB-Geräte beim Start fehlen oder du schwer ins BIOS kommst – dann hilft Ausschalten.",
+          "info": "Das ist etwas anderes als der „Schnellstart“ von Windows (in den Energieoptionen). Beides darfst du unabhängig voneinander an- oder ausschalten.",
+          "steps": {
+            "generic": [
+              "Im BIOS im Bereich „Boot“ nach „Fast Boot“ suchen.",
+              "Normal: an lassen. Aus nur, wenn USB-Geräte beim Start fehlen oder du nicht ins BIOS kommst.",
+              "F10 → speichern und neu starten."
+            ]
+          },
+          "statusText": {
+            "u": "Geschmackssache"
+          },
+          "verified": []
+        },
+        {
+          "id": "mem-timings",
+          "code": "mt",
+          "section": "optional",
+          "impact": 1,
+          "risk": "moderate",
+          "advanced": true,
+          "title": "RAM-Timings feinjustieren (nur für Erfahrene)",
+          "why": "Nach dem RAM-Profil lassen sich einzelne Timings weiter verändern. Das ist Handarbeit mit viel Testen, und der Gewinn in Spielen ist meist klein. VELOX nennt dafür keine Zahlen und verspricht nichts.",
+          "info": "Instabiler Arbeitsspeicher macht Abstürze und kann Dateien beschädigen. Vorher muss das RAM-Profil laufen und getestet sein. Danach immer nur eine Sache auf einmal ändern.",
+          "stability": [
+            "Speichertest über mehrere Stunden, zum Beispiel MemTest86 (startet ohne Windows) oder TestMem5.",
+            "Bei einem einzigen Fehler: Timings lockern oder das RAM-Profil neu laden.",
+            "Danach eine Woche Spiele und normale Arbeit beobachten, bevor du weiter änderst."
+          ],
+          "steps": {
+            "generic": [
+              "Im Bereich „OC“ bzw. „Tweaker“ nach „DRAM Timing Control“ oder „Memory Timings“ suchen.",
+              "Nichts auf Verdacht ändern: nur eine Einstellung pro Schritt, mit Werten aus Anleitungen für deinen RAM-Typ.",
+              "Danach den Speicher testen.",
+              "Wird es instabil: „Load Optimized Defaults“ und das RAM-Profil neu laden."
+            ]
+          },
+          "statusText": {
+            "u": "nur für Erfahrene"
+          },
+          "verified": []
+        },
+        {
+          "id": "power-limits",
+          "code": "pl",
+          "section": "optional",
+          "impact": 1,
+          "risk": "moderate",
+          "advanced": true,
+          "title": "Leistungsgrenzen (PL1/PL2, PPT): auf Standard lassen",
+          "why": "Die Grenzen für Stromverbrauch und Takt (Intel PL1/PL2, AMD PPT/TDC/EDC) bestimmen, wie lange der Prozessor voll boostet. Viele Boards stellen sie großzügiger ein als nötig. In Spielen bringt mehr Verbrauch meist wenig – dafür wird es lauter und heißer.",
+          "info": "Für Spiele ist „Auto“ oder „Intel Default Settings“ fast immer richtig. VELOX empfiehlt nie, Grenzen oder Spannungen zu erhöhen. Bei Intel der 13./14. Generation siehe auch „Intel-Standardwerte“.",
+          "stability": [
+            "Temperaturen unter Last beobachten, zum Beispiel mit HWiNFO.",
+            "Taktet der Prozessor wegen Hitze herunter oder wird der PC sehr laut: Grenzen zurück auf „Auto“.",
+            "Nach jeder Änderung ein Stabilitätstest wie bei Curve Optimizer."
+          ],
+          "steps": {
+            "generic": [
+              "Im Bereich „OC“ bzw. „Tweaker“ nach „Power Limit“, „PL1“, „PL2“ oder „PPT“ suchen.",
+              "Auf „Auto“ oder die Intel-Standardwerte stellen – nicht erhöhen.",
+              "F10 → speichern und neu starten, dann die Temperaturen im Spiel beobachten."
+            ]
+          },
+          "statusText": {
+            "u": "auf Standard lassen"
           },
           "verified": []
         }
@@ -976,7 +1167,8 @@
       "tpm": {
         "state": "unknown",
         "version": null,
-        "kind": null
+        "kind": null,
+        "ftpmStutter": "unknown"
       },
       "games": [],
       "virtualization": {
@@ -1064,6 +1256,33 @@
         "priority": "normal",
         "neededBy": [],
         "note": ""
+      },
+      {
+        "id": "fast-boot",
+        "code": "fb",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
+      },
+      {
+        "id": "mem-timings",
+        "code": "mt",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
+      },
+      {
+        "id": "power-limits",
+        "code": "pl",
+        "section": "optional",
+        "status": "unknown",
+        "priority": "normal",
+        "neededBy": [],
+        "note": ""
       }
     ],
     "hidden": [
@@ -1085,6 +1304,10 @@
       },
       {
         "id": "amd-mcr",
+        "reason": "Passt nicht zu deinem Prozessor."
+      },
+      {
+        "id": "ftpm-stutter",
         "reason": "Passt nicht zu deinem Prozessor."
       }
     ],
@@ -1144,7 +1367,19 @@
         "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
         "intro": "VELOX ändert nichts im BIOS – es liest nur aus und zeigt dir, was du selbst einstellen kannst.",
         "saveNote": "Im BIOS gilt eine Änderung erst nach „Speichern und neu starten“. Weißt du nicht weiter: „Load Optimized Defaults“ setzt alles auf Werkseinstellung.",
-        "recoveryUrl": "https://aka.ms/myrecoverykey"
+        "recoveryUrl": "https://aka.ms/myrecoverykey",
+        "easyIntro": "Die wichtigsten Punkte für deinen PC. Ein Haken heißt: passt schon. Ein Ausrufezeichen: das solltest du im BIOS einstellen. Ein Fragezeichen: das kann nur das BIOS selbst sagen.",
+        "unknownPath": "Bei deinem Board anders benannt – such im BIOS nach den Begriffen aus den Schritten.",
+        "stability": {
+          "title": "So testest du, ob es stabil ist",
+          "intro": "Jede Änderung an Takt, Spannung oder Timings kann den PC instabil machen. VELOX verspricht dafür keinen Gewinn – ändere in kleinen Schritten und teste nach jedem.",
+          "steps": [
+            "Pro Schritt nur eine Einstellung ändern, dann speichern und neu starten.",
+            "20–30 Minuten Volllast fahren, zum Beispiel mit Cinebench, OCCT oder y-cruncher. Bei Arbeitsspeicher: ein Speichertest über mehrere Stunden.",
+            "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde spielen.",
+            "Abstürze, Neustarts oder blaue Bildschirme heißen: letzten Schritt zurücknehmen. Im Zweifel hilft „Load Optimized Defaults“."
+          ]
+        }
       },
       "vendors": {
         "asus": {
@@ -1234,6 +1469,9 @@
           "section": "core",
           "impact": 3,
           "risk": "safe",
+          "easy": {
+            "rank": 1
+          },
           "title": "RAM-Profil an (XMP / EXPO)",
           "why": "Ohne Profil läuft dein Arbeitsspeicher oft nur mit Grundtakt – zum Beispiel 2133 statt 3600 MHz. Mit Profil läuft er so schnell, wie es auf der Packung steht. Das bringt in vielen Spielen spürbar mehr FPS und ruhigere Bildzeiten.",
           "info": "Das Profil hat der RAM-Hersteller getestet. Der erste Start danach kann bei DDR5 ein paar Minuten dauern (der Speicher wird eingemessen) – nicht ausschalten. Stürzt der PC danach ab oder startet nicht sauber, schalte das Profil wieder aus.",
@@ -1279,6 +1517,9 @@
           "section": "core",
           "impact": 3,
           "risk": "safe",
+          "easy": {
+            "rank": 2
+          },
           "title": "RAM im Dual-Channel (richtige Steckplätze)",
           "why": "Mit zwei Riegeln in den richtigen Steckplätzen arbeitet der Speicher doppelt so breit. Nur ein Riegel – oder zwei im selben Kanal – kostet in CPU-lastigen Spielen viele FPS.",
           "info": "Das ist keine BIOS-Einstellung, sondern eine Frage der Steckplätze. Bei Laptops ist der Speicher oft fest verlötet.",
@@ -1297,6 +1538,9 @@
           "section": "core",
           "impact": 2,
           "risk": "safe",
+          "easy": {
+            "rank": 3
+          },
           "title": "Resizable BAR an (mit Above 4G Decoding)",
           "why": "Damit kann der Prozessor auf den ganzen Grafikspeicher auf einmal zugreifen. Das bringt in vielen neuen Spielen ein paar Prozent mehr FPS – bei Intel-Arc-Karten ist es Pflicht.",
           "info": "Geht nur, wenn Windows im UEFI-Modus startet (CSM aus). Erst „Above 4G Decoding“ einschalten, dann „Re-Size BAR“. Manche Boards zeigen die zweite Option erst nach einmal Speichern und Neustart. Fehlt sie ganz, hilft oft ein BIOS-Update.",
@@ -1382,6 +1626,9 @@
           "section": "core",
           "impact": 1,
           "risk": "safe",
+          "easy": {
+            "rank": 4
+          },
           "title": "Secure Boot an",
           "why": "Schützt den Start von Windows vor Schadsoftware. Viele Anti-Cheats verlangen es inzwischen: Valorant, League of Legends, FACEIT, Battlefield 6 und Call of Duty starten sonst nicht. Kostet keine FPS.",
           "info": "Geht nur im UEFI-Modus (CSM aus). Zeigt das BIOS „Setup Mode“ oder ist Secure Boot ausgegraut, lade zuerst die Standardschlüssel („Install Default Secure Boot Keys“ / „Restore Factory Keys“).",
@@ -1421,6 +1668,9 @@
           "section": "core",
           "impact": 1,
           "risk": "safe",
+          "easy": {
+            "rank": 5
+          },
           "title": "TPM 2.0 an (fTPM / Intel PTT)",
           "why": "Windows 11 braucht es, und Anti-Cheats wie Riot Vanguard, FACEIT und Call of Duty prüfen es. Bei fast allen PCs steckt das TPM im Prozessor und muss nur eingeschaltet werden.",
           "info": "Ruckelt ein AMD-PC alle paar Minuten ganz kurz, war früher oft das fTPM schuld – ein BIOS-Update behebt das. Schalte TPM nie aus, solange BitLocker an ist: Dann fragt Windows beim Start nach dem Wiederherstellungsschlüssel.",
@@ -1539,6 +1789,13 @@
           "section": "optional",
           "impact": 2,
           "risk": "moderate",
+          "stability": [
+            "Nach jeder Änderung 20–30 Minuten Volllast, zum Beispiel Cinebench-Schleife, OCCT oder y-cruncher.",
+            "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde.",
+            "Abstürze, Neustarts oder „WHEA“-Fehler im Ereignisprotokoll: den Wert um 5 verkleinern.",
+            "Ein bestandener Test ist eine Momentaufnahme – kein Garant für immer."
+          ],
+          "advanced": true,
           "title": "Curve Optimizer (Undervolting) für Ryzen",
           "why": "Mit einem negativen Curve-Optimizer-Wert braucht der Prozessor weniger Spannung: Er bleibt kühler und hält seinen Boost-Takt länger. Typisch sind ein paar Prozent mehr Leistung bei weniger Hitze.",
           "info": "Nur, wenn du gern testest: in kleinen Schritten (−10, dann −15, −20) und nach jedem Schritt Spiele und einen Stabilitätstest laufen lassen. Bei Abstürzen den Wert verkleinern. Niemals Spannungen erhöhen – VELOX empfiehlt nur das Absenken. Bei X3D-Prozessoren: kein Übertakten, nur Curve Optimizer.",
@@ -1585,6 +1842,11 @@
           "section": "optional",
           "impact": 2,
           "risk": "moderate",
+          "stability": [
+            "Nach jeder Änderung 20–30 Minuten Volllast und danach ein anspruchsvolles Spiel.",
+            "Bei Abstürzen oder Neustarts den Wert verkleinern oder zurück auf „Auto“."
+          ],
+          "advanced": true,
           "title": "5800X3D & Co.: nur sanft undervolten",
           "why": "Die X3D-Prozessoren der Ryzen-5000-Reihe sind gesperrt: Übertakten geht nicht. Erlaubt ist nur ein negativer Curve Optimizer – er macht den Prozessor kühler und hält den Takt höher.",
           "info": "Je nach Mainboard geht das im BIOS (neuere BIOS-Versionen, bei MSI „Kombo Strike“) oder unter Windows mit dem kostenlosen Programm „PBO2 Tuner“, das dann bei jedem Start mitlaufen muss. Fang mit −10 an, teste, geh höchstens bis −30. Niemals Spannung erhöhen.",
@@ -1611,6 +1873,10 @@
           "section": "optional",
           "impact": 1,
           "risk": "moderate",
+          "stability": [
+            "Ein paar Tage normal nutzen. Hängt der PC beim Start oder stürzt er ab, die Option wieder auf „Auto“ stellen."
+          ],
+          "advanced": true,
           "title": "Schneller starten: Memory Context Restore",
           "why": "PCs mit Ryzen 7000/9000 und DDR5 messen den Speicher oft bei jedem Start neu ein – das dauert. Mit „Memory Context Restore“ merkt sich das Board das Ergebnis und startet deutlich schneller.",
           "info": "Bringt keine FPS, nur einen schnelleren Start. Wird der PC danach instabil oder startet nicht, schalte es wieder aus – bei manchen Speicher-Kits und BIOS-Versionen macht es Probleme.",
@@ -1632,6 +1898,7 @@
           "section": "optional",
           "impact": 1,
           "risk": "safe",
+          "advanced": true,
           "title": "C-States: nur bei Rucklern anfassen",
           "why": "C-States lassen den Prozessor in Pausen Strom sparen. Normal bleiben sie an („Auto“). Nur wenn ein Spiel trotz hoher FPS immer wieder kurz hakt, kann Ausschalten helfen – der PC braucht dann mehr Strom und wird wärmer.",
           "steps": {
@@ -1664,6 +1931,10 @@
           "section": "optional",
           "impact": 1,
           "risk": "moderate",
+          "easy": {
+            "rank": 7,
+            "hideWhenUnknown": true
+          },
           "title": "Virtualisierung (SVM / VT-x): nur aus, wenn du sie nie brauchst",
           "why": "Ist Virtualisierung an, nutzt Windows sie für die „Speicher-Integrität“ (VBS). Das kann ein paar Prozent FPS kosten. Ausschalten lohnt sich nur, wenn du keine virtuellen Maschinen, kein WSL und keine Android-Emulatoren (BlueStacks & Co.) nutzt.",
           "info": "Einfacher und jederzeit umkehrbar: die Speicher-Integrität direkt in Windows ausschalten (Windows-Sicherheit → Gerätesicherheit → Kernisolierung). Battlefield 6 und FACEIT verlangen VBS – dann muss es an bleiben.",
@@ -1730,6 +2001,112 @@
           },
           "statusText": {
             "u": "optional"
+          },
+          "verified": []
+        },
+        {
+          "id": "ftpm-stutter",
+          "code": "ft",
+          "section": "optional",
+          "impact": 2,
+          "risk": "safe",
+          "easy": {
+            "rank": 6
+          },
+          "title": "AMD: kurze Ruckler durch fTPM – BIOS aktuell halten",
+          "why": "Bei manchen AMD-Ryzen-PCs hat der Firmware-TPM (fTPM) früher alle paar Minuten ein kurzes Ruckeln verursacht. AMD hat das mit BIOS-Updates behoben. Die Lösung ist ein aktuelles BIOS – nicht, das TPM auszuschalten.",
+          "info": "Schalte fTPM nicht aus, wenn du Windows 11 oder Anti-Cheats wie Vanguard nutzt – sie brauchen ein TPM. Vor einem BIOS-Update: wichtige Dateien sichern und den BitLocker-Schlüssel bereithalten. Ein Update ist immer ein kleines Risiko – mach es nur, wenn du wirklich Ruckler hast.",
+          "steps": {
+            "generic": [
+              "Auf der Support-Seite deines Mainboards die neueste BIOS-Version suchen und herunterladen.",
+              "Die Datei auf einen USB-Stick (FAT32) kopieren und entpacken.",
+              "Im BIOS die Update-Funktion öffnen (ASUS: „EZ Flash“, MSI: „M-Flash“, Gigabyte: „Q-Flash“, ASRock: „Instant Flash“).",
+              "Die Datei wählen und den PC währenddessen nicht ausschalten. Danach das BIOS neu einstellen, vor allem das RAM-Profil."
+            ]
+          },
+          "statusText": {
+            "o": "BIOS ist aktuell genug",
+            "t": "BIOS-Update empfohlen",
+            "u": "im Blick behalten"
+          },
+          "verified": []
+        },
+        {
+          "id": "fast-boot",
+          "code": "fb",
+          "section": "optional",
+          "impact": 1,
+          "risk": "safe",
+          "easy": {
+            "rank": 8
+          },
+          "title": "Fast Boot im BIOS: Komfort, kein FPS-Thema",
+          "why": "Fast Boot überspringt beim Start Prüfungen und kann den Start verkürzen. Mit FPS hat das nichts zu tun. Es kann aber dazu führen, dass USB-Geräte beim Start fehlen oder du schwer ins BIOS kommst – dann hilft Ausschalten.",
+          "info": "Das ist etwas anderes als der „Schnellstart“ von Windows (in den Energieoptionen). Beides darfst du unabhängig voneinander an- oder ausschalten.",
+          "steps": {
+            "generic": [
+              "Im BIOS im Bereich „Boot“ nach „Fast Boot“ suchen.",
+              "Normal: an lassen. Aus nur, wenn USB-Geräte beim Start fehlen oder du nicht ins BIOS kommst.",
+              "F10 → speichern und neu starten."
+            ]
+          },
+          "statusText": {
+            "u": "Geschmackssache"
+          },
+          "verified": []
+        },
+        {
+          "id": "mem-timings",
+          "code": "mt",
+          "section": "optional",
+          "impact": 1,
+          "risk": "moderate",
+          "advanced": true,
+          "title": "RAM-Timings feinjustieren (nur für Erfahrene)",
+          "why": "Nach dem RAM-Profil lassen sich einzelne Timings weiter verändern. Das ist Handarbeit mit viel Testen, und der Gewinn in Spielen ist meist klein. VELOX nennt dafür keine Zahlen und verspricht nichts.",
+          "info": "Instabiler Arbeitsspeicher macht Abstürze und kann Dateien beschädigen. Vorher muss das RAM-Profil laufen und getestet sein. Danach immer nur eine Sache auf einmal ändern.",
+          "stability": [
+            "Speichertest über mehrere Stunden, zum Beispiel MemTest86 (startet ohne Windows) oder TestMem5.",
+            "Bei einem einzigen Fehler: Timings lockern oder das RAM-Profil neu laden.",
+            "Danach eine Woche Spiele und normale Arbeit beobachten, bevor du weiter änderst."
+          ],
+          "steps": {
+            "generic": [
+              "Im Bereich „OC“ bzw. „Tweaker“ nach „DRAM Timing Control“ oder „Memory Timings“ suchen.",
+              "Nichts auf Verdacht ändern: nur eine Einstellung pro Schritt, mit Werten aus Anleitungen für deinen RAM-Typ.",
+              "Danach den Speicher testen.",
+              "Wird es instabil: „Load Optimized Defaults“ und das RAM-Profil neu laden."
+            ]
+          },
+          "statusText": {
+            "u": "nur für Erfahrene"
+          },
+          "verified": []
+        },
+        {
+          "id": "power-limits",
+          "code": "pl",
+          "section": "optional",
+          "impact": 1,
+          "risk": "moderate",
+          "advanced": true,
+          "title": "Leistungsgrenzen (PL1/PL2, PPT): auf Standard lassen",
+          "why": "Die Grenzen für Stromverbrauch und Takt (Intel PL1/PL2, AMD PPT/TDC/EDC) bestimmen, wie lange der Prozessor voll boostet. Viele Boards stellen sie großzügiger ein als nötig. In Spielen bringt mehr Verbrauch meist wenig – dafür wird es lauter und heißer.",
+          "info": "Für Spiele ist „Auto“ oder „Intel Default Settings“ fast immer richtig. VELOX empfiehlt nie, Grenzen oder Spannungen zu erhöhen. Bei Intel der 13./14. Generation siehe auch „Intel-Standardwerte“.",
+          "stability": [
+            "Temperaturen unter Last beobachten, zum Beispiel mit HWiNFO.",
+            "Taktet der Prozessor wegen Hitze herunter oder wird der PC sehr laut: Grenzen zurück auf „Auto“.",
+            "Nach jeder Änderung ein Stabilitätstest wie bei Curve Optimizer."
+          ],
+          "steps": {
+            "generic": [
+              "Im Bereich „OC“ bzw. „Tweaker“ nach „Power Limit“, „PL1“, „PL2“ oder „PPT“ suchen.",
+              "Auf „Auto“ oder die Intel-Standardwerte stellen – nicht erhöhen.",
+              "F10 → speichern und neu starten, dann die Temperaturen im Spiel beobachten."
+            ]
+          },
+          "statusText": {
+            "u": "auf Standard lassen"
           },
           "verified": []
         }
