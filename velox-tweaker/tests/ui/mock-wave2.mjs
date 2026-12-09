@@ -16,7 +16,7 @@ const DEFS = [
   { id: 'doctor', label: 'PC-Gesundheit', weight: 30, icon: 'hz', desc: 'Die Noten des PC-Doktors für Abstürze, Treiber, Sicherheit, Akku und VELOX-Update. „Gut“ zählt voll, „Prüfen“ gut die Hälfte, „Kritisch“ kaum.' },
   { id: 'disks', label: 'Laufwerke', weight: 15, icon: 'drive', desc: 'Zustand deiner Datenträger (SMART, Verschleiß) und wie viel Platz auf dem Systemlaufwerk frei ist – laut dem letzten PC-Doktor-Befund.' },
   { id: 'startup', label: 'Autostart', weight: 15, icon: 'power', desc: 'Wie viele Programme mit Windows starten. Bis 5 ist ideal; jedes weitere kostet Startzeit und Arbeitsspeicher.' },
-  { id: 'order', label: 'Ordnung', weight: 10, icon: 'undo', desc: 'Wie viele Einstellungen von anderen Tweak-Tools auf deinem PC stecken (laut dem letzten Detweak-Scan). Fremd-Tweaks machen Ergebnisse schwer nachvollziehbar.' }
+  { id: 'order', label: 'Ordnung', weight: 10, icon: 'undo', desc: 'Wie viele Einstellungen von anderen Tweak-Tools auf deinem PC stecken (laut dem letzten Scan nach Fremd-Tweaks). Fremd-Tweaks machen Ergebnisse schwer nachvollziehbar.' }
 ];
 const REASON = { 'plan-apply': 'Nach einer Optimierung', 'plan-undo': 'Nach dem Rückgängigmachen', manual: 'Manuell geprüft', scan: 'Nach dem System-Scan', apply: 'Nach angewendeten Tweaks', revert: 'Nach zurückgesetzten Tweaks', restore: 'Nach einer Wiederherstellung', detweak: 'Nach Detweak', 'run-action': 'Nach dem Aufräumen', 'startup-set': 'Nach einer Autostart-Änderung', 'doctor-scan': 'Nach dem PC-Doktor', 'profile-apply': 'Nach dem Profil-Import' };
 const AUTO = new Set(['scan', 'apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'tuner-apply', 'tuner-revert', 'doctor-scan', 'profile-apply', 'plan-apply', 'plan-undo']);
@@ -97,7 +97,7 @@ export function createWave2(env) {
     const en = (w.startup || []).filter(x => x.enabled).length;
     const su = { id: 'startup', measured: true, score: en <= 5 ? 100 : en <= 10 ? 85 : en <= 15 ? 65 : en <= 25 ? 40 : 20, summary: en + ' von ' + (w.startup || []).length + ' Autostart-Einträgen sind aktiv', facts: { enabled: en, total: (w.startup || []).length } };
     const fc = w.state.foreignCount;
-    const od = { id: 'order', measured: typeof fc === 'number', score: null, summary: 'Noch kein Detweak-Scan – starte die Fremd-Tweak-Suche.', facts: { foreign: typeof fc === 'number' ? fc : null } };
+    const od = { id: 'order', measured: typeof fc === 'number', score: null, summary: 'Noch kein Scan nach Fremd-Tweaks – starte die Suche.', facts: { foreign: typeof fc === 'number' ? fc : null } };
     if (od.measured) { od.score = fc <= 0 ? 100 : fc <= 3 ? 85 : fc <= 8 ? 65 : fc <= 15 ? 45 : 25; od.summary = fc === 0 ? 'Keine Fremd-Tweaks gefunden' : fc === 1 ? '1 Fremd-Tweak gefunden' : fc + ' Fremd-Tweaks gefunden'; }
     const raw = [cov, doc, dsk, su, od];
     const mw = raw.filter(c => c.measured).reduce((s, c) => s + DEFS.find(d => d.id === c.id).weight, 0);

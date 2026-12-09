@@ -242,7 +242,7 @@ export default {
         btns.set(t.id, b); tabBar.appendChild(b);
       }
       append(el,
-        h('section', { class: 'card nw-phead' }, h('div', {}, h('span', { class: 'eyebrow', text: 'Netzwerk' }), h('h2', { class: 'nw-ptitle', text: 'Alles für ein ruhiges Netz' }), h('p', { class: 'muted', text: 'Messen, Adapter und DNS einstellen, MTU prüfen, Latenz live ansehen – alles mit Sicherung und Rückgängig.' }))),
+        h('section', { class: 'card nw-phead' }, h('div', {}, h('span', { class: 'eyebrow', text: 'Netzwerk' }), h('h2', { class: 'nw-ptitle', text: 'Alles für ein ruhiges Netz' }), h('p', { class: 'muted', text: 'Messen, Adapter und DNS einstellen, MTU prüfen, Latenz live ansehen – alles mit Rückgängig.' }))),
         tabBar, panel);
       function select(id) {
         tab = id;
@@ -530,7 +530,7 @@ export default {
         let items = [];
         try { items = (await netApi.history()).items || []; } catch { items = []; }
         clear(box);
-        if (!items.length) { box.appendChild(emptyState({ icon: 'history', title: 'Noch keine Tests', text: 'Mach einen Test – er erscheint hier.' })); clr.disabled = true; return; }
+        if (!items.length) { box.appendChild(emptyState({ icon: 'history', title: 'Noch keine Tests', text: 'Mach einen Test – er erscheint hier.', action: button({ label: 'Zum Test', icon: 'gauge', size: 'sm', variant: 'secondary', onClick: () => { const b = document.querySelector('.nw-tabs [data-tab="test"]'); if (b) b.click(); } }) })); clr.disabled = true; return; }
         box.appendChild(h('div', { class: 'nw-table', role: 'table', 'aria-label': 'Verlauf' },
           h('div', { class: 'nw-trow hist is-head', role: 'row' }, ...['Wann', 'Ergebnis', 'Ping', 'Jitter', 'Verlust', 'Last', 'DNS'].map(x => h('span', { role: 'columnheader', text: x }))),
           ...items.map(it => h('div', { class: 'nw-trow hist', role: 'row', 'data-id': it.id },

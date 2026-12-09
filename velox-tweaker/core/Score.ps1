@@ -29,7 +29,7 @@ function Get-VxScoreDefs {
         [ordered]@{ id = 'startup'; label = 'Autostart'; weight = 15; icon = 'power'
             desc = 'Wie viele Programme mit Windows starten. Bis 5 ist ideal; jedes weitere kostet Startzeit und Arbeitsspeicher.' }
         [ordered]@{ id = 'order'; label = 'Ordnung'; weight = 10; icon = 'undo'
-            desc = 'Wie viele Einstellungen von anderen Tweak-Tools auf deinem PC stecken (laut dem letzten Detweak-Scan). Fremd-Tweaks machen Ergebnisse schwer nachvollziehbar.' }
+            desc = 'Wie viele Einstellungen von anderen Tweak-Tools auf deinem PC stecken (laut dem letzten Scan nach Fremd-Tweaks). Fremd-Tweaks machen Ergebnisse schwer nachvollziehbar.' }
     )
 }
 
@@ -188,7 +188,7 @@ function Measure-VxScoreStartup {
 
 function Measure-VxScoreOrder {
     $st = $global:VxCtx.State
-    $c = [ordered]@{ id = 'order'; measured = $false; score = $null; summary = 'Noch kein Detweak-Scan – starte die Fremd-Tweak-Suche.'; facts = [ordered]@{ foreign = $null } }
+    $c = [ordered]@{ id = 'order'; measured = $false; score = $null; summary = 'Noch kein Scan nach Fremd-Tweaks – starte die Suche.'; facts = [ordered]@{ foreign = $null } }
     if (-not $st.ContainsKey('foreignCount') -or $null -eq $st.foreignCount) { return $c }
     $n = [int]$st.foreignCount
     $c.facts.foreign = $n

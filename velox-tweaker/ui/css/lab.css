@@ -55,6 +55,7 @@
 .lab-row .select { flex: 1; min-width: 0; }
 .lab-field { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .lab-field .field-label { margin-bottom: 0; }
+.lab-field .seg { justify-self: start; max-width: 100%; }
 .lab-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-3); }
 .lab-big { font-size: var(--fs-2); color: var(--text); font-weight: 600; }
 

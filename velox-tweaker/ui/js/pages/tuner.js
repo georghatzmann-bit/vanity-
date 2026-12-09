@@ -321,7 +321,7 @@ export default {
           h('div', { class: 'tn-block-head' }, h('div', {}, h('h3', { class: 'tn-h3', text: '3 · Wer recherchiert?' }), h('p', { class: 'tn-muted', text: 'Die KI sucht live im Web. Ohne KI nimmt VELOX die geprüfte Wissensbasis.' }))),
           provider,
           h('div', { class: 'tn-start-row' }, startBtn)),
-        profiles.length ? profilesCard(profiles) : null);
+        ...(profiles.length ? [profilesCard(profiles)] : []));
       syncGoal();
       return wrap;
     }

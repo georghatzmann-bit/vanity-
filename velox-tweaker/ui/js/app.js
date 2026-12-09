@@ -78,9 +78,9 @@ const JOB_META = {
   apply: { title: 'Tweaks werden angewendet', fail: 'Anwenden fehlgeschlagen', icon: 'bolt', cancel: true, mutating: true },
   revert: { title: 'Tweaks werden zurückgesetzt', fail: 'Zurücksetzen fehlgeschlagen', icon: 'undo', cancel: true, mutating: true },
   restorepoint: { title: 'Wiederherstellungspunkt wird erstellt', fail: 'Wiederherstellungspunkt fehlgeschlagen', icon: 'shieldCheck', mutating: true },
-  restore: { title: 'Sicherung wird wiederhergestellt', fail: 'Wiederherstellen fehlgeschlagen', icon: 'history', cancel: true, mutating: true },
-  'detweak-scan': { title: 'Suche nach Fremd-Tweaks', fail: 'Detweak-Scan fehlgeschlagen', icon: 'search', cancel: true },
-  detweak: { title: 'Detweak läuft', fail: 'Detweak fehlgeschlagen', icon: 'undo', cancel: true, mutating: true },
+  restore: { title: 'Änderung wird zurückgenommen', fail: 'Wiederherstellen fehlgeschlagen', icon: 'history', cancel: true, mutating: true },
+  'detweak-scan': { title: 'Suche nach Fremd-Tweaks', fail: 'Der Scan nach Fremd-Tweaks hat nicht geklappt', icon: 'search', cancel: true },
+  detweak: { title: 'Fremd-Tweaks werden zurückgesetzt', fail: 'Zurücksetzen hat nicht geklappt', icon: 'undo', cancel: true, mutating: true },
   advisor: { title: 'Smart-Analyse', fail: 'Smart-Analyse fehlgeschlagen', icon: 'brain', cancel: true },
   claude: { title: 'Claude analysiert dein System', fail: 'Claude-Analyse fehlgeschlagen', icon: 'brain', cancel: true },
   ai: { title: 'KI analysiert dein System', fail: 'KI-Analyse fehlgeschlagen', icon: 'brain', cancel: true },
@@ -183,7 +183,7 @@ const SIMPLE_JOB = {
   restore: { title: 'Es wird rückgängig gemacht', fail: 'Rückgängig hat nicht geklappt' },
   'plan-apply': { title: 'Anpassungen werden angewendet', fail: 'Das Anwenden hat nicht geklappt' },
   'plan-undo': { title: 'Es wird rückgängig gemacht', fail: 'Rückgängig hat nicht geklappt' },
-  restorepoint: { title: 'Sicherung für Windows wird angelegt', fail: 'Die Sicherung hat nicht geklappt' },
+  restorepoint: { title: 'Wiederherstellungspunkt wird angelegt', fail: 'Der Wiederherstellungspunkt hat nicht geklappt' },
   'run-action': { title: 'Es wird aufgeräumt', fail: 'Das Aufräumen hat nicht geklappt' },
   'games-detect': { title: 'Deine Spiele werden gesucht', fail: 'Die Suche hat nicht geklappt' },
   'game-boost': { title: 'Dein Spiel wird geboostet', fail: 'Der Boost hat nicht geklappt' },
@@ -1153,7 +1153,7 @@ function resultToast(type, r, opts = {}) {
       break;
     }
     case 'restorepoint-clean': toast({ type: r.failed ? 'warn' : 'ok', title: r.removed ? plural(r.removed, 'alter Wiederherstellungspunkt', 'alte Wiederherstellungspunkte') + ' gelöscht' : 'Nichts zu löschen', text: r.failed ? r.failed + ' konnten nicht gelöscht werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Der erste VELOX-Wiederherstellungspunkt bleibt als Sicherheitsnetz erhalten.' }); break;
-    case 'restore': case 'plan-undo': toast({ type: r.failed ? 'warn' : 'ok', title: plural(r.restored || 0, 'Wert', 'Werte') + ' wiederhergestellt', text: r.failed ? r.failed + ' konnten nicht zurückgesetzt werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Dein PC ist wieder auf dem Stand vor dieser Sicherung.' + needsSuffix(r.needs).replace(' · ', ' ') }); break;
+    case 'restore': case 'plan-undo': toast({ type: r.failed ? 'warn' : 'ok', title: plural(r.restored || 0, 'Wert', 'Werte') + ' wiederhergestellt', text: r.failed ? r.failed + ' konnten nicht zurückgesetzt werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Dein PC ist wieder auf dem Stand vor dieser Änderung.' + needsSuffix(r.needs).replace(' · ', ' ') }); break;
     case 'explorer-restart': toast({ type: 'ok', title: 'Explorer neu gestartet' }); break;
     case 'reboot': toast({ type: 'info', title: ctx.mode.simulate ? 'Neustart protokolliert (Testmodus)' : 'Neustart in 10 Sekunden', text: ctx.mode.simulate ? 'Im Testmodus startet der PC nicht neu.' : 'Speichere jetzt deine offenen Dateien.' }); break;
     case 'bios-reboot': toast({ type: 'info', title: r.simulated ? 'Neustart ins BIOS protokolliert (Testmodus)' : 'Neustart ins BIOS in 10 Sekunden', text: (r.simulated ? 'Im Testmodus startet der PC nicht neu.' : 'Speichere jetzt deine offenen Dateien. Der PC öffnet danach direkt das BIOS.') + (r.bitlockerPaused ? ' BitLocker ist für diesen einen Start pausiert.' : '') }); break;
@@ -1278,7 +1278,7 @@ function openPalette() {
   let items = []; let sel = 0;
   const actions = [
     { label: 'Jetzt analysieren', hint: 'KI-Vorschlag starten', icon: 'brain', run: () => navigate('advisor', { autostart: true }) },
-    { label: 'Fremd-Tweaks suchen', hint: 'Detweak-Scan starten', icon: 'undo', run: () => openAdvanced('detweak', { autostart: true }) },
+    { label: 'Fremd-Tweaks suchen', hint: 'Scan starten', icon: 'undo', run: () => openAdvanced('detweak', { autostart: true }) },
     { label: 'Speicher aufräumen', hint: 'Aufräumen öffnen', icon: 'broom', run: () => navigate('cleanup') },
     { label: 'Wiederherstellungspunkt erstellen', hint: 'Sicherheitsnetz für Windows', icon: 'shieldCheck', run: () => runJob('restorepoint', { label: 'Manuell' }) },
     { label: 'System neu scannen', hint: 'Hardware und Status neu lesen', icon: 'refresh', run: () => initialScan(false, true) },

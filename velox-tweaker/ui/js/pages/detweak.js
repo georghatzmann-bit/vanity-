@@ -22,9 +22,9 @@ export default {
       h('div', { class: 'hero-bg', 'aria-hidden': 'true' }),
       h('div', { class: 'hero-orb' }, h('div', { class: 'hero-orb-ring' }), icon('undo', 34)),
       h('div', { class: 'hero-body' },
-        h('div', { class: 'eyebrow', text: 'Detweak' }),
+        h('div', { class: 'eyebrow', text: 'Fremd-Tweaks' }),
         h('h2', { class: 'hero-title', text: 'Sauber neu starten' }),
-        h('p', { class: 'hero-text', text: 'Du hast schon Tweaks von anderen Tools drauf? Hier setzt du alles auf Windows-Standard zurück und startest sauber.' }),
+        h('p', { class: 'hero-text', text: 'Du hast schon Tweaks von anderen Tools drauf? Hier setzt du alles auf Windows-Standard zurück und startest sauber. Der Scan liest nur und verändert nichts.' }),
         h('div', { class: 'steps3' },
           h('div', { class: 'step3' }, h('span', { class: 'step3-n', text: '1' }), h('span', { text: 'Scannen' })),
           h('div', { class: 'step3' }, h('span', { class: 'step3-n', text: '2' }), h('span', { text: 'Auswählen' })),
@@ -116,13 +116,13 @@ export default {
       if (note) body.appendChild(note);
       const data = ctx.cache.detweak;
       if (!data) {
-        if (!lastResult) body.appendChild(h('section', { class: 'card pad-24' }, emptyState({ icon: 'search', title: ctx.busy && ctx.busy.type === 'detweak-scan' ? 'Scan läuft …' : 'Noch nicht gescannt', text: 'Der Scan liest nur und verändert nichts. Er prüft Registry, Boot-Einstellungen, Dienste, Aufgaben und alle VELOX-Tweaks.' })));
+        if (!lastResult && ctx.busy && ctx.busy.type === 'detweak-scan') body.appendChild(h('section', { class: 'card pad-24' }, emptyState({ icon: 'search', title: 'Scan läuft …', text: 'VELOX prüft Registry, Boot-Einstellungen, Dienste, Aufgaben und alle VELOX-Tweaks.' })));
         return;
       }
       const foreign = foreignOf(data.items);
       const own = data.items.filter(isOwn);
       if (!foreign.length && !own.length && !lastResult) {
-        body.appendChild(h('section', { class: 'card pad-24' }, emptyState({ icon: 'checkCircle', title: 'Alles sauber', text: 'Keine Fremd-Tweaks gefunden. Dein Windows läuft mit Standardwerten – perfekt für einen sauberen Start mit VELOX.', action: button({ label: 'Preset auswählen', icon: 'stack', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('presets') }) })));
+        body.appendChild(h('section', { class: 'card pad-24' }, emptyState({ icon: 'checkCircle', title: 'Alles sauber', text: 'Keine Fremd-Tweaks gefunden. Dein Windows läuft mit Standardwerten – perfekt für einen sauberen Start mit VELOX.', action: button({ label: 'Paket auswählen', icon: 'stack', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('presets') }) })));
         return;
       }
       if (!data.items.length) return;
@@ -174,12 +174,12 @@ export default {
       });
       const select = h('select', { class: 'select', 'aria-label': 'Danach anwenden', 'data-testid': 'detweak-then' },
         h('option', { value: '', text: 'Nichts – nur zurücksetzen' }),
-        presetChoices(ctx, thenApply && thenApply !== 'ai' ? thenApply.replace(/^preset:/, '') : '').map(p => h('option', { value: 'preset:' + p.key, text: 'Preset: ' + p.name })),
+        presetChoices(ctx, thenApply && thenApply !== 'ai' ? thenApply.replace(/^preset:/, '') : '').map(p => h('option', { value: 'preset:' + p.key, text: 'Paket: ' + p.name })),
         ctx.cache.advisor ? h('option', { value: 'ai', text: 'Letzter KI-Plan (' + (ctx.cache.advisor.plan || []).length + ' Tweaks)' }) : null);
       select.value = thenApply;
       if (select.value !== thenApply) thenApply = '';
       const thenHint = h('p', { class: 'fine' });
-      const updThen = () => { const n = thenIds().length; thenHint.textContent = thenApply ? plural(n, 'Tweak wird', 'Tweaks werden') + ' danach angewendet.' : 'Du kannst später jederzeit ein Preset anwenden.'; };
+      const updThen = () => { const n = thenIds().length; thenHint.textContent = thenApply ? plural(n, 'Tweak wird', 'Tweaks werden') + ' danach angewendet.' : 'Du kannst später jederzeit ein Paket anwenden.'; };
       select.addEventListener('change', () => { thenApply = select.value; ctx.cache.detweakThen = thenApply; updThen(); syncCount(); const n = body.querySelector('.then-card'); const nn = thenNote(); if (n && nn) n.replaceWith(nn); else if (n) n.remove(); else if (nn) toolbar.before(nn); });
       updThen();
       // Windows restore points follow settings.restorePoints (docs/ARCHITECTURE.md §8) - Detweak
@@ -262,7 +262,7 @@ export default {
       return h('section', { class: 'card result-card pad-24', 'data-testid': 'detweak-result' },
         h('div', { class: 'result-icon' }, icon('checkCircle', 28)),
         h('div', { class: 'result-body' },
-          h('h2', { class: 'section-title', text: 'Detweak abgeschlossen' }),
+          h('h2', { class: 'section-title', text: 'Zurücksetzen abgeschlossen' }),
           h('p', { class: 'section-desc', text: r.failed ? 'Ein paar Werte ließen sich nicht ändern – meist fehlen Adminrechte.' : 'Die ausgewählten Werte sind wieder auf Windows-Standard.' + (r.needs && r.needs.reboot ? ' Starte den PC neu, damit alles wirkt.' : '') }),
           h('div', { class: 'res-stats' },
             h('div', { class: 'res-stat' }, n1, h('span', { text: 'Werte zurückgesetzt' })),

@@ -13,8 +13,8 @@ export default {
       const job = await ctx.runJob('restorepoint', { label: 'Manuell' });
       if (job && job.status === 'done') rpLoad(true);
     } });
-    const folderBtn = button({ label: 'Ordner der Sicherungen öffnen', icon: 'folder', variant: 'ghost', onClick: async () => {
-      try { await api.open('backups'); toast({ type: 'ok', title: 'Ordner geöffnet', text: 'Der Explorer zeigt dir die Sicherungsdateien.' }); }
+    const folderBtn = button({ label: 'Ordner mit den Rückgängig-Dateien öffnen', icon: 'folder', variant: 'ghost', onClick: async () => {
+      try { await api.open('backups'); toast({ type: 'ok', title: 'Ordner geöffnet', text: 'Der Explorer zeigt dir die Dateien, mit denen VELOX Änderungen zurücknimmt.' }); }
       catch (e) { toast({ type: 'error', title: 'Konnte den Ordner nicht öffnen', text: e.message }); }
     } });
     // ---------- Windows restore points: the baseline and the extra VELOX points
@@ -41,7 +41,7 @@ export default {
 
     function rpItem(p, keep) {
       const isKeep = keep && p.sequence === keep.sequence;
-      const desc = String(p.description || 'Ohne Namen').replace(/^VELOX:\s*VELOX\s+/, 'VELOX: ');
+      const desc = String(p.description || 'Ohne Namen').replace(/^VELOX:\s*VELOX\s+/, 'VELOX: ').replace(/\bPreset\b/g, 'Paket').replace(/\bDetweak\b/g, 'Fremd-Tweaks');
       return h('li', { class: 'rp-item' + (isKeep ? ' is-keep' : '') + (p.velox ? '' : ' is-foreign') + (p.manual ? ' is-manual' : ''), 'data-rp-seq': String(p.sequence) },
         icon(p.velox ? 'shieldCheck' : 'windows', 15),
         h('span', { class: 'rp-desc', text: desc }),
@@ -106,7 +106,7 @@ export default {
         h('div', { class: 'bk-head-text' }, h('h2', { class: 'section-title', text: 'Dein zweites Sicherheitsnetz' }), h('p', { class: 'section-desc', text: 'VELOX speichert vor jeder Änderung den alten Wert – das nimmst du im Verlauf zurück. Ein Windows-Wiederherstellungspunkt sichert zusätzlich das ganze System.' })),
         h('div', { class: 'bk-head-actions' }, folderBtn, rpBtn)),
       h('section', { class: 'card owner-link', 'data-testid': 'rp-timeline-link' },
-        h('div', { class: 'owner-link-t' }, h('strong', { text: 'Eine einzelne Änderung zurücknehmen?' }), h('span', { text: 'Jede Sicherung steht im Verlauf – mit allen Werten und einem Klick auf „Rückgängig“.' })),
+        h('div', { class: 'owner-link-t' }, h('strong', { text: 'Eine einzelne Änderung zurücknehmen?' }), h('span', { text: 'Jede Änderung steht im Verlauf – mit allen Werten und einem Klick auf „Rückgängig“.' })),
         button({ label: 'Zum Verlauf', variant: 'secondary', size: 'sm', iconRight: 'arrowRight', attrs: { 'data-testid': 'rp-timeline-go' }, onClick: () => ctx.navigate('timeline') })),
       rpCard);
 

@@ -23,7 +23,7 @@ function makePng(w, h, rgb) {
 }
 
 export function registerGames(H) {
-  const { test, assert, openApp, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL } = H;
+  const { test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL } = H;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const E = { einfach: true };
 
@@ -223,6 +223,14 @@ export function registerGames(H) {
       await page.$eval('.games-head', e => e.scrollIntoView({ block: 'start' }));
       await sleep(300);
       await shot(page, 'v4-games-ki-pending-1360');
+      // Start shows the same wait as ONE quiet line with a door to Spiele (and nothing else of the run)
+      await goPage(page, 'overview');
+      await page.waitForSelector('[data-testid="home-waiting"]:not([hidden])', { timeout: 30000 });
+      assert(/wartet auf deinen nächsten Spielstart/.test(await page.textContent('[data-testid="home-waiting"]')), 'Start says the KI waits: ' + await page.textContent('[data-testid="home-waiting"]'));
+      assert(!(await page.$('[data-testid="home-waiting"] [data-testid="game-resume"]')), 'the run is controlled on Spiele only');
+      await shot(page, 'v4-home-waiting-1360');
+      await page.click('[data-testid="home-waiting-go"]');
+      await page.waitForSelector('[data-testid="games-pending"]:not([hidden])', { timeout: 30000 });
       // the profile shows the run as a timeline, with the way back
       await openProfile(page, id);   // a game with a KI run opens on the level KI
       const dr = '[data-testid="game-profile-drawer"]';

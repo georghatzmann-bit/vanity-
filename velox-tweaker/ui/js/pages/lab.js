@@ -463,7 +463,7 @@ function mountLab(el, ctx, only) {
       function renderCompare(reset) {
         if (cmpChart) { cmpChart.dispose(); cmpChart = null; }
         clear(cmpBox);
-        if (runs.length < 2) { cmpBox.appendChild(h('p', { class: 'muted', text: 'Mach zwei Messungen desselben Spiels – zum Beispiel vor und nach einem Preset –, dann zeigt VELOX hier, ob sich wirklich etwas geändert hat.' })); return; }
+        if (runs.length < 2) { cmpBox.appendChild(h('p', { class: 'muted', text: 'Mach zwei Messungen desselben Spiels – zum Beispiel vor und nach einem Paket –, dann zeigt VELOX hier, ob sich wirklich etwas geändert hat.' })); return; }
         if (reset || !runs.some(r => r.id === cmpSel.a) || !runs.some(r => r.id === cmpSel.b)) { cmpSel.b = runs[0].id; const same = runs.slice(1).find(r => (r.game || {}).exe === (runs[0].game || {}).exe); cmpSel.a = (same || runs[1]).id; }
         const mk = (key, label) => {
           const sel = h('select', { class: 'select', 'aria-label': label, 'data-testid': 'lab-cmp-' + key });

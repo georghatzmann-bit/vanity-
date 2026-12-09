@@ -10,7 +10,7 @@ import { lookSection } from './settings-look.js';
 // Windows restore points (settings.restorePoints, docs/ARCHITECTURE.md section 8)
 export const RP_MODES = [
   { id: 'first', label: 'Nur einmal, vor der allerersten Änderung', desc: 'Empfohlen. Danach sichert VELOX jeden Wert im eigenen Journal – das spart Speicherplatz.' },
-  { id: 'presets', label: 'Zusätzlich vor großen Paketen', desc: 'Auch vor Paketen, Detweak und KI-Plänen ab 10 Tweaks – höchstens einer pro Tag.' },
+  { id: 'presets', label: 'Zusätzlich vor großen Paketen', desc: 'Auch vor Paketen, Fremd-Tweaks-Rücksetzen und KI-Plänen ab 10 Tweaks – höchstens einer pro Tag.' },
   { id: 'off', label: 'Aus', desc: 'Kein Windows-Wiederherstellungspunkt. Rückgängig geht trotzdem – im Verlauf.' }
 ];
 export function rpMode(settings) {
@@ -107,7 +107,7 @@ export default {
       return (st.skipped ? 'Übersprungen am ' : 'Abgeschlossen am ') + (st.at ? fmtDate(st.at) : '–') + (st.goal ? ' · Ziel: ' + (GOAL_NAMES[st.goal] || st.goal) : '') + '.';
     };
     const setupState = h('span', { class: 'fine', 'data-testid': 'setup-state', text: setupText() });
-    const setupBtn = button({ label: 'Einrichtung starten', icon: 'rocket', size: 'sm', attrs: { 'data-testid': 'setup-reopen' }, onClick: () => ctx.openSetup({ reopen: true }) });
+    const setupBtn = button({ label: 'Einrichtung erneut starten', icon: 'rocket', size: 'sm', attrs: { 'data-testid': 'setup-reopen' }, onClick: () => ctx.openSetup({ reopen: true }) });
 
     // ---------- KI providers
     const ai = aiSection(ctx);
@@ -146,9 +146,8 @@ export default {
           h('div', { class: 'field-label', text: 'Windows-Wiederherstellungspunkte' }),
           h('p', { class: 'fine', text: 'Ein Wiederherstellungspunkt kann mehrere GB Speicher belegen. VELOX braucht ihn nicht, um etwas rückgängig zu machen – er ist nur ein zusätzliches Netz.' }),
           rpList)),
-      section('setup', 'rocket', 'Einrichtungs-Assistent', 'Der geführte Start: PC erkennen, Ziel wählen, Paket anwenden.',
-        optionRow({ icon: 'rocket', title: 'Einrichtung erneut durchgehen', desc: 'PC erkennen, Ziel und Look wählen, optional eine KI – und dein Paket mit einem Klick anwenden. Nichts passiert ohne Vorschau.', control: setupBtn }),
-        h('div', { class: 'wz-state' }, setupState)),
+      section('setup', 'rocket', 'Einrichtungs-Assistent', 'PC erkennen, Ziel und Look wählen, Paket anwenden – nichts passiert ohne Vorschau.',
+        h('div', { class: 'opt-row' }, h('div', { class: 'opt-text' }, setupState), h('div', { class: 'opt-control' }, setupBtn))),
       einfach
         ? section('ai', 'sparkles', 'KI', 'Welche KI VELOX fragt (KI-Vorschlag, „Frag VELOX“, KI-Tuner), richtest du unter „Erweitert“ ein.', ctx.moreControlLink('settings', 'KI einrichten', { focus: 'ai' }))
         : section('ai', 'sparkles', 'KI', 'Welche KI VELOX fragt. Am besten: Claude Code mit deinem Claude-Abo.', ai.el),

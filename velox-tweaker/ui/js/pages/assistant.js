@@ -88,7 +88,7 @@ export function actionCard(ctx, a) {
   if (a.kind === 'preset') {
     const c = composePreset(ctx, a.target);
     const go = button({ label: 'Im Baukasten ansehen', icon: 'stack', variant: 'secondary', size: 'sm', disabled: !c, attrs: { 'data-testid': 'ki-preset' }, onClick: () => ctx.navigate('presets', { key: a.target }) });
-    append(card, head('stack', a.label || 'Preset ansehen'), h('p', { class: 'ki-act-why', text: a.reason || '' }), c ? h('span', { class: 'ki-act-tag', text: c.name }) : null, h('div', { class: 'ki-act-foot' }, go));
+    append(card, head('stack', a.label || 'Paket ansehen'), h('p', { class: 'ki-act-why', text: a.reason || '' }), c ? h('span', { class: 'ki-act-tag', text: c.name }) : null, h('div', { class: 'ki-act-foot' }, go));
     return card;
   }
   const meta = CHECKS[a.target] || ['Prüfen', 'search'];

@@ -10,12 +10,16 @@ import { request, api } from '../api.js';
 import { staggerIn } from '../motion.js';
 import { describeEntry } from '../journal.js';
 
-const GROUP_FALLBACK = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
+const GROUP_FALLBACK = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Pakete & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
 const TYPE_WORD = {
-  'tweak-on': 'Angewendet', 'tweak-off': 'Zurückgesetzt', preset: 'Preset', plan: 'KI-Plan', profile: 'Profil', setup: 'Einrichtung', cleanup: 'Aufgeräumt', tuner: 'Spiel-Tuning', gamemode: 'Spielmodus',
-  detweak: 'Detweak', restore: 'Wiederhergestellt', game: 'Spiel-Boost', startup: 'Autostart', restorepoint: 'Wiederherstellungspunkt', 'setup-done': 'Einrichtung', doctor: 'PC-Doktor', score: 'PC-Score', maintenance: 'Wartung', 'maintenance-plan': 'Wartung', other: 'Änderung'
+  'tweak-on': 'Angewendet', 'tweak-off': 'Zurückgesetzt', preset: 'Paket', plan: 'KI-Plan', profile: 'Profil', setup: 'Einrichtung', cleanup: 'Aufgeräumt', tuner: 'Spiel-Tuning', gamemode: 'Spielmodus',
+  detweak: 'Fremd-Tweaks', restore: 'Wiederhergestellt', game: 'Spiel-Boost', startup: 'Autostart', restorepoint: 'Wiederherstellungspunkt', 'setup-done': 'Einrichtung', doctor: 'PC-Doktor', score: 'PC-Score', maintenance: 'Wartung', 'maintenance-plan': 'Wartung', other: 'Änderung'
 };
 
+/** The journal keeps its stored words ("Preset: …"); the Verlauf says them the VELOX 4 way. */
+const say = (t) => String(t == null ? '' : t).replace(/\bPresets\b/g, 'Pakete').replace(/\bPreset\b/g, 'Paket').replace(/\bDetweak\b/g, 'Fremd-Tweaks');
+
+const plainTitle = (t) => { const r = t.replace(/^(Paket|Profil|Einrichtung|KI-Plan)[^:]{0,24}:\s*/, ''); return r || t; };
 const pad = (n) => String(n).padStart(2, '0');
 function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function dayLabel(d) {
@@ -33,7 +37,7 @@ export default {
     const list = h('div', { class: 'tl-list', 'data-testid': 'tl-list' });
     const count = h('span', { class: 'tl-count mono', 'data-testid': 'tl-count' });
     const chips = h('div', { class: 'tl-chips', role: 'radiogroup', 'aria-label': 'Nach Art filtern', 'data-testid': 'tl-chips' });
-    const search = h('input', { class: 'tl-search-input', type: 'search', placeholder: 'Suchen: Tweak, Preset, Spiel …', 'aria-label': 'Verlauf durchsuchen', autocomplete: 'off', spellcheck: 'false', 'data-testid': 'tl-search' });
+    const search = h('input', { class: 'tl-search-input', type: 'search', placeholder: 'Suchen: Anpassung, Paket, Spiel …', 'aria-label': 'Verlauf durchsuchen', autocomplete: 'off', spellcheck: 'false', 'data-testid': 'tl-search' });
     const clearBtn = h('button', { class: 'icon-btn tl-search-clear', type: 'button', 'aria-label': 'Suche leeren', hidden: true }, icon('x', 14));
     const reload = button({ label: 'Aktualisieren', icon: 'refresh', size: 'sm', variant: 'ghost', onClick: () => load(true) });
 
@@ -41,7 +45,7 @@ export default {
       h('section', { class: 'card pad-24 tl-head' },
         h('div', { class: 'tl-head-icon' }, icon('timeline', 24)),
         h('div', { class: 'tl-head-text' }, h('h2', { class: 'section-title', text: 'Dein Änderungsverlauf' }),
-          h('p', { class: 'section-desc', text: 'Jede Änderung, die VELOX gemacht hat – vom einzelnen Tweak bis zum Spiel-Tuning. Bei allem mit Sicherung kannst du mit einem Klick zurück.' })),
+          h('p', { class: 'section-desc', text: 'Alles, was VELOX an deinem PC geändert hat. Mit „Rückgängig“ nimmst du es mit einem Klick zurück.' })),
         h('div', { class: 'tl-head-actions' }, count, reload)),
       h('div', { class: 'tl-tools' },
         h('div', { class: 'tl-search' }, icon('search', 16), search, clearBtn),
@@ -50,7 +54,7 @@ export default {
 
     const groupOf = (id) => types.find(t => t.id === id) || { id, label: id, icon: 'archive' };
     const names = (e) => (e.tweakIds || []).map(id => (ctx.byId.get(id) || {}).name || id).join(' ');
-    const hay = (e) => (e.title + ' ' + (e.detail || '') + ' ' + (e.source || '') + ' ' + (TYPE_WORD[e.type] || '') + ' ' + names(e)).toLowerCase();
+    const hay = (e) => (e.title + ' ' + say(e.title) + ' ' + (e.detail || '') + ' ' + (e.source || '') + ' ' + (TYPE_WORD[e.type] || '') + ' ' + names(e)).toLowerCase();
     function visible() {
       const q = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
       return events.filter(e => (group === 'all' || e.group === group) && q.every(t => hay(e).includes(t)));
@@ -72,7 +76,7 @@ export default {
         return b;
       };
       chips.appendChild(mk('all', 'Alles', null, total));
-      for (const t of types) { const n = events.filter(e => e.group === t.id).length; if (n || group === t.id) chips.appendChild(mk(t.id, t.label, t.icon, n)); }
+      for (const t of types) { const n = events.filter(e => e.group === t.id).length; if (n || group === t.id) chips.appendChild(mk(t.id, say(t.label), t.icon, n)); }
     }
 
     function eventRow(e) {
@@ -88,9 +92,9 @@ export default {
         h('div', { class: 'tl-rail', 'aria-hidden': 'true' }, h('span', { class: 'tl-dot' }, icon(e.icon || g.icon, 14))),
         h('div', { class: 'tl-card' },
           h('div', { class: 'tl-main' },
-            h('div', { class: 'tl-top' }, h('span', { class: 'tl-kind', text: TYPE_WORD[e.type] || 'Änderung' }), h('span', { class: 'tl-source', text: e.source }),
+            h('div', { class: 'tl-top' }, h('span', { class: 'tl-kind', text: TYPE_WORD[e.type] || 'Änderung' }), say(e.source) && !say(e.source).startsWith(TYPE_WORD[e.type] || '\u0000') && say(e.source) !== say(e.title) ? h('span', { class: 'tl-source', text: say(e.source) }) : null,
               e.simulate && !(ctx.mode && ctx.mode.simulate) ? badge('Testmodus', 'neutral', 'flask') : null),
-            h('h3', { class: 'tl-title', text: e.title, dataset: minor ? { sub: e.detail || '' } : null }),
+            h('h3', { class: 'tl-title', text: plainTitle(say(e.title)), dataset: minor ? { sub: e.detail || '' } : null }),
             (names3 || e.detail) ? h('p', { class: 'tl-detail', text: e.detail }) : null,
             h('div', { class: 'tl-chipsline' },
               e.tweakCount ? h('span', { class: 'tl-fact', text: plural(e.tweakCount, 'Tweak', 'Tweaks') }) : null,
@@ -113,7 +117,7 @@ export default {
             const parts = await Promise.all((e.runId && e.backupIds && e.backupIds.length ? e.backupIds : [e.backupId]).map(id => api.backup(id).catch(() => ({ entries: [] }))));
             clear(details);
             const entries = parts.flatMap(f => f.entries || []);
-            if (!entries.length) { details.appendChild(h('p', { class: 'fine', text: 'Diese Sicherung enthält keine Einzelwerte.' })); return; }
+            if (!entries.length) { details.appendChild(h('p', { class: 'fine', text: 'Dazu wurden keine Einzelwerte gespeichert.' })); return; }
             const ul = h('ul', { class: 'tl-entries' });
             for (const x of entries.slice(0, 200)) {
               const dd = describeEntry(x); const tw = x.tweakId && ctx.byId.get(x.tweakId);
@@ -157,7 +161,7 @@ export default {
 
     async function undoEvent(e) {
       const ok = await confirmDialog({
-        title: '„' + e.title + '“ zurücknehmen?', icon: 'undo',
+        title: '„' + say(e.title) + '“ zurücknehmen?', icon: 'undo',
         text: plural(e.count || 0, 'Wert wird', 'Werte werden') + ' auf den Stand vor dieser Änderung zurückgesetzt. Auch das wird wieder gesichert und steht danach hier im Verlauf.', confirmLabel: 'Zurücknehmen'
       });
       if (!ok) return;

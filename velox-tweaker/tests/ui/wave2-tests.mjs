@@ -280,16 +280,17 @@ export function registerWave2(H) {
     const rows = await page.$$eval('.tl-event', els => els.map(e => ({ type: e.dataset.type, group: e.dataset.group, text: e.textContent })));
     const find = (re) => rows.find(r => re.test(r.text));
     assert(find(/Tweaks: 2 aktiviert/) && find(/Tweaks: 2 aktiviert/).type === 'tweak-on', 'applied tweaks event');
-    assert(find(/Preset: Timeline-Test/) && find(/Preset: Timeline-Test/).type === 'preset', 'preset event');
+    assert(find(/Timeline-Test/) && find(/Timeline-Test/).type === 'preset', 'preset event');
+    assert(!/Preset/.test(find(/Timeline-Test/).text) && /Paket/.test(find(/Timeline-Test/).text), 'the Verlauf says Paket, not Preset: ' + find(/Timeline-Test/).text);
     assert(find(/Tweaks: 1 zurückgesetzt/) && find(/Tweaks: 1 zurückgesetzt/).type === 'tweak-off', 'revert event');
-    assert(/Presets/.test(find(/Preset: Timeline-Test/).text) && /Tweaks/.test(find(/Tweaks: 2 aktiviert/).text), 'source named');
+    assert(/Paket/.test(find(/Timeline-Test/).text) && /Tweaks/.test(find(/Tweaks: 2 aktiviert/).text), 'source named');
     assert(await page.$$eval('.tl-event time', els => els.every(e => /^\d\d:\d\d$/.test(e.textContent))), 'times');
     assert(/Heute/.test(await page.textContent('.tl-day')), 'day heading');
     await shot(page, 'timeline-1360');
     // filter chips
     await page.click('[data-testid="tl-chips"] [data-group="presets"]');
     const gp = await page.$$eval('.tl-event', els => els.map(e => e.dataset.group));
-    assert(gp.length >= 1 && gp.every(g => g === 'presets'), 'filter by Presets & Profile: ' + gp);
+    assert(gp.length >= 1 && gp.every(g => g === 'presets'), 'filter by Pakete & Profile: ' + gp);
     await page.click('[data-testid="tl-chips"] [data-group="all"]');
     // search by the name of a tweak inside an event
     const name = await page.evaluate((id) => (window.__velox.byId.get(id) || {}).name, ids[1]);

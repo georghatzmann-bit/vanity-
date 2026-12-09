@@ -26,6 +26,7 @@ import { registerGames } from './games-tests.mjs';   // ---- VELOX 4 step C: Spi
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
 import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Pakete, ONE preview, ONE report, wish in words, conflicts, extra plan kinds
+import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: Feinschliff (no broken values, no retired words, settings rows)
 import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
@@ -1649,14 +1650,17 @@ test('Spiele: detect, boost, add by path', async (t) => {
   const page = await openApp(t, 'games');
   await page.waitForSelector('.game-card:not(.is-loading), .game-grid .empty', { timeout: 30000 });
   // VELOX 4: one click boosts with the game's profile (level Auto); a second click takes it back
-  const btn = await page.$('.game-card [data-testid="game-boost-btn"]');
-  if (btn) {
-    const before = await btn.getAttribute('aria-pressed');
-    await btn.click();
-    await page.waitForFunction((b) => document.querySelector('.game-card [data-testid="game-boost-btn"]').getAttribute('aria-pressed') !== b, before, { timeout: 30000 });
+  // the grid re-sorts (boosted games first) and is rebuilt after a boost: address the card by its game id, never by a handle or by position
+  const gid = await page.$eval('.game-card[data-game]', c => c.dataset.game).catch(() => null);
+  if (gid) {
+    const sel = '.game-card[data-game="' + gid + '"] [data-testid="game-boost-btn"]';
+    const state = () => page.$eval(sel, b => b.getAttribute('aria-pressed'));
+    const before = await state();
+    await page.click(sel);
+    await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') !== b; }, [sel, before], { timeout: 30000 });
     await idle(page);
-    await btn.click();
-    await page.waitForFunction((b) => document.querySelector('.game-card [data-testid="game-boost-btn"]').getAttribute('aria-pressed') === b, before, { timeout: 30000 });
+    await page.click(sel);
+    await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') === b; }, [sel, before], { timeout: 30000 });
     await idle(page);
   }
   // "Spiel hinzufügen": a sheet with the path; the file has to exist on the (fake) PC in real mode
@@ -2736,6 +2740,7 @@ registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, s
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
 registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerPolish({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {
@@ -2748,8 +2753,16 @@ async function main() {
   let pass = 0; let fail = 0; let skip = 0;
   const failures = [];
   const list = tests.filter(t => !ONLY || t.name.includes(ONLY)).sort((a, b) => Number(!!a.opts.last) - Number(!!b.opts.last));
+  // The real backend ends itself ~4 s after its last window closed (core/Server.ps1 heartbeat rule). Tests that work on a SECOND backend
+  // (Spiele 4 withPc4, BIOS-Automatik) leave the main one without a window for longer than that - it would vanish and every later test
+  // would see "connection refused". The runner is the "Haltefenster" of the main backend: a sessionless heartbeat every second,
+  // stopped before the test that wants the backend gone.
+  let keepAlive = null;
+  const stopKeep = () => { if (keepAlive) { clearInterval(keepAlive); keepAlive = null; } };
+  if (REAL) keepAlive = setInterval(() => { api(server, 'POST', '/api/heartbeat').catch(() => {}); }, 1000);
   for (const tc of list) {
     if (tc.opts.mockOnly && MODE !== 'mock') { skip++; console.log('  - skip  ' + tc.name + ' (mock only)'); continue; }
+    if (tc.opts.last) stopKeep();
     const problems = [];
     const t = {
       server, browser, contexts: [], expectNetworkErrors: false,
@@ -2784,6 +2797,7 @@ async function main() {
     }
     for (const c of t.contexts) { try { await c.close(); } catch { /* ignore */ } }
   }
+  stopKeep();
   await browser.close();
   stopServer(server);
   if (FAKE_AI.server) FAKE_AI.server.close();

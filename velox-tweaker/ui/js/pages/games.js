@@ -58,7 +58,7 @@ export default {
         h('div', { class: 'games-head-text' }, h('h2', { class: 'section-title', text: 'Deine Spiele' }),
           h('p', { class: 'section-desc', text: advanced
             ? 'VELOX findet Spiele aus Steam, Epic, GOG, Ubisoft, EA, Battle.net, Riot, Xbox/Game Pass, Rockstar, FiveM, Minecraft und Roblox – und aus eigenen Ordnern, auch Varianten wie alte Clients. Jede Karte hat ein Profil mit Stufen Auto, Angepasst und KI.'
-            : 'VELOX findet deine Spiele selbst – auch Varianten und alte Clients. „Boosten“ passt dein Spiel an dein System an, „KI optimiert“ recherchiert, misst nach und nimmt zurück, was nicht hilft. Alles lässt sich mit einem Klick rückgängig machen.' })),
+            : 'VELOX findet deine Spiele selbst, auch alte Clients und Varianten. „Boosten“ passt ein Spiel an deinen PC an, „KI optimieren“ sucht bessere Einstellungen und misst nach. Alles geht mit einem Klick zurück.' })),
         stat,
         h('div', { class: 'games-head-actions' }, detectBtn, addBtn)),
       pending.el,
@@ -233,7 +233,7 @@ export default {
           text: r ? applyLine(r) + (on ? '. ' + BOOST_NOTE : '. ' + UNBOOST_NOTE) : (on ? boostDid(g) + '. ' + BOOST_NOTE : UNBOOST_NOTE),
           action: on && r ? { label: 'Was wurde geändert?', onClick: () => openDrawer(g) } : undefined });
       });
-      const kiBtn = button({ label: 'KI optimiert', icon: 'brain', variant: 'secondary', cls: 'gc-ki-btn', attrs: { 'data-testid': 'game-ki-card-btn', title: 'Die KI recherchiert Einstellungen für ' + name + ', VELOX prüft, wendet an, misst und nimmt zurück, was nicht hilft' } });
+      const kiBtn = button({ label: 'KI optimieren', icon: 'brain', variant: 'secondary', cls: 'gc-ki-btn', attrs: { 'data-testid': 'game-ki-card-btn', title: 'Die KI recherchiert Einstellungen für ' + name + ', VELOX prüft, wendet an, misst und nimmt zurück, was nicht hilft' } });
       kiBtn.addEventListener('click', async () => {
         if (kiBtn.disabled) return;
         kiBtn.disabled = true; kiBtn.setAttribute('aria-busy', 'true');
@@ -252,7 +252,7 @@ export default {
         levelChip.hidden = !lv; levelChip.textContent = lv; card.dataset.level = lv ? g.profile.level : 'off';
         const pend = pendingOf(ctx, g.id);
         kiChip.hidden = !pend; kiChip.title = pend ? pend.text : '';
-        did.textContent = boosted ? boostDid(g) + '. ' + BOOST_NOTE : (g.familyName && g.family !== 'generic' ? 'Auto wählt passend zu ' + g.familyName + ' und deinem PC aus.' : 'Auto wählt passend zu deinem PC aus.');
+        did.textContent = boosted ? boostDid(g) + '. ' + BOOST_NOTE : 'Auto passt es an deinen PC an.';
         card.classList.toggle('is-boosted', boosted);
         boostedPill.hidden = !boosted;
         clear(oneBtn).append(icon(boosted ? 'undo' : 'bolt', 16), h('span', { class: 'btn-label', text: boosted ? 'Rückgängig' : 'Boosten' }));

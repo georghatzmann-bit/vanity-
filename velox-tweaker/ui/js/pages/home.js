@@ -168,6 +168,31 @@ export function mountStatus(ctx) {
   return { el, refresh: load, destroy() { alive = false; offs.forEach(o => o()); } };
 }
 
+/** One quiet line while the KI optimisation of a game waits for the next game start (GET /api/games/state -> pending[]).
+ *  Only a door: the page "Spiele" owns the run (resume, undo). Hidden when nothing waits. */
+export function mountWaiting(ctx) {
+  const txt = h('span', { class: 'hw-text' });
+  const go = h('button', { class: 'more-link', type: 'button', 'data-testid': 'home-waiting-go', onClick: () => ctx.navigate('games') }, h('span', { text: 'Zu den Spielen' }), h('span', { class: 'more-arrow', 'aria-hidden': 'true', text: '→' }));
+  const el = h('section', { class: 'home-wait', hidden: true, 'data-testid': 'home-waiting', 'aria-live': 'polite', 'aria-label': 'KI wartet' }, h('span', { class: 'hw-ic', 'aria-hidden': 'true' }, icon('clock', 16)), txt, go);
+  let alive = true, timer = null;
+  function paint(list) {
+    if (!alive) return;
+    el.hidden = !list.length;
+    if (!list.length) return;
+    const ready = list.filter(p => p.ready);
+    clear(txt);
+    if (ready.length) txt.append(h('strong', { text: (list.length === 1 ? list[0].name : ready.length + ' Spiele') + ': ' }), document.createTextNode('Bereit – die KI-Optimierung kann jetzt weitergehen.'));
+    else txt.append(h('strong', { text: 'KI wartet auf deinen nächsten Spielstart' }), document.createTextNode(list.length === 1 ? ' (' + list[0].name + ').' : ' (' + list.length + ' Spiele).'));
+  }
+  async function load() {
+    try { const st = await request('GET', '/api/games/state', undefined, { quietNetwork: true, timeout: 8000 }); ctx.cache.gamesState = st; paint((st && st.pending) || []); }
+    catch { /* quiet: the line simply stays as it was */ }
+  }
+  load();
+  timer = setInterval(() => { if (!document.hidden && el.isConnected) load(); }, 15000);
+  return { el, refresh: load, destroy() { alive = false; clearInterval(timer); } };
+}
+
 /** The two other ways in next to "PC optimieren": ask, or say what you want. Doors only - the pages behind them own the work. */
 export function mountDoors(ctx) {
   const door = (id, ic, title, text, page, opts) => {
@@ -186,12 +211,13 @@ export function mountDoors(ctx) {
 /** The Start page body. */
 export function mountHome(el, ctx) {
   const status = mountStatus(ctx);
+  const waiting = mountWaiting(ctx);
   const opt = mountOptimizeCard(ctx, { onChange: () => status.refresh() });
   const games = mountGameBoost(ctx, { limit: 6 });
   // Tempo (step E): the card "Hier zuerst" - only there while a real finding says so (ui/js/hints.js)
   const first = mountFirstCard(ctx);
-  const parts = [first.el, status.el, opt.el, mountDoors(ctx), games.el];
+  const parts = [first.el, status.el, waiting.el, opt.el, mountDoors(ctx), games.el];
   for (const p of parts) el.appendChild(p);
   const offs = [ctx.on('state', () => opt.refresh()), ctx.on('catalog', () => opt.refresh()), ctx.on('statuses', () => opt.refresh())];
-  return { opt, status, games, first, destroy() { offs.forEach(o => o()); first.destroy(); status.destroy(); games.destroy(); } };
+  return { opt, status, waiting, games, first, destroy() { offs.forEach(o => o()); first.destroy(); status.destroy(); waiting.destroy(); games.destroy(); } };
 }

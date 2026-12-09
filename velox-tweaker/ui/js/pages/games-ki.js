@@ -158,7 +158,7 @@ export function kiPanel(ctx, g, { goal, onChange } = {}) {   // the description 
   const wrap = h('div', { class: 'gp-ki', 'data-testid': 'game-ki-panel' });
   const runBox = h('div', { class: 'gp-ki-run' });
   let run = null;
-  const startBtn = button({ label: 'KI optimiert dieses Spiel', icon: 'brain', variant: 'primary', attrs: { 'data-testid': 'game-ki-btn' }, onClick: async () => {
+  const startBtn = button({ label: 'KI-Optimierung starten', icon: 'brain', variant: 'primary', attrs: { 'data-testid': 'game-ki-btn' }, onClick: async () => {
     startBtn.disabled = true; startBtn.setAttribute('aria-busy', 'true');
     try { const r = await startKi(ctx, g, { goal, onChange: () => { if (onChange) onChange(); } }); if (r) { run = r; } } finally { startBtn.disabled = false; startBtn.removeAttribute('aria-busy'); }
     await refresh();

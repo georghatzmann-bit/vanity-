@@ -151,7 +151,7 @@ export default {
     const stats = h('section', { class: 'stat-grid' },
       mkStat('sliders', 'Aktive Tweaks', [statActive, statActiveOf], statBar, () => ctx.openAdvanced('tweaks'), 'stat-active'),
       mkStat('undo', 'Fremd-Tweaks', [statForeign], statForeignSub, () => ctx.openAdvanced('detweak'), 'stat-foreign'),
-      mkStat('archive', 'Letzte Sicherung', [statBackup], statBackupSub, () => ctx.navigate('timeline'), 'stat-backup'));
+      mkStat('archive', 'Letzte Änderung', [statBackup], statBackupSub, () => ctx.navigate('timeline'), 'stat-backup'));
     function fillStats() {
       const toggles = ctx.countable();
       const on = toggles.filter(t => ctx.isApplied(t.id)).length;
@@ -161,11 +161,11 @@ export default {
       const known = foreignCount();
       if (known !== null) {
         countUp(statForeign, known);
-        statForeignSub.textContent = known ? 'beim letzten Detweak-Scan gefunden' : 'alles auf Windows-Standard';
+        statForeignSub.textContent = known ? 'beim letzten Scan gefunden' : 'alles auf Windows-Standard';
       } else {
         const n = Object.values(ctx.state.statuses).filter(s => s === 'custom' || s === 'partial').length;
         countUp(statForeign, n);
-        statForeignSub.textContent = n ? 'von anderen Tools geänderte Werte' : 'Detweak-Scan für alle Details';
+        statForeignSub.textContent = n ? 'von anderen Tools geänderte Werte' : 'Scan für alle Details';
       }
     }
     async function fillBackup() {
@@ -173,7 +173,7 @@ export default {
         if (!ctx.cache.backups) ctx.cache.backups = (await api.backups()).backups || [];
         const b = ctx.cache.backups[0];
         statBackup.textContent = b ? fmtRelative(b.created) : 'Noch keine';
-        statBackupSub.textContent = b ? b.label : 'Wird vor jeder Änderung angelegt';
+        statBackupSub.textContent = b ? String(b.label || '').replace(/\bPreset\b/g, 'Paket') : 'Wird vor jeder Änderung angelegt';
         statBackup.title = b ? fmtDate(b.created) : '';
       } catch { statBackup.textContent = '–'; }
     }
