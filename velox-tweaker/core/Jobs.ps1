@@ -18,6 +18,8 @@ function Get-VxJobTypes {
         'doctor-scan', 'doctor-space', 'doctor-export',
         # ---- KI-Spiel-Tuner (core/Tuner.ps1, core/TunerAi.ps1)
         'tuner-scan', 'tuner-analyze', 'tuner-research', 'tuner-apply', 'tuner-revert', 'tuner-bench',
+        # ---- Spiele v2 (core/Games.ps1, GamesBoost.ps1, GamesAuto.ps1): own names/logos/manual games, boost profile, measuring, KI pipeline
+        'game-edit', 'game-profile', 'game-profile-apply', 'game-bench', 'game-auto',
         # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
         'score-check', 'profile-export', 'profile-preview', 'profile-apply',
         # ---- Geplante Wartung (core/Maintenance.ps1)
@@ -30,11 +32,11 @@ function Get-VxJobTypes {
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'game-profile-apply', 'game-auto', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -378,6 +380,12 @@ function Invoke-VxJobBody {
             'tuner-apply' { $r = Invoke-VxTunerApplyJob $p }
             'tuner-revert' { $r = Invoke-VxTunerRevertJob $p }
             'tuner-bench' { $r = Invoke-VxTunerBenchJob $p }
+            # ---- Spiele v2 (core/Games.ps1, GamesBoost.ps1, GamesAuto.ps1)
+            'game-edit' { $r = Invoke-VxGameEditJob $p }
+            'game-profile' { $r = Invoke-VxGameProfileJob $p }
+            'game-profile-apply' { $r = Invoke-VxGameProfileApplyJob $p }
+            'game-bench' { $r = Invoke-VxGameBenchJob $p }
+            'game-auto' { $r = Invoke-VxGameAutoJob $p }
             # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
             'score-check' { $r = Invoke-VxScoreCheckJob $p }
             'profile-export' { $r = Invoke-VxProfileExportJob $p }

@@ -542,6 +542,8 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/doctor/')) { if (Invoke-VxDoctorApi $Context $Method $Path) { return } }
     # ---- KI-Spiel-Tuner: GET /api/tuner/state|session/<id>, POST /api/tuner/profile (core/Tuner.ps1 Invoke-VxTunerApi)
     if ($Path.StartsWith('/api/tuner/')) { Invoke-VxTunerApi $Context $Method $Path; return }
+    # ---- Spiele v2: GET /api/games/state, /api/games/auto/<runId> (core/GamesAuto.ps1)
+    if ($Path.StartsWith('/api/games/')) { if (Invoke-VxGamesApi $Context $Method $Path) { return } }
     # ---- Einrichtung, PC-Score, Zeitleiste, Profil teilen: GET /api/setup/info, /api/score, /api/timeline, /api/profile/current
     if ($Path.StartsWith('/api/setup/')) { if (Invoke-VxSetupApi $Context $Method $Path) { return } }
     if ($Path -eq '/api/score') { if (Invoke-VxScoreApi $Context $Method $Path) { return } }

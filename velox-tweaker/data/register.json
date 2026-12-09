@@ -147,9 +147,10 @@
       "summaries": ["overview"] },
 
     { "id": "game.library", "name": "Spiele erkennen, hinzufügen, boosten",
-      "modules": ["Extras"], "page": "games", "jobs": ["games-detect", "game-boost", "pick-file"], "routes": ["/api/game-art"],
+      "modules": ["Extras", "Games", "GamesBoost", "GamesAuto"], "page": "games",
+      "jobs": ["games-detect", "game-boost", "pick-file", "game-edit", "game-profile", "game-profile-apply", "game-bench", "game-auto"], "routes": ["/api/game-art", "/api/games"],
       "launchers": ["service:ui/js/gamekit.js", "overview", "lab", "setup", "optimize.js"],
-      "note": "Start zeigt die ersten sechs Spiele als Kacheln (derselbe Baustein gamekit.js). Messen und der Assistent lesen nur die Spieleliste." },
+      "note": "Start zeigt die ersten sechs Spiele als Kacheln (derselbe Baustein gamekit.js). Messen und der Assistent lesen nur die Spieleliste. VELOX 4: Erkennung v2 (Familien, Varianten, eigene Namen/Logos, manuelle Spiele), Boost-Profil je Spiel (Auto / Angepasst / KI) und die vollautomatische KI-Pipeline gehören alle hierher – die Seite Tuner und Spielmodus werden ihr Erweitert-Teil." },
 
     { "id": "game.tuner", "name": "KI-Spiel-Tuner: Einstellungen eines Spiels recherchieren, setzen, messen",
       "modules": ["Tuner", "TunerAi"], "page": "tuner", "jobs": ["tuner-scan", "tuner-analyze", "tuner-research", "tuner-apply", "tuner-revert", "tuner-bench"], "routes": ["/api/tuner"],
