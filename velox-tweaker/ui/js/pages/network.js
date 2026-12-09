@@ -7,7 +7,6 @@
 import { icon } from '../icons.js';
 import { h, clear, button, badge, emptyState, toast, append, plural, confirmDialog, dialog, checkbox, fmtNumber, spinner, stagger, parseDate, riskBadge } from '../ui.js';
 import { request } from '../api.js';
-import { renderList } from '../tweakrow.js';
 import { loadGames } from '../gamekit.js';
 
 const nf = (n, d = 0) => (n === null || n === undefined || isNaN(n) ? '–' : fmtNumber(Number(n), d));
@@ -79,7 +78,7 @@ function compareCard(cmp, { onUndo, undone } = {}) {
 export default {
   id: 'network', title: 'Netzwerk', icon: 'wifi', desc: 'Eine stabile Verbindung fürs Spielen', keywords: 'netzwerk internet ping dns lag verbindung wlan router mtu jitter bufferbloat qos latenz adapter tcp',
   mount(el, ctx, navOpts) {
-    const einfach = ctx.isEinfach();
+    const einfach = ctx.isSimple();
     const C = ctx.cache.net || (ctx.cache.net = { state: null, last: null, before: null, applied: null });
     let serverText = '';
     const cleanups = [];
@@ -201,7 +200,7 @@ export default {
         const actionable = (res.plan.items || []).filter(i => i.kind !== 'flushdns');
         const box = h('section', { class: 'card nw-act', 'data-testid': 'net-act' });
         if (C.before && !(C.applied && C.applied.undone)) {
-          box.append(h('p', { class: 'nw-act-t', text: 'Optimiert.' }), h('p', { class: 'muted', text: 'Möchtest du noch etwas anderes versuchen? Dann gibt es in Profi mehr Einstellungen.' }), ctx.moreControlLink('network', 'Mehr Kontrolle: alle Netzwerk-Einstellungen'));
+          box.append(h('p', { class: 'nw-act-t', text: 'Optimiert.' }), h('p', { class: 'muted', text: 'Möchtest du noch etwas anderes versuchen? Unter „Erweitert“ gibt es mehr Einstellungen.' }), ctx.moreControlLink('network', 'Erweitert: alle Netzwerk-Einstellungen'));
         } else if (actionable.length) {
           box.append(
             h('p', { class: 'nw-act-t', text: plural(actionable.length, 'sichere Anpassung', 'sichere Anpassungen') + ' für dein Netz' }),
@@ -211,7 +210,7 @@ export default {
           box.append(h('p', { class: 'nw-act-t', text: 'Hier gibt es nichts zu optimieren.' }), h('p', { class: 'muted', text: 'Alles Sinnvolle ist schon eingestellt oder passt nicht zu deinem PC.' }));
         }
         out.appendChild(box);
-        out.appendChild(h('p', { class: 'nw-fine' }, h('span', { text: 'Das kann VELOX nicht: den Weg zum Spieleserver wählen oder den Router einstellen. ' }), ctx.moreControlLink('network', 'Mehr dazu in Profi', { tab: 'game' })));
+        out.appendChild(h('p', { class: 'nw-fine' }, h('span', { text: 'Das kann VELOX nicht: den Weg zum Spieleserver wählen oder den Router einstellen. ' }), ctx.moreControlLink('network', 'Mehr dazu', { tab: 'game' })));
       }
       append(el, hero, out);
       paintHero(); paintOut(); paintMeta();
@@ -320,9 +319,15 @@ export default {
           if (!list.firstChild) list.appendChild(emptyState({ icon: 'wifi', title: 'Kein Adapter gefunden', text: 'VELOX sieht keine Netzwerkkarte.' }));
         }
         paint();
-        const pw = h('div', { class: 'nw-pw' });
+        // The switch itself is a catalog tweak and lives once, on Optimieren > Anpassungen. Here: its state and the way there.
         const t = ctx.byId.get('network.nic-powersave-off');
-        if (t) renderList(ctx, pw, [t], { animate: false });
+        const pwState = h('span', { 'data-testid': 'net-power-state' });
+        const paintPw = () => { pwState.textContent = t && ctx.isApplied(t.id) ? 'Ist abgeschaltet – die Karte bleibt an.' : 'Windows darf die Karte ausschalten. Der Schalter dagegen steht bei den Anpassungen.'; };
+        paintPw();
+        ctx.on('statuses', paintPw);
+        const pw = t ? h('div', { class: 'owner-link', 'data-testid': 'net-power-link' },
+          h('div', { class: 'owner-link-t' }, h('strong', { text: t.title || 'Energiesparen abschalten' }), pwState),
+          button({ label: 'In „Anpassungen“ öffnen', variant: 'secondary', size: 'sm', iconRight: 'arrowRight', attrs: { 'data-testid': 'net-power-go' }, onClick: () => ctx.navigate('tweaks', { category: 'network', query: t.title || '' }) })) : h('p', { class: 'muted', text: 'Auf diesem PC nicht verfügbar.' });
         root.append(h('div', { class: 'nw-adapters-head' }, showVirtual), list, card('net-adapter-power', 'Energiesparen der Netzwerkkarte', 'Gilt für alle echten Netzwerkkarten. Du merkst es als Verbindungsabbrüche nach Standby.', pw));
       }
 
@@ -385,7 +390,6 @@ export default {
       // ---------------- TCP/IP
       function pTcp(root, st) {
         const tw = (st.tcpTweaks || []).map(id => ctx.byId.get(id)).filter(Boolean);
-        const list = h('div', { class: 'nw-tweaklist', 'data-testid': 'net-tcp-list' });
         const at = st.tcp.autoTuning;
         const atRow = h('div', { class: 'nw-at', 'data-testid': 'net-autotuning', 'data-level': at },
           h('div', {}, h('strong', { text: 'Empfangspuffer (Auto-Tuning)' }), h('p', { class: 'muted', text: 'Steht auf „' + at + '“. „normal“ ist der Windows-Standard; andere Stufen bremsen Downloads auf schnellen Leitungen. Die Anzeige liest Windows direkt aus.' })),
@@ -393,11 +397,17 @@ export default {
             const job = await ctx.runJob('net-apply', { label: 'TCP-Empfangspuffer auf normal', autotuning: true }, { title: 'Wird eingestellt', quiet: true });
             if (job && job.status === 'done') { toast({ type: 'ok', title: 'Auf „normal“ gestellt', text: 'Gesichert – mit „Rückgängig“ zurück.', action: job.result.backupId ? { label: 'Rückgängig', onClick: () => ctx.undoBackups([job.result.backupId]).then(() => { C.state = null; render(); }) } : null }); C.state = null; render(); }
           } }));
-        root.append(card('net-tcp-card', 'TCP/IP-Schalter', 'Jeder Schalter erklärt, was er tut und was es kostet. Die Änderungen werden wie auf der Tweaks-Seite gesammelt und mit „Anwenden“ unten übernommen.', atRow, list),
-          h('p', { class: 'nw-fine' }, h('span', { text: 'Weitere Netzwerk-Einstellungen: ' }), h('button', { class: 'more-link', type: 'button', onClick: () => ctx.navigate('tweaks', { category: 'network' }) }, h('span', { text: 'alle Netzwerk-Tweaks' }), icon('arrowRight', 14))));
-        const r = renderList(ctx, list, tw, { animate: false, showCategory: false });
-        ctx.on('statuses', () => r.update());
-        return () => { r.cancel(); };
+        // The TCP/IP switches are catalog tweaks: they exist once, on Optimieren > Anpassungen (register: catalog homes).
+        // Here: what is on, and the link to them. The auto-tuning level is not a catalog tweak and is fixed right here.
+        const sum = h('span', { 'data-testid': 'net-tcp-count' });
+        const paint = () => { const on = tw.filter(t => ctx.isApplied(t.id)).length; sum.textContent = on + ' von ' + tw.length + ' TCP/IP-Schaltern sind an (Nagle, Drosselung, ECN, RSS …). Jeder erklärt dort, was er tut und was er kostet.'; };
+        paint();
+        root.append(card('net-tcp-card', 'TCP/IP', 'Der Empfangspuffer wird hier geprüft. Die einzelnen TCP/IP-Schalter stehen bei allen anderen Anpassungen.', atRow,
+          h('div', { class: 'owner-link', 'data-testid': 'net-tcp-link' },
+            h('div', { class: 'owner-link-t' }, h('strong', { text: 'TCP/IP-Schalter' }), sum),
+            button({ label: 'In „Anpassungen“ öffnen', variant: 'secondary', size: 'sm', iconRight: 'arrowRight', attrs: { 'data-testid': 'net-tcp-go' }, onClick: () => ctx.navigate('tweaks', { category: 'network' }) }))));
+        ctx.on('statuses', paint);
+        return null;
       }
 
       // ---------------- MTU

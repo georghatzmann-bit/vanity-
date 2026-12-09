@@ -25,7 +25,7 @@ function fmtDur(ms) {
 const fmtClock = (sec) => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
 
 export default {
-  id: 'cleanup', title: 'Reinigung', icon: 'broom', desc: 'Speicher freiräumen und Windows reparieren', keywords: 'aufräumen temp cache speicher browser papierkorb windows.old reparatur sfc dism',
+  id: 'cleanup', title: 'Aufräumen', icon: 'broom', desc: 'Speicher freiräumen und Windows reparieren', keywords: 'reinigung aufräumen temp cache speicher browser papierkorb windows.old reparatur sfc dism',
   mount(el, ctx) {
     // the cleanup category first (catalog order), then tiered items of other categories (FiveM ...)
     const tiered = ctx.tweaks.filter(t => t.kind === 'action' && t.tier && t.category !== 'repair');

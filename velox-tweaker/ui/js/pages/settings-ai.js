@@ -81,7 +81,7 @@ function keyBlock(ctx, { provider, hasKey, placeholder, testid, cls, onChanged, 
       input.value = '';
       if (r && r.settings) Object.assign(ctx.settings, r.settings); // pages get a child of ctx: mutate, never reassign
       ctx.emit('settings');
-      toast({ type: 'ok', title: 'API-Key gespeichert', text: name + ' ist jetzt im KI-Optimierer verfügbar.' });
+      toast({ type: 'ok', title: 'API-Key gespeichert', text: name + ' ist jetzt beim KI-Vorschlag verfügbar.' });
       onChanged(true);
     } catch (e) { toast({ type: 'error', title: 'Key nicht gespeichert', text: e.message }); save.disabled = false; }
   }, attrs: { 'data-testid': testid + '-save' } });

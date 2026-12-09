@@ -1,12 +1,9 @@
-// Start: in Einfach the state line, "PC optimieren" and the Spiele-Boost (home.js); in Profi on top of that the PC-Score,
-// system cards, stats, top findings and the quick tiles into every Profi page.
+// Start: the state line, "PC optimieren", the two other ways in and the Spiele-Boost (home.js). "Erweitert" adds what
+// the scan found (the system cards, mainboard and BIOS) and three numbers with links to their owners. VELOX 4 took the
+// PC-Score card (now on Gesundheit), the findings (KI-Vorschlag) and the ten quick tiles (a second navigation) away.
 import { icon } from '../icons.js';
-import { h, clear, scoreRing, button, countUp, fmtRelative, fmtDate, fmtNumber, emptyState, stagger, badge, append, plural, reducedMotion } from '../ui.js';
-import { api, request } from '../api.js';
-import { severityBadge, applyFix } from './advisor.js';
-import { engineShort } from '../ai.js';
-// ---- PC-Score 2.0: the honest score with history (core/Score.ps1)
-import { mountScoreCard } from './score.js';
+import { h, clear, countUp, fmtRelative, fmtDate, fmtNumber, stagger, badge, append } from '../ui.js';
+import { api } from '../api.js';
 // ---- VELOX 3: the Start page (state line, PC optimieren, Spiele-Boost)
 import { mountHome } from './home.js';
 
@@ -65,11 +62,9 @@ const SYS_SKELETON = [['cpu', 'Prozessor'], ['gpu', 'Grafikkarte'], ['ram', 'Arb
 export default {
   id: 'overview', title: 'Start', icon: 'home', desc: 'Dein PC auf einen Blick', keywords: 'dashboard start home übersicht optimieren',
   mount(el, ctx) {
-    // VELOX 3: Start. Einfach = the state line, "PC optimieren" and the Spiele-Boost (pages/home.js, nothing else).
-    // Profi = the same on top, then the PC-Score, the system, the findings and the doors into every Profi page.
-    const profi = !ctx.isEinfach();
-    const home = mountHome(el, ctx, { profi });
-    if (!profi) return home;
+    const simple = ctx.isSimple();
+    const home = mountHome(el, ctx);
+    if (simple) return home;
     /** Foreign tweaks: last detweak scan in this session, else the count the backend remembered. */
     function foreignCount() {
       if (ctx.cache.detweak) return typeof ctx.cache.detweakCount === 'number' ? ctx.cache.detweakCount : ctx.cache.detweak.items.length;
@@ -154,9 +149,9 @@ export default {
       return card;
     };
     const stats = h('section', { class: 'stat-grid' },
-      mkStat('sliders', 'Aktive Tweaks', [statActive, statActiveOf], statBar, () => ctx.navigate('tweaks'), 'stat-active'),
-      mkStat('undo', 'Fremd-Tweaks', [statForeign], statForeignSub, () => ctx.navigate('detweak'), 'stat-foreign'),
-      mkStat('archive', 'Letzte Sicherung', [statBackup], statBackupSub, () => ctx.navigate('backups'), 'stat-backup'));
+      mkStat('sliders', 'Aktive Tweaks', [statActive, statActiveOf], statBar, () => ctx.openAdvanced('tweaks'), 'stat-active'),
+      mkStat('undo', 'Fremd-Tweaks', [statForeign], statForeignSub, () => ctx.openAdvanced('detweak'), 'stat-foreign'),
+      mkStat('archive', 'Letzte Sicherung', [statBackup], statBackupSub, () => ctx.navigate('timeline'), 'stat-backup'));
     function fillStats() {
       const toggles = ctx.countable();
       const on = toggles.filter(t => ctx.isApplied(t.id)).length;
@@ -183,78 +178,18 @@ export default {
       } catch { statBackup.textContent = '–'; }
     }
 
-    // ---------- findings + tiles
-    const findBox = h('div', { class: 'find-list' });
-    function fillFindings() {
-      clear(findBox);
-      const r = ctx.cache.advisor;
-      if (!r) {
-        findBox.appendChild(emptyState({ icon: 'radar', title: 'Noch keine Befunde', text: 'Starte eine Analyse. Danach siehst du hier die wichtigsten Baustellen deines PCs.', action: button({ label: 'Analyse starten', icon: 'play', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('advisor', { autostart: true }) }) }));
-        return;
-      }
-      const order = { bad: 0, warn: 1, info: 2, good: 3 };
-      const top = (r.findings || []).slice().sort((a, b) => (order[a.severity] ?? 9) - (order[b.severity] ?? 9)).slice(0, 4);
-      if (!top.length) { findBox.appendChild(emptyState({ icon: 'checkCircle', title: 'Keine Baustellen', text: 'Die Analyse hat nichts Wichtiges gefunden.' })); return; }
-      for (const f of top) {
-        findBox.appendChild(h('div', { class: 'find-row sev-' + f.severity },
-          severityBadge(f.severity),
-          h('div', { class: 'find-text' }, h('div', { class: 'find-title', text: f.title }), h('div', { class: 'find-detail', text: f.detail })),
-          f.fix ? button({ label: 'Beheben', size: 'sm', variant: 'ghost', iconRight: 'arrowRight', onClick: () => applyFix(ctx, f.fix) }) : null));
-      }
-      stagger(findBox);
-    }
-    const tile = (ic, title, desc, page, opts) => {
-      const t = h('button', { class: 'tile spot tilt', type: 'button', 'data-testid': 'tile-' + page },
-        h('span', { class: 'tile-icon' }, icon(ic, 20)),
-        h('span', { class: 'tile-text' }, h('span', { class: 'tile-title', text: title }), h('span', { class: 'tile-desc', text: desc })),
-        icon('arrowRight', 16, 'tile-go'));
-      t.addEventListener('click', () => ctx.navigate(page, opts));
-      return t;
-    };
-    // ---- KI-Spiel-Tuner: "Zuletzt getunt" (GET /api/tuner/state, quiet - the tile works without it)
-    function tunerTile() {
-      const t = tile('sliders', 'KI-Spiel-Tuner', 'Die KI recherchiert, stellt ein und misst – pro Spiel', 'tuner');
-      request('GET', '/api/tuner/state', undefined, { quietNetwork: true, timeout: 4000 }).then((st) => {
-        const r = st && (st.recent || [])[0];
-        const d = t.querySelector('.tile-desc');
-        if (!r || !d || !t.isConnected) return;
-        const v = r.verdict && r.verdict.avgPct !== undefined && r.verdict.avgPct !== null ? ' · ' + (r.verdict.avgPct > 0 ? '+' : '') + fmtNumber(Number(r.verdict.avgPct), 1) + ' % FPS' : '';
-        d.textContent = 'Zuletzt getunt: ' + r.name + v;
-        t.dataset.recent = r.id;
-      }).catch(() => {});
-      return t;
-    }
-    const tiles = h('div', { class: 'tile-grid' },
-      tile('stack', 'Preset anwenden', 'Fertige Pakete für Gaming, Esport, Laptop …', 'presets'),
-      tile('undo', 'Detweak', 'Tweaks anderer Tools sauber zurücksetzen', 'detweak'),
-      tile('broom', 'Reinigung', 'Temp-Dateien und Caches löschen', 'cleanup'),
-      tile('gamepad', 'Spiele boosten', 'Priorität und Grafikkarte pro Spiel', 'games'),
-      tunerTile(),
-      tile('board', 'BIOS-Check', 'Was du im BIOS für deine Spiele einstellen solltest', 'bios'),
-      tile('gauge', 'Gaming Lab', 'FPS messen, Live-Monitor, Netzwerk, Spielmodus', 'lab'),
-      tile('hz', 'PC-Doktor', 'Prüft Laufwerke, Treiber und Sicherheit', 'doctor'),
-      tile('calendar', 'Wartung', 'Geplante Reinigung, Doktor und Score', 'maintenance'),
-      tile('timeline', 'Verlauf', 'Alles, was VELOX geändert hat – mit Rückgängig', 'timeline'));
-
-    // ---- PC-Score 2.0 (score.js): right below the hero
-    const scoreCard = mountScoreCard(ctx);
     append(el,
-      scoreCard.el,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Erkannt beim letzten Scan. VELOX wählt passende Tweaks automatisch danach aus.' })),
         scanBadge),
       sysGrid,
       biosStrip,
-      stats,
-      h('div', { class: 'split' },
-        h('section', { class: 'card pad-24' }, h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: 'Wichtigste Befunde' }), ctx.cache.advisor ? button({ label: 'Alle ansehen', size: 'sm', variant: 'ghost', iconRight: 'arrowRight', onClick: () => ctx.navigate('advisor') }) : null), findBox),
-        h('section', { class: 'card pad-24' }, h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: 'Schnellzugriff' })), tiles)));
+      stats);
     stagger(el, ':scope > *');
 
-    fillSys(); fillBios(); fillStats(); fillFindings(); fillBackup();
+    fillSys(); fillBios(); fillStats(); fillBackup();
     ctx.on('statuses', fillStats);
     ctx.on('state', () => { fillSys(); fillBios(); fillStats(); fillScanBadge(); });
     ctx.on('scanning', () => { fillSys(); fillScanBadge(); });
-    ctx.on('advisor', () => { fillFindings(); });
     ctx.on('detweak', () => { fillStats(); });
     ctx.on('backups', fillBackup);
     return home;

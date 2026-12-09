@@ -23,7 +23,7 @@ async function copyText(text) {
 }
 
 export default {
-  id: 'share', title: 'Profil teilen', icon: 'share', desc: 'Dein Setup als Datei oder Code – und das von Freunden sicher übernehmen', keywords: 'profil teilen export import veloxprofile code freunde setup sichern übertragen',
+  id: 'share', title: 'Profil', icon: 'share', desc: 'Dein Setup als Datei oder Code – und das von Freunden sicher übernehmen', keywords: 'profil teilen export import veloxprofile code freunde setup sichern übertragen',
   mount(el, ctx) {
     // ------------------------------------------------------------------ export
     let current = null; let nameVal = 'Mein VELOX-Profil'; let loadSeq = 0;

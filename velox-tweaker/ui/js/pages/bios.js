@@ -92,9 +92,9 @@ const fmtDateDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(is
 const cleanCpu = (n) => String(n || '').replace(/\((R|TM|C)\)/gi, '').replace(/\s+\d+-Core Processor/i, '').replace(/\s+(CPU|Processor)\b/gi, '').replace(/\s+@.*$/, '').replace(/\s+/g, ' ').trim();
 
 export default {
-  id: 'bios', title: 'BIOS', icon: 'board', desc: 'Was du im BIOS für deine Spiele einstellen solltest', keywords: 'bios uefi mainboard xmp expo docp resizable bar rebar secure boot tpm csm pbo curve optimizer x3d bitlocker',
+  id: 'bios', title: 'BIOS-Check', icon: 'board', desc: 'Was du im BIOS für deine Spiele einstellen solltest', keywords: 'bios uefi mainboard xmp expo docp resizable bar rebar secure boot tpm csm pbo curve optimizer x3d bitlocker',
   mount(el, ctx) {
-    const einfach = ctx.isEinfach();
+    const einfach = ctx.isSimple();
     let res = ctx.cache.bios || null;
     let scanning = false;
     const open = new Set();   // expanded item ids (survive a re-render)
@@ -142,7 +142,7 @@ export default {
         h('section', { class: 'card bs-list-card' }, easyBox),
         warnHead,
         warnBox,
-        h('div', { class: 'bs-more' }, ctx.moreControlLink('bios', 'Alle Punkte, Risiko-Hinweise und Feintuning in Profi')));
+        h('div', { class: 'bs-more' }, ctx.moreControlLink('bios', 'Alle Punkte, Risiko-Hinweise und Feintuning')));
     } else append(el,
       printHead,
       hero,

@@ -7,7 +7,7 @@ import { fmtValue, describeAction } from '../tweakrow.js';
 import { composePreset, presetChoices } from './presets.js';
 
 export default {
-  id: 'detweak', title: 'Detweak', icon: 'undo', desc: 'Tweaks anderer Tools finden und sauber zurücksetzen', keywords: 'zurücksetzen reset fremd standard default',
+  id: 'detweak', title: 'Fremd-Tweaks', icon: 'undo', desc: 'Tweaks anderer Tools finden und sauber zurücksetzen', keywords: 'detweak zurücksetzen reset fremd standard default windows-standard',
   mount(el, ctx, opts) {
     opts = opts || {};
     let thenApply = opts.thenApply ? 'preset:' + opts.thenApply : (ctx.cache.detweakThen || '');
@@ -188,8 +188,8 @@ export default {
       const rpText = rpMode === 'presets'
         ? 'VELOX sichert jeden Wert vorher im eigenen Journal. Ab 10 Werten legt es zusätzlich einen Windows-Wiederherstellungspunkt an – höchstens einen pro Tag.'
         : rpMode === 'off'
-          ? 'VELOX sichert jeden Wert vorher im eigenen Journal – rückgängig unter „Sicherungen“. Windows-Wiederherstellungspunkte sind aus.'
-          : 'VELOX sichert jeden Wert vorher im eigenen Journal – rückgängig unter „Sicherungen“. Einen Windows-Wiederherstellungspunkt gibt es nur einmal, vor deiner allerersten Änderung.';
+          ? 'VELOX sichert jeden Wert vorher im eigenen Journal – rückgängig unter „Rückgängig“ im Verlauf. Windows-Wiederherstellungspunkte sind aus.'
+          : 'VELOX sichert jeden Wert vorher im eigenen Journal – rückgängig unter „Rückgängig“ im Verlauf. Einen Windows-Wiederherstellungspunkt gibt es nur einmal, vor deiner allerersten Änderung.';
       const rp = h('div', { class: 'stack-8', 'data-testid': 'detweak-rp' }, h('p', { class: 'fine', text: rpText }),
         h('div', {}, button({ label: 'Wiederherstellungspunkte einstellen', icon: 'cog', size: 'sm', variant: 'ghost', onClick: () => ctx.navigate('settings', { focus: 'safety' }) })));
       body.appendChild(h('section', { class: 'card pad-24 dt-options' },
@@ -243,7 +243,7 @@ export default {
       // the commands just ran: offering "0 Werte + 2 Befehle" again right away would only repeat them
       for (const c of cmdList) cmdSel.delete(c.id);
       publishCount();
-      toast({ type: lastResult.failed ? 'warn' : 'ok', title: ctx.detweakLine(lastResult), text: (lastResult.failed ? lastResult.failed + ' fehlgeschlagen. ' : '') + 'Gesichert unter „Sicherungen“.' + ctx.needsSuffix(lastResult.needs).replace(' · ', ' ') });
+      toast({ type: lastResult.failed ? 'warn' : 'ok', title: ctx.detweakLine(lastResult), text: (lastResult.failed ? lastResult.failed + ' fehlgeschlagen. ' : '') + 'Gesichert – im Verlauf mit „Rückgängig“ zurückholbar.' + ctx.needsSuffix(lastResult.needs).replace(' · ', ' ') });
       render(true);
       body.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
@@ -270,7 +270,7 @@ export default {
             h('div', { class: 'res-stat' }, n2, h('span', { text: 'Tweaks danach angewendet' })),
             h('div', { class: 'res-stat' + (r.failed ? ' is-warn' : '') }, n3, h('span', { text: 'fehlgeschlagen' }))),
           errs.length ? h('ul', { class: 'res-errors' }, errs.map(e => h('li', { text: ctx.friendlyError(e) }))) : null),
-        button({ label: 'Sicherungen', icon: 'archive', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('backups') }));
+        button({ label: 'Zum Verlauf', icon: 'timeline', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('timeline') }));
     }
 
     render(false);

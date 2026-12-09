@@ -1,13 +1,14 @@
 // Verlauf (VELOX 2.1): the change timeline. Everything VELOX did to this PC in one list, newest first -
 // tweaks applied / reverted, presets, KI plans, profile imports, clean-ups, game tuning, game-mode sessions,
 // Detweak, restores - plus the moments around them (baseline restore point, PC-Doktor, PC-Score checks).
-// Journal events can be taken back with one click (the same restore as the Sicherungen page).
+// Journal events can be taken back with one click. VELOX 4: this is the ONE place with the list and the undo (the former
+// Sicherungen page listed the same journals a second time; it is gone, its restore points are the page restorepoints).
 // Data: GET /api/timeline (core/Timeline.ps1).
 import { icon } from '../icons.js';
 import { h, clear, button, badge, confirmDialog, emptyState, plural, toast, skeleton, parseDate, fmtDate, fmtRelative, append } from '../ui.js';
 import { request, api } from '../api.js';
 import { staggerIn } from '../motion.js';
-import { describeEntry } from './backups.js';
+import { describeEntry } from '../journal.js';
 
 const GROUP_FALLBACK = [{ id: 'tweaks', label: 'Tweaks', icon: 'sliders' }, { id: 'presets', label: 'Presets & Profile', icon: 'stack' }, { id: 'cleanup', label: 'Reinigung', icon: 'broom' }, { id: 'tuner', label: 'Spiel-Tuning', icon: 'gamepad' }, { id: 'gamemode', label: 'Spielmodus', icon: 'bolt' }, { id: 'checks', label: 'Prüfungen', icon: 'gauge' }, { id: 'maintenance', label: 'Wartung', icon: 'calendar' }, { id: 'other', label: 'Sonstiges', icon: 'archive' }];
 const TYPE_WORD = {
@@ -26,7 +27,7 @@ function dayLabel(d) {
 const timeOf = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 
 export default {
-  id: 'timeline', title: 'Verlauf', icon: 'timeline', desc: 'Alles, was VELOX an deinem PC geändert hat – mit Rückgängig', keywords: 'zeitleiste timeline änderungen historie log chronik verlauf rückgängig undo journal',
+  id: 'timeline', title: 'Verlauf', icon: 'timeline', desc: 'Alles, was VELOX an deinem PC geändert hat – mit Rückgängig', keywords: 'zeitleiste timeline änderungen historie log chronik verlauf rückgängig undo journal sicherung sicherungen backup wiederherstellen zurück',
   mount(el, ctx, opts) {
     let events = []; let types = GROUP_FALLBACK; let group = (opts && opts.group) || 'all'; let query = ''; let loading = true; let failed = null;
     const list = h('div', { class: 'tl-list', 'data-testid': 'tl-list' });
@@ -112,14 +113,14 @@ export default {
             const entries = full.entries || [];
             if (!entries.length) { details.appendChild(h('p', { class: 'fine', text: 'Diese Sicherung enthält keine Einzelwerte.' })); return; }
             const ul = h('ul', { class: 'tl-entries' });
-            for (const x of entries.slice(0, 40)) {
+            for (const x of entries.slice(0, 200)) {
               const dd = describeEntry(x); const tw = x.tweakId && ctx.byId.get(x.tweakId);
               ul.appendChild(h('li', { class: 'tl-entry' },
                 h('span', { class: 'tl-entry-what', text: tw ? tw.name : dd.what }),
                 h('span', { class: 'tl-entry-target mono', text: dd.target || '' }),
                 (dd.from !== null || dd.to !== null) ? h('span', { class: 'tl-entry-change mono' }, dd.from !== null ? h('span', { text: dd.from }) : null, dd.from !== null ? icon('arrowRight', 12) : null, h('span', { text: dd.to })) : null));
             }
-            if (entries.length > 40) ul.appendChild(h('li', { class: 'fine', text: '… und ' + (entries.length - 40) + ' weitere.' }));
+            if (entries.length > 200) ul.appendChild(h('li', { class: 'fine', text: '… und ' + (entries.length - 200) + ' weitere.' }));
             details.appendChild(ul);
           } catch (err) { clear(details).appendChild(h('p', { class: 'fine', text: 'Konnte nicht geladen werden: ' + err.message })); details.dataset.loaded = ''; }
         }
@@ -135,7 +136,7 @@ export default {
       clear(list);
       if (loading) { for (let i = 0; i < 3; i++) list.appendChild(h('div', { class: 'card tl-skel' }, skeleton(2))); return; }
       if (failed) { list.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'alert', title: 'Verlauf nicht lesbar', text: failed, action: button({ label: 'Erneut versuchen', size: 'sm', variant: 'secondary', onClick: () => load(true) }) }))); return; }
-      if (!events.length) { list.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'timeline', title: 'Noch nichts passiert', text: 'Sobald VELOX etwas an deinem PC ändert, steht es hier – mit Zeit, Quelle und Rückgängig.', action: button({ label: 'Zu den Presets', icon: 'stack', size: 'sm', variant: 'secondary', onClick: () => ctx.navigate('presets') }) }))); return; }
+      if (!events.length) { list.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'timeline', title: 'Noch nichts passiert', text: 'Sobald VELOX etwas an deinem PC ändert, steht es hier – mit Zeit, Quelle und Rückgängig.', action: button({ label: 'Zu Optimieren', icon: 'bolt', size: 'sm', variant: 'secondary', onClick: () => ctx.navigate('tweaks') }) }))); return; }
       if (!vis.length) { list.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'search', title: 'Nichts gefunden', text: 'Zu deiner Suche und dem Filter gibt es keine Einträge.', action: button({ label: 'Filter zurücksetzen', size: 'sm', variant: 'secondary', onClick: () => { group = 'all'; query = ''; search.value = ''; render(); } }) }))); return; }
       let day = ''; let wrap = null;
       for (const e of vis) {

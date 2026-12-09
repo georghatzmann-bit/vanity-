@@ -1,7 +1,8 @@
-// Start (VELOX 3): what the owner sees in the first five seconds. One state line, one big action ("PC optimieren",
-// ui/js/optimize.js), the Spiele-Boost (detected games as tiles with their real art: tap, "Boosten", done - reversible),
-// and the last change with "Rückgängig". Einfach shows exactly this; Profi shows the same and adds its extra tiles
-// (overview.js). Backend: nothing new - games-detect, game-boost, GET /api/timeline, GET /api/score, the tuner state.
+// Start: what the owner sees in the first five seconds. One state line (with the last change and "Rückgängig"), one big
+// action ("PC optimieren" = the package that fits, ui/js/optimize.js), the two other ways in - ask the KI, or let the KI
+// build a plan from a wish in words - and the Spiele-Boost (the first games as tiles: tap, "Boosten", done).
+// Start OWNS none of this (docs/V4-ARCHITECTURE.md section 3): it launches the Plan-Motor, links to the pages that own
+// the rest and shows summaries. "Erweitert" adds the system cards (overview.js).
 import { icon } from '../icons.js';
 import { h, clear, button, emptyState, plural, toast, fmtRelative, fmtDate, spinner } from '../ui.js';
 import { request } from '../api.js';
@@ -34,7 +35,7 @@ export function gameTile(ctx, g, { onChange } = {}) {
   const chip = h('span', { class: 'gt-chip', 'data-testid': 'game-state' });
   const did = h('p', { class: 'gt-did' });
   const btn = button({ label: 'Boosten', icon: 'bolt', variant: 'primary', size: 'sm', cls: 'gt-boost', attrs: { 'data-testid': 'game-boost-btn' } });
-  const adjust = button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', size: 'sm', cls: 'gt-adjust', attrs: { 'data-testid': 'game-adjust', title: ctx.isEinfach() ? 'Mehr Kontrolle: der KI-Spiel-Tuner für ' + g.name + ' (wechselt auf Profi)' : 'Der KI-Spiel-Tuner stellt ' + g.name + ' im Detail ein' }, onClick: () => tuneGame(ctx, g) });
+  const adjust = button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', size: 'sm', cls: 'gt-adjust', attrs: { 'data-testid': 'game-adjust', title: 'Der KI-Spiel-Tuner stellt ' + g.name + ' im Detail ein' }, onClick: () => tuneGame(ctx, g) });
   const card = h('article', { class: 'gt', 'data-game': g.id || g.exe || g.path, 'data-source': info.label, 'aria-label': g.name },
     art,
     h('div', { class: 'gt-body' },
@@ -165,12 +166,27 @@ export function mountStatus(ctx) {
   return { el, refresh: load, destroy() { alive = false; offs.forEach(o => o()); } };
 }
 
-/** The Start page body shared by Einfach and Profi. */
-export function mountHome(el, ctx, { profi } = {}) {
+/** The two other ways in next to "PC optimieren": ask, or say what you want. Doors only - the pages behind them own the work. */
+export function mountDoors(ctx) {
+  const door = (id, ic, title, text, page, opts) => {
+    const b = h('button', { class: 'home-door', type: 'button', 'data-testid': 'home-door-' + id },
+      h('span', { class: 'home-door-ic' }, icon(ic, 20)),
+      h('span', { class: 'home-door-t' }, h('strong', { text: title }), h('span', { text })),
+      icon('arrowRight', 16, 'home-door-go'));
+    b.addEventListener('click', () => ctx.navigate(page, opts));
+    return b;
+  };
+  return h('section', { class: 'home-doors', 'data-testid': 'home-doors', 'aria-label': 'Weitere Wege' },
+    door('wish', 'brain', 'Sag, was du willst', 'Schreib in deinen Worten, was dich stört – die KI baut den Plan, du entscheidest.', 'advisor'),
+    door('ask', 'sparkles', 'Frag die KI', 'Stell eine Frage zu deinem PC. Die Antwort zeigt dir, was zu tun ist.', 'assistant'));
+}
+
+/** The Start page body. */
+export function mountHome(el, ctx) {
   const status = mountStatus(ctx);
-  const opt = mountOptimizeCard(ctx, { profi, onChange: () => status.refresh() });
+  const opt = mountOptimizeCard(ctx, { onChange: () => status.refresh() });
   const games = mountGameBoost(ctx, { limit: 6 });
-  const parts = [status.el, opt.el, games.el];
+  const parts = [status.el, opt.el, mountDoors(ctx), games.el];
   for (const p of parts) el.appendChild(p);
   const offs = [ctx.on('state', () => opt.refresh()), ctx.on('catalog', () => opt.refresh()), ctx.on('statuses', () => opt.refresh())];
   return { opt, status, games, destroy() { offs.forEach(o => o()); status.destroy(); games.destroy(); } };

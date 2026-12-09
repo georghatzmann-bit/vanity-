@@ -10,8 +10,8 @@ import { lookSection } from './settings-look.js';
 // Windows restore points (settings.restorePoints, docs/ARCHITECTURE.md section 8)
 export const RP_MODES = [
   { id: 'first', label: 'Nur einmal, vor der allerersten Änderung', desc: 'Empfohlen. Danach sichert VELOX jeden Wert im eigenen Journal – das spart Speicherplatz.' },
-  { id: 'presets', label: 'Zusätzlich vor großen Paketen', desc: 'Auch vor Presets, Detweak und KI-Plänen ab 10 Tweaks – höchstens einer pro Tag.' },
-  { id: 'off', label: 'Aus', desc: 'Kein Windows-Wiederherstellungspunkt. Rückgängig geht trotzdem unter „Sicherungen“.' }
+  { id: 'presets', label: 'Zusätzlich vor großen Paketen', desc: 'Auch vor Paketen, Detweak und KI-Plänen ab 10 Tweaks – höchstens einer pro Tag.' },
+  { id: 'off', label: 'Aus', desc: 'Kein Windows-Wiederherstellungspunkt. Rückgängig geht trotzdem – im Verlauf.' }
 ];
 export function rpMode(settings) {
   const m = settings && settings.restorePoints;
@@ -43,15 +43,7 @@ export default {
   mount(el, ctx, opts) {
     const s = () => ctx.settings;
 
-    // ---------- VELOX 3: Bedienung = Einfach | Profi (the same switch as in the header)
-    const einfach = ctx.isEinfach();
-    const MODE_DESC = {
-      einfach: 'Einfach: sechs Seiten, klare Worte, ein Klick pro Aufgabe. VELOX wählt für dich und zeigt vorher, was passiert.',
-      profi: 'Profi: alle Seiten, jeder Einzelschalter, technische Namen. Du entscheidest jede Anpassung selbst.'
-    };
-    const modeDesc = h('p', { class: 'fine', 'data-testid': 'settings-mode-desc', text: MODE_DESC[ctx.uiMode()] });
-    const modeSeg = segmented({ label: 'Bedienung', value: ctx.uiMode(), cls: 'settings-mode', options: [{ value: 'einfach', label: 'Einfach', title: 'Weniger Seiten, ein Klick pro Aufgabe' }, { value: 'profi', label: 'Profi', title: 'Alle Seiten und jeder Einzelschalter' }], onChange: (v) => { modeDesc.textContent = MODE_DESC[v]; ctx.setMode(v); } });
-    modeSeg.dataset.testid = 'settings-mode';
+    const einfach = ctx.isSimple();   // the KI providers are the Erweitert part of this page
 
     // ---------- start + motion
     // settings.startSound: also read by VELOX.exe for its start screen (ARCHITECTURE.md section 11)
@@ -144,7 +136,6 @@ export default {
       h('div', { class: 'set-head' }, h('span', { class: 'set-icon' }, icon(ic, 18)), h('div', {}, h('h2', { class: 'section-title', text: title }), h('p', { class: 'section-desc', text: desc }))), ...children);
 
     append(el, h('div', { class: 'set-grid' },
-      section('mode', 'sliders', 'Bedienung', 'Einfach oder Profi – du kannst jederzeit wechseln, nichts geht dabei verloren.', h('div', { class: 'set-mode' }, modeSeg, modeDesc)),
       section('theme', 'palette', 'Aussehen', 'Farbthema und Animationen – wirkt sofort.', look.el),
       section('look', 'sparkles', 'Start', 'Wie VELOX startet.',
         optionRow({ icon: 'volume', title: 'Start-Sound', desc: 'Ein kurzer Klang zur Startanimation. Taste M schaltet ihn auch beim Start um.', control: startSound }),
@@ -159,8 +150,8 @@ export default {
         optionRow({ icon: 'rocket', title: 'Einrichtung erneut durchgehen', desc: 'PC erkennen, Ziel und Look wählen, optional eine KI – und dein Paket mit einem Klick anwenden. Nichts passiert ohne Vorschau.', control: setupBtn }),
         h('div', { class: 'wz-state' }, setupState)),
       einfach
-        ? section('ai', 'sparkles', 'KI', 'Die KI-Funktionen (Spiel-Tuner, KI-Optimierer, „Frag VELOX“) richtest du in Profi ein.', ctx.moreControlLink('settings', 'KI-Einstellungen', { focus: 'ai' }))
-        : section('ai', 'sparkles', 'KI', 'Welche KI der KI-Optimierer nutzt. Am besten: Claude Code mit deinem Claude-Abo.', ai.el),
+        ? section('ai', 'sparkles', 'KI', 'Welche KI VELOX fragt (KI-Vorschlag, „Frag VELOX“, KI-Tuner), richtest du unter „Erweitert“ ein.', ctx.moreControlLink('settings', 'KI einrichten', { focus: 'ai' }))
+        : section('ai', 'sparkles', 'KI', 'Welche KI VELOX fragt. Am besten: Claude Code mit deinem Claude-Abo.', ai.el),
       section('lic', 'info', 'Lizenzen', 'Schriften und Fremdsoftware, die in VELOX stecken.',
         h('div', { class: 'lic-list', 'data-testid': 'licenses' }, ...licItems),
         h('p', { class: 'fine mt-16', text: 'Die Schriften liegen als Dateien in VELOX (nichts wird aus dem Netz geladen). Die Lizenztexte findest du auch im Installationsordner unter ui\\brand.' })),
@@ -176,7 +167,6 @@ export default {
     ctx.on('settings', () => {
       startSound.setChecked(s().startSound !== false); markRp(rpMode(s()));
       intro.select(introMode(s())); introRow.querySelector('.opt-desc').textContent = introDesc(introMode(s()));
-      modeSeg.select(ctx.uiMode()); modeDesc.textContent = MODE_DESC[ctx.uiMode()];
       look.refresh();   // ---- Themes & Motion
       setupState.textContent = setupText();
     });

@@ -23,6 +23,7 @@ import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigati
 import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
+import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -99,10 +100,11 @@ function startServer(extraArgs = [], { keepMode } = {}) {
   }
   let stderr = '';
   child.stderr.on('data', d => { stderr += d; });
-  // VELOX 3: a fresh install opens in Einfach. The suites written for the Profi UI (grouped sidebar, every page) run in Profi:
-  // the server is switched once it is up; the Einfach tests switch back themselves (opts.einfach) or pass keepMode.
+  // VELOX 4: a fresh install opens every area in its simple view. The suites written for the detailed views run with
+  // "Erweitert" open in every area: the server is switched once it is up; the tests about the simple views switch
+  // back themselves (opts.einfach) or pass keepMode.
   return new Promise((resolve0, reject0) => {
-    const resolve = (s) => { if (keepMode) { resolve0(s); return; } api(s, 'POST', '/api/settings', { uiMode: 'profi', uiHintSeen: true }).then(() => resolve0(s), () => resolve0(s)); };
+    const resolve = (s) => { if (keepMode) { resolve0(s); return; } api(s, 'POST', '/api/settings', { advanced: 'all' }).then(() => resolve0(s), () => resolve0(s)); };
     const reject = reject0;
     const timer = setTimeout(() => { child.kill(); reject(new Error('server did not print VELOX_READY within 90 s\n' + stderr)); }, 90000);
     let buf = '';
@@ -169,14 +171,20 @@ async function idle(page, timeout = 60000) {
   if (await page.$('.layer:not(.closing) .job .job-close:not([hidden])')) await page.click('.layer:not(.closing) .job .job-close');
   await page.waitForFunction(() => !document.querySelector('.layer .job'), null, { timeout: 5000 });
 }
-async function openNavGroup(page, id) {
-  // VELOX 2.2: the sidebar is grouped; on a short window the other groups start collapsed - open the page's group like a user would
-  const closed = await page.evaluate((pid) => { const it = document.querySelector('#nav .nav-item[data-page="' + pid + '"]'); const g = it && it.closest('.nav-group.is-collapsed'); return g && getComputedStyle(it.closest('.nav-group-body')).visibility === 'hidden' ? g.dataset.group : null; }, id);
-  if (closed) { await page.click('#nav .nav-group-head[data-group="' + closed + '"]'); await page.waitForTimeout(300); }
-}
+// VELOX 4: where a page sits comes from data/register.json - the sidebar lists the areas, the bar below the tabs of the open area
+const REGISTER = JSON.parse(fs.readFileSync(path.join(appRoot, 'data', 'register.json'), 'utf8'));
+const hubOfPage = (id) => REGISTER.hubs.find(h => h.pages.some(p => p.id === id));
+/** Goes to a page like a user: the area in the sidebar, "Erweitert" if the tab is behind it, then the tab. */
 async function goPage(page, id) {
-  await openNavGroup(page, id);
-  await page.click('#nav .nav-item[data-page="' + id + '"]');
+  const hub = hubOfPage(id);
+  assert(hub, 'page ' + id + ' is in the register');
+  await page.click('#nav .nav-item[data-hub="' + hub.id + '"]');
+  await page.waitForFunction((h) => document.getElementById('hubbar').dataset.hub === h, hub.id, { timeout: 10000 });
+  if (hub.pages[0].id !== id) {
+    const tab = '#hubtabs .hub-tab[data-page="' + id + '"]';
+    if (!(await page.$(tab))) { await page.click('#hub-advanced'); await page.waitForSelector(tab, { timeout: 10000 }); }
+    await page.click(tab);
+  }
   await page.waitForSelector('.page[data-page="' + id + '"]');
   await page.waitForTimeout(250);
 }
@@ -272,8 +280,8 @@ test('bootstrap renders, first-run scan, token removed from URL', async (t) => {
   const stored = await page.evaluate(() => sessionStorage.getItem('velox.token'));
   assert(stored && stored.length >= 32, 'token kept in sessionStorage');
   assert((await page.textContent('#topbar-title')) === 'Start', 'overview title');
-  // 11 pages of 1.x plus the pages VELOX 2.0 areas add (Gaming Lab, PC-Doktor, ...)
-  assert((await page.$$('#nav .nav-item')).length >= 18, 'nav items (6 groups, 18 pages)');
+  // VELOX 4: the sidebar lists the areas (seven + Einstellungen), not the pages
+  assert((await page.$$('#nav .nav-item')).length === 8, 'nav items: seven areas plus Einstellungen');
   assert(/Testmodus/.test(await page.textContent('#mode-chips')), 'Testmodus chip');
   await page.waitForFunction(() => document.querySelectorAll('.sys-card:not(.is-loading)').length === 6, null, { timeout: 30000 });
   const csp = await page.$eval('meta[http-equiv="Content-Security-Policy"]', m => m.content);
@@ -526,7 +534,7 @@ test('brand: no v2 colours left, citrus only where the identity allows it, AA co
     }
     return out;
   });
-  for (const id of ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'backups', 'settings']) {
+  for (const id of ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'timeline', 'restorepoints', 'settings']) {
     await goPage(page, id);
     const bad = await scan();
     assert(!bad.length, 'old accent on ' + id + ': ' + bad.join(' | '));
@@ -596,7 +604,7 @@ test('CSP: no violations anywhere (splash, every page, palette, dialogs, replay)
     assert(r.status === 200 && type.test(r.headers['content-type'] || ''), f + ' served: ' + r.status + ' ' + r.headers['content-type']);
   }
   await ready(page);
-  for (const id of ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'backups', 'settings']) await goPage(page, id);
+  for (const id of ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'timeline', 'restorepoints', 'settings']) await goPage(page, id);
   await page.keyboard.press('Control+k');
   await page.waitForSelector('.palette');
   await page.keyboard.press('Escape');
@@ -610,11 +618,7 @@ test('CSP: no violations anywhere (splash, every page, palette, dialogs, replay)
 });
 
 test('navigation: every page at 1360x880 and 900x600, no horizontal overflow', async (t) => {
-  const ids = ['overview', 'tweaks', 'presets', 'advisor', 'detweak', 'games', 'bios', 'cleanup', 'apps', 'backups', 'settings'];
-  ids.push('lab');   // ---- Gaming Lab
-  ids.push('doctor');   // ---- PC-Doktor
-  ids.push('tuner');   // ---- KI-Spiel-Tuner
-  ids.push('assistant', 'share', 'timeline', 'maintenance');   // ---- 2.0 / 2.1 / 2.2 pages
+  const ids = REGISTER.hubs.flatMap(h => h.pages.map(p => p.id));   // every page of the register (20)
   for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
     const page = await openApp(t, '', { viewport: vp });
     for (const id of ids) {
@@ -622,7 +626,7 @@ test('navigation: every page at 1360x880 and 900x600, no horizontal overflow', a
       await idle(page);
       await page.waitForTimeout(600);
       const title = await page.textContent('#topbar-title');
-      assert(title && title.length > 2, 'title for ' + id);
+      assert(title && title.length >= 2, 'title for ' + id);
       const ov = await overflow(page);
       assert(ov.doc <= 0 && ov.main <= 0, 'horizontal overflow on ' + id + ' at ' + vp.width + ': ' + JSON.stringify(ov));
       assert(!ov.offenders.length, 'elements past the right edge on ' + id + ' at ' + vp.width + ': ' + ov.offenders.join(', '));
@@ -760,7 +764,7 @@ test('hover feedback on every kind of control', async (t) => {
     const after = await snap(sel);
     assert(before !== after, 'no hover feedback on ' + sel);
   };
-  for (const sel of ['.tile', '.stat-card', '.sys-card', '.opt-card .btn-primary', '.opt-link', '#nav .nav-item:not([aria-current])', '#palette-trigger']) await check(sel);
+  for (const sel of ['.home-door', '.stat-card', '.sys-card', '.opt-card .btn-primary', '.opt-link', '#nav .nav-item:not([aria-current])', '#palette-trigger']) await check(sel);
   await goPage(page, 'tweaks');
   for (const sel of ['.chip[data-filter="risk:safe"]', '.rail-item[aria-pressed="false"]', '.tw-list .trow', '.tw-list .trow .trow-expand', '.tw-list .trow .switch:not([disabled])']) await check(sel);
   await goPage(page, 'presets');
@@ -892,10 +896,13 @@ test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) 
       await page.waitForFunction((i) => { const el = document.querySelector('.plan-item[data-id="' + i + '"]'); return el && el.classList.contains('is-done'); }, ids[0], { timeout: 15000 });
     }
   }
+  // VELOX 4: the findings belong to the KI-Vorschlag (they were shown a second time on Start); the result stays when coming back
   await goPage(page, 'overview');
-  await page.waitForSelector('.find-row', { timeout: 30000 });   // VELOX 3: the findings of the analysis replace the old score hero
-  await page.waitForTimeout(1300);
+  assert(!(await page.$('.find-row')), 'Start does not repeat the findings');
+  await page.waitForTimeout(600);
   await shot(page, 'state-overview-analyzed');
+  await goPage(page, 'advisor');
+  await page.waitForSelector('.page[data-page="advisor"] .finding-grid .finding', { timeout: 15000 });
 });
 
 async function aiReset(t) { if (MODE === 'mock') await api(t.server, 'POST', '/__mock/ai', { reset: true }); }
@@ -1191,8 +1198,8 @@ test('Detweak: scan lists foreign tweaks, reset runs and shows a summary', async
   await idle(page);
   const rows = await page.$$('.dt-row:not(.is-own)');
   if (!rows.length) { assert(await page.$('.empty, .dt-own'), 'clean empty state'); return; }
-  const badge = await page.$eval('#nav .nav-item[data-page="detweak"] .nav-badge', b => b.textContent).catch(() => null);
-  assert(badge && Number(badge) === rows.length, 'sidebar badge counts foreign tweaks only (' + badge + ' vs ' + rows.length + ')');
+  const badge = await page.$eval('#hubtabs .hub-tab[data-page="detweak"] .nav-badge', b => b.textContent).catch(() => null);
+  assert(badge && Number(badge) === rows.length, 'the badge on the tab counts foreign tweaks only (' + badge + ' vs ' + rows.length + ')');
   // VELOX's own tweaks are never preselected
   assert(!(await page.$('.dt-row.is-own input:checked')), 'own VELOX tweaks are not preselected');
   await shot(page, 'state-detweak-scan');
@@ -1506,8 +1513,9 @@ test('KI result is kept when leaving the page during the analysis', async (t) =>
   await goPage(page, 'overview');
   await page.waitForFunction(() => window.__velox.cache.advisor, null, { timeout: 60000 });
   await idle(page);
-  await page.waitForFunction(() => !!document.querySelector('.find-row'), null, { timeout: 5000 });
   assert(/Analyse fertig/.test(await toastText(page)), 'toast tells the analysis is done');
+  await goPage(page, 'advisor');
+  await page.waitForSelector('.page[data-page="advisor"] .finding-grid .finding', { timeout: 15000 });
 });
 
 test('a running foreign job is shown under its own title (409)', async (t) => {
@@ -1788,26 +1796,40 @@ test('Spiele: kaputte Bilder fallen auf Icon und dann auf Initialen zurück; 900
   await shot(page, 'state-games-fallback-900');
 });
 
-test('Sicherungen: list, details, restore', async (t) => {
+test('Rückgängig: der Verlauf ist die EINE Liste - Details mit allen Werten, Rückgängig; die alte Adresse #/backups landet hier', async (t) => {
   const page = await openApp(t, 'backups');
-  await page.waitForSelector('[data-testid="backup-list"] .bk-item[data-backup]', { timeout: 15000 });
-  await page.click('[data-testid="backup-list"] .bk-item[data-backup] .bk-actions .icon-btn');
-  await page.waitForSelector('.bk-details:not([hidden]) .bk-entries, .bk-details:not([hidden]) .fine', { timeout: 15000 });
+  await page.waitForSelector('.page[data-page="timeline"] [data-testid="tl-list"] .tl-event[data-event^="bk:"]', { timeout: 15000 });
+  assert((await page.evaluate(() => location.hash)) === '#/timeline', 'old address rewritten: ' + await page.evaluate(() => location.hash));
+  assert(!(await page.$('[data-testid="backup-list"]')), 'the second journal list (Sicherungen) is gone');
+  await page.click('.tl-event[data-event^="bk:"] .tl-more');
+  await page.waitForSelector('.tl-details:not([hidden]) .tl-entries, .tl-details:not([hidden]) .fine', { timeout: 15000 });
   await shot(page, 'state-backup-details');
-  const restore = await page.$('[data-testid="backup-restore"]');
-  if (restore) {
-    await restore.click();
+  const undo = await page.$('.tl-event[data-event^="bk:"] [data-testid="tl-undo"]');
+  if (undo) {
+    const jobs0 = MODE === 'mock' ? (await api(t.server, 'GET', '/__mock/stats')).json : null;
+    await undo.click();
     await page.click('.layer .dialog [data-action="confirm"]');
     await waitJobDone(page);
-    assert(/wiederhergestellt/i.test(await toastText(page)), 'restore toast');
+    assert(/Rückgängig gemacht/i.test(await toastText(page)), 'undo toast: ' + await toastText(page));
+    if (jobs0) { const j1 = (await api(t.server, 'GET', '/__mock/stats')).json; assert((j1.jobs['plan-undo'] || 0) === (jobs0.jobs['plan-undo'] || 0) + 1, 'undo is ONE plan-undo job'); }
   }
-  await page.click('.bk-head-actions .btn-primary');
-  await waitJobDone(page);
-  assert(/Wiederherstellungspunkt/.test(await toastText(page)), 'restore point toast');
 });
 
-test('Sicherungen: Windows-Wiederherstellungspunkte – Ausgangspunkt, Liste, Aufräumen mit Nachfrage', async (t) => {
-  const page = await openApp(t, 'backups');
+test('Wiederherstellungspunkte: eigene Seite hinter „Erweitert“ von Rückgängig, Punkt von Hand, Verweis auf den Verlauf', async (t) => {
+  const page = await openApp(t, 'restorepoints');
+  await page.waitForSelector('[data-testid="rp-card"]', { timeout: 15000 });
+  assert((await page.textContent('#topbar-title')) === 'Rückgängig', 'area');
+  assert(!(await page.$('[data-testid="backup-list"], [data-testid="backup-restore"]')), 'no journal list here - the Verlauf owns it');
+  await page.waitForFunction(() => window.__velox && !window.__velox.busy, null, { timeout: 30000 });
+  await page.click('[data-testid="rp-create"]');
+  await waitJobDone(page);
+  assert(/Wiederherstellungspunkt/.test(await toastText(page)), 'restore point toast');
+  await page.click('[data-testid="rp-timeline-go"]');
+  await page.waitForSelector('.page[data-page="timeline"]');
+});
+
+test('Wiederherstellungspunkte: Ausgangspunkt, Liste, Aufräumen mit Nachfrage', async (t) => {
+  const page = await openApp(t, 'restorepoints');
   await page.waitForSelector('[data-testid="rp-list"] .rp-item', { timeout: 30000 });
   const own = () => page.$$eval('[data-testid="rp-list"] .rp-item:not(.is-foreign)', els => els.length);
   const manual = () => page.$$eval('[data-testid="rp-list"] .rp-item.is-manual', els => els.length);
@@ -1836,7 +1858,7 @@ test('Sicherungen: Windows-Wiederherstellungspunkte – Ausgangspunkt, Liste, Au
 });
 
 test('Wiederherstellungspunkt: "Überspringen" beendet nur diesen Schritt', async (t) => {
-  const page = await openApp(t, 'backups');
+  const page = await openApp(t, 'restorepoints');
   await page.evaluate(() => { window.__rpJob = window.__velox.runJob('restorepoint', { label: 'Test', _mockRpWaitMs: 15000 }); });
   await page.waitForSelector('.layer .job [data-testid="job-skip"]', { timeout: 10000 });
   assert(/1–2 Minuten/.test(await page.textContent('.layer .job')), 'step explains the wait');
@@ -1924,7 +1946,7 @@ test('command palette: pages, actions and staging tweaks', async (t) => {
   await page.waitForSelector('.palette');
   await page.keyboard.type('Sicherungen');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('.page[data-page="backups"]');
+  await page.waitForSelector('.page[data-page="timeline"]');   // VELOX 4: who searches for "Sicherungen" lands in the Verlauf (the one undo list)
 });
 
 test('reduced motion: OS preference turns animations into plain fades', async (t) => {
@@ -2012,7 +2034,7 @@ test('QR: Encoder bit-identisch zu einem zweiten Encoder, Versionen 1–40 dekod
 
 test('BIOS: System, „X von Y passen schon“, Warnungen, Checkliste mit Anleitung für ASUS + AMD', async (t) => {
   const page = await openBios(t);
-  assert((await page.textContent('#topbar-title')) === 'BIOS', 'title');
+  assert((await page.textContent('#topbar-title')) === 'Gesundheit' && (await page.textContent('#hubtabs .hub-tab[aria-current="page"]')) === 'BIOS-Check', 'area and tab');
   assert((await page.textContent('[data-testid="bios-count"]')) === '3', 'X: ' + await page.textContent('[data-testid="bios-count"]'));
   assert(/von 6/.test(await page.textContent('.bs-count-of')), 'Y');
   const sys = await page.textContent('[data-testid="bios-system"]');
@@ -2176,7 +2198,7 @@ test('Übersicht: Mainboard, BIOS-Version und RAM-Profil, Klick öffnet den BIOS
   await shot(page, 'state-overview-bios');
   await scrollClick(page, '[data-testid="overview-bios"]');
   await page.waitForSelector('.page[data-page="bios"]');
-  assert((await page.textContent('#topbar-title')) === 'BIOS', 'navigated');
+  assert((await page.textContent('#hubtabs .hub-tab[aria-current="page"]')) === 'BIOS-Check', 'navigated');
 });
 
 // ------------------------------------------------------------------ Gaming Lab (ui/js/pages/lab.js)
@@ -2195,7 +2217,7 @@ const canvasInk = (page, sel) => page.$eval(sel, (c) => { const g = c.getContext
 test('Gaming Lab: PresentMon laden, FPS-Messung mit Kennzahlen und Frame-Zeit-Diagramm, Vorher/Nachher, KI-Tuner-Abzeichen', async (t) => {
   const page = await openApp(t, 'lab');
   await page.waitForSelector('.page-lab .lab-tool');
-  assert((await page.$$('.lab-tab')).length === 5, 'five tabs');
+  assert((await page.$$('.lab-tab')).length === 3, 'three tabs (FPS-Messung, Live-Monitor, Latenz)');
   assert(/MIT-Lizenz/.test(await page.textContent('.lab-tool')), 'license credited');
   if (await page.$('[data-testid="lab-tool-install"]')) await labJob(page, '[data-testid="lab-tool-install"]');
   await page.waitForFunction(() => /PresentMon 2\.6\.1/.test(document.querySelector('.lab-tool').textContent) && !document.querySelector('[data-testid="lab-tool-install"]'));
@@ -2231,7 +2253,7 @@ test('Gaming Lab: PresentMon laden, FPS-Messung mit Kennzahlen und Frame-Zeit-Di
   await shot(page, 'lab-bench-1360');
 });
 
-test('Gaming Lab: Live-Monitor jede Sekunde, Netz-Check (Ping, Bufferbloat, DNS + schnellsten DNS setzen), Latenz + Maus-Hz', async (t) => {
+test('Messen: Live-Monitor jede Sekunde, Latenz + Maus-Hz; kein Netz-Check mehr (der gehört zu Netzwerk)', async (t) => {
   const page = await openApp(t, 'lab/live');
   await page.waitForSelector('.lab-tab[data-tab="live"][aria-selected="true"]');
   await page.waitForFunction(() => /%/.test((document.querySelector('[data-tile="cpu"] .lab-live-value') || {}).textContent || ''), null, { timeout: 20000 });
@@ -2240,23 +2262,9 @@ test('Gaming Lab: Live-Monitor jede Sekunde, Netz-Check (Ping, Bufferbloat, DNS 
   await page.waitForTimeout(2500);
   assert((await canvasInk(page, '[data-tile="cpu"] .lab-spark')) > 10, 'sparkline drawn');
   await shot(page, 'lab-live-1360');
-  await labTab(page, 'net');
-  await page.fill('[data-testid="lab-net-server"]', '123.45.67.89:30120');
-  await labJob(page, '[data-testid="lab-ping-start"]');
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="lab-ping"] .lab-net-row:not(.is-head)').length >= 3, null, { timeout: 15000 });
-  assert(/Spieler/.test(await page.textContent('[data-testid="lab-ping"]')), 'FiveM server name + players');
-  await page.click('[data-testid="lab-bb-start"]');
-  await page.click('.layer [data-action="confirm"]');
-  await page.waitForTimeout(200); await idle(page, 90000);
-  await page.waitForSelector('[data-testid="lab-grade"]');
-  await labJob(page, '[data-testid="lab-dns-start"]');
-  await page.waitForSelector('.lab-dns-row.is-fastest');
-  await page.click('[data-testid="lab-dns-set"]');
-  await page.click('.layer [data-action="confirm"]');
-  await page.waitForTimeout(200); await idle(page, 90000);
-  await page.waitForFunction(() => window.__velox.state.statuses['network.dns-cloudflare'] === 'applied', null, { timeout: 15000 });
-  await page.waitForSelector('.lab-dns-applied');
-  await shot(page, 'lab-net-1360');
+  // VELOX 4: the Netz-Check tab is gone - ping, bufferbloat and the DNS comparison exist once, on the Netzwerk page
+  assert(!(await page.$('.lab-tab[data-tab="net"], .lab-tab[data-tab="mode"]')), 'Messen has three tabs: FPS-Messung, Live-Monitor, Latenz');
+  assert((await page.$$('.lab-tab')).length === 3, 'three tabs');
   await labTab(page, 'latency');
   await labJob(page, '[data-testid="lab-lat-start"]');
   await page.waitForSelector('.lab-dpc-bar');
@@ -2266,7 +2274,7 @@ test('Gaming Lab: Live-Monitor jede Sekunde, Netz-Check (Ping, Bufferbloat, DNS 
   await shot(page, 'lab-latency-1360');
 });
 
-test('Gaming Lab: Spielmodus – Regel anlegen, Spielstart (Testmodus) erkannt, Aktionen + Chip in der Kopfzeile, Jetzt beenden', async (t) => {
+test('Spielmodus (eigene Seite, alte Adresse #/lab/mode): Regel anlegen, Spielstart (Testmodus) erkannt, Aktionen + Chip in der Kopfzeile, Jetzt beenden', async (t) => {
   const page = await openApp(t, 'lab/mode');
   await page.waitForSelector('[data-testid="lab-gm-status"] .lab-gm-head');
   await page.waitForFunction(() => document.querySelectorAll('.lab-add-rule select option').length > 1, null, { timeout: 60000 });
@@ -2292,7 +2300,7 @@ test('Gaming Lab: Spielmodus – Regel anlegen, Spielstart (Testmodus) erkannt, 
 test('PC-Doktor: Befund, Top 3, Bereiche, Datenträger, Speicher-Analyse, Bericht teilen, Update-Check', async (t) => {
   const page = await openApp(t, 'doctor');
   await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
-  assert(/PC-Doktor/.test(await page.textContent('#topbar-title')), 'title');
+  assert(/Gesundheit/.test(await page.textContent('#topbar-title')) && /PC-Doktor/.test(await page.textContent('#hubtabs .hub-tab[aria-current="page"]')), 'area and tab');
   assert(/Der PC-Doktor liest nur/.test(await page.textContent('.page-doctor')), 'says read-only');
   const top = await page.$$('[data-testid="doctor-top"] .dr-top-item');
   assert(top.length === 3, 'top 3: ' + top.length);
@@ -2345,7 +2353,7 @@ async function tunerResearch(page) {
 test('KI-Spiel-Tuner: ganzer Ablauf - Spiel, Analyse, Recherche mit Live-Protokoll und Quellen, Plan, VORHER, Anwenden, NACHHER, Ergebnis, Alles zurück', async (t) => {
   await tunerMock(t, { running: false, lowDrop: false, noEffect: false, aiFail: '' });
   const page = await openApp(t, 'tuner');
-  assert(/KI-Spiel-Tuner/.test(await page.textContent('#topbar-title')), 'title');
+  assert(/Spiele/.test(await page.textContent('#topbar-title')) && /KI-Tuner/.test(await page.textContent('#hubtabs .hub-tab[aria-current="page"]')), 'area and tab');
   await page.waitForSelector('[data-testid="tuner-game-gta5"]', { timeout: 60000 });
   assert((await page.$$('.tn-game')).length >= 5, 'games listed');
   assert(/keine Namen, keine Pfade/.test(await page.textContent('.tn-hero')), 'privacy sentence');
@@ -2406,8 +2414,6 @@ test('KI-Spiel-Tuner: ganzer Ablauf - Spiel, Analyse, Recherche mit Live-Protoko
   await page.click('[data-testid="tuner-other"]');
   await page.waitForSelector('[data-testid="tuner-profile"]', { timeout: 30000 });
   assert(/Mein GTA V-Profil/.test(await page.textContent('[data-testid="tuner-profile"]')), 'profile named after the game');
-  await goPage(page, 'overview');
-  await page.waitForFunction(() => /Zuletzt getunt: GTA V/.test((document.querySelector('[data-testid="tile-tuner"]') || {}).textContent || ''), null, { timeout: 15000 });
 }, { });
 
 test('KI-Spiel-Tuner: Abbrechen mitten in der Recherche, Wissensbasis offline, Checkliste für Spiele ohne Einstellungsdatei, Esport nur bei Shootern', async (t) => {
@@ -2572,8 +2578,13 @@ test('Farbthemen: Wechsel, Speichern, Neuladen ohne Blitz, Ereignis, Diagramme z
   assert(await page.evaluate(() => window.__velox.settings.theme === 'tag'), 'backend remembers the theme');
   // a stored VELOX 2 theme id is mapped, not lost
   await page.evaluate(() => localStorage.setItem('velox.theme', JSON.stringify({ id: 'blutmond' })));
+  // "first frame" = before the backend's settings arrive (they replace the stored theme): hold the bootstrap answer back
+  let letBoot; const heldBoot = new Promise(r => { letBoot = r; });
+  await page.route('**/api/bootstrap*', async (route) => { await heldBoot; await route.continue().catch(() => {}); });
   await page.reload();
-  assert(await page.evaluate(() => document.documentElement.dataset.theme) === 'koralle', 'VELOX 2 id blutmond -> koralle at the first frame');
+  const first = await page.evaluate(() => document.documentElement.dataset.theme);
+  letBoot();   // (the route stays: once released it lets every later request through)
+  assert(first === 'koralle', 'VELOX 2 id blutmond -> koralle at the first frame: ' + first);
   await ready(page);
   // a chart page picks the colours up
   await goPage(page, 'lab');
@@ -2686,6 +2697,12 @@ test('backend gone: calm "VELOX wurde beendet" screen', async (t) => {
 }, { last: true });
 
 // ---- VELOX 2.1 (tests/ui/wave2-tests.mjs)
+test('register: every capability has one owner - pages, jobs, routes, links and catalog homes match data/register.json', async () => {
+  const r = runRegisterTest();
+  assert(r.fails.length === 0, r.fails.length + ' Verstöße gegen das Register:\n      ' + r.fails.slice(0, 12).join('\n      '));
+  assert(r.stats.pages >= 20 && r.stats.jobsStartedByUi >= 35, 'the scan saw the UI: ' + JSON.stringify(r.stats));
+});
+
 registerWave2({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 3 (tests/ui/v3-tests.mjs)
 registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
@@ -2723,8 +2740,8 @@ async function main() {
       if (!tc.opts.longIntro) await api(server, 'POST', '/api/settings', { introMode: 'off' });
       // ---- VELOX 2.1: the Einrichtungs-Assistent opens on a fresh install - only the tests about it want that
       if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
-      // ---- VELOX 3: Profi unless the test is about Einfach (opts.einfach); the one-time hint only where a test asks for it
-      await api(server, 'POST', '/api/settings', { uiMode: tc.opts.einfach ? 'einfach' : 'profi', uiHintSeen: !tc.opts.hint });
+      // ---- VELOX 4: "Erweitert" open in every area unless the test is about the simple views (opts.einfach)
+      await api(server, 'POST', '/api/settings', { advanced: tc.opts.einfach ? 'none' : 'all' });
       await tc.fn(t);
       if (!t.expectNetworkErrors && problems.length) throw new AssertError('console/network problems:\n      ' + problems.slice(0, 8).join('\n      '));
       pass++;

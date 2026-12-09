@@ -1304,6 +1304,7 @@ function Restore-VxEntry($J, $E) {
         'maintask' { Restore-VxMaintEntry $J $E }
         # ---- Netzwerk-Optimierer (core/Network.ps1): DNS per adapter, MTU, TCP auto-tuning, DSCP policy, hosts
         'netcfg' { Restore-VxNetCfgEntry $J $E }
+        'biosset' { Restore-VxBiosSetEntry $J $E }   # VELOX 4 step D: a BIOS setting written through the vendor interface (core/BiosVendor.ps1)
         'task' { $null = Set-VxTaskJ $J ([string]$E.path) ([bool]$before) 'restore' }
         'bcd' { $null = Set-VxBcdJ $J ([string]$E.name) $before 'restore' }
         'powerplan' { if ($before) { $null = Set-VxPlanJ $J ([string]$before) 'restore' } }
@@ -1419,6 +1420,7 @@ function Get-VxEntryLabel($E) {
         'appx' { return ('App ' + $E.package) }
         'cmd' { return ('Befehl ' + $E.id) }
         'netcfg' { return (Get-VxNetCfgLabel $E) }
+        'biosset' { return (Get-VxBiosSetLabel $E) }
     }
     return $op
 }
@@ -1510,6 +1512,7 @@ function Test-VxEntryAllowed($E, $Allow) {
         }
         'service' { if ($Allow.svc.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }
         'netcfg' { return (Test-VxNetCfgEntryAllowed $E) }
+        'biosset' { return (Test-VxBiosSetEntryAllowed $E) }
         'maintask' { if ((Get-VxMaintItemIds) -ccontains [string](Get-VxProp $E 'item')) { return $null }; return $no }
         'task' { if ($Allow.task.ContainsKey(([string](Get-VxProp $E 'path')).ToLowerInvariant())) { return $null }; return $no }
         'bcd' { if ($Allow.bcd.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }

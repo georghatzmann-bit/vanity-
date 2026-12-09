@@ -2,7 +2,7 @@
 // Profi: adapters, DNS, TCP/IP, MTU, live latency, DSCP rule, Verlauf, Zurücksetzen) and the BIOS-Check (Einfach) / BIOS Profi.
 // Registered from run-ui-tests.mjs (registerNet); runs against the mock AND the real backend (Velox.ps1 -Simulate).
 export function registerNet(H) {
-  const { test, assert, openApp, toastText, shot, overflow, api } = H;
+  const { test, assert, openApp, goPage, toastText, shot, overflow, api } = H;
   const E = { einfach: true };
   const netState = async (t) => (await api(t.server, 'GET', '/api/net/state')).json;
   const statuses = async (t) => (await api(t.server, 'GET', '/api/state')).json.statuses;
@@ -128,9 +128,10 @@ export function registerNet(H) {
     assert(/Bitte ein bis vier IP-Adressen/.test(await toastText(page)), 'a wrong address is refused in words');
     // TCP/IP: explanations, auto-tuning fix with undo
     await page.click('[data-tab="tcp"]');
-    await page.waitForSelector('[data-testid="net-tcp-list"] .trow');
-    assert((await page.$$('[data-testid="net-tcp-list"] .trow')).length >= 8, 'TCP/IP switches as catalog rows');
-    assert(!!(await page.$('[data-testid="net-tcp-list"] .trow[data-id="network.nagle-off"]')), 'Nagle is there with its explanation');
+    // VELOX 4: the TCP/IP switches are catalog tweaks - they exist once (Optimieren > Anpassungen); here a count and the link
+    await page.waitForSelector('[data-testid="net-tcp-link"]');
+    assert(!(await page.$('.page[data-page="network"] .trow')), 'no catalog switches on the Netzwerk page');
+    assert(/\d+ von \d+ TCP\/IP-Schaltern/.test(await page.textContent('[data-testid="net-tcp-count"]')), 'says how many are on: ' + await page.textContent('[data-testid="net-tcp-count"]'));
     await page.waitForSelector('[data-testid="net-at-fix"]');
     assert((await page.getAttribute('[data-testid="net-autotuning"]', 'data-level')) === 'restricted', 'auto-tuning level shown');
     await clearToasts(page);
@@ -233,7 +234,7 @@ export function registerNet(H) {
 
   test('Netzwerk: Einfach und Profi in Nacht und Tag bei 900x600 und 1360x880 ohne Überlauf (Test, Ergebnis, alle Tabs)', async (t) => {
     for (const theme of ['zitrus', 'tag']) {
-      await api(t.server, 'POST', '/api/settings', { theme, uiMode: 'profi', uiHintSeen: true });
+      await api(t.server, 'POST', '/api/settings', { theme, advanced: 'all' });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
         const page = await openApp(t, 'network', { viewport: vp });
         await page.waitForSelector('[data-tab="test"]');
@@ -249,7 +250,7 @@ export function registerNet(H) {
         await page.click('[data-tab="test"]'); await page.waitForTimeout(500);
         await shot(page, 'v3-net-profi-' + theme + '-' + vp.width);
       }
-      await api(t.server, 'POST', '/api/settings', { uiMode: 'einfach' });
+      await api(t.server, 'POST', '/api/settings', { advanced: 'none' });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
         const page = await openApp(t, 'network', { viewport: vp });
         await page.waitForSelector('[data-testid="net-test"]');
@@ -267,17 +268,17 @@ export function registerNet(H) {
         await shot(page, 'v3-net-einfach-result-' + theme + '-' + vp.width);
       }
     }
-    await api(t.server, 'POST', '/api/settings', { theme: 'zitrus', uiMode: 'profi' });
+    await api(t.server, 'POST', '/api/settings', { theme: 'zitrus', advanced: 'all' });
   }, E);
 
   // ------------------------------------------------------------------ BIOS
-  test('BIOS-Check (Einfach): höchstens sieben Punkte mit Zeichen und Warum, Schritte für den Hersteller, unbekannte Pfade ehrlich, Tür von Spiele', async (t) => {
-    const page = await openApp(t, 'games');
-    await page.waitForSelector('[data-testid="bios-door"]');
-    await page.click('[data-testid="bios-door-go"]');
-    await page.waitForSelector('.page[data-page="bios"]');
-    assert(!(await page.$('[data-testid="profi-note"]')), 'BIOS-Check is an Einfach page');
-    assert((await page.textContent('#topbar-title')) === 'BIOS-Check', 'title');
+  test('BIOS-Check (Einfach): höchstens sieben Punkte mit Zeichen und Warum, Schritte für den Hersteller, unbekannte Pfade ehrlich, ein Reiter von Gesundheit', async (t) => {
+    // VELOX 4: the BIOS-Check is a tab of Gesundheit (the door cards on Spiele and Gesundheit are gone)
+    const page = await openApp(t, 'doctor');
+    assert(!(await page.$('[data-testid="bios-door"]')), 'no door card');
+    await goPage(page, 'bios');
+    assert(!(await page.$('[data-testid="profi-note"]')), 'no "Profi page" screen');
+    assert((await page.textContent('#topbar-title')) === 'Gesundheit', 'title');
     await page.waitForSelector('[data-testid="bios-easy"] .bs-item', { timeout: 60000 });
     const rows = await page.$$eval('[data-testid="bios-easy"] .bs-item', r => r.map(x => ({ id: x.dataset.id, st: x.dataset.status, mark: !!x.querySelector('.bs-emark'), why: (x.querySelector('.bs-ewhy') || {}).textContent || '' })));
     assert(rows.length >= 4 && rows.length <= 7, 'between 4 and 7 items: ' + rows.length);
@@ -304,7 +305,7 @@ export function registerNet(H) {
     await page.waitForFunction(() => !document.querySelector('.layer .dialog'), null, { timeout: 5000 });
     // more control = Profi
     await page.click('.bs-more [data-testid="more-control"]');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'profi', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.documentElement.dataset.view === 'advanced', null, { timeout: 10000 });
     await page.waitForSelector('[data-testid="bios-list"] .bs-item', { timeout: 30000 });
   }, E);
 
@@ -319,7 +320,7 @@ export function registerNet(H) {
     assert(/Stabilität testen/.test(await page.textContent('[data-testid="bios-optional"] .bs-item[data-id="x3d-locked"] .bs-detail')), 'per item stability lines');
     assert(!/FPS-Gewinn|garantiert/i.test(await page.textContent('[data-testid="bios-stability"]')), 'no overclocking promises');
     for (const theme of ['zitrus', 'tag']) {
-      await api(t.server, 'POST', '/api/settings', { theme, uiMode: 'profi', uiHintSeen: true });
+      await api(t.server, 'POST', '/api/settings', { theme, advanced: 'all' });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
         const p = await openApp(t, 'bios', { viewport: vp });
         await p.waitForSelector('[data-testid="bios-list"] .bs-item', { timeout: 60000 });
@@ -328,7 +329,7 @@ export function registerNet(H) {
         assert(o.doc <= 0 && o.main <= 0 && !o.offenders.length, 'bios profi ' + theme + ' ' + vp.width + ': overflow ' + JSON.stringify(o));
         await shot(p, 'v3-bios-profi-' + theme + '-' + vp.width);
       }
-      await api(t.server, 'POST', '/api/settings', { uiMode: 'einfach' });
+      await api(t.server, 'POST', '/api/settings', { advanced: 'none' });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
         const p = await openApp(t, 'bios', { viewport: vp });
         await p.waitForSelector('[data-testid="bios-easy"] .bs-item', { timeout: 60000 });
@@ -338,6 +339,6 @@ export function registerNet(H) {
         await shot(p, 'v3-bios-einfach-' + theme + '-' + vp.width);
       }
     }
-    await api(t.server, 'POST', '/api/settings', { theme: 'zitrus', uiMode: 'profi' });
+    await api(t.server, 'POST', '/api/settings', { theme: 'zitrus', advanced: 'all' });
   });
 }

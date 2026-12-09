@@ -269,6 +269,14 @@ await ctx.plan.undo({ runId: run.result.runId });   // or { backupIds }; ctx.und
 
 The standard result toast, the job overlay summary, the confirmation moment and "Rückgängig" on the toast come
 from `ui/js/app.js` for the job type `plan-apply`; a caller that shows its own report passes `{ quiet: true }`.
+A caller whose report appears right behind the job overlay (the Start button's result card) also passes
+`{ autoClose: true }`: the overlay then never stays open for warnings in the log — the report carries them.
+
+**Owner link** (`.owner-link` in `ui/css/hub.css`): where a page used to embed switches that belong to another
+page (the "games" tweaks on Spiele, the TCP/IP switches and the adapter power switch on Netzwerk), it now shows
+their state in one line and a button to the owning page (`ctx.navigate('tweaks', { category })`). A page never
+renders another capability's switches itself; `tests/ui/register-test.mjs` fails on `renderList` outside the
+catalog homes.
 
 ### How existing code maps onto it
 
@@ -392,8 +400,13 @@ The HTTP API only grew (`plan-*` jobs, `/api/plan/*`, `bootstrap.register`, `set
   (add new core files to its `modules`). Game changes become plan items `gameboost` / `gamecfg` (§4, item 6).
 - **Step D (Gesundheit + BIOS):** the area is `health`. BIOS automation extends `health.bios` (page `bios`; new
   core files into its `modules`; a new job type into its `jobs`). The PC-Score as "Kopfzahl des Doktors" is
-  already on the page — merge the two heads into one. `doctor-space` (Speicher-Analyse) belongs next to Aufräumen:
-  move it to the page `cleanup` and to the capability `health.cleanup` when you merge.
+  already on the page — **decided: merge the two heads into ONE head number** (the Doktor's hero and the score
+  card of `ui/js/pages/score.js`; the card stays one component, the hero embeds it). `doctor-space`
+  (Speicher-Analyse) belongs next to Aufräumen — **decided: move it** to the page `cleanup` and to the capability
+  `health.cleanup`. Step D does both in its UI phase, register entry and UI in ONE commit (otherwise
+  `tests/ui/register-test.mjs` fails, which is its job). The journal op `biosset` is dispatched by
+  `core/Engine.ps1` (restore, label, allow-list) to `core/BiosVendor.ps1`, so a BIOS entry is undone in the
+  Verlauf like every other entry.
 - **Step E (Tempo, Tour, Hinweispunkte):** hints are a new capability (module `Hints`, owner `shell`); the dots
   belong on the sidebar areas and on the tabs (`renderNav` / `renderHubBar` in `ui/js/app.js` already draw
   badges). The tour explains the seven areas and the ONE Erweitert switch — nothing else needs explaining.

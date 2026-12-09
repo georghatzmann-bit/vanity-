@@ -164,8 +164,3 @@
   .nw-verdict, .nw-compare, .nw-act { animation: nw-rise var(--t-slow, .35s) var(--ease, ease-out) both; }
   @keyframes nw-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
-
-/* ------------------------------------------------------------------ the door to the BIOS-Check (Spiele, Gesundheit in Einfach) */
-.bios-door { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; flex-wrap: wrap; }
-.bios-door-t { display: grid; gap: 2px; flex: 1 1 320px; min-width: 0; }
-.bios-door-t span { font-size: var(--fs-3); color: var(--muted); }

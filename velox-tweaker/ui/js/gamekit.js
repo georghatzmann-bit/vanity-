@@ -167,9 +167,8 @@ export function boostDid(g) {
 export const BOOST_NOTE = 'Gilt ab dem nächsten Start des Spiels.';
 export const UNBOOST_NOTE = 'Zurück auf Windows-Standard.';
 
-/** Opens the KI-Spiel-Tuner for this game (in Einfach that is "Mehr Kontrolle": it switches to Profi first). */
+/** Opens the KI-Spiel-Tuner for this game (a tab behind "Erweitert" of the area Spiele). */
 export function tuneGame(ctx, g) {
   const game = { id: g.id, name: g.name, path: g.path, source: g.source };
-  if (ctx.isEinfach()) return ctx.moreControl('tuner', { game });
-  return ctx.navigate('tuner', { game });
+  return ctx.openAdvanced('tuner', { game });
 }

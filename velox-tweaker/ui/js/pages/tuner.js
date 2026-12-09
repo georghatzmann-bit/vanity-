@@ -114,7 +114,7 @@ function beforeAfterChart(round) {
 
 // ------------------------------------------------------------------ page
 export default {
-  id: 'tuner', title: 'KI-Spiel-Tuner', icon: 'sliders', desc: 'Die KI recherchiert, stellt ein und misst – für jedes Spiel',
+  id: 'tuner', title: 'KI-Tuner', icon: 'sliders', desc: 'Die KI recherchiert, stellt ein und misst – für jedes Spiel',
   keywords: 'ki spiel tuner game tuning einstellungen grafik optimieren fps recherche online websuche claude groq quellen messen vorher nachher profil zurück fivem gta fortnite valorant cs2 minecraft apex rocket league rainbow six league of legends overwatch call of duty rust roblox',
   mount(el, ctx, opts) {
     const cache = ctx.cache.tuner || (ctx.cache.tuner = { scan: null, state: null, session: null, goal: 'balanced', provider: '', target: 0 });

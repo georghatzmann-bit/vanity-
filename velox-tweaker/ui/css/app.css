@@ -97,37 +97,6 @@ kbd {
 .brand-word { transition: opacity var(--t) var(--ease); }
 
 .nav { position: relative; display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 0 -4px; padding: 0 4px; }
-/* ---- VELOX 2.2: grouped sidebar. A section = header button + body; collapsing animates grid rows (0fr -> 1fr), so the
-   active pill (measured by offsetTop) follows through the nav's ResizeObserver. In the icon rail the groups are always
-   open and the header shrinks to a hairline. */
-.nav-group { display: block; }
-.nav-group + .nav-group { margin-top: 6px; }
-.nav-group-head {
-  position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px 0 12px; border: 0; border-radius: var(--r-ctl);
-  background: transparent; color: var(--faint); cursor: pointer; font: 600 11px/1 var(--font, inherit); letter-spacing: .12em; text-transform: uppercase; text-align: left;
-  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
-}
-.nav-group-head:hover { color: var(--text); background: var(--tint-1); }
-.nav-group-head:focus-visible { outline: var(--focus-outline, 2px solid var(--accent)); outline-offset: -2px; }
-.nav-group-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-group-dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: 0; transform: scale(.4); transition: opacity var(--t) var(--ease), transform var(--t) var(--ease); }
-.nav-group.is-collapsed.has-active .nav-group-dot { opacity: 1; transform: none; }
-.nav-group-chev { flex: none; display: grid; place-items: center; transition: transform var(--t) var(--ease); }
-.nav-group.is-collapsed .nav-group-chev { transform: rotate(-90deg); }
-.nav-group-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms cubic-bezier(.2, .9, .3, 1), opacity var(--t) var(--ease); }
-.nav-group.is-collapsed .nav-group-body { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 240ms cubic-bezier(.2, .9, .3, 1), opacity var(--t) var(--ease), visibility 0s linear 240ms; }
-.nav-group-inner { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; padding: 2px 0 0; margin-top: -2px; }
-@media (max-width: 1100px) {
-  :root:not([data-sidebar="expanded"]) .nav-group-head { height: 12px; padding: 0; pointer-events: none; }
-  :root:not([data-sidebar="expanded"]) .nav-group-label, :root:not([data-sidebar="expanded"]) .nav-group-chev, :root:not([data-sidebar="expanded"]) .nav-group-dot { display: none; }
-  :root:not([data-sidebar="expanded"]) .nav-group-head::after { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 1px; background: var(--s4); }
-  :root:not([data-sidebar="expanded"]) .nav-group.is-collapsed .nav-group-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
-}
-:root[data-sidebar="collapsed"] .nav-group-head { height: 12px; padding: 0; pointer-events: none; }
-:root[data-sidebar="collapsed"] .nav-group-label, :root[data-sidebar="collapsed"] .nav-group-chev, :root[data-sidebar="collapsed"] .nav-group-dot { display: none; }
-:root[data-sidebar="collapsed"] .nav-group-head::after { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 1px; background: var(--s4); }
-:root[data-sidebar="collapsed"] .nav-group.is-collapsed .nav-group-body { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
-:root[data-motion="reduced"] .nav-group-body, :root[data-motion="off"] .nav-group-body { transition: none; }
 /* the active item: surface 2 and a 3 px accent bar on its left edge - the only citrus in the nav */
 .nav-pill {
   position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;

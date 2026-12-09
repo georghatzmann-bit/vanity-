@@ -39,7 +39,7 @@ function knownOf(it) {
 }
 
 export default {
-  id: 'apps', title: 'Apps', icon: 'package', desc: 'Autostart aufräumen und vorinstallierten Ballast entfernen', keywords: 'autostart bloatware programme entfernen deinstallieren',
+  id: 'apps', title: 'Autostart & Apps', icon: 'package', desc: 'Autostart aufräumen und vorinstallierten Ballast entfernen', keywords: 'autostart bloatware programme entfernen deinstallieren',
   mount(el, ctx, opts) {
     let tab = (opts && opts.tab) || ctx.cache.appsTab || 'startup';
     const box = h('div', { class: 'apps-body' });
@@ -160,9 +160,9 @@ export default {
         });
         if (!ok) return;
         // quiet: the generic apply toast would promise an undo that does not exist for removed apps
-        const job = await ctx.runJob('apply', { ids: Array.from(sel), label: 'Apps entfernt (' + sel.size + ')' }, { title: 'Apps werden entfernt', quiet: true });
-        if (job && job.status === 'done') {
-          const res = (job.result && job.result.results) || [];
+        const run = await ctx.plan.run(ctx.plan.make({ source: 'apps', label: 'Apps entfernt (' + sel.size + ')', on: Array.from(sel) }), { title: 'Apps werden entfernt', quiet: true });
+        if (run.ok) {
+          const res = run.result.results || [];
           const ok = res.filter(r => r.ok).length; const fail = res.length - ok;
           const firstErr = res.find(r => !r.ok);
           toast(fail

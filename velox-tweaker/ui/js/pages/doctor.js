@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { request, api } from '../api.js';
 import { h, clear, append, button, badge, toast, confirmDialog, emptyState, skeleton, stagger, fmtBytes, fmtNumber, plural, setBar, spinner, edgeFade } from '../ui.js';
 import { staggerIn } from '../motion.js';
+import { mountScoreCard } from './score.js';
 
 export const AREAS = [
   { id: 'overview', title: 'Befund', icon: 'hz' },
@@ -125,7 +126,9 @@ export default {
     const rail = h('div', { class: 'dr-rail', role: 'tablist', 'aria-label': 'Bereiche', 'aria-orientation': 'vertical', 'data-testid': 'doctor-rail' });
     const panel = h('div', { class: 'dr-panel', role: 'tabpanel', 'data-testid': 'doctor-panel' });
     edgeFade(rail);
-    append(el, hero, h('div', { class: 'dr-layout' }, rail, panel));
+    // VELOX 4: the PC-Score card lives here (it was on Start): the one number over everything the Doktor looks at.
+    const scoreCard = mountScoreCard(ctx);
+    append(el, hero, scoreCard.el, h('div', { class: 'dr-layout' }, rail, panel));
     stagger(el, ':scope > *');
 
     function areaOf(id) { return ((cache.report && cache.report.areas) || []).find(a => a.id === id) || null; }
@@ -400,7 +403,7 @@ export default {
       const hasFinding = ((areaOf('space') || {}).findings || []).some(f => f.id === 'space-cleanable');
       const cleanCard = cb.bytes > 0 && !hasFinding ? h('div', { class: 'card dr-clean-card' },
         h('div', { class: 'dr-clean-text' }, h('strong', { class: 'dr-num', text: fmtBytes(cb.bytes) }), h('span', { text: ' kann die Reinigung sicher freigeben – ' + cb.items.slice(0, 3).map(i => i.name).join(', ') + (cb.items.length > 3 ? ' und mehr' : '') + '.' })),
-        button({ label: 'In Reinigung bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup' }, onClick: () => ctx.navigate('cleanup') })) : null;
+        button({ label: 'In „Aufräumen“ bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup' }, onClick: () => ctx.navigate('cleanup') })) : null;
       // breadcrumb
       const crumbs = h('nav', { class: 'dr-crumbs', 'aria-label': 'Ordnerpfad' });
       path.forEach((n, i) => {
@@ -434,7 +437,7 @@ export default {
         const note = SPACE_NOTES[it.note] || '';
         const nf = NOTE_FIX[it.note];
         const acts = h('div', { class: 'dr-sl-actions' });
-        if ((it.cleanup || []).length) acts.appendChild(button({ label: 'In Reinigung bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup', title: it.cleanup.map(c => c.name).join(', ') }, onClick: () => ctx.navigate('cleanup') }));
+        if ((it.cleanup || []).length) acts.appendChild(button({ label: 'In „Aufräumen“ bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup', title: it.cleanup.map(c => c.name).join(', ') }, onClick: () => ctx.navigate('cleanup') }));
         if (nf) { const c = fixControl(nf, null); if (c) acts.appendChild(c); }
         rows.appendChild(h('div', { class: 'dr-sl-row is-' + (it.kind || 'dir') + ((it.cleanup || []).length ? ' is-clean' : ''), 'data-path': it.path || '' },
           h('div', { class: 'dr-sl-top' }, name, h('span', { class: 'grow' }), h('span', { class: 'dr-num dr-sl-size', text: fmtBytes(it.bytes) }), h('span', { class: 'dr-num dr-sl-pct', text: fmtNumber(it.value / total * 100, 1) + ' %' })),
@@ -619,6 +622,8 @@ export default {
       if (!el.isConnected) return;
       if (job && job.status === 'done' && job.result) {
         cache.report = job.result;
+        // the PC-Score card on this page counts the Doktor's grades: re-read it once the backend has left its point
+        setTimeout(() => { if (el.isConnected) scoreCard.load(); }, 300);
         if (manual) {
           const c = job.result.counts || {};
           toast({ type: c.bad ? 'warn' : 'ok', title: params && params.only ? 'Update-Check fertig' : 'Untersuchung fertig', text: params && params.only ? (areaOf('velox') || {}).summary : (c.bad ? plural(c.bad, 'Bereich ist kritisch', 'Bereiche sind kritisch') : c.warn ? plural(c.warn, 'Bereich zum Prüfen', 'Bereiche zum Prüfen') : 'Alles gesund.') });

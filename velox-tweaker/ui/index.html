@@ -26,8 +26,9 @@
   <link rel="stylesheet" href="css/share.css">
   <link rel="stylesheet" href="css/maintenance.css">
   <link rel="stylesheet" href="css/setup.css">
-  <!-- VELOX 3: Einfach | Profi, Start (PC optimieren, Spiele-Boost), Netzwerk -->
+  <!-- VELOX 3: Start (PC optimieren, Spiele-Boost), Netzwerk; VELOX 4: areas, tabs and "Erweitert" (hub.css) -->
   <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/hub.css">
   <link rel="stylesheet" href="css/network.css">
   <!-- brand kit (byte-identical copies of brand/, see tools/sync-brand.mjs): fonts, then the themes' palettes, then the
        mapping onto the app's names - AFTER app.css; intro.css is linked here so the splash has no unstyled frame -->
@@ -68,22 +69,24 @@
           </div>
         </div>
         <div class="topbar-right">
-          <!-- VELOX 3: Einfach | Profi, always visible -->
-          <div id="mode-switch" class="mode-switch" role="radiogroup" aria-label="Bedienung" data-testid="mode-switch">
-            <button class="mode-opt" type="button" role="radio" aria-checked="true" data-mode="einfach" data-testid="mode-einfach" title="Weniger Seiten, ein Klick pro Aufgabe"><span>Einfach</span></button>
-            <button class="mode-opt" type="button" role="radio" aria-checked="false" data-mode="profi" data-testid="mode-profi" title="Alle Seiten und jeder Einzelschalter"><span>Profi</span></button>
-          </div>
           <button id="palette-trigger" class="palette-trigger" type="button" aria-label="Befehlspalette öffnen (Strg+K)">
             <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
             <span class="pt-label">Suchen oder Befehl …</span>
             <span class="pt-kbd"><kbd>Strg</kbd><kbd>K</kbd></span>
           </button>
-          <button id="settings-link" class="icon-btn settings-link" type="button" aria-label="Einstellungen" data-tip="Einstellungen" data-testid="settings-link">
-            <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4-2-1.6Z"/></svg>
-          </button>
           <div id="mode-chips" class="mode-chips"></div>
         </div>
       </header>
+
+      <!-- VELOX 4: the tabs of the open area (data/register.json) and its one "Erweitert" switch - in place, per area, no global mode -->
+      <div id="hubbar" class="hubbar" hidden>
+        <nav id="hubtabs" class="hubtabs" aria-label="Seiten dieses Bereichs"></nav>
+        <button id="hub-advanced" class="hub-advanced" type="button" aria-pressed="false" data-testid="hub-advanced" hidden>
+          <svg class="icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+          <span class="hub-advanced-label">Erweitert</span>
+          <span class="hub-advanced-knob" aria-hidden="true"></span>
+        </button>
+      </div>
 
       <main id="main" class="main" tabindex="-1">
         <div class="content">

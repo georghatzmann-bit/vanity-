@@ -1,13 +1,15 @@
 // "PC optimieren": the one big click of the Start page. Scan if needed -> pick the package that fits this PC (the same
-// logic as the Einrichtungs-Assistent / Presets: tipKey + composePreset + presetPlan) -> a plain preview (how many
-// changes, nothing risky, what gets cleaned) -> ONE confirm -> apply (restore point per settings.restorePoints) -> a calm
-// confirmation with the real number and "Alles rückgängig".
-// Einfach only ever applies safe tweaks (risk "safe"); what Profi could add is counted and linked, never done silently.
+// logic as the Einrichtungs-Assistent / Pakete: tipKey + composePreset + presetPlan) -> a plain preview (how many
+// changes, nothing risky, what gets cleaned) -> ONE confirm -> ONE plan of the source "auto" through the Plan-Motor
+// (ctx.plan.run: restore point per settings.restorePoints, apply, verify, report) -> a calm confirmation with the real
+// number and "Alles rückgängig" (ctx.plan.undo). Only safe tweaks (risk "safe"); what a bigger package could add is
+// counted and linked, never done silently.
 import { icon } from './icons.js';
 import { h, clear, button, checkbox, dialog, plural, toast, fmtNumber, spinner, countUp } from './ui.js';
 import { composePreset, presetPlan, tipKey } from './pages/presets.js';
 import { loadGames } from './gamekit.js';
 import { rpMode } from './pages/settings.js';
+import { runCounts } from './plan.js';
 
 const SCAN_FRESH_MS = 30 * 60 * 1000;
 
@@ -36,7 +38,7 @@ export function recommend(ctx) {
 const RP_TEXT = {
   first: 'Davor sichert VELOX jeden Wert. Beim allerersten Mal legt es zusätzlich einen Windows-Wiederherstellungspunkt an.',
   presets: 'Davor legt VELOX einen Windows-Wiederherstellungspunkt an und sichert jeden Wert.',
-  off: 'Davor sichert VELOX jeden Wert. Zurück geht es jederzeit über „Verlauf“.'
+  off: 'Davor sichert VELOX jeden Wert. Zurück geht es jederzeit unter „Rückgängig“.'
 };
 
 /** The preview dialog. Resolves { clean } when confirmed, null otherwise. */
@@ -47,7 +49,7 @@ function preview(ctx, rec, { openList } = {}) {
   const go = button({ label: total ? 'Optimieren' : 'Aufräumen', icon: 'bolt', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'opt-confirm' }, onClick: () => entry.close({ clean: clean ? clean.input.checked : false }) });
   const cancel = button({ label: 'Abbrechen', variant: 'ghost', attrs: { 'data-testid': 'opt-cancel' }, onClick: () => entry.close(null) });
   const points = [
-    ['shieldCheck', 'Nichts Riskantes dabei.' + (rec.more ? ' ' + plural(rec.more, 'weitere Anpassung', 'weitere Anpassungen') + ' mit mehr Wirkung gibt es in Profi.' : '')],
+    ['shieldCheck', 'Nichts Riskantes dabei.' + (rec.more ? ' ' + plural(rec.more, 'weitere Anpassung', 'weitere Anpassungen') + ' mit mehr Wirkung gibt es unter „Optimieren“ bei den Paketen.' : '')],
     ['undo', RP_TEXT[rpMode(ctx.settings)] || RP_TEXT.first],
     rec.reboot ? ['restart', 'Danach ist ein Neustart empfohlen, damit alles wirkt.'] : ['check', 'Ein Neustart ist nicht nötig.']
   ];
@@ -70,10 +72,10 @@ function preview(ctx, rec, { openList } = {}) {
 }
 
 /**
- * The big card. { el, refresh, run }. profi adds the Profi doors (Preset wählen, KI-Analyse, Alle Tweaks).
- * onChange() is called after something was applied or undone (the page refreshes its status line).
+ * The big card. { el, refresh, run }. onChange() is called after something was applied or undone (the page refreshes
+ * its status line).
  */
-export function mountOptimizeCard(ctx, { profi, onChange } = {}) {
+export function mountOptimizeCard(ctx, { onChange } = {}) {
   const S = { phase: 'idle', result: null };
   const title = h('h2', { class: 'opt-title' });
   const lead = h('p', { class: 'opt-lead' });
@@ -104,14 +106,7 @@ export function mountOptimizeCard(ctx, { profi, onChange } = {}) {
       : 'Wird beim Klick geprüft · jederzeit rückgängig';
     clear(links);
     links.append(linkBtn('Was wird geändert?', () => run({ openList: true }), 'opt-what'));
-    if (profi) {
-      links.append(
-        linkBtn('Preset wählen', () => ctx.navigate('presets'), 'home-presets'),
-        linkBtn('KI-Analyse', () => ctx.navigate('advisor', { autostart: true }), 'home-analyze'),
-        linkBtn('Alle Tweaks', () => ctx.navigate('tweaks'), 'home-tweaks'));
-    } else if (rec && rec.more) {
-      links.append(ctx.moreControlLink('presets', plural(rec.more, 'weitere Anpassung', 'weitere Anpassungen') + ' in Profi'));
-    }
+    if (rec && rec.more) links.append(ctx.moreControlLink('presets', plural(rec.more, 'weitere Anpassung', 'weitere Anpassungen') + ' in den Paketen'));
     body.append(title, lead, go, meta, links);
   }
 
@@ -159,20 +154,13 @@ export function mountOptimizeCard(ctx, { profi, onChange } = {}) {
       const choice = await preview(ctx, rec, o);
       if (!choice) return;
       S.phase = 'prepare'; paint();
-      const res = { count: 0, failed: 0, cleaned: 0, backupIds: [], needsReboot: false };
-      if (rec.will.length) {
-        const job = await ctx.runJob('apply', { ids: rec.will.map(t => t.id), label: 'Preset: PC optimieren', purpose: 'preset' }, { title: 'Dein PC wird optimiert', quiet: true });
-        if (!job || job.status !== 'done') { S.phase = 'idle'; paint(); return; }
-        const r = job.result || {};
-        const results = r.results || [];
-        res.count = results.filter(x => x.ok).length; res.failed = results.length - res.count;
-        if (r.backupId) res.backupIds.push(r.backupId);
-        res.needsReboot = !!(r.needs && r.needs.reboot);
-      }
-      if (choice.clean && rec.actions.length) {
-        const job = await ctx.runJob('run-action', { ids: rec.actions.map(t => t.id) }, { title: 'Es wird aufgeräumt', quiet: true, overlay: false, noCelebrate: true });
-        if (job && job.status === 'done') res.cleaned = ((job.result && job.result.results) || []).filter(x => x.ok !== false).length || rec.actions.length;
-      }
+      // ONE plan: the safe tweaks of the package that fits + (when ticked) its clean-up actions. One job, one undo.
+      const plan = ctx.plan.make({ source: 'auto', label: 'PC optimieren', ref: rec.key, on: rec.will.map(t => t.id), actions: choice.clean ? rec.actions.map(t => t.id) : [] });
+      const run = await ctx.plan.run(plan, { title: 'Dein PC wird optimiert', quiet: true, autoClose: true });
+      if (!run.ok) { S.phase = 'idle'; paint(); return; }
+      const r = run.result;
+      const c = runCounts(r);
+      const res = { count: c.ok, failed: c.failed, cleaned: c.actions, backupIds: r.undoable ? (r.backupIds || []) : [], needsReboot: !!(r.needs && r.needs.reboot) };
       S.phase = 'done'; S.result = res; paint(); onChange && onChange();
     } finally { if (S.phase === 'prepare') { S.phase = 'idle'; paint(); } }
   }

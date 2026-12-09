@@ -12,9 +12,9 @@ import { claudeCodeSetup } from './settings-ai.js';
 import { composePreset } from './presets.js';
 
 const PAGE_META = {
-  lab: ['Gaming Lab', 'gauge'], doctor: ['PC-Doktor', 'shieldCheck'], tuner: ['KI-Spiel-Tuner', 'sliders'], cleanup: ['Reinigung', 'broom'],
-  detweak: ['Detweak', 'undo'], bios: ['BIOS-Optimierer', 'chip'], games: ['Spiele', 'gamepad'], presets: ['Presets', 'stack'], backups: ['Sicherungen', 'archive'],
-  apps: ['Apps', 'package'], tweaks: ['Tweaks', 'sliders'], advisor: ['KI-Optimierer', 'brain'], settings: ['Einstellungen', 'cog']
+  lab: ['Messen', 'gauge'], doctor: ['PC-Doktor', 'shieldCheck'], tuner: ['KI-Spiel-Tuner', 'sliders'], cleanup: ['Aufräumen', 'broom'], network: ['Netzwerk', 'wifi'], gamemode: ['Spielmodus', 'bolt'],
+  detweak: ['Fremd-Tweaks', 'undo'], bios: ['BIOS-Check', 'chip'], games: ['Spiele', 'gamepad'], presets: ['Pakete', 'stack'], backups: ['Verlauf', 'timeline'], timeline: ['Verlauf', 'timeline'],
+  apps: ['Autostart & Apps', 'package'], tweaks: ['Anpassungen', 'sliders'], advisor: ['KI-Vorschlag', 'brain'], settings: ['Einstellungen', 'cog']
 };
 const CHECKS = {
   scan: ['System neu einlesen', 'refresh'], detweak: ['Fremd-Tweaks suchen', 'search'], cleanup: ['Speicherplatz messen', 'broom'], bios: ['BIOS-Check', 'chip'],
@@ -49,7 +49,8 @@ function runCheck(ctx, target) {
     case 'cleanup': ctx.navigate('cleanup', { autostart: true }); break;
     case 'bios': ctx.navigate('bios', { autostart: true }); break;
     case 'doctor': ctx.navigate('doctor', { autostart: true }); break;
-    default: if (/^lab-/.test(target)) ctx.navigate('lab', { tab: target.slice(4), autostart: true });
+    // the network checks of the former Gaming Lab live on the Netzwerk page (VELOX 4)
+    default: if (/^lab-(net|bufferbloat|dns)/.test(target)) ctx.navigate('network', { autostart: true }); else if (/^lab-/.test(target)) ctx.openAdvanced('lab', { tab: target.slice(4), autostart: true });
   }
 }
 

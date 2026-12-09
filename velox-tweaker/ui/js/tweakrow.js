@@ -207,9 +207,9 @@ async function removeApp(ctx, t) {
   const ok = await confirmDialog({ title: t.name + ' entfernen?', text: 'Das ist nicht rückgängig zu machen. Du kannst die App später über den Microsoft Store neu installieren.', confirmLabel: 'Entfernen', danger: true });
   if (!ok) return;
   // quiet: the generic apply toast would offer "Rückgängig", which does not exist for removed apps
-  const job = await ctx.runJob('apply', { ids: [t.id], label: 'App entfernt: ' + t.name }, { title: 'App wird entfernt', quiet: true });
-  if (job && job.status === 'done') {
-    const r = ((job.result && job.result.results) || [])[0] || {};
+  const run = await ctx.plan.run(ctx.plan.make({ source: 'apps', label: 'App entfernt: ' + t.name, on: [t.id] }), { title: 'App wird entfernt', quiet: true });
+  if (run.ok) {
+    const r = (run.result.results || [])[0] || {};
     toast(r.ok === false
       ? { type: 'warn', title: t.name + ' nicht entfernt', text: r.error || 'Fehlgeschlagen.' }
       : { type: 'ok', title: t.name + ' entfernt', text: 'Neu installieren geht jederzeit über den Microsoft Store.' });

@@ -1,37 +1,13 @@
-/* VELOX 3 - Einfach | Profi, Start (PC optimieren, Spiele-Boost), Netzwerk, Empfehlungen, Spielmodus-Automatik.
+/* VELOX 3 - Start (PC optimieren, Spiele-Boost), Netzwerk, Empfehlungen, Spielmodus-Automatik.
    Flat and calm: surface + 1 px line, no shadow, no glow, no gradient fills, one accent. Colours only through the tokens
    (--accent is a fill, --accent-text is for text), numbers in the mono font, targets 44 px where it is the main action. */
 
-/* ------------------------------------------------------------------ the switch in the header */
-.mode-switch { display: inline-flex; gap: 2px; padding: 3px; height: 36px; border-radius: var(--r-ctl); background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4); flex: none; }
-.mode-opt {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 64px; padding: 0 14px; border-radius: 6px;
-  font: 600 var(--fs-3)/1 var(--font); color: var(--muted); white-space: nowrap;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-.mode-opt:hover { color: var(--text); }
-.mode-opt[aria-checked="true"] { background: var(--btn-bg); color: var(--btn-fg); }
-.settings-link[hidden] { display: none; }
-.settings-link { flex: none; width: 36px; height: 36px; border-radius: var(--r-ctl); color: var(--muted); box-shadow: inset 0 0 0 1px var(--s4); background: var(--s1); }
-.settings-link:hover { color: var(--text); background: var(--s2); }
-
-/* the sidebar of Einfach: six plain items, no groups, no numbers */
+/* the sidebar: one short flat list of areas for everyone (VELOX 4), Einstellungen at its foot - see hub.css */
 .nav-flat { display: grid; gap: 4px; padding-top: 8px; }
-:root[data-uimode="einfach"] .nav-flat .nav-item { height: 46px; font-size: 15px; }
-:root[data-uimode="einfach"] .nav-flat .nav-icon { transform: none; }
+.nav-flat .nav-item { height: 44px; font-size: 15px; }
+.nav-flat .nav-icon { transform: none; }
 
-/* a Profi page opened from Einfach */
-.mode-note {
-  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r-card);
-  background: var(--s1); box-shadow: inset 0 0 0 1px var(--s4); flex-wrap: wrap;
-}
-.mode-note-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-ctl); background: var(--s2); color: var(--text); }
-.mode-note-t { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
-.mode-note-t strong { font-weight: 600; }
-.mode-note-t span { font-size: var(--fs-3); color: var(--muted); }
-.mode-note-a { display: flex; gap: 8px; flex-wrap: wrap; }
-
-/* "Mehr Kontrolle": a plain link with an arrow */
+/* the link into the "Erweitert" part of a page: plain, with an arrow */
 .more-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 2px; font: 600 var(--fs-3)/1 var(--font); color: var(--accent-text); text-align: left; }
 .more-link[hidden] { display: none; }
 .more-link:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -212,7 +188,6 @@
   .opt-card { padding: 28px 24px 24px; }
 }
 @media (max-width: 1000px) {
-  .mode-opt { min-width: 56px; padding: 0 12px; }
   .wz-modes { grid-template-columns: minmax(0, 1fr); }
   .wz-mode { min-height: 0; }
 }

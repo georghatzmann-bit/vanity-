@@ -1,4 +1,4 @@
-// UI end-to-end tests of VELOX 2.2: the grouped sidebar, the Wartung page (geplante Aufgaben, Jetzt ausführen, Hinweise,
+// UI end-to-end tests of the sidebar (VELOX 4: areas and tabs; it was the grouped sidebar of 2.2) and of the Wartung page (geplante Aufgaben, Jetzt ausführen, Hinweise,
 // Taskleisten-Symbol switch). Registered from run-ui-tests.mjs (registerMaint); run against the mock backend AND the real
 // backend (Velox.ps1 -Simulate) - the assertions only use what both serve.
 export function registerMaint(H) {
@@ -13,86 +13,55 @@ export function registerMaint(H) {
   const card = (id) => '[data-testid="mt-card"][data-item="' + id + '"]';
 
   // ------------------------------------------------------------------ navigation
-  test('Navigation 2.2: sechs Gruppen mit Kopfzeile, jede Seite erreichbar, fortlaufende Nummern, Tastatur und Einklappen', async (t) => {
+  test('Navigation 4: Bereiche statt Gruppen - jede Seite per Klick, die Markierung sitzt auf dem Bereich, der Reiter auf der Seite', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 1360, height: 880 } });
-    const groups = await page.$$eval('#nav .nav-group', gs => gs.map(g => ({ id: g.dataset.group, label: g.querySelector('.nav-group-label').textContent, pages: Array.from(g.querySelectorAll('.nav-item')).map(a => a.dataset.page) })));
-    assert(groups.map(g => g.label).join(',') === 'Start,Optimieren,Gaming,Gesundheit,KI,System', 'group labels: ' + groups.map(g => g.label));
-    const all = groups.flatMap(g => g.pages);
-    assert(all.length === 19 && new Set(all).size === 19, '19 distinct pages (Netzwerk joined the Gaming group in VELOX 3): ' + all.length);
-    assert(groups.find(g => g.id === 'health').pages.includes('maintenance'), 'Wartung sits in Gesundheit');
-    const nums = await page.$$eval('#nav .nav-item .nav-num', es => es.map(e => e.textContent));
-    assert(nums.join(',') === all.map((_, i) => String(i + 1).padStart(2, '0')).join(','), 'numbers follow the sidebar order: ' + nums.join(','));
-    // every page opens from the sidebar (opening its group first when it is folded)
-    for (const id of all) { await goPage(page, id); assert((await page.getAttribute('#nav .nav-item[data-page="' + id + '"]', 'aria-current')) === 'page', id + ' is current'); }
-    await goPage(page, 'overview');
-    // folding a group: aria-expanded flips, items are hidden from the tab order and the pill stays with the open page
-    const head = '#nav .nav-group-head[data-group="gaming"]';
-    assert((await page.getAttribute(head, 'aria-expanded')) === 'true', 'open at 1360x880 by default');
-    await page.click(head);
-    await page.waitForTimeout(800);
-    assert((await page.getAttribute(head, 'aria-expanded')) === 'false', 'folded');
-    assert(!(await page.isVisible('#nav .nav-item[data-page="games"]')), 'games hidden while folded: ' + await page.evaluate(() => { const i = document.querySelector('.nav-item[data-page="games"]'); const b = i.closest('.nav-group-body'); return JSON.stringify({ v: getComputedStyle(i).visibility, bv: getComputedStyle(b).visibility, cls: i.closest('.nav-group').className, sb: document.documentElement.dataset.sidebar, w: innerWidth }); }));
-    await page.click(head);
-    await page.waitForTimeout(350);
-    assert(await page.isVisible('#nav .nav-item[data-page="games"]'), 'games visible again');
-    // keyboard: Tab onto a header, Enter folds, Enter opens
-    await page.focus('#nav .nav-group-head[data-group="ai"]');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
-    assert((await page.getAttribute('#nav .nav-group-head[data-group="ai"]', 'aria-expanded')) === 'false', 'Enter folds');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
-    assert((await page.getAttribute('#nav .nav-group-head[data-group="ai"]', 'aria-expanded')) === 'true', 'Enter opens');
-    // the open page's group cannot stay folded behind its back: the palette opens it and the pill sits on the item
-    await page.click('#nav .nav-group-head[data-group="health"]');
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Control+k');
-    await page.fill('.palette-input', 'Wartung');
-    await page.keyboard.press('Enter');
-    await page.waitForSelector('.page[data-page="maintenance"]');
+    const hubs = await page.$$eval('#nav .nav-item', as => as.map(a => ({ hub: a.dataset.hub, label: a.querySelector('.nav-label').textContent })));
+    assert(hubs.map(h => h.label).join(',') === 'Start,Optimieren,Spiele,Netzwerk,Gesundheit,KI,Rückgängig,Einstellungen', 'area labels: ' + hubs.map(h => h.label));
+    assert((await page.$$('#nav .nav-group, #nav .nav-group-head, #nav .nav-num')).length === 0, 'no groups, no folding, no numbers');
+    // every tab of every area opens (Erweitert is open in this suite, so every tab is there)
+    const all = [];
+    for (const h of hubs) {
+      await page.click('#nav .nav-item[data-hub="' + h.hub + '"]');
+      await page.waitForFunction((x) => document.getElementById('hubbar').dataset.hub === x, h.hub, { timeout: 10000 });
+      await page.waitForTimeout(350);
+      const tabs = await page.$$eval('#hubtabs .hub-tab', as => as.map(a => a.dataset.page));
+      for (const id of (tabs.length ? tabs : [await page.$eval('.page', e => e.dataset.page)])) { all.push(id); await goPage(page, id); assert((await page.getAttribute('#nav .nav-item[data-hub="' + h.hub + '"]', 'aria-current')) === 'page', id + ': its area is current'); }
+    }
+    assert(all.length === 20 && new Set(all).size === 20, '20 distinct pages, each in exactly one area: ' + all.length);
+    await goPage(page, 'maintenance');
+    assert((await page.textContent('#topbar-title')) === 'Gesundheit', 'Wartung sits in Gesundheit');
     await page.waitForTimeout(600);
-    assert((await page.getAttribute('#nav .nav-group-head[data-group="health"]', 'aria-expanded')) === 'true', 'the group of the open page is open');
     const near = await page.evaluate(() => { const p = document.getElementById('nav-pill').getBoundingClientRect(); const a = document.querySelector('#nav .nav-item[aria-current="page"]').getBoundingClientRect(); return { dy: Math.abs(p.top - a.top), dh: Math.abs(p.height - a.height), op: getComputedStyle(document.getElementById('nav-pill')).opacity }; });
-    assert(near.dy < 3 && near.dh < 3 && Number(near.op) > 0.9, 'the pill sits on the open item ' + JSON.stringify(near));
-    await shot(page, 'nav-groups-1360');
+    assert(near.dy < 3 && near.dh < 3 && Number(near.op) > 0.9, 'the pill sits on the open area ' + JSON.stringify(near));
+    // the tab bar: the open tab is marked, a tab is a link (keyboard: focus + Enter)
+    assert((await page.$eval('#hubtabs .hub-tab[aria-current="page"]', a => a.dataset.page)) === 'maintenance', 'the open tab is marked');
+    await page.focus('#hubtabs .hub-tab[data-page="cleanup"]');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.page[data-page="cleanup"]');
+    await shot(page, 'nav-areas-1360');
   });
 
-  test('Navigation 2.2: kurzes Fenster (1360x640) - nur die Gruppe der offenen Seite ist aufgeklappt, alles erreichbar, Zustand bleibt nach dem Neuladen', async (t) => {
+  test('Navigation 4: kurzes Fenster (1360x640) - die ganze Seitenleiste passt ohne Scrollen, nichts läuft über', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 1360, height: 640 } });
-    const heads = await page.$$eval('#nav .nav-group-head', hs => hs.map(h => ({ id: h.dataset.group, open: h.getAttribute('aria-expanded') })));
-    assert(heads.length === 6, 'six groups');
-    assert(heads.filter(h => h.open === 'true').map(h => h.id).join() === 'start', 'compact start: ' + JSON.stringify(heads));
-    await page.click('#nav .nav-group-head[data-group="gaming"]');
-    await page.waitForTimeout(350);
-    await shot(page, 'nav-groups-1360x640');
+    const fit = await page.$eval('#nav', n => ({ scrolls: n.scrollHeight > n.clientHeight + 1, clipped: n.scrollWidth > n.clientWidth, items: n.querySelectorAll('.nav-item').length }));
+    assert(fit.items === 8 && !fit.scrolls && !fit.clipped, 'eight items fit without scrolling: ' + JSON.stringify(fit));
+    assert(await page.isVisible('#nav .nav-item[data-hub="settings"]'), 'Einstellungen is visible at the foot');
     const ov = await overflow(page);
     assert(ov.doc <= 0 && ov.main <= 0, 'no overflow: ' + JSON.stringify(ov));
-    for (const g of ['optimize', 'health', 'ai', 'system']) await page.click('#nav .nav-group-head[data-group="' + g + '"]');
-    await page.waitForTimeout(400);
-    const sc = await page.$eval('#nav', n => ({ clipped: n.scrollWidth > n.clientWidth }));
-    assert(!sc.clipped, 'no horizontal clipping in the nav');
-    await page.$eval('#nav .nav-group-head[data-group="system"]', e => e.scrollIntoView());
-    assert(await page.isVisible('#nav .nav-item[data-page="settings"]'), 'the last page is reachable by scrolling');
-    await page.click('#nav .nav-group-head[data-group="ai"]');
-    await page.waitForTimeout(300);
-    await page.reload();
-    await page.waitForFunction(() => document.documentElement.classList.contains('ready'));
-    await page.waitForSelector('#nav .nav-group-head[data-group="ai"]');
-    assert((await page.getAttribute('#nav .nav-group-head[data-group="ai"]', 'aria-expanded')) === 'false', 'folded group stays folded after a reload');
+    await shot(page, 'nav-areas-1360x640');
   });
 
-  test('Navigation 2.2: 900x600 (Icon-Leiste) - Gruppen als Haarlinie, alle 19 Seiten erreichbar, nichts läuft über', async (t) => {
+  test('Navigation 4: 900x600 (Icon-Leiste) - acht Symbole, Reiter und „Erweitert“ passen, alle Seiten erreichbar, nichts läuft über', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 900, height: 600 } });
-    const info = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width, labels: Array.from(document.querySelectorAll('.nav-group-label')).filter(e => e.getBoundingClientRect().width > 0).length, items: document.querySelectorAll('#nav .nav-item').length }));
-    assert(info.w < 120 && info.labels === 0 && info.items === 19, 'rail without group labels ' + JSON.stringify(info));
-    const ov = await overflow(page);
-    assert(ov.doc <= 0 && ov.main <= 0, 'no overflow: ' + JSON.stringify(ov));
-    await page.$eval('#nav .nav-item[data-page="settings"]', e => e.scrollIntoView());
-    await page.click('#nav .nav-item[data-page="settings"]');
-    await page.waitForSelector('.page[data-page="settings"]');
-    await page.$eval('#nav .nav-item[data-page="maintenance"]', e => e.scrollIntoView());
-    await page.click('#nav .nav-item[data-page="maintenance"]');
-    await page.waitForSelector('.page[data-page="maintenance"]');
+    const info = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width, labels: Array.from(document.querySelectorAll('#nav .nav-label')).filter(e => Number(getComputedStyle(e).opacity) > 0.05).length, items: document.querySelectorAll('#nav .nav-item').length, scrolls: document.getElementById('nav').scrollHeight > document.getElementById('nav').clientHeight + 1 }));
+    assert(info.w < 120 && info.labels === 0 && info.items === 8 && !info.scrolls, 'icon rail ' + JSON.stringify(info));
+    for (const id of ['settings', 'maintenance', 'restorepoints', 'lab', 'share']) {
+      await goPage(page, id);
+      const ov = await overflow(page);
+      assert(ov.doc <= 0 && ov.main <= 0 && !ov.offenders.length, id + ': no overflow ' + JSON.stringify(ov));
+      const bar = await page.evaluate(() => { const b = document.getElementById('hubbar'); const s = document.getElementById('hub-advanced'); const r = s.getBoundingClientRect(); return { hidden: b.hidden, right: r.right, vw: innerWidth, sw: s.hidden }; });
+      assert(bar.hidden || bar.sw || bar.right <= bar.vw, id + ': the Erweitert switch is on screen ' + JSON.stringify(bar));
+    }
     await shot(page, 'nav-rail-900');
   });
 

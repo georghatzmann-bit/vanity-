@@ -15,9 +15,9 @@ const FILTERS = [
 ];
 
 export default {
-  id: 'tweaks', title: 'Tweaks', icon: 'sliders', desc: 'Jede Einstellung einzeln – vormerken, prüfen, anwenden', keywords: 'einstellungen optionen alle',
+  id: 'tweaks', title: 'Anpassungen', icon: 'sliders', desc: 'Jede Einstellung einzeln – vormerken, prüfen, anwenden', keywords: 'tweaks tweak einstellungen optionen alle einzeln empfehlungen',
   mount(el, ctx, opts) {
-    if (ctx.isEinfach()) return mountTweaksEinfach(el, ctx);
+    if (ctx.isSimple()) return mountTweaksEinfach(el, ctx);
     const cats = ctx.categories.filter(c => !OWN_PAGES.has(c.id) && ctx.tweaks.some(t => t.category === c.id));
     let cat = (opts && opts.category) || ctx.cache.tweaksCat || 'all';
     if (cat !== 'all' && !cats.some(c => c.id === cat)) cat = 'all';

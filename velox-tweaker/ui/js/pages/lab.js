@@ -1,10 +1,11 @@
-// Gaming Lab: messen statt raten. Five tabs - FPS-Benchmark (Intel PresentMon, frame times, 1 % /
-// 0,1 % lows, VORHER/NACHHER with an honest noise estimate), Live-Monitor (1 s samples while the tab
-// is visible), Netz-Check (ping/jitter/loss, bufferbloat grade, DNS benchmark + "schnellsten DNS
-// setzen" through the catalog's journalled DNS tweaks), Spielmodus (rules per game, applied by the
-// backend's watcher while the game runs, reverted afterwards; X3D cache chiplet) and Latenz (timer
-// resolution, platform clock, DPC/ISR share, mouse polling rate). Backend: core/Lab.ps1,
-// core/LabMon.ps1, core/LabNet.ps1 (docs/ARCHITECTURE.md section 7b).
+// Messen (the Gaming Lab of VELOX 2/3) and Spielmodus - two pages of the area "Spiele" from ONE module (VELOX 4):
+//   page "lab" (Messen): FPS-Messung (Intel PresentMon, frame times, 1 % / 0,1 % lows, VORHER/NACHHER with an honest noise
+//     estimate), Live-Monitor (1 s samples while the tab is visible) and Latenz (timer resolution, platform clock,
+//     DPC/ISR share, mouse polling rate);
+//   page "gamemode" (Spielmodus): rules per game, applied by the backend's watcher while the game runs, reverted
+//     afterwards; X3D cache chiplet.
+// The former Netz-Check tab is gone: ping, bufferbloat and the DNS comparison live on the Netzwerk page only
+// (docs/V4-ARCHITECTURE.md section 5). Backend: core/Lab.ps1, core/LabMon.ps1.
 // Colours: never hard-coded - charts read the CSS variables at draw time and redraw on
 // "vx-themechange" (themes).
 import { icon } from '../icons.js';
@@ -31,10 +32,8 @@ const labApi = {
 };
 
 const TABS = [
-  { id: 'bench', label: 'FPS-Benchmark', icon: 'gauge' },
+  { id: 'bench', label: 'FPS-Messung', icon: 'gauge' },
   { id: 'live', label: 'Live-Monitor', icon: 'cpu' },
-  { id: 'net', label: 'Netz-Check', icon: 'wifi' },
-  { id: 'mode', label: 'Spielmodus', icon: 'gamepad' },
   { id: 'latency', label: 'Latenz', icon: 'hz' }
 ];
 const TAB_KEY = 'velox.lab.tab';
@@ -202,9 +201,8 @@ export function mountLabChip(ctx) {
   const bar = document.querySelector('.topbar-right');
   const chips = document.getElementById('mode-chips');
   if (!bar || !chips) return;
-  const chip = h('a', { id: 'lab-chip', class: 'mode-chip chip-lab', href: '#/lab/mode', hidden: true, title: 'Der Spielmodus des Gaming Labs ist aktiv – klick für Details.' },
+  const chip = h('a', { id: 'lab-chip', class: 'mode-chip chip-lab', href: '#/gamemode', hidden: true, title: 'Der Spielmodus ist aktiv – klick für Details.' },
     h('span', { class: 'lab-live-dot', 'aria-hidden': 'true' }), h('span', { class: 'chip-long' }), h('span', { class: 'chip-short', text: 'Spielmodus' }));
-  chip.addEventListener('click', () => { try { sessionStorage.setItem(TAB_KEY, 'mode'); } catch { /* ignore */ } });
   bar.insertBefore(chip, chips);
   const tick = async () => {
     if (document.visibilityState === 'visible') {
@@ -221,25 +219,23 @@ export function mountLabChip(ctx) {
 }
 
 // ================================================================== page
-export default {
-  id: 'lab', title: 'Gaming Lab', icon: 'gauge', desc: 'Messen statt raten: FPS, Live-Werte, Netz, Spielmodus',
-  keywords: 'gaming lab fps benchmark presentmon frametime frame time 1% low ruckler stutter vorher nachher live monitor cpu gpu temperatur ping jitter paketverlust bufferbloat dns spielmodus game mode x3d cache ccd timer hpet dpc latenz maus hz polling',
-  mount(el, ctx) {
+/** only = 'mode': the Spielmodus page (no hero, no tabs); otherwise the Messen page with its three tabs. */
+function mountLab(el, ctx, only) {
     let lab = null;           // /api/lab/state
-    let tab = initialTab();
+    let tab = only || initialTab();
     let tabCleanup = null;
     const tabBtns = new Map();
 
     // ---------------------------------------------------------------- hero + tabs
     const heroMode = h('span', { class: 'lab-hero-pill', 'data-testid': 'lab-hero-mode' });
     const heroTool = h('span', { class: 'lab-hero-pill', 'data-testid': 'lab-hero-tool' });
-    const hero = h('section', { class: 'card lab-hero', 'aria-label': 'Gaming Lab' },
+    const hero = h('section', { class: 'card lab-hero', 'aria-label': 'Messen' },
       h('div', { class: 'lab-hero-text' },
-        h('span', { class: 'eyebrow', text: 'Gaming Lab' }),
+        h('span', { class: 'eyebrow', text: 'Messen' }),
         h('h2', { class: 'lab-hero-title', text: 'Messen statt raten' }),
-        h('p', { class: 'lab-hero-desc', text: 'Echte Frame-Zeiten, echte Live-Werte, echter Ping – und ein Spielmodus, der nur so lange wirkt, wie du spielst. Alles, was VELOX ändert, wird danach zurückgesetzt.' })),
+        h('p', { class: 'lab-hero-desc', text: 'Echte Frame-Zeiten, echte Live-Werte, echte Latenz. Hier wird nur gemessen – nichts an deinem PC wird verändert.' })),
       h('div', { class: 'lab-hero-side' }, heroMode, heroTool));
-    const tabBar = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': 'Bereiche des Gaming Labs' });
+    const tabBar = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': 'Messungen' });
     for (const t of TABS) {
       const b = h('button', { class: 'lab-tab', type: 'button', role: 'tab', id: 'lab-tab-' + t.id, 'aria-controls': 'lab-panel', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1', 'data-tab': t.id },
         icon(t.icon, 17), h('span', { text: t.label }));
@@ -257,7 +253,7 @@ export default {
       tabBar.appendChild(b);
     }
     const panel = h('div', { class: 'lab-panel', id: 'lab-panel', role: 'tabpanel', 'aria-labelledby': 'lab-tab-' + tab, tabindex: '-1' });
-    el.append(hero, tabBar, panel);
+    if (only) el.append(panel); else el.append(hero, tabBar, panel);
     stagger(el, ':scope > *');
 
     function initialTab() {
@@ -270,7 +266,7 @@ export default {
       if (id === tab && panel.firstChild) return;
       tab = id;
       try { sessionStorage.setItem(TAB_KEY, id); } catch { /* ignore */ }
-      try { history.replaceState(history.state, '', '#/lab/' + id); } catch { /* ignore */ }
+      if (!only) { try { history.replaceState(history.state, '', '#/lab/' + id); } catch { /* ignore */ } }
       for (const [k, b] of tabBtns) { b.setAttribute('aria-selected', String(k === id)); b.tabIndex = k === id ? 0 : -1; }
       panel.setAttribute('aria-labelledby', 'lab-tab-' + id);
       renderTab();
@@ -279,7 +275,7 @@ export default {
       if (tabCleanup) { try { tabCleanup(); } catch (e) { console.error(e); } tabCleanup = null; }
       clear(panel);
       panel.classList.remove('lab-enter'); void panel.offsetWidth; panel.classList.add('lab-enter');
-      const r = ({ bench: renderBench, live: renderLive, net: renderNet, mode: renderMode, latency: renderLatency })[tab](panel);
+      const r = ({ bench: renderBench, live: renderLive, mode: renderMode, latency: renderLatency })[tab](panel);
       tabCleanup = r || null;
     }
     function renderHero() {
@@ -290,7 +286,7 @@ export default {
       clear(heroTool).append(icon(pm.verified ? 'checkCircle' : 'download', 14), h('span', { text: pm.verified ? 'PresentMon ' + pm.version + ' bereit' : 'PresentMon noch nicht geladen' }));
     }
     async function loadState() {
-      try { lab = await labApi.state(); } catch (e) { if (e.status !== 0) toast({ type: 'error', title: 'Gaming Lab nicht lesbar', text: e.message }); return null; }
+      try { lab = await labApi.state(); } catch (e) { if (e.status !== 0) toast({ type: 'error', title: only ? 'Spielmodus nicht lesbar' : 'Messen nicht lesbar', text: e.message }); return null; }
       renderHero();
       return lab;
     }
@@ -615,134 +611,6 @@ export default {
       return () => { alive = false; if (timer) clearTimeout(timer); document.removeEventListener('visibilitychange', vis); ro.disconnect(); window.removeEventListener('vx-themechange', drawAll); };
     }
 
-    // ============================================================ Netz-Check
-    function renderNet(root) {
-      const want = new Set(['cloudflare', 'google']);
-      let custom = ''; try { custom = localStorage.getItem('velox.lab.server') || ''; } catch { custom = ''; }
-      const targets = h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Ziele' });
-      const serverIn = h('input', { class: 'input mono', type: 'text', placeholder: 'Dein Server, z. B. 123.45.67.89:30120', 'aria-label': 'Eigener Server (IP:Port)', value: custom, spellcheck: 'false', autocomplete: 'off', 'data-testid': 'lab-net-server' });
-      serverIn.addEventListener('input', () => { try { localStorage.setItem('velox.lab.server', serverIn.value.trim()); } catch { /* ignore */ } });
-      const pingOut = h('div', { class: 'lab-ping-out', 'data-testid': 'lab-ping' });
-      const bbOut = h('div', { class: 'lab-bb-out', 'data-testid': 'lab-bb' });
-      const dnsOut = h('div', { class: 'lab-dns-out', 'data-testid': 'lab-dns' });
-      const pingBtn = button({ label: 'Ping messen', icon: 'play', variant: 'primary', cls: 'btn-brand', onClick: () => ping(), attrs: { 'data-testid': 'lab-ping-start' } });
-      const bbBtn = button({ label: 'Bufferbloat testen', icon: 'play', variant: 'secondary', onClick: () => bloat(), attrs: { 'data-testid': 'lab-bb-start' } });
-      const dnsBtn = button({ label: 'DNS vergleichen', icon: 'play', variant: 'secondary', onClick: () => dnsBench(), attrs: { 'data-testid': 'lab-dns-start' } });
-      const regionNote = h('p', { class: 'lab-fine' });
-      root.append(
-        card('lab-net-ping', head('Ping, Jitter, Paketverlust', '20 Pakete pro Ziel. Jitter = wie stark der Ping von Paket zu Paket schwankt – genau das spürst du als Lag.', pingBtn),
-          h('div', { class: 'lab-net-targets' }, targets, serverIn), regionNote, pingOut),
-        card('lab-net-bb', head('Bufferbloat', 'Was passiert mit deinem Ping, wenn jemand im Haushalt etwas herunterlädt? VELOX lädt kurz selbst voll und misst den Ping dabei.', bbBtn), bbOut),
-        card('lab-net-dns', head('DNS-Vergleich', 'Wer übersetzt Namen wie „fivem.net“ am schnellsten in Adressen? Der DNS macht Seiten und Server-Listen schneller – nicht den Ping im Spiel.', dnsBtn), dnsOut));
-      function fillTargets() {
-        clear(targets);
-        for (const t of ((lab && lab.net && lab.net.targets) || [])) {
-          const c = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(want.has(t.id)), title: t.desc || '', 'data-target': t.id }, h('span', { class: 'chip-dot' }), h('span', { text: t.label + ' ' }), h('span', { class: 'mono lab-chip-ip', text: t.host }));
-          c.addEventListener('click', () => { if (want.has(t.id)) want.delete(t.id); else want.add(t.id); c.setAttribute('aria-pressed', String(want.has(t.id))); });
-          targets.appendChild(c);
-        }
-        regionNote.textContent = (lab && lab.net && lab.net.regionNote) || '';
-      }
-      async function ping() {
-        const srv = serverIn.value.trim();
-        if (!want.size && !srv) { toast({ type: 'warn', title: 'Kein Ziel', text: 'Wähle mindestens ein Ziel oder trag deinen Server ein.' }); return; }
-        const job = await ctx.runJob('lab-net', { targets: Array.from(want), custom: srv, count: 20 }, { quiet: true, title: 'Ping wird gemessen' });
-        if (job && job.status === 'done') renderPing(job.result);
-      }
-      function renderPing(r) {
-        clear(pingOut);
-        const tbl = h('div', { class: 'lab-net-table', role: 'table', 'aria-label': 'Ping-Ergebnis' },
-          h('div', { class: 'lab-net-row is-head', role: 'row' }, ...['Ziel', 'Ø Ping', 'Min / Max', 'Jitter', 'Verlust'].map(t => h('span', { role: 'columnheader', text: t }))));
-        for (const t of r.targets || []) {
-          const s = t.stats || {};
-          tbl.appendChild(h('div', { class: 'lab-net-row is-' + t.tone, role: 'row', 'data-target': t.id },
-            h('span', { role: 'rowheader', class: 'lab-net-name' }, h('b', { text: t.label }), t.method === 'tcp' ? badge('TCP', 'info') : null, t.server && t.server.name ? h('span', { class: 'lab-net-server', text: t.server.name + ' · ' + t.server.players + ' / ' + t.server.maxPlayers + ' Spieler' }) : null),
-            h('span', { role: 'cell', class: 'mono lab-big', text: s.avgMs === null || s.avgMs === undefined ? '–' : nf(s.avgMs, 1) + ' ms' }),
-            h('span', { role: 'cell', class: 'mono', text: s.minMs === null || s.minMs === undefined ? '–' : nf(s.minMs, 0) + ' / ' + nf(s.maxMs, 0) }),
-            h('span', { role: 'cell', class: 'mono', text: s.jitterMs === null || s.jitterMs === undefined ? '–' : nf(s.jitterMs, 1) + ' ms' }),
-            h('span', { role: 'cell', class: 'mono', text: nf(s.lossPct, 1) + ' %' })));
-          tbl.appendChild(h('div', { class: 'lab-net-verdict', role: 'row' }, h('span', { role: 'cell' }, noteRow(t.tone, t.verdict))));
-        }
-        pingOut.append(tbl);
-        if ((r.targets || []).some(t => t.method === 'tcp')) pingOut.appendChild(h('p', { class: 'lab-fine', text: 'TCP = der Server blockt normales Ping (ICMP) – VELOX misst stattdessen, wie lange der Verbindungsaufbau zum Port dauert. Das ist ehrlich vergleichbar, nur minimal höher.' }));
-        if (r.simulated) pingOut.appendChild(h('p', { class: 'lab-fine', text: 'Testmodus: Beispielwerte, es wurde nichts gesendet.' }));
-      }
-      async function bloat() {
-        const ok = await confirmDialog({ title: 'Bufferbloat-Test starten?', icon: 'wifi', text: 'Der Test dauert etwa 25 Sekunden und lädt dabei bis zu ca. 360 MB über Cloudflares offiziellen Speedtest (speed.cloudflare.com). Bei begrenztem Datenvolumen (Handy-Hotspot) lieber nicht. Schließ Downloads und Streams, damit das Ergebnis stimmt.', confirmLabel: 'Test starten' });
-        if (!ok) return;
-        const job = await ctx.runJob('lab-bufferbloat', {}, { quiet: true, title: 'Bufferbloat-Test läuft' });
-        if (job && job.status === 'done') renderBloat(job.result);
-      }
-      function renderBloat(r) {
-        clear(bbOut);
-        const g = String(r.grade || '?');
-        bbOut.append(h('div', { class: 'lab-bb' },
-          h('div', { class: 'lab-grade is-' + g.replace('+', 'p').toLowerCase(), 'data-testid': 'lab-grade', 'aria-label': 'Note ' + g }, h('span', { text: g })),
-          h('div', { class: 'lab-bb-text' },
-            h('p', { class: 'lab-bb-lead', text: r.text }),
-            h('div', { class: 'lab-stats is-compact' },
-              stat('Ruhe-Ping', nf((r.idle || {}).medianMs, 0) + ' ms', 'Median ohne Last'),
-              stat('Beim Download', '+' + nf((r.download || {}).addedMs, 0) + ' ms', nf((r.download || {}).mbit, 0) + ' Mbit/s'),
-              stat('Beim Upload', '+' + nf((r.upload || {}).addedMs, 0) + ' ms', nf((r.upload || {}).mbit, 0) + ' Mbit/s')))),
-        h('p', { class: 'lab-fine', text: 'Noten wie beim Waveform-Test: A+ unter 5 ms zusätzlicher Verzögerung, A unter 30, B unter 60, C unter 200, D unter 400 ms. Messpunkte: ' + (r.source || 'speed.cloudflare.com') + (r.simulated ? ' · Testmodus: Beispielergebnis' : ' · verbraucht: ca. ' + nf(r.usedMB) + ' MB') }));
-      }
-      async function dnsBench() {
-        const job = await ctx.runJob('lab-dns-bench', {}, { quiet: true, title: 'DNS-Server werden verglichen' });
-        if (job && job.status === 'done') renderDns(job.result);
-      }
-      function appliedDns() { return ((lab && lab.net && lab.net.resolvers) || []).find(x => x.tweak && ctx.state.statuses[x.tweak] === 'applied') || null; }
-      let lastDns = null;
-      function renderDns(r) {
-        lastDns = r;
-        clear(dnsOut);
-        const worst = (r.resolvers || []).filter(x => x.medianMs !== null && x.medianMs !== undefined).reduce((m, x) => Math.max(m, x.medianMs), 0) || 1;
-        const list = h('div', { class: 'lab-dns-list' });
-        for (const x of r.resolvers || []) {
-          const bar = h('span', { class: 'lab-dns-bar' }, h('i'));
-          bar.firstChild.style.transform = 'scaleX(' + (x.medianMs ? Math.max(0.03, x.medianMs / worst) : 0) + ')';
-          list.appendChild(h('div', { class: 'lab-dns-row' + (x.fastest ? ' is-fastest' : ''), 'data-resolver': x.id },
-            h('span', { class: 'lab-dns-name' }, h('b', { text: x.label }), h('span', { class: 'mono muted', text: x.ip }), x.current ? badge('Aktuell', 'info') : null, x.fastest ? badge('Am schnellsten', 'ok', 'trophy') : null),
-            bar,
-            h('span', { class: 'mono lab-big', text: x.medianMs === null || x.medianMs === undefined ? 'keine Antwort' : nf(x.medianMs, 1) + ' ms' }),
-            h('span', { class: 'mono muted', text: x.misses ? x.misses + ' von ' + x.queries + ' ohne Antwort' : 'alle ' + x.queries + ' beantwortet' })));
-        }
-        dnsOut.append(list, h('p', { class: 'lab-fine', text: 'Median über ' + r.domains + ' bekannte Domains, je zweimal abgefragt – direkt beim jeweiligen Server, ohne Windows-Zwischenspeicher. Erste Abfrage (noch nicht im Speicher des DNS) zählt mit.' + (r.simulated ? ' Testmodus: Beispielwerte.' : '') }));
-        const fast = (r.resolvers || []).find(x => x.fastest);
-        const applied = appliedDns();
-        const actions = h('div', { class: 'lab-dns-actions' });
-        if (fast && !fast.current && fast.tweak) {
-          const t = ctx.byId.get(fast.tweak);
-          const gain = r.gainMs ? ' – im Median ' + nf(r.gainMs, 1) + ' ms schneller als dein aktueller' : '';
-          actions.append(h('p', { text: fast.label + ' ist am schnellsten' + gain + '.' }),
-            button({ label: fast.label + ' als DNS einstellen', icon: 'bolt', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'lab-dns-set' }, onClick: () => setDns(fast, t) }));
-        } else if (fast && fast.current) actions.append(noteRow('good', 'Dein aktueller DNS ist schon der schnellste – nichts zu tun.'));
-        if (applied) actions.append(h('div', { class: 'lab-dns-applied' }, h('p', { text: 'VELOX hat deinen DNS auf ' + applied.label + ' gestellt.' }), button({ label: 'Zurück auf automatisch', icon: 'undo', variant: 'ghost', size: 'sm', onClick: () => resetDns(applied) })));
-        if (actions.childNodes.length) dnsOut.appendChild(actions);
-      }
-      async function setDns(fast, t) {
-        const prev = appliedDns();
-        const ok = await confirmDialog({
-          title: fast.label + ' als DNS einstellen?', icon: 'wifi',
-          text: 'VELOX stellt den DNS aller echten Netzwerkkarten auf ' + fast.label + ' (' + fast.ip + '). Gesichert – unter „Sicherungen“ oder hier mit „Zurück auf automatisch“ jederzeit rückgängig.',
-          body: t && t.warning ? h('div', { class: 'risk-list' }, h('div', { class: 'risk-item' }, icon('info', 16), h('div', {}, h('strong', { text: 'Gut zu wissen' }), h('p', { text: t.warning })))) : null,
-          confirmLabel: 'Einstellen'
-        });
-        if (!ok) return;
-        if (prev && prev.tweak !== fast.tweak) {
-          const j0 = await ctx.runJob('revert', { ids: [prev.tweak], label: 'Gaming Lab: DNS ' + prev.label + ' zurück' }, { quiet: true });
-          if (!j0 || j0.status !== 'done') return;
-        }
-        const job = await ctx.runJob('apply', { ids: [fast.tweak], label: 'Gaming Lab: DNS ' + fast.label, purpose: 'toggles' }, {});
-        if (job && job.status === 'done' && lastDns) { await loadState(); renderDns(lastDns); }
-      }
-      async function resetDns(applied) {
-        const job = await ctx.runJob('revert', { ids: [applied.tweak], label: 'Gaming Lab: DNS automatisch' }, {});
-        if (job && job.status === 'done') { const a = dnsOut.querySelector('.lab-dns-applied'); if (a) a.remove(); }
-      }
-      (async () => { if (!lab) await loadState(); if (root.isConnected) fillTargets(); })();
-      return null;
-    }
-
     // ============================================================ Spielmodus
     function renderMode(root) {
       let rules = ((lab && lab.rules) || []).map(r => JSON.parse(JSON.stringify(r)));
@@ -1010,5 +878,17 @@ export default {
         if (tabCleanup) { try { tabCleanup(); } catch { /* ignore */ } tabCleanup = null; }
       }
     };
-  }
+}
+
+export default {
+  id: 'lab', title: 'Messen', icon: 'gauge', desc: 'Messen statt raten: FPS, Live-Werte, Latenz',
+  keywords: 'gaming lab messen fps benchmark presentmon frametime frame time 1% low ruckler stutter vorher nachher live monitor cpu gpu temperatur timer hpet dpc latenz maus hz polling',
+  mount(el, ctx) { return mountLab(el, ctx, null); }
+};
+
+/** Spielmodus: its own page of the area "Spiele" (the rules per game and the running session). */
+export const gamemode = {
+  id: 'gamemode', title: 'Spielmodus', icon: 'bolt', desc: 'Regeln pro Spiel – wirken nur, solange du spielst, danach ist alles wie vorher',
+  keywords: 'spielmodus game mode automatik regeln energieplan timer standby ram hintergrund apps x3d cache ccd',
+  mount(el, ctx) { el.classList.add('page-lab'); return mountLab(el, ctx, 'mode'); }
 };

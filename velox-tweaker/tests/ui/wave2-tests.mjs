@@ -43,11 +43,9 @@ export function registerWave2(H) {
       await page.waitForFunction(() => { const e = document.querySelector('[data-testid="setup-game-count"]'); return !!e && e.textContent.trim().length > 0; }, null, { timeout: 60000 });
       await shot(page, 'setup-1-pc-1360');
       assert(await page.getAttribute('[data-testid="setup-back"]', 'hidden') !== null, 'no Zurück on the first step');
-      await page.click('[data-testid="setup-next"]');
-      // 1b Bedienung (VELOX 3): Einfach | Profi - this suite walks every step, so it picks Profi
-      await page.waitForSelector('[data-testid="setup-modes"] [data-mode="profi"]');
-      await page.click('[data-testid="setup-modes"] [data-mode="profi"]');
-      assert(await page.getAttribute('[data-testid="setup-modes"] [data-mode="profi"]', 'aria-checked') === 'true', 'Profi chosen');
+      // VELOX 4: no "Bedienung" step any more (one interface). This suite runs with "Erweitert" open in Einstellungen,
+      // so the wizard walks through Aussehen and KI as well.
+      assert(!(await page.$('[data-testid="setup-modes"]')) && !/Bedienung/.test(await page.textContent('[data-testid="setup-steps"]')), 'no mode step');
       await page.click('[data-testid="setup-next"]');
       // 2 Dein Ziel
       await page.waitForSelector('[data-testid="setup-goals"] [data-goal]');
@@ -184,7 +182,12 @@ export function registerWave2(H) {
   // ------------------------------------------------------------------ PC-Score 2.0
   test('PC-Score: ehrlich berechnet, jede Komponente erklärt, Verlauf als Diagramm, Delta und „Was hat den Score verändert“', async (t) => {
     await fresh(t, async (s, t2) => {
+      // VELOX 4: the PC-Score card lives on Gesundheit > PC-Doktor. That page examines the PC by itself on the first
+      // visit, so the test holds that back to see the honest "not measured yet" state first.
       const page = await openApp(t2, 'overview');
+      let letDoctor; const held = new Promise(r => { letDoctor = r; });
+      await page.route('**/api/doctor/last*', async (route) => { await held; await route.continue().catch(() => {}); });
+      await goPage(page, 'doctor');
       await page.waitForSelector('[data-testid="score-card"][data-loaded="1"]', { timeout: 30000 });
       await page.waitForFunction(() => { const e = document.querySelector('[data-testid="score-value"]'); return !!e && !e._cu && /^\d+$/.test(e.textContent.trim()); }, null, { timeout: 15000 });
       const comps = await page.$$eval('[data-testid="score-components"] .sc-comp', els => els.map(e => ({ id: e.dataset.comp, state: e.dataset.state })));
@@ -234,10 +237,9 @@ export function registerWave2(H) {
       assert(/mehr aktiv/.test(why) && /Empfohlene Optimierungen/.test(why), 'names the real cause: ' + why);
       await shot(page, 'score-1360');
       // honest again after the PC-Doktor ran: its areas count now
+      // (the page's own first examination runs now; the card on the same page follows it without a reload)
       const m0 = Number(((await page.textContent('[data-testid="score-measured"]')).match(/\d+/) || [0])[0]);
-      await job(page, 'doctor-scan', {});
-      await goPage(page, 'doctor'); await goPage(page, 'overview');
-      await page.waitForSelector('[data-testid="score-card"][data-loaded="1"]');
+      letDoctor();
       await page.waitForFunction((m) => Number(((document.querySelector('[data-testid="score-measured"]') || {}).textContent || '').match(/\d+/)) >= m + 2, m0, { timeout: 15000 });
       assert(await page.evaluate(() => document.querySelector('[data-comp="doctor"]').dataset.state !== 'na'), 'PC-Gesundheit is measured now');
       // "Jetzt prüfen" is a job and says what changed
@@ -256,7 +258,7 @@ export function registerWave2(H) {
     assert(r.json.history.length <= 60, 'at most 60 points');
     for (const p of r.json.history.slice(-3)) assert(p.at && Array.isArray(p.components) && p.components.length === 5, 'point shape');
     assert(r.json.defs.reduce((s, d) => s + d.weight, 0) === 100, 'weights sum to 100');
-    const page = await openApp(t, 'overview');
+    const page = await openApp(t, 'doctor');
     await page.waitForSelector('[data-testid="score-card"][data-loaded="1"]');
     const n = await page.textContent('[data-testid="score-count"]');
     await page.reload();
@@ -274,7 +276,7 @@ export function registerWave2(H) {
     assert((await job(page, 'revert', { ids: ids.slice(0, 1), label: 'Tweaks: 1 zurückgesetzt' })).status === 'done', 'revert');
     await goPage(page, 'timeline');
     await page.waitForSelector('[data-testid="tl-list"] .tl-event');
-    assert(/Verlauf/.test(await page.textContent('#topbar-title')), 'title');
+    assert(/Rückgängig/.test(await page.textContent('#topbar-title')) && /Verlauf/.test(await page.textContent('#hubtabs .hub-tab[aria-current="page"]')), 'area and tab');
     const rows = await page.$$eval('.tl-event', els => els.map(e => ({ type: e.dataset.type, group: e.dataset.group, text: e.textContent })));
     const find = (re) => rows.find(r => re.test(r.text));
     assert(find(/Tweaks: 2 aktiviert/) && find(/Tweaks: 2 aktiviert/).type === 'tweak-on', 'applied tweaks event');

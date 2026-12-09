@@ -5,7 +5,6 @@
 // when games-detect said that image exists (game.art.cover / game.art.icon).
 import { icon } from '../icons.js';
 import { h, clear, button, toggle, emptyState, stagger, toast, append, plural, countUp, radioKeys } from '../ui.js';
-import { renderList } from '../tweakrow.js';
 
 import {
   SOURCES, SOURCE_ORDER as ORDER, srcKey, sourceInfo, norm, BOOSTS, banner, iconSlot, coverUrlOf, iconUrlOf, STATE_LABEL,
@@ -19,14 +18,13 @@ const view = { q: '', src: 'all' };
 export default {
   id: 'games', title: 'Spiele', icon: 'gamepad', desc: 'Jedes Spiel einzeln boosten', keywords: 'games fivem gta booster priorität steam epic xbox',
   mount(el, ctx) {
-    const einfach = ctx.isEinfach();   // VELOX 3: Einfach = one button per game, Profi = the three single switches, the path field and the tweaks too
+    const einfach = ctx.isSimple();   // simple = one button per game; Erweitert = the three single switches and the path field
     const grid = h('div', { class: 'game-grid', 'data-testid': 'game-grid' });
     const detectBtn = button({ label: 'Spiele erkennen', icon: 'search', variant: 'secondary', onClick: () => detect(true), attrs: { 'data-testid': 'game-detect' } });
     const pickBtn = button({ label: 'Spiel hinzufügen', icon: 'plus', variant: 'primary', onClick: () => pick() });
     const pathInput = h('input', { class: 'input mono', type: 'text', placeholder: 'C:\\Spiele\\MeinSpiel\\spiel.exe', 'aria-label': 'Pfad zur .exe-Datei', spellcheck: 'false', 'data-testid': 'game-path' });
     const addBtn = button({ label: 'Hinzufügen', icon: 'plus', variant: 'secondary', onClick: () => addPath(pathInput.value) });
     pathInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addPath(pathInput.value); });
-    const tweakList = h('div', { class: 'tw-list' });
 
     // found-games counter (counts up after every detection)
     const countNum = h('span', { class: 'games-stat-num', text: '–' });
@@ -60,16 +58,14 @@ export default {
       toolbar,
       grid,
       noMatch,
-      einfach
-        ? h('section', { class: 'card pad-24 gl-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Mehr herausholen?' }), h('p', { class: 'section-desc', text: 'Einzelne Boosts, der KI-Spiel-Tuner und die Spiele-Anpassungen gibt es in Profi.' })), ctx.moreControlLink('games', 'Mehr Kontrolle'))
-        : h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Spiele-Tweaks' }), h('p', { class: 'section-desc', text: 'Feinschliff für bestimmte Spiele. Wird wie alle Tweaks vorgemerkt und mit „Anwenden“ übernommen.' }))),
-      einfach ? null : tweakList);
+      // The switches of the catalog category "Spiele-spezifisch" exist once: on Optimieren > Anpassungen (register: catalog homes).
+      einfach ? null : ownerLink());
 
     const sorted = sortGames;
 
     // ------------------------------------------------------------------ Spielmodus-Automatik (core/Lab.ps1 game mode rules)
     // One switch: for every detected game VELOX starts the Spielmodus when it starts and puts everything back when it ends.
-    // The rules live in the Gaming Lab (Profi: every option per game); here they are created with its defaults.
+    // The rules themselves belong to the page Spielmodus (same area, behind Erweitert); here they are created with its defaults.
     function gameModeCard() {
       const S = { rules: [], cpu: {}, gm: {}, ready: false };
       const state = h('span', { class: 'gm-state', 'data-testid': 'gm-state', 'aria-live': 'polite' });
@@ -77,7 +73,7 @@ export default {
       sw.setAttribute('data-testid', 'gm-switch');
       sw.disabled = true;
       const sub = h('span', { class: 'gm-sub', text: 'Startet eines deiner Spiele, schaltet VELOX von selbst in den Spielmodus – und danach alles zurück.' });
-      const lab = einfach ? ctx.moreControlLink('lab', 'Mehr Kontrolle') : h('button', { class: 'more-link', type: 'button', 'data-testid': 'gm-lab', onClick: () => ctx.navigate('lab') }, h('span', { text: 'Regeln im Gaming Lab' }), h('span', { class: 'more-arrow', 'aria-hidden': 'true', text: '→' }));
+      const lab = h('button', { class: 'more-link', type: 'button', 'data-testid': 'gm-lab', title: 'Öffnet „Erweitert“ in diesem Bereich', onClick: () => ctx.openAdvanced('gamemode') }, h('span', { text: 'Regeln pro Spiel' }), h('span', { class: 'more-arrow', 'aria-hidden': 'true', text: '→' }));
       const card = h('section', { class: 'card gm-card', 'data-testid': 'gm-card', 'aria-label': 'Spielmodus-Automatik' },
         h('span', { class: 'gm-ic' }, icon('bolt', 20)),
         h('div', { class: 'gm-text' }, h('span', { class: 'gm-title', text: 'Spielmodus-Automatik' }), sub),
@@ -96,7 +92,7 @@ export default {
         catch { S.ready = false; }
         paint();
       }
-      /** A rule with the Gaming Lab's own defaults (power plan unless dual X3D, high priority, quiet mode). */
+      /** A rule with the Spielmodus defaults (power plan unless dual X3D, high priority, quiet mode). */
       const newRule = (g) => ({ exe: g.exe, name: g.name, enabled: true, power: S.cpu.x3d !== 'dual', priority: 'high', quiet: true, apps: [], timer: false, purge: false, purgeMB: 1024, x3d: !!S.cpu.dual });
       async function setAuto(v) {
         const games = (ctx.cache.games || []).filter(g => g && g.exe);
@@ -268,7 +264,7 @@ export default {
           did,
           h('div', { class: 'gc-boost-all' }, oneBtn,
             // ---- KI-Spiel-Tuner: this game, tuned by the AI (ui/js/pages/tuner.js); in Einfach this is "Mehr Kontrolle" (switches to Profi)
-            button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', cls: 'gt-adjust game-tune', attrs: { 'data-testid': 'game-tune', title: einfach ? 'Mehr Kontrolle: der KI-Spiel-Tuner für ' + g.name + ' (wechselt auf Profi)' : 'Der KI-Spiel-Tuner recherchiert die besten Einstellungen für ' + g.name + ' und misst das Ergebnis' }, onClick: () => tuneGame(ctx, g) })),
+            button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', cls: 'gt-adjust game-tune', attrs: { 'data-testid': 'game-tune', title: 'Der KI-Spiel-Tuner recherchiert die besten Einstellungen für ' + g.name + ' und misst das Ergebnis' }, onClick: () => tuneGame(ctx, g) })),
           einfach ? null : h('div', { class: 'boost-list' }, rows),
           einfach ? null : h('div', { class: 'game-foot' }, countEl)));
       syncState();
@@ -334,12 +330,17 @@ export default {
       }
     }
 
-    const gameTweaks = ctx.tweaks.filter(t => t.category === 'games');
-    let renderer = null;
-    if (gameTweaks.length) renderer = renderList(ctx, tweakList, gameTweaks, { groupBy: (t) => t.group || null });
-    else tweakList.appendChild(emptyState({ icon: 'target', title: 'Keine Spiele-Tweaks', text: 'Der Katalog enthält noch keine spielspezifischen Tweaks.' }));
-    ctx.on('statuses', () => renderer && renderer.update());
-    ctx.on('pending', () => renderer && renderer.update());
+    /** Summary + link: the game-specific catalog tweaks are switched on the page that owns every catalog switch. */
+    function ownerLink() {
+      const list = ctx.countable(t => t.category === 'games');
+      const text = h('span', {});
+      const paint = () => { text.textContent = list.length ? list.filter(t => ctx.isApplied(t.id)).length + ' von ' + list.length + ' sind an. Feinschliff für bestimmte Spiele – wird wie jede Anpassung vorgemerkt und angewendet.' : 'Der Katalog enthält noch keine spielspezifischen Tweaks.'; };
+      paint();
+      ctx.on('statuses', paint);
+      return h('section', { class: 'card owner-link', 'data-testid': 'games-tweaks-link' },
+        h('div', { class: 'owner-link-t' }, h('strong', { text: 'Spiele-Tweaks' }), text),
+        button({ label: 'In „Anpassungen“ öffnen', variant: 'secondary', size: 'sm', iconRight: 'arrowRight', attrs: { 'data-testid': 'games-tweaks-go' }, onClick: () => ctx.navigate('tweaks', { category: 'games' }) }));
+    }
 
     // automatic detection: one tick later, so the app's start-up scan (started right after the first
     // page mounts) goes first instead of being refused with "Bitte kurz warten"
@@ -351,6 +352,6 @@ export default {
     }
     fill(false);
     const autoTimer = setTimeout(autoDetect, 0);
-    return { destroy() { clearTimeout(deb); clearTimeout(autoTimer); if (offScan) offScan(); if (renderer) renderer.cancel(); } };
+    return { destroy() { clearTimeout(deb); clearTimeout(autoTimer); if (offScan) offScan(); } };
   }
 };

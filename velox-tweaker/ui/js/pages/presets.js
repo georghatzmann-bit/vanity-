@@ -1,4 +1,4 @@
-// Presets: the construction kit of data/presets.json (schema 2, docs/ARCHITECTURE.md section 4).
+// Pakete (Presets): the construction kit of data/presets.json (schema 2, docs/ARCHITECTURE.md section 4).
 // Pick ONE base (Sicherer Boost, Gaming Max, Esport, Laptop & Akku - each a strict superset of the
 // one it extends) and tick add-on modules (Datenschutz, Streamer-Modus, FiveM / GTA V, Feinschliff,
 // Aufräumen). The summary shows live what really changes on THIS PC ("N Änderungen bei dir"), what
@@ -149,45 +149,33 @@ export function presetChoices(ctx, extraKey) {
 }
 
 /**
- * Applies a composition: toggles in one apply job (label "Preset: …" -> restore point policy
- * "preset"), what the Streamer-Modus takes away in one revert job, cleanup actions via run-action.
- * Also accepts (ctx, presetObject, ids) of the schema-1 API.
+ * Applies a composition as ONE plan through the Plan-Motor (ctx.plan.run): what it switches on, what the Streamer-Modus
+ * takes away and its clean-up actions - one job, one journal ("Preset: …" / "Einrichtung: …"), one undo.
+ * opts.source: 'package' (default) | 'setup' (the Einrichtungs-Assistent). Also accepts (ctx, presetObject, ids).
  */
 export async function applyPreset(ctx, comp, ids, opts) {
   const name = comp.name;
-  // ---- Einrichtungs-Assistent: its apply job is labelled "Einrichtung: …" (opts.label) - the Verlauf tells it apart
-  const label = (opts && opts.label) || ('Preset: ' + name);
-  const what = (opts && opts.label) ? 'Einrichtung „' + name + '“' : 'Preset „' + name + '“';
+  const source = (opts && opts.source) || 'package';
+  const what = source === 'setup' ? 'Einrichtung „' + name + '“' : 'Preset „' + name + '“';
   const plan = presetPlan(ctx, comp);
-  const toggles = ids ? ids.filter(id => (ctx.byId.get(id) || {}).kind !== 'action') : plan.will.map(t => t.id);
-  const actions = ids ? ids.filter(id => (ctx.byId.get(id) || {}).kind === 'action') : plan.actions.map(t => t.id);
+  const isAction = (id) => (ctx.byId.get(id) || {}).kind === 'action';
+  const toggles = ids ? ids.filter(id => !isAction(id)) : plan.will.map(t => t.id);
+  const actions = ids ? ids.filter(isAction) : plan.actions.map(t => t.id);
   const reverts = ids ? [] : plan.revert.map(r => r.id);
-  let ok = true;
-  if (toggles.length) {
-    const job = await ctx.runJob('apply', { ids: toggles, label, purpose: 'preset' }, { title: what + ' wird angewendet' });
-    ok = !!job && job.status === 'done';
-  }
-  if (ok && reverts.length) {
-    const job = await ctx.runJob('revert', { ids: reverts, label: label + ' – Streamer-Modus' }, { title: 'Streamer-Modus: ' + plural(reverts.length, 'Tweak wird', 'Tweaks werden') + ' zurückgesetzt', quiet: !!toggles.length });
-    ok = !!job && job.status === 'done';
-  }
-  if (ok && actions.length) {
-    const job = await ctx.runJob('run-action', { ids: actions }, { title: what + ': Aufräumen', quiet: true });
-    ok = !!job && job.status === 'done';
-    if (ok) toast({ type: 'ok', title: 'Aufgeräumt', text: plural(actions.length, 'Aktion', 'Aktionen') + ' ausgeführt.' });
-  }
-  return ok;
+  if (!toggles.length && !actions.length && !reverts.length) return true;
+  const run = await ctx.plan.run(ctx.plan.make({ source, label: name, ref: comp.key || '', on: toggles, off: reverts, actions }), { title: what + ' wird angewendet' });
+  return run.ok;
 }
 
 const fmt = (n) => new Intl.NumberFormat('de-DE').format(n);
 
 export default {
-  id: 'presets', title: 'Presets', icon: 'stack', desc: 'Grundpaket wählen, Module dazu – du siehst genau, was sich bei dir ändert', keywords: 'profile pakete gaming esport laptop baukasten module streamer fivem datenschutz',
+  id: 'presets', title: 'Pakete', icon: 'stack', desc: 'Grundpaket wählen, Module dazu – du siehst genau, was sich bei dir ändert', keywords: 'profile pakete gaming esport laptop baukasten module streamer fivem datenschutz',
   mount(el, ctx, opts) {
     opts = opts || {};
     const kit = presetKit(ctx);
     if (!kit.bases.length) {
-      el.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'stack', title: 'Noch keine Presets', text: 'Die Preset-Liste ist leer. Du kannst Tweaks trotzdem einzeln unter „Tweaks“ vormerken.', action: button({ label: 'Zu den Tweaks', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('tweaks') }) })));
+      el.appendChild(h('div', { class: 'card pad-24' }, emptyState({ icon: 'stack', title: 'Noch keine Presets', text: 'Die Paket-Liste ist leer. Du kannst Tweaks trotzdem einzeln unter „Anpassungen“ vormerken.', action: button({ label: 'Zu den Tweaks', variant: 'secondary', size: 'sm', onClick: () => ctx.navigate('tweaks') }) })));
       return;
     }
     const start = parsePresetKey(ctx, opts.key || (ctx.cache.presetBuild && ctx.cache.presetBuild.key) || tipKey(ctx)) || parsePresetKey(ctx, kit.bases[0].id);

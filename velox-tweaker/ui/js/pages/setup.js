@@ -18,7 +18,6 @@ import { loadAiStatus, providerStatus, statusText, statusTone, PRIVACY_TEXT } fr
 
 const ALL_STEPS = [
   { id: 'pc', label: 'Dein PC', icon: 'cpu' },
-  { id: 'mode', label: 'Bedienung', icon: 'sliders' },
   { id: 'goal', label: 'Dein Ziel', icon: 'target' },
   { id: 'look', label: 'Aussehen', icon: 'palette' },
   { id: 'ai', label: 'KI', icon: 'sparkles' },
@@ -29,7 +28,7 @@ const fmt = (n) => fmtNumber(n);
 const RP_TEXT = {
   first: 'Vor der allerersten Änderung legt VELOX einmalig einen Windows-Wiederherstellungspunkt an. Danach sichert VELOX jeden Wert im eigenen Journal.',
   presets: 'VELOX legt vor dem Anwenden einen Windows-Wiederherstellungspunkt an – bei großen Paketen höchstens einen pro Tag.',
-  off: 'Es wird kein Windows-Wiederherstellungspunkt angelegt. Zurücknehmen geht trotzdem: jeder Wert steht im Journal unter „Sicherungen“.'
+  off: 'Es wird kein Windows-Wiederherstellungspunkt angelegt. Zurücknehmen geht trotzdem: jeder Wert steht im Verlauf unter „Rückgängig“.'
 };
 
 /** True while the wizard is on screen. */
@@ -43,8 +42,10 @@ const hasFivem = (ctx) => gameList(ctx).some(g => g.source === 'fivem' || /fivem
 export function openSetup(ctx, opts = {}) {
   if (setupOpen()) return Promise.resolve(false);
   const kit = presetKit(ctx);
-  const S = { step: 0, goals: [], goal: '', addons: new Set(), ai: (ctx.settings.ai && ctx.settings.ai.provider) || 'later', applied: null, busy: false, mode: ctx.uiMode(), goalTouched: false, addonTouched: false, score: null, done: false };
-  const steps = () => (S.mode === 'profi' ? ALL_STEPS : ALL_STEPS.filter(x => x.id !== 'look' && x.id !== 'ai'));   // Einfach skips Aussehen and KI
+  const S = { step: 0, goals: [], goal: '', addons: new Set(), ai: (ctx.settings.ai && ctx.settings.ai.provider) || 'later', applied: null, busy: false, more: ctx.isAdvanced('settings'), goalTouched: false, addonTouched: false, score: null, done: false };
+  // Short by default: Dein PC -> Dein Ziel -> Vorschau -> Fertig. With "Erweitert" open in Einstellungen (the area the
+  // wizard belongs to) it also walks through Aussehen and KI.
+  const steps = () => (S.more ? ALL_STEPS : ALL_STEPS.filter(x => x.id !== 'look' && x.id !== 'ai'));
   const offs = [];
   const on = (evt, fn) => { offs.push(ctx.on(evt, fn)); };
   let entry = null; let renderTimer = 0;
@@ -149,7 +150,6 @@ export function openSetup(ctx, opts = {}) {
     const id = steps()[S.step].id;
     if (id === 'preview') { await applyAll(); return; }
     if (id === 'done') { finish(); return; }
-    if (id === 'mode') await ctx.saveSettings({ uiMode: S.mode, uiHintSeen: true }, { silent: true });
     if (id === 'ai' && S.ai) { await ctx.saveSettings({ ai: { provider: S.ai === 'later' ? '' : S.ai } }, { silent: true }); }
     go(S.step + 1);
   }
@@ -197,27 +197,6 @@ export function openSetup(ctx, opts = {}) {
       intro('Das hat VELOX auf deinem PC gefunden', 'Alles wurde nur gelesen – nichts wurde verändert. Stimmt das ungefähr? Dann geht es weiter.'),
       grid, gbox,
       form ? h('p', { class: 'fine wz-form', text: form === 'laptop' ? 'Erkannt: Laptop – VELOX schlägt dir deshalb das Akku-Paket vor.' : 'Erkannt: Desktop-PC.' }) : null);
-  }
-
-  function stepMode() {
-    const wrap = h('div', { class: 'wz-modes', role: 'radiogroup', 'aria-label': 'Wie möchtest du VELOX bedienen?', 'data-testid': 'setup-modes' });
-    const card = (id, ic, name, tag, items) => {
-      const on = S.mode === id;
-      const b = h('button', { class: ['wz-mode', 'ripple-host', on && 'is-on'], type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-mode': id },
-        h('span', { class: 'wz-mode-top' }, h('span', { class: 'wz-mode-ic' }, icon(ic, 22)), h('span', { class: 'wz-mode-end' }, id === 'einfach' ? badge('Empfohlen', 'accent', 'star') : null, h('span', { class: 'wz-goal-radio', 'aria-hidden': 'true' }))),
-        h('span', { class: 'wz-mode-name', text: name }),
-        h('span', { class: 'wz-mode-tag', text: tag }),
-        h('ul', { class: 'wz-mode-list' }, items.map(t => h('li', {}, icon('check', 14), h('span', { text: t })))));
-      b.addEventListener('click', () => { S.mode = id; paint(false); });
-      return b;
-    };
-    append(wrap,
-      card('einfach', 'sparkles', 'Einfach', 'VELOX kümmert sich. Du klickst einmal, schaust dir an, was passiert, und bestätigst.', ['Ein Klick: „PC optimieren“', 'Sechs Seiten und klare Worte', 'Nur sichere Anpassungen – immer rückgängig']),
-      card('profi', 'sliders', 'Profi', 'Du entscheidest jede Anpassung selbst und siehst, was dahintersteckt.', ['Alle Seiten und jeder Einzelschalter', 'Technische Namen, Einzelwerte, KI-Spiel-Tuner', 'Riskantes nur mit Warnung']));
-    radioKeys(wrap, (b) => b.click());
-    return h('div', { class: 'wz-step-view' },
-      intro('Wie möchtest du VELOX bedienen?', 'Du kannst jederzeit oben rechts wechseln – nichts geht dabei verloren.'),
-      wrap);
   }
 
   function stepGoal() {
@@ -341,7 +320,7 @@ export function openSetup(ctx, opts = {}) {
     const rows = [
       [a.count ? 'bolt' : 'check', a.count ? plural(a.count, 'Tweak', 'Tweaks') + ' angewendet' : (a.skipped ? 'Nichts verändert – du hast die Einrichtung ohne Änderungen beendet' : 'Alles war schon eingestellt'), 'done-apply'],
       ['target', 'Ziel: ' + (goal ? goal.name : '–') + (S.addons.size ? ' + ' + kit.addons.filter(x => S.addons.has(x.id)).map(x => x.name).join(', ') : ''), 'done-goal'],
-      S.mode === 'profi' ? ['sparkles', S.ai === 'claude-code' ? 'KI: Claude Code' : S.ai === 'offline' ? 'KI: nur offline' : 'KI: später entscheiden', 'done-ai'] : ['sliders', 'Bedienung: Einfach – oben rechts wechselst du zu Profi', 'done-mode']
+      S.more ? ['sparkles', S.ai === 'claude-code' ? 'KI: Claude Code' : S.ai === 'offline' ? 'KI: nur offline' : 'KI: später entscheiden', 'done-ai'] : ['sliders', 'Mehr Einstellungen findest du in jedem Bereich unter „Erweitert“', 'done-mode']
     ];
     const score = h('div', { class: 'wz-score', 'data-testid': 'setup-score', hidden: S.score === null }, icon('gauge', 18), h('span', { class: 'wz-score-l', text: 'Dein PC-Score' }), h('strong', { class: 'wz-score-n mono', text: S.score === null ? '–' : String(S.score) }), h('span', { class: 'wz-score-o', text: 'von 100' }));
     return h('div', { class: 'wz-step-view wz-done' },
@@ -354,7 +333,7 @@ export function openSetup(ctx, opts = {}) {
         h('h2', { class: 'wz-h2', text: 'Und jetzt?' }),
         h('div', { class: 'wz-next-grid' },
           nextCard('hz', 'PC-Doktor', 'Prüft Laufwerke, Treiber und Sicherheit – und macht deinen Score genauer.', 'doctor'),
-          S.mode === 'profi' ? nextCard('gamepad', 'KI-Spiel-Tuner', 'Stellt deine Spiele ein und misst, ob es wirklich etwas bringt.', 'tuner') : nextCard('gamepad', 'Spiele-Boost', 'Spiel wählen, boosten, fertig – jederzeit rückgängig.', 'games'),
+          nextCard('gamepad', 'Spiele-Boost', 'Spiel wählen, boosten, fertig – jederzeit rückgängig.', 'games'),
           nextCard('timeline', 'Verlauf', 'Alles, was VELOX geändert hat – mit Rückgängig.', 'timeline'))));
   }
   function nextCard(ic, title, text, page) {
@@ -378,7 +357,7 @@ export function openSetup(ctx, opts = {}) {
       let ok = true; let count = 0; let needsReboot = false;
       if (n && c) {
         const before = Object.assign({}, ctx.state.needs || {});
-        ok = await applyPreset(ctx, c, undefined, { label: 'Einrichtung: ' + c.name });
+        ok = await applyPreset(ctx, c, undefined, { source: 'setup' });
         count = ok ? plan.will.length + plan.revert.length : 0;
         needsReboot = !!(ctx.state.needs && ctx.state.needs.reboot && !before.reboot);
         if (!ok) { toast({ type: 'warn', title: 'Nicht alles ist angekommen', text: 'Schau nach, was passiert ist – du kannst es in der Einrichtung noch einmal versuchen.' }); S.busy = false; nextBtn.disabled = false; backBtn.disabled = false; return; }
@@ -399,7 +378,6 @@ export function openSetup(ctx, opts = {}) {
   function view() {
     switch (steps()[S.step].id) {
       case 'pc': return stepPc();
-      case 'mode': return stepMode();
       case 'goal': return stepGoal();
       case 'look': return stepLook();
       case 'ai': return stepAi();

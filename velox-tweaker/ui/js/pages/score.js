@@ -16,7 +16,7 @@ const de1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFr
 
 /** Where a component sends you to improve (or to measure) it. */
 const GO = {
-  coverage: { label: 'Presets öffnen', page: 'presets', icon: 'stack' },
+  coverage: { label: 'Pakete öffnen', page: 'presets', icon: 'stack' },
   doctor: { label: 'PC-Doktor öffnen', page: 'doctor', icon: 'hz', opts: {} },
   disks: { label: 'PC-Doktor öffnen', page: 'doctor', icon: 'hz', opts: {} },
   startup: { label: 'Autostart öffnen', page: 'apps', icon: 'power', opts: {} },

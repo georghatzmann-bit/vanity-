@@ -64,18 +64,18 @@ Auch hier kann „Der Computer wurde durch Windows geschützt“ kommen: **Weite
 
 ## Was VELOX kann
 
+Links stehen sieben Bereiche – für alle dieselben. Jeder Bereich öffnet einfach; mehr Einstellungen zeigt der
+Schalter **„Erweitert“** oben rechts im Bereich. Jede Funktion gibt es genau einmal.
+
 | Bereich | Was passiert |
 |---|---|
-| **Übersicht** | Dein PC auf einen Blick: Hardware, Score, wichtigste Hinweise. |
-| **Tweaks** | 455 Tweaks in 16 Kategorien, mit Suche, Filter und Erklärung zu jedem Schalter. |
-| **Presets** | Fertige Pakete: Sicherer Boost, Gaming Max, Esport, Laptop, Datenschutz, Streamer, FiveM/GTA V, Aufräumen, Ultimate. |
-| **KI-Optimierer** | Analysiert deine Hardware und schlägt einen persönlichen Plan vor. Offline kostenlos, oder mit echter KI: Claude Code mit deinem Claude-Abo, Claude API oder Groq (gratis). |
-| **Detweak** | Findet Tweaks von anderen Tools und setzt sie auf Windows-Standard zurück. Danach auf Wunsch direkt ein Preset oder den KI-Plan anwenden. |
-| **Spiele** | Erkennt deine Spiele (FiveM, GTA V, Steam, Epic) und gibt ihnen Vorrang bei CPU und Grafikkarte. |
-| **BIOS** | Liest Mainboard, BIOS-Version, RAM-Takt, Resizable BAR, Secure Boot, TPM und BitLocker aus und zeigt dir, was du im BIOS für deine Spiele einstellen solltest – mit Haken für alles, was schon passt, und den Menü-Schritten für ASUS, MSI, Gigabyte und ASRock. VELOX ändert dabei nichts im BIOS. „Neustart ins BIOS“ startet den PC direkt ins BIOS (bei BitLocker mit Hinweis auf den Wiederherstellungsschlüssel), „Aufs Handy“ holt die Liste per QR-Code aufs Handy. |
-| **Reinigung** | Erst messen, dann löschen: Temp-Dateien, Browser- und App-Caches (nur Cache – Logins, Cookies und Verlauf bleiben), Shader-Caches, Update-Reste, Crash-Dumps. Umfang „Schnell“, „Gründlich“ oder „Alles“ (Papierkorb, Windows.old & Co. nur mit deinem Häkchen). Laufende Programme werden übersprungen. Dazu Reparatur-Werkzeuge (DISM, SFC, CHKDSK, Netzwerk) mit Live-Prozent – DISM und SFC dauern oft 5–30 Minuten, der PC bleibt benutzbar. |
-| **Apps** | Autostart aufräumen und vorinstallierte Bloatware entfernen. |
-| **Sicherungen** | Jede Änderung ist protokolliert und lässt sich zurückspielen. |
+| **Start** | Zustand deines PCs, „PC optimieren“ mit einem Klick, „Sag, was du willst“ (die KI baut den Plan), „Frag die KI“, deine Spiele – und die letzte Änderung mit „Rückgängig“. |
+| **Optimieren** | *Anpassungen*: die empfohlenen Schalter für deinen PC – unter „Erweitert“ alle 455 Tweaks mit Suche, Filter und Erklärung. *KI-Vorschlag*: ein persönlicher Plan aus Ziel und Wunsch (offline, Claude Code, Claude API oder Groq). Unter „Erweitert“: *Pakete* (Sicherer Boost, Gaming Max, Esport, Laptop plus Module) und *Profil* (dein Setup teilen und übernehmen). |
+| **Spiele** | Erkennt deine Spiele und boostet sie mit einem Klick. Unter „Erweitert“: *KI-Tuner* (Einstellungen eines Spiels recherchieren, setzen, messen), *Spielmodus* (Regeln, die nur beim Spielen wirken) und *Messen* (FPS, Live-Monitor, Latenz). |
+| **Netzwerk** | Der einzige Ort für Netzwerk-Tests: Ping, Jitter, Verlust, Bufferbloat, DNS – und was sich einstellen lässt. Unter „Erweitert“: Adapter, DNS, TCP/IP, MTU, Priorität, Zurücksetzen. |
+| **Gesundheit** | *PC-Doktor* mit PC-Score, *Aufräumen* (erst messen, dann löschen; Reparatur mit DISM, SFC, CHKDSK) und *BIOS-Check* (was du im BIOS einstellen solltest). Unter „Erweitert“: *Autostart & Apps* und *Wartung* (geplante Aufgaben). |
+| **KI** | *Frag VELOX*: Fragen zu deinem PC. Die Antwort merkt Anpassungen vor oder öffnet die passende Seite – angewendet wird nie von selbst. |
+| **Rückgängig** | *Verlauf*: alles, was VELOX geändert hat, mit allen Werten und einem Klick zurück. Unter „Erweitert“: *Fremd-Tweaks* (Änderungen anderer Tools auf Windows-Standard) und *Wiederherstellungspunkte*. |
 
 ## Der Start
 

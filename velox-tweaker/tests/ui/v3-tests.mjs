@@ -1,7 +1,14 @@
-// UI end-to-end tests of VELOX 3 step C: Einfach | Profi (switch, six-item sidebar, every page reachable), the new Start
-// ("PC optimieren" end to end with undo, game tiles boost/undo), the Spiele page (state, Spielmodus-Automatik), the Einfach
-// Empfehlungen, the wizard's mode step, the one-time hint, layout in both themes at both sizes, keyboard. Registered from
-// run-ui-tests.mjs (registerV3); runs against the mock AND the real backend (Velox.ps1 -Simulate).
+// UI end-to-end tests of the one interface (VELOX 4 step A; started as the VELOX 3 step C suite): the sidebar is one short
+// list of areas for everyone, the pages of an area are its tabs, "Erweitert" is one switch per area (no global mode, no
+// Einfach/Profi), every page is reachable by clicking and by its old address; the Start page ("PC optimieren" end to end
+// with ONE undo, the two doors, game tiles boost/undo), the Spiele page, the Anpassungen in their simple view, the wizard
+// without a mode step, layout in both themes at both sizes, keyboard. Registered from run-ui-tests.mjs (registerV3);
+// runs against the mock AND the real backend (Velox.ps1 -Simulate). opts.einfach = every area starts simple.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const REGISTER = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'register.json'), 'utf8'));
+
 export function registerV3(H) {
   const { test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer } = H;
   const E = { einfach: true };
@@ -24,58 +31,94 @@ export function registerV3(H) {
     }
     await api(t.server, 'POST', '/api/lab/rules', { rules: [] });
   }
-  const navItems = (page) => page.$$eval('#nav .nav-item', as => as.map(a => a.dataset.page));
-  const ALL = ['overview', 'tweaks', 'presets', 'share', 'detweak', 'games', 'tuner', 'lab', 'bios', 'doctor', 'cleanup', 'apps', 'maintenance', 'advisor', 'assistant', 'timeline', 'backups', 'settings', 'network'];
+  const navHubs = (page) => page.$$eval('#nav .nav-item', as => as.map(a => a.dataset.hub));
+  const tabs = (page) => page.$$eval('#hubtabs .hub-tab', as => as.map(a => a.dataset.page));
+  const HUBS = REGISTER.hubs.map(h => h.id);
+  const ALL = REGISTER.hubs.flatMap(h => h.pages.map(p => p.id));
+  const hubOf = (id) => REGISTER.hubs.find(h => h.pages.some(p => p.id === id));
+  const reloaded = (page) => page.waitForFunction(() => document.documentElement.classList.contains('ready') && document.getElementById('splash').hidden, null, { timeout: 60000 });
 
-  test('Einfach/Profi: Standard Einfach mit höchstens sechs Punkten, Schalter in der Kopfzeile, bleibt nach dem Neuladen', async (t) => {
+  test('Eine Oberfläche: sieben Bereiche plus Einstellungen für alle, kein Modus-Schalter; „Erweitert“ gilt pro Bereich und bleibt nach dem Neuladen', async (t) => {
     const page = await openApp(t, 'overview');
-    assert((await page.getAttribute('[data-testid="mode-einfach"]', 'aria-checked')) === 'true', 'Einfach is selected');
-    assert((await page.getAttribute('html', 'data-uimode')) === 'einfach', 'html[data-uimode]');
-    const items = await navItems(page);
-    assert(items.join(',') === 'overview,games,network,cleanup,doctor,timeline', 'six plain items: ' + items);
-    assert((await page.$$('#nav .nav-group')).length === 0, 'no groups in Einfach');
+    const hubs = await navHubs(page);
+    assert(hubs.join(',') === HUBS.join(',') && hubs.length <= 8, 'the sidebar is the register: ' + hubs);
+    assert((await page.$$eval('#nav .nav-item .nav-label', es => es.map(e => e.textContent)).then(a => a.join(','))) === 'Start,Optimieren,Spiele,Netzwerk,Gesundheit,KI,Rückgängig,Einstellungen', 'plain names');
+    assert((await page.$$('#nav .nav-group, #nav .nav-num')).length === 0, 'no groups, no page numbers');
+    assert(await page.$eval('#nav .nav-foot .nav-item', a => a.dataset.hub === 'settings'), 'Einstellungen sits at the foot');
+    assert(!(await page.$('[data-testid="mode-switch"], [data-testid="mode-profi"], #settings-link')), 'no Einfach | Profi switch and no gear in the header');
     assert((await page.textContent('#topbar-title')) === 'Start', 'title Start');
-    assert(await page.isVisible('#settings-link'), 'Einstellungen door in the header');
-    await page.click('[data-testid="mode-profi"]');
-    await page.waitForFunction(() => document.querySelectorAll('#nav .nav-group').length === 6, null, { timeout: 10000 });
-    assert((await settings(t)).uiMode === 'profi', 'saved as profi');
-    assert(!(await page.isVisible('#settings-link')), 'gear hidden in Profi (Einstellungen is in the sidebar)');
-    await page.reload();
-    await page.waitForFunction(() => document.documentElement.classList.contains('ready') && document.getElementById('splash').hidden, null, { timeout: 60000 });
-    assert((await page.getAttribute('html', 'data-uimode')) === 'profi' && (await page.$$('#nav .nav-group')).length === 6, 'Profi after reload');
-    await page.click('[data-testid="mode-einfach"]');
-    await page.waitForFunction(() => document.querySelectorAll('#nav .nav-group').length === 0, null, { timeout: 10000 });
-    assert((await settings(t)).uiMode === 'einfach', 'back to einfach');
+    assert((await page.getAttribute('html', 'data-view')) === 'simple', 'simple by default');
+    assert(!('uiMode' in (await settings(t))) && (await settings(t)).advanced.length === 0, 'no mode setting, nothing advanced');
+    // Optimieren: two tabs, Erweitert adds two more - in place
+    await goPage(page, 'tweaks');
+    assert((await page.textContent('#topbar-title')) === 'Optimieren', 'the top bar names the area');
+    assert((await tabs(page)).join(',') === 'tweaks,advisor', 'simple tabs: ' + await tabs(page));
+    assert(await page.isVisible('[data-testid="ez-list"]'), 'the simple view of Anpassungen');
+    assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'false', 'Erweitert is off');
+    await page.click('#hub-advanced');
+    await page.waitForFunction(() => document.querySelectorAll('#hubtabs .hub-tab').length === 4 && !!document.querySelector('[data-testid="tweak-list"]'), null, { timeout: 15000 });
+    assert((await tabs(page)).join(',') === 'tweaks,advisor,presets,share', 'Erweitert adds the tabs behind it: ' + await tabs(page));
+    assert((await settings(t)).advanced.join(',') === 'optimize', 'stored per area');
+    assert((await navHubs(page)).join(',') === HUBS.join(','), 'the sidebar did not change');
+    await shot(page, 'v4-optimize-erweitert-1360');
+    // another area is still simple
+    await goPage(page, 'games');
+    assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'false' && (await tabs(page)).length === 0, 'Spiele is still simple (one page, no tabs)');
+    assert((await page.$$('.game-card .boost-row')).length === 0, 'and shows its simple view');
+    // survives a reload
+    await goPage(page, 'presets');
+    await page.reload(); await reloaded(page);
+    await page.waitForSelector('.page[data-page="presets"]');
+    assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'true' && (await tabs(page)).length === 4, 'Erweitert survives a reload');
+    // switching it off on a tab that only exists in Erweitert leads to the first page of the area
+    await page.click('#hub-advanced');
+    await page.waitForSelector('.page[data-page="tweaks"] [data-testid="ez-list"]', { timeout: 15000 });
+    assert((await tabs(page)).join(',') === 'tweaks,advisor' && (await settings(t)).advanced.length === 0, 'back to simple');
+    // an area without anything behind it has no switch
+    await goPage(page, 'assistant');
+    assert(!(await page.isVisible('#hub-advanced')) && !(await page.isVisible('#hubbar')), 'KI: one page, nothing to expand');
   }, E);
 
-  test('Einfach: jede Seite bleibt erreichbar - Profi-Seiten sagen es und bieten den Wechsel an, "Mehr Kontrolle" führt hinein', async (t) => {
+  test('Jede Seite ist erreichbar: per Klick (Bereich, Erweitert, Reiter), ohne Sackgasse; alte Adressen führen an den neuen Ort', async (t) => {
     const page = await openApp(t, 'overview');
     for (const id of ALL) {
-      await page.evaluate((i) => { location.hash = '#/' + i; }, id);
-      await page.waitForSelector('.page[data-page="' + id + '"]', { timeout: 15000 });
-      await page.waitForTimeout(700);   // let the page transition finish before the next hash change
-      const note = !!(await page.$('[data-testid="profi-note"]'));
-      const einfachPage = ['overview', 'games', 'network', 'cleanup', 'doctor', 'timeline', 'tweaks', 'settings', 'bios'].includes(id);
-      assert(note === !einfachPage, id + ': Profi note ' + note);
-      assert((await page.textContent('#topbar-title')).length > 2, id + ' has a title');
+      await goPage(page, id);
+      await page.waitForTimeout(450);   // let the page transition finish before the next click
+      assert(!(await page.$('[data-testid="profi-note"], .mode-note')), id + ': no "this is a Profi page" screen');
+      assert((await page.textContent('#topbar-title')) === hubOf(id).label, id + ': the top bar names the area ' + hubOf(id).label);
+      assert((await page.$eval('#nav .nav-item[aria-current="page"]', a => a.dataset.hub)) === hubOf(id).id, id + ': the area is marked in the sidebar');
+      // no tab row while the page is the only simple one of its area; wherever tabs are shown, the open one is marked
+      const marked = await page.$$eval('#hubtabs .hub-tab', as => ({ n: as.length, cur: as.filter(a => a.getAttribute('aria-current') === 'page').map(a => a.dataset.page).join(',') }));
+      const simpleTabs = hubOf(id).pages.filter(p => !p.advanced).map(p => p.id);
+      assert(marked.n === 0 ? (simpleTabs.length === 1 && simpleTabs[0] === id) : marked.cur === id, id + ': its tab is marked ' + JSON.stringify(marked));
+      assert((await page.$eval('.page[data-page="' + id + '"]', e => e.textContent.trim().length)) > 20, id + ' rendered something');
     }
-    // a Profi page: the note switches to Profi and stays on the page
-    await page.evaluate(() => { location.hash = '#/presets'; });
-    await page.waitForSelector('[data-testid="profi-note-on"]');
-    await page.click('[data-testid="profi-note-on"]');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'profi' && !document.querySelector('[data-testid="profi-note"]'), null, { timeout: 10000 });
-    await api(t.server, 'POST', '/api/settings', { uiMode: 'einfach' });
-    // Empfehlungen -> Mehr Kontrolle -> the full table
-    await page.reload();
-    await page.waitForFunction(() => document.documentElement.classList.contains('ready') && document.getElementById('splash').hidden, null, { timeout: 60000 });
+    await api(t.server, 'POST', '/api/settings', { advanced: 'none' });
+    await page.reload(); await reloaded(page);
+    // a plain link to a tab behind Erweitert shows that tab next to the simple ones - no dead end, no mode flip
+    await page.evaluate(() => { location.hash = '#/detweak'; });
+    await page.waitForSelector('.page[data-page="detweak"]', { timeout: 15000 });
+    assert((await tabs(page)).join(',') === 'timeline,detweak', 'the open tab is shown: ' + await tabs(page));
+    assert((await settings(t)).advanced.length === 0, 'a link does not flip Erweitert');
+    await page.waitForTimeout(700);
+    // old addresses
+    for (const [old, now] of [['backups', 'timeline'], ['lab/net', 'network'], ['lab/mode', 'gamemode'], ['lab/live', 'lab']]) {
+      await page.evaluate((i) => { location.hash = '#/' + i; }, old);
+      await page.waitForSelector('.page[data-page="' + now + '"]', { timeout: 15000 });
+      await page.waitForTimeout(700);
+      if (now !== 'lab') assert((await page.evaluate(() => location.hash)) === '#/' + now, '#/' + old + ' is rewritten to #/' + now + ': ' + await page.evaluate(() => location.hash));
+    }
+    assert(await page.isVisible('#lab-tab-live[aria-selected="true"]'), '#/lab/live still opens the Live-Monitor');
+    assert(!(await page.$('#lab-tab-net, #lab-tab-mode')), 'Messen has no network and no Spielmodus tab any more');
+    // Anpassungen: the link into the Erweitert part opens the full list and Erweitert of the area
     await page.evaluate(() => { location.hash = '#/tweaks'; });
     await page.waitForSelector('[data-testid="ez-list"] .ez-card', { timeout: 30000 });
     await page.click('[data-testid="more-control"][data-to="tweaks"]');
     await page.waitForSelector('[data-testid="tweak-list"]', { timeout: 15000 });
-    assert((await settings(t)).uiMode === 'profi', 'Mehr Kontrolle switched to Profi');
+    assert((await settings(t)).advanced.join(',') === 'optimize', 'the link opened Erweitert of Optimieren');
   }, E);
 
-  test('Empfehlungen (Tweaks in Einfach): einfache Karten mit Satz und Risiko-Wort, Schalter wirkt sofort und ist rückgängig', async (t) => {
+  test('Anpassungen (einfache Ansicht): einfache Karten mit Satz und Risiko-Wort, Schalter wirkt sofort und ist rückgängig', async (t) => {
     await reset(t);
     const page = await openApp(t, 'tweaks');
     await page.waitForSelector('[data-testid="ez-list"] .ez-card', { timeout: 30000 });
@@ -152,17 +195,19 @@ export function registerV3(H) {
     await page.click(tile + ' [data-testid="game-boost-btn"]');
     await page.waitForSelector(tile + '[data-state="off"]', { timeout: 60000 });
     assert(/Nicht geboostet/.test(await page.textContent(tile + ' [data-testid="game-state"]')), 'back to Nicht geboostet');
-    // Anpassen in Einfach = Mehr Kontrolle: Profi + the tuner for that game
+    // Anpassen = the KI-Tuner for that game, a tab behind Erweitert of Spiele
     await page.click(tile + ' [data-testid="game-adjust"]');
     await page.waitForSelector('.page[data-page="tuner"]', { timeout: 15000 });
-    assert((await settings(t)).uiMode === 'profi', 'Anpassen switched to Profi');
+    assert((await settings(t)).advanced.includes('games'), 'Anpassen opened Erweitert of Spiele');
+    assert((await page.$eval('#hubtabs .hub-tab[aria-current="page"]', a => a.dataset.page)) === 'tuner', 'the KI-Tuner tab is open');
   }, E);
 
   test('Spiele-Seite 3.0: Zustand je Spiel, Boost/Undo, Spielmodus-Automatik ein und aus', async (t) => {
     await reset(t);
     const page = await openApp(t, 'games');
     await page.waitForSelector('.game-card[data-game]', { timeout: 60000 });
-    assert((await page.$$('.game-card .boost-row')).length === 0, 'Einfach: no single switches');
+    assert((await page.$$('.game-card .boost-row')).length === 0, 'simple view: no single switches');
+    assert(!(await page.$('.tw-list .trow')), 'no catalog switches on Spiele - they live on Anpassungen');
     assert((await page.$$('[data-testid="game-state"]')).length > 1, 'state chip per game');
     const gid = await page.$eval('.game-card[data-state="off"]', e => e.dataset.game);
     const card = '.game-card[data-game="' + gid + '"]';
@@ -183,25 +228,24 @@ export function registerV3(H) {
     await api(t.server, 'POST', '/api/lab/rules', { rules: [] });
   }, E);
 
-  test('Tastatur: Schalter mit Pfeiltasten, Strg+K "Zu Profi wechseln", Boosten per Enter', async (t) => {
-    const page = await openApp(t, 'overview');
-    await page.focus('[data-testid="mode-einfach"]');
-    await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'profi', null, { timeout: 10000 });
-    assert(await page.evaluate(() => document.activeElement && document.activeElement.dataset.mode === 'profi'), 'focus stays on the switch');
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'einfach', null, { timeout: 10000 });
+  test('Tastatur: „Erweitert“ mit der Leertaste, Strg+K öffnet einen Reiter hinter Erweitert, Boosten per Enter', async (t) => {
+    const page = await openApp(t, 'games');
+    await page.waitForSelector('.game-card[data-game]', { timeout: 60000 });
+    await page.focus('#hub-advanced');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => document.documentElement.dataset.view === 'advanced' && document.querySelectorAll('#hubtabs .hub-tab').length === 4, null, { timeout: 10000 });
+    await page.focus('#hub-advanced');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => document.documentElement.dataset.view === 'simple', null, { timeout: 10000 });
     await page.keyboard.press('Control+k');
     await page.waitForSelector('.palette-input');
-    await page.keyboard.type('Profi');
-    await page.waitForFunction(() => /Zu Profi wechseln/.test(document.querySelector('.palette-list').textContent), null, { timeout: 5000 });
+    await page.keyboard.type('Wartung');
+    await page.waitForFunction(() => /Gesundheit › Wartung/.test(document.querySelector('.palette-list').textContent), null, { timeout: 5000 });
+    assert(!/Zu Profi wechseln|Zu Einfach wechseln/.test(await page.textContent('.palette-list')), 'no mode command in the palette');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'profi', null, { timeout: 10000 });
-    await page.keyboard.press('Control+k');
-    await page.waitForSelector('.palette-input');
-    await page.keyboard.type('Einfach');
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.documentElement.dataset.uimode === 'einfach', null, { timeout: 10000 });
+    await page.waitForSelector('.page[data-page="maintenance"]', { timeout: 15000 });
+    assert((await settings(t)).advanced.join(',') === 'health', 'the palette opened Erweitert of that area only');
+    await page.evaluate(() => { location.hash = '#/overview'; });
     await page.waitForSelector('.gt[data-game] [data-testid="game-boost-btn"]', { timeout: 60000 });
     await page.focus('.gt[data-state="off"] [data-testid="game-boost-btn"]');
     const gid = await page.evaluate(() => document.activeElement.closest('.gt').dataset.game);
@@ -212,7 +256,7 @@ export function registerV3(H) {
     await page.waitForSelector('.gt[data-game="' + gid + '"][data-state="off"]', { timeout: 60000 });
   }, E);
 
-  test('Einfach: Start, Spiele, Empfehlungen, Netzwerk, Einstellungen in Nacht und Tag bei 900x600 und 1360x880 ohne Überlauf', async (t) => {
+  test('Einfache Ansicht: Start, Spiele, Anpassungen, Netzwerk, Einstellungen in Nacht und Tag bei 900x600 und 1360x880 ohne Überlauf', async (t) => {
     for (const theme of ['zitrus', 'tag']) {
       await api(t.server, 'POST', '/api/settings', { theme });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
@@ -235,43 +279,53 @@ export function registerV3(H) {
     await api(t.server, 'POST', '/api/settings', { theme: 'zitrus' });
   }, E);
 
-  test('Profi: Start mit denselben Karten plus Einstiege in Lab, Doktor, Wartung, Verlauf', async (t) => {
+  test('Start: die drei Wege hinein; „Erweitert“ zeigt zusätzlich „Dein System“ – keine Schnellzugriff-Kacheln, kein PC-Score-Block mehr', async (t) => {
     const page = await openApp(t, 'overview');
-    assert(!!(await page.$('[data-testid="home-optimize"]')) && !!(await page.$('[data-testid="home-gameboost"]')), 'same cards as Einfach');
-    for (const id of ['lab', 'doctor', 'maintenance', 'timeline', 'presets', 'detweak']) assert(!!(await page.$('[data-testid="tile-' + id + '"]')), 'tile ' + id);
-    await shot(page, 'v3-profi-start-1360');
+    assert(!!(await page.$('[data-testid="home-optimize"]')) && !!(await page.$('[data-testid="home-gameboost"]')), 'the same cards as the simple view');
+    assert((await page.$$('[data-testid="home-doors"] .home-door')).length === 2, 'two doors next to PC optimieren');
+    await page.waitForFunction(() => document.querySelectorAll('.sys-card:not(.is-loading)').length === 6, null, { timeout: 30000 });
+    assert((await page.$$('.stat-card')).length === 3, 'three numbers with links to their owners');
+    assert((await page.$$('.tile')).length === 0, 'no second navigation (Schnellzugriff) on Start');
+    assert(!(await page.$('[data-testid="score-card"]')), 'the PC-Score card moved to Gesundheit');
+    await shot(page, 'v4-start-erweitert-1360');
+    await page.click('[data-testid="home-door-wish"]');
+    await page.waitForSelector('.page[data-page="advisor"]', { timeout: 15000 });
+    assert((await page.textContent('#topbar-title')) === 'Optimieren', 'the wish door leads to Optimieren > KI-Vorschlag');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { location.hash = '#/overview'; });
+    await page.waitForSelector('[data-testid="home-door-ask"]');
+    await page.waitForTimeout(600);
+    await page.click('[data-testid="home-door-ask"]');
+    await page.waitForSelector('.page[data-page="assistant"]', { timeout: 15000 });
+    assert((await page.textContent('#topbar-title')) === 'KI', 'the ask door leads to KI');
+    await page.waitForTimeout(600);
+    await goPage(page, 'doctor');
+    await page.waitForSelector('[data-testid="score-card"]', { timeout: 15000 });
   });
 
-  test('Hinweis für bestehende Installationen: einmal, mit Weg nach Profi', async (t) => {
-    const page = await openApp(t, 'overview');
-    await page.waitForFunction(() => /Neu: Einfach und Profi/.test(document.getElementById('toasts').textContent), null, { timeout: 20000 });
-    assert((await settings(t)).uiHintSeen === true, 'marked as seen');
-    await page.reload();
-    await page.waitForFunction(() => document.documentElement.classList.contains('ready') && document.getElementById('splash').hidden, null, { timeout: 60000 });
-    await page.waitForTimeout(3500);
-    assert(!/Neu: Einfach und Profi/.test(await toastText(page)), 'not shown again');
-  }, { einfach: true, hint: true });
-
-  test('Einrichtungs-Assistent in Einfach: Bedienung wählen, Aussehen und KI entfallen, Standard Einfach', async (t) => {
+  test('Einrichtungs-Assistent: vier Schritte ohne „Bedienung“; mit „Erweitert“ in Einstellungen kommen Aussehen und KI dazu', async (t) => {
     const s = await startServer([], { keepMode: true });
     try {
       await api(s, 'POST', '/api/settings', { introMode: 'off', setup: { done: false } });
       const page = await openApp(Object.assign({}, t, { server: s }), 'overview');
       await page.waitForSelector('[data-testid="setup"]', { timeout: 30000 });
-      assert(await page.evaluate(() => window.__velox.settings.uiMode) === 'einfach', 'a fresh install is Einfach');
-      assert((await page.$$('[data-testid="setup-steps"] .wz-step')).length === 5, 'five steps without Aussehen and KI');
+      assert(await page.evaluate(() => window.__velox.settings.advanced.length === 0 && !('uiMode' in window.__velox.settings)), 'a fresh install: simple everywhere, no mode');
+      assert((await page.$$('[data-testid="setup-steps"] .wz-step')).length === 4, 'four steps: PC, Ziel, Vorschau, Fertig');
+      assert(!/Bedienung/.test(await page.textContent('[data-testid="setup-steps"]')), 'no step that asks how to operate VELOX');
       await page.waitForSelector('[data-spec="cpu"] .wz-spec-v');
       await page.click('[data-testid="setup-next"]');
-      await page.waitForSelector('[data-testid="setup-modes"] [data-mode="einfach"][aria-checked="true"]');
-      await page.click('[data-testid="setup-modes"] [data-mode="profi"]');
-      await page.waitForFunction(() => document.querySelectorAll('[data-testid="setup-steps"] .wz-step').length === 7, null, { timeout: 5000 });
-      await page.click('[data-testid="setup-modes"] [data-mode="einfach"]');
-      await page.waitForFunction(() => document.querySelectorAll('[data-testid="setup-steps"] .wz-step').length === 5, null, { timeout: 5000 });
-      await page.click('[data-testid="setup-next"]');
       await page.waitForSelector('[data-testid="setup-goals"] [data-goal]');
+      assert(!(await page.$('[data-testid="setup-modes"]')), 'no mode cards');
       await page.click('[data-testid="setup-next"]');
       await page.waitForSelector('[data-testid="setup-pkg"]');
-      assert((await (await api(s, 'GET', '/api/bootstrap')).json.settings.uiMode) === 'einfach', 'Einfach stored');
+      await page.close();   // before its server goes away (the heartbeat would report a refused connection)
     } finally { stopServer(s); }
+    const s2 = await startServer([], { keepMode: true });
+    try {
+      await api(s2, 'POST', '/api/settings', { introMode: 'off', setup: { done: false }, advanced: ['settings'] });
+      const page = await openApp(Object.assign({}, t, { server: s2 }), 'overview');
+      await page.waitForSelector('[data-testid="setup"]', { timeout: 30000 });
+      assert((await page.$$('[data-testid="setup-steps"] .wz-step')).length === 6, 'with Erweitert in Einstellungen: plus Aussehen and KI');
+    } finally { stopServer(s2); }
   });
 }

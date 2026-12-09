@@ -191,7 +191,7 @@ async function pollLogin(ctx) {
     if (providerStatus(ctx, 'claude-code').ready) {
       c.ccLogin = null;
       ctx.emit('ai-status');
-      toast({ type: 'ok', title: 'Claude Code ist angemeldet', text: 'Du kannst es jetzt im KI-Optimierer und bei „Frag VELOX“ nutzen.' });
+      toast({ type: 'ok', title: 'Claude Code ist angemeldet', text: 'Du kannst es jetzt beim KI-Vorschlag und bei „Frag VELOX“ nutzen.' });
       return;
     }
   }

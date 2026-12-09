@@ -41,7 +41,7 @@ export async function applyFix(ctx, fix) {
 }
 
 export default {
-  id: 'advisor', title: 'KI-Optimierer', icon: 'brain', desc: 'Analysiert deinen PC und schlägt den besten Plan vor', keywords: 'ki ai claude code groq analyse smart optimieren',
+  id: 'advisor', title: 'KI-Vorschlag', icon: 'brain', desc: 'Sag, was du willst – die KI schlägt den Plan vor, du entscheidest', keywords: 'ki ai claude code groq analyse smart optimieren optimierer wunsch vorschlag plan',
   mount(el, ctx, opts) {
     const formFactor = ctx.state.profile && ctx.state.profile.formFactor;
     let goal = ctx.cache.goal || (formFactor === 'laptop' ? 'laptop' : 'gaming');
@@ -294,8 +294,9 @@ export default {
           const ok = await confirmDialog({ title: 'Plan enthält riskante Tweaks', text: risky.map(t => t.name + ': ' + (t.warning || '')).join(' '), danger: true, checkbox: 'Ich weiß, was ich tue', confirmLabel: 'Anwenden' });
           if (!ok) return;
         }
-        const job = await ctx.runJob('apply', { ids, label: 'KI-Plan (' + engineShort(r) + ')' }, { title: 'KI-Plan wird angewendet' });
-        if (job && job.status === 'done') {
+        // the KI only suggests: the plan runs through the Plan-Motor like every other one (source "ai")
+        const run = await ctx.plan.run(ctx.plan.make({ source: 'ai', label: engineShort(r), on: ids, options: { allowRisky: risky.length > 0 } }), { title: 'KI-Plan wird angewendet' });
+        if (run.ok) {
           for (const id of ids) { sel.delete(id); ctx.pending.delete(id); }
           r.planApplied = planItems.every(({ t }) => ctx.isApplied(t.id) || !ctx.applicable(t));
           ctx.emit('pending'); ctx.emit('advisor'); renderPlan();

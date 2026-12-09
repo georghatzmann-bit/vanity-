@@ -70,6 +70,12 @@ const opt = {
 // the one version number, like Velox.ps1 ($ctx.Version from VERSION)
 const APP_VERSION = (() => { try { const v = fs.readFileSync(path.join(appRoot, 'VERSION'), 'utf8').trim(); return /^\d+\.\d+\.\d+$/.test(v) ? v : '1.0.0'; } catch { return '1.0.0'; } })();
 const log = (...a) => { if (!opt.quiet) console.error('[mock]', ...a); };
+// VELOX 4: the navigation comes from data/register.json - the same file the backend sends (core/Register.ps1 Get-VxRegisterDto)
+const REGISTER = (() => {
+  const r = JSON.parse(fs.readFileSync(path.join(appRoot, 'data', 'register.json'), 'utf8'));
+  return { version: r.version || 1, hubs: r.hubs.map(h => ({ id: h.id, label: h.label, icon: h.icon, foot: !!h.foot, pages: h.pages.map(p => ({ id: p.id, label: p.label, advanced: !!p.advanced, deep: !!p.deep })) })),
+    aliases: r.aliases || {}, catalog: { default: (r.catalog && r.catalog.default) || 'tweaks', homes: (r.catalog && r.catalog.homes) || {} } };
+})();
 
 // ---------------------------------------------------------------- catalog loading
 function readJson(file) {
@@ -216,7 +222,7 @@ function buildWorld() {
   log('catalog:', 'categories from', cats.from, '| tweaks', decorated.length, 'from', tw.from, '| presets from', pr.from, '| detweak from', dt.from);
   return {
     categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
-    settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', uiMode: 'einfach', uiHintSeen: false, claude: { hasKey: false, model: 'claude-opus-5-5' },
+    settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', advanced: [], claude: { hasKey: false, model: 'claude-opus-5-5' },
       setup: { done: !opt.freshSetup, skipped: false, at: opt.freshSetup ? '' : iso(new Date()), goal: '', version: APP_VERSION },
       ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
@@ -246,6 +252,7 @@ function buildWorld() {
       { id: 'hklm-run|SecurityHealth', name: 'SecurityHealth', command: '%windir%\\system32\\SecurityHealthSystray.exe', location: 'Alle Benutzer (Registry)', enabled: true }
     ],
     stats: { heartbeats: 0, shutdowns: 0, bootstraps: 0, jobs: {}, unauthorized: 0, settingsPosts: [], biosReboots: [] },
+    planRuns: [],   // VELOX 4 Plan-Motor: the runs (one undo per run)
     biosFixture: 'asus-5800x3d',
     shutdownTimer: null,
     shutdownSession: '',
@@ -284,7 +291,7 @@ function journalFor(t, mode) {
 
 // ---------------------------------------------------------------- jobs
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'profile-apply']);
+const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'profile-apply', 'plan-apply', 'plan-undo']);
 
 function newJob(type, params) {
   const job = { id: crypto.randomBytes(6).toString('hex'), type, status: 'running', progress: 0, step: 'Wird vorbereitet …', log: [], result: null, error: null, _cancel: false, _params: params,
@@ -518,11 +525,33 @@ const JOBS = {
     for (const id of ids) {
       const t = W.byId.get(id);
       if (!t || t.kind === 'remove') continue;
-      if (b.kind === 'apply') W.state.statuses[id] = 'default';
+      const dir = (b.entries.find(e => e.tweakId === id && e.planOp) || {}).planOp;   // a plan journal holds both directions
+      if (dir) W.state.statuses[id] = dir === 'on' ? 'default' : 'applied';
+      else if (b.kind === 'apply') W.state.statuses[id] = 'default';
       else if (b.kind === 'revert' || b.kind === 'detweak') W.state.statuses[id] = 'applied';
     }
     saveBackup('restore', 'Wiederherstellung: ' + b.label, []);
     return { restored, failed: 0, errors: [] };
+  },
+  // ---- VELOX 4 Plan-Motor (like core/Plan.ps1): one plan object, one pipeline, one undo
+  async 'plan-preview'(p, ctx) { ctx.step('Prüfe den Plan für deinen PC ...', 0.3); await ctx.tick(0.3); return planPreview(p.plan); },
+  async 'plan-apply'(p, ctx, job) { return planApply(p, ctx, job); },
+  async 'plan-undo'(p, ctx, job) {
+    let ids = Array.isArray(p.backupIds) ? p.backupIds.filter(Boolean) : [];
+    if (p.runId) {
+      const run = W.planRuns.find(r => r.runId === p.runId);
+      if (!run) throw new Error('Diesen Lauf gibt es nicht mehr. Im Verlauf kannst du die Änderung einzeln zurücknehmen.');
+      ids = run.backupIds.slice().reverse();
+    }
+    ids = Array.from(new Set(ids));
+    if (!ids.length) throw new Error('Es gibt nichts zurückzunehmen.');
+    let restored = 0; let failed = 0; const errors = [];
+    for (const id of ids) {
+      try { const r = await JOBS.restore({ backupId: id }, ctx, job); restored += r.restored; failed += r.failed; }
+      catch (e) { if (e.cancelled) throw e; failed++; errors.push(e.message); }
+    }
+    for (const r of W.planRuns) if (r.backupIds.length && r.backupIds.every(b => ids.includes(b))) r.undone = true;
+    return { restored, failed, errors, journals: ids.length, runId: p.runId || '', needs: W.state.needs };
   },
   async 'detweak-scan'(p, ctx) {
     const groups = ['Registry wird durchsucht', 'Boot-Einstellungen werden gelesen', 'Dienste werden geprüft', 'Geplante Aufgaben werden geprüft', 'Katalog-Tweaks werden verglichen'];
@@ -849,6 +878,112 @@ function biosSample() {
   return BIOS_SAMPLE;
 }
 
+// ---------------------------------------------------------------- VELOX 4 Plan-Motor (like core/Plan.ps1)
+const PLAN_SOURCES = {
+  auto: { name: 'PC optimieren (automatisch passend)', format: 'Preset: {0}', purpose: 'preset', risky: false }, package: { name: 'Paket', format: 'Preset: {0}', purpose: 'preset', risky: false },
+  setup: { name: 'Einrichtungs-Assistent', format: 'Einrichtung: {0}', purpose: 'preset', risky: false }, manual: { name: 'Einzel-Anpassungen', format: '{0}', purpose: 'toggles', risky: true },
+  ai: { name: 'KI-Vorschlag', format: 'KI-Plan ({0})', purpose: 'plan', risky: true }, assistant: { name: 'Frag VELOX', format: 'KI-Plan ({0})', purpose: 'plan', risky: false },
+  profile: { name: 'Profil', format: 'Profil: {0}', purpose: 'preset', risky: false }, apps: { name: 'Apps entfernen', format: '{0}', purpose: 'toggles', risky: false },
+  network: { name: 'Netzwerk', format: '{0}', purpose: 'plan', risky: false }, game: { name: 'Spiel', format: '{0}', purpose: 'toggles', risky: false },
+  maintenance: { name: 'Wartung', format: 'Wartung: {0}', purpose: 'toggles', risky: false }
+};
+function planPreview(raw) {
+  raw = raw || {};
+  const source = raw.source || 'manual';
+  const src = PLAN_SOURCES[source];
+  if (!src) throw new Error("Unbekannte Plan-Quelle '" + source + "'.");
+  const o = raw.options || {};
+  const allowRisky = o.allowRisky === true; const rp = o.restorePoint === 'skip' ? 'skip' : 'policy';
+  const will = []; const done = []; const na = []; const rejected = []; const actions = []; const items = []; const seen = new Map();
+  for (const it of Array.isArray(raw.items) ? raw.items : []) {
+    const id = String((it && it.id) || ''); const kind = (it && it.kind) || 'tweak';
+    if (!/^[a-z0-9]+(\.[a-z0-9-]+)+$/.test(id)) { rejected.push({ id, reason: 'Ungültige Kennung.' }); continue; }
+    const t = W.byId.get(id);
+    if (!t) { rejected.push({ id, reason: 'Unbekannt - steht nicht im Katalog.' }); continue; }
+    if (kind === 'action' || t.kind === 'action') {
+      if (t.kind !== 'action') { rejected.push({ id, reason: 'Keine Einmal-Aktion.' }); continue; }
+      if (seen.has(id)) continue;
+      seen.set(id, 'action');
+      if (!t.applicable) { na.push({ id, reason: t.naReason }); continue; }
+      actions.push({ kind: 'action', id, name: t.name, category: t.category, warning: t.warning || null }); items.push({ kind: 'action', id });
+      continue;
+    }
+    if (kind !== 'tweak') { rejected.push({ id, reason: "Die Art '" + kind + "' führt der Plan-Motor noch nicht aus." }); continue; }
+    const op = it.op === 'off' ? 'off' : 'on';
+    if (seen.has(id)) { if (seen.get(id) !== op) rejected.push({ id, reason: 'Steht im Plan gleichzeitig auf An und Aus.' }); continue; }
+    seen.set(id, op);
+    if (t.kind === 'remove' && op === 'off') { rejected.push({ id, reason: 'Entfernte Apps kommen nur über den Microsoft Store zurück.' }); continue; }
+    if (op === 'on' && t.risk === 'risky') {
+      if (!src.risky) { rejected.push({ id, reason: 'Riskant - nie Teil von „' + src.name + '“.' }); continue; }
+      if (!allowRisky) { rejected.push({ id, reason: 'Riskant - nur mit ausdrücklicher Bestätigung.' }); continue; }
+    }
+    const st = W.state.statuses[id];
+    if (!t.applicable || st === 'na') { na.push({ id, reason: t.naReason || 'Auf diesem PC nicht vorhanden.' }); continue; }
+    if ((op === 'on' && st === 'applied') || (op === 'off' && st === 'default')) { done.push({ id, op }); continue; }
+    will.push({ kind: 'tweak', id, op, name: t.name, risk: t.risk, needs: t.needs || 'none', category: t.category, removes: t.kind === 'remove' });
+    items.push({ kind: 'tweak', id, op });
+  }
+  const on = will.filter(w => w.op === 'on').length; const off = will.length - on;
+  const ord = { safe: 0, moderate: 1, risky: 2 };
+  let maxRisk = 'safe'; const needs = { explorer: false, reboot: false, logoff: false };
+  for (const w of will) { if (w.op === 'on' && ord[w.risk] > ord[maxRisk]) maxRisk = w.risk; if (needs[w.needs] !== undefined) needs[w.needs] = true; }
+  let label = String(raw.label || '').trim().slice(0, 120);
+  if (!label) label = on && off ? 'Tweaks: ' + on + ' aktiviert, ' + off + ' zurückgesetzt' : off ? 'Tweaks: ' + off + ' zurückgesetzt' : on ? 'Tweaks: ' + on + ' aktiviert' : src.name;
+  let purpose = rp === 'skip' ? 'toggles' : src.purpose;
+  if (!on && off) purpose = 'revert';
+  const mode = rpMode(); const b = W.restorePointBaseline;
+  const settled = b && ['created', 'adopted', 'skipped'].includes(b.status);
+  const forecast = { mode, willCreate: mode !== 'off' && (!settled ? !W.rpTried : (mode === 'presets' && ['preset', 'plan', 'detweak'].includes(purpose) && will.length >= 10 && !(W.restorePointLast && Date.now() - Date.parse(W.restorePointLast) < 86400000))), why: '' };
+  return {
+    plan: { v: 1, source, label, ref: String(raw.ref || '').slice(0, 120), items, options: { allowRisky, restorePoint: rp, confirmOptIn: o.confirmOptIn === true } },
+    journalLabel: src.format.replace('{0}', label), purpose, will, done, na, rejected, actions,
+    counts: { will: will.length, on, off, actions: actions.length, done: done.length, na: na.length, rejected: rejected.length },
+    maxRisk, needs, undoable: will.some(w => !w.removes), restorePoint: forecast
+  };
+}
+async function planApply(p, ctx, job) {
+  ctx.step('Prüfe den Plan für deinen PC ...', 0.01);
+  const pv = planPreview(p.plan);
+  const runId = stamp(new Date()) + '-' + crypto.randomBytes(2).toString('hex');
+  for (const x of pv.rejected) ctx.log('warn', 'Nicht im Plan: ' + x.id + ' - ' + x.reason);
+  const steps = pv.will.filter(w => w.op === 'on').concat(pv.will.filter(w => w.op === 'off'));
+  const results = []; const entries = []; const backupIds = [];
+  let rpMade = false;
+  if (steps.length) {
+    const before = W.restorePoints.length;
+    await maybeRestorePoint(ctx, { label: pv.journalLabel, _mockRestorePointMs: p._mockRestorePointMs, _mockDelayMs: p._mockDelayMs }, pv.purpose, steps.length);
+    rpMade = W.restorePoints.length > before;
+    for (let i = 0; i < steps.length; i++) {
+      const w = steps[i]; const t = W.byId.get(w.id); const mode = w.op === 'on' ? 'apply' : 'revert';
+      ctx.step((mode === 'apply' ? 'Wird angewendet: ' : 'Wird zurückgesetzt: ') + t.name, 0.05 + 0.7 * (i + 0.5) / steps.length);
+      await ctx.tick(0.6);
+      if (t.id.endsWith('.bulk-13')) { results.push({ id: t.id, op: w.op, ok: false, status: W.state.statuses[t.id], error: 'Zugriff verweigert (Test)' }); ctx.log('error', t.name + ': Zugriff verweigert'); continue; }
+      entries.push(...journalFor(t, mode).map(e => Object.assign(e, { planOp: w.op })));
+      const status = mode === 'apply' ? 'applied' : 'default';
+      W.state.statuses[t.id] = status;
+      addNeeds(t);
+      for (const a of t.actions || []) ctx.log('info', describe(a, mode));
+      ctx.log('ok', (mode === 'apply' ? 'Angewendet: ' : 'Zurückgesetzt: ') + t.name);
+      results.push({ id: t.id, op: w.op, ok: true, status, error: null });
+    }
+    if (entries.length) backupIds.push(saveBackup(steps.some(w => w.op === 'on') ? 'apply' : 'revert', pv.journalLabel, entries));
+    dropForeign(results.filter(r => r.ok).map(r => 'tweak:' + r.id));
+  }
+  let act = null;
+  if (pv.actions.length) act = await JOBS['run-action']({ ids: pv.actions.map(a => a.id), confirmOptIn: pv.plan.options.confirmOptIn }, ctx, job);
+  ctx.step('Prüfe das Ergebnis ...', 0.96); await ctx.tick(0.3);
+  const ok = results.filter(r => r.ok).length;
+  const actOk = act ? act.results.filter(r => r.ok !== false).length : 0;
+  const counts = { ok, failed: results.length - ok, on: results.filter(r => r.ok && r.op === 'on').length, off: results.filter(r => r.ok && r.op === 'off').length, actions: actOk, done: pv.counts.done, na: pv.counts.na, rejected: pv.counts.rejected };
+  const undoable = backupIds.length > 0 && pv.undoable;
+  if (backupIds.length || actOk) W.planRuns.unshift({ runId, at: iso(new Date()), source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, ref: pv.plan.ref, counts, backupIds: backupIds.slice(), undoable, undone: false });
+  const needs = { explorer: false, reboot: false, logoff: false };
+  for (const r of results) { const t = W.byId.get(r.id); if (r.ok && t && needs[t.needs] !== undefined) needs[t.needs] = true; }
+  return { runId, source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, plan: pv.plan, results, actions: act, counts,
+    verify: { checked: ok, ok, mismatches: [] }, skipped: { done: pv.done, na: pv.na, rejected: pv.rejected },
+    backupId: backupIds[0] || null, backupIds, undoable, needs, restorePoint: { created: rpMade, forecast: pv.restorePoint }, timing: null };
+}
+
 async function applyRevert(p, ctx, mode) {
   const ids = Array.isArray(p.ids) ? p.ids : [];
   if (!ids.length) throw new Error('Keine Tweaks ausgewählt.');
@@ -998,7 +1133,7 @@ async function handle(req, res) {
     return send(res, 200, {
       app: { name: 'VELOX', version: APP_VERSION },
       mode: { simulate: true, admin: opt.admin, windows: false, os: profile.os.caption + ' ' + profile.os.displayVersion + ' (' + profile.os.build + ')', ps: '7.6.0 (Mock)', userMismatch: false, hosted: !!W.hosted },
-      categories: W.categories, tweaks: W.tweaks, presets: W.presets, presetKit: W.presetKit, settings: W.settings, state: stateDto(),
+      categories: W.categories, tweaks: W.tweaks, presets: W.presets, presetKit: W.presetKit, register: REGISTER, settings: W.settings, state: stateDto(),
       // same as core/Server.ps1: busy is a boolean, activeJob tells which job to attach to
       busy: !!W.running,
       activeJob: W.running ? { id: W.running, type: W.jobs.get(W.running).type } : null
@@ -1050,9 +1185,11 @@ async function handle(req, res) {
     if (typeof body.startSound === 'boolean') s.startSound = body.startSound;
     if (typeof body.minimizeToTray === 'boolean') s.minimizeToTray = body.minimizeToTray;
     if (['long', 'short', 'off'].includes(body.introMode)) s.introMode = body.introMode;   // like core/Common.ps1
-    // ---- VELOX 3 (like core/Common.ps1): Einfach | Profi and the one-time hint
-    if (body.uiMode === 'einfach' || body.uiMode === 'profi') s.uiMode = body.uiMode;
-    if (typeof body.uiHintSeen === 'boolean') s.uiHintSeen = body.uiHintSeen;
+    // ---- VELOX 4 (like core/Common.ps1 ConvertTo-VxAdvanced): "Erweitert" per area - hub ids, or 'all' / 'none'; no global mode
+    { const hubIds = REGISTER.hubs.map(h => h.id);
+      if (body.advanced === 'all') s.advanced = hubIds.slice();
+      else if (body.advanced === 'none') s.advanced = [];
+      else if (Array.isArray(body.advanced)) s.advanced = Array.from(new Set(body.advanced.filter(x => typeof x === 'string' && hubIds.includes(x)))); }
     if (typeof body.introSeen === 'string' && (body.introSeen === '' || /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(body.introSeen))) s.introSeen = body.introSeen;
     // ---- Einrichtungs-Assistent (like core/Common.ps1 Merge-VxSetupSettings): at / version are stamped here, never taken from the request
     if (body.setup && typeof body.setup === 'object' && !Array.isArray(body.setup)) {
@@ -1141,6 +1278,8 @@ async function handle(req, res) {
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
   if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
+  if (m('GET', /^\/api\/plan\/runs$/)) return send(res, 200, { runs: W.planRuns });
+  if (m('GET', /^\/api\/plan\/sources$/)) return send(res, 200, { sources: Object.entries(PLAN_SOURCES).map(([id, x]) => ({ id, name: x.name, purpose: x.purpose, risky: x.risky })), kinds: ['tweak', 'action'], reserved: ['netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask'] });
   if (p.startsWith('/api/lab/') && labRoute(req, p, url, body, send, res)) return;
   // ---- PC-Doktor routes
   if (p.startsWith('/api/doctor/') && doctorRoute(req, p, url, body, send, res)) return;
