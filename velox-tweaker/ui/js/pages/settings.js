@@ -21,7 +21,7 @@ export function rpMode(settings) {
 
 // The start sequence (settings.introMode, docs/ARCHITECTURE.md sections 7 and 11; VELOX.exe reads it too)
 export const INTRO_MODES = [
-  { value: 'long', label: 'Lang', title: 'Die lange Startanimation bei jedem Start' },
+  { value: 'long', label: 'Lang', title: 'Die lange Startanimation beim ersten Start, danach die kurze' },
   { value: 'short', label: 'Kurz', title: 'Die kurze Startanimation' },
   { value: 'off', label: 'Aus', title: 'Keine Animation und kein Ton – nur das Logo' }
 ];
@@ -57,7 +57,7 @@ export default {
       ? 'Aus: beim Start nur das Logo, ohne Bewegung und ohne Ton. Abspielen zeigt die lange Fassung.'
       : m === 'short'
         ? 'Kurz: unter einer Sekunde. Abspielen zeigt die lange Fassung.'
-        : 'Lang: anderthalb Sekunden, bei jedem Start. Esc oder ein Klick überspringt sie.';
+        : 'Lang: anderthalb Sekunden beim ersten Start, danach die kurze Fassung. Esc oder ein Klick überspringt sie.';
     const introRow = optionRow({ icon: 'play', title: 'Startanimation', desc: introDesc(introMode(s())), control: null });
     introRow.classList.add('opt-row-stack');   // the choice + Abspielen sit under the text (the card is narrow)
     const intro = segmented({

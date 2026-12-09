@@ -26,6 +26,9 @@ export function introModeOf(settings) {
   return typeof m === 'string' && Object.prototype.hasOwnProperty.call(INTRO_MODES, m) ? m : 'long';
 }
 const HOSTED_KEY = 'velox.hosted';
+const INTRO_KEY = 'velox.introPlayed';   // this window profile has played the long intro once (localStorage of VELOX's own Edge profile)
+function introPlayedBefore() { try { return localStorage.getItem(INTRO_KEY) === '1'; } catch { return false; } }
+function rememberIntroPlayed() { try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* storage blocked: the long intro plays again */ } }
 const FALLBACK_MS = 700;      // no bootstrap by then: start a silent short intro anyway
 const FADE_MS = 220;
 
@@ -101,7 +104,10 @@ export const splash = {
       mount({ variant: 'still', handedOver: true, sound: false, labels });
       return;
     }
-    const chosen = introModeOf(settings);
+    // Tempo (VELOX 4): the long intro is for the very first start; after that "Lang" plays the short one, so nobody waits for the
+    // brand sequence at every launch. Einstellungen -> Abspielen still shows the long one whenever the user asks for it.
+    let chosen = introModeOf(settings);
+    if (chosen === 'long' && introPlayedBefore()) chosen = 'short';
     const variant = INTRO_MODES[chosen];
     info.mode = chosen;
     if (variant === 'still') {
@@ -111,6 +117,7 @@ export const splash = {
       return;
     }
     info.sound = startSound;
+    if (chosen === 'long') rememberIntroPlayed();
     mount({
       variant, labels,
       sound: true, muted: !startSound,                     // muted: the button says "Ton aus", M turns it on
@@ -126,7 +133,8 @@ export const splash = {
    */
   whenCalm() {
     if (!intro || info.hosted || info.mode === 'off') return Promise.resolve();
-    return Promise.race([intro.settled, new Promise((r) => setTimeout(r, 3000))]);
+    // never longer than the intro itself needs: the short one is calm after ~1.4 s, the long one after 3 s at the latest
+    return Promise.race([intro.settled, new Promise((r) => setTimeout(r, info.variant === 'short' || info.mode === 'short' ? 1400 : 3000))]);
   },
 
   /** First-run scan: show what is happening under the word. */

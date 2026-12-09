@@ -8,6 +8,10 @@ import {
 } from './ui.js';
 import { tweakScore, textScore } from './search.js';
 import { splash } from './splash.js';
+// ---- VELOX 4 step E (Tempo): hint dots + "Hier zuerst" (hints.js), the first-start tour (tour.js), idle / visibility helpers (perf.js)
+import { installHints, hintDot } from './hints.js';
+import { startTour, tourOpen, stopTour } from './tour.js';
+import { installPerf, idle } from './perf.js';
 // ---- Themes & Motion (VELOX 2.0): colour themes + the app-wide motion system
 import { applyThemeSettings } from './theme.js';
 import { applyMotion, installMotion, pageTransition, glide, enterPage, powerUp } from './motion.js';
@@ -225,6 +229,7 @@ const ctx = {
   }
 };
 installPlan(ctx);   // ctx.plan: the Plan-Motor (ui/js/plan.js)
+installHints(ctx);  // ctx.hints: findings as dots + "Hier zuerst" (ui/js/hints.js)
 window.__velox = ctx; // handy for debugging in the Edge dev tools; holds no secrets
 ctx.splash = splash;   // tests + dev tools: splash.info (variant, hosted, sound)
 
@@ -241,6 +246,7 @@ mqReduced.addEventListener('change', applyTheme);
 
 // ------------------------------------------------------------------ boot
 async function boot() {
+  installPerf();   // Tempo: pause endless animations while hidden / behind a dialog, long-task watch for the tests
   installEffects();
   installMotion();   // ---- Themes & Motion: stats hook for tests
   // the splash covers the app: keyboard focus must not wander into the controls behind it
@@ -279,6 +285,8 @@ async function boot() {
   window.addEventListener('hashchange', route);
   route();
   startHeartbeat((busy) => { ctx.backendBusy = busy || null; });
+  // Hinweise + Einweisung: after the first page is up, never in its way
+  idle(() => { ctx.hints.refresh().then(() => scheduleTour()); }, 800);
   // ---- Gaming Lab: "Spielmodus: <Spiel>" chip in the top bar while a game session runs
   mountLabChip(ctx);
 
@@ -293,8 +301,7 @@ async function boot() {
   if (busyId) {
     const type = (busy && busy.type) || 'apply';
     toast({ type: 'info', title: 'Eine Aufgabe läuft noch', text: 'Ich zeige dir den Fortschritt.' });
-    await follow(busyId, type, { overlay: type !== 'scan' });
-    if (type === 'scan') await reloadCatalog();
+    await follow(busyId, type, { overlay: type !== 'scan', onUpdate: type === 'scan' ? onScanUpdate : undefined });
   } else if (!fresh) {
     initialScan(firstRun);
   }
@@ -369,19 +376,52 @@ async function initialScan(firstRun, manual) {
   renderChips();
   if (firstRun) showSplash();
   if (manual) toast({ type: 'info', title: simpleNow() ? 'Dein PC wird neu geprüft …' : 'System wird neu gelesen …', text: simpleNow() ? 'Das dauert einen Moment. Es wird nichts verändert.' : 'Hardware und Status jedes Tweaks. Oben rechts siehst du, wann es fertig ist.' });
+  scanSeq = 0; scanStatusesApplied = false; ctx.scanProgress = null;
   const job = await runJob('scan', {}, {
     overlay: false, quiet: true,
-    onUpdate: (j) => updateSplash(j)
+    onUpdate: onScanUpdate
   });
   ctx.scanning = false;
+  ctx.scanProgress = null;
   ctx.emit('scanning', false);
   renderChips();
-  hideSplash().then(maybeOpenSetup);
+  hideSplash().then(() => { maybeOpenSetup(); scheduleTour(); });
+  // Tempo: the scan result already carries profile, statuses and the reasons for "nicht verfügbar" (applyResultLocally) -
+  // no second 430 KB bootstrap just to learn the same thing
   if (job && job.status === 'done') {
-    await reloadCatalog();
+    renderNav();
+    renderBanners();
     if (firstRun) toast({ type: 'ok', title: 'System erkannt', text: 'Alles bereit. Klick auf „PC optimieren“.' });
     else if (manual) toast({ type: 'ok', title: 'System neu gelesen', text: 'Hardware und Status aller Tweaks sind aktuell.' });
   }
+}
+
+// ---- Tempo: what the running scan already knows (job.partial, core/Scan.ps1), shown while it runs
+let scanSeq = 0;
+let scanStatusesApplied = false;
+/** "120 von 418 geprüft" / the step text of the backend while the hardware is read. */
+function scanLine(job) {
+  const p = job && job.partial;
+  if (p && p.total && p.stage !== 'hardware') return p.done + ' von ' + p.total + ' Tweaks geprüft';
+  return (job && job.step) || '';
+}
+function onScanUpdate(job) {
+  const p = job && job.partial;
+  updateSplash(p && p.total && p.stage !== 'hardware' ? Object.assign({}, job, { step: scanLine(job) }) : job);
+  if (!p || p.seq === scanSeq) return;
+  scanSeq = p.seq;
+  ctx.scanProgress = { done: p.done, total: p.total, stage: p.stage, line: scanLine(job) };
+  paintScanChip();
+  // hardware and the details appear on Start as they are read; the statuses once, after the quick part (the rest comes with the result)
+  if (p.profile && p.stage !== 'done') { ctx.state.profile = p.profile; ctx.emit('state'); }
+  if (p.stage === 'statuses' && !scanStatusesApplied && p.statuses) { scanStatusesApplied = true; Object.assign(ctx.state.statuses, p.statuses); ctx.emit('statuses'); }
+}
+function paintScanChip() {
+  const c = document.querySelector('#mode-chips .chip-scan');
+  const sp = ctx.scanProgress;
+  if (!c || !sp) return;
+  const long = c.querySelector('.chip-long');
+  if (long) long.textContent = sp.stage === 'hardware' ? 'Scan läuft …' : 'Scan: ' + sp.done + ' von ' + sp.total;
 }
 
 /** Re-reads bootstrap (applicability may change after a scan) without touching UI state. */
@@ -414,6 +454,8 @@ function buildShell() {
     setTimeout(placePill, 220);
   });
   $('#palette-trigger').addEventListener('click', openPalette);
+  $('#help-trigger').addEventListener('click', () => restartTour());
+  ctx.on('hints', paintHintDots);
   $('#hub-advanced').addEventListener('click', () => { const hub = hubOf(currentPageId()); setAdvanced(hub.id, !isAdvanced(hub.id)); });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openPalette(); }
@@ -447,7 +489,8 @@ function hubItem(hub, current) {
   return h('a', { class: 'nav-item', href: '#/' + first.id, 'aria-current': on ? 'page' : null, 'data-hub': hub.id, 'data-page': first.id, 'data-tip': hub.label },
     h('span', { class: 'nav-icon' }, icon(hub.icon || (PAGE_BY_ID.get(first.id) || {}).icon, 19)),
     h('span', { class: 'nav-label', text: hub.label }),
-    badgeVal ? h('span', { class: 'nav-badge', text: badgeVal.text, title: badgeVal.title }) : null);
+    badgeVal ? h('span', { class: 'nav-badge', text: badgeVal.text, title: badgeVal.title }) : null,
+    hintDot(ctx.hints.area(hub.id), hub.label));
 }
 function renderNav() {
   const nav = $('#nav');
@@ -495,7 +538,8 @@ function renderHubBar(current) {
       const b = tabBadge(p.id);
       tabs.appendChild(h('a', { class: ['hub-tab', p.advanced && 'is-advanced'], href: '#/' + p.id, 'data-page': p.id, 'aria-current': p.id === current ? 'page' : null },
         h('span', { class: 'hub-tab-label', text: p.label }),
-        b ? h('span', { class: 'nav-badge', text: b.text, title: b.title }) : null));
+        b ? h('span', { class: 'nav-badge', text: b.text, title: b.title }) : null,
+        hintDot(ctx.hints.page(p.id), p.label)));
     }
   }
   const sw = $('#hub-advanced');
@@ -516,6 +560,40 @@ function placePill() {
   // ---- Themes & Motion: transform-only glide (Maximal: the pill stretches towards the new item)
   glide(pill, { x: cur.offsetLeft, y: cur.offsetTop, w: cur.offsetWidth, h: cur.offsetHeight });
   pill.style.opacity = '1';
+}
+
+/** The dots follow the findings without rebuilding the sidebar (a running tour keeps its highlight). */
+function syncDots(elements, entryOf, labelOf) {
+  for (const a of elements) {
+    const prev = a.querySelector('.hint-dot');
+    const dot = hintDot(entryOf(a), labelOf(a));
+    if (prev && dot && prev.dataset.level === dot.dataset.level && prev.dataset.count === dot.dataset.count) continue;
+    if (prev) prev.remove();
+    if (dot) a.appendChild(dot);
+  }
+}
+function paintHintDots() {
+  syncDots($$('#nav .nav-item[data-hub]'), (a) => ctx.hints.area(a.dataset.hub), (a) => (REG.hubById.get(a.dataset.hub) || {}).label);
+  syncDots($$('#hubtabs .hub-tab[data-page]'), (a) => ctx.hints.page(a.dataset.page), (a) => (REG.page.get(a.dataset.page) || {}).label);
+}
+
+// ---- the first-start tour: offered once (never forced, never in the way), the "?" starts it again
+let tourTries = 0;
+let tourTimer = 0;
+/** Starts the tour when it is offered and nothing else is in the way (splash, setup, a running job); retries for a while. */
+function scheduleTour() {
+  clearTimeout(tourTimer);
+  const t = ctx.hints.tour;
+  if (ended || tourOpen() || !t || !t.offered) return;
+  const blocked = $('#app').hasAttribute('data-splash') || setupOpen() || ctx.scanning || ctx.busy || overlayOpen() || document.hidden;
+  if (blocked) { if (++tourTries < 80) tourTimer = setTimeout(scheduleTour, 600); return; }
+  tourTries = 0;
+  startTour(ctx).then((how) => { if (how === 'done' || how === 'skipped') ctx.hints.refreshSoon(100); });
+}
+async function restartTour() {
+  if (tourOpen()) { stopTour(); return; }
+  try { await api.tourSet('reset'); } catch { /* the tour data comes from the backend anyway */ }
+  startTour(ctx, { from: 0 });
 }
 
 function renderChips() {
@@ -643,6 +721,8 @@ function route(force) {
     markNavActive(id);
     renderHubBar(id);
     placePill();
+    // the user is looking at this page now: its hints are seen (the dots of the page and its area go quiet)
+    if (ctx.hints.data) ctx.hints.seen(id);
   };
   // ---- Themes & Motion: direction-aware transition (down the sidebar = the new page comes from below)
   if (active) { const from = REG.order.indexOf(active.id); const to = REG.order.indexOf(id); pageTransition(swap, from < 0 || to < 0 ? 0 : Math.sign(to - from)); } else swap();
@@ -998,7 +1078,17 @@ function applyResultLocally(type, r) {
     for (const x of r.results) if (x && x.id && x.status) ctx.state.statuses[x.id] = x.status;
     ctx.emit('statuses');
   }
-  if (type === 'scan' && r.statuses) { ctx.state.statuses = r.statuses; if (r.profile) ctx.state.profile = r.profile; ctx.emit('statuses'); ctx.emit('state'); }
+  if (type === 'scan' && r.statuses) {
+    ctx.state.statuses = r.statuses; if (r.profile) ctx.state.profile = r.profile;
+    // "nicht verfügbar" follows the scan: a tweak is applicable unless the scan found it na (reason text from the scan result)
+    const na = r.naReasons || {};
+    for (const t of ctx.tweaks) {
+      const gone = r.statuses[t.id] === 'na';
+      if (gone) { t.applicable = false; t.naReason = na[t.id] || t.naReason || 'Auf diesem PC nicht vorhanden.'; }
+      else if (t.applicable === false) { t.applicable = true; t.naReason = null; }
+    }
+    ctx.emit('catalog'); ctx.emit('statuses'); ctx.emit('state');
+  }
   if (r.needs && typeof r.needs === 'object') { Object.assign(ctx.state.needs, r.needs); renderBanners(); renderChips(); }
 }
 

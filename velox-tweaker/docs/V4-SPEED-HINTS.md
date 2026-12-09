@@ -61,6 +61,7 @@ Result (unchanged `profile` and `statuses`, proved byte-identical against the 3.
 
 ```jsonc
 { "profile": {...}, "statuses": { "<tweak id>": "applied|default|custom|partial|na|unknown" },
+  "naReasons": { "<tweak id>": "Nur für Laptops." },     // why a tweak is "na" on this PC (the UI patches its catalog with it)
   "perf": { "mode": "parallel|sequential", "workers": 3, "cache": "hit|miss|off",
             "totalMs": 5034, "firstResultMs": 510, "timeouts": 0, "note": "",
             "stagesMs": { "hardware": 601, "statusesFast": 2190, "details": 2481, "statusesSlow": 4964 },   // cumulative ms since start
@@ -161,38 +162,22 @@ State is stored in `hints-<real|sim>.json` (not in settings, so settings.json is
   (no workers, lost result, cancel leaves no runspace), cache invalidation, latency model only without Windows, hints per source, dismiss/seen persistence,
   tour data against the register, HTTP handlers.
 
-## 6. Phase-2 plan (UI; read from `ui/**`, nothing edited)
+## 6. Phase 2 (UI) - what was built
 
-Performance problems seen by reading the UI:
+| plan item | what the UI does now |
+|---|---|
+| no full bootstrap after a scan | `app.js` `applyResultLocally` takes `profile`, `statuses` and `naReasons` from the scan result and patches `tweak.applicable / naReason`; `reloadCatalog()` is no longer called after a scan (UI test: the mock counts bootstraps) |
+| progress from `job.partial` | `onScanUpdate` (app.js): the splash / chip say „Scan: 120 von 418“ once the hardware is read, the profile appears on Start as the hardware stage grows, the quick statuses are applied once (`stage = statuses`), the rest comes with the result |
+| tweak list | `renderList().update()` repaints at most once per frame and only rows whose signature (status, applicable, pending, effective, reason) changed; the page's rail counts and head follow once per frame; rows use `content-visibility: auto` (tempo.css); the category rail already shows one category at a time and builds it in chunks |
+| long tasks | `ui/js/perf.js` records `window.__veloxPerf` (longtask observer); the UI test visits 12 pages and the whole 470-row list and fails above 350 ms for one task (measured: <= 81 ms on the dev box, mock). Non-urgent work runs in `idle()` (the hints fetch) |
+| intro | the first start of a window profile plays the long intro, later starts play the short one even when the setting says „Lang“ (`localStorage velox.introPlayed`); the app waits at most 1.4 s for the short one; Einstellungen › Abspielen still plays the long one; the label of the setting says so |
+| animations | `html.is-hidden` (window hidden) and `html.has-layer` (dialog / job overlay open) pause every endless animation of the page behind (tempo.css); the long covers' blurred backdrop is baked once on a 28 px canvas (`preBlur`, `gamekit.js`), the CSS blur is off then |
+| polling | `pollJob` polls every 2 s while the window is hidden and at once when it comes back |
+| hint dots | `hints.js` (`ctx.hints`): dots on the sidebar areas (`hints.areas[hub]`) and tabs (`hints.pages[page]`), coloured by level, number when more than one is unseen; opening a page marks its hints seen; refreshed after the first page, after every finished job and when the window returns |
+| „Hier zuerst“ | card on Start (home.js hunk) from `hints.first`: one button to the owner page, „Weg damit“, „Alle Hinweise (n)“ |
+| tour | `tour.js`: a card beside the sidebar (never modal), highlights the area of the step, Esc / „Überspringen“ end it, „?“ in the top bar restarts it; offered once after the splash, the setup and a running scan |
 
-1. **A full `/api/bootstrap` after every scan** (`app.js` `initialScan` and the `follow(..)` branch call `reloadCatalog()`): 427 KB, 474 tweak DTOs, and on
-   Windows PowerShell 5.1 `ConvertTo-Json` of that is the slowest single response (seconds). The scan result already carries `profile` + `statuses`
-   (`app.js` applies them at line ~1000). Plan: after `scan` only call `refreshState()` (small `/api/state`); keep `reloadCatalog()` for catalog changes. Also
-   serve the tweak list once and cache it per `catalog generation` (backend follow-up: cache the serialized `tweaks` string, ask me).
-2. **Use `job.partial`**: render the hardware cards / PC-Score head from `partial.profile` as soon as `seq` grows, instead of the splash waiting for `done`;
-   fill statuses progressively (`partial.statuses`) and show a thin „x von y geprüft“ line from `done/total` – no new spinner.
-3. **Tweak list (470 rows)**: `tweakrow.js` already builds in chunks (30 first, 80 per frame) – good; keep, but (a) turn the list into a virtual/lazy
-   list for the collapsed categories (build rows when a category opens), (b) the enter animation touches `el.style.setProperty('--i')` per row – cap at the
-   18 rows that are visible (already), (c) `update()` loops all rows on every `statuses` event: debounce to one frame and only update rows whose status changed.
-4. **Long tasks on page build**: pages mount synchronously (doctor 688 lines, lab 894, tuner 721): build above-the-fold first, `requestIdleCallback` the rest
-   (charts, history lists). Measure with a `PerformanceObserver('longtask')` in the UI test (`tests/ui`) and fail the test above 120 ms per page.
-5. **Splash / intro timing** (`splash.js`): the long intro plays on every launch (`introMode: 'long'`) and `whenCalm()` delays the first render; with the
-   cached scan the first page can be ready in < 1 s, so default the intro to `short` after the first run (keep the setting) and never hold the UI for it.
-6. **Animations**: 22 `infinite` CSS animations; the ones that run while a page is idle (`shimmer` gradients with `background-size: 250 %` on large cards,
-   `radar-sweep` conic-gradient, `.switch[aria-busy]` pulse) repaint every frame – restrict to `transform/opacity`, pause under `.is-busy` overlays and when
-   `document.hidden`; `games.css` blurs full-size covers with `filter: blur(18px)` per card (expensive on 125-150 % scaling) – pre-blur once into a small canvas/thumb.
-   Respect `data-motion="reduced|off"` everywhere (already used by the newer CSS).
-7. **Polling** (`pollJob`): keep one poll per job at ~250 ms and stop polling while `document.hidden`; the heartbeat BroadcastChannel in `api.js` is fine.
-
-Hints and tour UI (inside the architect's page map, nothing new to navigate):
-
-* Sidebar (`renderNav`): per hub draw a dot from `hints.areas[hub.id].dot` (colour by `level`: critical = `--err`, important = `--accent`, info = muted) and a
-  number badge when `badge > 1`; on tabs (`renderHubBar`) from `hints.pages[page.id]`. Fetch `GET /api/hints` after bootstrap, after every job that ends, and on `visibilitychange`.
-  Opening an area/tab calls `POST /api/hints/seen { area }`. Respect `prefers-reduced-motion` (no pulsing dot).
-* **„Hier zuerst“ card** on Start (`overview`): `hints.first` with title, text, one button (`cta` -> `navigate(page)`), a small „Weg damit“ (`dismiss`) and a link „Alle Hinweise (n)“
-  opening a list of `hints.hints`. No card when `first` is null.
-* **Tour**: a skippable overlay (Esc = skip) after the setup overlay, only when `tour.state.offered`; one step at a time, highlights the sidebar item of `step.area`,
-  „Weiter / Überspringen“, remember `step` with `POST /api/tour`; the „?“ in the header (settings page also) calls `reset` and opens it. Words: „Erweitert“, „Rückgängig“.
+The register lists `ui/js/hints.js`, `tour.js` and `perf.js` as services; the UI calls only `api.hints*` / `api.tour*` (ui/js/api.js), the routes belong to `app.hints`.
 
 ## 7. What only real Windows can confirm
 

@@ -484,7 +484,10 @@ function Invoke-VxScanJob($Params) {
     $perf.totalMs = [int]$sw.ElapsedMilliseconds
     $perf.probes = $perf.probes.ToArray()
     $st = Get-VxStateDto
-    return [ordered]@{ profile = $ctx.State.profile; statuses = $st.statuses; perf = $perf }
+    # naReasons: why a tweak is "na" on this PC - the UI patches the catalog with it instead of re-reading the whole bootstrap
+    $na = [ordered]@{}
+    foreach ($k in @($ctx.State.naReasons.Keys | Sort-Object)) { $na[[string]$k] = [string]$ctx.State.naReasons[$k] }
+    return [ordered]@{ profile = $ctx.State.profile; statuses = $st.statuses; naReasons = $na; perf = $perf }
 }
 
 # ------------------------------------------------------------------ startup info (mode object)

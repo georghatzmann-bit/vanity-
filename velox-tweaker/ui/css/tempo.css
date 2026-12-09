@@ -1,0 +1,9 @@
+/* Tempo (VELOX 4 step E): less work for the browser. Nothing here changes how the app looks or behaves for the user.
+   - endless animations rest while the window is hidden or a dialog covers the page: that is done in ui/js/perf.js (Web Animations API,
+     only animations with iterations = Infinity), html.is-hidden / html.has-layer mark the state;
+   - the page is only painted when it is near the viewport (content-visibility) for the long lists. */
+/* the tweak list: rows below the fold are not laid out or painted until they scroll near */
+.trow { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+.trow.enter, .trow:focus-within, .trow.is-open { content-visibility: visible; }
+/* the baked blur of a tall game cover (ui/js/perf.js preBlur): the picture itself is already blurred, so no CSS filter */
+.gc-cover-blur.is-baked { filter: none; }

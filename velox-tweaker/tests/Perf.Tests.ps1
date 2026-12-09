@@ -118,7 +118,8 @@ Test-Case 'perf' 'Scan: Ergebnis enthält perf (Modus, Zwischenspeicher, Zeiten 
     $null = New-PerfContext 'desktop'
     $j = Invoke-PerfScan
     $r = $j.result
-    Assert-Equal @('perf', 'profile', 'statuses', 'durationMs') @($r.Keys | Sort-Object { if ($_ -eq 'durationMs') { 'z' } else { $_ } }) 'Schlüssel des Ergebnisses'
+    Assert-Equal @('naReasons', 'perf', 'profile', 'statuses', 'durationMs') @($r.Keys | Sort-Object { if ($_ -eq 'durationMs') { 'z' } else { $_ } }) 'Schlüssel des Ergebnisses'
+    foreach ($k in @($r.statuses.Keys)) { if ($r.statuses[$k] -eq 'na') { Assert-True ($r.naReasons.Contains($k)) "na-Grund für $k" } }
     Assert-Equal 'parallel' $r.perf.mode 'Modus'
     Assert-True ($r.perf.workers -ge 1) 'Arbeiter'
     Assert-True ($null -ne $r.perf.firstResultMs -and $r.perf.firstResultMs -le $r.perf.totalMs) 'erstes Ergebnis vor dem Ende'

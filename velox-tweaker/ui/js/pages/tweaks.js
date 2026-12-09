@@ -191,7 +191,14 @@ export default {
     refresh();
     if (opts && opts.focusSearch) requestAnimationFrame(() => search.focus());
 
-    const onChange = () => { if (renderer) renderer.update(); railCounts(); fillHead(); };
+    // Tempo: status / pending events arrive in bursts (a scan, an apply): rows, rail counts and head are brought up to date once per frame
+    let changeQueued = false;
+    const onChange = () => {
+      if (renderer) renderer.update();
+      if (changeQueued) return;
+      changeQueued = true;
+      requestAnimationFrame(() => { changeQueued = false; railCounts(); fillHead(); });
+    };
     ctx.on('statuses', onChange);
     ctx.on('pending', onChange);
     // the catalog is re-read after every scan: same filters, same open rows, no entrance animation

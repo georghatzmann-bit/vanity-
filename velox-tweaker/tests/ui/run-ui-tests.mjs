@@ -23,6 +23,7 @@ import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigati
 import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
+import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -104,7 +105,8 @@ function startServer(extraArgs = [], { keepMode } = {}) {
   // "Erweitert" open in every area: the server is switched once it is up; the tests about the simple views switch
   // back themselves (opts.einfach) or pass keepMode.
   return new Promise((resolve0, reject0) => {
-    const resolve = (s) => { if (keepMode) { resolve0(s); return; } api(s, 'POST', '/api/settings', { advanced: 'all' }).then(() => resolve0(s), () => resolve0(s)); };
+    // VELOX 4 step E: a fresh install offers the first-start tour; only the tests about it (opts.tour) want that - every new server starts with it skipped
+    const resolve = (s) => { const quiet = api(s, 'POST', '/api/tour', { action: 'skip' }).catch(() => null); if (keepMode) { quiet.then(() => resolve0(s)); return; } quiet.then(() => api(s, 'POST', '/api/settings', { advanced: 'all' })).then(() => resolve0(s), () => resolve0(s)); };
     const reject = reject0;
     const timer = setTimeout(() => { child.kill(); reject(new Error('server did not print VELOX_READY within 90 s\n' + stderr)); }, 90000);
     let buf = '';
@@ -2709,6 +2711,8 @@ registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, star
 registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)
+registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {
@@ -2742,6 +2746,9 @@ async function main() {
       if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
       // ---- VELOX 4: "Erweitert" open in every area unless the test is about the simple views (opts.einfach)
       await api(server, 'POST', '/api/settings', { advanced: tc.opts.einfach ? 'none' : 'all' });
+      // ---- VELOX 4 step E: the first-start tour is offered once; only the tests about it want to see it (opts.tour), the others find it skipped
+      if (MODE === 'mock') await api(server, 'POST', '/__mock/hints', { reset: true, findings: [] });
+      await api(server, 'POST', '/api/tour', { action: tc.opts.tour ? 'reset' : 'skip' });
       await tc.fn(t);
       if (!t.expectNetworkErrors && problems.length) throw new AssertError('console/network problems:\n      ' + problems.slice(0, 8).join('\n      '));
       pass++;

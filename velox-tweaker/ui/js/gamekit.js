@@ -4,6 +4,7 @@
 // Nothing here has its own logic for changing the PC: boosting is core/Extras.ps1 (game-boost), tuning is core/Tuner.ps1.
 import { h, avatar } from './ui.js';
 import { request } from './api.js';
+import { preBlur } from './perf.js';
 
 // launcher id -> label + a small colour dot (text badges only, no launcher logos)
 export const SOURCES = {
@@ -74,7 +75,7 @@ export function banner(g, coverUrl, iconUrl) {
     el.classList.toggle('is-tall', tall);
     const parts = [];
     const fail = () => { for (const p of parts) p.remove(); el.classList.remove('is-tall'); iconStage(); };
-    if (tall) parts.push(img(coverUrl, 'gc-cover-blur', null, null));
+    if (tall) parts.push(img(coverUrl, 'gc-cover-blur', preBlur, null));   // Tempo: blurred once on a small canvas, no CSS blur per paint
     parts.push(img(coverUrl, tall ? 'gc-poster' : 'gc-cover', done, fail));
     el.append(...parts);
   } else iconStage();

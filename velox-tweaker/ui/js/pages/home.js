@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { h, clear, button, emptyState, plural, toast, fmtRelative, fmtDate, spinner } from '../ui.js';
 import { request } from '../api.js';
 import { mountOptimizeCard } from '../optimize.js';
+import { mountFirstCard } from '../hints.js';
 import {
   loadGames, loadTuned, gameState, STATE_LABEL, sortGames, boostGame, boostDid, BOOST_NOTE, UNBOOST_NOTE, isBoosted,
   banner, coverUrlOf, iconUrlOf, sourceInfo, tuneGame
@@ -186,8 +187,10 @@ export function mountHome(el, ctx) {
   const status = mountStatus(ctx);
   const opt = mountOptimizeCard(ctx, { onChange: () => status.refresh() });
   const games = mountGameBoost(ctx, { limit: 6 });
-  const parts = [status.el, opt.el, mountDoors(ctx), games.el];
+  // Tempo (step E): the card "Hier zuerst" - only there while a real finding says so (ui/js/hints.js)
+  const first = mountFirstCard(ctx);
+  const parts = [first.el, status.el, opt.el, mountDoors(ctx), games.el];
   for (const p of parts) el.appendChild(p);
   const offs = [ctx.on('state', () => opt.refresh()), ctx.on('catalog', () => opt.refresh()), ctx.on('statuses', () => opt.refresh())];
-  return { opt, status, games, destroy() { offs.forEach(o => o()); status.destroy(); games.destroy(); } };
+  return { opt, status, games, first, destroy() { offs.forEach(o => o()); first.destroy(); status.destroy(); games.destroy(); } };
 }

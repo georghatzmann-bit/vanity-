@@ -36,6 +36,8 @@ import { createWave2 } from './mock-wave2.mjs';
 import { createMaint } from './mock-maint.mjs';
 // ---- VELOX 3: Netzwerk-Optimierer (tests/ui/mock-net.mjs)
 import { createNet } from './mock-net.mjs';
+// ---- VELOX 4 step E: Hinweise + Einweisung (tests/ui/mock-hints.mjs)
+import { createHints } from './mock-hints.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -478,12 +480,27 @@ function reasonFor(t, goal) {
 }
 
 const JOBS = {
-  async scan(p, ctx) {
+  async scan(p, ctx, job) {
     const steps = ['Prozessor wird erkannt', 'Grafikkarte wird erkannt', 'Arbeitsspeicher wird gelesen', 'Laufwerke werden geprüft', 'Bildschirm wird erkannt', 'Windows-Version wird gelesen', 'Tweak-Status wird ermittelt'];
-    for (let i = 0; i < steps.length; i++) { ctx.step(steps[i] + ' …', (i + 1) / (steps.length + 1)); ctx.log('info', steps[i]); await ctx.tick(); }
+    // like core/Scan.ps1: job.partial grows in stages (hardware -> statuses -> details -> done)
+    const total = W.tweaks.filter(t => (t.kind || 'toggle') !== 'action').length;
+    let seq = 0;
+    const publish = (stage, done) => {
+      job.partial = { seq: ++seq, stage, atMs: Date.now() - job._start, hardwareCached: false, profile: JSON.parse(JSON.stringify(profile)),
+        statuses: stage === 'hardware' ? {} : JSON.parse(JSON.stringify(W.state.statuses)), done, total, pending: total - done };
+    };
+    for (let i = 0; i < steps.length; i++) {
+      ctx.step(steps[i] + ' …', (i + 1) / (steps.length + 1)); ctx.log('info', steps[i]);
+      if (i < 5) publish('hardware', 0);
+      else if (i === 5) { publish('statuses', Math.round(total * 0.85)); await sleep(450); }   // a poll (250 ms) sees the "x von y" stage
+      await ctx.tick();
+    }
     W.state.profile = profile; W.state.lastScan = iso(new Date());
+    publish('done', total);
     ctx.log('ok', W.tweaks.length + ' Tweaks geprüft.');
-    return { profile, statuses: W.state.statuses };
+    const naReasons = {};
+    for (const [id, st] of Object.entries(W.state.statuses)) if (st === 'na') { const t = W.tweaks.find(x => x.id === id); naReasons[id] = (t && t.naReason) || 'Auf diesem PC nicht vorhanden.'; }
+    return { profile, statuses: W.state.statuses, naReasons };
   },
   async apply(p, ctx) { return applyRevert(p, ctx, 'apply'); },
   async revert(p, ctx) { return applyRevert(p, ctx, 'revert'); },
@@ -866,6 +883,7 @@ Object.assign(JOBS, doctorJobs);
 Object.assign(JOBS, tunerJobs);
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
 const maint = createMaint({ W: () => W });
+const hintsMock = createHints({ appRoot, hubs: REGISTER.hubs, now: () => iso(new Date()) });
 const net = createNet({ W: () => W, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), saveBackup: (kind, label, entries) => saveBackup(kind, label, entries) });
 Object.assign(JOBS, net.jobs);
 const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode) });
@@ -1084,7 +1102,7 @@ function readBody(req) {
 function publicJob(job, since) {
   return { id: job.id, type: job.type, status: job.status, progress: job.progress, step: job.step, log: job.log.filter(l => l.i >= since), result: job.result, error: job.error,
     skippable: !!job.skippable, durationMs: job.durationMs === null ? Date.now() - job._start : job.durationMs,
-    live: job.live ? JSON.parse(JSON.stringify(job.live)) : null };
+    live: job.live ? JSON.parse(JSON.stringify(job.live)) : null, partial: job.partial || null };
 }
 function cancelShutdown() { if (W.shutdownTimer) { clearTimeout(W.shutdownTimer); W.shutdownTimer = null; log('shutdown cancelled'); } }
 
@@ -1289,6 +1307,8 @@ async function handle(req, res) {
   if ((p.startsWith('/api/setup/') || p === '/api/score' || p === '/api/timeline' || p.startsWith('/api/profile/')) && wave2.route(req, p, url, body, send, res)) return;
   if (p.startsWith('/api/net/') && net.route(req, p, url, body, send, res)) return;
   if (p.startsWith('/api/maintenance') && maint.route(req, p, url, body, send, res)) return;
+  if ((p.startsWith('/api/hints') || p === '/api/tour') && hintsMock.route(req, p, url, body, send, res)) return;
+  if (m('POST', /^\/__mock\/hints$/)) return send(res, 200, hintsMock.control(body));
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
   if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture) });
   if (m('POST', /^\/__mock\/ai$/)) {

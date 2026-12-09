@@ -113,7 +113,14 @@ export const api = {
   heartbeat: () => request('POST', '/api/heartbeat?s=' + SESSION, undefined, { timeout: 4000 }),
   startJob: (type, params) => request('POST', '/api/jobs', { type, params: params || {} }),
   job: (id, since) => request('GET', '/api/jobs/' + encodeURIComponent(id) + '?since=' + (since || 0)),
-  cancelJob: (id) => request('POST', '/api/jobs/' + encodeURIComponent(id) + '/cancel')
+  cancelJob: (id) => request('POST', '/api/jobs/' + encodeURIComponent(id) + '/cancel'),
+  // ---- Hinweise + Einweisung (VELOX 4 Tempo, core/Hints.ps1); only ui/js/hints.js calls these
+  hints: () => request('GET', '/api/hints', undefined, { quietNetwork: true, timeout: 6000 }),
+  hintsSeen: (target) => request('POST', '/api/hints/seen', typeof target === 'string' ? { area: target } : target, { quietNetwork: true }),
+  hintsDismiss: (id) => request('POST', '/api/hints/dismiss', { id }, { quietNetwork: true }),
+  hintsReset: () => request('POST', '/api/hints/reset', {}, { quietNetwork: true }),
+  tour: () => request('GET', '/api/tour', undefined, { quietNetwork: true, timeout: 6000 }),
+  tourSet: (action, step) => request('POST', '/api/tour', { action, step: step || 0 }, { quietNetwork: true })
 };
 
 /**
@@ -124,14 +131,20 @@ export function pollJob(jobId, onUpdate, interval = 250) {
   let since = 0;
   const lines = new Map();
   let stopped = false;
+  let timer = 0;
+  let tickFn = null;
+  const schedule = (ms) => { clearTimeout(timer); timer = setTimeout(() => tickFn && tickFn(), document.hidden ? Math.max(ms, 2000) : ms); };
+  const onVis = () => { if (!document.hidden && !stopped) { clearTimeout(timer); timer = setTimeout(() => tickFn && tickFn(), 0); } };
+  document.addEventListener('visibilitychange', onVis);
   const promise = new Promise((resolve, reject) => {
     const tick = async () => {
-      if (stopped) return;
+      if (stopped) { document.removeEventListener('visibilitychange', onVis); return; }
       let job;
       try {
         job = await api.job(jobId, since);
       } catch (e) {
-        if (e.status === 0 && !lostFired) { setTimeout(tick, interval * 2); return; }
+        if (e.status === 0 && !lostFired) { schedule(interval * 2); return; }
+        document.removeEventListener('visibilitychange', onVis);
         reject(e);
         return;
       }
@@ -142,12 +155,15 @@ export function pollJob(jobId, onUpdate, interval = 250) {
       }
       const full = Object.assign({}, job, { log: Array.from(lines.values()).sort((a, b) => a.i - b.i) });
       try { onUpdate && onUpdate(full); } catch (e) { console.warn(e); }
-      if (job.status === 'running') setTimeout(tick, interval);
-      else resolve(full);
+      // Tempo: a hidden window (minimised, other virtual desktop) does not need 4 polls a second - one every 2 s keeps the job
+      // moving, and the poll is immediate again when the window comes back (visibilitychange below)
+      if (job.status === 'running') schedule(interval);
+      else { document.removeEventListener('visibilitychange', onVis); resolve(full); }
     };
+    tickFn = tick;
     tick();
   });
-  promise.stop = () => { stopped = true; };
+  promise.stop = () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
   return promise;
 }
 

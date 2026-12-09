@@ -231,6 +231,8 @@ export function renderList(ctx, container, list, opts = {}) {
     if (g && g !== lastGroup) { items.push({ group: g }); lastGroup = g; }
     items.push({ t });
   }
+  // Tempo: a row's visible state in one string - update() repaints only rows whose string changed
+  const sig = (t) => ctx.status(t.id) + '|' + (ctx.applicable(t) ? 1 : 0) + '|' + (ctx.pending.has(t.id) ? (ctx.pending.get(t.id) ? 'p1' : 'p0') : '') + '|' + (ctx.effective(t.id) ? 1 : 0) + '|' + (t.naReason || '');
   let i = 0;
   let animIndex = 0;
   const step = (n) => {
@@ -241,7 +243,7 @@ export function renderList(ctx, container, list, opts = {}) {
       const it = items[i];
       let el;
       if (it.group) el = h('div', { class: 'trow-group', text: it.group });
-      else { el = tweakRow(ctx, it.t, opts); rows.set(it.t.id, el); }
+      else { el = tweakRow(ctx, it.t, opts); el._sig = sig(it.t); rows.set(it.t.id, el); }
       if (animIndex < 18 && opts.animate !== false) { el.classList.add('enter'); el.style.setProperty('--i', String(animIndex)); }
       animIndex++;
       frag.appendChild(el);
@@ -251,5 +253,22 @@ export function renderList(ctx, container, list, opts = {}) {
     else if (opts.onDone) opts.onDone();
   };
   step(opts.firstChunk || 30);
-  return { rows, cancel: () => { cancelled = true; }, update: () => { for (const [, r] of rows) updateRow(ctx, r); } };
+  // Tempo: update() is asked for after every status / pending event - many per second while a scan or an apply runs. It paints at most once
+  // per frame, and only the rows whose visible state really changed (a signature of status, applicability, pending and effective value).
+  let queued = false;
+  const paintChanged = () => {
+    queued = false;
+    for (const [, r] of rows) {
+      const k = sig(r._t);
+      if (r._sig === k) continue;
+      r._sig = k;
+      updateRow(ctx, r);
+    }
+  };
+  return {
+    rows, cancel: () => { cancelled = true; queued = false; },
+    update: () => { if (queued || cancelled) return; queued = true; requestAnimationFrame(paintChanged); },
+    /** Paints now (tests, and callers that read the rows right after). */
+    updateNow: () => { queued = false; paintChanged(); }
+  };
 }

@@ -62,6 +62,9 @@
       "ui/js/plan.js": "Plan-Motor: der einzige Weg, Tweaks anzuwenden, zurückzusetzen oder rückgängig zu machen",
       "ui/js/gamekit.js": "Spiele: Erkennung, Boost, Zustand – von Spiele, Start und Messen benutzt",
       "ui/js/ai.js": "KI-Anbieter: Status, Auswahl, Claude-Code-Einrichtung",
+      "ui/js/hints.js": "Hinweise: Punkte am Menü und an den Reitern, Karte „Hier zuerst“ (nur echte Befunde, core/Hints.ps1)",
+      "ui/js/tour.js": "Kurze Einweisung beim ersten Start, überspringbar, mit „?“ wieder aufrufbar",
+      "ui/js/perf.js": "Tempo: Leerlauf-Arbeit, Animationen pausieren, Long-Task-Zähler, vorberechneter Cover-Blur",
       "ui/js/api.js": "HTTP-Schicht"
     },
     "components": {
@@ -224,7 +227,7 @@
 
     { "id": "app.hints", "name": "Hinweispunkte und Einweisung: „Hier zuerst“, Punkte am Menü, kurze Tour beim ersten Start",
       "modules": ["Hints"], "page": "shell", "jobs": [], "routes": ["/api/hints", "/api/tour"],
-      "launchers": [],
+      "launchers": ["service:ui/js/hints.js", "service:ui/js/tour.js"],
       "note": "Ein Hinweis entsteht nur aus einem echten Befund (Doktor, BIOS-Check, Update, Neustart, neues Spiel, Netzwerk-Test, Paket). Besitzer ist die Kopfzeile/Seitenleiste; die Seiten verlinken nur." },
 
     { "id": "app.settings", "name": "Einstellungen: Bedienung, Aussehen, Start, Sicherheit",
