@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -3747,6 +3747,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== net (Netzwerk-Optimierer, tests/Network.Tests.ps1)
 . (Join-Path $TestRoot 'Network.Tests.ps1')
+
+# ==================================================================== register + plan (VELOX 4: Fähigkeiten-Register, Plan-Motor, tests/Register.Tests.ps1)
+. (Join-Path $TestRoot 'Register.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }

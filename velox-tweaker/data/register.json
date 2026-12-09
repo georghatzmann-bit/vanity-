@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "about": "VELOX 4 – Fähigkeiten-Register. Bindend (docs/V4-ARCHITECTURE.md): jede Fähigkeit hat genau EIN Backend-Modul als Besitzer und genau EINE Seite. Die Navigation der App wird aus 'hubs' gebaut (GET /api/bootstrap -> register), die Tests tests/Register.Tests.ps1 und tests/ui/register-test.mjs prüfen Code gegen diese Datei. Neue Funktion = zuerst hier eintragen. Es gibt EINE Oberfläche, keinen globalen Modus: eine Seite mit 'advanced: true' ist ein Reiter, der erst hinter 'Erweitert' des Bereichs erscheint; 'deep: true' heißt, die Seite selbst hat einen Erweitert-Teil (ctx.isSimple()).",
+
+  "hubs": [
+    { "id": "start", "label": "Start", "icon": "home",
+      "pages": [ { "id": "overview", "label": "Start", "advanced": false, "deep": true } ] },
+    { "id": "optimize", "label": "Optimieren", "icon": "bolt",
+      "pages": [
+        { "id": "tweaks", "label": "Anpassungen", "advanced": false, "deep": true },
+        { "id": "advisor", "label": "KI-Vorschlag", "advanced": false },
+        { "id": "presets", "label": "Pakete", "advanced": true },
+        { "id": "share", "label": "Profil", "advanced": true }
+      ] },
+    { "id": "games", "label": "Spiele", "icon": "gamepad",
+      "pages": [
+        { "id": "games", "label": "Spiele", "advanced": false, "deep": true },
+        { "id": "tuner", "label": "KI-Tuner", "advanced": true },
+        { "id": "gamemode", "label": "Spielmodus", "advanced": true },
+        { "id": "lab", "label": "Messen", "advanced": true }
+      ] },
+    { "id": "network", "label": "Netzwerk", "icon": "wifi",
+      "pages": [ { "id": "network", "label": "Netzwerk", "advanced": false, "deep": true } ] },
+    { "id": "health", "label": "Gesundheit", "icon": "hz",
+      "pages": [
+        { "id": "doctor", "label": "PC-Doktor", "advanced": false },
+        { "id": "cleanup", "label": "Aufräumen", "advanced": false },
+        { "id": "bios", "label": "BIOS-Check", "advanced": false, "deep": true },
+        { "id": "apps", "label": "Autostart & Apps", "advanced": true },
+        { "id": "maintenance", "label": "Wartung", "advanced": true }
+      ] },
+    { "id": "ki", "label": "KI", "icon": "sparkles",
+      "pages": [ { "id": "assistant", "label": "Frag VELOX", "advanced": false } ] },
+    { "id": "undo", "label": "Rückgängig", "icon": "undo",
+      "pages": [
+        { "id": "timeline", "label": "Verlauf", "advanced": false },
+        { "id": "detweak", "label": "Fremd-Tweaks", "advanced": true },
+        { "id": "restorepoints", "label": "Wiederherstellungspunkte", "advanced": true }
+      ] },
+    { "id": "settings", "label": "Einstellungen", "icon": "cog", "foot": true,
+      "pages": [ { "id": "settings", "label": "Einstellungen", "advanced": false, "deep": true } ] }
+  ],
+
+  "aliases": {
+    "backups": "timeline",
+    "lab/net": "network",
+    "lab/mode": "gamemode",
+    "optimize": "tweaks",
+    "health": "doctor",
+    "ki": "assistant",
+    "undo": "timeline",
+    "start": "overview"
+  },
+
+  "overlays": [
+    { "id": "setup", "file": "ui/js/pages/setup.js", "label": "Einrichtungs-Assistent", "openedFrom": ["shell", "settings"] }
+  ],
+
+  "ui": {
+    "shell": ["ui/js/app.js"],
+    "services": {
+      "ui/js/plan.js": "Plan-Motor: der einzige Weg, Tweaks anzuwenden, zurückzusetzen oder rückgängig zu machen",
+      "ui/js/gamekit.js": "Spiele: Erkennung, Boost, Zustand – von Spiele, Start und Messen benutzt",
+      "ui/js/ai.js": "KI-Anbieter: Status, Auswahl, Claude-Code-Einrichtung",
+      "ui/js/api.js": "HTTP-Schicht"
+    },
+    "components": {
+      "ui/js/pages/home.js": "overview",
+      "ui/js/optimize.js": "overview",
+      "ui/js/pages/tweaks-einfach.js": "tweaks",
+      "ui/js/tweakrow.js": "tweaks",
+      "ui/js/pages/score.js": "doctor",
+      "ui/js/pages/settings-ai.js": "settings",
+      "ui/js/pages/settings-look.js": "settings",
+      "ui/js/pages/setup.js": "setup"
+    }
+  },
+
+  "catalog": {
+    "about": "Jede Katalog-Kategorie hat genau eine Heimat-Seite; nur dort gibt es ihre Schalter/Knöpfe. Alles ohne Eintrag gehört 'default'.",
+    "default": "tweaks",
+    "homes": { "cleanup": "cleanup", "repair": "cleanup", "apps": "apps" }
+  },
+
+  "infrastructure": {
+    "modules": ["Common", "System", "Catalog", "Jobs", "Server", "Register"],
+    "routes": ["/api/bootstrap", "/api/state", "/api/heartbeat", "/api/shutdown", "/api/jobs", "/api/open"]
+  },
+
+  "capabilities": [
+    { "id": "system.scan", "name": "PC erkennen (Hardware und Status jedes Tweaks)",
+      "modules": ["Scan"], "page": "overview", "jobs": ["scan"], "routes": [],
+      "launchers": ["shell", "optimize.js", "setup"],
+      "note": "Start zeigt das System; der Scan läuft beim Start, über die Palette und vor einem Plan, wenn er älter als 30 Minuten ist." },
+
+    { "id": "system.needs", "name": "Neustart, Abmelden, Explorer neu laden",
+      "modules": ["Extras"], "page": "shell", "jobs": ["reboot", "explorer-restart"], "routes": [],
+      "launchers": ["doctor"],
+      "note": "Besitzer ist die Kopfzeile (Chip + Banner auf Start). Der PC-Doktor darf den Neustart-Dialog auslösen." },
+
+    { "id": "plan.engine", "name": "Plan-Motor: Vorschau, Wiederherstellungspunkt, Anwenden, Prüfen, Bericht",
+      "modules": ["Plan", "Engine"], "page": "service:ui/js/plan.js", "jobs": ["plan-preview", "plan-apply", "apply", "revert"], "routes": ["/api/plan"],
+      "primitives": ["apply", "revert"],
+      "launchers": [],
+      "note": "Keine Seite ruft diese Jobs direkt. Jede Quelle baut ein Plan-Objekt und gibt es an ctx.plan (ui/js/plan.js). 'apply' und 'revert' sind die Bausteine des Motors und bleiben für ältere Aufrufer der HTTP-API bestehen." },
+
+    { "id": "plan.packages", "name": "Pakete: Grundpaket und Module, auch 'automatisch passend' (PC optimieren)",
+      "modules": ["Presets"], "page": "presets", "jobs": [], "routes": [],
+      "launchers": ["overview", "tweaks", "setup", "assistant", "detweak"],
+      "note": "Start-Knopf, die Seite „Anpassungen“ und der Einrichtungs-Assistent starten denselben Plan über ctx.plan." },
+
+    { "id": "plan.single", "name": "Einzel-Anpassungen: jeder Katalog-Schalter, Vormerken-Leiste",
+      "modules": ["Catalog"], "page": "tweaks", "jobs": [], "routes": [],
+      "launchers": ["shell", "games", "network", "bios", "doctor", "advisor", "assistant", "presets"],
+      "note": "Die Vormerken-Leiste (Kopf der App) ist der Entwurf eines Plans der Quelle 'manual'. Andere Seiten verlinken auf die Kategorie oder merken vor – sie zeigen keine eigenen Schalter." },
+
+    { "id": "plan.ai", "name": "KI-Vorschlag: Plan aus Ziel und Wunsch in Worten",
+      "modules": ["Advisor", "Claude"], "page": "advisor", "jobs": ["advisor", "claude", "ai"], "routes": [],
+      "launchers": ["overview", "assistant"],
+      "note": "Liefert nur einen Plan; angewendet wird er vom Plan-Motor." },
+
+    { "id": "plan.profile", "name": "Profil: Setup als Datei oder Code teilen und übernehmen",
+      "modules": ["Profile"], "page": "share", "jobs": ["profile-export", "profile-preview", "profile-apply"], "routes": ["/api/profile"],
+      "launchers": [],
+      "note": "profile-apply ist heute ein eigener Ausführer (Tweaks über den Motor-Baustein, dazu Theme und Spiel-Werte). Schritt B macht daraus einen Plan der Quelle 'profile'." },
+
+    { "id": "setup.wizard", "name": "Einrichtungs-Assistent (erster Start)",
+      "modules": ["Setup"], "page": "overlay:setup", "jobs": [], "routes": ["/api/setup"],
+      "launchers": ["shell", "settings"],
+      "note": "Ein Ablauf über den anderen Fähigkeiten: Scan, Ziel -> Paket, Aussehen, KI-Anbieter, dann EIN Plan der Quelle 'setup'." },
+
+    { "id": "undo.restore", "name": "Rückgängig: eine Änderung oder einen ganzen Lauf zurücknehmen, Verlauf aller Änderungen",
+      "modules": ["Timeline", "Engine", "Plan"], "page": "timeline", "jobs": ["plan-undo", "restore"], "routes": ["/api/timeline", "/api/backups"],
+      "primitives": ["restore"],
+      "launchers": ["service:ui/js/plan.js"],
+      "summaries": ["overview"],
+      "note": "Der einzige Ort mit der Liste. 'Rückgängig' in einer Bestätigung (Toast, Ergebnis-Karte) nimmt genau den eben gemachten Lauf zurück und läuft über ctx.plan.undo." },
+
+    { "id": "undo.restorepoints", "name": "Windows-Wiederherstellungspunkte: anlegen, ansehen, aufräumen",
+      "modules": ["Engine"], "page": "restorepoints", "jobs": ["restorepoint", "restorepoint-list", "restorepoint-clean"], "routes": [],
+      "launchers": ["shell"],
+      "note": "Die Palette darf 'Wiederherstellungspunkt erstellen' auslösen." },
+
+    { "id": "undo.foreign", "name": "Fremd-Tweaks finden und auf Windows-Standard setzen (Detweak)",
+      "modules": ["Detweak"], "page": "detweak", "jobs": ["detweak-scan", "detweak"], "routes": [],
+      "launchers": [],
+      "summaries": ["overview"] },
+
+    { "id": "game.library", "name": "Spiele erkennen, hinzufügen, boosten",
+      "modules": ["Extras"], "page": "games", "jobs": ["games-detect", "game-boost", "pick-file"], "routes": ["/api/game-art"],
+      "launchers": ["service:ui/js/gamekit.js", "overview", "lab", "setup", "optimize.js"],
+      "note": "Start zeigt die ersten sechs Spiele als Kacheln (derselbe Baustein gamekit.js). Messen und der Assistent lesen nur die Spieleliste." },
+
+    { "id": "game.tuner", "name": "KI-Spiel-Tuner: Einstellungen eines Spiels recherchieren, setzen, messen",
+      "modules": ["Tuner", "TunerAi"], "page": "tuner", "jobs": ["tuner-scan", "tuner-analyze", "tuner-research", "tuner-apply", "tuner-revert", "tuner-bench"], "routes": ["/api/tuner"],
+      "launchers": [],
+      "summaries": ["service:ui/js/gamekit.js", "overview"] },
+
+    { "id": "game.mode", "name": "Spielmodus: Regeln pro Spiel, Automatik, laufende Sitzung",
+      "modules": ["LabMon", "Lab"], "page": "gamemode", "jobs": [], "routes": ["/api/lab/rules", "/api/lab/gamemode", "/api/lab/sim", "/api/lab/processes"],
+      "launchers": ["games", "shell"],
+      "note": "'Spiele' hat dafür genau einen Schalter (Automatik an/aus); die Regeln pro Spiel stehen hinter 'Erweitert' auf der Seite Spielmodus. Die Kopfzeile zeigt den Chip der laufenden Sitzung." },
+
+    { "id": "measure.lab", "name": "Messen: FPS-Messung (PresentMon), Live-Monitor, Latenz-Check",
+      "modules": ["Lab", "LabMon"], "page": "lab", "jobs": ["lab-tool-install", "lab-bench", "lab-latency"], "routes": ["/api/lab/state", "/api/lab/monitor", "/api/lab/runs", "/api/lab/compare"],
+      "launchers": [],
+      "summaries": ["gamemode", "games"],
+      "note": "Das frühere Gaming Lab ohne Netz-Check (-> Netzwerk) und ohne Spielmodus (-> eigene Seite)." },
+
+    { "id": "net.test", "name": "Netzwerk testen: Ping, Jitter, Verlust, Bufferbloat, DNS-Vergleich, MTU, Live-Latenz",
+      "modules": ["Network", "LabNet"], "page": "network", "jobs": ["net-test", "net-mtu", "lab-dns-bench", "lab-net", "lab-bufferbloat"], "routes": ["/api/net/state", "/api/net/probe", "/api/net/history"],
+      "primitives": ["lab-net", "lab-bufferbloat"],
+      "launchers": [],
+      "note": "lab-net und lab-bufferbloat sind die Messbausteine von net-test; die Oberfläche ruft sie nicht mehr einzeln." },
+
+    { "id": "net.optimize", "name": "Netzwerk einstellen: Plan aus dem Test, DNS, MTU, Auto-Tuning, Priorität, Zurücksetzen",
+      "modules": ["Network"], "page": "network", "jobs": ["net-apply", "net-reset"], "routes": [],
+      "launchers": [],
+      "note": "Eigener Ausführer (Journal-Art 'netcfg'). Schritt D macht daraus Plan-Einträge der Art 'netcfg'." },
+
+    { "id": "health.doctor", "name": "PC-Doktor: Untersuchung, Speicher-Analyse, Bericht",
+      "modules": ["Doctor", "DoctorReport"], "page": "doctor", "jobs": ["doctor-scan", "doctor-space", "doctor-export"], "routes": ["/api/doctor"],
+      "launchers": ["share"],
+      "note": "Der Doktor stellt fest und verlinkt zum Besitzer der Lösung (Aufräumen, Autostart, Einzeln, BIOS-Check). 'Profil' benutzt nur /api/doctor/open zum Öffnen des Download-Ordners." },
+
+    { "id": "health.score", "name": "PC-Score: eine Zahl aus echten Signalen, mit Verlauf",
+      "modules": ["Score"], "page": "doctor", "jobs": ["score-check"], "routes": ["/api/score"],
+      "launchers": ["shell"],
+      "summaries": ["overview", "setup"],
+      "note": "Die Karte steht auf der Gesundheit-Seite. Start zeigt nur die Zahl mit Link." },
+
+    { "id": "health.cleanup", "name": "Aufräumen und Reparieren (Reinigung, DISM, SFC, CHKDSK)",
+      "modules": ["Clean"], "page": "cleanup", "jobs": ["clean-scan", "run-action"], "routes": [],
+      "launchers": ["tweaks"],
+      "note": "Einmal-Aktionen anderer Kategorien (z. B. ein Cache-Knopf bei 'Spiele-spezifisch') laufen über denselben Job; Pläne mit Aufräum-Anteil führt der Plan-Motor aus." },
+
+    { "id": "health.apps", "name": "Autostart verwalten, vorinstallierte Apps entfernen",
+      "modules": ["Extras"], "page": "apps", "jobs": ["startup-list", "startup-set"], "routes": [],
+      "launchers": [],
+      "note": "Das Entfernen von Apps ist ein Plan der Quelle 'apps' (nicht umkehrbar, sagt die Vorschau)." },
+
+    { "id": "health.bios", "name": "BIOS-Check: auslesen, Checkliste, Neustart ins BIOS",
+      "modules": ["Bios"], "page": "bios", "jobs": ["bios-scan", "bios-reboot"], "routes": [],
+      "launchers": [],
+      "summaries": ["overview"] },
+
+    { "id": "health.maintenance", "name": "Geplante Wartung: Zeitpläne, Lauf von Hand, Protokoll",
+      "modules": ["Maintenance"], "page": "maintenance", "jobs": ["maintenance-run"], "routes": ["/api/maintenance"],
+      "launchers": [],
+      "note": "Plant nur, WANN etwas läuft; WAS läuft, gehört Aufräumen, PC-Doktor und PC-Score." },
+
+    { "id": "ai.assistant", "name": "Frag VELOX: Fragen zum PC, Problem-Doktor",
+      "modules": ["Assistant"], "page": "assistant", "jobs": ["assistant"], "routes": [],
+      "launchers": [],
+      "note": "Antwortet und verweist: merkt Tweaks vor oder öffnet die Seite des Besitzers. Wendet nie selbst an." },
+
+    { "id": "ai.providers", "name": "KI-Anbieter einrichten (Claude Code, Claude API, Groq, offline)",
+      "modules": ["Claude"], "page": "settings", "jobs": ["ai-status", "cc-install", "cc-login"], "routes": ["/api/ai/key", "/api/claude/key"],
+      "launchers": ["service:ui/js/ai.js"],
+      "note": "Die Seiten mit KI zeigen den Stand der Anbieter über ai.js und verlinken zum Einrichten in die Einstellungen." },
+
+    { "id": "app.settings", "name": "Einstellungen: Bedienung, Aussehen, Start, Sicherheit",
+      "modules": ["Common"], "page": "settings", "jobs": [], "routes": ["/api/settings"],
+      "launchers": ["shell"],
+      "note": "Gespeichert wird immer über ctx.saveSettings (Kopfzeile: Einfach | Profi)." }
+  ]
+}

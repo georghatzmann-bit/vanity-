@@ -21,16 +21,18 @@ function Get-VxJobTypes {
         # ---- PC-Score 2.0 + Profil teilen (core/Score.ps1, core/Profile.ps1)
         'score-check', 'profile-export', 'profile-preview', 'profile-apply',
         # ---- Geplante Wartung (core/Maintenance.ps1)
-        'maintenance-run')
+        'maintenance-run',
+        # ---- Plan-Motor (core/Plan.ps1, VELOX 4): the one pipeline for switching tweaks on / off and taking a run back
+        'plan-preview', 'plan-apply', 'plan-undo')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -380,6 +382,10 @@ function Invoke-VxJobBody {
             'profile-preview' { $r = Invoke-VxProfilePreviewJob $p }
             'profile-apply' { $r = Invoke-VxProfileApplyJob $p }
             'maintenance-run' { $r = Invoke-VxMaintJob $p }
+            # ---- Plan-Motor (core/Plan.ps1)
+            'plan-preview' { $r = Invoke-VxPlanPreviewJob $p }
+            'plan-apply' { $r = Invoke-VxPlanApplyJob $p }
+            'plan-undo' { $r = Invoke-VxPlanUndoJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

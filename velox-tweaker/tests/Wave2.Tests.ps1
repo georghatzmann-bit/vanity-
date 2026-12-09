@@ -51,32 +51,47 @@ Test-Case 'wave2' 'Einrichtung: eine settings.json ohne setup ist eine bestehend
     Assert-True (-not (Get-VxSettingsDto).setup.done) 'ohne Datei: offen'
 }
 
-Test-Case 'wave2' 'VELOX 3: uiMode ist Einfach (auch bei bestehenden Installationen), nur einfach|profi wird übernommen, bleibt nach dem Neuladen' {
+Test-Case 'wave2' 'VELOX 4: kein globaler Modus – „Erweitert“ pro Bereich (settings.advanced), uiMode von VELOX 3 wird einmal übernommen und verschwindet' {
     $null = New-TestContext
     $d = Get-VxSettingsDto
-    Assert-Equal 'einfach' $d.uiMode 'neue Installation: Einfach'
-    Assert-True ($d.uiHintSeen -eq $false) 'Hinweis noch nicht gesehen'
-    Update-VxSettings @{ uiMode = 'profi' }
-    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Profi gespeichert'
-    Update-VxSettings @{ uiMode = 'Experte' }
-    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'unbekannter Modus ignoriert'
-    Update-VxSettings @{ uiMode = 'PROFI' }
-    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Groß-/Kleinschreibung zählt (nur Kleinbuchstaben)'
-    Update-VxSettings @{ uiMode = 5; uiHintSeen = 'ja' }
-    Assert-Equal 'profi' (Get-VxSettingsDto).uiMode 'Zahl ignoriert'
-    Assert-True ((Get-VxSettingsDto).uiHintSeen -eq $false) 'uiHintSeen nur als Bool'
-    Update-VxSettings @{ uiHintSeen = $true; uiMode = 'einfach' }
+    Assert-Equal 0 @($d.advanced).Count 'neue Installation: nirgends Erweitert'
+    Assert-True (-not $d.Contains('uiMode') -and -not $d.Contains('uiHintSeen')) 'uiMode / uiHintSeen gibt es im DTO nicht mehr'
+    $all = @(Get-VxAdvancedAll)
+    Assert-True ($all.Count -ge 7 -and $all -contains 'optimize' -and $all -contains 'settings') ('Bereiche aus dem Register: ' + ($all -join ','))
+    Update-VxSettings @{ advanced = @('games', 'optimize', 'games') }
+    Assert-Equal @('games', 'optimize') @((Get-VxSettingsDto).advanced) 'Bereiche gespeichert, ohne Doppelte'
+    Update-VxSettings @{ advanced = @('nope', 'Games', 'x y', 5, 'health') }
+    Assert-Equal @('health') @((Get-VxSettingsDto).advanced) 'unbekannte und ungültige Bereiche fallen weg'
+    Update-VxSettings @{ advanced = 'profi' }
+    Assert-Equal @('health') @((Get-VxSettingsDto).advanced) 'unbekanntes Wort ignoriert'
+    Update-VxSettings @{ advanced = $true }
+    Assert-Equal @('health') @((Get-VxSettingsDto).advanced) 'kein Bool'
+    Update-VxSettings @{ uiMode = 'profi'; uiHintSeen = $true }
+    Assert-Equal @('health') @((Get-VxSettingsDto).advanced) 'ein POST mit uiMode ändert nichts mehr'
+    Update-VxSettings @{ advanced = 'all' }
+    Assert-Equal $all.Count @((Get-VxSettingsDto).advanced).Count 'all = überall'
+    Update-VxSettings @{ advanced = 'none' }
+    Assert-Equal 0 @((Get-VxSettingsDto).advanced).Count 'none = nirgends'
+    Update-VxSettings @{ advanced = @('undo') }
     $null = Import-VxSettings
-    $d = Get-VxSettingsDto
-    Assert-True ($d.uiMode -eq 'einfach' -and $d.uiHintSeen -eq $true) 'bleibt nach dem Neuladen'
-    # an install of VELOX 2 (settings.json without the keys) opens in Einfach and still owes the hint
-    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"confirmRisky":true,"restorePoints":"first","motion":"max","setup":{"done":true}}'
+    Assert-Equal @('undo') @((Get-VxSettingsDto).advanced) 'bleibt nach dem Neuladen'
+    $raw = [IO.File]::ReadAllText((Get-VxDataPath 'settings.json'), [Text.Encoding]::UTF8)
+    Assert-True ($raw -notmatch 'uiMode' -and $raw -notmatch 'uiHintSeen') 'settings.json enthält die alten Schlüssel nicht mehr'
+    # an install of VELOX 3 in Profi: Erweitert is open everywhere, once
+    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"confirmRisky":true,"restorePoints":"first","uiMode":"profi","uiHintSeen":true,"setup":{"done":true}}'
     $null = Import-VxSettings
-    $d = Get-VxSettingsDto
-    Assert-True ($d.uiMode -eq 'einfach' -and $d.uiHintSeen -eq $false -and $d.setup.done) 'VELOX-2-Installation: Einfach + Hinweis offen'
-    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"uiMode":"chaos","uiHintSeen":"x"}'
+    Assert-Equal $all.Count @((Get-VxSettingsDto).advanced).Count 'VELOX 3 Profi -> überall Erweitert'
+    Assert-True (Get-VxSettingsDto).setup.done 'der Rest der Datei bleibt'
+    # VELOX 3 Einfach, VELOX 2 (no key) and a broken value: simple everywhere
+    foreach ($json in @('{"uiMode":"einfach","uiHintSeen":false}', '{"confirmRisky":true,"motion":"max","setup":{"done":true}}', '{"uiMode":"chaos","uiHintSeen":"x"}', '{"advanced":"kaputt"}', '{"advanced":{"a":1}}')) {
+        Write-VxTextFile (Get-VxDataPath 'settings.json') $json
+        $null = Import-VxSettings
+        Assert-Equal 0 @((Get-VxSettingsDto).advanced).Count ('einfach bei ' + $json)
+    }
+    # advanced wins over a leftover uiMode
+    Write-VxTextFile (Get-VxDataPath 'settings.json') '{"uiMode":"profi","advanced":["games"]}'
     $null = Import-VxSettings
-    Assert-Equal 'einfach' (Get-VxSettingsDto).uiMode 'kaputter Wert in der Datei -> Einfach'
+    Assert-Equal @('games') @((Get-VxSettingsDto).advanced) 'advanced gilt, uiMode nicht mehr'
 }
 
 Test-Case 'wave2' 'Einrichtung: die Ziele (data/setup/goals.json) zeigen auf echte Pakete, Streamer = Gaming + Streamer-Modul, FiveM nur wo erlaubt' {

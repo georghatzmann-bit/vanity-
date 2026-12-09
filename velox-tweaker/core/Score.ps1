@@ -333,7 +333,7 @@ function Get-VxScoreReasonLabel([string]$Reason) {
         'manual' { return 'Manuell geprüft' } 'scan' { return 'Nach dem System-Scan' } 'apply' { return 'Nach angewendeten Tweaks' } 'revert' { return 'Nach zurückgesetzten Tweaks' }
         'restore' { return 'Nach einer Wiederherstellung' } 'detweak' { return 'Nach Detweak' } 'run-action' { return 'Nach dem Aufräumen' } 'startup-set' { return 'Nach einer Autostart-Änderung' }
         'tuner-apply' { return 'Nach dem Spiel-Tuning' } 'tuner-revert' { return 'Nach dem Zurücknehmen des Tunings' } 'doctor-scan' { return 'Nach dem PC-Doktor' }
-        'profile-apply' { return 'Nach dem Profil-Import' } 'setup' { return 'Nach der Einrichtung' } 'maintenance' { return 'Geplante Wartung' }
+        'profile-apply' { return 'Nach dem Profil-Import' } 'plan-apply' { return 'Nach einer Optimierung' } 'plan-undo' { return 'Nach dem Rückgängigmachen' } 'setup' { return 'Nach der Einrichtung' } 'maintenance' { return 'Geplante Wartung' }
         default { return 'Geprüft' }
     }
 }
@@ -383,7 +383,7 @@ function Add-VxScoreAuto([string]$Reason) {
 }
 
 function Get-VxScoreAutoJobTypes {
-    return @('scan', 'apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'tuner-apply', 'tuner-revert', 'doctor-scan', 'profile-apply')
+    return @('scan', 'apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'tuner-apply', 'tuner-revert', 'doctor-scan', 'profile-apply', 'plan-apply', 'plan-undo')
 }
 
 function Get-VxScoreDto {

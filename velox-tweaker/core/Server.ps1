@@ -211,6 +211,8 @@ function Get-VxBootstrapDto {
         presets = @($cat.presets)
         # Presets & KI: features (keeps/loses texts), goals and legacy ids of the preset kit (core/Presets.ps1)
         presetKit = (Get-VxPresetKitDto)
+        # VELOX 4: the navigation (hubs, tabs, aliases) comes from data/register.json (core/Register.ps1)
+        register = (Get-VxRegisterDto)
         settings = (Get-VxSettingsDto)
         state = (Get-VxStateDto)
         busy = (Test-VxBusy)
@@ -546,6 +548,8 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path -eq '/api/timeline') { if (Invoke-VxTimelineApi $Context $Method $Path) { return } }
     if ($Path.StartsWith('/api/maintenance')) { if (Invoke-VxMaintApi $Context $Method $Path) { return } }
     if ($Path.StartsWith('/api/profile/')) { if (Invoke-VxProfileApi $Context $Method $Path) { return } }
+    # ---- Plan-Motor: GET /api/plan/runs, /api/plan/sources (core/Plan.ps1)
+    if ($Path.StartsWith('/api/plan/')) { if (Invoke-VxPlanApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

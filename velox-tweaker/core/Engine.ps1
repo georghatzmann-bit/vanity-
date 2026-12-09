@@ -1172,48 +1172,58 @@ function Get-VxApplyPurpose($Params, [string]$Label, [string]$Mode) {
     return 'toggles'
 }
 
-function Invoke-VxApplyJob($Params, [string]$Mode) {
+# One run of tweak changes in ONE journal: the building block of the Plan-Motor (core/Plan.ps1) and of the older
+# 'apply' / 'revert' jobs. $Steps = @( @{ id; mode = 'apply'|'revert' } ... ) in the order they run.
+# $Kind = the journal kind ('apply' | 'revert'), $Purpose = the restore point policy bucket (preset | plan | toggles | revert).
+# Returns { results:[{ id, op, ok, status, error }], backupId, needs, restorePoint, timing }.
+function Invoke-VxTweakRun($Steps, [string]$Label, [string]$Kind, [string]$Purpose) {
     $ctx = $global:VxCtx
     $swJob = [Diagnostics.Stopwatch]::StartNew()
-    $ids = @(@(Get-VxProp $Params 'ids' @()) | ForEach-Object { [string]$_ } | Where-Object { $_ } | Select-Object -Unique)
-    $ids = @(Get-VxPowerOrderedIds $ids $Mode)
-    $label = [string](Get-VxProp $Params 'label' '')
-    if (-not $label) { if ($Mode -eq 'apply') { $label = 'Tweaks anwenden' } else { $label = 'Tweaks zurücksetzen' } }
+    $steps = @($Steps)
+    $ids = @($steps | ForEach-Object { [string]$_.id })
     $results = New-Object System.Collections.ArrayList
     $changedTweaks = New-Object System.Collections.ArrayList
     $timings = New-Object System.Collections.Generic.List[string]
-    $J = New-VxJournal $Mode $label
+    $J = New-VxJournal $Kind $Label
     Set-VxProgress 0.02 'Bereite Änderungen vor ...'
     $prepMs = [int]$swJob.ElapsedMilliseconds
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    Invoke-VxAutoRestorePoint $label $J $false (Get-VxApplyPurpose $Params $label $Mode) $ids.Count
+    Invoke-VxAutoRestorePoint $Label $J $false $Purpose $ids.Count
     $rpMs = [int]$sw.ElapsedMilliseconds
     $sw.Restart()
     $n = 0
-    $total = [math]::Max(1, $ids.Count)
-    $verb = 'Wende an'
-    if ($Mode -ne 'apply') { $verb = 'Setze zurück' }
+    $total = [math]::Max(1, $steps.Count)
     $tw = [Diagnostics.Stopwatch]::StartNew()
+    $backupId = $null
+    $needs = $null
+    $tweaksMs = 0
+    $finishMs = 0
+    $per = 0
     try {
-        foreach ($id in $ids) {
+        foreach ($st in $steps) {
             Test-VxCancel
             $n++
+            $id = [string]$st.id
+            $mode = [string]$st.mode
+            $op = 'on'
+            $verb = 'Wende an'
+            if ($mode -ne 'apply') { $op = 'off'; $verb = 'Setze zurück' }
             $t = Get-VxTweak $id
             if ($null -eq $t) {
-                [void]$results.Add([ordered]@{ id = $id; ok = $false; status = $null; error = 'Unbekannter Tweak.' })
+                [void]$results.Add([ordered]@{ id = $id; op = $op; ok = $false; status = $null; error = 'Unbekannter Tweak.' })
                 continue
             }
             Set-VxProgress (0.05 + 0.9 * ($n - 1) / $total) ("{0}: {1}" -f $verb, $t.name)
             $tw.Restart()
-            $r = Invoke-VxTweakChange $t $Mode $J
-            $timings.Add(('  {0} {1}: {2} ms, {3} Änderungen' -f $Mode, $id, $tw.ElapsedMilliseconds, $r.changed))
+            $r = Invoke-VxTweakChange $t $mode $J
+            $timings.Add(('  {0} {1}: {2} ms, {3} Änderungen' -f $mode, $id, $tw.ElapsedMilliseconds, $r.changed))
             if ($r.ok) {
-                if ($r.changed -gt 0) { Write-VxLog 'ok' ("{0}: {1}" -f $t.name, $(if ($Mode -eq 'apply') { 'angewendet' } else { 'zurückgesetzt' })) }
+                if ($r.changed -gt 0) { Write-VxLog 'ok' ("{0}: {1}" -f $t.name, $(if ($mode -eq 'apply') { 'angewendet' } else { 'zurückgesetzt' })) }
                 else { Write-VxLog 'info' ("{0}: war schon so eingestellt" -f $t.name) }
             } else { Write-VxLog 'error' ("{0}: {1}" -f $t.name, $r.error) }
             if ($r.changed -gt 0) { [void]$changedTweaks.Add($t) }
             if ($null -ne $r.status) { $ctx.State.statuses[$id] = $r.status }
-            [void]$results.Add([ordered]@{ id = $id; ok = [bool]$r.ok; status = $r.status; error = $r.error })
+            [void]$results.Add([ordered]@{ id = $id; op = $op; ok = [bool]$r.ok; status = $r.status; error = $r.error })
         }
     } finally {
         $tweaksMs = [int]$sw.ElapsedMilliseconds
@@ -1234,16 +1244,31 @@ function Invoke-VxApplyJob($Params, [string]$Mode) {
         Save-VxSim
         $finishMs = [int]$sw.ElapsedMilliseconds
         $all = [int]$swJob.ElapsedMilliseconds
-        $per = 0
         if ($n -gt 0) { $per = [math]::Round($tweaksMs / $n, 1) }
-        Write-VxFileLog 'info' ("{0} '{1}': {2} Tweaks in {3} ms (Vorbereitung {4} ms, Wiederherstellungspunkt {5} ms, Tweaks {6} ms = {7} ms je Tweak, Abschluss {8} ms)" -f $Mode, $label, $n, $all, $prepMs, $rpMs, $tweaksMs, $per, $finishMs)
+        Write-VxFileLog 'info' ("{0} '{1}': {2} Tweaks in {3} ms (Vorbereitung {4} ms, Wiederherstellungspunkt {5} ms, Tweaks {6} ms = {7} ms je Tweak, Abschluss {8} ms)" -f $Kind, $Label, $n, $all, $prepMs, $rpMs, $tweaksMs, $per, $finishMs)
         foreach ($line in $timings) { Write-VxFileLog 'info' $line }
     }
-    Set-VxProgress 1 'Fertig'
     return [ordered]@{
-        results = $results.ToArray(); backupId = $backupId; needs = $needs
+        results = $results.ToArray(); backupId = $backupId; needs = $needs; restorePoint = [bool]$J.restorePoint
         timing = [ordered]@{ prepMs = $prepMs; restorePointMs = $rpMs; tweaksMs = $tweaksMs; finishMs = $finishMs; perTweakMs = $per }
     }
+}
+
+# Jobs 'apply' / 'revert': one direction, ids in the caller's order (power plans first on apply, last on revert).
+# Kept for callers of the HTTP API of VELOX <= 3; the UI goes through 'plan-apply' (core/Plan.ps1), which uses the
+# same Invoke-VxTweakRun.
+function Invoke-VxApplyJob($Params, [string]$Mode) {
+    $ids = @(@(Get-VxProp $Params 'ids' @()) | ForEach-Object { [string]$_ } | Where-Object { $_ } | Select-Object -Unique)
+    $ids = @(Get-VxPowerOrderedIds $ids $Mode)
+    $label = [string](Get-VxProp $Params 'label' '')
+    if (-not $label) { if ($Mode -eq 'apply') { $label = 'Tweaks anwenden' } else { $label = 'Tweaks zurücksetzen' } }
+    $m = 'revert'
+    if ($Mode -eq 'apply') { $m = 'apply' }
+    $steps = @($ids | ForEach-Object { @{ id = $_; mode = $m } })
+    $run = Invoke-VxTweakRun $steps $label $Mode (Get-VxApplyPurpose $Params $label $Mode)
+    Set-VxProgress 1 'Fertig'
+    $rows = @(@($run.results) | ForEach-Object { [ordered]@{ id = $_.id; ok = $_.ok; status = $_.status; error = $_.error } })
+    return [ordered]@{ results = $rows; backupId = $run.backupId; needs = $run.needs; timing = $run.timing }
 }
 
 # ================================================================== restore

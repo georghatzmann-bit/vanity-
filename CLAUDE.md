@@ -115,6 +115,10 @@ VELOX is a Windows 10/11 PC tweaker: PowerShell 5.1 backend + local HTTP server 
 Edge app window, driven by a declarative JSON tweak catalog.
 
 - **Contract:** `velox-tweaker/docs/ARCHITECTURE.md` — read it before changing anything in that folder.
+- **VELOX 4 structure contract:** `velox-tweaker/docs/V4-ARCHITECTURE.md` — who owns which capability, the page map,
+  the Plan-Motor. Every function exists exactly once: enter a new job type, route, page or core file in
+  `velox-tweaker/data/register.json` first (tests fail otherwise). One interface, no Einfach/Profi mode: simple first,
+  deeper controls behind the area's "Erweitert" switch.
 - The backend must run on **Windows PowerShell 5.1** (no PS7-only syntax, `.ps1` saved as UTF-8 *with* BOM,
   `.bat` with CRLF). After writing files run `pwsh velox-tweaker/tools/Normalize-Files.ps1`.
 - Data checks: `pwsh velox-tweaker/tools/Validate-Catalog.ps1` (0 errors required).

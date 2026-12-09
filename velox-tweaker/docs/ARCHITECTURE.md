@@ -1,5 +1,9 @@
 # VELOX Tweaker — Architecture & Contracts
 
+> **VELOX 4:** the structure — who owns a capability, the page map (areas, tabs, "Erweitert"), the Plan-Motor that
+> applies every change — is decided in **`docs/V4-ARCHITECTURE.md`**. Where this file describes navigation, pages,
+> Einfach/Profi (§7e, §7f, §10 "Pages") or how the UI starts `apply` / `revert` / `restore`, the V4 file wins.
+
 This file is the **single source of truth** for every part of VELOX. Backend, UI, catalog data and
 tests are written against it in parallel. If something here is ambiguous, pick the reading that is
 safest for the user's PC and document the choice in a comment.

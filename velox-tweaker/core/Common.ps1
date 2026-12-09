@@ -694,9 +694,8 @@ function Get-VxDefaultSettings {
         introMode = 'long'
         # VERSION whose full intro the in-app splash last played ('' = never; Start.bat / Edge window only)
         introSeen = ''
-        # VELOX 3: Einfach (default) or Profi, and whether the one-time hint about it was shown
-        uiMode = 'einfach'
-        uiHintSeen = $false
+        # VELOX 4: the areas (hub ids of data/register.json) whose "Erweitert" part is open. One interface, no global mode.
+        advanced = @()
         claude = @{ model = 'claude-opus-5-5' }
         # KI-Optimierer (core/Claude.ps1): provider '' = automatic (first ready one)
         ai = @{ provider = ''; claudeCode = @{ model = 'sonnet' }; groq = @{ model = '' } }
@@ -727,18 +726,37 @@ function Test-VxIntroSeenValue($Value) {
     return ($Value -is [string] -and ($Value -eq '' -or $Value -match '^\d{1,4}\.\d{1,4}\.\d{1,4}$'))
 }
 
-# ---- VELOX 3: Einfach / Profi (ui/js/mode.js) ---------------------------------------------------------
-# settings.uiMode: 'einfach' (default, also for existing installs) | 'profi'. Profi only adds depth to the same pages.
-# settings.uiHintSeen: the one-time hint "VELOX hat jetzt Einfach und Profi" was shown / the wizard offered the choice.
-function Get-VxUiModes { return @('einfach', 'profi') }
-function Get-VxUiMode {
-    $s = $global:VxCtx.Settings
-    $m = ''
-    if ($null -ne $s) { $m = [string]$s.uiMode }
-    if ((Get-VxUiModes) -cnotcontains $m) { return 'einfach' }
-    return $m
+# ---- VELOX 4: "Erweitert" per area (docs/V4-ARCHITECTURE.md section 3) -----------------------------------
+# settings.advanced: the hub ids whose "Erweitert" part is open. There is no global mode any more: VELOX 3 stored
+# uiMode 'einfach' | 'profi' (+ uiHintSeen); a stored 'profi' becomes "Erweitert open everywhere" once, then both
+# keys are gone from settings.json. POST /api/settings takes an array of hub ids, or 'all' / 'none'.
+function Get-VxAdvancedAll {
+    try { return @(@((Get-VxRegister).hubs) | ForEach-Object { [string]$_.id }) } catch { return @() }
 }
-# ---- end Einfach / Profi
+# $null = not a valid value (ignored); otherwise the cleaned list.
+function ConvertTo-VxAdvanced($Value) {
+    if ($Value -is [string]) {
+        if ($Value -ceq 'all') { return , @(Get-VxAdvancedAll) }
+        if ($Value -ceq 'none') { return , @() }
+        return $null
+    }
+    if ($null -eq $Value -or $Value -is [bool] -or $Value -is [int] -or $Value -is [hashtable]) { return $null }
+    $known = @(Get-VxAdvancedAll)
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($x in @($Value)) {
+        if (-not ($x -is [string]) -or $x -cnotmatch '^[a-z][a-z0-9-]{1,24}$') { continue }
+        if ($known.Count -gt 0 -and $known -cnotcontains $x) { continue }
+        if (-not $out.Contains($x)) { $out.Add($x) }
+        if ($out.Count -ge 24) { break }
+    }
+    return , $out.ToArray()
+}
+function Get-VxAdvanced {
+    $s = $global:VxCtx.Settings
+    if ($null -eq $s -or $null -eq $s.advanced) { return @() }
+    return @($s.advanced)
+}
+# ---- end Erweitert
 
 # settings.introMode: 'long' (default) | 'short' | 'off' (ARCHITECTURE §7 / §11)
 function Get-VxIntroModes { return @('long', 'short', 'off') }
@@ -786,8 +804,9 @@ function Import-VxSettings {
                 if ($loaded.ContainsKey('minimizeToTray') -and $loaded.minimizeToTray -is [bool]) { $s.minimizeToTray = $loaded.minimizeToTray }
                 if ($loaded.ContainsKey('introMode') -and $loaded.introMode -is [string] -and (Get-VxIntroModes) -ccontains $loaded.introMode) { $s.introMode = [string]$loaded.introMode }
                 if ($loaded.ContainsKey('introSeen') -and (Test-VxIntroSeenValue $loaded.introSeen)) { $s.introSeen = [string]$loaded.introSeen }
-                if ($loaded.ContainsKey('uiMode') -and $loaded.uiMode -is [string] -and (Get-VxUiModes) -ccontains $loaded.uiMode) { $s.uiMode = [string]$loaded.uiMode }
-                if ($loaded.ContainsKey('uiHintSeen') -and $loaded.uiHintSeen -is [bool]) { $s.uiHintSeen = $loaded.uiHintSeen }
+                # VELOX 4: "Erweitert" per area; a VELOX 3 file with uiMode 'profi' opens it everywhere (uiMode / uiHintSeen are not kept)
+                if ($loaded.ContainsKey('advanced')) { $adv = ConvertTo-VxAdvanced $loaded.advanced; if ($null -ne $adv) { $s.advanced = @($adv) } }
+                elseif ($loaded.ContainsKey('uiMode') -and $loaded.uiMode -is [string] -and $loaded.uiMode -ceq 'profi') { $s.advanced = @(Get-VxAdvancedAll) }
                 if ($loaded.ContainsKey('games') -and $null -ne $loaded.games) { $s.games = @($loaded.games) }
             }
         } catch {
@@ -809,8 +828,7 @@ function Save-VxSettings {
         minimizeToTray = ($s.minimizeToTray -eq $true)
         introMode = (Get-VxIntroMode)
         introSeen = [string]$s.introSeen
-        uiMode = (Get-VxUiMode)
-        uiHintSeen = ($s.uiHintSeen -eq $true)
+        advanced = @(Get-VxAdvanced)
         claude = [ordered]@{ model = [string]$s.claude.model }
         ai = [ordered]@{ provider = [string]$s.ai.provider; claudeCode = [ordered]@{ model = [string]$s.ai.claudeCode.model }; groq = [ordered]@{ model = [string]$s.ai.groq.model } }
         games = @($s.games)
@@ -837,8 +855,7 @@ function Get-VxSettingsDto {
         minimizeToTray = ($s.minimizeToTray -eq $true)
         introMode = (Get-VxIntroMode)
         introSeen = [string]$s.introSeen
-        uiMode = (Get-VxUiMode)
-        uiHintSeen = ($s.uiHintSeen -eq $true)
+        advanced = @(Get-VxAdvanced)
         claude = [ordered]@{ hasKey = (Test-VxClaudeKey); model = [string]$s.claude.model }
         ai = [ordered]@{
             provider = [string]$s.ai.provider
@@ -864,8 +881,7 @@ function Update-VxSettings($Partial) {
     if ($p.ContainsKey('minimizeToTray') -and $p.minimizeToTray -is [bool]) { $s.minimizeToTray = $p.minimizeToTray }
     if ($p.ContainsKey('introMode') -and $p.introMode -is [string] -and (Get-VxIntroModes) -ccontains $p.introMode) { $s.introMode = [string]$p.introMode }
     if ($p.ContainsKey('introSeen') -and (Test-VxIntroSeenValue $p.introSeen)) { $s.introSeen = [string]$p.introSeen }
-    if ($p.ContainsKey('uiMode') -and $p.uiMode -is [string] -and (Get-VxUiModes) -ccontains $p.uiMode) { $s.uiMode = [string]$p.uiMode }
-    if ($p.ContainsKey('uiHintSeen') -and $p.uiHintSeen -is [bool]) { $s.uiHintSeen = $p.uiHintSeen }
+    if ($p.ContainsKey('advanced')) { $adv = ConvertTo-VxAdvanced $p.advanced; if ($null -ne $adv) { $s.advanced = @($adv) } }
     if ($p.ContainsKey('restorePoints') -and (Get-VxRestorePointModes) -contains [string]$p.restorePoints) { $s.restorePoints = [string]$p.restorePoints }
     elseif ($p.ContainsKey('autoRestorePoint') -and $p.autoRestorePoint -is [bool]) {
         # older UIs: off -> 'off', on -> keep the current mode ('first' when it was off)
