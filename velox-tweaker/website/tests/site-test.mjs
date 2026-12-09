@@ -77,8 +77,7 @@ for (const [name, html] of [['index.html', indexHtml], ['faq.html', faq]]) {
 check('download link points at dist/VeloxSetup.exe of this repo', /github\.com\/georghatzmann-bit\/vanity-\/raw\/.+\/velox-tweaker\/dist\/VeloxSetup\.exe$/.test(cfgDownload || ''));
 const latest = (faq.match(/class="release latest[^"]*">\s*<div class="release-meta"><span class="ver">([^<]+)</) || [])[1];
 check(`faq.html: the "latest" changelog entry (${latest}) = current version`, latest === cfgVersion);
-const upcoming = faq.match(/class="release upcoming"[\s\S]*?<span class="ver">([^<]+)<\/span><span class="tag-up">([^<]+)</);
-check('faq.html: a 3.0.0 entry exists only as "Demnächst" (not released, not "latest") until the release', !!upcoming && upcoming[1] === '3.0.0' && /Demnächst/.test(upcoming[2]) && (cfgVersion === '3.0.0' || !/release latest[^>]*>\s*<div class="release-meta"><span class="ver">3\.0\.0/.test(faq)));
+check('faq.html: no "upcoming" changelog entry is left and 3.0.0 is the latest, with a date', !/class="release upcoming"/.test(faq) && !/Demnächst|Noch nicht veröffentlicht/.test(faq) && /class="release latest">\s*<div class="release-meta"><span class="ver">3\.0\.0<\/span><time datetime="\d{4}-\d{2}-\d{2}">/.test(faq));
 
 // the numbers on the faq page come from data/
 const tweaks = []; for (const f of fs.readdirSync(path.join(app, 'data/tweaks'))) { const j = JSON.parse(read(path.join(app, 'data/tweaks', f))); tweaks.push(...(Array.isArray(j) ? j : j.tweaks || [])); }
@@ -490,7 +489,7 @@ for (const mode of ['mouse', 'touch', 'keyboard']) {
   check('index.html shows the version, size and checksum from config.js (3.0.0 / rund 9,9 MB / SHA-256)', (await page.textContent('#laden [data-velox="version"]')) === '3.0.0' && (await page.textContent('#laden [data-velox="size"]')) === 'rund 9,9 MB' && /abc123/.test(await page.textContent('#laden [data-sha-wrap]')) && await page.isVisible('#laden [data-sha-wrap]'));
   await page.goto(server.url + 'faq.html'); await page.waitForTimeout(600);
   check('faq.html follows config.js too (footer-free: download card shows 3.0.0)', (await page.$$eval('[data-velox="version"]', (e) => e.map((x) => x.textContent))).every((v) => v === '3.0.0'));
-  const { page: p2 } = await (async () => { const c = await newPage({ width: 1440, height: 900 }); await c.page.goto(server.url); await c.page.waitForTimeout(600); return { page: c.page, ctx: c.ctx }; })();
+  const { page: p2 } = await (async () => { const c = await newPage({ width: 1440, height: 900, config: cfgSrc.replace(/\s*sha256:\s*'[^']*',?/, '') }); await c.page.goto(server.url); await c.page.waitForTimeout(600); return { page: c.page, ctx: c.ctx }; })();
   check('without a checksum in config.js the SHA-256 line stays hidden', !(await p2.isVisible('#laden [data-sha-wrap]')));
   await p2.context().close();
   await ctx.close();

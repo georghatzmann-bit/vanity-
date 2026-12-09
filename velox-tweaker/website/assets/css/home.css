@@ -209,6 +209,7 @@ div.big-btn { cursor: default; }
 .hold.is-done .hold-fill { clip-path: inset(0 0 0 0); }
 .hold-hint { margin-top: 2px; }
 .meta { margin-top: 2px; }
+[data-sha-wrap] { overflow-wrap: anywhere; word-break: break-all; }
 .colors { display: grid; gap: 10px; align-content: start; justify-items: start; }
 .chips { display: flex; flex-wrap: wrap; gap: 2px; margin-inline: -8px; }
 .chip { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; border-radius: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
