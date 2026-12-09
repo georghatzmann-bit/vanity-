@@ -1,5 +1,6 @@
 {
   "id": "overwatch2",
+  "family": "generic",
   "name": "Overwatch 2",
   "fullName": "Overwatch 2",
   "mode": "guide",

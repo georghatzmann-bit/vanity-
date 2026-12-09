@@ -1,5 +1,6 @@
 {
   "id": "lol",
+  "family": "generic",
   "name": "League of Legends",
   "fullName": "League of Legends",
   "mode": "guide",

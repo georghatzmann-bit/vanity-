@@ -1,5 +1,6 @@
 {
   "id": "rust",
+  "family": "unity",
   "name": "Rust",
   "fullName": "Rust",
   "mode": "guide",

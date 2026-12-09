@@ -1,0 +1,582 @@
+{
+  "id": "unreal",
+  "template": true,
+  "name": "Unreal-Engine-Spiel",
+  "fullName": "Unreal-Engine-Spiel",
+  "mode": "files",
+  "competitive": false,
+  "antiCheat": "je nach Spiel (Easy Anti-Cheat, BattlEye oder keiner)",
+  "note": "Unbekanntes Spiel mit der Unreal Engine: VELOX nutzt die Standard-Einstellungsdatei der Engine (GameUserSettings.ini) und nur die Werte, die die Engine selbst dort ablegt. Steht ein Wert nicht in der Datei, bleibt er unberührt.",
+  "paths": [
+    "%LOCALAPPDATA%\\{project}\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini",
+    "%LOCALAPPDATA%\\{project}\\Saved\\Config\\Windows\\GameUserSettings.ini",
+    "%LOCALAPPDATA%\\{project}\\Saved\\Config\\WindowsClient\\GameUserSettings.ini",
+    "%LOCALAPPDATA%\\{project}\\Saved\\Config\\WinGDK\\GameUserSettings.ini"
+  ],
+  "tweaks": [
+    "gaming.gamedvr-off",
+    "gaming.gamemode-on"
+  ],
+  "config": {
+    "id": "gus",
+    "label": "Spiel-Einstellungen (GameUserSettings.ini)",
+    "format": "ini",
+    "sources": [
+      "ue-scalability",
+      "ue-gus"
+    ],
+    "readOnly": {
+      "allowed": false,
+      "why": "",
+      "sources": [
+        "ue-gus"
+      ]
+    },
+    "keys": [
+      {
+        "key": "/Script/Engine.GameUserSettings|FrameRateLimit",
+        "label": "FPS-Grenze",
+        "group": "Anzeige",
+        "type": "number",
+        "min": 0,
+        "max": 1000,
+        "decimals": 6,
+        "role": "fpscap",
+        "impact": 2,
+        "suspect": 0,
+        "effect": "Eine Grenze knapp an deinen Monitor-Hz hält die Bildzeiten gleichmäßig; unbegrenzt bringt die meisten FPS.",
+        "tradeoff": "Unbegrenzt = mehr Wärme und Strom, schwankendere Bildzeiten.",
+        "sources": [
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "/Script/Engine.GameUserSettings|bUseVSync",
+        "label": "V-Sync",
+        "group": "Anzeige",
+        "type": "bool",
+        "boolStyle": "True/False",
+        "costOn": true,
+        "role": "vsync",
+        "impact": 1,
+        "suspect": 0,
+        "effect": "Aus = weniger Eingabeverzögerung.",
+        "tradeoff": "Aus = mögliches Bildreißen.",
+        "sources": [
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.ResolutionQuality",
+        "label": "3D-Auflösung (%)",
+        "group": "Grafik",
+        "type": "number",
+        "min": 50,
+        "max": 100,
+        "decimals": 6,
+        "costHigh": true,
+        "impact": 3,
+        "suspect": 0,
+        "effect": "Großer Hebel, macht das Bild aber unschärfer.",
+        "tradeoff": "Unter 100 % wird das Bild weicher.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.ViewDistanceQuality",
+        "label": "Sichtweite",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Nah"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Weit"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 1,
+        "effect": "Spürbar; weit hilft, Gegner und Beute früher zu sehen.",
+        "tradeoff": "Niedriger = Objekte tauchen später auf.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.ShadowQuality",
+        "label": "Schatten",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Aus"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 3,
+        "suspect": 1,
+        "effect": "Großer Hebel.",
+        "tradeoff": "Aus = flacheres Bild, Gegner im Schatten aber oft besser sichtbar.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.AntiAliasingQuality",
+        "label": "Kantenglättung",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Aus"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 1,
+        "suspect": 0,
+        "effect": "Gering bis spürbar.",
+        "tradeoff": "Aus = flimmernde Kanten.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.TextureQuality",
+        "label": "Texturen",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 1,
+        "suspect": 3,
+        "effect": "Kaum FPS, solange der Grafikspeicher reicht – sonst Ruckler.",
+        "tradeoff": "Niedriger = matschigere Oberflächen.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.EffectsQuality",
+        "label": "Effekte",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 1,
+        "effect": "Spürbar in Gefechten.",
+        "tradeoff": "Niedriger = schlichtere Explosionen.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.PostProcessQuality",
+        "label": "Nachbearbeitung",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 0,
+        "effect": "Spürbar.",
+        "tradeoff": "Niedriger = weniger Bloom und Filmeffekte.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.GlobalIlluminationQuality",
+        "label": "Globale Beleuchtung",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 3,
+        "suspect": 1,
+        "effect": "Großer Hebel im DirectX-12-Modus.",
+        "tradeoff": "Niedriger = weniger realistisches Licht.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.ReflectionQuality",
+        "label": "Spiegelungen",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 0,
+        "effect": "Spürbar im DirectX-12-Modus.",
+        "tradeoff": "Niedriger = weniger Spiegelungen.",
+        "sources": [
+          "ue-scalability",
+          "ue-gus"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.FoliageQuality",
+        "label": "Pflanzen und Gras",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 0,
+        "effect": "Spürbar in Wiesen und Wäldern.",
+        "tradeoff": "Niedriger = kahlere Landschaft.",
+        "sources": [
+          "ue-scalability"
+        ]
+      },
+      {
+        "key": "ScalabilityGroups|sg.ShadingQuality",
+        "label": "Materialien und Beleuchtung (Shading)",
+        "group": "Grafik",
+        "type": "enum",
+        "values": [
+          {
+            "v": "0",
+            "label": "Niedrig"
+          },
+          {
+            "v": "1",
+            "label": "Mittel"
+          },
+          {
+            "v": "2",
+            "label": "Hoch"
+          },
+          {
+            "v": "3",
+            "label": "Episch"
+          }
+        ],
+        "impact": 2,
+        "suspect": 0,
+        "effect": "Spürbar, vor allem auf schwächeren Grafikkarten.",
+        "tradeoff": "Niedriger = einfachere Oberflächen.",
+        "sources": [
+          "ue-scalability"
+        ]
+      }
+    ]
+  },
+  "presets": {
+    "fps": {
+      "low": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$unlimited",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "85.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "1",
+        "ScalabilityGroups|sg.ShadowQuality": "0",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "0",
+        "ScalabilityGroups|sg.TextureQuality": "0",
+        "ScalabilityGroups|sg.EffectsQuality": "0",
+        "ScalabilityGroups|sg.PostProcessQuality": "0",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "0",
+        "ScalabilityGroups|sg.ReflectionQuality": "0",
+        "ScalabilityGroups|sg.FoliageQuality": "0",
+        "ScalabilityGroups|sg.ShadingQuality": "0"
+      },
+      "mid": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$unlimited",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "2",
+        "ScalabilityGroups|sg.ShadowQuality": "0",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "0",
+        "ScalabilityGroups|sg.TextureQuality": "2",
+        "ScalabilityGroups|sg.EffectsQuality": "0",
+        "ScalabilityGroups|sg.PostProcessQuality": "0",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "0",
+        "ScalabilityGroups|sg.ReflectionQuality": "0",
+        "ScalabilityGroups|sg.FoliageQuality": "0",
+        "ScalabilityGroups|sg.ShadingQuality": "0"
+      },
+      "high": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$unlimited",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "3",
+        "ScalabilityGroups|sg.ShadowQuality": "0",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "1",
+        "ScalabilityGroups|sg.TextureQuality": "3",
+        "ScalabilityGroups|sg.EffectsQuality": "1",
+        "ScalabilityGroups|sg.PostProcessQuality": "0",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "0",
+        "ScalabilityGroups|sg.ReflectionQuality": "0",
+        "ScalabilityGroups|sg.FoliageQuality": "0",
+        "ScalabilityGroups|sg.ShadingQuality": "0"
+      }
+    },
+    "balanced": {
+      "low": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "2",
+        "ScalabilityGroups|sg.ShadowQuality": "0",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "1",
+        "ScalabilityGroups|sg.TextureQuality": "1",
+        "ScalabilityGroups|sg.EffectsQuality": "1",
+        "ScalabilityGroups|sg.PostProcessQuality": "1",
+        "ScalabilityGroups|sg.FoliageQuality": "0",
+        "ScalabilityGroups|sg.ShadingQuality": "0"
+      },
+      "mid": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "3",
+        "ScalabilityGroups|sg.ShadowQuality": "1",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "2",
+        "ScalabilityGroups|sg.TextureQuality": "2",
+        "ScalabilityGroups|sg.EffectsQuality": "1",
+        "ScalabilityGroups|sg.PostProcessQuality": "1",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "1",
+        "ScalabilityGroups|sg.ReflectionQuality": "1",
+        "ScalabilityGroups|sg.FoliageQuality": "1",
+        "ScalabilityGroups|sg.ShadingQuality": "1"
+      },
+      "high": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "3",
+        "ScalabilityGroups|sg.ShadowQuality": "2",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "3",
+        "ScalabilityGroups|sg.TextureQuality": "3",
+        "ScalabilityGroups|sg.EffectsQuality": "2",
+        "ScalabilityGroups|sg.PostProcessQuality": "2",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "2",
+        "ScalabilityGroups|sg.ReflectionQuality": "2",
+        "ScalabilityGroups|sg.FoliageQuality": "2",
+        "ScalabilityGroups|sg.ShadingQuality": "2"
+      }
+    },
+    "quality": {
+      "low": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "2",
+        "ScalabilityGroups|sg.ShadowQuality": "1",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "2",
+        "ScalabilityGroups|sg.TextureQuality": "1",
+        "ScalabilityGroups|sg.EffectsQuality": "1",
+        "ScalabilityGroups|sg.PostProcessQuality": "1",
+        "ScalabilityGroups|sg.FoliageQuality": "1",
+        "ScalabilityGroups|sg.ShadingQuality": "1"
+      },
+      "mid": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "3",
+        "ScalabilityGroups|sg.ShadowQuality": "2",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "3",
+        "ScalabilityGroups|sg.TextureQuality": "2",
+        "ScalabilityGroups|sg.EffectsQuality": "2",
+        "ScalabilityGroups|sg.PostProcessQuality": "2",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "2",
+        "ScalabilityGroups|sg.ReflectionQuality": "2",
+        "ScalabilityGroups|sg.FoliageQuality": "2",
+        "ScalabilityGroups|sg.ShadingQuality": "2"
+      },
+      "high": {
+        "/Script/Engine.GameUserSettings|FrameRateLimit": "$target",
+        "/Script/Engine.GameUserSettings|bUseVSync": "False",
+        "ScalabilityGroups|sg.ResolutionQuality": "100.000000",
+        "ScalabilityGroups|sg.ViewDistanceQuality": "3",
+        "ScalabilityGroups|sg.ShadowQuality": "3",
+        "ScalabilityGroups|sg.AntiAliasingQuality": "3",
+        "ScalabilityGroups|sg.TextureQuality": "3",
+        "ScalabilityGroups|sg.EffectsQuality": "3",
+        "ScalabilityGroups|sg.PostProcessQuality": "3",
+        "ScalabilityGroups|sg.GlobalIlluminationQuality": "3",
+        "ScalabilityGroups|sg.ReflectionQuality": "3",
+        "ScalabilityGroups|sg.FoliageQuality": "3",
+        "ScalabilityGroups|sg.ShadingQuality": "3"
+      }
+    }
+  },
+  "checklist": [
+    {
+      "id": "ue-fullscreen",
+      "text": "Fenstermodus „Vollbild“ wählen – das hat meist die geringste Verzögerung.",
+      "goals": [
+        "fps",
+        "balanced"
+      ]
+    },
+    {
+      "id": "ue-upscaler",
+      "text": "Bietet das Spiel DLSS, FSR oder XeSS an, probiere die Qualitätsstufe „Qualität“ – sie ist oft schneller als die Auflösung zu senken.",
+      "goals": [
+        "fps",
+        "balanced",
+        "quality"
+      ]
+    }
+  ],
+  "launchOptions": [],
+  "sources": [
+    {
+      "id": "ue-scalability",
+      "title": "Epic Games: Scalability Reference for Unreal Engine",
+      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/scalability-reference-for-unreal-engine",
+      "kind": "official",
+      "about": "Die sg.*-Gruppen (Auflösung, Sichtweite, Schatten, Effekte …) der Engine und ihre Stufen 0–3"
+    },
+    {
+      "id": "ue-gus",
+      "title": "Epic Games: UGameUserSettings (Unreal Engine API)",
+      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/GameFramework/UGameUserSettings",
+      "kind": "official",
+      "about": "GameUserSettings.ini: FrameRateLimit, bUseVSync und die Skalierungsgruppen"
+    }
+  ]
+}

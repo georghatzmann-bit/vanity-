@@ -1,5 +1,6 @@
 {
   "id": "minecraft",
+  "family": "minecraft",
   "name": "Minecraft Java",
   "fullName": "Minecraft: Java Edition",
   "mode": "files",

@@ -1,0 +1,38 @@
+{
+  "comment": "Fake Windows PC for the VELOX 4 game detection (core/Games.ps1): an official Fortnite (Epic) next to a Retrac-like community client with an old build in its own folder, a CS2 copy outside Steam, an Unreal game with no schema (Lumen Isles), a Unity game found by its files, a manual-only game, and a settings folder with no exe (GhostBay). Placeholder files only.",
+  "folders": {
+    "localAppData": "C:\\Users\\Gamer\\AppData\\Local",
+    "appData": "C:\\Users\\Gamer\\AppData\\Roaming",
+    "programData": "C:\\ProgramData",
+    "programFiles": "C:\\Program Files",
+    "programFilesX86": "C:\\Program Files (x86)",
+    "systemRoot": "C:\\Windows"
+  },
+  "drives": [
+    "C:\\",
+    "D:\\"
+  ],
+  "registry": {
+    "HKCU\\Software\\Valve\\Steam": {
+      "SteamPath": "c:/program files (x86)/steam"
+    },
+    "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam": {
+      "InstallPath": "C:\\Program Files (x86)\\Steam"
+    }
+  },
+  "processes": [
+    {
+      "name": "FortniteClient-Win64-Shipping",
+      "path": "D:\\Retrac\\Builds\\Fortnite-12.41\\FortniteGame\\Binaries\\Win64\\FortniteClient-Win64-Shipping.exe",
+      "title": "Fortnite",
+      "fullscreen": false
+    },
+    {
+      "name": "chrome",
+      "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "title": "Neuer Tab",
+      "fullscreen": false
+    }
+  ],
+  "appx": []
+}

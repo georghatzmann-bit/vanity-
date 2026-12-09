@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "checked": "2026-12-09",
+  "comment": "Spiele-Boost v2 (core/GamesBoost.ps1): der Katalog aller Wirkungen (effects) und welche davon pro Familie und pro Spiel VELOX in der Stufe „Auto“ selbst wählt. Jede Wirkung hat Begründung, ehrlichen Effekt, Nachteil, Rückweg und sagt, ob sie sich mit dem Gaming Lab messen lässt. Nichts hier verspricht FPS. Bedingungen (when): x3d = Ryzen X3D mit zwei Chiplets, desktop = kein Laptop, ramMaxGB = nur bei weniger Arbeitsspeicher, online = Online-Spiel, exe = Pfad zur .exe bekannt, schema = Einstellungsdatei im Tuner bekannt, steam = Steam-Spiel.",
+  "levels": [
+    { "id": "auto", "name": "Auto", "desc": "VELOX wählt pro Spiel die passenden Wirkungen aus – je nach Spiel-Familie und deinem PC. Du siehst vorher genau, was passiert." },
+    { "id": "custom", "name": "Angepasst", "desc": "Du schaltest jede Wirkung einzeln an oder aus." },
+    { "id": "ki", "name": "KI", "desc": "Die KI recherchiert für dieses Spiel im Web; VELOX prüft jeden Vorschlag gegen die Freigabeliste, wendet ihn an und misst nach." }
+  ],
+  "effects": [
+    {
+      "id": "priority", "kind": "reg", "group": "cpu", "label": "Hohe CPU-Priorität für das Spiel",
+      "why": "Windows gibt dem Spiel bei knapper CPU früher Rechenzeit als Hintergrundprogrammen.",
+      "effect": "Hilft vor allem, wenn im Hintergrund viel läuft. Auf einem ruhigen PC meist kaum messbar.",
+      "tradeoff": "Hintergrundprogramme (Aufnahme, Downloads) bekommen bei Volllast etwas weniger Zeit.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": { "exe": true }, "sources": ["ms-priority"]
+    },
+    {
+      "id": "gpu", "kind": "reg", "group": "gpu", "label": "Starke Grafikkarte für das Spiel",
+      "why": "Windows startet das Spiel immer auf der schnellsten Grafikkarte. Das zählt vor allem bei Laptops mit zwei Grafikchips.",
+      "effect": "Bei Laptops mit zwei Grafikchips oft ein großer Unterschied, bei einem PC mit nur einer Grafikkarte kaum messbar.",
+      "tradeoff": "Auf Laptops etwas mehr Stromverbrauch und Wärme.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": { "exe": true }, "sources": ["ms-gpu-pref"]
+    },
+    {
+      "id": "fso", "kind": "reg", "group": "windows", "label": "Vollbild-Optimierung aus (nur dieses Spiel)",
+      "why": "Echtes Vollbild statt des optimierten randlosen Modus. Hilft manchmal, wenn ein Spiel im Vollbild verzögert wirkt.",
+      "effect": "Laut Microsoft bei fast allen Spielen gleich schnell – meist kaum messbar. Nur behalten, wenn deine Messung es zeigt.",
+      "tradeoff": "Alt+Tab kann ein bisschen länger dauern.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": { "exe": true }, "sources": ["ms-fso"]
+    },
+    {
+      "id": "config", "kind": "config", "group": "game", "label": "Grafik-Einstellungen des Spiels",
+      "why": "VELOX ändert nur Werte in der Einstellungsdatei, die das Spiel selbst schreibt – genau so, als würdest du im Grafikmenü klicken. Die Werte kommen aus dem Schema der Spiel-Familie (Freigabeliste).",
+      "effect": "Der größte Hebel von allen – kann FPS und Ruckler spürbar ändern, geht aber auf Kosten der Optik.",
+      "tradeoff": "Einfachere Grafik. Das Spiel muss dafür geschlossen sein.",
+      "risk": "low", "reversible": true, "measurable": true, "when": { "schema": true }, "sources": []
+    },
+    {
+      "id": "tweaks", "kind": "tweaks", "group": "windows", "label": "Windows-Tweaks für dieses Spiel",
+      "why": "Ausgewählte, sichere VELOX-Tweaks aus dem Katalog, die zu diesem Spiel passen (z. B. Spielaufnahme im Hintergrund aus).",
+      "effect": "Je nach Tweak: weniger Hintergrundlast oder weniger Eingabeverzögerung. Kaum ein einzelner Tweak ist allein messbar.",
+      "tradeoff": "Siehe jeder einzelne Tweak.",
+      "risk": "safe", "reversible": true, "measurable": false, "when": {}, "sources": []
+    },
+    {
+      "id": "shadercache", "kind": "cache", "group": "cache", "label": "Shader-Cache aufräumen",
+      "why": "Grafiktreiber und Windows legen Zwischenspeicher für Shader an. Nach einem Treiberwechsel oder bei merkwürdigen Rucklern kann ein frisch aufgebauter Cache helfen. VELOX leert nur die dokumentierten Cache-Ordner der Treiber (siehe Liste).",
+      "effect": "Kann Ruckler nach Treiber-Updates beheben. Sonst oft kein Unterschied.",
+      "tradeoff": "Direkt danach baut das Spiel den Cache neu auf – die ersten Minuten ruckeln eher mehr. Der Cache ist nicht wiederherstellbar, er baut sich von selbst neu auf.",
+      "risk": "low", "reversible": false, "measurable": true, "when": {}, "sources": []
+    },
+    {
+      "id": "launch", "kind": "launch", "group": "game", "label": "Startoptionen",
+      "why": "Manche Spiele kennen Startoptionen, die z. B. die FPS-Grenze aufheben. VELOX zeigt nur Optionen aus der Freigabeliste des Spiels.",
+      "effect": "Je nach Option; kaum messbar außer bei FPS-Grenzen.",
+      "tradeoff": "Falsche Optionen können das Spiel am Start hindern. Bei Steam trägt VELOX sie nur ein, solange Steam geschlossen ist, und sichert die Datei vorher.",
+      "risk": "low", "reversible": true, "measurable": false, "when": {}, "sources": ["valve-cmd"]
+    },
+    {
+      "id": "dscp", "kind": "qos", "group": "network", "label": "Netzwerk: Spielverkehr markieren (DSCP 46)",
+      "why": "Windows markiert die Netzwerkpakete dieses Spiels als „Echtzeit“. Router, die das auswerten, können sie vorziehen.",
+      "effect": "Die meisten Heim-Router und Provider ignorieren die Markierung – dann ändert sich nichts. Mit FPS-Messung nicht zu sehen; prüfe sie im Bereich Netzwerk.",
+      "tradeoff": "Keiner. Die Richtlinie ist reiner Windows-Zustand und lässt sich entfernen.",
+      "risk": "safe", "reversible": true, "measurable": false, "when": { "exe": true, "online": true }, "sources": ["ms-qos"], "params": { "dscp": 46 }
+    },
+    {
+      "id": "session-power", "kind": "session", "group": "session", "label": "Energieplan „Höchstleistung“ solange das Spiel läuft",
+      "why": "VELOX schaltet den Energieplan nur für die Spielsitzung um und danach zurück (Spielmodus-Regel im Gaming Lab).",
+      "effect": "Verhindert, dass die CPU im Spiel zu früh heruntertaktet. Auf Desktop-PCs mit Höchstleistungs-Plan schon aktiv.",
+      "tradeoff": "Mehr Stromverbrauch und Wärme während des Spiels.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": { "desktop": true }, "sources": [], "rule": { "power": true }
+    },
+    {
+      "id": "session-x3d", "kind": "session", "group": "cpu", "label": "Spiel auf den Cache-Kernen (Ryzen X3D)",
+      "why": "Bei Ryzen mit zwei Chiplets und 3D-V-Cache liegt der große Cache nur auf einem Chiplet. VELOX legt das Spiel während der Sitzung auf diese Kerne.",
+      "effect": "Bei Spielen, die vom Cache profitieren, oft spürbar. Messen!",
+      "tradeoff": "Das Spiel nutzt dann nur die Kerne eines Chiplets. Manche Anti-Cheats erlauben die Änderung nicht – dann steht es im Protokoll.",
+      "risk": "low", "reversible": true, "measurable": true, "when": { "x3d": true }, "sources": [], "rule": { "x3d": true }
+    },
+    {
+      "id": "session-purge", "kind": "session", "group": "session", "label": "Standby-Speicher leeren, wenn der freie RAM knapp wird",
+      "why": "Windows hält zwischengespeicherte Daten im RAM. Wird der freie Speicher knapp, leert VELOX diese Liste während des Spiels.",
+      "effect": "Hilft bei Rucklern durch Speicherknappheit, vor allem bei wenig RAM. Sonst kaum messbar.",
+      "tradeoff": "Windows muss danach manche Daten neu von der Platte lesen.",
+      "risk": "low", "reversible": true, "measurable": true, "when": { "ramMaxGB": 16 }, "sources": [], "rule": { "purge": true, "purgeMB": 1024 }
+    },
+    {
+      "id": "session-quiet", "kind": "session", "group": "session", "label": "Benachrichtigungen stumm während des Spiels",
+      "why": "Windows zeigt während der Sitzung keine Banner. Danach ist alles wieder wie vorher.",
+      "effect": "Keine FPS-Wirkung – nur Ruhe und kein Fokusverlust durch Pop-ups.",
+      "tradeoff": "Du siehst während des Spiels keine Windows-Meldungen.",
+      "risk": "safe", "reversible": true, "measurable": false, "when": {}, "sources": [], "rule": { "quiet": true }
+    },
+    {
+      "id": "session-timer", "kind": "session", "group": "session", "label": "Feinere Timer-Auflösung (0,5 ms) während des Spiels",
+      "why": "Bei manchen Spielen sorgt ein feinerer Windows-Timer für gleichmäßigeres Timing. Gilt ab Windows 10 2004 nur für VELOX selbst.",
+      "effect": "Auf neuem Windows meist keine Wirkung auf das Spiel.",
+      "tradeoff": "Etwas mehr Stromverbrauch.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": {}, "sources": [], "rule": { "timer": true }
+    },
+    {
+      "id": "session-apps", "kind": "session", "group": "session", "label": "Cloud-Sync-Programme während des Spiels pausieren",
+      "why": "Programme wie OneDrive oder Dropbox sind nur pausiert (nicht beendet) und laufen nach dem Spiel von selbst weiter. VELOX pausiert nur, was gerade läuft und auf der Liste unten steht.",
+      "effect": "Weniger Hintergrund-Last durch Synchronisieren – kaum messbar, wenn nichts synchronisiert wird.",
+      "tradeoff": "Dateien synchronisieren erst nach dem Spiel.",
+      "risk": "safe", "reversible": true, "measurable": true, "when": {}, "sources": [], "rule": { "apps": true }
+    },
+    {
+      "id": "overlays", "kind": "advise", "group": "advice", "label": "Overlays und Aufnahme-Programme prüfen",
+      "why": "Overlays (Discord, Steam, NVIDIA, Game Bar, Afterburner) und Aufnahme-Programme hängen sich ins Spiel ein. Das kostet etwas Leistung und macht mit manchen Anti-Cheats Ärger.",
+      "effect": "VELOX schaltet hier nichts selbst um (die Einstellungen liegen in den jeweiligen Programmen), sondern sagt dir, was gerade läuft und wo du es abschaltest.",
+      "tradeoff": "Du verzichtest auf das Overlay, solange es aus ist.",
+      "risk": "safe", "reversible": true, "measurable": false, "when": {}, "sources": ["ms-gamebar"]
+    },
+    {
+      "id": "driver", "kind": "advise", "group": "advice", "label": "Treiber-Einstellungen (Hinweise)",
+      "why": "Der Grafiktreiber hat eigene Spiel-Profile. VELOX ändert diese nicht, zeigt dir aber, was für deine Grafikkarte sinnvoll sein kann.",
+      "effect": "Je nach Einstellung und Spiel; sicher nicht jedes Häkchen hilft.",
+      "tradeoff": "Siehe jeder Hinweis.",
+      "risk": "safe", "reversible": true, "measurable": false, "when": {}, "sources": ["nv-latency"]
+    }
+  ],
+  "families": {
+    "unreal":    { "auto": ["priority", "gpu", "config", "tweaks", "session-power", "session-x3d", "session-purge", "dscp", "overlays", "driver"] },
+    "source":    { "auto": ["priority", "gpu", "config", "tweaks", "session-power", "session-x3d", "session-purge", "dscp", "overlays", "driver"] },
+    "rage":      { "auto": ["priority", "gpu", "config", "tweaks", "session-power", "session-x3d", "session-purge", "overlays", "driver"] },
+    "minecraft": { "auto": ["priority", "gpu", "config", "tweaks", "session-power", "session-purge", "overlays", "driver"] },
+    "unity":     { "auto": ["priority", "gpu", "tweaks", "session-power", "session-purge", "overlays", "driver"] },
+    "generic":   { "auto": ["priority", "gpu", "tweaks", "overlays", "driver"] }
+  },
+  "games": {
+    "fortnite": { "online": true, "add": ["session-quiet"], "note": "Fortnite-Clients in anderen Ordnern (ältere Versionen, Community-Launcher) nutzen dieselbe Einstellungsdatei und bekommen dasselbe Profil." },
+    "valorant": { "online": true, "skip": ["priority"], "note": "VALORANT wird von Vanguard geschützt: VELOX fasst den Spielprozess nicht an (keine Priorität, keine Kern-Zuordnung)." },
+    "cs2": { "online": true },
+    "apex": { "online": true },
+    "r6siege": { "online": true },
+    "rocketleague": { "online": true },
+    "overwatch2": { "online": true },
+    "cod": { "online": true },
+    "lol": { "online": true },
+    "rust": { "online": true, "add": ["session-apps"] },
+    "gta5": { "online": false, "add": ["session-apps"] },
+    "gta5e": { "online": false },
+    "fivem": { "online": true, "add": ["session-apps", "shadercache"], "note": "FiveM lädt viel aus dem Netz: Cache und RAM sind hier oft wichtiger als Grafikregler." },
+    "minecraft": { "online": false, "add": ["session-apps"] },
+    "roblox": { "online": false }
+  },
+  "appsSuggest": [
+    { "exe": "OneDrive.exe", "name": "OneDrive", "mode": "suspend" },
+    { "exe": "Dropbox.exe", "name": "Dropbox", "mode": "suspend" },
+    { "exe": "GoogleDriveFS.exe", "name": "Google Drive", "mode": "suspend" },
+    { "exe": "MEGAsync.exe", "name": "MEGA", "mode": "suspend" }
+  ],
+  "sources": [
+    { "id": "ms-priority", "title": "Microsoft Learn: Scheduling Priorities", "url": "https://learn.microsoft.com/en-us/windows/win32/procthread/scheduling-priorities", "kind": "official" },
+    { "id": "ms-gpu-pref", "title": "Microsoft Support: Grafikeinstellungen pro App", "url": "https://support.microsoft.com/en-us/topic/3f006843-2c7e-4ed0-9a5e-f9389e535952", "kind": "official" },
+    { "id": "ms-fso", "title": "Microsoft DirectX Blog: Demystifying Full Screen Optimizations", "url": "https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations", "kind": "official" },
+    { "id": "ms-qos", "title": "Microsoft Learn: New-NetQosPolicy", "url": "https://learn.microsoft.com/en-us/powershell/module/netqos/new-netqospolicy", "kind": "official" },
+    { "id": "ms-gamebar", "title": "Microsoft Learn: Xbox Game Bar", "url": "https://learn.microsoft.com/en-us/gaming/game-bar/", "kind": "official" },
+    { "id": "nv-latency", "title": "NVIDIA: System Latency Optimization Guide", "url": "https://www.nvidia.com/en-us/geforce/guides/system-latency-optimization-guide/", "kind": "official" },
+    { "id": "valve-cmd", "title": "Valve Developer Community: Command Line Options", "url": "https://developer.valvesoftware.com/wiki/Command_line_options", "kind": "community" }
+  ]
+}

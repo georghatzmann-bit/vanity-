@@ -1114,7 +1114,10 @@ function Get-VxGameSources {
         @{ id = 'minecraft'; label = 'Minecraft'; fn = 'Find-VxMinecraftGames'; sec = 6 },
         @{ id = 'roblox'; label = 'Roblox'; fn = 'Find-VxRobloxGames'; sec = 3 },
         @{ id = 'other'; label = 'weitere Spiele'; fn = 'Find-VxUninstallGames'; sec = 8 },
-        @{ id = 'running'; label = 'laufende Spiele'; fn = 'Find-VxRunningGames'; sec = 4 }
+        @{ id = 'running'; label = 'laufende Spiele'; fn = 'Find-VxRunningGames'; sec = 4 },
+        # VELOX 4 (core/Games.ps1): by exe signature in any folder, and by running process - no store needed
+        @{ id = 'signature'; label = 'Spiele in eigenen Ordnern'; fn = 'Find-VxSignatureGames'; sec = 10 },
+        @{ id = 'procsig'; label = 'laufende Spiele (nach Programmname)'; fn = 'Find-VxSignatureProcesses'; sec = 4 }
     )
 }
 
@@ -1144,6 +1147,10 @@ function Find-VxGames($Sys, [bool]$Report = $false) {
         }
     }
     $Sys.Deadline = [DateTime]::MaxValue
+    # VELOX 4: which game, family, variant - from every signal that was seen (core/Games.ps1)
+    foreach ($g in @($found.list)) {
+        try { $null = Resolve-VxGameIdentity $Sys $g } catch { Write-VxFileLog 'warn' ('Spiel-Erkennung ' + [string]$g.path + ': ' + $_.Exception.Message) }
+    }
     return $found
 }
 
@@ -1151,6 +1158,17 @@ function ConvertTo-VxGameEntry($Raw) {
     $e = New-VxGameEntry ([string]$Raw.name) ([string]$Raw.path) ([string]$Raw.source)
     if ($Raw.appid) { $e['appid'] = [string]$Raw.appid }
     if ($Raw.running) { $e['running'] = $true }
+    # VELOX 4: family / variant / signals, then the user's own name, family and logo on top
+    $e['autoName'] = [string](Get-VxProp $Raw 'autoName' $Raw.name)
+    $e['autoFamily'] = [string](Get-VxProp $Raw 'family' 'generic')
+    $e['autoFamilyGame'] = [string](Get-VxProp $Raw 'familyGame' '')
+    $e['family'] = $e.autoFamily
+    $e['familyGame'] = $e.autoFamilyGame
+    $e['variant'] = Get-VxProp $Raw 'variant'
+    $e['version'] = Get-VxProp $Raw 'version'
+    $e['config'] = Get-VxProp $Raw 'config'
+    $e['detectedBy'] = @(Get-VxProp $Raw 'detectedBy' @())
+    $null = Merge-VxGameOverrides $e
     return $e
 }
 
@@ -1160,11 +1178,22 @@ function Get-VxRealGames {
     $ctx = $global:VxCtx
     $c = $null
     if ($ctx.ContainsKey('GameScan')) { $c = $ctx.GameScan }
-    if ($null -ne $c -and ([DateTime]::UtcNow - [DateTime]$c.at).TotalMinutes -lt 5) { return @($c.games) }
-    $found = Find-VxGames (Get-VxGameSystem) $false
-    $games = @(@($found.list) | ForEach-Object { ConvertTo-VxGameEntry $_ })
-    $ctx.GameScan = @{ at = [DateTime]::UtcNow; games = $games }
-    return $games
+    if ($null -ne $c -and ([DateTime]::UtcNow - [DateTime]$c.at).TotalMinutes -lt 5) { return @(@($c.games) | Where-Object { -not [bool](Get-VxProp $_ 'hidden' $false) }) }
+    $sys = Get-VxGameSystem
+    $found = Find-VxGames $sys $false
+    $all = @(@($found.list) | ForEach-Object { ConvertTo-VxGameEntry $_ })
+    # games added by hand (VELOX 4) are part of the list too
+    $seen = @{}
+    foreach ($g in $all) { $seen[([string]$g.path).ToLowerInvariant()] = $true }
+    foreach ($m in @((Get-VxGameOverrides).manual)) {
+        $p = [string](Get-VxProp $m 'path')
+        if (-not $p -or $seen.ContainsKey($p.ToLowerInvariant())) { continue }
+        $raw = @{ name = [string](Get-VxProp $m 'name' (Get-VxPathStem $p)); path = $p; source = 'manual'; appid = $null; running = $false; nameFromStore = $true; signals = @('manual') }
+        try { $all += ConvertTo-VxGameEntry (Resolve-VxGameIdentity $sys $raw) } catch { $null = $_ }
+    }
+    $ctx.GameScan = @{ at = [DateTime]::UtcNow; games = $all }
+    try { Save-VxGameKnown $all } catch { $null = $_ }
+    return @($all | Where-Object { -not [bool]$_.hidden })
 }
 
 # Off Windows: the fixture PC (tests/fixtures/games/pc) when it is there, else a fixed list.
@@ -1172,7 +1201,17 @@ function Get-VxSimGames {
     $sys = Get-VxGameSystem
     if ($null -ne $sys) {
         $found = Find-VxGames $sys $false
-        return @(@($found.list) | ForEach-Object { ConvertTo-VxGameEntry $_ })
+        $all = @(@($found.list) | ForEach-Object { ConvertTo-VxGameEntry $_ })
+        $seen = @{}
+        foreach ($g in $all) { $seen[([string]$g.path).ToLowerInvariant()] = $true }
+        foreach ($m in @((Get-VxGameOverrides).manual)) {
+            $p = [string](Get-VxProp $m 'path')
+            if (-not $p -or $seen.ContainsKey($p.ToLowerInvariant())) { continue }
+            $raw = @{ name = [string](Get-VxProp $m 'name' (Get-VxPathStem $p)); path = $p; source = 'manual'; appid = $null; running = $false; nameFromStore = $true; signals = @('manual') }
+            try { $all += ConvertTo-VxGameEntry (Resolve-VxGameIdentity $sys $raw) } catch { $null = $_ }
+        }
+        try { Save-VxGameKnown $all } catch { $null = $_ }
+        return @($all | Where-Object { -not [bool]$_.hidden })
     }
     $list = @(
         (New-VxGameEntry 'FiveM' 'C:\Users\Gamer\AppData\Local\FiveM\FiveM.exe' 'fivem'),
@@ -1398,15 +1437,41 @@ function Update-VxGameArt($Sys, $Raws, [int]$BudgetSec = 12) {
                     if ($png) { $icon = $png }
                 }
             }
-            if (-not $cover -and -not $icon) { $dtos[$id] = [ordered]@{ cover = $false; icon = $false; shape = $null; v = '' }; continue }
+            # the user's own logo wins over everything a launcher or the exe offers (VELOX 4)
+            $ownLogo = Get-VxGameLogoFile $id
+            if ($ownLogo) { $cover = $null; $icon = $ownLogo }
+            if (-not $cover -and -not $icon) { $dtos[$id] = [ordered]@{ cover = $false; icon = $false; shape = $null; v = ''; source = 'none' }; continue }
             $stamp = ''
             foreach ($f in @($cover, $icon)) { if ($f) { $stamp += $f + '|' + ([IO.File]::GetLastWriteTimeUtc($f)).Ticks + '|' } }
             $v = Get-VxShortHash $stamp
             $shape = 'wide'
             if ($r.shape -eq 'tall') { $shape = 'tall' }
             $map[$id] = @{ cover = $cover; icon = $icon; v = $v }
-            $dtos[$id] = [ordered]@{ cover = [bool]$cover; icon = [bool]$icon; shape = $shape; v = $v }
+            $src = 'store'
+            if ($ownLogo) { $src = 'own' } elseif (-not $r.cover -and $icon) { $src = 'exe' }
+            $dtos[$id] = [ordered]@{ cover = [bool]$cover; icon = [bool]$icon; shape = $shape; v = $v; source = $src }
         } catch { Write-VxFileLog 'warn' ('Spiele-Bild ' + [string]$r.path + ': ' + $_.Exception.Message) }
+    }
+    # a variant of a known game (e.g. a Fortnite client outside the Epic install) shows the art of the
+    # base game when that one is on the PC: the correct logo for the variant (VELOX 4)
+    foreach ($r in @($Raws)) {
+        try {
+            if ($null -eq (Get-VxProp $r 'variant')) { continue }
+            $id = Get-VxShortHash ([string]$r.path).ToLowerInvariant()
+            $mine = $dtos[$id]
+            if ($null -ne $mine -and ($mine.cover -or $mine.source -eq 'own')) { continue }
+            $base = @(@($Raws) | Where-Object { $null -eq (Get-VxProp $_ 'variant') -and [string](Get-VxProp $_ 'familyGame' '') -eq [string](Get-VxProp $r 'familyGame' '') -and $dtos[(Get-VxShortHash ([string]$_.path).ToLowerInvariant())].cover })[0]
+            if ($null -eq $base) { continue }
+            $bid = Get-VxShortHash ([string]$base.path).ToLowerInvariant()
+            $bm = $map[$bid]
+            $own = $map[$id]
+            $icon2 = $null
+            if ($null -ne $own) { $icon2 = $own.icon }
+            if (-not $icon2) { $icon2 = $bm.icon }
+            $v2 = Get-VxShortHash ([string]$bm.v + '|' + [string]$icon2)
+            $map[$id] = @{ cover = $bm.cover; icon = $icon2; v = $v2 }
+            $dtos[$id] = [ordered]@{ cover = $true; icon = [bool]$icon2; shape = $dtos[$bid].shape; v = $v2; source = 'base'; baseId = $bid }
+        } catch { Write-VxFileLog 'warn' ('Spiele-Bild (Variante) ' + [string]$r.path + ': ' + $_.Exception.Message) }
     }
     Save-VxGameArtMap
     return $dtos
@@ -1439,17 +1504,30 @@ function Add-VxGameIconArt($Game) {
 
 function Invoke-VxGamesDetectJob($Params) {
     $ctx = $global:VxCtx
+    $sw = [Diagnostics.Stopwatch]::StartNew()
     Set-VxProgress 0.02 'Suche installierte Spiele ...'
     $sys = Get-VxGameSystem
     $found = Find-VxGames $sys $true
     $raws = New-Object System.Collections.ArrayList
     foreach ($r in $found.list) { [void]$raws.Add($r) }
-    # games boosted earlier stay visible
+    $ov = Get-VxGameOverrides
+    # games added by hand (VELOX 4) and games boosted earlier stay visible, also when no source finds them
+    foreach ($m in @($ov.manual)) {
+        $p = [string](Get-VxProp $m 'path')
+        if (-not $p -or $found.seen.ContainsKey($p.ToLowerInvariant())) { continue }
+        $found.seen[$p.ToLowerInvariant()] = $true
+        $raw = @{ name = [string](Get-VxProp $m 'name' (Get-VxPathStem $p)); path = $p; source = 'manual'; appid = $null; cover = $null; shape = $null; icon = $null; running = $false; nameFromStore = $true; signals = @('manual') }
+        try { $null = Resolve-VxGameIdentity $sys $raw } catch { $null = $_ }
+        $raw['missing'] = -not (Test-VxGameFile $sys $p)
+        [void]$raws.Add($raw)
+    }
     foreach ($s in @($ctx.Settings.games)) {
         $p = [string](Get-VxProp $s 'path')
         if (-not $p -or $found.seen.ContainsKey($p.ToLowerInvariant())) { continue }
         $found.seen[$p.ToLowerInvariant()] = $true
-        [void]$raws.Add(@{ name = [string](Get-VxProp $s 'name' (Get-VxPathStem $p)); path = $p; source = [string](Get-VxProp $s 'source' 'manual'); appid = $null; cover = $null; shape = $null; icon = $null })
+        $raw = @{ name = [string](Get-VxProp $s 'name' (Get-VxPathStem $p)); path = $p; source = [string](Get-VxProp $s 'source' 'manual'); appid = $null; cover = $null; shape = $null; icon = $null; nameFromStore = $true }
+        try { $null = Resolve-VxGameIdentity $sys $raw } catch { $null = $_ }
+        [void]$raws.Add($raw)
     }
     Test-VxCancel
     Set-VxProgress 0.8 'Lade Spiele-Bilder ...'
@@ -1458,18 +1536,26 @@ function Invoke-VxGamesDetectJob($Params) {
     $plain = New-Object System.Collections.ArrayList
     foreach ($r in $raws) {
         $e = ConvertTo-VxGameEntry $r
+        if ([bool](Get-VxProp $r 'missing' $false)) { $e['missing'] = $true }
         [void]$plain.Add($e)
         $dto = [ordered]@{}
         foreach ($k in @($e.Keys)) { $dto[$k] = $e[$k] }
         $a = $art[[string]$e.id]
         if ($null -eq $a) { $a = [ordered]@{ cover = $false; icon = $false; shape = $null; v = '' } }
         $dto['art'] = $a
-        [void]$games.Add($dto)
+        if (-not [bool]$e.hidden) { [void]$games.Add($dto) }
     }
     $ctx.GameScan = @{ at = [DateTime]::UtcNow; games = $plain.ToArray() }
+    try { Save-VxGameKnown $plain } catch { $null = $_ }
+    $sugg = @()
+    try { $sugg = @(Get-VxGameConfigSuggestions $sys $plain.ToArray()) } catch { $sugg = @() }
     if ($games.Count -eq 1) { Write-VxLog 'ok' '1 Spiel gefunden.' } else { Write-VxLog 'ok' ("{0} Spiele gefunden." -f $games.Count) }
+    $variants = @($games | Where-Object { $null -ne $_.variant }).Count
+    if ($variants -gt 0) { Write-VxLog 'info' ('{0} davon liegen außerhalb ihres Stores (eigener Client oder Ordner) und sind trotzdem als Spiel erkannt.' -f $variants) }
     Set-VxProgress 1 'Fertig'
-    return [ordered]@{ games = $games.ToArray() }
+    $stats = [ordered]@{ ms = [int]$sw.ElapsedMilliseconds; dirsScanned = 0; truncated = $false }
+    if ($null -ne $sys -and $null -ne $sys.ScanStats) { $stats.dirsScanned = [int]$sys.ScanStats.dirs; $stats.truncated = [bool]$sys.ScanStats.truncated }
+    return [ordered]@{ games = $games.ToArray(); suggestions = $sugg; stats = $stats; families = @((Get-VxGameFamilyIds) | ForEach-Object { Get-VxGameFamilyDto $_ }) }
 }
 
 function Test-VxExePath([string]$Path) {
@@ -1510,6 +1596,70 @@ function Set-VxLayerFlag([string]$Current, [string]$Flag, [bool]$On) {
     return $s
 }
 
+# The three Windows-level boosts of one exe (CPU priority "high" via IFEO, strong GPU, fullscreen optimisation
+# off), journalled. $Prio/$Gpu/$Fso: $true = on, $false = off, $null = leave as it is. $Saved: what was there
+# before the priority boost (the shared IFEO value is only ever undone back to that). Returns @{ saved; errors }.
+function Set-VxGameWindowsJ($J, [string]$Path, $Prio, $Gpu, $Fso, $Saved) {
+    $exe = Get-VxPathLeaf ($Path)
+    $errors = @()
+    # 1) CPU priority "high" via Image File Execution Options (per exe name). The value is
+    #    shared with the games.*-priority catalog tweaks and with other tools, so the booster
+    #    remembers what was there before and only ever undoes its own change.
+    if ($null -ne $Prio) {
+        try {
+            $ifeo = Get-VxIfeoPerfPath $exe
+            $cur = Get-VxRegSnapshot $ifeo 'CpuPriorityClass'
+            $isHigh = ($cur.exists -and [long]$cur.value -eq 3)
+            if ([bool]$Prio) {
+                if (-not $isHigh -and $null -eq $Saved) { $Saved = @{ value = $cur; keyExisted = [bool](Test-VxRegKey $ifeo) } }
+                $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' 'DWord' 3 'game'
+            } elseif ($isHigh) {
+                $tw = Get-VxPriorityTweakFor $exe
+                if ($tw) {
+                    $tn = [string](Get-VxTweak $tw).name
+                    Write-VxLog 'info' ("Hohe CPU-Priorität bleibt an: sie kommt vom Tweak '{0}'. Zum Ausschalten den Tweak zurücksetzen." -f $tn)
+                } else {
+                    $bv = Get-VxProp $Saved 'value'
+                    if ($null -ne $bv -and (Get-VxProp $bv 'exists') -eq $true -and @('DWord', 'QWord', 'String') -contains [string](Get-VxProp $bv 'kind')) {
+                        $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' ([string](Get-VxProp $bv 'kind')) (Get-VxProp $bv 'value') 'game'
+                    } else {
+                        $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' $null $null 'game'
+                    }
+                    # delete the key only when VELOX created it (or nobody knows) and it is empty now
+                    $keyExisted = [bool](Get-VxProp $Saved 'keyExisted' $false)
+                    if (-not $keyExisted -and (Test-VxRegKey $ifeo) -and @(Get-VxRegValueNames $ifeo).Count -eq 0 -and @(Get-VxRegSubKeys $ifeo).Count -eq 0) {
+                        $null = Set-VxRegKeyJ $J $ifeo $false 'game'
+                    }
+                    $Saved = $null
+                }
+            }
+        } catch { $errors += (Get-VxErrorText $_ 'CPU-Priorität') }
+    }
+    # 2) high-performance GPU
+    if ($null -ne $Gpu) {
+        try {
+            $gk = 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences'
+            $cur = Get-VxRegValue $gk $Path
+            $curText = ''
+            if ($cur.exists) { $curText = [string]$cur.value }
+            $new = Set-VxGpuPrefString $curText ([bool]$Gpu)
+            if ($null -eq $new) { $null = Set-VxRegJ $J $gk $Path $null $null 'game' } else { $null = Set-VxRegJ $J $gk $Path 'String' $new 'game' }
+        } catch { $errors += (Get-VxErrorText $_ 'Grafikkarte') }
+    }
+    # 3) disable fullscreen optimizations, keep other compatibility flags
+    if ($null -ne $Fso) {
+        try {
+            $lk = 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+            $cur = Get-VxRegValue $lk $Path
+            $curText = ''
+            if ($cur.exists) { $curText = [string]$cur.value }
+            $new = Set-VxLayerFlag $curText 'DISABLEDXMAXIMIZEDWINDOWEDMODE' ([bool]$Fso)
+            if ($null -eq $new) { $null = Set-VxRegJ $J $lk $Path $null $null 'game' } else { $null = Set-VxRegJ $J $lk $Path 'String' $new 'game' }
+        } catch { $errors += (Get-VxErrorText $_ 'Vollbild-Optimierung') }
+    }
+    return @{ saved = $Saved; errors = $errors }
+}
+
 function Invoke-VxGameBoostJob($Params) {
     $ctx = $global:VxCtx
     $path = ([string](Get-VxProp $Params 'path')).Trim()
@@ -1525,55 +1675,9 @@ function Invoke-VxGameBoostJob($Params) {
     Invoke-VxAutoRestorePoint ('Spiele-Boost: ' + $exe) $J
     $errors = @()
     try {
-        # 1) CPU priority "high" via Image File Execution Options (per exe name). The value is
-        #    shared with the games.*-priority catalog tweaks and with other tools, so the booster
-        #    remembers what was there before and only ever undoes its own change.
-        try {
-            $ifeo = Get-VxIfeoPerfPath $exe
-            $cur = Get-VxRegSnapshot $ifeo 'CpuPriorityClass'
-            $isHigh = ($cur.exists -and [long]$cur.value -eq 3)
-            if ($prio) {
-                if (-not $isHigh -and $null -eq $saved) { $saved = @{ value = $cur; keyExisted = [bool](Test-VxRegKey $ifeo) } }
-                $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' 'DWord' 3 'game'
-            } elseif ($isHigh) {
-                $tw = Get-VxPriorityTweakFor $exe
-                if ($tw) {
-                    $tn = [string](Get-VxTweak $tw).name
-                    Write-VxLog 'info' ("Hohe CPU-Priorität bleibt an: sie kommt vom Tweak '{0}'. Zum Ausschalten den Tweak zurücksetzen." -f $tn)
-                } else {
-                    $bv = Get-VxProp $saved 'value'
-                    if ($null -ne $bv -and (Get-VxProp $bv 'exists') -eq $true -and @('DWord', 'QWord', 'String') -contains [string](Get-VxProp $bv 'kind')) {
-                        $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' ([string](Get-VxProp $bv 'kind')) (Get-VxProp $bv 'value') 'game'
-                    } else {
-                        $null = Set-VxRegJ $J $ifeo 'CpuPriorityClass' $null $null 'game'
-                    }
-                    # delete the key only when VELOX created it (or nobody knows) and it is empty now
-                    $keyExisted = [bool](Get-VxProp $saved 'keyExisted' $false)
-                    if (-not $keyExisted -and (Test-VxRegKey $ifeo) -and @(Get-VxRegValueNames $ifeo).Count -eq 0 -and @(Get-VxRegSubKeys $ifeo).Count -eq 0) {
-                        $null = Set-VxRegKeyJ $J $ifeo $false 'game'
-                    }
-                    $saved = $null
-                }
-            }
-        } catch { $errors += (Get-VxErrorText $_ 'CPU-Priorität') }
-        # 2) high-performance GPU
-        try {
-            $gk = 'HKCU\Software\Microsoft\DirectX\UserGpuPreferences'
-            $cur = Get-VxRegValue $gk $path
-            $curText = ''
-            if ($cur.exists) { $curText = [string]$cur.value }
-            $new = Set-VxGpuPrefString $curText $gpu
-            if ($null -eq $new) { $null = Set-VxRegJ $J $gk $path $null $null 'game' } else { $null = Set-VxRegJ $J $gk $path 'String' $new 'game' }
-        } catch { $errors += (Get-VxErrorText $_ 'Grafikkarte') }
-        # 3) disable fullscreen optimizations, keep other compatibility flags
-        try {
-            $lk = 'HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
-            $cur = Get-VxRegValue $lk $path
-            $curText = ''
-            if ($cur.exists) { $curText = [string]$cur.value }
-            $new = Set-VxLayerFlag $curText 'DISABLEDXMAXIMIZEDWINDOWEDMODE' $fso
-            if ($null -eq $new) { $null = Set-VxRegJ $J $lk $path $null $null 'game' } else { $null = Set-VxRegJ $J $lk $path 'String' $new 'game' }
-        } catch { $errors += (Get-VxErrorText $_ 'Vollbild-Optimierung') }
+        $r = Set-VxGameWindowsJ $J $path $prio $gpu $fso $saved
+        $saved = $r.saved
+        $errors = @($r.errors)
     } finally {
         $null = Complete-VxJournal $J
         Save-VxSim
@@ -1581,17 +1685,7 @@ function Invoke-VxGameBoostJob($Params) {
     $name = [string](Get-VxProp $Params 'name' '')
     if (-not $name) { $name = Get-VxPathStem ($exe) }
     $source = [string](Get-VxProp $Params 'source' 'manual')
-    $game = New-VxGameEntry $name $path $source
-    # remember boosted games in settings.games
-    $list = New-Object System.Collections.ArrayList
-    foreach ($g in @($ctx.Settings.games)) { if ([string](Get-VxProp $g 'path') -ine $path) { [void]$list.Add($g) } }
-    if ($game.boost.priority -or $game.boost.gpu -or $game.boost.fso) {
-        $e = [ordered]@{ id = $game.id; name = $game.name; exe = $game.exe; path = $game.path; source = $game.source; boost = $game.boost }
-        if ($game.boost.priority -and $null -ne $saved) { $e['saved'] = $saved }
-        [void]$list.Add($e)
-    }
-    $ctx.Settings.games = $list.ToArray()
-    Save-VxSettings
+    $game = Save-VxGameBoostSettings $name $path $source $saved
     # a game added by hand gets its exe icon (Windows); detected games keep their launcher art
     $artDto = $null
     try { $artDto = Add-VxGameIconArt $game } catch { $artDto = $null }
@@ -1603,6 +1697,23 @@ function Invoke-VxGameBoostJob($Params) {
     Write-VxLog 'ok' ("{0}: Boost gespeichert." -f $name)
     Set-VxProgress 1 'Fertig'
     return [ordered]@{ ok = $true; game = $game }
+}
+
+# Remembers the boosted game in settings.games (removed again when all three boosts are off) and
+# returns its entry. $Saved = the IFEO value from before the priority boost.
+function Save-VxGameBoostSettings([string]$Name, [string]$Path, [string]$Source, $Saved) {
+    $ctx = $global:VxCtx
+    $game = New-VxGameEntry $Name $Path $Source
+    $list = New-Object System.Collections.ArrayList
+    foreach ($g in @($ctx.Settings.games)) { if ([string](Get-VxProp $g 'path') -ine $Path) { [void]$list.Add($g) } }
+    if ($game.boost.priority -or $game.boost.gpu -or $game.boost.fso) {
+        $e = [ordered]@{ id = $game.id; name = $game.name; exe = $game.exe; path = $game.path; source = $game.source; boost = $game.boost }
+        if ($game.boost.priority -and $null -ne $Saved) { $e['saved'] = $Saved }
+        [void]$list.Add($e)
+    }
+    $ctx.Settings.games = $list.ToArray()
+    Save-VxSettings
+    return $game
 }
 
 # ================================================================== file picker

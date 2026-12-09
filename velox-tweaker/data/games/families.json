@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "checked": "2026-12-09",
+  "comment": "Spiel-Familien (Engine bzw. Konfigurations-Familie) für die Spielerkennung v2 (core/Games.ps1). Eine Familie sagt, WELCHE Art Einstellungsdatei ein Spiel hat und welches Tuner-Schema und welches Boost-Profil für unbekannte Spiele dieser Art gelten. Jede Marke (marker) bringt Punkte; die Familie mit den meisten Punkten (mindestens 3) gewinnt. Nichts davon ist an einen Launcher gebunden.",
+  "families": [
+    {
+      "id": "unreal",
+      "name": "Unreal Engine",
+      "short": "UE",
+      "desc": "Spiele mit der Unreal Engine (Fortnite, Rocket League, VALORANT, viele Indie-Spiele). Die Grafik steht in GameUserSettings.ini.",
+      "markers": [
+        { "kind": "exe", "glob": "*-Win64-Shipping*.exe", "weight": 3 },
+        { "kind": "exe", "glob": "*-WinGDK-Shipping*.exe", "weight": 3 },
+        { "kind": "exe", "glob": "*-Win32-Shipping*.exe", "weight": 3 },
+        { "kind": "path", "regex": "\\\\binaries\\\\(win64|wingdk|win32)\\\\", "weight": 1 },
+        { "kind": "dirAbove", "name": "Engine", "levels": 4, "weight": 2 },
+        { "kind": "dirAbove", "name": "Content", "levels": 3, "weight": 1 },
+        { "kind": "fileAbove", "path": "Engine\\Build\\Build.version", "levels": 5, "weight": 3 }
+      ],
+      "config": { "file": "GameUserSettings.ini", "root": "LOCALAPPDATA", "subdirs": ["WindowsNoEditor", "Windows", "WindowsClient", "WinGDK"] },
+      "version": { "kind": "ue-build-version", "file": "Engine\\Build\\Build.version", "levels": 6 },
+      "tuner": "unreal",
+      "boost": "unreal"
+    },
+    {
+      "id": "source",
+      "name": "Source Engine",
+      "short": "SRC",
+      "desc": "Spiele mit der Source-Engine von Valve (Counter-Strike 2, Dota 2, Team Fortress 2, Deadlock) und Verwandte (Apex Legends).",
+      "markers": [
+        { "kind": "exe", "glob": "cs2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "csgo.exe", "weight": 4 },
+        { "kind": "exe", "glob": "dota2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "hl2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "tf_win64.exe", "weight": 4 },
+        { "kind": "exe", "glob": "project8.exe", "weight": 4 },
+        { "kind": "exe", "glob": "deadlock.exe", "weight": 4 },
+        { "kind": "exe", "glob": "left4dead2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "portal2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "r5apex*.exe", "weight": 4 },
+        { "kind": "exe", "glob": "gmod.exe", "weight": 4 },
+        { "kind": "fileAbove", "path": "gameinfo.txt", "levels": 4, "weight": 3 },
+        { "kind": "fileAbove", "path": "steam.inf", "levels": 4, "weight": 2 }
+      ],
+      "config": { "file": "cfg", "root": "STEAM" },
+      "tuner": null,
+      "boost": "source"
+    },
+    {
+      "id": "rage",
+      "name": "RAGE (Rockstar)",
+      "short": "RAGE",
+      "desc": "GTA V, GTA V Enhanced, Red Dead Redemption 2 und die Mehrspieler-Clients FiveM, RedM, alt:V und RAGE MP.",
+      "markers": [
+        { "kind": "exe", "glob": "gta5.exe", "weight": 4 },
+        { "kind": "exe", "glob": "gta5_enhanced.exe", "weight": 4 },
+        { "kind": "exe", "glob": "playgtav.exe", "weight": 3 },
+        { "kind": "exe", "glob": "rdr2.exe", "weight": 4 },
+        { "kind": "exe", "glob": "fivem*.exe", "weight": 4 },
+        { "kind": "exe", "glob": "redm*.exe", "weight": 4 },
+        { "kind": "exe", "glob": "altv.exe", "weight": 4 },
+        { "kind": "exe", "glob": "ragemp_v.exe", "weight": 4 },
+        { "kind": "path", "regex": "\\\\fivem(\\.app)?\\\\", "weight": 2 }
+      ],
+      "config": { "file": "settings.xml", "root": "DOCUMENTS" },
+      "tuner": null,
+      "boost": "rage"
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "short": "MC",
+      "desc": "Minecraft Java Edition und Bedrock Edition.",
+      "markers": [
+        { "kind": "exe", "glob": "minecraft.windows.exe", "weight": 4 },
+        { "kind": "exe", "glob": "minecraftlauncher.exe", "weight": 4 },
+        { "kind": "exe", "glob": "minecraft.exe", "weight": 4 },
+        { "kind": "path", "regex": "\\\\\\.minecraft\\\\", "weight": 3 }
+      ],
+      "config": { "file": "options.txt", "root": "APPDATA" },
+      "tuner": null,
+      "boost": "minecraft"
+    },
+    {
+      "id": "unity",
+      "name": "Unity",
+      "short": "UNI",
+      "desc": "Spiele mit der Unity-Engine (Rust, Valheim, Among Us und viele Indie-Spiele). Die Grafik steckt meist in der Windows-Registry oder im Spiel-Menü.",
+      "markers": [
+        { "kind": "fileBeside", "name": "UnityPlayer.dll", "weight": 4 },
+        { "kind": "dirBeside", "name": "{stem}_Data", "weight": 3 }
+      ],
+      "config": { "file": null, "root": null },
+      "tuner": null,
+      "boost": "unity"
+    },
+    {
+      "id": "generic",
+      "name": "Allgemein",
+      "short": "PC",
+      "desc": "Eine Engine, die VELOX (noch) nicht erkennt. Es gelten nur die Windows-Einstellungen für das Spiel; Einstellungsdateien fasst VELOX hier nicht an.",
+      "markers": [],
+      "config": { "file": null, "root": null },
+      "tuner": null,
+      "boost": "generic"
+    }
+  ],
+  "variants": {
+    "comment": "Eine Variante ist ein bekanntes Spiel (Tuner-Schema), das außerhalb seines offiziellen Stores liegt: ein Client in einem eigenen Ordner, eine ältere Version, ein Community-Launcher. Das Spiel behält die Familie und das Schema des Basisspiels; Name, Version und Logo werden passend gesetzt.",
+    "genericFolders": ["games", "game", "spiele", "spiel", "program files", "program files (x86)", "programme", "programme (x86)", "builds", "build", "versions", "version", "releases", "clients", "client", "downloads", "download", "desktop", "documents", "dokumente", "apps", "app", "launcher", "launchers", "bin", "binaries", "install", "installs", "installed", "users", "appdata", "local", "roaming", "temp", "data", "files", "content", "win64", "windowsclient", "common", "steamapps", "library", "libraries", "software"],
+    "labelMaxLength": 24,
+    "seasons": {
+      "fortnite": {
+        "1": "Season 1", "2": "Season 2", "3": "Season 3", "4": "Season 4", "5": "Season 5", "6": "Season 6", "7": "Season 7", "8": "Season 8", "9": "Season 9", "10": "Season 10",
+        "11": "Kapitel 2 · Season 1", "12": "Kapitel 2 · Season 2", "13": "Kapitel 2 · Season 3", "14": "Kapitel 2 · Season 4", "15": "Kapitel 2 · Season 5", "16": "Kapitel 2 · Season 6", "17": "Kapitel 2 · Season 7", "18": "Kapitel 2 · Season 8",
+        "19": "Kapitel 3 · Season 1", "20": "Kapitel 3 · Season 2", "21": "Kapitel 3 · Season 3", "22": "Kapitel 3 · Season 4"
+      }
+    },
+    "branchRules": [
+      { "game": "fortnite", "regex": "Release-(\\d+)\\.(\\d+)", "format": "{0}.{1}", "major": 0 }
+    ]
+  }
+}

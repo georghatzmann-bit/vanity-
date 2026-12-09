@@ -57,15 +57,58 @@ function Get-VxTunerData([switch]$Fresh) {
         $pf = [string](Get-VxProp $g 'presetsFrom' '')
         if ($pf -and $null -ne $games[$pf]) { $g['presets'] = $games[$pf].presets; $g['_presetSources'] = @($games[$pf].sources) }
     }
-    $c = @{ dir = $dir; common = (ConvertTo-VxHashtable $common); games = $games; order = $order.ToArray() }
+    # schema templates of whole game families (data/tuner/families, VELOX 4): a game of a known engine that has
+    # no schema of its own gets the template of its family, with the project folder filled in
+    $families = [ordered]@{}
+    $fdir = [IO.Path]::Combine($dir, 'families')
+    if ([IO.Directory]::Exists($fdir)) {
+        foreach ($f in @([IO.Directory]::GetFiles($fdir, '*.json') | Sort-Object)) {
+            try { $fam = ConvertTo-VxHashtable (Read-VxJsonFile $f); $fam['_file'] = [IO.Path]::GetFileNameWithoutExtension($f); $families[[string]$fam.id] = $fam } catch { Write-VxFileLog 'warn' ('Tuner-Familie unlesbar: ' + $f + ': ' + $_.Exception.Message) }
+        }
+    }
+    $c = @{ dir = $dir; common = (ConvertTo-VxHashtable $common); games = $games; order = $order.ToArray(); families = $families }
     $global:VxTunerDataCache = $c
     return $c
 }
 
 function Get-VxTunerGame([string]$Id) {
     if (-not $Id) { return $null }
+    # VELOX 4: "f-<family>-<game id>" = the schema template of the family for one detected game
+    $m = [regex]::Match($Id, '^f-([a-z]+)-([a-f0-9]{10})$')
+    if ($m.Success) { return (New-VxTunerFamilySchema $m.Groups[1].Value $m.Groups[2].Value) }
     return (Get-VxTunerData).games[$Id]
 }
+
+# The schema of a game of a known family: the family template (data/tuner/families/<family>.json) with the
+# project folder(s) of that game in the settings path. $null when the family has no template or the game is not known.
+function New-VxTunerFamilySchema([string]$Family, [string]$GameId) {
+    $d = Get-VxTunerData
+    $tpl = $d.families[$Family]
+    if ($null -eq $tpl) { return $null }
+    $k = (Get-VxGameKnown)[$GameId]
+    if ($null -eq $k) { return $null }
+    $projects = @(@($k.projects) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^[A-Za-z0-9_][A-Za-z0-9_. -]{0,62}$' -and $_ -notmatch '\.\.' })
+    if ($projects.Count -eq 0 -and [string]$k.project) { $projects = @([string]$k.project) }
+    if ($projects.Count -eq 0) { return $null }
+    return (ConvertTo-VxTunerFamilySchema $tpl $Family ('f-' + $Family + '-' + $GameId) ([string]$k.name) (Get-VxPathLeaf ([string]$k.path)) $projects)
+}
+
+function ConvertTo-VxTunerFamilySchema($Tpl, [string]$Family, [string]$Id, [string]$Name, [string]$Exe, [string[]]$Projects) {
+    $paths = New-Object System.Collections.ArrayList
+    foreach ($pr in $Projects) { foreach ($pp in @($Tpl.paths)) { [void]$paths.Add(([string]$pp).Replace('{project}', $pr)) } }
+    if (-not $Name) { $Name = [string]$Tpl.name }
+    $cfg = ConvertTo-VxHashtable (ConvertTo-VxJsonCopy $Tpl.config)
+    $cfg['paths'] = $paths.ToArray()
+    return @{
+        id = $Id; name = $Name; fullName = $Name; mode = [string]$Tpl.mode; competitive = $false; antiCheat = [string]$Tpl.antiCheat
+        family = $Family; template = $Family; match = @{ exe = @($Exe.ToLowerInvariant()); names = @(); sources = @() }
+        processes = @($Exe); tweaks = @($Tpl.tweaks); note = [string]$Tpl.note; configs = @($cfg)
+        presets = (ConvertTo-VxHashtable (ConvertTo-VxJsonCopy $Tpl.presets)); checklist = @($Tpl.checklist); launchOptions = @($Tpl.launchOptions); sources = @($Tpl.sources)
+    }
+}
+
+# Deep copy through JSON (the template stays untouched when one game's paths are filled in).
+function ConvertTo-VxJsonCopy($Object) { return (ConvertFrom-VxJsonText (ConvertTo-VxJson $Object)) }
 
 # Every source a game may cite (its own + the ones of a keysFrom/presetsFrom game + common).
 function Get-VxTunerSources($Game) {
@@ -229,12 +272,27 @@ function Test-VxTunerData {
         foreach ($sid in @($w.sources)) { if (-not $commonIds.ContainsKey([string]$sid)) { $errs.Add('common.json: unbekannte Quelle ' + $sid) } }
     }
     $tokens = @(Get-VxTunerTokens)
-    foreach ($id in @($d.order)) {
-        $g = $d.games[$id]
+    # the schema templates of the families are checked like a game (with a probe project folder), VELOX 4
+    $checkList = New-Object System.Collections.ArrayList
+    foreach ($id in @($d.order)) { [void]$checkList.Add($d.games[$id]) }
+    foreach ($fid in @($d.families.Keys)) {
+        $tpl = $d.families[$fid]
+        $probe = ConvertTo-VxTunerFamilySchema $tpl ([string]$fid) ([string]$fid) '' 'probe.exe' @('Probe')
+        $probe['_file'] = [string]$tpl._file
+        $probe['_dir'] = 'families'
+        [void]$checkList.Add($probe)
+    }
+    foreach ($g in $checkList) {
         $p = 'games/' + $g._file + '.json'
+        if ($g.ContainsKey('_dir')) { $p = $g._dir + '/' + $g._file + '.json' }
         if ([string]$g.id -ne [string]$g._file) { $errs.Add($p + ': id passt nicht zum Dateinamen') }
         if ([string]$g.id -notmatch '^[a-z0-9]{2,20}$') { $errs.Add($p + ': ungültige id') }
         foreach ($k in @('name', 'fullName', 'antiCheat', 'note')) { if (-not [string](Get-VxProp $g $k '')) { $errs.Add($p + ': ' + $k + ' fehlt') } }
+        if (-not $g.ContainsKey('_dir')) {
+            $fam = [string](Get-VxProp $g 'family' '')
+            if (-not $fam) { $errs.Add($p + ': family fehlt (Spiel-Familie, data/games/families.json)') }
+            elseif ((Get-VxGameFamilyIds) -notcontains $fam) { $errs.Add($p + ': unbekannte Familie ' + $fam) }
+        }
         if (@('files', 'guide') -notcontains [string]$g.mode) { $errs.Add($p + ': mode muss files oder guide sein') }
         if (@($g.processes).Count -eq 0) { $errs.Add($p + ': processes fehlt') }
         foreach ($pr in @($g.processes)) { if ([string]$pr -notmatch '^[A-Za-z0-9_ .*\-]+\.exe$') { $errs.Add($p + ': ungültiger Prozessname ' + $pr) } }
@@ -834,8 +892,20 @@ function Get-VxTunerLastVerdict($S) {
 
 # ================================================================== game list (tuner-scan)
 
-# The schema for a detected game, or $null.
+# The schema for a detected game: its own schema (exe / name), else the template of its family, or $null.
 function Find-VxTunerSchema($Game) {
+    $s = Find-VxTunerStaticSchema $Game
+    if ($null -ne $s) { return $s }
+    $fam = [string](Get-VxProp $Game 'family' '')
+    $id = [string](Get-VxProp $Game 'id' '')
+    $fg = [string](Get-VxProp $Game 'familyGame' '')
+    if ($fg) { $s = Get-VxTunerGame $fg; if ($null -ne $s) { return $s } }
+    if ($fam -and $id -match '^[a-f0-9]{10}$' -and $null -ne (Get-VxTunerData).families[$fam]) { return (Get-VxTunerGame ('f-' + $fam + '-' + $id)) }
+    return $null
+}
+
+# The schema of data/tuner/games for a detected game (exe name, then name), or $null.
+function Find-VxTunerStaticSchema($Game) {
     $d = Get-VxTunerData
     $exe = ([string](Get-VxProp $Game 'exe' (Get-VxPathLeaf ([string](Get-VxProp $Game 'path' ''))))).ToLowerInvariant()
     $name = ([string](Get-VxProp $Game 'name' '')).ToLowerInvariant()
@@ -929,7 +999,9 @@ function New-VxTunerGameDto($Fs, $Schema, [string]$Key, $Detected, $Profiles) {
 
 function New-VxTunerSessionId { return ((Get-Date).ToString('yyyyMMdd-HHmmss') + '-' + (New-VxRandomHex 2)) }
 
-function Invoke-VxTunerAnalyzeJob($Params) {
+# The analysed session (hardware, config values, Windows level) as data - not saved. VELOX 4: the boost profile
+# (core/GamesBoost.ps1) previews the config changes with it.
+function New-VxTunerSessionData($Params) {
     $ctx = $global:VxCtx
     $key = [string](Get-VxProp $Params 'key' '')
     $goal = [string](Get-VxProp $Params 'goal' 'balanced')
@@ -1003,6 +1075,16 @@ function Invoke-VxTunerAnalyzeJob($Params) {
         analysis = [ordered]@{ configs = $configs.ToArray(); windows = [ordered]@{ exePath = $exePath; gpu = [bool](Get-VxProp $boost 'gpu' $false); fso = [bool](Get-VxProp $boost 'fso' $false) }; tweaks = $tweaks.ToArray(); running = $running; fsMode = $fs.mode }
         plan = $null; applied = @{}; rounds = @(); status = 'analyzed'; provider = ''; history = @(); pendingBefore = $null
     }
+    return $s
+}
+
+function Invoke-VxTunerAnalyzeJob($Params) {
+    $s = New-VxTunerSessionData $Params
+    $schema = $null
+    if ($s.schemaId) { $schema = Get-VxTunerGame ([string]$s.schemaId) }
+    $configs = @($s.analysis.configs)
+    $gameName = [string]$s.game.name
+    $goal = [string]$s.goal
     Add-VxTunerHistory $s ('Analyse: {0}, Ziel {1}' -f $gameName, (Get-VxTunerGoalLabel $goal))
     Save-VxTunerSession $s
     $found = @($configs | Where-Object { $_.found }).Count
@@ -1022,7 +1104,7 @@ function Get-VxTunerGoalLabel([string]$Goal) {
 function Get-VxTunerSessionDto($S) {
     $d = Get-VxTunerData
     $sch = $null
-    if ($S.schemaId) { $sch = $d.games[[string]$S.schemaId] }
+    if ($S.schemaId) { $sch = Get-VxTunerGame ([string]$S.schemaId) }
     $info = [ordered]@{ note = ''; antiCheat = ''; competitive = $false; mode = [string]$S.mode; sources = @(); launchOptions = @() }
     if ($null -ne $sch) {
         $info.note = [string]$sch.note; $info.antiCheat = [string]$sch.antiCheat; $info.competitive = [bool]$sch.competitive
@@ -1363,6 +1445,18 @@ function Get-VxTunerKnownConfigPaths {
             foreach ($pp in @($cfg.paths)) { foreach ($p in @(Resolve-VxTunerConfigFiles $fs ([string]$pp))) { $set[$p.ToLowerInvariant()] = $true } }
         }
     }
+    # VELOX 4: settings files of games of a known family (unknown games of an engine) and Steam's launch options file
+    try {
+        $known = Get-VxGameKnown
+        foreach ($gid in @($known.Keys)) {
+            $kk = $known[$gid]
+            if ($null -eq $kk -or $null -eq $d.families[[string]$kk.family]) { continue }
+            $sch = New-VxTunerFamilySchema ([string]$kk.family) ([string]$gid)
+            if ($null -eq $sch) { continue }
+            foreach ($cfg in @($sch.configs)) { foreach ($pp in @($cfg.paths)) { foreach ($p in @(Resolve-VxTunerConfigFiles $fs ([string]$pp))) { $set[$p.ToLowerInvariant()] = $true } } }
+        }
+        foreach ($p in @(Resolve-VxTunerConfigFiles $fs '%STEAM%\userdata\*\config\localconfig.vdf')) { $set[$p.ToLowerInvariant()] = $true }
+    } catch { $null = $_ }
     return $set
 }
 
@@ -1385,6 +1479,7 @@ function Restore-VxTunerFileEntry($J, $E) {
     if (-not [IO.File]::Exists($file)) { throw 'Die Sicherung der Einstellungsdatei fehlt.' }
     $sch = Get-VxTunerGame ([string](Get-VxProp $E 'game' ''))
     Assert-VxTunerClosed $sch
+    if ([string](Get-VxProp $E 'config' '') -eq 'steamlaunch') { Assert-VxSteamClosed }
     Restore-VxTunerBytes $fs $null ([string]$E.config) ([string]$E.path) ([IO.File]::ReadAllBytes($file)) ([string]$E.sha256Before) ([bool](Get-VxProp $E 'readOnlyBefore' $false)) $J $bdir
 }
 

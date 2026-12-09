@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "checked": "2026-12-09",
+  "comment": "Overlay- und Aufnahme-Konflikte, Treiber-Hinweise und die Shader-Cache-Ordner, die VELOX anfassen darf (core/GamesBoost.ps1). Overlays und Treiber ändert VELOX NICHT selbst – es erkennt sie und sagt dir, wo du sie abschaltest. Cache-Pfade laufen durch die Allow-List der Reinigung (core/Clean.ps1); nur Zwischenspeicher, die Treiber oder Windows von selbst neu aufbauen.",
+  "overlays": [
+    { "id": "discord", "name": "Discord-Overlay", "procs": ["Discord.exe"], "kind": "overlay", "level": "info",
+      "where": "Discord → Benutzereinstellungen → Spiel-Overlay → „Overlay aktivieren“ ausschalten (oder pro Spiel unter „Aktivitätsstatus“).",
+      "why": "Das Overlay hängt sich in die Grafik des Spiels. Es kostet wenig, kann aber Ruckler und Anti-Cheat-Meldungen auslösen." },
+    { "id": "steam", "name": "Steam-Overlay", "procs": ["GameOverlayUI.exe"], "kind": "overlay", "level": "info",
+      "where": "Steam → Einstellungen → Im Spiel → „Steam-Overlay im Spiel aktivieren“ ausschalten (oder pro Spiel in den Eigenschaften).",
+      "why": "Hängt sich in die Grafik des Spiels. Meist harmlos, bei manchen Spielen Ursache für Ruckler." },
+    { "id": "nvidia", "name": "NVIDIA-Overlay / Aufnahme", "procs": ["NVIDIA Overlay.exe", "NVIDIA Share.exe", "nvsphelper64.exe", "NVIDIA app.exe", "NVIDIA GeForce Experience.exe"], "kind": "recorder", "level": "warn",
+      "where": "NVIDIA app oder GeForce Experience → Einstellungen → Overlay im Spiel ausschalten (Alt+Z), „Sofortwiedergabe“ aus.",
+      "why": "Die Sofortwiedergabe nimmt dauernd im Hintergrund auf und braucht Grafikkarten-Leistung." },
+    { "id": "amd", "name": "AMD-Overlay / Aufnahme", "procs": ["RadeonSoftware.exe", "AMDRSServ.exe", "AMDRSSrcExt.exe"], "kind": "recorder", "level": "info",
+      "where": "AMD Software: Adrenalin Edition → Einstellungen → Aufnahme / Leistungs-Overlay ausschalten.",
+      "why": "Aufnahme und Overlay der AMD-Software kosten etwas Leistung, wenn sie im Hintergrund aktiv sind." },
+    { "id": "gamebar", "name": "Xbox Game Bar / Windows-Aufnahme", "procs": ["GameBar.exe", "GameBarFTServer.exe", "GameBarPresenceWriter.exe"], "kind": "recorder", "level": "warn",
+      "where": "Windows-Einstellungen → Spielen → Xbox Game Bar aus; und „Aufnahmen“ → „Im Hintergrund aufzeichnen“ aus. Der VELOX-Tweak „Spielaufnahme im Hintergrund aus“ erledigt den Teil mit der Aufzeichnung.",
+      "why": "Die Hintergrundaufnahme von Windows belegt dauerhaft Grafik- und Plattenleistung.", "tweak": "gaming.gamedvr-off" },
+    { "id": "afterburner", "name": "MSI Afterburner / RivaTuner (Overlay)", "procs": ["MSIAfterburner.exe", "RTSS.exe", "RTSSHooksLoader64.exe"], "kind": "overlay", "level": "warn",
+      "where": "RivaTuner Statistics Server → Anwendungserkennung → für dieses Spiel „Aus“ wählen.",
+      "why": "Der Overlay-Hook greift tief in das Spiel ein. Manche Anti-Cheats (z. B. bei Online-Shootern) mögen das nicht – VELOX rät hier vorsichtig zu prüfen, ob dein Spiel das erlaubt." },
+    { "id": "obs", "name": "OBS Studio (Aufnahme)", "procs": ["obs64.exe", "obs32.exe"], "kind": "recorder", "level": "info",
+      "where": "In OBS die Spielaufnahme-Quelle auf „Fenster aufnehmen“ statt „Spiel aufnehmen“ stellen, oder OBS schließen, wenn du nicht streamst.",
+      "why": "Aufnahme und Kodierung kosten Grafik- und CPU-Leistung. Das ist normal – es sollte dir nur bewusst sein." },
+    { "id": "overwolf", "name": "Overwolf (Overlay-Apps)", "procs": ["Overwolf.exe", "OverwolfBrowser.exe", "OverwolfHelper.exe"], "kind": "overlay", "level": "warn",
+      "where": "Overwolf → Einstellungen → „Spiel-Overlays“ und Autostart ausschalten.",
+      "why": "Overlay-Apps laufen neben dem Spiel und hängen sich ein; bei manchen Spielen sorgt das für Ruckler." },
+    { "id": "medal", "name": "Medal / andere Clip-Programme", "procs": ["Medal.exe", "Medal-Encoder.exe", "Outplayed.exe"], "kind": "recorder", "level": "info",
+      "where": "Im jeweiligen Programm die Hintergrundaufnahme ausschalten oder das Programm vor dem Spielen beenden.",
+      "why": "Clip-Programme nehmen im Hintergrund auf und brauchen dafür dauerhaft Leistung." }
+  ],
+  "driver": {
+    "nvidia": {
+      "name": "NVIDIA",
+      "items": [
+        { "id": "nv-power", "text": "NVIDIA-Systemsteuerung → 3D-Einstellungen verwalten → Programmeinstellungen → dieses Spiel → „Energieverwaltungsmodus“ auf „Maximale Leistung bevorzugen“.", "why": "Hält die Grafikkarte im Spiel auf hohem Takt. Wirkt am meisten, wenn die Karte sonst im Spiel heruntertaktet." },
+        { "id": "nv-latency", "text": "Unterstützt das Spiel NVIDIA Reflex, schalte es im Spiel auf „An“ oder „An + Boost“. Nur ohne Reflex: „Modus für geringe Latenz“ im Treiber auf „An“.", "why": "Reflex senkt die Verzögerung zwischen Klick und Bild und ist der Treiber-Einstellung vorzuziehen." },
+        { "id": "nv-cache", "text": "NVIDIA-Systemsteuerung → „Shader-Cache-Größe“ auf „Treiber-Standard“ lassen.", "why": "Ein zu kleiner Cache lässt Shader öfter neu kompilieren (Ruckler)." }
+      ]
+    },
+    "amd": {
+      "name": "AMD",
+      "items": [
+        { "id": "amd-antilag", "text": "AMD Software → Spiele → dieses Spiel → „Radeon Anti-Lag“ nur einschalten, wenn das Spiel es offiziell unterstützt; bei Spielen mit Anti-Cheat vorsichtig sein.", "why": "Senkt die Eingabeverzögerung; ein früherer Treiber-Zweig (Anti-Lag+) löste bei einigen Anti-Cheat-Spielen Sperren aus." },
+        { "id": "amd-sync", "text": "„Radeon Enhanced Sync“ und „Radeon Boost“ für kompetitive Spiele ausschalten.", "why": "Beide können die Bilder ungleichmäßiger machen; kompetitive Spieler schalten sie meist ab." }
+      ]
+    },
+    "intel": {
+      "name": "Intel",
+      "items": [
+        { "id": "intel-power", "text": "Intel Arc Control / Grafik-Kommandozentrale → System → Energie auf „Höchstleistung“ stellen (am Netzteil).", "why": "Grafik im Prozessor teilt sich Leistung mit der CPU – auf dem Netzteil ist mehr drin als im Akkubetrieb." }
+      ]
+    },
+    "any": {
+      "name": "Allgemein",
+      "items": [
+        { "id": "any-drivers", "text": "Nimm den aktuellen Treiber des Herstellers, aber installiere ihn erst, wenn eine Version mindestens eine Woche draußen ist.", "why": "Neue Treiber bringen manchmal Fehler mit; eine Woche später ist meist klar, ob es Probleme gibt." }
+      ]
+    }
+  },
+  "caches": [
+    { "id": "nvidia-dx", "label": "NVIDIA DirectX-Shader-Cache", "vendor": "nvidia", "paths": ["%LOCALAPPDATA%\\NVIDIA\\DXCache\\*", "%LOCALAPPDATA%\\NVIDIA\\GLCache\\*", "%LOCALLOW%\\NVIDIA\\PerDriverVersion\\DXCache\\*"], "note": "Vom NVIDIA-Treiber angelegt; wird beim nächsten Spielstart neu aufgebaut." },
+    { "id": "amd-dx", "label": "AMD Shader-Cache", "vendor": "amd", "paths": ["%LOCALAPPDATA%\\AMD\\DxCache\\*", "%LOCALAPPDATA%\\AMD\\DxcCache\\*", "%LOCALAPPDATA%\\AMD\\GLCache\\*", "%LOCALAPPDATA%\\AMD\\VkCache\\*"], "note": "Vom AMD-Treiber angelegt; wird beim nächsten Spielstart neu aufgebaut." },
+    { "id": "intel-shader", "label": "Intel Shader-Cache", "vendor": "intel", "paths": ["%LOCALAPPDATA%\\Intel\\ShaderCache\\*"], "note": "Vom Intel-Grafiktreiber angelegt; wird neu aufgebaut." },
+    { "id": "d3d", "label": "Windows Direct3D-Shader-Cache", "vendor": "any", "paths": ["%LOCALAPPDATA%\\D3DSCache\\*"], "note": "Von Windows (DirectX) selbst angelegt; wird neu aufgebaut." },
+    { "id": "steam", "label": "Steam-Shader-Cache (steamapps\\shadercache)", "vendor": "any", "steam": true, "paths": ["%STEAM%\\steamapps\\shadercache\\{appid}\\*"], "note": "Steam legt ihn pro Spiel an und baut ihn beim Start neu auf." }
+  ]
+}

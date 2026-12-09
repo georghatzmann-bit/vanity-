@@ -27,6 +27,8 @@ function Get-VxTunerResearchSchema {
             manual = @{ type = 'array'; items = [ordered]@{ type = 'object'; additionalProperties = $false; required = @('text', 'why', 'sources'); properties = [ordered]@{ text = $str; why = $str; sources = $srcArr } } }
             launch = @{ type = 'array'; items = [ordered]@{ type = 'object'; additionalProperties = $false; required = @('text', 'why'); properties = [ordered]@{ text = $str; why = $str } } }
             sources = @{ type = 'array'; items = [ordered]@{ type = 'object'; additionalProperties = $false; required = @('url', 'title'); properties = [ordered]@{ url = $str; title = $str } } }
+            # optional (VELOX 4, only when the input lists allowedBoostEffects): which Windows-side boost effects fit this game
+            boost = @{ type = 'array'; items = [ordered]@{ type = 'object'; additionalProperties = $false; required = @('id', 'why'); properties = [ordered]@{ id = $str; why = $str } } }
         }
     }
 }
@@ -42,6 +44,8 @@ You are the research engine of "KI-Spiel-Tuner" in VELOX, a Windows PC tweaker f
 6. Goal "fps": most FPS, visuals may drop. "balanced": good compromise. "quality": as pretty as possible while the target FPS stays reachable. "esport": lowest latency and best visibility, competitive shooters only.
 7. Stay on user-settings files the game writes itself. Never suggest game files, injectors, cheats, config hacks outside the key list or anything an anti-cheat could flag.
 8. Write all texts in German. Reply with the JSON object only (it must match the given schema), no other text.
+9. If the input has "allowedBoostEffects", "boost" may list ids from it (and nothing else) that really fit THIS game on THIS hardware, each with a one-sentence reason in German. Leave out effects that do not fit.
+10. If the input has "gameBuild", the player runs that specific build (for example an older Fortnite season outside the Epic launcher): search for advice that fits THAT version, not only the current one, and say so in the summary.
 '@
 }
 
@@ -74,7 +78,7 @@ function New-VxTunerResearchPayload($S, $Schema) {
         if (-not [bool]$S.analysis.windows.gpu) { $win += 'gpu' }
         if (-not [bool]$S.analysis.windows.fso) { $win += 'fso' }
     }
-    return [ordered]@{
+    $p = [ordered]@{
         date = (Get-Date).ToString('yyyy-MM-dd')
         game = [string]$S.game.fullName
         goal = [string]$S.goal; targetFps = [int]$S.targetFps
@@ -83,6 +87,11 @@ function New-VxTunerResearchPayload($S, $Schema) {
         allowedWindowItems = $win
         allowedTweaks = $tw.ToArray()
     }
+    # VELOX 4: which build of the game this is (an old Fortnite season needs old advice) - the version texts only, never a folder name or path
+    $gi = Get-VxProp $S 'gameInfo'
+    if ($null -ne $gi) { $p['gameBuild'] = [ordered]@{ engineFamily = [string](Get-VxProp $gi 'family' ''); engineVersion = [string](Get-VxProp $gi 'engine' ''); gameVersion = [string](Get-VxProp $gi 'version' ''); season = [string](Get-VxProp $gi 'season' ''); outsideStore = [bool](Get-VxProp $gi 'outsideStore' $false) } }
+    if (@(Get-VxProp $S 'boostAllowed' @()).Count -gt 0) { $p['allowedBoostEffects'] = @(@($S.boostAllowed) | ForEach-Object { [ordered]@{ id = [string]$_.id; label = [string]$_.label } }) }
+    return $p
 }
 
 # ================================================================== the plan filter (never trust the AI)
@@ -238,7 +247,7 @@ function ConvertTo-VxTunerPlan($Sess, $Schema, $Parsed, [string]$Provider, [stri
         $why = Get-VxTunerCleanText (Get-VxProp $tw 'why' '')
         if (-not $why) { $why = [string](Get-VxProp $t 'desc' '') }
         [void]$changes.Add([ordered]@{ id = ('c' + ($changes.Count + 1)); kind = 'tweak'; config = ''; key = $tid; label = [string]$t.name; group = 'VELOX-Tweak'; from = 'aus'; to = 'an'; fromLabel = 'Aus'; toLabel = 'An'
-                why = (Get-VxTunerCleanText $why 320); effect = (Get-VxTunerCleanText (Get-VxProp $t 'info' (Get-VxProp $t 'desc' '')) 320); tradeoff = (Get-VxTunerCleanText (Get-VxProp $t 'warning' 'Keine Nachteile bekannt.') 320)
+                why = (Get-VxTunerCleanText $why 320); effect = (Get-VxTunerCleanText (Get-VxProp $t 'info' (Get-VxProp $t 'desc' '')) 320); tradeoff = $(if (([string](Get-VxProp $t 'warning' '')).Trim()) { Get-VxTunerCleanText (Get-VxProp $t 'warning' '') 320 } else { 'Keine Nachteile bekannt.' })
                 risk = $(if ([string]$t.risk -eq 'safe') { 'safe' } else { 'low' }); impact = [int](Get-VxProp $t 'impact' 1); suspect = 0; lowersQuality = $false; sources = @() })
     }
     # ---- checklist: what only the in-game menu can do (game schema first, then what the AI found)
@@ -268,6 +277,17 @@ function ConvertTo-VxTunerPlan($Sess, $Schema, $Parsed, [string]$Provider, [stri
         $lseen[$tx] = $true
         [void]$launch.Add([ordered]@{ text = $tx; why = (Get-VxTunerCleanText (Get-VxProp $lo 'why' '') 200); where = 'Im Launcher unter Starteinstellungen eintragen.'; origin = 'ki' })
     }
+    # ---- boost effects the AI picked (VELOX 4): only ids the pipeline offered for this game
+    $boost = New-Object System.Collections.ArrayList
+    $allowedBoost = @{}
+    foreach ($b in @(Get-VxProp $Sess 'boostAllowed' @())) { $allowedBoost[[string]$b.id] = $b }
+    foreach ($b in @(Get-VxProp $Parsed 'boost' @())) {
+        $bid = ([string](Get-VxProp $b 'id' '')).Trim()
+        if (-not $bid) { continue }
+        if (-not $allowedBoost.ContainsKey($bid)) { [void]$rejected.Add([ordered]@{ what = (Get-VxTunerCleanText $bid 60); reason = 'Kein erlaubter Boost-Effekt für dieses Spiel.' }); continue }
+        if (@($boost | Where-Object { [string]$_.id -eq $bid }).Count -gt 0) { continue }
+        [void]$boost.Add([ordered]@{ id = $bid; label = [string]$allowedBoost[$bid].label; why = (Get-VxTunerCleanText (Get-VxProp $b 'why' '') 240) })
+    }
     # ---- all sources of the plan, de-duplicated
     $all = New-Object System.Collections.ArrayList
     $sk = @{}
@@ -288,7 +308,7 @@ function ConvertTo-VxTunerPlan($Sess, $Schema, $Parsed, [string]$Provider, [stri
     if (-not $summary) { $summary = ('{0} Änderungen für „{1}“.' -f $changes.Count, (Get-VxTunerGoalLabel ([string]$Sess.goal))) }
     return [ordered]@{
         created = (Get-VxNowIso); provider = $Provider; model = $Model; offline = $Offline; summary = $summary
-        changes = $changes.ToArray(); manual = $manual.ToArray(); launch = $launch.ToArray(); rejected = $rejected.ToArray(); sources = $all.ToArray(); alreadySet = $already
+        changes = $changes.ToArray(); manual = $manual.ToArray(); launch = $launch.ToArray(); rejected = $rejected.ToArray(); sources = $all.ToArray(); alreadySet = $already; boost = $boost.ToArray()
     }
 }
 

@@ -1,0 +1,29 @@
+"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"730"
+					{
+						"LastPlayed"		"1733700000"
+						"Playtime"		"12345"
+					}
+					"440"
+					{
+						"LaunchOptions"		"-windowed -novid"
+						"Playtime"		"60"
+					}
+				}
+			}
+		}
+	}
+	"friends"
+	{
+		"PersonaName"		"Gamer"
+	}
+}

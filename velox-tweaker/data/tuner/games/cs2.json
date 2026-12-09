@@ -1,5 +1,6 @@
 {
   "id": "cs2",
+  "family": "source",
   "name": "Counter-Strike 2",
   "fullName": "Counter-Strike 2",
   "mode": "files",
