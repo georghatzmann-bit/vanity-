@@ -23,16 +23,18 @@ function Get-VxJobTypes {
         # ---- Geplante Wartung (core/Maintenance.ps1)
         'maintenance-run',
         # ---- Plan-Motor (core/Plan.ps1, VELOX 4): the one pipeline for switching tweaks on / off and taking a run back
-        'plan-preview', 'plan-apply', 'plan-undo')
+        'plan-preview', 'plan-apply', 'plan-undo',
+        # ---- BIOS-Automatik (core/BiosVendor*.ps1, core/BiosUpdate*.ps1): Einstellungen lesen/setzen/zurücksetzen, Nachprüfung, BIOS-Update
+        'bios-settings', 'bios-settings-apply', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-update-apply')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -386,6 +388,13 @@ function Invoke-VxJobBody {
             'plan-preview' { $r = Invoke-VxPlanPreviewJob $p }
             'plan-apply' { $r = Invoke-VxPlanApplyJob $p }
             'plan-undo' { $r = Invoke-VxPlanUndoJob $p }
+            # ---- BIOS-Automatik (core/BiosVendor*.ps1, core/BiosUpdate*.ps1)
+            'bios-settings' { $r = Invoke-VxBiosSettingsJob $p }
+            'bios-settings-apply' { $r = Invoke-VxBiosSettingsApplyJob $p }
+            'bios-settings-revert' { $r = Invoke-VxBiosSettingsRevertJob $p }
+            'bios-recheck' { $r = Invoke-VxBiosRecheckJob $p }
+            'bios-update-check' { $r = Invoke-VxBiosUpdateCheckJob $p }
+            'bios-update-apply' { $r = Invoke-VxBiosUpdateApplyJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

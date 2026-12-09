@@ -1,0 +1,39 @@
+{
+  "comment": "Update-Fixture: Lenovo ThinkPad X1 Carbon Gen 9, Katalog + Paket sind die echten Lenovo-Dateien.",
+  "bios": "lenovo-thinkpad-x1",
+  "vendor": "lenovo",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 80,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "lenovoCatalog": "lenovo-catalog.xml",
+      "lenovoPackage": "lenovo-n32uj37w.xml",
+      "lenovoReadme": "lenovo-n32uj37w.html"
+    },
+    "capsule": {
+      "device": null,
+      "windowsUpdate": null
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "latestBiosString": "N32ETA3W (1.79 )"
+  }
+}

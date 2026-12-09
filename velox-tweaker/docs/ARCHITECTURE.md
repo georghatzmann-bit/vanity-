@@ -728,6 +728,17 @@ independent decoder `tests/ui/qr-decode.mjs`, then requires `qr.js` to produce t
 for the same version and mask, then round-trips every level and versions 1-40; the UI test screenshots
 the rendered code and decodes the pixels back to the link.
 
+#### BIOS-Automatik (VELOX 4, step D) - core/BiosVendor*.ps1, core/BiosUpdate*.ps1
+
+`bios-scan` stays read-only. Beside it the capability `health.bios` has: **settings** (`bios-settings` read, `bios-settings-apply`,
+`bios-settings-revert`; only Dell DCIM-WMI / Dell Command | Configure, HP `HP_BIOSSettingInterface`, Lenovo `Lenovo_SetBiosSetting` +
+`Lenovo_SaveBiosSettings`; never ASUS / MSI / Gigabyte / ASRock; only goals of `data/bios/vendor-settings.json` that the PC itself
+lists; journal op `biosset` with the previous value; a BIOS password is asked for and never stored), the **ledger** (`bios-auto.json`,
+`bios-recheck` after the restart, `GET /api/bios/pending`, `/api/bios/capabilities`) and the **update** (`bios-update-check`,
+`bios-update-apply`; official sources only - Dell CatalogPC.cab, HP ftp.hp.com/pub/pcbios, Lenovo catalog, Windows Update capsule;
+pre-checks AC / battery > 50 % / no game / no pending reboot / BitLocker pause for 2 restarts; one confirmation + token; everything
+else is a guided path). Details and data shapes: the header comments of those files and tests/BiosAuto.Tests.ps1.
+
 #### BIOS checklist link format
 
 The QR code opens `VELOX_SITE` (the one constant in ui/js/pages/bios.js:

@@ -1,0 +1,76 @@
+{
+  "comment": "Fake PC (BIOS-Update): Lenovo ThinkPad X1 Carbon Gen 9 (Typ 20XW), BIOS 1.64 (N32ET90W). Der echte Lenovo-Katalog kennt 1.79.",
+  "now": "2026-11-01",
+  "admin": true,
+  "chassis": "laptop",
+  "baseBoard": {
+    "Manufacturer": "LENOVO",
+    "Product": "20XWCTO1WW"
+  },
+  "computerSystem": {
+    "Manufacturer": "LENOVO",
+    "Model": "20XWCTO1WW",
+    "HypervisorPresent": true,
+    "SystemSKUNumber": "LENOVO_MT_20XW_BU_Think_FM_ThinkPad X1 Carbon Gen 9"
+  },
+  "bios": {
+    "Manufacturer": "LENOVO",
+    "SMBIOSBIOSVersion": "N32ET90W (1.64 )",
+    "ReleaseDate": "2024-03-12"
+  },
+  "processor": {
+    "Name": "11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz",
+    "Manufacturer": "GenuineIntel",
+    "VirtualizationFirmwareEnabled": true
+  },
+  "memory": [
+    {
+      "Capacity": 17179869184,
+      "Speed": 3600,
+      "ConfiguredClockSpeed": 2133,
+      "SMBIOSMemoryType": 26,
+      "DeviceLocator": "DIMM_A2",
+      "BankLabel": "BANK 1",
+      "PartNumber": "F4-3600C16-16GVKC",
+      "Manufacturer": "G Skill Intl"
+    },
+    {
+      "Capacity": 17179869184,
+      "Speed": 3600,
+      "ConfiguredClockSpeed": 2133,
+      "SMBIOSMemoryType": 26,
+      "DeviceLocator": "DIMM_B2",
+      "BankLabel": "BANK 3",
+      "PartNumber": "F4-3600C16-16GVKC",
+      "Manufacturer": "G Skill Intl"
+    }
+  ],
+  "gpus": [
+    {
+      "Name": "Intel(R) Iris(R) Xe Graphics",
+      "PNPDeviceID": "PCI\\VEN_8086&DEV_9A49&SUBSYS_00000000&REV_01\\3&1"
+    }
+  ],
+  "firmwareType": "uefi",
+  "secureBoot": 1,
+  "tpm": {
+    "present": true,
+    "enabled": true,
+    "activated": true,
+    "specVersion": "2.0, 0, 1.38",
+    "manufacturer": "AMD"
+  },
+  "deviceGuard": {
+    "vbs": 2,
+    "services": [
+      2
+    ]
+  },
+  "vmUse": [],
+  "bitlocker": {
+    "protectionStatus": 1,
+    "conversionStatus": 1
+  },
+  "services": [],
+  "games": []
+}

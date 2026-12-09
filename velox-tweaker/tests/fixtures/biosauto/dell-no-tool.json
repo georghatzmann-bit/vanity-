@@ -1,0 +1,10 @@
+{
+  "comment": "Dell ohne Dell Command | Configure / Command Monitor: die Schnittstelle fehlt, VELOX sagt ehrlich, was zu installieren ist.",
+  "bios": "dell-alienware",
+  "vendor": "dell",
+  "interface": "cctk",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": []
+}

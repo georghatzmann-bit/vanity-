@@ -118,7 +118,7 @@ function Start-VxProbeSet($Probes, [int]$MaxParallel = 5) {
 # Waits for the probes. Returns id -> @{ status = ok|timeout|error|admin; ms; data; message; timeoutSec }.
 # A probe over its time is stopped and reported as 'timeout'; the pool of a stopped probe is closed
 # in the background (a stuck WMI call must not block the job). "Abbrechen" stops everything.
-function Wait-VxProbeSet($Set, [int]$TotalSec = 120, [double]$ProgFrom = -1, [double]$ProgTo = -1) {
+function Wait-VxProbeSet($Set, [int]$TotalSec = 120, [double]$ProgFrom = -1, [double]$ProgTo = -1, [scriptblock]$OnDone = $null) {
     $out = @{}
     $stuck = $false
     $total = @($Set.items).Count
@@ -152,6 +152,7 @@ function Wait-VxProbeSet($Set, [int]$TotalSec = 120, [double]$ProgFrom = -1, [do
                     }
                     try { $it.ps.Dispose() } catch { $null = $_ }
                     $out[$it.id] = $r
+                    if ($null -ne $OnDone) { try { & $OnDone $it.id $r } catch { Write-VxFileLog 'warn' ('PC-Doktor: Zwischenstand nicht gebildet: ' + $_.Exception.Message) } }
                     continue
                 }
                 $runSec = 0
@@ -162,6 +163,7 @@ function Wait-VxProbeSet($Set, [int]$TotalSec = 120, [double]$ProgFrom = -1, [do
                     try { $null = $it.ps.BeginStop($null, $null) } catch { $null = $_ }
                     $out[$it.id] = @{ status = 'timeout'; ms = [int]($runSec * 1000); data = $null; message = ''; timeoutSec = $it.timeoutSec }
                     Write-VxLog 'warn' ('PC-Doktor: „{0}“ hat länger als {1} s gebraucht und wurde abgebrochen.' -f $it.label, $it.timeoutSec)
+                    if ($null -ne $OnDone) { try { & $OnDone $it.id $out[$it.id] } catch { $null = $_ } }
                     continue
                 }
                 $open++
@@ -474,43 +476,219 @@ try {
     return @{ present = $true; xml = [IO.File]::ReadAllText($file) }
 } finally { try { if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) } } catch { $null = $_ } }
 '@
+    # VELOX 4 Tempo: expected cost in seconds (slowest first = shortest scan) and how long a result may be reused (minutes, 0 = never)
+    $meta = Get-VxDoctorProbeMeta
+    foreach ($p in $list) { $m = $meta[[string]$p.id]; if ($null -ne $m) { $p.cost = [int]$m[0]; $p.ttlMin = [int]$m[1] } else { $p.cost = 5; $p.ttlMin = 0 } }
     return $list.ToArray()
 }
 
-# This PC, read in parallel: the probes in their pool, meanwhile the BIOS facts, the autostart count
-# and the update check in the job runspace.
-function Get-VxDoctorRealRaw {
+# id -> @( cost seconds, cache minutes ). A restart always ends the cache (Get-VxDoctorBootKey); a "full" scan ignores it.
+function Get-VxDoctorProbeMeta {
+    return @{
+        battery = @(20, 360); events = @(15, 10); apps = @(15, 10); drivers = @(15, 180); disks = @(10, 60); updates = @(8, 60)
+        boot = @(8, 1440); devices = @(6, 180); defender = @(6, 30); security = @(5, 30); trim = @(3, 720); os = @(2, 720); pending = @(1, 0)
+    }
+}
+
+# probe id -> the report areas it feeds (for the partial results: an area is "pending" until all of them are in)
+function Get-VxDoctorAreaProbes {
+    return [ordered]@{ disks = @('disks', 'trim'); crashes = @('events', 'apps'); drivers = @('devices', 'drivers'); startup = @('boot', 'pending'); security = @('security', 'defender', 'updates', 'os'); battery = @('battery') }
+}
+
+# ------------------------------------------------------------------ cached slow facts + streamed partial results (VELOX 4 Tempo)
+
+# Marker of this boot: everything cached before a restart is dropped. '' = unknown (then nothing is reused).
+function Get-VxDoctorBootKey {
+    $ctx = $global:VxCtx
+    if (-not $ctx.Windows -or $ctx.Simulate) { return '' }
+    try { return [string](Get-VxBiosBootTimeIso) } catch { return '' }
+}
+
+# doctor-probes[-sim].json: { version; boot; entries: { id: { at; data } } }
+function Read-VxDoctorProbeCache {
+    $c = Read-VxDoctorCache 'probes'
+    if ($null -eq $c -or [int](Get-VxProp $c 'version' 0) -ne 1) { return @{ version = 1; boot = ''; entries = @{} } }
+    if (-not $c.ContainsKey('entries') -or $null -eq $c['entries']) { $c['entries'] = @{} }
+    return $c
+}
+
+# Which probes run, which are answered from the cache. Pure (the caller reads/writes the file).
+# $Mode 'full' = everything runs. 'quick' = a probe with a result younger than its ttl, from this same boot, is reused.
+# -> @{ run = probes (slowest first); cached = id -> @{ data; ageMin }; stale = id -> @{ data; ageMin } (older than ttl, only for the budget fallback) }
+function Select-VxDoctorProbes($Probes, $Cache, [string]$BootKey, [string]$Mode, [datetime]$Now) {
+    $run = New-Object System.Collections.ArrayList
+    $cached = @{}
+    $stale = @{}
+    $sameBoot = ($BootKey -and [string](Get-VxProp $Cache 'boot' '') -eq $BootKey)
+    foreach ($p in @($Probes)) {
+        $id = [string]$p.id
+        $e = $null
+        if ($sameBoot -and $Cache.entries.ContainsKey($id)) { $e = $Cache.entries[$id] }
+        $age = $null
+        if ($null -ne $e) {
+            $at = ConvertTo-VxDrDate ([string](Get-VxProp $e 'at' ''))
+            if ($null -ne $at) { $age = [int][math]::Max(0, ($Now - $at).TotalMinutes) }
+        }
+        $ttl = [int](Get-VxProp $p 'ttlMin' 0)
+        if ($Mode -eq 'quick' -and $null -ne $age -and $ttl -gt 0 -and $age -le $ttl) { $cached[$id] = @{ data = $e.data; ageMin = $age }; continue }
+        if ($null -ne $age -and $ttl -gt 0) { $stale[$id] = @{ data = $e.data; ageMin = $age } }
+        [void]$run.Add($p)
+    }
+    $sorted = @($run.ToArray() | Sort-Object -Property @{ Expression = { -[int](Get-VxProp $_ 'cost' 5) } })
+    return @{ run = $sorted; cached = $cached; stale = $stale }
+}
+
+function Save-VxDoctorProbeCache($Cache, [string]$BootKey, $Fresh, [datetime]$Now) {
+    if (-not $BootKey) { return }
+    $c = $Cache
+    if ([string](Get-VxProp $c 'boot' '') -ne $BootKey) { $c = @{ version = 1; boot = $BootKey; entries = @{} } }
+    foreach ($id in @($Fresh.Keys)) { $c.entries[[string]$id] = @{ at = $Now.ToString('yyyy-MM-ddTHH:mm:ss'); data = $Fresh[$id] } }
+    $c['boot'] = $BootKey
+    Save-VxDoctorCache 'probes' $c
+}
+
+# A value that is slow to produce and rarely changes (BIOS facts, update check): from the probe cache in mode 'quick' while it is
+# younger than $TtlMin and from the same boot, else $Produce runs and the result is stored.
+function Get-VxDoctorCachedValue([string]$Key, [string]$BootKey, [int]$TtlMin, [string]$Mode, [scriptblock]$Produce) {
+    $now = Get-Date
+    if ($BootKey) {
+        $c = Read-VxDoctorProbeCache
+        if ($Mode -eq 'quick' -and [string](Get-VxProp $c 'boot' '') -eq $BootKey -and $c.entries.ContainsKey($Key)) {
+            $at = ConvertTo-VxDrDate ([string](Get-VxProp $c.entries[$Key] 'at' ''))
+            if ($null -ne $at -and ($now - $at).TotalMinutes -le $TtlMin) { return (ConvertTo-VxHashtable $c.entries[$Key].data) }
+        }
+    }
+    $v = & $Produce
+    if ($BootKey -and $null -ne $v) { Save-VxDoctorProbeCache (Read-VxDoctorProbeCache) $BootKey @{ $Key = $v } (Get-Date) }
+    return $v
+}
+
+# The partial result for the UI while the scan runs: which areas are already graded. $Raw: what is in so far.
+# -> @{ kind; seq; done; total; running[]; areas = [ { id; title; grade; summary; pending } ]; top[]; elapsedMs }
+function New-VxDoctorPartial($Raw, $Data, $DoneIds, $Total, $Running, [int]$Seq, [int]$ElapsedMs) {
+    $ctx = $global:VxCtx
+    $rep = $null
+    try { $rep = ConvertTo-VxDoctorReport $Raw $Data (Get-VxProp $Raw 'biosFacts') (Get-VxProp $Raw 'update') (Get-VxDoctorLastSpace) } catch { return $null }
+    $map = Get-VxDoctorAreaProbes
+    $areas = @()
+    foreach ($a in @($rep.areas)) {
+        $pend = $false
+        $need = $map[[string]$a.id]
+        if ($null -ne $need) { foreach ($n in @($need)) { if (@($DoneIds) -notcontains [string]$n) { $pend = $true } } }
+        if ([string]$a.id -eq 'velox' -and $null -eq (Get-VxProp $Raw 'update')) { $pend = $true }
+        $areas += [ordered]@{ id = [string]$a.id; title = [string]$a.title; grade = $(if ($pend) { 'pending' } else { [string]$a.grade }); summary = $(if ($pend) { '' } else { [string]$a.summary }) }
+    }
+    $top = @()
+    foreach ($t in @($rep.top)) {
+        $need = $map[[string]$t.area]
+        $ok = $true
+        if ($null -ne $need) { foreach ($n in @($need)) { if (@($DoneIds) -notcontains [string]$n) { $ok = $false } } }
+        if ($ok) { $top += [ordered]@{ area = [string]$t.area; severity = [string]$t.severity; title = [string]$t.title; detail = [string]$t.detail } }
+    }
+    return [ordered]@{ kind = 'doctor'; seq = $Seq; done = @($DoneIds).Count; total = [int]$Total; running = @($Running); areas = $areas; top = $top; elapsedMs = $ElapsedMs }
+}
+
+# Runs the probes: cache first (mode quick), the rest in the pool, slowest first, with a hard overall budget; every finished
+# probe is put into $Raw and - at most every 0.7 s - a partial report goes to job.partial. After the budget a probe that was
+# cached earlier (older than its ttl, same boot) is shown with its old data instead of "timeout" (quick mode only).
+# -> id -> @{ status; ms; message; timeoutSec; cached; stale; ageMin; data }
+function Invoke-VxDoctorProbeRun($Probes, $Raw, $Data, [string]$Mode, [int]$BudgetSec, [int]$MaxParallel, [string]$BootKey, [scriptblock]$Meanwhile = $null) {
+    $now = Get-Date
+    $cache = Read-VxDoctorProbeCache
+    $sel = Select-VxDoctorProbes $Probes $cache $BootKey $Mode $now
+    $results = @{}
+    $done = New-Object System.Collections.ArrayList
+    $labels = @{}
+    foreach ($p in @($Probes)) { $labels[[string]$p.id] = [string]$p.label }
+    $total = @($Probes).Count
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $state = @{ seq = 0; last = -1000 }
+    $emit = {
+        param([bool]$Force)
+        if (-not $Force -and ($sw.ElapsedMilliseconds - $state.last) -lt 700) { return }
+        $state.last = $sw.ElapsedMilliseconds
+        $job = $global:VxJob
+        if ($null -eq $job) { return }
+        $running = @($Probes | Where-Object { $done -notcontains [string]$_.id } | ForEach-Object { [string]$_.label })
+        $state.seq++
+        $pt = New-VxDoctorPartial $Raw $Data @($done.ToArray()) $total $running $state.seq ([int]$sw.ElapsedMilliseconds)
+        if ($null -ne $pt) { $job['partial'] = $pt }
+    }
+    foreach ($id in @($sel.cached.Keys)) {
+        $c = $sel.cached[$id]
+        $results[$id] = @{ status = 'ok'; ms = 0; message = ''; timeoutSec = 0; cached = $true; stale = $false; ageMin = [int]$c.ageMin; data = (ConvertTo-VxHashtable $c.data) }
+        $Raw[$id] = $results[$id].data
+        [void]$done.Add($id)
+    }
+    if ($sel.cached.Count -gt 0) { & $emit $true }
+    $fresh = @{}
+    if (@($sel.run).Count -gt 0) {
+        $set = Start-VxProbeSet @($sel.run) $MaxParallel
+        $onDone = {
+            param($id, $r)
+            if ($null -ne $r.data) { $Raw[[string]$id] = $r.data }
+            [void]$done.Add([string]$id)
+            & $emit $false
+        }
+        # the work of the job runspace itself (BIOS facts, update check ...) overlaps with the pool
+        if ($null -ne $Meanwhile) { try { & $Meanwhile } catch { $null = $_ } }
+        $res = $null
+        $res = Wait-VxProbeSet $set $BudgetSec 0.15 0.92 $onDone
+        foreach ($id in @($res.Keys)) {
+            $r = $res[$id]
+            $r['cached'] = $false; $r['stale'] = $false; $r['ageMin'] = 0
+            if ($r.status -eq 'timeout' -and $sel.stale.ContainsKey($id) -and $Mode -eq 'quick') {
+                $st = $sel.stale[$id]
+                $r.status = 'ok'; $r.data = (ConvertTo-VxHashtable $st.data); $r.cached = $true; $r.stale = $true; $r.ageMin = [int]$st.ageMin
+                $Raw[[string]$id] = $r.data
+            }
+            if ($r.status -eq 'ok' -and -not $r.cached -and $null -ne $r.data) { $fresh[[string]$id] = $r.data }
+            $results[[string]$id] = $r
+        }
+    }
+    # nothing to run (everything cached): the work of the job runspace still has to happen
+    if (@($sel.run).Count -eq 0 -and $null -ne $Meanwhile) { try { & $Meanwhile } catch { $null = $_ } }
+    & $emit $true
+    # read again: the main-thread work may have stored its own entries meanwhile
+    if ($fresh.Count -gt 0) { Save-VxDoctorProbeCache (Read-VxDoctorProbeCache) $BootKey $fresh (Get-Date) }
+    return $results
+}
+
+# This PC, read in parallel: the probes in their pool (slowest first, cached where allowed, partial results streamed),
+# meanwhile the BIOS facts, the autostart count and the update check in the job runspace. -Mode 'quick' reuses what is still
+# fresh (see Get-VxDoctorProbeMeta); 'full' reads everything again.
+function Get-VxDoctorRealRaw([string]$Mode = 'full', [int]$BudgetSec = 120) {
     $ctx = $global:VxCtx
     Set-VxProgress 0.04 'Starte die Prüfungen ...'
-    $set = Start-VxProbeSet (Get-VxDoctorProbes 30) 5
+    $data = $null
+    try { $data = Import-VxDoctorData } catch { $data = $null }
+    $boot = Get-VxDoctorBootKey
     $raw = @{ now = (Get-VxNowIso); admin = [bool]$ctx.Admin; fixture = $null }
-    $res = $null
-    try {
-        Set-VxProgress 0.08 'Lese BIOS, Secure Boot und TPM ...'
-        $raw['biosFacts'] = Get-VxDoctorBiosFacts $raw
+    $par = [int][math]::Min(8, [math]::Max(4, [Environment]::ProcessorCount))
+    $main = {
+        $raw['biosFacts'] = Get-VxDoctorCachedValue 'biosFacts' $boot 720 $Mode { Get-VxDoctorBiosFacts $raw }
         $ff = [string](Get-VxProp $raw.biosFacts 'formFactor' '')
         if (-not $ff -and $null -ne $ctx.State.profile) { $ff = [string](Get-VxProp $ctx.State.profile 'formFactor' 'desktop') }
         if (-not $ff) { $ff = 'desktop' }
         $raw['formFactor'] = $ff
         try { $raw['startupCount'] = @(Get-VxStartupItems | Where-Object { $_.enabled }).Count } catch { $raw['startupCount'] = $null }
-        Set-VxProgress 0.12 'Prüfe, ob es ein VELOX-Update gibt ...'
-        $raw['update'] = Invoke-VxDoctorUpdateCheck $raw
-    } finally {
-        $res = Wait-VxProbeSet $set 120 0.15 0.92
+        $raw['update'] = Get-VxDoctorCachedValue 'update' $boot 360 $Mode { Invoke-VxDoctorUpdateCheck $raw }
     }
+    $res = Invoke-VxDoctorProbeRun @(Get-VxDoctorProbes 30) $raw $data $Mode $BudgetSec $par $boot $main
     $probes = @{}
     foreach ($k in @($res.Keys)) {
         $r = $res[$k]
-        $probes[$k] = @{ status = $r.status; ms = $r.ms; message = $r.message; timeoutSec = $r.timeoutSec }
+        $probes[$k] = @{ status = $r.status; ms = $r.ms; message = $r.message; timeoutSec = $r.timeoutSec; cached = [bool]$r.cached; stale = [bool]$r.stale; ageMin = [int]$r.ageMin }
         if ($null -ne $r.data) { $raw[$k] = $r.data }
     }
     $raw['probes'] = $probes
+    $raw['mode'] = $Mode
     return $raw
 }
 
-function Get-VxDoctorRaw {
+function Get-VxDoctorRaw([string]$Mode = 'full', [int]$BudgetSec = 120) {
     $fx = Get-VxDoctorFixture
-    if ($null -eq $fx) { return (Get-VxDoctorRealRaw) }
+    if ($null -eq $fx) { return (Get-VxDoctorRealRaw $Mode $BudgetSec) }
     Set-VxProgress 0.3 'Lese die Testdaten des PC-Doktors ...'
     if (-not $fx.ContainsKey('probes')) { $fx['probes'] = @{} }
     $fx['biosFacts'] = Get-VxDoctorBiosFacts $fx
@@ -825,7 +1003,15 @@ function Invoke-VxDoctorScanJob($Params) {
     }
     Set-VxProgress 0.02 'Der PC-Doktor untersucht deinen PC ...'
     $data = Import-VxDoctorData
-    $raw = Get-VxDoctorRaw
+    # VELOX 4 Tempo: { mode: 'quick' | 'full' (default), budgetSec? }. quick = reuse slow facts that are still fresh (and stream
+    # partial results); full = read everything again. A scan that has not finished after budgetSec reports what it has.
+    $mode = [string](Get-VxProp $Params 'mode' 'full')
+    if (@('quick', 'full') -notcontains $mode) { $mode = 'full' }
+    $budget = 120
+    if ($mode -eq 'quick') { $budget = 45 }
+    $bp = Get-VxProp $Params 'budgetSec'
+    if ($null -ne $bp) { $budget = [int][math]::Max(10, [math]::Min(300, [int]$bp)) }
+    $raw = Get-VxDoctorRaw $mode $budget
     Set-VxProgress 0.94 'Werte die Befunde aus ...'
     $space = Get-VxDoctorLastSpace
     $rep = ConvertTo-VxDoctorReport $raw $data (Get-VxProp $raw 'biosFacts') (Get-VxProp $raw 'update') $space

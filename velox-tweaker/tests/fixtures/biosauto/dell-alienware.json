@@ -1,0 +1,99 @@
+{
+  "comment": "Dell-WMI (DCIM) des Fake-PCs dell-alienware: alle fuenf Ziele sind offen. Dazu Einstellungen, die VELOX nie anfasst (Passwort, Boot-Modus, Werkseinstellung).",
+  "bios": "dell-alienware",
+  "vendor": "dell",
+  "interface": "dcim-wmi",
+  "available": true,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [
+    {
+      "name": "SecureBoot",
+      "current": "Disabled",
+      "possible": [
+        "Disabled",
+        "Enabled"
+      ]
+    },
+    {
+      "name": "SecureBootMode",
+      "current": "DeployedMode",
+      "possible": [
+        "AuditMode",
+        "DeployedMode"
+      ]
+    },
+    {
+      "name": "TpmSecurity",
+      "current": "Disabled",
+      "possible": [
+        "Disabled",
+        "Enabled"
+      ]
+    },
+    {
+      "name": "Virtualization",
+      "current": "Disabled",
+      "possible": [
+        "Disabled",
+        "Enabled"
+      ]
+    },
+    {
+      "name": "Above4GDecoding",
+      "current": "Disabled",
+      "possible": [
+        "Disabled",
+        "Enabled"
+      ]
+    },
+    {
+      "name": "MemoryProfile",
+      "current": "Off",
+      "possible": [
+        "Off",
+        "Profile 1",
+        "Profile 2"
+      ]
+    },
+    {
+      "name": "Fastboot",
+      "current": "Thorough",
+      "possible": [
+        "Minimal",
+        "Thorough",
+        "Auto"
+      ]
+    },
+    {
+      "name": "LegacyOrom",
+      "current": "Disabled",
+      "possible": [
+        "Disabled",
+        "Enabled"
+      ]
+    },
+    {
+      "name": "BootMode",
+      "current": "UEFI",
+      "possible": [
+        "UEFI",
+        "Legacy"
+      ]
+    },
+    {
+      "name": "AdminPwd",
+      "current": "",
+      "possible": [],
+      "readOnly": true
+    },
+    {
+      "name": "RestoreDefaults",
+      "current": "No",
+      "possible": [
+        "No",
+        "Yes"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "comment": "HP-BIOS-WMI des Fake-PCs hp-omen: nur das RAM-Profil ist offen, das Setup-Passwort ist gesetzt (Passwort fuer den Test: omen-test-pw).",
+  "bios": "hp-omen",
+  "vendor": "hp",
+  "interface": "hp-wmi",
+  "available": true,
+  "passwordSet": true,
+  "password": "omen-test-pw",
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [
+    {
+      "name": "Secure Boot",
+      "current": "Enable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "TPM State",
+      "current": "Enable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "Virtualization Technology (VTx)",
+      "current": "Enable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "XMP Profile",
+      "current": "Disable",
+      "possible": [
+        "Disable",
+        "Profile 1",
+        "Profile 2"
+      ]
+    },
+    {
+      "name": "Setup Password",
+      "current": "",
+      "possible": [],
+      "readOnly": true
+    },
+    {
+      "name": "Boot Order",
+      "current": "",
+      "possible": [],
+      "readOnly": true
+    }
+  ]
+}

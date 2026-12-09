@@ -1,0 +1,77 @@
+{
+  "comment": "Fake PC (BIOS-Update): Dell Precision 3680 Tower (SystemID 0C8C), BIOS 1.21.0 vom 2025-12-11. Die echten Katalogeintraege von Dell kennen 1.26.1 (Juni 2026).",
+  "now": "2026-11-01",
+  "admin": true,
+  "chassis": "desktop",
+  "baseBoard": {
+    "Manufacturer": "Dell Inc.",
+    "Product": "0XXXXX"
+  },
+  "computerSystem": {
+    "Manufacturer": "Dell Inc.",
+    "Model": "Precision 3680 Tower",
+    "HypervisorPresent": true,
+    "SystemSKUNumber": "0C8C"
+  },
+  "bios": {
+    "Manufacturer": "Dell Inc.",
+    "SMBIOSBIOSVersion": "1.21.0",
+    "ReleaseDate": "2025-12-11"
+  },
+  "processor": {
+    "Name": "13th Gen Intel(R) Core(TM) i7-13700",
+    "Manufacturer": "GenuineIntel",
+    "VirtualizationFirmwareEnabled": true
+  },
+  "memory": [
+    {
+      "Capacity": 17179869184,
+      "Speed": 3600,
+      "ConfiguredClockSpeed": 2133,
+      "SMBIOSMemoryType": 26,
+      "DeviceLocator": "DIMM_A2",
+      "BankLabel": "BANK 1",
+      "PartNumber": "F4-3600C16-16GVKC",
+      "Manufacturer": "G Skill Intl"
+    },
+    {
+      "Capacity": 17179869184,
+      "Speed": 3600,
+      "ConfiguredClockSpeed": 2133,
+      "SMBIOSMemoryType": 26,
+      "DeviceLocator": "DIMM_B2",
+      "BankLabel": "BANK 3",
+      "PartNumber": "F4-3600C16-16GVKC",
+      "Manufacturer": "G Skill Intl"
+    }
+  ],
+  "gpus": [
+    {
+      "Name": "NVIDIA GeForce RTX 4070",
+      "PNPDeviceID": "PCI\\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\\4&1"
+    }
+  ],
+  "nvidiaSmi": "==============NVSMI LOG==============\n\nAttached GPUs                             : 1\nGPU 00000000:01:00.0\n    FB Memory Usage\n        Total                             : 12282 MiB\n        Reserved                          : 225 MiB\n        Used                              : 1012 MiB\n        Free                              : 11044 MiB\n    BAR1 Memory Usage\n        Total                             : 16384 MiB\n        Used                              : 5 MiB\n        Free                              : 16379 MiB\n    Conf Compute Protected Memory Usage\n        Total                             : 0 MiB\n",
+  "firmwareType": "uefi",
+  "secureBoot": 1,
+  "tpm": {
+    "present": true,
+    "enabled": true,
+    "activated": true,
+    "specVersion": "2.0, 0, 1.38",
+    "manufacturer": "AMD"
+  },
+  "deviceGuard": {
+    "vbs": 2,
+    "services": [
+      2
+    ]
+  },
+  "vmUse": [],
+  "bitlocker": {
+    "protectionStatus": 1,
+    "conversionStatus": 1
+  },
+  "services": [],
+  "games": []
+}

@@ -1,0 +1,52 @@
+{
+  "comment": "Lenovo-BIOS-WMI des Fake-PCs lenovo-legion: Secure Boot ist aus; die Einstellung ist schreibbar. Kein Supervisor-Passwort.",
+  "bios": "lenovo-legion",
+  "vendor": "lenovo",
+  "interface": "lenovo-wmi",
+  "available": true,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [
+    {
+      "name": "SecureBoot",
+      "current": "Disable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "VirtualizationTechnology",
+      "current": "Enable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "SecurityChip",
+      "current": "Active",
+      "possible": [
+        "Active",
+        "Inactive",
+        "Disable"
+      ]
+    },
+    {
+      "name": "WakeOnLANDock",
+      "current": "Disable",
+      "possible": [
+        "Disable",
+        "Enable"
+      ]
+    },
+    {
+      "name": "BootMode",
+      "current": "Quick",
+      "possible": [
+        "Quick",
+        "Diagnostics"
+      ]
+    }
+  ]
+}

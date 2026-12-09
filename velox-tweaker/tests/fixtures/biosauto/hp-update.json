@@ -1,0 +1,37 @@
+{
+  "comment": "Update-Fixture: HP OMEN, Feed ist der echte HP-Feed 8B41; HP Image Assistant ist installiert.",
+  "bios": "hp-omen",
+  "vendor": "hp",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 100,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "hpFeed": "hp-8B41.xml"
+    },
+    "capsule": {
+      "device": null,
+      "windowsUpdate": null
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "latestBiosString": "V70 Ver. 01.13.01"
+  }
+}

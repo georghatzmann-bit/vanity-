@@ -1181,7 +1181,14 @@ function ConvertTo-VxDoctorReport($Raw, $Data, $Bios, $Update, $Space) {
     }
     $probes = @()
     $pr = Get-VxProp $Raw 'probes'
-    if ($null -ne $pr) { foreach ($k in @($pr.Keys | Sort-Object)) { $probes += [ordered]@{ id = [string]$k; status = [string](Get-VxProp $pr[$k] 'status' 'ok'); ms = [int](Get-VxProp $pr[$k] 'ms' 0) } } }
+    if ($null -ne $pr) {
+        foreach ($k in @($pr.Keys | Sort-Object)) {
+            $row = [ordered]@{ id = [string]$k; status = [string](Get-VxProp $pr[$k] 'status' 'ok'); ms = [int](Get-VxProp $pr[$k] 'ms' 0) }
+            # VELOX 4 Tempo: a result taken from the cache says so (and how old it is); a fresh one has no extra fields
+            if ([bool](Get-VxProp $pr[$k] 'cached' $false)) { $row['cached'] = $true; $row['ageMin'] = [int](Get-VxProp $pr[$k] 'ageMin' 0); $row['stale'] = [bool](Get-VxProp $pr[$k] 'stale' $false) }
+            $probes += $row
+        }
+    }
     return [ordered]@{
         version = 1; now = $now; admin = [bool](Get-VxProp $Raw 'admin' $true); fixture = (Get-VxProp $Raw 'fixture')
         system = $sys; counts = $counts; areas = $areas; top = @(Get-VxDoctorTop $areas); probes = $probes

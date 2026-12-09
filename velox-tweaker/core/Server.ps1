@@ -550,6 +550,8 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/profile/')) { if (Invoke-VxProfileApi $Context $Method $Path) { return } }
     # ---- Plan-Motor: GET /api/plan/runs, /api/plan/sources (core/Plan.ps1)
     if ($Path.StartsWith('/api/plan/')) { if (Invoke-VxPlanApi $Context $Method $Path) { return } }
+    # ---- BIOS-Automatik: GET /api/bios/pending, /api/bios/capabilities (core/BiosVendorLedger.ps1)
+    if ($Path.StartsWith('/api/bios/')) { if (Invoke-VxBiosApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

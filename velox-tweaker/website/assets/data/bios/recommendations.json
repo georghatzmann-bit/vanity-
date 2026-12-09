@@ -5,7 +5,7 @@
   "riskLabels": { "safe": "Sicher", "moderate": "Mittel" },
   "general": {
     "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
-    "intro": "VELOX ändert nichts im BIOS – es liest nur aus und zeigt dir, was du selbst einstellen kannst.",
+    "intro": "VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst. Nur bei Dell-, HP- und Lenovo-PCs setzt es einzelne sichere Schalter selbst – über die offizielle Herstellerschnittstelle, nur nach deiner Bestätigung. Bei ASUS, MSI, Gigabyte und ASRock ändert VELOX nichts im BIOS.",
     "saveNote": "Im BIOS gilt eine Änderung erst nach „Speichern und neu starten“. Weißt du nicht weiter: „Load Optimized Defaults“ setzt alles auf Werkseinstellung.",
     "recoveryUrl": "https://aka.ms/myrecoverykey",
     "easyIntro": "Die wichtigsten Punkte für deinen PC. Ein Haken heißt: passt schon. Ein Ausrufezeichen: das solltest du im BIOS einstellen. Ein Fragezeichen: das kann nur das BIOS selbst sagen.",

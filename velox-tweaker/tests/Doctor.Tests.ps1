@@ -322,3 +322,171 @@ Test-Case 'doctor' 'Mock-Daten = Backend (tests/ui/doctor-sample.json)' {
     $cmp = $nowJson
     Assert-True ($old -eq $cmp) 'tests/ui/doctor-sample.json ist veraltet: VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only doctor'
 }
+
+# ==================================================================== VELOX 4 Tempo: cached slow facts, budget, streamed partial results
+
+# A fake probe that answers with the fixture's own data for that id after $Ms milliseconds (runs in the probe pool like a real one).
+function New-DoctorFakeProbes($FixtureRaw, [hashtable]$Ms, [hashtable]$Meta) {
+    $out = @()
+    foreach ($id in @($Meta.Keys)) {
+        $delay = 50; if ($Ms.ContainsKey($id)) { $delay = [int]$Ms[$id] }
+        $out += @{ id = $id; label = ('Probe ' + $id); timeoutSec = 20; cost = [int]$Meta[$id][0]; ttlMin = [int]$Meta[$id][1]; args = @{ ms = $delay; data = $FixtureRaw[$id] }; script = 'Start-Sleep -Milliseconds $A.ms; return $A.data' }
+    }
+    return $out
+}
+
+# JSON with sorted keys (hashtable order differs between a fresh and a cached result)
+function ConvertTo-DoctorSortedJson($o) {
+    function Sort-DoctorKeys($x) {
+        if ($null -eq $x) { return $null }
+        if ($x -is [System.Collections.IDictionary]) { $d = [ordered]@{}; foreach ($k in ($x.Keys | Sort-Object)) { $d[[string]$k] = Sort-DoctorKeys $x[$k] }; return $d }
+        if ($x -is [System.Collections.IEnumerable] -and $x -isnot [string]) { return ,@(foreach ($i in $x) { Sort-DoctorKeys $i }) }
+        return $x
+    }
+    return (ConvertTo-Json -InputObject (Sort-DoctorKeys $o) -Depth 12 -Compress)
+}
+
+function Get-DoctorTempoRaw {
+    $fx = ConvertTo-VxHashtable (Read-VxJsonFile (Join-Path (Join-Path (Join-Path (Join-Path $AppRoot 'tests') 'fixtures') 'doctor') 'sick.json'))
+    $meta = Get-VxDoctorProbeMeta
+    $raw = @{ now = [string]$fx.now; admin = $true; fixture = $null; formFactor = [string]$fx.formFactor; startupCount = $fx.startupCount }
+    $raw['biosFacts'] = Get-VxDoctorBiosFacts $fx
+    $raw['update'] = Invoke-VxDoctorUpdateCheck $fx
+    return @{ fx = $fx; raw = $raw; meta = $meta }
+}
+
+Test-Case 'doctor' 'Tempo: Auswahl der Proben (quick = frische Ergebnisse derselben Sitzung wiederverwenden, full = alles neu), langsamste zuerst, abgelaufene als Notnagel' {
+    $null = New-DoctorContext 'sick'
+    $now = [datetime]'2026-12-09T12:00:00'
+    $probes = @(
+        @{ id = 'fast'; cost = 1; ttlMin = 0 }, @{ id = 'slow'; cost = 30; ttlMin = 360 }, @{ id = 'mid'; cost = 10; ttlMin = 60 }, @{ id = 'old'; cost = 12; ttlMin = 10 }, @{ id = 'new'; cost = 2; ttlMin = 60 }
+    )
+    $cache = @{ version = 1; boot = 'B1'; entries = @{
+            slow = @{ at = '2026-12-09T08:00:00'; data = @{ v = 's' } }       # 240 min old, ttl 360: fresh
+            mid = @{ at = '2026-12-09T10:00:00'; data = @{ v = 'm' } }        # 120 min old, ttl 60: expired
+            old = @{ at = '2026-12-09T11:55:00'; data = @{ v = 'o' } }        # 5 min old, ttl 10: fresh
+            fast = @{ at = '2026-12-09T11:59:00'; data = @{ v = 'f' } }       # ttl 0: never reused
+        } }
+    $q = Select-VxDoctorProbes $probes $cache 'B1' 'quick' $now
+    Assert-Equal 'old,slow' (@($q.cached.Keys | Sort-Object) -join ',') 'frisch wiederverwendet'
+    Assert-Equal 240 $q.cached['slow'].ageMin 'Alter in Minuten'
+    Assert-Equal 'mid,new,fast' (@($q.run | ForEach-Object { $_.id }) -join ',') 'Rest läuft, langsamste zuerst (mid 10, new 2, fast 1)'
+    Assert-True ($q.stale.ContainsKey('mid') -and -not $q.stale.ContainsKey('new') -and -not $q.stale.ContainsKey('fast')) 'abgelaufenes Ergebnis nur als Notnagel vorgemerkt'
+    $f = Select-VxDoctorProbes $probes $cache 'B1' 'full' $now
+    Assert-Equal 0 $f.cached.Count 'full: nichts aus dem Zwischenspeicher'
+    Assert-Equal 'slow,old,mid,new,fast' (@($f.run | ForEach-Object { $_.id }) -join ',') 'full: alle, langsamste zuerst'
+    $b = Select-VxDoctorProbes $probes $cache 'B2' 'quick' $now
+    Assert-True ($b.cached.Count -eq 0 -and $b.stale.Count -eq 0) 'anderer Start des PCs (Neustart): nichts wird wiederverwendet'
+    $e = Select-VxDoctorProbes $probes $cache '' 'quick' $now
+    Assert-Equal 0 $e.cached.Count 'ohne Start-Kennung nichts wiederverwenden'
+    # the real probes carry cost + ttl, slowest first is the battery report
+    $real = @(Get-VxDoctorProbes 30)
+    Assert-True (@($real | Where-Object { $null -eq $_.cost -or $null -eq $_.ttlMin }).Count -eq 0) 'jede echte Probe hat Kosten und Gültigkeit'
+    Assert-Equal 'battery' (@((Select-VxDoctorProbes $real @{ version = 1; boot = ''; entries = @{} } '' 'full' $now).run)[0].id) 'langsamste zuerst: Akkubericht'
+    Assert-True (@($real | Where-Object { $_.id -eq 'pending' })[0].ttlMin -eq 0) 'Neustart-Status wird nie zwischengespeichert'
+}
+
+Test-Case 'doctor' 'Tempo: parallele Läufe mit Zwischenständen (job.partial), Zwischenspeicher in der zweiten Runde, Neustart oder „full“ lesen alles neu' {
+    $null = New-DoctorContext 'sick'
+    $t = Get-DoctorTempoRaw
+    $meta = $t.meta
+    $data = Import-VxDoctorData
+    $ms = @{ battery = 900; events = 500; disks = 400 }
+    $global:VxJob = New-TestJob 'doctor-scan' @{}
+    try {
+        $probes = New-DoctorFakeProbes $t.fx $ms $meta
+        $raw1 = @{} ; foreach ($k in @($t.raw.Keys)) { $raw1[$k] = $t.raw[$k] }
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $r1 = Invoke-VxDoctorProbeRun $probes $raw1 $data 'quick' 60 8 'B1' $null
+        $first = $sw.ElapsedMilliseconds
+        Assert-Equal $meta.Count $r1.Count 'alle Proben laufen beim ersten Mal'
+        Assert-True (@($r1.Values | Where-Object { $_.cached }).Count -eq 0) 'nichts aus dem Zwischenspeicher'
+        Assert-True ($first -lt ($ms.Values | Measure-Object -Sum).Sum) ('parallel: ' + $first + ' ms < Summe der Einzelzeiten')
+        foreach ($id in @($meta.Keys)) { Assert-True ($raw1.ContainsKey($id)) ('Ergebnis in raw: ' + $id) }
+        $pt = $global:VxJob['partial']
+        Assert-True ($null -ne $pt -and $pt.kind -eq 'doctor' -and $pt.done -eq $meta.Count -and $pt.total -eq $meta.Count) 'letzter Zwischenstand = alles fertig'
+        Assert-True ($pt.seq -ge 2 -and @($pt.running).Count -eq 0) 'es gab mehrere Zwischenstände'
+        Assert-Equal 0 @($pt.areas | Where-Object { $_.grade -eq 'pending' }).Count 'nichts mehr offen'
+        Assert-Equal 'bad' (@($pt.areas | Where-Object { $_.id -eq 'disks' })[0].grade) 'Datenträger kritisch (wie im fertigen Bericht)'
+        Assert-True (@($pt.top).Count -ge 1) 'dringendste Punkte schon da'
+        # second round, same boot: everything with a ttl comes from the cache and is much faster
+        $raw2 = @{}; foreach ($k in @($t.raw.Keys)) { $raw2[$k] = $t.raw[$k] }
+        $sw.Restart()
+        $r2 = Invoke-VxDoctorProbeRun (New-DoctorFakeProbes $t.fx $ms $meta) $raw2 $data 'quick' 60 8 'B1' $null
+        $second = $sw.ElapsedMilliseconds
+        $cachedIds = @($r2.Keys | Where-Object { $r2[$_].cached } | Sort-Object)
+        $expect = @($meta.Keys | Where-Object { $meta[$_][1] -gt 0 } | Sort-Object)
+        Assert-Equal ($expect -join ',') ($cachedIds -join ',') 'alles mit Gültigkeit kommt aus dem Zwischenspeicher'
+        Assert-True ($r2['pending'].cached -eq $false) 'Neustart-Status immer frisch'
+        Assert-True ($r2['battery'].ageMin -ge 0 -and $r2['battery'].data -ne $null) 'Alter + Daten da'
+        Assert-True ($second -lt ($first / 2)) ('zweite Runde viel schneller: ' + $second + ' ms statt ' + $first + ' ms')
+        Assert-Equal (ConvertTo-DoctorSortedJson $raw1['disks']) (ConvertTo-DoctorSortedJson $raw2['disks']) 'zwischengespeicherte Daten = frische Daten'
+        # restart of the PC (another boot key) or a "full" scan: everything is read again
+        $r3 = Invoke-VxDoctorProbeRun (New-DoctorFakeProbes $t.fx @{} $meta) @{} $data 'quick' 60 8 'B2' $null
+        Assert-Equal 0 @($r3.Values | Where-Object { $_.cached }).Count 'nach Neustart alles neu'
+        $r4 = Invoke-VxDoctorProbeRun (New-DoctorFakeProbes $t.fx @{} $meta) @{} $data 'full' 60 8 'B2' $null
+        Assert-Equal 0 @($r4.Values | Where-Object { $_.cached }).Count 'full liest alles neu'
+    } finally { $global:VxJob = $null }
+}
+
+Test-Case 'doctor' 'Tempo: Zeitbudget – eine hängende Probe hält den Bericht nicht auf; in quick zeigt sie ihren letzten Stand (stale), in full „Zeitüberschreitung“' {
+    $null = New-DoctorContext 'sick'
+    $t = Get-DoctorTempoRaw
+    $data = Import-VxDoctorData
+    $meta = @{ os = @(2, 720); disks = @(10, 60); battery = @(20, 360) }
+    $global:VxJob = New-TestJob 'doctor-scan' @{}
+    try {
+        $probes = New-DoctorFakeProbes $t.fx @{ battery = 30000 } $meta
+        # earlier run left old data for the battery (older than its ttl, same boot)
+        Save-VxDoctorProbeCache @{ version = 1; boot = 'B9'; entries = @{} } 'B9' @{ battery = $t.fx['battery'] } ([datetime]'2026-12-08T01:00:00')
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $r = Invoke-VxDoctorProbeRun $probes @{} $data 'quick' 2 8 'B9' $null
+        Assert-True ($sw.ElapsedMilliseconds -lt 9000) ('nach dem Budget zurück, nicht nach 30 s: ' + $sw.ElapsedMilliseconds + ' ms')
+        Assert-True ($r['os'].status -eq 'ok' -and $r['disks'].status -eq 'ok') 'die schnellen Proben sind da'
+        Assert-True ($r['battery'].status -eq 'ok' -and $r['battery'].stale -and $r['battery'].cached -and $r['battery'].ageMin -gt 60) 'quick: alter Stand statt Zeitüberschreitung'
+        $r = Invoke-VxDoctorProbeRun (New-DoctorFakeProbes $t.fx @{ battery = 30000 } $meta) @{} $data 'full' 2 8 'B9' $null
+        Assert-Equal 'timeout' $r['battery'].status 'full: Zeitüberschreitung'
+        Assert-True (-not $r['battery'].stale) 'full: kein alter Stand'
+        # a stale value is never stored as fresh
+        $c = Read-VxDoctorProbeCache
+        Assert-True ([datetime](Get-VxProp $c.entries['battery'] 'at') -lt [datetime]'2026-12-08T02:00:00') 'Zwischenspeicher behält das alte Datum'
+    } finally { $global:VxJob = $null }
+}
+
+Test-Case 'doctor' 'Tempo: Zwischenstände – Bereiche sind „pending“, bis ihre Proben da sind; fertige Bereiche sind sofort bewertet; zwischengespeicherte BIOS-Daten/Update-Check' {
+    $null = New-DoctorContext 'sick'
+    $t = Get-DoctorTempoRaw
+    $data = Import-VxDoctorData
+    $raw = @{}; foreach ($k in @($t.raw.Keys)) { $raw[$k] = $t.raw[$k] }
+    foreach ($id in @('disks', 'trim')) { $raw[$id] = $t.fx[$id] }
+    $p = New-VxDoctorPartial $raw $data @('disks', 'trim') 13 @('Akku', 'Treiber') 1 800
+    $g = @{}; foreach ($a in @($p.areas)) { $g[[string]$a.id] = [string]$a.grade }
+    Assert-Equal 'bad' $g['disks'] 'Datenträger sofort bewertet'
+    foreach ($a in @('crashes', 'drivers', 'startup', 'security', 'battery')) { Assert-Equal 'pending' $g[$a] ($a + ' noch offen') }
+    Assert-True (@($p.top | Where-Object { $_.area -ne 'disks' }).Count -eq 0 -and @($p.top).Count -ge 1) 'nur dringende Punkte aus fertigen Bereichen'
+    Assert-True ($p.done -eq 2 -and $p.total -eq 13 -and $p.running.Count -eq 2 -and $p.elapsedMs -eq 800) 'Zähler'
+    # BIOS facts / update check: produced once, then reused (quick) until the restart; full always produces
+    $null = New-DoctorContext 'sick'
+    $n = @{ c = 0 }
+    $prod = { $n.c++; return @{ v = $n.c } }
+    $a = Get-VxDoctorCachedValue 'biosFacts' 'BX' 720 'quick' $prod
+    $b = Get-VxDoctorCachedValue 'biosFacts' 'BX' 720 'quick' $prod
+    Assert-True ($a.v -eq 1 -and $b.v -eq 1 -and $n.c -eq 1) 'zweiter Aufruf aus dem Zwischenspeicher'
+    $c = Get-VxDoctorCachedValue 'biosFacts' 'BX' 720 'full' $prod
+    Assert-True ($c.v -eq 2) 'full liest neu'
+    $d = Get-VxDoctorCachedValue 'biosFacts' 'BY' 720 'quick' $prod
+    Assert-True ($d.v -eq 3) 'nach Neustart neu'
+    $e = Get-VxDoctorCachedValue 'biosFacts' '' 720 'quick' $prod
+    Assert-True ($e.v -eq 4) 'ohne Kennung nie wiederverwenden'
+}
+
+Test-Case 'doctor' 'Tempo: Testmodus liefert mit {mode:quick} denselben Bericht wie ohne (Fixture-PC), keine neuen Felder in den Proben' {
+    $null = New-DoctorContext 'sick'
+    $a = Invoke-VxDoctorScanJob @{}
+    $b = Invoke-VxDoctorScanJob @{ mode = 'quick'; budgetSec = 30 }
+    $strip = { param($r) $x = ConvertTo-Json -InputObject $r -Depth 30 -Compress; return ($x -replace '"(scanned|checked)":"[^"]*"', '' -replace '"(scanMs|durationMs)":\d+', '') }
+    Assert-Equal (& $strip $a) (& $strip $b) 'gleicher Bericht'
+    Assert-Equal 0 @($a.probes).Count 'Fixture-PC: keine echten Proben, keine Cache-Felder'
+    $j = Invoke-TestJob 'doctor-scan' @{ mode = 'bogus' }
+    Assert-Equal 'done' $j.status 'unbekannter Modus fällt auf full zurück'
+}

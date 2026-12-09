@@ -199,8 +199,10 @@
       "launchers": [],
       "note": "Das Entfernen von Apps ist ein Plan der Quelle 'apps' (nicht umkehrbar, sagt die Vorschau)." },
 
-    { "id": "health.bios", "name": "BIOS-Check: auslesen, Checkliste, Neustart ins BIOS",
-      "modules": ["Bios"], "page": "bios", "jobs": ["bios-scan", "bios-reboot"], "routes": [],
+    { "id": "health.bios", "name": "BIOS-Check und BIOS-Automatik: auslesen, Checkliste, Einstellungen setzen (Dell/HP/Lenovo), BIOS-Update, Nachprüfung, Neustart ins BIOS",
+      "modules": ["Bios", "BiosVendor", "BiosVendorLedger", "BiosUpdate", "BiosUpdateChecks", "BiosUpdateVendors"], "page": "bios",
+      "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-update-check", "bios-update-apply"],
+      "routes": ["/api/bios"],
       "launchers": [],
       "summaries": ["overview"] },
 

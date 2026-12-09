@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest baseLocation="downloads.dell.com" dateTime="2026-06-12T05:38:07-05:00" releaseID="YKTDG" version="26.06.12">
+<SoftwareComponent schemaVersion="2.0" identifier="3cd2fcd5-0ea8-454a-9bbd-1032462c2093" packageID="4HHXY" releaseID="4HHXY" hashMD5="5c4f7dc567852f4f6d8fb2af1005aa06" path="FOLDER14588397M/1/Precision3680_1.26.1.exe" dateTime="2026-04-15T15:07:17Z" releaseDate="June 11, 2026" vendorVersion="1.26.1" dellVersion="1.26.1" packageType="LWXP" size="52716296">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Precision 3680 System BIOS,1.26.1,1.26.1]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Description>
+      <Display lang="en"><![CDATA[This package contains the Dell system BIOS update. BIOS is a firmware package that is embedded on a small memory chip on the system board. It controls the keyboard, monitor, disk drives, and other devices. This update addresses the Dell Security Advisories (DSA). A security advisory is a statement when a security vulnerability impacts a product, and a remedy is available for the vulnerability.]]></Display>
+    </Description>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display lang="en"><![CDATA[BIOS]]></Display>
+      </Device>
+    </SupportedDevices>
+    <LUCategory value="NONE">
+      <Display lang="en"><![CDATA[NONE]]></Display>
+    </LUCategory>
+    <SupportedSystems>
+      <Brand key="11" prefix="PRE">
+        <Display lang="en"><![CDATA[Precision]]></Display>
+        <Model systemID="0C8C">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+        <Model systemID="0C8D">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="http://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=4HHXY" />
+    <Criticality value="2">
+      <Display lang="en"><![CDATA[Urgent]]></Display>
+    </Criticality>
+  </SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" identifier="52690805-3804-4a17-90a8-9da51ae9eb69" packageID="6D4HG" releaseID="6D4HG" hashMD5="b7066f048d72f53d3e470970dffb8387" path="FOLDER14391707M/1/Precision3680_1.25.0.exe" dateTime="2026-03-25T07:37:41Z" releaseDate="May 14, 2026" vendorVersion="1.25.0" dellVersion="1.25.0" packageType="LWXP" size="52333328">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Precision 3680 System BIOS,1.25.0,1.25.0]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Description>
+      <Display lang="en"><![CDATA[This package contains the Dell system BIOS update. BIOS is a firmware package that is embedded on a small memory chip on the system board. It controls the keyboard, monitor, disk drives, and other devices. This update addresses the Dell Security Advisories (DSA). A security advisory is a statement when a security vulnerability impacts a product, and a remedy is available for the vulnerability.]]></Display>
+    </Description>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display lang="en"><![CDATA[BIOS]]></Display>
+      </Device>
+    </SupportedDevices>
+    <LUCategory value="NONE">
+      <Display lang="en"><![CDATA[NONE]]></Display>
+    </LUCategory>
+    <SupportedSystems>
+      <Brand key="11" prefix="PRE">
+        <Display lang="en"><![CDATA[Precision]]></Display>
+        <Model systemID="0C8C">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+        <Model systemID="0C8D">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="http://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=6D4HG" />
+    <Criticality value="2">
+      <Display lang="en"><![CDATA[Urgent]]></Display>
+    </Criticality>
+  </SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" identifier="4a530d1c-be8d-4982-8f19-e61f12171f30" packageID="GM2KG" releaseID="GM2KG" hashMD5="54cbdd05de9134de98c25952636e7f85" path="FOLDER13789531M/1/Precision3680_1.21.0.exe" dateTime="2025-10-20T10:39:42Z" releaseDate="December 11, 2025" vendorVersion="1.21.0" dellVersion="1.21.0" packageType="LWXP" size="52205744">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Precision 3680 System BIOS,1.21.0,1.21.0]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Description>
+      <Display lang="en"><![CDATA[This package contains the Dell system BIOS update. BIOS is a firmware package that is embedded on a small memory chip on the system board. It controls the keyboard, monitor, disk drives, and other devices.]]></Display>
+    </Description>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display lang="en"><![CDATA[BIOS]]></Display>
+      </Device>
+    </SupportedDevices>
+    <LUCategory value="NONE">
+      <Display lang="en"><![CDATA[NONE]]></Display>
+    </LUCategory>
+    <SupportedSystems>
+      <Brand key="11" prefix="PRE">
+        <Display lang="en"><![CDATA[Precision]]></Display>
+        <Model systemID="0C8C">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+        <Model systemID="0C8D">
+          <Display lang="en"><![CDATA[Precision-3680-Tower]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="http://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=GM2KG" />
+    <Criticality value="2">
+      <Display lang="en"><![CDATA[Urgent]]></Display>
+    </Criticality>
+  </SoftwareComponent>
+<SoftwareComponent schemaVersion="2.0" identifier="86923704-7265-4f53-98da-ea8ad03fdb39" packageID="9CT32" releaseID="9CT32" hashMD5="868e45961ea15d3421149dab21620ef0" path="FOLDER12307637M/1/Precision_Tower_3420_2.33.0.exe" dateTime="2024-07-22T11:10:05Z" releaseDate="December 10, 2024" vendorVersion="2.33.0" dellVersion="2.33.0" packageType="LWXP" size="13250024">
+    <Name>
+      <Display lang="en"><![CDATA[Dell Precision Tower 3420 System BIOS,2.33.0,2.33.0]]></Display>
+    </Name>
+    <ComponentType value="BIOS">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </ComponentType>
+    <Description>
+      <Display lang="en"><![CDATA[This package contains the Dell system BIOS update. BIOS is a firmware package that is embedded on a small memory chip on the system board. It controls the keyboard, monitor, disk drives, and other devices. This update addresses the Dell Security Advisories (DSA). A security advisory is a statement when a security vulnerability impacts a product, and a remedy is available for the vulnerability.]]></Display>
+    </Description>
+    <Category value="BI">
+      <Display lang="en"><![CDATA[BIOS]]></Display>
+    </Category>
+    <SupportedDevices>
+      <Device componentID="159" embedded="false">
+        <Display lang="en"><![CDATA[BIOS]]></Display>
+      </Device>
+    </SupportedDevices>
+    <LUCategory value="NONE">
+      <Display lang="en"><![CDATA[NONE]]></Display>
+    </LUCategory>
+    <SupportedSystems>
+      <Brand key="11" prefix="PRE">
+        <Display lang="en"><![CDATA[Precision]]></Display>
+        <Model systemID="06C7">
+          <Display lang="en"><![CDATA[T3420]]></Display>
+        </Model>
+      </Brand>
+    </SupportedSystems>
+    <ImportantInfo URL="http://www.dell.com/support/home/us/en/19/Drivers/DriversDetails?driverId=9CT32" />
+    <Criticality value="2">
+      <Display lang="en"><![CDATA[Urgent]]></Display>
+    </Criticality>
+  </SoftwareComponent>
+</Manifest>

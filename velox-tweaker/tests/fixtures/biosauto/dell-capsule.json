@@ -1,0 +1,45 @@
+{
+  "comment": "Update-Fixture: Dell Precision mit Firmware-Geraet und einem Firmware-Update ueber Windows Update (bevorzugter Weg).",
+  "bios": "dell-precision-3680",
+  "vendor": "dell",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 100,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "dellCatalog": "dell-catalog-sample.xml"
+    },
+    "capsule": {
+      "device": {
+        "name": "System Firmware",
+        "version": "1.21.0.0"
+      },
+      "windowsUpdate": {
+        "title": "Dell Inc. - Firmware - 1.26.1.0",
+        "version": "1.26.1",
+        "date": "2026-06-11",
+        "kb": ""
+      }
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "latestBiosString": "1.26.1"
+  }
+}

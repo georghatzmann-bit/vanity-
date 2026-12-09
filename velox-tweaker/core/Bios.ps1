@@ -1,9 +1,11 @@
 ﻿# VELOX - core/Bios.ps1
 # BIOS-Optimierer: reads what the firmware set up (mainboard, BIOS, RAM profile, Resizable BAR,
 # Secure Boot, TPM, virtualization, BitLocker, UEFI/legacy), compares it with the data-driven
-# recommendations in data/bios/recommendations.json and returns a checklist. READ-ONLY: nothing is
-# ever written to the BIOS / firmware. The only system action is the "Neustart ins BIOS" job
+# recommendations in data/bios/recommendations.json and returns a checklist. READ-ONLY: this file never
+# writes to the BIOS / firmware. The only system action here is the "Neustart ins BIOS" job
 # (shutdown /r /fw), optionally after pausing BitLocker for exactly one restart.
+# VELOX 4: writing single settings through the vendor's official Windows interface (Dell / HP / Lenovo) and the
+# BIOS update live in core/BiosVendor*.ps1 and core/BiosUpdate*.ps1 - never here.
 #
 # Pipeline: Get-VxBiosRaw (real reads, or a fixture PC in tests/fixtures/bios) -> ConvertTo-VxBiosFacts
 # (all heuristics, pure) -> Get-VxBiosReport (applicability + status per item, warnings, summary).
@@ -34,6 +36,8 @@ function Get-VxBiosFixtureFile {
     $name = ''
     if ($ctx.ContainsKey('BiosFixture') -and $ctx.BiosFixture) { $name = [string]$ctx.BiosFixture }
     elseif ($ctx.Simulate -and $env:VELOX_BIOS_FIXTURE) { $name = [string]$env:VELOX_BIOS_FIXTURE }
+    # BIOS-Automatik (core/BiosVendor.ps1): a simulated Dell / HP / Lenovo names the BIOS fixture it belongs to
+    if (-not $name) { $name = [string](Get-VxBiosAutoFixtureBios) }
     if (-not $name) {
         if (-not $ctx.Windows) {
             $name = 'asus-5800x3d'
@@ -48,7 +52,8 @@ function Get-VxBiosRaw {
     $fx = Get-VxBiosFixtureFile
     if ($fx) {
         if (-not [IO.File]::Exists($fx)) { throw ('BIOS-Testdaten nicht gefunden: ' + $fx) }
-        return (Read-VxJsonFile $fx)
+        # a simulated restart after BIOS changes (BiosVendorLedger.ps1) changes what the fixture PC reports
+        return (Update-VxBiosRawForSim (Read-VxJsonFile $fx))
     }
     return (Get-VxBiosRealRaw)
 }
@@ -100,7 +105,7 @@ function Get-VxBiosRealRaw {
     $raw = [ordered]@{ admin = [bool]$ctx.Admin; now = (Get-Date).ToString('yyyy-MM-dd') }
     Set-VxProgress 0.1 'Lese Mainboard und BIOS ...'
     try { $b = @(Get-VxCim 'Win32_BaseBoard')[0]; $raw.baseBoard = @{ Manufacturer = [string]$b.Manufacturer; Product = [string]$b.Product } } catch { $null = $_ }
-    try { $c = @(Get-VxCim 'Win32_ComputerSystem')[0]; $raw.computerSystem = @{ Manufacturer = [string]$c.Manufacturer; Model = [string]$c.Model; HypervisorPresent = [bool]$c.HypervisorPresent } } catch { $null = $_ }
+    try { $c = @(Get-VxCim 'Win32_ComputerSystem')[0]; $raw.computerSystem = @{ Manufacturer = [string]$c.Manufacturer; Model = [string]$c.Model; HypervisorPresent = [bool]$c.HypervisorPresent; SystemSKUNumber = [string](Get-VxProp $c 'SystemSKUNumber' '') } } catch { $null = $_ }
     try {
         $bi = @(Get-VxCim 'Win32_BIOS')[0]
         $date = $null

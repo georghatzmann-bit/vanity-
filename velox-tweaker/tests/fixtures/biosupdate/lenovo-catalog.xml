@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><packages count="2">
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/tbt3wsdkfw3182_2_2_.xml</location>
+    <category>Product Firmware</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">f997523cba14978f3a9ec96dfefe89a40596f3401572792a080ac1876af2eb37</checksum>
+  </package>
+  <package>
+    <location>https://download.lenovo.com/pccbbs/mobiles/n32uj37w_2_.xml</location>
+    <category>BIOS UEFI</category>
+    <oslangs></oslangs>
+    <checksum type="sha256">c48faa3e09f3ffd598657f6671416422cfe0557d9d04fbfbc770fb41ca5ac5af</checksum>
+  </package>
+</packages>

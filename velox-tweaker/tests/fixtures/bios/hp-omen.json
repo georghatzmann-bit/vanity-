@@ -1,0 +1,78 @@
+{
+  "comment": "Fake PC (BIOS-Automatik): HP OMEN 25L + Ryzen 7 7700 + RTX 4070. Secure Boot an, TPM an, nur das RAM-Profil (EXPO) ist aus. Das BIOS hat ein Setup-Passwort. BitLocker aus.",
+  "now": "2026-11-01",
+  "admin": true,
+  "chassis": "desktop",
+  "baseBoard": {
+    "Manufacturer": "HP",
+    "Product": "8B41"
+  },
+  "computerSystem": {
+    "Manufacturer": "HP",
+    "Model": "OMEN 25L Desktop GT15-1xxx",
+    "HypervisorPresent": true,
+    "SystemSKUNumber": "8B41"
+  },
+  "bios": {
+    "Manufacturer": "AMI",
+    "SMBIOSBIOSVersion": "V70 Ver. 01.10.00",
+    "ReleaseDate": "2025-08-18"
+  },
+  "processor": {
+    "Name": "AMD Ryzen 7 7700 8-Core Processor",
+    "Manufacturer": "AuthenticAMD",
+    "VirtualizationFirmwareEnabled": true
+  },
+  "memory": [
+    {
+      "Capacity": 17179869184,
+      "Speed": 6000,
+      "ConfiguredClockSpeed": 4800,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMM_A2",
+      "BankLabel": "BANK 1",
+      "PartNumber": "F5-6000J3038F16G",
+      "Manufacturer": "G Skill Intl"
+    },
+    {
+      "Capacity": 17179869184,
+      "Speed": 6000,
+      "ConfiguredClockSpeed": 4800,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMM_B2",
+      "BankLabel": "BANK 3",
+      "PartNumber": "F5-6000J3038F16G",
+      "Manufacturer": "G Skill Intl"
+    }
+  ],
+  "gpus": [
+    {
+      "Name": "NVIDIA GeForce RTX 4070",
+      "PNPDeviceID": "PCI\\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\\4&1"
+    }
+  ],
+  "nvidiaSmi": "==============NVSMI LOG==============\n\nAttached GPUs                             : 1\nGPU 00000000:01:00.0\n    FB Memory Usage\n        Total                             : 12282 MiB\n        Reserved                          : 225 MiB\n        Used                              : 1012 MiB\n        Free                              : 11044 MiB\n    BAR1 Memory Usage\n        Total                             : 16384 MiB\n        Used                              : 5 MiB\n        Free                              : 16379 MiB\n    Conf Compute Protected Memory Usage\n        Total                             : 0 MiB\n",
+  "firmwareType": "uefi",
+  "secureBoot": 1,
+  "tpm": {
+    "present": true,
+    "enabled": true,
+    "activated": true,
+    "specVersion": "2.0, 0, 1.59",
+    "manufacturer": "AMD"
+  },
+  "deviceGuard": {
+    "vbs": 2,
+    "services": [
+      2
+    ]
+  },
+  "vmUse": [],
+  "bitlocker": {
+    "none": true
+  },
+  "services": [],
+  "games": [
+    "fivem fivem.exe"
+  ]
+}

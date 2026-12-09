@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "comment": "VELOX 4 - BIOS-Einstellungen setzen, nur ueber die OFFIZIELLE Schnittstelle des Herstellers (Dell: DCIM-WMI oder Dell Command | Configure, HP: HP_BIOSSettingInterface, Lenovo: Lenovo_SetBiosSetting + Lenovo_SaveBiosSettings). Fuer Mainboards von ASUS, MSI, Gigabyte und ASRock gibt es unter Windows keine solche Schnittstelle: dort bleibt alles nur-lesen. core/BiosVendor.ps1 laedt diese Datei; es wird NUR geschrieben, was hier als Ziel (goals) steht UND in der Liste der Einstellungen vorkommt, die der PC selbst meldet. Nie: Passwoerter, Boot-Reihenfolge, Boot-Modus (Legacy/UEFI/CSM), TPM loeschen, Secure-Boot-Schluessel, Spannungen, Takte, Werkseinstellungen (neverTouch).",
+
+  "neverTouch": [
+    "(?i)passw|\\bpwd\\b|\\bpass\\b|supervisor|admin ?pw|setup ?pw",
+    "(?i)boot ?order|boot ?sequence|boot ?mode|boot ?option|uefi ?boot|legacy|csm|compatibility ?support",
+    "(?i)clear|erase|wipe|reset|default|restore|flash|recover|rollback",
+    "(?i)secure ?boot ?(key|mode|custom|policy|enroll)|\\bpk\\b|\\bkek\\b|\\bdbx?\\b",
+    "(?i)physical ?presence|tpm ?(clear|provision)|attestation",
+    "(?i)volt|vcore|vdd|clock|overclock|multiplier|turbo|boost|pl1|pl2|ppt|tdp|power ?limit|fan|thermal|cooling"
+  ],
+
+  "vendors": {
+    "dell": {
+      "name": "Dell / Alienware",
+      "match": "(?i)\\bdell\\b|alienware",
+      "interfaces": ["dcim-wmi", "cctk"],
+      "interfaceNames": { "dcim-wmi": "Dell-WMI (Dell Command | Monitor)", "cctk": "Dell Command | Configure" },
+      "cctkPaths": [
+        "%ProgramFiles%\\Dell\\Command Configure\\X86_64\\cctk.exe",
+        "%ProgramFiles(x86)%\\Dell\\Command Configure\\X86_64\\cctk.exe",
+        "%ProgramFiles(x86)%\\Dell\\Command Configure\\X86\\cctk.exe"
+      ],
+      "passwordOption": "--valsetuppwd",
+      "installHint": "Dafür braucht Windows ein kostenloses Programm von Dell: „Dell Command | Configure“ (oder „Dell Command | Monitor“). VELOX lädt so etwas nicht selbst herunter – installiere es von der offiziellen Dell-Seite, dann geht es hier weiter.",
+      "installUrl": "https://www.dell.com/support/kbdoc/en-us/000178000/dell-command-configure",
+      "docs": [
+        { "title": "Dell Command | Configure", "url": "https://www.dell.com/support/kbdoc/en-us/000178000/dell-command-configure" },
+        { "title": "Dell Command | Monitor Reference Guide", "url": "https://www.dell.com/support/home/en-us/product-support/product/command-monitor/docs" }
+      ],
+      "appliesOn": "Die Änderung wird beim nächsten Neustart wirksam."
+    },
+    "hp": {
+      "name": "HP / Omen",
+      "match": "(?i)\\bhp\\b|hewlett|\\bomen\\b",
+      "interfaces": ["hp-wmi"],
+      "interfaceNames": { "hp-wmi": "HP-BIOS-WMI (HP_BIOSSettingInterface)" },
+      "installHint": "HP baut die Schnittstelle direkt ins BIOS ein, bei Gaming-Modellen (Omen) fehlen aber manchmal einzelne Einstellungen. Was dein PC nicht meldet, kann VELOX nicht setzen.",
+      "installUrl": "https://developers.hp.com/hp-client-management/doc/Set-HPBIOSSettingValue",
+      "docs": [
+        { "title": "HP Client Management Script Library", "url": "https://developers.hp.com/hp-client-management" }
+      ],
+      "appliesOn": "Die Änderung wird beim nächsten Neustart wirksam."
+    },
+    "lenovo": {
+      "name": "Lenovo / Legion / ThinkPad",
+      "match": "(?i)lenovo|\\blegion\\b|thinkpad|thinkcentre|ideapad|ideacentre",
+      "interfaces": ["lenovo-wmi"],
+      "interfaceNames": { "lenovo-wmi": "Lenovo-BIOS-WMI (Lenovo_SetBiosSetting)" },
+      "installHint": "Lenovo baut die Schnittstelle direkt ins BIOS ein. Manche Modelle zeigen nur einen Teil der Einstellungen – was dein PC nicht meldet, kann VELOX nicht setzen.",
+      "installUrl": "https://support.lenovo.com/by/en/documents/ht100612",
+      "docs": [
+        { "title": "Lenovo BIOS Setup using WMI Deployment Guide", "url": "https://support.lenovo.com/by/en/documents/ht100612" }
+      ],
+      "appliesOn": "Die Änderung wird beim nächsten Neustart wirksam."
+    }
+  },
+
+  "readOnly": {
+    "asus": { "name": "ASUS", "text": "Für ASUS-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks)." },
+    "msi": { "name": "MSI", "text": "Für MSI-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks)." },
+    "gigabyte": { "name": "Gigabyte", "text": "Für Gigabyte-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks)." },
+    "asrock": { "name": "ASRock", "text": "Für ASRock-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks)." },
+    "generic": { "name": "dein PC", "text": "Für diesen PC kennt VELOX keine offizielle Windows-Schnittstelle des Herstellers, mit der BIOS-Einstellungen gesetzt werden dürfen. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst." }
+  },
+
+  "goals": [
+    {
+      "id": "secure-boot", "item": "secure-boot", "code": "sb",
+      "title": "Secure Boot einschalten",
+      "why": "Manche Spiele und Anti-Cheats (Valorant, Battlefield, FACEIT) starten ohne Secure Boot nicht; für Windows 11 ist es Pflicht.",
+      "risk": "moderate", "bitlocker": "suspend",
+      "warn": "Hast du neben Windows noch ein Linux oder eigene Boot-Programme, kann Secure Boot sie blockieren. Mit BitLocker fragt Windows sonst einmal nach dem Wiederherstellungsschlüssel – VELOX pausiert BitLocker deshalb für den Neustart.",
+      "when": [ { "fact": "firmware.secureBoot", "is": "off" }, { "fact": "firmware.mode", "is": "uefi" } ],
+      "names": { "dell": ["^SecureBoot$"], "hp": ["^Secure Boot$"], "lenovo": ["^SecureBoot$"] },
+      "documented": { "dell": ["SecureBoot"], "hp": ["Secure Boot"], "lenovo": ["SecureBoot"] },
+      "on": ["Enabled", "Enable", "On"],
+      "verify": { "fact": "firmware.secureBoot", "is": "on" },
+      "doneText": "Secure Boot ist an."
+    },
+    {
+      "id": "tpm", "item": "tpm", "code": "tp",
+      "title": "TPM 2.0 einschalten",
+      "why": "Windows 11 und viele Anti-Cheats brauchen ein aktives TPM 2.0.",
+      "risk": "safe", "bitlocker": "suspend",
+      "warn": "Mit BitLocker fragt Windows sonst einmal nach dem Wiederherstellungsschlüssel – VELOX pausiert BitLocker deshalb für den Neustart.",
+      "when": [ { "fact": "tpm.state", "is": "off" } ],
+      "names": { "dell": ["^TpmSecurity$"], "hp": ["^TPM State$", "^TPM Device$"], "lenovo": ["^SecurityChip$", "^TPMState$"] },
+      "documented": { "dell": ["TpmSecurity"], "hp": ["TPM State"], "lenovo": ["SecurityChip"] },
+      "on": ["Enabled", "Enable", "Available", "Active", "On"],
+      "verify": { "fact": "tpm.state", "is": "on" },
+      "doneText": "TPM 2.0 ist an."
+    },
+    {
+      "id": "virtualization", "item": "virtualization", "code": "vt",
+      "title": "Virtualisierung einschalten",
+      "why": "Du nutzt Programme, die sie brauchen (WSL, VirtualBox, Android-Emulatoren, Docker) oder ein Spiel verlangt VBS.",
+      "risk": "safe", "bitlocker": "none",
+      "warn": "",
+      "when": [ { "fact": "virtualization.firmware", "is": "off" }, { "fact": "virtualization.advice", "is": "needed" } ],
+      "names": { "dell": ["^Virtualization$"], "hp": ["^Virtualization Technology \\(VTx\\)$", "^Virtualization Technology$"], "lenovo": ["^VirtualizationTechnology$", "^AMDVirtualization$", "^SVMMode$", "^IntelVirtualizationTechnology$"] },
+      "documented": { "dell": ["Virtualization"], "hp": ["Virtualization Technology (VTx)"], "lenovo": ["VirtualizationTechnology"] },
+      "on": ["Enabled", "Enable", "On"],
+      "verify": { "fact": "virtualization.firmware", "is": "on" },
+      "doneText": "Virtualisierung ist an."
+    },
+    {
+      "id": "rebar", "item": "rebar", "code": "rb",
+      "title": "Resizable BAR einschalten",
+      "why": "Die Grafikkarte darf den ganzen Grafikspeicher auf einmal ansprechen – in manchen Spielen ein paar Prozent mehr FPS. Ein Versprechen gibt es dafür nicht.",
+      "risk": "safe", "bitlocker": "none",
+      "warn": "Geht nur im UEFI-Modus. Nach dem Neustart kann VELOX bei NVIDIA-Karten prüfen, ob es wirkt.",
+      "when": [ { "fact": "gpu.rebar", "is": "off" }, { "fact": "firmware.mode", "is": "uefi" } ],
+      "names": { "dell": ["(?i)^(resizable ?bar|re-?size ?bar|above ?4 ?g.*|mmio.*above.*4g.*)$"], "hp": ["(?i)^(resizable ?bar|above ?4 ?g.*|mmio.*above.*4g.*)$"], "lenovo": ["(?i)^(resizablebar|above4gdecoding|above4gbdecoding|mmioabove4g.*)$"] },
+      "documented": { "dell": [], "hp": [], "lenovo": [] },
+      "on": ["Enabled", "Enable", "On"],
+      "verify": { "fact": "gpu.rebar", "is": "on" },
+      "doneText": "Resizable BAR ist an."
+    },
+    {
+      "id": "ram-profile", "item": "ram-profile", "code": "rp",
+      "title": "RAM-Profil (XMP / EXPO) einschalten",
+      "why": "Dein Arbeitsspeicher kann schneller laufen, als das BIOS ihn standardmäßig betreibt.",
+      "risk": "moderate", "bitlocker": "none",
+      "warn": "Bleibt der PC danach beim Start hängen oder stürzt ab, setzt das BIOS das Profil nach ein paar Fehlstarts meist selbst zurück – oder du stellst es mit „Rückgängig“ zurück. Die Änderung wird erst nach dem Neustart wirksam.",
+      "when": [ { "fact": "ram.profile", "is": "off" } ],
+      "names": { "dell": ["(?i)^(xmp|expo|docp|extreme ?memory ?profile|memory ?profile|xmp ?profile)\\b.*"], "hp": ["(?i)^(xmp|expo|docp|extreme ?memory ?profile|memory ?profile|xmp ?profile)\\b.*"], "lenovo": ["(?i)^(xmp|expo|docp|extrememe?moryprofile|memoryprofile|xmpprofile)\\b.*"] },
+      "documented": { "dell": [], "hp": [], "lenovo": [] },
+      "on": ["Profile 1", "Profile1", "XMP Profile 1", "XMP Profile1", "EXPO Profile 1", "Enabled", "Enable", "XMP", "EXPO", "On"],
+      "verify": { "fact": "ram.profile", "is": "on" },
+      "doneText": "RAM-Profil aktiv."
+    }
+  ]
+}
