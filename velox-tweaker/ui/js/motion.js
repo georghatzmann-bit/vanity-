@@ -137,6 +137,8 @@ export function pageTransition(swap, dir) {
   if (animating() && document.startViewTransition) {
     try {
       const vt = document.startViewTransition(swap);
+      // a new transition skips the running one: its three promises reject with "Transition was skipped" - expected, never an error
+      vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});
       vt.finished.catch(() => {}).then(() => { if (!document.startViewTransition || !root.classList.contains('vt-theme')) delete root.dataset.navDir; });
       return vt;
     } catch { /* fall through */ }

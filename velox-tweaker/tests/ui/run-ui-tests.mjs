@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
 import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigation, Wartung
+import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 
@@ -2025,7 +2026,7 @@ test('BIOS: System, „X von Y passen schon“, Warnungen, Checkliste mit Anleit
   const rows = await page.$$eval('[data-testid="bios-list"] .bs-item', els => els.map(e => e.dataset.id + ':' + e.dataset.status));
   assert(rows.join(',') === 'secure-boot:todo,ram-profile:todo,uefi-csm:unknown,dual-channel:ok,rebar:ok,tpm:ok', 'core order: ' + rows);
   const opt = await page.$$eval('[data-testid="bios-optional"] .bs-item', els => els.map(e => e.dataset.id));
-  assert(opt.join(',') === 'x3d-locked,c-states,virtualization,fan-curve', 'optional: ' + opt);
+  assert(opt.join(',') === 'x3d-locked,c-states,virtualization,fan-curve,ftpm-stutter,fast-boot,mem-timings,power-limits', 'optional: ' + opt);
   assert(/Wichtig für Valorant/.test(await page.textContent('.bs-item[data-id="secure-boot"]')), 'Valorant needs Secure Boot');
   assert(/fehlt/.test(await page.textContent('.bs-item[data-id="ram-profile"] .bs-status')), 'status chip');
   assert(/unbekannt – im BIOS prüfen/.test(await page.textContent('.bs-item[data-id="uefi-csm"] .bs-status')), 'unknown chip');
@@ -2688,6 +2689,7 @@ test('backend gone: calm "VELOX wurde beendet" screen', async (t) => {
 registerWave2({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 3 (tests/ui/v3-tests.mjs)
 registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 

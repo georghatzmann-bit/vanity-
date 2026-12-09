@@ -55,7 +55,7 @@ export function registerV3(H) {
       await page.waitForSelector('.page[data-page="' + id + '"]', { timeout: 15000 });
       await page.waitForTimeout(700);   // let the page transition finish before the next hash change
       const note = !!(await page.$('[data-testid="profi-note"]'));
-      const einfachPage = ['overview', 'games', 'network', 'cleanup', 'doctor', 'timeline', 'tweaks', 'settings'].includes(id);
+      const einfachPage = ['overview', 'games', 'network', 'cleanup', 'doctor', 'timeline', 'tweaks', 'settings', 'bios'].includes(id);
       assert(note === !einfachPage, id + ': Profi note ' + note);
       assert((await page.textContent('#topbar-title')).length > 2, id + ' has a title');
     }
@@ -127,8 +127,8 @@ export function registerV3(H) {
     await page.click('[data-testid="opt-undo"]');
     await page.waitForFunction(() => /Rückgängig gemacht/.test(document.getElementById('toasts').textContent), null, { timeout: 120000 });
     await settled(page);
-    { // power-plan tweaks keep their state in the simulated powercfg, which earlier tests of the shared server have changed: not asserted here
-      const left = (await idsOf()).filter(i => !beforeIds.includes(i) && !/^power\./.test(i)); assert(left.length === 0, 'Alles rückgängig brings the tweaks back, still applied: ' + left.join(', ')); }
+    { // power settings are read from the ACTIVE plan: a plan switch must refresh every power tweak (core/Engine.ps1 Update-VxPowerStatuses), also the ones that were not in the job
+      const left = (await idsOf()).filter(i => !beforeIds.includes(i)); assert(left.length === 0, 'Alles rückgängig brings the tweaks back, still applied: ' + left.join(', ')); }
     assert(!!(await page.$('[data-testid="home-optimize"]')), 'idle again');
   }, E);
 

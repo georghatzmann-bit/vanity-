@@ -610,6 +610,7 @@ export function viewTransition(fn, rootClass) {
     try {
       if (rootClass) root.classList.add(rootClass);
       const vt = document.startViewTransition(fn);
+      vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});
       if (rootClass) vt.finished.finally(() => root.classList.remove(rootClass)).catch(() => {});
       return vt;
     } catch { if (rootClass) root.classList.remove(rootClass); /* fall through */ }

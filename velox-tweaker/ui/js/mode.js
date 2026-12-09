@@ -7,7 +7,7 @@ import { h } from './ui.js';
 /** The sidebar in Einfach, in this order (six items at most). */
 export const EINFACH_NAV = ['overview', 'games', 'network', 'cleanup', 'doctor', 'timeline'];
 /** Plain names for the pages in Einfach (Profi keeps the page's own title). */
-export const EINFACH_TITLE = { overview: 'Start', games: 'Spiele', network: 'Netzwerk', cleanup: 'Aufräumen', doctor: 'Gesundheit', timeline: 'Verlauf', tweaks: 'Empfehlungen', settings: 'Einstellungen' };
+export const EINFACH_TITLE = { overview: 'Start', games: 'Spiele', network: 'Netzwerk', cleanup: 'Aufräumen', doctor: 'Gesundheit', timeline: 'Verlauf', tweaks: 'Empfehlungen', settings: 'Einstellungen', bios: 'BIOS-Check' };
 export const EINFACH_DESC = {
   overview: 'Ein Klick – und dein PC ist passend eingestellt',
   games: 'Spiel wählen, boosten, fertig',
@@ -16,10 +16,13 @@ export const EINFACH_DESC = {
   doctor: 'Prüft deinen PC und sagt, was zu tun ist',
   timeline: 'Alles, was VELOX geändert hat – mit Rückgängig',
   tweaks: 'Die empfohlenen Anpassungen für deinen PC',
-  settings: 'Aussehen, Start und Sicherheit'
+  settings: 'Aussehen, Start und Sicherheit',
+  bios: 'Was du im BIOS für deine Spiele einstellen solltest'
 };
 /** Pages that have a real Einfach face. Every other page is a Profi page: opened in Einfach it says so and offers the switch. */
-export const EINFACH_PAGES = new Set(EINFACH_NAV.concat(['tweaks', 'settings']));
+export const EINFACH_PAGES = new Set(EINFACH_NAV.concat(['tweaks', 'settings', 'bios']));
+/** Einfach pages that lead to the BIOS-Check (it is not a sidebar item: six at most). */
+export const BIOS_DOOR_PAGES = new Set(['games', 'doctor']);
 
 export const modeOf = (settings) => (settings && settings.uiMode === 'profi' ? 'profi' : 'einfach');
 
@@ -49,4 +52,11 @@ export function moreControlLink(ctx, page, label = 'Mehr Kontrolle', opts) {
   const b = h('button', { class: 'more-link', type: 'button', 'data-testid': 'more-control', 'data-to': page, title: 'Wechselt auf Profi und öffnet die ausführliche Seite' }, h('span', { text: label }), h('span', { class: 'more-arrow', 'aria-hidden': 'true', text: '→' }));
   b.addEventListener('click', () => ctx.moreControl(page, opts));
   return b;
+}
+
+/** The door to the BIOS-Check on the Spiele and Gesundheit pages of Einfach. */
+export function biosDoor(ctx) {
+  const b = h('button', { class: 'btn btn-secondary btn-sm', type: 'button', 'data-testid': 'bios-door-go', onClick: () => ctx.navigate('bios') }, h('span', { class: 'btn-label', text: 'BIOS-Check ansehen' }));
+  return h('section', { class: 'card bios-door', 'data-testid': 'bios-door' },
+    h('div', { class: 'bios-door-t' }, h('strong', { text: 'BIOS-Check' }), h('span', { text: 'Arbeitsspeicher-Profil, Resizable BAR, Secure Boot und Co.: Was du im BIOS für deine Spiele einstellen solltest – VELOX liest es aus, ändern tust du es selbst.' })), b);
 }

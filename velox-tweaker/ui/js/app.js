@@ -38,7 +38,7 @@ import maintenance from './pages/maintenance.js';
 import { openSetup, setupOpen } from './pages/setup.js';
 // ---- VELOX 3: Einfach | Profi (ui/js/mode.js) and the Netzwerk page (placeholder until the Netzwerk-Optimierer)
 import network from './pages/network.js';
-import { EINFACH_NAV, EINFACH_TITLE, EINFACH_DESC, EINFACH_PAGES, modeOf, words, plainError, moreControlLink } from './mode.js';
+import { EINFACH_NAV, EINFACH_TITLE, EINFACH_DESC, EINFACH_PAGES, BIOS_DOOR_PAGES, biosDoor, modeOf, words, plainError, moreControlLink } from './mode.js';
 
 const PAGES = [overview, tweaks, presets, advisor, detweak, games, bios, cleanup, apps, backups, settings];
 // ---- PC-Doktor: right after the Übersicht (a health check is the second thing to look at)
@@ -55,11 +55,11 @@ PAGES.splice(PAGES.indexOf(backups) + 1, 0, timeline);
 // ---- VELOX 2.2: Wartung (geplante Aufgaben) and the grouped sidebar. NAV_GROUPS is the one place that decides
 //      the order: PAGES is re-sorted from it, so the numbers, the page transitions and the palette follow the sidebar.
 PAGES.push(maintenance);
-PAGES.push(network);   // VELOX 3: Einfach sidebar only (the Profi sidebar has the Gaming Lab for this)
+PAGES.push(network);   // VELOX 3: the Netzwerk-Optimierer (Einfach sidebar item; in Profi it sits in the Gaming group)
 const NAV_GROUPS = [
   { id: 'start', label: 'Start', pages: ['overview'] },
   { id: 'optimize', label: 'Optimieren', pages: ['tweaks', 'presets', 'share', 'detweak'] },
-  { id: 'gaming', label: 'Gaming', pages: ['games', 'tuner', 'lab', 'bios'] },
+  { id: 'gaming', label: 'Gaming', pages: ['games', 'tuner', 'lab', 'network', 'bios'] },
   { id: 'health', label: 'Gesundheit', pages: ['doctor', 'cleanup', 'apps', 'maintenance'] },
   { id: 'ai', label: 'KI', pages: ['advisor', 'assistant'] },
   { id: 'system', label: 'System', pages: ['timeline', 'backups', 'settings'] }
@@ -130,6 +130,14 @@ Object.assign(JOB_META, {
   'lab-net': { title: 'Ping wird gemessen', fail: 'Ping-Messung fehlgeschlagen', icon: 'wifi', cancel: true },
   'lab-bufferbloat': { title: 'Bufferbloat-Test läuft', fail: 'Bufferbloat-Test fehlgeschlagen', icon: 'wifi', cancel: true },
   'lab-dns-bench': { title: 'DNS-Server werden verglichen', fail: 'DNS-Vergleich fehlgeschlagen', icon: 'radar', cancel: true }
+});
+
+// ---- VELOX 3: Netzwerk-Optimierer (core/Network.ps1): net-test only measures, the others change the system (journalled)
+Object.assign(JOB_META, {
+  'net-test': { title: 'Netzwerk wird getestet', fail: 'Der Netzwerk-Test hat nicht geklappt', icon: 'wifi', cancel: true },
+  'net-apply': { title: 'Netzwerk wird eingestellt', fail: 'Die Netzwerk-Einstellung hat nicht geklappt', icon: 'wifi', cancel: true, mutating: true },
+  'net-mtu': { title: 'MTU wird gemessen', fail: 'Die MTU-Messung hat nicht geklappt', icon: 'scale', cancel: true },
+  'net-reset': { title: 'Netzwerk wird zurückgesetzt', fail: 'Das Zurücksetzen hat nicht geklappt', icon: 'undo', cancel: true, mutating: true }
 });
 
 // ---- VELOX 2.1: PC-Score check, Profil teilen (core/Score.ps1, core/Profile.ps1); profile-apply changes the system (journalled)
@@ -633,6 +641,7 @@ function route(force) {
     const shownTitle = ein ? (EINFACH_TITLE[id] || page.title) : page.title;
     // Einfach: a page without an Einfach face is a Profi page - say so and offer the switch (never a dead end)
     if (ein && !EINFACH_PAGES.has(id)) el.insertBefore(profiNote(), el.firstChild);
+    if (ein && BIOS_DOOR_PAGES.has(id)) el.appendChild(biosDoor(ctx));   // VELOX 3: the BIOS-Check is reached from here (not a sidebar item)
     $('#topbar-title').textContent = shownTitle;
     $('#topbar-desc').textContent = ein ? (EINFACH_DESC[id] || page.desc || '') : (page.desc || '');
     clear($('#topbar-icon')).appendChild(icon(page.icon, 20));

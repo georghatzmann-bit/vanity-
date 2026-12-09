@@ -34,6 +34,8 @@ import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mj
 import { createWave2 } from './mock-wave2.mjs';
 // ---- VELOX 2.2: geplante Wartung (tests/ui/mock-maint.mjs)
 import { createMaint } from './mock-maint.mjs';
+// ---- VELOX 3: Netzwerk-Optimierer (tests/ui/mock-net.mjs)
+import { createNet } from './mock-net.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -507,6 +509,7 @@ const JOBS = {
       const e = entries[i];
       ctx.step('Wird wiederhergestellt: ' + (e.name || e.path || e.package || e.tweakId || e.op), (i + 1) / (entries.length + 1));
       if (e.detweakKey && e.foreign) W.foreign.set(e.detweakKey, e.foreign);
+      if (e.op === 'netcfg') net.restore(e);
       restored++;
       ctx.log('ok', 'Zurückgesetzt: ' + (e.name || e.path || e.op));
       await ctx.tick(0.4);
@@ -834,6 +837,8 @@ Object.assign(JOBS, doctorJobs);
 Object.assign(JOBS, tunerJobs);
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
 const maint = createMaint({ W: () => W });
+const net = createNet({ W: () => W, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), saveBackup: (kind, label, entries) => saveBackup(kind, label, entries) });
+Object.assign(JOBS, net.jobs);
 const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode) });
 Object.assign(JOBS, wave2.jobs);
 Object.assign(JOBS, maint.jobs);
@@ -1134,7 +1139,7 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); wave2.reset(); maint.reset(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (p.startsWith('/api/lab/') && labRoute(req, p, url, body, send, res)) return;
   // ---- PC-Doktor routes
@@ -1143,6 +1148,7 @@ async function handle(req, res) {
   if (p.startsWith('/api/tuner/') && tunerRoute(req, p, url, body, send, res)) return;
   // ---- VELOX 2.1 routes: /api/setup/info, /api/score, /api/timeline, /api/profile/current
   if ((p.startsWith('/api/setup/') || p === '/api/score' || p === '/api/timeline' || p.startsWith('/api/profile/')) && wave2.route(req, p, url, body, send, res)) return;
+  if (p.startsWith('/api/net/') && net.route(req, p, url, body, send, res)) return;
   if (p.startsWith('/api/maintenance') && maint.route(req, p, url, body, send, res)) return;
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
   if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture) });

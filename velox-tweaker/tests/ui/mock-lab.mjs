@@ -127,6 +127,8 @@ export const labJobs = {
     for (const x of [0.25, 0.5, 0.75]) { ctx.step('DNS-Abfragen …', x); await ctx.tick(1); }
     const row = (id, label, ip, tweak, med, cur, miss) => ({ id, label, ip, tweak, current: cur, medianMs: med, coldMs: med * 1.9, queries: 32, misses: miss, unreachable: false, fastest: false });
     const rows = [row('cloudflare', 'Cloudflare', '1.1.1.1', 'network.dns-cloudflare', 17.8, false, 0), row('google', 'Google', '8.8.8.8', 'network.dns-google', 25.8, false, 0), row('quad9', 'Quad9', '9.9.9.9', 'network.dns-quad9', 30.1, false, 0), row('current', 'Dein aktueller DNS', '192.168.178.1', null, 30.5, true, 1), row('adguard', 'AdGuard', '94.140.14.14', 'network.dns-adguard', 41, false, 0)];
+    (p.extra || []).slice(0, 6).forEach((x, i) => rows.push(row('extra' + (i + 1), String(x.label || 'Eigener DNS ' + (i + 1)), x.ip, null, 14 + 4 * (i + 1), false, 0)));
+    rows.sort((a, b) => a.medianMs - b.medianMs);
     rows[0].fastest = true;
     return { simulated: true, domains: 16, resolvers: rows, fastest: 'cloudflare', gainMs: 12.7, current: ['192.168.178.1'] };
   }

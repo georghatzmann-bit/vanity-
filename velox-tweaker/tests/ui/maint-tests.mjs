@@ -18,7 +18,7 @@ export function registerMaint(H) {
     const groups = await page.$$eval('#nav .nav-group', gs => gs.map(g => ({ id: g.dataset.group, label: g.querySelector('.nav-group-label').textContent, pages: Array.from(g.querySelectorAll('.nav-item')).map(a => a.dataset.page) })));
     assert(groups.map(g => g.label).join(',') === 'Start,Optimieren,Gaming,Gesundheit,KI,System', 'group labels: ' + groups.map(g => g.label));
     const all = groups.flatMap(g => g.pages);
-    assert(all.length === 18 && new Set(all).size === 18, '18 distinct pages: ' + all.length);
+    assert(all.length === 19 && new Set(all).size === 19, '19 distinct pages (Netzwerk joined the Gaming group in VELOX 3): ' + all.length);
     assert(groups.find(g => g.id === 'health').pages.includes('maintenance'), 'Wartung sits in Gesundheit');
     const nums = await page.$$eval('#nav .nav-item .nav-num', es => es.map(e => e.textContent));
     assert(nums.join(',') === all.map((_, i) => String(i + 1).padStart(2, '0')).join(','), 'numbers follow the sidebar order: ' + nums.join(','));
@@ -81,10 +81,10 @@ export function registerMaint(H) {
     assert((await page.getAttribute('#nav .nav-group-head[data-group="ai"]', 'aria-expanded')) === 'false', 'folded group stays folded after a reload');
   });
 
-  test('Navigation 2.2: 900x600 (Icon-Leiste) - Gruppen als Haarlinie, alle 18 Seiten erreichbar, nichts läuft über', async (t) => {
+  test('Navigation 2.2: 900x600 (Icon-Leiste) - Gruppen als Haarlinie, alle 19 Seiten erreichbar, nichts läuft über', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 900, height: 600 } });
     const info = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width, labels: Array.from(document.querySelectorAll('.nav-group-label')).filter(e => e.getBoundingClientRect().width > 0).length, items: document.querySelectorAll('#nav .nav-item').length }));
-    assert(info.w < 120 && info.labels === 0 && info.items === 18, 'rail without group labels ' + JSON.stringify(info));
+    assert(info.w < 120 && info.labels === 0 && info.items === 19, 'rail without group labels ' + JSON.stringify(info));
     const ov = await overflow(page);
     assert(ov.doc <= 0 && ov.main <= 0, 'no overflow: ' + JSON.stringify(ov));
     await page.$eval('#nav .nav-item[data-page="settings"]', e => e.scrollIntoView());

@@ -261,6 +261,7 @@ export function applyTheme(id, color, opts = {}) {
     root.classList.add('vt-theme');
     let vt;
     try { vt = document.startViewTransition(() => paint(id, color)); } catch { root.classList.remove('vt-theme'); paint(id, color); return Promise.resolve(true); }
+    vt.updateCallbackDone.catch(() => {});
     vt.ready.then(() => {
       root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + Math.ceil(r) + 'px at ' + x + 'px ' + y + 'px)'] },
         { duration: root.dataset.fx === 'normal' ? 320 : 460, easing: 'cubic-bezier(.2, .9, .1, 1)', pseudoElement: '::view-transition-new(root)' });
