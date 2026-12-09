@@ -1,0 +1,31 @@
+/* VELOX 3 brand tokens - "Zitrus auf Tinte" (brand/V3-IDENTITY.md). Every name starts with --vx-, so loading this
+ * file never changes a host page's own variables (intro.css and kit.css import it).
+ *
+ *   colours   themes.css (Nacht = Zitrus is the default on :root; Tag and six more on [data-theme])
+ *   fonts     fonts.css (@font-face) and the stacks below
+ *   space, radius, motion, type: below
+ *
+ * One accent, flat surfaces with a 1 px line, no gradients, no glow, no glass, no shadows. */
+@import url("fonts.css");
+@import url("themes.css");
+
+:root {
+  /* type: Bricolage Grotesque for titles and numbers, Hanken Grotesk for text; system fonts behind them */
+  --vx-font: "Hanken Grotesk", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", "Liberation Sans", Arial, sans-serif;
+  --vx-font-display: "Bricolage Grotesque", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Noto Sans", "Liberation Sans", Arial, sans-serif;
+  --vx-mono: "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;   /* code and logs only */
+
+  /* spacing (4-pt grid) */
+  --vx-sp-1: 4px; --vx-sp-2: 8px; --vx-sp-3: 12px; --vx-sp-4: 16px; --vx-sp-5: 24px; --vx-sp-6: 32px; --vx-sp-7: 48px; --vx-sp-8: 64px;
+  /* radius: one system */
+  --vx-r-s: 8px; --vx-r-m: 12px; --vx-r-l: 20px;
+
+  /* motion "Einrasten": quick approach, soft settle, never a spring. Only transform / opacity / clip-path. */
+  --vx-ease: cubic-bezier(.2, .9, .1, 1);          /* snap: arrivals, switches, the mark */
+  --vx-ease-soft: cubic-bezier(.3, 0, .1, 1);      /* colour, lines, backgrounds */
+  --vx-ease-in: cubic-bezier(.5, 0, .9, .4);       /* exits only */
+  --vx-t-fast: 120ms;                              /* key press, hover */
+  --vx-t: 200ms;                                   /* colour, page leave */
+  --vx-t-mid: 320ms;                               /* switches, cards */
+  --vx-t-slow: 560ms;                              /* big things arriving */
+}

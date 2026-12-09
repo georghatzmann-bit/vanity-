@@ -14,10 +14,10 @@ Three surfaces embed it **unchanged**:
 3. **The web UI (`ui/`)**: the in-app splash, the sidebar brand, the theme engine, Einstellungen -> Lizenzen.
 
 **Rule: copies stay byte-identical.** A surface copies the files it needs into a folder named `brand/`
-(`ui/brand/`, `native/setup-ui/brand/`, `native/host/start/brand/`) and never edits them there. Change things here, then
+(`ui/brand/`, `native/setup-ui/brand/`, `native/host/start/brand/`, `website/brand/`) and never edits them there. Change things here, then
 `node tools/sync-brand.mjs` (`--check` to verify). `node brand/tools/check-copies.mjs` compares every `brand/` copy
-(SHA-256) and also fails on stale files of the 2.x kit. The website keeps the frozen 2.x kit in `website/brand-v2/`
-until its redesign (step E); it is not a copy of this folder.
+(SHA-256) and also fails on stale files of the 2.x kit. The website (VELOX 3 redesign) carries the same kit in
+`website/brand/` (tokens, themes, fonts, logo files; no intro, no sound).
 
 ## Files
 

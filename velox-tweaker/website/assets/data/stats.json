@@ -99,67 +99,100 @@
   },
   "themes": [
     {
-      "id": "signal",
-      "name": "Signal",
-      "desc": "Signalorange und Glut – das VELOX-Original",
-      "accent": "#FF5A1F",
-      "accent2": "#FFA53A",
-      "ink": "#0C0D0F",
-      "bone": "#ECE9E2"
+      "id": "zitrus",
+      "name": "Zitrus",
+      "desc": "Zitrusgelb auf Tinte – die Standardfarbe",
+      "accent": "#D6F23E",
+      "ink": "#09120F",
+      "bone": "#EAF2ED"
     },
     {
-      "id": "cyber",
-      "name": "Cyber",
-      "desc": "Elektrisches Cyan und heißes Magenta",
-      "accent": "#00E5FF",
-      "accent2": "#FF2BD6",
-      "ink": "#05070E",
-      "bone": "#E6F0FF"
+      "id": "tag",
+      "name": "Tag",
+      "desc": "Hell: Knochen, Tinte und Zitrus",
+      "accent": "#D6F23E",
+      "ink": "#F3F1E8",
+      "bone": "#12201A"
     },
     {
-      "id": "toxic",
-      "name": "Toxic",
-      "desc": "Säuregrün und Türkis",
-      "accent": "#B8FF29",
-      "accent2": "#14E0C0",
-      "ink": "#060A07",
-      "bone": "#E8F5EB"
+      "id": "lagune",
+      "name": "Lagune",
+      "desc": "Tiefes Petrol mit Türkis",
+      "accent": "#46D6D0",
+      "ink": "#071214",
+      "bone": "#E6F4F3"
     },
     {
-      "id": "blutmond",
-      "name": "Blutmond",
-      "desc": "Karmesinrot und Bernstein",
-      "accent": "#FF2E4D",
-      "accent2": "#FFAE2E",
-      "ink": "#0C0607",
-      "bone": "#F6EAE7"
+      "id": "koralle",
+      "name": "Koralle",
+      "desc": "Warmes Dunkelbraun mit Koralle",
+      "accent": "#FF8466",
+      "ink": "#130E0C",
+      "bone": "#F6EDE8"
     },
     {
-      "id": "ultraviolett",
-      "name": "Ultraviolett",
-      "desc": "Violett und Elektroblau",
-      "accent": "#A877FF",
-      "accent2": "#2F8CFF",
-      "ink": "#08060F",
-      "bone": "#EFEBFF"
+      "id": "bernstein",
+      "name": "Bernstein",
+      "desc": "Dunkles Oliv mit Bernstein",
+      "accent": "#FFB938",
+      "ink": "#120F08",
+      "bone": "#F5F0E3"
     },
     {
       "id": "eis",
       "name": "Eis",
-      "desc": "Gletscherblau und Weiß",
-      "accent": "#8EDBFF",
-      "accent2": "#F2FBFF",
-      "ink": "#050A0F",
-      "bone": "#EEF7FF"
+      "desc": "Kühles Schiefer mit Eisblau",
+      "accent": "#8FD0FF",
+      "ink": "#0A1118",
+      "bone": "#E8F1F8"
     },
     {
-      "id": "gold",
-      "name": "Gold",
-      "desc": "Gold auf echtem Schwarz",
-      "accent": "#FFC53D",
-      "accent2": "#FFE7A8",
-      "ink": "#000000",
-      "bone": "#F4EEDF"
+      "id": "flieder",
+      "name": "Flieder",
+      "desc": "Violettgrau mit Flieder",
+      "accent": "#C7ACFF",
+      "ink": "#110F16",
+      "bone": "#EFEBF6"
+    },
+    {
+      "id": "graphit",
+      "name": "Graphit",
+      "desc": "Neutrales Graphit, ohne Farbe",
+      "accent": "#E9EDEA",
+      "ink": "#0D0F0E",
+      "bone": "#ECEFED"
+    }
+  ],
+  "profiDemo": [
+    {
+      "id": "gaming.gamemode-on",
+      "name": "Spielmodus (Game Mode) fest an",
+      "risk": "safe"
+    },
+    {
+      "id": "latency.mouse-accel-off",
+      "name": "Mausbeschleunigung aus (Zeigerpräzision)",
+      "risk": "safe"
+    },
+    {
+      "id": "network.throttling-off",
+      "name": "Netzwerk-Bremse bei Musik/Video aus",
+      "risk": "safe"
+    },
+    {
+      "id": "gpu.hags-on",
+      "name": "Hardware-GPU-Planung (HAGS) an",
+      "risk": "safe"
+    },
+    {
+      "id": "gaming.gamedvr-off",
+      "name": "Spielaufnahme (Game DVR) aus",
+      "risk": "moderate"
+    },
+    {
+      "id": "power.ultimate-plan",
+      "name": "Energieplan „Ultimative Leistung“ aktivieren",
+      "risk": "moderate"
     }
   ]
 }

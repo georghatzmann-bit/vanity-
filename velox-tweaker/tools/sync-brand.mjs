@@ -15,6 +15,7 @@ const SURFACES = {
   'ui/brand': [...CORE, 'tokens-app.css', ...SVG],            // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen
   'native/host/start/brand': [...CORE],                       // VELOX.exe start screen
   'native/setup-ui/brand': [...CORE, 'ticks.js', 'kit.css'],  // VeloxSetup.exe intro + screens
+  'website/brand': ['tokens.css', 'themes.css', 'fonts.css', 'tokens-app.css', ...FONTS, ...SVG],   // the website: colour themes, fonts, logo files (no intro, no sound)
 };
 // files that an older kit shipped and a surface must no longer carry (removed on sync, reported by --check)
 const STALE = ['glyphs.js', 'light-worker.js', 'lockup.svg', 'mark-16.svg', 'wordmark-small.svg', 'wordmark-small-light.svg'];

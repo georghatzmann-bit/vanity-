@@ -1,20 +1,35 @@
 <!doctype html>
-<html lang="de" data-theme="dark">
+<html lang="de" data-theme="zitrus">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Fragen, Vergleich und Neues – VELOX</title>
-<meta name="description" content="Alles, was nicht in den Film passt: so installierst du VELOX, häufige Fragen, der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
-<meta name="theme-color" content="#0C0D0F">
+<meta name="description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX, häufige Fragen, der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
+<meta name="theme-color" content="#09120F">
 <link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/faq.html">
-<link rel="icon" href="brand-v2/app-icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="VELOX">
+<meta property="og:title" content="Fragen, Vergleich und Neues – VELOX">
+<meta property="og:description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX, häufige Fragen, der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
+<meta property="og:url" content="https://georghatzmann-bit.github.io/vanity-/faq.html">
+<meta property="og:image" content="https://georghatzmann-bit.github.io/vanity-/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Das VELOX-Zeichen: ein V mit abgesetzter Spitze, auf dunklem Grund">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-bricolage.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-hanken.woff2">
+<link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/app-icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/app-icon-256.png">
-<link rel="stylesheet" href="brand-v2/tokens.css">
+<link rel="stylesheet" href="brand/fonts.css">
+<link rel="stylesheet" href="brand/themes.css">
+<link rel="stylesheet" href="brand/tokens.css">
+<link rel="stylesheet" href="brand/tokens-app.css">
 <link rel="stylesheet" href="assets/css/site.css">
-<link rel="stylesheet" href="assets/css/accents.css">
 <link rel="stylesheet" href="assets/css/faq.css">
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/config.js" defer></script>
@@ -22,45 +37,32 @@
 </head>
 <body>
 <svg class="visually-hidden" aria-hidden="true" focusable="false">
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
-  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></symbol>
-  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
-  <symbol id="i-journal" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16.5 6.5l3 3"/></symbol>
-  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4M12 17h.01"/></symbol>
 </svg>
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite">
-      <img class="on-dark" src="brand-v2/wordmark-small.svg" alt="VELOX" width="68" height="16">
-      <img class="on-light" src="brand-v2/wordmark-small-light.svg" alt="VELOX" width="68" height="16">
-    </a>
+    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite"><svg class="wordmark" viewBox="-2 -2 228.52 60" width="77" height="20" role="img" aria-label="VELOX"><path class="wm-v" d="M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z"/><path class="wm-v" d="M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z"/><path class="wm-t" d="M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28zM96.52 0h11v56h-11zM96.52 45h26v11h-26zM180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z"/><path class="wm-t" fill-rule="evenodd" d="M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z"/></svg></a>
     <div class="header-actions">
-      <a class="btn btn-ghost btn-sm" href="./">Zum Film</a>
-      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Helles Design einschalten">
-        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
-      </button>
-      <a class="btn btn-primary btn-sm header-cta header-cta-sm" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">Download</a>
+      <a class="hdr-link" href="./">Start</a>
+      <button class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Tag-Ansicht" data-theme-toggle><span class="track"><svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="knob"></span></span></button>
+      <a class="btn btn-primary btn-sm" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">Laden</a>
     </div>
   </div>
+  <span class="prog" aria-hidden="true"></span>
 </header>
 
 <main id="main">
   <section class="section faq-top" aria-labelledby="faq-h1">
     <div class="wrap">
-      <p class="eyebrow">Alles, was nicht in den Film passt</p>
-      <h1 id="faq-h1">Fragen, Vergleich und Neues</h1>
+      <p class="eyebrow">Fragen und Antworten</p>
+      <h1 id="faq-h1">Alles, was nicht auf die Startseite passt.</h1>
       <nav class="subnav" aria-label="Auf dieser Seite">
         <a href="#installieren">Installieren</a>
         <a href="#faq">Häufige Fragen</a>
@@ -73,13 +75,14 @@
   </section>
 
   <section class="section" id="installieren" aria-labelledby="installieren-title">
-    <div class="wrap">
+    <div class="wrap section-grid">
       <div class="section-head">
         <p class="eyebrow">Installieren</p>
         <h2 id="installieren-title">In zwei Minuten installiert.</h2>
         <p>Eine einzige Datei, <span data-velox="size">rund 1,7 MB</span>. Updates installierst du genauso – deine Einstellungen und Sicherungen bleiben.</p>
       </div>
-      <div class="download-card reveal">
+      <div class="section-body">
+      <div class="download-card">
         <div class="download-main">
           <h3>So geht’s</h3>
           <ol class="steps">
@@ -125,21 +128,30 @@
           <p class="note"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg><span>Entfernen: Windows-Einstellungen → Apps → VELOX → Deinstallieren.</span></p>
         </div>
       </div>
+      </div>
     </div>
   </section>
 
   <section class="section" id="faq" aria-labelledby="faq-title">
-    <div class="wrap">
-      <div class="section-head center">
+    <div class="wrap section-grid">
+      <div class="section-head">
         <p class="eyebrow">FAQ</p>
         <h2 id="faq-title">Häufige Fragen</h2>
       </div>
+      <div class="section-body">
       <div class="faq">
         <details>
           <summary>Ist VELOX sicher?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p>VELOX ist so gebaut, dass du nichts kaputt machen kannst, ohne es zu merken: Vor der ersten Änderung gibt es einen Windows-Wiederherstellungspunkt, jede Änderung landet im Protokoll und lässt sich zurückspielen, und jeder Schalter zeigt sein Risiko.</p>
             <p>Dinge, die Windows kaputt machen oder dich ungeschützt lassen – Defender aus, Firewall aus, Updates komplett aus, Store löschen – sind gar nicht erst eingebaut. Riskante Tweaks sind in keinem Preset und brauchen deine Bestätigung.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Was ist der Unterschied zwischen Einfach und Profi?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p><strong>Einfach</strong> ist der Start: ein Knopf „PC optimieren“, der Spiele-Boost und wenige Seiten in klaren Worten. Es werden nur sichere, rückholbare Anpassungen ausgeführt.</p>
+            <p><strong>Profi</strong> ist dieselbe App mit mehr Tiefe: jeder Tweak einzeln mit Erklärung, Risiko-Stufe und genauem Wert, dazu Pakete, KI-Spiel-Tuner, Gaming Lab, Netzwerk und BIOS-Check. Oben rechts wechselst du jederzeit zwischen beiden.</p>
           </div>
         </details>
         <details>
@@ -206,17 +218,19 @@
           </div>
         </details>
       </div>
+      </div>
     </div>
   </section>
 
   <section class="section" id="vergleich" aria-labelledby="vergleich-title">
-    <div class="wrap">
+    <div class="wrap section-grid">
       <div class="section-head">
         <p class="eyebrow">Vergleich</p>
         <h2 id="vergleich-title">Selbst machen oder VELOX?</h2>
         <p>Alles, was VELOX macht, kannst du auch von Hand machen. Die Frage ist nur, wie lange es dauert – und ob du danach noch weißt, was du geändert hast.</p>
       </div>
-      <table class="compare reveal">
+      <div class="section-body">
+      <table class="compare">
         <caption class="visually-hidden">Vergleich: Windows selbst einstellen oder mit VELOX</caption>
         <thead>
           <tr><th scope="col">Thema</th><th scope="col">Selbst machen</th><th scope="col" class="col-velox"><span>Mit VELOX</span></th></tr>
@@ -254,67 +268,86 @@
           </tr>
         </tbody>
       </table>
-      <div class="honest reveal">
+      <div class="honest">
         <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
         <div>
           <h3>Was VELOX nicht kann</h3>
           <p>Kein Tool macht aus alter Hardware einen neuen PC. Wie viel du merkst, hängt davon ab, wie dein Windows vorher eingestellt war. Deshalb versprechen wir dir keine FPS-Zahlen – der KI-Optimierer zeigt dir stattdessen, was bei <em>deinem</em> PC wirklich bremst.</p>
         </div>
       </div>
+      </div>
     </div>
   </section>
 
   <section class="section" id="sicherheit" aria-labelledby="sicherheit-title">
-    <div class="wrap">
+    <div class="wrap section-grid">
       <div class="section-head">
         <p class="eyebrow">Sicherheit</p>
         <h2 id="sicherheit-title">Gebaut, damit nichts kaputtgeht.</h2>
         <p>VELOX ändert Windows-Einstellungen. Das soll nie heißen, dass du danach Angst vor deinem PC haben musst.</p>
       </div>
-      <ul class="grid-3">
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></div><h3>Wiederherstellungspunkt zuerst</h3><p>Vor der ersten Änderung legt VELOX einen Windows-Wiederherstellungspunkt an. Ist der Computerschutz aus, sagt VELOX es dir.</p></li>
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-journal"/></svg></div><h3>Jede Änderung protokolliert</h3><p>Alter Wert, neuer Wert, Zeitpunkt. „Wiederherstellen“ spielt das Protokoll rückwärts ab – bis genau der alte Stand wieder da ist.</p></li>
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Risiko an jedem Schalter</h3><p>Sicher, Mittel oder Riskant – immer mit Wort und Symbol, nie nur als Farbe. Bei Mittel und Riskant steht der konkrete Nachteil dabei.</p></li>
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></div><h3>Riskantes nie im Preset</h3><p>Riskante Tweaks sind in keinem Preset und werden nie automatisch gewählt – auch nicht von der KI. Du musst sie ausdrücklich bestätigen.</p></li>
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-ban"/></svg></div><h3>Gefährliches ist gar nicht drin</h3><p>Defender aus, Firewall aus, Updates komplett aus oder den Store löschen: So etwas ist in VELOX nicht eingebaut.</p></li>
-        <li class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></div><h3>Testmodus zum Reinschauen</h3><p>Im Testmodus siehst du deinen echten PC, aber VELOX ändert nichts. Ideal, um erst mal in Ruhe zu schauen.</p></li>
+      <div class="section-body">
+      <ul class="rule-list">
+        <li><h3>Wiederherstellungspunkt zuerst</h3><p>Vor der ersten Änderung legt VELOX einen Windows-Wiederherstellungspunkt an. Ist der Computerschutz aus, sagt VELOX es dir.</p></li>
+        <li><h3>Jede Änderung protokolliert</h3><p>Alter Wert, neuer Wert, Zeitpunkt. „Wiederherstellen“ spielt das Protokoll rückwärts ab – bis genau der alte Stand wieder da ist.</p></li>
+        <li><h3>Risiko an jedem Schalter</h3><p>Sicher, Mittel oder Riskant – immer mit Wort und Symbol, nie nur als Farbe. Bei Mittel und Riskant steht der konkrete Nachteil dabei.</p></li>
+        <li><h3>Riskantes nie im Preset</h3><p>Riskante Tweaks sind in keinem Preset und werden nie automatisch gewählt – auch nicht von der KI. Du musst sie ausdrücklich bestätigen.</p></li>
+        <li><h3>Gefährliches ist gar nicht drin</h3><p>Defender aus, Firewall aus, Updates komplett aus oder den Store löschen: So etwas ist in VELOX nicht eingebaut.</p></li>
+        <li><h3>Testmodus zum Reinschauen</h3><p>Im Testmodus siehst du deinen echten PC, aber VELOX ändert nichts. Ideal, um erst mal in Ruhe zu schauen.</p></li>
+        <li><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI bleibt alles auf deinem PC.</p></li>
+        <li><h3>Schlüssel bleiben verschlüsselt</h3><p>API-Keys für die KI speichert VELOX verschlüsselt mit Windows-Bordmitteln, nur für dein Benutzerkonto. Sie tauchen nie in der Oberfläche oder in Logs auf.</p></li>
       </ul>
-      <div class="split">
-        <div class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI bleibt alles auf deinem PC.</p></div>
-        <div class="card reveal"><div class="card-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></div><h3>Schlüssel bleiben verschlüsselt</h3><p>API-Keys für die KI speichert VELOX verschlüsselt mit Windows-Bordmitteln, nur für dein Benutzerkonto. Sie tauchen nie in der Oberfläche oder in Logs auf.</p></div>
       </div>
     </div>
   </section>
 
   <section class="section" id="zahlen" aria-labelledby="zahlen-title">
-    <div class="wrap">
+    <div class="wrap section-grid">
       <div class="section-head">
         <p class="eyebrow">In Zahlen</p>
         <h2 id="zahlen-title">Was alles drinsteckt.</h2>
         <p>Die Zahlen kommen aus dem Katalog der App – nichts davon ist gerundet oder geschätzt.</p>
       </div>
-      <dl class="facts reveal">
+      <div class="section-body">
+      <dl class="facts">
         <div class="fact"><dd class="mono"><span data-count="tweaks">474</span></dd><dt>Tweaks in 16 Kategorien</dt></div>
         <div class="fact"><dd class="mono"><span data-count="presets">9</span></dd><dt>Pakete: 4 Basis, 5 Module</dt></div>
         <div class="fact"><dd class="mono"><span data-count="games">15</span></dd><dt>Spiel-Profile im KI-Tuner</dt></div>
         <div class="fact"><dd class="mono"><span data-count="detweak">636</span></dd><dt>Stellen, die Detweak prüft</dt></div>
         <div class="fact"><dd class="mono"><span data-count="cleanup">37</span></dd><dt>Reinigungsziele</dt></div>
         <div class="fact"><dd class="mono"><span data-count="repair">14</span></dd><dt>Reparatur-Werkzeuge</dt></div>
-        <div class="fact"><dd class="mono"><span data-count="themes">7</span></dd><dt>Farbthemen</dt></div>
+        <div class="fact"><dd class="mono"><span data-count="themes">8</span></dd><dt>Farbthemen</dt></div>
       </dl>
       <p class="risk-line mono"><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher <span data-count="safe">293</span></span> <span class="risk risk-mid"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg>Mittel <span data-count="moderate">171</span></span> <span class="risk risk-high"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Riskant <span data-count="risky">10</span></span></p>
+      </div>
     </div>
   </section>
 
   <section class="section" id="changelog" aria-labelledby="changelog-title">
-    <div class="wrap">
+    <div class="wrap section-grid">
       <div class="section-head">
         <p class="eyebrow">Changelog</p>
         <h2 id="changelog-title">Was ist neu?</h2>
         <p>Jede Version in einfachen Worten.</p>
       </div>
+      <div class="section-body">
       <ol class="changelog">
-        <li class="release latest reveal">
+        <li class="release upcoming">
+          <div class="release-meta"><span class="ver">3.0.0</span><span class="tag-up">Demnächst</span></div>
+          <div>
+            <h3>VELOX 3: neues Gesicht, Einfach und Profi</h3>
+            <ul>
+              <li>Neue Identität „Zitrus auf Tinte“: neues Zeichen, neue Farben, ruhigere Oberfläche, Nacht und Tag.</li>
+              <li>Einfach und Profi: Einfach zeigt einen Knopf „PC optimieren“ und den Spiele-Boost, Profi bringt jeden Einzelschalter zurück.</li>
+              <li>Spiele-Boost pro Spiel: Vorrang, schnellste Grafikkarte und echtes Vollbild – mit einem Klick zurück auf Windows-Standard.</li>
+              <li>Netzwerk-Optimierer: Test, sicherer Plan und ehrliches Vorher und Nachher, alles rückgängig.</li>
+              <li>BIOS-Check mit Einfach-Checkliste und Profi-Punkten, weiterhin als Checkliste aufs Handy.</li>
+              <li>Neue Startanimation, die nicht mehr ruckelt, und 474 erklärte Tweaks.</li>
+            </ul>
+            <p class="fine">Noch nicht veröffentlicht – dieser Eintrag wird zum Release angepasst.</p>
+          </div>
+        </li>
+        <li class="release latest">
           <div class="release-meta"><span class="ver">2.1.0</span><time datetime="2026-12-08">8. Dezember 2026</time></div>
           <div>
             <h3>VELOX 2.1: Einrichtung, PC-Score, Wartung und Taskleiste</h3>
@@ -329,7 +362,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">2.0.0</span><time datetime="2026-12-08">8. Dezember 2026</time></div>
           <div>
             <h3>VELOX 2.0: Gaming Lab, PC-Doktor und KI</h3>
@@ -344,7 +377,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.4.0</span><time datetime="2026-11-03">3. November 2026</time></div>
           <div>
             <h3>BIOS-Optimierer</h3>
@@ -355,7 +388,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.3.0</span><time datetime="2026-10-07">7. Oktober 2026</time></div>
           <div>
             <h3>Zündung: die neue Startanimation</h3>
@@ -366,7 +399,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.2.2</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
           <div>
             <h3>Reinigung neu gebaut</h3>
@@ -378,7 +411,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.2.1</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
           <div>
             <h3>Startfehler behoben</h3>
@@ -389,7 +422,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.2.0</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
           <div>
             <h3>Neues Gesicht: „Versatz“</h3>
@@ -400,7 +433,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.1.1</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
           <div>
             <h3>Stabiler Start</h3>
@@ -412,7 +445,7 @@
             </ul>
           </div>
         </li>
-        <li class="release reveal">
+        <li class="release">
           <div class="release-meta"><span class="ver">1.1.0</span><time datetime="2026-10-06">6. Oktober 2026</time></div>
           <div>
             <h3>Setup und eigenes Fenster</h3>
@@ -426,6 +459,7 @@
           </div>
         </li>
       </ol>
+      </div>
     </div>
   </section>
 </main>
@@ -433,8 +467,8 @@
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-bottom">
-      <span>© <span data-year>2026</span> VELOX · Version <span class="mono" data-velox="version">2.1.0</span></span>
-      <span><a href="./">Startseite</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="https://github.com/georghatzmann-bit/vanity-/tree/claude/new-session-apxmkj/velox-tweaker" data-velox="source" rel="noopener">Quellcode</a></span>
+      <span>© <span data-year>2026</span> VELOX · kostenlos für Windows 10 und 11</span>
+      <nav class="foot-links" aria-label="Weitere Seiten"><a href="faq.html">Fragen</a><a href="bios.html">BIOS-Checkliste</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></nav>
     </div>
   </div>
 </footer>

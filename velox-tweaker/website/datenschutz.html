@@ -1,15 +1,24 @@
 <!doctype html>
-<html lang="de" data-theme="dark">
+<html lang="de" data-theme="zitrus">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
 <title>Datenschutz – VELOX</title>
-<meta name="theme-color" content="#0C0D0F">
-<link rel="icon" href="brand-v2/app-icon.svg" type="image/svg+xml">
+<meta name="description" content="Datenschutzerklärung von VELOX: keine Cookies, kein Tracking, keine fremden Server.">
+<meta name="theme-color" content="#09120F">
+<link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/datenschutz.html">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-bricolage.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-hanken.woff2">
+<link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/app-icon-32.png" type="image/png" sizes="32x32">
-<link rel="stylesheet" href="brand-v2/tokens.css">
+<link rel="apple-touch-icon" href="assets/icons/app-icon-256.png">
+<link rel="stylesheet" href="brand/fonts.css">
+<link rel="stylesheet" href="brand/themes.css">
+<link rel="stylesheet" href="brand/tokens.css">
+<link rel="stylesheet" href="brand/tokens-app.css">
 <link rel="stylesheet" href="assets/css/site.css">
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/config.js" defer></script>
@@ -24,16 +33,10 @@
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite">
-      <img class="on-dark" src="brand-v2/wordmark-small.svg" alt="VELOX" width="68" height="16">
-      <img class="on-light" src="brand-v2/wordmark-small-light.svg" alt="VELOX" width="68" height="16">
-    </a>
+    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite"><svg class="wordmark" viewBox="-2 -2 228.52 60" width="77" height="20" role="img" aria-label="VELOX"><path class="wm-v" d="M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z"/><path class="wm-v" d="M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z"/><path class="wm-t" d="M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28zM96.52 0h11v56h-11zM96.52 45h26v11h-26zM180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z"/><path class="wm-t" fill-rule="evenodd" d="M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z"/></svg></a>
     <div class="header-actions">
-      <a class="btn btn-ghost btn-sm" href="./">Zur Startseite</a>
-      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Helles Design einschalten">
-        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
-      </button>
+      <a class="hdr-link" href="./">Start</a>
+      <button class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Tag-Ansicht" data-theme-toggle><span class="track"><svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="knob"></span></span></button>
     </div>
   </div>
 </header>
@@ -92,8 +95,8 @@
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-bottom">
-      <span>© <span data-year>2026</span> VELOX</span>
-      <span><a href="./">Startseite</a> · <a href="impressum.html">Impressum</a></span>
+      <span>© <span data-year>2026</span> VELOX · kostenlos für Windows 10 und 11</span>
+      <nav class="foot-links" aria-label="Weitere Seiten"><a href="faq.html">Fragen</a><a href="bios.html">BIOS-Checkliste</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></nav>
     </div>
   </div>
 </footer>

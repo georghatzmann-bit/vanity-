@@ -3,16 +3,20 @@
  * refreshed in the background); every other request goes to the network untouched.
  * The URL fragment with the PC data never reaches a service worker or a server. */
 'use strict';
-const CACHE = 'velox-bios-v1';
+const CACHE = 'velox-bios-v2';
 const FILES = [
   'bios.html',
-  'brand-v2/tokens.css',
-  'brand-v2/app-icon.svg',
-  'brand-v2/wordmark-small.svg',
-  'brand-v2/wordmark-small-light.svg',
+  'brand/fonts.css',
+  'brand/themes.css',
+  'brand/tokens.css',
+  'brand/tokens-app.css',
+  'brand/font-bricolage.woff2',
+  'brand/font-hanken.woff2',
+  'brand/app-icon.svg',
   'assets/css/site.css',
   'assets/css/bios.css',
   'assets/js/theme.js',
+  'assets/js/config.js',
   'assets/js/site.js',
   'assets/js/bios.js',
   'assets/data/bios/recommendations.json',

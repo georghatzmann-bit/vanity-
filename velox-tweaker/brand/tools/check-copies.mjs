@@ -1,7 +1,7 @@
 // Every surface embeds brand/ unchanged. This checks that each copy is byte-identical.
 //   node brand/tools/check-copies.mjs            -> exit 1 on any difference
-// A "copy" is any folder named brand (or velox-brand) elsewhere in velox-tweaker/ (the website's frozen 2.x
-// kit lives in website/brand-v2, so it is not one) that holds
+// A "copy" is any folder named brand (or velox-brand) elsewhere in velox-tweaker/ (ui/brand, native/*/brand,
+// website/brand) that holds
 // one of the runtime files below. Missing files in a copy are fine (a surface may need only
 // some); a file that exists must match the canonical one byte for byte.
 import fs from 'node:fs';

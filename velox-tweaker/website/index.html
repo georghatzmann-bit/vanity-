@@ -1,234 +1,279 @@
 <!doctype html>
-<html lang="de" data-theme="dark">
+<html lang="de" data-theme="zitrus">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>VELOX – der kostenlose PC-Tweaker für Windows 10 und 11</title>
-<meta name="description" content="Zünde deinen PC: VELOX macht Windows 10 und 11 schneller, ruhiger und privater – mit KI-Spiel-Tuner, Gaming Lab und PC-Doktor. Jede Änderung gesichert, alles rückgängig. Kostenlos.">
-<meta name="theme-color" content="#0C0D0F">
+<title>VELOX – PC optimieren in einem Klick, kostenlos für Windows</title>
+<meta name="description" content="VELOX macht Windows 10 und 11 mit einem Klick passend eingestellt: Einfach für alle, Profi für jeden Schalter. Erst sichern, dann ändern, alles rückgängig. Kostenlos.">
+<meta name="theme-color" content="#09120F">
 <link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
 <meta property="og:site_name" content="VELOX">
-<meta property="og:title" content="VELOX – der kostenlose PC-Tweaker für Windows">
-<meta property="og:description" content="Zünde deinen PC. KI-Spiel-Tuner, Gaming Lab, PC-Doktor. Jede Änderung gesichert, alles rückgängig. Kostenlos.">
+<meta property="og:title" content="VELOX – PC optimieren in einem Klick, kostenlos für Windows">
+<meta property="og:description" content="VELOX macht Windows 10 und 11 mit einem Klick passend eingestellt: Einfach für alle, Profi für jeden Schalter. Erst sichern, dann ändern, alles rückgängig. Kostenlos.">
 <meta property="og:url" content="https://georghatzmann-bit.github.io/vanity-/">
 <meta property="og:image" content="https://georghatzmann-bit.github.io/vanity-/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Der VELOX-Schriftzug auf dunklem Grund">
+<meta property="og:image:alt" content="Das VELOX-Zeichen: ein V mit abgesetzter Spitze, auf dunklem Grund">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" as="image" href="assets/img/hero-1440.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="icon" href="brand-v2/app-icon.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-bricolage.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="brand/font-hanken.woff2">
+<link rel="icon" href="brand/app-icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/app-icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/app-icon-256.png">
-<link rel="stylesheet" href="brand-v2/tokens.css">
+<link rel="stylesheet" href="brand/fonts.css">
+<link rel="stylesheet" href="brand/themes.css">
+<link rel="stylesheet" href="brand/tokens.css">
+<link rel="stylesheet" href="brand/tokens-app.css">
 <link rel="stylesheet" href="assets/css/site.css">
-<link rel="stylesheet" href="assets/css/accents.css">
-<link rel="stylesheet" href="assets/css/film.css">
+<link rel="stylesheet" href="assets/css/home.css">
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/config.js" defer></script>
 <script src="assets/js/site.js" defer></script>
-<script src="assets/js/film/film.js" type="module"></script>
+<script src="assets/js/home.js" type="module"></script>
 </head>
-<body class="reel-page">
+<body class="home">
 <svg class="visually-hidden" aria-hidden="true" focusable="false">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
-  <symbol id="i-vol-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
-  <symbol id="i-vol-off" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 </svg>
-
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
-
-<header class="topbar">
-  <a class="brand-link" href="./" aria-label="VELOX – zur Startseite">
-    <img class="on-dark" src="brand-v2/wordmark-small.svg" alt="VELOX" width="68" height="16">
-    <img class="on-light" src="brand-v2/wordmark-small-light.svg" alt="VELOX" width="68" height="16">
-  </a>
-  <div class="tb-actions">
-    <button class="icon-btn" id="film-sound" type="button" data-on="false" aria-pressed="false" aria-label="Ton einschalten" title="Ton (aus)">
-      <svg class="icon i-vol-off" aria-hidden="true"><use href="#i-vol-off"/></svg>
-      <svg class="icon i-vol-on" aria-hidden="true"><use href="#i-vol-on"/></svg>
-    </button>
-    <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Helles Design einschalten">
-      <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-      <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
-    </button>
-    <a class="btn btn-primary btn-sm tb-cta" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">Download</a>
+<header class="site-header is-home">
+  <div class="wrap">
+    <a class="brand-link" href="./" aria-label="VELOX – zur Startseite"><svg class="wordmark" viewBox="-2 -2 228.52 60" width="77" height="20" role="img" aria-label="VELOX"><path class="wm-v" d="M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z"/><path class="wm-v" d="M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z"/><path class="wm-t" d="M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28zM96.52 0h11v56h-11zM96.52 45h26v11h-26zM180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z"/><path class="wm-t" fill-rule="evenodd" d="M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z"/></svg></a>
+    <div class="header-actions">
+      <a class="hdr-link" href="faq.html">Fragen</a>
+      <button class="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Tag-Ansicht" data-theme-toggle><span class="track"><svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg><span class="knob"></span></span></button>
+      <a class="btn btn-primary btn-sm" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">Laden</a>
+    </div>
   </div>
+  <span class="prog" aria-hidden="true"></span>
 </header>
 
 <main id="main">
-  <div class="reel" id="reel">
-    <div class="stage" id="stage">
 
-      <!-- ============================================================ 1 Zündung -->
-      <section class="scene scene-hero" id="zuendung" data-scene data-name="Zündung" aria-labelledby="t-zuendung">
-        <picture class="poster" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" srcset="assets/img/hero-720.webp"><img src="assets/img/hero-1440.webp" alt="" width="1440" height="810" fetchpriority="high" decoding="async"></picture>
-        <div class="scene-in">
-          <div class="copy">
-            <h1 class="ttl" id="t-zuendung">Zünde deinen PC.</h1>
-            <p class="line">Kostenlos für Windows 10 und 11.</p>
-          </div>
-          <p class="cue mono" data-cue>Tippen. Halten. Ziehen.</p>
+  <!-- ============================================================ 1 Hero -->
+  <section class="scene hero" id="hero" data-scene aria-labelledby="t-hero">
+    <div class="hero-track" data-track>
+      <div class="hero-stage" data-stage>
+        <canvas class="hero-gl" data-gl aria-hidden="true"></canvas>
+        <svg class="hero-mark" data-mark viewBox="4 0 58 62" aria-hidden="true" focusable="false"><path class="mk-body" d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path class="mk-tip" d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg>
+        <div class="hero-copy" data-copy>
+          <h1 class="ttl" id="t-hero"><span>Ein Klick.</span> <span>Dein PC, optimiert.</span></h1>
+          <p class="line">Kostenlos für Windows 10 und 11.</p>
+          <div class="cta-row"><a class="btn btn-primary btn-lg" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download">VELOX laden</a></div>
         </div>
-      </section>
-
-      <!-- ============================================================ 2 KI-Spiel-Tuner -->
-      <section class="scene" id="tuner" data-scene data-name="KI-Tuner" aria-labelledby="t-tuner">
-        <span class="num mono" aria-hidden="true">02</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-tuner">Die KI tunt dein Spiel.</h2>
-            <p class="line">Recherchiert, plant, misst – du entscheidest.</p>
+        <figure class="hero-window" data-window>
+          <div class="win">
+            <picture>
+              <source media="(max-width: 719px)" srcset="assets/img/app/start-zitrus-m.webp" data-shot-m>
+              <img data-shot src="assets/img/app/start-zitrus-1360.webp" srcset="assets/img/app/start-zitrus-1360.webp 1360w, assets/img/app/start-zitrus-2040.webp 2040w" sizes="(max-width: 1040px) 100vw, 1040px" width="1360" height="720" alt="Die Startseite von VELOX: der große Knopf „PC optimieren“ und darunter der Spiele-Boost" decoding="async">
+            </picture>
           </div>
-          <div class="widget panel tuner" data-widget="tuner">
-            <p class="w-row mono"><span>Spiel antippen</span><span><span data-count="games">15</span> Profile</span></p>
-            <div class="chips" role="group" aria-label="Spiel wählen">
-              <button class="chip" type="button" data-game="VALORANT" aria-pressed="false">VALORANT</button>
-              <button class="chip" type="button" data-game="GTA V" aria-pressed="false">GTA V</button>
-              <button class="chip" type="button" data-game="FiveM" aria-pressed="false">FiveM</button>
-              <button class="chip" type="button" data-game="Counter-Strike 2" aria-pressed="false">Counter-Strike 2</button>
-            </div>
-            <ol class="tsteps mono" aria-live="polite">
-              <li data-step="0"><span class="dot"></span><span>Recherche</span><span class="st" data-st>–</span></li>
-              <li data-step="1"><span class="dot"></span><span>Plan</span><span class="st" data-st>–</span></li>
-              <li data-step="2"><span class="dot"></span><span>Messen</span><span class="st" data-st>–</span></li>
-            </ol>
-            <div class="bars" aria-hidden="true">
-              <div class="bar"><span class="mono">Vorher</span><i data-bar="0"></i></div>
-              <div class="bar"><span class="mono">Nachher</span><i data-bar="1"></i></div>
-            </div>
-            <p class="w-note mono">Demo – keine Messung</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 3 Gaming Lab -->
-      <section class="scene" id="lab" data-scene data-name="Gaming Lab" aria-labelledby="t-lab">
-        <span class="num mono" aria-hidden="true">03</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-lab">Sieh jeden Ruckler.</h2>
-            <p class="line">Ziehen und die Kurve lesen.</p>
-          </div>
-          <div class="widget panel lab" data-widget="lab">
-            <canvas class="lab-canvas" width="760" height="300" tabindex="0" role="slider" aria-label="Frametime-Beispielkurve durchfahren" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="ruhig"></canvas>
-            <p class="w-row mono"><span data-lab-read>ruhig</span><span>Beispielkurve</span></p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 4 PC-Doktor -->
-      <section class="scene" id="doktor" data-scene data-name="PC-Doktor" aria-labelledby="t-doktor">
-        <span class="num mono" aria-hidden="true">04</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-doktor">Findet, was bremst.</h2>
-            <p class="line">Tippe aufs Fenster – das ist die echte App.</p>
-          </div>
-          <div class="widget">
-            <button class="device" type="button" data-widget="device" data-set="doctor,overview,cleanup,backups" aria-label="App-Fenster: antippen für die nächste Seite">
-              <span class="dev-stage"><img class="dev-img is-on" src="assets/img/app/doctor-760.webp" alt="VELOX: PC-Doktor" width="760" height="492" loading="lazy" decoding="async"></span>
-              <span class="dev-cap mono"><span data-dev-name>PC-Doktor</span><span><span data-dev-n>1</span>/4 · Beispieldaten</span></span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 5 Pakete -->
-      <section class="scene" id="pakete" data-scene data-name="Pakete" aria-labelledby="t-pakete">
-        <span class="num mono" aria-hidden="true">05</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-pakete">Stapel dein Paket.</h2>
-            <p class="line">Module antippen, VELOX baut sie auf die Basis.</p>
-          </div>
-          <div class="widget panel pakete" data-widget="pakete">
-            <p class="w-row mono"><span>Basis: Gaming Max</span><span><b data-stack-count>0</b> von <span data-count="addons">5</span> Modulen</span></p>
-            <div class="chips" role="group" aria-label="Module">
-              <button class="chip" type="button" data-mod="privacy" aria-pressed="false">Datenschutz</button>
-              <button class="chip" type="button" data-mod="streaming" aria-pressed="false">Streamer-Modus</button>
-              <button class="chip" type="button" data-mod="fivem" aria-pressed="false">FiveM / GTA V</button>
-              <button class="chip" type="button" data-mod="polish" aria-pressed="false">Feinschliff</button>
-              <button class="chip" type="button" data-mod="clean" aria-pressed="false">Aufräumen</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 6 Farben -->
-      <section class="scene" id="farben" data-scene data-name="Farben" aria-labelledby="t-farben">
-        <span class="num mono" aria-hidden="true">06</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-farben">Deine Farbe.</h2>
-            <p class="line">Tippen färbt alles um.</p>
-          </div>
-          <div class="widget farben" data-widget="farben">
-            <button class="device device-theme" type="button" data-widget="device" data-set="themes" aria-label="App-Fenster in der gewählten Farbe: antippen für das nächste Farbthema">
-              <span class="dev-stage"><img class="dev-img is-on" src="assets/img/app/theme-signal-760.webp" alt="VELOX in den Farben „Signal“" width="760" height="492" loading="lazy" decoding="async"></span>
-              <span class="dev-cap mono"><span data-dev-name>Signal</span><span><span data-count="themes">7</span> Farbthemen</span></span>
-            </button>
-            <div class="swatches" role="group" aria-label="Farbthema wählen" data-swatches></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 7 Alles rückgängig -->
-      <section class="scene" id="zurueck" data-scene data-name="Rückgängig" aria-labelledby="t-zurueck">
-        <span class="num mono" aria-hidden="true">07</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-zurueck">Alles rückgängig.</h2>
-            <p class="line">Jede Änderung gesichert. Ein Klick zurück.</p>
-          </div>
-          <div class="widget rewind" data-widget="rewind">
-            <button class="btn btn-lg rw-btn" type="button" data-rewind><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Zurückspulen</span></button>
-            <p class="w-note mono" data-rw-note>Demo-Animation</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============================================================ 8 Download -->
-      <section class="scene" id="download" data-scene data-name="Download" aria-labelledby="t-download">
-        <span class="num mono" aria-hidden="true">08</span>
-        <div class="scene-in">
-          <div class="copy">
-            <h2 class="ttl" id="t-download">Jetzt starten.</h2>
-            <p class="line">Kostenlos. Eine Datei, <span data-velox="size">rund 1,7 MB</span>.</p>
-          </div>
-          <div class="widget dl" data-widget="download">
-            <a class="charge" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download" data-charge>
-              <svg class="charge-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-bg" cx="50" cy="50" r="46"/><circle class="ring-fg" cx="50" cy="50" r="46" pathLength="100"/></svg>
-              <span class="charge-in"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span class="charge-label">Starten</span><span class="charge-sub mono" data-charge-sub>Halten oder klicken</span></span>
-            </a>
-            <p class="dl-meta mono"><span>Version <span data-velox="version">2.1.0</span></span><span>Windows 10 · 11</span><span>ohne Konto</span></p>
-            <p class="dl-help"><a href="faq.html#installieren">So installierst du es</a></p>
-          </div>
-        </div>
-      </section>
-
-      <div class="fx" aria-hidden="true"></div>
+          <figcaption>Das echte Fenster, im Testmodus mit Beispieldaten.</figcaption>
+        </figure>
+        <p class="hero-cue" data-cue aria-hidden="true"><span>Scrollen</span></p>
+      </div>
     </div>
-  </div>
+  </section>
+
+  <!-- ============================================================ 2 Einfach -->
+  <section class="scene" id="einfach" data-scene aria-labelledby="t-einfach">
+    <div class="scene-in">
+      <div class="copy" data-reveal>
+        <p class="eyebrow">Einfach</p>
+        <h2 class="ttl" id="t-einfach">Ein Knopf. Fertig.</h2>
+        <p class="line">VELOX sichert zuerst und ändert dann – jederzeit rückgängig.</p>
+      </div>
+      <div class="mini" data-mini>
+        <div class="app" data-demo="optimize" data-state="idle">
+          <div class="app-status"><span class="dot" aria-hidden="true"></span><p><strong>Dein PC ist bereit.</strong> <span class="dim">Letzte Optimierung: <span data-last>nie</span>.</span></p></div>
+          <div class="app-panel">
+            <h3>Dein PC, passend eingestellt.</h3>
+            <p class="dim">VELOX wählt, was zu deinem PC passt – und zeigt es dir vorher.</p>
+            <div class="phase phase-idle">
+              <button class="big-btn" type="button" data-start><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg><span>PC optimieren</span></button>
+              <p class="fine">58 sichere Anpassungen · jederzeit rückgängig</p>
+            </div>
+            <div class="phase phase-run" aria-live="polite">
+              <div class="run-line"><span class="run-fill" data-fill></span></div>
+              <p class="run-step" data-step>Wiederherstellungspunkt anlegen</p>
+            </div>
+            <div class="phase phase-done" aria-live="polite">
+              <p class="done-t"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Fertig. Neustart empfohlen.</span></p>
+              <button class="btn btn-sm" type="button" data-undo><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Rückgängig</button>
+            </div>
+          </div>
+        </div>
+        <p class="demo-note"><span class="tag">Demo</span>Nichts wird geändert.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 3 Spiele-Boost -->
+  <section class="scene scene-flip" id="boost" data-scene aria-labelledby="t-boost">
+    <div class="scene-in">
+      <div class="copy" data-reveal>
+        <p class="eyebrow">Spiele-Boost</p>
+        <h2 class="ttl" id="t-boost">Spiel wählen. Boosten.</h2>
+        <p class="line">Vorrang, schnellste Grafikkarte, echtes Vollbild – pro Spiel.</p>
+      </div>
+      <div class="mini" data-mini>
+        <div class="app app-boost" data-demo="boost">
+          <div class="app-head"><h3>Spiele-Boost</h3><p class="dim">Spiel wählen, boosten, fertig. Jederzeit mit einem Klick zurück.</p></div>
+          <ul class="tiles">
+        <li><button class="tile" type="button" aria-pressed="false" data-game="FiveM">
+          <span class="t-name">FiveM</span><span class="t-store">FiveM &amp; Co.</span>
+          <span class="t-badge" data-badge>Nicht geboostet</span><span class="t-act" data-act><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bolt"/></svg><span>Boosten</span></span>
+        </button></li>
+        <li><button class="tile" type="button" aria-pressed="false" data-game="Counter-Strike 2">
+          <span class="t-name">Counter-Strike 2</span><span class="t-store">Steam</span>
+          <span class="t-badge" data-badge>Nicht geboostet</span><span class="t-act" data-act><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bolt"/></svg><span>Boosten</span></span>
+        </button></li>
+        <li><button class="tile" type="button" aria-pressed="false" data-game="Fortnite">
+          <span class="t-name">Fortnite</span><span class="t-store">Epic Games</span>
+          <span class="t-badge" data-badge>Nicht geboostet</span><span class="t-act" data-act><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bolt"/></svg><span>Boosten</span></span>
+        </button></li>
+          </ul>
+          <div class="boost-panel" aria-live="polite">
+            <p class="bp-title" data-bp-title>Tippe ein Spiel an.</p>
+            <dl class="bp-rows">
+              <div class="bp-row"><dt>CPU-Priorität</dt><dd class="before">Normal</dd><dd class="after">Hoch</dd></div>
+              <div class="bp-row"><dt>Grafikkarte</dt><dd class="before">Windows wählt</dd><dd class="after">Die schnellste</dd></div>
+              <div class="bp-row"><dt>Vollbild</dt><dd class="before">Mit Windows-Optimierung</dd><dd class="after">Echtes Vollbild</dd></div>
+            </dl>
+            <p class="bp-note" data-bp-note>Gilt ab dem nächsten Start des Spiels.</p>
+          </div>
+        </div>
+        <p class="demo-note"><span class="tag">Demo</span>Keine Messung, nichts wird geändert.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 4 Einfach / Profi -->
+  <section class="scene" id="profi" data-scene aria-labelledby="t-profi">
+    <div class="scene-in">
+      <div class="copy" data-reveal>
+        <p class="eyebrow">Profi</p>
+        <h2 class="ttl" id="t-profi">Einfach. Oder Profi.</h2>
+        <p class="line">Gleiche App. Wer will, schraubt an jedem Schalter.</p>
+      </div>
+      <div class="mini" data-mini>
+        <div class="app app-mode" data-demo="mode" data-mode="einfach">
+          <div class="app-top">
+            <p class="app-title">Start</p>
+            <div class="seg" role="radiogroup" aria-label="Ansicht">
+              <button class="seg-btn" type="button" role="radio" aria-checked="true" data-mode-set="einfach">Einfach</button>
+              <button class="seg-btn" type="button" role="radio" aria-checked="false" data-mode-set="profi" tabindex="-1">Profi</button>
+            </div>
+          </div>
+          <div class="stack">
+            <div class="pane pane-einfach">
+              <div class="app-status"><span class="dot" aria-hidden="true"></span><p><strong>Dein PC ist bereit.</strong></p></div>
+              <div class="app-panel">
+                <h3>Dein PC, passend eingestellt.</h3>
+                <div class="big-btn" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg><span>PC optimieren</span></div>
+                <p class="fine">Ein Klick. Alles Weitere macht VELOX.</p>
+              </div>
+              <div class="mini-games" aria-hidden="true">
+                <p class="mg-t">Spiele-Boost</p>
+                <div class="mg-row"><span class="mg-n">FiveM</span><span class="t-badge">Geboostet</span></div>
+                <div class="mg-row"><span class="mg-n">Counter-Strike 2</span><span class="t-badge">Nicht geboostet</span></div>
+              </div>
+            </div>
+            <div class="pane pane-profi">
+              <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" placeholder="Tweaks durchsuchen …" aria-label="Tweaks durchsuchen" data-search autocomplete="off" spellcheck="false"></label>
+              <ul class="trows" data-rows>
+            <li class="trow" data-name="spielmodus (game mode) fest an"><div class="tr-main"><p class="tr-name">Spielmodus (Game Mode) fest an</p><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher</span></div><button class="sw-btn" type="button" role="switch" aria-checked="true" aria-label="Spielmodus (Game Mode) fest an"><span class="knob"></span></button></li>
+            <li class="trow" data-name="mausbeschleunigung aus (zeigerpräzision)"><div class="tr-main"><p class="tr-name">Mausbeschleunigung aus (Zeigerpräzision)</p><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher</span></div><button class="sw-btn" type="button" role="switch" aria-checked="false" aria-label="Mausbeschleunigung aus (Zeigerpräzision)"><span class="knob"></span></button></li>
+            <li class="trow" data-name="netzwerk-bremse bei musik/video aus"><div class="tr-main"><p class="tr-name">Netzwerk-Bremse bei Musik/Video aus</p><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher</span></div><button class="sw-btn" type="button" role="switch" aria-checked="false" aria-label="Netzwerk-Bremse bei Musik/Video aus"><span class="knob"></span></button></li>
+            <li class="trow" data-name="hardware-gpu-planung (hags) an"><div class="tr-main"><p class="tr-name">Hardware-GPU-Planung (HAGS) an</p><span class="risk risk-safe"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-shield"/></svg>Sicher</span></div><button class="sw-btn" type="button" role="switch" aria-checked="true" aria-label="Hardware-GPU-Planung (HAGS) an"><span class="knob"></span></button></li>
+            <li class="trow" data-name="spielaufnahme (game dvr) aus"><div class="tr-main"><p class="tr-name">Spielaufnahme (Game DVR) aus</p><span class="risk risk-mid"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg>Mittel</span></div><button class="sw-btn" type="button" role="switch" aria-checked="false" aria-label="Spielaufnahme (Game DVR) aus"><span class="knob"></span></button></li>
+            <li class="trow" data-name="energieplan „ultimative leistung“ aktivieren"><div class="tr-main"><p class="tr-name">Energieplan „Ultimative Leistung“ aktivieren</p><span class="risk risk-mid"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"/></svg>Mittel</span></div><button class="sw-btn" type="button" role="switch" aria-checked="false" aria-label="Energieplan „Ultimative Leistung“ aktivieren"><span class="knob"></span></button></li>
+              </ul>
+              <p class="fine trows-empty" data-empty hidden>Nichts gefunden.</p>
+              <p class="fine"><span data-count-shown>6</span> von <span data-count="tweaks">474</span> Tweaks, jeder mit Erklärung und Risiko.</p>
+            </div>
+          </div>
+        </div>
+        <p class="demo-note"><span class="tag">Demo</span>Nachgebaut, mit echten Tweak-Namen. Nichts wird geändert.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 5 Ehrlich -->
+  <section class="scene scene-ehrlich" id="ehrlich" data-scene aria-labelledby="t-ehrlich">
+    <div class="scene-in">
+      <div class="copy" data-reveal>
+        <p class="eyebrow">Ehrlich</p>
+        <h2 class="ttl" id="t-ehrlich">Ehrlich bleiben.</h2>
+        <p class="line">Das macht VELOX nie.</p>
+      </div>
+      <ol class="nevers">
+        <li data-reveal><span class="n" aria-hidden="true">01</span><p>Etwas ändern, ohne es zu sichern.</p></li>
+        <li data-reveal><span class="n" aria-hidden="true">02</span><p>Ein Konto, Werbung oder Tracking verlangen.</p></li>
+        <li data-reveal><span class="n" aria-hidden="true">03</span><p>FPS versprechen. Gemessen wird auf deinem PC.</p></li>
+      </ol>
+      <p class="more" data-reveal><a class="link-arrow" href="faq.html#sicherheit">Mehr zur Sicherheit<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <!-- ============================================================ 6 Laden -->
+  <section class="scene scene-laden" id="laden" data-scene aria-labelledby="t-laden">
+    <svg class="laden-mark" viewBox="4 0 58 62" aria-hidden="true" focusable="false"><path d="M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z"/><path d="M47.73 21.9L56 6L41 6L32.73 21.9Z"/></svg>
+    <div class="scene-in">
+      <div class="copy" data-reveal>
+        <p class="eyebrow">Laden</p>
+        <h2 class="ttl" id="t-laden">VELOX laden.</h2>
+        <p class="line">Eine Datei, <span data-velox="size">rund 1,7 MB</span>. Kostenlos.</p>
+      </div>
+      <div class="get" data-reveal>
+        <a class="hold" href="https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe" data-velox="download" data-hold>
+          <span class="hold-fill" data-hold-fill aria-hidden="true"></span>
+          <span class="hold-label"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-hold-text>VELOX laden</span></span>
+        </a>
+        <p class="fine hold-hint">Halten oder klicken.</p>
+        <p class="fine mono meta">Version <span data-velox="version">2.1.0</span> · Windows 10 und 11</p>
+        <p class="fine mono meta" data-sha-wrap hidden>SHA-256 <span data-velox="sha256" hidden></span></p>
+        <p class="fine">Windows warnt bei neuen Programmen. <a href="faq.html#installieren">So geht es weiter.</a></p>
+      </div>
+      <div class="colors" role="radiogroup" aria-label="Farbe der Seite" data-reveal>
+        <p class="eyebrow">Deine Farbe</p>
+        <div class="chips">
+        <button class="chip" type="button" role="radio" aria-checked="true" aria-label="Zitrus" title="Zitrus" data-theme-chip="zitrus" data-theme="zitrus"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Lagune" title="Lagune" data-theme-chip="lagune" data-theme="lagune"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Koralle" title="Koralle" data-theme-chip="koralle" data-theme="koralle"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Bernstein" title="Bernstein" data-theme-chip="bernstein" data-theme="bernstein"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Eis" title="Eis" data-theme-chip="eis" data-theme="eis"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Flieder" title="Flieder" data-theme-chip="flieder" data-theme="flieder"><span class="sw"></span></button>
+        <button class="chip" type="button" role="radio" aria-checked="false" aria-label="Graphit" title="Graphit" data-theme-chip="graphit" data-theme="graphit"><span class="sw"></span></button>
+        </div>
+        <p class="fine" data-theme-name aria-live="polite">Zitrus</p>
+      </div>
+    </div>
+  </section>
+
 </main>
 
-<footer class="mini-foot">
-  <nav aria-label="Weitere Seiten">
-    <a href="faq.html">Fragen &amp; Neues</a>
-    <a href="bios.html">BIOS-Checkliste</a>
-    <a href="impressum.html">Impressum</a>
-    <a href="datenschutz.html">Datenschutz</a>
-    <a href="https://github.com/georghatzmann-bit/vanity-/tree/claude/new-session-apxmkj/velox-tweaker" data-velox="source" rel="noopener">Quellcode</a>
-  </nav>
-  <p>© <span data-year>2026</span> VELOX · Version <span class="mono" data-velox="version">2.1.0</span> · keine Cookies, kein Tracking · unabhängig von Microsoft</p>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-bottom">
+      <span>© <span data-year>2026</span> VELOX · kostenlos für Windows 10 und 11</span>
+      <nav class="foot-links" aria-label="Weitere Seiten"><a href="faq.html">Fragen</a><a href="bios.html">BIOS-Checkliste</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></nav>
+    </div>
+  </div>
 </footer>
 </body>
 </html>

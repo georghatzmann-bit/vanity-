@@ -1,295 +1,110 @@
 {
   "shots": {
-    "overview": {
+    "start-zitrus": {
       "page": "overview",
-      "alt": "VELOX-Übersicht",
+      "theme": "zitrus",
+      "alt": "VELOX 3 – Startseite im Thema Zitrus (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/overview-1360.webp",
-        "assets/img/app/overview-760.webp"
+        "assets/img/app/start-zitrus-1360.webp",
+        "assets/img/app/start-zitrus-2040.webp",
+        "assets/img/app/start-zitrus-m.webp"
       ],
       "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "tuner": {
-      "page": "tuner",
-      "alt": "KI-Spiel-Tuner",
-      "files": [
-        "assets/img/app/tuner-1360.webp",
-        "assets/img/app/tuner-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "lab-bench": {
-      "page": "lab",
-      "alt": "Gaming Lab: FPS-Benchmark",
-      "files": [
-        "assets/img/app/lab-bench-1360.webp",
-        "assets/img/app/lab-bench-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "lab-live": {
-      "page": "lab",
-      "alt": "Gaming Lab: Live-Monitor",
-      "files": [
-        "assets/img/app/lab-live-1360.webp",
-        "assets/img/app/lab-live-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "doctor": {
-      "page": "doctor",
-      "alt": "PC-Doktor",
-      "files": [
-        "assets/img/app/doctor-1360.webp",
-        "assets/img/app/doctor-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "presets": {
-      "page": "presets",
-      "alt": "Pakete: Basis und Add-ons",
-      "files": [
-        "assets/img/app/presets-1360.webp",
-        "assets/img/app/presets-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "cleanup": {
-      "page": "cleanup",
-      "alt": "Reinigung",
-      "files": [
-        "assets/img/app/cleanup-1360.webp",
-        "assets/img/app/cleanup-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "bios": {
-      "page": "bios",
-      "alt": "BIOS-Optimierer",
-      "files": [
-        "assets/img/app/bios-1360.webp",
-        "assets/img/app/bios-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "backups": {
-      "page": "backups",
-      "alt": "Sicherungen",
-      "files": [
-        "assets/img/app/backups-1360.webp",
-        "assets/img/app/backups-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "tweaks": {
-      "page": "tweaks",
-      "alt": "Tweaks",
-      "files": [
-        "assets/img/app/tweaks-1360.webp",
-        "assets/img/app/tweaks-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "games": {
-      "page": "games",
-      "alt": "Spiele",
-      "files": [
-        "assets/img/app/games-1360.webp",
-        "assets/img/app/games-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "advisor": {
-      "page": "advisor",
-      "alt": "KI-Optimierer",
-      "files": [
-        "assets/img/app/advisor-1360.webp",
-        "assets/img/app/advisor-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "assistant": {
-      "page": "assistant",
-      "alt": "Frag VELOX",
-      "files": [
-        "assets/img/app/assistant-1360.webp",
-        "assets/img/app/assistant-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "detweak": {
-      "page": "detweak",
-      "alt": "Detweak",
-      "files": [
-        "assets/img/app/detweak-1360.webp",
-        "assets/img/app/detweak-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "look": {
-      "page": "settings",
-      "alt": "Einstellungen: Aussehen",
-      "files": [
-        "assets/img/app/look-1360.webp",
-        "assets/img/app/look-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "theme-signal": {
+    "start-tag": {
       "page": "overview",
-      "theme": "signal",
-      "alt": "VELOX im Farbthema Signal",
-      "name": "Signal",
-      "desc": "Signalorange und Glut – das VELOX-Original",
+      "theme": "tag",
+      "alt": "VELOX 3 – Startseite im Thema Tag (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-signal-760.webp"
+        "assets/img/app/start-tag-1360.webp",
+        "assets/img/app/start-tag-2040.webp",
+        "assets/img/app/start-tag-m.webp"
       ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
+      "width": 1360,
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "theme-cyber": {
+    "start-lagune": {
       "page": "overview",
-      "theme": "cyber",
-      "alt": "VELOX im Farbthema Cyber",
-      "name": "Cyber",
-      "desc": "Elektrisches Cyan und heißes Magenta",
+      "theme": "lagune",
+      "alt": "VELOX 3 – Startseite im Thema Lagune (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-cyber-760.webp"
+        "assets/img/app/start-lagune-1360.webp",
+        "assets/img/app/start-lagune-2040.webp",
+        "assets/img/app/start-lagune-m.webp"
       ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
+      "width": 1360,
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "theme-toxic": {
+    "start-koralle": {
       "page": "overview",
-      "theme": "toxic",
-      "alt": "VELOX im Farbthema Toxic",
-      "name": "Toxic",
-      "desc": "Säuregrün und Türkis",
+      "theme": "koralle",
+      "alt": "VELOX 3 – Startseite im Thema Koralle (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-toxic-760.webp"
+        "assets/img/app/start-koralle-1360.webp",
+        "assets/img/app/start-koralle-2040.webp",
+        "assets/img/app/start-koralle-m.webp"
       ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
+      "width": 1360,
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "theme-blutmond": {
+    "start-bernstein": {
       "page": "overview",
-      "theme": "blutmond",
-      "alt": "VELOX im Farbthema Blutmond",
-      "name": "Blutmond",
-      "desc": "Karmesinrot und Bernstein",
+      "theme": "bernstein",
+      "alt": "VELOX 3 – Startseite im Thema Bernstein (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-blutmond-760.webp"
+        "assets/img/app/start-bernstein-1360.webp",
+        "assets/img/app/start-bernstein-2040.webp",
+        "assets/img/app/start-bernstein-m.webp"
       ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
+      "width": 1360,
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "theme-ultraviolett": {
-      "page": "overview",
-      "theme": "ultraviolett",
-      "alt": "VELOX im Farbthema Ultraviolett",
-      "name": "Ultraviolett",
-      "desc": "Violett und Elektroblau",
-      "files": [
-        "assets/img/app/theme-ultraviolett-760.webp"
-      ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
-    },
-    "theme-eis": {
+    "start-eis": {
       "page": "overview",
       "theme": "eis",
-      "alt": "VELOX im Farbthema Eis",
-      "name": "Eis",
-      "desc": "Gletscherblau und Weiß",
+      "alt": "VELOX 3 – Startseite im Thema Eis (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-eis-760.webp"
+        "assets/img/app/start-eis-1360.webp",
+        "assets/img/app/start-eis-2040.webp",
+        "assets/img/app/start-eis-m.webp"
       ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
+      "width": 1360,
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "theme-gold": {
+    "start-flieder": {
       "page": "overview",
-      "theme": "gold",
-      "alt": "VELOX im Farbthema Gold",
-      "name": "Gold",
-      "desc": "Gold auf echtem Schwarz",
+      "theme": "flieder",
+      "alt": "VELOX 3 – Startseite im Thema Flieder (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/theme-gold-760.webp"
-      ],
-      "width": 760,
-      "height": 492,
-      "captured": "2026-12-08"
-    },
-    "tuner-research": {
-      "page": "tuner",
-      "alt": "KI-Spiel-Tuner: die KI recherchiert",
-      "files": [
-        "assets/img/app/tuner-research-1360.webp",
-        "assets/img/app/tuner-research-760.webp"
+        "assets/img/app/start-flieder-1360.webp",
+        "assets/img/app/start-flieder-2040.webp",
+        "assets/img/app/start-flieder-m.webp"
       ],
       "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
+      "height": 720,
+      "captured": "2026-12-09"
     },
-    "tuner-plan": {
-      "page": "tuner",
-      "alt": "KI-Spiel-Tuner: geprüfter Plan mit Quellen",
+    "start-graphit": {
+      "page": "overview",
+      "theme": "graphit",
+      "alt": "VELOX 3 – Startseite im Thema Graphit (Testmodus, Beispieldaten)",
       "files": [
-        "assets/img/app/tuner-plan-1360.webp",
-        "assets/img/app/tuner-plan-760.webp"
+        "assets/img/app/start-graphit-1360.webp",
+        "assets/img/app/start-graphit-2040.webp",
+        "assets/img/app/start-graphit-m.webp"
       ],
       "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
-    },
-    "lab-result": {
-      "page": "lab",
-      "alt": "Gaming Lab: FPS-Messung mit Frame-Zeit-Diagramm",
-      "files": [
-        "assets/img/app/lab-result-1360.webp",
-        "assets/img/app/lab-result-760.webp"
-      ],
-      "width": 1360,
-      "height": 880,
-      "captured": "2026-12-08"
+      "height": 720,
+      "captured": "2026-12-09"
     }
   },
-  "generated": "2026-12-08T09:34:40.256Z",
+  "generated": "2026-12-09T07:11:22.786Z",
   "app": "2.1.0"
 }
