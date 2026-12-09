@@ -90,9 +90,27 @@ Routes: `GET /api/games/state` (families, levels, goals, `pending[]`, last `runs
 Reserved kinds `gameboost` / `gamecfg` are NOT in the engine yet: the profile and the pipeline are their own executors (journal op `game` / `gamecfg` / `netcfg` / `clean`,
 everything undoable through the normal restore). Joining them is a follow-up (B/phase 2).
 
-## 6. Phase 2 UI plan (page `games`)
+## 6. UI (page `games`, phase 2)
 
-One card per game (logo/name/family chip/variant label, status light): level switch Auto | Angepasst | KI; effect list grouped by `groups`, each row with why/effect/
-tradeoff, risk chip, "messbar"/"nicht messbar", source links; "Erweitert" = per-effect toggles, goal picker, tuner/Spielmodus details (those two pages become its Erweitert part);
-Vorher messen → Anwenden → Nachher messen; "KI optimiert" button = `game-auto phase plan` → one confirm sheet (`willDo`, changes with sources, rejected) → `run`; run timeline from `steps`;
-pending banner from `/api/games/state`. Edit sheet: rename, logo upload (read file → base64 → `game-edit logo`), family picker, "Spiel hinzufügen" (file picker job `pick-file` → `game-edit add`).
+Files: `ui/js/pages/games.js` (page, cards, waiting banner, hints, hidden games), `games-profile.js` (profile drawer), `games-ki.js` (KI sheet,
+timeline, waiting banner, resume/undo/cancel), `games-edit.js` (edit and add sheets) – the last three are components of the page in
+`data/register.json` (`ui.components`); `ui/js/gamekit.js` (service) holds names, risk labels, `boostGame` and the profile helpers.
+
+* **Card** = logo/art, launcher badge, name (a variant shows the game's name plus a chip with its label and the version line), family chip, state
+  chip (`Nicht geboostet / Geboostet / Getunt`, `data-testid game-state`), level chip (Auto / Angepasst / KI), "KI wartet" chip, one-click
+  **Boosten / Rückgängig** (= `game-profile-apply` level `auto` / `off`; the Start tiles use the same `boostGame`), **KI optimiert**, Einstellungen, Bearbeiten.
+  Rückgängig also puts back the three Windows switches VELOX 3 set outside the profile (`revertLegacySwitches`, old `game-boost` job).
+* **Profile drawer** = levels Auto | KI (Erweitert adds Angepasst, the goal picker, the technical block and links to KI-Tuner / Spielmodus / Messen);
+  effects grouped by `groups`, each row: label, one-line why, risk chip (`safe|low|moderate|risky`), "messbar" / "nicht messbar", "nicht rückgängig",
+  state (Aktiv / Wird angewendet / Wird zurückgenommen / Wartet aufs Spiel), details (Warum / Wirkung / Preis, settings preview, cache sizes, advice, source links);
+  "passt nicht zu diesem PC" collapsed; **Vorher messen → Anwenden → Nachher messen** (`game-bench`, honest compare text, PresentMon status from `GET /api/games/state`).
+  Switching a level or the goal re-reads the profile (`game-profile`); toggles in Angepasst are local until **Anwenden (n)**.
+* **KI**: button → `game-auto plan` (job overlay) → ONE sheet (`willDo`, changes and profile extras with risk/why/price/sources, fallback note, what is sent, rejected
+  proposals, the whole procedure) → "Bestätigen und starten" → `game-auto run confirmed`. A run waiting for the game start/close shows as a banner
+  (`pending[]` of `GET /api/games/state`, polled every 6 s while it exists); when `ready` the page calls `resume` by itself, the button "Jetzt fortsetzen" does the same.
+  The KI level of a drawer shows the last run: status text, timeline (`steps`), report, "Alles rückgängig" / "Abbrechen".
+* **Edit sheet** (`game-edit`): name, logo (picked image is scaled client-side to a PNG ≤ 512 px because a request may not exceed 1 MB; SVG refused with a sentence),
+  engine family, reset, hide/remove. **Add sheet**: path (+ file dialog job `pick-file`), optional name and family. Hidden games: `hiddenGames[]` of the
+  detection → "n ausgeblendet" chip → "Wieder einblenden". `suggestions[]` become hint rows with "Von Hand hinzufügen".
+* `games-detect` additions for the UI: `profile{level,applied,ki}` per game, `hiddenGames[]`.
+* The pages `tuner` and `gamemode` stay registered (their own flows: manual research/measure rounds, rule list); the profile links to them in Erweitert.

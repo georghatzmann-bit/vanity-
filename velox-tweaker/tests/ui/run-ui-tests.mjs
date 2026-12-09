@@ -23,6 +23,7 @@ import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigati
 import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
 import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
+import { registerGames } from './games-tests.mjs';   // ---- VELOX 4 step C: Spiele (Varianten, Profil, KI-Optimierung, Bearbeiten)
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
@@ -1636,21 +1637,28 @@ test('reduced motion before boot: the intro fades instead of striking, nothing e
   await ready(page);
 });
 
-test('Spiele: detect, boost switch, add by path', async (t) => {
+test('Spiele: detect, boost, add by path', async (t) => {
   const page = await openApp(t, 'games');
   await page.waitForSelector('.game-card:not(.is-loading), .game-grid .empty', { timeout: 30000 });
-  const sw = await page.$('.game-card .switch');
-  if (sw) {
-    const before = await sw.getAttribute('aria-checked');
-    await sw.click();
-    await page.waitForFunction((b) => document.querySelector('.game-card .switch').getAttribute('aria-checked') !== b, before);
-    await sw.click();
-    await page.waitForFunction((b) => document.querySelector('.game-card .switch').getAttribute('aria-checked') === b, before);
+  // VELOX 4: one click boosts with the game's profile (level Auto); a second click takes it back
+  const btn = await page.$('.game-card [data-testid="game-boost-btn"]');
+  if (btn) {
+    const before = await btn.getAttribute('aria-pressed');
+    await btn.click();
+    await page.waitForFunction((b) => document.querySelector('.game-card [data-testid="game-boost-btn"]').getAttribute('aria-pressed') !== b, before, { timeout: 30000 });
+    await idle(page);
+    await btn.click();
+    await page.waitForFunction((b) => document.querySelector('.game-card [data-testid="game-boost-btn"]').getAttribute('aria-pressed') === b, before, { timeout: 30000 });
+    await idle(page);
   }
-  await page.fill('[data-testid="game-path"]', 'C:\\Spiele\\Testspiel\\testspiel.exe');
+  // "Spiel hinzufügen": a sheet with the path; the file has to exist on the (fake) PC in real mode
+  const exe = REAL ? 'D:\\Indie\\PixelQuest\\PixelQuest.exe' : 'C:\\Spiele\\PixelQuest\\PixelQuest.exe';
+  await page.click('[data-testid="game-add"]');
+  await page.fill('[data-testid="game-path"]', exe);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('.game-name')).some(n => /testspiel/i.test(n.textContent)), null, { timeout: 15000 });
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('.game-name')).some(n => /pixel\s*quest/i.test(n.textContent)), null, { timeout: 15000 });
   await idle(page);
+  await page.click('[data-testid="game-add"]');
   await page.fill('[data-testid="game-path"]', 'kein-pfad.txt');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => /Keine .exe/.test(document.getElementById('toasts').textContent));
@@ -2477,13 +2485,16 @@ test('KI-Spiel-Tuner: Runde 2 nach schlechteren Lows, Spiel läuft noch, KI-Rüc
   await shot(page, 'state-tuner-round2');
 }, { mockOnly: true });
 
-test('KI-Spiel-Tuner: "Mit KI tunen" auf der Spiele-Seite und die Karte im Assistenten öffnen den Tuner mit dem Spiel', async (t) => {
+test('KI-Spiel-Tuner: Erweitert im Profil der Spiele-Seite öffnet den Tuner mit dem Spiel', async (t) => {
   const page = await openApp(t, 'games');
-  await page.waitForSelector('.game-card [data-testid="game-tune"]', { timeout: 60000 });
+  await page.waitForSelector('.game-card [data-testid="game-profile-btn"]', { timeout: 60000 });
+  await idle(page);
   const names = await page.$$eval('.game-card .game-name', els => els.map(e => e.textContent));
   const idx = names.findIndex(n => /FiveM/i.test(n));
   assert(idx >= 0, 'FiveM card: ' + names.join(','));
-  await (await page.$$('.game-card [data-testid="game-tune"]'))[idx].click();
+  await (await page.$$('.game-card [data-testid="game-profile-btn"]'))[idx].click();
+  await page.waitForSelector('[data-testid="game-profile-tech"] [data-testid="game-tune"]', { timeout: 60000 });
+  await page.click('[data-testid="game-profile-tech"] [data-testid="game-tune"]');
   await page.waitForSelector('.page-tuner [data-testid="tuner-game-fivem"].is-on', { timeout: 60000 });
 });
 
@@ -2709,6 +2720,8 @@ registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, star
 registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step C (tests/ui/games-tests.mjs)
+registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
 registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)

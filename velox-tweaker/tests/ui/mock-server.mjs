@@ -33,6 +33,9 @@ import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto }
 // <<< BIOS-AUTOMATIK <<<
 // ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
 import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
+// >>> SPIELE (step C) >>>
+import { createGames, decorateGames, detectMeta, ownLogo, artBase, resetGames } from './mock-games.mjs';
+// <<< SPIELE <<<
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen (tests/ui/mock-wave2.mjs)
 import { createWave2 } from './mock-wave2.mjs';
 // ---- VELOX 2.2: geplante Wartung (tests/ui/mock-maint.mjs)
@@ -296,7 +299,7 @@ function journalFor(t, mode) {
 
 // ---------------------------------------------------------------- jobs
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'profile-apply', 'plan-apply', 'plan-undo']);
+const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'game-profile-apply', 'game-auto', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'profile-apply', 'plan-apply', 'plan-undo']);
 
 function newJob(type, params) {
   const job = { id: crypto.randomBytes(6).toString('hex'), type, status: 'running', progress: 0, step: 'Wird vorbereitet …', log: [], result: null, error: null, _cancel: false, _params: params,
@@ -836,7 +839,10 @@ const JOBS = {
     });
     for (const b of W.settings.games) if (!games.some(g => g.path.toLowerCase() === b.path.toLowerCase())) games.push(Object.assign({ source: 'manual' }, b));
     ctx.log('ok', games.length + ' Spiele gefunden.');
-    return { games };
+    // >>> SPIELE (step C) >>> family, variant, own name/logo, profile level, hidden games, hints (tests/ui/mock-games.mjs)
+    W.__gameList = decorateGames(games, W.settings.games);
+    return Object.assign({ games: W.__gameList }, detectMeta());
+    // <<< SPIELE <<<
   },
   async 'game-boost'(p, ctx) {
     if (!p.path || typeof p.path !== 'string') throw new Error('Kein Pfad angegeben.');
@@ -886,6 +892,10 @@ Object.assign(JOBS, doctorJobs);
 Object.assign(JOBS, biosAutoJobs);
 // ---- KI-Spiel-Tuner jobs
 Object.assign(JOBS, tunerJobs);
+// >>> SPIELE (step C) >>> game-edit, game-profile, game-profile-apply, game-bench, game-auto + /api/games/* (tests/ui/mock-games.mjs)
+const gamesMock = createGames({ W: () => W, saveBackup: (kind, label, entries) => saveBackup(kind, label, entries) });
+Object.assign(JOBS, gamesMock.jobs);
+// <<< SPIELE <<<
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
 const maint = createMaint({ W: () => W });
 const hintsMock = createHints({ appRoot, hubs: REGISTER.hubs, now: () => iso(new Date()) });
@@ -1081,7 +1091,12 @@ function serveGameArt(req, res, p, url) {
   const kind = url.searchParams.get('kind');
   if (kind !== 'cover' && kind !== 'icon') return send(res, 400, { error: 'Unbekannte Bildart.' });
   const id = decodeURIComponent(p.slice('/api/game-art/'.length));
-  const file = Object.prototype.hasOwnProperty.call(MOCK_ART, id) ? MOCK_ART[id][kind] : null;
+  // >>> SPIELE (step C) >>> the player's own logo replaces the art (game-edit logo)
+  const own = kind === 'icon' ? ownLogo(id) : null;
+  if (own) { res.writeHead(200, { 'Content-Type': own.type, 'Content-Length': own.buf.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.end(req.method === 'HEAD' ? undefined : own.buf); return; }
+  // <<< SPIELE <<<
+  const artId = artBase(id) || id;   // a variant shows the cover of its base game
+  const file = Object.prototype.hasOwnProperty.call(MOCK_ART, artId) ? MOCK_ART[artId][kind] : null;
   if (!file || !fs.existsSync(file)) return send(res, 404, { error: 'Kein Bild für dieses Spiel.' });
   const buf = fs.readFileSync(file);
   const type = { '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon' }[path.extname(file).toLowerCase()] || 'application/octet-stream';
@@ -1299,7 +1314,7 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetGames(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (m('GET', /^\/api\/plan\/runs$/)) return send(res, 200, { runs: W.planRuns });
   if (m('GET', /^\/api\/plan\/sources$/)) return send(res, 200, { sources: Object.entries(PLAN_SOURCES).map(([id, x]) => ({ id, name: x.name, purpose: x.purpose, risky: x.risky })), kinds: ['tweak', 'action'], reserved: ['netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask'] });
@@ -1317,6 +1332,10 @@ async function handle(req, res) {
   if ((p.startsWith('/api/hints') || p === '/api/tour') && hintsMock.route(req, p, url, body, send, res)) return;
   if (m('POST', /^\/__mock\/hints$/)) return send(res, 200, hintsMock.control(body));
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
+  // >>> SPIELE (step C) >>>
+  if (p.startsWith('/api/games/') && gamesMock.route(req, p, url, body, send, res)) return;
+  if (m('POST', /^\/__mock\/games$/)) return send(res, 200, gamesMock.control(body));
+  // <<< SPIELE <<<
   if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture, body) });
   if (m('POST', /^\/__mock\/ai$/)) {
     if (['ready', 'logged-out', 'missing'].includes(body.claudeCode)) W.claudeCode = body.claudeCode;

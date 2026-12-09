@@ -1,30 +1,33 @@
-// Spiele: the game library - every detected game as a card with its real art (cover from the
-// launcher, else the game's icon, else gradient initials), launcher filter chips + search, three
-// boost switches per game, add by file dialog or path, plus the "games" category tweaks.
+// Spiele: the game library - one card per game with its real art (cover from the launcher, else the icon, else
+// gradient initials), its name/family/variant, one-click boost (profile level Auto), the KI optimisation and a
+// profile drawer (levels Auto | Angepasst | KI, every effect with why / effect / price, risk and sources,
+// Vorher messen -> Anwenden -> Nachher messen). Launcher chips + search, add / edit by hand, the waiting banner of
+// a running KI optimisation, the Spielmodus-Automatik switch and the "games" category tweaks.
 // Art: GET /api/game-art/<id>?kind=cover|icon&v=<v>&t=<token> (core/Server.ps1) - requested only
 // when games-detect said that image exists (game.art.cover / game.art.icon).
+// The pieces: games-profile.js (drawer), games-ki.js (KI sheet, timeline, waiting banner), games-edit.js (edit / add).
 import { icon } from '../icons.js';
-import { h, clear, button, toggle, emptyState, stagger, toast, append, plural, countUp, radioKeys } from '../ui.js';
+import { h, clear, button, toggle, emptyState, stagger, toast, append, plural, countUp, radioKeys, dialog } from '../ui.js';
 
 import {
-  SOURCES, SOURCE_ORDER as ORDER, srcKey, sourceInfo, norm, BOOSTS, banner, iconSlot, coverUrlOf, iconUrlOf, STATE_LABEL,
-  gameState, loadTuned, boostGame, boostDid, isBoosted, BOOST_NOTE, UNBOOST_NOTE, tuneGame, sortGames
+  SOURCES, SOURCE_ORDER as ORDER, srcKey, sourceInfo, norm, banner, iconSlot, coverUrlOf, iconUrlOf, STATE_LABEL, LEVEL_LABEL,
+  gameState, loadTuned, boostGame, boostDid, isBoosted, BOOST_NOTE, UNBOOST_NOTE, sortGames, displayName, variantMeta, applyLine, applyProfileTo
 } from '../gamekit.js';
 import { request } from '../api.js';
+import { openProfile } from './games-profile.js';
+import { startKi, loadGamesState, pendingBanner, pendingOf, resumeRun } from './games-ki.js';
+import { openEdit, openAdd } from './games-edit.js';
 
 // filter + search survive page changes (per window)
-const view = { q: '', src: 'all' };
+const view = { q: '', src: 'all', dismissed: new Set() };
 
 export default {
-  id: 'games', title: 'Spiele', icon: 'gamepad', desc: 'Jedes Spiel einzeln boosten', keywords: 'games fivem gta booster priorität steam epic xbox',
+  id: 'games', title: 'Spiele', icon: 'gamepad', desc: 'Jedes Spiel einzeln boosten', keywords: 'games fivem gta booster priorität steam epic xbox fortnite ki optimieren logo variante',
   mount(el, ctx) {
-    const einfach = ctx.isSimple();   // simple = one button per game; Erweitert = the three single switches and the path field
+    const advanced = !ctx.isSimple();   // VELOX 4: Erweitert of this area = the profile drawer shows every effect on its own, the goal and the technical lines
     const grid = h('div', { class: 'game-grid', 'data-testid': 'game-grid' });
     const detectBtn = button({ label: 'Spiele erkennen', icon: 'search', variant: 'secondary', onClick: () => detect(true), attrs: { 'data-testid': 'game-detect' } });
-    const pickBtn = button({ label: 'Spiel hinzufügen', icon: 'plus', variant: 'primary', onClick: () => pick() });
-    const pathInput = h('input', { class: 'input mono', type: 'text', placeholder: 'C:\\Spiele\\MeinSpiel\\spiel.exe', 'aria-label': 'Pfad zur .exe-Datei', spellcheck: 'false', 'data-testid': 'game-path' });
-    const addBtn = button({ label: 'Hinzufügen', icon: 'plus', variant: 'secondary', onClick: () => addPath(pathInput.value) });
-    pathInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addPath(pathInput.value); });
+    const addBtn = button({ label: 'Spiel hinzufügen', icon: 'plus', variant: 'primary', onClick: () => addGame(), attrs: { 'data-testid': 'game-add' } });
 
     // found-games counter (counts up after every detection)
     const countNum = h('span', { class: 'games-stat-num', text: '–' });
@@ -41,25 +44,32 @@ export default {
     clearBtn.addEventListener('click', () => { search.value = ''; view.q = ''; clearBtn.hidden = true; applyFilter(); search.focus(); });
     const chips = h('div', { class: 'chip-row games-chips', role: 'radiogroup', 'aria-label': 'Nach Launcher filtern', 'data-testid': 'game-filter' });
     radioKeys(chips, (b) => setSource(b.dataset.src));
-    const toolbar = h('div', { class: 'games-toolbar', hidden: true }, h('div', { class: 'search games-search' }, icon('search', 17), search, clearBtn), chips);
+    const hiddenBtn = h('button', { class: 'chip games-hidden-chip', type: 'button', hidden: true, 'data-testid': 'game-hidden-btn', onClick: () => openHidden() }, icon('eye', 14), h('span', { class: 'games-hidden-text', text: '' }));
+    const toolbar = h('div', { class: 'games-toolbar', hidden: true }, h('div', { class: 'search games-search' }, icon('search', 17), search, clearBtn), chips, hiddenBtn);
     const noMatch = h('div', { class: 'card pad-24 games-nomatch', hidden: true });
+
+    // the KI optimisation waits for the game to start or close: banner + poll (GET /api/games/state)
+    const pending = pendingBanner(ctx, { onResume: (p) => resume(p, false) });
+    const suggestBox = h('div', { class: 'games-suggest', hidden: true, 'data-testid': 'games-suggestions' });
 
     const gm = gameModeCard();
     append(el,
       h('section', { class: 'card pad-24 games-head' },
         h('div', { class: 'games-head-text' }, h('h2', { class: 'section-title', text: 'Deine Spiele' }),
-          h('p', { class: 'section-desc', text: einfach
-            ? 'VELOX findet deine Spiele selbst. Tipp auf „Boosten“ – das gilt nur für dieses Spiel und lässt sich mit einem Klick zurücknehmen.'
-            : 'VELOX findet Spiele aus Steam, Epic, GOG, Ubisoft, EA, Battle.net, Riot, Xbox/Game Pass, Rockstar, FiveM, Minecraft und Roblox. Jeder Schalter wirkt sofort und nur für dieses Spiel.' })),
+          h('p', { class: 'section-desc', text: advanced
+            ? 'VELOX findet Spiele aus Steam, Epic, GOG, Ubisoft, EA, Battle.net, Riot, Xbox/Game Pass, Rockstar, FiveM, Minecraft und Roblox – und aus eigenen Ordnern, auch Varianten wie alte Clients. Jede Karte hat ein Profil mit Stufen Auto, Angepasst und KI.'
+            : 'VELOX findet deine Spiele selbst – auch Varianten und alte Clients. „Boosten“ passt dein Spiel an dein System an, „KI optimiert“ recherchiert, misst nach und nimmt zurück, was nicht hilft. Alles lässt sich mit einem Klick rückgängig machen.' })),
         stat,
-        h('div', { class: 'games-head-actions' }, detectBtn, pickBtn),
-        einfach ? null : h('div', { class: 'path-row' }, h('div', { class: 'field-label', text: 'Oder Pfad zur .exe eingeben' }), h('div', { class: 'path-input' }, icon('file', 16), pathInput, addBtn))),
+        h('div', { class: 'games-head-actions' }, detectBtn, addBtn)),
+      pending.el,
+      suggestBox,
       gm.el,
       toolbar,
       grid,
       noMatch,
-      // The switches of the catalog category "Spiele-spezifisch" exist once: on Optimieren > Anpassungen (register: catalog homes).
-      einfach ? null : ownerLink());
+      // Erweitert: the deeper pages of this area, and the switches of the catalog category "Spiele-spezifisch" (they exist once: on Optimieren > Anpassungen)
+      advanced ? deeperLinks() : null,
+      advanced ? ownerLink() : null);
 
     const sorted = sortGames;
 
@@ -135,7 +145,10 @@ export default {
       chips.appendChild(chip('all', 'Alle', games.length, null));
       for (const k of keys) chips.appendChild(chip(k, sourceInfo(k).label, counts.get(k), sourceInfo(k).dot));
       chips.syncRadios();
-      toolbar.hidden = games.length < 2;
+      const hid = (ctx.cache.gameMeta && ctx.cache.gameMeta.hiddenGames) || [];
+      hiddenBtn.hidden = !hid.length;
+      hiddenBtn.querySelector('.games-hidden-text').textContent = hid.length + ' ausgeblendet';
+      toolbar.hidden = games.length < 2 && !hid.length;
     }
     function setSource(key) {
       view.src = key;
@@ -177,115 +190,209 @@ export default {
       }
       buildChips();
       setCount(games.length, animate);
+      paintSuggestions();
       if (!games.length) {
-        grid.appendChild(h('div', { class: 'card pad-24 span-all' }, emptyState({ icon: 'gamepad', title: 'Keine Spiele gefunden', text: 'Füge ein Spiel über „Spiel hinzufügen“ hinzu oder gib den Pfad zur .exe-Datei oben ein.' })));
+        grid.appendChild(h('div', { class: 'card pad-24 span-all' }, emptyState({ icon: 'gamepad', title: 'Keine Spiele gefunden', text: 'Füge ein Spiel über „Spiel hinzufügen“ hinzu – VELOX braucht nur die .exe-Datei.',
+          action: button({ label: 'Spiel hinzufügen', icon: 'plus', variant: 'primary', size: 'sm', onClick: () => addGame() }) })));
         noMatch.hidden = true;
         return;
       }
       for (const g of sorted(games)) grid.appendChild(gameCard(g));
       applyFilter();
       // "Getunt": the games the KI-Spiel-Tuner changed (GET /api/tuner/state) - the chips follow when it has answered
-      loadTuned(ctx).then(() => { if (el.isConnected) for (const c of grid.querySelectorAll('.game-card[data-game]')) if (c.syncState) c.syncState(); });
+      loadTuned(ctx).then(() => { if (el.isConnected) syncCards(); });
       if (animate) stagger(grid);
     }
+    const syncCards = () => { for (const c of grid.querySelectorAll('.game-card[data-game]')) if (c.syncState) c.syncState(); };
 
     function gameCard(g) {
-      const boost = Object.assign({ priority: false, gpu: false, fso: false }, g.boost || {});
       const coverUrl = coverUrlOf(g);
       const iconUrl = iconUrlOf(g);
       const info = sourceInfo(g.source);
-      const switches = {};
-      // everything that shows the state of this game, from the one place that knows it (g.boost + the tuner state)
-      function syncState() {
-        Object.assign(boost, g.boost || {});
-        const n = BOOSTS.filter(x => boost[x.key]).length;
-        const st = gameState(ctx, g);
-        card.dataset.state = st;
-        chip.textContent = STATE_LABEL[st]; chip.dataset.state = st;
-        did.textContent = n ? boostDid(g) : 'Ein Klick stellt Priorität, Grafikkarte und Vollbild passend ein.';
-        if (countEl) countEl.textContent = n + ' von 3 Boosts aktiv';
-        card.classList.toggle('is-boosted', n > 0);
-        boostedPill.hidden = n === 0;
-        const boosted = n > 0;
-        clear(oneBtn).append(icon(boosted ? 'undo' : 'bolt', 16), h('span', { class: 'btn-label', text: boosted ? 'Rückgängig' : 'Boosten' }));
-        oneBtn.classList.toggle('btn-primary', !boosted); oneBtn.classList.toggle('btn-brand', !boosted); oneBtn.classList.toggle('btn-secondary', boosted);
-        oneBtn.setAttribute('aria-pressed', String(boosted)); oneBtn.dataset.boosted = String(boosted);
-        oneBtn.setAttribute('aria-label', (boosted ? 'Boost zurücknehmen: ' : 'Boosten: ') + g.name);
-        for (const x of BOOSTS) if (switches[x.key]) switches[x.key].setChecked(!!boost[x.key]);
-      }
-      const rows = einfach ? [] : BOOSTS.map(b => {
-        const sw = toggle({ checked: boost[b.key], label: b.label + ' für ' + g.name, onChange: async (next) => {
-          const nb = Object.assign({}, boost, { [b.key]: next });
-          // busy state on the switch itself: the job has no overlay, so the switch shows it is saving
-          sw.setAttribute('aria-busy', 'true'); sw.disabled = true;
-          let job;
-          try { job = await ctx.runJob('game-boost', { path: g.path, name: g.name, source: g.source, priority: !!nb.priority, gpu: !!nb.gpu, fso: !!nb.fso }, { overlay: false, quiet: true }); }
-          finally { sw.removeAttribute('aria-busy'); sw.disabled = false; }
-          if (job && job.status === 'done') {
-            const ng = (job.result && job.result.game) || Object.assign({}, g, { boost: nb });
-            Object.assign(g, ng, { boost: Object.assign({}, nb, ng.boost || {}), art: g.art || ng.art });
-            toast({ type: 'ok', title: g.name + ': ' + b.label + (next ? ' an' : ' aus'), text: next ? 'Gilt ab dem nächsten Start des Spiels.' : 'Zurück auf Windows-Standard.' });
-            syncState();
-            ctx.emit('games', g);
-            return true;
-          }
-          return false;
-        } });
-        switches[b.key] = sw;
-        return h('div', { class: 'boost-row' }, h('span', { class: 'boost-icon' }, icon(b.icon, 16)), h('div', { class: 'boost-text' }, h('div', { class: 'boost-label', text: b.label }), h('div', { class: 'boost-desc', text: b.desc })), sw);
-      });
-      const countEl = einfach ? null : h('span', { class: 'game-count', text: '' });
-      const boostedPill = h('span', { class: 'gc-boosted', hidden: true }, icon('bolt', 12), h('span', { text: 'Boost aktiv' }));
+      const name = displayName(g);
+      const meta = variantMeta(g);
       const chip = h('span', { class: 'gt-chip', 'data-testid': 'game-state' });
+      const levelChip = h('span', { class: 'gc-level', 'data-testid': 'game-level', hidden: true });
+      const kiChip = h('span', { class: 'gc-kichip', 'data-testid': 'game-ki-state', hidden: true }, icon('clock', 12), h('span', { text: 'KI wartet' }));
       const did = h('p', { class: 'gc-did' });
-      // the one-click boost: all three on = the safe profile of core/Extras.ps1 game-boost, all off = Windows default
+      const boostedPill = h('span', { class: 'gc-boosted', hidden: true }, icon('bolt', 12), h('span', { text: 'Boost aktiv' }));
+      // the one-click boost: level Auto of the game's profile (what fits its family and this PC), or everything VELOX applied taken back
       const oneBtn = button({ label: 'Boosten', icon: 'bolt', variant: 'primary', cls: 'gt-boost btn-brand', attrs: { 'data-testid': 'game-boost-btn' } });
       oneBtn.addEventListener('click', async () => {
         if (oneBtn.disabled) return;
-        const on = !BOOSTS.some(x => g.boost && g.boost[x.key]);
+        const on = !isBoosted(g);
         oneBtn.disabled = true; oneBtn.setAttribute('aria-busy', 'true');
         let ok = false;
         try { ok = await boostGame(ctx, g, on); } finally { oneBtn.disabled = false; oneBtn.removeAttribute('aria-busy'); }
         if (!ok) return;
         syncState();
         ctx.emit('games', g);
-        toast({ type: 'ok', title: on ? g.name + ' ist geboostet' : g.name + ' ist wieder normal', text: on ? boostDid(g) + '. ' + BOOST_NOTE : UNBOOST_NOTE });
+        const r = g.lastApply;
+        const failed = r && (r.failed || []).length;
+        toast({ type: failed ? 'warn' : 'ok', title: on ? name + ' ist geboostet' : name + ' ist wieder normal',
+          text: r ? applyLine(r) + (on ? '. ' + BOOST_NOTE : '. ' + UNBOOST_NOTE) : (on ? boostDid(g) + '. ' + BOOST_NOTE : UNBOOST_NOTE),
+          action: on && r ? { label: 'Was wurde geändert?', onClick: () => openDrawer(g) } : undefined });
       });
-      const card = h('article', { class: ['card game-card spot'], 'data-game': g.id || g.exe || g.path, 'data-source': srcKey(g.source),
-        'data-search': norm([g.name, g.exe, info.label].join(' ')), 'aria-label': g.name },
-        h('div', { class: 'gc-media' }, banner(g, coverUrl, iconUrl),
+      const kiBtn = button({ label: 'KI optimiert', icon: 'brain', variant: 'secondary', cls: 'gc-ki-btn', attrs: { 'data-testid': 'game-ki-card-btn', title: 'Die KI recherchiert Einstellungen für ' + name + ', VELOX prüft, wendet an, misst und nimmt zurück, was nicht hilft' } });
+      kiBtn.addEventListener('click', async () => {
+        if (kiBtn.disabled) return;
+        kiBtn.disabled = true; kiBtn.setAttribute('aria-busy', 'true');
+        try { const run = await startKi(ctx, g, { onChange: () => afterKi(g) }); if (run) await afterKi(g); } finally { kiBtn.disabled = false; kiBtn.removeAttribute('aria-busy'); }
+      });
+      const settingsBtn = button({ label: 'Einstellungen', icon: 'sliders', variant: 'ghost', size: 'sm', cls: 'gc-link', attrs: { 'data-testid': 'game-profile-btn', title: 'Profil von ' + name + ': Was wird geändert, warum, mit welchem Risiko' }, onClick: () => openDrawer(g) });
+      const editBtn = button({ label: 'Bearbeiten', icon: 'cog', variant: 'ghost', size: 'sm', cls: 'gc-link', attrs: { 'data-testid': 'game-edit-btn', title: 'Name, Logo und Engine-Familie ändern' }, onClick: () => editGame(g) });
+
+      // everything that shows the state of this game, from the one place that knows it (g.boost / g.profile + the tuner state)
+      function syncState() {
+        const st = gameState(ctx, g);
+        const boosted = isBoosted(g);
+        card.dataset.state = st;
+        chip.textContent = STATE_LABEL[st]; chip.dataset.state = st;
+        const lv = g.profile && g.profile.applied > 0 ? LEVEL_LABEL[g.profile.level] : '';
+        levelChip.hidden = !lv; levelChip.textContent = lv; card.dataset.level = lv ? g.profile.level : 'off';
+        const pend = pendingOf(ctx, g.id);
+        kiChip.hidden = !pend; kiChip.title = pend ? pend.text : '';
+        did.textContent = boosted ? boostDid(g) + '. ' + BOOST_NOTE : (g.familyName && g.family !== 'generic' ? 'Auto wählt passend zu ' + g.familyName + ' und deinem PC aus.' : 'Auto wählt passend zu deinem PC aus.');
+        card.classList.toggle('is-boosted', boosted);
+        boostedPill.hidden = !boosted;
+        clear(oneBtn).append(icon(boosted ? 'undo' : 'bolt', 16), h('span', { class: 'btn-label', text: boosted ? 'Rückgängig' : 'Boosten' }));
+        oneBtn.classList.toggle('btn-primary', !boosted); oneBtn.classList.toggle('btn-brand', !boosted); oneBtn.classList.toggle('btn-secondary', boosted);
+        oneBtn.setAttribute('aria-pressed', String(boosted)); oneBtn.dataset.boosted = String(boosted);
+        oneBtn.setAttribute('aria-label', (boosted ? 'Boost zurücknehmen: ' : 'Boosten: ') + name);
+      }
+      const chipsRow = h('div', { class: 'gc-tags' },
+        g.familyName && g.family !== 'generic' ? h('span', { class: 'gc-tag gc-family', 'data-testid': 'game-family', title: 'Engine-Familie', text: g.familyName }) : null,
+        g.variant ? h('span', { class: 'gc-tag gc-variant', 'data-testid': 'game-variant', title: meta ? 'Variante – ' + meta : 'Variante' }, h('span', { text: g.variant.label })) : null,
+        meta && g.variant ? h('span', { class: 'gc-meta', text: meta }) : null);
+      const card = h('article', { class: ['card game-card spot'], 'data-game': g.id || g.exe || g.path, 'data-source': srcKey(g.source), 'data-family': g.family || '',
+        'data-search': norm([g.name, name, g.exe, info.label, g.familyName, g.variant && g.variant.label].join(' ')), 'aria-label': g.name },
+        h('div', { class: 'gc-media' }, banner(Object.assign({}, g, { name }), coverUrl, iconUrl),
           h('span', { class: 'gc-launcher', style: { '--dot': info.dot } }, h('span', { class: 'gc-dot' }), h('span', { text: info.label }),
             g.running ? h('span', { class: 'gc-live', text: 'läuft', title: 'Dieses Spiel lief bei der Suche gerade' }) : null),
           boostedPill),
         h('div', { class: 'gc-body' },
-          h('div', { class: 'game-top' }, iconSlot(g, iconUrl),
-            h('div', { class: 'game-titles' }, h('div', { class: 'game-name', text: g.name, title: g.name }), einfach ? null : h('div', { class: 'game-path mono', text: g.path, title: g.path }))),
-          h('div', { class: 'gc-state' }, chip),
+          h('div', { class: 'game-top' }, iconSlot(Object.assign({}, g, { name }), iconUrl),
+            h('div', { class: 'game-titles' }, h('div', { class: 'game-name', text: name, title: g.name }),
+              advanced ? h('div', { class: 'game-path mono', text: g.path, title: g.path }) : null)),
+          chipsRow.children.length ? chipsRow : null,
+          h('div', { class: 'gc-state' }, chip, levelChip, kiChip),
           did,
-          h('div', { class: 'gc-boost-all' }, oneBtn,
-            // ---- KI-Spiel-Tuner: this game, tuned by the AI (ui/js/pages/tuner.js); in Einfach this is "Mehr Kontrolle" (switches to Profi)
-            button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', cls: 'gt-adjust game-tune', attrs: { 'data-testid': 'game-tune', title: 'Der KI-Spiel-Tuner recherchiert die besten Einstellungen für ' + g.name + ' und misst das Ergebnis' }, onClick: () => tuneGame(ctx, g) })),
-          einfach ? null : h('div', { class: 'boost-list' }, rows),
-          einfach ? null : h('div', { class: 'game-foot' }, countEl)));
+          h('div', { class: 'gc-boost-all' }, oneBtn, kiBtn),
+          h('div', { class: 'gc-links' }, settingsBtn, editBtn)));
       syncState();
       card.syncState = syncState;
       return card;
+    }
+    /** the one card of this game is drawn again (after an edit or a profile change) */
+    function redraw(g) {
+      const old = Array.from(grid.querySelectorAll('.game-card[data-game]')).find(c => c.dataset.game === String(g.id));
+      if (!old) return;
+      const fresh = gameCard(g);
+      old.replaceWith(fresh);
+      applyFilter();
+    }
+    function openDrawer(g, level) {
+      return openProfile(ctx, g, { level, onChange: (game) => { const c = grid.querySelector('.game-card[data-game="' + CSS.escape(String(game.id)) + '"]'); if (c && c.syncState) c.syncState(); ctx.emit('games', game); pollState(); } });
+    }
+    function editGame(g) {
+      openEdit(ctx, g, {
+        onChange: (ng) => { replaceGame(g, ng); },
+        onRemove: (old) => { ctx.cache.games = (ctx.cache.games || []).filter(x => x.id !== old.id); detect(false, true); }
+      });
+    }
+    /** keeps what only this window knows (profile, art version) when the backend sends the edited game */
+    function replaceGame(old, ng) {
+      const list = ctx.cache.games || [];
+      const i = list.findIndex(x => x.id === old.id);
+      const merged = Object.assign({}, old, ng, { profile: ng.profile || old.profile });
+      if (i >= 0) list[i] = merged; else list.unshift(merged);
+      redraw(merged);
+      buildChips();
+      ctx.emit('games', merged);
+    }
+
+    // ------------------------------------------------------------------ KI optimisation: waiting runs
+    const tried = new Set();
+    async function pollState() {
+      if (!el.isConnected) return;
+      await loadGamesState(ctx);
+      pending.paint();
+      syncCards();
+      const st = ctx.cache.gamesState;
+      // the pipeline is automatic: a run whose game has started (or closed) is continued by itself
+      for (const p of (st && st.pending) || []) {
+        const key = p.runId + ':' + p.status;
+        if (p.ready && !tried.has(key) && !ctx.busy) { tried.add(key); resume(p, true); break; }
+      }
+    }
+    async function resume(p, auto) {
+      const full = await resumeRun(ctx, p, { overlay: true, quiet: false });
+      await pollState();
+      const g = (ctx.cache.games || []).find(x => x.id === p.gameId);
+      if (g) await afterKi(g, true);
+      return full;
+    }
+    /** after a KI run changed something: the card's numbers come from the profile again */
+    async function afterKi(g, quiet) {
+      await loadGamesState(ctx);
+      pending.paint();
+      const j = await ctx.runJob('game-profile', { id: g.id, level: 'ki' }, { overlay: false, quiet: true, quietBusy: true });
+      if (j && j.status === 'done' && j.result && j.result.profile) applyProfileTo(g, j.result.profile);
+      const c = grid.querySelector('.game-card[data-game="' + CSS.escape(String(g.id)) + '"]');
+      if (c && c.syncState) c.syncState();
+      ctx.emit('games', g);
+    }
+    let pollTimer = setInterval(() => { const st = ctx.cache.gamesState; if (st && (st.pending || []).length && !document.hidden) pollState(); }, 6000);
+
+    // ------------------------------------------------------------------ hints from the detection
+    function paintSuggestions() {
+      clear(suggestBox);
+      const list = ((ctx.cache.gameMeta && ctx.cache.gameMeta.suggestions) || []).filter(s => !view.dismissed.has(s.project || s.path));
+      suggestBox.hidden = !list.length;
+      for (const s of list.slice(0, 3)) {
+        const key = s.project || s.path;
+        suggestBox.appendChild(h('div', { class: 'card games-suggest-row', 'data-testid': 'games-suggestion' }, icon('info', 18),
+          h('p', { text: s.text }),
+          button({ label: 'Von Hand hinzufügen', icon: 'plus', variant: 'secondary', size: 'sm', onClick: () => addGame() }),
+          button({ label: 'Ausblenden', variant: 'ghost', size: 'sm', onClick: () => { view.dismissed.add(key); paintSuggestions(); } })));
+      }
+    }
+    function openHidden() {
+      const hid = ((ctx.cache.gameMeta && ctx.cache.gameMeta.hiddenGames) || []).slice();
+      const list = h('ul', { class: 'games-hidden-list', 'data-testid': 'games-hidden-list' });
+      let entry;
+      const row = (x) => {
+        const li = h('li', {}, h('div', { class: 'games-hidden-t' }, h('strong', { text: x.name }), h('span', { class: 'mono', text: x.path, title: x.path })),
+          button({ label: 'Wieder einblenden', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'game-unhide' }, onClick: async (e) => {
+            e.currentTarget.disabled = true;
+            const j = await ctx.runJob('game-edit', { op: 'reset', id: x.id }, { overlay: false, quiet: true });
+            if (!j || j.status !== 'done') { e.currentTarget.disabled = false; return; }
+            ctx.cache.gameMeta.hiddenGames = (ctx.cache.gameMeta.hiddenGames || []).filter(y => y.id !== x.id);
+            li.remove();
+            if (!list.children.length) entry.close(true);
+            await detect(false, true);
+            toast({ type: 'ok', title: x.name + ' ist wieder da' });
+          } }));
+        return li;
+      };
+      for (const x of hid) list.appendChild(row(x));
+      entry = dialog({ title: 'Ausgeblendete Spiele', text: 'Diese Spiele hast du ausgeblendet. VELOX zeigt sie erst wieder, wenn du sie zurückholst.', icon: 'eye', body: list, footer: [button({ label: 'Schließen', variant: 'ghost', onClick: () => entry.close(false) })] });
     }
 
     // one detection at a time: a click while the automatic one runs waits for it (no "busy" hint)
     let inFlight = null;
     let wantToast = false;
-    async function detect(manual) {
+    async function detect(manual, silent) {
       if (manual) wantToast = true;
       if (inFlight) { if (manual) busyBtn(true); return inFlight; }
-      inFlight = runDetect(manual).finally(() => { inFlight = null; });
+      inFlight = runDetect(manual, silent).finally(() => { inFlight = null; });
       return inFlight;
     }
     function busyBtn(on) {
       detectBtn.disabled = on; detectBtn.classList.toggle('is-busy', on);
       if (on) detectBtn.setAttribute('aria-busy', 'true'); else detectBtn.removeAttribute('aria-busy');
     }
-    async function runDetect(manual) {
+    async function runDetect(manual, silent) {
       const before = (ctx.cache.games || []).length;
       if (manual) busyBtn(true);
       let job;
@@ -296,38 +403,25 @@ export default {
       if (!el.isConnected) return;
       if (job && job.status === 'done') {
         ctx.cache.games = (job.result && job.result.games) || [];
+        ctx.cache.gameMeta = { families: (job.result && job.result.families) || [], hiddenGames: (job.result && job.result.hiddenGames) || [], suggestions: (job.result && job.result.suggestions) || [] };
+        ctx.cache.gameFamilies = ctx.cache.gameMeta.families;
         countNum.dataset.value = String(manual ? before : 0);
-        fill(true);
-        if (manual) toast(ctx.cache.games.length ? { type: 'ok', title: plural(ctx.cache.games.length, 'Spiel', 'Spiele') + ' gefunden' } : { type: 'info', title: 'Keine Spiele gefunden', text: 'Füge dein Spiel über „Spiel hinzufügen“ oder den Pfad zur .exe hinzu.' });
+        fill(!silent);
+        if (manual) toast(ctx.cache.games.length ? { type: 'ok', title: plural(ctx.cache.games.length, 'Spiel', 'Spiele') + ' gefunden' } : { type: 'info', title: 'Keine Spiele gefunden', text: 'Füge dein Spiel über „Spiel hinzufügen“ hinzu.' });
       } else if (!job && ctx.busy && !manual) {
         ctx.whenIdle(() => { if (el.isConnected && !ctx.cache.games) detect(false); });
       } else if (!ctx.cache.games) { ctx.cache.games = (ctx.settings.games || []).slice(); fill(true); }
     }
-    async function pick() {
-      const job = await ctx.runJob('pick-file', {}, { overlay: false, quiet: true });
-      if (!job || job.status !== 'done') return;
-      const p = job.result && job.result.path;
-      if (!p) { toast({ type: 'info', title: 'Keine Datei gewählt', text: ctx.mode.simulate ? 'Im Testmodus gibt es keinen Dateidialog. Gib den Pfad einfach unten ein.' : 'Du kannst den Pfad auch unten eingeben.' }); pathInput.focus(); return; }
-      addPath(p);
-    }
-    async function addPath(p) {
-      p = String(p || '').trim().replace(/^"(.*)"$/, '$1');
-      if (!p) { toast({ type: 'warn', title: 'Kein Pfad', text: 'Gib den vollständigen Pfad zur .exe-Datei ein.' }); pathInput.focus(); return; }
-      if (!/\.exe$/i.test(p)) { toast({ type: 'warn', title: 'Keine .exe-Datei', text: 'Der Pfad muss auf eine .exe-Datei zeigen.' }); return; }
-      const job = await ctx.runJob('game-boost', { path: p, priority: true, gpu: true, fso: true }, { overlay: false, quiet: true });
-      if (job && job.status === 'done' && job.result && job.result.game) {
-        const g = job.result.game;
-        const old = (ctx.cache.games || []).find(x => String(x.path).toLowerCase() === String(g.path).toLowerCase());
-        if (old && !g.art) g.art = old.art;
-        if (old && (!g.source || g.source === 'manual')) { g.source = old.source; g.name = old.name; }
-        ctx.cache.games = (ctx.cache.games || []).filter(x => x !== old);
-        ctx.cache.games.unshift(g);
-        pathInput.value = '';
+    function addGame() {
+      openAdd(ctx, { onAdded: (g) => {
+        const list = ctx.cache.games || (ctx.cache.games = []);
+        const old = list.find(x => x.id === g.id || String(x.path).toLowerCase() === String(g.path).toLowerCase());
+        if (old) list.splice(list.indexOf(old), 1);
+        list.unshift(g);
         // the new game must be visible even when a filter or search hides the rest
         view.q = ''; search.value = ''; clearBtn.hidden = true; view.src = 'all';
         fill(false);
-        toast({ type: 'ok', title: g.name + ' hinzugefügt', text: 'Alle drei Boosts sind an. Du kannst sie einzeln ausschalten.' });
-      }
+      } });
     }
 
     /** Summary + link: the game-specific catalog tweaks are switched on the page that owns every catalog switch. */
@@ -342,16 +436,29 @@ export default {
         button({ label: 'In „Anpassungen“ öffnen', variant: 'secondary', size: 'sm', iconRight: 'arrowRight', attrs: { 'data-testid': 'games-tweaks-go' }, onClick: () => ctx.navigate('tweaks', { category: 'games' }) }));
     }
 
+    /** Erweitert: the deeper pages of this area, one click away (they are also the tabs above) */
+    function deeperLinks() {
+      const link = (id, label, desc, tid) => h('button', { class: 'gl-link', type: 'button', 'data-testid': tid, onClick: () => ctx.openAdvanced(id) },
+        h('span', { class: 'gl-link-t' }, h('strong', { text: label }), h('span', { text: desc })), icon('arrowRight', 16));
+      return h('section', { class: 'card games-deeper', 'data-testid': 'games-deeper' },
+        h('h3', { class: 'section-title', text: 'Tiefer einstellen' }),
+        h('div', { class: 'gl-links' },
+          link('tuner', 'KI-Spiel-Tuner', 'Grafik-Einstellungen eines Spiels lesen, ändern und messen', 'games-open-tuner'),
+          link('gamemode', 'Spielmodus-Regeln', 'Energieplan, Priorität und Ruhemodus pro Spiel', 'games-open-mode'),
+          link('lab', 'Messen', 'FPS, Live-Monitor und Latenz', 'games-open-lab')));
+    }
+
     // automatic detection: one tick later, so the app's start-up scan (started right after the first
     // page mounts) goes first instead of being refused with "Bitte kurz warten"
     let offScan = null;
     function autoDetect() {
-      if (!el.isConnected || ctx.cache.games) return;
+      if (!el.isConnected || ctx.cache.games) { if (ctx.cache.games && !ctx.cache.gameMeta) detect(false, true); return; }
       if (ctx.scanning) { if (!offScan) offScan = ctx.on('scanning', (on) => { if (!on) { offScan(); offScan = null; autoDetect(); } }); return; }
       detect(false);
     }
     fill(false);
+    pollState();
     const autoTimer = setTimeout(autoDetect, 0);
-    return { destroy() { clearTimeout(deb); clearTimeout(autoTimer); if (offScan) offScan(); } };
+    return { destroy() { clearTimeout(deb); clearTimeout(autoTimer); clearInterval(pollTimer); if (offScan) offScan(); } };
   }
 };

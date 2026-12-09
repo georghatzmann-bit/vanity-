@@ -210,9 +210,17 @@ Test-Case 'gamesv2' 'Eigene Anpassungen: Name ändern und zurücksetzen, Familie
         }
         # forget = hide, the file stays; shows up again after reset
         $j = Invoke-TestJob 'game-edit' ([pscustomobject]@{ op = 'forget'; id = $ct = $cd.id })
-        Assert-True (-not @((Get-GamesDetected).list | Where-Object { $_.id -eq $cd.id }).Count) 'ausgeblendet'
+        $detH = Get-GamesDetected
+        Assert-True (-not @($detH.list | Where-Object { $_.id -eq $cd.id }).Count) 'ausgeblendet'
+        # the UI offers "n ausgeblendet" -> "wieder einblenden": the hidden games come with the result (id, name, path), not in the list
+        $hid = @($detH.result.hiddenGames | Where-Object { $_.id -eq $cd.id })
+        Assert-True ($hid.Count -eq 1 -and $hid[0].name -eq 'Crate Tycoon' -and $hid[0].path -match 'CrateTycoon') 'ausgeblendete Spiele stehen in hiddenGames'
         $null = Invoke-TestJob 'game-edit' ([pscustomobject]@{ op = 'reset'; id = $cd.id })
-        Assert-True (@((Get-GamesDetected).list | Where-Object { $_.id -eq $cd.id }).Count -eq 1) 'nach Zurücksetzen wieder da'
+        $detB = Get-GamesDetected
+        Assert-True (@($detB.list | Where-Object { $_.id -eq $cd.id }).Count -eq 1 -and @($detB.result.hiddenGames).Count -eq 0) 'nach Zurücksetzen wieder da'
+        # every game carries a short profile summary for the cards (level, how many effects VELOX applied) - no job per card
+        Assert-True (@($detB.list | Where-Object { $null -eq $_.profile -or @('off', 'auto', 'custom', 'ki') -notcontains [string]$_.profile.level }).Count -eq 0) 'Profil-Kurzfassung an jedem Spiel'
+        Assert-True ($detB.list[0].profile.applied -eq 0 -and $detB.list[0].profile.level -eq 'off') 'ohne Anwendung: Stufe aus, 0 Wirkungen'
     }
 }
 

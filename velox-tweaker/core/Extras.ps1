@@ -1534,6 +1534,9 @@ function Invoke-VxGamesDetectJob($Params) {
     $art = Update-VxGameArt $sys $raws
     $games = New-Object System.Collections.ArrayList
     $plain = New-Object System.Collections.ArrayList
+    $hiddenList = New-Object System.Collections.ArrayList
+    $boostStore = $null
+    try { $boostStore = Get-VxBoostStore } catch { $boostStore = $null }
     foreach ($r in $raws) {
         $e = ConvertTo-VxGameEntry $r
         if ([bool](Get-VxProp $r 'missing' $false)) { $e['missing'] = $true }
@@ -1543,7 +1546,9 @@ function Invoke-VxGamesDetectJob($Params) {
         $a = $art[[string]$e.id]
         if ($null -eq $a) { $a = [ordered]@{ cover = $false; icon = $false; shape = $null; v = '' } }
         $dto['art'] = $a
+        $dto['profile'] = Get-VxGameProfileBrief $boostStore ([string]$e.id)
         if (-not [bool]$e.hidden) { [void]$games.Add($dto) }
+        else { [void]$hiddenList.Add([ordered]@{ id = [string]$e.id; name = [string]$e.name; path = [string]$e.path; source = [string]$e.source }) }
     }
     $ctx.GameScan = @{ at = [DateTime]::UtcNow; games = $plain.ToArray() }
     try { Save-VxGameKnown $plain } catch { $null = $_ }
@@ -1555,7 +1560,7 @@ function Invoke-VxGamesDetectJob($Params) {
     Set-VxProgress 1 'Fertig'
     $stats = [ordered]@{ ms = [int]$sw.ElapsedMilliseconds; dirsScanned = 0; truncated = $false }
     if ($null -ne $sys -and $null -ne $sys.ScanStats) { $stats.dirsScanned = [int]$sys.ScanStats.dirs; $stats.truncated = [bool]$sys.ScanStats.truncated }
-    return [ordered]@{ games = $games.ToArray(); suggestions = $sugg; stats = $stats; families = @((Get-VxGameFamilyIds) | ForEach-Object { Get-VxGameFamilyDto $_ }) }
+    return [ordered]@{ games = $games.ToArray(); hiddenGames = $hiddenList.ToArray(); suggestions = $sugg; stats = $stats; families = @((Get-VxGameFamilyIds) | ForEach-Object { Get-VxGameFamilyDto $_ }) }
 }
 
 function Test-VxExePath([string]$Path) {

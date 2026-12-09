@@ -90,6 +90,13 @@ const JOB_META = {
   'startup-list': { title: 'Autostart wird gelesen', fail: 'Autostart nicht lesbar', icon: 'package' },
   'startup-set': { title: 'Autostart wird geändert', fail: 'Autostart nicht geändert', icon: 'package', mutating: true },
   'games-detect': { title: 'Spiele werden gesucht', fail: 'Spielesuche fehlgeschlagen', icon: 'gamepad', cancel: true },
+  // >>> SPIELE (step C) >>>
+  'game-edit': { title: 'Spiel wird angepasst', fail: 'Das Spiel konnte nicht angepasst werden', icon: 'gamepad' },
+  'game-profile': { title: 'Spiele-Profil wird gelesen', fail: 'Das Profil konnte nicht gelesen werden', icon: 'sliders' },
+  'game-profile-apply': { title: 'Spiele-Profil wird angewendet', fail: 'Das Profil wurde nicht angewendet', icon: 'bolt', mutating: true },
+  'game-bench': { title: 'Messung läuft', fail: 'Die Messung hat nicht geklappt', icon: 'gauge', cancel: true },
+  'game-auto': { title: 'KI optimiert dein Spiel', fail: 'Die KI-Optimierung hat nicht geklappt', icon: 'brain', cancel: true, mutating: true },
+  // <<< SPIELE <<<
   'game-boost': { title: 'Spiel-Boost wird gesetzt', fail: 'Spiel-Boost nicht gesetzt', icon: 'gamepad', mutating: true },
   'pick-file': { title: 'Datei auswählen', fail: 'Dateiauswahl fehlgeschlagen', icon: 'file' },
   'explorer-restart': { title: 'Explorer wird neu gestartet', fail: 'Explorer-Neustart fehlgeschlagen', icon: 'refresh', mutating: true },
@@ -180,6 +187,8 @@ const SIMPLE_JOB = {
   'run-action': { title: 'Es wird aufgeräumt', fail: 'Das Aufräumen hat nicht geklappt' },
   'games-detect': { title: 'Deine Spiele werden gesucht', fail: 'Die Suche hat nicht geklappt' },
   'game-boost': { title: 'Dein Spiel wird geboostet', fail: 'Der Boost hat nicht geklappt' },
+  'game-profile-apply': { title: 'Dein Spiel wird angepasst', fail: 'Das hat nicht geklappt' },
+  'game-auto': { title: 'Dein Spiel wird optimiert', fail: 'Die Optimierung hat nicht geklappt' },
   'doctor-scan': { title: 'Dein PC wird untersucht', fail: 'Die Untersuchung hat nicht geklappt' },
   'clean-scan': { title: 'Es wird gemessen, was weg kann', fail: 'Das Messen hat nicht geklappt' },
   reboot: { title: 'Neustart wird vorbereitet', fail: 'Der Neustart hat nicht geklappt' },

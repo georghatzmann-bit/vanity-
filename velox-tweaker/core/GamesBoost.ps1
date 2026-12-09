@@ -23,6 +23,19 @@ function Get-VxBoostStore {
     return @{ version = 1; games = @{} }
 }
 
+# A few words about one game's profile for the game list (level, how many effects VELOX applied, KI run known): no job, no live check.
+function Get-VxGameProfileBrief($Store, [string]$Id) {
+    $g = $null
+    if ($null -ne $Store -and $null -ne $Store.games -and $Store.games.ContainsKey($Id)) { $g = $Store.games[$Id] }
+    if ($null -eq $g) { return [ordered]@{ level = 'off'; applied = 0; ki = $false } }
+    $n = 0
+    $ap = Get-VxProp $g 'applied'
+    if ($null -ne $ap -and $ap -is [hashtable]) { $n = $ap.Count }
+    $lv = [string](Get-VxProp $g 'level' 'auto')
+    if ($n -eq 0) { $lv = 'off' }
+    return [ordered]@{ level = $lv; applied = $n; ki = ($null -ne (Get-VxProp $g 'ki')) }
+}
+
 function Save-VxBoostStore($S) {
     Write-VxJsonFile -Path ([IO.Path]::Combine((Get-VxGamesDir), 'profiles.json')) -InputObject $S
 }

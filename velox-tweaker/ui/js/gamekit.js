@@ -2,7 +2,7 @@
 // (cover from the launcher, else its icon, else initials), the three-state "Nicht geboostet / Geboostet / Getunt",
 // and the one-click boost (the existing game-boost job with all three switches on, or all off to undo).
 // Nothing here has its own logic for changing the PC: boosting is core/Extras.ps1 (game-boost), tuning is core/Tuner.ps1.
-import { h, avatar } from './ui.js';
+import { h, avatar, plural } from './ui.js';
 import { request } from './api.js';
 import { preBlur } from './perf.js';
 
@@ -28,8 +28,50 @@ export const BOOSTS = [
   { key: 'gpu', label: 'Grafikkarte: Höchstleistung', short: 'Schnellste Grafikkarte', desc: 'Immer die schnellste Grafikkarte nutzen', icon: 'gpu' },
   { key: 'fso', label: 'Vollbild-Optimierung aus', short: 'Echtes Vollbild', desc: 'Echtes Vollbild, weniger Verzögerung', icon: 'monitor' }
 ];
-export const isBoosted = (g) => BOOSTS.some(b => g.boost && g.boost[b.key]);
+// VELOX 4: boosted = one of the three Windows switches is on, or the game's profile has effects VELOX applied (game list: g.profile)
+export const isBoosted = (g) => BOOSTS.some(b => g.boost && g.boost[b.key]) || !!(g.profile && g.profile.applied > 0 && g.profile.level !== 'off');
 export const boostCount = (g) => BOOSTS.filter(b => g.boost && g.boost[b.key]).length;
+
+// ------------------------------------------------------------------ VELOX 4: names, families, variants (core/Games.ps1)
+/** What the card calls the game: the user's own name, else the base game's name for a variant (the variant gets its own chip), else the detected name. */
+export function displayName(g) {
+  if (g.own && g.own.name) return g.name;
+  return (g.variant && g.variant.baseName) || g.name;
+}
+/** "Kapitel 2 · Season 2 · Version 12.41" of a variant (empty without any). */
+export function variantMeta(g) {
+  const v = g.variant;
+  if (!v) return '';
+  return [v.season, v.version ? 'Version ' + v.version : ''].filter(Boolean).join(' · ');
+}
+export const LEVEL_LABEL = { auto: 'Auto', custom: 'Angepasst', ki: 'KI', off: '' };
+/** Risk of an effect in the backend's words (safe | low | moderate | risky) -> label + tone of a .badge */
+export const EFFECT_RISK = { safe: { label: 'Sicher', tone: 'ok' }, low: { label: 'Gering', tone: 'neutral' }, moderate: { label: 'Mittel', tone: 'warn' }, risky: { label: 'Riskant', tone: 'error' } };
+export function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n >= 1073741824) return (n / 1073741824).toFixed(1).replace('.', ',') + ' GB';
+  if (n >= 1048576) return Math.round(n / 1048576) + ' MB';
+  return Math.max(1, Math.round(n / 1024)) + ' KB';
+}
+/** Copies what a profile answer says about this game into the game entry (boost switches, level, count). */
+export function applyProfileTo(g, prof) {
+  if (!prof) return g;
+  const eff = (id) => (prof.effects || []).find(e => e.id === id);
+  g.boost = Object.assign({}, g.boost, { priority: !!(eff('priority') || {}).applied, gpu: !!(eff('gpu') || {}).applied, fso: !!(eff('fso') || {}).applied });
+  const n = prof.summary ? Number(prof.summary.applied) || 0 : 0;
+  g.profile = { level: n > 0 ? prof.level : 'off', applied: n, ki: !!prof.ki };
+  return g;
+}
+/** One plain sentence about the outcome of game-profile-apply. */
+export function applyLine(r) {
+  const parts = [];
+  const a = (r.applied || []).length, b = (r.reverted || []).length, w = (r.waiting || []).length, f = (r.failed || []).length;
+  if (a) parts.push(plural(a, 'Wirkung', 'Wirkungen') + ' angewendet');
+  if (b) parts.push(plural(b, 'Wirkung', 'Wirkungen') + ' zurückgenommen');
+  if (w) parts.push(w + ' wartet (' + (r.waiting[0].why || 'Spiel schließen') + ')');
+  if (f) parts.push(f + ' nicht möglich');
+  return parts.join(' · ') || 'Es gab nichts zu ändern';
+}
 
 // ------------------------------------------------------------------ art
 // <img> cannot send the X-Velox-Token header; the art endpoint takes the token as ?t= instead.
@@ -139,6 +181,11 @@ export function loadGames(ctx) {
     }
     if (ctx.cache.games) return ctx.cache.games;
     ctx.cache.games = job && job.status === 'done' ? ((job.result && job.result.games) || []) : (ctx.settings.games || []).slice();
+    // VELOX 4: what else the detection found (engine families, hidden games, hints) - the Spiele page reads it
+    if (job && job.status === 'done' && job.result) {
+      ctx.cache.gameMeta = { families: job.result.families || [], hiddenGames: job.result.hiddenGames || [], suggestions: job.result.suggestions || [] };
+      ctx.cache.gameFamilies = ctx.cache.gameMeta.families;
+    }
     return ctx.cache.games;
   };
   ctx.cache._gamesLoad = run().finally(() => { ctx.cache._gamesLoad = null; });
@@ -151,6 +198,16 @@ export function loadGames(ctx) {
  * real fullscreen) or all off = back to the Windows default. Updates g.boost; resolves true when the job worked.
  */
 export async function boostGame(ctx, g, on) {
+  // VELOX 4: the game's own profile (level Auto: what fits this game's family and this PC) - or all off = back to Windows default
+  if (g.id) {
+    const pj = await ctx.runJob('game-profile-apply', { id: g.id, level: on ? 'auto' : 'off' }, { overlay: false, quiet: true });
+    if (!pj || pj.status !== 'done') return false;
+    const r = pj.result || {};
+    applyProfileTo(g, r.profile);
+    g.lastApply = r;
+    if (!on) await revertLegacySwitches(ctx, g);
+    return r.ok !== false;
+  }
   const nb = { priority: !!on, gpu: !!on, fso: !!on };
   const job = await ctx.runJob('game-boost', { path: g.path, name: g.name, source: g.source, priority: nb.priority, gpu: nb.gpu, fso: nb.fso }, { overlay: false, quiet: true });
   if (!job || job.status !== 'done') return false;
@@ -160,8 +217,21 @@ export async function boostGame(ctx, g, on) {
   return true;
 }
 
+/**
+ * The three Windows switches may be on although VELOX's profile did not set them (VELOX 3 boosted with them alone, or Windows had them):
+ * "Rückgängig" puts them back to the Windows default like before. Resolves true when nothing is left on.
+ */
+export async function revertLegacySwitches(ctx, g) {
+  if (!g.path || !BOOSTS.some(b => g.boost && g.boost[b.key])) return true;
+  const job = await ctx.runJob('game-boost', { path: g.path, name: g.name, source: g.source, priority: false, gpu: false, fso: false }, { overlay: false, quiet: true });
+  if (!job || job.status !== 'done') return false;
+  g.boost = Object.assign({}, g.boost, { priority: false, gpu: false, fso: false }, ((job.result && job.result.game) || {}).boost || {});
+  return !BOOSTS.some(b => g.boost[b.key]);
+}
+
 /** Plain sentence: what the boost changed for this game. */
 export function boostDid(g) {
+  if (g.profile && g.profile.applied > 0 && g.profile.level !== 'off') return plural(g.profile.applied, 'Wirkung', 'Wirkungen') + ' aktiv' + (LEVEL_LABEL[g.profile.level] ? ' (' + LEVEL_LABEL[g.profile.level] + ')' : '');
   const on = BOOSTS.filter(b => g.boost && g.boost[b.key]).map(b => b.short);
   return on.length ? on.join(' · ') : '';
 }
