@@ -1,0 +1,128 @@
+{
+  "profile": {
+    "battery": true,
+    "board": {
+      "biosDate": "2025-02-14",
+      "biosVersion": "G513RM.324",
+      "firmware": "uefi",
+      "model": "G513RM",
+      "vendor": "asus",
+      "vendorName": "ASUS"
+    },
+    "cpu": {
+      "cores": 14,
+      "maxMHz": 2300,
+      "name": "12th Gen Intel(R) Core(TM) i7-12700H",
+      "threads": 20,
+      "vendor": "intel"
+    },
+    "disks": {
+      "bus": "nvme",
+      "media": "ssd",
+      "model": "SAMSUNG MZVL2512HCJQ",
+      "sizeGB": 512
+    },
+    "display": {
+      "currentHz": 60,
+      "height": 1080,
+      "maxHz": 144,
+      "width": 1920
+    },
+    "foreignCount": null,
+    "formFactor": "laptop",
+    "gaming": {
+      "gameDvr": true,
+      "gameMode": true,
+      "hags": false
+    },
+    "gpus": [
+      {
+        "driver": "31.0.15.5222",
+        "name": "NVIDIA GeForce RTX 3060 Laptop GPU",
+        "vendor": "nvidia",
+        "vramGB": 6
+      },
+      {
+        "driver": "31.0.101.5186",
+        "name": "Intel(R) Iris(R) Xe Graphics",
+        "vendor": "intel",
+        "vramGB": 1
+      }
+    ],
+    "network": {
+      "linkMbps": 866,
+      "name": "WLAN",
+      "type": "wifi"
+    },
+    "os": {
+      "build": 22631,
+      "caption": "Windows 11 Home",
+      "displayVersion": "23H2",
+      "edition": "Core",
+      "isWin11": true
+    },
+    "power": {
+      "activePlan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "name": "Ausbalanciert"
+    },
+    "ram": {
+      "configuredMHz": 3200,
+      "modules": 2,
+      "profile": "on",
+      "profileConfidence": "medium",
+      "speedMHz": 3200,
+      "totalGB": 16,
+      "type": "DDR4"
+    },
+    "security": {
+      "defenderRealtime": true,
+      "hvci": true,
+      "vbs": true
+    },
+    "startupCount": 6,
+    "systemDisk": "ssd",
+    "systemDriveFreeGB": 38.5,
+    "tempMB": 1840,
+    "uptimeHours": 52.4
+  },
+  "statuses": {
+    "apps.bingnews": "default",
+    "games.fivem-priority": "default",
+    "gaming.amd-ulps-off": "na",
+    "gaming.gamedvr-off": "default",
+    "gaming.gamemode-on": "default",
+    "gaming.hags-on": "default",
+    "gaming.mmcss-games": "default",
+    "gaming.nvidia-telemetry-off": "default",
+    "latency.mouse-accel-off": "default",
+    "latency.timer-bcd": "default",
+    "memory.compression-off": "default",
+    "network.autotuning": "default",
+    "network.eee-off": "default",
+    "network.flowcontrol-off": "na",
+    "network.nagle-off": "default",
+    "power.battery-saver-early": "default",
+    "power.core-parking-off": "default",
+    "power.high-plan": "default",
+    "power.ultimate-plan": "default",
+    "power.usb-suspend-off": "default",
+    "privacy.ads-id-off": "default",
+    "privacy.telemetry-policy": "default",
+    "security.vbs-off": "default",
+    "services.delayed-start": "default",
+    "services.diagtrack-off": "default",
+    "services.fax-off": "default",
+    "services.missing-service": "default",
+    "services.sysmain-off": "applied",
+    "system.classic-context-menu": "default",
+    "system.remove-tree": "default",
+    "system.value-kinds": "default",
+    "system.win10-only": "na",
+    "system.xps-off": "default"
+  },
+  "naReasons": {
+    "gaming.amd-ulps-off": "Nur für AMD-Grafikkarten.",
+    "network.flowcontrol-off": "Auf diesem PC nicht vorhanden.",
+    "system.win10-only": "Nur für Windows 10."
+  }
+}

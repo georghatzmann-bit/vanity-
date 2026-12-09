@@ -1,0 +1,129 @@
+{
+  "profile": {
+    "battery": false,
+    "board": {
+      "biosDate": "2022-03-12",
+      "biosVersion": "2803",
+      "firmware": "uefi",
+      "model": "ROG STRIX B550-F GAMING",
+      "vendor": "asus",
+      "vendorName": "ASUS"
+    },
+    "cpu": {
+      "cores": 8,
+      "maxMHz": 3400,
+      "name": "AMD Ryzen 7 5800X3D 8-Core Processor",
+      "threads": 16,
+      "vendor": "amd"
+    },
+    "disks": [
+      {
+        "bus": "nvme",
+        "media": "ssd",
+        "model": "Samsung SSD 980 PRO 1TB",
+        "sizeGB": 1000
+      },
+      {
+        "bus": "sata",
+        "media": "hdd",
+        "model": "ST2000DM008-2FR102",
+        "sizeGB": 2000
+      }
+    ],
+    "display": {
+      "currentHz": 60,
+      "height": 1440,
+      "maxHz": 165,
+      "width": 2560
+    },
+    "foreignCount": null,
+    "formFactor": "desktop",
+    "gaming": {
+      "gameDvr": true,
+      "gameMode": true,
+      "hags": false
+    },
+    "gpus": {
+      "driver": "32.0.15.6094",
+      "name": "NVIDIA GeForce RTX 4070",
+      "vendor": "nvidia",
+      "vramGB": 12
+    },
+    "network": {
+      "linkMbps": 1000,
+      "name": "Ethernet",
+      "type": "ethernet"
+    },
+    "os": {
+      "build": 22631,
+      "caption": "Windows 11 Pro",
+      "displayVersion": "23H2",
+      "edition": "Professional",
+      "isWin11": true
+    },
+    "power": {
+      "activePlan": "381b4222-f694-41f0-9685-ff5bb260df2e",
+      "name": "Ausbalanciert"
+    },
+    "ram": {
+      "configuredMHz": 2133,
+      "modules": 2,
+      "profile": "off",
+      "profileConfidence": "high",
+      "speedMHz": 3600,
+      "totalGB": 32,
+      "type": "DDR4"
+    },
+    "security": {
+      "defenderRealtime": true,
+      "hvci": true,
+      "vbs": true
+    },
+    "startupCount": 6,
+    "systemDisk": "ssd",
+    "systemDriveFreeGB": 182.3,
+    "tempMB": 3420,
+    "uptimeHours": 196.5
+  },
+  "statuses": {
+    "apps.bingnews": "default",
+    "games.fivem-priority": "default",
+    "gaming.amd-ulps-off": "na",
+    "gaming.gamedvr-off": "default",
+    "gaming.gamemode-on": "default",
+    "gaming.hags-on": "default",
+    "gaming.mmcss-games": "default",
+    "gaming.nvidia-telemetry-off": "default",
+    "latency.mouse-accel-off": "default",
+    "latency.timer-bcd": "default",
+    "memory.compression-off": "default",
+    "network.autotuning": "default",
+    "network.eee-off": "default",
+    "network.flowcontrol-off": "na",
+    "network.nagle-off": "default",
+    "power.battery-saver-early": "na",
+    "power.core-parking-off": "default",
+    "power.high-plan": "default",
+    "power.ultimate-plan": "default",
+    "power.usb-suspend-off": "default",
+    "privacy.ads-id-off": "default",
+    "privacy.telemetry-policy": "default",
+    "security.vbs-off": "default",
+    "services.delayed-start": "default",
+    "services.diagtrack-off": "default",
+    "services.fax-off": "default",
+    "services.missing-service": "default",
+    "services.sysmain-off": "applied",
+    "system.classic-context-menu": "default",
+    "system.remove-tree": "default",
+    "system.value-kinds": "default",
+    "system.win10-only": "na",
+    "system.xps-off": "default"
+  },
+  "naReasons": {
+    "gaming.amd-ulps-off": "Nur für AMD-Grafikkarten.",
+    "network.flowcontrol-off": "Auf diesem PC nicht vorhanden.",
+    "power.battery-saver-early": "Nur für Laptops.",
+    "system.win10-only": "Nur für Windows 10."
+  }
+}

@@ -91,43 +91,9 @@ function Get-VxGamingFlags {
 # ------------------------------------------------------------------ display (EnumDisplaySettings)
 
 function Get-VxDisplayInfo {
-    if (-not ('VeloxNative.Display' -as [type])) {
-        $src = @'
-using System;
-using System.Runtime.InteropServices;
-namespace VeloxNative {
-  public static class Display {
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    public struct DEVMODE {
-      [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
-      public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra;
-      public int dmFields; public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation; public int dmDisplayFixedOutput;
-      public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
-      [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
-      public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight;
-      public int dmDisplayFlags; public int dmDisplayFrequency;
-      public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType;
-      public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
-    }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DEVMODE devMode);
-    public static int[] Query() {
-      DEVMODE cur = new DEVMODE(); cur.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-      if (!EnumDisplaySettings(null, -1, ref cur)) return null;
-      int max = cur.dmDisplayFrequency;
-      for (int i = 0; i < 2000; i++) {
-        DEVMODE m = new DEVMODE(); m.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
-        if (!EnumDisplaySettings(null, i, ref m)) break;
-        if (m.dmPelsWidth == cur.dmPelsWidth && m.dmPelsHeight == cur.dmPelsHeight && m.dmDisplayFrequency > max) max = m.dmDisplayFrequency;
-      }
-      return new int[] { cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency, max };
-    }
-  }
-}
-'@
-        Add-Type -TypeDefinition $src -Language CSharp -ErrorAction Stop
-    }
-    $r = [VeloxNative.Display]::Query()
+    # VELOX 4: one Add-Type for display + firmware (core/Probes.ps1 Initialize-VxScanNative)
+    Initialize-VxScanNative
+    $r = [VeloxNative.ScanNative]::Display()
     if ($null -eq $r) { return $null }
     return [ordered]@{ width = $r[0]; height = $r[1]; currentHz = $r[2]; maxHz = $r[3] }
 }
@@ -187,193 +153,29 @@ function Get-VxFormFactor([object[]]$ChassisTypes, [object[]]$Batteries) {
 
 # ------------------------------------------------------------------ real profile
 
+# The whole profile of this PC, read probe by probe in THIS thread (the pre-VELOX-4 behaviour; Advisor and tests use it).
+# The scan job (Invoke-VxScanJob) runs the very same probes (core/Probes.ps1) in parallel and from a cache.
 function Get-VxRealProfile {
-    $p = [ordered]@{
-        os = $null; cpu = $null; gpus = @(); ram = $null; disks = @(); systemDisk = 'unknown'; systemDriveFreeGB = $null
-        formFactor = 'desktop'; battery = $false; display = $null; power = $null; security = $null; gaming = $null; board = $null
-        network = @(); startupCount = $null; uptimeHours = $null; tempMB = $null; foreignCount = $null
-    }
-    $osObj = $null
-    Set-VxProgress -Step 'Lese Windows-Version ...'
-    try {
-        $osObj = @(Get-VxCim 'Win32_OperatingSystem')[0]
-        $cv = 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-        $build = [int]$osObj.BuildNumber
-        $dv = (Get-VxRealRegValue $cv 'DisplayVersion').value
-        if (-not $dv) { $dv = (Get-VxRealRegValue $cv 'ReleaseId').value }
-        $edition = [string](Get-VxRealRegValue $cv 'EditionID').value
-        $caption = ([string]$osObj.Caption) -replace '^Microsoft\s+', ''
-        # Windows 11 still reports "Windows 10" in some places
-        if ($build -ge 22000) { $caption = $caption -replace 'Windows 10', 'Windows 11' }
-        $p.os = [ordered]@{ caption = $caption.Trim(); build = $build; displayVersion = [string]$dv; isWin11 = ($build -ge 22000); edition = $edition }
-    } catch {
-        Write-VxLog 'warn' ('Windows-Version nicht lesbar: ' + $_.Exception.Message)
-        $b = [int]$global:VxCtx.Build
-        $p.os = [ordered]@{ caption = 'Windows'; build = $b; displayVersion = ''; isWin11 = ($b -ge 22000); edition = '' }
-    }
-    Set-VxProgress -Step 'Lese Prozessor und Grafikkarte ...'
-    try {
-        $cpus = @(Get-VxCim 'Win32_Processor')
-        $c0 = $cpus[0]
-        $man = ([string]$c0.Manufacturer).ToLowerInvariant()
-        $vendor = 'unknown'
-        if ($man -match 'intel') { $vendor = 'intel' } elseif ($man -match 'amd') { $vendor = 'amd' }
-        $cores = 0; $threads = 0
-        foreach ($c in $cpus) { $cores += [int]$c.NumberOfCores; $threads += [int]$c.NumberOfLogicalProcessors }
-        $p.cpu = [ordered]@{ name = ([string]$c0.Name).Trim(); vendor = $vendor; cores = $cores; threads = $threads; maxMHz = [int]$c0.MaxClockSpeed }
-    } catch { Write-VxLog 'warn' ('Prozessor nicht lesbar: ' + $_.Exception.Message) }
-    try {
-        # exact VRAM from the display class keys (Win32_VideoController.AdapterRAM caps at 4 GB)
-        $vramByName = @{}
-        $classKey = 'HKLM\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
-        foreach ($sk in @(Get-VxRealRegSubKeys $classKey)) {
-            if ($sk -notmatch '^\d{4}$') { continue }
+    $p = New-VxProfileBase
+    $steps = [ordered]@{ os = 'Lese Windows-Version ...'; cpu = 'Lese Prozessor und Grafikkarte ...'; ram = 'Lese Arbeitsspeicher und Laufwerke ...'; chassis = 'Lese Gehäuse, Akku und Bildschirm ...'; deviceguard = 'Lese Sicherheit, Netzwerk und Autostart ...' }
+    foreach ($id in @('os', 'cpu', 'gpu', 'ram', 'board', 'firmware', 'disks', 'chassis', 'display', 'deviceguard', 'defender', 'network')) {
+        if ($steps.Contains($id)) { Set-VxProgress -Step ([string]$steps[$id]) }
+        $d = $null
+        try { $d = Get-VxProbeData $id } catch { Write-VxLog 'warn' ("Lesen von '{0}' fehlgeschlagen: {1}" -f $id, $_.Exception.Message) }
+        Merge-VxProbeFragment $p $id $d
+        if ($id -eq 'disks') {
             try {
-                $k = $classKey + '\' + $sk
-                $desc = (Get-VxRealRegValue $k 'DriverDesc').value
-                $q = Get-VxRealRegValue $k 'HardwareInformation.qwMemorySize'
-                if ($desc -and $q.exists) {
-                    $bytes = [double]$q.value
-                    if ($q.kind -eq 'Binary') { $bytes = [double][BitConverter]::ToUInt64((ConvertFrom-VxHex $q.value), 0) }
-                    $vramByName[[string]$desc] = $bytes
-                }
+                $drive = New-Object IO.DriveInfo(([string]$env:SystemDrive) + '\')
+                $p.systemDriveFreeGB = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
             } catch { $null = $_ }
         }
-        $list = @()
-        foreach ($g in @(Get-VxCim 'Win32_VideoController')) {
-            $name = ([string]$g.Name).Trim()
-            if ($name -match 'Microsoft Basic|Remote Display|Parsec|Virtual Display|Meta Virtual|IddSampleDriver') { continue }
-            $vram = 0
-            if ($vramByName.ContainsKey($name)) { $vram = $vramByName[$name] } elseif ($g.AdapterRAM) { $vram = [double]$g.AdapterRAM }
-            $list += [ordered]@{ name = $name; vendor = (Get-VxGpuVendor ($name + ' ' + [string]$g.PNPDeviceID)); vramGB = [math]::Round($vram / 1GB, 1); driver = [string]$g.DriverVersion }
+        if ($id -eq 'display') {
+            $pw = $null
+            try { $pw = Get-VxProbeData 'power' } catch { $null = $_ }
+            Merge-VxProbeFragment $p 'power' $pw
         }
-        $p.gpus = $list
-    } catch { Write-VxLog 'warn' ('Grafikkarte nicht lesbar: ' + $_.Exception.Message) }
-    Set-VxProgress -Step 'Lese Arbeitsspeicher und Laufwerke ...'
-    try {
-        $mods = @(Get-VxCim 'Win32_PhysicalMemory')
-        $total = [double]0; $speed = 0; $conf = 0; $type = 'unknown'
-        foreach ($m in $mods) {
-            $total += [double]$m.Capacity
-            if ([int]$m.Speed -gt $speed) { $speed = [int]$m.Speed }
-            $cs = 0
-            if ($m.PSObject.Properties['ConfiguredClockSpeed']) { $cs = [int]$m.ConfiguredClockSpeed }
-            if ($cs -gt $conf) { $conf = $cs }
-            $smt = 0
-            if ($m.PSObject.Properties['SMBIOSMemoryType']) { $smt = [int]$m.SMBIOSMemoryType }
-            switch ($smt) { 20 { $type = 'DDR' } 21 { $type = 'DDR2' } 24 { $type = 'DDR3' } 26 { $type = 'DDR4' } 34 { $type = 'DDR5' } 30 { $type = 'LPDDR4' } 35 { $type = 'LPDDR5' } }
-        }
-        if ($conf -eq 0) { $conf = $speed }
-        $p.ram = [ordered]@{ totalGB = [math]::Round($total / 1GB); type = $type; speedMHz = $speed; configuredMHz = $conf; modules = $mods.Count }
-        # XMP / EXPO on or off (core/Bios.ps1, the same heuristic as the BIOS page)
-        try {
-            $rp = Get-VxRamProfileInfo @(ConvertTo-VxRamModules $mods)
-            $p.ram.profile = $rp.profile
-            $p.ram.profileConfidence = $rp.confidence
-        } catch { $null = $_ }
-    } catch { Write-VxLog 'warn' ('Arbeitsspeicher nicht lesbar: ' + $_.Exception.Message) }
-    # mainboard + BIOS version (Übersicht, BIOS page)
-    try {
-        $bb = @(Get-VxCim 'Win32_BaseBoard')[0]
-        $bi = @(Get-VxCim 'Win32_BIOS')[0]
-        $csys = $null
-        try { $csys = @(Get-VxCim 'Win32_ComputerSystem')[0] } catch { $null = $_ }
-        $vendor = Get-VxBoardVendor ([string]$bb.Manufacturer)
-        $vraw = [string]$bb.Manufacturer
-        if ($vendor -eq 'generic' -and $null -ne $csys) { $vendor = Get-VxBoardVendor ([string]$csys.Manufacturer); if (-not $vraw -or $vraw -match '(?i)default string|to be filled') { $vraw = [string]$csys.Manufacturer } }
-        $model = ([string]$bb.Product).Trim()
-        if ((-not $model -or $model -match '(?i)^(base board|default string|to be filled.*|not applicable)$') -and $null -ne $csys) { $model = ([string]$csys.Model).Trim() }
-        $bdate = $null
-        if ($bi.ReleaseDate) { $bdate = ([datetime]$bi.ReleaseDate).ToString('yyyy-MM-dd') }
-        $fw = $null
-        try { $fw = Get-VxFirmwareTypeNative; if ($fw -eq 'bios') { $fw = 'legacy' } } catch { $null = $_ }
-        $p.board = [ordered]@{ vendor = $vendor; vendorName = (Get-VxBoardVendorName $vendor $vraw); model = $model; biosVersion = ([string]$bi.SMBIOSBIOSVersion).Trim(); biosDate = $bdate; firmware = $fw }
-    } catch { Write-VxLog 'warn' ('Mainboard nicht lesbar: ' + $_.Exception.Message) }
-    try {
-        $ns = 'root/Microsoft/Windows/Storage'
-        $disks = @()
-        $byNumber = @{}
-        foreach ($d in @(Get-VxCim 'MSFT_PhysicalDisk' $ns)) {
-            $media = 'unknown'
-            switch ([int]$d.MediaType) { 3 { $media = 'hdd' } 4 { $media = 'ssd' } }
-            $bus = 'other'
-            switch ([int]$d.BusType) { 17 { $bus = 'nvme' } 11 { $bus = 'sata' } 7 { $bus = 'usb' } 8 { $bus = 'raid' } 10 { $bus = 'sas' } 3 { $bus = 'ata' } 12 { $bus = 'sd' } 15 { $bus = 'virtual' } }
-            if ($bus -eq 'nvme' -and $media -eq 'unknown') { $media = 'ssd' }
-            $o = [ordered]@{ model = ([string]$d.FriendlyName).Trim(); media = $media; bus = $bus; sizeGB = [math]::Round([double]$d.Size / 1e9) }
-            $disks += $o
-            $byNumber[[string]$d.DeviceId] = $o
-        }
-        $p.disks = $disks
-        $sysLetter = ([string]$env:SystemDrive).TrimEnd(':')
-        if (-not $sysLetter) { $sysLetter = 'C' }
-        $part = @(Get-VxCim 'MSFT_Partition' $ns | Where-Object { [string]$_.DriveLetter -eq $sysLetter })
-        if ($part.Count -gt 0) {
-            $num = [string]$part[0].DiskNumber
-            if ($byNumber.ContainsKey($num)) { $p.systemDisk = $byNumber[$num].media }
-        }
-        if ($p.systemDisk -eq 'unknown' -and $disks.Count -eq 1) { $p.systemDisk = $disks[0].media }
-    } catch { Write-VxLog 'warn' ('Laufwerke nicht lesbar: ' + $_.Exception.Message) }
-    try {
-        $drive = New-Object IO.DriveInfo(([string]$env:SystemDrive) + '\')
-        $p.systemDriveFreeGB = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
-    } catch { $null = $_ }
-    Set-VxProgress -Step 'Lese Gehäuse, Akku und Bildschirm ...'
-    try {
-        $bat = @()
-        try { $bat = @(Get-VxCim 'Win32_Battery') } catch { $null = $_ }
-        $chassis = @()
-        foreach ($e in @(Get-VxCim 'Win32_SystemEnclosure')) { $chassis += @($e.ChassisTypes) }
-        $ff = Get-VxFormFactor $chassis @($bat | ForEach-Object { @{ name = [string]$_.Name; deviceId = [string]$_.DeviceID; chemistry = [int]$_.Chemistry } })
-        $p.formFactor = $ff.formFactor
-        $p.battery = $ff.battery
-    } catch { Write-VxLog 'warn' ('Gehäusetyp nicht lesbar: ' + $_.Exception.Message) }
-    try { $p.display = Get-VxDisplayInfo } catch { Write-VxLog 'warn' ('Bildschirm über user32 nicht lesbar: ' + $_.Exception.Message) }
-    if ($null -eq $p.display) {
-        try {
-            $vc = @(Get-VxCim 'Win32_VideoController' | Where-Object { $_.CurrentRefreshRate })[0]
-            if ($vc) { $p.display = [ordered]@{ width = [int]$vc.CurrentHorizontalResolution; height = [int]$vc.CurrentVerticalResolution; currentHz = [int]$vc.CurrentRefreshRate; maxHz = [int]$vc.MaxRefreshRate } }
-        } catch { $null = $_ }
     }
-    try {
-        $ap = Get-VxActivePlan
-        $p.power = [ordered]@{ activePlan = $ap.guid; name = $ap.name }
-    } catch { Write-VxLog 'warn' ('Energieplan nicht lesbar: ' + $_.Exception.Message) }
-    Set-VxProgress -Step 'Lese Sicherheit, Netzwerk und Autostart ...'
-    $sec = [ordered]@{ vbs = $null; hvci = $null; defenderRealtime = $null }
-    try {
-        $dg = @(Get-VxCim 'Win32_DeviceGuard' 'root/Microsoft/Windows/DeviceGuard')[0]
-        if ($dg) {
-            $sec.vbs = ([int]$dg.VirtualizationBasedSecurityStatus -eq 2)
-            $sec.hvci = (@($dg.SecurityServicesRunning) -contains 2) -or (@($dg.SecurityServicesRunning) -contains [uint32]2)
-        }
-    } catch { $null = $_ }
-    try {
-        if (Get-Command -Name 'Get-MpComputerStatus' -ErrorAction SilentlyContinue) {
-            $mp = Get-MpComputerStatus -ErrorAction Stop
-            $sec.defenderRealtime = [bool]$mp.RealTimeProtectionEnabled
-        }
-    } catch { $null = $_ }
-    $p.security = $sec
     $p.gaming = Get-VxGamingFlags
-    try {
-        $nets = @()
-        foreach ($a in @(Get-VxCim 'MSFT_NetAdapter' 'root/StandardCimv2')) {
-            if (-not $a.ConnectorPresent) { continue }
-            if ([int]$a.MediaConnectState -ne 1) { continue }
-            $type = $null
-            switch ([int]$a.NdisPhysicalMedium) { 14 { $type = 'ethernet' } 9 { $type = 'wifi' } 0 { $type = 'ethernet' } }
-            if (-not $type) { continue }
-            $speed = 0
-            if ($a.Speed) { $speed = [math]::Round([double]$a.Speed / 1e6) }
-            $nets += [ordered]@{ name = [string]$a.Name; type = $type; linkMbps = $speed }
-        }
-        $p.network = $nets
-    } catch { Write-VxLog 'warn' ('Netzwerk nicht lesbar: ' + $_.Exception.Message) }
-    try {
-        if ($null -ne $osObj -and $osObj.LastBootUpTime) {
-            $p.uptimeHours = [math]::Round(((Get-Date) - [datetime]$osObj.LastBootUpTime).TotalHours, 1)
-        }
-    } catch { $null = $_ }
     return $p
 }
 
@@ -405,26 +207,284 @@ function Get-VxProfile {
     return $p
 }
 
+# ------------------------------------------------------------------ the scan job (VELOX 4: parallel, cached, progressive)
+
+# What the catalog needs from the scan, worked out in ONE pass and kept with the catalog (a re-imported catalog is a new
+# object, so it is recomputed): which slow shared reads are used (nothing is prefetched that no tweak asks for), the
+# tweaks that need the app list, the tweaks that need a detect script.
+function Get-VxScanInfo {
+    $cat = $global:VxCtx.Catalog
+    if ($cat -is [System.Collections.IDictionary] -and $cat.Contains('scanInfo')) { return $cat['scanInfo'] }
+    $n = @{ appx = $false; bcd = $false; power = $false; ps = $false }
+    $withPs = @{}; $withAppx = @{}
+    $tweaks = New-Object System.Collections.ArrayList
+    foreach ($t in @($cat.tweaks)) {
+        if ((Get-VxTweakKind $t) -eq 'action') { continue }
+        [void]$tweaks.Add($t)
+        $id = [string]$t.id
+        if ($null -ne (Get-VxProp (Get-VxProp $t 'when') 'package')) { $n.appx = $true; $withAppx[$id] = $true }
+        foreach ($a in @($t.actions)) {
+            switch ([string](Get-VxProp $a 'type')) {
+                'appx' { $n.appx = $true; $withAppx[$id] = $true }
+                'bcd' { $n.bcd = $true }
+                { $_ -eq 'powerplan' -or $_ -eq 'powersetting' } { $n.power = $true }
+                'ps' { if (-not [string]::IsNullOrWhiteSpace([string](Get-VxProp $a 'detect'))) { $n.ps = $true; $withPs[$id] = $true } }
+            }
+        }
+    }
+    $info = @{ needs = $n; withPs = $withPs; withAppx = $withAppx; tweaks = $tweaks.ToArray() }
+    if ($cat -is [System.Collections.IDictionary]) { $cat['scanInfo'] = $info }
+    return $info
+}
+
+# 'parallel' (default) or 'sequential' (-mode sequential, VELOX_SCAN_SEQUENTIAL=1: every probe in this thread, no cache).
+function Get-VxScanMode($Params) {
+    $m = [string](Get-VxProp $Params 'mode' '')
+    if ($m -eq 'sequential' -or $m -eq 'parallel') { return $m }
+    if ([string][Environment]::GetEnvironmentVariable('VELOX_SCAN_SEQUENTIAL') -eq '1') { return 'sequential' }
+    # the simulated PC on Linux has nothing to wait for (no CIM, no process): workers would only cost start-up time.
+    # With a latency model (tests, tests/perf) or on Windows the scan runs in parallel.
+    if (-not $global:VxCtx.Windows -and $null -eq (Get-VxProp $global:VxCtx 'SimLatency')) { return 'sequential' }
+    return 'parallel'
+}
+
+function Get-VxScanWorkerCount($Params) {
+    $n = [int](Get-VxProp $Params 'workers' 0)
+    if ($n -le 0) { $e = 0; if ([int]::TryParse([string][Environment]::GetEnvironmentVariable('VELOX_SCAN_WORKERS'), [ref]$e)) { $n = $e } }
+    if ($n -le 0) { $n = 2; if ([Environment]::ProcessorCount -ge 4) { $n = 3 } }
+    return [math]::Max(1, [math]::Min(6, $n))
+}
+
+# Hands the UI what is known so far (job.partial -> GET /api/jobs/<id>). Everything in it is a copy: it never changes
+# after it was published, so the server thread can serialize it while the scan keeps working.
+function Publish-VxScanPartial($Scan, [string]$Stage) {
+    $job = $global:VxJob
+    $Scan.seq = [int]$Scan.seq + 1
+    $ms = [int]$Scan.sw.ElapsedMilliseconds
+    if ($null -eq $Scan.perf.firstResultMs) { $Scan.perf.firstResultMs = $ms }
+    $snap = Copy-VxDeep $Scan.profile
+    $ctx = $global:VxCtx
+    # the live profile of the app follows (the old one stays until the first piece is in)
+    $ctx.State.profile = $snap
+    if ($null -eq $job) { return }
+    $fresh = @{}
+    foreach ($k in @($Scan.fresh.Keys)) { $fresh[$k] = $Scan.fresh[$k] }
+    $job['partial'] = [ordered]@{
+        seq = [int]$Scan.seq; stage = $Stage; atMs = $ms
+        hardwareCached = [bool]$Scan.cached
+        profile = $snap; statuses = $fresh
+        done = $fresh.Count; total = [int]$Scan.total; pending = [int]$Scan.total - $fresh.Count
+    }
+}
+
+function Add-VxScanStatus($Scan, $Tweak, $VxProfile, $PsStates) {
+    $ctx = $global:VxCtx
+    $r = Get-VxTweakStatus $Tweak $VxProfile $PsStates
+    if ($null -eq $r) { return }
+    $id = [string]$Tweak.id
+    $ctx.State.statuses[$id] = $r.status
+    if ($r.naReason) { $ctx.State.naReasons[$id] = $r.naReason } else { $ctx.State.naReasons.Remove($id) }
+    $Scan.fresh[$id] = $r.status
+}
+
+# One tier of tweaks: Test-VxCancel + progress every 10.
+function Invoke-VxScanTier($Scan, $Tweaks, $VxProfile, $PsStates, [double]$From, [double]$To) {
+    $n = 0
+    $total = [math]::Max(1, @($Tweaks).Count)
+    foreach ($t in @($Tweaks)) {
+        $n++
+        if ($n % 10 -eq 0) { Test-VxCancel; Set-VxProgress ($From + ($To - $From) * $n / $total) }
+        Add-VxScanStatus $Scan $t $VxProfile $PsStates
+    }
+}
+
+function Add-VxScanProbePerf($Scan, [string]$Id, $Res, [bool]$Cached) {
+    $ms = 0; $w = ''
+    if ($null -ne $Res) { $ms = [int](Get-VxProp $Res 'ms' 0); $w = [string](Get-VxProp $Res 'worker' '') }
+    [void]$Scan.perf.probes.Add([ordered]@{ id = $Id; ms = $ms; worker = $w; cached = $Cached })
+}
+
 function Invoke-VxScanJob($Params) {
     $ctx = $global:VxCtx
+    $sw = [Diagnostics.Stopwatch]::StartNew()
     Set-VxProgress 0.03 'Analysiere deinen PC ...'
     $ctx.Cache.Clear()
-    $prof = Get-VxProfile
-    $ctx.State.profile = $prof
-    if ($null -ne $prof.os -and $prof.os.build) {
-        $ctx.Build = [int]$prof.os.build
-        $ctx.IsWin11 = ($ctx.Build -ge 22000)
+    Initialize-VxSimLatencyFromEnv
+    $mode = Get-VxScanMode $Params
+    $workers = Get-VxScanWorkerCount $Params
+    $fresh = [bool](Get-VxProp $Params 'fresh' $false)
+    $prev = $ctx.State.profile
+    $prevForeign = $null
+    if ($null -ne $prev) { $prevForeign = Get-VxProp $prev 'foreignCount' $null }
+
+    $perf = [ordered]@{
+        mode = $mode; workers = 0; cache = 'off'; totalMs = 0; firstResultMs = $null
+        stagesMs = [ordered]@{}; probes = (New-Object System.Collections.ArrayList); timeouts = 0; note = ''
     }
-    Set-VxProgress 0.35 'Prüfe, welche Tweaks schon aktiv sind ...'
-    Update-VxStatuses -ProgressFrom 0.35 -ProgressTo 0.97
-    $ctx.State.lastScan = Get-VxNowIso
-    Save-VxState
+    $scan = @{ sw = $sw; perf = $perf; seq = 0; cached = $false; fresh = @{}; profile = $null; total = 0 }
+    $ex = $null
+    try {
+        # ---- plan: what is cached, what has to be read
+        $fp = $null
+        $cache = $null
+        if ($mode -eq 'parallel' -and -not $fresh) {
+            $fp = Get-VxHwFingerprint
+            if ($fp) { $cache = Read-VxScanCache $fp }
+        } elseif ($mode -eq 'parallel') { $fp = Get-VxHwFingerprint }
+        if ($mode -ne 'parallel') { $perf.cache = 'off' } elseif (-not $fp) { $perf.cache = 'off' } elseif ($null -ne $cache) { $perf.cache = 'hit' } else { $perf.cache = 'miss' }
+        $scan.cached = ($null -ne $cache)
+        $info = Get-VxScanInfo
+        $needs = $info.needs
+        $tweaks = @($info.tweaks)
+        $scan.total = $tweaks.Count
+
+        $ex = New-VxExecutor $mode $workers
+        $perf.workers = [int]$ex.size
+        if ($ex.mode -ne $mode) { $perf.mode = $ex.mode; $perf.note = [string]$ex.note }
+        $ctx.Prefetch = $null
+        if ($ex.mode -eq 'parallel') { $ctx.Prefetch = [hashtable]::Synchronized(@{}) }
+
+        $hwIds = @('cpu', 'gpu', 'ram', 'board', 'disks', 'chassis', 'firmware')
+        $hardware = @('os', 'cpu', 'gpu', 'ram', 'board', 'disks', 'chassis')
+        $details = @('firmware', 'deviceguard', 'defender', 'network', 'display', 'temp')
+        $cachedIds = @{}
+        if ($null -ne $cache) { foreach ($id in $hwIds) { if ($cache.ContainsKey($id) -and $null -ne $cache[$id]) { $cachedIds[$id] = $true } } }
+
+        # ---- submit, most urgent first (a worker takes them in this order)
+        foreach ($id in $hardware) { if (-not $cachedIds.ContainsKey($id)) { Submit-VxItem $ex @{ id = ('probe:' + $id); kind = 'probe'; arg = $id } } }
+        foreach ($k in @('appx', 'bcd', 'power')) {
+            if ($k -ne 'power' -and -not $needs[$k]) { continue }
+            if ($null -ne $ctx.Prefetch) { $ctx.Prefetch[$k] = [hashtable]::Synchronized(@{ done = $false }) }
+            Submit-VxItem $ex @{ id = ('prefetch:' + $k); kind = 'prefetch'; arg = $k }
+        }
+        foreach ($id in $details) { if (-not $cachedIds.ContainsKey($id)) { Submit-VxItem $ex @{ id = ('probe:' + $id); kind = 'probe'; arg = $id } } }
+
+        # ---- 1) hardware: what the "when" of the tweaks needs, and the first thing the UI can show
+        $p = New-VxProfileBase
+        $scan.profile = $p
+        Set-VxProgress 0.06 'Lese Hardware ...'
+        $fragments = @{}
+        foreach ($id in $hardware) {
+            Test-VxCancel
+            if ($cachedIds.ContainsKey($id)) { $d = $cache[$id]; Add-VxScanProbePerf $scan $id $null $true }
+            else {
+                $res = Get-VxItemResult $ex ('probe:' + $id) 60
+                Add-VxScanProbePerf $scan $id $res $false
+                $d = $res.data
+                if (-not $res.ok) { Write-VxLog 'warn' ("Lesen von '{0}' fehlgeschlagen: {1}" -f $id, $res.error) }
+            }
+            $fragments[$id] = $d
+            Merge-VxProbeFragment $p $id $d
+            if ($id -eq 'os') {
+                $p['systemDriveFreeGB'] = $null
+                if ($ctx.Windows) { try { $drive = New-Object IO.DriveInfo(([string]$env:SystemDrive) + '\'); $p['systemDriveFreeGB'] = [math]::Round($drive.AvailableFreeSpace / 1GB, 1) } catch { $null = $_ } }
+                else { $p['systemDriveFreeGB'] = (Get-VxSimProfile $ctx.SimProfile).systemDriveFreeGB }
+            }
+            Publish-VxScanPartial $scan 'hardware'
+        }
+        if ($null -ne $p.os -and $p.os.build) {
+            $ctx.Build = [int]$p.os.build
+            $ctx.IsWin11 = ($ctx.Build -ge 22000)
+        }
+        $perf.stagesMs.hardware = [int]$sw.ElapsedMilliseconds
+        # what is cheap and local, while the workers go on
+        if ($ctx.Windows) { $p['gaming'] = Get-VxGamingFlags }
+        else {
+            $g = Get-VxGamingFlags
+            $base = Copy-VxDeep (Get-VxSimProfile $ctx.SimProfile).gaming
+            foreach ($k in @('gameMode', 'gameDvr')) { if ($null -ne $g[$k]) { $base[$k] = $g[$k] } }
+            $h = Get-VxRegValue 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' 'HwSchMode'
+            if ($h.exists) { $base['hags'] = ([long]$h.value -eq 2) }
+            $p['gaming'] = $base
+        }
+        try { $p['startupCount'] = @(Get-VxStartupItems | Where-Object { $_.enabled }).Count } catch { $null = $_ }
+        $p['foreignCount'] = $prevForeign
+        Publish-VxScanPartial $scan 'hardware'
+        Set-VxProgress 0.2 'Prüfe, welche Tweaks schon aktiv sind ...'
+
+        # ---- 2) the detect scripts start now that the profile is known (their "when" needs it)
+        $psChunks = @()
+        if ($needs.ps) {
+            $psChunks = @(Split-VxPsDetectChunks (Get-VxPsDetectItems $p))
+            $i = 0
+            foreach ($c in $psChunks) { $i++; Submit-VxItem $ex @{ id = ('detect:' + $i); kind = 'detect'; arg = $c.items } }
+        }
+
+        # ---- 3) tweaks that need nothing slow
+        $withPs = $info.withPs; $withAppx = $info.withAppx
+        $tierA = @($tweaks | Where-Object { -not $withPs.ContainsKey([string]$_.id) -and -not $withAppx.ContainsKey([string]$_.id) })
+        $tierB = @($tweaks | Where-Object { -not $withPs.ContainsKey([string]$_.id) -and $withAppx.ContainsKey([string]$_.id) })
+        $tierC = @($tweaks | Where-Object { $withPs.ContainsKey([string]$_.id) })
+        Invoke-VxScanTier $scan $tierA $p $null 0.2 0.55
+        Publish-VxScanPartial $scan 'statuses'
+        $perf.stagesMs.statusesFast = [int]$sw.ElapsedMilliseconds
+
+        # ---- 4) the rest of the profile (display, security, network ... and the power plan)
+        Set-VxProgress 0.56 'Lese Bildschirm, Sicherheit und Netzwerk ...'
+        foreach ($id in $details) {
+            Test-VxCancel
+            if ($cachedIds.ContainsKey($id)) { $d = $cache[$id]; Add-VxScanProbePerf $scan $id $null $true }
+            else {
+                $res = Get-VxItemResult $ex ('probe:' + $id) 60
+                Add-VxScanProbePerf $scan $id $res $false
+                $d = $res.data
+                if (-not $res.ok) { Write-VxLog 'warn' ("Lesen von '{0}' fehlgeschlagen: {1}" -f $id, $res.error) }
+            }
+            $fragments[$id] = $d
+            Merge-VxProbeFragment $p $id $d
+        }
+        $rp = Get-VxItemResult $ex 'prefetch:power' 60
+        Add-VxScanProbePerf $scan 'power' $rp $false
+        try { Merge-VxProbeFragment $p 'power' (Get-VxProbeData 'power') } catch { $null = $_ }
+        Publish-VxScanPartial $scan 'details'
+        $perf.stagesMs.details = [int]$sw.ElapsedMilliseconds
+
+        # ---- 5) tweaks that need the app list, then the ones that need a detect script
+        foreach ($k in @('appx', 'bcd')) {
+            if ($needs[$k]) { $r = Get-VxItemResult $ex ('prefetch:' + $k) 90; Add-VxScanProbePerf $scan ('prefetch.' + $k) $r $false }
+        }
+        Set-VxProgress 0.65 'Prüfe Apps ...'
+        Invoke-VxScanTier $scan $tierB $p $null 0.65 0.72
+        $psStates = @{}
+        $i = 0
+        foreach ($c in $psChunks) {
+            $i++
+            Test-VxCancel
+            $r = Get-VxItemResult $ex ('detect:' + $i) 120
+            Add-VxScanProbePerf $scan ('detect.' + $c.group + '.' + $i) $r $false
+            if ($r.ok -and $r.data -is [hashtable]) { foreach ($k in @($r.data.Keys)) { $psStates[$k] = $r.data[$k] } }
+            Set-VxProgress (0.72 + 0.25 * $i / [math]::Max(1, $psChunks.Count))
+        }
+        Invoke-VxScanTier $scan $tierC $p $psStates 0.97 0.97
+        # statuses of tweaks that no longer exist
+        foreach ($k in @($ctx.State.statuses.Keys)) { if (-not $ctx.Catalog.byId.ContainsKey($k)) { $ctx.State.statuses.Remove($k) } }
+        $perf.stagesMs.statusesSlow = [int]$sw.ElapsedMilliseconds
+        $perf.timeouts = [int](Get-VxProp $ex 'timeouts' 0)
+        $ctx.State.profile = $p
+        Publish-VxScanPartial $scan 'done'
+
+        # ---- 6) done: remember the slow-changing facts for the next scan
+        if ($mode -eq 'parallel' -and $fp -and $null -eq $cache) {
+            $store = @{}
+            $complete = $true
+            foreach ($id in $hwIds) { if ($null -ne $fragments[$id]) { $store[$id] = $fragments[$id] } else { $complete = $false } }
+            if ($complete) { Write-VxScanCache $fp $store }
+        }
+        $ctx.State.profile = $p
+        $ctx.State.lastScan = Get-VxNowIso
+        Save-VxState
+    } finally {
+        $ctx.Prefetch = $null
+        Stop-VxExecutor $ex
+    }
     $counts = @{}
     foreach ($v in @($ctx.State.statuses.Values)) { $counts[$v] = 1 + [int](Get-VxProp $counts $v 0) }
     Write-VxLog 'ok' ("Analyse fertig: {0} Tweaks aktiv, {1} auf Standard, {2} von anderen Tools geändert." -f [int](Get-VxProp $counts 'applied' 0), [int](Get-VxProp $counts 'default' 0), [int](Get-VxProp $counts 'custom' 0))
     Set-VxProgress 1 'Fertig'
+    $perf.totalMs = [int]$sw.ElapsedMilliseconds
+    $perf.probes = $perf.probes.ToArray()
     $st = Get-VxStateDto
-    return [ordered]@{ profile = $prof; statuses = $st.statuses }
+    return [ordered]@{ profile = $ctx.State.profile; statuses = $st.statuses; perf = $perf }
 }
 
 # ------------------------------------------------------------------ startup info (mode object)

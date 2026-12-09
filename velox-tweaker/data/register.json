@@ -89,7 +89,7 @@
 
   "capabilities": [
     { "id": "system.scan", "name": "PC erkennen (Hardware und Status jedes Tweaks)",
-      "modules": ["Scan"], "page": "overview", "jobs": ["scan"], "routes": [],
+      "modules": ["Scan", "Probes"], "page": "overview", "jobs": ["scan"], "routes": [],
       "launchers": ["shell", "optimize.js", "setup"],
       "note": "Start zeigt das System; der Scan läuft beim Start, über die Palette und vor einem Plan, wenn er älter als 30 Minuten ist." },
 
@@ -220,6 +220,11 @@
       "modules": ["Claude"], "page": "settings", "jobs": ["ai-status", "cc-install", "cc-login"], "routes": ["/api/ai/key", "/api/claude/key"],
       "launchers": ["service:ui/js/ai.js"],
       "note": "Die Seiten mit KI zeigen den Stand der Anbieter über ai.js und verlinken zum Einrichten in die Einstellungen." },
+
+    { "id": "app.hints", "name": "Hinweispunkte und Einweisung: „Hier zuerst“, Punkte am Menü, kurze Tour beim ersten Start",
+      "modules": ["Hints"], "page": "shell", "jobs": [], "routes": ["/api/hints", "/api/tour"],
+      "launchers": [],
+      "note": "Ein Hinweis entsteht nur aus einem echten Befund (Doktor, BIOS-Check, Update, Neustart, neues Spiel, Netzwerk-Test, Paket). Besitzer ist die Kopfzeile/Seitenleiste; die Seiten verlinken nur." },
 
     { "id": "app.settings", "name": "Einstellungen: Bedienung, Aussehen, Start, Sicherheit",
       "modules": ["Common"], "page": "settings", "jobs": [], "routes": ["/api/settings"],

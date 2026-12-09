@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "about": "Texte und Gewichte der Hinweispunkte (core/Hints.ps1). Ein Hinweis entsteht NUR aus einem echten Befund (Doktor-Bericht, BIOS-Check, Update-Prüfung, Neustart-Merker, Spiele-Erkennung, Netzwerk-Test, Statusliste) - nie aus Zufall oder Werbung. {n}, {names}, {latest}, {local}, {what}, {days}, {preset}, {area} werden mit echten Werten gefüllt. 'area' ist der abstrakte Bereich (start, optimize, games, network, health, ki, undo, settings), 'page' die Seiten-ID aus data/register.json.",
+  "settings": { "maxDoctor": 3, "netOldDays": 30, "recommendedMin": 3, "doctorMaxAgeDays": 90 },
+  "kinds": {
+    "restart": { "severity": "important", "priority": 80, "area": "start", "page": "overview",
+      "title": "Neustart nötig", "text": "{what} – damit alles wirkt.", "cta": "Zum Neustart" },
+    "doctor.bad": { "severity": "critical", "priority": 90, "area": "health", "page": "doctor",
+      "title": "Der PC-Doktor hat etwas Wichtiges gefunden", "text": "{area}: {summary}", "cta": "Ansehen" },
+    "doctor.warn": { "severity": "important", "priority": 60, "area": "health", "page": "doctor",
+      "title": "Der PC-Doktor empfiehlt einen Blick", "text": "{area}: {summary}", "cta": "Ansehen" },
+    "update": { "severity": "important", "priority": 70, "area": "health", "page": "doctor",
+      "title": "Neue VELOX-Version {latest}", "text": "Du hast {local}. Das Update steht beim PC-Doktor bereit.", "cta": "Zum Update" },
+    "bios.open": { "severity": "important", "priority": 55, "area": "health", "page": "bios",
+      "title": "BIOS-Check: {n} Punkte offen", "text": "In deinem BIOS lässt sich noch etwas für den PC einstellen. VELOX erklärt jeden Schritt.", "cta": "BIOS-Check öffnen" },
+    "bios.high": { "severity": "important", "priority": 65, "area": "health", "page": "bios",
+      "title": "BIOS: {n} Punkte, die deine Spiele brauchen", "text": "Für Spiele auf diesem PC fehlt im BIOS noch etwas Wichtiges.", "cta": "BIOS-Check öffnen" },
+    "games.new": { "severity": "info", "priority": 40, "area": "games", "page": "games",
+      "title": "Neues Spiel gefunden", "text": "VELOX hat {names} entdeckt. Dafür kann ein Boost eingerichtet werden.", "cta": "Zu den Spielen" },
+    "net.bad": { "severity": "important", "priority": 58, "area": "network", "page": "network",
+      "title": "Dein letzter Netzwerk-Test war schlecht", "text": "{title}. VELOX kann zeigen, woran es liegt.", "cta": "Netzwerk öffnen" },
+    "net.old": { "severity": "info", "priority": 30, "area": "network", "page": "network",
+      "title": "Der Netzwerk-Test ist {days} Tage alt", "text": "Ein neuer Test zeigt, ob Ping und Verbindung noch gut sind.", "cta": "Neu testen" },
+    "recommend": { "severity": "info", "priority": 45, "area": "optimize", "page": "tweaks",
+      "title": "{n} empfohlene Anpassungen sind noch aus", "text": "Aus dem Paket „{preset}“: kleine, sichere Änderungen, die bei dir noch nicht aktiv sind.", "cta": "Anpassungen ansehen" }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "about": "Stand VOR dem Umbau (Commit 37b8936). Gemessen mit tests/perf/Measure-Scan.ps1 und tests/perf/measure-startup.mjs im Testmodus auf Linux (nur CPU-Arbeit des Codes, keine Windows-Zugriffe). Median aus 3 Läufen. Die Zeit eines echten Windows-PCs steht im Latenzmodell (nicht gemessen).",
+  "host": {
+    "cores": 4,
+    "note": "Linux sandbox, pwsh 7.4, other agents ran tests at the same time (load average 4-10 on 4 cores): absolute numbers are noisy, compare only numbers of the same block"
+  },
+  "measured": {
+    "inProcess": {
+      "coreLoadMs": 490,
+      "contextAndCatalogMs": 2125,
+      "scanColdMsMedian": 3247,
+      "scanRepeatMsMedian": 1308,
+      "scanRepeatMsMin": 747
+    },
+    "server": {
+      "velox_ready_ms": 2661,
+      "bootstrapMs": 527,
+      "bootstrapBytes": 437498,
+      "scanColdDoneMs": 3436,
+      "scanRepeatDoneMs": 1742
+    }
+  },
+  "model": {
+    "about": "Latenzmodell tests/fixtures/perf/latency-windows-typical.json, Faktor 1.0, dieselben Lesevorgänge nacheinander (so lief der alte Scan). MODELL, keine Messung.",
+    "sequential": {
+      "cold": {
+        "totalMs": 25119,
+        "firstResultMs": 571,
+        "stagesMs": {
+          "hardware": 2707,
+          "statusesFast": 4656,
+          "details": 9343,
+          "statusesSlow": 24869
+        }
+      },
+      "repeat": {
+        "totalMs": 23221,
+        "firstResultMs": 328,
+        "cache": "off",
+        "stagesMs": {
+          "hardware": 2186,
+          "statusesFast": 2924,
+          "details": 7586,
+          "statusesSlow": 23160
+        }
+      }
+    }
+  }
+}

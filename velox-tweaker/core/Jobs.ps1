@@ -34,7 +34,7 @@ function Get-VxMutatingJobTypes {
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -405,6 +405,8 @@ function Invoke-VxJobBody {
         # ---- PC-Score 2.0: a job that changes the picture leaves a point in the score history (never fails the job)
         if ((Get-VxScoreAutoJobTypes) -contains [string]$job.type) { Add-VxScoreAuto ([string]$job.type) }
         $job.result = $r
+        # ---- Hinweise (VELOX 4, core/Hints.ps1): facts only a job result carries (BIOS-Check, Spiele-Erkennung); never fails the job
+        try { Update-VxHintsFromJob ([string]$job.type) $r } catch { $null = $_ }
         $job.progress = 1.0
         if (-not $job.step -or $job.step -eq 'Starte ...') { $job.step = 'Fertig' }
         $job.status = 'done'
@@ -557,5 +559,7 @@ function Get-VxJobDto($Job, [int]$Since = 0) {
         log = $entries; result = $Job.result; error = $Job.error
         skippable = [bool]$Job.skippable; durationMs = $dur
         live = (ConvertTo-VxLiveDto $Job.live)
+        # ---- Tempo (VELOX 4): what a running job already knows (the scan: hardware, fresh statuses), see docs/V4-SPEED-HINTS.md
+        partial = $(if ($Job.ContainsKey('partial')) { $Job['partial'] } else { $null })
     }
 }

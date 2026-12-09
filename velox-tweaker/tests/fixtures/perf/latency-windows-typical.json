@@ -1,0 +1,16 @@
+{
+  "about": "Latency MODEL of a typical Windows 10/11 gaming PC for the Testmodus on Linux - NOT a measurement. The numbers are estimates from reading the code (what each probe really calls on Windows PowerShell 5.1: CIM queries, a csc.exe compile for Add-Type, powercfg/bcdedit process starts, Get-AppxPackage, module-based cmdlets). They exist so the scan's scheduling (parallel workers, prefetch, memoised detect scripts) can be tested and timed without a Windows PC. Replace them with real numbers: run a scan on a Windows PC and copy result.perf.probes[].ms (the scan job result, GET /api/jobs/<id>) here.",
+  "version": 1,
+  "unit": "ms",
+  "costsMs": {
+    "probe.os": 220, "probe.cpu": 120, "probe.gpu": 350, "probe.ram": 150, "probe.board": 380, "probe.disks": 600,
+    "probe.chassis": 220, "probe.firmware": 900, "probe.deviceguard": 250, "probe.display": 1100, "probe.defender": 450,
+    "probe.network": 300, "probe.temp": 1200,
+    "prefetch.appx": 3800, "prefetch.bcd": 220, "prefetch.power": 450,
+    "ps.Get-NetAdapter": 420, "ps.Get-NetAdapterAdvancedProperty": 260, "ps.Get-NetAdapterBinding": 240,
+    "ps.Get-ScheduledTask": 380, "ps.Get-DnsClientServerAddress": 200, "ps.Get-MMAgent": 130,
+    "ps.Get-NetOffloadGlobalSetting": 140, "ps.Get-NetTCPSetting": 140, "ps.Get-NetTeredoConfiguration": 120,
+    "ps.Get-ProcessMitigation": 900, "ps.Get-WindowsReservedStorageState": 150, "ps.Get-ItemProperty": 15,
+    "ps.Get-ChildItem": 40, "ps.Test-Path": 5, "ps.other": 25
+  }
+}

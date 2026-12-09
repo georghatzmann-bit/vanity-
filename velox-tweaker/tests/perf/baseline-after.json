@@ -1,0 +1,50 @@
+{
+  "about": "Stand nach Schritt E Phase 1. Testmodus auf Linux liest ohne Latenzmodell nacheinander (nichts zu verstecken); das Latenzmodell läuft parallel. Gleiche Methode wie baseline-before.json.",
+  "host": {
+    "cores": 4,
+    "note": "Linux sandbox, pwsh 7.4, other agents ran tests at the same time (load average 4-10 on 4 cores): absolute numbers are noisy, compare only numbers of the same block"
+  },
+  "measured": {
+    "inProcess": {
+      "coreLoadMs": 706,
+      "contextAndCatalogMs": 1901,
+      "scanColdMsMedian": 4415,
+      "scanRepeatMsMedian": 2053,
+      "scanRepeatMsMin": 1309
+    },
+    "server": {
+      "velox_ready_ms": 3208,
+      "bootstrapMs": 706,
+      "bootstrapBytes": 437498,
+      "scanColdDoneMs": 6232,
+      "scanRepeatDoneMs": 2816,
+      "firstPartialMs": 798
+    }
+  },
+  "model": {
+    "about": "Latenzmodell Faktor 1.0, parallel mit Arbeitern, Vorab-Lesern und gemerkten Lese-Cmdlets. MODELL, keine Messung.",
+    "parallel": {
+      "cold": {
+        "totalMs": 6807,
+        "firstResultMs": 960,
+        "stagesMs": {
+          "hardware": 1600,
+          "statusesFast": 4028,
+          "details": 4050,
+          "statusesSlow": 6434
+        }
+      },
+      "repeat": {
+        "totalMs": 5034,
+        "firstResultMs": 510,
+        "cache": "hit",
+        "stagesMs": {
+          "hardware": 601,
+          "statusesFast": 2190,
+          "details": 2481,
+          "statusesSlow": 4964
+        }
+      }
+    }
+  }
+}

@@ -656,6 +656,23 @@ function Import-VxRegTree($Tree, $J = $null, [string]$TweakId = $null) {
     foreach ($k in @(Get-VxProp $Tree 'keys' @())) { Import-VxRegTree $k $J $TweakId }
 }
 
+# ================================================================== prefetch wait (VELOX 4, core/Probes.ps1)
+
+# Waits until a prefetch of $Key (started by the scan on a worker) has delivered into ctx.Cache. Returns at once when none
+# runs, inside a worker (it IS the prefetch) and after the timeout - the reader then simply reads it itself, like before.
+function Wait-VxPrefetch([string]$Key, [int]$TimeoutSec = 90) {
+    if ($global:VxProbeWorker) { return }
+    $pf = Get-VxProp $global:VxCtx 'Prefetch'
+    if ($null -eq $pf) { return }
+    $e = $pf[$Key]
+    if ($null -eq $e) { return }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $e.done -and $sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+        Start-Sleep -Milliseconds 5
+        Test-VxCancel
+    }
+}
+
 # ================================================================== services
 
 function Get-VxRealServiceStart([string]$Name) {
@@ -998,6 +1015,7 @@ function ConvertFrom-VxBcdOutput([string]$Text) {
 
 function Get-VxRealBcdValues {
     $c = $global:VxCtx.Cache
+    if (-not $c.ContainsKey('bcd')) { Wait-VxPrefetch 'bcd' }
     if ($c.ContainsKey('bcd')) { return $c.bcd }
     $r = Invoke-VxNative -FilePath (Get-VxSystemTool 'bcdedit.exe') -Arguments @('/enum', '{current}') -TimeoutSec 30
     if ($r.ExitCode -ne 0) { throw ('bcdedit konnte nicht gelesen werden (Adminrechte?): ' + ($r.Output + $r.Error).Trim()) }
@@ -1106,6 +1124,7 @@ function Get-VxPowercfg { return (Get-VxSystemTool 'powercfg.exe') }
 
 function Get-VxRealActivePlan {
     $c = $global:VxCtx.Cache
+    if (-not $c.ContainsKey('activePlan')) { Wait-VxPrefetch 'power' }
     if ($c.ContainsKey('activePlan')) { return $c.activePlan }
     $r = Invoke-VxNative -FilePath (Get-VxPowercfg) -Arguments @('/getactivescheme') -TimeoutSec 20
     $m = [regex]::Match($r.Output, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
@@ -1149,6 +1168,7 @@ function Get-VxPlanDisplayName([string]$Guid) {
 # GUID + name of every power scheme (real system, cached per scan/job).
 function Get-VxRealPlanTable {
     $c = $global:VxCtx.Cache
+    if (-not $c.ContainsKey('planTable')) { Wait-VxPrefetch 'power' }
     if ($c.ContainsKey('planTable')) { return $c.planTable }
     $list = @()
     try {
@@ -1279,6 +1299,7 @@ function Get-VxPowerDump([string]$Scheme) {
     $c = $global:VxCtx.Cache
     if (-not ($c.pwsDump -is [hashtable])) { $c.pwsDump = @{} }
     $key = $Scheme.ToLowerInvariant()
+    if (-not $c.pwsDump.ContainsKey($key)) { Wait-VxPrefetch 'power' }
     if ($c.pwsDump.ContainsKey($key)) { return $c.pwsDump[$key] }
     $t = @{}
     $r = Invoke-VxNative -FilePath (Get-VxPowercfg) -Arguments @('/qh', $Scheme) -TimeoutSec 30
@@ -1482,6 +1503,7 @@ function Set-VxFeatureState([string]$Name, [bool]$Enabled) {
 
 function Get-VxRealAppxTable {
     $c = $global:VxCtx.Cache
+    if (-not $c.ContainsKey('appx')) { Wait-VxPrefetch 'appx' }
     if ($c.ContainsKey('appx')) { return $c.appx }
     $h = @{}
     try {

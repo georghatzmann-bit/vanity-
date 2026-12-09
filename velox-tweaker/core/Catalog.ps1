@@ -39,10 +39,12 @@ function Import-VxCatalog {
                 $id = [string](Get-VxProp $t 'id')
                 if (-not $id) { $cat.errors.Add("$($f.Name): Tweak ohne id"); continue }
                 if ($cat.byId.ContainsKey($id)) { $cat.errors.Add("$($f.Name): doppelte id $id"); continue }
-                if (-not (Test-VxProp $t 'category')) { Add-Member -InputObject $t -NotePropertyName 'category' -NotePropertyValue $category }
-                if (-not (Test-VxProp $t 'kind')) { Add-Member -InputObject $t -NotePropertyName 'kind' -NotePropertyValue 'toggle' }
-                if (-not (Test-VxProp $t 'actions')) { Add-Member -InputObject $t -NotePropertyName 'actions' -NotePropertyValue @() }
-                if (-not (Test-VxProp $t 'tags')) { Add-Member -InputObject $t -NotePropertyName 'tags' -NotePropertyValue @() }
+                # speed (VELOX 4): PSNoteProperty directly - Add-Member costs ~0.4 ms per call, this runs for every tweak
+                $props = $t.PSObject.Properties
+                if ($null -eq $props['category']) { $props.Add((New-Object System.Management.Automation.PSNoteProperty('category', $category))) }
+                if ($null -eq $props['kind']) { $props.Add((New-Object System.Management.Automation.PSNoteProperty('kind', 'toggle'))) }
+                if ($null -eq $props['actions']) { $props.Add((New-Object System.Management.Automation.PSNoteProperty('actions', @()))) }
+                if ($null -eq $props['tags']) { $props.Add((New-Object System.Management.Automation.PSNoteProperty('tags', @()))) }
                 [void]$cat.tweaks.Add($t)
                 $cat.byId[$id] = $t
             }
@@ -59,7 +61,9 @@ function Import-VxCatalog {
     }
     $ctx.Catalog = $cat
     foreach ($e in $cat.errors) { Write-VxLog 'warn' ('Katalog: ' + $e) }
-    Initialize-VxSeedIndex
+    # speed (VELOX 4): the seed index is the simulated PC's default registry (non-Windows only). On Windows
+    # (real mode and Testmodus) every read goes to the real registry, so building it only costs start-up time.
+    if (-not $ctx.Windows) { Initialize-VxSeedIndex }
     return $cat
 }
 
@@ -250,7 +254,9 @@ function Merge-VxStates([string[]]$States) {
 }
 
 # Returns @{ status; naReason } for one tweak. Kind "action" -> $null (no status).
-function Get-VxTweakStatus($Tweak, $VxProfile = $null) {
+# -PsStates: results of the detect scripts the scan already ran in parallel (key "<tweak id>#<action index>" ->
+# state string or @{ error }), so the scan does not run them a second time (core/Scan.ps1).
+function Get-VxTweakStatus($Tweak, $VxProfile = $null, $PsStates = $null) {
     $kind = Get-VxTweakKind $Tweak
     if ($kind -eq 'action') { return $null }
     if ($null -eq $VxProfile) { $VxProfile = $global:VxCtx.State.profile }
@@ -262,7 +268,14 @@ function Get-VxTweakStatus($Tweak, $VxProfile = $null) {
         $ai = $idx
         $idx++
         try {
-            foreach ($s in @(Get-VxActionState $a $Tweak $ai)) { $states.Add([string]$s) }
+            $pk = $null
+            if ($null -ne $PsStates -and [string](Get-VxProp $a 'type') -eq 'ps') { $pk = Get-VxPsKey $Tweak $ai }
+            if ($null -ne $pk -and $PsStates.ContainsKey($pk)) {
+                $e = $PsStates[$pk]
+                if ($e -is [string]) { $states.Add($e) } else { throw [string](Get-VxProp $e 'error') }
+            } else {
+                foreach ($s in @(Get-VxActionState $a $Tweak $ai)) { $states.Add([string]$s) }
+            }
         } catch {
             Write-VxLog 'warn' ("Status von '{0}' nicht lesbar: {1}" -f $Tweak.id, $_.Exception.Message)
             $states.Add('unknown')
