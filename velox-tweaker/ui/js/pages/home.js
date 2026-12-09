@@ -1,0 +1,177 @@
+// Start (VELOX 3): what the owner sees in the first five seconds. One state line, one big action ("PC optimieren",
+// ui/js/optimize.js), the Spiele-Boost (detected games as tiles with their real art: tap, "Boosten", done - reversible),
+// and the last change with "Rückgängig". Einfach shows exactly this; Profi shows the same and adds its extra tiles
+// (overview.js). Backend: nothing new - games-detect, game-boost, GET /api/timeline, GET /api/score, the tuner state.
+import { icon } from '../icons.js';
+import { h, clear, button, emptyState, plural, toast, fmtRelative, fmtDate, spinner } from '../ui.js';
+import { request } from '../api.js';
+import { mountOptimizeCard } from '../optimize.js';
+import {
+  loadGames, loadTuned, gameState, STATE_LABEL, sortGames, boostGame, boostDid, BOOST_NOTE, UNBOOST_NOTE, isBoosted,
+  banner, coverUrlOf, iconUrlOf, sourceInfo, tuneGame
+} from '../gamekit.js';
+
+const pad = (n) => String(n).padStart(2, '0');
+/** "heute, 14:02" / "gestern, 09:15" / "03.12.2026, 18:40" */
+export function whenWords(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1);
+  const same = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (same(d, t)) return 'heute, ' + hm;
+  if (same(d, y)) return 'gestern, ' + hm;
+  return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + hm;
+}
+
+/** "Preset: PC optimieren" -> "PC optimieren" (the prefix is for the Verlauf of Profi). */
+const plainTitle = (t) => String(t || 'Änderung').replace(/^(Preset|Einrichtung|Profil|KI|Smart)[^:]{0,12}:\s*/, '');
+
+/** One game tile: art, name, launcher, state, the one button and "Anpassen". */
+export function gameTile(ctx, g, { onChange } = {}) {
+  const info = sourceInfo(g.source);
+  const art = h('div', { class: 'gt-art' }, banner(g, coverUrlOf(g), iconUrlOf(g)));
+  const chip = h('span', { class: 'gt-chip', 'data-testid': 'game-state' });
+  const did = h('p', { class: 'gt-did' });
+  const btn = button({ label: 'Boosten', icon: 'bolt', variant: 'primary', size: 'sm', cls: 'gt-boost', attrs: { 'data-testid': 'game-boost-btn' } });
+  const adjust = button({ label: 'Anpassen', icon: 'sliders', variant: 'ghost', size: 'sm', cls: 'gt-adjust', attrs: { 'data-testid': 'game-adjust', title: ctx.isEinfach() ? 'Mehr Kontrolle: der KI-Spiel-Tuner für ' + g.name + ' (wechselt auf Profi)' : 'Der KI-Spiel-Tuner stellt ' + g.name + ' im Detail ein' }, onClick: () => tuneGame(ctx, g) });
+  const card = h('article', { class: 'gt', 'data-game': g.id || g.exe || g.path, 'data-source': info.label, 'aria-label': g.name },
+    art,
+    h('div', { class: 'gt-body' },
+      h('div', { class: 'gt-top' }, h('h3', { class: 'gt-name', text: g.name, title: g.name }), chip),
+      h('div', { class: 'gt-store' }, h('span', { class: 'gc-dot', style: { '--dot': info.dot } }), h('span', { text: info.label }), g.running ? h('span', { class: 'gc-live', text: 'läuft' }) : null),
+      did,
+      h('div', { class: 'gt-actions' }, btn, adjust)));
+
+  function paint() {
+    const st = gameState(ctx, g);
+    card.dataset.state = st;
+    chip.textContent = STATE_LABEL[st];
+    chip.dataset.state = st;
+    const boosted = isBoosted(g);
+    did.textContent = st === 'tuned' ? 'Vom KI-Spiel-Tuner eingestellt' + (boosted ? ' · ' + boostDid(g) : '') : boosted ? boostDid(g) : 'Ein Klick stellt Priorität, Grafikkarte und Vollbild passend ein.';
+    clear(btn).append(icon(boosted ? 'undo' : 'bolt', 15), h('span', { class: 'btn-label', text: boosted ? 'Rückgängig' : 'Boosten' }));
+    btn.classList.toggle('btn-primary', !boosted); btn.classList.toggle('btn-brand', !boosted); btn.classList.toggle('btn-secondary', boosted);
+    btn.setAttribute('aria-label', (boosted ? 'Boost zurücknehmen: ' : 'Boosten: ') + g.name);
+    btn.setAttribute('aria-pressed', String(boosted));
+    btn.dataset.boosted = String(boosted);
+  }
+  async function toggle() {
+    if (btn.disabled) return;
+    const on = !isBoosted(g);
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    let ok = false;
+    try { ok = await boostGame(ctx, g, on); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    if (!ok) return;
+    paint();
+    ctx.emit('games', g);
+    toast({
+      type: 'ok', title: on ? g.name + ' ist geboostet' : g.name + ' ist wieder normal',
+      text: on ? boostDid(g) + '. ' + BOOST_NOTE : UNBOOST_NOTE,
+      action: on ? { label: 'Rückgängig', onClick: () => { if (isBoosted(g)) toggle(); } } : null
+    });
+    onChange && onChange(g, on);
+  }
+  btn.addEventListener('click', toggle);
+  paint();
+  card.repaint = paint;
+  return card;
+}
+
+/** The Spiele-Boost card: the detected games as tiles. */
+export function mountGameBoost(ctx, { limit = 6 } = {}) {
+  const grid = h('div', { class: 'gt-grid', 'data-testid': 'home-games' });
+  const all = h('button', { class: 'more-link', type: 'button', 'data-testid': 'home-all-games', hidden: true, onClick: () => ctx.navigate('games') }, h('span', { text: 'Alle Spiele' }), h('span', { class: 'more-arrow', 'aria-hidden': 'true', text: '→' }));
+  const el = h('section', { class: 'card gb-card', 'data-testid': 'home-gameboost', 'aria-label': 'Spiele-Boost' },
+    h('div', { class: 'gb-head' },
+      h('div', {}, h('h2', { class: 'section-title', text: 'Spiele-Boost' }), h('p', { class: 'section-desc', text: 'Spiel wählen, boosten, fertig. Jederzeit mit einem Klick zurück.' })),
+      all),
+    grid);
+  let alive = true;
+
+  function skeleton() {
+    clear(grid);
+    for (let i = 0; i < 3; i++) grid.appendChild(h('div', { class: 'gt is-loading', 'aria-hidden': 'true' }, h('div', { class: 'gt-art skel' }), h('div', { class: 'gt-body' }, h('div', { class: 'skel', style: { width: '60%', height: '16px' } }), h('div', { class: 'skel', style: { width: '40%', height: '12px' } }))));
+  }
+  function render() {
+    if (!alive || !el.isConnected) return;
+    const games = ctx.cache.games;
+    clear(grid);
+    if (!games) { skeleton(); return; }
+    all.hidden = games.length <= limit;
+    all.querySelector('span').textContent = 'Alle ' + games.length + ' Spiele';
+    if (!games.length) {
+      grid.appendChild(h('div', { class: 'gt-empty' }, emptyState({
+        icon: 'gamepad', title: 'Noch keine Spiele gefunden',
+        text: 'VELOX sucht in Steam, Epic, Xbox, Rockstar, FiveM und weiteren Launchern. Du kannst auch eine .exe selbst hinzufügen.',
+        action: h('div', { class: 'gt-empty-actions' },
+          button({ label: 'Erneut suchen', icon: 'search', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'home-games-detect' }, onClick: async () => { ctx.cache.games = null; render(); await loadGames(ctx); render(); } }),
+          button({ label: 'Spiel hinzufügen', icon: 'plus', variant: 'primary', size: 'sm', onClick: () => ctx.navigate('games') }))
+      })));
+      return;
+    }
+    for (const g of sortGames(games).slice(0, limit)) grid.appendChild(gameTile(ctx, g));
+  }
+  render();
+  const offs = [ctx.on('games', () => { for (const t of grid.querySelectorAll('.gt[data-game]')) if (t.repaint) t.repaint(); })];
+  loadGames(ctx).then(() => { render(); return loadTuned(ctx); }).then(() => { for (const t of grid.querySelectorAll('.gt[data-game]')) if (t.repaint) t.repaint(); });
+  return { el, destroy() { alive = false; offs.forEach(o => o()); } };
+}
+
+/** State line + last change. */
+export function mountStatus(ctx) {
+  const dot = h('span', { class: 'hs-dot', 'aria-hidden': 'true' });
+  const main = h('p', { class: 'hs-main', 'data-testid': 'home-status' });
+  const scoreBtn = h('button', { class: 'hs-score', type: 'button', 'data-testid': 'home-score', hidden: true, title: 'PC-Score ansehen', onClick: () => ctx.navigate('doctor') });
+  const last = h('div', { class: 'hs-last', 'data-testid': 'home-last' });
+  const el = h('section', { class: 'home-status', 'aria-label': 'Zustand deines PCs' }, h('div', { class: 'hs-row' }, dot, main, scoreBtn), last);
+  const S = { events: null, score: null };
+  let alive = true;
+
+  function paint() {
+    if (!alive) return;
+    const need = ctx.state.needs || {};
+    const opt = S.events && S.events.find(e => e.type === 'preset' && /PC optimieren/.test(e.title || '') && e.restorable !== false);
+    const lastOpt = S.events ? (opt ? whenWords(opt.at) : 'nie') : '…';
+    const ready = !!ctx.state.profile;
+    dot.dataset.tone = need.reboot ? 'warn' : ready ? 'ok' : 'wait';
+    clear(main);
+    main.append(
+      h('strong', { text: ctx.scanning ? 'Dein PC wird gelesen …' : !ready ? 'Dein PC wird erkannt …' : need.reboot ? 'Neustart empfohlen.' : 'Dein PC ist bereit.' }),
+      h('span', { text: ' Letzte Optimierung: ' + lastOpt + '.' }));
+    if (S.score !== null && S.score !== undefined) {
+      scoreBtn.hidden = false;
+      clear(scoreBtn).append(h('strong', { class: 'mono', text: String(S.score) }), h('small', { text: '/100' }), h('span', { text: 'PC-Score' }));
+    } else scoreBtn.hidden = true;
+    clear(last);
+    const ch = S.events && S.events.find(e => e.restorable && e.backupId);
+    if (ch) {
+      const undo = button({ label: 'Rückgängig', icon: 'undo', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'home-undo', title: 'Nimmt „' + ch.title + '“ zurück' }, onClick: async () => {
+        undo.disabled = true;
+        await ctx.undoBackups([ch.backupId]);
+        load();
+      } });
+      last.append(h('span', { class: 'hs-last-t' }, h('span', { text: 'Letzte Änderung: ' }), h('strong', { text: plainTitle(ch.title) }), h('span', { class: 'muted', text: ' · ' + whenWords(ch.at) })), undo);
+    } else if (S.events) last.append(h('span', { class: 'hs-last-t muted', text: 'Noch nichts geändert. VELOX tut nichts, ohne dass du es startest.' }));
+  }
+  async function load() {
+    try { const r = await request('GET', '/api/timeline?limit=60', undefined, { quietNetwork: true, timeout: 6000 }); S.events = r.events || []; } catch { S.events = S.events || []; }
+    try { const r = await request('GET', '/api/score', undefined, { quietNetwork: true, timeout: 6000 }); S.score = r && r.last && r.last.score !== undefined ? r.last.score : null; } catch { S.score = null; }
+    paint();
+  }
+  paint();
+  load();
+  const offs = [ctx.on('state', paint), ctx.on('scanning', paint), ctx.on('backups', load)];
+  return { el, refresh: load, destroy() { alive = false; offs.forEach(o => o()); } };
+}
+
+/** The Start page body shared by Einfach and Profi. */
+export function mountHome(el, ctx, { profi } = {}) {
+  const status = mountStatus(ctx);
+  const opt = mountOptimizeCard(ctx, { profi, onChange: () => status.refresh() });
+  const games = mountGameBoost(ctx, { limit: 6 });
+  const parts = [status.el, opt.el, games.el];
+  for (const p of parts) el.appendChild(p);
+  const offs = [ctx.on('state', () => opt.refresh()), ctx.on('catalog', () => opt.refresh()), ctx.on('statuses', () => opt.refresh())];
+  return { opt, status, games, destroy() { offs.forEach(o => o()); status.destroy(); games.destroy(); } };
+}

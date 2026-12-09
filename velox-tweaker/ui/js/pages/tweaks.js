@@ -3,6 +3,8 @@ import { icon } from '../icons.js';
 import { h, clear, button, emptyState, toast, plural, fmtNumber, append, edgeFade } from '../ui.js';
 import { renderList } from '../tweakrow.js';
 import { tweakScore } from '../search.js';
+// ---- VELOX 3: the Einfach face of this page (recommended list as simple cards)
+import { mountTweaksEinfach } from './tweaks-einfach.js';
 
 export const OWN_PAGES = new Set(['cleanup', 'repair', 'apps']);
 
@@ -15,6 +17,7 @@ const FILTERS = [
 export default {
   id: 'tweaks', title: 'Tweaks', icon: 'sliders', desc: 'Jede Einstellung einzeln – vormerken, prüfen, anwenden', keywords: 'einstellungen optionen alle',
   mount(el, ctx, opts) {
+    if (ctx.isEinfach()) return mountTweaksEinfach(el, ctx);
     const cats = ctx.categories.filter(c => !OWN_PAGES.has(c.id) && ctx.tweaks.some(t => t.category === c.id));
     let cat = (opts && opts.category) || ctx.cache.tweaksCat || 'all';
     if (cat !== 'all' && !cats.some(c => c.id === cat)) cat = 'all';

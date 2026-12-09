@@ -1,4 +1,5 @@
-// Übersicht: score hero, system cards, stats, top findings, quick tiles.
+// Start: in Einfach the state line, "PC optimieren" and the Spiele-Boost (home.js); in Profi on top of that the PC-Score,
+// system cards, stats, top findings and the quick tiles into every Profi page.
 import { icon } from '../icons.js';
 import { h, clear, scoreRing, button, countUp, fmtRelative, fmtDate, fmtNumber, emptyState, stagger, badge, append, plural, reducedMotion } from '../ui.js';
 import { api, request } from '../api.js';
@@ -6,6 +7,8 @@ import { severityBadge, applyFix } from './advisor.js';
 import { engineShort } from '../ai.js';
 // ---- PC-Score 2.0: the honest score with history (core/Score.ps1)
 import { mountScoreCard } from './score.js';
+// ---- VELOX 3: the Start page (state line, PC optimieren, Spiele-Boost)
+import { mountHome } from './home.js';
 
 const pick = (...v) => v.find(x => x !== undefined && x !== null && x !== '');
 
@@ -60,74 +63,13 @@ export function describeProfile(p) {
 const SYS_SKELETON = [['cpu', 'Prozessor'], ['gpu', 'Grafikkarte'], ['ram', 'Arbeitsspeicher'], ['drive', 'Systemlaufwerk'], ['windows', 'Windows'], ['monitor', 'Bildschirm']];
 
 export default {
-  id: 'overview', title: 'Übersicht', icon: 'home', desc: 'Dein PC auf einen Blick', keywords: 'dashboard start home',
+  id: 'overview', title: 'Start', icon: 'home', desc: 'Dein PC auf einen Blick', keywords: 'dashboard start home übersicht optimieren',
   mount(el, ctx) {
-    const res = ctx.cache.advisor;
-    // ---------- hero
-    const ring = scoreRing({ size: 176, stroke: 13, value: null, label: res ? 'von 100' : 'Score' });
-    const eyebrow = h('div', { class: 'eyebrow' });
-    const headline = h('h2', { class: 'hero-title' });
-    const text = h('p', { class: 'hero-text' });
-    const metaLine = h('div', { class: 'hero-meta' });
-    const cta = button({ label: 'Jetzt analysieren', icon: 'sparkles', variant: 'primary', cls: 'btn-brand btn-lg', onClick: () => ctaRun && ctaRun(), attrs: { 'data-testid': 'cta-analyze' } });
-    const second = button({ label: 'Preset wählen', icon: 'stack', variant: 'secondary', cls: 'btn-lg', onClick: () => ctx.navigate('presets') });
-    const hero = h('section', { class: 'card hero spot' }, h('div', { class: 'hero-bg', 'aria-hidden': 'true' }),
-      h('div', { class: 'hero-ring' }, ring),
-      h('div', { class: 'hero-body' }, eyebrow, headline, text, h('div', { class: 'hero-actions' }, cta, second), metaLine));
-
-    /**
-     * The hero names the one next best step for this PC, in priority order: apply what is staged,
-     * analyse, review foreign tweaks, restart, otherwise pick a preset.
-     */
-    function nextStep() {
-      const r = ctx.cache.advisor;
-      const foreign = foreignCount();
-      const need = ctx.state.needs || {};
-      if (ctx.pending.size) return { label: plural(ctx.pending.size, 'Änderung', 'Änderungen') + ' anwenden', icon: 'bolt', run: () => ctx.applyPending() };
-      if (!r) return { label: 'Jetzt analysieren', icon: 'sparkles', run: () => ctx.navigate('advisor', { autostart: true }) };
-      if (!r.planApplied && (r.plan || []).length) return { label: 'Plan ansehen', icon: 'arrowRight', run: () => ctx.navigate('advisor') };
-      if (foreign) return { label: 'Fremd-Tweaks prüfen (' + foreign + ')', icon: 'undo', run: () => ctx.navigate('detweak') };
-      if (need.reboot) return { label: 'Neu starten …', icon: 'restart', run: () => document.querySelector('.chip-reboot') && document.querySelector('.chip-reboot').click() };
-      return { label: 'Neu analysieren', icon: 'sparkles', run: () => ctx.navigate('advisor', { autostart: true }) };
-    }
-    let ctaRun = null;
-    function fillCta() {
-      const st = nextStep();
-      ctaRun = st.run;
-      cta.querySelector('.btn-label').textContent = st.label;
-      const old = cta.querySelector('svg.icon');
-      if (old && old.dataset.icon !== st.icon) old.replaceWith(icon(st.icon, 17));
-    }
-    let lastRingKey = null;
-    function fillHero() {
-      const r = ctx.cache.advisor;
-      clear(metaLine);
-      fillCta();
-      if (!r) {
-        ring.set(null);
-        ring.setLabel('noch offen');
-        eyebrow.textContent = 'Noch nicht analysiert';
-        headline.textContent = 'Finde heraus, was in deinem PC steckt';
-        text.textContent = 'Die Smart-Analyse prüft Hardware, Energieplan, Hintergrunddienste und Fremd-Tweaks – offline und in wenigen Sekunden. Danach bekommst du einen Plan, den du mit einem Klick anwendest.';
-        append(metaLine, icon('shieldCheck', 14), h('span', { text: 'Vor jeder Änderung wird automatisch gesichert.' }));
-      } else {
-        const score = r.planApplied ? r.scoreAfter : r.score;
-        ring.setLabel('von 100');
-        // Handoff: right after the plan was applied the ring counts up from the old score to the new one.
-        const key = r.at + '|' + !!r.planApplied;
-        if (r.planApplied && !r.handedOff) {
-          r.handedOff = true;
-          ring.set(r.score);
-          setTimeout(() => { if (ring.isConnected) ring.set(r.scoreAfter); }, reducedMotion() ? 0 : 900);
-        } else if (key !== lastRingKey) ring.set(score, r.planApplied ? null : r.scoreAfter);
-        lastRingKey = key;
-        eyebrow.textContent = r.planApplied ? 'Leistungs-Score · Plan angewendet' : 'Leistungs-Score';
-        headline.textContent = score >= 80 ? 'Stark eingestellt' : score >= 60 ? 'Gut – aber da geht noch was' : 'Da steckt noch viel Leistung drin';
-        text.textContent = r.planApplied ? 'Dein Plan ist angewendet. Starte eine neue Analyse, um den genauen Stand zu sehen – oder schau dir die Presets an.' : (r.summary || '');
-        const engineName = engineShort(r);
-        append(metaLine, icon(r.planApplied ? 'checkCircle' : 'arrowRight', 14), h('span', { text: r.planApplied ? 'Vorher ' + r.score + ' Punkte · ' + engineName : 'Mit dem Plan: ' + r.scoreAfter + ' Punkte · ' + (r.plan || []).length + ' Vorschläge · ' + engineName }));
-      }
-    }
+    // VELOX 3: Start. Einfach = the state line, "PC optimieren" and the Spiele-Boost (pages/home.js, nothing else).
+    // Profi = the same on top, then the PC-Score, the system, the findings and the doors into every Profi page.
+    const profi = !ctx.isEinfach();
+    const home = mountHome(el, ctx, { profi });
+    if (!profi) return home;
     /** Foreign tweaks: last detweak scan in this session, else the count the backend remembered. */
     function foreignCount() {
       if (ctx.cache.detweak) return typeof ctx.cache.detweakCount === 'number' ? ctx.cache.detweakCount : ctx.cache.detweak.items.length;
@@ -288,12 +230,15 @@ export default {
       tile('broom', 'Reinigung', 'Temp-Dateien und Caches löschen', 'cleanup'),
       tile('gamepad', 'Spiele boosten', 'Priorität und Grafikkarte pro Spiel', 'games'),
       tunerTile(),
-      tile('board', 'BIOS-Check', 'Was du im BIOS für deine Spiele einstellen solltest', 'bios'));
+      tile('board', 'BIOS-Check', 'Was du im BIOS für deine Spiele einstellen solltest', 'bios'),
+      tile('gauge', 'Gaming Lab', 'FPS messen, Live-Monitor, Netzwerk, Spielmodus', 'lab'),
+      tile('hz', 'PC-Doktor', 'Prüft Laufwerke, Treiber und Sicherheit', 'doctor'),
+      tile('calendar', 'Wartung', 'Geplante Reinigung, Doktor und Score', 'maintenance'),
+      tile('timeline', 'Verlauf', 'Alles, was VELOX geändert hat – mit Rückgängig', 'timeline'));
 
     // ---- PC-Score 2.0 (score.js): right below the hero
     const scoreCard = mountScoreCard(ctx);
-    append(el, 
-      hero,
+    append(el,
       scoreCard.el,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Erkannt beim letzten Scan. VELOX wählt passende Tweaks automatisch danach aus.' })),
         scanBadge),
@@ -305,13 +250,13 @@ export default {
         h('section', { class: 'card pad-24' }, h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: 'Schnellzugriff' })), tiles)));
     stagger(el, ':scope > *');
 
-    fillHero(); fillSys(); fillBios(); fillStats(); fillFindings(); fillBackup();
+    fillSys(); fillBios(); fillStats(); fillFindings(); fillBackup();
     ctx.on('statuses', fillStats);
-    ctx.on('state', () => { fillSys(); fillBios(); fillStats(); fillScanBadge(); fillCta(); });
+    ctx.on('state', () => { fillSys(); fillBios(); fillStats(); fillScanBadge(); });
     ctx.on('scanning', () => { fillSys(); fillScanBadge(); });
-    ctx.on('advisor', () => { fillHero(); fillFindings(); });
-    ctx.on('pending', fillCta);
-    ctx.on('detweak', () => { fillStats(); fillCta(); });
+    ctx.on('advisor', () => { fillFindings(); });
+    ctx.on('detweak', () => { fillStats(); });
     ctx.on('backups', fillBackup);
+    return home;
   }
 };

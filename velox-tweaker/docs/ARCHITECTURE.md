@@ -888,6 +888,23 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
   Beenden. The menu talks to the running backend through `LocalApi` (header `X-Velox-Token`, the token never leaves the process). `MaintenanceRun.cs` shows the
   result of a scheduled run as a balloon (a short-lived NotifyIcon; Windows 10/11 show it as a notification) if `notify` is on.
 
+### 7f. Einfach | Profi, Start, Spiele-Boost (VELOX 3; ui/js/mode.js, optimize.js, gamekit.js, pages/home.js)
+
+- **Settings**: `uiMode` = `einfach` (default, also for installs of VELOX 2) | `profi`; `uiHintSeen` (bool) = the one-time hint
+  "Neu: Einfach und Profi" was shown or the wizard offered the choice. Invalid values are ignored (`Update-VxSettings`).
+- **Einfach** shows six sidebar items (Start, Spiele, Netzwerk, Aufräumen, Gesundheit, Verlauf), plain names, the header switch and a
+  gear for Einstellungen. Every other page is still reachable (palette, links): a page without an Einfach face shows a Profi note with
+  "Profi einschalten"; "Mehr Kontrolle" links switch to Profi and open the page. Profi = the grouped sidebar of 2.2, nothing removed.
+- **Start**: state line (last optimisation / last change with Rückgängig from `GET /api/timeline`, PC-Score from `GET /api/score`),
+  "PC optimieren" (scan if older than 30 min -> `tipKey` + `+clean` composed with `composePreset`, only `risk: safe` tweaks ->
+  preview dialog -> one `apply` job labelled `Preset: PC optimieren` (restore point per `restorePoints`) + optional `run-action` ->
+  confirmation with the real count and "Alles rückgängig" = `undoBackups`), and the Spiele-Boost tiles (`games-detect`, `game-boost`
+  with all three boosts on/off, state Nicht geboostet / Geboostet / Getunt from `GET /api/tuner/state`). No new backend routes.
+- **Spiele**: per game state chip + one-click Boosten/Rückgängig + Anpassen (KI-Spiel-Tuner); Profi keeps the three single switches,
+  the path field and the game tweaks. Spielmodus-Automatik = one switch that writes/enables the Gaming Lab rules (`POST /api/lab/rules`).
+- **Einrichtungs-Assistent**: new step "Bedienung"; Einfach skips Aussehen and KI.
+- UI tests run in Profi by default (`startServer` / the runner switch the server); Einfach tests set `opts.einfach` (tests/ui/v3-tests.mjs).
+
 ## 8. Journal / backups
 
 `backups\<id>.json` where id = `yyyyMMdd-HHmmss-<kind>`:

@@ -4,7 +4,7 @@ import { api, request, initToken, hasToken, on as onApi, pollJob, startHeartbeat
 import { icon } from './icons.js';
 import {
   h, clear, $, $$, toast, jobOverlay, confirmDialog, installEffects, countUp, plural, burst,
-  viewTransition, openLayer, reducedMotion, overlayOpen, spinner, button, startHint
+  viewTransition, openLayer, reducedMotion, overlayOpen, spinner, button, startHint, radioKeys
 } from './ui.js';
 import { tweakScore, textScore } from './search.js';
 import { splash } from './splash.js';
@@ -36,6 +36,9 @@ import timeline from './pages/timeline.js';
 import share from './pages/share.js';
 import maintenance from './pages/maintenance.js';
 import { openSetup, setupOpen } from './pages/setup.js';
+// ---- VELOX 3: Einfach | Profi (ui/js/mode.js) and the Netzwerk page (placeholder until the Netzwerk-Optimierer)
+import network from './pages/network.js';
+import { EINFACH_NAV, EINFACH_TITLE, EINFACH_DESC, EINFACH_PAGES, modeOf, words, plainError, moreControlLink } from './mode.js';
 
 const PAGES = [overview, tweaks, presets, advisor, detweak, games, bios, cleanup, apps, backups, settings];
 // ---- PC-Doktor: right after the Übersicht (a health check is the second thing to look at)
@@ -52,6 +55,7 @@ PAGES.splice(PAGES.indexOf(backups) + 1, 0, timeline);
 // ---- VELOX 2.2: Wartung (geplante Aufgaben) and the grouped sidebar. NAV_GROUPS is the one place that decides
 //      the order: PAGES is re-sorted from it, so the numbers, the page transitions and the palette follow the sidebar.
 PAGES.push(maintenance);
+PAGES.push(network);   // VELOX 3: Einfach sidebar only (the Profi sidebar has the Gaming Lab for this)
 const NAV_GROUPS = [
   { id: 'start', label: 'Start', pages: ['overview'] },
   { id: 'optimize', label: 'Optimieren', pages: ['tweaks', 'presets', 'share', 'detweak'] },
@@ -152,7 +156,23 @@ function inDuration(r) {
   const ms = r && typeof r.durationMs === 'number' ? r.durationMs : null;
   return ms === null ? '' : ' in ' + fmtDuration(ms);
 }
-const failTitle = (type) => (JOB_META[type] || {}).fail || 'Aufgabe fehlgeschlagen';
+// VELOX 3 Einfach: the same jobs in plain words (Profi keeps the technical titles above)
+const EINFACH_JOB = {
+  scan: { title: 'Dein PC wird geprüft', fail: 'Die Prüfung hat nicht geklappt' },
+  apply: { title: 'Anpassungen werden angewendet', fail: 'Das Anwenden hat nicht geklappt' },
+  revert: { title: 'Anpassungen werden zurückgenommen', fail: 'Das Zurücknehmen hat nicht geklappt' },
+  restore: { title: 'Es wird rückgängig gemacht', fail: 'Rückgängig hat nicht geklappt' },
+  restorepoint: { title: 'Sicherung für Windows wird angelegt', fail: 'Die Sicherung hat nicht geklappt' },
+  'run-action': { title: 'Es wird aufgeräumt', fail: 'Das Aufräumen hat nicht geklappt' },
+  'games-detect': { title: 'Deine Spiele werden gesucht', fail: 'Die Suche hat nicht geklappt' },
+  'game-boost': { title: 'Dein Spiel wird geboostet', fail: 'Der Boost hat nicht geklappt' },
+  'doctor-scan': { title: 'Dein PC wird untersucht', fail: 'Die Untersuchung hat nicht geklappt' },
+  'clean-scan': { title: 'Es wird gemessen, was weg kann', fail: 'Das Messen hat nicht geklappt' },
+  reboot: { title: 'Neustart wird vorbereitet', fail: 'Der Neustart hat nicht geklappt' },
+  'explorer-restart': { title: 'Die Taskleiste wird neu geladen', fail: 'Das hat nicht geklappt' }
+};
+const metaOf = (type) => Object.assign({}, JOB_META[type], modeOf(ctx.settings) === 'einfach' ? EINFACH_JOB[type] : null);
+const failTitle = (type) => metaOf(type).fail || 'Aufgabe fehlgeschlagen';
 
 // ------------------------------------------------------------------ context
 const bus = new Map();
@@ -172,6 +192,11 @@ const ctx = {
   navigate, runJob, stage, stageMany, unstage, clearPending, applyPending, refreshState, reloadCatalog, saveSettings, openPalette,
   undoBackups, detweakLine, successLine, needsSuffix, friendlyError, rescan: () => initialScan(false, true),
   openSetup: (o) => openSetup(ctx, o),   // ---- Einrichtungs-Assistent (also from Einstellungen)
+  // ---- VELOX 3: Einfach | Profi
+  isEinfach: () => modeOf(ctx.settings) === 'einfach',
+  uiMode: () => modeOf(ctx.settings),
+  setMode, moreControl, moreControlLink: (page, label, opts) => moreControlLink(ctx, page, label, opts),
+  words: () => words(modeOf(ctx.settings) === 'einfach'),
   status(id) { return ctx.state.statuses[id] || (ctx.byId.get(id) && ctx.byId.get(id).applicable === false ? 'na' : 'unknown'); },
   applicable(t) { if (typeof t === 'string') t = ctx.byId.get(t); return !!t && t.applicable !== false && ctx.status(t.id) !== 'na'; },
   isApplied(id) { return ctx.status(id) === 'applied'; },
@@ -227,6 +252,8 @@ async function boot() {
   }
   ingest(data);
   applyTheme();   // ---- Themes & Motion: the theme is on screen before the intro mounts in its colours
+  lastMode = modeOf(ctx.settings); syncModeChrome();   // ---- VELOX 3: Einfach | Profi is on <html> before the first page
+  ctx.on('settings', onSettingsChanged);
   splash.configure(data, (partial) => saveSettings(partial, { silent: true }));
   await splash.whenCalm();   // VELOX 3: the first page is rendered after the intro's motion, never during it (no layout work competes with it)
   $('#app').hidden = false;
@@ -260,6 +287,7 @@ async function boot() {
     initialScan(firstRun);
   }
   maybeOpenSetup();
+  setTimeout(maybeShowModeHint, 1500);
 }
 
 // ---- Einrichtungs-Assistent: the first start opens it once the intro and the first scan are over
@@ -327,7 +355,7 @@ async function initialScan(firstRun, manual) {
   ctx.emit('scanning', true);
   renderChips();
   if (firstRun) showSplash();
-  if (manual) toast({ type: 'info', title: 'System wird neu gelesen …', text: 'Hardware und Status jedes Tweaks. Oben rechts siehst du, wann es fertig ist.' });
+  if (manual) toast({ type: 'info', title: modeOf(ctx.settings) === 'einfach' ? 'Dein PC wird neu geprüft …' : 'System wird neu gelesen …', text: modeOf(ctx.settings) === 'einfach' ? 'Das dauert einen Moment. Es wird nichts verändert.' : 'Hardware und Status jedes Tweaks. Oben rechts siehst du, wann es fertig ist.' });
   const job = await runJob('scan', {}, {
     overlay: false, quiet: true,
     onUpdate: (j) => updateSplash(j)
@@ -338,7 +366,7 @@ async function initialScan(firstRun, manual) {
   hideSplash().then(maybeOpenSetup);
   if (job && job.status === 'done') {
     await reloadCatalog();
-    if (firstRun) toast({ type: 'ok', title: 'System erkannt', text: 'Alles bereit. Starte mit „Jetzt analysieren“ oder einem Preset.' });
+    if (firstRun) toast({ type: 'ok', title: 'System erkannt', text: modeOf(ctx.settings) === 'einfach' ? 'Alles bereit. Klick auf „PC optimieren“.' : 'Alles bereit. Starte mit „Jetzt analysieren“ oder einem Preset.' });
     else if (manual) toast({ type: 'ok', title: 'System neu gelesen', text: 'Hardware und Status aller Tweaks sind aktuell.' });
   }
 }
@@ -373,6 +401,11 @@ function buildShell() {
     setTimeout(placePill, 220);
   });
   $('#palette-trigger').addEventListener('click', openPalette);
+  // ---- VELOX 3: the Einfach | Profi switch in the header, and the Einstellungen door of Einfach (the sidebar has six items only)
+  const sw = $('#mode-switch');
+  for (const b of $$('[data-mode]', sw)) b.addEventListener('click', () => setMode(b.dataset.mode));
+  radioKeys(sw, (b) => setMode(b.dataset.mode));
+  $('#settings-link').addEventListener('click', () => navigate('settings'));
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openPalette(); }
   });
@@ -416,7 +449,29 @@ function setGroupCollapsed(el, collapsed) {
   el.classList.toggle('is-collapsed', collapsed);
   head.setAttribute('aria-expanded', String(!collapsed));
 }
+/** VELOX 3 Einfach: one flat list of six pages in plain words - no groups, no numbers. */
+function renderNavEinfach() {
+  const nav = $('#nav');
+  const current = currentPageId();
+  const pill = $('#nav-pill') || h('span', { id: 'nav-pill', class: 'nav-pill', 'aria-hidden': 'true' });
+  clear(nav);
+  nav.appendChild(pill);
+  if (navGroupObserver) navGroupObserver.disconnect();
+  const flat = h('div', { class: 'nav-flat', role: 'group', 'aria-label': 'Seiten' });
+  for (const id of EINFACH_NAV) {
+    const p = PAGE_BY_ID.get(id);
+    if (!p) continue;
+    const label = EINFACH_TITLE[id] || p.title;
+    flat.appendChild(h('a', { class: 'nav-item', href: '#/' + id, 'aria-current': id === current ? 'page' : null, 'data-page': id, 'data-tip': label },
+      h('span', { class: 'nav-icon' }, icon(p.icon, 19)),
+      h('span', { class: 'nav-label', text: label })));
+  }
+  nav.appendChild(flat);
+  if (navGroupObserver) navGroupObserver.observe(flat);
+  placePill();
+}
 function renderNav() {
+  if (modeOf(ctx.settings) === 'einfach') { renderNavEinfach(); return; }
   const nav = $('#nav');
   const current = currentPageId();
   const collapsed = loadNavCollapsed();
@@ -574,10 +629,14 @@ function route(force) {
     enterPage(el);   // ---- Themes & Motion: the page's blocks and grid cards rise in one after the other
     ctx.page = id;
     renderBanners();
-    $('#topbar-title').textContent = page.title;
-    $('#topbar-desc').textContent = page.desc || '';
+    const ein = modeOf(ctx.settings) === 'einfach';
+    const shownTitle = ein ? (EINFACH_TITLE[id] || page.title) : page.title;
+    // Einfach: a page without an Einfach face is a Profi page - say so and offer the switch (never a dead end)
+    if (ein && !EINFACH_PAGES.has(id)) el.insertBefore(profiNote(), el.firstChild);
+    $('#topbar-title').textContent = shownTitle;
+    $('#topbar-desc').textContent = ein ? (EINFACH_DESC[id] || page.desc || '') : (page.desc || '');
     clear($('#topbar-icon')).appendChild(icon(page.icon, 20));
-    document.title = page.title + ' · VELOX';
+    document.title = shownTitle + ' · VELOX';
     $('#main').scrollTop = 0;
     for (const a of $$('#nav .nav-item')) a.setAttribute('aria-current', a.dataset.page === id ? 'page' : 'false');
     for (const a of $$('#nav .nav-item')) if (a.dataset.page !== id) a.removeAttribute('aria-current');
@@ -586,6 +645,60 @@ function route(force) {
   };
   // ---- Themes & Motion: direction-aware transition (down the sidebar = the new page comes from below)
   if (active) { const from = PAGES.findIndex(p => p.id === active.id); const to = PAGES.findIndex(p => p.id === id); pageTransition(swap, from < 0 || to < 0 ? 0 : Math.sign(to - from)); } else swap();
+}
+
+// ------------------------------------------------------------------ VELOX 3: Einfach | Profi
+function profiNote() {
+  return h('div', { class: 'mode-note', role: 'note', 'data-testid': 'profi-note' },
+    h('span', { class: 'mode-note-ic' }, icon('sliders', 18)),
+    h('div', { class: 'mode-note-t' }, h('strong', { text: 'Das ist eine Profi-Seite.' }), h('span', { text: 'Hier stellst du alles einzeln ein. Das kann viel, ist aber nichts für nebenbei.' })),
+    h('div', { class: 'mode-note-a' },
+      button({ label: 'Zurück zu Start', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'profi-note-back' }, onClick: () => navigate('overview') }),
+      button({ label: 'Profi einschalten', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'profi-note-on' }, onClick: () => setMode('profi') })));
+}
+let lastMode = null;
+let pendingTo = null;
+function syncModeChrome() {
+  const mode = modeOf(ctx.settings);
+  root.dataset.uimode = mode;
+  for (const b of $$('#mode-switch [data-mode]')) { const on = b.dataset.mode === mode; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+  const gear = $('#settings-link');
+  if (gear) gear.hidden = mode === 'profi';
+}
+/** The settings changed (any page): when the mode flipped, redraw the sidebar and the page. */
+function onSettingsChanged() {
+  const mode = modeOf(ctx.settings);
+  if (mode === lastMode) return;
+  const first = lastMode === null;
+  lastMode = mode;
+  syncModeChrome();
+  if (first || !$('#view').firstChild && !active) return;
+  renderNav();
+  renderChips();
+  renderBanners();
+  if (pendingTo) { const t = pendingTo; pendingTo = null; navigate(t.id, t.nav); } else route(true);
+}
+/** Einfach <-> Profi. opts.to: open this page right after the switch (the "Mehr Kontrolle" links). */
+async function setMode(mode, opts = {}) {
+  if (mode !== 'einfach' && mode !== 'profi') return false;
+  if (modeOf(ctx.settings) === mode) { if (opts.to) navigate(opts.to, opts.nav); return true; }
+  pendingTo = opts.to ? { id: opts.to, nav: opts.nav } : null;
+  const ok = await saveSettings({ uiMode: mode, uiHintSeen: true }, { silent: true });
+  pendingTo = null;
+  if (!ok) return false;
+  if (!opts.quiet) toast(mode === 'profi'
+    ? { type: 'info', title: 'Profi ist an', text: 'Jetzt siehst du alle Seiten und jeden Einzelschalter. Oben stellst du jederzeit zurück auf Einfach.', duration: 6000 }
+    : { type: 'info', title: 'Einfach ist an', text: 'Weniger Seiten, klare Worte, ein Klick pro Aufgabe. Profi ist oben jederzeit wieder da.', duration: 6000 });
+  return true;
+}
+/** "Mehr Kontrolle": into the Profi page (switches to Profi first). */
+function moreControl(page, nav) { return setMode('profi', { to: page, nav }); }
+/** Existing installs: the one-time hint that VELOX now has two depths. */
+function maybeShowModeHint() {
+  const st = ctx.settings;
+  if (modeOf(st) !== 'einfach' || st.uiHintSeen !== false || !(st.setup && st.setup.done === true)) return;
+  saveSettings({ uiHintSeen: true }, { silent: true });
+  toast({ type: 'info', title: 'Neu: Einfach und Profi', text: 'VELOX zeigt dir jetzt weniger – das reicht für die meisten. Alles andere findest du unter „Profi“ oben rechts.', duration: 12000, action: { label: 'Profi ansehen', onClick: () => setMode('profi') } });
 }
 
 // ------------------------------------------------------------------ staging
@@ -708,7 +821,7 @@ async function applyPending() {
   const undoIds = backups.slice().reverse();
   toast({
     type: failCount ? 'warn' : 'ok',
-    title: failCount ? okCount + ' erledigt, ' + failCount + ' fehlgeschlagen' : plural(okCount, 'Änderung', 'Änderungen') + (timed ? inDuration({ durationMs: totalMs }) : '') + ' angewendet',
+    title: failCount ? okCount + ' erledigt, ' + failCount + (modeOf(ctx.settings) === 'einfach' ? ' nicht geklappt' : ' fehlgeschlagen') : plural(okCount, 'Änderung', 'Änderungen') + (timed ? inDuration({ durationMs: totalMs }) : '') + ' angewendet',
     text: failCount && firstErr ? tweakName(firstErr.id) + ': ' + (firstErr.error || 'Fehler') : successLine(needs),
     action: undoIds.length && !ctx.onlyRemovals(onIds.concat(offIds)) ? { label: 'Rückgängig', onClick: () => undoBackups(undoIds) } : null
   });
@@ -717,8 +830,9 @@ const tweakName = (id) => (ctx.byId.get(id) || { name: id }).name;
 /** "Gesichert · Neustart empfohlen": the second half of every success toast. */
 function successLine(needs, removed) {
   const n = needs || {};
-  const after = n.reboot ? 'Neustart empfohlen, damit alles wirkt.' : n.logoff ? 'Einmal abmelden, damit alles wirkt.' : n.explorer ? 'Explorer neu laden, damit alles sichtbar wird.' : 'Wirkt sofort.';
-  return (removed ? 'Entfernte Apps lassen sich nur über den Microsoft Store zurückholen. ' : 'Gesichert – mit „Rückgängig“ oder unter „Sicherungen“ zurückholbar. ') + after;
+  const after = n.reboot ? 'Neustart empfohlen, damit alles wirkt.' : n.logoff ? 'Einmal abmelden, damit alles wirkt.' : n.explorer ? (modeOf(ctx.settings) === 'einfach' ? 'Die Taskleiste neu laden, damit alles sichtbar wird.' : 'Explorer neu laden, damit alles sichtbar wird.') : 'Wirkt sofort.';
+  const undo = modeOf(ctx.settings) === 'einfach' ? 'Gesichert – mit „Rückgängig“ oder unter „Verlauf“ holst du alles zurück. ' : 'Gesichert – mit „Rückgängig“ oder unter „Sicherungen“ zurückholbar. ';
+  return (removed ? 'Entfernte Apps lassen sich nur über den Microsoft Store zurückholen. ' : undo) + after;
 }
 
 // ------------------------------------------------------------------ jobs
@@ -777,7 +891,7 @@ async function followForeign(jobId, knownType) {
 }
 
 async function follow(jobId, type, opts = {}) {
-  const meta = JOB_META[type] || { title: 'Aufgabe läuft', icon: 'bolt' };
+  const meta = JOB_META[type] || EINFACH_JOB[type] ? metaOf(type) : { title: 'Aufgabe läuft', icon: 'bolt' };
   const t0 = Date.now();
   ctx.busy = { id: jobId, type, background: !!opts.background };
   ctx.emit('busy', ctx.busy);
@@ -837,7 +951,7 @@ async function follow(jobId, type, opts = {}) {
   if (meta.mutating || type === 'scan') await refreshState();
   if (meta.mutating && job.status !== 'error') { ctx.cache.backups = null; ctx.cache.restorePoints = null; ctx.emit('backups'); }
 
-  if (job.status === 'done' && ['apply', 'detweak', 'restore', 'run-action'].includes(type)) celebrate(type, job.result || {});
+  if (job.status === 'done' && !opts.noCelebrate && ['apply', 'detweak', 'restore', 'run-action'].includes(type)) celebrate(type, job.result || {});
   // quietError: the page shows the error itself (e.g. the KI-Optimierer with its way out) - a sticky
   // toast saying the same would only cover the content
   const quietError = typeof opts.quietError === 'function' ? opts.quietError() : !!opts.quietError;
@@ -849,6 +963,7 @@ async function follow(jobId, type, opts = {}) {
 /** Backend errors can carry technical tails ("| at Invoke-…"); the toast shows the plain part. */
 function friendlyError(msg) {
   const m = String(msg || '').split(/\s\|\s|\r?\n\s*at\s/)[0].trim();
+  if (modeOf(ctx.settings) === 'einfach') return plainError(m);   // VELOX 3: Einfach says it in one plain sentence
   return m || 'Unbekannter Fehler';
 }
 /** One plain line for the job overlay once it is done. */
@@ -857,7 +972,8 @@ function jobSummary(type, r) {
   if (type === 'apply' || type === 'revert') {
     const ok = res.filter(x => x.ok).length; const fail = res.length - ok;
     const removed = res.length && ctx.onlyRemovals(res.map(x => x.id));
-    const what = removed ? plural(ok, 'App', 'Apps') + inDuration(r) + ' entfernt' : plural(ok, 'Tweak', 'Tweaks') + inDuration(r) + (type === 'apply' ? ' angewendet' : ' zurückgesetzt');
+    const W = ctx.words();
+    const what = removed ? plural(ok, 'App', 'Apps') + inDuration(r) + ' entfernt' : plural(ok, W.tweak, W.tweaks) + inDuration(r) + (type === 'apply' ? ' angewendet' : ' ' + W.reverted);
     return what + (fail ? ' · ' + fail + ' fehlgeschlagen' : '') + needsSuffix(r.needs);
   }
   if (type === 'run-action') {
@@ -907,7 +1023,8 @@ function resultToast(type, r, opts = {}) {
       const firstErr = res.find(x => !x.ok);
       const removed = ctx.onlyRemovals(res.map(x => x.id));
       const anyRemoved = res.some(x => (ctx.byId.get(x.id) || {}).kind === 'remove');
-      const noun = removed ? ['App', 'Apps', 'entfernt'] : type === 'apply' ? ['Tweak', 'Tweaks', 'angewendet'] : ['Tweak', 'Tweaks', 'zurückgesetzt'];
+      const W = ctx.words();
+      const noun = removed ? ['App', 'Apps', 'entfernt'] : type === 'apply' ? [W.tweak, W.tweaks, 'angewendet'] : [W.tweak, W.tweaks, W.reverted];
       toast({
         type: fail ? 'warn' : 'ok',
         title: fail ? ok + ' erledigt, ' + fail + ' fehlgeschlagen' : (opts.doneTitle || plural(ok, noun[0], noun[1]) + inDuration(r) + ' ' + noun[2]),
@@ -942,7 +1059,9 @@ async function undoBackups(ids) {
     restored += (job.result && job.result.restored) || 0;
     failed += (job.result && job.result.failed) || 0;
   }
-  toast({ type: failed ? 'warn' : 'ok', title: 'Rückgängig gemacht', text: failed ? failed + ' Werte konnten nicht zurückgesetzt werden. Details unter „Sicherungen“.' : 'Alles ist wieder wie vorher (' + plural(restored, 'Wert', 'Werte') + ').' });
+  const ein = modeOf(ctx.settings) === 'einfach';
+  toast({ type: failed ? 'warn' : 'ok', title: 'Rückgängig gemacht', text: failed ? (ein ? 'Ein Teil ließ sich nicht zurücknehmen. Details findest du unter „Verlauf“.' : failed + ' Werte konnten nicht zurückgesetzt werden. Details unter „Sicherungen“.') : ein ? 'Alles ist wieder wie vorher.' : 'Alles ist wieder wie vorher (' + plural(restored, 'Wert', 'Werte') + ').' });
+  ctx.emit('backups');
 }
 
 async function refreshState() {
@@ -1062,12 +1181,18 @@ function openPalette() {
     { label: 'Wartung öffnen', hint: 'Geplante Reinigung, PC-Doktor und Score einrichten', icon: 'calendar', run: () => navigate('maintenance') },
     { label: 'Einrichtungs-Assistent starten', hint: 'PC erkennen, Ziel wählen, Paket anwenden', icon: 'rocket', run: () => openSetup(ctx, { reopen: true }) },
     { label: 'PC-Score neu prüfen', hint: 'Score aus echten Signalen berechnen', icon: 'gauge', run: () => { navigate('overview'); runJob('score-check', {}, { overlay: false, quiet: true }).then(() => ctx.emit('backups')); } },
-    { label: 'Animationen umschalten', hint: 'Maximal / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' || ctx.settings.motion === 'off' ? 'max' : 'reduced' }) }
+    { label: 'Animationen umschalten', hint: 'Maximal / Reduziert', icon: 'motion', run: () => saveSettings({ motion: ctx.settings.motion === 'reduced' || ctx.settings.motion === 'off' ? 'max' : 'reduced' }) },
+    // ---- VELOX 3
+    modeOf(ctx.settings) === 'einfach'
+      ? { label: 'Zu Profi wechseln', hint: 'Alle Seiten und jeder Einzelschalter', icon: 'sliders', run: () => setMode('profi') }
+      : { label: 'Zu Einfach wechseln', hint: 'Weniger Seiten, ein Klick pro Aufgabe', icon: 'sparkles', run: () => setMode('einfach') },
+    { label: 'PC optimieren', hint: 'Ein Klick: passende Anpassungen mit Vorschau', icon: 'bolt', run: () => { navigate('overview'); setTimeout(() => { const b = document.querySelector('[data-testid="home-optimize"]'); if (b) b.click(); }, 350); } }
   ];
   function build() {
     const q = input.value.trim();
     items = [];
-    const pages = PAGES.map(p => ({ kind: 'page', label: p.title, hint: p.desc || '', icon: p.icon, run: () => navigate(p.id), s: Math.max(textScore(q, p.title) * 3, textScore(q, p.keywords || '') * 1.5, textScore(q, p.desc || '')) })).filter(x => x.s > 0);
+    const ein = modeOf(ctx.settings) === 'einfach';
+    const pages = PAGES.map(p => { const label = ein ? (EINFACH_TITLE[p.id] || p.title) : p.title; return { kind: 'page', label, hint: (ein && !EINFACH_PAGES.has(p.id) ? 'Profi · ' : '') + (p.desc || ''), icon: p.icon, run: () => navigate(p.id), s: Math.max(textScore(q, label) * 3, textScore(q, p.title) * 2, textScore(q, p.keywords || '') * 1.5, textScore(q, p.desc || '')) }; }).filter(x => x.s > 0);
     const acts = actions.filter(a => !a.when || a.when()).map(a => Object.assign({ kind: 'action', s: Math.max(textScore(q, a.label) * 3, textScore(q, a.hint)) }, a)).filter(x => x.s > 0);
     let tw = [];
     if (q.length >= 2) {
