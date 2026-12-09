@@ -365,7 +365,7 @@ kbd, code { font-family: var(--mono); font-size: .88em; }
 .riskbar-track .m { background: var(--mid); }
 .riskbar-track .r { background: var(--risk); min-width: 6px; }
 /* shares of the catalog (data/tweaks: 291 safe, 171 moderate, 10 risky - checked by tests/site-test.mjs) */
-.riskbar-track .s { flex: 291 1 0; }
+.riskbar-track .s { flex: 293 1 0; }
 .riskbar-track .m { flex: 171 1 0; }
 .riskbar-track .r { flex: 10 1 0; }
 .riskbar-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: .875rem; color: var(--text-2); }
