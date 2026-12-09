@@ -568,3 +568,84 @@ Test-Case 'biosauto' 'Merkbuch + Nachprüfung: Ledger steht im Datenordner (sim-
     foreach ($t in @('bios-settings', 'bios-recheck', 'bios-update-check')) { Assert-True ((Get-VxMutatingJobTypes) -notcontains $t) ('nur lesend: ' + $t) }
     foreach ($n in @('BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors')) { Assert-True ((Get-VxCoreNames) -contains $n) ('Kerndatei ' + $n) }
 }
+
+# ==================================================================== UI mock data = backend (tests/ui/biosauto-sample.json)
+
+# What the UI mock (tests/ui/mock-bios.mjs) serves for the BIOS-Automatik: the backend's own output for the fake PCs.
+# VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosauto  rewrites the file.
+Test-Case 'biosauto' 'Mock-Daten = Backend (tests/ui/biosauto-sample.json): Scan, Fähigkeiten, Einstellungen, Setzen, Nachprüfung, Rückgängig, BIOS-Update-Prüfung je Fake-PC' {
+    $volatile = @('scanned', 'checkedAt', 'durationMs', 'appliedAt', 'startedAt', 'at', 'backupId', 'bootTime')
+    function ConvertTo-BaCanon($o) {
+        if ($null -eq $o) { return $null }
+        if ($o -is [string]) { return ($o -replace '\d{14}', '00000000000000') }   # ledger ids carry a timestamp (setting-<goal>-yyyyMMddHHmmss)
+        if ($o -is [System.Collections.IDictionary] -or $o -is [System.Management.Automation.PSCustomObject]) {
+            $d = [ordered]@{}
+            $keys = if ($o -is [System.Collections.IDictionary]) { @($o.Keys) } else { @($o.PSObject.Properties.Name) }
+            foreach ($k in ($keys | Sort-Object)) {
+                if ($volatile -contains [string]$k) { continue }
+                $v = if ($o -is [System.Collections.IDictionary]) { $o[$k] } else { $o.$k }
+                $d[[string]$k] = ConvertTo-BaCanon $v
+            }
+            return $d
+        }
+        if ($o -is [System.Collections.IEnumerable] -and $o -isnot [string]) { return ,@(foreach ($i in $o) { ConvertTo-BaCanon $i }) }
+        return $o
+    }
+    $out = [ordered]@{}
+    $sc = { param($auto, $bios, $profile) $c = New-BiosAutoContext $auto $profile; if ($bios) { $c.BiosFixture = $bios }; return $c }
+    # --- settings scenarios
+    foreach ($s in @(@{ n = 'dell'; auto = 'dell-alienware'; bios = $null; prof = 'desktop' }, @{ n = 'hp'; auto = 'hp-omen'; bios = $null; prof = 'desktop' }, @{ n = 'dell-notool'; auto = 'dell-no-tool'; bios = $null; prof = 'desktop' })) {
+        $null = & $sc $s.auto $s.bios $s.prof
+        $e = [ordered]@{}
+        $e.scan = Get-BaResult 'bios-scan'
+        $e.caps = Get-VxBiosCapabilities
+        $e.settings = Get-BaResult 'bios-settings'
+        $e.pendingEmpty = Get-VxBiosPendingSummary
+        $goals = @($e.settings.plan.goals | Where-Object { $_.canApply } | ForEach-Object { $_.id })
+        if ($goals.Count -gt 0) {
+            if ($e.settings.plan.passwordSet -eq $true) {
+                $e.applyNeedsPassword = Get-BaResult 'bios-settings-apply' @{ goals = $goals; confirm = $true }
+                $e.apply = Get-BaResult 'bios-settings-apply' @{ goals = $goals; confirm = $true; password = 'omen-test-pw' }
+            } else { $e.apply = Get-BaResult 'bios-settings-apply' @{ goals = $goals; confirm = $true } }
+            $e.pendingAfterApply = Get-VxBiosPendingSummary
+            $e.recheckWaiting = Get-BaResult 'bios-recheck' @{}
+            $e.recheckDone = Get-BaResult 'bios-recheck' @{ simulateReboot = $true }
+            $e.scanAfter = Get-BaResult 'bios-scan'
+            $e.settingsAfter = Get-BaResult 'bios-settings'
+        }
+        $out[$s.n] = $e
+    }
+    # revert result (Dell)
+    $null = New-BiosAutoContext 'dell-alienware'
+    $ap = Get-BaResult 'bios-settings-apply' @{ goals = @('ram-profile'); confirm = $true }
+    $out['dell'].revert = Get-BaResult 'bios-settings-revert' @{ backupId = $ap.backupId }
+    # --- a read-only vendor (no interface fixture)
+    $c = New-TestContext -DataDir (Join-Path $AppRoot 'data'); $c.BiosFixture = 'asus-5800x3d'
+    $out['asus'] = [ordered]@{ caps = Get-VxBiosCapabilities; settings = Get-BaResult 'bios-settings'; pendingEmpty = Get-VxBiosPendingSummary }
+    # --- BIOS update scenarios
+    $upd = [ordered]@{}
+    foreach ($u in @(@{ n = 'hp'; a = 'hp-update'; p = 'desktop' }, @{ n = 'lenovo'; a = 'lenovo-thinkpad'; p = 'laptop' }, @{ n = 'dell'; a = 'dell-precision'; p = 'desktop' }, @{ n = 'capsule'; a = 'dell-capsule'; p = 'desktop' }, @{ n = 'asus'; a = 'asus-update'; p = 'desktop' })) {
+        $null = New-BiosAutoContext $u.a $u.p
+        $upd[$u.n] = [ordered]@{ check = Get-BaResult 'bios-update-check' }
+    }
+    $null = New-BiosAutoContext 'lenovo-thinkpad' 'laptop'
+    (Get-BaSim).update.env['batteryPercent'] = 30; (Get-BaSim).update.env['acPower'] = $false
+    $upd['lenovo-blocked'] = [ordered]@{ check = Get-BaResult 'bios-update-check' }
+    $null = New-BiosAutoContext 'dell-precision'
+    $c0 = Get-BaResult 'bios-update-check'
+    $upd['dell'].apply = Get-BaResult 'bios-update-apply' @{ confirm = $true; acknowledged = $true; token = $c0.token }
+    $upd['dell'].pending = Get-VxBiosPendingSummary
+    $upd['dell'].recheckWaiting = Get-BaResult 'bios-recheck' @{}
+    $upd['dell'].recheckDone = Get-BaResult 'bios-recheck' @{ simulateReboot = $true }
+    $upd['dell'].checkAfter = Get-BaResult 'bios-update-check'
+    $out['update'] = $upd
+    $snap = Join-Path (Join-Path (Join-Path $AppRoot 'tests') 'ui') 'biosauto-sample.json'
+    $nowJson = ConvertTo-Json -InputObject (ConvertTo-BaCanon $out) -Depth 40 -Compress
+    if ([Environment]::GetEnvironmentVariable('VELOX_UPDATE_SNAPSHOTS') -eq '1') {
+        [IO.File]::WriteAllText($snap, (ConvertTo-Json -InputObject (ConvertFrom-Json $nowJson) -Depth 40) + "`n", (New-Object Text.UTF8Encoding($false)))
+        Add-Note 'tests/ui/biosauto-sample.json neu geschrieben.'
+    }
+    Assert-True ([IO.File]::Exists($snap)) 'tests/ui/biosauto-sample.json fehlt (VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosauto)'
+    $old = ConvertTo-Json -InputObject (ConvertTo-BaCanon (ConvertFrom-Json ([IO.File]::ReadAllText($snap, [Text.Encoding]::UTF8)))) -Depth 40 -Compress
+    Assert-True ($old -eq $nowJson) 'tests/ui/biosauto-sample.json ist veraltet: VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosauto'
+}

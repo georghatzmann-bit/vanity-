@@ -8,23 +8,34 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 let SAMPLE = null;
 const sample = () => { if (!SAMPLE) SAMPLE = JSON.parse(fs.readFileSync(path.join(here, 'doctor-sample.json'), 'utf8')); return SAMPLE; };
-const D = { fixture: 'sick', last: null, space: null, export: '' };
-export function resetDoctor() { Object.assign(D, { fixture: 'sick', last: null, space: null, export: '' }); }
+const D = { fixture: 'sick', last: null, space: null, export: '', scans: [] };
+export function resetDoctor() { Object.assign(D, { fixture: 'sick', last: null, space: null, export: '', scans: [], slowMs: 0 }); }
+export const doctorScans = () => (D.scans || []).slice();
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoNow = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 export const doctorJobs = {
-  async 'doctor-scan'(p, ctx) {
+  async 'doctor-scan'(p, ctx, job) {
     const fx = sample()[D.fixture];
+    D.scans = (D.scans || []).concat([{ mode: p.mode || '', only: p.only || '' }]);
     if (p.only === 'velox' && D.last) {
       ctx.step('Prüfe, ob es ein VELOX-Update gibt …', 0.3); await ctx.tick(0.4);
       D.last.scanned = isoNow();
       return clone(D.last);
     }
-    ctx.step('Der PC-Doktor untersucht deinen PC …', 0.1); await ctx.tick(0.6);
-    ctx.step('Werte die Befunde aus …', 0.9); await ctx.tick(0.3);
+    ctx.step('Der PC-Doktor untersucht deinen PC …', 0.1);
+    // job.partial like core/Doctor.ps1: one more finished area per step (the UI fills its tiles in from it)
+    const areas = (fx.report.areas || []).map(a => ({ id: a.id, title: a.title || a.id, grade: a.grade, summary: a.summary || '' }));
+    const t0 = Date.now();
+    for (let i = 0; i <= areas.length; i++) {
+      job.partial = { kind: 'doctor', seq: i + 1, done: i, total: areas.length, running: i < areas.length ? [areas[i].id] : [], areas: areas.map((a, j) => j < i ? a : { id: a.id, title: a.title, grade: 'pending', summary: '' }), top: [], elapsedMs: Date.now() - t0 };
+      job.progress = Math.max(job.progress, 0.1 + 0.8 * (i / Math.max(1, areas.length)));
+      await ctx.tick(p.only === 'velox' ? 0.05 : 0.25);
+      if (D.slowMs && p.only !== 'velox') await new Promise(r => setTimeout(r, D.slowMs));
+    }
+    ctx.step('Werte die Befunde aus …', 0.9); await ctx.tick(0.1);
     const r = clone(fx.report);
     r.scanned = isoNow(); r.scanMs = 900;
     D.last = r;
@@ -50,6 +61,7 @@ export const doctorJobs = {
 
 export function doctorRoute(req, p, url, body, send, res) {
   if (p === '/api/doctor/last' && req.method === 'GET') { send(res, 200, { report: D.last ? clone(D.last) : null, space: D.space ? clone(D.space) : null, export: D.export }); return true; }
+  if (p === '/api/doctor/scans' && req.method === 'GET') { send(res, 200, { scans: doctorScans() }); return true; }   // test hook: the params of the doctor-scan jobs so far
   if (p === '/api/doctor/summary' && req.method === 'GET') { send(res, 200, { summary: D.last ? { grade: D.last.counts.bad ? 'bad' : D.last.counts.warn ? 'warn' : 'good', top: D.last.top } : null }); return true; }
   if (p === '/api/doctor/open' && req.method === 'POST') {
     const ok = ['ms-settings:windowsupdate', 'ms-settings:windowsdefender', 'ms-settings:appsfeatures', 'ms-settings:batterysaver', 'ms-settings:storagesense', 'ms-settings:startupapps', 'ms-settings:recovery', 'ms-settings:about', 'devmgmt', 'uac', 'reliability', 'report', 'downloads'];
@@ -59,6 +71,6 @@ export function doctorRoute(req, p, url, body, send, res) {
   }
   return false;
 }
-export function doctorFixture(name) { if (sample()[name]) D.fixture = name; return D.fixture; }
+export function doctorFixture(name, opts) { if (sample()[name]) D.fixture = name; if (opts && 'slowMs' in opts) D.slowMs = Math.max(0, Number(opts.slowMs) || 0); return D.fixture; }   // slowMs: a pause per finished area, so tests can watch the tiles fill in
 /** The last report of this mock (wave 2: the PC-Score reads the grades). */
 export function doctorLastReport() { return D.last ? clone(D.last) : null; }

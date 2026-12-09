@@ -23,7 +23,7 @@
       "pages": [ { "id": "network", "label": "Netzwerk", "advanced": false, "deep": true } ] },
     { "id": "health", "label": "Gesundheit", "icon": "hz",
       "pages": [
-        { "id": "doctor", "label": "PC-Doktor", "advanced": false },
+        { "id": "doctor", "label": "PC-Doktor", "advanced": false, "deep": true },
         { "id": "cleanup", "label": "Aufräumen", "advanced": false },
         { "id": "bios", "label": "BIOS-Check", "advanced": false, "deep": true },
         { "id": "apps", "label": "Autostart & Apps", "advanced": true },
@@ -73,6 +73,8 @@
       "ui/js/pages/tweaks-einfach.js": "tweaks",
       "ui/js/tweakrow.js": "tweaks",
       "ui/js/pages/score.js": "doctor",
+      "ui/js/pages/bios-auto.js": "bios",
+      "ui/js/pages/space.js": "cleanup",
       "ui/js/pages/settings-ai.js": "settings",
       "ui/js/pages/settings-look.js": "settings",
       "ui/js/pages/setup.js": "setup"
@@ -98,8 +100,8 @@
 
     { "id": "system.needs", "name": "Neustart, Abmelden, Explorer neu laden",
       "modules": ["Extras"], "page": "shell", "jobs": ["reboot", "explorer-restart"], "routes": [],
-      "launchers": ["doctor"],
-      "note": "Besitzer ist die Kopfzeile (Chip + Banner auf Start). Der PC-Doktor darf den Neustart-Dialog auslösen." },
+      "launchers": ["doctor", "bios"],
+      "note": "Besitzer ist die Kopfzeile (Chip + Banner auf Start). Der PC-Doktor und der BIOS-Check (nach einer BIOS-Änderung: „Jetzt neu starten“) dürfen den Neustart-Dialog auslösen." },
 
     { "id": "plan.engine", "name": "Plan-Motor: Vorschau, Wiederherstellungspunkt, Anwenden, Prüfen, Bericht",
       "modules": ["Plan", "Engine"], "page": "service:ui/js/plan.js", "jobs": ["plan-preview", "plan-apply", "apply", "revert"], "routes": ["/api/plan"],
@@ -182,10 +184,10 @@
       "launchers": [],
       "note": "Eigener Ausführer (Journal-Art 'netcfg'). Schritt D macht daraus Plan-Einträge der Art 'netcfg'." },
 
-    { "id": "health.doctor", "name": "PC-Doktor: Untersuchung, Speicher-Analyse, Bericht",
-      "modules": ["Doctor", "DoctorReport"], "page": "doctor", "jobs": ["doctor-scan", "doctor-space", "doctor-export"], "routes": ["/api/doctor"],
-      "launchers": ["share"],
-      "note": "Der Doktor stellt fest und verlinkt zum Besitzer der Lösung (Aufräumen, Autostart, Einzeln, BIOS-Check). 'Profil' benutzt nur /api/doctor/open zum Öffnen des Download-Ordners." },
+    { "id": "health.doctor", "name": "PC-Doktor: Untersuchung (schnell beim Öffnen, gründlich auf Knopfdruck), Bericht",
+      "modules": ["Doctor", "DoctorReport"], "page": "doctor", "jobs": ["doctor-scan", "doctor-export"], "routes": ["/api/doctor"],
+      "launchers": ["share"], "summaries": ["cleanup"],
+      "note": "Der Doktor stellt fest und verlinkt zum Besitzer der Lösung (Aufräumen, Autostart, Einzeln, BIOS-Check). 'Profil' benutzt nur /api/doctor/open zum Öffnen des Download-Ordners. Die Speicher-Analyse (doctor-space) gehört seit VELOX 4 zu Aufräumen; die Seite Aufräumen liest nur /api/doctor/last, um das letzte Ergebnis zu zeigen." },
 
     { "id": "health.score", "name": "PC-Score: eine Zahl aus echten Signalen, mit Verlauf",
       "modules": ["Score"], "page": "doctor", "jobs": ["score-check"], "routes": ["/api/score"],
@@ -193,8 +195,8 @@
       "summaries": ["overview", "setup"],
       "note": "Die Karte steht auf der Gesundheit-Seite. Start zeigt nur die Zahl mit Link." },
 
-    { "id": "health.cleanup", "name": "Aufräumen und Reparieren (Reinigung, DISM, SFC, CHKDSK)",
-      "modules": ["Clean"], "page": "cleanup", "jobs": ["clean-scan", "run-action"], "routes": [],
+    { "id": "health.cleanup", "name": "Aufräumen und Reparieren (Reinigung, Speicher-Analyse, DISM, SFC, CHKDSK)",
+      "modules": ["Clean", "Doctor"], "page": "cleanup", "jobs": ["clean-scan", "run-action", "doctor-space"], "routes": [],
       "launchers": ["tweaks"],
       "note": "Einmal-Aktionen anderer Kategorien (z. B. ein Cache-Knopf bei 'Spiele-spezifisch') laufen über denselben Job; Pläne mit Aufräum-Anteil führt der Plan-Motor aus." },
 

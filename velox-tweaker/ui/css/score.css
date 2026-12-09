@@ -113,3 +113,6 @@
 }
 html[data-motion="reduced"] .sc-bar-fill, html[data-motion="off"] .sc-bar-fill,
 html[data-motion="reduced"] .sc-chev, html[data-motion="off"] .sc-chev { transition: none; }
+
+/* ---- VELOX 4 step D: the number lives in the Doktor's hero, this card then holds the details */
+.sc-card.is-details .sc-main { grid-template-columns: minmax(0, 1fr); }

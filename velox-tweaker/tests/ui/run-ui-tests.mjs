@@ -21,6 +21,7 @@ import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
 import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigation, Wartung
 import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwerk-Optimierer, BIOS-Check
+import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
@@ -72,7 +73,7 @@ function fakeAiApi() {
 }
 
 // ------------------------------------------------------------------ server
-function startServer(extraArgs = [], { keepMode } = {}) {
+function startServer(extraArgs = [], { keepMode, env: extraEnv } = {}) {   // extraEnv: --real only (e.g. VELOX_BIOSAUTO_FIXTURE of step D)
   const token = crypto.randomBytes(32).toString('hex');
   let child;
   let dataRoot = null;
@@ -94,7 +95,7 @@ function startServer(extraArgs = [], { keepMode } = {}) {
       // Testmodus DISM/SFC: long enough to watch the live percent and to cancel
       VELOX_SIM_TOOL_MS: '6000',
       VELOX_CLEAN_FIXTURE: cleanFx
-    });
+    }, extraEnv || {});
     child = spawn('pwsh', ['-NoProfile', '-File', path.join(appRoot, 'Velox.ps1'), '-Simulate', '-NoBrowser', '-Port', '0', '-Token', token, '-DataRoot', dataRoot], { stdio: ['ignore', 'pipe', 'pipe'], env });
   } else {
     child = spawn(process.execPath, [path.join(here, 'mock-server.mjs'), '--port', '0', '--token', token, '--speed', '35', '--quiet', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -2318,12 +2319,9 @@ test('PC-Doktor: Befund, Top 3, Bereiche, Datenträger, Speicher-Analyse, Berich
   await page.click('.dr-tab[data-area="crashes"]');
   await page.waitForSelector('[data-finding="crash-bsod"]');
   assert(/RAM|Übertakt|XMP|Treiber/i.test(await page.textContent('.dr-panel')), 'stop code causes in plain German');
-  // space analysis
-  await page.click('.dr-tab[data-area="space"]');
-  await page.click('[data-testid="doctor-space-run"]');
-  await page.waitForSelector('[data-testid="doctor-treemap"] .dr-tm-box', { timeout: 60000 });
-  assert((await page.$$('[data-testid="doctor-space-list"] > *')).length >= 3, 'space list');
-  await shot(page, 'state-doctor-space');
+  // VELOX 4 step D: the Speicher-Analyse moved to "Aufräumen" (tested in bios-auto-tests.mjs); the Doktor has ONE headline number
+  assert(!(await page.$('.dr-tab[data-area="space"]')) && !(await page.$('[data-testid="doctor-space-run"]')), 'no Speicher-Analyse on the Doktor any more');
+  assert((await page.$$('[data-testid="score-value"]')).length === 1 && !!(await page.$('.dr-hero [data-testid="score-value"]')), 'one headline number, and it is in the hero');
   // update check
   await page.click('.dr-tab[data-area="velox"]');
   await page.waitForSelector('[data-testid="doctor-velox"]');
@@ -2711,6 +2709,8 @@ registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, star
 registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
+registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 

@@ -205,7 +205,8 @@ function compRow(ctx, c, def) {
  * GET /api/score; "Neu prüfen" runs the score-check job; the card re-reads after every job that
  * changes the system (the backend writes a history point at the end of such a job).
  */
-export function mountScoreCard(ctx) {
+export function mountScoreCard(ctx, opts) {
+  const embedded = !!(opts && opts.head);   // VELOX 4 step D: the Doktor's hero shows the number (headEl); this card then holds the details only
   let data = null; let chart = null; let busy = false; let loadedOnce = false;
   const num = h('div', { class: 'sc-num mono', 'data-testid': 'score-value', 'aria-live': 'polite', text: '–' });
   const word = h('div', { class: 'sc-word', 'data-testid': 'score-word' });
@@ -215,15 +216,16 @@ export function mountScoreCard(ctx) {
   const comps = h('ul', { class: 'sc-comps', 'data-testid': 'score-components' });
   const changesBox = h('div', { class: 'sc-changes', 'data-testid': 'score-changes' });
   const check = button({ label: 'Jetzt prüfen', icon: 'refresh', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'score-check' }, onClick: () => run() });
-  const el = h('section', { class: 'card sc-card spot', 'data-testid': 'score-card', 'aria-label': 'PC-Score' },
+  const big = h('div', { class: 'sc-big' + (embedded ? ' sc-big-head' : '') }, h('div', { class: 'sc-num-row' }, num, h('span', { class: 'sc-of', text: 'von 100' })), word, deltaBox, meta);
+  const el = h('section', { class: 'card sc-card spot' + (embedded ? ' is-details' : ''), 'data-testid': 'score-card', 'aria-label': 'PC-Score' },
     h('header', { class: 'sc-head' },
       h('div', { class: 'sc-head-text' },
         h('div', { class: 'eyebrow', text: 'PC-Score' }),
-        h('h2', { class: 'section-title', text: 'So gut ist dein PC eingestellt' }),
+        h('h2', { class: 'section-title', text: embedded ? 'Woraus die Zahl besteht' : 'So gut ist dein PC eingestellt' }),
         h('p', { class: 'section-desc', text: 'Aus echten Signalen deines PCs – kein Benchmark, keine erfundenen Zahlen.' })),
       h('div', { class: 'sc-head-actions' }, check)),
     h('div', { class: 'sc-main' },
-      h('div', { class: 'sc-big' }, h('div', { class: 'sc-num-row' }, num, h('span', { class: 'sc-of', text: 'von 100' })), word, deltaBox, meta),
+      embedded ? null : big,
       chartBox),
     h('div', { class: 'sc-lower' },
       h('div', { class: 'sc-col' }, h('h3', { class: 'sc-h3', text: 'Woraus der Score besteht' }), comps),
@@ -289,10 +291,10 @@ export function mountScoreCard(ctx) {
       const d = await request('GET', '/api/score', undefined, { quietNetwork: true, timeout: 6000 });
       const had = data && data.last ? data.last.at : null;
       data = d;
-      if (!el.isConnected && loadedOnce) return;
+      if (!(embedded ? big : el).isConnected && loadedOnce) return;
       fill(!loadedOnce);
       loadedOnce = true;
-      el.dataset.loaded = '1';
+      el.dataset.loaded = '1'; big.dataset.loaded = '1';
       if (had && d.last && d.last.at !== had) el.dispatchEvent(new CustomEvent('vx-score-update', { bubbles: true }));
     } catch { /* the card stays as it is; the rest of the page works without it */ }
   }
@@ -311,5 +313,5 @@ export function mountScoreCard(ctx) {
   load();
   ctx.on('backups', () => { if (el.isConnected) setTimeout(load, 300); });
   ctx.on('catalog', () => { if (el.isConnected) setTimeout(load, 300); });
-  return { el, load, run };
+  return { el, headEl: embedded ? big : null, load, run };
 }

@@ -220,3 +220,104 @@
   .page-bios .bs-more, .page-bios .bs-stab-head .icon { display: none !important; }
   .page-bios .bs-easy-item .bs-detail { margin-left: 40px; }
 }
+
+/* ------------------------------------------------------------------ VELOX 4 step D: BIOS-Automatik (ui/js/pages/bios-auto.js)
+   Three calm blocks under the hero: "wartet auf den Neustart", "VELOX kann das für dich einstellen", "BIOS-Update".
+   Same system as the rest: hairlines, tokens only, the signal colour only on the one primary button. */
+.ba-pending, .ba-card { display: grid; gap: 16px; padding: 20px 24px; }
+.ba-pending[hidden], .ba-card[hidden] { display: none; }
+.ba-pending { gap: 12px; }
+.ba-pending.is-wait { box-shadow: inset 0 0 0 1px rgba(var(--warn-rgb), .32); }
+.ba-pending.is-done { box-shadow: inset 0 0 0 1px rgba(var(--ok-rgb), .32); }
+.ba-pending.is-fail { box-shadow: inset 0 0 0 1px rgba(var(--err-rgb), .4); }
+.ba-pend-head { display: flex; align-items: center; gap: 14px; }
+.ba-pend-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--s2); color: var(--muted); }
+.is-wait .ba-pend-icon { color: var(--warn); background: rgba(var(--warn-rgb), .12); }
+.is-done .ba-pend-icon { color: var(--ok); background: rgba(var(--ok-rgb), .12); }
+.is-fail .ba-pend-icon { color: var(--err); background: rgba(var(--err-rgb), .12); }
+.ba-pend-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ba-pend-text p { font-size: var(--fs-3); color: var(--muted); max-width: 720px; }
+.ba-pend-actions { flex: none; display: flex; gap: 8px; }
+.ba-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ba-line { display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-3); color: var(--text-2); }
+.ba-line .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.ba-line.is-done .icon { color: var(--ok); }
+.ba-line.is-failed .icon { color: var(--err); }
+.ba-line.is-done { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.ba-head { display: flex; align-items: flex-start; gap: 14px; }
+.ba-head-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); color: var(--text-2); }
+.ba-head-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ba-title { font: 700 17px/1.25 var(--font-display); letter-spacing: -.01em; }
+.ba-desc { font-size: var(--fs-3); color: var(--muted); max-width: 760px; }
+.ba-head-actions { flex: none; display: flex; gap: 8px; align-items: center; }
+.ba-card.is-readonly { box-shadow: inset 0 0 0 1px var(--s4); }
+.ba-note { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--s2); font-size: var(--fs-3); color: var(--text-2); }
+.ba-note .icon { flex: none; margin-top: 2px; }
+.ba-note.is-ok .icon { color: var(--ok); }
+.ba-note.is-info .icon { color: var(--muted); }
+.ba-note p + .btn, .ba-note p + a { margin-top: 8px; }
+.ba-goals { display: grid; }
+.ba-goal { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 4px; }
+.ba-goal + .ba-goal { box-shadow: inset 0 1px 0 var(--s4); }
+.ba-goal-cb { flex: 1; min-width: 0; }
+.ba-goal-meta { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.ba-attr { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.ba-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ba-fine { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--muted); }
+.ba-fine .icon { flex: none; margin-top: 2px; }
+.ba-manual { font-size: var(--fs-3); color: var(--muted); }
+.ba-manual summary { cursor: pointer; color: var(--text-2); }
+.ba-manual ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.ba-applied { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-ctl); background: rgba(var(--ok-rgb), .06); box-shadow: inset 0 0 0 1px rgba(var(--ok-rgb), .26); }
+.ba-applied-head { display: flex; gap: 10px; align-items: center; }
+.ba-applied-head .icon { color: var(--ok); }
+
+.ba-versions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.ba-ver { display: grid; gap: 2px; }
+.ba-ver-label { font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+.ba-ver-num { font: 600 22px/1.1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+.ba-ver.is-new .ba-ver-num { color: var(--text); }
+.ba-ver-arrow { color: var(--faint); display: grid; }
+.ba-block { display: grid; gap: 8px; }
+.ba-h4 { font: 600 var(--fs-3) var(--font); color: var(--text-2); }
+.ba-plain { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-3); color: var(--text-2); }
+.ba-orig summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.ba-orig-text { margin: 8px 0 0; padding: 12px; max-height: 220px; overflow: auto; border-radius: var(--r-ctl); background: var(--s2); font: 12px/1.5 var(--mono); white-space: pre-wrap; color: var(--text-2); }
+.ba-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.ba-checks { list-style: none; margin: 0; padding: 0; display: grid; }
+.ba-check { display: flex; gap: 12px; align-items: flex-start; padding: 9px 2px; }
+.ba-check + .ba-check { box-shadow: inset 0 1px 0 var(--s4); }
+.ba-check-icon { flex: none; margin-top: 1px; color: var(--muted); display: grid; }
+.ba-check.is-ok .ba-check-icon { color: var(--ok); }
+.ba-check.is-fail .ba-check-icon { color: var(--err); }
+.ba-check.is-warn .ba-check-icon { color: var(--warn); }
+.ba-check-text { display: grid; gap: 2px; min-width: 0; }
+.ba-check-text strong { font-size: var(--fs-3); }
+.ba-check-text p { font-size: 12.5px; color: var(--muted); max-width: 760px; }
+.ba-check-text .ba-check-fix { color: var(--text-2); }
+.ba-method { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-3); color: var(--text-2); max-width: 820px; }
+.ba-method .icon { flex: none; margin-top: 2px; color: var(--muted); }
+.ba-tech { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.ba-tech code { font: 12px/1.4 var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
+.ba-blockers { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--muted); max-width: 640px; }
+.ba-blockers .icon { flex: none; margin-top: 2px; color: var(--err); }
+.ba-checking { display: flex; gap: 10px; align-items: center; font-size: var(--fs-3); color: var(--muted); }
+.ba-guided { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-ctl); background: var(--s2); }
+.ba-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--fs-3); color: var(--text-2); }
+
+.ba-dlg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ba-dlg-row { display: flex; gap: 10px; align-items: center; }
+.ba-dlg-warn { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.ba-dlg-warn .icon { flex: none; margin-top: 2px; }
+.ba-dlg-pw { display: grid; gap: 6px; }
+.ba-warn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ba-warn-list li { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-3); color: var(--text-2); }
+.ba-warn-list .icon { flex: none; margin-top: 2px; color: var(--err); }
+.ba-dlg-ver { display: flex; align-items: center; gap: 10px; font-size: 18px; color: var(--text); }
+@media (max-width: 760px) {
+  .ba-pend-head, .ba-head, .ba-goal { flex-wrap: wrap; }
+  .ba-goal-meta { justify-content: flex-start; }
+  .ba-pending, .ba-card { padding: 16px; }
+}
+@media print { .page-bios .ba-pending, .page-bios .ba-card { display: none !important; } }

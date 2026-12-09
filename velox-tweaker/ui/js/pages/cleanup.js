@@ -6,6 +6,7 @@
 import { icon } from '../icons.js';
 import { h, clear, button, checkbox, countUp, fmtBytes, fmtNumber, emptyState, stagger, toast, badge, needsBadge, confirmDialog, riskBadge, append, fmtRelative, fmtDate, segmented, setBar, spinner, plural } from '../ui.js';
 import { api, pollJob, request } from '../api.js';
+import { mountSpace } from './space.js';   // VELOX 4: the Speicher-Analyse moved here from the PC-Doktor
 
 const PRESETS = [
   { value: 'quick', label: 'Schnell', icon: 'zap', tiers: ['quick'], hint: 'Nur sichere Caches, Temp-Dateien und alte Berichte. Du merkst danach nichts – außer mehr freiem Platz.' },
@@ -477,6 +478,7 @@ export default {
     append(el, hero, appsNote,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Was gelöscht werden kann' }), h('p', { class: 'section-desc', text: 'Nur Dateien, die Windows und Programme jederzeit neu anlegen. Anmeldungen, Cookies, Verlauf, Passwörter und Spielstände bleiben.' }))),
       groupsBox, missingBox,
+      mountSpace(ctx).el,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Reparatur' }), h('p', { class: 'section-desc', text: 'Werkzeuge für typische Windows-Probleme. Jedes zeigt dir live, was passiert.' }))),
       repairNote,
       repairs.length ? repairGrid : h('section', { class: 'card pad-24' }, emptyState({ icon: 'wrench', title: 'Keine Reparatur-Werkzeuge', text: 'Der Katalog enthält noch keine Reparaturen.' })));

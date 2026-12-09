@@ -8,6 +8,7 @@
 import { icon } from '../icons.js';
 import { h, clear, button, badge, riskBadge, emptyState, stagger, toast, append, plural, confirmDialog, dialog, checkbox, fmtNumber, skeleton } from '../ui.js';
 import { qrSvg } from '../qr.js';
+import { mountBiosAuto } from './bios-auto.js';
 
 // The checklist page of the VELOX website (velox-tweaker/website/bios.html, GitHub Pages). The one
 // place the address lives: change it here if the site moves. The phone page reads the fragment
@@ -97,6 +98,7 @@ export default {
     const einfach = ctx.isSimple();
     let res = ctx.cache.bios || null;
     let scanning = false;
+    let autoStarted = false;
     const open = new Set();   // expanded item ids (survive a re-render)
 
     // ---------------------------------------------------------------- hero
@@ -108,6 +110,9 @@ export default {
     const printBtn = button({ label: 'Drucken', icon: 'printer', variant: 'secondary', onClick: () => printList(), attrs: { 'data-testid': 'bios-print', title: 'Liste drucken oder als PDF speichern' } });
     const rescanBtn = button({ label: 'Neu prüfen', icon: 'refresh', variant: 'ghost', size: 'sm', onClick: () => scan(true), attrs: { 'data-testid': 'bios-rescan' } });
     const rebootNote = h('p', { class: 'bs-reboot-note', 'data-testid': 'bios-reboot-note', hidden: true });
+    // VELOX 4: Dell / HP / Lenovo PCs can be set through the vendor's official interface - the text follows the data (general.intro)
+    const introP = h('p', { class: 'bs-intro', 'data-testid': 'bios-intro', text: 'VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst. Nur bei Dell-, HP- und Lenovo-PCs setzt es einzelne sichere Schalter selbst – nur nach deiner Bestätigung. Sonst ändert VELOX nichts im BIOS.' });
+    const auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false) });
     const hero = h('section', { class: 'card bs-hero', 'aria-label': 'BIOS-Check' },
       h('div', { class: 'bs-hero-main' },
         h('div', { class: 'bs-count' },
@@ -115,7 +120,7 @@ export default {
           h('div', { class: 'bs-count-line' }, countNum, countOf),
           countSub),
         h('div', { class: 'bs-hero-side' },
-          h('p', { class: 'bs-intro', text: 'VELOX ändert nichts im BIOS – es liest nur aus und zeigt dir, was du selbst einstellen kannst.' }),
+          introP,
           h('div', { class: 'bs-actions' }, rebootBtn, phoneBtn, printBtn),
           rebootNote)),
       h('div', { class: 'bs-hero-foot' }, h('span', { class: 'bs-scanned muted' }), rescanBtn));
@@ -137,15 +142,21 @@ export default {
       append(el,
         printHead,
         hero,
+        auto.pendingEl,
         sysLine,
         h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), keyLine)),
         h('section', { class: 'card bs-list-card' }, easyBox),
+        auto.settingsEl,
+        auto.updateEl,
         warnHead,
         warnBox,
         h('div', { class: 'bs-more' }, ctx.moreControlLink('bios', 'Alle Punkte, Risiko-Hinweise und Feintuning')));
     } else append(el,
       printHead,
       hero,
+      auto.pendingEl,
+      auto.settingsEl,
+      auto.updateEl,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Was VELOX über Mainboard, BIOS und Hardware gelesen hat.' }))),
       sys,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Passt dein PC?' }), h('p', { class: 'section-desc', text: 'Wichtige Hinweise, bevor du ins BIOS gehst.' }))),
@@ -173,6 +184,7 @@ export default {
       countSub.textContent = s.total ? (s.ok === s.total ? 'Alles passt – dein BIOS ist gut eingestellt.' : [s.todo ? plural(s.todo, 'Punkt fehlt', 'Punkte fehlen') : null, s.unknown ? s.unknown + ' unklar – im BIOS prüfen' : null].filter(Boolean).join(' · ')) : 'Für deinen PC gibt es nichts zu prüfen.';
       countSub.classList.toggle('is-todo', !!s.todo);
       el.querySelector('.bs-scanned').textContent = res.scanned ? 'Gelesen ' + fmtTime(res.scanned) : '';
+      if ((texts().general || {}).intro) introP.textContent = texts().general.intro;
       const rb = res.reboot || {};
       rebootBtn.disabled = !rb.available;
       rebootBtn.title = rb.available ? 'Der PC startet neu und öffnet direkt das BIOS' : (rb.reason || '');
@@ -408,6 +420,7 @@ export default {
         ctx.cache.bios = res;
         phoneBtn.disabled = false; printBtn.disabled = false;
         render();
+        if (!autoStarted) { autoStarted = true; auto.start(); }
         if (manual) toast({ type: 'ok', title: 'BIOS neu geprüft', text: res.summary ? res.summary.ok + ' von ' + res.summary.total + ' Punkten passen schon.' : '' });
         // the Übersicht shows board + RAM profile from the profile, which the scan just refreshed
         ctx.refreshState && ctx.refreshState();
@@ -475,6 +488,7 @@ export default {
     }
 
     render();
+    if (res) { autoStarted = true; setTimeout(() => { if (el.isConnected) auto.start(); }, 0); }
     // first visit: read the PC - right away, or as soon as a running job (the start-up scan) is done
     if (!res) {
       if (ctx.busy) { scanning = true; renderEmpty(); scanning = false; }

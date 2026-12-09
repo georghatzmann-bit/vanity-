@@ -28,6 +28,9 @@ import * as sample from './sample-data.mjs';
 import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
 // ---- PC-Doktor: /api/doctor/* + doctor-* jobs (tests/ui/mock-doctor.mjs)
 import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
+// >>> BIOS-AUTOMATIK (step D) >>>
+import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto } from './mock-bios.mjs';
+// <<< BIOS-AUTOMATIK <<<
 // ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
 import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen (tests/ui/mock-wave2.mjs)
@@ -293,7 +296,7 @@ function journalFor(t, mode) {
 
 // ---------------------------------------------------------------- jobs
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'profile-apply', 'plan-apply', 'plan-undo']);
+const MUTATING = new Set(['apply', 'revert', 'restorepoint', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'explorer-restart', 'reboot', 'restorepoint-clean', 'bios-reboot', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'profile-apply', 'plan-apply', 'plan-undo']);
 
 function newJob(type, params) {
   const job = { id: crypto.randomBytes(6).toString('hex'), type, status: 'running', progress: 0, step: 'Wird vorbereitet …', log: [], result: null, error: null, _cancel: false, _params: params,
@@ -853,7 +856,7 @@ const JOBS = {
   // step with core/Bios.ps1 by the 'bios' backend test)
   async 'bios-scan'(p, ctx) {
     ctx.step('Lese BIOS und Mainboard …', 0.2); await ctx.tick(0.6);
-    const r = JSON.parse(JSON.stringify(biosSample()[W.biosFixture]));
+    const r = biosAutoScan() || JSON.parse(JSON.stringify(biosSample()[W.biosFixture])); // biosAutoScan: the BIOS-Automatik fake PCs (mock-bios.mjs)
     r.scanned = iso(new Date());
     if (W.state.profile) {
       const f = r.facts;
@@ -879,6 +882,8 @@ const JOBS = {
 Object.assign(JOBS, labJobs);
 // ---- PC-Doktor jobs
 Object.assign(JOBS, doctorJobs);
+// ---- BIOS-Automatik jobs (step D)
+Object.assign(JOBS, biosAutoJobs);
 // ---- KI-Spiel-Tuner jobs
 Object.assign(JOBS, tunerJobs);
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
@@ -1294,11 +1299,13 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (m('GET', /^\/api\/plan\/runs$/)) return send(res, 200, { runs: W.planRuns });
   if (m('GET', /^\/api\/plan\/sources$/)) return send(res, 200, { sources: Object.entries(PLAN_SOURCES).map(([id, x]) => ({ id, name: x.name, purpose: x.purpose, risky: x.risky })), kinds: ['tweak', 'action'], reserved: ['netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask'] });
   if (p.startsWith('/api/lab/') && labRoute(req, p, url, body, send, res)) return;
+  // ---- BIOS-Automatik routes (step D): /api/bios/pending, /api/bios/capabilities
+  if (p.startsWith('/api/bios/') && biosAutoRoute(req, p, send, res)) return;
   // ---- PC-Doktor routes
   if (p.startsWith('/api/doctor/') && doctorRoute(req, p, url, body, send, res)) return;
   // ---- KI-Spiel-Tuner routes
@@ -1310,7 +1317,7 @@ async function handle(req, res) {
   if ((p.startsWith('/api/hints') || p === '/api/tour') && hintsMock.route(req, p, url, body, send, res)) return;
   if (m('POST', /^\/__mock\/hints$/)) return send(res, 200, hintsMock.control(body));
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
-  if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture) });
+  if (m('POST', /^\/__mock\/doctor$/)) return send(res, 200, { fixture: doctorFixture(body.fixture, body) });
   if (m('POST', /^\/__mock\/ai$/)) {
     if (['ready', 'logged-out', 'missing'].includes(body.claudeCode)) W.claudeCode = body.claudeCode;
     if ('failNext' in body) W.aiFailNext = body.failNext || null;
@@ -1318,6 +1325,8 @@ async function handle(req, res) {
     return send(res, 200, { claudeCode: W.claudeCode, settings: W.settings });
   }
   if (m('POST', /^\/__mock\/bios$/)) { if (body.fixture && biosSample()[body.fixture]) W.biosFixture = body.fixture; return send(res, 200, { fixture: W.biosFixture }); }
+  if (m('POST', /^\/__mock\/biosauto$/)) return send(res, 200, setBiosAuto(body)); // step D: { scenario, update, reboot, reset }
+  if (m('GET', /^\/__mock\/biosauto$/)) return send(res, 200, setBiosAuto({}));
   if (m('POST', /^\/__mock\/mode$/)) { W.hosted = !!body.hosted; return send(res, 200, { hosted: W.hosted }); }
   if (m('POST', /^\/__mock\/state$/)) { if (body.needs) Object.assign(W.state.needs, body.needs); return send(res, 200, W.state); }
   return send(res, 404, { error: 'not found' });

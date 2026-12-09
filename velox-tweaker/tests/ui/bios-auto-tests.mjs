@@ -1,0 +1,323 @@
+// UI end-to-end tests of VELOX 4 step D (Gesundheit + BIOS-Automatik):
+//   - BIOS page: "wartet auf Neustart" line + the automatic re-check, the card "VELOX kann das für dich einstellen" (Dell / HP / Lenovo only,
+//     ONE confirmation for all ticked goals, a password field only when the BIOS has a password, Rückgängig, "Jetzt neu starten"), the honest
+//     read-only text for ASUS / MSI / Gigabyte / ASRock, the card "BIOS-Update" (status, source, changelog, check list, "Jetzt aktualisieren"
+//     only when the backend says canStart, warning dialog with a mandatory tick, guided = instructions);
+//   - PC-Doktor: ONE headline number, tiles that fill in from job.partial, quick scan on open / full on the button;
+//   - Speicher-Analyse on the page "Aufräumen".
+// Registered from run-ui-tests.mjs (registerBiosAuto). The mock plays the backend's own output (tests/ui/biosauto-sample.json); in --real
+// every scenario gets its own simulate server with the fake PC of tests/fixtures/biosauto (env VELOX_BIOSAUTO_FIXTURE) so nothing is shared.
+export function registerBiosAuto(H) {
+  const { test, assert, openApp, goPage, shot, api, startServer, stopServer, MODE } = H;
+  const MOCK = MODE === 'mock';
+
+  // fake PCs: [BIOS board fixture, vendor-interface fixture] for --real; the mock scenario names for --mock
+  const PCS = {
+    dell: { bios: 'dell-alienware', auto: 'dell-alienware', mock: { scenario: 'dell', update: 'dell' } },
+    hp: { bios: 'hp-omen', auto: 'hp-omen', mock: { scenario: 'hp', update: 'hp' } },
+    'dell-update': { bios: 'dell-precision-3680', auto: 'dell-precision', mock: { scenario: 'dell', update: 'dell' } },
+    asus: { bios: null, auto: null, mock: { scenario: 'asus', update: 'asus' } }
+  };
+
+  /** Runs fn(tt) with the test context pointed at the fake PC `name` (a server of its own in --real). */
+  async function withPc(t, name, fn, { einfach = false } = {}) {
+    const n0 = t.contexts.length;
+    const closeMine = async () => { for (const c of t.contexts.splice(n0)) { try { await c.close(); } catch { /* closed */ } } };   // no page keeps polling a server that is reset or stopped
+    const pc = PCS[name];
+    if (MOCK) {
+      await api(t.server, 'POST', '/__mock/biosauto', Object.assign({ reset: true }, pc.mock));
+      await api(t.server, 'POST', '/__mock/reset').catch(() => {});
+      await api(t.server, 'POST', '/__mock/biosauto', Object.assign({ reset: true }, pc.mock));
+      await prep(t.server, einfach);
+      try { return await fn(t); } finally { await closeMine(); await api(t.server, 'POST', '/__mock/biosauto', { reset: true }).catch(() => {}); }   // later tests find the default PC again
+    }
+    if (!pc.auto) return fn(t);
+    const s = await startServer([], { keepMode: true, env: { VELOX_BIOS_FIXTURE: pc.bios, VELOX_BIOSAUTO_FIXTURE: pc.auto } });
+    try {
+      await prep(s, einfach);
+      return await fn(Object.assign(Object.create(t), { server: s }));
+    } finally { await closeMine(); stopServer(s); }
+  }
+  async function prep(server, einfach) {
+    await api(server, 'POST', '/api/settings', { introMode: 'off', setup: { done: true }, advanced: einfach ? 'none' : 'all' });
+    if (MOCK) await api(server, 'POST', '/__mock/hints', { reset: true, findings: [] });
+    await api(server, 'POST', '/api/tour', { action: 'skip' });
+  }
+  const text = (page, sel) => page.textContent(sel).then(x => (x || '').replace(/\s+/g, ' ').trim());
+  async function openBios(t) {
+    const page = await openApp(t, '');
+    await goPage(page, 'bios');
+    return page;
+  }
+  const calls = async (t) => MOCK ? (await api(t.server, 'GET', '/__mock/biosauto')).json.calls : [];
+
+  // ------------------------------------------------------------------ BIOS settings
+  test('BIOS-Automatik: Dell – Auswahl, EINE Sammelbestätigung, "wartet auf Neustart", Neustart und automatische Nachprüfung', async (t) => {
+    await withPc(t, 'dell', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      assert(/Dell-, HP- und Lenovo/.test(await text(page, '[data-testid="bios-intro"]')) && /ASUS, MSI, Gigabyte und ASRock/.test(await text(page, '[data-testid="bios-intro"]')) && !/^VELOX ändert nichts im BIOS/.test(await text(page, '[data-testid="bios-intro"]')), 'the intro names who VELOX can set and who not: ' + await text(page, '[data-testid="bios-intro"]'));
+      assert(/VELOX kann das für dich einstellen/.test(await text(page, '[data-testid="bios-settings"]')), 'card title');
+      assert(/offizielle Schnittstelle von Dell/.test(await text(page, '[data-testid="bios-settings"]')), 'says it goes through the vendor interface');
+      const goals = await page.$$eval('[data-testid="bios-goals"] .ba-goal', els => els.map(e => e.dataset.goal));
+      assert(goals.length === 5 && goals.includes('secure-boot') && goals.includes('ram-profile'), 'five goals: ' + goals);
+      assert(await page.$eval('[data-testid="bios-pending"]', e => e.hidden), 'nothing pending yet: the line is hidden');
+      await shot(page, 'v4-bios-settings-1360');
+      // untick one: the button counts
+      assert(/5 Einstellungen setzen/.test(await text(page, '[data-testid="bios-apply"]')), 'button counts: ' + await text(page, '[data-testid="bios-apply"]'));
+      await page.click('[data-testid="bios-goal-ram-profile"] >> xpath=ancestor::label[1]');
+      assert(/4 Einstellungen setzen/.test(await text(page, '[data-testid="bios-apply"]')), 'button follows the ticks: ' + await text(page, '[data-testid="bios-apply"]'));
+      await page.click('[data-testid="bios-apply"]');
+      await page.waitForSelector('.layer .dialog [data-testid="bios-apply-confirm"]');
+      const dlg = await text(page, '.layer .dialog');
+      assert(/4 BIOS-Einstellungen setzen/.test(dlg) && /Secure Boot/.test(dlg) && /Neustart/.test(dlg), 'ONE confirmation listing the four goals: ' + dlg.slice(0, 160));
+      assert(!(await page.$('.layer .dialog [data-testid="bios-pw"]')), 'no password field: this BIOS has no password');
+      assert((await page.$$('.layer .dialog .ba-dlg-list > li')).length === 4, 'four rows in the dialog');
+      await shot(page, 'v4-bios-confirm-1360');
+      await page.click('.layer .dialog [data-testid="bios-apply-confirm"]');
+      await page.waitForSelector('[data-testid="bios-applied"]', { timeout: 60000 });
+      assert((await page.$$('[data-testid="bios-applied"] .ba-line.is-done')).length === 4, 'four lines "vorher -> nachher"');
+      assert(/Disabled → Enabled|Aus → An|→/.test(await text(page, '[data-testid="bios-applied"]')), 'before and after are shown');
+      // the status line
+      await page.waitForSelector('[data-testid="bios-pending"]:not([hidden])', { timeout: 15000 });
+      assert(/4 Änderungen warten auf den Neustart/.test(await text(page, '[data-testid="bios-pending-title"]')), 'status line: ' + await text(page, '[data-testid="bios-pending-title"]'));
+      await page.$eval('[data-testid="bios-pending"]', e => e.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(300);
+      await shot(page, 'v4-bios-pending-1360');
+      if (MOCK) { const c = await calls(tt); assert(c.length === 1 && c[0].type === 'apply' && c[0].confirm === true && c[0].goals.length === 4 && !c[0].goals.includes('ram-profile'), 'one apply job with confirm and the four goals: ' + JSON.stringify(c)); }
+      // restart (asks first), then VELOX re-reads the BIOS by itself
+      await page.click('[data-testid="bios-restart"]');
+      await page.waitForSelector('.layer .dialog [data-action="confirm"]');
+      assert(/Neustart, kein Herunterfahren/.test(await text(page, '.layer .dialog')), 'restart dialog');
+      await page.click('.layer .dialog [data-action="confirm"]');
+      await page.waitForSelector('[data-testid="bios-recheck-lines"] .ba-line.is-done', { timeout: 60000 });
+      assert((await page.$$('[data-testid="bios-recheck-lines"] .ba-line.is-done')).length === 4, 'after the restart all four are confirmed: ' + await text(page, '[data-testid="bios-pending"]'));
+      assert(/Nach dem Neustart/.test(await text(page, '[data-testid="bios-pending-title"]')), 'title after the re-check: ' + await text(page, '[data-testid="bios-pending-title"]'));
+      assert(!(await page.$('[data-testid="bios-restart"]')), 'no restart button once nothing waits');
+      await shot(page, 'v4-bios-rechecked-1360');
+      await page.click('[data-testid="bios-pending-hide"]');
+      await page.waitForSelector('[data-testid="bios-pending"][hidden]', { state: 'attached', timeout: 5000 });
+    });
+  });
+
+  test('BIOS-Automatik: Dell – "Rückgängig" setzt die alten Werte zurück und nimmt die Vormerkung weg', async (t) => {
+    await withPc(t, 'dell', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      await page.click('[data-testid="bios-apply"]');
+      await page.click('.layer .dialog [data-testid="bios-apply-confirm"]');
+      await page.waitForSelector('[data-testid="bios-applied"]', { timeout: 60000 });
+      await page.click('[data-testid="bios-revert"]');
+      await page.waitForFunction(() => !document.querySelector('[data-testid="bios-applied"]'), null, { timeout: 60000 });
+      await page.waitForFunction(() => /Zurückgesetzt/.test(document.getElementById('toasts').textContent), null, { timeout: 15000 });
+      if (MOCK) assert((await calls(tt)).some(c => c.type === 'revert' && c.backupId), 'the revert job got the backup id');
+      await page.waitForSelector('[data-testid="bios-pending"][hidden]', { state: 'attached', timeout: 15000 });
+    });
+  });
+
+  test('BIOS-Automatik: HP – Passwortfeld nur wegen des BIOS-Passworts; ohne Passwort fragt VELOX noch einmal; nichts bleibt gespeichert', async (t) => {
+    await withPc(t, 'hp', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      assert(/Passwort/.test(await text(page, '[data-testid="bios-settings"]')), 'says the BIOS has a password');
+      await page.click('[data-testid="bios-apply"]');
+      await page.waitForSelector('.layer .dialog [data-testid="bios-pw"]');
+      assert(await page.$eval('.layer .dialog [data-testid="bios-pw"]', e => e.type === 'password' && e.autocomplete === 'off'), 'a real password field');
+      // no password: the backend asks for it, VELOX asks again
+      await page.click('.layer .dialog [data-testid="bios-apply-confirm"]');
+      await page.waitForFunction(() => /falsch oder fehlt/.test((document.querySelector('.layer .dialog') || {}).textContent || ''), null, { timeout: 30000 });
+      await page.fill('.layer .dialog [data-testid="bios-pw"]', 'omen-test-pw');
+      await page.click('.layer .dialog [data-testid="bios-apply-confirm"]');
+      await page.waitForSelector('[data-testid="bios-applied"]', { timeout: 60000 });
+      assert((await page.$$('[data-testid="bios-applied"] .ba-line.is-done')).length >= 1, 'applied with the password');
+      assert(!(await page.$('[data-testid="bios-pw"]')), 'the password field is gone');
+      const stored = await page.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)) + document.body.innerHTML);
+      assert(!/omen-test-pw/.test(stored), 'the password is nowhere in the page or the browser storage');
+      if (MOCK) { const c = await calls(tt); assert(c.length === 2 && !c[0].password && c[1].password === true, 'first without, then with a password (flag only): ' + JSON.stringify(c)); }
+    });
+  });
+
+  test('BIOS-Automatik: ASUS/MSI/Gigabyte/ASRock – ehrlicher Text statt Knopf, kein Job, Update nur als Anleitung', async (t) => {
+    await withPc(t, 'asus', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-settings"]:not([hidden])', { timeout: 60000 });
+      const caps = (await api(tt.server, 'GET', '/api/bios/capabilities')).json;
+      assert(caps.settingsWritable === false && caps.readOnlyText, 'the backend says read-only: ' + JSON.stringify(caps));
+      const card = await text(page, '[data-testid="bios-settings"]');
+      assert(card.includes(caps.readOnlyText.slice(0, 40)), 'the card shows the backend text: ' + card.slice(0, 200));
+      assert(!(await page.$('[data-testid="bios-apply"]')) && !(await page.$('[data-testid="bios-goals"]')), 'no apply button, no goal list');
+      assert(await page.$eval('[data-testid="bios-pending"]', e => e.hidden), 'no pending line');
+      // the update card does not search by itself here; clicking it gives instructions only
+      await page.waitForSelector('[data-testid="bios-update-check"]', { timeout: 15000 });
+      assert(!(await page.$('[data-testid="bios-update-go"]')), 'no "Jetzt aktualisieren" on a read-only board');
+      await page.click('[data-testid="bios-update-check"]');
+      await page.waitForSelector('[data-testid="bios-guided"]', { timeout: 60000 });
+      assert((await page.$$('[data-testid="bios-guided"] ol li')).length >= 3, 'steps');
+      assert(await page.$eval('[data-testid="bios-update-status"]', e => e.dataset.status === 'manual'), 'status manual');
+      assert(!(await page.$('[data-testid="bios-update-go"]')), 'still no update button');
+      assert(/EZ Flash|USB/.test(await text(page, '[data-testid="bios-guided"]')), 'names the safe way for ASUS');
+      if (MOCK) { const st = (await api(tt.server, 'GET', '/__mock/stats')).json; assert(!st.jobs['bios-settings'] && !st.jobs['bios-settings-apply'], 'no settings job ran on a read-only board: ' + JSON.stringify(st.jobs)); }
+      await shot(page, 'v4-bios-readonly-1360');
+    });
+  });
+
+  // ------------------------------------------------------------------ BIOS update
+  test('BIOS-Update: Angebot mit Quelle, Änderungsliste, Prüfliste; "Jetzt aktualisieren" nur mit Warn-Dialog und Pflicht-Haken; danach Neustart und Prüfung', async (t) => {
+    await withPc(t, 'dell-update', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 90000 });
+      assert(/1\.26\.1/.test(await text(page, '[data-testid="bios-update-latest"]')), 'new version: ' + await text(page, '[data-testid="bios-update-latest"]'));
+      assert(/Quelle: .*Dell/i.test(await text(page, '[data-testid="bios-update"]')), 'names the official source');
+      assert((await page.$$('[data-testid="bios-changelog"] li')).length >= 1, 'plain-language change list');
+      const checks = await page.$$eval('[data-testid="bios-checks"] .ba-check', els => els.map(e => e.dataset.check + ':' + e.dataset.state));
+      assert(checks.length >= 5 && checks.some(c => c.startsWith('bitlocker')) && checks.some(c => c.startsWith('games')), 'check list: ' + checks);
+      assert(await page.$eval('[data-testid="bios-method"]', e => e.dataset.kind === 'dell-dup'), 'the official Dell package is the method');
+      const go = '[data-testid="bios-update-go"]';
+      assert(await page.$eval(go, e => !e.disabled), 'all checks passed: the button is on');
+      await page.$eval('[data-testid="bios-update"]', e => e.scrollIntoView({ block: 'start' }));
+      await shot(page, 'v4-bios-update-1360');
+      await page.click(go);
+      await page.waitForSelector('.layer .dialog [data-testid="bios-update-confirm"]');
+      const dlg = await text(page, '.layer .dialog');
+      assert(/Stromausfall|Strom|Netzteil/i.test(dlg) && /1\.26\.1/.test(dlg), 'the warning names the risk and the versions: ' + dlg.slice(0, 200));
+      assert(await page.$eval('.layer .dialog [data-testid="bios-update-confirm"]', e => e.disabled), 'cannot confirm without the tick');
+      await shot(page, 'v4-bios-update-warning-1360');
+      await page.click('.layer .dialog [data-testid="bios-update-ack"] >> xpath=ancestor::label[1]');
+      assert(await page.$eval('.layer .dialog [data-testid="bios-update-confirm"]', e => !e.disabled), 'the tick enables it');
+      await page.click('.layer .dialog [data-testid="bios-update-confirm"]');
+      await page.waitForSelector('[data-testid="bios-update-done"]', { timeout: 90000 });
+      if (MOCK) { const c = await calls(tt); assert(c.some(x => x.type === 'update' && x.confirm && x.acknowledged && x.token), 'confirm + acknowledged + the offer token were sent: ' + JSON.stringify(c)); }
+      await page.waitForSelector('[data-testid="bios-pending"]:not([hidden])');
+      assert(/BIOS-Update/.test(await text(page, '[data-testid="bios-pending"]')), 'the status line mentions the update');
+      await shot(page, 'v4-bios-update-prepared-1360');
+      await page.click('[data-testid="bios-update-restart"]');
+      await page.waitForSelector('.layer .dialog [data-action="confirm"]');
+      await page.click('.layer .dialog [data-action="confirm"]');
+      await page.waitForSelector('[data-testid="bios-recheck-lines"] .ba-line.is-done', { timeout: 90000 });
+      assert(/BIOS-Update erfolgreich/.test(await text(page, '[data-testid="bios-recheck-lines"]')), 'verified after the restart: ' + await text(page, '[data-testid="bios-recheck-lines"]'));
+      await shot(page, 'v4-bios-update-verified-1360');
+    });
+  });
+
+  test('BIOS-Update: eine nicht bestandene Prüfung sperrt den Knopf und sagt warum (Laptop am Akku)', async (t) => {
+    if (!MOCK) return;   // the blocked state needs the battery to be low: the backend test (BiosAuto.Tests.ps1) covers it, the mock plays its output
+    await withPc(t, 'dell', async (tt) => {
+      await api(tt.server, 'POST', '/__mock/biosauto', { update: 'lenovo-blocked' });
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 60000 });
+      assert(await page.$eval('[data-testid="bios-update-go"]', e => e.disabled), 'the button is off');
+      assert(/Noch nicht/.test(await text(page, '[data-testid="bios-update-blockers"]')) && /Akku|Netzteil/.test(await text(page, '[data-testid="bios-update-blockers"]')), 'says why: ' + await text(page, '[data-testid="bios-update-blockers"]'));
+      assert((await page.$$('[data-testid="bios-checks"] .ba-check.is-fail')).length >= 2, 'the failed checks are marked');
+      await page.click('[data-testid="bios-update-go"]', { force: true, timeout: 1500 }).catch(() => {});
+      assert(!(await page.$('.layer .dialog')), 'no dialog opens from a disabled button');
+      await page.$eval('[data-testid="bios-update"]', e => e.scrollIntoView({ block: 'start' }));
+      await shot(page, 'v4-bios-update-blocked-1360');
+    });
+  });
+
+  test('BIOS-Automatik: auch in der einfachen Ansicht – kein technischer Text, dieselben Knöpfe, Erweitert zeigt die Schnittstelle', async (t) => {
+    await withPc(t, 'dell', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      assert(!(await page.$('.ba-attr')) && !(await page.$('.ba-fine code')), 'no attribute names in the simple view');
+      assert(!(await page.$('[data-testid="bios-update-tech"]')), 'no hashes in the simple view');
+      await shot(page, 'v4-bios-einfach-1360');
+    }, { einfach: true });
+    await withPc(t, 'dell', async (tt) => {
+      const page = await openBios(tt);
+      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      assert((await page.$$('.ba-attr')).length >= 1, 'Erweitert: the BIOS attribute names show');
+      assert(/Schnittstelle:/.test(await text(page, '[data-testid="bios-settings"]')), 'Erweitert: the interface is named');
+    });
+  });
+
+  // ------------------------------------------------------------------ PC-Doktor
+  test('PC-Doktor: EINE Kopfzahl (der PC-Score im Kopf), Details nur mit Erweitert', async (t) => {
+    const page = await openApp(t, 'doctor');
+    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForFunction(() => { const e = document.querySelector('.dr-hero [data-testid="score-value"]'); return !!e && !e._cu && /^\d+$/.test(e.textContent.trim()); }, null, { timeout: 30000 });
+    assert((await page.$$('[data-testid="score-value"]')).length === 1, 'exactly one headline number');
+    assert(await page.$('.dr-hero .sc-num') && await page.$('.dr-hero [data-testid="doctor-headline"]'), 'number and sentence in one hero');
+    assert(await page.$('[data-testid="score-card"] [data-testid="score-components"]'), 'Erweitert: what the number is made of');
+    await shot(page, 'v4-doctor-hero-1360');
+  });
+
+  test('PC-Doktor: einfache Ansicht – Kopfzahl ja, Aufschlüsselung hinter "Erweitert"', async (t) => {
+    const page = await openApp(t, 'doctor');
+    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForFunction(() => { const e = document.querySelector('.dr-hero [data-testid="score-value"]'); return !!e && /^\d+$/.test(e.textContent.trim()); }, null, { timeout: 30000 });
+    assert(!(await page.$('[data-testid="score-card"]')), 'no component list in the simple view');
+    assert(await page.$('[data-testid="doctor-more"] [data-testid="more-control"]'), 'a link to Erweitert');
+    await page.click('[data-testid="doctor-more"] [data-testid="more-control"]');
+    await page.waitForSelector('[data-testid="score-card"] [data-testid="score-components"]', { timeout: 15000 });
+    assert((await page.$$('[data-testid="score-value"]')).length === 1, 'still exactly one headline number');
+  }, { einfach: true });
+
+  test('PC-Doktor: Kacheln füllen sich aus job.partial (fertig = Note, sonst Skelett); beim Öffnen "quick", auf dem Knopf "full"', async (t) => {
+    if (!MOCK) return;   // the pace of the scan can only be slowed in the mock; the real shape of job.partial is tested by Doctor.Tests.ps1 and tempo-tests
+    await api(t.server, 'POST', '/__mock/reset');
+    await prep(t.server, false);
+    await api(t.server, 'POST', '/__mock/doctor', { fixture: 'sick', slowMs: 450 });
+    // not openApp(): that waits until VELOX is idle, i.e. until the scan is over - this test watches it run
+    const bctx = await t.browser.newContext({ viewport: { width: 1360, height: 880 } });
+    t.contexts.push(bctx);
+    const page = await bctx.newPage();
+    t.watch(page);
+    await page.goto(t.server.url + '#/doctor');
+    await page.waitForSelector('[data-testid="doctor-tiles"]', { timeout: 30000 });
+    // at one moment some tiles are finished and others still wait: the tiles come one by one, not all at the end
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="doctor-tiles"] [data-state="done"]').length >= 1 && document.querySelectorAll('[data-testid="doctor-tiles"] [data-state="pending"]').length >= 1, null, { timeout: 20000, polling: 50 });
+    const mid = await page.$$eval('[data-testid="doctor-tiles"] .dr-area-card', els => els.map(e => e.dataset.area + ':' + e.dataset.state));
+    assert(mid.length === 7 && mid.some(x => x.endsWith(':done')) && mid.some(x => x.endsWith(':pending')), 'partial tiles: ' + mid);
+    assert(await page.$('[data-testid="doctor-tiles"] [data-state="pending"] .skeleton, [data-testid="doctor-tiles"] [data-state="pending"] [class*="skel"]'), 'a skeleton where it is still pending');
+    assert(/Untersuchung läuft/.test(await text(page, '[data-testid="doctor-headline"]')), 'headline says it is running: ' + await text(page, '[data-testid="doctor-headline"]'));
+    await shot(page, 'v4-doctor-partial-1360');
+    await page.waitForSelector('[data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('[data-testid="doctor-progress"]:not([hidden])'), null, { timeout: 30000 });
+    let scans = (await api(t.server, 'GET', '/api/doctor/scans')).json.scans;
+    assert(scans.length === 1 && scans[0].mode === 'quick', 'opening the page runs a quick scan: ' + JSON.stringify(scans));
+    await api(t.server, 'POST', '/__mock/doctor', { slowMs: 0 });
+    await page.click('[data-testid="doctor-scan"]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid="doctor-progress"]:not([hidden])'), null, { timeout: 30000 });
+    scans = (await api(t.server, 'GET', '/api/doctor/scans')).json.scans;
+    assert(scans.length === 2 && scans[1].mode === 'full', 'the button runs the full scan: ' + JSON.stringify(scans));
+  });
+
+  // ------------------------------------------------------------------ Speicher-Analyse bei Aufräumen
+  test('Speicher-Analyse: gehört zu "Aufräumen" – Karte, Messung, Karte der Ordner, Sprung zur Reinigung', async (t) => {
+    const page = await openApp(t, '');
+    await goPage(page, 'cleanup');
+    await page.waitForSelector('[data-testid="space-card"]', { timeout: 30000 });
+    assert(/Wohin ist der Speicher verschwunden/.test(await text(page, '[data-testid="space-card"]')), 'the card is on the cleanup page');
+    assert(!(await page.$('[data-testid="doctor-space-run"]')), 'and no longer on the Doktor');
+    await page.click('[data-testid="space-run"]');
+    await page.waitForSelector('[data-testid="space-treemap"] .dr-tm-box', { timeout: 90000 });
+    assert((await page.$$('[data-testid="space-list"] > *')).length >= 3, 'the list of folders');
+    await shot(page, 'v4-space-on-cleanup-1360');
+    // a folder opens inside the map, the breadcrumb goes back
+    const drill = await page.$('[data-testid="space-list"] .dr-sl-name.is-link');
+    if (drill) {
+      await drill.click();
+      await page.waitForFunction(() => document.querySelectorAll('.dr-crumb').length >= 2, null, { timeout: 5000 });
+      await page.click('.dr-crumb:first-child');
+    }
+    // the cleanable part points back up to the reinigung of the same page
+    if (await page.$('[data-testid="space-to-clean"]')) {
+      await page.click('[data-testid="space-to-clean"]');
+      await page.waitForTimeout(400);
+    }
+    // the Doktor never starts the job
+    if (MOCK) { const st = (await api(t.server, 'GET', '/__mock/stats')).json; assert(st.jobs['doctor-space'] === 1, 'one doctor-space job: ' + JSON.stringify(st.jobs)); }
+    // coming back: the last result is there at once
+    await goPage(page, 'doctor');
+    await goPage(page, 'cleanup');
+    await page.waitForSelector('[data-testid="space-treemap"] .dr-tm-box', { timeout: 15000 });
+  });
+
+  test('PC-Doktor: ein Befund zur Speicher-Analyse führt zu "Aufräumen" (kein Reiter mehr)', async (t) => {
+    const page = await openApp(t, 'doctor');
+    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+    assert((await page.$$('.dr-tab[data-area="space"]')).length === 0 && (await page.$$('.dr-area-card[data-area="space"]')).length === 0, 'no space tab or tile');
+    assert((await page.$$('[data-testid="doctor-areas"] .dr-area-card')).length === 7, 'seven areas');
+  });
+}

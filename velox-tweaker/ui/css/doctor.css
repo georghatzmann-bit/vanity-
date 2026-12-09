@@ -276,3 +276,17 @@ button.dr-tm-box:hover { background: var(--tint-4); }
   .dr-bsod-detail { padding-left: 12px; }
   .dr-date { width: auto; }
 }
+
+/* ---- VELOX 4 step D: one headline number in the hero, tiles that fill in while the scan runs */
+.dr-hero-main.has-num { grid-template-columns: auto minmax(0, 1fr) auto; }
+.dr-hero-main.has-num .sc-big-head { padding-right: 24px; box-shadow: inset -1px 0 0 var(--s4); min-width: 150px; }
+.dr-hero-main.has-num .sc-big-head .sc-num { font-size: 60px; }
+.dr-hero-main.has-num .sc-big-head .sc-meta { display: none; }
+.dr-area-grid.is-partial .dr-area-card { cursor: default; }
+.dr-area-card[data-state="pending"] { opacity: .85; }
+.dr-grade.is-pending { color: var(--muted); background: var(--tint-2); }
+@media (max-width: 900px) {
+  .dr-hero-main.has-num { grid-template-columns: minmax(0, 1fr); }
+  .dr-hero-main.has-num .sc-big-head { padding-right: 0; box-shadow: none; }
+}
+.dr-more { display: flex; justify-content: flex-start; }

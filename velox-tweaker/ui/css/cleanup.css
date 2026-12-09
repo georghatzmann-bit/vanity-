@@ -106,3 +106,10 @@
 }
 :root[data-motion="reduced"] .cl-row-bar.is-indeterminate .pbar-fill { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .cl-row-bar.is-indeterminate .pbar-fill { animation: none !important; } }
+
+/* ---- VELOX 4 step D: Speicher-Analyse on this page (ui/js/pages/space.js; the treemap styles are the dr-* ones of doctor.css) */
+.sp-card { display: grid; gap: 16px; padding: 24px 32px; }
+.sp-head { display: grid; gap: 4px; }
+.sp-body { display: grid; gap: 16px; min-width: 0; }
+.sp-body > .dr-prog { padding-top: 0; box-shadow: none; }
+@media (max-width: 720px) { .sp-card { padding: 20px 16px; } }

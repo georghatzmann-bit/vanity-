@@ -1,19 +1,20 @@
 // PC-Doktor: a read-only health centre (core/Doctor.ps1 + core/DoctorReport.ps1). The backend reads
-// disks, crashes, drivers, start-up, security, battery and the VELOX version (job doctor-scan), measures
-// where the space went (doctor-space) and writes a shareable HTML report (doctor-export). This page
+// disks, crashes, drivers, start-up, security, battery and the VELOX version (job doctor-scan) and writes a
+// shareable HTML report (doctor-export). The Speicher-Analyse (doctor-space) lives on the page "Aufräumen" since
+// VELOX 4. The hero carries ONE headline number, the PC-Score (score.js); the tiles fill in while the scan runs
+// (job.partial: finished areas show their grade, the rest a skeleton). This page
 // shows one grade per area, "Das solltest du zuerst machen" and every finding in simple German with a
 // way to the fix: a VELOX page or tweak, a Windows settings page (POST /api/doctor/open), the vendor's
 // website or a step list. Nothing here changes the PC. Colours only through CSS variables (themes).
 import { icon } from '../icons.js';
 import { request, api } from '../api.js';
-import { h, clear, append, button, badge, toast, confirmDialog, emptyState, skeleton, stagger, fmtBytes, fmtNumber, plural, setBar, spinner, edgeFade } from '../ui.js';
+import { h, clear, append, button, badge, toast, confirmDialog, emptyState, skeleton, stagger, fmtNumber, plural, setBar, spinner, edgeFade } from '../ui.js';
 import { staggerIn } from '../motion.js';
 import { mountScoreCard } from './score.js';
 
 export const AREAS = [
   { id: 'overview', title: 'Befund', icon: 'hz' },
   { id: 'disks', title: 'Datenträger', icon: 'drive' },
-  { id: 'space', title: 'Speicher-Analyse', icon: 'layers' },
   { id: 'crashes', title: 'Abstürze', icon: 'alert' },
   { id: 'drivers', title: 'Treiber & Geräte', icon: 'chip' },
   { id: 'startup', title: 'Start & Laufzeit', icon: 'clock' },
@@ -31,23 +32,6 @@ const GRADE = {
 const SEV_ICON = { bad: 'alert', warn: 'warn', info: 'info', good: 'checkCircle' };
 const STATE_ICON = { ok: 'checkCircle', warn: 'warn', bad: 'alert', info: 'info', unknown: 'info' };
 const STATE_WORD = { ok: 'In Ordnung', warn: 'Prüfen', bad: 'Kritisch', info: 'Hinweis', unknown: 'Unklar' };
-const SPACE_NOTES = {
-  winsxs: 'Windows-Komponentenspeicher. Wirkt größer, als er ist (viele Dateien zählen doppelt). Nie von Hand löschen – „Alte Update-Reste aufräumen (DISM)“ in der Reinigung macht es sicher.',
-  installer: 'Installationsdaten deiner Programme. Nicht löschen – sonst lassen sich Programme nicht mehr reparieren oder deinstallieren.',
-  'windows-old': 'Die alte Windows-Installation nach einem großen Update. Brauchst du nichts davon zurück, kann die Reinigung sie entfernen.',
-  pagefile: 'Auslagerungsdatei. Windows braucht sie, auch mit viel Arbeitsspeicher – nicht abschalten.',
-  hiberfil: 'Datei für den Ruhezustand. Nutzt du ihn nie, gibt „Ruhezustand aus“ den Platz frei.',
-  swapfile: 'Hilfsdatei für Apps aus dem Store, von Windows verwaltet.',
-  recycle: 'Der Papierkorb – erst nach dem Leeren ist der Platz wirklich frei.',
-  'wu-cache': 'Downloads von Windows Update. Fertig installierte Updates kann die Reinigung löschen.',
-  memorydump: 'Großes Bluescreen-Abbild – nur für die Fehlersuche. Die Reinigung kann es löschen.',
-  games: 'Deine Spiele. Was du nicht mehr spielst, deinstallierst du am besten im Launcher.',
-  fivem: 'FiveM samt Server-Cache. Der Cache füllt sich bei jedem Server neu – leeren lohnt sich bei Problemen.',
-  downloads: 'Dein Download-Ordner – hier liegen oft alte Installer und Archive.',
-  temp: 'Temporäre Dateien – die Reinigung leert sie.',
-  restore: 'Wiederherstellungspunkte und Schattenkopien.'
-};
-const NOTE_FIX = { hiberfil: { kind: 'tweak', id: 'power.hibernation-off', label: 'Ruhezustand ausschalten' } };
 
 const areaMeta = (id) => AREAS.find(a => a.id === id) || { id, title: id, icon: 'info' };
 const fmtDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : '–'; };
@@ -55,49 +39,16 @@ const fmtWhen = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toL
 const sec = (s) => s === null || s === undefined ? '–' : (s < 10 ? fmtNumber(s, 1) : fmtNumber(Math.round(s))) + ' s';
 const gb = (v) => v >= 100 ? fmtNumber(Math.round(v)) + ' GB' : fmtNumber(v, 1) + ' GB';
 
-/** Squarified treemap (Bruls, Huizing, van Wijk): items [{ value }] -> rectangles in a w x h box. */
-export function squarify(items, w, h) {
-  const out = [];
-  const list = items.filter(i => i.value > 0).sort((a, b) => b.value - a.value);
-  const total = list.reduce((s, i) => s + i.value, 0);
-  if (!total || w <= 0 || h <= 0) return out;
-  const scale = (w * h) / total;
-  let x = 0; let y = 0; let rw = w; let rh = h;
-  let rest = list.map(i => ({ item: i, a: i.value * scale }));
-  const worst = (row, side) => {
-    const s = row.reduce((t, r) => t + r.a, 0);
-    let mx = 0; let mn = Infinity;
-    for (const r of row) { mx = Math.max(mx, r.a); mn = Math.min(mn, r.a); }
-    return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn));
-  };
-  while (rest.length) {
-    const side = Math.min(rw, rh);
-    const row = [rest[0]];
-    let i = 1;
-    while (i < rest.length && worst(row.concat(rest[i]), side) <= worst(row, side)) { row.push(rest[i]); i++; }
-    rest = rest.slice(i);
-    const s = row.reduce((t, r) => t + r.a, 0);
-    if (rw >= rh) {
-      const cw = s / rh; let cy = y;
-      for (const r of row) { const ch = r.a / cw; out.push({ item: r.item, x, y: cy, w: cw, h: ch }); cy += ch; }
-      x += cw; rw -= cw;
-    } else {
-      const ch = s / rw; let cx = x;
-      for (const r of row) { const cw = r.a / ch; out.push({ item: r.item, x: cx, y, w: cw, h: ch }); cx += cw; }
-      y += ch; rh -= ch;
-    }
-  }
-  return out;
-}
 
 export default {
   id: 'doctor', title: 'PC-Doktor', icon: 'hz', desc: 'Gesundheit deines PCs – einfach erklärt',
   keywords: 'pc doktor gesundheit health smart ssd festplatte verschleiß temperatur bluescreen absturz whea treiber geräte start bootzeit neustart sicherheit defender firewall uac smartscreen bitlocker akku batterie speicher platz analyse update version bericht teilen',
   mount(el, ctx, opts) {
-    const cache = ctx.cache.doctor || (ctx.cache.doctor = { report: null, space: null, export: '', area: 'overview', node: null });
+    const cache = ctx.cache.doctor || (ctx.cache.doctor = { report: null, export: '', area: 'overview' });
     let tab = (opts && opts.area) || cache.area || 'overview';
-    let scanning = false; let spacing = false; let exporting = false;
+    let scanning = false; let exporting = false;
     let scanJob = null;
+    let partial = null; let partialSeq = -1;   // job.partial of the running scan (finished areas first, the rest pending)
     const openSteps = new Set();
 
     // ---------------------------------------------------------------- hero
@@ -114,8 +65,11 @@ export default {
       h('div', { class: 'dr-prog-row' }, spinner(12), progStep, h('span', { class: 'grow' }), progPct, stopBtn),
       h('div', { class: 'pbar', role: 'progressbar', 'aria-label': 'Fortschritt der Untersuchung' }, progFill));
     const strip = h('div', { class: 'dr-strip', 'aria-hidden': 'true' });
+    // VELOX 4: the PC-Score is the ONE headline number over everything the Doktor looks at (details = scoreCard.el below the hero)
+    const scoreCard = mountScoreCard(ctx, { head: true });
     const hero = h('section', { class: 'card dr-hero', 'aria-label': 'Gesamtbefund' },
-      h('div', { class: 'dr-hero-main' },
+      h('div', { class: 'dr-hero-main has-num' },
+        scoreCard.headEl,
         h('div', { class: 'dr-hero-text' }, eyebrow, head, sub),
         h('div', { class: 'dr-hero-side' },
           h('div', { class: 'dr-actions' }, scanBtn, shareBtn),
@@ -126,16 +80,17 @@ export default {
     const rail = h('div', { class: 'dr-rail', role: 'tablist', 'aria-label': 'Bereiche', 'aria-orientation': 'vertical', 'data-testid': 'doctor-rail' });
     const panel = h('div', { class: 'dr-panel', role: 'tabpanel', 'data-testid': 'doctor-panel' });
     edgeFade(rail);
-    // VELOX 4: the PC-Score card lives here (it was on Start): the one number over everything the Doktor looks at.
-    const scoreCard = mountScoreCard(ctx);
-    append(el, hero, scoreCard.el, h('div', { class: 'dr-layout' }, rail, panel));
+    // simple view: hero + the findings; "Erweitert" adds what the number is made of (components, history, changes)
+    const einfach = ctx.isSimple();
+    append(el, hero, h('div', { class: 'dr-layout' }, rail, panel), einfach ? h('div', { class: 'dr-more', 'data-testid': 'doctor-more' }, ctx.moreControlLink('doctor', 'Woraus die Zahl besteht')) : scoreCard.el);
     stagger(el, ':scope > *');
 
     function areaOf(id) { return ((cache.report && cache.report.areas) || []).find(a => a.id === id) || null; }
+    function partialOf(id) { return partial && scanning && !cache.report ? (partial.areas || []).find(a => a.id === id) || null : null; }
     function gradeOf(id) {
       if (id === 'overview') return null;
-      const a = areaOf(id);
-      return a ? a.grade : null;
+      const a = areaOf(id) || partialOf(id);
+      return a && a.grade && a.grade !== 'pending' ? a.grade : null;
     }
 
     function gradeChip(g, small) {
@@ -170,6 +125,7 @@ export default {
     });
 
     function select(id, focus) {
+      if (id === 'space') { ctx.navigate('cleanup'); return; }   // the Speicher-Analyse moved to "Aufräumen" (VELOX 4)
       tab = id; cache.area = id;
       renderRail();
       renderPanel();
@@ -182,7 +138,7 @@ export default {
       const r = cache.report;
       clear(strip);
       if (!r) {
-        head.textContent = scanning ? 'Untersuchung läuft …' : 'Noch nicht untersucht';
+        head.textContent = scanning ? (partial && partial.total ? 'Untersuchung läuft – ' + partial.done + ' von ' + partial.total + ' Bereichen fertig' : 'Untersuchung läuft …') : 'Noch nicht untersucht';
         sub.textContent = 'Der PC-Doktor prüft Laufwerke, Abstürze, Treiber, Start, Sicherheit und Akku – und erklärt alles in einfachen Worten.';
         shareBtn.disabled = true;
         return;
@@ -202,7 +158,7 @@ export default {
 
     function setProgress(on, job) {
       prog.hidden = !on;
-      scanBtn.disabled = on || spacing;
+      scanBtn.disabled = on;
       if (!on) { stopBtn.disabled = false; return; }
       if (job) {
         const p = Math.round((Number(job.progress) || 0) * 100);
@@ -221,7 +177,7 @@ export default {
         case 'page':
           return button({ label: lbl, size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': fx.page }, onClick: () => ctx.navigate(fx.page, fx.opts || {}) });
         case 'area':
-          return button({ label: lbl, size: 'sm', variant: 'ghost', iconRight: 'arrowRight', attrs: { 'data-fix': 'area', 'data-area': fx.area }, onClick: () => { select(fx.area, false); el.scrollIntoView({ block: 'start' }); } });
+          return button({ label: lbl, size: 'sm', variant: 'ghost', iconRight: 'arrowRight', attrs: { 'data-fix': 'area', 'data-area': fx.area }, onClick: () => { select(fx.area, false); if (fx.area !== 'space') el.scrollIntoView({ block: 'start' }); } });
         case 'tweak': {
           const t = ctx.byId.get(fx.id);
           if (!t) return null;
@@ -289,7 +245,6 @@ export default {
       if (!a) { panel.appendChild(emptyState({ icon: 'info', title: 'Keine Daten', text: 'Für diesen Bereich gibt es noch keinen Befund.' })); return; }
       const m = areaMeta(tab);
       const headActions = h('div', { class: 'dr-area-actions' });
-      if (tab === 'space') headActions.appendChild(spaceButton());
       if (tab === 'velox') headActions.appendChild(button({ label: 'Erneut prüfen', icon: 'refresh', size: 'sm', variant: 'ghost', attrs: { 'data-testid': 'doctor-velox-recheck' }, onClick: () => scan(true, { only: 'velox' }) }));
       panel.appendChild(h('header', { class: 'dr-area-head' },
         h('span', { class: 'dr-area-icon' }, icon(m.icon, 20)),
@@ -299,13 +254,24 @@ export default {
       if (list.length) panel.appendChild(h('section', { class: 'card dr-findings', 'aria-label': 'Befunde' }, list.map(f => findingRow(f, tab))));
       else if (a.grade === 'good') panel.appendChild(h('div', { class: 'card dr-allgood' }, icon('checkCircle', 18), h('span', { text: 'Hier ist alles in Ordnung.' })));
       const d = a.data || {};
-      const render = { disks: renderDisks, space: renderSpace, crashes: renderCrashes, drivers: renderDrivers, startup: renderStartup, security: renderSecurity, battery: renderBattery, velox: renderVelox }[tab];
+      const render = { disks: renderDisks, crashes: renderCrashes, drivers: renderDrivers, startup: renderStartup, security: renderSecurity, battery: renderBattery, velox: renderVelox }[tab];
       if (render) render(d, a);
     }
 
     function renderEmpty() {
       if (scanning) {
-        panel.appendChild(h('div', { class: 'dr-skel-grid' }, Array.from({ length: 6 }, () => h('div', { class: 'card dr-skel' }, skeleton(3)))));
+        // the tiles: a finished area shows its grade and sentence at once, the others a skeleton (job.partial)
+        const grid = h('div', { class: 'dr-area-grid is-partial', 'data-testid': 'doctor-tiles', 'aria-busy': 'true' });
+        for (const m of AREAS.slice(1)) {
+          const a = partialOf(m.id);
+          const done = !!(a && a.grade && a.grade !== 'pending');
+          const g = done ? a.grade : 'pending';
+          grid.appendChild(h('div', { class: 'card dr-area-card is-' + g, 'data-area': m.id, 'data-state': done ? 'done' : 'pending' },
+            h('div', { class: 'dr-ac-top' }, h('span', { class: 'dr-ac-icon' }, icon(m.icon, 18)), done ? gradeChip(g, true) : h('span', { class: 'dr-grade is-pending is-small' }, spinner(11), h('span', { text: 'Prüft …' }))),
+            h('div', { class: 'dr-ac-title', text: m.title }),
+            done ? h('div', { class: 'dr-ac-sum', text: a.summary || '' }) : skeleton(2)));
+        }
+        panel.appendChild(grid);
         return;
       }
       panel.appendChild(h('div', { class: 'card' }, emptyState({ icon: 'hz', title: 'Noch kein Befund', text: 'Der PC-Doktor liest Laufwerke, Abstürze, Treiber, Start, Sicherheit und Akku aus – das dauert meist 10 bis 40 Sekunden.', action: button({ label: 'Jetzt untersuchen', icon: 'search', variant: 'secondary', size: 'sm', onClick: () => scan(true) }) })));
@@ -375,80 +341,6 @@ export default {
       append(panel,
         section('Laufwerke', 'Zustand, Verschleiß und Temperatur, wie die Laufwerke sie selbst melden.', cards),
         section('Freier Platz', d.trim === 'on' ? 'TRIM ist an – SSDs bleiben schnell.' : d.trim === 'off' ? 'TRIM ist aus.' : '', vols));
-    }
-
-    // ---------------------------------------------------------------- space
-    function spaceButton() {
-      return button({ label: cache.space ? 'Neu analysieren' : 'Jetzt analysieren', icon: 'search', size: 'sm', variant: cache.space ? 'ghost' : 'secondary', disabled: spacing || scanning, attrs: { 'data-testid': 'doctor-space-run', title: 'Misst bis zu 25 Sekunden lang, welche Ordner wie viel Platz brauchen – liest nur.' }, onClick: () => analyzeSpace() });
-    }
-    const spaceProg = h('div', { class: 'dr-prog', hidden: true, role: 'status', 'data-testid': 'doctor-space-progress' });
-    function renderSpace() {
-      const sp = cache.space;
-      panel.appendChild(spaceProg);
-      if (!sp) {
-        if (!spacing) panel.appendChild(h('div', { class: 'card' }, emptyState({ icon: 'layers', title: 'Wohin ist der Speicher verschwunden?', text: 'Die Speicher-Analyse misst bis zu 25 Sekunden lang die größten Ordner und Dateien deines Windows-Laufwerks und zeigt, was die Reinigung sicher leeren kann. Verknüpfte Ordner (Junctions) werden nie verfolgt.', action: spaceButton() })));
-        return;
-      }
-      let node = sp.tree;
-      const path = [];
-      if (cache.node) {
-        const want = cache.node;
-        const walk = (n, trail) => { if (n.path === want) { path.push(...trail, n); return true; } for (const c of n.children || []) if (walk(c, trail.concat(n))) return true; return false; };
-        if (walk(sp.tree, [])) node = path[path.length - 1]; else { cache.node = null; path.length = 0; }
-      }
-      if (!path.length) path.push(sp.tree);
-      const info = h('p', { class: 'dr-space-info muted' });
-      append(info, 'Gemessen ' + fmtBytes(sp.measuredBytes) + ' in ' + fmtNumber(sp.files || 0) + ' Dateien von ' + fmtBytes(sp.usedBytes) + ' belegt', sp.partial ? ' – Zeitlimit erreicht, die Werte sind Mindestgrößen' : '', sp.scanned ? ' · ' + fmtWhen(sp.scanned) : '');
-      const cb = sp.cleanable || { bytes: 0, items: [] };
-      const hasFinding = ((areaOf('space') || {}).findings || []).some(f => f.id === 'space-cleanable');
-      const cleanCard = cb.bytes > 0 && !hasFinding ? h('div', { class: 'card dr-clean-card' },
-        h('div', { class: 'dr-clean-text' }, h('strong', { class: 'dr-num', text: fmtBytes(cb.bytes) }), h('span', { text: ' kann die Reinigung sicher freigeben – ' + cb.items.slice(0, 3).map(i => i.name).join(', ') + (cb.items.length > 3 ? ' und mehr' : '') + '.' })),
-        button({ label: 'In „Aufräumen“ bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup' }, onClick: () => ctx.navigate('cleanup') })) : null;
-      // breadcrumb
-      const crumbs = h('nav', { class: 'dr-crumbs', 'aria-label': 'Ordnerpfad' });
-      path.forEach((n, i) => {
-        if (i) crumbs.appendChild(h('span', { class: 'dr-crumb-sep', 'aria-hidden': 'true' }, icon('chevronRight', 12)));
-        const last = i === path.length - 1;
-        crumbs.appendChild(h('button', { class: 'dr-crumb', type: 'button', disabled: last, 'aria-current': last ? 'location' : null, text: i === 0 ? n.name : n.name, onclick: () => { cache.node = i === 0 ? null : n.path; renderPanel(); } }));
-      });
-      // items of this node (+ the unreadable rest at the root)
-      const items = (node.children || []).map(c => Object.assign({}, c, { value: c.bytes }));
-      if (node === sp.tree && sp.unreadBytes > sp.usedBytes * 0.01) items.push({ name: 'System & nicht lesbar', path: '', bytes: sp.unreadBytes, value: sp.unreadBytes, kind: 'unread', cleanup: [], note: 'restore' });
-      const total = items.reduce((s, i) => s + i.value, 0) || 1;
-      const map = h('div', { class: 'dr-treemap', role: 'group', 'aria-label': 'Speicher-Karte von ' + node.name, 'data-testid': 'doctor-treemap' });
-      const rects = squarify(items, 100, 100);
-      rects.forEach((r, ri) => {
-        const it = r.item;
-        const canDrill = it.kind === 'dir' && (it.children || []).length > 0;
-        const small = r.w * r.h < 40;
-        const box = h(canDrill ? 'button' : 'div', { class: ['dr-tm-box', 'is-' + (it.kind || 'dir'), 'tone-' + (ri % 3), (it.cleanup || []).length ? 'is-clean' : null, small ? 'is-small' : null], type: canDrill ? 'button' : null, title: it.name + ' – ' + fmtBytes(it.bytes), 'data-path': it.path || '' },
-          small ? null : h('span', { class: 'dr-tm-name', text: it.name }),
-          small ? null : h('span', { class: 'dr-tm-size dr-num', text: fmtBytes(it.bytes) }));
-        box.style.left = r.x + '%'; box.style.top = r.y + '%'; box.style.width = r.w + '%'; box.style.height = r.h + '%';
-        if (canDrill) box.addEventListener('click', () => { cache.node = it.path; renderPanel(); });
-        map.appendChild(box);
-      });
-      // list with bars (also the accessible version of the map)
-      const rows = h('div', { class: 'dr-space-list', 'data-testid': 'doctor-space-list' });
-      for (const it of items.slice().sort((a, b) => b.value - a.value)) {
-        const fill = h('div', { class: 'pbar-fill' });
-        const canDrill = it.kind === 'dir' && (it.children || []).length > 0;
-        const name = canDrill ? h('button', { class: 'dr-sl-name is-link', type: 'button', text: it.name, onclick: () => { cache.node = it.path; renderPanel(); } }) : h('span', { class: 'dr-sl-name', text: it.name });
-        const note = SPACE_NOTES[it.note] || '';
-        const nf = NOTE_FIX[it.note];
-        const acts = h('div', { class: 'dr-sl-actions' });
-        if ((it.cleanup || []).length) acts.appendChild(button({ label: 'In „Aufräumen“ bereinigen', size: 'sm', variant: 'secondary', iconRight: 'arrowRight', attrs: { 'data-fix': 'page', 'data-page': 'cleanup', title: it.cleanup.map(c => c.name).join(', ') }, onClick: () => ctx.navigate('cleanup') }));
-        if (nf) { const c = fixControl(nf, null); if (c) acts.appendChild(c); }
-        rows.appendChild(h('div', { class: 'dr-sl-row is-' + (it.kind || 'dir') + ((it.cleanup || []).length ? ' is-clean' : ''), 'data-path': it.path || '' },
-          h('div', { class: 'dr-sl-top' }, name, h('span', { class: 'grow' }), h('span', { class: 'dr-num dr-sl-size', text: fmtBytes(it.bytes) }), h('span', { class: 'dr-num dr-sl-pct', text: fmtNumber(it.value / total * 100, 1) + ' %' })),
-          h('div', { class: 'pbar dr-sl-bar' }, fill),
-          note || (it.cleanup || []).length ? h('p', { class: 'dr-sl-note', text: note || ('Die Reinigung kennt diesen Ordner: ' + it.cleanup.map(c => c.name).join(', ') + '.') }) : null,
-          acts.children.length ? acts : null));
-        requestAnimationFrame(() => setBar(fill, it.value / total, 0));
-      }
-      const files = (sp.topFiles || []).slice(0, 10);
-      const fileList = files.length ? section('Größte Dateien', 'Oft vergessene Archive, Videos oder alte Installer.', h('div', { class: 'card dr-files' }, files.map(f => h('div', { class: 'dr-file' }, icon('file', 14), h('span', { class: 'dr-file-path', text: f.path, title: f.path }), h('span', { class: 'dr-num', text: fmtBytes(f.bytes) }))))) : null;
-      append(panel, info, cleanCard, section('Speicher-Karte', 'Klick auf einen Ordner, um hineinzuschauen. Grün umrandet: kann die Reinigung leeren.', crumbs, map, rows), fileList);
     }
 
     // ---------------------------------------------------------------- crashes
@@ -609,16 +501,34 @@ export default {
     }
 
     // ---------------------------------------------------------------- actions
+    /** job.partial grows while the scan runs; repaint only when a new area is in (seq), and only while there is no report yet. */
+    function onPartial(j) {
+      const p = j && j.partial;
+      if (!p || p.kind !== 'doctor' || p.seq === partialSeq) return;
+      partialSeq = p.seq; partial = p;
+      if (cache.report) return;
+      renderHero(); renderRail();
+      if (!panel.querySelector('[data-testid="doctor-tiles"]')) renderPanel();
+      else {
+        for (const m of AREAS.slice(1)) {
+          const a = partialOf(m.id);
+          const card = panel.querySelector('.dr-area-card[data-area="' + m.id + '"]');
+          if (a && a.grade && a.grade !== 'pending' && card && card.dataset.state !== 'done') { renderPanel(); break; }
+        }
+      }
+    }
+
     async function scan(manual, params) {
       if (scanning) return;
-      scanning = true;
+      scanning = true; partial = null; partialSeq = -1;
+      params = Object.assign({ mode: manual ? 'full' : 'quick' }, params || {});   // opening the page: quick (cached probes); the button: everything fresh
       setProgress(true, null);
       renderHero();
       if (!cache.report) renderPanel();
       let job = null;
       try {
-        job = await ctx.runJob('doctor-scan', params || {}, { overlay: false, quiet: true, quietBusy: !manual, onUpdate: (j) => { scanJob = j.id; setProgress(true, j); } });
-      } finally { scanning = false; scanJob = null; setProgress(false); }
+        job = await ctx.runJob('doctor-scan', params || {}, { overlay: false, quiet: true, quietBusy: !manual, onUpdate: (j) => { scanJob = j.id; setProgress(true, j); onPartial(j); } });
+      } finally { scanning = false; scanJob = null; partial = null; setProgress(false); }
       if (!el.isConnected) return;
       if (job && job.status === 'done' && job.result) {
         cache.report = job.result;
@@ -628,32 +538,6 @@ export default {
           const c = job.result.counts || {};
           toast({ type: c.bad ? 'warn' : 'ok', title: params && params.only ? 'Update-Check fertig' : 'Untersuchung fertig', text: params && params.only ? (areaOf('velox') || {}).summary : (c.bad ? plural(c.bad, 'Bereich ist kritisch', 'Bereiche sind kritisch') : c.warn ? plural(c.warn, 'Bereich zum Prüfen', 'Bereiche zum Prüfen') : 'Alles gesund.') });
         }
-      }
-      renderAll();
-    }
-
-    async function analyzeSpace() {
-      if (spacing) return;
-      spacing = true; scanBtn.disabled = true;
-      const fill = h('div', { class: 'pbar-fill' });
-      const step = h('span', { class: 'dr-prog-step', text: 'Wird vorbereitet …' });
-      const pct = h('span', { class: 'dr-prog-pct' });
-      let id = null;
-      const stop = button({ label: 'Abbrechen', variant: 'ghost', size: 'sm', onClick: () => { stop.disabled = true; if (id) api.cancelJob(id).catch(() => {}); } });
-      clear(spaceProg);
-      append(spaceProg, h('div', { class: 'dr-prog-row' }, spinner(12), step, h('span', { class: 'grow' }), pct, stop), h('div', { class: 'pbar' }, fill));
-      spaceProg.hidden = false;
-      if (tab === 'space') renderPanel();
-      let job = null;
-      try {
-        job = await ctx.runJob('doctor-space', { budgetSec: 25 }, { overlay: false, quiet: true, onUpdate: (j) => { id = j.id; const p = Math.round((Number(j.progress) || 0) * 100); pct.textContent = p + ' %'; setBar(fill, p / 100); if (j.step) step.textContent = j.step; } });
-      } finally { spacing = false; spaceProg.hidden = true; scanBtn.disabled = scanning; }
-      if (!el.isConnected) return;
-      if (job && job.status === 'done' && job.result) {
-        cache.space = job.result.space; cache.node = null;
-        if (job.result.report) cache.report = job.result.report;
-        const cb = (cache.space.cleanable || {}).bytes || 0;
-        toast({ type: 'ok', title: 'Speicher-Analyse fertig', text: (cache.space.partial ? 'Zeitlimit erreicht – die Größen sind Mindestwerte. ' : '') + (cb ? fmtBytes(cb) + ' kann die Reinigung sicher freigeben.' : 'Nichts, was die Reinigung leeren müsste.') });
       }
       renderAll();
     }
@@ -676,13 +560,13 @@ export default {
       request('GET', '/api/doctor/last').then((r) => {
         cache.loaded = true;
         if (r && r.report && !cache.report) cache.report = r.report;
-        if (r && r.space && !cache.space) cache.space = r.space;
         if (r && r.export) cache.export = r.export;
         if (!el.isConnected) return;
         renderAll();
         if (!cache.report) ctx.whenIdle(() => { if (el.isConnected && !cache.report && !scanning) scan(false); });
+        else if (Date.now() - new Date(cache.report.scanned).getTime() > 30 * 60 * 1000) ctx.whenIdle(() => { if (el.isConnected && !scanning) scan(false); });   // an old report: refresh it quietly (quick)
       }).catch(() => { cache.loaded = true; if (el.isConnected && !cache.report) ctx.whenIdle(() => { if (el.isConnected && !cache.report && !scanning) scan(false); }); });
     }
-    ctx.on('busy', () => { if (el.isConnected && !scanning && !spacing) { scanBtn.disabled = !!ctx.busy; } });
+    ctx.on('busy', () => { if (el.isConnected && !scanning) { scanBtn.disabled = !!ctx.busy; } });
   }
 };
