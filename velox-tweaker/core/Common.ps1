@@ -284,6 +284,8 @@ function Set-VxProgress {
     if ($null -eq $job) { return }
     if ($Progress -ge 0) {
         if ($Progress -gt 1) { $Progress = 1 }
+        # a job that runs other jobs' code squeezes their 0..1 into its own slice (Network.ps1 Set-VxProgressRange)
+        if ($null -ne $global:VxProgressMap) { $Progress = [double]$global:VxProgressMap[0] + $Progress * ([double]$global:VxProgressMap[1] - [double]$global:VxProgressMap[0]) }
         $job.progress = [math]::Round($Progress, 3)
     }
     if ($Step) { $job.step = $Step }

@@ -1137,12 +1137,20 @@ function Get-VxPowerOrderedIds([string[]]$Ids, [string]$Mode) {
     return @(@($rest) + @($plans))
 }
 
+# Every catalog tweak that is a power plan or a power setting (their status depends on the active plan).
+function Get-VxPowerTweakIds {
+    return @(@($global:VxCtx.Catalog.tweaks) | Where-Object { (Test-VxTweakHasAction $_ 'powersetting') -or (Test-VxTweakHasAction $_ 'powerplan') } | ForEach-Object { [string]$_.id })
+}
+
 # Re-reads the status of every power-plan / power-setting tweak of a finished batch: a plan switch
 # later in the batch changes what the settings read back as.
 function Update-VxPowerStatuses([string[]]$Ids, $Results = $null) {
     $ctx = $global:VxCtx
     $pw = @(@($Ids) | Where-Object { $t = Get-VxTweak $_; (Test-VxTweakHasAction $t 'powersetting') -or (Test-VxTweakHasAction $t 'powerplan') })
     if ($pw.Count -eq 0) { return }
+    # A plan switch changes what EVERY power setting reads back as - also the tweaks that were not part of this batch
+    # (they would keep a stale "default"/"applied" until the next scan: VELOX 3 found this with "PC optimieren" + "Alles rückgängig").
+    if (@($pw | Where-Object { Test-VxTweakHasAction (Get-VxTweak $_) 'powerplan' }).Count -gt 0) { $pw = @(Get-VxPowerTweakIds) }
     foreach ($id in $pw) {
         try {
             $st = Get-VxTweakStatus (Get-VxTweak $id)
@@ -1269,6 +1277,8 @@ function Restore-VxEntry($J, $E) {
             $null = Set-VxServiceJ $J ([string]$E.name) $b $false $startNow 'restore'
         }
         'maintask' { Restore-VxMaintEntry $J $E }
+        # ---- Netzwerk-Optimierer (core/Network.ps1): DNS per adapter, MTU, TCP auto-tuning, DSCP policy, hosts
+        'netcfg' { Restore-VxNetCfgEntry $J $E }
         'task' { $null = Set-VxTaskJ $J ([string]$E.path) ([bool]$before) 'restore' }
         'bcd' { $null = Set-VxBcdJ $J ([string]$E.name) $before 'restore' }
         'powerplan' { if ($before) { $null = Set-VxPlanJ $J ([string]$before) 'restore' } }
@@ -1316,6 +1326,7 @@ function Invoke-VxRestoreJob($Params) {
     $total = [math]::Max(1, $entries.Count)
     $n = 0
     $touched = @{}
+    $planRestored = $false
     try {
         for ($i = $entries.Count - 1; $i -ge 0; $i--) {
             Test-VxCancel
@@ -1341,6 +1352,7 @@ function Invoke-VxRestoreJob($Params) {
             try {
                 Restore-VxEntry $J $e
                 $restored++
+                if ([string](Get-VxProp $e 'op') -eq 'powerplan') { $planRestored = $true }
                 $tid = [string](Get-VxProp $e 'tweakId')
                 if ($tid -and $tid -ne 'restore') { $touched[$tid] = $true }
             } catch {
@@ -1354,6 +1366,8 @@ function Invoke-VxRestoreJob($Params) {
     } finally {
         $null = Complete-VxJournal $J
         try { Update-VxStatuses -Ids @($touched.Keys) } catch { $null = $_ }
+        # the plan changed back: the power settings of other tweaks read differently now
+        if ($planRestored) { try { Update-VxPowerStatuses @(Get-VxPowerTweakIds) } catch { $null = $_ } }
         try { Sync-VxBoostedGames } catch { $null = $_ }
         Save-VxState
         Save-VxSim
@@ -1379,6 +1393,7 @@ function Get-VxEntryLabel($E) {
         'ps' { return ('Skript ' + $E.tweakId) }
         'appx' { return ('App ' + $E.package) }
         'cmd' { return ('Befehl ' + $E.id) }
+        'netcfg' { return (Get-VxNetCfgLabel $E) }
     }
     return $op
 }
@@ -1469,6 +1484,7 @@ function Test-VxEntryAllowed($E, $Allow) {
             return $null
         }
         'service' { if ($Allow.svc.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }
+        'netcfg' { return (Test-VxNetCfgEntryAllowed $E) }
         'maintask' { if ((Get-VxMaintItemIds) -ccontains [string](Get-VxProp $E 'item')) { return $null }; return $no }
         'task' { if ($Allow.task.ContainsKey(([string](Get-VxProp $E 'path')).ToLowerInvariant())) { return $null }; return $no }
         'bcd' { if ($Allow.bcd.ContainsKey(([string](Get-VxProp $E 'name')).ToLowerInvariant())) { return $null }; return $no }

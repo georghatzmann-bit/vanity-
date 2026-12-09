@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "comment": "Netzwerk-Optimierer (core/Network.ps1, ui/js/pages/network.js). Schwellen, Texte und die Auswahl der Einfach-Optimierung. Geprüft mit: pwsh tools/Validate-Catalog.ps1.",
+  "thresholds": {
+    "lossBadPct": 2,
+    "jitterWarnMs": 10,
+    "pingHighMs": 80,
+    "bloatWarnMs": 60,
+    "bloatMinorMs": 30,
+    "dnsMinGainMs": 8,
+    "dnsMinGainFactor": 0.25,
+    "ipv6SlowerMs": 15,
+    "noise": { "pingMs": 3, "pingFactor": 0.15, "jitterMs": 2, "bloatMs": 15, "dnsMs": 3, "lossPct": 0.5 }
+  },
+  "verdicts": {
+    "good": { "tone": "good", "title": "Dein Netz ist gut.", "text": "Niedriger Ping, kaum Schwankung und auch unter Last bleibt es ruhig. Hier gibt es nichts, was VELOX groß verbessern müsste." },
+    "far": { "tone": "warn", "title": "Dein Ping ist hoch.", "text": "Die Antwortzeit ist grundsätzlich lang – meist liegt es an der Leitung oder am Weg zum Server, nicht am PC." },
+    "jitter": { "tone": "warn", "title": "Dein Ping hat Spitzen.", "text": "Die Antwortzeit schwankt von Paket zu Paket. Genau das spürst du im Spiel als kurzes Ruckeln." },
+    "bloat": { "tone": "warn", "title": "Zu viel Verzögerung unter Last.", "text": "Sobald jemand lädt oder streamt, steigt dein Ping deutlich. Das liegt fast immer am Router, nicht am PC." },
+    "loss": { "tone": "bad", "title": "Pakete gehen verloren.", "text": "Ein Teil der Pakete kommt nicht an. Das merkst du als Lags und Zurückspringen. Meist hilft ein Kabel statt WLAN." },
+    "offline": { "tone": "bad", "title": "Keine Verbindung zu den Testzielen.", "text": "Die Ziele haben nicht geantwortet. Prüfe, ob du im Internet bist, und teste noch einmal." }
+  },
+  "findings": {
+    "loss": "{n} % Paketverlust. Ein Netzwerkkabel statt WLAN löst das am häufigsten.",
+    "jitter": "Jitter {n} ms: Der Ping schwankt. Oft WLAN, eine ausgelastete Leitung oder Energiesparen der Netzwerkkarte.",
+    "far": "Grund-Ping {n} ms: eher weit weg oder eine langsame Leitung. Das kann der PC nicht ändern.",
+    "bloat": "Unter Last steigt der Ping um {n} ms (Note {g}). Im Router „SQM“ oder „Smart Queue“ einschalten hilft am meisten – das kann VELOX nicht für dich tun.",
+    "bloatMinor": "Unter Last steigt der Ping um {n} ms (Note {g}). Das ist ordentlich, im Router ließe sich noch etwas holen.",
+    "dns": "Dein DNS braucht im Schnitt {cur} ms, {best} schafft {fast} ms.",
+    "dnsOk": "Dein DNS ist schnell genug ({cur} ms) – hier wechselt VELOX nichts.",
+    "ipv6": "Verbindungen über IPv6 sind {n} ms langsamer als über IPv4.",
+    "autotuning": "Windows begrenzt den Empfangspuffer („Auto-Tuning“ steht auf {level}). Normal ist der Windows-Standard.",
+    "bufferbloatNote": "Den größten Hebel gegen Lags beim Download hast du im Router, nicht im PC."
+  },
+  "plan": {
+    "always": [
+      { "tweak": "network.do-p2p-off", "reason": "Windows schickt Updates nicht mehr an fremde PCs weiter – das spart Upload, den dein Spiel braucht." },
+      { "tweak": "network.do-bg-limit", "reason": "Updates im Hintergrund nehmen höchstens 25 % deiner Leitung." },
+      { "tweak": "network.dns-negative-cache-off", "reason": "Ein Aussetzer beim Nachschlagen wird nicht minutenlang zwischengespeichert." }
+    ],
+    "wifi": [
+      { "tweak": "network.wifi-powersave-off", "reason": "Das WLAN-Modul schaltet sich im Akkubetrieb nicht mehr in den Sparmodus." }
+    ],
+    "ethernet": [
+      { "tweak": "network.eee-off", "reason": "Energiesparendes Ethernet (EEE) kann kurze Aussetzer beim Aufwecken der Leitung verursachen." }
+    ],
+    "onJitterOrLoss": [
+      { "tweak": "network.nic-powersave-off", "reason": "Windows darf die Netzwerkkarte nicht mehr zum Stromsparen ausschalten.", "optional": true }
+    ],
+    "onTcpServer": [
+      { "tweak": "network.nagle-off", "reason": "Dein Server antwortet über TCP – dort kann das sofortige Bestätigen den Ping glätten." }
+    ],
+    "onIpv6Slow": [
+      { "tweak": "network.prefer-ipv4", "reason": "IPv6 ist bei dir messbar langsamer als IPv4 – IPv4 wird bevorzugt, IPv6 bleibt an.", "optional": true }
+    ]
+  },
+  "mtu": {
+    "targets": ["1.1.1.1", "8.8.8.8"],
+    "min": 576,
+    "max": 9000,
+    "note": "Die MTU ist die größte Paketgröße, die ohne Zerstückelung durch deine Leitung passt. 1500 ist der Normalfall. DSL mit PPPoE liegt oft bei 1492."
+  },
+  "qos": {
+    "prefix": "VELOX-",
+    "values": [
+      { "dscp": 46, "label": "Sehr hoch (Echtzeit, DSCP 46)", "text": "Für Sprache und Spiele gedacht. Der übliche Wert für Spiele." },
+      { "dscp": 34, "label": "Hoch (DSCP 34)", "text": "Etwas zurückhaltender, wenn der Router 46 nicht mag." },
+      { "dscp": 0, "label": "Normal (DSCP 0)", "text": "Nur zum Testen: markiert den Verkehr wie alles andere." }
+    ],
+    "caveat": "DSCP-Markierungen helfen nur, wenn dein Router sie auswertet. Die meisten Heim-Router und Provider ignorieren sie – dann ändert sich nichts. VELOX verspricht hier keinen Vorteil."
+  },
+  "cannot": [
+    { "title": "Den Weg zum Spieleserver wählen", "text": "Welche Route deine Pakete nehmen, entscheiden dein Provider und das Internet, nicht dein PC. Ein Programm auf dem PC kann das nicht ändern." },
+    { "title": "Einzelne Spiele schneller routen", "text": "Es gibt keinen Schalter, der Spiel A über eine bessere Leitung schickt. Gaming-VPNs versuchen es, helfen aber nur bei schlechten Provider-Routen und können den Ping auch verschlechtern." },
+    { "title": "Den Router einstellen", "text": "SQM, Smart Queue und QoS liegen im Router. VELOX sagt dir, ob du sie brauchst – einschalten musst du sie selbst." },
+    { "title": "Ping-Garantien geben", "text": "Messwerte schwanken von Minute zu Minute. VELOX zeigt, was gemessen wurde, und sagt dazu, wenn ein Unterschied nur Rauschen ist." }
+  ],
+  "tcpTweaks": [
+    "network.nagle-off", "network.throttling-off", "network.rsc-off", "network.ecn-on", "network.tcp-defaults-reset",
+    "network.tcp-timed-wait-30", "network.smart-dns-off", "network.dns-negative-cache-off", "network.prefer-ipv4", "network.teredo-off",
+    "network.smb-throttling-off", "network.qos-reserve-off"
+  ],
+  "resetItems": [
+    { "id": "dns", "label": "DNS-Zwischenspeicher leeren", "text": "Harmlos. Windows vergisst gemerkte Adressen und fragt neu.", "needsReboot": false, "risky": false },
+    { "id": "winsock", "label": "Winsock zurücksetzen", "text": "Setzt die Netzwerk-Schnittstelle von Windows zurück. Hilft, wenn Programme keine Verbindung bekommen, obwohl das Internet geht. Danach Neustart.", "needsReboot": true, "risky": true },
+    { "id": "ip", "label": "TCP/IP zurücksetzen", "text": "Setzt die TCP/IP-Einstellungen auf Windows-Standard. Feste IP-Adressen und eigene DNS-Server können danach weg sein. Danach Neustart.", "needsReboot": true, "risky": true },
+    { "id": "hosts", "label": "hosts-Datei auf Windows-Standard", "text": "Entfernt eigene Einträge, die Adressen umlenken oder sperren. Die alte Datei wird gesichert und lässt sich über „Rückgängig“ zurückholen.", "needsReboot": false, "risky": true }
+  ],
+  "hostsDefault": "# Copyright (c) 1993-2009 Microsoft Corp.\r\n#\r\n# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.\r\n#\r\n# This file contains the mappings of IP addresses to host names. Each\r\n# entry should be kept on an individual line. The IP address should\r\n# be placed in the first column followed by the corresponding host name.\r\n# The IP address and the host name should be separated by at least one\r\n# space.\r\n#\r\n# Additionally, comments (such as these) may be inserted on individual\r\n# lines or following the machine name denoted by a '#' symbol.\r\n#\r\n# For example:\r\n#\r\n#      102.54.94.97     rhino.acme.com          # source server\r\n#       38.25.63.10     x.acme.com              # x client host\r\n#\r\n# localhost name resolution is handled within DNS itself.\r\n#\t127.0.0.1       localhost\r\n#\t::1             localhost\r\n"
+}

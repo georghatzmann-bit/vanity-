@@ -519,7 +519,10 @@ function ConvertTo-VxBiosFacts($Raw, $GameTexts, $Data) {
             if ($tm -eq 'AMD' -or $tm -eq 'INTC' -or $tm -eq 'INTEL' -or $tm -eq 'QCOM' -or $tm -eq 'MSFT') { $tkind = 'firmware' } elseif ($tm) { $tkind = 'discrete' }
         }
     }
-    $f.tpm = [ordered]@{ state = $tstate; version = $tver; kind = $tkind }
+    # AMD fTPM stutter (fixed by BIOS updates): an old BIOS on an AMD CPU without a separate TPM chip is the risk
+    $ftp = 'unknown'
+    if ([string]$f.cpu.vendor -eq 'amd' -and $tkind -ne 'discrete' -and $null -ne $f.bios.ageMonths) { if ([int]$f.bios.ageMonths -ge 24) { $ftp = 'high' } else { $ftp = 'low' } }
+    $f.tpm = [ordered]@{ state = $tstate; version = $tver; kind = $tkind; ftpmStutter = $ftp }
     # --- games that need Secure Boot / TPM / VBS
     $texts = @()
     if (Test-VxProp $Raw 'games') { $texts = @(@(Get-VxProp $Raw 'games' @()) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } else { $texts = @($GameTexts) }
@@ -626,6 +629,11 @@ function Get-VxBiosItemNote([string]$Id, $Facts, [string]$Status, [string[]]$Nee
             if ($Facts.tpm.state -eq 'unknown') { return 'Nur mit Adminrechten auslesbar.' }
             if ($Facts.tpm.kind -eq 'firmware' -and $Status -eq 'ok') { return 'Firmware-TPM im Prozessor ist an.' }
             if ($Status -eq 'todo' -and $NeededBy.Count -gt 0) { return ('Ohne TPM 2.0 ' + (Get-VxGermanVerb $NeededBy 'startet' 'starten') + ' ' + (Join-VxGermanList $NeededBy) + ' nicht.') }
+            return ''
+        }
+        'ftpm-stutter' {
+            if ($Facts.tpm.ftpmStutter -eq 'high') { return ('Dein BIOS ist {0} Monate alt. Bei AMD mit fTPM waren kurze Ruckler bekannt – BIOS-Updates beheben sie.' -f $Facts.bios.ageMonths) }
+            if ($Facts.tpm.ftpmStutter -eq 'low') { return 'Dein BIOS ist jünger als zwei Jahre – dann enthält es meist schon die Korrektur.' }
             return ''
         }
         'virtualization' {

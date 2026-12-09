@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -3209,8 +3209,18 @@ Test-Case 'bios' 'ASUS + 5800X3D: RAM-Profil aus, Resizable BAR an (nvidia-smi),
     $sb = Get-BiosItem $r 'secure-boot'
     Assert-Equal 'high' $sb.priority 'Valorant braucht Secure Boot'
     Assert-True ($sb.note -match 'startet Valorant nicht') ('Hinweis: ' + $sb.note)
-    Assert-Equal 'ram-profile,dual-channel,rebar,uefi-csm,secure-boot,tpm,x3d-locked,c-states,virtualization,fan-curve' (Get-BiosIds $r.items) 'Liste'
+    Assert-Equal 'ram-profile,dual-channel,rebar,uefi-csm,secure-boot,tpm,x3d-locked,c-states,virtualization,fan-curve,ftpm-stutter,fast-boot,mem-timings,power-limits' (Get-BiosIds $r.items) 'Liste'
     Assert-Equal 'intel-baseline,amd-pbo,amd-mcr' (Get-BiosIds $r.hidden) 'nicht passend'
+    # VELOX 3: the fTPM stutter hint (AMD, old BIOS = high), the Einfach flags and the stability guidance are in the data
+    Assert-Equal 'high' $r.facts.tpm.ftpmStutter 'BIOS 2022 + AMD: fTPM-Ruckler-Risiko'
+    Assert-Equal 'todo' $st['ftpm-stutter'] 'fTPM: BIOS-Update empfohlen'
+    Assert-Equal 'unknown' $st['fast-boot'] 'Fast Boot ist nicht lesbar'
+    $tx = $r.texts
+    $easy = @($tx.items | Where-Object { $null -ne (Get-VxProp $_ 'easy') } | Sort-Object { [int](Get-VxProp (Get-VxProp $_ 'easy') 'rank') })
+    Assert-Equal 'ram-profile,dual-channel,rebar,secure-boot,tpm,ftpm-stutter,virtualization,fast-boot' ((@($easy | ForEach-Object { $_.id })) -join ',') 'Einfach-Liste in Rangfolge'
+    foreach ($adv in @('amd-pbo', 'x3d-locked', 'amd-mcr', 'c-states', 'mem-timings', 'power-limits')) { Assert-True ([bool](Get-VxProp @($tx.items | Where-Object { $_.id -eq $adv })[0] 'advanced' $false)) ($adv + ' ist „für Erfahrene“') }
+    foreach ($stb in @('amd-pbo', 'x3d-locked', 'mem-timings', 'power-limits')) { Assert-True (@(@($tx.items | Where-Object { $_.id -eq $stb })[0].stability).Count -ge 1) ($stb + ' hat Stabilitäts-Hinweise') }
+    Assert-True (@($tx.general.stability.steps).Count -ge 2) 'allgemeine Stabilitäts-Anleitung'
     Assert-Equal 'bios-old,bitlocker,vbs-fps' (Get-BiosIds $r.warnings) 'Warnungen'
     Assert-Equal 3 $r.summary.ok 'passt schon'
     Assert-Equal 6 $r.summary.total 'Kernpunkte'
@@ -3310,7 +3320,7 @@ Test-Case 'bios' 'Dell im Legacy-Modus ohne Adminrechte: allgemeine Pfade, CSM/S
 
 Test-Case 'bios' 'Laptop: RAM-Profil, ReBAR und Lüfter entfallen mit Grund; Übersicht bekommt Mainboard, BIOS und RAM-Profil' {
     $r = Invoke-BiosScan 'laptop-intel' 'laptop'
-    Assert-Equal 'dual-channel,uefi-csm,secure-boot,tpm,c-states,virtualization' (Get-BiosIds $r.items) 'Laptop-Liste'
+    Assert-Equal 'dual-channel,uefi-csm,secure-boot,tpm,c-states,virtualization,fast-boot' (Get-BiosIds $r.items) 'Laptop-Liste'
     $h = @($r.hidden | Where-Object { $_.id -eq 'ram-profile' })[0]
     Assert-True ($h.reason -match 'Laptops') ('Grund: ' + $h.reason)
     Assert-Equal 'yes' $r.facts.ram.dualChannel 'Controller0/1 = zwei Kanäle'
@@ -3734,6 +3744,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== maint (geplante Wartung, tests/Maintenance.Tests.ps1)
 . (Join-Path $TestRoot 'Maintenance.Tests.ps1')
+
+# ==================================================================== net (Netzwerk-Optimierer, tests/Network.Tests.ps1)
+. (Join-Path $TestRoot 'Network.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }

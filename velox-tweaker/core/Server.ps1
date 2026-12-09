@@ -534,6 +534,8 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     }
     # ---- Gaming Lab: /api/lab/* (core/Lab.ps1 Invoke-VxLabApi)
     if ($Path.StartsWith('/api/lab/')) { Invoke-VxLabApi $Context $Method $Path; return }
+    # ---- Netzwerk-Optimierer: /api/net/* (core/Network.ps1)
+    if ($Path.StartsWith('/api/net/')) { if (Invoke-VxNetApi $Context $Method $Path) { return } }
     # ---- PC-Doktor: GET /api/doctor/last|summary, POST /api/doctor/open (core/Doctor.ps1 Invoke-VxDoctorApi)
     if ($Path.StartsWith('/api/doctor/')) { if (Invoke-VxDoctorApi $Context $Method $Path) { return } }
     # ---- KI-Spiel-Tuner: GET /api/tuner/state|session/<id>, POST /api/tuner/profile (core/Tuner.ps1 Invoke-VxTunerApi)

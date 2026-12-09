@@ -52,7 +52,7 @@ oder jedem anderen Webspace.
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe`
    (in `config.js` **und** in `index.html` / `faq.html` ersetzen). Noch besser auf Dauer: eine GitHub-Release mit
    der `VeloxSetup.exe` als Anhang, dann den Release-Link nehmen.
-4. **Zahlen** (472 Tweaks, 9 Presets, 636 Detweak-Stellen, 291/171/10 Risiko-Stufen, 37 Reinigungs­ziele,
+4. **Zahlen** (474 Tweaks, 9 Presets, 636 Detweak-Stellen, 293/171/10 Risiko-Stufen, 37 Reinigungs­ziele,
    14 Reparatur-Werkzeuge) kommen aus `velox-tweaker/data/`. Ändert sich der Katalog, sagt dir der
    Test genau, welche Zahl auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` im Abschnitt „In Zahlen“
    von `faq.html`, die Balken-Anteile in `assets/css/site.css` bei `.riskbar-track`). Der Film selbst zeigt nur

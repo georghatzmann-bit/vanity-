@@ -39,6 +39,7 @@ velox-tweaker/
     Clean.ps1             Reinigung: clean-scan / run-action, allow-list, junction-safe walk, long-running tools
                           (DISM, SFC, CHKDSK, Datenträgerbereinigung) with live percent, timeout, cancel, skip (§3a)
     Bios.ps1              BIOS-Optimierer: read-only firmware/hardware facts, checklist from data/bios, "Neustart ins BIOS" (§7a)
+    Network.ps1           Netzwerk-Optimierer (VELOX 3): adapters, guided test, plan, journalled changes (op "netcfg"), MTU test, reset (§7g)
     Setup.ps1 / Score.ps1 / Timeline.ps1 / Profile.ps1   VELOX 2.1: Einrichtungs-Assistent goals, PC-Score 2.0, Änderungs-Zeitleiste, Profil teilen (§7d)
     Jobs.ps1              background job runner: one reused worker runspace, one job at a time
     Server.ps1            HttpListener, routing, auth, static files
@@ -48,6 +49,7 @@ velox-tweaker/
     presets.json          presets (§4)
     detweak.json          foreign-tweak reset list (§5)
     bios/recommendations.json  BIOS checklist texts + rules (§7a); the website copies it for the phone page
+    network/network.json  Netzwerk-Optimierer: thresholds, verdict + finding texts, the Einfach plan, MTU/QoS/reset data (§7g); network/sim.json = the Testmodus PC
   ui/
     index.html
     css/app.css, css/games.css (Spiele page), css/cleanup.css (Reinigung page), css/bios.css (BIOS page + its print view)
@@ -779,6 +781,10 @@ Codes (the `bios` backend test checks that every code of the JSON is listed here
 | `ct` | `c-states` - C-States nur bei Rucklern (optional) |
 | `vt` | `virtualization` - SVM / VT-x nur aus, wenn nie gebraucht (optional) |
 | `fc` | `fan-curve` - Lüfterkurve (optional) |
+| `ft` | `ftpm-stutter` - AMD: kurze Ruckler durch fTPM, BIOS aktuell halten (optional, Einfach) |
+| `fb` | `fast-boot` - Fast Boot im BIOS (optional, Einfach, nicht lesbar) |
+| `mt` | `mem-timings` - RAM-Timings feinjustieren (optional, für Erfahrene) |
+| `pl` | `power-limits` - Leistungsgrenzen PL1/PL2, PPT auf Standard lassen (optional, für Erfahrene) |
 | `lg` | warning `legacy-boot` |
 | `im` | warning `intel-microcode` |
 | `bo` | warning `bios-old` |
@@ -905,6 +911,39 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
 - **Einrichtungs-Assistent**: new step "Bedienung"; Einfach skips Aussehen and KI.
 - UI tests run in Profi by default (`startServer` / the runner switch the server); Einfach tests set `opts.einfach` (tests/ui/v3-tests.mjs).
 
+### 7g. Netzwerk-Optimierer (VELOX 3; core/Network.ps1, ui/js/pages/network.js, ui/css/network.css, data/network/)
+
+- **Einfach** (Netzwerk, one of the six sidebar items): "Netzwerk testen" -> job `net-test` runs three ICMP targets (+ the user's own server, TCP when it is IP:Port),
+  the bufferbloat test and the DNS benchmark of core/LabNet.ps1 (their progress squeezed into one bar via `$global:VxProgressMap`), an IPv6 vs IPv4 TCP probe and
+  reads the TCP auto-tuning level. The result carries `summary` (pingMs, jitterMs, lossPct, grade, addedMs, dnsMs), a `verdict` (good|far|jitter|bloat|loss|offline),
+  `findings[]` (plain sentences) and a `plan`. "Netzwerk optimieren" shows the plan (every item with its reason, untickable), applies it as ONE journal (job `net-apply`),
+  re-tests (`beforeId` -> `compare`) and says "Unterschied innerhalb der Messschwankung" when a difference is inside the noise (`thresholds.noise`).
+- **Plan rules** (`Get-VxNetPlan`): only catalog tweaks of `network.*` (never `risky`; `moderate` ones are optional and unticked), plus the `netcfg` auto-tuning step and an
+  one-off DNS-cache flush. DNS: only with a clear gain (>= 8 ms AND >= 25 %), as the catalog tweak of that provider (siblings of the exclusive group are reverted first).
+  Nagle only when the tested server answers over TCP; IPv4-preference only when IPv6 measured >= 15 ms slower; Wi-Fi/EEE tweaks follow the adapters found.
+- **Journal op `netcfg`** (what a catalog tweak cannot express): `kind` = `dns` (adapter guid, before.servers = the STATIC list, empty = automatic), `mtu`, `autotuning`,
+  `qos` (policy name `VELOX-<exe>` in the local policy store, `New-NetQosPolicy -PolicyStore localhost`, removable), `hosts` (the whole text, <= 256 KB). Restore replays them
+  through the same `*J` functions; `Test-VxNetCfgEntryAllowed` validates every journal entry (guid, <= 4 IP literals, MTU 576..9000, policy name, exe name, hosts size)
+  because journals are untrusted input. Testmodus keeps everything in `Sim.net` (dns/mtu/qos/hosts/autotuning); fixtures in `data/network/sim.json`.
+- **Profi** tabs: Test (per-target table, bufferbloat detail, plan), Adapter (read-only IP/gateway/DNS/MTU/speed/driver/power saving + shortcuts), DNS (benchmark incl. up to
+  six own servers via `lab-dns-bench { extra }`, set per adapter or as catalog tweak, "wieder automatisch"), TCP/IP (the catalog rows of `tcpTweaks` through the normal
+  staging + auto-tuning fix), MTU (`net-mtu`: ping with DF flag, binary search; sets only on "lower"), Spiel (live latency `GET /api/net/probe` once a second, DSCP policy for a game exe,
+  "Was VELOX nicht kann"), Verlauf (last 20 tests in `net-history.json` of the data root), Zurücksetzen (job `net-reset { items, confirmed:true }`: DNS cache, Winsock, TCP/IP
+  = `cmd` journal entries marked not restorable + a restore point when enabled, hosts = restorable text).
+- **API**: `GET /api/net/state` (adapters, tcp, dns, qos policies, hosts line count, texts), `GET /api/net/probe?target=&mode=`, `GET|DELETE /api/net/history`;
+  jobs `net-test`, `net-apply` (mutating), `net-mtu`, `net-reset` (mutating). Honesty: per-game routing and router settings are NOT possible and the page says so.
+- Tests: `tests/Network.Tests.ps1` (group `net`), `tests/ui/net-tests.mjs` (mock + real), mock `tests/ui/mock-net.mjs`.
+- **Power plan status bug (found by the "PC optimieren" UI test)**: a power setting reads from the ACTIVE plan, so a job that switches the plan changes what every power-setting
+  tweak reads as. `Update-VxPowerStatuses` and the restore job now re-read ALL power tweaks after a plan switch (before: only the ones in the batch, leaving stale statuses).
+
+### 7a-2. BIOS-Check (VELOX 3)
+
+Einfach shows the BIOS page as "BIOS-Check": at most 7 items flagged `easy` in the data (`easy.rank` orders them, `hideWhenUnknown` hides an unreadable one), each with a mark
+(check / exclamation / question), the first sentence of `why` and the steps for the board vendor; an item without own vendor steps says `general.unknownPath` instead of
+inventing a menu path. It is reached from Spiele and Gesundheit (not a sidebar item). Profi keeps the full list with the "Für Erfahrene" flag (`advanced`), risk badges, per-item
+`stability` lines and the general `general.stability` guidance ("So testest du, ob es stabil ist" - no overclocking promises). New items: `ftpm-stutter` (derived fact
+`tpm.ftpmStutter`), `fast-boot`, `mem-timings`, `power-limits`. The link format stays `v=1`; unknown codes are ignored by older phone pages.
+
 ## 8. Journal / backups
 
 `backups\<id>.json` where id = `yyyyMMdd-HHmmss-<kind>`:
@@ -923,6 +962,7 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
     { "op": "powersetting", "subgroup": "…", "setting": "…", "before": { "ac": 5, "dc": 5 }, "after": { "ac": 100, "dc": 5 } },
     { "op": "feature", "name": "…", "before": true, "after": false },
     { "op": "ps", "tweakId": "…", "mode": "apply" },
+    { "op": "netcfg", "kind": "dns|mtu|autotuning|qos|hosts", "before": "…", "after": "…" },
     { "op": "appx", "package": "…", "restorable": false }
   ] }
 ```

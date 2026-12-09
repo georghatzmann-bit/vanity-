@@ -1,0 +1,18 @@
+{
+  "comment": "Testmodus: ein ausgedachter Spiele-PC. Wird nur im Testmodus gelesen (core/Network.ps1).",
+  "adapters": [
+    { "guid": "{5B8E4A10-1111-4C2D-9A01-00AA11BB22C1}", "name": "Ethernet", "description": "Realtek Gaming 2.5GbE Family Controller", "kind": "ethernet", "status": "up", "virtual": false,
+      "ipv4": "192.168.178.23", "gateway": "192.168.178.1", "dns": ["192.168.178.1"], "dnsStatic": [], "mtu": 1500, "linkMbit": 2500, "mac": "7C-10-C9-4B-02-6E",
+      "driver": { "provider": "Realtek", "version": "10.68.1013.2023", "date": "2023-10-13" }, "powerSaving": "off" },
+    { "guid": "{5B8E4A10-2222-4C2D-9A01-00AA11BB22C2}", "name": "WLAN", "description": "Intel(R) Wi-Fi 6 AX200 160MHz", "kind": "wifi", "status": "down", "virtual": false,
+      "ipv4": "", "gateway": "", "dns": [], "dnsStatic": [], "mtu": 1500, "linkMbit": 0, "mac": "A4-34-D9-1C-77-02",
+      "driver": { "provider": "Intel", "version": "22.230.0.6", "date": "2023-08-02" }, "powerSaving": "on" },
+    { "guid": "{5B8E4A10-3333-4C2D-9A01-00AA11BB22C3}", "name": "vEthernet (WSL)", "description": "Hyper-V Virtual Ethernet Adapter", "kind": "ethernet", "status": "up", "virtual": true,
+      "ipv4": "172.24.64.1", "gateway": "", "dns": [], "dnsStatic": [], "mtu": 1500, "linkMbit": 10000, "mac": "00-15-5D-4B-02-01",
+      "driver": { "provider": "Microsoft", "version": "10.0.19041.1", "date": "2006-06-21" }, "powerSaving": "unsupported" }
+  ],
+  "tcp": { "autoTuning": "restricted" },
+  "hosts": "# Copyright (c) 1993-2009 Microsoft Corp.\r\n#\r\n# This is a sample HOSTS file used by Microsoft TCP/IP for Windows.\r\n127.0.0.1 localhost\r\n0.0.0.0 ads.example-tracker.test\r\n192.168.178.50 nas.heim\r\n",
+  "ipv6": { "available": false },
+  "mtu": { "payload": 1464 }
+}

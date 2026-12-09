@@ -453,11 +453,25 @@ function Invoke-VxLabDnsBenchJob($Params) {
     if ($current.Count -gt 0 -and -not $curMarked) {
         [void]$res.Insert(0, @{ id = 'current'; label = 'Dein aktueller DNS'; ip = [string]$current[0]; port = 53; tweak = $null; current = $true; times = (New-Object System.Collections.ArrayList); cold = (New-Object System.Collections.ArrayList); miss = 0; seq = 0; dead = $false })
     }
+    # Netzwerk-Optimierer: the user's own DNS servers join the benchmark (params.extra = [{ label, ip }], at most 6)
+    $xi = 0
+    foreach ($x in @(Get-VxProp $Params 'extra' @())) {
+        $xip = [string](Get-VxProp $x 'ip' '')
+        $xo = $null
+        if (-not [System.Net.IPAddress]::TryParse($xip, [ref]$xo)) { continue }
+        if (@($res | Where-Object { $_.ip -eq $xip }).Count -gt 0) { continue }
+        $xi++
+        if ($xi -gt 6) { break }
+        $xl = [string](Get-VxProp $x 'label' ('Eigener DNS ' + $xi))
+        if ($xl.Length -gt 40) { $xl = $xl.Substring(0, 40) }
+        [void]$res.Add(@{ id = ('extra' + $xi); label = $xl; ip = $xip; port = 53; tweak = $null; current = ($current.Count -gt 0 -and $current[0] -eq $xip); times = (New-Object System.Collections.ArrayList); cold = (New-Object System.Collections.ArrayList); miss = 0; seq = 0; dead = $false })
+    }
     # tests: point resolvers at local fake servers (127.0.0.1:<port>)
     if ($ctx.Simulate -and $ctx.ContainsKey('TestLabDns') -and $null -ne $ctx.TestLabDns) {
         foreach ($x in $res) { $o = Get-VxProp $ctx.TestLabDns.servers $x.id; if ($null -ne $o) { $x.ip = [string]$o.ip; $x.port = [int]$o.port } }
     }
     $simMs = @{ current = 24.0; cloudflare = 10.5; google = 15.8; quad9 = 18.6; adguard = 26.4 }
+    for ($i = 1; $i -le 6; $i++) { $simMs['extra' + $i] = 14.0 + 4.0 * $i }
     $total = 2 * $domains.Count
     $k = 0
     $rnd = New-Object System.Random(5)

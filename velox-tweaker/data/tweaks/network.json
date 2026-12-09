@@ -752,6 +752,57 @@
           "default": null
         }
       ]
+    },
+    {
+      "id": "network.dns-negative-cache-off",
+      "name": "Fehlgeschlagene DNS-Abfragen nicht merken",
+      "desc": "Ein einzelner DNS-Aussetzer wird nicht 15 Minuten lang gemerkt. Seiten und Server laden danach sofort wieder.",
+      "info": "Windows merkt sich auch Fehlschläge beim Nachschlagen von Adressen (Standard: 15 Minuten, Wert MaxNegativeCacheTtl). Nach einem kurzen Verbindungsabbruch erscheint ein Server dadurch oft noch lange „nicht erreichbar“. Mit 0 fragt Windows beim nächsten Versuch neu. Nachteil: Nicht existierende Adressen werden jedes Mal neu abgefragt – das ist beim Spielen unmerklich. Greift nach einem Neustart.",
+      "group": "DNS & Namensauflösung",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "reboot",
+      "tags": [
+        "network",
+        "ping"
+      ],
+      "actions": [
+        {
+          "type": "reg",
+          "path": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters",
+          "name": "MaxNegativeCacheTtl",
+          "kind": "DWord",
+          "value": 0,
+          "default": null
+        }
+      ]
+    },
+    {
+      "id": "network.tcp-timed-wait-30",
+      "name": "Beendete Verbindungen schneller freigeben",
+      "desc": "Ports beendeter Verbindungen werden nach 30 Sekunden statt nach 2 Minuten frei. Hilft nur bei sehr vielen kurzen Verbindungen.",
+      "info": "Nach dem Schließen einer TCP-Verbindung hält Windows den Port noch kurz „in Wartestellung“ (TcpTimedWaitDelay, Standard 120 Sekunden). 30 ist der kleinste von Microsoft dokumentierte Wert, der noch sicher ist. Spürbar nur, wenn ein Programm in kurzer Zeit tausende Verbindungen öffnet (Server, Download-Manager, manche Launcher) – für normales Spielen ändert sich nichts. Greift nach einem Neustart.",
+      "group": "TCP/IP",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "reboot",
+      "tags": [
+        "network"
+      ],
+      "actions": [
+        {
+          "type": "reg",
+          "path": "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters",
+          "name": "TcpTimedWaitDelay",
+          "kind": "DWord",
+          "value": 30,
+          "default": null
+        }
+      ]
     }
   ]
 }

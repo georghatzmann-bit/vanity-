@@ -10,6 +10,8 @@ function Get-VxJobTypes {
         'explorer-restart', 'reboot', 'restorepoint-list', 'restorepoint-clean', 'bios-scan', 'bios-reboot',
         # ---- Gaming Lab (core/Lab*.ps1)
         'lab-tool-install', 'lab-bench', 'lab-latency', 'lab-net', 'lab-bufferbloat', 'lab-dns-bench',
+        # ---- Netzwerk-Optimierer (core/Network.ps1)
+        'net-test', 'net-apply', 'net-mtu', 'net-reset',
         # ---- Presets & KI (core/Assistant.ps1, core/Claude.ps1)
         'assistant', 'cc-install', 'cc-login',
         # ---- PC-Doktor (core/Doctor.ps1, read-only)
@@ -24,11 +26,11 @@ function Get-VxJobTypes {
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Engine', 'Detweak', 'Scan', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -317,6 +319,7 @@ function Invoke-VxJobBody {
     $global:VxOpenJournals = New-Object System.Collections.ArrayList
     $global:VxTaskService = $null
     $global:VxTaskServiceFailed = $false
+    $global:VxProgressMap = $null
     try {
         $r = $null
         switch ($job.type) {
@@ -351,6 +354,11 @@ function Invoke-VxJobBody {
             'lab-net' { $r = Invoke-VxLabNetJob $p }
             'lab-bufferbloat' { $r = Invoke-VxLabBufferbloatJob $p }
             'lab-dns-bench' { $r = Invoke-VxLabDnsBenchJob $p }
+            # ---- Netzwerk-Optimierer (core/Network.ps1)
+            'net-test' { $r = Invoke-VxNetTestJob $p }
+            'net-apply' { $r = Invoke-VxNetApplyJob $p }
+            'net-mtu' { $r = Invoke-VxNetMtuJob $p }
+            'net-reset' { $r = Invoke-VxNetResetJob $p }
             # ---- Presets & KI (core/Assistant.ps1, core/Claude.ps1)
             'assistant' { $r = Invoke-VxAssistantJob $p }
             'cc-install' { $r = Invoke-VxCcInstallJob $p }
