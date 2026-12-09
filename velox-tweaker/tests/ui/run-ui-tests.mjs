@@ -2728,10 +2728,10 @@ registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, star
 registerNet({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
-// ---- VELOX 4 step C (tests/ui/games-tests.mjs)
-registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step B (tests/ui/plan-tests.mjs)
 registerPlan({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4 step C (tests/ui/games-tests.mjs)
+registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)

@@ -261,7 +261,7 @@ export function planReport(ctx, run, o = {}) {
   const reboot = run.needs && run.needs.reboot ? button({ label: 'Jetzt neu starten', icon: 'restart', variant: 'primary', attrs: { 'data-testid': 'rp-reboot' }, onClick: () => { const chip = document.querySelector('.chip-reboot'); if (chip) chip.click(); } }) : null;
   const history = button({ label: 'Im Verlauf ansehen', icon: 'timeline', variant: 'ghost', attrs: { 'data-testid': 'rp-history' }, onClick: () => { o.onClose && o.onClose(); ctx.navigate('timeline'); } });
   const close = button({ label: 'Fertig', variant: reboot ? 'ghost' : 'primary', cls: reboot ? '' : 'btn-brand', attrs: { 'data-testid': 'rp-close' }, onClick: () => o.onClose && o.onClose() });
-  const sub = h('p', { class: 'rp-sub', text: (run.journalLabel ? run.journalLabel : '') + (run.durationMs ? ' · ' + dur(run.durationMs) : '') });
+  const sub = h('p', { class: 'rp-sub', text: (run.label || '') + (run.durationMs ? (run.label ? ' · ' : '') + dur(run.durationMs) : '') });
   const el = h('section', { class: 'rp' + (o.embedded ? ' is-embedded' : ''), 'data-testid': 'plan-report', 'data-run': run.runId || '', 'data-state': nothing ? 'nothing' : failedRows.length ? 'partial' : 'ok', 'aria-label': 'Bericht' },
     ring, title,
     shown ? h('div', { class: 'rp-line-big' }, big, h('span', { text: bigLabel })) : null,
