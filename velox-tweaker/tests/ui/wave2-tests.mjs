@@ -44,6 +44,11 @@ export function registerWave2(H) {
       await shot(page, 'setup-1-pc-1360');
       assert(await page.getAttribute('[data-testid="setup-back"]', 'hidden') !== null, 'no Zurück on the first step');
       await page.click('[data-testid="setup-next"]');
+      // 1b Bedienung (VELOX 3): Einfach | Profi - this suite walks every step, so it picks Profi
+      await page.waitForSelector('[data-testid="setup-modes"] [data-mode="profi"]');
+      await page.click('[data-testid="setup-modes"] [data-mode="profi"]');
+      assert(await page.getAttribute('[data-testid="setup-modes"] [data-mode="profi"]', 'aria-checked') === 'true', 'Profi chosen');
+      await page.click('[data-testid="setup-next"]');
       // 2 Dein Ziel
       await page.waitForSelector('[data-testid="setup-goals"] [data-goal]');
       const goals = await page.$$eval('[data-goal]', els => els.map(e => e.dataset.goal));

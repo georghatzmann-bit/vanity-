@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { readPng, sampleModules, decodeMatrix } from './qr-decode.mjs';
 import { runQrSelftest } from './qr-selftest.mjs';
 import { registerMaint } from './maint-tests.mjs';   // ---- VELOX 2.2: Navigation, Wartung
+import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +69,7 @@ function fakeAiApi() {
 }
 
 // ------------------------------------------------------------------ server
-function startServer(extraArgs = []) {
+function startServer(extraArgs = [], { keepMode } = {}) {
   const token = crypto.randomBytes(32).toString('hex');
   let child;
   let dataRoot = null;
@@ -97,7 +98,11 @@ function startServer(extraArgs = []) {
   }
   let stderr = '';
   child.stderr.on('data', d => { stderr += d; });
-  return new Promise((resolve, reject) => {
+  // VELOX 3: a fresh install opens in Einfach. The suites written for the Profi UI (grouped sidebar, every page) run in Profi:
+  // the server is switched once it is up; the Einfach tests switch back themselves (opts.einfach) or pass keepMode.
+  return new Promise((resolve0, reject0) => {
+    const resolve = (s) => { if (keepMode) { resolve0(s); return; } api(s, 'POST', '/api/settings', { uiMode: 'profi', uiHintSeen: true }).then(() => resolve0(s), () => resolve0(s)); };
+    const reject = reject0;
     const timer = setTimeout(() => { child.kill(); reject(new Error('server did not print VELOX_READY within 90 s\n' + stderr)); }, 90000);
     let buf = '';
     child.stdout.on('data', d => {
@@ -265,7 +270,7 @@ test('bootstrap renders, first-run scan, token removed from URL', async (t) => {
   assert(!page.url().includes('t='), 'token removed from address bar: ' + page.url());
   const stored = await page.evaluate(() => sessionStorage.getItem('velox.token'));
   assert(stored && stored.length >= 32, 'token kept in sessionStorage');
-  assert((await page.textContent('#topbar-title')) === 'Übersicht', 'overview title');
+  assert((await page.textContent('#topbar-title')) === 'Start', 'overview title');
   // 11 pages of 1.x plus the pages VELOX 2.0 areas add (Gaming Lab, PC-Doktor, ...)
   assert((await page.$$('#nav .nav-item')).length >= 18, 'nav items (6 groups, 18 pages)');
   assert(/Testmodus/.test(await page.textContent('#mode-chips')), 'Testmodus chip');
@@ -754,7 +759,7 @@ test('hover feedback on every kind of control', async (t) => {
     const after = await snap(sel);
     assert(before !== after, 'no hover feedback on ' + sel);
   };
-  for (const sel of ['.tile', '.stat-card', '.sys-card', '.hero .btn-primary', '.hero .btn-secondary', '#nav .nav-item:not([aria-current])', '#palette-trigger']) await check(sel);
+  for (const sel of ['.tile', '.stat-card', '.sys-card', '.opt-card .btn-primary', '.opt-link', '#nav .nav-item:not([aria-current])', '#palette-trigger']) await check(sel);
   await goPage(page, 'tweaks');
   for (const sel of ['.chip[data-filter="risk:safe"]', '.rail-item[aria-pressed="false"]', '.tw-list .trow', '.tw-list .trow .trow-expand', '.tw-list .trow .switch:not([disabled])']) await check(sel);
   await goPage(page, 'presets');
@@ -887,8 +892,7 @@ test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) 
     }
   }
   await goPage(page, 'overview');
-  const num = await page.textContent('.hero .ring-num');
-  assert(num !== '–', 'overview score after analysis');
+  await page.waitForSelector('.find-row', { timeout: 30000 });   // VELOX 3: the findings of the analysis replace the old score hero
   await page.waitForTimeout(1300);
   await shot(page, 'state-overview-analyzed');
 });
@@ -1501,7 +1505,7 @@ test('KI result is kept when leaving the page during the analysis', async (t) =>
   await goPage(page, 'overview');
   await page.waitForFunction(() => window.__velox.cache.advisor, null, { timeout: 60000 });
   await idle(page);
-  await page.waitForFunction(() => document.querySelector('.hero .ring-num').textContent !== '–', null, { timeout: 5000 });
+  await page.waitForFunction(() => !!document.querySelector('.find-row'), null, { timeout: 5000 });
   assert(/Analyse fertig/.test(await toastText(page)), 'toast tells the analysis is done');
 });
 
@@ -2682,6 +2686,8 @@ test('backend gone: calm "VELOX wurde beendet" screen', async (t) => {
 
 // ---- VELOX 2.1 (tests/ui/wave2-tests.mjs)
 registerWave2({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 3 (tests/ui/v3-tests.mjs)
+registerV3({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 2.2 (tests/ui/maint-tests.mjs)
 registerMaint({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
@@ -2715,6 +2721,8 @@ async function main() {
       if (!tc.opts.longIntro) await api(server, 'POST', '/api/settings', { introMode: 'off' });
       // ---- VELOX 2.1: the Einrichtungs-Assistent opens on a fresh install - only the tests about it want that
       if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
+      // ---- VELOX 3: Profi unless the test is about Einfach (opts.einfach); the one-time hint only where a test asks for it
+      await api(server, 'POST', '/api/settings', { uiMode: tc.opts.einfach ? 'einfach' : 'profi', uiHintSeen: !tc.opts.hint });
       await tc.fn(t);
       if (!t.expectNetworkErrors && problems.length) throw new AssertError('console/network problems:\n      ' + problems.slice(0, 8).join('\n      '));
       pass++;
