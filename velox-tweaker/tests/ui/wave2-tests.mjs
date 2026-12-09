@@ -395,7 +395,8 @@ export function registerWave2(H) {
       await page.click('[data-testid="share-apply"]');
       await page.waitForSelector('.layer .dialog [data-action="confirm"]');
       await page.click('.layer .dialog [data-action="confirm"]');
-      await page.waitForFunction(() => /übernommen/.test(document.getElementById('toasts').textContent), null, { timeout: 120000 });
+      await page.waitForSelector('[data-testid="share-done"] [data-testid="plan-report"]', { timeout: 120000 });   // the ONE report of the Plan-Motor
+      assert(/Farbthema/.test(await page.textContent('[data-testid="plan-report"]')) && await page.$('[data-testid="rp-undo"]'), 'report names the theme and offers Alles rückgängig');
       await settled(page);
       assert((await applied(s)) >= a0 + 6, 'applied: ' + a0 + ' -> ' + await applied(s));
       assert((await settings(s)).theme === 'eis', 'theme applied');

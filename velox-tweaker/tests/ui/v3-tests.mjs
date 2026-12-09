@@ -49,15 +49,15 @@ export function registerV3(H) {
     assert((await page.textContent('#topbar-title')) === 'Start', 'title Start');
     assert((await page.getAttribute('html', 'data-view')) === 'simple', 'simple by default');
     assert(!('uiMode' in (await settings(t))) && (await settings(t)).advanced.length === 0, 'no mode setting, nothing advanced');
-    // Optimieren: two tabs, Erweitert adds two more - in place
+    // Optimieren: three simple tabs (Pakete first), Erweitert adds one more (Profil) - in place
     await goPage(page, 'tweaks');
     assert((await page.textContent('#topbar-title')) === 'Optimieren', 'the top bar names the area');
-    assert((await tabs(page)).join(',') === 'tweaks,advisor', 'simple tabs: ' + await tabs(page));
+    assert((await tabs(page)).join(',') === 'presets,tweaks,advisor', 'simple tabs: ' + await tabs(page));
     assert(await page.isVisible('[data-testid="ez-list"]'), 'the simple view of Anpassungen');
     assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'false', 'Erweitert is off');
     await page.click('#hub-advanced');
     await page.waitForFunction(() => document.querySelectorAll('#hubtabs .hub-tab').length === 4 && !!document.querySelector('[data-testid="tweak-list"]'), null, { timeout: 15000 });
-    assert((await tabs(page)).join(',') === 'tweaks,advisor,presets,share', 'Erweitert adds the tabs behind it: ' + await tabs(page));
+    assert((await tabs(page)).join(',') === 'presets,tweaks,advisor,share', 'Erweitert adds the tabs behind it: ' + await tabs(page));
     assert((await settings(t)).advanced.join(',') === 'optimize', 'stored per area');
     assert((await navHubs(page)).join(',') === HUBS.join(','), 'the sidebar did not change');
     await shot(page, 'v4-optimize-erweitert-1360');
@@ -66,14 +66,14 @@ export function registerV3(H) {
     assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'false' && (await tabs(page)).length === 0, 'Spiele is still simple (one page, no tabs)');
     assert((await page.$$('.game-card .boost-row')).length === 0, 'and shows its simple view');
     // survives a reload
-    await goPage(page, 'presets');
+    await goPage(page, 'share');
     await page.reload(); await reloaded(page);
-    await page.waitForSelector('.page[data-page="presets"]');
+    await page.waitForSelector('.page[data-page="share"]');
     assert((await page.getAttribute('#hub-advanced', 'aria-pressed')) === 'true' && (await tabs(page)).length === 4, 'Erweitert survives a reload');
     // switching it off on a tab that only exists in Erweitert leads to the first page of the area
     await page.click('#hub-advanced');
-    await page.waitForSelector('.page[data-page="tweaks"] [data-testid="ez-list"]', { timeout: 15000 });
-    assert((await tabs(page)).join(',') === 'tweaks,advisor' && (await settings(t)).advanced.length === 0, 'back to simple');
+    await page.waitForSelector('.page[data-page="presets"] [data-testid="pk-bases"]', { timeout: 15000 });   // Pakete is the first page of Optimieren
+    assert((await tabs(page)).join(',') === 'presets,tweaks,advisor' && (await settings(t)).advanced.length === 0, 'back to simple');
     // an area without anything behind it has no switch
     await goPage(page, 'assistant');
     assert(!(await page.isVisible('#hub-advanced')) && !(await page.isVisible('#hubbar')), 'KI: one page, nothing to expand');
