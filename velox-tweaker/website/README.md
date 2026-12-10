@@ -6,7 +6,7 @@ keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages
 Identität und Aufbau sind die von VELOX 3 („Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g): wenig Text, große ruhige Schrift,
 sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. **Neu für VELOX 4** (Schritt G) sind die Inhalte: Die Szenen
 2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die sieben Bereiche mit „Erweitert“ und BIOS-Automatik,
-ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog kündigt 4.0.0 als „Demnächst“ an. Das Design blieb unverändert.
+ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.0.0 als neueste Version. Das Design blieb unverändert.
 
 ## Was hier drin ist
 
@@ -41,18 +41,6 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog kü
    Dann den Hinweis-Kasten löschen.
 3. Keine Rechtsberatung: Wenn du unsicher bist, lass beide Seiten kurz prüfen.
 
-## Zum Release von VELOX 4.0.0 (Download neu bauen)
-
-Die Seite beschreibt 4.0 schon, der Download ist bis zum Neubau von `dist/VeloxSetup.exe` noch die 3.0.0 – deshalb zeigt die Laden-Szene
-bewusst noch „Version 3.0.0“ mit der echten Prüfsumme, und der Changelog führt 4.0.0 als „Demnächst“. Beim Release, in dieser Reihenfolge:
-
-1. `velox-tweaker/VERSION` auf `4.0.0`, `dist/VeloxSetup.exe` neu bauen.
-2. `assets/js/config.js`: `version: '4.0.0'`, `size`, `sha256` (Prüfsumme der neuen Datei – nie die alte stehen lassen).
-3. Die Fallback-Nummer `3.0.0` in `index.html` und `faq.html` (Elemente `data-velox="version"`) durch `4.0.0` ersetzen.
-4. `faq.html`, Abschnitt `id="changelog"`: beim Eintrag 4.0.0 die Klasse `upcoming` durch `latest` ersetzen, `<span class="tag-up">Demnächst</span>`
-   gegen `<time datetime="JJJJ-MM-TT">Datum</time>` tauschen, den Absatz „Noch nicht veröffentlicht …“ löschen und `latest` vom Eintrag 3.0.0 entfernen.
-5. `node website/tools/capture-screens.mjs` (nur nötig, wenn die App anders aussieht), dann die Tests unten. Sie melden jede Stelle, die nicht zusammenpasst.
-
 ## Was du bei einem neuen Release änderst
 
 1. **Version und Download-Link:** nur in `assets/js/config.js` (`version`, `download`, `size`, optional `sha256`). Die Seite
@@ -61,10 +49,10 @@ bewusst noch „Version 3.0.0“ mit der echten Prüfsumme, und der Changelog f�
    Ersetzen“ die alte durch die neue Nummer ersetzen. Der Test meldet, wenn etwas nicht zusammenpasst (auch, wenn die
    Nummer nicht zu `velox-tweaker/VERSION` passt). Ist `sha256` gesetzt, zeigt die Laden-Szene die Prüfsumme; sonst
    bleibt die Zeile versteckt.
-2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"`. Der Eintrag **4.0.0** steht dort als
-   `release upcoming` mit „Demnächst“ (er sagt ehrlich, dass er noch nicht veröffentlicht ist). Beim Release:
-   Klasse `upcoming` durch `latest` ersetzen, das Wort „Demnächst“ gegen das Datum tauschen, den Absatz „Noch nicht
-   veröffentlicht …“ löschen und `latest` vom Eintrag 3.0.0 entfernen. Der Test erlaubt höchstens einen `upcoming`-Eintrag, und der muss
+2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"`. Der neueste Eintrag trägt `release latest` mit Datum. Eine Version, die noch
+   nicht veröffentlicht ist, steht als `release upcoming` mit `<span class="tag-up">Demnächst</span>` und dem Absatz „Noch nicht
+   veröffentlicht …“ davor; beim Release: Klasse `upcoming` durch `latest` ersetzen, „Demnächst“ gegen `<time datetime="JJJJ-MM-TT">Datum</time>` tauschen,
+   den Absatz löschen und `latest` vom vorigen Eintrag entfernen. Der Test erlaubt höchstens einen `upcoming`-Eintrag, und der muss
    neuer als die veröffentlichte Version sein.
 3. **Download-Link:** zeigt im Moment auf den Branch `claude/new-session-apxmkj`. Wenn alles in `main` landet, wird daraus
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe` (in `config.js` **und** in

@@ -4,9 +4,9 @@
  * The same values are also written into the HTML as a fallback for visitors without
  * JavaScript; tests/site-test.mjs checks that both stay the same. See README.md. */
 window.VELOX_SITE = Object.freeze({
-  version: '3.0.0',
-  size: 'rund 1,8 MB',
-  sha256: '958a69c23e332a130c6413dfd0fcbc3a46d817f6cf021727676fbe73f502ee5b',
+  version: '4.0.0',
+  size: 'rund 2,0 MB',
+  sha256: 'a4d11b0b1dcce7cf3310d168e27c79343465395766cb98b5921d2a45d63d230b',
   download: 'https://github.com/georghatzmann-bit/vanity-/raw/claude/new-session-apxmkj/velox-tweaker/dist/VeloxSetup.exe',
   source: 'https://github.com/georghatzmann-bit/vanity-/tree/claude/new-session-apxmkj/velox-tweaker',
 });
