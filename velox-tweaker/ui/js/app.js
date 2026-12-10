@@ -255,6 +255,18 @@ function applyTheme() {
 mqReduced.addEventListener('change', applyTheme);
 
 // ------------------------------------------------------------------ boot
+/** What the backend says about the start: a running job, a fresh scan, the very first run (no profile). Read once, early. */
+function startupState(data) {
+  // Backend: busy is a boolean plus activeJob { id, type }. Older shapes (busy as id/object) are accepted too.
+  const active = data.activeJob || (data.busy && typeof data.busy === 'object' ? data.busy : null) || (typeof data.busy === 'string' ? { id: data.busy } : null);
+  const busyId = active && (active.id || active.jobId);
+  const last = Date.parse(ctx.state.lastScan || '');
+  const fresh = !!(ctx.state.profile && last && (Date.now() - last) < SCAN_FRESH_MS);
+  const firstRun = !busyId && !fresh && !ctx.state.profile;
+  return { busy: active, busyId, fresh, firstRun, scanNow: !busyId && !fresh };
+}
+let appShownResolve = null;
+const appShown = new Promise((r) => { appShownResolve = r; });   // resolved when the first page is on screen (the landing needs the sidebar's word)
 async function boot() {
   installPerf();   // Tempo: pause endless animations while hidden / behind a dialog, long-task watch for the tests
   installEffects();
@@ -283,6 +295,12 @@ async function boot() {
   lastAdvanced = advancedKey();
   ctx.on('settings', onSettingsChanged);
   splash.configure(data, (partial) => saveSettings(partial, { silent: true }));
+  // VELOX 4.2: the first scan (and the backend's work) runs WHILE the intro plays. The intro is a video now (hardware decoding, the page's
+  // main thread is not on its critical path), so there is no reason to keep the backend waiting; the app behind it stays hidden and
+  // unlaid-out until the motion is over, results may arrive meanwhile. "Dein Plan" and the setup wizard still wait for intro + scan
+  // (hideSplash resolves after both, scheduleRoadmap / maybeOpenSetup look at data-splash and ctx.scanning).
+  const early = startupState(data);
+  if (early.scanNow) initialScan(early.firstRun);
   await splash.whenCalm();   // VELOX 3: the first page is rendered after the intro's motion, never during it (no layout work competes with it)
   $('#app').hidden = false;
   restorePending();
@@ -294,28 +312,21 @@ async function boot() {
   root.classList.add('ready');
   window.addEventListener('hashchange', route);
   route();
+  appShownResolve();
   startHeartbeat((busy) => { ctx.backendBusy = busy || null; });
   // Hinweise + Dein Plan: after the first page is up, never in its way
   idle(() => { ctx.hints.refresh(); ctx.roadmap.refresh().then(() => scheduleRoadmap()); }, 800);
   // ---- Gaming Lab: "Spielmodus: <Spiel>" chip in the top bar while a game session runs
   mountLabChip(ctx);
 
-  // Backend: busy is a boolean plus activeJob { id, type }. Older shapes (busy as id/object) are accepted too.
-  const active = data.activeJob || (data.busy && typeof data.busy === 'object' ? data.busy : null) || (typeof data.busy === 'string' ? { id: data.busy } : null);
-  const busy = active;
-  const busyId = active && (active.id || active.jobId);
-  const last = Date.parse(ctx.state.lastScan || '');
-  const fresh = !!(ctx.state.profile && last && (Date.now() - last) < SCAN_FRESH_MS);
-  const firstRun = !busyId && !fresh && !ctx.state.profile;
+  const { busy, busyId, firstRun } = early;
   if (!firstRun) hideSplash();
   if (busyId) {
     const type = (busy && busy.type) || 'apply';
     toast({ type: 'info', title: 'Eine Aufgabe läuft noch', text: 'Ich zeige dir den Fortschritt.' });
     await follow(busyId, type, { overlay: type !== 'scan', onUpdate: type === 'scan' ? onScanUpdate : undefined });
-  } else if (!fresh) {
-    initialScan(firstRun);
   }
-  maybeOpenSetup();
+  maybeOpenSetup();   // (the scan, when one is due, was started before the intro's motion: see above)
 }
 
 // ---- Einrichtungs-Assistent: the first start opens it once the intro and the first scan are over
@@ -324,7 +335,9 @@ let setupOpened = false;
 function maybeOpenSetup() {
   const st = ctx.settings && ctx.settings.setup;
   if (setupOpened || ended || !st || st.done !== false) return;
-  if (ctx.scanning || ctx.busy) return;                       // initialScan / the running job call this again when done
+  // initialScan / the running job call this again when done. A quiet background read (the Start page's game search, ...) never holds the
+  // wizard back: with the scan running during the intro it is the page's first job right behind the scan, and nobody would ask again
+  if (ctx.scanning || (ctx.busy && !ctx.busy.background)) return;
   if ($('#app').hasAttribute('data-splash')) { setTimeout(maybeOpenSetup, 250); return; }
   setupOpened = true;
   openSetup(ctx).then(() => { setupOpened = false; scheduleRoadmap(); });
@@ -389,7 +402,8 @@ async function initialScan(firstRun, manual) {
   scanSeq = 0; scanStatusesApplied = false; ctx.scanProgress = null;
   const job = await runJob('scan', {}, {
     overlay: false, quiet: true,
-    onUpdate: onScanUpdate
+    onUpdate: onScanUpdate,
+    afterIntro: () => splash.whenCalm()
   });
   ctx.scanning = false;
   ctx.scanProgress = null;
@@ -1014,6 +1028,8 @@ async function follow(jobId, type, opts = {}) {
   }
   if (opts.onUpdate) opts.onUpdate(job);
 
+  // VELOX 4.2: a scan that finishes while the intro still plays hands its (heavy) result over only when the motion is over
+  if (opts.afterIntro) await opts.afterIntro();
   if (job.status === 'done' && job.result) applyResultLocally(type, job.result);
   if (meta.mutating || type === 'scan') await refreshState();
   if (type === 'plan-apply' && job.status === 'done' && job.result && job.result.actions) { ctx.cache.clean = null; }
@@ -1207,7 +1223,7 @@ function hideSplash() {
   // the intro hands over (it never cuts itself short), fades, and is destroyed; the app behind is
   // already rendered, so it is usable the moment the splash is gone
   const release = () => { if (app.hasAttribute('data-splash')) { app.removeAttribute('data-splash'); if (!overlayOpen() && !ended) app.removeAttribute('inert'); } };
-  return splash.finish(release).then(release);
+  return appShown.then(() => splash.finish(release)).then(release);
 }
 
 let ended = false;

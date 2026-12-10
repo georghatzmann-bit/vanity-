@@ -450,18 +450,23 @@ test('splash: VELOX 4.1 hand-over - the wordmark lands in the sidebar, the app s
   try {
     const page = await openRaw(t);
     await introMounted(page);
-    await page.waitForSelector('#splash.landing', { timeout: 20000 });
+    // a sampler (every frame): where the flying wordmark is while the overlay is in its landing phase (the last 160 ms it rests on the sidebar's word)
+    await page.evaluate(() => {
+      window.__lastLock = null;
+      const f = () => { const s = document.getElementById('splash'), l = document.querySelector('#splash .vx-lock'); if (l && s.classList.contains('landing')) { const r = l.getBoundingClientRect(); window.__lastLock = { left: r.left, top: r.top, width: r.width }; } if (!s.hidden) requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    });
+    await page.waitForSelector('#splash.landing', { state: 'attached', timeout: 25000 });
     const during = await page.evaluate(() => ({ inert: document.getElementById('app').hasAttribute('inert'), pe: getComputedStyle(document.getElementById('splash')).pointerEvents }));
     assert(!during.inert && during.pe === 'none', 'while the wordmark lands the app is usable and the overlay lets clicks through: ' + JSON.stringify(during));
-    await page.waitForSelector('#splash.gone', { timeout: 5000 });
+    await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 8000 });
     const end = await page.evaluate(() => {
-      const l = document.querySelector('#splash .vx-lock'), w = document.querySelector('#sidebar .brand-word');
+      const l = window.__lastLock, w = document.querySelector('#sidebar .brand-word');
       if (!l || !w) return null;
-      const a = l.getBoundingClientRect(), b = w.getBoundingClientRect();
-      return { dx: Math.abs(a.left - b.left), dy: Math.abs(a.top - b.top), dw: Math.abs(a.width - b.width) };
+      const b = w.getBoundingClientRect();
+      return { dx: Math.abs(l.left - b.left), dy: Math.abs(l.top - b.top), dw: Math.abs(l.width - b.width) };
     });
     assert(end && end.dx < 3 && end.dy < 3 && end.dw < 3, 'the wordmark ended exactly on the sidebar word: ' + JSON.stringify(end));
-    await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 5000 });
     await ready(page);
   } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true }); }
 }, { mockOnly: true });

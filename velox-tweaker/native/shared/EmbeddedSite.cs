@@ -131,6 +131,7 @@ namespace Velox.Native
                 case ".png": return "image/png";
                 case ".ico": return "image/x-icon";
                 case ".woff2": return "font/woff2";
+                case ".webm": return "video/webm";   // the rendered intro (brand/intro-long.webm, intro-short.webm)
                 case ".txt": return "text/plain; charset=utf-8";   // the font licences (brand/OFL-*.txt)
                 default: return null;
             }

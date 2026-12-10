@@ -108,3 +108,18 @@
   .vx--noload .vx-slot { transform: none; }
   .vx-dot { animation: none !important; }
 }
+
+/* ---- the rendered intro (VELOX 4.2): a video of the 3D scene, 3.2 x the wordmark's width and centred on it (intro.js sets its pixel
+ * box; it sits directly in the stage). The clip is OPAQUE with the default theme's ink baked in as its ground - a blend mode over a
+ * full-window video is expensive without a GPU, and the page plays the clip only for that theme. While it plays the word's own
+ * pieces are hidden; at its last frame they take over exactly where the picture ended and the video fades out beneath them. */
+.vx-video { position: absolute; left: 0; top: 0; width: 0; height: auto; aspect-ratio: 16 / 9; pointer-events: none; background: var(--vx-ink); }
+.vx.vx--video { background: var(--vx-ink); }
+.vx--video:not(.vx--vend) .vx-pc, .vx--video:not(.vx--vend) .vx-glow, .vx--video:not(.vx--vend) .vx-sheen { visibility: hidden; }
+.vx.vx--vend { background: transparent; }
+.vx--vend .vx-video { opacity: 0; transition: opacity 160ms linear; }
+.vx--video .vx-load { opacity: 0; }
+/* installer: the word plays big in the middle of the window (a static transform computed by intro.js), then flies to its header place */
+.vx--bigstage .vx-lock { transform: var(--vx-big); transform-origin: 0 0; }
+.vx--flying .vx-lock { transform-origin: 0 0; }
+.vx--flying .vx-video { transition: none; opacity: 0; }

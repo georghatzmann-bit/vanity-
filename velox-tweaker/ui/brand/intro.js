@@ -32,11 +32,12 @@
 //   - the sound is ~25 audio nodes created in one go, scheduled ahead on the audio thread
 // No inline styles or scripts (CSP script-src / style-src 'self'; CSSOM is used).
 import * as Sound from './sound.js';
+import { BEATS } from './sound.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const VB = '-2 -2 228.52 60';
 // the wordmark, split into the pieces that move (paths of brand/wordmark.svg)
-const PIECES = [
+export const PIECES = [
   { id: 'v', d: 'M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z' },
   { id: 'tip', d: 'M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z' },
   { id: 'e', d: 'M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28z' },
@@ -66,6 +67,15 @@ export const VARIANTS = {
   reduced: { name: 'reduced', calm: 240, settled: 240, scale: 0 },
   still: { name: 'still', calm: 0, settled: 0, scale: 0 },
 };
+/**
+ * VELOX 4.2: the rendered intro. brand/tools/render-intro.mjs renders a 3D scene to intro-long.webm / intro-short.webm (VP9,
+ * 1280 x 720, black ground). The video element is 3.2 x the wordmark's width and centred on it, so its last frame lies exactly on
+ * the static wordmark; it is blended with mix-blend-mode: screen (black = nothing), so the ground stays the page's own.
+ * The page plays it only for the default colours (the picture is citrus on ink); every other case - another theme, reduced
+ * motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below, unchanged.
+ */
+export const VIDEO = { scale: 3.2, loadMs: 800, flightMs: 520, files: { long: 'intro-long.webm', short: 'intro-short.webm' } };
+
 /** The hand-over after calm: the loader steps back, the host fades the surface (200 ms, its own CSS). */
 export const HANDOVER = { total: 160 };
 
@@ -145,9 +155,22 @@ export function mount(container, opts = {}) {
   }
   const variant = o.variant === 'still' ? 'still' : reduced ? 'reduced' : (o.variant === 'short' ? 'short' : 'long');
   const asked = variant === 'long' ? (o.variant === 'full' ? 'full' : 'long') : variant;
-  const V = VARIANTS[variant];
+  let V = VARIANTS[variant];
   const manual = o.clock === 'manual';
   const hasSound = !!o.sound && variant !== 'still';
+  // the rendered intro: long / short only, default colours, a codec for it, not under a manual clock (captures use the CSS pieces)
+  const wantVideo = (() => {
+    if (o.video === false || manual || (variant !== 'long' && variant !== 'short')) return false;
+    try { if (new URLSearchParams(location.search).get('video') === '0') return false; } catch (e) { /* opaque origin */ }
+    const th = document.documentElement.getAttribute('data-theme');
+    if (th && th !== 'zitrus') return false;
+    const t = document.createElement('video');
+    return !!(t.canPlayType && t.canPlayType('video/webm; codecs="vp9"'));
+  })();
+  let useVideo = wantVideo;
+  const B = BEATS[variant] || BEATS.long;
+  const flight = o.place === 'header' ? VIDEO.flightMs : 0;     // the installer: the word plays big in the middle, then flies to its header place
+  if (useVideo) V = { name: variant, calm: B.dur + flight, settled: B.dur + flight, scale: 1 };
 
   // ---- DOM
   container.classList.add('vx-host');
@@ -161,6 +184,14 @@ export function mount(container, opts = {}) {
   const lock = el('div', 'vx-lock', stage);
   lock.setAttribute('role', 'img'); lock.setAttribute('aria-label', 'VELOX');
   const clipIds = clipDefs(lock);
+  let vid = null;
+  if (useVideo) {
+    vid = document.createElement('video');
+    vid.className = 'vx-video'; vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.preload = 'auto'; vid.loop = false;
+    vid.disablePictureInPicture = true; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true'); vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
+    vid.src = new URL('./' + VIDEO.files[variant], import.meta.url).href;
+    stage.appendChild(vid);                       // NOT inside the lock: its perspective would isolate the blend from the ground
+  }
   const glow = el('div', 'vx-glow', lock); glow.setAttribute('aria-hidden', 'true');
   const parts = {};
   for (const p of PIECES) parts[p.id] = piece(lock, p);
@@ -255,7 +286,7 @@ export function mount(container, opts = {}) {
   function startCue(fromMs) {
     if (!audioReady() || variant === 'reduced') return false;
     if (fromMs > V.calm - 100) return false;
-    const plan = Sound.PLANS[variant] || Sound.PLANS.long;
+    const plan = Sound.PLANS[(useVideo ? 'v' : '') + variant] || Sound.PLANS[variant] || Sound.PLANS.long;
     cue = Sound.scheduleCue(ctx, ctx.destination, ctx.currentTime + 0.03, plan, fromMs);
     audible = true;
     muteUi();
@@ -267,6 +298,7 @@ export function mount(container, opts = {}) {
   }
   const curT = () => {
     if (started === null) return 0;
+    if (useVideo && vid) return vEnded ? V.calm : Math.round(vid.currentTime * 1000);
     const a = anims[0];
     if (a && a.currentTime != null) return Number(a.currentTime);
     return performance.now() - started;
@@ -279,11 +311,86 @@ export function mount(container, opts = {}) {
     soundBtn.setAttribute('aria-label', muted ? 'Ton einschalten' : b ? 'Ton ist noch blockiert. Klicken, um ihn einzuschalten' : 'Ton ausschalten');
   }
 
+  // ---- the rendered intro (VELOX 4.2)
+  let vEnded = false, flightAnim = null, bigStr = '';
+  function placeVideo(cx, cy, w) {              // the video is 3.2 x the word's width, centred on the word (pixels in the container)
+    if (!vid) return;
+    const vw = w * VIDEO.scale;
+    vid.style.setProperty('width', vw.toFixed(1) + 'px');
+    vid.style.setProperty('left', (cx - vw / 2).toFixed(1) + 'px');
+    vid.style.setProperty('top', (cy - vw * 9 / 32).toFixed(1) + 'px');
+  }
+  function placeVideoNatural() {
+    const c = container.getBoundingClientRect(), l = lock.getBoundingClientRect();
+    if (l.width > 8) placeVideo(l.left - c.left + l.width / 2, l.top - c.top + l.height / 2, l.width);
+  }
+  function setupBig() {                         // installer: the word plays big in the middle of the window, then flies to its header place
+    const c = container.getBoundingClientRect(), l = lock.getBoundingClientRect();
+    if (!(l.width > 8)) return;
+    const w = Math.max(220, Math.min(460, c.width * 0.34)), k = w / l.width;
+    const dx = c.left + (c.width - w) / 2 - l.left, dy = c.top + c.height * 0.46 - (l.height * k) / 2 - l.top;
+    bigStr = `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${k.toFixed(5)})`;
+    placeVideo(c.width / 2, c.height * 0.46, w);
+    root.style.setProperty('--vx-big', bigStr);
+    root.classList.add('vx--bigstage');
+  }
+  function endVideo(quick) {
+    if (vEnded) return;
+    vEnded = true;
+    try { vid.pause(); } catch (e) { /* gone */ }
+    clearTimeout(settleTimer);
+    root.classList.add('vx--vend');             // the word's own pieces lie exactly on the last frame; the video fades out beneath them
+    const finish = () => { flightAnim = null; root.classList.remove('vx--flying'); fireSettled(); };
+    if (flight && !quick && lock.animate && bigStr) {
+      root.classList.add('vx--flying'); root.classList.remove('vx--bigstage');
+      flightAnim = lock.animate([{ transform: bigStr }, { transform: 'none' }], { duration: VIDEO.flightMs, easing: EASE_SNAP });
+      flightAnim.finished.then(finish, finish);
+    } else { root.classList.remove('vx--bigstage'); finish(); }
+  }
+  function fallbackToCss() {                    // a video that does not load, play or decode: the CSS intro (same code as without video)
+    if (!useVideo) return;
+    useVideo = false; vEnded = false; V = VARIANTS[variant];
+    if (flightAnim) { try { flightAnim.cancel(); } catch (e) { /* gone */ } flightAnim = null; }
+    if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) { /* gone */ } vid.remove(); vid = null; }
+    root.classList.remove('vx--video', 'vx--vend', 'vx--bigstage', 'vx--flying');
+    root.style.removeProperty('--vx-big');
+    stopCue(30);
+    if (started !== null && !destroyed && !settledFired) begin();
+  }
+  function beginVideo() {
+    started = performance.now(); skipped = false; settledFired = false; vEnded = false;
+    root.classList.remove('vx--settled', 'vx--vend', 'vx--flying'); root.classList.add('vx--running', 'vx--video');
+    anims = [];
+    if (flight) setupBig(); else placeVideoNatural();
+    animate(load, [{ opacity: 0 }, { opacity: 1 }], B.settle[1], 300, EASE_SOFT);
+    root.classList.remove('vx--boot');
+    armSettleTimer(B.dur + flight + 900);       // a stalled video never holds the app: the picture ends by itself
+    try { vid.currentTime = 0; } catch (e) { /* not seekable yet */ }
+    const p = vid.play();
+    const go = () => {
+      if (destroyed || !useVideo) return;
+      started = performance.now() - vid.currentTime * 1000;
+      if (skipQueued) { skipQueued = false; muteUi(); skip(); return; }
+      if (hasSound && !muted && !manual) {
+        if (!ctx) ctx = Sound.createContext();
+        if (ctx) {
+          watchCtx();
+          if (ctx.state === 'running') startCue(curT());
+          else (earlyResume || ctx.resume()).then(() => { if (!audible && !unlocking && !destroyed && ctx.state === 'running' && !vEnded) startCue(curT()); }, () => {});
+        }
+      }
+      muteUi();
+    };
+    if (p && p.then) p.then(go, () => fallbackToCss()); else go();
+    muteUi();
+  }
+
   function begin() {
     started = performance.now(); skipped = false; settledFired = false;
     root.classList.remove('vx--settled'); root.classList.add('vx--running');
     for (const a of anims) { try { a.cancel(); } catch (e) { /* gone */ } }
     if (variant === 'still') { root.classList.add('vx--static'); root.classList.remove('vx--boot'); fireSettled(); muteUi(); return; }
+    if (useVideo && vid) { beginVideo(); return; }
     if (variant === 'reduced') playReduced(); else play();
     root.classList.remove('vx--boot');
     armSettleTimer(V.settled);
@@ -304,6 +411,7 @@ export function mount(container, opts = {}) {
     if (skipped || settledFired || variant === 'still') return;
     if (!manual && started === null) { skipQueued = true; return; }
     skipped = true; stopCue(60);
+    if (useVideo && vid) { if (!vEnded) endVideo(true); else if (flightAnim) { try { flightAnim.finish(); } catch (e) { /* gone */ } } return; }
     for (const a of anims) { try { a.finish(); } catch (e) { /* gone */ } }
     fireSettled();
   }
@@ -353,7 +461,7 @@ export function mount(container, opts = {}) {
   root.addEventListener('pointerdown', onPointer);
   if (variant !== 'still' && !manual) { keysOn = true; window.addEventListener('keydown', onKey); }
   // sizes change only when the window does: one observer, no work while the intro plays (it only reads once)
-  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (!destroyed && started !== null) measure(); }) : null;
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (!destroyed && started !== null && !root.classList.contains('vx--bigstage')) { measure(); if (useVideo && !vEnded) placeVideoNatural(); } }) : null;
   if (ro) ro.observe(container);
 
   // ---- hand-over
@@ -429,7 +537,19 @@ export function mount(container, opts = {}) {
     releaseKeys();
   }
   // (vx--boot hides everything until the animations exist: no frame ever shows the finished picture before it plays)
-  const boot = Promise.all([(o.css === false ? Promise.resolve() : ensureCss()).then(() => fontsReady(700)), audioBoot]).then(() => {   // (the @font-face rules arrive with the css: fonts are asked for afterwards)
+  // the rendered intro starts only when it is buffered; a file that is late (VIDEO.loadMs) or broken means the CSS intro, at once
+  const videoReady = !useVideo ? Promise.resolve() : new Promise((res) => {
+    let done = false;
+    const fin = (ok) => { if (done) return; done = true; if (!ok) fallbackToCss(); res(); };
+    vid.addEventListener('canplaythrough', () => fin(true), { once: true });
+    vid.addEventListener('error', () => fin(false), { once: true });
+    setTimeout(() => fin(!!vid && vid.readyState >= 3), VIDEO.loadMs);
+  });
+  if (useVideo) {
+    vid.addEventListener('ended', () => { if (!destroyed && useVideo) endVideo(false); });
+    vid.addEventListener('error', () => { if (!destroyed && useVideo && !vEnded) fallbackToCss(); });
+  }
+  const boot = Promise.all([(o.css === false ? Promise.resolve() : ensureCss()).then(() => fontsReady(700)), audioBoot, videoReady]).then(() => {   // (the @font-face rules arrive with the css: fonts are asked for afterwards)
     if (destroyed) return null;
     measure();
     return manual ? null : frames(2);
@@ -465,6 +585,8 @@ export function mount(container, opts = {}) {
     },
     destroy() {
       destroyed = true; clearTimeout(settleTimer); stopCue(30);
+      if (flightAnim) { try { flightAnim.cancel(); } catch (e) { /* gone */ } }
+      if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) { /* gone */ } }
       for (const a of anims) { try { a.cancel(); } catch (e) { /* gone */ } }
       releaseKeys();
       if (ro) ro.disconnect();
@@ -479,10 +601,11 @@ export function mount(container, opts = {}) {
     },
     plan() { return Sound.PLANS[variant] || null; },
     layout() { return { ...layout }; },
-    timeline() { return { name: variant, calm: V.calm, settled: V.settled, handover: HANDOVER.total }; },
+    timeline() { return { name: variant, calm: V.calm, settled: V.settled, handover: HANDOVER.total, video: useVideo }; },
     get keysActive() { return keysOn; },
     get thread() { return 'compositor'; },
-    get animating() { return anims.some((a) => a.playState === 'running'); },
+    get animating() { return (useVideo && !!vid && !vEnded && !vid.paused) || anims.some((a) => a.playState === 'running'); },
+    get video() { return useVideo; },
   };
 }
 

@@ -1286,7 +1286,12 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   frame (no motion, no sound, no keys); sound per `settings.startSound` (M / the sound button write it);
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
-  canvas, no worker; VELOX 4.1: 1.8 s long / 0.7 s short, no line anywhere, the loader is a dot + status + percentage).
+  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro - `brand/intro-long.webm` (2.8 s) / `intro-short.webm` (0.85 s),
+  a 3D scene rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
+  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays for the default theme only; another
+  theme, reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro of 4.1 (1.8 s / 0.7 s, no
+  line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a
+  result that arrives before the motion is over is applied after it (`opts.afterIntro`), "Dein Plan" and the setup wizard wait for intro + scan.
   The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (520 ms) while the overlay lets every
   click through (`#splash.landing`); without a visible sidebar word it is the 220 ms fade. The app renders its first page only after the intro's motion (`splash.whenCalm()`;
   `#app` is `hidden` until then): no layout or paint work competes with it.
@@ -1463,7 +1468,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
   *Erneut versuchen* (primary) / *Testmodus* / *Log öffnen*. After 6 s without READY a quiet hint
   ("Beim ersten Start kann das ein paar Sekunden dauern.") hangs in the slot.
 - **Hand-over:** on `VELOX_READY` the host posts `ready`; the page answers `handover{ms}` (the rest of the
-  intro up to `calm` - the end of the motion, 1.8 s into the long intro, 0.7 s into the short one, 0
+  intro up to `calm` - the end of the motion, 2.8 s into the rendered long intro (1.8 s CSS), 0.85 s into the short one (0.7 s CSS), 0
   after a skip; before the intro's clock runs the whole intro + 450 ms boot lead - plus the 430 ms
   hand-over), calls `intro.done()` and posts `continue` when it resolves; the host navigates on `continue` to
   `<app url>&from=host[&sound=on|off]`. A ready backend therefore waits at most for the rest of the intro
@@ -1578,7 +1583,7 @@ list; locked ones on reboot) and empty folders → delete the registry entry →
 | setup → page | `init{version, mode: install\|update\|uninstall, installedVersion, dir, defaultDir, sizeMB, freeMB, running}` · `folder{dir, error, freeMB}` · `running{running}` · `progress{percent, step, file}` (≤ ~30/s) · `done{mode, launched}` · `error{message, hint}` |
 
 Screens (one continuous surface, `brand/README.md` "How each surface embeds it"): the intro is
-`brand/intro.js` **long** ("Einrasten", 1.8 s, settles at 1.8 s; VELOX 4.1) with sound
+`brand/intro.js` **long** ("Einrasten", the rendered 2.8 s video played big in the middle, then the word flies to its header place: settles at 3.32 s; CSS fallback 1.8 s; VELOX 4.2) with sound
 (`short` for `/uninstall`), `place: 'header'`, `loader: false`; it does not follow `introMode` (that is the
 app's start, the installer is a one-off); Esc /
 Enter / Space / *Überspringen* or a click skip it, M / the sound button mute it (`prefers-reduced-motion` →

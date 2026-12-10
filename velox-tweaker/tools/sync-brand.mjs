@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const brand = path.join(root, 'brand');
 const FONTS = ['font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt'];   // self-hosted, SIL OFL 1.1: the licence texts travel with the fonts
-const CORE = ['intro.js', 'sound.js', 'intro.css', 'tokens.css', 'themes.css', 'fonts.css', ...FONTS];
+const VIDEO = ['intro-long.webm', 'intro-short.webm'];   // VELOX 4.2: the rendered intro (brand/tools/render-intro.mjs)
+const CORE = ['intro.js', 'sound.js', 'intro.css', ...VIDEO, 'tokens.css', 'themes.css', 'fonts.css', ...FONTS];
 const SVG = ['mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
 const SURFACES = {
   'ui/brand': [...CORE, 'tokens-app.css', ...SVG],            // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen

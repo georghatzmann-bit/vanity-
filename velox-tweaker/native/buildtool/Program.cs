@@ -272,6 +272,13 @@ internal static class Program
             Check(rf != null && rf.Status == 200 && rf.ContentType == "font/woff2" && rf.Body != null && rf.Body.Length > 10000 && rf.Headers.Contains("X-Content-Type-Options: nosniff"),
                 $"{label}: {fnt} -> 200 font/woff2 (self-hosted font)");
         }
+        // VELOX 4.2: the rendered intro is a real file of the video type (WebM: the first bytes are the EBML header 1A 45 DF A3)
+        foreach (var vf in new[] { "brand/intro-long.webm", "brand/intro-short.webm" })
+        {
+            var rv = site.Resolve(o + vf, "GET");
+            Check(rv != null && rv.Status == 200 && rv.ContentType == "video/webm" && rv.Body != null && rv.Body.Length > 20000 && rv.Body.Length < 400000 && rv.Body[0] == 0x1A && rv.Body[1] == 0x45 && rv.Body[2] == 0xDF && rv.Body[3] == 0xA3 && rv.Headers.Contains("X-Content-Type-Options: nosniff"),
+                $"{label}: {vf} -> 200 video/webm (the rendered intro, a WebM file)");
+        }
         foreach (var lic in new[] { "brand/OFL-Bricolage-Grotesque.txt", "brand/OFL-Hanken-Grotesk.txt" })
         {
             var rl = site.Resolve(o + lic, "GET");
@@ -484,8 +491,8 @@ internal static class Program
     // The brand kit (velox-tweaker/brand) is the single source of truth: each surface embeds byte-identical
     // copies of exactly the runtime files it needs (the lists of tools/sync-brand.mjs) and nothing else.
     // VELOX 3: no worker and no glyph data any more; the fonts (woff2) and their OFL licence texts travel with the kit
-    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
-    private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
+    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long.webm", "intro-short.webm", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
+    private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long.webm", "intro-short.webm", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
 
     private static void CheckBrandCopies(string label, PeInfo pe, string prefix, string app, string[] files)
     {

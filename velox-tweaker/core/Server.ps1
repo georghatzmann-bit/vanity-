@@ -165,6 +165,7 @@ function Get-VxContentType([string]$Ext) {
         '.ico' { return 'image/x-icon' }
         '.woff2' { return 'font/woff2' }
         '.woff' { return 'font/woff' }
+        '.webm' { return 'video/webm' }
         '.txt' { return 'text/plain; charset=utf-8' }
         '.map' { return 'application/json; charset=utf-8' }
     }

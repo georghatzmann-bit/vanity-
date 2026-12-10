@@ -34,7 +34,38 @@ function squeeze(P, k) {
     total: Math.round(P.total * k * 1.15),
   };
 }
-export const PLANS = { long: LONG, short: squeeze(LONG, 0.39) };
+/**
+ * VELOX 4.2: the rendered intro (brand/intro-long.webm / intro-short.webm, made by brand/tools/render-intro.mjs). The beats
+ * are in ms on the video's own clock; the renderer, the player (intro.js) and this sound plan read the same numbers.
+ *   rise    the V stands up out of the dark          click    the tip locks in: flash, sparks, shock ring
+ *   letters E L O X come up through the baseline     sweep    the light runs over the letters
+ *   settle  the metal goes flat, the picture becomes exactly the static wordmark (hold = nothing moves any more)
+ */
+export const BEATS = {
+  long: { dur: 2800, rise: [150, 1050], tip: [550, 1220], click: 1220, letters: [1200, 1270, 1340, 1410], letterDur: 560, sweep: [1150, 2000], settle: [1950, 2450], hold: 2450 },
+};
+/** The same picture on a shorter clock (the renderer maps progress, not time: nothing is skipped). */
+function scaleBeats(b, dur) {
+  const k = dur / b.dur, r = (x) => Math.round(x * k);
+  return { dur, rise: b.rise.map(r), tip: b.tip.map(r), click: r(b.click), letters: b.letters.map(r), letterDur: r(b.letterDur), sweep: b.sweep.map(r), settle: b.settle.map(r), hold: r(b.hold) };
+}
+BEATS.short = scaleBeats(BEATS.long, 850);
+
+function videoPlan(B, short) {
+  const g = short ? 0.85 : 1;
+  const p = {
+    rise: { t: B.rise[0] - 50, dur: B.tip[1] - B.rise[0] + 100, from: 300, to: 3000, gain: 0.05 * g },
+    shimmer: { t: B.sweep[0], dur: B.sweep[1] - B.sweep[0], from: 2600, to: 7400, gain: 0.024 * g },
+    burst: { t: B.click, dur: short ? 260 : 620, from: 4200, to: 9500, gain: 0.034 * g },
+    clicks: [{ t: B.click, f: 2400, dur: 60, gain: 0.075 * g }],
+    thumps: [{ t: B.click, f: 150, dur: short ? 90 : 150, gain: 0.09 * g }, { t: B.click, f: 52, dur: short ? 220 : 420, gain: 0.13 * g }],
+    steps: short ? [] : B.letters.map((t, i) => ({ t, f: [523.25, 659.25, 783.99, 987.77][i] })),
+    close: [{ t: B.settle[0] + (short ? 20 : 120), f: 880, dur: short ? 380 : 560, gain: 0.07 * g }, { t: B.settle[0] + (short ? 50 : 210), f: 1318.51, dur: short ? 460 : 700, gain: 0.06 * g }],
+    total: B.dur + 400,
+  };
+  return p;
+}
+export const PLANS = { long: LONG, short: squeeze(LONG, 0.39), vlong: videoPlan(BEATS.long, false), vshort: videoPlan(BEATS.short, true) };
 /** The installer's finale: the tip locks in again, a breath for the light edge, then the two-note close (about 0.9 s). */
 export const FINALE = {
   shimmer: { t: 200, dur: 700, from: 2600, to: 7200, gain: 0.018 },
@@ -77,7 +108,7 @@ export function scheduleCue(ctx, dest, when, plan, fromMs = 0) {
     o.start(t0); o.stop(t1 + 0.03);
     nodes.push(o);
   };
-  const rises = [P.rise, P.shimmer].filter((r) => r && live(r.t, r.dur));
+  const rises = [P.rise, P.shimmer, P.burst].filter((r) => r && live(r.t, r.dur));
   for (const r of rises) {
     const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = noiseBuffer(ctx, r.dur / 1000 + 0.1);

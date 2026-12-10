@@ -41,7 +41,7 @@ const pw = await loadPlaywright();
 const chromium = pw.chromium || (pw.default && pw.default.chromium);
 
 // ---- servers
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webm': 'video/webm' };
 const staticServer = http.createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
   const [root, sub] = rel.startsWith('start/') ? [path.join(APP, 'native/host/start'), rel.slice(6)] : [path.join(APP, 'native/setup-ui'), rel];

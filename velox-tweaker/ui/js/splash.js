@@ -143,8 +143,8 @@ export const splash = {
    */
   whenCalm() {
     if (!intro || info.hosted || info.mode === 'off') return Promise.resolve();
-    // never longer than the intro itself needs: the short one is calm after ~1.4 s, the long one after 3 s at the latest
-    return Promise.race([intro.settled, new Promise((r) => setTimeout(r, info.variant === 'short' || info.mode === 'short' ? 1400 : 3000))]);
+    // never longer than the intro itself needs (+ a margin for its boot and, with the rendered video, its buffering)
+    return Promise.race([intro.settled, new Promise((r) => setTimeout(r, intro.timeline().settled + 1600))]);
   },
 
   /** First-run scan: show what is happening under the word. */

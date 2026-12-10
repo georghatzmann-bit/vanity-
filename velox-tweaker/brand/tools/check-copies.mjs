@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const brand = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(brand, '..');
-const RUNTIME = ['intro.js', 'sound.js', 'ticks.js', 'intro.css', 'kit.css', 'tokens.css', 'tokens-app.css', 'themes.css', 'fonts.css',
+const RUNTIME = ['intro-long.webm', 'intro-short.webm', 'intro.js', 'sound.js', 'ticks.js', 'intro.css', 'kit.css', 'tokens.css', 'tokens-app.css', 'themes.css', 'fonts.css',
   'font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt',
   'mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
 // files of the 2.x kit: a copy must not carry them any more (a stale file would be dead weight, or worse, the old look)

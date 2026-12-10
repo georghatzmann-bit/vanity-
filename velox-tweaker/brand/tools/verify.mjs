@@ -12,14 +12,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const brand = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pw = process.env.PLAYWRIGHT || (fs.existsSync('/opt/node22/lib/node_modules/playwright/index.mjs') ? '/opt/node22/lib/node_modules/playwright/index.mjs' : 'playwright');
 const { chromium } = await import(pw.startsWith('/') ? pathToFileURL(pw).href : pw);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webm': 'video/webm', '.txt': 'text/plain' };
 const HOST = `<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self'">
 <link rel="stylesheet" href="host.css"></head><body><div id="stage"></div><script type="module" src="host.js"></script></body></html>`;
 const HOST_CSS = ':root{--bg:#123456;--accent:#7C5CFF;--err:#FF4D6D;--shadow:0 0 1px red;--brand:#ABCDEF}html,body{margin:0;height:100%}#stage{width:880px;height:560px}';
 const HOST_JS = `import { VeloxIntro } from './intro.js'; import { VeloxTicks } from './ticks.js';
 const q = new URLSearchParams(location.search);
 const cs = () => { const s = getComputedStyle(document.documentElement); return ['--bg','--accent','--err','--shadow','--brand'].map((n) => s.getPropertyValue(n).trim()).join('|'); };
+if (q.get('theme')) document.documentElement.setAttribute('data-theme', q.get('theme'));
 window.__before = cs();
 window.__VeloxTicks = VeloxTicks;
 window.__intro = VeloxIntro.mount(document.getElementById('stage'), { variant: q.get('v') || 'long', sound: q.get('sound') !== '0', muted: q.get('muted') === '1' ? true : undefined, place: q.get('p') || 'hero', loader: q.get('loader') !== '0', reducedMotion: q.get('rm') === '1' ? true : 'auto', labels: 'Version 3.0.0', handedOver: q.get('h') === '1' });
@@ -54,7 +55,7 @@ async function open(q, o = {}) {
 
 // ---- 1. the long intro
 {
-  const p = await open('sound=0');
+  const p = await open('sound=0&video=0');
   const t = await p.evaluate(() => ({ tl: window.__intro.timeline(), thread: window.__intro.thread, canvases: document.querySelectorAll('canvas').length, anims: document.getAnimations().length, hostVars: window.__before === window.__after }));
   ok('long intro: 1800 ms timeline', t.tl.name === 'long' && t.tl.settled === 1800 && t.tl.calm === 1800);
   ok('no line anywhere in the intro; the light elements exist (glow, light edge)', await p.evaluate(() => !document.querySelector('.vx-dash, .vx-hair, .vx-track, .vx-seg') && !!document.querySelector('.vx-glow') && document.querySelectorAll('.vx-sheen-band').length === 2));
@@ -70,9 +71,37 @@ async function open(q, o = {}) {
   ok('main-thread frames during the intro: none over 25 ms', Math.max(...d) <= 25, `max ${Math.max(...d).toFixed(1)} ms over ${d.length} frames`);
   await p.ctx.close();
 }
+// ---- 1b. VELOX 4.2: the rendered intro (video), its hand-over to the static wordmark, and its fallbacks
+{
+  const p = await open('sound=0');
+  const t = await p.evaluate(() => ({ video: window.__intro.video, tl: window.__intro.timeline(), v: !!document.querySelector('.vx-video'), canvases: document.querySelectorAll('canvas').length, blend: getComputedStyle(document.querySelector('.vx-video')).mixBlendMode, inStage: document.querySelector('.vx-video').parentElement.classList.contains('vx-stage') }));
+  ok('rendered intro: plays the video (2.8 s), opaque with the ink baked in (no blend mode), directly in the stage, no canvas', t.video && t.v && t.tl.settled === 2800 && t.blend === 'normal' && t.inStage && t.canvases === 0, JSON.stringify(t));
+  ok('the video is 3.2 x the word and centred on it', await p.evaluate(() => { const v = document.querySelector('.vx-video').getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return Math.abs(v.width / l.width - 3.2) < 0.02 && Math.abs((v.left + v.width / 2) - (l.left + l.width / 2)) < 1.5 && Math.abs((v.top + v.height / 2) - (l.top + l.height / 2)) < 1.5; }));
+  ok('while it plays the word\'s own pieces are hidden, the loader waits', await p.evaluate(() => getComputedStyle(document.querySelector('.vx-pc-v')).visibility === 'hidden'));
+  await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 6000 });
+  ok('at its last frame the pieces take over (vend), the video is gone beneath them', await p.evaluate(() => { const r = document.querySelector('.vx'); return r.classList.contains('vx--vend') && getComputedStyle(document.querySelector('.vx-pc-v')).visibility === 'visible'; }));
+  ok('CSP clean with the video (media-src self)', !(await p.evaluate(() => window.__csp)).length && !p.errors.length, p.errors.join(' | '));
+  const fr = await p.evaluate(() => window.__fr), d = fr.slice(1).map((x, i) => x - fr[i]).slice(0, 150);
+  ok('main-thread frames while the video plays: none over 25 ms', Math.max(...d) <= 25, `max ${Math.max(...d).toFixed(1)} ms over ${d.length} frames`);
+  await p.ctx.close();
+  // skip: Esc during the video jumps to the end pose
+  const q = await open('sound=0');
+  await q.waitForTimeout(500);
+  await q.keyboard.press('Escape');
+  ok('Esc skips the video to the settled word', await q.waitForFunction(() => document.querySelector('.vx.vx--settled.vx--vend'), null, { timeout: 1500 }).then(() => true, () => false));
+  await q.ctx.close();
+  // a theme other than the default: the CSS intro (the picture is citrus on ink)
+  const r = await open('sound=0&theme=lagune');
+  ok('another theme: the CSS intro, in its own colours', await r.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1800));
+  await r.ctx.close();
+  // reduced motion: the calm fade, no video
+  const u = await open('sound=0', { reduced: true });
+  ok('reduced motion: no video, the 240 ms fade', await u.evaluate(() => !window.__intro.video && window.__intro.timeline().name === 'reduced'));
+  await u.ctx.close();
+}
 // ---- 2. skip, mute, keys, done
 {
-  const p = await open('sound=1');
+  const p = await open('sound=1&video=0');
   ok('keys active while it runs', await p.evaluate(() => window.__intro.keysActive));
   await p.keyboard.press('m');
   ok('M mutes (remembered)', await p.evaluate(() => window.__intro.muted === true && localStorage.getItem('velox.sound') === 'off'));
@@ -91,7 +120,7 @@ async function open(q, o = {}) {
   let p = await open('v=still&sound=1');
   ok('still: end pose at once, no controls, no keys', await p.evaluate(() => document.querySelector('.vx.vx--settled') && document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).length === 0 && document.querySelector('.vx-skip').hidden && !window.__intro.keysActive));
   await p.ctx.close();
-  p = await open('v=short&sound=0');
+  p = await open('v=short&sound=0&video=0');
   ok('short: settles at 700 ms', await p.evaluate(() => window.__intro.timeline().settled === 700));
   await p.ctx.close();
   p = await open('sound=0', { reduced: true });
@@ -104,7 +133,7 @@ async function open(q, o = {}) {
 }
 // ---- 4. the installer layout: header place, slot, finale, progress line
 {
-  const p = await open('p=header&loader=0&sound=0');
+  const p = await open('p=header&loader=0&sound=0&video=0');
   await p.evaluate(() => { const s = window.__intro.slot; const d = document.createElement('div'); d.id = 'bar'; s.appendChild(d); window.__bar = window.__VeloxTicks.mount(d, { status: 'Dateien werden kopiert' }); window.__bar.set(0.5); });
   await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 3000 });
   ok('slot arrives after the settle; the keyboard is released (installer)', await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return getComputedStyle(document.querySelector('.vx-slot')).opacity === '1' && !window.__intro.keysActive; }));
