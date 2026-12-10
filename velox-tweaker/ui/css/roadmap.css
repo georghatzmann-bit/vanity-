@@ -105,3 +105,7 @@ button.plan-step-title:hover span { text-decoration: underline; text-underline-o
   .plan-step-row > .btn { grid-column: 2 / -1; justify-self: start; }
   .plan-step-body { padding-left: 10px; }
 }
+
+/* VELOX 4.1: the line "Mit Claude Code: KI-Analyse für alles auf einmal" */
+.plan-cc { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; color: var(--muted); font-size: var(--fs-3); }
+.plan-cc > span { flex: 1 1 260px; }

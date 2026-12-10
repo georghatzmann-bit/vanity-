@@ -53,6 +53,29 @@ export function providerStatus(ctx, id) {
   return Object.assign({ known: true }, row, checking ? { state: 'checking', checking: true } : {});
 }
 
+// ------------------------------------------------------------------ Claude-Code-Freischaltung (core/AiGate.ps1)
+// Everything automatic or individual needs Claude Code INSTALLED and LOGGED IN. The backend enforces it (a locked job ends as an error
+// with job.gate = { needsClaudeCode, state, feature }); the pages only show the calm card "Mit Claude Code freischalten" instead of the
+// button. The table of what is locked comes from the backend inside the ai-status result (cache.aiStatus.gate).
+
+/** true when Claude Code is installed and logged in (as far as the last ai-status job knows). */
+export function ccReady(ctx) { return !!providerStatus(ctx, 'claude-code').ready; }
+/** true until the first ai-status answer is in (a page shows nothing locked or unlocked meanwhile). */
+export function ccKnown(ctx) { const st = providerStatus(ctx, 'claude-code'); return !!st.known && st.state !== 'checking'; }
+/** { account, subscription, version } of a ready Claude Code, else null. */
+export function ccAccount(ctx) { const st = providerStatus(ctx, 'claude-code'); return st.ready ? { account: st.account || null, subscription: st.subscription || null, version: st.version || null } : null; }
+/** One entry of the gate table: { id, label, why, jobs, planSources, phases }. */
+export function ccFeature(ctx, id) { const g = ctx.cache.aiStatus && ctx.cache.aiStatus.gate; return (g && (g.features || []).find(f => f.id === id)) || null; }
+/** "Claude Code: angemeldet als name@mail (Max)" - the one status line (settings, cards). */
+export function ccStatusLine(ctx) {
+  const st = providerStatus(ctx, 'claude-code');
+  if (st.ready) return 'Claude Code: angemeldet' + (st.account ? ' als ' + st.account : '') + (st.subscription ? ' (' + st.subscription.charAt(0).toUpperCase() + st.subscription.slice(1) + ')' : '');
+  if (st.state === 'checking' || st.state === 'unknown') return 'Claude Code: wird geprüft …';
+  if (st.state === 'logged-out') return 'Claude Code: installiert, aber nicht angemeldet';
+  if (st.state === 'missing') return 'Claude Code: nicht installiert';
+  return 'Claude Code: ' + (st.message || 'Problem');
+}
+
 /** Short German status text for a provider chip / card. */
 export function statusText(st) {
   switch (st.state) {
@@ -100,7 +123,7 @@ export async function loadAiStatus(ctx, { test = '', force = false, background =
       const rows = Object.assign({}, (c.aiStatus && c.aiStatus.rows) || {});
       for (const r of res.providers || []) rows[r.id] = r;
       const fresh = !test || test === 'claude-code';
-      c.aiStatus = { at: fresh ? Date.now() : ((c.aiStatus && c.aiStatus.at) || 0), rows };
+      c.aiStatus = { at: fresh ? Date.now() : ((c.aiStatus && c.aiStatus.at) || 0), rows, gate: res.gate || (c.aiStatus && c.aiStatus.gate) || null };
     }
   } finally {
     if (test) c.aiTesting = null; else c.aiStatusLoading = null;

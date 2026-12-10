@@ -79,6 +79,7 @@
       "ui/js/pages/bios-plan.js": "bios",
       "ui/js/pages/space.js": "cleanup",
       "ui/js/pages/settings-ai.js": "settings",
+      "ui/js/pages/analysis.js": "advisor",
       "ui/js/pages/settings-look.js": "settings",
       "ui/js/pages/games-profile.js": "games",
       "ui/js/pages/games-ki.js": "games",
@@ -129,6 +130,12 @@
       "modules": ["Advisor", "Claude"], "page": "advisor", "jobs": ["advisor", "claude", "ai"], "routes": [],
       "launchers": ["overview", "assistant"],
       "note": "Liefert nur einen Plan (Quelle ai) aus dem Wunsch in Worten, dem Ziel und den Befunden – nur Katalog-Tweaks kommen durch; angewendet wird er vom Plan-Motor (ONE Vorschau, ONE Bericht)." },
+
+    { "id": "plan.analyze", "name": "KI-Analyse: Claude Code liest den PC (nur lesend) und plant individuell - Tweaks, BIOS-Ziele samt Weg, Spiel-Profile, Reihenfolge und Begründung",
+      "modules": ["AiAnalyze"], "page": "advisor", "jobs": ["ai-analyze", "ai-analyze-apply"], "routes": ["/api/ai/analysis"],
+      "launchers": [],
+      "summaries": ["bios"],
+      "note": "Die EINE Analyse (VELOX 4.1): VELOX sammelt nur lesend die Fakten, Claude Code (claude -p, keine Werkzeuge, JSON-Schema) entscheidet, VELOX prüft jeden Eintrag (Select-VxClaudePlan, Plan-Motor, BIOS-Regeln) und führt nur Geprüftes aus: Tweaks und Spiel-Profile über den Plan-Motor (Quelle ai, EIN Rückgängig), BIOS über die vorhandenen Ausführer (Dell/HP/Lenovo-WMI) bzw. den BIOS-Plan; bei ASUS/MSI/Gigabyte/ASRock bleibt der letzte Druck im BIOS beim Nutzer. Läuft mit Claude Code von selbst (gespeichert je Fingerabdruck von Hardware und BIOS), die Karte steht auf KI-Vorschlag und auf dem BIOS-Check." },
 
     { "id": "plan.profile", "name": "Profil: Setup als Datei oder Code teilen und übernehmen",
       "modules": ["Profile"], "page": "share", "jobs": ["profile-export", "profile-preview", "profile-apply"], "routes": ["/api/profile"],
@@ -216,8 +223,9 @@
       "modules": ["Bios", "BiosVendor", "BiosVendorLedger", "BiosUpdate", "BiosUpdateChecks", "BiosUpdateVendors", "BiosBoard", "BiosFlash", "BiosPlan"], "page": "bios",
       "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-update-check", "bios-update-apply", "bios-usb-list", "bios-usb-prepare", "bios-tool-open", "bios-plan"],
       "routes": ["/api/bios"],
-      "launchers": [],
-      "summaries": ["overview"] },
+      "launchers": ["advisor"],
+      "summaries": ["overview"],
+      "note": "VELOX 4.1: alles Automatische hier (bios-settings-apply/-revert, bios-update-apply, bios-usb-prepare, bios-tool-open) braucht Claude Code (core/AiGate.ps1); frei bleiben Lesen, Update-Anzeige, der BIOS-Plan, bios-reboot { watch } und die Nachprüfung. 'advisor' (die KI-Analyse, ui/js/pages/analysis.js) darf nur das BIOS-Zurücksetzen nach ihrem eigenen Lauf starten." },
 
     { "id": "health.maintenance", "name": "Geplante Wartung: Zeitpläne, Lauf von Hand, Protokoll",
       "modules": ["Maintenance"], "page": "maintenance", "jobs": ["maintenance-run"], "routes": ["/api/maintenance"],
@@ -230,9 +238,9 @@
       "note": "Antwortet und verweist: merkt Tweaks vor oder öffnet die Seite des Besitzers. Wendet nie selbst an." },
 
     { "id": "ai.providers", "name": "KI-Anbieter einrichten (Claude Code, Claude API, Groq, offline)",
-      "modules": ["Claude"], "page": "settings", "jobs": ["ai-status", "cc-install", "cc-login"], "routes": ["/api/ai/key", "/api/claude/key"],
+      "modules": ["Claude", "AiGate"], "page": "settings", "jobs": ["ai-status", "cc-install", "cc-login"], "routes": ["/api/ai/key", "/api/claude/key"],
       "launchers": ["service:ui/js/ai.js"],
-      "note": "Die Seiten mit KI zeigen den Stand der Anbieter über ai.js und verlinken zum Einrichten in die Einstellungen." },
+      "note": "Die Seiten mit KI zeigen den Stand der Anbieter über ai.js und verlinken zum Einrichten in die Einstellungen. Claude-Code-Freischaltung (VELOX 4.1, core/AiGate.ps1): welche Jobs nur mit installiertem UND angemeldetem Claude Code laufen, steht in EINER Tabelle im Backend und wird im Job-Läufer erzwungen (Fehlercode gate: needsClaudeCode + state); ai-status liefert Tabelle und Zustand an die Oberfläche (ai.js: ccReady, Karte „Mit Claude Code freischalten“ in settings-ai.js)." },
 
     { "id": "app.hints", "name": "Hinweispunkte und Einweisung: „Hier zuerst“, Punkte am Menü, „Dein Plan“ beim ersten Start einer neuen Version",
       "modules": ["Hints", "Roadmap"], "page": "shell", "jobs": ["roadmap-words"], "routes": ["/api/hints", "/api/roadmap"],

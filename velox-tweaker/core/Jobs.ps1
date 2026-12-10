@@ -31,16 +31,18 @@ function Get-VxJobTypes {
         # ---- BIOS-Update fuer Mainboards (core/BiosBoard.ps1, BiosFlash.ps1, BiosPlan.ps1): USB-Stick vorbereiten, Hersteller-Programm oeffnen, BIOS-Plan
         'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan',
         # ---- Dein Plan (core/Roadmap.ps1): the KI wording of the open steps, read-only
-        'roadmap-words')
+        'roadmap-words',
+        # ---- KI-Analyse (core/AiAnalyze.ps1): Claude Code reads the facts of this PC and plans tweaks + BIOS + games; the second job runs the checked plan
+        'ai-analyze', 'ai-analyze-apply')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'game-profile-apply', 'game-auto', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'bios-usb-prepare')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'game-profile-apply', 'game-auto', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'bios-usb-prepare', 'ai-analyze-apply')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Roadmap', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Roadmap', 'Advisor', 'Claude', 'AiGate', 'AiAnalyze', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -353,6 +355,8 @@ function Invoke-VxJobBody {
     $global:VxProgressMap = $null
     try {
         $r = $null
+        # Claude-Code-Freischaltung (core/AiGate.ps1): a locked job without Claude Code never starts, whoever asked (UI, HTTP, test)
+        Assert-VxClaudeCodeGate ([string]$job.type) $p
         switch ($job.type) {
             'scan' { $r = Invoke-VxScanJob $p }
             'apply' { $r = Invoke-VxApplyJob $p 'apply' }
@@ -433,6 +437,9 @@ function Invoke-VxJobBody {
             'bios-tool-open' { $r = Invoke-VxBiosToolOpenJob $p }
             'bios-plan' { $r = Invoke-VxBiosPlanJob $p }
             'roadmap-words' { $r = Invoke-VxRoadmapWordsJob $p }
+            # ---- KI-Analyse (core/AiAnalyze.ps1)
+            'ai-analyze' { $r = Invoke-VxAiAnalyzeJob $p }
+            'ai-analyze-apply' { $r = Invoke-VxAiAnalyzeApplyJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }
@@ -456,6 +463,13 @@ function Invoke-VxJobBody {
             $job.step = 'Abgebrochen'
             Add-VxJobLog $job 'warn' 'Vom Benutzer abgebrochen.'
             $job.status = 'cancelled'
+        } elseif ($msg.StartsWith('VX_NEEDS_CC|')) {
+            # locked without Claude Code: a clear code for the UI (job.gate), never a half-run job
+            $gp = $msg.Split('|', 4)
+            $job.gate = @{ needsClaudeCode = $true; state = [string]$gp[1]; feature = [string]$gp[2] }
+            $job.error = [string]$gp[3]
+            Add-VxJobLog $job 'error' ([string]$gp[3])
+            $job.status = 'error'
         } else {
             # the user sees the message only; the stack trace goes to the log file in the data root
             $job.error = Remove-VxStackText $msg
@@ -599,5 +613,7 @@ function Get-VxJobDto($Job, [int]$Since = 0) {
         live = (ConvertTo-VxLiveDto $Job.live)
         # ---- Tempo (VELOX 4): what a running job already knows (the scan: hardware, fresh statuses), see docs/V4-SPEED-HINTS.md
         partial = $(if ($Job.ContainsKey('partial')) { $Job['partial'] } else { $null })
+        # ---- Claude-Code-Freischaltung (VELOX 4.1): { needsClaudeCode, state, feature } when the job was locked, else null
+        gate = $(if ($Job.ContainsKey('gate')) { $Job['gate'] } else { $null })
     }
 }

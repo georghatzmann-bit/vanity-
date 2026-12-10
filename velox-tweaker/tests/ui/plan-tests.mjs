@@ -143,7 +143,7 @@ export function registerPlan(H) {
     assert(!(await appliedIds(t)).includes('gaming.gamedvr-off'), 'taken back');
   }, E);
 
-  test('Sag, was du willst: der Wunsch wird ein Plan der Quelle „ai“ – ONE Vorschau mit Haken, ONE Bericht, der Wunsch steht im Verlauf', async (t) => {
+  test('Sag, was du willst: der Wunsch geht in die KI-Analyse, die Vorschau zeigt jeden Schritt mit Begründung, der Lauf ist ein Plan der Quelle ai (ONE Bericht, der Wunsch steht im Verlauf)', async (t) => {
     await reset(t);
     const page = await openApp(t, 'advisor', E);
     await page.waitForSelector('[data-testid="advisor-wish"]', { timeout: 60000 });
@@ -152,20 +152,23 @@ export function registerPlan(H) {
     await page.click('[data-testid="wish-example"] >> nth=0');
     const wish = await page.inputValue('[data-testid="advisor-wish"]');
     assert(wish.length > 5, 'an example fills the field');
-    await page.click('.prov[data-provider="offline"]');
     await page.click('[data-testid="advisor-start"]');
     await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 90000 });
     await page.waitForTimeout(1300);
     const btn = await page.$('[data-testid="plan-apply"]');
     assert(btn && !(await btn.isDisabled()), 'there is a plan to look at');
-    const open = await page.$$eval('.plan-item:not(.is-done)', els => els.map(e => e.dataset.id));
-    assert(!(await page.$('.plan-item .cb')), 'the plan list has no ticks of its own any more – ticking happens in the ONE preview');
+    assert(!(await page.$('.plan-item .cb')), 'the plan overview has no ticks of its own - ticking happens in the ONE preview');
     await btn.click();
-    await page.waitForSelector('[data-testid="plan-preview"]', { timeout: 60000 });
-    const n = Number((await page.textContent('[data-testid="pvw-count"]')).replace(/\D/g, ''));
-    assert(n > 0 && n >= open.length, 'preview count ' + n + ' (the list shows the first ' + open.length + ')');
-    assert(/Dein Plan/.test(await page.textContent('.drawer')), 'titled „Dein Plan“');
-    await page.click('[data-testid="pvw-confirm"]');
+    await page.waitForSelector('[data-testid="an-plan"]', { timeout: 60000 });
+    assert(/Dein Plan von Claude Code/.test(await page.textContent('.drawer')), 'titled with Claude Code');
+    const rows = await page.$$eval('[data-testid="an-plan"] .an-row', els => els.map(e => (e.querySelector('.pv-desc') || {}).textContent || ''));
+    assert(rows.length > 0 && rows.every(r => r.length > 10), 'every step has its reason');
+    // only the Windows part matters here: un-tick the BIOS steps, the run is a plan of the source ai
+    for (const id of await page.$$eval('[data-testid="an-plan"] .an-row[data-testid="an-bios"]', els => els.map(e => e.dataset.id))) {
+      const sel = '[data-testid="an-plan"] .an-row[data-id="' + id + '"] input[type="checkbox"]';
+      if (await page.$eval(sel, i => i.checked)) await page.$eval(sel, i => i.click());
+    }
+    await page.click('[data-testid="an-confirm"]');
     await page.waitForSelector('[data-testid="plan-report"]', { timeout: 180000 });
     await page.waitForTimeout(1000);
     const runs = (await api(t.server, 'GET', '/api/plan/runs')).json.runs;

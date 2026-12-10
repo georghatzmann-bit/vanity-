@@ -114,6 +114,22 @@
 /* tweak rows: "Genauer erklären" */
 .trow-explain { display: flex; justify-content: flex-start; }
 
+/* Claude-Code-Freischaltung: the calm card instead of a locked button, the status block in Einstellungen */
+.cc-unlock { display: grid; gap: 12px; padding: 18px 20px; }
+.cc-unlock.is-compact { padding: 14px 16px; gap: 10px; }
+.cc-unlock-head { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: start; }
+.cc-unlock-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--s3); color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.cc-unlock-title { display: block; font-size: var(--fs-1, 15px); }
+.cc-unlock-why, .cc-unlock-need { margin: 4px 0 0; color: var(--text-2); font-size: var(--fs-3); line-height: 1.5; }
+.cc-unlock-need { color: var(--muted); }
+.cc-unlock-free { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.cc-unlock-free .icon { flex: none; margin-top: 2px; }
+.cc-guard-wait { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cc-status { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r-card, 14px); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.cc-status-line { display: flex; align-items: center; gap: 8px; }
+.cc-status.is-ready .cc-status-line .icon { color: var(--ok, var(--accent-text)); }
+.cc-status-text { margin: 0; line-height: 1.5; }
+
 /* Claude Code one-click setup */
 .cc-setup { display: grid; gap: 10px; }
 .cc-setup .fine { margin: 0; }
@@ -138,3 +154,41 @@
 }
 @keyframes ki-dot { 0%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @keyframes ki-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* KI-Analyse (ui/js/pages/analysis.js): the card on BIOS-Check, the result on KI-Vorschlag, the ONE preview and its report */
+.ai-unlocked { display: grid; gap: 20px; }
+.an-card-wrap { display: grid; gap: 12px; }
+.an-card, .an-free { display: grid; gap: 12px; padding: 18px 20px; }
+.an-card-head { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: center; }
+.an-card-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--s3); color: var(--text); box-shadow: inset 0 0 0 1px var(--vx-line-2); }
+.an-card-titles { display: grid; gap: 2px; min-width: 0; }
+.an-card-titles .section-title { margin: 0; }
+.an-text { margin: 0; color: var(--text-2); line-height: 1.55; }
+.an-wait { display: flex; align-items: center; gap: 8px; margin: 0; }
+.an-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.an-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--s3); box-shadow: inset 0 0 0 1px var(--s4); font-size: var(--fs-3); }
+.an-reasons { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--text-2); font-size: var(--fs-3); line-height: 1.5; }
+.an-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.an-honest { margin: 0; }
+.an-plan { display: grid; gap: 16px; }
+.an-lead { margin: 0; line-height: 1.55; }
+.an-sect { display: grid; gap: 6px; }
+.an-sect-head { display: flex; align-items: center; gap: 8px; }
+.an-why, .an-note { margin: 0; }
+.an-row .pv-desc { white-space: normal; }
+.an-pass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.an-pass .input { flex: 1 1 220px; }
+.an-report { display: grid; gap: 14px; }
+.an-report-head { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; }
+.an-report-ring { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--vx-line-2); }
+.an-report-title { display: block; font-size: var(--fs-1, 15px); }
+.an-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.an-next-title { margin: 0 0 6px; font-size: var(--fs-2); }
+.an-groups { display: grid; gap: 14px; margin-top: 8px; }
+.an-group { display: grid; gap: 6px; }
+.an-group-head { display: grid; gap: 2px; }
+.an-group-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.an-group-list li { display: grid; gap: 2px; padding: 8px 12px; border-radius: var(--r-ctl, 10px); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.an-li-name { font-weight: 600; }
+.an-li-why { color: var(--text-2); font-size: var(--fs-3); line-height: 1.5; }
+.cc-require-ready { display: flex; align-items: center; gap: 6px; margin: 0; }

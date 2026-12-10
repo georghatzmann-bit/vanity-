@@ -15,7 +15,7 @@ import {
 } from '../gamekit.js';
 import { request } from '../api.js';
 import { openProfile } from './games-profile.js';
-import { startKi, loadGamesState, pendingBanner, pendingOf, resumeRun } from './games-ki.js';
+import { startKi, loadGamesState, pendingBanner, pendingOf, resumeRun, requireClaudeCode } from './games-ki.js';
 import { openEdit, openAdd } from './games-edit.js';
 
 // filter + search survive page changes (per window)
@@ -237,6 +237,7 @@ export default {
       const kiBtn = button({ label: 'KI optimieren', icon: 'brain', variant: 'secondary', cls: 'gc-ki-btn', attrs: { 'data-testid': 'game-ki-card-btn', title: 'Die KI recherchiert Einstellungen für ' + name + ', VELOX prüft, wendet an, misst und nimmt zurück, was nicht hilft' } });
       kiBtn.addEventListener('click', async () => {
         if (kiBtn.disabled) return;
+        if (!(await requireClaudeCode(ctx))) return;   // Claude-Code-Freischaltung: not ready -> the card in a dialog, then it goes on
         kiBtn.disabled = true; kiBtn.setAttribute('aria-busy', 'true');
         try { const run = await startKi(ctx, g, { onChange: () => afterKi(g) }); if (run) await afterKi(g); } finally { kiBtn.disabled = false; kiBtn.removeAttribute('aria-busy'); }
       });

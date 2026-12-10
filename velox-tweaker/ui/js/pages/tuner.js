@@ -10,6 +10,9 @@ import { icon } from '../icons.js';
 import { request } from '../api.js';
 import { h, clear, button, badge, toast, plural, confirmDialog, segmented, checkbox, emptyState, fmtNumber, spinner, setBar, reducedMotion } from '../ui.js';
 import { countUp, staggerIn } from '../motion.js';
+import { ccGuard } from './settings-ai.js';   // VELOX 4.1: research and apply of the KI-Tuner need Claude Code (core/AiGate.ps1)
+
+const TUNER_GATE = { feature: 'tuner', title: 'Mit Claude Code freischalten', why: 'Claude Code recherchiert die Einstellungen deines Spiels und plant sie für deinen PC. VELOX prüft jeden Vorschlag gegen die Freigabeliste, sichert die Originaldatei vorher und nimmt es auf Wunsch zurück.', free: 'Frei: Spiele-Boost mit „Auto“ und „Angepasst“, das Messen und das Zurücknehmen schon gemachter Änderungen.' };
 
 const api = {
   state: () => request('GET', '/api/tuner/state'),
@@ -401,7 +404,7 @@ export default {
           chips, running, infoNote, cfgs),
         h('section', { class: 'card pad-24 tn-block' },
           h('div', { class: 'tn-block-head' }, h('div', {}, h('h3', { class: 'tn-h3', text: 'Jetzt recherchieren' }), h('p', { class: 'tn-muted', text: s.mode === 'files' ? 'Die KI sucht Empfehlungen und VELOX prüft jede gegen die Freigabeliste dieses Spiels.' : 'Bei diesem Spiel gibt es keine Einstellungsdatei, die VELOX sicher ändern darf: Du bekommst Windows-Einstellungen und eine Checkliste für das Spielmenü.' }))),
-          prov, h('div', { class: 'tn-start-row' }, go)));
+          ccGuard(ctx, Object.assign({ unlocked: () => h('div', {}, prov, h('div', { class: 'tn-start-row' }, go)) }, TUNER_GATE))));
       return wrap;
     }
     const chip = (ic, text) => h('span', { class: 'tn-chip' }, icon(ic, 14), h('span', { text }));
@@ -494,7 +497,7 @@ export default {
         applyBtn = button({ label: 'Anwenden', icon: 'bolt', variant: 'primary', cls: 'btn-brand btn-lg', onClick: () => applySelected(), attrs: { 'data-testid': 'tuner-apply' } });
         wrap.append(before, h('section', { class: 'card pad-24 tn-applybar' },
           roBox.length ? h('div', { class: 'tn-ro' }, roBox) : null,
-          h('div', { class: 'tn-apply-row' }, h('div', { class: 'grow tn-muted', text: 'Das Spiel muss dafür geschlossen sein. VELOX sichert die Originaldatei vorher exakt – „Alles zurück“ stellt sie wieder her.' }), applyBtn)));
+          h('div', { class: 'tn-apply-row' }, h('div', { class: 'grow tn-muted', text: 'Das Spiel muss dafür geschlossen sein. VELOX sichert die Originaldatei vorher exakt – „Alles zurück“ stellt sie wieder her.' }), ccGuard(ctx, Object.assign({ compact: true, unlocked: () => applyBtn }, TUNER_GATE)))));
         syncApply();
       }
       wrap.append(...extraCards(p));

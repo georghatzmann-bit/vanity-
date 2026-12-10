@@ -206,7 +206,7 @@ export function mountDoors(ctx) {
     return b;
   };
   return h('section', { class: 'home-doors', 'data-testid': 'home-doors', 'aria-label': 'Weitere Wege' },
-    door('wish', 'brain', 'Sag, was du willst', 'Schreib in deinen Worten, was dich stört – die KI baut den Plan, du entscheidest.', 'advisor', { focus: 'wish' }),
+    door('wish', 'brain', 'Sag, was du willst', 'Schreib in deinen Worten, was dich stört – Claude Code analysiert deinen PC und baut den Plan, du entscheidest.', 'advisor', { focus: 'wish' }),
     door('ask', 'sparkles', 'Frag die KI', 'Stell eine Frage zu deinem PC. Die Antwort zeigt dir, was zu tun ist.', 'assistant'));
 }
 

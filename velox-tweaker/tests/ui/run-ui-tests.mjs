@@ -31,6 +31,7 @@ import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: F
 import { registerMaximum } from './maximum-tests.mjs';   // ---- VELOX 4.1 (H3): Maximum package + risk row in the preview, Quellen in the tweak details
 import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl, Speicher-Analyse bei Aufräumen
 import { registerBiosFlash } from './bios-flash-tests.mjs';   // ---- VELOX 4.1 (H1): BIOS-Update über den USB-Stick + BIOS-Plan für ASUS / MSI / Gigabyte / ASRock
+import { registerAiGate } from './aigate-tests.mjs';   // ---- VELOX 4.1 (H5): Claude-Code-Freischaltung + KI-Analyse
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -112,7 +113,7 @@ function startServer(extraArgs = [], { keepMode, env: extraEnv, plan, seed } = {
     }, extraEnv || {});
     child = spawn('pwsh', ['-NoProfile', '-File', path.join(appRoot, 'Velox.ps1'), '-Simulate', '-NoBrowser', '-Port', '0', '-Token', token, '-DataRoot', dataRoot], { stdio: ['ignore', 'pipe', 'pipe'], env });
   } else {
-    child = spawn(process.execPath, [path.join(here, 'mock-server.mjs'), '--port', '0', '--token', token, '--speed', '35', '--quiet', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(process.execPath, [path.join(here, 'mock-server.mjs'), '--port', '0', '--token', token, '--speed', '35', '--quiet', '--claude-code', 'ready', ...extraArgs], { stdio: ['ignore', 'pipe', 'pipe'] });   // VELOX 4.1: Claude Code is logged in by default (the real run has the fake CLI) - the locked state is its own tests
   }
   let stderr = '';
   child.stderr.on('data', d => { stderr += d; });
@@ -942,10 +943,10 @@ test('presets: drawer footer is reachable with the mouse at 1360x880 and 900x600
   }
 });
 
-test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) => {
+test('KI-Vorschlag (4.1): Claude Code analysiert den PC, Plan mit Begründungen, Anwenden über die EINE Vorschau, das Ergebnis bleibt', async (t) => {
   const page = await openApp(t, 'advisor');
-  await page.waitForSelector('.prov[data-provider="claude-code"]');
-  await page.click('.prov[data-provider="offline"]');
+  await page.waitForSelector('[data-testid="advisor-start"]', { timeout: 30000 });
+  assert(!(await page.$('.prov[data-provider]')), 'the provider chips are gone: Claude Code analyses, the others live in Frag VELOX');
   await page.click('.goal[data-goal="fivem"]');
   await page.fill('.ai-setup textarea', 'FiveM ruckelt in der Stadt');
   await page.click('[data-testid="advisor-start"]');
@@ -956,21 +957,16 @@ test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) 
   await page.waitForTimeout(1300);
   assert(await page.evaluate(() => document.querySelector('.shell').getBoundingClientRect().top === 0 && document.scrollingElement.scrollTop === 0), 'window itself never scrolls (only #main does)');
   await shot(page, 'state-advisor-result');
-  const findings = await page.$$('.finding');
-  assert(findings.length > 0, 'findings shown');
-  const plan = await page.$$('.plan-item');
-  if (plan.length) {
-    const btn = await page.$('[data-testid="plan-apply"]');
-    if (!(await btn.isDisabled())) {
-      const ids = await page.$$eval('.plan-item:not(.is-done)', els => els.map(e => e.dataset.id));
-      await btn.click();   // the ONE preview of the Plan-Motor, then the ONE report
-      await page.waitForSelector('[data-testid="pvw-confirm"]', { timeout: 30000 });
-      await page.click('[data-testid="pvw-confirm"]');
-      await page.waitForSelector('[data-testid="plan-report"]', { timeout: 120000 });
-      await page.click('[data-testid="rp-close"]');
-      await idle(page);
-      await page.waitForFunction((i) => { const el = document.querySelector('.plan-item[data-id="' + i + '"]'); return el && el.classList.contains('is-done'); }, ids[0], { timeout: 15000 });
-    }
+  assert((await page.$$('.finding')).length > 0, 'findings shown');
+  assert((await page.$$('[data-testid="advisor-plan"] .an-group')).length > 0, 'the plan is grouped in Claude Code\'s order with a reason per step');
+  const btn = await page.$('[data-testid="plan-apply"]');
+  if (!(await btn.isDisabled())) {
+    await btn.click();   // the ONE preview of the analysis, then the ONE report
+    await page.waitForSelector('[data-testid="an-confirm"]', { timeout: 30000 });
+    await page.click('[data-testid="an-confirm"]');
+    await page.waitForSelector('[data-testid="an-report"]', { timeout: 120000 });
+    await page.click('[data-testid="an-report-close"]');
+    await idle(page);
   }
   // VELOX 4: the findings belong to the KI-Vorschlag (they were shown a second time on Start); the result stays when coming back
   await goPage(page, 'overview');
@@ -983,19 +979,13 @@ test('KI-Optimierer: local analysis shows a plan, applying it works', async (t) 
 
 async function aiReset(t) { if (MODE === 'mock') await api(t.server, 'POST', '/__mock/ai', { reset: true }); }
 async function aiMock(t, body) { if (MODE === 'mock') await api(t.server, 'POST', '/__mock/ai', body); }
-const provSel = (id) => '.prov[data-provider="' + id + '"]';
 const aiCardSel = (id) => '.ai-card[data-provider="' + id + '"]';
 
-test('KI-Optimierer: Claude API braucht einen Key; Key, Verbindungstest und Modell in den Einstellungen', async (t) => {
+test('Claude API: Key, Verbindungstest und Modell in den Einstellungen – ein Key schaltet Claude-Code-Funktionen nicht frei', async (t) => {
   await aiReset(t);
-  const page = await openApp(t, 'advisor');
-  await page.waitForSelector(provSel('claude-api') + '[data-ready="false"]');
-  await page.click(provSel('claude-api'));
-  assert(await page.$eval('[data-testid="advisor-start"]', b => b.disabled), 'start disabled without key');
-  assert(/API-Key/.test(await page.textContent('.prov-hint')), 'hint says a key is needed');
-  await page.click('[data-testid="prov-setup"]');
-  await page.waitForSelector('.page[data-page="settings"] ' + aiCardSel('claude-api'));
-  await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.testid === 'claude-key', null, { timeout: 5000 });
+  const page = await openApp(t, 'settings');
+  await page.waitForSelector(aiCardSel('claude-api'));
+  assert(await page.$(aiCardSel('claude-api') + ' .ai-pill[data-state="no-key"]') || /Kein Key/.test(await page.textContent(aiCardSel('claude-api') + ' .ai-card-head')), 'no key yet');
   await page.fill('[data-testid="claude-key"]', 'sk-ant-test-' + 'x'.repeat(40));
   await page.click('[data-testid="claude-save"]');
   await page.waitForSelector('.claude-box .key-status.is-ok');
@@ -1005,24 +995,22 @@ test('KI-Optimierer: Claude API braucht einen Key; Key, Verbindungstest und Mode
   assert(/klappt/.test(await page.textContent('[data-testid="ai-test-claude-api"]')), 'connection test result');
   await page.click('.model[data-model="claude-sonnet-5-5"]');
   await page.waitForTimeout(300);
+  // VELOX 4.1: the KI-Vorschlag has no provider chips any more - a Claude API key does not replace Claude Code there (and "Frag VELOX" uses it)
   await goPage(page, 'advisor');
-  await page.waitForSelector(provSel('claude-api') + '[data-ready="true"]');
-  await page.click(provSel('claude-api'));
-  assert(/Mit Claude API analysieren/.test(await page.textContent('[data-testid="advisor-start"]')), 'start button names the provider');
-  await page.click('[data-testid="advisor-start"]');
-  await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 60000 });
-  assert(/Claude API/.test(await page.textContent('[data-testid="advisor-result"] .eyebrow')), 'result labelled with the provider');
+  await page.waitForSelector('[data-testid="advisor-start"]', { timeout: 30000 });
+  assert(!(await page.$('.prov[data-provider]')), 'no provider chips on KI-Vorschlag');
+  await goPage(page, 'assistant');
+  await page.waitForSelector('.ki-prov[data-provider="claude-api"][data-ready="true"], [data-provider="claude-api"]', { timeout: 30000 });
   await goPage(page, 'settings');
   await page.click('[data-testid="claude-delete"]');
   await page.click('.layer .dialog [data-action="confirm"]');
   await page.waitForSelector('.claude-box .key-status.is-off');
-  await goPage(page, 'advisor');
-  await page.waitForSelector(provSel('claude-api') + '[data-ready="false"]');
   await aiReset(t);
 });
 
 test('Einstellungen → KI: Claude Code Status mit Anleitung, Groq-Key, Modelle, 900x600 ohne Überlauf', async (t) => {
   await aiReset(t);
+  await aiMock(t, { claudeCode: 'missing' });   // VELOX 4.1: the suites run with Claude Code logged in; this one walks the states
   const page = await openApp(t, 'settings');
   await page.waitForSelector(aiCardSel('claude-code'));
   for (const id of ['claude-code', 'claude-api', 'groq', 'offline']) assert(await page.$(aiCardSel(id)), 'card ' + id);
@@ -1062,15 +1050,7 @@ test('Einstellungen → KI: Claude Code Status mit Anleitung, Groq-Key, Modelle,
   await page.waitForTimeout(300);
   const o = await overflow(page);
   assert(o.doc <= 0 && o.main <= 0 && !o.offenders.length, 'no overflow at 900x600: ' + JSON.stringify(o));
-  // Groq in the KI-Optimierer
   await page.setViewportSize({ width: 1360, height: 880 });
-  await goPage(page, 'advisor');
-  await page.waitForSelector(provSel('groq') + '[data-ready="true"]');
-  await page.click(provSel('groq'));
-  await page.click('[data-testid="advisor-start"]');
-  await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 60000 });
-  assert(/Groq/.test(await page.textContent('[data-testid="advisor-result"] .eyebrow')), 'groq result');
-  await goPage(page, 'settings');
   await page.click('[data-testid="groq-delete"]');
   await page.click('.layer .dialog [data-action="confirm"]');
   await page.waitForSelector(aiCardSel('groq') + ' .key-status.is-off');
@@ -1079,47 +1059,40 @@ test('Einstellungen → KI: Claude Code Status mit Anleitung, Groq-Key, Modelle,
   await aiReset(t);
 });
 
-test('KI-Optimierer: Claude Code empfohlen und vorausgewählt, Fortschritt, Fehler mit Ausweg', async (t) => {
+test('KI-Vorschlag: Claude Code analysiert mit Fortschritt, ein Fehler bietet den Ausweg, Abmelden sperrt die Seite wieder', async (t) => {
   await aiReset(t);
   await aiMock(t, { claudeCode: 'ready' });
   const page = await openApp(t, 'advisor');
-  await page.waitForSelector(provSel('claude-code') + '[data-ready="true"][aria-checked="true"]', { timeout: 30000 });
-  assert(/Empfohlen/.test(await page.textContent(provSel('claude-code'))), 'recommended badge on the chip');
-  assert(/Bereit/.test(await page.textContent(provSel('claude-code'))) && /Bereit/.test(await page.textContent(provSel('offline'))), 'ready states');
-  assert(/angemeldet als gamer@example\.com/.test(await page.textContent('.prov-hint')), 'account shown');
+  await page.waitForSelector('[data-testid="advisor-start"]', { timeout: 30000 });
+  assert(/Mit Claude Code analysieren/.test(await page.textContent('[data-testid="advisor-start"]')), 'the button names Claude Code');
+  assert(/Claude Code auf deinem PC/.test(await page.textContent('[data-testid="advisor-setup"]')) && /keine Werkzeuge/.test(await page.textContent('[data-testid="advisor-setup"]')), 'says who analyses and that it gets no tools');
   await page.click('[data-testid="advisor-start"]');
   await page.waitForSelector('[data-testid="advisor-radar"]');
   assert(/Claude Code analysiert/.test(await page.textContent('[data-testid="advisor-radar"] .eyebrow')), 'radar names the provider');
   await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 90000 });
   assert(/Claude Code/.test(await page.textContent('[data-testid="advisor-result"] .eyebrow')), 'result labelled Claude Code');
-  assert(/Claude-Abo/.test(await page.textContent('[data-testid="advisor-result"]')), 'no-extra-cost note');
-  assert((await page.$$('.plan-item')).length > 0, 'plan shown');
+  assert(/VELOX hat deinen PC analysiert – das passt zu deinem System/.test(await page.textContent('[data-testid="advisor-result"]')), 'headline');
+  assert((await page.$$('[data-testid="advisor-plan"] .an-group')).length > 0, 'plan shown');
   await shot(page, 'state-advisor-claude-code');
   if (MODE === 'mock') {
-    // a failing provider offers the offline analysis at once
-    await aiMock(t, { failNext: 'claude-code' });
-    await page.click('[data-testid="advisor-start"]');
+    // a failing run shows the German error once, with the way to the settings (no sticky toast on top)
+    await api(t.server, 'POST', '/__mock/aigate', { fail: 'Dein Claude-Nutzungslimit ist gerade erreicht. Warte, bis es zurückgesetzt wird (Claude Code zeigt dir die Uhrzeit).' });
+    await page.click('[data-testid="advisor-rerun"]');
     await page.waitForSelector('[data-testid="advisor-error"]', { timeout: 30000 });
     const err = await page.textContent('[data-testid="advisor-error"]');
-    assert(/Analyse mit Claude Code fehlgeschlagen/.test(err) && /Nutzungslimit/.test(err), 'clear German error: ' + err);
-    assert(!/KI-Analyse fehlgeschlagen/.test(await toastText(page)), 'the page shows the error once, no extra sticky toast');
-    await page.click('[data-testid="advisor-error"] .btn >> text=Smart-Analyse starten');
-    await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 60000 });
-    assert(/Smart-Analyse/.test(await page.textContent('[data-testid="advisor-result"] .eyebrow')), 'offline fallback ran');
-    // logged out: the chip says so and leads to the steps
+    assert(/Analyse mit Claude Code hat nicht geklappt/.test(err) && /Nutzungslimit/.test(err), 'clear German error: ' + err);
+    assert(!/Analyse hat nicht geklappt/.test(await toastText(page)), 'the page shows the error once, no extra sticky toast');
+    // logged out meanwhile: the page is locked again and leads to the steps
     await aiMock(t, { claudeCode: 'logged-out' });
-    await page.evaluate(() => { window.__velox.cache.aiStatus = null; window.__velox.cache.engine = null; });
+    await page.evaluate(() => { window.__velox.cache.aiStatus = null; });
     await goPage(page, 'overview');
     await goPage(page, 'advisor');
-    await page.waitForFunction(() => /Nicht angemeldet/.test(document.querySelector('.prov[data-provider="claude-code"]').textContent), null, { timeout: 15000 });
-    await page.click(provSel('claude-code'));
-    assert(await page.$eval('[data-testid="advisor-start"]', b => b.disabled), 'start disabled while logged out');
-    await page.click('[data-testid="prov-setup"]');
-    await page.waitForSelector('.page[data-page="settings"] ' + aiCardSel('claude-code'));
-    assert(/claude auth login/.test(await page.textContent(aiCardSel('claude-code'))), 'login steps in the settings');
+    await page.waitForSelector('[data-testid="cc-unlock"]', { timeout: 15000 });
+    assert(!(await page.$('[data-testid="advisor-start"]')), 'no analysis button while logged out');
+    assert(/Anmeldung/.test(await page.textContent('[data-testid="cc-unlock"]')), 'says login is missing');
   }
-  await page.evaluate(() => { window.__velox.cache.engine = null; });
   await aiReset(t);
+  await aiMock(t, { claudeCode: 'ready' });
 });
 
 // ---- Presets & KI (area "Presets & KI"): builder, Frag VELOX, Problem-Doktor, Genauer erklären, Claude-Code-Setup
@@ -1583,13 +1556,13 @@ test('Übersicht: last backup updates after applying', async (t) => {
 
 test('KI result is kept when leaving the page during the analysis', async (t) => {
   const page = await openApp(t, 'advisor');
-  await page.waitForSelector(provSel('offline'));
-  await page.click(provSel('offline'));
+  await page.waitForSelector('[data-testid="advisor-start"]');
   await page.click('[data-testid="advisor-start"]');
   await page.waitForTimeout(250);
   await goPage(page, 'overview');
-  await page.waitForFunction(() => window.__velox.cache.advisor, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__velox.cache.analysis && window.__velox.cache.analysis.result, null, { timeout: 60000 });
   await idle(page);
+  await page.waitForFunction(() => /Analyse fertig/.test((document.getElementById('toasts') || { textContent: '' }).textContent), null, { timeout: 8000 }).catch(() => {});
   assert(/Analyse fertig/.test(await toastText(page)), 'toast tells the analysis is done');
   await goPage(page, 'advisor');
   await page.waitForSelector('.page[data-page="advisor"] .finding-grid .finding', { timeout: 15000 });
@@ -2814,6 +2787,7 @@ registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api
 registerBiosFlash({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerPolish({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerMaximum({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerAiGate({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {

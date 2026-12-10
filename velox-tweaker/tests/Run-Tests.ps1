@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Roadmap', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Roadmap', 'Advisor', 'Claude', 'AiGate', 'AiAnalyze', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -1902,7 +1902,12 @@ function New-TestJob([string]$Type, $Params) {
         })
 }
 
-function Invoke-TestJob([string]$Type, $Params) {
+# VELOX 4.1 Claude-Code-Freischaltung (core/AiGate.ps1): a job that is locked without Claude Code gets a simulated login first (the Testmodus cc-install /
+# cc-login simulation) - unless a CLI is on the PATH (the fake CLI decides then) or the test is about the gate itself (-NoLogin).
+function Invoke-TestJob([string]$Type, $Params, [switch]$NoLogin) {
+    if (-not $NoLogin -and $null -ne (Get-VxCcGateFeatureOf $Type $Params) -and $null -eq (Find-VxClaudeCli) -and $null -eq (Get-VxSimClaudeCode)) {
+        $global:VxCtx.Sim['cc'] = @{ installed = $true; loggedIn = $true; loginAt = 0 }
+    }
     $job = New-TestJob $Type $Params
     $global:VxJob = $job
     try { Invoke-VxJobBody } finally { $global:VxJob = $null }
@@ -3813,6 +3818,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== maximum (VELOX 4.1: neue Tweaks mit Quellen, Paket Maximum + Risiko-Zeile, tests/Maximum.Tests.ps1)
 . (Join-Path $TestRoot 'Maximum.Tests.ps1')
+
+# ==================================================================== aigate (VELOX 4.1: Claude-Code-Freischaltung + KI-Analyse, tests/AiGate.Tests.ps1)
+. (Join-Path $TestRoot 'AiGate.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }

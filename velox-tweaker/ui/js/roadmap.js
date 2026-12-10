@@ -226,6 +226,9 @@ export function mountRoadmapCard(ctx, { runPackage } = {}) {
         p.whatsNew ? newBlock(p.whatsNew) : null,
         p.steps.length ? h('ol', { class: 'plan-steps', 'data-testid': 'plan-steps', 'aria-label': 'Deine Schritte, ' + plural(p.steps.length, 'Schritt', 'Schritte') }, p.steps.map((s, i) => stepRow(s, i, s.id === openId))) : null,
         p.already && p.already.length ? h('p', { class: 'plan-already', 'data-testid': 'plan-already' }, icon('check', 14), h('span', { text: 'Schon erledigt: ' + p.already.join(' ') })) : null,
+        // VELOX 4.1: with Claude Code ONE analysis covers all of this at once (ui/js/pages/analysis.js); without it these steps are the way. No "KI" word here: the plan never claims KI wording (roadmap tests)
+        h('p', { class: 'plan-cc', 'data-testid': 'plan-cc' }, icon('brain', 14), h('span', { text: 'Mit Claude Code geht alles auf einmal: Es analysiert deinen PC und plant Tweaks, BIOS und Spiele – du bestätigst nur einmal.' }),
+          button({ label: 'Zur Analyse', variant: 'ghost', size: 'sm', iconRight: 'arrowRight', onClick: () => ctx.navigate('advisor'), attrs: { 'data-testid': 'plan-cc-go' } })),
         p.outro ? h('div', { class: 'plan-foot' },
           h('span', { text: p.outro.text }),
           button({ label: p.outro.cta, variant: 'ghost', size: 'sm', iconRight: 'arrowRight', onClick: () => ctx.navigate(p.outro.page), attrs: { 'data-testid': 'plan-ask', 'data-fk': 'ask' } })) : null,

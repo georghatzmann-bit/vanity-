@@ -17,6 +17,7 @@ import { request } from '../api.js';
 import { h, clear, append, button, badge, riskBadge, toast, dialog, checkbox, spinner, skeleton, plural } from '../ui.js';
 import { mountBiosPlan } from './bios-plan.js';
 import { renderFlash, rebootIntoBios } from './bios-flash.js';
+import { ccGuard } from './settings-ai.js';   // VELOX 4.1: everything automatic here needs Claude Code (core/AiGate.ps1); the plan / guide way stays free
 
 const fmtDateDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; };
 const firstSentence = (text) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); const m = t.match(/^.*?[.!?](?=\s|$)/); return (m ? m[0] : t).trim(); };
@@ -151,6 +152,8 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     }
     if (S.applied && S.applied.ok) renderApplied();
     if (apply.length) {
+      const buildApply = () => {
+        const wrap = h('div', { class: 'ba-apply' });
       const list = h('div', { class: 'ba-goals', 'data-testid': 'bios-goals' });
       for (const g of apply) {
         if (!goalSel.has('init:' + g.id)) { goalSel.add('init:' + g.id); goalSel.add(g.id); }
@@ -161,12 +164,21 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
           !simple && !g.documented ? badge('modellabhängig', 'neutral', 'info') : null));
         list.appendChild(row);
       }
-      settingsEl.appendChild(list);
+      wrap.appendChild(list);
       const btn = button({ label: 'Auswahl einstellen', icon: 'check', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'bios-apply' }, onClick: () => confirmApply(plan, apply) });
       const rb = !plan.passwordSet ? null : h('p', { class: 'ba-fine' }, icon('lock', 13), h('span', { text: 'Dein BIOS hat ein Passwort. VELOX fragt danach und speichert es nirgends.' }));
-      settingsEl.appendChild(h('div', { class: 'ba-actions' }, btn, rb));
+      wrap.appendChild(h('div', { class: 'ba-actions' }, btn, rb));
       settingsEl._btn = btn;
       updateBtn();
+        return wrap;
+      };
+      // without Claude Code the goals are listed, not set: the BIOS-Plan below leads through them by hand
+      const lockedList = () => h('details', { class: 'ba-manual', 'data-testid': 'bios-locked-goals' },
+        h('summary', { text: apply.length === 1 ? '1 Punkt, den VELOX mit Claude Code für dich setzen kann' : apply.length + ' Punkte, die VELOX mit Claude Code für dich setzen kann' }),
+        h('ul', {}, apply.map(g => h('li', { 'data-goal': g.id }, h('strong', { text: g.title }), h('span', { text: ' – ' + firstSentence(g.why) })))));
+      settingsEl.appendChild(ccGuard(ctx, { feature: 'bios', compact: true, title: 'Mit Claude Code freischalten',
+        why: 'Auf deinem PC kann VELOX BIOS-Einstellungen über die Herstellerschnittstelle selbst setzen. Dafür analysiert Claude Code zuerst dein BIOS und legt die passende Methode fest.',
+        free: 'Frei: dein BIOS-Plan Schritt für Schritt (Menüpfade, Neustart ins BIOS, Drucken, aufs Handy, Prüfung nach dem Neustart).', unlocked: buildApply, locked: lockedList }));
     }
     if (manual.length) {
       settingsEl.appendChild(h('details', { class: 'ba-manual', 'data-testid': 'bios-manual' },
@@ -178,7 +190,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
   function updateBtn() {
     const b = settingsEl._btn;
     if (!b) return;
-    const n = settingsEl.querySelectorAll('.ba-goal input:checked').length;
+    const n = (b.closest('.ba-apply') || settingsEl).querySelectorAll('.ba-goal input:checked').length;
     b.disabled = n === 0 || busy;
     const lab = b.querySelector('.btn-label');
     if (lab) lab.textContent = n === 1 ? '1 Einstellung setzen' : n + ' Einstellungen setzen';
@@ -192,7 +204,8 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
         h('span', { text: r.ok ? r.title + ': ' + (r.before || '–') + ' → ' + (r.after || '–') : r.title + ' ging nicht: ' + (r.message || 'das BIOS hat abgelehnt') })))),
       a.bitlockerPaused ? h('p', { class: 'ba-fine' }, icon('key', 13), h('span', { text: 'BitLocker ist für den nächsten Neustart pausiert und schaltet sich danach von selbst wieder ein.' })) : null,
       h('div', { class: 'ba-actions' },
-        button({ label: 'Rückgängig', icon: 'undo', variant: 'secondary', attrs: { 'data-testid': 'bios-revert' }, onClick: () => revert() })));
+        ccGuard(ctx, { feature: 'bios', compact: true, title: 'Mit Claude Code freischalten', why: 'Das Zurücksetzen von BIOS-Einstellungen gehört zur BIOS-Automatik und braucht Claude Code. Von Hand geht es im BIOS selbst: dort die alten Werte wieder einstellen.',
+          unlocked: () => button({ label: 'Rückgängig', icon: 'undo', variant: 'secondary', attrs: { 'data-testid': 'bios-revert' }, onClick: () => revert() }) })));
     settingsEl.appendChild(box);
   }
 
@@ -330,7 +343,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
       // ASUS / MSI / Gigabyte / ASRock: ways, the three big steps, the stick and ONE main button (ui/js/pages/bios-flash.js)
       if (u.flash && u.flash.enabled) {
         if (u.verify && u.verify.text) append(updateEl, h('p', { class: 'ba-fine' }, icon('lock', 13), h('span', { text: u.verify.text })));
-        append(updateEl, renderFlash(u, flashDeps()));
+        append(updateEl, flashGuard(u));
         return;
       }
       // the checks
@@ -346,18 +359,47 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
           u.verify && u.verify.expected ? h('div', {}, h('span', { class: 'muted', text: (u.verify.algo || '').toUpperCase() + ': ' }), h('code', { text: u.verify.expected })) : null));
       }
       if (m.automated) {
+        // VELOX 4.1: starting the update is automatic -> Claude Code; without it the guide below (the vendor's own page and steps) is the way
         const can = !!u.canStart;
         const go = button({ label: 'Jetzt aktualisieren', icon: 'download', variant: 'primary', cls: 'btn-brand', disabled: !can, attrs: { 'data-testid': 'bios-update-go' }, onClick: () => confirmUpdate(u) });
-        append(updateEl, h('div', { class: 'ba-actions' }, go,
-          !can ? h('p', { class: 'ba-blockers', 'data-testid': 'bios-update-blockers' }, icon('alert', 14), h('span', { text: 'Noch nicht: ' + (arr(u.blockers).length ? arr(u.blockers).join(' ') : 'Eine Prüfung ist nicht bestanden.') })) : null));
+        append(updateEl, ccGuard(ctx, { feature: 'bios', compact: true, title: 'Mit Claude Code freischalten',
+          why: 'Claude Code prüft zuerst, ob das Update für dein System passt und ob jetzt ein guter Zeitpunkt ist – dann spielt VELOX es über den Weg deines Herstellers ein.',
+          free: 'Frei: die Version, was sich ändert, und die Anleitung deines Herstellers – du siehst sie hier unter dem Knopf.',
+          unlocked: () => h('div', { class: 'ba-actions' }, go,
+            !can ? h('p', { class: 'ba-blockers', 'data-testid': 'bios-update-blockers' }, icon('alert', 14), h('span', { text: 'Noch nicht: ' + (arr(u.blockers).length ? arr(u.blockers).join(' ') : 'Eine Prüfung ist nicht bestanden.') })) : null),
+          locked: () => guidedBox(u, true) }));
       } else renderGuided(u);
       return;
     }
     // manual / unknown: the shortest safe path, honest about the limit
     append(updateEl, head('BIOS-Update', status === 'manual' ? 'Dafür gibt es bei deinem Hersteller keine Schnittstelle, die VELOX fragen darf.' : (u.reason || 'VELOX konnte die neueste Version nicht sicher bestimmen.'), recheckBtn),
       h('div', { class: 'ba-versions is-single', 'data-testid': 'bios-update-status', 'data-status': status }, h('div', { class: 'ba-ver' }, h('span', { class: 'ba-ver-label', text: 'Dein BIOS' }), h('span', { class: 'ba-ver-num mono', text: cur.version || '–' }), h('span', { class: 'muted', text: cur.date ? fmtDateDe(cur.date) : '' }))));
-    if (u.flash && u.flash.enabled) append(updateEl, renderFlash(u, flashDeps()));
+    if (u.flash && u.flash.enabled) append(updateEl, flashGuard(u));
     else renderGuided(u);
+  }
+
+  /**
+   * ASUS / MSI / Gigabyte / ASRock: preparing the stick and opening the vendor's tool are automatic -> Claude Code. Without it the update card shows the
+   * guide by hand (official page, the BIOS' own flash tool, the key), and "Neustart ins BIOS" with the plan stays free.
+   */
+  function flashGuard(u) {
+    const f = u.flash || {};
+    const manual = () => {
+      const bf = f.biosFlash || {};
+      const steps = ['Lade die BIOS-Datei von der offiziellen Seite deines Herstellers' + (f.supportUrl ? '' : ' (Support-Seite zu deinem Mainboard)') + ' und entpacke sie.',
+        'Kopiere sie auf einen USB-Stick (FAT32, leer, höchstens ' + (f.maxStickGB || 32) + ' GB).',
+        'Starte neu ins BIOS' + (bf.biosKey ? ' (Taste ' + bf.biosKey + ')' : '') + ' – dafür gibt es oben „Neustart ins BIOS“.',
+        'Starte dort ' + (bf.name ? '„' + bf.name + '“' : 'das Flash-Werkzeug des BIOS') + ', wähle die Datei vom Stick und bestätige. Den PC dabei nicht ausschalten.'];
+      return h('div', { class: 'ba-guided', 'data-testid': 'bios-guided' }, h('h4', { class: 'ba-h4', text: 'Ohne Claude Code: so geht es am sichersten' }),
+        h('ol', { class: 'ba-steps' }, steps.map(t => h('li', { text: t }))),
+        h('div', { class: 'ba-actions' }, f.supportUrl ? h('a', { class: 'btn btn-secondary btn-sm', href: f.supportUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 15), h('span', { class: 'btn-label', text: 'Offizielle Download-Seite' })) : null,
+          button({ label: 'Neustart ins BIOS', icon: 'restart', variant: 'secondary', size: 'sm', attrs: { 'data-testid': 'bios-guided-reboot' }, onClick: () => (reboot ? reboot() : null) })),
+        f.rescue ? h('p', { class: 'ba-method' }, icon('shieldCheck', 15), h('span', {}, h('strong', { text: 'Falls etwas schiefgeht: ' }), f.rescue)) : null);
+    };
+    return ccGuard(ctx, { feature: 'bios', compact: true, title: 'Mit Claude Code freischalten',
+      why: 'Claude Code prüft zuerst deine Version und die Datei und bereitet dann alles vor: den Stick, den Neustart ins BIOS und die Nachprüfung. Du machst nur den letzten Druck im BIOS.',
+      free: 'Frei: die Anleitung unten, „Neustart ins BIOS“, der BIOS-Plan und die Prüfung nach dem Neustart.',
+      unlocked: () => renderFlash(u, flashDeps()), locked: manual });
   }
 
   /** What the stick flow of the update card (bios-flash.js) needs from this page. */
@@ -366,10 +408,17 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
   }
 
   function renderGuided(u) {
-    const g = u.guided;
-    if (!g) return;
-    const box = h('div', { class: 'ba-guided', 'data-testid': 'bios-guided' },
-      h('h4', { class: 'ba-h4', text: 'So geht es am sichersten' }),
+    const box = guidedBox(u, false);
+    if (box) updateEl.appendChild(box);
+  }
+
+  /** The guide of the vendor (steps, official page). fallback: an update VELOX could start itself - the steps then come from the generic guide. */
+  function guidedBox(u, fallback) {
+    let g = u.guided;
+    if (!g && fallback) g = { text: '', reason: '', supportUrl: (u.changelog && u.changelog.url) || '', installUrl: '', steps: ['Öffne die offizielle Support-Seite deines Herstellers und gib dein Modell oder deine Seriennummer ein.', 'Lade dort nur das BIOS-Update und folge der Anleitung des Herstellers.', 'Währenddessen den PC nicht ausschalten und das Netzteil dranlassen.'] };
+    if (!g) return null;
+    return h('div', { class: 'ba-guided', 'data-testid': 'bios-guided' },
+      h('h4', { class: 'ba-h4', text: fallback ? 'Ohne Claude Code: so geht es am sichersten' : 'So geht es am sichersten' }),
       g.text ? h('p', { class: 'ba-desc', text: g.text }) : null,
       g.reason && g.reason !== g.text ? h('p', { class: 'ba-desc', text: g.reason }) : null,
       arr(g.steps).length ? h('ol', { class: 'ba-steps' }, arr(g.steps).map(s => h('li', { text: s }))) : null,
@@ -377,7 +426,6 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
         g.supportUrl ? h('a', { class: 'btn btn-secondary btn-sm', href: g.supportUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 15), h('span', { class: 'btn-label', text: 'Offizielle Download-Seite' })) : null,
         g.installUrl ? h('a', { class: 'btn btn-secondary btn-sm', href: g.installUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 15), h('span', { class: 'btn-label', text: 'Offizielles Hersteller-Programm' })) : null),
       u.rescue && u.rescue.text ? h('p', { class: 'ba-method', 'data-testid': 'bios-rescue' }, icon('shieldCheck', 15), h('span', {}, h('strong', { text: 'Falls etwas schiefgeht: ' }), u.rescue.text)) : null);
-    updateEl.appendChild(box);
   }
 
   function renderUpdateApplied(head) {

@@ -7,6 +7,11 @@ import { icon } from '../icons.js';
 import { h, clear, button, badge, dialog, toast, plural } from '../ui.js';
 import { request } from '../api.js';
 import { EFFECT_RISK, displayName } from '../gamekit.js';
+import { ccGuard, ccRequire } from './settings-ai.js';   // VELOX 4.1: the KI optimisation needs Claude Code (core/AiGate.ps1)
+
+/** What the unlock card says for the KI optimisation of a game (one place for the tile and the drawer). */
+export const KI_GATE = { feature: 'games-ki', why: 'Claude Code recherchiert die besten Einstellungen für dein Spiel und deinen PC. VELOX prüft jeden Vorschlag, sichert vorher, wendet an, misst und nimmt zurück, was nichts bringt.', free: 'Frei: Spiele-Boost mit „Auto“ und „Angepasst“ und das Messen.' };
+export const requireClaudeCode = (ctx) => ccRequire(ctx, Object.assign({ dialogTitle: 'KI-Optimierung braucht Claude Code' }, KI_GATE));
 
 // ------------------------------------------------------------------ state of the pipeline (GET /api/games/state, GET /api/games/auto/<id>)
 export async function loadGamesState(ctx) {
@@ -168,7 +173,7 @@ export function kiPanel(ctx, g, { goal, onChange } = {}) {   // the description 
       h('li', {}, icon('shieldCheck', 15), h('span', { text: 'Nur geprüfte Einstellungen – alles andere wird verworfen.' })),
       h('li', {}, icon('undo', 15), h('span', { text: 'Vorher gesichert, alles lässt sich zurücknehmen.' })),
       h('li', {}, icon('gauge', 15), h('span', { text: 'Vorher und nachher gemessen. Keine FPS-Versprechen.' }))),
-    h('div', { class: 'gp-ki-actions' }, startBtn),
+    h('div', { class: 'gp-ki-actions' }, ccGuard(ctx, Object.assign({ compact: true, unlocked: () => startBtn }, KI_GATE))),
     runBox);
 
   function paintRun() {

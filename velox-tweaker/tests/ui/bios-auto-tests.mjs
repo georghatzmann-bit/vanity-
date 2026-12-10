@@ -174,6 +174,7 @@ export function registerBiosAuto(H) {
       assert(checks.length >= 5 && checks.some(c => c.startsWith('bitlocker')) && checks.some(c => c.startsWith('games')), 'check list: ' + checks);
       assert(await page.$eval('[data-testid="bios-method"]', e => e.dataset.kind === 'dell-dup'), 'the official Dell package is the method');
       const go = '[data-testid="bios-update-go"]';
+      await page.waitForSelector(go, { timeout: 30000 });   // VELOX 4.1: the button appears once Claude Code is known to be ready (core/AiGate.ps1)
       assert(await page.$eval(go, e => !e.disabled), 'all checks passed: the button is on');
       await page.$eval('[data-testid="bios-update"]', e => e.scrollIntoView({ block: 'start' }));
       await shot(page, 'v4-bios-update-1360');

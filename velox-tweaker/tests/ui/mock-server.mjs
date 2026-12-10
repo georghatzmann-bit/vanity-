@@ -29,7 +29,9 @@ import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
 // ---- PC-Doktor: /api/doctor/* + doctor-* jobs (tests/ui/mock-doctor.mjs)
 import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
 // >>> BIOS-AUTOMATIK (step D) >>>
-import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto, wrapBiosFlashJobs } from './mock-bios.mjs';
+import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto, wrapBiosFlashJobs, biosAnalysisFacts } from './mock-bios.mjs';
+// VELOX 4.1: Claude-Code-Freischaltung (the gate table) + KI-Analyse (ai-analyze, ai-analyze-apply, GET /api/ai/analysis)
+import { createAiGate } from './mock-aigate.mjs';
 // <<< BIOS-AUTOMATIK <<<
 // ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
 import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
@@ -234,7 +236,7 @@ function buildWorld() {
     categories, tweaks: decorated, byId: new Map(decorated.map(t => [t.id, t])), presets, detweak, presetKit: prKit,
     settings: { accent: 'violet', motion: 'full', theme: 'zitrus', themeColor: '#3da9ff', bgAnim: true, confirmRisky: true, restorePoints: 'first', autoRestorePoint: true, startSound: true, minimizeToTray: false, introMode: 'long', introSeen: '', advanced: [], claude: { hasKey: false, model: 'claude-opus-5-5' },
       setup: { done: !opt.freshSetup, skipped: false, at: opt.freshSetup ? '' : iso(new Date()), goal: '', version: APP_VERSION },
-      ai: { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
+      ai: { provider: '', autoAnalyze: true, claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } },
       games: [{ id: 'fivem', name: 'FiveM', exe: 'FiveM_GTAProcess.exe', path: 'C:\\Users\\Spieler\\AppData\\Local\\FiveM\\FiveM.app\\data\\cache\\subprocess\\FiveM_GTAProcess.exe', boost: { priority: true, gpu: true, fso: false } }] },
     state: { statuses, profile: opt.freshScan ? profile : null, lastScan: opt.freshScan ? iso(new Date()) : null, needs: { explorer: false, reboot: false, logoff: false } },
     foreign,
@@ -333,6 +335,7 @@ function newJob(type, params) {
   (async () => {
     try {
       const fn = JOBS[type];
+      aigate.assertGate(type, params);   // Claude-Code-Freischaltung: a locked job without Claude Code ends with job.gate (core/AiGate.ps1)
       job.result = await fn(params || {}, ctx, job);
       try { wave2.after(type); } catch (e) { log('score', e.message); }   // ---- PC-Score: a point after jobs that change the picture
       job.durationMs = Date.now() - job._start;
@@ -342,7 +345,7 @@ function newJob(type, params) {
       job.step = 'Fertig';
     } catch (e) {
       if (e.cancelled) { job.status = 'cancelled'; job.step = 'Abgebrochen'; ctx.log('warn', 'Vom Benutzer abgebrochen.'); }
-      else { job.status = 'error'; job.error = e.message || String(e); job.step = 'Fehlgeschlagen'; ctx.log('error', job.error); }
+      else { job.status = 'error'; job.error = e.message || String(e); job.step = 'Fehlgeschlagen'; if (e.gate) job.gate = e.gate; ctx.log('error', job.error); }
     } finally {
       if (job.durationMs === null) job.durationMs = Date.now() - job._start;
       if (W.running === job.id) W.running = null;
@@ -731,7 +734,7 @@ const JOBS = {
     }
     rows.push(groq);
     rows.push({ id: 'offline', name: 'Smart-Analyse', ready: true, state: 'ready', message: 'Läuft immer, komplett offline.' });
-    return { providers: rows, recommended: 'claude-code', preferred: s.ai.provider };
+    return { providers: rows, recommended: 'claude-code', preferred: s.ai.provider, gate: !p.test || p.test === 'claude-code' ? aigate.dto() : null };
   },
   async ai(p, ctx) {
     const prov = p.provider;
@@ -909,6 +912,7 @@ Object.assign(JOBS, net.jobs);
 const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), planApply: (p, ctx, job) => planApply(p, ctx, job) });
 Object.assign(JOBS, wave2.jobs);
 Object.assign(JOBS, maint.jobs);
+const aigate = createAiGate({ W: () => W, JOBS, MUTATING, advisorResult: (p, e) => advisorResult(p, e), planApply: (p, ctx, job) => planApply(p, ctx, job), biosFacts: () => biosAnalysisFacts(), iso });
 
 let BIOS_SAMPLE = null;
 function biosSample() {
@@ -1244,7 +1248,7 @@ function readBody(req) {
 function publicJob(job, since) {
   return { id: job.id, type: job.type, status: job.status, progress: job.progress, step: job.step, log: job.log.filter(l => l.i >= since), result: job.result, error: job.error,
     skippable: !!job.skippable, durationMs: job.durationMs === null ? Date.now() - job._start : job.durationMs,
-    live: job.live ? JSON.parse(JSON.stringify(job.live)) : null, partial: job.partial || null };
+    live: job.live ? JSON.parse(JSON.stringify(job.live)) : null, partial: job.partial || null, gate: job.gate || null };
 }
 function cancelShutdown() { if (W.shutdownTimer) { clearTimeout(W.shutdownTimer); W.shutdownTimer = null; log('shutdown cancelled'); } }
 
@@ -1365,6 +1369,7 @@ async function handle(req, res) {
     if (body.claude && ['claude-opus-5-5', 'claude-sonnet-5-5'].includes(body.claude.model)) s.claude.model = body.claude.model;
     if (body.ai && typeof body.ai === 'object') {
       if (['', 'claude-code', 'claude-api', 'groq', 'offline'].includes(body.ai.provider)) s.ai.provider = body.ai.provider;
+      if (typeof body.ai.autoAnalyze === 'boolean') s.ai.autoAnalyze = body.ai.autoAnalyze;
       if (body.ai.claudeCode && ['sonnet', 'opus', 'haiku'].includes(body.ai.claudeCode.model)) s.ai.claudeCode.model = body.ai.claudeCode.model;
       if (body.ai.groq && typeof body.ai.groq.model === 'string' && (body.ai.groq.model === '' || /^[A-Za-z0-9][A-Za-z0-9._/:-]{1,100}$/.test(body.ai.groq.model))) s.ai.groq.model = body.ai.groq.model;
     }
@@ -1464,10 +1469,12 @@ async function handle(req, res) {
   if (m('POST', /^\/__mock\/ai$/)) {
     if (['ready', 'logged-out', 'missing'].includes(body.claudeCode)) W.claudeCode = body.claudeCode;
     if ('failNext' in body) W.aiFailNext = body.failNext || null;
-    if (body.reset) { W.settings.claude.hasKey = false; W.settings.ai = { provider: '', claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } }; W.claudeCode = opt.claudeCode; W.aiFailNext = null; }
+    if (body.reset) { W.settings.claude.hasKey = false; W.settings.ai = { provider: '', autoAnalyze: true, claudeCode: { model: 'sonnet' }, groq: { hasKey: false, model: '' } }; W.claudeCode = opt.claudeCode; W.aiFailNext = null; aigate.reset(); }
     return send(res, 200, { claudeCode: W.claudeCode, settings: W.settings });
   }
   if (m('POST', /^\/__mock\/bios$/)) { if (body.fixture && biosSample()[body.fixture]) W.biosFixture = body.fixture; return send(res, 200, { fixture: W.biosFixture }); }
+  if (m('POST', /^\/__mock\/aigate$/)) return send(res, 200, aigate.control(body));   // VELOX 4.1: { answer, fail, reset }
+  if (m('GET', /^\/api\/ai\/analysis$/)) return send(res, 200, aigate.route());
   if (m('POST', /^\/__mock\/biosauto$/)) return send(res, 200, setBiosAuto(body)); // step D: { scenario, update, reboot, reset }
   if (m('GET', /^\/__mock\/biosauto$/)) return send(res, 200, setBiosAuto({}));
   if (m('POST', /^\/__mock\/mode$/)) { W.hosted = !!body.hosted; return send(res, 200, { hosted: W.hosted }); }

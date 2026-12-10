@@ -1234,11 +1234,74 @@ the best available one; `json_validate_failed` or unreadable JSON → one retry 
   fails before the first scan. `offline` = the `advisor` job.
 - Einstellungen → "KI": one card per provider (status pill, "Empfohlen" on Claude Code, install/login
   steps with a copy button, "Erneut prüfen", key field with Speichern / Key löschen / "Verbindung
-  testen", model choice per provider), one privacy line. KI-Optimierer: provider chips (2×2) with
+  testen", model choice per provider), one privacy line. KI-Optimierer (until VELOX 4.1; the KI-Vorschlag page is now the KI-Analyse of 9b and needs Claude Code): provider chips (2×2) with
   their state, preselected = last choice if ready, else the first ready of Claude Code → Claude API →
   Groq → Smart-Analyse; a not-ready chip explains what is missing and links to its card; while the
   model thinks the radar shows the backend's step with the elapsed time; a failed run shows the
   German error with "Smart-Analyse starten" and "Einstellungen öffnen".
+
+### 9b. Claude-Code-Freischaltung und KI-Analyse (VELOX 4.1: `core/AiGate.ps1`, `core/AiAnalyze.ps1`)
+
+Owner's wish: *Claude Code analysiert zuerst dein System und legt dann individuell die Methode, die BIOS-Ziele und die Tweaks fest – automatisch.*
+So everything that is **automatic or individual** needs Claude Code **installed AND logged in**; everything a person decides step by step stays free.
+
+**The gate is in the backend.** `Invoke-VxJobBody` (core/Jobs.ps1) calls `Assert-VxClaudeCodeGate` before the job's function starts, whoever asked (UI, HTTP,
+test). It reads the real status of Claude Code **fresh for every locked job** (`Get-VxClaudeCodeStatus`: `claude --version` + `claude auth status`; in the
+Testmodus the `cc-install` / `cc-login` simulation) - no cache, so a logout is felt by the very next job. A locked job is never half-run: it ends as
+`status: "error"` with the job field **`gate = { needsClaudeCode: true, state: "not-installed" | "not-logged-in" | "error", feature }`** and a German `error`.
+`ai-status` returns the table and the state to the UI (`gate = { ready, state, account, features[] }`), the UI only *shows* the lock.
+
+**The ONE table** (`Get-VxCcGateFeatures`; to open or close a feature change one entry):
+
+| feature id | locked without Claude Code | stays FREE |
+|---|---|---|
+| `bios` BIOS-Automatik | `bios-settings-apply`, `bios-settings-revert`, `bios-update-apply`, `bios-usb-prepare`, `bios-tool-open` | `bios-scan`, `bios-settings` (read), `bios-update-check` (version display), `bios-plan` (the BIOS-Plan with menu paths), `bios-reboot` **with and without `watch`** (Neustart ins BIOS), `bios-recheck`, `bios-usb-list` |
+| `analyze` KI-Analyse + KI-Vorschlag | `ai-analyze`, `ai-analyze-apply`, `ai`, `claude`, and `plan-apply` whose plan source is `ai` | everything else of the Plan-Motor: sources `auto` (Start button "PC optimieren"), `package`, `maximum`, `setup`, `manual` (single switches), `assistant`, `profile`, `apps`, `network`, `game`, `maintenance`; `plan-undo`, `apply`, `revert`, `restore` |
+| `games-ki` Spiele: KI optimieren | `game-auto` phases `plan`, `run`, `auto` | `game-auto` `resume` (finishes a run the user already confirmed), `undo`, `cancel`; Spiele-Boost Auto / Angepasst (`game-boost`, `game-profile-apply`), Messen |
+| `tuner` KI-Spiel-Tuner | `tuner-research`, `tuner-apply` | `tuner-scan`, `tuner-analyze`, `tuner-revert`, `tuner-bench` |
+
+Free without Claude Code: single switches, packages incl. Maximum, undo, Aufräumen, PC-Doktor, Netzwerk, the BIOS-Plan, "Frag VELOX" with its other providers
+(Claude API, Groq, Smart-Analyse), "Dein Plan". The UI shows the calm card **"Mit Claude Code freischalten"** (`ccUnlockCard` / `ccGuard` / `ccRequire` in
+`ui/js/pages/settings-ai.js`: why, what is missing, the one-click install / login of `claudeCodeSetup`, what stays free) instead of the button; the moment Claude
+Code is ready the feature opens (event `ai-status`). Einstellungen › KI shows once, centrally: "Claude Code: angemeldet als name@mail (Max)" and the switch
+`settings.ai.autoAnalyze` (default on).
+
+**KI-Analyse - the ONE analysis** (`core/AiAnalyze.ps1`, job `ai-analyze`):
+
+1. VELOX **reads** (nothing is changed, nothing is run): the hardware profile (no names), status of the tweaks, foreign-tweak count, the last PC-Doktor report,
+   the BIOS (vendor / board / version / date, UEFI, Secure Boot, XMP/EXPO, Resizable BAR, PCIe link, TPM, BitLocker, CPU/X3D), for every open BIOS goal the **ways
+   this PC offers** (`wmi` = vendor interface of Dell / HP / Lenovo, `menu` = BIOS-Plan with menu path), the stored update offer (`vendor-update`, `usb-stick`),
+   the detected games (read-only store folders), the last network test, laptop or desktop.
+2. **Claude Code** gets exactly that (`Invoke-VxAiStructuredClaudeCode`: `claude -p`, `--tools ""` = no tools and no commands on the PC, JSON schema, empty
+   temp folder) and answers: `tweaks[{id,reason}]`, `games[{id,reason}]`, `bios{ steps[{goal,way,reason}], update{way,reason} }`, `order[{step,why}]`, `summary`, `findings`
+   - all in German, "du", reasons from the facts. Without a CLI in the Testmodus a believable simulated answer is built from the local advisor (flagged `simulated`).
+3. VELOX **validates every entry** (`ConvertTo-VxAnalysisResult`); what fails is listed in `dropped` with the reason and never runs:
+   tweak ids through `Select-VxClaudePlan` (catalog only, no risky without `allowRisky`, no `security-off`, laptop / X3D / HDD rules, no clash), game ids only from the
+   detected list (profile `auto` only), BIOS goals only from the open goals of this PC with `automatic = true` and **only a way that goal lists**, update `way` only if the
+   stored offer lists it. **Never automatic**: `power-limits`, `mem-timings`, `amd-pbo`, `x3d-locked`, `fan-curve` (voltages, clocks, limits, fans, RAM timings; plus the
+   `neverTouch` list of `data/bios/vendor-settings.json`: passwords, boot order, TPM clear, factory defaults ...). **Risky is never preselected**: only a goal with
+   risk `safe` (the more careful of BIOS-Check item and vendor goal) starts ticked; a BIOS update is never ticked and needs its own acknowledgement.
+4. The result (`id`, `fingerprint`, `summary`, `findings`, `score` / `scoreAfter`, `tweaks`, `games`, `bios{ vendor, wmi, lastPress, steps, update, passwordSet }`, `order`,
+   `preview` of the Plan-Motor for the Windows part, `dropped`, `counts`, `read`) is **stored per fingerprint** (`ai-analysis-<real|sim>.json`): the fingerprint is the
+   hardware (without uptime / free space), BIOS vendor / version / goal states, update state, games, goal and wish - **not** the tweak status. Same fingerprint = the stored
+   analysis, no second call (`cached: true`); `force` always re-asks. `GET /api/ai/analysis` reads the stored one and never starts Claude Code.
+5. **When it runs**: with Claude Code ready the BIOS-Check card starts `ai-analyze { auto: true }` by itself (at most once per 30 minutes per window; hardware or BIOS
+   change = new fingerprint = new analysis; switch `settings.ai.autoAnalyze`), and KI-Vorschlag runs it with the wish and goal.
+
+**Execution - ONE preview, ONE confirmation** (`ui/js/pages/analysis.js`, job `ai-analyze-apply { id, tweaks, games, bios, update, updateAck, password? }`): the preview
+(drawer "Dein Plan von Claude Code") lists the steps in Claude Code's order, every one with its reason and a tick; moderate / risky BIOS goals and the update start unticked.
+After ONE click the backend runs **only what is in the stored analysis AND ticked**, in the analysis' order: Windows tweaks + game profiles as **one plan of the source `ai`
+through the Plan-Motor** (one journal, verify, run record, `plan-undo { runId }` = "Alles rückgängig" for that side); BIOS goals with way `wmi` through the existing
+`Invoke-VxBiosSettingsApplyJob` (journal op `biosset`, undo `bios-settings-revert` or the Verlauf; a BIOS password is asked **before** anything runs and never stored);
+BIOS goals with way `menu` are remembered for the BIOS-Plan (`Add-VxBiosPlanWatch`) - VELOX changes **nothing** in the BIOS there, the report says "Das bleibt für dich: Neustart ins
+BIOS mit deiner Liste". A `vendor-update` runs through `Invoke-VxBiosUpdateApplyJob` (its own safety checks, BitLocker pause) only with tick + acknowledgement; the `usb-stick`
+way stays a prepared next step (the stick needs the user's choice, the flashing is the user's last press). On ASUS / MSI / Gigabyte / ASRock the last press in the BIOS
+always stays with the user - VELOX prepares the list, the stick and the restart.
+
+Tests: `tests/AiGate.Tests.ps1` (group `aigate`: table, refusal with `gate`, free jobs, fresh check, ai-status, analysis validation with invented ids / goals / ways / voltage goals,
+cache, ASUS and Dell paths, apply + undo, game profiles), `tests/ui/aigate-tests.mjs` (--mock and --real: unlock card + install / login, backend refusal, BIOS-Check locked and
+automatic, preview + report + undo, Einstellungen status); the existing suites run with Claude Code logged in (mock default `--claude-code ready`, the fake CLI in --real,
+`Invoke-TestJob` logs in the simulation for locked job types).
 
 ---
 

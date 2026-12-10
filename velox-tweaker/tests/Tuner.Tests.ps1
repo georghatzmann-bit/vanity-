@@ -276,7 +276,15 @@ Test-Case 'tuner' 'KI-Fehler: Anmeldung fehlt -> Wissensbasis als Rückfall mit 
     Use-FakeClaude 'logged-out' {
         param($log)
         $s = New-TunerSession 'gta5' 'balanced'
-        $j = Invoke-TestJob 'tuner-research' ([pscustomobject]@{ sessionId = $s.id; provider = 'claude-code' })
+        # VELOX 4.1: the job itself is locked without a login (core/AiGate.ps1, tests/AiGate.Tests.ps1). What this checks is the second line of defence:
+        # the login is lost WHILE the research runs (token expired) - the function falls back to the knowledge base with the reason, it never fails the player
+        $p = [pscustomobject]@{ sessionId = $s.id; provider = 'claude-code' }
+        $gated = Invoke-TestJob 'tuner-research' $p -NoLogin
+        Assert-True ($gated.status -eq 'error' -and $gated.gate.needsClaudeCode -eq $true) 'als Job ohne Anmeldung gesperrt'
+        $job = New-TestJob 'tuner-research' $p
+        $global:VxJob = $job
+        try { $res = Invoke-VxTunerResearchJob $p } finally { $global:VxJob = $null }
+        $j = [pscustomobject]@{ result = $res }
         $plan = $j.result.session.plan
         Assert-True ($plan.offline -and $plan.fallback.provider -eq 'claude-code' -and $plan.fallback.error -match 'angemeldet') ('Rückfall: ' + $plan.fallback.error)
         Assert-True (@($plan.changes).Count -ge 5) 'Plan aus der Wissensbasis'

@@ -559,6 +559,8 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/hints')) { if (Invoke-VxHintsApi $Context $Method $Path) { return } }
     # ---- Dein Plan (VELOX 4.1, die Einweisung): GET / POST /api/roadmap (core/Roadmap.ps1)
     if ($Path -eq '/api/roadmap') { if (Invoke-VxRoadmapApi $Context $Method $Path) { return } }
+    # ---- KI-Analyse (VELOX 4.1): GET /api/ai/analysis - the stored analysis, never starts Claude Code (core/AiAnalyze.ps1)
+    if ($Path -eq '/api/ai/analysis') { if (Invoke-VxAnalyzeApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

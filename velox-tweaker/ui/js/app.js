@@ -85,6 +85,9 @@ const JOB_META = {
   claude: { title: 'Claude analysiert dein System', fail: 'Claude-Analyse fehlgeschlagen', icon: 'brain', cancel: true },
   ai: { title: 'KI analysiert dein System', fail: 'KI-Analyse fehlgeschlagen', icon: 'brain', cancel: true },
   'ai-status': { title: 'KI-Anbieter werden geprüft', fail: 'KI-Prüfung fehlgeschlagen', icon: 'sparkles', cancel: true },
+  // VELOX 4.1: the KI-Analyse (core/AiAnalyze.ps1) - Claude Code reads the facts (read-only) and plans; the second job runs the checked plan
+  'ai-analyze': { title: 'Claude Code analysiert deinen PC', fail: 'Die Analyse hat nicht geklappt', icon: 'brain', cancel: true },
+  'ai-analyze-apply': { title: 'Dein PC wird nach der Analyse eingestellt', fail: 'Das Anwenden der Analyse hat nicht geklappt', icon: 'bolt', cancel: true, mutating: true },
   'clean-scan': { title: 'Speicherplatz wird gemessen', fail: 'Messen fehlgeschlagen', icon: 'broom', cancel: true },
   'run-action': { title: 'Wird ausgeführt', fail: 'Ausführen fehlgeschlagen', icon: 'broom', cancel: true, mutating: true },
   'startup-list': { title: 'Autostart wird gelesen', fail: 'Autostart nicht lesbar', icon: 'package' },
@@ -921,7 +924,8 @@ async function runJob(type, params, opts = {}) {
   // never blocks what the user or the boot scan starts: wait for it instead of refusing
   if (ctx.busy && ctx.busy.background && !opts.background) {
     // "Dein Plan" asks the KI to word its steps in the background - that can take a minute (Claude Code): what the user starts goes first, the wording gives way
-    if (ctx.busy.type === 'roadmap-words' && ctx.busy.id) api.cancelJob(ctx.busy.id).catch(() => {});
+    // VELOX 4.1: the same for the automatic KI-Analyse of the BIOS-Check (it runs by itself, 30-90 s with Claude Code) - the user's click goes first
+    if ((ctx.busy.type === 'roadmap-words' || ctx.busy.type === 'ai-analyze') && ctx.busy.id) api.cancelJob(ctx.busy.id).catch(() => {});
     await waitIdle(30000);
   }
   if (ctx.busy) {
@@ -1038,6 +1042,11 @@ async function follow(jobId, type, opts = {}) {
   // quietError: the page shows the error itself (e.g. the KI-Optimierer with its way out) - a sticky
   // toast saying the same would only cover the content
   const quietError = typeof opts.quietError === 'function' ? opts.quietError() : !!opts.quietError;
+  // Claude-Code-Freischaltung (core/AiGate.ps1): a locked job ends with job.gate - the status is stale now, the way to unlock is one click away
+  if (job.status === 'error' && job.gate && job.gate.needsClaudeCode) {
+    ctx.cache.aiStatus = null; ctx.emit('ai-status');
+    toast({ type: 'warn', title: 'Dafür braucht VELOX Claude Code', text: friendlyError(job.error), action: { label: 'Claude Code einrichten', onClick: () => ctx.navigate('settings', { focus: 'claude-code' }) } });
+  } else
   if (job.status === 'error') { if (!quietError) toast({ type: 'error', title: failTitle(type), text: friendlyError(job.error) }); }
   else if (job.status === 'cancelled') { if (!opts.quietCancel) toast({ type: 'info', title: 'Abgebrochen', text: 'Bereits erledigte Schritte bleiben gesichert.' }); }
   else if (!opts.quiet) resultToast(type, job.result || {}, opts);

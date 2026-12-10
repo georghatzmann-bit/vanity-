@@ -2,9 +2,9 @@
 // status, setup steps, API key, connection test and model choice. See ui/js/ai.js and
 // docs/ARCHITECTURE.md section 9.
 import { icon } from '../icons.js';
-import { h, clear, button, toast, confirmDialog, badge, append, radioKeys, spinner } from '../ui.js';
+import { h, clear, button, toast, confirmDialog, badge, append, radioKeys, spinner, checkbox, dialog } from '../ui.js';
 import { api } from '../api.js';
-import { PROVIDER_BY_ID, CLAUDE_CODE_MODELS, GROQ_MODELS, PRIVACY_TEXT, providerStatus, statusText, statusTone, loadAiStatus, installClaudeCode, loginClaudeCode, checkClaudeLogin, stopLoginPoll } from '../ai.js';
+import { PROVIDER_BY_ID, CLAUDE_CODE_MODELS, GROQ_MODELS, PRIVACY_TEXT, providerStatus, statusText, statusTone, loadAiStatus, installClaudeCode, loginClaudeCode, checkClaudeLogin, stopLoginPoll, ccReady, ccStatusLine } from '../ai.js';
 
 export const MODELS = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 – beste Qualität (Standard)', desc: 'Gründlichste Analyse. Dauert etwas länger und kostet mehr pro Anfrage.' },
@@ -211,6 +211,7 @@ export function aiSection(ctx) {
     const keep = active && el.contains(active) && active.dataset ? active.dataset.testid : null;
     clear(el);
     append(el,
+      ccStatusBlock(ctx),
       h('div', { class: 'note note-info ai-privacy' }, icon('shieldCheck', 15), h('span', { text: PRIVACY_TEXT })),
       claudeCodeCard(), claudeApiCard(), groqCard(), offlineCard());
     if (keep) { const t = el.querySelector('[data-testid="' + keep + '"]'); if (t) t.focus({ preventScroll: true }); }
@@ -270,21 +271,118 @@ export function claudeCodeSetup(ctx, { compact = false } = {}) {
       try { if (await installClaudeCode(ctx)) { const now = providerStatus(ctx, 'claude-code'); if (!now.ready && now.canLogin !== false) { /* the next step is offered right away */ } } }
       finally { go.disabled = false; }
     } });
-    box.append(
+    box.append(...[   // Element.append(null) would print the word "null"
       compact ? null : h('p', { class: 'fine', text: 'VELOX kann Claude Code für dich installieren – mit einem Klick, ohne Adminrechte und ohne dass du Befehle tippst.' }),
       h('div', { class: 'ai-card-actions' }, go),
       h('details', { class: 'cc-info', 'data-testid': 'cc-install-info' },
         h('summary', {}, icon('chevronRight', 13), h('span', { text: 'Was wird installiert – und woher?' })),
         h('ul', { class: 'cc-points' }, (info.points || ['Das offizielle Installationsprogramm von Anthropic (claude.ai/install.ps1).', 'Installiert nur für dein Windows-Konto, ohne Adminrechte.']).map(x => h('li', { text: x }))),
-        h('p', { class: 'fine' }, h('span', { text: 'Quelle: ' }), h('a', { href: info.docs || 'https://code.claude.com/docs/en/setup', target: '_blank', rel: 'noopener noreferrer', text: 'Anleitung von Anthropic (code.claude.com)' }))));
+        h('p', { class: 'fine' }, h('span', { text: 'Quelle: ' }), h('a', { href: info.docs || 'https://code.claude.com/docs/en/setup', target: '_blank', rel: 'noopener noreferrer', text: 'Anleitung von Anthropic (code.claude.com)' })))
+    ].filter(Boolean));
     return box;
   }
   if (st.state === 'logged-out' || st.canLogin) {
     const go = button({ label: 'Jetzt anmelden', icon: 'user', variant: 'primary', size: compact ? 'sm' : undefined, attrs: { 'data-testid': 'cc-login' }, onClick: async () => { go.disabled = true; try { await loginClaudeCode(ctx); } finally { go.disabled = false; } } });
-    box.append(
+    box.append(...[
       compact ? null : h('p', { class: 'fine', text: 'Es öffnet sich ein PowerShell-Fenster (ohne Adminrechte) und dein Browser. Dort meldest du dich mit deinem Claude-Konto (Pro oder Max) an – VELOX merkt es von selbst.' }),
-      h('div', { class: 'ai-card-actions' }, go));
+      h('div', { class: 'ai-card-actions' }, go)].filter(Boolean));
     return box;
   }
   return null;
+}
+
+// ------------------------------------------------------------------ Claude-Code-Freischaltung (core/AiGate.ps1)
+/**
+ * The calm card that replaces the button of a locked feature: why (Claude Code analyses your PC first and then plans individually),
+ * what is missing right now (installed? logged in?) and the one-click setup - the same install / login flow as the settings. null while
+ * Claude Code is ready. opts: feature (gate id, for tests), why (own text), free (what stays free, one line), compact.
+ */
+export function ccUnlockCard(ctx, { feature = '', title = 'Mit Claude Code freischalten', why = '', free = '', compact = false } = {}) {
+  if (ccReady(ctx)) return null;
+  const st = providerStatus(ctx, 'claude-code');
+  const need = st.state === 'logged-out' ? 'Claude Code ist installiert – es fehlt nur noch die Anmeldung.' : st.state === 'missing' ? 'Claude Code ist noch nicht installiert – VELOX kann es dir mit einem Klick einrichten.' : st.state === 'error' ? (st.message || 'Claude Code antwortet gerade nicht richtig.') : '';
+  const box = h('section', { class: ['card', 'cc-unlock', compact && 'is-compact'], 'data-testid': 'cc-unlock', 'data-feature': feature, 'data-state': st.state, 'aria-label': title },
+    h('div', { class: 'cc-unlock-head' },
+      h('span', { class: 'cc-unlock-icon' }, icon('lock', 18)),
+      h('div', { class: 'cc-unlock-text' },
+        h('strong', { class: 'cc-unlock-title', text: title }),
+        h('p', { class: 'cc-unlock-why', text: why || 'Claude Code analysiert zuerst deinen PC und plant dann individuell – das ist die Voraussetzung, damit VELOX es automatisch für dich machen kann.' }),
+        need ? h('p', { class: 'fine cc-unlock-need', text: need }) : null)));
+  const setup = claudeCodeSetup(ctx, { compact: true });
+  if (setup) box.appendChild(setup);
+  if (free) box.appendChild(h('p', { class: 'fine cc-unlock-free', 'data-testid': 'cc-unlock-free' }, icon('check', 13), h('span', { text: free })));
+  return box;
+}
+
+/**
+ * A region that shows `unlocked()` while Claude Code is ready and the unlock card (plus `locked()`, what stays free) while it is not. It
+ * re-renders by itself when Claude Code gets installed / logged in (event "ai-status"), so the feature opens right after the login. While
+ * the first status is still unknown it shows one quiet line instead of flashing the card.
+ * opts: feature, title, why, free, compact, locked() -> Node|null (extra free content under the card)
+ */
+export function ccGuard(ctx, { feature = '', unlocked, locked = null, title, why, free, compact = false } = {}) {
+  const box = h('div', { class: 'cc-guard', 'data-feature': feature });
+  let mode = null;
+  // a re-check ("checking" while ai-status runs again) never flips a region that already shows something back to "unknown" - it would rebuild the page under the user's hands
+  const key = () => {
+    const st = providerStatus(ctx, 'claude-code');
+    if (!st.known) return 'unknown';
+    if (st.state === 'checking') return mode || 'unknown';
+    return st.ready ? 'ready' : st.state + (ctx.cache.ccLogin ? '+login' : '');
+  };
+  const paint = () => {
+    const k = key();
+    if (k === mode) return;
+    mode = k;
+    clear(box);
+    box.dataset.mode = k === 'ready' ? 'unlocked' : k === 'unknown' ? 'unknown' : 'locked';
+    if (k === 'unknown') { box.appendChild(h('p', { class: 'fine cc-guard-wait', 'data-testid': 'cc-guard-wait' }, spinner(12), h('span', { text: 'Claude Code wird geprüft …' }))); return; }
+    if (k === 'ready') { const u = unlocked(); if (u) box.appendChild(u); return; }
+    const card = ccUnlockCard(ctx, { feature, title, why, free, compact });
+    if (card) box.appendChild(card);
+    const extra = locked ? locked() : null;
+    if (extra) box.appendChild(extra);
+  };
+  paint();
+  // ctx is the page's scope: the listener ends when the page is left; a region that was replaced (the page re-rendered) stops listening at once
+  let wasConnected = false;
+  const off = ctx.on('ai-status', () => { if (box.isConnected) wasConnected = true; else if (wasConnected) { off(); return; } paint(); });
+  loadAiStatus(ctx).catch(() => {});
+  return box;
+}
+
+/**
+ * For a small button that has no room for the card (a game tile): the click asks this first. Ready -> resolves true at once. Not ready -> a
+ * dialog with the unlock card (install / log in); it closes by itself the moment Claude Code is ready and resolves true, "Schließen" resolves false.
+ */
+export function ccRequire(ctx, opts = {}) {
+  if (ccReady(ctx)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let entry = null; let ok = false;
+    const body = ccGuard(ctx, Object.assign({ compact: true }, opts, { unlocked: () => { ok = true; setTimeout(() => { if (entry) entry.close(true); }, 700); return h('p', { class: 'fine cc-require-ready', 'data-testid': 'cc-require-ready' }, icon('checkCircle', 14), h('span', { text: 'Claude Code ist bereit – es geht gleich weiter.' })); } }));
+    const close = button({ label: 'Schließen', variant: 'ghost', attrs: { 'data-testid': 'cc-require-close' }, onClick: () => entry.close(false) });
+    entry = dialog({ title: opts.dialogTitle || 'Dafür braucht VELOX Claude Code', icon: 'lock', body, footer: [close], label: 'Claude Code nötig' });
+    entry.done.then(() => resolve(ok));
+  });
+}
+
+/** The status block at the top of Einstellungen › KI: "Claude Code: angemeldet als …" plus what it unlocks and the auto-analysis switch. */
+export function ccStatusBlock(ctx) {
+  const st = providerStatus(ctx, 'claude-code');
+  const ready = st.ready;
+  const gate = ctx.cache.aiStatus && ctx.cache.aiStatus.gate;
+  const feats = (gate && gate.features) || [];
+  const box = h('section', { class: ['cc-status', ready ? 'is-ready' : 'is-locked'], 'data-testid': 'cc-status', 'data-state': st.state },
+    h('div', { class: 'cc-status-line' },
+      st.state === 'checking' ? spinner(16) : icon(ready ? 'checkCircle' : 'lock', 18),
+      h('strong', { 'data-testid': 'cc-status-line', text: ccStatusLine(ctx) })),
+    h('p', { class: 'fine cc-status-text', text: ready
+      ? 'Damit sind frei geschaltet: ' + (feats.length ? feats.map(f => f.label).join(' · ') : 'KI-Analyse, BIOS-Automatik, KI-Optimierung für Spiele, KI-Spiel-Tuner') + '. Alles andere – einzelne Schalter, Pakete, Rückgängig, Aufräumen, PC-Doktor, Netzwerk, BIOS-Plan – geht auch ohne.'
+      : 'Ohne Claude Code geht alles, was du selbst Schritt für Schritt entscheidest: einzelne Schalter, Pakete, Rückgängig, Aufräumen, PC-Doktor, Netzwerk und der BIOS-Plan. Mit Claude Code analysiert VELOX deinen PC zuerst und macht dann fast alles automatisch: ' + (feats.length ? feats.map(f => f.label).join(' · ') : 'KI-Analyse, BIOS-Automatik, KI-Optimierung für Spiele, KI-Spiel-Tuner') + '.' }));
+  if (ready) {
+    const on = (ctx.settings.ai || {}).autoAnalyze !== false;
+    box.appendChild(checkbox({ label: 'Meinen PC von selbst analysieren', desc: 'Wenn sich Hardware oder BIOS ändern, liest VELOX den PC (nur lesend) und fragt Claude Code, was zu deinem System passt. Es ändert sich nichts ohne dein Ja.', checked: on,
+      onChange: (v) => { ctx.saveSettings({ ai: { autoAnalyze: v } }, { silent: true }); } }));
+  }
+  return box;
 }

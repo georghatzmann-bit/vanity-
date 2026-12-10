@@ -436,6 +436,24 @@ The HTTP API only grew (`plan-*` jobs, `/api/plan/*`, `bootstrap.register`, `set
 
 ---
 
+## 7b. Claude-Code-Freischaltung und KI-Analyse (VELOX 4.1)
+
+Full contract: `docs/ARCHITECTURE.md` section 9b. Structure only:
+
+- **A gate, not a mode.** The one table of what needs Claude Code (installed AND logged in) is `Get-VxCcGateFeatures` (`core/AiGate.ps1`, capability `ai.providers`); the
+  job runner enforces it in the backend (`gate = { needsClaudeCode, state, feature }` on the refused job). Pages never decide - they show `ccGuard` / `ccUnlockCard` /
+  `ccRequire` (`ui/js/pages/settings-ai.js`, the card "Mit Claude Code freischalten") where the table says a button is locked. One interface, no new mode, no new page.
+- **One analysis.** The capability `plan.analyze` (module `AiAnalyze`, page `advisor` = KI-Vorschlag, jobs `ai-analyze`, `ai-analyze-apply`, route `/api/ai/analysis`) is the ONLY
+  place that reads the PC for a KI plan: tweaks, BIOS goals with their way, game profiles. The BIOS-Check mounts its card (`analysisCard`, component `ui/js/pages/analysis.js`
+  of the page `advisor`) - it never analyses on its own. The old tweak-only `ai` job stays for the HTTP API (locked too), the KI-Vorschlag page no longer offers provider
+  chips: Claude API / Groq / Smart-Analyse live in "Frag VELOX" and "Dein Plan" wording.
+- **Execution goes through the owners.** Windows tweaks + game profiles = one plan of the source `ai` through the Plan-Motor (one undo); BIOS goals through
+  `health.bios`' executors (`advisor` is a registered launcher of `bios-settings-revert` only, for the undo of its own run); nothing is applied by a second engine.
+- **Free ways stay**, named in the card of every locked spot: single switches, packages, undo, Aufräumen, PC-Doktor, Netzwerk, the BIOS-Plan (with "Neustart ins BIOS",
+  print, phone, re-check), "Dein Plan" step by step.
+
+---
+
 ## 8. Offene Entscheidungen (owner)
 
 | # | question | recommendation (implemented) |

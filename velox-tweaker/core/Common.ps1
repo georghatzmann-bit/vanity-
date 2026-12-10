@@ -698,7 +698,7 @@ function Get-VxDefaultSettings {
         advanced = @()
         claude = @{ model = 'claude-opus-5-5' }
         # KI-Optimierer (core/Claude.ps1): provider '' = automatic (first ready one)
-        ai = @{ provider = ''; claudeCode = @{ model = 'sonnet' }; groq = @{ model = '' } }
+        ai = @{ provider = ''; autoAnalyze = $true; claudeCode = @{ model = 'sonnet' }; groq = @{ model = '' } }
         games = @()
         setup = (Get-VxSetupDefault)
     }
@@ -711,6 +711,8 @@ function Merge-VxAiSettings($Settings, $Ai) {
         $pv = [string]$Ai.provider
         if ($pv -eq '' -or @('claude-code', 'claude-api', 'groq', 'offline') -contains $pv) { $Settings.ai.provider = $pv }
     }
+    # KI-Analyse (core/AiAnalyze.ps1): with Claude Code the analysis runs by itself when the PC or BIOS changed (default on)
+    if ($Ai.ContainsKey('autoAnalyze')) { $Settings.ai.autoAnalyze = ($Ai.autoAnalyze -eq $true) }
     if ($Ai.ContainsKey('claudeCode') -and $Ai.claudeCode -is [hashtable] -and $Ai.claudeCode.ContainsKey('model')) {
         $m = [string]$Ai.claudeCode.model
         if (@('sonnet', 'opus', 'haiku') -contains $m) { $Settings.ai.claudeCode.model = $m }
@@ -830,7 +832,7 @@ function Save-VxSettings {
         introSeen = [string]$s.introSeen
         advanced = @(Get-VxAdvanced)
         claude = [ordered]@{ model = [string]$s.claude.model }
-        ai = [ordered]@{ provider = [string]$s.ai.provider; claudeCode = [ordered]@{ model = [string]$s.ai.claudeCode.model }; groq = [ordered]@{ model = [string]$s.ai.groq.model } }
+        ai = [ordered]@{ provider = [string]$s.ai.provider; autoAnalyze = ($s.ai.autoAnalyze -ne $false); claudeCode = [ordered]@{ model = [string]$s.ai.claudeCode.model }; groq = [ordered]@{ model = [string]$s.ai.groq.model } }
         games = @($s.games)
         setup = (Get-VxSetupDto $s)
     }
@@ -859,6 +861,7 @@ function Get-VxSettingsDto {
         claude = [ordered]@{ hasKey = (Test-VxClaudeKey); model = [string]$s.claude.model }
         ai = [ordered]@{
             provider = [string]$s.ai.provider
+            autoAnalyze = ($s.ai.autoAnalyze -ne $false)
             claudeCode = [ordered]@{ model = [string]$s.ai.claudeCode.model }
             groq = [ordered]@{ hasKey = (Test-VxGroqKey); model = [string]$s.ai.groq.model }
         }

@@ -66,6 +66,34 @@ function pendingSummary() {
   return { count: items.length + (update ? 1 : 0), items, update, needsRecheck: B.rebooted && (items.length > 0 || !!update), lastResults: [] };
 }
 
+/**
+ * What the KI-Analyse (tests/ui/mock-aigate.mjs, core/AiAnalyze.ps1) may use of the fake PC: the goals the vendor interface can set itself
+ * (Dell / HP / Lenovo scenarios), the goals that stay with the BIOS-Plan (menu paths), and the update way - the same sources as the BIOS page.
+ */
+export function biosAnalysisFacts() {
+  const s = sample()[B.scenario];
+  const wmi = []; const menu = [];
+  let vendor = 'asus'; let vendorName = 'ASUS'; let passwordSet = null;
+  const pl = s && s.settings && s.settings.plan && s.settings.plan.writable ? (B.rebooted && s.settingsAfter ? s.settingsAfter : s.settings).plan : null;
+  const ARR = (x) => Array.isArray(x) ? x : (x === null || x === undefined ? [] : [x]);
+  if (pl) {
+    vendor = pl.vendor; vendorName = pl.vendorName; passwordSet = pl.passwordSet;
+    for (const g of ARR(pl.goals)) if (g.canApply) wmi.push({ goal: g.item || g.id, title: g.title, risk: g.risk, why: String(g.why || '').split(/(?<=[.!?])\s/)[0] });
+  } else {
+    const fp = FP().plan && FP().plan.plan;
+    if (fp) { vendor = fp.vendor; vendorName = fp.vendorName; }
+    for (const g of ARR(fp && fp.groups)) for (const i of ARR(g.items)) if (i.kind === 'setting' && (i.status === 'todo' || i.status === 'unknown')) menu.push({ goal: i.id, title: i.title, risk: i.risk, why: i.why });
+  }
+  let update = null;
+  const u = (sample().update[B.update] && sample().update[B.update].check) || (flashOf(B.update) && flashOf(B.update).check);
+  if (u && u.status === 'update-available') {
+    const k = u.method && u.method.kind;
+    update = { way: u.flash && u.flash.enabled ? 'usb-stick' : (['dell-dup', 'lenovo-package', 'hp-hpia', 'windows-update'].includes(k) && u.canStart !== undefined ? 'vendor-update' : 'none'), latest: u.latest && u.latest.version, current: u.current && u.current.version };
+    if (update.way === 'none') update = null;
+  }
+  return { vendor, vendorName, model: pl ? pl.vendorName : vendorName, version: '1.14.0', wmi, menu, passwordSet, update, applied: B.applied };
+}
+
 export const biosAutoJobs = {
   async 'bios-settings'(p, ctx) {
     ctx.step('Frage die Herstellerschnittstelle …', 0.4); await ctx.tick(0.4);

@@ -4,6 +4,7 @@
 //   VELOX_FAKE_CLAUDE_LOG   file: one JSON line per call { argv, cwd, stdin, systemFile, env }
 //   VELOX_FAKE_CLAUDE_PLAN  file with the advisor JSON (default ../claude/plan-ok.json)
 //   VELOX_FAKE_CLAUDE_ANSWER file with the assistant JSON (default ../claude/assistant-ok.json)
+//   VELOX_FAKE_CLAUDE_ANALYSIS file with the KI-Analyse JSON (default ../claude/analysis-ok.json)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -50,7 +51,11 @@ if (has('-p') || has('--print')) {
   if (mode === 'slow') { setTimeout(() => process.exit(0), 60000); return; }
   // Presets & KI: "Frag VELOX" / "Genauer erklären" / "Problem-Doktor" (system text names "Frag VELOX")
   const assistant = /Frag VELOX/.test(system || '') || /Frag VELOX/.test(stdin) || /"verdict"/.test(val('--json-schema') || '');
-  const planFile = assistant
+  // VELOX 4.1 KI-Analyse (core/AiAnalyze.ps1): the system text names itself "KI-Analyse"; answer = analysis-ok.json (or VELOX_FAKE_CLAUDE_ANALYSIS)
+  const analysis = /\(KI-Analyse\)/.test(system || '');
+  const planFile = analysis
+    ? (process.env.VELOX_FAKE_CLAUDE_ANALYSIS || path.join(__dirname, '..', 'claude', 'analysis-ok.json'))
+    : assistant
     ? (process.env.VELOX_FAKE_CLAUDE_ANSWER || path.join(__dirname, '..', 'claude', 'assistant-ok.json'))
     : (process.env.VELOX_FAKE_CLAUDE_PLAN || path.join(__dirname, '..', 'claude', 'plan-ok.json'));
   // KI-Spiel-Tuner research: stream-json with real tool_use events (web tools only), answer = research-ok.json

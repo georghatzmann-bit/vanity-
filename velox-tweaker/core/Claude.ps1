@@ -1470,10 +1470,13 @@ function Invoke-VxClaudeCodeAdvisor([string]$Goal, [string]$Text, [bool]$AllowRi
 function Invoke-VxAiStatusJob($Params) {
     $test = [string](Get-VxProp $Params 'test' '')
     $rows = New-Object System.Collections.ArrayList
+    $gate = $null
     if (-not $test -or $test -eq 'claude-code') {
         Set-VxProgress 0.2 'Suche Claude Code ...'
         $cc = Get-VxClaudeCodeStatus
         [void]$rows.Add($cc)
+        # Claude-Code-Freischaltung (core/AiGate.ps1): which features are locked and whether Claude Code unlocks them now
+        $gate = Get-VxCcGateDto $cc
         Write-VxLog 'info' $cc.message
     }
     $hasClaude = Test-VxClaudeKey
@@ -1503,7 +1506,7 @@ function Invoke-VxAiStatusJob($Params) {
     [void]$rows.Add($groq)
     [void]$rows.Add([ordered]@{ id = 'offline'; name = 'Smart-Analyse'; ready = $true; state = 'ready'; message = 'Läuft immer, komplett offline.' })
     Set-VxProgress 1 'Fertig'
-    return [ordered]@{ providers = $rows.ToArray(); recommended = 'claude-code'; preferred = [string]$global:VxCtx.Settings.ai.provider }
+    return [ordered]@{ providers = $rows.ToArray(); recommended = 'claude-code'; preferred = [string]$global:VxCtx.Settings.ai.provider; gate = $gate }
 }
 
 # ai: { provider, goal, text, allowRisky } -> advisorResult + { provider, model, usage }.

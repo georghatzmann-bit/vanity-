@@ -9,6 +9,7 @@ import { icon } from '../icons.js';
 import { h, clear, button, badge, riskBadge, emptyState, stagger, toast, append, plural, confirmDialog, dialog, checkbox, fmtNumber, skeleton } from '../ui.js';
 import { qrSvg } from '../qr.js';
 import { mountBiosAuto } from './bios-auto.js';
+import { analysisCard } from './analysis.js';
 
 // The checklist page of the VELOX website (velox-tweaker/website/bios.html, GitHub Pages). The one
 // place the address lives: change it here if the site moves. The phone page reads the fragment
@@ -135,6 +136,8 @@ export default {
     const keyLine = h('p', { class: 'bs-key' });
     const printHead = h('header', { class: 'bs-print-head', 'aria-hidden': 'true' });
 
+    // VELOX 4.1: with Claude Code the analysis of this PC (BIOS first) runs by itself and one click applies it; without it the BIOS-Plan below is the way
+    const analysis = analysisCard(ctx, { onApplied: () => scan(false) });
     const warnHead = h('div', { class: 'section-head', hidden: true }, h('div', {}, h('h2', { class: 'section-title', text: 'Gut zu wissen' }), h('p', { class: 'section-desc', text: 'Das solltest du vor dem Ändern im BIOS im Kopf haben.' })));
     const sysLine = h('p', { class: 'bs-sysline', 'data-testid': 'bios-sysline' });
     const easyBox = h('div', { class: 'bs-list', 'data-testid': 'bios-easy' });
@@ -143,6 +146,7 @@ export default {
       append(el,
         printHead,
         hero,
+        analysis,
         auto.pendingEl,
         sysLine,
         h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), keyLine)),
@@ -156,6 +160,7 @@ export default {
     } else append(el,
       printHead,
       hero,
+      analysis,
       auto.pendingEl,
       auto.settingsEl,
       auto.planEl,
