@@ -6,14 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Fragen, Vergleich und Neues – VELOX</title>
-<meta name="description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX 4, häufige Fragen (Spiele-Boost, BIOS, KI), der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
+<meta name="description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX 4, häufige Fragen (Spiele-Boost, BIOS, Claude Code), der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
 <meta name="theme-color" content="#09120F">
 <link rel="canonical" href="https://georghatzmann-bit.github.io/vanity-/faq.html">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="de_DE">
 <meta property="og:site_name" content="VELOX">
 <meta property="og:title" content="Fragen, Vergleich und Neues – VELOX">
-<meta property="og:description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX 4, häufige Fragen (Spiele-Boost, BIOS, KI), der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
+<meta property="og:description" content="Alles, was nicht auf die Startseite passt: so installierst du VELOX 4, häufige Fragen (Spiele-Boost, BIOS, Claude Code), der Vergleich mit Selbermachen, die Sicherheits-Grundsätze und der Changelog.">
 <meta property="og:url" content="https://georghatzmann-bit.github.io/vanity-/faq.html">
 <meta property="og:image" content="https://georghatzmann-bit.github.io/vanity-/assets/img/og.png">
 <meta property="og:image:width" content="1200">
@@ -150,9 +150,9 @@
         <details>
           <summary>Womit fange ich an?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p>Es gibt drei Wege, und alle enden in derselben Vorschau: <strong>Ein fertiges Paket wählen</strong> (oder auf Start „PC optimieren“ drücken, dann wählt VELOX das passende), <strong>deinen Wunsch in eigenen Worten schreiben</strong> („Mein Spiel ruckelt“) – die KI baut daraus einen Plan, aber nur aus geprüften Einstellungen des Katalogs – oder <strong>die KI fragen</strong>, die erklärt und vorschlägt.</p>
+            <p>Es gibt drei Wege, und alle enden in derselben Vorschau: <strong>Ein fertiges Paket wählen</strong> (oder auf Start „PC optimieren“ drücken, dann wählt VELOX das passende), <strong>deinen Wunsch in eigenen Worten schreiben</strong> („Mein Spiel ruckelt“) – daraus baut VELOX einen Plan, aber nur aus geprüften Einstellungen des Katalogs – oder <strong>VELOX fragen</strong>, das erklärt und vorschlägt. Wunsch und Fragen gehen ohne Claude Code: mit der Smart-Analyse offline, auf Wunsch mit Claude API oder Groq.</p>
             <p>Vorher siehst du eine Vorschau, danach einen Bericht, und ein Klick auf „Alles rückgängig“ nimmt den ganzen Lauf zurück. Die KI wendet nie selbst etwas an.</p>
-            <p>Wenn du gar nicht weißt, womit: Beim ersten Start einer neuen Version zeigt VELOX auf der Startseite <strong>„Dein Plan“</strong> – höchstens fünf Schritte in sinnvoller Reihenfolge, jeder aus einem echten Befund deines PCs (Paket, PC-Doktor, BIOS, Spiele, Netzwerk) mit einem Satz, warum. Nichts davon passiert ohne deinen Klick; du kannst jeden Schritt überspringen, den Plan auf „Später“ legen oder ausblenden und ihn über das Fragezeichen oben wieder öffnen.</p>
+            <p>Wenn du gar nicht weißt, womit: Beim ersten Start einer neuen Version zeigt VELOX auf der Startseite <strong>„Dein Plan“</strong> – bis zu sechs Schritte in fester Reihenfolge: erst Fremd-Tweaks zurücksetzen, dann den PC aufräumen, dann optimieren (Paket, PC-Doktor, Spiele-Boost, BIOS, Netzwerk). Jeder Schritt erscheint nur, wenn VELOX auf deinem PC etwas Echtes gefunden hat, mit einem Satz, warum. Nichts davon passiert ohne deinen Klick; du kannst jeden Schritt überspringen, den Plan auf „Später“ legen oder ausblenden und ihn über das Fragezeichen oben wieder öffnen.</p>
           </div>
         </details>
         <details>
@@ -164,7 +164,7 @@
         <details>
           <summary>Kostet VELOX etwas?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p><strong>Nein.</strong> VELOX ist kostenlos – ohne Abo, ohne Konto, ohne Testphase. Kosten können nur entstehen, wenn du bei den KI-Funktionen die <strong>Claude API</strong> mit eigenem Key nutzt (ein paar Cent pro Analyse beim Anbieter). Claude Code läuft über dein bestehendes Claude-Abo, Groq und die Smart-Analyse sind kostenlos.</p>
+            <p><strong>Nein.</strong> VELOX ist kostenlos – ohne Abo, ohne Konto, ohne Testphase. Alles, was unter „Was braucht Claude Code – und was ist frei?“ als frei steht, läuft ohne KI-Zugang. Für die automatischen KI-Funktionen brauchst du <strong>Claude Code</strong> auf deinem PC und ein Claude-Konto: VELOX selbst kostet dafür nichts, Claude Code läuft aber über dein Claude-Abo bei Anthropic – hast du keins, ist das eine Voraussetzung, die du dir selbst besorgst. Die <strong>Claude API</strong> (nur für „Frag VELOX“, mit eigenem Key) kostet ein paar Cent pro Analyse beim Anbieter, Groq und die Smart-Analyse sind kostenlos.</p>
           </div>
         </details>
         <details>
@@ -191,7 +191,7 @@
         <details>
           <summary>Was macht „KI optimiert“ bei einem Spiel?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p>Die KI recherchiert für das Spiel im Web, VELOX prüft jeden Vorschlag gegen eine Freigabeliste und zeigt alles in <strong>einer</strong> Übersicht. Du bestätigst <strong>einmal</strong>. Dann sichert VELOX, misst vorher, wendet an, misst nachher beim nächsten Spielstart – und <strong>nimmt automatisch zurück, wenn es schlechter wird</strong>. Gibt es keine frische Vorher-Messung, nimmt VELOX von selbst nichts zurück und sagt das im Bericht.</p>
+            <p>„KI optimiert“ braucht <strong>Claude Code</strong> (installiert und angemeldet; VELOX zeigt dir sonst, was fehlt, und installiert es auf Wunsch mit einem Klick). Claude Code recherchiert für das Spiel im Web, VELOX prüft jeden Vorschlag gegen eine Freigabeliste und zeigt alles in <strong>einer</strong> Übersicht. Du bestätigst <strong>einmal</strong>. Dann sichert VELOX, misst vorher, wendet an, misst nachher beim nächsten Spielstart – und <strong>nimmt automatisch zurück, wenn es schlechter wird</strong>. Gibt es keine frische Vorher-Messung, nimmt VELOX von selbst nichts zurück und sagt das im Bericht. Ohne Claude Code bleibt der normale Spiele-Boost (automatisch oder angepasst, mit Warum, Preis, Risiko und Quelle) und das Zurücknehmen frei.</p>
             <p>Gesendet werden nur Hardware, Spielname, Ziel, erlaubte Werte und die Version des Spiels – nie ein Pfad oder Ordnername. „Alles rückgängig“ geht jederzeit.</p>
           </div>
         </details>
@@ -205,7 +205,7 @@
         <details>
           <summary>Ändert VELOX etwas im BIOS?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p><strong>Nur auf Dell, HP und Lenovo</strong> (auch Alienware, Omen, Legion, ThinkPad) und nur über die offiziellen Schnittstellen des Herstellers. VELOX kann dort fünf Punkte setzen, wenn dein PC sie selbst anbietet: RAM-Profil (XMP/EXPO), Secure Boot, TPM 2.0, Virtualisierung und Resizable BAR. Du bestätigst einmal für alle, ein BIOS-Passwort fragt VELOX ab und speichert es nie, BitLocker wird für den einen Neustart pausiert, und die Änderung steht im Verlauf zum Rückgängigmachen. Bei Dell kann dafür ein kostenloses Dell-Programm nötig sein.</p>
+            <p><strong>Nur auf Dell, HP und Lenovo</strong> (auch Alienware, Omen, Legion, ThinkPad) und nur über die offiziellen Schnittstellen des Herstellers. VELOX kann dort fünf Punkte setzen, wenn dein PC sie selbst anbietet: RAM-Profil (XMP/EXPO), Secure Boot, TPM 2.0, Virtualisierung und Resizable BAR. Du bestätigst einmal für alle, ein BIOS-Passwort fragt VELOX ab und speichert es nie, BitLocker wird für den einen Neustart pausiert, und die Änderung steht im Verlauf zum Rückgängigmachen. Bei Dell kann dafür ein kostenloses Dell-Programm nötig sein. Das automatische Setzen gehört zur BIOS-Automatik und <strong>braucht Claude Code</strong>: Es analysiert zuerst dein BIOS und deinen PC und legt die Methode fest, die zu deinem System passt. Ohne Claude Code bekommst du auch hier den BIOS-Plan mit dem Menüpfad. Zurücksetzen geht immer ohne.</p>
             <p><strong>Bei ASUS, MSI, Gigabyte und ASRock</strong> gibt es unter Windows keine offizielle Schnittstelle zum Setzen. Dort schreibt VELOX nichts selbst ins BIOS, nimmt dir aber das Suchen ab: Der <strong>BIOS-Plan</strong> listet jeden Punkt mit dem genauen Menüpfad deines Herstellers – darunter RAM-Profil (XMP/EXPO), Resizable BAR und die PCIe-Geschwindigkeit der Grafikkarte –, VELOX startet auf Wunsch direkt ins BIOS und prüft danach nach, was geklappt hat. Im BIOS drückst du selbst 2–3 Tasten. Riskantes Feintuning (zum Beispiel PBO oder Speicher-Timings) steht getrennt hinter „Erweitert“ und ist nie vorgewählt.</p>
           </div>
         </details>
@@ -213,7 +213,8 @@
           <summary>Kann VELOX mein BIOS aktualisieren?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p><strong>Dell, HP, Lenovo:</strong> nur aus offiziellen Quellen – den Update-Katalogen des Herstellers oder über Windows Update. Vorher prüft VELOX: Netzteil angeschlossen, Akku über 50 Prozent, kein Spiel läuft, kein Neustart steht aus, BitLocker ist für zwei Neustarts pausiert. Dann bestätigst du einmal.</p>
-            <p><strong>ASUS, MSI, Gigabyte, ASRock (Mainboards):</strong> fast automatisch, aber mit dir an der entscheidenden Stelle. VELOX sucht die neueste BIOS-Version für genau dein Board (bei ASUS findet es sie selbst; bei MSI, Gigabyte und ASRock schützen die Hersteller ihre Seiten vor Programmen – dort lädst du die Datei bei Bedarf selbst im Browser, VELOX findet sie im Download-Ordner), lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet einen USB-Stick vor (alles darauf wird gelöscht, du bestätigst Laufwerk und Größe). Auf Wunsch öffnet VELOX das Hersteller-Programm, empfohlen ist aber der Weg über den Stick. Dann startet VELOX ins BIOS, du wählst dort das Flash-Werkzeug des Herstellers (EZ Flash, M-Flash, Q-Flash oder Instant Flash) und bestätigst – 2–3 Tasten. Danach prüft VELOX die neue Version nach.</p>
+            <p><strong>ASUS, MSI, Gigabyte, ASRock (Mainboards), mit Claude Code:</strong> fast automatisch, aber mit dir an der entscheidenden Stelle. Claude Code prüft zuerst, ob das Update zu deinem System passt; dann sucht VELOX die neueste BIOS-Version für genau dein Board (bei ASUS findet es sie selbst; bei MSI, Gigabyte und ASRock schützen die Hersteller ihre Seiten vor Programmen – dort lädst du die Datei bei Bedarf selbst im Browser, VELOX findet sie im Download-Ordner), lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet einen USB-Stick vor (alles darauf wird gelöscht, du bestätigst Laufwerk und Größe). Auf Wunsch öffnet VELOX das Hersteller-Programm, empfohlen ist aber der Weg über den Stick. Dann startet VELOX ins BIOS, du wählst dort das Flash-Werkzeug des Herstellers (EZ Flash, M-Flash, Q-Flash oder Instant Flash) und bestätigst – 2–3 Tasten. Danach prüft VELOX die neue Version nach.</p>
+            <p><strong>Ohne Claude Code</strong> bleibt der Weg von Hand, aber geführt: VELOX zeigt die neue Version, die Seite des Herstellers und die Schritte im BIOS, startet auf Wunsch ins BIOS (mit BitLocker-Pause) und prüft danach nach. Die Datei laden, den Stick vorbereiten und das Flash-Werkzeug bedienen machst du dann selbst.</p>
             <p><strong>VELOX flasht nie selbst</strong> – das macht der Installer des Herstellers, Windows oder das Flash-Werkzeug im BIOS, mit deiner Bestätigung. Und: Ein BIOS-Update ist nie ganz ohne Risiko. Während des Flashens darf der Strom nicht ausfallen; bei Notebooks bleibt das Netzteil dran. Nur wenn du ein Problem hast oder eine neue Funktion brauchst, lohnt es sich.</p>
           </div>
         </details>
@@ -226,8 +227,9 @@
         <details>
           <summary>Was schickt die KI ins Internet?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p>Mit der <strong>Smart-Analyse</strong>: gar nichts, sie läuft offline. Mit einer Online-KI (Claude oder Groq) gehen nur <strong>Hardware-Daten und die Liste, welche Tweaks aktiv sind</strong> an den gewählten Anbieter – ohne Benutzer-, Computer- oder Netzwerknamen und ohne Dateien. Bei „KI optimiert“ für ein Spiel kommen Spielname, Ziel und Spiel-Version dazu.</p>
-            <p>Claude Code startet VELOX ohne Admin-Rechte, ohne Werkzeuge und ohne Zugriff auf deine Dateien. Jeder Vorschlag der KI wird von VELOX noch einmal gegen den Katalog geprüft: Was nicht drinsteht, wird verworfen.</p>
+            <p>Bei „Frag VELOX“ und dem Wunsch in Worten mit der <strong>Smart-Analyse</strong>: gar nichts, sie läuft offline. Mit Claude API oder Groq gehen nur <strong>Hardware-Daten und die Liste, welche Tweaks aktiv sind</strong> an den gewählten Anbieter – ohne Benutzer-, Computer- oder Netzwerknamen und ohne Dateien.</p>
+            <p>Die <strong>KI-Analyse</strong> (und KI-Vorschlag, „KI optimiert“, KI-Spiel-Tuner) geht an <strong>Claude Code auf deinem PC</strong>, das sie über dein Claude-Konto an Anthropic schickt: Hardware-Daten ohne Namen, der Stand deines BIOS (Hersteller, Board, Version, Datum und welche Punkte schon passen), die Liste der aktiven Tweaks, die erkannten Spiele und das letzte Netzwerk-Ergebnis – ohne Benutzer-, Computer- oder Netzwerknamen und ohne Dateien. Bei „KI optimiert“ kommen Spielname, Ziel und Spiel-Version dazu.</p>
+            <p>Claude Code startet VELOX ohne Admin-Rechte, ohne Werkzeuge und ohne Zugriff auf deine Dateien. Jeder Vorschlag der KI wird von VELOX noch einmal geprüft: Was nicht im Katalog oder nicht in der Liste deines PCs steht, wird verworfen.</p>
           </div>
         </details>
         <details>
@@ -252,6 +254,13 @@
           <summary>Bringt VELOX mehr FPS?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p>Das hängt von deinem PC ab – deshalb nennen wir keine Zahlen. Am meisten bringt es, wenn Windows vorher ungünstig eingestellt war: Bildschirm auf 60 Hz statt 144 Hz, Arbeitsspeicher ohne XMP/EXPO, Energiesparplan, viel Hintergrund-Ballast. Auf einem schon gut eingestellten PC ändert sich weniger. Die Messung vorher und nachher zeigt dir, was auf deinem PC wirklich ankommt.</p>
+          </div>
+        </details>
+        <details id="claude-code">
+          <summary>Was braucht Claude Code – und was ist frei?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p><strong>Frei, ohne Claude Code:</strong> einzelne Schalter, alle Pakete (auch „Maximum“), Rückgängig, Aufräumen, PC-Doktor, Netzwerk, der normale Spiele-Boost, der BIOS-Plan mit Menüpfaden, „Dein Plan“ und „Frag VELOX“ mit der Smart-Analyse (offline), Claude API oder Groq.</p>
+            <p><strong>Braucht Claude Code</strong> (installiert und angemeldet): die KI-Analyse mit KI-Vorschlag, „KI optimiert“ für ein Spiel, der KI-Spiel-Tuner und die BIOS-Automatik (Einstellungen setzen, Update vorbereiten, Stick, Hersteller-Programm). Der Grund: Claude Code analysiert zuerst deinen PC und plant dann individuell. VELOX prüft das bei jedem solchen Auftrag frisch; fehlt etwas, siehst du eine ruhige Karte „Mit Claude Code freischalten“ und kannst es mit einem Klick installieren und dich anmelden. Rückgängig machen ist nie gesperrt.</p>
           </div>
         </details>
         <details>
@@ -326,7 +335,7 @@
           <tr>
             <th scope="row">Kosten</th>
             <td><span class="cmp-label">Selbst machen</span>0 € – aber viel Zeit.</td>
-            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>0 € – kein Abo, kein Konto. Nur die Claude API kostet ein paar Cent, wenn du sie nutzt.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>0 € – kein Abo, kein Konto. Nur wenn du die automatischen KI-Funktionen willst, brauchst du Claude Code (über dein Claude-Abo); die Claude API kostet ein paar Cent, wenn du sie nutzt.</td>
           </tr>
         </tbody>
       </table>
@@ -354,11 +363,11 @@
         <li><h3>Jede Änderung protokolliert</h3><p>Alter Wert, neuer Wert, Zeitpunkt. „Wiederherstellen“ spielt das Protokoll rückwärts ab – bis genau der alte Stand wieder da ist.</p></li>
         <li><h3>Risiko an jedem Schalter</h3><p>Sicher, Mittel oder Riskant – immer mit Wort und Symbol, nie nur als Farbe. Bei Mittel und Riskant steht der konkrete Nachteil dabei.</p></li>
         <li><h3>Riskantes nie vorgewählt</h3><p>Riskante Tweaks sind in keinem Paket vorgewählt und werden nie automatisch gewählt – auch nicht von der KI. Beim Paket „Maximum“ steht Riskantes in einer eigenen Zeile der Vorschau, die aus ist, bis du sie selbst einschaltest. Du musst jedes Mal ausdrücklich bestätigen.</p></li>
-        <li><h3>Die KI darf nur vorschlagen</h3><p>Jeder Vorschlag wird gegen den geprüften Katalog und, bei Spielen, gegen eine Freigabeliste gefiltert. Angewendet wird nur nach deiner Bestätigung – und wird es schlechter, nimmt VELOX den Spiele-Boost per Messung zurück.</p></li>
+        <li><h3>Die KI darf nur vorschlagen</h3><p>Jeder Vorschlag wird gegen den geprüften Katalog, die Liste deines PCs und, bei Spielen, gegen eine Freigabeliste gefiltert; Erfundenes wird verworfen, Riskantes nie vorgewählt, Spannungen, Takte und Lüfter nie automatisch geändert. Ein BIOS-Update braucht ein eigenes Ja. Angewendet wird nur nach deiner Bestätigung – und wird es schlechter, nimmt VELOX den Spiele-Boost per Messung zurück.</p></li>
         <li><h3>BIOS nur auf offiziellem Weg</h3><p>Einstellungen schreibt VELOX nur auf Dell, HP und Lenovo über deren Schnittstellen. Updates kommen nur aus Hersteller-Quellen oder Windows Update; bei ASUS, MSI, Gigabyte und ASRock bereitet VELOX den USB-Stick vor, das Flashen bestätigst du im BIOS. VELOX flasht nie selbst.</p></li>
         <li><h3>Gefährliches ist gar nicht drin</h3><p>Defender aus, Firewall aus, Updates komplett aus oder den Store löschen: So etwas ist in VELOX nicht eingebaut.</p></li>
         <li><h3>Testmodus zum Reinschauen</h3><p>Im Testmodus siehst du deinen echten PC, aber VELOX ändert nichts. Ideal, um erst mal in Ruhe zu schauen.</p></li>
-        <li><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI bleibt alles auf deinem PC.</p></li>
+        <li><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI und ohne Claude Code bleibt alles auf deinem PC.</p></li>
         <li><h3>Schlüssel bleiben verschlüsselt</h3><p>API-Keys für die KI speichert VELOX verschlüsselt mit Windows-Bordmitteln, nur für dein Benutzerkonto. Sie tauchen nie in der Oberfläche oder in Logs auf.</p></li>
       </ul>
       </div>
@@ -402,11 +411,12 @@
           <div>
             <h3>VELOX 4.1: BIOS fast automatisch, Paket „Maximum“, „Dein Plan“</h3>
             <ul>
-              <li>BIOS-Update auch für Mainboards von ASUS, MSI, Gigabyte und ASRock: VELOX sucht die neueste Version, lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet den USB-Stick vor. Dann startet es ins BIOS und prüft danach nach. Bei ASUS findet VELOX die Version selbst; bei MSI, Gigabyte und ASRock lädst du die Datei bei Bedarf selbst, den Rest macht VELOX. VELOX flasht weiterhin nie selbst – du bestätigst das im BIOS.</li>
+              <li>BIOS fast automatisch – mit Claude Code: BIOS-Update auch für Mainboards von ASUS, MSI, Gigabyte und ASRock. VELOX sucht die neueste Version, lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet den USB-Stick vor. Dann startet es ins BIOS und prüft danach nach. Bei ASUS findet VELOX die Version selbst; bei MSI, Gigabyte und ASRock lädst du die Datei bei Bedarf selbst, den Rest macht VELOX. VELOX flasht weiterhin nie selbst – du bestätigst das im BIOS. Ohne Claude Code zeigt VELOX Version und Schritte, den Rest machst du von Hand.</li>
               <li>BIOS-Plan: eine Liste aller Einstellungen mit dem genauen Menüpfad deines Herstellers, neu dabei die PCIe-Geschwindigkeit der Grafikkarte. Riskantes Feintuning steht getrennt hinter „Erweitert“ und ist nie vorgewählt.</li>
+              <li>Claude-Code-Freischaltung und eine KI-Analyse mit einer Bestätigung: Claude Code analysiert zuerst deinen PC und legt dann Tweaks, BIOS-Ziele und Spiel-Profile fest; VELOX prüft jeden Eintrag, wählt Riskantes nie vor, und ein Klick nimmt alles zurück. Frei bleiben Schalter, Pakete inklusive „Maximum“, Rückgängig, Aufräumen, PC-Doktor, Netzwerk, der normale Spiele-Boost und der BIOS-Plan; „KI optimiert“, die KI-Analyse und die BIOS-Automatik brauchen Claude Code.</li>
               <li>Neues Paket „Maximum – alles rausholen“ und 25 weitere Tweaks (jetzt 499), jeder mit Rückgängig, ehrlichem Risiko und – wo es sie gibt – Quellen zum Nachlesen. Was echtes Risiko hat, steht in einer eigenen, ausgeschalteten Zeile der Vorschau.</li>
-              <li>„Dein Plan“ ersetzt die Einweisung: beim ersten Start einer neuen Version ein persönlicher Fahrplan aus echten Befunden deines PCs, höchstens fünf Schritte, jederzeit überspringbar. Wer aktualisiert, sieht zusätzlich einmal, was neu ist.</li>
-              <li>Neues Startbild: ein vorgerendertes Video, in dem eine feine Lichtlinie das V nachzeichnet, die Spitze einrastet und das Wort danach in die Seitenleiste wandert. Der Fortschritt steht als Punkt mit Prozentzahl da, der erste PC-Check läuft schon während des Intros. Wenn eine Änderung geklappt hat, sagt VELOX das ruhig unten im Fenster statt mit einer großen Karte in der Mitte.</li>
+              <li>„Dein Plan“ ersetzt die Einweisung: beim ersten Start einer neuen Version ein persönlicher Fahrplan aus echten Befunden deines PCs, bis zu sechs Schritte in fester Reihenfolge (erst Fremd-Tweaks zurücksetzen, dann aufräumen, dann optimieren), jederzeit überspringbar. Wer aktualisiert, sieht zusätzlich einmal, was neu ist.</li>
+              <li>Neues Startbild: ein kurzer, flach gezeichneter Film, in dem eine feine Lichtlinie das V nachzeichnet, die Spitze einrastet und das Wort danach in die Seitenleiste wandert (in der Standardfarbe; in den anderen Farbthemen spielt die bewegte Variante ohne Video). Der Fortschritt steht als Punkt mit Prozentzahl da, der erste PC-Check läuft schon während des Intros. Wenn eine Änderung geklappt hat, sagt VELOX das ruhig unten im Fenster statt mit einer großen Karte in der Mitte.</li>
             </ul>
             <p class="fine">Noch nicht veröffentlicht – dieser Eintrag wird zum Release angepasst.</p>
           </div>
