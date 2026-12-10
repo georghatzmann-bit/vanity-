@@ -1,8 +1,8 @@
-// UI end-to-end tests of VELOX 4 step E (Tempo): hint dots + "Hier zuerst", the first-start tour with the "?" button, the scan that reports
+// UI end-to-end tests of VELOX 4 step E (Tempo): hint dots + "Hier zuerst", the scan that reports
 // while it runs (job.partial) and no longer re-reads the whole catalog, the tweak list that repaints only what changed, polling and animations that
 // rest while nobody looks, the baked game-cover blur, the long-task watch and the short intro after the first start.
 // Registered from run-ui-tests.mjs (registerTempo). Findings can only be injected into the mock (POST /__mock/hints); the real backend (--real)
-// runs the shape, tour and no-findings tests.
+// runs the shape and no-findings tests. ("Dein Plan", the introduction, is tests/ui/roadmap-tests.mjs.)
 export function registerTempo(H) {
   const { test, assert, openApp, goPage, shot, api, MODE } = H;
   const MOCK = MODE === 'mock';
@@ -12,15 +12,14 @@ export function registerTempo(H) {
     { id: 'games.new', kind: 'games.new', severity: 'info', priority: 40, area: 'games', page: 'games', title: 'Neues Spiel gefunden', text: 'VELOX hat Valorant entdeckt.', cta: 'Zu den Spielen', fingerprint: 'Valorant', evidence: { source: 'games' } }
   ];
   const hintsOf = async (t) => (await api(t.server, 'GET', '/api/hints')).json;
-  const inject = async (t, findings) => { await api(t.server, 'POST', '/__mock/hints', { reset: true, findings }); await api(t.server, 'POST', '/api/tour', { action: 'skip' }); };
+  const inject = async (t, findings) => { await api(t.server, 'POST', '/__mock/hints', { reset: true, findings }); await api(t.server, 'POST', '/api/roadmap', { action: 'hide' }); };
   const dotsOf = (page, sel) => page.$$eval(sel, els => els.map(e => ({ level: e.dataset.level, count: e.dataset.count })));
 
   test('Hinweise: ohne echten Befund gibt es keinen Punkt und keine Karte; die Antwort hat die dokumentierte Form', async (t) => {
     if (MOCK) await inject(t, []);
     const d = await hintsOf(t);
-    assert(Array.isArray(d.hints) && 'first' in d && d.areas && d.pages && d.tour, 'shape of GET /api/hints: ' + Object.keys(d));
+    assert(Array.isArray(d.hints) && 'first' in d && d.areas && d.pages && !('tour' in d), 'shape of GET /api/hints: ' + Object.keys(d));
     for (const hub of ['start', 'optimize', 'games', 'network', 'health', 'ki', 'undo', 'settings']) assert(d.areas[hub] && d.areas[hub].dot === false, 'area ' + hub + ' is listed and quiet');
-    assert(typeof d.tour.offered === 'boolean' && 'done' in d.tour && 'skipped' in d.tour && 'step' in d.tour, 'tour state in the hints');
     const page = await openApp(t, '');
     // every dot belongs to a real finding (the real backend of --real may well have some: unapplied recommended tweaks after the scan)
     await page.waitForTimeout(1500);
@@ -31,7 +30,7 @@ export function registerTempo(H) {
     for (const hint of d2.hints) assert(hint.evidence && hint.evidence.source && hint.title && hint.area && hint.page, 'every hint carries its evidence: ' + hint.id);
     if (MOCK) assert((await page.$$('.hint-dot')).length === 0, 'no dots without findings');
     assert(await page.$eval('[data-testid="first-card"]', e => e.hidden) === (d2.hints.length === 0), 'the card is there exactly when there is a hint');
-    assert((await page.$$('.tour')).length === 0, 'no tour (skipped for this test)');
+    assert(await page.$eval('[data-testid="plan"]', e => e.hidden).catch(() => true), 'no plan (hidden for this test)');
   }, { einfach: true });
 
   test('Hinweise: Punkt am Bereich und am Reiter, Karte "Hier zuerst" mit Knopf, Besuch macht still, "Weg damit" blendet aus', async (t) => {
@@ -95,68 +94,6 @@ export function registerTempo(H) {
     assert(a === b, 'a dot does not change the height of its item: ' + a + ' vs ' + b);
     await shot(page, 'v4-hints-collapsed-900');
   }, { einfach: true });
-
-  test('Einweisung: wird einmal angeboten, 7 kurze Schritte mit Bereich, blockiert nichts, Esc und Überspringen enden sie, das ? ruft sie wieder auf', async (t) => {
-    if (MOCK) await api(t.server, 'POST', '/__mock/hints', { reset: true, findings: [] });
-    await api(t.server, 'POST', '/api/tour', { action: 'reset' });
-    const page = await openApp(t, '');
-    await page.waitForSelector('[data-testid="tour"]', { timeout: 20000 });
-    const n = (await api(t.server, 'GET', '/api/tour')).json.steps.length;
-    assert(n >= 5 && n <= 7, 'between five and seven steps: ' + n);
-    assert(/1 von/.test(await page.textContent('.tour-count')) && (await page.textContent('.tour-title')).length > 3, 'first step');
-    assert(await page.$eval('#nav .nav-item[data-hub="start"]', e => e.classList.contains('is-tour')), 'the area of the step is highlighted');
-    await shot(page, 'v4-tour-1-1360');
-    // it does not block: the sidebar still works while the card is open
-    await page.click('#nav .nav-item[data-hub="settings"]');
-    await page.waitForSelector('.page[data-page="settings"]');
-    assert((await page.$$('[data-testid="tour"]')).length === 1, 'the tour stays while the user navigates');
-    await page.click('[data-testid="tour-next"]');
-    assert(/2 von/.test(await page.textContent('.tour-count')), 'next step');
-    assert(await page.$eval('#nav .nav-item[data-hub="optimize"]', e => e.classList.contains('is-tour')) && !(await page.$eval('#nav .nav-item[data-hub="start"]', e => e.classList.contains('is-tour'))), 'highlight moves with the step');
-    assert((await api(t.server, 'GET', '/api/tour')).json.state.step === 1, 'the step is remembered by the backend');
-    await page.click('[data-testid="tour-back"]');
-    assert(/1 von/.test(await page.textContent('.tour-count')), 'back');
-    // Esc ends it as "skipped" and it is not offered again
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('[data-testid="tour"]'), null, { timeout: 5000 });
-    let st = (await api(t.server, 'GET', '/api/tour')).json.state;
-    assert(st.skipped && !st.offered && !st.done, 'Esc = skipped: ' + JSON.stringify(st));
-    assert((await page.$$('#nav .nav-item.is-tour')).length === 0, 'highlight removed');
-    const again = await openApp(t, '');
-    await again.waitForTimeout(1500);
-    assert((await again.$$('[data-testid="tour"]')).length === 0, 'not offered again after skipping');
-    // the ? starts it from the beginning; Weiter through all steps ends as done
-    await again.click('[data-testid="help-trigger"]');
-    await again.waitForSelector('[data-testid="tour"]');
-    assert(/1 von/.test(await again.textContent('.tour-count')), 'restarted at step 1');
-    for (let i = 1; i < n; i++) await again.click('[data-testid="tour-next"]');
-    assert(/Fertig/.test(await again.textContent('[data-testid="tour-next"]')), 'last step says Fertig');
-    assert(await again.$eval('.tour-text', e => e.textContent.length > 20), 'text on the last step');
-    await shot(again, 'v4-tour-last-1360');
-    await again.click('[data-testid="tour-next"]');
-    await again.waitForFunction(() => !document.querySelector('[data-testid="tour"]'), null, { timeout: 5000 });
-    st = (await api(t.server, 'GET', '/api/tour')).json.state;
-    assert(st.done && !st.skipped, 'finished = done: ' + JSON.stringify(st));
-    // and once more by hand, then "Überspringen"
-    await again.click('[data-testid="help-trigger"]');
-    await again.waitForSelector('[data-testid="tour-skip"]');
-    await again.click('[data-testid="tour-skip"]');
-    await again.waitForFunction(() => !document.querySelector('[data-testid="tour"]'), null, { timeout: 5000 });
-    assert((await api(t.server, 'GET', '/api/tour')).json.state.skipped, 'Überspringen button');
-  }, { einfach: true, tour: true });
-
-  test('Einweisung: die Texte sind kurz, deutsch und nennen "Erweitert"; Mobilbreite ohne Überlauf', async (t) => {
-    await api(t.server, 'POST', '/api/tour', { action: 'reset' });
-    const page = await openApp(t, '', { viewport: { width: 900, height: 600 } });
-    await page.waitForSelector('[data-testid="tour"]', { timeout: 20000 });
-    const steps = (await api(t.server, 'GET', '/api/tour')).json.steps;
-    assert(steps.every(s => s.text.length >= 40 && s.text.length <= 260 && s.title.length <= 40), 'short texts');
-    assert(steps.some(s => /Erweitert/.test(s.text)) && !steps.some(s => /Profi|Einfach-Modus/.test(s.title + s.text)), 'speaks of Erweitert, never of a mode');
-    const r = await page.$eval('[data-testid="tour"]', e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: innerWidth, h: innerHeight }; });
-    assert(r.l >= 0 && r.r <= r.w && r.t >= 0 && r.b <= r.h, 'the card fits the window at 900x600: ' + JSON.stringify(r));
-    await shot(page, 'v4-tour-900');
-    await page.keyboard.press('Escape');
-  }, { einfach: true, tour: true });
 
   test('Scan: meldet beim Laufen ("x von y Tweaks geprüft"), zeigt Hardware früh und liest danach NICHT den ganzen Katalog neu', async (t) => {
     if (!MOCK) return;

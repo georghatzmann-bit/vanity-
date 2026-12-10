@@ -554,8 +554,10 @@ function Invoke-VxApi($Context, [string]$Method, [string]$Path) {
     if ($Path.StartsWith('/api/plan/')) { if (Invoke-VxPlanApi $Context $Method $Path) { return } }
     # ---- BIOS-Automatik: GET /api/bios/pending, /api/bios/capabilities (core/BiosVendorLedger.ps1)
     if ($Path.StartsWith('/api/bios/')) { if (Invoke-VxBiosApi $Context $Method $Path) { return } }
-    # ---- Hinweise + Einweisung (Tempo, VELOX 4): GET /api/hints, POST /api/hints/dismiss|seen|reset, GET/POST /api/tour (core/Hints.ps1)
-    if ($Path.StartsWith('/api/hints') -or $Path -eq '/api/tour') { if (Invoke-VxHintsApi $Context $Method $Path) { return } }
+    # ---- Hinweise (Tempo, VELOX 4): GET /api/hints, POST /api/hints/dismiss|seen|reset (core/Hints.ps1)
+    if ($Path.StartsWith('/api/hints')) { if (Invoke-VxHintsApi $Context $Method $Path) { return } }
+    # ---- Dein Plan (VELOX 4.1, die Einweisung): GET / POST /api/roadmap (core/Roadmap.ps1)
+    if ($Path -eq '/api/roadmap') { if (Invoke-VxRoadmapApi $Context $Method $Path) { return } }
     Send-VxError $Context 404 'Unbekannter API-Pfad.'
 }
 

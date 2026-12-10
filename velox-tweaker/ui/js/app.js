@@ -8,9 +8,9 @@ import {
 } from './ui.js';
 import { tweakScore, textScore } from './search.js';
 import { splash } from './splash.js';
-// ---- VELOX 4 step E (Tempo): hint dots + "Hier zuerst" (hints.js), the first-start tour (tour.js), idle / visibility helpers (perf.js)
+// ---- VELOX 4 step E (Tempo): hint dots + "Hier zuerst" (hints.js), idle / visibility helpers (perf.js); VELOX 4.1: "Dein Plan" (roadmap.js), the one introduction
 import { installHints, hintDot } from './hints.js';
-import { startTour, tourOpen, stopTour } from './tour.js';
+import { installRoadmap } from './roadmap.js';
 import { installPerf, idle } from './perf.js';
 // ---- Themes & Motion (VELOX 2.0): colour themes + the app-wide motion system
 import { applyThemeSettings } from './theme.js';
@@ -239,6 +239,7 @@ const ctx = {
 };
 installPlan(ctx);   // ctx.plan: the Plan-Motor (ui/js/plan.js)
 installHints(ctx);  // ctx.hints: findings as dots + "Hier zuerst" (ui/js/hints.js)
+installRoadmap(ctx);  // ctx.roadmap: "Dein Plan", the introduction as a card on Start (ui/js/roadmap.js)
 window.__velox = ctx; // handy for debugging in the Edge dev tools; holds no secrets
 ctx.splash = splash;   // tests + dev tools: splash.info (variant, hosted, sound)
 
@@ -294,8 +295,8 @@ async function boot() {
   window.addEventListener('hashchange', route);
   route();
   startHeartbeat((busy) => { ctx.backendBusy = busy || null; });
-  // Hinweise + Einweisung: after the first page is up, never in its way
-  idle(() => { ctx.hints.refresh().then(() => scheduleTour()); }, 800);
+  // Hinweise + Dein Plan: after the first page is up, never in its way
+  idle(() => { ctx.hints.refresh(); ctx.roadmap.refresh().then(() => scheduleRoadmap()); }, 800);
   // ---- Gaming Lab: "Spielmodus: <Spiel>" chip in the top bar while a game session runs
   mountLabChip(ctx);
 
@@ -326,7 +327,7 @@ function maybeOpenSetup() {
   if (ctx.scanning || ctx.busy) return;                       // initialScan / the running job call this again when done
   if ($('#app').hasAttribute('data-splash')) { setTimeout(maybeOpenSetup, 250); return; }
   setupOpened = true;
-  openSetup(ctx).then(() => { setupOpened = false; });
+  openSetup(ctx).then(() => { setupOpened = false; scheduleRoadmap(); });
 }
 
 function ingest(d) {
@@ -394,7 +395,7 @@ async function initialScan(firstRun, manual) {
   ctx.scanProgress = null;
   ctx.emit('scanning', false);
   renderChips();
-  hideSplash().then(() => { maybeOpenSetup(); scheduleTour(); });
+  hideSplash().then(() => { maybeOpenSetup(); scheduleRoadmap(); });
   // Tempo: the scan result already carries profile, statuses and the reasons for "nicht verfügbar" (applyResultLocally) -
   // no second 430 KB bootstrap just to learn the same thing
   if (job && job.status === 'done') {
@@ -463,7 +464,7 @@ function buildShell() {
     setTimeout(placePill, 220);
   });
   $('#palette-trigger').addEventListener('click', openPalette);
-  $('#help-trigger').addEventListener('click', () => restartTour());
+  $('#help-trigger').addEventListener('click', () => ctx.roadmap.show());
   ctx.on('hints', paintHintDots);
   $('#hub-advanced').addEventListener('click', () => { const hub = hubOf(currentPageId()); setAdvanced(hub.id, !isAdvanced(hub.id)); });
   document.addEventListener('keydown', (e) => {
@@ -571,7 +572,7 @@ function placePill() {
   pill.style.opacity = '1';
 }
 
-/** The dots follow the findings without rebuilding the sidebar (a running tour keeps its highlight). */
+/** The dots follow the findings without rebuilding the sidebar. */
 function syncDots(elements, entryOf, labelOf) {
   for (const a of elements) {
     const prev = a.querySelector('.hint-dot');
@@ -586,23 +587,21 @@ function paintHintDots() {
   syncDots($$('#hubtabs .hub-tab[data-page]'), (a) => ctx.hints.page(a.dataset.page), (a) => (REG.page.get(a.dataset.page) || {}).label);
 }
 
-// ---- the first-start tour: offered once (never forced, never in the way), the "?" starts it again
-let tourTries = 0;
-let tourTimer = 0;
-/** Starts the tour when it is offered and nothing else is in the way (splash, setup, a running job); retries for a while. */
-function scheduleTour() {
-  clearTimeout(tourTimer);
-  const t = ctx.hints.tour;
-  if (ended || tourOpen() || !t || !t.offered) return;
-  const blocked = $('#app').hasAttribute('data-splash') || setupOpen() || ctx.scanning || ctx.busy || overlayOpen() || document.hidden;
-  if (blocked) { if (++tourTries < 80) tourTimer = setTimeout(scheduleTour, 600); return; }
-  tourTries = 0;
-  startTour(ctx).then((how) => { if (how === 'done' || how === 'skipped') ctx.hints.refreshSoon(100); });
-}
-async function restartTour() {
-  if (tourOpen()) { stopTour(); return; }
-  try { await api.tourSet('reset'); } catch { /* the tour data comes from the backend anyway */ }
-  startTour(ctx, { from: 0 });
+// ---- "Dein Plan" (VELOX 4.1): the introduction is a card on Start, built once per version when the first scan has results - never in the
+// way of the intro, the setup wizard or a running scan, never modal. The "?" in the top bar brings it back (roadmap.js show()).
+let roadmapTries = 0;
+let roadmapTimer = 0;
+/** Builds the plan once it can be: the splash is gone, the first scan is done, the wizard is closed. A transient blocker (splash, scan, hidden window)
+ *  is waited out; the wizard calls this again when it closes, so nothing polls while it is open. */
+function scheduleRoadmap(retry) {
+  clearTimeout(roadmapTimer);
+  if (!retry) roadmapTries = 0;
+  const st = ctx.roadmap.state;
+  if (ended || !st || st.status !== 'pending') return;
+  if (setupOpen() || (ctx.settings.setup && ctx.settings.setup.done === false)) return;   // the wizard comes first (its close hook asks again)
+  const blocked = $('#app').hasAttribute('data-splash') || ctx.scanning || !ctx.state.profile || !ctx.state.lastScan || document.hidden;
+  if (blocked) { if (++roadmapTries < 200) roadmapTimer = setTimeout(() => scheduleRoadmap(true), 600); return; }
+  ctx.roadmap.ensure();
 }
 
 function renderChips() {
@@ -906,7 +905,11 @@ function successLine(needs, removed) {
 async function runJob(type, params, opts = {}) {
   // a quiet read-only job in the background (e.g. the restore point list of the Sicherungen page)
   // never blocks what the user or the boot scan starts: wait for it instead of refusing
-  if (ctx.busy && ctx.busy.background && !opts.background) await waitIdle(30000);
+  if (ctx.busy && ctx.busy.background && !opts.background) {
+    // "Dein Plan" asks the KI to word its steps in the background - that can take a minute (Claude Code): what the user starts goes first, the wording gives way
+    if (ctx.busy.type === 'roadmap-words' && ctx.busy.id) api.cancelJob(ctx.busy.id).catch(() => {});
+    await waitIdle(30000);
+  }
   if (ctx.busy) {
     if (!opts.quietBusy) toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + (JOB_META[ctx.busy.type] || {}).title + '.' });
     return null;
@@ -958,7 +961,7 @@ async function follow(jobId, type, opts = {}) {
   const t0 = Date.now();
   ctx.busy = { id: jobId, type, background: !!opts.background };
   ctx.emit('busy', ctx.busy);
-  root.classList.add('is-busy');
+  if (!opts.background) root.classList.add('is-busy');   // a quiet job in the background (game detection, KI wording) must not fade the user's "Anwenden"
   const overlay = opts.overlay === false ? null : jobOverlay({
     title: opts.title || meta.title, subtitle: opts.subtitle || (ctx.mode.simulate && meta.mutating ? 'Testmodus: Änderungen werden nur simuliert.' : null),
     cancellable: !!meta.cancel, icon: opts.icon || meta.icon,

@@ -8,6 +8,7 @@ import { h, clear, button, emptyState, plural, toast, fmtRelative, fmtDate, spin
 import { request } from '../api.js';
 import { mountOptimizeCard } from '../optimize.js';
 import { mountFirstCard } from '../hints.js';
+import { mountRoadmapCard } from '../roadmap.js';
 import {
   loadGames, loadTuned, gameState, STATE_LABEL, sortGames, boostGame, explainTweakKeepsBoost, boostDid, BOOST_NOTE, UNBOOST_NOTE, isBoosted,
   banner, coverUrlOf, iconUrlOf, sourceInfo, tuneGame
@@ -215,10 +216,12 @@ export function mountHome(el, ctx) {
   const waiting = mountWaiting(ctx);
   const opt = mountOptimizeCard(ctx, { onChange: () => status.refresh() });
   const games = mountGameBoost(ctx, { limit: 6 });
-  // Tempo (step E): the card "Hier zuerst" - only there while a real finding says so (ui/js/hints.js)
+  // VELOX 4.1: "Dein Plan" - the one introduction (ui/js/roadmap.js): there only while there is a plan; its package step opens the preview of the big button
+  const plan = mountRoadmapCard(ctx, { runPackage: () => opt.run({ open: true }) });
+  // Tempo (step E): the card "Hier zuerst" - only there while a real finding says so (ui/js/hints.js); what an open step of the plan says is left out
   const first = mountFirstCard(ctx);
-  const parts = [first.el, status.el, waiting.el, opt.el, mountDoors(ctx), games.el];
+  const parts = [plan.el, first.el, status.el, waiting.el, opt.el, mountDoors(ctx), games.el];
   for (const p of parts) el.appendChild(p);
   const offs = [ctx.on('state', () => opt.refresh()), ctx.on('catalog', () => opt.refresh()), ctx.on('statuses', () => opt.refresh())];
-  return { opt, status, waiting, games, first, destroy() { offs.forEach(o => o()); first.destroy(); status.destroy(); waiting.destroy(); games.destroy(); } };
+  return { opt, status, waiting, games, first, plan, destroy() { offs.forEach(o => o()); plan.destroy(); first.destroy(); status.destroy(); waiting.destroy(); games.destroy(); } };
 }

@@ -1,6 +1,6 @@
 // Hinweise ("Hier zuerst reinschauen"): ctx.hints - the findings of the backend (core/Hints.ps1, docs/V4-SPEED-HINTS.md) as dots
 // on the sidebar areas and the tabs, plus the card "Hier zuerst" on Start. A hint exists only while a real finding says so; this
-// file never makes one up. The shell (app.js) draws the dots, home.js mounts the card, tour.js is the first-start tour.
+// file never makes one up. The shell (app.js) draws the dots, home.js mounts the card; the first-start introduction is "Dein Plan" (roadmap.js).
 import { api } from './api.js';
 import { icon } from './icons.js';
 import { h, clear, button } from './ui.js';
@@ -18,7 +18,6 @@ export function installHints(ctx) {
     get data() { return data; },
     get list() { return data ? data.hints || [] : []; },
     get first() { return data ? data.first || null : null; },
-    get tour() { return data ? data.tour || null : null; },
     area(id) { return (data && data.areas && data.areas[id]) || QUIET; },
     page(id) { return (data && data.pages && data.pages[id]) || QUIET; },
     levelText: (l) => LEVEL_TEXT[l] || '',
@@ -42,7 +41,7 @@ export function installHints(ctx) {
     },
     /** "Weg damit": hidden until the finding changes. */
     async dismiss(id) {
-      if (data) { data.hints = (data.hints || []).filter(x => x.id !== id); data.first = data.hints[0] || null; recount(); ctx.emit('hints', data); }
+      if (data) { data.hints = (data.hints || []).filter(x => x.id !== id); data.first = data.hints.find(x => !x.covered) || null; recount(); ctx.emit('hints', data); }
       try { const r = await api.hintsDismiss(id); if (r && r.hints) { data = r.hints; ctx.emit('hints', data); } } catch { /* the next refresh corrects it */ }
     },
     async reset() { try { const r = await api.hintsReset(); if (r && r.hints) { data = r.hints; ctx.emit('hints', data); } } catch { /* ignore */ } }
@@ -96,7 +95,8 @@ export function mountFirstCard(ctx) {
         button({ label: 'Weg damit', variant: 'ghost', size: 'sm', onClick: () => ctx.hints.dismiss(hint.id), attrs: { 'data-testid': compact ? 'first-dismiss-more' : 'first-dismiss', title: 'Ausblenden, bis sich der Befund ändert' } })));
   }
   function paint() {
-    const list = ctx.hints.list;
+    // what an open step of "Dein Plan" already says (hint.covered) is not said twice: it is on that card
+    const list = ctx.hints.list.filter(x => !x.covered);
     const first = list[0];
     el.hidden = !first;
     clear(el);

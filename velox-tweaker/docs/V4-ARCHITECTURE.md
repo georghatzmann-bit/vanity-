@@ -425,7 +425,7 @@ The HTTP API only grew (`plan-*` jobs, `/api/plan/*`, `bootstrap.register`, `set
   Verlauf like every other entry.
 - **Step E (Tempo, Tour, Hinweispunkte):** hints are a new capability (module `Hints`, owner `shell`); the dots
   belong on the sidebar areas and on the tabs (`renderNav` / `renderHubBar` in `ui/js/app.js` already draw
-  badges). The tour explains the seven areas and the ONE Erweitert switch — nothing else needs explaining.
+  badges). (VELOX 4.1: the tour is replaced by the ONE introduction "Dein Plan" — a personal order of things to do on this PC, built from the same findings (`core/Roadmap.ps1`, `ui/js/roadmap.js`, `docs/V4-SPEED-HINTS.md` section 8); it is part of `app.hints`, so nothing exists twice.)
 - **Step F (Politur):** every page gets a real simple view; `advisor` and `assistant` still show their provider
   chips in the simple view — hide them behind Erweitert there (mark the pages `deep`).
 - **Shared files** (`core/Jobs.ps1`, `core/Server.ps1`, `Velox.ps1`, `tests/Run-Tests.ps1`, `ui/js/app.js`,

@@ -29,7 +29,9 @@ function Get-VxJobTypes {
         # ---- BIOS-Automatik (core/BiosVendor*.ps1, core/BiosUpdate*.ps1): Einstellungen lesen/setzen/zurücksetzen, Nachprüfung, BIOS-Update
         'bios-settings', 'bios-settings-apply', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-update-apply',
         # ---- BIOS-Update fuer Mainboards (core/BiosBoard.ps1, BiosFlash.ps1, BiosPlan.ps1): USB-Stick vorbereiten, Hersteller-Programm oeffnen, BIOS-Plan
-        'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan')
+        'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan',
+        # ---- Dein Plan (core/Roadmap.ps1): the KI wording of the open steps, read-only
+        'roadmap-words')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
@@ -38,7 +40,7 @@ function Get-VxMutatingJobTypes {
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Roadmap', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -430,6 +432,7 @@ function Invoke-VxJobBody {
             'bios-usb-prepare' { $r = Invoke-VxBiosUsbPrepareJob $p }
             'bios-tool-open' { $r = Invoke-VxBiosToolOpenJob $p }
             'bios-plan' { $r = Invoke-VxBiosPlanJob $p }
+            'roadmap-words' { $r = Invoke-VxRoadmapWordsJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

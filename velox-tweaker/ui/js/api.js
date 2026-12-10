@@ -114,13 +114,14 @@ export const api = {
   startJob: (type, params) => request('POST', '/api/jobs', { type, params: params || {} }),
   job: (id, since) => request('GET', '/api/jobs/' + encodeURIComponent(id) + '?since=' + (since || 0)),
   cancelJob: (id) => request('POST', '/api/jobs/' + encodeURIComponent(id) + '/cancel'),
-  // ---- Hinweise + Einweisung (VELOX 4 Tempo, core/Hints.ps1); only ui/js/hints.js calls these
+  // ---- Hinweise (VELOX 4 Tempo, core/Hints.ps1); only ui/js/hints.js calls these
   hints: () => request('GET', '/api/hints', undefined, { quietNetwork: true, timeout: 6000 }),
   hintsSeen: (target) => request('POST', '/api/hints/seen', typeof target === 'string' ? { area: target } : target, { quietNetwork: true }),
   hintsDismiss: (id) => request('POST', '/api/hints/dismiss', { id }, { quietNetwork: true }),
   hintsReset: () => request('POST', '/api/hints/reset', {}, { quietNetwork: true }),
-  tour: () => request('GET', '/api/tour', undefined, { quietNetwork: true, timeout: 6000 }),
-  tourSet: (action, step) => request('POST', '/api/tour', { action, step: step || 0 }, { quietNetwork: true })
+  // ---- Dein Plan (VELOX 4.1, core/Roadmap.ps1); only ui/js/roadmap.js calls these
+  roadmap: () => request('GET', '/api/roadmap', undefined, { quietNetwork: true, timeout: 8000 }),
+  roadmapSet: (action, id) => request('POST', '/api/roadmap', id ? { action, id } : { action }, { quietNetwork: true })
 };
 
 /**

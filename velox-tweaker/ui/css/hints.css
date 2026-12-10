@@ -1,4 +1,4 @@
-/* Hinweise + Einweisung (VELOX 4 step E): the dots on the areas and tabs, the card "Hier zuerst" on Start, the first-start tour.
+/* Hinweise (VELOX 4 step E): the dots on the areas and tabs, the card "Hier zuerst" on Start. The first-start introduction "Dein Plan" is roadmap.css.
    Colours only through the tokens; the dot is a status colour (it always MEANS something found), never decoration. */
 
 /* ------------------------------------------------------------------ dots */
@@ -53,30 +53,3 @@
 .first-row.is-compact .first-text strong { font-size: var(--fs-2, 14px); }
 .first-row.is-compact .first-text span { font-size: var(--fs-1, 13px); }
 @media (max-width: 760px) { .first-row { grid-template-columns: auto 1fr; } .first-actions { grid-column: 1 / -1; justify-content: flex-start; } }
-
-/* ------------------------------------------------------------------ tour */
-.tour {
-  position: fixed; z-index: 80; left: calc(var(--sidebar-w, 232px) + 16px); bottom: 24px; width: min(360px, calc(100vw - var(--sidebar-w, 232px) - 32px));
-  display: grid; gap: 10px; padding: 18px 20px 16px; border-radius: var(--r-card);
-  background: var(--s2); color: var(--text); box-shadow: 0 0 0 1px var(--vx-line-2, var(--s4)), 0 18px 48px rgba(0, 0, 0, .35);
-  outline: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduced"]):not([data-motion="off"]) .tour { animation: tour-in 260ms var(--ease) both; }
-}
-.tour.leaving { opacity: 0; transform: translateY(6px); transition: opacity 160ms var(--ease), transform 160ms var(--ease); pointer-events: none; }
-@keyframes tour-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.tour-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.tour-count { font: 600 11px/1 var(--font-mono, var(--font)); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.tour-dots { display: flex; gap: 5px; }
-.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--s4); }
-.tour-dots i.is-past { background: var(--faint); }
-.tour-dots i.is-on { background: var(--accent); }
-.tour-title { margin: 0; font: 600 var(--fs-4, 18px)/1.25 var(--font-display, var(--font)); }
-.tour-text { margin: 0; color: var(--muted); font-size: var(--fs-2, 14px); line-height: 1.55; }
-.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.tour-spacer { flex: 1; }
-/* the area the step talks about */
-#nav .nav-item.is-tour { color: var(--text); background: var(--tint-2); box-shadow: inset 0 0 0 1.5px var(--accent); }
-/* narrow window: the card sits at the top right, clear of the sidebar and the apply bar */
-@media (max-width: 900px) { .tour { left: auto; right: 16px; bottom: auto; top: 72px; width: min(360px, calc(100vw - 32px)); } }

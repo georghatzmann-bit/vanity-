@@ -1,5 +1,5 @@
 ﻿# VELOX - core/Hints.ps1
-# VELOX 4 step E: "Hier zuerst reinschauen" - hints and the first-start tour.
+# VELOX 4 step E: "Hier zuerst reinschauen" - hints (the first-start introduction is core/Roadmap.ps1 since 4.1).
 #
 # A hint exists ONLY while a real finding says so: the last PC-Doktor report, the last BIOS-Check, the update check
 # inside that report, the "restart needed" flags, a game the detection found since the user last looked, the last
@@ -10,8 +10,8 @@
 #   Get-VxHintsDto               what the UI draws: first hint ("Hier zuerst"), per-area dots/badges, per-page dots
 #   Set-VxHintDismissed / Set-VxHintSeen / Reset-VxHints      the user's state (hints-<mode>.json)
 #   Update-VxHintsFromJob        called when a job finished: remembers the facts only a job result carries
-#   Get-VxTourDto / Set-VxTourState                        data/tour/tour.json + the state of the tour
-#   Invoke-VxHintsApi            GET /api/hints, POST /api/hints/dismiss|seen|reset, GET/POST /api/tour
+#   Get-VxRecommendOpen          the safe tweaks of the fitting package that are still off (a hint AND the first step of "Dein Plan")
+#   Invoke-VxHintsApi            GET /api/hints, POST /api/hints/dismiss|seen|reset
 #
 # Data shape: docs/V4-SPEED-HINTS.md. Only function definitions.
 
@@ -27,20 +27,13 @@ function Get-VxHintsData {
     return $d
 }
 
-function Get-VxTourData {
-    $ctx = $global:VxCtx
-    $f = [IO.Path]::Combine([string]$ctx.DataDir, 'tour', 'tour.json')
-    if (-not [IO.File]::Exists($f)) { $f = [IO.Path]::Combine([IO.Path]::Combine([string]$ctx.AppRoot, 'data'), 'tour', 'tour.json') }
-    return (Read-VxJsonFile $f)
-}
-
 function Get-VxHintsFile { return (Get-VxDataPath ('hints-' + (Get-VxModeTag) + '.json')) }
 
 function New-VxHintsStore {
     return @{
         version = 1; dismissed = @{}; seen = @{}
         bios = $null; games = $null
-        tour = @{ done = $false; skipped = $false; step = 0; at = '' }
+        roadmap = @{}      # "Dein Plan" (core/Roadmap.ps1 keeps its own defaults)
     }
 }
 
@@ -56,7 +49,7 @@ function Get-VxHintsStore {
             if ($l -is [hashtable]) {
                 foreach ($k in @('dismissed', 'seen')) { if ($l[$k] -is [hashtable]) { $st[$k] = $l[$k] } }
                 foreach ($k in @('bios', 'games')) { if ($l[$k] -is [hashtable]) { $st[$k] = $l[$k] } }
-                if ($l.tour -is [hashtable]) { foreach ($k in @('done', 'skipped', 'step', 'at')) { if ($l.tour.ContainsKey($k)) { $st.tour[$k] = $l.tour[$k] } } }
+                if ($l.roadmap -is [hashtable]) { $st.roadmap = $l.roadmap }
             }
         } catch { Write-VxFileLog 'warn' ('Hinweis-Zustand unlesbar: ' + $_.Exception.Message) }
     }
@@ -188,11 +181,11 @@ function Get-VxHintsFromNetwork($Data) {
     return @()
 }
 
-# Tweaks of the chosen package (goal of the first-start wizard, else "Sicherer Boost") that are safe, applicable and not active yet.
-function Get-VxHintsFromRecommend($Data) {
+# Tweaks of the chosen package (goal of the first-start wizard, else "Sicherer Boost") that are safe, applicable and not active yet:
+# @{ key; name; open = ids } or $null while there is no scan. One definition for the hint AND the first step of "Dein Plan".
+function Get-VxRecommendOpen {
     $ctx = $global:VxCtx
-    if ($null -eq $ctx.State -or -not $ctx.State.lastScan -or $null -eq $ctx.Catalog) { return @() }
-    $min = [int](Get-VxProp (Get-VxProp $Data 'settings') 'recommendedMin' 3)
+    if ($null -eq $ctx.State -or -not $ctx.State.lastScan -or $null -eq $ctx.Catalog) { return $null }
     $key = 'safe'
     try {
         $goal = [string](Get-VxProp (Get-VxProp $ctx.Settings 'setup') 'goal')
@@ -200,15 +193,22 @@ function Get-VxHintsFromRecommend($Data) {
     } catch { $null = $_ }
     $res = $null
     try { $res = Resolve-VxPreset $key $ctx.State.profile } catch { $res = $null }
-    if ($null -eq $res) { return @() }
+    if ($null -eq $res) { return $null }
     $open = New-Object System.Collections.Generic.List[string]
     foreach ($id in @($res.toggles)) {
         $t = Get-VxTweak $id
         if ($null -eq $t -or [string](Get-VxProp $t 'risk') -ne 'safe') { continue }
         if ([string]$ctx.State.statuses[$id] -eq 'default') { $open.Add([string]$id) }
     }
-    if ($open.Count -lt $min) { return @() }
-    $h = New-VxHint 'recommend' 'recommend' @{ n = $open.Count; preset = [string]$res.name } ([string]$res.key + '|' + $open.Count) ([ordered]@{ source = 'scan'; preset = [string]$res.key; count = $open.Count; lastScan = [string]$ctx.State.lastScan })
+    return @{ key = [string]$res.key; name = [string]$res.name; open = $open.ToArray() }
+}
+
+function Get-VxHintsFromRecommend($Data) {
+    $min = [int](Get-VxProp (Get-VxProp $Data 'settings') 'recommendedMin' 3)
+    $r = Get-VxRecommendOpen
+    if ($null -eq $r -or @($r.open).Count -lt $min) { return @() }
+    $ctx = $global:VxCtx
+    $h = New-VxHint 'recommend' 'recommend' @{ n = @($r.open).Count; preset = [string]$r.name } ([string]$r.key + '|' + @($r.open).Count) ([ordered]@{ source = 'scan'; preset = [string]$r.key; count = @($r.open).Count; lastScan = [string]$ctx.State.lastScan })
     if ($null -eq $h) { return @() }
     return @($h)
 }
@@ -236,6 +236,14 @@ function Get-VxHints {
 function Get-VxHintsDto {
     $all = @(Get-VxHints)
     $visible = @($all | Where-Object { -not $_.dismissed })
+    # what an open step of "Dein Plan" already says is not said twice on "Hier zuerst" (the dots stay: they point to a page, not to a card)
+    $covered = @()
+    try { $covered = @(Get-VxRoadmapCoveredHintIds) } catch { $covered = @() }
+    foreach ($h in $visible) {
+        $c = $false
+        foreach ($pat in $covered) { if ([string]$h.id -like $pat) { $c = $true; break } }
+        $h['covered'] = $c
+    }
     $rank = @{ critical = 3; important = 2; info = 1 }
     $areas = [ordered]@{}
     $pages = [ordered]@{}
@@ -256,7 +264,8 @@ function Get-VxHintsDto {
         }
     }
     $first = $null
-    if ($visible.Count -gt 0) { $first = $visible[0] }
+    $shown = @($visible | Where-Object { -not $_.covered })
+    if ($shown.Count -gt 0) { $first = $shown[0] }
     return [ordered]@{
         generatedAt = (Get-VxNowIso)
         hints = $visible
@@ -264,7 +273,6 @@ function Get-VxHintsDto {
         first = $first
         areas = $areas
         pages = $pages
-        tour = (Get-VxTourStateDto)
     }
 }
 
@@ -332,8 +340,12 @@ function Update-VxHintsFromJob([string]$Type, $Result) {
         $sum = Get-VxProp $Result 'summary'
         if ($null -eq $sum -or $null -eq (Get-VxProp $sum 'todo')) { return }
         $store = Get-VxHintsStore
-        $high = @(@(Get-VxProp $Result 'items' @()) | Where-Object { [string](Get-VxProp $_ 'status') -eq 'todo' -and [string](Get-VxProp $_ 'priority') -eq 'high' }).Count
-        $store.bios = @{ at = (Get-VxNowIso); todo = [int]$sum.todo; total = [int](Get-VxProp $sum 'total' 0); high = $high }
+        $todoItems = @(@(Get-VxProp $Result 'items' @()) | Where-Object { [string](Get-VxProp $_ 'status') -eq 'todo' })
+        $high = @($todoItems | Where-Object { [string](Get-VxProp $_ 'priority') -eq 'high' }).Count
+        # which points are open and which games need them: "Dein Plan" names them (core/Roadmap.ps1)
+        $needed = New-Object System.Collections.Generic.List[string]
+        foreach ($it in $todoItems) { foreach ($g in @(Get-VxProp $it 'neededBy' @())) { if ($g -and -not $needed.Contains([string]$g)) { $needed.Add([string]$g) } } }
+        $store.bios = @{ at = (Get-VxNowIso); todo = [int]$sum.todo; total = [int](Get-VxProp $sum 'total' 0); high = $high; todoIds = @($todoItems | ForEach-Object { [string]$_.id }); games = $needed.ToArray() }
     } elseif ($Type -eq 'games-detect') {
         $names = @(@(Get-VxProp $Result 'games' @()) | ForEach-Object { [string](Get-VxProp $_ 'name') } | Where-Object { $_ })
         $store = Get-VxHintsStore
@@ -347,37 +359,6 @@ function Update-VxHintsFromJob([string]$Type, $Result) {
         }
     }
     if ($null -ne $store) { Save-VxHintsStore }
-}
-
-# ------------------------------------------------------------------ the tour
-
-function Get-VxTourStateDto {
-    $t = (Get-VxHintsStore).tour
-    $done = [bool]$t.done; $skipped = [bool]$t.skipped
-    return [ordered]@{ done = $done; skipped = $skipped; step = [int]$t.step; at = [string]$t.at; offered = (-not $done -and -not $skipped) }
-}
-
-function Get-VxTourDto {
-    $d = Get-VxTourData
-    $steps = New-Object System.Collections.ArrayList
-    foreach ($s in @($d.steps)) { [void]$steps.Add([ordered]@{ id = [string]$s.id; area = [string]$s.area; title = [string]$s.title; text = [string]$s.text }) }
-    return [ordered]@{ skippable = [bool](Get-VxProp $d 'skippable' $true); steps = $steps.ToArray(); state = (Get-VxTourStateDto) }
-}
-
-# action: step (remember the position), done, skip, reset (the "?" button starts it again)
-function Set-VxTourState([string]$Action, [int]$Step = 0) {
-    $store = Get-VxHintsStore
-    $t = $store.tour
-    $now = Get-VxNowIso
-    switch ($Action) {
-        'step' { $t.step = [math]::Max(0, $Step) }
-        'done' { $t.done = $true; $t.skipped = $false; $t.at = $now; $t.step = 0 }
-        'skip' { $t.skipped = $true; $t.at = $now }
-        'reset' { $t.done = $false; $t.skipped = $false; $t.step = 0; $t.at = '' }
-        default { throw 'Unbekannte Aktion.' }
-    }
-    Save-VxHintsStore
-    return (Get-VxTourDto)
 }
 
 # ------------------------------------------------------------------ HTTP
@@ -404,14 +385,6 @@ function Invoke-VxHintsApi($Context, [string]$Method, [string]$Path) {
         if ($Method -ne 'POST') { Send-VxError $Context 405 'Methode nicht erlaubt.'; return $true }
         Reset-VxHints
         Send-VxJson $Context 200 ([ordered]@{ ok = $true; hints = (Get-VxHintsDto) })
-        return $true
-    }
-    if ($Path -eq '/api/tour') {
-        if ($Method -eq 'GET') { Send-VxJson $Context 200 (Get-VxTourDto); return $true }
-        if ($Method -ne 'POST') { Send-VxError $Context 405 'Methode nicht erlaubt.'; return $true }
-        $body = Read-VxBody $Context.Request
-        try { $r = Set-VxTourState ([string](Get-VxProp $body 'action')) ([int](Get-VxProp $body 'step' 0)) } catch { Send-VxError $Context 400 ([string]$_.Exception.Message); return $true }
-        Send-VxJson $Context 200 $r
         return $true
     }
     return $false

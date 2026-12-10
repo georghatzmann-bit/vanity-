@@ -64,7 +64,7 @@
       "ui/js/gamekit.js": "Spiele: Erkennung, Boost, Zustand – von Spiele, Start und Messen benutzt",
       "ui/js/ai.js": "KI-Anbieter: Status, Auswahl, Claude-Code-Einrichtung",
       "ui/js/hints.js": "Hinweise: Punkte am Menü und an den Reitern, Karte „Hier zuerst“ (nur echte Befunde, core/Hints.ps1)",
-      "ui/js/tour.js": "Kurze Einweisung beim ersten Start, überspringbar, mit „?“ wieder aufrufbar",
+      "ui/js/roadmap.js": "Dein Plan: die EINE Einweisung – persönlicher Fahrplan aus echten Befunden als Karte auf Start (core/Roadmap.ps1), überspringbar, mit „?“ wieder aufrufbar",
       "ui/js/perf.js": "Tempo: Leerlauf-Arbeit, Animationen pausieren, Long-Task-Zähler, vorberechneter Cover-Blur",
       "ui/js/api.js": "HTTP-Schicht"
     },
@@ -233,10 +233,10 @@
       "launchers": ["service:ui/js/ai.js"],
       "note": "Die Seiten mit KI zeigen den Stand der Anbieter über ai.js und verlinken zum Einrichten in die Einstellungen." },
 
-    { "id": "app.hints", "name": "Hinweispunkte und Einweisung: „Hier zuerst“, Punkte am Menü, kurze Tour beim ersten Start",
-      "modules": ["Hints"], "page": "shell", "jobs": [], "routes": ["/api/hints", "/api/tour"],
-      "launchers": ["service:ui/js/hints.js", "service:ui/js/tour.js"],
-      "note": "Ein Hinweis entsteht nur aus einem echten Befund (Doktor, BIOS-Check, Update, Neustart, neues Spiel, Netzwerk-Test, Paket). Besitzer ist die Kopfzeile/Seitenleiste; die Seiten verlinken nur." },
+    { "id": "app.hints", "name": "Hinweispunkte und Einweisung: „Hier zuerst“, Punkte am Menü, „Dein Plan“ beim ersten Start einer neuen Version",
+      "modules": ["Hints", "Roadmap"], "page": "shell", "jobs": ["roadmap-words"], "routes": ["/api/hints", "/api/roadmap"],
+      "launchers": ["service:ui/js/hints.js", "service:ui/js/roadmap.js"],
+      "note": "Ein Hinweis entsteht nur aus einem echten Befund (Doktor, BIOS-Check, Update, Neustart, neues Spiel, Netzwerk-Test, Paket). Besitzer ist die Kopfzeile/Seitenleiste; die Seiten verlinken nur. „Dein Plan“ (core/Roadmap.ps1, ui/js/roadmap.js) ist die EINE Einweisung: ein Fahrplan aus denselben Befunden, als Karte auf Start; was ein offener Schritt schon sagt, steht nicht noch einmal bei „Hier zuerst“. roadmap-words formuliert nur die Texte der offenen Schritte um (KI-Anbieter, nie neue Schritte)." },
 
     { "id": "app.settings", "name": "Einstellungen: Bedienung, Aussehen, Start, Sicherheit",
       "modules": ["Common"], "page": "settings", "jobs": [], "routes": ["/api/settings"],

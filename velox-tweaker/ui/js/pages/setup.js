@@ -331,16 +331,17 @@ export function openSetup(ctx, opts = {}) {
       a.needsReboot ? h('div', { class: 'note note-info' }, icon('restart', 15), h('span', { text: 'Ein Neustart wird empfohlen, damit alles wirkt – das geht auch später.' })) : null,
       h('div', { class: 'wz-next' },
         h('h2', { class: 'wz-h2', text: 'Und jetzt?' }),
-        h('div', { class: 'wz-next-grid' },
-          nextCard('hz', 'PC-Doktor', 'Prüft Laufwerke, Treiber und Sicherheit – und macht deinen Score genauer.', 'doctor'),
-          nextCard('gamepad', 'Spiele-Boost', 'Spiel wählen, boosten, fertig – jederzeit rückgängig.', 'games'),
-          nextCard('timeline', 'Verlauf', 'Alles, was VELOX geändert hat – mit Rückgängig.', 'timeline'))));
+        // the ONE introduction (VELOX 4.1): what to do next is not listed here a second time - it is "Dein Plan" on Start, built from this PC's findings
+        h('div', { class: 'wz-next-grid' }, planCard())));
   }
-  function nextCard(ic, title, text, page) {
-    const b = h('button', { class: 'wz-next-card ripple-host', type: 'button', 'data-testid': 'setup-go-' + page }, h('span', { class: 'wz-next-ic' }, icon(ic, 18)), h('span', { class: 'wz-next-t' }, h('strong', { text: title }), h('span', { text: text })), icon('arrowRight', 15));
+  /** One card: on to "Dein Plan" on Start (the next steps for THIS PC, in order). */
+  function planCard() {
+    const b = h('button', { class: 'wz-next-card ripple-host', type: 'button', 'data-testid': 'setup-go-plan' }, h('span', { class: 'wz-next-ic' }, icon('target', 18)),
+      h('span', { class: 'wz-next-t' }, h('strong', { text: 'Dein Plan' }), h('span', { text: 'Die nächsten Schritte für deinen PC – nach Wirkung geordnet, jeder mit einem Klick, jeder überspringbar.' })), icon('arrowRight', 15));
     b.addEventListener('click', async () => {
       if (!opts.reopen || (ctx.settings.setup && !ctx.settings.setup.done)) await ctx.saveSettings({ setup: { done: true, skipped: false, goal: S.goal } }, { silent: true });
-      close(); ctx.navigate(page);
+      close();
+      if (ctx.roadmap) ctx.roadmap.show(); else ctx.navigate('overview');
     });
     return b;
   }

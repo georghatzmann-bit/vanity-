@@ -3,6 +3,10 @@
 Contract for the UI work of phase 2. Structure rules stay in `docs/V4-ARCHITECTURE.md` (this adds one capability,
 `app.hints`, owner `shell`, and the module `Probes` to `system.scan`; both are in `data/register.json`).
 
+> **VELOX 4.1:** the seven-picture tour of this step is gone. The ONE introduction is **"Dein Plan"** (section 8 below,
+> `core/Roadmap.ps1`, `ui/js/roadmap.js`, `GET/POST /api/roadmap`, capability `app.hints`). Wherever 4.0 text below says "tour",
+> read section 8; `/api/tour`, `data/tour/` and `ui/js/tour.js` no longer exist.
+
 ## 1. What was measured, what was slow, what changed
 
 ### Method (reproducible)
@@ -120,12 +124,12 @@ Texts, weights, areas and pages live in `data/hints/hints.json` (German, plain, 
   "hints": [ { "id": "doctor.drivers", "kind": "doctor.bad", "severity": "critical|important|info", "priority": 90,
                "area": "health", "page": "doctor", "title": "...", "text": "...", "cta": "Ansehen",
                "fingerprint": "bad|...", "evidence": { "source": "doctor", "grade": "bad", "scanned": "...", "ageHours": 3.5 },
-               "seen": false, "dismissed": false } ],            // visible ones only, most important first
+               "seen": false, "dismissed": false,
+               "covered": false } ],                             // 4.1: true = an open step of "Dein Plan" already says it (section 8); visible ones only, most important first
   "dismissed": [ "restart" ],                                    // ids hidden right now
-  "first": { ...the top hint... } | null,                        // the card "Hier zuerst"
+  "first": { ...the top hint that is not covered... } | null,   // the card "Hier zuerst"
   "areas": { "start": { "count": 1, "unseen": 1, "badge": 1, "dot": true, "level": "important", "ids": ["restart"] }, "optimize": {...}, ... },
-  "pages": { "doctor": { ...same... }, ... },                    // dots on the tabs (only pages that have a hint)
-  "tour": { "done": false, "skipped": false, "step": 0, "at": "", "offered": true } }
+  "pages": { "doctor": { ...same... }, ... } }                   // dots on the tabs (only pages that have a hint)
 ```
 
 `areas` always lists every hub of the register (`start, optimize, games, network, health, ki, undo, settings`), so the sidebar can
@@ -136,20 +140,17 @@ visible hints (colour of the dot).
 * `POST /api/hints/dismiss { id }` – hidden until the **finding itself changes** (new `fingerprint` brings it back). `games.new` also marks those games as known.
 * `POST /api/hints/reset` – forget seen + dismissed. All three answer `{ ok, hints: <the new GET /api/hints body> }`.
 
-### Tour – `data/tour/tour.json`
+### The introduction
 
-`GET /api/tour` -> `{ skippable, steps: [ { id, area, title, text } x7 ], state: { done, skipped, step, at, offered } }`.
-Steps (area key = hub id of the register): `start`, `optimize`, `games`, `network`, `health`, `undo`, `ai` (area `ki`). The first step
-explains the one „Erweitert“ switch and the dots. `POST /api/tour { action: "step", step: n | "skip" | "done" | "reset" }` -> the same body.
-`offered` = not done and not skipped: show it once at first start (after the setup overlay, never forced); the „?“ in the header calls `reset` and opens it again.
-State is stored in `hints-<real|sim>.json` (not in settings, so settings.json is untouched).
+There is no tour any more: "Dein Plan" (section 8) is the first-start introduction. Its state lives in the same file as the hints
+(`hints-<real|sim>.json`, key `roadmap`), so `settings.json` stays untouched.
 
 ## 4. Files
 
-`core/Probes.ps1` (probes, workers, cache, prefetch, memo, latency model) · `core/Scan.ps1` (`Invoke-VxScanJob`) · `core/Hints.ps1` ·
+`core/Probes.ps1` (probes, workers, cache, prefetch, memo, latency model) · `core/Scan.ps1` (`Invoke-VxScanJob`) · `core/Hints.ps1` · `core/Roadmap.ps1` ·
 `core/System.ps1` (`Wait-VxPrefetch` + 5 reader hooks) · `core/Catalog.ps1` (faster import, `Get-VxTweakStatus -PsStates`) ·
 `core/Jobs.ps1` (`partial` in the job DTO, `Update-VxHintsFromJob` after a finished job) · `core/Server.ps1` (one route line) ·
-`data/hints/hints.json`, `data/tour/tour.json` · `tests/perf/*`, `tests/Perf.Tests.ps1`, `tests/Hints.Tests.ps1`, `tests/fixtures/perf/*`.
+`data/hints/hints.json`, `data/roadmap/roadmap.json` · `tests/perf/*`, `tests/Perf.Tests.ps1`, `tests/Hints.Tests.ps1`, `tests/Roadmap.Tests.ps1`, `tests/fixtures/perf/*`.
 
 ## 5. Tests and budgets
 
@@ -160,7 +161,7 @@ State is stored in `hints-<real|sim>.json` (not in settings, so settings.json is
   measured right before it (measured 12-14 x on the dev box under load). Absolute milliseconds are never asserted.
 * Pieces: prefetch wait, memo wrapper (hit / different args / pipeline / error / wrong module), detect grouping + guards, fallbacks
   (no workers, lost result, cancel leaves no runspace), cache invalidation, latency model only without Windows, hints per source, dismiss/seen persistence,
-  tour data against the register, HTTP handlers.
+  the roadmap data against the register, HTTP handlers.
 
 ## 6. Phase 2 (UI) - what was built
 
@@ -175,9 +176,9 @@ State is stored in `hints-<real|sim>.json` (not in settings, so settings.json is
 | polling | `pollJob` polls every 2 s while the window is hidden and at once when it comes back |
 | hint dots | `hints.js` (`ctx.hints`): dots on the sidebar areas (`hints.areas[hub]`) and tabs (`hints.pages[page]`), coloured by level, number when more than one is unseen; opening a page marks its hints seen; refreshed after the first page, after every finished job and when the window returns |
 | „Hier zuerst“ | card on Start (home.js hunk) from `hints.first`: one button to the owner page, „Weg damit“, „Alle Hinweise (n)“ |
-| tour | `tour.js`: a card beside the sidebar (never modal), highlights the area of the step, Esc / „Überspringen“ end it, „?“ in the top bar restarts it; offered once after the splash, the setup and a running scan |
+| first-start introduction | 4.0: `tour.js`, a card beside the sidebar. **4.1: replaced by "Dein Plan"** (section 8) |
 
-The register lists `ui/js/hints.js`, `tour.js` and `perf.js` as services; the UI calls only `api.hints*` / `api.tour*` (ui/js/api.js), the routes belong to `app.hints`.
+The register lists `ui/js/hints.js`, `roadmap.js` and `perf.js` as services; the UI calls only `api.hints*` / `api.roadmap*` (ui/js/api.js), the routes belong to `app.hints`.
 
 ## 7. What only real Windows can confirm
 
@@ -187,3 +188,70 @@ The register lists `ui/js/hints.js`, `tour.js` and `perf.js` as services; the UI
 3. `MSFT_MpComputerStatus` gives the same `defenderRealtime` as `Get-MpComputerStatus` (also with a third-party antivirus).
 4. The SMBIOS fingerprint value (`HKLM\SYSTEM\CurrentControlSet\Services\mssmbios\Data`) is readable as the elevated process; if not the cache is simply off (`perf.cache = "off"`).
 5. Real timings against the model: replace `tests/fixtures/perf/latency-windows-typical.json` with measured numbers.
+
+## 8. "Dein Plan" — the ONE introduction (VELOX 4.1)
+
+The owner's wish: when a new version starts for the first time, a good, not annoying tutorial that says what to do first and then what.
+The 4.0 tour explained the menu; a new user needs an **order of things to do on this PC**. So the tour is replaced (nothing is doubled):
+`core/Roadmap.ps1` builds a personal plan from the real findings, `ui/js/roadmap.js` draws it as a card on Start. The first-start wizard
+(Einrichtungs-Assistent) does not list a second "what next" any more: its last page has one card, "Dein Plan".
+
+### Rules
+
+* **One plan per version.** The first start of a version newer than the stored one (`roadmap.version`) opens a cycle (`pending`); a fresh
+  install is `kind: "fresh"`, a user who already did the wizard is `kind: "update"` (`fromVersion` = the version the wizard ran in, `""` for 3.x).
+  The plan is **built** (`POST { action: "build" }`) when the first scan has results and nothing is in the way: after the intro, after the wizard,
+  with the games already detected (their names are part of a step). Never modal, never blocking - it is a card on Start.
+* **Steps come from findings, nothing else** (`data/roadmap/roadmap.json`, `Select-VxRoadmapSteps`), at most five, ordered by `weight`:
+
+  | step | finding | done when | button |
+  |---|---|---|---|
+  | `package` 100 | >= 3 safe tweaks of the fitting package are still off (`Get-VxRecommendOpen`, the same count as the hint `recommend`) | fewer than 3 are left (wherever applied) | opens the preview of "PC optimieren" in place |
+  | `doctor` 90 | the last PC-Doktor report grades an area *bad* | the area is not bad any more | PC-Doktor |
+  | `bios` 70 / 85 | RAM profile off in the scan (XMP/EXPO) and/or open points of the last BIOS-Check (85 when a game needs one) | no open point left | BIOS-Check |
+  | `games` 80 | detected games that are not boosted yet | the first three (all, when there are fewer) are boosted | Spiele |
+  | `network` 50 | never tested, or the last test is >= 30 days old | a test newer than the plan exists | Netzwerk |
+
+  "Schon erledigt" (a line) names what would have been a step but already is none (a package applied by the wizard, boosted games, a clean BIOS-Check).
+* **A step ticks itself.** Every `GET` re-reads the findings; a step whose finding is gone is `done` (`doneAt`), wherever the user did it. A step is
+  `todo | done | skipped`; "Doch machen" undoes a skip. When nothing is `todo` any more the plan is `done` and the card shows its closing words once
+  (`state.closing`, only in the run of VELOX that completed it); `close` ends it. Nothing repeats after that; the "?" starts a new plan from today's findings.
+* **User states** (all remembered): `later` (a slim bar: "Dein Plan - 1 von 4 erledigt - Als Nächstes: ..."), `hide` ("Nicht mehr zeigen", also for
+  later versions: `neverShow`), `close`, `skip-step`, `unskip-step`, `dismiss-new`, `restart`. Esc inside the card folds it (= Später).
+* **No doubling with "Hier zuerst".** A hint an open (or skipped) step covers (`kinds.<step>.hints`: `recommend`, `games.new`, `bios.*`, `net.old`, `doctor.*`)
+  gets `covered: true` in `GET /api/hints`; `first` and the card leave it out. Hints no step speaks about (restart, update, `net.bad`) stay.
+* **KI only words.** With a provider set up (never a guess: `defaultProvider`), the UI starts the job `roadmap-words { provider }` once per state of the
+  findings: the provider layer (`Invoke-VxAiStructured`) gets the plan's facts and this PC's hardware (no names) and may only re-phrase the OPEN steps and the
+  welcome line. Every text is validated (known step ids, 12-260 characters, no markdown, no `%`/FPS promise, every number from that step's own facts) and
+  tied to the facts it was written for (`sig`): when the finding changes the rule text is back. A failed or unusable answer leaves the rule texts, is
+  remembered (`wordsTried`, no retry loop) and nothing claims KI: the card says "Formuliert von <Anbieter>" only when AI text is really shown (`ai.used`).
+* **"Neu in 4.1"** (`releases` in the data file): only for `kind: "update"`, only the newest release between the stored version and this one, only items
+  whose feature exists (`requires`: `preset:<id>`, `job:<type>`), inside the same card, once (`dismiss-new`).
+
+### `GET /api/roadmap`
+
+```jsonc
+{ "version": "4.1.0",
+  "state": { "status": "pending|open|later|done|hidden", "offered": true, "kind": "fresh|update", "fromVersion": "4.0.0",
+             "createdAt": "...", "neverShow": false, "closing": false },
+  "title": "Dein Plan", "intro": "...",
+  "steps": [ { "id": "package", "kind": "package", "title": "...", "text": "...", "cta": "Jetzt machen", "page": "presets",
+               "action": "package|page", "state": "todo|done|skipped", "weight": 100, "ai": false, "doneAt": "", "evidence": { ... } } ],
+  "progress": { "done": 1, "skipped": 0, "total": 4, "left": 3 },
+  "already": [ "Dein Paket „Gaming“ ist schon angewendet." ],
+  "whatsNew": { "title": "Neu in 4.1", "since": "4.1.0", "items": [ { "id", "title", "text", "page" } ] } | null,
+  "outro": { "text": "Fragen? Frag VELOX ...", "cta": "Frag VELOX", "page": "assistant" },
+  "closing": { "title": "Geschafft", "text": "...", "doneCount": 3 } | null,
+  "ai": { "used": false, "provider": "", "providerName": "", "model": "", "at": "" },
+  "wording": { "needed": false, "steps": [ "package", "games" ] } }
+```
+
+`offered` = the card is on Start (open, folded, or showing its closing words). `POST /api/roadmap { action, id? }` answers with the same body (400 on an
+unknown action). `build` is idempotent. The test hook `VELOX_ROADMAP_VERSION` (environment) fakes the version in simulate mode only.
+
+### Files and tests
+
+`core/Roadmap.ps1` · `data/roadmap/roadmap.json` · `ui/js/roadmap.js` + `ui/css/roadmap.css` · `core/Hints.ps1` (`Get-VxRecommendOpen`, `covered`, the BIOS facts
+`todoIds` / `games`) · register: capability `app.hints` (module `Roadmap`, route `/api/roadmap`, job `roadmap-words`, launcher `service:ui/js/roadmap.js`) ·
+`tests/Roadmap.Tests.ps1` (cycle, steps from findings, ticking, states, covered, Neu-Karte, KI wording, HTTP) · `tests/ui/roadmap-tests.mjs` (+ `mock-roadmap.mjs`)
+for the screen: appearance, ways out, the button, ticking, closing, no doubling, once per version, wizard order, "Neu in", KI wording, accessibility.

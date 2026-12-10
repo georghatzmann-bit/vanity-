@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "about": "Texte, Gewichte und Bedingungen des Fahrplans „Dein Plan“ (core/Roadmap.ps1) – die EINE Einführung von VELOX 4.1: ersetzt die frühere Tour. Ein Schritt entsteht NUR aus einem echten Befund dieses PCs (Scan, Spiele-Erkennung, PC-Doktor, BIOS-Check, Netzwerk-Verlauf, Pakete); die Reihenfolge folgt 'weight'. Platzhalter wie {n}, {preset}, {names}, {items}, {summary} füllt das Backend mit echten Werten. Die KI darf diese Texte nur umformulieren (Job roadmap-words), nie Schritte erfinden. 'hints' = Hinweise (data/hints/hints.json), die der Schritt abdeckt: solange er offen ist, steht dasselbe nicht noch einmal auf der Karte „Hier zuerst“. 'page' = Seite aus data/register.json; 'action' = was „Jetzt machen“ tut ('package' startet die Vorschau von „PC optimieren“, sonst führt der Knopf zur Seite).",
+  "settings": { "maxSteps": 5, "recommendedMin": 3, "netOldDays": 30, "maxGameNames": 3, "gamesDoneAt": 3 },
+  "title": "Dein Plan",
+  "intro": {
+    "fresh": "Das machst du am besten zuerst – in dieser Reihenfolge. Nichts davon passiert ohne deinen Klick, und alles geht wieder zurück.",
+    "update": "Schön, dass du wieder da bist. Das würde ich dir jetzt vorschlagen – in dieser Reihenfolge, jederzeit überspringbar.",
+    "empty": "Auf deinem PC ist gerade nichts Dringendes offen."
+  },
+  "outro": { "text": "Fragen? Frag VELOX – in eigenen Worten, wie du es einem Freund sagen würdest.", "cta": "Frag VELOX", "page": "assistant" },
+  "closing": {
+    "done": { "title": "Geschafft", "text": "Dein PC ist startklar. Wenn du etwas ändern willst, findest du alles in den Bereichen links – und über das „?“ oben kommst du jederzeit hierher zurück." },
+    "skipped": { "title": "Alles klar", "text": "Du hast die Schritte übersprungen. Über das „?“ oben rechts bekommst du den Plan jederzeit wieder." }
+  },
+  "kinds": {
+    "package": {
+      "weight": 100, "page": "presets", "action": "package", "cta": "Jetzt machen", "hints": ["recommend"],
+      "title": "Erst ein Paket wählen",
+      "text": "{n} sichere Anpassungen für deinen PC sind noch aus („{preset}“). Du siehst jede vorher in der Vorschau und nimmst alles mit einem Klick zurück."
+    },
+    "doctor": {
+      "weight": 90, "page": "doctor", "action": "page", "cta": "Jetzt machen", "hints": ["doctor.*"],
+      "title": "PC-Doktor: {area}",
+      "text": "{summary} VELOX zeigt dir, was du dagegen tun kannst."
+    },
+    "games": {
+      "weight": 80, "page": "games", "action": "page", "cta": "Jetzt machen", "hints": ["games.new"],
+      "title": "Spiele-Boost einschalten",
+      "text": "VELOX hat {names} auf deinem PC gefunden. Ein Klick pro Spiel stellt Priorität, Grafikkarte und Vollbild passend ein – und geht jederzeit zurück."
+    },
+    "bios": {
+      "weight": 70, "weightHigh": 85, "page": "bios", "action": "page", "cta": "Jetzt machen", "hints": ["bios.high", "bios.open"],
+      "title": "Im BIOS: {items}",
+      "text": "Im BIOS ist noch aus: {items}. Das bringt deinem PC bei Spielen etwas. VELOX zeigt dir Schritt für Schritt, wo du es findest.",
+      "textGames": "Im BIOS ist noch aus: {items} – das brauchen {games}. VELOX zeigt dir Schritt für Schritt, wo du es findest.",
+      "textPlan": "Im BIOS ist noch aus: {items}. VELOX macht dir eine Liste mit dem Menüpfad für jede Einstellung – du musst nur noch klicken.",
+      "labels": { "ram-profile": "RAM-Profil (XMP/EXPO)", "rebar": "Resizable BAR", "other": "{n} weitere BIOS-Punkte" }
+    },
+    "network": {
+      "weight": 50, "page": "network", "action": "page", "cta": "Jetzt machen", "hints": ["net.old"],
+      "title": "Netzwerk testen",
+      "text": "Ein Klick misst Ping, Aussetzer und Verbindung. So weißt du, ob dein Netz Spiele bremst."
+    }
+  },
+  "already": {
+    "package": "Dein Paket „{label}“ ist schon angewendet.",
+    "games": "Deine Spiele sind schon geboostet.",
+    "bios": "Dein BIOS-Check ist sauber."
+  },
+  "releases": [
+    {
+      "since": "4.1.0", "title": "Neu in 4.1",
+      "items": [
+        { "id": "maximum", "title": "Paket „Maximum“", "text": "Für alle, die alles herausholen wollen. Was Risiko hat, ist eine eigene Zeile – aus, bis du sie selbst einschaltest.", "page": "presets", "requires": ["preset:maximum"] },
+        { "id": "bios", "title": "BIOS fast von allein", "text": "Auf jedem Mainboard führt dich der BIOS-Check mit einer Liste durch die Einstellungen – mit dem Menüpfad dazu.", "page": "bios", "requires": ["job:bios-plan"] },
+        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues Intro – und wenn eine Änderung geklappt hat, sagt dir VELOX das jetzt deutlich.", "page": "" }
+      ]
+    }
+  ]
+}

@@ -111,7 +111,7 @@ export function registerWave2(H) {
       const st = (await settings(s)).setup;
       assert(st.done === true && st.skipped === false && st.goal === 'esport' && /^\d{4}-\d{2}-\d{2}T/.test(st.at), 'completion stored: ' + JSON.stringify(st));
       assert((await page.textContent('[data-testid="setup-done-count"]')).trim() !== '', 'count shown');
-      assert(await page.$('[data-testid="setup-go-doctor"]') && await page.$('[data-testid="setup-go-timeline"]'), 'next steps offered');
+      assert(await page.$('[data-testid="setup-go-plan"]') && !(await page.$('[data-testid="setup-go-doctor"]')), 'one next step: Dein Plan (the wizard does not list a second introduction)');
       await shot(page, 'setup-6-done-1360');
       await page.click('[data-testid="setup-next"]');
       await page.waitForFunction(() => !document.querySelector('[data-testid="setup"]'), null, { timeout: 8000 });

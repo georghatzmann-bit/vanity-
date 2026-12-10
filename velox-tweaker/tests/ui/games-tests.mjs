@@ -41,7 +41,7 @@ export function registerGames(H) {
     }
     const s = await startServer([], { env: { VELOX_GAMES_FIXTURE: PC4 } });
     await api(s, 'POST', '/api/settings', { introMode: 'off', setup: { done: true }, advanced: 'all' });
-    await api(s, 'POST', '/api/tour', { action: 'skip' });
+    await api(s, 'POST', '/api/roadmap', { action: 'hide' });
     const t2 = Object.assign(Object.create(t), { server: s });
     try { await fn(t2); } finally { stopServer(s); }
   }

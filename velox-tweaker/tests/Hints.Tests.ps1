@@ -1,4 +1,4 @@
-﻿# VELOX - tests of the hints and the tour (group "hints": core/Hints.ps1, data/hints, data/tour). Dot-sourced by tests/Run-Tests.ps1.
+﻿# VELOX - tests of the hints (group "hints": core/Hints.ps1, data/hints). The first-start introduction "Dein Plan" is tests/Roadmap.Tests.ps1. Dot-sourced by tests/Run-Tests.ps1.
 # Simulate mode. The rule under test: a hint exists only while a real finding says so.
 
 function New-HintsContext([string]$Prof = 'desktop') {
@@ -183,34 +183,7 @@ Test-Case 'hints' 'Datei: jeder Hinweistyp hat Gewicht, Bereich aus dem Register
     Assert-True ($min.critical -gt $max.important -and $min.important -gt $max.info) 'Gewichte folgen der Schwere'
 }
 
-Test-Case 'hints' 'Einweisung: 5-7 Schritte, jeder an einem echten Bereich, kurzer deutscher Text; Zustand: überspringen, fertig, wieder aufrufen' {
-    $null = New-HintsContext
-    $t = Get-VxTourDto
-    Assert-True ($t.skippable -and @($t.steps).Count -ge 5 -and @($t.steps).Count -le 7) ("Schritte ({0})" -f @($t.steps).Count)
-    $hubs = @((Get-VxRegisterDto).hubs | ForEach-Object { $_.id })
-    $seen = @{}
-    foreach ($s in @($t.steps)) {
-        Assert-True ($hubs -contains $s.area) "Schritt $($s.id): Bereich $($s.area)"
-        Assert-True (-not $seen.ContainsKey($s.id)) 'eindeutige ID'; $seen[$s.id] = $true
-        Assert-True ($s.title.Length -le 40 -and $s.text.Length -ge 40 -and $s.text.Length -le 260) "Schritt $($s.id): kurz"
-        Assert-True (($s.title + $s.text) -notmatch '(?i)\b(Profi|Einfach-Modus|Preset)') 'Wortwahl'
-    }
-    Assert-True (@($t.steps | Where-Object { $_.text -match 'Erweitert' }).Count -ge 1) 'der Erweitert-Schalter wird erklärt'
-    Assert-True ($t.state.offered -and -not $t.state.done -and -not $t.state.skipped) 'zu Beginn angeboten'
-    $r = Set-VxTourState 'step' 3
-    Assert-Equal 3 $r.state.step 'Schritt gemerkt'
-    $r = Set-VxTourState 'skip'
-    Assert-True ($r.state.skipped -and -not $r.state.offered) 'übersprungen'
-    Assert-True (-not (Get-VxHintsDto).tour.offered) 'Hinweise-DTO kennt den Zustand'
-    $r = Set-VxTourState 'reset'
-    Assert-True ($r.state.offered -and $r.state.step -eq 0) '"?" ruft sie wieder auf'
-    $r = Set-VxTourState 'done'
-    Assert-True ($r.state.done -and -not $r.state.offered -and $r.state.at) 'fertig'
-    $threw = $false; try { $null = Set-VxTourState 'quatsch' } catch { $threw = $true }
-    Assert-True $threw 'unbekannte Aktion'
-}
-
-Test-Case 'hints' 'HTTP: GET /api/hints, POST dismiss|seen|reset, GET/POST /api/tour' {
+Test-Case 'hints' 'HTTP: GET /api/hints, POST dismiss|seen|reset' {
     $ctx = New-HintsContext
     $ctx.State.needs.reboot = $true
     $sent = New-Object System.Collections.ArrayList
@@ -232,30 +205,23 @@ Test-Case 'hints' 'HTTP: GET /api/hints, POST dismiss|seen|reset, GET/POST /api/
         $script:HintsBody = [pscustomobject]@{ area = 'start' }
         $null = Invoke-VxHintsApi $fake 'POST' '/api/hints/seen'
         Assert-True ($sent[4].body.ok) 'seen für einen Bereich'
-        $null = Invoke-VxHintsApi $fake 'GET' '/api/tour'
-        Assert-True (@($sent[5].body.steps).Count -ge 5) 'GET /api/tour'
-        $script:HintsBody = [pscustomobject]@{ action = 'skip' }
-        $null = Invoke-VxHintsApi $fake 'POST' '/api/tour'
-        Assert-True ($sent[6].body.state.skipped) 'POST /api/tour'
-        $script:HintsBody = [pscustomobject]@{ action = 'quatsch' }
-        $null = Invoke-VxHintsApi $fake 'POST' '/api/tour'
-        Assert-Equal 400 $sent[7].status 'falsche Aktion = 400'
         $null = Invoke-VxHintsApi $fake 'DELETE' '/api/hints'
-        Assert-Equal 405 $sent[8].status 'falsche Methode = 405'
+        Assert-Equal 405 $sent[5].status 'falsche Methode = 405'
+        Assert-True (-not (Invoke-VxHintsApi $fake 'GET' '/api/tour')) 'die Tour gibt es nicht mehr: /api/tour bleibt liegen'
         Assert-True (-not (Invoke-VxHintsApi $fake 'GET' '/api/anderes')) 'fremder Pfad bleibt liegen'
     } finally {
         ${function:global:Send-VxJson} = $origJson; ${function:global:Send-VxError} = $origErr; ${function:global:Read-VxBody} = $origBody
     }
 }
 
-Test-Case 'hints' 'Einbau: Server leitet /api/hints und /api/tour weiter, der Job-Körper ruft Update-VxHintsFromJob, beides steht im Register' {
+Test-Case 'hints' 'Einbau: Server leitet /api/hints weiter, der Job-Körper ruft Update-VxHintsFromJob, beides steht im Register' {
     $srv = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') 'Server.ps1'), [Text.Encoding]::UTF8)
-    Assert-True ($srv -match "StartsWith\('/api/hints'\)" -and $srv -match "'/api/tour'" -and $srv -match 'Invoke-VxHintsApi') 'Server-Route'
+    Assert-True ($srv -match "StartsWith\('/api/hints'\)" -and $srv -match 'Invoke-VxHintsApi' -and $srv -notmatch "'/api/tour'") 'Server-Route (und keine Tour mehr)'
     $jobs = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') 'Jobs.ps1'), [Text.Encoding]::UTF8)
     Assert-True ($jobs -match 'Update-VxHintsFromJob') 'Job-Haken'
     $r = Get-VxRegister
     $c = @($r.capabilities | Where-Object { $_.id -eq 'app.hints' })
-    Assert-True ($c.Count -eq 1 -and @($c[0].modules) -contains 'Hints' -and @($c[0].routes) -contains '/api/hints' -and @($c[0].routes) -contains '/api/tour') 'Register: app.hints'
+    Assert-True ($c.Count -eq 1 -and @($c[0].modules) -contains 'Hints' -and @($c[0].routes) -contains '/api/hints' -and @($c[0].routes) -notcontains '/api/tour') 'Register: app.hints'
 }
 
 # the scan's data is documented where the UI looks
@@ -263,5 +229,5 @@ Test-Case 'hints' 'docs/V4-SPEED-HINTS.md beschreibt partial, perf, Hinweise und
     $f = Join-Path (Join-Path $AppRoot 'docs') 'V4-SPEED-HINTS.md'
     Assert-True ([IO.File]::Exists($f)) 'Datei fehlt'
     $t = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
-    foreach ($w in @('partial', 'perf', '/api/hints', '/api/tour', 'areas', 'first', 'fingerprint', 'Phase 2')) { Assert-True ($t -match [regex]::Escape($w)) "Doku nennt $w" }
+    foreach ($w in @('partial', 'perf', '/api/hints', '/api/roadmap', 'areas', 'first', 'fingerprint', 'Phase 2')) { Assert-True ($t -match [regex]::Escape($w)) "Doku nennt $w" }
 }

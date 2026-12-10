@@ -24,7 +24,8 @@ import { registerNet } from './net-tests.mjs';   // ---- VELOX 3 step D: Netzwer
 import { registerV3 } from './v3-tests.mjs';   // ---- VELOX 3 step C: Einfach/Profi, Start, Spiele-Boost
 import { registerGames } from './games-tests.mjs';   // ---- VELOX 4 step C: Spiele (Varianten, Profil, KI-Optimierung, Bearbeiten)
 import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einrichtung, PC-Score, Verlauf, Profil teilen
-import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
+import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Tempo
+import { registerRoadmap } from './roadmap-tests.mjs';   // ---- VELOX 4.1 (H4): "Dein Plan", the one introduction
 import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Pakete, ONE preview, ONE report, wish in words, conflicts, extra plan kinds
 import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: Feinschliff (no broken values, no retired words, settings rows)
 import { registerMaximum } from './maximum-tests.mjs';   // ---- VELOX 4.1 (H3): Maximum package + risk row in the preview, Quellen in the tweak details
@@ -52,7 +53,7 @@ const { chromium } = loadPlaywright();
 
 // ------------------------------------------------------------------ fake KI APIs (real mode)
 // Answers like api.groq.com/openai/v1 and api.anthropic.com with the fixture plan - never the network.
-const FAKE_AI = { url: null, server: null, requests: [] };
+const FAKE_AI = { url: null, server: null, requests: [], roadmap: 'ok' };   // roadmap: 'ok' answers "Dein Plan" wording requests properly, 'junk' with the optimizer plan (unusable)
 function fakeAiApi() {
   const plan = fs.readFileSync(path.join(appRoot, 'tests', 'fixtures', 'claude', 'plan-ok.json'), 'utf8').trim();
   const models = { object: 'list', data: [{ id: 'openai/gpt-oss-120b', active: true }, { id: 'openai/gpt-oss-20b', active: true }, { id: 'llama-3.1-8b-instant', active: true }, { id: 'whisper-large-v3', active: true }] };
@@ -63,9 +64,16 @@ function fakeAiApi() {
       FAKE_AI.requests.push({ method: req.method, url: req.url });
       const out = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
       if (req.method === 'GET' && req.url.startsWith('/openai/v1/models')) return out(200, models);
+      // VELOX 4.1 "Dein Plan": the wording request (core/Roadmap.ps1) names itself in its system text; the steps to re-phrase are in the user text
+      const wording = () => {
+        if (FAKE_AI.roadmap === 'junk') return plan;
+        let user = ''; try { const m = (JSON.parse(body).messages || []).filter(x => x.role === 'user').pop(); user = typeof m.content === 'string' ? m.content : ''; } catch { /* empty */ }
+        let p = null; try { p = JSON.parse(user.slice(user.indexOf('{'))); } catch { /* empty */ }
+        return JSON.stringify({ intro: 'Schön, dass du da bist – so kommst du am besten voran.', steps: ((p && p.steps) || []).map(x => ({ id: x.id, text: 'Das lohnt sich jetzt bei deinem PC: ' + x.title + '.' })) });
+      };
       if (req.method === 'POST' && req.url === '/openai/v1/chat/completions') {
         let model = 'openai/gpt-oss-120b'; try { model = JSON.parse(body).model || model; } catch { /* default */ }
-        return out(200, { id: 'x', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: plan }, finish_reason: 'stop' }], usage: { prompt_tokens: 3000, completion_tokens: 600 } });
+        return out(200, { id: 'x', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: body.includes('VELOX_ROADMAP_WORDS') ? wording() : plan }, finish_reason: 'stop' }], usage: { prompt_tokens: 3000, completion_tokens: 600 } });
       }
       if (req.method === 'GET' && req.url.startsWith('/v1/models')) return out(200, { data: [{ id: 'claude-opus-5-5', type: 'model' }], has_more: false });
       if (req.method === 'POST' && req.url === '/v1/messages') {
@@ -78,13 +86,14 @@ function fakeAiApi() {
 }
 
 // ------------------------------------------------------------------ server
-function startServer(extraArgs = [], { keepMode, env: extraEnv } = {}) {   // extraEnv: --real only (e.g. VELOX_BIOSAUTO_FIXTURE of step D)
+function startServer(extraArgs = [], { keepMode, env: extraEnv, plan, seed } = {}) {   // plan: true = "Dein Plan" stays on offer (the cycle is only created), 'keep' = untouched (a seeded state); else it is hidden. seed(dataRoot): --real only, files before the start   // extraEnv: --real only (e.g. VELOX_BIOSAUTO_FIXTURE of step D)
   const token = crypto.randomBytes(32).toString('hex');
   let child;
   let dataRoot = null;
   if (REAL) {
     dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'velox-ui-'));
     // Reinigung: a throw-away fake PC (deletes really happen in it, never on this machine)
+    if (seed) seed(dataRoot);
     const cleanFx = path.join(dataRoot, 'cleanfx');
     execSync('pwsh -NoProfile -File ' + JSON.stringify(path.join(appRoot, 'tests', 'fixtures', 'clean', 'New-CleanFixture.ps1')) + ' -Root ' + JSON.stringify(cleanFx), { stdio: 'ignore' });
     // KI: the fake Claude Code CLI first on PATH (the real CLI must never get a prompt here) and the
@@ -111,8 +120,8 @@ function startServer(extraArgs = [], { keepMode, env: extraEnv } = {}) {   // ex
   // "Erweitert" open in every area: the server is switched once it is up; the tests about the simple views switch
   // back themselves (opts.einfach) or pass keepMode.
   return new Promise((resolve0, reject0) => {
-    // VELOX 4 step E: a fresh install offers the first-start tour; only the tests about it (opts.tour) want that - every new server starts with it skipped
-    const resolve = (s) => { const quiet = api(s, 'POST', '/api/tour', { action: 'skip' }).catch(() => null); if (keepMode) { quiet.then(() => resolve0(s)); return; } quiet.then(() => api(s, 'POST', '/api/settings', { advanced: 'all' })).then(() => resolve0(s), () => resolve0(s)); };
+    // VELOX 4.1: a fresh install offers "Dein Plan" (the introduction) once the scan has results; only the tests about it (opts.plan) want that - every new server starts with it hidden
+    const resolve = (s) => { const quiet = (plan === 'keep' ? Promise.resolve() : plan ? api(s, 'GET', '/api/roadmap') : api(s, 'POST', '/api/roadmap', { action: 'hide' })).catch(() => null); if (keepMode) { quiet.then(() => resolve0(s)); return; } quiet.then(() => api(s, 'POST', '/api/settings', { advanced: 'all' })).then(() => resolve0(s), () => resolve0(s)); };
     const reject = reject0;
     const timer = setTimeout(() => { child.kill(); reject(new Error('server did not print VELOX_READY within 90 s\n' + stderr)); }, 90000);
     let buf = '';
@@ -2793,6 +2802,8 @@ registerPlan({ test, assert, openApp, goPage, toastText, shot, overflow, api, st
 registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step E (tests/ui/tempo-tests.mjs)
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+// ---- VELOX 4.1 H4 (tests/ui/roadmap-tests.mjs)
+registerRoadmap({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL, FAKE_AI, appRoot });
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
 registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerBiosFlash({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
@@ -2839,9 +2850,9 @@ async function main() {
       if (!tc.opts.setup) await api(server, 'POST', '/api/settings', { setup: { done: true } });
       // ---- VELOX 4: "Erweitert" open in every area unless the test is about the simple views (opts.einfach)
       await api(server, 'POST', '/api/settings', { advanced: tc.opts.einfach ? 'none' : 'all' });
-      // ---- VELOX 4 step E: the first-start tour is offered once; only the tests about it want to see it (opts.tour), the others find it skipped
-      if (MODE === 'mock') await api(server, 'POST', '/__mock/hints', { reset: true, findings: [] });
-      await api(server, 'POST', '/api/tour', { action: tc.opts.tour ? 'reset' : 'skip' });
+      // ---- VELOX 4.1: "Dein Plan" is offered once; only the tests about it want to see it (opts.plan: built from today's findings), the others find it hidden
+      if (MODE === 'mock') { await api(server, 'POST', '/__mock/hints', { reset: true, findings: [] }); await api(server, 'POST', '/__mock/roadmap', { reset: true }); }
+      await api(server, 'POST', '/api/roadmap', { action: tc.opts.plan ? 'restart' : 'hide' });
       await tc.fn(t);
       if (!t.expectNetworkErrors && problems.length) throw new AssertError('console/network problems:\n      ' + problems.slice(0, 8).join('\n      '));
       pass++;

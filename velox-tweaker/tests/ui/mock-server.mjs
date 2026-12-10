@@ -44,6 +44,8 @@ import { createMaint } from './mock-maint.mjs';
 import { createNet } from './mock-net.mjs';
 // ---- VELOX 4 step E: Hinweise + Einweisung (tests/ui/mock-hints.mjs)
 import { createHints } from './mock-hints.mjs';
+// ---- VELOX 4.1: "Dein Plan", the one introduction (tests/ui/mock-roadmap.mjs)
+import { createRoadmap } from './mock-roadmap.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(here, '..', '..');
@@ -899,7 +901,9 @@ Object.assign(JOBS, gamesMock.jobs);
 // <<< SPIELE <<<
 // ---- VELOX 2.1: Einrichtung, PC-Score, Zeitleiste, Profil teilen
 const maint = createMaint({ W: () => W });
-const hintsMock = createHints({ appRoot, hubs: REGISTER.hubs, now: () => iso(new Date()) });
+const hintsMock = createHints({ appRoot, hubs: REGISTER.hubs, now: () => iso(new Date()), covered: () => roadmapMock.covered() });
+const roadmapMock = createRoadmap({ appRoot, now: () => iso(new Date()), version: () => APP_VERSION, W: () => W });
+Object.assign(JOBS, roadmapMock.jobs);
 const net = createNet({ W: () => W, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), saveBackup: (kind, label, entries) => saveBackup(kind, label, entries) });
 Object.assign(JOBS, net.jobs);
 const wave2 = createWave2({ extraEvents: () => maint.events(), W: () => W, appRoot, version: () => APP_VERSION, applyRevert: (p, ctx, mode) => applyRevert(p, ctx, mode), planApply: (p, ctx, job) => planApply(p, ctx, job) });
@@ -1432,7 +1436,7 @@ async function handle(req, res) {
   }
   if (m('GET', /^\/__mock\/stats$/)) return send(res, 200, Object.assign({}, W.stats, { shutdownPending: !!W.shutdownTimer }));
   if (m('POST', /^\/__mock\/kill$/)) { send(res, 200, { ok: true }); setTimeout(() => { W.dead = true; }, 20); return; }
-  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetGames(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); hintsMock.reset(); return send(res, 200, { ok: true }); }
+  if (m('POST', /^\/__mock\/reset$/)) { W = buildWorld(); resetGames(); resetLab(); resetDoctor(); resetBiosAuto(); resetTuner(); wave2.reset(); maint.reset(); net.reset(); hintsMock.reset(); roadmapMock.reset(); return send(res, 200, { ok: true }); }
   // ---- Gaming Lab routes
   if (m('GET', /^\/api\/plan\/runs$/)) return send(res, 200, { runs: W.planRuns });
   if (m('GET', /^\/api\/plan\/sources$/)) return send(res, 200, { sources: Object.entries(PLAN_SOURCES).map(([id, x]) => ({ id, name: x.name, purpose: x.purpose, risky: x.risky })), kinds: ['tweak', 'action'], reserved: ['netcfg', 'gamecfg', 'gameboost', 'startup', 'maintask'] });
@@ -1447,7 +1451,9 @@ async function handle(req, res) {
   if ((p.startsWith('/api/setup/') || p === '/api/score' || p === '/api/timeline' || p.startsWith('/api/profile/')) && wave2.route(req, p, url, body, send, res)) return;
   if (p.startsWith('/api/net/') && net.route(req, p, url, body, send, res)) return;
   if (p.startsWith('/api/maintenance') && maint.route(req, p, url, body, send, res)) return;
-  if ((p.startsWith('/api/hints') || p === '/api/tour') && hintsMock.route(req, p, url, body, send, res)) return;
+  if (p.startsWith('/api/hints') && hintsMock.route(req, p, url, body, send, res)) return;
+  if (p === '/api/roadmap' && roadmapMock.route(req, p, url, body, send, res)) return;
+  if (m('POST', /^\/__mock\/roadmap$/)) return send(res, 200, roadmapMock.control(body));
   if (m('POST', /^\/__mock\/hints$/)) return send(res, 200, hintsMock.control(body));
   if (m('POST', /^\/__mock\/tuner$/)) return send(res, 200, tunerControl(body));
   // >>> SPIELE (step C) >>>
