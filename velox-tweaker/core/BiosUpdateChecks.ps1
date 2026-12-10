@@ -62,7 +62,15 @@ function Get-VxBiosUpdateEnv($Facts) {
         if (@(@($pf) | Where-Object { $_ }).Count -gt 0) { $pend += 'Dateien, die erst nach einem Neustart ersetzt werden' }
     } catch { $null = $_ }
     $env0.pendingReboot = $pend
-    $env0.updateBusy = @($data.processes.updateBusy | Where-Object { $procs -contains [string]$_ })
+    # "Windows installiert gerade Updates" only when Windows Update really installs right now (its own
+    # installer says IsBusy) or a stand-alone update (wusa) runs. TiWorker / TrustedInstaller are NOT a sign:
+    # they also run for hours of routine maintenance on a fully updated PC (the 4.1.0 false alarm).
+    $busy = @($data.processes.updateBusy | Where-Object { $procs -contains [string]$_ })
+    try {
+        $inst = New-Object -ComObject 'Microsoft.Update.Installer' -ErrorAction Stop
+        if ([bool]$inst.IsBusy) { $busy += 'Windows Update' }
+    } catch { $null = $_ }
+    $env0.updateBusy = @($busy)
     return $env0
 }
 
@@ -73,7 +81,9 @@ function New-VxBiosCheck([string]$Id, [string]$Label, [string]$State, [string]$D
 }
 
 # $Env: Get-VxBiosUpdateEnv, $Vendor: the update-sources entry of this PC's vendor. Returns the checks in display order.
-function Get-VxBiosUpdateChecks($Env, $Vendor, $Data) {
+# -FlashInBios: the flash itself happens later in the BIOS (USB stick / vendor tool on ASUS, MSI, Gigabyte,
+# ASRock). Then an open Windows update does not block preparing the stick - it only gets a hint.
+function Get-VxBiosUpdateChecks($Env, $Vendor, $Data, [switch]$FlashInBios) {
     $min = [int]$Data.checks.minBatteryPercent
     $c = New-Object System.Collections.ArrayList
     # --- admin
@@ -94,7 +104,11 @@ function Get-VxBiosUpdateChecks($Env, $Vendor, $Data) {
     if (@($Env.games).Count -eq 0) { [void]$c.Add((New-VxBiosCheck 'games' 'Kein Spiel läuft' 'ok' 'Es läuft kein Spiel.')) }
     else { [void]$c.Add((New-VxBiosCheck 'games' 'Kein Spiel läuft' 'fail' ('Gerade läuft: ' + (Join-VxGermanList @($Env.games)) + '.') 'Beende das Spiel ganz (auch den Launcher), dann noch einmal prüfen.')) }
     # --- windows update
-    if (@($Env.pendingReboot).Count -gt 0) { [void]$c.Add((New-VxBiosCheck 'windows' 'Windows ist fertig' 'fail' ('Windows wartet noch auf einen Neustart (' + (Join-VxGermanList @($Env.pendingReboot)) + '). Ein BIOS-Update dazwischen kann Probleme machen.') 'Starte den PC einmal neu, dann noch einmal prüfen.')) }
+    if ($FlashInBios -and (@($Env.pendingReboot).Count -gt 0 -or @($Env.updateBusy).Count -gt 0)) {
+        $why = if (@($Env.updateBusy).Count -gt 0) { 'Windows installiert gerade ein Update.' } else { 'Windows wartet noch auf einen Neustart (' + (Join-VxGermanList @($Env.pendingReboot)) + ').' }
+        [void]$c.Add((New-VxBiosCheck 'windows' 'Windows ist fertig' 'info' ($why + ' Für den Stick ist das kein Problem – geflasht wird erst im BIOS nach dem Neustart.') 'Starte erst neu, wenn Windows fertig ist (Windows-Update-Symbol unten rechts).'))
+    }
+    elseif (@($Env.pendingReboot).Count -gt 0) { [void]$c.Add((New-VxBiosCheck 'windows' 'Windows ist fertig' 'fail' ('Windows wartet noch auf einen Neustart (' + (Join-VxGermanList @($Env.pendingReboot)) + '). Ein BIOS-Update dazwischen kann Probleme machen.') 'Starte den PC einmal neu, dann noch einmal prüfen.')) }
     elseif (@($Env.updateBusy).Count -gt 0) { [void]$c.Add((New-VxBiosCheck 'windows' 'Windows ist fertig' 'fail' 'Windows installiert gerade Updates.' 'Warte, bis Windows fertig ist, dann noch einmal prüfen.')) }
     else { [void]$c.Add((New-VxBiosCheck 'windows' 'Windows ist fertig' 'ok' 'Kein Update wartet auf einen Neustart.')) }
     # --- bitlocker

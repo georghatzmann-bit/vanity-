@@ -337,13 +337,25 @@ Test-Case 'biosflash' 'Fehler vor dem Formatieren lassen den Stick unberührt: D
     Assert-Equal 0 @(Get-BfCalls | Where-Object { $_ -match '^copy' }).Count 'dann wird nichts kopiert'
     Assert-True ($null -eq (Read-VxBiosLedger).update) 'kein Merkbuch-Eintrag'
     # the safety checks of every BIOS update apply
-    foreach ($case in @(@{ n = 'Spiel läuft'; k = 'games'; v = @('valorant') }, @{ n = 'Windows-Neustart offen'; k = 'pendingReboot'; v = $true })) {
+    foreach ($case in @(@{ n = 'Spiel läuft'; k = 'games'; v = @('valorant') })) {
         $null = New-BfContext 'asus-update'
         $c = Get-BfResult 'bios-update-check'
         (Get-BfSim).update.env[$case.k] = $case.v
         $r = Get-BfResult 'bios-usb-prepare' (Get-BfPrepParams $c)
         Assert-True ($r.blocked -and -not $r.ok -and @($r.blockers).Count -ge 1) ($case.n + ': blockiert')
         Assert-Equal 0 @(Get-BfCalls | Where-Object { $_ -match '^(format|copy|download)' }).Count ($case.n + ': nichts passiert')
+    }
+    # Windows busy / waiting for a restart does NOT block the stick (the flash happens later in the BIOS):
+    # only a hint. 4.1.0 blocked here on fully updated PCs because TiWorker/TrustedInstaller ran for maintenance.
+    foreach ($case in @(@{ n = 'Windows-Neustart offen'; k = 'pendingReboot'; rx = 'Neustart' }, @{ n = 'Windows installiert gerade'; k = 'updateBusy'; rx = 'installiert gerade' })) {
+        $null = New-BfContext 'asus-update'
+        (Get-BfSim).update.env[$case.k] = $true
+        $c = Get-BfResult 'bios-update-check'
+        $ck = @($c.checks | Where-Object { $_.id -eq 'windows' })[0]
+        Assert-Equal 'info' $ck.state ($case.n + ': nur Hinweis beim Stick-Weg')
+        Assert-True ($ck.detail -match $case.rx -and $ck.detail -match 'im BIOS' -and $ck.fix) ($case.n + ': ehrlicher Text + Abhilfe: ' + $ck.detail)
+        $r = Get-BfResult 'bios-usb-prepare' (Get-BfPrepParams $c)
+        Assert-True (-not $r.blocked) ($case.n + ': Stick wird trotzdem vorbereitet')
     }
 }
 

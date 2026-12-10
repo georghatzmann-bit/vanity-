@@ -205,7 +205,8 @@ function Invoke-VxBiosUpdateCheckJob($Params) {
     Set-VxProgress 0.88 'Prüfe, ob jetzt ein guter Zeitpunkt ist ...'
     $method = Get-VxBiosUpdateMethod $id $offer $capsule $vd $udata
     $env0 = Get-VxBiosUpdateEnv $facts
-    $checks = @(Get-VxBiosUpdateChecks $env0 $vd $udata)
+    $inBios = ((Test-VxBoardVendor ([string]$id.vendor)) -and $null -eq $capsule.windowsUpdate)
+    $checks = @(Get-VxBiosUpdateChecks $env0 $vd $udata -FlashInBios:$inBios)
     # --- what is the status?
     $latest = $offer.latest
     $source = [ordered]@{ name = [string]$offer.sourceName; url = [string]$offer.sourceUrl; official = $true }

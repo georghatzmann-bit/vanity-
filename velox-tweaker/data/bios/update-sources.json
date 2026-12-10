@@ -33,8 +33,6 @@
       "vgc"
     ],
     "updateBusy": [
-      "tiworker",
-      "trustedinstaller",
       "wusa"
     ]
   },

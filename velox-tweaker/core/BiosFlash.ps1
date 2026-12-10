@@ -287,7 +287,7 @@ function Invoke-VxBiosUsbPrepareJob($Params) {
     $vd = Get-VxProp $udata.vendors $v
     # --- the safety checks (power, game, windows) - same as every other BIOS update
     $env0 = Get-VxBiosUpdateEnv $facts
-    $checks = @(Get-VxBiosUpdateChecks $env0 $vd $udata)
+    $checks = @(Get-VxBiosUpdateChecks $env0 $vd $udata -FlashInBios)
     if (-not (Test-VxBiosChecksPass $checks)) {
         Write-VxLog 'warn' 'BIOS-Stick: nicht vorbereitet – eine Sicherheitsprüfung ist nicht bestanden.'
         Set-VxProgress 1 'Nicht gestartet'
