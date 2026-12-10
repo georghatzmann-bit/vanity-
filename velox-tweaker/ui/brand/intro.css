@@ -11,7 +11,6 @@
   font: 400 var(--vx-fs, 14px)/1.45 var(--vx-font);
   -webkit-font-smoothing: antialiased; user-select: none; cursor: default;
   contain: layout paint;
-  --vx-hair-gap: 22px;
 }
 /* while the css, the fonts and two frames are awaited the pieces are already painted and rastered (1 % opacity is not
  * visible): the first frame of the motion then costs the main thread nothing but starting the animations */
@@ -20,45 +19,48 @@
 /* the stage: the wordmark in the middle (hero) or hanging from the top-left margin (header: the installer) */
 .vx-stage {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding-bottom: 5%;
+  padding-bottom: 5%; container-type: normal;
 }
-.vx-lock { position: relative; flex: none; width: var(--vx-lockw, clamp(220px, 34vw, 460px)); aspect-ratio: 228.52 / 60; }
+/* perspective: the V stands up out of the ground like a plate being raised (rotateX on the compositor) */
+.vx-lock { position: relative; flex: none; width: var(--vx-lockw, clamp(220px, 34vw, 460px)); aspect-ratio: 228.52 / 60; perspective: 900px; perspective-origin: 30% 80%; }
 .vx--header .vx-stage { align-items: flex-start; justify-content: flex-start; padding: 44px 0 0 var(--vx-m, 56px); }
 .vx--header .vx-lock { width: var(--vx-lockw, 188px); }
+.vx--landing .vx-lock { transform-origin: 0 0; will-change: transform; }
+.vx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* the pieces of the wordmark: each its own layer, the letters inside a mask (overflow) they rise out of */
 .vx-pc { position: absolute; inset: 0; will-change: transform, opacity; }
+.vx-pc-v { transform-origin: 14% 100%; }
 .vx-pc-e, .vx-pc-l, .vx-pc-o, .vx-pc-x { overflow: hidden; will-change: auto; }
 .vx-svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--vx-bone); will-change: transform; }
 .vx-pc-v .vx-svg, .vx-pc-tip .vx-svg { fill: var(--vx-mark, var(--vx-signal)); will-change: auto; }
 
-/* the line: a 2 px dash crossing the window, then the hairline under the word (= the loader's track) */
-.vx-dash {
-  position: absolute; left: 0; top: calc(100% + var(--vx-hair-gap)); width: 160px; height: 2px;
-  background: var(--vx-mark, var(--vx-signal)); will-change: transform;
+/* the click: one soft pulse of light behind the mark at the moment the tip locks in, and one light edge that runs over the
+ * wordmark (a narrow band moved with transform, clipped to the letter shapes - nothing blurs, nothing stays lit) */
+.vx-glow {
+  position: absolute; left: -20%; top: -130%; width: 70%; height: 350%; opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--vx-signal-rgb), .17), rgba(var(--vx-signal-rgb), .06) 55%, rgba(var(--vx-signal-rgb), 0));
+  will-change: transform, opacity;
 }
-.vx-hair { position: absolute; left: 0; right: 0; top: calc(100% + var(--vx-hair-gap)); height: 2px; }
-.vx-track { position: absolute; inset: 0; background: var(--vx-mark, var(--vx-signal)); opacity: .28; will-change: opacity; }
-.vx-seg {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--vx-mark, var(--vx-signal));
-  transform: translate3d(-100%, 0, 0); opacity: 0; transform-origin: 0 50%;
+.vx-sheen { position: absolute; inset: 0; pointer-events: none; }
+.vx-sheen-band {
+  position: absolute; left: 0; top: -12%; width: 26%; height: 124%; opacity: 0; will-change: transform, opacity;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .5) 52%, rgba(255, 255, 255, 0) 100%);
 }
-.vx--running .vx-track { opacity: 0; }
-/* the loader: waiting (a segment sliding along the track) or measured (the track fills) - transform only */
-.vx--settled:not(.vx--det):not(.vx--done):not(.vx--noload) .vx-seg { opacity: 1; animation: vx-seek 1.5s var(--vx-ease-soft) infinite; }
-@keyframes vx-seek { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(294%, 0, 0); } }
-.vx--det .vx-seg { opacity: 1; width: 100%; transform: scaleX(var(--p, 0)); transition: transform var(--vx-t) var(--vx-ease-soft); }
-.vx--det.vx--done .vx-seg { opacity: 1; }
-.vx--settled .vx-dash, .vx--static .vx-dash, .vx--reduced .vx-dash, .vx--noload .vx-seg { display: none; }
-.vx--settled .vx-pc, .vx--settled .vx-svg { will-change: auto; }
+.vx--settled .vx-pc, .vx--settled .vx-svg, .vx--settled .vx-glow, .vx--settled .vx-sheen-band { will-change: auto; }
 
-.vx-load { position: absolute; left: 0; right: 0; top: calc(100% + var(--vx-hair-gap) + 18px); opacity: 1; }
+/* the loader (no line anywhere): a quiet status text with a small citrus dot and, when it is measured, a percentage - at the
+ * bottom of the window, never under the word. The dot breathes (opacity) while VELOX waits. */
+.vx-load { position: absolute; left: 0; right: 0; bottom: clamp(44px, 10vh, 84px); display: flex; justify-content: center; padding: 0 var(--vx-m, 56px); opacity: 1; pointer-events: none; }
 .vx--noload .vx-load { display: none; }
-.vx-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; color: var(--vx-ash); font-size: 13px; }
-.vx-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vx-pct { font-variant-numeric: tabular-nums; color: var(--vx-ash-2); }
+.vx-meta { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; color: var(--vx-ash); font-size: 13px; }
+.vx-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--vx-mark, var(--vx-signal)); opacity: .9; }
+.vx--settled:not(.vx--det):not(.vx--done):not(.vx--noload) .vx-dot { animation: vx-breathe 1.4s var(--vx-ease-soft) infinite alternate; }
+@keyframes vx-breathe { from { opacity: .3; } to { opacity: 1; } }
+.vx-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vx-pct { flex: none; font-variant-numeric: tabular-nums; color: var(--vx-bone-2); font-weight: 600; min-width: 4ch; }
+.vx-pct:empty { display: none; }
 .vx--done .vx-load { opacity: 0; transition: opacity var(--vx-t-fast) linear; }
-.vx-stage { container-type: normal; }
 
 /* content the host puts under the word (the installer's welcome). It arrives when the intro settles. */
 .vx-slot { position: absolute; left: var(--vx-m, 56px); right: var(--vx-m, 56px); top: 132px; bottom: 36px; z-index: 2; user-select: text; }
@@ -104,5 +106,5 @@
 @media (prefers-reduced-motion: reduce) {
   .vx-btn { transition: none; }
   .vx--noload .vx-slot { transform: none; }
-  .vx-seg { animation: none !important; }
+  .vx-dot { animation: none !important; }
 }

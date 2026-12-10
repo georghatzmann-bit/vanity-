@@ -11,7 +11,7 @@
   animation-duration: .001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
   transition: none !important; scroll-behavior: auto !important;
 }
-:root[data-motion="off"] .fly-dot, :root[data-motion="off"] .fx-power { display: none !important; }
+:root[data-motion="off"] .fly-dot { display: none !important; }
 :root[data-motion="off"] ::view-transition-group(*), :root[data-motion="off"] ::view-transition-old(*), :root[data-motion="off"] ::view-transition-new(*) { animation: none !important; }
 
 /* ------------------------------------------------------------------ page transitions */
@@ -40,16 +40,26 @@
 /* the dot that travels from a switched tweak into the apply bar (ui.js flyTo) */
 .fly-dot { position: fixed; z-index: 70; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); pointer-events: none; }
 
-/* ------------------------------------------------------------------ the confirmation moment (motion.js powerUp) */
-.fx-power { position: fixed; inset: 0; z-index: 75; pointer-events: none; }
-.fx-card {
-  position: absolute; transform: translate(-50%, -50%); min-width: 280px; padding: 28px 40px 26px; text-align: center;
-  background: var(--s1); border-radius: var(--r-l); box-shadow: inset 0 0 0 1px var(--vx-line-2);
+/* ------------------------------------------------------------------ the confirmation (ui.js toast with signature)
+ * VELOX 4.1: no card in the middle of the screen. A finished change is confirmed where the other messages are - the toast
+ * at the bottom - with the brand's tip locking into the V (once) and one light edge across the toast. Transform and opacity
+ * only; Reduziert / Aus show the toast and the finished mark, nothing moves. */
+.toast-sig .toast-icon { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 0; }
+.sig-mark { display: block; overflow: visible; }
+.sig-v, .sig-tip { fill: var(--vx-mark, var(--accent)); }
+.toast-glint { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.toast-glint-band { position: absolute; top: -10%; left: 0; width: 30%; height: 120%; opacity: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .14) 50%, rgba(255, 255, 255, 0)); transform: translate3d(-120%, 0, 0) skewX(-16deg); }
+:root[data-motion="full"] .toast-sig .sig-tip { animation: sig-click 460ms var(--ease) 140ms both; }
+:root[data-motion="full"] .toast-sig .sig-mark { animation: sig-press 240ms var(--ease) 480ms both; }
+:root[data-motion="full"] .toast-glint-band { animation: sig-glint 720ms var(--ease-soft) 460ms both; }
+@keyframes sig-click {
+  0% { opacity: 0; transform: translate3d(-7px, 7px, 0); animation-timing-function: cubic-bezier(.45, 0, .85, .55); }
+  25% { opacity: 1; }
+  74% { opacity: 1; transform: translate3d(1.2px, -1.2px, 0); animation-timing-function: var(--ease); }
+  100% { opacity: 1; transform: none; }
 }
-.fx-num { font: 700 64px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); }
-.fx-label { margin-top: 10px; font: 600 16px/1.3 var(--font); color: var(--text-2); }
-.fx-label-only { font: 700 24px/1.2 var(--font-display); color: var(--text); letter-spacing: -.015em; margin-top: 0; }
-.fx-line { margin-top: 18px; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: 0 50%; }
+@keyframes sig-press { 0% { transform: none; } 30% { transform: translate3d(0, 1px, 0); } 100% { transform: none; } }
+@keyframes sig-glint { 0% { opacity: 1; transform: translate3d(-120%, 0, 0) skewX(-16deg); } 100% { opacity: 1; transform: translate3d(420%, 0, 0) skewX(-16deg); } }
 
 /* ------------------------------------------------------------------ theme switch: ripple (View Transitions) or a cross-fade */
 :root.vt-theme .view { view-transition-name: none; }
@@ -108,5 +118,5 @@
 /* print: no theme and no motion leaks into a printed page (the BIOS list stays black on white) */
 @media print {
   :root:root:root, :root:root:root body, :root:root:root body *, :root:root:root *::before, :root:root:root *::after { transition: none !important; animation: none !important; }
-  .fx-power, #splash { display: none !important; }
+  #splash { display: none !important; }
 }

@@ -1,6 +1,7 @@
 // Frame-time measurement of the start sequence in Chromium (Playwright). Evidence for "the intro does not stutter".
 //
 //   PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node brand/tools/measure-intro.mjs [--assert] [--runs 3] [--cpu 4] [--json out.json]
+//   --only <text> measures just the surfaces whose name contains the text.
 //   (tests/ui/run-ui-tests.mjs runs it with --assert, so a regression of the intro's smoothness fails the suite)
 //
 // For each surface (in-app splash against the mock server, VELOX.exe start screen, installer) it records the frames
@@ -108,7 +109,8 @@ function compositorStats(ev, sync) {
 const browser = await chromium.launch({ headless: true });
 const out = {};
 let bad = 0;
-for (const S of SURFACES) {
+const ONLY = arg('--only', '');
+for (const S of SURFACES.filter((x) => !ONLY || x.name.includes(ONLY))) {
   out[S.name] = [];
   for (let run = 0; run < RUNS; run++) {
     if (S.prep) await S.prep();

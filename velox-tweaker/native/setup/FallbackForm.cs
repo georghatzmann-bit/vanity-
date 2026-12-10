@@ -121,7 +121,7 @@ namespace Velox.Setup
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Brand.DrawAppIcon(g, new RectangleF(S(32), S(28), S(52), S(52)));
             if (_pct >= 0)
-                Brand.DrawLoader(g, new RectangleF(S(32), ClientSize.Height - S(84), ClientSize.Width - S(64), S(2)), _k, 0, _pct);
+                Brand.DrawLoader(g, new RectangleF(S(32), ClientSize.Height - S(88), ClientSize.Width - S(64), S(22)), _k, 0, _pct);
         }
 
         private void Browse()

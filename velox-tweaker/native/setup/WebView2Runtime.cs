@@ -187,8 +187,8 @@ namespace Velox.Setup
             using (var f = Brand.UiFont(16 * _k, FontStyle.Bold))
                 TextRenderer.DrawText(g, "Microsoft WebView2 wird installiert", f, new Point((int)(pad + 64 * _k), pad + (int)(4 * _k)), Brand.Text);
             using (var f = Brand.UiFont(14 * _k, FontStyle.Regular))
-                TextRenderer.DrawText(g, _status, f, new Point((int)(pad + 64 * _k), pad + (int)(30 * _k)), Brand.Muted);
-            Brand.DrawLoader(g, new RectangleF(pad, ClientSize.Height - pad - 2 * _k, ClientSize.Width - 2 * pad, 2 * _k), _k, Environment.TickCount / 1000.0, -1);
+                TextRenderer.DrawText(g, _status, f, new Point((int)(pad + 80 * _k), pad + (int)(30 * _k)), Brand.Muted);
+            Brand.DrawLoader(g, new RectangleF(pad + 64 * _k, pad + 28 * _k, ClientSize.Width - 2 * pad - 64 * _k, 24 * _k), _k, Environment.TickCount / 1000.0, -1);
         }
 
         protected override void Dispose(bool disposing) { if (disposing) _anim.Dispose(); base.Dispose(disposing); }

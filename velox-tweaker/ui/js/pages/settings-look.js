@@ -4,10 +4,10 @@
 import { icon } from '../icons.js';
 import { h, segmented, optionRow, toast, radioKeys, button, badge } from '../ui.js';
 import { THEMES, CUSTOM_THEME, themeOf, applyTheme, customTheme, contrast, themeName } from '../theme.js';
-import { MOTION_LEVELS, levelOf, userChoseMotion, powerUp } from '../motion.js';
+import { MOTION_LEVELS, levelOf, userChoseMotion } from '../motion.js';
 
 const MOTION_DESC = {
-  max: 'Voll: Seiten gleiten kurz herein, Listen bauen sich nacheinander auf, Erfolge bekommen einen ruhigen Moment mit der Zahl.',
+  max: 'Voll: Seiten gleiten kurz herein, Listen bauen sich nacheinander auf, Erfolge rasten unten als kleine Bestätigung ein.',
   normal: 'Ruhig: dieselben Übergänge, nur kürzer und ohne Staffelung.',
   reduced: 'Reduziert: nur sanfte Überblendungen, nichts bewegt sich.',
   off: 'Aus: keine Animationen – alles erscheint sofort.'
@@ -111,10 +111,10 @@ export function lookSection(ctx) {
   });
   motion.dataset.testid = 'motion-level';
   const motionDesc = () => MOTION_DESC[levelOf(s())] + (osReduced && !userChoseMotion(s()) ? ' Windows wünscht weniger Bewegung – darum ist „Reduziert“ voreingestellt.' : '');
-  const demo = button({ label: 'Vorschau', icon: 'sparkles', size: 'sm', attrs: { 'data-testid': 'powerup-demo', title: 'Zeigt den Erfolgsmoment nach einem Preset oder Tuning' }, onClick: () => {
+  const demo = button({ label: 'Vorschau', icon: 'sparkles', size: 'sm', attrs: { 'data-testid': 'powerup-demo', title: 'Zeigt die Bestätigung nach einem Preset oder Tuning' }, onClick: () => {
     const lv = levelOf(s());
-    if (lv === 'reduced' || lv === 'off') { toast({ type: 'info', title: 'Animationen sind ' + (lv === 'off' ? 'aus' : 'reduziert'), text: 'Dann gibt es den Erfolgsmoment nur als Meldung.' }); return; }
-    powerUp({ value: 12, from: 0, prefix: '+', label: 'So zeigt VELOX einen Erfolg' });
+    if (lv === 'reduced' || lv === 'off') { toast({ type: 'info', title: 'Animationen sind ' + (lv === 'off' ? 'aus' : 'reduziert'), text: 'Dann gibt es die Bestätigung nur als Meldung ohne Bewegung.' }); return; }
+    toast({ type: 'ok', signature: true, title: '12 Änderungen angewendet', text: 'So zeigt VELOX einen Erfolg: unten, ruhig, ohne Vollbild.' });
   } });
   const motionRow = optionRow({ icon: 'motion', title: 'Animationen', desc: motionDesc(), control: null });
   motionRow.classList.add('opt-row-stack');

@@ -2,13 +2,13 @@
 // from Einstellungen. Steps: Dein PC (hardware profile + games) -> Dein Ziel (Gaming / Esport / Laptop /
 // Streamer / Sicher) -> Aussehen (theme + animation level) -> KI (optional, Claude Code one-click install)
 // -> Vorschau (the recommended Grundpaket + Module with the diff count) -> Anwenden (one apply job, a
-// restore point per settings.restorePoints) -> Fertig (powerUp). Completion is stored in settings.setup.
+// restore point per settings.restorePoints) -> Fertig. Completion is stored in settings.setup.
 // It only composes what already exists: the scan profile, games-detect, presets.js (composePreset /
 // presetPlan / applyPreset), settings-look.js, settings-ai.js and the apply job. Backend: core/Setup.ps1.
 import { icon, wordmark } from '../icons.js';
 import { h, clear, button, badge, riskBadge, needsBadge, openLayer, segmented, confirmDialog, spinner, plural, toast, append, fmtNumber, radioKeys } from '../ui.js';
 import { request } from '../api.js';
-import { countUp, powerUp, animating, staggerIn } from '../motion.js';
+import { countUp, animating, staggerIn } from '../motion.js';
 import { describeProfile } from './overview.js';
 import { presetKit, parsePresetKey, composePreset, presetPlan, changeCount, applyPreset } from './presets.js';
 import { lookSection } from './settings-look.js';
@@ -368,9 +368,7 @@ export function openSetup(ctx, opts = {}) {
       S.done = true;
       S.busy = false;
       go(steps().length - 1);
-      // the finale: the real count rolls up in the middle of the screen (the wizard covers the whole window)
-      const at = { x: Math.round(innerWidth / 2), y: Math.round(Math.min(innerHeight * 0.42, 340)) };
-      setTimeout(() => powerUp(count ? Object.assign({ value: count, from: 0, prefix: '+', label: count === 1 ? 'Änderung angewendet' : 'Änderungen angewendet' }, at) : Object.assign({ label: 'Dein PC ist eingerichtet' }, at)), 420);
+      // the finale is the Fertig page itself (its count rolls up there); the confirmation toast is the apply job's own
     } finally { S.busy = false; nextBtn.disabled = false; backBtn.disabled = false; }
   }
 

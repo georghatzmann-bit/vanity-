@@ -165,7 +165,7 @@ namespace Velox.Host
             base.OnPaint(e);
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            // brand/: ink ground, the mark, bone title, ash status, the kit's hairline loader. Left-aligned on one edge.
+            // brand/: ink ground, the mark, bone title, ash status, the kit's dot loader (no line). Left-aligned on one edge.
             int m = S(32);
             Brand.DrawLogo(g, new RectangleF(m, S(36), S(56), S(52)), 0);
             using (var f = Brand.UiFont(22 * _k, FontStyle.Bold))
@@ -173,9 +173,9 @@ namespace Velox.Host
             if (_test)
                 using (var f = Brand.UiFont(12 * _k, FontStyle.Regular))
                     TextRenderer.DrawText(g, "Testmodus", f, new Rectangle(m, S(20), ClientSize.Width - 2 * m, S(18)), Brand.Ok, TextFormatFlags.Right | TextFormatFlags.NoPadding);
-            Brand.DrawLoader(g, new RectangleF(m, S(176), ClientSize.Width - 2 * m, S(2)), _k, Environment.TickCount / 1000.0, -1);
+            Brand.DrawLoader(g, new RectangleF(m, S(188), ClientSize.Width - 2 * m, S(22)), _k, Environment.TickCount / 1000.0, -1);
             using (var f = Brand.UiFont(13 * _k, FontStyle.Regular))
-                TextRenderer.DrawText(g, _status, f, new Rectangle(m, S(190), ClientSize.Width - 2 * m, S(22)), Brand.Muted, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, _status, f, new Rectangle(m + S(16), S(190), ClientSize.Width - 2 * m - S(16), S(22)), Brand.Muted, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

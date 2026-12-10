@@ -80,29 +80,28 @@ namespace Velox.Native
         }
 
         /// <summary>
-        /// The kit's loader (brand/intro.css .vx-hair): a 2 px line, its track at 28 % citrus. pct &lt; 0 = indeterminate
-        /// (a segment slides along every 1.5 s, <paramref name="seconds"/> = a running clock); 0..100 = the finished
-        /// part in citrus.
+        /// The kit's loader (brand/intro.css .vx-dot, .vx-pct; VELOX 4.1 has no line anywhere): a small citrus dot at the left of
+        /// the row <paramref name="r"/> and, when measured, the percentage right-aligned in it. pct &lt; 0 = indeterminate (the
+        /// dot breathes, 1.4 s each way, <paramref name="seconds"/> = a running clock); 0..100 = a solid dot and "NN %".
+        /// Callers draw their status text right of the dot (16 * k from the row's left edge).
         /// </summary>
         public static void DrawLoader(Graphics g, RectangleF r, float k, double seconds, double pct)
         {
             var mode = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.None;
-            float thick = Math.Max(1, (float)Math.Round(2 * k));
-            float y = (float)Math.Round(r.Y), x0 = (float)Math.Round(r.X), w = (float)Math.Round(r.Width);
-            using (var track = new SolidBrush(Color.FromArgb(71, Accent))) g.FillRectangle(track, x0, y, w, thick);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float d = 7f * k, cy = r.Y + r.Height / 2f;
+            double a = 1.0;
             if (pct < 0)
             {
-                double u = (seconds % 1.5) / 1.5;
-                double a = u < 0.5 ? 2 * u * u : 1 - Math.Pow(-2 * u + 2, 2) / 2;     // ease in-out across the track
-                float segW = w * 0.34f, sx = x0 + (float)((w + segW) * a) - segW;
-                float l = Math.Max(x0, sx), rgt = Math.Min(x0 + w, sx + segW);
-                if (rgt - l >= 1) using (var b = new SolidBrush(Accent)) g.FillRectangle(b, l, y, rgt - l, thick);
+                double u = (seconds % 2.8) / 1.4, w = u <= 1 ? u : 2 - u;
+                a = 0.3 + 0.7 * (w < 0.5 ? 2 * w * w : 1 - Math.Pow(-2 * w + 2, 2) / 2);
             }
-            else
+            using (var b = new SolidBrush(Color.FromArgb((int)Math.Round(255 * a), Accent))) g.FillEllipse(b, r.X, cy - d / 2f, d, d);
+            if (pct >= 0)
             {
-                float fw = (float)Math.Round(w * Math.Max(0, Math.Min(100, pct)) / 100.0);
-                if (fw >= 1) using (var b = new SolidBrush(Accent)) g.FillRectangle(b, x0, y, fw, thick);
+                string txt = (int)Math.Round(Math.Max(0, Math.Min(100, pct))) + " %";
+                using (var f = UiFont(13 * k, FontStyle.Bold))
+                    TextRenderer.DrawText(g, txt, f, Rectangle.Round(r), Text, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             g.SmoothingMode = mode;
         }

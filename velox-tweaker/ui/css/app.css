@@ -1169,18 +1169,23 @@ kbd {
 /* ------------------------------------------------------------------ splash (brand/intro.js), ended */
 /* #splash is the intro's container: plain ink from the first frame (no flash before the module
    loads), the intro fills it. It fades out (opacity, about 200 ms) after the hand-over. */
-.splash { position: fixed; inset: 0; z-index: 90; background: var(--bg); transition: opacity var(--t) linear; }
+/* The ground is a layer of its own (::before) so that the hand-over can fade it while the wordmark flies to the sidebar. */
+.splash { position: fixed; inset: 0; z-index: 90; transition: opacity var(--t) linear; }
+.splash::before { content: ""; position: absolute; inset: 0; background: var(--bg); transition: opacity 360ms var(--ease-soft); }
+.splash .vx, .splash .vx-host, .splash-stage.vx-host { background: transparent; }
 .splash.gone { opacity: 0; pointer-events: none; }
+.splash.landing { pointer-events: none; }
+.splash.landing::before { opacity: 0; }
 /* .vx-host (intro.css) sets position: relative - the stage must keep filling the window */
 .splash-stage, .splash-stage.vx-host { position: absolute; inset: 0; }
 /* the app's own lines in the intro's slot (first scan under VELOX.exe, where the intro's loader is
-   already handed over): status, a hairline with the accent fill, the reassurance */
-.splash-scan { display: grid; gap: 10px; width: min(520px, 100%); animation: splash-scan-in var(--t-mid) var(--ease) both; }
+   already handed over): a dot, the step, the percentage - no line, the reassurance */
+.splash-scan { display: grid; gap: 12px; width: min(520px, 100%); animation: splash-scan-in var(--t-mid) var(--ease) both; }
 @keyframes splash-scan-in { from { opacity: 0; transform: translateY(8px); } }
-.splash-scan-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 13px; color: var(--vx-ash); }
-.splash-scan-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.splash-scan-pct { font: 400 12px/1 var(--font); color: var(--vx-ash-2); font-variant-numeric: tabular-nums; }
-.splash-scan .pbar { height: 2px; }
+.splash-scan-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--vx-ash); }
+.splash-scan-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--vx-mark, var(--vx-signal)); animation: vx-breathe 1.4s var(--vx-ease-soft) infinite alternate; }
+.splash-scan-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.splash-scan-pct { flex: none; font: 600 13px/1 var(--font); color: var(--vx-bone-2); font-variant-numeric: tabular-nums; }
 .splash-hint { font-size: var(--fs-3); color: var(--vx-ash-2); }
 .ended { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 24px; background: rgba(var(--vx-ink-rgb), .94); opacity: 0; transition: opacity 400ms var(--ease); }
 .ended.show { opacity: 1; }
@@ -1258,6 +1263,7 @@ kbd {
 :root[data-motion="reduced"] .enter, :root[data-motion="reduced"] .page, :root[data-motion="reduced"] .dialog, :root[data-motion="reduced"] .drawer,
 :root[data-motion="reduced"] .palette, :root[data-motion="reduced"] .toast, :root[data-motion="reduced"] .log-line, :root[data-motion="reduced"] .radar-li,
 :root[data-motion="reduced"] .banner, :root[data-motion="reduced"] .trow-details, :root[data-motion="reduced"] .splash-scan { animation-name: fade !important; }
+:root[data-motion="reduced"] .splash-scan-dot, :root[data-motion="off"] .splash-scan-dot { animation: none !important; }
 :root[data-motion="reduced"] .toast.leaving, :root[data-motion="reduced"] .layer.closing .dialog, :root[data-motion="reduced"] .layer.closing .drawer { animation-name: fade-out !important; }
 :root[data-motion="reduced"] .btn:hover, :root[data-motion="reduced"] .card.clickable:hover, :root[data-motion="reduced"] .tile:hover, :root[data-motion="reduced"] .trow:hover,
 :root[data-motion="reduced"] .tilt:hover, :root[data-motion="reduced"] .goal:hover, :root[data-motion="reduced"] .sys-card:hover, :root[data-motion="reduced"] .btn:active, :root[data-motion="reduced"] .card.clickable:active,

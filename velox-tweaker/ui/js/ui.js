@@ -309,7 +309,22 @@ export function scoreRing({ size = 168, stroke = 12, value = null, label = 'Punk
 let toastRoot = null;
 const TOAST_ICON = { ok: 'checkCircle', info: 'info', warn: 'warn', error: 'xCircle' };
 const TOAST_LABEL = { ok: 'Erledigt', info: 'Info', warn: 'Hinweis', error: 'Fehler' };
-export function toast({ type = 'ok', title, text, action, duration }) {
+/**
+ * The confirmation mark of VELOX 4.1: the brand's V with its tip, the tip locks in (CSS transform, once). Used by the toast that
+ * confirms a finished change - it replaces the old full-screen "+N" card. Static for Reduziert / Aus (CSS decides).
+ */
+function signatureMark() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '4 0 58 62'); svg.setAttribute('width', '22'); svg.setAttribute('height', '23');
+  svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false'); svg.setAttribute('class', 'sig-mark');
+  for (const [cls, d] of [['sig-v', 'M10 14L30 56L45.55 26.1L30.55 26.1L30.66 25.89L25 14Z'], ['sig-tip', 'M47.73 21.9L56 6L41 6L32.73 21.9Z']]) {
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); svg.appendChild(p);
+  }
+  return svg;
+}
+
+export function toast({ type = 'ok', title, text, action, duration, signature = false }) {
   if (!toastRoot) {
     toastRoot = document.getElementById('toasts');
   }
@@ -323,8 +338,10 @@ export function toast({ type = 'ok', title, text, action, duration }) {
     el.classList.add('leaving');
     setTimeout(() => el.remove(), reducedMotion() ? 120 : 220);
   };
-  const el = h('div', { class: ['toast toast-' + type, sticky && 'is-sticky'], role: type === 'error' ? 'alert' : 'status', style: { '--dur': duration + 'ms' } },
-    h('div', { class: 'toast-icon' }, icon(TOAST_ICON[type] || 'info', 18)),
+  const sig = signature && type === 'ok';
+  const el = h('div', { class: ['toast toast-' + type, sticky && 'is-sticky', sig && 'toast-sig'], role: type === 'error' ? 'alert' : 'status', style: { '--dur': duration + 'ms' } },
+    sig ? h('div', { class: 'toast-glint', 'aria-hidden': 'true' }, h('i', { class: 'toast-glint-band' })) : null,
+    h('div', { class: 'toast-icon' }, sig ? signatureMark() : icon(TOAST_ICON[type] || 'info', 18)),
     h('div', { class: 'toast-body' },
       h('div', { class: 'toast-title' }, h('span', { class: 'toast-kind', text: TOAST_LABEL[type] || '' }), h('span', { text: title || '' })),
       text && h('div', { class: 'toast-text', text }),

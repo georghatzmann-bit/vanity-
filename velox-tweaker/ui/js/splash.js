@@ -47,6 +47,16 @@ if (params.has('from') || params.has('sound')) {
 }
 
 const el = () => document.getElementById('splash');
+/** Where the wordmark lands: the sidebar's word (null when the sidebar is collapsed, hidden or not laid out). */
+function sidebarWord() {
+  const w = document.querySelector('#sidebar .brand-word');
+  if (!w) return null;
+  const cs = getComputedStyle(w);
+  if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return null;
+  const r = w.getBoundingClientRect();
+  return r.width > 8 && r.height > 4 && r.left >= 0 && r.top >= 0 ? r : null;
+}
+const motionOn = () => { const m = document.documentElement.dataset.motion; return m !== 'off' && m !== 'reduced'; };
 const stage = () => document.getElementById('splash-stage');
 
 let intro = null;
@@ -144,19 +154,18 @@ export const splash = {
     if (info.hosted) {
       // the intro's own loader is already handed over: the app's lines go into its slot
       if (!scan) {
-        const status = document.createElement('span'); status.textContent = 'Hardware wird erkannt …';
+        // no line, no bar: a dot, the step in words, the percentage (the same readout as the intro's own loader)
+        const dot = document.createElement('span'); dot.className = 'splash-scan-dot'; dot.setAttribute('aria-hidden', 'true');
+        const status = document.createElement('span'); status.className = 'splash-scan-status'; status.textContent = 'Hardware wird erkannt …'; status.setAttribute('aria-live', 'polite');
         const pct = document.createElement('span'); pct.className = 'splash-scan-pct';
-        const row = document.createElement('div'); row.className = 'splash-scan-row'; row.append(status, pct);
-        const fill = document.createElement('div'); fill.className = 'pbar-fill';
-        const bar = document.createElement('div'); bar.className = 'pbar'; bar.setAttribute('role', 'progressbar');
-        bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-label', 'Systemanalyse');
-        bar.appendChild(fill);
+        const row = document.createElement('div'); row.className = 'splash-scan-row'; row.append(dot, status, pct);
         const hint = document.createElement('p'); hint.className = 'splash-hint';
         hint.textContent = 'Beim ersten Start dauert das ein paar Sekunden. Es wird nichts verändert.';
-        const box = document.createElement('div'); box.className = 'splash-scan'; box.setAttribute('role', 'status');
-        box.append(row, bar, hint);
+        const box = document.createElement('div'); box.className = 'splash-scan'; box.setAttribute('role', 'progressbar');
+        box.setAttribute('aria-valuemin', '0'); box.setAttribute('aria-valuemax', '100'); box.setAttribute('aria-label', 'Systemanalyse'); box.setAttribute('aria-valuenow', '0');
+        box.append(row, hint);
         intro.slot.appendChild(box);
-        scan = { status, pct, fill, bar };
+        scan = { status, pct, box };
       }
     } else {
       intro.status('Hardware wird erkannt …');
@@ -170,10 +179,7 @@ export const splash = {
     if (scan) {
       if (job.step) scan.status.textContent = job.step;
       scan.pct.textContent = Math.round(p * 100) + ' %';
-      const v = Math.max(0.02, p);
-      scan.fill.style.transform = 'scaleX(' + v + ')';
-      scan.bar.style.setProperty('--p', String(v));
-      scan.bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+      scan.box.setAttribute('aria-valuenow', String(Math.round(p * 100)));
     } else {
       if (job.step) intro.status(job.step);
       intro.progress(p);
@@ -184,19 +190,29 @@ export const splash = {
    * The app is ready: the intro's hand-over (it waits until the intro has settled - never cut
    * short), then a short fade, then destroy(). Resolves when #splash is hidden.
    */
-  finish() {
+  finish(onRelease) {
     if (finishing) return finishing;
     clearTimeout(fallbackTimer);
     const root = el();
     finishing = (async () => {
       if (!intro) mount({ variant: 'still', handedOver: true, sound: false });
+      let landed = false;
       if (intro) {
         intro.progress(null);
         try { await intro.done(); } catch { /* fade anyway */ }
+        // VELOX 4.1: the wordmark flies to its place in the sidebar (the app behind is already there and usable: the
+        // overlay lets every click through while it lands); without a visible sidebar word it is the plain fade
+        const target = sidebarWord();
+        if (target && root && !root.hidden && motionOn()) {
+          root.classList.add('landing');
+          if (typeof onRelease === 'function') onRelease();
+          try { landed = await intro.landOn(target); } catch { /* fade anyway */ }
+        }
       }
+      if (typeof onRelease === 'function') onRelease();
       if (root && !root.hidden) {
         root.classList.add('gone');
-        await new Promise((r) => setTimeout(r, FADE_MS));
+        await new Promise((r) => setTimeout(r, landed ? 160 : FADE_MS));
         root.hidden = true;
       }
       splash.dispose();

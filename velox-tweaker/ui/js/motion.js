@@ -7,11 +7,11 @@
 //   data-fx = max | normal (how much "full" does), data-motion-set (the user chose - Windows' wish
 //   no longer overrides it). settings.bgAnim (the 2.x living background) is no longer used.
 //
-//   import { countUp, staggerIn, powerUp, motionLevel, animating } from '../motion.js';
+//   import { countUp, staggerIn, motionLevel, animating } from '../motion.js';
 //   countUp(el, 42)                       numbers that roll up (instant with reduced / off)
 //   staggerIn(container, '.row')          staggered entrance of children (50 ms apart, at most 6)
-//   powerUp({ value: 12, label: 'Tweaks angewendet' })   the confirmation moment: a card with the number, a line that
-//                                         draws itself under it, then it leaves (no particles, no flash, no sound)
+//   (VELOX 4.1: the full-screen "+N" card is gone. A finished change is confirmed by the toast at the bottom, with the
+//   brand's tip locking in: ui.js toast({ signature: true }), styles in css/motion.css.)
 //
 // Rules (identity, "Bewegungssprache"): only transform / opacity / clip-path are animated, one snap curve, nothing
 // springs, shakes or glows, no looping background, no particles. Durations 120 / 200 / 320 / 560 ms.
@@ -22,7 +22,7 @@ const STORE = 'velox.motion';
 const SNAP = 'cubic-bezier(.2,.9,.1,1)';
 
 export const MOTION_LEVELS = [
-  { value: 'max', label: 'Voll', title: 'Seitenwechsel, gestaffelte Einblendung und der Erfolgsmoment' },
+  { value: 'max', label: 'Voll', title: 'Seitenwechsel, gestaffelte Einblendung und die Bestätigung' },
   { value: 'normal', label: 'Ruhig', title: 'Kürzer und ohne Staffelung' },
   { value: 'reduced', label: 'Reduziert', title: 'Nur sanfte Überblendungen' },
   { value: 'off', label: 'Aus', title: 'Keine Animationen' }
@@ -162,53 +162,6 @@ export function glide(pill, box) {
 export function burstFx() { return Promise.resolve(); }
 /** VELOX 2's living background is gone. Kept so callers keep working. */
 export function energize() { /* nothing */ }
-
-/**
- * The moment after a preset / a tuning / an apply job: a card with the number rolling up and a label, a 2 px accent
- * line drawing itself under it, held for a moment, then it leaves. Transform and opacity only; Voll and Ruhig play it,
- * Reduziert / Aus show nothing (the caller's toast says it in words). Resolves when it is gone.
- *   powerUp({ value: 12, from: 0, label: 'Tweaks angewendet', prefix: '+', suffix: '' })
- */
-export function powerUp(opts = {}) {
-  if (!animating()) return Promise.resolve();
-  const max = isMax();
-  const main = document.getElementById('main');
-  const mr = main ? main.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
-  const x = opts.x !== undefined ? opts.x : mr.left + mr.width / 2;
-  const y = opts.y !== undefined ? opts.y : mr.top + Math.min(mr.height * 0.42, 320);
-  const layer = document.createElement('div');
-  layer.className = 'fx-power' + (max ? ' is-max' : '');
-  layer.setAttribute('aria-hidden', 'true');
-  const card = document.createElement('div');
-  card.className = 'fx-card';
-  card.style.left = x + 'px'; card.style.top = y + 'px';
-  const hasNum = opts.value !== undefined && opts.value !== null;
-  let num = null;
-  const pre = opts.prefix === undefined ? '' : String(opts.prefix);
-  const suf = opts.suffix ? String(opts.suffix) : '';
-  if (hasNum) {
-    num = document.createElement('div'); num.className = 'fx-num';
-    num.textContent = pre + nf.format(Number(opts.from) || 0) + suf;
-    card.appendChild(num);
-  }
-  if (opts.label) { const l = document.createElement('div'); l.className = 'fx-label' + (hasNum ? '' : ' fx-label-only'); l.textContent = opts.label; card.appendChild(l); }
-  const line = document.createElement('div'); line.className = 'fx-line'; card.appendChild(line);
-  layer.appendChild(card);
-  document.body.appendChild(layer);
-  const anims = [];
-  if (card.animate) {
-    anims.push(card.animate([{ opacity: 0, transform: 'translate(-50%, calc(-50% + 10px))' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], { duration: 320, easing: SNAP, fill: 'both' }));
-    anims.push(line.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: 160, easing: SNAP, fill: 'both' }));
-  }
-  if (num) countUp(num, opts.value, { from: Number(opts.from) || 0, duration: max ? 640 : 440, format: (v) => pre + nf.format(Math.round(v)) + suf });
-  const hold = new Promise((r) => setTimeout(r, max ? 1500 : 1100));
-  return hold.then(() => new Promise((resolve) => {
-    if (!card.animate) { layer.remove(); resolve(); return; }
-    const out = card.animate([{ opacity: 1, transform: 'translate(-50%, -50%)' }, { opacity: 0, transform: 'translate(-50%, calc(-50% - 6px))' }], { duration: 200, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
-    out.onfinish = () => { layer.remove(); resolve(); };
-    out.oncancel = () => { layer.remove(); resolve(); };
-  }));
-}
 
 // ------------------------------------------------------------------ install (once, from app.js)
 let installed = false;

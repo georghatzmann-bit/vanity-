@@ -868,7 +868,7 @@ A wizard per game: Spiel & Ziel -> Analyse -> KI-Recherche -> Plan -> Messen -> 
   `data/setup/goals.json`: gaming, esport, laptop, streamer, safe; a goal is a preset key) -> Aussehen (`settings-look.js`, live) -> KI (Claude Code
   one-click install via `claudeCodeSetup`, or offline / later) -> Vorschau (`composePreset` / `presetPlan`: the real diff count, modules switchable,
   `restorePoints` mode switchable) -> one `apply` job labelled `Einrichtung: <Paket>` (`purpose: preset`, so the restore point policy of §8 applies) ->
-  Fertig (`powerUp`). It opens when `settings.setup.done === false` after the intro and the first scan; skipping stores `done + skipped`, nothing else changes.
+  Fertig. It opens when `settings.setup.done === false` after the intro and the first scan; skipping stores `done + skipped`, nothing else changes.
 - **PC-Score 2.0** (`GET /api/score` -> `{ history:[point], last, defs, goal }`, job `score-check`, card `ui/js/pages/score.js` on the Übersicht). 0-100 from
   five real signals, re-weighted over the ones that could be measured: `coverage` 30 (share of the goal's preset that is applied), `doctor` 30 (PC-Doktor
   grades of crashes / drivers / security / battery / velox), `disks` 15 (grades of disks + space, system drive free %), `startup` 15 (enabled autostart
@@ -1228,8 +1228,9 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
 - **Motion "Einrasten"** (`ui/js/motion.js`, `ui/css/motion.css`): snap curve `cubic-bezier(.2,.9,.1,1)`, soft
   `(.3,0,.1,1)`, exits `(.5,0,.9,.4)`; 120 / 200 / 320 / 560 ms; only transform / opacity / clip-path; nothing springs.
   Page change: old page 120 ms out, new page 8 px up + fade in 200 ms; lists stagger 50 ms apart (at most 6);
-  count-up numbers; the confirmation moment after a preset / tuning / apply (`powerUp`) is a card with the number and a
-  line that draws itself, no particles. Levels (Einstellungen → Aussehen): Voll / Ruhig / Reduziert / Aus
+  count-up numbers; the confirmation after a preset / tuning / apply (VELOX 4.1) is the toast at the bottom
+  (`toast({ signature: true })`, `css/motion.css`): the brand's tip locks into the V once and one light edge crosses the toast,
+  no card in the middle of the screen, no big number, no particles. Levels (Einstellungen → Aussehen): Voll / Ruhig / Reduziert / Aus
   (`settings.motion` `max|normal|reduced|off`, `data-motion` / `data-fx` on `<html>`); `settings.bgAnim` is kept in
   the file but unused. `prefers-reduced-motion` turns everything into plain fades.
 - **Start sequence** (`ui/js/splash.js` + `brand/intro.js`): `#splash` is plain ink until the module runs.
@@ -1239,7 +1240,9 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   frame (no motion, no sound, no keys); sound per `settings.startSound` (M / the sound button write it);
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
-  canvas, no worker, 1.5 s). The app renders its first page only after the intro's motion (`splash.whenCalm()`;
+  canvas, no worker; VELOX 4.1: 1.8 s long / 0.7 s short, no line anywhere, the loader is a dot + status + percentage).
+  The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (520 ms) while the overlay lets every
+  click through (`#splash.landing`); without a visible sidebar word it is the 220 ms fade. The app renders its first page only after the intro's motion (`splash.whenCalm()`;
   `#app` is `hidden` until then): no layout or paint work competes with it.
   The first-run scan reports through the intro's loader (`status()` / `progress()`), under VELOX.exe
   through the intro's slot. Then `done()` (hand-over, never cut short), a 220 ms fade, `destroy()`.
@@ -1279,7 +1282,7 @@ are AnyCPU without Prefer32Bit (64-bit process → 64-bit `powershell.exe`, 64-b
 | `native/host/` | **VELOX.exe** – the installed app: `Program.cs` (elevation, single instance), `HostForm.cs` (window + WebView2 + navigation policy), `Backend.cs` (PowerShell process + job object), `Startup.cs` (start timeout, start-up texts, diagnosis of a blocked PowerShell), `FallbackHost.cs` (no WebView2 → Edge app window), `WindowPlacement.cs` (`window.json`; every write keeps 1.2.x's `lastIntroVersion` untouched), `StartPage.cs` (the start screen as an in-memory site), `start/` (the start screen: `splash.html`, `splash.css`, `splash.js` + `start/brand/` = byte-identical copies of `brand/`, all embedded as resources `start/…`), `app.manifest` (`asInvoker`, PerMonitorV2). |
 | `native/setup/` | **VeloxSetup.exe** – installer + uninstaller: `Program.cs` (switches, AssemblyResolve, temp copy for uninstall), `SetupWindow.cs` (the only file with WebView2 types), `Installer.cs` (install/update/uninstall engine), `Payload.cs` (embedded zip), `WebView2Runtime.cs` (runtime download), `FallbackForm.cs` (plain native UI), `app.manifest` (`requireAdministrator`, PerMonitorV2). |
 | `native/setup-ui/` | installer UI: `index.html`, `setup.css`, `setup.js` (ES module) + `brand/` (byte-identical copies of the brand kit: `intro.js`, `sound.js`, `ticks.js`, `intro.css`, `kit.css`, `tokens.css`, `themes.css`, `fonts.css`, the two woff2 fonts and their OFL texts, the rest of the 2.x list is gone; was: `tokens.css`). Opening `index.html` over http shows a demo (`#update`, `#uninstall` in the URL pick the mode). |
-| `native/shared/` | `Common.cs` (Log, Util), `EmbeddedSite.cs` (embedded resources served from memory as one `https://<host>/` origin; no WebView2 types), `WebViewData.cs` (the only place that picks WebView2 user data folders + desktop-user access), `DarkUi.cs` (dark native dialogs, `Brand` = the `brand/tokens.css` palette, the mark, the kit's hairline loader), `Settings.cs` (reads `settings.json` `startSound` and `introMode`, never writes it), `NativeMethods.cs` (P/Invoke). |
+| `native/shared/` | `Common.cs` (Log, Util), `EmbeddedSite.cs` (embedded resources served from memory as one `https://<host>/` origin; no WebView2 types), `WebViewData.cs` (the only place that picks WebView2 user data folders + desktop-user access), `DarkUi.cs` (dark native dialogs, `Brand` = the `brand/tokens.css` palette, the mark, the kit's dot loader), `Settings.cs` (reads `settings.json` `startSound` and `introMode`, never writes it), `NativeMethods.cs` (P/Invoke). |
 | `native/assets/` | `velox.ico` (16, 20, 24, 32, 40, 48, 64, 96, 128, 256 px) + `velox-256.png`, rendered by `make-icon.mjs` (Chromium 1:1 + ImageMagick) from the brand kit: 16 px `brand/mark-16.svg`, 20/24 px the pixel-fitted `brand/src/fit/mark-20/24.svg`, 32–256 px `brand/src/fit/app-icon-<n>.svg` (`brand/app-icon.svg` snapped to whole pixels per size); every frame is checked pixel-identical to `brand/export/`. Both exes use it. |
 | `native/buildtool/` | net8 helper used only by the build: `pack` (payload.zip) and `verify` (checks the finished exe; compiles `shared/EmbeddedSite.cs` in and runs it against the files embedded in both exes). |
 | `native/build.sh`, `native/Build.ps1` | build `dist/VeloxSetup.exe` (Linux/macOS resp. Windows, .NET SDK 8+). Deterministic: same sources → byte-identical exe. |
@@ -1399,7 +1402,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
 
 - `variant` (since 1.3.0; `HostForm.StartVariant`): from `settings.json` `introMode`, read once at start
   (`UserSettings.IntroMode`, logged as `Startanimation: <mode> (settings.json introMode)`): `long` → `long`
-  (the long intro "Einrasten", 1.5 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
+  (the long intro "Einrasten", 1.8 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
   animation, no sound, no keys). Exception: started by the setup (`--from-setup`, which has just played the
   long intro and `celebrate()`), `long` plays `short` - not the same strike twice within seconds. `still` also
   when the start screen comes back for an error after the app was already shown (no second intro). The page
@@ -1414,7 +1417,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
   *Erneut versuchen* (primary) / *Testmodus* / *Log öffnen*. After 6 s without READY a quiet hint
   ("Beim ersten Start kann das ein paar Sekunden dauern.") hangs in the slot.
 - **Hand-over:** on `VELOX_READY` the host posts `ready`; the page answers `handover{ms}` (the rest of the
-  intro up to `calm` - the end of the motion, 1.5 s into the long intro, 0.9 s into the short one, 0
+  intro up to `calm` - the end of the motion, 1.8 s into the long intro, 0.7 s into the short one, 0
   after a skip; before the intro's clock runs the whole intro + 450 ms boot lead - plus the 430 ms
   hand-over), calls `intro.done()` and posts `continue` when it resolves; the host navigates on `continue` to
   `<app url>&from=host[&sound=on|off]`. A ready backend therefore waits at most for the rest of the intro
@@ -1529,7 +1532,7 @@ list; locked ones on reboot) and empty folders → delete the registry entry →
 | setup → page | `init{version, mode: install\|update\|uninstall, installedVersion, dir, defaultDir, sizeMB, freeMB, running}` · `folder{dir, error, freeMB}` · `running{running}` · `progress{percent, step, file}` (≤ ~30/s) · `done{mode, launched}` · `error{message, hint}` |
 
 Screens (one continuous surface, `brand/README.md` "How each surface embeds it"): the intro is
-`brand/intro.js` **long** ("Einrasten", 1.5 s, settles at 1.5 s; VELOX 3) with sound
+`brand/intro.js` **long** ("Einrasten", 1.8 s, settles at 1.8 s; VELOX 4.1) with sound
 (`short` for `/uninstall`), `place: 'header'`, `loader: false`; it does not follow `introMode` (that is the
 app's start, the installer is a one-off); Esc /
 Enter / Space / *Überspringen* or a click skip it, M / the sound button mute it (`prefers-reduced-motion` →
@@ -1557,7 +1560,7 @@ aurora, gradients or glow in the UI; the only light and sparks are the kit's int
 
 Native fallbacks (`DarkDialog`, the setup's `FallbackForm`, the WebView2 download window, VELOX.exe's
 `FallbackForm`) use the same palette (`Brand` in `DarkUi.cs` = `brand/tokens.css`), the mark / app-icon
-drawing and the kit's hairline loader with a 2 px signal segment; buttons are solid signal with ink text or
+drawing and the kit's dot loader (`DrawLoader`: a breathing signal dot, the percentage when measured - no line); buttons are solid signal with ink text or
 hairline.
 
 ### Build & checks

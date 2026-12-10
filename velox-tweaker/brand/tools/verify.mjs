@@ -1,7 +1,7 @@
 // Browser checks for the VELOX 3 kit (brand/intro.js, ticks.js, fonts, themes). Dev only; needs Playwright + Chromium.
 //   PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node brand/tools/verify.mjs
 // Serves brand/ on a free local port and checks: the host page's own variables stay untouched, CSP is clean, the fonts load
-// from the kit, no canvas / worker, the pieces animate and settle at 1500 ms, skip (Esc), mute (M, remembered), the keyboard
+// from the kit, no canvas / worker, the pieces animate and settle at 1800 ms, skip (Esc), mute (M, remembered), the keyboard
 // is released after done(), still / reduced / short variants, status + progress, the installer slot and finale, the progress
 // line, every theme's data (generator checks, copies identical), and real-time frame timing (no frame over 25 ms).
 import http from 'node:http';
@@ -56,8 +56,9 @@ async function open(q, o = {}) {
 {
   const p = await open('sound=0');
   const t = await p.evaluate(() => ({ tl: window.__intro.timeline(), thread: window.__intro.thread, canvases: document.querySelectorAll('canvas').length, anims: document.getAnimations().length, hostVars: window.__before === window.__after }));
-  ok('long intro: 1500 ms timeline', t.tl.name === 'long' && t.tl.settled === 1500 && t.tl.calm === 1500);
-  ok('no canvas, no worker; Web Animations run', t.canvases === 0 && t.thread === 'compositor' && t.anims >= 8 && p.workers().length === 0, `${t.anims} animations`);
+  ok('long intro: 1800 ms timeline', t.tl.name === 'long' && t.tl.settled === 1800 && t.tl.calm === 1800);
+  ok('no line anywhere in the intro; the light elements exist (glow, light edge)', await p.evaluate(() => !document.querySelector('.vx-dash, .vx-hair, .vx-track, .vx-seg') && !!document.querySelector('.vx-glow') && document.querySelectorAll('.vx-sheen-band').length === 2));
+  ok('no canvas, no worker; Web Animations run', t.canvases === 0 && t.thread === 'compositor' && t.anims >= 9 && p.workers().length === 0, `${t.anims} animations`);
   ok('the host page keeps its own variables', t.hostVars);
   ok('fonts come from the kit', await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 13px "Hanken Grotesk"', 'VELOX') && document.fonts.check('700 20px "Bricolage Grotesque"', 'VELOX') && getComputedStyle(document.querySelector('.vx-label')).fontFamily.includes('Hanken Grotesk'); }));
   await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 4000 });
@@ -78,7 +79,7 @@ async function open(q, o = {}) {
   await p.keyboard.press('Escape');
   ok('Esc skips to the settled pose', await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 1500 }).then(() => true, () => false));
   await p.evaluate(() => window.__intro.status('Dienst wird gestartet')); await p.evaluate(() => window.__intro.progress(0.4));
-  ok('progress is a scale, the readout says 40 %', await p.evaluate(() => document.querySelector('.vx-pct').textContent === '40 %' && getComputedStyle(document.querySelector('.vx-seg')).transform !== 'none'));
+  ok('progress is text: the readout says 40 %, there is no line anywhere', await p.evaluate(() => document.querySelector('.vx-pct').textContent === '40 %' && !document.querySelector('.vx-seg, .vx-track, .vx-hair, .vx-dash')));
   await p.evaluate(() => window.__intro.done());
   ok('done(): the keyboard is released', await p.evaluate(() => !window.__intro.keysActive && document.querySelector('.vx.vx--done') !== null));
   await p.evaluate(() => window.__intro.destroy());
@@ -91,7 +92,7 @@ async function open(q, o = {}) {
   ok('still: end pose at once, no controls, no keys', await p.evaluate(() => document.querySelector('.vx.vx--settled') && document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).length === 0 && document.querySelector('.vx-skip').hidden && !window.__intro.keysActive));
   await p.ctx.close();
   p = await open('v=short&sound=0');
-  ok('short: settles at 900 ms', await p.evaluate(() => window.__intro.timeline().settled === 900));
+  ok('short: settles at 700 ms', await p.evaluate(() => window.__intro.timeline().settled === 700));
   await p.ctx.close();
   p = await open('sound=0', { reduced: true });
   ok('reduced motion: the 240 ms fade', await p.evaluate(() => window.__intro.timeline().name === 'reduced' && window.__intro.timeline().settled === 240));
@@ -107,9 +108,9 @@ async function open(q, o = {}) {
   await p.evaluate(() => { const s = window.__intro.slot; const d = document.createElement('div'); d.id = 'bar'; s.appendChild(d); window.__bar = window.__VeloxTicks.mount(d, { status: 'Dateien werden kopiert' }); window.__bar.set(0.5); });
   await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 3000 });
   ok('slot arrives after the settle; the keyboard is released (installer)', await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return getComputedStyle(document.querySelector('.vx-slot')).opacity === '1' && !window.__intro.keysActive; }));
-  ok('progress line: 50 %, fill is one scaled element, no canvas', await p.evaluate(() => /^scaleX\(0?\.5(0+)?\)$/.test(document.querySelector('.vx-ticks-fill').style.transform) && !document.querySelector('.vx-ticks canvas')));
+  ok('progress readout: 50 %, aria-valuenow follows, no line, no canvas', await p.evaluate(() => document.querySelector('.vx-ticks-pct').textContent === '50 %' && document.querySelector('.vx-ticks').getAttribute('aria-valuenow') === '50' && !document.querySelector('.vx-ticks-line, .vx-ticks-fill, .vx-ticks canvas')));
   const fin = await p.evaluate(async () => { const t0 = performance.now(); await window.__intro.celebrate(); return performance.now() - t0; });
-  ok('celebrate(): the finale takes ~0.7 s', fin > 500 && fin < 1200, Math.round(fin) + ' ms');
+  ok('celebrate(): the finale takes ~0.9 s', fin > 500 && fin < 1300, Math.round(fin) + ' ms');
   await p.ctx.close();
 }
 // ---- 5. themes + copies

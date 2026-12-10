@@ -14,7 +14,7 @@ import { startTour, tourOpen, stopTour } from './tour.js';
 import { installPerf, idle } from './perf.js';
 // ---- Themes & Motion (VELOX 2.0): colour themes + the app-wide motion system
 import { applyThemeSettings } from './theme.js';
-import { applyMotion, installMotion, pageTransition, glide, enterPage, powerUp } from './motion.js';
+import { applyMotion, installMotion, pageTransition, glide, enterPage } from './motion.js';
 
 import overview from './pages/overview.js';
 import tweaks from './pages/tweaks.js';
@@ -1016,7 +1016,6 @@ async function follow(jobId, type, opts = {}) {
   if (type === 'plan-apply' && job.status === 'done' && job.result && job.result.actions) { ctx.cache.clean = null; }
   if (meta.mutating && job.status !== 'error') { ctx.cache.backups = null; ctx.cache.restorePoints = null; ctx.emit('backups'); }
 
-  if (job.status === 'done' && !opts.noCelebrate && ['apply', 'plan-apply', 'detweak', 'restore', 'plan-undo', 'run-action'].includes(type)) celebrate(type, job.result || {});
   // quietError: the page shows the error itself (e.g. the KI-Optimierer with its way out) - a sticky
   // toast saying the same would only cover the content
   const quietError = typeof opts.quietError === 'function' ? opts.quietError() : !!opts.quietError;
@@ -1072,17 +1071,6 @@ function detweakLine(r) {
   return parts.join(' · ');
 }
 
-/** ---- Themes & Motion: the POWER-UP moment when something worked out completely - the real count. */
-function celebrate(type, r) {
-  if (setupOpen()) return;   // the Einrichtungs-Assistent ends with its own power-up
-  const res = r.results || [];
-  if (res.some(x => x && x.ok === false) || r.failed) return;
-  if (type === 'plan-apply' && !res.length) return;
-  const n = type === 'restore' || type === 'plan-undo' ? (r.restored || 0) : type === 'detweak' ? (r.reset || 0) : res.filter(x => x && x.ok !== false).length;
-  const label = type === 'apply' || type === 'plan-apply' ? (n === 1 ? 'Änderung angewendet' : 'Änderungen angewendet') : type === 'detweak' ? 'Werte zurückgesetzt' : type === 'restore' || type === 'plan-undo' ? 'Werte wiederhergestellt' : 'Erledigt';
-  setTimeout(() => powerUp(n > 0 ? { value: n, from: 0, prefix: type === 'apply' || type === 'plan-apply' ? '+' : '', label } : {}), 380);
-}
-
 function applyResultLocally(type, r) {
   if ((type === 'apply' || type === 'revert' || type === 'plan-apply') && Array.isArray(r.results)) {
     for (const x of r.results) if (x && x.id && x.status) ctx.state.statuses[x.id] = x.status;
@@ -1121,7 +1109,7 @@ function resultToast(type, r, opts = {}) {
       const W = ctx.words();
       const noun = removed ? ['App', 'Apps', 'entfernt'] : allOff ? [W.tweak, W.tweaks, W.reverted] : [W.tweak, W.tweaks, 'angewendet'];
       toast({
-        type: fail ? 'warn' : 'ok',
+        type: fail ? 'warn' : 'ok', signature: !fail,
         title: fail ? ok + ' erledigt, ' + fail + ' fehlgeschlagen' : (opts.doneTitle || (res.length ? plural(ok, noun[0], noun[1]) + inDuration(r) + ' ' + noun[2] : exs && !acts ? plural(exs, 'Einstellung', 'Einstellungen') + ' gesetzt' : plural(acts, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' erledigt')),
         text: fail && firstErr ? tweakName(firstErr.id) + ': ' + (firstErr.error || 'Fehler') : removed ? 'Nicht rückgängig zu machen. Neu installieren geht über den Microsoft Store.' + needsSuffix(r.needs).replace(' · ', ' ') : successLine(r.needs, anyRemoved),
         action: r.undoable && !removed ? { label: 'Rückgängig', onClick: () => undoBackups(r.backupIds || []) } : null
@@ -1137,7 +1125,7 @@ function resultToast(type, r, opts = {}) {
       const W = ctx.words();
       const noun = removed ? ['App', 'Apps', 'entfernt'] : type === 'apply' ? [W.tweak, W.tweaks, 'angewendet'] : [W.tweak, W.tweaks, W.reverted];
       toast({
-        type: fail ? 'warn' : 'ok',
+        type: fail ? 'warn' : 'ok', signature: !fail && type === 'apply',
         title: fail ? ok + ' erledigt, ' + fail + ' fehlgeschlagen' : (opts.doneTitle || plural(ok, noun[0], noun[1]) + inDuration(r) + ' ' + noun[2]),
         text: fail && firstErr ? tweakName(firstErr.id) + ': ' + (firstErr.error || 'Fehler') : removed ? 'Nicht rückgängig zu machen. Neu installieren geht über den Microsoft Store.' + needsSuffix(r.needs).replace(' · ', ' ') : successLine(r.needs, anyRemoved),
         action: r.backupId && !removed ? { label: 'Rückgängig', onClick: () => undoBackups([r.backupId]) } : null
@@ -1153,7 +1141,7 @@ function resultToast(type, r, opts = {}) {
       break;
     }
     case 'restorepoint-clean': toast({ type: r.failed ? 'warn' : 'ok', title: r.removed ? plural(r.removed, 'alter Wiederherstellungspunkt', 'alte Wiederherstellungspunkte') + ' gelöscht' : 'Nichts zu löschen', text: r.failed ? r.failed + ' konnten nicht gelöscht werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Der erste VELOX-Wiederherstellungspunkt bleibt als Sicherheitsnetz erhalten.' }); break;
-    case 'restore': case 'plan-undo': toast({ type: r.failed ? 'warn' : 'ok', title: plural(r.restored || 0, 'Wert', 'Werte') + ' wiederhergestellt', text: r.failed ? r.failed + ' konnten nicht zurückgesetzt werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Dein PC ist wieder auf dem Stand vor dieser Änderung.' + needsSuffix(r.needs).replace(' · ', ' ') }); break;
+    case 'restore': case 'plan-undo': toast({ type: r.failed ? 'warn' : 'ok', signature: !r.failed, title: plural(r.restored || 0, 'Wert', 'Werte') + ' wiederhergestellt', text: r.failed ? r.failed + ' konnten nicht zurückgesetzt werden' + (r.errors && r.errors.length ? ': ' + friendlyError(r.errors[0]) : '.') : 'Dein PC ist wieder auf dem Stand vor dieser Änderung.' + needsSuffix(r.needs).replace(' · ', ' ') }); break;
     case 'explorer-restart': toast({ type: 'ok', title: 'Explorer neu gestartet' }); break;
     case 'reboot': toast({ type: 'info', title: ctx.mode.simulate ? 'Neustart protokolliert (Testmodus)' : 'Neustart in 10 Sekunden', text: ctx.mode.simulate ? 'Im Testmodus startet der PC nicht neu.' : 'Speichere jetzt deine offenen Dateien.' }); break;
     case 'bios-reboot': toast({ type: 'info', title: r.simulated ? 'Neustart ins BIOS protokolliert (Testmodus)' : 'Neustart ins BIOS in 10 Sekunden', text: (r.simulated ? 'Im Testmodus startet der PC nicht neu.' : 'Speichere jetzt deine offenen Dateien. Der PC öffnet danach direkt das BIOS.') + (r.bitlockerPaused ? ' BitLocker ist für diesen einen Start pausiert.' : '') }); break;
@@ -1215,9 +1203,8 @@ function hideSplash() {
   const app = $('#app');
   // the intro hands over (it never cuts itself short), fades, and is destroyed; the app behind is
   // already rendered, so it is usable the moment the splash is gone
-  return splash.finish().then(() => {
-    if (app.hasAttribute('data-splash')) { app.removeAttribute('data-splash'); if (!overlayOpen() && !ended) app.removeAttribute('inert'); }
-  });
+  const release = () => { if (app.hasAttribute('data-splash')) { app.removeAttribute('data-splash'); if (!overlayOpen() && !ended) app.removeAttribute('inert'); } };
+  return splash.finish(release).then(release);
 }
 
 let ended = false;

@@ -1,34 +1,46 @@
-// VELOX 3 start sound - one short cue, synthesised live (no samples, nothing to download).
+// VELOX start sound - one short cue, synthesised live (no samples, nothing to download).
 //
 //   const ctx = Sound.createContext();
-//   const cue = Sound.scheduleCue(ctx, ctx.destination, ctx.currentTime + 0.05, 'long');   // 'long' | 'short'
-//   cue.stop(60);                                                                           // fade out in 60 ms
-//   Sound.scheduleFinale(ctx, ctx.destination, when)                                        // the installer's "Fertig"
+//   const cue = Sound.scheduleCue(ctx, ctx.destination, ctx.currentTime + 0.05, plan, fromMs);   // plan: PLANS.long | PLANS.short
+//   cue.stop(60);                                                                                // fade out in 60 ms
+//   Sound.scheduleFinale(ctx, ctx.destination, when)                                             // the installer's "Fertig"
 //
-// It follows the picture of brand/intro.js, event by event ("Einrasten"): a soft airy rise while the citrus line
-// crosses the screen, one small click where the V's tip snaps into place, four quiet steps while E, L, O, X rise,
-// and a two-note close. Everything is sine / triangle plus one band-passed noise rise - gentle, no bass, peak gain
-// about 0.12 (quiet on purpose). The whole cue is about 20 audio nodes, created in one go in well under 2 ms.
+// It follows the picture of brand/intro.js, beat by beat (SEQ there; "Einrasten", VELOX 4.1): a soft airy rise while the
+// V stands up, a small click with a short low thump at the moment the tip locks in (the "press"), a bright breath that
+// runs with the light edge over the letters, four quiet steps on the beat of E, L, O, X (55 ms apart), and a two-note
+// close. Sine / triangle plus two band-passed noise rises - gentle, no bass to speak of, peak gain about 0.12 (quiet on
+// purpose). The whole cue is about 25 audio nodes, created in one go in well under 2 ms.
 //
 // Times are milliseconds on the intro's clock. The plan is plain data so tests can read it.
-export const PLANS = {
-  long: {
-    rise: { t: 0, dur: 900, from: 380, to: 3400, gain: 0.05 },
-    clicks: [{ t: 320, f: 2400, dur: 55, gain: 0.07 }],
-    steps: [{ t: 500, f: 523.25 }, { t: 550, f: 659.25 }, { t: 600, f: 783.99 }, { t: 650, f: 987.77 }],
-    close: [{ t: 1000, f: 880, dur: 520, gain: 0.07 }, { t: 1090, f: 1318.51, dur: 640, gain: 0.06 }],
-    total: 1700,
-  },
-  short: {
-    rise: { t: 0, dur: 500, from: 600, to: 3000, gain: 0.04 },
-    clicks: [{ t: 190, f: 2400, dur: 50, gain: 0.06 }],
-    steps: [],
-    close: [{ t: 560, f: 880, dur: 380, gain: 0.06 }, { t: 640, f: 1318.51, dur: 460, gain: 0.05 }],
-    total: 1100,
-  },
+const LONG = {
+  rise: { t: 80, dur: 640, from: 380, to: 3200, gain: 0.05 },
+  shimmer: { t: 1100, dur: 700, from: 2600, to: 7200, gain: 0.022 },
+  clicks: [{ t: 700, f: 2400, dur: 55, gain: 0.07 }],
+  thumps: [{ t: 700, f: 150, dur: 120, gain: 0.085 }],
+  steps: [{ t: 700, f: 523.25 }, { t: 755, f: 659.25 }, { t: 810, f: 783.99 }, { t: 865, f: 987.77 }],
+  close: [{ t: 1330, f: 880, dur: 520, gain: 0.07 }, { t: 1420, f: 1318.51, dur: 640, gain: 0.06 }],
+  total: 2100,
 };
-/** The installer's finale: the tip snaps again, then the two-note close (about 0.8 s). */
-export const FINALE = { clicks: [{ t: 0, f: 2400, dur: 55, gain: 0.07 }], close: [{ t: 140, f: 880, dur: 460, gain: 0.07 }, { t: 230, f: 1318.51, dur: 560, gain: 0.06 }], total: 900 };
+/** The short intro (0.7 s) is the same picture on 0.39 of the clock: fewer steps, shorter tones. */
+function squeeze(P, k) {
+  const t = (x) => Math.round(x.t * k);
+  return {
+    rise: { ...P.rise, t: t(P.rise), dur: Math.round(P.rise.dur * k) },
+    shimmer: { ...P.shimmer, t: t(P.shimmer), dur: Math.round(P.shimmer.dur * k), gain: P.shimmer.gain * 0.8 },
+    clicks: P.clicks.map((c) => ({ ...c, t: t(c), gain: c.gain * 0.9 })),
+    thumps: P.thumps.map((c) => ({ ...c, t: t(c), gain: c.gain * 0.9 })),
+    steps: [],
+    close: P.close.map((c) => ({ ...c, t: Math.round(c.t * k * 0.9), dur: Math.round(c.dur * 0.7), gain: c.gain * 0.85 })),
+    total: Math.round(P.total * k * 1.15),
+  };
+}
+export const PLANS = { long: LONG, short: squeeze(LONG, 0.39) };
+/** The installer's finale: the tip locks in again, a breath for the light edge, then the two-note close (about 0.9 s). */
+export const FINALE = {
+  shimmer: { t: 200, dur: 700, from: 2600, to: 7200, gain: 0.018 },
+  clicks: [{ t: 0, f: 2400, dur: 55, gain: 0.07 }], thumps: [{ t: 0, f: 150, dur: 120, gain: 0.08 }],
+  close: [{ t: 160, f: 880, dur: 460, gain: 0.07 }, { t: 250, f: 1318.51, dur: 560, gain: 0.06 }], total: 950,
+};
 
 export function createContext() {
   try {
@@ -65,8 +77,9 @@ export function scheduleCue(ctx, dest, when, plan, fromMs = 0) {
     o.start(t0); o.stop(t1 + 0.03);
     nodes.push(o);
   };
-  if (P.rise && live(P.rise.t, P.rise.dur)) {
-    const r = P.rise, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+  const rises = [P.rise, P.shimmer].filter((r) => r && live(r.t, r.dur));
+  for (const r of rises) {
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = noiseBuffer(ctx, r.dur / 1000 + 0.1);
     bp.type = 'bandpass'; bp.Q.value = 1.2;
     const t0 = at(r.t), t1 = t0 + r.dur / 1000;
@@ -77,6 +90,7 @@ export function scheduleCue(ctx, dest, when, plan, fromMs = 0) {
     nodes.push(src);
   }
   for (const c of P.clicks || []) tone('sine', c.f, c.t, c.dur, c.gain, 0.002);
+  for (const c of P.thumps || []) tone('sine', c.f, c.t, c.dur, c.gain, 0.004);
   for (const s of P.steps || []) tone('triangle', s.f, s.t, 140, 0.028, 0.004);
   for (const c of P.close || []) tone('sine', c.f, c.t, c.dur, c.gain, 0.012);
   return {

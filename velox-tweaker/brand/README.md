@@ -28,9 +28,9 @@ Three surfaces embed it **unchanged**:
 | `tokens-app.css` | The mapping onto the names the app uses (`--bg --s1 --text --accent --accent-text --btn-bg ...`). **Only `ui/` links it.** |
 | `fonts.css` + `font-*.woff2` | `@font-face` for Bricolage Grotesque (titles, numbers) and Hanken Grotesk (text). Latin subset, `font-display: swap`. |
 | `OFL-*.txt` | SIL Open Font License 1.1 texts. They ship with the fonts: in `ui/brand/` (listed in Einstellungen -> Lizenzen), in the installer payload and embedded in both exes. |
-| `intro.js` / `intro.css` | The start sequence (ES module): `VeloxIntro.mount(...)`. 1.5 s, Web Animations on transform and opacity only. |
+| `intro.js` / `intro.css` | The start sequence (ES module): `VeloxIntro.mount(...)`. Long 1.8 s, short 0.7 s, Web Animations on transform and opacity only; `intro.landOn(rect)` flies the wordmark to its place in the sidebar (in-app hand-over). |
 | `sound.js` | The start sound, synthesised with Web Audio (about 20 nodes, no samples). |
-| `ticks.js` / `kit.css` | The installer's progress line (a scaled element) and readouts. |
+| `ticks.js` / `kit.css` | The installer's progress readout (a dot, the status, the percentage - no line) and the readout list. |
 | `mark.svg` `mark-mono.svg` `wordmark*.svg` `app-icon.svg` | Logo files. The wordmark is drawn, not typeset. |
 | `export/app-icon-<n>.png` | PNGs rendered from `app-icon.svg` (also `native/assets/velox.ico`, the website favicons): `node native/assets/make-icon.mjs`. |
 | `src/build-themes.mjs` | Theme generator and contrast checks. `node brand/src/build-themes.mjs [--check]`. |
@@ -44,21 +44,21 @@ Three surfaces embed it **unchanged**:
 layer: after the first frame the browser's compositor runs the intro, so the page's main thread (app boot, JSON parsing,
 the host's work) cannot delay a frame. There is no canvas, no worker and no per-frame JavaScript. It starts after the
 fonts are loaded and two animation frames have been painted. VELOX.exe starts the PowerShell backend only after
-`intro-started` (and at BelowNormal priority for 2.6 s). `node brand/tools/measure-intro.mjs --assert` measures the
+`intro-started` (and at BelowNormal priority for 2.6 s). `node brand/tools/measure-intro.mjs --assert [--only <surface>]` measures the
 frame gaps (main thread and compositor draws) on all three surfaces and fails above 25 ms; the numbers of the 2.1 intro
 for comparison are in the release notes of VELOX 3.
 
 ```js
 import { VeloxIntro } from './brand/intro.js';
 const intro = VeloxIntro.mount(container, {
-  variant: 'long',      // 'long' (1.5 s) | 'short' (0.9 s) | 'still' (end pose, no motion, no sound)
+  variant: 'long',      // 'long' (1.8 s) | 'short' (0.7 s) | 'still' (end pose, no motion, no sound)
   sound: true, muted: undefined, reducedMotion: 'auto',
   place: 'hero',        // 'hero' = start screen, 'header' = word at the top left, slot below (installer)
   loader: true, statusText: 'Dienst wird gestartet', labels: 'Version 3.0.0',
   handedOver: false,    // 'still' only: the end pose VELOX.exe leaves behind
   onMuteChange(muted) {},
 });
-intro.status(text); intro.progress(0..1 | null); await intro.done(); intro.celebrate(); intro.destroy();
+intro.status(text); intro.progress(0..1 | null); await intro.done(); await intro.landOn(rect); intro.celebrate(); intro.destroy();
 ```
 
 `intro.ready` resolves when the animations run, `intro.settled` when everything is at rest, `intro.slot` is the area

@@ -335,15 +335,17 @@ test('splash: settings.introMode - long on every launch (default), short, off; t
   assert((await page.$eval('#splash .vx-label-r', e => e.textContent)) === 'Version ' + version, 'version label');
   assert(await page.$eval('#app', e => e.hasAttribute('inert')), 'the app behind the splash is inert');
   // frames of the long intro as they play (real time: the names say roughly where)
-  for (const [ms, name] of [[300, 'a-line'], [600, 'b-v'], [900, 'c-letters'], [1250, 'd-hairline']]) {
+  for (const [ms, name] of [[300, 'a-v-rises'], [700, 'b-click'], [1000, 'c-letters'], [1450, 'd-settled']]) {
     const wait = ms - (Date.now() - t0);
     if (wait > 0) await sleep(wait);
     await shot(page, 'state-splash-long-' + name);
   }
-  // the hand-over waits for the intro's calm (1.5 s on its clock) - it never cuts the motion short
+  // VELOX 4.1: no line anywhere in the intro (no dash, no hairline, no track, no segment)
+  assert(!(await page.$('#splash .vx-dash, #splash .vx-hair, #splash .vx-track, #splash .vx-seg')), 'the intro has no line under or across the wordmark');
+  // the hand-over waits for the intro's calm (1.8 s on its clock) - it never cuts the motion short
   await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 15000 });
   const dt = Date.now() - t0;
-  assert(dt > 1500 && dt < 9000, 'long intro + hand-over took ' + dt + ' ms');
+  assert(dt > 1800 && dt < 9000, 'long intro + hand-over took ' + dt + ' ms');
   await ready(page);
   assert(!(await page.$('#splash .vx')), 'intro destroyed after the hand-over');
   assert(!(await page.$eval('#app', e => e.hasAttribute('inert'))), 'app usable after the splash');
@@ -420,6 +422,8 @@ test('splash: first-run scan shows its progress in the intro, also under VELOX.e
     const page = await openRaw(t, (t.server.url.includes('?') ? '&' : '?') + 'from=host');
     await page.waitForSelector('#splash .splash-scan', { timeout: 15000 });
     await page.waitForFunction(() => /%/.test(document.querySelector('#splash .splash-scan-pct').textContent));
+    const sc = await page.evaluate(() => { const b = document.querySelector('#splash .splash-scan'); return { role: b.getAttribute('role'), now: b.getAttribute('aria-valuenow'), live: !!b.querySelector('[aria-live="polite"]'), bar: !!b.querySelector('.pbar, .pbar-fill') }; });
+    assert(sc.role === 'progressbar' && sc.now !== null && sc.live && !sc.bar, 'the first-run scan is status + percentage (progressbar, aria-live), no bar: ' + JSON.stringify(sc));
     await shot(page, 'state-splash-hosted-scan');
     await ready(page);
     await api(t.server, 'POST', '/__mock/reset', {});
@@ -428,6 +432,50 @@ test('splash: first-run scan shows its progress in the intro, also under VELOX.e
     await p2.waitForFunction(() => document.querySelector('#splash .vx.vx--det'), null, { timeout: 15000 });
     await ready(p2);
   } finally { await api(t.server, 'POST', '/api/settings', { startSound: true }); }
+}, { mockOnly: true });
+
+test('splash: VELOX 4.1 hand-over - the wordmark lands in the sidebar, the app stays usable meanwhile, nothing sits in the middle', async (t) => {
+  await api(t.server, 'POST', '/api/settings', { introMode: 'short', startSound: false, motion: 'max' });
+  try {
+    const page = await openRaw(t);
+    await introMounted(page);
+    await page.waitForSelector('#splash.landing', { timeout: 20000 });
+    const during = await page.evaluate(() => ({ inert: document.getElementById('app').hasAttribute('inert'), pe: getComputedStyle(document.getElementById('splash')).pointerEvents }));
+    assert(!during.inert && during.pe === 'none', 'while the wordmark lands the app is usable and the overlay lets clicks through: ' + JSON.stringify(during));
+    await page.waitForSelector('#splash.gone', { timeout: 5000 });
+    const end = await page.evaluate(() => {
+      const l = document.querySelector('#splash .vx-lock'), w = document.querySelector('#sidebar .brand-word');
+      if (!l || !w) return null;
+      const a = l.getBoundingClientRect(), b = w.getBoundingClientRect();
+      return { dx: Math.abs(a.left - b.left), dy: Math.abs(a.top - b.top), dw: Math.abs(a.width - b.width) };
+    });
+    assert(end && end.dx < 3 && end.dy < 3 && end.dw < 3, 'the wordmark ended exactly on the sidebar word: ' + JSON.stringify(end));
+    await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 5000 });
+    await ready(page);
+  } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true }); }
+}, { mockOnly: true });
+
+test('confirmation: VELOX 4.1 - a finished change is confirmed by the toast with the tip signature, no card in the middle', async (t) => {
+  await api(t.server, 'POST', '/api/settings', { motion: 'max' });
+  const page = await openApp(t, 'settings', { viewport: { width: 1360, height: 880 } });
+  await page.click('[data-testid="powerup-demo"]');
+  await page.waitForSelector('#toasts .toast.toast-sig', { timeout: 3000 });
+  const r = await page.evaluate(() => {
+    const el = document.querySelector('#toasts .toast.toast-sig');
+    const box = el.getBoundingClientRect();
+    return {
+      text: el.textContent, role: el.getAttribute('role'), mark: !!el.querySelector('.sig-mark .sig-tip'),
+      bottom: innerHeight - box.bottom, rightEdge: innerWidth - box.right, centerX: Math.abs((box.left + box.width / 2) - innerWidth / 2),
+      old: !!document.querySelector('.fx-power, .fx-card, .fx-num, .fx-line'), anim: getComputedStyle(el.querySelector('.sig-tip')).animationName,
+    };
+  });
+  assert(/12 Änderungen angewendet/.test(r.text) && r.role === 'status' && r.mark, 'toast: "12 Änderungen angewendet", role=status, the mark: ' + JSON.stringify(r));
+  assert(r.bottom < 60 && r.centerX > 200 && !r.old, 'it sits at the bottom corner, not in the middle, and the old card is gone: ' + JSON.stringify(r));
+  assert(/sig-click/.test(r.anim), 'the tip locks in (CSS animation on transform/opacity): ' + r.anim);
+  // Reduziert: the same toast, nothing moves (the CSS only animates under data-motion="full")
+  await page.evaluate(() => { document.documentElement.dataset.motion = 'reduced'; });
+  const still = await page.evaluate(() => getComputedStyle(document.querySelector('#toasts .toast.toast-sig .sig-tip')).animationName);
+  assert(still === 'none', 'with reduced motion the tip does not animate: ' + still);
 }, { mockOnly: true });
 
 test('settings: Startanimation Lang / Kurz / Aus saves settings.introMode; Abspielen plays the long one', async (t) => {

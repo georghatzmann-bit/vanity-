@@ -11,19 +11,20 @@
 .vx-readout dt { color: var(--vx-ash-2); }
 .vx-readout dd { margin: 0; color: var(--vx-bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* progress line */
+/* progress readout: a dot, the status, the percentage - no line */
 .vx-ticks { display: block; min-width: 160px; }
 .vx-ticks-meta {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 0 10px;
+  display: flex; align-items: center; gap: 12px; margin: 0;
   font: 400 14px/1.4 var(--vx-font); color: var(--vx-ash);
 }
-.vx-ticks-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.vx-ticks-read { display: inline-flex; gap: 14px; font: 500 13px/1 var(--vx-font); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); white-space: nowrap; }
+.vx-ticks-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vx-mark, var(--vx-signal)); opacity: 1; }
+.vx-ticks--run .vx-ticks-dot { animation: vx-ticks-breathe 1.4s var(--vx-ease-soft) infinite alternate; }
+@keyframes vx-ticks-breathe { from { opacity: .3; } to { opacity: 1; } }
+.vx-ticks-status { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vx-ticks-read { flex: none; display: inline-flex; gap: 14px; font: 600 14px/1 var(--vx-font); font-variant-numeric: tabular-nums; color: var(--vx-ash-2); white-space: nowrap; }
 .vx-ticks-pct { color: var(--vx-bone); min-width: 5ch; text-align: right; }
 .vx-ticks-step:empty { display: none; }
-.vx-ticks-line { position: relative; height: 2px; background: rgba(var(--vx-signal-rgb), .28); overflow: hidden; }
-.vx-ticks-fill { position: absolute; inset: 0; background: var(--vx-signal); transform-origin: 0 50%; transform: scaleX(0); transition: transform var(--vx-t) var(--vx-ease-soft); will-change: transform; }
-.vx-ticks--seek .vx-ticks-fill { transition: none; }
 .vx-ticks--fail .vx-ticks-status { color: var(--vx-risk); }
-.vx-ticks--fail .vx-ticks-fill { background: var(--vx-risk); }
-@media (prefers-reduced-motion: reduce) { .vx-ticks-fill { transition: none; } }
+.vx-ticks--fail .vx-ticks-dot { background: var(--vx-risk); }
+@media (prefers-reduced-motion: reduce), (min-width: 0) { .vx-ticks--seek .vx-ticks-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vx-ticks-dot { animation: none !important; } }

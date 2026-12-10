@@ -1,29 +1,35 @@
-// VELOX 3 start sequence "Einrasten" - the brand intro for every surface (in-app splash, VELOX.exe start screen,
-// installer). 1.5 s, once.
+// VELOX start sequence "Einrasten" (VELOX 4.1) - the brand intro for every surface (in-app splash, VELOX.exe start
+// screen, installer). The long one (first start, installer) is 1.8 s, the short one 0.7 s.
 //
 //   import { VeloxIntro } from './brand/intro.js';
 //   const intro = VeloxIntro.mount(document.getElementById('stage'), { variant: 'long' });
 //   intro.status('System wird gelesen'); intro.progress(0.4);
 //   await intro.done();                       // the motion is over: hand over to the app
+//   await intro.landOn(rect);                 // (in-app) the wordmark flies to its place in the sidebar and hands over
 //   intro.destroy();                          // always: releases the keyboard and the audio context
 //
-// The picture (brand/V3-IDENTITY.md, section e):
-//   0 ms     a 2 px citrus line runs from the left edge to the right edge of the window (900 ms, soft)
-//   100 ms   the V rises 18 px and fades in (560 ms, snap)
-//   320 ms   the V's tip slides 14 px from lower left into place: the "Schnitt" (360 ms, snap)
-//   500 ms   E, L, O, X rise one after the other out of a mask (50 ms apart, 520 ms each)
-//   900 ms   the line stays as a hairline (28 %) under the wordmark - the loader's track
-//   1500 ms  settled
+// The picture (brand/V3-IDENTITY.md, section e; times in ms on the long clock, SEQ below):
+//   80       the V stands up out of the ground: it tilts 68 degrees about its foot (perspective), rises and fades in
+//            (720 ms)
+//   360      the tip leaves its place at the lower left, accelerates, and
+//   700      CLICK: it locks in with a small overshoot and settles. The whole wordmark gives 2 px (the press), one soft
+//            pulse of light stands up behind the mark and fades, and a light edge runs over the mark (a narrow band moved
+//            with transform, clipped to the mark's shape)
+//   700      E, L, O, X rise out of their masks, one every 55 ms (500 ms each): the rhythm of the sound's four steps
+//   1100     the light edge runs over the letters (clipped to their shapes, they have risen by now)
+//   1400     the loader (status + percent, never a line) comes in; 1800 settled
 //
 // WHY IT DOES NOT STUTTER (measured by brand/tools/measure-intro.mjs, asserted by tests/ui and tests/native):
 //   - only transform and opacity are animated, with the Web Animations API on elements that have their own
 //     compositor layer: after the first frame the browser's compositor runs the whole intro, the page's main thread
 //     (app boot, the PowerShell backend answering, JSON parsing) cannot delay a frame
+//   - the light edge is a gradient element moved with transform behind a static clip-path (letter shapes); the
+//     perspective is a static property of the lock: nothing is repainted per frame
 //   - no canvas, no worker, no per-frame JavaScript (no requestAnimationFrame loop), no layout while it plays
 //     (fixed sizes, contain: layout paint, one measurement before the first frame)
 //   - it starts only after the fonts are loaded (document.fonts) and two animation frames have been painted, so the
 //     first frame is not competing with font loading, style recalculation or the host's own start-up
-//   - the sound is ~20 audio nodes created in one go, scheduled ahead on the audio thread
+//   - the sound is ~25 audio nodes created in one go, scheduled ahead on the audio thread
 // No inline styles or scripts (CSP script-src / style-src 'self'; CSSOM is used).
 import * as Sound from './sound.js';
 
@@ -41,11 +47,22 @@ const PIECES = [
 
 const EASE_SNAP = 'cubic-bezier(.2,.9,.1,1)';
 const EASE_SOFT = 'cubic-bezier(.3,0,.1,1)';
+const EASE_ACCEL = 'cubic-bezier(.45,0,.85,.55)';     // the tip speeds up towards its place, then the click stops it
+
+
+/** The long clock in ms (the short one is this x0.39). brand/sound.js follows the same beats. */
+export const SEQ = {
+  rise: 80, riseDur: 720,
+  tip: 360, tipDur: 440, click: 700,
+  letters: 700, letterGap: 55, letterDur: 500,
+  markSheen: 700, markSheenDur: 460, wordSheen: 1100, wordSheenDur: 700, glow: 690, glowDur: 760,
+  loader: 1400, loaderDur: 300,
+};
 
 /** Timelines in ms. `calm` = the motion is over and the app may take over; `settled` = every piece at rest. */
 export const VARIANTS = {
-  long: { name: 'long', calm: 1500, settled: 1500, scale: 1 },
-  short: { name: 'short', calm: 900, settled: 900, scale: 0.6 },
+  long: { name: 'long', calm: 1800, settled: 1800, scale: 1 },
+  short: { name: 'short', calm: 700, settled: 700, scale: 0.39 },
   reduced: { name: 'reduced', calm: 240, settled: 240, scale: 0 },
   still: { name: 'still', calm: 0, settled: 0, scale: 0 },
 };
@@ -77,6 +94,32 @@ const frames = (n) => new Promise((r) => { const step = () => (n-- > 0 ? request
 function readMuted() { try { return localStorage.getItem('velox.sound') === 'off'; } catch (e) { return false; } }
 function writeMuted(m) { try { localStorage.setItem('velox.sound', m ? 'off' : 'on'); } catch (e) { /* no storage (e.g. NavigateToString) */ } }
 const INTERACTIVE = 'button, a, input, select, textarea, label, [role="button"], [contenteditable], [data-vx-noreplay]';
+
+/** The shapes of the mark and of the letters as clip paths in the lock's own units (objectBoundingBox): the light edge only
+ *  shows on them, so it never lights ground. */
+let clipSeq = 0;
+function clipDefs(parent) {
+  const n = ++clipSeq;
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'vx-defs'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+  const ids = {};
+  for (const [key, list] of [['mark', ['v', 'tip']], ['letters', ['e', 'l', 'o', 'x']]]) {
+    const cp = document.createElementNS(SVGNS, 'clipPath');
+    ids[key] = 'vx-clip-' + key + '-' + n;
+    cp.setAttribute('id', ids[key]); cp.setAttribute('clipPathUnits', 'objectBoundingBox');
+    for (const id of list) {
+      const piece_ = PIECES.find((x) => x.id === id);
+      const path = document.createElementNS(SVGNS, 'path');
+      path.setAttribute('d', piece_.d);
+      if (piece_.evenodd) path.setAttribute('clip-rule', 'evenodd');
+      path.setAttribute('transform', `scale(${(1 / 228.52).toFixed(7)} ${(1 / 60).toFixed(7)}) translate(2 2)`);
+      cp.appendChild(path);
+    }
+    svg.appendChild(cp);
+  }
+  parent.appendChild(svg);
+  return ids;
+}
 
 function piece(parent, p) {
   const box = el('div', 'vx-pc vx-pc-' + p.id, parent);
@@ -117,14 +160,19 @@ export function mount(container, opts = {}) {
   const stage = el('div', 'vx-stage', root);
   const lock = el('div', 'vx-lock', stage);
   lock.setAttribute('role', 'img'); lock.setAttribute('aria-label', 'VELOX');
-  const dash = el('div', 'vx-dash', lock); dash.setAttribute('aria-hidden', 'true');
+  const clipIds = clipDefs(lock);
+  const glow = el('div', 'vx-glow', lock); glow.setAttribute('aria-hidden', 'true');
   const parts = {};
   for (const p of PIECES) parts[p.id] = piece(lock, p);
-  const hair = el('div', 'vx-hair', lock); hair.setAttribute('aria-hidden', 'true');
-  const track = el('div', 'vx-track', hair);
-  const seg = el('div', 'vx-seg', hair);
+  const sheenM = el('div', 'vx-sheen', lock); sheenM.setAttribute('aria-hidden', 'true');
+  sheenM.style.setProperty('clip-path', 'url(#' + clipIds.mark + ')');
+  const bandM = el('div', 'vx-sheen-band', sheenM);
+  const sheenL = el('div', 'vx-sheen', lock); sheenL.setAttribute('aria-hidden', 'true');
+  sheenL.style.setProperty('clip-path', 'url(#' + clipIds.letters + ')');
+  const bandL = el('div', 'vx-sheen-band', sheenL);
   const load = el('div', 'vx-load', stage);
   const meta = el('div', 'vx-meta', load);
+  el('span', 'vx-dot', meta).setAttribute('aria-hidden', 'true');
   const statusEl = el('span', 'vx-status', meta, o.statusText);
   statusEl.setAttribute('role', 'status'); statusEl.setAttribute('aria-live', 'polite');
   const pctEl = el('span', 'vx-pct', meta, '');
@@ -148,33 +196,44 @@ export function mount(container, opts = {}) {
 
   function measure() {
     const c = container.getBoundingClientRect(), l = lock.getBoundingClientRect();
-    layout = { m: Math.round(l.left - c.left), cw: Math.round(c.width), ch: Math.round(c.height), lockW: Math.round(l.width), k: 1 };
+    layout = { m: Math.round(l.left - c.left), cw: Math.round(c.width), ch: Math.round(c.height), lockW: Math.round(l.width), k: 1, u: l.width / 228.52 };
     return layout;
   }
 
   // ---- the animation (WAAPI, transform + opacity only, every element on its own compositor layer)
-  function animate(target, frames_, delay, duration, easing) {
+  function animate(target, frames_, delay, duration, easing, fill = 'both') {
     if (!target.animate) return null;
-    const a = target.animate(frames_, { delay: delay * V.scale, duration: Math.max(1, duration * V.scale), easing, fill: 'both' });
+    const a = target.animate(frames_, { delay: delay * V.scale, duration: Math.max(1, duration * V.scale), easing, fill });
     anims.push(a);
     return a;
   }
   function play() {
     anims = [];
     const m = measure();
-    const dashW = dash.offsetWidth || 160;
-    const cx = m.cw - m.m;                                        // the dash runs from the window's left edge to its right edge
-    animate(dash, [{ transform: `translate3d(${-m.m - dashW}px,0,0)`, opacity: 1 }, { transform: `translate3d(${cx}px,0,0)`, opacity: 1 }], 0, 900, EASE_SOFT);
-    animate(parts.v.box, [{ transform: 'translate3d(0,18px,0)', opacity: 0 }, { transform: 'translate3d(0,0,0)', opacity: 1 }], 100, 560, EASE_SNAP);
-    animate(parts.tip.box, [{ transform: 'translate3d(-14px,14px,0)', opacity: 0, offset: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'translate3d(0,0,0)', opacity: 1, offset: 1 }], 320, 360, EASE_SNAP);
-    ['e', 'l', 'o', 'x'].forEach((id, i) => animate(parts[id].svg, [{ transform: 'translate3d(0,105%,0)' }, { transform: 'translate3d(0,0,0)' }], 500 + i * 50, 520, EASE_SNAP));
-    animate(track, [{ opacity: 0 }, { opacity: 0.28 }], 900, 300, EASE_SOFT);
-    animate(load, [{ opacity: 0 }, { opacity: 1 }], 1100, 300, EASE_SOFT);
+    const u = Math.max(0.4, m.u || 1);                            // one wordmark unit in px: distances follow the size
+    const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
+    // the V stands up about its foot: tilt + rise + fade
+    animate(parts.v.box, [{ transform: `${Z(0, 14)} rotateX(68deg)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: `${Z(0, 0)} rotateX(0deg)`, opacity: 1 }], SEQ.rise, SEQ.riseDur, 'cubic-bezier(.3,.62,.2,1)');
+    // the tip: from the lower left, accelerating, locks in at CLICK with a small overshoot and settles
+    animate(parts.tip.box, [
+      { transform: Z(-17, 17), opacity: 0, offset: 0, easing: EASE_ACCEL },
+      { opacity: 1, offset: 0.2 },
+      { transform: Z(2, -2), opacity: 1, offset: 0.76, easing: EASE_SNAP },
+      { transform: Z(0, 0), opacity: 1, offset: 1 },
+    ], SEQ.tip, SEQ.tipDur, 'linear');
+    // the press: the whole word gives 2 px at the click
+    animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], SEQ.click, 260, EASE_SNAP, 'none');
+    // E L O X rise out of their masks, on the beat of the sound
+    ['e', 'l', 'o', 'x'].forEach((id, i) => animate(parts[id].svg, [{ transform: 'translate3d(0,105%,0)' }, { transform: 'translate3d(0,0,0)' }], SEQ.letters + i * SEQ.letterGap, SEQ.letterDur, EASE_SNAP));
+    // the light: one soft pulse behind the mark, one light edge over the letters
+    animate(glow, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, offset: 0.22, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.16)' }], SEQ.glow, SEQ.glowDur, EASE_SOFT);
+    animate(bandM, [{ transform: 'translate3d(-130%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(110%,0,0) skewX(-16deg)', opacity: 1 }], SEQ.markSheen, SEQ.markSheenDur, EASE_SOFT);
+    animate(bandL, [{ transform: 'translate3d(-20%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(430%,0,0) skewX(-16deg)', opacity: 1 }], SEQ.wordSheen, SEQ.wordSheenDur, EASE_SOFT);
+    animate(load, [{ opacity: 0 }, { opacity: 1 }], SEQ.loader, SEQ.loaderDur, EASE_SOFT);
   }
   function playReduced() {
     anims = [];
-    for (const k of Object.values(parts)) animate(k.box, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
-    animate(track, [{ opacity: 0 }, { opacity: 0.28 }], 0, 240, 'linear');
+    for (const k of [parts.v, parts.tip, parts.e, parts.l, parts.o, parts.x]) animate(k.box, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
     animate(load, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
   }
   function fireSettled() {
@@ -314,7 +373,7 @@ export function mount(container, opts = {}) {
     return donePromise;
   }
 
-  // ---- celebrate (the installer's finale): the tip snaps in again, the line breathes once, the two-note close
+  // ---- celebrate (the installer's finale): the tip locks in again, the light edge runs once more, the two-note close
   let celebPromise = null;
   function celebrate() {
     if (celebPromise) return celebPromise;
@@ -322,18 +381,39 @@ export function mount(container, opts = {}) {
       if (destroyed) { resolve(); return; }
       if (audioReady()) Sound.scheduleFinale(ctx, ctx.destination, ctx.currentTime + 0.02);
       if (manual || reduced || variant === 'still' || !parts.tip.box.animate) { celebPromise = null; resolve(); return; }
-      const a = parts.tip.box.animate([{ transform: 'translate3d(-14px,14px,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: 360, easing: EASE_SNAP });
-      const b = track.animate([{ opacity: 0.28 }, { opacity: 1, offset: 0.35 }, { opacity: 0.28 }], { duration: 700, easing: EASE_SOFT });
-      Promise.all([a.finished, b.finished]).catch(() => {}).then(() => { celebPromise = null; resolve(); });
+      const u = Math.max(0.4, layout.u || 1);
+      const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
+      const a = parts.tip.box.animate([{ transform: Z(-9, 9), easing: EASE_ACCEL }, { transform: Z(1.6, -1.6), offset: 0.7, easing: EASE_SNAP }, { transform: Z(0, 0) }], { duration: 380 });
+      const b = bandM.animate([{ transform: 'translate3d(-130%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(110%,0,0) skewX(-16deg)', opacity: 1 }], { duration: 460, delay: 200, easing: EASE_SOFT, fill: 'backwards' });
+      const g = glow.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, offset: 0.25, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.16)' }], { duration: 700, delay: 200, easing: EASE_SOFT });
+      Promise.all([a.finished, b.finished, g.finished]).catch(() => {}).then(() => { celebPromise = null; resolve(); });
     }));
     return celebPromise;
+  }
+
+  // ---- landing (in-app): the wordmark flies to its place in the sidebar, the rest of the screen steps back
+  let landPromise = null;
+  function landOn(rect, opts = {}) {
+    if (landPromise) return landPromise;
+    if (destroyed || reduced || manual || !rect || !(rect.width > 8) || !lock.animate) return Promise.resolve(false);
+    const l = lock.getBoundingClientRect();
+    if (!(l.width > 8)) return Promise.resolve(false);
+    const s = rect.width / l.width;
+    const dx = rect.left - l.left, dy = rect.top - l.top;
+    const dur = opts.duration || 520;
+    root.classList.add('vx--landing');
+    const fly = lock.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${s.toFixed(5)})` }], { duration: dur, easing: EASE_SNAP, fill: 'forwards' });
+    anims.push(fly);
+    const rest = [labels, bar, load, slot, glow].map((e) => e.animate && e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 180, easing: 'linear', fill: 'forwards' })).filter(Boolean);
+    landPromise = Promise.all([fly.finished, ...rest.map((r) => r.finished)]).then(() => true, () => false);
+    return landPromise;
   }
 
   // ---- progress / status
   let fill = null;
   function setProgress(p) {
-    if (p === null || p === undefined || !isFinite(p)) { fill = null; pctEl.textContent = ''; root.classList.remove('vx--det'); seg.style.removeProperty('--p'); }
-    else { fill = Math.max(0, Math.min(1, +p)); pctEl.textContent = Math.round(fill * 100) + ' %'; root.classList.add('vx--det'); seg.style.setProperty('--p', fill.toFixed(4)); }
+    if (p === null || p === undefined || !isFinite(p)) { fill = null; pctEl.textContent = ''; root.classList.remove('vx--det'); }
+    else { fill = Math.max(0, Math.min(1, +p)); pctEl.textContent = Math.round(fill * 100) + ' %'; root.classList.add('vx--det'); }
   }
 
   // ---- start: css and fonts first, then two painted frames, then the clock
@@ -376,6 +456,7 @@ export function mount(container, opts = {}) {
     skip,
     setMuted,
     celebrate,
+    landOn,
     replay() {
       stopCue(30); audible = false; doneFlag = false; donePromise = null; celebPromise = null; replayed = false;
       root.classList.remove('vx--done');
@@ -416,5 +497,5 @@ export function pickVariant(version, keyOrOpts = 'velox.intro.seen') {
   return pref === 'short' || pref === 'kurz' ? 'short' : 'long';
 }
 
-export const VeloxIntro = { mount, pickVariant, VARIANTS, HANDOVER, Sound };
+export const VeloxIntro = { mount, pickVariant, VARIANTS, HANDOVER, SEQ, Sound };
 export default VeloxIntro;
