@@ -2,7 +2,7 @@
 // (Preset, Profi, Gaming Lab, Sicherung, Detweak), the option rows of Einstellungen are body-sized (a CSS name clash once made them
 // 30 px headlines) and the setup card spans the width. Registered from run-ui-tests.mjs (registerPolish); runs in --mock and --real.
 export function registerPolish(H) {
-  const { test, assert, openApp } = H;
+  const { test, assert, openApp, api, MODE } = H;
   // every page that is not owned by step B (Optimieren, KI-Vorschlag)
   const PAGES = ['overview', 'games', 'tuner', 'gamemode', 'lab', 'network', 'doctor', 'cleanup', 'bios', 'apps', 'maintenance', 'assistant', 'timeline', 'detweak', 'restorepoints', 'settings'];
   const BROKEN = /\b(null|undefined|NaN|\[object Object\])\b/;
@@ -29,5 +29,36 @@ export function registerPolish(H) {
     assert(sizes.length >= 3 && sizes.every(n => n <= 20), 'option row titles are body-sized: ' + sizes);
     const w = await page.evaluate(() => ({ setup: document.getElementById('set-setup').getBoundingClientRect().width, theme: document.getElementById('set-theme').getBoundingClientRect().width }));
     assert(Math.abs(w.setup - w.theme) < 4, 'the setup card is as wide as the look card: ' + JSON.stringify(w));
+  });
+
+  // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
+  // touch another owner's switch (core/Extras.ps1) - the card must say so instead of "wieder normal" (it once told a lie and changed nothing).
+  test('Spiele: Vorrang durch eine Anpassung - "Rückgängig" auf der Karte sagt ehrlich, woher er kommt, und führt zur Anpassung', async (t) => {
+    const page = await openApp(t, 'games');
+    const said = await page.evaluate(async () => {
+      const kit = await import('/js/gamekit.js');
+      const c = window.__velox;
+      const tw = c.byId.get('games.cs2-priority');
+      if (!tw) return { skip: true };
+      const g = { name: 'Counter-Strike 2', boost: { priority: true, priorityTweak: 'games.cs2-priority' } };
+      const yes = kit.explainTweakKeepsBoost(c, g);
+      const none = kit.explainTweakKeepsBoost(c, { name: 'X', boost: { priority: true, priorityTweak: null } });
+      return { yes, none, toasts: document.getElementById('toasts').textContent, tweak: tw.name };
+    });
+    assert(!said.skip, 'the catalog has games.cs2-priority');
+    assert(said.yes === true && said.none === false, 'only a tweak-owned priority is explained: ' + JSON.stringify(said));
+    assert(/bleibt geboostet/.test(said.toasts) && said.toasts.includes(said.tweak) && /Anpassung öffnen/.test(said.toasts), 'the toast names the Anpassung and offers the way: ' + said.toasts);
+    if (MODE === 'real') {
+      // the whole way on the real backend: the Anpassung is on, the card is "Geboostet", Rückgängig changes nothing and says why
+      await page.evaluate(async () => { await window.__velox.runJob('apply', { ids: ['games.cs2-priority'], label: 'Test: Vorrang' }, { overlay: false, quiet: true }); });
+      const p2 = await openApp(t, 'games');
+      const sel = '.game-card[aria-label="Counter-Strike 2"] [data-testid="game-boost-btn"]';
+      await p2.waitForSelector(sel, { timeout: 60000 });
+      await p2.waitForFunction((q) => document.querySelector(q).getAttribute('aria-pressed') === 'true', sel, { timeout: 30000 });
+      await p2.click(sel);
+      await p2.waitForFunction(() => /bleibt geboostet/.test(document.getElementById('toasts').textContent), null, { timeout: 30000 });
+      assert(await p2.$eval(sel, b => b.getAttribute('aria-pressed')) === 'true', 'the card is honestly still boosted');
+      await p2.evaluate(async () => { await window.__velox.runJob('revert', { ids: ['games.cs2-priority'], label: 'Test: Vorrang zurück' }, { overlay: false, quiet: true }); });
+    }
   });
 }

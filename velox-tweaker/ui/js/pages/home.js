@@ -9,7 +9,7 @@ import { request } from '../api.js';
 import { mountOptimizeCard } from '../optimize.js';
 import { mountFirstCard } from '../hints.js';
 import {
-  loadGames, loadTuned, gameState, STATE_LABEL, sortGames, boostGame, boostDid, BOOST_NOTE, UNBOOST_NOTE, isBoosted,
+  loadGames, loadTuned, gameState, STATE_LABEL, sortGames, boostGame, explainTweakKeepsBoost, boostDid, BOOST_NOTE, UNBOOST_NOTE, isBoosted,
   banner, coverUrlOf, iconUrlOf, sourceInfo, tuneGame
 } from '../gamekit.js';
 
@@ -67,6 +67,7 @@ export function gameTile(ctx, g, { onChange } = {}) {
     if (!ok) return;
     paint();
     ctx.emit('games', g);
+    if (!on && explainTweakKeepsBoost(ctx, g)) { onChange && onChange(g, on); return; }
     toast({
       type: 'ok', title: on ? g.name + ' ist geboostet' : g.name + ' ist wieder normal',
       text: on ? boostDid(g) + '. ' + BOOST_NOTE : UNBOOST_NOTE,

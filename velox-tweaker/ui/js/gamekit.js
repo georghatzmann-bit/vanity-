@@ -2,7 +2,7 @@
 // (cover from the launcher, else its icon, else initials), the three-state "Nicht geboostet / Geboostet / Getunt",
 // and the one-click boost (the existing game-boost job with all three switches on, or all off to undo).
 // Nothing here has its own logic for changing the PC: boosting is core/Extras.ps1 (game-boost), tuning is core/Tuner.ps1.
-import { h, avatar, plural } from './ui.js';
+import { h, avatar, plural, toast } from './ui.js';
 import { request } from './api.js';
 import { preBlur } from './perf.js';
 
@@ -157,6 +157,19 @@ export function gameState(ctx, g) {
   const t = tunedSet(ctx);
   if (t.has(String(g.id)) || t.has('name:' + norm(g.name))) return 'tuned';
   return isBoosted(g) ? 'boosted' : 'off';
+}
+
+/**
+ * After "Rückgängig" the CPU priority can still be on because an Anpassung owns it (core/Extras.ps1: "Hohe CPU-Priorität bleibt an: sie kommt
+ * vom Tweak ..."; set by a Paket or the KI-Vorschlag). VELOX does not undo another owner's switch from here: say so honestly and show the
+ * way instead of "wieder normal". Returns true when it said so (the caller shows no success toast).
+ */
+export function explainTweakKeepsBoost(ctx, g) {
+  const tw = isBoosted(g) && g.boost && g.boost.priorityTweak ? ctx.byId.get(String(g.boost.priorityTweak)) : null;
+  if (!tw) return false;
+  toast({ type: 'info', title: g.name + ' bleibt geboostet', text: 'Der Vorrang kommt von der Anpassung „' + tw.name + '“. Setz sie dort zurück, wenn du ihn nicht mehr willst.',
+    action: { label: 'Anpassung öffnen', onClick: () => ctx.navigate('tweaks', { query: tw.name }) } });
+  return true;
 }
 
 /** Boosted games first, then by name. */

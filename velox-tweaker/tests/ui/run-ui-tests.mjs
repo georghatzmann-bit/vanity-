@@ -1651,13 +1651,17 @@ test('Spiele: detect, boost, add by path', async (t) => {
   await page.waitForSelector('.game-card:not(.is-loading), .game-grid .empty', { timeout: 30000 });
   // VELOX 4: one click boosts with the game's profile (level Auto); a second click takes it back
   // the grid re-sorts (boosted games first) and is rebuilt after a boost: address the card by its game id, never by a handle or by position
-  const gid = await page.$eval('.game-card[data-game]', c => c.dataset.game).catch(() => null);
+  // (a game boosted by an Anpassung - e.g. from the KI-Optimierer test before - keeps its priority on purpose: the first card that is NOT boosted)
+  const gid = await page.$eval('.game-card[data-game]', c => c.dataset.game).catch(() => null)
+    .then(async (first) => (await page.$$eval('.game-card[data-game]', cs => { const c = cs.find(x => { const b = x.querySelector('[data-testid="game-boost-btn"]'); return b && b.getAttribute('aria-pressed') === 'false'; }); return c ? c.dataset.game : null; }).catch(() => null)) || first);
   if (gid) {
     const sel = '.game-card[data-game="' + gid + '"] [data-testid="game-boost-btn"]';
     const state = () => page.$eval(sel, b => b.getAttribute('aria-pressed'));
     const before = await state();
     await page.click(sel);
-    await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') !== b; }, [sel, before], { timeout: 30000 });
+    const diag = (what) => page.evaluate(([q]) => { const b = document.querySelector(q); const c = b && b.closest('.game-card'); return { pressed: b && b.getAttribute('aria-pressed'), disabled: b && b.disabled, card: c && c.getAttribute('aria-label'), chip: c && (c.querySelector('[data-testid="game-state"], .gc-state') || {}).textContent, text: c && c.innerText.slice(0, 300), toasts: document.getElementById('toasts').textContent, busy: window.__velox.busy, job: (document.querySelector('.layer .job') || {}).textContent }; }, [sel]).then(d => what + ': ' + JSON.stringify(d));
+    try { await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') !== b; }, [sel, before], { timeout: 30000 }); }
+    catch (e) { const pj = await page.evaluate(async (id) => { const r = await window.__velox.runJob('game-profile-apply', { id, level: 'off' }, { overlay: false, quiet: true }); return r ? JSON.stringify({ status: r.status, error: r.error, result: r.result }).slice(0, 900) : 'null'; }, gid).catch(x => 'eval: ' + x.message); throw new Error('the first click did not change aria-pressed=' + before + ' - ' + await diag('state') + ' | game-profile-apply off: ' + pj); }
     await idle(page);
     await page.click(sel);
     try { await page.waitForFunction(([q, b]) => { const e = document.querySelector(q); return !!e && e.getAttribute('aria-pressed') === b; }, [sel, before], { timeout: 30000 }); }

@@ -11,7 +11,7 @@ import { h, clear, button, toggle, emptyState, stagger, toast, append, plural, c
 
 import {
   SOURCES, SOURCE_ORDER as ORDER, srcKey, sourceInfo, norm, banner, iconSlot, coverUrlOf, iconUrlOf, STATE_LABEL, LEVEL_LABEL,
-  gameState, loadTuned, boostGame, boostDid, isBoosted, BOOST_NOTE, UNBOOST_NOTE, sortGames, displayName, variantMeta, applyLine, applyProfileTo
+  gameState, loadTuned, boostGame, explainTweakKeepsBoost, boostDid, isBoosted, BOOST_NOTE, UNBOOST_NOTE, sortGames, displayName, variantMeta, applyLine, applyProfileTo
 } from '../gamekit.js';
 import { request } from '../api.js';
 import { openProfile } from './games-profile.js';
@@ -227,6 +227,7 @@ export default {
         if (!ok) return;
         syncState();
         ctx.emit('games', g);
+        if (!on && explainTweakKeepsBoost(ctx, g)) return;
         const r = g.lastApply;
         const failed = r && (r.failed || []).length;
         toast({ type: failed ? 'warn' : 'ok', title: on ? name + ' ist geboostet' : name + ' ist wieder normal',
