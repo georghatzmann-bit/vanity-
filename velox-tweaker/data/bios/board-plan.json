@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "comment": "VELOX 4.1 - der BIOS-Plan fuer Mainboards (ASUS/MSI/Gigabyte/ASRock): EINE Liste aller Ziele mit den Menuepfaden je Hersteller. Die Texte und Menuepfade der Punkte kommen aus recommendations.json (dieselben wie Checkliste, Druckansicht und Handy-Seite); hier steht nur, WIE sie zu Gruppen werden, und die Ziele, die nicht dort stehen (PCIe-Link). Riskante Punkte stehen in einer eigenen Gruppe, sind NIE vorausgewaehlt und erscheinen nur hinter 'Erweitert'. VELOX aendert im BIOS nichts selbst - es zeigt, wohin man klickt.",
+
+  "groups": [
+    { "id": "main", "kind": "setting", "title": "Das stellst du im BIOS ein",
+      "text": "Das bringt die meisten FPS und braucht die Spiele von heute. Alles Schalter mit klarem Ja oder Nein.",
+      "preselected": true, "advancedOnly": false, "include": ["todo", "unknown"],
+      "items": ["ram-profile", "uefi-csm", "rebar", "secure-boot", "tpm"] },
+    { "id": "extra", "kind": "setting", "title": "Noch mehr Leistung",
+      "text": "Sinnvoll, wenn VELOX es bei dir messen konnte. Nichts davon ist Pflicht.",
+      "preselected": true, "advancedOnly": false, "include": ["todo"],
+      "items": ["gpu-pcie"] },
+    { "id": "hints", "kind": "tip", "title": "Gut zu wissen",
+      "text": "Hier musst du im BIOS nichts umstellen – es sind Hinweise.",
+      "preselected": false, "advancedOnly": false, "include": ["todo"],
+      "items": ["dual-channel", "ftpm-stutter"] },
+    { "id": "tips", "kind": "tip", "title": "Energie und Takt: Standard lassen",
+      "text": "C-States und Energiesparen nur anfassen, wenn dein Spiel ruckelt.",
+      "preselected": false, "advancedOnly": true, "include": ["todo", "unknown"],
+      "items": ["c-states"] },
+    { "id": "optional", "kind": "risky", "title": "Optional – nur für Erfahrene (Risiko)",
+      "text": "Das ist Feintuning. Es kann den PC instabil machen. VELOX wählt hier nie etwas vor und ändert nie etwas selbst. Wenn du es probierst: eine Änderung, dann testen.",
+      "preselected": false, "advancedOnly": true, "include": ["todo", "unknown"],
+      "items": ["amd-pbo", "intel-baseline", "x3d-locked", "amd-mcr", "mem-timings", "power-limits", "virtualization"] }
+  ],
+
+  "extras": {
+    "gpu-pcie": {
+      "id": "gpu-pcie", "code": "gp", "risk": "safe",
+      "title": "Grafikkarte mit vollem PCIe-Tempo",
+      "why": "Deine Grafikkarte kann schneller an das Board angebunden sein, als VELOX gerade misst. Läuft der Steckplatz zu langsam (zum Beispiel auf einer älteren PCIe-Generation oder nur mit der halben Breite), verschenkst du Leistung.",
+      "info": "Gemessen wird, was Board und Karte als Höchstwert melden – nicht die aktuelle Anzeige, denn im Leerlauf schaltet die Karte absichtlich herunter. Bei älteren Boards ist ein niedrigerer Wert die Grenze der Hardware, nicht das BIOS.",
+      "steps": {
+        "generic": [
+          "Im Bereich „Advanced“ nach „PCIe Link Speed“, „PEG Link Speed“ oder „PCIEX16 Link Mode“ suchen.",
+          "Auf „Auto“ oder die höchste Generation deiner Karte stellen (Gen4 / Gen5).",
+          "Die Grafikkarte muss im obersten x16-Steckplatz sitzen; eine M.2-SSD im geteilten Steckplatz kann die Breite halbieren (Handbuch).",
+          "F10 → speichern und neu starten."
+        ],
+        "asus": [
+          "Advanced Mode (F7) → „Advanced“ → „Onboard Devices Configuration“ (oder „PCI Subsystem Settings“).",
+          "„PCIEX16_1 Link Mode“ bzw. „PCIE Link Speed“ auf „Auto“ oder „Gen 4“ / „Gen 5“.",
+          "F10 → speichern und neu starten."
+        ],
+        "msi": [
+          "Advanced Mode (F7) → „Settings“ → „Advanced“ → „PCI Subsystem Settings“.",
+          "„PCI_E1 Link Speed“ (oder „PEG Link Speed“) auf „Auto“ oder „Gen4“ / „Gen5“.",
+          "F10 → speichern und neu starten."
+        ],
+        "gigabyte": [
+          "Advanced Mode (F2) → „Settings“ → „IO Ports“ (manche Boards: „Advanced“ → „PCI Subsystem Settings“).",
+          "„PCIEX16 Slot Configuration“ bzw. „PCIe Slot Configuration“ auf „Auto“ oder „Gen4“ / „Gen5“.",
+          "F10 → speichern und neu starten."
+        ],
+        "asrock": [
+          "Advanced Mode (F6) → „Advanced“ → „Chipset Configuration“.",
+          "„PCIE1 Link Speed“ auf „Auto“ oder „Gen4“ / „Gen5“.",
+          "F10 → speichern und neu starten."
+        ]
+      }
+    }
+  }
+}

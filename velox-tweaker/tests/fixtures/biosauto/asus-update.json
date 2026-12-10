@@ -1,5 +1,5 @@
 {
-  "comment": "Update-Fixture: ASUS-Mainboard: keine offizielle Quelle, nur der gefuehrte Weg.",
+  "comment": "Update-Fixture: ASUS ROG STRIX B550-F GAMING (BIOS 2803): die Antwort der ASUS-Support-API ist ECHT (tests/fixtures/biosupdate/asus-rog-strix-b550-f-gaming.json), das Paket ist ein kleines Testpaket mit denselben Dateinamen wie das echte.",
   "bios": "asus-5800x3d",
   "vendor": "asus",
   "interface": "",
@@ -15,7 +15,9 @@
       "pendingReboot": false,
       "updateBusy": false
     },
-    "docs": {},
+    "docs": {
+      "asusList": "asus-rog-strix-b550-f-gaming.json"
+    },
     "capsule": {
       "device": null,
       "windowsUpdate": null
@@ -29,6 +31,58 @@
     },
     "apply": {
       "exit": 0
+    },
+    "board": {
+      "drives": [
+        {
+          "kind": "removable",
+          "letter": "E:",
+          "label": "SANDISK",
+          "sizeBytes": 15938355200,
+          "fs": "FAT32",
+          "serial": "A1B2C3D4"
+        },
+        {
+          "kind": "removable",
+          "letter": "F:",
+          "label": "BIG-STICK",
+          "sizeBytes": 63999000000,
+          "fs": "exFAT",
+          "serial": "0F0F0F0F"
+        },
+        {
+          "kind": "fixed",
+          "letter": "D:",
+          "label": "Daten",
+          "sizeBytes": 1000000000000,
+          "fs": "NTFS",
+          "serial": "DDDD0001"
+        },
+        {
+          "kind": "system",
+          "letter": "C:",
+          "label": "Windows",
+          "sizeBytes": 500000000000,
+          "fs": "NTFS",
+          "serial": "CCCC0001"
+        }
+      ],
+      "tools": {
+        "armoury-crate": {
+          "installed": true
+        }
+      },
+      "zip": [
+        {
+          "name": "ROG-STRIX-B550-F-GAMING-ASUS-3646.CAP",
+          "size": 4096
+        },
+        {
+          "name": "BIOSRenamer.exe",
+          "size": 1024
+        }
+      ],
+      "hash": "ok"
     }
   }
 }

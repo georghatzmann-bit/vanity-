@@ -1,0 +1,88 @@
+{
+  "comment": "Update-Fixture: MSI MAG B650 TOMAHAWK WIFI (MS-7D75), BIOS 1.J0. ACHTUNG: msi.com liegt hinter einem Bot-Schutz - die Antwort (msi-panel.SYNTHETIC.json) ist NICHT echt, nur ein Beispiel fuer den toleranten Parser.",
+  "bios": "msi-7800x3d",
+  "vendor": "msi",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 100,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "msiPanel": "msi-panel.SYNTHETIC.json"
+    },
+    "capsule": {
+      "device": null,
+      "windowsUpdate": null
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "board": {
+      "drives": [
+        {
+          "kind": "removable",
+          "letter": "E:",
+          "label": "SANDISK",
+          "sizeBytes": 15938355200,
+          "fs": "FAT32",
+          "serial": "A1B2C3D4"
+        },
+        {
+          "kind": "removable",
+          "letter": "F:",
+          "label": "BIG-STICK",
+          "sizeBytes": 63999000000,
+          "fs": "exFAT",
+          "serial": "0F0F0F0F"
+        },
+        {
+          "kind": "fixed",
+          "letter": "D:",
+          "label": "Daten",
+          "sizeBytes": 1000000000000,
+          "fs": "NTFS",
+          "serial": "DDDD0001"
+        },
+        {
+          "kind": "system",
+          "letter": "C:",
+          "label": "Windows",
+          "sizeBytes": 500000000000,
+          "fs": "NTFS",
+          "serial": "CCCC0001"
+        }
+      ],
+      "tools": {
+        "msi-center": {
+          "installed": false
+        }
+      },
+      "zip": [
+        {
+          "name": "E7D75AMS.K10",
+          "size": 4096
+        },
+        {
+          "name": "Readme.txt",
+          "size": 300
+        }
+      ],
+      "hash": "ok"
+    }
+  }
+}

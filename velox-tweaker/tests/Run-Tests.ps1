@@ -65,7 +65,7 @@ function New-TempDir([string]$Name) {
 
 # ------------------------------------------------------------------ load the backend in-process
 
-foreach ($n in @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
+foreach ($n in @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs', 'Server')) {
     . (Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1'))
 }
 Initialize-VxRuntime
@@ -3789,6 +3789,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== biosauto (BIOS-Automatik: Einstellungen setzen, BIOS-Update, Nachprüfung, tests/BiosAuto.Tests.ps1)
 . (Join-Path $TestRoot 'BiosAuto.Tests.ps1')
+
+# ==================================================================== biosflash (VELOX 4.1: BIOS-Update + BIOS-Plan für ASUS/MSI/Gigabyte/ASRock, tests/BiosFlash.Tests.ps1)
+. (Join-Path $TestRoot 'BiosFlash.Tests.ps1')
 
 # ==================================================================== register + plan (VELOX 4: Fähigkeiten-Register, Plan-Motor, tests/Register.Tests.ps1)
 . (Join-Path $TestRoot 'Register.Tests.ps1')

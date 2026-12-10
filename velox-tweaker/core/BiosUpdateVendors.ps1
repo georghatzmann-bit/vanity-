@@ -67,7 +67,12 @@ function Get-VxBiosSimDocPath([string]$Url) {
     elseif ($Url -match '^https://download\.lenovo\.com/catalog/[^/]+\.xml$') { $key = 'lenovoCatalog' }
     elseif ($Url -match '^https://download\.lenovo\.com/pccbbs/mobiles/[^/]+\.xml$') { $key = 'lenovoPackage' }
     elseif ($Url -match '^https://download\.lenovo\.com/pccbbs/mobiles/[^/]+\.html$') { $key = 'lenovoReadme' }
+    elseif ($Url -match '^https://www\.asus\.com/support/webapi/ProductV2/GetPDBIOS\?') { $key = 'asusList' }
+    elseif ($Url -match '^https://www\.msi\.com/api/v1/product/support/panel\?') { $key = 'msiPanel' }
+    elseif ($Url -match '^https://www\.gigabyte\.com/Motherboard/[^/]+/support') { $key = 'gigabytePage' }
+    elseif ($Url -match '^https://www\.asrock\.com/MB/') { $key = 'asrockPage' }
     if ($null -eq $key -or -not $docs.ContainsKey($key)) { throw ('Keine Verbindung zu ' + $Url + ' (Testmodus).') }
+    if ([string]$docs[$key] -eq '!blocked') { throw 'Der Server des Herstellers antwortet mit 403 Forbidden (Testmodus).' }
     $f = [IO.Path]::Combine([IO.Path]::Combine([IO.Path]::Combine([string]$global:VxCtx.AppRoot, 'tests'), 'fixtures'), 'biosupdate')
     return [IO.Path]::Combine($f, [string]$docs[$key])
 }
@@ -498,6 +503,10 @@ function Find-VxBiosLatest($Identity) {
                 $o.changelogLines = @([string]$h.description)
                 $o.plain = @(Get-VxBiosPlainHints $o.changelogLines)
                 if ([bool]$h.critical) { $o.plain = @('Dell stuft dieses Update als „dringend“ ein.') + $o.plain }
+            }
+            'board-feed' {
+                # ASUS / MSI / Gigabyte / ASRock mainboards (core/BiosBoard.ps1)
+                $o = Find-VxBoardBiosLatest $Identity $vd (Get-VxBoardFlashData)
             }
             default {
                 $o.sourceName = 'Hersteller'

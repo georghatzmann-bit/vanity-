@@ -402,6 +402,7 @@ function Get-VxBiosGoalDoneText([string]$GoalId, $Facts) {
         'tpm' { if ($Facts.tpm.version) { return ('TPM {0} ist an.' -f $Facts.tpm.version) }; return 'TPM ist an.' }
         'virtualization' { return 'Virtualisierung ist an.' }
         'rebar' { if ($null -ne $Facts.gpu.bar1MiB) { return ('Resizable BAR ist an ({0} MiB BAR1).' -f $Facts.gpu.bar1MiB) }; return 'Resizable BAR ist an.' }
+        'uefi-csm' { return 'CSM ist aus – Windows startet im reinen UEFI-Modus.' }
     }
     return ''
 }

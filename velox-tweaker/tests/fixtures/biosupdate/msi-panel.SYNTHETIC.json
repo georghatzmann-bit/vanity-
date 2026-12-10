@@ -1,0 +1,14 @@
+{
+  "_synthetic": "NICHT vom Hersteller aufgenommen: msi.com liegt hinter einem Bot-Schutz (HTTP 403). Nur ein Beispiel, damit der tolerante Parser getestet wird; die echte Antwortform ist unbestaetigt.",
+  "status": 1,
+  "result": {
+    "downloads": [
+      { "title": "AMI BIOS", "version": "K1", "release": "2026-08-12", "size": "16.9 MB", "download_url": "https:\/\/download.msi.com\/bos_exe\/mb\/7D75vK1.zip" },
+      { "title": "AMI BIOS", "version": "J0", "release": "2026-05-02", "size": "16.9 MB", "download_url": "https:\/\/download.msi.com\/bos_exe\/mb\/7D75vJ0.zip" },
+      { "title": "AMI BIOS", "version": "I9", "release": "2026-01-20", "size": "16.8 MB", "download_url": "https:\/\/download.msi.com\/bos_exe\/mb\/7D75vI9.zip" },
+      { "title": "Realtek Audio Driver", "version": "6.0.9", "download_url": "https:\/\/download.msi.com\/dvr_exe\/mb\/realtek_audio.zip" },
+      { "title": "AMI BIOS", "version": "Z9", "download_url": "https:\/\/evil.example.com\/bos_exe\/mb\/7D75vZ9.zip" },
+      { "title": "AMI BIOS other board", "version": "A9", "download_url": "https:\/\/download.msi.com\/bos_exe\/mb\/7E99vA9.zip" }
+    ]
+  }
+}

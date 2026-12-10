@@ -9,8 +9,14 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 let SAMPLE = null;
 const sample = () => { if (!SAMPLE) SAMPLE = JSON.parse(fs.readFileSync(path.join(here, 'biosauto-sample.json'), 'utf8')); return SAMPLE; };
+// VELOX 4.1: ASUS / MSI / Gigabyte / ASRock (stick flow + BIOS plan) - the backend's own output, tests/ui/biosflash-sample.json ('biosflash' backend test)
+let FLASH = null;
+const flash = () => { if (!FLASH) FLASH = JSON.parse(fs.readFileSync(path.join(here, 'biosflash-sample.json'), 'utf8')); return FLASH; };
+const FLASH_KEY = { asus: 'asus', msi: 'msi', 'msi-blocked': 'msiBlocked' };   // mock scenario -> key of biosflash-sample.json
+const flashOf = (name) => (FLASH_KEY[name] ? flash()[FLASH_KEY[name]] : null);
+const hasScenario = (name) => !!sample()[name] || !!flashOf(name);
 // The sample was written through a serializer that unwraps one-element lists (PowerShell); the real backend sends arrays. Put them back.
-const LISTS = new Set(['goals', 'results', 'items', 'checks', 'blockers', 'plain', 'lines', 'docs', 'attributes', 'lastResults', 'stability']);
+const LISTS = new Set(['goals', 'results', 'items', 'checks', 'blockers', 'plain', 'lines', 'docs', 'attributes', 'lastResults', 'stability', 'drives', 'tools', 'ways', 'downloads', 'groups', 'keys', 'warnings', 'watching', 'releases', 'neededBy']);
 function lists(o, parent) {
   if (Array.isArray(o)) return o.map(x => lists(x, parent));
   if (o && typeof o === 'object') {
@@ -18,7 +24,7 @@ function lists(o, parent) {
     for (const k of Object.keys(o)) {
       const v = o[k];
       // texts.items[].steps is a map per vendor (an object on purpose); guided.steps is a list
-      const isList = (LISTS.has(k) || (k === 'steps' && parent === 'guided')) && v !== null && v !== undefined && !Array.isArray(v) && (typeof v === 'object' || typeof v === 'string') && !(k === 'stability' && typeof v === 'object' && 'title' in v);
+      const isList = (LISTS.has(k) || (k === 'steps' && (parent === 'guided' || (typeof v === 'string' && (parent === 'flashback' || parent === 'items'))))) && v !== null && v !== undefined && !Array.isArray(v) && (typeof v === 'object' || typeof v === 'string') && !(k === 'stability' && typeof v === 'object' && 'title' in v);
       r[k] = isList ? [lists(v, k)] : lists(v, k);
     }
     return r;
@@ -30,16 +36,20 @@ const pad = (n) => String(n).padStart(2, '0');
 const isoNow = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
 
 // scenario: which fake PC the settings part reports (asus = read-only, the default); update: which fake PC the update part reports
-const B = { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [] };
-export function resetBiosAuto() { Object.assign(B, { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [] }); }
+const B = { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false };
+export function resetBiosAuto() { Object.assign(B, { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false }); }
 export function setBiosAuto(body) {
   if (body.reset) resetBiosAuto();
-  if (body.scenario && (sample()[body.scenario])) B.scenario = body.scenario;
-  if (body.update && (sample().update[body.update])) B.update = body.update;
+  if (body.scenario && hasScenario(body.scenario)) B.scenario = body.scenario;
+  if (body.update && (sample().update[body.update] || flashOf(body.update))) B.update = body.update;
   if (body.reboot) B.rebooted = true;
   return { scenario: B.scenario, update: B.update, calls: B.calls.slice() };
 }
-const S = () => sample()[B.scenario];
+const S = () => sample()[B.scenario] || flashOf(B.scenario);
+/** The board scenarios (VELOX 4.1) have their own sample; 'asus' also keeps the settings/update parts of the BIOS-Automatik sample. */
+const F = () => flashOf(B.update) || flash().asus;
+const FP = () => flashOf(B.scenario) || flash().asus;
+const updateSample = () => sample().update[B.update] || flashOf(B.update);
 /** bios-scan of a BIOS-Automatik fake PC (null = the old fixtures decide). */
 export function biosAutoScan() {
   if (B.scenario === 'asus') return null;
@@ -51,6 +61,8 @@ function pendingSummary() {
   const items = B.pending.map(p => ({ id: 'setting-' + p.goal, kind: 'setting', goal: p.goal, title: p.title, from: p.before, to: p.after, appliedAt: isoNow(), rebooted: B.rebooted }));
   let update = null;
   if (B.updPending) update = { kind: 'update', method: 'dell-dup', title: 'Dell Precision 3680 Tower', fromVersion: '1.21.0', expectedVersion: '1.26.1', startedAt: isoNow(), rebooted: B.rebooted };
+  if (B.stick) update = { kind: 'update', method: 'usb-stick', title: B.stick.title, fromVersion: B.stick.from, expectedVersion: B.stick.to, startedAt: isoNow(), rebooted: B.rebooted };
+  for (const w of B.watch) items.push({ id: 'setting-' + w.goal, kind: 'setting', goal: w.goal, title: w.title, from: 'fehlt', to: 'im BIOS einstellen', appliedAt: isoNow(), rebooted: B.rebooted });
   return { count: items.length + (update ? 1 : 0), items, update, needsRecheck: B.rebooted && (items.length > 0 || !!update), lastResults: [] };
 }
 
@@ -88,9 +100,23 @@ export const biosAutoJobs = {
   async 'bios-recheck'(p, ctx) {
     ctx.step('Lese das BIOS neu …', 0.4); await ctx.tick(0.5);
     if (p.simulateReboot) B.rebooted = true;
-    if (!B.pending.length && !B.updPending) return { checked: false, message: 'Es wartet nichts auf einen Neustart.', items: [], update: null, summary: { done: 0, waiting: 0, failed: 0 } };
+    if (!B.pending.length && !B.updPending && !B.stick && !B.watch.length) return { checked: false, message: 'Es wartet nichts auf einen Neustart.', items: [], update: null, summary: { done: 0, waiting: 0, failed: 0 } };
     const s = S();
     const out = { checked: true, items: [], update: null, summary: { done: 0, waiting: 0, failed: 0 }, rebooted: B.rebooted, checkedAt: isoNow() };
+    // VELOX 4.1: the BIOS plan (watched goals) and the prepared stick (flashed in the BIOS by the user)
+    if (B.watch.length) {
+      const w = clone(B.rebooted ? flash().asus.watch.recheckDone : flash().asus.watch.recheckWaiting);
+      out.items = w.items.filter(i => B.watch.some(x => x.goal === i.goal));
+      for (const i of out.items) out.summary[i.state === 'done' ? 'done' : i.state === 'failed' ? 'failed' : 'waiting']++;
+      if (B.rebooted) B.watch = [];
+    }
+    if (B.stick) {
+      const a = flash().asus;
+      out.update = clone(B.rebooted ? a.recheckDone.update : a.recheckWaiting.update);
+      out.summary[out.update.state === 'verified' ? 'done' : out.update.state === 'waiting' ? 'waiting' : 'failed']++;
+      if (B.rebooted) { B.stick = null; B.stickDone = true; }
+    }
+    if (!B.pending.length && !B.updPending) return out;
     if (B.pending.length) {
       const src = clone(B.rebooted ? s.recheckDone : s.recheckWaiting);
       out.items = src.items.filter(i => B.pending.some(x => x.goal === i.goal));
@@ -108,7 +134,8 @@ export const biosAutoJobs = {
   },
   async 'bios-update-check'(p, ctx) {
     ctx.step('Frage die offizielle Quelle …', 0.3); await ctx.tick(0.6);
-    const u = sample().update[B.update];
+    const u = updateSample();
+    if (B.stickDone && flash().asus.checkAfter && B.update === 'asus') return clone(flash().asus.checkAfter);
     return clone(B.updDone && u.checkAfter ? u.checkAfter : u.check);
   },
   async 'bios-update-apply'(p, ctx) {
@@ -125,8 +152,60 @@ export const biosAutoJobs = {
   }
 };
 
+// ---- VELOX 4.1: ASUS / MSI / Gigabyte / ASRock - the stick flow, the programs of the vendors, the BIOS plan
+Object.assign(biosAutoJobs, {
+  async 'bios-plan'(p, ctx) {
+    ctx.step('Baue deine Liste …', 0.5); await ctx.tick(0.4);
+    const r = clone(FP().plan);
+    r.pending = pendingSummary();
+    return r;
+  },
+  async 'bios-usb-list'(p, ctx) {
+    ctx.step('Suche USB-Sticks …', 0.5); await ctx.tick(0.3);
+    return clone(flash().asus.usbList);
+  },
+  async 'bios-tool-open'(p, ctx) {
+    B.calls.push({ type: 'tool', tool: p.tool });
+    const t = clone(flash().asus.toolOpen);
+    if (p.tool !== 'armoury-crate') throw new Error('Dieses Programm gehört nicht zu deinem Mainboard.');
+    return t;
+  },
+  async 'bios-usb-prepare'(p, ctx) {
+    B.calls.push({ type: 'stick', confirm: !!p.confirm, acknowledged: !!p.acknowledged, drive: p.drive, serial: p.serial, source: p.source, target: p.target, token: p.token, downloadPath: p.downloadPath });
+    if (!p.confirm || !p.acknowledged) throw new Error('Bitte bestätige ausdrücklich, dass der Stick gelöscht werden darf.');
+    const f = F();
+    const check = f.check;
+    if (p.source === 'official' && (!check.token || p.token !== check.token)) throw new Error('Die Bestätigung gehört nicht zu diesem Angebot. Prüfe noch einmal auf ein BIOS-Update.');
+    const drive = (check.flash.drives || []).find(d => d.letter === p.drive);
+    if (!drive || !drive.eligible) throw new Error('Dieses Laufwerk ist kein USB-Stick, den VELOX benutzen darf (oder es ist nicht mehr da). Es wurde nichts gelöscht.');
+    if (!p.serial || p.serial !== drive.serial) throw new Error('Der Stick hat sich seit deiner Auswahl geändert. Wähle ihn noch einmal aus – es wurde nichts gelöscht.');
+    ctx.step('Lade und prüfe die BIOS-Datei …', 0.3); await ctx.tick(0.4);
+    ctx.step('Formatiere den Stick …', 0.7); await ctx.tick(0.4);
+    const r = clone(p.target === 'flashback' && flash().asus.prepareFlashback && B.update === 'asus' ? flash().asus.prepareFlashback : f.prepare);
+    B.stick = { title: (check.identity || {}).vendorName + ' ' + (check.identity || {}).model, from: (check.current || {}).version, to: (check.latest || {}).version || r.expectedVersion };
+    B.stickDone = false;
+    return r;
+  }
+});
+
 export function biosAutoRoute(req, p, send, res) {
   if (p === '/api/bios/pending' && req.method === 'GET') { send(res, 200, pendingSummary()); return true; }
   if (p === '/api/bios/capabilities' && req.method === 'GET') { send(res, 200, clone(S().caps)); return true; }
   return false;
+}
+
+/** VELOX 4.1: the base 'bios-reboot' of mock-server.mjs also remembers the goals of the BIOS plan ({ watch }) for the re-check. */
+export function wrapBiosFlashJobs(JOBS, MUTATING) {
+  MUTATING.add('bios-usb-prepare');
+  const orig = JOBS['bios-reboot'];
+  JOBS['bios-reboot'] = async (p, ctx) => {
+    const r = await orig(p, ctx);
+    const goals = Array.isArray(p.watch) ? p.watch : [];
+    const known = new Map();
+    for (const g of (flash().asus.watch.recheckDone.items || [])) known.set(g.goal, g.title);
+    const kept = goals.filter(g => known.has(g));
+    for (const g of kept) if (!B.watch.some(x => x.goal === g)) B.watch.push({ goal: g, title: known.get(g) });
+    B.calls.push({ type: 'reboot', watch: goals });
+    return Object.assign({}, r, { watching: kept });
+  };
 }

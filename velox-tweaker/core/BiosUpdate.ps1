@@ -38,11 +38,18 @@ function Get-VxBiosUpdateIdentity($Raw, $Facts) {
     $mtm = ''; if ($csModel -match '^([0-9A-Za-z]{4})') { $mtm = $Matches[1].ToUpperInvariant() }
     $os = '11'
     try { if ($null -ne $ctx.State.profile -and (Test-VxProp $ctx.State.profile.os 'isWin11') -and -not [bool]$ctx.State.profile.os.isWin11) { $os = '10' } } catch { $null = $_ }
-    return [ordered]@{
+    $o = [ordered]@{
         vendor = $vendor; vendorName = [string]$vd.name; model = $model; boardVendor = [string]$Facts.board.vendorName
         biosVersion = [string]$Facts.bios.version; biosDate = [string]$Facts.bios.date; biosMaker = [string]$Facts.bios.vendor
         formFactor = [string]$Facts.formFactor; dellSystemId = $dellId; hpPlatform = $hpId; lenovoMtm = $mtm; lenovoOs = $os
+        key = ''; slug = ''; msCode = ''; platform = ''
     }
+    # ASUS / MSI / Gigabyte / ASRock mainboards: the exact board name (core/BiosBoard.ps1)
+    if (Test-VxBoardVendor $vendor) {
+        $b = Get-VxBoardIdentity $Raw $Facts
+        $o.model = [string]$b.model; $o.key = [string]$b.key; $o.slug = [string]$b.slug; $o.msCode = [string]$b.msCode; $o.platform = [string]$b.platform
+    }
+    return $o
 }
 
 # ------------------------------------------------------------------ Windows Update firmware (capsule)
@@ -149,6 +156,11 @@ function Get-VxBiosUpdateMethod($Identity, $Offer, $Capsule, $Vendor, $Data) {
                 $m.reason = 'Für HP gibt es das offizielle Programm „HP Image Assistant“. Es ist nicht installiert – VELOX lädt so etwas nicht selbst herunter.'
             }
         }
+        { @('asus', 'msi', 'gigabyte', 'asrock') -contains $_ } {
+            # VELOX prepares, the vendor's own tool flashes (core/BiosFlash.ps1): never started by VELOX
+            $m.kind = 'usb-stick'; $m.name = [string]$Vendor.toolName; $m.automated = $false
+            $m.text = 'VELOX lädt die Datei vom Hersteller, prüft sie und legt sie auf einen USB-Stick. Geflasht wird im BIOS mit dem Werkzeug des Herstellers – den letzten Druck machst du bewusst selbst.'
+        }
         default { $m.kind = 'guided'; $m.automated = $false }
     }
     return $m
@@ -160,6 +172,7 @@ function Get-VxBiosVerifyText([string]$Kind) {
         'dell-dup' { return 'Prüfsumme (MD5) aus dem Dell-Katalog und digitale Signatur von Dell (Authenticode) werden vor dem Start geprüft.' }
         'lenovo-package' { return 'SHA-256 des Pakets laut Lenovo-Katalog, SHA-256 des Installers und digitale Signatur von Lenovo werden vor dem Start geprüft.' }
         'hp-hpia' { return 'Der HP-Feed nennt MD5 und SHA-384 jeder Version; HP Image Assistant lädt und prüft das Paket selbst.' }
+        'usb-stick' { return 'Die Datei kommt nur von der Seite des Herstellers (nur HTTPS). Wo der Hersteller eine Prüfsumme nennt, wird sie geprüft; außerdem prüft VELOX, ob die Datei zu deinem Board gehört, bevor der Stick angefasst wird.' }
     }
     return 'Keine automatische Prüfung – du lädst die Datei selbst direkt beim Hersteller.'
 }
@@ -203,11 +216,16 @@ function Invoke-VxBiosUpdateCheckJob($Params) {
     }
     $status = 'unknown'
     $cmp = $null
-    if ($null -ne $latest) { $cmp = Compare-VxBiosVersion ([string]$latest.version) ([string]$id.biosVersion) }
+    if ($null -ne $latest) {
+        if ((Test-VxBoardVendor ([string]$id.vendor)) -and $null -eq $capsule.windowsUpdate) { $cmp = Compare-VxBoardVersion ([string]$latest.version) ([string]$id.biosVersion) }
+        else { $cmp = Compare-VxBiosVersion ([string]$latest.version) ([string]$id.biosVersion) }
+    }
     if ($null -ne $capsule.windowsUpdate) { $status = 'update-available' }
     elseif ($offer.found) {
         if ($null -eq $cmp) { $status = 'unknown' } elseif ($cmp -gt 0) { $status = 'update-available' } else { $status = 'up-to-date' }
     } elseif ([string]$vd.source -eq 'manual') { $status = 'manual' }
+    $reasonText = [string]$offer.reason
+    if ($status -eq 'unknown' -and $offer.found -and -not $reasonText) { $reasonText = 'VELOX kann die neueste Version (' + [string]$latest.version + ') und deine (' + [string]$id.biosVersion + ') nicht sicher vergleichen, weil der Hersteller sie unterschiedlich schreibt. Schau selbst nach, ob eine neuere Datei da ist.' }
     # a Lenovo package only fits from certain versions
     $depNote = ''
     if ($status -eq 'update-available' -and [string]$id.vendor -eq 'lenovo' -and $null -eq $capsule.windowsUpdate -and $null -ne $offer.extra) {
@@ -222,6 +240,12 @@ function Invoke-VxBiosUpdateCheckJob($Params) {
     $canStart = ($canOffer -and (Test-VxBiosChecksPass $checks))
     $token = ''
     $offerObj = [ordered]@{ latest = $latest }
+    # ASUS / MSI / Gigabyte / ASRock: the way over a USB stick (VELOX prepares, the vendor's tool flashes)
+    $flash = $null
+    if (Test-VxBoardVendor ([string]$id.vendor) -and $null -eq $capsule.windowsUpdate) {
+        $flash = Get-VxBiosFlashOffer $id $offer $facts $checks $capsule
+        if ($offer.found -and $status -eq 'update-available') { $token = New-VxBiosUpdateToken $id $offerObj 'usb-stick' }
+    }
     if ($canOffer) { $token = New-VxBiosUpdateToken $id $offerObj ([string]$method.kind) }
     $guided = $null
     if (-not [bool]$method.automated) {
@@ -236,7 +260,7 @@ function Invoke-VxBiosUpdateCheckJob($Params) {
         status = $status
         identity = [ordered]@{ vendor = $id.vendor; vendorName = $id.vendorName; model = $id.model; biosVersion = $id.biosVersion; biosDate = $id.biosDate; formFactor = $id.formFactor; biosMaker = $id.biosMaker }
         current = [ordered]@{ version = $id.biosVersion; date = $id.biosDate; ageMonths = $facts.bios.ageMonths }
-        latest = $latest; source = $source; reason = [string]$offer.reason
+        latest = $latest; source = $source; reason = $reasonText; flash = $flash
         changelog = [ordered]@{ plain = @($offer.plain); lines = @($offer.changelogLines); url = [string]$offer.changelogUrl; language = 'en' }
         verify = [ordered]@{ kind = [string]$method.kind; text = (Get-VxBiosVerifyText ([string]$method.kind)); algo = $(if ($null -ne $latest) { [string](Get-VxProp $latest 'hashAlgo' '') } else { '' }); expected = $(if ($null -ne $latest) { [string](Get-VxProp $latest 'hash' '') } else { '' }) }
         method = $method; checks = $checks; canOffer = $canOffer; canStart = $canStart; blockers = $blockers
@@ -264,7 +288,7 @@ function Get-VxBiosOfferExtraForCache($Extra) {
     $o = [ordered]@{}
     $pkg = Get-VxProp $Extra 'package'
     if ($null -ne $pkg) { $o['package'] = $pkg }
-    foreach ($k in @('packageUrl', 'packageId')) { if (Test-VxProp $Extra $k) { $o[$k] = Get-VxProp $Extra $k } }
+    foreach ($k in @('packageUrl', 'packageId', 'board')) { if (Test-VxProp $Extra $k) { $o[$k] = Get-VxProp $Extra $k } }
     return $o
 }
 
@@ -480,12 +504,13 @@ function Get-VxBiosUpdateVerification($U, $Facts, [string]$Boot) {
     $from = [string]$U.fromVersion
     $exp = [string]$U.expectedVersion
     $o = [ordered]@{ state = 'waiting'; text = ''; now = $now; expected = $exp; before = $from }
-    $changed = ((Compare-VxBiosVersion $now $from) -ne 0)
-    if ($null -eq (Compare-VxBiosVersion $now $from)) { $changed = ($now -ne $from) }
+    $meth = [string](Get-VxProp $U 'method' '')
+    $changed = ((Compare-VxBiosVersionFor $meth $now $from) -ne 0)
+    if ($null -eq (Compare-VxBiosVersionFor $meth $now $from)) { $changed = ($now -ne $from) }
     $reb = Test-VxBiosRebootedSince ([string]$U.bootAtStart) $Boot
     if ($changed) {
         $cmp = $null
-        if ($exp) { $cmp = Compare-VxBiosVersion $now $exp }
+        if ($exp) { $cmp = Compare-VxBiosVersionFor $meth $now $exp }
         if ($exp -and $null -ne $cmp -and $cmp -lt 0) {
             $o.state = 'failed'
             $o.text = ('Die BIOS-Version hat sich geändert (jetzt {0}, vorher {1}), ist aber nicht die erwartete {2}.' -f $now, $from, $exp)

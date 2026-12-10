@@ -1,0 +1,80 @@
+{
+  "comment": "Update-Fixture: ASRock, die Seite liefert nur das ECHTE Imperva/Incapsula-Skript (tests/fixtures/biosupdate/asrock-incapsula-stub.html) statt der Daten.",
+  "bios": "asrock-9800x3d-bitlocker",
+  "vendor": "asrock",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 100,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "asrockPage": "asrock-incapsula-stub.html"
+    },
+    "capsule": {
+      "device": null,
+      "windowsUpdate": null
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "board": {
+      "drives": [
+        {
+          "kind": "removable",
+          "letter": "E:",
+          "label": "SANDISK",
+          "sizeBytes": 15938355200,
+          "fs": "FAT32",
+          "serial": "A1B2C3D4"
+        },
+        {
+          "kind": "removable",
+          "letter": "F:",
+          "label": "BIG-STICK",
+          "sizeBytes": 63999000000,
+          "fs": "exFAT",
+          "serial": "0F0F0F0F"
+        },
+        {
+          "kind": "fixed",
+          "letter": "D:",
+          "label": "Daten",
+          "sizeBytes": 1000000000000,
+          "fs": "NTFS",
+          "serial": "DDDD0001"
+        },
+        {
+          "kind": "system",
+          "letter": "C:",
+          "label": "Windows",
+          "sizeBytes": 500000000000,
+          "fs": "NTFS",
+          "serial": "CCCC0001"
+        }
+      ],
+      "tools": {},
+      "zip": [
+        {
+          "name": "B850SteelLegendWiFi3.40.ROM",
+          "size": 4096
+        }
+      ],
+      "hash": "ok"
+    }
+  }
+}

@@ -1,25 +1,43 @@
 {
   "version": 1,
-  "comment": "VELOX 4 - BIOS-Update: woher VELOX die neueste Version erfaehrt und wie das Update laeuft. NUR offizielle Quellen: Dell (downloads.dell.com, CatalogPC.cab - dieselbe Datei, die Dell Command | Update benutzt), HP (ftp.hp.com/pub/pcbios, derselbe Feed wie die HP Client Management Script Library), Lenovo (download.lenovo.com/catalog, derselbe Katalog wie Lenovo Thin Installer / Update Retriever, XML-signiert) und Windows Update (Firmware-/UEFI-Kapsel). Fuer ASUS, MSI, Gigabyte und ASRock gibt es keine dokumentierte Schnittstelle: dort sagt VELOX das ehrlich und zeigt den kuerzesten sicheren Weg. Die Update-Datei wird nur ueber den Mechanismus des Herstellers gestartet (siehe tool), nie von VELOX selbst geflasht.",
-
+  "comment": "VELOX 4 / 4.1 - BIOS-Update: woher VELOX die neueste Version erfaehrt und wie das Update laeuft. NUR offizielle Quellen: Dell (downloads.dell.com, CatalogPC.cab - dieselbe Datei, die Dell Command | Update benutzt), HP (ftp.hp.com/pub/pcbios, derselbe Feed wie die HP Client Management Script Library), Lenovo (download.lenovo.com/catalog, derselbe Katalog wie Lenovo Thin Installer / Update Retriever, XML-signiert) und Windows Update (Firmware-/UEFI-Kapsel). ASUS, MSI, Gigabyte und ASRock (VELOX 4.1, source 'board-feed'): die Support-Seite des Herstellers; Hosts, Dateiregeln und die Wege (USB-Stick, Hersteller-Programm) stehen in data/bios/board-flash.json, Code in core/BiosBoard.ps1 und core/BiosFlash.ps1. Die Update-Datei wird nur ueber den Mechanismus des Herstellers gestartet (siehe tool bzw. EZ Flash / M-FLASH / Q-Flash / Instant Flash im BIOS), nie von VELOX selbst geflasht.",
   "checks": {
     "minBatteryPercent": 50,
     "bitlockerSuspendReboots": 2,
     "offerMaxAgeHours": 24,
     "maxPackageMB": 400
   },
-
   "windowsUpdate": {
     "name": "Windows Update (Firmware / UEFI-Kapsel)",
     "text": "Der Hersteller liefert das Update als signierte UEFI-Kapsel über Windows Update. Das ist der sicherste Weg: Windows und das BIOS prüfen die Signatur selbst, der Rest läuft beim Neustart von allein.",
     "titleMatch": "(?i)firmware|uefi|bios"
   },
-
   "processes": {
-    "gameExtra": ["fivem", "gta5", "gtav", "fortniteclient-win64-shipping", "valorant-win64-shipping", "cs2", "csgo", "r5apex", "eldenring", "cyberpunk2077", "starfield", "baldursgate3", "bf6", "cod", "easyanticheat", "beclient", "vgc"],
-    "updateBusy": ["tiworker", "trustedinstaller", "wusa"]
+    "gameExtra": [
+      "fivem",
+      "gta5",
+      "gtav",
+      "fortniteclient-win64-shipping",
+      "valorant-win64-shipping",
+      "cs2",
+      "csgo",
+      "r5apex",
+      "eldenring",
+      "cyberpunk2077",
+      "starfield",
+      "baldursgate3",
+      "bf6",
+      "cod",
+      "easyanticheat",
+      "beclient",
+      "vgc"
+    ],
+    "updateBusy": [
+      "tiworker",
+      "trustedinstaller",
+      "wusa"
+    ]
   },
-
   "warning": {
     "title": "BIOS-Update: das ist die riskanteste Änderung am PC",
     "lines": [
@@ -28,14 +46,16 @@
       "VELOX startet nur den offiziellen Weg des Herstellers. Gelingt etwas nicht, bricht es ab, bevor am BIOS etwas passiert."
     ]
   },
-
   "vendors": {
     "dell": {
       "name": "Dell / Alienware",
       "source": "dell-catalog",
       "catalogUrl": "https://downloads.dell.com/catalog/CatalogPC.cab",
       "downloadBase": "https://downloads.dell.com/",
-      "hosts": ["downloads.dell.com", "dl.dell.com"],
+      "hosts": [
+        "downloads.dell.com",
+        "dl.dell.com"
+      ],
       "signer": "(?i)dell",
       "tool": "dell-dup",
       "toolName": "Dell-Update-Paket (offizielles BIOS-Paket von Dell)",
@@ -50,7 +70,9 @@
       "name": "HP / Omen",
       "source": "hp-feed",
       "feedBase": "https://ftp.hp.com/pub/pcbios",
-      "hosts": ["ftp.hp.com"],
+      "hosts": [
+        "ftp.hp.com"
+      ],
       "tool": "hp-hpia",
       "toolName": "HP Image Assistant (offizielles HP-Programm)",
       "toolPaths": [
@@ -70,11 +92,15 @@
       "name": "Lenovo / Legion / ThinkPad",
       "source": "lenovo-catalog",
       "catalogUrl": "https://download.lenovo.com/catalog/{mtm}_Win{os}.xml",
-      "hosts": ["download.lenovo.com"],
+      "hosts": [
+        "download.lenovo.com"
+      ],
       "signer": "(?i)lenovo",
       "tool": "lenovo-package",
       "toolName": "Lenovo-BIOS-Paket (offizielles Paket aus dem Lenovo-Katalog)",
-      "allowedInstallers": ["winuptp.exe"],
+      "allowedInstallers": [
+        "winuptp.exe"
+      ],
       "supportUrl": "https://support.lenovo.com/",
       "hash": "sha256",
       "rescue": {
@@ -83,59 +109,80 @@
       }
     },
     "asus": {
-      "name": "ASUS", "source": "manual",
+      "name": "ASUS",
+      "source": "board-feed",
       "supportUrl": "https://www.asus.com/support/download-center/",
       "toolName": "ASUS EZ Flash im BIOS (USB-Stick)",
-      "text": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
+      "text": "VELOX konnte die neueste Version bei ASUS gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen ASUS-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „EZ Flash“ im BIOS – das macht bewusst nicht VELOX.",
       "guided": [
         "Öffne die ASUS-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Treiber & Tools › BIOS & Firmware).",
         "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
         "Starte den PC neu und öffne das BIOS (Entf). Im BIOS: „EZ Flash“ starten, die Datei vom Stick wählen und bestätigen.",
         "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und XMP/EXPO wieder einschalten."
       ],
-      "rescue": { "text": "Viele ASUS-Boards haben „BIOS FlashBack“ (Knopf am Board, geht auch ohne CPU) und „CrashFree BIOS“. Das Handbuch deines Boards zeigt, ob und wo.", "url": "https://www.asus.com/support/" }
+      "rescue": {
+        "text": "Viele ASUS-Boards haben „BIOS FlashBack“ (Knopf am Board, geht auch ohne CPU) und „CrashFree BIOS“. Das Handbuch deines Boards zeigt, ob und wo.",
+        "url": "https://www.asus.com/support/"
+      },
+      "hosts": []
     },
     "msi": {
-      "name": "MSI", "source": "manual",
+      "name": "MSI",
+      "source": "board-feed",
       "supportUrl": "https://www.msi.com/support/download/",
       "toolName": "MSI M-FLASH im BIOS (USB-Stick)",
-      "text": "MSI bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Am sichersten ist „M-FLASH“ direkt im BIOS mit einem USB-Stick.",
+      "text": "VELOX konnte die neueste Version bei MSI gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen MSI-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „M-FLASH“ im BIOS – das macht bewusst nicht VELOX.",
       "guided": [
         "Öffne die MSI-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Support › BIOS).",
         "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
         "Starte den PC neu und öffne das BIOS (Entf). Dort „M-FLASH“ starten, die Datei vom Stick wählen und bestätigen.",
         "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und das RAM-Profil wieder einschalten."
       ],
-      "rescue": { "text": "Viele MSI-Boards haben „Flash BIOS Button“ (geht auch ohne CPU) oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo.", "url": "https://www.msi.com/support/" }
+      "rescue": {
+        "text": "Viele MSI-Boards haben „Flash BIOS Button“ (geht auch ohne CPU) oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo.",
+        "url": "https://www.msi.com/support/"
+      },
+      "hosts": []
     },
     "gigabyte": {
-      "name": "Gigabyte", "source": "manual",
+      "name": "Gigabyte",
+      "source": "board-feed",
       "supportUrl": "https://www.gigabyte.com/Support/Consumer/Download",
       "toolName": "Gigabyte Q-Flash im BIOS (USB-Stick)",
-      "text": "Gigabyte bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Am sichersten ist „Q-Flash“ direkt im BIOS mit einem USB-Stick – das Windows-Programm @BIOS ist riskanter.",
+      "text": "VELOX konnte die neueste Version bei Gigabyte gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen Gigabyte-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „Q-Flash“ im BIOS – das macht bewusst nicht VELOX.",
       "guided": [
         "Öffne die Gigabyte-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Support › BIOS).",
         "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
         "Starte den PC neu und öffne das BIOS (Entf). Dort „Q-Flash“ starten, die Datei vom Stick wählen und bestätigen.",
         "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und das RAM-Profil wieder einschalten."
       ],
-      "rescue": { "text": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo.", "url": "https://www.gigabyte.com/Support" }
+      "rescue": {
+        "text": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo.",
+        "url": "https://www.gigabyte.com/Support"
+      },
+      "hosts": []
     },
     "asrock": {
-      "name": "ASRock", "source": "manual",
+      "name": "ASRock",
+      "source": "board-feed",
       "supportUrl": "https://www.asrock.com/support/index.asp",
       "toolName": "ASRock Instant Flash im BIOS (USB-Stick)",
-      "text": "ASRock bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Am sichersten ist „Instant Flash“ direkt im BIOS mit einem USB-Stick.",
+      "text": "VELOX konnte die neueste Version bei ASRock gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen ASRock-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „Instant Flash“ im BIOS – das macht bewusst nicht VELOX.",
       "guided": [
         "Öffne die ASRock-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Support › BIOS).",
         "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
         "Starte den PC neu und öffne das BIOS (F2 oder Entf). Dort „Instant Flash“ starten, die Datei vom Stick wählen und bestätigen.",
         "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und das RAM-Profil wieder einschalten."
       ],
-      "rescue": { "text": "Viele ASRock-Boards haben „BIOS Flashback“ oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo.", "url": "https://www.asrock.com/support/index.asp" }
+      "rescue": {
+        "text": "Viele ASRock-Boards haben „BIOS Flashback“ oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo.",
+        "url": "https://www.asrock.com/support/index.asp"
+      },
+      "hosts": []
     },
     "generic": {
-      "name": "dein PC", "source": "manual",
+      "name": "dein PC",
+      "source": "manual",
       "supportUrl": "",
       "toolName": "BIOS-Update über den Hersteller",
       "text": "Für diesen PC kennt VELOX keine offizielle Quelle für BIOS-Updates. Schau auf der Support-Seite des PC- oder Mainboard-Herstellers nach deinem Modell – dort steht auch, wie das Update gemacht wird.",
@@ -145,7 +192,10 @@
         "Folge der Anleitung des Herstellers; meist ein USB-Stick und ein Programm im BIOS selbst.",
         "Währenddessen den PC nicht ausschalten."
       ],
-      "rescue": { "text": "Frag den Hersteller, wie die BIOS-Wiederherstellung bei deinem Modell geht – bevor du etwas aktualisierst.", "url": "" }
+      "rescue": {
+        "text": "Frag den Hersteller, wie die BIOS-Wiederherstellung bei deinem Modell geht – bevor du etwas aktualisierst.",
+        "url": ""
+      }
     }
   }
 }

@@ -29,6 +29,7 @@ import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Paket
 import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: Feinschliff (no broken values, no retired words, settings rows)
 import { registerMaximum } from './maximum-tests.mjs';   // ---- VELOX 4.1 (H3): Maximum package + risk row in the preview, Quellen in the tweak details
 import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl, Speicher-Analyse bei Aufräumen
+import { registerBiosFlash } from './bios-flash-tests.mjs';   // ---- VELOX 4.1 (H1): BIOS-Update über den USB-Stick + BIOS-Plan für ASUS / MSI / Gigabyte / ASRock
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -2794,6 +2795,7 @@ registerGames({ test, assert, openApp, goPage, toastText, shot, overflow, api, s
 registerTempo({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
 registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerBiosFlash({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerPolish({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerMaximum({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 

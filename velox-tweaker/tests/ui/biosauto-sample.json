@@ -1,6 +1,7 @@
 {
   "asus": {
     "caps": {
+      "boardFlash": true,
       "readOnlyText": "Für ASUS-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks).",
       "settingsWritable": false,
       "vendor": "asus",
@@ -123,6 +124,7 @@
       ]
     },
     "caps": {
+      "boardFlash": false,
       "readOnlyText": "",
       "settingsWritable": true,
       "vendor": "dell",
@@ -2664,6 +2666,7 @@
   },
   "dell-notool": {
     "caps": {
+      "boardFlash": false,
       "readOnlyText": "",
       "settingsWritable": true,
       "vendor": "dell",
@@ -3877,6 +3880,7 @@
       "results": null
     },
     "caps": {
+      "boardFlash": false,
       "readOnlyText": "",
       "settingsWritable": true,
       "vendor": "hp",
@@ -6201,9 +6205,16 @@
         },
         "changelog": {
           "language": "en",
-          "lines": null,
-          "plain": null,
-          "url": ""
+          "lines": [
+            "1. Improve system stability",
+            "Before running the USB BIOS Flashback tool, please rename the BIOS file(RSB550FG.CAP) using BIOSRenamer"
+          ],
+          "plain": [
+            "Behebt Fehler.",
+            "Bringt Verbesserungen oder neue Funktionen.",
+            "Betrifft Anschlüsse oder Grafikkarte (PCIe / USB / NVMe)."
+          ],
+          "url": "https://www.asus.com/support/download-center/"
         },
         "checks": [
           {
@@ -6260,9 +6271,121 @@
           "date": "2022-03-12",
           "version": "2803"
         },
+        "flash": {
+          "biosFlash": {
+            "biosKey": "Entf",
+            "name": "ASUS EZ Flash 3",
+            "steps": [
+              "PC startet neu – sofort mehrmals die Taste Entf drücken (bei manchen Boards F2), bis das BIOS erscheint.",
+              "F7 drücken (Advanced Mode), oben auf „Tool“ gehen und „ASUS EZ Flash 3 Utility“ öffnen.",
+              "„Via Storage Device(s)“ wählen, deinen USB-Stick anklicken, die BIOS-Datei wählen und mit „Yes“ bestätigen. Danach nichts ausschalten."
+            ]
+          },
+          "canPrepare": true,
+          "downloads": null,
+          "drives": [
+            {
+              "eligible": true,
+              "fs": "FAT32",
+              "label": "SANDISK",
+              "letter": "E:",
+              "reason": "",
+              "serial": "A1B2C3D4",
+              "sizeBytes": 15938355200,
+              "sizeText": "14.8 GB"
+            },
+            {
+              "eligible": false,
+              "fs": "exFAT",
+              "label": "BIG-STICK",
+              "letter": "F:",
+              "reason": "Größer als 32 GB – Windows kann so große Sticks nicht als FAT32 formatieren, und das BIOS liest FAT32. Nimm einen kleineren Stick.",
+              "serial": "0F0F0F0F",
+              "sizeBytes": 63999000000,
+              "sizeText": "59.6 GB"
+            }
+          ],
+          "enabled": true,
+          "file": {
+            "date": "2026-10-19",
+            "hasChecksum": true,
+            "hashAlgo": "sha256",
+            "name": "ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+            "size": 17395876,
+            "verifiedFeed": true,
+            "version": "3646"
+          },
+          "flashback": {
+            "available": "Nur Boards mit FlashBack-Knopf (steht im Handbuch). Der Knopf funktioniert auch ohne eingebaute CPU.",
+            "fileName": "RSB550FG.CAP",
+            "name": "USB BIOS FlashBack",
+            "possible": true,
+            "steps": [
+              "PC ganz ausschalten (Netzteil bleibt an). Den Stick in den markierten FlashBack-USB-Anschluss stecken (Handbuch: „BIOS FlashBack“).",
+              "FlashBack-Knopf etwa 3 Sekunden gedrückt halten, bis die Lampe blinkt.",
+              "Warten, bis die Lampe aufhört zu blinken (kann einige Minuten dauern), erst dann den Stick abziehen."
+            ]
+          },
+          "flashbackName": "RSB550FG.CAP",
+          "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+          "found": true,
+          "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
+          "maxStickGB": 32,
+          "recommended": "usb",
+          "rescue": "Viele ASUS-Boards haben „BIOS FlashBack“ (Knopf am Board, geht auch ohne CPU) und „CrashFree BIOS“. Das Handbuch deines Boards zeigt, ob und wo.",
+          "sourceConfirmed": true,
+          "steps": [
+            {
+              "n": 1,
+              "text": "Du wählst den Stick, VELOX lädt die Datei vom Hersteller, prüft sie, formatiert den Stick und legt die Datei darauf.",
+              "title": "Stick vorbereiten",
+              "who": "velox"
+            },
+            {
+              "n": 2,
+              "text": "Ein Klick: der PC startet neu und öffnet direkt das BIOS (BitLocker wird vorher pausiert).",
+              "title": "Neustart ins BIOS",
+              "who": "velox"
+            },
+            {
+              "n": 3,
+              "text": "Zwei, drei Tasten im BIOS. Den letzten Druck machst du bewusst selbst – so bleibt nichts im Verborgenen, und du kannst bis dahin abbrechen.",
+              "title": "Im BIOS flashen – ASUS EZ Flash 3",
+              "who": "you"
+            }
+          ],
+          "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
+          "supportUrl": "https://www.asus.com/support/download-center/",
+          "suspendReboots": 3,
+          "tools": {
+            "how": "sim",
+            "id": "armoury-crate",
+            "installed": true,
+            "name": "Armoury Crate",
+            "openable": true,
+            "where": "In Armoury Crate links auf „Update-Center“ (oder „Einstellungen“ › „Update“), dort nach „BIOS & Firmware“ suchen. Die Menünamen können je nach Version anders heißen."
+          },
+          "vendor": "asus",
+          "vendorName": "ASUS",
+          "ways": [
+            {
+              "id": "usb",
+              "name": "USB-Stick (empfohlen)",
+              "recommended": true,
+              "text": "VELOX legt die geprüfte Datei auf einen Stick. Geflasht wird im BIOS mit „ASUS EZ Flash 3“ – ohne Windows-Programm dazwischen, das ist der sicherste Weg."
+            },
+            {
+              "available": true,
+              "id": "tool",
+              "name": "Hersteller-Programm (Armoury Crate)",
+              "recommended": false,
+              "text": "Das Windows-Programm ist bequem, aber riskanter als der USB-Stick im BIOS – deshalb empfiehlt VELOX den Stick."
+            }
+          ]
+        },
         "guided": {
           "installUrl": "",
-          "reason": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
+          "reason": "",
           "steps": [
             "Öffne die ASUS-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Treiber & Tools › BIOS & Firmware).",
             "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
@@ -6270,7 +6393,7 @@
             "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und XMP/EXPO wieder einschalten."
           ],
           "supportUrl": "https://www.asus.com/support/download-center/",
-          "text": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
+          "text": "VELOX konnte die neueste Version bei ASUS gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen ASUS-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „EZ Flash“ im BIOS – das macht bewusst nicht VELOX.",
           "toolName": "ASUS EZ Flash im BIOS (USB-Stick)"
         },
         "identity": {
@@ -6282,34 +6405,46 @@
           "vendor": "asus",
           "vendorName": "ASUS"
         },
-        "latest": null,
+        "latest": {
+          "critical": false,
+          "date": "2026-10-19",
+          "fileName": "ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+          "hash": "efdebffff9c1237bae5e64f7aac6615ead244249348592b19801284bd49f638e",
+          "hashAlgo": "sha256",
+          "infoUrl": "https://www.asus.com/support/download-center/",
+          "installCmd": "",
+          "rollback": false,
+          "size": 17395876,
+          "url": "https://dlcdnets.asus.com/pub/ASUS/mb/BIOS/ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+          "version": "3646"
+        },
         "method": {
           "automated": false,
           "available": true,
           "installUrl": "",
-          "kind": "guided",
+          "kind": "usb-stick",
           "name": "ASUS EZ Flash im BIOS (USB-Stick)",
-          "reason": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
-          "text": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
+          "reason": "",
+          "text": "VELOX lädt die Datei vom Hersteller, prüft sie und legt sie auf einen USB-Stick. Geflasht wird im BIOS mit dem Werkzeug des Herstellers – den letzten Druck machst du bewusst selbst.",
           "toolPath": ""
         },
-        "reason": "ASUS bietet für Mainboards keine Schnittstelle, die VELOX nach der neuesten Version fragen oder ein Update starten lassen darf. Das Update machst du am sichersten über „EZ Flash“ direkt im BIOS mit einem USB-Stick – kein Windows-Programm dazwischen.",
+        "reason": "",
         "rescue": {
           "text": "Viele ASUS-Boards haben „BIOS FlashBack“ (Knopf am Board, geht auch ohne CPU) und „CrashFree BIOS“. Das Handbuch deines Boards zeigt, ob und wo.",
           "url": "https://www.asus.com/support/"
         },
         "source": {
-          "name": "Hersteller",
+          "name": "ASUS Support",
           "official": true,
-          "url": ""
+          "url": "https://www.asus.com/support/webapi/ProductV2/GetPDBIOS?website=global&model=ROG%20STRIX%20B550-F%20GAMING&pdhashedid=&pdid=99999&cpu=&siteID=www&sitelang="
         },
-        "status": "manual",
-        "token": "",
+        "status": "update-available",
+        "token": "bb7e49da13",
         "verify": {
-          "algo": "",
-          "expected": "",
-          "kind": "guided",
-          "text": "Keine automatische Prüfung – du lädst die Datei selbst direkt beim Hersteller."
+          "algo": "sha256",
+          "expected": "efdebffff9c1237bae5e64f7aac6615ead244249348592b19801284bd49f638e",
+          "kind": "usb-stick",
+          "text": "Die Datei kommt nur von der Seite des Herstellers (nur HTTPS). Wo der Hersteller eine Prüfsumme nennt, wird sie geprüft; außerdem prüft VELOX, ob die Datei zu deinem Board gehört, bevor der Stick angefasst wird."
         },
         "warning": {
           "lines": [
@@ -6403,6 +6538,7 @@
           "date": "2025-12-11",
           "version": "1.21.0"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2025-12-11",
@@ -6555,6 +6691,7 @@
           "date": "2025-12-11",
           "version": "1.21.0"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2025-12-11",
@@ -6693,6 +6830,7 @@
           "date": "2026-06-11",
           "version": "1.26.1"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2026-06-11",
@@ -6881,6 +7019,7 @@
           "date": "2025-08-18",
           "version": "V70 Ver. 01.10.00"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2025-08-18",
@@ -7041,6 +7180,7 @@
           "date": "2024-03-12",
           "version": "N32ET90W (1.64 )"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2024-03-12",
@@ -7203,6 +7343,7 @@
           "date": "2024-03-12",
           "version": "N32ET90W (1.64 )"
         },
+        "flash": null,
         "guided": null,
         "identity": {
           "biosDate": "2024-03-12",

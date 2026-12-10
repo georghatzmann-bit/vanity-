@@ -1,0 +1,80 @@
+{
+  "comment": "Update-Fixture: ASUS (BIOS 2803) mit der echten Antwort fuer PRIME B650-PLUS - der Boardname des PCs passt nicht zur Antwort (Modell muss exakt passen).",
+  "bios": "asus-5800x3d",
+  "vendor": "asus",
+  "interface": "",
+  "available": false,
+  "passwordSet": false,
+  "lastBoot": "2026-10-30T08:00:00",
+  "attributes": [],
+  "update": {
+    "env": {
+      "acPower": true,
+      "batteryPercent": 100,
+      "games": [],
+      "pendingReboot": false,
+      "updateBusy": false
+    },
+    "docs": {
+      "asusList": "asus-prime-b650-plus.json"
+    },
+    "capsule": {
+      "device": null,
+      "windowsUpdate": null
+    },
+    "tool": {
+      "installed": true
+    },
+    "download": {
+      "hashOk": true,
+      "signature": "valid"
+    },
+    "apply": {
+      "exit": 0
+    },
+    "board": {
+      "drives": [
+        {
+          "kind": "removable",
+          "letter": "E:",
+          "label": "SANDISK",
+          "sizeBytes": 15938355200,
+          "fs": "FAT32",
+          "serial": "A1B2C3D4"
+        },
+        {
+          "kind": "removable",
+          "letter": "F:",
+          "label": "BIG-STICK",
+          "sizeBytes": 63999000000,
+          "fs": "exFAT",
+          "serial": "0F0F0F0F"
+        },
+        {
+          "kind": "fixed",
+          "letter": "D:",
+          "label": "Daten",
+          "sizeBytes": 1000000000000,
+          "fs": "NTFS",
+          "serial": "DDDD0001"
+        },
+        {
+          "kind": "system",
+          "letter": "C:",
+          "label": "Windows",
+          "sizeBytes": 500000000000,
+          "fs": "NTFS",
+          "serial": "CCCC0001"
+        }
+      ],
+      "tools": {},
+      "zip": [
+        {
+          "name": "PRIME-B650-PLUS-ASUS-4004.CAP",
+          "size": 4096
+        }
+      ],
+      "hash": "ok"
+    }
+  }
+}

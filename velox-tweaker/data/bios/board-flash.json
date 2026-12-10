@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "comment": "VELOX 4.1 - BIOS-Update fuer Mainboards von ASUS, MSI, Gigabyte und ASRock. VELOX flasht NIE selbst: es findet die neueste Version, laedt die Datei nur vom Hersteller, prueft sie und legt sie auf einen USB-Stick; geflasht wird mit dem Werkzeug des Herstellers im BIOS (EZ Flash / M-FLASH / Q-Flash / Instant Flash) oder mit dem Flashback-Knopf. ASUS: die Support-API, die die ASUS-Support-Seite selbst benutzt (echt getestet, mit SHA-256). MSI / Gigabyte / ASRock: die Support-Seiten liegen hinter einem Bot-Schutz des Herstellers - VELOX liest dort nur, was ihre Seiten oeffentlich ausliefern, und sagt ehrlich 'kann ich gerade nicht pruefen', wenn der Hersteller VELOX abweist; dann bleibt der Weg 'Datei aus dem Download-Ordner'. Nichts davon ist offiziell dokumentiert: die Parser sind absichtlich tolerant und scheitern still in eine ehrliche Meldung.",
+
+  "usb": {
+    "maxStickGB": 32,
+    "fileSystem": "FAT32",
+    "volumeLabel": "VELOX-BIOS",
+    "maxPackageMB": 64,
+    "flashSuspendReboots": 3,
+    "warning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein."
+  },
+
+  "vendors": {
+    "asus": {
+      "name": "ASUS",
+      "feed": {
+        "kind": "asus-api",
+        "url": "https://www.asus.com/support/webapi/ProductV2/GetPDBIOS?website=global&model={model}&pdhashedid=&pdid=99999&cpu=&siteID=www&sitelang=",
+        "hosts": ["www.asus.com"],
+        "downloadHosts": ["dlcdnets.asus.com"],
+        "downloadBase": "https://dlcdnets.asus.com",
+        "hash": "sha256",
+        "confirmed": true
+      },
+      "supportUrl": "https://www.asus.com/support/download-center/",
+      "file": { "extensions": [".cap"], "fit": "asus" },
+      "tools": [
+        { "id": "armoury-crate", "name": "Armoury Crate", "appx": "B9ECED6F.ArmouryCrate", "appId": "App", "registry": "(?i)^armoury crate", "exeNames": ["ArmouryCrate.exe", "ArmouryCrate.UserSessionHelper.exe"],
+          "where": "In Armoury Crate links auf „Update-Center“ (oder „Einstellungen“ › „Update“), dort nach „BIOS & Firmware“ suchen. Die Menünamen können je nach Version anders heißen." }
+      ],
+      "toolHint": "Das Windows-Programm ist bequem, aber riskanter als der USB-Stick im BIOS – deshalb empfiehlt VELOX den Stick.",
+      "biosFlash": {
+        "name": "ASUS EZ Flash 3",
+        "biosKey": "Entf",
+        "keys": [
+          "PC startet neu – sofort mehrmals die Taste Entf drücken (bei manchen Boards F2), bis das BIOS erscheint.",
+          "F7 drücken (Advanced Mode), oben auf „Tool“ gehen und „ASUS EZ Flash 3 Utility“ öffnen.",
+          "„Via Storage Device(s)“ wählen, deinen USB-Stick anklicken, die BIOS-Datei wählen und mit „Yes“ bestätigen. Danach nichts ausschalten."
+        ]
+      },
+      "flashback": {
+        "name": "USB BIOS FlashBack",
+        "available": "Nur Boards mit FlashBack-Knopf (steht im Handbuch). Der Knopf funktioniert auch ohne eingebaute CPU.",
+        "rename": "description",
+        "renameRegex": "\\(\\s*([A-Za-z0-9_\\-]{3,16}\\.CAP)\\s*\\)",
+        "steps": [
+          "PC ganz ausschalten (Netzteil bleibt an). Den Stick in den markierten FlashBack-USB-Anschluss stecken (Handbuch: „BIOS FlashBack“).",
+          "FlashBack-Knopf etwa 3 Sekunden gedrückt halten, bis die Lampe blinkt.",
+          "Warten, bis die Lampe aufhört zu blinken (kann einige Minuten dauern), erst dann den Stick abziehen."
+        ]
+      },
+      "rescue": "Viele ASUS-Boards haben „BIOS FlashBack“ (Knopf am Board, geht auch ohne CPU) und „CrashFree BIOS“. Das Handbuch deines Boards zeigt, ob und wo."
+    },
+
+    "msi": {
+      "name": "MSI",
+      "feed": {
+        "kind": "link-scan",
+        "url": "https://www.msi.com/api/v1/product/support/panel?product={slug}&type=bios",
+        "hosts": ["www.msi.com", "us.msi.com"],
+        "downloadHosts": ["download.msi.com", "download-2.msi.com"],
+        "pathContains": "/bos_exe/",
+        "versionFrom": "msi",
+        "confirmed": false
+      },
+      "supportUrl": "https://www.msi.com/support/download/",
+      "supportPage": "https://www.msi.com/Motherboard/{slug}/support",
+      "file": { "extensions": [".*"], "fit": "msi" },
+      "tools": [
+        { "id": "msi-center", "name": "MSI Center", "appx": "9426MICRO-STARINTERNATIONAL.MSICenter", "appId": "App", "registry": "(?i)^msi center|^live update", "exeNames": ["MSI Center.exe", "LiveUpdate.exe"],
+          "where": "In MSI Center „Live Update“ öffnen, „Scannen“ drücken und nach „BIOS“ suchen. Die Menünamen können je nach Version anders heißen." }
+      ],
+      "toolHint": "Das Windows-Programm ist bequem, aber riskanter als der USB-Stick im BIOS – deshalb empfiehlt VELOX den Stick.",
+      "biosFlash": {
+        "name": "MSI M-FLASH",
+        "biosKey": "Entf",
+        "keys": [
+          "PC startet neu – sofort mehrmals die Taste Entf drücken, bis das BIOS erscheint.",
+          "Links oder unten „M-FLASH“ wählen (im Advanced Mode über F7 › „Settings“ › „M-FLASH“) und mit „Yes“ in den Flash-Modus neu starten.",
+          "Deinen USB-Stick und die BIOS-Datei wählen und bestätigen. Danach nichts ausschalten."
+        ]
+      },
+      "flashback": {
+        "name": "Flash BIOS Button",
+        "available": "Nur Boards mit „Flash BIOS“-Knopf (steht im Handbuch).",
+        "rename": "fixed",
+        "fixedName": "MSI.ROM",
+        "steps": [
+          "PC ganz ausschalten (Netzteil bleibt an). Den Stick in den „Flash BIOS“-USB-Anschluss stecken (Handbuch).",
+          "Den „Flash BIOS“-Knopf drücken – die Lampe blinkt, solange geflasht wird.",
+          "Warten, bis die Lampe aus ist, erst dann den Stick abziehen."
+        ]
+      },
+      "rescue": "Viele MSI-Boards haben „Flash BIOS Button“ (geht auch ohne CPU) oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo."
+    },
+
+    "gigabyte": {
+      "name": "Gigabyte",
+      "feed": {
+        "kind": "link-scan",
+        "url": "https://www.gigabyte.com/Motherboard/{slug}/support",
+        "hosts": ["www.gigabyte.com"],
+        "downloadHosts": ["download.gigabyte.com"],
+        "pathContains": "bios",
+        "versionFrom": "gigabyte",
+        "confirmed": false
+      },
+      "supportUrl": "https://www.gigabyte.com/Support/Consumer/Download",
+      "supportPage": "https://www.gigabyte.com/Motherboard/{slug}/support",
+      "file": { "extensions": [".*"], "fit": "gigabyte" },
+      "tools": [
+        { "id": "gigabyte-control-center", "name": "GIGABYTE Control Center", "appx": "", "registry": "(?i)^gigabyte control center", "exeNames": ["GCC.exe", "GIGABYTE Control Center.exe"],
+          "where": "Im GIGABYTE Control Center „Live Update“ öffnen, nach „BIOS“ suchen. Die Menünamen können je nach Version anders heißen." },
+        { "id": "at-bios", "name": "@BIOS", "appx": "", "registry": "^@BIOS", "exeNames": ["@BIOS.exe"],
+          "where": "In @BIOS „Update BIOS from GIGABYTE Server“ wählen und dem Programm folgen." }
+      ],
+      "toolHint": "Gigabyte selbst rät: am sichersten ist Q-Flash im BIOS. Die Windows-Programme sind riskanter.",
+      "biosFlash": {
+        "name": "Gigabyte Q-Flash",
+        "biosKey": "Entf",
+        "keys": [
+          "PC startet neu – sofort mehrmals die Taste Entf drücken, bis das BIOS erscheint.",
+          "„Q-Flash“ öffnen (Schaltfläche im BIOS oder Taste F8) und „Update BIOS“ wählen.",
+          "Deinen USB-Stick und die BIOS-Datei wählen und mit Enter bestätigen. Danach nichts ausschalten."
+        ]
+      },
+      "flashback": {
+        "name": "Q-Flash Plus",
+        "available": "Nur Boards mit Q-Flash-Plus-Knopf (steht im Handbuch). Funktioniert auch ohne eingebaute CPU.",
+        "rename": "fixed",
+        "fixedName": "GIGABYTE.bin",
+        "steps": [
+          "PC ganz ausschalten (Netzteil bleibt an). Den Stick in den „Q-Flash Plus“-USB-Anschluss stecken (Handbuch).",
+          "Den „Q-Flash Plus“-Knopf drücken – die Lampe blinkt, solange geflasht wird.",
+          "Warten, bis die Lampe aus ist, erst dann den Stick abziehen."
+        ]
+      },
+      "rescue": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo."
+    },
+
+    "asrock": {
+      "name": "ASRock",
+      "feed": {
+        "kind": "link-scan",
+        "url": "https://www.asrock.com/MB/{platform}/{model}/index.asp",
+        "hosts": ["www.asrock.com"],
+        "downloadHosts": ["download.asrock.com"],
+        "pathContains": "/BIOS/",
+        "versionFrom": "asrock",
+        "confirmed": false
+      },
+      "supportUrl": "https://www.asrock.com/support/index.asp",
+      "supportPage": "https://www.asrock.com/MB/{platform}/{model}/index.asp#BIOS",
+      "file": { "extensions": [".*"], "fit": "asrock" },
+      "tools": [],
+      "toolHint": "",
+      "biosFlash": {
+        "name": "ASRock Instant Flash",
+        "biosKey": "F2 oder Entf",
+        "keys": [
+          "PC startet neu – sofort mehrmals F2 oder Entf drücken, bis das BIOS erscheint.",
+          "Oben „Tool“ wählen und „Instant Flash“ öffnen.",
+          "Die BIOS-Datei auf dem USB-Stick wählen und bestätigen. Danach nichts ausschalten."
+        ]
+      },
+      "flashback": null,
+      "rescue": "Viele ASRock-Boards haben „BIOS Flashback“ oder ein zweites BIOS. Das Handbuch deines Boards zeigt, ob und wo. VELOX benennt für ASRock nichts um: Instant Flash nimmt die Datei so, wie ASRock sie liefert."
+    }
+  },
+
+  "fallback": {
+    "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+    "maxAgeDays": 14,
+    "extensions": [".zip"]
+  }
+}

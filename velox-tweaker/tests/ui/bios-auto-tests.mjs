@@ -16,7 +16,7 @@ export function registerBiosAuto(H) {
     dell: { bios: 'dell-alienware', auto: 'dell-alienware', mock: { scenario: 'dell', update: 'dell' } },
     hp: { bios: 'hp-omen', auto: 'hp-omen', mock: { scenario: 'hp', update: 'hp' } },
     'dell-update': { bios: 'dell-precision-3680', auto: 'dell-precision', mock: { scenario: 'dell', update: 'dell' } },
-    asus: { bios: null, auto: null, mock: { scenario: 'asus', update: 'asus' } }
+    asus: { bios: 'asus-5800x3d', auto: 'asus-update', mock: { scenario: 'asus', update: 'asus' } }
   };
 
   /** Runs fn(tt) with the test context pointed at the fake PC `name` (a server of its own in --real). */
@@ -41,7 +41,7 @@ export function registerBiosAuto(H) {
   async function prep(server, einfach) {
     await api(server, 'POST', '/api/settings', { introMode: 'off', setup: { done: true }, advanced: einfach ? 'none' : 'all' });
     if (MOCK) await api(server, 'POST', '/__mock/hints', { reset: true, findings: [] });
-    await api(server, 'POST', '/api/tour', { action: 'skip' });
+    await api(server, 'POST', '/api/roadmap', { action: 'hide' });
   }
   const text = (page, sel) => page.textContent(sel).then(x => (x || '').replace(/\s+/g, ' ').trim());
   async function openBios(t) {
@@ -138,7 +138,7 @@ export function registerBiosAuto(H) {
     });
   });
 
-  test('BIOS-Automatik: ASUS/MSI/Gigabyte/ASRock – ehrlicher Text statt Knopf, kein Job, Update nur als Anleitung', async (t) => {
+  test('BIOS-Automatik: ASUS/MSI/Gigabyte/ASRock – ehrlicher Text statt Knopf, kein Einstellungs-Job, Update nur über den Stick (nie von VELOX geflasht)', async (t) => {
     await withPc(t, 'asus', async (tt) => {
       const page = await openBios(tt);
       await page.waitForSelector('[data-testid="bios-settings"]:not([hidden])', { timeout: 60000 });
@@ -151,15 +151,12 @@ export function registerBiosAuto(H) {
       assert(!/Dell-, HP- und Lenovo-PCs setzt es/.test(whole), 'and not a second time in the hero');
       assert(!(await page.$('[data-testid="bios-apply"]')) && !(await page.$('[data-testid="bios-goals"]')), 'no apply button, no goal list');
       assert(await page.$eval('[data-testid="bios-pending"]', e => e.hidden), 'no pending line');
-      // the update card does not search by itself here; clicking it gives instructions only
-      await page.waitForSelector('[data-testid="bios-update-check"]', { timeout: 15000 });
-      assert(!(await page.$('[data-testid="bios-update-go"]')), 'no "Jetzt aktualisieren" on a read-only board');
-      await page.click('[data-testid="bios-update-check"]');
-      await page.waitForSelector('[data-testid="bios-guided"]', { timeout: 60000 });
-      assert((await page.$$('[data-testid="bios-guided"] ol li')).length >= 3, 'steps');
-      assert(await page.$eval('[data-testid="bios-update-status"]', e => e.dataset.status === 'manual'), 'status manual');
-      assert(!(await page.$('[data-testid="bios-update-go"]')), 'still no update button');
-      assert(/EZ Flash|USB/.test(await text(page, '[data-testid="bios-guided"]')), 'names the safe way for ASUS');
+      // VELOX 4.1: the update is searched by itself here too (official source of the vendor); but VELOX never offers to FLASH a mainboard -
+      // only the way over the stick (ui/js/pages/bios-flash.js, tests in bios-flash-tests.mjs), and the last press stays with the user
+      await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 90000 });
+      assert(!(await page.$('[data-testid="bios-update-go"]')), 'no "Jetzt aktualisieren" on a board VELOX cannot flash');
+      await page.waitForSelector('[data-testid="bios-flash"]', { timeout: 15000 });
+      assert(/EZ Flash/.test(await text(page, '[data-testid="bios-flash"]')), 'names the vendor tool of the BIOS (EZ Flash)');
       if (MOCK) { const st = (await api(tt.server, 'GET', '/__mock/stats')).json; assert(!st.jobs['bios-settings'] && !st.jobs['bios-settings-apply'], 'no settings job ran on a read-only board: ' + JSON.stringify(st.jobs)); }
       await shot(page, 'v4-bios-readonly-1360');
     });

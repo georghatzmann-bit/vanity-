@@ -27,16 +27,18 @@ function Get-VxJobTypes {
         # ---- Plan-Motor (core/Plan.ps1, VELOX 4): the one pipeline for switching tweaks on / off and taking a run back
         'plan-preview', 'plan-apply', 'plan-undo',
         # ---- BIOS-Automatik (core/BiosVendor*.ps1, core/BiosUpdate*.ps1): Einstellungen lesen/setzen/zurücksetzen, Nachprüfung, BIOS-Update
-        'bios-settings', 'bios-settings-apply', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-update-apply')
+        'bios-settings', 'bios-settings-apply', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-update-apply',
+        # ---- BIOS-Update fuer Mainboards (core/BiosBoard.ps1, BiosFlash.ps1, BiosPlan.ps1): USB-Stick vorbereiten, Hersteller-Programm oeffnen, BIOS-Plan
+        'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan')
 }
 
 # Jobs that change the system (after them a cached Detweak scan is stale).
 function Get-VxMutatingJobTypes {
-    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'game-profile-apply', 'game-auto', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply')
+    return @('apply', 'revert', 'restore', 'detweak', 'run-action', 'startup-set', 'game-boost', 'restorepoint-clean', 'tuner-apply', 'tuner-revert', 'game-profile-apply', 'game-auto', 'profile-apply', 'maintenance-run', 'net-apply', 'net-reset', 'plan-apply', 'plan-undo', 'bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'bios-usb-prepare')
 }
 
 function Get-VxCoreNames {
-    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
+    return @('Common', 'System', 'Catalog', 'Register', 'Engine', 'Plan', 'PlanKinds', 'Detweak', 'Scan', 'Probes', 'Hints', 'Advisor', 'Claude', 'Presets', 'Assistant', 'Extras', 'Clean', 'Bios', 'BiosVendor', 'BiosVendorLedger', 'BiosUpdate', 'BiosUpdateChecks', 'BiosUpdateVendors', 'BiosBoard', 'BiosFlash', 'BiosPlan', 'Lab', 'LabMon', 'LabNet', 'Network', 'Doctor', 'DoctorReport', 'Tuner', 'TunerAi', 'Games', 'GamesBoost', 'GamesAuto', 'Setup', 'Score', 'Timeline', 'Profile', 'Maintenance', 'Jobs')
 }
 
 function Get-VxCoreFiles {
@@ -424,6 +426,10 @@ function Invoke-VxJobBody {
             'bios-recheck' { $r = Invoke-VxBiosRecheckJob $p }
             'bios-update-check' { $r = Invoke-VxBiosUpdateCheckJob $p }
             'bios-update-apply' { $r = Invoke-VxBiosUpdateApplyJob $p }
+            'bios-usb-list' { $r = Invoke-VxBiosUsbListJob $p }
+            'bios-usb-prepare' { $r = Invoke-VxBiosUsbPrepareJob $p }
+            'bios-tool-open' { $r = Invoke-VxBiosToolOpenJob $p }
+            'bios-plan' { $r = Invoke-VxBiosPlanJob $p }
             default { throw ("Unbekannter Job-Typ '{0}'" -f $job.type) }
         }
         try { Complete-VxPowerChanges } catch { Write-VxLog 'warn' ('Energieplan konnte nicht neu aktiviert werden: ' + $_.Exception.Message) }

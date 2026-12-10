@@ -6,6 +6,8 @@
 //   3. the update card   "BIOS-Update" - version, official source, plain-language changelog, the safety checks, and
 //      "Jetzt aktualisieren" ONLY when every check passes, behind a warning dialog with a required tick; boards without
 //      an official interface get the shortest safe guided path instead
+// 4. (VELOX 4.1) ASUS / MSI / Gigabyte / ASRock: the update card shows the stick way (bios-flash.js) and the BIOS plan card (bios-plan.js) sits under
+//    the settings card - one list of all goals with the menu path of the vendor
 // Backend: jobs bios-settings / bios-settings-apply / bios-settings-revert / bios-recheck / bios-update-check /
 // bios-update-apply, routes GET /api/bios/pending and /api/bios/capabilities (core/BiosVendor*.ps1, core/BiosUpdate*.ps1).
 // Simple view: what and one button. "Erweitert" adds the names the BIOS uses, the checksum, the source address and the
@@ -13,12 +15,14 @@
 import { icon } from '../icons.js';
 import { request } from '../api.js';
 import { h, clear, append, button, badge, riskBadge, toast, dialog, checkbox, spinner, skeleton, plural } from '../ui.js';
+import { mountBiosPlan } from './bios-plan.js';
+import { renderFlash, rebootIntoBios } from './bios-flash.js';
 
 const fmtDateDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; };
 const firstSentence = (text) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); const m = t.match(/^.*?[.!?](?=\s|$)/); return (m ? m[0] : t).trim(); };
 const STATE_ICON = { ok: 'checkCircle', info: 'info', warn: 'warn', fail: 'alert' };
 
-export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
+export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, printList }) {
   const S = ctx.cache.biosAuto || (ctx.cache.biosAuto = { caps: null, pending: null, plan: null, recheck: null, applied: null, upd: null, updApplied: null, hideRecheck: false });
   let alive = true;
   let busy = false;
@@ -27,6 +31,8 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
   const settingsEl = h('section', { class: 'card ba-card', 'data-testid': 'bios-settings', 'aria-label': 'BIOS-Einstellungen von VELOX setzen lassen', hidden: true });
   const updateEl = h('section', { class: 'card ba-card', 'data-testid': 'bios-update', 'aria-label': 'BIOS-Update', hidden: true });
   const el = pendingEl;   // "is the page still there?" is asked on the first block
+  // ASUS / MSI / Gigabyte / ASRock (VELOX 4.1): the BIOS plan (one list with the menu paths) and the stick flow of the update card
+  const plan = mountBiosPlan(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, reboot: (watch) => (reboot ? reboot(watch) : Promise.resolve(false)), phone: () => showQr && showQr(), print: () => printList && printList(), onWatching: () => loadPending() });
 
   // ---------------------------------------------------------------- jobs that run quietly behind the page
   /** Waits until VELOX is idle, then runs the job without the overlay. null = it did not run. */
@@ -59,13 +65,15 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
     const failN = lines.filter(l => l.state === 'failed').length;
     const tone = failN ? 'is-fail' : waiting ? 'is-wait' : 'is-done';
     pendingEl.className = 'card ba-pending ' + tone;
-    const title = waiting ? plural(waiting, 'Änderung wartet', 'Änderungen warten') + ' auf den Neustart' : failN ? 'Nach dem Neustart: nicht alles hat geklappt' : 'Nach dem Neustart: ' + (doneN === 1 ? 'das gilt jetzt' : 'das gilt jetzt');
-    const sub = waiting ? 'Starte den PC neu – Neustart, nicht Herunterfahren. Danach liest VELOX das BIOS selbst noch einmal und sagt dir, was jetzt gilt.' : '';
+    const stickOnly = !lines.length && !arr(p.items).length && !!p.update && p.update.method === 'usb-stick';
+    const title = stickOnly ? 'Der Stick ist fertig – jetzt im BIOS flashen' : waiting ? plural(waiting, 'Änderung wartet', 'Änderungen warten') + ' auf den Neustart' : failN ? 'Nach dem Neustart: nicht alles hat geklappt' : 'Nach dem Neustart: ' + (doneN === 1 ? 'das gilt jetzt' : 'das gilt jetzt');
+    const sub = stickOnly ? 'Starte neu ins BIOS und flashe dort mit dem Werkzeug deines Herstellers (der Stick bleibt stecken). Danach liest VELOX die Version selbst noch einmal.' : waiting ? 'Starte den PC neu – Neustart, nicht Herunterfahren. Danach liest VELOX das BIOS selbst noch einmal und sagt dir, was jetzt gilt.' : '';
     const head = h('div', { class: 'ba-pend-head' },
       h('span', { class: 'ba-pend-icon' }, icon(waiting ? 'clock' : failN ? 'alert' : 'checkCircle', 20)),
       h('div', { class: 'ba-pend-text' }, h('strong', { 'data-testid': 'bios-pending-title', text: title }), sub ? h('p', { text: sub }) : null),
       h('div', { class: 'ba-pend-actions' },
-        waiting ? button({ label: 'Jetzt neu starten', icon: 'restart', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'bios-restart' }, onClick: () => restartNow() }) : null,
+        stickOnly ? button({ label: 'Neustart ins BIOS', icon: 'restart', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'bios-pending-bios-reboot' }, onClick: () => (reboot ? reboot() : null) }) : null,
+        waiting && !stickOnly ? button({ label: 'Jetzt neu starten', icon: 'restart', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'bios-restart' }, onClick: () => restartNow() }) : null,
         !waiting ? button({ label: 'Ausblenden', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'bios-pending-hide' }, onClick: () => { S.hideRecheck = true; renderPending(); } }) : null));
     pendingEl.appendChild(head);
     if (lines.length) {
@@ -102,7 +110,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
 
   async function recheck(simulateReboot) {
     const job = await quiet('bios-recheck', simulateReboot ? { simulateReboot: true } : {});
-    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); }
+    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); if (S.caps && S.caps.boardFlash) { S.upd = null; if (S.flash) S.flash.prepared = null; plan.reset(); plan.start(); checkUpdate(false); } }
     renderPending();
   }
 
@@ -319,6 +327,12 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
         const link = cl.url ? h('a', { class: 'ba-link', href: cl.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external', 14), h('span', { text: 'Versionshinweise beim Hersteller' })) : null;
         append(updateEl, h('div', { class: 'ba-block' }, h('h4', { class: 'ba-h4', text: 'Was ändert sich?' }), ul, det, link));
       }
+      // ASUS / MSI / Gigabyte / ASRock: ways, the three big steps, the stick and ONE main button (ui/js/pages/bios-flash.js)
+      if (u.flash && u.flash.enabled) {
+        if (u.verify && u.verify.text) append(updateEl, h('p', { class: 'ba-fine' }, icon('lock', 13), h('span', { text: u.verify.text })));
+        append(updateEl, renderFlash(u, flashDeps()));
+        return;
+      }
       // the checks
       const checks = arr(u.checks);
       append(updateEl, h('div', { class: 'ba-block' }, h('h4', { class: 'ba-h4', text: 'Ist jetzt ein guter Zeitpunkt?' }), h('ul', { class: 'ba-checks', 'data-testid': 'bios-checks' }, checks.map(checkRow))));
@@ -342,7 +356,13 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
     // manual / unknown: the shortest safe path, honest about the limit
     append(updateEl, head('BIOS-Update', status === 'manual' ? 'Dafür gibt es bei deinem Hersteller keine Schnittstelle, die VELOX fragen darf.' : (u.reason || 'VELOX konnte die neueste Version nicht sicher bestimmen.'), recheckBtn),
       h('div', { class: 'ba-versions is-single', 'data-testid': 'bios-update-status', 'data-status': status }, h('div', { class: 'ba-ver' }, h('span', { class: 'ba-ver-label', text: 'Dein BIOS' }), h('span', { class: 'ba-ver-num mono', text: cur.version || '–' }), h('span', { class: 'muted', text: cur.date ? fmtDateDe(cur.date) : '' }))));
-    renderGuided(u);
+    if (u.flash && u.flash.enabled) append(updateEl, renderFlash(u, flashDeps()));
+    else renderGuided(u);
+  }
+
+  /** What the stick flow of the update card (bios-flash.js) needs from this page. */
+  function flashDeps() {
+    return { ctx, S, simple: ctx.isSimple(), checkRow, quiet: (t, p) => quiet(t, p), refresh: () => renderUpdate(), recheckUpdate: () => checkUpdate(true), loadPending: () => loadPending(), afterRestart: () => recheck(true) };   // Testmodus: the restart is only logged, so the re-check is told "the PC was restarted"
   }
 
   function renderGuided(u) {
@@ -428,10 +448,11 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged }) {
     if (!alive || !el.isConnected) return;
     if (S.caps && S.caps.settingsWritable) { await loadSettings(false); if (!alive || !el.isConnected) return; }
     renderUpdate();
-    // automatic search only where VELOX could also act on it (Dell / HP / Lenovo); other boards click "Nach Update suchen"
-    if (S.caps && S.caps.settingsWritable && !S.upd && !S.updApplied) await checkUpdate(false);
+    // automatic search where VELOX can act on it: Dell / HP / Lenovo (vendor interface) and ASUS / MSI / Gigabyte / ASRock (the stick way)
+    if (S.caps && S.caps.boardFlash) { await plan.start(); if (!alive || !el.isConnected) return; }
+    if (S.caps && (S.caps.settingsWritable || S.caps.boardFlash) && !S.upd && !S.updApplied) await checkUpdate(false);
   }
   function stop() { alive = false; }
   renderSettings(); renderUpdate(); renderPending();
-  return { pendingEl, settingsEl, updateEl, start, stop, state: S };
+  return { pendingEl, settingsEl, updateEl, planEl: plan.el, start, stop, state: S };
 }

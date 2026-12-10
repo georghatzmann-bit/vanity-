@@ -113,7 +113,7 @@ export default {
     // what VELOX can set on THIS PC (Dell / HP / Lenovo through the vendor's interface, any other board: read and guide) is said ONCE,
     // by the settings card below (bios-auto.js) - the hero only says what the page is
     const introP = h('p', { class: 'bs-intro', 'data-testid': 'bios-intro', text: 'VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst.' });
-    const auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false) });
+    const auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false), reboot: (watch) => reboot(watch), showQr: () => showQr(), printList: () => printList() });
     const hero = h('section', { class: 'card bs-hero', 'aria-label': 'BIOS-Check' },
       h('div', { class: 'bs-hero-main' },
         h('div', { class: 'bs-count' },
@@ -148,6 +148,7 @@ export default {
         h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), keyLine)),
         h('section', { class: 'card bs-list-card' }, easyBox),
         auto.settingsEl,
+        auto.planEl,
         auto.updateEl,
         warnHead,
         warnBox,
@@ -157,6 +158,7 @@ export default {
       hero,
       auto.pendingEl,
       auto.settingsEl,
+      auto.planEl,
       auto.updateEl,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Was VELOX über Mainboard, BIOS und Hardware gelesen hat.' }))),
       sys,
@@ -461,8 +463,8 @@ export default {
       try { window.print(); } catch { toast({ type: 'error', title: 'Drucken geht hier nicht' }); }
     }
 
-    async function reboot() {
-      if (!res || !(res.reboot || {}).available) return;
+    async function reboot(watch) {
+      if (!res || !(res.reboot || {}).available) return false;
       const bl = (res.reboot || {}).bitlocker;
       const url = (texts().general || {}).recoveryUrl || 'https://aka.ms/myrecoverykey';
       let pause = true;
@@ -483,8 +485,12 @@ export default {
         body: h('div', { class: 'stack-12' }, parts),
         confirmLabel: 'Neu starten ins BIOS'
       });
-      if (!ok) return;
-      await ctx.runJob('bios-reboot', { suspendBitLocker: bl === 'on' && pause }, {});
+      if (!ok) return false;
+      // "watch": the goals of the BIOS plan the user is about to set - bios-recheck says afterwards what is on now (VELOX 4.1)
+      const params = { suspendBitLocker: bl === 'on' && pause };
+      if (Array.isArray(watch) && watch.length) params.watch = watch;
+      const job = await ctx.runJob('bios-reboot', params, {});
+      return !!job && job.status === 'done';
     }
 
     render();

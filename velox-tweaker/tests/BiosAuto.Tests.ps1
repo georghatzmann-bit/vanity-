@@ -36,7 +36,9 @@ Test-Case 'biosauto' 'Daten: vendor-settings.json und update-sources.json sind i
     foreach ($v in @('dell', 'hp', 'lenovo', 'asus', 'msi', 'gigabyte', 'asrock', 'generic')) {
         $x = Get-VxProp $u.vendors $v
         Assert-True ($null -ne $x -and $null -ne $x.rescue -and [string]$x.rescue.text) ('Rettungshinweis für ' + $v)
-        if (@('asus', 'msi', 'gigabyte', 'asrock', 'generic') -contains $v) { Assert-True (@($x.guided).Count -ge 3 -and [string]$x.source -eq 'manual') ('geführter Weg für ' + $v) }
+        # ASUS / MSI / Gigabyte / ASRock (VELOX 4.1): source board-feed (core/BiosBoard.ps1), the guided path stays as the fallback; generic stays manual
+        if (@('asus', 'msi', 'gigabyte', 'asrock') -contains $v) { Assert-True (@($x.guided).Count -ge 3 -and [string]$x.source -eq 'board-feed') ('Quelle + geführter Weg für ' + $v) }
+        elseif ($v -eq 'generic') { Assert-True (@($x.guided).Count -ge 3 -and [string]$x.source -eq 'manual') ('geführter Weg für ' + $v) }
         else { Assert-True (@($x.hosts).Count -ge 1 -and [string]$x.tool) ('Hosts + Werkzeug für ' + $v) }
     }
     # every URL in the data is https and names an official vendor host
@@ -397,17 +399,25 @@ Test-Case 'biosauto' 'Windows Update (UEFI-Kapsel) ist der bevorzugte Weg, wenn 
     Assert-Equal 'System Firmware' $r.capsule.device.name 'Firmware-Gerät erkannt'
 }
 
-Test-Case 'biosauto' 'ASUS/MSI/…: keine offizielle Abfrage -> ehrlich „geführt“, kürzester sicherer Weg (USB-Stick im BIOS), Rettungshinweis, nie startbar' {
+Test-Case 'biosauto' 'ASUS/MSI/…: Hersteller-Seite nicht erreichbar -> ehrlich „kann ich gerade nicht prüfen“, kürzester sicherer Weg (USB-Stick im BIOS) als Anleitung, Rettungshinweis, nie von VELOX startbar' {
     $null = New-BiosAutoContext 'asus-update'
+    (Get-BaSim).update.docs.Remove('asusList')
     $r = Get-BaResult 'bios-update-check'
-    Assert-Equal 'manual' $r.status 'Status'
+    Assert-Equal 'unknown' $r.status 'Status'
+    Assert-True ($r.reason -match 'Bot-Schutz|nicht geklappt|lässt VELOX') ('Grund: ' + $r.reason)
     Assert-True (-not $r.canStart -and -not $r.canOffer -and -not $r.method.automated -and -not $r.token) 'nie startbar'
     Assert-True ($r.guided.steps.Count -ge 3 -and $r.guided.text -match 'EZ Flash' -and $r.guided.supportUrl -like 'https://www.asus.com/*') 'Anleitung'
     Assert-True ($r.rescue.text -match 'FlashBack') 'Rettungshinweis'
     $j = Invoke-BaJob 'bios-update-apply' @{ confirm = $true; acknowledged = $true; token = 'x' }
     Assert-Equal 'error' $j.status 'Apply lehnt ab'
+    # and with the answer of the official source: found, but still never started by VELOX itself (only the stick is prepared)
+    $null = New-BiosAutoContext 'asus-update'
+    $r = Get-BaResult 'bios-update-check'
+    Assert-Equal 'update-available' $r.status 'mit Antwort: Update da'
+    Assert-True (-not $r.canStart -and -not $r.canOffer -and -not $r.method.automated) 'VELOX startet auch dann nichts'
+    $j = Invoke-BaJob 'bios-update-apply' @{ confirm = $true; acknowledged = $true; token = $r.token }
+    Assert-Equal 'error' $j.status 'bios-update-apply flasht nie ein Mainboard (nur bios-usb-prepare bereitet einen Stick vor)'
 }
-
 Test-Case 'biosauto' 'Prüfungen: Akku, Netzteil, laufendes Spiel, offener Windows-Neustart, Update-Dienst, Adminrechte – jede einzelne sperrt (fail), nie still' {
     $null = New-BiosAutoContext 'lenovo-thinkpad' 'laptop'
     $sim = Get-BaSim

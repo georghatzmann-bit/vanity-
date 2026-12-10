@@ -29,7 +29,7 @@ import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
 // ---- PC-Doktor: /api/doctor/* + doctor-* jobs (tests/ui/mock-doctor.mjs)
 import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
 // >>> BIOS-AUTOMATIK (step D) >>>
-import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto } from './mock-bios.mjs';
+import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto, wrapBiosFlashJobs } from './mock-bios.mjs';
 // <<< BIOS-AUTOMATIK <<<
 // ---- KI-Spiel-Tuner: /api/tuner/* + tuner-* jobs (tests/ui/mock-tuner.mjs)
 import { tunerJobs, tunerRoute, resetTuner, tunerControl } from './mock-tuner.mjs';
@@ -890,6 +890,7 @@ Object.assign(JOBS, labJobs);
 Object.assign(JOBS, doctorJobs);
 // ---- BIOS-Automatik jobs (step D)
 Object.assign(JOBS, biosAutoJobs);
+wrapBiosFlashJobs(JOBS, MUTATING);   // VELOX 4.1: bios-reboot { watch } + bios-usb-prepare is a mutating job
 // ---- KI-Spiel-Tuner jobs
 Object.assign(JOBS, tunerJobs);
 // >>> SPIELE (step C) >>> game-edit, game-profile, game-profile-apply, game-bench, game-auto + /api/games/* (tests/ui/mock-games.mjs)

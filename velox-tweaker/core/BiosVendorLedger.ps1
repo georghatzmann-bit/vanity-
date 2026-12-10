@@ -198,10 +198,12 @@ function Invoke-VxBiosRecheckJob($Params) {
         $reb = Test-VxBiosRebootedSince ([string]$p.bootAtApply) $boot
         $okNow = $false
         if ($g.Count -gt 0) { $okNow = ([string](Get-VxBiosFact $facts ([string]$g[0].verify.fact)) -eq [string]$g[0].verify.is) }
+        else { $x = Get-VxBiosPlanVerify ([string]$p.goal); if ($null -ne $x) { $okNow = ([string](Get-VxBiosFact $facts ([string]$x.fact)) -eq [string]$x.is) } }
         if ($okNow) { $state = 'done'; $text = Get-VxBiosGoalDoneText ([string]$p.goal) $facts; if (-not $text) { $text = [string]$p.title + ' ist erledigt.' } }
         elseif ($reb -eq $true) {
             $state = 'failed'
             $text = ('Nach dem Neustart gilt „{0}“ noch nicht. Das BIOS hat die Änderung nicht übernommen – oft verhindert eine andere Einstellung oder ein Passwort das. Du kannst es im BIOS selbst einstellen (VELOX zeigt dir wo).' -f [string]$p.title)
+            if ([string](Get-VxProp $p 'source' '') -eq 'plan') { $text = ('Nach dem Neustart gilt „{0}“ noch nicht. Hast du es im BIOS umgestellt und mit F10 gespeichert? Öffne die Liste noch einmal – VELOX zeigt dir den Weg.' -f [string]$p.title) }
         } else {
             $text = 'Noch nicht neu gestartet. Starte den PC neu (Neustart, nicht Herunterfahren – Windows-Schnellstart würde es sonst verschleppen).'
         }
@@ -239,7 +241,7 @@ function Get-VxBiosCapabilities {
     $name = ''; $text = ''
     if ($w) { $name = [string](Get-VxProp $data.vendors $v).name }
     else { $ro = Get-VxProp $data.readOnly $v; if ($null -eq $ro) { $ro = $data.readOnly.generic }; $name = [string]$ro.name; $text = [string]$ro.text }
-    return [ordered]@{ vendor = $v; vendorName = $name; settingsWritable = $w; readOnlyText = $text }
+    return [ordered]@{ vendor = $v; vendorName = $name; settingsWritable = $w; readOnlyText = $text; boardFlash = (Test-VxBoardVendor $v) }
 }
 
 function Invoke-VxBiosApi($Context, [string]$Method, [string]$Path) {

@@ -1,0 +1,80 @@
+{
+  "comment": "Fake PC wie msi-7800x3d, aber mit RTX 4070 und der PCIe-Auskunft von nvidia-smi (Karte PCIe 4, Steckplatz nur PCIe 3 und nur x8): der BIOS-Plan nennt die PCIe-Einstellung.",
+  "now": "2026-11-01",
+  "admin": true,
+  "chassis": "desktop",
+  "baseBoard": {
+    "Manufacturer": "Micro-Star International Co., Ltd.",
+    "Product": "MAG B650 TOMAHAWK WIFI (MS-7D75)"
+  },
+  "computerSystem": {
+    "Manufacturer": "Micro-Star International Co., Ltd.",
+    "Model": "MS-7D75",
+    "HypervisorPresent": true
+  },
+  "bios": {
+    "Manufacturer": "American Megatrends International, LLC.",
+    "SMBIOSBIOSVersion": "1.J0",
+    "ReleaseDate": "20250610000000.000000+000"
+  },
+  "processor": {
+    "Name": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "Manufacturer": "AuthenticAMD",
+    "VirtualizationFirmwareEnabled": false
+  },
+  "memory": [
+    {
+      "Capacity": 17179869184,
+      "Speed": 4800,
+      "ConfiguredClockSpeed": 6000,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMMA2",
+      "BankLabel": "P0 CHANNEL A",
+      "PartNumber": "CMH32GX5M2B6000C30",
+      "Manufacturer": "Corsair"
+    },
+    {
+      "Capacity": 17179869184,
+      "Speed": 4800,
+      "ConfiguredClockSpeed": 6000,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMMB2",
+      "BankLabel": "P0 CHANNEL B",
+      "PartNumber": "CMH32GX5M2B6000C30",
+      "Manufacturer": "Corsair"
+    }
+  ],
+  "gpus": [
+    {
+      "Name": "NVIDIA GeForce RTX 4070",
+      "PNPDeviceID": "PCI\\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\\4&1"
+    }
+  ],
+  "firmwareType": "uefi",
+  "secureBoot": 1,
+  "tpm": {
+    "present": true,
+    "enabled": true,
+    "activated": true,
+    "specVersion": "2.0, 0, 1.59",
+    "manufacturer": "AMD"
+  },
+  "deviceGuard": {
+    "vbs": 2,
+    "services": [
+      2
+    ]
+  },
+  "vmUse": [
+    "WSL"
+  ],
+  "bitlocker": {
+    "none": true
+  },
+  "services": [],
+  "games": [
+    "battlefield 6 bf6.exe",
+    "counter-strike 2 cs2.exe"
+  ],
+  "nvidiaSmiPcie": "==============NVSMI LOG==============\n\nAttached GPUs                             : 1\nGPU 00000000:01:00.0\n    GPU Link Info\n        PCIe Generation\n            Max                           : 4\n            Current                       : 1\n            Device Current                : 1\n            Device Max                    : 4\n            Host Max                      : 3\n        Link Width\n            Max                           : 8x\n            Current                       : 16x\n"
+}

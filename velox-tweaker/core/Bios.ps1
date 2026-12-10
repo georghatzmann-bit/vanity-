@@ -104,7 +104,7 @@ function Get-VxBiosRealRaw {
     $ctx = $global:VxCtx
     $raw = [ordered]@{ admin = [bool]$ctx.Admin; now = (Get-Date).ToString('yyyy-MM-dd') }
     Set-VxProgress 0.1 'Lese Mainboard und BIOS ...'
-    try { $b = @(Get-VxCim 'Win32_BaseBoard')[0]; $raw.baseBoard = @{ Manufacturer = [string]$b.Manufacturer; Product = [string]$b.Product } } catch { $null = $_ }
+    try { $b = @(Get-VxCim 'Win32_BaseBoard')[0]; $raw.baseBoard = @{ Manufacturer = [string]$b.Manufacturer; Product = [string]$b.Product; Version = [string](Get-VxProp $b 'Version' '') } } catch { $null = $_ }
     try { $c = @(Get-VxCim 'Win32_ComputerSystem')[0]; $raw.computerSystem = @{ Manufacturer = [string]$c.Manufacturer; Model = [string]$c.Model; HypervisorPresent = [bool]$c.HypervisorPresent; SystemSKUNumber = [string](Get-VxProp $c 'SystemSKUNumber' '') } } catch { $null = $_ }
     try {
         $bi = @(Get-VxCim 'Win32_BIOS')[0]
@@ -134,7 +134,7 @@ function Get-VxBiosRealRaw {
         $g = @()
         foreach ($v in @(Get-VxCim 'Win32_VideoController')) { $g += @{ Name = ([string]$v.Name).Trim(); PNPDeviceID = [string]$v.PNPDeviceID } }
         $raw.gpus = $g
-        if (@($g | Where-Object { (Get-VxGpuVendor ($_.Name + ' ' + $_.PNPDeviceID)) -eq 'nvidia' }).Count -gt 0) { $raw.nvidiaSmi = Get-VxNvidiaSmiMemory }
+        if (@($g | Where-Object { (Get-VxGpuVendor ($_.Name + ' ' + $_.PNPDeviceID)) -eq 'nvidia' }).Count -gt 0) { $raw.nvidiaSmi = Get-VxNvidiaSmiMemory; $raw.nvidiaSmiPcie = Get-VxNvidiaSmiMemory @('-q', '-d', 'PCIE') }
     } catch { $null = $_ }
     Set-VxProgress 0.55 'Lese Secure Boot, TPM und Virtualisierung ...'
     try { $raw.firmwareType = Get-VxFirmwareTypeNative } catch { $null = $_ }
@@ -164,14 +164,14 @@ function Get-VxBiosRealRaw {
 }
 
 # nvidia-smi's memory report (English on every Windows language); $null when the tool is missing.
-function Get-VxNvidiaSmiMemory {
+function Get-VxNvidiaSmiMemory([string[]]$SmiArgs = @('-q', '-d', 'MEMORY')) {
     $cands = @([IO.Path]::Combine([IO.Path]::Combine([string]$env:SystemRoot, 'System32'), 'nvidia-smi.exe'))
     $pf = [string]$env:ProgramW6432
     if (-not $pf) { $pf = [string]$env:ProgramFiles }
     if ($pf) { $cands += [IO.Path]::Combine([IO.Path]::Combine([IO.Path]::Combine($pf, 'NVIDIA Corporation'), 'NVSMI'), 'nvidia-smi.exe') }
     foreach ($c in $cands) {
         if (-not [IO.File]::Exists($c)) { continue }
-        $r = Invoke-VxNative -FilePath $c -Arguments @('-q', '-d', 'MEMORY') -TimeoutSec 15
+        $r = Invoke-VxNative -FilePath $c -Arguments $SmiArgs -TimeoutSec 15
         if ($r.ExitCode -eq 0 -and $r.Output) { return [string]$r.Output }
     }
     return $null
@@ -835,10 +835,14 @@ function Invoke-VxBiosRebootJob($Params) {
             Write-VxLog 'ok' 'BitLocker ist für den nächsten Start pausiert und schaltet sich danach von selbst wieder ein.'
         }
     }
+    # the BIOS plan (core/BiosPlan.ps1): remember what the user is about to set, so bios-recheck can say afterwards what is on now
+    $watching = @()
+    $wg = @(@(Get-VxProp $Params 'watch' @()) | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    if ($wg.Count -gt 0) { try { $watching = @(Add-VxBiosPlanWatch $wg) } catch { Write-VxFileLog 'warn' ('BIOS-Plan: Merkbuch nicht geschrieben: ' + $_.Exception.Message) } }
     if ($ctx.Simulate) {
         Write-VxLog 'info' '[Testmodus] shutdown /r /fw /t 10 wurde nur protokolliert – der PC startet nicht neu.'
         Set-VxProgress 1 'Fertig'
-        return [ordered]@{ ok = $true; simulated = $true; bitlockerPaused = $paused }
+        return [ordered]@{ ok = $true; simulated = $true; bitlockerPaused = $paused; watching = $watching }
     }
     Set-VxProgress 0.8 'Plane den Neustart ins BIOS ...'
     $r = Invoke-VxNative -FilePath (Get-VxSystemTool 'shutdown.exe') -Arguments @('/r', '/fw', '/t', '10', '/c', 'VELOX: Neustart ins BIOS in 10 Sekunden') -TimeoutSec 20
@@ -847,5 +851,5 @@ function Invoke-VxBiosRebootJob($Params) {
     }
     Write-VxLog 'ok' 'Der PC startet in 10 Sekunden neu – direkt ins BIOS.'
     Set-VxProgress 1 'Fertig'
-    return [ordered]@{ ok = $true; simulated = $false; bitlockerPaused = $paused }
+    return [ordered]@{ ok = $true; simulated = $false; bitlockerPaused = $paused; watching = $watching }
 }
