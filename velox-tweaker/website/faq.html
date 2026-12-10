@@ -144,7 +144,7 @@
           <summary>Ist VELOX sicher?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p>VELOX ist so gebaut, dass du nichts kaputt machen kannst, ohne es zu merken: Du siehst vorher eine Vorschau, vor der ersten Änderung gibt es einen Windows-Wiederherstellungspunkt, jede Änderung landet im Protokoll und lässt sich zurückspielen, und jeder Schalter zeigt sein Risiko.</p>
-            <p>Dinge, die Windows kaputt machen oder dich ungeschützt lassen – Defender aus, Firewall aus, Updates komplett aus, Store löschen – sind gar nicht erst eingebaut. Riskante Tweaks sind in keinem Paket und brauchen deine Bestätigung.</p>
+            <p>Dinge, die Windows kaputt machen oder dich ungeschützt lassen – Defender aus, Firewall aus, Updates komplett aus, Store löschen – sind gar nicht erst eingebaut. Riskante Tweaks sind in keinem Paket vorgewählt und brauchen deine Bestätigung.</p>
           </div>
         </details>
         <details>
@@ -152,6 +152,7 @@
           <div class="answer">
             <p>Es gibt drei Wege, und alle enden in derselben Vorschau: <strong>Ein fertiges Paket wählen</strong> (oder auf Start „PC optimieren“ drücken, dann wählt VELOX das passende), <strong>deinen Wunsch in eigenen Worten schreiben</strong> („Mein Spiel ruckelt“) – die KI baut daraus einen Plan, aber nur aus geprüften Einstellungen des Katalogs – oder <strong>die KI fragen</strong>, die erklärt und vorschlägt.</p>
             <p>Vorher siehst du eine Vorschau, danach einen Bericht, und ein Klick auf „Alles rückgängig“ nimmt den ganzen Lauf zurück. Die KI wendet nie selbst etwas an.</p>
+            <p>Wenn du gar nicht weißt, womit: Beim ersten Start einer neuen Version zeigt VELOX auf der Startseite <strong>„Dein Plan“</strong> – höchstens fünf Schritte in sinnvoller Reihenfolge, jeder aus einem echten Befund deines PCs (Paket, PC-Doktor, BIOS, Spiele, Netzwerk) mit einem Satz, warum. Nichts davon passiert ohne deinen Klick; du kannst jeden Schritt überspringen, den Plan auf „Später“ legen oder ausblenden und ihn über das Fragezeichen oben wieder öffnen.</p>
           </div>
         </details>
         <details>
@@ -198,20 +199,22 @@
           <summary>Bekomme ich Probleme mit Anti-Cheat (Vanguard, FACEIT, EasyAntiCheat)?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p>VELOX greift nicht in Spiele ein: Es spritzt nichts in Spiele, liest keinen Spielspeicher und läuft nicht im Spiel mit. Es ändert Windows-Einstellungen – genau die, die du auch selbst ändern könntest.</p>
-            <p><strong>Wichtig:</strong> Riot Vanguard (Valorant) und FACEIT können Windows-Schutzfunktionen wie Speicher-Integrität, VBS oder CFG voraussetzen. Die Tweaks, die diese abschalten, sind in VELOX als <strong>Riskant</strong> markiert, stehen mit genau dieser Warnung da und sind in keinem Paket. Spielst du solche Spiele, lass sie aus. Eine Garantie für jedes Anti-Cheat der Welt kann niemand geben.</p>
+            <p><strong>Wichtig:</strong> Riot Vanguard (Valorant) und FACEIT können Windows-Schutzfunktionen wie Speicher-Integrität, VBS oder CFG voraussetzen. Die Tweaks, die diese abschalten, sind in VELOX als <strong>Riskant</strong> markiert, stehen mit genau dieser Warnung da und sind in keinem Paket vorgewählt – nur die Vorschau von „Maximum“ bietet eine eigene, ausgeschaltete Zeile „Noch mehr, mit Risiko“ an, in der auch ein solcher Schalter steht. Spielst du solche Spiele, lass sie aus. Eine Garantie für jedes Anti-Cheat der Welt kann niemand geben.</p>
           </div>
         </details>
         <details>
           <summary>Ändert VELOX etwas im BIOS?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p><strong>Nur auf Dell, HP und Lenovo</strong> (auch Alienware, Omen, Legion, ThinkPad) und nur über die offiziellen Schnittstellen des Herstellers. VELOX kann dort fünf Punkte setzen, wenn dein PC sie selbst anbietet: RAM-Profil (XMP/EXPO), Secure Boot, TPM 2.0, Virtualisierung und Resizable BAR. Du bestätigst einmal für alle, ein BIOS-Passwort fragt VELOX ab und speichert es nie, BitLocker wird für den einen Neustart pausiert, und die Änderung steht im Verlauf zum Rückgängigmachen. Bei Dell kann dafür ein kostenloses Dell-Programm nötig sein.</p>
-            <p><strong>Bei ASUS, MSI, Gigabyte und ASRock</strong> gibt es unter Windows keine offizielle Schnittstelle dafür. Dort liest VELOX nur aus und führt dich mit der Checkliste aufs Handy und dem Neustart ins BIOS bis vor die richtige Stelle. Umstellen musst du selbst.</p>
+            <p><strong>Bei ASUS, MSI, Gigabyte und ASRock</strong> gibt es unter Windows keine offizielle Schnittstelle zum Setzen. Dort schreibt VELOX nichts selbst ins BIOS, nimmt dir aber das Suchen ab: Der <strong>BIOS-Plan</strong> listet jeden Punkt mit dem genauen Menüpfad deines Herstellers – darunter RAM-Profil (XMP/EXPO), Resizable BAR und die PCIe-Geschwindigkeit der Grafikkarte –, VELOX startet auf Wunsch direkt ins BIOS und prüft danach nach, was geklappt hat. Im BIOS drückst du selbst 2–3 Tasten. Riskantes Feintuning (zum Beispiel PBO oder Speicher-Timings) steht getrennt hinter „Erweitert“ und ist nie vorgewählt.</p>
           </div>
         </details>
         <details>
           <summary>Kann VELOX mein BIOS aktualisieren?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p>Nur aus offiziellen Quellen: den Update-Katalogen von Dell, HP und Lenovo oder über Windows Update. Vorher prüft VELOX: Netzteil angeschlossen, Akku über 50 Prozent, kein Spiel läuft, kein Neustart steht aus, BitLocker ist für zwei Neustarts pausiert. Dann bestätigst du einmal. <strong>VELOX flasht nie selbst</strong> – das macht der Installer des Herstellers oder Windows. Bei allen anderen Boards zeigt VELOX nur den Weg.</p>
+            <p><strong>Dell, HP, Lenovo:</strong> nur aus offiziellen Quellen – den Update-Katalogen des Herstellers oder über Windows Update. Vorher prüft VELOX: Netzteil angeschlossen, Akku über 50 Prozent, kein Spiel läuft, kein Neustart steht aus, BitLocker ist für zwei Neustarts pausiert. Dann bestätigst du einmal.</p>
+            <p><strong>ASUS, MSI, Gigabyte, ASRock (Mainboards):</strong> fast automatisch, aber mit dir an der entscheidenden Stelle. VELOX sucht die neueste BIOS-Version für genau dein Board (bei ASUS findet es sie selbst; bei MSI, Gigabyte und ASRock schützen die Hersteller ihre Seiten vor Programmen – dort lädst du die Datei bei Bedarf selbst im Browser, VELOX findet sie im Download-Ordner), lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet einen USB-Stick vor (alles darauf wird gelöscht, du bestätigst Laufwerk und Größe). Auf Wunsch öffnet VELOX das Hersteller-Programm, empfohlen ist aber der Weg über den Stick. Dann startet VELOX ins BIOS, du wählst dort das Flash-Werkzeug des Herstellers (EZ Flash, M-Flash, Q-Flash oder Instant Flash) und bestätigst – 2–3 Tasten. Danach prüft VELOX die neue Version nach.</p>
+            <p><strong>VELOX flasht nie selbst</strong> – das macht der Installer des Herstellers, Windows oder das Flash-Werkzeug im BIOS, mit deiner Bestätigung. Und: Ein BIOS-Update ist nie ganz ohne Risiko. Während des Flashens darf der Strom nicht ausfallen; bei Notebooks bleibt das Netzteil dran. Nur wenn du ein Problem hast oder eine neue Funktion brauchst, lohnt es sich.</p>
           </div>
         </details>
         <details>
@@ -236,7 +239,7 @@
         <details>
           <summary>Was bedeuten die Punkte im Menü?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
-            <p>Ein Punkt erscheint nur, wenn VELOX etwas Echtes gefunden hat: ein nötiger Neustart, ein auffälliger PC-Doktor-Befund, offene BIOS-Punkte, neue Spiele oder ein Netzwerktest, der Probleme zeigt. Öffnest du den Bereich, wird der Punkt ruhig; „Weg damit“ blendet ihn aus, bis sich der Befund ändert. Beim ersten Start zeigt eine kurze Einweisung die Bereiche – du kannst sie jederzeit überspringen und über das Fragezeichen oben wieder öffnen.</p>
+            <p>Ein Punkt erscheint nur, wenn VELOX etwas Echtes gefunden hat: ein nötiger Neustart, ein auffälliger PC-Doktor-Befund, offene BIOS-Punkte, neue Spiele oder ein Netzwerktest, der Probleme zeigt. Öffnest du den Bereich, wird der Punkt ruhig; „Weg damit“ blendet ihn aus, bis sich der Befund ändert. Beim ersten Start einer neuen Version zeigt „Dein Plan“ auf der Startseite, was für deinen PC zuerst sinnvoll ist – du kannst jeden Schritt überspringen und den Plan über das Fragezeichen oben jederzeit wieder öffnen.</p>
           </div>
         </details>
         <details>
@@ -249,6 +252,13 @@
           <summary>Bringt VELOX mehr FPS?<span class="plus" aria-hidden="true"></span></summary>
           <div class="answer">
             <p>Das hängt von deinem PC ab – deshalb nennen wir keine Zahlen. Am meisten bringt es, wenn Windows vorher ungünstig eingestellt war: Bildschirm auf 60 Hz statt 144 Hz, Arbeitsspeicher ohne XMP/EXPO, Energiesparplan, viel Hintergrund-Ballast. Auf einem schon gut eingestellten PC ändert sich weniger. Die Messung vorher und nachher zeigt dir, was auf deinem PC wirklich ankommt.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Was ist das Paket „Maximum“?<span class="plus" aria-hidden="true"></span></summary>
+          <div class="answer">
+            <p>„Maximum – alles rausholen“ baut auf „Esport“ auf und nimmt jeden weiteren Leistungs-Hebel dazu, der sich sauber zurücknehmen lässt: Kerne wach halten, höherer Mindesttakt, ruhigerer Hintergrund, weniger Defender- und Telemetrie-Last, Netzwerk-Feinschliff. Der Preis sind mehr Strom und Wärme – deshalb ist es nur für Desktop-PCs gedacht, und das steht auch dabei.</p>
+            <p>Was echtes Risiko hat, steckt <strong>nicht</strong> im Paket. Die Vorschau bietet es als eigene Zeile „Noch mehr, mit Risiko“ an – ausgeschaltet, jede Einstellung einzeln abwählbar, mit dem konkreten Nachteil dabei. Schutz-Schalter bleiben aus, bis du sie selbst ansteckst. Wie bei jedem Paket siehst du alles vorher, und ein Klick nimmt den ganzen Lauf zurück.</p>
           </div>
         </details>
         <details>
@@ -301,7 +311,7 @@
           <tr>
             <th scope="row">BIOS</th>
             <td><span class="cmp-label">Selbst machen</span>Handbuch suchen und Begriffe wie XMP, EXPO oder Resizable BAR selbst zuordnen.</td>
-            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Dell, HP, Lenovo: VELOX setzt es nach deiner Bestätigung. Andere Boards: Checkliste mit dem Weg durchs BIOS aufs Handy.</td>
+            <td class="col-velox"><span class="cmp-label">Mit VELOX</span>Dell, HP, Lenovo: VELOX setzt es nach deiner Bestätigung. Andere Boards: BIOS-Plan mit dem genauen Menüpfad, Neustart ins BIOS, Nachprüfung – du drückst 2–3 Tasten.</td>
           </tr>
           <tr>
             <th scope="row">Sicherheit &amp; Rückgängig</th>
@@ -343,9 +353,9 @@
         <li><h3>Vorschau, dann Wiederherstellungspunkt</h3><p>Du siehst vorher jede Änderung. Vor der ersten legt VELOX einen Windows-Wiederherstellungspunkt an. Ist der Computerschutz aus, sagt VELOX es dir.</p></li>
         <li><h3>Jede Änderung protokolliert</h3><p>Alter Wert, neuer Wert, Zeitpunkt. „Wiederherstellen“ spielt das Protokoll rückwärts ab – bis genau der alte Stand wieder da ist.</p></li>
         <li><h3>Risiko an jedem Schalter</h3><p>Sicher, Mittel oder Riskant – immer mit Wort und Symbol, nie nur als Farbe. Bei Mittel und Riskant steht der konkrete Nachteil dabei.</p></li>
-        <li><h3>Riskantes nie im Paket</h3><p>Riskante Tweaks sind in keinem Paket und werden nie automatisch gewählt – auch nicht von der KI. Du musst sie ausdrücklich bestätigen.</p></li>
+        <li><h3>Riskantes nie vorgewählt</h3><p>Riskante Tweaks sind in keinem Paket vorgewählt und werden nie automatisch gewählt – auch nicht von der KI. Beim Paket „Maximum“ steht Riskantes in einer eigenen Zeile der Vorschau, die aus ist, bis du sie selbst einschaltest. Du musst jedes Mal ausdrücklich bestätigen.</p></li>
         <li><h3>Die KI darf nur vorschlagen</h3><p>Jeder Vorschlag wird gegen den geprüften Katalog und, bei Spielen, gegen eine Freigabeliste gefiltert. Angewendet wird nur nach deiner Bestätigung – und wird es schlechter, nimmt VELOX den Spiele-Boost per Messung zurück.</p></li>
-        <li><h3>BIOS nur auf offiziellem Weg</h3><p>Einstellungen nur auf Dell, HP und Lenovo über deren Schnittstellen, Updates nur aus Hersteller-Quellen oder Windows Update, immer mit deiner Bestätigung. VELOX flasht nie selbst.</p></li>
+        <li><h3>BIOS nur auf offiziellem Weg</h3><p>Einstellungen schreibt VELOX nur auf Dell, HP und Lenovo über deren Schnittstellen. Updates kommen nur aus Hersteller-Quellen oder Windows Update; bei ASUS, MSI, Gigabyte und ASRock bereitet VELOX den USB-Stick vor, das Flashen bestätigst du im BIOS. VELOX flasht nie selbst.</p></li>
         <li><h3>Gefährliches ist gar nicht drin</h3><p>Defender aus, Firewall aus, Updates komplett aus oder den Store löschen: So etwas ist in VELOX nicht eingebaut.</p></li>
         <li><h3>Testmodus zum Reinschauen</h3><p>Im Testmodus siehst du deinen echten PC, aber VELOX ändert nichts. Ideal, um erst mal in Ruhe zu schauen.</p></li>
         <li><h3>Läuft nur auf deinem PC</h3><p>Die Oberfläche läuft lokal (127.0.0.1) und ist mit einem Zufalls-Schlüssel geschützt. Kein Konto, keine Anmeldung. Ohne Online-KI bleibt alles auf deinem PC.</p></li>
@@ -388,6 +398,19 @@
       <div class="section-body">
       <ol class="changelog">
         <li class="release latest">
+          <div class="release-meta"><span class="ver">4.1.0</span><time datetime="2026-12-10">10. Dezember 2026</time></div>
+          <div>
+            <h3>VELOX 4.1: BIOS fast automatisch, Paket „Maximum“, „Dein Plan“</h3>
+            <ul>
+              <li>BIOS-Update auch für Mainboards von ASUS, MSI, Gigabyte und ASRock: VELOX sucht die neueste Version, lädt sie nur von der Hersteller-Seite, prüft, dass sie zu deinem Board passt, und bereitet den USB-Stick vor. Dann startet es ins BIOS und prüft danach nach. Bei ASUS findet VELOX die Version selbst; bei MSI, Gigabyte und ASRock lädst du die Datei bei Bedarf selbst, den Rest macht VELOX. VELOX flasht weiterhin nie selbst – du bestätigst das im BIOS.</li>
+              <li>BIOS-Plan: eine Liste aller Einstellungen mit dem genauen Menüpfad deines Herstellers, neu dabei die PCIe-Geschwindigkeit der Grafikkarte. Riskantes Feintuning steht getrennt hinter „Erweitert“ und ist nie vorgewählt.</li>
+              <li>Neues Paket „Maximum – alles rausholen“ und 25 weitere Tweaks (jetzt 499), jeder mit Rückgängig, ehrlichem Risiko und – wo es sie gibt – Quellen zum Nachlesen. Was echtes Risiko hat, steht in einer eigenen, ausgeschalteten Zeile der Vorschau.</li>
+              <li>„Dein Plan“ ersetzt die Einweisung: beim ersten Start einer neuen Version ein persönlicher Fahrplan aus echten Befunden deines PCs, höchstens fünf Schritte, jederzeit überspringbar. Wer aktualisiert, sieht zusätzlich einmal, was neu ist.</li>
+              <li>Neues Startbild ohne Linie: Das Logo rastet ein und wandert danach in die Seitenleiste, der Fortschritt steht als Punkt mit Prozentzahl da. Wenn eine Änderung geklappt hat, sagt VELOX das ruhig unten im Fenster statt mit einer großen Karte in der Mitte.</li>
+            </ul>
+          </div>
+        </li>
+        <li class="release">
           <div class="release-meta"><span class="ver">4.0.0</span><time datetime="2026-12-10">10. Dezember 2026</time></div>
           <div>
             <h3>VELOX 4: eine Oberfläche, Spiele-Boost mit KI, BIOS-Automatik</h3>

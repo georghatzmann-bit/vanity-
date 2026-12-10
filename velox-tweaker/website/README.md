@@ -1,4 +1,4 @@
-# VELOX-Website (VELOX 4)
+# VELOX-Website (VELOX 4.1)
 
 Die offizielle Seite von VELOX: eine reine statische Website (HTML, CSS, JavaScript). Kein Build, keine fremden Server,
 keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages oder jedem anderen Webspace.
@@ -6,7 +6,7 @@ keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages
 Identität und Aufbau sind die von VELOX 3 („Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g): wenig Text, große ruhige Schrift,
 sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. **Neu für VELOX 4** (Schritt G) sind die Inhalte: Die Szenen
 2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die sieben Bereiche mit „Erweitert“ und BIOS-Automatik,
-ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.0.0 als neueste Version. Das Design blieb unverändert.
+ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.1.0 als neueste Version (4.1: BIOS-Update und BIOS-Plan auch für ASUS, MSI, Gigabyte und ASRock, Paket „Maximum“, „Dein Plan“). Das Design blieb unverändert.
 
 ## Was hier drin ist
 
@@ -26,7 +26,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 | `assets/css/site.css`, `home.css`, `faq.css`, `bios.css` | Aussehen. Farben kommen nur aus den Theme-Variablen (`--bg`, `--text`, `--accent` …), nie als feste Werte |
 | `assets/img/app/start-<thema>-{1360,2040,m}.webp` | Echte Start-Ansicht der VELOX-4-App (Testmodus, Beispieldaten) in allen 8 Farbthemen – erzeugt von `tools/capture-screens.mjs`; `-m` ist dieselbe App in einem schmalen Fenster (620 px, 4:5) |
 | `assets/img/og.png` | Vorschaubild für Social Media – erzeugt von `tests/make-assets.mjs` |
-| `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/` (474 Tweaks usw.; die echten Tweak-Zeilen der Demos, die Wirkungs-Texte aus `data/games/boost.json`, die BIOS-Ziele aus `data/bios/vendor-settings.json`, die Bereiche und Reiter aus `data/register.json`) |
+| `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/` (499 Tweaks usw.; die echten Tweak-Zeilen der Demos, die Wirkungs-Texte aus `data/games/boost.json`, die BIOS-Ziele aus `data/bios/vendor-settings.json`, die Bereiche und Reiter aus `data/register.json`) |
 | `assets/data/bios/recommendations.json` | Kopie von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) |
 | `tools/` | `build-stats.mjs`, `capture-screens.mjs` |
 | `tests/` | Automatische Tests und Bild-Erzeugung (werden nicht gebraucht, um die Seite zu zeigen) |
@@ -57,7 +57,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 3. **Download-Link:** zeigt im Moment auf den Branch `claude/new-session-apxmkj`. Wenn alles in `main` landet, wird daraus
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe` (in `config.js` **und** in
    `index.html` / `faq.html` ersetzen). Noch besser auf Dauer: eine GitHub-Release mit der `VeloxSetup.exe` als Anhang.
-4. **Zahlen und Demo-Texte** (474 Tweaks, 9 Pakete, 636 Stellen der Fremd-Tweaks-Suche, 293/171/10 Risiko-Stufen, 37 Reinigungsziele, 14 Reparatur-
+4. **Zahlen und Demo-Texte** (499 Tweaks, 10 Pakete, 636 Stellen der Fremd-Tweaks-Suche, 308/181/10 Risiko-Stufen, 37 Reinigungsziele, 14 Reparatur-
    Werkzeuge, 15 Spiel-Profile, 5 Engine-Familien, 8 Farbthemen) kommen aus `velox-tweaker/data/`. Ändert sich der Katalog, die Spiel-Wirkungen,
    die BIOS-Ziele oder das Menü (`register.json`): `node velox-tweaker/website/tools/build-stats.mjs` ausführen; der Test sagt genau, welche Zahl
    oder welcher Demo-Text auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` in `faq.html` und in der Bereiche-Demo, die Zeilen der
@@ -65,7 +65,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 5. **BIOS-Texte geändert?** `velox-tweaker/data/bios/recommendations.json` wieder nach
    `assets/data/bios/recommendations.json` kopieren.
 6. **App sieht anders aus?** `node velox-tweaker/website/tools/capture-screens.mjs` – fotografiert die Startseite der App
-   (Testmodus, ohne Einweisungskarte und Hinweise) in allen Farbthemen, breit und in einem schmalen Fenster für das Handy (Mock-Backend, ändert
+   (Testmodus, ohne die Karte „Dein Plan“ und ohne Hinweise) in allen Farbthemen, breit und in einem schmalen Fenster für das Handy (Mock-Backend, ändert
    nichts; braucht ImageMagick `convert`). Die Seite braucht danach keine Änderung.
 7. **Marken-Kit geändert?** In `velox-tweaker/brand/` ändern, dann `node velox-tweaker/tools/sync-brand.mjs` (kopiert auch
    nach `website/brand/`). `node velox-tweaker/tools/sync-brand.mjs --check` und `node velox-tweaker/brand/tools/check-copies.mjs`
