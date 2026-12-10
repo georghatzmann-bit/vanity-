@@ -19,54 +19,63 @@
       "id": "safe",
       "name": "Sicherer Boost",
       "type": "base",
+      "tagline": "Ohne Risiko, ohne Nachdenken",
       "desc": "Schaltet Werbung, Telemetrie und Stromspar-Bremsen ab, ohne dass dir eine Funktion fehlt. Für jeden PC und Laptop – die Grundlage aller anderen Pakete."
     },
     {
       "id": "gaming",
       "name": "Gaming Max",
       "type": "base",
+      "tagline": "Maximale FPS, Sicherheit bleibt an",
       "desc": "Alles aus „Sicherer Boost“ plus mehr FPS und Flüssigkeit für deinen Gaming-PC. Xbox, Game Pass, Bluetooth, Drucken und Suche funktionieren weiter, dein Energieplan bleibt, wie er ist – nur Clips über die Game Bar fallen weg."
     },
     {
       "id": "competitive",
       "name": "Esport",
       "type": "base",
+      "tagline": "Jede Millisekunde zählt",
       "desc": "Alles aus „Gaming Max“ plus Energieplan „Ultimative Leistung“, hohe CPU-Priorität für beliebte Shooter und Extra-Tuning für Maus, Timer und Netzwerk. Mehr Strom und Wärme – für Desktop-PCs. Auf Ryzen-X3D-CPUs mit zwei Chiplets lässt VELOX den Energieplan automatisch weg."
     },
     {
       "id": "laptop",
       "name": "Laptop & Akku",
       "type": "base",
+      "tagline": "Flüssig und lange Akkulaufzeit",
       "desc": "Alles aus „Sicherer Boost“ plus weniger Hintergrund-Aktivität und kein Aufwachen in der Tasche. Im Akkubetrieb läuft die CPU ohne Turbo: kühler und leiser, aber langsamer. Am Netzteil bleibt die volle Leistung."
     },
     {
       "id": "privacy",
       "name": "Datenschutz",
       "type": "addon",
+      "tagline": "Weniger Daten an Microsoft",
       "desc": "Schaltet zusätzlich Cloud-Abgleich, KI-Funktionen und App-Zugriffe auf deine Daten ab. Updates und Smartphone-Link funktionieren weiter. Es fallen weg: Zwischenablage-Verlauf (Win+V), Diktieren (Win+H) und die Liste zuletzt geöffneter Dateien."
     },
     {
       "id": "streaming",
       "name": "Streamer-Modus",
       "type": "addon",
+      "tagline": "Aufnahme und Overlays bleiben an",
       "desc": "Für alle, die mit OBS & Co. streamen oder aufnehmen: Clips und Overlays der Game Bar bleiben voll nutzbar, und Spiele bekommen keine hohe CPU-Priorität, damit OBS und Discord nicht stocken. Fügt nichts hinzu – lässt nur weg, was beim Streamen stört, und setzt es zurück, falls es schon aktiv ist."
     },
     {
       "id": "fivem",
       "name": "FiveM / GTA V",
       "type": "addon",
+      "tagline": "Vorrang für Los Santos",
       "desc": "Hohe CPU-Priorität für FiveM und GTA V. Hilft, wenn die CPU am Limit ist – dafür können Discord und andere Programme im Hintergrund kurz stocken. Zusammen mit dem Streamer-Modus fällt das weg."
     },
     {
       "id": "polish",
       "name": "Feinschliff",
       "type": "addon",
+      "tagline": "Windows flinker und aufgeräumter",
       "desc": "Schaltet Dienste für Firmennetze, Mixed Reality und Medienfreigabe ab, zeigt Dateiendungen, öffnet Menüs schneller und lässt Fenster-Animationen weg. Für Desktop und Laptop."
     },
     {
       "id": "clean",
       "name": "Aufräumen",
       "type": "addon",
+      "tagline": "Datenmüll weg, Platz frei",
       "desc": "Löscht einmalig temporäre Dateien, alte Update-Downloads, Absturzberichte und Treiber-Reste. Deine eigenen Dateien und der Papierkorb bleiben unberührt."
     }
   ],
@@ -92,6 +101,33 @@
       "Rocket League",
       "Rust",
       "VALORANT"
+    ]
+  },
+  "games": {
+    "families": 5,
+    "familyNames": [
+      "Unreal Engine",
+      "Source Engine",
+      "RAGE (Rockstar)",
+      "Minecraft",
+      "Unity"
+    ],
+    "effects": 16,
+    "sources": 7
+  },
+  "bios": {
+    "goals": 5,
+    "writableVendors": [
+      "Dell / Alienware",
+      "HP / Omen",
+      "Lenovo / Legion / ThinkPad"
+    ],
+    "readOnlyVendors": [
+      "ASUS",
+      "MSI",
+      "Gigabyte",
+      "ASRock",
+      "dein PC"
     ]
   },
   "doctor": {
@@ -193,6 +229,325 @@
       "id": "power.ultimate-plan",
       "name": "Energieplan „Ultimative Leistung“ aktivieren",
       "risk": "moderate"
+    }
+  ],
+  "planDemo": {
+    "paket": {
+      "label": "Automatisch passend",
+      "preset": "safe",
+      "rows": [
+        {
+          "id": "debloat.start-suggestions-off",
+          "name": "Vorschläge und Werbung im Startmenü aus",
+          "risk": "safe"
+        },
+        {
+          "id": "gaming.gamemode-on",
+          "name": "Spielmodus (Game Mode) fest an",
+          "risk": "safe"
+        },
+        {
+          "id": "network.throttling-off",
+          "name": "Netzwerk-Bremse bei Musik/Video aus",
+          "risk": "safe"
+        }
+      ]
+    },
+    "wishes": [
+      {
+        "key": "ruckelt",
+        "label": "Mein Spiel ruckelt",
+        "rows": [
+          {
+            "id": "gaming.gamemode-on",
+            "name": "Spielmodus (Game Mode) fest an",
+            "risk": "safe"
+          },
+          {
+            "id": "power.throttling-off",
+            "name": "Hintergrund-Drosselung (Power Throttling) aus",
+            "risk": "safe"
+          },
+          {
+            "id": "gaming.gamedvr-off",
+            "name": "Spielaufnahme (Game DVR) aus",
+            "risk": "moderate"
+          }
+        ]
+      },
+      {
+        "key": "werbung",
+        "label": "Windows nervt mit Werbung",
+        "rows": [
+          {
+            "id": "debloat.start-suggestions-off",
+            "name": "Vorschläge und Werbung im Startmenü aus",
+            "risk": "safe"
+          },
+          {
+            "id": "debloat.settings-suggestions-off",
+            "name": "Vorschläge in den Einstellungen aus",
+            "risk": "safe"
+          },
+          {
+            "id": "debloat.onedrive-explorer-ads-off",
+            "name": "OneDrive-Werbung im Explorer aus",
+            "risk": "safe"
+          }
+        ]
+      },
+      {
+        "key": "akku",
+        "label": "Der Akku hält nicht lange",
+        "rows": [
+          {
+            "id": "power.turbo-off-on-battery",
+            "name": "Turbo-Boost im Akkubetrieb aus",
+            "risk": "moderate"
+          },
+          {
+            "id": "power.standby-network-off-battery",
+            "name": "Kein WLAN im Standby (Akkubetrieb)",
+            "risk": "moderate"
+          },
+          {
+            "id": "network.wifi-powersave-off",
+            "name": "WLAN-Stromsparen im Akkubetrieb aus",
+            "risk": "safe"
+          }
+        ]
+      }
+    ],
+    "ki": {
+      "question": "Warum startet mein PC so langsam?",
+      "rows": [
+        {
+          "id": "system.startup-delay-off",
+          "name": "Autostart-Programme ohne Wartezeit starten",
+          "risk": "safe"
+        },
+        {
+          "id": "debloat.edge-startup-boost-off",
+          "name": "Edge: Schnellstart im Hintergrund aus",
+          "risk": "safe"
+        },
+        {
+          "id": "memory.app-prelaunch-off",
+          "name": "Apps nicht mehr vorab im Hintergrund starten",
+          "risk": "safe"
+        }
+      ]
+    }
+  },
+  "boostDemo": [
+    {
+      "id": "priority",
+      "label": "Hohe CPU-Priorität für das Spiel",
+      "why": "Windows gibt dem Spiel bei knapper CPU früher Rechenzeit als Hintergrundprogrammen.",
+      "tradeoff": "Hintergrundprogramme (Aufnahme, Downloads) bekommen bei Volllast etwas weniger Zeit.",
+      "risk": "safe",
+      "source": "Microsoft Learn: Scheduling Priorities"
+    },
+    {
+      "id": "gpu",
+      "label": "Starke Grafikkarte für das Spiel",
+      "why": "Windows startet das Spiel immer auf der schnellsten Grafikkarte. Das zählt vor allem bei Laptops mit zwei Grafikchips.",
+      "tradeoff": "Auf Laptops etwas mehr Stromverbrauch und Wärme.",
+      "risk": "safe",
+      "source": "Microsoft Support: Grafikeinstellungen pro App"
+    },
+    {
+      "id": "fso",
+      "label": "Vollbild-Optimierung aus (nur dieses Spiel)",
+      "why": "Echtes Vollbild statt des optimierten randlosen Modus. Hilft manchmal, wenn ein Spiel im Vollbild verzögert wirkt.",
+      "tradeoff": "Alt+Tab kann ein bisschen länger dauern.",
+      "risk": "safe",
+      "source": "Microsoft DirectX Blog: Demystifying Full Screen Optimizations"
+    }
+  ],
+  "biosDemo": [
+    {
+      "id": "ram-profile",
+      "title": "RAM-Profil (XMP / EXPO) einschalten",
+      "risk": "moderate"
+    },
+    {
+      "id": "secure-boot",
+      "title": "Secure Boot einschalten",
+      "risk": "moderate"
+    },
+    {
+      "id": "tpm",
+      "title": "TPM 2.0 einschalten",
+      "risk": "safe"
+    },
+    {
+      "id": "virtualization",
+      "title": "Virtualisierung einschalten",
+      "risk": "safe"
+    },
+    {
+      "id": "rebar",
+      "title": "Resizable BAR einschalten",
+      "risk": "safe"
+    }
+  ],
+  "areas": [
+    {
+      "id": "start",
+      "label": "Start",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "overview",
+          "label": "Start",
+          "advanced": false
+        }
+      ]
+    },
+    {
+      "id": "optimize",
+      "label": "Optimieren",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "presets",
+          "label": "Pakete",
+          "advanced": false
+        },
+        {
+          "id": "tweaks",
+          "label": "Anpassungen",
+          "advanced": false
+        },
+        {
+          "id": "advisor",
+          "label": "KI-Vorschlag",
+          "advanced": false
+        },
+        {
+          "id": "share",
+          "label": "Profil",
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "id": "games",
+      "label": "Spiele",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "games",
+          "label": "Spiele",
+          "advanced": false
+        },
+        {
+          "id": "tuner",
+          "label": "KI-Tuner",
+          "advanced": true
+        },
+        {
+          "id": "gamemode",
+          "label": "Spielmodus",
+          "advanced": true
+        },
+        {
+          "id": "lab",
+          "label": "Messen",
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "label": "Netzwerk",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "network",
+          "label": "Netzwerk",
+          "advanced": false
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "label": "Gesundheit",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "doctor",
+          "label": "PC-Doktor",
+          "advanced": false
+        },
+        {
+          "id": "cleanup",
+          "label": "Aufräumen",
+          "advanced": false
+        },
+        {
+          "id": "bios",
+          "label": "BIOS-Check",
+          "advanced": false
+        },
+        {
+          "id": "apps",
+          "label": "Autostart & Apps",
+          "advanced": true
+        },
+        {
+          "id": "maintenance",
+          "label": "Wartung",
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "id": "ki",
+      "label": "KI",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "assistant",
+          "label": "Frag VELOX",
+          "advanced": false
+        }
+      ]
+    },
+    {
+      "id": "undo",
+      "label": "Rückgängig",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "timeline",
+          "label": "Verlauf",
+          "advanced": false
+        },
+        {
+          "id": "detweak",
+          "label": "Fremd-Tweaks",
+          "advanced": true
+        },
+        {
+          "id": "restorepoints",
+          "label": "Wiederherstellungspunkte",
+          "advanced": true
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "label": "Einstellungen",
+      "foot": true,
+      "tabs": [
+        {
+          "id": "settings",
+          "label": "Einstellungen",
+          "advanced": false
+        }
+      ]
     }
   ]
 }

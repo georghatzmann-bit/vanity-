@@ -3,7 +3,7 @@
     "start-zitrus": {
       "page": "overview",
       "theme": "zitrus",
-      "alt": "VELOX 3 – Startseite im Thema Zitrus (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Zitrus (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-zitrus-1360.webp",
         "assets/img/app/start-zitrus-2040.webp",
@@ -16,7 +16,7 @@
     "start-tag": {
       "page": "overview",
       "theme": "tag",
-      "alt": "VELOX 3 – Startseite im Thema Tag (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Tag (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-tag-1360.webp",
         "assets/img/app/start-tag-2040.webp",
@@ -29,7 +29,7 @@
     "start-lagune": {
       "page": "overview",
       "theme": "lagune",
-      "alt": "VELOX 3 – Startseite im Thema Lagune (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Lagune (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-lagune-1360.webp",
         "assets/img/app/start-lagune-2040.webp",
@@ -42,7 +42,7 @@
     "start-koralle": {
       "page": "overview",
       "theme": "koralle",
-      "alt": "VELOX 3 – Startseite im Thema Koralle (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Koralle (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-koralle-1360.webp",
         "assets/img/app/start-koralle-2040.webp",
@@ -55,7 +55,7 @@
     "start-bernstein": {
       "page": "overview",
       "theme": "bernstein",
-      "alt": "VELOX 3 – Startseite im Thema Bernstein (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Bernstein (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-bernstein-1360.webp",
         "assets/img/app/start-bernstein-2040.webp",
@@ -68,7 +68,7 @@
     "start-eis": {
       "page": "overview",
       "theme": "eis",
-      "alt": "VELOX 3 – Startseite im Thema Eis (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Eis (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-eis-1360.webp",
         "assets/img/app/start-eis-2040.webp",
@@ -81,7 +81,7 @@
     "start-flieder": {
       "page": "overview",
       "theme": "flieder",
-      "alt": "VELOX 3 – Startseite im Thema Flieder (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Flieder (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-flieder-1360.webp",
         "assets/img/app/start-flieder-2040.webp",
@@ -94,7 +94,7 @@
     "start-graphit": {
       "page": "overview",
       "theme": "graphit",
-      "alt": "VELOX 3 – Startseite im Thema Graphit (Testmodus, Beispieldaten)",
+      "alt": "VELOX 4 – Startseite im Thema Graphit (Testmodus, Beispieldaten)",
       "files": [
         "assets/img/app/start-graphit-1360.webp",
         "assets/img/app/start-graphit-2040.webp",
@@ -105,6 +105,6 @@
       "captured": "2026-12-09"
     }
   },
-  "generated": "2026-12-09T07:11:22.786Z",
-  "app": "2.1.0"
+  "generated": "2026-12-09T23:50:56.276Z",
+  "app": "3.0.0"
 }

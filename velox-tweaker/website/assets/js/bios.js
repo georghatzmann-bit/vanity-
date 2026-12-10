@@ -1,4 +1,4 @@
-/* VELOX BIOS checklist - the phone page behind the QR code of the BIOS-Optimierer.
+/* VELOX BIOS checklist - the phone page behind the QR code of the BIOS-Check (Gesundheit).
  *
  * Link format v1 (docs/ARCHITECTURE.md, "BIOS checklist link format"):
  *   bios.html#v=1&p=<vendor>&c=<amd|intel|other>&s=<code><o|t|u>.<code><status>...

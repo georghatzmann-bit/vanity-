@@ -1,18 +1,19 @@
-# VELOX-Website (VELOX 3)
+# VELOX-Website (VELOX 4)
 
 Die offizielle Seite von VELOX: eine reine statische Website (HTML, CSS, JavaScript). Kein Build, keine fremden Server,
 keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages oder jedem anderen Webspace.
 
-Neu in VELOX 3: Die Seite ist komplett neu gebaut (Identität „Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g).
-Wenig Text, große ruhige Schrift, sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. Nicht mehr der
-Partikel-Film von 2.x.
+Identität und Aufbau sind die von VELOX 3 („Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g): wenig Text, große ruhige Schrift,
+sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. **Neu für VELOX 4** (Schritt G) sind die Inhalte: Die Szenen
+2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die sieben Bereiche mit „Erweitert“ und BIOS-Automatik,
+ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog kündigt 4.0.0 als „Demnächst“ an. Das Design blieb unverändert.
 
 ## Was hier drin ist
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Startseite: **sechs Szenen**, je eine Überschrift (2–5 Wörter) und eine kurze Zeile. Hero · Einfach · Spiele-Boost · Einfach/Profi · Ehrlich · Laden. Die Szenen 2–4 enthalten je eine kleine, funktionierende Produktansicht (Demo) |
-| `faq.html` | Alles, was nicht auf die Startseite passt: Installieren (mit SmartScreen-Hinweis und Systemvoraussetzungen), häufige Fragen, Vergleich „Selbst machen oder VELOX“, Sicherheit, Zahlen und der **Changelog** |
+| `index.html` | Startseite: **sechs Szenen**, je eine Überschrift (2–5 Wörter) und eine kurze Zeile. Hero · Wege (`#wege`: Paket / Wunsch / KI fragen → eine Vorschau, ein Bericht, „Alles rückgängig“) · Spiele-Boost (`#boost`: auch Versionen ohne Store, Warum/Preis/Risiko/Quelle, „KI optimiert“) · Bereiche (`#bereiche`: die sieben Bereiche der App, „Erweitert“ pro Bereich, BIOS-Karte) · Ehrlich · Laden. Die Szenen 2–4 enthalten je eine kleine, funktionierende Produktansicht (Demo) |
+| `faq.html` | Alles, was nicht auf die Startseite passt: Installieren (mit SmartScreen-Hinweis und Systemvoraussetzungen), häufige Fragen (u. a. die drei Wege, Spiele-Boost, „KI optimiert“, BIOS: was VELOX setzt und was nicht, Tempo, Hinweis-Punkte), Vergleich „Selbst machen oder VELOX“, Sicherheit, Zahlen und der **Changelog** |
 | `bios.html` | Die Handy-Checkliste zum BIOS-Check (öffnet sich über den QR-Code in VELOX; Fragment-Format `v=1`, unverändert) |
 | `impressum.html`, `datenschutz.html` | **Vorlagen** – müssen vor dem Veröffentlichen ausgefüllt werden (siehe unten) |
 | `404.html` | Seite für falsche Links |
@@ -20,12 +21,12 @@ Partikel-Film von 2.x.
 | `brand/` | **Kopie** des Markenkits `velox-tweaker/brand/` (Farbthemen, Tokens, Schriften mit OFL-Lizenzen, Logo-SVGs). Nie hier ändern: in `brand/` ändern und `node tools/sync-brand.mjs` laufen lassen. Das alte 2.x-Kit (`brand-v2/`) gibt es nicht mehr |
 | `assets/js/config.js` | **Version, Download-Link, Größe** (optional `sha256`) – hier änderst du sie. Die Seite liest alles von hier |
 | `assets/js/theme.js`, `site.js` | Farbthema vor dem ersten Bild setzen; Werte aus `config.js`, Nacht/Tag-Schalter, Farb-Chips, Fortschrittslinie, Zahlen aus `stats.json` |
-| `assets/js/home.js` | Startseite: Scroll-Film des Hero, Produktansichten, die drei Demos, „Gedrückt halten zum Laden“, Farben |
+| `assets/js/home.js` | Startseite: Scroll-Film des Hero, Produktansichten, die drei Demos (Drei Wege, Spiele-Boost mit KI-Blatt, Bereiche mit „Erweitert“ und BIOS-Karte), „Gedrückt halten zum Laden“, Farben |
 | `assets/js/logo3d.js` | Das **Schnitt**-Logo als echte 3D-Geometrie (three.js r170, `assets/vendor/three/`, MIT). Wird erst nach dem ersten Bild nachgeladen |
 | `assets/css/site.css`, `home.css`, `faq.css`, `bios.css` | Aussehen. Farben kommen nur aus den Theme-Variablen (`--bg`, `--text`, `--accent` …), nie als feste Werte |
-| `assets/img/app/start-<thema>-{1360,2040,m}.webp` | Echte App-Ansicht (Testmodus, Beispieldaten) in allen 8 Farbthemen – erzeugt von `tools/capture-screens.mjs` |
+| `assets/img/app/start-<thema>-{1360,2040,m}.webp` | Echte Start-Ansicht der VELOX-4-App (Testmodus, Beispieldaten) in allen 8 Farbthemen – erzeugt von `tools/capture-screens.mjs`; `-m` ist dieselbe App in einem schmalen Fenster (620 px, 4:5) |
 | `assets/img/og.png` | Vorschaubild für Social Media – erzeugt von `tests/make-assets.mjs` |
-| `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/` (474 Tweaks usw. und die sechs echten Tweak-Zeilen der Profi-Demo) |
+| `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/` (474 Tweaks usw.; die echten Tweak-Zeilen der Demos, die Wirkungs-Texte aus `data/games/boost.json`, die BIOS-Ziele aus `data/bios/vendor-settings.json`, die Bereiche und Reiter aus `data/register.json`) |
 | `assets/data/bios/recommendations.json` | Kopie von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) |
 | `tools/` | `build-stats.mjs`, `capture-screens.mjs` |
 | `tests/` | Automatische Tests und Bild-Erzeugung (werden nicht gebraucht, um die Seite zu zeigen) |
@@ -40,6 +41,18 @@ Partikel-Film von 2.x.
    Dann den Hinweis-Kasten löschen.
 3. Keine Rechtsberatung: Wenn du unsicher bist, lass beide Seiten kurz prüfen.
 
+## Zum Release von VELOX 4.0.0 (Download neu bauen)
+
+Die Seite beschreibt 4.0 schon, der Download ist bis zum Neubau von `dist/VeloxSetup.exe` noch die 3.0.0 – deshalb zeigt die Laden-Szene
+bewusst noch „Version 3.0.0“ mit der echten Prüfsumme, und der Changelog führt 4.0.0 als „Demnächst“. Beim Release, in dieser Reihenfolge:
+
+1. `velox-tweaker/VERSION` auf `4.0.0`, `dist/VeloxSetup.exe` neu bauen.
+2. `assets/js/config.js`: `version: '4.0.0'`, `size`, `sha256` (Prüfsumme der neuen Datei – nie die alte stehen lassen).
+3. Die Fallback-Nummer `3.0.0` in `index.html` und `faq.html` (Elemente `data-velox="version"`) durch `4.0.0` ersetzen.
+4. `faq.html`, Abschnitt `id="changelog"`: beim Eintrag 4.0.0 die Klasse `upcoming` durch `latest` ersetzen, `<span class="tag-up">Demnächst</span>`
+   gegen `<time datetime="JJJJ-MM-TT">Datum</time>` tauschen, den Absatz „Noch nicht veröffentlicht …“ löschen und `latest` vom Eintrag 3.0.0 entfernen.
+5. `node website/tools/capture-screens.mjs` (nur nötig, wenn die App anders aussieht), dann die Tests unten. Sie melden jede Stelle, die nicht zusammenpasst.
+
 ## Was du bei einem neuen Release änderst
 
 1. **Version und Download-Link:** nur in `assets/js/config.js` (`version`, `download`, `size`, optional `sha256`). Die Seite
@@ -48,22 +61,24 @@ Partikel-Film von 2.x.
    Ersetzen“ die alte durch die neue Nummer ersetzen. Der Test meldet, wenn etwas nicht zusammenpasst (auch, wenn die
    Nummer nicht zu `velox-tweaker/VERSION` passt). Ist `sha256` gesetzt, zeigt die Laden-Szene die Prüfsumme; sonst
    bleibt die Zeile versteckt.
-2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"`. Der Eintrag **3.0.0** steht dort schon als
+2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"`. Der Eintrag **4.0.0** steht dort als
    `release upcoming` mit „Demnächst“ (er sagt ehrlich, dass er noch nicht veröffentlicht ist). Beim Release:
    Klasse `upcoming` durch `latest` ersetzen, das Wort „Demnächst“ gegen das Datum tauschen, den Absatz „Noch nicht
-   veröffentlicht …“ löschen und `latest` vom Eintrag 2.1.0 entfernen.
+   veröffentlicht …“ löschen und `latest` vom Eintrag 3.0.0 entfernen. Der Test erlaubt höchstens einen `upcoming`-Eintrag, und der muss
+   neuer als die veröffentlichte Version sein.
 3. **Download-Link:** zeigt im Moment auf den Branch `claude/new-session-apxmkj`. Wenn alles in `main` landet, wird daraus
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe` (in `config.js` **und** in
    `index.html` / `faq.html` ersetzen). Noch besser auf Dauer: eine GitHub-Release mit der `VeloxSetup.exe` als Anhang.
-4. **Zahlen** (474 Tweaks, 9 Pakete, 636 Detweak-Stellen, 293/171/10 Risiko-Stufen, 37 Reinigungsziele, 14 Reparatur-
-   Werkzeuge, 15 Spiel-Profile, 8 Farbthemen) kommen aus `velox-tweaker/data/`. Ändert sich der Katalog:
-   `node velox-tweaker/website/tools/build-stats.mjs` ausführen; der Test sagt genau, welche Zahl auf der Seite
-   nicht mehr stimmt (Elemente mit `data-count="…"` in `faq.html` und in der Profi-Demo).
+4. **Zahlen und Demo-Texte** (474 Tweaks, 9 Pakete, 636 Stellen der Fremd-Tweaks-Suche, 293/171/10 Risiko-Stufen, 37 Reinigungsziele, 14 Reparatur-
+   Werkzeuge, 15 Spiel-Profile, 5 Engine-Familien, 8 Farbthemen) kommen aus `velox-tweaker/data/`. Ändert sich der Katalog, die Spiel-Wirkungen,
+   die BIOS-Ziele oder das Menü (`register.json`): `node velox-tweaker/website/tools/build-stats.mjs` ausführen; der Test sagt genau, welche Zahl
+   oder welcher Demo-Text auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` in `faq.html` und in der Bereiche-Demo, die Zeilen der
+   Demos in `index.html`). Welche echten Tweaks die Demos zeigen, steht in `tools/build-stats.mjs` (`PLAN_DEMO`, `PROFI_DEMO_IDS`, `BOOST_DEMO_IDS`, `BIOS_DEMO_IDS`).
 5. **BIOS-Texte geändert?** `velox-tweaker/data/bios/recommendations.json` wieder nach
    `assets/data/bios/recommendations.json` kopieren.
 6. **App sieht anders aus?** `node velox-tweaker/website/tools/capture-screens.mjs` – fotografiert die Startseite der App
-   (Einfach, Testmodus) in allen Farbthemen (Mock-Backend, ändert nichts; braucht ImageMagick `convert`). Die Seite braucht
-   danach keine Änderung.
+   (Testmodus, ohne Einweisungskarte und Hinweise) in allen Farbthemen, breit und in einem schmalen Fenster für das Handy (Mock-Backend, ändert
+   nichts; braucht ImageMagick `convert`). Die Seite braucht danach keine Änderung.
 7. **Marken-Kit geändert?** In `velox-tweaker/brand/` ändern, dann `node velox-tweaker/tools/sync-brand.mjs` (kopiert auch
    nach `website/brand/`). `node velox-tweaker/tools/sync-brand.mjs --check` und `node velox-tweaker/brand/tools/check-copies.mjs`
    prüfen, dass alle Kopien byte-gleich sind.
@@ -158,10 +173,11 @@ node velox-tweaker/tools/sync-brand.mjs --check           # website/brand/ = bra
 node velox-tweaker/website/tools/build-stats.mjs --check  # stats.json = data/ ?
 ```
 
-Der Test prüft: höchstens sechs Szenen und die Text-Diät (Wörter je Szene), keine Anfrage an fremde Server, kein Konsolenfehler,
+Der Test prüft (u. a. die VELOX-4-Inhalte: jede Demo-Zeile ist ein echter Katalog-Eintrag, die Spiel-Texte stimmen mit `data/games/boost.json`, das Menü mit
+`register.json`, die BIOS-Aussagen mit `vendor-settings.json`; die alten VELOX-3-Wörter sind weg): höchstens sechs Szenen und die Text-Diät (Wörter je Szene), keine Anfrage an fremde Server, kein Konsolenfehler,
 kein seitliches Scrollen (PC 1440×900, Handy 390×844 und 360×740, Nacht und Tag), three.js wird erst nach dem ersten Bild
 geladen, die angepinnte Hero-Szene auch per Touch-Wischen, jede Funktion mit Maus, Touch und Tastatur (Nacht/Tag, Farb-Chips,
-„PC optimieren“, Spiele-Boost, Einfach/Profi mit Suche, Gedrückt-halten-zum-Laden), die Version aus `config.js`, die Rückfälle
+Drei Wege und „Alles rückgängig“, Spiele-Boost mit „Warum, Preis, Risiko, Quelle“ und „KI optimiert“, die Bereiche mit „Erweitert“ pro Bereich, Suche und BIOS-Karte, Gedrückt-halten-zum-Laden), die Version aus `config.js`, die Rückfälle
 (ohne JavaScript, „Bewegung reduzieren“, ohne WebGL), die BIOS-Checkliste inklusive Offline-Betrieb, Marken-Kopien, Gewicht
 (JavaScript < 250 KB gzip, Bilder ≤ 150 KB) und dass die Bild-Regeln der Identität im CSS eingehalten sind (keine Verläufe,
 Schatten, Glas).
@@ -187,9 +203,13 @@ Schatten, Glas).
 - **3D nur mit Maß:** `logo3d.js` extrudiert genau die zwei Polygone aus `brand/mark.svg` (flache Flächen, kein Glanz, kein
   Leuchten), gerendert nur dann, wenn sich etwas ändert. three.js lädt nach dem ersten Bild; ohne WebGL, ohne JavaScript oder bei
   „Bewegung reduzieren“ steht dasselbe Logo als 2D-Zeichen im Seitenfluss.
-- **Demos** (`data-demo="optimize|boost|mode"`) sind nachgebaute App-Ausschnitte mit echten Texten der App („Gilt ab dem
-  nächsten Start des Spiels.“, „Zurück auf Windows-Standard.“, echte Tweak-Namen aus dem Katalog). Sie ändern nichts und messen
-  nichts und sagen das auch.
+- **Demos** (`data-demo="plan|boost|areas"`) sind nachgebaute App-Ausschnitte mit echten Texten der App („Gilt ab dem
+  nächsten Start des Spiels.“, „Zurück auf Windows-Standard.“, echte Tweak-Namen aus dem Katalog, die Wirkungs-Texte Wort für Wort aus
+  `data/games/boost.json`, die BIOS-Ziele aus `vendor-settings.json`, Bereiche und Reiter aus `register.json` – der Test prüft jeden dieser Texte
+  gegen `data/`). Sie ändern nichts und messen nichts und sagen das auch. Die BIOS-Karte zeigt ehrlich beide Wege: Dell/HP/Lenovo setzt
+  VELOX (eine Bestätigung), ASUS/MSI/Gigabyte/ASRock nur lesen und Anleitung.
+- **Wörter:** Die Seite sagt „Paket“ (nie „Preset“), „Erweitert“ (nie „Profi-Modus“), „Rückgängig“ (nie „Sicherungen“) und behauptet nirgends, VELOX ändere
+  nichts im BIOS; der Test sucht diese alten Wörter. Der Changelog behält die alten Einträge unverändert als Geschichte.
 - **Farben:** `data-theme` auf `<html>` ist die Theme-ID der App (`zitrus` = Nacht, `tag`, `lagune`, `koralle`, `bernstein`, `eis`,
   `flieder`, `graphit`). Der Nacht/Tag-Schalter oben wechselt zwischen Zitrus und Tag (und merkt sich die zuletzt gewählte Farbe);
   die sieben Farb-Chips in der Laden-Szene färben Seite, Hero-Bild und 3D-Logo um. Die Wahl wird im Browser gemerkt.

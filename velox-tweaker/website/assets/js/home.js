@@ -3,7 +3,8 @@
  *
  *   hero       scroll position -> p (0..1) -> logo (3D, lazy) + copy fade + the app window rising in
  *   minis      the product views flatten into place while they enter (--e)
- *   demos      "PC optimieren" flow, Spiele-Boost, Einfach/Profi (all labelled Demo: nothing is changed or measured)
+ *   demos      Drei Wege + ein Plan ("PC optimieren"), Spiele-Boost with the KI sheet, the seven areas with "Erweitert" and the BIOS card
+ *              (all labelled Demo: nothing is changed or measured)
  *   hold       "VELOX laden": hold 0.45 s fills the button and starts the download; a plain click or Enter works as well
  *   colours    the colour chips change the page (and the hero screenshot and the 3D logo)
  * Without JavaScript, with reduced motion or without WebGL the same short copy stays readable (see home.css). */
@@ -125,15 +126,43 @@ function onTheme() {
 window.addEventListener('velox-theme', onTheme);
 onTheme();
 
-// ---------------------------------------------------------------- demo: PC optimieren
+// ---------------------------------------------------------------- demo: drei Wege, ein Plan
 (function () {
-  const app = $('[data-demo="optimize"]');
+  const app = $('[data-demo="plan"]');
   if (!app) return;
   const start = $('[data-start]', app), undo = $('[data-undo]', app), fill = $('[data-fill]', app), stepEl = $('[data-step]', app), last = $('[data-last]', app);
-  const STEPS = [['Wiederherstellungspunkt anlegen', 0.22], ['Sichere Anpassungen anwenden', 0.62], ['Ergebnis prüfen', 0.92]];
-  let timers = [];
+  const label = $('[data-start-label]', app), btns = $$('[data-way-set]', app), wishInput = $('[data-wish-input]', app), wishes = $$('[data-wish]', app), lists = $$('[data-plan]', app);
+  const STEPS = [['Wiederherstellungspunkt anlegen', 0.22], ['Anpassungen anwenden', 0.62], ['Ergebnis prüfen', 0.92]];
+  const LABEL = { paket: 'PC optimieren', wunsch: 'Plan anwenden', ki: 'Plan anwenden' };
+  let timers = [], way = 'paket', wish = 'ruckelt';
   const clear = () => { timers.forEach(clearTimeout); timers = []; };
   const later = (fn, ms) => timers.push(setTimeout(fn, ms * (mqReduce.matches ? 0.3 : 1)));
+  const planKey = () => (way === 'paket' ? 'paket' : way === 'ki' ? 'ki' : wish);
+  function paint() {
+    const key = planKey();
+    lists.forEach((l) => { l.hidden = l.dataset.plan !== key; });
+    label.textContent = LABEL[way];
+    wishes.forEach((w) => w.setAttribute('aria-pressed', way === 'wunsch' && w.dataset.wish === wish ? 'true' : 'false'));
+  }
+  function reset() { clear(); app.dataset.state = 'idle'; if (last) last.textContent = 'nie'; }
+  function setWay(m, focus) {
+    way = m; app.dataset.way = m;
+    btns.forEach((b) => { const on = b.dataset.waySet === m; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    reset(); paint();
+  }
+  btns.forEach((b, i) => {
+    b.addEventListener('click', () => setWay(b.dataset.waySet, false));
+    b.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+      if (d) { e.preventDefault(); setWay(btns[(i + d + btns.length) % btns.length].dataset.waySet, true); }
+    });
+  });
+  wishes.forEach((w) => w.addEventListener('click', () => { wish = w.dataset.wish; wishInput.value = w.textContent; reset(); paint(); }));
+  wishInput.addEventListener('input', () => {
+    const q = wishInput.value.trim().toLowerCase();
+    const hit = wishes.find((w) => q && w.textContent.toLowerCase().indexOf(q) >= 0) || wishes.find((w) => w.dataset.wish === wish);
+    wish = hit.dataset.wish; reset(); paint();
+  });
   start.addEventListener('click', () => {
     const viaKey = doc.activeElement === start;
     clear();
@@ -148,16 +177,22 @@ onTheme();
   });
   undo.addEventListener('click', () => {
     const viaKey = doc.activeElement === undo;
-    clear(); app.dataset.state = 'idle'; if (last) last.textContent = 'nie';
+    reset();
     if (viaKey) start.focus({ preventScroll: true });
   });
+  paint();
 })();
 
-// ---------------------------------------------------------------- demo: Spiele-Boost
+// ---------------------------------------------------------------- demo: Spiele-Boost (+ Warum/Preis/Risiko/Quelle, KI optimiert)
 (function () {
   const app = $('[data-demo="boost"]');
   if (!app) return;
-  const panel = $('.boost-panel', app), title = $('[data-bp-title]', app), note = $('[data-bp-note]', app);
+  const panel = $('.boost-panel', app), title = $('[data-bp-title]', app), note = $('[data-bp-note]', app), fam = $('[data-bp-fam]', app);
+  const why = $('[data-why]', app), whyList = $('.bp-why', app);
+  const ki = $('[data-ki]', app), kiOpen = $('[data-ki-open]', ki), kiSheet = $('.ki-sheet', ki), kiGo = $('[data-ki-go]', ki), kiDone = $('[data-ki-done]', ki), kiSteps = $$('.ki-steps li', ki);
+  let kiTimers = [];
+  const kiLater = (fn, ms) => kiTimers.push(setTimeout(fn, ms * (mqReduce.matches ? 0.3 : 1)));
+  function kiReset() { kiTimers.forEach(clearTimeout); kiTimers = []; kiSteps.forEach((li) => li.classList.remove('is-done')); kiDone.hidden = true; kiGo.disabled = false; }
   $$('.tile', app).forEach((t) => t.addEventListener('click', () => {
     const on = t.getAttribute('aria-pressed') !== 'true';
     t.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -166,26 +201,82 @@ onTheme();
     panel.dataset.s = on ? 'on' : 'off';
     title.textContent = t.dataset.game + (on ? ' ist geboostet.' : ' ist wieder normal.');
     note.textContent = on ? 'Gilt ab dem nächsten Start des Spiels.' : 'Zurück auf Windows-Standard.';
+    if (t.dataset.family) { fam.hidden = false; fam.textContent = 'Erkannt als: ' + t.dataset.family; }
+    kiReset();
   }));
+  why.addEventListener('click', () => {
+    const open = why.getAttribute('aria-expanded') !== 'true';
+    why.setAttribute('aria-expanded', open ? 'true' : 'false');
+    whyList.hidden = !open;
+  });
+  kiOpen.addEventListener('click', () => {
+    const open = kiOpen.getAttribute('aria-expanded') !== 'true';
+    kiOpen.setAttribute('aria-expanded', open ? 'true' : 'false');
+    kiSheet.hidden = !open;
+    kiReset();
+  });
+  kiGo.addEventListener('click', () => {
+    kiReset(); kiGo.disabled = true;
+    kiSteps.forEach((li, i) => kiLater(() => li.classList.add('is-done'), 600 * (i + 1)));
+    kiLater(() => { kiDone.hidden = false; kiGo.disabled = false; }, 600 * (kiSteps.length + 1));
+  });
 })();
 
-// ---------------------------------------------------------------- demo: Einfach / Profi
+// ---------------------------------------------------------------- demo: die Bereiche, "Erweitert" und das BIOS
 (function () {
-  const app = $('[data-demo="mode"]');
+  const app = $('[data-demo="areas"]');
   if (!app) return;
-  const btns = $$('[data-mode-set]', app), rows = $$('.trow', app), search = $('[data-search]', app), empty = $('[data-empty]', app), shown = $('[data-count-shown]', app);
-  rows.forEach((r, i) => r.style.setProperty('--k', String(Math.min(5, i))));
-  function setMode(m, focus) {
-    app.dataset.mode = m;
-    btns.forEach((b) => { const on = b.dataset.modeSet === m; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  const items = $$('[data-area-set]', app), panels = $$('.ar-panel', app);
+  const visible = (el) => el.getClientRects().length > 0;
+  function openArea(id, focus) {
+    app.dataset.area = id;
+    items.forEach((b) => {
+      const on = b.dataset.areaSet === id;
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+      if (on) { const dot = $('.ar-dot', b); if (dot) { dot.remove(); b.setAttribute('aria-label', b.dataset.label); } if (focus) b.focus(); }   // opening an area makes its dot quiet, like in the app
+    });
+    panels.forEach((p) => { p.hidden = p.dataset.area !== id; });
   }
-  btns.forEach((b, i) => {
-    b.addEventListener('click', () => setMode(b.dataset.modeSet, false));
+  items.forEach((b, i) => {
+    b.addEventListener('click', () => openArea(b.dataset.areaSet, false));
     b.addEventListener('keydown', (e) => {
-      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-      if (d) { e.preventDefault(); setMode(btns[(i + d + btns.length) % btns.length].dataset.modeSet, true); }
+      const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); openArea(items[(i + d + items.length) % items.length].dataset.areaSet, true); }
     });
   });
+
+  panels.forEach((panel) => {
+    const tabs = $$('.ar-tab', panel), cap = $('[data-cap-out]', panel), sw = $('.ar-adv', panel), bodies = $$('[data-body]', panel);
+    function selectTab(t, focus) {
+      tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
+      cap.textContent = t.dataset.cap;
+      const want = { presets: 'pk', tweaks: 'tw', bios: 'bios' }[t.dataset.tab];
+      bodies.forEach((b) => { b.hidden = b.dataset.body !== want; });
+      if (focus) t.focus();
+    }
+    tabs.forEach((t) => {
+      t.addEventListener('click', () => selectTab(t, false));
+      t.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const vis = tabs.filter(visible); selectTab(vis[(vis.indexOf(t) + d + vis.length) % vis.length], true);
+      });
+    });
+    if (sw) sw.addEventListener('click', () => {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      panel.dataset.advanced = on ? 'true' : 'false';
+      const cur = tabs.find((x) => x.getAttribute('aria-selected') === 'true');
+      if (!on && cur && cur.classList.contains('ar-adv-tab')) selectTab(tabs[0], false);   // the deeper tab goes away with its switch
+    });
+    const cur = tabs.find((x) => x.getAttribute('aria-selected') === 'true');
+    if (cur) selectTab(cur, false);
+  });
+
+  // the dense list of Optimieren: switches, search
+  const rows = $$('.trow', app), search = $('[data-search]', app), empty = $('[data-empty]', app), shown = $('[data-count-shown]', app);
+  rows.forEach((r, i) => r.style.setProperty('--k', String(Math.min(5, i))));
   $$('.sw-btn', app).forEach((s) => s.addEventListener('click', () => s.setAttribute('aria-checked', s.getAttribute('aria-checked') === 'true' ? 'false' : 'true')));
   search.addEventListener('input', () => {
     const q = search.value.trim().toLowerCase();
@@ -194,6 +285,33 @@ onTheme();
     shown.textContent = String(n);
     empty.hidden = n > 0;
   });
+
+  // BIOS: Dell, HP, Lenovo are set by VELOX (one confirmation); ASUS, MSI, Gigabyte, ASRock only read + guide
+  const bios = $('.bios', app);
+  if (bios) {
+    const vbtns = $$('[data-vendor-set]', bios), act = $('[data-bios-act]', bios), actLabel = $('[data-bios-label]', bios), done = $('[data-bios-done]', bios), brows = $$('.bl-row', bios);
+    function resetBios() { bios.dataset.s = 'idle'; done.hidden = true; brows.forEach((r) => { $('[data-st]', r).textContent = r.dataset.g === 'ok' ? 'Passt' : 'Offen'; r.classList.remove('is-wait'); }); }
+    function setVendor(v, focus) {
+      bios.dataset.vendor = v;
+      vbtns.forEach((b) => { const on = b.dataset.vendorSet === v; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+      actLabel.textContent = 'Für mich einstellen';
+      act.hidden = v === 'read'; resetBios();   // a read-only board has nothing VELOX may set: no button, only the way through the BIOS
+    }
+    vbtns.forEach((b, i) => {
+      b.addEventListener('click', () => setVendor(b.dataset.vendorSet, false));
+      b.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (d) { e.preventDefault(); setVendor(vbtns[(i + d + vbtns.length) % vbtns.length].dataset.vendorSet, true); }
+      });
+    });
+    act.addEventListener('click', () => {
+      if (bios.dataset.vendor !== 'write') return;
+      if (bios.dataset.s === 'done') { resetBios(); actLabel.textContent = 'Für mich einstellen'; return; }
+      bios.dataset.s = 'done'; done.hidden = false; actLabel.textContent = 'Rückgängig';
+      brows.forEach((r) => { if (r.dataset.g === 'todo') { $('[data-st]', r).textContent = 'Wartet auf Neustart'; r.classList.add('is-wait'); } });
+    });
+    setVendor('write', false);
+  }
 })();
 
 // ---------------------------------------------------------------- hold to download

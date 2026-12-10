@@ -3,8 +3,9 @@
 //   node website/tests/site-test.mjs --no-shots checks only
 // Serves website/ like GitHub Pages does (under /vanity-/, 404.html for unknown paths).
 //
-// VELOX 3 site: six scenes at most, a text diet, product demos that really work (mouse, touch, keyboard), mobile first,
-// fallbacks (no JavaScript, reduced motion, no WebGL), no external requests, brand copies in sync with brand/.
+// VELOX 4 site (same identity as 3: "Zitrus auf Tinte"): six scenes at most, a text diet, product demos that really work (mouse, touch,
+// keyboard) and whose texts are the app's real ones (data/ is the truth: tweaks, boost effects, BIOS goals, the menu of register.json),
+// mobile first, fallbacks (no JavaScript, reduced motion, no WebGL), no external requests, brand copies in sync with brand/.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -77,7 +78,13 @@ for (const [name, html] of [['index.html', indexHtml], ['faq.html', faq]]) {
 check('download link points at dist/VeloxSetup.exe of this repo', /github\.com\/georghatzmann-bit\/vanity-\/raw\/.+\/velox-tweaker\/dist\/VeloxSetup\.exe$/.test(cfgDownload || ''));
 const latest = (faq.match(/class="release latest[^"]*">\s*<div class="release-meta"><span class="ver">([^<]+)</) || [])[1];
 check(`faq.html: the "latest" changelog entry (${latest}) = current version`, latest === cfgVersion);
-check('faq.html: no "upcoming" changelog entry is left and 3.0.0 is the latest, with a date', !/class="release upcoming"/.test(faq) && !/Demnächst|Noch nicht veröffentlicht/.test(faq) && /class="release latest">\s*<div class="release-meta"><span class="ver">3\.0\.0<\/span><time datetime="\d{4}-\d{2}-\d{2}">/.test(faq));
+{ // the changelog: the latest entry is the released version with a date; VELOX 4 may stand above it as ONE honest "Demnächst" entry
+  const semver = (v) => v.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0);
+  const upcoming = [...faq.matchAll(/class="release upcoming">\s*<div class="release-meta"><span class="ver">([^<]+)<\/span><span class="tag-up">Demnächst<\/span>/g)].map((m) => m[1]);
+  check('faq.html: the latest changelog entry is the released version and has a date', new RegExp(`class="release latest">\\s*<div class="release-meta"><span class="ver">${cfgVersion.replace(/\./g, '\\.')}</span><time datetime="\\d{4}-\\d{2}-\\d{2}">`).test(faq));
+  check('faq.html: at most one "upcoming" entry; it is newer than the released version and says honestly that it is not released yet', (faq.match(/class="release upcoming"/g) || []).length === upcoming.length && upcoming.length <= 1 && upcoming.every((v) => semver(v) > semver(cfgVersion)) && (upcoming.length === 0 || /Noch nicht veröffentlicht/.test(faq)), upcoming.join(','));
+  check('faq.html: VELOX 4 is announced in the changelog as the upcoming entry (until it is released and becomes the latest)', upcoming.includes('4.0.0') || cfgVersion === '4.0.0');
+}
 
 // the numbers on the faq page come from data/
 const tweaks = []; for (const f of fs.readdirSync(path.join(app, 'data/tweaks'))) { const j = JSON.parse(read(path.join(app, 'data/tweaks', f))); tweaks.push(...(Array.isArray(j) ? j : j.tweaks || [])); }
@@ -96,15 +103,53 @@ check('stats.json is generated from data/ and brand/ (tools/build-stats.mjs --ch
 const stats = JSON.parse(read(path.join(site, 'assets/data/stats.json')));
 const gameCount = fs.readdirSync(path.join(app, 'data/tuner/games')).filter((f) => f.endsWith('.json')).length;
 check('stats.json numbers = data/ (tweaks, games, 8 themes incl. Nacht and Tag)', stats.catalog.tweaks === truth.tweaks && stats.tuner.games === gameCount && stats.themes.length === 8 && stats.themes.some((t) => t.id === 'tag'));
-for (const [key, val] of [['games', stats.tuner.games], ['themes', stats.themes.length]]) {
+for (const [key, val] of [['games', stats.tuner.games], ['families', stats.games.families], ['themes', stats.themes.length]]) {
   const shown = [...faq.matchAll(new RegExp(`data-count="${key}">(\\d+)<`, 'g'))].map((m) => +m[1]);
   check(`number "${key}" on faq.html = stats.json (${val})`, shown.length > 0 && shown.every((n) => n === val), shown.join(','));
 }
-check('index.html: the Tweak count in the Profi demo = data/ (474)', new RegExp(`data-count="tweaks">${truth.tweaks}<`).test(indexHtml));
-{ // the six rows of the Profi demo are real catalog entries, with their real risk
-  const rows = [...indexHtml.matchAll(/<li class="trow" data-name="[^"]*"><div class="tr-main"><p class="tr-name">([^<]+)<\/p><span class="risk risk-(safe|mid)">/g)].map((m) => [m[1], m[2] === 'safe' ? 'safe' : 'moderate']);
+const unesc = (t) => t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const RISK_WORD = { safe: 'Sicher', moderate: 'Mittel' };
+check('index.html: the Tweak count in the "Erweitert" list = data/ (474)', new RegExp(`data-count="tweaks">${truth.tweaks}<`).test(indexHtml));
+{ // the six rows of the "Erweitert" list are real catalog entries, with their real risk
+  const rows = [...indexHtml.matchAll(/<li class="trow" data-name="[^"]*"><div class="tr-main"><p class="tr-name">([^<]+)<\/p><span class="risk risk-(safe|mid)">/g)].map((m) => [unesc(m[1]), m[2] === 'safe' ? 'safe' : 'moderate']);
   const want = stats.profiDemo.map((t) => [t.name, t.risk]);
-  check('index.html: the Profi demo rows are real catalog tweaks with their real risk level', rows.length === 6 && JSON.stringify(rows) === JSON.stringify(want), JSON.stringify(rows));
+  check('index.html: the "Erweitert" list rows are real catalog tweaks with their real risk level', rows.length === 6 && JSON.stringify(rows) === JSON.stringify(want), JSON.stringify(rows));
+}
+{ // the plan demo (scene Wege): every row is a real tweak, the automatic way really is part of the package it names
+  const pd = stats.planDemo;
+  const lists = [...indexHtml.matchAll(/<ul class="prows" data-plan="([a-z]+)"[^>]*>([\s\S]*?)<\/ul>/g)].map((m) => [m[1], [...m[2].matchAll(/<li class="prow" data-name="[^"]*"><p class="tr-name">([^<]+)<\/p><span class="risk risk-(safe|mid)">/g)].map((r) => [unesc(r[1]), r[2] === 'safe' ? 'safe' : 'moderate'])]);
+  const want = [['paket', pd.paket.rows], ...pd.wishes.map((w) => [w.key, w.rows]), ['ki', pd.ki.rows]].map(([k, rows]) => [k, rows.map((t) => [t.name, t.risk])]);
+  check('index.html: the plan demo previews (Paket, three wishes, KI) list exactly the real catalog tweaks and risks of tools/build-stats.mjs', JSON.stringify(lists) === JSON.stringify(want) && lists.every(([, r]) => r.length === 3), JSON.stringify(lists.map((l) => l[0])));
+  const preset = presetList.find((p) => p.id === pd.paket.preset);
+  check(`index.html: the "automatisch passend" rows are all part of the package they name (${pd.paket.preset})`, preset && pd.paket.rows.every((t) => preset.ids.includes(t.id)));
+  check('index.html: the wishes and the KI question of the demo are the texts of build-stats.mjs', pd.wishes.every((w) => indexHtml.includes(`data-wish="${w.key}">${w.label}<`)) && indexHtml.includes(`<p class="bubble bubble-q">${pd.ki.question}</p>`));
+  check('index.html: the three ways are named Paket, Wunsch, KI fragen', ['Paket', 'Wunsch', 'KI fragen'].every((n) => new RegExp(`data-way-set="[a-z]+"[^>]*>${n}<`).test(indexHtml)));
+}
+{ // the game boost demo: the effect texts are word for word data/games/boost.json; the games and families are real
+  const boost = JSON.parse(read(path.join(app, 'data/games/boost.json')));
+  const fam = JSON.parse(read(path.join(app, 'data/games/families.json')));
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const effects = ['priority', 'gpu', 'fso'].map((id) => boost.effects.find((e) => e.id === id));
+  const srcTitle = (e) => boost.sources.find((x) => x.id === e.sources[0]).title;
+  check('index.html: "Warum, Preis, Risiko, Quelle" show the effects of data/games/boost.json word for word (label, why, tradeoff, risk, source)', effects.every((e) => indexHtml.includes(`<p class="bw-h">${esc(e.label)}</p>`) && indexHtml.includes(esc(e.why)) && indexHtml.includes(esc(e.tradeoff)) && indexHtml.includes(`Quelle: ${esc(srcTitle(e))}`) && new RegExp(`${RISK_WORD[e.risk]}</span><span class="bw-src">Quelle: ${srcTitle(e).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(indexHtml)), effects.map((e) => e.id).join(','));
+  const tiles = [...indexHtml.matchAll(/data-game="([^"]+)" data-family="([^"]+)"/g)].map((m) => [unesc(m[1]), unesc(m[2])]);
+  check('index.html: the game tiles name real engine families of data/games/families.json (FiveM = RAGE, CS2 = Source, Retrac = Unreal)', JSON.stringify(tiles) === JSON.stringify([['FiveM', 'RAGE (Rockstar)'], ['Counter-Strike 2', 'Source Engine'], ['Fortnite – Retrac', 'Unreal Engine']]) && tiles.every(([, f]) => fam.families.some((x) => x.name === f)), JSON.stringify(tiles));
+  check('index.html: the Retrac tile uses the season label the detection really produces ("Kapitel 2 · Season 2")', Object.values(fam.variants.seasons.fortnite).includes('Kapitel 2 · Season 2') && indexHtml.includes('Kapitel 2 · Season 2 · ohne Store erkannt'));
+}
+{ // the areas demo (scene Bereiche): the menu is data/register.json - same areas, same tabs, same order, same "Erweitert" tabs
+  const reg = JSON.parse(read(path.join(app, 'data/register.json')));
+  const hubs = reg.hubs.filter((h) => !h.foot);
+  const nav = [...indexHtml.matchAll(/<button class="ar-item"[^>]*data-area-set="([a-z]+)"[^>]*><svg[^>]*><use[^>]*\/><\/svg><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
+  check(`index.html: the demo menu lists the app's ${hubs.length} areas (register.json) in order`, JSON.stringify(nav) === JSON.stringify(hubs.map((h) => [h.id, h.label])), JSON.stringify(nav));
+  const panels = [...indexHtml.matchAll(/<section class="ar-panel"[^>]*data-area="([a-z]+)"[\s\S]*?<div class="ar-tabs"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<button class="ar-tab( ar-adv-tab)?"[^>]*data-tab="([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((t) => [t[2], unesc(t[3]), !!t[1]])]);
+  const wantPanels = hubs.map((h) => [h.id, h.pages.map((pg) => [pg.id, pg.label, !!pg.advanced])]);
+  check('index.html: every demo area shows the app\'s tabs in order, and the ones behind "Erweitert" are marked so', JSON.stringify(panels) === JSON.stringify(wantPanels), JSON.stringify(panels.slice(0, 2)));
+  check('index.html: the sidebar of the demo has at most 7 areas and each area at most 3 tabs without "Erweitert" (the app\'s own budget)', nav.length <= 7 && panels.every(([, t]) => t.filter((x) => !x[2]).length <= 3));
+  const biosGoals = JSON.parse(read(path.join(app, 'data/bios/vendor-settings.json')));
+  const rows = [...indexHtml.matchAll(/<li class="bl-row" data-g="(ok|todo)"><p class="tr-name">([^<]+)<\/p>/g)].map((m) => unesc(m[2]));
+  check('index.html: the BIOS card lists goals VELOX really can set (data/bios/vendor-settings.json), by their titles', rows.length === 5 && rows.every((t) => biosGoals.goals.some((g) => g.title === t)) && stats.biosDemo.map((g) => g.title).join('|') === rows.join('|'), rows.join(' | '));
+  const writable = stats.bios.writableVendors.map((v) => v.split(/[ /]/)[0]), readOnly = stats.bios.readOnlyVendors.filter((v) => v !== 'dein PC');
+  check('index.html: BIOS honesty - VELOX writes only on Dell, HP, Lenovo and only reads on ASUS, MSI, Gigabyte, ASRock (as in vendor-settings.json)', JSON.stringify(writable) === JSON.stringify(['Dell', 'HP', 'Lenovo']) && JSON.stringify(readOnly) === JSON.stringify(['ASUS', 'MSI', 'Gigabyte', 'ASRock']) && indexHtml.includes('Dell · HP · Lenovo') && indexHtml.includes('ASUS · MSI · Gigabyte · ASRock'));
 }
 const themeIds = stats.themes.map((t) => t.id);
 check('index.html: seven colour chips = the app themes without Tag (Zitrus, Lagune, Koralle, Bernstein, Eis, Flieder, Graphit)', JSON.stringify([...indexHtml.matchAll(/data-theme-chip="([a-z]+)"/g)].map((m) => m[1])) === JSON.stringify(themeIds.filter((t) => t !== 'tag')));
@@ -114,6 +159,21 @@ for (const [name, html] of [['index.html', indexHtml], ['faq.html', faq]]) {
   check(`${name}: no testimonials, ratings, follower counts or prices`, !/(bewertung|sterne|★|follower|kunden sagen|testimonial|€\s*\d|\d+[,.]\d\d\s*€|trustpilot|paypal)/.test(html.toLowerCase()));
   check(`${name}: no FPS promises (no "+NN% FPS" or "NN FPS mehr")`, !/\+\s*\d+\s*%?\s*fps|\d+\s*fps\s*mehr/i.test(html));
   check(`${name}: none of the AI-sounding phrases (entfessle, revolutionier, nahtlos, next level, game-changer)`, !/entfessle|revolutionier|nahtlos|next level|game-?changer|in der heutigen/i.test(html));
+}
+
+// VELOX 4 words: the retired VELOX 3 words and claims are gone (the old changelog entries keep their history)
+{
+  const faqNow = faq.replace(/<section class="section" id="changelog"[\s\S]*?<\/section>/, '');
+  const biosPage = read(path.join(site, 'bios.html'));
+  const RETIRED = /Profi-Modus|Profi-Ansicht|Einfach\/Profi|Einfach oder Profi|Einfach\. Oder Profi|\bPreset|Gaming Lab|VELOX 3\b|Sicherungen|BIOS-Optimierer|KI-Optimierer|Mehr Kontrolle/;
+  for (const [name, html] of [['index.html', indexHtml], ['faq.html (outside the changelog)', faqNow], ['bios.html', biosPage]]) check(`${name}: none of the retired words (Profi-Modus, Einfach/Profi, Preset, Gaming Lab, VELOX 3, Sicherungen, BIOS-Optimierer, KI-Optimierer)`, !RETIRED.test(html), (html.match(RETIRED) || [])[0]);
+  check('index.html: no "Einfach und Profi" at all; faq.html names it once, in the question that says it is gone', !/Einfach und Profi/.test(indexHtml) && (faqNow.match(/Einfach und Profi/g) || []).length === 1 && /Gibt es noch Einfach und Profi\?[\s\S]{0,200}Nein/.test(faqNow));
+  check('no page claims VELOX never touches the BIOS (it can, on Dell, HP and Lenovo, with one confirmation)', ![indexHtml, faq, biosPage].some((h) => /ändert nichts im BIOS|BIOS nie selbst|nie etwas im BIOS|Einstellen musst du es trotzdem selbst/.test(h)));
+  check('faq.html answers the BIOS questions honestly (only Dell, HP, Lenovo write; ASUS, MSI, Gigabyte, ASRock only read; official sources; pre-checks; one confirmation; VELOX never flashes itself)', ['Nur auf Dell, HP und Lenovo', 'ASUS, MSI, Gigabyte und ASRock', 'offiziellen Schnittstellen', 'offiziellen Quellen', 'Akku über 50 Prozent', 'VELOX flasht nie selbst', 'bestätigst einmal'].every((t) => faqNow.includes(t)));
+  check('faq.html explains the 4.0 features without promises (three ways, Erweitert, Spiele-Boost, outside stores, KI optimiert, tempo without seconds, dots, tour)', ['Womit fange ich an?', 'Gibt es noch Einfach und Profi?', 'Was macht der Spiele-Boost genau?', 'außerhalb von Steam', 'Fortnite – Retrac (Kapitel 2 · Season 2)', 'nimmt automatisch zurück, wenn es schlechter wird', 'Sekundenzahlen nennen wir nicht', 'Was bedeuten die Punkte im Menü?', 'überspringen'].every((t) => faqNow.includes(t)) && !/\d+\s*(Sekunden|s)\b.*schneller|schneller als \d/i.test(faqNow));
+  check('index.html names the product VELOX 4 (hero line, description) and the page keeps the download link of the one dist file', /VELOX 4, kostenlos für Windows 10 und 11/.test(indexHtml) && /name="description" content="VELOX 4 /.test(indexHtml));
+  const shots = JSON.parse(read(path.join(site, 'assets/data/screens.json')));
+  check('screens.json: every app screenshot is a VELOX 4 shot (alt text says VELOX 4, no VELOX 3)', Object.values(shots.shots).every((x) => /^VELOX 4 /.test(x.alt)));
 }
 
 // the visual rules of the identity are in the CSS: no gradients, no glow/shadows, no glass
@@ -147,7 +207,7 @@ check('three.js is lazy: home.js has no static import; only logo3d.js (loaded af
 check('the film scripts of 2.x are gone (no assets/js/film, no film.css, accents.css)', !fs.existsSync(path.join(site, 'assets/js/film')) && !fs.existsSync(path.join(site, 'assets/css/film.css')) && !fs.existsSync(path.join(site, 'assets/css/accents.css')));
 
 // ---- structure: at most six scenes, one headline + one line each (text diet)
-const SCENES = ['hero', 'einfach', 'boost', 'profi', 'ehrlich', 'laden'];
+const SCENES = ['hero', 'wege', 'boost', 'bereiche', 'ehrlich', 'laden'];
 {
   const ids = [...indexHtml.matchAll(/<section class="scene[^"]*" id="([a-z]+)" data-scene/g)].map((m) => m[1]);
   check(`index.html has exactly the six scenes ${SCENES.join(', ')} (and no seventh)`, JSON.stringify(ids) === JSON.stringify(SCENES), ids.join(','));
@@ -332,7 +392,7 @@ console.log('\nHome on the desktop (1440x900)');
   await heroAt(page, 0.25, 900); await shot(page, 'home-1440-1b-hero-cut');
   await heroAt(page, 0.55, 900); await shot(page, 'home-1440-1c-hero-window-rising');
   await heroAt(page, 1, 900); await shot(page, 'home-1440-1d-hero-window');
-  for (const [id, n] of [['einfach', '2-einfach'], ['boost', '3-boost'], ['profi', '4-profi'], ['ehrlich', '5-ehrlich'], ['laden', '6-laden']]) {
+  for (const [id, n] of [['wege', '2-wege'], ['boost', '3-boost'], ['bereiche', '4-bereiche'], ['ehrlich', '5-ehrlich'], ['laden', '6-laden']]) {
     await toScene(page, id, 1400);
     await page.evaluate((id) => { const s = document.getElementById(id); const m = s.querySelector('.mini') || s; const r = m.getBoundingClientRect(); window.scrollBy(0, r.top + r.height / 2 - innerHeight / 2); }, id);
     await page.waitForTimeout(1000);
@@ -386,67 +446,141 @@ for (const mode of ['mouse', 'touch']) {
 }
 
 // ---- features: the three product demos (mouse, touch, keyboard)
-console.log('\nFeatures: PC optimieren, Spiele-Boost, Einfach/Profi');
+console.log('\nFeatures: Drei Wege, Spiele-Boost, Bereiche und Erweitert');
 for (const mode of ['mouse', 'touch', 'keyboard']) {
   const touch = mode === 'touch';
   const { ctx, page, errors } = await newPage(touch ? { width: 390, height: 844, touch: true } : { width: 1440, height: 900 });
   await page.goto(server.url); await page.waitForTimeout(1200);
   const press = async (sel) => { if (mode === 'keyboard') { await page.focus(sel); await page.keyboard.press(sel.includes('role="switch"') || sel.includes('.tile') ? 'Space' : 'Enter'); } else if (touch) await page.tap(sel); else await page.click(sel); };
   const state = (sel, attr) => page.getAttribute(sel, attr);
+  const arrow = async (sel, key) => { await page.focus(sel); await page.keyboard.press(key); };
+  const visibleRows = (sel) => page.$$eval(sel, (e) => e.filter((r) => r.getBoundingClientRect().height > 0 && getComputedStyle(r).visibility !== 'hidden').length);
 
-  // --- PC optimieren
-  await toScene(page, 'einfach', 900);
-  check(`${mode}: demo "PC optimieren" starts idle with the big button`, (await state('[data-demo="optimize"]', 'data-state')) === 'idle' && (await page.isVisible('[data-start]')));
+  // --- Drei Wege, ein Plan
+  const PLAN = '[data-demo="plan"]';
+  await toScene(page, 'wege', 900);
+  check(`${mode}: demo "Drei Wege" starts idle in "Paket": three real tweaks in the preview, the one big button "PC optimieren"`, (await state(PLAN, 'data-state')) === 'idle' && (await state(PLAN, 'data-way')) === 'paket' && (await page.isVisible('[data-start]')) && (await visibleRows('.prows:not([hidden]) .prow')) === 3 && /PC optimieren/.test(await page.textContent('[data-start-label]')) && /Nichts passiert, bevor du bestätigst/.test(await page.textContent('.phase-idle')));
   await press('[data-start]');
-  check(`${mode}: clicking the big button runs the flow (progress line, step text)`, (await state('[data-demo="optimize"]', 'data-state')) === 'run' && (await page.isVisible('.run-line')) && /Wiederherstellungspunkt/.test(await page.textContent('[data-step]')));
+  check(`${mode}: clicking the big button runs the flow (progress line, step text)`, (await state(PLAN, 'data-state')) === 'run' && (await page.isVisible('.run-line')) && /Wiederherstellungspunkt/.test(await page.textContent('[data-step]')));
   await page.waitForTimeout(1500);
   const mid = await page.evaluate(() => ({ step: document.querySelector('[data-step]').textContent, f: +getComputedStyle(document.querySelector('[data-fill]')).getPropertyValue('--f') }));
-  check(`${mode}: the step name ticks through and the line fills (${mid.step}, ${mid.f})`, /Sichere Anpassungen/.test(mid.step) && mid.f > 0.3);
-  await page.waitForFunction(() => document.querySelector('[data-demo="optimize"]').dataset.state === 'done', null, { timeout: 8000 });
-  check(`${mode}: ends with "Fertig. Neustart empfohlen." and a Rückgängig button; the status line updates`, /Fertig\. Neustart empfohlen/.test(await page.textContent('.phase-done')) && (await page.isVisible('[data-undo]')) && (await page.textContent('[data-last]')) === 'gerade eben');
-  check(`${mode}: the demo says it is a demo and changes nothing`, /Demo/.test(await page.textContent('#einfach .demo-note')) && /Nichts wird geändert/.test(await page.textContent('#einfach .demo-note')));
+  check(`${mode}: the step name ticks through and the line fills (${mid.step}, ${mid.f})`, /Anpassungen anwenden/.test(mid.step) && mid.f > 0.3);
+  await page.waitForFunction(() => document.querySelector('[data-demo="plan"]').dataset.state === 'done', null, { timeout: 8000 });
+  check(`${mode}: ends with "Fertig. Neustart empfohlen.", a report line and "Alles rückgängig"; the status line updates`, /Fertig\. Neustart empfohlen/.test(await page.textContent('.phase-done')) && /Bericht: 3 Anpassungen/.test(await page.textContent('.phase-done')) && (await page.isVisible('[data-undo]')) && /Alles rückgängig/.test(await page.textContent('[data-undo]')) && (await page.textContent('[data-last]')) === 'gerade eben');
+  check(`${mode}: the demo says it is a demo and changes nothing`, /Demo/.test(await page.textContent('#wege .demo-note')) && /Nichts wird geändert/.test(await page.textContent('#wege .demo-note')));
   await press('[data-undo]');
-  check(`${mode}: Rückgängig returns to the big button`, (await state('[data-demo="optimize"]', 'data-state')) === 'idle' && (await page.textContent('[data-last]')) === 'nie');
+  check(`${mode}: "Alles rückgängig" returns to the preview`, (await state(PLAN, 'data-state')) === 'idle' && (await page.textContent('[data-last]')) === 'nie');
+  // the second way: a wish in words
+  if (mode === 'keyboard') await arrow('[data-way-set="paket"]', 'ArrowRight'); else await press('[data-way-set="wunsch"]');
+  await page.waitForTimeout(400);
+  check(`${mode}: "Wunsch" shows the text field and the wish chips; the primary button now says "Plan anwenden"`, (await state(PLAN, 'data-way')) === 'wunsch' && (await state('[data-way-set="wunsch"]', 'aria-checked')) === 'true' && (await page.isVisible('[data-wish-input]')) && (await page.$$eval('[data-wish]', (e) => e.length)) === 3 && /Plan anwenden/.test(await page.textContent('[data-start-label]')) && !(await page.isVisible('.bubble-q')));
+  const first = await page.$eval('.prows:not([hidden])', (e) => e.dataset.plan);
+  await press('[data-wish="werbung"]');
+  const wishState = await page.evaluate(() => ({ plan: document.querySelector('.prows:not([hidden])').dataset.plan, text: document.querySelector('[data-wish-input]').value, rows: [...document.querySelectorAll('.prows:not([hidden]) .tr-name')].map((e) => e.textContent) }));
+  check(`${mode}: a wish chip fills the field and swaps the preview for that wish (${first} -> ${wishState.plan}: ${wishState.rows.length} rows)`, wishState.plan === 'werbung' && /Windows nervt mit Werbung/.test(wishState.text) && wishState.rows.length === 3 && wishState.rows.every((r) => /Werbung|Vorschläge/.test(r)), JSON.stringify(wishState));
+  if (mode !== 'keyboard') { await page.fill('[data-wish-input]', 'ruckel'); } else { await page.focus('[data-wish-input]'); await page.keyboard.press('Control+A'); await page.keyboard.type('ruckel'); }
+  await page.waitForTimeout(150);
+  check(`${mode}: typing your own words picks the closest plan ("ruckel" -> ruckelt)`, (await page.$eval('.prows:not([hidden])', (e) => e.dataset.plan)) === 'ruckelt');
+  await press('[data-start]');
+  await page.waitForFunction(() => document.querySelector('[data-demo="plan"]').dataset.state === 'done', null, { timeout: 8000 });
+  check(`${mode}: a wish plan runs through to the report as well`, /Alles rückgängig/.test(await page.textContent('[data-undo]')));
+  // the third way: ask the KI - it explains, the plan still goes through the same preview
+  if (mode === 'keyboard') await arrow('[data-way-set="wunsch"]', 'ArrowRight'); else await press('[data-way-set="ki"]');
+  await page.waitForTimeout(400);
+  check(`${mode}: "KI fragen" shows a question and an answer; changing the way resets the flow to the preview`, (await state(PLAN, 'data-way')) === 'ki' && (await page.isVisible('.bubble-q')) && (await page.isVisible('.bubble-a')) && (await state(PLAN, 'data-state')) === 'idle' && (await page.$eval('.prows:not([hidden])', (e) => e.dataset.plan)) === 'ki' && (await page.textContent('[data-last]')) === 'nie');
+  check(`${mode}: the three ways are a radiogroup and move their checked state`, (await state('[data-way-set="ki"]', 'aria-checked')) === 'true' && (await state('[data-way-set="paket"]', 'aria-checked')) === 'false' && (await state('[data-way-set="wunsch"]', 'aria-checked')) === 'false');
+  if (mode !== 'keyboard') await press('[data-way-set="paket"]'); else { await arrow('[data-way-set="ki"]', 'ArrowRight'); }
+  check(`${mode}: back to "Paket"`, (await state(PLAN, 'data-way')) === 'paket' && /PC optimieren/.test(await page.textContent('[data-start-label]')));
 
   // --- Spiele-Boost
   await toScene(page, 'boost', 900);
   const tiles = await page.$$eval('.tile', (els) => els.map((e) => e.dataset.game));
-  check(`${mode}: three example games (${tiles.join(', ')})`, tiles.length === 3 && tiles.includes('FiveM'));
+  check(`${mode}: three example games, one of them a version found outside a store (${tiles.join(', ')})`, tiles.length === 3 && tiles.includes('FiveM') && tiles.includes('Fortnite – Retrac'));
   await press('.tile[data-game="Counter-Strike 2"]');
-  let t = await page.evaluate(() => ({ p: document.querySelector('.tile[data-game="Counter-Strike 2"]').getAttribute('aria-pressed'), badge: document.querySelector('.tile[data-game="Counter-Strike 2"] [data-badge]').textContent, s: document.querySelector('.boost-panel').dataset.s, title: document.querySelector('[data-bp-title]').textContent, note: document.querySelector('[data-bp-note]').textContent, other: document.querySelector('.tile[data-game="FiveM"]').getAttribute('aria-pressed') }));
-  check(`${mode}: tapping a game boosts it (badge, honest wording "Gilt ab dem nächsten Start des Spiels.")`, t.p === 'true' && t.badge === 'Geboostet' && t.s === 'on' && /Counter-Strike 2 ist geboostet/.test(t.title) && t.note === 'Gilt ab dem nächsten Start des Spiels.' && t.other === 'false', JSON.stringify(t));
+  let t = await page.evaluate(() => ({ p: document.querySelector('.tile[data-game="Counter-Strike 2"]').getAttribute('aria-pressed'), badge: document.querySelector('.tile[data-game="Counter-Strike 2"] [data-badge]').textContent, s: document.querySelector('.boost-panel').dataset.s, title: document.querySelector('[data-bp-title]').textContent, note: document.querySelector('[data-bp-note]').textContent, other: document.querySelector('.tile[data-game="FiveM"]').getAttribute('aria-pressed'), fam: document.querySelector('[data-bp-fam]').textContent }));
+  check(`${mode}: tapping a game boosts it (badge, engine family, honest wording "Gilt ab dem nächsten Start des Spiels.")`, t.p === 'true' && t.badge === 'Geboostet' && t.s === 'on' && /Counter-Strike 2 ist geboostet/.test(t.title) && t.note === 'Gilt ab dem nächsten Start des Spiels.' && t.other === 'false' && t.fam === 'Erkannt als: Source Engine', JSON.stringify(t));
   const rows = await page.$$eval('.bp-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-  check(`${mode}: before/after shows settings, never performance (${rows.join(' | ')})`, rows.length === 3 && rows.every((r) => !/fps|%|ms\b/i.test(r)) && /Normal.*Hoch/.test(rows[0]));
+  check(`${mode}: before/after shows settings, never performance (${rows.join(' | ')})`, rows.length === 3 && rows.every((r) => !/fps|%|\bms\b/i.test(r)) && /Normal.*Hoch/.test(rows[0]));
   check(`${mode}: labelled "Keine Messung"`, /Keine Messung/.test(await page.textContent('#boost .demo-note')));
+  // Warum, Preis, Risiko, Quelle
+  check(`${mode}: "Warum, Preis, Risiko, Quelle" starts closed`, (await state('[data-why]', 'aria-expanded')) === 'false' && !(await page.isVisible('.bp-why')));
+  await press('[data-why]');
+  const why = await page.evaluate(() => ({ open: document.querySelector('[data-why]').getAttribute('aria-expanded'), items: [...document.querySelectorAll('.bp-why li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()) }));
+  check(`${mode}: it opens: three effects, each with Warum, Preis, a risk word and the source`, why.open === 'true' && (await page.isVisible('.bp-why')) && why.items.length === 3 && why.items.every((x) => /Warum/.test(x) && /Preis/.test(x) && /Sicher|Mittel/.test(x) && /Quelle: /.test(x)) && /Microsoft/.test(why.items[0]), JSON.stringify(why.items[0]));
+  await press('[data-why]');
+  check(`${mode}: and closes again`, (await state('[data-why]', 'aria-expanded')) === 'false' && !(await page.isVisible('.bp-why')));
+  // KI optimiert: ONE confirmation, before / apply / after / roll back when worse
+  check(`${mode}: "KI optimiert" is offered, its sheet is closed`, (await page.isVisible('[data-ki-open]')) && !(await page.isVisible('.ki-sheet')));
+  await press('[data-ki-open]');
+  const steps = await page.$$eval('.ki-steps li', (e) => e.map((x) => x.textContent.trim()));
+  check(`${mode}: the sheet shows the whole procedure in four steps and ONE button "Bestätigen und starten"`, (await page.isVisible('.ki-sheet')) && steps.length === 4 && /Vorher messen/.test(steps[0]) && /anwenden/.test(steps[1]) && /Nachher messen/.test(steps[2]) && /nimmt VELOX alles zurück/.test(steps[3]) && /Bestätigen und starten/.test(await page.textContent('[data-ki-go]')) && (await page.$$eval('.ki-sheet button', (e) => e.length)) === 1);
+  await press('[data-ki-go]');
+  await page.waitForFunction(() => document.querySelectorAll('.ki-steps li.is-done').length === 4 && !document.querySelector('[data-ki-done]').hidden, null, { timeout: 8000 });
+  check(`${mode}: the steps tick through and the demo ends by saying the real decision is made by your measurement`, /Ende der Demo/.test(await page.textContent('[data-ki-done]')) && /deine Messung/.test(await page.textContent('[data-ki-done]')));
   await press('.tile[data-game="Counter-Strike 2"]');
-  t = await page.evaluate(() => ({ p: document.querySelector('.tile[data-game="Counter-Strike 2"]').getAttribute('aria-pressed'), note: document.querySelector('[data-bp-note]').textContent, title: document.querySelector('[data-bp-title]').textContent }));
-  check(`${mode}: tapping again undoes it ("Zurück auf Windows-Standard.")`, t.p === 'false' && t.note === 'Zurück auf Windows-Standard.' && /wieder normal/.test(t.title));
-  await press('.tile[data-game="FiveM"]'); await press('.tile[data-game="Fortnite"]');
-  check(`${mode}: games boost independently`, (await page.$$eval('.tile[aria-pressed="true"]', (e) => e.length)) === 2);
+  t = await page.evaluate(() => ({ p: document.querySelector('.tile[data-game="Counter-Strike 2"]').getAttribute('aria-pressed'), note: document.querySelector('[data-bp-note]').textContent, title: document.querySelector('[data-bp-title]').textContent, done: document.querySelectorAll('.ki-steps li.is-done').length }));
+  check(`${mode}: tapping again undoes it ("Zurück auf Windows-Standard.") and resets the KI demo`, t.p === 'false' && t.note === 'Zurück auf Windows-Standard.' && /wieder normal/.test(t.title) && t.done === 0);
+  await press('.tile[data-game="FiveM"]'); await press('.tile[data-game="Fortnite – Retrac"]');
+  const fam = await page.textContent('[data-bp-fam]');
+  check(`${mode}: games boost independently; a version found outside a store is recognised as Unreal Engine (${fam})`, (await page.$$eval('.tile[aria-pressed="true"]', (e) => e.length)) === 2 && fam === 'Erkannt als: Unreal Engine' && /Fortnite – Retrac ist geboostet/.test(await page.textContent('[data-bp-title]')));
 
-  // --- Einfach / Profi
-  await toScene(page, 'profi', 900);
-  const stackH = () => page.$eval('.stack', (e) => Math.round(e.getBoundingClientRect().height));
+  // --- die Bereiche, "Erweitert", das BIOS
+  const AREAS = '[data-demo="areas"]';
+  const OPT = '.ar-panel[data-area="optimize"]';
+  await toScene(page, 'bereiche', 900);
+  const tabsOf = (panel) => page.$$eval(`${panel} .ar-tab`, (e) => e.filter((t) => t.getClientRects().length > 0).map((t) => t.textContent));
+  const stackH = () => page.$eval('.ar-main', (e) => Math.round(e.getBoundingClientRect().height));
+  check(`${mode}: starts in Optimieren, simple: the tabs Pakete, Anpassungen, KI-Vorschlag, no Profil, "Erweitert" is off`, (await state(AREAS, 'data-area')) === 'optimize' && JSON.stringify(await tabsOf(OPT)) === JSON.stringify(['Pakete', 'Anpassungen', 'KI-Vorschlag']) && (await state(`${OPT} .ar-adv`, 'aria-checked')) === 'false' && (await state(OPT, 'data-advanced')) === 'false');
+  check(`${mode}: the seven areas are a tablist with names; Gesundheit carries a dot with an accessible name (a real finding is waiting)`, (await page.$$eval('.ar-item', (e) => e.length)) === 7 && (await page.$$eval('.ar-nav[role="tablist"] .ar-item[role="tab"]', (e) => e.length)) === 7 && (await page.$$eval('.ar-dot', (e) => e.length)) >= 1 && /ein Hinweis/.test(await state('.ar-item[data-area-set="health"]', 'aria-label')) && !(await page.$('.ar-item:not([data-area-set="health"]) .ar-dot')));
+  check(`${mode}: Pakete shows the four base packages of the app with their taglines`, (await page.isVisible('.pk')) && (await page.$$eval('.pk-row', (e) => e.length)) === 4 && /Sicherer Boost/.test(await page.textContent('.pk')));
+  await press(`${OPT} .ar-tab[data-tab="tweaks"]`);
+  check(`${mode}: tab "Anpassungen": simple shows three recommended rows, no search, and says "Alle Einstellungen hinter „Erweitert“"`, (await visibleRows(`${OPT} .trow`)) === 3 && !(await page.isVisible('[data-search]')) && /hinter „Erweitert“/.test(await page.textContent(`${OPT} .ar-simple-only`)) && /Einzelne Einstellungen/.test(await page.textContent(`${OPT} [data-cap-out]`)));
   const h0 = await stackH();
-  check(`${mode}: starts in Einfach: the one big button is visible, the dense list is hidden`, (await state('[data-demo="mode"]', 'data-mode')) === 'einfach' && await page.isVisible('.pane-einfach .big-btn') && !(await page.isVisible('.pane-profi .trow')));
-  if (mode === 'keyboard') { await page.focus('[data-mode-set="einfach"]'); await page.keyboard.press('ArrowRight'); } else await press('[data-mode-set="profi"]');
+  const barTop = () => page.$eval(`${OPT} .ar-bar`, (e) => Math.round(e.getBoundingClientRect().top + scrollY));
+  const top0 = await barTop();
+  await press(`${OPT} .ar-adv[role="switch"]`);
   await page.waitForTimeout(700);
-  check(`${mode}: Profi turns the same view into the dense one: six real tweaks with switches and risk words`, (await state('[data-demo="mode"]', 'data-mode')) === 'profi' && (await page.$$eval('.pane-profi .trow', (e) => e.filter((r) => r.getBoundingClientRect().height > 0).length)) === 6 && (await page.isVisible('.pane-profi .sw-btn')) && !(await page.isVisible('.pane-einfach .big-btn')) && /Sicher/.test(await page.textContent('.pane-profi .risk')));
-  check(`${mode}: the segmented control is a radiogroup and moves its checked state`, (await state('[data-mode-set="profi"]', 'aria-checked')) === 'true' && (await state('[data-mode-set="einfach"]', 'aria-checked')) === 'false');
-  check(`${mode}: switching does not make the page jump (view height unchanged: ${h0}px -> ${await stackH()}px)`, (await stackH()) === h0);
-  const sw = '.pane-profi .trow:nth-child(2) .sw-btn';
+  check(`${mode}: "Erweitert" adds in place: the tab Profil appears, all six real tweaks with switches and risk words, the search, the count in "Tweaks"`, (await state(OPT, 'data-advanced')) === 'true' && JSON.stringify(await tabsOf(OPT)) === JSON.stringify(['Pakete', 'Anpassungen', 'KI-Vorschlag', 'Profil']) && (await visibleRows(`${OPT} .trow`)) === 6 && (await page.isVisible(`${OPT} .sw-btn`)) && (await page.isVisible('[data-search]')) && /Tweaks, jeder mit Erklärung und Risiko/.test(await page.textContent(`${OPT} .tw`)) && /Sicher/.test(await page.textContent(`${OPT} .risk`)));
+  check(`${mode}: "Erweitert" grows the view downwards, in place: the tab bar does not move (${top0}px) and nothing above it shifts (view height ${h0}px -> ${await stackH()}px)`, (await barTop()) === top0 && (await stackH()) > h0 && (await stackH()) - h0 < 450);
+  const sw = `${OPT} .trow:nth-child(2) .sw-btn`;
   const was = await state(sw, 'aria-checked');
   await press(sw);
   check(`${mode}: a tweak switch flips`, (await state(sw, 'aria-checked')) !== was);
   if (mode !== 'keyboard') { await page.fill('[data-search]', 'maus'); await page.waitForTimeout(150); }
   else { await page.focus('[data-search]'); await page.keyboard.type('maus'); await page.waitForTimeout(150); }
-  check(`${mode}: search filters the list ("maus" -> 1 of 6, count updates)`, (await page.$$eval('.trow', (e) => e.filter((r) => !r.hidden).length)) === 1 && (await page.textContent('[data-count-shown]')) === '1');
+  check(`${mode}: search filters the list ("maus" -> 1 of 6, count updates)`, (await visibleRows(`${OPT} .trow`)) === 1 && (await page.textContent('[data-count-shown]')) === '1');
   await page.fill('[data-search]', 'zzzz'); await page.waitForTimeout(100);
   check(`${mode}: nothing found says so`, await page.isVisible('[data-empty]'));
   await page.fill('[data-search]', '');
-  if (mode === 'keyboard') { await page.focus('[data-mode-set="profi"]'); await page.keyboard.press('ArrowLeft'); } else await press('[data-mode-set="einfach"]');
-  await page.waitForTimeout(500);
-  check(`${mode}: back to Einfach`, (await state('[data-demo="mode"]', 'data-mode')) === 'einfach' && await page.isVisible('.pane-einfach .big-btn'));
+  // "Erweitert" belongs to the area: other areas stay simple
+  await press('.ar-item[data-area-set="games"]');
+  await page.waitForTimeout(300);
+  check(`${mode}: "Erweitert" is per area - Spiele is still simple (tabs: ${(await tabsOf('.ar-panel[data-area="games"]')).join(', ')}) while Optimieren stays open`, (await state(AREAS, 'data-area')) === 'games' && JSON.stringify(await tabsOf('.ar-panel[data-area="games"]')) === JSON.stringify(['Spiele']) && (await state('.ar-panel[data-area="games"]', 'data-advanced')) === 'false' && (await state(OPT, 'data-advanced')) === 'true' && !(await page.isVisible(OPT)));
+  await press('.ar-panel[data-area="games"] .ar-adv[role="switch"]');
+  check(`${mode}: Spiele with "Erweitert": KI-Tuner, Spielmodus, Messen join`, JSON.stringify(await tabsOf('.ar-panel[data-area="games"]')) === JSON.stringify(['Spiele', 'KI-Tuner', 'Spielmodus', 'Messen']));
+  await press('.ar-panel[data-area="games"] .ar-adv[role="switch"]');
+  check(`${mode}: and back to simple`, JSON.stringify(await tabsOf('.ar-panel[data-area="games"]')) === JSON.stringify(['Spiele']));
+  // Gesundheit: the dot goes quiet when the area is opened; the BIOS card tells the truth about who may be written
+  await press('.ar-item[data-area-set="health"]');
+  await page.waitForTimeout(300);
+  check(`${mode}: opening Gesundheit makes its dot quiet (like in the app); tabs PC-Doktor, Aufräumen, BIOS-Check`, !(await page.$('.ar-item[data-area-set="health"] .ar-dot')) && (await state('.ar-item[data-area-set="health"]', 'aria-label')) === 'Gesundheit' && JSON.stringify(await tabsOf('.ar-panel[data-area="health"]')) === JSON.stringify(['PC-Doktor', 'Aufräumen', 'BIOS-Check']));
+  await press('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]');
+  check(`${mode}: BIOS-Check: five goals (Passt / Offen) and a finding line "3 BIOS-Punkte"; Dell, HP, Lenovo is the first choice and offers "Für mich einstellen"`, (await page.$$eval('.bl-row', (e) => e.length)) === 5 && /3 BIOS-Punkte/.test(await page.textContent('.ar-hint')) && (await state('.bios', 'data-vendor')) === 'write' && /Für mich einstellen/.test(await page.textContent('[data-bios-act]')) && /offizielle Schnittstelle des Herstellers/.test(await page.textContent('.bl-note')) && !(await page.isVisible('[data-vendor-only="read"]')));
+  await press('[data-bios-act]');
+  const bd = await page.evaluate(() => ({ done: document.querySelector('[data-bios-done]').textContent, st: [...document.querySelectorAll('.bl-row')].map((r) => r.querySelector('[data-st]').textContent), label: document.querySelector('[data-bios-label]').textContent }));
+  check(`${mode}: one click sets the open goals "Wartet auf Neustart" and says it can be undone (${bd.st.join(', ')})`, bd.st.filter((x) => x === 'Wartet auf Neustart').length === 3 && bd.st.filter((x) => x === 'Passt').length === 2 && /Gilt nach dem Neustart/.test(bd.done) && /Rückgängig/.test(bd.done) && bd.label === 'Rückgängig');
+  await press('[data-bios-act]');
+  check(`${mode}: "Rückgängig" restores the open state`, (await page.$$eval('[data-st]', (e) => e.filter((x) => x.textContent === 'Offen').length)) === 3);
+  if (mode === 'keyboard') await arrow('[data-vendor-set="write"]', 'ArrowRight'); else await press('[data-vendor-set="read"]');
+  check(`${mode}: ASUS, MSI, Gigabyte, ASRock only get read: no button that sets anything, an honest note and the example checklist`, (await state('.bios', 'data-vendor')) === 'read' && !(await page.isVisible('[data-bios-act]')) && /keine offizielle Schnittstelle/.test(await page.textContent('.bl-note')) && (await page.isVisible('[data-vendor-only="read"]')) && /bios\.html#v=1/.test(await state('[data-vendor-only="read"]', 'href')) && (await page.$$eval('[data-st]', (e) => e.filter((x) => x.textContent === 'Offen').length)) === 3);
+  if (mode === 'keyboard') {
+    // arrow keys move through the areas and through the tabs
+    await arrow('.ar-item[data-area-set="health"]', 'ArrowDown');
+    check('keyboard: Arrow Down in the menu opens the next area (KI)', (await state(AREAS, 'data-area')) === 'ki' && (await page.evaluate(() => document.activeElement.dataset.areaSet)) === 'ki');
+    await arrow('.ar-item[data-area-set="ki"]', 'ArrowUp');
+    await arrow('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]', 'ArrowRight');
+    check('keyboard: Arrow Right in the tab strip moves to the next visible tab (Autostart & Apps is hidden while simple, so it wraps to PC-Doktor)', (await state('.ar-panel[data-area="health"] .ar-tab[data-tab="doctor"]', 'aria-selected')) === 'true');
+  }
   check(`${mode}: no console errors in the demos`, errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
@@ -483,12 +617,12 @@ for (const mode of ['mouse', 'touch', 'keyboard']) {
   await ctx.close();
 }
 { // the page reads the version from config.js: a new config shows everywhere without touching the HTML
-  const cfg = cfgSrc.replace(/version:\s*'[^']+'/, "version: '3.0.0'").replace(/size:\s*'[^']+'/, "size: 'rund 9,9 MB'").replace(/\}\);\s*$/, "  sha256: 'abc123',\n});");
+  const cfg = cfgSrc.replace(/version:\s*'[^']+'/, "version: '7.7.7'").replace(/size:\s*'[^']+'/, "size: 'rund 9,9 MB'").replace(/\}\);\s*$/, "  sha256: 'abc123',\n});");
   const { ctx, page } = await newPage({ width: 1440, height: 900, config: cfg });
   await page.goto(server.url); await page.waitForTimeout(800);
-  check('index.html shows the version, size and checksum from config.js (3.0.0 / rund 9,9 MB / SHA-256)', (await page.textContent('#laden [data-velox="version"]')) === '3.0.0' && (await page.textContent('#laden [data-velox="size"]')) === 'rund 9,9 MB' && /abc123/.test(await page.textContent('#laden [data-sha-wrap]')) && await page.isVisible('#laden [data-sha-wrap]'));
+  check('index.html shows the version, size and checksum from config.js (7.7.7 / rund 9,9 MB / SHA-256)', (await page.textContent('#laden [data-velox="version"]')) === '7.7.7' && (await page.textContent('#laden [data-velox="size"]')) === 'rund 9,9 MB' && /abc123/.test(await page.textContent('#laden [data-sha-wrap]')) && await page.isVisible('#laden [data-sha-wrap]'));
   await page.goto(server.url + 'faq.html'); await page.waitForTimeout(600);
-  check('faq.html follows config.js too (footer-free: download card shows 3.0.0)', (await page.$$eval('[data-velox="version"]', (e) => e.map((x) => x.textContent))).every((v) => v === '3.0.0'));
+  check('faq.html follows config.js too (footer-free: download card shows 7.7.7)', (await page.$$eval('[data-velox="version"]', (e) => e.map((x) => x.textContent))).every((v) => v === '7.7.7'));
   const { page: p2 } = await (async () => { const c = await newPage({ width: 1440, height: 900, config: cfgSrc.replace(/\s*sha256:\s*'[^']*',?/, '') }); await c.page.goto(server.url); await c.page.waitForTimeout(600); return { page: c.page, ctx: c.ctx }; })();
   check('without a checksum in config.js the SHA-256 line stays hidden', !(await p2.isVisible('#laden [data-sha-wrap]')));
   await p2.context().close();
@@ -551,16 +685,25 @@ for (const [W, H] of [[390, 844], [360, 740]]) {
     await heroAt(page, 0.26, 1000); await shot(page, 'home-390-1b-hero-cut');
     await heroAt(page, 0.6, 1000); await shot(page, 'home-390-1c-hero-window-rising');
     await heroAt(page, 1, 1000); await shot(page, 'home-390-1d-hero-window');
-    for (const [id, n] of [['einfach', '2-einfach'], ['boost', '3-boost'], ['profi', '4-profi'], ['ehrlich', '5-ehrlich'], ['laden', '6-laden']]) {
+    for (const [id, n] of [['wege', '2-wege'], ['boost', '3-boost'], ['bereiche', '4-bereiche'], ['ehrlich', '5-ehrlich'], ['laden', '6-laden']]) {
       await toScene(page, id, 1400); await shot(page, `home-390-${n}`);
       await page.evaluate((id) => { const m = document.getElementById(id).querySelector('.mini, .nevers, .get'); const r = m.getBoundingClientRect(); window.scrollBy(0, r.top - 90); }, id);
       await page.waitForTimeout(900); await shot(page, `home-390-${n}-b`);
     }
-    await toScene(page, 'profi', 900);
-    await page.tap('[data-mode-set="profi"]'); await page.waitForTimeout(900);
-    await page.evaluate(() => { const r = document.querySelector('[data-demo="mode"]').getBoundingClientRect(); window.scrollBy(0, r.top - 80); }); await page.waitForTimeout(900);
-    await shot(page, 'home-390-4-profi-pro-view');
-    await page.tap('.site-header [data-theme-toggle]'); await page.waitForTimeout(500); await shot(page, 'home-390-4-profi-pro-view-tag');
+    const toDemo = async (sel) => { await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); window.scrollBy(0, r.top - 80); }, sel); await page.waitForTimeout(900); };
+    await toScene(page, 'wege', 900);
+    await page.tap('[data-way-set="wunsch"]'); await page.waitForTimeout(500); await page.tap('[data-wish="werbung"]'); await toDemo('[data-demo="plan"]'); await shot(page, 'home-390-2-wege-wunsch');
+    await toScene(page, 'boost', 900);
+    await page.tap('.tile[data-game="Fortnite – Retrac"]'); await page.waitForTimeout(400); await page.tap('[data-why]'); await page.tap('[data-ki-open]'); await toDemo('.boost-panel'); await shot(page, 'home-390-3-boost-retrac-ki');
+    await toScene(page, 'bereiche', 900);
+    await page.tap('.ar-panel[data-area="optimize"] .ar-tab[data-tab="tweaks"]'); await page.tap('.ar-panel[data-area="optimize"] .ar-adv'); await page.waitForTimeout(900);
+    await toDemo('[data-demo="areas"]');
+    await shot(page, 'home-390-4-bereiche-erweitert');
+    await page.tap('.site-header [data-theme-toggle]'); await page.waitForTimeout(500); await shot(page, 'home-390-4-bereiche-erweitert-tag');   // the rest of the phone shots stay in Tag until the hero shot below
+    await page.tap('.ar-item[data-area-set="health"]'); await page.tap('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]'); await page.waitForTimeout(700);
+    await toDemo('[data-demo="areas"]'); await shot(page, 'home-390-4-bereiche-bios');
+    await page.tap('[data-bios-act]'); await page.waitForTimeout(500); await shot(page, 'home-390-4-bereiche-bios-gesetzt');
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await heroAt(page, 1, 900); await shot(page, 'home-390-1d-hero-window-tag');
     await page.tap('.site-header [data-theme-toggle]');
     await toScene(page, 'laden', 900); await page.tap('[data-theme-chip="koralle"]'); await page.waitForTimeout(600); await shot(page, 'home-390-6-laden-koralle');
