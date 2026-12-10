@@ -2112,7 +2112,7 @@ test('QR: Encoder bit-identisch zu einem zweiten Encoder, Versionen 1–40 dekod
 
 test('BIOS: System, „X von Y passen schon“, Warnungen, Checkliste mit Anleitung für ASUS + AMD', async (t) => {
   const page = await openBios(t);
-  assert((await page.textContent('#topbar-title')) === 'Gesundheit' && (await page.textContent('#hubtabs .hub-tab[aria-current="page"]')) === 'BIOS-Check', 'area and tab');
+  assert((await page.textContent('#topbar-title')) === 'Gesundheit' && (await page.textContent('#hubtabs .hub-tab[aria-current="page"] .hub-tab-label')) === 'BIOS-Check', 'area and tab');   // the label only: the tab may carry a hint dot (VELOX 4.1: the page now looks for a BIOS update by itself)
   assert((await page.textContent('[data-testid="bios-count"]')) === '3', 'X: ' + await page.textContent('[data-testid="bios-count"]'));
   assert(/von 6/.test(await page.textContent('.bs-count-of')), 'Y');
   const sys = await page.textContent('[data-testid="bios-system"]');
