@@ -60,7 +60,7 @@ Auch hier kann „Der Computer wurde durch Windows geschützt“ kommen: **Weite
 | ![Übersicht](docs/screenshots/state-overview-analyzed.png) | ![KI-Optimierer](docs/screenshots/state-advisor-result.png) |
 | **Übersicht** – Score, Hardware, nächster Schritt | **KI-Optimierer** – persönlicher Plan mit Begründung |
 | ![Detweak](docs/screenshots/state-detweak-scan.png) | ![Tweaks](docs/screenshots/tweaks-1360x880.png) |
-| **Detweak** – Fremd-Tweaks finden und zurücksetzen | **Tweaks** – 455 Schalter mit Erklärung und Risiko |
+| **Detweak** – Fremd-Tweaks finden und zurücksetzen | **Tweaks** – 499 Schalter mit Erklärung, Risiko und Quellen |
 
 ## Was VELOX kann
 
@@ -70,7 +70,7 @@ Schalter **„Erweitert“** oben rechts im Bereich. Jede Funktion gibt es genau
 | Bereich | Was passiert |
 |---|---|
 | **Start** | Zustand deines PCs, „PC optimieren“ mit einem Klick, „Sag, was du willst“ (die KI baut den Plan), „Frag die KI“, deine Spiele – und die letzte Änderung mit „Rückgängig“. |
-| **Optimieren** | *Anpassungen*: die empfohlenen Schalter für deinen PC – unter „Erweitert“ alle 455 Tweaks mit Suche, Filter und Erklärung. *KI-Vorschlag*: ein persönlicher Plan aus Ziel und Wunsch (offline, Claude Code, Claude API oder Groq). Unter „Erweitert“: *Pakete* (Sicherer Boost, Gaming Max, Esport, Laptop plus Module) und *Profil* (dein Setup teilen und übernehmen). |
+| **Optimieren** | *Anpassungen*: die empfohlenen Schalter für deinen PC – unter „Erweitert“ alle 499 Tweaks mit Suche, Filter, Erklärung und Quellen. *KI-Vorschlag*: ein persönlicher Plan aus Ziel und Wunsch (offline, Claude Code, Claude API oder Groq). Unter „Erweitert“: *Pakete* (Sicherer Boost, Gaming Max, Esport, Maximum, Laptop plus Module; beim Maximum bietet die Vorschau „Noch mehr, mit Risiko“ getrennt und standardmäßig aus an) und *Profil* (dein Setup teilen und übernehmen). |
 | **Spiele** | Erkennt deine Spiele und boostet sie mit einem Klick. Unter „Erweitert“: *KI-Tuner* (Einstellungen eines Spiels recherchieren, setzen, messen), *Spielmodus* (Regeln, die nur beim Spielen wirken) und *Messen* (FPS, Live-Monitor, Latenz). |
 | **Netzwerk** | Der einzige Ort für Netzwerk-Tests: Ping, Jitter, Verlust, Bufferbloat, DNS – und was sich einstellen lässt. Unter „Erweitert“: Adapter, DNS, TCP/IP, MTU, Priorität, Zurücksetzen. |
 | **Gesundheit** | *PC-Doktor* mit PC-Score, *Aufräumen* (erst messen, dann löschen; Reparatur mit DISM, SFC, CHKDSK) und *BIOS-Check* (was du im BIOS einstellen solltest). Unter „Erweitert“: *Autostart & Apps* und *Wartung* (geplante Aufgaben). |

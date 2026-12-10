@@ -328,6 +328,17 @@ function Test-Tweak([string]$file, [string]$category, $t) {
     $info = Get-Prop $t 'info'
     if ($null -ne $info -and ([string]$info).Length -gt 500) { Add-Err $where 'info longer than 500 chars' }
     $kind = 'toggle'; if (Has-Prop $t 'kind') { $kind = [string](Get-Prop $t 'kind') }
+    # sources (VELOX 4.1): where the claim comes from - 1..4 links {title, url}, https only; shown in the details of the row
+    if (Has-Prop $t 'sources') {
+        $srcList = @(Get-Prop $t 'sources')
+        if ($srcList.Count -lt 1 -or $srcList.Count -gt 4) { Add-Err $where "sources must hold 1..4 links" }
+        foreach ($sr in $srcList) {
+            $stt = [string](Get-Prop $sr 'title'); $sru = [string](Get-Prop $sr 'url')
+            if ([string]::IsNullOrWhiteSpace($stt) -or $stt.Length -gt 100) { Add-Err $where "source title must be 1..100 chars" }
+            if ($sru -notmatch '^https://[^\s]+$' -or $sru.Length -gt 300) { Add-Err $where "source url must be an https link (got '$sru')" }
+        }
+        if ($kind -ne 'toggle') { Add-Err $where "sources only for toggles" }
+    }
     # situational: only for a specific problem - the advisors pick it only when the user's own text asks for it
     if ((Has-Prop $t 'situational') -and -not ((Get-Prop $t 'situational') -is [bool])) { Add-Err $where 'situational must be boolean' }
     if ((Get-Prop $t 'situational') -eq $true -and $kind -ne 'toggle') { Add-Err $where 'situational only makes sense for toggles' }
@@ -580,6 +591,36 @@ if (Test-Path $presetFile) {
                 } else { $hasToggle = $true }
             }
             if ($hasAction -and $hasToggle) { Add-Err $pw 'toggles and one-shot actions must not be mixed in one entry' }
+            # VELOX 4.1: "optional" = the "Noch mehr, mit Risiko" row of a base (Maximum): trade-off tweaks the preview offers, off by default.
+            # Never part of 'ids' (so never automatic), never for a base that is recommended for laptops, every id a real toggle with a risk.
+            if (Has-Prop $p 'optional') {
+                $ow = "$pw optional"
+                $opt = Get-Prop $p 'optional'
+                if ($type -ne 'base') { Add-Err $ow "'optional' is only for bases" }
+                foreach ($f in @('id', 'name', 'tagline', 'desc', 'ids')) { if (-not (Has-Prop $opt $f)) { Add-Err $ow "missing '$f'" } }
+                if ([string](Get-Prop $opt 'id') -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { Add-Err $ow 'id must be lower-case words with -' }
+                if (([string](Get-Prop $opt 'name')).Length -gt 40 -or [string]::IsNullOrWhiteSpace([string](Get-Prop $opt 'name'))) { Add-Err $ow 'name must be 1..40 chars' }
+                if (([string](Get-Prop $opt 'tagline')).Length -gt 60 -or [string]::IsNullOrWhiteSpace([string](Get-Prop $opt 'tagline'))) { Add-Err $ow 'tagline must be 1..60 chars' }
+                $od = [string](Get-Prop $opt 'desc')
+                if ([string]::IsNullOrWhiteSpace($od) -or $od.Length -gt 400) { Add-Err $ow 'desc must be 1..400 chars' }
+                if (@(Get-Arr $p 'recommendedFor') -contains 'laptop') { Add-Err $ow 'a base that is recommended for laptops must not offer risky extras' }
+                $oids = @(Get-Arr $opt 'ids')
+                if ($oids.Count -eq 0) { Add-Err $ow "'ids' must not be empty" }
+                $oseen = @{}
+                foreach ($oid in $oids) {
+                    $oid = [string]$oid
+                    if ($oseen.ContainsKey($oid)) { Add-Err $ow "id '$oid' listed twice" }; $oseen[$oid] = 1
+                    if ($seen.ContainsKey($oid)) { Add-Err $ow "'$oid' is already part of the package - the extra row only holds what is NOT automatic"; continue }
+                    if (-not $AllTweaks.ContainsKey($oid)) { if (-not $File) { Add-Err $ow "unknown tweak id '$oid'" }; continue }
+                    $ot = $AllTweaks[$oid]
+                    $otk = 'toggle'; if (Has-Prop $ot 'kind') { $otk = [string]$ot.kind }
+                    if ($otk -ne 'toggle') { Add-Err $ow "'$oid' must be a toggle" }
+                    if ([string]$ot.risk -eq 'safe') { Add-Err $ow "'$oid' is safe - it belongs into the package, not into the risk row" }
+                    if ([string]$ot.risk -eq 'risky' -and [string]::IsNullOrWhiteSpace([string](Get-Prop $ot 'warning'))) { Add-Err $ow "'$oid' is risky without a warning" }
+                }
+                $ocf = Find-Conflict ([string[]](@(Get-Arr $p 'ids') + $oids))
+                if ($ocf) { Add-Err $ow "conflicting tweaks between the package and its risk row: $ocf" }
+            }
             if (-not $File -and $AllTweaks.Count -gt 0 -and @(Get-Arr $p 'ids').Count -gt 0 -and $RiskRank[[string]$p.maxRisk] -ne $risk) { Add-Err $pw ("maxRisk says {0}, but the riskiest tweak inside is {1} - the badge must tell the truth" -f $p.maxRisk, (@('safe', 'moderate', 'risky')[$risk])) }
             if (@(Get-Arr $p 'loses').Count -eq 0 -and @(Get-Arr $p 'ids').Count -gt 0 -and $risk -gt 0) { Add-Err $pw "contains moderate tweaks (trade-offs) but 'loses' is empty" }
             $i = 0

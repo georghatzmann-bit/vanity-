@@ -16,7 +16,7 @@
 /** The entry points that may build a plan (core/Plan.ps1 Get-VxPlanSources). */
 import { reviewPlan, goPlan, planReport } from './planview.js';
 
-export const PLAN_SOURCES = ['auto', 'package', 'setup', 'manual', 'ai', 'assistant', 'profile', 'apps', 'network', 'game', 'maintenance'];
+export const PLAN_SOURCES = ['auto', 'package', 'maximum', 'setup', 'manual', 'ai', 'assistant', 'profile', 'apps', 'network', 'game', 'maintenance'];
 
 const uniq = (a) => Array.from(new Set((a || []).filter(Boolean).map(String)));
 

@@ -152,3 +152,20 @@
 .wish-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .wish-chip { min-height: 30px; padding: 0 12px; border-radius: var(--r-chip); font-size: var(--fs-3); color: var(--text-2); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); transition: background-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .wish-chip:hover { background: var(--s3); color: var(--text); box-shadow: var(--edge-hi); }
+
+/* VELOX 4.1: "Quellen" under a tweak's details (ui/js/tweakrow.js) */
+.trow-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
+.trow-sources-h { font-size: var(--fs-3); font-weight: 600; color: var(--muted); }
+.trow-source { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: var(--fs-3); color: var(--accent-text); text-decoration: none; border-radius: var(--r-chip); padding: 2px 8px; background: var(--s2); }
+.trow-source:hover { text-decoration: underline; }
+.trow-source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* VELOX 4.1: the row "Noch mehr, mit Risiko" in the package preview (ui/js/planview.js) - off by default */
+.pvw-opt { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.pvw-opt-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pvw-opt-head .icon { color: var(--warn, var(--accent-text)); flex: none; }
+.pvw-opt-head .fine { flex-basis: 100%; }
+.pvw-opt-list { margin: 0; }
+.pvw-opt .pv-item.is-off { opacity: .6; }
+.pk-opt { margin-top: 2px; }
+

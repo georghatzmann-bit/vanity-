@@ -1385,6 +1385,194 @@
           "default": true
         }
       ]
+    },
+    {
+      "id": "services.task-maps-off",
+      "name": "Karten-Aufgaben im Hintergrund aus",
+      "desc": "Die geplanten Aufgaben für Karten-Updates und Karten-Hinweise laufen nicht mehr. Offline-Karten aktualisierst du dann selbst.",
+      "info": "Windows prüft per Aufgabenplanung regelmäßig, ob es neue Offline-Karten gibt, und blendet Hinweise dazu ein. Wer die Karten-App nie nutzt, verliert nichts. Die Aufgaben laufen selten und kurz: Das Abschalten ist Aufräumen, kein FPS-Gewinn.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["bloat", "telemetry"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Maps\\MapsUpdateTask", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\Maps\\MapsToastTask", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-nettrace-off",
+      "name": "Netzwerk-Info-Sammler (NetTrace) aus",
+      "desc": "Eine geplante Aufgabe sammelt Netzwerk-Diagnosedaten für Fehlerberichte. Ohne sie läuft das Netzwerk genauso.",
+      "info": "Die Aufgabe „GatherNetworkInfo“ liest Netzwerkkarten, Treiber und Einstellungen aus und legt sie für Support-Werkzeuge ab. Sie läuft selten; spürbar schneller wird dein PC dadurch nicht, aber im Hintergrund passiert etwas weniger.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["telemetry", "network"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\NetTrace\\GatherNetworkInfo", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows-Verbindungen zu Microsoft-Diensten (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-office-telemetry-off",
+      "name": "Office-Telemetrie-Aufgaben aus",
+      "desc": "Die Telemetrie-Agenten von Microsoft Office sammeln per Aufgabenplanung Nutzungsdaten. Ohne Office ändert sich nichts.",
+      "info": "Office legt beim Installieren Aufgaben an, die beim Anmelden und bei Leerlauf Nutzungs- und Fehlerdaten sammeln. Das Abschalten betrifft nur diese Datensammlung, nicht Word, Excel oder Outlook. Ist Office nicht installiert, fehlen die Aufgaben und der Schalter meldet „nicht vorhanden“.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["telemetry", "privacy"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Office\\OfficeTelemetryAgentFallBack", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Office\\OfficeTelemetryAgentFallBack2016", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Office\\OfficeTelemetryAgentLogOn", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Office\\OfficeTelemetryAgentLogOn2016", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Datenschutz-Steuerung in Microsoft 365 Apps (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-ceip-kernel-off",
+      "name": "Kernel- und Hypervisor-Datensammler aus",
+      "desc": "Zwei weitere Aufgaben des Kundenfeedback-Programms (CEIP) sammeln Daten zu Windows-Kern und Hypervisor und schicken sie weg.",
+      "info": "Ergänzt „Programm zur Verbesserung der Benutzerfreundlichkeit aus“ (Consolidator, USB-CEIP) um die Kernel- und Hypervisor-Aufgaben. Sie laufen im Hintergrund, auch wenn du gerade spielst. Spürbare FPS bringt das nicht; es ist eine saubere Ergänzung zum Datenschutz-Paket.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["telemetry", "privacy"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\KernelCeipTask", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\HypervisorFlightingTask", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Windows-Verbindungen zu Microsoft-Diensten (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services"}
+      ]
+    },
+    {
+      "id": "services.task-mobilebroadband-off",
+      "name": "Mobilfunk-Konten-Aufgabe aus",
+      "desc": "Eine Aufgabe liest Mobilfunk-Anbieterdaten (Mobile Broadband). Ohne SIM-Karte oder LTE-Modul ist sie völlig unnötig.",
+      "info": "Der „MNO Metadata Parser“ verarbeitet Daten von Mobilfunk-Anbietern für Geräte mit eingebautem Mobilfunk. Auf Desktop-PCs und Laptops ohne SIM läuft er ohne Nutzen. Hast du ein LTE-Modul, lass den Schalter aus.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["bloat"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Mobile Broadband Accounts\\MNO Metadata Parser", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-location-off",
+      "name": "Standort-Hinweis-Aufgaben aus",
+      "desc": "Windows blendet nicht mehr ein, wenn eine App deinen Standort abfragt. Nur sinnvoll, wenn du den Standort ohnehin abgeschaltet hast.",
+      "info": "Die zwei Aufgaben zeigen die Meldung „Eine App hat deinen Standort verwendet“. Zusammen mit „Standortzugriff aus“ (Datenschutz) bleibt alles ruhig. Ohne diese Abschaltung zeigt Windows die Hinweise weiter.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Windows warnt nicht mehr, wenn eine App deinen Standort nutzt. Schalte den Standort vorher in den Datenschutz-Einstellungen ab.",
+      "needs": "none",
+      "tags": ["privacy", "quality-of-life"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Location\\Notifications", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\Location\\WindowsActionDialog", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-workfolders-off",
+      "name": "Work-Folders-Synchronisierung aus",
+      "desc": "Die Aufgaben für Work Folders (Firmen-Ordner auf dem PC) laufen nicht mehr. Für Privat-PCs, die das nie genutzt haben.",
+      "info": "Work Folders ist ein Firmen-Dienst, der Ordner mit einem Server abgleicht. Auf privaten PCs ist er nie eingerichtet; die Aufgaben stehen trotzdem im Zeitplan. Wird dein PC von einer Firma verwaltet und nutzt Work Folders, lass den Schalter aus.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Nutzt dein PC Work Folders (Firmen-Ordner), wird dort nicht mehr abgeglichen.",
+      "needs": "none",
+      "tags": ["bloat"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Work Folders\\Work Folders Logon Synchronization", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\Work Folders\\Work Folders Maintenance Work", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.task-diagnosis-off",
+      "name": "Automatische Diagnose-Aufgaben aus",
+      "desc": "Windows startet nicht mehr von selbst Diagnose- und Fehlersuche-Aufgaben im Hintergrund. Probleme suchst du bei Bedarf selbst.",
+      "info": "Die Aufgaben „Scheduled“, „RecommendedTroubleshootingScanner“ und „ResolutionHost“ prüfen regelmäßig Datenträger, Treiber und Einstellungen und schlagen Problembehandlungen vor. Sie laufen im Leerlauf, können aber auch beim Spielen anspringen. Die Problembehandlung in den Einstellungen funktioniert weiter.",
+      "group": "Hintergrund-Aufgaben",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Windows schlägt Probleme nicht mehr von selbst vor. Die manuelle Problembehandlung bleibt erhalten.",
+      "needs": "none",
+      "tags": ["stutter", "bloat"],
+      "actions": [
+        {"type": "task", "path": "\\Microsoft\\Windows\\Diagnosis\\Scheduled", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\Diagnosis\\RecommendedTroubleshootingScanner", "enabled": false, "default": true},
+        {"type": "task", "path": "\\Microsoft\\Windows\\WDI\\ResolutionHost", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "Aufgabenplanung (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/about-the-task-scheduler"}
+      ]
+    },
+    {
+      "id": "services.lanmanserver-off",
+      "name": "Datei- und Druckerfreigabe (Server-Dienst) aus",
+      "desc": "Dein PC gibt keine Ordner und Drucker mehr im Netzwerk frei. Ein Dienst weniger im Hintergrund und weniger Angriffsfläche.",
+      "info": "Der „Server“-Dienst (LanmanServer) beantwortet Zugriffe anderer PCs auf deine Freigaben. Wer nichts freigibt, braucht ihn nicht. Dein Zugriff auf andere PCs, NAS und Netzlaufwerke läuft über einen anderen Dienst und bleibt unberührt. Der Gewinn an Leistung ist klein, der an Sicherheit größer.",
+      "group": "Netzwerkdienste",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Andere PCs und Geräte können nicht mehr auf Freigaben und Drucker deines PCs zugreifen. Auch Admin-Freigaben wie C$ fallen weg.",
+      "needs": "none",
+      "tags": ["network", "bloat"],
+      "actions": [
+        {"type": "service", "name": "LanmanServer", "start": "Disabled", "default": "Automatic"}
+      ],
+      "sources": [
+        {"title": "Dienste sicher abschalten (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server-2016"}
+      ]
     }
   ]
 }

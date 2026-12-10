@@ -729,6 +729,84 @@
           "default": 0
         }
       ]
+    },
+    {
+      "id": "system.wu-no-auto-reboot",
+      "name": "Kein Neustart durch Updates, solange du angemeldet bist",
+      "desc": "Windows startet nach einem Update nicht mehr von selbst neu, wenn du angemeldet bist. Kein Neustart mitten im Spiel oder Download.",
+      "info": "Ergänzt die „Aktiven Stunden“: Auch außerhalb davon wartet Windows, bis du dich abmeldest oder selbst neu startest. Microsoft knüpft die Richtlinie an „Automatisch laden und Installation planen“ (AUOptions 4, wie Windows es ohnehin tut), darum setzt der Schalter beides. Windows zeigt dann evtl. „Einige Einstellungen werden von deiner Organisation verwaltet“. Updates werden weiter geladen und installiert, nur der Neustart bleibt dir überlassen.",
+      "group": "Windows Update",
+      "kind": "toggle",
+      "impact": 2,
+      "risk": "moderate",
+      "warning": "Updates, die einen Neustart brauchen, sind erst nach deinem Neustart fertig. Starte regelmäßig neu, damit Sicherheitsupdates wirken.",
+      "needs": "none",
+      "tags": ["update", "quality-of-life", "stutter"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "name": "NoAutoRebootWithLoggedOnUsers", "kind": "DWord", "value": 1, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "name": "AUOptions", "kind": "DWord", "value": 4, "default": null}
+      ],
+      "sources": [
+        {"title": "Neustart-Verhalten bei Windows-Updates (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/deployment/update/waas-restart"}
+      ]
+    },
+    {
+      "id": "system.defender-no-catchup-scan",
+      "name": "Defender holt verpasste Scans nicht nach",
+      "desc": "Defender startet keinen Scan mehr nur deshalb, weil der geplante Termin verpasst wurde, zum Beispiel direkt nach dem Hochfahren oder im Spiel.",
+      "info": "Stand der PC zur geplanten Scan-Zeit aus, holt Defender den Scan sonst beim nächsten Start nach, und das oft mitten in der Spielsitzung. Der Echtzeitschutz bleibt voll aktiv und prüft weiter jede Datei beim Öffnen. Nur der nachgeholte Zeitplan-Scan fällt weg. Bei Bedarf startest du einen Scan selbst.",
+      "group": "Microsoft Defender",
+      "kind": "toggle",
+      "impact": 2,
+      "risk": "moderate",
+      "warning": "Ein verpasster geplanter Scan wird ausgelassen. Der Echtzeitschutz bleibt an; starte gelegentlich selbst einen Scan.",
+      "needs": "none",
+      "tags": ["fps", "stutter"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Scan", "name": "DisableCatchupFullScan", "kind": "DWord", "value": 1, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Scan", "name": "DisableCatchupQuickScan", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Defender-Richtlinien (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-defender"}
+      ]
+    },
+    {
+      "id": "system.defender-no-scan-on-update",
+      "name": "Defender scannt nicht nach jedem Signatur-Update",
+      "desc": "Nach dem täglichen Signatur-Update startet Defender keinen zusätzlichen Scan mehr. Weniger CPU- und Datenträger-Last zu zufälligen Zeiten.",
+      "info": "Standardmäßig prüft Defender nach jedem Update seiner Erkennungsdaten kurz das System. Das kann mehrmals am Tag passieren, auch im Spiel. Der Echtzeitschutz und der geplante Scan bleiben unverändert aktiv.",
+      "group": "Microsoft Defender",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Neue Erkennungsdaten wirken erst beim nächsten Echtzeit- oder geplanten Scan auf bereits vorhandene Dateien.",
+      "needs": "none",
+      "tags": ["fps", "stutter"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Signature Updates", "name": "DisableScanOnUpdate", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Defender-Richtlinien (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-defender"}
+      ]
+    },
+    {
+      "id": "system.feature-powershell2-off",
+      "name": "Veraltetes PowerShell 2.0 entfernen",
+      "desc": "Schaltet die alte Windows-Funktion PowerShell 2.0 ab. Kein Spiel und kein aktuelles Programm braucht sie.",
+      "info": "PowerShell 2.0 ist veraltet und umgeht neuere Schutzfunktionen wie AMSI; Schadsoftware nutzt es gern für Angriffe. Der Schalter bringt keine FPS, sondern ist Aufräumen und Absichern. Moderne Skripte laufen weiter mit Windows PowerShell 5.1.",
+      "group": "Windows-Features",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "reboot",
+      "tags": ["compat"],
+      "actions": [
+        {"type": "feature", "name": "MicrosoftWindowsPowerShellV2Root", "enabled": false, "default": true}
+      ],
+      "sources": [
+        {"title": "Disable-WindowsOptionalFeature (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/powershell/module/dism/disable-windowsoptionalfeature"}
+      ]
     }
   ]
 }

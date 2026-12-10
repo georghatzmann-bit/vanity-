@@ -9,6 +9,9 @@
 //   ctx.plan.report(run, opts)    the report card as an element (opts: names, lines, host, onUndone, onClose)
 //   opts: title, subtitle, icon, confirmLabel, selectable (a tick per change), cleanOptional (the one-shot clean-up is a tick), beforeRun(confirmed) (false = stop),
 //         choices [{ id, label, desc, checked }], runTitle, host (render the report inside this element instead of a dialog)
+//         optional { id, name, tagline, desc, ids } (VELOX 4.1): the row "Noch mehr, mit Risiko" of a package (Maximum). Its changes are in the plan
+//         (source 'maximum', allowRisky) so the preview can show them, but OFF: one switch adds them, each can be ticked off again, protection
+//         switches (tag security-off) stay off until ticked on their own. plan() hands back source 'package' and allowRisky false when none is ticked.
 // No job is started here: everything goes through ctx.plan (ui/js/plan.js). Colours only from the theme (presets.css .pvw-* / .rp-*).
 import { icon } from './icons.js';
 import { h, clear, button, checkbox, drawer, openLayer, badge, riskBadge, needsBadge, plural, fmtNumber, fmtBytes, countUp, toast } from './ui.js';
@@ -56,7 +59,12 @@ function safetyLine(pv) {
  */
 export function previewBody(ctx, pv, o = {}) {
   const sel = new Set();   // keys of the ticked changes
-  for (const w of pv.will) sel.add(keyOf('tweak', w.id));
+  const opt = o.optional && Array.isArray(o.optional.ids) && o.optional.ids.length ? o.optional : null;
+  const optIds = new Set(opt ? opt.ids : []);
+  const optWill = opt ? pv.will.filter(w => optIds.has(w.id) && w.op === 'on') : [];
+  const optKeys = new Set(optWill.map(w => keyOf('tweak', w.id)));
+  const optOn = { on: false };
+  for (const w of pv.will) if (!optKeys.has(keyOf('tweak', w.id))) sel.add(keyOf('tweak', w.id));
   for (const x of pv.extras || []) sel.add(keyOf(x.kind, x.id));
   const clean = { on: true };
   const chosen = {};
@@ -80,7 +88,7 @@ export function previewBody(ctx, pv, o = {}) {
     note ? h('p', { class: 'fine pvw-note', text: note }) : null, list);
 
   // ---- the changes (tweaks) - a tick each when selectable
-  const willRows = pv.will.map(w => {
+  const willRows = pv.will.filter(w => !optKeys.has(keyOf('tweak', w.id))).map(w => {
     const rep = conflictOf.get(w.id);
     const desc = rep ? rep.reason : (tw(w.id).desc || '');
     return row(w, {
@@ -89,7 +97,7 @@ export function previewBody(ctx, pv, o = {}) {
     });
   });
   const byCat = new Map();
-  for (const w of pv.will) { const n = ctx.catName ? ctx.catName(w.category) : w.category; byCat.set(n, (byCat.get(n) || 0) + 1); }
+  for (const w of pv.will) { if (optKeys.has(keyOf('tweak', w.id))) continue; const n = ctx.catName ? ctx.catName(w.category) : w.category; byCat.set(n, (byCat.get(n) || 0) + 1); }
   const cats = Array.from(byCat, ([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
   const willList = h('ul', { class: 'pv-list pvw-scroll' }, willRows);
   // ---- the other kinds (Autostart, Netzwerk, Spiele, Wartung)
@@ -113,9 +121,53 @@ export function previewBody(ctx, pv, o = {}) {
   const big = h('strong', { class: 'pvw-n mono', 'data-testid': 'pvw-count', text: '0' });
   const bigText = h('span');
   const chipsEl = cats.length && o.categories !== false ? h('div', { class: 'pvw-cats', 'aria-label': 'Bereiche' }, cats.slice(0, 8).map(c => h('span', { class: 'pvw-cat' }, h('span', { text: c.name }), h('b', { class: 'mono', text: String(c.count) })))) : null;
-  const facts = [RISK_LINE[pv.maxRisk] || RISK_LINE.safe, restartLine(pv.needs), safetyLine(pv)];
+  // the risk line follows what is ticked: the package without its risk row never says "Riskant"
+  const RANK = { safe: 0, moderate: 1, risky: 2 };
+  const riskNow = () => {
+    let m = opt ? 'safe' : (pv.maxRisk || 'safe');
+    if (opt) for (const w of pv.will) if (sel.has(keyOf('tweak', w.id)) && RANK[w.risk] > RANK[m]) m = w.risk;
+    return m;
+  };
+  const facts = [RISK_LINE[riskNow()] || RISK_LINE.safe, restartLine(pv.needs), safetyLine(pv)];
   if (pv.autopilot || pv.measure) facts.push(['gauge', 'VELOX misst danach den PC-Score (vorher und nachher) und zeigt dir den Unterschied.']);
-  const factList = h('ul', { class: 'pvw-facts' }, facts.map(([ic, t]) => h('li', {}, icon(ic, 16), h('span', { text: t }))));
+  const factList = h('ul', { class: 'pvw-facts' }, facts.map(([ic, t], i) => h('li', i === 0 ? { 'data-testid': 'pvw-risk-line' } : {}, icon(ic, 16), h('span', { text: t }))));
+  const paintRisk = () => { const li = factList.firstChild; if (!li) return; const [ic, t] = RISK_LINE[riskNow()] || RISK_LINE.safe; li.replaceChildren(icon(ic, 16), h('span', { text: t })); li.dataset.risk = riskNow(); };
+
+  // ---- "Noch mehr, mit Risiko": off by default, one switch adds the trade-off tweaks, each stays untickable
+  let optBox = null;
+  if (opt && optWill.length) {
+    const optRows = new Map();
+    let optList = { open: false };
+    const protectOf = (w) => ((tw(w.id).tags) || []).includes('security-off');
+    const setRowEnabled = () => { for (const [id, r] of optRows) { r.cb.input.disabled = !optOn.on; } };
+    const master = checkbox({ checked: false, label: 'Dazunehmen', desc: opt.desc, cls: 'pvw-opt-master', onChange: (v) => {
+      optOn.on = v;
+      for (const w of optWill) {
+        const k = keyOf('tweak', w.id); const r = optRows.get(w.id);
+        const on = v && !protectOf(w);   // protection switches are never ticked by the group switch
+        if (on) sel.add(k); else sel.delete(k);
+        if (r) { r.cb.input.checked = on; r.li.classList.toggle('is-off', !(v)); }
+      }
+      setRowEnabled(); paintRisk(); bump();
+      if (v) optList.open = true;   // switching it on shows what was added
+    } });
+    master.input.dataset.testid = 'pvw-optional-switch';
+    const lis = optWill.map(w => {
+      const cb = checkbox({ checked: false, onChange: (v) => { const k = keyOf('tweak', w.id); if (v) sel.add(k); else sel.delete(k); paintRisk(); bump(); }, cls: 'pvw-cb' });
+      cb.input.disabled = true; cb.input.setAttribute('aria-label', w.name); cb.input.dataset.testid = 'pvw-optional-' + w.id;
+      const prot = protectOf(w);
+      const li = h('li', { class: 'pv-item is-off', 'data-id': w.id, 'data-kind': 'tweak', 'data-optional': '1' }, cb,
+        h('div', { class: 'pv-text' }, h('div', { class: 'pv-name', text: w.name }), h('div', { class: 'pv-desc', text: (tw(w.id).warning ? 'Preis: ' + tw(w.id).warning : tw(w.id).desc || '') })),
+        h('div', { class: 'pv-badges' }, riskBadge(w.risk), prot ? badge('Schutz sinkt', 'warn', 'alert') : null, needsBadge(w.needs)));
+      optRows.set(w.id, { cb, li });
+      return li;
+    });
+    optBox = h('section', { class: 'pvw-opt', 'data-testid': 'pvw-optional' },
+      h('div', { class: 'pvw-opt-head' }, icon('alert', 16), h('strong', { text: opt.name }), h('span', { class: 'pv-count', text: String(optWill.length) }), h('span', { class: 'fine', text: opt.tagline || '' })),
+      master,
+      optList = h('details', { class: 'pv-sect pvw-opt-list', 'data-testid': 'pvw-optional-list' }, h('summary', {}, icon('chevronRight', 14), h('span', { text: 'Das käme dazu (' + optWill.length + ')' })), h('ul', { class: 'pv-list' }, lis)));
+    listeners.push(setRowEnabled);
+  }
 
   const countNow = () => sel.size + ((pv.actions || []).length && (!o.cleanOptional || clean.on) ? pv.actions.length : 0);
   const sync = () => {
@@ -126,13 +178,14 @@ export function previewBody(ctx, pv, o = {}) {
   listeners.push(sync);
   sync();
 
-  const total = pv.will.length + (pv.extras || []).length;
+  const total = willRows.length + (pv.extras || []).length;
   const el = h('div', { class: 'pvw', 'data-testid': 'plan-preview' },
     o.lead ? h('p', { class: 'pvw-lead', text: o.lead }) : null,
     h('div', { class: 'pvw-big' }, big, bigText),
     chipsEl, factList,
     cleanBox,
-    sect('Wird geändert', pv.will.length, willList, { open: total <= 12 || !!o.open, testid: 'pvw-will' }),
+    sect('Wird geändert', willRows.length, willList, { open: total <= 12 || !!o.open, testid: 'pvw-will' }),
+    optBox,
     sect('Weitere Änderungen', extraRows.length, h('ul', { class: 'pv-list' }, extraRows), { open: true, testid: 'pvw-extras' }),
     !cleanBox && actionRows.length ? sect('Einmalige Aufräum-Aktionen', actionRows.length, h('ul', { class: 'pv-list' }, actionRows), { open: true, testid: 'pvw-actions' }) : null,
     sect('Das passt nicht zusammen', conflictRows.length, h('ul', { class: 'pv-list' }, conflictRows), { open: true, testid: 'pvw-conflicts', note: 'Diese Anpassungen lässt VELOX weg – für dein System ist das die sichere Wahl.' }),
@@ -152,7 +205,15 @@ export function previewBody(ctx, pv, o = {}) {
         if (kind === 'action') return !o.cleanOptional || clean.on;
         return sel.has(keyOf(kind, i.id));
       });
-      return Object.assign({}, pv.plan, { items, options: Object.assign({}, pv.plan.options, o.planOptions || {}) });
+      const out = Object.assign({}, pv.plan, { items, options: Object.assign({}, pv.plan.options, o.planOptions || {}) });
+      if (opt) {
+        // the risk row decides: nothing ticked from it = a plain package that can never carry a risky tweak
+        const picked = items.filter(i => (i.kind || 'tweak') === 'tweak' && optIds.has(i.id));
+        const risky = picked.some(i => (tw(i.id).risk === 'risky'));
+        out.source = picked.length ? 'maximum' : 'package';
+        out.options = Object.assign({}, out.options, { allowRisky: risky });
+      }
+      return out;
     }
   };
 }

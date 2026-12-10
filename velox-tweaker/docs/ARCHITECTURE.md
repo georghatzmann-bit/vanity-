@@ -177,6 +177,7 @@ Tests run under pwsh 7 on Linux; the product runs on 5.1 on Windows. Code must w
 | `impact` | yes | 1 = kaum spürbar, 2 = spürbar, 3 = stark |
 | `risk` | yes | `safe` (no realistic downside), `moderate` (trade-off, e.g. a feature stops working), `risky` (security or stability trade-off — never in presets, never auto-picked) |
 | `warning` | risky: yes, moderate: recommended | German, ≤ 200 chars, the concrete downside ("Drucken geht danach nicht mehr.") |
+| `sources` | no (since 4.1; every tweak added in 4.1 has it) | 1–4 links `{ "title": "…", "url": "https://…" }` to where the claim comes from (Microsoft Learn, vendor docs). Shown as "Quellen" in the details of the row. Toggles only; https only; only links that were opened before they went in. |
 | `needs` | yes | `none`, `explorer` (Explorer restart), `logoff`, `reboot` |
 | `tags` | yes | from the vocabulary below |
 | `when` | no | applicability, all conditions must hold (below) |
@@ -341,7 +342,9 @@ every other job got 409 "busy". `Repair-WindowsImage -ScanHealth` loaded the DIS
 }
 ```
 
-Rules: every id must exist; no `risky` tweak in any preset; no `kind: action/remove` in presets except
+Since 4.1 a base may carry `optional` (the row "Noch mehr, mit Risiko" of `maximum`, see docs/V4-ARCHITECTURE.md §4): ids that are NOT in the base's `ids`, never automatic, may include `risky` ones - they only run through the plan source `maximum` with `allowRisky`.
+
+Rules: every id must exist; no `risky` tweak in any preset `ids`; no `kind: action/remove` in presets except
 the dedicated "Aufräumen" preset (cleanup actions allowed there); laptop preset contains no
 `laptop-bad` tweak. Planned presets: `safe` (Sicherer Boost), `gaming` (Gaming Max),
 `competitive` (Esport / Low Latency), `laptop` (Laptop & Akku), `privacy` (Datenschutz),

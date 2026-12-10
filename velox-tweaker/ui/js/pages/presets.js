@@ -198,11 +198,29 @@ export function autoPackage(ctx) {
   };
 }
 
-/** A composition as a plan of the source "package": what it switches on, what the Streamer-Modus takes away and its clean-up actions. */
-export function packagePlanObject(ctx, comp, source = 'package') {
+/**
+ * The optional row of a base ("Noch mehr, mit Risiko", data/presets.json base.optional, VELOX 4.1): the trade-off tweaks that are NOT part of
+ * the package. null when the base has none. Only a package the user chose by hand ever offers it - never "Automatisch passend".
+ */
+export function optionalOf(ctx, comp) {
+  const b = comp && comp.base ? byId(ctx, comp.base) : null;
+  const o = b && b.optional;
+  if (!o || !Array.isArray(o.ids) || !o.ids.length) return null;
+  const inPack = new Set(comp.ids);
+  const ids = o.ids.filter(id => ctx.byId.has(id) && !inPack.has(id));
+  return ids.length ? Object.assign({}, o, { ids }) : null;
+}
+
+/**
+ * A composition as a plan of the source "package": what it switches on, what the Streamer-Modus takes away and its clean-up actions.
+ * With `optional` (optionalOf) the plan is of the source "maximum" and carries the risk row too, so the preview can list it - off by
+ * default there; the preview hands back a plain "package" plan when nothing of it is ticked (ui/js/planview.js).
+ */
+export function packagePlanObject(ctx, comp, source = 'package', optional = null) {
   const isAction = (id) => (ctx.byId.get(id) || {}).kind === 'action';
   const p = presetPlan(ctx, comp);
-  return ctx.plan.make({ source, label: comp.name, ref: comp.key || '', on: comp.ids.filter(id => !isAction(id)), off: p.revert.map(r => r.id), actions: comp.ids.filter(isAction) });
+  const on = comp.ids.filter(id => !isAction(id)).concat(optional ? optional.ids : []);
+  return ctx.plan.make({ source: optional ? 'maximum' : source, label: comp.name, ref: comp.key || '', on, off: p.revert.map(r => r.id), actions: comp.ids.filter(isAction), options: optional ? { allowRisky: true } : {} });
 }
 
 /** The option set the preview gets for every package: a tick per change, the clean-up as one tick, Detweak first as a choice. */
@@ -354,6 +372,7 @@ export default {
           plan.actions.length ? row(plan.actions.length, plan.actions.length === 1 ? 'einmalige Aufräum-Aktion' : 'einmalige Aufräum-Aktionen') : null,
           plan.done.length ? row(plan.done.length, 'schon aktiv', 'muted') : null,
           plan.na.length ? row(plan.na.length, 'passen nicht zu deinem PC', 'muted') : null),
+        !auto && optionalOf(ctx, comp) ? h('div', { class: 'note note-warn pk-opt', 'data-testid': 'pk-optional' }, icon('alert', 15), h('span', { text: 'In der Vorschau wartet „' + optionalOf(ctx, comp).name + '“ (' + optionalOf(ctx, comp).ids.length + ' Schalter): aus, bis du sie selbst ansteckst. Nicht Teil dieses Pakets, nicht in den Zahlen oben.' })) : null,
         plan.x3d.length ? h('div', { class: 'note note-info pk-x3d', 'data-testid': 'pk-x3d' }, icon('cpu', 15), h('span', { text: 'Deine Ryzen-X3D-CPU mit zwei Chiplets braucht „Ausbalanciert“: ' + plan.x3d.map(t => t.name).join(', ') + ' lässt VELOX weg.' })) : null,
         feats.lost.length && !auto ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Fällt weg' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-lost' }, feats.lost.map(f => h('span', { class: 'pk-chip is-lost', text: f.text })))) : null,
         feats.kept.length && !auto ? h('div', { class: 'pk-feat' }, h('div', { class: 'pk-feat-head', text: 'Bleibt' }), h('div', { class: 'pk-chips', 'data-testid': 'pk-kept' }, feats.kept.map(f => h('span', { class: 'pk-chip', text: f.text })))) : null,
@@ -367,10 +386,11 @@ export default {
       if (running) return;
       running = true; render();
       try {
-        const plan = auto && a ? a.planObject() : packagePlanObject(ctx, comp);
+        const optional = auto ? null : optionalOf(ctx, comp);
+        const plan = auto && a ? a.planObject() : packagePlanObject(ctx, comp, 'package', optional);
         const o = auto && a
           ? { title: 'Automatisch passend', subtitle: 'Noch ist nichts passiert. Du siehst jede Änderung und kannst einzelne abwählen.', icon: 'sparkles', selectable: true, cleanOptional: true, confirmLabel: 'Optimieren', runTitle: 'Dein PC wird optimiert' }
-          : packageReviewOptions(ctx, comp);
+          : packageReviewOptions(ctx, comp, optional ? { optional } : {});
         o.beforeRun = (c) => { if (c.choices && c.choices.detweak) { ctx.navigate('detweak', { thenApply: comp.key }); return false; } return true; };
         await ctx.plan.go(plan, o);
       } finally { running = false; if (el.isConnected) render(); }

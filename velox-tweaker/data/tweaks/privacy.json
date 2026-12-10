@@ -1158,6 +1158,91 @@
         { "type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\OneDrive", "name": "PreventNetworkTrafficPreUserSignIn",
           "kind": "DWord", "value": 1, "default": null }
       ]
+    },
+    {
+      "id": "privacy.chrome-telemetry-off",
+      "name": "Chrome: Nutzungsdaten und Berichte aus",
+      "desc": "Chrome schickt keine Nutzungsstatistiken und Absturzberichte mehr an Google. Das Aufräum-Tool von Chrome meldet nichts mehr.",
+      "info": "Setzt drei Chrome-Richtlinien (MetricsReportingEnabled, UrlKeyedAnonymizedDataCollectionEnabled, ChromeCleanupReportingEnabled). Chrome zeigt dann in den Einstellungen „Von deiner Organisation verwaltet“; das ist nur die Anzeige. Surfen, Sync und Erweiterungen laufen wie bisher. Gilt nur, wenn Chrome installiert ist.",
+      "group": "Browser",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["privacy", "telemetry"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "name": "MetricsReportingEnabled", "kind": "DWord", "value": 0, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "name": "UrlKeyedAnonymizedDataCollectionEnabled", "kind": "DWord", "value": 0, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "name": "ChromeCleanupReportingEnabled", "kind": "DWord", "value": 0, "default": null}
+      ],
+      "sources": [
+        {"title": "Chrome-Unternehmensrichtlinien (Google)", "url": "https://chromeenterprise.google/policies/"}
+      ]
+    },
+    {
+      "id": "privacy.firefox-telemetry-off",
+      "name": "Firefox: Telemetrie und Studien aus",
+      "desc": "Firefox schickt keine Nutzungsdaten mehr an Mozilla, nimmt nicht an Studien teil und der Standardbrowser-Agent ruht.",
+      "info": "Setzt die Firefox-Richtlinien DisableTelemetry, DisableFirefoxStudies und DisableDefaultBrowserAgent. Firefox zeigt in den Einstellungen „Von deiner Organisation verwaltet“; das ist nur die Anzeige. Gilt nur, wenn Firefox installiert ist.",
+      "group": "Browser",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["privacy", "telemetry"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox", "name": "DisableTelemetry", "kind": "DWord", "value": 1, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox", "name": "DisableFirefoxStudies", "kind": "DWord", "value": 1, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Mozilla\\Firefox", "name": "DisableDefaultBrowserAgent", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Firefox-Richtlinien (Mozilla)", "url": "https://mozilla.github.io/policy-templates/"}
+      ]
+    },
+    {
+      "id": "privacy.autologgers-off",
+      "name": "Windows-Startprotokolle für Diagnose aus",
+      "desc": "Windows schreibt beim Start weniger Diagnose-Protokolle (DiagLog, ReadyBoot, Cellcore, Out-of-Box-Erlebnis, Telefon). Etwas weniger Schreibarbeit.",
+      "info": "Windows startet früh einige Mitschnitt-Sitzungen (AutoLogger) nur für spätere Fehlersuche. Microsoft empfiehlt sie für schlanke PCs abzuschalten. Der Gewinn ist klein (etwas weniger Datenträger- und CPU-Last beim Hochfahren). Nur vorhandene Sitzungen werden angefasst; die WLAN-Protokolle bleiben für die Fehlersuche an.",
+      "group": "Telemetrie",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "reboot",
+      "tags": ["boot", "telemetry"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger\\DiagLog", "name": "Start", "kind": "DWord", "value": 0, "default": 1, "onlyExisting": true},
+        {"type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger\\ReadyBoot", "name": "Start", "kind": "DWord", "value": 0, "default": 1, "onlyExisting": true},
+        {"type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger\\Cellcore", "name": "Start", "kind": "DWord", "value": 0, "default": 1, "onlyExisting": true},
+        {"type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger\\CloudExperienceHostOobe", "name": "Start", "kind": "DWord", "value": 0, "default": 1, "onlyExisting": true},
+        {"type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger\\WinPhoneCritical", "name": "Start", "kind": "DWord", "value": 0, "default": 1, "onlyExisting": true}
+      ],
+      "sources": [
+        {"title": "Windows für virtuelle Desktops optimieren: Aufgaben, Dienste, Traces (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/rds-vdi-recommendations-2004"},
+        {"title": "AutoLogger-Sitzungen (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/etw/configuring-and-starting-an-autologger-session"}
+      ]
+    },
+    {
+      "id": "privacy.workplace-join-off",
+      "name": "Keine Arbeits-/Schulkonto-Anmeldung am PC",
+      "desc": "Windows bietet nicht mehr an, den PC mit einem Arbeits- oder Schulkonto zu verbinden. Weniger Anmelde-Abfragen von Office und Co.",
+      "info": "Setzt die Richtlinie „BlockAADWorkplaceJoin“. Office und andere Microsoft-Apps fragen sonst gern „Dieses Konto überall in Windows verwenden?“. Mit dem Schalter bleibt die Anmeldung in der App erhalten, nur die Verbindung mit Windows selbst entfällt.",
+      "group": "Konten",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Ein Arbeits- oder Schulkonto lässt sich nicht mehr mit Windows verbinden (Firmen-PC, Intune): dann lass den Schalter aus.",
+      "needs": "none",
+      "tags": ["privacy", "quality-of-life"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WorkplaceJoin", "name": "BlockAADWorkplaceJoin", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Arbeitskonto-Abfrage von Windows verhindern (Microsoft Q&A)", "url": "https://learn.microsoft.com/en-us/answers/questions/792235/windows-10-pop-up-message-to-allow-my-organization.html"}
+      ]
     }
   ]
 }

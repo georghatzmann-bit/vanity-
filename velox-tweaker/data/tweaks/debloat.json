@@ -1409,6 +1409,85 @@
           "default": null
         }
       ]
+    },
+    {
+      "id": "debloat.chrome-background-off",
+      "name": "Chrome: kein Hintergrundbetrieb und kein Vorstart",
+      "desc": "Chrome läuft nach dem Schließen nicht im Hintergrund weiter und startet nicht schon beim Anmelden vor. Spart RAM und CPU im Spiel.",
+      "info": "Setzt BackgroundModeEnabled und StartupBoostEnabled. Sonst bleibt Chrome mit Erweiterungen im Hintergrund aktiv, auch wenn kein Fenster offen ist. Das Gegenstück zu den Edge-Schaltern. Chrome zeigt dann „Von deiner Organisation verwaltet“; das ist nur die Anzeige. Gilt nur, wenn Chrome installiert ist.",
+      "group": "Browser",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["bloat", "memory"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "name": "BackgroundModeEnabled", "kind": "DWord", "value": 0, "default": null},
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Google\\Chrome", "name": "StartupBoostEnabled", "kind": "DWord", "value": 0, "default": null}
+      ],
+      "sources": [
+        {"title": "Chrome-Unternehmensrichtlinien (Google)", "url": "https://chromeenterprise.google/policies/"}
+      ]
+    },
+    {
+      "id": "debloat.onedrive-backup-nag-off",
+      "name": "OneDrive: keine Ordner-Sicherungs-Abfrage",
+      "desc": "OneDrive fragt nicht mehr, ob Desktop, Dokumente und Bilder gesichert werden sollen. Die Abfrage taucht sonst immer wieder auf.",
+      "info": "Setzt die OneDrive-Richtlinie KFMBlockOptIn. Damit kann niemand versehentlich die Ordner-Sicherung einschalten. OneDrive selbst und bereits gesicherte Ordner bleiben wie sie sind. Wer die Sicherung bewusst nutzen will, lässt den Schalter aus.",
+      "group": "OneDrive",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Die Ordner-Sicherung (Desktop, Dokumente, Bilder) in OneDrive lässt sich nicht mehr einschalten.",
+      "needs": "none",
+      "tags": ["bloat", "quality-of-life"],
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\OneDrive", "name": "KFMBlockOptIn", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "OneDrive-Gruppenrichtlinien: Known Folder Move (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/sharepoint/use-group-policy"}
+      ]
+    },
+    {
+      "id": "debloat.spotlight-desktop-off",
+      "name": "Windows-Blickpunkt (Spotlight) auf dem Desktop aus",
+      "desc": "Auf dem Desktop erscheint kein „Mehr über dieses Bild erfahren“-Symbol und kein wechselndes Spotlight-Hintergrundbild mehr.",
+      "info": "Setzt die Richtlinie „Spotlight-Sammlung auf dem Desktop deaktivieren“. Dein gewähltes Hintergrundbild bleibt. Betrifft Windows 11, wo Spotlight auch als Desktop-Hintergrund laufen kann; unter Windows 10 passiert nichts.",
+      "group": "Spotlight",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "logoff",
+      "tags": ["ads", "bloat"],
+      "when": {"minBuild": 22000},
+      "actions": [
+        {"type": "reg", "path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent", "name": "DisableSpotlightCollectionOnDesktop", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Windows-Richtlinien „Experience“ inkl. Spotlight (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience"}
+      ]
+    },
+    {
+      "id": "debloat.spotlight-settings-off",
+      "name": "Blickpunkt-Tipps in Einstellungen und Willkommen aus",
+      "desc": "Die Einstellungen-App zeigt keine Blickpunkt-Empfehlungen mehr, und das „Willkommen bei Windows“-Fenster nach Updates bleibt aus.",
+      "info": "Setzt zwei Spotlight-Richtlinien (DisableWindowsSpotlightOnSettings, DisableWindowsSpotlightWindowsWelcomeExperience). Ergänzt „Windows-Blickpunkt auf dem Sperrbildschirm aus“. Betrifft nur Hinweise und Werbung, keine Funktion.",
+      "group": "Spotlight",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "logoff",
+      "tags": ["ads", "bloat"],
+      "actions": [
+        {"type": "reg", "path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent", "name": "DisableWindowsSpotlightOnSettings", "kind": "DWord", "value": 1, "default": null},
+        {"type": "reg", "path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent", "name": "DisableWindowsSpotlightWindowsWelcomeExperience", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "Windows-Richtlinien „Experience“ inkl. Spotlight (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-experience"}
+      ]
     }
   ]
 }

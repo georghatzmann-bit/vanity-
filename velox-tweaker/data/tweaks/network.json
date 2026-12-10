@@ -803,6 +803,46 @@
           "default": null
         }
       ]
+    },
+    {
+      "id": "network.nic-selective-suspend-off",
+      "name": "Netzwerkkarte: Selective Suspend aus",
+      "desc": "Verhindert, dass Windows eine USB-/WLAN-Netzwerkkarte kurz „einschlafen“ lässt. Hilft gegen kurze Aussetzer, kostet etwas Strom.",
+      "info": "Setzt den Standard-Treiberwert „*SelectiveSuspend“ auf aus. Er betrifft vor allem USB-WLAN-Sticks und USB-LAN-Adapter, die zwischen Datenpaketen in den Sparmodus gehen und beim Aufwachen Pakete verzögern. Wird nur an Karten geändert, die den Wert kennen. Zurück stellt den Treiber-Standard wieder her. Wirkt nach einem Neustart oder Neustart des Adapters.",
+      "group": "Netzwerkkarte",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "reboot",
+      "tags": ["network", "ping", "laptop-bad"],
+      "actions": [
+        {"type": "ps", "apply": "$kw = @('*SelectiveSuspend')\n$target = '0'\nforeach ($a in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)) {\n  foreach ($p in @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $kw -contains $_.RegistryKeyword })) {\n    $valid = @($p.ValidRegistryValues)\n    if ($valid.Count -gt 0 -and $valid -notcontains $target) { continue }\n    if ([string]$p.RegistryValue -ne $target) {\n      Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $p.RegistryKeyword -RegistryValue $target -NoRestart -ErrorAction Stop\n    }\n  }\n}\n", "revert": "$kw = @('*SelectiveSuspend')\n$target = '0'\nforeach ($a in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)) {\n  foreach ($p in @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $kw -contains $_.RegistryKeyword })) {\n    $valid = @($p.ValidRegistryValues)\n    if ($valid.Count -gt 0 -and $valid -notcontains $target) { continue }\n    Reset-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $p.RegistryKeyword -NoRestart -ErrorAction Stop\n  }\n}\n", "detect": "$kw = @('*SelectiveSuspend')\n$target = '0'\n$hit = 0\n$ok = $true\nforeach ($a in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue)) {\n  foreach ($p in @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $kw -contains $_.RegistryKeyword })) {\n    $valid = @($p.ValidRegistryValues)\n    if ($valid.Count -gt 0 -and $valid -notcontains $target) { continue }\n    $hit++\n    if ([string]$p.RegistryValue -ne $target) { $ok = $false }\n  }\n}\nif ($hit -eq 0) { $null } else { $ok }\n"}
+      ],
+      "sources": [
+        {"title": "NDIS Selective Suspend: *SelectiveSuspend (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-ndis-selective-suspend"},
+        {"title": "Set-NetAdapterAdvancedProperty (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/powershell/module/netadapter/set-netadapteradvancedproperty"}
+      ]
+    },
+    {
+      "id": "network.wpad-off",
+      "name": "Automatische Proxy-Suche (WPAD) aus",
+      "desc": "Windows sucht beim Verbinden nicht mehr im Netz nach einer Proxy-Konfiguration. Schnellerer Verbindungsaufbau und weniger Angriffsfläche.",
+      "info": "WPAD (Web Proxy Auto-Discovery) fragt im lokalen Netz nach einem „wpad“-Server. Zu Hause gibt es den nie; die Suche kostet aber Zeit und ist ein bekanntes Einfallstor, das Microsoft selbst zum Abschalten empfiehlt. Der Schalter setzt DisableWpad für den WinHTTP-Dienst (ab Windows 10 Version 1809).",
+      "group": "TCP/IP",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "In Firmen-, Schul- und Uni-Netzen, die den Proxy per WPAD verteilen, kommst du danach evtl. nicht mehr ins Internet.",
+      "needs": "reboot",
+      "tags": ["network", "ping"],
+      "when": {"minBuild": 17763},
+      "actions": [
+        {"type": "reg", "path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\\WinHttp", "name": "DisableWpad", "kind": "DWord", "value": 1, "default": null}
+      ],
+      "sources": [
+        {"title": "HTTP-Proxy-Funktionen abschalten: WPAD (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/disable-http-proxy-auth-features"}
+      ]
     }
   ]
 }

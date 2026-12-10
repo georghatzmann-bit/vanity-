@@ -230,12 +230,24 @@ Verlauf keeps telling them apart), a restore point bucket and whether risky twea
 | source | journal label | restore point bucket | risky allowed |
 |---|---|---|---|
 | `auto` PC optimieren, `package` Paket | `Preset: {label}` | preset | never |
+| `maximum` Paket Maximum (VELOX 4.1) | `Preset: {label}` | preset | only its optional row "Noch mehr, mit Risiko", and only with `allowRisky` (see below) |
 | `setup` Einrichtungs-Assistent | `Einrichtung: {label}` | preset | never |
 | `manual` Vormerken-Leiste, single switch | `{label}` (generated: `Tweaks: 3 aktiviert, 1 zurückgesetzt`) | toggles | with `allowRisky` (the UI asked when it was staged) |
 | `ai` KI-Vorschlag, `assistant` Frag VELOX | `KI-Plan ({label})` | plan | `ai`: with `allowRisky`; `assistant`: never |
 | `profile` | `Profil: {label}` | preset | never |
 | `apps` Apps entfernen | `{label}` | toggles | never |
 | `network`, `game`, `maintenance` | `{label}` / `Wartung: {label}` | plan / toggles / toggles | never |
+
+**The package "Maximum - alles rausholen" and its risk row (VELOX 4.1).** `data/presets.json` base `maximum` extends `competitive`
+(Esport) and holds every safe and moderate performance tweak - never a risky one and never one that lowers protection (`ids` is checked
+like every package). A base may also carry `optional` = `{ id, name, tagline, desc, ids }`, the row **"Noch mehr, mit Risiko"**: trade-off
+tweaks (CPU idle states off, timer policy, NTFS options, Speicher-Integrität off ...) that are NOT in `ids`, so they are never automatic and
+never part of "Automatisch passend" or a count. `tools/Validate-Catalog.ps1` enforces: ids exist, are toggles, are not safe, are not already
+in the package, no conflict with the package, only on a base that is not recommended for laptops. The Pakete page builds the plan with the
+source `maximum` and `allowRisky` so that the ONE preview can list the row - **off**: `previewBody` (`ui/js/planview.js`, option `optional`)
+leaves its changes unticked, one switch ticks the non-protection ones, protection switches (tag `security-off`) need their own tick, and
+`plan()` hands the plan back as source `package` with `allowRisky: false` when nothing of the row is ticked - so a plain package can never
+carry a risky tweak. The conflict rules (exclusive groups, X3D, `when` of desktop-only switches) apply to the row like to everything else.
 
 ### The pipeline (job `plan-apply`, `core/Plan.ps1 Invoke-VxPlanApplyJob`)
 

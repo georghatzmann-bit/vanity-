@@ -23,6 +23,9 @@ function Get-VxPlanSources {
     return [ordered]@{
         auto        = @{ name = 'PC optimieren (automatisch passend)'; format = 'Preset: {0}'; purpose = 'preset'; risky = $false }
         package     = @{ name = 'Paket'; format = 'Preset: {0}'; purpose = 'preset'; risky = $false }
+        # VELOX 4.1: the Maximum package. Its automatic part is as safe as any package; only its optional row "Noch mehr, mit Risiko"
+        # (data/presets.json "optional", off by default) may carry risky tweaks - and only with the ticked option allowRisky.
+        maximum     = @{ name = 'Maximum-Paket'; format = 'Preset: {0}'; purpose = 'preset'; risky = $true }
         setup       = @{ name = 'Einrichtungs-Assistent'; format = 'Einrichtung: {0}'; purpose = 'preset'; risky = $false }
         manual      = @{ name = 'Einzel-Anpassungen'; format = '{0}'; purpose = 'toggles'; risky = $true }
         ai          = @{ name = 'KI-Vorschlag'; format = 'KI-Plan ({0})'; purpose = 'plan'; risky = $true }

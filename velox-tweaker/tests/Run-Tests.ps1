@@ -3493,12 +3493,12 @@ function Get-PresetCombos($Ctx) {
     return $out
 }
 
-Test-Case 'presets' 'Baukasten (echte Daten): Basen sind echte Obermengen, Add-ons, Streamer nimmt weg, X3D, keine Konflikte in 128 Kombinationen' {
+Test-Case 'presets' 'Baukasten (echte Daten): Basen sind echte Obermengen, Add-ons, Streamer nimmt weg, X3D, keine Konflikte in 160 Kombinationen' {
     $realData = Join-Path $AppRoot 'data'
     $ctx = New-TestContext -DataDir $realData
     $ids = { param($k) @((Resolve-VxPreset $k).ids) }
-    $safe = & $ids 'safe'; $gaming = & $ids 'gaming'; $comp = & $ids 'competitive'; $laptop = & $ids 'laptop'
-    foreach ($pair in @(@('gaming', $gaming, $safe), @('competitive', $comp, $gaming), @('laptop', $laptop, $safe))) {
+    $safe = & $ids 'safe'; $gaming = & $ids 'gaming'; $comp = & $ids 'competitive'; $laptop = & $ids 'laptop'; $maxi = & $ids 'maximum'
+    foreach ($pair in @(@('gaming', $gaming, $safe), @('competitive', $comp, $gaming), @('maximum', $maxi, $comp), @('laptop', $laptop, $safe))) {
         $missing = @($pair[2] | Where-Object { $pair[1] -notcontains $_ })
         Assert-True ($missing.Count -eq 0 -and $pair[1].Count -gt $pair[2].Count) ('{0} ist eine echte Obermenge (fehlt: {1})' -f $pair[0], ($missing -join ', '))
     }
@@ -3535,8 +3535,8 @@ Test-Case 'presets' 'Baukasten (echte Daten): Basen sind echte Obermengen, Add-o
         }
         $n++
     }
-    Assert-Equal 128 $n '4 Basen × 32 Modul-Kombinationen'
-    Add-Note ('Presets: Sicher {0}, Gaming {1}, Esport {2}, Laptop {3}, Alles {4} Tweaks' -f $safe.Count, $gaming.Count, $comp.Count, $laptop.Count, @($all.ids).Count)
+    Assert-Equal 160 $n '5 Basen × 32 Modul-Kombinationen'
+    Add-Note ('Presets: Sicher {0}, Gaming {1}, Esport {2}, Maximum {3}, Laptop {4}, Alles {5} Tweaks' -f $safe.Count, $gaming.Count, $comp.Count, $maxi.Count, $laptop.Count, @($all.ids).Count)
 }
 
 Test-Case 'presets' 'Migration: alte Preset-ids (Journale, Detweak-Ziel, Website), KI-Ziele, Namen' {
@@ -3811,6 +3811,9 @@ $total = $script:Results.Count
 $failed = @($script:Results | Where-Object { -not $_.ok })
 Write-Host ''
 Write-Host '==================================================================='
+# ==================================================================== maximum (VELOX 4.1: neue Tweaks mit Quellen, Paket Maximum + Risiko-Zeile, tests/Maximum.Tests.ps1)
+. (Join-Path $TestRoot 'Maximum.Tests.ps1')
+
 foreach ($g in @($script:Results | Group-Object group)) {
     $f = @($g.Group | Where-Object { -not $_.ok }).Count
     Write-Host ("  {0,-12} {1,3} Tests, {2} fehlgeschlagen" -f $g.Name, $g.Count, $f)

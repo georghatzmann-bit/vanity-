@@ -266,6 +266,25 @@
       "actions": [
         { "type": "reg", "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\kernel", "name": "GlobalTimerResolutionRequests", "kind": "DWord", "value": 1, "default": null }
       ]
+    },
+    {
+      "id": "latency.audio-ducking-off",
+      "name": "Spiel-Lautstärke bleibt bei Sprachchat oben",
+      "desc": "Windows senkt die Lautstärke anderer Programme nicht mehr, sobald Discord, Teams oder ein anderer Anruf Sprache erkennt.",
+      "info": "Standardmäßig regelt Windows andere Töne bei „Kommunikationsaktivität“ um 80 % herunter, und das ist oft mitten im Spiel der Fall. Der Schalter setzt die Einstellung „Nichts unternehmen“ (wie im Dialog Sound > Kommunikation). Wirkt nach dem nächsten Abmelden.",
+      "group": "Audio",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "logoff",
+      "tags": ["audio", "quality-of-life"],
+      "actions": [
+        {"type": "reg", "path": "HKCU\\Software\\Microsoft\\Multimedia\\Audio", "name": "UserDuckingPreference", "kind": "DWord", "value": 3, "default": null}
+      ],
+      "sources": [
+        {"title": "Standard-Lautstärkeabsenkung bei Anrufen (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/stream-attenuation"}
+      ]
     }
   ]
 }

@@ -977,7 +977,9 @@ const PLAN_SOURCES = {
   ai: { name: 'KI-Vorschlag', format: 'KI-Plan ({0})', purpose: 'plan', risky: true }, assistant: { name: 'Frag VELOX', format: 'KI-Plan ({0})', purpose: 'plan', risky: false },
   profile: { name: 'Profil', format: 'Profil: {0}', purpose: 'preset', risky: false }, apps: { name: 'Apps entfernen', format: '{0}', purpose: 'toggles', risky: false },
   network: { name: 'Netzwerk', format: '{0}', purpose: 'plan', risky: false }, game: { name: 'Spiel', format: '{0}', purpose: 'toggles', risky: false },
-  maintenance: { name: 'Wartung', format: 'Wartung: {0}', purpose: 'toggles', risky: false }
+  maintenance: { name: 'Wartung', format: 'Wartung: {0}', purpose: 'toggles', risky: false },
+  // VELOX 4.1: Maximum package - the automatic part is safe, its optional row may carry risky tweaks (only with options.allowRisky)
+  maximum: { name: 'Maximum-Paket', format: 'Preset: {0}', purpose: 'preset', risky: true }
 };
 function planPreview(raw) {
   raw = raw || {};

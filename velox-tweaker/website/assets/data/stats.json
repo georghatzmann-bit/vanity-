@@ -1,17 +1,17 @@
 {
   "app": "4.0.0",
   "catalog": {
-    "tweaks": 474,
+    "tweaks": 499,
     "categories": 16,
     "risk": {
-      "safe": 293,
-      "moderate": 171,
+      "safe": 308,
+      "moderate": 181,
       "risky": 10
     },
     "detweak": 636,
     "cleanup": 37,
     "repair": 14,
-    "bases": 4,
+    "bases": 5,
     "addons": 5
   },
   "presets": [
@@ -35,6 +35,13 @@
       "type": "base",
       "tagline": "Jede Millisekunde zählt",
       "desc": "Alles aus „Gaming Max“ plus Energieplan „Ultimative Leistung“, hohe CPU-Priorität für beliebte Shooter und Extra-Tuning für Maus, Timer und Netzwerk. Mehr Strom und Wärme – für Desktop-PCs. Auf Ryzen-X3D-CPUs mit zwei Chiplets lässt VELOX den Energieplan automatisch weg."
+    },
+    {
+      "id": "maximum",
+      "name": "Maximum – alles rausholen",
+      "type": "base",
+      "tagline": "Jeder Leistungs-Hebel – Riskantes nur auf Wunsch",
+      "desc": "Alles aus „Esport“ plus jeder weitere Leistungs-Hebel, der sich sauber zurücknehmen lässt: Kerne wach, Mindesttakt hoch, ruhigerer Hintergrund, weniger Defender- und Telemetrie-Last, Netzwerk-Feinschliff. Mehr Strom und Wärme – nur für Desktop-PCs. Auf Ryzen-X3D-CPUs mit zwei Chiplets lässt VELOX Energieplan und Kern-Parken automatisch weg. Riskantes bietet die Vorschau getrennt an, aus."
     },
     {
       "id": "laptop",

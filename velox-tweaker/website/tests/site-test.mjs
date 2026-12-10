@@ -109,7 +109,7 @@ for (const [key, val] of [['games', stats.tuner.games], ['families', stats.games
 }
 const unesc = (t) => t.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const RISK_WORD = { safe: 'Sicher', moderate: 'Mittel' };
-check('index.html: the Tweak count in the "Erweitert" list = data/ (474)', new RegExp(`data-count="tweaks">${truth.tweaks}<`).test(indexHtml));
+check('index.html: the Tweak count in the "Erweitert" list = data/', new RegExp(`data-count="tweaks">${truth.tweaks}<`).test(indexHtml));
 { // the six rows of the "Erweitert" list are real catalog entries, with their real risk
   const rows = [...indexHtml.matchAll(/<li class="trow" data-name="[^"]*"><div class="tr-main"><p class="tr-name">([^<]+)<\/p><span class="risk risk-(safe|mid)">/g)].map((m) => [unesc(m[1]), m[2] === 'safe' ? 'safe' : 'moderate']);
   const want = stats.profiDemo.map((t) => [t.name, t.risk]);
@@ -761,7 +761,7 @@ console.log('\nFAQ');
   check('faq: an answer opens with a tap', await page.$eval('.faq details', (d) => d.open));
   const wide = await page.evaluate(() => [...document.querySelectorAll('table, .compare')].some((t) => t.getBoundingClientRect().right > innerWidth + 1));
   check('faq: the comparison table fits the phone (stacked rows)', !wide);
-  check('faq: the system requirements, SmartScreen note and the 474 count are on the page', /Systemvoraussetzungen/.test(await page.textContent('body')) && /Trotzdem ausführen/.test(await page.textContent('body')) && /474/.test(await page.textContent('#zahlen')));
+  check('faq: the system requirements, SmartScreen note and the tweak count are on the page', /Systemvoraussetzungen/.test(await page.textContent('body')) && /Trotzdem ausführen/.test(await page.textContent('body')) && new RegExp(String(truth.tweaks)).test(await page.textContent('#zahlen')));
   check('faq: no console errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }

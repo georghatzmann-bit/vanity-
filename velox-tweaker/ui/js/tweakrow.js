@@ -135,6 +135,8 @@ function fillDetails(ctx, t, box) {
   box.appendChild(h('div', { class: 'trow-details-inner' },
     t.info && h('p', { class: 'trow-info', text: t.info }),
     t.warning && h('div', { class: 'note note-warn' }, icon('alert', 15), h('span', { text: 'Nachteil: ' + t.warning })),
+    // VELOX 4.1: where the claim comes from (catalog field "sources": https links, opened outside the app)
+    Array.isArray(t.sources) && t.sources.length ? h('div', { class: 'trow-sources', 'data-testid': 'trow-sources' }, h('span', { class: 'trow-sources-h', text: 'Quellen' }), t.sources.map(x => h('a', { class: 'trow-source', href: x.url, target: '_blank', rel: 'noopener noreferrer', title: x.url }, icon('external', 12), h('span', { text: x.title })))) : null,
     // Presets & KI: "Genauer erklären" - a KI explanation of this tweak for THIS PC (pages/assistant.js)
     (t.kind || 'toggle') === 'toggle' && h('div', { class: 'trow-explain' }, button({ label: 'Genauer erklären', icon: 'sparkles', size: 'sm', variant: 'ghost', attrs: { 'data-testid': 'explain-' + t.id, title: 'KI erklärt dir diesen Tweak für deinen PC' }, onClick: () => import('./pages/assistant.js').then(m => m.openExplain(ctx, t.id)) })),
     (st === 'custom' || st === 'partial') && h('div', { class: 'note note-info' }, icon('info', 15), h('span', { text: st === 'partial' ? 'Nur ein Teil dieser Werte ist gesetzt – vermutlich von einem anderen Tweaker. Einschalten setzt alle Werte sauber; auf Windows-Standard setzt sie „Fremd-Tweaks“ zurück.' : 'Ein anderes Tool hat hier einen eigenen Wert eingetragen. Einschalten überschreibt ihn; auf Windows-Standard setzt ihn „Fremd-Tweaks“ zurück.' })),

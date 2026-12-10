@@ -291,6 +291,26 @@
       "actions": [
         { "type": "reg", "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "name": "DCSettingIndex", "kind": "DWord", "value": 0, "default": null }
       ]
+    },
+    {
+      "id": "power.max-cpu-state-100",
+      "name": "Höchster Prozessorstatus wieder auf 100 %",
+      "desc": "Stellt sicher, dass der Energieplan die CPU nicht auf z. B. 99 % deckelt. Ein Wert unter 100 % schaltet auf vielen CPUs den Turbo ab.",
+      "info": "Manche Hersteller- und Energiespar-Pläne begrenzen „Maximaler Prozessorstatus“ auf 99 % oder weniger; damit läuft die CPU nur noch mit Basistakt. Windows-Standard ist 100 %, dann steht der Schalter von Anfang an auf „aktiv“. Gilt nur am Netzteil und für den aktiven Energieplan.",
+      "group": "Prozessor",
+      "kind": "toggle",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": ["fps", "latency"],
+      "actions": [
+        {"type": "powersetting", "subgroup": "54533251-82be-4824-96c1-47b60b740d00", "setting": "bc5038f7-23e0-4960-96da-33abaf5935ec", "ac": 100, "dc": null, "default": {"ac": 100, "dc": 100}}
+      ],
+      "sources": [
+        {"title": "MaxPerformance / PROCTHROTTLEMAX (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-maxperformance"},
+        {"title": "powercfg-Befehle (Microsoft Learn)", "url": "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options"}
+      ]
     }
   ]
 }
