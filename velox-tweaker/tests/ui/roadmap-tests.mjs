@@ -16,7 +16,19 @@ export function registerRoadmap(H) {
   const ids = (page) => page.$$eval(card + ' li.plan-step', els => els.map(e => e.dataset.step));
   const stateOf = (page, id) => page.$eval(card + ' li.plan-step[data-step="' + id + '"]', e => e.dataset.state);
   const refresh = (page) => page.evaluate(() => window.__velox.roadmap.refresh().then(() => true));
-  const settle = async (page) => { await page.waitForFunction(() => window.__velox && !window.__velox.busy && !window.__velox.settling, null, { timeout: 30000 }); };
+  /** Waits until nothing runs and closes a finished job window (the Fremd-Tweaks scan the button starts shows one, like for a user). */
+  const settle = async (page) => {
+    await page.waitForFunction(() => window.__velox && !window.__velox.busy && !window.__velox.settling, null, { timeout: 60000 });
+    // a job window may open a moment after the job ended: look for it for a short while, close it like a user does
+    for (let i = 0, quiet = 0; i < 40 && quiet < 5; i++) {
+      if (await page.$('.layer:not(.closing) .job')) {
+        quiet = 0;
+        await page.waitForFunction(() => !document.querySelector('.layer:not(.closing) .job') || document.querySelector('.layer:not(.closing) .job .job-close:not([hidden])'), null, { timeout: 120000 });
+        if (await page.$('.layer:not(.closing) .job .job-close:not([hidden])')) await page.click('.layer:not(.closing) .job .job-close');
+        await page.waitForFunction(() => !document.querySelector('.layer:not(.closing) .job'), null, { timeout: 10000 });
+      } else { quiet++; await page.waitForTimeout(150); }
+    }
+  };
   const textOf = (page, sel) => page.textContent(sel).then(x => (x || '').replace(/\s+/g, ' ').trim());
   /** The real network test, started "somewhere else" (a user on the Netzwerk page would do the same). */
   async function networkTest(t) {
@@ -31,6 +43,8 @@ export function registerRoadmap(H) {
   }
   /** Screenshots show the top of Start (the page may have been scrolled by a click lower down). */
   const topShot = async (page, name) => { await page.evaluate(() => { for (const e of [document.getElementById('main'), document.getElementById('view'), document.scrollingElement]) if (e) e.scrollTop = 0; }); await page.waitForTimeout(450); await shot(page, name); };
+  /** Opens a step (its text and buttons) - the first open one is already. */
+  const openStep = async (page, id) => { const sel = card + ' li.plan-step[data-step="' + id + '"]'; if (!(await page.$eval(sel, e => e.classList.contains('is-active')))) await page.click(sel + ' [data-testid="plan-step-title"]'); };
   /** A plan that has the network step: an earlier suite may have left a network test in the history (it is not part of this test's PC). */
   const freshPlan = async (t) => { await api(t.server, 'DELETE', '/api/net/history'); await api(t.server, 'POST', '/api/roadmap', { action: 'restart' }); };
   /** The step's own "Überspringen" (opens the step first when it is not the open one). */
@@ -41,6 +55,13 @@ export function registerRoadmap(H) {
     await page.click(sel + ' [data-testid="plan-skip"]');
     await page.waitForFunction((x) => document.querySelector(x).dataset.state === 'skipped', sel, { timeout: 25000 });
   };
+  /** Back to Start by the sidebar (and a clear message when the sidebar cannot be clicked). */
+  const goStart = async (page) => {
+    try { await page.click('#nav .nav-item[data-hub="start"]', { timeout: 10000 }); } catch (e) {
+      const st = await page.evaluate(() => { const n = document.querySelector('#nav .nav-item[data-hub="start"]'); const r = n.getBoundingClientRect(); const e2 = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { rect: [r.x, r.y, r.width, r.height], hit: e2 && (e2.tagName + '.' + e2.className), layers: [...document.querySelectorAll('.layer')].map(l => l.className), job: (document.querySelector('.layer .job') || {}).dataset && document.querySelector('.layer .job').dataset.job, busy: window.__velox.busy, hash: location.hash }; });
+      throw new Error('the sidebar "Start" cannot be clicked: ' + JSON.stringify(st));
+    }
+  };
   const GROQ_KEY = 'gsk_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4';
 
   // ------------------------------------------------------------------ appearance
@@ -50,7 +71,10 @@ export function registerRoadmap(H) {
     const d = await get(t);
     assert(d.state.status === 'open' && d.state.offered && d.title === 'Dein Plan', 'state: ' + JSON.stringify(d.state));
     const dom = await ids(page);
-    assert(dom.length >= 3 && dom.length <= 5, 'three to five steps: ' + dom);
+    assert(dom.length >= 3 && dom.length <= 6, 'three to six steps: ' + dom);
+    const CHAIN = ['detweak', 'cleanup', 'package', 'doctor', 'games', 'bios', 'network'];   // the fixed order: reset foreign tweaks, clean, optimise, games, BIOS, network
+    assert(dom.every((x, i) => i === 0 || CHAIN.indexOf(x) > CHAIN.indexOf(dom[i - 1])), 'the fixed chain order: ' + dom);
+    if (MOCK) assert(dom.join() === 'detweak,cleanup,package,games,bios,network', 'mock: the whole chain: ' + dom);
     assert(dom.join() === d.steps.map(s => s.id).join(), 'the card shows the backend steps in the backend order: ' + dom + ' vs ' + d.steps.map(s => s.id));
     const w = d.steps.map(s => s.weight);
     assert(w.every((x, i) => i === 0 || x <= w[i - 1]), 'ordered by effect: ' + w);
@@ -188,6 +212,7 @@ export function registerRoadmap(H) {
     const d = await get(t);
     const pkg = d.steps.find(s => s.id === 'package');
     if (pkg) {
+      await openStep(page, 'package');
       await page.click(card + ' li.plan-step[data-step="package"] [data-testid="plan-go"]');
       await page.waitForSelector('[data-testid="plan-preview"]', { timeout: 30000 });
       assert(await page.$('[data-testid="pvw-confirm"]'), 'the one preview of the Plan-Motor, with its confirm button - nothing was applied yet');
@@ -197,7 +222,7 @@ export function registerRoadmap(H) {
       assert((await get(t)).steps.find(s => s.id === 'package').state === 'todo', 'cancelling changes nothing');
     }
     for (const s of d.steps.filter(x => x.action === 'page')) {
-      await page.click('#nav .nav-item[data-hub="start"]');
+      await goStart(page);
       await page.waitForSelector('.page[data-page="overview"]');
       await planOn(page, 'open');
       const title = card + ' li.plan-step[data-step="' + s.id + '"] [data-testid="plan-step-title"]';
@@ -206,6 +231,7 @@ export function registerRoadmap(H) {
       await page.waitForSelector('.page[data-page="' + s.page + '"]', { timeout: 15000 });
       const hub = await page.evaluate((p) => window.__velox.hubOf(p).id, s.page);
       assert(await page.$eval('#nav .nav-item[data-hub="' + hub + '"]', e => e.classList.contains('is-plan-target')), s.id + ': the target area is marked quietly');
+      await settle(page);   // the scan the button may start shows its job window, like for a user
       assert(await page.evaluate(() => !document.querySelector('.layer, .scrim'), null), s.id + ': nothing dims the page');
     }
   }, { einfach: true, plan: true });
@@ -238,15 +264,79 @@ export function registerRoadmap(H) {
     const page = await openApp(t, '');
     await planOn(page, 'open');
     const d = await get(t);
-    assert(d.steps[0].id === 'package', 'the package comes first: ' + d.steps.map(x => x.id));
+    assert(d.steps.some(x => x.id === 'package'), 'the package step is there: ' + d.steps.map(x => x.id));
+    await openStep(page, 'package');
     await page.click(card + ' li.plan-step[data-step="package"] [data-testid="plan-go"]');
     await page.waitForSelector('[data-testid="plan-preview"]', { timeout: 30000 });
     await page.click('[data-testid="pvw-confirm"]');
     await page.waitForFunction((sel) => { const e = document.querySelector(sel + ' li.plan-step[data-step="package"]'); return !!e && e.dataset.state === 'done'; }, card, { timeout: 120000 });
-    assert(/^1 von \d+ erledigt/.test(await textOf(page, '[data-testid="plan-count"]')), 'the count follows: ' + await textOf(page, '[data-testid="plan-count"]'));
+    // the package of "PC optimieren" has its clean-up part: the clean-up step ticks with it (when there is one)
+    assert(/^[12] von \d+ erledigt/.test(await textOf(page, '[data-testid="plan-count"]')), 'the count follows: ' + await textOf(page, '[data-testid="plan-count"]'));
     assert((await ids(page)).join() === d.steps.map(x => x.id).join(), 'the plan keeps its steps and their order');
     assert((await api(t.server, 'GET', '/api/hints')).json.hints.every(x => x.id !== 'recommend'), 'the hint "recommend" is gone too (one finding, one place)');
-    assert((await get(t)).steps[0].state === 'done', 'the backend agrees');
+    assert((await get(t)).steps.find(x => x.id === 'package').state === 'done', 'the backend agrees');
+  }, { einfach: true, plan: true });
+
+  test('Dein Plan: erst zurücksetzen, dann aufräumen – Schritt 1 gibt es nur bei Fremd-Tweaks, beide haken sich ab, wenn der Nutzer es anderswo tut; ehrlicher Text', async (t) => {
+    if (!MOCK) {
+      // a real PC state: the simulated PC has foreign tweaks and a full temp folder - find them like the page does
+      const scan = await (async () => { const r = await api(t.server, 'POST', '/api/jobs', { type: 'detweak-scan', params: {} }); for (let i = 0; i < 300; i++) { const j = (await api(t.server, 'GET', '/api/jobs/' + r.json.jobId)).json; if (j.status !== 'running') return j; await new Promise(x => setTimeout(x, 200)); } throw new Error('detweak-scan hangs'); })();
+      assert(scan.status === 'done', 'detweak-scan ran');
+    }
+    await freshPlan(t);
+    const page = await openApp(t, '');
+    await planOn(page, 'open');
+    const d = await get(t);
+    const ids0 = d.steps.map(x => x.id);
+    assert(ids0[0] === 'detweak' && ids0[1] === 'cleanup', 'step 1 is Fremd-Tweaks, step 2 Aufräumen: ' + ids0);
+    const s1 = d.steps[0];
+    assert(/Windows-Standard/.test(s1.text) && /in die Quere/.test(s1.text) && /rückgängig/.test(s1.text) && /nur bekannte Fremd-Tweaks/.test(s1.text), 'why first, and honest about what VELOX can see: ' + s1.text);
+    assert(await page.$eval(card + ' li.plan-step[data-step="detweak"]', e => e.classList.contains('is-active')), 'step 1 is the open one');
+    await topShot(page, 'plan-chain-1360');
+    // "Jetzt machen" leads straight to the scan of the Fremd-Tweaks page / the clean-up page (their own preview)
+    await page.click(card + ' li.plan-step[data-step="detweak"] [data-testid="plan-go"]');
+    await page.waitForSelector('.page[data-page="detweak"]', { timeout: 15000 });
+    await settle(page);
+    if (!MOCK) assert(await page.$('[data-testid="detweak-scan"]'), 'the page is the one with the scan');
+    if (process.env.PLAN_DEBUG) console.log(JSON.stringify(await page.evaluate(() => { const n = document.querySelector('#nav .nav-item[data-hub="start"]'); const r = n.getBoundingClientRect(); const e = document.elementFromPoint(r.x + 10, r.y + 10); return { r: [r.x, r.y, r.width, r.height], top: e && (e.className + ' ' + e.id), inert: document.getElementById('app').hasAttribute('inert'), layers: document.querySelectorAll('.layer').length, layer: (document.querySelector('.layer') || {}).className }; })));
+    await goStart(page);
+    await planOn(page, 'open');
+    await openStep(page, 'cleanup');
+    await page.click(card + ' li.plan-step[data-step="cleanup"] [data-testid="plan-go"]');
+    await page.waitForSelector('.page[data-page="cleanup"]', { timeout: 15000 });
+    await settle(page);
+    if (process.env.PLAN_DEBUG) console.log('cleanup', JSON.stringify(await page.evaluate(() => { const n = document.querySelector('#nav .nav-item[data-hub="start"]'); const r = n.getBoundingClientRect(); return { r: [r.x, r.y, r.width, r.height], hash: location.hash, busy: !!window.__velox.busy, cs: getComputedStyle(n).transform }; })));
+    // the user does both somewhere else
+    await mockCtl(t, { fix: 'detweak' });
+    await mockCtl(t, { fix: 'cleanup' });
+    if (!MOCK) {
+      const run = async (type, params) => { const r = await api(t.server, 'POST', '/api/jobs', { type, params }); for (let i = 0; i < 600; i++) { const j = (await api(t.server, 'GET', '/api/jobs/' + r.json.jobId)).json; if (j.status !== 'running') return j; await new Promise(x => setTimeout(x, 200)); } throw new Error(type + ' hangs'); };
+      const sc = await run('detweak-scan', {});
+      const keys = sc.result.items.filter(x => x.source !== 'velox').map(x => x.key);
+      assert(keys.length >= 1, 'foreign tweaks to reset: ' + keys.length);
+      const rs = await run('detweak', { keys, commands: [], thenApply: [], restorePoint: false });
+      assert(rs.status === 'done' && rs.result.reset >= 1, 'reset ran: ' + JSON.stringify(rs.result || rs.error));
+      const cl = await run('run-action', { ids: ['cleanup.user-temp'], confirmOptIn: false });
+      assert(cl.status === 'done', 'clean-up ran: ' + (cl.error || cl.status));
+    }
+    await goStart(page);
+    await planOn(page, 'open');
+    await refresh(page);
+    await page.waitForFunction((sel) => ['detweak', 'cleanup'].every(id => { const e = document.querySelector(sel + ' li.plan-step[data-step="' + id + '"]'); return e && e.dataset.state === 'done'; }), card, { timeout: 30000 });
+    assert(/^2 von \d+ erledigt/.test(await textOf(page, '[data-testid="plan-count"]')), 'two done: ' + await textOf(page, '[data-testid="plan-count"]'));
+    if (ids0[2]) assert(await page.$eval(card + ' li.plan-step[data-step="' + ids0[2] + '"]', e => e.classList.contains('is-active')), 'the next open step moved up (' + ids0[2] + ', the package when there is one)');
+    await topShot(page, 'plan-chain-ticked-1360');
+  }, { einfach: true, plan: true });
+
+  test('Dein Plan: ohne Fremd-Tweaks und mit kleinem Temp-Ordner fehlen Schritt 1 und 2 – „Schon erledigt“ sagt es', async (t) => {
+    if (!MOCK) return;   // the real simulated PC has both findings (the test above); the rules are in tests/Roadmap.Tests.ps1
+    await mockCtl(t, { reset: true, facts: { foreign: 0, tempMB: 60 } });
+    await api(t.server, 'POST', '/api/roadmap', { action: 'restart' });
+    const page = await openApp(t, '');
+    await planOn(page, 'open');
+    const ids1 = await ids(page);
+    assert(!ids1.includes('detweak') && !ids1.includes('cleanup') && ids1[0] === 'package', 'the chain starts at the package: ' + ids1);
+    assert(/Schon erledigt: .*Keine Fremd-Tweaks gefunden/.test(await textOf(page, '[data-testid="plan-already"]')), 'says so: ' + await textOf(page, '[data-testid="plan-already"]'));
   }, { einfach: true, plan: true });
 
   test('Dein Plan: alles erledigt oder übersprungen – ein ruhiger Abschluss, einmal; danach keine Wiederholung', async (t) => {
@@ -336,7 +426,7 @@ export function registerRoadmap(H) {
       await api(s, 'POST', '/api/settings', { introMode: 'off', advanced: 'none', setup: { done: false } });
       const t2 = Object.assign(Object.create(t), { server: s });
       const page = await openApp(t2, 'overview');
-      await page.waitForSelector('[data-testid="setup"]', { timeout: 60000 });
+      await page.waitForSelector('[data-testid="setup"]', { timeout: 60000 }).catch(async (e) => { throw new Error(e.message.split('\n')[0] + ' | ' + JSON.stringify(await page.evaluate(() => ({ setup: window.__velox.settings.setup, busy: window.__velox.busy, scanning: window.__velox.scanning, splash: !document.getElementById('splash').hidden, dataSplash: document.getElementById('app').hasAttribute('data-splash'), profile: !!window.__velox.state.profile })))); });
       await page.waitForTimeout(1500);
       assert(await page.$eval(card, e => e.hidden), 'while the wizard is open there is no plan');
       assert((await get(t2)).state.status === 'pending', 'not built yet: it waits for the wizard');

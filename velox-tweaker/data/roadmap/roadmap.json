@@ -1,11 +1,11 @@
 {
   "version": 1,
   "about": "Texte, Gewichte und Bedingungen des Fahrplans „Dein Plan“ (core/Roadmap.ps1) – die EINE Einführung von VELOX 4.1: ersetzt die frühere Tour. Ein Schritt entsteht NUR aus einem echten Befund dieses PCs (Scan, Spiele-Erkennung, PC-Doktor, BIOS-Check, Netzwerk-Verlauf, Pakete); die Reihenfolge folgt 'weight'. Platzhalter wie {n}, {preset}, {names}, {items}, {summary} füllt das Backend mit echten Werten. Die KI darf diese Texte nur umformulieren (Job roadmap-words), nie Schritte erfinden. 'hints' = Hinweise (data/hints/hints.json), die der Schritt abdeckt: solange er offen ist, steht dasselbe nicht noch einmal auf der Karte „Hier zuerst“. 'page' = Seite aus data/register.json; 'action' = was „Jetzt machen“ tut ('package' startet die Vorschau von „PC optimieren“, sonst führt der Knopf zur Seite).",
-  "settings": { "maxSteps": 5, "recommendedMin": 3, "netOldDays": 30, "maxGameNames": 3, "gamesDoneAt": 3 },
+  "settings": { "maxSteps": 6, "recommendedMin": 3, "netOldDays": 30, "maxGameNames": 3, "gamesDoneAt": 3, "cleanupMinTempMB": 500 },
   "title": "Dein Plan",
   "intro": {
-    "fresh": "Das machst du am besten zuerst – in dieser Reihenfolge. Nichts davon passiert ohne deinen Klick, und alles geht wieder zurück.",
-    "update": "Schön, dass du wieder da bist. Das würde ich dir jetzt vorschlagen – in dieser Reihenfolge, jederzeit überspringbar.",
+    "fresh": "Der beste Weg: erst Altlasten zurücksetzen, dann aufräumen, dann optimieren – in dieser Reihenfolge. Nichts davon passiert ohne deinen Klick, und alles geht wieder zurück.",
+    "update": "Schön, dass du wieder da bist. Mein Vorschlag: erst Altlasten zurücksetzen, dann aufräumen, dann optimieren – jederzeit überspringbar.",
     "empty": "Auf deinem PC ist gerade nichts Dringendes offen."
   },
   "outro": { "text": "Fragen? Frag VELOX – in eigenen Worten, wie du es einem Freund sagen würdest.", "cta": "Frag VELOX", "page": "assistant" },
@@ -14,10 +14,21 @@
     "skipped": { "title": "Alles klar", "text": "Du hast die Schritte übersprungen. Über das „?“ oben rechts bekommst du den Plan jederzeit wieder." }
   },
   "kinds": {
+    "detweak": {
+      "weight": 110, "page": "detweak", "action": "page", "cta": "Jetzt machen", "hints": [],
+      "title": "Erst Fremd-Tweaks zurücksetzen",
+      "text": "{n} Einstellungen anderer Tools stehen nicht auf Windows-Standard. Setz sie zuerst zurück: So kommen sich alte Tweaks und VELOX nicht in die Quere, und alles bleibt mit einem Klick rückgängig. VELOX erkennt nur bekannte Fremd-Tweaks, nicht jede Änderung."
+    },
+    "cleanup": {
+      "weight": 105, "page": "cleanup", "action": "page", "cta": "Jetzt machen", "hints": [],
+      "title": "Dann den PC aufräumen",
+      "text": "Allein im Temp-Ordner liegen rund {size}. Die Vorschau zeigt dir vorher, was gelöscht wird – so startet die Optimierung auf einem sauberen PC."
+    },
     "package": {
       "weight": 100, "page": "presets", "action": "package", "cta": "Jetzt machen", "hints": ["recommend"],
-      "title": "Erst ein Paket wählen",
-      "text": "{n} sichere Anpassungen für deinen PC sind noch aus („{preset}“). Du siehst jede vorher in der Vorschau und nimmst alles mit einem Klick zurück."
+      "title": "Dann optimieren: ein Paket wählen",
+      "text": "{n} sichere Anpassungen für deinen PC sind noch aus („{preset}“). Du siehst jede vorher in der Vorschau und nimmst alles mit einem Klick zurück.",
+      "textDesktop": "{n} sichere Anpassungen für deinen PC sind noch aus („{preset}“). Du siehst jede vorher in der Vorschau und nimmst alles mit einem Klick zurück. Wer mehr will: Auf Desktop-PCs gibt es unter „Pakete“ zusätzlich „Maximum“."
     },
     "doctor": {
       "weight": 90, "page": "doctor", "action": "page", "cta": "Jetzt machen", "hints": ["doctor.*"],
@@ -30,7 +41,7 @@
       "text": "VELOX hat {names} auf deinem PC gefunden. Ein Klick pro Spiel stellt Priorität, Grafikkarte und Vollbild passend ein – und geht jederzeit zurück."
     },
     "bios": {
-      "weight": 70, "weightHigh": 85, "page": "bios", "action": "page", "cta": "Jetzt machen", "hints": ["bios.high", "bios.open"],
+      "weight": 70, "page": "bios", "action": "page", "cta": "Jetzt machen", "hints": ["bios.high", "bios.open"],
       "title": "Im BIOS: {items}",
       "text": "Im BIOS ist noch aus: {items}. Das bringt deinem PC bei Spielen etwas. VELOX zeigt dir Schritt für Schritt, wo du es findest.",
       "textGames": "Im BIOS ist noch aus: {items} – das brauchen {games}. VELOX zeigt dir Schritt für Schritt, wo du es findest.",
@@ -44,6 +55,7 @@
     }
   },
   "already": {
+    "detweak": "Keine Fremd-Tweaks gefunden.",
     "package": "Dein Paket „{label}“ ist schon angewendet.",
     "games": "Deine Spiele sind schon geboostet.",
     "bios": "Dein BIOS-Check ist sauber."
@@ -54,7 +66,8 @@
       "items": [
         { "id": "maximum", "title": "Paket „Maximum“", "text": "Für alle, die alles herausholen wollen. Was Risiko hat, ist eine eigene Zeile – aus, bis du sie selbst einschaltest.", "page": "presets", "requires": ["preset:maximum"] },
         { "id": "bios", "title": "BIOS mit wenigen Tasten", "text": "Zu jeder Einstellung zeigt VELOX den genauen Menüpfad deines Herstellers und prüft danach nach. Beim Update bereitet VELOX den USB-Stick vor und startet ins BIOS – bei ASUS findet es die neue Version selbst, bei MSI, Gigabyte und ASRock legst du die Datei gegebenenfalls selbst in den Download-Ordner. Geflasht wird nie ohne dich.", "page": "bios", "requires": ["job:bios-plan"] },
-        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues Startbild – und wenn eine Änderung geklappt hat, sagt dir VELOX das jetzt ruhig unten im Fenster.", "page": "" }
+        { "id": "plan", "title": "Dein Plan: erst zurücksetzen, dann aufräumen, dann optimieren", "text": "Dein PC startet sauber: VELOX setzt Fremd-Tweaks zurück, räumt auf und optimiert danach – jeder Schritt mit Vorschau und überspringbar.", "page": "" },
+        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues 3D-Startbild, und der erste PC-Check läuft schon dahinter. Wenn eine Änderung geklappt hat, sagt dir VELOX das ruhig unten im Fenster.", "page": "" }
       ]
     }
   ]

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const defaults = () => ({
-  packageOpen: 24, preset: 'Gaming', games: ['FiveM', 'Fortnite'], boosted: [], bios: { ids: ['ram-profile', 'rebar'], games: ['FiveM'], high: 1 },
+  foreign: 7, tempMB: 3420, packageOpen: 24, preset: 'Gaming', games: ['FiveM', 'Fortnite'], boosted: [], bios: { ids: ['ram-profile', 'rebar'], games: ['FiveM'], high: 1 },
   doctor: null, netAt: '', packageRun: null, scanned: true
 });
 
@@ -33,11 +33,13 @@ export function createRoadmap({ appRoot, now, version, W }) {
   function snapshot() {
     const f = S.fx; const out = [];
     const t = D.settings;
+    if (f.foreign > 0) out.push({ id: 'detweak', kind: 'detweak', weight: D.kinds.detweak.weight, data: { n: f.foreign } });
+    if (f.tempMB >= t.cleanupMinTempMB) out.push({ id: 'cleanup', kind: 'cleanup', weight: D.kinds.cleanup.weight, data: { tempMB: f.tempMB } });
     if (f.packageOpen >= t.recommendedMin) out.push({ id: 'package', kind: 'package', weight: D.kinds.package.weight, data: { n: f.packageOpen, preset: f.preset } });
     if (f.doctor) out.push({ id: 'doctor', kind: 'doctor', weight: D.kinds.doctor.weight, data: f.doctor });
     const open = f.games.filter(n => !boosted().has(n.toLowerCase()));
     if (open.length) out.push({ id: 'games', kind: 'games', weight: D.kinds.games.weight, data: { names: open } });
-    if (f.bios.ids.length) out.push({ id: 'bios', kind: 'bios', weight: f.bios.high ? D.kinds.bios.weightHigh : D.kinds.bios.weight, data: { ids: f.bios.ids.slice(), games: (f.bios.games || []).slice() } });
+    if (f.bios.ids.length) out.push({ id: 'bios', kind: 'bios', weight: D.kinds.bios.weight, data: { ids: f.bios.ids.slice(), games: (f.bios.games || []).slice() } });
     if (!f.netAt) out.push({ id: 'network', kind: 'network', weight: D.kinds.network.weight, data: {} });
     return out.sort((a, b) => b.weight - a.weight).slice(0, t.maxSteps).map(s => Object.assign(s, { skipped: false, doneAt: '', createdAt: S.createdAt }));
   }
@@ -49,12 +51,15 @@ export function createRoadmap({ appRoot, now, version, W }) {
     S.createdAt = now();
     S.steps = snapshot();
     S.already = [];
+    if (!S.steps.some(s => s.kind === 'detweak') && S.fx.foreign === 0) S.already.push(D.already.detweak);
     if (!S.steps.some(s => s.kind === 'package') && S.fx.packageRun) S.already.push(fmt(D.already.package, { label: S.fx.packageRun }));
     S.status = S.steps.length === 0 && !whatsNew() ? 'done' : 'open';
   }
   function now_(s) {
     const f = S.fx; const kind = D.kinds[s.kind];
     let title = kind.title; let text = kind.text; let done = false; let sig = '';
+    if (s.kind === 'detweak') { done = f.foreign === 0; text = fmt(text, { n: f.foreign || s.data.n }); sig = String(f.foreign); }
+    if (s.kind === 'cleanup') { const mb = f.tempMB || s.data.tempMB; done = f.tempMB < D.settings.cleanupMinTempMB; text = fmt(text, { size: mb >= 1024 ? (Math.round(mb / 102.4) / 10).toString().replace('.', ',') + ' GB' : mb + ' MB' }); sig = String(mb); }
     if (s.kind === 'package') { done = f.packageOpen < D.settings.recommendedMin; text = fmt(text, { n: f.packageOpen, preset: f.preset }); sig = f.packageOpen + '|' + f.preset; }
     if (s.kind === 'doctor') { title = fmt(title, { area: s.data.title }); text = fmt(text, { summary: s.data.summary }); done = !f.doctor; sig = s.data.area; }
     if (s.kind === 'games') { const b = boosted(); const left = s.data.names.filter(n => !b.has(n.toLowerCase())); done = (s.data.names.length - left.length) >= Math.min(s.data.names.length, D.settings.gamesDoneAt); const names = left.length ? left : s.data.names; text = fmt(text, { names: names.length > D.settings.maxGameNames ? names.slice(0, D.settings.maxGameNames - 1).join(', ') + ' und ' + (names.length - D.settings.maxGameNames + 1) + ' weitere' : list(names) }); sig = names.join(','); }
@@ -156,6 +161,8 @@ export function createRoadmap({ appRoot, now, version, W }) {
     if (b.reset) reset();
     if (b.facts) Object.assign(S.fx, b.facts);
     if (b.fix === 'package') S.fx.packageOpen = 0;
+    if (b.fix === 'detweak') S.fx.foreign = 0;
+    if (b.fix === 'cleanup') S.fx.tempMB = 40;
     if (b.fix === 'games') S.fx.boosted = S.fx.games.slice();
     if (b.fix === 'bios') S.fx.bios = { ids: [], games: [], high: 0 };
     if (b.fix === 'doctor') S.fx.doctor = null;

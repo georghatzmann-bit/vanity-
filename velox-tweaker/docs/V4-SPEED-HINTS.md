@@ -171,7 +171,7 @@ There is no tour any more: "Dein Plan" (section 8) is the first-start introducti
 | progress from `job.partial` | `onScanUpdate` (app.js): the splash / chip say „Scan: 120 von 418“ once the hardware is read, the profile appears on Start as the hardware stage grows, the quick statuses are applied once (`stage = statuses`), the rest comes with the result |
 | tweak list | `renderList().update()` repaints at most once per frame and only rows whose signature (status, applicable, pending, effective, reason) changed; the page's rail counts and head follow once per frame; rows use `content-visibility: auto` (tempo.css); the category rail already shows one category at a time and builds it in chunks |
 | long tasks | `ui/js/perf.js` records `window.__veloxPerf` (longtask observer); the UI test visits 12 pages and the whole 470-row list and fails above 350 ms for one task (measured: <= 81 ms on the dev box, mock). Non-urgent work runs in `idle()` (the hints fetch) |
-| intro | the first start of a window profile plays the long intro, later starts play the short one even when the setting says „Lang“ (`localStorage velox.introPlayed`); the app waits at most 1.4 s for the short one; Einstellungen › Abspielen still plays the long one; the label of the setting says so |
+| intro | the first start of a window profile plays the long intro, later starts play the short one even when the setting says „Lang“ (`localStorage velox.introPlayed`); the app waits at most 1.4 s for the short one (VELOX 4.2: the intro is a rendered video - the first scan starts while it plays, its heavy result is applied after the motion); Einstellungen › Abspielen still plays the long one; the label of the setting says so |
 | animations | `html.is-hidden` (window hidden) and `html.has-layer` (dialog / job overlay open) pause every endless animation of the page behind (tempo.css); the long covers' blurred backdrop is baked once on a 28 px canvas (`preBlur`, `gamekit.js`), the CSS blur is off then |
 | polling | `pollJob` polls every 2 s while the window is hidden and at once when it comes back |
 | hint dots | `hints.js` (`ctx.hints`): dots on the sidebar areas (`hints.areas[hub]`) and tabs (`hints.pages[page]`), coloured by level, number when more than one is unseen; opening a page marks its hints seen; refreshed after the first page, after every finished job and when the window returns |
@@ -202,13 +202,17 @@ The 4.0 tour explained the menu; a new user needs an **order of things to do on 
   install is `kind: "fresh"`, a user who already did the wizard is `kind: "update"` (`fromVersion` = the version the wizard ran in, `""` for 3.x).
   The plan is **built** (`POST { action: "build" }`) when the first scan has results and nothing is in the way: after the intro, after the wizard,
   with the games already detected (their names are part of a step). Never modal, never blocking - it is a card on Start.
-* **Steps come from findings, nothing else** (`data/roadmap/roadmap.json`, `Select-VxRoadmapSteps`), at most five, ordered by `weight`:
+* **Steps come from findings, nothing else** (`data/roadmap/roadmap.json`, `Select-VxRoadmapSteps`), at most six, in a FIXED chain ordered by `weight`:
+  reset foreign tweaks -> clean up -> optimise (package) -> games -> BIOS -> network; the PC-Doktor only when an area is really red (after the package).
+  The idea: VELOX starts from a clean state (no old tweaks of other tools fighting with it), on a cleaned PC, and everything stays one click away from undo.
 
   | step | finding | done when | button |
   |---|---|---|---|
-  | `package` 100 | >= 3 safe tweaks of the fitting package are still off (`Get-VxRecommendOpen`, the same count as the hint `recommend`) | fewer than 3 are left (wherever applied) | opens the preview of "PC optimieren" in place |
+  | `detweak` 110 | the last read-only Fremd-Tweaks scan (`detweak-scan`, started by the UI before the plan is built when `foreignCount` is still unknown) found >= 1 foreign tweak - 0 or "never scanned" gives NO step (0: "Schon erledigt: Keine Fremd-Tweaks gefunden"). The text says why first and that VELOX only knows known foreign tweaks | none left, or a reset run (`detweak` job with `reset > 0`) after the plan was built | Fremd-Tweaks page, scan starts at once (its list is the preview) |
+  | `cleanup` 105 | the scan's temp folder is >= 500 MB (`profile.tempMB`, text names the size) | a clean-up ran after the plan (`run-action`, or the clean-up part of a `plan-apply`, with at least one ok result) or the temp folder is small after a new scan | Aufräumen page (it scans and shows what would go) |
+  | `package` 100 | >= 3 safe tweaks of the fitting package are still off (`Get-VxRecommendOpen`, the same count as the hint `recommend`) | fewer than 3 are left (wherever applied) | opens the preview of "PC optimieren" in place; on a desktop the text also names "Maximum" (only when that package exists) |
   | `doctor` 90 | the last PC-Doktor report grades an area *bad* | the area is not bad any more | PC-Doktor |
-  | `bios` 70 / 85 | RAM profile off in the scan (XMP/EXPO) and/or open points of the last BIOS-Check (85 when a game needs one) | no open point left | BIOS-Check |
+  | `bios` 70 | RAM profile off in the scan (XMP/EXPO) and/or open points of the last BIOS-Check | no open point left | BIOS-Check |
   | `games` 80 | detected games that are not boosted yet | the first three (all, when there are fewer) are boosted | Spiele |
   | `network` 50 | never tested, or the last test is >= 30 days old | a test newer than the plan exists | Netzwerk |
 

@@ -51,6 +51,9 @@ export function installRoadmap(ctx) {
         if (!data || data.state.status !== 'pending') return data;
         if (!ctx.state.profile || !ctx.state.lastScan) return data;
         try { await loadGames(ctx); } catch { /* no games found is a finding too */ }
+        // the first step is "Fremd-Tweaks zurücksetzen": whether there are any is only known after a read-only scan (never changes anything)
+        const known = typeof ctx.state.foreignCount === 'number' || (ctx.state.profile && typeof ctx.state.profile.foreignCount === 'number');
+        if (!known) { try { await ctx.runJob('detweak-scan', {}, { overlay: false, quiet: true, background: true, quietBusy: true }); } catch { /* the step is simply left out */ } }
         return rm.act('build');
       })().finally(() => { ensuring = null; });
       return ensuring;
@@ -132,7 +135,8 @@ export function mountRoadmapCard(ctx, { runPackage } = {}) {
   function go(step) {
     if (step.action === 'package' && runPackage) { runPackage(); return; }
     mark(step.page);
-    ctx.navigate(step.page);
+    // Fremd-Tweaks: the page starts its scan at once (the list is the preview); Aufräumen scans by itself and shows what would go
+    ctx.navigate(step.page, step.kind === 'detweak' ? { autostart: true } : undefined);
   }
   const act = (action, id) => rm.act(action, id);
 

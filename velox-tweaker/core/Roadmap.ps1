@@ -198,7 +198,14 @@ function Get-VxRoadmapFacts {
     $store = Get-VxHintsStore
     $games = @(Get-VxRoadmapGameNames $store)
     $boosted = Get-VxRoadmapBoostedNames
+    $ctx = $global:VxCtx
+    $fc = $null
+    try { $fc = Get-VxProp $ctx.State 'foreignCount' $null } catch { $fc = $null }
+    $temp = $null
+    try { $temp = Get-VxProp $ctx.State.profile 'tempMB' $null } catch { $temp = $null }
     return @{
+        foreign = @{ known = ($null -ne $fc); count = $(if ($null -ne $fc) { [int]$fc } else { 0 }); resetAt = [string](Get-VxProp $store.detweak 'at' '') }
+        cleanup = @{ tempMB = $(if ($null -ne $temp) { [int]$temp } else { $null }); at = [string](Get-VxProp $store.cleanup 'at' '') }
         recommend = (Get-VxRecommendOpen)
         games = @{ known = ($store.games -is [hashtable]); names = $games; boosted = $boosted }
         bios = (Get-VxRoadmapBiosFacts $store)
@@ -239,6 +246,14 @@ function Select-VxRoadmapSteps($Facts) {
     $out = New-Object System.Collections.ArrayList
     $now = Get-VxNowIso
     $add = { param($Id, $Weight, $Info) [void]$out.Add(@{ id = $Id; kind = $Id; weight = [int]$Weight; skipped = $false; doneAt = ''; createdAt = $now; data = $Info }) }
+    # the chain the owner wants: Fremd-Tweaks zurücksetzen -> aufräumen -> optimieren (Paket) -> Spiele -> BIOS -> Netzwerk
+    if ([int]$Facts.foreign.count -gt 0) {
+        & $add 'detweak' ([int](Get-VxProp (Get-VxProp $kinds 'detweak') 'weight' 110)) @{ n = [int]$Facts.foreign.count }
+    }
+    $minTemp = [int](Get-VxProp $set 'cleanupMinTempMB' 500)
+    if ($null -ne $Facts.cleanup.tempMB -and [int]$Facts.cleanup.tempMB -ge $minTemp) {
+        & $add 'cleanup' ([int](Get-VxProp (Get-VxProp $kinds 'cleanup') 'weight' 105)) @{ tempMB = [int]$Facts.cleanup.tempMB }
+    }
     $min = [int](Get-VxProp $set 'recommendedMin' 3)
     $rec = $Facts.recommend
     if ($null -ne $rec -and @($rec.open).Count -ge $min) {
@@ -255,7 +270,6 @@ function Select-VxRoadmapSteps($Facts) {
     $bf = $Facts.bios
     if (@($bf.ids).Count -gt 0) {
         $w = [int](Get-VxProp (Get-VxProp $kinds 'bios') 'weight' 70)
-        if ([int]$bf.high -gt 0) { $w = [int](Get-VxProp (Get-VxProp $kinds 'bios') 'weightHigh' 85) }
         & $add 'bios' $w @{ ids = @($bf.ids); games = @($bf.games) }
     }
     $nf = $Facts.net
@@ -275,6 +289,24 @@ function Get-VxRoadmapStepNow($Step, $Facts, $Kinds, $Set) {
     $done = $false; $sig = ''
     $maxNames = [int](Get-VxProp $Set 'maxGameNames' 3)
     switch ([string]$Step.kind) {
+        'detweak' {
+            $n = [int](Get-VxProp $d 'n' 0)
+            if ($Facts.foreign.known) { if ([int]$Facts.foreign.count -gt 0) { $n = [int]$Facts.foreign.count } }
+            # gone = nothing foreign left, or the user reset values after the plan was built (some may stay on purpose)
+            if (($Facts.foreign.known -and [int]$Facts.foreign.count -eq 0) -or ([string]$Facts.foreign.resetAt -and [string]$Facts.foreign.resetAt -gt [string]$Step.createdAt)) { $done = $true }
+            $text = Format-VxHintText $text @{ n = $n }
+            $sig = [string]$n
+        }
+        'cleanup' {
+            $mb = [int](Get-VxProp $d 'tempMB' 0)
+            $minTemp = [int](Get-VxProp $Set 'cleanupMinTempMB' 500)
+            if ($null -ne $Facts.cleanup.tempMB) { if ([int]$Facts.cleanup.tempMB -ge 1) { $mb = [int]$Facts.cleanup.tempMB } }
+            if (([string]$Facts.cleanup.at -and [string]$Facts.cleanup.at -gt [string]$Step.createdAt) -or ($null -ne $Facts.cleanup.tempMB -and [int]$Facts.cleanup.tempMB -lt $minTemp)) { $done = $true }
+            $size = ('{0} MB' -f $mb)
+            if ($mb -ge 1024) { $size = ('{0} GB' -f ([math]::Round($mb / 1024, 1)).ToString([Globalization.CultureInfo]::GetCultureInfo('de-DE'))) }
+            $text = Format-VxHintText $text @{ size = $size }
+            $sig = [string]$mb
+        }
         'package' {
             $rec = $Facts.recommend
             $min = [int](Get-VxProp $Set 'recommendedMin' 3)
@@ -284,7 +316,12 @@ function Get-VxRoadmapStepNow($Step, $Facts, $Kinds, $Set) {
                 if ($n -ge 1) { $preset = [string]$rec.name }
                 if ($n -lt $min) { $done = $true }
             }
-            $text = Format-VxHintText $text @{ n = $n; preset = $preset }
+            $tpl = $text
+            # on a desktop the bigger package "Maximum" exists as well (only when this version has it)
+            $desk = $true
+            try { $desk = -not (Test-VxIsLaptop $global:VxCtx.State.profile) } catch { $desk = $true }
+            if ($desk -and [string](Get-VxProp $kind 'textDesktop') -and $null -ne (Get-VxPresetEntry 'maximum')) { $tpl = [string](Get-VxProp $kind 'textDesktop') }
+            $text = Format-VxHintText $tpl @{ n = $n; preset = $preset }
             $sig = [string]$n + '|' + $preset
         }
         'doctor' {
@@ -334,6 +371,7 @@ function Get-VxRoadmapAlready($Facts, $Steps) {
     $al = Get-VxProp $data 'already'
     $out = New-Object System.Collections.Generic.List[string]
     $kinds = @($Steps | ForEach-Object { [string]$_.kind })
+    if ($kinds -notcontains 'detweak' -and $Facts.foreign.known -and [int]$Facts.foreign.count -eq 0) { $out.Add([string](Get-VxProp $al 'detweak')) }
     if ($kinds -notcontains 'package' -and $null -ne $Facts.packageRun) {
         $out.Add((Format-VxHintText ([string](Get-VxProp $al 'package')) @{ label = [string](Get-VxProp $Facts.packageRun 'label') }))
     }

@@ -32,7 +32,7 @@ function Get-VxHintsFile { return (Get-VxDataPath ('hints-' + (Get-VxModeTag) + 
 function New-VxHintsStore {
     return @{
         version = 1; dismissed = @{}; seen = @{}
-        bios = $null; games = $null
+        bios = $null; games = $null; detweak = $null; cleanup = $null
         roadmap = @{}      # "Dein Plan" (core/Roadmap.ps1 keeps its own defaults)
     }
 }
@@ -48,7 +48,7 @@ function Get-VxHintsStore {
             $l = ConvertTo-VxHashtable (Read-VxJsonFile $f)
             if ($l -is [hashtable]) {
                 foreach ($k in @('dismissed', 'seen')) { if ($l[$k] -is [hashtable]) { $st[$k] = $l[$k] } }
-                foreach ($k in @('bios', 'games')) { if ($l[$k] -is [hashtable]) { $st[$k] = $l[$k] } }
+                foreach ($k in @('bios', 'games', 'detweak', 'cleanup')) { if ($l[$k] -is [hashtable]) { $st[$k] = $l[$k] } }
                 if ($l.roadmap -is [hashtable]) { $st.roadmap = $l.roadmap }
             }
         } catch { Write-VxFileLog 'warn' ('Hinweis-Zustand unlesbar: ' + $_.Exception.Message) }
@@ -346,6 +346,14 @@ function Update-VxHintsFromJob([string]$Type, $Result) {
         $needed = New-Object System.Collections.Generic.List[string]
         foreach ($it in $todoItems) { foreach ($g in @(Get-VxProp $it 'neededBy' @())) { if ($g -and -not $needed.Contains([string]$g)) { $needed.Add([string]$g) } } }
         $store.bios = @{ at = (Get-VxNowIso); todo = [int]$sum.todo; total = [int](Get-VxProp $sum 'total' 0); high = $high; todoIds = @($todoItems | ForEach-Object { [string]$_.id }); games = $needed.ToArray() }
+    } elseif ($Type -eq 'detweak') {
+        # "Dein Plan" (core/Roadmap.ps1): the user reset foreign tweaks - when, so the step ticks even if some stay on purpose
+        if ([int](Get-VxProp $Result 'reset' 0) -gt 0) { $store = Get-VxHintsStore; $store.detweak = @{ at = (Get-VxNowIso) } }
+    } elseif ($Type -eq 'run-action' -or $Type -eq 'plan-apply') {
+        # a clean-up ran (the Aufräumen page, or the clean-up part of a package): "Dein Plan" ticks its step
+        $act = $Result
+        if ($Type -eq 'plan-apply') { $act = Get-VxProp $Result 'actions' }
+        if ($null -ne $act -and @(@(Get-VxProp $act 'results' @()) | Where-Object { [bool](Get-VxProp $_ 'ok' $false) }).Count -gt 0) { $store = Get-VxHintsStore; $store.cleanup = @{ at = (Get-VxNowIso) } }
     } elseif ($Type -eq 'games-detect') {
         $names = @(@(Get-VxProp $Result 'games' @()) | ForEach-Object { [string](Get-VxProp $_ 'name') } | Where-Object { $_ })
         $store = Get-VxHintsStore

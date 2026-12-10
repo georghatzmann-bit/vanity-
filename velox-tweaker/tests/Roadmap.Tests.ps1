@@ -33,12 +33,12 @@ Test-Case 'roadmap' 'Daten: jede Art hat Gewicht, Seite und Hinweise aus den ech
     $d = Get-VxRoadmapData
     $pages = @(Get-VxRegisterPageIds)
     $hintKinds = @((Get-VxHintsData).kinds.PSObject.Properties | ForEach-Object { $_.Name })
-    Assert-True ([int]$d.settings.maxSteps -ge 4 -and [int]$d.settings.maxSteps -le 5) 'höchstens 4-5 Schritte'
+    Assert-True ([int]$d.settings.maxSteps -ge 4 -and [int]$d.settings.maxSteps -le 6) 'höchstens 6 Schritte (die Kette ist 6 lang)'
     $weights = @{}
     foreach ($p in @($d.kinds.PSObject.Properties)) {
         $k = $p.Value
         Assert-True ($pages -contains [string]$k.page) "$($p.Name): Seite $($k.page) steht im Register"
-        Assert-True ([int]$k.weight -ge 1 -and [int]$k.weight -le 100 -and -not $weights.ContainsKey([int]$k.weight)) "$($p.Name): eigenes Gewicht"
+        Assert-True ([int]$k.weight -ge 1 -and [int]$k.weight -le 120 -and -not $weights.ContainsKey([int]$k.weight)) "$($p.Name): eigenes Gewicht"
         $weights[[int]$k.weight] = $true
         Assert-True (@('package', 'page') -contains [string]$k.action) "$($p.Name): Aktion"
         Assert-True ([string]$k.title -and [string]$k.text -and [string]$k.cta) "$($p.Name): Texte"
@@ -48,11 +48,14 @@ Test-Case 'roadmap' 'Daten: jede Art hat Gewicht, Seite und Hinweise aus den ech
         }
         Assert-True ((([string]$k.title + [string]$k.text) -replace '\{[a-z]+\}', '') -notmatch '(?i)\b(Profi|Einfach-Modus|Presets?|KI sagt)\b') "$($p.Name): Wortwahl"
     }
-    Assert-True ($d.kinds.package.weight -gt $d.kinds.games.weight -and $d.kinds.games.weight -gt $d.kinds.bios.weight -and $d.kinds.bios.weight -gt $d.kinds.network.weight) 'Reihenfolge nach Wirkung: Paket, Spiele, BIOS, Netzwerk'
-    Assert-True ($d.kinds.bios.weightHigh -gt $d.kinds.games.weight) 'ein BIOS-Punkt, den Spiele brauchen, geht vor dem Spiele-Boost'
+    $chain = @('detweak', 'cleanup', 'package', 'games', 'bios', 'network')
+    for ($i = 1; $i -lt $chain.Count; $i++) { Assert-True ([int]$d.kinds.($chain[$i - 1]).weight -gt [int]$d.kinds.($chain[$i]).weight) ("feste Reihenfolge: " + $chain[$i - 1] + ' vor ' + $chain[$i]) }
+    Assert-True ([int]$d.kinds.doctor.weight -lt [int]$d.kinds.package.weight -and [int]$d.kinds.doctor.weight -gt [int]$d.kinds.games.weight) 'der Doktor steht nach dem Optimieren, vor den Spielen'
+    Assert-True ([string]$d.kinds.detweak.text -match 'Windows-Standard' -and [string]$d.kinds.detweak.text -match 'rückgängig' -and [string]$d.kinds.detweak.text -match 'nur bekannte Fremd-Tweaks') 'Schritt 1: warum zuerst, und ehrlich: nur bekannte Fremd-Tweaks'
     foreach ($rel in @($d.releases)) {
         Assert-True ($null -ne (ConvertTo-VxRoadmapVersion ([string]$rel.since)) -and [string]$rel.title -match '^Neu in ') 'Release: Version und Titel'
         Assert-True (@($rel.items).Count -ge 3 -and @($rel.items).Count -le 4) 'Neu-Karte: 3-4 Punkte'
+        Assert-True (@($rel.items | Where-Object { ([string]$_.title + ' ' + [string]$_.text) -match 'zurücksetzen' -and ([string]$_.title + ' ' + [string]$_.text) -match 'aufräumen' -and ([string]$_.title + ' ' + [string]$_.text) -match 'optimier' }).Count -ge 1) 'Neu-Karte nennt den neuen Ablauf'
         foreach ($it in @($rel.items)) { Assert-True (-not [string]$it.page -or $pages -contains [string]$it.page) "Neu: Seite $($it.page)" }
     }
     Assert-True ([string]$d.outro.page -eq 'assistant' -and [string]$d.outro.text -match 'Frag VELOX') 'Schluss: Frag VELOX'
@@ -127,12 +130,12 @@ Test-Case 'roadmap' 'Schritte aus echten Befunden: Reihenfolge nach Wirkung, hö
     $null = Invoke-TestJob 'doctor-scan' ([pscustomobject]@{})
     $dto = Set-VxRoadmapAction 'build'
     $ids = Get-RoadmapStepIds $dto
-    Assert-True ($ids.Count -ge 3 -and $ids.Count -le 5) ("Schritte: " + ($ids -join ','))
+    Assert-True ($ids.Count -ge 3 -and $ids.Count -le 6) ("Schritte: " + ($ids -join ','))
     $w = @($dto.steps | ForEach-Object { [int]$_.weight })
     for ($i = 1; $i -lt $w.Count; $i++) { Assert-True ($w[$i] -le $w[$i - 1]) 'nach Wirkung sortiert' }
     $rec = Get-VxRecommendOpen
     if (@($rec.open).Count -ge 3) {
-        Assert-Equal 'package' $ids[0] 'Paket zuerst'
+        Assert-True ($ids.IndexOf('package') -ge 0 -and $ids.IndexOf('package') -lt $ids.IndexOf('games')) 'das Paket kommt vor den Spielen (nach Fremd-Tweaks und Aufräumen, wenn es die gibt)'
         $p = Get-RoadmapStep $dto 'package'
         Assert-True ($p.text -match [string]@($rec.open).Count -and $p.text -match [regex]::Escape([string]$rec.name) -and $p.action -eq 'package') 'Paket: echte Zahl und echter Name'
     }
@@ -140,7 +143,7 @@ Test-Case 'roadmap' 'Schritte aus echten Befunden: Reihenfolge nach Wirkung, hö
     Assert-True ($null -ne $g -and $g.text -match 'FiveM und Fortnite' -and $g.page -eq 'games') 'Spiele: die erkannten Namen'
     $b = Get-RoadmapStep $dto 'bios'
     Assert-True ($null -ne $b -and $b.title -match 'RAM-Profil \(XMP/EXPO\) und Resizable BAR' -and $b.page -eq 'bios' -and $b.text -match 'FiveM') 'BIOS: XMP und ReBAR, das Spiel, das es braucht'
-    Assert-True ($ids.IndexOf('bios') -lt $ids.IndexOf('games')) 'ein BIOS-Punkt, den Spiele brauchen, geht vor dem Spiele-Boost'
+    Assert-True ($ids.IndexOf('games') -lt $ids.IndexOf('bios')) 'feste Reihenfolge: Spiele-Boost vor BIOS (auch wenn ein Spiel das BIOS-Feature braucht)'
     foreach ($s in @($dto.steps)) {
         Assert-True ($s.state -eq 'todo' -and $s.cta -eq 'Jetzt machen' -and $s.title.Length -ge 8 -and $s.text.Length -ge 40 -and -not $s.ai) "Schritt $($s.id): Knopf, Texte, keine KI"
         Assert-True (($s.title + $s.text) -notmatch '(?i)\bKI\b') "Schritt $($s.id): behauptet keine KI"
@@ -149,6 +152,73 @@ Test-Case 'roadmap' 'Schritte aus echten Befunden: Reihenfolge nach Wirkung, hö
     Assert-True ($dto.progress.total -eq $ids.Count -and $dto.progress.done -eq 0 -and $dto.progress.left -eq $ids.Count) 'Fortschritt'
     Assert-True (-not $dto.ai.used -and -not $dto.whatsNew) 'ohne Anbieter: keine KI-Angabe; Neuinstallation: keine Neu-Karte'
     Assert-Equal 'assistant' $dto.outro.page 'Schluss: Frag VELOX'
+}
+
+Test-Case 'roadmap' 'Die Kette: Fremd-Tweaks zurücksetzen, aufräumen, optimieren, Spiele, BIOS, Netzwerk – fest, höchstens sechs, jeder Schritt mit Befund' {
+    $ctx = New-RoadmapContext -Scanned
+    $ctx.State.foreignCount = 4
+    $ctx.State.profile['tempMB'] = 2400
+    Set-RoadmapFindings $ctx
+    $dto = Set-VxRoadmapAction 'build'
+    $ids = Get-RoadmapStepIds $dto
+    Assert-Equal @('detweak', 'cleanup', 'package', 'games', 'bios', 'network') $ids 'die feste Reihenfolge'
+    $d = Get-RoadmapStep $dto 'detweak'
+    Assert-True ($d.page -eq 'detweak' -and $d.text -match '4 Einstellungen' -and $d.text -match 'in die Quere' -and $d.text -match 'rückgängig' -and $d.text -match 'nur bekannte Fremd-Tweaks') 'Schritt 1: echte Zahl, warum zuerst, ehrlich'
+    $c = Get-RoadmapStep $dto 'cleanup'
+    Assert-True ($c.page -eq 'cleanup' -and $c.text -match '2,3 GB' -and $c.text -match 'Vorschau') 'Schritt 2: echte Größe, Vorschau'
+    $p = Get-RoadmapStep $dto 'package'
+    Assert-True ($p.title -match 'optimieren' -and $p.action -eq 'package') 'Schritt 3: optimieren, öffnet die Paket-Vorschau'
+    if ($null -ne (Get-VxPresetEntry 'maximum')) { Assert-True ($p.text -match 'Maximum') 'Desktop: Maximum wird genannt' }
+    $ctx.State.profile['formFactor'] = 'laptop'
+    Assert-True ((Get-RoadmapStep (Get-VxRoadmapDto) 'package').text -notmatch 'Maximum') 'Laptop: kein Maximum'
+    # an RAM-profile finding of a sick doctor report only adds a step when something is really red, and it sits after the package
+    $ctx.State.profile['formFactor'] = 'desktop'
+    $ctx.DoctorFixture = 'sick'
+    $null = Invoke-TestJob 'doctor-scan' ([pscustomobject]@{})
+    $dto = Set-VxRoadmapAction 'restart'
+    $ids = Get-RoadmapStepIds $dto
+    Assert-True ($ids.Count -le 6 -and $ids.IndexOf('detweak') -eq 0 -and $ids.IndexOf('cleanup') -eq 1 -and $ids.IndexOf('package') -eq 2) ("mit Doktor-Befund bleibt der Anfang der Kette: " + ($ids -join ','))
+    if ($ids -contains 'doctor') { Assert-True ($ids.IndexOf('doctor') -eq 3) 'der Doktor kommt nach dem Optimieren' }
+}
+
+Test-Case 'roadmap' 'Schritt 1 und 2 nur bei Befund: unbekannte oder keine Fremd-Tweaks, kleiner Temp-Ordner = kein Schritt; „Schon erledigt“ sagt es ehrlich' {
+    $ctx = New-RoadmapContext -Scanned
+    $ctx.State.foreignCount = $null
+    $ctx.State.profile['tempMB'] = 120
+    $dto = Set-VxRoadmapAction 'build'
+    $ids = Get-RoadmapStepIds $dto
+    Assert-True ($ids -notcontains 'detweak' -and $ids -notcontains 'cleanup') 'nie gescannt und wenig Temp: keine erfundenen Schritte'
+    Assert-True (@($dto.already) -notcontains 'Keine Fremd-Tweaks gefunden.') 'unbekannt ist nicht "keine gefunden"'
+    $ctx = New-RoadmapContext -Scanned
+    $ctx.State.foreignCount = 0
+    $dto = Set-VxRoadmapAction 'build'
+    Assert-True ((Get-RoadmapStepIds $dto) -notcontains 'detweak' -and @($dto.already) -contains 'Keine Fremd-Tweaks gefunden.') '0 gefunden: Schritt 1 entfällt, "Schon erledigt: keine Fremd-Tweaks gefunden"'
+}
+
+Test-Case 'roadmap' 'Abhaken: Fremd-Tweaks zurückgesetzt (alle weg oder ein Reset-Lauf), Aufräumen gelaufen (Aufräumen-Seite oder Paket mit Aufräum-Teil) oder Temp-Ordner klein' {
+    $ctx = New-RoadmapContext -Scanned
+    $ctx.State.foreignCount = 5
+    $ctx.State.profile['tempMB'] = 3000
+    $dto = Set-VxRoadmapAction 'build'
+    Assert-True ((Get-RoadmapStep $dto 'detweak').state -eq 'todo' -and (Get-RoadmapStep $dto 'cleanup').state -eq 'todo') 'beide offen'
+    # a reset run later: some values may stay on purpose, the step still ticks
+    Start-Sleep -Milliseconds 1100
+    Update-VxHintsFromJob 'detweak' ([ordered]@{ reset = 3; failed = 0 })
+    $dto = Get-VxRoadmapDto
+    Assert-True ((Get-RoadmapStep $dto 'detweak').state -eq 'done' -and [string](Get-RoadmapStep $dto 'detweak').doneAt) 'Reset-Lauf = erledigt'
+    # a clean-up that deleted nothing does not count; one that did does (also inside a package)
+    Update-VxHintsFromJob 'run-action' ([ordered]@{ results = @([ordered]@{ id = 'x'; ok = $false }); freedBytes = 0 })
+    Assert-Equal 'todo' (Get-RoadmapStep (Get-VxRoadmapDto) 'cleanup').state 'fehlgeschlagen zählt nicht'
+    Start-Sleep -Milliseconds 1100
+    Update-VxHintsFromJob 'plan-apply' ([ordered]@{ results = @(); actions = [ordered]@{ results = @([ordered]@{ id = 'cleanup.temp-user'; ok = $true }); freedBytes = 1000 } })
+    Assert-Equal 'done' (Get-RoadmapStep (Get-VxRoadmapDto) 'cleanup').state 'Aufräum-Teil eines Pakets = erledigt'
+    # other ways: no foreign tweaks left, a small temp folder after the next scan
+    $ctx = New-RoadmapContext -Scanned
+    $ctx.State.foreignCount = 5; $ctx.State.profile['tempMB'] = 3000
+    $null = Set-VxRoadmapAction 'build'
+    $ctx.State.foreignCount = 0; $ctx.State.profile['tempMB'] = 80
+    $dto = Get-VxRoadmapDto
+    Assert-True ((Get-RoadmapStep $dto 'detweak').state -eq 'done' -and (Get-RoadmapStep $dto 'cleanup').state -eq 'done') 'nichts Fremdes mehr und kleiner Temp-Ordner'
 }
 
 Test-Case 'roadmap' 'Was schon erledigt ist, wird kein Schritt: geboostete Spiele, sauberes BIOS, ein angewendetes Paket' {

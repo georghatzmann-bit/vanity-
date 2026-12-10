@@ -154,8 +154,9 @@
 
     { "id": "undo.foreign", "name": "Fremd-Tweaks finden und auf Windows-Standard setzen (Detweak)",
       "modules": ["Detweak"], "page": "detweak", "jobs": ["detweak-scan", "detweak"], "routes": [],
-      "launchers": [],
-      "summaries": ["overview"] },
+      "launchers": ["service:ui/js/roadmap.js"],
+      "summaries": ["overview"],
+      "note": "„Dein Plan“ liest nur (detweak-scan), damit der erste Schritt „Fremd-Tweaks zurücksetzen“ nur bei einem echten Befund entsteht; zurückgesetzt wird auf dieser Seite." },
 
     { "id": "game.library", "name": "Spiele erkennen, hinzufügen, boosten",
       "modules": ["Extras", "Games", "GamesBoost", "GamesAuto"], "page": "games",
