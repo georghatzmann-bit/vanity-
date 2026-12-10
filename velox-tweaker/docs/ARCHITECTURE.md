@@ -1287,7 +1287,7 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
   canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro - `brand/intro-long.webm` (2.8 s) / `intro-short.webm` (0.85 s),
-  a 3D scene rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
+  a flat 2D scene (a hairline draws the V's contour, the form fills with light, the tip is cut in, E L O X are wiped clear; no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
   not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays for the default theme only; another
   theme, reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro of 4.1 (1.8 s / 0.7 s, no
   line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a

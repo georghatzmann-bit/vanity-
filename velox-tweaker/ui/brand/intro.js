@@ -68,9 +68,10 @@ export const VARIANTS = {
   still: { name: 'still', calm: 0, settled: 0, scale: 0 },
 };
 /**
- * VELOX 4.2: the rendered intro. brand/tools/render-intro.mjs renders a 3D scene to intro-long.webm / intro-short.webm (VP9,
- * 1280 x 720, black ground). The video element is 3.2 x the wordmark's width and centred on it, so its last frame lies exactly on
- * the static wordmark; it is blended with mix-blend-mode: screen (black = nothing), so the ground stays the page's own.
+ * VELOX 4.2: the rendered intro. brand/tools/render-intro.mjs draws a flat 2D scene (a hairline draws the V's contour, the
+ * form fills with light, the tip is cut in, E L O X are wiped clear) to intro-long.webm / intro-short.webm (VP9, 1280 x 720, the ink
+ * baked in as ground). The video element is 3.2 x the wordmark's width and centred on it, so its last frame lies exactly on the static
+ * wordmark; the clip is opaque (no blend mode: that is expensive over a full-window video without a GPU).
  * The page plays it only for the default colours (the picture is citrus on ink); every other case - another theme, reduced
  * motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below, unchanged.
  */

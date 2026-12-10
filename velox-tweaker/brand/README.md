@@ -28,7 +28,7 @@ Three surfaces embed it **unchanged**:
 | `tokens-app.css` | The mapping onto the names the app uses (`--bg --s1 --text --accent --accent-text --btn-bg ...`). **Only `ui/` links it.** |
 | `fonts.css` + `font-*.woff2` | `@font-face` for Bricolage Grotesque (titles, numbers) and Hanken Grotesk (text). Latin subset, `font-display: swap`. |
 | `OFL-*.txt` | SIL Open Font License 1.1 texts. They ship with the fonts: in `ui/brand/` (listed in Einstellungen -> Lizenzen), in the installer payload and embedded in both exes. |
-| `intro-long.webm` / `intro-short.webm` | VELOX 4.2: the rendered intro (3D scene, VP9, 2.8 s / 0.85 s, about 130 KB / 64 KB). Made by `node brand/tools/render-intro.mjs` (scene: `brand/tools/intro-scene.js`); `intro.js` plays it, every other case runs the CSS intro. |
+| `intro-long.webm` / `intro-short.webm` | VELOX 4.2: the rendered intro (flat 2D scene "Linie und Licht", VP9, 2.8 s / 0.85 s, about 34 KB / 14 KB). Made by `node brand/tools/render-intro.mjs` (scene: `brand/tools/intro-scene.js`); `intro.js` plays it, every other case runs the CSS intro. |
 | `intro.js` / `intro.css` | The start sequence (ES module): `VeloxIntro.mount(...)`. Plays the rendered video where it can; the CSS intro (long 1.8 s, short 0.7 s, Web Animations on transform and opacity only) is the fallback; `intro.landOn(rect)` flies the wordmark to its place in the sidebar (in-app hand-over). |
 | `sound.js` | The start sound, synthesised with Web Audio (about 20 nodes, no samples). |
 | `ticks.js` / `kit.css` | The installer's progress readout (a dot, the status, the percentage - no line) and the readout list. |

@@ -1,389 +1,245 @@
-// VELOX rendered intro - the 3D scene (runs in headless Chromium, driven by brand/tools/render-intro.mjs; nothing of this ships).
+// The VELOX start sequence as a 2D scene (VELOX 4.2, second take: "Linie und Licht"). Drawn with Canvas 2D in the headless browser
+// of brand/tools/render-intro.mjs; encoded to brand/intro-long.webm / intro-short.webm. Nothing here runs in the product.
 //
 // Pure function of time: window.__renderAt(p, variant) draws the frame at progress p (0..1) of the long or the short clip and
-// returns it as a PNG data URL. Fixed time steps, seeded random numbers, no wall clock: the same input renders the same
-// frames, on the ground colour of the default theme (the page plays the clip only there). Everything is offline, so it may be expensive: PBR metal with an image-based environment, multisampled HDR target,
-// a five-level bloom, an anamorphic streak, chromatic fringe and vignette in one composite.
+// returns it as a PNG data URL (the short clip is the same picture on a shorter clock: p maps onto the long beats). The picture is
+// flat and graphic: the ground (the default theme's ink #09120F, baked in - the clip is opaque), the wordmark's own shapes
+// (brand/intro.js PIECES = brand/wordmark.svg), one thin hard line, one soft glow. No particles, no 3D, no camera.
 //
-// The picture is VELOX's own: the logo "Schnitt" (the V and its cut tip, brand/mark.svg) and the letters E L O X extruded
-// from the same outlines as brand/wordmark.svg, citrus on ink. The last frames are FLAT: unlit citrus and off-white, camera
-// square-on at the exact scale and place of the static wordmark that the page puts over the video - so the hand-over from
-// video to the DOM wordmark is not a cut.
+// Two styles, picked with ?style=a|b (the shipped one is the first):
+//   a  "Kontur"  a hairline of light draws the contour of the V from its foot, both sides at once; the form fills with light from the
+//                inside; the tip comes in with one exact cut along the brand's own slant; E L O X are wiped clear, one after the other,
+//                along the same slant; one light band passes over the whole word and goes.
+//   b  "Lichtkante"  a vertical light edge, slanted like the cut, grows in the dark, waits, then sweeps once over the wordmark and
+//                clears it; behind the edge a narrow wash of light that settles into the flat colours.
 //
-// Coordinates: 1 world unit = 1 wordmark unit (the wordmark is 224.52 x 56 units, its viewBox box 228.52 x 60 is centred on
-// the origin). In the final frame 1 unit = K pixels, the box is 400 px wide in a 1280 x 720 frame (video element = 3.2 x lock).
-import * as THREE from 'three';
-import { PIECES } from '../intro.js';
+// Coordinates: wordmark units (the path data of wordmark.svg); in the final frame 1 unit = K px, the viewBox box (-2 -2 228.52 60) is
+// 400 px wide and centred in the 1280 x 720 frame (the video element is 3.2 x the wordmark's width). The last frame is exactly the
+// flat static wordmark: Zitrus #D6F23E and Knochen #EAF2ED on the ink.
 import { BEATS } from '../sound.js';
 
-const SCALE = +(new URLSearchParams(location.search).get('scale') || 1);   // preview renders at a fraction of the size (same picture)
-const W = Math.round(1280 * SCALE), H = Math.round(720 * SCALE);
-const K = 400 / 228.52;                       // pixels per wordmark unit in the final frame of the 1280 x 720 clip
-const CX = 112.26, CY = 28;                   // centre of the viewBox box (-2 -2 228.52 60) in wordmark coordinates
-const D_FINAL = 900;
-const FOV = 2 * Math.atan((720 / K) / 2 / D_FINAL) * 180 / Math.PI;
-const CITRUS = new THREE.Color('#D6F23E'), BONE = new THREE.Color('#EAF2ED');
-const DEPTH = 13, BEVEL = 1.1;
+const W = 1280, H = 720;
+const K = 400 / 228.52;
+const CX = 112.26, CY = 28;
+const GROUND = '#09120F', CITRUS = '#D6F23E', BONE = '#EAF2ED';
+const STYLE = new URLSearchParams(location.search).get('style') === 'b' ? 'b' : 'a';
+const SCALE = +(new URLSearchParams(location.search).get('scale') || 1);
 
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
+// the wordmark (same data as brand/intro.js PIECES and brand/wordmark.svg)
+const V_PTS = [[0, 8.96], [22.4, 56], [39.82, 22.51], [23.02, 22.51], [23.14, 22.28], [16.8, 8.96]];
+const D_V = 'M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z';
+const D_TIP = 'M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z';
+const LETTERS = [
+  { x0: 60.52, x1: 88.52, d: 'M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28z' },
+  { x0: 96.52, x1: 122.52, d: 'M96.52 0h11v56h-11zM96.52 45h26v11h-26z' },
+  { x0: 132.52, x1: 172.52, d: 'M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z', evenodd: true },
+  { x0: 180.52, x1: 224.52, d: 'M180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z' },
+];
+const P_V = new Path2D(D_V), P_TIP = new Path2D(D_TIP);
+LETTERS.forEach((l) => { l.p = new Path2D(l.d); });
+
+// the brand's slant: the direction of the tip's cut edge, and its normal (the way every wipe and band travels)
+const DIR = (() => { const x = 34.72 - 25.46, y = 0 - 17.81, l = Math.hypot(x, y); return [x / l, y / l]; })();
+const NRM = [-DIR[1], DIR[0]];
+const proj = (x, y) => x * NRM[0] + y * NRM[1];
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
-const easeOut5 = (t) => 1 - Math.pow(1 - clamp01(t), 5);
-const easeIn = (t) => { t = clamp01(t); return t * t * t; };
-const easeInOut = (t) => { t = clamp01(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-let seed = 1;
-const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return ((seed >>> 8) & 0xffffff) / 0x1000000; };
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t));
+const eOut3 = (t) => 1 - Math.pow(1 - clamp(t), 3);
+const eOut2 = (t) => 1 - Math.pow(1 - clamp(t), 2);
+const eIn2 = (t) => clamp(t) * clamp(t);
+const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
+const rgba = (c, a) => { const A = hex(c); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
 
-// ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(1);
-renderer.setSize(W, H, false);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
-renderer.localClippingEnabled = true;
-renderer.setClearColor(0x000000, 1);
+canvas.width = Math.round(W * SCALE); canvas.height = Math.round(H * SCALE);
+const ctx = canvas.getContext('2d');
+const lay = document.createElement('canvas'); lay.width = canvas.width; lay.height = canvas.height;
+const lc = lay.getContext('2d');
+const toWorld = (c) => c.setTransform(K * SCALE, 0, 0, K * SCALE, (W / 2 - CX * K) * SCALE, (H / 2 - CY * K) * SCALE);
+const px = (n) => n / K;                       // frame pixels -> wordmark units
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(FOV, W / H, 20, 4000);
-
-// ---------------------------------------------------------------- environment (soft boxes the metal reflects)
-{
-  const env = new THREE.Scene();
-  env.background = new THREE.Color(0x010302);
-  const box = (w, h, x, y, z, rgb, lookAtOrigin = true) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]), side: THREE.DoubleSide }));
-    m.position.set(x, y, z); if (lookAtOrigin) m.lookAt(0, 0, 0); env.add(m);
-  };
-  box(220, 70, 0, 120, 40, [6, 6.2, 6]);              // key: large, from above
-  box(60, 160, -150, 10, 50, [2.2, 3.6, 0.8]);        // citrus strip, left
-  box(50, 140, 160, 0, 20, [2.6, 2.8, 3.0]);          // cool strip, right
-  box(260, 40, 0, -110, 60, [0.5, 0.8, 0.25]);        // dim citrus bounce from below
-  box(120, 50, 0, 10, -160, [1.2, 1.3, 1.2]);         // back rim
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(env, 0.025).texture;
-  scene.environmentIntensity = 1;
-  pm.dispose();
+// ---- the V's contour as two paths from its foot (vertex 1), one up each side; they end where the notch is
+function walk(points) {
+  const L = [0]; for (let i = 1; i < points.length; i++) L.push(L[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  return { pts: points, L, len: L[L.length - 1] };
+}
+const SIDE_L = walk([V_PTS[1], V_PTS[0], V_PTS[5], V_PTS[4]]);
+const SIDE_R = walk([V_PTS[1], V_PTS[2], V_PTS[3]]);
+function pointAt(w, s) {
+  s = clamp(s, 0, w.len);
+  for (let i = 1; i < w.pts.length; i++) if (s <= w.L[i] + 1e-9) { const t = (s - w.L[i - 1]) / (w.L[i] - w.L[i - 1] || 1); return [lerp(w.pts[i - 1][0], w.pts[i][0], t), lerp(w.pts[i - 1][1], w.pts[i][1], t)]; }
+  return w.pts[w.pts.length - 1];
+}
+function strokeUpTo(c, w, s0, s1) {
+  if (s1 <= s0) return;
+  c.beginPath(); let p = pointAt(w, s0); c.moveTo(p[0], p[1]);
+  for (let i = 1; i < w.pts.length; i++) if (w.L[i] > s0 && w.L[i - 1] < s1) { if (w.L[i] < s1) c.lineTo(w.pts[i][0], w.pts[i][1]); }
+  p = pointAt(w, s1); c.lineTo(p[0], p[1]); c.stroke();
 }
 
-// ---------------------------------------------------------------- geometry: the wordmark's own outlines
-const world = (x, y) => new THREE.Vector2(x - CX, -(y - CY));
-function polyShape(pts) {
-  const s = new THREE.Shape();
-  pts.forEach(([x, y], i) => { const p = world(x, y); if (i) s.lineTo(p.x, p.y); else s.moveTo(p.x, p.y); });
-  s.closePath();
-  return s;
-}
-function pathPoints(d) {                      // M / L / Z only (V and tip)
-  const n = d.match(/[MLZ]|-?\d*\.?\d+/g), pts = [];
-  for (let i = 0; i < n.length; i++) if (n[i] === 'M' || n[i] === 'L') { pts.push([+n[i + 1], +n[i + 2]]); i += 2; }
-  return pts;
-}
-function roundedRect(x0, y0, x1, y1, r) {     // world coordinates, counter-clockwise
-  const s = new THREE.Shape();
-  s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0, false);
-  s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2, false);
-  s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, 1.5 * Math.PI, false);
-  return s;
-}
-const SHAPES = {
-  v: polyShape(pathPoints(PIECES.find((p) => p.id === 'v').d)),
-  tip: polyShape(pathPoints(PIECES.find((p) => p.id === 'tip').d)),
-  // the letters as merged outlines of brand/wordmark.svg's strokes (the SVG draws overlapping bars; a solid needs one contour)
-  e: polyShape([[60.52, 0], [88.52, 0], [88.52, 11], [71.52, 11], [71.52, 22.5], [84.52, 22.5], [84.52, 33.5], [71.52, 33.5], [71.52, 45], [88.52, 45], [88.52, 56], [60.52, 56]]),
-  l: polyShape([[96.52, 0], [107.52, 0], [107.52, 45], [122.52, 45], [122.52, 56], [96.52, 56]]),
-  x: polyShape([[180.52, 0], [194.27, 0], [202.52, 15.27], [210.77, 0], [224.52, 0], [209.395, 28], [224.52, 56], [210.77, 56], [202.52, 40.73], [194.27, 56], [180.52, 56], [195.645, 28]]),
-};
-{
-  const a = world(132.52, 56), b = world(172.52, 0);                 // O: outer 40 x 56, r 12; counter 18 x 34, r 4
-  const o = roundedRect(a.x, a.y, b.x, b.y, 12);
-  const c = world(143.52, 45), d = world(161.52, 11);
-  o.holes.push(new THREE.Path(roundedRect(c.x, c.y, d.x, d.y, 4).getPoints(10).reverse()));
-  SHAPES.o = o;
-}
-function solid(shape, depth = DEPTH) {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelOffset: -BEVEL - 0.3, bevelSegments: 3, curveSegments: 18 });
-  g.translate(0, 0, -depth / 2);
-  g.computeVertexNormals();
-  return g;
+// ---- the pieces
+const V_CENTRE = [20, 34];
+function glowLayer(c, alpha, blurPx, extra) {
+  if (alpha <= 0.002) return;
+  c.save(); c.filter = `blur(${blurPx * SCALE}px)`; c.globalAlpha = alpha;
+  c.fillStyle = CITRUS; c.fill(P_V); c.fill(P_TIP);
+  if (extra) { c.globalAlpha = alpha * extra; c.fillStyle = BONE; LETTERS.forEach((l) => c.fill(l.p, l.evenodd ? 'evenodd' : 'nonzero')); }
+  c.restore();
 }
 
-// ---------------------------------------------------------------- materials (flat = 1: unlit, the exact colour of the static wordmark)
-const clipLetters = new THREE.Plane(new THREE.Vector3(0, 1, 0), 28);
-const mats = {};
-function metal(color, o = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ color: color.clone(), metalness: o.metalness ?? 0.92, roughness: o.roughness ?? 0.26, clearcoat: o.clearcoat ?? 0.7, clearcoatRoughness: 0.12, envMapIntensity: o.env ?? 1.15, emissive: color.clone(), emissiveIntensity: 0 });
-  m.userData = { base: color.clone() };
-  return m;
+/** a hairline of light along a line segment in the slant's direction, `len` units long, centred on (x, y) */
+function edgeLine(c, x, y, len, width, alpha, colour) {
+  if (alpha <= 0.002) return;
+  c.save(); c.lineCap = 'butt'; c.lineWidth = px(width); c.strokeStyle = rgba(colour, alpha);
+  c.beginPath(); c.moveTo(x - DIR[0] * len / 2, y - DIR[1] * len / 2); c.lineTo(x + DIR[0] * len / 2, y + DIR[1] * len / 2); c.stroke(); c.restore();
 }
-mats.mark = metal(CITRUS, { metalness: 0.5, roughness: 0.3, clearcoat: 0.9, env: 1.5 });
-mats.letter = metal(BONE, { metalness: 0.45, roughness: 0.38, env: 1.4 });
-mats.letter.clippingPlanes = [clipLetters];
-function setFlat(m, flat, glow = 0) {         // flat -> colour 0, emissive = the colour: output is exactly the sRGB colour
-  const base = m.userData.base;
-  m.color.copy(base).multiplyScalar(1 - flat);
-  m.emissive.copy(base);
-  m.emissiveIntensity = flat + glow * (1 - flat);
-  m.envMapIntensity = (m === mats.mark ? 1.5 : 1.4) * (1 - flat);
-  m.clearcoat = 0.7 * (1 - flat);
-  m.specularIntensity = 1 - flat;
+/** point on the line at slant-position s (n . p = s) through height `y` */
+const onSlant = (s, y) => [(s - NRM[1] * y) / NRM[0], y];
+
+// the soft-edged wipe of a path along the slant: visible where n.p <= e - soft .. e (alpha 1 -> 0 over `soft`)
+function wipePath(c, path, rule, colour, e, soft, centre) {
+  lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, lay.width, lay.height); lc.globalCompositeOperation = 'source-over'; lc.filter = 'none';
+  toWorld(lc); lc.fillStyle = colour; lc.fill(path, rule || 'nonzero');
+  lc.globalCompositeOperation = 'destination-in';
+  const sc = proj(centre[0], centre[1]);
+  const g = lc.createLinearGradient(centre[0] + NRM[0] * (e - soft - sc), centre[1] + NRM[1] * (e - soft - sc), centre[0] + NRM[0] * (e - sc), centre[1] + NRM[1] * (e - sc));
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  lc.fillStyle = g; lc.fillRect(-100, -100, 400, 300);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0); c.restore();
 }
+const range = (pts) => { let a = Infinity, b = -Infinity; pts.forEach(([x, y]) => { const s = proj(x, y); a = Math.min(a, s); b = Math.max(b, s); }); return [a, b]; };
+const boxPts = (x0, x1, y0 = 0, y1 = 56) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const R_TIP = range([[42.26, 17.81], [51.52, 0], [34.72, 0], [25.46, 17.81]]);
+const R_V = range(V_PTS);
+const R_ALL = range(boxPts(0, 224.52));
 
-// ---------------------------------------------------------------- the wordmark
-const root = new THREE.Group();
-scene.add(root);
-const parts = {};
-for (const id of ['v', 'tip', 'e', 'l', 'o', 'x']) {
-  const mesh = new THREE.Mesh(solid(SHAPES[id]), id === 'v' || id === 'tip' ? mats.mark : mats.letter);
-  const holder = new THREE.Group();
-  holder.add(mesh);
-  root.add(holder);
-  parts[id] = { holder, mesh };
-}
+// ---- style a: the contour
+function sceneA(c, T, B) {
+  const [trA, trB] = B.rise, fillA = trA + 560, fillB = trB + 280, click = B.click;
+  const tr = eInOut(seg(T, trA, trB));
+  const fillU = eInOut(seg(T, fillA, fillB));
+  const tipU = eOut3(seg(T, click - 14, click + 96));
+  const glowIn = eInOut(seg(T, fillA + 80, click)) * 0.5;
+  const glowOut = 1 - eOut2(seg(T, click, B.settle[1] - 60));
+  const g = (T < click ? glowIn : 0.5 + 0.12 * (1 - seg(T, click, click + 60))) * (T < click ? 1 : glowOut);
+  glowLayer(c, g * 0.8, 20, 0);
+  if (g > 0.002) {   // the halo: a smooth radial falloff (a wide blur would band and show its own edge)
+    const hr = c.createRadialGradient(26, 30, 0, 26, 30, 78); for (let i = 0; i <= 8; i++) { const t = i / 8; hr.addColorStop(t, rgba(CITRUS, g * 0.2 * Math.pow(1 - t, 2.4))); }
+    c.fillStyle = hr; c.fillRect(-80, -60, 210, 180);
+  }
 
-// ---------------------------------------------------------------- lights
-scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-const key = new THREE.DirectionalLight(0xffffff, 3.2); key.position.set(-90, 110, 160); scene.add(key);
-const rim = new THREE.DirectionalLight(0xd6f23e, 1.4); rim.position.set(140, -30, -90); scene.add(rim);
-const sweep = new THREE.PointLight(0xf4ffd0, 0, 700, 1.4); scene.add(sweep);          // runs over the letters
-const vLight = new THREE.PointLight(0xf4ffd0, 0, 600, 1.4); scene.add(vLight);            // a glint that crosses the V while it stands up
-const clickLight = new THREE.PointLight(0xe8ff72, 0, 520, 1.5); scene.add(clickLight);  // the flash of the click
-
-// ---------------------------------------------------------------- additive sprites: light shafts, shock ring
-function gradientTexture(stops, w = 256, h = 256, radial = false) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  const grad = radial ? g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2) : g.createLinearGradient(0, 0, 0, h);
-  for (const [o, col] of stops) grad.addColorStop(o, col);
-  g.fillStyle = grad; g.fillRect(0, 0, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const addMat = (map, color, opacity = 1) => new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
-const shaftTex = gradientTexture([[0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']], 8, 256);
-const shafts = [];
-const glowTex = gradientTexture([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']], 256, 256, true);
-const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat(null, 0xd6f23e, 0)); back.renderOrder = -3; scene.add(back);
-const flash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat(glowTex, 0xe8ff72, 0)); flash.renderOrder = 5; scene.add(flash);
-const ringTex = gradientTexture([[0, 'rgba(255,255,255,0)'], [0.9, 'rgba(255,255,255,0)'], [0.955, 'rgba(255,255,255,0.8)'], [0.985, 'rgba(255,255,255,0.15)'], [1, 'rgba(255,255,255,0)']], 256, 256, true);
-const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), addMat(ringTex, 0xd6f23e, 0)); ring.renderOrder = 4; scene.add(ring);
-
-// ---------------------------------------------------------------- particles: sparks (streaks) and dust (motes), seeded
-const NS = 240, ND = 90;
-const spark = [];
-seed = 7;
-for (let i = 0; i < NS; i++) {
-  const a = rnd() * Math.PI * 2, up = (rnd() - 0.3) * 1.2, sp = 60 + Math.pow(rnd(), 1.6) * 360;
-  spark.push({ vx: Math.cos(a) * sp * (0.6 + rnd() * 0.6), vy: Math.sin(a) * sp * 0.8 + up * 40, vz: (rnd() - 0.2) * sp * 0.7, life: 0.35 + rnd() * 0.75, w: 0.5 + rnd() * 0.5, hue: rnd() });
-}
-const dust = [];
-seed = 99;
-for (let i = 0; i < ND; i++) dust.push({ x: (rnd() - 0.5) * 360, y: (rnd() - 0.5) * 200, z: -120 + rnd() * 240, vx: (rnd() - 0.5) * 6, vy: 4 + rnd() * 8, tw: rnd() * 6.28, a: 0.25 + rnd() * 0.6 });
-const sparkGeo = new THREE.BufferGeometry();
-sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 2 * 3), 3));
-sparkGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NS * 2 * 3), 3));
-const sparks = new THREE.LineSegments(sparkGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
-sparks.frustumCulled = false; sparks.renderOrder = 6; scene.add(sparks);
-const dustGeo = new THREE.BufferGeometry();
-dustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ND * 3), 3));
-dustGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ND * 3), 3));
-const dotTex = gradientTexture([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,0.4)'], [1, 'rgba(255,255,255,0)']], 64, 64, true);
-const motes = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: dotTex, size: 5, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
-motes.frustumCulled = false; motes.renderOrder = -1; scene.add(motes);
-
-// ---------------------------------------------------------------- post: HDR target, bloom chain, streak, composite
-const FS = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
-const FSCAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const FSSCENE = new THREE.Scene(); FSSCENE.add(FS);
-const rt = (w, h, samples = 0) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.LinearSRGBColorSpace });
-const sceneRT = rt(W, H, 4);
-const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-const passMat = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
-function pass(mat, target) { FS.material = mat; renderer.setRenderTarget(target); renderer.render(FSSCENE, FSCAM); }
-
-const brightMat = passMat(`
-  varying vec2 vUv; uniform sampler2D tex; uniform float threshold;
-  void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); float k = max(l - threshold, 0.) / max(l, 1e-4); gl_FragColor = vec4(c * k, 1.); }`,
-  { tex: { value: null }, threshold: { value: 0.9 } });
-const blurMat = passMat(`
-  varying vec2 vUv; uniform sampler2D tex; uniform vec2 dir; // dir = texel step
-  void main(){ vec3 s = texture2D(tex, vUv).rgb * 0.227027;
-    s += (texture2D(tex, vUv + dir * 1.3846).rgb + texture2D(tex, vUv - dir * 1.3846).rgb) * 0.316216;
-    s += (texture2D(tex, vUv + dir * 3.2308).rgb + texture2D(tex, vUv - dir * 3.2308).rgb) * 0.070270;
-    gl_FragColor = vec4(s, 1.); }`,
-  { tex: { value: null }, dir: { value: new THREE.Vector2() } });
-const LV = 5;
-const levH = [], levV = [];
-for (let i = 0; i < LV; i++) { const w = Math.max(2, W >> (i + 1)), h = Math.max(2, H >> (i + 1)); levH.push(rt(w, h)); levV.push(rt(w, h)); }
-const streakW = W >> 2, streakH = H >> 2;
-const stH = rt(streakW, streakH), stV = rt(streakW, streakH);
-const downMat = passMat('varying vec2 vUv; uniform sampler2D tex; void main(){ gl_FragColor = vec4(texture2D(tex, vUv).rgb, 1.); }', { tex: { value: null } });
-const compMat = passMat(`
-  varying vec2 vUv;
-  uniform sampler2D scene; uniform sampler2D b0, b1, b2, b3, b4, streak;
-  uniform float bloom; uniform float streakAmt; uniform float ca; uniform float vig; uniform float fade; uniform vec3 streakTint;
-  vec3 knee(vec3 x){ vec3 hi = x - 0.92; return mix(x, 0.92 + 0.5 * (1. - exp(-hi * 2.)), step(0.92, x)); }
-  void main(){
-    vec2 c = vUv - 0.5; float r2 = dot(c, c);
-    vec2 off = c * r2 * ca;
-    vec3 col = vec3(texture2D(scene, vUv + off).r, texture2D(scene, vUv).g, texture2D(scene, vUv - off).b);
-    vec3 bl = texture2D(b0, vUv).rgb * 1.0 + texture2D(b1, vUv).rgb * 0.9 + texture2D(b2, vUv).rgb * 0.75 + texture2D(b3, vUv).rgb * 0.6 + texture2D(b4, vUv).rgb * 0.45;
-    col += bl * bloom;
-    col += texture2D(streak, vUv).rgb * streakTint * streakAmt;
-    float v = 1. - smoothstep(0.34, 0.62, sqrt(r2) * 1.15) * vig;      // starts beyond the logo; the frame's edge is black
-    col = knee(col) * v * fade;
-    gl_FragColor = vec4(col, 1.);
-    #include <colorspace_fragment>
-    // the ground is baked in: "screen" of the picture over the page's ink (#09120F) - the clip is opaque, no blend mode needed in the page
-    gl_FragColor.rgb = 1. - (1. - gl_FragColor.rgb) * (1. - vec3(9., 18., 15.) / 255.);
-  }`,
-  { scene: { value: sceneRT.texture }, b0: { value: levV[0].texture }, b1: { value: levV[1].texture }, b2: { value: levV[2].texture }, b3: { value: levV[3].texture }, b4: { value: levV[4].texture }, streak: { value: stV.texture },
-    bloom: { value: 0 }, streakAmt: { value: 0 }, ca: { value: 0 }, vig: { value: 1 }, fade: { value: 1 }, streakTint: { value: new THREE.Vector3(0.85, 1, 0.45) } });
-
-function blurInto(src, hT, vT, scale) {
-  blurMat.uniforms.tex.value = src; blurMat.uniforms.dir.value.set(scale / hT.width, 0); pass(blurMat, hT);
-  blurMat.uniforms.tex.value = hT.texture; blurMat.uniforms.dir.value.set(0, scale / vT.height); pass(blurMat, vT);
-}
-
-// ---------------------------------------------------------------- the picture at time t (seconds on the long clock)
-function pose(t, B) {
-  const ms = t * 1000;
-  const v0 = B.rise[0], v1 = B.rise[1], tp0 = B.tip[0], click = B.click;
-  const flat = smooth(B.settle[0], B.settle[1], ms);
-  const k = 1 - flat;
-
-  // V: stands up out of the dark - a quarter turn about the vertical axis, rising from below and from far behind
-  const vp = easeOut5((ms - v0) / (v1 - v0));
-  parts.v.holder.position.set(lerp(-26, 0, vp), lerp(-34, 0, vp) * k, lerp(-210, 0, vp) * k);
-  parts.v.holder.rotation.set(lerp(0.5, 0, vp) * k, lerp(-1.5, 0, vp) * k, lerp(-0.18, 0, vp) * k);
-  parts.v.holder.visible = ms >= v0 - 5;
-  const vGlow = (1 - smooth(v0, v1 + 120, ms)) * 1.1 + pulse(ms, click, 70, 260) * 0.9;
-
-  // tip: from far lower left, accelerating along a bent path, locks in at the click: overshoot along the arm, settle
-  const tt = clamp01((ms - tp0) / (click - tp0));
-  const tAcc = Math.pow(tt, 2.4);
-  const settleT = clamp01((ms - click) / 170);
-  const over = Math.sin(settleT * Math.PI) * (1 - settleT) * 4.2 * (ms >= click ? 1 : 0);   // along the arm's axis (up and right)
-  const tx = lerp(-150, 0, tAcc) + over * 0.5, ty = lerp(-95, 0, tAcc) + over * 0.87 + Math.sin(tAcc * Math.PI) * 14, tz = lerp(190, 0, tAcc);
-  parts.tip.holder.position.set(tx * 1, ty * k, tz * k);
-  parts.tip.holder.rotation.set(lerp(-0.9, 0, tAcc) * k, lerp(1.1, 0, tAcc) * k, lerp(0.7, 0, tAcc) * k);
-  parts.tip.holder.visible = ms >= tp0;
-  const tipGlow = smooth(tp0, click, ms) * 0.55 + pulse(ms, click, 60, 330) * 2.2;
-
-  // letters: up through the baseline (a clipping plane at the bottom of the letters), staggered, with a slight turn that settles
-  let lettersDone = true;
-  ['e', 'l', 'o', 'x'].forEach((id, i) => {
-    const p = easeOut((ms - B.letters[i]) / B.letterDur);
-    const h = parts[id].holder;
-    h.position.set(0, lerp(-70, 0, p) * (p < 1 ? 1 : 0), lerp(-60, 0, p) * k);
-    h.rotation.set(lerp(0.55, 0, p) * k, lerp(i % 2 ? 0.35 : -0.35, 0, p) * k, 0);
-    h.visible = ms >= B.letters[i] - 5;
-    if (p < 1) lettersDone = false;
+  // the V: outline, then the fill from inside
+  if (T >= trA - 1) {
+    const outline = 1 - seg(T, fillA + 200, fillB);
+    c.save(); c.lineJoin = 'miter'; c.miterLimit = 6; c.lineWidth = px(1.7);
+    const sl = SIDE_L.len * tr, sr = SIDE_R.len * tr;
+    c.strokeStyle = rgba(CITRUS, 0.92 * (tr >= 1 ? outline : 1));
+    strokeUpTo(c, SIDE_L, 0, sl); strokeUpTo(c, SIDE_R, 0, sr);
+    // the head: a short brighter stretch and a small point of light
+    if (tr > 0 && tr < 1) {
+      c.strokeStyle = rgba('#F7FFC2', 0.95); c.lineWidth = px(2.2);
+      strokeUpTo(c, SIDE_L, Math.max(0, sl - 7), sl); strokeUpTo(c, SIDE_R, Math.max(0, sr - 7), sr);
+      [pointAt(SIDE_L, sl), pointAt(SIDE_R, sr)].forEach((p) => {
+        const r = px(11), gr = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], r);
+        gr.addColorStop(0, 'rgba(247,255,194,0.8)'); gr.addColorStop(0.4, 'rgba(214,242,62,0.22)'); gr.addColorStop(1, 'rgba(214,242,62,0)');
+        c.fillStyle = gr; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fill();
+      });
+    }
+    c.restore();
+  }
+  if (fillU > 0) {
+    c.save(); c.clip(P_V);
+    const R = lerp(2, 96, fillU), soft = lerp(2, 46, Math.min(1, fillU * 1.4));
+    const core = mix('#F7FFC2', CITRUS, eInOut(seg(fillU, 0.25, 0.95)));
+    const gr = c.createRadialGradient(V_CENTRE[0], V_CENTRE[1], 0, V_CENTRE[0], V_CENTRE[1], R);
+    const k = clamp((R - soft) / R, 0, 0.999);
+    gr.addColorStop(0, core); gr.addColorStop(k, mix(CITRUS, '#F7FFC2', 0.12 * (1 - fillU))); gr.addColorStop(1, rgba(CITRUS, 0));
+    c.fillStyle = gr; c.fillRect(-10, -10, 80, 80);
+    c.restore();
+  }
+  // the tip: one exact cut along the slant
+  if (tipU > 0) {
+    const e = lerp(R_TIP[0] - 1, R_TIP[1] + 1, tipU);
+    c.save(); c.beginPath();
+    // half-plane n.p <= e as a polygon
+    const P0 = onSlant(e, -30), P1 = onSlant(e, 80);
+    c.moveTo(P0[0], P0[1]); c.lineTo(P1[0], P1[1]); c.lineTo(-200, 80); c.lineTo(-200, -30); c.closePath(); c.clip();
+    c.fillStyle = tipU < 1 ? mix(CITRUS, '#F7FFC2', 0.5 * (1 - tipU)) : CITRUS; c.fill(P_TIP); c.restore();
+    const mid = onSlant(e, 9);
+    edgeLine(c, mid[0], mid[1], 34, 1.6, 1 - eOut2(seg(T, click + 10, click + 190)), '#FFFFFF');
+  }
+  // E L O X: wiped clear along the slant, one after the other, with a hard hairline at the front
+  LETTERS.forEach((l, i) => {
+    const t0 = B.letters[i], u = eOut3(seg(T, t0, t0 + B.letterDur));
+    if (u <= 0) return;
+    const r = range(boxPts(l.x0, l.x1)), soft = 11, e = r[0] + u * (r[1] - r[0] + soft + 2);
+    wipePath(c, l.p, l.evenodd ? 'evenodd' : 'nonzero', BONE, e, soft, [(l.x0 + l.x1) / 2, 28]);
+    if (u < 1) { const m = onSlant(e - soft * 0.2, 28); edgeLine(c, m[0], m[1], 62, 1.2, 0.85 * (1 - eIn2(u)), '#FFFFFF'); }
   });
-  clipLetters.constant = lettersDone ? 400 : 28;
-  mats.letter.userData.glowBase = 0;
-
-  // the light that runs over the letters
-  const vs = smooth(B.rise[0] + 100, B.tip[0] + 200, ms);
-  vLight.position.set(lerp(-200, -10, vs), lerp(70, -10, vs), 60);
-  vLight.intensity = Math.sin(Math.PI * clamp01((ms - B.rise[0]) / (B.tip[1] - B.rise[0]))) * 7000 * k;
-  const sw = smooth(B.sweep[0], B.sweep[1], ms);
-  sweep.position.set(lerp(-170, 130, sw), 30, 70);
-  sweep.intensity = (ms >= B.sweep[0] && ms <= B.sweep[1] + 80 ? 1 : 0) * Math.sin(Math.PI * clamp01((ms - B.sweep[0]) / (B.sweep[1] - B.sweep[0]))) * 9000 * k;
-  key.intensity = 3.2 * k; rim.intensity = (0.4 + 1.0 * smooth(v0, v1, ms)) * k;
-  scene.environmentIntensity = k;
-  clickLight.position.set(0, 4, 90);
-  clickLight.intensity = pulse(ms, click, 30, 300) * 30000 * k;
-  setFlat(mats.mark, flat, 0.12 + vGlow * 0.5 + tipGlow);
-  setFlat(mats.letter, flat, 0.10);
-  // letters catch the click's light a little: a faint warm emissive pulse
-  mats.letter.emissiveIntensity += pulse(ms, click + 60, 40, 340) * 0.22 * k;
-
-  // camera: starts close and a little off-axis, pulls back and turns square-on; a small punch at the click
-  const c1 = easeInOut(clamp01((ms - 100) / (click - 100)));                    // push towards the click ...
-  const c2 = easeInOut(clamp01((ms - click) / (B.settle[1] - click)));              // ... then pull back to the static frame
-  const punch = pulse(ms, click, 20, 170);
-  const dist = (ms < click ? lerp(215, 330, c1) : lerp(330, D_FINAL, c2)) - 24 * punch * k;
-  const focusX = ms < click ? lerp(-92, -60, c1) : lerp(-60, 0, c2);
-  const yaw = (ms < click ? lerp(-0.34, -0.14, c1) : lerp(-0.14, 0, c2)), pitch = (ms < click ? lerp(0.16, 0.08, c1) : lerp(0.08, 0, c2));
-  const roll = (ms < click ? lerp(-0.08, -0.03, c1) : lerp(-0.03, 0, c2)) + Math.sin(ms * 0.0011) * 0.004 * k;
-  camera.position.set(focusX + Math.sin(yaw) * dist, Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
-  camera.up.set(Math.sin(roll), Math.cos(roll), 0);
-  camera.lookAt(focusX, 0, 0);
-  camera.fov = FOV; camera.updateProjectionMatrix();
-
-  // a soft backlight behind the mark: comes up with the V, flares with the click, gone when flat
-  back.material.map = glowTex; back.material.needsUpdate = true;
-  back.position.set(lerp(-60, 0, smooth(B.rise[0], B.settle[0], ms)), 0, -90); back.scale.set(420, 230, 1); back.lookAt(camera.position);
-  back.material.opacity = (smooth(80, 800, ms) * 0.075 + pulse(ms, click, 40, 500) * 0.17) * k;
-  // flash + ring at the click point (the tip's resting place, world coordinates of the cut)
-  const cp = new THREE.Vector3(38.3 - CX + 0, -(12 - CY) + 0, 14);
-  const fl = pulse(ms, click, 10, 140);
-  flash.position.copy(cp); flash.scale.setScalar(80 + 150 * fl); flash.lookAt(camera.position); flash.material.opacity = fl * 0.55 * k;
-  const rp = clamp01((ms - click) / 520);
-  ring.position.copy(cp); ring.position.z += 2; ring.scale.setScalar(20 + 330 * easeOut(rp)); ring.lookAt(camera.position); ring.material.opacity = (ms >= click ? Math.pow(1 - rp, 2.6) * 0.26 : 0) * k;
-
-  // sparks: out of the cut, a ballistic arc with drag, fading by their own life; streaks that follow the velocity
-  const sp = sparkGeo.attributes.position.array, sc = sparkGeo.attributes.color.array;
-  const dt = Math.max(0, (ms - click) / 1000);
-  for (let i = 0; i < NS; i++) {
-    const q = spark[i], o = i * 6;
-    const age = dt / q.life, alive = dt > 0 && age < 1;
-    const drag = 1 - Math.exp(-3.2 * dt), kD = 1 / 3.2;                       // x(t) = v * (1 - e^-ct)/c
-    const px = q.vx * kD * drag + cp.x, py = q.vy * kD * drag - 90 * dt * dt + cp.y, pz = q.vz * kD * drag + cp.z;
-    const vx = q.vx * Math.exp(-3.2 * dt), vy = q.vy * Math.exp(-3.2 * dt) - 180 * dt, vz = q.vz * Math.exp(-3.2 * dt);
-    const tail = 0.022 + 0.012 * (1 - age);
-    sp[o] = px; sp[o + 1] = py; sp[o + 2] = pz; sp[o + 3] = px - vx * tail; sp[o + 4] = py - vy * tail; sp[o + 5] = pz - vz * tail;
-    const a = alive ? Math.pow(1 - age, 1.6) * q.w * 1.8 * k : 0;
-    const r = lerp(1, 0.84, q.hue), g = lerp(1, 0.95, q.hue), b = lerp(0.9, 0.24, q.hue);
-    sc[o] = r * a; sc[o + 1] = g * a; sc[o + 2] = b * a; sc[o + 3] = r * a * 0.15; sc[o + 4] = g * a * 0.15; sc[o + 5] = b * a * 0.15;
+  // one band of light over the whole word, then gone
+  const bandU = seg(T, B.sweep[0] + 60, B.sweep[1]);
+  if (bandU > 0 && bandU < 1) {
+    const e = lerp(R_ALL[0] - 40, R_ALL[1] + 40, eInOut(bandU)), half = 34, a = Math.sin(Math.PI * bandU) * 0.5;
+    const paint = (path, rule) => {
+      c.save(); c.clip(path, rule || 'nonzero');
+      const o = onSlant(e, 28);
+      const g2 = c.createLinearGradient(o[0] - NRM[0] * half, o[1] - NRM[1] * half, o[0] + NRM[0] * half, o[1] + NRM[1] * half);
+      g2.addColorStop(0, 'rgba(214,242,62,0)'); g2.addColorStop(0.5, rgba('#F4FFB8', a)); g2.addColorStop(1, 'rgba(234,242,237,0)');
+      c.fillStyle = g2; c.fillRect(-10, -10, 260, 80); c.restore();
+    };
+    paint(P_V); paint(P_TIP); LETTERS.forEach((l) => paint(l.p, l.evenodd ? 'evenodd' : 'nonzero'));
   }
-  sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
-
-  // dust: a few slow motes catching the shafts, only while the mark is dark-lit
-  const dp = dustGeo.attributes.position.array, dc = dustGeo.attributes.color.array;
-  for (let i = 0; i < ND; i++) {
-    const q = dust[i];
-    dp[i * 3] = q.x + q.vx * t; dp[i * 3 + 1] = ((q.y + q.vy * t + 100) % 200) - 100; dp[i * 3 + 2] = q.z;
-    const a = q.a * (0.5 + 0.5 * Math.sin(t * 2.2 + q.tw)) * smooth(0, 500, ms) * k * 0.55;
-    dc[i * 3] = a * 0.9; dc[i * 3 + 1] = a; dc[i * 3 + 2] = a * 0.55;
-  }
-  dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.color.needsUpdate = true;
-
-  // post
-  const hot = pulse(ms, click, 15, 330);
-  compMat.uniforms.bloom.value = (0.16 + 0.22 * smooth(v0, v1, ms) + 0.38 * hot) * k;
-  compMat.uniforms.streakAmt.value = (0.03 * smooth(v0, v1, ms) + 0.5 * pulse(ms, click, 12, 380)) * k;
-  compMat.uniforms.ca.value = (0.12 * pulse(ms, click, 20, 260) + 0.03) * k;
-  compMat.uniforms.vig.value = k;
-  brightMat.uniforms.threshold.value = 0.78;
-}
-// a fast rise (a ms) and a smooth fall (b ms) around the moment t0; 0 before it
-function pulse(ms, t0, a, b) { const d = ms - t0; if (d < -a) return 0; if (d < 0) return easeIn(1 + d / a); return Math.pow(Math.max(0, 1 - d / b), 2); }
-
-function render() {
-  renderer.setRenderTarget(sceneRT); renderer.setClearColor(0x000000, 1); renderer.clear();
-  renderer.render(scene, camera);
-  brightMat.uniforms.tex.value = sceneRT.texture;
-  pass(brightMat, levV[0]);
-  blurInto(levV[0].texture, levH[0], levV[0], 1);
-  for (let i = 1; i < LV; i++) { downMat.uniforms.tex.value = levV[i - 1].texture; pass(downMat, levH[i]); blurInto(levH[i].texture, levH[i], levV[i], 1.4); }
-  // the streak: a long horizontal smear of the brightest parts
-  downMat.uniforms.tex.value = levV[0].texture; pass(downMat, stH);
-  for (let n = 0; n < 4; n++) {
-    blurMat.uniforms.tex.value = n ? stV.texture : stH.texture; blurMat.uniforms.dir.value.set((3 + n * 5) / streakW, 0); pass(blurMat, stV);
-    if (n < 3) { downMat.uniforms.tex.value = stV.texture; pass(downMat, stH); }
-  }
-  renderer.setRenderTarget(null);
-  pass(compMat, null);
+  // the settled picture: flat colours, nothing else (the fill above is exactly the flat Zitrus by now)
+  if (T >= B.hold) { c.fillStyle = CITRUS; c.fill(P_V); c.fill(P_TIP); c.fillStyle = BONE; LETTERS.forEach((l) => c.fill(l.p, l.evenodd ? 'evenodd' : 'nonzero')); }
 }
 
-window.__renderAt = (p, variant = 'long') => {
-  seed = 1;
-  pose((p * BEATS.long.dur) / 1000, BEATS.long);          // the short clip is the same picture on a shorter clock: progress p maps onto the long beats
-  render();
-  return canvas.toDataURL('image/png');
-};
-window.__meta = { W, H, K, FOV, D_FINAL };
+// ---- style b: the light edge
+function sceneB(c, T, B) {
+  const [gA, gB] = B.rise, sweepA = B.click - 190, sweepB = B.sweep[1] - 120;
+  const grow = eOut3(seg(T, gA - 80, gB));
+  const U = seg(T, sweepA, sweepB), sweepU = lerp(U, eInOut(U), 0.45);
+  const s0 = R_ALL[0] - 22, s1 = R_ALL[1] + 22;
+  const e = T < sweepA ? s0 : lerp(s0, s1, sweepU);
+  const edgeA = T < sweepB ? 1 : 1 - eOut2(seg(T, sweepB, sweepB + 200));
+  const wash = 52;
+  // one glow, riding the edge
+  if (T >= gA - 80 && T < sweepB + 360) {
+    const m = onSlant(e, 28), fade = (T < sweepA ? 0.5 * grow : 0.6) * (T > sweepB ? 1 - eOut2(seg(T, sweepB, sweepB + 360)) : 1);
+    c.save(); c.filter = `blur(${30 * SCALE}px)`; c.globalAlpha = fade * 0.55; c.strokeStyle = CITRUS; c.lineWidth = px(14);
+    c.beginPath(); c.moveTo(m[0] - DIR[0] * 40 * grow, m[1] - DIR[1] * 40 * grow); c.lineTo(m[0] + DIR[0] * 40 * grow, m[1] + DIR[1] * 40 * grow); c.stroke(); c.restore();
+  }
+  // the revealed shapes, flat colours, hard edge at the light edge
+  const reveal = (path, rule, colour) => {
+    c.save(); c.beginPath(); const P0 = onSlant(e, -40), P1 = onSlant(e, 100);
+    c.moveTo(P0[0], P0[1]); c.lineTo(P1[0], P1[1]); c.lineTo(-300, 100); c.lineTo(-300, -40); c.closePath(); c.clip();
+    c.fillStyle = colour; c.fill(path, rule || 'nonzero');
+    // the wash just behind the edge: light that settles into the flat colour
+    const o = onSlant(e, 28), g2 = c.createLinearGradient(o[0], o[1], o[0] - NRM[0] * wash, o[1] - NRM[1] * wash);
+    g2.addColorStop(0, 'rgba(250,255,225,0.85)'); g2.addColorStop(0.35, 'rgba(236,250,150,0.34)'); g2.addColorStop(1, 'rgba(214,242,62,0)');
+    c.clip(path, rule || 'nonzero'); c.fillStyle = g2; c.fillRect(-10, -10, 260, 80); c.restore();
+  };
+  if (T >= sweepA) { reveal(P_V, 'nonzero', CITRUS); reveal(P_TIP, 'nonzero', CITRUS); LETTERS.forEach((l) => reveal(l.p, l.evenodd ? 'evenodd' : 'nonzero', BONE)); }
+  // the edge: a hairline, taller while it grows, one bright centre
+  if (T >= gA - 80 && edgeA > 0) {
+    const m = onSlant(e, 28), h = lerp(4, 96, grow);
+    const lg = c.createLinearGradient(m[0] - DIR[0] * h / 2, m[1] - DIR[1] * h / 2, m[0] + DIR[0] * h / 2, m[1] + DIR[1] * h / 2);
+    lg.addColorStop(0, 'rgba(214,242,62,0)'); lg.addColorStop(0.5, rgba('#FFFFFF', 0.95 * edgeA)); lg.addColorStop(1, 'rgba(214,242,62,0)');
+    c.save(); c.lineWidth = px(1.7); c.strokeStyle = lg; c.beginPath(); c.moveTo(m[0] - DIR[0] * h / 2, m[1] - DIR[1] * h / 2); c.lineTo(m[0] + DIR[0] * h / 2, m[1] + DIR[1] * h / 2); c.stroke(); c.restore();
+  }
+  if (T >= B.hold) { c.fillStyle = CITRUS; c.fill(P_V); c.fill(P_TIP); c.fillStyle = BONE; LETTERS.forEach((l) => c.fill(l.p, l.evenodd ? 'evenodd' : 'nonzero')); }
+}
+
+function draw(p) {
+  const B = BEATS.long, T = clamp(p) * B.dur;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+  ctx.fillStyle = GROUND; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  toWorld(ctx);
+  (STYLE === 'b' ? sceneB : sceneA)(ctx, T, B);
+}
+window.__renderAt = (p) => { draw(p); return canvas.toDataURL('image/png'); };
+window.__meta = { W, H, K, STYLE };
 window.__ready = true;

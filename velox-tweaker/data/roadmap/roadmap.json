@@ -67,7 +67,7 @@
         { "id": "maximum", "title": "Paket „Maximum“", "text": "Für alle, die alles herausholen wollen. Was Risiko hat, ist eine eigene Zeile – aus, bis du sie selbst einschaltest.", "page": "presets", "requires": ["preset:maximum"] },
         { "id": "bios", "title": "BIOS mit wenigen Tasten", "text": "Zu jeder Einstellung zeigt VELOX den genauen Menüpfad deines Herstellers und prüft danach nach. Beim Update bereitet VELOX den USB-Stick vor und startet ins BIOS – bei ASUS findet es die neue Version selbst, bei MSI, Gigabyte und ASRock legst du die Datei gegebenenfalls selbst in den Download-Ordner. Geflasht wird nie ohne dich.", "page": "bios", "requires": ["job:bios-plan"] },
         { "id": "plan", "title": "Dein Plan: erst zurücksetzen, dann aufräumen, dann optimieren", "text": "Dein PC startet sauber: VELOX setzt Fremd-Tweaks zurück, räumt auf und optimiert danach – jeder Schritt mit Vorschau und überspringbar.", "page": "" },
-        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues 3D-Startbild, und der erste PC-Check läuft schon dahinter. Wenn eine Änderung geklappt hat, sagt dir VELOX das ruhig unten im Fenster.", "page": "" }
+        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein ruhiges neues Startbild, und der erste PC-Check läuft schon dahinter. Wenn eine Änderung geklappt hat, sagt dir VELOX das ruhig unten im Fenster.", "page": "" }
       ]
     }
   ]

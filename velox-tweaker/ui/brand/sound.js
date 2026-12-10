@@ -37,12 +37,12 @@ function squeeze(P, k) {
 /**
  * VELOX 4.2: the rendered intro (brand/intro-long.webm / intro-short.webm, made by brand/tools/render-intro.mjs). The beats
  * are in ms on the video's own clock; the renderer, the player (intro.js) and this sound plan read the same numbers.
- *   rise    the V stands up out of the dark          click    the tip locks in: flash, sparks, shock ring
- *   letters E L O X come up through the baseline     sweep    the light runs over the letters
- *   settle  the metal goes flat, the picture becomes exactly the static wordmark (hold = nothing moves any more)
+ *   rise    the hairline draws the V's contour       click    the tip is cut in (one exact edge, one glow)
+ *   letters E L O X are wiped clear, one by one      sweep    one band of light runs over the word
+ *   settle  the light goes, the picture becomes exactly the static wordmark (hold = nothing moves any more)
  */
 export const BEATS = {
-  long: { dur: 2800, rise: [150, 1050], tip: [550, 1220], click: 1220, letters: [1200, 1270, 1340, 1410], letterDur: 560, sweep: [1150, 2000], settle: [1950, 2450], hold: 2450 },
+  long: { dur: 2800, rise: [250, 1150], tip: [1386, 1496], click: 1400, letters: [1480, 1550, 1620, 1690], letterDur: 420, sweep: [1450, 2350], settle: [2100, 2450], hold: 2450 },
 };
 /** The same picture on a shorter clock (the renderer maps progress, not time: nothing is skipped). */
 function scaleBeats(b, dur) {
@@ -52,18 +52,18 @@ function scaleBeats(b, dur) {
 BEATS.short = scaleBeats(BEATS.long, 850);
 
 function videoPlan(B, short) {
+  // "Linie und Licht": a whisper while the line draws the contour, ONE precise click when the tip is cut in, a breath with the band of
+  // light over the word, a quiet two-note close. No steps, no burst, no low thump to speak of.
   const g = short ? 0.85 : 1;
-  const p = {
-    rise: { t: B.rise[0] - 50, dur: B.tip[1] - B.rise[0] + 100, from: 300, to: 3000, gain: 0.05 * g },
-    shimmer: { t: B.sweep[0], dur: B.sweep[1] - B.sweep[0], from: 2600, to: 7400, gain: 0.024 * g },
-    burst: { t: B.click, dur: short ? 260 : 620, from: 4200, to: 9500, gain: 0.034 * g },
-    clicks: [{ t: B.click, f: 2400, dur: 60, gain: 0.075 * g }],
-    thumps: [{ t: B.click, f: 150, dur: short ? 90 : 150, gain: 0.09 * g }, { t: B.click, f: 52, dur: short ? 220 : 420, gain: 0.13 * g }],
-    steps: short ? [] : B.letters.map((t, i) => ({ t, f: [523.25, 659.25, 783.99, 987.77][i] })),
-    close: [{ t: B.settle[0] + (short ? 20 : 120), f: 880, dur: short ? 380 : 560, gain: 0.07 * g }, { t: B.settle[0] + (short ? 50 : 210), f: 1318.51, dur: short ? 460 : 700, gain: 0.06 * g }],
+  return {
+    rise: { t: B.rise[0], dur: B.rise[1] - B.rise[0] + 200, from: 2200, to: 6200, gain: 0.022 * g },
+    shimmer: { t: B.sweep[0], dur: B.sweep[1] - B.sweep[0], from: 3200, to: 7800, gain: 0.02 * g },
+    clicks: [{ t: B.click, f: 2600, dur: 45, gain: 0.07 * g }],
+    thumps: [{ t: B.click, f: 140, dur: short ? 80 : 110, gain: 0.05 * g }],
+    steps: [],
+    close: [{ t: B.settle[0] + (short ? 10 : 80), f: 880, dur: short ? 340 : 520, gain: 0.05 * g }, { t: B.settle[0] + (short ? 36 : 170), f: 1318.51, dur: short ? 420 : 640, gain: 0.04 * g }],
     total: B.dur + 400,
   };
-  return p;
 }
 export const PLANS = { long: LONG, short: squeeze(LONG, 0.39), vlong: videoPlan(BEATS.long, false), vshort: videoPlan(BEATS.short, true) };
 /** The installer's finale: the tip locks in again, a breath for the light edge, then the two-note close (about 0.9 s). */

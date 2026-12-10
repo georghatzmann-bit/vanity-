@@ -109,7 +109,7 @@
   .vx-dot { animation: none !important; }
 }
 
-/* ---- the rendered intro (VELOX 4.2): a video of the 3D scene, 3.2 x the wordmark's width and centred on it (intro.js sets its pixel
+/* ---- the rendered intro (VELOX 4.2): a video of the 2D scene "Linie und Licht", 3.2 x the wordmark's width and centred on it (intro.js sets its pixel
  * box; it sits directly in the stage). The clip is OPAQUE with the default theme's ink baked in as its ground - a blend mode over a
  * full-window video is expensive without a GPU, and the page plays the clip only for that theme. While it plays the word's own
  * pieces are hidden; at its last frame they take over exactly where the picture ended and the video fades out beneath them. */

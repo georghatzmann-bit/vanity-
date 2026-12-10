@@ -276,7 +276,7 @@ internal static class Program
         foreach (var vf in new[] { "brand/intro-long.webm", "brand/intro-short.webm" })
         {
             var rv = site.Resolve(o + vf, "GET");
-            Check(rv != null && rv.Status == 200 && rv.ContentType == "video/webm" && rv.Body != null && rv.Body.Length > 20000 && rv.Body.Length < 400000 && rv.Body[0] == 0x1A && rv.Body[1] == 0x45 && rv.Body[2] == 0xDF && rv.Body[3] == 0xA3 && rv.Headers.Contains("X-Content-Type-Options: nosniff"),
+            Check(rv != null && rv.Status == 200 && rv.ContentType == "video/webm" && rv.Body != null && rv.Body.Length > 5000 && rv.Body.Length < 400000 && rv.Body[0] == 0x1A && rv.Body[1] == 0x45 && rv.Body[2] == 0xDF && rv.Body[3] == 0xA3 && rv.Headers.Contains("X-Content-Type-Options: nosniff"),
                 $"{label}: {vf} -> 200 video/webm (the rendered intro, a WebM file)");
         }
         foreach (var lic in new[] { "brand/OFL-Bricolage-Grotesque.txt", "brand/OFL-Hanken-Grotesk.txt" })
