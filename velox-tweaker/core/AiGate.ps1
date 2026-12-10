@@ -20,7 +20,7 @@ function Get-VxCcGateFeatures {
     return @(
         @{ id = 'bios'; label = 'BIOS-Automatik'
             why = 'Claude Code analysiert zuerst dein BIOS und deinen PC und legt dann die Methode fest, die zu deinem System passt. Ohne Claude Code gibt es den BIOS-Plan mit Menüpfaden.'
-            jobs = @('bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open'); planSources = @(); phases = @() },
+            jobs = @('bios-settings-apply', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open'); planSources = @(); phases = @() },
         @{ id = 'analyze'; label = 'KI-Analyse und KI-Vorschlag'
             why = $why
             jobs = @('ai-analyze', 'ai-analyze-apply', 'ai', 'claude'); planSources = @('ai'); phases = @() },

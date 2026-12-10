@@ -623,7 +623,7 @@ function Invoke-VxDetweakJob($Params) {
     # restorePoint (checkbox in older UIs): false = no extra point for this job. It never forces
     # one any more - the policy in settings.restorePoints decides (Invoke-VxAutoRestorePoint).
     $allowRp = [bool](Get-VxProp $Params 'restorePoint' $true)
-    $label = 'Detweak: fremde Tweaks zurückgesetzt'
+    $label = 'Fremd-Tweaks zurückgesetzt'
     $J = New-VxJournal 'detweak' $label
     $sw = [Diagnostics.Stopwatch]::StartNew()
     Set-VxProgress 0.02 'Bereite Detweak vor ...'

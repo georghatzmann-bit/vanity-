@@ -1255,7 +1255,7 @@ Testmodus the `cc-install` / `cc-login` simulation) - no cache, so a logout is f
 
 | feature id | locked without Claude Code | stays FREE |
 |---|---|---|
-| `bios` BIOS-Automatik | `bios-settings-apply`, `bios-settings-revert`, `bios-update-apply`, `bios-usb-prepare`, `bios-tool-open` | `bios-scan`, `bios-settings` (read), `bios-update-check` (version display), `bios-plan` (the BIOS-Plan with menu paths), `bios-reboot` **with and without `watch`** (Neustart ins BIOS), `bios-recheck`, `bios-usb-list` |
+| `bios` BIOS-Automatik | `bios-settings-apply`, `bios-update-apply`, `bios-usb-prepare`, `bios-tool-open` | `bios-scan`, `bios-settings` (read), `bios-settings-revert` (undo is never locked), `bios-update-check` (version display), `bios-plan` (the BIOS-Plan with menu paths), `bios-reboot` **with and without `watch`** (Neustart ins BIOS), `bios-recheck`, `bios-usb-list` |
 | `analyze` KI-Analyse + KI-Vorschlag | `ai-analyze`, `ai-analyze-apply`, `ai`, `claude`, and `plan-apply` whose plan source is `ai` | everything else of the Plan-Motor: sources `auto` (Start button "PC optimieren"), `package`, `maximum`, `setup`, `manual` (single switches), `assistant`, `profile`, `apps`, `network`, `game`, `maintenance`; `plan-undo`, `apply`, `revert`, `restore` |
 | `games-ki` Spiele: KI optimieren | `game-auto` phases `plan`, `run`, `auto` | `game-auto` `resume` (finishes a run the user already confirmed), `undo`, `cancel`; Spiele-Boost Auto / Angepasst (`game-boost`, `game-profile-apply`), Messen |
 | `tuner` KI-Spiel-Tuner | `tuner-research`, `tuner-apply` | `tuner-scan`, `tuner-analyze`, `tuner-revert`, `tuner-bench` |

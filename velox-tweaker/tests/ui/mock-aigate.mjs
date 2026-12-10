@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 
 export const GATE_FEATURES = [
   { id: 'bios', label: 'BIOS-Automatik', why: 'Claude Code analysiert zuerst dein BIOS und deinen PC und legt dann die Methode fest, die zu deinem System passt. Ohne Claude Code gibt es den BIOS-Plan mit Menüpfaden.',
-    jobs: ['bios-settings-apply', 'bios-settings-revert', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open'], planSources: [], phases: [] },
+    jobs: ['bios-settings-apply', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open'], planSources: [], phases: [] },
   { id: 'analyze', label: 'KI-Analyse und KI-Vorschlag', why: 'Claude Code analysiert zuerst deinen PC und plant dann individuell – deshalb gibt es das nur mit Claude Code.',
     jobs: ['ai-analyze', 'ai-analyze-apply', 'ai', 'claude'], planSources: ['ai'], phases: [] },
   { id: 'games-ki', label: 'Spiele: KI optimieren', why: 'Claude Code recherchiert die besten Einstellungen für dein Spiel und deinen PC – deshalb gibt es das nur mit Claude Code.', jobs: ['game-auto'], planSources: [], phases: ['plan', 'run', 'auto'] },

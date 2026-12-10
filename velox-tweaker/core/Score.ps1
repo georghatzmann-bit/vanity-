@@ -331,7 +331,7 @@ function Get-VxScoreChanges($Prev, $Cur) {
 function Get-VxScoreReasonLabel([string]$Reason) {
     switch ($Reason) {
         'manual' { return 'Manuell geprüft' } 'scan' { return 'Nach dem System-Scan' } 'apply' { return 'Nach angewendeten Tweaks' } 'revert' { return 'Nach zurückgesetzten Tweaks' }
-        'restore' { return 'Nach einer Wiederherstellung' } 'detweak' { return 'Nach Detweak' } 'run-action' { return 'Nach dem Aufräumen' } 'startup-set' { return 'Nach einer Autostart-Änderung' }
+        'restore' { return 'Nach einer Wiederherstellung' } 'detweak' { return 'Nach dem Zurücksetzen von Fremd-Tweaks' } 'run-action' { return 'Nach dem Aufräumen' } 'startup-set' { return 'Nach einer Autostart-Änderung' }
         'tuner-apply' { return 'Nach dem Spiel-Tuning' } 'tuner-revert' { return 'Nach dem Zurücknehmen des Tunings' } 'doctor-scan' { return 'Nach dem PC-Doktor' }
         'profile-apply' { return 'Nach dem Profil-Import' } 'plan-apply' { return 'Nach einer Optimierung' } 'plan-undo' { return 'Nach dem Rückgängigmachen' } 'setup' { return 'Nach der Einrichtung' } 'maintenance' { return 'Geplante Wartung' }
         default { return 'Geprüft' }

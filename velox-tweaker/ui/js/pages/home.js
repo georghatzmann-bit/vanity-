@@ -28,7 +28,7 @@ export function whenWords(iso) {
 }
 
 /** "Preset: PC optimieren" -> "PC optimieren" (the prefix is for the Verlauf of Profi). */
-const plainTitle = (t) => String(t || 'Änderung').replace(/^(Preset|Einrichtung|Profil|KI|Smart)[^:]{0,12}:\s*/, '');
+const plainTitle = (t) => String(t || 'Änderung').replace(/^(Preset|Einrichtung|Profil|KI|Smart)[^:]{0,12}:\s*/, '').replace(/^Detweak:\s*fremde Tweaks/i, 'Fremd-Tweaks').replace(/\bDetweak\b/g, 'Fremd-Tweaks');   // older journals still carry the retired word
 
 /** One game tile: art, name, launcher, state, the one button and "Anpassen". */
 export function gameTile(ctx, g, { onChange } = {}) {

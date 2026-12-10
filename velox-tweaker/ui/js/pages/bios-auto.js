@@ -204,8 +204,8 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
         h('span', { text: r.ok ? r.title + ': ' + (r.before || '–') + ' → ' + (r.after || '–') : r.title + ' ging nicht: ' + (r.message || 'das BIOS hat abgelehnt') })))),
       a.bitlockerPaused ? h('p', { class: 'ba-fine' }, icon('key', 13), h('span', { text: 'BitLocker ist für den nächsten Neustart pausiert und schaltet sich danach von selbst wieder ein.' })) : null,
       h('div', { class: 'ba-actions' },
-        ccGuard(ctx, { feature: 'bios', compact: true, title: 'Mit Claude Code freischalten', why: 'Das Zurücksetzen von BIOS-Einstellungen gehört zur BIOS-Automatik und braucht Claude Code. Von Hand geht es im BIOS selbst: dort die alten Werte wieder einstellen.',
-          unlocked: () => button({ label: 'Rückgängig', icon: 'undo', variant: 'secondary', attrs: { 'data-testid': 'bios-revert' }, onClick: () => revert() }) })));
+        // undo is never locked (core/AiGate.ps1: bios-settings-revert is free) - no Claude Code needed to take a change back
+        button({ label: 'Rückgängig', icon: 'undo', variant: 'secondary', attrs: { 'data-testid': 'bios-revert' }, onClick: () => revert() })));
     settingsEl.appendChild(box);
   }
 
