@@ -166,7 +166,7 @@ export function createWave2(env) {
       case 'revert': return /^Preset/.test(label) ? ['preset', 'presets', 'Presets', 'stack'] : ['tweak-off', 'tweaks', 'Tweaks', 'undo'];
       case 'clean': return ['cleanup', 'cleanup', 'Reinigung', 'broom'];
       case 'tuner': return ['tuner', 'tuner', 'KI-Spiel-Tuner', 'gamepad'];
-      case 'gamemode': return ['gamemode', 'gamemode', 'Gaming Lab · Spielmodus', 'bolt'];
+      case 'gamemode': return ['gamemode', 'gamemode', 'Spielmodus', 'bolt'];
       case 'maintenance': return ['maintenance-plan', 'maintenance', 'Wartung', 'calendar'];
       case 'detweak': return ['detweak', 'other', 'Detweak', 'undo'];
       case 'restore': return ['restore', 'other', 'Rückgängig', 'history'];
