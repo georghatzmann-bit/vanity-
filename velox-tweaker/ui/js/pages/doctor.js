@@ -9,7 +9,6 @@
 import { icon } from '../icons.js';
 import { request, api } from '../api.js';
 import { h, clear, append, button, badge, toast, confirmDialog, emptyState, skeleton, stagger, fmtNumber, plural, setBar, spinner, edgeFade } from '../ui.js';
-import { staggerIn } from '../motion.js';
 import { mountScoreCard } from './score.js';
 
 export const AREAS = [
@@ -64,7 +63,6 @@ export default {
     const prog = h('div', { class: 'dr-prog', hidden: true, role: 'status', 'data-testid': 'doctor-progress' },
       h('div', { class: 'dr-prog-row' }, spinner(12), progStep, h('span', { class: 'grow' }), progPct, stopBtn),
       h('div', { class: 'pbar', role: 'progressbar', 'aria-label': 'Fortschritt der Untersuchung' }, progFill));
-    const strip = h('div', { class: 'dr-strip', 'aria-hidden': 'true' });
     // VELOX 4: the PC-Score is the ONE headline number over everything the Doktor looks at (details = scoreCard.el below the hero)
     const scoreCard = mountScoreCard(ctx, { head: true });
     const hero = h('section', { class: 'card dr-hero', 'aria-label': 'Gesamtbefund' },
@@ -74,7 +72,7 @@ export default {
         h('div', { class: 'dr-hero-side' },
           h('div', { class: 'dr-actions' }, scanBtn, shareBtn),
           h('p', { class: 'dr-readonly' }, icon('lock', 13), h('span', { text: 'Der PC-Doktor liest nur – er ändert nichts an deinem PC.' })))),
-      strip, prog);
+      prog);
 
     // ---------------------------------------------------------------- rail + panel
     const rail = h('div', { class: 'dr-rail', role: 'tablist', 'aria-label': 'Bereiche', 'aria-orientation': 'vertical', 'data-testid': 'doctor-rail' });
@@ -102,10 +100,13 @@ export default {
       clear(rail);
       for (const a of AREAS) {
         const g = gradeOf(a.id);
-        const b = h('button', { class: 'rail-item dr-tab', type: 'button', role: 'tab', id: 'dr-tab-' + a.id, 'aria-selected': String(a.id === tab), 'aria-controls': 'dr-panel', tabindex: a.id === tab ? '0' : '-1', 'data-area': a.id },
+        // while the first scan runs, an area that is not finished yet says so (the grade dot appears when it is in)
+        const pending = !g && a.id !== 'overview' && scanning && !cache.report;
+        const b = h('button', { class: 'rail-item dr-tab', type: 'button', role: 'tab', id: 'dr-tab-' + a.id, 'aria-selected': String(a.id === tab), 'aria-controls': 'dr-panel', tabindex: a.id === tab ? '0' : '-1', 'data-area': a.id, 'data-state': g ? 'done' : pending ? 'pending' : null },
           h('span', { class: 'rail-icon' }, icon(a.icon, 17)),
           h('span', { class: 'rail-name', text: a.title }),
-          g ? h('span', { class: 'dr-dot is-' + g, title: (GRADE[g] || GRADE.unknown).word, 'aria-label': (GRADE[g] || GRADE.unknown).word }) : null);
+          g ? h('span', { class: 'dr-dot is-' + g, title: (GRADE[g] || GRADE.unknown).word, 'aria-label': (GRADE[g] || GRADE.unknown).word })
+            : pending ? h('span', { class: 'dr-dot-wait', title: 'Prüft …', 'aria-label': 'Prüft …' }, spinner(10)) : null);
         b.addEventListener('click', () => select(a.id, false));
         rail.appendChild(b);
       }
@@ -136,7 +137,6 @@ export default {
     // ---------------------------------------------------------------- hero render
     function renderHero() {
       const r = cache.report;
-      clear(strip);
       if (!r) {
         head.textContent = scanning ? (partial && partial.total ? 'Untersuchung läuft – ' + partial.done + ' von ' + partial.total + ' Bereichen fertig' : 'Untersuchung läuft …') : 'Noch nicht untersucht';
         sub.textContent = 'Der PC-Doktor prüft Laufwerke, Abstürze, Treiber, Start, Sicherheit und Akku – und erklärt alles in einfachen Worten.';
@@ -150,10 +150,6 @@ export default {
       head.dataset.state = c.bad ? 'bad' : c.warn ? 'warn' : 'good';
       sub.textContent = 'Untersucht ' + fmtWhen(r.scanned) + (r.fixture ? ' · Testdaten „' + r.fixture + '“' : '') + (r.admin === false ? ' · ohne Adminrechte (manches bleibt unklar)' : '');
       shareBtn.disabled = exporting;
-      for (const a of AREAS.slice(1)) {
-        const g = gradeOf(a.id) || 'unknown';
-        strip.appendChild(h('span', { class: 'dr-strip-seg is-' + g, title: a.title + ': ' + (GRADE[g] || GRADE.unknown).word }));
-      }
     }
 
     function setProgress(on, job) {
@@ -260,18 +256,9 @@ export default {
 
     function renderEmpty() {
       if (scanning) {
-        // the tiles: a finished area shows its grade and sentence at once, the others a skeleton (job.partial)
-        const grid = h('div', { class: 'dr-area-grid is-partial', 'data-testid': 'doctor-tiles', 'aria-busy': 'true' });
-        for (const m of AREAS.slice(1)) {
-          const a = partialOf(m.id);
-          const done = !!(a && a.grade && a.grade !== 'pending');
-          const g = done ? a.grade : 'pending';
-          grid.appendChild(h('div', { class: 'card dr-area-card is-' + g, 'data-area': m.id, 'data-state': done ? 'done' : 'pending' },
-            h('div', { class: 'dr-ac-top' }, h('span', { class: 'dr-ac-icon' }, icon(m.icon, 18)), done ? gradeChip(g, true) : h('span', { class: 'dr-grade is-pending is-small' }, spinner(11), h('span', { text: 'Prüft …' }))),
-            h('div', { class: 'dr-ac-title', text: m.title }),
-            done ? h('div', { class: 'dr-ac-sum', text: a.summary || '' }) : skeleton(2)));
-        }
-        panel.appendChild(grid);
+        // the areas on the left fill in one by one (job.partial); here only the calm placeholder
+        panel.appendChild(h('div', { class: 'card dr-scanning', 'data-testid': 'doctor-scanning', 'aria-busy': 'true' },
+          h('p', { class: 'muted', text: 'Die Bereiche links melden sich, sobald sie fertig sind.' }), skeleton(3)));
         return;
       }
       panel.appendChild(h('div', { class: 'card' }, emptyState({ icon: 'hz', title: 'Noch kein Befund', text: 'Der PC-Doktor liest Laufwerke, Abstürze, Treiber, Start, Sicherheit und Akku aus – das dauert meist 10 bis 40 Sekunden.', action: button({ label: 'Jetzt untersuchen', icon: 'search', variant: 'secondary', size: 'sm', onClick: () => scan(true) }) })));
@@ -291,19 +278,7 @@ export default {
         txt.insertBefore(h('button', { class: 'dr-top-area', type: 'button', text: t.areaTitle || areaMeta(t.area).title, onclick: () => select(t.area, false) }), txt.firstChild);
         topBox.appendChild(row);
       });
-      const grid = h('div', { class: 'dr-area-grid', 'data-testid': 'doctor-areas' });
-      for (const m of AREAS.slice(1)) {
-        const a = areaOf(m.id);
-        const g = a ? a.grade : 'unknown';
-        const card = h('button', { class: 'card clickable dr-area-card is-' + g, type: 'button', 'data-area': m.id },
-          h('div', { class: 'dr-ac-top' }, h('span', { class: 'dr-ac-icon' }, icon(m.icon, 18)), gradeChip(g, true)),
-          h('div', { class: 'dr-ac-title', text: m.title }),
-          h('div', { class: 'dr-ac-sum', text: a ? a.summary : '' }));
-        card.addEventListener('click', () => select(m.id, false));
-        grid.appendChild(card);
-      }
-      append(panel, topBox, h('div', { class: 'dr-sec-head' }, h('h3', { class: 'section-title', text: 'Alle Bereiche' })), grid);
-      staggerIn(grid, '.dr-area-card');
+      panel.appendChild(topBox);
     }
 
     // ---------------------------------------------------------------- areas
@@ -508,14 +483,7 @@ export default {
       partialSeq = p.seq; partial = p;
       if (cache.report) return;
       renderHero(); renderRail();
-      if (!panel.querySelector('[data-testid="doctor-tiles"]')) renderPanel();
-      else {
-        for (const m of AREAS.slice(1)) {
-          const a = partialOf(m.id);
-          const card = panel.querySelector('.dr-area-card[data-area="' + m.id + '"]');
-          if (a && a.grade && a.grade !== 'pending' && card && card.dataset.state !== 'done') { renderPanel(); break; }
-        }
-      }
+      if (!panel.querySelector('[data-testid="doctor-scanning"]')) renderPanel();
     }
 
     async function scan(manual, params) {

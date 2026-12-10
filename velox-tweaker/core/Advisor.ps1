@@ -533,7 +533,7 @@ function Get-VxFindings($VxProfile, [string]$Goal, [switch]$All) {
     if ($null -ne $fc -and [int]$fc -gt 0) {
         # foreignCount never counts what VELOX itself set (core/Detweak.ps1)
         $what = 'Einstellungen'; if ([int]$fc -eq 1) { $what = 'Einstellung' }
-        [void]$f.Add((New-VxFinding 'foreign' 'warn' ("{0} {1} von anderen Tweak-Tools gefunden" -f [int]$fc, $what) 'Andere Tweaker setzen oft Werte, die heute eher schaden. Mit Detweak setzt du sie sauber auf Standard zurück.' ([ordered]@{ type = 'page'; page = 'detweak' })))
+        [void]$f.Add((New-VxFinding 'foreign' 'warn' ("{0} {1} von anderen Tweak-Tools gefunden" -f [int]$fc, $what) 'Andere Tweaker setzen oft Werte, die heute eher schaden. Unter „Fremd-Tweaks“ setzt du sie sauber auf Standard zurück.' ([ordered]@{ type = 'page'; page = 'detweak' })))
     }
     # ---- backups
     $hasBackups = $false

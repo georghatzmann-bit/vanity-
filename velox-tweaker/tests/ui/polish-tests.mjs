@@ -2,9 +2,9 @@
 // (Preset, Profi, Gaming Lab, Sicherung, Detweak), the option rows of Einstellungen are body-sized (a CSS name clash once made them
 // 30 px headlines) and the setup card spans the width. Registered from run-ui-tests.mjs (registerPolish); runs in --mock and --real.
 export function registerPolish(H) {
-  const { test, assert, openApp, api, MODE } = H;
-  // every page that is not owned by step B (Optimieren, KI-Vorschlag)
-  const PAGES = ['overview', 'games', 'tuner', 'gamemode', 'lab', 'network', 'doctor', 'cleanup', 'bios', 'apps', 'maintenance', 'assistant', 'timeline', 'detweak', 'restorepoints', 'settings'];
+  const { test, assert, openApp, goPage, shot, overflow, api, MODE } = H;
+  // every page of the product, Optimieren included (Pakete, Anpassungen, KI-Vorschlag)
+  const PAGES = ['overview', 'presets', 'tweaks', 'advisor', 'games', 'tuner', 'gamemode', 'lab', 'network', 'doctor', 'cleanup', 'bios', 'apps', 'maintenance', 'assistant', 'timeline', 'detweak', 'restorepoints', 'settings'];
   const BROKEN = /\b(null|undefined|NaN|\[object Object\])\b/;
   const RETIRED = /\bPresets?\b|\bProfi\b|Gaming Lab|\bLab\b|Sicherung|Detweak/;
 
@@ -18,6 +18,53 @@ export function registerPolish(H) {
       if (b) bad.push(id + ': broken value "' + b[0] + '"');
       if (r) bad.push(id + ': retired word "' + r[0] + '"');
       await page.context().close();
+    }
+    assert(!bad.length, bad.join(' | '));
+  });
+
+  // The Optimieren area in all four looks a user meets first: night and day, wide and small. Each state a user sees there: the packages
+  // with their preview drawer, the Anpassungen list, the KI-Vorschlag form and its result. No overflow, no broken value, no retired word.
+  test('Feinschliff: Optimieren (Pakete mit Vorschau, Anpassungen, KI-Vorschlag mit Ergebnis) in Nacht und Tag, 1360 und 900 - kein Überlauf, keine kaputten Werte, keine alten Wörter', async (t) => {
+    const bad = [];
+    const look = async (page, what) => {
+      const ov = await overflow(page);
+      if (ov.doc > 0 || ov.main > 0) bad.push(what + ': overflow ' + JSON.stringify(ov));
+      const txt = await page.evaluate(() => [document.getElementById('main'), document.querySelector('.drawer')].filter(Boolean).map(e => e.innerText).join('\n'));
+      const b = txt.match(BROKEN), r = txt.match(RETIRED);
+      if (b) bad.push(what + ': broken value "' + b[0] + '"');
+      if (r) bad.push(what + ': retired word "' + r[0] + '"');
+    };
+    for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
+      for (const th of ['zitrus', 'tag']) {
+        const page = await openApp(t, 'presets', { viewport: vp });
+        await page.evaluate(async (i) => { const m = await import('/js/theme.js'); await m.applyTheme(i); }, th);
+        const tag = vp.width + ' ' + th;
+        await page.waitForSelector('[data-testid="pk-review"]', { timeout: 30000 });
+        await page.waitForTimeout(500);
+        await look(page, tag + ' Pakete');
+        await page.click('[data-testid="pk-review"]');
+        await page.waitForSelector('.drawer', { timeout: 15000 });
+        await page.waitForTimeout(600);
+        await look(page, tag + ' Pakete-Vorschau');
+        await shot(page, 'opt-preview-' + th + '-' + vp.width);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('.drawer'), null, { timeout: 10000 });
+        await goPage(page, 'tweaks');
+        await page.waitForSelector('.tw-list .trow, .tw-list [class*="row"]', { timeout: 30000 });
+        await page.waitForTimeout(500);
+        await look(page, tag + ' Anpassungen');
+        await shot(page, 'opt-tweaks-' + th + '-' + vp.width);
+        await goPage(page, 'advisor');
+        await page.waitForSelector('[data-testid="advisor-start"]', { timeout: 15000 });
+        await look(page, tag + ' KI-Vorschlag');
+        await shot(page, 'opt-advisor-' + th + '-' + vp.width);
+        await page.click('[data-testid="advisor-start"]');
+        await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 90000 });
+        await page.waitForTimeout(700);
+        await look(page, tag + ' KI-Vorschlag mit Ergebnis');
+        await shot(page, 'opt-advisor-result-' + th + '-' + vp.width);
+        await page.context().close();
+      }
     }
     assert(!bad.length, bad.join(' | '));
   });

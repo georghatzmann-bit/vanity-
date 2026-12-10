@@ -14,7 +14,7 @@ function Get-VxAssistantModes { return @('chat', 'explain', 'doctor') }
 # Pages an action may open (route ids of the UI) with their German names.
 function Get-VxAssistantPages {
     return [ordered]@{
-        lab = 'Gaming Lab'; doctor = 'PC-Doktor'; tuner = 'KI-Spiel-Tuner'; cleanup = 'Reinigung'; detweak = 'Detweak'
+        lab = 'Gaming Lab'; doctor = 'PC-Doktor'; tuner = 'KI-Spiel-Tuner'; cleanup = 'Reinigung'; detweak = 'Fremd-Tweaks'
         bios = 'BIOS-Optimierer'; games = 'Spiele'; presets = 'Presets'; backups = 'Sicherungen'; apps = 'Apps'
         tweaks = 'Tweaks'; advisor = 'KI-Optimierer'; settings = 'Einstellungen'
     }
@@ -285,7 +285,7 @@ function Get-VxAssistantIntents([string]$Text) {
     if ($t -match 'ping|netz|wlan|wifi|lan\b|internet|paketverlust|packet|verbindung') { [void]$list.Add(@{ kind = 'check'; target = 'lab-net'; label = 'Netz-Check starten'; reason = 'Misst Ping, Schwankung und Paketverlust deiner Verbindung.' }) }
     if ($t -match 'abst[uü]rz|st[uü]rzt|bluescreen|crash|freez|friert|neustart von selbst|whea') { [void]$list.Add(@{ kind = 'check'; target = 'doctor'; label = 'PC-Doktor-Check'; reason = 'Der PC-Doktor liest Bluescreens, Absturzberichte und Hardware-Fehler aus – nur lesend.' }) }
     if ($t -match 'platz|speicher voll|festplatte voll|ssd voll|aufr[aä]um|cache|müll|muell') { [void]$list.Add(@{ kind = 'check'; target = 'cleanup'; label = 'Speicherplatz messen'; reason = 'Die Reinigung misst, wie viel Datenmüll bei dir liegt, bevor etwas gelöscht wird.' }) }
-    if ($t -match 'anderes tool|andere tools|tweaker|fremd|vorher.*optimiert|optimizer') { [void]$list.Add(@{ kind = 'check'; target = 'detweak'; label = 'Nach Fremd-Tweaks suchen'; reason = 'Detweak findet, was andere Tools verstellt haben, und setzt es auf Wunsch zurück.' }) }
+    if ($t -match 'anderes tool|andere tools|tweaker|fremd|vorher.*optimiert|optimizer') { [void]$list.Add(@{ kind = 'check'; target = 'detweak'; label = 'Nach Fremd-Tweaks suchen'; reason = 'Die Seite „Fremd-Tweaks“ findet, was andere Tools verstellt haben, und setzt es auf Wunsch zurück.' }) }
     if ($t -match 'stream|obs|twitch|aufnahme|aufnehmen') { [void]$list.Add(@{ kind = 'preset'; target = 'gaming+streaming'; label = 'Preset mit Streamer-Modus'; reason = 'Gaming Max mit Streamer-Modus: Aufnahme und Overlays bleiben an.' }) }
     if ($t -match 'akku|batterie|laufzeit') { [void]$list.Add(@{ kind = 'preset'; target = 'laptop'; label = 'Preset „Laptop & Akku“'; reason = 'Weniger Hintergrund-Aktivität und kein Turbo im Akkubetrieb.' }) }
     if ($t -match 'datenschutz|telemetrie|tracking|spionage|privacy') { [void]$list.Add(@{ kind = 'preset'; target = 'safe+privacy'; label = 'Preset mit Datenschutz'; reason = 'Sicherer Boost plus das Datenschutz-Modul.' }) }

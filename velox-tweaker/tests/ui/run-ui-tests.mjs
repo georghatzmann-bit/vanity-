@@ -27,7 +27,7 @@ import { registerWave2 } from './wave2-tests.mjs';   // ---- VELOX 2.1: Einricht
 import { registerTempo } from './tempo-tests.mjs';   // ---- VELOX 4 step E: Hinweise, Einweisung, Tempo
 import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Pakete, ONE preview, ONE report, wish in words, conflicts, extra plan kinds
 import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: Feinschliff (no broken values, no retired words, settings rows)
-import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl + Kacheln, Speicher-Analyse bei Aufräumen
+import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl, Speicher-Analyse bei Aufräumen
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -833,7 +833,7 @@ test('presets: preview drawer lists real changes, apply, detweak routing', async
   await page.click('[data-testid="pk-review"]');
   await page.waitForSelector('.drawer');
   await page.click('.drawer .pvw-choices .cb');
-  assert(/Detweak/.test(await page.textContent('.drawer .pvw-choices')), 'the choice „Vorher Detweak ausführen“ is offered in the preview');
+  assert(/Fremd-Tweaks/.test(await page.textContent('.drawer .pvw-choices')), 'the choice „Vorher Fremd-Tweaks zurücksetzen“ is offered in the preview');
   await clickLikeAMouse(page, '[data-testid="pvw-confirm"]');
   await page.waitForSelector('.page[data-page="detweak"]');
   await page.waitForSelector('[data-testid="detweak-then-note"]', { timeout: 5000 });
@@ -2327,7 +2327,7 @@ test('Spielmodus (eigene Seite, alte Adresse #/lab/mode): Regel anlegen, Spielst
 // ------------------------------------------------------------------ PC-Doktor (core/Doctor.ps1, ui/js/pages/doctor.js)
 test('PC-Doktor: Befund, Top 3, Bereiche, Datenträger, Speicher-Analyse, Bericht teilen, Update-Check', async (t) => {
   const page = await openApp(t, 'doctor');
-  await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+  await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
   assert(/Gesundheit/.test(await page.textContent('#topbar-title')) && /PC-Doktor/.test(await page.textContent('#hubtabs .hub-tab[aria-current="page"]')), 'area and tab');
   assert(/Der PC-Doktor liest nur/.test(await page.textContent('.page-doctor')), 'says read-only');
   const top = await page.$$('[data-testid="doctor-top"] .dr-top-item');

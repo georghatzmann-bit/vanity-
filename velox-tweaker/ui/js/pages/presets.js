@@ -210,7 +210,7 @@ export function packageReviewOptions(ctx, comp, extra = {}) {
   return Object.assign({
     title: comp.name, subtitle: 'Noch ist nichts passiert. Du siehst jede Änderung und kannst einzelne abwählen.', icon: (byId(ctx, comp.base) || {}).icon || 'stack',
     selectable: true, cleanOptional: true, confirmLabel: 'Anwenden', runTitle: 'Dein PC wird eingestellt',
-    choices: comp.key ? [{ id: 'detweak', label: 'Vorher Detweak ausführen', desc: 'Setzt zuerst Tweaks anderer Tools auf Windows-Standard zurück und wendet danach dieses Paket an.', checked: false }] : []
+    choices: comp.key ? [{ id: 'detweak', label: 'Vorher Fremd-Tweaks zurücksetzen', desc: 'Setzt zuerst Tweaks anderer Tools auf Windows-Standard zurück und wendet danach dieses Paket an.', checked: false }] : []
   }, extra);
 }
 

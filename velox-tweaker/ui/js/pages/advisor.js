@@ -245,7 +245,7 @@ export default {
       const findings = (r.findings || []).slice().sort((a, b) => (order[a.severity] ?? 9) - (order[b.severity] ?? 9));
       const fGrid = h('div', { class: 'finding-grid' });
       for (const f of findings) {
-        const fixLabel = !f.fix ? null : f.fix.type === 'tweaks' ? 'Beheben (' + (f.fix.ids || []).length + ')' : f.fix.type === 'open' ? 'Einstellungen öffnen' : (PAGE_ALIAS[f.fix.page] || f.fix.page) === 'detweak' ? 'Mit Detweak prüfen' : 'Öffnen';
+        const fixLabel = !f.fix ? null : f.fix.type === 'tweaks' ? 'Beheben (' + (f.fix.ids || []).length + ')' : f.fix.type === 'open' ? 'Einstellungen öffnen' : (PAGE_ALIAS[f.fix.page] || f.fix.page) === 'detweak' ? 'Bei Fremd-Tweaks prüfen' : 'Öffnen';
         fGrid.appendChild(h('article', { class: 'card finding sev-' + f.severity },
           h('div', { class: 'finding-top' }, severityBadge(f.severity)),
           h('h3', { class: 'finding-title', text: f.title }),

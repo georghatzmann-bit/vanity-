@@ -2558,6 +2558,45 @@ Test-Case 'speed' 'Hintergrund-Arbeiter: einmal geladen, wiederverwendet, nach A
     } finally { $ctx.TestWarmupDelayMs = 0; Stop-VxAllJobs 5; $global:VxWorker = $null }
 }
 
+Test-Case 'server' 'Jobs: ein fertiger Job bleibt kurz lesbar, wenn der nächste startet (Seite hängt noch dran); alte und überzählige gehen' {
+    $ctx = New-TestContext
+    $ctx.CoreSources = $null
+    $global:VxWorker = $null
+    try {
+        $wait = {
+            param($Id)
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            while ($ctx.Jobs[$Id].status -eq 'running' -and $sw.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 10 }
+            for ($i = 0; $i -lt 100 -and (Get-VxJobHandles).ContainsKey($Id); $i++) { Update-VxJobs; Start-Sleep -Milliseconds 10 }
+        }
+        $a = Start-VxJob 'startup-list' ([pscustomobject]@{})
+        & $wait $a.jobId
+        Assert-Equal 'done' $ctx.Jobs[$a.jobId].status 'erster Job fertig'
+        $b = Start-VxJob 'startup-list' ([pscustomobject]@{})
+        Assert-True (-not $b.busy) 'der zweite Job startet'
+        Assert-True ($null -ne $ctx.Jobs[$a.jobId]) 'der fertige erste Job ist beim Start des zweiten noch da (kein 404 für eine Seite, die noch dranhängt)'
+        Assert-Equal 'done' $ctx.Jobs[$a.jobId].status 'und unverändert lesbar'
+        & $wait $b.jobId
+    } finally { Stop-VxAllJobs 5; $global:VxWorker = $null }
+    # the rules: older than the keep time -> gone, beyond the newest N -> gone, running -> never touched
+    $ctx.Jobs.Clear()
+    $global:VxJobKeepSeconds = 60; $global:VxJobKeepMax = 3
+    try {
+        $mk = { param($Id, $Status, $AgeSec) $ctx.Jobs[$Id] = [hashtable]::Synchronized(@{ id = $Id; status = $Status; finished = (Get-Date).AddSeconds(-$AgeSec).ToString('yyyy-MM-ddTHH:mm:ss') }) }
+        & $mk 'old1' 'done' 600
+        & $mk 'fresh1' 'done' 20
+        & $mk 'fresh2' 'error' 10
+        & $mk 'fresh3' 'cancelled' 5
+        & $mk 'fresh4' 'done' 1
+        & $mk 'live' 'running' 900
+        Remove-VxStaleJobs
+        Assert-True ($null -eq $ctx.Jobs['old1']) 'ein Job, der länger als die Haltezeit fertig ist, geht'
+        Assert-True ($null -eq $ctx.Jobs['fresh1']) 'ab dem N+1. neuesten fertigen Job geht der älteste'
+        Assert-True ($null -ne $ctx.Jobs['fresh2'] -and $null -ne $ctx.Jobs['fresh3'] -and $null -ne $ctx.Jobs['fresh4']) 'die neuesten fertigen bleiben (auch abgebrochene und fehlgeschlagene)'
+        Assert-True ($null -ne $ctx.Jobs['live']) 'ein laufender Job wird nie angefasst'
+    } finally { $global:VxJobKeepSeconds = $null; $global:VxJobKeepMax = $null; $ctx.Jobs.Clear() }
+}
+
 Test-Case 'speed' 'powercfg: eine Liste pro Schema statt ein Aufruf pro Einstellung (Sprache egal)' {
     $null = New-TestContext
     $en = @"

@@ -56,7 +56,8 @@ export function registerBiosAuto(H) {
     await withPc(t, 'dell', async (tt) => {
       const page = await openBios(tt);
       await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
-      assert(/Dell-, HP- und Lenovo/.test(await text(page, '[data-testid="bios-intro"]')) && /ASUS, MSI, Gigabyte und ASRock/.test(await text(page, '[data-testid="bios-intro"]')) && !/^VELOX ändert nichts im BIOS/.test(await text(page, '[data-testid="bios-intro"]')), 'the intro names who VELOX can set and who not: ' + await text(page, '[data-testid="bios-intro"]'));
+      assert(!/Dell-, HP- und Lenovo|ASUS, MSI/.test(await text(page, '[data-testid="bios-intro"]')), 'the hero does not repeat the vendor rule: ' + await text(page, '[data-testid="bios-intro"]'));
+      assert(!/Bei ASUS, MSI, Gigabyte und ASRock|Nur bei Dell-, HP- und Lenovo-PCs/.test(await text(page, '.page-bios')), 'the vendor rule is said once, by the card, not as a second text');
       assert(/VELOX kann das für dich einstellen/.test(await text(page, '[data-testid="bios-settings"]')), 'card title');
       assert(/offizielle Schnittstelle von Dell/.test(await text(page, '[data-testid="bios-settings"]')), 'says it goes through the vendor interface');
       const goals = await page.$$eval('[data-testid="bios-goals"] .ba-goal', els => els.map(e => e.dataset.goal));
@@ -145,6 +146,9 @@ export function registerBiosAuto(H) {
       assert(caps.settingsWritable === false && caps.readOnlyText, 'the backend says read-only: ' + JSON.stringify(caps));
       const card = await text(page, '[data-testid="bios-settings"]');
       assert(card.includes(caps.readOnlyText.slice(0, 40)), 'the card shows the backend text: ' + card.slice(0, 200));
+      const whole = await text(page, '.page-bios');
+      assert(whole.split(caps.readOnlyText.slice(0, 40)).length === 2, 'the vendor hint appears exactly once on the page');
+      assert(!/Dell-, HP- und Lenovo-PCs setzt es/.test(whole), 'and not a second time in the hero');
       assert(!(await page.$('[data-testid="bios-apply"]')) && !(await page.$('[data-testid="bios-goals"]')), 'no apply button, no goal list');
       assert(await page.$eval('[data-testid="bios-pending"]', e => e.hidden), 'no pending line');
       // the update card does not search by itself here; clicking it gives instructions only
@@ -234,7 +238,7 @@ export function registerBiosAuto(H) {
   // ------------------------------------------------------------------ PC-Doktor
   test('PC-Doktor: EINE Kopfzahl (der PC-Score im Kopf), Details nur mit Erweitert', async (t) => {
     const page = await openApp(t, 'doctor');
-    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
     await page.waitForFunction(() => { const e = document.querySelector('.dr-hero [data-testid="score-value"]'); return !!e && !e._cu && /^\d+$/.test(e.textContent.trim()); }, null, { timeout: 30000 });
     assert((await page.$$('[data-testid="score-value"]')).length === 1, 'exactly one headline number');
     assert(await page.$('.dr-hero .sc-num') && await page.$('.dr-hero [data-testid="doctor-headline"]'), 'number and sentence in one hero');
@@ -244,7 +248,7 @@ export function registerBiosAuto(H) {
 
   test('PC-Doktor: einfache Ansicht – Kopfzahl ja, Aufschlüsselung hinter "Erweitert"', async (t) => {
     const page = await openApp(t, 'doctor');
-    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
     await page.waitForFunction(() => { const e = document.querySelector('.dr-hero [data-testid="score-value"]'); return !!e && /^\d+$/.test(e.textContent.trim()); }, null, { timeout: 30000 });
     assert(!(await page.$('[data-testid="score-card"]')), 'no component list in the simple view');
     assert(await page.$('[data-testid="doctor-more"] [data-testid="more-control"]'), 'a link to Erweitert');
@@ -253,7 +257,7 @@ export function registerBiosAuto(H) {
     assert((await page.$$('[data-testid="score-value"]')).length === 1, 'still exactly one headline number');
   }, { einfach: true });
 
-  test('PC-Doktor: Kacheln füllen sich aus job.partial (fertig = Note, sonst Skelett); beim Öffnen "quick", auf dem Knopf "full"', async (t) => {
+  test('PC-Doktor: die Bereiche links füllen sich aus job.partial (fertig = Note, sonst „Prüft …“, rechts ein Platzhalter); beim Öffnen "quick", auf dem Knopf "full"', async (t) => {
     if (!MOCK) return;   // the pace of the scan can only be slowed in the mock; the real shape of job.partial is tested by Doctor.Tests.ps1 and tempo-tests
     await api(t.server, 'POST', '/__mock/reset');
     await prep(t.server, false);
@@ -264,15 +268,17 @@ export function registerBiosAuto(H) {
     const page = await bctx.newPage();
     t.watch(page);
     await page.goto(t.server.url + '#/doctor');
-    await page.waitForSelector('[data-testid="doctor-tiles"]', { timeout: 30000 });
-    // at one moment some tiles are finished and others still wait: the tiles come one by one, not all at the end
-    await page.waitForFunction(() => document.querySelectorAll('[data-testid="doctor-tiles"] [data-state="done"]').length >= 1 && document.querySelectorAll('[data-testid="doctor-tiles"] [data-state="pending"]').length >= 1, null, { timeout: 20000, polling: 50 });
-    const mid = await page.$$eval('[data-testid="doctor-tiles"] .dr-area-card', els => els.map(e => e.dataset.area + ':' + e.dataset.state));
-    assert(mid.length === 7 && mid.some(x => x.endsWith(':done')) && mid.some(x => x.endsWith(':pending')), 'partial tiles: ' + mid);
-    assert(await page.$('[data-testid="doctor-tiles"] [data-state="pending"] .skeleton, [data-testid="doctor-tiles"] [data-state="pending"] [class*="skel"]'), 'a skeleton where it is still pending');
+    await page.waitForSelector('[data-testid="doctor-scanning"]', { timeout: 30000 });
+    // at one moment some areas are finished and others still wait: they come one by one, not all at the end
+    await page.waitForFunction(() => document.querySelectorAll('.dr-tab[data-state="done"]').length >= 1 && document.querySelectorAll('.dr-tab[data-state="pending"]').length >= 1, null, { timeout: 20000, polling: 50 });
+    const mid = await page.$$eval('.dr-tab[data-state]', els => els.map(e => e.dataset.area + ':' + e.dataset.state));
+    assert(mid.length === 7 && mid.some(x => x.endsWith(':done')) && mid.some(x => x.endsWith(':pending')), 'partial areas: ' + mid);
+    assert(await page.$('.dr-tab[data-state="done"] .dr-dot') && await page.$('.dr-tab[data-state="pending"] .dr-dot-wait'), 'a grade dot where it is in, a spinner where it is still pending');
+    assert(await page.$('[data-testid="doctor-scanning"] [class*="skel"]'), 'a skeleton on the right while it runs');
+    assert((await page.$$('.dr-area-card')).length === 0, 'no second set of area tiles next to the list');
     assert(/Untersuchung läuft/.test(await text(page, '[data-testid="doctor-headline"]')), 'headline says it is running: ' + await text(page, '[data-testid="doctor-headline"]'));
     await shot(page, 'v4-doctor-partial-1360');
-    await page.waitForSelector('[data-testid="doctor-areas"] button', { timeout: 60000 });
+    await page.waitForSelector('[data-testid="doctor-top"]', { timeout: 60000 });
     await page.waitForFunction(() => !document.querySelector('[data-testid="doctor-progress"]:not([hidden])'), null, { timeout: 30000 });
     let scans = (await api(t.server, 'GET', '/api/doctor/scans')).json.scans;
     assert(scans.length === 1 && scans[0].mode === 'quick', 'opening the page runs a quick scan: ' + JSON.stringify(scans));
@@ -316,8 +322,9 @@ export function registerBiosAuto(H) {
 
   test('PC-Doktor: ein Befund zur Speicher-Analyse führt zu "Aufräumen" (kein Reiter mehr)', async (t) => {
     const page = await openApp(t, 'doctor');
-    await page.waitForSelector('.page-doctor [data-testid="doctor-areas"] button', { timeout: 60000 });
-    assert((await page.$$('.dr-tab[data-area="space"]')).length === 0 && (await page.$$('.dr-area-card[data-area="space"]')).length === 0, 'no space tab or tile');
-    assert((await page.$$('[data-testid="doctor-areas"] .dr-area-card')).length === 7, 'seven areas');
+    await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
+    assert((await page.$$('.dr-tab[data-area="space"]')).length === 0, 'no space tab');
+    assert((await page.$$('[data-testid="doctor-rail"] .dr-tab:not([data-area="overview"])')).length === 7, 'seven areas, shown once (the list on the left)');
+    assert((await page.$$('.dr-area-card')).length === 0 && !/Alle Bereiche/.test(await text(page, '.page-doctor')), 'not a second time as tiles');
   });
 }

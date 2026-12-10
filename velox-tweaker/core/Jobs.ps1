@@ -182,14 +182,35 @@ function Start-VxWorkerWarmup {
     }
 }
 
+# Finished jobs are kept for $global:VxJobKeepSeconds (default 60 s) after they ended, at most $global:VxJobKeepMax (default 16, the newest);
+# running jobs are never touched. Called when a new job starts - before, every finished job was dropped at that moment, so a page
+# that was still reading the one that had just ended got "Job nicht gefunden".
+function Remove-VxStaleJobs {
+    $ctx = $global:VxCtx
+    $keepSec = 60; if ($null -ne $global:VxJobKeepSeconds) { $keepSec = [int]$global:VxJobKeepSeconds }
+    $keepMax = 16; if ($null -ne $global:VxJobKeepMax) { $keepMax = [int]$global:VxJobKeepMax }
+    $now = Get-Date
+    $finished = @()
+    foreach ($k in @($ctx.Jobs.Keys)) {
+        $j = $ctx.Jobs[$k]
+        if ($null -eq $j -or $j.status -eq 'running') { continue }
+        $when = $now.AddYears(-1)
+        try { $when = [DateTime]::ParseExact([string]$j.finished, 'yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) } catch { $null = $_ }
+        if (($now - $when).TotalSeconds -ge $keepSec) { $ctx.Jobs.Remove($k); continue }
+        $finished += [pscustomobject]@{ key = $k; when = $when }
+    }
+    $surplus = @($finished | Sort-Object when -Descending | Select-Object -Skip $keepMax)
+    foreach ($f in $surplus) { $ctx.Jobs.Remove($f.key) }
+}
+
 # Starts a job. Returns @{ jobId } or @{ busy = $true; jobId } when another job runs.
 function Start-VxJob([string]$Type, $Params) {
     $ctx = $global:VxCtx
     if (Test-VxBusy) { return @{ busy = $true; jobId = $ctx.CurrentJobId; type = [string]$ctx.Jobs[$ctx.CurrentJobId].type } }
     if ((Get-VxJobTypes) -notcontains $Type) { throw "Unbekannter Job-Typ '$Type'" }
-    # job state survives until the next job starts
+    # a finished job stays readable for a while (a page that attaches to it a moment after the next job started must not get a 404)
     Update-VxJobs
-    foreach ($k in @($ctx.Jobs.Keys)) { if ($ctx.Jobs[$k].status -ne 'running') { $ctx.Jobs.Remove($k) } }
+    Remove-VxStaleJobs
     $id = New-VxRandomHex 8
     $job = [hashtable]::Synchronized(@{
             id = $id; type = $Type; status = 'running'; progress = 0.0; step = 'Starte ...'

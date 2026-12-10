@@ -110,8 +110,9 @@ export default {
     const printBtn = button({ label: 'Drucken', icon: 'printer', variant: 'secondary', onClick: () => printList(), attrs: { 'data-testid': 'bios-print', title: 'Liste drucken oder als PDF speichern' } });
     const rescanBtn = button({ label: 'Neu prüfen', icon: 'refresh', variant: 'ghost', size: 'sm', onClick: () => scan(true), attrs: { 'data-testid': 'bios-rescan' } });
     const rebootNote = h('p', { class: 'bs-reboot-note', 'data-testid': 'bios-reboot-note', hidden: true });
-    // VELOX 4: Dell / HP / Lenovo PCs can be set through the vendor's official interface - the text follows the data (general.intro)
-    const introP = h('p', { class: 'bs-intro', 'data-testid': 'bios-intro', text: 'VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst. Nur bei Dell-, HP- und Lenovo-PCs setzt es einzelne sichere Schalter selbst – nur nach deiner Bestätigung. Sonst ändert VELOX nichts im BIOS.' });
+    // what VELOX can set on THIS PC (Dell / HP / Lenovo through the vendor's interface, any other board: read and guide) is said ONCE,
+    // by the settings card below (bios-auto.js) - the hero only says what the page is
+    const introP = h('p', { class: 'bs-intro', 'data-testid': 'bios-intro', text: 'VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst.' });
     const auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false) });
     const hero = h('section', { class: 'card bs-hero', 'aria-label': 'BIOS-Check' },
       h('div', { class: 'bs-hero-main' },
@@ -184,7 +185,6 @@ export default {
       countSub.textContent = s.total ? (s.ok === s.total ? 'Alles passt – dein BIOS ist gut eingestellt.' : [s.todo ? plural(s.todo, 'Punkt fehlt', 'Punkte fehlen') : null, s.unknown ? s.unknown + ' unklar – im BIOS prüfen' : null].filter(Boolean).join(' · ')) : 'Für deinen PC gibt es nichts zu prüfen.';
       countSub.classList.toggle('is-todo', !!s.todo);
       el.querySelector('.bs-scanned').textContent = res.scanned ? 'Gelesen ' + fmtTime(res.scanned) : '';
-      if ((texts().general || {}).intro) introP.textContent = texts().general.intro;
       const rb = res.reboot || {};
       rebootBtn.disabled = !rb.available;
       rebootBtn.title = rb.available ? 'Der PC startet neu und öffnet direkt das BIOS' : (rb.reason || '');

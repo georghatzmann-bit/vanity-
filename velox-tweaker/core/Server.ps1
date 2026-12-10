@@ -22,7 +22,7 @@
 #     reloaded UI can resume polling a running job. bootstrap also counts as a heartbeat.
 #   - GET /api/jobs/<id>?since=<n>: returns log entries with i >= n. i starts at 0 and increases by 1,
 #     so pass the number of entries received so far (or last i + 1). Unknown id -> 404.
-#   - POST /api/jobs with an unknown type -> 400. Job state is kept until the next job starts.
+#   - POST /api/jobs with an unknown type -> 400. A finished job stays readable for 60 s (at most the newest 16), see Remove-VxStaleJobs.
 #   - POST /api/jobs/<id>/cancel -> { ok: true } when a cancel was requested, { ok: false } when the
 #     job is not running. A cancelled job ends with status "cancelled".
 #   - POST /api/settings ignores unknown/invalid fields, "games" (managed by the game-boost job) and
