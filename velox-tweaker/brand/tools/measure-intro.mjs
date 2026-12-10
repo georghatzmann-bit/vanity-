@@ -68,7 +68,9 @@ const mock = await startMock();
 const RECORDER = `(() => {
   const rec = window.__frames = { t: [], long: [], start: 0, recalc: 0 };
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) rec.long.push({ at: Math.round(e.startTime), ms: Math.round(e.duration) }); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
-  const tick = (t) => { if (!rec.start) rec.start = t; rec.t.push(t - rec.start); if (t - rec.start < ${WINDOW_MS + 400}) requestAnimationFrame(tick); };
+  const tick = (t) => { if (!rec.start) rec.start = t; rec.t.push(t - rec.start);
+    // the intro's real first animation frame (its own V piece is animating) - the surface's boot time before it is not part of the intro
+    if (!rec.anim) { try { if (document.getAnimations().some((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.vx-pc-v'))) rec.anim = t; } catch (e) {} } if (t - rec.start < ${WINDOW_MS + 400}) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 })();`;
 
@@ -126,7 +128,7 @@ for (const S of SURFACES.filter((x) => !ONLY || x.name.includes(ONLY))) {
     const r = await page.evaluate((expr) => {
       const i = expr.split('.').slice(1).reduce((o, k) => o && o[k], window);
       performance.mark('vx-sync');
-      return { t: window.__frames.t, long: window.__frames.long, first: window.__frames.start, sync: { now: performance.now(), start: i ? i.startedAt : 0, calm: i ? i.timeline().calm : 1500 } };
+      return { t: window.__frames.t, long: window.__frames.long, first: window.__frames.start, sync: { now: performance.now(), start: window.__frames.anim || (i && i.startedAt) || 0, calm: i ? i.timeline().calm : 1500 } };
     }, S.intro);
     const trace = JSON.parse((await browser.stopTracing()).toString());
     const win = [r.sync.start - r.first + ACTIVE[0], r.sync.start - r.first + ACTIVE[1]];

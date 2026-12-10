@@ -3811,15 +3811,15 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 # ==================================================================== plankinds (VELOX 4 Schritt B: Konfliktregeln, weitere Plan-Arten, Autopilot, Verlauf je Lauf, tests/PlanKinds.Tests.ps1)
 . (Join-Path $TestRoot 'PlanKinds.Tests.ps1')
 
+# ==================================================================== maximum (VELOX 4.1: neue Tweaks mit Quellen, Paket Maximum + Risiko-Zeile, tests/Maximum.Tests.ps1)
+. (Join-Path $TestRoot 'Maximum.Tests.ps1')
+
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }
 $total = $script:Results.Count
 $failed = @($script:Results | Where-Object { -not $_.ok })
 Write-Host ''
 Write-Host '==================================================================='
-# ==================================================================== maximum (VELOX 4.1: neue Tweaks mit Quellen, Paket Maximum + Risiko-Zeile, tests/Maximum.Tests.ps1)
-. (Join-Path $TestRoot 'Maximum.Tests.ps1')
-
 foreach ($g in @($script:Results | Group-Object group)) {
     $f = @($g.Group | Where-Object { -not $_.ok }).Count
     Write-Host ("  {0,-12} {1,3} Tests, {2} fehlgeschlagen" -f $g.Name, $g.Count, $f)

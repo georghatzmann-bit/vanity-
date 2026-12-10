@@ -9,7 +9,7 @@
 // theme.js and writes three WebP files per theme into website/assets/img/app/:
 //   start-<theme>-1360.webp, -2040.webp (desktop) and -m.webp (phones, portrait crop).
 // Zitrus is "Nacht", Tag is the light twin; the other six are the colour chips of the page. Toasts, the first-start
-// tour card and the version label are hidden (the page must not show a number that changes with every release). A manifest goes to
+// "Dein Plan" card (and its folded bar) and the version label are hidden (the page must not show a number that changes with every release). A manifest goes to
 // assets/data/screens.json. Needs ImageMagick ("convert") for the WebP encoding.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -49,7 +49,7 @@ function startMock() {
 }
 
 // No toasts, tooltips, blinking carets or version label in a marketing shot.
-const CLEAN_CSS = '#toasts{display:none!important} .tour{display:none!important} .tip,[role="tooltip"]{display:none!important} *{caret-color:transparent!important} #brand-ver{visibility:hidden!important} .gt-art img{display:none!important} .gt-art .gc-fallback{opacity:1!important}';
+const CLEAN_CSS = '#toasts{display:none!important} .plan,.plan-bar{display:none!important} .tip,[role="tooltip"]{display:none!important} *{caret-color:transparent!important} #brand-ver{visibility:hidden!important} .gt-art img{display:none!important} .gt-art .gc-fallback{opacity:1!important}';
 // CSSOM, not a <style> tag: the app's CSP forbids inline styles.
 const CLEAN_JS = (css) => { const sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; };
 
@@ -84,8 +84,8 @@ try {
   await page.waitForFunction(() => window.__velox && !window.__velox.busy && !window.__velox.settling, null, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(1200);
   await page.evaluate(CLEAN_JS, CLEAN_CSS);
-  // VELOX 4 has no Einfach/Profi switch: Start opens simple, "Erweitert" of the area stays off. Skip the first-start tour for good.
-  await page.evaluate(async () => { try { await (await import('/js/api.js')).api.tourSet('skip'); } catch { /* the CSS hides the card anyway */ } document.documentElement.classList.remove('has-tour'); });
+  // VELOX 4 has no Einfach/Profi switch: Start opens simple, "Erweitert" of the area stays off. Hide "Dein Plan" (the first-start roadmap card) for good.
+  await page.evaluate(async () => { try { await (await import('/js/api.js')).api.roadmapSet('hide'); } catch { /* the CSS hides the card anyway */ } });
   await page.evaluate(() => { location.hash = '#/overview'; });
   await page.waitForSelector('.page[data-page="overview"]', { timeout: 15000 });
   await page.waitForTimeout(1500);

@@ -53,8 +53,8 @@
       "since": "4.1.0", "title": "Neu in 4.1",
       "items": [
         { "id": "maximum", "title": "Paket „Maximum“", "text": "Für alle, die alles herausholen wollen. Was Risiko hat, ist eine eigene Zeile – aus, bis du sie selbst einschaltest.", "page": "presets", "requires": ["preset:maximum"] },
-        { "id": "bios", "title": "BIOS fast von allein", "text": "Auf jedem Mainboard führt dich der BIOS-Check mit einer Liste durch die Einstellungen – mit dem Menüpfad dazu.", "page": "bios", "requires": ["job:bios-plan"] },
-        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues Intro – und wenn eine Änderung geklappt hat, sagt dir VELOX das jetzt deutlich.", "page": "" }
+        { "id": "bios", "title": "BIOS mit wenigen Tasten", "text": "Zu jeder Einstellung zeigt VELOX den genauen Menüpfad deines Herstellers und prüft danach nach. Beim Update bereitet VELOX den USB-Stick vor und startet ins BIOS – bei ASUS findet es die neue Version selbst, bei MSI, Gigabyte und ASRock legst du die Datei gegebenenfalls selbst in den Download-Ordner. Geflasht wird nie ohne dich.", "page": "bios", "requires": ["job:bios-plan"] },
+        { "id": "intro", "title": "Neuer Start, klare Bestätigung", "text": "Ein neues Startbild – und wenn eine Änderung geklappt hat, sagt dir VELOX das jetzt ruhig unten im Fenster.", "page": "" }
       ]
     }
   ]
