@@ -97,6 +97,7 @@ export function mountBiosPlan(ctx, helpers) {
     } else {
       row.appendChild(h('div', { class: 'bp-item-head' }, h('div', { class: 'bp-tip' }, h('strong', { text: i.title }), h('span', { class: 'muted', text: i.why })), meta));
     }
+    if (i.aiPick) row.appendChild(h('p', { class: 'bp-note bp-ai', 'data-testid': 'bios-plan-ai-' + i.id }, icon('brain', 13), h('span', { text: ' Von Claude Code ausgewählt: ' + (i.aiReason || '') + (i.levelText ? ' (Stufe: ' + i.levelText + ')' : '') })));
     if (i.note) row.appendChild(h('p', { class: 'bp-note', text: i.note }));
     if (i.neededBy && arr(i.neededBy).length) row.appendChild(h('p', { class: 'bp-note', text: 'Gebraucht von: ' + arr(i.neededBy).join(', ') }));
     if (steps.length) row.appendChild(h('ol', { class: 'bp-steps', 'data-testid': 'bios-plan-steps-' + i.id }, steps.map(s => h('li', { text: s }))));

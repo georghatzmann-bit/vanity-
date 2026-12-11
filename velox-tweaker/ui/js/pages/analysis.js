@@ -57,7 +57,7 @@ export function analysisSummary(ctx, an) {
   if ((an.games || []).length) chips.push(['gamepad', plural(an.games.length, 'Spiel-Profil', 'Spiel-Profile')]);
   if (wmi) chips.push(['board', plural(wmi, 'BIOS-Einstellung', 'BIOS-Einstellungen') + ' – VELOX setzt sie selbst']);
   if (menu) chips.push(['layers', plural(menu, 'BIOS-Punkt', 'BIOS-Punkte') + ' mit Menüpfad – du machst den letzten Druck']);
-  if (bios.update) chips.push(['download', 'BIOS-Update ' + (bios.update.latest ? bios.update.latest + ' ' : '') + 'gefunden']);
+  if (bios.update) chips.push(['download', bios.update.latest ? 'BIOS-Update ' + bios.update.latest + ' gefunden' : 'Dein BIOS ist alt – Update über den Stick möglich']);
   const reasons = [];
   for (const t of openTweaks(ctx, an).slice(0, 2)) reasons.push(tName(ctx, t.id) + ': ' + t.reason);
   for (const s of steps.slice(0, 2)) reasons.push(s.title + ': ' + s.reason);
@@ -70,6 +70,16 @@ export function analysisSummary(ctx, an) {
 export function honestLine(an) {
   const bios = (an && an.bios) || {};
   return 'Claude Code entscheidet, was zu deinem System passt – VELOX prüft jeden Schritt und führt nur Geprüftes aus' + (bios.lastPress ? '. Bei ' + (bios.vendorName || 'deinem Mainboard') + ' gibt es keine offizielle Schnittstelle fürs BIOS: VELOX bereitet alles vor, den letzten Druck im BIOS machst du.' : '.');
+}
+
+/**
+ * VELOX 4.2: ONE pass for the BIOS-Check card "Alles vorbereiten" (bios-oneclick.js): the ticked BIOS goals of the stored analysis through the same job as the preview
+ * (ai-analyze-apply, no Windows tweaks, no games). Everything that starts this job lives in this file (register: capability plan.analyze, owner advisor).
+ * Resolves the job (null = did not run).
+ */
+export function applyAnalysisBios(ctx, analysisId, { goals, password } = {}) {
+  return ctx.runJob('ai-analyze-apply', { id: analysisId, tweaks: [], games: [], bios: goals || [], password: password || undefined },
+    { title: 'BIOS-Einstellungen werden gesetzt', subtitle: 'Alles in einem Durchgang – BitLocker wird für den Neustart pausiert.', quiet: true, autoClose: true });
 }
 
 // ------------------------------------------------------------------ the ONE preview + confirmation + report
@@ -109,12 +119,12 @@ export function openAnalysisPlan(ctx, an, { onDone } = {}) {
     games: () => (an.games || []).map(g => row({ title: 'Spiel-Profil: ' + g.name, reason: g.reason, id: g.id, testid: 'an-game', tick: { checked: sel.games.has(g.id), set: (v) => { if (v) sel.games.add(g.id); else sel.games.delete(g.id); } }, badges: [badge('Lässt sich zurücknehmen', 'neutral', 'undo')] })),
     'bios-settings': () => (bios.steps || []).filter(s => s.way === 'wmi').map(s => biosRow(s)),
     'bios-menu': () => (bios.steps || []).filter(s => s.way === 'menu').map(s => biosRow(s)),
-    'bios-update': () => bios.update ? [row({ title: 'BIOS-Update ' + (bios.update.current || '') + ' → ' + (bios.update.latest || ''), reason: bios.update.reason, id: 'update', testid: 'an-update',
+    'bios-update': () => bios.update ? [row({ title: bios.update.latest ? 'BIOS-Update ' + (bios.update.current || '') + ' → ' + bios.update.latest : 'BIOS ' + (bios.update.current || '') + ' aktualisieren (Datei aus dem Download-Ordner)', reason: bios.update.reason, id: 'update', testid: 'an-update',
       tick: bios.update.auto ? { checked: sel.update, set: (v) => { sel.update = v; if (!v) sel.ack = false; } } : null, badges: [badge(bios.update.wayLabel, 'neutral', 'download'), riskBadge('risky')] })] : []
   };
   function biosRow(s) {
     return row({ title: s.title, reason: s.reason, id: s.goal, testid: 'an-bios', tick: { checked: sel.bios.has(s.goal), set: (v) => { if (v) sel.bios.add(s.goal); else sel.bios.delete(s.goal); } },
-      badges: [badge(s.way === 'wmi' ? 'VELOX setzt es selbst' : 'Du machst den letzten Druck', 'neutral', s.way === 'wmi' ? 'bolt' : 'user'), riskBadge(s.risk)] });
+      badges: [s.optional ? badge('Optional – von Claude Code ausgewählt', 'neutral', 'sparkles') : null, s.levelText ? badge('Stufe: ' + (s.level || ''), 'neutral', 'shieldCheck') : null, badge(s.way === 'wmi' ? 'VELOX setzt es selbst' : 'Du machst den letzten Druck', 'neutral', s.way === 'wmi' ? 'bolt' : 'user'), riskBadge(s.risk)].filter(Boolean) });
   }
   for (const key of order) if (rowsFor[key]) sect(key, rowsFor[key](), key === 'bios-menu' ? 'VELOX schreibt dir die Liste mit den Menüpfaden deines Boards, startet auf Wunsch den Neustart ins BIOS und prüft danach selbst, was jetzt gilt.' : key === 'bios-update' && !bios.update.auto ? 'Dieses Update bereitet VELOX vor (Stick, Neustart ins BIOS) – geflasht wird im BIOS von dir. Das startest du danach unter Gesundheit › BIOS-Check.' : null);
   const dropped = (an.dropped || []);

@@ -185,22 +185,30 @@ Test-Case 'biosone' 'bios-oneclick-plan: ohne Claude Code / Analyse gesperrt; mi
         foreach ($x in @($r.goals | Where-Object { $_.way -eq 'menu' })) { Assert-True (@($x.menu).Count -ge 2 -and $x.reason) ('Menüpfad + Begründung: ' + $x.goal) }
         Assert-True ($r.watch -contains 'ram-profile' -and $r.watch -contains 'secure-boot') 'vorgemerkt für die Nachprüfung'
         Assert-True ($r.unmeasurable.Count -ge 1 -and @($r.unmeasurable | Where-Object { Test-VxBiosGoalMeasurable $_ }).Count -eq 0) ('nicht messbar (ehrlich): ' + ($r.unmeasurable -join ','))
-        Assert-True ($r.lastPress.keys.Count -ge 2 -and $r.lastPress.keys.Count -le 3 -and [string]$r.lastPress.saveKey -match 'F10') ('2-3 Tasten: ' + ($r.lastPress.keys | ForEach-Object { $_.key }) -join ' | ')
+        Assert-True (@($r.lastPress.pressList).Count -ge 2 -and @($r.lastPress.pressList).Count -le 3 -and [string]$r.lastPress.saveKey -match 'F10') ('2-3 Tasten: ' + (@($r.lastPress.pressList | ForEach-Object { $_.key })) -join ' | ')
         Assert-True ($r.honest -match 'keine Schnittstelle' -and $r.honest -match 'Gigabyte') 'ehrlich: keine Windows-Schnittstelle'
-        Assert-True ($r.needsStick -eq $false -and $null -eq $r.lastPress.flash) 'ohne Update-Weg Stick braucht es keinen Stick'
+        Assert-True ($r.needsStick -eq $true -and $r.update.way -eq 'usb-stick') 'altes BIOS, Hersteller sperrt: Claude Code schlägt den Stick-Weg vor'
         Assert-Equal 30 $r.countdownSec 'Countdown 30 s'
     }
-    # with a stick update proposed by Claude Code
+    # an OLD BIOS on a board whose vendor page VELOX cannot read: Claude Code may propose the update over download folder + stick
     $ans = New-OcAnswerFile @((Get-OcStep 'ram-profile' 'menu' 'on')) @() 'usb-stick'
     $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
     Invoke-OcWithAnswer $ans {
         Set-TestCc 'ready'
-        # the stored offer decides the ways; without a found file the analysis may not name the stick -> then the stick is not needed
         $r = Get-AnalyzeResult (Invoke-TestJob 'ai-analyze' @{ goal = 'gaming'; force = $true } -NoLogin)
+        Assert-True ($null -ne $r.bios.update -and $r.bios.update.way -eq 'usb-stick' -and $r.bios.update.unknownLatest -eq $true -and $r.bios.update.preselected -eq $false) 'Stick-Update vorgeschlagen (BIOS alt, neue Version unbekannt), nie vorausgewählt'
         $p = (Invoke-TestJob 'bios-oneclick-plan' @{} -NoLogin).result
-        Assert-True ($p.ok) 'Plan da'
-        if ($null -ne $r.bios.update) { Assert-True ($p.needsStick -eq $true -and $p.lastPress.flash.name -match 'Q-Flash') 'Stick-Update: Q-Flash mit seinen Tasten' } else { Assert-True ($p.needsStick -eq $false) 'kein erlaubter Stick-Weg -> kein Stick' }
+        Assert-True ($p.ok -and $p.needsStick -eq $true -and $p.lastPress.flash.name -match 'Q-Flash' -and @($p.lastPress.flash.steps).Count -ge 2) 'Stick nötig: Q-Flash mit seinen Tasten'
+        Assert-True ($p.honest -match '3 Tasten') ('ehrlich: ' + $p.honest)
     }
+    # a young BIOS: no stick update is offered
+    $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
+    $global:VxCtx.Cache['dummy'] = 1
+    $raw = Get-VxBiosRaw; $facts = ConvertTo-VxBiosFacts $raw @() (Import-VxBiosData)
+    Assert-True ($null -ne (Get-VxAnalyzeUpdateState $facts 'gigabyte')) 'alt: Angebot da'
+    $facts.bios.ageMonths = 6
+    Assert-True ($null -eq (Get-VxAnalyzeUpdateState $facts 'gigabyte')) 'jung: kein Update-Angebot'
+    Assert-True ($null -eq (Get-VxAnalyzeUpdateState $facts 'dell')) 'Dell: nie über den Stick-Weg'
 }
 
 Test-Case 'biosone' 'bios-download-poll: nur lokal; leerer Ordner -> nicht gefunden; die passende ZIP, die der Nutzer ablegt, wird erkannt (falsche nicht); danach kann der Stick daraus vorbereitet werden' {
@@ -214,6 +222,10 @@ Test-Case 'biosone' 'bios-download-poll: nur lokal; leerer Ordner -> nicht gefun
     New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f8.zip') @{ zip = @(@{ name = 'B650AEAX.F8'; size = 4096 }, @{ name = 'Q-Flash.txt'; size = 200 }) }
     $r = (Invoke-TestJob 'bios-download-poll' @{}).result
     Assert-True ($r.found -and $r.best.fits -and $r.best.version -eq 'F8' -and $r.best.name -match 'f8') ('gefunden: ' + $r.best.name)
+    Assert-True ($r.best.newer -eq $true) 'F8 ist neuer als das BIOS F5 des PCs'
+    New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f5.zip') @{ zip = @(@{ name = 'B650AEAX.F5'; size = 4096 }) }
+    $same = @((Invoke-TestJob 'bios-download-poll' @{}).result.candidates | Where-Object { $_.version -eq 'F5' })
+    Assert-True ($same.Count -eq 1 -and $same[0].newer -eq $false) 'die gleiche Version wie auf dem PC ist nicht neuer'
     # the stick from that file (the one confirmation of the flow = confirm + acknowledged)
     $drives = (Invoke-TestJob 'bios-usb-list' @{}).result.drives
     $ok = @($drives | Where-Object { $_.eligible })
@@ -291,4 +303,71 @@ Test-Case 'biosone' 'Tor: bios-oneclick-plan und bios-download-poll schreiben ni
     $src = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') 'BiosPlan.ps1'), [Text.Encoding]::UTF8)
     $part = $src.Substring($src.IndexOf('VELOX 4.2: optional goals'))
     foreach ($bad in @('Format-Volume', 'Start-Process', 'Invoke-VxNative', 'Invoke-WebRequest', 'Invoke-RestMethod', 'Set-VxBios', 'Remove-Item', 'shutdown', 'Write-VxJsonFile')) { Assert-True ($part.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ('Ein-Klick-Teil enthält nie ' + $bad) }
+}
+
+# ==================================================================== mock data = backend (tests/ui/biosoneclick-sample.json)
+
+Test-Case 'biosone' 'Mock-Daten = Backend (tests/ui/biosoneclick-sample.json): Analyse, Ein-Klick-Plan, BIOS-Plan mit Auswahl von Claude Code, Download-Ordner, Stick, Nachprüfung (Gigabyte) und der Dell-Durchgang' {
+    $volatile = @('scanned', 'checkedAt', 'durationMs', 'appliedAt', 'startedAt', 'at', 'backupId', 'bootTime', 'modified', 'polledAt', 'fingerprint')
+    function ConvertTo-OcCanon($o) {
+        if ($null -eq $o) { return $null }
+        if ($o -is [string]) { return ((($o -replace '\d{14}', '00000000000000') -replace 'velox-test-[a-z]+-[0-9a-f]{8}', 'velox-test-x-00000000') -replace 'an-\d{8}-\d{6}-[0-9a-f]+', 'an-00000000-000000-0000') }
+        if ($o -is [System.Collections.IDictionary] -or $o -is [System.Management.Automation.PSCustomObject]) {
+            $d = [ordered]@{}
+            $keys = if ($o -is [System.Collections.IDictionary]) { @($o.Keys) } else { @($o.PSObject.Properties.Name) }
+            foreach ($k in ($keys | Sort-Object)) {
+                if ($volatile -contains [string]$k) { continue }
+                $v = if ($o -is [System.Collections.IDictionary]) { $o[$k] } else { $o.$k }
+                $d[[string]$k] = ConvertTo-OcCanon $v
+            }
+            return $d
+        }
+        if ($o -is [System.Collections.IEnumerable] -and $o -isnot [string]) { return ,@(foreach ($i in $o) { ConvertTo-OcCanon $i }) }
+        return $o
+    }
+    $out = [ordered]@{}
+    # --- Gigabyte B650 AORUS ELITE AX: the manufacturer says no to automatic readers -> download folder; one fitting stick; the plan with the picks of Claude Code
+    $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
+    $dl = New-TempDir 'downloads'
+    $sim = Get-VxBiosSimAuto; $sim.update.board.downloadsDir = $dl
+    $g = [ordered]@{}
+    Use-FakeClaude 'ok' -NoCli {
+        Set-TestCc 'ready'
+        $g.caps = Get-VxBiosCapabilities
+        $g.scan = (Invoke-TestJob 'bios-scan' @{}).result
+        $g.settings = (Invoke-TestJob 'bios-settings' @{}).result
+        $g.check = (Invoke-TestJob 'bios-update-check' @{} -NoLogin).result
+        $g.usbList = (Invoke-TestJob 'bios-usb-list' @{}).result
+        $g.poll = [ordered]@{ empty = (Invoke-TestJob 'bios-download-poll' @{}).result }
+        $g.analysis = Get-AnalyzeResult (Invoke-TestJob 'ai-analyze' @{ goal = 'gaming'; force = $true } -NoLogin)
+        $g.plan = (Invoke-TestJob 'bios-plan' @{} -NoLogin).result
+        $g.oneclick = (Invoke-TestJob 'bios-oneclick-plan' @{} -NoLogin).result
+        New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f8.zip') @{ zip = @(@{ name = 'B650AEAX.F8'; size = 4096 }, @{ name = 'Q-Flash.txt'; size = 200 }) }
+        $g.poll.found = (Invoke-TestJob 'bios-download-poll' @{}).result
+        $d = @($g.usbList.drives | Where-Object { $_.eligible })[0]
+        $g.prepare = (Invoke-TestJob 'bios-usb-prepare' @{ confirm = $true; acknowledged = $true; token = ''; drive = [string]$d.letter; serial = [string]$d.serial; source = 'downloads'; target = 'bios'; downloadPath = [string]$g.poll.found.best.path } -NoLogin).result
+        $rb = Invoke-TestJob 'bios-reboot' @{ suspendBitLocker = $true; watch = @($g.oneclick.watch) } -NoLogin
+        $g.watch = [ordered]@{ reboot = $rb.result; recheckWaiting = (Invoke-TestJob 'bios-recheck' @{} -NoLogin).result }
+        $s = Get-VxBiosSimAuto; foreach ($i in @($g.oneclick.watch)) { $s.overlay[[string]$i] = $true }
+        $g.watch.recheckDone = (Invoke-TestJob 'bios-recheck' @{ simulateReboot = $true } -NoLogin).result
+    }
+    $out['gigabyteOc'] = $g
+    # --- Dell Alienware: the vendor interface, one pass
+    $null = New-OcContext 'dell-alienware'
+    $dl = [ordered]@{}
+    Use-FakeClaude 'ok' -NoCli {
+        Set-TestCc 'ready'
+        $dl.analysis = Get-AnalyzeResult (Invoke-TestJob 'ai-analyze' @{ goal = 'gaming'; force = $true } -NoLogin)
+        $dl.oneclick = (Invoke-TestJob 'bios-oneclick-plan' @{} -NoLogin).result
+    }
+    $out['dellOc'] = $dl
+    $snap = Join-Path (Join-Path (Join-Path $AppRoot 'tests') 'ui') 'biosoneclick-sample.json'
+    $nowJson = ConvertTo-Json -InputObject (ConvertTo-OcCanon $out) -Depth 40 -Compress
+    if ([Environment]::GetEnvironmentVariable('VELOX_UPDATE_SNAPSHOTS') -eq '1') {
+        [IO.File]::WriteAllText($snap, (ConvertTo-Json -InputObject (ConvertFrom-Json $nowJson) -Depth 40) + "`n", (New-Object Text.UTF8Encoding($false)))
+        Add-Note 'tests/ui/biosoneclick-sample.json neu geschrieben.'
+    }
+    Assert-True ([IO.File]::Exists($snap)) 'tests/ui/biosoneclick-sample.json fehlt (VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosone)'
+    $old = ConvertTo-Json -InputObject (ConvertTo-OcCanon (ConvertFrom-Json ([IO.File]::ReadAllText($snap, [Text.Encoding]::UTF8)))) -Depth 40 -Compress
+    Assert-True ($old -eq $nowJson) 'tests/ui/biosoneclick-sample.json ist veraltet: VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosone'
 }

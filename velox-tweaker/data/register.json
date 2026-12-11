@@ -227,7 +227,7 @@
       "routes": ["/api/bios"],
       "launchers": ["advisor"],
       "summaries": ["overview"],
-      "note": "VELOX 4.1: alles Automatische hier (bios-settings-apply/-revert, bios-update-apply, bios-usb-prepare, bios-tool-open) braucht Claude Code (core/AiGate.ps1); frei bleiben Lesen, Update-Anzeige, der BIOS-Plan, bios-reboot { watch } und die Nachprüfung. 'advisor' (die KI-Analyse, ui/js/pages/analysis.js) darf nur das BIOS-Zurücksetzen nach ihrem eigenen Lauf starten." },
+      "note": "VELOX 4.1: alles Automatische hier (bios-settings-apply/-revert, bios-update-apply, bios-usb-prepare, bios-tool-open) braucht Claude Code (core/AiGate.ps1); frei bleiben Lesen, Update-Anzeige, der BIOS-Plan, bios-reboot { watch } und die Nachprüfung. 'advisor' (die KI-Analyse, ui/js/pages/analysis.js) darf nur das BIOS-Zurücksetzen nach ihrem eigenen Lauf starten. VELOX 4.2: optionale Ziele (data/bios/optional-goals.json) wählt Claude Code nur auf Herstellerstufen aus, harte Grenzen im Backend; 'Alles vorbereiten' = ui/js/pages/bios-oneclick.js (bios-oneclick-plan, bios-download-poll sind nur lesend und frei)." },
 
     { "id": "health.maintenance", "name": "Geplante Wartung: Zeitpläne, Lauf von Hand, Protokoll",
       "modules": ["Maintenance"], "page": "maintenance", "jobs": ["maintenance-run"], "routes": ["/api/maintenance"],

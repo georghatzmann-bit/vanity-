@@ -17,6 +17,7 @@ import { request } from '../api.js';
 import { h, clear, append, button, badge, riskBadge, toast, dialog, checkbox, spinner, skeleton, plural } from '../ui.js';
 import { mountBiosPlan } from './bios-plan.js';
 import { renderFlash, rebootIntoBios } from './bios-flash.js';
+import { mountBiosOneClick } from './bios-oneclick.js';   // VELOX 4.2: "Alles vorbereiten" (one click, needs Claude Code + the analysis)
 import { ccGuard } from './settings-ai.js';   // VELOX 4.1: everything automatic here needs Claude Code (core/AiGate.ps1); the plan / guide way stays free
 
 const fmtDateDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; };
@@ -35,15 +36,28 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
   // ASUS / MSI / Gigabyte / ASRock (VELOX 4.1): the BIOS plan (one list with the menu paths) and the stick flow of the update card
   const plan = mountBiosPlan(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, reboot: (watch) => (reboot ? reboot(watch) : Promise.resolve(false)), phone: () => showQr && showQr(), print: () => printList && printList(), onWatching: () => loadPending() });
 
+  // VELOX 4.2: the one-click card; created after quiet() / recheck() below exist (function declarations are hoisted)
+  const oneclick = mountBiosOneClick(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, phone: () => showQr && showQr(), print: () => printList && printList(), caps: () => S.caps, afterRestart: async () => { await recheck(true); } });
+
   // ---------------------------------------------------------------- jobs that run quietly behind the page
   /** Waits until VELOX is idle, then runs the job without the overlay. null = it did not run. */
   function quiet(type, params, onUpdate) {
-    return new Promise((resolve) => {
+    // several quiet callers wait for the same idle moment (the analysis card, the plan, the one-click card ...): the first one starts its job, the others are told "busy"
+    // (null) - they wait for the next idle moment instead of giving up, so no block of the page stays empty
+    const once = () => new Promise((resolve) => {
       ctx.whenIdle(async () => {
         if (!alive || !el.isConnected) { resolve(null); return; }
         resolve(await ctx.runJob(type, params || {}, { overlay: false, quiet: true, quietBusy: true, onUpdate }));
       });
     });
+    return (async () => {
+      for (let i = 0; i < 12; i++) {
+        const j = await once();
+        if (j || !alive || !el.isConnected) return j;
+        await new Promise((r) => setTimeout(r, 150 + i * 100));
+      }
+      return null;
+    })();
   }
   const done = (job) => !!job && job.status === 'done' && !!job.result;
   /** A list from the backend: one entry may arrive as the entry itself, none as null. */
@@ -111,7 +125,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
 
   async function recheck(simulateReboot) {
     const job = await quiet('bios-recheck', simulateReboot ? { simulateReboot: true } : {});
-    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); if (S.caps && S.caps.boardFlash) { S.upd = null; if (S.flash) S.flash.prepared = null; plan.reset(); plan.start(); checkUpdate(false); } }
+    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; ctx.emit && ctx.emit('bios-recheck'); await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); if (S.caps && S.caps.boardFlash) { S.upd = null; if (S.flash) S.flash.prepared = null; plan.reset(); plan.start(); checkUpdate(false); } }
     renderPending();
   }
 
@@ -491,6 +505,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     S.hideRecheck = !!(opts && opts.keepHidden);
     await loadPending();
     if (!alive || !el.isConnected) return;
+    oneclick.reload();
     renderSettings(); renderUpdate();
     if (S.pending && S.pending.needsRecheck) await recheck();
     if (!alive || !el.isConnected) return;
@@ -500,7 +515,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     if (S.caps && S.caps.boardFlash) { await plan.start(); if (!alive || !el.isConnected) return; }
     if (S.caps && (S.caps.settingsWritable || S.caps.boardFlash) && !S.upd && !S.updApplied) await checkUpdate(false);
   }
-  function stop() { alive = false; }
+  function stop() { alive = false; oneclick.stop(); }
   renderSettings(); renderUpdate(); renderPending();
-  return { pendingEl, settingsEl, updateEl, planEl: plan.el, start, stop, state: S };
+  return { pendingEl, settingsEl, updateEl, planEl: plan.el, oneclickEl: oneclick.el, start, stop, state: S };
 }

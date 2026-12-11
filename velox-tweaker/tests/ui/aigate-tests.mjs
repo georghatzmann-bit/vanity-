@@ -220,7 +220,9 @@ export function registerAiGate(H) {
       const bios = rows.filter(r => r.kind === 'an-bios');
       assert(bios.length >= 1 && bios.every(r => /VELOX setzt es selbst/.test(r.text)), 'Dell: BIOS goals through the vendor interface: ' + JSON.stringify(bios.map(b => b.id)));
       const moderate = bios.filter(r => /Mittel/.test(r.text));
-      assert(moderate.every(r => r.tick === false), 'a moderate BIOS goal never starts ticked');
+      // VELOX 4.2: a moderate goal never starts ticked - except the RAM profile (XMP/EXPO profile 1 = the vendor's default level, backend rule standardPreselect)
+      assert(moderate.filter(r => r.id !== 'ram-profile').every(r => r.tick === false), 'a moderate BIOS goal never starts ticked (except the vendor-default RAM profile 1)');
+      assert(moderate.filter(r => r.id === 'ram-profile').every(r => r.tick === true), 'the RAM profile (profile 1) starts ticked and can be unticked');
       assert(bios.some(r => r.tick === true) || bios.every(r => /Mittel/.test(r.text)), 'safe BIOS goals start ticked');
       assert(!rows.some(r => /vbs|does-not-exist|power-limits|vcore/.test(r.id)), 'no risky / invented / voltage entries in the preview');
       // un-tick one Windows tweak: the count follows

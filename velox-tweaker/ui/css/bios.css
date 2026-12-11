@@ -394,3 +394,48 @@
   .page-bios .bp-risky:not([open]) > :not(summary) { display: none; }
   .page-bios:has(.bp-plan:not([hidden])) .bs-list-card, .page-bios:has(.bp-plan:not([hidden])) .bs-opt-head { display: none !important; }
 }
+
+/* ------------------------------------------------------------------ VELOX 4.2: "Alles vorbereiten" (ui/js/pages/bios-oneclick.js) */
+.oc-card { display: grid; gap: 14px; }
+.oc-head { display: flex; align-items: flex-start; gap: 14px; }
+.oc-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--accent-rgb), .14); color: var(--accent); }
+.oc-titles { display: grid; gap: 2px; min-width: 0; }
+.oc-sub { font-size: var(--fs-3); color: var(--muted); max-width: 760px; }
+.oc-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.oc-step { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); min-width: 0; }
+.oc-step.is-done { box-shadow: inset 0 0 0 1px rgba(var(--ok-rgb), .4); }
+.oc-step.is-doing { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.oc-step.is-wait { box-shadow: inset 0 0 0 1px rgba(var(--warn-rgb), .45); }
+.oc-step.is-fail { box-shadow: inset 0 0 0 1px rgba(var(--err-rgb), .5); }
+.oc-step-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--s3); font: 700 13px/1 var(--font-display); }
+.oc-step.is-done .oc-step-num { background: rgba(var(--ok-rgb), .14); color: var(--ok); }
+.oc-step-text { display: grid; gap: 1px; min-width: 0; flex: 1; font-size: var(--fs-3); }
+.oc-step-text .muted { overflow-wrap: anywhere; }
+.oc-goals { display: grid; gap: 8px; }
+.oc-goals > summary { cursor: pointer; font-size: var(--fs-3); }
+.oc-goal-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.oc-goal { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); }
+.oc-goal.is-off { opacity: .55; }
+.oc-goal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.oc-goal-cb { flex: 1; min-width: 0; }
+.oc-goal-badges { flex: none; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.oc-level { margin: 0 0 0 32px; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.oc-path { margin: 0 0 0 32px; padding-left: 18px; display: grid; gap: 3px; font-size: var(--fs-3); color: var(--text-2); }
+.oc-count { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1.5px var(--accent); flex-wrap: wrap; }
+.oc-count-num { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(var(--accent-rgb), .14); color: var(--accent); font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.oc-count-text { flex: 1; min-width: 200px; display: grid; gap: 2px; }
+.oc-count-actions, .oc-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.oc-keys { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--s2); box-shadow: inset 0 0 0 1px rgba(var(--warn-rgb), .35); }
+.oc-keys p { font-size: var(--fs-3); }
+.oc-key-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-3); }
+.oc-key-list kbd { font: 600 12.5px/1 var(--font-mono, monospace); padding: 2px 7px; border-radius: 6px; background: var(--s3); box-shadow: inset 0 0 0 1px var(--s4); }
+.oc-result { display: grid; gap: 8px; }
+@media (max-width: 720px) { .oc-goal-head { flex-wrap: wrap; } .oc-goal-badges { justify-content: flex-start; } .oc-level, .oc-path { margin-left: 8px; } }
+.bp-ai { color: var(--accent); }
+@media print {
+  .page-bios .oc-card { display: grid !important; }
+  .page-bios .oc-card .btn, .page-bios .oc-card .oc-actions, .page-bios .oc-card .oc-count { display: none !important; }
+  .page-bios .oc-goal.is-off { display: none !important; }
+  .page-bios .oc-goal { break-inside: avoid; border: 1px solid #999; }
+  .page-bios .oc-goal.is-off .oc-path { display: grid !important; }
+}

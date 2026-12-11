@@ -324,7 +324,8 @@ function Add-VxBiosPlanAiGroup($Plan, $Facts, $Report, $Raw, $Data) {
         $g2['items'] = $keep.ToArray()
         [void]$groups.Add($g2)
     }
-    foreach ($id in @($picked.Keys)) {
+    foreach ($stp in $steps) {
+        $id = [string]$stp.goal
         $s = $picked[$id]
         if ($null -eq $s) { continue }
         if ($opt.ContainsKey($id)) {
@@ -363,10 +364,19 @@ function Test-VxBiosGoalMeasurable([string]$Goal) {
 
 # The 2-3 keys that stay with the user on a board without a Windows interface.
 function Get-VxBiosLastPressKeys($Plan, $FlashName, $FlashKeys) {
+    $fk = { param($t, $fallback) $m = [regex]::Match([string]$t, '\bF\d{1,2}\b'); if ($m.Success) { return $m.Value } return $fallback }
     $k = New-Object System.Collections.ArrayList
-    [void]$k.Add([ordered]@{ key = [string]$Plan.biosKey; what = 'BIOS öffnen (VELOX startet den PC direkt hinein – nur falls das nicht klappt)' })
-    if ($Plan.advancedKey) { [void]$k.Add([ordered]@{ key = [string]$Plan.advancedKey; what = 'In den Advanced Mode wechseln' }) }
-    [void]$k.Add([ordered]@{ key = [string]$Plan.saveKey; what = 'Speichern und neu starten' })
+    [void]$k.Add([ordered]@{ key = [string]$Plan.biosKey; what = 'BIOS öffnen – VELOX startet den PC direkt hinein, die Taste brauchst du nur, falls das nicht klappt.' })
+    if ($Plan.advancedKey) {
+        $w = [string]$Plan.advancedKey
+        $m = [regex]::Match($w, '^F\d{1,2}\s+schaltet zwischen (.+?) um\.?$')
+        if ($m.Success) { $w = 'Zwischen ' + $m.Groups[1].Value + ' wechseln' }
+        [void]$k.Add([ordered]@{ key = (& $fk $Plan.advancedKey 'F7'); what = $w })
+    }
+    $sw = [string]$Plan.saveKey
+    $m2 = [regex]::Match($sw, '^F\d{1,2} und dann „(.+?)“ = (.+?)\.?$')
+    if ($m2.Success) { $t = [string]$m2.Groups[2].Value; $sw = $t.Substring(0, 1).ToUpperInvariant() + $t.Substring(1) + ' – danach „' + $m2.Groups[1].Value + '“ wählen' }
+    [void]$k.Add([ordered]@{ key = (& $fk $Plan.saveKey 'F10'); what = $sw })
     return $k.ToArray()
 }
 
@@ -429,8 +439,8 @@ function Invoke-VxBiosOneClickPlanJob($Params) {
         $bf = Get-VxBoardFlashData
         $bv = Get-VxProp $bf.vendors ([string]$caps.vendor)
         $flash = $null
-        if ($out.needsStick -and $null -ne $bv) { $flash = [ordered]@{ name = [string]$bv.biosFlash.name; keys = @($bv.biosFlash.keys | ForEach-Object { [string]$_ }) } }
-        $out.lastPress = [ordered]@{ biosKey = [string]$plan.biosKey; advancedKey = [string]$plan.advancedKey; saveKey = [string]$plan.saveKey; keys = $keys; flash = $flash; pathNote = [string]$plan.pathNote }
+        if ($out.needsStick -and $null -ne $bv) { $flash = [ordered]@{ name = [string]$bv.biosFlash.name; steps = @($bv.biosFlash.keys | ForEach-Object { [string]$_ }) } }
+        $out.lastPress = [ordered]@{ biosKey = [string]$plan.biosKey; advancedKey = [string]$plan.advancedKey; saveKey = [string]$plan.saveKey; pressList = $keys; flash = $flash; pathNote = [string]$plan.pathNote }
         $out.honest = ('Bei ' + [string]$caps.vendorName + ' gibt es unter Windows keine Schnittstelle fürs BIOS. VELOX erledigt alles andere – Datei, Stick, Liste, Neustart, Nachprüfung. Im BIOS bleiben dir nur ' + $(if ($null -ne $flash) { '3 Tasten (öffnen, Einstellungen setzen, speichern) und das Flashen' } else { 'ein paar Tasten (die Einstellungen setzen, F10 zum Speichern)' }) + ' – VELOX sagt dir genau, welche.')
     } elseif ($mode -eq 'wmi') {
         $out.honest = ('VELOX setzt die Einstellungen über die offizielle Schnittstelle von ' + [string]$caps.vendorName + ' in einem Durchgang. Alles, was dein BIOS nicht meldet, bekommst du als Liste mit Menüpfaden.')
@@ -451,6 +461,14 @@ function Invoke-VxBiosDownloadPollJob($Params) {
     $v = [string]$id.vendor
     if (-not (Test-VxBoardVendor $v)) { return [ordered]@{ ok = $false; found = $false; candidates = @(); best = $null; message = 'Nur für Mainboards von ASUS, MSI, Gigabyte und ASRock.' } }
     $c = @(Get-VxBoardDownloadsCandidates $id $v)
+    # is the file newer than the BIOS of this PC? ($null = cannot tell) - a file that is not newer is not flashed "by the way"
+    $c = @($c | ForEach-Object {
+            $x = $_
+            $newer = $null
+            if ([string]$x.version) { try { $cmp = Compare-VxBoardVersion ([string]$x.version) ([string]$facts.bios.version); if ($null -ne $cmp) { $newer = ([int]$cmp -gt 0) } } catch { $newer = $null } }
+            $x['newer'] = $newer
+            $x
+        })
     $fit = @($c | Where-Object { [bool]$_.fits })
     $best = $null
     if ($fit.Count -gt 0) { $best = $fit[0] }

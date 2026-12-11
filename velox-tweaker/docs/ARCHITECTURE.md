@@ -54,6 +54,7 @@ velox-tweaker/
     presets.json          presets (§4)
     detweak.json          foreign-tweak reset list (§5)
     bios/recommendations.json  BIOS checklist texts + rules (§7a); the website copies it for the phone page
+    bios/optional-goals.json  VELOX 4.2: the optional BIOS goals Claude Code may pick + the hard limits (see "BIOS maximal automatisch")
     bios/board-flash.json, bios/board-plan.json  VELOX 4.1: mainboard update sources/hosts/flash tools per vendor; the grouping of the BIOS plan (§7a)
     network/network.json  Netzwerk-Optimierer: thresholds, verdict + finding texts, the Einfach plan, MTU/QoS/reset data (§7g); network/sim.json = the Testmodus PC
   ui/
@@ -797,6 +798,37 @@ the mock data `tests/ui/biosflash-sample.json` (`VELOX_UPDATE_SNAPSHOTS=1 pwsh t
 What only real Windows hardware can confirm: the MSI/Gigabyte/ASRock pages from a normal PC, `Format-Volume` on a real stick, Armoury Crate /
 MSI Center detection and opening, the flash itself.
 
+#### BIOS maximal automatisch (VELOX 4.2) - core/BiosPlan.ps1 (Teil "VELOX 4.2"), core/AiAnalyze.ps1, data/bios/optional-goals.json, ui/js/pages/bios-oneclick.js
+
+Owner's wish: *"dass wirklich alles automatisch ist, also man fast nichts machen muss, der Claude Code auch deinen PC-BIOS tweaked bei allem, auch die optionalen Sachen"*.
+Everything here needs Claude Code (the gate of section 9b); without it the BIOS plan stays exactly as in 4.1.
+
+1. **Optional goals Claude Code may pick AND VELOX pre-ticks** (`data/bios/optional-goals.json`, not in `recommendations.json` because the website keeps a copy of that file):
+   `pbo-standard` (Precision Boost Overdrive "Auto / Enabled", PBO limits stay Auto - Ryzen only), `fan-profile` (the vendor's ready profile "Standard"), `power-auto`
+   (C-States / power saving "Auto"), `gpu-pcie` (PCIe link "Auto" - only when `nvidia-smi` measured the link too low), plus the existing core goals `ram-profile` (XMP/EXPO
+   profile 1), `rebar` (Resizable BAR + Above 4G Decoding), `intel-baseline`; `secure-boot` / `tpm` are ticked **on** (never off) when a game's anti-cheat needs them.
+   Every pick carries a reason from the facts and can be unticked. The list of what starts ticked is data: `standardPreselect`, `preselectWhenNeeded`; `hintOnly`
+   (c-states, dual-channel, ftpm-stutter, amd-mcr, fast-boot) can be chosen but is never ticked. The only changed rule of 4.1: the RAM profile (vendor note "moderate") now starts ticked
+   because it is the vendor's profile 1 (the BIOS resets it itself after failed starts, and "Rückgängig" exists).
+2. **Hard limits - enforced in the backend, not only in the UI** (`limits` in the data file, `Test-VxBiosManualGoal`, `Test-VxBiosSwitchOff`, called by `ConvertTo-VxAnalysisResult`):
+   never automatic and never ticked - manual voltages (CPU, SoC, RAM, LLC), manual multipliers / clocks / BCLK, Curve-Optimizer values (`amd-pbo`), RAM timings and RAM voltage,
+   power limits above the vendor values (PL1/PL2/PPT/TDC/EDC), own fan curves (`fan-curve`), and switching Secure Boot / TPM off (named with the game when an anti-cheat needs them).
+   The model's step may carry a `level` (`on | auto | standard | off | manual`); anything but on / auto / standard is dropped with the reason, an id matching the manual pattern is dropped
+   before the goal lookup. Tests: `tests/BiosOneClick.Tests.ps1` (26 ids, 7 levels, the Valorant case).
+3. **Claude Code's picks in the BIOS plan** (`bios-plan`): with Claude Code ready and a stored analysis the plan gets the group "Von Claude Code für dich ausgewählt" (preselected, each item with
+   `aiReason` + `aiPick`, optional goals with their menu path); picked items of other groups carry the reason and are never listed twice.
+4. **"Alles vorbereiten"** (card on the BIOS-Check page, `bios-oneclick.js`; jobs `bios-oneclick-plan`, `bios-download-poll` - read-only, free):
+   - **ASUS / MSI / Gigabyte / ASRock**: Analyse -> BIOS file (official; if the vendor refuses automatic readers VELOX *watches the download folder* with `bios-download-poll` every 3 s and goes on by
+     itself; a file that is not newer than the BIOS of the PC is flagged `newer: false`) -> USB stick (exactly one fitting stick is proposed; the ONE confirmation is the erase tick) -> the list
+     (all ticked goals, menu paths, print / phone) -> countdown 30 s, cancellable (`bios-reboot { watch, suspendBitLocker }`; leaving the page cancels it - VELOX never restarts behind the user's
+     back) -> automatic re-check (`bios-recheck`). A stick is only part of the flow when the analysis proposes `usb-stick`: for a board whose vendor page VELOX cannot read, an OLD BIOS
+     (>= 18 months) still offers that way (`Get-VxAnalyzeUpdateState`, `unknownLatest`), never ticked by itself.
+   - **Dell / HP / Lenovo**: ONE confirmation (all ticked goals, BIOS password if set) -> `ai-analyze-apply` sets every ticked WMI goal in one pass (BitLocker paused) -> countdown -> re-check.
+   - Honest: on a board without a Windows interface the last press stays with the user; the card says exactly which 2-3 keys (`lastPress.pressList`, plus the flash tool's keys with a stick) and which
+     goals VELOX cannot measure from Windows (`unmeasurable`: PBO, fan profile, C-States, PCIe - shown after the restart as "nur im BIOS sichtbar").
+   - Mock: `tests/ui/biosoneclick-sample.json` is the backend's own output (`VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosone`); UI tests `tests/ui/bios-oneclick-tests.mjs`.
+5. UI fix on the way: `quiet()` of the BIOS page retries when another quiet job took the idle moment (several cards waited for the same one; the loser silently stayed empty).
+
 #### BIOS checklist link format
 
 The QR code opens `VELOX_SITE` (the one constant in ui/js/pages/bios.js:
@@ -1278,9 +1310,9 @@ Code is ready the feature opens (event `ai-status`). Einstellungen › KI shows 
 3. VELOX **validates every entry** (`ConvertTo-VxAnalysisResult`); what fails is listed in `dropped` with the reason and never runs:
    tweak ids through `Select-VxClaudePlan` (catalog only, no risky without `allowRisky`, no `security-off`, laptop / X3D / HDD rules, no clash), game ids only from the
    detected list (profile `auto` only), BIOS goals only from the open goals of this PC with `automatic = true` and **only a way that goal lists**, update `way` only if the
-   stored offer lists it. **Never automatic**: `power-limits`, `mem-timings`, `amd-pbo`, `x3d-locked`, `fan-curve` (voltages, clocks, limits, fans, RAM timings; plus the
+   stored offer lists it. **Never automatic** (VELOX 4.2: the full list lives in `data/bios/optional-goals.json` `limits`, see "BIOS maximal automatisch"): `power-limits`, `mem-timings`, `amd-pbo`, `x3d-locked`, `fan-curve` (voltages, clocks, limits, fans, RAM timings; plus the
    `neverTouch` list of `data/bios/vendor-settings.json`: passwords, boot order, TPM clear, factory defaults ...). **Risky is never preselected**: only a goal with
-   risk `safe` (the more careful of BIOS-Check item and vendor goal) starts ticked; a BIOS update is never ticked and needs its own acknowledgement.
+   risk `safe` (the more careful of BIOS-Check item and vendor goal) starts ticked - except the vendor-default optional goals (VELOX 4.2: `standardPreselect`) and Secure Boot / TPM *on* when a game's anti-cheat needs them; a BIOS update is never ticked and needs its own acknowledgement.
 4. The result (`id`, `fingerprint`, `summary`, `findings`, `score` / `scoreAfter`, `tweaks`, `games`, `bios{ vendor, wmi, lastPress, steps, update, passwordSet }`, `order`,
    `preview` of the Plan-Motor for the Windows part, `dropped`, `counts`, `read`) is **stored per fingerprint** (`ai-analysis-<real|sim>.json`): the fingerprint is the
    hardware (without uptime / free space), BIOS vendor / version / goal states, update state, games, goal and wish - **not** the tweak status. Same fingerprint = the stored

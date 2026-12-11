@@ -4,6 +4,9 @@
 // a way the PC offers, voltages / clocks / limits are never automatic, risky things are never preselected, a BIOS update needs its own tick +
 // acknowledgement. --real uses the real backend; the real run logs in through the same simulation (cc-install / cc-login).
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const GATE_FEATURES = [
   { id: 'bios', label: 'BIOS-Automatik', why: 'Claude Code analysiert zuerst dein BIOS und deinen PC und legt dann die Methode fest, die zu deinem System passt. Ohne Claude Code gibt es den BIOS-Plan mit Menüpfaden.',
@@ -14,6 +17,9 @@ export const GATE_FEATURES = [
   { id: 'tuner', label: 'KI-Spiel-Tuner', why: 'Claude Code recherchiert die Einstellungen deines Spiels und plant sie für deinen PC – deshalb gibt es das nur mit Claude Code.', jobs: ['tuner-research', 'tuner-apply'], planSources: [], phases: [] }
 ];
 const NEVER_AUTO = ['power-limits', 'mem-timings', 'amd-pbo', 'x3d-locked', 'fan-curve'];
+// VELOX 4.2 (data/bios/optional-goals.json, core/BiosPlan.ps1): the hard limits and the vendor-default goals that start ticked - mirrored from the backend's data file
+const OPT = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data', 'bios', 'optional-goals.json'), 'utf8'));
+const MANUAL_RX = new RegExp(OPT.limits.manualPattern.replace(/^\(\?i\)/, ''), 'i');
 
 export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, biosFacts, iso }) {
   const G = { answer: null, fail: null, calls: 0, store: null, autoOff: false };
@@ -82,12 +88,16 @@ export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, bios
     for (const s of (parsed.bios && parsed.bios.steps) || []) {
       const goal = String(s.goal || ''); const way = String(s.way || '');
       if (seenB.has(goal)) continue;
+      const lvl = String(s.level || '').toLowerCase();
       if (NEVER_AUTO.includes(goal)) { dropped.push({ kind: 'bios', id: goal, reason: 'Spannungen, Takte, Leistungsgrenzen, Lüfter und RAM-Timings fasst VELOX nie automatisch an.' }); continue; }
+      if (MANUAL_RX.test(goal) || OPT.limits.manualLevels.includes(lvl)) { dropped.push({ kind: 'bios', id: goal, reason: 'Das fasst VELOX nie automatisch an. ' + OPT.limits.text }); continue; }
+      if (OPT.limits.neverOffGoals.includes(goal) && OPT.limits.offLevels.includes(lvl)) { dropped.push({ kind: 'bios', id: goal, reason: 'Secure Boot und TPM schaltet VELOX nie ab – es stellt sie nur an.' }); continue; }
+      if (lvl && !OPT.levels.includes(lvl)) { dropped.push({ kind: 'bios', id: goal, reason: 'Die Stufe „' + lvl + '“ setzt VELOX nicht automatisch – nur Auto, Standard oder an.' }); continue; }
       const g = allowed.get(goal);
       if (!g) { dropped.push({ kind: 'bios', id: goal, reason: 'Dieses BIOS-Ziel gibt es für deinen PC nicht (oder es ist schon erledigt).' }); continue; }
       if (!g.ways.includes(way)) { dropped.push({ kind: 'bios', id: goal, reason: 'Den Weg „' + way + '“ gibt es für dieses Ziel auf deinem PC nicht.' }); continue; }
       seenB.add(goal);
-      steps.push({ goal, title: g.title, way, wayLabel: way === 'wmi' ? 'VELOX setzt es selbst (Herstellerschnittstelle)' : 'Liste mit Menüpfaden – den letzten Druck im BIOS machst du', reason: clip(s.reason), risk: g.risk || 'safe', preselected: (g.risk || 'safe') === 'safe', auto: way === 'wmi', neededBy: [] });
+      steps.push({ goal, title: g.title, way, wayLabel: way === 'wmi' ? 'VELOX setzt es selbst (Herstellerschnittstelle)' : 'Liste mit Menüpfaden – den letzten Druck im BIOS machst du', reason: clip(s.reason), risk: g.risk || 'safe', preselected: !OPT.hintOnly.includes(goal) && ((g.risk || 'safe') === 'safe' || OPT.standardPreselect.includes(goal)), auto: way === 'wmi', neededBy: [] });
     }
     let update = null;
     const uo = parsed.bios && parsed.bios.update;
@@ -121,6 +131,20 @@ export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, bios
       if (G.fail) { const e = G.fail; G.fail = null; await ctx.tick(1); throw new Error(e); }
       G.calls++;
       ctx.step('Claude Code (Sonnet) analysiert deinen PC – meist 30–90 Sekunden', 0.5); await ctx.tick(3);
+      if (!G.answer && f.sampleAnalysis) {
+        // the backend's own analysis of the fake PC (tests/ui/biosoneclick-sample.json): optional goals, hard limits and anti-cheat rules already applied
+        const res0 = JSON.parse(JSON.stringify(f.sampleAnalysis));
+        const arr = (x) => Array.isArray(x) ? x : (x === null || x === undefined ? [] : [x]);
+        res0.id = 'an-' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'); res0.at = iso(new Date());
+        res0.goal = goal; res0.text = q.text; res0.allowRisky = false;
+        res0.bios.steps = arr(res0.bios.steps); res0.bios.update = res0.bios.update || null;
+        for (const k of ['tweaks', 'games', 'findings', 'order', 'dropped']) res0[k] = arr(res0[k]);
+        res0.tweaks = res0.tweaks.filter(t => W().byId.get(t.id));
+        res0.fingerprint = fp; res0.cached = false; res0.auto = p.auto === true;
+        G.store = { fingerprint: fp, at: iso(new Date()), result: res0 };
+        ctx.log('ok', 'Claude Code hat deinen PC analysiert: ' + res0.counts.tweaks + ' Tweaks, ' + res0.bios.steps.length + ' BIOS-Schritte, 0 Spiel-Profile.');
+        return res0;
+      }
       const parsed = G.answer || simAnswer(q, f);
       ctx.step('Prüfe jeden Vorschlag …', 0.94);
       const res = validate(parsed, q, f);
@@ -129,6 +153,15 @@ export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, bios
       G.store = { fingerprint: fp, at: iso(new Date()), result: res };
       ctx.log('ok', 'Claude Code hat deinen PC analysiert: ' + res.counts.tweaks + ' Tweaks, ' + res.counts.bios + ' BIOS-Schritte, 0 Spiel-Profile.');
       return res;
+    },
+    async 'bios-oneclick-plan'(p, ctx) {
+      ctx.step('Lese deinen PC …', 0.5); await ctx.tick(0.3);
+      const f = biosFacts();
+      const ready = state() === 'ready';
+      const base = f.sampleOneClick ? JSON.parse(JSON.stringify(f.sampleOneClick)) : null;
+      if (!ready || !base || !G.store) return { ok: false, mode: base ? base.mode : 'none', claudeCode: { ready, state: state() }, goals: [], watch: [], unmeasurable: [], reason: ready ? 'Claude Code hat deinen PC noch nicht analysiert.' : 'Der Ein-Klick-Ablauf braucht Claude Code (installiert und angemeldet).' };
+      base.analysis = Object.assign({}, base.analysis, { id: G.store.result.id });
+      return base;
     },
     async 'ai-analyze-apply'(p, ctx, job) {
       const an = G.store && G.store.result;
@@ -169,6 +202,16 @@ export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, bios
     }
   };
   Object.assign(JOBS, JOBS_NEW);
+  // VELOX 4.2: the BIOS plan only carries the picks of Claude Code ("Von Claude Code ausgewählt") while Claude Code is ready AND an analysis is stored (core/BiosPlan.ps1 Add-VxBiosPlanAiGroup)
+  const planOrig = JOBS['bios-plan'];
+  JOBS['bios-plan'] = async (p, ctx, job) => {
+    const r = await planOrig(p, ctx, job);
+    if (r && r.plan && !(state() === 'ready' && G.store)) {
+      r.plan.groups = (Array.isArray(r.plan.groups) ? r.plan.groups : [r.plan.groups]).filter(g => g.id !== 'ai');
+      for (const g of r.plan.groups) for (const i of (Array.isArray(g.items) ? g.items : [g.items])) { if (i) { delete i.aiPick; delete i.aiReason; } }
+    }
+    return r;
+  };
 
   return {
     featureOf, assertGate, dto, reset,

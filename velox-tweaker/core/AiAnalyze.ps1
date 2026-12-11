@@ -63,12 +63,22 @@ function Get-VxAnalyzeGames {
 # The newest BIOS update offer that "Auf BIOS-Update prüfen" stored (no network here). -> $null or { status; latest; current; kind; ways }
 function Get-VxAnalyzeUpdateState($Facts, [string]$Vendor) {
     $f = Get-VxBiosUpdateOfferFile
-    if (-not [IO.File]::Exists($f)) { return $null }
     $o = $null
-    try { $o = Read-VxJsonFile $f } catch { return $null }
-    if ($null -eq $o) { return $null }
+    if ([IO.File]::Exists($f)) { try { $o = Read-VxJsonFile $f } catch { $o = $null } }
+    if ($null -eq $o) {
+        # VELOX 4.2: ASUS / MSI / Gigabyte / ASRock whose vendor page VELOX cannot read (bot protection): no newer version is known, but an OLD BIOS can still be updated over
+        # the download folder + USB stick - Claude Code may propose it with that reason; the file must still fit the board and the user flashes in the BIOS.
+        if ((Test-VxBoardVendor $Vendor) -and $null -ne $Facts.bios.ageMonths -and [int]$Facts.bios.ageMonths -ge 18) {
+            return [ordered]@{ status = 'unknown'; latest = ''; latestDate = ''; current = [string]$Facts.bios.version; kind = 'usb-stick'; checkedAt = ''; ways = @('usb-stick'); ageMonths = [int]$Facts.bios.ageMonths }
+        }
+        return $null
+    }
     $latest = Get-VxProp $o 'latest'
     $lv = [string](Get-VxProp $latest 'version' '')
+    if (-not $lv -and (Test-VxBoardVendor $Vendor) -and $null -ne $Facts.bios.ageMonths -and [int]$Facts.bios.ageMonths -ge 18) {
+        # the check ran but the vendor page was unreadable (bot protection): same offer as without a check
+        return [ordered]@{ status = 'unknown'; latest = ''; latestDate = ''; current = [string]$Facts.bios.version; kind = 'usb-stick'; checkedAt = [string](Get-VxProp $o 'checkedAt' ''); ways = @('usb-stick'); ageMonths = [int]$Facts.bios.ageMonths }
+    }
     $cur = [string]$Facts.bios.version
     $kind = [string](Get-VxProp $o 'method' '')
     $status = 'unknown'
@@ -151,7 +161,7 @@ function Get-VxAnalyzeFacts([string]$Goal, [string]$Text, [bool]$AllowRisky) {
     try { $optGoals = @(Get-VxBiosOptionalGoals $bf $rep2 $raw) } catch { $optGoals = @() }
     foreach ($og in $optGoals) {
         if (@($goals | Where-Object { [string]$_.goal -eq [string]$og.id }).Count -gt 0) { continue }
-        [void]$goals.Add([ordered]@{ goal = [string]$og.id; title = [string]$og.title; status = [string]$og.status; risk = [string]$og.risk; section = 'optional'; note = [string]$og.note + ' ' + [string]$og.why; neededBy = @(); ways = @('menu'); automatic = $true; optional = $true; level = [string]$og.level; levelText = [string]$og.levelText })
+        [void]$goals.Add([ordered]@{ goal = [string]$og.id; title = [string]$og.title; status = [string]$og.status; risk = [string]$og.risk; section = 'optional'; note = [string]$og.note + ' ' + [string]$og.why; neededBy = @(); ways = @('menu'); automatic = $true; optional = $true; level = [string]$og.level; levelText = [string]$og.levelText; why = [string]$og.why })
     }
     foreach ($g in $goals) {
         if ($null -eq (Get-VxProp $g 'optional')) { $pol = Get-VxBiosGoalPolicy ([string]$g.goal); $g['optional'] = [bool]$pol.optional; $g['hintOnly'] = [bool]$pol.hintOnly }
@@ -279,13 +289,18 @@ function Get-VxAnalyzeSimAnswer($A, [string]$Goal, [string]$Text, [bool]$AllowRi
         if (@($g.ways) -contains 'wmi') { $way = 'wmi'; $hasWmi = $true } else { $hasMenu = $true }
         $lv = 'on'
         if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'level' '')) { $lv = [string]$g.level }
-        $steps += [ordered]@{ goal = [string]$g.goal; way = $way; level = $lv; reason = ([string]$g.title + ': ' + [string]$g.note) }
+        $rs = ([string]$g.title + ': ' + [string]$g.note)
+        if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'why' '')) { $rs = ([string]$g.title + ': ' + (Get-VxPlanFirstSentence ([string]$g.why)) + ' Stufe: ' + [string]$g.levelText + '.') }
+        $steps += [ordered]@{ goal = [string]$g.goal; way = $way; level = $lv; reason = $rs }
         if ($steps.Count -ge 7) { break }
     }
     $upd = [ordered]@{ way = 'none'; reason = 'Es gibt keine neuere BIOS-Version, die sich lohnt.' }
     $uw = $null
     if ($null -ne $A.update) { $uw = @($A.update.ways) }
-    if ($null -ne $uw -and $uw.Count -gt 0) { $upd = [ordered]@{ way = [string]$uw[0]; reason = ('Die Version ' + [string]$A.update.latest + ' ist neuer als deine ' + [string]$A.update.current + '.') } }
+    if ($null -ne $uw -and $uw.Count -gt 0) {
+        if ([string]$A.update.latest) { $upd = [ordered]@{ way = [string]$uw[0]; reason = ('Die Version ' + [string]$A.update.latest + ' ist neuer als deine ' + [string]$A.update.current + '.') } }
+        else { $upd = [ordered]@{ way = [string]$uw[0]; reason = ('Dein BIOS ' + [string]$A.update.current + ' ist ' + [string]$A.update.ageMonths + ' Monate alt. Lade die neueste Datei im Browser herunter – VELOX sieht sie im Download-Ordner und bereitet den Stick vor.') } }
+    }
     if ($tw.Count -gt 0) { $order += [ordered]@{ step = 'tweaks'; why = 'Zuerst die Windows-Einstellungen: sie lassen sich jederzeit zurücknehmen.' } }
     if ($gm.Count -gt 0) { $order += [ordered]@{ step = 'games'; why = 'Danach die Spiel-Profile.' } }
     if ($hasWmi) { $order += [ordered]@{ step = 'bios-settings'; why = 'Dann das BIOS: VELOX setzt es über die Herstellerschnittstelle, wirksam nach dem Neustart.' } }
@@ -397,7 +412,7 @@ function ConvertTo-VxAnalysisResult($Parsed, $A, $Model, [string]$Goal, [string]
     $uway = [string](Get-VxProp $uo 'way' 'none')
     if ($uway -ne 'none') {
         if ($null -ne $A.update -and @($A.update.ways) -contains $uway) {
-            $update = [ordered]@{ way = $uway; wayLabel = (Get-VxAnalyzeWayLabel $uway); reason = (Get-VxAnalyzeClip (Get-VxProp $uo 'reason' '')); current = [string]$A.update.current; latest = [string]$A.update.latest
+            $update = [ordered]@{ way = $uway; wayLabel = (Get-VxAnalyzeWayLabel $uway); reason = (Get-VxAnalyzeClip (Get-VxProp $uo 'reason' '')); current = [string]$A.update.current; latest = [string]$A.update.latest; unknownLatest = (-not [string]$A.update.latest)
                 preselected = $false; auto = ($uway -eq 'vendor-update'); needsAck = $true }
         } else { & $drop 'update' $uway 'Diesen Update-Weg gibt es für deinen PC nicht (oder es gibt keine neuere Version).' }
     }

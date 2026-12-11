@@ -1,0 +1,3414 @@
+{
+  "dellOc": {
+    "analysis": {
+      "allowRisky": false,
+      "auto": false,
+      "bios": {
+        "bitlocker": "on",
+        "lastPress": false,
+        "model": "0XXXXX",
+        "passwordSet": false,
+        "steps": [
+          {
+            "auto": true,
+            "goal": "ram-profile",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": true,
+            "reason": "RAM-Profil an (XMP / EXPO): Dein RAM kann 5600 MHz, läuft aber nur mit 4800 MHz.",
+            "risk": "moderate",
+            "section": "core",
+            "title": "RAM-Profil an (XMP / EXPO)",
+            "way": "wmi",
+            "wayLabel": "VELOX setzt es selbst (Herstellerschnittstelle)"
+          },
+          {
+            "auto": true,
+            "goal": "rebar",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": true,
+            "reason": "Resizable BAR an (mit Above 4G Decoding): Laut NVIDIA-Treiber aus (BAR1 nur 256 MiB).",
+            "risk": "safe",
+            "section": "core",
+            "title": "Resizable BAR an (mit Above 4G Decoding)",
+            "way": "wmi",
+            "wayLabel": "VELOX setzt es selbst (Herstellerschnittstelle)"
+          },
+          {
+            "auto": false,
+            "goal": "uefi-csm",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": false,
+            "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+            "risk": "moderate",
+            "section": "core",
+            "title": "CSM aus (reiner UEFI-Modus)",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": true,
+            "goal": "secure-boot",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": false,
+            "reason": "Secure Boot an:",
+            "risk": "moderate",
+            "section": "core",
+            "title": "Secure Boot an",
+            "way": "wmi",
+            "wayLabel": "VELOX setzt es selbst (Herstellerschnittstelle)"
+          },
+          {
+            "auto": true,
+            "goal": "tpm",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": true,
+            "reason": "TPM 2.0 an (fTPM / Intel PTT):",
+            "risk": "safe",
+            "section": "core",
+            "title": "TPM 2.0 an (fTPM / Intel PTT)",
+            "way": "wmi",
+            "wayLabel": "VELOX setzt es selbst (Herstellerschnittstelle)"
+          },
+          {
+            "auto": false,
+            "goal": "intel-baseline",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": true,
+            "preselected": true,
+            "reason": "Intel-Standardwerte (13. / 14. Generation):",
+            "risk": "safe",
+            "section": "core",
+            "title": "Intel-Standardwerte (13. / 14. Generation)",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "fan-profile",
+            "level": "standard",
+            "levelText": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+            "neededBy": null,
+            "optional": true,
+            "preselected": true,
+            "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
+            "risk": "safe",
+            "section": "optional",
+            "title": "Lüfterprofil: „Standard“",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          }
+        ],
+        "update": null,
+        "vendor": "dell",
+        "vendorName": "Dell / Alienware",
+        "version": "1.14.0",
+        "wmi": true
+      },
+      "cached": false,
+      "counts": {
+        "bios": 7,
+        "biosAuto": 4,
+        "games": 2,
+        "tweaks": 12,
+        "update": 0
+      },
+      "dropped": null,
+      "engine": "claude-code",
+      "findings": {
+        "detail": "BIOS-Version 1.14.0.",
+        "fix": null,
+        "id": "analyse-1",
+        "severity": "info",
+        "title": "Mainboard: Dell / Alienware 0XXXXX"
+      },
+      "games": [
+        {
+          "id": "c64e3cd296",
+          "level": "auto",
+          "name": "Grand Theft Auto V Legacy",
+          "reason": "Für Grand Theft Auto V Legacy legt VELOX das automatische Profil an – es nimmt nur Dinge, die sich zurücknehmen lassen."
+        },
+        {
+          "id": "0f90c226e6",
+          "level": "auto",
+          "name": "Counter-Strike 2",
+          "reason": "Für Counter-Strike 2 legt VELOX das automatische Profil an – es nimmt nur Dinge, die sich zurücknehmen lassen."
+        }
+      ],
+      "goal": "gaming",
+      "id": "an-00000000-000000-0000",
+      "model": "Testmodus",
+      "order": [
+        {
+          "step": "tweaks",
+          "why": "Zuerst die Windows-Einstellungen: sie lassen sich jederzeit zurücknehmen."
+        },
+        {
+          "step": "games",
+          "why": "Danach die Spiel-Profile."
+        },
+        {
+          "step": "bios-settings",
+          "why": "Dann das BIOS: VELOX setzt es über die Herstellerschnittstelle, wirksam nach dem Neustart."
+        },
+        {
+          "step": "bios-menu",
+          "why": "Was VELOX im BIOS nicht selbst setzen kann, bekommst du als Liste mit Menüpfaden."
+        }
+      ],
+      "preview": {
+        "actions": null,
+        "autopilot": false,
+        "conflicts": null,
+        "counts": {
+          "actions": 0,
+          "conflicts": 0,
+          "done": 0,
+          "extras": 2,
+          "na": 0,
+          "off": 0,
+          "on": 12,
+          "rejected": 0,
+          "will": 12
+        },
+        "done": null,
+        "extras": [
+          {
+            "category": "games",
+            "detail": "Auto: 7 Wirkung(en) an, 0 zurück",
+            "id": "c64e3cd296",
+            "kind": "gamecfg",
+            "name": "Spiel-Profil: Grand Theft Auto V Legacy",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "games",
+            "detail": "Auto: 8 Wirkung(en) an, 0 zurück",
+            "id": "0f90c226e6",
+            "kind": "gamecfg",
+            "name": "Spiel-Profil: Counter-Strike 2",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          }
+        ],
+        "journalLabel": "KI-Plan (Claude Code: Analyse)",
+        "maxRisk": "moderate",
+        "measure": true,
+        "na": null,
+        "needs": {
+          "explorer": false,
+          "logoff": true,
+          "reboot": true
+        },
+        "plan": {
+          "items": [
+            {
+              "id": "gpu.hags-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamedvr-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.ultimate-plan",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gpu.windowed-games-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "latency.hpet-not-forced",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "latency.mouse-accel-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.epp-performance",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.usb-selective-suspend-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamebar-background-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamemode-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.mmcss-responsiveness",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.priority-separation",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "c64e3cd296",
+              "kind": "gamecfg",
+              "level": "auto"
+            },
+            {
+              "id": "0f90c226e6",
+              "kind": "gamecfg",
+              "level": "auto"
+            }
+          ],
+          "label": "Claude Code: Analyse",
+          "options": {
+            "allowRisky": false,
+            "autopilot": false,
+            "confirmOptIn": false,
+            "measure": true,
+            "restorePoint": "policy"
+          },
+          "ref": "",
+          "source": "ai",
+          "v": 1
+        },
+        "purpose": "plan",
+        "rejected": null,
+        "restorePoint": {
+          "mode": "first",
+          "why": "baseline",
+          "willCreate": true
+        },
+        "undoable": true,
+        "will": [
+          {
+            "category": "gpu",
+            "exclusive": "",
+            "id": "gpu.hags-on",
+            "kind": "tweak",
+            "name": "Hardware-GPU-Planung (HAGS) an",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamedvr-off",
+            "kind": "tweak",
+            "name": "Spielaufnahme (Game DVR) aus",
+            "needs": "logoff",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "power",
+            "exclusive": "power-plan",
+            "id": "power.ultimate-plan",
+            "kind": "tweak",
+            "name": "Energieplan „Ultimative Leistung“ aktivieren",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "gpu",
+            "exclusive": "",
+            "id": "gpu.windowed-games-on",
+            "kind": "tweak",
+            "name": "Optimierungen für Spiele im Fenstermodus an",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "latency",
+            "exclusive": "",
+            "id": "latency.hpet-not-forced",
+            "kind": "tweak",
+            "name": "HPET-Zwang aus (useplatformclock)",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "latency",
+            "exclusive": "",
+            "id": "latency.mouse-accel-off",
+            "kind": "tweak",
+            "name": "Mausbeschleunigung aus (Zeigerpräzision)",
+            "needs": "logoff",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "power",
+            "exclusive": "",
+            "id": "power.epp-performance",
+            "kind": "tweak",
+            "name": "CPU-Energieprofil auf maximale Leistung (EPP 0)",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "power",
+            "exclusive": "",
+            "id": "power.usb-selective-suspend-off",
+            "kind": "tweak",
+            "name": "USB-Energiesparen aus (Selective Suspend)",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamebar-background-off",
+            "kind": "tweak",
+            "name": "Game Bar nicht im Hintergrund laufen lassen",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamemode-on",
+            "kind": "tweak",
+            "name": "Spielmodus (Game Mode) fest an",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.mmcss-responsiveness",
+            "kind": "tweak",
+            "name": "Mehr CPU-Zeit für Spiele und Audio (MMCSS)",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.priority-separation",
+            "kind": "tweak",
+            "name": "CPU-Zeit: Programme im Vordergrund bevorzugen",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          }
+        ]
+      },
+      "provider": "claude-code",
+      "read": {
+        "bios": true,
+        "doctor": false,
+        "foreign": false,
+        "formFactor": "desktop",
+        "games": 20,
+        "hardware": true,
+        "network": false,
+        "tweakStatus": true,
+        "update": false
+      },
+      "score": 39,
+      "scoreAfter": 65,
+      "simulated": true,
+      "summary": "Im Testmodus simuliert: VELOX hat deinen PC (Dell / Alienware) gelesen und schlägt 12 Windows-Einstellungen, 7 BIOS-Schritte und 2 Spiel-Profile vor.",
+      "text": "",
+      "tweaks": [
+        {
+          "id": "gpu.hags-on",
+          "priority": 2,
+          "reason": "Die Grafikkarte plant ihren Speicher selbst. Nötig für DLSS Frame Generation, kann die Latenz leicht senken."
+        },
+        {
+          "id": "gaming.gamedvr-off",
+          "priority": 2,
+          "reason": "Die Game Bar hält keine Aufnahme mehr im Hintergrund bereit. Spart etwas Leistung, Clips per Win+Alt+R gehen dann nicht mehr."
+        },
+        {
+          "id": "power.ultimate-plan",
+          "priority": 2,
+          "reason": "Der schnellste Energieplan von Windows: keine Stromspar-Pausen für CPU, Laufwerke und USB. Verbraucht mehr Strom."
+        },
+        {
+          "id": "gpu.windowed-games-on",
+          "priority": 2,
+          "reason": "DirectX-10/11-Spiele im Fenster oder randlos nutzen das moderne Bildmodell: weniger Verzögerung, VRR und Auto HDR möglich."
+        },
+        {
+          "id": "latency.hpet-not-forced",
+          "priority": 2,
+          "reason": "Windows nutzt die schnelle CPU-Uhr (TSC) statt der langsameren HPET. Ändert nur etwas, wenn ein anderes Tool HPET erzwungen hat."
+        },
+        {
+          "id": "latency.mouse-accel-off",
+          "priority": 2,
+          "reason": "Der Zeiger bewegt sich immer gleich weit, egal wie schnell du die Maus bewegst. Besseres Zielen, am Anfang kurz ungewohnt."
+        },
+        {
+          "id": "power.epp-performance",
+          "priority": 2,
+          "reason": "Sagt modernen CPUs, dass Leistung vor Stromsparen geht: Sie takten schneller hoch. Dafür mehr Wärme und Verbrauch."
+        },
+        {
+          "id": "power.usb-selective-suspend-off",
+          "priority": 2,
+          "reason": "Maus, Headset oder Controller werden nicht mehr schlafen gelegt. Behebt Aussetzer und kurze Verbindungsabbrüche bei USB-Geräten."
+        },
+        {
+          "id": "gaming.gamebar-background-off",
+          "priority": 3,
+          "reason": "Die Xbox-Game-Bar-App darf nicht mehr dauerhaft im Hintergrund aktiv sein. Etwas weniger Last, Widgets laden beim Öffnen kurz nach."
+        },
+        {
+          "id": "gaming.gamemode-on",
+          "priority": 3,
+          "reason": "Windows gibt dem laufenden Spiel Vorrang und hält Updates und Treiber-Installationen zurück. Kein Nachteil."
+        },
+        {
+          "id": "gaming.mmcss-responsiveness",
+          "priority": 3,
+          "reason": "Windows hält nur noch 10 statt 20 % Rechenzeit für Hintergrundaufgaben frei. Kleiner Vorteil für Programme, die den Dienst nutzen."
+        },
+        {
+          "id": "gaming.priority-separation",
+          "priority": 3,
+          "reason": "Setzt die Prozessor-Zeitplanung auf „Programme“ (Wert 38). Repariert vor allem schräge Werte, die andere Tweaker gesetzt haben."
+        }
+      ],
+      "usage": null
+    },
+    "oneclick": {
+      "analysis": {
+        "counts": {
+          "bios": 7,
+          "biosAuto": 4,
+          "games": 2,
+          "tweaks": 12,
+          "update": 0
+        },
+        "id": "an-00000000-000000-0000",
+        "simulated": true,
+        "summary": "Im Testmodus simuliert: VELOX hat deinen PC (Dell / Alienware) gelesen und schlägt 12 Windows-Einstellungen, 7 BIOS-Schritte und 2 Spiel-Profile vor."
+      },
+      "bitlocker": "on",
+      "claudeCode": {
+        "ready": true,
+        "state": "ready"
+      },
+      "countdownSec": 30,
+      "goals": [
+        {
+          "goal": "ram-profile",
+          "level": "",
+          "measurable": true,
+          "menu": null,
+          "optional": false,
+          "preselected": true,
+          "reason": "RAM-Profil an (XMP / EXPO): Dein RAM kann 5600 MHz, läuft aber nur mit 4800 MHz.",
+          "risk": "moderate",
+          "title": "RAM-Profil an (XMP / EXPO)",
+          "way": "wmi"
+        },
+        {
+          "goal": "rebar",
+          "level": "",
+          "measurable": true,
+          "menu": null,
+          "optional": false,
+          "preselected": true,
+          "reason": "Resizable BAR an (mit Above 4G Decoding): Laut NVIDIA-Treiber aus (BAR1 nur 256 MiB).",
+          "risk": "safe",
+          "title": "Resizable BAR an (mit Above 4G Decoding)",
+          "way": "wmi"
+        },
+        {
+          "goal": "uefi-csm",
+          "level": "",
+          "measurable": true,
+          "menu": [
+            "Im Bereich „Boot“ nach „CSM“ oder „Compatibility Support Module“ suchen.",
+            "Auf „Disabled“ stellen bzw. den Boot-Modus auf „UEFI“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": false,
+          "preselected": false,
+          "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+          "risk": "moderate",
+          "title": "CSM aus (reiner UEFI-Modus)",
+          "way": "menu"
+        },
+        {
+          "goal": "secure-boot",
+          "level": "",
+          "measurable": true,
+          "menu": null,
+          "optional": false,
+          "preselected": false,
+          "reason": "Secure Boot an:",
+          "risk": "moderate",
+          "title": "Secure Boot an",
+          "way": "wmi"
+        },
+        {
+          "goal": "tpm",
+          "level": "",
+          "measurable": true,
+          "menu": null,
+          "optional": false,
+          "preselected": true,
+          "reason": "TPM 2.0 an (fTPM / Intel PTT):",
+          "risk": "safe",
+          "title": "TPM 2.0 an (fTPM / Intel PTT)",
+          "way": "wmi"
+        },
+        {
+          "goal": "intel-baseline",
+          "level": "",
+          "measurable": false,
+          "menu": [
+            "Zuerst das neueste BIOS deines Mainboards installieren (siehe „Passt dein PC?“).",
+            "Im Bereich „Overclocking“ / „Tweaker“ das Profil „Intel Default Settings“ bzw. „Intel Baseline Profile“ wählen – bei Core i9 die Stufe „Performance“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": true,
+          "preselected": true,
+          "reason": "Intel-Standardwerte (13. / 14. Generation):",
+          "risk": "safe",
+          "title": "Intel-Standardwerte (13. / 14. Generation)",
+          "way": "menu"
+        },
+        {
+          "goal": "fan-profile",
+          "level": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+          "measurable": false,
+          "menu": [
+            "Im BIOS nach „Fan“, „Lüfter“ oder „Hardware Monitor“ suchen.",
+            "Für den CPU-Lüfter das Profil „Standard“ (oder „Performance“) wählen.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": true,
+          "preselected": true,
+          "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
+          "risk": "safe",
+          "title": "Lüfterprofil: „Standard“",
+          "way": "menu"
+        }
+      ],
+      "honest": "VELOX setzt die Einstellungen über die offizielle Schnittstelle von Dell / Alienware in einem Durchgang. Alles, was dein BIOS nicht meldet, bekommst du als Liste mit Menüpfaden.",
+      "lastPress": null,
+      "mode": "wmi",
+      "needsStick": false,
+      "ok": true,
+      "passwordSet": false,
+      "reboot": {
+        "available": true,
+        "bitlocker": "on",
+        "reason": "",
+        "recoveryUrl": "https://aka.ms/myrecoverykey"
+      },
+      "unmeasurable": [
+        "intel-baseline",
+        "fan-profile"
+      ],
+      "update": null,
+      "vendor": "dell",
+      "vendorName": "Dell / Alienware",
+      "watch": [
+        "intel-baseline",
+        "fan-profile"
+      ]
+    }
+  },
+  "gigabyteOc": {
+    "analysis": {
+      "allowRisky": false,
+      "auto": false,
+      "bios": {
+        "bitlocker": "off",
+        "lastPress": true,
+        "model": "B650 AORUS ELITE AX",
+        "passwordSet": null,
+        "steps": [
+          {
+            "auto": false,
+            "goal": "ram-profile",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": true,
+            "reason": "RAM-Profil an (XMP / EXPO): Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
+            "risk": "moderate",
+            "section": "core",
+            "title": "RAM-Profil an (XMP / EXPO)",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "rebar",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": true,
+            "reason": "Resizable BAR an (mit Above 4G Decoding): Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
+            "risk": "safe",
+            "section": "core",
+            "title": "Resizable BAR an (mit Above 4G Decoding)",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "uefi-csm",
+            "level": "on",
+            "levelText": "",
+            "neededBy": null,
+            "optional": false,
+            "preselected": false,
+            "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+            "risk": "moderate",
+            "section": "core",
+            "title": "CSM aus (reiner UEFI-Modus)",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "secure-boot",
+            "level": "on",
+            "levelText": "",
+            "neededBy": "Valorant",
+            "optional": false,
+            "preselected": true,
+            "reason": "Secure Boot an: Ohne Secure Boot startet Valorant nicht.",
+            "risk": "moderate",
+            "section": "core",
+            "title": "Secure Boot an",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "pbo-standard",
+            "level": "auto",
+            "levelText": "„Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte",
+            "neededBy": null,
+            "optional": true,
+            "preselected": true,
+            "reason": "Precision Boost Overdrive: Hersteller-Standard: Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. Stufe: „Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte.",
+            "risk": "safe",
+            "section": "optional",
+            "title": "Precision Boost Overdrive: Hersteller-Standard",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "fan-profile",
+            "level": "standard",
+            "levelText": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+            "neededBy": null,
+            "optional": true,
+            "preselected": true,
+            "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
+            "risk": "safe",
+            "section": "optional",
+            "title": "Lüfterprofil: „Standard“",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          },
+          {
+            "auto": false,
+            "goal": "power-auto",
+            "level": "auto",
+            "levelText": "Alles auf „Auto“ / „Enabled“ – Herstellerstandard",
+            "neededBy": null,
+            "optional": true,
+            "preselected": true,
+            "reason": "Energiesparen und C-States: „Auto“: Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Stufe: Alles auf „Auto“ / „Enabled“ – Herstellerstandard.",
+            "risk": "safe",
+            "section": "optional",
+            "title": "Energiesparen und C-States: „Auto“",
+            "way": "menu",
+            "wayLabel": "Liste mit Menüpfaden – den letzten Druck im BIOS machst du"
+          }
+        ],
+        "update": {
+          "auto": false,
+          "current": "F5",
+          "latest": "",
+          "needsAck": true,
+          "preselected": false,
+          "reason": "Dein BIOS F5 ist 32 Monate alt. Lade die neueste Datei im Browser herunter – VELOX sieht sie im Download-Ordner und bereitet den Stick vor.",
+          "unknownLatest": true,
+          "way": "usb-stick",
+          "wayLabel": "USB-Stick – geflasht wird im BIOS von dir"
+        },
+        "vendor": "gigabyte",
+        "vendorName": "Gigabyte",
+        "version": "F5",
+        "wmi": false
+      },
+      "cached": false,
+      "counts": {
+        "bios": 7,
+        "biosAuto": 0,
+        "games": 2,
+        "tweaks": 12,
+        "update": 1
+      },
+      "dropped": null,
+      "engine": "claude-code",
+      "findings": {
+        "detail": "BIOS-Version F5.",
+        "fix": null,
+        "id": "analyse-1",
+        "severity": "info",
+        "title": "Mainboard: Gigabyte B650 AORUS ELITE AX"
+      },
+      "games": [
+        {
+          "id": "c64e3cd296",
+          "level": "auto",
+          "name": "Grand Theft Auto V Legacy",
+          "reason": "Für Grand Theft Auto V Legacy legt VELOX das automatische Profil an – es nimmt nur Dinge, die sich zurücknehmen lassen."
+        },
+        {
+          "id": "0f90c226e6",
+          "level": "auto",
+          "name": "Counter-Strike 2",
+          "reason": "Für Counter-Strike 2 legt VELOX das automatische Profil an – es nimmt nur Dinge, die sich zurücknehmen lassen."
+        }
+      ],
+      "goal": "gaming",
+      "id": "an-00000000-000000-0000",
+      "model": "Testmodus",
+      "order": [
+        {
+          "step": "tweaks",
+          "why": "Zuerst die Windows-Einstellungen: sie lassen sich jederzeit zurücknehmen."
+        },
+        {
+          "step": "games",
+          "why": "Danach die Spiel-Profile."
+        },
+        {
+          "step": "bios-menu",
+          "why": "Was VELOX im BIOS nicht selbst setzen kann, bekommst du als Liste mit Menüpfaden."
+        },
+        {
+          "step": "bios-update",
+          "why": "Das BIOS-Update zuletzt – es braucht Zeit und ein Netzteil."
+        }
+      ],
+      "preview": {
+        "actions": null,
+        "autopilot": false,
+        "conflicts": null,
+        "counts": {
+          "actions": 0,
+          "conflicts": 0,
+          "done": 0,
+          "extras": 2,
+          "na": 0,
+          "off": 0,
+          "on": 12,
+          "rejected": 0,
+          "will": 12
+        },
+        "done": null,
+        "extras": [
+          {
+            "category": "games",
+            "detail": "Auto: 7 Wirkung(en) an, 0 zurück",
+            "id": "c64e3cd296",
+            "kind": "gamecfg",
+            "name": "Spiel-Profil: Grand Theft Auto V Legacy",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "games",
+            "detail": "Auto: 8 Wirkung(en) an, 0 zurück",
+            "id": "0f90c226e6",
+            "kind": "gamecfg",
+            "name": "Spiel-Profil: Counter-Strike 2",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          }
+        ],
+        "journalLabel": "KI-Plan (Claude Code: Analyse)",
+        "maxRisk": "moderate",
+        "measure": true,
+        "na": null,
+        "needs": {
+          "explorer": false,
+          "logoff": true,
+          "reboot": true
+        },
+        "plan": {
+          "items": [
+            {
+              "id": "gpu.hags-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamedvr-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.ultimate-plan",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gpu.windowed-games-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "latency.hpet-not-forced",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "latency.mouse-accel-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.epp-performance",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "power.usb-selective-suspend-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamebar-background-off",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.gamemode-on",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.mmcss-responsiveness",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "gaming.priority-separation",
+              "kind": "tweak",
+              "op": "on"
+            },
+            {
+              "id": "c64e3cd296",
+              "kind": "gamecfg",
+              "level": "auto"
+            },
+            {
+              "id": "0f90c226e6",
+              "kind": "gamecfg",
+              "level": "auto"
+            }
+          ],
+          "label": "Claude Code: Analyse",
+          "options": {
+            "allowRisky": false,
+            "autopilot": false,
+            "confirmOptIn": false,
+            "measure": true,
+            "restorePoint": "policy"
+          },
+          "ref": "",
+          "source": "ai",
+          "v": 1
+        },
+        "purpose": "plan",
+        "rejected": null,
+        "restorePoint": {
+          "mode": "first",
+          "why": "baseline",
+          "willCreate": true
+        },
+        "undoable": true,
+        "will": [
+          {
+            "category": "gpu",
+            "exclusive": "",
+            "id": "gpu.hags-on",
+            "kind": "tweak",
+            "name": "Hardware-GPU-Planung (HAGS) an",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamedvr-off",
+            "kind": "tweak",
+            "name": "Spielaufnahme (Game DVR) aus",
+            "needs": "logoff",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "power",
+            "exclusive": "power-plan",
+            "id": "power.ultimate-plan",
+            "kind": "tweak",
+            "name": "Energieplan „Ultimative Leistung“ aktivieren",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "moderate"
+          },
+          {
+            "category": "gpu",
+            "exclusive": "",
+            "id": "gpu.windowed-games-on",
+            "kind": "tweak",
+            "name": "Optimierungen für Spiele im Fenstermodus an",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "latency",
+            "exclusive": "",
+            "id": "latency.hpet-not-forced",
+            "kind": "tweak",
+            "name": "HPET-Zwang aus (useplatformclock)",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "latency",
+            "exclusive": "",
+            "id": "latency.mouse-accel-off",
+            "kind": "tweak",
+            "name": "Mausbeschleunigung aus (Zeigerpräzision)",
+            "needs": "logoff",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "power",
+            "exclusive": "",
+            "id": "power.epp-performance",
+            "kind": "tweak",
+            "name": "CPU-Energieprofil auf maximale Leistung (EPP 0)",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "power",
+            "exclusive": "",
+            "id": "power.usb-selective-suspend-off",
+            "kind": "tweak",
+            "name": "USB-Energiesparen aus (Selective Suspend)",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamebar-background-off",
+            "kind": "tweak",
+            "name": "Game Bar nicht im Hintergrund laufen lassen",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.gamemode-on",
+            "kind": "tweak",
+            "name": "Spielmodus (Game Mode) fest an",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.mmcss-responsiveness",
+            "kind": "tweak",
+            "name": "Mehr CPU-Zeit für Spiele und Audio (MMCSS)",
+            "needs": "reboot",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          },
+          {
+            "category": "gaming",
+            "exclusive": "",
+            "id": "gaming.priority-separation",
+            "kind": "tweak",
+            "name": "CPU-Zeit: Programme im Vordergrund bevorzugen",
+            "needs": "none",
+            "op": "on",
+            "removes": false,
+            "risk": "safe"
+          }
+        ]
+      },
+      "provider": "claude-code",
+      "read": {
+        "bios": true,
+        "doctor": false,
+        "foreign": false,
+        "formFactor": "desktop",
+        "games": 20,
+        "hardware": true,
+        "network": false,
+        "tweakStatus": true,
+        "update": true
+      },
+      "score": 39,
+      "scoreAfter": 65,
+      "simulated": true,
+      "summary": "Im Testmodus simuliert: VELOX hat deinen PC (Gigabyte) gelesen und schlägt 12 Windows-Einstellungen, 7 BIOS-Schritte und 2 Spiel-Profile vor.",
+      "text": "",
+      "tweaks": [
+        {
+          "id": "gpu.hags-on",
+          "priority": 2,
+          "reason": "Die Grafikkarte plant ihren Speicher selbst. Nötig für DLSS Frame Generation, kann die Latenz leicht senken."
+        },
+        {
+          "id": "gaming.gamedvr-off",
+          "priority": 2,
+          "reason": "Die Game Bar hält keine Aufnahme mehr im Hintergrund bereit. Spart etwas Leistung, Clips per Win+Alt+R gehen dann nicht mehr."
+        },
+        {
+          "id": "power.ultimate-plan",
+          "priority": 2,
+          "reason": "Der schnellste Energieplan von Windows: keine Stromspar-Pausen für CPU, Laufwerke und USB. Verbraucht mehr Strom."
+        },
+        {
+          "id": "gpu.windowed-games-on",
+          "priority": 2,
+          "reason": "DirectX-10/11-Spiele im Fenster oder randlos nutzen das moderne Bildmodell: weniger Verzögerung, VRR und Auto HDR möglich."
+        },
+        {
+          "id": "latency.hpet-not-forced",
+          "priority": 2,
+          "reason": "Windows nutzt die schnelle CPU-Uhr (TSC) statt der langsameren HPET. Ändert nur etwas, wenn ein anderes Tool HPET erzwungen hat."
+        },
+        {
+          "id": "latency.mouse-accel-off",
+          "priority": 2,
+          "reason": "Der Zeiger bewegt sich immer gleich weit, egal wie schnell du die Maus bewegst. Besseres Zielen, am Anfang kurz ungewohnt."
+        },
+        {
+          "id": "power.epp-performance",
+          "priority": 2,
+          "reason": "Sagt modernen CPUs, dass Leistung vor Stromsparen geht: Sie takten schneller hoch. Dafür mehr Wärme und Verbrauch."
+        },
+        {
+          "id": "power.usb-selective-suspend-off",
+          "priority": 2,
+          "reason": "Maus, Headset oder Controller werden nicht mehr schlafen gelegt. Behebt Aussetzer und kurze Verbindungsabbrüche bei USB-Geräten."
+        },
+        {
+          "id": "gaming.gamebar-background-off",
+          "priority": 3,
+          "reason": "Die Xbox-Game-Bar-App darf nicht mehr dauerhaft im Hintergrund aktiv sein. Etwas weniger Last, Widgets laden beim Öffnen kurz nach."
+        },
+        {
+          "id": "gaming.gamemode-on",
+          "priority": 3,
+          "reason": "Windows gibt dem laufenden Spiel Vorrang und hält Updates und Treiber-Installationen zurück. Kein Nachteil."
+        },
+        {
+          "id": "gaming.mmcss-responsiveness",
+          "priority": 3,
+          "reason": "Windows hält nur noch 10 statt 20 % Rechenzeit für Hintergrundaufgaben frei. Kleiner Vorteil für Programme, die den Dienst nutzen."
+        },
+        {
+          "id": "gaming.priority-separation",
+          "priority": 3,
+          "reason": "Setzt die Prozessor-Zeitplanung auf „Programme“ (Wert 38). Repariert vor allem schräge Werte, die andere Tweaker gesetzt haben."
+        }
+      ],
+      "usage": null
+    },
+    "caps": {
+      "boardFlash": true,
+      "readOnlyText": "Für Gigabyte-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks).",
+      "settingsWritable": false,
+      "vendor": "gigabyte",
+      "vendorName": "Gigabyte"
+    },
+    "check": {
+      "bitlocker": {
+        "needed": false,
+        "rebootCount": 2,
+        "recoveryUrl": "https://aka.ms/myrecoverykey"
+      },
+      "blockers": null,
+      "canOffer": false,
+      "canStart": false,
+      "capsule": {
+        "device": null,
+        "error": "",
+        "searched": true
+      },
+      "changelog": {
+        "language": "en",
+        "lines": null,
+        "plain": null,
+        "url": "https://www.gigabyte.com/Motherboard/B650-AORUS-ELITE-AX/support"
+      },
+      "checks": [
+        {
+          "blocking": false,
+          "detail": "VELOX läuft mit den nötigen Rechten.",
+          "fix": "",
+          "id": "admin",
+          "label": "Administratorrechte",
+          "state": "ok"
+        },
+        {
+          "blocking": false,
+          "detail": "Desktop-PC: sorge dafür, dass der Strom stabil bleibt (keine Mehrfachsteckdose mit Schalter, kein Gewitter). Eine USV ist ideal.",
+          "fix": "",
+          "id": "power",
+          "label": "Stromversorgung",
+          "state": "info"
+        },
+        {
+          "blocking": false,
+          "detail": "Es läuft kein Spiel.",
+          "fix": "",
+          "id": "games",
+          "label": "Kein Spiel läuft",
+          "state": "ok"
+        },
+        {
+          "blocking": false,
+          "detail": "Kein Update wartet auf einen Neustart.",
+          "fix": "",
+          "id": "windows",
+          "label": "Windows ist fertig",
+          "state": "ok"
+        },
+        {
+          "blocking": false,
+          "detail": "BitLocker ist aus – nichts zu beachten.",
+          "fix": "",
+          "id": "bitlocker",
+          "label": "BitLocker",
+          "state": "ok"
+        },
+        {
+          "blocking": false,
+          "detail": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo.",
+          "fix": "https://www.gigabyte.com/Support",
+          "id": "rescue",
+          "label": "Notfall-Wiederherstellung",
+          "state": "info"
+        }
+      ],
+      "current": {
+        "ageMonths": 32,
+        "date": "2024-02-10",
+        "version": "F5"
+      },
+      "flash": {
+        "biosFlash": {
+          "biosKey": "Entf",
+          "name": "Gigabyte Q-Flash",
+          "steps": [
+            "PC startet neu – sofort mehrmals die Taste Entf drücken, bis das BIOS erscheint.",
+            "„Q-Flash“ öffnen (Schaltfläche im BIOS oder Taste F8) und „Update BIOS“ wählen.",
+            "Deinen USB-Stick und die BIOS-Datei wählen und mit Enter bestätigen. Danach nichts ausschalten."
+          ]
+        },
+        "canPrepare": true,
+        "downloads": null,
+        "drives": [
+          {
+            "eligible": true,
+            "fs": "FAT32",
+            "label": "SANDISK",
+            "letter": "E:",
+            "reason": "",
+            "serial": "A1B2C3D4",
+            "sizeBytes": 15938355200,
+            "sizeText": "14.8 GB"
+          },
+          {
+            "eligible": false,
+            "fs": "exFAT",
+            "label": "BIG-STICK",
+            "letter": "F:",
+            "reason": "Größer als 32 GB – Windows kann so große Sticks nicht als FAT32 formatieren, und das BIOS liest FAT32. Nimm einen kleineren Stick.",
+            "serial": "0F0F0F0F",
+            "sizeBytes": 63999000000,
+            "sizeText": "59.6 GB"
+          }
+        ],
+        "enabled": true,
+        "file": null,
+        "flashback": {
+          "available": "Nur Boards mit Q-Flash-Plus-Knopf (steht im Handbuch). Funktioniert auch ohne eingebaute CPU.",
+          "fileName": "",
+          "name": "Q-Flash Plus",
+          "possible": false,
+          "steps": [
+            "PC ganz ausschalten (Netzteil bleibt an). Den Stick in den „Q-Flash Plus“-USB-Anschluss stecken (Handbuch).",
+            "Den „Q-Flash Plus“-Knopf drücken – die Lampe blinkt, solange geflasht wird.",
+            "Warten, bis die Lampe aus ist, erst dann den Stick abziehen."
+          ]
+        },
+        "flashbackName": "",
+        "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+        "found": false,
+        "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
+        "maxStickGB": 32,
+        "recommended": "usb",
+        "rescue": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo.",
+        "sourceConfirmed": false,
+        "steps": [
+          {
+            "n": 1,
+            "text": "Du wählst den Stick, VELOX lädt die Datei vom Hersteller, prüft sie, formatiert den Stick und legt die Datei darauf.",
+            "title": "Stick vorbereiten",
+            "who": "velox"
+          },
+          {
+            "n": 2,
+            "text": "Ein Klick: der PC startet neu und öffnet direkt das BIOS (BitLocker wird vorher pausiert).",
+            "title": "Neustart ins BIOS",
+            "who": "velox"
+          },
+          {
+            "n": 3,
+            "text": "Zwei, drei Tasten im BIOS. Den letzten Druck machst du bewusst selbst – so bleibt nichts im Verborgenen, und du kannst bis dahin abbrechen.",
+            "title": "Im BIOS flashen – Gigabyte Q-Flash",
+            "who": "you"
+          }
+        ],
+        "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
+        "supportUrl": "https://www.gigabyte.com/Support/Consumer/Download",
+        "suspendReboots": 3,
+        "tools": [
+          {
+            "how": "",
+            "id": "gigabyte-control-center",
+            "installed": false,
+            "name": "GIGABYTE Control Center",
+            "openable": false,
+            "where": "Im GIGABYTE Control Center „Live Update“ öffnen, nach „BIOS“ suchen. Die Menünamen können je nach Version anders heißen."
+          },
+          {
+            "how": "sim",
+            "id": "at-bios",
+            "installed": true,
+            "name": "@BIOS",
+            "openable": true,
+            "where": "In @BIOS „Update BIOS from GIGABYTE Server“ wählen und dem Programm folgen."
+          }
+        ],
+        "vendor": "gigabyte",
+        "vendorName": "Gigabyte",
+        "ways": [
+          {
+            "id": "usb",
+            "name": "USB-Stick (empfohlen)",
+            "recommended": true,
+            "text": "VELOX legt die geprüfte Datei auf einen Stick. Geflasht wird im BIOS mit „Gigabyte Q-Flash“ – ohne Windows-Programm dazwischen, das ist der sicherste Weg."
+          },
+          {
+            "available": true,
+            "id": "tool",
+            "name": "Hersteller-Programm (GIGABYTE Control Center / @BIOS)",
+            "recommended": false,
+            "text": "Gigabyte selbst rät: am sichersten ist Q-Flash im BIOS. Die Windows-Programme sind riskanter."
+          }
+        ]
+      },
+      "guided": {
+        "installUrl": "",
+        "reason": "Die Support-Seite von Gigabyte lässt VELOX gerade nicht lesen (Bot-Schutz des Herstellers). Das ist kein Fehler an deinem PC. Lade die BIOS-Datei im Browser von der offiziellen Seite – VELOX findet sie dann im Download-Ordner und legt sie auf den Stick.",
+        "steps": [
+          "Öffne die Gigabyte-Download-Seite und suche dein Mainboard mit dem Namen aus VELOX (Support › BIOS).",
+          "Lade die neueste BIOS-Datei, entpacke sie und kopiere sie auf einen USB-Stick (FAT32).",
+          "Starte den PC neu und öffne das BIOS (Entf). Dort „Q-Flash“ starten, die Datei vom Stick wählen und bestätigen.",
+          "Währenddessen den PC nicht ausschalten. Danach mit „Load Optimized Defaults“ anfangen und das RAM-Profil wieder einschalten."
+        ],
+        "supportUrl": "https://www.gigabyte.com/Support/Consumer/Download",
+        "text": "VELOX konnte die neueste Version bei Gigabyte gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen Gigabyte-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „Q-Flash“ im BIOS – das macht bewusst nicht VELOX.",
+        "toolName": "Gigabyte Q-Flash im BIOS (USB-Stick)"
+      },
+      "identity": {
+        "biosDate": "2024-02-10",
+        "biosMaker": "American Megatrends International, LLC.",
+        "biosVersion": "F5",
+        "formFactor": "desktop",
+        "model": "B650 AORUS ELITE AX",
+        "vendor": "gigabyte",
+        "vendorName": "Gigabyte"
+      },
+      "latest": null,
+      "method": {
+        "automated": false,
+        "available": true,
+        "installUrl": "",
+        "kind": "guided",
+        "name": "Gigabyte Q-Flash im BIOS (USB-Stick)",
+        "reason": "Die Support-Seite von Gigabyte lässt VELOX gerade nicht lesen (Bot-Schutz des Herstellers). Das ist kein Fehler an deinem PC. Lade die BIOS-Datei im Browser von der offiziellen Seite – VELOX findet sie dann im Download-Ordner und legt sie auf den Stick.",
+        "text": "VELOX konnte die neueste Version bei Gigabyte gerade nicht prüfen. Du kannst trotzdem sicher updaten: Lade die BIOS-Datei auf der offiziellen Gigabyte-Seite im Browser herunter, VELOX findet sie im Download-Ordner, prüft sie und legt sie auf einen USB-Stick. Geflasht wird mit „Q-Flash“ im BIOS – das macht bewusst nicht VELOX.",
+        "toolPath": ""
+      },
+      "reason": "Die Support-Seite von Gigabyte lässt VELOX gerade nicht lesen (Bot-Schutz des Herstellers). Das ist kein Fehler an deinem PC. Lade die BIOS-Datei im Browser von der offiziellen Seite – VELOX findet sie dann im Download-Ordner und legt sie auf den Stick.",
+      "rescue": {
+        "text": "Viele Gigabyte-Boards haben „Dual BIOS“ (ein zweites BIOS springt ein) und „Q-Flash Plus“. Das Handbuch deines Boards zeigt, ob und wo.",
+        "url": "https://www.gigabyte.com/Support"
+      },
+      "source": {
+        "name": "Gigabyte Support",
+        "official": true,
+        "url": "https://www.gigabyte.com/Motherboard/B650-AORUS-ELITE-AX/support"
+      },
+      "status": "unknown",
+      "token": "",
+      "verify": {
+        "algo": "",
+        "expected": "",
+        "kind": "guided",
+        "text": "Keine automatische Prüfung – du lädst die Datei selbst direkt beim Hersteller."
+      },
+      "warning": {
+        "lines": [
+          "Während das BIOS erneuert wird, darf der PC auf keinen Fall ausgehen – Strom weg heißt im schlimmsten Fall: PC startet nicht mehr.",
+          "Der PC startet dabei ein- bis zweimal von selbst neu und der Bildschirm bleibt eine Weile schwarz. Das ist normal – nichts drücken, nichts ausschalten.",
+          "VELOX startet nur den offiziellen Weg des Herstellers. Gelingt etwas nicht, bricht es ab, bevor am BIOS etwas passiert."
+        ],
+        "title": "BIOS-Update: das ist die riskanteste Änderung am PC"
+      }
+    },
+    "oneclick": {
+      "analysis": {
+        "counts": {
+          "bios": 7,
+          "biosAuto": 0,
+          "games": 2,
+          "tweaks": 12,
+          "update": 1
+        },
+        "id": "an-00000000-000000-0000",
+        "simulated": true,
+        "summary": "Im Testmodus simuliert: VELOX hat deinen PC (Gigabyte) gelesen und schlägt 12 Windows-Einstellungen, 7 BIOS-Schritte und 2 Spiel-Profile vor."
+      },
+      "bitlocker": "off",
+      "claudeCode": {
+        "ready": true,
+        "state": "ready"
+      },
+      "countdownSec": 30,
+      "goals": [
+        {
+          "goal": "ram-profile",
+          "level": "",
+          "measurable": true,
+          "menu": [
+            "Advanced Mode (F2) → „Tweaker“.",
+            "„Extreme Memory Profile (X.M.P.)“ auf „Profile1“ stellen – auf AMD-Boards mit DDR5 heißt es „EXPO“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": false,
+          "preselected": true,
+          "reason": "RAM-Profil an (XMP / EXPO): Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
+          "risk": "moderate",
+          "title": "RAM-Profil an (XMP / EXPO)",
+          "way": "menu"
+        },
+        {
+          "goal": "rebar",
+          "level": "",
+          "measurable": true,
+          "menu": [
+            "Advanced Mode (F2) → „Settings“ → „IO Ports“ (manche Boards: „Advanced“ → „PCI Subsystem Settings“).",
+            "„Above 4G Decoding“ auf „Enabled“.",
+            "„Re-Size BAR Support“ auf „Auto“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": false,
+          "preselected": true,
+          "reason": "Resizable BAR an (mit Above 4G Decoding): Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
+          "risk": "safe",
+          "title": "Resizable BAR an (mit Above 4G Decoding)",
+          "way": "menu"
+        },
+        {
+          "goal": "uefi-csm",
+          "level": "",
+          "measurable": true,
+          "menu": [
+            "Advanced Mode (F2) → „Boot“.",
+            "„CSM Support“ auf „Disabled“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": false,
+          "preselected": false,
+          "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+          "risk": "moderate",
+          "title": "CSM aus (reiner UEFI-Modus)",
+          "way": "menu"
+        },
+        {
+          "goal": "secure-boot",
+          "level": "",
+          "measurable": true,
+          "menu": [
+            "Advanced Mode (F2) → „Boot“ → „Secure Boot“.",
+            "„Secure Boot“ auf „Enabled“; falls nötig „Restore Factory Keys“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": false,
+          "preselected": true,
+          "reason": "Secure Boot an: Ohne Secure Boot startet Valorant nicht.",
+          "risk": "moderate",
+          "title": "Secure Boot an",
+          "way": "menu"
+        },
+        {
+          "goal": "pbo-standard",
+          "level": "„Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte",
+          "measurable": false,
+          "menu": [
+            "Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.",
+            "Auf „Auto“ oder „Enabled“ stellen, „PBO Limits“ auf „Auto“ (keine Werte).",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": true,
+          "preselected": true,
+          "reason": "Precision Boost Overdrive: Hersteller-Standard: Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. Stufe: „Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte.",
+          "risk": "safe",
+          "title": "Precision Boost Overdrive: Hersteller-Standard",
+          "way": "menu"
+        },
+        {
+          "goal": "fan-profile",
+          "level": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+          "measurable": false,
+          "menu": [
+            "„Smart Fan 6“ öffnen (F6).",
+            "Für „CPU_FAN“ das Profil „Normal“ (oder „Performance“) wählen.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": true,
+          "preselected": true,
+          "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
+          "risk": "safe",
+          "title": "Lüfterprofil: „Standard“",
+          "way": "menu"
+        },
+        {
+          "goal": "power-auto",
+          "level": "Alles auf „Auto“ / „Enabled“ – Herstellerstandard",
+          "measurable": false,
+          "menu": [
+            "„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“ auf „Auto“.",
+            "F10 → speichern und neu starten."
+          ],
+          "optional": true,
+          "preselected": true,
+          "reason": "Energiesparen und C-States: „Auto“: Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Stufe: Alles auf „Auto“ / „Enabled“ – Herstellerstandard.",
+          "risk": "safe",
+          "title": "Energiesparen und C-States: „Auto“",
+          "way": "menu"
+        }
+      ],
+      "honest": "Bei Gigabyte gibt es unter Windows keine Schnittstelle fürs BIOS. VELOX erledigt alles andere – Datei, Stick, Liste, Neustart, Nachprüfung. Im BIOS bleiben dir nur 3 Tasten (öffnen, Einstellungen setzen, speichern) und das Flashen – VELOX sagt dir genau, welche.",
+      "lastPress": {
+        "advancedKey": "F2 schaltet zwischen Easy Mode und Advanced Mode um.",
+        "biosKey": "Entf",
+        "flash": {
+          "name": "Gigabyte Q-Flash",
+          "steps": [
+            "PC startet neu – sofort mehrmals die Taste Entf drücken, bis das BIOS erscheint.",
+            "„Q-Flash“ öffnen (Schaltfläche im BIOS oder Taste F8) und „Update BIOS“ wählen.",
+            "Deinen USB-Stick und die BIOS-Datei wählen und mit Enter bestätigen. Danach nichts ausschalten."
+          ]
+        },
+        "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
+        "pressList": [
+          {
+            "key": "Entf",
+            "what": "BIOS öffnen – VELOX startet den PC direkt hinein, die Taste brauchst du nur, falls das nicht klappt."
+          },
+          {
+            "key": "F2",
+            "what": "Zwischen Easy Mode und Advanced Mode wechseln"
+          },
+          {
+            "key": "F10",
+            "what": "Speichern und neu starten – danach „Yes“ wählen"
+          }
+        ],
+        "saveKey": "F10 und dann „Yes“ = speichern und neu starten."
+      },
+      "mode": "board",
+      "needsStick": true,
+      "ok": true,
+      "passwordSet": null,
+      "reboot": {
+        "available": true,
+        "bitlocker": "off",
+        "reason": "",
+        "recoveryUrl": "https://aka.ms/myrecoverykey"
+      },
+      "unmeasurable": [
+        "pbo-standard",
+        "fan-profile",
+        "power-auto"
+      ],
+      "update": {
+        "auto": false,
+        "current": "F5",
+        "latest": "",
+        "needsAck": true,
+        "preselected": false,
+        "reason": "Dein BIOS F5 ist 32 Monate alt. Lade die neueste Datei im Browser herunter – VELOX sieht sie im Download-Ordner und bereitet den Stick vor.",
+        "unknownLatest": true,
+        "way": "usb-stick",
+        "wayLabel": "USB-Stick – geflasht wird im BIOS von dir"
+      },
+      "vendor": "gigabyte",
+      "vendorName": "Gigabyte",
+      "watch": [
+        "ram-profile",
+        "rebar",
+        "secure-boot",
+        "pbo-standard",
+        "fan-profile",
+        "power-auto"
+      ]
+    },
+    "plan": {
+      "pending": {
+        "count": 0,
+        "items": null,
+        "lastResults": null,
+        "needsRecheck": false,
+        "update": null
+      },
+      "plan": {
+        "advancedKey": "F2 schaltet zwischen Easy Mode und Advanced Mode um.",
+        "aiPicked": 6,
+        "biosKey": "Entf",
+        "cpuVendor": "amd",
+        "groups": [
+          {
+            "advancedOnly": false,
+            "id": "ai",
+            "items": [
+              {
+                "aiPick": true,
+                "aiReason": "Precision Boost Overdrive: Hersteller-Standard: Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. Stufe: „Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte.",
+                "code": "ps",
+                "id": "pbo-standard",
+                "info": "Nur die Hersteller-Stufe. Curve Optimizer, eigene Limits und Spannungen bleiben bewusst aus. Bei „Auto“ ist meist schon alles richtig – VELOX prüft es nur und führt dich zur Stelle.",
+                "kind": "setting",
+                "level": "auto",
+                "levelText": "„Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte",
+                "neededBy": null,
+                "note": "„Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte",
+                "ownSteps": true,
+                "risk": "safe",
+                "selected": true,
+                "status": "unknown",
+                "steps": [
+                  "Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.",
+                  "Auf „Auto“ oder „Enabled“ stellen, „PBO Limits“ auf „Auto“ (keine Werte).",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Precision Boost Overdrive: Hersteller-Standard",
+                "verified": false,
+                "why": "Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben.",
+                "whyFull": "Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. In der Stufe „Auto / Enabled“ entscheidet das Board nach den Herstellerwerten – du stellst keine Spannung und keinen Takt von Hand ein."
+              },
+              {
+                "aiPick": true,
+                "aiReason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
+                "code": "fp",
+                "id": "fan-profile",
+                "info": "Nur ein fertiges Profil des Herstellers. Eigene Lüfterkurven zieht VELOX nie für dich.",
+                "kind": "setting",
+                "level": "standard",
+                "levelText": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+                "neededBy": null,
+                "note": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+                "ownSteps": true,
+                "risk": "safe",
+                "selected": true,
+                "status": "unknown",
+                "steps": [
+                  "„Smart Fan 6“ öffnen (F6).",
+                  "Für „CPU_FAN“ das Profil „Normal“ (oder „Performance“) wählen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Lüfterprofil: „Standard“",
+                "verified": false,
+                "why": "Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise.",
+                "whyFull": "Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Kühle Chips halten ihren Boost-Takt länger."
+              },
+              {
+                "aiPick": true,
+                "aiReason": "Energiesparen und C-States: „Auto“: Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Stufe: Alles auf „Auto“ / „Enabled“ – Herstellerstandard.",
+                "code": "pa",
+                "id": "power-auto",
+                "info": "Nur der Herstellerstandard. Abschalten ist nur bei echten Rucklern sinnvoll – das entscheidest du später selbst, VELOX wählt es nie vor.",
+                "kind": "setting",
+                "level": "auto",
+                "levelText": "Alles auf „Auto“ / „Enabled“ – Herstellerstandard",
+                "neededBy": null,
+                "note": "Alles auf „Auto“ / „Enabled“ – Herstellerstandard",
+                "ownSteps": false,
+                "risk": "safe",
+                "selected": true,
+                "status": "unknown",
+                "steps": [
+                  "„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“ auf „Auto“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Energiesparen und C-States: „Auto“",
+                "verified": false,
+                "why": "Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder.",
+                "whyFull": "Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Das ist der Standard des Herstellers – VELOX führt dich nur sicher auf ihn zurück, falls dort früher etwas abgeschaltet wurde."
+              }
+            ],
+            "kind": "setting",
+            "preselected": true,
+            "text": "Claude Code hat diese Punkte für deinen PC ausgewählt – nur Hersteller-Stufen wie „Auto“ oder „Standard“, nie eigene Werte. Du kannst jeden Punkt abwählen.",
+            "title": "Von Claude Code für dich ausgewählt"
+          },
+          {
+            "advancedOnly": false,
+            "id": "main",
+            "items": [
+              {
+                "aiPick": true,
+                "aiReason": "RAM-Profil an (XMP / EXPO): Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
+                "code": "rp",
+                "id": "ram-profile",
+                "info": "Das Profil hat der RAM-Hersteller getestet. Der erste Start danach kann bei DDR5 ein paar Minuten dauern (der Speicher wird eingemessen) – nicht ausschalten. Stürzt der PC danach ab oder startet nicht sauber, schalte das Profil wieder aus.",
+                "kind": "setting",
+                "neededBy": null,
+                "note": "Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
+                "ownSteps": true,
+                "risk": "safe",
+                "selected": true,
+                "status": "todo",
+                "steps": [
+                  "Advanced Mode (F2) → „Tweaker“.",
+                  "„Extreme Memory Profile (X.M.P.)“ auf „Profile1“ stellen – auf AMD-Boards mit DDR5 heißt es „EXPO“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "RAM-Profil an (XMP / EXPO)",
+                "verified": false,
+                "why": "Ohne Profil läuft dein Arbeitsspeicher oft nur mit Grundtakt – zum Beispiel 2133 statt 3600 MHz.",
+                "whyFull": "Ohne Profil läuft dein Arbeitsspeicher oft nur mit Grundtakt – zum Beispiel 2133 statt 3600 MHz. Mit Profil läuft er so schnell, wie es auf der Packung steht. Das bringt in vielen Spielen spürbar mehr FPS und ruhigere Bildzeiten."
+              },
+              {
+                "code": "cs",
+                "id": "uefi-csm",
+                "info": "Wichtig: Startet dein Windows noch im alten Legacy-Modus, startet es mit CSM aus nicht mehr. Dann muss die Festplatte zuerst mit dem Windows-Werkzeug „MBR2GPT“ umgestellt werden. VELOX zeigt dir oben, wie dein Windows startet.",
+                "kind": "setting",
+                "neededBy": null,
+                "note": "Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+                "ownSteps": true,
+                "risk": "moderate",
+                "selected": true,
+                "status": "unknown",
+                "steps": [
+                  "Advanced Mode (F2) → „Boot“.",
+                  "„CSM Support“ auf „Disabled“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "CSM aus (reiner UEFI-Modus)",
+                "verified": false,
+                "why": "CSM ist ein Kompatibilitätsmodus für sehr alte Hardware.",
+                "whyFull": "CSM ist ein Kompatibilitätsmodus für sehr alte Hardware. Er blockiert Secure Boot und Resizable BAR. Moderne Grafikkarten und Windows 11 brauchen ihn nicht."
+              },
+              {
+                "aiPick": true,
+                "aiReason": "Resizable BAR an (mit Above 4G Decoding): Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
+                "code": "rb",
+                "id": "rebar",
+                "info": "Geht nur, wenn Windows im UEFI-Modus startet (CSM aus). Erst „Above 4G Decoding“ einschalten, dann „Re-Size BAR“. Manche Boards zeigen die zweite Option erst nach einmal Speichern und Neustart. Fehlt sie ganz, hilft oft ein BIOS-Update.",
+                "kind": "setting",
+                "neededBy": null,
+                "note": "Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
+                "ownSteps": true,
+                "risk": "safe",
+                "selected": true,
+                "status": "unknown",
+                "steps": [
+                  "Advanced Mode (F2) → „Settings“ → „IO Ports“ (manche Boards: „Advanced“ → „PCI Subsystem Settings“).",
+                  "„Above 4G Decoding“ auf „Enabled“.",
+                  "„Re-Size BAR Support“ auf „Auto“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Resizable BAR an (mit Above 4G Decoding)",
+                "verified": false,
+                "why": "Damit kann der Prozessor auf den ganzen Grafikspeicher auf einmal zugreifen.",
+                "whyFull": "Damit kann der Prozessor auf den ganzen Grafikspeicher auf einmal zugreifen. Das bringt in vielen neuen Spielen ein paar Prozent mehr FPS – bei Intel-Arc-Karten ist es Pflicht."
+              },
+              {
+                "aiPick": true,
+                "aiReason": "Secure Boot an: Ohne Secure Boot startet Valorant nicht.",
+                "code": "sb",
+                "id": "secure-boot",
+                "info": "Geht nur im UEFI-Modus (CSM aus). Zeigt das BIOS „Setup Mode“ oder ist Secure Boot ausgegraut, lade zuerst die Standardschlüssel („Install Default Secure Boot Keys“ / „Restore Factory Keys“).",
+                "kind": "setting",
+                "neededBy": "Valorant",
+                "note": "Ohne Secure Boot startet Valorant nicht.",
+                "ownSteps": true,
+                "risk": "safe",
+                "selected": true,
+                "status": "todo",
+                "steps": [
+                  "Advanced Mode (F2) → „Boot“ → „Secure Boot“.",
+                  "„Secure Boot“ auf „Enabled“; falls nötig „Restore Factory Keys“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Secure Boot an",
+                "verified": false,
+                "why": "Schützt den Start von Windows vor Schadsoftware.",
+                "whyFull": "Schützt den Start von Windows vor Schadsoftware. Viele Anti-Cheats verlangen es inzwischen: Valorant, League of Legends, FACEIT, Battlefield 6 und Call of Duty starten sonst nicht. Kostet keine FPS."
+              }
+            ],
+            "kind": "setting",
+            "preselected": true,
+            "text": "Das bringt die meisten FPS und braucht die Spiele von heute. Alles Schalter mit klarem Ja oder Nein.",
+            "title": "Das stellst du im BIOS ein"
+          },
+          {
+            "advancedOnly": false,
+            "id": "extra",
+            "items": {
+              "code": "gp",
+              "id": "gpu-pcie",
+              "info": "Gemessen wird, was Board und Karte als Höchstwert melden – nicht die aktuelle Anzeige, denn im Leerlauf schaltet die Karte absichtlich herunter. Bei älteren Boards ist ein niedrigerer Wert die Grenze der Hardware, nicht das BIOS.",
+              "kind": "setting",
+              "neededBy": null,
+              "note": "Deine Karte kann PCIe 4.0, der Steckplatz meldet nur 3.0. Die Karte ist nur mit x8 statt x16 angebunden. Bei älteren Boards ist das die Grenze der Hardware – sonst steht die Einstellung im BIOS zu niedrig.",
+              "ownSteps": true,
+              "risk": "safe",
+              "selected": true,
+              "status": "todo",
+              "steps": [
+                "Advanced Mode (F2) → „Settings“ → „IO Ports“ (manche Boards: „Advanced“ → „PCI Subsystem Settings“).",
+                "„PCIEX16 Slot Configuration“ bzw. „PCIe Slot Configuration“ auf „Auto“ oder „Gen4“ / „Gen5“.",
+                "F10 → speichern und neu starten."
+              ],
+              "title": "Grafikkarte mit vollem PCIe-Tempo",
+              "verified": false,
+              "why": "Deine Grafikkarte kann schneller an das Board angebunden sein, als VELOX gerade misst.",
+              "whyFull": "Deine Grafikkarte kann schneller an das Board angebunden sein, als VELOX gerade misst. Läuft der Steckplatz zu langsam (zum Beispiel auf einer älteren PCIe-Generation oder nur mit der halben Breite), verschenkst du Leistung."
+            },
+            "kind": "setting",
+            "preselected": true,
+            "text": "Sinnvoll, wenn VELOX es bei dir messen konnte. Nichts davon ist Pflicht.",
+            "title": "Noch mehr Leistung"
+          },
+          {
+            "advancedOnly": false,
+            "id": "hints",
+            "items": {
+              "code": "ft",
+              "id": "ftpm-stutter",
+              "info": "Schalte fTPM nicht aus, wenn du Windows 11 oder Anti-Cheats wie Vanguard nutzt – sie brauchen ein TPM. Vor einem BIOS-Update: wichtige Dateien sichern und den BitLocker-Schlüssel bereithalten. Ein Update ist immer ein kleines Risiko – mach es nur, wenn du wirklich Ruckler hast.",
+              "kind": "tip",
+              "neededBy": null,
+              "note": "Dein BIOS ist 32 Monate alt. Bei AMD mit fTPM waren kurze Ruckler bekannt – BIOS-Updates beheben sie.",
+              "ownSteps": false,
+              "risk": "safe",
+              "selected": false,
+              "status": "todo",
+              "steps": [
+                "Auf der Support-Seite deines Mainboards die neueste BIOS-Version suchen und herunterladen.",
+                "Die Datei auf einen USB-Stick (FAT32) kopieren und entpacken.",
+                "Im BIOS die Update-Funktion öffnen (ASUS: „EZ Flash“, MSI: „M-Flash“, Gigabyte: „Q-Flash“, ASRock: „Instant Flash“).",
+                "Die Datei wählen und den PC währenddessen nicht ausschalten. Danach das BIOS neu einstellen, vor allem das RAM-Profil."
+              ],
+              "title": "AMD: kurze Ruckler durch fTPM – BIOS aktuell halten",
+              "verified": false,
+              "why": "Bei manchen AMD-Ryzen-PCs hat der Firmware-TPM (fTPM) früher alle paar Minuten ein kurzes Ruckeln verursacht.",
+              "whyFull": "Bei manchen AMD-Ryzen-PCs hat der Firmware-TPM (fTPM) früher alle paar Minuten ein kurzes Ruckeln verursacht. AMD hat das mit BIOS-Updates behoben. Die Lösung ist ein aktuelles BIOS – nicht, das TPM auszuschalten."
+            },
+            "kind": "tip",
+            "preselected": false,
+            "text": "Hier musst du im BIOS nichts umstellen – es sind Hinweise.",
+            "title": "Gut zu wissen"
+          },
+          {
+            "advancedOnly": true,
+            "id": "tips",
+            "items": {
+              "code": "ct",
+              "id": "c-states",
+              "info": "",
+              "kind": "tip",
+              "neededBy": null,
+              "note": "",
+              "ownSteps": false,
+              "risk": "safe",
+              "selected": false,
+              "status": "unknown",
+              "steps": [
+                "„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“.",
+                "Nur bei Rucklern auf „Disabled“, sonst „Auto“ lassen.",
+                "F10 → speichern und neu starten."
+              ],
+              "title": "C-States: nur bei Rucklern anfassen",
+              "verified": false,
+              "why": "C-States lassen den Prozessor in Pausen Strom sparen.",
+              "whyFull": "C-States lassen den Prozessor in Pausen Strom sparen. Normal bleiben sie an („Auto“). Nur wenn ein Spiel trotz hoher FPS immer wieder kurz hakt, kann Ausschalten helfen – der PC braucht dann mehr Strom und wird wärmer."
+            },
+            "kind": "tip",
+            "preselected": false,
+            "text": "C-States und Energiesparen nur anfassen, wenn dein Spiel ruckelt.",
+            "title": "Energie und Takt: Standard lassen"
+          },
+          {
+            "advancedOnly": true,
+            "id": "optional",
+            "items": [
+              {
+                "code": "po",
+                "id": "amd-pbo",
+                "info": "Nur, wenn du gern testest: in kleinen Schritten (−10, dann −15, −20) und nach jedem Schritt Spiele und einen Stabilitätstest laufen lassen. Bei Abstürzen den Wert verkleinern. Niemals Spannungen erhöhen – VELOX empfiehlt nur das Absenken. Bei X3D-Prozessoren: kein Übertakten, nur Curve Optimizer.",
+                "kind": "risky",
+                "neededBy": null,
+                "note": "",
+                "ownSteps": true,
+                "risk": "moderate",
+                "selected": false,
+                "status": "unknown",
+                "steps": [
+                  "Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.",
+                  "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“.",
+                  "„Curve Optimizer“ → „All Cores“ → „Negative“ → 10.",
+                  "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+                ],
+                "title": "Curve Optimizer (Undervolting) für Ryzen",
+                "verified": false,
+                "why": "Mit einem negativen Curve-Optimizer-Wert braucht der Prozessor weniger Spannung: Er bleibt kühler und hält seinen Boost-Takt länger.",
+                "whyFull": "Mit einem negativen Curve-Optimizer-Wert braucht der Prozessor weniger Spannung: Er bleibt kühler und hält seinen Boost-Takt länger. Typisch sind ein paar Prozent mehr Leistung bei weniger Hitze."
+              },
+              {
+                "code": "mc",
+                "id": "amd-mcr",
+                "info": "Bringt keine FPS, nur einen schnelleren Start. Wird der PC danach instabil oder startet nicht, schalte es wieder aus – bei manchen Speicher-Kits und BIOS-Versionen macht es Probleme.",
+                "kind": "risky",
+                "neededBy": null,
+                "note": "",
+                "ownSteps": false,
+                "risk": "moderate",
+                "selected": false,
+                "status": "unknown",
+                "steps": [
+                  "Im Bereich „AMD Overclocking“ bzw. bei den RAM-Einstellungen („DDR Options“) nach „Memory Context Restore“ suchen.",
+                  "Auf „Enabled“ stellen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "title": "Schneller starten: Memory Context Restore",
+                "verified": false,
+                "why": "PCs mit Ryzen 7000/9000 und DDR5 messen den Speicher oft bei jedem Start neu ein – das dauert.",
+                "whyFull": "PCs mit Ryzen 7000/9000 und DDR5 messen den Speicher oft bei jedem Start neu ein – das dauert. Mit „Memory Context Restore“ merkt sich das Board das Ergebnis und startet deutlich schneller."
+              },
+              {
+                "code": "mt",
+                "id": "mem-timings",
+                "info": "Instabiler Arbeitsspeicher macht Abstürze und kann Dateien beschädigen. Vorher muss das RAM-Profil laufen und getestet sein. Danach immer nur eine Sache auf einmal ändern.",
+                "kind": "risky",
+                "neededBy": null,
+                "note": "",
+                "ownSteps": false,
+                "risk": "moderate",
+                "selected": false,
+                "status": "unknown",
+                "steps": [
+                  "Im Bereich „OC“ bzw. „Tweaker“ nach „DRAM Timing Control“ oder „Memory Timings“ suchen.",
+                  "Nichts auf Verdacht ändern: nur eine Einstellung pro Schritt, mit Werten aus Anleitungen für deinen RAM-Typ.",
+                  "Danach den Speicher testen.",
+                  "Wird es instabil: „Load Optimized Defaults“ und das RAM-Profil neu laden."
+                ],
+                "title": "RAM-Timings feinjustieren (nur für Erfahrene)",
+                "verified": false,
+                "why": "Nach dem RAM-Profil lassen sich einzelne Timings weiter verändern.",
+                "whyFull": "Nach dem RAM-Profil lassen sich einzelne Timings weiter verändern. Das ist Handarbeit mit viel Testen, und der Gewinn in Spielen ist meist klein. VELOX nennt dafür keine Zahlen und verspricht nichts."
+              },
+              {
+                "code": "pl",
+                "id": "power-limits",
+                "info": "Für Spiele ist „Auto“ oder „Intel Default Settings“ fast immer richtig. VELOX empfiehlt nie, Grenzen oder Spannungen zu erhöhen. Bei Intel der 13./14. Generation siehe auch „Intel-Standardwerte“.",
+                "kind": "risky",
+                "neededBy": null,
+                "note": "",
+                "ownSteps": false,
+                "risk": "moderate",
+                "selected": false,
+                "status": "unknown",
+                "steps": [
+                  "Im Bereich „OC“ bzw. „Tweaker“ nach „Power Limit“, „PL1“, „PL2“ oder „PPT“ suchen.",
+                  "Auf „Auto“ oder die Intel-Standardwerte stellen – nicht erhöhen.",
+                  "F10 → speichern und neu starten, dann die Temperaturen im Spiel beobachten."
+                ],
+                "title": "Leistungsgrenzen (PL1/PL2, PPT): auf Standard lassen",
+                "verified": false,
+                "why": "Die Grenzen für Stromverbrauch und Takt (Intel PL1/PL2, AMD PPT/TDC/EDC) bestimmen, wie lange der Prozessor voll boostet.",
+                "whyFull": "Die Grenzen für Stromverbrauch und Takt (Intel PL1/PL2, AMD PPT/TDC/EDC) bestimmen, wie lange der Prozessor voll boostet. Viele Boards stellen sie großzügiger ein als nötig. In Spielen bringt mehr Verbrauch meist wenig – dafür wird es lauter und heißer."
+              }
+            ],
+            "kind": "risky",
+            "preselected": false,
+            "text": "Das ist Feintuning. Es kann den PC instabil machen. VELOX wählt hier nie etwas vor und ändert nie etwas selbst. Wenn du es probierst: eine Änderung, dann testen.",
+            "title": "Optional – nur für Erfahrene (Risiko)"
+          }
+        ],
+        "help": "Das Handbuch deines Boards findest du auf gigabyte.com unter Support.",
+        "honest": "VELOX ändert im BIOS nichts selbst – bei deinem Mainboard gibt es dafür keine offizielle Schnittstelle. Es zeigt dir, was fehlt und wohin du klickst, und prüft danach selbst, was jetzt gilt.",
+        "legacy": false,
+        "model": "B650 AORUS ELITE AX",
+        "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
+        "pcie": {
+          "deviceGen": 4,
+          "hostGen": 3,
+          "known": true,
+          "note": "Deine Karte kann PCIe 4.0, der Steckplatz meldet nur 3.0. Die Karte ist nur mit x8 statt x16 angebunden. Bei älteren Boards ist das die Grenze der Hardware – sonst steht die Einstellung im BIOS zu niedrig.",
+          "status": "todo",
+          "widthMax": 8
+        },
+        "recoveryUrl": "https://aka.ms/myrecoverykey",
+        "saveKey": "F10 und dann „Yes“ = speichern und neu starten.",
+        "saveNote": "Im BIOS gilt eine Änderung erst nach „Speichern und neu starten“. Weißt du nicht weiter: „Load Optimized Defaults“ setzt alles auf Werkseinstellung.",
+        "selectedCount": 8,
+        "total": 14,
+        "vendor": "gigabyte",
+        "vendorName": "Gigabyte",
+        "warnings": null
+      },
+      "reboot": {
+        "available": true,
+        "bitlocker": "off",
+        "reason": "",
+        "recoveryUrl": "https://aka.ms/myrecoverykey"
+      }
+    },
+    "poll": {
+      "empty": {
+        "best": null,
+        "candidates": null,
+        "found": false,
+        "ok": true,
+        "vendor": "gigabyte"
+      },
+      "found": {
+        "best": {
+          "fits": true,
+          "name": "mb_bios_b650-aorus-elite-ax_f8.zip",
+          "newer": true,
+          "path": "/tmp/velox-test-x-00000000/mb_bios_b650-aorus-elite-ax_f8.zip",
+          "reason": "",
+          "sizeText": "0 MB",
+          "version": "f8"
+        },
+        "candidates": {
+          "fits": true,
+          "name": "mb_bios_b650-aorus-elite-ax_f8.zip",
+          "newer": true,
+          "path": "/tmp/velox-test-x-00000000/mb_bios_b650-aorus-elite-ax_f8.zip",
+          "reason": "",
+          "sizeText": "0 MB",
+          "version": "f8"
+        },
+        "found": true,
+        "ok": true,
+        "vendor": "gigabyte"
+      }
+    },
+    "prepare": {
+      "biosFlash": {
+        "biosKey": "Entf",
+        "name": "Gigabyte Q-Flash",
+        "steps": [
+          "PC startet neu – sofort mehrmals die Taste Entf drücken, bis das BIOS erscheint.",
+          "„Q-Flash“ öffnen (Schaltfläche im BIOS oder Taste F8) und „Update BIOS“ wählen.",
+          "Deinen USB-Stick und die BIOS-Datei wählen und mit Enter bestätigen. Danach nichts ausschalten."
+        ]
+      },
+      "bitlockerPaused": false,
+      "blocked": false,
+      "bytes": 4096,
+      "checksumChecked": false,
+      "drive": "E:",
+      "expectedVersion": "f8",
+      "fileOnStick": "B650AEAX.F8",
+      "flashback": null,
+      "fromVersion": "F5",
+      "message": "Der Stick E: ist fertig: „B650AEAX.F8“ liegt darauf. Nächster Schritt: Neustart ins BIOS – dort „Gigabyte Q-Flash“ öffnen und die Datei wählen. Den Stick bis dahin stecken lassen.",
+      "ok": true,
+      "source": "downloads",
+      "target": "bios"
+    },
+    "scan": {
+      "cpuVendor": "amd",
+      "facts": {
+        "admin": true,
+        "bios": {
+          "ageMonths": 32,
+          "date": "2024-02-10",
+          "vendor": "American Megatrends International, LLC.",
+          "version": "F5"
+        },
+        "bitlocker": {
+          "state": "off"
+        },
+        "board": {
+          "model": "B650 AORUS ELITE AX",
+          "vendor": "gigabyte",
+          "vendorName": "Gigabyte"
+        },
+        "cpu": {
+          "name": "AMD Ryzen 7 7700X 8-Core Processor",
+          "tags": [
+            "ryzen",
+            "am5",
+            "ryzen-tunable"
+          ],
+          "vendor": "amd",
+          "x3d": null
+        },
+        "firmware": {
+          "csm": "unknown",
+          "mode": "uefi",
+          "secureBoot": "off"
+        },
+        "formFactor": "desktop",
+        "games": {
+          "code": "val",
+          "name": "Valorant",
+          "needs": [
+            "secureBoot",
+            "tpm"
+          ]
+        },
+        "gpu": {
+          "bar1MiB": null,
+          "name": "NVIDIA GeForce RTX 4070",
+          "rebar": "unknown",
+          "rebarSource": null,
+          "tags": "rebar-capable",
+          "vendor": "nvidia"
+        },
+        "now": "2026-11-01",
+        "ram": {
+          "configuredMHz": 4800,
+          "dualChannel": "yes",
+          "dualChannelReason": "2 Riegel, verteilt auf 2 Kanäle – so ist es richtig.",
+          "modules": 2,
+          "partMHz": 6000,
+          "profile": "off",
+          "profileConfidence": "medium",
+          "profileReason": "Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz.",
+          "ratedMHz": 4800,
+          "slots": [
+            {
+              "configured": 4800,
+              "part": "F5-6000J3038F16G",
+              "sizeGB": 16.0,
+              "slot": "DIMMA2",
+              "speed": 4800
+            },
+            {
+              "configured": 4800,
+              "part": "F5-6000J3038F16G",
+              "sizeGB": 16.0,
+              "slot": "DIMMB2",
+              "speed": 4800
+            }
+          ],
+          "totalGB": 32.0,
+          "type": "DDR5"
+        },
+        "tpm": {
+          "ftpmStutter": "high",
+          "kind": "firmware",
+          "state": "on",
+          "version": "2.0"
+        },
+        "virtualization": {
+          "advice": "needed",
+          "firmware": "on",
+          "hvci": true,
+          "hypervisor": false,
+          "uses": "WSL",
+          "vbs": true
+        }
+      },
+      "games": {
+        "code": "val",
+        "name": "Valorant",
+        "needs": [
+          "secureBoot",
+          "tpm"
+        ]
+      },
+      "hidden": [
+        {
+          "id": "intel-baseline",
+          "reason": "Passt nicht zu deinem Prozessor."
+        },
+        {
+          "id": "x3d-locked",
+          "reason": "Passt nicht zu deinem Prozessor."
+        }
+      ],
+      "items": [
+        {
+          "code": "rp",
+          "id": "ram-profile",
+          "neededBy": null,
+          "note": "Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
+          "priority": "normal",
+          "section": "core",
+          "status": "todo"
+        },
+        {
+          "code": "dc",
+          "id": "dual-channel",
+          "neededBy": null,
+          "note": "2 Riegel, verteilt auf 2 Kanäle – so ist es richtig.",
+          "priority": "normal",
+          "section": "core",
+          "status": "ok"
+        },
+        {
+          "code": "rb",
+          "id": "rebar",
+          "neededBy": null,
+          "note": "Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
+          "priority": "normal",
+          "section": "core",
+          "status": "unknown"
+        },
+        {
+          "code": "cs",
+          "id": "uefi-csm",
+          "neededBy": null,
+          "note": "Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
+          "priority": "normal",
+          "section": "core",
+          "status": "unknown"
+        },
+        {
+          "code": "sb",
+          "id": "secure-boot",
+          "neededBy": "Valorant",
+          "note": "Ohne Secure Boot startet Valorant nicht.",
+          "priority": "high",
+          "section": "core",
+          "status": "todo"
+        },
+        {
+          "code": "tp",
+          "id": "tpm",
+          "neededBy": "Valorant",
+          "note": "Firmware-TPM im Prozessor ist an.",
+          "priority": "normal",
+          "section": "core",
+          "status": "ok"
+        },
+        {
+          "code": "po",
+          "id": "amd-pbo",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "mc",
+          "id": "amd-mcr",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "ct",
+          "id": "c-states",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "vt",
+          "id": "virtualization",
+          "neededBy": null,
+          "note": "An lassen – du nutzt WSL.",
+          "priority": "normal",
+          "section": "optional",
+          "status": "ok"
+        },
+        {
+          "code": "fc",
+          "id": "fan-curve",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "ft",
+          "id": "ftpm-stutter",
+          "neededBy": null,
+          "note": "Dein BIOS ist 32 Monate alt. Bei AMD mit fTPM waren kurze Ruckler bekannt – BIOS-Updates beheben sie.",
+          "priority": "normal",
+          "section": "optional",
+          "status": "todo"
+        },
+        {
+          "code": "fb",
+          "id": "fast-boot",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "mt",
+          "id": "mem-timings",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        },
+        {
+          "code": "pl",
+          "id": "power-limits",
+          "neededBy": null,
+          "note": "",
+          "priority": "normal",
+          "section": "optional",
+          "status": "unknown"
+        }
+      ],
+      "reboot": {
+        "available": true,
+        "bitlocker": "off",
+        "reason": "",
+        "recoveryUrl": "https://aka.ms/myrecoverykey"
+      },
+      "summary": {
+        "ok": 2,
+        "todo": 2,
+        "total": 6,
+        "unknown": 2
+      },
+      "texts": {
+        "games": [
+          {
+            "code": "val",
+            "name": "Valorant",
+            "needs": [
+              "secureBoot",
+              "tpm"
+            ]
+          },
+          {
+            "code": "lol",
+            "name": "League of Legends",
+            "needs": [
+              "secureBoot",
+              "tpm"
+            ]
+          },
+          {
+            "code": "fct",
+            "name": "FACEIT",
+            "needs": [
+              "secureBoot",
+              "tpm",
+              "vbs"
+            ]
+          },
+          {
+            "code": "bf6",
+            "name": "Battlefield 6",
+            "needs": [
+              "secureBoot",
+              "tpm",
+              "vbs"
+            ]
+          },
+          {
+            "code": "cod",
+            "name": "Call of Duty",
+            "needs": [
+              "secureBoot",
+              "tpm"
+            ]
+          }
+        ],
+        "general": {
+          "easyIntro": "Die wichtigsten Punkte für deinen PC. Ein Haken heißt: passt schon. Ein Ausrufezeichen: das solltest du im BIOS einstellen. Ein Fragezeichen: das kann nur das BIOS selbst sagen.",
+          "intro": "VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst. Nur bei Dell-, HP- und Lenovo-PCs setzt es einzelne sichere Schalter selbst – über die offizielle Herstellerschnittstelle, nur nach deiner Bestätigung. Bei ASUS, MSI, Gigabyte und ASRock ändert VELOX nichts im BIOS.",
+          "pathNote": "Menünamen können je nach BIOS-Version anders heißen.",
+          "recoveryUrl": "https://aka.ms/myrecoverykey",
+          "saveNote": "Im BIOS gilt eine Änderung erst nach „Speichern und neu starten“. Weißt du nicht weiter: „Load Optimized Defaults“ setzt alles auf Werkseinstellung.",
+          "stability": {
+            "intro": "Jede Änderung an Takt, Spannung oder Timings kann den PC instabil machen. VELOX verspricht dafür keinen Gewinn – ändere in kleinen Schritten und teste nach jedem.",
+            "steps": [
+              "Pro Schritt nur eine Einstellung ändern, dann speichern und neu starten.",
+              "20–30 Minuten Volllast fahren, zum Beispiel mit Cinebench, OCCT oder y-cruncher. Bei Arbeitsspeicher: ein Speichertest über mehrere Stunden.",
+              "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde spielen.",
+              "Abstürze, Neustarts oder blaue Bildschirme heißen: letzten Schritt zurücknehmen. Im Zweifel hilft „Load Optimized Defaults“."
+            ],
+            "title": "So testest du, ob es stabil ist"
+          },
+          "unknownPath": "Bei deinem Board anders benannt – such im BIOS nach den Begriffen aus den Schritten."
+        },
+        "items": [
+          {
+            "code": "rp",
+            "easy": {
+              "rank": 1
+            },
+            "id": "ram-profile",
+            "impact": 3,
+            "info": "Das Profil hat der RAM-Hersteller getestet. Der erste Start danach kann bei DDR5 ein paar Minuten dauern (der Speicher wird eingemessen) – nicht ausschalten. Stürzt der PC danach ab oder startet nicht sauber, schalte das Profil wieder aus.",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "asrock": [
+                "Advanced Mode (F6) → „OC Tweaker“ (manchmal unter „DRAM Configuration“).",
+                "„Load XMP Setting“ bzw. „Load EXPO Setting“ auf Profil 1 stellen.",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": {
+                "amd": [
+                  "Advanced Mode (F7) → „Ai Tweaker“ (bei ROG-Boards „Extreme Tweaker“).",
+                  "„Ai Overclock Tuner“ auf „EXPO I“ stellen – bei DDR4-Boards heißt es „D.O.C.P.“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Advanced Mode (F7) → „Ai Tweaker“ (bei ROG-Boards „Extreme Tweaker“).",
+                  "„Ai Overclock Tuner“ auf „XMP I“ stellen.",
+                  "F10 → speichern und neu starten."
+                ]
+              },
+              "generic": [
+                "Ins BIOS und in den erweiterten Modus wechseln.",
+                "Im Bereich „Overclocking“, „OC“ oder „Tweaker“ nach „XMP“, „EXPO“ oder „D.O.C.P.“ suchen.",
+                "Profil 1 wählen und mit F10 speichern."
+              ],
+              "gigabyte": [
+                "Advanced Mode (F2) → „Tweaker“.",
+                "„Extreme Memory Profile (X.M.P.)“ auf „Profile1“ stellen – auf AMD-Boards mit DDR5 heißt es „EXPO“.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Im EZ Mode oben links auf „XMP“ / „A-XMP“ / „EXPO“ klicken und Profil 1 wählen.",
+                "Oder im Advanced Mode (F7) → „OC“ → „Extreme Memory Profile (XMP)“ bzw. „AMD EXPO“ → Profil 1.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "RAM-Profil an (XMP / EXPO)",
+            "verified": null,
+            "why": "Ohne Profil läuft dein Arbeitsspeicher oft nur mit Grundtakt – zum Beispiel 2133 statt 3600 MHz. Mit Profil läuft er so schnell, wie es auf der Packung steht. Das bringt in vielen Spielen spürbar mehr FPS und ruhigere Bildzeiten."
+          },
+          {
+            "code": "dc",
+            "easy": {
+              "rank": 2
+            },
+            "id": "dual-channel",
+            "impact": 3,
+            "info": "Das ist keine BIOS-Einstellung, sondern eine Frage der Steckplätze. Bei Laptops ist der Speicher oft fest verlötet.",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "generic": [
+                "PC herunterfahren und den Netzstecker ziehen.",
+                "Zwei Riegel gehören fast immer in den zweiten und vierten Steckplatz vom Prozessor aus gezählt – meist „A2“ und „B2“ beschriftet. Das Handbuch deines Mainboards zeigt es genau.",
+                "Hast du nur einen Riegel: ein zweiter, gleicher Riegel bringt Dual-Channel."
+              ]
+            },
+            "title": "RAM im Dual-Channel (richtige Steckplätze)",
+            "verified": null,
+            "why": "Mit zwei Riegeln in den richtigen Steckplätzen arbeitet der Speicher doppelt so breit. Nur ein Riegel – oder zwei im selben Kanal – kostet in CPU-lastigen Spielen viele FPS."
+          },
+          {
+            "code": "rb",
+            "easy": {
+              "rank": 3
+            },
+            "id": "rebar",
+            "impact": 2,
+            "info": "Geht nur, wenn Windows im UEFI-Modus startet (CSM aus). Erst „Above 4G Decoding“ einschalten, dann „Re-Size BAR“. Manche Boards zeigen die zweite Option erst nach einmal Speichern und Neustart. Fehlt sie ganz, hilft oft ein BIOS-Update.",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "asrock": [
+                "„Boot“ → „CSM“ auf „Disabled“ (fehlt das Menü: erst „Fast Boot“ auf „Disabled“).",
+                "„Advanced“ → „Chipset Configuration“ → „Above 4G Decoding“ auf „Enabled“.",
+                "Darunter „C.A.M. (Clever Access Memory)“ bzw. „Re-Size BAR Support“ auf „Enabled“.",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": [
+                "Advanced Mode (F7) → „Advanced“ → „PCI Subsystem Settings“.",
+                "„Above 4G Decoding“ auf „Enabled“.",
+                "„Re-Size BAR Support“ auf „Auto“ oder „Enabled“.",
+                "F10 → speichern und neu starten."
+              ],
+              "generic": [
+                "Zuerst CSM ausschalten (siehe Punkt „CSM aus“).",
+                "Im Bereich „Advanced“ → „PCI Subsystem Settings“ (oder „PCIe“ / „IO Ports“) „Above 4G Decoding“ auf „Enabled“.",
+                "„Re-Size BAR Support“ auf „Enabled“ oder „Auto“.",
+                "F10 → speichern und neu starten."
+              ],
+              "gigabyte": [
+                "Advanced Mode (F2) → „Settings“ → „IO Ports“ (manche Boards: „Advanced“ → „PCI Subsystem Settings“).",
+                "„Above 4G Decoding“ auf „Enabled“.",
+                "„Re-Size BAR Support“ auf „Auto“.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Advanced Mode (F7) → „Settings“ → „Advanced“ → „PCI Subsystem Settings“ (ältere Boards: „PCIe/PCI Sub-system Settings“).",
+                "„Above 4G memory/Crypto Currency mining“ auf „Enabled“.",
+                "„Re-Size BAR Support“ auf „Enabled“ – erscheint manchmal erst nach Speichern und erneutem Öffnen.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Resizable BAR an (mit Above 4G Decoding)",
+            "verified": "asrock",
+            "why": "Damit kann der Prozessor auf den ganzen Grafikspeicher auf einmal zugreifen. Das bringt in vielen neuen Spielen ein paar Prozent mehr FPS – bei Intel-Arc-Karten ist es Pflicht."
+          },
+          {
+            "code": "cs",
+            "id": "uefi-csm",
+            "impact": 1,
+            "info": "Wichtig: Startet dein Windows noch im alten Legacy-Modus, startet es mit CSM aus nicht mehr. Dann muss die Festplatte zuerst mit dem Windows-Werkzeug „MBR2GPT“ umgestellt werden. VELOX zeigt dir oben, wie dein Windows startet.",
+            "risk": "moderate",
+            "section": "core",
+            "steps": {
+              "asrock": [
+                "Advanced Mode (F6) → „Boot“ → „CSM“.",
+                "„CSM“ auf „Disabled“ (fehlt das Menü: erst „Fast Boot“ auf „Disabled“).",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": [
+                "Advanced Mode (F7) → „Boot“ → „CSM (Compatibility Support Module)“.",
+                "„Launch CSM“ auf „Disabled“.",
+                "F10 → speichern und neu starten."
+              ],
+              "generic": [
+                "Im Bereich „Boot“ nach „CSM“ oder „Compatibility Support Module“ suchen.",
+                "Auf „Disabled“ stellen bzw. den Boot-Modus auf „UEFI“.",
+                "F10 → speichern und neu starten."
+              ],
+              "gigabyte": [
+                "Advanced Mode (F2) → „Boot“.",
+                "„CSM Support“ auf „Disabled“.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Advanced Mode (F7) → „Settings“ → „Advanced“ → „Windows OS Configuration“.",
+                "„BIOS UEFI/CSM Mode“ auf „UEFI“.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "CSM aus (reiner UEFI-Modus)",
+            "verified": "asrock",
+            "why": "CSM ist ein Kompatibilitätsmodus für sehr alte Hardware. Er blockiert Secure Boot und Resizable BAR. Moderne Grafikkarten und Windows 11 brauchen ihn nicht."
+          },
+          {
+            "code": "sb",
+            "easy": {
+              "rank": 4
+            },
+            "id": "secure-boot",
+            "impact": 1,
+            "info": "Geht nur im UEFI-Modus (CSM aus). Zeigt das BIOS „Setup Mode“ oder ist Secure Boot ausgegraut, lade zuerst die Standardschlüssel („Install Default Secure Boot Keys“ / „Restore Factory Keys“).",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "asrock": [
+                "Advanced Mode (F6) → „Security“ → „Secure Boot“.",
+                "„Secure Boot“ auf „Enabled“; „Secure Boot Mode“ auf „Standard“ bzw. „Install Default Secure Boot Keys“.",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": [
+                "Advanced Mode (F7) → „Boot“ → „Secure Boot“.",
+                "„OS Type“ auf „Windows UEFI mode“.",
+                "Zeigt es „Setup Mode“: „Key Management“ → „Install Default Secure Boot keys“.",
+                "F10 → speichern und neu starten."
+              ],
+              "generic": [
+                "Im Bereich „Boot“ oder „Security“ nach „Secure Boot“ suchen.",
+                "Auf „Enabled“ stellen; falls nötig die Standardschlüssel laden („Default Keys“ / „Factory Keys“).",
+                "F10 → speichern und neu starten."
+              ],
+              "gigabyte": [
+                "Advanced Mode (F2) → „Boot“ → „Secure Boot“.",
+                "„Secure Boot“ auf „Enabled“; falls nötig „Restore Factory Keys“.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Advanced Mode (F7) → „Settings“ → „Security“ → „Secure Boot“.",
+                "„Secure Boot“ auf „Enabled“; „Secure Boot Mode“ auf „Standard“ (lädt die Standardschlüssel).",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Secure Boot an",
+            "verified": null,
+            "why": "Schützt den Start von Windows vor Schadsoftware. Viele Anti-Cheats verlangen es inzwischen: Valorant, League of Legends, FACEIT, Battlefield 6 und Call of Duty starten sonst nicht. Kostet keine FPS."
+          },
+          {
+            "code": "tp",
+            "easy": {
+              "rank": 5
+            },
+            "id": "tpm",
+            "impact": 1,
+            "info": "Ruckelt ein AMD-PC alle paar Minuten ganz kurz, war früher oft das fTPM schuld – ein BIOS-Update behebt das. Schalte TPM nie aus, solange BitLocker an ist: Dann fragt Windows beim Start nach dem Wiederherstellungsschlüssel.",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "asrock": {
+                "amd": [
+                  "Advanced Mode (F6) → „Advanced“ → „CPU Configuration“.",
+                  "„AMD fTPM switch“ auf „AMD CPU fTPM“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Advanced Mode (F6) → „Security“.",
+                  "„Intel Platform Trust Technology“ auf „Enabled“.",
+                  "F10 → speichern und neu starten."
+                ]
+              },
+              "asus": {
+                "amd": [
+                  "Advanced Mode (F7) → „Advanced“ → „AMD fTPM configuration“.",
+                  "„TPM Device Selection“ auf „Firmware TPM“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Advanced Mode (F7) → „Advanced“ → „PCH-FW Configuration“ (manchmal „Trusted Computing“).",
+                  "„PTT“ auf „Enable“.",
+                  "F10 → speichern und neu starten."
+                ]
+              },
+              "generic": {
+                "amd": [
+                  "Im Bereich „Advanced“ oder „Security“ nach „fTPM“ oder „Firmware TPM“ suchen.",
+                  "Auf „Enabled“ bzw. „Firmware TPM“ stellen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "any": [
+                  "Im Bereich „Advanced“ oder „Security“ nach „TPM“, „fTPM“ oder „PTT“ suchen.",
+                  "Auf „Enabled“ stellen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Im Bereich „Advanced“ oder „Security“ nach „PTT“ (Platform Trust Technology) suchen.",
+                  "Auf „Enabled“ stellen.",
+                  "F10 → speichern und neu starten."
+                ]
+              },
+              "gigabyte": {
+                "amd": [
+                  "Advanced Mode (F2) → „Settings“ → „Miscellaneous“.",
+                  "„AMD CPU fTPM“ auf „Enabled“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Advanced Mode (F2) → „Settings“ → „Miscellaneous“.",
+                  "„Intel Platform Trust Technology (PTT)“ auf „Enabled“.",
+                  "F10 → speichern und neu starten."
+                ]
+              },
+              "msi": {
+                "amd": [
+                  "Advanced Mode (F7) → „Settings“ → „Security“ → „Trusted Computing“.",
+                  "„Security Device Support“ auf „Enable“, „AMD fTPM switch“ auf „AMD CPU fTPM“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "Advanced Mode (F7) → „Settings“ → „Security“ → „Trusted Computing“.",
+                  "„Security Device Support“ auf „Enable“, „TPM Device Selection“ auf „PTT“.",
+                  "F10 → speichern und neu starten."
+                ]
+              }
+            },
+            "title": "TPM 2.0 an (fTPM / Intel PTT)",
+            "verified": "asus",
+            "why": "Windows 11 braucht es, und Anti-Cheats wie Riot Vanguard, FACEIT und Call of Duty prüfen es. Bei fast allen PCs steckt das TPM im Prozessor und muss nur eingeschaltet werden."
+          },
+          {
+            "code": "ib",
+            "id": "intel-baseline",
+            "impact": 2,
+            "info": "In Spielen kostet das kaum Leistung. Typische Zeichen für das Problem waren Abstürze in Spielen und Shader-Fehler. Ein schon geschädigter Prozessor wird dadurch nicht repariert – dann hilft Intels Garantie.",
+            "risk": "safe",
+            "section": "core",
+            "steps": {
+              "asrock": [
+                "Zuerst das neueste BIOS installieren (Instant Flash).",
+                "Advanced Mode (F6) → „OC Tweaker“ → „Intel Default Settings“ / „Intel Baseline Profile“.",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": [
+                "Zuerst das neueste BIOS installieren (EZ Flash).",
+                "Advanced Mode (F7) → „Ai Tweaker“ / „Extreme Tweaker“ → „Intel Default Settings“ bzw. „Intel Baseline Profile“ wählen.",
+                "F10 → speichern und neu starten."
+              ],
+              "generic": [
+                "Zuerst das neueste BIOS deines Mainboards installieren (siehe „Passt dein PC?“).",
+                "Im Bereich „Overclocking“ / „Tweaker“ das Profil „Intel Default Settings“ bzw. „Intel Baseline Profile“ wählen – bei Core i9 die Stufe „Performance“.",
+                "F10 → speichern und neu starten."
+              ],
+              "gigabyte": [
+                "Zuerst das neueste BIOS installieren (Q-Flash).",
+                "Advanced Mode (F2) → „Tweaker“ → „Intel Default Settings“ bzw. „Intel Default“-Profil wählen.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Zuerst das neueste BIOS installieren (M-Flash).",
+                "Advanced Mode (F7) → „OC“ → „Intel Default Settings“ bzw. „CPU Cooler Tuning“ / „Intel Default Power Limits“.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Intel-Standardwerte (13. / 14. Generation)",
+            "verified": null,
+            "why": "Viele Mainboards lassen Core-Prozessoren der 13. und 14. Generation ohne Stromgrenze laufen. Das macht sie heiß und kann sie auf Dauer instabil machen. Intel empfiehlt das Profil „Intel Default Settings“ und ein BIOS mit Microcode 0x12B oder neuer."
+          },
+          {
+            "advanced": true,
+            "code": "po",
+            "id": "amd-pbo",
+            "impact": 2,
+            "info": "Nur, wenn du gern testest: in kleinen Schritten (−10, dann −15, −20) und nach jedem Schritt Spiele und einen Stabilitätstest laufen lassen. Bei Abstürzen den Wert verkleinern. Niemals Spannungen erhöhen – VELOX empfiehlt nur das Absenken. Bei X3D-Prozessoren: kein Übertakten, nur Curve Optimizer.",
+            "risk": "moderate",
+            "section": "optional",
+            "stability": [
+              "Nach jeder Änderung 20–30 Minuten Volllast, zum Beispiel Cinebench-Schleife, OCCT oder y-cruncher.",
+              "Danach dein anspruchsvollstes Spiel mindestens eine halbe Stunde.",
+              "Abstürze, Neustarts oder „WHEA“-Fehler im Ereignisprotokoll: den Wert um 5 verkleinern.",
+              "Ein bestandener Test ist eine Momentaufnahme – kein Garant für immer."
+            ],
+            "statusText": {
+              "u": "optional"
+            },
+            "steps": {
+              "asrock": [
+                "Advanced Mode (F6) → „Advanced“ → „AMD Overclocking“ → „Precision Boost Overdrive“.",
+                "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“.",
+                "„Curve Optimizer“ → „All Cores“ → „Negative“ → 10.",
+                "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+              ],
+              "asus": [
+                "Advanced Mode (F7) → „Advanced“ → „AMD Overclocking“ → „Precision Boost Overdrive“ (auch unter „Ai Tweaker“).",
+                "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“.",
+                "„Curve Optimizer“ → „All Cores“ → „Negative“ → 10.",
+                "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+              ],
+              "generic": [
+                "Im Bereich „AMD Overclocking“ bzw. „Precision Boost Overdrive“ suchen.",
+                "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“ lassen.",
+                "„Curve Optimizer“ → „All Cores“ → „Negative“ → Wert 10.",
+                "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+              ],
+              "gigabyte": [
+                "Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.",
+                "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“.",
+                "„Curve Optimizer“ → „All Cores“ → „Negative“ → 10.",
+                "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+              ],
+              "msi": [
+                "Advanced Mode (F7) → „OC“ → „Advanced CPU Configuration“ → „AMD Overclocking“ (Hinweis bestätigen) → „Precision Boost Overdrive“.",
+                "„Precision Boost Overdrive“ auf „Advanced“, „PBO Limits“ auf „Auto“.",
+                "„Curve Optimizer“ → „All Cores“ → „Negative“ → 10.",
+                "F10, testen, dann in 5er-Schritten weiter (höchstens −30)."
+              ]
+            },
+            "title": "Curve Optimizer (Undervolting) für Ryzen",
+            "verified": null,
+            "why": "Mit einem negativen Curve-Optimizer-Wert braucht der Prozessor weniger Spannung: Er bleibt kühler und hält seinen Boost-Takt länger. Typisch sind ein paar Prozent mehr Leistung bei weniger Hitze."
+          },
+          {
+            "advanced": true,
+            "code": "xl",
+            "id": "x3d-locked",
+            "impact": 2,
+            "info": "Je nach Mainboard geht das im BIOS (neuere BIOS-Versionen, bei MSI „Kombo Strike“) oder unter Windows mit dem kostenlosen Programm „PBO2 Tuner“, das dann bei jedem Start mitlaufen muss. Fang mit −10 an, teste, geh höchstens bis −30. Niemals Spannung erhöhen.",
+            "risk": "moderate",
+            "section": "optional",
+            "stability": [
+              "Nach jeder Änderung 20–30 Minuten Volllast und danach ein anspruchsvolles Spiel.",
+              "Bei Abstürzen oder Neustarts den Wert verkleinern oder zurück auf „Auto“."
+            ],
+            "statusText": {
+              "u": "optional"
+            },
+            "steps": {
+              "generic": [
+                "Neueres BIOS? Dann unter „AMD Overclocking“ → „Precision Boost Overdrive“ → „Curve Optimizer“ → „All Cores“ → „Negative“ → 10. Fehlt die Option, ist sie für dein Board gesperrt.",
+                "Sonst unter Windows: „PBO2 Tuner“ mit −10 auf allen Kernen, testen, langsam steigern (höchstens −30).",
+                "Bei Abstürzen den Wert wieder verkleinern."
+              ],
+              "msi": [
+                "Advanced Mode (F7) → „OC“ → „Kombo Strike“ – das ist ein vereinfachter Curve Optimizer (Stufe 1 bis 3 ≈ −10 / −20 / −30).",
+                "Mit Stufe 1 anfangen, Spiele und einen Stabilitätstest laufen lassen.",
+                "F10 → speichern; bei Abstürzen eine Stufe zurück."
+              ]
+            },
+            "title": "5800X3D & Co.: nur sanft undervolten",
+            "verified": null,
+            "why": "Die X3D-Prozessoren der Ryzen-5000-Reihe sind gesperrt: Übertakten geht nicht. Erlaubt ist nur ein negativer Curve Optimizer – er macht den Prozessor kühler und hält den Takt höher."
+          },
+          {
+            "advanced": true,
+            "code": "mc",
+            "id": "amd-mcr",
+            "impact": 1,
+            "info": "Bringt keine FPS, nur einen schnelleren Start. Wird der PC danach instabil oder startet nicht, schalte es wieder aus – bei manchen Speicher-Kits und BIOS-Versionen macht es Probleme.",
+            "risk": "moderate",
+            "section": "optional",
+            "stability": "Ein paar Tage normal nutzen. Hängt der PC beim Start oder stürzt er ab, die Option wieder auf „Auto“ stellen.",
+            "statusText": {
+              "u": "optional"
+            },
+            "steps": {
+              "generic": [
+                "Im Bereich „AMD Overclocking“ bzw. bei den RAM-Einstellungen („DDR Options“) nach „Memory Context Restore“ suchen.",
+                "Auf „Enabled“ stellen.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Schneller starten: Memory Context Restore",
+            "verified": null,
+            "why": "PCs mit Ryzen 7000/9000 und DDR5 messen den Speicher oft bei jedem Start neu ein – das dauert. Mit „Memory Context Restore“ merkt sich das Board das Ergebnis und startet deutlich schneller."
+          },
+          {
+            "advanced": true,
+            "code": "ct",
+            "id": "c-states",
+            "impact": 1,
+            "risk": "safe",
+            "section": "optional",
+            "statusText": {
+              "u": "Standard lassen"
+            },
+            "steps": {
+              "generic": {
+                "amd": [
+                  "„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“.",
+                  "Nur bei Rucklern auf „Disabled“, sonst „Auto“ lassen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "any": [
+                  "Nach „C-State“ suchen.",
+                  "Nur bei Rucklern auf „Disabled“, sonst „Auto“ lassen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "„Advanced“ → „CPU Configuration“ → „CPU Power Management“ → „CPU C-States“.",
+                  "Nur bei Rucklern auf „Disabled“, sonst „Auto“ lassen.",
+                  "F10 → speichern und neu starten."
+                ]
+              }
+            },
+            "title": "C-States: nur bei Rucklern anfassen",
+            "verified": null,
+            "why": "C-States lassen den Prozessor in Pausen Strom sparen. Normal bleiben sie an („Auto“). Nur wenn ein Spiel trotz hoher FPS immer wieder kurz hakt, kann Ausschalten helfen – der PC braucht dann mehr Strom und wird wärmer."
+          },
+          {
+            "code": "vt",
+            "easy": {
+              "hideWhenUnknown": true,
+              "rank": 7
+            },
+            "id": "virtualization",
+            "impact": 1,
+            "info": "Einfacher und jederzeit umkehrbar: die Speicher-Integrität direkt in Windows ausschalten (Windows-Sicherheit → Gerätesicherheit → Kernisolierung). Battlefield 6 und FACEIT verlangen VBS – dann muss es an bleiben.",
+            "risk": "moderate",
+            "section": "optional",
+            "statusText": {
+              "o": "passt so",
+              "u": "kannst du ausschalten"
+            },
+            "steps": {
+              "generic": {
+                "amd": [
+                  "„Advanced“ → „CPU Configuration“ (bei MSI: „OC“ → „Advanced CPU Configuration“).",
+                  "„SVM Mode“ auf „Disabled“.",
+                  "F10 → speichern und neu starten."
+                ],
+                "any": [
+                  "Nach „SVM“, „VT-x“ oder „Virtualization“ suchen.",
+                  "Auf „Disabled“ stellen.",
+                  "F10 → speichern und neu starten."
+                ],
+                "intel": [
+                  "„Advanced“ → „CPU Configuration“.",
+                  "„Intel Virtualization Technology“ (VT-x / VMX) auf „Disabled“.",
+                  "F10 → speichern und neu starten."
+                ]
+              }
+            },
+            "title": "Virtualisierung (SVM / VT-x): nur aus, wenn du sie nie brauchst",
+            "verified": null,
+            "why": "Ist Virtualisierung an, nutzt Windows sie für die „Speicher-Integrität“ (VBS). Das kann ein paar Prozent FPS kosten. Ausschalten lohnt sich nur, wenn du keine virtuellen Maschinen, kein WSL und keine Android-Emulatoren (BlueStacks & Co.) nutzt."
+          },
+          {
+            "code": "fc",
+            "id": "fan-curve",
+            "impact": 1,
+            "info": "Faustregel: bis etwa 50 °C leise, ab 70 °C kräftig. Läuft ein Lüfter gar nicht, prüf zuerst das Kabel.",
+            "risk": "safe",
+            "section": "optional",
+            "statusText": {
+              "u": "optional"
+            },
+            "steps": {
+              "asrock": [
+                "Advanced Mode (F6) → „H/W Monitor“ → „FAN-Tastic Tuning“.",
+                "Für den CPU-Lüfter ein Profil wählen oder die Kurve ziehen.",
+                "F10 → speichern und neu starten."
+              ],
+              "asus": [
+                "„Q-Fan Control“ öffnen (F6 oder im EZ Mode).",
+                "Für „CPU Fan“ das Profil „Standard“ wählen oder die Kurve selbst ziehen.",
+                "F10 → speichern und neu starten."
+              ],
+              "generic": [
+                "Im BIOS nach „Fan“, „Lüfter“ oder „Hardware Monitor“ suchen.",
+                "Für den CPU-Lüfter ein Profil wie „Standard“ wählen oder die Kurve selbst ziehen.",
+                "F10 → speichern und neu starten."
+              ],
+              "gigabyte": [
+                "„Smart Fan“ öffnen (F6).",
+                "Für „CPU_FAN“ ein Profil wählen oder die Kurve ziehen.",
+                "F10 → speichern und neu starten."
+              ],
+              "msi": [
+                "Im EZ Mode unten „Hardware Monitor“ öffnen.",
+                "Für den CPU-Lüfter „Smart Fan Mode“ an und die Kurve anpassen.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Lüfterkurve: leise am Desktop, kühl im Spiel",
+            "verified": null,
+            "why": "Eine gute Lüfterkurve hält Prozessor und Grafikkarte kühl, ohne dass der PC am Desktop rauscht. Kühle Chips halten ihren Boost-Takt länger."
+          },
+          {
+            "code": "ft",
+            "easy": {
+              "rank": 6
+            },
+            "id": "ftpm-stutter",
+            "impact": 2,
+            "info": "Schalte fTPM nicht aus, wenn du Windows 11 oder Anti-Cheats wie Vanguard nutzt – sie brauchen ein TPM. Vor einem BIOS-Update: wichtige Dateien sichern und den BitLocker-Schlüssel bereithalten. Ein Update ist immer ein kleines Risiko – mach es nur, wenn du wirklich Ruckler hast.",
+            "risk": "safe",
+            "section": "optional",
+            "statusText": {
+              "o": "BIOS ist aktuell genug",
+              "t": "BIOS-Update empfohlen",
+              "u": "im Blick behalten"
+            },
+            "steps": {
+              "generic": [
+                "Auf der Support-Seite deines Mainboards die neueste BIOS-Version suchen und herunterladen.",
+                "Die Datei auf einen USB-Stick (FAT32) kopieren und entpacken.",
+                "Im BIOS die Update-Funktion öffnen (ASUS: „EZ Flash“, MSI: „M-Flash“, Gigabyte: „Q-Flash“, ASRock: „Instant Flash“).",
+                "Die Datei wählen und den PC währenddessen nicht ausschalten. Danach das BIOS neu einstellen, vor allem das RAM-Profil."
+              ]
+            },
+            "title": "AMD: kurze Ruckler durch fTPM – BIOS aktuell halten",
+            "verified": null,
+            "why": "Bei manchen AMD-Ryzen-PCs hat der Firmware-TPM (fTPM) früher alle paar Minuten ein kurzes Ruckeln verursacht. AMD hat das mit BIOS-Updates behoben. Die Lösung ist ein aktuelles BIOS – nicht, das TPM auszuschalten."
+          },
+          {
+            "code": "fb",
+            "easy": {
+              "rank": 8
+            },
+            "id": "fast-boot",
+            "impact": 1,
+            "info": "Das ist etwas anderes als der „Schnellstart“ von Windows (in den Energieoptionen). Beides darfst du unabhängig voneinander an- oder ausschalten.",
+            "risk": "safe",
+            "section": "optional",
+            "statusText": {
+              "u": "Geschmackssache"
+            },
+            "steps": {
+              "generic": [
+                "Im BIOS im Bereich „Boot“ nach „Fast Boot“ suchen.",
+                "Normal: an lassen. Aus nur, wenn USB-Geräte beim Start fehlen oder du nicht ins BIOS kommst.",
+                "F10 → speichern und neu starten."
+              ]
+            },
+            "title": "Fast Boot im BIOS: Komfort, kein FPS-Thema",
+            "verified": null,
+            "why": "Fast Boot überspringt beim Start Prüfungen und kann den Start verkürzen. Mit FPS hat das nichts zu tun. Es kann aber dazu führen, dass USB-Geräte beim Start fehlen oder du schwer ins BIOS kommst – dann hilft Ausschalten."
+          },
+          {
+            "advanced": true,
+            "code": "mt",
+            "id": "mem-timings",
+            "impact": 1,
+            "info": "Instabiler Arbeitsspeicher macht Abstürze und kann Dateien beschädigen. Vorher muss das RAM-Profil laufen und getestet sein. Danach immer nur eine Sache auf einmal ändern.",
+            "risk": "moderate",
+            "section": "optional",
+            "stability": [
+              "Speichertest über mehrere Stunden, zum Beispiel MemTest86 (startet ohne Windows) oder TestMem5.",
+              "Bei einem einzigen Fehler: Timings lockern oder das RAM-Profil neu laden.",
+              "Danach eine Woche Spiele und normale Arbeit beobachten, bevor du weiter änderst."
+            ],
+            "statusText": {
+              "u": "nur für Erfahrene"
+            },
+            "steps": {
+              "generic": [
+                "Im Bereich „OC“ bzw. „Tweaker“ nach „DRAM Timing Control“ oder „Memory Timings“ suchen.",
+                "Nichts auf Verdacht ändern: nur eine Einstellung pro Schritt, mit Werten aus Anleitungen für deinen RAM-Typ.",
+                "Danach den Speicher testen.",
+                "Wird es instabil: „Load Optimized Defaults“ und das RAM-Profil neu laden."
+              ]
+            },
+            "title": "RAM-Timings feinjustieren (nur für Erfahrene)",
+            "verified": null,
+            "why": "Nach dem RAM-Profil lassen sich einzelne Timings weiter verändern. Das ist Handarbeit mit viel Testen, und der Gewinn in Spielen ist meist klein. VELOX nennt dafür keine Zahlen und verspricht nichts."
+          },
+          {
+            "advanced": true,
+            "code": "pl",
+            "id": "power-limits",
+            "impact": 1,
+            "info": "Für Spiele ist „Auto“ oder „Intel Default Settings“ fast immer richtig. VELOX empfiehlt nie, Grenzen oder Spannungen zu erhöhen. Bei Intel der 13./14. Generation siehe auch „Intel-Standardwerte“.",
+            "risk": "moderate",
+            "section": "optional",
+            "stability": [
+              "Temperaturen unter Last beobachten, zum Beispiel mit HWiNFO.",
+              "Taktet der Prozessor wegen Hitze herunter oder wird der PC sehr laut: Grenzen zurück auf „Auto“.",
+              "Nach jeder Änderung ein Stabilitätstest wie bei Curve Optimizer."
+            ],
+            "statusText": {
+              "u": "auf Standard lassen"
+            },
+            "steps": {
+              "generic": [
+                "Im Bereich „OC“ bzw. „Tweaker“ nach „Power Limit“, „PL1“, „PL2“ oder „PPT“ suchen.",
+                "Auf „Auto“ oder die Intel-Standardwerte stellen – nicht erhöhen.",
+                "F10 → speichern und neu starten, dann die Temperaturen im Spiel beobachten."
+              ]
+            },
+            "title": "Leistungsgrenzen (PL1/PL2, PPT): auf Standard lassen",
+            "verified": null,
+            "why": "Die Grenzen für Stromverbrauch und Takt (Intel PL1/PL2, AMD PPT/TDC/EDC) bestimmen, wie lange der Prozessor voll boostet. Viele Boards stellen sie großzügiger ein als nötig. In Spielen bringt mehr Verbrauch meist wenig – dafür wird es lauter und heißer."
+          }
+        ],
+        "riskLabels": {
+          "moderate": "Mittel",
+          "safe": "Sicher"
+        },
+        "statusLabels": {
+          "o": "passt schon",
+          "t": "fehlt",
+          "u": "unbekannt – im BIOS prüfen"
+        },
+        "vendors": {
+          "asrock": {
+            "advanced": "F6 schaltet zwischen Easy Mode und Advanced Mode um.",
+            "biosKey": "F2 oder Entf",
+            "help": "Das Handbuch deines Boards findest du auf asrock.com unter Support.",
+            "name": "ASRock",
+            "save": "F10 und dann „Yes“ = speichern und neu starten."
+          },
+          "asus": {
+            "advanced": "F7 schaltet zwischen EZ Mode und Advanced Mode um.",
+            "biosKey": "Entf (bei manchen Boards F2)",
+            "help": "Das Handbuch deines Boards findest du auf asus.com unter Support.",
+            "name": "ASUS",
+            "save": "F10 und dann „OK“ = speichern und neu starten."
+          },
+          "generic": {
+            "advanced": "Such nach „Advanced“, „Erweitert“ oder einem Schalter für den Experten-Modus.",
+            "biosKey": "Entf oder F2 – bei Komplett-PCs und Laptops oft F1, F10 oder F12",
+            "help": "Das Handbuch zu deinem PC oder Mainboard nennt die genauen Menüs.",
+            "name": "dein Mainboard",
+            "save": "Meist F10 = speichern und neu starten."
+          },
+          "gigabyte": {
+            "advanced": "F2 schaltet zwischen Easy Mode und Advanced Mode um.",
+            "biosKey": "Entf",
+            "help": "Das Handbuch deines Boards findest du auf gigabyte.com unter Support.",
+            "name": "Gigabyte",
+            "save": "F10 und dann „Yes“ = speichern und neu starten."
+          },
+          "msi": {
+            "advanced": "F7 schaltet zwischen EZ Mode und Advanced Mode um.",
+            "biosKey": "Entf",
+            "help": "Das Handbuch deines Boards findest du auf msi.com unter Support.",
+            "name": "MSI",
+            "save": "F10 und dann „Yes“ = speichern und neu starten."
+          }
+        },
+        "version": 1,
+        "warnings": [
+          {
+            "code": "lg",
+            "id": "legacy-boot",
+            "severity": "bad",
+            "text": "Damit gehen Secure Boot und Resizable BAR nicht, und der Neustart direkt ins BIOS geht auch nicht. Schalte CSM jetzt NICHT einfach aus – sonst startet Windows nicht mehr. Erst muss die Festplatte von MBR auf GPT umgestellt werden (Windows-Werkzeug „MBR2GPT“). Das ist etwas für Erfahrene: vorher alles sichern.",
+            "title": "Windows startet im alten Legacy-Modus"
+          },
+          {
+            "code": "im",
+            "id": "intel-microcode",
+            "severity": "bad",
+            "text": "Core-Prozessoren der 13. und 14. Generation brauchen ein BIOS mit Intel-Microcode 0x12B oder neuer (ab etwa Oktober 2024). Mit älteren BIOS-Versionen kann der Prozessor auf Dauer Schaden nehmen. Mach dieses Update zuerst – mit denselben Vorsichtsregeln wie unten beim BIOS-Update.",
+            "title": "Wichtig: BIOS-Update für deinen Intel-Prozessor"
+          },
+          {
+            "code": "bo",
+            "id": "bios-old",
+            "severity": "warn",
+            "text": "Ein BIOS-Update bringt oft Fehlerbehebungen, bessere RAM-Verträglichkeit und Sicherheits-Updates. Es ist aber das Einzige hier mit echtem Risiko: Fällt mitten im Update der Strom aus, kann das Mainboard unbrauchbar werden. Nur die Datei für genau dein Board von der Herstellerseite nehmen, mit dem Werkzeug im BIOS flashen (ASUS EZ Flash, MSI M-Flash, Gigabyte Q-Flash, ASRock Instant Flash) und den PC dabei nicht ausschalten. Danach steht alles auf Standard – mach das Update also vor den anderen Punkten.",
+            "title": "Dein BIOS ist über zwei Jahre alt"
+          },
+          {
+            "code": "bl",
+            "id": "bitlocker",
+            "severity": "warn",
+            "text": "Wenn du TPM, Secure Boot oder CSM änderst oder das BIOS aktualisierst, fragt Windows beim nächsten Start vielleicht nach dem 48-stelligen Wiederherstellungsschlüssel. Du findest ihn auf einem anderen Gerät unter aka.ms/myrecoverykey (mit deinem Microsoft-Konto anmelden). VELOX kann BitLocker vor dem Neustart ins BIOS für genau einen Start pausieren.",
+            "title": "BitLocker ist an – Wiederherstellungsschlüssel bereithalten"
+          },
+          {
+            "code": "vb",
+            "id": "vbs-fps",
+            "severity": "info",
+            "text": "Das kann in manchen Spielen ein paar Prozent FPS kosten. Du kannst sie in Windows ausschalten (Windows-Sicherheit → Gerätesicherheit → Kernisolierung) – der Schutz des Windows-Kerns wird dann schwächer.",
+            "title": "Speicher-Integrität (VBS) ist an",
+            "tweak": "security.hvci-off"
+          },
+          {
+            "code": "lp",
+            "id": "laptop",
+            "severity": "info",
+            "text": "Bei Laptops sind RAM-Takt, Resizable BAR und Lüfter meist fest eingestellt. Prüf vor allem Secure Boot und TPM – und ob der Hersteller ein BIOS-Update anbietet.",
+            "title": "Laptop: im BIOS lässt sich wenig einstellen"
+          },
+          {
+            "code": "vu",
+            "id": "vendor-unknown",
+            "severity": "info",
+            "text": "Für deinen Mainboard-Hersteller hat VELOX keine eigenen Menüpfade. Die Schritte sind allgemein gehalten – die Namen im BIOS können abweichen. Das Handbuch deines PCs oder Mainboards hilft weiter.",
+            "title": "Allgemeine Anleitung für dein Mainboard"
+          },
+          {
+            "code": "ad",
+            "id": "not-admin",
+            "severity": "info",
+            "text": "TPM und BitLocker lassen sich nur mit Administratorrechten auslesen. Starte VELOX normal (es fragt dann nach Adminrechten) – dann ist die Liste vollständiger.",
+            "title": "Ohne Adminrechte sieht VELOX nicht alles"
+          }
+        ]
+      },
+      "vendor": "gigabyte",
+      "warnings": [
+        {
+          "code": "bo",
+          "detail": "Deine Version F5 ist vom 10.02.2024 – 32 Monate alt.",
+          "id": "bios-old",
+          "severity": "warn"
+        },
+        {
+          "code": "vb",
+          "detail": "",
+          "id": "vbs-fps",
+          "severity": "info",
+          "tweak": "security.hvci-off"
+        }
+      ]
+    },
+    "settings": {
+      "pending": {
+        "count": 0,
+        "items": null,
+        "lastResults": null,
+        "needsRecheck": false,
+        "update": null
+      },
+      "plan": {
+        "appliesOn": "",
+        "docs": null,
+        "goals": [
+          {
+            "attribute": null,
+            "bitlocker": "suspend",
+            "canApply": false,
+            "code": "sb",
+            "documented": false,
+            "doneText": "Secure Boot ist an.",
+            "id": "secure-boot",
+            "item": "secure-boot",
+            "reason": "Hier musst du selbst ins BIOS (VELOX führt dich hin).",
+            "risk": "moderate",
+            "title": "Secure Boot einschalten",
+            "warn": "Hast du neben Windows noch ein Linux oder eigene Boot-Programme, kann Secure Boot sie blockieren. Mit BitLocker fragt Windows sonst einmal nach dem Wiederherstellungsschlüssel – VELOX pausiert BitLocker deshalb für den Neustart.",
+            "why": "Manche Spiele und Anti-Cheats (Valorant, Battlefield, FACEIT) starten ohne Secure Boot nicht; für Windows 11 ist es Pflicht."
+          },
+          {
+            "attribute": null,
+            "bitlocker": "none",
+            "canApply": false,
+            "code": "rp",
+            "documented": false,
+            "doneText": "RAM-Profil aktiv.",
+            "id": "ram-profile",
+            "item": "ram-profile",
+            "reason": "Hier musst du selbst ins BIOS (VELOX führt dich hin).",
+            "risk": "moderate",
+            "title": "RAM-Profil (XMP / EXPO) einschalten",
+            "warn": "Bleibt der PC danach beim Start hängen oder stürzt ab, setzt das BIOS das Profil nach ein paar Fehlstarts meist selbst zurück – oder du stellst es mit „Rückgängig“ zurück. Die Änderung wird erst nach dem Neustart wirksam.",
+            "why": "Dein Arbeitsspeicher kann schneller laufen, als das BIOS ihn standardmäßig betreibt."
+          }
+        ],
+        "installUrl": "",
+        "interface": null,
+        "passwordSet": null,
+        "readOnlyText": "Für Gigabyte-Mainboards gibt es unter Windows keine offizielle Schnittstelle, mit der ein Programm BIOS-Einstellungen setzen darf. VELOX liest alles aus und führt dich mit dem Neustart ins BIOS bis vor die richtige Stelle – das Umstellen machst du dort selbst (ein paar Klicks).",
+        "unavailableReason": "",
+        "vendor": "gigabyte",
+        "vendorName": "Gigabyte",
+        "writable": false
+      }
+    },
+    "usbList": {
+      "drives": [
+        {
+          "eligible": true,
+          "fs": "FAT32",
+          "label": "SANDISK",
+          "letter": "E:",
+          "reason": "",
+          "serial": "A1B2C3D4",
+          "sizeBytes": 15938355200,
+          "sizeText": "14.8 GB"
+        },
+        {
+          "eligible": false,
+          "fs": "exFAT",
+          "label": "BIG-STICK",
+          "letter": "F:",
+          "reason": "Größer als 32 GB – Windows kann so große Sticks nicht als FAT32 formatieren, und das BIOS liest FAT32. Nimm einen kleineren Stick.",
+          "serial": "0F0F0F0F",
+          "sizeBytes": 63999000000,
+          "sizeText": "59.6 GB"
+        }
+      ],
+      "maxStickGB": 32,
+      "warning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein."
+    },
+    "watch": {
+      "reboot": {
+        "bitlockerPaused": false,
+        "ok": true,
+        "simulated": true,
+        "watching": [
+          "ram-profile",
+          "rebar",
+          "secure-boot"
+        ]
+      },
+      "recheckDone": {
+        "checked": true,
+        "items": [
+          {
+            "from": "fehlt",
+            "goal": "ram-profile",
+            "id": "setting-ram-profile-00000000000000",
+            "state": "done",
+            "text": "EXPO aktiv: 6000 MT/s",
+            "title": "RAM-Profil an (XMP / EXPO)",
+            "to": "im BIOS einstellen"
+          },
+          {
+            "from": "fehlt",
+            "goal": "rebar",
+            "id": "setting-rebar-00000000000000",
+            "state": "done",
+            "text": "Resizable BAR ist an (16384 MiB BAR1).",
+            "title": "Resizable BAR an (mit Above 4G Decoding)",
+            "to": "im BIOS einstellen"
+          },
+          {
+            "from": "fehlt",
+            "goal": "secure-boot",
+            "id": "setting-secure-boot-00000000000000",
+            "state": "done",
+            "text": "Secure Boot ist an.",
+            "title": "Secure Boot an",
+            "to": "im BIOS einstellen"
+          }
+        ],
+        "rebooted": true,
+        "summary": {
+          "done": 3,
+          "failed": 1,
+          "waiting": 0
+        },
+        "update": {
+          "before": "F5",
+          "expected": "f8",
+          "now": "F5",
+          "state": "failed",
+          "text": "Nach dem Neustart steht noch Version F5. Das Update wurde nicht eingespielt – manche Updates brauchen einen zweiten Neustart. Prüfe in ein paar Minuten noch einmal; bleibt es so, wiederhole das Update oder folge der Anleitung des Herstellers."
+        }
+      },
+      "recheckWaiting": {
+        "checked": true,
+        "items": [
+          {
+            "from": "fehlt",
+            "goal": "ram-profile",
+            "id": "setting-ram-profile-00000000000000",
+            "state": "waiting",
+            "text": "Noch nicht neu gestartet. Starte den PC neu (Neustart, nicht Herunterfahren – Windows-Schnellstart würde es sonst verschleppen).",
+            "title": "RAM-Profil an (XMP / EXPO)",
+            "to": "im BIOS einstellen"
+          },
+          {
+            "from": "fehlt",
+            "goal": "rebar",
+            "id": "setting-rebar-00000000000000",
+            "state": "waiting",
+            "text": "Noch nicht neu gestartet. Starte den PC neu (Neustart, nicht Herunterfahren – Windows-Schnellstart würde es sonst verschleppen).",
+            "title": "Resizable BAR an (mit Above 4G Decoding)",
+            "to": "im BIOS einstellen"
+          },
+          {
+            "from": "fehlt",
+            "goal": "secure-boot",
+            "id": "setting-secure-boot-00000000000000",
+            "state": "waiting",
+            "text": "Noch nicht neu gestartet. Starte den PC neu (Neustart, nicht Herunterfahren – Windows-Schnellstart würde es sonst verschleppen).",
+            "title": "Secure Boot an",
+            "to": "im BIOS einstellen"
+          }
+        ],
+        "rebooted": true,
+        "summary": {
+          "done": 0,
+          "failed": 0,
+          "waiting": 4
+        },
+        "update": {
+          "before": "F5",
+          "expected": "f8",
+          "now": "F5",
+          "state": "waiting",
+          "text": "Noch nicht neu gestartet. Starte den PC neu (Neustart, nicht Herunterfahren), damit das BIOS eingespielt wird."
+        }
+      }
+    }
+  }
+}
