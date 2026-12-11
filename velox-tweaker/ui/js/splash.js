@@ -62,6 +62,7 @@ const stage = () => document.getElementById('splash-stage');
 let intro = null;
 let info = { hosted: false, variant: null, sound: false, mode: null };
 let fallbackTimer = 0;
+let fallbackIntro = false;    // the mounted intro is the silent stand-in started before the settings were known
 let finishing = null;
 let disposed = false;
 let scan = null;              // the app's own progress lines in the intro's slot (hosted only)
@@ -90,7 +91,7 @@ export const splash = {
     }
     fallbackTimer = setTimeout(() => {
       // the backend is slow to answer: a modest, silent short intro (the settings are not known yet)
-      if (!intro) mount({ variant: 'short', sound: false, statusText: 'Daten werden geladen' });
+      if (!intro) { mount({ variant: 'short', sound: false, statusText: 'Daten werden geladen' }); fallbackIntro = !!intro; }
     }, FALLBACK_MS);
   },
 
@@ -107,7 +108,13 @@ export const splash = {
     // VELOX.exe passes the start screen's last mute choice once (&sound=on|off): keep it
     let startSound = settings.startSound !== false;
     if (soundHint !== null && soundHint !== startSound) { startSound = soundHint; save({ startSound }); }
-    if (intro) return;                                     // already showing (hosted hint or fallback)
+    // The stand-in short intro starts when the backend needs longer than FALLBACK_MS - which a real PC (PowerShell bootstrap) always does.
+    // It must not decide for the user: the first start plays the long intro, "Aus" shows the still word, and the sound setting counts.
+    if (intro && fallbackIntro && !info.hosted && !hostedHint && !mode.hosted) {
+      try { intro.destroy(); } catch { /* ignore */ }
+      intro = null; fallbackIntro = false;
+    }
+    if (intro) return;                                     // already showing (hosted hint)
     const labels = version ? 'Version ' + version : null;
     if (hostedHint || mode.hosted) {
       info.hosted = true;
