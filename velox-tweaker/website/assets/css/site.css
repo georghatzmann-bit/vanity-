@@ -19,7 +19,7 @@ img { height: auto; }
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: .2em; }
-a:hover { color: var(--text); }
+@media (hover: hover) { a:hover { color: var(--text); } }
 button { font: inherit; color: inherit; }
 ::selection { background: var(--selection-bg); color: var(--selection-fg); }
 :focus { outline: none; }
@@ -49,7 +49,7 @@ button { font: inherit; color: inherit; }
 .wordmark .wm-t { fill: var(--vx-bone); }
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .hdr-link { display: none; min-height: 44px; align-items: center; padding: 0 10px; color: var(--text-2); text-decoration: none; font-weight: 500; font-size: .9375rem; }
-.hdr-link:hover { color: var(--text); }
+@media (hover: hover) { .hdr-link:hover { color: var(--text); } }
 @media (min-width: 720px) { .hdr-link { display: inline-flex; } }
 
 /* Nacht / Tag switch */
@@ -71,25 +71,25 @@ button { font: inherit; color: inherit; }
   transition: background-color var(--t) var(--ease-soft), color var(--t) var(--ease-soft), transform var(--t-fast) var(--ease), border-color var(--t) var(--ease-soft);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.btn:hover { border-color: var(--text-2); color: var(--text); }
+@media (hover: hover) { .btn:hover { border-color: var(--text-2); color: var(--text); } }
 .btn:active { transform: translateY(1px); }
 .btn-primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
-.btn-primary:hover { background: var(--vx-signal-hi); color: var(--vx-on-signal); border-color: transparent; }
-:root[data-theme="tag"] .btn-primary:hover { background: var(--vx-bone-2); color: var(--vx-signal); }
+@media (hover: hover) { .btn-primary:hover { background: var(--vx-signal-hi); color: var(--vx-on-signal); border-color: transparent; } }
+@media (hover: hover) { :root[data-theme="tag"] .btn-primary:hover { background: var(--vx-bone-2); color: var(--vx-signal); } }
 .btn-sm { min-height: 44px; padding: 0 16px; font-size: .9375rem; }
 .btn-lg { min-height: 56px; padding: 0 28px; font-size: 1.0625rem; }
 .btn .icon { width: 18px; height: 18px; }
 .link-arrow { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent-text); font-weight: 600; text-decoration: none; }
-.link-arrow:hover { color: var(--text); }
+@media (hover: hover) { .link-arrow:hover { color: var(--text); } }
 .link-arrow .icon { width: 16px; height: 16px; transition: transform var(--t-mid) var(--ease); }
-.link-arrow:hover .icon { transform: translateX(4px); }
+@media (hover: hover) { .link-arrow:hover .icon { transform: translateX(4px); } }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 
 /* ---- footer */
 .site-footer { border-top: 1px solid var(--line); padding: 28px 0 calc(28px + env(safe-area-inset-bottom)); margin-top: clamp(64px, 12svh, 140px); color: var(--text-3); font-size: .875rem; }
 .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; align-items: center; }
 .site-footer a { color: var(--text-2); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; }
-.site-footer a:hover { color: var(--text); text-decoration: underline; }
+@media (hover: hover) { .site-footer a:hover { color: var(--text); text-decoration: underline; } }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 18px; }
 
 /* ================================================================ quiet text pages (faq, legal, 404) */
@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; }
 .page-head p.lead { margin-top: 18px; max-width: 34em; color: var(--text-2); font: 500 1.25rem/1.4 var(--font); }
 .subnav { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 28px; }
 .subnav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; color: var(--text-2); text-decoration: none; font-weight: 500; font-size: .9375rem; transition: border-color var(--t) var(--ease-soft), color var(--t) var(--ease-soft); }
-.subnav a:hover { border-color: var(--line-strong); color: var(--text); }
+@media (hover: hover) { .subnav a:hover { border-color: var(--line-strong); color: var(--text); } }
 
 .section { padding-block: clamp(44px, 9svh, 100px); border-top: 1px solid var(--line); }
 .section:first-of-type { border-top: 0; }
@@ -154,7 +154,7 @@ button { font: inherit; color: inherit; }
 .faq details { border-top: 1px solid var(--line); }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 14px 0; cursor: pointer; list-style: none; font: 600 1.0625rem/1.35 var(--font); }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary:hover { color: var(--accent-text); }
+@media (hover: hover) { .faq summary:hover { color: var(--accent-text); } }
 .faq .plus { position: relative; width: 20px; height: 20px; flex: none; }
 .faq .plus::before, .faq .plus::after { content: ""; position: absolute; left: 3px; right: 3px; top: 9px; height: 2px; background: currentColor; transition: transform var(--t-mid) var(--ease); }
 .faq .plus::after { transform: rotate(90deg); }
@@ -214,7 +214,7 @@ button { font: inherit; color: inherit; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 .btn-ghost { border-color: transparent; color: var(--text-2); }
-.btn-ghost:hover { border-color: var(--line-strong); }
+@media (hover: hover) { .btn-ghost:hover { border-color: var(--line-strong); } }
 .fine { font-size: .875rem; line-height: 1.45; color: var(--text-3); }
 
 /* ---- German long words: break them with a hyphen on narrow screens instead of leaving ragged lines (lang="de") */

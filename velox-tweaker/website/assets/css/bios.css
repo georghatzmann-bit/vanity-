@@ -64,7 +64,7 @@
 .item-empty p { margin: 0; }
 .item-head { display: flex; align-items: center; gap: 12px; min-height: 56px; }
 .tick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; margin: 0 -8px; padding: 6px 8px; border-radius: var(--r-m); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.tick:hover { background: var(--s2); }
+@media (hover: hover) { .tick:hover { background: var(--s2); } }
 .tick-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tick-box {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px;
@@ -88,7 +88,7 @@
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 6px 0 0 38px; padding: 8px; border: 0; border-radius: var(--r-s);
   background: transparent; color: var(--text); font: 600 .9375rem/1.2 var(--font); cursor: pointer;
 }
-.steps-toggle:hover { background: var(--s2); }
+@media (hover: hover) { .steps-toggle:hover { background: var(--s2); } }
 .steps-toggle .chev { transition: transform var(--t) var(--ease); }
 .steps-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .steps-box { margin: 4px 0 0 46px; }
