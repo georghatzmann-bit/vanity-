@@ -535,8 +535,11 @@ function Get-VxFindings($VxProfile, [string]$Goal, [switch]$All) {
     }
     # ---- startup apps
     $sc = Get-VxProp $VxProfile 'startupCount'
-    if ($null -ne $sc -and [int]$sc -gt 8) {
-        [void]$f.Add((New-VxFinding 'startup' 'warn' ("{0} Programme starten mit Windows" -f [int]$sc) 'Jedes davon verlängert den Start und läuft danach im Hintergrund weiter. Schalte unter „Apps“ ab, was du nicht sofort brauchst.' ([ordered]@{ type = 'page'; page = 'apps' })))
+    if ($null -ne $sc -and [int]$sc -ge 10) {
+        # same steps as the PC-Doktor (10 = hint, 15 = warning): Steam, Discord, the GPU/mouse/RGB tools and a launcher or two make 9-12 entries on a normal gaming PC
+        $scSev = 'info'
+        if ([int]$sc -ge 15) { $scSev = 'warn' }
+        [void]$f.Add((New-VxFinding 'startup' $scSev ("{0} Programme starten mit Windows" -f [int]$sc) 'Jedes davon verlängert den Start und läuft danach im Hintergrund weiter. Schalte unter „Apps“ ab, was du nicht sofort brauchst.' ([ordered]@{ type = 'page'; page = 'apps' })))
     }
     # ---- foreign tweaks
     $fc = Get-VxProp $VxProfile 'foreignCount'

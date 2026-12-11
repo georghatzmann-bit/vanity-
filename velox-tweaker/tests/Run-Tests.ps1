@@ -886,6 +886,13 @@ Test-Case 'advisor' 'Befund "Arbeitsspeicher": Fertig-PC mit DDR4-2400 / DDR5-48
         Assert-True ($null -ne $r -and $r.severity -eq $hz[2]) ("{0} von {1} Hz: Schwere {2} (war {3})" -f $hz[0], $hz[1], $hz[2], $r.severity)
         if ($hz[2] -eq 'info') { Assert-True ($r.title -notmatch 'nur' -and $r.fix.target -eq 'ms-settings:display-advanced') 'Hz-Hinweis ohne "nur", mit Weg zu den Anzeigeeinstellungen' }
     }
+    foreach ($sc in @(@(9, $null), @(10, 'info'), @(14, 'info'), @(15, 'warn'), @(30, 'warn'))) {
+        $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
+        $p.startupCount = $sc[0]
+        $r = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'startup' })[0]
+        if ($null -eq $sc[1]) { Assert-True ($null -eq $r) ('{0} Autostart-Programme: kein Befund' -f $sc[0]) }
+        else { Assert-True ($null -ne $r -and $r.severity -eq $sc[1]) ('{0} Autostart-Programme: Schwere {1}' -f $sc[0], $sc[1]) }
+    }
     $up = @(Get-VxFindings $desk 'gaming' -All | Where-Object { $_.id -eq 'uptime' })[0]
     Assert-True ($null -ne $up -and $up.detail -match 'Neu starten' -and $up.detail -match 'Schnellstart') 'Laufzeit-Hinweis nennt Neu starten statt Herunterfahren (Schnellstart)'
 }
