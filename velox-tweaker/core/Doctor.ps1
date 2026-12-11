@@ -1064,7 +1064,7 @@ function Get-VxDoctorNextAction($Defs, $Finding) {
         if ($null -ne $link) { $text = [string]$link.label } else { $text = 'Schau dir den Befund an und folge den Hinweisen.' }
     }
     $out = [ordered]@{ text = $text; fix = $null }
-    if ($null -ne $link) { $out.fix = $link }
+    if ($null -ne $link) { $out['fix'] = $link }
     return $out
 }
 
@@ -1189,6 +1189,13 @@ function Compare-VxDoctorReports($Before, $After, [string[]]$FixIds) {
         $row['title'] = [string]$cur.title
         $row['next'] = (Get-VxDoctorNextAction $defs $cur)
         if ($mine.Count -gt 0) { $row['reason'] = 'VELOX hat es versucht, Windows meldet es aber weiter.' }
+        else {
+            $avail = @(@($p.fixes) | Where-Object { [string](Get-VxProp $_ 'kind' '') -eq 'repair' })
+            if ($avail.Count -gt 0) {
+                $row['reason'] = 'Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.'
+                $row['available'] = @($avail | ForEach-Object { [string]$_.fix })
+            }
+        }
         [void]$open.Add($row)
     }
     $new = New-Object System.Collections.ArrayList
@@ -1267,7 +1274,7 @@ function Invoke-VxDoctorAutoFix([bool]$Elevated, [string]$Mode = 'quick') {
     $run = Invoke-VxPlanApplyJob @{ plan = $fp.plan }
     $ids = @($fp.entries | ForEach-Object { [string]$_.fix })
     $after = Invoke-VxDoctorScanJob @{ mode = 'full'; verify = @{ fixIds = $ids; before = $before } }
-    $out.ran = $true; $out.fixIds = $ids; $out.run = $run; $out.after = $after; $out.verify = $after.verify
+    $out['ran'] = $true; $out['fixIds'] = $ids; $out['run'] = $run; $out['after'] = $after; $out['verify'] = $after['verify']
     return $out
 }
 

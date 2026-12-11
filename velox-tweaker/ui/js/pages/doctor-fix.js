@@ -213,6 +213,20 @@ export function mountDoctorFix(ctx, o) {
     const sw = toggle({ checked: false, disabled: true, label: 'Doktor prüft regelmäßig und behebt Sicheres automatisch', onChange: (next) => setAuto(next) });
     sw.dataset.testid = 'doctor-auto-switch';
     const status = h('p', { class: 'muted', 'data-testid': 'doctor-auto-status', text: 'Wird gelesen …' });
+    // "Jetzt einmal": the Wartung's own run of this item (like the button on the Wartung page) - only what the switch allows
+    const runNow = button({ label: 'Jetzt einmal ausführen', icon: 'play', size: 'sm', variant: 'secondary', attrs: { 'data-testid': 'doctor-auto-run', title: 'Führt den PC-Doktor sofort so aus, wie die Wartung es getan hätte.' }, onClick: async () => {
+      runNow.disabled = true;
+      const job = await ctx.runJob('maintenance-run', { items: ['doctor'], source: 'manual' }, { title: 'Der PC-Doktor prüft und behebt Sicheres', quiet: true, autoClose: true });
+      runNow.disabled = false;
+      if (job && job.status === 'done' && job.result && (job.result.items || [])[0]) {
+        const it = job.result.items[0];
+        toast({ type: it.status === 'failed' ? 'error' : it.status === 'warn' || it.status === 'admin' ? 'warn' : 'ok', title: 'Doktor-Lauf fertig', text: it.summary + ((it.detail || []).length ? ' – ' + it.detail[0] : '') });
+        ctx.emit('backups');
+        await o.scan(false, { mode: 'quick' }, true);
+        o.rerender();
+      }
+    } });
+    runNow.hidden = true;
     const last = h('p', { class: 'muted', 'data-testid': 'doctor-auto-last', hidden: true });
     card.append(h('div', { class: 'dr-auto-row' },
       h('div', { class: 'dr-auto-text' },
@@ -222,7 +236,7 @@ export function mountDoctorFix(ctx, o) {
           h('li', { text: 'Macht: überflüssige Updater beim Start abschalten (jederzeit im Verlauf rückgängig). Mit „Jetzt ausführen“ in der Wartung zusätzlich: TRIM, Virendefinitionen aktualisieren.' }),
           h('li', { text: 'Macht nie: Dateien löschen, Treiber installieren, neu starten, BIOS ändern oder etwas, das Administratorrechte braucht – das wartet, bis du VELOX öffnest.' }),
           h('li', { text: 'Das Ergebnis steht im Verlauf (Wartung) und in den Punkten am Menü.' })]),
-        status, last),
+        status, last, runNow),
       sw));
     async function read() {
       let d = null;
@@ -233,6 +247,7 @@ export function mountDoctorFix(ctx, o) {
       if (!it) { status.textContent = 'Die Wartung ist hier nicht erreichbar.'; sw.disabled = true; return; }
       const on = !!(it.schedule && it.schedule.enabled && it.schedule.autofix);
       sw.setChecked(on);
+      runNow.hidden = !on;
       sw.disabled = !d.canSchedule;
       status.textContent = !d.canSchedule ? (d.reason || 'Geplante Wartung ist auf diesem PC nicht möglich.') : on ? 'An – ' + (it.whenText || 'wöchentlich') + (it.task && it.task.nextRun ? ' · nächster Lauf ' + new Date(it.task.nextRun).toLocaleDateString('de-DE') + ', ' + new Date(it.task.nextRun).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '') : 'Aus.';
       const l = it.last;
@@ -247,7 +262,15 @@ export function mountDoctorFix(ctx, o) {
       const enable = next ? true : (!!cur.enabled && !mine);
       const body = { item: 'doctor', enabled: enable, freq: next && !cur.enabled ? 'weekly' : (cur.freq || 'weekly'), day: cur.day || 7, dom: cur.dom || 1, time: cur.time || '19:15', autofix: next };
       try { if (next && !cur.enabled) localStorage.setItem('velox.doctorAuto.schedule', '1'); else if (!next) localStorage.removeItem('velox.doctorAuto.schedule'); } catch (e) { /* storage may be blocked */ }
-      try { await request('POST', '/api/maintenance/schedule', body, { timeout: 40000 }); } catch (e) { toast({ type: 'error', title: 'Konnte nicht umgestellt werden', text: e.message }); return false; }
+      // the Wartung refuses a change while VELOX is busy (409): wait for the running job a moment instead of failing
+      let saved = false;
+      for (let i = 0; i < 8 && !saved; i++) {
+        try { await request('POST', '/api/maintenance/schedule', body, { timeout: 40000 }); saved = true; }
+        catch (e) {
+          if (i < 7 && /arbeitet gerade|409/.test(String(e.message))) { await new Promise(r => setTimeout(r, 900)); continue; }
+          toast({ type: 'error', title: 'Konnte nicht umgestellt werden', text: e.message }); return false;
+        }
+      }
       toast({ type: 'ok', title: next ? 'Automatik ist an' : 'Automatik ist aus', text: next ? 'Der PC-Doktor prüft jetzt wöchentlich und behebt nur Sicheres. Das Ergebnis siehst du im Verlauf.' : 'Der PC-Doktor behebt nichts mehr von selbst.' });
       ctx.emit('backups');
       await read();

@@ -42,6 +42,9 @@ export function registerDoctorFix(H) {
     assert(/Untersuchen ändert nichts/.test(await page.textContent('.page-doctor .dr-readonly')), 'the read-only line is honest about repairs now');
     assert(await page.$('[data-testid="doctor-fixcard"]'), 'the overview lists what VELOX can repair');
     await snap(page, 'state-doctor-fixall-hero');
+    await page.$eval('[data-testid="doctor-fixcard"]', (e) => e.scrollIntoView({ block: 'center' }));
+    await snap(page, 'state-doctor-fixcard');
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.$eval('.page-doctor', (e) => e.scrollIntoView({ block: 'start' }));
     await page.click('[data-testid="doctor-fix-all"]');
     await page.waitForSelector('[data-testid="pvg-cards"]', { timeout: 30000 });
     const cs = await cards(page);
@@ -193,20 +196,39 @@ export function registerDoctorFix(H) {
     // it is a journalled schedule change: the Verlauf can take it back
     const b = (await api(t.server, 'GET', '/api/timeline')).json;
     assert(JSON.stringify(b).includes('Wartung'), 'in the Verlauf');
+    // "Jetzt einmal ausführen": the Wartung's own run of the Doktor item, started from the card
+    await page.waitForSelector('[data-testid="doctor-auto-run"]:not([hidden])', { timeout: 10000 });
+    await page.click('[data-testid="doctor-auto-run"]');
+    await page.waitForFunction(() => /Doktor-Lauf fertig/.test(document.getElementById('toasts').textContent), null, { timeout: 90000 });
+    assert(/kritisch|behoben|Nichts Sicheres/.test(await toastText(page)), 'the toast says what the run did: ' + await toastText(page));
+    await page.waitForFunction(() => !document.querySelector('.layer .job'), null, { timeout: 30000 });
     if (MODE === 'real') {
-      // a run like the scheduled task: only the safe, small things; the result is in the maintenance log
-      const r = await api(t.server, 'POST', '/api/jobs', { type: 'maintenance-run', params: { items: ['doctor'], source: 'manual' } });
-      let j = null;
-      for (let i = 0; i < 200; i++) { j = (await api(t.server, 'GET', '/api/jobs/' + r.json.jobId)).json; if (j.status !== 'running' && j.status !== 'queued') break; await sleep(300); }
-      assert(j.status === 'done', 'maintenance run: ' + j.status + ' ' + (j.error || ''));
-      const it = j.result.items[0];
-      assert(it.id === 'doctor' && /behoben/.test(it.summary), 'the log says what was repaired: ' + it.summary);
+      // the run did what the Wartung would: only the safe, small things - and the maintenance log says what was repaired
+      const last = (await api(t.server, 'GET', '/api/maintenance')).json.items.find(i => i.id === 'doctor').last;
+      assert(last && /\d+ von \d+ Problemen behoben/.test(last.summary), 'the log says what was repaired: ' + (last && last.summary));
+      const st = (await api(t.server, 'GET', '/api/state')).json.statuses;
+      assert(st['power.fast-startup-off'] !== 'applied', 'the automatic run never touched a preference (Schnellstart)');
+      const runs = (await api(t.server, 'GET', '/api/plan/runs')).json.runs;
+      assert(runs[0].source === 'doctor' && /Sicheres automatisch beheben/.test(runs[0].label), 'it ran as a plan of the source doctor: ' + runs[0].label);
     }
     await page.click('[data-testid="doctor-auto-switch"]');
-    await page.waitForFunction(() => document.querySelector('[data-testid="doctor-auto-switch"]').getAttribute('aria-checked') === 'false', null, { timeout: 30000 });
+    await page.waitForFunction(() => /^Aus/.test(document.querySelector('[data-testid="doctor-auto-status"]').textContent) && !document.querySelector('[data-testid="doctor-auto-switch"]').disabled, null, { timeout: 40000 });
+    assert(await page.getAttribute('[data-testid="doctor-auto-switch"]', 'aria-checked') === 'false', 'the switch shows OFF');
     d = (await api(t.server, 'GET', '/api/maintenance')).json.items.find(i => i.id === 'doctor');
-    assert(d.schedule.autofix === false && d.schedule.enabled === false, 'off again: ' + JSON.stringify(d.schedule));
+    assert(d.schedule.autofix === false && d.schedule.enabled === false, 'off again: ' + JSON.stringify(d.schedule) + ' | ' + await toastText(page));
   }); });
+
+  test('PC-Doktor Reparaturen: auch in der einfachen Ansicht (ohne „Erweitert“) – Knopf, Vorschau, Automatik-Karte; 900x600 ohne Überlauf', async (t) => {
+    const page = await openApp(t, 'doctor', { einfach: true, viewport: { width: 900, height: 600 } });
+    await ready(page);
+    assert(await page.$('[data-testid="doctor-fix-all"]:not([hidden])') && await page.$('[data-testid="doctor-auto"]'), 'button and automatic card are part of the simple view');
+    assert((await overflow(page)).doc <= 1, 'the page fits at 900x600: ' + JSON.stringify(await overflow(page)));
+    await page.click('[data-testid="doctor-fix-all"]');
+    await page.waitForSelector('[data-testid="pvg-cards"]', { timeout: 30000 });
+    assert((await overflow(page)).doc <= 1, 'the preview fits at 900x600');
+    assert(await page.$eval('[data-testid="pvw-confirm"]', e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && !e.disabled; }), 'the confirm button is reachable');
+    await page.click('[data-testid="pvw-cancel"]');
+  }, { einfach: true });
 
   test('PC-Doktor Reparaturen: ein gesunder PC hat keinen „Alles beheben“-Knopf', async (t) => {
     await api(t.server, 'POST', '/__mock/doctor', { fixture: 'healthy' });

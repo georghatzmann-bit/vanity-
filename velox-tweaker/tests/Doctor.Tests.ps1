@@ -645,6 +645,12 @@ Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, er
     $uo = @($v.open | Where-Object { $_.id -eq 'updates-old' })[0]
     Assert-True ($uo.state -eq 'notFixed' -and $uo.next.text -like '*Windows Update*') 'versucht, nicht behoben: mit nächster Aktion'
     Assert-True (@($v.open | Where-Object { $_.id -eq 'disk-failing' })[0].state -eq 'needsYou') 'Hardware: braucht dich'
+    # a repair that was on offer but not ticked is named honestly (pure comparison: only TRIM "ran", nothing changed on the PC)
+    $cmp = Compare-VxDoctorReports $before $before @('trim')
+    $de = @($cmp.open | Where-Object { $_.id -eq 'disk-errors' })[0]
+    Assert-True ($de.state -eq 'needsYou' -and $de.reason -like '*nicht angehakt*' -and $de.available -contains 'disk-check') 'angeboten, aber nicht angehakt: braucht dich, mit dem Hinweis'
+    Assert-True (@($cmp.open | Where-Object { $_.id -eq 'trim-off' })[0].state -eq 'notFixed') 'versucht, aber der Befund bleibt: nicht behoben'
+    Assert-True (@($cmp.open | Where-Object { $_.id -eq 'disk-failing' })[0].Contains('reason') -eq $false) 'Hardware: kein Reparatur-Hinweis, es gibt keine'
     Assert-True ($v.headline -match '^\d+ von \d+ Problemen behoben' -and $v.headline -match 'brauchen dich:') ('Überschrift: ' + $v.headline)
     Assert-Equal ([int]$v.counts.total) ([int]$v.counts.fixed + [int]$v.counts.done + [int]$v.counts.open) 'die Zahlen gehen auf'
     Assert-True ([int]$v.before.counts.bad -eq [int]$before.counts.bad -and [int]$v.before.counts.bad -ge 3 -and [int]$v.after.counts.bad -eq [int]$after.counts.bad) ('vorher/nachher tragen die Bereichs-Zählung: ' + (ConvertTo-VxJson $v.before.counts) + ' -> ' + (ConvertTo-VxJson $v.after.counts))

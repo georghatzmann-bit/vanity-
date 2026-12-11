@@ -4655,6 +4655,9 @@
           },
           {
             "area": "disks",
+            "available": [
+              "disk-check"
+            ],
             "fixes": [],
             "id": "disk-errors",
             "next": {
@@ -4665,6 +4668,7 @@
               },
               "text": "Erst Daten sichern, dann das Laufwerk prüfen lassen. Bleiben die Fehler, ist ein Austausch fällig."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "bad",
             "state": "needsYou",
             "title": "Nicht behebbare Lesefehler auf „Samsung SSD 980 PRO 1TB“"
@@ -4758,6 +4762,9 @@
           },
           {
             "area": "crashes",
+            "available": [
+              "system-files"
+            ],
             "fixes": [],
             "id": "crash-many-apps",
             "next": {
@@ -4768,6 +4775,7 @@
               },
               "text": "Systemdateien reparieren"
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "info",
             "state": "needsYou",
             "title": "Viele verschiedene Programme stürzen ab"
@@ -4821,6 +4829,10 @@
           },
           {
             "area": "startup",
+            "available": [
+              "startup-updaters",
+              "startup-launchers"
+            ],
             "fixes": [],
             "id": "boot-slow",
             "next": {
@@ -4834,12 +4846,17 @@
               },
               "text": "Im Autostart die Programme abschalten, die du nicht sofort brauchst."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "warn",
             "state": "needsYou",
             "title": "Start dauert über eine Minute (68 s)"
           },
           {
             "area": "startup",
+            "available": [
+              "startup-updaters",
+              "startup-launchers"
+            ],
             "fixes": [],
             "id": "boot-trend",
             "next": {
@@ -4853,12 +4870,17 @@
               },
               "text": "Im Autostart nachsehen, was seit ein paar Wochen neu dazugekommen ist."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "warn",
             "state": "needsYou",
             "title": "Dein PC startet immer langsamer"
           },
           {
             "area": "startup",
+            "available": [
+              "startup-updaters",
+              "startup-launchers"
+            ],
             "fixes": [],
             "id": "startup-many",
             "next": {
@@ -4872,12 +4894,16 @@
               },
               "text": "Im Autostart die Programme abschalten, die du nicht sofort brauchst."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "warn",
             "state": "needsYou",
             "title": "19 Programme starten mit Windows"
           },
           {
             "area": "startup",
+            "available": [
+              "fast-startup-off"
+            ],
             "fixes": [],
             "id": "uptime",
             "next": {
@@ -4888,6 +4914,7 @@
               },
               "text": "Einmal richtig neu starten (nicht „Herunterfahren“, wenn der Schnellstart an ist)."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "info",
             "state": "needsYou",
             "title": "18 Tage ohne Neustart"
@@ -4910,6 +4937,10 @@
           },
           {
             "area": "security",
+            "available": [
+              "update-repair",
+              "system-files"
+            ],
             "fixes": [],
             "id": "updates-old",
             "next": {
@@ -4920,6 +4951,7 @@
               },
               "text": "Nach der Reparatur unter „Windows Update“ nach Updates suchen und installieren."
             },
+            "reason": "Dafür gibt es eine Reparatur – du hast sie nicht angehakt. Mit „Alles beheben“ kannst du sie noch einmal starten.",
             "severity": "bad",
             "state": "needsYou",
             "title": "Seit Monaten keine Windows-Updates"
