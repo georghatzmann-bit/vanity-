@@ -34,6 +34,7 @@ import { registerBiosOneClick } from './bios-oneclick-tests.mjs';   // ---- VELO
 import { registerDoctorFix } from './doctor-fix-tests.mjs';   // ---- VELOX 4.2 (Helfer D): PC-Doktor repariert - "Alles beheben", vorher/nachher, Automatik
 import { registerBiosFlash } from './bios-flash-tests.mjs';   // ---- VELOX 4.1 (H1): BIOS-Update über den USB-Stick + BIOS-Plan für ASUS / MSI / Gigabyte / ASRock
 import { registerAiGate } from './aigate-tests.mjs';   // ---- VELOX 4.1 (H5): Claude-Code-Freischaltung + KI-Analyse
+import { registerContrast } from './contrast-tests.mjs';   // ---- VELOX 4.2 (Helfer P): Kontrast - WCAG AA in allen acht Farbthemen, gemessen an dem, was die App wirklich malt
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -2811,6 +2812,7 @@ registerDoctorFix({ test, assert, openApp, goPage, toastText, shot, overflow, ap
 registerPolish({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerMaximum({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerAiGate({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerContrast({ test, assert, api, MODE, REAL });
 
 // ------------------------------------------------------------------ runner
 async function main() {

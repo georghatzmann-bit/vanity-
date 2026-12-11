@@ -183,12 +183,15 @@ function buildCustom(pick) {
   const { h, ct, ink, on, acc, lo, hi } = best;
   if (best.L > src.L + 0.02) notes.push('Aufgehellt, damit Schrift darauf gut lesbar bleibt.');
   const ink2 = fromOklch(0.18, ct * 0.8, h), ink3 = fromOklch(0.205, ct * 0.85, h), ink4 = fromOklch(0.235, ct * 0.9, h);
-  const line = fromOklch(0.285, ct, h), line2 = fromOklch(0.395, ct, h);
+  const line = fromOklch(0.285, ct, h);
+  // the strong line (borders of fields and switches) must hold 3:1 on every surface, the lightest one (ink4) included (VELOX 4.2)
+  let line2 = fromOklch(0.395, ct, h);
+  for (let l = 0.4; l < 0.8 && contrast(line2, ink4) < 3.1; l += 0.005) line2 = fromOklch(l, ct, h);
   const bone = fromOklch(0.955, Math.min(0.014, ct * 0.6), h), bone2 = fromOklch(0.85, Math.min(0.018, ct * 0.7), h);
   // muted / faint: as dark as the rules allow (secondary text should not shout)
   let ash, ash2;
-  for (let l = 0.64; l < 0.9; l += 0.005) { ash = fromOklch(l, ct * 1.1, h); if (contrast(ash, ink3) >= 4.9 && contrast(ash, ink) >= 5.2) break; }
-  for (let l = 0.6; l < 0.9; l += 0.005) { ash2 = fromOklch(l, ct * 1.1, h); if (contrast(ash2, ink2) >= 4.5 && contrast(ash2, ink) >= 4.7) break; }
+  for (let l = 0.64; l < 0.9; l += 0.005) { ash = fromOklch(l, ct * 1.1, h); if (contrast(ash, ink3) >= 4.9 && contrast(ash, ink) >= 5.2 && contrast(ash, ink4) >= 4.6 && contrast(ash, mix(bone, ink4, 0.1)) >= 4.6) break; }
+  for (let l = 0.6; l < 0.9; l += 0.005) { ash2 = fromOklch(l, ct * 1.1, h); if (contrast(ash2, ink2) >= 4.5 && contrast(ash2, ink) >= 4.7 && contrast(ash2, ink4) >= 4.6 && contrast(ash2, mix(bone, ink4, 0.07)) >= 4.55) break; }
   const acc2 = grey ? fromOklch(0.86, 0, h) : fromOklch(Math.max(0.74, best.L), Math.min(best.C, 0.17), (h + 150) % 360);
   const hex = (c) => rgbToHex(c).toUpperCase();
   const rgbs = (c) => (Array.isArray(c) ? c : hexToRgb(c)).map(v => Math.round(v)).join(', ');

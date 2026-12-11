@@ -42,7 +42,7 @@
 .tl-day-list > .tl-event:last-child .tl-rail::before { bottom: calc(100% - 22px); }
 .tl-day-list > .tl-event:only-child .tl-rail::before { display: none; }
 .tl-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); box-shadow: inset 0 0 0 1px var(--s4); color: var(--muted); }
-.tl-tweak-on .tl-dot, .tl-preset .tl-dot, .tl-profile .tl-dot, .tl-plan .tl-dot, .tl-setup .tl-dot { color: var(--accent); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .55); }
+.tl-tweak-on .tl-dot, .tl-preset .tl-dot, .tl-profile .tl-dot, .tl-plan .tl-dot, .tl-setup .tl-dot { color: var(--accent-text); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .55); }
 .tl-tweak-off .tl-dot, .tl-restore .tl-dot { color: var(--text); }
 .tl-score .tl-dot, .tl-doctor .tl-dot, .tl-restorepoint .tl-dot, .tl-setup-done .tl-dot { color: var(--ok); }
 .tl-card {

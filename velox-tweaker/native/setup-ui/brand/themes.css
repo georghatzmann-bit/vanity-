@@ -15,8 +15,8 @@
 
 :root, [data-theme="zitrus"] {
   --vx-ink: #09120F; --vx-ink-2: #0E1A16; --vx-ink-3: #14231E; --vx-ink-4: #1B2E28;
-  --vx-line: #223730; --vx-line-2: #5C7A6B;
-  --vx-bone: #EAF2ED; --vx-bone-2: #CEDBD4; --vx-ash: #A3B8AE; --vx-ash-2: #7C9488;
+  --vx-line: #223730; --vx-line-2: #5D7B6C;
+  --vx-bone: #EAF2ED; --vx-bone-2: #CEDBD4; --vx-ash: #A3B8AE; --vx-ash-2: #81998D;
   --vx-signal: #D6F23E; --vx-signal-hi: #E4FF65; --vx-signal-lo: #C3DE19; --vx-on-signal: #0A130B; --vx-signal-text: #D6F23E;
   --vx-signal-rgb: 214, 242, 62; --vx-signal-2: #BED0FF; --vx-signal-2-rgb: 190, 208, 255;
   --vx-btn-bg: #D6F23E; --vx-btn-fg: #0A130B; --vx-mark: #D6F23E;
@@ -28,61 +28,61 @@
 
 [data-theme="tag"] {
   --vx-ink: #F3F1E8; --vx-ink-2: #FBFAF4; --vx-ink-3: #EAE8DB; --vx-ink-4: #DFDCCB;
-  --vx-line: #D6D3C3; --vx-line-2: #808D7F;
-  --vx-bone: #12201A; --vx-bone-2: #2A3A32; --vx-ash: #475A50; --vx-ash-2: #5B6C62;
-  --vx-signal: #D6F23E; --vx-signal-hi: #E4FF65; --vx-signal-lo: #C3DE19; --vx-on-signal: #0A130B; --vx-signal-text: #3E5A06;
+  --vx-line: #D6D3C3; --vx-line-2: #727F71;
+  --vx-bone: #12201A; --vx-bone-2: #2A3A32; --vx-ash: #475A50; --vx-ash-2: #53645A;
+  --vx-signal: #D6F23E; --vx-signal-hi: #E4FF65; --vx-signal-lo: #C3DE19; --vx-on-signal: #0A130B; --vx-signal-text: #445A00;
   --vx-signal-rgb: 214, 242, 62; --vx-signal-2: #465EA7; --vx-signal-2-rgb: 70, 94, 167;
   --vx-btn-bg: #12201A; --vx-btn-fg: #D6F23E; --vx-mark: #12201A;
   --vx-bone-rgb: 18, 32, 26; --vx-ink-rgb: 243, 241, 232;
-  --vx-safe: #0E7C66; --vx-safe-rgb: 14, 124, 102; --vx-mid: #8A5600; --vx-mid-rgb: 138, 86, 0;
-  --vx-risk: #B3261E; --vx-risk-rgb: 179, 38, 30; --vx-info: #0B6B85; --vx-info-rgb: 11, 107, 133;
+  --vx-safe: #08604E; --vx-safe-rgb: 8, 96, 78; --vx-mid: #794C05; --vx-mid-rgb: 121, 76, 5;
+  --vx-risk: #A61511; --vx-risk-rgb: 166, 21, 17; --vx-info: #0D5B76; --vx-info-rgb: 13, 91, 118;
   --vx-scheme: light;
 }
 
 [data-theme="lagune"] {
-  --vx-ink: #071214; --vx-ink-2: #0C1C1F; --vx-ink-3: #2B3A3D; --vx-ink-4: #49585A;
+  --vx-ink: #071214; --vx-ink-2: #0C1C1F; --vx-ink-3: #142426; --vx-ink-4: #1D2D30;
   --vx-line: #2F3B3C; --vx-line-2: #6B7878;
-  --vx-bone: #E6F4F3; --vx-bone-2: #C9DEDD; --vx-ash: #9DBDBB; --vx-ash-2: #7C9796;
+  --vx-bone: #E6F4F3; --vx-bone-2: #C9DEDD; --vx-ash: #9DBDBB; --vx-ash-2: #809B9A;
   --vx-signal: #46D6D0; --vx-signal-hi: #66E1DC; --vx-signal-lo: #28C2BD; --vx-on-signal: #041413; --vx-signal-text: #46D6D0;
   --vx-signal-rgb: 70, 214, 208; --vx-signal-2: #F29ED5; --vx-signal-2-rgb: 242, 158, 213;
   --vx-btn-bg: #46D6D0; --vx-btn-fg: #041413; --vx-mark: #46D6D0;
   --vx-bone-rgb: 230, 244, 243; --vx-ink-rgb: 7, 18, 20;
   --vx-safe: #8EE06B; --vx-safe-rgb: 142, 224, 107; --vx-mid: #F4B03A; --vx-mid-rgb: 244, 176, 58;
-  --vx-risk: #FF7468; --vx-risk-rgb: 255, 116, 104; --vx-info: #6FA8FF; --vx-info-rgb: 111, 168, 255;
+  --vx-risk: #FF776B; --vx-risk-rgb: 255, 119, 107; --vx-info: #6FA8FF; --vx-info-rgb: 111, 168, 255;
   --vx-scheme: dark;
 }
 
 /* signal colours moved away from the accent: risk #F2487A -> #EF4988 */
 [data-theme="koralle"] {
-  --vx-ink: #130E0C; --vx-ink-2: #1B1411; --vx-ink-3: #3A322F; --vx-ink-4: #58514D;
+  --vx-ink: #130E0C; --vx-ink-2: #1B1411; --vx-ink-3: #231C19; --vx-ink-4: #2D2522;
   --vx-line: #3C3634; --vx-line-2: #79726F;
-  --vx-bone: #F6EDE8; --vx-bone-2: #DED1CA; --vx-ash: #BBA79D; --vx-ash-2: #96857D;
+  --vx-bone: #F6EDE8; --vx-bone-2: #DED1CA; --vx-ash: #BBA79D; --vx-ash-2: #A08F87;
   --vx-signal: #FF8466; --vx-signal-hi: #FE9B83; --vx-signal-lo: #EA7154; --vx-on-signal: #1A0A05; --vx-signal-text: #FF8466;
   --vx-signal-rgb: 255, 132, 102; --vx-signal-2: #1AC6B7; --vx-signal-2-rgb: 26, 198, 183;
   --vx-btn-bg: #FF8466; --vx-btn-fg: #1A0A05; --vx-mark: #FF8466;
   --vx-bone-rgb: 246, 237, 232; --vx-ink-rgb: 19, 14, 12;
   --vx-safe: #4DDB9A; --vx-safe-rgb: 77, 219, 154; --vx-mid: #F4B03A; --vx-mid-rgb: 244, 176, 58;
-  --vx-risk: #EF4988; --vx-risk-rgb: 239, 73, 136; --vx-info: #5DC8E8; --vx-info-rgb: 93, 200, 232;
+  --vx-risk: #FE699C; --vx-risk-rgb: 254, 105, 156; --vx-info: #5DC8E8; --vx-info-rgb: 93, 200, 232;
   --vx-scheme: dark;
 }
 
 [data-theme="bernstein"] {
-  --vx-ink: #120F08; --vx-ink-2: #1A160C; --vx-ink-3: #39352A; --vx-ink-4: #575348;
+  --vx-ink: #120F08; --vx-ink-2: #1A160C; --vx-ink-3: #221E14; --vx-ink-4: #2C271D;
   --vx-line: #3B382F; --vx-line-2: #78746B;
-  --vx-bone: #F5F0E3; --vx-bone-2: #DDD6C3; --vx-ash: #B8AE93; --vx-ash-2: #938B74;
+  --vx-bone: #F5F0E3; --vx-bone-2: #DDD6C3; --vx-ash: #B8AE93; --vx-ash-2: #9A927B;
   --vx-signal: #FFB938; --vx-signal-hi: #FFCB79; --vx-signal-lo: #EBA616; --vx-on-signal: #1A1003; --vx-signal-text: #FFB938;
   --vx-signal-rgb: 255, 185, 56; --vx-signal-2: #75D6FF; --vx-signal-2-rgb: 117, 214, 255;
   --vx-btn-bg: #FFB938; --vx-btn-fg: #1A1003; --vx-mark: #FFB938;
   --vx-bone-rgb: 245, 240, 227; --vx-ink-rgb: 18, 15, 8;
   --vx-safe: #4DDB9A; --vx-safe-rgb: 77, 219, 154; --vx-mid: #DDEE63; --vx-mid-rgb: 221, 238, 99;
-  --vx-risk: #FF6B6B; --vx-risk-rgb: 255, 107, 107; --vx-info: #5DC8E8; --vx-info-rgb: 93, 200, 232;
+  --vx-risk: #FE7170; --vx-risk-rgb: 254, 113, 112; --vx-info: #5DC8E8; --vx-info-rgb: 93, 200, 232;
   --vx-scheme: dark;
 }
 
 [data-theme="eis"] {
-  --vx-ink: #0A1118; --vx-ink-2: #101A24; --vx-ink-3: #2E3842; --vx-ink-4: #4C565F;
+  --vx-ink: #0A1118; --vx-ink-2: #101A24; --vx-ink-3: #18222B; --vx-ink-4: #212B35;
   --vx-line: #323940; --vx-line-2: #6E767D;
-  --vx-bone: #E8F1F8; --vx-bone-2: #CBD8E3; --vx-ash: #9FB3C4; --vx-ash-2: #7E8F9E;
+  --vx-bone: #E8F1F8; --vx-bone-2: #CBD8E3; --vx-ash: #9FB3C4; --vx-ash-2: #8698A7;
   --vx-signal: #8FD0FF; --vx-signal-hi: #ACDBFF; --vx-signal-lo: #7CBDEB; --vx-on-signal: #051018; --vx-signal-text: #8FD0FF;
   --vx-signal-rgb: 143, 208, 255; --vx-signal-2: #FFB1A3; --vx-signal-2-rgb: 255, 177, 163;
   --vx-btn-bg: #8FD0FF; --vx-btn-fg: #051018; --vx-mark: #8FD0FF;
@@ -93,9 +93,9 @@
 }
 
 [data-theme="flieder"] {
-  --vx-ink: #110F16; --vx-ink-2: #181621; --vx-ink-3: #36343F; --vx-ink-4: #54525D;
+  --vx-ink: #110F16; --vx-ink-2: #181621; --vx-ink-3: #201D28; --vx-ink-4: #292732;
   --vx-line: #39373E; --vx-line-2: #75727B;
-  --vx-bone: #EFEBF6; --vx-bone-2: #D5CFE0; --vx-ash: #ADA5BF; --vx-ash-2: #8B849A;
+  --vx-bone: #EFEBF6; --vx-bone-2: #D5CFE0; --vx-ash: #ADA5BF; --vx-ash-2: #968FA5;
   --vx-signal: #C7ACFF; --vx-signal-hi: #D1BDFF; --vx-signal-lo: #B499EB; --vx-on-signal: #120A22; --vx-signal-text: #C7ACFF;
   --vx-signal-rgb: 199, 172, 255; --vx-signal-2: #DCB95D; --vx-signal-2-rgb: 220, 185, 93;
   --vx-btn-bg: #C7ACFF; --vx-btn-fg: #120A22; --vx-mark: #C7ACFF;
@@ -106,9 +106,9 @@
 }
 
 [data-theme="graphit"] {
-  --vx-ink: #0D0F0E; --vx-ink-2: #151817; --vx-ink-3: #333635; --vx-ink-4: #515453;
+  --vx-ink: #0D0F0E; --vx-ink-2: #151817; --vx-ink-3: #1D201E; --vx-ink-4: #262928;
   --vx-line: #353736; --vx-line-2: #717472;
-  --vx-bone: #ECEFED; --vx-bone-2: #CED3D0; --vx-ash: #A2A9A5; --vx-ash-2: #818784;
+  --vx-bone: #ECEFED; --vx-bone-2: #CED3D0; --vx-ash: #A2A9A5; --vx-ash-2: #8E9491;
   --vx-signal: #E9EDEA; --vx-signal-hi: #F7FAF7; --vx-signal-lo: #D5D9D6; --vx-on-signal: #0B0D0C; --vx-signal-text: #E9EDEA;
   --vx-signal-rgb: 233, 237, 234; --vx-signal-2: #8FA39A; --vx-signal-2-rgb: 143, 163, 154;
   --vx-btn-bg: #E9EDEA; --vx-btn-fg: #0B0D0C; --vx-mark: #E9EDEA;

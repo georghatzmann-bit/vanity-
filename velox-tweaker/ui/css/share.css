@@ -5,7 +5,7 @@
 .sh-card { display: grid; gap: 16px; align-content: start; }
 .sh-field { display: grid; gap: 8px; }
 .sh-input, .sh-paste, .sh-code {
-  width: 100%; border: 0; border-radius: var(--r-ctl); background: var(--s1); color: var(--text); font: inherit; font-size: var(--fs-2); padding: 0 12px; box-shadow: inset 0 0 0 1px var(--s4);
+  width: 100%; border: 0; border-radius: var(--r-ctl); background: var(--s1); color: var(--text); font: inherit; font-size: var(--fs-2); padding: 0 12px; box-shadow: inset 0 0 0 1px var(--vx-line-2);
   transition: box-shadow var(--t) var(--ease);
 }
 .sh-input { height: 40px; }

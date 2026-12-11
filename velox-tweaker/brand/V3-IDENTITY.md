@@ -43,14 +43,14 @@ Gewählt, weil: Grün-Gelb (Farbwinkel ca. 68°) liegt weit entfernt vom KI-Stan
 | Fläche 2 `--s2` | #14231E | #EAE8DB |
 | Fläche 3 `--s3` | #1B2E28 | #DFDCCB |
 | Linie `--line` (Dekor) | #223730 | #D6D3C3 |
-| Linie stark `--line-strong` (Eingaberahmen, 3:1) | #5C7A6B | #808D7F |
+| Linie stark `--line-strong` (Eingaberahmen, 3:1) | #5D7B6C | #727F71 |
 | Text | #EAF2ED | #12201A |
 | Text 2 | #A3B8AE | #475A50 |
-| Text 3 (Hinweise, noch AA) | #7C9488 | #5B6C62 |
+| Text 3 (Hinweise, noch AA) | #81998D | #53645A |
 | Akzent "Zitrus" | #D6F23E | #D6F23E (nur als Fläche mit Tinte-Schrift) |
-| Akzent als Text | #D6F23E | #3E5A06 "Moos" |
+| Akzent als Text | #D6F23E | #445A00 "Moos" |
 | Tinte auf Zitrus | #0A130B | #0A130B |
-| OK / Achtung / Fehler / Info | #4DDB9A / #F4B03A / #FF7468 / #5DC8E8 | #0F7A48 / #8A5600 / #B3261E / #0B6B85 |
+| OK / Achtung / Fehler / Info | #4DDB9A / #F4B03A / #FF7468 / #5DC8E8 | #08604E / #794C05 / #A61511 / #0D5B76 |
 
 ### Kontrasttabelle (berechnet mit WCAG-2.x-Formel, Skript `node`; Ziel AA: 4,5 für Text, 3 für Bedienelemente)
 
@@ -60,30 +60,30 @@ Gewählt, weil: Grün-Gelb (Farbwinkel ca. 68°) liegt weit entfernt vom KI-Stan
 | Dunkel: Text auf Fläche 2 | #EAF2ED | #14231E | 14.29 | ok (4.5) |
 | Dunkel: Text-2 auf Grund | #A3B8AE | #09120F | 9.07 | ok (4.5) |
 | Dunkel: Text-2 auf Fläche 2 | #A3B8AE | #14231E | 7.78 | ok (4.5) |
-| Dunkel: Text-3 auf Grund | #7C9488 | #09120F | 5.84 | ok (4.5) |
-| Dunkel: Text-3 auf Fläche 1 | #7C9488 | #0E1A16 | 5.47 | ok (4.5) |
+| Dunkel: Text-3 auf Grund | #81998D | #09120F | 6.22 | ok (4.5) |
+| Dunkel: Text-3 auf Fläche 1 | #81998D | #0E1A16 | 5.84 | ok (4.5) |
 | Dunkel: OK auf Grund | #4DDB9A | #09120F | 10.78 | ok (4.5) |
 | Dunkel: Warn auf Grund | #F4B03A | #09120F | 10.06 | ok (4.5) |
 | Dunkel: Fehler auf Grund | #FF7468 | #09120F | 7.19 | ok (4.5) |
 | Dunkel: Info auf Grund | #5DC8E8 | #09120F | 9.86 | ok (4.5) |
-| Dunkel: Eingabe-Rahmen (stark) auf Grund | #5C7A6B | #09120F | 4.03 | ok (3) |
+| Dunkel: Eingabe-Rahmen (stark) auf Grund | #5D7B6C | #09120F | 4.09 | ok (3) |
 | Dunkel: Button-Text (Tinte) auf Akzent | #0A130B | #D6F23E | 14.97 | ok (4.5) |
 | Hell: Text auf Grund | #12201A | #F3F1E8 | 14.88 | ok (4.5) |
 | Hell: Text auf Fläche 2 | #12201A | #EAE8DB | 13.68 | ok (4.5) |
 | Hell: Text-2 auf Grund | #475A50 | #F3F1E8 | 6.52 | ok (4.5) |
 | Hell: Text-2 auf Fläche 2 | #475A50 | #EAE8DB | 6.00 | ok (4.5) |
-| Hell: Text-3 auf Grund | #5B6C62 | #F3F1E8 | 4.93 | ok (4.5) |
-| Hell: Text-3 auf Fläche 1 | #5B6C62 | #FBFAF4 | 5.33 | ok (4.5) |
-| Hell: OK auf Grund | #0F7A48 | #F3F1E8 | 4.76 | ok (4.5) |
-| Hell: Warn auf Grund | #8A5600 | #F3F1E8 | 5.44 | ok (4.5) |
-| Hell: Fehler auf Grund | #B3261E | #F3F1E8 | 5.78 | ok (4.5) |
-| Hell: Info auf Grund | #0B6B85 | #F3F1E8 | 5.37 | ok (4.5) |
-| Hell: Eingabe-Rahmen (stark) auf Grund | #808D7F | #F3F1E8 | 3.08 | ok (3) |
+| Hell: Text-3 auf Grund | #53645A | #F3F1E8 | 5.56 | ok (4.5) |
+| Hell: Text-3 auf Fläche 1 | #53645A | #FBFAF4 | 6.02 | ok (4.5) |
+| Hell: OK auf Grund | #08604E | #F3F1E8 | 6.64 | ok (4.5) |
+| Hell: Warn auf Grund | #794C05 | #F3F1E8 | 6.51 | ok (4.5) |
+| Hell: Fehler auf Grund | #A61511 | #F3F1E8 | 6.78 | ok (4.5) |
+| Hell: Info auf Grund | #0D5B76 | #F3F1E8 | 6.69 | ok (4.5) |
+| Hell: Eingabe-Rahmen (stark) auf Grund | #727F71 | #F3F1E8 | 3.72 | ok (3) |
 | Hell: Button-Text (Tinte) auf Akzent | #0A130B | #D6F23E | 14.97 | ok (4.5) |
 | Dunkel: Akzent als Text auf Grund | #D6F23E | #09120F | 15.05 | ok (4.5) |
 | Dunkel: Akzent als Text auf Fläche 2 | #D6F23E | #14231E | 12.90 | ok (4.5) |
-| Hell: Akzent-Text (Moos) auf Grund | #3E5A06 | #F3F1E8 | 6.95 | ok (4.5) |
-| Hell: Akzent-Text auf Fläche 1 | #3E5A06 | #FBFAF4 | 7.52 | ok (4.5) |
+| Hell: Akzent-Text (Moos) auf Grund | #445A00 | #F3F1E8 | 6.85 | ok (4.5) |
+| Hell: Akzent-Text auf Fläche 1 | #445A00 | #FBFAF4 | 7.42 | ok (4.5) |
 | Hell: Primär-Button (Tinte) gegen Grund | #12201A | #F3F1E8 | 14.88 | ok (3) |
 | Hell: Citron-Text auf Tinten-Button | #D6F23E | #12201A | 13.33 | ok (4.5) |
 | Dunkel: Akzent-Fläche gegen Grund (UI 3:1) | #D6F23E | #09120F | 15.05 | ok (3) |
@@ -115,14 +115,25 @@ Gewählt, weil: Grün-Gelb (Farbwinkel ca. 68°) liegt weit entfernt vom KI-Stan
 
 Der einzige bewusst nicht erfüllte Fall wäre Zitrus-Fläche gegen hellen Grund (1,12:1). Deshalb ist im hellen Modus der Hauptknopf **Tinte mit Zitrus-Schrift** (14,9:1 gegen den Grund), nie Zitrus auf Weiß.
 
+### Kontrast in der App (VELOX 4.2)
+
+Die Tabelle oben rechnet Paare aus der Farbtabelle. Seit 4.2 wird **gemessen, was die App wirklich malt**: `tests/ui` "Kontrast: alle Seiten und Zustände in ... erreichen WCAG AA" läuft in allen acht Farbwelten (und vier "Eigene Farbe"-Fällen) über jede Seite und jeden Zustand, den ein Mensch sieht (Seiten mit aufgeklappten Zeilen und Abschnitten, Vorgemerkt-Leiste, Vorschau-Schublade, Suche, "Dein Plan", Hinweis-Punkte, Toasts in allen Arten, Dialoge, Fortschrittsfenster), nimmt jeden sichtbaren Text, den Wert und Platzhalter jedes Feldes, die Rahmen von Feldern und Schaltern, Knopf- und Schalter-Symbole und rechnet gegen den **tatsächlichen Hintergrund** (Hintergründe der Vorfahren mit Alpha übereinander gerechnet, Deckkraft, Verläufe mit der schlechtesten Stufe). Verlangt: 4,5:1 für Text, 3:1 für große Schrift (ab 24 px oder 18,66 px fett), Bedienelemente, Rahmen, Symbole; ausgeschaltete Knöpfe (WCAG nimmt sie aus) trotzdem 3:1. Einzige Ausnahme: die riesigen Anfangsbuchstaben hinter einem Spiel-Cover ohne Bild (`.gc-initials`, sagen dasselbe wie der Titel davor).
+
+Was die Messung vor 4.2 fand (368 Verstöße über die acht Farbwelten, Zitrus 18, Tag 60) und wie es an der Quelle behoben ist:
+
+- **Die Flächen der sechs abgeleiteten Farbwelten waren zu hell.** Fläche 2 und 3 wurden mit 14 % und 28 % des Textes über Fläche 1 gemischt (Zitrus selbst: 3,5 % und 8 %): Auswahl- und Hover-Flächen waren mittelgraue Töne (Lagune `#49585A`), auf denen Text 2 nur 3,2 bis 3,7:1 hatte. Jetzt 3,5 % / 8 % wie bei Zitrus.
+- **Text 3 und Rahmen auf allen vier Flächen**, Statusfarben auch auf ihrem eigenen 12-%-Ton (Risiko-Marken): der Generator (`brand/src/build-themes.mjs`, Schritt "fit") schiebt Text 3, die Statusfarben und den starken Rahmen entlang ihrer Helligkeit (gleicher Farbton, gleiche Sättigung), bis sie 4,55:1 (Rahmen 3,05:1) auf Grund, Fläche 1, 2 und 3 halten; Zitrus ändert sich dabei nur um Text 3 (`#7C9488` zu `#81998D`) und den Rahmen um eine Stufe. Auf Tag werden Ok / Achtung / Fehler / Info dunkler (`#08604E`, `#794C05`, `#A61511`, `#0D5B76`; vorher 4,2:1 auf dem eigenen Ton), das Moos minimal gelber (`#3E5A06` zu `#445A00`, damit Ok vom Moos mindestens 20 CIEDE2000 entfernt bleibt). Koralle: das Risiko-Rot wird heller (`#EF4988` zu `#FB5492`). Der Generator prüft all das nun selbst.
+- **CSS:** Eingaberahmen im Profil-Teilen nahmen die Dekorlinie (1,4:1) statt der starken (3:1); Platzhalter hatten das Grau des Browsers (3,9:1) statt Text 3; Zitrus als Schriftfarbe (`color: var(--accent)`) steht jetzt überall als `--accent-text` (auf Tag Moos statt Zitrus auf Hell: 1,1:1); der Schritt-Punkt des Tuners nahm die Seitenfarbe als Schrift auf Zitrus (auf Tag hell auf hell: 1,1:1); ausgeschaltete Knöpfe stehen bei 0,7 Deckkraft (der Hauptknopf wird dabei neutral: Text 3 auf Fläche 3, 4,5:1 in jeder Farbwelt, statt gedimmtes Zitrus mit Tinte), Schalter, Haken und Zeilen, die per Deckkraft abgedunkelt waren, zwischen 0,55 und 0,94; nicht gewählte BIOS-Punkte werden über die Titelfarbe leise statt über Deckkraft.
+- "Eigene Farbe" prüft Text 2 / 3 jetzt auch auf Fläche 3.
+
 ### Fertige CSS-Variablen
 
 ```css
 :root{
   /* Nacht = Standard */
   --bg:#09120F; --s1:#0E1A16; --s2:#14231E; --s3:#1B2E28;
-  --line:#223730; --line-strong:#5C7A6B;
-  --text:#EAF2ED; --text-2:#A3B8AE; --text-3:#7C9488;
+  --line:#223730; --line-strong:#5D7B6C;
+  --text:#EAF2ED; --text-2:#A3B8AE; --text-3:#81998D;
   --accent:#D6F23E; --accent-text:#D6F23E; --accent-ink:#0A130B;
   --btn-bg:#D6F23E; --btn-fg:#0A130B;
   --ok:#4DDB9A; --warn:#F4B03A; --danger:#FF7468; --info:#5DC8E8;
@@ -130,11 +141,11 @@ Der einzige bewusst nicht erfüllte Fall wäre Zitrus-Fläche gegen hellen Grund
 }
 :root[data-theme="tag"]{
   --bg:#F3F1E8; --s1:#FBFAF4; --s2:#EAE8DB; --s3:#DFDCCB;
-  --line:#D6D3C3; --line-strong:#808D7F;
-  --text:#12201A; --text-2:#475A50; --text-3:#5B6C62;
-  --accent:#D6F23E; --accent-text:#3E5A06; --accent-ink:#0A130B;
+  --line:#D6D3C3; --line-strong:#727F71;
+  --text:#12201A; --text-2:#475A50; --text-3:#53645A;
+  --accent:#D6F23E; --accent-text:#445A00; --accent-ink:#0A130B;
   --btn-bg:#12201A; --btn-fg:#D6F23E;
-  --ok:#0F7A48; --warn:#8A5600; --danger:#B3261E; --info:#0B6B85;
+  --ok:#08604E; --warn:#794C05; --danger:#A61511; --info:#0D5B76;
 }
 ```
 

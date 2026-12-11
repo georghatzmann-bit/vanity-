@@ -164,7 +164,7 @@
 .wz-done-row svg { flex: none; color: var(--muted); }
 .wz-score { display: flex; align-items: baseline; gap: 12px; padding: 12px 24px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--edge), var(--shadow); }
 .wz-score[hidden] { display: none; }
-.wz-score svg { align-self: center; color: var(--accent); }
+.wz-score svg { align-self: center; color: var(--accent-text); }
 .wz-score-l { font-size: var(--fs-3); color: var(--muted); }
 .wz-score-n { font-size: 32px; font-weight: 600; color: var(--text); }
 .wz-score-o { font-size: var(--fs-3); color: var(--faint); }
