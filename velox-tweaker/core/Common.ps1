@@ -597,7 +597,15 @@ function Get-VxErrorText($ErrorRecord, [string]$Prefix = '') {
     if ($ErrorRecord -is [System.Management.Automation.ErrorRecord]) { $msg = $ErrorRecord.Exception.Message }
     elseif ($ErrorRecord -is [Exception]) { $msg = $ErrorRecord.Message }
     else { $msg = [string]$ErrorRecord }
-    if ($msg -match 'denied|verweigert|UnauthorizedAccess|Requested registry access is not allowed') {
+    if ($msg -match '(?i)(being used by another process|von einem anderen Prozess verwendet)') {
+        $msg = 'Die Datei ist gerade in Benutzung (läuft das Spiel oder sein Launcher noch?). Beende es ganz, auch im Infobereich, und versuche es noch einmal. (' + $msg + ')'
+    }
+    elseif ($msg -match '(?i)(Access to the path|Der Zugriff auf den Pfad)') {
+        # a FILE was refused although VELOX runs as administrator: read-only, open in a game, or Windows Defender's "Überwachter Ordnerzugriff"
+        # (ransomware protection) - asking for administrator rights would send the user the wrong way
+        $msg = 'Zugriff auf die Datei verweigert. Meist ist sie schreibgeschützt, das Spiel hat sie noch offen (erst beenden), oder der „Überwachte Ordnerzugriff“ von Windows blockiert VELOX (Windows-Sicherheit > Viren- & Bedrohungsschutz > Ransomware-Schutz > App durch überwachten Ordnerzugriff zulassen). (' + $msg + ')'
+    }
+    elseif ($msg -match 'denied|verweigert|UnauthorizedAccess|Requested registry access is not allowed') {
         $msg = 'Zugriff verweigert – Administratorrechte nötig oder der Eintrag ist von Windows geschützt. (' + $msg + ')'
     }
     if ($Prefix) { return ($Prefix + ': ' + $msg) }

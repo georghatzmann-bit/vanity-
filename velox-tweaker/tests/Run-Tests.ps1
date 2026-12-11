@@ -331,6 +331,18 @@ Test-Case 'compat' 'Datum-/Zahlen-Parser in core/ sind kulturunabhängig (ein de
     Assert-True ($bad.Count -eq 0) ('Parser ohne feste Kultur: ' + ($bad -join ' | '))
 }
 
+Test-Case 'compat' 'Fehlertext "Zugriff verweigert": Datei = Hinweis auf schreibgeschützt/Spiel offen/Überwachter Ordnerzugriff, Registry = Administratorrechte' {
+    $f1 = Get-VxErrorText ([Exception]'Access to the path ''C:\Users\x\Documents\Rockstar Games\GTA V\settings.xml'' is denied.')
+    $f2 = Get-VxErrorText ([Exception]'Der Zugriff auf den Pfad "C:\Users\x\Documents\settings.xml" wurde verweigert.')
+    foreach ($t in @($f1, $f2)) { Assert-True ($t -match 'Überwachte' -and $t -match 'schreibgeschützt' -and $t -notmatch 'Administratorrechte nötig') ('Datei: ' + $t) }
+    $r = Get-VxErrorText ([Exception]'Requested registry access is not allowed.')
+    Assert-True ($r -match 'Administratorrechte nötig' -and $r -notmatch 'Überwachte') ('Registry: ' + $r)
+    $u1 = Get-VxErrorText ([Exception]'The process cannot access the file ''C:\x\a.ini'' because it is being used by another process.')
+    $u2 = Get-VxErrorText ([Exception]'Der Prozess kann nicht auf die Datei "C:\x\a.ini" zugreifen, da sie von einem anderen Prozess verwendet wird.')
+    foreach ($t in @($u1, $u2)) { Assert-True ($t -match 'in Benutzung' -and $t -match 'Spiel') ('Datei in Benutzung: ' + $t) }
+    Assert-Equal 'Etwas ist schiefgegangen' (Get-VxErrorText ([Exception]'Etwas ist schiefgegangen')) 'andere Fehler bleiben unverändert'
+}
+
 Test-Case 'compat' 'core-Dateien haben keine Top-Level-Seiteneffekte' {
     foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $AppRoot 'core') -Filter '*.ps1')) {
         $tokens = $null; $errs = $null
