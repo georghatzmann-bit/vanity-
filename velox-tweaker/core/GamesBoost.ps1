@@ -116,7 +116,9 @@ function Test-VxGameRunning($E) {
 }
 
 function Test-VxSteamRunning {
-    foreach ($n in @(Get-VxGameRunningExes)) { if ($n -match '^(steam|steamwebhelper|steamservice)\.exe$') { return $true } }
+    # steam.exe / steamwebhelper.exe = the open Steam client that rewrites its settings on exit. SteamService.exe (the "Steam Client Service")
+    # is a Windows service that can linger after Steam was closed - it does not touch the settings, so it must not count (false "Steam läuft").
+    foreach ($n in @(Get-VxGameRunningExes)) { if ($n -match '^(steam|steamwebhelper)\.exe$') { return $true } }
     return $false
 }
 

@@ -535,6 +535,10 @@ Test-Case 'gamesv2' 'Startoptionen (Steam): nur bei geschlossenem Steam, nur aus
         $j = Invoke-TestJob 'game-profile-apply' ([pscustomobject]@{ id = $cs.id; level = 'custom'; effects = $eff })
         Assert-True (@($j.result.waiting | Where-Object { $_.why -eq 'steam-close' }).Count -eq 1) 'Steam läuft: VELOX wartet'
         Assert-Equal $sha0 (Get-FileSha $vdf) 'Datei unberührt'
+        $c.GamesProcesses = @('SteamService.exe')
+        Assert-True (-not (Test-VxSteamRunning)) 'Nur der Steam-Clientdienst (SteamService.exe) läuft: Steam ist zu, kein falsches "Schließ Steam zuerst"'
+        $c.GamesProcesses = @('steamwebhelper.exe')
+        Assert-True (Test-VxSteamRunning) 'steamwebhelper.exe gehört zum offenen Steam'
         $c.GamesProcesses = @()
         $j = Invoke-TestJob 'game-profile-apply' ([pscustomobject]@{ id = $cs.id; level = 'custom'; effects = $eff })
         Assert-True ($j.result.applied -contains 'launch') ('angewendet: ' + (($j.result.failed | ForEach-Object { $_.error }) -join ';'))

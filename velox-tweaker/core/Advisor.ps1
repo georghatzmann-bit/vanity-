@@ -459,7 +459,15 @@ function Get-VxFindings($VxProfile, [string]$Goal, [switch]$All) {
         $slow = $false; $typical = ''
         if ($type -eq 'DDR4' -and $conf -gt 0 -and $conf -le 2400) { $slow = $true; $typical = '3200 bis 3600' }
         if ($type -eq 'DDR5' -and $conf -gt 0 -and $conf -le 4800) { $slow = $true; $typical = '6000' }
-        if ($slow) {
+        # Only when the module itself says it can do more (SMBIOS "Speed" clearly above what runs) is that a finding to act on.
+        # Office / ready-made PCs and laptops ship plain DDR4-2400 / DDR5-4800 sticks that have no XMP/EXPO profile at all: there the
+        # speed is simply the stick's top speed, so it is only a hint (the BIOS check tells whether a profile exists).
+        $rated = [int](Get-VxProp $ram 'speedMHz' 0)
+        $proven = ($rated -gt ($conf + 100))
+        if ($slow -and -not $proven) {
+            [void]$f.Add((New-VxFinding 'xmp' 'info' ("Arbeitsspeicher läuft mit {0} MHz (Grundtempo)" -f $conf) ("Dein {0}-RAM läuft mit {1} MHz. Das ist bei vielen Fertig-PCs und Laptops schon das Höchsttempo des Speichers. Hat dein Speicher ein XMP- bzw. EXPO-Profil (steht auf dem Aufkleber, oft {2} MHz), bringt es in CPU-lastigen Spielen mehr FPS – ob es eines gibt, zeigt der BIOS-Check. Ein Profil schaltest du nur im BIOS ein, nicht per Software." -f $type, $conf, $typical) $null))
+        }
+        elseif ($slow) {
             $sev = 'warn'; $extra = ''
             if ($isLaptop) { $sev = 'info'; $extra = ' Bei Laptops geht das nur, wenn das BIOS diese Option anbietet.' }
             [void]$f.Add((New-VxFinding 'xmp' $sev ("Arbeitsspeicher läuft nur mit {0} MHz" -f $conf) ("Dein {0}-RAM läuft mit {1} MHz, typisch sind {2} MHz. Schalte im BIOS das XMP- bzw. EXPO-Profil ein – das bringt in CPU-lastigen Spielen oft spürbar mehr FPS. Das geht nur im BIOS, nicht per Software.{3}" -f $type, $conf, $typical, $extra) $null))
@@ -520,7 +528,7 @@ function Get-VxFindings($VxProfile, [string]$Goal, [switch]$All) {
     # ---- uptime
     $up = Get-VxProp $VxProfile 'uptimeHours'
     if ($null -ne $up -and [double]$up -gt 168) {
-        [void]$f.Add((New-VxFinding 'uptime' 'info' ("Seit {0} Tagen kein Neustart" -f [math]::Floor([double]$up / 24)) 'Ein Neustart räumt den Arbeitsspeicher auf und schließt hängende Hintergrundprozesse. Danach läuft der PC meist runder.' $null))
+        [void]$f.Add((New-VxFinding 'uptime' 'info' ("Seit {0} Tagen kein Neustart" -f [math]::Floor([double]$up / 24)) 'Ein Neustart räumt den Arbeitsspeicher auf und schließt hängende Hintergrundprozesse. Danach läuft der PC meist runder. Wichtig: Mit dem Windows-Schnellstart zählt „Herunterfahren“ nicht – wähle im Startmenü „Neu starten“.' $null))
     }
     # ---- startup apps
     $sc = Get-VxProp $VxProfile 'startupCount'

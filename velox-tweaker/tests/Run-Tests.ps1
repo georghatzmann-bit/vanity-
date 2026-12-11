@@ -851,6 +851,24 @@ Test-Case 'advisor' 'Desktop vs. Laptop, Ziele, Hardware-Regeln, Befunde, determ
     Assert-True ($afterRun.score -gt $before.score) ("Score steigt nach dem Anwenden ({0} -> {1})" -f $before.score, $afterRun.score)
 }
 
+Test-Case 'advisor' 'Befund "Arbeitsspeicher": Fertig-PC mit DDR4-2400 / DDR5-4800 ohne Profil ist nur ein Hinweis, ein Modul mit höherer Nennfrequenz bleibt Warnung' {
+    $ctx = New-TestContext
+    $desk = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject (Get-VxSimProfile 'desktop') -Depth 12))
+    foreach ($case in @(@('DDR4', 2400, 2400), @('DDR5', 4800, 4800), @('DDR4', 2133, 2133))) {
+        $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
+        $p.ram.type = $case[0]; $p.ram.speedMHz = $case[1]; $p.ram.configuredMHz = $case[2]
+        $x = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'xmp' })[0]
+        Assert-True ($null -ne $x -and $x.severity -eq 'info' -and $x.title -match 'Grundtempo' -and $x.title -notmatch 'nur') ("{0} {1} MHz ohne höhere Nennfrequenz: nur ein Hinweis, kein 'läuft nur mit'" -f $case[0], $case[2])
+        Assert-True ($x.detail -match 'BIOS-Check' -and $null -eq $x.fix) 'Hinweis verweist auf den BIOS-Check'
+    }
+    $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
+    $p.ram.type = 'DDR4'; $p.ram.speedMHz = 3200; $p.ram.configuredMHz = 2133
+    $x = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'xmp' })[0]
+    Assert-True ($x.severity -eq 'warn' -and $x.title -match 'nur mit 2133') 'Modul kann 3200, läuft mit 2133: weiter eine Warnung'
+    $up = @(Get-VxFindings $desk 'gaming' -All | Where-Object { $_.id -eq 'uptime' })[0]
+    Assert-True ($null -ne $up -and $up.detail -match 'Neu starten' -and $up.detail -match 'Schnellstart') 'Laufzeit-Hinweis nennt Neu starten statt Herunterfahren (Schnellstart)'
+}
+
 Test-Case 'advisor' 'Smart-Analyse (echter Katalog): Plan-Größe je Ziel, Score-Eichung, 100 nur komplett, Texte deutsch' {
     $realData = Join-Path $AppRoot 'data'
     if (-not (Test-Path -LiteralPath (Join-Path $realData 'tweaks'))) { Add-Note 'echter Katalog fehlt - Advisor-Eichung übersprungen.'; return }
@@ -3821,6 +3839,9 @@ Test-Case 'ai' 'Claude Code einrichten: echter Ablauf gegen einen Mock-Download 
 
 # ==================================================================== aigate (VELOX 4.1: Claude-Code-Freischaltung + KI-Analyse, tests/AiGate.Tests.ps1)
 . (Join-Path $TestRoot 'AiGate.Tests.ps1')
+
+# ==================================================================== biosone (VELOX 4.2: BIOS maximal automatisch - optionale Ziele von Claude Code, harte Grenzen, Ein-Klick, tests/BiosOneClick.Tests.ps1)
+. (Join-Path $TestRoot 'BiosOneClick.Tests.ps1')
 
 # ------------------------------------------------------------------ summary
 foreach ($d in $script:TempDirs) { try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop } catch { $null = $_ } }
