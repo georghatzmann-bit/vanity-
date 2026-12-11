@@ -6292,7 +6292,7 @@
               "reason": "",
               "serial": "A1B2C3D4",
               "sizeBytes": 15938355200,
-              "sizeText": "14.8 GB"
+              "sizeText": "14,8 GB"
             },
             {
               "eligible": false,
@@ -6302,7 +6302,7 @@
               "reason": "Größer als 32 GB – Windows kann so große Sticks nicht als FAT32 formatieren, und das BIOS liest FAT32. Nimm einen kleineren Stick.",
               "serial": "0F0F0F0F",
               "sizeBytes": 63999000000,
-              "sizeText": "59.6 GB"
+              "sizeText": "59,6 GB"
             }
           ],
           "enabled": true,

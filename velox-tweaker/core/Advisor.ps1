@@ -70,9 +70,22 @@ function Test-VxIsLaptop($VxProfile) {
 
 # Ryzen X3D CPUs with two chiplets (7900X3D, 7950X3D, 9900X3D, 9950X3D) need "Ausbalanciert" and
 # core parking: AMD's driver parks the second chiplet so games run on the V-Cache cores.
+# The one place that reads an X3D name: @{ x3d = bool; number = 7950; dual = bool }. Desktop 7900/7950/9900/9950X3D and the
+# mobile HX3D chips (7945HX3D, 9955HX3D) have two chiplets with only one holding the 3D V-Cache.
+function Get-VxX3dName([string]$Name) {
+    $r = @{ x3d = $false; number = 0; dual = $false }
+    $m = [regex]::Match([string]$Name, '(?i)\b(\d{4})(HX|X)3D\b')
+    if (-not $m.Success) { return $r }
+    $num = [int]$m.Groups[1].Value
+    $r.x3d = $true; $r.number = $num
+    if ($m.Groups[2].Value.ToUpperInvariant() -eq 'HX') { $r.dual = (@(7945, 9955) -contains $num) }
+    else { $r.dual = (@(7900, 7950, 9900, 9950) -contains $num) }
+    return $r
+}
+
 function Test-VxDualCcdX3d($VxProfile) {
     $n = [string](Get-VxProp (Get-VxProp $VxProfile 'cpu') 'name' '')
-    return ($n -match '(?i)\b(7900|7950|9900|9950)X3D\b')
+    return [bool](Get-VxX3dName $n).dual
 }
 
 # Tweaks that fight AMD's chiplet scheduling on dual-CCD X3D CPUs: power plans, core parking, and

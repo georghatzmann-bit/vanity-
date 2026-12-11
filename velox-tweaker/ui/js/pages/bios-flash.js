@@ -6,7 +6,7 @@
 // VELOX flasht nie selbst. Backend: jobs bios-usb-list / bios-usb-prepare / bios-tool-open / bios-reboot (core/BiosFlash.ps1, BiosBoard.ps1).
 // Simple view: the three steps and one button. "Erweitert" adds the Flashback way, the file name, checksum and source address.
 import { icon } from '../icons.js';
-import { h, button, badge, toast, dialog, checkbox, segmented } from '../ui.js';
+import { h, button, badge, toast, dialog, checkbox, segmented, fmtNumber } from '../ui.js';
 
 const arr = (x) => Array.isArray(x) ? x : (x === null || x === undefined ? [] : [x]);
 const done = (job) => !!job && job.status === 'done' && !!job.result;
@@ -121,7 +121,7 @@ export function renderFlash(u, deps) {
     }
     if (f.file) {
       adv.appendChild(h('div', { class: 'ba-tech', 'data-testid': 'bios-flash-file' },
-        h('div', {}, h('span', { class: 'muted', text: 'Datei: ' }), h('code', { text: f.file.name + (f.file.size ? ' (' + Math.round(f.file.size / 1048576 * 10) / 10 + ' MB)' : '') })),
+        h('div', {}, h('span', { class: 'muted', text: 'Datei: ' }), h('code', { text: f.file.name + (f.file.size ? ' (' + fmtNumber(f.file.size / 1048576, 1) + ' MB)' : '') })),
         h('div', {}, h('span', { class: 'muted', text: 'Prüfsumme: ' }), h('code', { text: f.file.hasChecksum ? (f.file.hashAlgo || '').toUpperCase() + ' – vom Hersteller, wird vor dem Stick geprüft' : 'der Hersteller nennt keine – VELOX prüft stattdessen, ob die Datei zu deinem Board gehört' })),
         h('div', {}, h('span', { class: 'muted', text: 'Quelle: ' }), h('span', { text: f.sourceConfirmed ? 'offizielle Support-Schnittstelle des Herstellers (von VELOX geprüft)' : 'öffentliche Support-Seite des Herstellers (Aufbau nicht bestätigt – im Zweifel greift der Download-Ordner-Weg)' }))));
     }

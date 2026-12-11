@@ -304,8 +304,8 @@ function Get-VxLabCpuInfo([switch]$Refresh) {
         [void]$ccds.Add([ordered]@{ index = $i; l3MB = [int]([long]$c.size / 1MB); group = [int]$c.group; firstThread = $first; lastThread = $last; threads = (Get-VxBitCount $m); mask = ('0x{0:X16}' -f $m); vcache = $false })
         $i++
     }
-    $isX3d = ($name -match '(?i)\b\d{4}X3D\b')
-    $dualName = ($name -match '(?i)\b(7900|7950|9900|9950)X3D\b')
+    $isX3d = [bool](Get-VxX3dName $name).x3d
+    $dualName = [bool](Get-VxX3dName $name).dual
     $vmask = $null
     if ($ccds.Count -ge 2 -and $maxSize -gt $minSize) {
         foreach ($c in $ccds) { if ([int]$c.l3MB -eq [int]($maxSize / 1MB)) { $c.vcache = $true; $vmask = $c.mask; break } }

@@ -331,6 +331,19 @@ Test-Case 'compat' 'Datum-/Zahlen-Parser in core/ sind kulturunabhängig (ein de
     Assert-True ($bad.Count -eq 0) ('Parser ohne feste Kultur: ' + ($bad -join ' | '))
 }
 
+Test-Case 'compat' 'Stick-Größen sind immer deutsch formatiert (egal welche Kultur der PC hat); X3D-Namen: auch mobile HX3D mit zwei Chiplets' {
+    Assert-Equal '14,8 GB' (Format-VxStickSize (14.8 * 1GB)) 'GB mit Komma'
+    Assert-Equal '16 GB' (Format-VxStickSize (16 * 1GB)) 'ganze GB ohne ,0'
+    Assert-Equal '512 MB' (Format-VxStickSize (512 * 1MB)) 'MB'
+    foreach ($c in @(@('AMD Ryzen 9 7950X3D 16-Core Processor', $true, $true), @('AMD Ryzen 9 9950X3D', $true, $true), @('AMD Ryzen 9 7945HX3D', $true, $true),
+            @('AMD Ryzen 9 9955HX3D', $true, $true), @('AMD Ryzen 7 5800X3D 8-Core Processor', $true, $false), @('AMD Ryzen 7 7800X3D', $true, $false),
+            @('AMD Ryzen 7 9800X3D', $true, $false), @('AMD Ryzen 9 7945HX', $false, $false), @('Intel(R) Core(TM) i7-13700K', $false, $false))) {
+        $x = Get-VxX3dName $c[0]
+        Assert-True ($x.x3d -eq $c[1] -and $x.dual -eq $c[2]) ('{0}: x3d {1}, dual {2}' -f $c[0], $x.x3d, $x.dual)
+    }
+    Assert-True ((Test-VxDualCcdX3d @{ cpu = @{ name = 'AMD Ryzen 9 7945HX3D' } }) -eq $true) 'Advisor kennt HX3D als Dual-CCD'
+}
+
 Test-Case 'compat' 'Format-VxBytes: die nächste Einheit beginnt dort, wo die gerundete Zahl "1.024" hieße' {
     Assert-Equal '500 B' (Format-VxBytes 500) 'B'
     Assert-Equal '1 KB' (Format-VxBytes 1500) 'KB'

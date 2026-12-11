@@ -264,13 +264,14 @@ function Get-VxCpuTags([string]$Name) {
     $mobile = ($n -match '(?i)\b\d{4,5}(H|HS|HX|U|P)\b') -or ($n -match '(?i)\bHX\b|\bmobile\b|\blaptop\b')
     if ($n -match '(?i)ryzen') {
         $tags.Add('ryzen')
-        if ($n -match '(?i)\b(\d{4})X3D\b') {
-            $num = [int]$Matches[1]
+        $x3n = Get-VxX3dName $n
+        if ($x3n.x3d) {
+            $num = [int]$x3n.number
             $tags.Add('x3d')
             if ($num -lt 7000) { $tags.Add('x3d-locked') }
             else {
                 $tags.Add('x3d-tunable')
-                if (@(7900, 7950, 9900, 9950) -contains $num) { $tags.Add('x3d-dual') }
+                if ($x3n.dual) { $tags.Add('x3d-dual') }
             }
         }
         if ($n -match '(?i)ryzen\s+(?:threadripper\s+)?\d\s+(?:pro\s+)?(\d)(\d{3})' -and -not $mobile) {

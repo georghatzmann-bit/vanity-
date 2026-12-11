@@ -28,8 +28,9 @@ function Test-VxBiosFlashSimulated { return ($global:VxCtx.Simulate -or -not $gl
 # ------------------------------------------------------------------ the sticks
 
 function Format-VxStickSize([double]$Bytes) {
-    if ($Bytes -ge 1GB) { return ('{0:0.#} GB' -f ($Bytes / 1GB)) }
-    return ('{0:0} MB' -f ($Bytes / 1MB))
+    # always German ("14,8 GB"), whatever the PC's culture: the test snapshots must not depend on it
+    if ($Bytes -ge 1GB) { return ((Format-VxNumber ($Bytes / 1GB) 1) + ' GB').Replace(',0 GB', ' GB') }
+    return ((Format-VxNumber ($Bytes / 1MB) 0) + ' MB')
 }
 
 # Removable drives only. A system drive and fixed disks never show up, not even greyed out. A removable drive that cannot be
