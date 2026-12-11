@@ -1320,8 +1320,10 @@ function openPalette() {
     const acts = actions.filter(a => !a.when || a.when()).map(a => Object.assign({ kind: 'action', s: Math.max(textScore(q, a.label) * 3, textScore(q, a.hint)) }, a)).filter(x => x.s > 0);
     let tw = [];
     if (q.length >= 2) {
-      tw = ctx.tweaks.filter(t => (t.kind || 'toggle') === 'toggle').map(t => ({ t, s: tweakScore(q, t, ctx.catName(t.category)) + (ctx.applicable(t) ? 0.05 : 0) + (Number(t.impact) || 1) * 0.01 }))
-        .filter(x => x.s > 0.05).sort((a, b) => b.s - a.s).slice(0, 30)
+      // the match decides first: the small bonuses (applicable, impact) only order real matches - added before the filter they let EVERY tweak through
+      tw = ctx.tweaks.filter(t => (t.kind || 'toggle') === 'toggle').map(t => ({ t, m: tweakScore(q, t, ctx.catName(t.category)) }))
+        .filter(x => x.m > 0).map(({ t, m }) => ({ t, s: m + (ctx.applicable(t) ? 0.05 : 0) + (Number(t.impact) || 1) * 0.01 }))
+        .sort((a, b) => b.s - a.s).slice(0, 30)
         .map(({ t, s }) => ({ kind: 'tweak', t, label: t.name, hint: ctx.catName(t.category), icon: (ctx.catById.get(t.category) || {}).icon || 'sliders', s }));
     }
     // with a query, the group holding the best match comes first ("Sicherungen" opens the page)

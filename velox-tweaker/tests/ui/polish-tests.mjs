@@ -132,6 +132,27 @@ export function registerPolish(H) {
     assert(sizes.join('|') === '1 MB|1 GB|500 B|2 KB|5 MB|1,5 GB', 'sizes never read 1.024: ' + sizes.join('|'));
   });
 
+  // The command palette (Strg K) once listed ~30 arbitrary tweaks for a query that matches nothing ("qqqq", a typo): the bonus for
+  // "applicable" and "impact" was added before the "is it a match" filter.
+  test('Feinschliff: Suche (Strg K) zeigt bei Unsinn "Nichts gefunden", bei einem Treffer nur Treffer', async (t) => {
+    const page = await openApp(t, 'overview');
+    const ask = async (q) => {
+      await page.keyboard.press('Control+k');
+      const inp = page.locator('.palette-input');
+      await inp.waitFor({ timeout: 10000 });
+      await inp.fill(q);
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => ({ empty: !!document.querySelector('.palette-empty'), tweaks: Array.from(document.querySelectorAll('.palette-item')).length, labels: Array.from(document.querySelectorAll('.palette-label')).map(e => e.textContent) }));
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(350);
+      return r;
+    };
+    for (const q of ['qqqqqq', 'zzzxxy', 'asdfgh']) { const r = await ask(q); assert(r.empty && r.tweaks === 0, '"' + q + '" matches nothing: ' + JSON.stringify(r).slice(0, 200)); }
+    const ping = await ask('ping');
+    assert(!ping.empty && ping.tweaks > 3 && ping.tweaks <= 40, 'a real word still finds the tweaks: ' + ping.tweaks);
+    assert(ping.labels.some(l => /ping|netzwerk|nagle|latenz|dns/i.test(l)), 'and they are about it: ' + ping.labels.slice(0, 5).join(' | '));
+  });
+
   // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
   // touch another owner's switch (core/Extras.ps1) - the card must say so instead of "wieder normal" (it once told a lie and changed nothing).
   test('Spiele: Vorrang durch eine Anpassung - "Rückgängig" auf der Karte sagt ehrlich, woher er kommt, und führt zur Anpassung', async (t) => {
