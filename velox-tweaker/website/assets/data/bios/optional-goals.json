@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "comment": "VELOX 4.2 - OPTIONALE BIOS-Ziele, die Claude Code (KI-Analyse) zusaetzlich auswaehlen und VORAUSWAEHLEN darf, aber nur Herstellerstufen 'Standard / Auto / an' - nie manuelle Werte. Alles abwaehlbar, jede Auswahl mit Begruendung aus den Fakten. Die harten Grenzen (limits) erzwingt das Backend (core/BiosPlan.ps1 Test-VxBiosManualGoal, core/AiAnalyze.ps1 ConvertTo-VxAnalysisResult), nicht die Oberflaeche. Die Texte stehen NICHT in recommendations.json (die Webseite haelt davon eine Kopie).",
+  "levels": ["on", "auto", "standard"],
+  "limits": {
+    "manualIds": ["power-limits", "mem-timings", "amd-pbo", "x3d-locked", "fan-curve"],
+    "manualPattern": "(?i)volt|vcore|vddio|vsoc|vdd|dram.?v|clock|takt|multipl|ratio|bclk|overclock|\\boc\\b|curve|undervolt|offset|timing|trfc|trcd|tcl|power.?limit|\\bpl[12]\\b|ppt|tdc|edc|tdp|llc|load.?line|fan.?curve|luefterkurve|lüfterkurve|manual",
+    "manualLevels": ["manual", "custom", "offset", "overclock", "undervolt", "overvolt", "aggressive", "max", "manuell"],
+    "neverOffGoals": ["secure-boot", "tpm"],
+    "offLevels": ["off", "disabled", "disable", "aus"],
+    "antiCheatPattern": "(?i)valorant|vanguard|vgc|faceit|fivem|riot|league of legends|battleye|easy ?anti|\\beac\\b",
+    "antiCheatNeeds": ["secureBoot", "tpm"],
+    "text": "Spannungen, Takte, Multiplikatoren, Curve-Optimizer-Werte, RAM-Timings und -Spannung, Leistungsgrenzen über den Herstellerwerten, Lüfterkurven und das Abschalten von Secure Boot oder TPM fasst VELOX nie automatisch an – und wählt sie nie vor."
+  },
+  "standardPreselect": ["ram-profile", "rebar", "gpu-pcie", "intel-baseline", "pbo-standard", "fan-profile", "power-auto"],
+  "preselectWhenNeeded": ["secure-boot", "tpm"],
+  "hintOnly": ["c-states", "dual-channel", "ftpm-stutter", "amd-mcr", "fast-boot"],
+  "optional": [
+    {
+      "id": "pbo-standard", "code": "ps", "risk": "safe", "level": "auto",
+      "title": "Precision Boost Overdrive: Hersteller-Standard",
+      "levelText": "„Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte",
+      "why": "Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. In der Stufe „Auto / Enabled“ entscheidet das Board nach den Herstellerwerten – du stellst keine Spannung und keinen Takt von Hand ein.",
+      "info": "Nur die Hersteller-Stufe. Curve Optimizer, eigene Limits und Spannungen bleiben bewusst aus. Bei „Auto“ ist meist schon alles richtig – VELOX prüft es nur und führt dich zur Stelle.",
+      "when": { "formFactor": "desktop", "cpuTags": ["ryzen-tunable"] },
+      "steps": {
+        "generic": ["Im Bereich „AMD Overclocking“ bzw. „Precision Boost Overdrive“ suchen.", "„Precision Boost Overdrive“ auf „Auto“ oder „Enabled“ – „PBO Limits“ auf „Auto“ lassen, keine Werte eintragen.", "F10 → speichern und neu starten."],
+        "asus": ["Advanced Mode (F7) → „Advanced“ → „AMD Overclocking“ → „Precision Boost Overdrive“.", "„Precision Boost Overdrive“ auf „Auto“ oder „Enabled“, „PBO Limits“ auf „Auto“ (keine Werte).", "F10 → speichern und neu starten."],
+        "msi": ["Advanced Mode (F7) → „OC“ → „Advanced CPU Configuration“ → „Precision Boost Overdrive“.", "Auf „Auto“ oder „Enabled“ stellen, „PBO Limits“ auf „Auto“ (keine Werte).", "F10 → speichern und neu starten."],
+        "gigabyte": ["Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.", "Auf „Auto“ oder „Enabled“ stellen, „PBO Limits“ auf „Auto“ (keine Werte).", "F10 → speichern und neu starten."],
+        "asrock": ["Advanced Mode (F6) → „Advanced“ → „AMD Overclocking“ → „Precision Boost Overdrive“.", "Auf „Auto“ oder „Enabled“ stellen, „PBO Limits“ auf „Auto“ (keine Werte).", "F10 → speichern und neu starten."]
+      }
+    },
+    {
+      "id": "fan-profile", "code": "fp", "risk": "safe", "level": "standard",
+      "title": "Lüfterprofil: „Standard“",
+      "levelText": "Profil „Standard“ (oder „Performance“) – keine eigene Kurve",
+      "why": "Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Kühle Chips halten ihren Boost-Takt länger.",
+      "info": "Nur ein fertiges Profil des Herstellers. Eigene Lüfterkurven zieht VELOX nie für dich.",
+      "when": { "formFactor": "desktop" },
+      "steps": {
+        "generic": ["Im BIOS nach „Fan“, „Lüfter“ oder „Hardware Monitor“ suchen.", "Für den CPU-Lüfter das Profil „Standard“ (oder „Performance“) wählen.", "F10 → speichern und neu starten."],
+        "asus": ["„Q-Fan Control“ öffnen (F6 oder im EZ Mode).", "Für „CPU Fan“ das Profil „Standard“ (oder „Performance“) wählen.", "F10 → speichern und neu starten."],
+        "msi": ["Im EZ Mode unten „Hardware Monitor“ öffnen.", "Für den CPU-Lüfter „Smart Fan Mode“ an und ein fertiges Profil („Standard“ / „Silent“ / „Performance“) wählen.", "F10 → speichern und neu starten."],
+        "gigabyte": ["„Smart Fan 6“ öffnen (F6).", "Für „CPU_FAN“ das Profil „Normal“ (oder „Performance“) wählen.", "F10 → speichern und neu starten."],
+        "asrock": ["Advanced Mode (F6) → „H/W Monitor“ → „FAN-Tastic Tuning“.", "Für den CPU-Lüfter das Profil „Standard“ (oder „Performance“) wählen.", "F10 → speichern und neu starten."]
+      }
+    },
+    {
+      "id": "power-auto", "code": "pa", "risk": "safe", "level": "auto",
+      "title": "Energiesparen und C-States: „Auto“",
+      "levelText": "Alles auf „Auto“ / „Enabled“ – Herstellerstandard",
+      "why": "Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Das ist der Standard des Herstellers – VELOX führt dich nur sicher auf ihn zurück, falls dort früher etwas abgeschaltet wurde.",
+      "info": "Nur der Herstellerstandard. Abschalten ist nur bei echten Rucklern sinnvoll – das entscheidest du später selbst, VELOX wählt es nie vor.",
+      "when": { "formFactor": "desktop" },
+      "steps": {
+        "generic": {
+          "amd": ["„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“ auf „Auto“.", "F10 → speichern und neu starten."],
+          "intel": ["„Advanced“ → „CPU Configuration“ → „CPU Power Management“ → „CPU C-States“ auf „Auto“ oder „Enabled“.", "F10 → speichern und neu starten."],
+          "any": ["Nach „C-State“ suchen und auf „Auto“ oder „Enabled“ stellen.", "F10 → speichern und neu starten."]
+        }
+      }
+    }
+  ]
+}

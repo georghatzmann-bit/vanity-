@@ -5,12 +5,15 @@
  *             [&w=<warning codes>][&g=<game codes>][&b=<board>][&i=<bios version>][&d=YYYYMMDD]
  * Everything about the PC lives in the fragment, which browsers never send to a server.
  * This script reads it locally and never sends it anywhere: the only request it makes is
- * for the static texts (assets/data/bios/recommendations.json, a copy of
- * data/bios/recommendations.json), and that URL never contains the fragment.
+ * for the static texts (assets/data/bios/recommendations.json and optional-goals.json, byte-identical
+ * copies of data/bios/), and those URLs never contain the fragment.
+ * VELOX 4.2: the optional goals Claude Code may preselect (optional-goals.json, codes ps / fp / pa) are known too.
+ * They only ever carry vendor levels (Auto / Standard / on), so the page shows their level text, never a value.
  * All texts are rendered with textContent. Ticks live in localStorage only. */
 (function () {
   'use strict';
   var DATA_URL = 'assets/data/bios/recommendations.json';
+  var GOALS_URL = 'assets/data/bios/optional-goals.json';
   var STORE_PREFIX = 'velox.bios.';
   var STORE_MAX = 20;
   var VENDORS = ['asus', 'msi', 'gigabyte', 'asrock', 'generic'];
@@ -22,6 +25,7 @@
   var doc = document;
   var $ = function (id) { return doc.getElementById(id); };
   var data = null;          // recommendations.json
+  var goals = [];           // optional-goals.json: the 4.2 goals Claude Code may pick (a newer app sends their codes)
   var state = null;         // parsed link
   var done = {};            // code -> true (ticked on this phone)
   var storeKey = '';
@@ -178,6 +182,12 @@
     li.appendChild(chips);
 
     if (item.why) li.appendChild(el('p', 'why', item.why));
+    if (item.levelText) {   // 4.2 goals: always a vendor level, never a value of your own
+      var lv = el('p', 'level');
+      lv.appendChild(el('strong', '', 'Einstellung: '));
+      lv.appendChild(doc.createTextNode(item.levelText));
+      li.appendChild(lv);
+    }
     var forGames = gamesFor(item.feature);
     if (forGames.length) {
       var fg = el('p', 'for-games');
@@ -270,6 +280,7 @@
     // the lists, in the order of the link
     var byCode = {};
     (data.items || []).forEach(function (it) { if (it && it.code) byCode[it.code] = it; });
+    goals.forEach(function (g) { if (g && g.code && !byCode[g.code]) byCode[g.code] = Object.assign({}, g, { section: 'core', pick: true }); });   // the recommendations win on a clash
     var core = $('core-list'), opt = $('optional-list');
     core.textContent = ''; opt.textContent = '';
     coreEntries = [];
@@ -378,11 +389,15 @@
   }
 
   // ------------------------------------------------------------ start
-  function load() {
-    return fetch(DATA_URL, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
+  function fetchJson(url) {
+    return fetch(url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     });
+  }
+  function load() {
+    var extra = fetchJson(GOALS_URL).then(function (j) { return j && Array.isArray(j.optional) ? j.optional : []; }).catch(function () { return []; });   // a missing goals file only hides the 4.2 goals
+    return Promise.all([fetchJson(DATA_URL), extra]).then(function (r) { goals = r[1]; return r[0]; });
   }
   function route() {
     var raw = location.hash.replace(/^#/, '');

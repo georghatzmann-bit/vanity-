@@ -27,7 +27,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 | `assets/img/app/start-<thema>-{1360,2040,m}.webp` | Echte Start-Ansicht der VELOX-4-App (Testmodus, Beispieldaten) in allen 8 Farbthemen – erzeugt von `tools/capture-screens.mjs`; `-m` ist dieselbe App in einem schmalen Fenster (620 px, 4:5) |
 | `assets/img/og.png` | Vorschaubild für Social Media – erzeugt von `tests/make-assets.mjs` |
 | `assets/data/stats.json` | **erzeugt** aus `velox-tweaker/data/` und `brand/` (499 Tweaks usw.; die echten Tweak-Zeilen der Demos, die Wirkungs-Texte aus `data/games/boost.json`, die BIOS-Ziele aus `data/bios/vendor-settings.json`, die Bereiche und Reiter aus `data/register.json`) |
-| `assets/data/bios/recommendations.json` | Kopie von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) |
+| `assets/data/bios/recommendations.json`, `optional-goals.json` | Kopien von `velox-tweaker/data/bios/recommendations.json` (Texte der BIOS-Checkliste) und `optional-goals.json` (die optionalen Ziele, die Claude Code auf Herstellerstufen vorwählen darf: Codes `ps`, `fp`, `pa`; die Checkliste kennt sie, sobald die App sie im Link schickt) – beide byte-gleich, der Test prüft es |
 | `tools/` | `build-stats.mjs`, `capture-screens.mjs` |
 | `tests/` | Automatische Tests und Bild-Erzeugung (werden nicht gebraucht, um die Seite zu zeigen) |
 
@@ -62,8 +62,8 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
    die BIOS-Ziele oder das Menü (`register.json`): `node velox-tweaker/website/tools/build-stats.mjs` ausführen; der Test sagt genau, welche Zahl
    oder welcher Demo-Text auf der Seite nicht mehr stimmt (Elemente mit `data-count="…"` in `faq.html` und in der Bereiche-Demo, die Zeilen der
    Demos in `index.html`). Welche echten Tweaks die Demos zeigen, steht in `tools/build-stats.mjs` (`PLAN_DEMO`, `PROFI_DEMO_IDS`, `BOOST_DEMO_IDS`, `BIOS_DEMO_IDS`).
-5. **BIOS-Texte geändert?** `velox-tweaker/data/bios/recommendations.json` wieder nach
-   `assets/data/bios/recommendations.json` kopieren.
+5. **BIOS-Texte geändert?** `velox-tweaker/data/bios/recommendations.json` und `optional-goals.json` wieder nach
+   `assets/data/bios/` kopieren. Die Aussagen der FAQ und der BIOS-Karte (Was wählt Claude Code vor, was nie) prüft der Test gegen `optional-goals.json`: Kommt ein Ziel dazu, sagt er, welcher Satz fehlt.
 6. **App sieht anders aus?** `node velox-tweaker/website/tools/capture-screens.mjs` – fotografiert die Startseite der App
    (Testmodus, ohne die Karte „Dein Plan“ und ohne Hinweise) in allen Farbthemen, breit und in einem schmalen Fenster für das Handy (Mock-Backend, ändert
    nichts; braucht ImageMagick `convert`). Die Seite braucht danach keine Änderung.

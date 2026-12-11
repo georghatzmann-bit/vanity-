@@ -61,6 +61,17 @@ check('the inline wordmark in every page header is brand/wordmark.svg', PAGES.ev
 const recSrc = path.join(app, 'data/bios/recommendations.json'), recDst = path.join(site, 'assets/data/bios/recommendations.json');
 check('assets/data/bios/recommendations.json is a copy of data/bios/recommendations.json',
   fs.existsSync(recSrc) && fs.existsSync(recDst) && sha(recSrc) === sha(recDst), 'copy it again: cp data/bios/recommendations.json website/assets/data/bios/');
+// VELOX 4.2: the optional BIOS goals Claude Code may preselect live in their own file (not in recommendations.json, which is mirrored for the phone page);
+// the phone page keeps a byte-identical copy and knows their codes (ps, fp, pa) when a newer app sends them
+const goalSrc = path.join(app, 'data/bios/optional-goals.json'), goalDst = path.join(site, 'assets/data/bios/optional-goals.json');
+check('assets/data/bios/optional-goals.json is a byte-identical copy of data/bios/optional-goals.json', fs.existsSync(goalSrc) && fs.existsSync(goalDst) && sha(goalSrc) === sha(goalDst), 'copy it again: cp data/bios/optional-goals.json website/assets/data/bios/');
+const optGoals = JSON.parse(read(goalSrc)), recData = JSON.parse(read(recSrc));
+{
+  const taken = new Set([...recData.items, ...recData.warnings, ...recData.games].map((x) => x.code));
+  const codes = optGoals.optional.map((g) => g.code);
+  check(`optional-goals.json: every optional goal has a code (${codes.join(', ')}), a title, a level text, a reason and steps - and no code clashes with recommendations.json`,
+    optGoals.optional.length >= 3 && optGoals.optional.every((g) => g.code && g.title && g.levelText && g.why && g.steps && optGoals.levels.includes(g.level)) && new Set(codes).size === codes.length && codes.every((c) => !taken.has(c)));
+}
 
 // version, download link: config.js is the one place; the HTML fallbacks and VERSION agree
 const cfgSrc = read(path.join(site, 'assets/js/config.js'));
@@ -178,6 +189,48 @@ for (const [name, html] of [['index.html', indexHtml], ['faq.html', faq]]) {
   const flash = JSON.parse(read(path.join(app, 'data/bios/board-flash.json')));
   check('faq.html: BIOS update on ASUS/MSI/Gigabyte/ASRock is told as it is - finds the version (ASUS itself, the others via the download folder), USB stick, BIOS-Plan with menu paths, 2-3 keys, check afterwards, and VELOX still never flashes itself',
     ['fast automatisch', 'BIOS-Plan', 'Menüpfad', 'USB-Stick', 'Download-Ordner', '2–3 Tasten', 'prüft VELOX die neue Version nach', 'VELOX flasht nie selbst'].every((t) => faqNow.includes(t)) && /bei ASUS findet es sie selbst/.test(faqNow));
+  // VELOX 4.2 (data/bios/optional-goals.json + core/BiosPlan.ps1 Test-VxBiosManualGoal are the truth): what Claude Code may preselect and what never happens
+  {
+    const lim = optGoals.limits, biosPlanPs = read(path.join(app, 'core/BiosPlan.ps1')), aiPs = read(path.join(app, 'core/AiAnalyze.ps1'));
+    const item = (faqNow.match(/<summary>Was wählt Claude Code im BIOS vor – und was nie\?[\s\S]*?<\/details>/) || [''])[0].replace(/<[^>]+>/g, ' ');
+    const PICK = { 'ram-profile': 'RAM-Profil 1 (XMP/EXPO)', rebar: 'Resizable BAR mit Above 4G Decoding', 'pbo-standard': 'Precision Boost Overdrive auf „Auto“', 'power-auto': 'C-States auf „Auto“', 'gpu-pcie': 'PCIe-Geschwindigkeit der Grafikkarte auf „Auto“', 'fan-profile': 'Lüfterprofil „Standard“', 'intel-baseline': 'Baseline' };
+    const NEVER = { 'power-limits': 'Leistungsgrenzen', 'mem-timings': 'RAM-Timings', 'amd-pbo': 'Curve-Optimizer', 'x3d-locked': 'Takte', 'fan-curve': 'Lüfterkurven' };
+    const mapped = (map, ids) => ids.every((id) => map[id] !== undefined);
+    check('faq.html: the answer "Was wählt Claude Code im BIOS vor" names every preselected goal of optional-goals.json (a new goal in the data makes this fail until the page says it)', item.length > 400 && mapped(PICK, lim ? optGoals.standardPreselect : []) && optGoals.standardPreselect.every((id) => item.replace(/\s+/g, ' ').includes(PICK[id].replace(/^RAM-Profil 1 \(XMP\/EXPO\)$/, 'RAM-Profil 1'))), optGoals.standardPreselect.filter((id) => !PICK[id] || !item.replace(/\s+/g, ' ').includes(PICK[id])).join(','));
+    check('faq.html: Secure Boot and TPM only ON and only when an anti-cheat needs them (preselectWhenNeeded, neverOffGoals, antiCheatPattern of the data)',
+      JSON.stringify(optGoals.preselectWhenNeeded) === JSON.stringify(['secure-boot', 'tpm']) && JSON.stringify(lim.neverOffGoals) === JSON.stringify(['secure-boot', 'tpm']) && /Secure Boot und TPM gibt es nur zum\s+Einschalten/.test(item.replace(/\s+/g, ' ')) && /Anti-Cheat/.test(item) && /valorant/i.test(lim.antiCheatPattern) && /faceit/i.test(lim.antiCheatPattern) && /Valorant oder FACEIT/.test(item));
+    check('faq.html: the "never" list covers every hard limit of the data (manual ids, voltages and clocks, off levels of Secure Boot / TPM) - and only vendor levels (Auto, Standard, an) are preselected',
+      mapped(NEVER, lim.manualIds) && lim.manualIds.every((id) => item.includes(NEVER[id])) && /Spannungen/.test(item) && /Multiplikatoren und BCLK/.test(item) && /Abschalten von Secure Boot oder TPM/.test(item) && JSON.stringify(optGoals.levels) === JSON.stringify(['on', 'auto', 'standard']) && faqNow.includes('„Auto“, „Standard“, „an“'));
+    check('faq.html: "only a hint, never preselected" names goals the data marks hintOnly (and none of the preselected ones)',
+      ['dual-channel', 'ftpm-stutter', 'fast-boot'].every((id) => optGoals.hintOnly.includes(id) && !optGoals.standardPreselect.includes(id)) && /Dual-Channel/.test(item) && /fTPM/.test(item) && /Schnellstart/.test(item));
+    check('core/BiosPlan.ps1 and core/AiAnalyze.ps1 still enforce the limits the pages promise (Test-VxBiosManualGoal, Test-VxBiosSwitchOff, optional-goals.json)', /function Test-VxBiosManualGoal/.test(biosPlanPs) && /function Test-VxBiosSwitchOff/.test(biosPlanPs) && /optional-goals\.json/.test(biosPlanPs) && /Test-VxBiosManualGoal/.test(aiPs));
+    check('faq.html Sicherheit + index.html: "Im BIOS nie eigene Werte" and the BIOS card line say the same limits (no voltages, clocks, timings, fan curves; vendor levels only)',
+      /<h3>Im BIOS nie eigene Werte<\/h3><p>Spannungen, Takte, RAM-Timings, Leistungsgrenzen über dem Herstellerwert, eigene Lüfterkurven und das Abschalten von Secure Boot oder TPM fasst VELOX nie automatisch an/.test(faqNow) && /class="fine bl-opt">Claude Code wählt zusätzliche Ziele nur auf Herstellerstufen vor[^<]*Spannungen, Takte, Timings und Lüfterkurven fasst VELOX nie an/.test(indexHtml));
+    check('"Alles vorbereiten" is told the way the app does it (file officially or from the download folder, one stick with one erase tick, list with menu paths, restart with a countdown you can cancel, check afterwards; Dell/HP/Lenovo in one pass with one confirmation) and the 2-3 keys stay',
+      ['Alles vorbereiten', 'Download-Ordner', 'genau einen Haken', 'Countdown, den du abbrechen kannst', 'prüft VELOX von allein nach', '2–3 Tasten', 'in einem Durchgang'].every((t) => faqNow.includes(t)) && /Datei, Stick, Liste mit Menüpfaden, Neustart ins BIOS, Nachprüfung/.test(faqNow) && /Countdown zum Abbrechen/.test(indexHtml) && /alle passenden Punkte in einem Durchgang/.test(indexHtml));
+    check('faq.html: the changelog draft "4.2.0 Demnächst" tells the BIOS story (Alles vorbereiten, one pass on Dell/HP/Lenovo, vendor levels, the never list) and says it is not released yet', /<span class="ver">4\.2\.0<\/span><span class="tag-up">Demnächst<\/span>[\s\S]*?Alles vorbereiten[\s\S]*?Dell, HP und Lenovo: alle passenden Ziele in einem Durchgang[\s\S]*?Nie: manuelle Spannungen und Takte[\s\S]*?Noch nicht veröffentlicht/.test(faq));
+  }
+  // VELOX 4.2 PC-Doktor repariert (data/doctor/fixes.json + data/tweaks/repair.json are the truth): "Alles beheben", preselection, never-lists, the optional automatic run
+  {
+    const fx = JSON.parse(read(path.join(app, 'data/doctor/fixes.json'))).fixes, rep = JSON.parse(read(path.join(app, 'data/tweaks/repair.json'))), repList = Array.isArray(rep) ? rep : rep.tweaks;
+    const ans = (faqNow.match(/<summary>Kann der PC-Doktor Probleme auch beheben\?[\s\S]*?<\/details>/) || [''])[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const all = Object.entries(fx), pre = all.filter(([, f]) => f.preselect), auto = all.filter(([, f]) => f.auto);
+    check('data/doctor/fixes.json: what is preselected is safe, short and needs no restart; what is automatic also deletes nothing - the promises of the FAQ hold', pre.length >= 5 && pre.every(([, f]) => f.risk === 'safe' && !f.long && !f.reboot) && auto.length >= 2 && auto.every(([, f]) => f.risk === 'safe' && !f.deletes && !f.reboot && !f.long && f.preselect), pre.filter(([, f]) => f.risk !== 'safe' || f.long || f.reboot).map(([k]) => k).join(','));
+    const PRE = { 'free-space': 'Platz schaffen', 'defender-signatures': 'Virendefinitionen aktualisieren', 'firewall-on': 'Firewall', 'defender-realtime': 'Echtzeitschutz', trim: 'TRIM', 'time-sync': 'Uhrzeit' }, LONG = { 'system-files': 'Systemdateien prüfen', 'update-repair': 'Windows Update zurücksetzen', 'disk-check-boot': 'CHKDSK beim nächsten Neustart' };
+    check('faq.html: "Kann der PC-Doktor Probleme auch beheben?" names ticked repairs that really are preselected in the data and the long or tricky ones that are not (DISM + SFC with its real duration, Windows Update reset, CHKDSK at restart)',
+      Object.keys(PRE).every((id) => fx[id] && fx[id].preselect && ans.includes(PRE[id])) && Object.keys(LONG).every((id) => fx[id] && !fx[id].preselect && (fx[id].long || fx[id].reboot) && ans.includes(LONG[id])) && ans.includes(fx['system-files'].duration.replace(' Min.', ' Minuten')) && fx['system-files'].items.map((i) => i.id).join() === 'repair.dism-restorehealth,repair.sfc' && /DISM und SFC/.test(ans), ans.slice(0, 120));
+    check('faq.html + index.html: the Doctor changed - "Untersuchen ändert nichts, Beheben nur nach deiner Bestätigung", a preview with reason, risk, duration and restart, Vorher/Nachher, undo - and the old "the Doktor only reads" is gone',
+      /Untersuchen ändert nichts, Beheben nur nach deiner Bestätigung/.test(ans) && ['Grund', 'Risiko', 'Dauer', 'Neustart', 'Vorher und Nachher', 'nächste Aktion', 'Alles rückgängig', 'Nicht rückgängig'].every((t) => ans.includes(t)) && indexHtml.includes('„Alles beheben“ zeigt erst die Vorschau') && ![indexHtml, faq].some((h) => /Doktor (liest nur|ändert nichts)|PC-Doktor (liest nur|ändert nichts)/.test(h)));
+    const revers = all.filter(([, f]) => f.reversible).map(([, f]) => f.label);
+    check('faq.html: what the answer calls undoable (Schnellstart, Autostart entries) is reversible in the data, and "Nicht rückgängig" is true for the deleting repairs', fx['fast-startup-off'].reversible && fx['startup-updaters'].reversible && fx['startup-launchers'].reversible && /Schnellstart oder Autostart-Einträge/.test(ans) && all.filter(([, f]) => f.deletes).every(([, f]) => !f.reversible) && revers.length >= 3);
+    const ids = all.flatMap(([, f]) => f.items.map((i) => i.id)), byId = Object.fromEntries(repList.map((t) => [t.id, t]));
+    const scripts = JSON.stringify(repList.map((t) => t.actions));
+    check('data: the Doctor never installs drivers, cleans the registry or touches the BIOS - no fix item names any of that, only documented Windows tools (DISM, SFC, CHKDSK, Defender) and catalog ids; every repair id used exists', !ids.some((id) => /driver|registry|bios|reg-?clean/i.test(id)) && ids.filter((id) => id.startsWith('repair.')).every((id) => byId[id]) && ['dism', 'sfc', 'chkdsk', 'defender'].every((w) => new RegExp(w, 'i').test(scripts)) && !/pnputil|Install-Package|Install-Driver|reg(edit)?\.exe (add|delete)/i.test(scripts) && /Treiber installieren/.test(ans) && /Registry-Cleaner/.test(ans) && /DISM, SFC, CHKDSK, Defender-Befehle/.test(ans));
+    check('faq.html: the optional automatic run is told as the app has it - off by default, only small safe repairs, never deletes, restarts, installs drivers or changes the BIOS, what needs administrator rights waits (data: auto repairs are safe/no delete/no restart; maintenance default autofix false)',
+      /standardmäßig aus/.test(ans) && /Doktor prüft regelmäßig und behebt Sicheres automatisch/.test(ans) && /nie Dateien, startet nie neu, installiert nie Treiber und ändert kein BIOS/.test(ans) && /Administratorrechte braucht, wartet/.test(ans) && /autofix\s*=\s*\$false/.test(read(path.join(app, 'core/Maintenance.ps1'))) && auto.every(([, f]) => !f.deletes && !f.reboot));
+    check('faq.html: "Der Doktor" hardware problems and drivers have no repair in the data (manual text with next step) and the FAQ says so', ['disk-failing', 'gpu-driver-old', 'drivers-problem'].every((k) => JSON.parse(read(path.join(app, 'data/doctor/fixes.json'))).manual[k]) && /Hardware-Probleme wie eine kaputte SSD kann er nicht beheben/.test(ans) && /Link zum Hersteller/.test(ans));
+    check('faq.html: the changelog draft also tells the Doctor (Alles beheben, preview first, only on request for long ones, undo, optional automatic run)', /<span class="ver">4\.2\.0<\/span><span class="tag-up">Demnächst<\/span>[\s\S]*?PC-Doktor repariert: „Alles beheben“[\s\S]*?standardmäßig aus[\s\S]*?Noch nicht veröffentlicht/.test(faq));
+  }
   check('faq.html: the four flash tools VELOX names exist in data/bios/board-flash.json (EZ Flash, M-Flash, Q-Flash, Instant Flash) and the sources say ASUS is the one with a confirmed finder',
     ['EZ Flash', 'M-FLASH', 'Q-Flash', 'Instant Flash'].every((n) => JSON.stringify(flash.vendors).includes(n)) && flash.vendors.asus.feed.confirmed === true && ['msi', 'gigabyte', 'asrock'].every((v) => flash.vendors[v].feed.confirmed === false) && !/MSI, Gigabyte und ASRock (suchen|finden) die Version selbst/.test(faqNow));
   check('index.html: the BIOS card says honestly what the read-only boards get now (menu path, restart into the BIOS, check afterwards, USB stick) and still no flashing by VELOX',
@@ -851,6 +904,33 @@ console.log('\nBIOS checklist');
     await page.screenshot({ path: path.join(shotDir, 'bios-390-dark-warnings.png') });
   }
   check('bios page: no console errors', errors.length === 0, errors.join(' | '));
+
+  // VELOX 4.2: a newer app sends the codes of the optional goals (ps, fp, pa) - the page knows them from its copy of optional-goals.json
+  {
+    const pick = optGoals.optional.map((g) => g.code), want = ['rpt', ...pick.map((c) => c + 'u'), 'zzt'];
+    const reqs = [];
+    page.on('request', (r) => reqs.push(r.url()));
+    await page.goto(server.url + 'bios.html#v=1&p=asus&c=amd&s=' + want.join('.') + '&b=TEST%20BOARD');
+    await page.reload();   // a new load of the page (a hash change alone would not fetch the texts again)
+    await page.waitForSelector('#bios-app:not([hidden])');
+    const codes = await page.$$eval('#core-list > .item', (els) => els.map((e) => e.dataset.code + e.dataset.status).join('.'));
+    check(`4.2 goals: the codes ${pick.join(', ')} appear in the checklist in link order, an unknown code is skipped (${codes})`, codes === ['rpt', ...pick.map((c) => c + 'u')].join('.'));
+    const first = optGoals.optional.find((g) => g.code === 'ps');
+    check('4.2 goals: title, reason and the vendor level come from the data ("Einstellung: …" - never a value of your own)', (await page.$eval('.item[data-code="ps"] .item-title', (e) => e.textContent)) === first.title && (await page.$eval('.item[data-code="ps"] .why', (e) => e.textContent)) === first.why && (await page.$eval('.item[data-code="ps"] .level', (e) => e.textContent)) === 'Einstellung: ' + first.levelText);
+    const asusSteps = await page.$$eval('.item[data-code="ps"] .steps-list li', (els) => els.map((e) => e.textContent));
+    check('4.2 goals: ASUS steps for PBO come from the data, "unbekannt - im BIOS pruefen" is the status (Windows cannot measure it)', JSON.stringify(asusSteps) === JSON.stringify(first.steps.asus) && /unbekannt/.test(await page.$eval('.item[data-code="ps"] .status', (e) => e.textContent)));
+    const pa = optGoals.optional.find((g) => g.code === 'pa');
+    check('4.2 goals: steps that depend on the CPU maker (C-States: AMD vs Intel) use the AMD list for c=amd', JSON.stringify(await page.$$eval('.item[data-code="pa"] .steps-list li', (els) => els.map((e) => e.textContent))) === JSON.stringify(pa.steps.generic.amd));
+    check('4.2 goals: the progress counts them (4 steps) and they can be ticked', /0 \/ 4 erledigt/.test(await t('#tick-count')) && (await page.click('.item[data-code="fp"] .tick'), /1 \/ 4 erledigt/.test(await t('#tick-count'))));
+    check('4.2 goals: texts are text (no HTML from the data is interpreted) and the goals file is a plain same-site request without the fragment', !(await page.$('.item[data-code="ps"] .level *:not(strong)')) && reqs.filter((u) => /optional-goals\.json/.test(u)).every((u) => u.startsWith(server.origin) && !/rpt|TEST/.test(u)) && reqs.some((u) => /optional-goals\.json/.test(u)));
+    const bare = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });   // no offline cache that could still answer for the missing file
+    const p2 = await bare.newPage();
+    await p2.route('**/optional-goals.json', (r) => r.abort());
+    await p2.goto(server.url + 'bios.html#v=1&p=msi&c=intel&s=rpt.psu');
+    await p2.waitForSelector('#bios-app:not([hidden])');
+    check('4.2 goals: without the goals file the page still works and just skips their codes', (await p2.$$eval('#core-list > .item', (els) => els.map((e) => e.dataset.code).join('.'))) === 'rp');
+    await bare.close();
+  }
 
   // hostile / odd links
   await page.goto(server.url + 'bios.html#v=1&p=evil&c=zzz&s=rpt.zzt.sbx.tpo&b=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&w=xx');

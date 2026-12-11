@@ -1,7 +1,6 @@
 /* faq.html - small additions to site.css: the page head is a section of its own, a calmer intro. */
 .faq-top { padding-block: clamp(44px, 10svh, 110px) clamp(20px, 4svh, 40px); border-top: 0; }
 .faq-top h1 { font: 700 clamp(2.5rem, 9.5vw, 5rem)/.98 var(--font-display); letter-spacing: -.035em; margin-top: 18px; max-width: 14em; text-wrap: balance; }
-.release.upcoming { opacity: .92; }
 .release.upcoming .ver { color: var(--text-2); }
 .release .fine { margin-top: 12px; font-size: .875rem; color: var(--text-3); }
 .faq-top + .section { border-top: 1px solid var(--line); }
