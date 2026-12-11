@@ -1,9 +1,9 @@
-// Renders the VELOX start sequence "Raster" as video: brand/intro-long.webm (2.6 s) and brand/intro-short.webm (0.9 s), one pair per
-// colour theme, and the 1080p pair of the default theme.
+// Renders the VELOX start sequence "Raster" as video: brand/intro-long.webm (2.6 s) and brand/intro-short.webm (0.86 s), one pair per
+// colour theme, and a 1080p pair per theme.
 //
 //   node brand/tools/render-intro.mjs                         both clips of the default theme -> brand/ (then: node tools/sync-brand.mjs)
 //   node brand/tools/render-intro.mjs --theme all             every built-in theme (intro-<variant>-<theme>.webm; zitrus is the default pair)
-//   node brand/tools/render-intro.mjs --hd                    the 1920 x 1080 pair intro-<long|short>-hd.webm of the default theme (devicePixelRatio >= 1.75)
+//   node brand/tools/render-intro.mjs --hd [--theme all]      the 1920 x 1080 pairs intro-<long|short>[-<theme>]-hd.webm (devicePixelRatio >= 1.75)
 //   node brand/tools/render-intro.mjs --variant long [--crf 30] [--fps 60] [--out <dir>] [--name intro] [--theme zitrus|tag|...|all]
 //   node brand/tools/render-intro.mjs --stills 300,900,1500 [--variant long] [--out <dir>]     PNG stills at those times (ms)
 //   node brand/tools/render-intro.mjs --preview <dir> [--variant long|short|both] [--theme zitrus]
@@ -36,12 +36,12 @@ const arg = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
 const PREVIEW = arg('--preview', '');
 const VARIANTS = arg('--variant', 'both') === 'both' ? ['long', 'short'] : [arg('--variant', 'long')];
 const FPS = +arg('--fps', 60);
-// shipped (VELOX 4.2.1, see V3-IDENTITY "Gerendertes Intro"): the default theme 1280 x 720, long crf 32 / short 34; its 1080p pair 34 / 36;
-// the seven other themes 960 x 540 (THEME_W), long 38 / short 40 - every clip is in the installer once, and the budget is VeloxSetup.exe < 3 MiB
-const HD = argv.includes('--hd');   // 1.5 x the frame (1920 x 1080), same picture: one unit = 4.8 px; named intro-<variant>-hd.webm, default theme only
-const THEME_W = +arg('--theme-width', 960);   // the non-default themes are encoded at this width (rendered at 1280, scaled with Lanczos)
-const crfFor = (v, themeId) => (themeId !== 'zitrus' && !HD
-  ? { long: +arg('--crf-theme', 38), short: +arg('--crf-theme-short', 40) }[v]
+// shipped (VELOX 4.2.2, see V3-IDENTITY "Gerendertes Intro"): every theme 1280 x 720, long crf 32 / short 34, and its 1080p pair 34 / 36
+// (Owner-approved 2026-12-11: all colours in full sharpness; every clip is in the installer once)
+const HD = argv.includes('--hd');   // 1.5 x the frame (1920 x 1080), same picture: one unit = 4.8 px; named intro-<variant>[-<theme>]-hd.webm
+const THEME_W = +arg('--theme-width', 1280);   // (4.2.1 encoded the non-default themes at 960; 4.2.2: full size)
+const crfFor = (v, themeId) => (themeId !== 'zitrus' && !HD && arg('--crf-theme', '')
+  ? { long: +arg('--crf-theme'), short: +arg('--crf-theme-short', arg('--crf-theme')) }[v]
   : { long: +arg('--crf', HD ? 34 : 32), short: +arg('--crf-short', HD ? 36 : 34) }[v]);
 const OUT = path.resolve(arg('--out', PREVIEW || BRAND));
 const NAME = arg('--name', 'intro');
@@ -56,7 +56,6 @@ for (const m of CSS.matchAll(/(?:^|\n)(?::root, )?\[data-theme="([a-z]+)"\]\s*\{
   if (get('ink') && get('mark') && get('bone') && get('ink-2')) THEMES[m[1]] = { ground: get('ink'), panel: get('ink-2'), mark: get('mark'), text: get('bone') };
 }
 const THEME_IDS = THEME_ARG === 'all' ? Object.keys(THEMES) : THEME_ARG.split(',');
-if (HD && (THEME_IDS.length !== 1 || THEME_IDS[0] !== 'zitrus')) { console.error('--hd renders the default theme (zitrus) only'); process.exit(1); }
 // the matrix: Chromium's software video path (and so possibly WebView2's) reads a BT.709 clip with a visible shift on saturated colours
 // (citrus came out 7 levels off in R and B); BT.601 matrix + tags decode exactly
 const MATRIX = arg('--matrix', 'smpte170m');

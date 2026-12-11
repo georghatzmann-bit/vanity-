@@ -8,16 +8,16 @@
 //   await intro.landOn(rect);                 // (in-app) the wordmark flies to its place in the sidebar and hands over
 //   intro.destroy();                          // always: releases the keyboard and the audio context
 //
-// The picture (brand/V3-IDENTITY.md, section e), VELOX 4.2.1 "Raster". Two renderings of ONE gesture - giant forms that condense into the word,
-// and the cut of the V's tip as the last, clearest beat:
-//   the rendered intro (brand/intro-long.webm etc., played by default - see VIDEO below): a poster of five columns, each a giant detail of
-//     one letter, contracts into the wordmark; in the still-giant V the tip is cut off and snaps one step up its arm (CLICK); the V lands.
-//     Times in brand/sound.js BEATS
-//   the CSS intro (fallback and "Eigene Farbe"; times in ms on the long clock, SEQ below; transform and opacity only):
+// The picture (brand/V3-IDENTITY.md, section e), VELOX 4.2.2 "Raster". Giant forms that condense into the word, and the cut of the V's tip:
+//   the rendered intro (brand/intro-long.webm etc., played by default - see VIDEO below): long - a poster of five columns, each a giant detail
+//     of one letter, contracts into the wordmark, then the tip is cut off (CLICK); short - its own film: each letter slides into its window
+//     at its final size, one after another, then the quick cut. Times in brand/sound.js BEATS
+//   the CSS intro (fallback and "Eigene Farbe"; transform and opacity only). Long (SEQ below):
 //   80       E L O X, one after another (70 ms apart), come down from 2.4 x their size to their place, each cropped by its own column (560 ms)
 //   360      the V follows the same way, its tip still on its arm (the uncut V)
 //   820      CLICK: the tip is cut off and snaps one step up its arm (110 ms); the whole wordmark gives 1.4 units (the press)
 //   1250     the loader (status + percent, never a line) comes in; 1500 settled
+//   Short (playShort, on BEATS.short): the letters slide into their columns at their final size, alternately from below and above; the cut.
 // WHY IT DOES NOT STUTTER (measured by brand/tools/measure-intro.mjs, asserted by tests/ui and tests/native):
 //   - only transform and opacity are animated, with the Web Animations API on elements that have their own
 //     compositor layer: after the first frame the browser's compositor runs the whole intro, the page's main thread
@@ -57,19 +57,19 @@ const TIP_BACK = (() => { const x = 39.82 - 22.4, y = 22.51 - 56, l = Math.hypot
 const COLUMN = { v: [-2, 53.52, 25.76], tip: [-2, 53.52, 25.76], e: [58.52, 90.52, 74.52], l: [94.52, 124.52, 109.52], o: [130.52, 174.52, 152.52], x: [178.52, 226.52, 202.52] };
 const SCALE_IN = 2.4;
 
-/** The CSS intro's long clock in ms (the short one is this x0.42): brand/sound.js CSS_SEQ, which the sound (PLANS.long / short) follows. */
+/** The CSS intro's long clock in ms: brand/sound.js CSS_SEQ, which the sound (PLANS.long) follows. The short one is playShort() on BEATS.short. */
 export const SEQ = CSS_SEQ;
 
 /** Timelines in ms. `calm` = the motion is over and the app may take over; `settled` = every piece at rest. */
 export const VARIANTS = {
   long: { name: 'long', calm: 1500, settled: 1500, scale: 1 },
-  short: { name: 'short', calm: 630, settled: 630, scale: 0.42 },
+  short: { name: 'short', calm: 800, settled: 800, scale: 1 },     // its own choreography (playShort), on BEATS.short's clock
   reduced: { name: 'reduced', calm: 240, settled: 240, scale: 0 },
   still: { name: 'still', calm: 0, settled: 0, scale: 0 },
 };
 /**
- * VELOX 4.2: the rendered intro (4.2.1: the scene "Raster"). brand/tools/render-intro.mjs draws a flat 2D scene (a poster of giant letter
- * details contracts into the wordmark, the V's tip is cut off as the climax, the V lands) to intro-long.webm / intro-short.webm (VP9, the ink
+ * VELOX 4.2: the rendered intro (4.2.2: the scene "Raster"). brand/tools/render-intro.mjs draws a flat 2D scene (long: a poster of giant letter
+ * details contracts into the wordmark, then the V's tip is cut off; short: the letters slide into their windows, the cut) to intro-long.webm / intro-short.webm (VP9, the ink
  * baked in as ground). The video element is 1.75 x the wordmark's width and centred on it, so its last frame lies exactly on the static
  * wordmark; the clip is opaque (no blend mode: that is expensive over a full-window video without a GPU).
  * The page plays the clip of the active built-in theme (one pair per theme, the ground and the colours baked in); every other case -
@@ -77,17 +77,17 @@ export const VARIANTS = {
  */
 export const VIDEO = {
   scale: 1.75, loadMs: 800, flightMs: 600, files: { long: 'intro-long.webm', short: 'intro-short.webm' },
-  // VELOX 4.2: the default theme also has a 1920 x 1080 pair (intro-<long|short>-hd.webm, same picture at 1.5 x), played from this devicePixelRatio on
-  // (a hero word of 460 px at 2 x needs 1610 px of picture; the 1280 px clips are sharp up to about 1.5 x). Surfaces that do not carry it (the
-  // installer, whose word never gets that big) mount with { hd: false }.
+  // every built-in theme also has a 1920 x 1080 pair (intro-<long|short>[-<theme>]-hd.webm, the same picture at 1.5 x), played from this
+  // devicePixelRatio on (a hero word of 460 px at 2 x needs 1610 px of picture; the 1280 px clips are sharp up to about 1.5 x). Surfaces that
+  // do not carry it (the installer, whose word never gets that big) mount with { hd: false }. VELOX 4.2.2: all themes (before: the default only).
   hdFrom: 1.75,
   // one pair per built-in colour theme (the web UI carries them; Zitrus, the default, is the pair above); "Eigene Farbe" has none and plays the CSS intro
   themes: ['tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'],
 };
-/** The clip for a variant in a theme: intro-long.webm for the default (intro-long-hd.webm with `hd`), intro-long-<theme>.webm for the others. */
+/** The clip for a variant in a theme: intro-long.webm for the default, intro-long-<theme>.webm for the others; with `hd` the 1080p one (-hd). */
 export function videoFile(variant, theme, hd) {
-  if (theme && theme !== 'zitrus') return VIDEO.files[variant].replace('.webm', '-' + theme + '.webm');
-  return hd ? VIDEO.files[variant].replace('.webm', '-hd.webm') : VIDEO.files[variant];
+  const name = theme && theme !== 'zitrus' ? VIDEO.files[variant].replace('.webm', '-' + theme + '.webm') : VIDEO.files[variant];
+  return hd ? name.replace('.webm', '-hd.webm') : name;
 }
 
 /** The hand-over after calm: the loader steps back, the host fades the surface (200 ms, its own CSS). */
@@ -181,7 +181,7 @@ export function mount(container, opts = {}) {
     vid = document.createElement('video');
     vid.className = 'vx-video'; vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.preload = 'auto'; vid.loop = false;
     vid.disablePictureInPicture = true; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true'); vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-    const hd = o.hd !== false && (window.devicePixelRatio || 1) >= VIDEO.hdFrom;   // 1080p pair for the default theme on a sharp screen
+    const hd = o.hd !== false && (window.devicePixelRatio || 1) >= VIDEO.hdFrom;   // the theme's 1080p pair on a sharp screen
     vid.src = new URL('./' + videoFile(variant, document.documentElement.getAttribute('data-theme'), hd), import.meta.url).href;
     stage.appendChild(vid);                       // NOT inside the lock: the lock moves (the press, the flights), the video is placed by pixels
   }
@@ -242,6 +242,22 @@ export function mount(container, opts = {}) {
     animate(parts.tip.box, [{ transform: Z(TIP_BACK[0], TIP_BACK[1]) }, { transform: Z(0, 0) }], SEQ.cut, SEQ.cutDur, EASE_CUT, 'forwards');
     animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], SEQ.cut, 260, EASE_SNAP, 'none');
     animate(load, [{ opacity: 0 }, { opacity: 1 }], SEQ.loader, SEQ.loaderDur, EASE_SOFT);
+  }
+  // the short CSS intro, its own choreography (as the rendered short film): no poster - each letter slides into its own column window at its
+  // final size, one after another, alternately from below and from above; then the quick cut of the tip
+  function playShort() {
+    anims = [];
+    const m = measure();
+    const u = Math.max(0.4, m.u || 1);
+    const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
+    const R = BEATS.short.rise, order = ['v', 'e', 'l', 'o', 'x'];
+    order.forEach((id, i) => {
+      const dir = i % 2 ? -1 : 1, from = Z(0, dir * R.dist);
+      for (const k of id === 'v' ? [parts.v.svg, parts.tip.svg] : [parts[id].svg]) animate(k, [{ transform: from }, { transform: Z(0, 0) }], R.t + i * R.gap, R.dur, EASE_SNAP);
+    });
+    animate(parts.tip.box, [{ transform: Z(TIP_BACK[0], TIP_BACK[1]) }, { transform: Z(0, 0) }], BEATS.short.cut, BEATS.short.cutDur, EASE_CUT, 'both');
+    animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], BEATS.short.cut, 240, EASE_SNAP, 'none');
+    animate(load, [{ opacity: 0 }, { opacity: 1 }], BEATS.short.cut, 200, EASE_SOFT);
   }
   function playReduced() {
     anims = [];
@@ -372,7 +388,7 @@ export function mount(container, opts = {}) {
     for (const a of anims) { try { a.cancel(); } catch (e) { /* gone */ } }
     if (variant === 'still') { root.classList.add('vx--static'); root.classList.remove('vx--boot'); fireSettled(); muteUi(); return; }
     if (useVideo && vid) { beginVideo(); return; }
-    if (variant === 'reduced') playReduced(); else play();
+    if (variant === 'reduced') playReduced(); else if (variant === 'short') playShort(); else play();
     root.classList.remove('vx--boot');
     armSettleTimer(V.settled);
     if (skipQueued) { skipQueued = false; muteUi(); skip(); return; }
@@ -538,7 +554,7 @@ export function mount(container, opts = {}) {
   }).then(() => {
     if (destroyed) return;
     resolveReady();
-    if (manual) { play(); for (const a of anims) a.pause(); started = performance.now(); root.classList.remove('vx--boot'); return; }
+    if (manual) { if (variant === 'short') playShort(); else play(); for (const a of anims) a.pause(); started = performance.now(); root.classList.remove('vx--boot'); return; }
     begin();
   });
 
@@ -577,7 +593,7 @@ export function mount(container, opts = {}) {
     },
     // captures / tests: show the picture at t ms without a running clock (clock: 'manual')
     seek(ms) {
-      if (!anims.length) play();
+      if (!anims.length) { if (variant === 'short') playShort(); else play(); }
       for (const a of anims) { a.pause(); a.currentTime = Math.max(0, ms); }
       root.classList.toggle('vx--settled', ms >= V.settled);
     },

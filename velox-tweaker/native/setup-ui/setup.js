@@ -8,7 +8,7 @@
  *                  | folder{dir,error,freeMB} | running{running} | progress{percent,step,file}
  *                  | done{mode,launched} | error{message,hint}
  *
- * The start sequence is brand/intro.js (the long intro "Raster", the rendered 2.5 s clip played big, then the word flies to its header
+ * The start sequence is brand/intro.js (the long intro "Raster", the rendered 2.6 s clip played big, then the word flies to its header
  * place, with sound; place "header", no loader; uninstalling plays the short one). The done screen of an install / update ends with
  * intro.celebrate() (the tip of the V is cut off once more, with its own small sound; silent when the intro was muted). Every screen
  * goes into intro.slot under the settled wordmark - one continuous surface: the word never moves, the
@@ -46,7 +46,7 @@ function fmtMB(mb) {
 // uninstalling is not a launch: the short variant there; installing and updating get the long one
 const uninstallUrl = /uninstall/.test(q.get('mode') || '') || (!bridge && /uninstall/.test(location.hash));
 const intro = VeloxIntro.mount($('stage'), {
-  hd: false,   // the installer's word is at most 460 px in an 880 px window: the 1280 px clips are never upscaled there, so it carries no 1080p pair (VeloxSetup.exe stays under 3 MB)
+  hd: false,   // the installer's word is at most 460 px in an 880 px window: the 1280 px clips are never upscaled there, so it plays no 1080p pair
   variant: uninstallUrl ? 'short' : 'long',
   place: 'header',
   loader: false,

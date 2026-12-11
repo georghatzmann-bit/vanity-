@@ -27,8 +27,8 @@ const JSON_OUT = arg('--json', '');
 const WINDOW_MS = +arg('--window', 2800);
 const MAX_FRAME_MS = 25;
 // the intro's first ~100 ms show nothing new (the first column opens at 90 ms): a screen with no change draws nothing, which is not a
-// stutter. The window of the motion ("Raster": the columns open, the poster contracts, the cut, the V lands - over by 2.3 s):
-const ACTIVE = [250, 2300];
+// stutter. The window of the motion ("Raster": the columns open, the poster lives and contracts, the cut - over by 2.05 s):
+const ACTIVE = [250, 2050];
 const MAIN_OK = argv.includes('--compositor-only');   // judge only what the screen got (main-thread long tasks of the app's own boot are reported, not failed)
 
 async function loadPlaywright() {

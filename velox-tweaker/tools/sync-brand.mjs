@@ -16,10 +16,11 @@ const VIDEO = ['intro-long.webm', 'intro-short.webm'];   // VELOX 4.2: the rende
 const HD_VIDEO = ['intro-long-hd.webm', 'intro-short-hd.webm'];   // VELOX 4.2: the 1080p pair of the default theme (devicePixelRatio >= 1.75): the web UI and VELOX.exe (from ui/brand); the installer's word never gets big enough to need it
 const THEMES = ['tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'];
 const THEME_VIDEO = THEMES.flatMap((t) => ['long', 'short'].map((v) => `intro-${v}-${t}.webm`));   // one pair per colour theme: the web UI only (the host and the installer always show the default colours)
+const THEME_HD = THEMES.flatMap((t) => ['long', 'short'].map((v) => `intro-${v}-${t}-hd.webm`));   // VELOX 4.2.2: their 1080p pairs too (devicePixelRatio >= 1.75; owner-approved 2026-12-11)
 const CORE = ['intro.js', 'sound.js', 'intro.css', 'tokens.css', 'themes.css', 'fonts.css', ...FONTS];
 const SVG = ['mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
 const SURFACES = {
-  'ui/brand': [...CORE, ...VIDEO, ...HD_VIDEO, ...THEME_VIDEO, 'tokens-app.css', ...SVG],   // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen; THE clips
+  'ui/brand': [...CORE, ...VIDEO, ...HD_VIDEO, ...THEME_VIDEO, ...THEME_HD, 'tokens-app.css', ...SVG],   // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen; THE clips
   'native/host/start/brand': [...CORE],                                    // VELOX.exe start screen (its clips: the installed ui/brand/)
   'native/setup-ui/brand': [...CORE, 'ticks.js', 'kit.css'],  // VeloxSetup.exe intro + screens (its clips: ui/brand/ in its payload)
   'website/brand': ['tokens.css', 'themes.css', 'fonts.css', 'tokens-app.css', ...FONTS, ...SVG],   // the website: colour themes, fonts, logo files (no intro, no sound)
@@ -27,7 +28,7 @@ const SURFACES = {
 // files that an older kit shipped and a surface must no longer carry (removed on sync, reported by --check)
 const STALE = ['glyphs.js', 'light-worker.js', 'lockup.svg', 'mark-16.svg', 'wordmark-small.svg', 'wordmark-small-light.svg'];
 // per surface: clips the native pages no longer embed (4.2.1)
-const STALE_AT = { 'native/host/start/brand': [...VIDEO, ...HD_VIDEO, ...THEME_VIDEO], 'native/setup-ui/brand': [...VIDEO, ...HD_VIDEO, ...THEME_VIDEO] };
+const STALE_AT = { 'native/host/start/brand': [...VIDEO, ...HD_VIDEO, ...THEME_VIDEO, ...THEME_HD], 'native/setup-ui/brand': [...VIDEO, ...HD_VIDEO, ...THEME_VIDEO, ...THEME_HD] };
 
 const check = process.argv.includes('--check');
 let bad = 0, written = 0;

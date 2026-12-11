@@ -1388,13 +1388,14 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   frame (no motion, no sound, no keys); sound per `settings.startSound` (M / the sound button write it);
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
-  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro; VELOX 4.2.1 "Raster": `brand/intro-long.webm` (2.5 s) / `intro-short.webm` (0.9 s),
-  a flat 2D scene (a poster of five columns, each a giant cropped detail of one letter, contracts into the wordmark; in the still-giant V the tip
-  is cut off and snaps one step up its arm - the climax; the V lands; no light, no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`
+  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro; VELOX 4.2.2 "Raster": `brand/intro-long.webm` (2.6 s) / `intro-short.webm` (0.86 s),
+  a flat 2D scene (long, the first concept as the owner chose it: a poster of five columns, each a giant cropped detail of one letter, contracts
+  into the wordmark, then the V's tip is cut off and snaps one step up its arm; short, its own choreography: the letters slide into their
+  windows at their final size, then the quick cut; no light, no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`
   (scene `brand/tools/intro-scene.js`), played as a muted inline `<video>` (hardware decoding, the page's main thread is
-  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays the clip of the active built-in theme (`intro-<variant>-<theme>.webm`, 960 x 540, the web UI carries the seven non-default pairs; the default theme has its 1280 x 720 pair and a second 1920 x 1080 pair `intro-<variant>-hd.webm` that plays from `devicePixelRatio` 1.75 on - web UI and VELOX.exe, not the installer, whose word never gets big enough). Every clip is in the installer ONCE (`ui/brand/`): VeloxSetup.exe adds the default pair to its in-memory site from its own payload, VELOX.exe reads the default and the 1080p pair from the installed `ui/brand/` (`EmbeddedSite.cs` `BrandClips`); "Eigene Farbe",
+  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays the clip of the active built-in theme (`intro-<variant>-<theme>.webm`, the web UI carries the seven non-default pairs; every theme is 1280 x 720 and has a second 1920 x 1080 pair `intro-<variant>[-<theme>]-hd.webm` that plays from `devicePixelRatio` 1.75 on - web UI; VELOX.exe the default theme's; not the installer, whose word never gets big enough). Every clip is in the installer ONCE (`ui/brand/`): VeloxSetup.exe adds the default pair to its in-memory site from its own payload, VELOX.exe reads the default and the 1080p pair from the installed `ui/brand/` (`EmbeddedSite.cs` `BrandClips`); "Eigene Farbe",
   reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro (4.2.1: the same gesture on the compositor -
-  each piece in its own column, E L O X then the V come down from 2.4 x, then the cut; 1.5 s / 0.63 s; no light, no
+  each piece in its own column; long: E L O X then the V come down from 2.4 x, then the cut, 1.5 s; short: the short film's choreography, 0.8 s; no light, no
 line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a
   result that arrives before the motion is over is applied after it (`opts.afterIntro`), "Dein Plan" and the setup wizard wait for intro + scan.
   The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (560 ms) while the overlay lets every
@@ -1558,7 +1559,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
 
 - `variant` (since 1.3.0; `HostForm.StartVariant`): from `settings.json` `introMode`, read once at start
   (`UserSettings.IntroMode`, logged as `Startanimation: <mode> (settings.json introMode)`): `long` → `long`
-  (the long intro "Raster", 2.5 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
+  (the long intro "Raster", 2.6 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
   animation, no sound, no keys). Exception: started by the setup (`--from-setup`, which has just played the
   long intro and `celebrate()`), `long` plays `short` - not the same strike twice within seconds. `still` also
   when the start screen comes back for an error after the app was already shown (no second intro). The page
@@ -1573,12 +1574,12 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
   *Erneut versuchen* (primary) / *Testmodus* / *Log öffnen*. After 6 s without READY a quiet hint
   ("Beim ersten Start kann das ein paar Sekunden dauern.") hangs in the slot.
 - **Hand-over:** on `VELOX_READY` the host posts `ready`; the page answers `handover{ms}` (the rest of the
-  intro up to `calm` - the end of the motion, 2.5 s into the rendered long intro (1.5 s CSS), 0.9 s into the short one (0.63 s CSS), 0
+  intro up to `calm` - the end of the motion, 2.6 s into the rendered long intro (1.5 s CSS), 0.86 s into the short one (0.8 s CSS), 0
   after a skip; before the intro's clock runs the whole intro + 450 ms boot lead - plus the 430 ms
   hand-over), calls `intro.done()` and posts `continue` when it resolves; the host navigates on `continue` to
   `<app url>&from=host[&sound=on|off]`. A ready backend therefore waits at most for the rest of the intro
   (≤ ~3.4 s for the long one; Esc / a click skip it and the app comes ~0.5 s later). Hard cap: without an
-  answer the host navigates **1 s** after READY; with one at `min(ms + 250, 3400)` ms after READY - a broken
+  answer the host navigates **1 s** after READY; with one at `min(ms + 250, 3500)` ms after READY - a broken
   animation can never hold the app back by more than ~1 s, a working one never ends mid-strike or
   mid-sweep. If READY comes before the page reported `splash-ready`, `ready` is posted on `splash-ready` (the
   1 s cap runs from READY).
@@ -1586,7 +1587,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
 Start screen protocol (`splash.js` ⇄ VELOX.exe, JSON web messages; only accepted from
 `https://start.velox.example/` while the start screen - not the app - is shown):
 host → page `mode{test}` · `status{text}` (VELOX_STATUS phase text → `intro.status()`) · `starting{text}` · `ready` · `error{title,message,log,canTest}`;
-page → host `splash-ready` · `intro-started` (the intro's first frames are painted and its animations run: VELOX 3 starts the PowerShell backend only now, +150 ms, at BelowNormal priority for 2.6 s; the host's own net is `BackendGateMs` 2.5 s; never when the start screen is unusable and the Edge window takes over) · `retry` · `test` · `openlog` · `sound{on}` (M / sound button; the host keeps it
+page → host `splash-ready` · `intro-started` (the intro's first frames are painted and its animations run: VELOX 3 starts the PowerShell backend only now, +150 ms, at BelowNormal priority for 3.0 s; the host's own net is `BackendGateMs` 2.5 s; never when the start screen is unusable and the Edge window takes over) · `retry` · `test` · `openlog` · `sound{on}` (M / sound button; the host keeps it
 for this run and forwards it to the app as `&sound=on|off`) · `handover{ms}` · `continue`.
 
 #### Start sound and the hand-over to the app (contract between VELOX.exe and `ui/`, since 1.2.0)

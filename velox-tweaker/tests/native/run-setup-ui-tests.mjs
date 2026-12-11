@@ -251,14 +251,14 @@ console.log('installer intro');
   await started(page);
   await page.waitForFunction(() => window.__veloxSetup.intro.audible, null, { timeout: 3000 }).catch(() => {});   // (the video's play() promise answers a moment after startedAt is set: under load that is not yet)
   const info = await page.evaluate(() => { const i = window.__veloxSetup.intro; return { variant: i.variant, name: i.timeline().name, settled: i.timeline().settled, audible: i.audible, blocked: i.blocked, keys: i.keysActive }; });
-  ok(info.variant === 'long' && info.name === 'long' && info.settled === 3100, `installer plays the long intro "Raster", the rendered one (variant ${info.variant}, settles at ${info.settled} ms = 2.5 s video + 0.6 s flight to the header)`);
+  ok(info.variant === 'long' && info.name === 'long' && info.settled === 3200, `installer plays the long intro "Raster", the rendered one (variant ${info.variant}, settles at ${info.settled} ms = 2.6 s video + 0.6 s flight to the header)`);
   ok(await page.evaluate(() => { const v = document.querySelector('.vx-video'); return !!v && window.__veloxSetup.intro.video && v.muted && v.hasAttribute('playsinline') && v.parentElement.classList.contains('vx-stage'); }), 'the intro is a muted inline <video> (no blend mode, no canvas, no worker, CSP media-src self)');
   ok(await page.evaluate(() => window.__veloxSetup.intro.thread === 'compositor' && document.querySelectorAll('canvas').length === 0), 'the intro is Web Animations on the compositor: no canvas, no worker');
   ok(info.audible === true && info.blocked === false, `sound plays without a click (autoplay flag, like SetupWindow.cs): audible=${info.audible} blocked=${info.blocked}`);
   ok((await page.textContent('.vx-sound span')) === 'Ton an', 'sound button: "Ton an"');
   ok(info.keys, 'intro listens for M / Esc while it runs');
   // frames at the beats of the sequence; the name carries the measured intro time
-  // the beats of "Raster" (brand/V3-IDENTITY.md e): the poster's columns open, it contracts to E L O X, the cut of the V's tip (1.62 s), the V lands
+  // the beats of "Raster" (brand/V3-IDENTITY.md e): the poster's columns open, it lives and contracts, V first, the cut of the V's tip (1.96 s)
   const beats = [80, 250, 450, 720, 950, 1150, 1350];
   for (let i = 0; i < beats.length; i++) {
     await page.waitForFunction(ms => performance.now() - window.__veloxSetup.intro.startedAt >= ms, beats[i], { timeout: 6000, polling: 'raf' });
@@ -266,7 +266,7 @@ console.log('installer intro');
     await shot(page, `intro-${String(i + 1).padStart(2, '0')}-${String(t).padStart(4, '0')}ms`);
     if (beats[i] === 1150) ok(await page.evaluate(() => getComputedStyle(document.querySelector('.vx-slot')).opacity === '0'), 'welcome stays hidden while the intro runs (1.15 s)');
   }
-  ok(await waitSettled(page, 4200), 'intro settles (3.1 s)');
+  ok(await waitSettled(page, 4200), 'intro settles (3.2 s)');
   const tSettle = await page.evaluate(() => Math.round(performance.now() - window.__veloxSetup.intro.startedAt));
   ok(tSettle < 4300, `settled within the long variant's timeline (${tSettle} ms after the start)`);
   ok(!(await page.evaluate(() => window.__veloxSetup.intro.keysActive)), 'the intro releases the keyboard when it settles (M in the form changes nothing)');
@@ -675,7 +675,7 @@ console.log('VELOX.exe start screen');
   ok((await sent(page)).some(m => m.type === 'splash-ready'), 'start screen announces "splash-ready"');
   const s = await page.evaluate(() => ({ v: window.__intro.variant, name: window.__intro.timeline().name, calm: window.__intro.timeline().calm, a: window.__intro.audible, label: document.querySelector('.vx-label-r').textContent }));
   ok(s.v === 'long' && s.name === 'long' && s.a, `introMode long (variant=long): the long intro, sound plays without a click (audible=${s.a})`);
-  ok(s.calm === 2500, `the long intro may hand over from "calm" (${s.calm} ms)`);
+  ok(s.calm === 2600, `the long intro may hand over from "calm" (${s.calm} ms)`);
   {
     // VELOX.exe's hard cap must leave room for the longest honest announcement (READY before the intro's clock runs)
     const hf = fs.readFileSync(path.join(APP, 'native/host/HostForm.cs'), 'utf8');
@@ -688,13 +688,13 @@ console.log('VELOX.exe start screen');
   ok(s.label === 'Version 1.3.0', 'version label: "Version 1.3.0"');
   ok(await page.isHidden('#mode'), 'no Testmodus label in the real mode');
   ok(await page.evaluate(() => window.__intro.thread === 'compositor' && document.querySelectorAll('canvas').length === 0), `the intro is Web Animations (no canvas, no worker) under the start screen's CSP (default-src 'none'; script-src 'self')`);
-  const beats = [80, 300, 560, 900, 1150, 1300, 1500, 1640, 1700, 1850, 2100, 2450];   // (the rendered intro "Raster": columns open, the poster, E L O X contract, the cut at 1.62 s, the V lands, flat)
+  const beats = [80, 300, 560, 900, 1150, 1250, 1350, 1500, 1800, 1970, 2060, 2500];   // (the rendered intro "Raster": columns open, the poster lives, it contracts V first, the cut at 1.96 s, flat)
   for (let i = 0; i < beats.length; i++) {
     await page.waitForFunction(ms => performance.now() - window.__intro.startedAt >= ms, beats[i], { timeout: 8000, polling: 'raf' });
     const t = await page.evaluate(() => Math.round(performance.now() - window.__intro.startedAt));
     await shot(page, `host-intro-${String(i + 1).padStart(2, '0')}-${String(t).padStart(4, '0')}ms`);
   }
-  ok(await waitSettled(page, 3600), 'the long intro settles (2.5 s)');
+  ok(await waitSettled(page, 3600), 'the long intro settles (2.6 s)');
   await emit(page, { type: 'status', text: 'Tweaks werden eingelesen …' });
   ok((await page.textContent('.vx-status')) === 'Tweaks werden eingelesen …', 'VELOX_STATUS text goes to intro.status()');
   await page.waitForTimeout(300);
@@ -729,7 +729,7 @@ console.log('VELOX.exe start screen');
   // (startedAt can lie up to 250 ms ahead of the page clock: with sound, t = 0 is put on the cue's start)
   const want = r.h ? Math.round(r.calm - (r.h.at - r.s) + 160) : 0;
   ok(r.h && Math.abs(r.h.ms - want) <= 40 && r.h.ms > 1300, `early ready: the page announces the rest of the intro + hand-over (${r.h && r.h.ms} ms, ~${want}; host cap = min(ms + 250, 3000))`);
-  ok(r.h && r.h.ms + 250 <= 3400, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 3400)');
+  ok(r.h && r.h.ms + 250 <= 3500, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 3500)');
   ok(r.c && r.c.at - r.s >= r.calm + 100 && r.c.at - r.s < r.calm + 160 + 500, `early ready: "continue" after calm + hand-over (${r.c ? Math.round(r.c.at - r.s) : '-'} ms after the start), never during the motion`);
   ok(r.c && r.h && (r.c.at - r.s) - 300 <= r.h.ms + 250, 'early ready: "continue" comes before the host\'s announced deadline (ms + 250)');
   await context.close();
@@ -741,7 +741,7 @@ console.log('VELOX.exe start screen');
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 6000 }).catch(() => {});
   const r = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue') }));
-  ok(r.h && r.h.ms + 250 <= 3400 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 3400 ms cap)`);
+  ok(r.h && r.h.ms + 250 <= 3500 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 3500 ms cap)`);
   await context.close();
 }
 {

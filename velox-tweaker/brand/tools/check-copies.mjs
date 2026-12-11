@@ -13,7 +13,7 @@ const root = path.resolve(brand, '..');
 const RUNTIME = ['intro-long.webm', 'intro-short.webm', 'intro.js', 'sound.js', 'ticks.js', 'intro.css', 'kit.css', 'tokens.css', 'tokens-app.css', 'themes.css', 'fonts.css',
   'font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt',
   'mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
-RUNTIME.push(...fs.readdirSync(brand).filter((f) => /^intro-(long|short)-[a-z]+\.webm$/.test(f)));   // the per-theme clips
+RUNTIME.push(...fs.readdirSync(brand).filter((f) => /^intro-(long|short)-[a-z]+(-hd)?\.webm$/.test(f)));   // the per-theme clips and the 1080p ones
 // files of the 2.x kit: a copy must not carry them any more (a stale file would be dead weight, or worse, the old look)
 const STALE = ['glyphs.js', 'light-worker.js', 'lockup.svg', 'mark-16.svg', 'wordmark-small.svg', 'wordmark-small-light.svg'];
 const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');

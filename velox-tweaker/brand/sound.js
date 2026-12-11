@@ -12,7 +12,8 @@
 //
 // Times are milliseconds on the intro's clock. The plan is plain data so tests can read it.
 
-/** The CSS intro's clock (intro.js SEQ; the fallback for "Eigene Farbe", a missing codec or a late file), long; the short one is x0.42. */
+/** The CSS intro's long clock (intro.js SEQ; the fallback for "Eigene Farbe", a missing codec or a late file). The short CSS intro is
+ *  its own choreography on the rendered short's clock (BEATS.short: the letters slide into their windows, then the cut). */
 export const CSS_SEQ = {
   letters: 80, letterGap: 70, letterDur: 560,   // E L O X come down from 2.4 x, one after another
   v: 360, vDur: 560,                            // the V, its tip still on its arm
@@ -39,51 +40,50 @@ function cssPlan(k) {
   };
 }
 /**
- * VELOX 4.2.1: the rendered intro "Raster" (brand/intro-long.webm / intro-short.webm, made by brand/tools/render-intro.mjs from
+ * VELOX 4.2.2: the rendered intro "Raster" (brand/intro-long.webm / intro-short.webm, made by brand/tools/render-intro.mjs from
  * brand/tools/intro-scene.js). The beats are in ms on the video's own clock; the renderer, the player (intro.js) and this sound plan
  * read the same numbers.
- *   open      the five columns of the poster open, one after another (t, gap between columns, duration of one)
- *   align     (long) the columns' small offsets settle softly: the giant word VELOX comes to rest in one line (no sound, no snap)
- *   contract  E L O X: each column shrinks to its letter's box while its detail zooms out to the letter (t, gap, duration)
- *   cut       THE moment: in the still-giant V the tip is cut off and snaps one step up its arm (cutDur)
- *   vland     the V's column contracts to its place, carrying the cut tip with it
- *   settle    the last motion ends (the loader may come in from settle[1]); hold: from here the picture is the static wordmark
+ * long (the original concept A, the owner's choice):
+ *   open      the five columns of the poster open one after another (t, gap, duration of one); each shows a giant detail of one letter
+ *   life      until then the poster lives: a slow drift and push-in (poster = its scale in px per unit)
+ *   contract  all five columns, V first, left to right, shrink to their letters' boxes while their details zoom out to the letters
+ *   cut       the V's tip is cut off and snaps one step up its arm (cutDur)
+ * short (its own film, no poster):
+ *   rise      each letter's window opens at its final place, one after another, and the letter slides in at its final size (dist units)
+ *   cut       the quick cut of the V's tip
+ * both: settle - the last motion ends (the loader may come in from settle[1]); hold - from here the picture is the static wordmark
  */
 export const BEATS = {
-  long: { dur: 2500, open: { t: 90, gap: 70, dur: 440 }, align: { t: 300, dur: 760 }, contract: { t: 1200, gap: 50, dur: 620 }, cut: 1620, cutDur: 110, vland: { t: 1740, dur: 600 }, settle: [2200, 2340], hold: 2340 },
-  short: { dur: 900, open: { t: 0, gap: 20, dur: 170 }, align: null, contract: { t: 250, gap: 26, dur: 340 }, cut: 440, cutDur: 80, vland: { t: 550, dur: 250 }, settle: [740, 800], hold: 800 },
+  long: { dur: 2600, open: { t: 90, gap: 78, dur: 460 }, poster: 12.5, life: 1580, contract: { t: 1180, gap: 46, dur: 640 }, cut: 1960, cutDur: 95, settle: [1960, 2055], hold: 2055 },
+  short: { dur: 860, rise: { t: 30, gap: 50, dur: 330, dist: 64 }, cut: 590, cutDur: 90, settle: [590, 680], hold: 680 },
 };
 
 function videoPlan(B, short) {
-  // "Raster": a dry, rising tok as each column opens; a quick inhale of air
-  // while the grid contracts; THE cut: the clearest click with a small low press; a soft settle as the V lands and the brand's two notes.
-  const g = (short ? 0.85 : 1) * 0.45, o = B.open, c = B.contract;   // (0.45: as quiet as the earlier intros; peaks around 0.15)
-  const pans = [-0.7, -0.35, 0, 0.35, 0.7];
+  // long: a dry, rising tok as each column opens, an inhale of air as the grid contracts, ONE click with a small low press at the cut, the
+  // brand's two notes. short: the same family, tighter - a quick run of toks as the letters slide in, the click at the cut, the two notes.
+  const g = 0.45, pans = [-0.7, -0.35, 0, 0.35, 0.7];   // (0.45: as quiet as the earlier intros; peaks around 0.15-0.2)
   const ticks = [], tones = [];
-  for (let i = 0; i < 5; i++) {
-    const t = o.t + i * o.gap;
-    ticks.push({ t, dur: 26, from: 3800, to: 1800, q: 1.4, gain: 0.16 * g * (short ? 0.8 : 1), pan: pans[i] });
-    tones.push({ t, f: COLUMN_NOTES[i], dur: short ? 110 : 150, gain: 0.1 * g * (short ? 0.8 : 1), type: 'triangle', attack: 1.5, pan: pans[i], rev: 0.35 });
-    tones.push({ t, f: COLUMN_NOTES[i] / 2, dur: 90, gain: 0.07 * g, attack: 1.5, pan: pans[i], rev: 0.1 });
-  }
-  const airs = [
-    { t: c.t - 40, dur: c.dur + 160, from: 700, to: 4200, q: 0.9, env: [[50, 0.1 * g], [180, 0.055 * g], [Math.round(c.dur * 0.8), 0.012 * g], [c.dur + 160, 0]], rev: 0.3 },
-    { t: c.t - 20, dur: 420, from: 160, to: 90, q: 0.7, type: 'lowpass', env: [[30, 0.2 * g], [420, 0]], rev: 0.05 },
-  ];
-  // the V lands: a breath of air into the place, then the close
-  airs.push({ t: B.vland.t, dur: Math.round(B.vland.dur * 0.7), from: 3000, to: 900, q: 0.8, env: [[40, 0.05 * g], [Math.round(B.vland.dur * 0.7), 0]], pan: -0.4, rev: 0.3 });
-  const land = B.vland.t + Math.round(B.vland.dur * (short ? 0.3 : 0.25));
+  const starts = short ? [0, 1, 2, 3, 4].map((i) => B.rise.t + i * B.rise.gap) : [0, 1, 2, 3, 4].map((i) => B.open.t + i * B.open.gap);
+  starts.forEach((t, i) => {
+    ticks.push({ t, dur: short ? 20 : 26, from: 3800, to: 1800, q: 1.4, gain: (short ? 0.13 : 0.16) * g, pan: pans[i] });
+    tones.push({ t, f: COLUMN_NOTES[i], dur: short ? 110 : 150, gain: (short ? 0.09 : 0.11) * g, type: 'triangle', attack: 1.5, pan: pans[i], rev: 0.35 });
+    tones.push({ t, f: COLUMN_NOTES[i] / 2, dur: short ? 70 : 90, gain: 0.08 * g, attack: 1.5, pan: pans[i], rev: 0.1 });
+  });
+  const airs = short
+    ? [{ t: B.rise.t, dur: 4 * B.rise.gap + B.rise.dur, from: 900, to: 3600, q: 0.9, env: [[60, 0.05 * g], [4 * B.rise.gap + B.rise.dur, 0]], rev: 0.3 }]
+    : [{ t: B.contract.t - 40, dur: 760, from: 700, to: 4200, q: 0.9, env: [[50, 0.11 * g], [180, 0.06 * g], [520, 0.012 * g], [760, 0]], rev: 0.3 },
+      { t: B.contract.t - 20, dur: 420, from: 160, to: 90, q: 0.7, type: 'lowpass', env: [[30, 0.22 * g], [420, 0]], rev: 0.05 }];
   return {
     ticks, tones, airs,
-    clicks: [{ t: B.cut, f: 2600, dur: 40, gain: 0.13 * g, noise: 0.24 * g }],
-    thumps: [{ t: B.cut, f: 140, to: 56, dur: short ? 120 : 160, gain: 0.3 * g }, { t: land, f: 110, to: 60, dur: 110, gain: 0.08 * g }],
+    clicks: [{ t: B.cut, f: 2600, dur: 38, gain: 0.26 * 0.45 * g, noise: 0.26 * g }],
+    thumps: [{ t: B.cut, f: 140, to: 58, dur: short ? 120 : 150, gain: 0.32 * g }],
     steps: [],
-    close: [{ t: land + 10, f: 880, dur: short ? 520 : 700, gain: 0.055 * g, rev: 0.6 }, { t: land + 70, f: 1318.51, dur: short ? 620 : 820, gain: 0.042 * g, rev: 0.6 }],
+    close: [{ t: B.cut + 70, f: 880, dur: short ? 560 : 700, gain: 0.06 * g, rev: 0.6 }, { t: B.cut + 130, f: 1318.51, dur: short ? 640 : 820, gain: 0.045 * g, rev: 0.6 }],
     reverb: { sec: 1.6, wet: 0.5 },
     total: B.dur + 900,
   };
 }
-export const PLANS = { long: cssPlan(1), short: cssPlan(0.42), vlong: videoPlan(BEATS.long, false), vshort: videoPlan(BEATS.short, true) };
+export const PLANS = { long: cssPlan(1), short: videoPlan(BEATS.short, true), vlong: videoPlan(BEATS.long, false), vshort: videoPlan(BEATS.short, true) };
 /** The installer's finale (intro.celebrate(), ~0.7 s): the tip glides back onto its arm with a soft breath, at FINALE_CUT it is cut off
  *  again - the click and the small press - and the two-note close rings out (about 1.3 s of sound). */
 export const FINALE_CUT = 410;

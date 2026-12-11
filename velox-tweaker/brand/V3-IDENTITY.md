@@ -226,39 +226,47 @@ Das Wortzeichen ist **gezeichnet**, nicht gesetzt (E, L, O, X sind Balken und ei
 
 Dauern: 120 ms (Tastendruck, Hover), 200 ms (Farbe, Seitenwechsel aus), 320 ms (Schalter, Karten), 560 ms (Eintritt großer Dinge). Staffelung 50 ms, höchstens 6 Elemente. Nichts über 700 ms außer dem Intro. Nur `transform` und `opacity` (und `clip-path`, statisch) animieren; nie `filter: blur`, `box-shadow`, `width`, `height`.
 
-**Signatur 1, das Intro "Raster" (VELOX 4.2.1, gerendert; löst "Linie und Licht" ab).** Gewählt vom Besitzer aus vier Konzepten (Phase 1: Raster, Tempo, Explosionszeichnung, Eloxal; "A ist besser auf jeden Fall"). Idee: Schweizer Typografie. Große Formen, die zum Wortzeichen zusammenschnappen, und **der Schnitt als klarer Höhepunkt**. Kein Licht, kein Glühen, keine Partikel, keine Linie, kein 3D: nur die Formen des Wortzeichens in den Farben der Farbwelt.
+**Signatur 1, das Intro "Raster" (gerendert; 4.2.1 eingeführt, 4.2.2 auf den Wunsch des Besitzers zurück zum ersten Entwurf).** Gewählt aus vier Konzepten (Raster, Tempo, Explosionszeichnung, Eloxal). Die geschliffene Fassung von 4.2.1 (riesiger Schnitt, Kameraschwenk) gefiel ihm weniger als der erste Entwurf: Der lange Film folgt jetzt wieder genau dem ersten Entwurf, die Technik von 4.2.1 bleibt. Idee: Schweizer Typografie, große Formen, die zum Wortzeichen zusammenschnappen. Kein Licht, kein Glühen, keine Partikel, keine Linie, kein 3D.
 
-Ablauf lang (2,5 s, ms; Zahlen in `brand/sound.js` `BEATS`, Szene `brand/tools/intro-scene.js`):
+Ablauf lang (2,6 s, ms; Zahlen in `brand/sound.js` `BEATS.long`, Szene `brand/tools/intro-scene.js`):
 
-1. **Ab 90:** Fünf Spalten (volle Höhe, 10 px Fugen, Spaltengrund `--vx-ink-2`) öffnen sich im 70-ms-Takt als Maske, abwechselnd von oben und unten. Jede zeigt ein riesiges Detail eines Buchstabens (11,6 px je Einheit, die Buchstaben stehen 650 px hoch): das V, den Stamm des E, das L, den Innenraum des O, die Kreuzung des X. Das Bild liest sich als "VELOX", bevor das Wort steht.
-2. **Bis 1060:** Die Spalten kommen ohne Schnappen in eine Linie (kleine Versätze, `ease-soft`, kein Ton). Bis 1200 steht das Plakat still.
-3. **1200:** E L O X ziehen sich zusammen, im 50-ms-Takt von links nach rechts. Jede Spalte schrumpft auf das Feld ihres Buchstabens, ihr Detail zoomt heraus zum Buchstaben (`ease-snap`, 620 ms). Gleichzeitig schwenkt die V-Spalte ruhig auf die Spitze.
-4. **1620, der Schnitt:** Im noch riesigen V wird die Spitze abgeschnitten und rastet einen Schritt den Arm hinauf (110 ms, harter, sauberer Stopp, 61 px im Bild). Die Spalte gibt unter dem Schnitt etwa 7 px nach (der Druck). Das ist der Höhepunkt und der deutlichste Ton.
-5. **1740:** Die V-Spalte zieht sich an ihren Platz und nimmt die abgeschnittene Spitze mit.
-6. **Ab 2340:** Ruhe. Das letzte Bild ist **exakt** das flache statische Wortzeichen.
+1. **Ab 90:** Fünf Spalten (volle Höhe, 10 px Fugen, Spaltengrund `--vx-ink-2`) öffnen sich im 78-ms-Takt als Maske, abwechselnd von oben und unten (460 ms). Jede zeigt ein riesiges Detail eines Buchstabens (12,5 px je Einheit): den Arm des V, das E, die Ecke des L, den Innenraum des O, die Kreuzung des X. Das Bild liest sich als "VELOX", bevor das Wort steht. Das Plakat lebt: ein langsamer Zug und ein langsames Heranrücken.
+2. **1180:** Das Raster zieht sich zusammen, das V zuerst, von links nach rechts im 46-ms-Takt. Jede Spalte schrumpft auf das Feld ihres Buchstabens, ihr Detail zoomt heraus zum Buchstaben (`ease-snap`, 640 ms).
+3. **1960, der Schnitt:** Die Spitze des V wird abgeschnitten und rastet einen Schritt den Arm hinauf (95 ms, 17 px). Klein und präzise wie im ersten Entwurf, mit dem deutlichsten Ton.
+4. **Ab 2055:** Ruhe. Das letzte Bild ist exakt das flache statische Wortzeichen.
+
+**Die Kurzfassung** (0,86 s, `BEATS.short`) ist eine **eigene Choreografie**, kein beschleunigter langer Film. Es gibt kein Plakat und keinen Zoom:
+- Ab 30 öffnet sich am Endplatz jedes Buchstabens sein Fenster, im 50-ms-Takt von links nach rechts.
+- Der Buchstabe gleitet in Endgröße hinein, abwechselnd von unten und oben wie die Spalten des langen Films (330 ms).
+- Bei 590 kommt der kurze Schnitt (90 ms).
+
+Die CSS-Kurzfassung tanzt dieselbe Choreografie.
 
 Bewegungsunschärfe wie von einem echten Verschluss: 180°, bis zu 64 Teilbilder in linearem Licht gemittelt, unter einer halben Stufe gedithert, damit flache Farben exakt bleiben.
 
-Die **Kurzfassung** (0,9 s) ist ein eigener Film, nicht die lange auf kürzerer Uhr. Die Spalten schnappen in 250 ms auf (20-ms-Takt), dann ziehen sich E L O X zusammen (ab 250). Der Schnitt bei 440 steht einen Atemzug frei, dann landet das V (550 bis 800).
+**Ton** (`sound.js`, live erzeugt, leise):
+- lang:
+  - ein trockener, aufsteigender Klopfer je Spalte (pentatonisch, im Stereobild mit der Spalte),
+  - ein Einatmen von Luft beim Zusammenziehen,
+  - ein Klick mit kleinem tiefem Druck beim Schnitt,
+  - die zwei Markentöne (A5, E6) in einem kleinen, festen Raum;
+- kurz: dieselbe Familie, enger. Ein schneller Lauf der Klopfer, während die Buchstaben hineingleiten, dann der Klick und die zwei Töne.
 
-**Ton** (`sound.js` `PLANS.vlong`/`vshort`, live erzeugt, leise):
-- ein trockener, aufsteigender Klopfer je Spalte (pentatonisch, mit der Spalte im Stereobild),
-- ein kurzes Einatmen von Luft beim Zusammenziehen,
-- **ein** klarer Klick mit kleinem tiefem Druck beim Schnitt,
-- ein weiches Ankommen des V,
-- die zwei Markentöne (A5, E6) in einem kleinen, festen Raum (ein Faltungshall, Impuls aus festem Seed).
+**Die CSS-Fassung** (Rückfall für "Eigene Farbe", fehlenden Codec, zu spät geladene Datei; nur `transform` und `opacity` auf dem Compositor):
+- **Lang (1,5 s, `CSS_SEQ`):** Jedes Teil steht in seiner eigenen Spalte, die es beschneidet. E L O X kommen aus 2,4-facher Größe, dann das V mit angesetzter Spitze, dann der Schnitt mit Druck.
+- **Kurz (0,8 s):** wie der kurze Film.
+- **Reduzierte Bewegung:** nur ein 240-ms-Einblenden.
 
-**Die CSS-Fassung** (Rückfall für "Eigene Farbe", fehlenden Codec, zu spät geladene Datei; lang 1,5 s, kurz 0,63 s; `sound.js` `CSS_SEQ`, nur `transform` und `opacity` auf dem Compositor) bildet dieselbe Geste nach. Jedes Teil steht in seiner eigenen Spalte, die es beschneidet (statischer `overflow`). E L O X kommen nacheinander aus 2,4-facher Größe an ihren Platz (ab 80, 70 ms Takt), dann das V mit noch angesetzter Spitze (360). Bei 820 folgt der Schnitt mit Druck. Bei reduzierter Bewegung gibt es nur ein 240-ms-Einblenden.
+Die Ruhelage ist das Wortzeichen und sonst nichts. In der App fliegt das Wortzeichen danach an seinen Platz in der Seitenleiste (560 ms).
 
-Die Ruhelage ist das Wortzeichen und sonst nichts. Dann Übergang zur App: In der App fliegt das Wortzeichen an seinen Platz in der Seitenleiste (560 ms), ohne sichtbare Seitenleiste blendet das Intro aus.
-
-*Quellparameter* (`node brand/tools/render-intro.mjs [--theme all] [--hd]`, Szene `brand/tools/intro-scene.js`, Canvas 2D in Headless-Chromium, kein GPU nötig, reine Funktion der Zeit):
-- **Bild:** 1280 × 720, 60 Bilder/s. Die Box des Wortzeichens ist 1280 / 1,75 = 731 px breit und im letzten Bild mittig (1 Einheit = 3,2 px).
-- **Kodierung:** VP9, `yuv420p`, Limited Range, BT.601 (`smpte170m`: Chromiums Software-Pfad liest das exakt), zwei Durchgänge, Alt-Ref-Bilder, **ein** Schlüsselbild (der Clip läuft immer von vorn; ein Schlüsselbild je Sekunde kostete 15 % ohne Nutzen), ohne Ton.
-- **Qualität:** Standardfarbwelt lang crf 32 / kurz crf 34. Das 1080p-Paar (`--hd`, 1920 × 1080, 1,5-fach, ab `devicePixelRatio` 1,75) crf 34 / 36. Die sieben anderen Farbwelten 960 × 540 (in 1280 gerendert, Lanczos), crf 38 / 40.
-- **Größen:** werden beim Release in `brand/README.md` und im Änderungsprotokoll genannt (Standardpaar rund 74 + 46 KB).
-- **Installer:** **Jeder Clip liegt nur einmal im Installer**, in `ui/brand/` der App. VeloxSetup.exe nimmt das Standardpaar aus seinem eigenen Paket, VELOX.exe liest Standard- und 1080p-Paar aus dem installierten `ui/brand/`. Beide liefern sie wie alles andere aus dem Speicher (`native/shared/EmbeddedSite.cs` `BrandClips`); fehlt ein Clip, spielt die CSS-Fassung. So bleibt VeloxSetup.exe trotz des längeren Films unter 3 MiB.
-- **Kosten der Farbwelten:** Jede Farbwelt kodiert dieselbe Bewegung neu. In 1280 wären es 1,1 MB Clips statt rund 0,8 MB, und der Installer läge über 3 MiB. Deshalb laufen nur die Farbwelten außer Zitrus mit 960 px. Bei Skalierung 1,5 und mehr sind ihre Kanten während des Films etwas weicher; die DOM-Teile übernehmen am Ende scharf.
+*Quellparameter* (`node brand/tools/render-intro.mjs [--theme all] [--hd]`, Canvas 2D in Headless-Chromium, reine Funktion der Zeit):
+- **Bild:** 1280 × 720, 60 Bilder/s. Die Box des Wortzeichens ist 731 px breit und im letzten Bild mittig.
+- **Kodierung:** VP9, `yuv420p`, Limited Range, BT.601 (`smpte170m`), zwei Durchgänge, Alt-Ref-Bilder, ein Schlüsselbild, ohne Ton.
+- **Alle acht Farbwelten in voller Schärfe (4.2.2):**
+  - 1280 × 720, lang crf 32, kurz crf 34;
+  - dazu je ein 1080p-Paar (1920 × 1080, crf 34 / 36), das ab `devicePixelRatio` 1,75 spielt.
+- **Installer:** Jeder Clip liegt nur einmal darin, in `ui/brand/`. Das Setup spielt das Standardpaar aus seinem Paket, VELOX.exe Standard- und 1080p-Paar aus dem installierten Ordner, beide aus dem Speicher (`EmbeddedSite.cs` `BrandClips`).
+- **Größen und Grenze:** stehen in `brand/README.md` und im Build-Werkzeug. Die Grenze ist nach Freigabe des Besitzers am 2026-12-11 über 3 MiB angehoben.
 - **Übergang Video zu DOM, gemessen:** `node brand/tools/verify-handover.mjs`.
 
 *Wiedergabe* (`intro.js`): `<video muted playsinline>` direkt in der Bühne (kein Vorfahr mit transform, perspective oder will-change), 1,75 x so breit wie das Wortzeichen und auf ihm zentriert (der Installer spielt es groß in der Mitte und lässt das Wort danach in seinen Platz oben links fliegen, 600 ms, Kurve `cubic-bezier(.55,0,.1,1)`: weicher Start, lange ruhige Landung; dieselbe Kurve trägt die Landung in der Seitenleiste, 560 ms). Es startet erst bei `canplaythrough` (höchstens 800 ms Wartezeit), blockiert nie etwas: die App lädt dahinter, der Overlay lässt Klicks durch. Der erste Scan der App startet schon während des Intros.
@@ -275,7 +283,7 @@ Die Ruhelage ist das Wortzeichen und sonst nichts. Dann Übergang zur App: In de
 
 `prefers-reduced-motion`: alles springt in den Endzustand (das Intro blendet in 240 ms ein).
 
-**Vermeiden (ausdrücklich):** Leuchten/Glow um Knöpfe und Zahlen (das Intro "Raster" kommt seit 4.2.1 ganz ohne Licht aus); Glas-Karten (`backdrop-filter`); Verlauf-Heros und Verlaufstext; Violett; Emoji oder Sticker als Symbole (Symbole sind eigene, einfarbige Linien-SVGs mit 1,75 px Strich); Schlagschatten (Tiefe über Fläche und Rahmen); Federn/Überschwingen; Partikel und Funken; endlose Hintergrundanimation; Zähler, die hochzählen, nur um zu beeindrucken; Karussell; Cursor-Spielereien.
+**Vermeiden (ausdrücklich):** Leuchten/Glow um Knöpfe und Zahlen (das Intro "Raster" kommt ganz ohne Licht aus); Glas-Karten (`backdrop-filter`); Verlauf-Heros und Verlaufstext; Violett; Emoji oder Sticker als Symbole (Symbole sind eigene, einfarbige Linien-SVGs mit 1,75 px Strich); Schlagschatten (Tiefe über Fläche und Rahmen); Federn/Überschwingen; Partikel und Funken; endlose Hintergrundanimation; Zähler, die hochzählen, nur um zu beeindrucken; Karussell; Cursor-Spielereien.
 
 ## f) UX-Grundsätze: Einfach und Profi
 

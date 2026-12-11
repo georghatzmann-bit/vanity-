@@ -80,9 +80,9 @@ Schalter **„Erweitert“** oben rechts im Bereich. Jede Funktion gibt es genau
 ## Der Start
 
 Beim Start füllt ein Plakat aus fünf Spalten den Bildschirm: riesige Ausschnitte von V, E, L, O und X.
-Es zieht sich zum Schriftzug zusammen, im noch riesigen V wird die Spitze mit einem Klick abgeschnitten
-und rückt eine Stufe nach vorn – dann ist VELOX bereit. Das lange Intro
-(rund 2,5 Sekunden) kommt bei jedem Start. Mit **Esc** überspringst du es, mit **M** schaltest du den
+Es zieht sich zum Schriftzug zusammen, dann wird die Spitze des V mit einem Klick abgeschnitten und
+rückt eine Stufe nach vorn – dann ist VELOX bereit. Das lange Intro (rund 2,6 Sekunden) kommt bei
+jedem Start; die Kurzfassung baut den Schriftzug direkt Buchstabe für Buchstabe auf. Mit **Esc** überspringst du es, mit **M** schaltest du den
 Ton um. Unter **Einstellungen → Start und Bewegung** wählst du **Startanimation: Lang / Kurz / Aus**
 (Aus = nur das Logo, ohne Ton), schaltest den **Start-Sound** aus und spielst das Intro noch einmal
 ab. Wünscht Windows weniger Bewegung, blendet VELOX den Schriftzug nur sanft ein.

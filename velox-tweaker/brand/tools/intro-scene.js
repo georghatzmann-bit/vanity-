@@ -1,16 +1,17 @@
-// The VELOX start sequence as a 2D scene (VELOX 4.2.1, "Raster"). Drawn with Canvas 2D in the headless browser of
+// The VELOX start sequence as a 2D scene (VELOX 4.2.2, "Raster"). Drawn with Canvas 2D in the headless browser of
 // brand/tools/render-intro.mjs; encoded to brand/intro-long.webm / intro-short.webm (and one pair per colour theme). Nothing here
 // runs in the product.
 //
 // Pure function of time: window.__renderAt(p, variant) draws the frame at progress p (0..1) of the long or the short clip and returns it
 // as a PNG data URL. Flat and graphic, Swiss: only the wordmark's own shapes in the theme's colours, no light, no glow, no particles.
 //
-//   1  the poster: five columns open one after another; each shows a giant, cropped detail of one letter - the V's arm, E, L, the O's
-//      counter, the X's crossing - so the frame reads VELOX before the word exists. (long) It comes to rest in one line and stands still.
-//   2  the grid contracts: E L O X, left to right, each column shrinks to its letter's box while its detail zooms out to the letter.
-//   3  THE cut: the V is still giant in its column; its tip is cut off and snaps one step up its arm (the "Schnitt", big and clear),
-//      the column gives a little under the cut (the press).
-//   4  the V's column contracts to its place, carrying the cut tip. The last frame is exactly the flat static wordmark.
+// long - the original concept A (the owner's choice over a later polish):
+//   1  the poster: five columns open one after another (masks from the top or the bottom); each shows a giant, cropped detail of one
+//      letter, so the frame reads VELOX before the word exists. The poster lives: a slow drift and push-in.
+//   2  the grid contracts, V first, left to right: each column shrinks to its letter's box while its detail zooms out to the letter.
+//   3  the cut: the V's tip is cut off and snaps one step up its arm. The last frame is exactly the flat static wordmark.
+// short - its own film, no poster: each letter's window opens at its final place in a quick sweep from left to right, the letter slides
+//   into it at its final size (alternately from below and from above), then the quick cut of the tip.
 // Motion blur is a real shutter (180 degrees: up to 64 sub-frames averaged in linear light, dithered below half a level so flat colours
 // stay exact). The beats are brand/sound.js BEATS, the numbers the player (intro.js) and the sound read.
 //
@@ -28,7 +29,6 @@ const GROUND = hexArg('ground', '09120F'), MARK = hexArg('mark', 'D6F23E'), TEXT
 const SCALE = +(Q.get('scale') || 1);
 const MAXN = +(Q.get('samples') || 64);
 const DITHER = Q.get('dither') !== '0';
-const SLIDE = +(Q.get('slide') || 150);
 
 // ---- the wordmark (same data as brand/intro.js PIECES and brand/wordmark.svg)
 const D_V = 'M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z';
@@ -62,41 +62,51 @@ const SNAP = bezier(0.2, 0.9, 0.1, 1);        // the brand's --ease-snap: fast i
 const SOFT = bezier(0.3, 0, 0.1, 1);          // --ease-soft
 const fx = (x) => W / 2 + (x - CX) * K, fy = (y) => H / 2 + (y - CY) * K;
 
-// ---- the poster: five full-height columns with thin gutters
+// ---- the long film (the original concept A, VELOX 4.2.2): the poster - five full-height columns with thin gutters
 const GUT = 10, COLW = (W - 4 * GUT) / 5;
-const S0 = 11.6;                               // px per unit in the poster: the letters stand 650 px tall
 const PAD = 2;                                 // a column ends 2 units around its letter (never clips it)
 const COLS = [
-  { id: 'v', box: [0, 0, 51.52, 56], fx: 31, fx2: 41.5 },   // the V's column: the poster shows the V, then it pans to the tip (the cut happens there, big)
-  { id: 'e', box: LETTERS.e.box, fx: 71 },
-  { id: 'l', box: LETTERS.l.box, fx: 107 },
-  { id: 'o', box: LETTERS.o.box, fx: 152.52 },
-  { id: 'x', box: LETTERS.x.box, fx: 202.52 },
-].map((c, i) => ({ ...c, i, dir: i % 2 ? -1 : 1, col: [i * (COLW + GUT), 0, COLW, H], bc: [(c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2] }));
-const REGISTER = [-14, 10, -8, 12, -10];       // (long) the columns' small offsets, px: they settle softly into one line
+  { id: 'v', box: [0, 0, 51.52, 56], f0: [34, 21], drift: 1 },
+  { id: 'e', box: LETTERS.e.box, f0: [70, 27], drift: -1 },
+  { id: 'l', box: LETTERS.l.box, f0: [104.5, 47], drift: 1 },
+  { id: 'o', box: LETTERS.o.box, f0: [152.52, 28], drift: -1 },
+  { id: 'x', box: LETTERS.x.box, f0: [202.52, 28], drift: 1 },
+].map((c, i) => ({ ...c, i, col: [i * (COLW + GUT), 0, COLW, H], bc: [(c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2],
+  bx: [fx(c.box[0] - PAD), fy(c.box[1] - PAD), (c.box[2] - c.box[0] + 2 * PAD) * K, (c.box[3] - c.box[1] + 2 * PAD) * K] }));
 
-function state(T, B) {
+function longState(T, B) {
   return COLS.map((c) => {
     const o = B.open, tin = o.t + c.i * o.gap;
     const ein = SNAP(seg(T, tin, tin + o.dur));
-    let p = 0;
-    if (c.id === 'v') p = SNAP(seg(T, B.vland.t, B.vland.t + B.vland.dur));
-    else { const tc = B.contract.t + (c.i - 1) * B.contract.gap; p = SNAP(seg(T, tc, tc + B.contract.dur)); }
-    // vertical: the content slides in with its column's mask, (long) sits a little out of register and slides into one line
-    const reg = B.align ? REGISTER[c.i] * (1 - SOFT(seg(T, B.align.t, B.align.t + B.align.dur))) : 0;
-    const slide = -c.dir * SLIDE * (1 - ein);
-    // the press: under the cut the V's column gives a little and comes back
-    const pu = seg(T, B.cut + 15, B.cut + 240), press = c.id === 'v' ? 1.25 * Math.sin(Math.PI * pu) * Math.pow(1 - pu, 1.5) : 0;   // peaks about 0.6 units (7 px) at 60 ms
-    const bx = [fx(c.box[0] - PAD), fy(c.box[1] - PAD), (c.box[2] - c.box[0] + 2 * PAD) * K, (c.box[3] - c.box[1] + 2 * PAD) * K];
-    const colH = H * ein, colY = c.dir > 0 ? 0 : H - colH;
-    const rect = [lerp(c.col[0], bx[0], p), lerp(colY, bx[1], p), lerp(c.col[2], bx[2], p), lerp(colH, bx[3], p)];
-    const anchor = [lerp(c.col[0] + c.col[2] / 2, fx(c.bc[0]), p), lerp(H / 2 + (reg + slide) * (1 - p), fy(c.bc[1]), p)];
-    const pan = c.fx2 ? lerp(c.fx, c.fx2, SOFT(seg(T, B.contract.t, B.cut - 30))) : c.fx;
-    const focal = [lerp(pan, c.bc[0], p), lerp(CY - press, c.bc[1], p)];
-    const s = Math.exp(lerp(Math.log(S0), Math.log(K), p));
-    return { c, rect, anchor, focal, s, p, ein };
+    const tc = B.contract.t + c.i * B.contract.gap, p = SNAP(seg(T, tc, tc + B.contract.dur));
+    // the poster lives: a slow drift and a slow push-in, never still, until it contracts
+    const life = seg(T, 0, B.life);
+    const f = [c.f0[0], c.f0[1] + c.drift * (lerp(2.2, -1.2, life) + (1 - ein) * 6)];
+    const s0 = B.poster * lerp(1.06, 0.94, life);
+    // the column: enters as a mask (grows from the top or the bottom), contracts to the letter's box
+    const colH = H * ein, colY = c.drift > 0 ? 0 : H - colH;
+    const rect = [lerp(c.col[0], c.bx[0], p), lerp(colY, c.bx[1], p), lerp(c.col[2], c.bx[2], p), lerp(colH, c.bx[3], p)];
+    const anchor = [lerp(c.col[0] + c.col[2] / 2, fx(c.bc[0]), p), lerp(H / 2, fy(c.bc[1]), p)];
+    const focal = [lerp(f[0], c.bc[0], p), lerp(f[1], c.bc[1], p)];
+    const s = Math.exp(lerp(Math.log(s0), Math.log(K), p));
+    return { c, rect, anchor, focal, s, p, ein, panel: 1 - clamp(p * 1.6) };
   });
 }
+// ---- the short film (its own, VELOX 4.2.2): no poster. Each letter's window opens at its final place, one after another in a quick
+// sweep from left to right, and the letter slides into it at its final size - alternately from below and from above, like the long
+// film's columns; then the quick cut of the V's tip.
+function shortState(T, B) {
+  const r = B.rise;
+  return COLS.map((c) => {
+    const tin = r.t + c.i * r.gap, u = seg(T, tin, tin + r.dur), e = SNAP(u);
+    const dir = c.i % 2 ? -1 : 1;                // V, L, X from below; E, O from above
+    const open = SNAP(seg(T, tin, tin + r.dur * 0.45));
+    const h = c.bx[3] * open, y = dir > 0 ? c.bx[1] + c.bx[3] - h : c.bx[1];
+    return { c, rect: [c.bx[0], y, c.bx[2], h], anchor: [fx(c.bc[0]), fy(c.bc[1]) + dir * r.dist * K * (1 - e)], focal: c.bc, s: K,
+      p: u >= 1 ? 1 : 0, ein: u > 0 ? 1 : 0, panel: 1 - SNAP(seg(T, tin + r.dur * 0.35, tin + r.dur)) };
+  });
+}
+const state = (T, B) => (B.rise ? shortState(T, B) : longState(T, B));
 const cutOf = (T, B) => (T < B.cut ? -1 : eOut(seg(T, B.cut, B.cut + B.cutDur), 4));
 
 const canvas = document.getElementById('c');
@@ -120,8 +130,8 @@ function drawAt(c, T, B) {
     base(c);
     if (k.p < 1) {
       c.beginPath(); c.rect(x, y, w, h); c.clip();
-      // the column's ground: a hair lighter than the ink while it is a poster, gone as it becomes a letter
-      c.globalAlpha = 1 - clamp(k.p * 1.7); c.fillStyle = PANEL; c.fillRect(x, y, w, h); c.globalAlpha = 1;
+      // the column's ground: a hair lighter than the ink while it is a poster (a window), gone as it becomes a letter
+      if (k.panel > 0) { c.globalAlpha = k.panel; c.fillStyle = PANEL; c.fillRect(x, y, w, h); c.globalAlpha = 1; }
     }
     c.transform(k.s, 0, 0, k.s, k.anchor[0] - k.s * k.focal[0], k.anchor[1] - k.s * k.focal[1]);
     if (k.c.id === 'v') {

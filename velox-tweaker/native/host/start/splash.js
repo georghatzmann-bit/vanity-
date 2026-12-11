@@ -80,7 +80,7 @@ function starting(text) {
 }
 
 // ---------------------------------------------------------------- hand-over
-// intro.done() waits for `calm` (the end of the rendered intro: 2.5 s into the long one, 0.9 s into the short one; the CSS intro 1.5 / 0.63 s; at once
+// intro.done() waits for `calm` (the end of the rendered intro: 2.6 s into the long one, 0.86 s into the short one; the CSS intro 1.5 / 0.8 s; at once
 // after a skip), then the 160 ms hand-over. Before the intro's clock runs (css + fonts + two painted frames) the whole
 // intro is still ahead: BOOT_MS covers that lead.
 const BOOT_MS = 450;
