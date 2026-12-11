@@ -11,7 +11,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-tag": {
       "page": "overview",
@@ -24,7 +24,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-lagune": {
       "page": "overview",
@@ -37,7 +37,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-koralle": {
       "page": "overview",
@@ -50,7 +50,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-bernstein": {
       "page": "overview",
@@ -63,7 +63,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-eis": {
       "page": "overview",
@@ -76,7 +76,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-flieder": {
       "page": "overview",
@@ -89,7 +89,7 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     },
     "start-graphit": {
       "page": "overview",
@@ -102,9 +102,9 @@
       ],
       "width": 1360,
       "height": 720,
-      "captured": "2026-12-10"
+      "captured": "2026-12-11"
     }
   },
-  "generated": "2026-12-10T15:15:01.978Z",
-  "app": "4.1.0"
+  "generated": "2026-12-11T11:39:02.617Z",
+  "app": "4.2.0"
 }

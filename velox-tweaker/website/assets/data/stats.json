@@ -1,16 +1,16 @@
 {
-  "app": "4.1.1",
+  "app": "4.2.0",
   "catalog": {
-    "tweaks": 499,
+    "tweaks": 505,
     "categories": 16,
     "risk": {
-      "safe": 308,
-      "moderate": 181,
+      "safe": 313,
+      "moderate": 182,
       "risky": 10
     },
     "detweak": 636,
     "cleanup": 37,
-    "repair": 14,
+    "repair": 20,
     "bases": 5,
     "addons": 5
   },
