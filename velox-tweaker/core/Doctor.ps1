@@ -1137,7 +1137,8 @@ function Get-VxDoctorFixPlan($Report, $Opt = $null) {
             })
         foreach ($p in $fl) { $covered[[string]$p.id] = $true }
     }
-    $sorted = @($entries.ToArray() | Sort-Object { -[int]$_.severity }, { [string]$_.fix })
+    # what is ticked first (the safe, small things), then by how serious the finding is
+    $sorted = @($entries.ToArray() | Sort-Object { [int](-not $_.preselect) }, { -[int]$_.severity }, { [string]$_.fix })
     # the rest: what only the user can do - with the exact next step
     $manual = New-Object System.Collections.ArrayList
     if (-not $auto -and $only.Count -eq 0) {
@@ -1157,6 +1158,13 @@ function Get-VxDoctorFixPlan($Report, $Opt = $null) {
         counts = [ordered]@{ entries = $sorted.Count; items = $items.Count; findings = $covered.Count; preselected = @($sorted | Where-Object { $_.preselect }).Count; manual = $manual.Count }
         scanned = [string](Get-VxProp $Report 'scanned' '')
     }
+}
+
+# How many findings are "Kritisch" / "Prüfen" (what the before / after of a repair run counts - areas keep their grade until the last finding is gone).
+function Get-VxDoctorFindingCounts($Problems) {
+    $bad = @(@($Problems) | Where-Object { [string]$_.severity -eq 'bad' }).Count
+    $warn = @(@($Problems) | Where-Object { [string]$_.severity -eq 'warn' }).Count
+    return [ordered]@{ bad = $bad; warn = $warn; total = @(@($Problems)).Count }
 }
 
 # Before / after of a repair run. $FixIds = the fixes the plan ran. Problems = findings of "Prüfen"/"Kritisch" (or with a repair).
@@ -1222,8 +1230,8 @@ function Compare-VxDoctorReports($Before, $After, [string[]]$FixIds) {
         headline = $headline
         counts = [ordered]@{ total = $total; fixed = $fixed.Count; done = $done.Count; open = $open.Count; notFixed = @($open | Where-Object { $_.state -eq 'notFixed' }).Count; needsYou = @($open | Where-Object { $_.state -eq 'needsYou' }).Count; new = $new.Count }
         fixed = $fixed.ToArray(); done = $done.ToArray(); open = $open.ToArray(); new = $new.ToArray()
-        before = [ordered]@{ scanned = [string](Get-VxProp $Before 'scanned' ''); counts = (Get-VxProp $Before 'counts') }
-        after = [ordered]@{ scanned = [string](Get-VxProp $After 'scanned' ''); counts = (Get-VxProp $After 'counts') }
+        before = [ordered]@{ scanned = [string](Get-VxProp $Before 'scanned' ''); counts = (Get-VxProp $Before 'counts'); findings = (Get-VxDoctorFindingCounts $probBefore) }
+        after = [ordered]@{ scanned = [string](Get-VxProp $After 'scanned' ''); counts = (Get-VxProp $After 'counts'); findings = (Get-VxDoctorFindingCounts @($afterById.Values)) }
         fixIds = @($ran.Keys | Sort-Object)
     }
 }

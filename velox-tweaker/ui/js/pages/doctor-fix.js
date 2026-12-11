@@ -62,7 +62,7 @@ export function mountDoctorFix(ctx, o) {
         findings: e.findings.map(f => f.title), items: e.items.map(i => ({ kind: i.kind, id: i.id })) }));
       const manual = only ? [] : (fp.manual || []).map(m => ({ id: m.id, title: m.title, text: m.next && m.next.text ? m.next.text : '' }));
       const conf = await ctx.plan.review(plan, {
-        selectable: true, groups, manual, unit: ['Reparatur', 'Reparaturen'], icon: 'wrench', confirmIcon: 'wrench',
+        selectable: true, groups, manual, categories: false, unit: ['Reparatur', 'Reparaturen'], icon: 'wrench', confirmIcon: 'wrench',
         title: only ? entries[0].label : 'PC-Doktor: Alles beheben', confirmLabel: 'Beheben',
         subtitle: 'Noch ist nichts passiert. Erst mit „Beheben“ legt VELOX los – nur, was du angehakt hast.',
         lead: only ? 'So behebt VELOX diesen Befund:' : 'Das kann VELOX für dich beheben. Sichere Punkte sind angehakt, alles Längere oder Heikle machst du von Hand dazu.'
@@ -154,7 +154,7 @@ export function mountDoctorFix(ctx, o) {
     const names3 = v ? (v.open || []).slice(0, 3).map(x => x.title) : [];
     const ring = h('div', { class: 'dr-result-ring', 'aria-hidden': 'true' }, icon(r.undone ? 'undo' : allGood ? 'check' : 'alert', 22));
     const card = h('section', { class: 'card dr-result', 'data-testid': 'doctor-result', 'data-state': state, 'aria-label': 'Ergebnis' });
-    const sub = r.undone ? 'Das Umkehrbare ist wieder wie vorher. Gelöschte Dateien und Windows-Werkzeuge bleiben getan.' : ((names3.length ? 'Als Nächstes: ' + names3.join(' · ') + (v.open.length > 3 ? ' · …' : '') + '. ' : '') + (runRes.durationMs ? 'Das Beheben dauerte ' + Math.max(1, Math.round(runRes.durationMs / 1000)) + ' s.' : ''));
+    const sub = r.undone ? 'Das Umkehrbare ist wieder wie vorher. Gelöschte Dateien und Windows-Werkzeuge bleiben getan.' : ((names3.length ? 'Als Nächstes: ' + names3.join(' · ') + (v.open.length > 3 ? ' · … ' : '. ') : '') + (runRes.durationMs ? 'Das Beheben dauerte ' + Math.max(1, Math.round(runRes.durationMs / 1000)) + ' s.' : ''));
     card.append(h('div', { class: 'dr-result-head' }, ring, h('div', {}, h('h3', { class: 'dr-result-title', 'data-testid': 'doctor-result-headline', text: head }), sub ? h('p', { class: 'dr-result-sub', 'data-testid': 'doctor-result-sub', text: sub }) : null)));
 
     // vorher / nachher
@@ -162,10 +162,12 @@ export function mountDoctorFix(ctx, o) {
       card.appendChild(h('p', { class: 'dr-fixsum', 'data-testid': 'doctor-result-score' }, icon('gauge', 15), h('span', { text: 'PC-Score: ' + r.score.before + ' → ' + r.score.after + (r.score.after > r.score.before ? ' (+' + (r.score.after - r.score.before) + ')' : r.score.after < r.score.before ? ' (−' + (r.score.before - r.score.after) + ')' : ' (unverändert)') + ' – er zählt Befunde und Einrichtung, keine FPS.' })));
     }
     if (v && v.before && v.after && !r.undone) {
-      const col = (title, cnt, tid) => h('div', { class: 'dr-ba-col', 'data-testid': tid }, h('h4', { text: title }),
+      // the findings are counted (an area keeps its grade until its last finding is gone), the areas stay as the small line
+      const col = (title, f, a, tid) => h('div', { class: 'dr-ba-col', 'data-testid': tid }, h('h4', { text: title }),
         h('div', { class: 'dr-ba-chips' }, [
-          badge((cnt && cnt.bad || 0) + ' kritisch', cnt && cnt.bad ? 'error' : 'neutral', 'alert'), badge((cnt && cnt.warn || 0) + ' zum Prüfen', cnt && cnt.warn ? 'warn' : 'neutral', 'warn'), badge((cnt && cnt.good || 0) + ' gut', 'ok', 'checkCircle')]));
-      card.appendChild(h('div', { class: 'dr-ba' }, col('Vorher', v.before.counts, 'doctor-before'), col('Nachher', v.after.counts, 'doctor-after')));
+          badge((f && f.bad || 0) + ' kritisch', f && f.bad ? 'error' : 'neutral', 'alert'), badge((f && f.warn || 0) + ' zum Prüfen', f && f.warn ? 'warn' : 'neutral', 'warn')]),
+        a ? h('p', { class: 'fine muted', text: 'Bereiche: ' + (a.bad || 0) + ' kritisch · ' + (a.warn || 0) + ' zum Prüfen · ' + (a.good || 0) + ' gut' }) : null);
+      card.appendChild(h('div', { class: 'dr-ba' }, col('Vorher', v.before.findings || v.before.counts, v.before.counts, 'doctor-before'), col('Nachher', v.after.findings || v.after.counts, v.after.counts, 'doctor-after')));
     }
     const sec = (title, tid, rows) => rows.length ? h('div', { class: 'dr-res-sec', 'data-testid': tid }, h('h4', { text: title }), h('ul', { class: 'dr-res-list' }, rows)) : null;
     if (v && !r.undone) {

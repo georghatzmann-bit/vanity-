@@ -49,9 +49,10 @@ export function registerDoctorFix(H) {
     await page.waitForSelector('[data-testid="pvg-cards"]', { timeout: 30000 });
     const cs = await cards(page);
     const by = Object.fromEntries(cs.map(c => [c.id, c]));
-    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'time-sync', 'power-balanced', 'update-repair', 'system-files', 'fast-startup-off', 'disk-check']) assert(by[id], 'card ' + id + ' (have ' + cs.map(c => c.id).join(',') + ')');
+    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'time-sync', 'power-balanced', 'update-repair', 'system-files', 'fast-startup-off', 'disk-check', 'disk-check-boot']) assert(by[id], 'card ' + id + ' (have ' + cs.map(c => c.id).join(',') + ')');
+    assert(cs.map(c => c.ticked).join() === cs.map(c => c.ticked).sort((a, b) => b - a).join(), 'the ticked (safe) cards come first, the ones the user adds come last: ' + cs.map(c => c.id + (c.ticked ? '+' : '-')).join(' '));
     for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'time-sync', 'power-balanced']) assert(by[id].ticked, id + ' is ticked (safe)');
-    for (const id of ['update-repair', 'system-files', 'disk-check', 'fast-startup-off']) assert(!by[id].ticked, id + ' is NOT ticked (long / restart / a preference)');
+    for (const id of ['update-repair', 'system-files', 'disk-check', 'disk-check-boot', 'fast-startup-off']) assert(!by[id].ticked, id + ' is NOT ticked (long / restart / a preference)');
     assert(by['free-space'].badges.some(b => /Nicht rückgängig/.test(b)) && by['free-space'].badges.some(b => /Löscht Dateien/.test(b)), 'free-space: says it deletes and cannot be undone: ' + by['free-space'].badges.join('|'));
     assert(by['free-space'].badges.some(b => /Min\./.test(b)) && by['free-space'].badges.some(b => /Sicher/.test(b)) && by['free-space'].badges.some(b => /Kein Neustart/.test(b)), 'free-space: duration, risk, restart: ' + by['free-space'].badges.join('|'));
     assert(by['update-repair'].badges.some(b => /Neustart nötig/.test(b)) && by['update-repair'].badges.some(b => /Mittel/.test(b)), 'update-repair: restart + risk Mittel');
@@ -80,7 +81,10 @@ export function registerDoctorFix(H) {
     f = await facts();
     assert(!/Platz schaffen/.test(f.split(' | ').filter(x => /Gelöschte Dateien/.test(x)).join('')), 'unticking free-space: it is no longer named among the deleted files: ' + f);
     await page.click('[data-testid="pvg-tick-free-space"]');
+    await page.setViewportSize({ width: 1360, height: 1180 });
+    await page.waitForTimeout(300);
     await snap(page, 'state-doctor-fixall-preview');
+    await page.setViewportSize({ width: 1360, height: 880 });
     assert((await overflow(page)).doc <= 1, 'no horizontal overflow');
     await page.setViewportSize({ width: 900, height: 600 });
     await page.waitForTimeout(300);
@@ -91,6 +95,12 @@ export function registerDoctorFix(H) {
     await page.click('[data-testid="pvw-cancel"]');
     await sleep(400);
     assert((await api(t.server, 'GET', '/api/plan/runs')).json.runs.length === before, 'cancel changes nothing');
+    // the check rows of "Windows & Sicherheit" carry the repair of their finding; UAC, SmartScreen, Secure Boot and the Windows version have none
+    await page.click('.dr-tab[data-area="security"]');
+    await page.waitForSelector('[data-testid="doctor-checks"]');
+    const chkFix = await page.$$eval('[data-check="firewall"] [data-fix="repair"]', els => els.map(e => e.dataset.fixid));
+    assert(chkFix.join() === 'firewall-on', 'the firewall row in the Schutz list has its own "Beheben": ' + chkFix.join());
+    assert(!(await page.$('[data-check="uac"] [data-fix="repair"]')) && !(await page.$('[data-check="secureboot"] [data-fix="repair"]')), 'UAC and Secure Boot: no repair (the user\'s own switch / the BIOS)');
   });
 
   test('PC-Doktor Reparaturen: eine Bestätigung, dann Beheben, automatisch erneut untersuchen, vorher/nachher mit „braucht dich“ und der genauen nächsten Aktion; Alles rückgängig', async (t0) => { await own(t0, async (t) => {
@@ -225,6 +235,7 @@ export function registerDoctorFix(H) {
     assert((await overflow(page)).doc <= 1, 'the page fits at 900x600: ' + JSON.stringify(await overflow(page)));
     await page.click('[data-testid="doctor-fix-all"]');
     await page.waitForSelector('[data-testid="pvg-cards"]', { timeout: 30000 });
+    await page.waitForTimeout(700);   // the drawer has slid in
     assert((await overflow(page)).doc <= 1, 'the preview fits at 900x600');
     assert(await page.$eval('[data-testid="pvw-confirm"]', e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && !e.disabled; }), 'the confirm button is reachable');
     await page.click('[data-testid="pvw-cancel"]');

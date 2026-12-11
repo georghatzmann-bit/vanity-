@@ -73,6 +73,12 @@
       "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "2–15 Min.", "long": true, "preselect": false, "auto": false, "admin": true, "verify": "none",
       "items": [ { "kind": "action", "id": "repair.chkdsk-scan" } ]
     },
+    "disk-check-boot": {
+      "label": "Laufwerk beim nächsten Neustart prüfen und reparieren",
+      "why": "Merkt das Windows-Laufwerk vor: Beim nächsten Start läuft CHKDSK /F und repariert Dateisystemfehler, bevor Windows startet. Erst Daten sichern – bei einem Laufwerk mit Lesefehlern ist das die Stufe nach dem reinen Prüfen.",
+      "risk": "moderate", "reversible": false, "deletes": false, "reboot": true, "duration": "beim Neustart, 5–30 Min.", "long": true, "preselect": false, "auto": false, "admin": true, "verify": "none",
+      "items": [ { "kind": "action", "id": "repair.chkdsk-next-boot" } ]
+    },
     "fivem-cache": {
       "label": "FiveM-Cache leeren",
       "why": "FiveM lädt Server-Daten und Mods beim nächsten Start neu – ein kaputter Cache ist die häufigste Ursache für FiveM-Abstürze. Deine Einstellungen und Spielstände bleiben.",
@@ -120,12 +126,13 @@
     "updates-old": ["update-repair", "system-files"],
     "crash-many-apps": ["system-files"],
     "crash-bsod": ["system-files"],
-    "disk-errors": ["disk-check"],
+    "disk-errors": ["disk-check", "disk-check-boot"],
     "crash-app-fivem": ["fivem-cache"],
     "boot-slow": ["startup-updaters", "startup-launchers"],
     "boot-trend": ["startup-updaters", "startup-launchers"],
     "startup-many": ["startup-updaters", "startup-launchers"]
   },
+  "checks": { "updates": ["updates-old"], "antivirus": ["sec-av-off", "sec-signatures"], "firewall": ["sec-firewall"], "bitlocker": ["sec-bitlocker-paused"] },
   "manual": {
     "disk-failing": "Wichtige Dateien jetzt sichern (auf ein anderes Laufwerk oder in die Cloud kopieren) und danach ein neues Laufwerk besorgen. Das kann VELOX nicht für dich tun.",
     "disk-errors": "Erst Daten sichern, dann das Laufwerk prüfen lassen. Bleiben die Fehler, ist ein Austausch fällig.",

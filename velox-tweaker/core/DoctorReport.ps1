@@ -1246,6 +1246,22 @@ function Add-VxDoctorRepairs($Areas, $Fixes) {
             $n++
         }
     }
+    # the check rows of "Windows & Sicherheit" carry the repair of their finding too (fixes.json "checks": check id -> finding ids)
+    $cm = Get-VxProp $Fixes 'checks'
+    $sa = Get-VxDrArea $Areas 'security'
+    if ($null -ne $cm -and $null -ne $sa -and $null -ne $sa.data) {
+        foreach ($c in @(Get-VxProp $sa.data 'checks' @())) {
+            if ([string]$c.state -eq 'ok' -or -not $cm.ContainsKey([string]$c.id)) { continue }
+            $add = @()
+            foreach ($fid in @($cm[[string]$c.id])) {
+                foreach ($f in @($sa.findings)) {
+                    if ([string]$f.id -ne [string]$fid) { continue }
+                    $add += @(@($f.fixes) | Where-Object { [string]$_.kind -eq 'repair' })
+                }
+            }
+            if ($add.Count -gt 0) { $c['fixes'] = @(@($c.fixes) + $add) }
+        }
+    }
     return $n
 }
 

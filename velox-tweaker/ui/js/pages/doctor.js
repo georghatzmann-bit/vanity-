@@ -171,7 +171,7 @@ export default {
     }
 
     // ---------------------------------------------------------------- fixes
-    function fixControl(fx, host) {
+    function fixControl(fx, host, nRepairs) {
       const lbl = fx.label || 'Öffnen';
       switch (fx.kind) {
         case 'url':
@@ -188,7 +188,7 @@ export default {
         case 'open':
           return button({ label: lbl, size: 'sm', variant: 'secondary', icon: 'external', attrs: { 'data-fix': 'open', 'data-target': fx.target }, onClick: () => openTarget(fx.target, lbl) });
         case 'repair':
-          return fix.repairControl(fx, 1);
+          return fix.repairControl(fx, nRepairs || 1);
         case 'reboot':
           return button({ label: lbl, size: 'sm', variant: 'secondary', icon: 'restart', attrs: { 'data-fix': 'reboot' }, onClick: () => reboot() });
         case 'steps': {
@@ -442,7 +442,8 @@ export default {
           h('div', { class: 'dr-f-text' }, h('div', { class: 'dr-check-top' }, h('strong', { text: c.label }), h('span', { class: 'dr-num muted', text: c.value })), h('p', { text: c.detail })));
         const acts = h('div', { class: 'dr-f-actions' });
         const body = row.querySelector('.dr-f-text');
-        if (c.state !== 'ok') for (const fx of c.fixes || []) { const x = fixControl(fx, body); if (x) acts.appendChild(x); }
+        const nRep = (c.fixes || []).filter(x => x.kind === 'repair').length;
+        if (c.state !== 'ok') for (const fx of (c.fixes || []).slice().sort((a, b) => (b.kind === 'repair') - (a.kind === 'repair'))) { const x = fixControl(fx, body, nRep); if (x) acts.appendChild(x); }   // VELOX 4.2: the repair first
         if (acts.children.length) body.insertBefore(acts, body.querySelector('.dr-steps'));
         list.appendChild(row);
       }

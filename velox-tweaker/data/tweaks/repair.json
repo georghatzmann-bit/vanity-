@@ -481,6 +481,31 @@
           "timeoutSec": 60
         }
       ]
+    },
+    {
+      "id": "repair.chkdsk-next-boot",
+      "name": "Systemlaufwerk beim nächsten Neustart prüfen und reparieren",
+      "desc": "Merkt das Windows-Laufwerk zur Prüfung vor: Beim nächsten Start läuft CHKDSK /F und repariert Dateisystemfehler, bevor Windows startet.",
+      "info": "Entspricht fsutil dirty set C: (Windows prüft dann beim nächsten Start mit Autochk). Dauert beim Neustart 5–30 Minuten. Bei Lesefehlern vorher Daten sichern – eine Reparatur kann auf einem defekten Laufwerk nichts garantieren. Abbrechen geht mit einer Taste beim Start oder mit chkntfs /x C:.",
+      "group": "Systemdateien",
+      "kind": "action",
+      "impact": 1,
+      "risk": "moderate",
+      "warning": "Der nächste Start dauert länger, solange CHKDSK das Laufwerk prüft. Sichere vorher wichtige Daten.",
+      "needs": "reboot",
+      "tags": [
+        "repair"
+      ],
+      "duration": "beim Neustart, 5–30 Min.",
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "$exe = Join-Path $env:SystemRoot 'System32\\fsutil.exe'\n$drive = [string]$env:SystemDrive\n$null = & $exe dirty set $drive 2>&1\nif ($LASTEXITCODE -ne 0) { throw ('fsutil konnte die Pruefung nicht vormerken (Code ' + $LASTEXITCODE + ').') }",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 60
+        }
+      ]
     }
   ]
 }

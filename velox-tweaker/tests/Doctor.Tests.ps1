@@ -513,6 +513,9 @@ Test-Case 'doctor' 'Reparaturen: Befunde mit echter, sicherer Lösung bekommen s
     $r = Invoke-VxDoctorScanJob @{}
     Assert-True ([int]$r.fixable -ge 8) ('mehrere behebbare Befunde: ' + $r.fixable)
     Assert-Equal 'free-space' (Get-DoctorRepairIds $r 'disk-full-c') 'volles Systemlaufwerk -> Platz schaffen'
+    $chk = @{}; foreach ($c in @((Get-DoctorArea $r 'security').data.checks)) { $chk[$c.id] = (@($c.fixes | Where-Object { $_.kind -eq 'repair' } | ForEach-Object { $_.fix }) -join ',') }
+    Assert-True ($chk['firewall'] -eq 'firewall-on' -and $chk['antivirus'] -eq 'defender-signatures' -and $chk['updates'] -eq 'update-repair,system-files') ('die Zeilen von „Windows & Sicherheit“ tragen die Reparatur ihres Befunds: ' + (ConvertTo-VxJson $chk))
+    Assert-True ($chk['windows'] -eq '' -and $chk['uac'] -eq '' -and $chk['smartscreen'] -eq '' -and $chk['secureboot'] -eq '') 'UAC, SmartScreen, Secure Boot, Windows-Version: keine Reparatur'
     Assert-Equal 'trim' (Get-DoctorRepairIds $r 'trim-off') 'TRIM'
     Assert-Equal 'defender-signatures' (Get-DoctorRepairIds $r 'sec-signatures') 'veraltete Definitionen'
     Assert-Equal 'firewall-on' (Get-DoctorRepairIds $r 'sec-firewall') 'Firewall'
@@ -520,7 +523,7 @@ Test-Case 'doctor' 'Reparaturen: Befunde mit echter, sicherer Lösung bekommen s
     Assert-Equal 'fivem-cache' (Get-DoctorRepairIds $r 'crash-app-fivem') 'FiveM-Cache'
     Assert-Equal 'fast-startup-off' (Get-DoctorRepairIds $r 'uptime') 'Schnellstart'
     Assert-Equal 'startup-updaters,startup-launchers' (Get-DoctorRepairIds $r 'startup-many') 'Autostart'
-    Assert-Equal 'disk-check' (Get-DoctorRepairIds $r 'disk-errors') 'Lesefehler: nur lesende Prüfung'
+    Assert-Equal 'disk-check,disk-check-boot' (Get-DoctorRepairIds $r 'disk-errors') 'Lesefehler: erst nur lesende Prüfung, dann Reparatur beim Neustart (mittleres Risiko, nicht vorausgewählt)'
     Assert-Equal 'time-sync' (Get-DoctorRepairIds $r 'time-stale') 'Uhr seit Wochen nicht abgeglichen'
     Assert-Equal 'power-balanced' (Get-DoctorRepairIds $r 'power-saver') 'Energiesparmodus am Desktop'
     # what is NOT automatic, and why: drivers (never installed), BIOS, hardware, Windows version, UAC / SmartScreen (the user's own switch)
@@ -582,14 +585,14 @@ Test-Case 'doctor' 'Reparaturen: "Alles beheben" = EIN Plan der Quelle doctor - 
     Assert-Equal 'doctor' $fp.plan.source 'Quelle'
     Assert-True ((Get-VxPlanSources).Contains('doctor') -and -not (Get-VxPlanSources)['doctor'].risky) 'Quelle doctor: nie riskante Tweaks'
     $ids = @($fp.entries | ForEach-Object { $_.fix })
-    foreach ($id in @('free-space', 'trim', 'defender-signatures', 'firewall-on', 'update-repair', 'system-files', 'fivem-cache', 'fast-startup-off', 'startup-updaters', 'startup-launchers', 'disk-check', 'time-sync', 'power-balanced')) { Assert-True ($ids -contains $id) ('Eintrag ' + $id) }
+    foreach ($id in @('free-space', 'trim', 'defender-signatures', 'firewall-on', 'update-repair', 'system-files', 'fivem-cache', 'fast-startup-off', 'startup-updaters', 'startup-launchers', 'disk-check', 'disk-check-boot', 'time-sync', 'power-balanced')) { Assert-True ($ids -contains $id) ('Eintrag ' + $id) }
     foreach ($e in @($fp.entries)) {
         Assert-True ($e.why -and @($e.findings).Count -gt 0 -and @($e.items).Count -gt 0) ($e.fix + ': Begründung, Befund, Einträge')
         foreach ($it in @($e.items)) { Assert-True ([string]$it.reason -like 'Wegen „*' -and [string]$it.fix -eq [string]$e.fix) ($e.fix + ': jeder Punkt sagt, warum') }
         if ($e.preselect) { Assert-Equal 'safe' $e.risk ($e.fix + ': vorausgewählt = sicher') }
     }
     $pre = @($fp.entries | Where-Object { $_.preselect } | ForEach-Object { $_.fix })
-    foreach ($id in @('update-repair', 'system-files', 'disk-check', 'startup-launchers', 'fast-startup-off')) { Assert-True ($pre -notcontains $id) ($id + ' ist nicht vorausgewählt') }
+    foreach ($id in @('update-repair', 'system-files', 'disk-check', 'disk-check-boot', 'startup-launchers', 'fast-startup-off')) { Assert-True ($pre -notcontains $id) ($id + ' ist nicht vorausgewählt') }
     Assert-True ($pre -contains 'free-space' -and $pre -contains 'firewall-on') 'sichere Standard-Punkte sind vorausgewählt'
     # ONE plan: no item twice, every item known to the Plan-Motor
     $keys = @($fp.plan.items | ForEach-Object { $_.kind + ':' + $_.id })
@@ -653,6 +656,7 @@ Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, er
     Assert-True (@($cmp.open | Where-Object { $_.id -eq 'disk-failing' })[0].Contains('reason') -eq $false) 'Hardware: kein Reparatur-Hinweis, es gibt keine'
     Assert-True ($v.headline -match '^\d+ von \d+ Problemen behoben' -and $v.headline -match 'brauchen dich:') ('Überschrift: ' + $v.headline)
     Assert-Equal ([int]$v.counts.total) ([int]$v.counts.fixed + [int]$v.counts.done + [int]$v.counts.open) 'die Zahlen gehen auf'
+    Assert-True ([int]$v.after.findings.total -lt [int]$v.before.findings.total -and [int]$v.before.findings.bad -ge 4 -and [int]$v.after.findings.bad -le [int]$v.before.findings.bad) ('vorher/nachher zählen die Befunde: ' + (ConvertTo-VxJson $v.before.findings) + ' -> ' + (ConvertTo-VxJson $v.after.findings))
     Assert-True ([int]$v.before.counts.bad -eq [int]$before.counts.bad -and [int]$v.before.counts.bad -ge 3 -and [int]$v.after.counts.bad -eq [int]$after.counts.bad) ('vorher/nachher tragen die Bereichs-Zählung: ' + (ConvertTo-VxJson $v.before.counts) + ' -> ' + (ConvertTo-VxJson $v.after.counts))
     Assert-True ([int]$after.counts.bad -le [int]$before.counts.bad -and [int]$after.counts.warn -le [int]$before.counts.warn) 'danach nicht schlechter'
     Assert-True (-not (Get-DoctorRepairIds $after 'trim-off')) 'der behobene Befund ist weg'
@@ -683,6 +687,9 @@ Test-Case 'doctor' 'Reparaturen: Quelltext-Wächter - nur dokumentierte Windows-
         foreach ($c in $cmds) { Assert-True ($allowed -contains $c) ($id + ': nicht erlaubter Befehl ' + $c) }
         foreach ($bad in @('Invoke-Expression', 'iex ', 'DownloadString', 'Invoke-WebRequest', 'reg ', 'regedit', 'Remove-Item', 'netsh', 'sc.exe', 'pnputil', 'Add-Type', 'Install-')) { Assert-True ($src.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ($id + ' enthält ' + $bad) }
     }
+    $cb = [string](Get-VxTweak 'repair.chkdsk-next-boot').actions[0].apply
+    Assert-True ($cb -match 'fsutil\.exe' -and $cb -match 'dirty set \$drive' -and $cb -notmatch '(?i)format|/r\b|/b\b|diskpart|clean all') 'CHKDSK beim Neustart: nur fsutil dirty set auf dem Systemlaufwerk, nie format/diskpart'
+    Assert-True ([string](Get-VxTweak 'repair.chkdsk-next-boot').needs -eq 'reboot' -and [string](Get-VxTweak 'repair.chkdsk-next-boot').risk -eq 'moderate') 'ehrlich: Neustart, mittleres Risiko'
     # no Windows registry cleaner, no driver installer, no registry writes of its own in anything the Doktor runs
     $json = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $AppRoot 'data') 'doctor') 'fixes.json'), [Text.Encoding]::UTF8)
     foreach ($bad in @('registry-cleaner', 'registry cleaner', 'pnputil', 'Install-Driver', 'bcdedit', 'Invoke-Expression')) { Assert-True ($json.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ('fixes.json: kein ' + $bad) }
