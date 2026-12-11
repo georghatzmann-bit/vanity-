@@ -52,9 +52,10 @@ const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 export function fmtNumber(n, digits = 0) { return digits ? new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n) : nf0.format(n); }
 export function fmtBytes(b) {
   b = Number(b) || 0;
-  if (b < 1024) return nf0.format(b) + ' B';
-  if (b < 1048576) return nf0.format(b / 1024) + ' KB';
-  if (b < 1073741824) return nf0.format(b / 1048576) + ' MB';
+  // the next unit starts where the rounded number would read 1.024 (1023.5 KB is "1 MB", not "1.024 KB")
+  if (b < 1023.5) return nf0.format(b) + ' B';
+  if (b < 1048064) return nf0.format(b / 1024) + ' KB';
+  if (b < 1073217536) return nf0.format(b / 1048576) + ' MB';
   return nf1.format(b / 1073741824) + ' GB';
 }
 export function parseDate(s) {

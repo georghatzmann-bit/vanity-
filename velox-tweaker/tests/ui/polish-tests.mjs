@@ -128,6 +128,8 @@ export function registerPolish(H) {
     assert(got.d === 'vor 29 Tagen', 'days: ' + got.d);
     assert(got.one === 'vor 1 Minute' && got.hour1 === 'vor 1 Stunde' && got.day1 === 'vor 1 Tag' && got.now === 'gerade eben', JSON.stringify(got));
     assert(/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(got.old), 'older than 30 days is a date: ' + got.old);
+    const sizes = await page.evaluate(async () => { const ui = await import('/js/ui.js'); return [ui.fmtBytes(1023.6 * 1024), ui.fmtBytes(1023.6 * 1048576), ui.fmtBytes(500), ui.fmtBytes(2048), ui.fmtBytes(5 * 1048576), ui.fmtBytes(1.5 * 1073741824)]; });
+    assert(sizes.join('|') === '1 MB|1 GB|500 B|2 KB|5 MB|1,5 GB', 'sizes never read 1.024: ' + sizes.join('|'));
   });
 
   // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
