@@ -23,6 +23,7 @@ Test-Case 'hints' 'Neustart-Merker -> Hinweis im Bereich start; weg, sobald der 
     $ctx.State.needs.reboot = $true
     $d = Get-VxHintsDto
     Assert-Equal @('restart') @($d.hints | ForEach-Object { $_.id }) 'Neustart-Hinweis'
+    Assert-True (([string]@($d.hints)[0].text) -match 'Neu starten' -and ([string]@($d.hints)[0].text) -match 'Herunterfahren') 'Neustart-Hinweis nennt Neu starten statt Herunterfahren (Schnellstart ändert die Startzeit nicht)'
     Assert-Equal 'start' $d.hints[0].area 'Bereich'
     Assert-True ($d.areas.start.dot -and $d.areas.start.badge -eq 1 -and $d.areas.start.level -eq 'important') 'Punkt am Bereich start'
     Assert-True ($d.hints[0].text -match 'neu starten' -and $d.hints[0].evidence.reboot) 'Text und Beleg'

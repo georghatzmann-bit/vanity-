@@ -133,7 +133,7 @@ function Get-VxHintsFromNeeds($Data) {
     $st = $global:VxCtx.State
     if ($null -eq $st -or -not ($st.needs -is [hashtable])) { return @() }
     $what = New-Object System.Collections.Generic.List[string]
-    if ([bool]$st.needs.reboot) { $what.Add('Windows muss neu starten') }
+    if ([bool]$st.needs.reboot) { $what.Add('Windows muss neu starten („Neu starten“ wählen – „Herunterfahren“ zählt mit Schnellstart nicht)') }
     if ([bool]$st.needs.logoff) { $what.Add('Du musst dich einmal ab- und wieder anmelden') }
     if ([bool]$st.needs.explorer) { $what.Add('Der Explorer muss neu geladen werden') }
     if ($what.Count -eq 0) { return @() }
