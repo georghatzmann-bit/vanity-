@@ -170,7 +170,15 @@ function Get-VxNetHostsText {
     $p = Get-VxHostsPath
     if (-not [IO.File]::Exists($p)) { return '' }
     if (([IO.FileInfo]$p).Length -gt 262144) { throw 'Die hosts-Datei ist größer als 256 KB – VELOX fasst sie nicht an.' }
-    return [IO.File]::ReadAllText($p)
+    return (Read-VxHostsFile $p)
+}
+
+# The hosts file as text. Notepad saves umlauts in comments as ANSI (Windows-1252) unless told otherwise: read as UTF-8 only when the
+# bytes ARE valid UTF-8, else as Windows-1252 - never turn an "ä" into the replacement character and write that back (VELOX saves UTF-8).
+function Read-VxHostsFile([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    try { return (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes).TrimStart([char]0xFEFF) }
+    catch { return [Text.Encoding]::GetEncoding(1252).GetString($bytes) }
 }
 
 function Get-VxHostsCustomLines([string]$Text) {

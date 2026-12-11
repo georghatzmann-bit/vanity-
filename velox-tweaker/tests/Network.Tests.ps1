@@ -47,6 +47,19 @@ Test-Case 'net' 'Daten: jede Tweak-ID der Netzwerk-Daten gibt es im Katalog, Sch
     Assert-True ($d.cannot.Count -ge 3) 'Was VELOX nicht kann'
 }
 
+Test-Case 'net' 'hosts-Datei: ANSI-Umlaute im Kommentar (Notepad) bleiben beim Lesen erhalten, UTF-8 und BOM auch' {
+    $d = New-TempDir 'hosts'
+    $f = Join-Path $d 'hosts'
+    [IO.File]::WriteAllBytes($f, [byte[]]([Text.Encoding]::ASCII.GetBytes("# Gr") + 0xFC + [Text.Encoding]::ASCII.GetBytes("n und B") + 0xE4 + [Text.Encoding]::ASCII.GetBytes("r`r`n127.0.0.1 localhost`r`n")))
+    $t = Read-VxHostsFile $f
+    Assert-True ($t -match '# Grün und Bär' -and $t -notmatch [string][char]0xFFFD) 'ANSI-Datei: ü und ä stimmen'
+    [IO.File]::WriteAllText($f, "# Grün und Bär`r`n127.0.0.1 localhost`r`n", (New-Object System.Text.UTF8Encoding($true)))
+    $t2 = Read-VxHostsFile $f
+    Assert-True ($t2 -match '^# Grün und Bär' -and $t2[0] -ne [char]0xFEFF) 'UTF-8 mit BOM: unverändert, ohne BOM-Zeichen'
+    [IO.File]::WriteAllText($f, "# Grün und Bär`n", (New-Object System.Text.UTF8Encoding($false)))
+    Assert-True ((Read-VxHostsFile $f) -eq "# Grün und Bär`n") 'UTF-8 ohne BOM'
+}
+
 Test-Case 'net' 'Urteil: gut, hoher Ping, Schwankung, Last-Verzögerung, Paketverlust, offline - und was jeweils in den Befunden steht' {
     $null = New-NetContext
     Assert-Equal 'good' (New-NetFakeResult 10 1 0 20 'A' 20 20).verdict.key 'gut'
