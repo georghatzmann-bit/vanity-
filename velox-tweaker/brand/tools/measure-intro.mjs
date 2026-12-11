@@ -28,7 +28,7 @@ const WINDOW_MS = +arg('--window', 2600);
 const MAX_FRAME_MS = 25;
 // the intro's first ~150 ms show nothing new (the line is still off screen, the V starts rising at 100 ms): a screen with no change
 // draws nothing, which is not a stutter. The window where every frame differs from the last one:
-const ACTIVE = [180, 1400];
+const ACTIVE = [250, 1800];
 const MAIN_OK = argv.includes('--compositor-only');   // judge only what the screen got (main-thread long tasks of the app's own boot are reported, not failed)
 
 async function loadPlaywright() {

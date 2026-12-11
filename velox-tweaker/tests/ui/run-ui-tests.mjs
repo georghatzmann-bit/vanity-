@@ -398,6 +398,25 @@ test('splash: settings.introMode - long on every launch (default), short, off; t
   }
 }, { longIntro: true });
 
+test('splash: VELOX 4.2 - the intro plays the clip of the active colour theme; "Eigene Farbe" plays the CSS intro', async (t) => {
+  try {
+    for (const [theme, file] of [['zitrus', 'intro-long.webm'], ['koralle', 'intro-long-koralle.webm'], ['tag', 'intro-long-tag.webm']]) {
+      await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: false, theme });
+      const page = await openRaw(t);
+      await introMounted(page);
+      const r = await page.evaluate(async () => { const i = window.__velox.splash.intro; await i.ready; const v = document.querySelector('#splash .vx-video'); return { video: i.video, src: v ? v.src.split('/').pop() : null, theme: document.documentElement.dataset.theme }; });
+      assert(r.video && r.src === file && r.theme === theme, theme + ': the clip ' + file + ' plays in its own colours: ' + JSON.stringify(r));
+      await page.close();
+    }
+    await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: false, theme: 'custom', themeColor: '#3da9ff' });
+    const page = await openRaw(t);
+    await introMounted(page);
+    const c = await page.evaluate(async () => { const i = window.__velox.splash.intro; await i.ready; return { video: i.video, el: !!document.querySelector('#splash .vx-video'), blade: !!document.querySelector('#splash .vx--blade') }; });
+    assert(!c.video && !c.el, 'Eigene Farbe has no clip: the CSS intro plays (the blade, no video): ' + JSON.stringify(c));
+    await page.close();
+  } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true, theme: 'zitrus' }); }
+}, { mockOnly: true });
+
 test('splash: under VELOX.exe only the hand-over pose, no sound, no second intro', async (t) => {
   await api(t.server, 'POST', '/api/settings', { introSeen: '', startSound: true });
   const page = await openRaw(t, (t.server.url.includes('?') ? '&' : '?') + 'from=host&sound=off');
@@ -469,7 +488,7 @@ test('splash: VELOX 4.1 hand-over - the wordmark lands in the sidebar, the app s
     });
     assert(end && end.dx < 3 && end.dy < 3 && end.dw < 3, 'the wordmark ended exactly on the sidebar word: ' + JSON.stringify(end));
     await ready(page);
-  } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true }); }
+  } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true, motion: 'full' }); }
 }, { mockOnly: true });
 
 test('confirmation: VELOX 4.1 - a finished change is confirmed by the toast with the tip signature, no card in the middle', async (t) => {

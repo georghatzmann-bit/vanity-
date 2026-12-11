@@ -8,15 +8,15 @@
 //   await intro.landOn(rect);                 // (in-app) the wordmark flies to its place in the sidebar and hands over
 //   intro.destroy();                          // always: releases the keyboard and the audio context
 //
-// The picture (brand/V3-IDENTITY.md, section e; times in ms on the long clock, SEQ below):
-//   80       the V stands up out of the ground: it tilts 68 degrees about its foot (perspective), rises and fades in
-//            (720 ms)
+// The picture (brand/V3-IDENTITY.md, section e). Two renderings of ONE gesture, the brand's slant:
+//   the rendered intro (brand/intro-long.webm etc., played by default - see VIDEO below): a hairline draws the V's contour, an edge floods
+//     the form with light, the same edge cuts the tip in (CLICK) and runs over E L O X; times in brand/sound.js BEATS
+//   the CSS intro (fallback and "Eigene Farbe"; times in ms on the long clock, SEQ below):
+//   120      the V comes up out of the ground (rise + fade in, 520 ms)
 //   360      the tip leaves its place at the lower left, accelerates, and
 //   700      CLICK: it locks in with a small overshoot and settles. The whole wordmark gives 2 px (the press), one soft
-//            pulse of light stands up behind the mark and fades, and a light edge runs over the mark (a narrow band moved
-//            with transform, clipped to the mark's shape)
-//   700      E, L, O, X rise out of their masks, one every 55 ms (500 ms each): the rhythm of the sound's four steps
-//   1100     the light edge runs over the letters (clipped to their shapes, they have risen by now)
+//            pulse of light stands up behind the mark and fades; at the same moment one blade (a slab in the ground colour with a
+//            hairline on its slanted edge) slides off E L O X, decelerating (700 ms)
 //   1400     the loader (status + percent, never a line) comes in; 1800 settled
 //
 // WHY IT DOES NOT STUTTER (measured by brand/tools/measure-intro.mjs, asserted by tests/ui and tests/native):
@@ -48,15 +48,17 @@ export const PIECES = [
 
 const EASE_SNAP = 'cubic-bezier(.2,.9,.1,1)';
 const EASE_SOFT = 'cubic-bezier(.3,0,.1,1)';
+const EASE_FLY = 'cubic-bezier(.55,0,.1,1)';        // the wordmark's flights (installer header, sidebar): a soft start, a long, quiet landing
 const EASE_ACCEL = 'cubic-bezier(.45,0,.85,.55)';     // the tip speeds up towards its place, then the click stops it
 
 
 /** The long clock in ms (the short one is this x0.39). brand/sound.js follows the same beats. */
 export const SEQ = {
-  rise: 80, riseDur: 720,
+  rise: 120, riseDur: 520,
   tip: 360, tipDur: 440, click: 700,
   letters: 700, letterGap: 55, letterDur: 500,
   markSheen: 700, markSheenDur: 460, wordSheen: 1100, wordSheenDur: 700, glow: 690, glowDur: 760,
+  blade: 700, bladeDur: 700,
   loader: 1400, loaderDur: 300,
 };
 
@@ -72,10 +74,16 @@ export const VARIANTS = {
  * form fills with light, the tip is cut in, E L O X are wiped clear) to intro-long.webm / intro-short.webm (VP9, 1280 x 720, the ink
  * baked in as ground). The video element is 3.2 x the wordmark's width and centred on it, so its last frame lies exactly on the static
  * wordmark; the clip is opaque (no blend mode: that is expensive over a full-window video without a GPU).
- * The page plays it only for the default colours (the picture is citrus on ink); every other case - another theme, reduced
- * motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below, unchanged.
+ * The page plays the clip of the active built-in theme (one pair per theme, the ground and the colours baked in); every other case -
+ * "Eigene Farbe", reduced motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below, unchanged.
  */
-export const VIDEO = { scale: 3.2, loadMs: 800, flightMs: 520, files: { long: 'intro-long.webm', short: 'intro-short.webm' } };
+export const VIDEO = {
+  scale: 1.75, loadMs: 800, flightMs: 600, files: { long: 'intro-long.webm', short: 'intro-short.webm' },
+  // one pair per built-in colour theme (the web UI carries them; Zitrus, the default, is the pair above); "Eigene Farbe" has none and plays the CSS intro
+  themes: ['tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'],
+};
+/** The clip for a variant in a theme: intro-long.webm for the default, intro-long-<theme>.webm for the others. */
+export function videoFile(variant, theme) { return theme && theme !== 'zitrus' ? VIDEO.files[variant].replace('.webm', '-' + theme + '.webm') : VIDEO.files[variant]; }
 
 /** The hand-over after calm: the loader steps back, the host fades the surface (200 ms, its own CSS). */
 export const HANDOVER = { total: 160 };
@@ -164,7 +172,7 @@ export function mount(container, opts = {}) {
     if (o.video === false || manual || (variant !== 'long' && variant !== 'short')) return false;
     try { if (new URLSearchParams(location.search).get('video') === '0') return false; } catch (e) { /* opaque origin */ }
     const th = document.documentElement.getAttribute('data-theme');
-    if (th && th !== 'zitrus') return false;
+    if (th && th !== 'zitrus' && VIDEO.themes.indexOf(th) < 0) return false;
     const t = document.createElement('video');
     return !!(t.canPlayType && t.canPlayType('video/webm; codecs="vp9"'));
   })();
@@ -190,12 +198,14 @@ export function mount(container, opts = {}) {
     vid = document.createElement('video');
     vid.className = 'vx-video'; vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.preload = 'auto'; vid.loop = false;
     vid.disablePictureInPicture = true; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true'); vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-    vid.src = new URL('./' + VIDEO.files[variant], import.meta.url).href;
+    vid.src = new URL('./' + videoFile(variant, document.documentElement.getAttribute('data-theme')), import.meta.url).href;
     stage.appendChild(vid);                       // NOT inside the lock: its perspective would isolate the blend from the ground
   }
   const glow = el('div', 'vx-glow', lock); glow.setAttribute('aria-hidden', 'true');
   const parts = {};
   for (const p of PIECES) parts[p.id] = piece(lock, p);
+  const cover = el('div', 'vx-cover', lock); cover.setAttribute('aria-hidden', 'true');           // the CSS intro's blade: a ground-coloured slab that slides off E L O X
+  el('div', 'vx-cover-edge', cover);
   const sheenM = el('div', 'vx-sheen', lock); sheenM.setAttribute('aria-hidden', 'true');
   sheenM.style.setProperty('clip-path', 'url(#' + clipIds.mark + ')');
   const bandM = el('div', 'vx-sheen-band', sheenM);
@@ -244,23 +254,20 @@ export function mount(container, opts = {}) {
     const m = measure();
     const u = Math.max(0.4, m.u || 1);                            // one wordmark unit in px: distances follow the size
     const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
-    // the V stands up about its foot: tilt + rise + fade
-    animate(parts.v.box, [{ transform: `${Z(0, 14)} rotateX(68deg)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: `${Z(0, 0)} rotateX(0deg)`, opacity: 1 }], SEQ.rise, SEQ.riseDur, 'cubic-bezier(.3,.62,.2,1)');
-    // the tip: from the lower left, accelerating, locks in at CLICK with a small overshoot and settles
+    root.classList.add('vx--blade');
+    // the same picture as the rendered intro, on the compositor: the V comes up out of the ground, the tip locks in at the click, and one blade
+    // (a ground-coloured slab with a hairline on its slanted edge, the brand's slant) slides off E L O X, decelerating
+    animate(parts.v.box, [{ transform: Z(0, 7), opacity: 0 }, { transform: Z(0, 0), opacity: 1 }], SEQ.rise, SEQ.riseDur, 'cubic-bezier(.3,.62,.2,1)');
     animate(parts.tip.box, [
       { transform: Z(-17, 17), opacity: 0, offset: 0, easing: EASE_ACCEL },
       { opacity: 1, offset: 0.2 },
       { transform: Z(2, -2), opacity: 1, offset: 0.76, easing: EASE_SNAP },
       { transform: Z(0, 0), opacity: 1, offset: 1 },
     ], SEQ.tip, SEQ.tipDur, 'linear');
-    // the press: the whole word gives 2 px at the click
     animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], SEQ.click, 260, EASE_SNAP, 'none');
-    // E L O X rise out of their masks, on the beat of the sound
-    ['e', 'l', 'o', 'x'].forEach((id, i) => animate(parts[id].svg, [{ transform: 'translate3d(0,105%,0)' }, { transform: 'translate3d(0,0,0)' }], SEQ.letters + i * SEQ.letterGap, SEQ.letterDur, EASE_SNAP));
-    // the light: one soft pulse behind the mark, one light edge over the letters
+    animate(cover, [{ transform: `${Z(0, 0)} skewX(-27.5deg)` }, { transform: `${Z(196, 0)} skewX(-27.5deg)` }], SEQ.blade, SEQ.bladeDur, 'cubic-bezier(.12,.7,.2,1)');
+    animate(cover.firstChild, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.72 }, { opacity: 0 }], SEQ.blade, SEQ.bladeDur, 'linear');
     animate(glow, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, offset: 0.22, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.16)' }], SEQ.glow, SEQ.glowDur, EASE_SOFT);
-    animate(bandM, [{ transform: 'translate3d(-130%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(110%,0,0) skewX(-16deg)', opacity: 1 }], SEQ.markSheen, SEQ.markSheenDur, EASE_SOFT);
-    animate(bandL, [{ transform: 'translate3d(-20%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(430%,0,0) skewX(-16deg)', opacity: 1 }], SEQ.wordSheen, SEQ.wordSheenDur, EASE_SOFT);
     animate(load, [{ opacity: 0 }, { opacity: 1 }], SEQ.loader, SEQ.loaderDur, EASE_SOFT);
   }
   function playReduced() {
@@ -344,7 +351,7 @@ export function mount(container, opts = {}) {
     const finish = () => { flightAnim = null; root.classList.remove('vx--flying'); fireSettled(); };
     if (flight && !quick && lock.animate && bigStr) {
       root.classList.add('vx--flying'); root.classList.remove('vx--bigstage');
-      flightAnim = lock.animate([{ transform: bigStr }, { transform: 'none' }], { duration: VIDEO.flightMs, easing: EASE_SNAP });
+      flightAnim = lock.animate([{ transform: bigStr }, { transform: 'none' }], { duration: VIDEO.flightMs, easing: EASE_FLY });
       flightAnim.finished.then(finish, finish);
     } else { root.classList.remove('vx--bigstage'); finish(); }
   }
@@ -509,9 +516,9 @@ export function mount(container, opts = {}) {
     if (!(l.width > 8)) return Promise.resolve(false);
     const s = rect.width / l.width;
     const dx = rect.left - l.left, dy = rect.top - l.top;
-    const dur = opts.duration || 520;
+    const dur = opts.duration || 560;
     root.classList.add('vx--landing');
-    const fly = lock.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${s.toFixed(5)})` }], { duration: dur, easing: EASE_SNAP, fill: 'forwards' });
+    const fly = lock.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${s.toFixed(5)})` }], { duration: dur, easing: EASE_FLY, fill: 'forwards' });
     anims.push(fly);
     const rest = [labels, bar, load, slot, glow].map((e) => e.animate && e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 180, easing: 'linear', fill: 'forwards' })).filter(Boolean);
     landPromise = Promise.all([fly.finished, ...rest.map((r) => r.finished)]).then(() => true, () => false);

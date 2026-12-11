@@ -75,8 +75,8 @@ async function open(q, o = {}) {
 {
   const p = await open('sound=0');
   const t = await p.evaluate(() => ({ video: window.__intro.video, tl: window.__intro.timeline(), v: !!document.querySelector('.vx-video'), canvases: document.querySelectorAll('canvas').length, blend: getComputedStyle(document.querySelector('.vx-video')).mixBlendMode, inStage: document.querySelector('.vx-video').parentElement.classList.contains('vx-stage') }));
-  ok('rendered intro: plays the video (2.8 s), opaque with the ink baked in (no blend mode), directly in the stage, no canvas', t.video && t.v && t.tl.settled === 2800 && t.blend === 'normal' && t.inStage && t.canvases === 0, JSON.stringify(t));
-  ok('the video is 3.2 x the word and centred on it', await p.evaluate(() => { const v = document.querySelector('.vx-video').getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return Math.abs(v.width / l.width - 3.2) < 0.02 && Math.abs((v.left + v.width / 2) - (l.left + l.width / 2)) < 1.5 && Math.abs((v.top + v.height / 2) - (l.top + l.height / 2)) < 1.5; }));
+  ok('rendered intro: plays the video (2.15 s), opaque with the ink baked in (no blend mode), directly in the stage, no canvas', t.video && t.v && t.tl.settled === 2150 && t.blend === 'normal' && t.inStage && t.canvases === 0, JSON.stringify(t));
+  ok('the video is 1.75 x the word and centred on it', await p.evaluate(() => { const v = document.querySelector('.vx-video').getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return Math.abs(v.width / l.width - 1.75) < 0.02 && Math.abs((v.left + v.width / 2) - (l.left + l.width / 2)) < 1.5 && Math.abs((v.top + v.height / 2) - (l.top + l.height / 2)) < 1.5; }));
   ok('while it plays the word\'s own pieces are hidden, the loader waits', await p.evaluate(() => getComputedStyle(document.querySelector('.vx-pc-v')).visibility === 'hidden'));
   await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 6000 });
   ok('at its last frame the pieces take over (vend), the video is gone beneath them', await p.evaluate(() => { const r = document.querySelector('.vx'); return r.classList.contains('vx--vend') && getComputedStyle(document.querySelector('.vx-pc-v')).visibility === 'visible'; }));
@@ -90,10 +90,14 @@ async function open(q, o = {}) {
   await q.keyboard.press('Escape');
   ok('Esc skips the video to the settled word', await q.waitForFunction(() => document.querySelector('.vx.vx--settled.vx--vend'), null, { timeout: 1500 }).then(() => true, () => false));
   await q.ctx.close();
-  // a theme other than the default: the CSS intro (the picture is citrus on ink)
+  // another built-in theme: its own clip (ground, V and letters in the theme's colours), the same picture
   const r = await open('sound=0&theme=lagune');
-  ok('another theme: the CSS intro, in its own colours', await r.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1800));
+  ok('another theme: its own clip (intro-long-lagune.webm), the video plays', await r.evaluate(() => !!window.__intro.video && !!document.querySelector('.vx-video') && /intro-long-lagune\.webm$/.test(document.querySelector('.vx-video').src) && window.__intro.timeline().settled === 2150));
   await r.ctx.close();
+  // "Eigene Farbe" has no clip: the CSS intro, in its own colours
+  const r2 = await open('sound=0&theme=custom');
+  ok('custom colour: the CSS intro, in its own colours', await r2.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1800));
+  await r2.ctx.close();
   // reduced motion: the calm fade, no video
   const u = await open('sound=0', { reduced: true });
   ok('reduced motion: no video, the 240 ms fade', await u.evaluate(() => !window.__intro.video && window.__intro.timeline().name === 'reduced'));

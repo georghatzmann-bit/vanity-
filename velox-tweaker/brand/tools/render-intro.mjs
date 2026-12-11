@@ -1,7 +1,7 @@
 // Renders the VELOX start sequence as video: brand/intro-long.webm (2.8 s) and brand/intro-short.webm (0.85 s).
 //
 //   node brand/tools/render-intro.mjs                         both clips -> brand/ (then: node tools/sync-brand.mjs)
-//   node brand/tools/render-intro.mjs --variant long --crf 30 [--fps 60] [--out <dir>] [--style a|b] [--name intro]
+//   node brand/tools/render-intro.mjs --variant long --crf 30 [--fps 60] [--out <dir>] [--name intro] [--theme zitrus|tag|...|all]
 //   node brand/tools/render-intro.mjs --stills 0.1,0.3,0.45,0.6 [--out <dir>]     PNG stills at those progress values (full size)
 //   node brand/tools/render-intro.mjs --preview               quarter-size, 20 fps draft (look development)
 //
@@ -34,7 +34,19 @@ const OUT = path.resolve(arg('--out', BRAND));
 const NAME = arg('--name', 'intro');
 const STILLS = arg('--stills', '').split(',').filter(Boolean).map(Number);
 const SCALE = PREVIEW ? 0.5 : 1;
-const STYLE = arg('--style', 'a');
+const THEME_ARG = arg('--theme', 'zitrus');
+// theme colours straight from brand/themes.css: ground (--vx-ink), the V (--vx-mark) and the letters (--vx-bone)
+const CSS = fs.readFileSync(path.join(BRAND, 'themes.css'), 'utf8');
+const THEMES = {};
+for (const m of CSS.matchAll(/(?:^|\n)(?::root, )?\[data-theme="([a-z]+)"\]\s*\{([^}]*)\}/g)) {
+  const get = (n) => (m[2].match(new RegExp('--vx-' + n + ':\\s*#([0-9A-Fa-f]{6})')) || [])[1];
+  if (get('ink') && get('mark') && get('bone')) THEMES[m[1]] = { ground: get('ink'), mark: get('mark'), text: get('bone'), light: m[1] === 'tag' ? 1 : 0 };
+}
+const THEME_IDS = THEME_ARG === 'all' ? Object.keys(THEMES) : THEME_ARG.split(',');
+const DITHER = arg('--dither', '1');
+// the matrix: Chromium's software video path (and so possibly WebView2's) reads a BT.709 clip with a visible shift on saturated colours
+// (citrus came out 7 levels off in R and B); BT.601 matrix + tags decode exactly, measured with brand/tools/verify-intro-color
+const MATRIX = arg('--matrix', 'smpte170m');
 
 const { BEATS } = await import(pathToFileURL(path.join(BRAND, 'sound.js')).href);
 const pw = process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright/index.mjs';
@@ -57,31 +69,41 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: Math.round(1280 * SCALE), height: Math.round(720 * SCALE) } });
 page.on('pageerror', (e) => console.error('page error:', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
-await page.goto(`http://127.0.0.1:${server.address().port}/?scale=${SCALE}&style=${STYLE}`);
-await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
 const grab = async (p, v) => Buffer.from((await page.evaluate(([a, b]) => window.__renderAt(a, b), [p, v])).split(',')[1], 'base64');
 
 fs.mkdirSync(OUT, { recursive: true });
-if (STILLS.length) {
-  for (const p of STILLS) { const f = path.join(OUT, `still-${String(Math.round(p * 1000)).padStart(4, '0')}.png`); fs.writeFileSync(f, await grab(p, 'long')); console.log('wrote', f); }
-}
-if (!STILLS.length) for (const v of VARIANTS) {
-  const dur = BEATS[v].dur, n = Math.round(dur * FPS / 1000);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'velox-intro-'));
-  const t0 = Date.now();
-  for (let i = 0; i < n; i++) {
-    fs.writeFileSync(path.join(tmp, `f${String(i).padStart(4, '0')}.png`), await grab(i / (n - 1), v));
-    if (i % 20 === 0) console.log(`${v}: frame ${i + 1}/${n} (${Math.round((Date.now() - t0) / 1000)} s)`);
+for (const themeId of THEME_IDS) {
+  const th = THEMES[themeId];
+  if (!th) { console.error('unknown theme', themeId); process.exit(1); }
+  const q = new URLSearchParams({ scale: String(SCALE), ground: th.ground, mark: th.mark, text: th.text, light: String(th.light), dither: DITHER });
+  await page.goto(`http://127.0.0.1:${server.address().port}/?${q}`);
+  await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+  const suffix = themeId === 'zitrus' ? '' : '-' + themeId;
+  if (STILLS.length) {
+    for (const p of STILLS) { const f = path.join(OUT, `still${suffix}-${String(Math.round(p * 1000)).padStart(4, '0')}.png`); fs.writeFileSync(f, await grab(p, VARIANTS[0])); console.log('wrote', f); }
+    continue;
   }
-  const file = path.join(OUT, `${NAME}-${v}.webm`);
-  const common = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.png'), '-an', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', String(CRF[v]),
-    '-g', String(FPS), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '1', '-auto-alt-ref', '0', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-    '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p'];
-  const log = path.join(tmp, 'pass');
-  let r = spawnSync('ffmpeg', [...common, '-pass', '1', '-passlogfile', log, '-f', 'null', '/dev/null'], { stdio: 'inherit' });
-  if (r.status === 0) r = spawnSync('ffmpeg', [...common, '-pass', '2', '-passlogfile', log, file], { stdio: 'inherit' });
-  if (r.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
-  console.log(`${v}: ${n} frames at ${FPS} fps -> ${file} (${fs.statSync(file).size} bytes)`);
-  fs.rmSync(tmp, { recursive: true, force: true });
+  for (const v of VARIANTS) {
+    const dur = BEATS[v].dur, n = Math.round(dur * FPS / 1000);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'velox-intro-'));
+    const t0 = Date.now();
+    for (let i = 0; i < n; i++) {
+      fs.writeFileSync(path.join(tmp, `f${String(i).padStart(4, '0')}.png`), await grab(i / (n - 1), v));
+      if (i % 40 === 0) console.log(`${themeId} ${v}: frame ${i + 1}/${n} (${Math.round((Date.now() - t0) / 1000)} s)`);
+    }
+    const file = path.join(OUT, `${NAME}-${v}${suffix}.webm`);
+    const lightGround = th.light ? [] : [];
+    const common = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.png'), '-an', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', String(CRF[v]),
+      '-g', String(FPS), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '1', '-auto-alt-ref', '0', '-colorspace', MATRIX, '-color_primaries', MATRIX, '-color_trc', MATRIX, '-color_range', 'tv',
+      '-aq-mode', arg('--aq', '0'), '-sharpness', '0', ...lightGround,
+      '-vf', `scale=in_range=full:out_range=tv:out_color_matrix=${MATRIX}:flags=accurate_rnd+full_chroma_int,format=yuv420p`];
+    const log = path.join(tmp, 'pass');
+    let r = spawnSync('ffmpeg', [...common, '-pass', '1', '-passlogfile', log, '-f', 'null', '/dev/null'], { stdio: 'inherit' });
+    if (r.status === 0) r = spawnSync('ffmpeg', [...common, '-pass', '2', '-passlogfile', log, file], { stdio: 'inherit' });
+    if (r.status !== 0) { console.error('ffmpeg failed'); process.exit(1); }
+    console.log(`${themeId} ${v}: ${n} frames at ${FPS} fps -> ${file} (${fs.statSync(file).size} bytes)`);
+    if (arg('--keep-frames', '')) fs.cpSync(tmp, path.join(OUT, `frames-${v}${suffix}`), { recursive: true });
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 await browser.close(); server.close();

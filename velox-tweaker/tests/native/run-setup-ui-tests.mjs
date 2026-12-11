@@ -243,8 +243,9 @@ console.log('installer intro');
 {
   const { page, context, errors } = await openSetup('install');
   await started(page);
+  await page.waitForFunction(() => window.__veloxSetup.intro.audible, null, { timeout: 3000 }).catch(() => {});   // (the video's play() promise answers a moment after startedAt is set: under load that is not yet)
   const info = await page.evaluate(() => { const i = window.__veloxSetup.intro; return { variant: i.variant, name: i.timeline().name, settled: i.timeline().settled, audible: i.audible, blocked: i.blocked, keys: i.keysActive }; });
-  ok(info.variant === 'long' && info.name === 'long' && info.settled === 3320, `installer plays the long intro "Einrasten", the rendered one (variant ${info.variant}, settles at ${info.settled} ms = 2.8 s video + 0.52 s flight to the header)`);
+  ok(info.variant === 'long' && info.name === 'long' && info.settled === 2750, `installer plays the long intro "Einrasten", the rendered one (variant ${info.variant}, settles at ${info.settled} ms = 2.15 s video + 0.6 s flight to the header)`);
   ok(await page.evaluate(() => { const v = document.querySelector('.vx-video'); return !!v && window.__veloxSetup.intro.video && v.muted && v.hasAttribute('playsinline') && v.parentElement.classList.contains('vx-stage'); }), 'the intro is a muted inline <video> (no blend mode, no canvas, no worker, CSP media-src self)');
   ok(await page.evaluate(() => window.__veloxSetup.intro.thread === 'compositor' && document.querySelectorAll('canvas').length === 0), 'the intro is Web Animations on the compositor: no canvas, no worker');
   ok(info.audible === true && info.blocked === false, `sound plays without a click (autoplay flag, like SetupWindow.cs): audible=${info.audible} blocked=${info.blocked}`);
@@ -668,7 +669,7 @@ console.log('VELOX.exe start screen');
   ok((await sent(page)).some(m => m.type === 'splash-ready'), 'start screen announces "splash-ready"');
   const s = await page.evaluate(() => ({ v: window.__intro.variant, name: window.__intro.timeline().name, calm: window.__intro.timeline().calm, a: window.__intro.audible, label: document.querySelector('.vx-label-r').textContent }));
   ok(s.v === 'long' && s.name === 'long' && s.a, `introMode long (variant=long): the long intro, sound plays without a click (audible=${s.a})`);
-  ok(s.calm === 2800, `the long intro may hand over from "calm" (${s.calm} ms)`);
+  ok(s.calm === 2150, `the long intro may hand over from "calm" (${s.calm} ms)`);
   {
     // VELOX.exe's hard cap must leave room for the longest honest announcement (READY before the intro's clock runs)
     const hf = fs.readFileSync(path.join(APP, 'native/host/HostForm.cs'), 'utf8');
@@ -722,7 +723,7 @@ console.log('VELOX.exe start screen');
   // (startedAt can lie up to 250 ms ahead of the page clock: with sound, t = 0 is put on the cue's start)
   const want = r.h ? Math.round(r.calm - (r.h.at - r.s) + 160) : 0;
   ok(r.h && Math.abs(r.h.ms - want) <= 40 && r.h.ms > 1300, `early ready: the page announces the rest of the intro + hand-over (${r.h && r.h.ms} ms, ~${want}; host cap = min(ms + 250, 3000))`);
-  ok(r.h && r.h.ms + 250 <= 3800, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 3800)');
+  ok(r.h && r.h.ms + 250 <= 3100, 'early ready: the announcement stays under VELOX.exe\'s hard cap (HandoverMaxMs 3100)');
   ok(r.c && r.c.at - r.s >= r.calm + 100 && r.c.at - r.s < r.calm + 160 + 500, `early ready: "continue" after calm + hand-over (${r.c ? Math.round(r.c.at - r.s) : '-'} ms after the start), never during the motion`);
   ok(r.c && r.h && (r.c.at - r.s) - 300 <= r.h.ms + 250, 'early ready: "continue" comes before the host\'s announced deadline (ms + 250)');
   await context.close();
@@ -734,7 +735,7 @@ console.log('VELOX.exe start screen');
   await emit(page, { type: 'ready' });
   await page.waitForFunction(() => window.__sent.some(m => m.type === 'continue'), null, { timeout: 6000 }).catch(() => {});
   const r = await page.evaluate(() => ({ h: window.__sent.find(m => m.type === 'handover'), c: window.__sent.find(m => m.type === 'continue') }));
-  ok(r.h && r.h.ms + 250 <= 3800 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 3800 ms cap)`);
+  ok(r.h && r.h.ms + 250 <= 3100 && r.c && r.c.at - r.h.at <= r.h.ms + 250, `ready at once: announced ${r.h && r.h.ms} ms, "continue" after ${r.c && r.h ? Math.round(r.c.at - r.h.at) : '-'} ms (within ms + 250 and the 3100 ms cap)`);
   await context.close();
 }
 {

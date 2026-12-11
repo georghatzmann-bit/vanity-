@@ -49,6 +49,13 @@
 }
 .vx--settled .vx-pc, .vx--settled .vx-svg, .vx--settled .vx-glow, .vx--settled .vx-sheen-band { will-change: auto; }
 
+/* the CSS intro's blade (only while play() runs: .vx--blade): a ground-coloured slab over E L O X, its left edge slanted like the brand's cut,
+ * slid off with transform; a hairline on that edge. The default position (before play) covers the letters, so the root is hidden until it runs. */
+.vx-cover { position: absolute; left: 20.5%; top: -10%; width: 96%; height: 120%; background: var(--vx-ink); transform-origin: 0 50%; transform: skewX(-27.5deg); will-change: transform; pointer-events: none; visibility: hidden; }
+.vx-cover-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 1.5px; background: var(--vx-bone); opacity: 0; will-change: opacity; }
+.vx--blade .vx-cover { visibility: visible; }
+.vx--settled .vx-cover, .vx--video .vx-cover { visibility: hidden; }
+
 /* the loader (no line anywhere): a quiet status text with a small citrus dot and, when it is measured, a percentage - at the
  * bottom of the window, never under the word. The dot breathes (opacity) while VELOX waits. */
 .vx-load { position: absolute; left: 0; right: 0; bottom: clamp(44px, 10vh, 84px); display: flex; justify-content: center; padding: 0 var(--vx-m, 56px); opacity: 1; pointer-events: none; }

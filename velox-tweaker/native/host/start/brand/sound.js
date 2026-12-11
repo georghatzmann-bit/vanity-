@@ -37,31 +37,29 @@ function squeeze(P, k) {
 /**
  * VELOX 4.2: the rendered intro (brand/intro-long.webm / intro-short.webm, made by brand/tools/render-intro.mjs). The beats
  * are in ms on the video's own clock; the renderer, the player (intro.js) and this sound plan read the same numbers.
- *   rise    the hairline draws the V's contour       click    the tip is cut in (one exact edge, one glow)
- *   letters E L O X are wiped clear, one by one      sweep    one band of light runs over the word
- *   settle  the light goes, the picture becomes exactly the static wordmark (hold = nothing moves any more)
+ *   rise    the hairline draws the V's contour (long)      fill    an edge floods the V with light
+ *   click   the blade cuts the tip in (one exact edge)     cut/go  the cut takes `cut` ms, the pass over E L O X starts `go` ms after the click
+ *   blade   the blade's whole run (it lands at its end)    settle  the bloom goes, the picture becomes exactly the static wordmark
+ *   hold    nothing moves any more (the rest of the clip is that last frame)
  */
 export const BEATS = {
-  long: { dur: 2800, rise: [250, 1150], tip: [1386, 1496], click: 1400, letters: [1480, 1550, 1620, 1690], letterDur: 420, sweep: [1450, 2350], settle: [2100, 2450], hold: 2450 },
+  // long (first start, installer): the line draws the contour, the form floods with light, the blade cuts the tip in and runs over E L O X
+  long: { dur: 2150, contour: true, rise: [200, 940], fill: [740, 1120], click: 1230, cut: 130, go: 200, blade: [1230, 1890], settle: [1680, 1990], hold: 1990 },
+  // short (every later start): its own, shorter picture - no contour, the form is flooded with light at once, one cut, one pass
+  short: { dur: 880, contour: false, rise: [0, 0], fill: [40, 290], click: 330, cut: 90, go: 130, blade: [330, 640], settle: [560, 760], hold: 760 },
 };
-/** The same picture on a shorter clock (the renderer maps progress, not time: nothing is skipped). */
-function scaleBeats(b, dur) {
-  const k = dur / b.dur, r = (x) => Math.round(x * k);
-  return { dur, rise: b.rise.map(r), tip: b.tip.map(r), click: r(b.click), letters: b.letters.map(r), letterDur: r(b.letterDur), sweep: b.sweep.map(r), settle: b.settle.map(r), hold: r(b.hold) };
-}
-BEATS.short = scaleBeats(BEATS.long, 850);
 
 function videoPlan(B, short) {
-  // "Linie und Licht": a whisper while the line draws the contour, ONE precise click when the tip is cut in, a breath with the band of
-  // light over the word, a quiet two-note close. No steps, no burst, no low thump to speak of.
-  const g = short ? 0.85 : 1;
+  // "Linie und Licht": a whisper while the line draws the contour (short: while the form is flooded), ONE precise click when the blade cuts the
+  // tip in, a breath while it runs over E L O X, a quiet two-note close as the last letter lands. No steps, no burst, no low thump to speak of.
+  const g = short ? 0.85 : 1, pass = B.click + B.go;
   return {
-    rise: { t: B.rise[0], dur: B.rise[1] - B.rise[0] + 200, from: 2200, to: 6200, gain: 0.022 * g },
-    shimmer: { t: B.sweep[0], dur: B.sweep[1] - B.sweep[0], from: 3200, to: 7800, gain: 0.02 * g },
+    rise: B.contour ? { t: B.rise[0], dur: B.rise[1] - B.rise[0] + 240, from: 2200, to: 6200, gain: 0.022 * g } : { t: B.fill[0], dur: B.fill[1] - B.fill[0] + 160, from: 2200, to: 6200, gain: 0.02 * g },
+    shimmer: { t: pass, dur: B.blade[1] - pass + 80, from: 3200, to: 7800, gain: 0.02 * g },
     clicks: [{ t: B.click, f: 2600, dur: 45, gain: 0.07 * g }],
     thumps: [{ t: B.click, f: 140, dur: short ? 80 : 110, gain: 0.05 * g }],
     steps: [],
-    close: [{ t: B.settle[0] + (short ? 10 : 80), f: 880, dur: short ? 340 : 520, gain: 0.05 * g }, { t: B.settle[0] + (short ? 36 : 170), f: 1318.51, dur: short ? 420 : 640, gain: 0.04 * g }],
+    close: [{ t: B.blade[1] - (short ? 60 : 130), f: 880, dur: short ? 340 : 520, gain: 0.05 * g }, { t: B.blade[1] - (short ? 30 : 40), f: 1318.51, dur: short ? 420 : 640, gain: 0.04 * g }],
     total: B.dur + 400,
   };
 }

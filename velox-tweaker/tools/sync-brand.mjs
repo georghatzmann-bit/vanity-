@@ -10,10 +10,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const brand = path.join(root, 'brand');
 const FONTS = ['font-bricolage.woff2', 'font-hanken.woff2', 'OFL-Bricolage-Grotesque.txt', 'OFL-Hanken-Grotesk.txt'];   // self-hosted, SIL OFL 1.1: the licence texts travel with the fonts
 const VIDEO = ['intro-long.webm', 'intro-short.webm'];   // VELOX 4.2: the rendered intro (brand/tools/render-intro.mjs)
+const THEMES = ['tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'];
+const THEME_VIDEO = THEMES.flatMap((t) => ['long', 'short'].map((v) => `intro-${v}-${t}.webm`));   // one pair per colour theme: the web UI only (the host and the installer always show the default colours)
 const CORE = ['intro.js', 'sound.js', 'intro.css', ...VIDEO, 'tokens.css', 'themes.css', 'fonts.css', ...FONTS];
 const SVG = ['mark.svg', 'mark-mono.svg', 'app-icon.svg', 'wordmark.svg', 'wordmark-light.svg', 'wordmark-mono.svg'];
 const SURFACES = {
-  'ui/brand': [...CORE, 'tokens-app.css', ...SVG],            // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen
+  'ui/brand': [...CORE, ...THEME_VIDEO, 'tokens-app.css', ...SVG],            // web UI: in-app splash, sidebar, favicon, colour themes, Lizenzen
   'native/host/start/brand': [...CORE],                       // VELOX.exe start screen
   'native/setup-ui/brand': [...CORE, 'ticks.js', 'kit.css'],  // VeloxSetup.exe intro + screens
   'website/brand': ['tokens.css', 'themes.css', 'fonts.css', 'tokens-app.css', ...FONTS, ...SVG],   // the website: colour themes, fonts, logo files (no intro, no sound)

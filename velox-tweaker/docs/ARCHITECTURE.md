@@ -1349,13 +1349,13 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   frame (no motion, no sound, no keys); sound per `settings.startSound` (M / the sound button write it);
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
-  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro - `brand/intro-long.webm` (2.8 s) / `intro-short.webm` (0.85 s),
-  a flat 2D scene (a hairline draws the V's contour, the form fills with light, the tip is cut in, E L O X are wiped clear; no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
-  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays for the default theme only; another
-  theme, reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro of 4.1 (1.8 s / 0.7 s, no
+  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro - `brand/intro-long.webm` (2.15 s) / `intro-short.webm` (0.88 s),
+  a flat 2D scene (a hairline draws the V's contour, an edge floods the form with light, the same edge - one blade along the brand's slant - cuts the tip in and runs over E L O X; no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
+  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays the clip of the active built-in theme (`intro-<variant>-<theme>.webm`, the web UI carries the seven non-default pairs); "Eigene Farbe",
+  reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro of 4.1 (1.8 s / 0.7 s, no
   line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a
   result that arrives before the motion is over is applied after it (`opts.afterIntro`), "Dein Plan" and the setup wizard wait for intro + scan.
-  The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (520 ms) while the overlay lets every
+  The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (560 ms) while the overlay lets every
   click through (`#splash.landing`); without a visible sidebar word it is the 220 ms fade. The app renders its first page only after the intro's motion (`splash.whenCalm()`;
   `#app` is `hidden` until then): no layout or paint work competes with it.
   The first-run scan reports through the intro's loader (`status()` / `progress()`), under VELOX.exe
