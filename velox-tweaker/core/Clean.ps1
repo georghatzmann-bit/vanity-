@@ -1078,7 +1078,7 @@ function Write-VxToolPrecheck($Spec) {
     } catch { $null = $_ }
     try {
         $tw = @([Diagnostics.Process]::GetProcessesByName('TiWorker'))
-        if ($tw.Count -gt 0) { Write-VxLog 'info' ('Windows installiert gerade im Hintergrund (Windows-Modulinstaller). {0} wartet, bis das fertig ist.' -f $Spec.name) }
+        if ($tw.Count -gt 0) { Write-VxLog 'info' ('Der Windows-Modulinstaller ist gerade aktiv – das passiert auch bei normaler Wartung, es muss kein Update sein. {0} kann dadurch etwas länger dauern.' -f $Spec.name) }
         foreach ($x in $tw) { $x.Dispose() }
     } catch { $null = $_ }
 }

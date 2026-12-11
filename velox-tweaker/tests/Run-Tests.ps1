@@ -879,6 +879,13 @@ Test-Case 'advisor' 'Befund "Arbeitsspeicher": Fertig-PC mit DDR4-2400 / DDR5-48
     $p.ram.type = 'DDR4'; $p.ram.speedMHz = 3200; $p.ram.configuredMHz = 2133
     $x = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'xmp' })[0]
     Assert-True ($x.severity -eq 'warn' -and $x.title -match 'nur mit 2133') 'Modul kann 3200, läuft mit 2133: weiter eine Warnung'
+    foreach ($hz in @(@(144, 165, 'info'), @(120, 144, 'info'), @(60, 165, 'bad'), @(60, 75, 'bad'), @(100, 240, 'bad'))) {
+        $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
+        $p.display.currentHz = $hz[0]; $p.display.maxHz = $hz[1]
+        $r = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'refresh-rate' })[0]
+        Assert-True ($null -ne $r -and $r.severity -eq $hz[2]) ("{0} von {1} Hz: Schwere {2} (war {3})" -f $hz[0], $hz[1], $hz[2], $r.severity)
+        if ($hz[2] -eq 'info') { Assert-True ($r.title -notmatch 'nur' -and $r.fix.target -eq 'ms-settings:display-advanced') 'Hz-Hinweis ohne "nur", mit Weg zu den Anzeigeeinstellungen' }
+    }
     $up = @(Get-VxFindings $desk 'gaming' -All | Where-Object { $_.id -eq 'uptime' })[0]
     Assert-True ($null -ne $up -and $up.detail -match 'Neu starten' -and $up.detail -match 'Schnellstart') 'Laufzeit-Hinweis nennt Neu starten statt Herunterfahren (Schnellstart)'
 }
