@@ -6,7 +6,7 @@ keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages
 Identität und Aufbau sind die von VELOX 3 („Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g): wenig Text, große ruhige Schrift,
 sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. **Neu für VELOX 4** (Schritt G) sind die Inhalte: Die Szenen
 2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die sieben Bereiche mit „Erweitert“ und BIOS-Automatik,
-ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.1.0 als neueste Version (4.1: BIOS-Update und BIOS-Plan auch für ASUS, MSI, Gigabyte und ASRock, Paket „Maximum“, „Dein Plan“). Das Design blieb unverändert.
+ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.2.0 als neueste Version (4.2: BIOS fast alles automatisch, PC-Doktor repariert, neues Intro, Kontrast AA, über 15 Fehlerkorrekturen). Das Design blieb unverändert.
 
 ## Was hier drin ist
 

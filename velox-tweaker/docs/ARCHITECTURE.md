@@ -456,6 +456,7 @@ Security (MUST):
 - If an `Origin` header is present it must be `http://127.0.0.1:<port>` or `http://localhost:<port>`; else 403.
 - `OPTIONS` → 403, never send CORS headers.
 - Static files only from `ui/`, path traversal rejected, correct `Content-Type`, `Cache-Control: no-store`.
+- VELOX 4.2: static files answer one HTTP `Range` (`bytes=a-b`, `a-`, `-n`: 206 + `Content-Range`, always `Accept-Ranges: bytes`; start behind the end: 416; several ranges or another unit: the whole file, 200), so a `<video>` (the intro clips) is seekable in the web UI (`Get-VxByteRange`, backend test group `server`). Without it Chromium still plays the clip through but `video.seekable` is empty. VELOX.exe/the installer serve the clips from memory via `EmbeddedSite` (200 only); the intro only plays them forward, so that is enough.
 - Responses: `application/json; charset=utf-8`, body UTF-8 bytes.
 
 UI: reads `t` from `location.search` on load, keeps it in `sessionStorage`, removes it from the URL

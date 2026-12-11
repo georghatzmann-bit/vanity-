@@ -210,7 +210,7 @@ button { font: inherit; color: inherit; }
 .release h3 { font: 600 1.125rem/1.3 var(--font); margin-bottom: 8px; }
 .release li { position: relative; padding-left: 18px; margin-top: 8px; color: var(--text-2); max-width: 46em; }
 .release li::before { content: ""; position: absolute; left: 0; top: .7em; width: 8px; height: 2px; background: var(--line-strong); }
-.release .tag-up { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 6px; font: 600 .75rem/1.4 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); vertical-align: middle; }
+.release .tag-up { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 6px; font: 600 .8125rem/1.4 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); vertical-align: middle; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
 .btn-ghost { border-color: transparent; color: var(--text-2); }

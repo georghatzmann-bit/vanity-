@@ -1221,7 +1221,13 @@ function Invoke-Http([string]$Method, [string]$Url, $Body = $null, [hashtable]$H
         $cors = $resp.Headers.Contains('Access-Control-Allow-Origin')
         $cache = ''
         if ($resp.Headers.CacheControl) { $cache = $resp.Headers.CacheControl.ToString() }
-        return @{ status = [int]$resp.StatusCode; text = $text; json = $obj; contentType = $ctype; cors = $cors; cache = $cache }
+        $crange = ''
+        if ($resp.Content.Headers.ContentRange) { $crange = $resp.Content.Headers.ContentRange.ToString() }
+        $aranges = ''
+        if ($resp.Headers.AcceptRanges) { $aranges = ($resp.Headers.AcceptRanges -join ',') }
+        $clen = -1
+        if ($null -ne $resp.Content.Headers.ContentLength) { $clen = [long]$resp.Content.Headers.ContentLength }
+        return @{ status = [int]$resp.StatusCode; text = $text; json = $obj; contentType = $ctype; cors = $cors; cache = $cache; contentRange = $crange; acceptRanges = $aranges; length = $clen }
     } finally { $client.Dispose() }
 }
 
@@ -1448,6 +1454,31 @@ Test-Case 'server' 'Velox.ps1 -Simulate -NoBrowser: Sicherheit, API, Jobs, Backu
         }
         $api404 = Invoke-Http 'GET' ($base + 'api/nope') $null $H
         Assert-Equal 404 $api404.status 'unbekannter API-Pfad'
+        # ---- VELOX 4.2: HTTP Range for the intro clips (a <video> asks with 'bytes=0-' and seeks with ranges)
+        $clipPath = Join-Path (Join-Path (Join-Path $AppRoot 'ui') 'brand') 'intro-long.webm'
+        if ([IO.File]::Exists($clipPath)) {
+            $clipLen = ([IO.FileInfo]$clipPath).Length
+            $full = Invoke-Http 'GET' ($base + 'brand/intro-long.webm')
+            Assert-True ($full.status -eq 200 -and $full.length -eq $clipLen -and $full.acceptRanges -eq 'bytes' -and $full.contentType -eq 'video/webm') ('Videodatei ohne Range: 200, volle Laenge, Accept-Ranges: bytes ({0})' -f $full.status)
+            $r0 = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'bytes=0-99' }
+            Assert-True ($r0.status -eq 206 -and $r0.length -eq 100 -and $r0.contentRange -eq ('bytes 0-99/' + $clipLen)) ('Range bytes=0-99 -> 206, 100 Bytes, Content-Range ({0} {1})' -f $r0.status, $r0.contentRange)
+            $rOpen = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'bytes=0-' }
+            Assert-True ($rOpen.status -eq 206 -and $rOpen.length -eq $clipLen -and $rOpen.contentRange -eq ('bytes 0-' + ($clipLen - 1) + '/' + $clipLen)) 'Range bytes=0- (so fragt Chromium an) -> 206 mit der ganzen Datei'
+            $rMid = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'bytes=1000-1999' }
+            Assert-True ($rMid.status -eq 206 -and $rMid.length -eq 1000 -and $rMid.contentRange -eq ('bytes 1000-1999/' + $clipLen)) 'Range aus der Mitte -> 206'
+            $rTail = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'bytes=-50' }
+            Assert-True ($rTail.status -eq 206 -and $rTail.length -eq 50 -and $rTail.contentRange -eq ('bytes ' + ($clipLen - 50) + '-' + ($clipLen - 1) + '/' + $clipLen)) 'Range bytes=-50 (die letzten 50 Bytes) -> 206'
+            $rOver = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = ('bytes=0-' + ($clipLen + 5000)) }
+            Assert-True ($rOver.status -eq 206 -and $rOver.length -eq $clipLen) 'Ende hinter der Datei wird auf das Dateiende gekuerzt'
+            $rBad = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = ('bytes=' + ($clipLen + 10) + '-') }
+            Assert-True ($rBad.status -eq 416 -and $rBad.contentRange -eq ('bytes */' + $clipLen)) 'Start hinter dem Ende -> 416 mit Content-Range: bytes */Laenge'
+            $rMulti = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'bytes=0-9,20-29' }
+            Assert-True ($rMulti.status -eq 200 -and $rMulti.length -eq $clipLen) 'mehrere Bereiche werden nicht unterstuetzt -> die ganze Datei (200)'
+            $rJunk = Invoke-Http 'GET' ($base + 'brand/intro-long.webm') $null @{ Range = 'items=0-9' }
+            Assert-True ($rJunk.status -eq 200 -and $rJunk.length -eq $clipLen) 'fremde Einheit -> die ganze Datei (200)'
+            $rHead = Invoke-Http 'HEAD' ($base + 'brand/intro-long.webm')
+            Assert-True ($rHead.status -eq 200 -and $rHead.acceptRanges -eq 'bytes') 'HEAD meldet Accept-Ranges'
+        }
         # ---- second instance (same data root) hands over and exits
         $psi2 = New-Object System.Diagnostics.ProcessStartInfo
         $psi2.FileName = $HostExe

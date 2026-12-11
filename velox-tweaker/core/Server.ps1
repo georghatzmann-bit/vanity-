@@ -315,7 +315,56 @@ function Send-VxStatic($Context, [string]$RawPath, [bool]$Head) {
         return
     }
     $bytes = [IO.File]::ReadAllBytes($full)
-    Send-VxBytes $Context 200 $bytes (Get-VxContentType ([IO.Path]::GetExtension($full))) $Head
+    $type = Get-VxContentType ([IO.Path]::GetExtension($full))
+    # VELOX 4.2: HTTP Range for the intro clips (<video> asks for 'bytes=0-' and seeks with ranges; without them the clip
+    # plays through but cannot be seeked). One range only (a <video> never sends more); anything else is answered in full.
+    $Context.Response.Headers['Accept-Ranges'] = 'bytes'
+    $rangeHeader = ''
+    try { $rangeHeader = [string]$Context.Request.Headers['Range'] } catch { $rangeHeader = '' }
+    if ($rangeHeader) {
+        $rg = Get-VxByteRange $rangeHeader $bytes.Length
+        if ($null -ne $rg -and $rg.unsatisfiable) {
+            $Context.Response.Headers['Content-Range'] = ('bytes */{0}' -f $bytes.Length)
+            Send-VxError $Context 416 'Bereich nicht erfüllbar.'
+            return
+        }
+        if ($null -ne $rg) {
+            $len = $rg.last - $rg.first + 1
+            $Context.Response.Headers['Content-Range'] = ('bytes {0}-{1}/{2}' -f $rg.first, $rg.last, $bytes.Length)
+            $part = New-Object byte[] $len
+            [Array]::Copy($bytes, [int]$rg.first, $part, 0, [int]$len)
+            Send-VxBytes $Context 206 $part $type $Head
+            return
+        }
+    }
+    Send-VxBytes $Context 200 $bytes $type $Head
+}
+
+# "bytes=a-b" | "bytes=a-" | "bytes=-n" against a file of $Size bytes -> @{ first; last } (inclusive), @{ unsatisfiable = $true }
+# for a start behind the end, or $null when the header is not a single byte range (then the whole file is sent: 200).
+function Get-VxByteRange([string]$Header, [long]$Size) {
+    $m = [regex]::Match($Header.Trim(), '^bytes=(\d*)-(\d*)$', 'IgnoreCase')
+    if (-not $m.Success) { return $null }
+    $a = $m.Groups[1].Value; $b = $m.Groups[2].Value
+    if ($a -eq '' -and $b -eq '') { return $null }
+    if ($Size -le 0) { return @{ unsatisfiable = $true } }
+    if ($a -eq '') {
+        $n = [long]0
+        if (-not [long]::TryParse($b, [ref]$n) -or $n -le 0) { return @{ unsatisfiable = $true } }
+        if ($n -gt $Size) { $n = $Size }
+        return @{ first = ($Size - $n); last = ($Size - 1); unsatisfiable = $false }
+    }
+    $first = [long]0
+    if (-not [long]::TryParse($a, [ref]$first)) { return $null }
+    if ($first -ge $Size) { return @{ unsatisfiable = $true } }
+    $last = $Size - 1
+    if ($b -ne '') {
+        $l = [long]0
+        if (-not [long]::TryParse($b, [ref]$l)) { return $null }
+        if ($l -lt $first) { return $null }
+        if ($l -lt $last) { $last = $l }
+    }
+    return @{ first = $first; last = $last; unsatisfiable = $false }
 }
 
 # ------------------------------------------------------------------ request handling
