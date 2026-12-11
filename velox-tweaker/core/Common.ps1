@@ -572,8 +572,9 @@ function Format-VxNumber([double]$Value, [int]$Decimals = 0) {
 }
 
 function Format-VxBytes([double]$Bytes) {
-    if ($Bytes -ge 1GB) { return ((Format-VxNumber ($Bytes / 1GB) 1) + ' GB') }
-    if ($Bytes -ge 1MB) { return ((Format-VxNumber ($Bytes / 1MB) 0) + ' MB') }
+    # the next unit starts where the rounded number would read 1.024 (1023.5 KB is "1 MB", not "1.024 KB")
+    if ($Bytes -ge (1GB - 0.5MB)) { return ((Format-VxNumber ($Bytes / 1GB) 1) + ' GB') }
+    if ($Bytes -ge (1MB - 512)) { return ((Format-VxNumber ($Bytes / 1MB) 0) + ' MB') }
     if ($Bytes -ge 1KB) { return ((Format-VxNumber ($Bytes / 1KB) 0) + ' KB') }
     return ((Format-VxNumber $Bytes 0) + ' B')
 }

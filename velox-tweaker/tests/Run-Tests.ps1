@@ -331,6 +331,15 @@ Test-Case 'compat' 'Datum-/Zahlen-Parser in core/ sind kulturunabhängig (ein de
     Assert-True ($bad.Count -eq 0) ('Parser ohne feste Kultur: ' + ($bad -join ' | '))
 }
 
+Test-Case 'compat' 'Format-VxBytes: die nächste Einheit beginnt dort, wo die gerundete Zahl "1.024" hieße' {
+    Assert-Equal '500 B' (Format-VxBytes 500) 'B'
+    Assert-Equal '1 KB' (Format-VxBytes 1500) 'KB'
+    Assert-Equal '1 MB' (Format-VxBytes (1023.6 * 1024)) '1023,6 KB sind 1 MB, nicht "1.024 KB"'
+    Assert-Equal '5 MB' (Format-VxBytes (5 * 1MB)) 'MB'
+    Assert-Equal '1,0 GB' (Format-VxBytes (1023.6 * 1MB)) '1023,6 MB sind 1,0 GB, nicht "1.024 MB"'
+    Assert-Equal '1,5 GB' (Format-VxBytes (1.5 * 1GB)) 'GB'
+}
+
 Test-Case 'compat' 'Fehlertext "Zugriff verweigert": Datei = Hinweis auf schreibgeschützt/Spiel offen/Überwachter Ordnerzugriff, Registry = Administratorrechte' {
     $f1 = Get-VxErrorText ([Exception]'Access to the path ''C:\Users\x\Documents\Rockstar Games\GTA V\settings.xml'' is denied.')
     $f2 = Get-VxErrorText ([Exception]'Der Zugriff auf den Pfad "C:\Users\x\Documents\settings.xml" wurde verweigert.')
