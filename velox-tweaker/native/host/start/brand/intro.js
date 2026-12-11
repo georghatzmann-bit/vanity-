@@ -8,31 +8,29 @@
 //   await intro.landOn(rect);                 // (in-app) the wordmark flies to its place in the sidebar and hands over
 //   intro.destroy();                          // always: releases the keyboard and the audio context
 //
-// The picture (brand/V3-IDENTITY.md, section e). Two renderings of ONE gesture, the brand's slant:
-//   the rendered intro (brand/intro-long.webm etc., played by default - see VIDEO below): a hairline draws the V's contour, an edge floods
-//     the form with light, the same edge cuts the tip in (CLICK) and runs over E L O X; times in brand/sound.js BEATS
-//   the CSS intro (fallback and "Eigene Farbe"; times in ms on the long clock, SEQ below):
-//   120      the V comes up out of the ground (rise + fade in, 520 ms)
-//   360      the tip leaves its place at the lower left, accelerates, and
-//   700      CLICK: it locks in with a small overshoot and settles. The whole wordmark gives 2 px (the press), one soft
-//            pulse of light stands up behind the mark and fades; at the same moment one blade (a slab in the ground colour with a
-//            hairline on its slanted edge) slides off E L O X, decelerating (700 ms)
-//   1400     the loader (status + percent, never a line) comes in; 1800 settled
-//
+// The picture (brand/V3-IDENTITY.md, section e), VELOX 4.2.1 "Raster". Two renderings of ONE gesture - giant forms that condense into the word,
+// and the cut of the V's tip as the last, clearest beat:
+//   the rendered intro (brand/intro-long.webm etc., played by default - see VIDEO below): a poster of five columns, each a giant detail of
+//     one letter, contracts into the wordmark; in the still-giant V the tip is cut off and snaps one step up its arm (CLICK); the V lands.
+//     Times in brand/sound.js BEATS
+//   the CSS intro (fallback and "Eigene Farbe"; times in ms on the long clock, SEQ below; transform and opacity only):
+//   80       E L O X, one after another (70 ms apart), come down from 2.4 x their size to their place, each cropped by its own column (560 ms)
+//   360      the V follows the same way, its tip still on its arm (the uncut V)
+//   820      CLICK: the tip is cut off and snaps one step up its arm (110 ms); the whole wordmark gives 1.4 units (the press)
+//   1250     the loader (status + percent, never a line) comes in; 1500 settled
 // WHY IT DOES NOT STUTTER (measured by brand/tools/measure-intro.mjs, asserted by tests/ui and tests/native):
 //   - only transform and opacity are animated, with the Web Animations API on elements that have their own
 //     compositor layer: after the first frame the browser's compositor runs the whole intro, the page's main thread
 //     (app boot, the PowerShell backend answering, JSON parsing) cannot delay a frame
-//   - the light edge is a gradient element moved with transform behind a static clip-path (letter shapes); the
-//     perspective is a static property of the lock: nothing is repainted per frame
+//   - every piece is its own layer; the crop of the giant letters is the piece's static overflow box: nothing is repainted per frame
 //   - no canvas, no worker, no per-frame JavaScript (no requestAnimationFrame loop), no layout while it plays
 //     (fixed sizes, contain: layout paint, one measurement before the first frame)
 //   - it starts only after the fonts are loaded (document.fonts) and two animation frames have been painted, so the
 //     first frame is not competing with font loading, style recalculation or the host's own start-up
-//   - the sound is ~25 audio nodes created in one go, scheduled ahead on the audio thread
+//   - the sound is ~40 audio nodes created in one go, scheduled ahead on the audio thread
 // No inline styles or scripts (CSP script-src / style-src 'self'; CSSOM is used).
 import * as Sound from './sound.js';
-import { BEATS } from './sound.js';
+import { BEATS, CSS_SEQ, FINALE_CUT } from './sound.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const VB = '-2 -2 228.52 60';
@@ -49,33 +47,33 @@ export const PIECES = [
 const EASE_SNAP = 'cubic-bezier(.2,.9,.1,1)';
 const EASE_SOFT = 'cubic-bezier(.3,0,.1,1)';
 const EASE_FLY = 'cubic-bezier(.55,0,.1,1)';        // the wordmark's flights (installer header, sidebar): a soft start, a long, quiet landing
-const EASE_ACCEL = 'cubic-bezier(.45,0,.85,.55)';     // the tip speeds up towards its place, then the click stops it
+const EASE_CUT = 'cubic-bezier(.15,.75,.25,1)';     // the cut: out at once, a hard, clean stop
 
+// the tip sits exactly on the line of the V's right arm, pushed one step up along it: TIP_BACK (wordmark units) puts it back (the uncut V).
+// (x 1.06: a hair further down the arm, so the attached tip overlaps the arm and no seam shows between the two layers)
+const TIP_BACK = (() => { const x = 39.82 - 22.4, y = 22.51 - 56, l = Math.hypot(x, y), k = (22.51 - 17.81) / (-y / l) * 1.06; return [-x / l * k, -y / l * k]; })();
+// CSS intro: each piece sits in its own column (its letter's box + 2 units, wordmark units; the V and its tip share one) that crops it, and
+// its drawing comes down from SCALE_IN x around the letter's centre - the poster's giant details condensing into the word
+const COLUMN = { v: [-2, 53.52, 25.76], tip: [-2, 53.52, 25.76], e: [58.52, 90.52, 74.52], l: [94.52, 124.52, 109.52], o: [130.52, 174.52, 152.52], x: [178.52, 226.52, 202.52] };
+const SCALE_IN = 2.4;
 
-/** The long clock in ms (the short one is this x0.39). brand/sound.js follows the same beats. */
-export const SEQ = {
-  rise: 120, riseDur: 520,
-  tip: 360, tipDur: 440, click: 700,
-  letters: 700, letterGap: 55, letterDur: 500,
-  markSheen: 700, markSheenDur: 460, wordSheen: 1100, wordSheenDur: 700, glow: 690, glowDur: 760,
-  blade: 700, bladeDur: 700,
-  loader: 1400, loaderDur: 300,
-};
+/** The CSS intro's long clock in ms (the short one is this x0.42): brand/sound.js CSS_SEQ, which the sound (PLANS.long / short) follows. */
+export const SEQ = CSS_SEQ;
 
 /** Timelines in ms. `calm` = the motion is over and the app may take over; `settled` = every piece at rest. */
 export const VARIANTS = {
-  long: { name: 'long', calm: 1800, settled: 1800, scale: 1 },
-  short: { name: 'short', calm: 700, settled: 700, scale: 0.39 },
+  long: { name: 'long', calm: 1500, settled: 1500, scale: 1 },
+  short: { name: 'short', calm: 630, settled: 630, scale: 0.42 },
   reduced: { name: 'reduced', calm: 240, settled: 240, scale: 0 },
   still: { name: 'still', calm: 0, settled: 0, scale: 0 },
 };
 /**
- * VELOX 4.2: the rendered intro. brand/tools/render-intro.mjs draws a flat 2D scene (a hairline draws the V's contour, the
- * form fills with light, the tip is cut in, E L O X are wiped clear) to intro-long.webm / intro-short.webm (VP9, 1280 x 720, the ink
- * baked in as ground). The video element is 3.2 x the wordmark's width and centred on it, so its last frame lies exactly on the static
+ * VELOX 4.2: the rendered intro (4.2.1: the scene "Raster"). brand/tools/render-intro.mjs draws a flat 2D scene (a poster of giant letter
+ * details contracts into the wordmark, the V's tip is cut off as the climax, the V lands) to intro-long.webm / intro-short.webm (VP9, the ink
+ * baked in as ground). The video element is 1.75 x the wordmark's width and centred on it, so its last frame lies exactly on the static
  * wordmark; the clip is opaque (no blend mode: that is expensive over a full-window video without a GPU).
  * The page plays the clip of the active built-in theme (one pair per theme, the ground and the colours baked in); every other case -
- * "Eigene Farbe", reduced motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below, unchanged.
+ * "Eigene Farbe", reduced motion, a missing codec, a file that does not load in time, an error - runs the CSS intro below.
  */
 export const VIDEO = {
   scale: 1.75, loadMs: 800, flightMs: 600, files: { long: 'intro-long.webm', short: 'intro-short.webm' },
@@ -121,37 +119,16 @@ function readMuted() { try { return localStorage.getItem('velox.sound') === 'off
 function writeMuted(m) { try { localStorage.setItem('velox.sound', m ? 'off' : 'on'); } catch (e) { /* no storage (e.g. NavigateToString) */ } }
 const INTERACTIVE = 'button, a, input, select, textarea, label, [role="button"], [contenteditable], [data-vx-noreplay]';
 
-/** The shapes of the mark and of the letters as clip paths in the lock's own units (objectBoundingBox): the light edge only
- *  shows on them, so it never lights ground. */
-let clipSeq = 0;
-function clipDefs(parent) {
-  const n = ++clipSeq;
-  const svg = document.createElementNS(SVGNS, 'svg');
-  svg.setAttribute('class', 'vx-defs'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-  const ids = {};
-  for (const [key, list] of [['mark', ['v', 'tip']], ['letters', ['e', 'l', 'o', 'x']]]) {
-    const cp = document.createElementNS(SVGNS, 'clipPath');
-    ids[key] = 'vx-clip-' + key + '-' + n;
-    cp.setAttribute('id', ids[key]); cp.setAttribute('clipPathUnits', 'objectBoundingBox');
-    for (const id of list) {
-      const piece_ = PIECES.find((x) => x.id === id);
-      const path = document.createElementNS(SVGNS, 'path');
-      path.setAttribute('d', piece_.d);
-      if (piece_.evenodd) path.setAttribute('clip-rule', 'evenodd');
-      path.setAttribute('transform', `scale(${(1 / 228.52).toFixed(7)} ${(1 / 60).toFixed(7)}) translate(2 2)`);
-      cp.appendChild(path);
-    }
-    svg.appendChild(cp);
-  }
-  parent.appendChild(svg);
-  return ids;
-}
-
 function piece(parent, p) {
   const box = el('div', 'vx-pc vx-pc-' + p.id, parent);
   box.setAttribute('aria-hidden', 'true');
+  // the column: a static crop (overflow) in % of the lock; the svg inside spans the whole lock box again, so at rest it is the plain wordmark
+  const [x0, x1, cx] = COLUMN[p.id], W = 228.52, l = (x0 + 2) / W, w = (x1 - x0) / W;
+  box.style.setProperty('left', (l * 100).toFixed(4) + '%'); box.style.setProperty('width', (w * 100).toFixed(4) + '%');
   const svg = document.createElementNS(SVGNS, 'svg');
   svg.setAttribute('viewBox', VB); svg.setAttribute('focusable', 'false'); svg.setAttribute('class', 'vx-svg');
+  svg.style.setProperty('left', (-l / w * 100).toFixed(4) + '%'); svg.style.setProperty('width', (100 / w).toFixed(4) + '%');
+  svg.style.setProperty('transform-origin', (((cx + 2) / W) * 100).toFixed(3) + '% 50%');
   const path = document.createElementNS(SVGNS, 'path');
   path.setAttribute('d', p.d);
   if (p.evenodd) path.setAttribute('fill-rule', 'evenodd');
@@ -199,7 +176,6 @@ export function mount(container, opts = {}) {
   const stage = el('div', 'vx-stage', root);
   const lock = el('div', 'vx-lock', stage);
   lock.setAttribute('role', 'img'); lock.setAttribute('aria-label', 'VELOX');
-  const clipIds = clipDefs(lock);
   let vid = null;
   if (useVideo) {
     vid = document.createElement('video');
@@ -207,19 +183,10 @@ export function mount(container, opts = {}) {
     vid.disablePictureInPicture = true; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true'); vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
     const hd = o.hd !== false && (window.devicePixelRatio || 1) >= VIDEO.hdFrom;   // 1080p pair for the default theme on a sharp screen
     vid.src = new URL('./' + videoFile(variant, document.documentElement.getAttribute('data-theme'), hd), import.meta.url).href;
-    stage.appendChild(vid);                       // NOT inside the lock: its perspective would isolate the blend from the ground
+    stage.appendChild(vid);                       // NOT inside the lock: the lock moves (the press, the flights), the video is placed by pixels
   }
-  const glow = el('div', 'vx-glow', lock); glow.setAttribute('aria-hidden', 'true');
   const parts = {};
   for (const p of PIECES) parts[p.id] = piece(lock, p);
-  const cover = el('div', 'vx-cover', lock); cover.setAttribute('aria-hidden', 'true');           // the CSS intro's blade: a ground-coloured slab that slides off E L O X
-  el('div', 'vx-cover-edge', cover);
-  const sheenM = el('div', 'vx-sheen', lock); sheenM.setAttribute('aria-hidden', 'true');
-  sheenM.style.setProperty('clip-path', 'url(#' + clipIds.mark + ')');
-  const bandM = el('div', 'vx-sheen-band', sheenM);
-  const sheenL = el('div', 'vx-sheen', lock); sheenL.setAttribute('aria-hidden', 'true');
-  sheenL.style.setProperty('clip-path', 'url(#' + clipIds.letters + ')');
-  const bandL = el('div', 'vx-sheen-band', sheenL);
   const load = el('div', 'vx-load', stage);
   const meta = el('div', 'vx-meta', load);
   el('span', 'vx-dot', meta).setAttribute('aria-hidden', 'true');
@@ -262,25 +229,23 @@ export function mount(container, opts = {}) {
     const m = measure();
     const u = Math.max(0.4, m.u || 1);                            // one wordmark unit in px: distances follow the size
     const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
-    root.classList.add('vx--blade');
-    // the same picture as the rendered intro, on the compositor: the V comes up out of the ground, the tip locks in at the click, and one blade
-    // (a ground-coloured slab with a hairline on its slanted edge, the brand's slant) slides off E L O X, decelerating
-    animate(parts.v.box, [{ transform: Z(0, 7), opacity: 0 }, { transform: Z(0, 0), opacity: 1 }], SEQ.rise, SEQ.riseDur, 'cubic-bezier(.3,.62,.2,1)');
-    animate(parts.tip.box, [
-      { transform: Z(-17, 17), opacity: 0, offset: 0, easing: EASE_ACCEL },
-      { opacity: 1, offset: 0.2 },
-      { transform: Z(2, -2), opacity: 1, offset: 0.76, easing: EASE_SNAP },
-      { transform: Z(0, 0), opacity: 1, offset: 1 },
-    ], SEQ.tip, SEQ.tipDur, 'linear');
-    animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], SEQ.click, 260, EASE_SNAP, 'none');
-    animate(cover, [{ transform: `${Z(0, 0)} skewX(-27.5deg)` }, { transform: `${Z(196, 0)} skewX(-27.5deg)` }], SEQ.blade, SEQ.bladeDur, 'cubic-bezier(.12,.7,.2,1)');
-    animate(cover.firstChild, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.72 }, { opacity: 0 }], SEQ.blade, SEQ.bladeDur, 'linear');
-    animate(glow, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, offset: 0.22, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.16)' }], SEQ.glow, SEQ.glowDur, EASE_SOFT);
+    // the same gesture as the rendered intro, on the compositor: giant letters come down to their place, cropped by the word's box
+    // (each piece's own overflow), E L O X first, then the V with its tip still on its arm; then the cut: the tip snaps one step up its arm
+    ['e', 'l', 'o', 'x'].forEach((id, i) => {
+      animate(parts[id].svg, [{ transform: `scale(${SCALE_IN})`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1 }], SEQ.letters + i * SEQ.letterGap, SEQ.letterDur, EASE_SNAP);
+    });
+    animate(parts.v.svg, [{ transform: `scale(${SCALE_IN})`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1 }], SEQ.v, SEQ.vDur, EASE_SNAP);
+    animate(parts.tip.svg, [{ transform: `scale(${SCALE_IN})`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'scale(1)', opacity: 1 }], SEQ.v, SEQ.vDur, EASE_SNAP);
+    // the tip's offset lives on its column box (a second layer): on the arm - scaled with the V while it comes down (the same curve, so
+    // the uncut V stays one piece) - until the cut, then one snap up the arm
+    animate(parts.tip.box, [{ transform: Z(TIP_BACK[0] * SCALE_IN, TIP_BACK[1] * SCALE_IN) }, { transform: Z(TIP_BACK[0], TIP_BACK[1]) }], SEQ.v, SEQ.vDur, EASE_SNAP, 'both');
+    animate(parts.tip.box, [{ transform: Z(TIP_BACK[0], TIP_BACK[1]) }, { transform: Z(0, 0) }], SEQ.cut, SEQ.cutDur, EASE_CUT, 'forwards');
+    animate(lock, [{ transform: Z(0, 0) }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: Z(0, 0) }], SEQ.cut, 260, EASE_SNAP, 'none');
     animate(load, [{ opacity: 0 }, { opacity: 1 }], SEQ.loader, SEQ.loaderDur, EASE_SOFT);
   }
   function playReduced() {
     anims = [];
-    for (const k of [parts.v, parts.tip, parts.e, parts.l, parts.o, parts.x]) animate(k.box, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
+    for (const k of [parts.v, parts.tip, parts.e, parts.l, parts.o, parts.x]) animate(k.svg, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
     animate(load, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
   }
   function fireSettled() {
@@ -497,7 +462,7 @@ export function mount(container, opts = {}) {
     return donePromise;
   }
 
-  // ---- celebrate (the installer's finale): the tip locks in again, the light edge runs once more, the two-note close
+  // ---- celebrate (the installer's finale, ~0.7 s): the cut once more - the tip glides back onto its arm and is snapped off again - and the two-note close
   let celebPromise = null;
   function celebrate() {
     if (celebPromise) return celebPromise;
@@ -507,10 +472,11 @@ export function mount(container, opts = {}) {
       if (manual || reduced || variant === 'still' || !parts.tip.box.animate) { celebPromise = null; resolve(); return; }
       const u = Math.max(0.4, layout.u || 1);
       const Z = (x, y) => `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0)`;
-      const a = parts.tip.box.animate([{ transform: Z(-9, 9), easing: EASE_ACCEL }, { transform: Z(1.6, -1.6), offset: 0.7, easing: EASE_SNAP }, { transform: Z(0, 0) }], { duration: 380 });
-      const b = bandM.animate([{ transform: 'translate3d(-130%,0,0) skewX(-16deg)', opacity: 1 }, { transform: 'translate3d(110%,0,0) skewX(-16deg)', opacity: 1 }], { duration: 460, delay: 200, easing: EASE_SOFT, fill: 'backwards' });
-      const g = glow.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, offset: 0.25, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.16)' }], { duration: 700, delay: 200, easing: EASE_SOFT });
-      Promise.all([a.finished, b.finished, g.finished]).catch(() => {}).then(() => { celebPromise = null; resolve(); });
+      // the tip glides back onto its arm (the uncut V), a breath, then the cut: at FINALE_CUT ms, the same moment as the finale's click
+      const D = 680, k = FINALE_CUT / D, back = Z(TIP_BACK[0], TIP_BACK[1]);
+      const a = parts.tip.box.animate([{ transform: Z(0, 0), easing: EASE_SOFT }, { transform: back, offset: k - 0.08 }, { transform: back, offset: k, easing: EASE_CUT }, { transform: Z(0, 0), offset: k + 0.16 }, { transform: Z(0, 0) }], { duration: D, easing: 'linear' });
+      const b = lock.animate([{ transform: 'translate3d(0,0,0)' }, { transform: Z(0, 1.4), offset: 0.3 }, { transform: 'translate3d(0,0,0)' }], { duration: 260, delay: FINALE_CUT, easing: EASE_SNAP });
+      Promise.all([a.finished, b.finished]).catch(() => {}).then(() => { celebPromise = null; resolve(); });
     }));
     return celebPromise;
   }
@@ -528,7 +494,7 @@ export function mount(container, opts = {}) {
     root.classList.add('vx--landing');
     const fly = lock.animate([{ transform: 'translate3d(0,0,0) scale(1)' }, { transform: `translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${s.toFixed(5)})` }], { duration: dur, easing: EASE_FLY, fill: 'forwards' });
     anims.push(fly);
-    const rest = [labels, bar, load, slot, glow].map((e) => e.animate && e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 180, easing: 'linear', fill: 'forwards' })).filter(Boolean);
+    const rest = [labels, bar, load, slot].map((e) => e.animate && e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 180, easing: 'linear', fill: 'forwards' })).filter(Boolean);
     landPromise = Promise.all([fly.finished, ...rest.map((r) => r.finished)]).then(() => true, () => false);
     return landPromise;
   }

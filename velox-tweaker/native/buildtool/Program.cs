@@ -196,8 +196,15 @@ internal static class Program
         Check(v.AssemblyVersion == version + ".0", $"VELOX.exe: assembly version {v.AssemblyVersion} = {version}.0");
         CheckEmbeddedFiles("VELOX.exe", v, "start/", app, Path.Combine(app, "native", "host", "start"), new[] { "splash.html", "splash.css", "splash.js" });
         CheckBrandCopies("VELOX.exe", v, "start/brand/", app, HostBrand);
-        CheckServedFromMemory("setup", s, "ui/", "setup.velox.example", "index.html", SetupBrand);
-        CheckServedFromMemory("VELOX.exe", v, "start/", "start.velox.example", "splash.html", HostBrand);
+        // the intro clips: once in the installer (ui/brand/ of the payload); the setup adds them from its payload, VELOX.exe from the
+        // installed ui/brand/ - the same bytes. Neither exe embeds a copy.
+        Check(!s.Resources.Keys.Any(k => k.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)), "setup: no intro clip embedded a second time (it plays ui/brand/ from its payload)");
+        Check(!v.Resources.Keys.Any(k => k.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)), "VELOX.exe: no intro clip embedded (it plays the installed ui/brand/)");
+        var setupClips = BrandClips.Setup.Select(f => new KeyValuePair<string, byte[]>("brand/" + f, entries.TryGetValue("ui/brand/" + f, out var e) ? Read(e) : null)).ToList();
+        var hostClips = BrandClips.Host.Select(f => new KeyValuePair<string, byte[]>("brand/" + f, entries.TryGetValue("ui/brand/" + f, out var e) ? Read(e) : null)).ToList();
+        Check(setupClips.Concat(hostClips).All(kv => BrandClips.IsClip(kv.Value)), $"payload: the clips the setup and VELOX.exe play are in ui/brand/ and are WebM files <= {BrandClips.MaxBytes / 1024} KB ({string.Join(", ", BrandClips.Host)})");
+        CheckServedFromMemory("setup", s, "ui/", "setup.velox.example", "index.html", SetupBrand, setupClips);
+        CheckServedFromMemory("VELOX.exe", v, "start/", "start.velox.example", "splash.html", HostBrand, hostClips);
         CheckNativeSources(app);
         var core = InspectPe(Read(entries["Microsoft.Web.WebView2.Core.dll"]), "Microsoft.Web.WebView2.Core.dll");
         var wf = InspectPe(Read(entries["Microsoft.Web.WebView2.WinForms.dll"]), "Microsoft.Web.WebView2.WinForms.dll");
@@ -243,11 +250,13 @@ internal static class Program
     //   - every user data folder comes from shared/WebViewData.cs, never from TempDir / CreatePrivateTempDir.
 
     /// <summary>Runs shared/EmbeddedSite.cs (the code both exes use) against the files embedded in the built exe.</summary>
-    private static void CheckServedFromMemory(string label, PeInfo pe, string prefix, string host, string page, string[] brand)
+    private static void CheckServedFromMemory(string label, PeInfo pe, string prefix, string host, string page, string[] brand, List<KeyValuePair<string, byte[]>> clips)
     {
         var files = pe.Resources.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal))
             .Select(kv => new KeyValuePair<string, byte[]>(kv.Key.Substring(prefix.Length), kv.Value)).ToList();
         var site = new EmbeddedSite(host, files);
+        // as the exe does at run time (SetupWindow.Run / StartPage.AddClips): the clips join the site, served from memory too
+        foreach (var c in clips) if (BrandClips.IsClip(c.Value) && site.Add(c.Key, c.Value)) files.Add(c);
         string o = "https://" + host + "/";
         int served = 0;
         foreach (var f in files)
@@ -272,11 +281,11 @@ internal static class Program
             Check(rf != null && rf.Status == 200 && rf.ContentType == "font/woff2" && rf.Body != null && rf.Body.Length > 10000 && rf.Headers.Contains("X-Content-Type-Options: nosniff"),
                 $"{label}: {fnt} -> 200 font/woff2 (self-hosted font)");
         }
-        // VELOX 4.2: the rendered intro is a real file of the video type (WebM: the first bytes are the EBML header 1A 45 DF A3)
-        foreach (var vf in new[] { "brand/intro-long.webm", "brand/intro-short.webm" })
+        // VELOX 4.2: the rendered intro is a real file of the video type (WebM: the first bytes are the EBML header 1A 45 DF A3); 4.2.1: the clips come from ui/brand/
+        foreach (var vf in clips.Select(c => c.Key))
         {
             var rv = site.Resolve(o + vf, "GET");
-            Check(rv != null && rv.Status == 200 && rv.ContentType == "video/webm" && rv.Body != null && rv.Body.Length > 5000 && rv.Body.Length < 400000 && rv.Body[0] == 0x1A && rv.Body[1] == 0x45 && rv.Body[2] == 0xDF && rv.Body[3] == 0xA3 && rv.Headers.Contains("X-Content-Type-Options: nosniff"),
+            Check(rv != null && rv.Status == 200 && rv.ContentType == "video/webm" && rv.Body != null && rv.Body.Length > 5000 && rv.Body.Length <= BrandClips.MaxBytes && rv.Body[0] == 0x1A && rv.Body[1] == 0x45 && rv.Body[2] == 0xDF && rv.Body[3] == 0xA3 && rv.Headers.Contains("X-Content-Type-Options: nosniff"),
                 $"{label}: {vf} -> 200 video/webm (the rendered intro, a WebM file)");
         }
         foreach (var lic in new[] { "brand/OFL-Bricolage-Grotesque.txt", "brand/OFL-Hanken-Grotesk.txt" })
@@ -492,8 +501,9 @@ internal static class Program
     // copies of exactly the runtime files it needs (the lists of tools/sync-brand.mjs) and nothing else.
     // VELOX 3: no worker and no glyph data any more; the fonts (woff2) and their OFL licence texts travel with the kit
     // (VELOX.exe also carries the 1080p pair of the default theme; the installer does not - its word never gets big enough, see brand/intro.js VIDEO.hdFrom)
-    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long-hd.webm", "intro-long.webm", "intro-short-hd.webm", "intro-short.webm", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
-    private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long.webm", "intro-short.webm", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
+    // (no .webm: VELOX 4.2.1 keeps every intro clip once, in the app's ui/brand/ - EmbeddedSite.cs BrandClips)
+    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
+    private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
 
     private static void CheckBrandCopies(string label, PeInfo pe, string prefix, string app, string[] files)
     {

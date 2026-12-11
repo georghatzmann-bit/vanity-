@@ -8,9 +8,9 @@
  *                  | folder{dir,error,freeMB} | running{running} | progress{percent,step,file}
  *                  | done{mode,launched} | error{message,hint}
  *
- * The start sequence is brand/intro.js (the long intro "Einrasten", 1.5 s, with sound; place "header", no loader;
- * uninstalling plays the short one). The done screen of an install / update ends with intro.celebrate() (the tip
- * of the V snaps in again, with its own small sound; silent when the intro was muted). Every screen
+ * The start sequence is brand/intro.js (the long intro "Raster", the rendered 2.5 s clip played big, then the word flies to its header
+ * place, with sound; place "header", no loader; uninstalling plays the short one). The done screen of an install / update ends with
+ * intro.celebrate() (the tip of the V is cut off once more, with its own small sound; silent when the intro was muted). Every screen
  * goes into intro.slot under the settled wordmark - one continuous surface: the word never moves, the
  * welcome arrives under it when the intro settles, and the other screens replace each other in the slot.
  * Progress is the kit's progress line (brand/ticks.js). URL: index.html?sound=0|1&mode=uninstall (both optional).

@@ -1388,11 +1388,14 @@ never edited there). VELOX 3 is a new look, not a repaint: flat surfaces with a 
   frame (no motion, no sound, no keys); sound per `settings.startSound` (M / the sound button write it);
   blocked autoplay → "Ton: klicken" and the first click replays with sound. No bootstrap after 700 ms →
   a silent short intro (the setting is not known yet). The intro is CSS / Web Animations on the compositor (no
-  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro - `brand/intro-long.webm` (2.15 s) / `intro-short.webm` (0.88 s),
-  a flat 2D scene (a hairline draws the V's contour, an edge floods the form with light, the same edge - one blade along the brand's slant - cuts the tip in and runs over E L O X; no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`, played as a muted inline `<video>` (hardware decoding, the page's main thread is
-  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays the clip of the active built-in theme (`intro-<variant>-<theme>.webm`, the web UI carries the seven non-default pairs; the default theme has a second 1920 x 1080 pair `intro-<variant>-hd.webm` that plays from `devicePixelRatio` 1.75 on - web UI and VELOX.exe, not the installer, whose word never gets big enough); "Eigene Farbe",
-  reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro of 4.1 (1.8 s / 0.7 s, no
-  line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a
+  canvas, no worker). VELOX 4.2: the first choice is the RENDERED intro; VELOX 4.2.1 "Raster": `brand/intro-long.webm` (2.5 s) / `intro-short.webm` (0.9 s),
+  a flat 2D scene (a poster of five columns, each a giant cropped detail of one letter, contracts into the wordmark; in the still-giant V the tip
+  is cut off and snaps one step up its arm - the climax; the V lands; no light, no particles, no 3D) rendered offline by `brand/tools/render-intro.mjs`
+  (scene `brand/tools/intro-scene.js`), played as a muted inline `<video>` (hardware decoding, the page's main thread is
+  not on its critical path; `media-src 'self'` in the start screen's and the installer's CSP). It plays the clip of the active built-in theme (`intro-<variant>-<theme>.webm`, 960 x 540, the web UI carries the seven non-default pairs; the default theme has its 1280 x 720 pair and a second 1920 x 1080 pair `intro-<variant>-hd.webm` that plays from `devicePixelRatio` 1.75 on - web UI and VELOX.exe, not the installer, whose word never gets big enough). Every clip is in the installer ONCE (`ui/brand/`): VeloxSetup.exe adds the default pair to its in-memory site from its own payload, VELOX.exe reads the default and the 1080p pair from the installed `ui/brand/` (`EmbeddedSite.cs` `BrandClips`); "Eigene Farbe",
+  reduced motion, no VP9, a file that is not buffered within 800 ms (`canplaythrough`) or any error run the CSS intro (4.2.1: the same gesture on the compositor -
+  each piece in its own column, E L O X then the V come down from 2.4 x, then the cut; 1.5 s / 0.63 s; no light, no
+line anywhere), unchanged. The loader is a dot + status + percentage. The first-run scan starts WHILE the intro plays (app.js `startupState`); a
   result that arrives before the motion is over is applied after it (`opts.afterIntro`), "Dein Plan" and the setup wizard wait for intro + scan.
   The hand-over in the app is `intro.landOn(rect)`: the wordmark flies to the sidebar's word (560 ms) while the overlay lets every
   click through (`#splash.landing`); without a visible sidebar word it is the 220 ms fade. The app renders its first page only after the intro's motion (`splash.whenCalm()`;
@@ -1432,14 +1435,14 @@ are AnyCPU without Prefer32Bit (64-bit process → 64-bit `powershell.exe`, 64-b
 | File | What |
 |---|---|
 | `VERSION` | the one version number (`1.3.0`; bump it for every `dist/VeloxSetup.exe` that leaves the house, so an installed build can be told apart and the setup offers *Aktualisieren*). Read by `native/Directory.Build.props` (assembly/file/informational version of both exes), by `Util.Version()` (registry `DisplayVersion`, installer UI) and by `Velox.ps1` (`$ctx.Version`, shown in the app). |
-| `native/host/` | **VELOX.exe** – the installed app: `Program.cs` (elevation, single instance), `HostForm.cs` (window + WebView2 + navigation policy), `Backend.cs` (PowerShell process + job object), `Startup.cs` (start timeout, start-up texts, diagnosis of a blocked PowerShell), `FallbackHost.cs` (no WebView2 → Edge app window), `WindowPlacement.cs` (`window.json`; every write keeps 1.2.x's `lastIntroVersion` untouched), `StartPage.cs` (the start screen as an in-memory site), `start/` (the start screen: `splash.html`, `splash.css`, `splash.js` + `start/brand/` = byte-identical copies of `brand/`, all embedded as resources `start/…`), `app.manifest` (`asInvoker`, PerMonitorV2). |
+| `native/host/` | **VELOX.exe** – the installed app: `Program.cs` (elevation, single instance), `HostForm.cs` (window + WebView2 + navigation policy), `Backend.cs` (PowerShell process + job object), `Startup.cs` (start timeout, start-up texts, diagnosis of a blocked PowerShell), `FallbackHost.cs` (no WebView2 → Edge app window), `WindowPlacement.cs` (`window.json`; every write keeps 1.2.x's `lastIntroVersion` untouched), `StartPage.cs` (the start screen as an in-memory site; 4.2.1: the intro clips are read from the installed `ui/brand/` into it, `AddClips`), `start/` (the start screen: `splash.html`, `splash.css`, `splash.js` + `start/brand/` = byte-identical copies of `brand/` without the clips, all embedded as resources `start/…`), `app.manifest` (`asInvoker`, PerMonitorV2). |
 | `native/setup/` | **VeloxSetup.exe** – installer + uninstaller: `Program.cs` (switches, AssemblyResolve, temp copy for uninstall), `SetupWindow.cs` (the only file with WebView2 types), `Installer.cs` (install/update/uninstall engine), `Payload.cs` (embedded zip), `WebView2Runtime.cs` (runtime download), `FallbackForm.cs` (plain native UI), `app.manifest` (`requireAdministrator`, PerMonitorV2). |
 | `native/setup-ui/` | installer UI: `index.html`, `setup.css`, `setup.js` (ES module) + `brand/` (byte-identical copies of the brand kit: `intro.js`, `sound.js`, `ticks.js`, `intro.css`, `kit.css`, `tokens.css`, `themes.css`, `fonts.css`, the two woff2 fonts and their OFL texts, the rest of the 2.x list is gone; was: `tokens.css`). Opening `index.html` over http shows a demo (`#update`, `#uninstall` in the URL pick the mode). |
-| `native/shared/` | `Common.cs` (Log, Util), `EmbeddedSite.cs` (embedded resources served from memory as one `https://<host>/` origin; no WebView2 types), `WebViewData.cs` (the only place that picks WebView2 user data folders + desktop-user access), `DarkUi.cs` (dark native dialogs, `Brand` = the `brand/tokens.css` palette, the mark, the kit's dot loader), `Settings.cs` (reads `settings.json` `startSound` and `introMode`, never writes it), `NativeMethods.cs` (P/Invoke). |
+| `native/shared/` | `Common.cs` (Log, Util), `EmbeddedSite.cs` (embedded resources served from memory as one `https://<host>/` origin; no WebView2 types; `BrandClips`: which intro clips the setup / VELOX.exe add from the app's `ui/brand/`), `WebViewData.cs` (the only place that picks WebView2 user data folders + desktop-user access), `DarkUi.cs` (dark native dialogs, `Brand` = the `brand/tokens.css` palette, the mark, the kit's dot loader), `Settings.cs` (reads `settings.json` `startSound` and `introMode`, never writes it), `NativeMethods.cs` (P/Invoke). |
 | `native/assets/` | `velox.ico` (16, 20, 24, 32, 40, 48, 64, 96, 128, 256 px) + `velox-256.png`, rendered by `make-icon.mjs` (Chromium 1:1 + ImageMagick) from the brand kit: 16 px `brand/mark-16.svg`, 20/24 px the pixel-fitted `brand/src/fit/mark-20/24.svg`, 32–256 px `brand/src/fit/app-icon-<n>.svg` (`brand/app-icon.svg` snapped to whole pixels per size); every frame is checked pixel-identical to `brand/export/`. Both exes use it. |
 | `native/buildtool/` | net8 helper used only by the build: `pack` (payload.zip) and `verify` (checks the finished exe; compiles `shared/EmbeddedSite.cs` in and runs it against the files embedded in both exes). |
 | `native/build.sh`, `native/Build.ps1` | build `dist/VeloxSetup.exe` (Linux/macOS resp. Windows, .NET SDK 8+). Deterministic: same sources → byte-identical exe. |
-| `dist/VeloxSetup.exe` | the download (≈ 1.1 MB, budget 3 MB). `dist/obj/` is build output and ignored. |
+| `dist/VeloxSetup.exe` | the download (≈ 2.9 MB, budget: under 3 MiB, checked by `buildtool verify`). `dist/obj/` is build output and ignored. |
 | `tests/native/` | `run-setup-ui-tests.mjs` (installer UI + host start screen in Chromium, mocked bridge, screenshots: the long intro's frames, `celebrate()` on the done screen with / without sound, the start screen per `introMode` long / short / off, the hand-over timing against VELOX.exe's caps, the light in its module worker under each page's CSP), `Test-HostPid.ps1` (backend ↔ host contract incl. `settings.json` `introMode` as VELOX.exe reads it, lifecycle), `wine-smoke.sh` (runs the real VeloxSetup.exe / VELOX.exe / Uninstall.exe under Wine + wine-mono with a fake `powershell.exe` from `wine/`; optional, skips without Wine). |
 
 ### The WebView2 browser process is untrusted-for-elevation (since 1.2.1)
@@ -1555,7 +1558,7 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
 
 - `variant` (since 1.3.0; `HostForm.StartVariant`): from `settings.json` `introMode`, read once at start
   (`UserSettings.IntroMode`, logged as `Startanimation: <mode> (settings.json introMode)`): `long` → `long`
-  (the long intro "Einrasten", 1.8 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
+  (the long intro "Raster", 2.5 s, on **every** launch, skippable), `short` → `short`, `off` → `still` (no
   animation, no sound, no keys). Exception: started by the setup (`--from-setup`, which has just played the
   long intro and `celebrate()`), `long` plays `short` - not the same strike twice within seconds. `still` also
   when the start screen comes back for an error after the app was already shown (no second intro). The page
@@ -1570,12 +1573,12 @@ URL: `https://start.velox.example/splash.html?v=<VERSION>&variant=long|short|sti
   *Erneut versuchen* (primary) / *Testmodus* / *Log öffnen*. After 6 s without READY a quiet hint
   ("Beim ersten Start kann das ein paar Sekunden dauern.") hangs in the slot.
 - **Hand-over:** on `VELOX_READY` the host posts `ready`; the page answers `handover{ms}` (the rest of the
-  intro up to `calm` - the end of the motion, 2.8 s into the rendered long intro (1.8 s CSS), 0.85 s into the short one (0.7 s CSS), 0
+  intro up to `calm` - the end of the motion, 2.5 s into the rendered long intro (1.5 s CSS), 0.9 s into the short one (0.63 s CSS), 0
   after a skip; before the intro's clock runs the whole intro + 450 ms boot lead - plus the 430 ms
   hand-over), calls `intro.done()` and posts `continue` when it resolves; the host navigates on `continue` to
   `<app url>&from=host[&sound=on|off]`. A ready backend therefore waits at most for the rest of the intro
   (≤ ~3.4 s for the long one; Esc / a click skip it and the app comes ~0.5 s later). Hard cap: without an
-  answer the host navigates **1 s** after READY; with one at `min(ms + 250, 3800)` ms after READY - a broken
+  answer the host navigates **1 s** after READY; with one at `min(ms + 250, 3400)` ms after READY - a broken
   animation can never hold the app back by more than ~1 s, a working one never ends mid-strike or
   mid-sweep. If READY comes before the page reported `splash-ready`, `ready` is posted on `splash-ready` (the
   1 s cap runs from READY).

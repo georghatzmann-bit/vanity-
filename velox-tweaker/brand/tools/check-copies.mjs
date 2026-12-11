@@ -36,5 +36,7 @@ for (const c of copies) for (const f of RUNTIME) {
   if (hash(p) !== canon[f]) { bad++; console.log('DIFFERENT  ' + path.relative(root, p)); }
 }
 for (const c of copies) for (const f of STALE) if (fs.existsSync(path.join(c, f))) { bad++; console.log('STALE      ' + path.relative(root, path.join(c, f))); }
+// VELOX 4.2.1: the native pages embed no clip (each clip is in the installer once, in ui/brand/: native/shared/EmbeddedSite.cs BrandClips)
+for (const c of copies.filter((c) => /native[\\/]/.test(path.relative(root, c)))) for (const f of fs.readdirSync(c)) if (f.endsWith('.webm')) { bad++; console.log('STALE      ' + path.relative(root, path.join(c, f)) + '  (clips live in ui/brand only)'); }
 console.log(`${copies.length} copies, ${checked} files checked, ${bad} different`);
 process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 /* VELOX 3 start sequence - styles for brand/intro.js. Loaded by mount() if the page has not linked it.
  * The motion is done by intro.js with the Web Animations API on transform and opacity only (see its header: why this
- * does not stutter); everything here is layout and colour. No gradients, no glow, no shadows, no filters.
+ * does not stutter); everything here is layout and colour. No gradients, no glow, no shadows, no filters, no light.
  * Imports the --vx-* tokens only: nothing here touches the host page's own variables. */
 @import url("tokens.css");
 
@@ -21,40 +21,19 @@
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding-bottom: 5%; container-type: normal;
 }
-/* perspective: the V stands up out of the ground like a plate being raised (rotateX on the compositor) */
-.vx-lock { position: relative; flex: none; width: var(--vx-lockw, clamp(220px, 34vw, 460px)); aspect-ratio: 228.52 / 60; perspective: 900px; perspective-origin: 30% 80%; }
+.vx-lock { position: relative; flex: none; width: var(--vx-lockw, clamp(220px, 34vw, 460px)); aspect-ratio: 228.52 / 60; }
 .vx--header .vx-stage { align-items: flex-start; justify-content: flex-start; padding: 44px 0 0 var(--vx-m, 56px); }
 .vx--header .vx-lock { width: var(--vx-lockw, 188px); }
 .vx--landing .vx-lock { transform-origin: 0 0; will-change: transform; }
 .vx-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-/* the pieces of the wordmark: each its own layer, the letters inside a mask (overflow) they rise out of */
-.vx-pc { position: absolute; inset: 0; will-change: transform, opacity; }
-.vx-pc-v { transform-origin: 14% 100%; }
-.vx-pc-e, .vx-pc-l, .vx-pc-o, .vx-pc-x { overflow: hidden; will-change: auto; }
-.vx-svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--vx-bone); will-change: transform; }
-.vx-pc-v .vx-svg, .vx-pc-tip .vx-svg { fill: var(--vx-mark, var(--vx-signal)); will-change: auto; }
-
-/* the click: one soft pulse of light behind the mark at the moment the tip locks in, and one light edge that runs over the
- * wordmark (a narrow band moved with transform, clipped to the letter shapes - nothing blurs, nothing stays lit) */
-.vx-glow {
-  position: absolute; left: -20%; top: -130%; width: 70%; height: 350%; opacity: 0; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(var(--vx-signal-rgb), .17), rgba(var(--vx-signal-rgb), .06) 55%, rgba(var(--vx-signal-rgb), 0));
-  will-change: transform, opacity;
-}
-.vx-sheen { position: absolute; inset: 0; pointer-events: none; }
-.vx-sheen-band {
-  position: absolute; left: 0; top: -12%; width: 26%; height: 124%; opacity: 0; will-change: transform, opacity;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .5) 52%, rgba(255, 255, 255, 0) 100%);
-}
-.vx--settled .vx-pc, .vx--settled .vx-svg, .vx--settled .vx-glow, .vx--settled .vx-sheen-band { will-change: auto; }
-
-/* the CSS intro's blade (only while play() runs: .vx--blade): a ground-coloured slab over E L O X, its left edge slanted like the brand's cut,
- * slid off with transform; a hairline on that edge. The default position (before play) covers the letters, so the root is hidden until it runs. */
-.vx-cover { position: absolute; left: 20.5%; top: -10%; width: 96%; height: 120%; background: var(--vx-ink); transform-origin: 0 50%; transform: skewX(-27.5deg); will-change: transform; pointer-events: none; visibility: hidden; }
-.vx-cover-edge { position: absolute; left: 0; top: 0; bottom: 0; width: 1.5px; background: var(--vx-bone); opacity: 0; will-change: opacity; }
-.vx--blade .vx-cover { visibility: visible; }
-.vx--settled .vx-cover, .vx--video .vx-cover { visibility: hidden; }
+/* the pieces of the wordmark (VELOX 4.2.1 "Raster"): each its own layer in its own column - the letter's box, set by intro.js in % of the
+ * lock - that crops it (static overflow); the svg inside spans the whole lock box again (left / width from intro.js), so at rest the pieces
+ * are exactly the plain wordmark. The CSS intro scales the svg down from 2.4 x around the letter's centre (transform-origin from intro.js). */
+.vx-pc { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; overflow: hidden; will-change: transform; }
+.vx-svg { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; overflow: visible; fill: var(--vx-bone); will-change: transform, opacity; }
+.vx-pc-v .vx-svg, .vx-pc-tip .vx-svg { fill: var(--vx-mark, var(--vx-signal)); }
+.vx--settled .vx-pc, .vx--settled .vx-svg { will-change: auto; }
 
 /* the loader (no line anywhere): a quiet status text with a small citrus dot and, when it is measured, a percentage - at the
  * bottom of the window, never under the word. The dot breathes (opacity) while VELOX waits. */
@@ -116,13 +95,13 @@
   .vx-dot { animation: none !important; }
 }
 
-/* ---- the rendered intro (VELOX 4.2): a video of the 2D scene "Linie und Licht", 3.2 x the wordmark's width and centred on it (intro.js sets its pixel
+/* ---- the rendered intro (VELOX 4.2; 4.2.1: the scene "Raster"): a video, 1.75 x the wordmark's width and centred on it (intro.js sets its pixel
  * box; it sits directly in the stage). The clip is OPAQUE with the default theme's ink baked in as its ground - a blend mode over a
  * full-window video is expensive without a GPU, and the page plays the clip only for that theme. While it plays the word's own
  * pieces are hidden; at its last frame they take over exactly where the picture ended and the video fades out beneath them. */
 .vx-video { position: absolute; left: 0; top: 0; width: 0; height: auto; aspect-ratio: 16 / 9; pointer-events: none; background: var(--vx-ink); }
 .vx.vx--video { background: var(--vx-ink); }
-.vx--video:not(.vx--vend) .vx-pc, .vx--video:not(.vx--vend) .vx-glow, .vx--video:not(.vx--vend) .vx-sheen { visibility: hidden; }
+.vx--video:not(.vx--vend) .vx-pc { visibility: hidden; }
 .vx.vx--vend { background: transparent; }
 .vx--vend .vx-video { opacity: 0; transition: opacity 160ms linear; }
 .vx--video .vx-load { opacity: 0; }

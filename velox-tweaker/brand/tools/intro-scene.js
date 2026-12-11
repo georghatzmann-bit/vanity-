@@ -1,21 +1,20 @@
-// The VELOX start sequence as a 2D scene (VELOX 4.2, third take: "Linie und Licht", one blade). Drawn with Canvas 2D in the headless
-// browser of brand/tools/render-intro.mjs; encoded to brand/intro-long.webm / intro-short.webm (and one pair per colour theme).
-// Nothing here runs in the product.
+// The VELOX start sequence as a 2D scene (VELOX 4.2.1, "Raster"). Drawn with Canvas 2D in the headless browser of
+// brand/tools/render-intro.mjs; encoded to brand/intro-long.webm / intro-short.webm (and one pair per colour theme). Nothing here
+// runs in the product.
 //
-// Pure function of time: window.__renderAt(p, variant) draws the frame at progress p (0..1) of the long or the short clip and returns
-// it as a PNG data URL. The picture is flat and graphic: the ground (baked in - the clip is opaque), the wordmark's own shapes
-// (brand/intro.js PIECES = brand/wordmark.svg), ONE hairline, ONE soft bloom. No particles, no 3D, no camera.
+// Pure function of time: window.__renderAt(p, variant) draws the frame at progress p (0..1) of the long or the short clip and returns it
+// as a PNG data URL. Flat and graphic, Swiss: only the wordmark's own shapes in the theme's colours, no light, no glow, no particles.
 //
-// ONE motif carries the whole film, the brand's own slant (the direction of the cut edge of the tip). Everything travels along its
-// normal:
-//   1  a hairline draws the contour of the V from its foot, both sides at once (long only)
-//   2  the form is flooded with light: an edge crosses the V, behind it the light settles into the flat colour
-//   3  the blade: the same edge cuts the tip in with one exact line (the click) and runs on over E L O X, decelerating, each letter
-//      standing clear and crisp behind it; a short wash of light trails the edge and is gone
-//   4  the bloom goes, the last frame is exactly the flat static wordmark (the page puts its own pieces on top: no seam)
-// The colours come from the theme (URL: ground, mark, text; light=1 for a light theme, where nothing glows: the same film in ink).
+//   1  the poster: five columns open one after another; each shows a giant, cropped detail of one letter - the V's arm, E, L, the O's
+//      counter, the X's crossing - so the frame reads VELOX before the word exists. (long) It comes to rest in one line and stands still.
+//   2  the grid contracts: E L O X, left to right, each column shrinks to its letter's box while its detail zooms out to the letter.
+//   3  THE cut: the V is still giant in its column; its tip is cut off and snaps one step up its arm (the "Schnitt", big and clear),
+//      the column gives a little under the cut (the press).
+//   4  the V's column contracts to its place, carrying the cut tip. The last frame is exactly the flat static wordmark.
+// Motion blur is a real shutter (180 degrees: up to 64 sub-frames averaged in linear light, dithered below half a level so flat colours
+// stay exact). The beats are brand/sound.js BEATS, the numbers the player (intro.js) and the sound read.
 //
-// Coordinates: wordmark units (the path data of wordmark.svg). In the frame 1 unit = K px; the viewBox box (-2 -2 228.52 60) is
+// Coordinates: wordmark units (the path data of wordmark.svg). In the final frame 1 unit = K px; the viewBox box (-2 -2 228.52 60) is
 // W / VIDEO.scale wide and centred in the 1280 x 720 frame (the page sizes the video at VIDEO.scale x the wordmark and centres it on it).
 import { BEATS } from '../sound.js';
 import { VIDEO } from '../intro.js';
@@ -25,194 +24,164 @@ const K = W / (VIDEO.scale * 228.52);
 const CX = 112.26, CY = 28;
 const Q = new URLSearchParams(location.search);
 const hexArg = (n, d) => '#' + (Q.get(n) || d).replace('#', '');
-const GROUND = hexArg('ground', '09120F'), MARK = hexArg('mark', 'D6F23E'), TEXT = hexArg('text', 'EAF2ED');
-const LIGHT = Q.get('light') === '1';
+const GROUND = hexArg('ground', '09120F'), MARK = hexArg('mark', 'D6F23E'), TEXT = hexArg('text', 'EAF2ED'), PANEL = hexArg('panel', '0E1A16');
 const SCALE = +(Q.get('scale') || 1);
+const MAXN = +(Q.get('samples') || 64);
 const DITHER = Q.get('dither') !== '0';
+const SLIDE = +(Q.get('slide') || 150);
 
-// the wordmark (same data as brand/intro.js PIECES and brand/wordmark.svg)
-const V_PTS = [[0, 8.96], [22.4, 56], [39.82, 22.51], [23.02, 22.51], [23.14, 22.28], [16.8, 8.96]];
+// ---- the wordmark (same data as brand/intro.js PIECES and brand/wordmark.svg)
 const D_V = 'M0 8.96L22.4 56L39.82 22.51L23.02 22.51L23.14 22.28L16.8 8.96Z';
 const D_TIP = 'M42.26 17.81L51.52 0L34.72 0L25.46 17.81Z';
-const LETTERS = [
-  { x0: 60.52, x1: 88.52, d: 'M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28z' },
-  { x0: 96.52, x1: 122.52, d: 'M96.52 0h11v56h-11zM96.52 45h26v11h-26z' },
-  { x0: 132.52, x1: 172.52, d: 'M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z', evenodd: true },
-  { x0: 180.52, x1: 224.52, d: 'M180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z' },
-];
+const LETTERS = {
+  e: { d: 'M60.52 0h11v56h-11zM60.52 0h28v11h-28zM60.52 22.5h24v11h-24zM60.52 45h28v11h-28z', box: [60.52, 0, 88.52, 56] },
+  l: { d: 'M96.52 0h11v56h-11zM96.52 45h26v11h-26z', box: [96.52, 0, 122.52, 56] },
+  o: { d: 'M144.52 0h16a12 12 0 0 1 12 12v32a12 12 0 0 1 -12 12h-16a12 12 0 0 1 -12 -12v-32a12 12 0 0 1 12 -12zM147.52 11h10a4 4 0 0 1 4 4v26a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-26a4 4 0 0 1 4 -4z', box: [132.52, 0, 172.52, 56], evenodd: true },
+  x: { d: 'M180.52 0h13.75L224.52 56h-13.75zM210.77 0h13.75L194.27 56h-13.75z', box: [180.52, 0, 224.52, 56] },
+};
 const P_V = new Path2D(D_V), P_TIP = new Path2D(D_TIP);
-LETTERS.forEach((l) => { l.p = new Path2D(l.d); l.rule = l.evenodd ? 'evenodd' : 'nonzero'; });
-
-// the brand's slant: the direction of the tip's cut edge, and its normal (the way every edge travels)
-const DIR = (() => { const x = 34.72 - 25.46, y = 0 - 17.81, l = Math.hypot(x, y); return [x / l, y / l]; })();
-const NRM = [-DIR[1], DIR[0]];
-const proj = (x, y) => x * NRM[0] + y * NRM[1];
-/** point on the slant line n.p = s at height y */
-const onSlant = (s, y) => [(s - NRM[1] * y) / NRM[0], y];
+for (const l of Object.values(LETTERS)) { l.p = new Path2D(l.d); l.rule = l.evenodd ? 'evenodd' : 'nonzero'; }
+// The tip lies exactly on the line of the V's right arm, pushed up along it: that is the cut. TIP_BACK puts it back onto the arm.
+const ARM = (() => { const x = 39.82 - 22.4, y = 22.51 - 56, l = Math.hypot(x, y); return [x / l, y / l]; })();
+const CUT_LEN = (22.51 - 17.81) / -ARM[1];
+const TIP_BACK = [-ARM[0] * CUT_LEN, -ARM[1] * CUT_LEN];
+// the uncut V as ONE outline (no seam where the two pieces would touch): the V with the tip back on its arm
+const UNCUT = [[0, 8.96], [22.4, 56], [39.82, 22.51], [51.52 + TIP_BACK[0], TIP_BACK[1]], [34.72 + TIP_BACK[0], TIP_BACK[1]], [25.46 + TIP_BACK[0], 17.81 + TIP_BACK[1]], [23.02, 22.51], [23.14, 22.28], [16.8, 8.96]];
+const P_UNCUT = new Path2D('M' + UNCUT.map((p) => p.join(' ')).join('L') + 'Z');
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const seg = (t, a, b) => (b <= a ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
-const eInOut = (t) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(t));
-const eOut2 = (t) => 1 - Math.pow(1 - clamp(t), 2);
-const eOut3 = (t) => 1 - Math.pow(1 - clamp(t), 3);
-const smooth = (x, a, b) => eInOut((x - a) / (b - a));
-const eBlade = (t) => 1 - Math.pow(1 - clamp(t), 2.6);       // fast out of the cut, long smooth landing
-const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(lerp(v, B[i], t)).toString(16).padStart(2, '0')).join(''); };
-const rgba = (c, a) => { const A = hex(c); return `rgba(${A[0]},${A[1]},${A[2]},${a.toFixed(4)})`; };
+const eOut = (t, p) => 1 - Math.pow(1 - clamp(t), p);
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t) => ((ax * t + bx) * t + cx) * t, sy = (t) => ((ay * t + by) * t + cy) * t, dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => { x = clamp(x); let t = x; for (let i = 0; i < 10; i++) { const e = sx(t) - x, d = dx(t); if (Math.abs(e) < 1e-7 || Math.abs(d) < 1e-7) break; t -= e / d; } return sy(clamp(t)); };
+}
+const SNAP = bezier(0.2, 0.9, 0.1, 1);        // the brand's --ease-snap: fast in, long soft landing, never overshoots
+const SOFT = bezier(0.3, 0, 0.1, 1);          // --ease-soft
+const fx = (x) => W / 2 + (x - CX) * K, fy = (y) => H / 2 + (y - CY) * K;
 
-const FLASH_V = LIGHT ? MARK : mix(MARK, '#FFFFFF', 0.62);       // the light that floods the V, settling into the flat colour
-const FLASH_T = LIGHT ? TEXT : '#FFFFFF';                        // the wash on the letters
-const EDGE = LIGHT ? MARK : '#FFFFFF';                           // the hairline
+// ---- the poster: five full-height columns with thin gutters
+const GUT = 10, COLW = (W - 4 * GUT) / 5;
+const S0 = 11.6;                               // px per unit in the poster: the letters stand 650 px tall
+const PAD = 2;                                 // a column ends 2 units around its letter (never clips it)
+const COLS = [
+  { id: 'v', box: [0, 0, 51.52, 56], fx: 31, fx2: 41.5 },   // the V's column: the poster shows the V, then it pans to the tip (the cut happens there, big)
+  { id: 'e', box: LETTERS.e.box, fx: 71 },
+  { id: 'l', box: LETTERS.l.box, fx: 107 },
+  { id: 'o', box: LETTERS.o.box, fx: 152.52 },
+  { id: 'x', box: LETTERS.x.box, fx: 202.52 },
+].map((c, i) => ({ ...c, i, dir: i % 2 ? -1 : 1, col: [i * (COLW + GUT), 0, COLW, H], bc: [(c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2] }));
+const REGISTER = [-14, 10, -8, 12, -10];       // (long) the columns' small offsets, px: they settle softly into one line
+
+function state(T, B) {
+  return COLS.map((c) => {
+    const o = B.open, tin = o.t + c.i * o.gap;
+    const ein = SNAP(seg(T, tin, tin + o.dur));
+    let p = 0;
+    if (c.id === 'v') p = SNAP(seg(T, B.vland.t, B.vland.t + B.vland.dur));
+    else { const tc = B.contract.t + (c.i - 1) * B.contract.gap; p = SNAP(seg(T, tc, tc + B.contract.dur)); }
+    // vertical: the content slides in with its column's mask, (long) sits a little out of register and slides into one line
+    const reg = B.align ? REGISTER[c.i] * (1 - SOFT(seg(T, B.align.t, B.align.t + B.align.dur))) : 0;
+    const slide = -c.dir * SLIDE * (1 - ein);
+    // the press: under the cut the V's column gives a little and comes back
+    const pu = seg(T, B.cut + 15, B.cut + 240), press = c.id === 'v' ? 1.25 * Math.sin(Math.PI * pu) * Math.pow(1 - pu, 1.5) : 0;   // peaks about 0.6 units (7 px) at 60 ms
+    const bx = [fx(c.box[0] - PAD), fy(c.box[1] - PAD), (c.box[2] - c.box[0] + 2 * PAD) * K, (c.box[3] - c.box[1] + 2 * PAD) * K];
+    const colH = H * ein, colY = c.dir > 0 ? 0 : H - colH;
+    const rect = [lerp(c.col[0], bx[0], p), lerp(colY, bx[1], p), lerp(c.col[2], bx[2], p), lerp(colH, bx[3], p)];
+    const anchor = [lerp(c.col[0] + c.col[2] / 2, fx(c.bc[0]), p), lerp(H / 2 + (reg + slide) * (1 - p), fy(c.bc[1]), p)];
+    const pan = c.fx2 ? lerp(c.fx, c.fx2, SOFT(seg(T, B.contract.t, B.cut - 30))) : c.fx;
+    const focal = [lerp(pan, c.bc[0], p), lerp(CY - press, c.bc[1], p)];
+    const s = Math.exp(lerp(Math.log(S0), Math.log(K), p));
+    return { c, rect, anchor, focal, s, p, ein };
+  });
+}
+const cutOf = (T, B) => (T < B.cut ? -1 : eOut(seg(T, B.cut, B.cut + B.cutDur), 4));
 
 const canvas = document.getElementById('c');
 canvas.width = Math.round(W * SCALE); canvas.height = Math.round(H * SCALE);
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
-const lay = document.createElement('canvas'); lay.width = canvas.width; lay.height = canvas.height;
-const lc = lay.getContext('2d');
-const toWorld = (c) => c.setTransform(K * SCALE, 0, 0, K * SCALE, (W / 2 - CX * K) * SCALE, (H / 2 - CY * K) * SCALE);
-const px = (n) => n / K;                                          // frame pixels -> wordmark units
+const base = (c) => c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 
-const range = (pts) => { let a = Infinity, b = -Infinity; pts.forEach(([x, y]) => { const s = proj(x, y); a = Math.min(a, s); b = Math.max(b, s); }); return [a, b]; };
-const R_TIP = range([[42.26, 17.81], [51.52, 0], [34.72, 0], [25.46, 17.81]]);
-const R_V = range(V_PTS);
-const R_WORD = range([[0, 0], [224.52, 0], [224.52, 56], [0, 56]]);
-
-// ---- the V's contour as two paths from its foot, one up each side
-function walk(points) {
-  const L = [0]; for (let i = 1; i < points.length; i++) L.push(L[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-  return { pts: points, L, len: L[L.length - 1] };
+function drawWordmark(c) {
+  c.setTransform(K * SCALE, 0, 0, K * SCALE, (W / 2 - CX * K) * SCALE, (H / 2 - CY * K) * SCALE);
+  c.fillStyle = MARK; c.fill(P_V); c.fill(P_TIP);
+  c.fillStyle = TEXT; for (const l of Object.values(LETTERS)) c.fill(l.p, l.rule);
 }
-const SIDE_L = walk([V_PTS[1], V_PTS[0], V_PTS[5], V_PTS[4]]);
-const SIDE_R = walk([V_PTS[1], V_PTS[2], V_PTS[3]]);
-function pointAt(w, s) {
-  s = clamp(s, 0, w.len);
-  for (let i = 1; i < w.pts.length; i++) if (s <= w.L[i] + 1e-9) { const t = (s - w.L[i - 1]) / (w.L[i] - w.L[i - 1] || 1); return [lerp(w.pts[i - 1][0], w.pts[i][0], t), lerp(w.pts[i - 1][1], w.pts[i][1], t)]; }
-  return w.pts[w.pts.length - 1];
-}
-function strokeRange(c, w, s0, s1) {
-  if (s1 <= s0) return;
-  c.beginPath(); let p = pointAt(w, s0); c.moveTo(p[0], p[1]);
-  for (let i = 1; i < w.pts.length; i++) if (w.L[i] > s0 && w.L[i] < s1) c.lineTo(w.pts[i][0], w.pts[i][1]);
-  p = pointAt(w, s1); c.lineTo(p[0], p[1]); c.stroke();
-}
-
-// ---- half planes along the slant: n.p <= e (behind the edge) and n.p >= e (ahead of it)
-function halfPlane(c, e, behind) {
-  const P0 = onSlant(e, -40), P1 = onSlant(e, 100);
-  c.beginPath(); c.moveTo(P0[0], P0[1]); c.lineTo(P1[0], P1[1]);
-  if (behind) { c.lineTo(-300, 100); c.lineTo(-300, -40); } else { c.lineTo(400, 100); c.lineTo(400, -40); }
-  c.closePath();
-}
-const BIG = [-300, -100, 800, 400];
-
-/** one shape up to the edge e: its flat colour, hard edge at e, a wash of light trailing the edge (`trail` units, strength `amt`) */
-function reveal(c, path, rule, base, flash, e, trail, amt) {
-  c.save(); halfPlane(c, e, true); c.clip();
-  c.clip(path, rule);
-  c.fillStyle = base; c.fillRect(BIG[0], BIG[1], BIG[2], BIG[3]);
-  if (amt > 0.004 && !LIGHT) {
-    const o = onSlant(e, 28), g = c.createLinearGradient(o[0], o[1], o[0] - NRM[0] * trail, o[1] - NRM[1] * trail);
-    for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, rgba(flash, amt * Math.pow(1 - t, 2.2))); }
-    c.fillStyle = g; c.fillRect(BIG[0], BIG[1], BIG[2], BIG[3]);
-  }
-  c.restore();
-}
-
-/** the hairline: along the slant at edge position e, tapering to nothing at both ends */
-function hairline(c, e, alpha, len = 80, width = 2.1) {
-  if (alpha <= 0.003) return;
-  const m = onSlant(e, 28), a = [m[0] - DIR[0] * len / 2, m[1] - DIR[1] * len / 2], b = [m[0] + DIR[0] * len / 2, m[1] + DIR[1] * len / 2];
-  const g = c.createLinearGradient(a[0], a[1], b[0], b[1]);
-  g.addColorStop(0, rgba(EDGE, 0)); g.addColorStop(0.28, rgba(EDGE, alpha)); g.addColorStop(0.72, rgba(EDGE, alpha)); g.addColorStop(1, rgba(EDGE, 0));
-  c.save(); c.lineCap = 'butt'; c.lineWidth = px(width); c.strokeStyle = g; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
-}
-
-/** the bloom: what is lit, blurred twice (tight and wide), added under the picture; `shapes` draws the lit shapes into the layer */
-function bloom(c, amp, shapes) {
-  if (amp <= 0.004 || LIGHT) return;
-  lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalCompositeOperation = 'source-over'; lc.filter = 'none'; lc.globalAlpha = 1; lc.clearRect(0, 0, lay.width, lay.height);
-  toWorld(lc); shapes(lc);
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
-  for (const [blurU, a] of [[3.2, 0.5], [14, 0.2]]) {
-    c.filter = `blur(${(blurU * K * SCALE).toFixed(1)}px)`; c.globalAlpha = clamp(amp * a, 0, 1); c.drawImage(lay, 0, 0);
-  }
-  c.restore();
-}
-
-function scene(c, T, B) {
-  const hold = T >= B.hold;
-  const [r0, r1] = B.rise, [f0, f1] = B.fill, [b0, b1] = B.blade, click = B.click;
-  const uR = seg(T, r0, r1), tr = B.contour ? lerp(uR, eInOut(uR), 0.7) : 0;
-  const fu = eInOut(seg(T, f0, f1));
-  // the blade: first the cut over the tip (quick, lands), a beat, then the pass over E L O X (decelerating)
-  const cutU = eOut3(seg(T, click, click + B.cut)), goU = lerp(eInOut(seg(T, click + B.go, b1)), eBlade(seg(T, click + B.go, b1)), 0.55);
-  const bu = T < click ? 0 : 1;
-  const TRAIL_V = 26, TRAIL_B = 40;
-  const eV = lerp(R_V[0] - 2, R_V[1] + TRAIL_V + 2, fu);                    // the edge that floods the V
-  const E_CUT = R_TIP[1] + 2.5;
-  const eB = T < click + B.go ? lerp(R_TIP[0] - 1.5, E_CUT, cutU) : lerp(E_CUT, R_WORD[1] + TRAIL_B + 2, goU);   // the blade
-  const flashV = 1 - eInOut(seg(T, f1 - 60, f1 + 330));                     // the V's light settles into the flat colour
-  const flashB = 1 - eInOut(seg(T, b1 - 260, b1 + 40));
-
-  // the bloom (under everything): grows as the V is flooded, a small pulse at the click, gone by the settle
-  const pulse = T >= click ? 0.4 * Math.pow(1 - clamp((T - click) / 520), 2) : 0;
-  const amp = (eInOut(seg(T, f0, click)) * 0.45 + pulse) * (1 - eInOut(seg(T, b1 - 220, B.settle[1])));
-  if (!hold) bloom(c, amp, (l) => {
-    l.save(); halfPlane(l, eV, true); l.clip(); l.fillStyle = MARK; l.fill(P_V); l.restore();
-    l.save(); halfPlane(l, eB, true); l.clip(); l.fillStyle = MARK; l.fill(P_TIP); l.globalAlpha = 0.5; l.fillStyle = TEXT; LETTERS.forEach((x) => l.fill(x.p, x.rule)); l.restore();
-  });
-
-  // 1 the contour: only where the flood has not been yet
-  if (B.contour && tr > 0 && fu < 1) {
-    c.save(); halfPlane(c, eV - 0.2, false); c.clip();
-    c.lineJoin = 'miter'; c.miterLimit = 6; c.lineWidth = px(2.4); c.strokeStyle = rgba(MARK, 0.95);
-    const sl = SIDE_L.len * tr, sr = SIDE_R.len * tr;
-    strokeRange(c, SIDE_L, 0, sl); strokeRange(c, SIDE_R, 0, sr);
-    if (tr < 1) {   // the head: a short, brighter stretch
-      c.strokeStyle = rgba(FLASH_V, 1); c.lineWidth = px(2.6);
-      strokeRange(c, SIDE_L, Math.max(0, sl - 5), sl); strokeRange(c, SIDE_R, Math.max(0, sr - 5), sr);
+function drawAt(c, T, B) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = GROUND; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  if (T >= B.hold) { drawWordmark(c); return; }
+  const cut = cutOf(T, B);
+  for (const k of state(T, B)) {
+    if (k.ein <= 0) continue;
+    const [x, y, w, h] = k.rect;
+    c.save();
+    base(c);
+    if (k.p < 1) {
+      c.beginPath(); c.rect(x, y, w, h); c.clip();
+      // the column's ground: a hair lighter than the ink while it is a poster, gone as it becomes a letter
+      c.globalAlpha = 1 - clamp(k.p * 1.7); c.fillStyle = PANEL; c.fillRect(x, y, w, h); c.globalAlpha = 1;
     }
+    c.transform(k.s, 0, 0, k.s, k.anchor[0] - k.s * k.focal[0], k.anchor[1] - k.s * k.focal[1]);
+    if (k.c.id === 'v') {
+      c.fillStyle = MARK;
+      if (cut < 0) c.fill(P_UNCUT);
+      else { c.fill(P_V); c.translate(TIP_BACK[0] * (1 - cut), TIP_BACK[1] * (1 - cut)); c.fill(P_TIP); }
+    } else { c.fillStyle = TEXT; const l = LETTERS[k.c.id]; c.fill(l.p, l.rule); }
     c.restore();
   }
-  // 2 the V, flooded with light
-  if (fu > 0) reveal(c, P_V, 'nonzero', MARK, FLASH_V, eV, TRAIL_V, flashV * 0.95);
-  if (fu > 0 && fu < 1) hairline(c, eV, (0.7 * Math.sin(Math.PI * Math.pow(fu, 0.8)) + (B.contour ? 0 : 0.2)) * (1 - smooth(eV, R_V[1] - 8, R_V[1] + 3)), 70, 1.8);   // (it goes out as it leaves the V: no line on its own)
-  // 3 the blade: the tip, then E L O X
-  if (bu > 0) {
-    reveal(c, P_TIP, 'nonzero', MARK, FLASH_V, eB, TRAIL_B, flashB * 0.9);
-    LETTERS.forEach((l) => reveal(c, l.p, l.rule, TEXT, FLASH_T, eB, TRAIL_B, flashB * 0.7));
-    hairline(c, eB, (1 - smooth(eB, R_WORD[1] - 12, R_WORD[1] + 4)) * Math.min(1, (T - b0) / 30 + 0.3), 70, 2.2);
-  }
-  // 4 the settled picture: the flat colours, nothing else
-  if (hold) { c.fillStyle = MARK; c.fill(P_V); c.fill(P_TIP); c.fillStyle = TEXT; LETTERS.forEach((l) => c.fill(l.p, l.rule)); }
 }
 
-// fixed-pattern grain on the dark haze only (the same noise in every frame costs the encoder nothing): the bloom's gradient would
-// otherwise band, and the codec would show its blocks. Pure ground and the lit shapes are left exactly as drawn.
-const GRAIN = (() => { const n = Math.round(W * SCALE) * Math.round(H * SCALE), a = new Int8Array(n); let s = 0x9e3779b1; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const r = (s >>> 24) / 255; a[i] = r < 0.25 ? -1 : r > 0.75 ? 1 : 0; } return a; })();
-function grain(T, B) {
-  if (!DITHER || LIGHT || T >= B.hold || SCALE < 1) return;
-  const g = hex(GROUND), img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
-  for (let i = 0, n = canvas.width * canvas.height; i < n; i++) {
-    const o = i * 4, dr = d[o] - g[0], dg = d[o + 1] - g[1], db = d[o + 2] - g[2];
-    if ((dr | dg | db) === 0) continue;
-    if (dr > 34 || dg > 34 || db > 34 || dr < -2 || dg < -2 || db < -2) continue;
-    const k = GRAIN[i]; if (!k) continue;
-    d[o] += k; d[o + 1] += k; d[o + 2] += k;
+// ---- motion blur: how far does anything move while the shutter is open (half a frame at 60 fps)?
+const SHUT = 1000 / 60 * 0.5;
+function travel(T, B) {
+  const a = state(T - SHUT / 2, B), b = state(T + SHUT / 2, B);
+  let m = 0;
+  for (let i = 0; i < a.length; i++) {
+    const A = a[i], Bq = b[i];
+    for (let j = 0; j < 4; j++) m = Math.max(m, Math.abs(A.rect[j] - Bq.rect[j]));
+    for (const u of [A.c.box[0], A.c.box[2]]) for (const v of [0, 56]) {
+      m = Math.max(m, Math.hypot((A.anchor[0] + A.s * (u - A.focal[0])) - (Bq.anchor[0] + Bq.s * (u - Bq.focal[0])), (A.anchor[1] + A.s * (v - A.focal[1])) - (Bq.anchor[1] + Bq.s * (v - Bq.focal[1]))));
+    }
+  }
+  const ca = Math.max(0, cutOf(T - SHUT / 2, B)), cb = Math.max(0, cutOf(T + SHUT / 2, B)), sv = a[0].s;
+  return Math.max(m, Math.abs(ca - cb) * CUT_LEN * sv) * SCALE;
+}
+const TO_LIN = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; TO_LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+const LUTN = 65536, TO_SRGB = new Float32Array(LUTN + 2);
+for (let i = 0; i <= LUTN + 1; i++) { const l = Math.min(1, i / LUTN); TO_SRGB[i] = 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055); }
+let ACC = null;
+function accumulate(n, draw) {
+  const w = canvas.width, h = canvas.height;
+  if (n <= 1) { draw(0.5); return; }
+  if (!ACC || ACC.length !== w * h * 3) ACC = new Float32Array(w * h * 3);
+  ACC.fill(0);
+  for (let i = 0; i < n; i++) {
+    draw((i + 0.5) / n);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let p = 0, q = 0; p < d.length; p += 4, q += 3) { ACC[q] += TO_LIN[d[p]]; ACC[q + 1] += TO_LIN[d[p + 1]]; ACC[q + 2] += TO_LIN[d[p + 2]]; }
+  }
+  const img = ctx.createImageData(w, h), o = img.data, inv = LUTN / n;
+  let s = 0x1234567;                              // the same dither pattern in every frame: it costs the encoder nothing
+  for (let p = 0, q = 0; p < o.length; p += 4, q += 3) {
+    for (let c = 0; c < 3; c++) {
+      const x = ACC[q + c] * inv, i = Math.min(LUTN, Math.floor(x)), f = x - i;
+      s = (Math.imul(s, 1664525) + 1013904223) | 0;
+      o[p + c] = Math.round(TO_SRGB[i] + (TO_SRGB[i + 1] - TO_SRGB[i]) * f + (DITHER ? (((s >>> 8) & 0xffff) / 65535 - 0.5) * 0.8 : 0));
+    }
+    o[p + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
 }
 
 function draw(p, variant) {
   const B = BEATS[variant] || BEATS.long, T = clamp(p) * B.dur;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
-  ctx.fillStyle = GROUND; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  toWorld(ctx);
-  scene(ctx, T, B);
-  grain(T, B);
+  ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
+  const n = T >= B.hold ? 1 : Math.min(MAXN, Math.max(1, Math.ceil(travel(T, B) / 1.5)));
+  accumulate(n, (u) => drawAt(ctx, T + (u - 0.5) * SHUT, B));
 }
 window.__renderAt = (p, variant = 'long') => { draw(p, variant); return canvas.toDataURL('image/png'); };
-window.__meta = { W, H, K, LIGHT, GROUND, MARK, TEXT };
+window.__renderAtMs = (ms, variant = 'long') => { const B = BEATS[variant] || BEATS.long; draw(ms / B.dur, variant); return canvas.toDataURL('image/png'); };
+window.__meta = { W, H, K, GROUND, MARK, TEXT, PANEL, beats: BEATS };
 window.__ready = true;

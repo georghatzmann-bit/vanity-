@@ -1,7 +1,7 @@
 // Browser checks for the VELOX 3 kit (brand/intro.js, ticks.js, fonts, themes). Dev only; needs Playwright + Chromium.
 //   PLAYWRIGHT=/opt/node22/lib/node_modules/playwright/index.mjs node brand/tools/verify.mjs
 // Serves brand/ on a free local port and checks: the host page's own variables stay untouched, CSP is clean, the fonts load
-// from the kit, no canvas / worker, the pieces animate and settle at 1800 ms, skip (Esc), mute (M, remembered), the keyboard
+// from the kit, no canvas / worker, the pieces animate and settle at 1500 ms (VELOX 4.2.1 "Raster"; the video: 2500 ms), skip (Esc), mute (M, remembered), the keyboard
 // is released after done(), still / reduced / short variants, status + progress, the installer slot and finale, the progress
 // line, every theme's data (generator checks, copies identical), and real-time frame timing (no frame over 25 ms).
 import http from 'node:http';
@@ -57,8 +57,9 @@ async function open(q, o = {}) {
 {
   const p = await open('sound=0&video=0');
   const t = await p.evaluate(() => ({ tl: window.__intro.timeline(), thread: window.__intro.thread, canvases: document.querySelectorAll('canvas').length, anims: document.getAnimations().length, hostVars: window.__before === window.__after }));
-  ok('long intro: 1800 ms timeline', t.tl.name === 'long' && t.tl.settled === 1800 && t.tl.calm === 1800);
-  ok('no line anywhere in the intro; the light elements exist (glow, light edge)', await p.evaluate(() => !document.querySelector('.vx-dash, .vx-hair, .vx-track, .vx-seg') && !!document.querySelector('.vx-glow') && document.querySelectorAll('.vx-sheen-band').length === 2));
+  ok('long CSS intro ("Raster"): 1500 ms timeline', t.tl.name === 'long' && t.tl.settled === 1500 && t.tl.calm === 1500);
+  ok('no line and no light anywhere in the intro (no glow, no light edge, no blade)', await p.evaluate(() => !document.querySelector('.vx-dash, .vx-hair, .vx-track, .vx-seg, .vx-glow, .vx-sheen, .vx-sheen-band, .vx-cover')));
+  ok('every piece sits in its own column that crops it (static overflow), its drawing spans the whole word box', await p.evaluate(() => { const l = document.querySelector('.vx-lock').getBoundingClientRect(); return [...document.querySelectorAll('.vx-pc')].length === 6 && [...document.querySelectorAll('.vx-pc')].every((e) => getComputedStyle(e).overflow === 'hidden' && e.offsetWidth < l.width * 0.3 && Math.abs(parseFloat(getComputedStyle(e.querySelector('svg')).width) - l.width) < 1); }));   // (layout sizes: the svg may be mid-scale)
   ok('no canvas, no worker; Web Animations run', t.canvases === 0 && t.thread === 'compositor' && t.anims >= 9 && p.workers().length === 0, `${t.anims} animations`);
   ok('the host page keeps its own variables', t.hostVars);
   ok('fonts come from the kit', await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('600 13px "Hanken Grotesk"', 'VELOX') && document.fonts.check('700 20px "Bricolage Grotesque"', 'VELOX') && getComputedStyle(document.querySelector('.vx-label')).fontFamily.includes('Hanken Grotesk'); }));
@@ -75,7 +76,7 @@ async function open(q, o = {}) {
 {
   const p = await open('sound=0');
   const t = await p.evaluate(() => ({ video: window.__intro.video, tl: window.__intro.timeline(), v: !!document.querySelector('.vx-video'), canvases: document.querySelectorAll('canvas').length, blend: getComputedStyle(document.querySelector('.vx-video')).mixBlendMode, inStage: document.querySelector('.vx-video').parentElement.classList.contains('vx-stage') }));
-  ok('rendered intro: plays the video (2.15 s), opaque with the ink baked in (no blend mode), directly in the stage, no canvas', t.video && t.v && t.tl.settled === 2150 && t.blend === 'normal' && t.inStage && t.canvases === 0, JSON.stringify(t));
+  ok('rendered intro: plays the video (2.5 s), opaque with the ink baked in (no blend mode), directly in the stage, no canvas', t.video && t.v && t.tl.settled === 2500 && t.blend === 'normal' && t.inStage && t.canvases === 0, JSON.stringify(t));
   ok('the video is 1.75 x the word and centred on it', await p.evaluate(() => { const v = document.querySelector('.vx-video').getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return Math.abs(v.width / l.width - 1.75) < 0.02 && Math.abs((v.left + v.width / 2) - (l.left + l.width / 2)) < 1.5 && Math.abs((v.top + v.height / 2) - (l.top + l.height / 2)) < 1.5; }));
   ok('while it plays the word\'s own pieces are hidden, the loader waits', await p.evaluate(() => getComputedStyle(document.querySelector('.vx-pc-v')).visibility === 'hidden'));
   await p.waitForFunction(() => document.querySelector('.vx.vx--settled'), null, { timeout: 6000 });
@@ -92,23 +93,23 @@ async function open(q, o = {}) {
   await q.ctx.close();
   // another built-in theme: its own clip (ground, V and letters in the theme's colours), the same picture
   const r = await open('sound=0&theme=lagune');
-  ok('another theme: its own clip (intro-long-lagune.webm), the video plays', await r.evaluate(() => !!window.__intro.video && !!document.querySelector('.vx-video') && /intro-long-lagune\.webm$/.test(document.querySelector('.vx-video').src) && window.__intro.timeline().settled === 2150));
+  ok('another theme: its own clip (intro-long-lagune.webm), the video plays', await r.evaluate(() => !!window.__intro.video && !!document.querySelector('.vx-video') && /intro-long-lagune\.webm$/.test(document.querySelector('.vx-video').src) && window.__intro.timeline().settled === 2500));
   await r.ctx.close();
   // VELOX 4.2: the 1080p pair of the default theme is played from devicePixelRatio 1.75 on (and only for the default theme)
   const clipOf = (page) => page.evaluate(() => { const v = document.querySelector('.vx-video'); return v ? v.src.split('/').pop() : null; });
   const h1 = await open('sound=0', { dsf: 2 }), h2 = await open('sound=0', { dsf: 1.75 }), h3 = await open('sound=0', { dsf: 1.5 }), h4 = await open('sound=0', { dsf: 1 });
   ok('devicePixelRatio 2 and 1.75: the default theme plays intro-long-hd.webm', await clipOf(h1) === 'intro-long-hd.webm' && await clipOf(h2) === 'intro-long-hd.webm', await clipOf(h1) + ' / ' + await clipOf(h2));
   ok('devicePixelRatio 1.5 and 1: the 1280 x 720 clip, as before', await clipOf(h3) === 'intro-long.webm' && await clipOf(h4) === 'intro-long.webm', await clipOf(h3) + ' / ' + await clipOf(h4));
-  ok('the 1080p clip is the same film: 2.15 s, video size 1920 x 1080, centred at 1.75 x the word', await h1.evaluate(async () => { const v = document.querySelector('.vx-video'); await new Promise((r) => { if (v.videoWidth) r(); else v.addEventListener('loadedmetadata', r, { once: true }); }); const x = v.getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return v.videoWidth === 1920 && v.videoHeight === 1080 && Math.abs(v.duration - 2.15) < 0.03 && window.__intro.timeline().settled === 2150 && Math.abs(x.width / l.width - 1.75) < 0.02 && Math.abs((x.left + x.width / 2) - (l.left + l.width / 2)) < 1.5; }));
+  ok('the 1080p clip is the same film: 2.5 s, video size 1920 x 1080, centred at 1.75 x the word', await h1.evaluate(async () => { const v = document.querySelector('.vx-video'); await new Promise((r) => { if (v.videoWidth) r(); else v.addEventListener('loadedmetadata', r, { once: true }); }); const x = v.getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return v.videoWidth === 1920 && v.videoHeight === 1080 && Math.abs(v.duration - 2.5) < 0.03 && window.__intro.timeline().settled === 2500 && Math.abs(x.width / l.width - 1.75) < 0.02 && Math.abs((x.left + x.width / 2) - (l.left + l.width / 2)) < 1.5; }));
   for (const pg of [h1, h2, h3, h4]) await pg.ctx.close();
   const h5 = await open('sound=0&v=short', { dsf: 2 }), h6 = await open('sound=0&theme=lagune', { dsf: 2 }), h7 = await open('sound=0&hd=0', { dsf: 2 });
   ok('short variant at devicePixelRatio 2: intro-short-hd.webm', await clipOf(h5) === 'intro-short-hd.webm', await clipOf(h5));
-  ok('another theme at devicePixelRatio 2 keeps its own 1280 px clip (the 1080p pair is the default theme only)', await clipOf(h6) === 'intro-long-lagune.webm', await clipOf(h6));
+  ok('another theme at devicePixelRatio 2 keeps its own clip (960 x 540; the 1080p pair is the default theme only)', await clipOf(h6) === 'intro-long-lagune.webm', await clipOf(h6));
   ok('mounted with { hd: false } (the installer): the 1280 px clip even at devicePixelRatio 2', await clipOf(h7) === 'intro-long.webm', await clipOf(h7));
   for (const pg of [h5, h6, h7]) await pg.ctx.close();
   // "Eigene Farbe" has no clip: the CSS intro, in its own colours
   const r2 = await open('sound=0&theme=custom');
-  ok('custom colour: the CSS intro, in its own colours', await r2.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1800));
+  ok('custom colour: the CSS intro, in its own colours', await r2.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1500));
   await r2.ctx.close();
   // reduced motion: the calm fade, no video
   const u = await open('sound=0', { reduced: true });
@@ -137,7 +138,7 @@ async function open(q, o = {}) {
   ok('still: end pose at once, no controls, no keys', await p.evaluate(() => document.querySelector('.vx.vx--settled') && document.getAnimations().filter((a) => !(a instanceof CSSAnimation)).length === 0 && document.querySelector('.vx-skip').hidden && !window.__intro.keysActive));
   await p.ctx.close();
   p = await open('v=short&sound=0&video=0');
-  ok('short: settles at 700 ms', await p.evaluate(() => window.__intro.timeline().settled === 700));
+  ok('short CSS intro: settles at 630 ms', await p.evaluate(() => window.__intro.timeline().settled === 630));
   await p.ctx.close();
   p = await open('sound=0', { reduced: true });
   ok('reduced motion: the 240 ms fade', await p.evaluate(() => window.__intro.timeline().name === 'reduced' && window.__intro.timeline().settled === 240));
@@ -155,7 +156,7 @@ async function open(q, o = {}) {
   ok('slot arrives after the settle; the keyboard is released (installer)', await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 500)); return getComputedStyle(document.querySelector('.vx-slot')).opacity === '1' && !window.__intro.keysActive; }));
   ok('progress readout: 50 %, aria-valuenow follows, no line, no canvas', await p.evaluate(() => document.querySelector('.vx-ticks-pct').textContent === '50 %' && document.querySelector('.vx-ticks').getAttribute('aria-valuenow') === '50' && !document.querySelector('.vx-ticks-line, .vx-ticks-fill, .vx-ticks canvas')));
   const fin = await p.evaluate(async () => { const t0 = performance.now(); await window.__intro.celebrate(); return performance.now() - t0; });
-  ok('celebrate(): the finale takes ~0.9 s', fin > 500 && fin < 1300, Math.round(fin) + ' ms');
+  ok('celebrate(): the finale - the tip glides back onto its arm and is cut once more - takes ~0.7 s', fin > 500 && fin < 1300, Math.round(fin) + ' ms');
   await p.ctx.close();
 }
 // ---- 5. themes + copies

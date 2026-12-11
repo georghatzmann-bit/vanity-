@@ -61,9 +61,9 @@ namespace Velox.Host
         private const int HandoverCapMs = 1000;
         // ... a working one by its own announced rest of the intro + this, never more than HandoverMaxMs.
         // The longest honest announcement: READY right as the long intro boots = up to 450 ms boot (css, fonts, two
-        // painted frames; splash.js BOOT_MS) + 2150 ms to "calm" (the end of the rendered intro, where intro.done() may hand
-        // over) + the 160 ms hand-over = 2760 ms (+ grace 3010); the cap bounds a page that announces nonsense.
-        private const int HandoverGraceMs = 250, HandoverMaxMs = 3100;
+        // painted frames; splash.js BOOT_MS) + 2500 ms to "calm" (the end of the rendered intro "Raster", VELOX 4.2.1, where
+        // intro.done() may hand over) + the 160 ms hand-over = 3110 ms (+ grace 3360); the cap bounds a page that announces nonsense.
+        private const int HandoverGraceMs = 250, HandoverMaxMs = 3400;
         // a start screen that has not reported "splash-ready" this long after its navigation began counts as
         // broken (not loaded, or its modules failed): VELOX then goes straight to the app / the Edge window
         private const int SplashReadyTimeoutMs = 12000;
@@ -433,7 +433,7 @@ namespace Velox.Host
                 ShowError("VELOX konnte nicht starten", err ?? "PowerShell ließ sich nicht starten.", b.Tail(40));
                 return;
             }
-            b.LowerPriorityFor(2600);   // the intro's last frames are never starved by the module load
+            b.LowerPriorityFor(2900);   // the intro's last frames (2.5 s) are never starved by the module load
         }
 
         private void OnBackendStatus(Backend b, string key)

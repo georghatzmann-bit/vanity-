@@ -71,6 +71,14 @@ namespace Velox.Native
 
         public bool Has(string rel) { return rel != null && _files.ContainsKey(rel); }
 
+        /// <summary>Adds one file that is not an embedded resource (the intro clips, see BrandClips). False if the name is not a plain path or taken.</summary>
+        public bool Add(string rel, byte[] bytes)
+        {
+            if (!IsPlainPath(rel) || bytes == null || _files.ContainsKey(rel)) return false;
+            _files[rel] = bytes;
+            return true;
+        }
+
         /// <summary>
         /// The answer for one request, or null when the URI is not on this origin (the caller then leaves the
         /// request alone). Only exact names of embedded files are served: no file system, so no path traversal;
@@ -146,6 +154,27 @@ namespace Velox.Native
             foreach (string seg in rel.Split('/'))
                 if (seg.Length == 0 || seg == "." || seg == "..") return false;
             return true;
+        }
+    }
+
+    /// <summary>
+    /// VELOX 4.2.1: the rendered intro's clips are in the installer ONCE - in the app's ui/brand/ (payload.zip). They are not embedded
+    /// in VeloxSetup.exe or VELOX.exe a second and third time: the setup adds them to its site from its own payload, VELOX.exe from the
+    /// installed ui/brand/ folder next to it. Either way they are served from memory like every other file of the page; a clip that is
+    /// missing or broken is simply not there (404) and the page plays the CSS intro.
+    /// </summary>
+    internal static class BrandClips
+    {
+        /// <summary>The installer plays the default pair at its own size (its word never gets big enough for the 1080p pair).</summary>
+        public static readonly string[] Setup = { "intro-long.webm", "intro-short.webm" };
+        /// <summary>VELOX.exe's start screen: the default pair and the 1080p pair (devicePixelRatio 1.75 and up).</summary>
+        public static readonly string[] Host = { "intro-long.webm", "intro-short.webm", "intro-long-hd.webm", "intro-short-hd.webm" };
+        public const int MaxBytes = 1 << 20;
+
+        /// <summary>A WebM file of a sane size (EBML header 1A 45 DF A3).</summary>
+        public static bool IsClip(byte[] b)
+        {
+            return b != null && b.Length > 1024 && b.Length <= MaxBytes && b[0] == 0x1A && b[1] == 0x45 && b[2] == 0xDF && b[3] == 0xA3;
         }
     }
 }

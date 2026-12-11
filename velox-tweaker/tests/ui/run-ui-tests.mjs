@@ -350,14 +350,14 @@ test('splash: settings.introMode - long on every launch (default), short, off; t
   assert((await page.$eval('#splash .vx-label-r', e => e.textContent)) === 'Version ' + version, 'version label');
   assert(await page.$eval('#app', e => e.hasAttribute('inert')), 'the app behind the splash is inert');
   // frames of the long intro as they play (real time: the names say roughly where)
-  for (const [ms, name] of [[300, 'a-v-rises'], [700, 'b-click'], [1000, 'c-letters'], [1450, 'd-settled']]) {
+  for (const [ms, name] of [[300, 'a-columns'], [1100, 'b-poster'], [1680, 'c-cut'], [2450, 'd-settled']]) {
     const wait = ms - (Date.now() - t0);
     if (wait > 0) await sleep(wait);
     await shot(page, 'state-splash-long-' + name);
   }
   // VELOX 4.1: no line anywhere in the intro (no dash, no hairline, no track, no segment)
   assert(!(await page.$('#splash .vx-dash, #splash .vx-hair, #splash .vx-track, #splash .vx-seg')), 'the intro has no line under or across the wordmark');
-  // the hand-over waits for the intro's calm (1.8 s on its clock) - it never cuts the motion short
+  // the hand-over waits for the intro's calm (2.5 s on its clock: the rendered "Raster") - it never cuts the motion short
   await page.waitForFunction(() => document.getElementById('splash').hidden, null, { timeout: 15000 });
   const dt = Date.now() - t0;
   assert(dt > 1800 && dt < 9000, 'long intro + hand-over took ' + dt + ' ms');
@@ -414,8 +414,8 @@ test('splash: VELOX 4.2 - the intro plays the clip of the active colour theme; "
     await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: false, theme: 'custom', themeColor: '#3da9ff' });
     const page = await openRaw(t);
     await introMounted(page);
-    const c = await page.evaluate(async () => { const i = window.__velox.splash.intro; await i.ready; return { video: i.video, el: !!document.querySelector('#splash .vx-video'), blade: !!document.querySelector('#splash .vx--blade') }; });
-    assert(!c.video && !c.el, 'Eigene Farbe has no clip: the CSS intro plays (the blade, no video): ' + JSON.stringify(c));
+    const c = await page.evaluate(async () => { const i = window.__velox.splash.intro; await i.ready; return { video: i.video, el: !!document.querySelector('#splash .vx-video') }; });
+    assert(!c.video && !c.el, 'Eigene Farbe has no clip: the CSS intro "Raster" plays (no video): ' + JSON.stringify(c));
     await page.close();
   } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true, theme: 'zitrus' }); }
 }, { mockOnly: true });

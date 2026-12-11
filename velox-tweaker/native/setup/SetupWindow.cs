@@ -53,6 +53,17 @@ namespace Velox.Setup
             var site = new EmbeddedSite(SetupForm.Host, typeof(Program).Assembly, "ui/");
             foreach (string f in new[] { "index.html", "setup.css", "setup.js", "brand/intro.js", "brand/ticks.js" })
                 if (!site.Has(f)) { Program.Log.Error("UI-Datei fehlt im Setup: " + f); return false; }
+            // the intro's clips are not embedded a second time: they come from the app in our own payload (ui/brand/), also from memory
+            foreach (string f in BrandClips.Setup)
+            {
+                try
+                {
+                    byte[] b = Payload.Read("ui/brand/" + f);
+                    if (BrandClips.IsClip(b)) site.Add("brand/" + f, b);
+                    else Program.Log.Warn("Intro-Video fehlt im Paket: " + f + " (das Setup zeigt das CSS-Intro)");
+                }
+                catch (Exception ex) { Program.Log.Warn("Intro-Video " + f + ": " + ex.Message); }
+            }
             WebViewData.CleanupStaleSetupRuns(Program.Log);
             using (var form = new SetupForm(a, site))
             {

@@ -24,11 +24,11 @@ const ASSERT = argv.includes('--assert');
 const RUNS = +arg('--runs', 3);
 const CPU = +arg('--cpu', 1);
 const JSON_OUT = arg('--json', '');
-const WINDOW_MS = +arg('--window', 2600);
+const WINDOW_MS = +arg('--window', 2800);
 const MAX_FRAME_MS = 25;
-// the intro's first ~150 ms show nothing new (the line is still off screen, the V starts rising at 100 ms): a screen with no change
-// draws nothing, which is not a stutter. The window where every frame differs from the last one:
-const ACTIVE = [250, 1800];
+// the intro's first ~100 ms show nothing new (the first column opens at 90 ms): a screen with no change draws nothing, which is not a
+// stutter. The window of the motion ("Raster": the columns open, the poster contracts, the cut, the V lands - over by 2.3 s):
+const ACTIVE = [250, 2300];
 const MAIN_OK = argv.includes('--compositor-only');   // judge only what the screen got (main-thread long tasks of the app's own boot are reported, not failed)
 
 async function loadPlaywright() {
@@ -44,7 +44,9 @@ const chromium = pw.chromium || (pw.default && pw.default.chromium);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webm': 'video/webm' };
 const staticServer = http.createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
-  const [root, sub] = rel.startsWith('start/') ? [path.join(APP, 'native/host/start'), rel.slice(6)] : [path.join(APP, 'native/setup-ui'), rel];
+  let [root, sub] = rel.startsWith('start/') ? [path.join(APP, 'native/host/start'), rel.slice(6)] : [path.join(APP, 'native/setup-ui'), rel];
+  // VELOX 4.2.1: neither exe embeds the intro clips; both serve the app's ui/brand/ ones (native/shared/EmbeddedSite.cs BrandClips) - so here
+  if (/^brand\/intro-[a-z-]+\.webm$/.test(sub)) [root, sub] = [path.join(APP, 'ui'), sub];
   const file = path.join(root, path.normalize(sub));
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
