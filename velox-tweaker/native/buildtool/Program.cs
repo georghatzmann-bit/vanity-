@@ -491,7 +491,8 @@ internal static class Program
     // The brand kit (velox-tweaker/brand) is the single source of truth: each surface embeds byte-identical
     // copies of exactly the runtime files it needs (the lists of tools/sync-brand.mjs) and nothing else.
     // VELOX 3: no worker and no glyph data any more; the fonts (woff2) and their OFL licence texts travel with the kit
-    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long.webm", "intro-short.webm", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
+    // (VELOX.exe also carries the 1080p pair of the default theme; the installer does not - its word never gets big enough, see brand/intro.js VIDEO.hdFrom)
+    private static readonly string[] HostBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long-hd.webm", "intro-long.webm", "intro-short-hd.webm", "intro-short.webm", "intro.css", "intro.js", "sound.js", "themes.css", "tokens.css" };
     private static readonly string[] SetupBrand = { "OFL-Bricolage-Grotesque.txt", "OFL-Hanken-Grotesk.txt", "font-bricolage.woff2", "font-hanken.woff2", "fonts.css", "intro-long.webm", "intro-short.webm", "intro.css", "intro.js", "kit.css", "sound.js", "themes.css", "ticks.js", "tokens.css" };
 
     private static void CheckBrandCopies(string label, PeInfo pe, string prefix, string app, string[] files)

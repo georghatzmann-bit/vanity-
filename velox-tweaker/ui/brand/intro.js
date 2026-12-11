@@ -79,11 +79,18 @@ export const VARIANTS = {
  */
 export const VIDEO = {
   scale: 1.75, loadMs: 800, flightMs: 600, files: { long: 'intro-long.webm', short: 'intro-short.webm' },
+  // VELOX 4.2: the default theme also has a 1920 x 1080 pair (intro-<long|short>-hd.webm, same picture at 1.5 x), played from this devicePixelRatio on
+  // (a hero word of 460 px at 2 x needs 1610 px of picture; the 1280 px clips are sharp up to about 1.5 x). Surfaces that do not carry it (the
+  // installer, whose word never gets that big) mount with { hd: false }.
+  hdFrom: 1.75,
   // one pair per built-in colour theme (the web UI carries them; Zitrus, the default, is the pair above); "Eigene Farbe" has none and plays the CSS intro
   themes: ['tag', 'lagune', 'koralle', 'bernstein', 'eis', 'flieder', 'graphit'],
 };
-/** The clip for a variant in a theme: intro-long.webm for the default, intro-long-<theme>.webm for the others. */
-export function videoFile(variant, theme) { return theme && theme !== 'zitrus' ? VIDEO.files[variant].replace('.webm', '-' + theme + '.webm') : VIDEO.files[variant]; }
+/** The clip for a variant in a theme: intro-long.webm for the default (intro-long-hd.webm with `hd`), intro-long-<theme>.webm for the others. */
+export function videoFile(variant, theme, hd) {
+  if (theme && theme !== 'zitrus') return VIDEO.files[variant].replace('.webm', '-' + theme + '.webm');
+  return hd ? VIDEO.files[variant].replace('.webm', '-hd.webm') : VIDEO.files[variant];
+}
 
 /** The hand-over after calm: the loader steps back, the host fades the surface (200 ms, its own CSS). */
 export const HANDOVER = { total: 160 };
@@ -198,7 +205,8 @@ export function mount(container, opts = {}) {
     vid = document.createElement('video');
     vid.className = 'vx-video'; vid.muted = true; vid.defaultMuted = true; vid.playsInline = true; vid.preload = 'auto'; vid.loop = false;
     vid.disablePictureInPicture = true; vid.tabIndex = -1; vid.setAttribute('aria-hidden', 'true'); vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-    vid.src = new URL('./' + videoFile(variant, document.documentElement.getAttribute('data-theme')), import.meta.url).href;
+    const hd = o.hd !== false && (window.devicePixelRatio || 1) >= VIDEO.hdFrom;   // 1080p pair for the default theme on a sharp screen
+    vid.src = new URL('./' + videoFile(variant, document.documentElement.getAttribute('data-theme'), hd), import.meta.url).href;
     stage.appendChild(vid);                       // NOT inside the lock: its perspective would isolate the blend from the ground
   }
   const glow = el('div', 'vx-glow', lock); glow.setAttribute('aria-hidden', 'true');

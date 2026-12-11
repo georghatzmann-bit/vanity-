@@ -4,6 +4,7 @@
 //   node brand/tools/render-intro.mjs --variant long --crf 30 [--fps 60] [--out <dir>] [--name intro] [--theme zitrus|tag|...|all]
 //   node brand/tools/render-intro.mjs --stills 0.1,0.3,0.45,0.6 [--out <dir>]     PNG stills at those progress values (full size)
 //   node brand/tools/render-intro.mjs --preview               quarter-size, 20 fps draft (look development)
+//   node brand/tools/render-intro.mjs --hd                    the 1920 x 1080 pair intro-<long|short>-hd.webm of the default theme (played at devicePixelRatio >= 1.75)
 //
 // Needs Chromium (Playwright; Canvas 2D, no GPU required) and ffmpeg with libvpx-vp9. The scene is brand/tools/intro-scene.js
 // (flat 2D: the wordmark's own shapes, one hairline, one glow; --style a is shipped, --style b is the alternative "Lichtkante");
@@ -29,11 +30,12 @@ const arg = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
 const PREVIEW = argv.includes('--preview');
 const VARIANTS = arg('--variant', 'both') === 'both' ? ['long', 'short'] : [arg('--variant', 'long')];
 const FPS = +arg('--fps', PREVIEW ? 20 : 60);
-const CRF = { long: +arg('--crf', 30), short: +arg('--crf-short', arg('--crf', 30)) };
+const CRF = { long: +arg('--crf', 30), short: +arg('--crf-short', arg('--crf', 30)) };   // (shipped: long 26, short 28 - see V3-IDENTITY)
 const OUT = path.resolve(arg('--out', BRAND));
 const NAME = arg('--name', 'intro');
 const STILLS = arg('--stills', '').split(',').filter(Boolean).map(Number);
-const SCALE = PREVIEW ? 0.5 : 1;
+const HD = argv.includes('--hd');   // 1.5 x the frame (1920 x 1080), same picture: one unit = 4.8 px; named intro-<variant>-hd.webm, default theme only
+const SCALE = PREVIEW ? 0.5 : HD ? 1.5 : 1;
 const THEME_ARG = arg('--theme', 'zitrus');
 // theme colours straight from brand/themes.css: ground (--vx-ink), the V (--vx-mark) and the letters (--vx-bone)
 const CSS = fs.readFileSync(path.join(BRAND, 'themes.css'), 'utf8');
@@ -43,6 +45,7 @@ for (const m of CSS.matchAll(/(?:^|\n)(?::root, )?\[data-theme="([a-z]+)"\]\s*\{
   if (get('ink') && get('mark') && get('bone')) THEMES[m[1]] = { ground: get('ink'), mark: get('mark'), text: get('bone'), light: m[1] === 'tag' ? 1 : 0 };
 }
 const THEME_IDS = THEME_ARG === 'all' ? Object.keys(THEMES) : THEME_ARG.split(',');
+if (HD && (THEME_IDS.length !== 1 || THEME_IDS[0] !== 'zitrus')) { console.error('--hd renders the default theme (zitrus) only'); process.exit(1); }
 const DITHER = arg('--dither', '1');
 // the matrix: Chromium's software video path (and so possibly WebView2's) reads a BT.709 clip with a visible shift on saturated colours
 // (citrus came out 7 levels off in R and B); BT.601 matrix + tags decode exactly, measured with brand/tools/verify-intro-color
@@ -91,7 +94,7 @@ for (const themeId of THEME_IDS) {
       fs.writeFileSync(path.join(tmp, `f${String(i).padStart(4, '0')}.png`), await grab(i / (n - 1), v));
       if (i % 40 === 0) console.log(`${themeId} ${v}: frame ${i + 1}/${n} (${Math.round((Date.now() - t0) / 1000)} s)`);
     }
-    const file = path.join(OUT, `${NAME}-${v}${suffix}.webm`);
+    const file = path.join(OUT, `${NAME}-${v}${suffix}${HD ? '-hd' : ''}.webm`);
     const lightGround = th.light ? [] : [];
     const common = ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(tmp, 'f%04d.png'), '-an', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-b:v', '0', '-crf', String(CRF[v]),
       '-g', String(FPS), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '1', '-auto-alt-ref', '0', '-colorspace', MATRIX, '-color_primaries', MATRIX, '-color_trc', MATRIX, '-color_range', 'tv',

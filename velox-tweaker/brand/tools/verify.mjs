@@ -23,7 +23,7 @@ const cs = () => { const s = getComputedStyle(document.documentElement); return 
 if (q.get('theme')) document.documentElement.setAttribute('data-theme', q.get('theme'));
 window.__before = cs();
 window.__VeloxTicks = VeloxTicks;
-window.__intro = VeloxIntro.mount(document.getElementById('stage'), { variant: q.get('v') || 'long', sound: q.get('sound') !== '0', muted: q.get('muted') === '1' ? true : undefined, place: q.get('p') || 'hero', loader: q.get('loader') !== '0', reducedMotion: q.get('rm') === '1' ? true : 'auto', labels: 'Version 3.0.0', handedOver: q.get('h') === '1' });
+window.__intro = VeloxIntro.mount(document.getElementById('stage'), { hd: q.get('hd') !== '0', variant: q.get('v') || 'long', sound: q.get('sound') !== '0', muted: q.get('muted') === '1' ? true : undefined, place: q.get('p') || 'hero', loader: q.get('loader') !== '0', reducedMotion: q.get('rm') === '1' ? true : 'auto', labels: 'Version 3.0.0', handedOver: q.get('h') === '1' });
 window.__intro.ready.then(() => { window.__after = cs(); });`;
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -41,7 +41,7 @@ const ok = (name, cond, info = '') => results.push(`${cond ? 'PASS' : 'FAIL'}  $
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 async function open(q, o = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 880, height: 560 }, reducedMotion: o.reduced ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport: { width: 880, height: 560 }, deviceScaleFactor: o.dsf || 1, reducedMotion: o.reduced ? 'reduce' : 'no-preference' });
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
@@ -94,6 +94,18 @@ async function open(q, o = {}) {
   const r = await open('sound=0&theme=lagune');
   ok('another theme: its own clip (intro-long-lagune.webm), the video plays', await r.evaluate(() => !!window.__intro.video && !!document.querySelector('.vx-video') && /intro-long-lagune\.webm$/.test(document.querySelector('.vx-video').src) && window.__intro.timeline().settled === 2150));
   await r.ctx.close();
+  // VELOX 4.2: the 1080p pair of the default theme is played from devicePixelRatio 1.75 on (and only for the default theme)
+  const clipOf = (page) => page.evaluate(() => { const v = document.querySelector('.vx-video'); return v ? v.src.split('/').pop() : null; });
+  const h1 = await open('sound=0', { dsf: 2 }), h2 = await open('sound=0', { dsf: 1.75 }), h3 = await open('sound=0', { dsf: 1.5 }), h4 = await open('sound=0', { dsf: 1 });
+  ok('devicePixelRatio 2 and 1.75: the default theme plays intro-long-hd.webm', await clipOf(h1) === 'intro-long-hd.webm' && await clipOf(h2) === 'intro-long-hd.webm', await clipOf(h1) + ' / ' + await clipOf(h2));
+  ok('devicePixelRatio 1.5 and 1: the 1280 x 720 clip, as before', await clipOf(h3) === 'intro-long.webm' && await clipOf(h4) === 'intro-long.webm', await clipOf(h3) + ' / ' + await clipOf(h4));
+  ok('the 1080p clip is the same film: 2.15 s, video size 1920 x 1080, centred at 1.75 x the word', await h1.evaluate(async () => { const v = document.querySelector('.vx-video'); await new Promise((r) => { if (v.videoWidth) r(); else v.addEventListener('loadedmetadata', r, { once: true }); }); const x = v.getBoundingClientRect(), l = document.querySelector('.vx-lock').getBoundingClientRect(); return v.videoWidth === 1920 && v.videoHeight === 1080 && Math.abs(v.duration - 2.15) < 0.03 && window.__intro.timeline().settled === 2150 && Math.abs(x.width / l.width - 1.75) < 0.02 && Math.abs((x.left + x.width / 2) - (l.left + l.width / 2)) < 1.5; }));
+  for (const pg of [h1, h2, h3, h4]) await pg.ctx.close();
+  const h5 = await open('sound=0&v=short', { dsf: 2 }), h6 = await open('sound=0&theme=lagune', { dsf: 2 }), h7 = await open('sound=0&hd=0', { dsf: 2 });
+  ok('short variant at devicePixelRatio 2: intro-short-hd.webm', await clipOf(h5) === 'intro-short-hd.webm', await clipOf(h5));
+  ok('another theme at devicePixelRatio 2 keeps its own 1280 px clip (the 1080p pair is the default theme only)', await clipOf(h6) === 'intro-long-lagune.webm', await clipOf(h6));
+  ok('mounted with { hd: false } (the installer): the 1280 px clip even at devicePixelRatio 2', await clipOf(h7) === 'intro-long.webm', await clipOf(h7));
+  for (const pg of [h5, h6, h7]) await pg.ctx.close();
   // "Eigene Farbe" has no clip: the CSS intro, in its own colours
   const r2 = await open('sound=0&theme=custom');
   ok('custom colour: the CSS intro, in its own colours', await r2.evaluate(() => !window.__intro.video && !document.querySelector('.vx-video') && window.__intro.timeline().settled === 1800));

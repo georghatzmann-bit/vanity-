@@ -191,9 +191,9 @@ function scene(c, T, B) {
 
 // fixed-pattern grain on the dark haze only (the same noise in every frame costs the encoder nothing): the bloom's gradient would
 // otherwise band, and the codec would show its blocks. Pure ground and the lit shapes are left exactly as drawn.
-const GRAIN = (() => { const n = W * H, a = new Int8Array(n); let s = 0x9e3779b1; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const r = (s >>> 24) / 255; a[i] = r < 0.25 ? -1 : r > 0.75 ? 1 : 0; } return a; })();
+const GRAIN = (() => { const n = Math.round(W * SCALE) * Math.round(H * SCALE), a = new Int8Array(n); let s = 0x9e3779b1; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const r = (s >>> 24) / 255; a[i] = r < 0.25 ? -1 : r > 0.75 ? 1 : 0; } return a; })();
 function grain(T, B) {
-  if (!DITHER || LIGHT || T >= B.hold || SCALE !== 1) return;
+  if (!DITHER || LIGHT || T >= B.hold || SCALE < 1) return;
   const g = hex(GROUND), img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
   for (let i = 0, n = canvas.width * canvas.height; i < n; i++) {
     const o = i * 4, dr = d[o] - g[0], dg = d[o + 1] - g[1], db = d[o + 2] - g[2];

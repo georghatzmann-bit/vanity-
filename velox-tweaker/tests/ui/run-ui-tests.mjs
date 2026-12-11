@@ -420,6 +420,25 @@ test('splash: VELOX 4.2 - the intro plays the clip of the active colour theme; "
   } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true, theme: 'zitrus' }); }
 }, { mockOnly: true });
 
+test('splash: VELOX 4.2 - from devicePixelRatio 1.75 the default theme plays its 1080p clips, every other case the 1280 px ones', async (t) => {
+  try {
+    const cases = [['zitrus', 2, 'intro-long-hd.webm'], ['zitrus', 1.75, 'intro-long-hd.webm'], ['zitrus', 1.5, 'intro-long.webm'], ['zitrus', 1, 'intro-long.webm'], ['koralle', 2, 'intro-long-koralle.webm']];
+    for (const [theme, dpr, file] of cases) {
+      await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: false, theme });
+      const ctx = await t.browser.newContext({ viewport: { width: 1360, height: 880 }, deviceScaleFactor: dpr });
+      t.contexts.push(ctx);
+      const page = await ctx.newPage();
+      t.watch(page);
+      await page.goto(t.server.url);
+      await introMounted(page);
+      const r = await page.evaluate(async () => { const i = window.__velox.splash.intro; await i.ready; const v = document.querySelector('#splash .vx-video'); return { video: i.video, src: v ? v.src.split('/').pop() : null, w: v ? v.videoWidth : 0 }; });
+      assert(r.video && r.src === file, theme + ' at ' + dpr + ' x: the clip ' + file + ' plays: ' + JSON.stringify(r));
+      if (/-hd\./.test(file)) assert(r.w === 1920, 'the 1080p clip really is 1920 px wide: ' + r.w);
+      await ctx.close();
+    }
+  } finally { await api(t.server, 'POST', '/api/settings', { introMode: 'long', startSound: true, theme: 'zitrus' }); }
+}, { mockOnly: true });
+
 test('splash: under VELOX.exe only the hand-over pose, no sound, no second intro', async (t) => {
   await api(t.server, 'POST', '/api/settings', { introSeen: '', startSound: true });
   const page = await openRaw(t, (t.server.url.includes('?') ? '&' : '?') + 'from=host&sound=off');

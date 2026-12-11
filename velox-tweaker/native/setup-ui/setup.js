@@ -46,6 +46,7 @@ function fmtMB(mb) {
 // uninstalling is not a launch: the short variant there; installing and updating get the long one
 const uninstallUrl = /uninstall/.test(q.get('mode') || '') || (!bridge && /uninstall/.test(location.hash));
 const intro = VeloxIntro.mount($('stage'), {
+  hd: false,   // the installer's word is at most 460 px in an 880 px window: the 1280 px clips are never upscaled there, so it carries no 1080p pair (VeloxSetup.exe stays under 3 MB)
   variant: uninstallUrl ? 'short' : 'long',
   place: 'header',
   loader: false,
