@@ -94,6 +94,27 @@ export function registerPolish(H) {
     assert(!bad.length, bad.join(' | '));
   });
 
+  // "Bitte kurz warten - Gerade läuft noch: ..." names the running job; a job type the front end has no title for (BIOS update,
+  // wording of the plan ...) once printed "undefined" there.
+  test('Feinschliff: "Gerade läuft noch" nennt nie "undefined", auch bei Aufgaben ohne eigenen Titel', async (t) => {
+    const page = await openApp(t, 'overview');
+    const said = await page.evaluate(async () => {
+      const c = window.__velox;
+      const out = [];
+      for (const type of ['bios-update-check', 'roadmap-words', 'scan', 'no-such-job-type']) {
+        document.getElementById('toasts').textContent = '';
+        c.busy = { id: 'x', type, background: false };
+        const r = await c.runJob('apply', { ids: [] }, { overlay: false });
+        out.push({ type, r, text: document.getElementById('toasts').textContent });
+      }
+      c.busy = null;
+      return out;
+    });
+    for (const x of said) {
+      assert(x.r === null && /Gerade läuft noch: .+\./.test(x.text) && !/undefined|null|NaN/.test(x.text), x.type + ': ' + JSON.stringify(x.text));
+    }
+  });
+
   // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
   // touch another owner's switch (core/Extras.ps1) - the card must say so instead of "wieder normal" (it once told a lie and changed nothing).
   test('Spiele: Vorrang durch eine Anpassung - "Rückgängig" auf der Karte sagt ehrlich, woher er kommt, und führt zur Anpassung', async (t) => {

@@ -199,6 +199,8 @@ const SIMPLE_JOB = {
 };
 const metaOf = (type) => Object.assign({}, JOB_META[type], simpleNow() ? SIMPLE_JOB[type] : null);
 const failTitle = (type) => metaOf(type).fail || 'Aufgabe fehlgeschlagen';
+// "Gerade läuft noch: <title>." - a job type without an entry (BIOS update, wording ...) must not print "undefined"
+const busyTitle = (type) => metaOf(type).title || 'eine andere Aufgabe';
 
 // ------------------------------------------------------------------ context
 const bus = new Map();
@@ -396,7 +398,7 @@ function normalizeState(s) {
 
 async function initialScan(firstRun, manual) {
   if (ctx.scanning) return;
-  if (manual && ctx.busy) { toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + (JOB_META[ctx.busy.type] || {}).title + '.' }); return; }
+  if (manual && ctx.busy) { toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + busyTitle(ctx.busy.type) + '.' }); return; }
   ctx.scanning = true;
   ctx.emit('scanning', true);
   renderChips();
@@ -929,7 +931,7 @@ async function runJob(type, params, opts = {}) {
     await waitIdle(30000);
   }
   if (ctx.busy) {
-    if (!opts.quietBusy) toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + (JOB_META[ctx.busy.type] || {}).title + '.' });
+    if (!opts.quietBusy) toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + busyTitle(ctx.busy.type) + '.' });
     return null;
   }
   ctx.busy = { id: null, type, background: !!opts.background };
