@@ -148,13 +148,12 @@ async function preview(v, frames, n, dur) {
     '-vf', 'tpad=stop_mode=clone:stop_duration=0.7,scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p',
     '-af', 'loudnorm=I=-18:TP=-1:LRA=11:linear=true,apad', '-t', String((n / FPS) + 0.7), '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', mp4]);
   // contact sheet at the beats
-  const o = B.open, c = B.contract;
   const keys = (v === 'long'
-    ? [[60, 'Tinte'], [o.t + 2 * o.gap + 120, 'Spalten öffnen sich'], [o.t + 4 * o.gap + o.dur - 60, 'das Plakat baut sich auf'], [c.t - 40, 'Plakat steht still: VELOX'],
-      [c.t + 70, 'Raster zieht sich zusammen'], [c.t + 200, 'Details werden Buchstaben'], [B.cut - 20, 'E L O X stehen, das V ist noch riesig'], [B.cut + B.cutDur, 'der Schnitt'],
-      [B.vland.t + 160, 'das V kommt an seinen Platz'], [dur, 'Ende: statisches Wortzeichen']]
-    : [[40, 'Spalten schnappen auf'], [c.t - 10, 'Plakat steht'], [c.t + 90, 'Raster zieht sich zusammen'], [B.cut - 20, 'E L O X stehen'],
-      [B.cut + B.cutDur, 'der Schnitt'], [B.vland.t + 110, 'das V kommt'], [B.vland.t + 230, 'landet'], [dur, 'Ende: statisches Wortzeichen']]).sort((a, b) => a[0] - b[0]);
+    ? [[60, 'Tinte'], [B.open.t + 2 * B.open.gap + 120, 'Spalten öffnen sich'], [B.open.t + 4 * B.open.gap + B.open.dur, 'Plakat steht: VELOX'], [B.contract.t - 40, 'das Plakat lebt'],
+      [B.contract.t + 60, 'Raster zieht sich zusammen, V zuerst'], [B.contract.t + 200, 'Details werden Buchstaben'], [B.contract.t + 420, 'Landung'], [B.cut - 10, 'vor dem Schnitt'],
+      [B.cut + B.cutDur, 'der Schnitt'], [dur, 'Ende: statisches Wortzeichen']]
+    : [[B.rise.t + 50, 'V gleitet in sein Fenster'], [B.rise.t + B.rise.gap + 90, 'E folgt von oben'], [B.rise.t + 2 * B.rise.gap + 100, 'L von unten'], [B.rise.t + 3 * B.rise.gap + 100, 'O von oben'],
+      [B.rise.t + 4 * B.rise.gap + 120, 'X von unten'], [B.cut - 10, 'der Schriftzug steht'], [B.cut + B.cutDur, 'der Schnitt'], [dur, 'Ende: statisches Wortzeichen']]).sort((a, b) => a[0] - b[0]);
   const kf = keys.map(([ms, cap]) => { const i = Math.min(n - 1, Math.round(ms * FPS / 1000)); return { i, ms: Math.round(frameTime(i, n, dur)), cap }; });
   const keep = path.join(OUT, `frames-${v}`); fs.rmSync(keep, { recursive: true, force: true }); fs.mkdirSync(keep);
   for (const k of kf) fs.copyFileSync(path.join(frames, `f${String(k.i).padStart(4, '0')}.png`), path.join(keep, `f${String(k.i).padStart(4, '0')}.png`));
