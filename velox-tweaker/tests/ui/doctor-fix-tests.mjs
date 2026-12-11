@@ -13,7 +13,10 @@ export function registerDoctorFix(H) {
   const { test, assert, openApp, shot, overflow, api, MODE, toastText } = H;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const OUT = process.env.VELOX_V42_SHOTS || '';   // set: also write the screenshots of the deliverable there
-  const snap = async (page, name) => { await shot(page, name); if (OUT) { const fs = await import('node:fs'); fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: OUT + '/' + name + '.png' }); } };
+  const snap = async (page, name) => {
+    await page.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.querySelectorAll('.toast').forEach(x => x.remove()); const c = document.querySelector('[data-testid="pvg-cards"]'); for (let e = c; e; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; });
+    await page.waitForTimeout(150);
+    await shot(page, name); if (OUT) { const fs = await import('node:fs'); fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: OUT + '/' + name + '.png' }); } };
   const ready = async (page) => {
     await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
     await page.waitForSelector('[data-testid="doctor-fix-all"]:not([hidden])', { timeout: 60000 });
@@ -43,8 +46,8 @@ export function registerDoctorFix(H) {
     await page.waitForSelector('[data-testid="pvg-cards"]', { timeout: 30000 });
     const cs = await cards(page);
     const by = Object.fromEntries(cs.map(c => [c.id, c]));
-    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'update-repair', 'system-files', 'fast-startup-off', 'disk-check']) assert(by[id], 'card ' + id + ' (have ' + cs.map(c => c.id).join(',') + ')');
-    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache']) assert(by[id].ticked, id + ' is ticked (safe)');
+    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'time-sync', 'power-balanced', 'update-repair', 'system-files', 'fast-startup-off', 'disk-check']) assert(by[id], 'card ' + id + ' (have ' + cs.map(c => c.id).join(',') + ')');
+    for (const id of ['free-space', 'trim', 'defender-signatures', 'firewall-on', 'fivem-cache', 'time-sync', 'power-balanced']) assert(by[id].ticked, id + ' is ticked (safe)');
     for (const id of ['update-repair', 'system-files', 'disk-check', 'fast-startup-off']) assert(!by[id].ticked, id + ' is NOT ticked (long / restart / a preference)');
     assert(by['free-space'].badges.some(b => /Nicht rückgängig/.test(b)) && by['free-space'].badges.some(b => /Löscht Dateien/.test(b)), 'free-space: says it deletes and cannot be undone: ' + by['free-space'].badges.join('|'));
     assert(by['free-space'].badges.some(b => /Min\./.test(b)) && by['free-space'].badges.some(b => /Sicher/.test(b)) && by['free-space'].badges.some(b => /Kein Neustart/.test(b)), 'free-space: duration, risk, restart: ' + by['free-space'].badges.join('|'));
@@ -76,6 +79,10 @@ export function registerDoctorFix(H) {
     await page.click('[data-testid="pvg-tick-free-space"]');
     await snap(page, 'state-doctor-fixall-preview');
     assert((await overflow(page)).doc <= 1, 'no horizontal overflow');
+    await page.setViewportSize({ width: 900, height: 600 });
+    await page.waitForTimeout(300);
+    assert((await overflow(page)).doc <= 1 && (await page.$eval('[data-testid="pvw-confirm"]', e => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight; })), 'at 900x600 the preview still fits and the button is reachable');
+    await page.setViewportSize({ width: 1360, height: 880 });
     // cancel: nothing happened
     const before = (await api(t.server, 'GET', '/api/plan/runs')).json.runs.length;
     await page.click('[data-testid="pvw-cancel"]');
@@ -97,12 +104,19 @@ export function registerDoctorFix(H) {
     await page.waitForFunction(() => !document.querySelector('.layer .job') || !!document.querySelector('.layer:not(.closing) .job .job-close:not([hidden])'), null, { timeout: 30000 });
     if (await page.$('.layer:not(.closing) .job .job-close:not([hidden])')) await page.click('.layer:not(.closing) .job .job-close');
     const head = await page.textContent('[data-testid="doctor-result-headline"]');
-    assert(/^\d+ von \d+ Problemen behoben/.test(head) && /brauchen dich/.test(head), 'headline "x von y Problemen behoben, z brauchen dich": ' + head);
+    assert(/^\d+ von \d+ Problemen behoben/.test(head) && /\d+ brauchen dich/.test(head), 'headline "x von y Problemen behoben, z brauchen dich": ' + head);
+    assert(/Als Nächstes: /.test(await page.textContent('[data-testid="doctor-result-sub"]')), 'and what comes next is named under it');
+    const ba = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ');
+    assert(/[1-9]\d* kritisch/.test(await ba('[data-testid="doctor-before"]')), 'before: the critical areas are counted: ' + await ba('[data-testid="doctor-before"]'));
+    assert(/\d+ zum Prüfen/.test(await ba('[data-testid="doctor-after"]')), 'after is counted too');
     const m = /^(\d+) von (\d+) Problemen behoben/.exec(head);
     assert(Number(m[1]) >= 4 && Number(m[2]) > Number(m[1]), 'at least four fixed, some left: ' + head);
     assert(await page.$('[data-testid="doctor-before"]') && await page.$('[data-testid="doctor-after"]'), 'before and after');
+    const sc = await page.textContent('[data-testid="doctor-result-score"]');
+    const sm = /PC-Score: (\d+) → (\d+)/.exec(sc);
+    assert(sm && Number(sm[2]) >= Number(sm[1]) && /keine FPS/.test(sc), 'the PC-Score before / after, honest about what it counts: ' + sc);
     const fixedIds = await page.$$eval('[data-testid="doctor-result-fixed"] [data-finding]', els => els.map(e => e.dataset.finding));
-    for (const id of ['disk-full-c', 'trim-off', 'sec-signatures', 'sec-firewall']) assert(fixedIds.includes(id), id + ' is fixed: ' + fixedIds.join(','));
+    for (const id of ['disk-full-c', 'trim-off', 'sec-signatures', 'sec-firewall', 'power-saver', 'time-stale']) assert(fixedIds.includes(id), id + ' is fixed: ' + fixedIds.join(','));
     assert(await page.$('[data-testid="doctor-result-done"] [data-finding="crash-app-fivem"]'), 'the FiveM cache is done, but honestly "Wirkung zeigt sich später"');
     const open = await page.$$eval('[data-testid="doctor-result-open"] [data-finding]', els => els.map(e => ({ id: e.dataset.finding, state: e.dataset.state, text: e.textContent })));
     const up = open.find(o => o.id === 'updates-old');
@@ -169,6 +183,7 @@ export function registerDoctorFix(H) {
     let d = (await api(t.server, 'GET', '/api/maintenance')).json.items.find(i => i.id === 'doctor');
     assert(d.schedule.autofix === false && d.schedule.enabled === false, 'the schedule starts off, autofix false');
     assert(!('autofix' in (await api(t.server, 'GET', '/api/maintenance')).json.items.find(i => i.id === 'clean').schedule), 'only the Doktor item has the field');
+    await page.$eval(card, (e) => e.scrollIntoView({ block: 'center' }));
     await snap(page, 'state-doctor-auto-off');
     await page.click('[data-testid="doctor-auto-switch"]');
     await page.waitForFunction(() => document.querySelector('[data-testid="doctor-auto-switch"]').getAttribute('aria-checked') === 'true', null, { timeout: 30000 });
@@ -194,7 +209,6 @@ export function registerDoctorFix(H) {
   }); });
 
   test('PC-Doktor Reparaturen: ein gesunder PC hat keinen „Alles beheben“-Knopf', async (t) => {
-    if (MODE !== 'mock') return;   // the real backend's fixture PC is chosen by the machine (sick off Windows); the mock can switch
     await api(t.server, 'POST', '/__mock/doctor', { fixture: 'healthy' });
     try {
     const page = await openApp(t, 'doctor');
@@ -205,5 +219,5 @@ export function registerDoctorFix(H) {
     assert(!(await page.$('[data-testid="doctor-fixcard"]')), 'no repair card');
     assert(await page.$('[data-testid="doctor-auto"]'), 'the automatic switch is there anyway (it only ever acts on findings)');
     } finally { await api(t.server, 'POST', '/__mock/doctor', { fixture: 'sick' }); }
-  });
+  }, { mockOnly: true });   // the real backend's fixture PC is chosen by the machine (sick off Windows); the mock can switch
 }

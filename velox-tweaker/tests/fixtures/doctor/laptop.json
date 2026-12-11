@@ -45,6 +45,8 @@
     "slow": [ { "time": "2026-11-26T08:01:05", "id": 101, "name": "Teams.exe", "friendly": "Microsoft Teams", "totalMs": 7820, "degradationMs": 5110 } ]
   },
   "pending": { "cbs": false, "wu": false, "fileRename": false, "fastStartup": true, "hibernate": true },
+  "power": { "guid": "a1841308-3541-4fab-bc81-f71556f20b4a", "name": "Energiesparmodus" },
+  "time": { "service": "Running", "startType": "Manual", "lastSync": "2026-12-03T11:40:00" },
   "startupCount": 9,
   "security": {
     "uac": { "lua": 1, "consentAdmin": 5, "secureDesktop": 1 },

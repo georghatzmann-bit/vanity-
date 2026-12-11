@@ -404,6 +404,29 @@ return @{
     fileRename = (@(@($pf) | Where-Object { $_ }).Count -gt 0); fastStartup = $fast; hibernate = $hib
 }
 '@
+    & $add 'power' 'Energieplan' 10 @'
+$out = ''
+try { $out = (& (Join-Path $env:SystemRoot 'System32\powercfg.exe') /getactivescheme 2>$null | Out-String) } catch { $out = '' }
+$g = [regex]::Match($out, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+$n = [regex]::Match($out, '\(([^)]+)\)')
+if (-not $g.Success) { throw 'powercfg lieferte keinen Energieplan.' }
+return @{ guid = $g.Value.ToLowerInvariant(); name = $(if ($n.Success) { [string]$n.Groups[1].Value } else { '' }) }
+'@
+    & $add 'time' 'Uhrzeit-Abgleich' 15 @'
+$svc = Get-Service -Name 'W32Time' -ErrorAction SilentlyContinue
+$st = ''; $start = ''
+if ($null -ne $svc) { $st = [string]$svc.Status; $start = [string]$svc.StartType }
+$last = $null
+try {
+    $txt = (& (Join-Path $env:SystemRoot 'System32\w32tm.exe') /query /status 2>$null | Out-String)
+    $m = [regex]::Match($txt, '(\d{1,4}[-./]\d{1,2}[-./]\d{1,4})[ T,]+(\d{1,2}:\d{2}(:\d{2})?( ?[AaPp][Mm])?)')
+    if ($m.Success) {
+        $dt = [datetime]::MinValue
+        if ([datetime]::TryParse($m.Value, [Globalization.CultureInfo]::CurrentCulture, [Globalization.DateTimeStyles]::None, [ref]$dt)) { $last = $dt }
+    }
+} catch { $last = $null }
+return @{ service = $st; startType = $start; lastSync = (D $last) }
+'@
     & $add 'security' 'Firewall und UAC' 20 @'
 $pol = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction SilentlyContinue
 $uac = @{ lua = $(if ($null -ne $pol -and $null -ne $pol.EnableLUA) { [int]$pol.EnableLUA } else { 1 }); consentAdmin = $(if ($null -ne $pol -and $null -ne $pol.ConsentPromptBehaviorAdmin) { [int]$pol.ConsentPromptBehaviorAdmin } else { 5 }); secureDesktop = $(if ($null -ne $pol -and $null -ne $pol.PromptOnSecureDesktop) { [int]$pol.PromptOnSecureDesktop } else { 1 }) }
@@ -489,13 +512,13 @@ try {
 function Get-VxDoctorProbeMeta {
     return @{
         battery = @(20, 360); events = @(15, 10); apps = @(15, 10); drivers = @(15, 180); disks = @(10, 60); updates = @(8, 60)
-        boot = @(8, 1440); devices = @(6, 180); defender = @(6, 30); security = @(5, 30); trim = @(3, 720); os = @(2, 720); pending = @(1, 0)
+        boot = @(8, 1440); devices = @(6, 180); defender = @(6, 30); security = @(5, 30); trim = @(3, 720); os = @(2, 720); pending = @(1, 0); power = @(1, 0); time = @(2, 60)
     }
 }
 
 # probe id -> the report areas it feeds (for the partial results: an area is "pending" until all of them are in)
 function Get-VxDoctorAreaProbes {
-    return [ordered]@{ disks = @('disks', 'trim'); crashes = @('events', 'apps'); drivers = @('devices', 'drivers'); startup = @('boot', 'pending'); security = @('security', 'defender', 'updates', 'os'); battery = @('battery') }
+    return [ordered]@{ disks = @('disks', 'trim'); crashes = @('events', 'apps'); drivers = @('devices', 'drivers'); startup = @('boot', 'pending', 'power'); security = @('security', 'defender', 'updates', 'os', 'time'); battery = @('battery') }
 }
 
 # ------------------------------------------------------------------ cached slow facts + streamed partial results (VELOX 4 Tempo)
@@ -1124,9 +1147,9 @@ function Get-VxDoctorFixPlan($Report, $Opt = $null) {
             [void]$manual.Add([ordered]@{ id = [string]$p.id; title = [string]$p.title; severity = [string]$p.severity; area = [string]$p.area; areaTitle = [string]$p.areaTitle; next = (Get-VxDoctorNextAction $defs $p) })
         }
     }
-    $label = 'PC-Doktor: Alles beheben'
-    if ($sorted.Count -eq 1) { $label = 'PC-Doktor: ' + [string]$sorted[0].label }
-    if ($auto) { $label = 'PC-Doktor: Sicheres automatisch beheben' }
+    $label = 'Alles beheben'
+    if ($sorted.Count -eq 1) { $label = [string]$sorted[0].label }
+    if ($auto) { $label = 'Sicheres automatisch beheben' }
     $plan = [ordered]@{ v = 1; source = 'doctor'; label = $label; ref = 'doctor'; items = $items.ToArray(); options = [ordered]@{ allowRisky = $false; restorePoint = 'policy'; confirmOptIn = $false; measure = $false; autopilot = $false } }
     return [ordered]@{
         source = 'doctor'; plan = $plan; entries = $sorted
@@ -1150,8 +1173,8 @@ function Compare-VxDoctorReports($Before, $After, [string[]]$FixIds) {
     $fixed = New-Object System.Collections.ArrayList
     $done = New-Object System.Collections.ArrayList
     $open = New-Object System.Collections.ArrayList
-    $before = @(Get-VxDoctorProblemFindings $Before)
-    foreach ($p in $before) {
+    $probBefore = @(Get-VxDoctorProblemFindings $Before)
+    foreach ($p in $probBefore) {
         $mine = @(@($p.fixes) | Where-Object { [string](Get-VxProp $_ 'kind' '') -eq 'repair' -and $ran.ContainsKey([string]$_.fix) })
         $row = [ordered]@{ id = [string]$p.id; title = [string]$p.title; severity = [string]$p.severity; area = [string]$p.area; fixes = @($mine | ForEach-Object { [string]$_.fix }) }
         $still = $afterById.ContainsKey([string]$p.id)
@@ -1170,7 +1193,7 @@ function Compare-VxDoctorReports($Before, $After, [string[]]$FixIds) {
     }
     $new = New-Object System.Collections.ArrayList
     $beforeIds = @{}
-    foreach ($p in $before) { $beforeIds[[string]$p.id] = $true }
+    foreach ($p in $probBefore) { $beforeIds[[string]$p.id] = $true }
     foreach ($p in @($afterById.Values)) {
         if ($beforeIds.ContainsKey([string]$p.id)) { continue }
         if ([string]$p.severity -ne 'warn' -and [string]$p.severity -ne 'bad') { continue }
@@ -1222,6 +1245,8 @@ function Update-VxDoctorSimHeal($Fx) {
     if ($d.ContainsKey('action:repair.defender-realtime-on') -and $Fx.defender -is [hashtable]) { $Fx.defender['realTime'] = $true; $Fx.defender['antivirusEnabled'] = $true }
     if ($d.ContainsKey('action:repair.firewall-on') -and $Fx.security -is [hashtable] -and $Fx.security['firewall'] -is [hashtable]) { foreach ($k in @('domain', 'private', 'public')) { $Fx.security.firewall[$k] = $true } }
     if ($d.ContainsKey('tweak:power.fast-startup-off') -and $Fx.pending -is [hashtable]) { $Fx.pending['fastStartup'] = $false }
+    if ($d.ContainsKey('action:repair.power-balanced') -and $Fx.power -is [hashtable]) { $Fx.power['guid'] = '381b4222-f694-41f0-9685-ff5bb260df2e'; $Fx.power['name'] = 'Ausbalanciert' }
+    if ($d.ContainsKey('action:repair.time-sync') -and $Fx.time -is [hashtable]) { $Fx.time['lastSync'] = [string]$Fx['now'] }
     $n = 0
     foreach ($k in @($d.Keys)) { if (([string]$k).StartsWith('startup:', [StringComparison]::Ordinal)) { $n++ } }
     if ($n -gt 0 -and $null -ne $Fx['startupCount']) { $Fx['startupCount'] = [int][math]::Max(0, [int]$Fx['startupCount'] - $n) }

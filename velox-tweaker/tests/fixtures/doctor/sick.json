@@ -111,6 +111,8 @@
     ]
   },
   "pending": { "cbs": true, "wu": true, "fileRename": true, "fastStartup": true, "hibernate": true },
+  "power": { "guid": "a1841308-3541-4fab-bc81-f71556f20b4a", "name": "Energiesparmodus" },
+  "time": { "service": "Running", "startType": "Manual", "lastSync": "2026-10-24T09:12:41" },
   "startupCount": 19,
   "security": {
     "uac": { "lua": 1, "consentAdmin": 0, "secureDesktop": 0 },

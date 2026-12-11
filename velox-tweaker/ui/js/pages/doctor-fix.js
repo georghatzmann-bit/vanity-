@@ -57,7 +57,7 @@ export function mountDoctorFix(ctx, o) {
       }
       const seen = new Set(); const items = [];
       for (const e of entries) for (const it of e.items) { const k = it.kind + ':' + it.id; if (!seen.has(k)) { seen.add(k); items.push(it); } }
-      const plan = Object.assign({}, fp.plan, { items, label: only ? 'PC-Doktor: ' + entries[0].label : fp.plan.label });
+      const plan = Object.assign({}, fp.plan, { items, label: only ? entries[0].label : fp.plan.label });
       const groups = entries.map(e => ({ id: e.fix, title: e.label, why: e.why, risk: e.risk, duration: e.duration, reboot: e.reboot, reversible: e.reversible, deletes: e.deletes, long: e.long, checked: only ? true : e.preselect,
         findings: e.findings.map(f => f.title), items: e.items.map(i => ({ kind: i.kind, id: i.id })) }));
       const manual = only ? [] : (fp.manual || []).map(m => ({ id: m.id, title: m.title, text: m.next && m.next.text ? m.next.text : '' }));
@@ -69,12 +69,16 @@ export function mountDoctorFix(ctx, o) {
       });
       if (!conf) return;
       const fixIds = conf.groups || [];
+      const scoreBefore = o.readScore ? o.readScore() : null;
       const res = await ctx.plan.run(conf.plan, { title: 'Der PC-Doktor repariert deinen PC', quiet: true, autoClose: true });
       if (!res.ok) { toast({ type: 'error', title: 'Das Beheben wurde nicht fertig', text: 'Es steht im Verlauf, was schon passiert ist.' }); return; }
       ctx.emit('backups');
       // look again - with the fixes that ran, so the Doktor can say what changed
       const report = await o.scan(true, { mode: 'full', verify: { fixIds } }, true);
-      cache.fixResult = { verify: (report && report.verify) || null, run: res.result, fixIds, names: names(conf.pv), plan: conf.plan, undone: false, at: Date.now() };
+      await new Promise(r => setTimeout(r, 1000));   // the PC-Score card re-reads after a scan and counts up
+      let scoreAfter = null;
+      for (let i = 0; i < 10 && scoreAfter === null; i++) { scoreAfter = o.readScore ? o.readScore() : null; if (scoreAfter === null) await new Promise(r => setTimeout(r, 200)); }
+      cache.fixResult = { score: { before: scoreBefore, after: scoreAfter }, verify: (report && report.verify) || null, run: res.result, fixIds, names: names(conf.pv), plan: conf.plan, undone: false, at: Date.now() };
       cache.fixplan = null;
       await loadPlan();
       o.showOverview();
@@ -143,13 +147,20 @@ export function mountDoctorFix(ctx, o) {
     const skipped = ((runRes.actions || {}).results || []).filter(x => x.skipped).map(x => ({ name: r.names['action:' + x.id] || x.id, error: x.message }));
     const allGood = v && c.open === 0 && !failed.length;
     const state = r.undone ? 'undone' : allGood ? 'ok' : 'partial';
-    const head = r.undone ? 'Alles zurückgenommen.' : (v ? v.headline : 'Fertig.');
+    // "7 von 9 Problemen behoben, 2 brauchen dich" as the headline; what they are and what only shows its effect later below it
+    const part = [];
+    if (v && c.total) { part.push(c.fixed === c.total ? 'Alles behoben – ' + c.fixed + ' von ' + c.total + ' Problemen' : c.fixed + ' von ' + c.total + ' Problemen behoben'); if (c.done) part.push(c.done + ' erledigt'); if (c.open) part.push(c.open + (c.open === 1 ? ' braucht' : ' brauchen') + ' dich'); }
+    const head = r.undone ? 'Alles zurückgenommen.' : (v ? (part.length ? part.join(', ') : v.headline) : 'Fertig.');
+    const names3 = v ? (v.open || []).slice(0, 3).map(x => x.title) : [];
     const ring = h('div', { class: 'dr-result-ring', 'aria-hidden': 'true' }, icon(r.undone ? 'undo' : allGood ? 'check' : 'alert', 22));
     const card = h('section', { class: 'card dr-result', 'data-testid': 'doctor-result', 'data-state': state, 'aria-label': 'Ergebnis' });
-    const sub = r.undone ? 'Das Umkehrbare ist wieder wie vorher. Gelöschte Dateien und Windows-Werkzeuge bleiben getan.' : (runRes.durationMs ? 'Dauerte ' + Math.max(1, Math.round(runRes.durationMs / 1000)) + ' s' : '');
-    card.append(h('div', { class: 'dr-result-head' }, ring, h('div', {}, h('h3', { class: 'dr-result-title', 'data-testid': 'doctor-result-headline', text: head }), sub ? h('p', { class: 'dr-result-sub', text: sub }) : null)));
+    const sub = r.undone ? 'Das Umkehrbare ist wieder wie vorher. Gelöschte Dateien und Windows-Werkzeuge bleiben getan.' : ((names3.length ? 'Als Nächstes: ' + names3.join(' · ') + (v.open.length > 3 ? ' · …' : '') + '. ' : '') + (runRes.durationMs ? 'Das Beheben dauerte ' + Math.max(1, Math.round(runRes.durationMs / 1000)) + ' s.' : ''));
+    card.append(h('div', { class: 'dr-result-head' }, ring, h('div', {}, h('h3', { class: 'dr-result-title', 'data-testid': 'doctor-result-headline', text: head }), sub ? h('p', { class: 'dr-result-sub', 'data-testid': 'doctor-result-sub', text: sub }) : null)));
 
     // vorher / nachher
+    if (r.score && r.score.before !== null && r.score.after !== null && !r.undone) {
+      card.appendChild(h('p', { class: 'dr-fixsum', 'data-testid': 'doctor-result-score' }, icon('gauge', 15), h('span', { text: 'PC-Score: ' + r.score.before + ' → ' + r.score.after + (r.score.after > r.score.before ? ' (+' + (r.score.after - r.score.before) + ')' : r.score.after < r.score.before ? ' (−' + (r.score.before - r.score.after) + ')' : ' (unverändert)') + ' – er zählt Befunde und Einrichtung, keine FPS.' })));
+    }
     if (v && v.before && v.after && !r.undone) {
       const col = (title, cnt, tid) => h('div', { class: 'dr-ba-col', 'data-testid': tid }, h('h4', { text: title }),
         h('div', { class: 'dr-ba-chips' }, [

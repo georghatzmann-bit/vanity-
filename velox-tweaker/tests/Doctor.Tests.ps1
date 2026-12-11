@@ -521,6 +521,8 @@ Test-Case 'doctor' 'Reparaturen: Befunde mit echter, sicherer Lösung bekommen s
     Assert-Equal 'fast-startup-off' (Get-DoctorRepairIds $r 'uptime') 'Schnellstart'
     Assert-Equal 'startup-updaters,startup-launchers' (Get-DoctorRepairIds $r 'startup-many') 'Autostart'
     Assert-Equal 'disk-check' (Get-DoctorRepairIds $r 'disk-errors') 'Lesefehler: nur lesende Prüfung'
+    Assert-Equal 'time-sync' (Get-DoctorRepairIds $r 'time-stale') 'Uhr seit Wochen nicht abgeglichen'
+    Assert-Equal 'power-balanced' (Get-DoctorRepairIds $r 'power-saver') 'Energiesparmodus am Desktop'
     # what is NOT automatic, and why: drivers (never installed), BIOS, hardware, Windows version, UAC / SmartScreen (the user's own switch)
     foreach ($id in @('disk-failing', 'disk-wear', 'disk-hot', 'crash-power', 'crash-whea', 'gpu-driver-old', 'drivers-problem', 'win-unsupported', 'sec-secureboot', 'sec-uac', 'sec-smartscreen', 'pending-reboot', 'velox-update', 'sys-hdd')) {
         $rid = Get-DoctorRepairIds $r $id
@@ -580,7 +582,7 @@ Test-Case 'doctor' 'Reparaturen: "Alles beheben" = EIN Plan der Quelle doctor - 
     Assert-Equal 'doctor' $fp.plan.source 'Quelle'
     Assert-True ((Get-VxPlanSources).Contains('doctor') -and -not (Get-VxPlanSources)['doctor'].risky) 'Quelle doctor: nie riskante Tweaks'
     $ids = @($fp.entries | ForEach-Object { $_.fix })
-    foreach ($id in @('free-space', 'trim', 'defender-signatures', 'firewall-on', 'update-repair', 'system-files', 'fivem-cache', 'fast-startup-off', 'startup-updaters', 'startup-launchers', 'disk-check')) { Assert-True ($ids -contains $id) ('Eintrag ' + $id) }
+    foreach ($id in @('free-space', 'trim', 'defender-signatures', 'firewall-on', 'update-repair', 'system-files', 'fivem-cache', 'fast-startup-off', 'startup-updaters', 'startup-launchers', 'disk-check', 'time-sync', 'power-balanced')) { Assert-True ($ids -contains $id) ('Eintrag ' + $id) }
     foreach ($e in @($fp.entries)) {
         Assert-True ($e.why -and @($e.findings).Count -gt 0 -and @($e.items).Count -gt 0) ($e.fix + ': Begründung, Befund, Einträge')
         foreach ($it in @($e.items)) { Assert-True ([string]$it.reason -like 'Wegen „*' -and [string]$it.fix -eq [string]$e.fix) ($e.fix + ': jeder Punkt sagt, warum') }
@@ -594,7 +596,7 @@ Test-Case 'doctor' 'Reparaturen: "Alles beheben" = EIN Plan der Quelle doctor - 
     Assert-Equal $keys.Count @($keys | Select-Object -Unique).Count 'kein Eintrag doppelt'
     $pv = ConvertTo-VxPlanPreview $fp.plan
     Assert-Equal 'doctor' $pv.plan.source 'Vorschau behält die Quelle'
-    Assert-Equal 'Doktor: PC-Doktor: Alles beheben' $pv.journalLabel 'Verlauf-Bezeichnung'
+    Assert-Equal 'Doktor: Alles beheben' $pv.journalLabel 'Verlauf-Bezeichnung'
     Assert-Equal 0 @($pv.rejected).Count ('nichts abgelehnt: ' + ((@($pv.rejected | ForEach-Object { $_.id + ' ' + $_.reason })) -join '; '))
     Assert-True ($pv.counts.actions -ge 10 -and $pv.counts.will -ge 1 -and $pv.counts.extras -ge 2) ('Aktionen, Tweak und Autostart in einem Plan: ' + (ConvertTo-VxJson $pv.counts))
     Assert-True ($pv.needs.reboot -and $pv.maxRisk -eq 'moderate') 'Windows Update zurücksetzen: Neustart und mittleres Risiko stehen in der Vorschau'
@@ -616,7 +618,7 @@ Test-Case 'doctor' 'Reparaturen: "Alles beheben" = EIN Plan der Quelle doctor - 
     # only one fix
     $one = Get-VxDoctorFixPlan $r @{ only = @('trim') }
     Assert-Equal 1 @($one.entries).Count 'nur eine Reparatur'
-    Assert-Equal 'PC-Doktor: TRIM für die SSD sicherstellen' $one.plan.label 'Bezeichnung einer einzelnen Reparatur'
+    Assert-Equal 'TRIM für die SSD sicherstellen' $one.plan.label 'Bezeichnung einer einzelnen Reparatur'
     Assert-Equal 0 @($one.manual).Count 'bei einer einzelnen Reparatur keine „braucht dich“-Liste'
 }
 
@@ -628,7 +630,7 @@ Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, er
     $run = Invoke-VxPlanApplyJob @{ plan = $fp.plan }
     Assert-Equal 0 ([int]$run.counts.failed) ('nichts fehlgeschlagen: ' + (ConvertTo-VxJson $run.counts))
     Assert-True ($run.counts.actions -ge 10 -and $run.counts.extras -ge 2 -and $run.counts.on -ge 1) ('alles lief in einem Lauf: ' + (ConvertTo-VxJson $run.counts))
-    Assert-Equal 'Doktor: PC-Doktor: Alles beheben' $run.journalLabel 'Verlauf'
+    Assert-Equal 'Doktor: Alles beheben' $run.journalLabel 'Verlauf'
     Assert-True ($run.needs.reboot) 'Neustart empfohlen (Windows Update zurücksetzen)'
     Assert-True ($run.undoable -and @($run.backupIds).Count -ge 1) 'das Umkehrbare ist gesichert'
     $ids = @($fp.entries | ForEach-Object { $_.fix })
@@ -645,6 +647,7 @@ Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, er
     Assert-True (@($v.open | Where-Object { $_.id -eq 'disk-failing' })[0].state -eq 'needsYou') 'Hardware: braucht dich'
     Assert-True ($v.headline -match '^\d+ von \d+ Problemen behoben' -and $v.headline -match 'brauchen dich:') ('Überschrift: ' + $v.headline)
     Assert-Equal ([int]$v.counts.total) ([int]$v.counts.fixed + [int]$v.counts.done + [int]$v.counts.open) 'die Zahlen gehen auf'
+    Assert-True ([int]$v.before.counts.bad -eq [int]$before.counts.bad -and [int]$v.before.counts.bad -ge 3 -and [int]$v.after.counts.bad -eq [int]$after.counts.bad) ('vorher/nachher tragen die Bereichs-Zählung: ' + (ConvertTo-VxJson $v.before.counts) + ' -> ' + (ConvertTo-VxJson $v.after.counts))
     Assert-True ([int]$after.counts.bad -le [int]$before.counts.bad -and [int]$after.counts.warn -le [int]$before.counts.warn) 'danach nicht schlechter'
     Assert-True (-not (Get-DoctorRepairIds $after 'trim-off')) 'der behobene Befund ist weg'
     # a second look right away does not carry the old result
@@ -660,11 +663,11 @@ Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, er
 }
 
 Test-Case 'doctor' 'Reparaturen: Quelltext-Wächter - nur dokumentierte Windows-Befehle, keine Registry-Cleaner, keine Treiber, nichts Verstecktes' {
-    $allowed = @('Get-Command', 'Update-MpSignature', 'Get-MpPreference', 'Set-MpPreference', 'Get-MpComputerStatus', 'Set-NetFirewallProfile', 'Get-BitLockerVolume', 'Resume-BitLocker', 'Start-Sleep')
+    $allowed = @('Join-Path', 'Get-Command', 'Update-MpSignature', 'Get-MpPreference', 'Set-MpPreference', 'Get-MpComputerStatus', 'Set-NetFirewallProfile', 'Get-BitLockerVolume', 'Resume-BitLocker', 'Start-Sleep')
     $d = ConvertTo-VxHashtable (Read-VxJsonFile (Join-Path (Join-Path (Join-Path $AppRoot 'data') 'doctor') 'fixes.json'))
     $cat = Get-VxTweak 'repair.firewall-on'
     $null = New-DoctorContext 'sick'
-    $new = @('repair.defender-signatures', 'repair.defender-realtime-on', 'repair.firewall-on', 'repair.bitlocker-resume')
+    $new = @('repair.defender-signatures', 'repair.defender-realtime-on', 'repair.firewall-on', 'repair.bitlocker-resume', 'repair.power-balanced')
     foreach ($id in $new) {
         $t = Get-VxTweak $id
         Assert-True ($null -ne $t -and (Get-VxTweakKind $t) -eq 'action' -and [string]$t.risk -eq 'safe') ($id + ': sichere Einmal-Aktion im Katalog')

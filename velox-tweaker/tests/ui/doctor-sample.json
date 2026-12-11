@@ -253,6 +253,10 @@
               "files": false,
               "wu": false
             },
+            "power": {
+              "guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+              "name": "Ausbalanciert"
+            },
             "slow": [],
             "startupCount": 6,
             "trend": "same",
@@ -420,7 +424,13 @@
           }
         },
         "before": {
-          "counts": null
+          "counts": {
+            "bad": 0,
+            "good": 7,
+            "na": 1,
+            "unknown": 0,
+            "warn": 0
+          }
         },
         "counts": {
           "done": 0,
@@ -452,7 +462,7 @@
       "manual": [],
       "plan": {
         "items": [],
-        "label": "PC-Doktor: Alles beheben",
+        "label": "Alles beheben",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -478,7 +488,7 @@
       "manual": [],
       "plan": {
         "items": [],
-        "label": "PC-Doktor: Alles beheben",
+        "label": "Alles beheben",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -744,6 +754,10 @@
               "cbs": false,
               "files": false,
               "wu": false
+            },
+            "power": {
+              "guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+              "name": "Ausbalanciert"
             },
             "slow": [],
             "startupCount": 6,
@@ -1428,6 +1442,10 @@
               "files": false,
               "wu": false
             },
+            "power": {
+              "guid": "a1841308-3541-4fab-bc81-f71556f20b4a",
+              "name": "Energiesparmodus"
+            },
             "slow": [
               {
                 "count": 1,
@@ -1753,7 +1771,13 @@
           }
         },
         "before": {
-          "counts": null
+          "counts": {
+            "bad": 0,
+            "good": 4,
+            "na": 0,
+            "unknown": 0,
+            "warn": 4
+          }
         },
         "counts": {
           "done": 0,
@@ -1902,7 +1926,7 @@
       ],
       "plan": {
         "items": [],
-        "label": "PC-Doktor: Alles beheben",
+        "label": "Alles beheben",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -2127,7 +2151,7 @@
             "reason": "Wegen „Auf C: ist kaum noch Platz“: Löscht nur Zwischenspeicher, temporäre Dateien und Update-Reste, die Windows und Programme von selbst neu anlegen – nie deine eigenen Dateien. Gelöschtes kommt nicht zurück."
           }
         ],
-        "label": "PC-Doktor: Platz schaffen",
+        "label": "Platz schaffen",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -2539,6 +2563,10 @@
               "cbs": false,
               "files": false,
               "wu": false
+            },
+            "power": {
+              "guid": "a1841308-3541-4fab-bc81-f71556f20b4a",
+              "name": "Energiesparmodus"
             },
             "slow": [
               {
@@ -3886,6 +3914,10 @@
               "files": true,
               "wu": true
             },
+            "power": {
+              "guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+              "name": "Ausbalanciert"
+            },
             "slow": [
               {
                 "count": 2,
@@ -4502,16 +4534,22 @@
           }
         },
         "before": {
-          "counts": null
+          "counts": {
+            "bad": 3,
+            "good": 0,
+            "na": 1,
+            "unknown": 0,
+            "warn": 4
+          }
         },
         "counts": {
           "done": 1,
-          "fixed": 4,
+          "fixed": 6,
           "needsYou": 21,
           "new": 0,
           "notFixed": 1,
           "open": 22,
-          "total": 27
+          "total": 29
         },
         "done": [
           {
@@ -4545,6 +4583,15 @@
             "title": "TRIM ist ausgeschaltet"
           },
           {
+            "area": "startup",
+            "fixes": [
+              "power-balanced"
+            ],
+            "id": "power-saver",
+            "severity": "warn",
+            "title": "Der Energiesparmodus drosselt deinen PC"
+          },
+          {
             "area": "security",
             "fixes": [
               "firewall-on"
@@ -4561,6 +4608,15 @@
             "id": "sec-signatures",
             "severity": "warn",
             "title": "Virendefinitionen sind veraltet"
+          },
+          {
+            "area": "security",
+            "fixes": [
+              "time-sync"
+            ],
+            "id": "time-stale",
+            "severity": "warn",
+            "title": "Die Windows-Uhr wurde lange nicht abgeglichen"
           }
         ],
         "fixIds": [
@@ -4568,9 +4624,11 @@
           "firewall-on",
           "fivem-cache",
           "free-space",
+          "power-balanced",
+          "time-sync",
           "trim"
         ],
-        "headline": "4 von 27 Problemen behoben, 1 erledigt (die Wirkung zeigt sich erst im Alltag), 22 brauchen dich: „Samsung SSD 980 PRO 1TB“ meldet: Ausfall erwartet · Nicht behebbare Lesefehler auf „Samsung SSD 980 PRO 1TB“ · „Samsung SSD 980 PRO 1TB“ ist fast verbraucht (97 %)",
+        "headline": "6 von 29 Problemen behoben, 1 erledigt (die Wirkung zeigt sich erst im Alltag), 22 brauchen dich: „Samsung SSD 980 PRO 1TB“ meldet: Ausfall erwartet · Nicht behebbare Lesefehler auf „Samsung SSD 980 PRO 1TB“ · „Samsung SSD 980 PRO 1TB“ ist fast verbraucht (97 %)",
         "new": [],
         "open": [
           {
@@ -5574,7 +5632,7 @@
             "reason": "Wegen „Seit Monaten keine Windows-Updates“: Setzt die Update-Dienste und ihren Zwischenspeicher zurück – hilft, wenn Updates seit Monaten hängen. Danach Neustart und unter „Windows Update“ nach Updates suchen. Heruntergeladene Update-Dateien werden neu geholt."
           }
         ],
-        "label": "PC-Doktor: Alles beheben",
+        "label": "Alles beheben",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -5590,11 +5648,11 @@
     },
     "fixplan": {
       "counts": {
-        "entries": 9,
-        "findings": 10,
-        "items": 20,
+        "entries": 11,
+        "findings": 12,
+        "items": 22,
         "manual": 17,
-        "preselected": 5
+        "preselected": 7
       },
       "entries": [
         {
@@ -5898,6 +5956,70 @@
           "severity": 2,
           "verify": "none",
           "why": "FiveM lädt Server-Daten und Mods beim nächsten Start neu – ein kaputter Cache ist die häufigste Ursache für FiveM-Abstürze. Deine Einstellungen und Spielstände bleiben."
+        },
+        {
+          "admin": false,
+          "auto": false,
+          "deletes": false,
+          "duration": "unter 1 Min.",
+          "findings": [
+            {
+              "area": "startup",
+              "id": "power-saver",
+              "severity": "warn",
+              "title": "Der Energiesparmodus drosselt deinen PC"
+            }
+          ],
+          "fix": "power-balanced",
+          "items": [
+            {
+              "fix": "power-balanced",
+              "id": "repair.power-balanced",
+              "kind": "action",
+              "reason": "Wegen „Der Energiesparmodus drosselt deinen PC“: Der Energiesparmodus hält den Prozessor klein und bremst Spiele. „Ausbalanciert“ ist der Windows-Standard: volle Leistung, wenn sie gebraucht wird, Sparen im Leerlauf."
+            }
+          ],
+          "label": "Energieplan „Ausbalanciert“ einstellen",
+          "long": false,
+          "preselect": true,
+          "reboot": false,
+          "reversible": false,
+          "risk": "safe",
+          "severity": 2,
+          "verify": "finding",
+          "why": "Der Energiesparmodus hält den Prozessor klein und bremst Spiele. „Ausbalanciert“ ist der Windows-Standard: volle Leistung, wenn sie gebraucht wird, Sparen im Leerlauf."
+        },
+        {
+          "admin": true,
+          "auto": false,
+          "deletes": false,
+          "duration": "unter 1 Min.",
+          "findings": [
+            {
+              "area": "security",
+              "id": "time-stale",
+              "severity": "warn",
+              "title": "Die Windows-Uhr wurde lange nicht abgeglichen"
+            }
+          ],
+          "fix": "time-sync",
+          "items": [
+            {
+              "fix": "time-sync",
+              "id": "repair.time-sync",
+              "kind": "action",
+              "reason": "Wegen „Die Windows-Uhr wurde lange nicht abgeglichen“: Stellt die Windows-Uhr sofort nach dem Zeitserver (w32tm /resync) – hilft bei Zertifikats-Fehlern, Anmeldeproblemen und Spielservern, die eine genaue Uhrzeit verlangen."
+            }
+          ],
+          "label": "Uhrzeit mit dem Internet abgleichen",
+          "long": false,
+          "preselect": true,
+          "reboot": false,
+          "reversible": false,
+          "risk": "safe",
+          "severity": 2,
+          "verify": "finding",
+          "why": "Stellt die Windows-Uhr sofort nach dem Zeitserver (w32tm /resync) – hilft bei Zertifikats-Fehlern, Anmeldeproblemen und Spielservern, die eine genaue Uhrzeit verlangen."
         },
         {
           "admin": true,
@@ -6323,6 +6445,12 @@
             "reason": "Wegen „Seit Monaten keine Windows-Updates“: Erst repariert DISM den Komponentenspeicher von Windows, dann ersetzt SFC beschädigte Systemdateien. Beides sind offizielle Windows-Werkzeuge. Dauert lange (zusammen oft 20–60 Minuten), der PC bleibt benutzbar."
           },
           {
+            "fix": "power-balanced",
+            "id": "repair.power-balanced",
+            "kind": "action",
+            "reason": "Wegen „Der Energiesparmodus drosselt deinen PC“: Der Energiesparmodus hält den Prozessor klein und bremst Spiele. „Ausbalanciert“ ist der Windows-Standard: volle Leistung, wenn sie gebraucht wird, Sparen im Leerlauf."
+          },
+          {
             "fix": "fast-startup-off",
             "id": "power.fast-startup-off",
             "kind": "tweak",
@@ -6346,9 +6474,15 @@
             "id": "repair.defender-signatures",
             "kind": "action",
             "reason": "Wegen „Virendefinitionen sind veraltet“: Holt die neuesten Virendefinitionen direkt von Microsoft – der Windows Defender erkennt dann auch neue Schädlinge."
+          },
+          {
+            "fix": "time-sync",
+            "id": "repair.time-sync",
+            "kind": "action",
+            "reason": "Wegen „Die Windows-Uhr wurde lange nicht abgeglichen“: Stellt die Windows-Uhr sofort nach dem Zeitserver (w32tm /resync) – hilft bei Zertifikats-Fehlern, Anmeldeproblemen und Spielservern, die eine genaue Uhrzeit verlangen."
           }
         ],
-        "label": "PC-Doktor: Alles beheben",
+        "label": "Alles beheben",
         "options": {
           "allowRisky": false,
           "autopilot": false,
@@ -7294,6 +7428,10 @@
               "files": true,
               "wu": true
             },
+            "power": {
+              "guid": "a1841308-3541-4fab-bc81-f71556f20b4a",
+              "name": "Energiesparmodus"
+            },
             "slow": [
               {
                 "count": 2,
@@ -7446,6 +7584,31 @@
               "prio": 49,
               "severity": "warn",
               "title": "Dein PC startet immer langsamer"
+            },
+            {
+              "detail": "Der Energieplan „Energiesparmodus“ hält den Prozessor klein – Spiele ruckeln und alles fühlt sich zäh an. Bei einem Desktop-PC bringt er nichts. Der Plan „Ausbalanciert“ spart im Leerlauf trotzdem Strom.",
+              "fixes": [
+                {
+                  "admin": false,
+                  "auto": false,
+                  "deletes": false,
+                  "duration": "unter 1 Min.",
+                  "fix": "power-balanced",
+                  "kind": "repair",
+                  "label": "Energieplan „Ausbalanciert“ einstellen",
+                  "long": false,
+                  "preselect": true,
+                  "reboot": false,
+                  "reversible": false,
+                  "risk": "safe",
+                  "verify": "finding",
+                  "why": "Der Energiesparmodus hält den Prozessor klein und bremst Spiele. „Ausbalanciert“ ist der Windows-Standard: volle Leistung, wenn sie gebraucht wird, Sparen im Leerlauf."
+                }
+              ],
+              "id": "power-saver",
+              "prio": 47,
+              "severity": "warn",
+              "title": "Der Energiesparmodus drosselt deinen PC"
             },
             {
               "detail": "Jedes davon kostet Startzeit und läuft im Hintergrund mit. Schalte ab, was du nicht sofort nach dem Start brauchst.",
@@ -7816,6 +7979,31 @@
               "title": "Benutzerkontensteuerung fragt nie nach"
             },
             {
+              "detail": "Der letzte Abgleich mit dem Zeitserver war vor 43 Tagen (24.10.2026). Geht die Uhr falsch, scheitern Zertifikate, Anmeldungen und manche Spielserver.",
+              "fixes": [
+                {
+                  "admin": true,
+                  "auto": false,
+                  "deletes": false,
+                  "duration": "unter 1 Min.",
+                  "fix": "time-sync",
+                  "kind": "repair",
+                  "label": "Uhrzeit mit dem Internet abgleichen",
+                  "long": false,
+                  "preselect": true,
+                  "reboot": false,
+                  "reversible": false,
+                  "risk": "safe",
+                  "verify": "finding",
+                  "why": "Stellt die Windows-Uhr sofort nach dem Zeitserver (w32tm /resync) – hilft bei Zertifikats-Fehlern, Anmeldeproblemen und Spielservern, die eine genaue Uhrzeit verlangen."
+                }
+              ],
+              "id": "time-stale",
+              "prio": 52,
+              "severity": "warn",
+              "title": "Die Windows-Uhr wurde lange nicht abgeglichen"
+            },
+            {
               "detail": "SmartScreen warnt vor bekannten Schadprogrammen und gefälschten Downloads (z. B. „Cheats“ oder „FPS-Booster“ mit Virus). Es kostet keine Leistung.",
               "fixes": [
                 {
@@ -7912,7 +8100,7 @@
         "unknown": 0,
         "warn": 4
       },
-      "fixable": 13,
+      "fixable": 15,
       "fixture": "sick",
       "now": "2026-12-06T18:00:00",
       "probes": [],

@@ -456,6 +456,31 @@
           "timeoutSec": 300
         }
       ]
+    },
+    {
+      "id": "repair.power-balanced",
+      "name": "Energieplan „Ausbalanciert“ aktivieren",
+      "desc": "Schaltet vom „Energiesparmodus“ auf den Windows-Standard „Ausbalanciert“: Der Prozessor taktet wieder hoch, im Leerlauf wird trotzdem gespart.",
+      "info": "Entspricht powercfg /setactive SCHEME_BALANCED. Die Einstellungen der Pläne selbst bleiben unverändert; du kannst jederzeit in den Energieoptionen wechseln.",
+      "group": "Sicherheit & Schutz",
+      "kind": "action",
+      "impact": 2,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": [
+        "repair"
+      ],
+      "duration": "unter 1 Min.",
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "$exe = Join-Path $env:SystemRoot 'System32\\powercfg.exe'\n$null = & $exe /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>&1\nif ($LASTEXITCODE -ne 0) { throw ('powercfg konnte den Energieplan nicht umstellen (Code ' + $LASTEXITCODE + ').') }",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 60
+        }
+      ]
     }
   ]
 }

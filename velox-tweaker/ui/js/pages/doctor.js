@@ -43,7 +43,7 @@ const gb = (v) => v >= 100 ? fmtNumber(Math.round(v)) + ' GB' : fmtNumber(v, 1) 
 
 export default {
   id: 'doctor', title: 'PC-Doktor', icon: 'hz', desc: 'Gesundheit deines PCs – einfach erklärt',
-  keywords: 'pc doktor gesundheit health smart ssd festplatte verschleiß temperatur bluescreen absturz whea treiber geräte start bootzeit neustart sicherheit defender firewall uac smartscreen bitlocker akku batterie speicher platz analyse update version bericht teilen',
+  keywords: 'pc doktor gesundheit health smart ssd festplatte verschleiß temperatur bluescreen absturz whea treiber geräte start bootzeit neustart sicherheit defender firewall uac smartscreen bitlocker akku batterie speicher platz analyse update version bericht teilen beheben reparieren repair fix automatisch alles beheben',
   mount(el, ctx, opts) {
     const cache = ctx.cache.doctor || (ctx.cache.doctor = { report: null, export: '', area: 'overview', fixplan: null, fixResult: null });
     let tab = (opts && opts.area) || cache.area || 'overview';
@@ -66,7 +66,7 @@ export default {
       h('div', { class: 'dr-prog-row' }, spinner(12), progStep, h('span', { class: 'grow' }), progPct, stopBtn),
       h('div', { class: 'pbar', role: 'progressbar', 'aria-label': 'Fortschritt der Untersuchung' }, progFill));
     // VELOX 4.2: repairs - "Alles beheben", the result before / after, the automatic repairs (doctor-fix.js)
-    const fix = mountDoctorFix(ctx, { cache, panel: null, scan: (manual, params, quiet) => scan(manual, params, quiet), rerender: () => renderAll(), showOverview: () => { tab = 'overview'; cache.area = 'overview'; renderAll(); }, fixControl: (fx, host) => fixControl(fx, host), reboot: () => reboot() });
+    const fix = mountDoctorFix(ctx, { cache, panel: null, scan: (manual, params, quiet) => scan(manual, params, quiet), rerender: () => renderAll(), showOverview: () => { tab = 'overview'; cache.area = 'overview'; renderAll(); }, readScore: () => { const e = el.querySelector('[data-testid="score-value"]'); const n = e && !e._cu ? Number(String(e.textContent).replace(/\D/g, '')) : NaN; return Number.isFinite(n) && String(e.textContent).trim() !== '–' ? n : null; }, fixControl: (fx, host) => fixControl(fx, host), reboot: () => reboot() });
     // VELOX 4: the PC-Score is the ONE headline number over everything the Doktor looks at (details = scoreCard.el below the hero)
     const scoreCard = mountScoreCard(ctx, { head: true });
     const hero = h('section', { class: 'card dr-hero', 'aria-label': 'Gesamtbefund' },
@@ -446,7 +446,7 @@ export default {
         if (acts.children.length) body.insertBefore(acts, body.querySelector('.dr-steps'));
         list.appendChild(row);
       }
-      append(panel, wcard, section('Schutz', 'Der PC-Doktor schaltet nichts ab und nichts an – er zeigt nur, wo du selbst nachschauen solltest.', list));
+      append(panel, wcard, section('Schutz', 'Hier siehst du, was in Ordnung ist. Was sich sicher beheben lässt, beheben die Befunde oben – erst nach einer Vorschau. Der Rest steht mit dem nächsten Schritt da.', list));
     }
 
     // ---------------------------------------------------------------- battery

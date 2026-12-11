@@ -640,6 +640,12 @@ function Get-VxDrStartupArea($Raw, $Data, $Now) {
     } elseif ($fr) {
         [void]$f.Add((New-VxDrFinding 'pending-files' 'info' 'Ein Programm wartet auf einen Neustart' 'Ein Installer möchte beim nächsten Start Dateien ersetzen. Starte bei Gelegenheit neu.' @() 15))
     }
+    # Energieplan (VELOX 4.2): the Windows power saver limits the processor - pointless on a desktop PC
+    $pw = Get-VxProp $Raw 'power'
+    $pwGuid = ([string](Get-VxProp $pw 'guid' '')).ToLowerInvariant()
+    if ($pwGuid -eq 'a1841308-3541-4fab-bc81-f71556f20b4a' -and [string](Get-VxProp $Raw 'formFactor' 'desktop') -ne 'laptop') {
+        [void]$f.Add((New-VxDrFinding 'power-saver' 'warn' 'Der Energiesparmodus drosselt deinen PC' 'Der Energieplan „Energiesparmodus“ hält den Prozessor klein – Spiele ruckeln und alles fühlt sich zäh an. Bei einem Desktop-PC bringt er nichts. Der Plan „Ausbalanciert“ spart im Leerlauf trotzdem Strom.' @() 47))
+    }
     # uptime
     $os = Get-VxProp $Raw 'os'
     $lastBoot = ConvertTo-VxDrIso (Get-VxProp $os 'lastBoot')
@@ -666,6 +672,7 @@ function Get-VxDrStartupArea($Raw, $Data, $Now) {
         uptimeHours = $upH; lastBoot = $lastBoot; fastStartup = $fast
         pending = [ordered]@{ cbs = $cbs; wu = $wu; files = $fr; any = ($cbs -or $wu) }
         startupCount = $sc
+        power = $(if ($null -ne $pw) { [ordered]@{ guid = $pwGuid; name = [string](Get-VxProp $pw 'name' '') } } else { $null })
     }
     $area = New-VxDrArea 'startup' 'Start & Laufzeit' $f $data $summary
     if ($boots.Count -eq 0 -and $null -eq $upH -and $area.grade -eq 'good') { $area.grade = 'unknown' }
@@ -833,6 +840,16 @@ function Get-VxDrSecurityArea($Raw, $Data, $Bios, $Now) {
         $checks += (New-VxDrCheck 'smartscreen' 'SmartScreen' 'warn' 'aus' $txt @($secFix))
         [void]$f.Add((New-VxDrFinding 'sec-smartscreen' 'warn' 'SmartScreen ist aus' $txt @($secFix) 45))
     } else { $checks += (New-VxDrCheck 'smartscreen' 'SmartScreen' 'ok' 'an' 'Warnt vor bekannten Schadprogrammen.') }
+    # --- Uhrzeit-Abgleich (VELOX 4.2): a clock that has not been synchronised for weeks breaks certificates, log-ins and game servers
+    $tm = Get-VxProp $Raw 'time'
+    $tmLast = Get-VxProp $tm 'lastSync'
+    $tmAge = $null
+    if ($null -ne $tmLast) { $tmAge = Get-VxDrDays $tmLast $Now }
+    if ($null -ne $tmAge -and $tmAge -gt 14) {
+        $sev = 'info'
+        if ($tmAge -gt 30) { $sev = 'warn' }
+        [void]$f.Add((New-VxDrFinding 'time-stale' $sev 'Die Windows-Uhr wurde lange nicht abgeglichen' ('Der letzte Abgleich mit dem Zeitserver war vor {0} ({1}). Geht die Uhr falsch, scheitern Zertifikate, Anmeldungen und manche Spielserver.' -f (Format-VxDrAge $tmAge), (Format-VxDrDate $tmLast)) @() $(if ($sev -eq 'warn') { 52 } else { 22 })))
+    }
     # --- Secure Boot / TPM / BitLocker from the BIOS-Optimierer (core/Bios.ps1)
     $biosFix = New-VxDrFix 'page' 'BIOS-Check öffnen' @{ page = 'bios' }
     $sb = [string](Get-VxProp (Get-VxProp $Bios 'firmware') 'secureBoot' 'unknown')

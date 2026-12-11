@@ -24,7 +24,7 @@ function Get-VxMaintItems {
             adminNote = 'Die Windows-Ordner (Windows\Temp, Absturzdumps, Fehlerberichte) räumt VELOX nur auf, wenn du es selbst öffnest und „Jetzt ausführen“ klickst.'
             defaults = [ordered]@{ freq = 'weekly'; day = 7; dom = 1; time = '19:00' } }
         [ordered]@{ id = 'doctor'; name = 'PC-Doktor-Untersuchung'; icon = 'hz'; admin = $false
-            desc = 'Untersucht deinen PC wie der PC-Doktor und merkt sich den Befund. Es wird nur gelesen, nichts verändert.'
+            desc = 'Untersucht deinen PC wie der PC-Doktor und merkt sich den Befund. Standardmäßig wird nur gelesen, nichts verändert – „Sicheres automatisch beheben“ schaltest du auf der Seite PC-Doktor ein.'
             adminNote = 'Ohne Administratorrechte kann der PC-Doktor ein paar Bereiche nicht lesen – die zeigt er dann als „nicht gemessen“ statt zu raten.'
             defaults = [ordered]@{ freq = 'monthly'; day = 7; dom = 1; time = '19:15'; autofix = $false } }
         [ordered]@{ id = 'score'; name = 'PC-Score prüfen'; icon = 'gauge'; admin = $false

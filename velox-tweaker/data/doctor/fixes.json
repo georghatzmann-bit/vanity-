@@ -79,6 +79,18 @@
       "risk": "safe", "reversible": false, "deletes": true, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": false, "verify": "none",
       "items": [ { "kind": "action", "id": "games.fivem-cache-clean" }, { "kind": "action", "id": "games.fivem-crashes-clean" } ]
     },
+    "time-sync": {
+      "label": "Uhrzeit mit dem Internet abgleichen",
+      "why": "Stellt die Windows-Uhr sofort nach dem Zeitserver (w32tm /resync) – hilft bei Zertifikats-Fehlern, Anmeldeproblemen und Spielservern, die eine genaue Uhrzeit verlangen.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.time-sync" } ]
+    },
+    "power-balanced": {
+      "label": "Energieplan „Ausbalanciert“ einstellen",
+      "why": "Der Energiesparmodus hält den Prozessor klein und bremst Spiele. „Ausbalanciert“ ist der Windows-Standard: volle Leistung, wenn sie gebraucht wird, Sparen im Leerlauf.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": false, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.power-balanced" } ]
+    },
     "startup-updaters": {
       "label": "Überflüssige Updater beim Start abschalten",
       "why": "Diese Programme starten mit Windows nur, um nach Updates zu schauen – das geht auch später. Abgeschaltet sind sie nicht gelöscht; im Verlauf kannst du sie wieder einschalten.",
@@ -99,6 +111,8 @@
     "space-cleanable": ["free-space"],
     "trim-off": ["trim"],
     "uptime": ["fast-startup-off"],
+    "time-stale": ["time-sync"],
+    "power-saver": ["power-balanced"],
     "sec-signatures": ["defender-signatures"],
     "sec-av-off": ["defender-realtime"],
     "sec-firewall": ["firewall-on"],
@@ -141,6 +155,8 @@
     "velox-update": "Das neue VELOX-Setup herunterladen und starten – VELOX aktualisiert sich nie heimlich selbst.",
     "pending-reboot": "PC neu starten (speichere vorher alles) – VELOX startet nie von selbst neu.",
     "pending-files": "Bei Gelegenheit neu starten.",
+    "time-stale": "Die Zeit lässt sich nicht abgleichen: Internet und die Zeitdienst-Einstellungen prüfen (Einstellungen › Zeit und Sprache › „Jetzt synchronisieren“).",
+    "power-saver": "Unter Einstellungen › System › Netzbetrieb den Energiemodus selbst auf „Ausbalanciert“ oder „Beste Leistung“ stellen.",
     "uptime": "Einmal richtig neu starten (nicht „Herunterfahren“, wenn der Schnellstart an ist).",
     "boot-slow": "Im Autostart die Programme abschalten, die du nicht sofort brauchst.",
     "boot-trend": "Im Autostart nachsehen, was seit ein paar Wochen neu dazugekommen ist.",

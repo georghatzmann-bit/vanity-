@@ -44,6 +44,8 @@
     "slow": []
   },
   "pending": { "cbs": false, "wu": false, "fileRename": false, "fastStartup": false, "hibernate": false },
+  "power": { "guid": "381b4222-f694-41f0-9685-ff5bb260df2e", "name": "Ausbalanciert" },
+  "time": { "service": "Running", "startType": "Manual", "lastSync": "2026-12-05T20:02:10" },
   "startupCount": 6,
   "security": {
     "uac": { "lua": 1, "consentAdmin": 5, "secureDesktop": 1 },

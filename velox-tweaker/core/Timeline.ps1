@@ -33,6 +33,7 @@ function Get-VxTimelineClass([string]$Kind, [string]$Label) {
             if ($Label -match '^Preset') { return @{ type = 'preset'; group = 'presets'; source = 'Presets'; icon = 'stack' } }
             if ($Label -match '^Profil') { return @{ type = 'profile'; group = 'presets'; source = 'Profil teilen'; icon = 'share' } }
             if ($Label -match '^Einrichtung') { return @{ type = 'setup'; group = 'presets'; source = 'Einrichtungs-Assistent'; icon = 'rocket' } }
+            if ($Label -match '^Doktor') { return @{ type = 'doctor-fix'; group = 'checks'; source = 'PC-Doktor'; icon = 'hz' } }   # VELOX 4.2: "Alles beheben" of the PC-Doktor
             if ($Label -match '^(KI|Smart)') { return @{ type = 'plan'; group = 'presets'; source = 'KI-Optimierer'; icon = 'brain' } }
             return @{ type = 'tweak-on'; group = 'tweaks'; source = 'Tweaks'; icon = 'bolt' }
         }

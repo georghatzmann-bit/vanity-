@@ -237,6 +237,7 @@ Verlauf keeps telling them apart), a restore point bucket and whether risky twea
 | `profile` | `Profil: {label}` | preset | never |
 | `apps` Apps entfernen | `{label}` | toggles | never |
 | `network`, `game`, `maintenance` | `{label}` / `Wartung: {label}` | plan / toggles / toggles | never |
+| `doctor` PC-Doktor „Alles beheben“ (VELOX 4.2) | `Doktor: {label}` | plan | never (the Doktor only offers safe and moderate repairs, see §7c) |
 
 **The package "Maximum - alles rausholen" and its risk row (VELOX 4.1).** `data/presets.json` base `maximum` extends `competitive`
 (Esport) and holds every safe and moderate performance tweak - never a risky one and never one that lowers protection (`ids` is checked
@@ -453,6 +454,36 @@ Full contract: `docs/ARCHITECTURE.md` section 9b. Structure only:
   print, phone, re-check), "Dein Plan" step by step.
 
 ---
+
+## 7c. PC-Doktor repariert (VELOX 4.2)
+
+The Doktor finds problems and - where there is a safe, real solution - repairs them with ONE click, **through the Plan-Motor and nothing else**.
+No repair job, no second executor, no new journal op: the register has no new job type for it.
+
+- **Data, not code.** `data/doctor/fixes.json` maps a finding to one or more repairs (`findings`), and a repair to plan items (`fixes`):
+  catalog actions (`repair.*`, `cleanup.*`, `memory.trim-now`, `games.*`), catalog tweaks (`power.fast-startup-off`) and Autostart entries (kind `startup`, found
+  by a name pattern). Each repair says `risk`, `reversible`, `deletes`, `reboot`, `duration`, `long`, `preselect`, `auto`, `admin`, `verify`. New system
+  commands (Defender definitions / real-time protection, firewall, BitLocker resume, power plan) are **catalog actions** in `data/tweaks/repair.json`
+  (documented Windows cmdlets only, ASCII scripts, run in their own powershell.exe with a timeout - exactly like every other repair action).
+  Drivers, BIOS, hardware and Windows versions have **no** repair: the finding's `manual` text names the exact next step and links (vendor page, BIOS-Check).
+- **The report only describes.** `Add-VxDoctorRepairs` (core/DoctorReport.ps1) appends a fix of kind `repair` (`{ kind, fix, label, why, risk, reversible, deletes,
+  reboot, duration, long, preselect, auto, admin, verify }`) to every finding that has one; `report.fixable` counts them. Doctor.ps1 / DoctorReport.ps1 still hold
+  no mutating command (`tests/Doctor.Tests.ps1` guards it, and that the repairs only name catalog ids of allowed commands).
+- **One plan.** `GET /api/doctor/fixplan` (`Get-VxDoctorFixPlan`) -> `{ plan (source 'doctor'), entries:[ repair + findings + items with reason ], manual:[ finding +
+  next ], counts }`. The UI (`ui/js/pages/doctor-fix.js`, component of the page doctor) shows it in the ONE preview (`ctx.plan.review` with `groups` = a card per
+  repair: reason, risk, duration, restart yes/no, "Nicht rückgängig", "Löscht Dateien"; only `preselect` cards ticked; a section "Das kannst nur du"), runs it with
+  `ctx.plan.run` (restore point by policy, journal, verify) and asks the Doktor to look again: `doctor-scan { mode:'full', verify:{ fixIds } }` adds
+  `report.verify = Compare-VxDoctorReports before after fixIds`: `fixed`, `done` (the repair ran but its effect cannot be measured - history findings, repair tools),
+  `open` (`notFixed` = tried, still reported; `needsYou` = no repair) with `next`, `new`, counts and the headline "x von y Problemen behoben, z brauchen dich".
+  A finding's own "Beheben" is the same flow with `only`. "Alles rückgängig" is `plan-undo` of that run (what is not undoable says so on the card).
+- **Test mode.** `Add-VxDoctorSimDone` (called by the Plan-Motor in Simulate only) remembers what ran; `Update-VxDoctorSimHeal` lets the fixture PC heal in the next scan -
+  never on a real PC. What cannot be healed by the repair in real life (Windows Update reset installs no updates) stays open in the simulation too.
+- **Automatic.** The Doktor's Wartungsaufgabe has the flag `autofix` (default OFF, only that item has it; `POST /api/maintenance/schedule { item:'doctor', autofix }`).
+  A run (`Invoke-VxDoctorAutoFix`) scans, builds the plan with `auto:true` (fixes with `auto`: safe, nothing deleted, no restart, not long) and - for a scheduled run, which
+  never elevates - without what needs administrator rights ("wartet auf dich" in the log); then plan, re-scan, summary in the Wartungsprotokoll and Verlauf. The
+  report that the re-scan saves feeds the area dots (`core/Hints.ps1`).
+- **Honest by construction.** No registry cleaner, no driver install, no restart by itself, nothing that deletes files without the preview; nothing risky is ever
+  in the plan (`doctor` is a source with `risky:false`); the preselection is safe-only; long or restart repairs are ticked by the user.
 
 ## 8. Offene Entscheidungen (owner)
 
