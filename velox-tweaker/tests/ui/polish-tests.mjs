@@ -78,6 +78,22 @@ export function registerPolish(H) {
     assert(Math.abs(w.setup - w.theme) < 4, 'the setup card is as wide as the look card: ' + JSON.stringify(w));
   });
 
+  // At 900 px wide only the open tab keeps its word (css/lab.css): the others are bare icons. Each one must still say what it is
+  // (tooltip + accessible name), or a gamer on a small window has to guess which icon is "Bufferbloat" and which is "Verlauf".
+  test('Feinschliff: Netzwerk- und Messen-Reiter ohne Text (schmales Fenster) haben Tooltip und Namen', async (t) => {
+    const bad = [];
+    for (const id of ['network', 'lab']) {
+      const page = await openApp(t, id, { viewport: { width: 900, height: 600 } });
+      await page.waitForSelector('.lab-tab', { timeout: 30000 });
+      const tabs = await page.$$eval('.lab-tab', els => els.map(e => ({ label: e.textContent.trim(), title: e.getAttribute('title') || '', aria: e.getAttribute('aria-label') || '', hidden: getComputedStyle(e.querySelector('span')).display === 'none' })));
+      assert(tabs.length >= 3, id + ': tabs are there (' + tabs.length + ')');
+      assert(tabs.some(x => x.hidden), id + ': at 900 px some tab labels are hidden (the case this test is about)');
+      for (const x of tabs) if (!x.label || x.title !== x.label || x.aria !== x.label) bad.push(id + ': tab "' + x.label + '" title="' + x.title + '" aria-label="' + x.aria + '"');
+      await page.context().close();
+    }
+    assert(!bad.length, bad.join(' | '));
+  });
+
   // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
   // touch another owner's switch (core/Extras.ps1) - the card must say so instead of "wieder normal" (it once told a lie and changed nothing).
   test('Spiele: Vorrang durch eine Anpassung - "Rückgängig" auf der Karte sagt ehrlich, woher er kommt, und führt zur Anpassung', async (t) => {

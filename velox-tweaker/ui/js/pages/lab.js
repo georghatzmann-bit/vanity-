@@ -237,7 +237,7 @@ function mountLab(el, ctx, only) {
       h('div', { class: 'lab-hero-side' }, heroMode, heroTool));
     const tabBar = h('div', { class: 'lab-tabs', role: 'tablist', 'aria-label': 'Messungen' });
     for (const t of TABS) {
-      const b = h('button', { class: 'lab-tab', type: 'button', role: 'tab', id: 'lab-tab-' + t.id, 'aria-controls': 'lab-panel', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1', 'data-tab': t.id },
+      const b = h('button', { class: 'lab-tab', type: 'button', role: 'tab', id: 'lab-tab-' + t.id, 'aria-controls': 'lab-panel', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1', 'data-tab': t.id, title: t.label, 'aria-label': t.label },
         icon(t.icon, 17), h('span', { text: t.label }));
       b.addEventListener('click', () => select(t.id, true));
       b.addEventListener('keydown', (e) => {

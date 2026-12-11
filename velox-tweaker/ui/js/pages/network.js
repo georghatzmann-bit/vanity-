@@ -232,7 +232,7 @@ export default {
       const panel = h('div', { class: 'nw-panel', role: 'tabpanel', 'data-testid': 'net-panel' });
       let panelCleanup = null;
       for (const t of TABS) {
-        const b = h('button', { class: 'lab-tab', type: 'button', role: 'tab', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1', 'data-tab': t.id }, icon(t.icon, 17), h('span', { text: t.label }));
+        const b = h('button', { class: 'lab-tab', type: 'button', role: 'tab', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1', 'data-tab': t.id, title: t.label, 'aria-label': t.label }, icon(t.icon, 17), h('span', { text: t.label }));
         b.addEventListener('click', () => select(t.id));
         b.addEventListener('keydown', (e) => {
           const i = TABS.findIndex(x => x.id === t.id); let n = null;
