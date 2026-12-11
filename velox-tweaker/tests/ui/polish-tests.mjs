@@ -115,6 +115,21 @@ export function registerPolish(H) {
     }
   });
 
+  // "vor 60 Minuten" / "vor 24 Stunden" / "vor 30 Tagen" came from rounding at the edge of the next unit
+  test('Feinschliff: "vor ..." rundet nie in die nächste Einheit (59 Min, 23 Std, 29 Tage)', async (t) => {
+    const page = await openApp(t, 'overview');
+    const got = await page.evaluate(async () => {
+      const ui = await import('/js/ui.js');
+      const ago = (sec) => ui.fmtRelative(new Date(Date.now() - sec * 1000).toISOString());
+      return { m: ago(3570), h: ago(86350), d: ago(29.6 * 86400), one: ago(90), hour1: ago(3700), day1: ago(90000), now: ago(20), old: ago(40 * 86400) };
+    });
+    assert(got.m === 'vor 59 Minuten', 'minutes: ' + got.m);
+    assert(got.h === 'vor 23 Stunden', 'hours: ' + got.h);
+    assert(got.d === 'vor 29 Tagen', 'days: ' + got.d);
+    assert(got.one === 'vor 1 Minute' && got.hour1 === 'vor 1 Stunde' && got.day1 === 'vor 1 Tag' && got.now === 'gerade eben', JSON.stringify(got));
+    assert(/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(got.old), 'older than 30 days is a date: ' + got.old);
+  });
+
   // A game whose CPU priority comes from an Anpassung (a Paket / the KI-Vorschlag set "games.cs2-priority"): "Rückgängig" on the card does not
   // touch another owner's switch (core/Extras.ps1) - the card must say so instead of "wieder normal" (it once told a lie and changed nothing).
   test('Spiele: Vorrang durch eine Anpassung - "Rückgängig" auf der Karte sagt ehrlich, woher er kommt, und führt zur Anpassung', async (t) => {

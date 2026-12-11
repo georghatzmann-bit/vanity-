@@ -72,9 +72,10 @@ export function fmtRelative(s) {
   if (!d) return 'noch nie';
   const diff = (Date.now() - d.getTime()) / 1000;
   if (diff < 60) return 'gerade eben';
-  if (diff < 3600) { const m = Math.round(diff / 60); return 'vor ' + m + (m === 1 ? ' Minute' : ' Minuten'); }
-  if (diff < 86400) { const hh = Math.round(diff / 3600); return 'vor ' + hh + (hh === 1 ? ' Stunde' : ' Stunden'); }
-  const days = Math.round(diff / 86400);
+  // floor, not round: 59.5 minutes is not "vor 60 Minuten" and 23.6 hours is not "vor 24 Stunden"
+  if (diff < 3600) { const m = Math.floor(diff / 60); return 'vor ' + m + (m === 1 ? ' Minute' : ' Minuten'); }
+  if (diff < 86400) { const hh = Math.floor(diff / 3600); return 'vor ' + hh + (hh === 1 ? ' Stunde' : ' Stunden'); }
+  const days = Math.floor(diff / 86400);
   if (days < 30) return 'vor ' + days + (days === 1 ? ' Tag' : ' Tagen');
   return d.toLocaleDateString('de-DE');
 }
