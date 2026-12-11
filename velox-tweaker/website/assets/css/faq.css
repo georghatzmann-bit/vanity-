@@ -6,3 +6,14 @@
 .release .fine { margin-top: 12px; font-size: .875rem; color: var(--text-3); }
 .faq-top + .section { border-top: 1px solid var(--line); }
 .section-body { min-width: 0; }
+/* the changelog shows the newest three versions; everything older folds away (still on the page, one click) */
+.older { border-top: 1px solid var(--line); }
+.older summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 14px 0; cursor: pointer; list-style: none; font: 600 1.0625rem/1.35 var(--font); }
+.older summary::-webkit-details-marker { display: none; }
+.older summary:hover { color: var(--accent-text); }
+.older summary .fine { margin-left: auto; font-size: .875rem; font-weight: 500; color: var(--text-3); }
+.older .plus { position: relative; width: 20px; height: 20px; flex: none; }
+.older .plus::before, .older .plus::after { content: ""; position: absolute; left: 3px; right: 3px; top: 9px; height: 2px; background: currentColor; transition: transform var(--t-mid) var(--ease); }
+.older .plus::after { transform: rotate(90deg); }
+.older[open] .plus::after { transform: rotate(0); }
+.older .changelog { border-top: 1px solid var(--line); }

@@ -52,7 +52,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 2. **Changelog:** in `faq.html` im Abschnitt `id="changelog"`. Der neueste Eintrag trägt `release latest` mit Datum. Eine Version, die noch
    nicht veröffentlicht ist, steht als `release upcoming` mit `<span class="tag-up">Demnächst</span>` und dem Absatz „Noch nicht
    veröffentlicht …“ davor; beim Release: Klasse `upcoming` durch `latest` ersetzen, „Demnächst“ gegen `<time datetime="JJJJ-MM-TT">Datum</time>` tauschen,
-   den Absatz löschen und `latest` vom vorigen Eintrag entfernen. Der Test erlaubt höchstens einen `upcoming`-Eintrag, und der muss
+   den Absatz löschen und `latest` vom vorigen Eintrag entfernen. Offen stehen die neuesten Versionen (höchstens vier), ältere (3.0.0 und früher) sind im `<details class="older">` am Ende der Liste eingeklappt – bei einem Release den ältesten offenen Eintrag in die Details verschieben (Reihenfolge absteigend, der Test prüft das). Der Test erlaubt höchstens einen `upcoming`-Eintrag, und der muss
    neuer als die veröffentlichte Version sein.
 3. **Download-Link:** zeigt im Moment auf den Branch `claude/new-session-apxmkj`. Wenn alles in `main` landet, wird daraus
    `https://github.com/georghatzmann-bit/vanity-/raw/main/velox-tweaker/dist/VeloxSetup.exe` (in `config.js` **und** in

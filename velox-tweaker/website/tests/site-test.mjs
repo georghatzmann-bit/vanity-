@@ -83,7 +83,12 @@ check(`faq.html: the "latest" changelog entry (${latest}) = current version`, la
   const upcoming = [...faq.matchAll(/class="release upcoming">\s*<div class="release-meta"><span class="ver">([^<]+)<\/span><span class="tag-up">Demnächst<\/span>/g)].map((m) => m[1]);
   check('faq.html: the latest changelog entry is the released version and has a date', new RegExp(`class="release latest">\\s*<div class="release-meta"><span class="ver">${cfgVersion.replace(/\./g, '\\.')}</span><time datetime="\\d{4}-\\d{2}-\\d{2}">`).test(faq));
   check('faq.html: at most one "upcoming" entry; it is newer than the released version and says honestly that it is not released yet', (faq.match(/class="release upcoming"/g) || []).length === upcoming.length && upcoming.length <= 1 && upcoming.every((v) => semver(v) > semver(cfgVersion)) && (upcoming.length === 0 || /Noch nicht veröffentlicht/.test(faq)), upcoming.join(','));
-  check('faq.html: VELOX 4 is in the changelog - announced as the upcoming entry until it is released, then as a dated release entry', upcoming.includes('4.0.0') || (semver(cfgVersion) >= semver('4.0.0') && /<span class="ver">4\.0\.0<\/span><time datetime="\d{4}-\d{2}-\d{2}">/.test(faq)));
+  { // the changelog stays short to read: the newest versions are open, 3.x and older fold into one <details> (still on the page)
+  const log = (faq.match(/<ol class="changelog">[\s\S]*?<\/ol>/) || [''])[0], older = (faq.match(/<details class="older">[\s\S]*?<\/details>/) || [''])[0];
+  const open = [...log.matchAll(/<span class="ver">([^<]+)</g)].map((m) => m[1]), folded = [...older.matchAll(/<span class="ver">([^<]+)</g)].map((m) => m[1]);
+  check(`faq.html: the changelog shows ${open.length} versions open (${open.join(', ')}); ${folded.length} older ones are folded into <details class="older"> and none is lost`, open.length >= 2 && open.length <= 4 && folded.length >= 8 && folded.at(-1) === '1.1.0' && /<summary>/.test(older) && [...open, ...folded].every((v, i, a) => i === 0 || semver(v) < semver(a[i - 1])), open.join(',') + ' | ' + folded.join(','));
+}
+check('faq.html: VELOX 4 is in the changelog - announced as the upcoming entry until it is released, then as a dated release entry', upcoming.includes('4.0.0') || (semver(cfgVersion) >= semver('4.0.0') && /<span class="ver">4\.0\.0<\/span><time datetime="\d{4}-\d{2}-\d{2}">/.test(faq)));
 }
 
 // the numbers on the faq page come from data/
@@ -884,7 +889,7 @@ console.log('\nBIOS checklist');
 // ---- polish (4.2): the hero fits every screen, text keeps AA contrast in all eight colour themes, nothing tiny, tiles line up
 console.log('\nPolish: hero fit, contrast in all themes, type size, tile alignment');
 {
-  const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [820, 1180], [1024, 768], [1280, 600], [844, 390], [1440, 900], [1920, 1080]];
+  const SIZES = [[320, 568], [360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [820, 1180], [1024, 768], [1280, 600], [844, 390], [1440, 900], [1920, 1080]];
   for (const [width, height] of SIZES) {
     const { ctx, page, errors } = await newPage({ width, height, touch: width < 800 });
     await page.goto(server.url);
@@ -946,6 +951,16 @@ console.log('\nPolish: hero fit, contrast in all themes, type size, tile alignme
     await page.waitForSelector('#bios-app:not([hidden])');
     const bad = await page.evaluate(contrastOf);
     check(`contrast ${theme} BIOS checklist 390: all text reaches WCAG AA`, bad.length === 0, bad.slice(0, 4).join(' | '));
+    await ctx.close();
+  }
+
+  // no word, heading or button is cut off at the right edge (the page clips sideways overflow, so a long word like "Datenschutzerklärung" would just vanish)
+  for (const [width, pg] of [...[320, 360, 390].flatMap((w) => ['index.html', 'faq.html', 'impressum.html', 'datenschutz.html', 'bios.html', 'does-not-exist'].map((p) => [w, p])), ...[720, 820, 900, 960, 1024, 1100, 1280, 1440].map((w) => [w, 'index.html'])]) {
+    const { ctx, page } = await newPage({ width, height: 800, reduced: true, touch: width < 800 });
+    await page.goto(server.url + pg);
+    await page.waitForTimeout(300);
+    const cut = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3, h4, p, li, dd, dt, summary, a.btn, button, .seg-btn, .tile, .chipbtn')].filter((e) => { if (e.closest('.visually-hidden, thead, [hidden]')) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !['auto', 'scroll'].includes(cs.overflowX); }).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).slice(0, 20) + ' "' + e.textContent.trim().slice(0, 24) + '" ' + e.scrollWidth + '>' + e.clientWidth).slice(0, 4));
+    check(`nothing is cut off sideways: ${pg} at ${width} px`, cut.length === 0, cut.join(' | '));
     await ctx.close();
   }
 
