@@ -21,7 +21,11 @@
 function Get-VxAnalysisFile { return (Get-VxDataPath ('ai-analysis-' + (Get-VxModeTag) + '.json')) }
 
 # BIOS goals that are never automatic and never ticked for the user: everything about voltages, clocks, limits, fans, RAM timings.
-function Get-VxAnalyzeNeverAuto { return @('power-limits', 'mem-timings', 'amd-pbo', 'x3d-locked', 'fan-curve') }
+function Get-VxAnalyzeNeverAuto {
+    $ids = @('power-limits', 'mem-timings', 'amd-pbo', 'x3d-locked', 'fan-curve')
+    try { $ids = @($ids + @((Get-VxBiosOptionalData).limits.manualIds) | Select-Object -Unique) } catch { $null = $_ }
+    return $ids
+}
 
 function Get-VxAnalysisReadStore {
     $f = Get-VxAnalysisFile
@@ -142,6 +146,18 @@ function Get-VxAnalyzeFacts([string]$Goal, [string]$Text, [bool]$AllowRisky) {
                 note = [string]$r.note; neededBy = @($r.neededBy); ways = $(if ($isNever) { @() } else { $ways.ToArray() }); automatic = (-not $isNever)
             })
     }
+    # VELOX 4.2: the optional goals Claude Code may pick on top (vendor-default levels only, data/bios/optional-goals.json)
+    $optGoals = @()
+    try { $optGoals = @(Get-VxBiosOptionalGoals $bf $rep2 $raw) } catch { $optGoals = @() }
+    foreach ($og in $optGoals) {
+        if (@($goals | Where-Object { [string]$_.goal -eq [string]$og.id }).Count -gt 0) { continue }
+        [void]$goals.Add([ordered]@{ goal = [string]$og.id; title = [string]$og.title; status = [string]$og.status; risk = [string]$og.risk; section = 'optional'; note = [string]$og.note + ' ' + [string]$og.why; neededBy = @(); ways = @('menu'); automatic = $true; optional = $true; level = [string]$og.level; levelText = [string]$og.levelText })
+    }
+    foreach ($g in $goals) {
+        if ($null -eq (Get-VxProp $g 'optional')) { $pol = Get-VxBiosGoalPolicy ([string]$g.goal); $g['optional'] = [bool]$pol.optional; $g['hintOnly'] = [bool]$pol.hintOnly }
+    }
+    $antiCheat = @()
+    try { $antiCheat = @(Get-VxBiosAntiCheatNames $rep2 @(Get-VxAnalyzeGames)) } catch { $antiCheat = @() }
     $upd = Get-VxAnalyzeUpdateState $bf $vendor
     $pcie = $null
     try { $pi = Get-VxPcieInfo ([string](Get-VxProp $raw 'nvidiaSmiPcie' '')); if ($pi.known) { $pcie = [ordered]@{ status = [string]$pi.status; note = [string]$pi.note } } } catch { $pcie = $null }
@@ -152,6 +168,7 @@ function Get-VxAnalyzeFacts([string]$Goal, [string]$Text, [bool]$AllowRisky) {
         resizableBar = [string]$bf.gpu.rebar; gpuPcieLink = $pcie; tpm = [string]$bf.tpm.state; bitlocker = [string]$bf.bitlocker.state
         cpuVendor = [string]$bf.cpu.vendor; x3d = $bf.cpu.x3d
         goals = $goals.ToArray()
+        antiCheatGames = $antiCheat
         automation = [ordered]@{ vendorWmi = [bool]$sp.writable; interface = $(if ($null -ne $sp.interface) { [string]$sp.interface.name } else { $null }); passwordSet = $sp.passwordSet
             note = $(if ([bool]$sp.writable) { 'This PC can set BIOS goals itself through the vendor interface (way "wmi"); anything else is done by hand with the BIOS-Plan (way "menu").' } else { 'No automatic BIOS interface on this PC: every BIOS goal is done by hand with the BIOS-Plan (way "menu"). VELOX prepares and checks it; the last press in the BIOS stays with the user.' }) }
         update = $upd
@@ -165,7 +182,7 @@ function Get-VxAnalyzeFacts([string]$Goal, [string]$Text, [bool]$AllowRisky) {
         tweaks = [ordered]@{ appliedCount = $applied.Count; applied = $applied.ToArray(); partialOrCustom = $partial.ToArray(); foreignTweaks = $fc }
         doctor = $doctor; network = $net; games = $games; bios = $biosFacts
     }
-    return @{ facts = $facts; prof = $prof; goals = $goals.ToArray(); update = $upd; vendor = $vendor; settings = $sp; games = $games; neverAuto = $never }
+    return @{ facts = $facts; prof = $prof; goals = $goals.ToArray(); update = $upd; vendor = $vendor; settings = $sp; games = $games; neverAuto = $never; antiCheat = $antiCheat }
 }
 
 # The hardware part of the profile without what changes every minute (uptime, free space, temp folder, startup count, power plan, gaming switches).
@@ -183,7 +200,7 @@ function Get-VxAnalyzeKey($F) {
         form = [string]$F.facts.formFactor; hw = (Get-VxAnalyzeStableProfile $F.facts.profile)
         bios = [ordered]@{ vendor = $b.vendor; model = $b.model; version = $b.biosVersion; ram = $b.ramProfile; rebar = $b.resizableBar; tpm = $b.tpm; fw = $b.firmware
             goals = @(@($b.goals) | ForEach-Object { [string]$_.goal + ':' + [string]$_.status }); update = $(if ($null -ne $b.update) { [string]$b.update.status + ':' + [string]$b.update.latest } else { '' }) }
-        games = @(@($F.facts.games) | ForEach-Object { [string]$_.id })
+        games = @(@($F.facts.games) | ForEach-Object { [string]$_.id }); ac = @($F.facts.bios.antiCheatGames)
     }
 }
 
@@ -193,7 +210,7 @@ function Get-VxAnalyzeFingerprint($F) { return (Get-VxShortHash (ConvertTo-VxJso
 
 function Get-VxAnalyzeSchema {
     $str = [ordered]@{ type = 'string' }
-    $stepProps = [ordered]@{ goal = $str; way = [ordered]@{ type = 'string'; enum = @('wmi', 'menu') }; reason = $str }
+    $stepProps = [ordered]@{ goal = $str; way = [ordered]@{ type = 'string'; enum = @('wmi', 'menu') }; reason = $str; level = [ordered]@{ type = 'string'; enum = @('on', 'auto', 'standard', 'off', 'manual') } }
     return [ordered]@{
         type = 'object'
         properties = [ordered]@{
@@ -225,6 +242,8 @@ You are the analysis engine (KI-Analyse) inside VELOX, a Windows 10/11 tweaking 
 Rules:
 - Tweaks: choose ONLY ids from the catalog digest below, copy them exactly. Prefer risk "safe"; "moderate" only when it clearly serves the goal. NEVER choose "risky" tweaks unless allowRisky is true. Do not choose tweaks that are already applied. Respect the profile: laptops never get "laptop-bad" tweaks; vendor-tagged tweaks only for matching hardware; on HDD no SysMain/prefetch change and no "ssd" tweaks; below 16 GB RAM no memory compression/paging changes; Ryzen X3D with two chiplets (7900X3D, 7950X3D, 9900X3D, 9950X3D) never gets power plan or core parking tweaks. Tweaks whose warning says they only help a specific problem are chosen only when the user text names that problem.
 - BIOS: choose ONLY goals listed in facts.bios.goals with automatic = true, and for each ONLY a way listed in that goal's "ways". Way "wmi" = VELOX sets it itself through the vendor interface of Dell / HP / Lenovo (only when listed). Way "menu" = VELOX writes a step-by-step list with menu paths, restarts into the BIOS and checks afterwards - the user does the last press (always the case on ASUS, MSI, Gigabyte, ASRock). Never invent goals or ways. NEVER touch voltages, clocks, power limits, fan curves or RAM timings, passwords, boot order, TPM clearing, Secure Boot keys or factory defaults - those are not goals you may choose.
+- Optional goals (facts.bios.goals with optional = true, e.g. PBO "Auto", fan profile "Standard", C-States "Auto", PCIe "Auto", plus XMP/EXPO profile 1 and Resizable BAR with Above 4G Decoding): you MAY choose them in addition and VELOX pre-ticks them, but ONLY at the vendor level "Auto", "Standard" or "on" - set step.level to "on", "auto" or "standard". Choose one only when it fits THIS PC and say why from the facts (CPU, RAM at base speed, GPU, board). Never choose goals marked hintOnly. If Secure Boot or TPM is needed by a game with anti-cheat (facts.bios.antiCheatGames), choose "on" for them, never "off".
+- NEVER, in any answer: manual voltages (CPU, SoC, RAM), manual multipliers or clocks, Curve Optimizer values, RAM timings or RAM voltage, power limits above the vendor values, load-line calibration, own fan curves, and switching Secure Boot or TPM off. These are not goals you may choose and VELOX throws them away.
 - BIOS update: bios.update.way = "vendor-update" only when facts.bios.update.ways contains it (Dell / HP / Lenovo / Windows Update, the vendor's own way), "usb-stick" only when facts.bios.update.ways contains it (VELOX prepares the stick, the user flashes in the BIOS), otherwise "none". A BIOS update is only worth it for a real reason (an old version with a fix that matters here, or a newer version found); say the reason.
 - Games: choose ids ONLY from facts.games, each with a profile VELOX applies automatically; only games the user plays or mentions.
 - order: the sequence of the steps you propose, each with a short why. Use only: tweaks, games, bios-settings (wmi goals), bios-menu (menu goals), bios-update. Leave out steps you do not propose.
@@ -255,11 +274,13 @@ function Get-VxAnalyzeSimAnswer($A, [string]$Goal, [string]$Text, [bool]$AllowRi
     $hasWmi = $false; $hasMenu = $false
     foreach ($g in @($A.goals)) {
         if (-not [bool]$g.automatic -or @($g.ways).Count -eq 0) { continue }
-        if ([string]$g.risk -eq 'risky') { continue }
+        if ([string]$g.risk -eq 'risky' -or [bool](Get-VxProp $g 'hintOnly' $false)) { continue }
         $way = 'menu'
         if (@($g.ways) -contains 'wmi') { $way = 'wmi'; $hasWmi = $true } else { $hasMenu = $true }
-        $steps += [ordered]@{ goal = [string]$g.goal; way = $way; reason = ([string]$g.title + ': ' + [string]$g.note) }
-        if ($steps.Count -ge 4) { break }
+        $lv = 'on'
+        if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'level' '')) { $lv = [string]$g.level }
+        $steps += [ordered]@{ goal = [string]$g.goal; way = $way; level = $lv; reason = ([string]$g.title + ': ' + [string]$g.note) }
+        if ($steps.Count -ge 7) { break }
     }
     $upd = [ordered]@{ way = 'none'; reason = 'Es gibt keine neuere BIOS-Version, die sich lohnt.' }
     $uw = $null
@@ -347,15 +368,28 @@ function ConvertTo-VxAnalysisResult($Parsed, $A, $Model, [string]$Goal, [string]
         $gid = [string](Get-VxProp $s 'goal' '')
         $way = [string](Get-VxProp $s 'way' '')
         if ($seenB.ContainsKey($gid)) { continue }
+        $lvl = [string](Get-VxProp $s 'level' '')
         if (@($A.neverAuto) -contains $gid) { & $drop 'bios' $gid 'Spannungen, Takte, Leistungsgrenzen, Lüfter und RAM-Timings fasst VELOX nie automatisch an.'; continue }
+        $manualWhy = Test-VxBiosManualGoal $gid $lvl
+        if ($manualWhy) { & $drop 'bios' $gid ('Das fasst VELOX nie automatisch an. ' + $manualWhy); continue }
+        $offWhy = Test-VxBiosSwitchOff $gid $lvl @($A.antiCheat)
+        if ($offWhy) { & $drop 'bios' $gid $offWhy; continue }
+        if ($lvl -and @((Get-VxBiosOptionalData).levels) -notcontains $lvl.ToLowerInvariant()) { & $drop 'bios' $gid ('Die Stufe „' + $lvl + '“ setzt VELOX nicht automatisch – nur Auto, Standard oder an. Abschalten oder eigene Werte gibt es nie automatisch.'); continue }
         if (-not $byGoal.ContainsKey($gid)) { & $drop 'bios' $gid 'Dieses BIOS-Ziel gibt es für deinen PC nicht (oder es ist schon erledigt).'; continue }
         $g = $byGoal[$gid]
         if (@($g.ways) -notcontains $way) { & $drop 'bios' $gid ('Den Weg „' + $way + '“ gibt es für dieses Ziel auf deinem PC nicht.'); continue }
         $seenB[$gid] = $true
         $risk = [string]$g.risk
-        # only safe goals start ticked; a moderate one needs the user's own tick
+        # only safe goals start ticked; a moderate one needs the user's own tick - except the vendor-default optional goals (XMP/EXPO profile 1, Resizable BAR, PBO Auto ...)
+        # and Secure Boot / TPM switched ON because a game's anti-cheat needs them. Hint-only goals are never ticked.
+        $pol = Get-VxBiosGoalPolicy $gid
+        $pre = ($risk -eq 'safe')
+        if ([bool]$pol.standard) { $pre = $true }
+        if ([bool]$pol.whenNeeded -and @($g.neededBy).Count -gt 0) { $pre = $true }
+        if ([bool]$pol.hintOnly) { $pre = $false }
+        $opt = ([bool](Get-VxProp $g 'optional' $false))
         [void]$steps.Add([ordered]@{ goal = $gid; title = [string]$g.title; way = $way; wayLabel = (Get-VxAnalyzeWayLabel $way); reason = (Get-VxAnalyzeClip (Get-VxProp $s 'reason' '')); risk = $risk
-                preselected = ($risk -eq 'safe'); auto = ($way -eq 'wmi'); neededBy = @($g.neededBy) })
+                preselected = $pre; auto = ($way -eq 'wmi'); neededBy = @($g.neededBy); optional = $opt; section = [string]$g.section; level = $(if ($lvl) { $lvl.ToLowerInvariant() } else { 'on' }); levelText = [string](Get-VxProp $g 'levelText' '') })
     }
     # ---- BIOS update
     $update = $null

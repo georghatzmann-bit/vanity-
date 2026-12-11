@@ -166,7 +166,7 @@ Test-Case 'aigate' 'KI-Analyse: Fakten nur lesend, Claude Code ohne Werkzeuge; e
         $reason = [string](@($r.dropped | Where-Object { $_.id -eq 'power-limits' })[0].reason)
         Assert-True ($reason -match 'nie automatisch') 'Begründung: nie automatisch'
         $ram = @($r.bios.steps | Where-Object { $_.goal -eq 'ram-profile' })[0]; $bar = @($r.bios.steps | Where-Object { $_.goal -eq 'rebar' })[0]
-        Assert-True ($ram.way -eq 'wmi' -and $ram.auto -eq $true -and $ram.preselected -eq $false) 'RAM-Profil: Weg Herstellerschnittstelle, mittleres Risiko -> NICHT vorausgewählt'
+        Assert-True ($ram.way -eq 'wmi' -and $ram.auto -eq $true -and $ram.preselected -eq $true) 'RAM-Profil (VELOX 4.2): Weg Herstellerschnittstelle, Stufe Profil 1 = Herstellerstandard -> vorausgewählt (abwählbar)'
         Assert-True ($bar.preselected -eq $true -and $bar.risk -eq 'safe') 'sicheres Ziel ist vorausgewählt'
         Assert-True ($null -eq $r.bios.update -and $dr -contains 'usb-stick') 'Update-Weg Stick gibt es bei Dell nicht -> abgelehnt'
         Assert-Equal @('bios-settings', 'tweaks') @($r.order | ForEach-Object { $_.step }) 'Reihenfolge: nur was im Plan ist, in der Reihenfolge von Claude Code'

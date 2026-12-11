@@ -29,7 +29,7 @@ function Get-VxJobTypes {
         # ---- BIOS-Automatik (core/BiosVendor*.ps1, core/BiosUpdate*.ps1): Einstellungen lesen/setzen/zurücksetzen, Nachprüfung, BIOS-Update
         'bios-settings', 'bios-settings-apply', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-update-apply',
         # ---- BIOS-Update fuer Mainboards (core/BiosBoard.ps1, BiosFlash.ps1, BiosPlan.ps1): USB-Stick vorbereiten, Hersteller-Programm oeffnen, BIOS-Plan
-        'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan',
+        'bios-usb-list', 'bios-usb-prepare', 'bios-tool-open', 'bios-plan', 'bios-oneclick-plan', 'bios-download-poll',
         # ---- Dein Plan (core/Roadmap.ps1): the KI wording of the open steps, read-only
         'roadmap-words',
         # ---- KI-Analyse (core/AiAnalyze.ps1): Claude Code reads the facts of this PC and plans tweaks + BIOS + games; the second job runs the checked plan
@@ -436,6 +436,8 @@ function Invoke-VxJobBody {
             'bios-usb-prepare' { $r = Invoke-VxBiosUsbPrepareJob $p }
             'bios-tool-open' { $r = Invoke-VxBiosToolOpenJob $p }
             'bios-plan' { $r = Invoke-VxBiosPlanJob $p }
+            'bios-oneclick-plan' { $r = Invoke-VxBiosOneClickPlanJob $p }
+            'bios-download-poll' { $r = Invoke-VxBiosDownloadPollJob $p }
             'roadmap-words' { $r = Invoke-VxRoadmapWordsJob $p }
             # ---- KI-Analyse (core/AiAnalyze.ps1)
             'ai-analyze' { $r = Invoke-VxAiAnalyzeJob $p }

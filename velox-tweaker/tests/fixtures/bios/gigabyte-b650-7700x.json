@@ -1,0 +1,80 @@
+{
+  "comment": "Fake PC (VELOX 4.2): Gigabyte B650 AORUS ELITE AX + Ryzen 7 7700X + RTX 4070 (BAR1 256 MiB = Resizable BAR off), DDR5-6000 kit at 4800 (EXPO off), Secure Boot off, Valorant installed (anti-cheat needs Secure Boot + TPM), BIOS F5 from early 2024, graphics card linked at PCIe 3 (the board offers 4).",
+  "now": "2026-11-01",
+  "admin": true,
+  "chassis": "desktop",
+  "baseBoard": {
+    "Manufacturer": "Gigabyte Technology Co., Ltd.",
+    "Product": "B650 AORUS ELITE AX"
+  },
+  "computerSystem": {
+    "Manufacturer": "Gigabyte Technology Co., Ltd.",
+    "Model": "B650 AORUS ELITE AX",
+    "HypervisorPresent": false
+  },
+  "bios": {
+    "Manufacturer": "American Megatrends International, LLC.",
+    "SMBIOSBIOSVersion": "F5",
+    "ReleaseDate": "2024-02-10"
+  },
+  "processor": {
+    "Name": "AMD Ryzen 7 7700X 8-Core Processor",
+    "Manufacturer": "AuthenticAMD",
+    "VirtualizationFirmwareEnabled": false
+  },
+  "memory": [
+    {
+      "Capacity": 17179869184,
+      "Speed": 4800,
+      "ConfiguredClockSpeed": 4800,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMMA2",
+      "BankLabel": "P0 CHANNEL A",
+      "PartNumber": "F5-6000J3038F16G",
+      "Manufacturer": "G Skill Intl"
+    },
+    {
+      "Capacity": 17179869184,
+      "Speed": 4800,
+      "ConfiguredClockSpeed": 4800,
+      "SMBIOSMemoryType": 34,
+      "DeviceLocator": "DIMMB2",
+      "BankLabel": "P0 CHANNEL B",
+      "PartNumber": "F5-6000J3038F16G",
+      "Manufacturer": "G Skill Intl"
+    }
+  ],
+  "gpus": [
+    {
+      "Name": "NVIDIA GeForce RTX 4070",
+      "PNPDeviceID": "PCI\\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\\4&1"
+    }
+  ],
+  "firmwareType": "uefi",
+  "secureBoot": 0,
+  "tpm": {
+    "present": true,
+    "enabled": true,
+    "activated": true,
+    "specVersion": "2.0, 0, 1.59",
+    "manufacturer": "AMD"
+  },
+  "deviceGuard": {
+    "vbs": 2,
+    "services": [
+      2
+    ]
+  },
+  "vmUse": [
+    "WSL"
+  ],
+  "bitlocker": {
+    "none": true
+  },
+  "services": [],
+  "games": [
+    "valorant valorant-win64-shipping.exe",
+    "counter-strike 2 cs2.exe"
+  ],
+  "nvidiaSmiPcie": "==============NVSMI LOG==============\n\nAttached GPUs                             : 1\nGPU 00000000:01:00.0\n    GPU Link Info\n        PCIe Generation\n            Max                           : 4\n            Current                       : 1\n            Device Current                : 1\n            Device Max                    : 4\n            Host Max                      : 3\n        Link Width\n            Max                           : 8x\n            Current                       : 16x\n"
+}

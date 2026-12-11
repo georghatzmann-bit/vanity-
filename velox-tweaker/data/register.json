@@ -77,6 +77,7 @@
       "ui/js/pages/bios-auto.js": "bios",
       "ui/js/pages/bios-flash.js": "bios",
       "ui/js/pages/bios-plan.js": "bios",
+      "ui/js/pages/bios-oneclick.js": "bios",
       "ui/js/pages/space.js": "cleanup",
       "ui/js/pages/settings-ai.js": "settings",
       "ui/js/pages/analysis.js": "advisor",
@@ -221,7 +222,7 @@
 
     { "id": "health.bios", "name": "BIOS-Check und BIOS-Automatik: auslesen, Checkliste, BIOS-Plan (eine Liste mit Menüpfaden), Einstellungen setzen (Dell/HP/Lenovo), BIOS-Update (Dell/HP/Lenovo automatisch, ASUS/MSI/Gigabyte/ASRock über USB-Stick), Nachprüfung, Neustart ins BIOS",
       "modules": ["Bios", "BiosVendor", "BiosVendorLedger", "BiosUpdate", "BiosUpdateChecks", "BiosUpdateVendors", "BiosBoard", "BiosFlash", "BiosPlan"], "page": "bios",
-      "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-update-check", "bios-update-apply", "bios-usb-list", "bios-usb-prepare", "bios-tool-open", "bios-plan"],
+      "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-update-check", "bios-update-apply", "bios-usb-list", "bios-usb-prepare", "bios-tool-open", "bios-plan", "bios-oneclick-plan", "bios-download-poll"],
       "routes": ["/api/bios"],
       "launchers": ["advisor"],
       "summaries": ["overview"],
