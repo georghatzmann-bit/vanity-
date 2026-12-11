@@ -13,7 +13,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$(cd "$HERE/.." && pwd)"
 DIST="$APP/dist"
 OBJ="$DIST/obj"
-MAX_MB="${VELOX_MAX_MB:-3}"
+# size budget of VeloxSetup.exe in MiB (buildtool verify): Owner-approved 2026-12-11 - 3.94 MiB (was 3), the 4.2.2 installer is
+# 3.79 MiB with every intro clip of all eight themes in full sharpness (1280 + 1080p); about 150 KB of headroom
+MAX_MB="${VELOX_MAX_MB:-3.94}"
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 

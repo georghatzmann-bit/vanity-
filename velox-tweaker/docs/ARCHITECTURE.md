@@ -1443,7 +1443,7 @@ are AnyCPU without Prefer32Bit (64-bit process → 64-bit `powershell.exe`, 64-b
 | `native/assets/` | `velox.ico` (16, 20, 24, 32, 40, 48, 64, 96, 128, 256 px) + `velox-256.png`, rendered by `make-icon.mjs` (Chromium 1:1 + ImageMagick) from the brand kit: 16 px `brand/mark-16.svg`, 20/24 px the pixel-fitted `brand/src/fit/mark-20/24.svg`, 32–256 px `brand/src/fit/app-icon-<n>.svg` (`brand/app-icon.svg` snapped to whole pixels per size); every frame is checked pixel-identical to `brand/export/`. Both exes use it. |
 | `native/buildtool/` | net8 helper used only by the build: `pack` (payload.zip) and `verify` (checks the finished exe; compiles `shared/EmbeddedSite.cs` in and runs it against the files embedded in both exes). |
 | `native/build.sh`, `native/Build.ps1` | build `dist/VeloxSetup.exe` (Linux/macOS resp. Windows, .NET SDK 8+). Deterministic: same sources → byte-identical exe. |
-| `dist/VeloxSetup.exe` | the download (≈ 2.9 MB, budget: under 3 MiB, checked by `buildtool verify`). `dist/obj/` is build output and ignored. |
+| `dist/VeloxSetup.exe` | the download (≈ 3.8 MiB; budget 3.94 MiB, owner-approved 2026-12-11, checked by `buildtool verify`). `dist/obj/` is build output and ignored. |
 | `tests/native/` | `run-setup-ui-tests.mjs` (installer UI + host start screen in Chromium, mocked bridge, screenshots: the long intro's frames, `celebrate()` on the done screen with / without sound, the start screen per `introMode` long / short / off, the hand-over timing against VELOX.exe's caps, the light in its module worker under each page's CSP), `Test-HostPid.ps1` (backend ↔ host contract incl. `settings.json` `introMode` as VELOX.exe reads it, lifecycle), `wine-smoke.sh` (runs the real VeloxSetup.exe / VELOX.exe / Uninstall.exe under Wine + wine-mono with a fake `powershell.exe` from `wine/`; optional, skips without Wine). |
 
 ### The WebView2 browser process is untrusted-for-elevation (since 1.2.1)
@@ -1732,7 +1732,7 @@ to `brand/` (and `start/*.html|css|js`,
 `ui/index.html|setup.css|setup.js` identical to their sources; `build.sh` / `Build.ps1` also run
 `brand/tools/check-copies.mjs` before building - fix a difference with `node tools/sync-brand.mjs`, never
 by editing a copy), payload = every app file byte-identical and nothing else, CRLF of the
-`.bat`s and BOM of `Velox.ps1` kept, WebView2Loader machine types, size ≤ 3 MB; both exes built for
+`.bat`s and BOM of `Velox.ps1` kept, WebView2Loader machine types, size ≤ 3.94 MiB (owner-approved 2026-12-11; was 3 MB); both exes built for
 4.7.2 = `VELOX.exe.config`'s `sku` = the setup's .NET check (`Util.NetFrameworkMinRelease`); every
 non-framework assembly VELOX.exe, the setup and the WebView2 DLLs reference is in the payload root with the
 exact name, version and public key token; both embedded sites served through `EmbeddedSite` (also

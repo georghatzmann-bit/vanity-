@@ -10,7 +10,8 @@
 #>
 [CmdletBinding()]
 param(
-    [double]$MaxMB = 3
+    # Owner-approved 2026-12-11: 3.94 MiB (was 3) - the 4.2.2 installer is 3.79 MiB, all intro clips in full sharpness; ~150 KB headroom
+    [double]$MaxMB = 3.94
 )
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $app = Split-Path -Parent $here

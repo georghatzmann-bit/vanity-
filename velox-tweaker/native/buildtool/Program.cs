@@ -2,7 +2,7 @@
 //
 //   pack   --app <velox-tweaker> --host <VELOX.exe build dir> --out <payload.zip>
 //          Deterministic zip (sorted entries, fixed timestamps) of everything the installed app needs.
-//   verify --setup <VeloxSetup.exe> --app <velox-tweaker> [--max-mb 3]
+//   verify --setup <VeloxSetup.exe> --app <velox-tweaker> [--max-mb 3.94]
 //          Opens the built exe and checks manifests, resources, version, payload content, size budget,
 //          that both web UIs are served from memory (shared/EmbeddedSite.cs run against the embedded files)
 //          and the WebView2 rules in the native sources (no folder mapping, no user data folder in TempDir).
@@ -31,6 +31,9 @@ internal static class Program
         "runtimes/win-x64/native/WebView2Loader.dll", "runtimes/win-x86/native/WebView2Loader.dll", "runtimes/win-arm64/native/WebView2Loader.dll"
     };
     private static readonly string[] Forbidden = { "tests/", "tools/", "docs/", "native/", "dist/", "node_modules/", ".git" };
+    // size budget of VeloxSetup.exe in MiB. Owner-approved 2026-12-11: 3.94 MiB (was 3) - 4.2.2 is 3.79 MiB with every intro clip of all
+    // eight themes in full sharpness (1280 + 1080p); about 150 KB of headroom. build.sh / Build.ps1 pass the same number.
+    private const double DefaultMaxMb = 3.94;
     private static readonly DateTimeOffset FixedTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private static int Main(string[] args)
@@ -42,7 +45,7 @@ internal static class Program
             switch (args[0])
             {
                 case "pack": return Pack(opt["app"], opt["host"], opt["out"]);
-                case "verify": return Verify(opt["setup"], opt["app"], opt.TryGetValue("max-mb", out string mb) ? double.Parse(mb, System.Globalization.CultureInfo.InvariantCulture) : 3.0);
+                case "verify": return Verify(opt["setup"], opt["app"], opt.TryGetValue("max-mb", out string mb) ? double.Parse(mb, System.Globalization.CultureInfo.InvariantCulture) : DefaultMaxMb);
                 default: Console.Error.WriteLine("unknown command " + args[0]); return 2;
             }
         }
