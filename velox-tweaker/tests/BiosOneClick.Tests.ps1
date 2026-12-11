@@ -46,6 +46,14 @@ Test-Case 'biosone' 'Daten: optionale Ziele nur sicher + Herstellerstufen, Schri
         foreach ($v in @('generic', 'asus', 'msi', 'gigabyte', 'asrock')) { Assert-True (@((Select-VxPlanSteps $o $v 'amd').steps).Count -ge 2) ('Menüpfad ' + $o.id + ' / ' + $v) }
         Assert-True ([string]$o.why -and [string]$o.title -and [string]$o.levelText) ('Texte: ' + $o.id)
     }
+    # the phone link (VELOX 4.2): codes unique, not used by the checklist / warnings / games, and the website knows exactly this file (byte-identical copy)
+    $codes = @($d.optional | ForEach-Object { [string]$_.code })
+    Assert-True ($codes.Count -gt 0 -and @($codes | Select-Object -Unique).Count -eq $codes.Count -and @($codes | Where-Object { $_ -notmatch '^[a-z]{2,3}$' }).Count -eq 0) ('Codes eindeutig, 2-3 Buchstaben: ' + ($codes -join ','))
+    $rec = Import-VxBiosData
+    $used = @(@($rec.items) + @($rec.warnings) + @($rec.games) | ForEach-Object { [string]$_.code })
+    Assert-True (@($codes | Where-Object { $used -contains $_ }).Count -eq 0) 'kein Code kollidiert mit Checkliste, Warnungen oder Spielen'
+    $site = Join-Path (Join-Path (Join-Path (Join-Path $AppRoot 'website') 'assets') (Join-Path 'data' 'bios')) 'optional-goals.json'
+    if ([IO.File]::Exists($site)) { Assert-True ([IO.File]::ReadAllText($site, [Text.Encoding]::UTF8) -ceq [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $AppRoot 'data') 'bios') 'optional-goals.json'), [Text.Encoding]::UTF8)) 'die Website kennt genau diese Datei (byte-identische Kopie)' }
     foreach ($k in @('standardPreselect', 'preselectWhenNeeded', 'hintOnly')) { foreach ($id in @($d.$k)) { Assert-True ($known.ContainsKey([string]$id)) ($k + ' nennt einen echten Punkt: ' + $id) } }
     foreach ($id in @($d.standardPreselect)) { Assert-True ((Test-VxBiosManualGoal ([string]$id)) -eq '') ('vorausgewählt und nicht gesperrt: ' + $id) }
     foreach ($id in @($d.preselectWhenNeeded) + @($d.hintOnly)) { Assert-True ((Test-VxBiosManualGoal ([string]$id)) -eq '') ('nicht gesperrt: ' + $id) }
@@ -151,6 +159,7 @@ Test-Case 'biosone' 'BIOS-Plan: mit Claude Code + Analyse kommt die Gruppe „Vo
         Assert-True ($ai.Count -eq 1 -and $ai[0].preselected -eq $true) 'KI-Gruppe da und vorgewählt'
         $ids = @($ai[0].items | ForEach-Object { $_.id })
         Assert-True ($ids -contains 'pbo-standard' -or $ids -contains 'fan-profile' -or $ids -contains 'power-auto') ('optionale Punkte in der Gruppe: ' + ($ids -join ','))
+        Assert-True (@($ai[0].items | Where-Object { $_.id -eq 'pbo-standard' -and $_.siteCode -eq 'ps' }).Count -le 1 -and @($ai[0].items | Where-Object { $_.id -eq 'fan-profile' })[0].siteCode -eq 'fp') 'Plan-Punkte tragen den Handy-Code der Datei'
         foreach ($i in @($ai[0].items)) { Assert-True ($i.selected -and $i.aiPick -and [string]$i.aiReason -and @($i.steps).Count -ge 2 -and $i.risk -eq 'safe') ('vorgewählt, Begründung, Menüpfad, sicher: ' + $i.id) }
         $all = @(@($p.groups) | ForEach-Object { $_.items } | ForEach-Object { [string]$_.id })
         Assert-Equal @($all | Select-Object -Unique).Count $all.Count 'jeder Punkt steht nur einmal im Plan'
@@ -184,6 +193,8 @@ Test-Case 'biosone' 'bios-oneclick-plan: ohne Claude Code / Analyse gesperrt; mi
         Assert-True (@($r.goals | Where-Object { $_.optional }).Count -ge 2) 'optionale Ziele sind dabei und als optional gekennzeichnet'
         foreach ($x in @($r.goals | Where-Object { $_.way -eq 'menu' })) { Assert-True (@($x.menu).Count -ge 2 -and $x.reason) ('Menüpfad + Begründung: ' + $x.goal) }
         Assert-True ($r.watch -contains 'ram-profile' -and $r.watch -contains 'secure-boot') 'vorgemerkt für die Nachprüfung'
+        $pbo = @($r.goals | Where-Object { $_.goal -eq 'pbo-standard' })
+        Assert-True ($pbo.Count -eq 1 -and $pbo[0].siteCode -eq 'ps' -and @($r.goals | Where-Object { $_.goal -eq 'ram-profile' })[0].siteCode -eq '') 'Handy-Code nur für die optionalen Ziele der Datei (ps), nicht für Kernziele'
         Assert-True ($r.unmeasurable.Count -ge 1 -and @($r.unmeasurable | Where-Object { Test-VxBiosGoalMeasurable $_ }).Count -eq 0) ('nicht messbar (ehrlich): ' + ($r.unmeasurable -join ','))
         Assert-True (@($r.lastPress.pressList).Count -ge 2 -and @($r.lastPress.pressList).Count -le 3 -and [string]$r.lastPress.saveKey -match 'F10') ('2-3 Tasten: ' + (@($r.lastPress.pressList | ForEach-Object { $_.key })) -join ' | ')
         Assert-True ($r.honest -match 'keine Schnittstelle' -and $r.honest -match 'Gigabyte') 'ehrlich: keine Windows-Schnittstelle'

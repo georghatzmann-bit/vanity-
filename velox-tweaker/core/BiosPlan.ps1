@@ -265,7 +265,7 @@ function Get-VxBiosOptionalGoals($Facts, $Report, $Raw) {
         if ((Test-VxBiosWhen (Get-VxProp $o 'when' $null) $Facts)) { continue }
         $st = Select-VxPlanSteps $o $vendor $cpu
         [void]$out.Add([ordered]@{ id = [string]$o.id; code = [string]$o.code; title = [string]$o.title; why = [string]$o.why; info = [string]$o.info; risk = [string]$o.risk; level = [string]$o.level; levelText = [string]$o.levelText
-                status = 'unknown'; note = [string]$o.levelText; section = 'optional'; ways = @('menu'); steps = @($st.steps); ownSteps = [bool]$st.own })
+                status = 'unknown'; note = [string]$o.levelText; section = 'optional'; ways = @('menu'); steps = @($st.steps); ownSteps = [bool]$st.own; siteCode = [string]$o.code })
     }
     # PCIe link of the graphics card: the one extra goal VELOX can measure (nvidia-smi); only when it measured too little
     $pcie = Get-VxPcieInfo ([string](Get-VxProp $Raw 'nvidiaSmiPcie' ''))
@@ -273,7 +273,7 @@ function Get-VxBiosOptionalGoals($Facts, $Report, $Raw) {
         $x = $pd.extras.'gpu-pcie'
         $st = Select-VxPlanSteps $x $vendor $cpu
         [void]$out.Add([ordered]@{ id = 'gpu-pcie'; code = 'gp'; title = [string]$x.title; why = [string]$x.why; info = [string]$x.info; risk = 'safe'; level = 'auto'; levelText = '„Auto“ oder die höchste Generation deiner Karte'
-                status = 'todo'; note = [string]$pcie.note; section = 'optional'; ways = @('menu'); steps = @($st.steps); ownSteps = [bool]$st.own })
+                status = 'todo'; note = [string]$pcie.note; section = 'optional'; ways = @('menu'); steps = @($st.steps); ownSteps = [bool]$st.own; siteCode = '' })
     }
     return $out.ToArray()
 }
@@ -331,7 +331,7 @@ function Add-VxBiosPlanAiGroup($Plan, $Facts, $Report, $Raw, $Data) {
         if ($opt.ContainsKey($id)) {
             $o = $opt[$id]
             [void]$newItems.Add([ordered]@{ id = $id; code = [string]$o.code; title = [string]$o.title; why = (Get-VxPlanFirstSentence ([string]$o.why)); whyFull = [string]$o.why; info = [string]$o.info; risk = [string]$o.risk; status = [string]$o.status; note = [string]$o.note; neededBy = @()
-                    steps = @($o.steps); ownSteps = [bool]$o.ownSteps; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = [string]$s.reason; level = [string]$o.level; levelText = [string]$o.levelText })
+                    steps = @($o.steps); ownSteps = [bool]$o.ownSteps; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = [string]$s.reason; level = [string]$o.level; levelText = [string]$o.levelText; siteCode = [string]$o.siteCode })
         } elseif ($byId.ContainsKey($id) -and $rows.ContainsKey($id)) {
             $text = $byId[$id]; $row = $rows[$id]
             $stp = Select-VxPlanSteps $text $vendor $cpu
@@ -422,7 +422,7 @@ function Invoke-VxBiosOneClickPlanJob($Params) {
         }
         $pol = Get-VxBiosGoalPolicy $id
         $o = [ordered]@{ goal = $id; title = [string]$s.title; way = [string]$s.way; reason = [string]$s.reason; risk = [string]$s.risk; preselected = [bool]$s.preselected
-            optional = ([bool]$pol.optional -or [string](Get-VxProp $s 'section' '') -eq 'optional'); level = [string](Get-VxProp $s 'levelText' ''); menu = $menu; measurable = (Test-VxBiosGoalMeasurable $id) }
+            optional = ([bool]$pol.optional -or [string](Get-VxProp $s 'section' '') -eq 'optional'); level = [string](Get-VxProp $s 'levelText' ''); menu = $menu; measurable = (Test-VxBiosGoalMeasurable $id); siteCode = $(if ($opt.ContainsKey($id)) { [string]$opt[$id].siteCode } else { '' }) }
         [void]$goals.Add($o)
         if ([bool]$s.preselected -and [string]$s.way -eq 'menu') { $watch.Add($id); if (-not $o.measurable) { $unm.Add($id) } }
     }

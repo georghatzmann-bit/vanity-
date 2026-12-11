@@ -55,14 +55,15 @@ export function firstSentence(text) {
 const cut = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 
 /** The phone link (docs/ARCHITECTURE.md "BIOS checklist link format"): everything after the #. */
-export function biosLink(r, base = VELOX_SITE) {
+export function biosLink(r, base = VELOX_SITE, extraCodes = []) {
   const { core, optional } = displayOrder(r);
   const f = r.facts || {};
   const parts = [
     ['v', '1'],
     ['p', LINK_VENDORS.includes(r.vendor) ? r.vendor : 'generic'],
     ['c', r.cpuVendor === 'amd' || r.cpuVendor === 'intel' ? r.cpuVendor : 'other'],
-    ['s', core.concat(optional).map(it => it.code + LETTER[it.status]).join('.')]
+    // VELOX 4.2: the ticked optional goals Claude Code picked (data/bios/optional-goals.json, the website knows their codes) - status u = only the BIOS can say
+    ['s', core.concat(optional).map(it => it.code + LETTER[it.status]).concat((extraCodes || []).filter(c => /^[a-z]{2,3}$/.test(c)).map(c => c + 'u')).join('.')]
   ];
   if ((r.warnings || []).length) parts.push(['w', r.warnings.map(w => w.code).join('.')]);
   if ((r.games || []).length) parts.push(['g', r.games.map(g => g.code).join('.')]);
@@ -396,11 +397,34 @@ export default {
       hiddenBox.appendChild(h('ul', {}, list.map(({ x, t }) => h('li', {}, h('strong', { text: t.title }), h('span', { text: ' – ' + x.reason })))));
     }
 
+    /**
+     * The codes of the optional goals (data/bios/optional-goals.json) that are TICKED right now: in "Alles vorbereiten" if that card has the plan, else in the BIOS plan.
+     * Unticked ones are not in the link, so phone and print show what the PC will do.
+     */
+    function pickedOptionalCodes() {
+      const out = [];
+      const add = (c) => { if (c && !out.includes(c)) out.push(c); };
+      const oc = ctx.cache.biosOneClick;
+      if (oc && oc.plan && oc.plan.ok) {
+        const goals = [].concat(oc.plan.goals || []);
+        const sel = oc.pick || new Set(goals.filter(g => g.preselected).map(g => g.goal));
+        for (const g of goals) if (g.siteCode && sel.has(g.goal)) add(g.siteCode);
+        return out;
+      }
+      const bp = ctx.cache.biosPlan;
+      if (bp && bp.plan) {
+        const items = [].concat(bp.plan.groups || []).flatMap(g => [].concat(g.items || []));
+        const sel = bp.sel || new Set(items.filter(i => i.selected).map(i => i.id));
+        for (const i of items) if (i.siteCode && sel.has(i.id)) add(i.siteCode);
+      }
+      return out;
+    }
+
     function renderPrintHead() {
       clear(printHead);
       const f = res.facts || {};
       let qr = null;
-      try { qr = qrSvg(biosLink(res), { label: 'QR-Code zur Checkliste' }); } catch { qr = null; }
+      try { qr = qrSvg(biosLink(res, VELOX_SITE, pickedOptionalCodes()), { label: 'QR-Code zur Checkliste' }); } catch { qr = null; }
       append(printHead,
         h('div', { class: 'bs-print-text' },
           h('h1', { text: 'VELOX – BIOS-Checkliste' }),
@@ -438,7 +462,7 @@ export default {
 
     function showQr() {
       if (!res) return;
-      const url = biosLink(res);
+      const url = biosLink(res, VELOX_SITE, pickedOptionalCodes());
       let svg;
       try { svg = qrSvg(url, { label: 'QR-Code: BIOS-Checkliste fürs Handy' }); } catch (e) { toast({ type: 'error', title: 'QR-Code geht nicht', text: e.message }); return; }
       // a longer list = a denser code: give every module at least 5 px so a phone camera reads it from a normal distance

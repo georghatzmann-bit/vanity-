@@ -223,6 +223,34 @@ export function registerBiosOneClick(H) {
     });
   });
 
+  test('BIOS Handy-Link: der QR-Link enthält die Codes der angehakten optionalen Ziele (ps / fp / pa, Status u) – abgewählte nicht', async (t) => {
+    await withGigabyte(t, async (tt) => {
+      await prep(tt);
+      const page = await openApp(tt, '');
+      await goPage(page, 'bios');
+      await page.waitForSelector(card + ':not([hidden]) [data-testid="oc-go"]', { timeout: 120000 });
+      const codes = async () => {
+        await page.click('[data-testid="oc-phone"]');
+        await page.waitForSelector('[data-testid="bios-link"]', { timeout: 15000 });
+        const link = await page.textContent('[data-testid="bios-link"]');
+        await page.click('.layer .dialog .btn-primary');
+        await page.waitForSelector('.layer .dialog', { state: 'detached', timeout: 10000 });
+        const sParam = decodeURIComponent((link.match(/[#&]s=([^&]+)/) || [])[1] || '');
+        return { link, list: sParam.split('.') };
+      };
+      const a = await codes();
+      for (const c of ['psu', 'fpu', 'pau']) assert(a.list.includes(c), 'ticked optional goal in the link: ' + c + ' in ' + a.list);
+      assert(a.list.some(c => /^rp[a-z]$/.test(c)), 'the core codes are still there: ' + a.list);
+      assert(a.link.length <= 300 + 80, 'the link stays short: ' + a.link.length);
+      await page.click('[data-testid="oc-goal-pbo-standard"]');
+      const b = await codes();
+      assert(!b.list.includes('psu') && b.list.includes('fpu') && b.list.includes('pau'), 'unticked goal is gone, the others stay: ' + b.list);
+      await page.click('[data-testid="oc-goal-pbo-standard"]');
+      const c2 = await codes();
+      assert(c2.list.includes('psu'), 'ticked again: back in the link');
+    });
+  });
+
   // ------------------------------------------------------------------ Dell
   test('BIOS Alles vorbereiten (Dell): EINE Bestätigung setzt alle Ziele in einem Durchgang, Countdown, Neustart, Nachprüfung', async (t) => {
     await withDell(t, async (tt) => {

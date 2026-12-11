@@ -560,6 +560,7 @@
           "preselected": true,
           "reason": "RAM-Profil an (XMP / EXPO): Dein RAM kann 5600 MHz, läuft aber nur mit 4800 MHz.",
           "risk": "moderate",
+          "siteCode": "",
           "title": "RAM-Profil an (XMP / EXPO)",
           "way": "wmi"
         },
@@ -572,6 +573,7 @@
           "preselected": true,
           "reason": "Resizable BAR an (mit Above 4G Decoding): Laut NVIDIA-Treiber aus (BAR1 nur 256 MiB).",
           "risk": "safe",
+          "siteCode": "",
           "title": "Resizable BAR an (mit Above 4G Decoding)",
           "way": "wmi"
         },
@@ -588,6 +590,7 @@
           "preselected": false,
           "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
           "risk": "moderate",
+          "siteCode": "",
           "title": "CSM aus (reiner UEFI-Modus)",
           "way": "menu"
         },
@@ -600,6 +603,7 @@
           "preselected": false,
           "reason": "Secure Boot an:",
           "risk": "moderate",
+          "siteCode": "",
           "title": "Secure Boot an",
           "way": "wmi"
         },
@@ -612,6 +616,7 @@
           "preselected": true,
           "reason": "TPM 2.0 an (fTPM / Intel PTT):",
           "risk": "safe",
+          "siteCode": "",
           "title": "TPM 2.0 an (fTPM / Intel PTT)",
           "way": "wmi"
         },
@@ -628,6 +633,7 @@
           "preselected": true,
           "reason": "Intel-Standardwerte (13. / 14. Generation):",
           "risk": "safe",
+          "siteCode": "",
           "title": "Intel-Standardwerte (13. / 14. Generation)",
           "way": "menu"
         },
@@ -644,6 +650,7 @@
           "preselected": true,
           "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
           "risk": "safe",
+          "siteCode": "fp",
           "title": "Lüfterprofil: „Standard“",
           "way": "menu"
         }
@@ -1504,6 +1511,7 @@
           "preselected": true,
           "reason": "RAM-Profil an (XMP / EXPO): Laut Typenbezeichnung ist dein RAM für 6000 MHz gebaut, er läuft aber nur mit 4800 MHz. Das ist eine Schätzung – prüf es im BIOS.",
           "risk": "moderate",
+          "siteCode": "",
           "title": "RAM-Profil an (XMP / EXPO)",
           "way": "menu"
         },
@@ -1521,6 +1529,7 @@
           "preselected": true,
           "reason": "Resizable BAR an (mit Above 4G Decoding): Bei dieser Grafikkarte kann Windows das nicht sicher auslesen.",
           "risk": "safe",
+          "siteCode": "",
           "title": "Resizable BAR an (mit Above 4G Decoding)",
           "way": "menu"
         },
@@ -1537,6 +1546,7 @@
           "preselected": false,
           "reason": "CSM aus (reiner UEFI-Modus): Windows startet im UEFI-Modus. Ob CSM im BIOS noch an ist, sieht man nur dort.",
           "risk": "moderate",
+          "siteCode": "",
           "title": "CSM aus (reiner UEFI-Modus)",
           "way": "menu"
         },
@@ -1553,6 +1563,7 @@
           "preselected": true,
           "reason": "Secure Boot an: Ohne Secure Boot startet Valorant nicht.",
           "risk": "moderate",
+          "siteCode": "",
           "title": "Secure Boot an",
           "way": "menu"
         },
@@ -1569,6 +1580,7 @@
           "preselected": true,
           "reason": "Precision Boost Overdrive: Hersteller-Standard: Dein Ryzen kann sich selbst höher takten, wenn Kühlung und Strom es hergeben. Stufe: „Auto“ bzw. „Enabled“ mit den Limits „Auto“ – ohne eigene Werte.",
           "risk": "safe",
+          "siteCode": "ps",
           "title": "Precision Boost Overdrive: Hersteller-Standard",
           "way": "menu"
         },
@@ -1585,6 +1597,7 @@
           "preselected": true,
           "reason": "Lüfterprofil: „Standard“: Das fertige Lüfterprofil des Herstellers hält Prozessor und Grafikkarte kühl und bleibt am Desktop leise. Stufe: Profil „Standard“ (oder „Performance“) – keine eigene Kurve.",
           "risk": "safe",
+          "siteCode": "fp",
           "title": "Lüfterprofil: „Standard“",
           "way": "menu"
         },
@@ -1600,6 +1613,7 @@
           "preselected": true,
           "reason": "Energiesparen und C-States: „Auto“: Mit „Auto“ lassen die Energiespar-Stufen (C-States) den Prozessor in Pausen schlafen und wecken ihn schnell wieder. Stufe: Alles auf „Auto“ / „Enabled“ – Herstellerstandard.",
           "risk": "safe",
+          "siteCode": "pa",
           "title": "Energiesparen und C-States: „Auto“",
           "way": "menu"
         }
@@ -1702,6 +1716,7 @@
                 "ownSteps": true,
                 "risk": "safe",
                 "selected": true,
+                "siteCode": "ps",
                 "status": "unknown",
                 "steps": [
                   "Advanced Mode (F2) → „Tweaker“ → „Advanced CPU Settings“ → „Precision Boost Overdrive“.",
@@ -1727,6 +1742,7 @@
                 "ownSteps": true,
                 "risk": "safe",
                 "selected": true,
+                "siteCode": "fp",
                 "status": "unknown",
                 "steps": [
                   "„Smart Fan 6“ öffnen (F6).",
@@ -1752,6 +1768,7 @@
                 "ownSteps": false,
                 "risk": "safe",
                 "selected": true,
+                "siteCode": "pa",
                 "status": "unknown",
                 "steps": [
                   "„Advanced“ → „AMD CBS“ → „CPU Common Options“ → „Global C-state Control“ auf „Auto“.",
