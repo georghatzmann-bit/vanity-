@@ -445,7 +445,14 @@ try {
         if ($null -ne $v) { $fw[$pair[0]] = ([int]$v.EnableFirewall -eq 1) }
     }
 }
-return @{ uac = $uac; smartScreen = $ss; firewall = $fw }
+$fwp = @()
+try {
+    foreach ($a in @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName FirewallProduct -OperationTimeoutSec 10 -ErrorAction Stop)) {
+        $hex = '{0:X6}' -f [int]$a.productState
+        $fwp += @{ name = [string]$a.displayName; enabled = (@('10', '11') -contains $hex.Substring(2, 2)); defender = ([string]$a.displayName -match '(?i)Windows Defender|Windows Firewall|Microsoft Defender') }
+    }
+} catch { $null = $_ }
+return @{ uac = $uac; smartScreen = $ss; firewall = $fw; firewallProducts = $fwp }
 '@
     & $add 'defender' 'Virenschutz' 25 @'
 $out = @{ present = $false; antivirusEnabled = $null; realTime = $null; signatureAgeDays = $null; tamper = $null; mode = ''; avProducts = @() }

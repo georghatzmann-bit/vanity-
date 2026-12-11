@@ -508,6 +508,42 @@ function Get-DoctorRepairIds($Report, [string]$FindingId) {
 # every item of a fix plan, ticked the way the Doktor preselects it (preselect = ticked)
 function Get-DoctorSimStartup { foreach ($n in @('Discord', 'Spotify', 'AdobeGCInvoker', 'GoogleChromeAutoLaunch')) { $null = Set-VxRegValue 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' $n 'String' ('C:\Apps\' + $n + '.exe') } }
 
+Test-Case 'doctor' 'Drittanbieter-Sicherheitsprogramm: Windows-Firewall aus und Defender-Echtzeitschutz aus sind keine Warnung und werden nie repariert (auch nicht von "Alles beheben")' {
+    $d = New-TempDir 'doctor-3rd'
+    $raw = ConvertFrom-Json ([IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $TestRoot 'fixtures') 'doctor') 'sick.json'), [Text.Encoding]::UTF8))
+    $variants = @(
+        @{ n = 'tp1'; av = @(@{ name = 'Kaspersky Internet Security'; enabled = $true; upToDate = $true; defender = $false }); fwp = @(@{ name = 'Kaspersky Firewall'; enabled = $true; defender = $false }); mode = 'Normal' },
+        @{ n = 'tp2'; av = @(); fwp = @(); mode = 'Passive Mode' },
+        @{ n = 'tp3'; av = @(@{ name = 'ESET Security'; enabled = $true; upToDate = $true; defender = $false }); fwp = @(); mode = 'Normal' })
+    foreach ($v in $variants) {
+        $x = ConvertFrom-Json (ConvertTo-Json -InputObject $raw -Depth 30)
+        $x.defender.realTime = $false; $x.defender.antivirusEnabled = $false; $x.defender.mode = $v.mode
+        $x.defender.avProducts = @($v.av)
+        $x.security.firewall.public = $false
+        $x.security | Add-Member -NotePropertyName firewallProducts -NotePropertyValue @($v.fwp) -Force
+        $f = Join-Path $d ($v.n + '.json')
+        [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $x -Depth 30), (New-Object System.Text.UTF8Encoding($false)))
+        $c = New-DoctorContext $f
+        $r = Invoke-VxDoctorScanJob @{}
+        $sec = Get-DoctorArea $r 'security'
+        $ids = Get-DoctorFindingIds $sec
+        Assert-True ($ids -notmatch 'sec-firewall(,|$)' -and $ids -notmatch 'sec-av-off') ($v.n + ': keine Warnung "Firewall aus"/"kein Virenschutz": ' + $ids)
+        $fw = @($sec.data.checks | Where-Object { $_.id -eq 'firewall' })[0]
+        $av = @($sec.data.checks | Where-Object { $_.id -eq 'antivirus' })[0]
+        Assert-True ($fw.state -ne 'bad' -and $fw.state -ne 'warn' -and $av.state -ne 'bad') ($v.n + ': Zeilen nicht rot/gelb')
+        Assert-True (@($fw.fixes | Where-Object { $_.kind -eq 'repair' }).Count -eq 0 -and @($av.fixes | Where-Object { $_.kind -eq 'repair' -and $_.fix -eq 'defender-realtime' }).Count -eq 0) ($v.n + ': keine Reparatur an den Zeilen')
+        $allRepairs = @($r.areas | ForEach-Object { @($_.findings) } | ForEach-Object { @($_.fixes) } | Where-Object { $_.kind -eq 'repair' } | ForEach-Object { $_.fix })
+        Assert-True ($allRepairs -notcontains 'firewall-on' -and $allRepairs -notcontains 'defender-realtime') ($v.n + ': nirgends angeboten: ' + ($allRepairs -join ','))
+        $plan = Get-VxDoctorFixPlan $r
+        $planIds = @(@($plan.entries) | ForEach-Object { [string]$_.fix })
+        Assert-True ($planIds -notcontains 'firewall-on' -and $planIds -notcontains 'defender-realtime') ($v.n + ': nicht im Plan "Alles beheben": ' + ($planIds -join ','))
+    }
+    # ohne Drittanbieter bleibt es eine Warnung mit Reparatur (Gegenprobe)
+    $null = New-DoctorContext 'sick'
+    $r0 = Invoke-VxDoctorScanJob @{}
+    Assert-Equal 'firewall-on' (Get-DoctorRepairIds $r0 'sec-firewall') 'Gegenprobe: Firewall aus ohne Drittanbieter bleibt reparierbar'
+}
+
 Test-Case 'doctor' 'Reparaturen: Befunde mit echter, sicherer Lösung bekommen sie (Daten aus fixes.json); Treiber, BIOS und Hardware nie' {
     $null = New-DoctorContext 'sick'
     $r = Invoke-VxDoctorScanJob @{}

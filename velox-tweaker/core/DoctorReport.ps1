@@ -772,7 +772,11 @@ function Get-VxDrSecurityArea($Raw, $Data, $Bios, $Now) {
     $avs = @(@(Get-VxProp $df 'avProducts' @()) | Where-Object { $null -ne $_ })
     $third = @($avs | Where-Object { -not [bool](Get-VxProp $_ 'defender' $false) -and [bool](Get-VxProp $_ 'enabled' $false) })
     $rt = Get-VxProp $df 'realTime'
-    if ($third.Count -gt 0) {
+    # Defender in passive mode = another virus scanner has taken over (even when SecurityCenter2 could not name it): never "no protection"
+    $passiveDef = ($third.Count -eq 0 -and ([string](Get-VxProp $df 'mode' '') -match '(?i)passive|EDR'))
+    if ($passiveDef) {
+        $checks += (New-VxDrCheck 'antivirus' 'Virenschutz' 'ok' 'anderer Virenscanner' 'Der Windows Defender ruht (passiver Modus), ein anderer Virenscanner schützt den PC.')
+    } elseif ($third.Count -gt 0) {
         $p = $third[0]
         if ([bool](Get-VxProp $p 'upToDate' $true)) { $checks += (New-VxDrCheck 'antivirus' 'Virenschutz' 'ok' ([string]$p.name) ('„' + [string]$p.name + '“ schützt den PC (der Windows Defender ruht dann).')) }
         else {
@@ -809,7 +813,16 @@ function Get-VxDrSecurityArea($Raw, $Data, $Bios, $Now) {
         if ((Get-VxProp $fw 'public') -eq $false) { $off += 'öffentlich'; $offText += 'öffentliche Netzwerke' }
         if ((Get-VxProp $fw 'private') -eq $false) { $off += 'privat'; $offText += 'private Netzwerke' }
         if ((Get-VxProp $fw 'domain') -eq $false) { $off += 'Domäne'; $offText += 'Firmennetzwerke (Domäne)' }
+        $fwThird = @(@(Get-VxProp $sec 'firewallProducts' @()) | Where-Object { $null -ne $_ -and -not [bool](Get-VxProp $_ 'defender' $false) -and [bool](Get-VxProp $_ 'enabled' $false) })
         if ($off.Count -eq 0) { $checks += (New-VxDrCheck 'firewall' 'Firewall' 'ok' 'an' 'Für alle Netzwerke eingeschaltet.') }
+        elseif ($fwThird.Count -gt 0 -or $third.Count -gt 0 -or $passiveDef) {
+            # a third-party security suite switches the Windows firewall off on purpose and brings its own: no warning, no repair (finding id without a fix entry)
+            $who = 'Dein Sicherheitsprogramm'
+            if ($fwThird.Count -gt 0) { $who = '„' + [string]$fwThird[0].name + '“' } elseif ($third.Count -gt 0) { $who = '„' + [string]$third[0].name + '“' }
+            $txt = ('Die Windows-Firewall ist aus, weil {0} eine eigene Firewall mitbringt. Das ist normal – schalte die Windows-Firewall nicht zusätzlich ein.' -f $who)
+            $checks += (New-VxDrCheck 'firewall' 'Firewall' 'ok' 'von deinem Sicherheitsprogramm' $txt)
+            [void]$f.Add((New-VxDrFinding 'sec-firewall-third' 'info' 'Firewall kommt von deinem Sicherheitsprogramm' $txt @() 1))
+        }
         else {
             $sev = 'warn'
             if ($off -contains 'öffentlich') { $sev = 'bad' }
