@@ -22,7 +22,7 @@ ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog fü
 | `assets/js/config.js` | **Version, Download-Link, Größe** (optional `sha256`) – hier änderst du sie. Die Seite liest alles von hier |
 | `assets/js/theme.js`, `site.js` | Farbthema vor dem ersten Bild setzen; Werte aus `config.js`, Nacht/Tag-Schalter, Farb-Chips, Fortschrittslinie, Zahlen aus `stats.json` |
 | `assets/js/home.js` | Startseite: Scroll-Film des Hero, Produktansichten, die drei Demos (Drei Wege, Spiele-Boost mit KI-Blatt, Bereiche mit „Erweitert“ und BIOS-Karte), „Gedrückt halten zum Laden“, Farben |
-| `assets/js/logo3d.js` | Das **Schnitt**-Logo als echte 3D-Geometrie (three.js r170, `assets/vendor/three/`, MIT). Wird erst nach dem ersten Bild nachgeladen |
+| `assets/js/logo3d.js` | Das **Schnitt**-Logo als echte 3D-Geometrie (three.js r170, `assets/vendor/three/`, MIT; dort liegt nur ein verkleinerter Auszug mit den zehn Klassen, die `logo3d.js` braucht – ein Quelltext, mit esbuild zusammengefasst, 0,5 statt 0,7 MB). Wird erst nach dem ersten Bild nachgeladen |
 | `assets/css/site.css`, `home.css`, `faq.css`, `bios.css` | Aussehen. Farben kommen nur aus den Theme-Variablen (`--bg`, `--text`, `--accent` …), nie als feste Werte |
 | `assets/img/app/start-<thema>-{1360,2040,m}.webp` | Echte Start-Ansicht der VELOX-4-App (Testmodus, Beispieldaten) in allen 8 Farbthemen – erzeugt von `tools/capture-screens.mjs`; `-m` ist dieselbe App in einem schmalen Fenster (620 px, 4:5) |
 | `assets/img/og.png` | Vorschaubild für Social Media – erzeugt von `tests/make-assets.mjs` |
@@ -160,6 +160,8 @@ node velox-tweaker/website/tests/site-test.mjs --no-shots # nur prüfen
 node velox-tweaker/tools/sync-brand.mjs --check           # website/brand/ = brand/ ?
 node velox-tweaker/website/tools/build-stats.mjs --check  # stats.json = data/ ?
 ```
+
+Der Test prüft außerdem die Feinarbeit (Abschnitt „Polish“): Der Hero passt auf elf Bildschirmgrößen (von 360×640 bis 1920×1080, auch Querformat am Handy: Titel unter der Kopfzeile, „Scrollen“ berührt den Knopf nicht, das App-Fenster liegt ganz im Bild), jeder Text erreicht in allen acht Farbthemen WCAG AA (auch auf dem großen Zeichen der Laden-Szene), keine Schrift unter 12 px, die „Boosten“-Knöpfe der Spiele-Kacheln stehen in einer Linie.
 
 Der Test prüft (u. a. die VELOX-4-Inhalte: jede Demo-Zeile ist ein echter Katalog-Eintrag, die Spiel-Texte stimmen mit `data/games/boost.json`, das Menü mit
 `register.json`, die BIOS-Aussagen mit `vendor-settings.json`; die alten VELOX-3-Wörter sind weg): höchstens sechs Szenen und die Text-Diät (Wörter je Szene), keine Anfrage an fremde Server, kein Konsolenfehler,

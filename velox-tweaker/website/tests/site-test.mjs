@@ -224,7 +224,13 @@ for (const t of themeIds) for (const v of ['1360', '2040', 'm']) check(`app scre
   check('screens.json app version is a real VELOX version', /^\d+\.\d+\.\d+$/.test(manifest.app));
 }
 const three = path.join(site, 'assets/vendor/three');
-check('three.js r170 is vendored with its MIT license, no CDN', fs.existsSync(path.join(three, 'three.module.min.js')) && /MIT License/.test(read(path.join(three, 'LICENSE'))) && /Copyright 2010-2024 Three\.js Authors/.test(read(path.join(three, 'three.module.min.js')).slice(0, 300)) && /const t="170"/.test(read(path.join(three, 'three.module.min.js')).slice(0, 600)));
+check('three.js r170 is vendored with its MIT license, no CDN', fs.existsSync(path.join(three, 'three.module.min.js')) && /MIT License/.test(read(path.join(three, 'LICENSE'))) && /Copyright 2010-2024 Three\.js Authors/.test(read(path.join(three, 'three.module.min.js')).slice(0, 300)) && /three\.js r170/.test(read(path.join(three, 'three.module.min.js')).slice(0, 600)));
+// the vendored file is a tree-shaken build (only what logo3d.js uses): every THREE.<name> it uses must be exported
+{
+  const bundle = read(path.join(three, 'three.module.min.js')), exported = ((bundle.match(/export\s*\{([^}]*)\}\s*;?\s*$/) || [])[1] || '').split(',').map((x) => (x.split(' as ')[1] || x).trim());
+  const used = [...new Set([...read(path.join(site, 'assets/js/logo3d.js')).matchAll(/THREE\.([A-Za-z0-9]+)/g)].map((m) => m[1]))];
+  check(`three.js bundle exports everything logo3d.js uses (${used.length} names)`, used.length > 0 && used.every((n) => exported.includes(n)), used.filter((n) => !exported.includes(n)).join(','));
+}
 const ownJs = walk(path.join(site, 'assets/js')).filter((f) => f.endsWith('.js'));
 const gz = ownJs.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(f)).length, 0);
 check(`own JavaScript is small (${(gz / 1024).toFixed(1)} KB gzipped, budget 250 KB, three.js excluded)`, gz < 250 * 1024);
@@ -873,6 +879,95 @@ console.log('\nBIOS checklist');
   check('works offline once loaded (service worker)', offlineOk);
   await ctx.setOffline(false);
   await ctx.close();
+}
+
+// ---- polish (4.2): the hero fits every screen, text keeps AA contrast in all eight colour themes, nothing tiny, tiles line up
+console.log('\nPolish: hero fit, contrast in all themes, type size, tile alignment');
+{
+  const SIZES = [[360, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [820, 1180], [1024, 768], [1280, 600], [844, 390], [1440, 900], [1920, 1080]];
+  for (const [width, height] of SIZES) {
+    const { ctx, page, errors } = await newPage({ width, height, touch: width < 800 });
+    await page.goto(server.url);
+    await page.waitForTimeout(1200);
+    const at0 = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+      const head = r(document.querySelector('.site-header')), h1 = r(document.querySelector('.hero-copy .ttl')), cta = r(document.querySelector('.hero-copy .btn'));
+      const cueEl = document.querySelector('[data-cue]'), cue = cueEl && getComputedStyle(cueEl).display !== 'none' ? r(cueEl.querySelector('span')) : null;
+      const mark = r(document.querySelector('[data-mark]'));
+      return { head, h1, cta, cue, mark, vw: innerWidth, vh: innerHeight };
+    });
+    const tag = `${width}x${height}`;
+    check(`hero ${tag}: title starts below the header and the button ends inside the screen`, at0.h1.t >= at0.head.b - 1 && at0.cta.b <= at0.vh - 4, JSON.stringify({ h1: at0.h1.t, head: at0.head.b, cta: at0.cta.b, vh: at0.vh }));
+    check(`hero ${tag}: "Scrollen" never touches the button`, !at0.cue || at0.cue.r < at0.cta.l - 8 || at0.cue.l > at0.cta.r + 8 || at0.cue.t > at0.cta.b + 4 || at0.cue.b < at0.cta.t - 4, JSON.stringify({ cue: at0.cue, cta: at0.cta }));
+    if (width < 900 && height > width) check(`hero ${tag}: the mark ends above the title (portrait)`, at0.mark.b <= at0.h1.t + 24, `mark bottom ${at0.mark.b}, title top ${at0.h1.t}`);
+    await heroAt(page, 1, 700);
+    const win = await page.evaluate(() => { const b = document.querySelector('[data-window] .win').getBoundingClientRect(); return { t: b.top, b: b.bottom, h: innerHeight, hd: document.querySelector('.site-header').getBoundingClientRect().bottom }; });
+    check(`hero ${tag}: the app window lies completely on the screen when it has arrived`, win.t >= win.hd - 2 && win.b <= win.h + 1, JSON.stringify(win));
+    check(`hero ${tag}: no console errors`, errors.length === 0, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // AA contrast of all text in every colour theme (index and faq; motion off so nothing is mid-fade)
+  const contrastOf = () => {
+    const parse = (c) => { const cs = c.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/); if (cs) return { r: cs[1] * 255, g: cs[2] * 255, b: cs[3] * 255, a: cs[4] === undefined ? 1 : +cs[4] }; const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const a = m[1].split(/[ ,/]+/).map(Number); return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 }; };
+    const lum = ({ r, g, b }) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const over = (t, bt) => ({ r: t.r * t.a + bt.r * (1 - t.a), g: t.g * t.a + bt.g * (1 - t.a), b: t.b * t.a + bt.b * (1 - t.a), a: 1 });
+    const bgOf = (e) => { const layers = []; while (e) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) layers.push(c); if (c && c.a >= 1) break; e = e.parentElement; } let base = parse(getComputedStyle(document.body).backgroundColor) || { r: 255, g: 255, b: 255, a: 1 }; for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base); return base; };
+    const bad = [], seen = new Set(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      if (!n.textContent.trim()) continue;
+      const e = n.parentElement;
+      if (!e || e.closest('svg, script, style, .visually-hidden, [hidden]')) continue;
+      const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      if (cs.visibility === 'hidden' || cs.display === 'none' || !r.width || !r.height) continue;
+      let op = 1, x = e; while (x) { op *= parseFloat(getComputedStyle(x).opacity); x = x.parentElement; }
+      const fg = parse(cs.color); if (!fg) continue;
+      let bg = bgOf(e);
+      const deco = document.querySelector('.laden-mark path');   // the big faint mark behind the download scene: text laid over it is measured against its fill
+      if (deco && e.closest('#laden')) { const m = document.querySelector('.laden-mark').getBoundingClientRect(); if (r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top) bg = over(parse(getComputedStyle(deco).fill), bg); }
+      const f = over({ ...fg, a: fg.a * op }, bg), L1 = lum(f), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+      if (ratio < (large ? 3 : 4.5)) { const k = e.tagName + e.className + n.textContent.trim().slice(0, 16); if (!seen.has(k)) { seen.add(k); bad.push(`${ratio.toFixed(2)} ${e.tagName.toLowerCase()}.${String(e.className).slice(0, 24)} "${n.textContent.trim().slice(0, 24)}"`); } }
+    }
+    return bad;
+  };
+  for (const theme of themeIds) for (const [pg, cw] of [['index.html', 1000], ['index.html', 1440], ['index.html', 390], ['faq.html', 1000]]) {
+    const { ctx, page } = await newPage({ width: cw, height: 900, theme, reduced: true, touch: cw < 800 });
+    await page.goto(server.url + pg);
+    await page.waitForTimeout(400);
+    const bad = await page.evaluate(contrastOf);
+    check(`contrast ${theme} ${pg} ${cw}: all text reaches WCAG AA (4.5, large text 3)`, bad.length === 0, bad.slice(0, 4).join(' | '));
+    await ctx.close();
+  }
+  for (const theme of themeIds) {   // the BIOS checklist (what the QR code opens) with a sample PC, in every colour theme
+    const { ctx, page } = await newPage({ width: 390, height: 844, theme, reduced: true, touch: true });
+    await page.goto(server.url + SAMPLE);
+    await page.waitForSelector('#bios-app:not([hidden])');
+    const bad = await page.evaluate(contrastOf);
+    check(`contrast ${theme} BIOS checklist 390: all text reaches WCAG AA`, bad.length === 0, bad.slice(0, 4).join(' | '));
+    await ctx.close();
+  }
+
+  // nothing below 12 px, on a phone and on a desktop
+  for (const [width, height, pg] of [[390, 844, 'index.html'], [1440, 900, 'index.html'], [390, 844, 'faq.html']]) {
+    const { ctx, page } = await newPage({ width, height, reduced: true, touch: width < 800 });
+    await page.goto(server.url + pg);
+    await page.waitForTimeout(300);
+    const tiny = await page.evaluate(() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!n.textContent.trim() || !e || e.closest('svg, script, style, .visually-hidden, [hidden]')) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || !e.getBoundingClientRect().width) continue; if (parseFloat(cs.fontSize) < 11.99) out.push(e.tagName + '.' + e.className + ' ' + cs.fontSize); } return [...new Set(out)]; });
+    check(`type size ${pg} ${width}: no visible text below 12 px`, tiny.length === 0, tiny.slice(0, 4).join(' | '));
+    await ctx.close();
+  }
+
+  // Spiele-Boost: the three "Boosten" buttons sit on one line even when a store name wraps
+  {
+    const { ctx, page } = await newPage({ width: 1440, height: 900 });
+    await page.goto(server.url);
+    await toScene(page, 'boost', 900);
+    const tops = await page.$$eval('.tiles .t-act', (els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    check('Spiele-Boost: the buttons of all game tiles line up', tops.length === 3 && Math.max(...tops) - Math.min(...tops) <= 1, tops.join(','));
+    await ctx.close();
+  }
 }
 
 // ---- 404 like GitHub Pages

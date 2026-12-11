@@ -159,7 +159,7 @@ button { font: inherit; color: inherit; }
 .faq .plus::before, .faq .plus::after { content: ""; position: absolute; left: 3px; right: 3px; top: 9px; height: 2px; background: currentColor; transition: transform var(--t-mid) var(--ease); }
 .faq .plus::after { transform: rotate(90deg); }
 .faq details[open] .plus::after { transform: rotate(0); }
-.faq .answer { padding: 0 0 22px; color: var(--text-2); max-width: 44em; }
+.faq .answer { padding: 0 0 22px; color: var(--text-2); max-width: 39em; line-height: 1.6; }
 .faq .answer p + p { margin-top: .8em; }
 .faq .answer strong { color: var(--text); }
 
@@ -177,7 +177,7 @@ button { font: inherit; color: inherit; }
   .compare th, .compare td { border: 0; padding: 0; width: auto !important; }
   .compare tbody th { margin-bottom: 6px; }
   .compare td { margin-top: 8px; }
-  .cmp-label { display: block; font: 600 .6875rem/1.3 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
+  .cmp-label { display: block; font: 600 .75rem/1.3 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
   .compare .col-velox .cmp-label { color: var(--accent-text); }
 }
 .honest { display: flex; gap: 14px; margin-top: 32px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--s1); }
@@ -216,3 +216,10 @@ button { font: inherit; color: inherit; }
 .btn-ghost { border-color: transparent; color: var(--text-2); }
 .btn-ghost:hover { border-color: var(--line-strong); }
 .fine { font-size: .875rem; line-height: 1.45; color: var(--text-3); }
+
+/* ---- German long words: break them with a hyphen on narrow screens instead of leaving ragged lines (lang="de") */
+.page p, .page li, .page dd, .prose p, .prose li, .line { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 7 3 3; }
+.page .mono, .page code, .page kbd { hyphens: none; }
+
+/* no single word alone on the last line (Hurenkind) */
+.page p, .prose p, .prose li, .section-head p, .steps p, .answer p { text-wrap: pretty; }

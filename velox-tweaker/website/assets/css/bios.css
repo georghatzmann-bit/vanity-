@@ -22,7 +22,7 @@
 .pc-card h1 { font-size: clamp(1.375rem, 6vw, 1.875rem); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .pc-meta { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-meta div { display: inline-flex; align-items: baseline; gap: 6px; min-height: 30px; padding: 4px 10px; border-radius: 6px; background: var(--s2); border: 1px solid var(--line); font-size: .8125rem; }
-.pc-meta dt { color: var(--text-3); }
+.pc-meta dt { color: var(--text-2); }
 .pc-meta dd { margin: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .progress { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: .9375rem; color: var(--text-2); }
@@ -79,6 +79,7 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0 46px; }
 .status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; font: 600 .8125rem/1.4 var(--font); border: 1px solid var(--line-strong); color: var(--text); }
 .status-o { color: var(--ok); background: rgba(var(--ok-rgb), .14); border-color: transparent; }
+:root[data-theme="tag"] .status-o { color: color-mix(in srgb, var(--ok) 75%, var(--text)); }   /* AA on the tint */
 .status-u { border-style: dashed; color: var(--text-2); }
 .why { margin: 10px 0 0 46px; font-size: .9375rem; line-height: 1.55; color: var(--text-2); }
 .for-games { display: flex; gap: 8px; margin: 8px 0 0 46px; font-size: .875rem; color: var(--text); }
