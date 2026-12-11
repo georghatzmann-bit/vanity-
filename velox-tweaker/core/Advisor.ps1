@@ -446,6 +446,8 @@ function Get-VxFindings($VxProfile, [string]$Goal, [switch]$All) {
     $d = Get-VxProp $VxProfile 'display'
     if ($null -ne $d) {
         $cur = [int](Get-VxProp $d 'currentHz' 0); $max = [int](Get-VxProp $d 'maxHz' 0)
+        # EnumDisplaySettings answers 0 or 1 for "the driver's default rate" (remote sessions, some drivers): that is not a 1 Hz screen
+        if ($cur -lt 24) { $cur = 0 }
         if ($cur -gt 0 -and $max -gt ($cur + 5) -and $cur -ge 100 -and $max -lt ($cur * 1.5)) {
             # already a high refresh rate (144 of 165, 120 of 144): often chosen on purpose (the top step is an overclock mode) - a hint, not an alarm
             [void]$f.Add((New-VxFinding 'refresh-rate' 'info' ("Bildschirm läuft mit {0} Hz (kann {1} Hz)" -f $cur, $max) ("Dein Bildschirm kann bis {1} Hz, Windows nutzt {0} Hz. Hast du {0} Hz mit Absicht gewählt (manche Monitore laufen im obersten Schritt weniger stabil), lass es so – sonst stell in den erweiterten Anzeigeeinstellungen die Bildwiederholrate auf {1} Hz." -f $cur, $max) ([ordered]@{ type = 'open'; target = 'ms-settings:display-advanced' })))

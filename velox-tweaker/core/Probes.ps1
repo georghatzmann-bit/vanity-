@@ -292,11 +292,11 @@ function Get-VxProbeChassis {
 
 function Get-VxProbeDisplay {
     $d = $null
-    try { Initialize-VxScanNative; $r = [VeloxNative.ScanNative]::Display(); if ($null -ne $r) { $d = [ordered]@{ width = $r[0]; height = $r[1]; currentHz = $r[2]; maxHz = $r[3] } } } catch { Write-VxLog 'warn' ('Bildschirm über user32 nicht lesbar: ' + $_.Exception.Message) }
+    try { Initialize-VxScanNative; $r = [VeloxNative.ScanNative]::Display(); if ($null -ne $r -and [int]$r[2] -ge 24) { $d = [ordered]@{ width = $r[0]; height = $r[1]; currentHz = $r[2]; maxHz = $r[3] } } } catch { Write-VxLog 'warn' ('Bildschirm über user32 nicht lesbar: ' + $_.Exception.Message) }
     if ($null -eq $d) {
         try {
             $vc = @(Get-VxCim 'Win32_VideoController' | Where-Object { $_.CurrentRefreshRate })[0]
-            if ($vc) { $d = [ordered]@{ width = [int]$vc.CurrentHorizontalResolution; height = [int]$vc.CurrentVerticalResolution; currentHz = [int]$vc.CurrentRefreshRate; maxHz = [int]$vc.MaxRefreshRate } }
+            if ($vc -and [int]$vc.CurrentRefreshRate -ge 24) { $d = [ordered]@{ width = [int]$vc.CurrentHorizontalResolution; height = [int]$vc.CurrentVerticalResolution; currentHz = [int]$vc.CurrentRefreshRate; maxHz = [int]$vc.MaxRefreshRate } }
         } catch { $null = $_ }
     }
     return @{ display = $d }

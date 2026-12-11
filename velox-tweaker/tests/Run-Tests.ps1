@@ -900,6 +900,11 @@ Test-Case 'advisor' 'Befund "Arbeitsspeicher": Fertig-PC mit DDR4-2400 / DDR5-48
     $p.ram.type = 'DDR4'; $p.ram.speedMHz = 3200; $p.ram.configuredMHz = 2133
     $x = @(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'xmp' })[0]
     Assert-True ($x.severity -eq 'warn' -and $x.title -match 'nur mit 2133') 'Modul kann 3200, läuft mit 2133: weiter eine Warnung'
+    foreach ($hz0 in @(@(0, 60), @(1, 60))) {
+        $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
+        $p.display.currentHz = $hz0[0]; $p.display.maxHz = $hz0[1]
+        Assert-True (@(Get-VxFindings $p 'gaming' -All | Where-Object { $_.id -eq 'refresh-rate' }).Count -eq 0) ('Treiber meldet {0} Hz (= Standardrate): kein "läuft nur mit 1 Hz"' -f $hz0[0])
+    }
     foreach ($hz in @(@(144, 165, 'info'), @(120, 144, 'info'), @(60, 165, 'bad'), @(60, 75, 'bad'), @(100, 240, 'bad'))) {
         $p = ConvertTo-VxHashtable (ConvertFrom-Json (ConvertTo-Json -InputObject $desk -Depth 12))
         $p.display.currentHz = $hz[0]; $p.display.maxHz = $hz[1]
