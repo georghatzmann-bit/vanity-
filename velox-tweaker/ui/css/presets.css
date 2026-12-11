@@ -169,3 +169,18 @@
 .pvw-opt .pv-item.is-off { opacity: .6; }
 .pk-opt { margin-top: 2px; }
 
+
+/* ------------------------------------------------------------------ VELOX 4.2: the changes as cards (ui/js/planview.js option groups - PC-Doktor "Alles beheben") */
+.pvg-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pvg { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: var(--r-ctl); background: var(--tint-2); box-shadow: inset 0 0 0 1px var(--s4); min-width: 0; }
+.pvg-body { display: grid; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.pvg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pvg-title { font-size: 15px; color: var(--text); }
+.pvg-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.pvg-why { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.pvg-for { margin: 0; color: var(--muted); }
+.pvg-items summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: var(--muted); list-style: none; }
+.pvg-items summary::-webkit-details-marker { display: none; }
+.pvg-items[open] summary .icon { transform: rotate(90deg); }
+.pvg-list { margin: 6px 0 0; padding: 0 0 0 18px; display: grid; gap: 2px; font-size: 13px; color: var(--text-2); }
+.pvg-n { word-break: break-word; }

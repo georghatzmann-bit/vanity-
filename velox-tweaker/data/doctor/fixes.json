@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "comment": "PC-Doktor: Reparaturen (VELOX 4.2). Jede Reparatur ist ein Satz Plan-Eintraege des Plan-Motors (docs/V4-ARCHITECTURE.md Abschnitt 4) - nichts wird hier selbst ausgefuehrt. Alle Eintraege verweisen auf Katalog-Tweaks (data/tweaks, Art action oder toggle) oder auf Autostart-Eintraege. Zuordnung Befund -> Reparatur in 'findings' (ein * am Ende = Anfang der Kennung). risk/reversible/reboot/duration stehen hier, damit die Vorschau sie ehrlich zeigt; preselect = in 'Alles beheben' vorausgewaehlt (nur sichere Punkte, nie lange oder nicht umkehrbare mit Datenverlust ohne Vorschau); auto = darf die geplante Wartung allein ausfuehren (nur sicher, loescht nichts, kein Neustart, nicht lang); admin = braucht Administratorrechte (die geplante Wartung laeuft ohne); verify = 'finding' (der Befund muss beim erneuten Pruefen weg sein) oder 'none' (Wirkung ist nicht messbar - Verlauf der Abstuerze, Reparatur-Werkzeuge).",
+  "fixes": {
+    "free-space": {
+      "label": "Platz schaffen",
+      "why": "Löscht nur Zwischenspeicher, temporäre Dateien und Update-Reste, die Windows und Programme von selbst neu anlegen – nie deine eigenen Dateien. Gelöschtes kommt nicht zurück.",
+      "risk": "safe", "reversible": false, "deletes": true, "reboot": false, "duration": "1–10 Min.", "long": false, "preselect": true, "auto": false, "admin": true, "verify": "finding",
+      "items": [
+        { "kind": "action", "id": "cleanup.user-temp" },
+        { "kind": "action", "id": "cleanup.windows-temp" },
+        { "kind": "action", "id": "cleanup.inetcache" },
+        { "kind": "action", "id": "cleanup.thumbnail-cache" },
+        { "kind": "action", "id": "cleanup.delivery-optimization" },
+        { "kind": "action", "id": "cleanup.wu-download-cache" },
+        { "kind": "action", "id": "cleanup.crash-dumps" },
+        { "kind": "action", "id": "cleanup.error-reports" },
+        { "kind": "action", "id": "cleanup.browser-edge" },
+        { "kind": "action", "id": "cleanup.browser-chrome" }
+      ]
+    },
+    "trim": {
+      "label": "TRIM für die SSD sicherstellen",
+      "why": "Schaltet TRIM wieder ein und lässt es einmal laufen – damit bleibt die SSD schnell und nutzt sich weniger ab.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": true, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "memory.trim-now" } ]
+    },
+    "fast-startup-off": {
+      "label": "Schnellstart ausschalten",
+      "why": "Mit „Schnellstart“ ist Herunterfahren kein echter Neustart – der PC läuft nie wirklich frisch. Ausgeschaltet startet Windows jedes Mal sauber (ein paar Sekunden länger).",
+      "risk": "safe", "reversible": true, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": false, "auto": false, "admin": true, "verify": "finding",
+      "items": [ { "kind": "tweak", "id": "power.fast-startup-off", "op": "on" } ]
+    },
+    "defender-signatures": {
+      "label": "Virendefinitionen aktualisieren",
+      "why": "Holt die neuesten Virendefinitionen direkt von Microsoft – der Windows Defender erkennt dann auch neue Schädlinge.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "1–3 Min.", "long": false, "preselect": true, "auto": true, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.defender-signatures" } ]
+    },
+    "defender-realtime": {
+      "label": "Echtzeitschutz einschalten",
+      "why": "Schaltet den Echtzeitschutz von Windows Defender wieder ein – ohne ihn läuft gerade kein Virenschutz. Fürs Spielen musst du ihn nicht abschalten.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.defender-realtime-on" } ]
+    },
+    "firewall-on": {
+      "label": "Firewall einschalten",
+      "why": "Schaltet die Windows-Firewall für alle Netzwerke wieder ein. Sie kostet keine FPS; eigene Regeln bleiben, wie sie sind.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.firewall-on" } ]
+    },
+    "bitlocker-resume": {
+      "label": "BitLocker-Schutz fortsetzen",
+      "why": "Der Schutz ist nur pausiert (oft nach einem BIOS-Update): Das Laufwerk ist verschlüsselt, der Schlüssel liegt aber offen. Fortsetzen schließt das wieder.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": true, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.bitlocker-resume" } ]
+    },
+    "update-repair": {
+      "label": "Windows Update zurücksetzen",
+      "why": "Setzt die Update-Dienste und ihren Zwischenspeicher zurück – hilft, wenn Updates seit Monaten hängen. Danach Neustart und unter „Windows Update“ nach Updates suchen. Heruntergeladene Update-Dateien werden neu geholt.",
+      "risk": "moderate", "reversible": false, "deletes": false, "reboot": true, "duration": "2–5 Min.", "long": false, "preselect": false, "auto": false, "admin": true, "verify": "finding",
+      "items": [ { "kind": "action", "id": "repair.windows-update-reset" } ]
+    },
+    "system-files": {
+      "label": "Systemdateien prüfen und reparieren",
+      "why": "Erst repariert DISM den Komponentenspeicher von Windows, dann ersetzt SFC beschädigte Systemdateien. Beides sind offizielle Windows-Werkzeuge. Dauert lange (zusammen oft 20–60 Minuten), der PC bleibt benutzbar.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "20–60 Min.", "long": true, "preselect": false, "auto": false, "admin": true, "verify": "none",
+      "items": [ { "kind": "action", "id": "repair.dism-restorehealth" }, { "kind": "action", "id": "repair.sfc" } ]
+    },
+    "disk-check": {
+      "label": "Laufwerk auf Fehler prüfen",
+      "why": "Windows prüft das Systemlaufwerk im Hintergrund auf Dateisystemfehler (CHKDSK /scan). Es wird nur gelesen. Sichere vorher deine wichtigen Daten – ein Laufwerk mit Lesefehlern kann jederzeit ausfallen.",
+      "risk": "safe", "reversible": false, "deletes": false, "reboot": false, "duration": "2–15 Min.", "long": true, "preselect": false, "auto": false, "admin": true, "verify": "none",
+      "items": [ { "kind": "action", "id": "repair.chkdsk-scan" } ]
+    },
+    "fivem-cache": {
+      "label": "FiveM-Cache leeren",
+      "why": "FiveM lädt Server-Daten und Mods beim nächsten Start neu – ein kaputter Cache ist die häufigste Ursache für FiveM-Abstürze. Deine Einstellungen und Spielstände bleiben.",
+      "risk": "safe", "reversible": false, "deletes": true, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": false, "admin": false, "verify": "none",
+      "items": [ { "kind": "action", "id": "games.fivem-cache-clean" }, { "kind": "action", "id": "games.fivem-crashes-clean" } ]
+    },
+    "startup-updaters": {
+      "label": "Überflüssige Updater beim Start abschalten",
+      "why": "Diese Programme starten mit Windows nur, um nach Updates zu schauen – das geht auch später. Abgeschaltet sind sie nicht gelöscht; im Verlauf kannst du sie wieder einschalten.",
+      "risk": "safe", "reversible": true, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": true, "auto": true, "admin": false, "verify": "none",
+      "startup": { "pattern": "(?i)^(AdobeGCInvoker|Adobe ?(Acrobat )?Update|AdobeAAMUpdater|Adobe ?ARM|SunJavaUpdateSched|jusched|GoogleChromeAutoLaunch|MicrosoftEdgeAutoLaunch|Google Update|GoogleUpdate|Dropbox ?Update|Opera ?Browser ?Assistant|Opera ?Scheduled ?Assistant)" },
+      "items": []
+    },
+    "startup-launchers": {
+      "label": "Launcher und Chat-Programme beim Start abschalten",
+      "why": "Launcher und Chat-Programme starten mit Windows und bleiben im Hintergrund. Du startest sie bei Bedarf selbst. Nicht vorausgewählt, weil manche sie gern sofort haben – Häkchen setzen, wenn du magst.",
+      "risk": "safe", "reversible": true, "deletes": false, "reboot": false, "duration": "unter 1 Min.", "long": false, "preselect": false, "auto": false, "admin": false, "verify": "none",
+      "startup": { "pattern": "(?i)^(Steam|Spotify|Discord|EpicGamesLauncher|Epic Games Launcher|Battle\\.net|EADesktop|EA Desktop|Origin|Ubisoft Connect|UplayWebCore|GOGGalaxy|GOG Galaxy|Skype|Teams|com\\.squirrel\\.Teams\\.Teams|Zoom|Zoom ?Meetings|Slack|Lghub|LogiOptions)" },
+      "items": []
+    }
+  },
+  "findings": {
+    "disk-full-*": ["free-space"],
+    "space-cleanable": ["free-space"],
+    "trim-off": ["trim"],
+    "uptime": ["fast-startup-off"],
+    "sec-signatures": ["defender-signatures"],
+    "sec-av-off": ["defender-realtime"],
+    "sec-firewall": ["firewall-on"],
+    "sec-bitlocker-paused": ["bitlocker-resume"],
+    "updates-old": ["update-repair", "system-files"],
+    "crash-many-apps": ["system-files"],
+    "crash-bsod": ["system-files"],
+    "disk-errors": ["disk-check"],
+    "crash-app-fivem": ["fivem-cache"],
+    "boot-slow": ["startup-updaters", "startup-launchers"],
+    "boot-trend": ["startup-updaters", "startup-launchers"],
+    "startup-many": ["startup-updaters", "startup-launchers"]
+  },
+  "manual": {
+    "disk-failing": "Wichtige Dateien jetzt sichern (auf ein anderes Laufwerk oder in die Cloud kopieren) und danach ein neues Laufwerk besorgen. Das kann VELOX nicht für dich tun.",
+    "disk-errors": "Erst Daten sichern, dann das Laufwerk prüfen lassen. Bleiben die Fehler, ist ein Austausch fällig.",
+    "disk-wear": "Daten sichern und Ersatz planen – verschlissene Speicherzellen lassen sich nicht reparieren.",
+    "disk-hot": "Mehr Luftstrom im Gehäuse oder einen Kühlkörper auf die SSD – Hardware, nicht reparierbar per Software.",
+    "ssd-ide-mode": "Im BIOS den SATA-Modus von IDE auf AHCI stellen (vorher Windows vorbereiten – die Anleitung steht beim Befund).",
+    "sys-hdd": "Eine SSD einbauen und Windows darauf umziehen – das größte Upgrade überhaupt.",
+    "crash-bsod": "Ursache einkreisen: Treiber aktuell halten, RAM-Profil im BIOS testweise zurücknehmen, Systemdateien prüfen.",
+    "crash-power": "Netzteil, Steckdosenleiste und Temperaturen prüfen – ein plötzliches Ausgehen ist meist Hardware oder Strom.",
+    "crash-whea": "Im BIOS XMP/EXPO und Übertaktung (PBO, Curve Optimizer) testweise auf Standard stellen und Speicher testen.",
+    "drivers-problem": "Im Geräte-Manager das Gerät ansehen und den Treiber beim Hersteller holen – VELOX installiert nie Treiber von selbst.",
+    "gpu-driver-old": "Den aktuellen Grafiktreiber auf der Seite des Herstellers holen und sauber installieren – VELOX installiert nie Treiber von selbst.",
+    "driver-old-chipset": "Den Chipsatztreiber beim Mainboard- oder Laptop-Hersteller holen – VELOX installiert nie Treiber von selbst.",
+    "driver-old-net": "Den Netzwerktreiber beim Hersteller holen – VELOX installiert nie Treiber von selbst.",
+    "driver-old-audio": "Den Soundtreiber beim Hersteller holen – VELOX installiert nie Treiber von selbst.",
+    "win-unsupported": "Auf eine unterstützte Windows-Version aktualisieren (Windows Update bzw. Windows 11) – das ist eine große Änderung, die du selbst starten solltest.",
+    "win-ending": "Rechtzeitig auf die neue Windows-Version aktualisieren (kostenlos über Windows Update).",
+    "updates-old": "Nach der Reparatur unter „Windows Update“ nach Updates suchen und installieren.",
+    "sec-av-outdated": "Das Programm deines Virenscanners öffnen und ihn dort aktualisieren.",
+    "sec-uac": "Den Regler der Benutzerkontensteuerung selbst eine Stufe höher stellen (öffnet sich per Knopf).",
+    "sec-smartscreen": "SmartScreen in der Windows-Sicherheit unter „App- & Browsersteuerung“ einschalten.",
+    "sec-secureboot": "Secure Boot lässt sich nur im BIOS einschalten – der BIOS-Check zeigt, wie.",
+    "sec-tamper": "Den Manipulationsschutz kann Windows nur in der Windows-Sicherheit von dir einschalten lassen.",
+    "sec-firewall": "Die Firewall in der Windows-Sicherheit selbst einschalten, falls VELOX sie nicht schalten durfte.",
+    "sec-av-off": "Den Echtzeitschutz in der Windows-Sicherheit selbst einschalten, falls VELOX ihn nicht schalten durfte.",
+    "battery-worn": "Den Akku beim Hersteller oder Fachhändler tauschen lassen – ein verschlissener Akku lässt sich nicht reparieren.",
+    "velox-update": "Das neue VELOX-Setup herunterladen und starten – VELOX aktualisiert sich nie heimlich selbst.",
+    "pending-reboot": "PC neu starten (speichere vorher alles) – VELOX startet nie von selbst neu.",
+    "pending-files": "Bei Gelegenheit neu starten.",
+    "uptime": "Einmal richtig neu starten (nicht „Herunterfahren“, wenn der Schnellstart an ist).",
+    "boot-slow": "Im Autostart die Programme abschalten, die du nicht sofort brauchst.",
+    "boot-trend": "Im Autostart nachsehen, was seit ein paar Wochen neu dazugekommen ist.",
+    "startup-many": "Im Autostart die Programme abschalten, die du nicht sofort brauchst.",
+    "crash-app-*": "Das Programm und seinen Grafiktreiber aktuell halten und Mods testweise abschalten.",
+    "disk-full-*": "Große Dateien oder ungenutzte Spiele verschieben oder deinstallieren – die Speicher-Analyse zeigt die größten Brocken.",
+    "space-cleanable": "In „Aufräumen“ die vorgeschlagenen Ordner leeren."
+  }
+}

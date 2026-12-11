@@ -35,6 +35,9 @@ function Get-VxPlanSources {
         network     = @{ name = 'Netzwerk'; format = '{0}'; purpose = 'plan'; risky = $false }
         game        = @{ name = 'Spiel'; format = '{0}'; purpose = 'toggles'; risky = $false }
         maintenance = @{ name = 'Wartung'; format = 'Wartung: {0}'; purpose = 'toggles'; risky = $false }
+        # VELOX 4.2: the PC-Doktor's "Alles beheben" (core/Doctor.ps1 Get-VxDoctorFixPlan): safe repairs only, never risky tweaks. Items may carry
+        # `reason` (why - the finding) and `fix`; the preview hands both on so every row says why it is there.
+        doctor      = @{ name = 'PC-Doktor'; format = 'Doktor: {0}'; purpose = 'plan'; risky = $false }
     }
 }
 
@@ -160,7 +163,11 @@ function ConvertTo-VxPlanPreview($Raw) {
             $seen[$xk] = @{ op = $xo; level = $xl }
             $x = ConvertTo-VxPlanExtra $kind $it $cache
             switch ($x.state) {
-                'will' { [void]$extras.Add($x.row); [void]$items.Add($x.item) }
+                'will' {
+                    $xr = [string](Get-VxProp $it 'reason' '')
+                    if ($xr) { $x.row['reason'] = (Get-VxPlanCleanText $xr 400) }
+                    [void]$extras.Add($x.row); [void]$items.Add($x.item)
+                }
                 'done' { [void]$done.Add([ordered]@{ kind = $kind; id = $id; op = [string](Get-VxProp $it 'op' 'on') }) }
                 'na' { [void]$na.Add([ordered]@{ kind = $kind; id = $id; reason = [string]$x.reason }) }
                 default { [void]$rejected.Add([ordered]@{ kind = $kind; id = $id; reason = [string]$x.reason }) }
@@ -177,7 +184,10 @@ function ConvertTo-VxPlanPreview($Raw) {
             $seen[$id] = 'action'
             $w = Test-VxWhen $t $global:VxCtx.State.profile $false
             if (-not $w.ok) { [void]$na.Add([ordered]@{ id = $id; reason = [string]$w.reason }); continue }
-            [void]$actions.Add([ordered]@{ kind = 'action'; id = $id; name = [string]$t.name; category = [string]$t.category; warning = (Get-VxProp $t 'warning') })
+            $ar = [ordered]@{ kind = 'action'; id = $id; name = [string]$t.name; category = [string]$t.category; warning = (Get-VxProp $t 'warning'); risk = [string]$t.risk; needs = [string](Get-VxProp $t 'needs' 'none'); duration = [string](Get-VxProp $t 'duration' '') }
+            $arr = [string](Get-VxProp $it 'reason' '')
+            if ($arr) { $ar['reason'] = (Get-VxPlanCleanText $arr 400) }
+            [void]$actions.Add($ar)
             [void]$items.Add([ordered]@{ kind = 'action'; id = $id })
             continue
         }
@@ -197,6 +207,8 @@ function ConvertTo-VxPlanPreview($Raw) {
         }
         $s = Get-VxPlanItemState $t $op $src $allowRisky
         $row = [ordered]@{ kind = 'tweak'; id = $id; op = $op; name = [string]$t.name; risk = [string]$t.risk; needs = [string](Get-VxProp $t 'needs' 'none'); category = [string]$t.category; removes = ($tk -eq 'remove'); exclusive = (Get-VxPlanExclusiveOf $t) }
+        $tr = [string](Get-VxProp $it 'reason' '')
+        if ($tr) { $row['reason'] = (Get-VxPlanCleanText $tr 400) }
         switch ($s.state) {
             'will' { [void]$will.Add($row); [void]$items.Add([ordered]@{ kind = 'tweak'; id = $id; op = $op }) }
             'done' { [void]$done.Add([ordered]@{ id = $id; op = $op; exclusive = $row.exclusive }) }
@@ -252,6 +264,11 @@ function ConvertTo-VxPlanPreview($Raw) {
     foreach ($w in @($will.ToArray()) + @($extras.ToArray())) {
         if ($w.op -eq 'on' -and $order.ContainsKey([string]$w.risk) -and $order[[string]$w.risk] -gt $order[$maxRisk]) { $maxRisk = [string]$w.risk }
         if ($needs.Contains([string]$w.needs)) { $needs[[string]$w.needs] = $true }
+    }
+    # one-shot actions that need a restart (e.g. Windows Update zurücksetzen) say so too
+    foreach ($ax in @($actions | Where-Object { $source -eq 'doctor' })) {
+        if ($needs.Contains([string]$ax.needs)) { $needs[[string]$ax.needs] = $true }
+        if ($order.ContainsKey([string]$ax.risk) -and $order[[string]$ax.risk] -gt $order[$maxRisk]) { $maxRisk = [string]$ax.risk }
     }
     if (-not $label) {
         if ($on -gt 0 -and $off -gt 0) { $label = ('Tweaks: {0} aktiviert, {1} zurückgesetzt' -f $on, $off) }
@@ -356,6 +373,13 @@ function Invoke-VxPlanApplyJob($Params) {
         try { $act = Invoke-VxRunActionJob @{ ids = $actionIds; confirmOptIn = [bool]$plan.options.confirmOptIn } }
         finally { Clear-VxProgressRange; foreach ($j in @(Get-VxPlanNewJournals $before)) { [void]$journalIds.Add([string]$j) } }
     }
+    # VELOX 4.2: a repair of the PC-Doktor that asks for a restart (Windows Update zurücksetzen) says so in the report
+    if ($null -ne $act -and [string]$plan.source -eq 'doctor') {
+        foreach ($ar in @($act.results)) {
+            $at = Get-VxTweak ([string]$ar.id)
+            if ($ar.ok -and $null -ne $at -and [string](Get-VxProp $at 'needs' 'none') -eq 'reboot') { $needs['reboot'] = $true }
+        }
+    }
     # ---- the extra kinds: Autostart, Netzwerk, Spiele, Wartung - each executor keeps its own journal
     $ex = $null
     if ($extraItems.Count -gt 0) {
@@ -414,6 +438,16 @@ function Invoke-VxPlanApplyJob($Params) {
                     ref = [string]$plan.ref; counts = $counts; backupIds = $backupIds; journalIds = @($journalIds | Sort-Object); undoable = $undoable; undone = $false
                     autopilot = [bool]$pv.autopilot; measure = $measure })
         } catch { Write-VxFileLog 'warn' ('Plan-Lauf nicht gespeichert: ' + $_.Exception.Message) }
+    }
+    # VELOX 4.2 (Testmodus only): what ran "repairs" the fixture PC of the PC-Doktor, so its next scan shows the difference
+    if ($ctx.Simulate) {
+        try {
+            $simIds = New-Object System.Collections.ArrayList
+            foreach ($r in $results) { if ($r.ok) { [void]$simIds.Add('tweak:' + [string]$r.id) } }
+            if ($null -ne $act) { foreach ($r in @($act.results)) { if ($r.ok) { [void]$simIds.Add('action:' + [string]$r.id) } } }
+            foreach ($r in $exResults) { if ($r.ok) { [void]$simIds.Add(([string]$r.kind) + ':' + [string]$r.id) } }
+            Add-VxDoctorSimDone $simIds.ToArray()
+        } catch { $null = $_ }
     }
     Write-VxFileLog 'info' ("Plan '{0}' ({1}): {2} ok, {3} fehlgeschlagen, {4} Aktionen, {5} weitere, {6} ms" -f $pv.journalLabel, $plan.source, $ok, $failed, $actOk, $exOk, $sw.ElapsedMilliseconds)
     Set-VxProgress 1 'Fertig'

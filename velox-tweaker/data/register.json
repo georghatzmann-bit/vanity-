@@ -74,6 +74,7 @@
       "ui/js/pages/tweaks-einfach.js": "tweaks",
       "ui/js/tweakrow.js": "tweaks",
       "ui/js/pages/score.js": "doctor",
+      "ui/js/pages/doctor-fix.js": "doctor",
       "ui/js/pages/bios-auto.js": "bios",
       "ui/js/pages/bios-flash.js": "bios",
       "ui/js/pages/bios-plan.js": "bios",
@@ -202,7 +203,7 @@
     { "id": "health.doctor", "name": "PC-Doktor: Untersuchung (schnell beim Öffnen, gründlich auf Knopfdruck), Bericht",
       "modules": ["Doctor", "DoctorReport"], "page": "doctor", "jobs": ["doctor-scan", "doctor-export"], "routes": ["/api/doctor"],
       "launchers": ["share"], "summaries": ["cleanup"],
-      "note": "Der Doktor stellt fest und verlinkt zum Besitzer der Lösung (Aufräumen, Autostart, Einzeln, BIOS-Check). 'Profil' benutzt nur /api/doctor/open zum Öffnen des Download-Ordners. Die Speicher-Analyse (doctor-space) gehört seit VELOX 4 zu Aufräumen; die Seite Aufräumen liest nur /api/doctor/last, um das letzte Ergebnis zu zeigen." },
+      "note": "VELOX 4.2: Der Doktor repariert auch - als EIN Plan des Plan-Motors (Quelle doctor, GET /api/doctor/fixplan, data/doctor/fixes.json): Vorschau mit Begründung je Punkt, Wiederherstellungspunkt, Ausführen durch die vorhandenen Besitzer (Katalog-Aktionen/-Tweaks, Autostart), danach erneut untersuchen mit vorher/nachher (doctor-scan { verify }). Es gibt keinen eigenen Reparatur-Job und keinen zweiten Ausführer; der Schalter \"Doktor behebt Sicheres automatisch\" liegt an der Wartungsaufgabe Doktor. Der Doktor stellt fest und verlinkt zum Besitzer der Lösung (Aufräumen, Autostart, Einzeln, BIOS-Check). 'Profil' benutzt nur /api/doctor/open zum Öffnen des Download-Ordners. Die Speicher-Analyse (doctor-space) gehört seit VELOX 4 zu Aufräumen; die Seite Aufräumen liest nur /api/doctor/last, um das letzte Ergebnis zu zeigen." },
 
     { "id": "health.score", "name": "PC-Score: eine Zahl aus echten Signalen, mit Verlauf",
       "modules": ["Score"], "page": "doctor", "jobs": ["score-check"], "routes": ["/api/score"],
@@ -230,8 +231,8 @@
 
     { "id": "health.maintenance", "name": "Geplante Wartung: Zeitpläne, Lauf von Hand, Protokoll",
       "modules": ["Maintenance"], "page": "maintenance", "jobs": ["maintenance-run"], "routes": ["/api/maintenance"],
-      "launchers": [],
-      "note": "Plant nur, WANN etwas läuft; WAS läuft, gehört Aufräumen, PC-Doktor und PC-Score." },
+      "launchers": ["doctor"],
+      "note": "Plant nur, WANN etwas läuft; WAS läuft, gehört Aufräumen, PC-Doktor und PC-Score. VELOX 4.2: Der PC-Doktor schaltet auf seiner Seite den Schalter \"Doktor behebt Sicheres automatisch\" (POST /api/maintenance/schedule { item: doctor, autofix }) - sonst nichts." },
 
     { "id": "ai.assistant", "name": "Frag VELOX: Fragen zum PC, Problem-Doktor",
       "modules": ["Assistant"], "page": "assistant", "jobs": ["assistant"], "routes": [],

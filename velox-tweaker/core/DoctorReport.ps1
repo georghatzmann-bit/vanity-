@@ -1156,6 +1156,82 @@ function Get-VxDoctorTop($Areas, [int]$Count = 3) {
     return @($pick.ToArray() | Sort-Object { -[int]$_.score })
 }
 
+# ------------------------------------------------------------------ Reparaturen (VELOX 4.2)
+# The report only DESCRIBES what can be repaired: a fix of kind 'repair' on every finding that has a safe, real solution
+# (data/doctor/fixes.json). Nothing here changes the PC - core/Doctor.ps1 turns the descriptions into ONE plan of the
+# Plan-Motor (Get-VxDoctorFixPlan), and every change runs through the Plan-Motor's executors (catalog actions, tweaks, Autostart).
+
+function Test-VxDrIdMatch([string]$Pattern, [string]$Id) {
+    if ($Pattern.EndsWith('*')) { return $Id.StartsWith($Pattern.Substring(0, $Pattern.Length - 1), [StringComparison]::Ordinal) }
+    return ($Id -ceq $Pattern)
+}
+
+# The fix ids data/doctor/fixes.json names for one finding (before the conditions of Get-VxDrRepairIds).
+function Get-VxDrFixIdsFor($Fixes, [string]$FindingId) {
+    $out = New-Object System.Collections.ArrayList
+    $map = Get-VxProp $Fixes 'findings'
+    if ($null -eq $map) { return @() }
+    foreach ($k in @($map.Keys | Sort-Object)) {
+        if (-not (Test-VxDrIdMatch ([string]$k) $FindingId)) { continue }
+        foreach ($f in @($map[$k])) { if (-not $out.Contains([string]$f)) { [void]$out.Add([string]$f) } }
+    }
+    return $out.ToArray()
+}
+
+# The fix ids that really apply to THIS finding on THIS PC (a severity, the system drive, a fix the finding already offers).
+function Get-VxDrRepairIds($Fixes, $Finding, [string]$SystemLetter) {
+    $id = [string]$Finding.id
+    $sev = [string]$Finding.severity
+    $own = @(Get-VxDrFixIdsFor $Fixes $id)
+    $out = New-Object System.Collections.ArrayList
+    foreach ($fx in $own) {
+        $ok = $true
+        switch ($fx) {
+            'free-space' { if ($id -like 'disk-full-*') { $ok = ($SystemLetter -and $id -ceq ('disk-full-' + $SystemLetter.ToLowerInvariant())) } }
+            'fast-startup-off' { $ok = (@($Finding.fixes | Where-Object { [string]$_.kind -eq 'tweak' -and [string]$_.id -eq 'power.fast-startup-off' }).Count -gt 0) }
+            'update-repair' { $ok = ($sev -eq 'bad') }
+            'system-files' {
+                if ($id -eq 'updates-old') { $ok = ($sev -eq 'bad') }
+                elseif ($id -eq 'crash-bsod') { $ok = (@($Finding.fixes | Where-Object { [string]$_.kind -eq 'page' -and [string]$_.label -eq 'Systemdateien reparieren' }).Count -gt 0) }
+            }
+        }
+        if ($ok) { [void]$out.Add($fx) }
+    }
+    return $out.ToArray()
+}
+
+function New-VxDrRepairFix([string]$Id, $Def) {
+    return [ordered]@{
+        kind = 'repair'; fix = $Id; label = [string]$Def.label; why = [string]$Def.why
+        risk = [string]$Def.risk; reversible = [bool]$Def.reversible; deletes = [bool]$Def.deletes; reboot = [bool]$Def.reboot
+        duration = [string]$Def.duration; long = [bool]$Def.long; preselect = [bool]$Def.preselect; auto = [bool]$Def.auto; admin = [bool]$Def.admin; verify = [string]$Def.verify
+    }
+}
+
+# Adds the 'repair' fixes to every finding of the areas (in place) and returns how many findings can be repaired.
+function Add-VxDoctorRepairs($Areas, $Fixes) {
+    if ($null -eq $Fixes -or $null -eq (Get-VxProp $Fixes 'fixes')) { return 0 }
+    $sys = ''
+    $da = Get-VxDrArea $Areas 'disks'
+    if ($null -ne $da) { foreach ($v in @(Get-VxProp $da.data 'volumes' @())) { if ([bool](Get-VxProp $v 'system' $false)) { $sys = [string](Get-VxProp $v 'letter' ''); break } } }
+    $n = 0
+    foreach ($a in @($Areas)) {
+        foreach ($f in @($a.findings)) {
+            if ([string]$f.severity -eq 'good') { continue }
+            $have = @()
+            foreach ($fx in @(Get-VxDrRepairIds $Fixes $f $sys)) {
+                $def = Get-VxProp $Fixes.fixes $fx
+                if ($null -eq $def) { continue }
+                $have += (New-VxDrRepairFix $fx $def)
+            }
+            if ($have.Count -eq 0) { continue }
+            $f['fixes'] = @(@($f.fixes) + $have)
+            $n++
+        }
+    }
+    return $n
+}
+
 function ConvertTo-VxDoctorReport($Raw, $Data, $Bios, $Update, $Space) {
     $now = ConvertTo-VxDrIso (Get-VxProp $Raw 'now')
     if (-not $now) { $now = Get-VxNowIso }
@@ -1169,6 +1245,8 @@ function ConvertTo-VxDoctorReport($Raw, $Data, $Bios, $Update, $Space) {
         (Get-VxDrBatteryArea $Raw),
         (Get-VxDrVeloxArea $Update)
     )
+    # VELOX 4.2: what can be repaired (descriptions only - see Add-VxDoctorRepairs)
+    $fixable = Add-VxDoctorRepairs $areas (Get-VxProp $Data 'fixes')
     $counts = [ordered]@{ bad = 0; warn = 0; good = 0; unknown = 0; na = 0 }
     foreach ($a in $areas) { $counts[[string]$a.grade] = 1 + [int]$counts[[string]$a.grade] }
     $sys = [ordered]@{
@@ -1191,7 +1269,7 @@ function ConvertTo-VxDoctorReport($Raw, $Data, $Bios, $Update, $Space) {
     }
     return [ordered]@{
         version = 1; now = $now; admin = [bool](Get-VxProp $Raw 'admin' $true); fixture = (Get-VxProp $Raw 'fixture')
-        system = $sys; counts = $counts; areas = $areas; top = @(Get-VxDoctorTop $areas); probes = $probes
+        system = $sys; counts = $counts; fixable = $fixable; areas = $areas; top = @(Get-VxDoctorTop $areas); probes = $probes
     }
 }
 

@@ -6,13 +6,13 @@ const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d
 const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const ITEMS = [
   { id: 'clean', name: 'Reinigung (schnell)', icon: 'broom', admin: true, desc: 'Räumt Zwischenspeicher und temporäre Dateien auf – Browser, Discord, Launcher, Absturzberichte. Nur Dateien, die Programme von selbst neu anlegen.', adminNote: 'Die Windows-Ordner (Windows\\Temp, Absturzdumps, Fehlerberichte) räumt VELOX nur auf, wenn du es selbst öffnest und „Jetzt ausführen“ klickst.', defaults: { freq: 'weekly', day: 7, dom: 1, time: '19:00' } },
-  { id: 'doctor', name: 'PC-Doktor-Untersuchung', icon: 'hz', admin: false, desc: 'Untersucht deinen PC wie der PC-Doktor und merkt sich den Befund. Es wird nur gelesen, nichts verändert.', adminNote: 'Ohne Administratorrechte kann der PC-Doktor ein paar Bereiche nicht lesen – die zeigt er dann als „nicht gemessen“ statt zu raten.', defaults: { freq: 'monthly', day: 7, dom: 1, time: '19:15' } },
+  { id: 'doctor', name: 'PC-Doktor-Untersuchung', icon: 'hz', admin: false, desc: 'Untersucht deinen PC wie der PC-Doktor und merkt sich den Befund. Es wird nur gelesen, nichts verändert.', adminNote: 'Ohne Administratorrechte kann der PC-Doktor ein paar Bereiche nicht lesen – die zeigt er dann als „nicht gemessen“ statt zu raten.', defaults: { freq: 'monthly', day: 7, dom: 1, time: '19:15', autofix: false } },
   { id: 'score', name: 'PC-Score prüfen', icon: 'gauge', admin: false, desc: 'Berechnet deinen PC-Score neu und legt einen Punkt in deinem Verlauf an – so siehst du, ob dein PC mit der Zeit besser oder schlechter wird.', adminNote: '', defaults: { freq: 'weekly', day: 7, dom: 1, time: '19:30' } },
   { id: 'update', name: 'VELOX-Update prüfen', icon: 'download', admin: false, desc: 'Fragt bei GitHub nach der neuesten VELOX-Version und sagt dir Bescheid. Installiert wird nie etwas von selbst.', adminNote: '', defaults: { freq: 'startup', day: 7, dom: 1, time: '19:00' } }
 ];
 const SUMMARY = {
   clean: (el) => ({ status: el ? 'warn' : 'warn', summary: el ? 'Testmodus: wären 1,4 GB frei geworden' : 'Testmodus: wären 612 MB frei geworden', detail: el ? [] : ['6 Bereiche (Windows-Ordner) gibt es nur beim Öffnen von VELOX – dafür braucht es Administratorrechte.'] }),
-  doctor: () => ({ status: 'ok', summary: '0 kritisch · 2 zum Prüfen · 5 gut', detail: [] }),
+  doctor: () => ({ status: 'ok', summary: '0 kritisch · 2 zum Prüfen · 5 gut', detail: [] }),   // (with the autofix switch on the real backend says "x von y Problemen behoben …")
   score: () => ({ status: 'ok', summary: 'PC-Score: 78 von 100', detail: [] }),
   update: () => ({ status: 'ok', summary: 'VELOX ist aktuell.', detail: [] })
 };
@@ -26,7 +26,9 @@ export function createMaint(env) {
     const day = Number.isInteger(b.day) && b.day >= 1 && b.day <= 7 ? b.day : d.day;
     const dom = Number.isInteger(b.dom) && b.dom >= 1 && b.dom <= 28 ? b.dom : d.dom;
     const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time || '')) ? b.time : d.time;
-    return { enabled: b.enabled === true, freq, day, dom, time };
+    const out = { enabled: b.enabled === true, freq, day, dom, time };
+    if ('autofix' in d) out.autofix = b.autofix === true;   // VELOX 4.2: only the Doktor item - "Doktor behebt Sicheres automatisch"
+    return out;
   };
   const when = (s) => s.freq === 'weekly' ? 'jeden ' + DAYS[s.day - 1] + ' um ' + s.time + ' Uhr' : s.freq === 'monthly' ? 'am ' + s.dom + '. jedes Monats um ' + s.time + ' Uhr' : 'bei jeder Anmeldung (ca. 3 Minuten danach)';
   function next(s) {

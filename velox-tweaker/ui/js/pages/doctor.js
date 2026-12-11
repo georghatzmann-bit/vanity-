@@ -5,11 +5,13 @@
 // (job.partial: finished areas show their grade, the rest a skeleton). This page
 // shows one grade per area, "Das solltest du zuerst machen" and every finding in simple German with a
 // way to the fix: a VELOX page or tweak, a Windows settings page (POST /api/doctor/open), the vendor's
-// website or a step list. Nothing here changes the PC. Colours only through CSS variables (themes).
+// website or a step list. Looking never changes the PC; since VELOX 4.2 it can also repair what has a safe solution - as ONE plan of the
+// Plan-Motor with a preview, never by itself (ui/js/pages/doctor-fix.js). Colours only through CSS variables (themes).
 import { icon } from '../icons.js';
 import { request, api } from '../api.js';
 import { h, clear, append, button, badge, toast, confirmDialog, emptyState, skeleton, stagger, fmtNumber, plural, setBar, spinner, edgeFade } from '../ui.js';
 import { mountScoreCard } from './score.js';
+import { mountDoctorFix } from './doctor-fix.js';
 
 export const AREAS = [
   { id: 'overview', title: 'Befund', icon: 'hz' },
@@ -43,7 +45,7 @@ export default {
   id: 'doctor', title: 'PC-Doktor', icon: 'hz', desc: 'Gesundheit deines PCs – einfach erklärt',
   keywords: 'pc doktor gesundheit health smart ssd festplatte verschleiß temperatur bluescreen absturz whea treiber geräte start bootzeit neustart sicherheit defender firewall uac smartscreen bitlocker akku batterie speicher platz analyse update version bericht teilen',
   mount(el, ctx, opts) {
-    const cache = ctx.cache.doctor || (ctx.cache.doctor = { report: null, export: '', area: 'overview' });
+    const cache = ctx.cache.doctor || (ctx.cache.doctor = { report: null, export: '', area: 'overview', fixplan: null, fixResult: null });
     let tab = (opts && opts.area) || cache.area || 'overview';
     let scanning = false; let exporting = false;
     let scanJob = null;
@@ -63,6 +65,8 @@ export default {
     const prog = h('div', { class: 'dr-prog', hidden: true, role: 'status', 'data-testid': 'doctor-progress' },
       h('div', { class: 'dr-prog-row' }, spinner(12), progStep, h('span', { class: 'grow' }), progPct, stopBtn),
       h('div', { class: 'pbar', role: 'progressbar', 'aria-label': 'Fortschritt der Untersuchung' }, progFill));
+    // VELOX 4.2: repairs - "Alles beheben", the result before / after, the automatic repairs (doctor-fix.js)
+    const fix = mountDoctorFix(ctx, { cache, panel: null, scan: (manual, params, quiet) => scan(manual, params, quiet), rerender: () => renderAll(), showOverview: () => { tab = 'overview'; cache.area = 'overview'; renderAll(); }, fixControl: (fx, host) => fixControl(fx, host), reboot: () => reboot() });
     // VELOX 4: the PC-Score is the ONE headline number over everything the Doktor looks at (details = scoreCard.el below the hero)
     const scoreCard = mountScoreCard(ctx, { head: true });
     const hero = h('section', { class: 'card dr-hero', 'aria-label': 'Gesamtbefund' },
@@ -70,13 +74,15 @@ export default {
         scoreCard.headEl,
         h('div', { class: 'dr-hero-text' }, eyebrow, head, sub),
         h('div', { class: 'dr-hero-side' },
-          h('div', { class: 'dr-actions' }, scanBtn, shareBtn),
-          h('p', { class: 'dr-readonly' }, icon('lock', 13), h('span', { text: 'Der PC-Doktor liest nur – er ändert nichts an deinem PC.' })))),
+          h('div', { class: 'dr-actions' }, fix.fixAll, scanBtn, shareBtn),
+          fix.sum,
+          h('p', { class: 'dr-readonly' }, icon('lock', 13), h('span', { text: 'Untersuchen ändert nichts. Beheben tut VELOX nur, was du in der Vorschau bestätigst.' })))),
       prog);
 
     // ---------------------------------------------------------------- rail + panel
     const rail = h('div', { class: 'dr-rail', role: 'tablist', 'aria-label': 'Bereiche', 'aria-orientation': 'vertical', 'data-testid': 'doctor-rail' });
     const panel = h('div', { class: 'dr-panel', role: 'tabpanel', 'data-testid': 'doctor-panel' });
+    fix.setPanel(panel);
     edgeFade(rail);
     // simple view: hero + the findings; "Erweitert" adds what the number is made of (components, history, changes)
     const einfach = ctx.isSimple();
@@ -181,6 +187,8 @@ export default {
         }
         case 'open':
           return button({ label: lbl, size: 'sm', variant: 'secondary', icon: 'external', attrs: { 'data-fix': 'open', 'data-target': fx.target }, onClick: () => openTarget(fx.target, lbl) });
+        case 'repair':
+          return fix.repairControl(fx, 1);
         case 'reboot':
           return button({ label: lbl, size: 'sm', variant: 'secondary', icon: 'restart', attrs: { 'data-fix': 'reboot' }, onClick: () => reboot() });
         case 'steps': {
@@ -213,7 +221,9 @@ export default {
         h('div', { class: 'dr-f-text' }, h('strong', { text: f.title }), f.detail ? h('p', { text: f.detail }) : null));
       const acts = h('div', { class: 'dr-f-actions' });
       const body = row.querySelector('.dr-f-text');
-      for (const fx of f.fixes || []) { const c = fixControl(fx, body); if (c) acts.appendChild(c); }
+      const reps = (f.fixes || []).filter(x => x.kind === 'repair');
+      for (const fx of reps) acts.appendChild(fix.repairControl(fx, reps.length));   // VELOX 4.2: the repair first, the way to do it yourself after it
+      for (const fx of f.fixes || []) { if (fx.kind === 'repair') continue; const c = fixControl(fx, body); if (c) acts.appendChild(c); }
       if (acts.children.length) body.insertBefore(acts, body.querySelector('.dr-steps'));
       return row;
     }
@@ -267,6 +277,8 @@ export default {
     function renderOverview() {
       const r = cache.report;
       const top = r.top || [];
+      const resultBox = fix.resultCard();
+      if (resultBox) panel.appendChild(resultBox);
       const topBox = h('section', { class: 'card dr-top', 'aria-label': 'Das solltest du zuerst machen', 'data-testid': 'doctor-top' });
       topBox.appendChild(h('div', { class: 'dr-sec-head' }, h('h3', { class: 'section-title', text: 'Das solltest du zuerst machen' }), h('p', { class: 'section-desc', text: top.length ? 'Die wichtigsten Punkte, das dringendste zuerst.' : '' })));
       if (!top.length) topBox.appendChild(h('div', { class: 'dr-allgood' }, icon('checkCircle', 18), h('span', { text: 'Nichts Dringendes – dein PC ist in gutem Zustand.' })));
@@ -279,6 +291,9 @@ export default {
         topBox.appendChild(row);
       });
       panel.appendChild(topBox);
+      const planBox = fix.planCard();
+      if (planBox) panel.appendChild(planBox);
+      panel.appendChild(fix.autoCard());
     }
 
     // ---------------------------------------------------------------- areas
@@ -486,8 +501,8 @@ export default {
       if (!panel.querySelector('[data-testid="doctor-scanning"]')) renderPanel();
     }
 
-    async function scan(manual, params) {
-      if (scanning) return;
+    async function scan(manual, params, quiet) {
+      if (scanning) return null;
       scanning = true; partial = null; partialSeq = -1;
       params = Object.assign({ mode: manual ? 'full' : 'quick' }, params || {});   // opening the page: quick (cached probes); the button: everything fresh
       setProgress(true, null);
@@ -502,12 +517,15 @@ export default {
         cache.report = job.result;
         // the PC-Score card on this page counts the Doktor's grades: re-read it once the backend has left its point
         setTimeout(() => { if (el.isConnected) scoreCard.load(); }, 300);
-        if (manual) {
+        if (manual && !quiet) {
           const c = job.result.counts || {};
           toast({ type: c.bad ? 'warn' : 'ok', title: params && params.only ? 'Update-Check fertig' : 'Untersuchung fertig', text: params && params.only ? (areaOf('velox') || {}).summary : (c.bad ? plural(c.bad, 'Bereich ist kritisch', 'Bereiche sind kritisch') : c.warn ? plural(c.warn, 'Bereich zum Prüfen', 'Bereiche zum Prüfen') : 'Alles gesund.') });
         }
       }
       renderAll();
+      await fix.loadPlan();
+      if (el.isConnected) { fix.paintHero(); if (tab === 'overview' && cache.report) renderPanel(); }
+      return job && job.status === 'done' ? job.result : null;
     }
 
     async function exportReport() {
@@ -520,7 +538,7 @@ export default {
       toast({ type: 'ok', title: 'Bericht gespeichert', text: job.result.fileName + ' liegt in deinem Download-Ordner. Ohne Benutzer- und PC-Namen – du kannst ihn gefahrlos weitergeben.', action: { label: 'Im Ordner zeigen', onClick: () => openTarget('report', 'Bericht im Ordner') } });
     }
 
-    function renderAll() { renderHero(); renderRail(); renderPanel(); }
+    function renderAll() { renderHero(); renderRail(); renderPanel(); fix.paintHero(); }
 
     // ---------------------------------------------------------------- start
     renderAll();
@@ -531,10 +549,11 @@ export default {
         if (r && r.export) cache.export = r.export;
         if (!el.isConnected) return;
         renderAll();
+        if (cache.report) fix.loadPlan().then(() => { if (el.isConnected) { fix.paintHero(); if (tab === 'overview') renderPanel(); } });
         if (!cache.report) ctx.whenIdle(() => { if (el.isConnected && !cache.report && !scanning) scan(false); });
         else if (Date.now() - new Date(cache.report.scanned).getTime() > 30 * 60 * 1000) ctx.whenIdle(() => { if (el.isConnected && !scanning) scan(false); });   // an old report: refresh it quietly (quick)
       }).catch(() => { cache.loaded = true; if (el.isConnected && !cache.report) ctx.whenIdle(() => { if (el.isConnected && !cache.report && !scanning) scan(false); }); });
     }
-    ctx.on('busy', () => { if (el.isConnected && !scanning) { scanBtn.disabled = !!ctx.busy; } });
+    ctx.on('busy', () => { if (el.isConnected && !scanning) { scanBtn.disabled = !!ctx.busy; } fix.paintBusy(); });
   }
 };

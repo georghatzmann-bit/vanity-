@@ -16,7 +16,9 @@
 #   Invoke-VxDoctorScanJob     job 'doctor-scan'   { }               -> doctorReport (core/DoctorReport.ps1)
 #   Invoke-VxDoctorSpaceJob    job 'doctor-space'  { budgetSec? }    -> space result (Speicher-Analyse)
 #   Invoke-VxDoctorExportJob   job 'doctor-export' { }               -> { ok, path, fileName, folder, bytes, asUser }
-#   Invoke-VxDoctorApi         routes GET /api/doctor/last, GET /api/doctor/summary, POST /api/doctor/open
+#   Invoke-VxDoctorApi         routes GET /api/doctor/last, GET /api/doctor/summary, GET /api/doctor/fixplan, POST /api/doctor/open
+#   Get-VxDoctorFixPlan        VELOX 4.2: the repairs of the last report as ONE Plan-Motor plan (source 'doctor'); Compare-VxDoctorReports = before / after
+#                              (job doctor-scan { verify: { fixIds } } adds report.verify); Invoke-VxDoctorAutoFix = the scheduled "Doktor behebt Sicheres"
 #
 # Pipeline (like the BIOS-Optimierer): Get-VxDoctorRaw (real probes, or a fixture PC in
 # tests/fixtures/doctor) -> ConvertTo-VxDoctorReport (pure, core/DoctorReport.ps1). Every real probe
@@ -41,6 +43,7 @@ function Import-VxDoctorData {
         stopcodes = (Read-VxJsonFile (Get-VxDoctorDataFile 'stopcodes.json'))
         drivers = (Read-VxJsonFile (Get-VxDoctorDataFile 'drivers.json'))
         windows = (Read-VxJsonFile (Get-VxDoctorDataFile 'windows.json'))
+        fixes = (Get-VxDoctorFixDefs)
     }
 }
 
@@ -693,6 +696,7 @@ function Get-VxDoctorRaw([string]$Mode = 'full', [int]$BudgetSec = 120) {
     if (-not $fx.ContainsKey('probes')) { $fx['probes'] = @{} }
     $fx['biosFacts'] = Get-VxDoctorBiosFacts $fx
     $fx['update'] = Invoke-VxDoctorUpdateCheck $fx
+    Update-VxDoctorSimHeal $fx   # VELOX 4.2: what the repairs of this session changed on the fixture PC
     return $fx
 }
 
@@ -978,6 +982,270 @@ function Get-VxDoctorSummary {
     }
 }
 
+# ------------------------------------------------------------------ Reparaturen: "Alles beheben" (VELOX 4.2)
+# The Doktor never repairs anything by itself: it turns the 'repair' fixes of its findings (core/DoctorReport.ps1,
+# data/doctor/fixes.json) into ONE plan of the Plan-Motor (source 'doctor'). Every change then runs through the executors the
+# Plan-Motor already has (catalog actions and tweaks, Autostart) - with preview, restore point, journal, verify and undo.
+#   Get-VxDoctorFixDefs        data/doctor/fixes.json
+#   Get-VxDoctorFixPlan        report -> { plan, entries, manual, counts }   (GET /api/doctor/fixplan)
+#   Compare-VxDoctorReports    before + after (+ the fix ids that ran) -> what is fixed, what is not measurable, what needs the user
+#   Invoke-VxDoctorAutoFix     the scheduled "Doktor behebt Sicheres" (Maintenance, item doctor with autofix)
+#   Add-VxDoctorSimDone        Testmodus only: remembers what a plan "repaired", so the fixture PC heals in the next scan
+
+function Get-VxDoctorFixDefs {
+    $ctx = $global:VxCtx
+    if ($ctx.ContainsKey('DoctorFixDefs') -and $null -ne $ctx.DoctorFixDefs) { return $ctx.DoctorFixDefs }
+    $d = ConvertTo-VxHashtable (Read-VxJsonFile (Get-VxDoctorDataFile 'fixes.json'))
+    $ctx.DoctorFixDefs = $d
+    return $d
+}
+
+# Autostart entries a startup fix may switch off (the fix's own name pattern, entries that are on right now).
+function Get-VxDoctorStartupItems($Def, [bool]$Elevated) {
+    $out = New-Object System.Collections.ArrayList
+    $re = [string](Get-VxProp (Get-VxProp $Def 'startup') 'pattern' '')
+    if (-not $re) { return @() }
+    $items = @()
+    try { $items = @(Get-VxStartupItems) } catch { $items = @() }
+    foreach ($e in $items) {
+        if (-not [bool]$e.enabled) { continue }
+        if ([string]$e.name -notmatch $re) { continue }
+        # a scheduled run is not elevated: entries of "all users" (HKLM, common folder) wait for VELOX being opened
+        $sys = ([string]$e.id -like 'hklm-*' -or [string]$e.id -like 'common-*')
+        if ($sys -and -not $Elevated) { continue }
+        [void]$out.Add([ordered]@{ kind = 'startup'; id = [string]$e.id; op = 'off'; name = [string]$e.name })
+    }
+    return $out.ToArray()
+}
+
+function Get-VxDoctorFixItems([string]$FixId, $Def, [bool]$Elevated) {
+    if ($null -ne (Get-VxProp $Def 'startup')) { return @(Get-VxDoctorStartupItems $Def $Elevated) }
+    $out = @()
+    foreach ($it in @(Get-VxProp $Def 'items' @())) { $out += [ordered]@{ kind = [string]$it.kind; id = [string]$it.id; op = [string](Get-VxProp $it 'op' '') } }
+    return $out
+}
+
+# The "what is left for you" text of a finding: fixes.json 'manual' (exact id, else the pattern), else the first thing the finding links to.
+function Get-VxDoctorManualText($Defs, [string]$FindingId) {
+    $m = Get-VxProp $Defs 'manual'
+    if ($null -eq $m) { return '' }
+    if ($m.ContainsKey($FindingId)) { return [string]$m[$FindingId] }
+    foreach ($k in @($m.Keys | Sort-Object)) { if (([string]$k).EndsWith('*') -and (Test-VxDrIdMatch ([string]$k) $FindingId)) { return [string]$m[$k] } }
+    return ''
+}
+
+function Get-VxDoctorNextAction($Defs, $Finding) {
+    $text = Get-VxDoctorManualText $Defs ([string]$Finding.id)
+    $link = @(@($Finding.fixes) | Where-Object { [string]$_.kind -ne 'repair' -and [string]$_.kind -ne 'area' })[0]
+    if (-not $text) {
+        if ($null -ne $link) { $text = [string]$link.label } else { $text = 'Schau dir den Befund an und folge den Hinweisen.' }
+    }
+    $out = [ordered]@{ text = $text; fix = $null }
+    if ($null -ne $link) { $out.fix = $link }
+    return $out
+}
+
+function Get-VxDoctorProblemFindings($Report) {
+    $out = New-Object System.Collections.ArrayList
+    foreach ($a in @(Get-VxProp $Report 'areas' @())) {
+        foreach ($f in @(Get-VxProp $a 'findings' @())) {
+            $sev = [string](Get-VxProp $f 'severity' '')
+            $fid = [string](Get-VxProp $f 'id' '')
+            if ($fid -like 'probe-*') { continue }
+            $hasRepair = (@(@(Get-VxProp $f 'fixes' @()) | Where-Object { [string](Get-VxProp $_ 'kind' '') -eq 'repair' }).Count -gt 0)
+            if ($sev -ne 'warn' -and $sev -ne 'bad' -and -not $hasRepair) { continue }
+            [void]$out.Add([ordered]@{ area = [string]$a.id; areaTitle = [string]$a.title; id = $fid; severity = $sev; title = [string](Get-VxProp $f 'title' ''); detail = [string](Get-VxProp $f 'detail' ''); prio = [int](Get-VxProp $f 'prio' 0); fixes = @(Get-VxProp $f 'fixes' @()) })
+        }
+    }
+    return $out.ToArray()
+}
+
+# The plan of every finding the Doktor can repair. Opt: auto (only what a scheduled run may do alone), elevated, only (fix ids).
+# -> { source; plan; entries:[ { fix, label, why, risk, reversible, deletes, reboot, duration, long, preselect, auto, admin, verify,
+#      findings:[ { id, title, severity, area } ], items:[ plan items with reason + fix ] } ]; manual:[ { id, title, severity, area, next } ]; counts }
+function Get-VxDoctorFixPlan($Report, $Opt = $null) {
+    $ctx = $global:VxCtx
+    $defs = Get-VxDoctorFixDefs
+    $auto = [bool](Get-VxProp $Opt 'auto' $false)
+    $elev = [bool](Get-VxProp $Opt 'elevated' ([bool]$ctx.Admin -or [bool]$ctx.Simulate))
+    $only = @(@(Get-VxProp $Opt 'only' @()) | ForEach-Object { [string]$_ })
+    $problems = @(Get-VxDoctorProblemFindings $Report)
+    $byFix = [ordered]@{}
+    foreach ($p in $problems) {
+        foreach ($fx in @($p.fixes)) {
+            if ([string](Get-VxProp $fx 'kind' '') -ne 'repair') { continue }
+            $fid = [string]$fx.fix
+            if (-not $byFix.Contains($fid)) { $byFix[$fid] = New-Object System.Collections.ArrayList }
+            [void]$byFix[$fid].Add($p)
+        }
+    }
+    $entries = New-Object System.Collections.ArrayList
+    $items = New-Object System.Collections.ArrayList
+    $seenKey = @{}
+    $covered = @{}
+    foreach ($fid in @($byFix.Keys)) {
+        $def = Get-VxProp $defs.fixes $fid
+        if ($null -eq $def) { continue }
+        if ($only.Count -gt 0 -and $only -notcontains $fid) { continue }
+        if ($auto -and (-not [bool]$def.auto -or ([bool]$def.admin -and -not $elev))) { continue }
+        $its = @(Get-VxDoctorFixItems $fid $def $elev)
+        if ($its.Count -eq 0) { continue }
+        $fl = @($byFix[$fid].ToArray() | Sort-Object { -([int](Get-VxDrSeverityRank ([string]$_.severity)) * 1000 + [int]$_.prio) })
+        $first = $fl[0]
+        $why = [string]$def.why
+        $planItems = @()
+        foreach ($it in $its) {
+            $row = [ordered]@{ kind = [string]$it.kind; id = [string]$it.id }
+            if ([string]$it.op) { $row['op'] = [string]$it.op }
+            $row['reason'] = ('Wegen „' + [string]$first.title + '“: ' + $why)
+            $row['fix'] = $fid
+            $planItems += $row
+            $k = [string]$it.kind + ':' + [string]$it.id
+            if (-not $seenKey.ContainsKey($k)) { $seenKey[$k] = $true; [void]$items.Add($row) }
+        }
+        $sevMax = 0
+        foreach ($p in $fl) { $r = [int](Get-VxDrSeverityRank ([string]$p.severity)); if ($r -gt $sevMax) { $sevMax = $r } }
+        [void]$entries.Add([ordered]@{
+                fix = $fid; label = [string]$def.label; why = $why; risk = [string]$def.risk; reversible = [bool]$def.reversible; deletes = [bool]$def.deletes
+                reboot = [bool]$def.reboot; duration = [string]$def.duration; long = [bool]$def.long; preselect = [bool]$def.preselect; auto = [bool]$def.auto
+                admin = [bool]$def.admin; verify = [string]$def.verify; severity = $sevMax
+                findings = @($fl | ForEach-Object { [ordered]@{ id = [string]$_.id; title = [string]$_.title; severity = [string]$_.severity; area = [string]$_.area } })
+                items = $planItems
+            })
+        foreach ($p in $fl) { $covered[[string]$p.id] = $true }
+    }
+    $sorted = @($entries.ToArray() | Sort-Object { -[int]$_.severity }, { [string]$_.fix })
+    # the rest: what only the user can do - with the exact next step
+    $manual = New-Object System.Collections.ArrayList
+    if (-not $auto -and $only.Count -eq 0) {
+        foreach ($p in $problems) {
+            if ($p.severity -ne 'warn' -and $p.severity -ne 'bad') { continue }
+            if ($covered.ContainsKey([string]$p.id)) { continue }
+            [void]$manual.Add([ordered]@{ id = [string]$p.id; title = [string]$p.title; severity = [string]$p.severity; area = [string]$p.area; areaTitle = [string]$p.areaTitle; next = (Get-VxDoctorNextAction $defs $p) })
+        }
+    }
+    $label = 'PC-Doktor: Alles beheben'
+    if ($sorted.Count -eq 1) { $label = 'PC-Doktor: ' + [string]$sorted[0].label }
+    if ($auto) { $label = 'PC-Doktor: Sicheres automatisch beheben' }
+    $plan = [ordered]@{ v = 1; source = 'doctor'; label = $label; ref = 'doctor'; items = $items.ToArray(); options = [ordered]@{ allowRisky = $false; restorePoint = 'policy'; confirmOptIn = $false; measure = $false; autopilot = $false } }
+    return [ordered]@{
+        source = 'doctor'; plan = $plan; entries = $sorted
+        manual = @($manual.ToArray() | Sort-Object { -[int](Get-VxDrSeverityRank ([string]$_.severity)) })
+        counts = [ordered]@{ entries = $sorted.Count; items = $items.Count; findings = $covered.Count; preselected = @($sorted | Where-Object { $_.preselect }).Count; manual = $manual.Count }
+        scanned = [string](Get-VxProp $Report 'scanned' '')
+    }
+}
+
+# Before / after of a repair run. $FixIds = the fixes the plan ran. Problems = findings of "Prüfen"/"Kritisch" (or with a repair).
+#   fixed   the repair ran and the finding is gone         done    the repair ran, its effect cannot be measured by this scan
+#   open    still there: VELOX tried (notFixed) or never could (needsYou)    new  findings that were not there before
+function Compare-VxDoctorReports($Before, $After, [string[]]$FixIds) {
+    $defs = Get-VxDoctorFixDefs
+    $ran = @{}
+    foreach ($f in @($FixIds)) { if ($f) { $ran[[string]$f] = $true } }
+    $afterById = @{}
+    foreach ($p in @(Get-VxDoctorProblemFindings $After)) { $afterById[[string]$p.id] = $p }
+    $afterAll = @{}
+    foreach ($a in @(Get-VxProp $After 'areas' @())) { foreach ($f in @(Get-VxProp $a 'findings' @())) { $afterAll[[string](Get-VxProp $f 'id' '')] = $f } }
+    $fixed = New-Object System.Collections.ArrayList
+    $done = New-Object System.Collections.ArrayList
+    $open = New-Object System.Collections.ArrayList
+    $before = @(Get-VxDoctorProblemFindings $Before)
+    foreach ($p in $before) {
+        $mine = @(@($p.fixes) | Where-Object { [string](Get-VxProp $_ 'kind' '') -eq 'repair' -and $ran.ContainsKey([string]$_.fix) })
+        $row = [ordered]@{ id = [string]$p.id; title = [string]$p.title; severity = [string]$p.severity; area = [string]$p.area; fixes = @($mine | ForEach-Object { [string]$_.fix }) }
+        $still = $afterById.ContainsKey([string]$p.id)
+        if ($mine.Count -gt 0 -and -not $still) { [void]$fixed.Add($row); continue }
+        if ($mine.Count -gt 0 -and @($mine | Where-Object { [string]$_.verify -eq 'none' }).Count -eq $mine.Count) {
+            $row['note'] = 'Erledigt – ob es geholfen hat, zeigt sich erst im Alltag (dieser Befund ist ein Rückblick und verschwindet nicht sofort).'
+            [void]$done.Add($row); continue
+        }
+        if (-not $still) { continue }   # gone without a repair of ours (e.g. restarted meanwhile): not counted as ours
+        $cur = $afterById[[string]$p.id]
+        $row['state'] = $(if ($mine.Count -gt 0) { 'notFixed' } else { 'needsYou' })
+        $row['title'] = [string]$cur.title
+        $row['next'] = (Get-VxDoctorNextAction $defs $cur)
+        if ($mine.Count -gt 0) { $row['reason'] = 'VELOX hat es versucht, Windows meldet es aber weiter.' }
+        [void]$open.Add($row)
+    }
+    $new = New-Object System.Collections.ArrayList
+    $beforeIds = @{}
+    foreach ($p in $before) { $beforeIds[[string]$p.id] = $true }
+    foreach ($p in @($afterById.Values)) {
+        if ($beforeIds.ContainsKey([string]$p.id)) { continue }
+        if ([string]$p.severity -ne 'warn' -and [string]$p.severity -ne 'bad') { continue }
+        [void]$new.Add([ordered]@{ id = [string]$p.id; title = [string]$p.title; severity = [string]$p.severity; area = [string]$p.area; next = (Get-VxDoctorNextAction $defs $p) })
+    }
+    $total = $fixed.Count + $done.Count + $open.Count
+    $parts = @()
+    if ($total -eq 0) { $headline = 'Es gab nichts zu beheben.' }
+    else {
+        $parts += ('{0} von {1} Problemen behoben' -f $fixed.Count, $total)
+        if ($done.Count -gt 0) { $parts += ('{0} erledigt (die Wirkung zeigt sich erst im Alltag)' -f $done.Count) }
+        $headline = ($parts -join ', ')
+        if ($open.Count -gt 0) {
+            $names = @($open.ToArray() | Select-Object -First 3 | ForEach-Object { [string]$_.title })
+            $headline += (', {0} {1} dich: {2}' -f $open.Count, $(if ($open.Count -eq 1) { 'braucht' } else { 'brauchen' }), ($names -join ' · '))
+        } elseif ($fixed.Count -eq $total) { $headline = ('Alles behoben – {0} von {1} Problemen.' -f $fixed.Count, $total) }
+    }
+    return [ordered]@{
+        headline = $headline
+        counts = [ordered]@{ total = $total; fixed = $fixed.Count; done = $done.Count; open = $open.Count; notFixed = @($open | Where-Object { $_.state -eq 'notFixed' }).Count; needsYou = @($open | Where-Object { $_.state -eq 'needsYou' }).Count; new = $new.Count }
+        fixed = $fixed.ToArray(); done = $done.ToArray(); open = $open.ToArray(); new = $new.ToArray()
+        before = [ordered]@{ scanned = [string](Get-VxProp $Before 'scanned' ''); counts = (Get-VxProp $Before 'counts') }
+        after = [ordered]@{ scanned = [string](Get-VxProp $After 'scanned' ''); counts = (Get-VxProp $After 'counts') }
+        fixIds = @($ran.Keys | Sort-Object)
+    }
+}
+
+# ---- Testmodus: the fixture PC heals
+function Add-VxDoctorSimDone($Ids) {
+    $ctx = $global:VxCtx
+    if (-not $ctx.Simulate) { return }
+    if (-not $ctx.ContainsKey('DoctorSimDone') -or $null -eq $ctx.DoctorSimDone) { $ctx.DoctorSimDone = @{} }
+    foreach ($i in @($Ids)) { if ($i) { $ctx.DoctorSimDone[[string]$i] = $true } }
+}
+
+# What a real repair would have changed on the fixture PC, so the next scan shows the difference (never on a real PC).
+function Update-VxDoctorSimHeal($Fx) {
+    $ctx = $global:VxCtx
+    if (-not $ctx.ContainsKey('DoctorSimDone') -or $null -eq $ctx.DoctorSimDone -or $ctx.DoctorSimDone.Count -eq 0) { return }
+    $d = $ctx.DoctorSimDone
+    $has = { param([string]$Prefix) foreach ($k in @($d.Keys)) { if (([string]$k).StartsWith($Prefix, [StringComparison]::Ordinal)) { return $true } }; return $false }
+    if (& $has 'action:cleanup.') {
+        foreach ($v in @($Fx.disks.volumes)) {
+            if ($v -is [hashtable] -and [bool]$v['system']) { $v['freeGB'] = [math]::Max([double]$v['freeGB'], [math]::Round([double]$v['sizeGB'] * 0.3, 1)) }
+        }
+    }
+    if ($d.ContainsKey('action:memory.trim-now') -and $Fx.trim -is [hashtable]) { $Fx.trim['ntfs'] = 0 }
+    if ($d.ContainsKey('action:repair.defender-signatures') -and $Fx.defender -is [hashtable]) { $Fx.defender['signatureAgeDays'] = 0 }
+    if ($d.ContainsKey('action:repair.defender-realtime-on') -and $Fx.defender -is [hashtable]) { $Fx.defender['realTime'] = $true; $Fx.defender['antivirusEnabled'] = $true }
+    if ($d.ContainsKey('action:repair.firewall-on') -and $Fx.security -is [hashtable] -and $Fx.security['firewall'] -is [hashtable]) { foreach ($k in @('domain', 'private', 'public')) { $Fx.security.firewall[$k] = $true } }
+    if ($d.ContainsKey('tweak:power.fast-startup-off') -and $Fx.pending -is [hashtable]) { $Fx.pending['fastStartup'] = $false }
+    $n = 0
+    foreach ($k in @($d.Keys)) { if (([string]$k).StartsWith('startup:', [StringComparison]::Ordinal)) { $n++ } }
+    if ($n -gt 0 -and $null -ne $Fx['startupCount']) { $Fx['startupCount'] = [int][math]::Max(0, [int]$Fx['startupCount'] - $n) }
+}
+
+# ---- the scheduled "Doktor behebt Sicheres" (Maintenance item doctor, switch autofix)
+# Scan -> only what is safe, harmless and reversible or deletes nothing (fixes.json auto) -> Plan-Motor -> scan again -> a summary.
+# $Elevated: false for a scheduled run (it never elevates) - fixes that need administrator rights wait for VELOX being opened.
+function Invoke-VxDoctorAutoFix([bool]$Elevated, [string]$Mode = 'quick') {
+    $before = Invoke-VxDoctorScanJob @{ mode = $Mode }
+    $fp = Get-VxDoctorFixPlan $before @{ auto = $true; elevated = $Elevated }
+    # what a run with administrator rights would also do: it waits for VELOX being opened
+    $all = Get-VxDoctorFixPlan $before @{ auto = $true; elevated = $true }
+    $mine = @($fp.entries | ForEach-Object { [string]$_.fix })
+    $waiting = @($all.entries | Where-Object { $mine -notcontains [string]$_.fix })
+    $out = [ordered]@{ ran = $false; fixIds = @(); run = $null; verify = $null; waiting = @($waiting | ForEach-Object { [string]$_.label }); before = $before; after = $before }
+    if ($fp.entries.Count -eq 0) { return $out }
+    $run = Invoke-VxPlanApplyJob @{ plan = $fp.plan }
+    $ids = @($fp.entries | ForEach-Object { [string]$_.fix })
+    $after = Invoke-VxDoctorScanJob @{ mode = 'full'; verify = @{ fixIds = $ids; before = $before } }
+    $out.ran = $true; $out.fixIds = $ids; $out.run = $run; $out.after = $after; $out.verify = $after.verify
+    return $out
+}
+
 # ------------------------------------------------------------------ jobs
 
 function Invoke-VxDoctorScanJob($Params) {
@@ -1015,6 +1283,14 @@ function Invoke-VxDoctorScanJob($Params) {
     Set-VxProgress 0.94 'Werte die Befunde aus ...'
     $space = Get-VxDoctorLastSpace
     $rep = ConvertTo-VxDoctorReport $raw $data (Get-VxProp $raw 'biosFacts') (Get-VxProp $raw 'update') $space
+    # VELOX 4.2: after a repair run the caller asks for the before / after: { verify: { fixIds, before? } } - the report that was
+    # current before this scan is the "before" unless the caller hands in its own
+    $vp = Get-VxProp $Params 'verify'
+    if ($null -ne $vp) {
+        $vb = Get-VxProp $vp 'before'
+        if ($null -eq $vb) { $vb = $last }
+        if ($null -ne $vb) { $rep['verify'] = Compare-VxDoctorReports $vb $rep @(@(Get-VxProp $vp 'fixIds' @()) | ForEach-Object { [string]$_ }) }
+    }
     $rep['scanned'] = Get-VxNowIso
     $rep['simulated'] = [bool]$ctx.Simulate
     $rep['scanMs'] = [int]$sw.ElapsedMilliseconds
@@ -1043,6 +1319,7 @@ function Invoke-VxDoctorSpaceJob($Params) {
         try {
             $areas = @($rep.areas)
             for ($i = 0; $i -lt $areas.Count; $i++) { if ([string]$areas[$i].id -eq 'space') { $areas[$i] = Get-VxDrSpaceArea $sp } }
+            $rep['fixable'] = Add-VxDoctorRepairs @($areas | Where-Object { [string]$_.id -eq 'space' }) (Get-VxDoctorFixDefs)
             $rep['areas'] = $areas
             $rep['top'] = @(Get-VxDoctorTop $areas)
             $counts = [ordered]@{ bad = 0; warn = 0; good = 0; unknown = 0; na = 0 }
@@ -1192,6 +1469,13 @@ function Invoke-VxDoctorApi($Context, [string]$Method, [string]$Path) {
     if ($Path -eq '/api/doctor/summary') {
         if ($Method -ne 'GET') { Send-VxError $Context 405 'Methode nicht erlaubt.'; return $true }
         Send-VxJson $Context 200 ([ordered]@{ summary = (Get-VxDoctorSummary) })
+        return $true
+    }
+    if ($Path -eq '/api/doctor/fixplan') {
+        if ($Method -ne 'GET') { Send-VxError $Context 405 'Methode nicht erlaubt.'; return $true }
+        $rep = Get-VxDoctorLast
+        if ($null -eq $rep) { Send-VxJson $Context 200 ([ordered]@{ fixplan = $null }); return $true }
+        Send-VxJson $Context 200 ([ordered]@{ fixplan = (Get-VxDoctorFixPlan $rep) })
         return $true
     }
     if ($Path -eq '/api/doctor/open') {

@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 let SAMPLE = null;
 const sample = () => { if (!SAMPLE) SAMPLE = JSON.parse(fs.readFileSync(path.join(here, 'doctor-sample.json'), 'utf8')); return SAMPLE; };
-const D = { fixture: 'sick', last: null, space: null, export: '', scans: [] };
-export function resetDoctor() { Object.assign(D, { fixture: 'sick', last: null, space: null, export: '', scans: [], slowMs: 0 }); }
+const D = { fixture: 'sick', last: null, space: null, export: '', scans: [], healed: false };
+export function resetDoctor() { Object.assign(D, { fixture: 'sick', last: null, space: null, export: '', scans: [], slowMs: 0, healed: false }); }
+/** VELOX 4.2: a plan of the source 'doctor' ran - the fixture PC is the one after its preselected repairs (the backend's own output, see afterFix in doctor-sample.json). */
+export function doctorHeal() { D.healed = true; }
 export const doctorScans = () => (D.scans || []).slice();
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -36,9 +38,12 @@ export const doctorJobs = {
       if (D.slowMs && p.only !== 'velox') await new Promise(r => setTimeout(r, D.slowMs));
     }
     ctx.step('Werte die Befunde aus …', 0.9); await ctx.tick(0.1);
-    const r = clone(fx.report);
+    const r = clone(D.healed && fx.afterFix ? fx.afterFix : fx.report);
     r.scanned = isoNow(); r.scanMs = 900;
-    D.last = r;
+    // like core/Doctor.ps1: the before / after only comes back when the caller asked for it ({ verify: { fixIds } }), and is not kept in the last report
+    const verify = r.verify; delete r.verify;
+    D.last = clone(r);
+    if (p.verify && verify) r.verify = verify;
     ctx.log('ok', 'PC-Doktor: ' + r.counts.bad + ' Bereiche kritisch, ' + r.counts.warn + ' zum Prüfen, ' + r.counts.good + ' gut.');
     return clone(r);
   },
@@ -61,6 +66,10 @@ export const doctorJobs = {
 
 export function doctorRoute(req, p, url, body, send, res) {
   if (p === '/api/doctor/last' && req.method === 'GET') { send(res, 200, { report: D.last ? clone(D.last) : null, space: D.space ? clone(D.space) : null, export: D.export }); return true; }
+  if (p === '/api/doctor/fixplan' && req.method === 'GET') {
+    const fx = sample()[D.fixture];
+    send(res, 200, { fixplan: D.last ? clone(D.healed && fx.afterFixplan ? fx.afterFixplan : fx.fixplan) : null }); return true;
+  }
   if (p === '/api/doctor/scans' && req.method === 'GET') { send(res, 200, { scans: doctorScans() }); return true; }   // test hook: the params of the doctor-scan jobs so far
   if (p === '/api/doctor/summary' && req.method === 'GET') { send(res, 200, { summary: D.last ? { grade: D.last.counts.bad ? 'bad' : D.last.counts.warn ? 'warn' : 'good', top: D.last.top } : null }); return true; }
   if (p === '/api/doctor/open' && req.method === 'POST') {

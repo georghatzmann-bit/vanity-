@@ -294,7 +294,14 @@ Test-Case 'doctor' 'Mock-Daten = Backend (tests/ui/doctor-sample.json)' {
         foreach ($k in @('scanned', 'scanMs', 'durationMs')) { $r.Remove($k) }
         $sp.Remove('scanned')
         foreach ($a in @($r.areas)) { if ($a.id -eq 'velox' -and $null -ne $a.data) { $a.data.Remove('checked') } }
-        $now[$fx] = [ordered]@{ report = $r; space = $sp }
+        # VELOX 4.2: the repair plan, and the report after the preselected repairs ran (what the mock answers after "Alles beheben")
+        $fp = Get-VxDoctorFixPlan $r
+        $pre = @($fp.entries | Where-Object { $_.preselect })
+        $simIds = @(); foreach ($e in $pre) { foreach ($it in @($e.items)) { $simIds += ([string]$it.kind + ':' + [string]$it.id) } }
+        Add-VxDoctorSimDone $simIds
+        $af = Invoke-VxDoctorScanJob @{ mode = 'full'; verify = @{ fixIds = @($pre | ForEach-Object { $_.fix }) } }
+        foreach ($k in @('scanned', 'scanMs', 'durationMs')) { $af.Remove($k) }
+        $now[$fx] = [ordered]@{ report = $r; space = $sp; fixplan = $fp; afterFix = $af; afterFixplan = (Get-VxDoctorFixPlan $af) }
     }
     # canonical form: sorted keys, volatile timestamps dropped (hashtable order and clocks differ per run)
     function ConvertTo-Canon($o) {
@@ -489,4 +496,231 @@ Test-Case 'doctor' 'Tempo: Testmodus liefert mit {mode:quick} denselben Bericht 
     Assert-Equal 0 @($a.probes).Count 'Fixture-PC: keine echten Proben, keine Cache-Felder'
     $j = Invoke-TestJob 'doctor-scan' @{ mode = 'bogus' }
     Assert-Equal 'done' $j.status 'unbekannter Modus fällt auf full zurück'
+}
+
+# ==================================================================== VELOX 4.2: Reparaturen - "Alles beheben"
+
+function Get-DoctorRepairIds($Report, [string]$FindingId) {
+    foreach ($a in @($Report.areas)) { foreach ($f in @($a.findings)) { if ($f.id -eq $FindingId) { return (@($f.fixes | Where-Object { $_.kind -eq 'repair' } | ForEach-Object { $_.fix }) -join ',') } } }
+    return $null
+}
+
+# every item of a fix plan, ticked the way the Doktor preselects it (preselect = ticked)
+function Get-DoctorSimStartup { foreach ($n in @('Discord', 'Spotify', 'AdobeGCInvoker', 'GoogleChromeAutoLaunch')) { $null = Set-VxRegValue 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' $n 'String' ('C:\Apps\' + $n + '.exe') } }
+
+Test-Case 'doctor' 'Reparaturen: Befunde mit echter, sicherer Lösung bekommen sie (Daten aus fixes.json); Treiber, BIOS und Hardware nie' {
+    $null = New-DoctorContext 'sick'
+    $r = Invoke-VxDoctorScanJob @{}
+    Assert-True ([int]$r.fixable -ge 8) ('mehrere behebbare Befunde: ' + $r.fixable)
+    Assert-Equal 'free-space' (Get-DoctorRepairIds $r 'disk-full-c') 'volles Systemlaufwerk -> Platz schaffen'
+    Assert-Equal 'trim' (Get-DoctorRepairIds $r 'trim-off') 'TRIM'
+    Assert-Equal 'defender-signatures' (Get-DoctorRepairIds $r 'sec-signatures') 'veraltete Definitionen'
+    Assert-Equal 'firewall-on' (Get-DoctorRepairIds $r 'sec-firewall') 'Firewall'
+    Assert-Equal 'update-repair,system-files' (Get-DoctorRepairIds $r 'updates-old') 'Updates seit Monaten: Zurücksetzen + Systemdateien'
+    Assert-Equal 'fivem-cache' (Get-DoctorRepairIds $r 'crash-app-fivem') 'FiveM-Cache'
+    Assert-Equal 'fast-startup-off' (Get-DoctorRepairIds $r 'uptime') 'Schnellstart'
+    Assert-Equal 'startup-updaters,startup-launchers' (Get-DoctorRepairIds $r 'startup-many') 'Autostart'
+    Assert-Equal 'disk-check' (Get-DoctorRepairIds $r 'disk-errors') 'Lesefehler: nur lesende Prüfung'
+    # what is NOT automatic, and why: drivers (never installed), BIOS, hardware, Windows version, UAC / SmartScreen (the user's own switch)
+    foreach ($id in @('disk-failing', 'disk-wear', 'disk-hot', 'crash-power', 'crash-whea', 'gpu-driver-old', 'drivers-problem', 'win-unsupported', 'sec-secureboot', 'sec-uac', 'sec-smartscreen', 'pending-reboot', 'velox-update', 'sys-hdd')) {
+        $rid = Get-DoctorRepairIds $r $id
+        if ($null -eq $rid) { continue }
+        Assert-Equal '' $rid ($id + ' bekommt keine Reparatur')
+    }
+    $d = Get-VxDoctorFixDefs
+    foreach ($k in @($d.findings.Keys)) { foreach ($f in @($d.findings[$k])) { Assert-True ($d.fixes.ContainsKey([string]$f)) ('Befund ' + $k + ' verweist auf unbekannte Reparatur ' + $f) } }
+    # the repair is also on the top-3 copy of its finding
+    foreach ($t in @($r.top)) {
+        $own = @((Get-DoctorArea $r $t.area).findings | Where-Object { $_.id -eq $t.id })[0]
+        Assert-Equal @($own.fixes).Count @($t.fixes).Count ('Top-Punkt ' + $t.id + ' trägt dieselben Lösungen wie sein Befund')
+    }
+    $h = Invoke-VxDoctorScanJob @{}
+    $null = New-DoctorContext 'healthy'
+    $h = Invoke-VxDoctorScanJob @{}
+    Assert-Equal 0 ([int]$h.fixable) 'gesunder PC: nichts zu beheben'
+    $hp = Get-VxDoctorFixPlan $h
+    Assert-Equal 0 @($hp.entries).Count 'gesunder PC: kein Plan'
+    Assert-Equal 0 @($hp.plan.items).Count 'gesunder PC: keine Einträge'
+}
+
+Test-Case 'doctor' 'Reparaturen: jede Reparatur ist ehrlich beschrieben - nur Katalog-Einträge, Vorauswahl nur sicher, nie lang oder mit Neustart, Automatik nur sicher und ohne Löschen' {
+    $null = New-DoctorContext 'sick'
+    $d = Get-VxDoctorFixDefs
+    $order = @{ safe = 0; moderate = 1; risky = 2 }
+    foreach ($id in @($d.fixes.Keys)) {
+        $def = $d.fixes[$id]
+        foreach ($k in @('label', 'why', 'risk', 'duration', 'verify')) { Assert-True ([string]$def[$k]) ($id + ': ' + $k) }
+        Assert-True (@('safe', 'moderate') -contains [string]$def.risk) ($id + ': nie riskant')
+        Assert-True (@('finding', 'none') -contains [string]$def.verify) ($id + ': verify')
+        if ($def.preselect) { Assert-Equal 'safe' ([string]$def.risk) ($id + ': vorausgewählt nur sicher'); Assert-True (-not [bool]$def.long -and -not [bool]$def.reboot) ($id + ': vorausgewählt nie lang oder mit Neustart') }
+        if ($def.auto) {
+            Assert-True (-not [bool]$def.deletes -and -not [bool]$def.reboot -and -not [bool]$def.long -and [string]$def.risk -eq 'safe') ($id + ': Automatik löscht nichts, startet nie neu, ist sicher')
+            Assert-True ([bool]$def.preselect) ($id + ': Automatik nur, was auch von Hand vorausgewählt wäre')
+        }
+        if ($def.deletes) { Assert-True (-not [bool]$def.reversible) ($id + ': was löscht, ist nicht umkehrbar') }
+        if (-not $def.startup) { Assert-True (@($def.items).Count -gt 0) ($id + ': hat Einträge') }
+        foreach ($it in @($def.items)) {
+            Assert-True (@('action', 'tweak') -contains [string]$it.kind) ($id + ': nur Katalog-Einträge')
+            $t = Get-VxTweak ([string]$it.id)
+            Assert-True ($null -ne $t) ($id + ': ' + $it.id + ' steht im Katalog')
+            Assert-True ($order[[string]$t.risk] -le $order[[string]$def.risk]) ($id + ': ' + $it.id + ' ist riskanter als beschrieben')
+            Assert-True ([string]$t.risk -ne 'risky') ($id + ': nie ein riskanter Tweak')
+            if ($it.kind -eq 'action') { Assert-Equal 'action' (Get-VxTweakKind $t) ($it.id + ' ist eine Einmal-Aktion') }
+            if ([string]$t.needs -eq 'reboot') { Assert-True ([bool]$def.reboot) ($id + ': Neustart muss in der Beschreibung stehen') }
+        }
+        if ($def.startup) { Assert-True ([bool]$def.reversible -and [string]$def.startup.pattern) ($id + ': Autostart ist umkehrbar') }
+    }
+}
+
+Test-Case 'doctor' 'Reparaturen: "Alles beheben" = EIN Plan der Quelle doctor - mit Begründung je Punkt, Vorauswahl nur sicher; der Rest steht als „braucht dich“ mit der genauen nächsten Aktion' {
+    $null = New-DoctorContext 'sick'
+    Get-DoctorSimStartup
+    $r = Invoke-VxDoctorScanJob @{}
+    $fp = Get-VxDoctorFixPlan $r
+    Assert-Equal 'doctor' $fp.plan.source 'Quelle'
+    Assert-True ((Get-VxPlanSources).Contains('doctor') -and -not (Get-VxPlanSources)['doctor'].risky) 'Quelle doctor: nie riskante Tweaks'
+    $ids = @($fp.entries | ForEach-Object { $_.fix })
+    foreach ($id in @('free-space', 'trim', 'defender-signatures', 'firewall-on', 'update-repair', 'system-files', 'fivem-cache', 'fast-startup-off', 'startup-updaters', 'startup-launchers', 'disk-check')) { Assert-True ($ids -contains $id) ('Eintrag ' + $id) }
+    foreach ($e in @($fp.entries)) {
+        Assert-True ($e.why -and @($e.findings).Count -gt 0 -and @($e.items).Count -gt 0) ($e.fix + ': Begründung, Befund, Einträge')
+        foreach ($it in @($e.items)) { Assert-True ([string]$it.reason -like 'Wegen „*' -and [string]$it.fix -eq [string]$e.fix) ($e.fix + ': jeder Punkt sagt, warum') }
+        if ($e.preselect) { Assert-Equal 'safe' $e.risk ($e.fix + ': vorausgewählt = sicher') }
+    }
+    $pre = @($fp.entries | Where-Object { $_.preselect } | ForEach-Object { $_.fix })
+    foreach ($id in @('update-repair', 'system-files', 'disk-check', 'startup-launchers', 'fast-startup-off')) { Assert-True ($pre -notcontains $id) ($id + ' ist nicht vorausgewählt') }
+    Assert-True ($pre -contains 'free-space' -and $pre -contains 'firewall-on') 'sichere Standard-Punkte sind vorausgewählt'
+    # ONE plan: no item twice, every item known to the Plan-Motor
+    $keys = @($fp.plan.items | ForEach-Object { $_.kind + ':' + $_.id })
+    Assert-Equal $keys.Count @($keys | Select-Object -Unique).Count 'kein Eintrag doppelt'
+    $pv = ConvertTo-VxPlanPreview $fp.plan
+    Assert-Equal 'doctor' $pv.plan.source 'Vorschau behält die Quelle'
+    Assert-Equal 'Doktor: PC-Doktor: Alles beheben' $pv.journalLabel 'Verlauf-Bezeichnung'
+    Assert-Equal 0 @($pv.rejected).Count ('nichts abgelehnt: ' + ((@($pv.rejected | ForEach-Object { $_.id + ' ' + $_.reason })) -join '; '))
+    Assert-True ($pv.counts.actions -ge 10 -and $pv.counts.will -ge 1 -and $pv.counts.extras -ge 2) ('Aktionen, Tweak und Autostart in einem Plan: ' + (ConvertTo-VxJson $pv.counts))
+    Assert-True ($pv.needs.reboot -and $pv.maxRisk -eq 'moderate') 'Windows Update zurücksetzen: Neustart und mittleres Risiko stehen in der Vorschau'
+    Assert-True (@($pv.actions | Where-Object { [string]$_.reason -like 'Wegen*' }).Count -eq @($pv.actions).Count) 'jede Aktion trägt ihre Begründung in die Vorschau'
+    Assert-True (@($pv.extras | Where-Object { [string]$_.reason -like 'Wegen*' }).Count -eq @($pv.extras).Count) 'jeder Autostart-Eintrag auch'
+    Assert-True (@($pv.will | Where-Object { [string]$_.reason -like 'Wegen*' }).Count -eq @($pv.will).Count) 'jeder Tweak auch'
+    $startup = @($pv.extras | Where-Object { $_.kind -eq 'startup' } | ForEach-Object { $_.name })
+    Assert-True (($startup -contains 'AdobeGCInvoker') -and ($startup -contains 'Discord')) 'Autostart: Updater und Launcher'
+    # what only the user can do, with the exact next step
+    $m = @($fp.manual)
+    Assert-True ($m.Count -ge 5) ('braucht dich: ' + $m.Count)
+    $mf = @($m | Where-Object { $_.id -eq 'disk-failing' })[0]
+    Assert-True ($null -ne $mf -and $mf.next.text -like '*Dateien*sichern*') 'Laufwerk-Ausfall: Daten sichern'
+    $gd = @($m | Where-Object { $_.id -eq 'gpu-driver-old' })[0]
+    Assert-True ($null -ne $gd -and $gd.next.text -like '*installiert nie Treiber*' -and $gd.next.fix.kind -eq 'url') 'Treiber: nur Hersteller-Link, nie automatisch'
+    $sb = @($m | Where-Object { $_.id -eq 'sec-secureboot' })[0]
+    Assert-True ($null -ne $sb -and $sb.next.fix.kind -eq 'page' -and $sb.next.fix.page -eq 'bios') 'BIOS-Befund verweist auf den BIOS-Bereich'
+    foreach ($e in @($fp.entries)) { foreach ($f in @($e.findings)) { Assert-True (@($m | Where-Object { $_.id -eq $f.id }).Count -eq 0) ($f.id + ' ist nicht gleichzeitig „braucht dich“') } }
+    # only one fix
+    $one = Get-VxDoctorFixPlan $r @{ only = @('trim') }
+    Assert-Equal 1 @($one.entries).Count 'nur eine Reparatur'
+    Assert-Equal 'PC-Doktor: TRIM für die SSD sicherstellen' $one.plan.label 'Bezeichnung einer einzelnen Reparatur'
+    Assert-Equal 0 @($one.manual).Count 'bei einer einzelnen Reparatur keine „braucht dich“-Liste'
+}
+
+Test-Case 'doctor' 'Reparaturen: ausführen (Testmodus) über den Plan-Motor, erneut untersuchen, vorher/nachher; Rückgängig für das Umkehrbare' {
+    $null = New-DoctorContext 'sick'
+    Get-DoctorSimStartup
+    $before = Invoke-VxDoctorScanJob @{}
+    $fp = Get-VxDoctorFixPlan $before
+    $run = Invoke-VxPlanApplyJob @{ plan = $fp.plan }
+    Assert-Equal 0 ([int]$run.counts.failed) ('nichts fehlgeschlagen: ' + (ConvertTo-VxJson $run.counts))
+    Assert-True ($run.counts.actions -ge 10 -and $run.counts.extras -ge 2 -and $run.counts.on -ge 1) ('alles lief in einem Lauf: ' + (ConvertTo-VxJson $run.counts))
+    Assert-Equal 'Doktor: PC-Doktor: Alles beheben' $run.journalLabel 'Verlauf'
+    Assert-True ($run.needs.reboot) 'Neustart empfohlen (Windows Update zurücksetzen)'
+    Assert-True ($run.undoable -and @($run.backupIds).Count -ge 1) 'das Umkehrbare ist gesichert'
+    $ids = @($fp.entries | ForEach-Object { $_.fix })
+    $after = Invoke-VxDoctorScanJob @{ mode = 'full'; verify = @{ fixIds = $ids } }
+    $v = $after.verify
+    Assert-True ($null -ne $v) 'der erneute Befund trägt das Ergebnis'
+    $fixedIds = @($v.fixed | ForEach-Object { $_.id })
+    foreach ($id in @('disk-full-c', 'trim-off', 'sec-signatures', 'sec-firewall', 'uptime')) { Assert-True ($fixedIds -contains $id) ($id + ' ist behoben: ' + ($fixedIds -join ',')) }
+    Assert-True (@($v.done | ForEach-Object { $_.id }) -contains 'crash-app-fivem') 'FiveM-Cache: erledigt, aber Wirkung nicht messbar'
+    $openIds = @($v.open | ForEach-Object { $_.id })
+    Assert-True ($openIds -contains 'updates-old') 'Windows-Updates bleiben offen (Zurücksetzen installiert keine Updates) - ehrlich'
+    $uo = @($v.open | Where-Object { $_.id -eq 'updates-old' })[0]
+    Assert-True ($uo.state -eq 'notFixed' -and $uo.next.text -like '*Windows Update*') 'versucht, nicht behoben: mit nächster Aktion'
+    Assert-True (@($v.open | Where-Object { $_.id -eq 'disk-failing' })[0].state -eq 'needsYou') 'Hardware: braucht dich'
+    Assert-True ($v.headline -match '^\d+ von \d+ Problemen behoben' -and $v.headline -match 'brauchen dich:') ('Überschrift: ' + $v.headline)
+    Assert-Equal ([int]$v.counts.total) ([int]$v.counts.fixed + [int]$v.counts.done + [int]$v.counts.open) 'die Zahlen gehen auf'
+    Assert-True ([int]$after.counts.bad -le [int]$before.counts.bad -and [int]$after.counts.warn -le [int]$before.counts.warn) 'danach nicht schlechter'
+    Assert-True (-not (Get-DoctorRepairIds $after 'trim-off')) 'der behobene Befund ist weg'
+    # a second look right away does not carry the old result
+    $again = Invoke-VxDoctorScanJob @{}
+    Assert-True ($null -eq $again.verify) 'ohne verify kein Ergebnis'
+    # undo: the reversible part (Schnellstart aus, Autostart) comes back in ONE job
+    $u = Invoke-VxPlanUndoJob @{ runId = $run.runId }
+    Assert-True ($u.restored -ge 1 -and $u.failed -eq 0) ('Rückgängig: ' + (ConvertTo-VxJson $u))
+    Assert-Equal 'default' (Get-Status 'power.fast-startup-off') 'Schnellstart wieder wie vorher'
+    # nothing left to do: the plan is empty
+    $none = Get-VxDoctorFixPlan $after
+    Assert-True (@($none.entries | Where-Object { $_.fix -eq 'trim' -or $_.fix -eq 'firewall-on' -or $_.fix -eq 'defender-signatures' }).Count -eq 0) 'Behobenes steht nicht noch einmal im Plan'
+}
+
+Test-Case 'doctor' 'Reparaturen: Quelltext-Wächter - nur dokumentierte Windows-Befehle, keine Registry-Cleaner, keine Treiber, nichts Verstecktes' {
+    $allowed = @('Get-Command', 'Update-MpSignature', 'Get-MpPreference', 'Set-MpPreference', 'Get-MpComputerStatus', 'Set-NetFirewallProfile', 'Get-BitLockerVolume', 'Resume-BitLocker', 'Start-Sleep')
+    $d = ConvertTo-VxHashtable (Read-VxJsonFile (Join-Path (Join-Path (Join-Path $AppRoot 'data') 'doctor') 'fixes.json'))
+    $cat = Get-VxTweak 'repair.firewall-on'
+    $null = New-DoctorContext 'sick'
+    $new = @('repair.defender-signatures', 'repair.defender-realtime-on', 'repair.firewall-on', 'repair.bitlocker-resume')
+    foreach ($id in $new) {
+        $t = Get-VxTweak $id
+        Assert-True ($null -ne $t -and (Get-VxTweakKind $t) -eq 'action' -and [string]$t.risk -eq 'safe') ($id + ': sichere Einmal-Aktion im Katalog')
+        $src = [string]$t.actions[0].apply
+        Assert-True ($src -match '^[\x09\x0A\x0D\x20-\x7E]+$') ($id + ': ASCII')
+        $cmds = @([regex]::Matches($src, '\b(?:Get|Set|Update|Resume|Start|Remove|New|Invoke|Add|Stop|Install|Enable|Disable|Import|Out|Write)-[A-Za-z]+') | ForEach-Object { $_.Value } | Select-Object -Unique)
+        foreach ($c in $cmds) { Assert-True ($allowed -contains $c) ($id + ': nicht erlaubter Befehl ' + $c) }
+        foreach ($bad in @('Invoke-Expression', 'iex ', 'DownloadString', 'Invoke-WebRequest', 'reg ', 'regedit', 'Remove-Item', 'netsh', 'sc.exe', 'pnputil', 'Add-Type', 'Install-')) { Assert-True ($src.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ($id + ' enthält ' + $bad) }
+    }
+    # no Windows registry cleaner, no driver installer, no registry writes of its own in anything the Doktor runs
+    $json = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $AppRoot 'data') 'doctor') 'fixes.json'), [Text.Encoding]::UTF8)
+    foreach ($bad in @('registry-cleaner', 'registry cleaner', 'pnputil', 'Install-Driver', 'bcdedit', 'Invoke-Expression')) { Assert-True ($json.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ('fixes.json: kein ' + $bad) }
+    foreach ($id in @($d.fixes.Keys)) { foreach ($it in @($d.fixes[$id].items)) { Assert-True (-not ([string]$it.id -match '^(drivers|bios|registry)\.') -and -not ([string]$it.id -match 'driver|bios')) ($id + ': ' + $it.id + ' ist kein Treiber/BIOS-Eintrag') } }
+    # the Doktor modules still hold no mutating cmdlet of their own (the repairs ONLY run through the Plan-Motor)
+    foreach ($n in @('Doctor', 'DoctorReport')) {
+        $src = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') ($n + '.ps1')), [Text.Encoding]::UTF8)
+        foreach ($bad in @('Invoke-VxTweakRun', 'Invoke-VxRunAction', 'Invoke-VxStartupSetJob', 'Update-MpSignature', 'Resume-BitLocker', 'Start-Process -FilePath (Get-VxSystemTool ''sfc', 'dism.exe', 'chkdsk.exe')) { Assert-True ($src.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ($n + '.ps1 führt selbst aus: ' + $bad) }
+    }
+    # no repair job, no new write route: the plan runs as plan-apply
+    Assert-True ((Get-VxJobTypes) -notcontains 'doctor-fix' -and (Get-VxMutatingJobTypes) -notcontains 'doctor-scan') 'kein eigener Reparatur-Job'
+}
+
+Test-Case 'doctor' 'Automatik: "Doktor behebt Sicheres" ist standardmäßig AUS, nur sicher und ohne Administratorrechte beim geplanten Lauf; Ergebnis im Wartungsprotokoll' {
+    $null = New-DoctorContext 'sick'
+    Get-DoctorSimStartup
+    $cfg = Get-VxMaintConfig
+    Assert-True (-not [bool]$cfg.items['doctor'].autofix) 'Standard: aus'
+    Assert-True (-not (Get-VxMaintConfig).items['clean'].Contains('autofix') -and -not (Get-VxMaintConfig).items['score'].Contains('autofix')) 'nur der Doktor-Punkt kennt den Schalter'
+    $r = Invoke-VxDoctorScanJob @{}
+    $auto = Get-VxDoctorFixPlan $r @{ auto = $true; elevated = $false }
+    Assert-Equal 'startup-updaters' (@($auto.entries | ForEach-Object { $_.fix }) -join ',') 'ohne Adminrechte: nur Updater im Autostart des Benutzers'
+    Assert-Equal 0 @($auto.manual).Count 'die Automatik zählt kein „braucht dich“'
+    $adm = Get-VxDoctorFixPlan $r @{ auto = $true; elevated = $true }
+    $ids = @($adm.entries | ForEach-Object { $_.fix })
+    Assert-True ($ids -contains 'trim' -and $ids -contains 'defender-signatures' -and $ids -notcontains 'free-space' -and $ids -notcontains 'system-files' -and $ids -notcontains 'update-repair' -and $ids -notcontains 'fast-startup-off') ('mit Adminrechten: nur Sicheres, nie Löschen oder Neustart: ' + ($ids -join ','))
+    # turn it on (the schedule keeps autofix), run the maintenance item like the scheduled task would
+    $J = New-VxJournal 'maintenance' 'Wartung: Test'
+    $null = Set-VxMaintSchedule 'doctor' @{ enabled = $true; freq = 'weekly'; day = 3; time = '20:15'; autofix = $true } $J
+    $null = Complete-VxJournal $J
+    $d = @((Get-VxMaintDto).items | Where-Object { $_.id -eq 'doctor' })[0]
+    Assert-True ($d.schedule.enabled -and $d.schedule.autofix) 'Schalter gespeichert'
+    $run = Invoke-VxMaintRun @('doctor') 'scheduled'
+    $it = $run.items[0]
+    Assert-True ($it.id -eq 'doctor' -and $it.summary -match 'behoben' -and $it.status -in @('ok', 'warn', 'admin')) ('Wartungsprotokoll: ' + $it.summary)
+    Assert-True (@($it.detail | Where-Object { $_ -like 'Wartet auf dich*Administratorrechte*' }).Count -eq 1) ('Was Administratorrechte braucht, wartet - ehrlich gesagt: ' + ($it.detail -join ' | '))
+    Assert-Equal 'default' (Get-Status 'power.fast-startup-off') 'der Schnellstart wurde nicht angefasst'
+    $st = @(Get-VxStartupItems | Where-Object { $_.enabled } | ForEach-Object { $_.name })
+    Assert-True ($st -contains 'Discord' -and $st -notcontains 'AdobeGCInvoker') 'Updater aus, Discord unangetastet'
+    # a normal check (switch off) never repairs
+    $J = New-VxJournal 'maintenance' 'Wartung: Test'
+    $null = Set-VxMaintSchedule 'doctor' @{ enabled = $true; freq = 'weekly'; day = 3; time = '20:15'; autofix = $false } $J
+    $null = Complete-VxJournal $J
+    $before = @(Get-VxStartupItems | Where-Object { $_.enabled }).Count
+    $run2 = Invoke-VxMaintRun @('doctor') 'scheduled'
+    Assert-True ($run2.items[0].summary -match 'kritisch' -and @(Get-VxStartupItems | Where-Object { $_.enabled }).Count -eq $before) 'ohne Schalter nur untersuchen'
+    # a journal replay of the schedule keeps working with the new field
+    $b = Read-VxBackup (@(Get-VxBackupIds)[-1])
+    Assert-True ($null -ne $b) 'Journal vorhanden'
 }

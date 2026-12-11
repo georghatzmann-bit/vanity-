@@ -12,6 +12,9 @@
 //         optional { id, name, tagline, desc, ids } (VELOX 4.1): the row "Noch mehr, mit Risiko" of a package (Maximum). Its changes are in the plan
 //         (source 'maximum', allowRisky) so the preview can show them, but OFF: one switch adds them, each can be ticked off again, protection
 //         switches (tag security-off) stay off until ticked on their own. plan() hands back source 'package' and allowRisky false when none is ticked.
+//         groups [{ id, title, why, risk, duration, reboot, reversible, deletes, long, checked, findings:[text], items:[{ kind, id }] }] (VELOX 4.2, PC-Doktor):
+//         the changes come as cards - one tick per card, the single changes below it - with risk, duration, restart and "nicht rückgängig" on every card;
+//         the count is the number of ticked cards. manual [{ id, title, text }]: the section "Das kannst nur du" (what VELOX cannot repair, with the next step).
 // No job is started here: everything goes through ctx.plan (ui/js/plan.js). Colours only from the theme (presets.css .pvw-* / .rp-*).
 import { icon } from './icons.js';
 import { h, clear, button, checkbox, drawer, openLayer, badge, riskBadge, needsBadge, plural, fmtNumber, fmtBytes, countUp, toast } from './ui.js';
@@ -64,8 +67,10 @@ export function previewBody(ctx, pv, o = {}) {
   const optWill = opt ? pv.will.filter(w => optIds.has(w.id) && w.op === 'on') : [];
   const optKeys = new Set(optWill.map(w => keyOf('tweak', w.id)));
   const optOn = { on: false };
+  const groups = Array.isArray(o.groups) && o.groups.length ? o.groups : null;   // VELOX 4.2: the changes as cards (PC-Doktor)
   for (const w of pv.will) if (!optKeys.has(keyOf('tweak', w.id))) sel.add(keyOf('tweak', w.id));
   for (const x of pv.extras || []) sel.add(keyOf(x.kind, x.id));
+  if (groups) for (const a of pv.actions || []) sel.add(keyOf('action', a.id));
   const clean = { on: true };
   const chosen = {};
   for (const c of o.choices || []) chosen[c.id] = !!c.checked;
@@ -90,7 +95,7 @@ export function previewBody(ctx, pv, o = {}) {
   // ---- the changes (tweaks) - a tick each when selectable
   const willRows = pv.will.filter(w => !optKeys.has(keyOf('tweak', w.id))).map(w => {
     const rep = conflictOf.get(w.id);
-    const desc = rep ? rep.reason : (tw(w.id).desc || '');
+    const desc = rep ? rep.reason : (w.reason || tw(w.id).desc || '');
     return row(w, {
       desc, checked: true, onToggle: o.selectable ? (v) => { if (v) sel.add(keyOf('tweak', w.id)); else sel.delete(keyOf('tweak', w.id)); bump(); } : null,
       badges: [w.op === 'off' ? badge('Wird zurückgesetzt', 'neutral', 'undo') : riskBadge(w.risk), needsBadge(w.needs)]
@@ -102,11 +107,11 @@ export function previewBody(ctx, pv, o = {}) {
   const willList = h('ul', { class: 'pv-list pvw-scroll' }, willRows);
   // ---- the other kinds (Autostart, Netzwerk, Spiele, Wartung)
   const extraRows = (pv.extras || []).map(x => row(Object.assign({}, x, { name: x.name }), {
-    desc: x.detail, checked: true, onToggle: o.selectable ? (v) => { if (v) sel.add(keyOf(x.kind, x.id)); else sel.delete(keyOf(x.kind, x.id)); bump(); } : null,
+    desc: x.reason || x.detail, checked: true, onToggle: o.selectable ? (v) => { if (v) sel.add(keyOf(x.kind, x.id)); else sel.delete(keyOf(x.kind, x.id)); bump(); } : null,
     badges: [badge(KIND_NAME[x.kind] || x.kind, 'neutral', KIND_ICON[x.kind] || 'sliders'), x.op === 'off' ? badge('aus', 'neutral') : null, riskBadge(x.risk)]
   }));
   // ---- one-shot clean-up
-  const actionRows = (pv.actions || []).map(a => row(a, { desc: a.warning || tw(a.id).desc || '', badges: [badge('Einmalig', 'neutral', 'play')] }));
+  const actionRows = (pv.actions || []).map(a => row(a, { desc: a.reason || a.warning || tw(a.id).desc || '', badges: [badge('Einmalig', 'neutral', 'play'), a.duration ? badge(a.duration, 'neutral', 'clock') : null] }));
   const cleanBox = (pv.actions || []).length && o.cleanOptional ? checkbox({ checked: true, label: 'Auch aufräumen', desc: plural(pv.actions.length, 'Aufräum-Aufgabe', 'Aufräum-Aufgaben') + ' (' + pv.actions.slice(0, 3).map(a => a.name).join(' · ') + (pv.actions.length > 3 ? ' · …' : '') + ') – gelöschte Dateien kommen nicht zurück.', cls: 'pvw-clean', onChange: (v) => { clean.on = v; bump(); } }) : null;
   if (cleanBox) cleanBox.querySelector('input').dataset.testid = 'pvw-clean';
   // ---- what did not make it, and why
@@ -123,15 +128,33 @@ export function previewBody(ctx, pv, o = {}) {
   const chipsEl = cats.length && o.categories !== false ? h('div', { class: 'pvw-cats', 'aria-label': 'Bereiche' }, cats.slice(0, 8).map(c => h('span', { class: 'pvw-cat' }, h('span', { text: c.name }), h('b', { class: 'mono', text: String(c.count) })))) : null;
   // the risk line follows what is ticked: the package without its risk row never says "Riskant"
   const RANK = { safe: 0, moderate: 1, risky: 2 };
+  const groupSel = () => !groups ? [] : groups.filter(g => g._keys && g._keys.some(k => sel.has(k)));
   const riskNow = () => {
+    if (groups) { let r = 'safe'; for (const g of groupSel()) if (RANK[g.risk] > RANK[r]) r = g.risk; return r; }
     let m = opt ? 'safe' : (pv.maxRisk || 'safe');
     if (opt) for (const w of pv.will) if (sel.has(keyOf('tweak', w.id)) && RANK[w.risk] > RANK[m]) m = w.risk;
     return m;
   };
-  const facts = [RISK_LINE[riskNow()] || RISK_LINE.safe, restartLine(pv.needs), safetyLine(pv)];
+  // group mode (PC-Doktor): the plain facts follow what is ticked - restart, files that are deleted, what cannot be taken back
+  const groupFacts = () => {
+    const t = groupSel();
+    let out;
+    const rk = riskNow();
+    out = [rk === 'safe' ? RISK_LINE.safe : ['info', 'Höchstens mittleres Risiko – bei jedem Punkt steht, was er tut und ob er sich zurücknehmen lässt.']];
+    out.push(t.some(g => g.reboot) ? ['restart', 'Danach ist ein Neustart empfohlen: ' + t.filter(g => g.reboot).map(g => g.title).join(', ') + '.'] : ['check', 'Ein Neustart ist nicht nötig.']);
+    const del = t.filter(g => g.deletes); const irr = t.filter(g => !g.reversible && !g.deletes);
+    if (del.length) out.push(['trash', 'Gelöschte Dateien kommen nicht zurück – nur Zwischenspeicher und Temp-Dateien, nie deine eigenen: ' + del.map(g => g.title).join(', ') + '.']);
+    if (irr.length) out.push(['info', 'Nicht rückgängig zu machen (Windows-Werkzeuge, nichts davon löscht deine Dateien): ' + irr.map(g => g.title).join(', ') + '.']);
+    out.push(t.some(g => g.reversible) ? ['undo', 'Das Umkehrbare sichert VELOX vorher – mit „Alles rückgängig“ ist es mit einem Klick zurück.'] : ['undo', 'Davor legt VELOX – wenn die Einstellung es vorsieht – einen Windows-Wiederherstellungspunkt an.']);
+    return out;
+  };
+  const facts = groups ? groupFacts() : [RISK_LINE[riskNow()] || RISK_LINE.safe, restartLine(pv.needs), safetyLine(pv)];
   if (pv.autopilot || pv.measure) facts.push(['gauge', 'VELOX misst danach den PC-Score (vorher und nachher) und zeigt dir den Unterschied.']);
   const factList = h('ul', { class: 'pvw-facts' }, facts.map(([ic, t], i) => h('li', i === 0 ? { 'data-testid': 'pvw-risk-line' } : {}, icon(ic, 16), h('span', { text: t }))));
-  const paintRisk = () => { const li = factList.firstChild; if (!li) return; const [ic, t] = RISK_LINE[riskNow()] || RISK_LINE.safe; li.replaceChildren(icon(ic, 16), h('span', { text: t })); li.dataset.risk = riskNow(); };
+  const paintRisk = () => {
+    if (groups) { const f = groupFacts(); clear(factList); f.forEach(([ic, t], i) => factList.appendChild(h('li', i === 0 ? { 'data-testid': 'pvw-risk-line', 'data-risk': riskNow() } : { 'data-testid': 'pvw-fact' }, icon(ic, 16), h('span', { text: t })))); return; }
+    const li = factList.firstChild; if (!li) return; const [ic, t] = RISK_LINE[riskNow()] || RISK_LINE.safe; li.replaceChildren(icon(ic, 16), h('span', { text: t })); li.dataset.risk = riskNow();
+  };
 
   // ---- "Noch mehr, mit Risiko": off by default, one switch adds the trade-off tweaks, each stays untickable
   let optBox = null;
@@ -169,7 +192,38 @@ export function previewBody(ctx, pv, o = {}) {
     listeners.push(setRowEnabled);
   }
 
-  const countNow = () => sel.size + ((pv.actions || []).length && (!o.cleanOptional || clean.on) ? pv.actions.length : 0);
+  // ---- VELOX 4.2: the changes as cards (one tick per card)
+  const keyRow = new Map();
+  for (const w of pv.will) keyRow.set(keyOf('tweak', w.id), w);
+  for (const x of pv.extras || []) keyRow.set(keyOf(x.kind, x.id), x);
+  for (const a of pv.actions || []) keyRow.set(keyOf('action', a.id), a);
+  const groupCards = [];
+  const grouped = new Set();
+  if (groups) {
+    for (const g of groups) {
+      g._keys = (g.items || []).map(i => keyOf(i.kind || 'tweak', i.id)).filter(k => keyRow.has(k));
+      if (!g._keys.length) continue;
+      for (const k of g._keys) { grouped.add(k); if (g.checked === false) sel.delete(k); }
+      const cb = checkbox({ checked: g.checked !== false, onChange: (v) => { for (const k of g._keys) { if (v) sel.add(k); else sel.delete(k); } paintRisk(); bump(); }, cls: 'pvw-cb' });
+      cb.input.dataset.testid = 'pvg-tick-' + g.id; cb.input.setAttribute('aria-label', g.title);
+      const rows = g._keys.map(k => keyRow.get(k));
+      const badges = [riskBadge(g.risk), g.duration ? badge(g.duration, 'neutral', 'clock') : null, g.reboot ? badge('Neustart nötig', 'warn', 'restart') : badge('Kein Neustart', 'neutral', 'check'),
+        g.reversible ? badge('Rückgängig möglich', 'ok', 'undo') : badge('Nicht rückgängig', 'warn', 'alert'), g.deletes ? badge('Löscht Dateien', 'warn', 'trash') : null, g.long ? badge('Dauert länger', 'neutral', 'clock') : null];
+      groupCards.push(h('li', { class: 'pvg', 'data-fix': g.id, 'data-testid': 'pvg-card' }, cb,
+        h('div', { class: 'pvg-body' },
+          h('div', { class: 'pvg-head' }, h('strong', { class: 'pvg-title', text: g.title }), h('span', { class: 'pvg-badges' }, badges)),
+          g.why ? h('p', { class: 'pvg-why', text: g.why }) : null,
+          (g.findings || []).length ? h('p', { class: 'fine pvg-for', text: 'Behebt: ' + g.findings.join(' · ') }) : null,
+          h('details', { class: 'pvg-items' }, h('summary', {}, icon('chevronRight', 13), h('span', { text: 'Das passiert im Einzelnen (' + rows.length + ')' })),
+            h('ul', { class: 'pvg-list' }, rows.map(r => h('li', { 'data-id': r.id, 'data-kind': r.kind || 'tweak' }, h('span', { class: 'pvg-n', text: r.name || tw(r.id).name || r.id }), r.duration ? h('span', { class: 'muted', text: ' · ' + r.duration }) : null)))))));
+    }
+  }
+  if (groups) paintRisk();
+  const loose = (k) => groups && !grouped.has(k);   // changes of the plan that no card claims stay ticked and are counted one by one
+  const manualSect = (o.manual || []).length ? sect('Das kannst nur du', o.manual.length, h('ul', { class: 'pv-list' }, o.manual.map(m => h('li', { class: 'pv-item pv-na', 'data-id': m.id, 'data-testid': 'pvg-manual-item' },
+    h('div', { class: 'pv-text' }, h('div', { class: 'pv-name', text: m.title }), h('div', { class: 'pv-desc', text: m.text })), h('div', { class: 'pv-badges' }, badge('Braucht dich', 'neutral', 'user'))))),
+    { open: true, testid: 'pvw-manual', note: o.manualNote || 'Das kann VELOX nicht sicher für dich erledigen – hier steht, was der nächste Schritt ist. Treiber installiert VELOX nie von selbst.' }) : null;
+  const countNow = () => groups ? groupSel().length + Array.from(sel).filter(k => loose(k)).length : sel.size + ((pv.actions || []).length && (!o.cleanOptional || clean.on) ? pv.actions.length : 0);
   const sync = () => {
     const n = countNow();
     big.textContent = fmtNumber(n);
@@ -184,10 +238,12 @@ export function previewBody(ctx, pv, o = {}) {
     h('div', { class: 'pvw-big' }, big, bigText),
     chipsEl, factList,
     cleanBox,
-    sect('Wird geändert', willRows.length, willList, { open: total <= 12 || !!o.open, testid: 'pvw-will' }),
+    groups ? h('ul', { class: 'pvg-cards', 'data-testid': 'pvg-cards' }, groupCards) : null,
+    groups ? null : sect('Wird geändert', willRows.length, willList, { open: total <= 12 || !!o.open, testid: 'pvw-will' }),
     optBox,
-    sect('Weitere Änderungen', extraRows.length, h('ul', { class: 'pv-list' }, extraRows), { open: true, testid: 'pvw-extras' }),
-    !cleanBox && actionRows.length ? sect('Einmalige Aufräum-Aktionen', actionRows.length, h('ul', { class: 'pv-list' }, actionRows), { open: true, testid: 'pvw-actions' }) : null,
+    groups ? null : sect('Weitere Änderungen', extraRows.length, h('ul', { class: 'pv-list' }, extraRows), { open: true, testid: 'pvw-extras' }),
+    groups || cleanBox || !actionRows.length ? null : sect('Einmalige Aufräum-Aktionen', actionRows.length, h('ul', { class: 'pv-list' }, actionRows), { open: true, testid: 'pvw-actions' }),
+    manualSect,
     sect('Das passt nicht zusammen', conflictRows.length, h('ul', { class: 'pv-list' }, conflictRows), { open: true, testid: 'pvw-conflicts', note: 'Diese Anpassungen lässt VELOX weg – für dein System ist das die sichere Wahl.' }),
     sect('Schon eingestellt', doneRows.length, h('ul', { class: 'pv-list' }, doneRows), { open: false, testid: 'pvw-done' }),
     sect('Passt nicht zu deinem PC', naRows.length, h('ul', { class: 'pv-list' }, naRows), { open: false, testid: 'pvw-na' }),
@@ -198,11 +254,13 @@ export function previewBody(ctx, pv, o = {}) {
     el, count: countNow,
     onChange(fn) { listeners.push(fn); },
     choices: () => Object.assign({}, chosen),
+    /** The ids of the ticked cards (group mode). */
+    groups: () => groupSel().map(g => g.id),
     /** The plan as ticked now. Items that were never in the preview stay out; the run checks everything again. */
     plan() {
       const items = (pv.plan.items || []).filter(i => {
         const kind = i.kind || 'tweak';
-        if (kind === 'action') return !o.cleanOptional || clean.on;
+        if (kind === 'action' && !groups) return !o.cleanOptional || clean.on;
         return sel.has(keyOf(kind, i.id));
       });
       const out = Object.assign({}, pv.plan, { items, options: Object.assign({}, pv.plan.options, o.planOptions || {}) });
@@ -228,7 +286,7 @@ export async function reviewPlan(ctx, plan, o = {}) {
   const body = previewBody(ctx, pv, o);
   const n0 = body.count();
   let entry;
-  const confirm = button({ label: '', icon: o.confirmIcon || 'bolt', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'pvw-confirm' }, onClick: () => entry.close({ plan: body.plan(), choices: body.choices(), pv }) });
+  const confirm = button({ label: '', icon: o.confirmIcon || 'bolt', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'pvw-confirm' }, onClick: () => entry.close({ plan: body.plan(), choices: body.choices(), groups: body.groups(), pv }) });
   const cancel = button({ label: 'Abbrechen', variant: 'ghost', attrs: { 'data-testid': 'pvw-cancel' }, onClick: () => entry.close(null) });
   const paintConfirm = () => {
     const n = body.count();

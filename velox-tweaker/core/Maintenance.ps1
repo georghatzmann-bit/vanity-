@@ -26,7 +26,7 @@ function Get-VxMaintItems {
         [ordered]@{ id = 'doctor'; name = 'PC-Doktor-Untersuchung'; icon = 'hz'; admin = $false
             desc = 'Untersucht deinen PC wie der PC-Doktor und merkt sich den Befund. Es wird nur gelesen, nichts verändert.'
             adminNote = 'Ohne Administratorrechte kann der PC-Doktor ein paar Bereiche nicht lesen – die zeigt er dann als „nicht gemessen“ statt zu raten.'
-            defaults = [ordered]@{ freq = 'monthly'; day = 7; dom = 1; time = '19:15' } }
+            defaults = [ordered]@{ freq = 'monthly'; day = 7; dom = 1; time = '19:15'; autofix = $false } }
         [ordered]@{ id = 'score'; name = 'PC-Score prüfen'; icon = 'gauge'; admin = $false
             desc = 'Berechnet deinen PC-Score neu und legt einen Punkt in deinem Verlauf an – so siehst du, ob dein PC mit der Zeit besser oder schlechter wird.'
             adminNote = ''
@@ -60,7 +60,10 @@ function ConvertTo-VxMaintSchedule($In, $Defaults) {
     if (-not [int]::TryParse([string](Get-VxProp $In 'dom' $Defaults.dom), [ref]$dom) -or $dom -lt 1 -or $dom -gt 28) { $dom = [int]$Defaults.dom }
     $time = [string](Get-VxProp $In 'time' ([string]$Defaults.time))
     if ($time -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { $time = [string]$Defaults.time }
-    return [ordered]@{ enabled = ((Get-VxProp $In 'enabled' $false) -eq $true); freq = $freq; day = $day; dom = $dom; time = $time }
+    $out = [ordered]@{ enabled = ((Get-VxProp $In 'enabled' $false) -eq $true); freq = $freq; day = $day; dom = $dom; time = $time }
+    # VELOX 4.2: only the PC-Doktor item has it - "Doktor behebt Sicheres automatisch" (OFF until the user turns it on)
+    if ($Defaults -is [System.Collections.IDictionary] -and $Defaults.Contains('autofix')) { $out['autofix'] = ((Get-VxProp $In 'autofix' $false) -eq $true) }
+    return $out
 }
 
 function Get-VxMaintConfig {
@@ -384,7 +387,11 @@ function Invoke-VxMaintItemClean([bool]$Elevated) {
     return (New-VxMaintResult 'clean' $status $sum $detail.ToArray())
 }
 
-function Invoke-VxMaintItemDoctor {
+function Invoke-VxMaintItemDoctor([bool]$Elevated = $false) {
+    # VELOX 4.2: "Doktor behebt Sicheres automatisch" (switch autofix of this item): only the safe, small repairs of
+    # core/Doctor.ps1 (fixes.json auto) - never files that are deleted, never a restart, never a driver
+    $cfg = Get-VxMaintConfig
+    if ([bool](Get-VxProp $cfg.items['doctor'] 'autofix' $false)) { return (Invoke-VxMaintItemDoctorFix $Elevated) }
     Set-VxProgress 0.3 'Der PC-Doktor untersucht deinen PC ...'
     $rep = Invoke-VxDoctorScanJob @{}
     $c = $rep.counts
@@ -395,6 +402,32 @@ function Invoke-VxMaintItemDoctor {
     $top = @(Get-VxProp $rep 'top' @() | Select-Object -First 2)
     foreach ($t in $top) { $nm = [string](Get-VxProp $t 'title' (Get-VxProp $t 'name' '')); if ($nm) { $detail += $nm } }
     return (New-VxMaintResult 'doctor' $status $sum $detail)
+}
+
+function Invoke-VxMaintItemDoctorFix([bool]$Elevated) {
+    Set-VxProgress 0.2 'Der PC-Doktor untersucht deinen PC ...'
+    $r = Invoke-VxDoctorAutoFix $Elevated 'quick'
+    $c = $r.after.counts
+    $detail = New-Object System.Collections.ArrayList
+    $status = 'ok'
+    $sum = ('{0} kritisch · {1} zum Prüfen · {2} gut' -f [int]$c.bad, [int]$c.warn, [int]$c.good)
+    if ($r.ran -and $null -ne $r.verify) {
+        $v = $r.verify
+        $sum = [string]$v.headline
+        foreach ($x in @($v.fixed | Select-Object -First 4)) { [void]$detail.Add(('Behoben: ' + [string]$x.title)) }
+        foreach ($x in @($v.open | Select-Object -First 3)) { [void]$detail.Add(('Braucht dich: ' + [string]$x.title + ' – ' + [string]$x.next.text)) }
+        $failed = @($r.run.results | Where-Object { -not $_.ok }).Count + @($r.run.extras.results | Where-Object { -not $_.ok }).Count
+        if ($failed -gt 0 -or [int]$v.counts.open -gt 0) { $status = 'warn' }
+    } elseif (-not $r.ran) {
+        $sum = 'Nichts Sicheres zu beheben. ' + $sum
+        if (@($r.waiting).Count -gt 0) {
+            [void]$detail.Add(('Wartet auf dich (braucht Administratorrechte): ' + (@($r.waiting) -join ', ') + ' – öffne VELOX und klicke im PC-Doktor auf „Alles beheben“.'))
+            $status = 'admin'
+        }
+    }
+    if ([int]$c.bad -gt 0 -and $status -eq 'ok') { $status = 'warn' }
+    if (@($r.waiting).Count -gt 0 -and $r.ran) { [void]$detail.Add(('Wartet auf dich (braucht Administratorrechte): ' + (@($r.waiting) -join ', '))) }
+    return (New-VxMaintResult 'doctor' $status $sum $detail.ToArray())
 }
 
 function Invoke-VxMaintItemScore {
@@ -431,7 +464,7 @@ function Invoke-VxMaintRun([string[]]$Items, [string]$Source = 'manual') {
         try {
             switch ($id) {
                 'clean' { $res = Invoke-VxMaintItemClean $elevated }
-                'doctor' { $res = Invoke-VxMaintItemDoctor }
+                'doctor' { $res = Invoke-VxMaintItemDoctor $elevated }
                 'score' { $res = Invoke-VxMaintItemScore }
                 'update' { $res = Invoke-VxMaintItemUpdate }
             }

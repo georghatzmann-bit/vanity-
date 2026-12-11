@@ -30,6 +30,7 @@ import { registerPlan } from './plan-tests.mjs';   // ---- VELOX 4 step B: Paket
 import { registerPolish } from './polish-tests.mjs';   // ---- VELOX 4 step F: Feinschliff (no broken values, no retired words, settings rows)
 import { registerMaximum } from './maximum-tests.mjs';   // ---- VELOX 4.1 (H3): Maximum package + risk row in the preview, Quellen in the tweak details
 import { registerBiosAuto } from './bios-auto-tests.mjs';   // ---- VELOX 4 step D: BIOS-Automatik, Doktor-Kopfzahl, Speicher-Analyse bei Aufräumen
+import { registerDoctorFix } from './doctor-fix-tests.mjs';   // ---- VELOX 4.2 (Helfer D): PC-Doktor repariert - "Alles beheben", vorher/nachher, Automatik
 import { registerBiosFlash } from './bios-flash-tests.mjs';   // ---- VELOX 4.1 (H1): BIOS-Update über den USB-Stick + BIOS-Plan für ASUS / MSI / Gigabyte / ASRock
 import { registerAiGate } from './aigate-tests.mjs';   // ---- VELOX 4.1 (H5): Claude-Code-Freischaltung + KI-Analyse
 import { runRegisterTest } from './register-test.mjs';   // ---- VELOX 4: the capability register (static guard against duplication)
@@ -2385,7 +2386,7 @@ test('PC-Doktor: Befund, Top 3, Bereiche, Datenträger, Speicher-Analyse, Berich
   const page = await openApp(t, 'doctor');
   await page.waitForSelector('.page-doctor [data-testid="doctor-top"]', { timeout: 60000 });
   assert(/Gesundheit/.test(await page.textContent('#topbar-title')) && /PC-Doktor/.test(await page.textContent('#hubtabs .hub-tab[aria-current="page"]')), 'area and tab');
-  assert(/Der PC-Doktor liest nur/.test(await page.textContent('.page-doctor')), 'says read-only');
+  assert(/Untersuchen ändert nichts/.test(await page.textContent('.page-doctor')), 'says looking changes nothing (VELOX 4.2: repairs only after the preview)');
   const top = await page.$$('[data-testid="doctor-top"] .dr-top-item');
   assert(top.length === 3, 'top 3: ' + top.length);
   assert(/Ausfall erwartet/.test(await top[0].textContent()), 'failing SSD first');
@@ -2804,6 +2805,7 @@ registerRoadmap({ test, assert, openApp, goPage, toastText, shot, overflow, api,
 // ---- VELOX 4 step D (tests/ui/bios-auto-tests.mjs)
 registerBiosAuto({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerBiosFlash({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
+registerDoctorFix({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerPolish({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerMaximum({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });
 registerAiGate({ test, assert, openApp, goPage, toastText, shot, overflow, api, startServer, stopServer, MODE, REAL });

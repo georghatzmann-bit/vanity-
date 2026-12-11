@@ -27,7 +27,7 @@ import * as sample from './sample-data.mjs';
 // ---- Gaming Lab: /api/lab/* + lab-* jobs (tests/ui/mock-lab.mjs)
 import { labJobs, labRoute, resetLab } from './mock-lab.mjs';
 // ---- PC-Doktor: /api/doctor/* + doctor-* jobs (tests/ui/mock-doctor.mjs)
-import { doctorJobs, doctorRoute, resetDoctor, doctorFixture } from './mock-doctor.mjs';
+import { doctorJobs, doctorRoute, resetDoctor, doctorFixture, doctorHeal } from './mock-doctor.mjs';
 // >>> BIOS-AUTOMATIK (step D) >>>
 import { biosAutoJobs, biosAutoRoute, biosAutoScan, resetBiosAuto, setBiosAuto, wrapBiosFlashJobs, biosAnalysisFacts } from './mock-bios.mjs';
 // VELOX 4.1: Claude-Code-Freischaltung (the gate table) + KI-Analyse (ai-analyze, ai-analyze-apply, GET /api/ai/analysis)
@@ -988,7 +988,9 @@ const PLAN_SOURCES = {
   network: { name: 'Netzwerk', format: '{0}', purpose: 'plan', risky: false }, game: { name: 'Spiel', format: '{0}', purpose: 'toggles', risky: false },
   maintenance: { name: 'Wartung', format: 'Wartung: {0}', purpose: 'toggles', risky: false },
   // VELOX 4.1: Maximum package - the automatic part is safe, its optional row may carry risky tweaks (only with options.allowRisky)
-  maximum: { name: 'Maximum-Paket', format: 'Preset: {0}', purpose: 'preset', risky: true }
+  maximum: { name: 'Maximum-Paket', format: 'Preset: {0}', purpose: 'preset', risky: true },
+  // VELOX 4.2: the PC-Doktor's "Alles beheben" - safe repairs only; items carry `reason` (why) and `fix`
+  doctor: { name: 'PC-Doktor', format: 'Doktor: {0}', purpose: 'plan', risky: false }
 };
 function planPreview(raw) {
   raw = raw || {};
@@ -1009,7 +1011,7 @@ function planPreview(raw) {
       if (seen.has(xk)) { if (seen.get(xk).op !== String(it.op || '')) rejected.push({ kind, id, reason: 'Steht im Plan gleichzeitig auf An und Aus.' }); continue; }
       seen.set(xk, { op: String(it.op || '') });
       const x = planExtra(kind, it);
-      if (x.state === 'will') { extras.push(x.row); items.push(x.item); } else if (x.state === 'done') done.push({ kind, id, op: it.op || 'on' }); else if (x.state === 'na') na.push({ kind, id, reason: x.reason }); else rejected.push({ kind, id, reason: x.reason });
+      if (x.state === 'will') { if (it.reason) x.row.reason = String(it.reason).replace(/[\x00-\x1F<>"]/g, ' ').slice(0, 400); extras.push(x.row); items.push(x.item); } else if (x.state === 'done') done.push({ kind, id, op: it.op || 'on' }); else if (x.state === 'na') na.push({ kind, id, reason: x.reason }); else rejected.push({ kind, id, reason: x.reason });
       continue;
     }
     if (!/^[a-z0-9]+(\.[a-z0-9-]+)+$/.test(id)) { rejected.push({ id, reason: 'Ungültige Kennung.' }); continue; }
@@ -1020,7 +1022,7 @@ function planPreview(raw) {
       if (seen.has(id)) continue;
       seen.set(id, 'action');
       if (!t.applicable) { na.push({ id, reason: t.naReason }); continue; }
-      actions.push({ kind: 'action', id, name: t.name, category: t.category, warning: t.warning || null }); items.push({ kind: 'action', id });
+      actions.push(Object.assign({ kind: 'action', id, name: t.name, category: t.category, warning: t.warning || null, risk: t.risk, needs: t.needs || 'none', duration: t.duration || '' }, it.reason ? { reason: String(it.reason).replace(/[\x00-\x1F<>"]/g, ' ').slice(0, 400) } : {})); items.push({ kind: 'action', id });
       continue;
     }
     if (kind !== 'tweak') { rejected.push({ id, reason: "Die Art '" + kind + "' kennt der Plan-Motor nicht." }); continue; }
@@ -1036,7 +1038,7 @@ function planPreview(raw) {
     const st = W.state.statuses[id];
     if (!t.applicable || st === 'na') { na.push({ id, reason: t.naReason || 'Auf diesem PC nicht vorhanden.' }); continue; }
     if ((op === 'on' && st === 'applied') || (op === 'off' && st === 'default')) { done.push({ id, op }); continue; }
-    will.push({ kind: 'tweak', id, op, name: t.name, risk: t.risk, needs: t.needs || 'none', category: t.category, removes: t.kind === 'remove', exclusive: t.exclusive || '' });
+    will.push(Object.assign({ kind: 'tweak', id, op, name: t.name, risk: t.risk, needs: t.needs || 'none', category: t.category, removes: t.kind === 'remove', exclusive: t.exclusive || '' }, it.reason ? { reason: String(it.reason).replace(/[\x00-\x1F<>"]/g, ' ').slice(0, 400) } : {}));
     items.push({ kind: 'tweak', id, op });
   }
   // exclusive groups: one winner per group (the active one first, else the first in the plan) - like ConvertTo-VxPlanPreview
@@ -1063,6 +1065,7 @@ function planPreview(raw) {
   const ord = { safe: 0, moderate: 1, risky: 2 };
   let maxRisk = 'safe'; const needs = { explorer: false, reboot: false, logoff: false };
   for (const w of will.concat(extras)) { if (w.op === 'on' && ord[w.risk] > ord[maxRisk]) maxRisk = w.risk; if (needs[w.needs] !== undefined) needs[w.needs] = true; }
+  if (source === 'doctor') for (const ax of actions) { if (needs[ax.needs] !== undefined && ax.needs !== 'none') needs[ax.needs] = true; if (ord[ax.risk] > ord[maxRisk]) maxRisk = ax.risk; }   // like ConvertTo-VxPlanPreview
   let label = String(raw.label || '').trim().slice(0, 120);
   if (!label) label = on && off ? 'Tweaks: ' + on + ' aktiviert, ' + off + ' zurückgesetzt' : off ? 'Tweaks: ' + off + ' zurückgesetzt' : on ? 'Tweaks: ' + on + ' aktiviert' : src.name;
   let purpose = rp === 'skip' ? 'toggles' : src.purpose;
@@ -1138,6 +1141,7 @@ async function planApply(p, ctx, job) {
   if (journalIds.length || actOk || exOk) W.planRuns.unshift({ runId, at: iso(new Date()), source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, ref: pv.plan.ref, counts, backupIds: backupIds.slice(), journalIds: Array.from(new Set(journalIds)).sort(), undoable, undone: false, autopilot: pv.autopilot, measure });
   const needs = { explorer: false, reboot: false, logoff: false };
   for (const r of results) { const t = W.byId.get(r.id); if (r.ok && t && needs[t.needs] !== undefined) needs[t.needs] = true; }
+  if (pv.plan.source === 'doctor') { for (const a of (act ? act.results : [])) { const t = W.byId.get(a.id); if (a.ok !== false && t && t.needs === 'reboot') needs.reboot = true; } doctorHeal(); }   // VELOX 4.2: the fixture PC of the Doktor is repaired for its next scan
   return { runId, source: pv.plan.source, label: pv.plan.label, journalLabel: pv.journalLabel, plan: pv.plan, results, actions: act, extras: { results: exResults }, counts,
     verify: { checked: ok, ok, mismatches: [] }, skipped: { done: pv.done, na: pv.na, rejected: pv.rejected }, conflicts: pv.conflicts,
     backupId: journalIds[0] || null, backupIds, journalIds: Array.from(new Set(journalIds)).sort(), undoable, needs, autopilot: pv.autopilot, measure, restorePoint: { created: rpMade, forecast: pv.restorePoint }, timing: null, durationMs: 800 };

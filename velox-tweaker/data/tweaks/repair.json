@@ -347,6 +347,115 @@
           ]
         }
       ]
+    },
+    {
+      "id": "repair.defender-signatures",
+      "name": "Virendefinitionen von Windows Defender aktualisieren",
+      "desc": "Holt die neuesten Virendefinitionen von Microsoft. Sinnvoll, wenn der PC-Doktor meldet, dass sie veraltet sind.",
+      "info": "Entspricht Update-MpSignature (Windows-Sicherheit → Viren- & Bedrohungsschutz → Schutzupdates → „Nach Updates suchen“). Braucht eine Internetverbindung. Ändert keine Einstellungen.",
+      "group": "Sicherheit & Schutz",
+      "kind": "action",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": [
+        "repair"
+      ],
+      "duration": "1–3 Min.",
+      "when": {
+        "service": "WinDefend"
+      },
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "if (-not (Get-Command Update-MpSignature -ErrorAction SilentlyContinue)) { throw 'Der Windows Defender ist auf diesem PC nicht vorhanden.' }\nUpdate-MpSignature -ErrorAction Stop",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 300
+        }
+      ]
+    },
+    {
+      "id": "repair.defender-realtime-on",
+      "name": "Echtzeitschutz von Windows Defender einschalten",
+      "desc": "Schaltet den Echtzeitschutz wieder ein, wenn er ausgeschaltet ist und kein anderer Virenscanner aktiv ist.",
+      "info": "Entspricht Set-MpPreference -DisableRealtimeMonitoring $false. Wenn der Manipulationsschutz oder ein anderes Sicherheitsprogramm es verhindert, sagt VELOX das und lässt alles, wie es ist.",
+      "group": "Sicherheit & Schutz",
+      "kind": "action",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": [
+        "repair"
+      ],
+      "duration": "unter 1 Min.",
+      "when": {
+        "service": "WinDefend"
+      },
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "if (-not (Get-Command Set-MpPreference -ErrorAction SilentlyContinue)) { throw 'Der Windows Defender ist auf diesem PC nicht vorhanden.' }\n$p = Get-MpPreference -ErrorAction Stop\nif (-not [bool]$p.DisableRealtimeMonitoring) { return }\nSet-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop\nStart-Sleep -Seconds 2\n$s = Get-MpComputerStatus -ErrorAction Stop\nif (-not [bool]$s.RealTimeProtectionEnabled) { throw 'Windows hat den Echtzeitschutz nicht eingeschaltet. Schalte ihn in der Windows-Sicherheit selbst ein.' }",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 300
+        }
+      ]
+    },
+    {
+      "id": "repair.firewall-on",
+      "name": "Windows-Firewall für alle Netzwerke einschalten",
+      "desc": "Schaltet die Windows-Firewall für öffentliche, private und Firmennetzwerke wieder ein. Sie kostet keine FPS.",
+      "info": "Entspricht Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True. Eigene Firewall-Regeln bleiben unverändert. Wer einen Server hostet, schaltet nur die Regel dafür frei – nicht die ganze Firewall aus.",
+      "group": "Sicherheit & Schutz",
+      "kind": "action",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": [
+        "repair"
+      ],
+      "duration": "unter 1 Min.",
+      "when": {
+        "service": "mpssvc"
+      },
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "if (-not (Get-Command Set-NetFirewallProfile -ErrorAction SilentlyContinue)) { throw 'Die Firewall-Verwaltung fehlt auf diesem PC.' }\nSet-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -ErrorAction Stop",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 300
+        }
+      ]
+    },
+    {
+      "id": "repair.bitlocker-resume",
+      "name": "BitLocker-Schutz fortsetzen",
+      "desc": "Setzt den pausierten BitLocker-Schutz für das Windows-Laufwerk fort. Die Verschlüsselung bleibt, wie sie ist.",
+      "info": "Entspricht Resume-BitLocker -MountPoint C:. Pausiert wird BitLocker oft bei BIOS-Updates; danach läuft der Schutz normalerweise von selbst weiter.",
+      "group": "Sicherheit & Schutz",
+      "kind": "action",
+      "impact": 1,
+      "risk": "safe",
+      "warning": null,
+      "needs": "none",
+      "tags": [
+        "repair"
+      ],
+      "duration": "unter 1 Min.",
+      "actions": [
+        {
+          "type": "ps",
+          "apply": "if (-not (Get-Command Resume-BitLocker -ErrorAction SilentlyContinue)) { throw 'BitLocker fehlt auf diesem PC.' }\n$mp = [string]$env:SystemDrive\n$v = Get-BitLockerVolume -MountPoint $mp -ErrorAction Stop\nif ([string]$v.ProtectionStatus -eq 'On') { return }\nResume-BitLocker -MountPoint $mp -ErrorAction Stop",
+          "revert": null,
+          "detect": null,
+          "timeoutSec": 300
+        }
+      ]
     }
   ]
 }
