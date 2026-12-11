@@ -211,7 +211,7 @@ function Get-VxAutoHistoricRun([string]$Exe) {
         $tag = [string](Get-VxProp $r 'tag' '')
         if ($tag -match ':after$' -or [bool](Get-VxProp $r 'simulated' $false) -ne [bool]$global:VxCtx.Simulate) { continue }
         $c = [DateTime]::MinValue
-        if (-not [DateTime]::TryParse([string](Get-VxProp $r 'created' ''), [ref]$c)) { continue }
+        if (-not [DateTime]::TryParse([string](Get-VxProp $r 'created' ''), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$c)) { continue }
         if ($c -lt $limit) { continue }
         return $r
     }

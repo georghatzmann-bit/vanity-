@@ -317,6 +317,20 @@ Test-Case 'compat' 'Dateikodierung (UTF-8 BOM .ps1, CRLF/ASCII .bat): Normalize-
     Assert-True ($LASTEXITCODE -eq 0) ('Normalize-Files -Check ok: ' + ($out -join ' '))
 }
 
+Test-Case 'compat' 'Datum-/Zahlen-Parser in core/ sind kulturunabhängig (ein deutscher PC liest "12/11/2026" und "1.5" sonst falsch)' {
+    $bad = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $AppRoot 'core') -Filter '*.ps1')) {
+        $tokens = $null; $errs = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errs)
+        $calls = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Static -and $n.Member.Value -match '^(Try)?(Parse|ParseExact)$' -and $n.Expression.TypeName.Name -match '^(?i:(System\.)?(DateTime|DateTimeOffset|Double|Decimal|Single))$' }, $true)
+        foreach ($c in $calls) {
+            $txt = $c.Extent.Text
+            if ($txt -notmatch 'InvariantCulture|\$inv\b|\$de\b|CultureInfo') { $bad += ('{0}:{1} {2}' -f $f.Name, $c.Extent.StartLineNumber, $txt.Substring(0, [math]::Min(70, $txt.Length))) }
+        }
+    }
+    Assert-True ($bad.Count -eq 0) ('Parser ohne feste Kultur: ' + ($bad -join ' | '))
+}
+
 Test-Case 'compat' 'core-Dateien haben keine Top-Level-Seiteneffekte' {
     foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $AppRoot 'core') -Filter '*.ps1')) {
         $tokens = $null; $errs = $null
