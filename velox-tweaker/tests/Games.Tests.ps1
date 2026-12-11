@@ -876,3 +876,13 @@ Test-Case 'gamesv2' 'Register, Jobs, Route: neue Job-Typen sind eingetragen (Bes
     # an unknown path of the family API is not handled (falls through to 404)
     Assert-True (-not (Invoke-VxGamesApi $null 'GET' '/api/games/unbekannt')) 'unbekannter Pfad bleibt unbehandelt'
 }
+
+Test-Case 'gamesv2' 'Minecraft-Schema: javaw.exe zählt nur, wenn Fenstertitel oder Befehlszeile auf Minecraft zeigen (nicht jedes Java-Programm)' {
+    Assert-True (Test-VxJavaIsMinecraft 'Minecraft 1.21.4 - Singleplayer' '') 'Fenstertitel "Minecraft 1.21.4"'
+    Assert-True (Test-VxJavaIsMinecraft '' '"C:\Program Files\Java\bin\javaw.exe" -Xmx4G net.minecraft.client.main.Main --gameDir C:\Users\x\AppData\Roaming\.minecraft') 'Befehlszeile mit net.minecraft / .minecraft (Launcher ohne eigenen Titel)'
+    Assert-True (-not (Test-VxJavaIsMinecraft 'JDownloader 2' '"javaw.exe" -jar JDownloader.jar')) 'JDownloader ist kein Minecraft'
+    Assert-True (-not (Test-VxJavaIsMinecraft '' '')) 'ohne jede Angabe: nicht Minecraft'
+    # real branch must apply the filter: the source ties javaw.exe to the check (the simulated process list cannot carry titles)
+    $src = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') 'GamesBoost.ps1'))
+    Assert-True ($src -match "-eq 'javaw\.exe' -and -not \(Test-VxJavaIsMinecraft") 'Get-VxGameRunningExes filtert javaw.exe über Test-VxJavaIsMinecraft'
+}

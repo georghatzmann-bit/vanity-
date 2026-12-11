@@ -99,8 +99,30 @@ function Get-VxGameRunningExes {
         try { $fs = Get-VxTunerFs; foreach ($k in @($fs.running)) { if ($k) { $names.Add(([string]$k).ToLowerInvariant()) } } } catch { $null = $_ }
         if (-not $ctx.Windows) { return $names.ToArray() }
     }
-    foreach ($p in @([Diagnostics.Process]::GetProcesses())) { try { $names.Add(($p.ProcessName + '.exe').ToLowerInvariant()) } catch { $null = $_ } finally { $p.Dispose() } }
+    foreach ($p in @([Diagnostics.Process]::GetProcesses())) {
+        try {
+            $n = ($p.ProcessName + '.exe').ToLowerInvariant()
+            # javaw.exe runs every Java program (Minecraft, but also IDEs, JDownloader, ...): only count it when it is Minecraft.
+            if ($n -eq 'javaw.exe' -and -not (Test-VxJavaIsMinecraft ([string]$p.MainWindowTitle) (Get-VxProcessCommandLine ([int]$p.Id)))) { continue }
+            $names.Add($n)
+        } catch { $null = $_ } finally { $p.Dispose() }
+    }
     return $names.ToArray()
+}
+
+# Is this javaw.exe Minecraft? Window title "Minecraft 1.21..." / launcher windows, or a command line with net.minecraft / .minecraft / minecraft.jar.
+function Test-VxJavaIsMinecraft([string]$Title, [string]$CommandLine) {
+    if ($Title -match '(?i)minecraft') { return $true }
+    if ($CommandLine -match '(?i)minecraft') { return $true }
+    return $false
+}
+
+function Get-VxProcessCommandLine([int]$ProcessId) {
+    try {
+        $w = Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId = ' + $ProcessId) -ErrorAction Stop
+        if ($null -ne $w) { return [string]$w.CommandLine }
+    } catch { $null = $_ }
+    return ''
 }
 
 # Does this game run right now? (exe name, FiveM build names folded in, plus the processes of its tuner schema)
