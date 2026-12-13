@@ -24,6 +24,7 @@
         "confirmed": true
       },
       "supportUrl": "https://www.asus.com/support/download-center/",
+      "biosPage": "https://www.asus.com/supportonly/{model}/helpdesk_bios/",
       "file": { "extensions": [".cap"], "fit": "asus" },
       "tools": [
         { "id": "armoury-crate", "name": "Armoury Crate", "appx": "B9ECED6F.ArmouryCrate", "appId": "App", "registry": "(?i)^armoury crate", "exeNames": ["ArmouryCrate.exe", "ArmouryCrate.UserSessionHelper.exe"],
@@ -65,6 +66,7 @@
         "confirmed": false
       },
       "supportUrl": "https://www.msi.com/support/download/",
+      "biosPage": "https://www.msi.com/Motherboard/{slug}/support#bios",
       "supportPage": "https://www.msi.com/Motherboard/{slug}/support",
       "file": { "extensions": [".*"], "fit": "msi" },
       "tools": [
@@ -107,6 +109,7 @@
         "confirmed": false
       },
       "supportUrl": "https://www.gigabyte.com/Support/Consumer/Download",
+      "biosPage": "https://www.gigabyte.com/Motherboard/{slug}/support#support-dl-bios",
       "supportPage": "https://www.gigabyte.com/Motherboard/{slug}/support",
       "file": { "extensions": [".*"], "fit": "gigabyte" },
       "tools": [
@@ -151,6 +154,7 @@
         "confirmed": false
       },
       "supportUrl": "https://www.asrock.com/support/index.asp",
+      "biosPage": "https://www.asrock.com/MB/{platform}/{model}/index.asp#BIOS",
       "supportPage": "https://www.asrock.com/MB/{platform}/{model}/index.asp#BIOS",
       "file": { "extensions": [".*"], "fit": "asrock" },
       "tools": [],
@@ -170,7 +174,7 @@
   },
 
   "fallback": {
-    "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+    "folderHint": "VELOX öffnet die BIOS-Seite deines Boards im Browser. Dort klickst du einmal auf Download (der Browser darf das, VELOX nicht überall). VELOX bemerkt die Datei im Download-Ordner von selbst, prüft, ob sie zu deinem Board passt, und macht allein weiter.",
     "maxAgeDays": 14,
     "extensions": [".zip"]
   }

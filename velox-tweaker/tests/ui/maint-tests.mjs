@@ -16,7 +16,7 @@ export function registerMaint(H) {
   test('Navigation 4: Bereiche statt Gruppen - jede Seite per Klick, die Markierung sitzt auf dem Bereich, der Reiter auf der Seite', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 1360, height: 880 } });
     const hubs = await page.$$eval('#nav .nav-item', as => as.map(a => ({ hub: a.dataset.hub, label: a.querySelector('.nav-label').textContent })));
-    assert(hubs.map(h => h.label).join(',') === 'Start,Optimieren,Spiele,Netzwerk,Gesundheit,KI,Rückgängig,Einstellungen', 'area labels: ' + hubs.map(h => h.label));
+    assert(hubs.map(h => h.label).join(',') === 'Start,Optimieren,Spiele,Netzwerk,BIOS,Gesundheit,KI,Rückgängig,Einstellungen', 'area labels: ' + hubs.map(h => h.label));
     assert((await page.$$('#nav .nav-group, #nav .nav-group-head, #nav .nav-num')).length === 0, 'no groups, no folding, no numbers');
     // every tab of every area opens (Erweitert is open in this suite, so every tab is there)
     const all = [];
@@ -27,7 +27,7 @@ export function registerMaint(H) {
       const tabs = await page.$$eval('#hubtabs .hub-tab', as => as.map(a => a.dataset.page));
       for (const id of (tabs.length ? tabs : [await page.$eval('.page', e => e.dataset.page)])) { all.push(id); await goPage(page, id); assert((await page.getAttribute('#nav .nav-item[data-hub="' + h.hub + '"]', 'aria-current')) === 'page', id + ': its area is current'); }
     }
-    assert(all.length === 20 && new Set(all).size === 20, '20 distinct pages, each in exactly one area: ' + all.length);
+    assert(all.length === 21 && new Set(all).size === 21, '21 distinct pages (4.2.3: + BIOS-Update), each in exactly one area: ' + all.length);
     await goPage(page, 'maintenance');
     assert((await page.textContent('#topbar-title')) === 'Gesundheit', 'Wartung sits in Gesundheit');
     await page.waitForTimeout(600);
@@ -44,17 +44,17 @@ export function registerMaint(H) {
   test('Navigation 4: kurzes Fenster (1360x640) - die ganze Seitenleiste passt ohne Scrollen, nichts läuft über', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 1360, height: 640 } });
     const fit = await page.$eval('#nav', n => ({ scrolls: n.scrollHeight > n.clientHeight + 1, clipped: n.scrollWidth > n.clientWidth, items: n.querySelectorAll('.nav-item').length }));
-    assert(fit.items === 8 && !fit.scrolls && !fit.clipped, 'eight items fit without scrolling: ' + JSON.stringify(fit));
+    assert(fit.items === 9 && !fit.scrolls && !fit.clipped, 'nine items (eight areas + Einstellungen, 4.2.3) fit without scrolling: ' + JSON.stringify(fit));
     assert(await page.isVisible('#nav .nav-item[data-hub="settings"]'), 'Einstellungen is visible at the foot');
     const ov = await overflow(page);
     assert(ov.doc <= 0 && ov.main <= 0, 'no overflow: ' + JSON.stringify(ov));
     await shot(page, 'nav-areas-1360x640');
   });
 
-  test('Navigation 4: 900x600 (Icon-Leiste) - acht Symbole, Reiter und „Erweitert“ passen, alle Seiten erreichbar, nichts läuft über', async (t) => {
+  test('Navigation 4: 900x600 (Icon-Leiste) - neun Symbole (acht Bereiche + Einstellungen), Reiter und „Erweitert“ passen, alle Seiten erreichbar, nichts läuft über', async (t) => {
     const page = await openApp(t, 'overview', { viewport: { width: 900, height: 600 } });
     const info = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width, labels: Array.from(document.querySelectorAll('#nav .nav-label')).filter(e => Number(getComputedStyle(e).opacity) > 0.05).length, items: document.querySelectorAll('#nav .nav-item').length, scrolls: document.getElementById('nav').scrollHeight > document.getElementById('nav').clientHeight + 1 }));
-    assert(info.w < 120 && info.labels === 0 && info.items === 8 && !info.scrolls, 'icon rail ' + JSON.stringify(info));
+    assert(info.w < 120 && info.labels === 0 && info.items === 9 && !info.scrolls, 'icon rail ' + JSON.stringify(info));
     for (const id of ['settings', 'maintenance', 'restorepoints', 'lab', 'share']) {
       await goPage(page, id);
       const ov = await overflow(page);

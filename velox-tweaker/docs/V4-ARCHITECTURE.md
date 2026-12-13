@@ -104,7 +104,8 @@ Field meanings:
 | `health.score` PC-Score | Score | `doctor` | score-check | /api/score | shell (palette); summary: overview, setup |
 | `health.cleanup` Aufräumen + Reparatur | Clean | `cleanup` | clean-scan, run-action | – | tweaks (one-shot buttons of other categories) |
 | `health.apps` Autostart & Apps | Extras | `apps` | startup-list, startup-set | – | – |
-| `health.bios` BIOS-Check | Bios | `bios` | bios-scan, bios-reboot | – | summary: overview |
+| `bios.check` BIOS-Check, BIOS-Plan, Alles vorbereiten | Bios, BiosVendor, BiosVendorLedger, BiosPlan | `bios` | bios-scan, bios-reboot, bios-settings*, bios-recheck, bios-plan, bios-oneclick-plan | /api/bios | advisor, bios-update, shell; summary: overview |
+| `bios.update` BIOS-Update (Datei holen, Stick, Hersteller-Update) | BiosUpdate*, BiosBoard, BiosFlash | `bios-update` | bios-update-check, bios-update-apply, bios-usb-list, bios-usb-prepare, bios-tool-open, bios-download-poll, bios-file-fetch | – | bios |
 | `health.maintenance` Geplante Wartung | Maintenance | `maintenance` | maintenance-run | /api/maintenance | – |
 | `ai.assistant` Frag VELOX | Assistant | `assistant` | assistant | – | – |
 | `ai.providers` KI-Anbieter | Claude | `settings` | ai-status, cc-install, cc-login | /api/ai/key, /api/claude/key | ai.js (service) |
@@ -118,7 +119,7 @@ Field meanings:
   if the other place really must start it — add that place to `launchers` and use the capability's service.
 - **A new capability** → new entry: one module, one page, its jobs and routes. If no existing page fits, it is a
   new **tab** of an existing area (`hubs[].pages`), `advanced: true` unless most people need it. A new sidebar
-  area needs the owner's yes (the limit is 7).
+  area needs the owner's yes (the limit is 8 since 4.2.3: the owner asked for "BIOS" as an area of its own).
 - **A new job type / route / core file** → add it to the capability's `jobs` / `routes` / `modules` in the same
   change. `tests/Register.Tests.ps1` fails on any job type, route or core file the register does not know.
 - **A new catalog category** → its switches appear on Optimieren › Anpassungen automatically; give it another home
@@ -136,7 +137,8 @@ Field meanings:
 | **Optimieren** (`optimize`) | Anpassungen (`tweaks`), KI-Vorschlag (`advisor`) | Pakete (`presets`), Profil (`share`) | everything that decides which tweaks are on |
 | **Spiele** (`games`) | Spiele (`games`) | KI-Tuner (`tuner`), Spielmodus (`gamemode`), Messen (`lab`) | everything per game |
 | **Netzwerk** (`network`) | Netzwerk (`network`) | – (the page adds Adapter, DNS, TCP/IP, MTU, Spiel, Verlauf, Zurücksetzen) | the only place for network tests and network settings |
-| **Gesundheit** (`health`) | PC-Doktor (`doctor`), Aufräumen (`cleanup`), BIOS-Check (`bios`) | Autostart & Apps (`apps`), Wartung (`maintenance`) | is the PC healthy, what to clean, what to fix |
+| **BIOS** (`bios`, 4.2.3) | BIOS-Check (`bios`), BIOS-Update (`bios-update`) | – (each page has its own "Erweitert" depth) | what to set in the BIOS, the newest BIOS onto a stick |
+| **Gesundheit** (`health`) | PC-Doktor (`doctor`), Aufräumen (`cleanup`) | Autostart & Apps (`apps`), Wartung (`maintenance`) | is the PC healthy, what to clean, what to fix |
 | **KI** (`ki`) | Frag VELOX (`assistant`) | – | ask, explain, diagnose — it links and stages, it never applies |
 | **Rückgängig** (`undo`) | Verlauf (`timeline`) | Fremd-Tweaks (`detweak`), Wiederherstellungspunkte (`restorepoints`) | the only undo place |
 | *foot:* **Einstellungen** (`settings`) | Einstellungen (`settings`) | – (the page adds the KI providers) | look, start, safety |
@@ -145,7 +147,7 @@ Reasons, where this differs from the plan's proposal (Start, Optimieren, Spiele,
 Einstellungen; "Einfach 5 / Profi 8"):
 
 - **No two lists.** The owner dropped the global mode, so the question "which areas does Einfach hide" is gone:
-  everyone sees the same seven. Depth is inside the areas. That also removes the VELOX 3 pattern of pages that
+  everyone sees the same eight (seven until 4.2.3; the owner then asked for BIOS as an area of its own). Depth is inside the areas. That also removes the VELOX 3 pattern of pages that
   exist but are in no menu.
 - **"Rückgängig" instead of "Zurück"/"Verlauf".** "Zurück" reads like a back button. "Rückgängig" is the word on
   every toast and button already (V3-IDENTITY f.6: the same words everywhere); the tab inside is still "Verlauf".
@@ -363,7 +365,7 @@ still start their own jobs - moving them onto `ctx.plan.go` is a UI step of thei
 | Gaming Lab › Spielmodus | Spiele › Spielmodus (Erweitert) | **its own page** (`gamemode`); `#/lab/mode` → `#/gamemode` |
 | Gaming Lab › Netz-Check (Ping, Bufferbloat, DNS-Vergleich, "schnellsten DNS setzen") | Netzwerk | **removed as a duplicate**; `#/lab/net` → `#/network`; jobs `lab-net` / `lab-bufferbloat` are primitives of `net-test` |
 | Netzwerk | Netzwerk | the TCP/IP tab's embedded catalog switches are **removed as a duplicate** → link to Anpassungen (auto-tuning stays) |
-| BIOS (door cards on Spiele and Gesundheit in Einfach) | Gesundheit › BIOS-Check | a tab; the door cards are **removed** |
+| BIOS (door cards on Spiele and Gesundheit in Einfach) | BIOS › BIOS-Check, BIOS › BIOS-Update (4.2.3; until then Gesundheit › BIOS-Check) | an area of its own; the door cards are **removed**; old links (`#/bios`, Strg K) still lead there |
 | PC-Doktor | Gesundheit › PC-Doktor | plus the PC-Score card |
 | Reinigung / Aufräumen | Gesundheit › Aufräumen | re-housed (was a sidebar item of its own in Einfach) |
 | Apps | Gesundheit › Autostart & Apps (Erweitert) | re-housed; removing apps is a plan |
@@ -415,8 +417,9 @@ The HTTP API only grew (`plan-*` jobs, `/api/plan/*`, `bootstrap.register`, `set
   Spielmodus-Regel and Netz-Regel become one card, the pages `tuner` and `gamemode` turn into its Erweitert part
   and leave the register — do not add a third page. New detection code stays in the capability `game.library`
   (add new core files to its `modules`). Game changes become plan items `gameboost` / `gamecfg` (§4, item 6).
-- **Step D (Gesundheit + BIOS):** the area is `health`. BIOS automation extends `health.bios` (page `bios`; new
-  core files into its `modules`; a new job type into its `jobs`). The PC-Score as "Kopfzahl des Doktors" is
+- **Step D (Gesundheit + BIOS):** the area was `health`; since 4.2.3 the BIOS is the area `bios` (between Netzwerk and
+  Gesundheit) with the capabilities `bios.check` (page `bios`) and `bios.update` (page `bios-update`). BIOS automation
+  extends these two (new core files into their `modules`; a new job type into their `jobs`). The PC-Score as "Kopfzahl des Doktors" is
   already on the page — **decided: merge the two heads into ONE head number** (the Doktor's hero and the score
   card of `ui/js/pages/score.js`; the card stays one component, the hero embeds it). `doctor-space`
   (Speicher-Analyse) belongs next to Aufräumen — **decided: move it** to the page `cleanup` and to the capability

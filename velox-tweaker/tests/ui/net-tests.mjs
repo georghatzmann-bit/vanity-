@@ -272,29 +272,37 @@ export function registerNet(H) {
   }, E);
 
   // ------------------------------------------------------------------ BIOS
-  test('BIOS-Check (Einfach): höchstens sieben Punkte mit Zeichen und Warum, Schritte für den Hersteller, unbekannte Pfade ehrlich, ein Reiter von Gesundheit', async (t) => {
-    // VELOX 4: the BIOS-Check is a tab of Gesundheit (the door cards on Spiele and Gesundheit are gone)
+  test('BIOS-Check (Einfach): höchstens sieben Punkte mit Zeichen und Warum, Schritte für den Hersteller, unbekannte Pfade ehrlich, ein eigener Bereich „BIOS“', async (t) => {
+    // VELOX 4.2.3: the BIOS has its own area (BIOS-Check + BIOS-Update) between Netzwerk and Gesundheit (the door cards on Spiele and Gesundheit are gone)
     const page = await openApp(t, 'doctor');
     assert(!(await page.$('[data-testid="bios-door"]')), 'no door card');
     await goPage(page, 'bios');
     assert(!(await page.$('[data-testid="profi-note"]')), 'no "Profi page" screen');
-    assert((await page.textContent('#topbar-title')) === 'Gesundheit', 'title');
-    await page.waitForSelector('[data-testid="bios-easy"] .bs-item', { timeout: 60000 });
-    const rows = await page.$$eval('[data-testid="bios-easy"] .bs-item', r => r.map(x => ({ id: x.dataset.id, st: x.dataset.status, mark: !!x.querySelector('.bs-emark'), why: (x.querySelector('.bs-ewhy') || {}).textContent || '' })));
-    assert(rows.length >= 4 && rows.length <= 7, 'between 4 and 7 items: ' + rows.length);
-    assert(rows.every(r => r.mark && r.why.length > 10), 'every row has its mark and a plain Warum');
-    assert(rows.some(r => r.id === 'ram-profile') && !rows.some(r => r.id === 'amd-pbo' || r.id === 'c-states'), 'the high-impact items, not the fine-tuning');
-    assert(rows[0].st !== 'ok' || rows.every(r => r.st === 'ok'), 'open items first');
-    assert(/von \d/.test(await page.textContent('.bs-count-line')), 'count line');
-    assert(/Entf|F2|F10/.test(await page.textContent('.bs-key')), 'how to open the BIOS');
-    // steps for this vendor, from the data
-    await page.click('[data-testid="bios-easy"] .bs-item[data-id="ram-profile"] .bs-ehead');
-    const steps = await page.$$eval('[data-testid="bios-easy"] .bs-item[data-id="ram-profile"] .bs-steps li', l => l.map(x => x.textContent));
+    assert((await page.textContent('#topbar-title')) === 'BIOS', 'title');
+    assert(!(await page.$('#hubtabs .hub-tab[data-page="doctor"]')), 'not a tab of Gesundheit any more');
+    // VELOX 4.2.3: on a board with a BIOS plan (ASUS here) the plan IS the simple list - the open goals with the menu path; what fits already
+    // and the hints are folded into ONE row ("Alles andere"). No second list of the same goals.
+    await page.waitForSelector('[data-testid="bios-plan-list"] .bp-item', { timeout: 60000 });
+    await page.waitForSelector('[data-testid="bios-rest-summary"]', { timeout: 30000 });
+    assert(!(await page.$('[data-testid="bios-easy"] .bs-item')), 'no second list next to the plan');
+    const rows = await page.$$eval('[data-testid="bios-plan-list"] .bp-item', r => r.map(x => ({ id: x.dataset.id, st: x.dataset.status, mark: !!x.querySelector('.bp-meta .badge'), why: (x.querySelector('.cb-desc') || x.querySelector('.bp-tip .muted') || {}).textContent || '' })));
+    const okRows = await page.$$eval('[data-testid="bios-rest"] .bs-rest-item.is-ok', r => r.map(x => x.dataset.id));
+    const all = rows.map(r => r.id).concat(okRows);
+    assert(rows.length >= 1 && all.length >= 4 && all.length <= 7, 'between 4 and 7 items in all (open: ' + rows.length + ', fits: ' + okRows.length + ')');
+    assert(rows.every(r => r.mark && r.why.length > 10), 'every open row has its mark and a plain Warum');
+    assert(rows.every(r => r.st !== 'ok'), 'the plan lists what is open; what fits is folded away');
+    assert(rows.some(r => r.id === 'ram-profile') && !all.some(id => id === 'amd-pbo' || id === 'c-states'), 'the high-impact items, not the fine-tuning');
+    const cnt = await page.textContent('.bs-count-line');
+    assert(/von \d/.test(cnt) && cnt.startsWith(String(okRows.length) + ' '), 'count line matches the folded row: ' + cnt + ' / ' + okRows.length);
+    assert(/Entf|F2|F10/.test(await page.textContent('[data-testid="bios-plan-keys"]')), 'how to open the BIOS');
+    // steps for this vendor, from the data (folded under the row)
+    await page.click('[data-testid="bios-plan-list"] .bp-item[data-id="ram-profile"] .bp-path summary');
+    const steps = await page.$$eval('[data-testid="bios-plan-list"] .bp-item[data-id="ram-profile"] .bp-steps li', l => l.map(x => x.textContent));
     assert(steps.length >= 2, 'steps: ' + steps.length);
-    assert(/So geht’s bei ASUS/.test(await page.textContent('[data-testid="bios-easy"] .bs-item[data-id="ram-profile"] .bs-steps-title')), 'steps for the board vendor');
+    assert(/So geht’s bei ASUS/.test(await page.textContent('[data-testid="bios-plan-list"] .bp-item[data-id="ram-profile"] .bp-path summary')), 'steps for the board vendor');
     // an item without a vendor-specific path says so instead of inventing one
-    const ft = await page.$('[data-testid="bios-easy"] .bs-item[data-id="ftpm-stutter"] .bs-ehead');
-    if (ft) { await ft.click(); assert(/anders benannt/.test(await page.textContent('[data-testid="bios-easy"] .bs-item[data-id="ftpm-stutter"] [data-testid="bios-path-note"]')), 'unknown path is marked, not invented'); }
+    const gen = await page.$$eval('[data-testid="bios-plan-list"] .bp-path .bp-note', l => l.map(x => x.textContent));
+    assert(gen.every(x => /anders benannt/.test(x)), 'unknown path is marked, not invented');
     await shot(page, 'v3-bios-einfach-1360');
     // the phone link keeps the v=1 format and carries the new codes
     await page.click('[data-testid="bios-qr"]');
@@ -332,7 +340,7 @@ export function registerNet(H) {
       await api(t.server, 'POST', '/api/settings', { advanced: 'none' });
       for (const vp of [{ width: 1360, height: 880 }, { width: 900, height: 600 }]) {
         const p = await openApp(t, 'bios', { viewport: vp });
-        await p.waitForSelector('[data-testid="bios-easy"] .bs-item', { timeout: 60000 });
+        await p.waitForSelector('[data-testid="bios-plan-list"] .bp-item', { timeout: 60000 });   // 4.2.3: on a board with a plan, the plan is the simple list
         await p.waitForTimeout(700);
         const o = await overflow(p);
         assert(o.doc <= 0 && o.main <= 0 && !o.offenders.length, 'bios einfach ' + theme + ' ' + vp.width + ': overflow ' + JSON.stringify(o));

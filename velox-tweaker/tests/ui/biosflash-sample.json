@@ -145,7 +145,7 @@
           ]
         },
         "flashbackName": "RSB550FG.CAP",
-        "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+        "folderHint": "VELOX öffnet die BIOS-Seite deines Boards im Browser. Dort klickst du einmal auf Download (der Browser darf das, VELOX nicht überall). VELOX bemerkt die Datei im Download-Ordner von selbst, prüft, ob sie zu deinem Board passt, und macht allein weiter.",
         "found": true,
         "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
         "maxStickGB": 32,
@@ -173,7 +173,7 @@
           }
         ],
         "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
-        "supportUrl": "https://www.asus.com/support/download-center/",
+        "supportUrl": "https://www.asus.com/supportonly/ROG%20STRIX%20B550-F%20GAMING/helpdesk_bios/",
         "suspendReboots": 3,
         "tools": {
           "how": "sim",
@@ -411,7 +411,7 @@
           ]
         },
         "flashbackName": "RSB550FG.CAP",
-        "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+        "folderHint": "VELOX öffnet die BIOS-Seite deines Boards im Browser. Dort klickst du einmal auf Download (der Browser darf das, VELOX nicht überall). VELOX bemerkt die Datei im Download-Ordner von selbst, prüft, ob sie zu deinem Board passt, und macht allein weiter.",
         "found": true,
         "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
         "maxStickGB": 32,
@@ -439,7 +439,7 @@
           }
         ],
         "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
-        "supportUrl": "https://www.asus.com/support/download-center/",
+        "supportUrl": "https://www.asus.com/supportonly/ROG%20STRIX%20B550-F%20GAMING/helpdesk_bios/",
         "suspendReboots": 3,
         "tools": {
           "how": "sim",
@@ -538,6 +538,57 @@
         ],
         "title": "BIOS-Update: das ist die riskanteste Änderung am PC"
       }
+    },
+    "fetch": {
+      "handoff": {
+        "text": "Klick auf der ASUS-Seite einmal auf Download – den Rest macht VELOX.",
+        "url": "https://www.asus.com/supportonly/ROG%20STRIX%20B550-F%20GAMING/helpdesk_bios/",
+        "vendorName": "ASUS"
+      },
+      "hashChecked": true,
+      "name": "ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+      "ok": true,
+      "path": "/tmp/velox-test-x-00000000/bios-files/ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+      "reused": false,
+      "version": "3646"
+    },
+    "fetchPoll": {
+      "best": {
+        "fits": true,
+        "hashChecked": true,
+        "name": "ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+        "newer": true,
+        "origin": "velox",
+        "path": "/tmp/velox-test-x-00000000/bios-files/ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+        "reason": "",
+        "sizeText": "0 MB",
+        "version": "3646"
+      },
+      "candidates": {
+        "fits": true,
+        "hashChecked": true,
+        "name": "ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+        "newer": true,
+        "origin": "velox",
+        "path": "/tmp/velox-test-x-00000000/bios-files/ROG-STRIX-B550-F-GAMING-ASUS-3646.zip",
+        "reason": "",
+        "sizeText": "0 MB",
+        "version": "3646"
+      },
+      "found": true,
+      "ok": true,
+      "vendor": "asus"
+    },
+    "fetchRefused": {
+      "badChecksum": false,
+      "handoff": {
+        "text": "Klick auf der ASUS-Seite einmal auf Download – den Rest macht VELOX.",
+        "url": "https://www.asus.com/supportonly/ROG%20STRIX%20B550-F%20GAMING/helpdesk_bios/",
+        "vendorName": "ASUS"
+      },
+      "message": "Die Seite von ASUS lässt VELOX die Datei gerade nicht selbst laden. Das ist kein Fehler an deinem PC.",
+      "ok": false,
+      "refused": true
     },
     "pendingAfterPrepare": {
       "count": 1,
@@ -1204,7 +1255,7 @@
           ]
         },
         "flashbackName": "MSI.ROM",
-        "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+        "folderHint": "VELOX öffnet die BIOS-Seite deines Boards im Browser. Dort klickst du einmal auf Download (der Browser darf das, VELOX nicht überall). VELOX bemerkt die Datei im Download-Ordner von selbst, prüft, ob sie zu deinem Board passt, und macht allein weiter.",
         "found": true,
         "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
         "maxStickGB": 32,
@@ -1232,7 +1283,7 @@
           }
         ],
         "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
-        "supportUrl": "https://www.msi.com/support/download/",
+        "supportUrl": "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support#bios",
         "suspendReboots": 3,
         "tools": {
           "how": "",
@@ -2782,7 +2833,9 @@
         "canPrepare": true,
         "downloads": {
           "fits": true,
+          "hashChecked": false,
           "name": "7D75vK1.zip",
+          "origin": "downloads",
           "path": "/tmp/velox-test-x-00000000/7D75vK1.zip",
           "reason": "",
           "sizeText": "0 MB",
@@ -2824,7 +2877,7 @@
           ]
         },
         "flashbackName": "",
-        "folderHint": "Lade die BIOS-Datei auf der offiziellen Seite deines Herstellers selbst herunter (der Browser darf das, VELOX nicht überall). VELOX findet sie dann im Download-Ordner, prüft, ob sie zu deinem Board passt, und legt sie auf den Stick.",
+        "folderHint": "VELOX öffnet die BIOS-Seite deines Boards im Browser. Dort klickst du einmal auf Download (der Browser darf das, VELOX nicht überall). VELOX bemerkt die Datei im Download-Ordner von selbst, prüft, ob sie zu deinem Board passt, und macht allein weiter.",
         "found": false,
         "honest": "Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.",
         "maxStickGB": 32,
@@ -2852,7 +2905,7 @@
           }
         ],
         "stickWarning": "Alles auf dem Stick wird gelöscht. Prüfe Laufwerksbuchstabe, Name und Größe – es muss dein USB-Stick sein.",
-        "supportUrl": "https://www.msi.com/support/download/",
+        "supportUrl": "https://www.msi.com/Motherboard/MAG-B650-TOMAHAWK-WIFI/support#bios",
         "suspendReboots": 3,
         "tools": {
           "how": "",

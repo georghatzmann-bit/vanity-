@@ -252,6 +252,49 @@ Test-Case 'biosone' 'bios-download-poll: nur lokal; leerer Ordner -> nicht gefun
     }
 }
 
+Test-Case 'biosone' 'bios-download-poll: liegen mehrere passende Dateien da, gewinnt die neueste Version (nicht die zuletzt gespeicherte); eine ältere als das BIOS des PCs ist nie „die richtige“' {
+    $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
+    $dl = New-TempDir 'downloads'
+    $sim = Get-VxBiosSimAuto; $sim.update.board.downloadsDir = $dl
+    New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f4.zip') @{ zip = @(@{ name = 'B650AEAX.F4'; size = 4096 }) }
+    $r = (Invoke-TestJob 'bios-download-poll' @{}).result
+    Assert-True (-not $r.found -and @($r.candidates).Count -eq 1) 'nur eine ältere Datei (F4 < F5 des PCs): nichts gefunden'
+    New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f8.zip') @{ zip = @(@{ name = 'B650AEAX.F8'; size = 4096 }) }
+    Start-Sleep -Milliseconds 1100
+    New-VxSimBoardZip (Join-Path $dl 'mb_bios_b650-aorus-elite-ax_f7.zip') @{ zip = @(@{ name = 'B650AEAX.F7'; size = 4096 }) }
+    $r = (Invoke-TestJob 'bios-download-poll' @{}).result
+    Assert-True ($r.found -and $r.best.version -eq 'F8') ('neueste Version gewinnt: ' + $r.best.version)
+    Assert-Equal 'F8,F7,F4' ((@($r.candidates) | ForEach-Object { $_.version }) -join ',') 'Reihenfolge: passend und neu zuerst'
+    Assert-Equal 'downloads' ([string]$r.best.origin) 'Herkunft: Download-Ordner'
+}
+
+Test-Case 'biosone' 'Kein „Titel: Titel: …“ (4.2.3): die Begründungen tragen den Namen nicht doppelt - weder in der Analyse noch im Ein-Klick-Plan noch im BIOS-Plan; auch eine ältere gespeicherte Analyse wird beim Lesen bereinigt' {
+    Assert-Equal 'Mehr FPS in CPU-lastigen Spielen.' (Remove-VxReasonEcho 'RAM-Profil: Mehr FPS in CPU-lastigen Spielen.' 'RAM-Profil') 'Titel vorne weg'
+    Assert-Equal 'Mehr FPS.' (Remove-VxReasonEcho 'RAM-Profil: RAM-Profil: mehr FPS.' 'RAM-Profil') 'auch doppelt'
+    Assert-Equal 'Etwas kühler.' (Remove-VxReasonEcho 'Lüfter – etwas kühler. Stufe: Standard.' 'Lüfter' 'Standard') 'Stufe hinten weg'
+    Assert-Equal 'RAM-Profilwechsel ist gut.' (Remove-VxReasonEcho 'RAM-Profilwechsel ist gut.' 'RAM-Profil') 'ohne Trennzeichen bleibt alles'
+    Assert-Equal 'Nur der Titel' (Remove-VxReasonEcho 'Nur der Titel' 'Nur der Titel') 'nur der Titel bleibt stehen (nie leer)'
+    $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
+    Use-FakeClaude 'ok' -NoCli {
+        Set-TestCc 'ready'
+        $an = Get-AnalyzeResult (Invoke-TestJob 'ai-analyze' @{ goal = 'gaming'; force = $true } -NoLogin)
+        foreach ($st in @($an.bios.steps)) { Assert-True (-not ([string]$st.reason).StartsWith([string]$st.title + ':')) ('Analyse: ' + $st.reason) }
+        $oc = (Invoke-TestJob 'bios-oneclick-plan' @{} -NoLogin).result
+        foreach ($g in @($oc.goals)) { Assert-True (-not ([string]$g.reason).StartsWith([string]$g.title + ':') -and ([string]$g.reason) -notmatch 'Stufe: ') ('Ein-Klick: ' + $g.title + ' / ' + $g.reason) }
+        $p = (Invoke-TestJob 'bios-plan' @{} -NoLogin).result.plan
+        foreach ($i in @(@($p.groups) | ForEach-Object { $_.items } | Where-Object { [string]$_.aiReason })) { Assert-True (-not ([string]$i.aiReason).StartsWith([string]$i.title + ':')) ('Plan: ' + $i.aiReason) }
+    }
+    # an answer that repeats the title itself (as stored by 4.2.2) is cleaned when it is read
+    $f = New-OcAnswerFile @((Get-OcStep 'ram-profile' 'menu' '' 'RAM-Profil (XMP/EXPO): Mehr Tempo für den Speicher.'))
+    $null = New-OcContext 'gigabyte-b650-blocked' 'gigabyte-b650-7700x'
+    Invoke-OcWithAnswer $f {
+        Set-TestCc 'ready'
+        $an = Get-AnalyzeResult (Invoke-TestJob 'ai-analyze' @{ goal = 'gaming'; force = $true } -NoLogin)
+        $st = @($an.bios.steps | Where-Object { $_.goal -eq 'ram-profile' })
+        Assert-True ($st.Count -eq 1 -and -not ([string]$st[0].reason).StartsWith([string]$st[0].title)) ('bereinigt: ' + [string]$st[0].title + ' / ' + [string]$st[0].reason)
+    }
+}
+
 # ==================================================================== end to end
 
 Test-Case 'biosone' 'Ende-zu-Ende Gigabyte: Analyse -> Datei aus dem Download-Ordner -> Stick -> Neustart ins BIOS mit allen vorgewählten Zielen -> (simulierter) Neustart -> Nachprüfung zeigt, was jetzt gilt und was VELOX nicht messen kann' {

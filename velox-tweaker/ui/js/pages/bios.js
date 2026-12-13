@@ -5,6 +5,10 @@
 // steps for this mainboard vendor, "Neustart ins BIOS" (bios-reboot: shutdown /r /fw, BitLocker
 // check first), a print view and a QR code that opens the same list on the phone. The phone link
 // carries the PC's data only in the URL fragment - see docs/ARCHITECTURE.md "BIOS checklist link format".
+// 4.2.3 (area "BIOS", tab "BIOS-Check"): every item once. Simple view, top to bottom: the head card (status + ONE main action - "Alles vorbereiten"
+// with Claude Code, else "Neustart ins BIOS" - and phone / print / re-read once), the card of Claude Code (bios-oneclick.js), the BIOS plan with
+// only what that card does not list, and ONE folded row "Alles andere" (what fits already, the hints). The update has its own tab (bios-update.js);
+// here it is one line.
 import { icon } from '../icons.js';
 import { h, clear, button, badge, riskBadge, emptyState, stagger, toast, append, plural, confirmDialog, dialog, checkbox, fmtNumber, skeleton } from '../ui.js';
 import { qrSvg } from '../qr.js';
@@ -107,25 +111,32 @@ export default {
     const countNum = h('span', { class: 'bs-count-num', 'data-testid': 'bios-count', text: '–' });
     const countOf = h('span', { class: 'bs-count-of' });
     const countSub = h('p', { class: 'bs-count-sub' });
-    const rebootBtn = button({ label: 'Neustart ins BIOS', icon: 'restart', variant: 'primary', cls: 'btn-brand', onClick: () => reboot(), attrs: { 'data-testid': 'bios-reboot' } });
+    // without "Alles vorbereiten": the restart remembers the goals ticked in the BIOS plan, and the re-check afterwards says what is on now
+    const rebootBtn = button({ label: 'Neustart ins BIOS', icon: 'restart', variant: 'primary', cls: 'btn-brand', onClick: () => rebootWithPlan(), attrs: { 'data-testid': 'bios-reboot' } });
     const phoneBtn = button({ label: 'Aufs Handy', icon: 'qr', variant: 'secondary', onClick: () => showQr(), attrs: { 'data-testid': 'bios-qr', title: 'Die Liste per QR-Code aufs Handy holen – praktisch, während der PC im BIOS ist' } });
     const printBtn = button({ label: 'Drucken', icon: 'printer', variant: 'secondary', onClick: () => printList(), attrs: { 'data-testid': 'bios-print', title: 'Liste drucken oder als PDF speichern' } });
     const rescanBtn = button({ label: 'Neu prüfen', icon: 'refresh', variant: 'ghost', size: 'sm', onClick: () => scan(true), attrs: { 'data-testid': 'bios-rescan' } });
+    const primarySlot = h('div', { class: 'bs-primary' }, rebootBtn);
     const rebootNote = h('p', { class: 'bs-reboot-note', 'data-testid': 'bios-reboot-note', hidden: true });
     // what VELOX can set on THIS PC (Dell / HP / Lenovo through the vendor's interface, any other board: read and guide) is said ONCE,
     // by the settings card below (bios-auto.js) - the hero only says what the page is
     const introP = h('p', { class: 'bs-intro', 'data-testid': 'bios-intro', text: 'VELOX liest dein BIOS aus und zeigt dir, was du einstellen kannst.' });
-    const auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false), reboot: (watch) => reboot(watch), showQr: () => showQr(), printList: () => printList() });
+// the card below can report back while it is still being built (a cached plan): `auto` is null until then, onAutoChange() runs once afterwards
+    let auto = null;
+    auto = mountBiosAuto(ctx, { getFacts: () => (res && res.facts) || null, onFactsChanged: () => scan(false), reboot: (watch) => reboot(watch), showQr: () => showQr(), printList: () => printList(), onChange: () => onAutoChange() });
+    const sysLine = h('p', { class: 'bs-sysline', 'data-testid': 'bios-sysline' });
     const hero = h('section', { class: 'card bs-hero', 'aria-label': 'BIOS-Check' },
       h('div', { class: 'bs-hero-main' },
         h('div', { class: 'bs-count' },
           h('span', { class: 'eyebrow', text: 'BIOS-Check' }),
           h('div', { class: 'bs-count-line' }, countNum, countOf),
-          countSub),
+          countSub,
+          sysLine),
         h('div', { class: 'bs-hero-side' },
           introP,
-          h('div', { class: 'bs-actions' }, rebootBtn, phoneBtn, printBtn),
+          h('div', { class: 'bs-actions' }, primarySlot, phoneBtn, printBtn),
           rebootNote)),
+      auto.updateLineEl,
       h('div', { class: 'bs-hero-foot' }, h('span', { class: 'bs-scanned muted' }), rescanBtn));
 
     // ---------------------------------------------------------------- body parts
@@ -138,47 +149,49 @@ export default {
     const printHead = h('header', { class: 'bs-print-head', 'aria-hidden': 'true' });
 
     // VELOX 4.1: with Claude Code the analysis of this PC (BIOS first) runs by itself and one click applies it; without it the BIOS-Plan below is the way
-    const analysis = analysisCard(ctx, { onApplied: () => scan(false) });
-    const warnHead = h('div', { class: 'section-head', hidden: true }, h('div', {}, h('h2', { class: 'section-title', text: 'Gut zu wissen' }), h('p', { class: 'section-desc', text: 'Das solltest du vor dem Ändern im BIOS im Kopf haben.' })));
-    const sysLine = h('p', { class: 'bs-sysline', 'data-testid': 'bios-sysline' });
+    // simple: locked = only the small unlock card (the free BIOS plan IS this page); with "Alles vorbereiten" on screen the analysis lives in that card
+    const analysis = analysisCard(ctx, { onApplied: () => scan(false), compact: einfach });
     const easyBox = h('div', { class: 'bs-list', 'data-testid': 'bios-easy' });
+    const easyHead = h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), einfach ? keyLine : null));
+    const easyCard = h('section', { class: 'card bs-list-card' }, easyBox);
+    // D: everything that fits already + the pure hints, folded into one row
+    const restBox = h('details', { class: 'card bs-rest', 'data-testid': 'bios-rest' });
     const stabBox = h('section', { class: 'card bs-stab', 'data-testid': 'bios-stability', hidden: true });
+    const checklistHead = h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Deine Checkliste' }), einfach ? null : keyLine));   // one node, one parent: the key line sits in the head of the list this view shows
+    const checklistCard = h('section', { class: 'card bs-list-card' }, coreList);
     if (einfach) {
       append(el,
         printHead,
         hero,
+        auto.pendingEl,
         analysis,
         auto.oneclickEl,
-        auto.pendingEl,
-        sysLine,
-        h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Das solltest du prüfen' }), keyLine)),
-        h('section', { class: 'card bs-list-card' }, easyBox),
-        auto.settingsEl,
         auto.planEl,
-        auto.updateEl,
-        warnHead,
-        warnBox,
+        easyHead,
+        easyCard,
+        auto.settingsEl,
+        restBox,
         h('div', { class: 'bs-more' }, ctx.moreControlLink('bios', 'Alle Punkte, Risiko-Hinweise und Feintuning')));
     } else append(el,
       printHead,
       hero,
+      auto.pendingEl,
       analysis,
       auto.oneclickEl,
-      auto.pendingEl,
       auto.settingsEl,
       auto.planEl,
-      auto.updateEl,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Dein System' }), h('p', { class: 'section-desc', text: 'Was VELOX über Mainboard, BIOS und Hardware gelesen hat.' }))),
       sys,
       h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Passt dein PC?' }), h('p', { class: 'section-desc', text: 'Wichtige Hinweise, bevor du ins BIOS gehst.' }))),
       warnBox,
-      h('div', { class: 'section-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Deine Checkliste' }), keyLine)),
-      h('section', { class: 'card bs-list-card' }, coreList),
+      checklistHead,
+      checklistCard,
       h('div', { class: 'section-head bs-opt-head' }, h('div', {}, h('h2', { class: 'section-title', text: 'Feintuning – für Erfahrene' }), h('p', { class: 'section-desc', text: 'Bringt etwas mehr, braucht aber Zeit zum Testen oder hilft nur bei bestimmten Problemen. Jeder Punkt zeigt sein Risiko.' }))),
       stabBox,
       h('section', { class: 'card bs-list-card' }, optList),
       hiddenBox);
     stagger(el, ':scope > *');
+    onAutoChange();   // what the card reported while it was being built (a cached plan / a ready card)
 
     // ---------------------------------------------------------------- render
     function texts() { return (res && res.texts) || { items: [], warnings: [], vendors: {}, statusLabels: {}, riskLabels: {}, general: {} }; }
@@ -228,15 +241,79 @@ export default {
       countSub.classList.toggle('is-todo', !!todo);
       const b = f.board || {}; const c = f.cpu || {}; const r = f.ram || {};
       sysLine.textContent = [[b.vendorName, b.model].filter(Boolean).join(' '), cleanCpu(c.name), r.totalGB ? fmtNumber(r.totalGB) + ' GB ' + (r.type && r.type !== 'unknown' ? r.type : 'RAM') : null].filter(Boolean).join('  ·  ');
-      renderWarnings(true);
       const v = vendorInfo();
       keyLine.className = 'section-desc bs-key';
       clear(keyLine);
       append(keyLine, 'BIOS öffnen: beim Start ', h('strong', { text: v.biosKey || 'Entf oder F2' }), ' drücken. ', v.save || '');
-      clear(easyBox);
-      if (!rows.length) easyBox.appendChild(h('p', { class: 'bs-empty muted', text: 'Für deinen PC gibt es hier nichts zu tun.' }));
-      for (const x of rows) easyBox.appendChild(easyRow(x.it, x.t));
+      renderEasyList();
       renderPrintHead();
+    }
+
+    /** C without a BIOS plan (Dell / HP / Lenovo, other boards): only what is open and not already in "Alles vorbereiten". The rest goes to D. */
+    function renderEasyList() {
+      if (!res || !einfach) return;
+      const rows = easyItems(res, texts());
+      const covered = auto.oneclick ? auto.oneclick.goalIds() : new Set();
+      const hasPlan = !!auto.plan.state.plan;
+      const open = rows.filter(x => x.it.status !== 'ok' && !covered.has(x.it.id) && !(hasPlan && isHint(x.it.id)));
+      clear(easyBox);
+      // with a BIOS plan the plan is the list (same goals, with the menu path) - no second list
+      easyHead.hidden = easyCard.hidden = hasPlan || !open.length;
+      if (!hasPlan) for (const x of open) easyBox.appendChild(easyRow(x.it, x.t));
+      renderRest();
+    }
+    const isHint = (id) => auto.plan.tips().some(t => t.id === id);
+
+    /** D: what fits already and the hints - one folded row. The fTPM hint points at the update tab when VELOX can do the update. */
+    function renderRest() {
+      clear(restBox);
+      if (!res || !einfach) { restBox.hidden = true; return; }
+      const rows = easyItems(res, texts());
+      const hasPlan = !!auto.plan.state.plan;
+      const entries = [];
+      for (const x of rows) if (x.it.status === 'ok') entries.push(h('li', { class: 'bs-rest-item is-ok', 'data-id': x.it.id }, icon('checkCircle', 16), h('div', {}, h('strong', { text: x.t.title }), h('p', { class: 'muted', text: x.it.note || firstSentence(x.t.why) }))));
+      const caps = auto.state.caps || {};
+      const updateHere = !!(caps.boardFlash || caps.settingsWritable);
+      const tipList = hasPlan ? auto.plan.tips() : [];
+      for (const t of tipList) {
+        const isFtpm = /ftpm/.test(t.id);
+        entries.push(h('li', { class: 'bs-rest-item is-tip', 'data-id': t.id }, icon('info', 16), h('div', {},
+          h('strong', { text: t.title }),
+          h('p', { class: 'muted', text: isFtpm && updateHere ? (t.note ? t.note + ' ' : '') + 'Das BIOS-Update übernimmt VELOX für dich – im Reiter „BIOS-Update“.' : (t.note || t.why || '') }),
+          isFtpm && updateHere ? button({ label: 'Zum BIOS-Update', size: 'sm', variant: 'ghost', iconRight: 'arrowRight', attrs: { 'data-testid': 'bios-rest-update' }, onClick: () => ctx.navigate('bios-update') }) : null)));
+      }
+      const ws = (res.warnings || []).filter(w => w.severity === 'bad' || w.severity === 'warn');
+      const byId = new Map((texts().warnings || []).map(w => [w.id, w]));
+      for (const w of ws) {
+        const t = byId.get(w.id) || {};
+        const old = /old|alt|age/i.test(w.id) && updateHere;
+        entries.push(h('li', { class: 'bs-rest-item is-warn', 'data-warning': w.id }, icon(w.severity === 'bad' ? 'alert' : 'warn', 16), h('div', {},
+          h('strong', { text: t.title || w.id }),
+          h('p', { class: 'muted', text: firstSentence(t.text) + (w.detail ? ' ' + w.detail : '') }),
+          w.id === 'bitlocker' ? h('a', { class: 'btn btn-ghost btn-sm', href: (texts().general || {}).recoveryUrl || 'https://aka.ms/myrecoverykey', target: '_blank', rel: 'noopener noreferrer' }, icon('key', 15), h('span', { class: 'btn-label', text: 'Schlüssel finden' })) : null,
+          old ? button({ label: 'Zum BIOS-Update', size: 'sm', variant: 'ghost', iconRight: 'arrowRight', onClick: () => ctx.navigate('bios-update') }) : null)));
+      }
+      restBox.hidden = !entries.length;
+      if (!entries.length) return;
+      const okN = rows.filter(x => x.it.status === 'ok').length;
+      restBox.appendChild(h('summary', { 'data-testid': 'bios-rest-summary' }, h('span', { text: (ws.length || tipList.length ? 'Alles andere (' + entries.length + '): ' + (okN ? okN + ' passt schon, ' : '') + 'gut zu wissen' : 'Alles andere passt (' + entries.length + ')') }), h('span', { class: 'muted', text: ' – ansehen' })));
+      restBox.appendChild(h('ul', { class: 'bs-rest-list' }, entries));
+    }
+
+    /** The head card has ONE main action: "Alles vorbereiten" while that card is on screen, else "Neustart ins BIOS". */
+    function onAutoChange() {
+      if (!auto) return;
+      const oc = auto.oneclick;
+      const on = !!(oc && oc.active());
+      clear(primarySlot);
+      primarySlot.appendChild(on ? oc.actionEl : rebootBtn);
+      analysis.hidden = on;
+      if (einfach && res) renderEasyList();
+    }
+    async function rebootWithPlan() {
+      const watch = auto.plan.watchIds();
+      const ok = await reboot(watch);
+      if (ok && watch.length) { auto.plan.watched(watch); auto.loadPending(); }
     }
 
     function easyRow(it, txt) {
@@ -325,7 +402,6 @@ export default {
       let ws = res.warnings || [];
       if (onlyImportant) ws = ws.filter(w => w.severity === 'bad' || w.severity === 'warn');
       warnBox.hidden = !!onlyImportant && !ws.length;
-      warnHead.hidden = warnBox.hidden || !onlyImportant;
       if (warnBox.hidden) return;
       const byId = new Map((texts().warnings || []).map(w => [w.id, w]));
       if (!ws.length) {
@@ -446,7 +522,7 @@ export default {
       if (!res) renderEmpty();
       rescanBtn.disabled = true;
       let job = null;
-      try { job = await ctx.runJob('bios-scan', {}, { overlay: false, quiet: true, quietBusy: !manual }); } finally { scanning = false; rescanBtn.disabled = false; }
+      try { job = await ctx.runJob('bios-scan', {}, { overlay: false, quiet: true, quietBusy: !manual, retryAfterBusy: true }); } finally { scanning = false; rescanBtn.disabled = false; }
       if (!el.isConnected) return;
       if (job && job.status === 'done' && job.result) {
         res = job.result;
@@ -489,8 +565,12 @@ export default {
 
     function printList() {
       if (!res) return;
-      // every step is in the print view, collapsed or not (bios.css @media print)
+      // every step is in the print view, collapsed or not (bios.css @media print; the folded menu paths open for the print and close again)
       renderPrintHead();
+      const closed = Array.from(el.querySelectorAll('details:not([open])'));
+      closed.forEach(d => { d.open = true; });
+      // they close again once the print dialog is done (afterprint), not on a timer that could race the dialog
+      window.addEventListener('afterprint', () => closed.forEach(d => { d.open = false; }), { once: true });
       try { window.print(); } catch { toast({ type: 'error', title: 'Drucken geht hier nicht' }); }
     }
 

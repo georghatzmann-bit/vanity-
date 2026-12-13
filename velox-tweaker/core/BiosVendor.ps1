@@ -523,7 +523,7 @@ function Restore-VxBiosSetEntryCore($E, [string]$Password = '') {
     $iface = Get-VxBiosVendorIface $vendor
     if (-not $iface.available) { throw ('Die Herstellerschnittstelle ist nicht mehr verfügbar: ' + [string]$iface.reason) }
     $pwSet = Get-VxBiosVendorPasswordSet $iface
-    if ($pwSet -eq $true -and -not $Password) { throw 'Dein BIOS hat ein Passwort. Setze die Einstellung unter Gesundheit › BIOS-Check › Rückgängig mit dem Passwort zurück.' }
+    if ($pwSet -eq $true -and -not $Password) { throw 'Dein BIOS hat ein Passwort. Setze die Einstellung unter BIOS › BIOS-Check › Rückgängig mit dem Passwort zurück.' }
     $before = [string](Get-VxProp $E 'before' '')
     if (-not $before) { throw 'Der alte Wert ist nicht gespeichert.' }
     $r = Set-VxBiosVendorAttr $iface ([string]$E.name) $before $Password

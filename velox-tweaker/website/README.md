@@ -5,14 +5,14 @@ keine Cookies, kein Tracking. Läuft auf GitHub Pages, Netlify, Cloudflare Pages
 
 Identität und Aufbau sind die von VELOX 3 („Zitrus auf Tinte“, `brand/V3-IDENTITY.md`, Abschnitt g): wenig Text, große ruhige Schrift,
 sechs Szenen, echte Produktansichten, ein Bewegungs-Einfall mit Maß. **Neu für VELOX 4** (Schritt G) sind die Inhalte: Die Szenen
-2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die sieben Bereiche mit „Erweitert“ und BIOS-Automatik,
+2 bis 5 zeigen die 4.0-Funktionen (drei Wege und ein Plan, Spiele-Boost mit KI, die Bereiche mit „Erweitert“ und BIOS-Automatik,
 ehrliche Grenzen), die Fragen-Seite erklärt sie ausführlich, der Changelog führt 4.2.0 als neueste Version (4.2: BIOS fast alles automatisch, PC-Doktor repariert, neues Intro, Kontrast AA, über 15 Fehlerkorrekturen). Das Design blieb unverändert.
 
 ## Was hier drin ist
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Startseite: **sechs Szenen**, je eine Überschrift (2–5 Wörter) und eine kurze Zeile. Hero · Wege (`#wege`: Paket / Wunsch / KI fragen → eine Vorschau, ein Bericht, „Alles rückgängig“) · Spiele-Boost (`#boost`: auch Versionen ohne Store, Warum/Preis/Risiko/Quelle, „KI optimiert“) · Bereiche (`#bereiche`: die sieben Bereiche der App, „Erweitert“ pro Bereich, BIOS-Karte) · Ehrlich · Laden. Die Szenen 2–4 enthalten je eine kleine, funktionierende Produktansicht (Demo) |
+| `index.html` | Startseite: **sechs Szenen**, je eine Überschrift (2–5 Wörter) und eine kurze Zeile. Hero · Wege (`#wege`: Paket / Wunsch / KI fragen → eine Vorschau, ein Bericht, „Alles rückgängig“) · Spiele-Boost (`#boost`: auch Versionen ohne Store, Warum/Preis/Risiko/Quelle, „KI optimiert“) · Bereiche (`#bereiche`: die acht Bereiche der App, „Erweitert“ pro Bereich, BIOS-Karte) · Ehrlich · Laden. Die Szenen 2–4 enthalten je eine kleine, funktionierende Produktansicht (Demo) |
 | `faq.html` | Alles, was nicht auf die Startseite passt: Installieren (mit SmartScreen-Hinweis und Systemvoraussetzungen), häufige Fragen (u. a. die drei Wege, Spiele-Boost, „KI optimiert“, BIOS: was VELOX setzt und was nicht, Tempo, Hinweis-Punkte), Vergleich „Selbst machen oder VELOX“, Sicherheit, Zahlen und der **Changelog** |
 | `bios.html` | Die Handy-Checkliste zum BIOS-Check (öffnet sich über den QR-Code in VELOX; Fragment-Format `v=1`, unverändert) |
 | `impressum.html`, `datenschutz.html` | **Vorlagen** – müssen vor dem Veröffentlichen ausgefüllt werden (siehe unten) |

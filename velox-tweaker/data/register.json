@@ -21,11 +21,15 @@
       ] },
     { "id": "network", "label": "Netzwerk", "icon": "wifi",
       "pages": [ { "id": "network", "label": "Netzwerk", "advanced": false, "deep": true } ] },
+    { "id": "bios", "label": "BIOS", "icon": "chip",
+      "pages": [
+        { "id": "bios", "label": "BIOS-Check", "advanced": false, "deep": true },
+        { "id": "bios-update", "label": "BIOS-Update", "advanced": false, "deep": true }
+      ] },
     { "id": "health", "label": "Gesundheit", "icon": "hz",
       "pages": [
         { "id": "doctor", "label": "PC-Doktor", "advanced": false, "deep": true },
         { "id": "cleanup", "label": "Aufräumen", "advanced": false },
-        { "id": "bios", "label": "BIOS-Check", "advanced": false, "deep": true },
         { "id": "apps", "label": "Autostart & Apps", "advanced": true },
         { "id": "maintenance", "label": "Wartung", "advanced": true }
       ] },
@@ -76,7 +80,7 @@
       "ui/js/pages/score.js": "doctor",
       "ui/js/pages/doctor-fix.js": "doctor",
       "ui/js/pages/bios-auto.js": "bios",
-      "ui/js/pages/bios-flash.js": "bios",
+      "ui/js/pages/bios-flash.js": "bios-update",
       "ui/js/pages/bios-plan.js": "bios",
       "ui/js/pages/bios-oneclick.js": "bios",
       "ui/js/pages/space.js": "cleanup",
@@ -221,13 +225,21 @@
       "launchers": [],
       "note": "Das Entfernen von Apps ist ein Plan der Quelle 'apps' (nicht umkehrbar, sagt die Vorschau)." },
 
-    { "id": "health.bios", "name": "BIOS-Check und BIOS-Automatik: auslesen, Checkliste, BIOS-Plan (eine Liste mit Menüpfaden), Einstellungen setzen (Dell/HP/Lenovo), BIOS-Update (Dell/HP/Lenovo automatisch, ASUS/MSI/Gigabyte/ASRock über USB-Stick), Nachprüfung, Neustart ins BIOS",
-      "modules": ["Bios", "BiosVendor", "BiosVendorLedger", "BiosUpdate", "BiosUpdateChecks", "BiosUpdateVendors", "BiosBoard", "BiosFlash", "BiosPlan"], "page": "bios",
-      "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-update-check", "bios-update-apply", "bios-usb-list", "bios-usb-prepare", "bios-tool-open", "bios-plan", "bios-oneclick-plan", "bios-download-poll"],
+    { "id": "bios.check", "name": "BIOS-Check und BIOS-Automatik: auslesen, Checkliste, BIOS-Plan (eine Liste mit Menüpfaden), Einstellungen setzen (Dell/HP/Lenovo), Alles vorbereiten, Nachprüfung, Neustart ins BIOS",
+      "modules": ["Bios", "BiosVendor", "BiosVendorLedger", "BiosPlan"], "page": "bios",
+      "jobs": ["bios-scan", "bios-reboot", "bios-settings", "bios-settings-apply", "bios-settings-revert", "bios-recheck", "bios-plan", "bios-oneclick-plan"],
       "routes": ["/api/bios"],
-      "launchers": ["advisor"],
-      "summaries": ["overview"],
-      "note": "VELOX 4.1: alles Automatische hier (bios-settings-apply/-revert, bios-update-apply, bios-usb-prepare, bios-tool-open) braucht Claude Code (core/AiGate.ps1); frei bleiben Lesen, Update-Anzeige, der BIOS-Plan, bios-reboot { watch } und die Nachprüfung. 'advisor' (die KI-Analyse, ui/js/pages/analysis.js) darf nur das BIOS-Zurücksetzen nach ihrem eigenen Lauf starten. VELOX 4.2: optionale Ziele (data/bios/optional-goals.json) wählt Claude Code nur auf Herstellerstufen aus, harte Grenzen im Backend; 'Alles vorbereiten' = ui/js/pages/bios-oneclick.js (bios-oneclick-plan, bios-download-poll sind nur lesend und frei)." },
+      "launchers": ["advisor", "bios-update", "shell"],
+      "summaries": ["overview", "bios-update", "shell"],
+      "note": "VELOX 4.2.3: eigener Bereich „BIOS“ in der Seitenleiste (Wunsch des Besitzers), Reiter BIOS-Check und BIOS-Update. Alles Automatische hier (bios-settings-apply) braucht Claude Code (core/AiGate.ps1); frei bleiben Lesen, der BIOS-Plan, bios-reboot { watch } und die Nachprüfung. 'advisor' (die KI-Analyse, ui/js/pages/analysis.js) darf nur das BIOS-Zurücksetzen nach ihrem eigenen Lauf starten; 'bios-update' den Neustart ins BIOS mit dem fertigen Stick und die Nachprüfung danach; 'shell' die Nachprüfung nach dem Neustart beim Start der App (ohne dass jemand die Seite öffnet). VELOX 4.2: optionale Ziele (data/bios/optional-goals.json) wählt Claude Code nur auf Herstellerstufen aus, harte Grenzen im Backend; 'Alles vorbereiten' = ui/js/pages/bios-oneclick.js (bios-oneclick-plan ist nur lesend und frei)." },
+
+    { "id": "bios.update", "name": "BIOS-Update: neueste Version beim Hersteller, Datei holen (offiziell) oder vom Download-Ordner übernehmen, USB-Stick vorbereiten, Hersteller-Update (Dell/HP/Lenovo)",
+      "modules": ["BiosUpdate", "BiosUpdateChecks", "BiosUpdateVendors", "BiosBoard", "BiosFlash"], "page": "bios-update",
+      "jobs": ["bios-update-check", "bios-update-apply", "bios-usb-list", "bios-usb-prepare", "bios-tool-open", "bios-download-poll", "bios-file-fetch"],
+      "routes": [],
+      "launchers": ["bios"],
+      "summaries": [],
+      "note": "VELOX 4.2.3: der Download zuerst ehrlich und automatisch (bios-file-fetch: offizielle Quelle, VELOX-Kennung, kein Umgehen eines Bot-Schutzes); lehnt der Hersteller ab, öffnet VELOX die genaue BIOS-Seite des Boards im normalen Browser, der Nutzer klickt einmal auf Download, bios-download-poll (nur lesend, frei) findet die Datei von selbst. bios-update-apply, bios-usb-prepare, bios-tool-open und bios-file-fetch brauchen Claude Code. VELOX flasht nie selbst. 'bios' (Alles vorbereiten auf dem BIOS-Check) startet dieselben Jobs als Schritt seines Ablaufs." },
 
     { "id": "health.maintenance", "name": "Geplante Wartung: Zeitpläne, Lauf von Hand, Protokoll",
       "modules": ["Maintenance"], "page": "maintenance", "jobs": ["maintenance-run"], "routes": ["/api/maintenance"],

@@ -23,6 +23,7 @@ import advisor from './pages/advisor.js';
 import detweak from './pages/detweak.js';
 import games from './pages/games.js';
 import bios from './pages/bios.js';
+import biosUpdate from './pages/bios-update.js';
 import cleanup from './pages/cleanup.js';
 import apps from './pages/apps.js';
 import restorepoints from './pages/restorepoints.js';
@@ -49,7 +50,7 @@ import { installPlan } from './plan.js';
 // behind "Erweitert" - is decided by data/register.json alone (GET /api/bootstrap -> register); nothing here orders or
 // groups pages. docs/V4-ARCHITECTURE.md section 3; tests/ui/register-test.mjs checks that every page of the register
 // has a module here and the other way round.
-const PAGES = [overview, tweaks, advisor, presets, share, games, tuner, gamemode, lab, network, doctor, cleanup, bios, apps, maintenance, assistant, timeline, detweak, restorepoints, settings];
+const PAGES = [overview, tweaks, advisor, presets, share, games, tuner, gamemode, lab, network, doctor, cleanup, bios, biosUpdate, apps, maintenance, assistant, timeline, detweak, restorepoints, settings];
 const PAGE_BY_ID = new Map(PAGES.map(p => [p.id, p]));
 const REG = { hubs: [], hubById: new Map(), hubOfPage: new Map(), page: new Map(), aliases: {}, order: [] };
 function ingestRegister(reg) {
@@ -323,6 +324,8 @@ async function boot() {
   idle(() => { ctx.hints.refresh(); ctx.roadmap.refresh().then(() => scheduleRoadmap()); }, 800);
   // ---- Gaming Lab: "Spielmodus: <Spiel>" chip in the top bar while a game session runs
   mountLabChip(ctx);
+  // VELOX 4.2.3: back from a restart into the BIOS? VELOX checks by itself what is on now - not only once the BIOS page is opened
+  idle(() => { biosRecheckAtStart().catch(() => {}); }, 2500);
 
   const { busy, busyId, firstRun } = early;
   if (!firstRun) hideSplash();
@@ -332,6 +335,22 @@ async function boot() {
     await follow(busyId, type, { overlay: type !== 'scan', onUpdate: type === 'scan' ? onScanUpdate : undefined });
   }
   maybeOpenSetup();   // (the scan, when one is due, was started before the intro's motion: see above)
+}
+
+async function biosRecheckAtStart() {
+  if (ended || ctx.page === 'bios' || ctx.page === 'bios-update') return;   // those pages do it themselves
+  const p = await request('GET', '/api/bios/pending', undefined, { quietNetwork: true, timeout: 6000 });
+  if (!p || !p.needsRecheck) return;
+  ctx.whenIdle(async () => {
+    if (ctx.page === 'bios' || ctx.page === 'bios-update') return;
+    const job = await runJob('bios-recheck', {}, { overlay: false, quiet: true, quietBusy: true, background: true });
+    if (!job || job.status !== 'done' || !job.result || !job.result.checked) return;
+    const r = job.result;
+    (ctx.cache.biosAuto || (ctx.cache.biosAuto = {})).recheck = r;
+    ctx.emit('bios-recheck');
+    const s = r.summary || {};
+    toast({ type: s.failed ? 'warn' : 'ok', title: 'BIOS nach dem Neustart geprüft', text: [s.done ? s.done + ' gilt jetzt' : null, s.waiting ? s.waiting + ' wartet noch' : null, s.failed ? s.failed + ' hat nicht geklappt' : null].filter(Boolean).join(' · ') + ' – Details unter BIOS.' });
+  });
 }
 
 // ---- Einrichtungs-Assistent: the first start opens it once the intro and the first scan are over
@@ -930,6 +949,8 @@ async function runJob(type, params, opts = {}) {
     if ((ctx.busy.type === 'roadmap-words' || ctx.busy.type === 'ai-analyze') && ctx.busy.id) api.cancelJob(ctx.busy.id).catch(() => {});
     await waitIdle(30000);
   }
+  // retryAfterBusy: the page cannot show anything without this read (the BIOS-Check's own scan) - wait for the running job instead of giving up
+  if (ctx.busy && opts.retryAfterBusy) await waitIdle(120000);
   if (ctx.busy) {
     if (!opts.quietBusy) toast({ type: 'warn', title: 'Bitte kurz warten', text: 'Gerade läuft noch: ' + busyTitle(ctx.busy.type) + '.' });
     return null;
@@ -944,6 +965,8 @@ async function runJob(type, params, opts = {}) {
     ctx.busy = null; ctx.emit('busy', null);
     if (e.status === 409 && e.body && e.body.jobId) {
       await followForeign(e.body.jobId, e.body.type);
+      // retryAfterBusy: a read the page needs to show anything at all (the BIOS-Check's own scan) - the other job is over now, so ask once more
+      if (opts.retryAfterBusy) return runJob(type, params, Object.assign({}, opts, { retryAfterBusy: false }));
       return null;
     }
     if (e.status !== 0) toast({ type: 'error', title: failTitle(type), text: e.message });
@@ -966,7 +989,14 @@ function waitIdle(ms) {
  * Someone else started a job (another window, or the backend was still busy): show it under its
  * real title, then remind the user that their own staged changes are still waiting.
  */
-async function followForeign(jobId, knownType) {
+const foreignFollows = new Map();   // jobId -> promise: several quiet jobs of one page can run into the same foreign job - ONE overlay for it
+function followForeign(jobId, knownType) {
+  if (foreignFollows.has(jobId)) return foreignFollows.get(jobId);
+  const p = followForeignOnce(jobId, knownType).finally(() => foreignFollows.delete(jobId));
+  foreignFollows.set(jobId, p);
+  return p;
+}
+async function followForeignOnce(jobId, knownType) {
   let type = knownType;
   if (!type) { try { type = (await api.job(jobId, 0)).type; } catch { type = null; } }
   toast({ type: 'info', title: 'VELOX ist gerade beschäftigt', text: 'Ich zeige dir die laufende Aufgabe: ' + ((JOB_META[type] || {}).title || 'Aufgabe') + '.' });
@@ -976,9 +1006,16 @@ async function followForeign(jobId, knownType) {
   }
 }
 
+const shownJobs = new Set();   // jobIds that already have a job window: the page's own run and a 409 follow of the SAME job get ONE window
 async function follow(jobId, type, opts = {}) {
   const meta = JOB_META[type] || SIMPLE_JOB[type] ? metaOf(type) : { title: 'Aufgabe läuft', icon: 'bolt' };
   const t0 = Date.now();
+  if (opts.overlay !== false && shownJobs.has(jobId)) opts = Object.assign({}, opts, { overlay: false });
+  const ownsWindow = opts.overlay !== false;
+  if (ownsWindow) shownJobs.add(jobId);
+  try { return await followJob(jobId, type, opts, meta, t0); } finally { if (ownsWindow) shownJobs.delete(jobId); }
+}
+async function followJob(jobId, type, opts, meta, t0) {
   ctx.busy = { id: jobId, type, background: !!opts.background };
   ctx.emit('busy', ctx.busy);
   if (!opts.background) root.classList.add('is-busy');   // a quiet job in the background (game detection, KI wording) must not fade the user's "Anwenden"
@@ -1301,6 +1338,7 @@ function openPalette() {
     { label: 'System neu scannen', hint: 'Hardware und Status neu lesen', icon: 'refresh', run: () => initialScan(false, true) },
     { label: 'Explorer neu starten', hint: 'Taskleiste und Explorer neu laden', icon: 'refresh', run: () => runJob('explorer-restart', {}) },
     { label: 'BIOS-Check öffnen', hint: 'Was du im BIOS für deine Spiele einstellen solltest', icon: 'chip', run: () => navigate('bios') },
+    { label: 'BIOS-Update öffnen', hint: 'Neues BIOS vom Hersteller – VELOX holt die Datei und bereitet den Stick vor', icon: 'download', run: () => navigate('bios-update') },
     { label: 'Vorgemerkte Änderungen anwenden', hint: 'Anwenden-Leiste ausführen', icon: 'check', run: () => applyPending(), when: () => ctx.pending.size > 0 },
     { label: 'Wartung öffnen', hint: 'Geplante Reinigung, PC-Doktor und Score einrichten', icon: 'calendar', run: () => openAdvanced('maintenance') },
     { label: 'Einrichtungs-Assistent starten', hint: 'PC erkennen, Ziel wählen, Paket anwenden', icon: 'rocket', run: () => openSetup(ctx, { reopen: true }) },

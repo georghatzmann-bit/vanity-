@@ -8,6 +8,8 @@
 //      an official interface get the shortest safe guided path instead
 // 4. (VELOX 4.1) ASUS / MSI / Gigabyte / ASRock: the update card shows the stick way (bios-flash.js) and the BIOS plan card (bios-plan.js) sits under
 //    the settings card - one list of all goals with the menu path of the vendor
+// 4.2.3: the BIOS has its own area with two tabs. part 'check' (BIOS-Check): pending line, one-click card, settings, plan, and only ONE line about the
+// update (updateLineEl, a link to the other tab). part 'update' (BIOS-Update): the pending line and the update card.
 // Backend: jobs bios-settings / bios-settings-apply / bios-settings-revert / bios-recheck / bios-update-check /
 // bios-update-apply, routes GET /api/bios/pending and /api/bios/capabilities (core/BiosVendor*.ps1, core/BiosUpdate*.ps1).
 // Simple view: what and one button. "Erweitert" adds the names the BIOS uses, the checksum, the source address and the
@@ -24,7 +26,7 @@ const fmtDateDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(is
 const firstSentence = (text) => { const t = String(text || '').replace(/\s+/g, ' ').trim(); const m = t.match(/^.*?[.!?](?=\s|$)/); return (m ? m[0] : t).trim(); };
 const STATE_ICON = { ok: 'checkCircle', info: 'info', warn: 'warn', fail: 'alert' };
 
-export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, printList }) {
+export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, printList, part = 'check', onChange }) {
   const S = ctx.cache.biosAuto || (ctx.cache.biosAuto = { caps: null, pending: null, plan: null, recheck: null, applied: null, upd: null, updApplied: null, hideRecheck: false });
   let alive = true;
   let busy = false;
@@ -32,12 +34,20 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
   const pendingEl = h('section', { class: 'card ba-pending', 'data-testid': 'bios-pending', 'aria-label': 'Wartet auf den Neustart', hidden: true });
   const settingsEl = h('section', { class: 'card ba-card', 'data-testid': 'bios-settings', 'aria-label': 'BIOS-Einstellungen von VELOX setzen lassen', hidden: true });
   const updateEl = h('section', { class: 'card ba-card', 'data-testid': 'bios-update', 'aria-label': 'BIOS-Update', hidden: true });
+  // BIOS-Check: the update in one line (the card itself is on the tab "BIOS-Update")
+  const updateLineEl = h('p', { class: 'ba-upd-line', 'data-testid': 'bios-update-line', hidden: true });
+  const isUpdatePart = part === 'update';
   const el = pendingEl;   // "is the page still there?" is asked on the first block
   // ASUS / MSI / Gigabyte / ASRock (VELOX 4.1): the BIOS plan (one list with the menu paths) and the stick flow of the update card
-  const plan = mountBiosPlan(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, reboot: (watch) => (reboot ? reboot(watch) : Promise.resolve(false)), phone: () => showQr && showQr(), print: () => printList && printList(), onWatching: () => loadPending() });
+  const plan = mountBiosPlan(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, exclude: () => (oneclick ? oneclick.goalIds() : null), onChange: () => onChange && onChange(),
+    canUpdate: () => !!(S.caps && (S.caps.boardFlash || S.caps.settingsWritable)), openUpdate: () => ctx.navigate('bios-update') });
 
   // VELOX 4.2: the one-click card; created after quiet() / recheck() below exist (function declarations are hoisted)
-  const oneclick = mountBiosOneClick(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, phone: () => showQr && showQr(), print: () => printList && printList(), caps: () => S.caps, afterRestart: async () => { await recheck(true); } });
+  // set in two steps: while the card is built it already asks the plan to re-render, and the plan asks back which goals the card lists
+  let oneclick = null;
+  oneclick = isUpdatePart ? null : mountBiosOneClick(ctx, { quiet: (t, p) => quiet(t, p), alive: () => alive && el.isConnected, caps: () => S.caps, afterRestart: async () => { await recheck(true); }, onChange: () => { plan.render(); renderSettings(); if (onChange) onChange(); } });
+  // what the card reported while it was being built reached a plan that could not ask it yet (oneclick was still null): once more, now it can
+  if (oneclick && plan.state.plan) plan.render();
 
   // ---------------------------------------------------------------- jobs that run quietly behind the page
   /** Waits until VELOX is idle, then runs the job without the overlay. null = it did not run. */
@@ -125,7 +135,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
 
   async function recheck(simulateReboot) {
     const job = await quiet('bios-recheck', simulateReboot ? { simulateReboot: true } : {});
-    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; ctx.emit && ctx.emit('bios-recheck'); await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); if (S.caps && S.caps.boardFlash) { S.upd = null; if (S.flash) S.flash.prepared = null; plan.reset(); plan.start(); checkUpdate(false); } }
+    if (done(job) && job.result.checked) { S.recheck = job.result; S.hideRecheck = false; ctx.emit && ctx.emit('bios-recheck'); await loadPending(); renderSettings(); renderUpdate(); ctx.refreshState && ctx.refreshState(); if (onFactsChanged) onFactsChanged(); if (S.caps && S.caps.boardFlash) { S.upd = null; if (S.flash) { S.flash.prepared = null; S.flash.fetched = null; S.flash.download = ''; S.flash.handoff = null; } if (!isUpdatePart) { plan.reset(); plan.start(); } checkUpdate(false); } }
     renderPending();
   }
 
@@ -134,9 +144,12 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
   function renderSettings() {
     clear(settingsEl);
     const caps = S.caps;
-    if (!caps) { settingsEl.hidden = true; return; }
-    settingsEl.hidden = false;
+    // ASUS / MSI / Gigabyte / ASRock: the plan says it (honest text + menu paths) - no second card that says "you do it in the BIOS"
+    if (!caps || isUpdatePart || (!caps.settingsWritable && caps.boardFlash)) { settingsEl.hidden = true; return; }
     const simple = ctx.isSimple();
+    // "Alles vorbereiten" (Claude Code) already sets these goals in one pass - the simple view does not list them twice
+    if (simple && caps.settingsWritable && oneclick && oneclick.active()) { settingsEl.hidden = true; return; }
+    settingsEl.hidden = false;
     if (!caps.settingsWritable) {
       // honest: no official Windows interface for this board
       settingsEl.className = 'card ba-card is-readonly';
@@ -310,9 +323,26 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
       h('div', { class: 'ba-check-text' }, h('strong', { text: c.label }), h('p', { text: c.detail }), c.state === 'fail' && c.fix ? h('p', { class: 'ba-check-fix', text: c.fix }) : null));
   }
 
+  function renderUpdateLine() {
+    clear(updateLineEl);
+    const u = S.upd;
+    const caps = S.caps;
+    if (!caps || !(caps.settingsWritable || caps.boardFlash) || (!u && !S.updChecking)) { updateLineEl.hidden = true; return; }
+    updateLineEl.hidden = false;
+    const go = h('a', { class: 'ba-link', href: '#/bios-update', 'data-testid': 'bios-update-link', onClick: (e) => { e.preventDefault(); ctx.navigate('bios-update'); } }, h('span', { text: 'BIOS-Update öffnen' }), icon('arrowRight', 14));
+    let txt;
+    if (S.updChecking || !u) txt = 'BIOS-Update: VELOX fragt die offizielle Quelle …';
+    else if (u.status === 'up-to-date') txt = 'BIOS-Update: dein BIOS ist aktuell' + (u.current && u.current.version ? ' (' + u.current.version + ')' : '') + '.';
+    else if (u.status === 'update-available') txt = 'BIOS-Update: ' + ((u.latest && u.latest.version) ? 'Version ' + u.latest.version + ' ist da' : 'eine neue Version ist da') + (oneclick && oneclick.active() && oneclick.state.plan && oneclick.state.plan.needsStick ? ' – „Alles vorbereiten“ holt sie mit.' : '.');
+    else txt = 'BIOS-Update: ' + (u.flash && u.flash.enabled ? 'die neueste Datei holst du mit einem Klick auf der Seite des Herstellers – VELOX macht den Rest.' : 'so geht es am sichersten.');
+    updateLineEl.dataset.status = u ? u.status : 'checking';
+    append(updateLineEl, icon(u && u.status === 'up-to-date' ? 'checkCircle' : 'chip', 15), h('span', { text: ' ' + txt + ' ' }), go);
+  }
+
   function renderUpdate() {
     clear(updateEl);
     const caps = S.caps;
+    if (!isUpdatePart) { updateEl.hidden = true; renderUpdateLine(); return; }
     if (!caps) { updateEl.hidden = true; return; }
     updateEl.hidden = false;
     const simple = ctx.isSimple();
@@ -329,7 +359,8 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     }
     const cur = u.current || {};
     const lat = u.latest || {};
-    const recheckBtn = button({ label: 'Erneut prüfen', icon: 'refresh', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'bios-update-recheck' }, onClick: () => checkUpdate(true) });
+    // the source is asked by itself when the page opens and after every restart; asking again by hand is a detail for "Erweitert"
+    const recheckBtn = simple ? null : button({ label: 'Erneut prüfen', icon: 'refresh', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'bios-update-recheck' }, onClick: () => checkUpdate(true) });
     const status = u.status;
     if (status === 'up-to-date') {
       append(updateEl, head('BIOS-Update', null, recheckBtn), h('div', { class: 'ba-note is-ok', 'data-testid': 'bios-update-status', 'data-status': status }, icon('checkCircle', 16),
@@ -418,7 +449,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
 
   /** What the stick flow of the update card (bios-flash.js) needs from this page. */
   function flashDeps() {
-    return { ctx, S, simple: ctx.isSimple(), checkRow, quiet: (t, p) => quiet(t, p), refresh: () => renderUpdate(), recheckUpdate: () => checkUpdate(true), loadPending: () => loadPending(), afterRestart: () => recheck(true) };   // Testmodus: the restart is only logged, so the re-check is told "the PC was restarted"
+    return { ctx, S, simple: ctx.isSimple(), checkRow, quiet: (t, p) => quiet(t, p), refresh: () => renderUpdate(), recheckUpdate: () => checkUpdate(true), loadPending: () => loadPending(), afterRestart: () => recheck(true), alive: () => alive && updateEl.isConnected };   // Testmodus: the restart is only logged, so the re-check is told "the PC was restarted"
   }
 
   function renderGuided(u) {
@@ -458,6 +489,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     if (done(job)) { S.upd = job.result; S.updApplied = null; }
     else if (job && job.status === 'error') toast({ type: 'error', title: 'Update-Prüfung fehlgeschlagen', text: job.error || '' });
     if (alive && el.isConnected) renderUpdate();
+    if (onChange) onChange();
   }
 
   /** The warning dialog: the riskiest change VELOX ever offers. Needs a ticked box, never starts by itself. */
@@ -505,6 +537,13 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     S.hideRecheck = !!(opts && opts.keepHidden);
     await loadPending();
     if (!alive || !el.isConnected) return;
+    if (isUpdatePart) {
+      renderUpdate();
+      if (S.pending && S.pending.needsRecheck) await recheck();
+      if (!alive || !el.isConnected) return;
+      if (S.caps && !S.upd && !S.updApplied) await checkUpdate(false);
+      return;
+    }
     oneclick.reload();
     renderSettings(); renderUpdate();
     if (S.pending && S.pending.needsRecheck) await recheck();
@@ -515,7 +554,7 @@ export function mountBiosAuto(ctx, { getFacts, onFactsChanged, reboot, showQr, p
     if (S.caps && S.caps.boardFlash) { await plan.start(); if (!alive || !el.isConnected) return; }
     if (S.caps && (S.caps.settingsWritable || S.caps.boardFlash) && !S.upd && !S.updApplied) await checkUpdate(false);
   }
-  function stop() { alive = false; oneclick.stop(); }
+  function stop() { alive = false; if (oneclick) oneclick.stop(); }
   renderSettings(); renderUpdate(); renderPending();
-  return { pendingEl, settingsEl, updateEl, planEl: plan.el, oneclickEl: oneclick.el, start, stop, state: S };
+  return { pendingEl, settingsEl, updateEl, updateLineEl, planEl: plan.el, oneclickEl: oneclick ? oneclick.el : null, oneclick, plan, start, stop, state: S, loadPending: () => loadPending() };
 }

@@ -64,7 +64,7 @@ Auch hier kann „Der Computer wurde durch Windows geschützt“ kommen: **Weite
 
 ## Was VELOX kann
 
-Links stehen sieben Bereiche – für alle dieselben. Jeder Bereich öffnet einfach; mehr Einstellungen zeigt der
+Links stehen acht Bereiche – für alle dieselben. Jeder Bereich öffnet einfach; mehr Einstellungen zeigt der
 Schalter **„Erweitert“** oben rechts im Bereich. Jede Funktion gibt es genau einmal.
 
 | Bereich | Was passiert |
@@ -73,7 +73,8 @@ Schalter **„Erweitert“** oben rechts im Bereich. Jede Funktion gibt es genau
 | **Optimieren** | *Anpassungen*: die empfohlenen Schalter für deinen PC – unter „Erweitert“ alle 499 Tweaks mit Suche, Filter, Erklärung und Quellen. *KI-Vorschlag*: ein persönlicher Plan aus Ziel und Wunsch (offline, Claude Code, Claude API oder Groq). Unter „Erweitert“: *Pakete* (Sicherer Boost, Gaming Max, Esport, Maximum, Laptop plus Module; beim Maximum bietet die Vorschau „Noch mehr, mit Risiko“ getrennt und standardmäßig aus an) und *Profil* (dein Setup teilen und übernehmen). |
 | **Spiele** | Erkennt deine Spiele und boostet sie mit einem Klick. Unter „Erweitert“: *KI-Tuner* (Einstellungen eines Spiels recherchieren, setzen, messen), *Spielmodus* (Regeln, die nur beim Spielen wirken) und *Messen* (FPS, Live-Monitor, Latenz). |
 | **Netzwerk** | Der einzige Ort für Netzwerk-Tests: Ping, Jitter, Verlust, Bufferbloat, DNS – und was sich einstellen lässt. Unter „Erweitert“: Adapter, DNS, TCP/IP, MTU, Priorität, Zurücksetzen. |
-| **Gesundheit** | *PC-Doktor* mit PC-Score und „Alles beheben“ (VELOX 4.2: was sich sicher reparieren lässt, behebt er mit einem Klick – erst Vorschau, dann erneut untersuchen und vorher/nachher zeigen; Treiber und BIOS nie von selbst), *Aufräumen* (erst messen, dann löschen; Reparatur mit DISM, SFC, CHKDSK) und *BIOS-Check* (was du im BIOS einstellen solltest). Unter „Erweitert“: *Autostart & Apps* und *Wartung* (geplante Aufgaben). |
+| **BIOS** | *BIOS-Check*: was du im BIOS einstellen solltest – jeder Punkt einmal, mit dem Menüpfad deines Mainboards, „Neustart ins BIOS“ und Nachprüfung (mit Claude Code: „Alles vorbereiten“ mit einem Klick). *BIOS-Update*: VELOX holt die neueste Datei selbst vom Hersteller; sperrt der Hersteller das, öffnet VELOX die BIOS-Seite deines Boards – ein Klick auf Download, den Rest (Datei finden, prüfen, Stick vorbereiten) macht VELOX. Geflasht wird nie von VELOX. |
+| **Gesundheit** | *PC-Doktor* mit PC-Score und „Alles beheben“ (VELOX 4.2: was sich sicher reparieren lässt, behebt er mit einem Klick – erst Vorschau, dann erneut untersuchen und vorher/nachher zeigen; Treiber und BIOS nie von selbst), *Aufräumen* (erst messen, dann löschen; Reparatur mit DISM, SFC, CHKDSK). Unter „Erweitert“: *Autostart & Apps* und *Wartung* (geplante Aufgaben). |
 | **KI** | *Frag VELOX*: Fragen zu deinem PC. Die Antwort merkt Anpassungen vor oder öffnet die passende Seite – angewendet wird nie von selbst. |
 | **Rückgängig** | *Verlauf*: alles, was VELOX geändert hat, mit allen Werten und einem Klick zurück. Unter „Erweitert“: *Fremd-Tweaks* (Änderungen anderer Tools auf Windows-Standard) und *Wiederherstellungspunkte*. |
 

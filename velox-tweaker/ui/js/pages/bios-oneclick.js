@@ -9,11 +9,23 @@
 //     Analyse -> ONE confirmation (all ticked goals, BIOS password if there is one, BitLocker paused by itself) -> everything set in one pass
 //     -> Neustart (countdown, cancellable) -> automatic re-check.
 // Claude Code picks the optional goals (only vendor levels "Auto / Standard / an", never manual values - the backend enforces it); every goal
-// can be unticked here. Backend: bios-oneclick-plan, bios-download-poll, bios-update-check, bios-usb-prepare, ai-analyze-apply, bios-reboot, bios-recheck.
+// can be unticked here. Backend: bios-oneclick-plan, bios-download-poll, bios-update-check, bios-file-fetch, bios-usb-prepare, ai-analyze-apply, bios-reboot,
+// bios-recheck.
+// 4.2.3: ONE card - the analysis summary, the steps as a short progress row, the goals as a compact checklist (menu path folds open), the keys in one
+// line. The main button sits in the head card of the page (actionEl), phone / print exist once there. The BIOS file: VELOX first downloads it itself,
+// honestly (bios-file-fetch); only when the vendor says no, the exact BIOS page of the board opens in the normal browser - one click on Download there,
+// VELOX notices the file by itself and goes on. Never a faked browser, never a hidden one.
 import { icon } from '../icons.js';
 import { h, clear, button, badge, toast, dialog, checkbox, spinner, plural } from '../ui.js';
 import { ccReady, loadAiStatus } from '../ai.js';
-import { loadAnalysis, applyAnalysisBios } from './analysis.js';
+import { loadAnalysis, applyAnalysisBios, runAnalysis } from './analysis.js';
+
+/** Opens the vendor's page in the normal browser (the app host hands every new window to the default browser). In the Testmodus nothing opens - it is only noted. */
+export function openOfficialPage(ctx, url) {
+  if (!url) return false;
+  if (ctx.mode && ctx.mode.simulate) { (window.__veloxOpened || (window.__veloxOpened = [])).push(url); return true; }
+  try { return !!window.open(url, '_blank', 'noopener'); } catch { return false; }
+}
 
 const arr = (x) => Array.isArray(x) ? x : (x === null || x === undefined ? [] : [x]);
 const done = (job) => !!job && job.status === 'done' && !!job.result;
@@ -27,7 +39,10 @@ export function mountBiosOneClick(ctx, helpers) {
   const S = ctx.cache.biosOneClick || (ctx.cache.biosOneClick = { plan: null, loading: false, stage: 'idle', steps: {}, pick: null, autoRestart: true, error: '', watching: null, waitInfo: null, countdown: 0, cancelled: false, restarted: false });
   let alive = true;
   let timer = null;
+  let on = false;   // the card exists only while Claude Code is ready (gate() below)
   const el = h('section', { class: 'card oc-card', 'data-testid': 'oc-card', 'aria-label': 'Alles vorbereiten', hidden: true });
+  // the main button(s) of the flow - the page puts this into its head card, so there is ONE primary action on the page
+  const actionEl = h('div', { class: 'oc-hero-actions', 'data-testid': 'oc-actions' });
   const poll = () => (ctx.mode && ctx.mode.simulate ? 900 : 3000);
   const isAlive = () => alive && el.isConnected;
 
@@ -49,12 +64,19 @@ export function mountBiosOneClick(ctx, helpers) {
   function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
   // ---------------------------------------------------------------- render
+  const isActive = () => { const p = S.plan; const caps = helpers.caps ? helpers.caps() : null; return !!(on && p && p.ok && caps && (caps.settingsWritable || caps.boardFlash)); };
+  let shownKey = '';
   function render() {
-    clear(el);
+    clear(el); clear(actionEl);
     const p = S.plan;
-    const caps = helpers.caps ? helpers.caps() : null;
-    if (!p || !p.ok || !caps || !(caps.settingsWritable || caps.boardFlash)) { el.hidden = true; return; }
+    // the page and the plan below follow what this card lists: tell them whenever that changes (shown / hidden / other goals after a new analysis)
+    const key = isActive() ? arr(p.goals).map(g => g.goal).join(',') + '|on' : '';
+    const changed = key !== shownKey;
+    shownKey = key;
+    if (!isActive()) { el.hidden = true; if (changed && helpers.onChange) helpers.onChange(); return; }
     el.hidden = false;
+    const caps = helpers.caps();
+    if (changed && helpers.onChange) helpers.onChange();
     el.dataset.stage = S.stage;
     el.dataset.mode = p ? p.mode : '';
     const vendorName = (p && p.vendorName) || (caps && caps.vendorName) || 'deinem PC';
@@ -64,8 +86,13 @@ export function mountBiosOneClick(ctx, helpers) {
       h('div', { class: 'oc-titles' },
         h('span', { class: 'eyebrow', text: 'Mit Claude Code' }),
         h('h2', { class: 'section-title', 'data-testid': 'oc-title', text: S.stage === 'checked' ? 'Das gilt jetzt' : S.stage === 'counting' ? 'Gleich geht es ins BIOS' : 'Alles vorbereiten' }),
-        h('p', { class: 'oc-sub', text: S.stage === 'checked' ? 'VELOX hat nach dem Neustart nachgeprüft – so sieht dein BIOS jetzt aus.' : board ? 'Ein Klick – VELOX holt die Datei, bereitet den Stick vor, schreibt deine Liste und startet den Neustart ins BIOS. Danach prüft es selbst nach.' : 'Ein Klick – VELOX setzt alle passenden Einstellungen in einem Durchgang, pausiert BitLocker, startet auf Wunsch neu und prüft danach selbst nach.' })));
+        h('p', { class: 'oc-sub', 'data-testid': 'oc-sub', text: S.stage === 'checked' ? 'VELOX hat nach dem Neustart nachgeprüft – so sieht dein BIOS jetzt aus.' : summaryLine(p, board) })));
     el.appendChild(head);
+    const an = (p && p.analysis) || {};
+    const nWin = Number((an.counts || {}).tweaks || 0);
+    if (S.stage === 'idle') el.appendChild(h('div', { class: 'oc-more' },
+      nWin ? button({ label: 'Dazu ' + plural(nWin, 'Windows-Anpassung', 'Windows-Anpassungen') + ' – ansehen', iconRight: 'arrowRight', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-windows' }, onClick: () => ctx.navigate('advisor') }) : null,
+      button({ label: 'Neu analysieren', icon: 'refresh', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-rerun' }, onClick: async () => { await runAnalysis(ctx, { force: true }, { overlay: false, quietBusy: true, quietError: false }); } })));
     if (S.error) el.appendChild(h('div', { class: 'ba-note is-info oc-error', 'data-testid': 'oc-error' }, icon('alert', 16), h('p', { text: S.error })));
 
     // ---- the steps with their progress
@@ -75,7 +102,7 @@ export function mountBiosOneClick(ctx, helpers) {
       return h('li', { class: 'oc-step is-' + s.state, 'data-step': id, 'data-state': s.state, 'data-testid': 'oc-step-' + id },
         h('span', { class: 'oc-step-num' }, s.state === 'doing' ? spinner(14) : s.state === 'done' ? icon('check', 15) : h('span', { text: String(i + 1) })),
         h('div', { class: 'oc-step-text' }, h('strong', { text: label }), s.text ? h('span', { class: 'muted', text: s.text }) : null),
-        s.state === 'wait' && s.support ? h('a', { class: 'btn btn-secondary btn-sm', href: s.support, target: '_blank', rel: 'noopener noreferrer', 'data-testid': 'oc-support-link' }, icon('external', 15), h('span', { class: 'btn-label', text: 'Offizielle Download-Seite' })) : null);
+        s.state === 'wait' && s.support ? h('a', { class: 'btn btn-secondary btn-sm', href: s.support, target: '_blank', rel: 'noopener noreferrer', 'data-testid': 'oc-support-link', onClick: (e) => { if (ctx.mode && ctx.mode.simulate) { e.preventDefault(); openOfficialPage(ctx, s.support); } } }, icon('external', 15), h('span', { class: 'btn-label', text: (s.vendorName || 'Hersteller') + '-Seite öffnen' })) : null);
     })));
 
     // ---- the goals (all of them can be unticked)
@@ -92,24 +119,18 @@ export function mountBiosOneClick(ctx, helpers) {
     // ---- the main button (idle) / stop (waiting)
     if (S.stage === 'idle') {
       const n = picked().size;
-      el.appendChild(h('div', { class: 'oc-actions' },
-        button({ label: n ? 'Alles vorbereiten (' + n + ')' : 'Nichts ausgewählt', icon: 'bolt', variant: 'primary', cls: 'btn-brand', disabled: n === 0 || !(p && p.ok), attrs: { 'data-testid': 'oc-go' }, onClick: () => start() }),
-        checkbox({ checked: S.autoRestart, label: 'Danach automatisch neu starten (30 Sekunden, abbrechbar)', cls: 'oc-auto', onChange: (v) => { S.autoRestart = v; } }),
-        board ? button({ label: 'Aufs Handy', icon: 'qr', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-phone' }, onClick: () => helpers.phone && helpers.phone() }) : null,
-        button({ label: 'Liste drucken', icon: 'printer', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-print' }, onClick: () => helpers.print && helpers.print() })));
+      actionEl.appendChild(button({ label: n ? 'Alles vorbereiten (' + n + ')' : 'Nichts ausgewählt', icon: 'bolt', variant: 'primary', cls: 'btn-brand', disabled: n === 0 || !(p && p.ok), attrs: { 'data-testid': 'oc-go' }, onClick: () => start() }));
+      el.appendChild(h('div', { class: 'oc-actions' }, checkbox({ checked: S.autoRestart, label: 'Danach automatisch neu starten (30 Sekunden, abbrechbar)', cls: 'oc-auto', onChange: (v) => { S.autoRestart = v; } })));
     } else if (S.stage === 'working') {
-      el.appendChild(h('div', { class: 'oc-actions' }, button({ label: 'Abbrechen', variant: 'ghost', attrs: { 'data-testid': 'oc-stop' }, onClick: () => { S.cancelled = true; } })));
+      actionEl.appendChild(button({ label: 'Abbrechen', variant: 'ghost', attrs: { 'data-testid': 'oc-stop' }, onClick: () => { S.cancelled = true; } }));
     } else if (S.stage === 'ready') {
       // everything is prepared, the restart waits for the user (no automatic restart ticked, or the countdown was cancelled)
-      el.appendChild(h('div', { class: 'oc-actions' },
-        button({ label: p.mode === 'wmi' ? 'Jetzt neu starten' : 'Neustart ins BIOS', icon: 'restart', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'oc-restart' }, onClick: () => doRestart() }),
-        board ? button({ label: 'Aufs Handy', icon: 'qr', variant: 'ghost', size: 'sm', onClick: () => helpers.phone && helpers.phone() }) : null,
-        button({ label: 'Liste drucken', icon: 'printer', variant: 'ghost', size: 'sm', onClick: () => helpers.print && helpers.print() })));
+      actionEl.appendChild(button({ label: p.mode === 'wmi' ? 'Jetzt neu starten' : 'Neustart ins BIOS', icon: 'restart', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'oc-restart' }, onClick: () => doRestart() }));
     }
 
     // ---- the result of the re-check first, then what stays with the user (honest, exact keys) and what VELOX cannot measure
     if (S.stage === 'restarted' || S.stage === 'checked') el.appendChild(renderResult());
-    if (S.stage === 'checked') el.appendChild(h('div', { class: 'oc-actions' }, button({ label: 'Noch einmal vorbereiten', icon: 'refresh', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-again' }, onClick: () => { S.stage = 'idle'; S.steps = { analyse: { state: 'done', text: 'Claude Code hat deinen PC analysiert' } }; S.pick = null; if (ctx.cache.biosAuto) ctx.cache.biosAuto.recheck = null; load(); render(); } })));
+    if (S.stage === 'checked') actionEl.appendChild(h('div', { class: 'oc-actions' }, button({ label: 'Noch einmal vorbereiten', icon: 'refresh', variant: 'ghost', size: 'sm', attrs: { 'data-testid': 'oc-again' }, onClick: () => { S.stage = 'idle'; S.steps = { analyse: { state: 'done', text: 'Claude Code hat deinen PC analysiert' } }; S.pick = null; if (ctx.cache.biosAuto) ctx.cache.biosAuto.recheck = null; load(); render(); } })));
     if (p && p.mode === 'board' && p.lastPress) el.appendChild(renderKeys(p, vendorName));
     if (p && p.mode === 'wmi') el.appendChild(h('p', { class: 'fine oc-honest', 'data-testid': 'oc-honest' }, icon('shieldCheck', 14), h('span', { text: p.honest })));
   }
@@ -117,21 +138,24 @@ export function mountBiosOneClick(ctx, helpers) {
   function renderGoals() {
     const p = S.plan;
     const sel = picked();
-    const wrap = h('details', { class: 'oc-goals', open: S.stage === 'idle', 'data-testid': 'oc-goals' });
+    const wrap = h('div', { class: 'oc-goals', 'data-testid': 'oc-goals' });
     const rows = arr(p.goals);
-    wrap.appendChild(h('summary', {}, h('strong', { text: plural(rows.length, 'Punkt', 'Punkte') + ' von Claude Code für deinen PC' }), h('span', { class: 'muted', text: ' – du kannst jeden abwählen' })));
+    wrap.appendChild(h('p', { class: 'oc-goals-head' }, h('strong', { text: plural(rows.length, 'Punkt', 'Punkte') + ' von Claude Code für deinen PC' }), h('span', { class: 'muted', text: ' – du kannst jeden abwählen' })));
     if (!rows.length) wrap.appendChild(h('p', { class: 'fine', text: 'Claude Code schlägt im BIOS gerade nichts vor.' }));
     const list = h('ul', { class: 'oc-goal-list' });
     for (const g of rows) {
       const cb = checkbox({ checked: sel.has(g.goal), label: g.title, desc: g.reason, cls: 'oc-goal-cb', disabled: busy(), onChange: (v) => { if (v) sel.add(g.goal); else sel.delete(g.goal); render(); } });
       cb.input.setAttribute('data-testid', 'oc-goal-' + g.goal);
-      const open = sel.has(g.goal) && g.way === 'menu' && arr(g.menu).length;
+      const path = g.way === 'menu' && arr(g.menu).length;
       list.appendChild(h('li', { class: 'oc-goal' + (sel.has(g.goal) ? '' : ' is-off'), 'data-goal': g.goal, 'data-way': g.way, 'data-optional': String(!!g.optional) },
         h('div', { class: 'oc-goal-head' }, cb, h('div', { class: 'oc-goal-badges' },
           g.optional ? badge('Optional', 'neutral', 'sparkles') : null,
-          badge(g.way === 'wmi' ? 'VELOX setzt es selbst' : 'Du: im BIOS', 'neutral', g.way === 'wmi' ? 'bolt' : 'user'))),
+          // the goals VELOX cannot measure from Windows carry the mark here - the honest line below counts them instead of naming them a second time
+          arr(p.unmeasurable).includes(g.goal) ? badge('nur im BIOS sichtbar', 'neutral', 'info') : null,
+          // board mode: every goal is "you, in the BIOS" - said once in the keys line, not on every row
+          g.way === 'wmi' ? badge('VELOX setzt es selbst', 'neutral', 'bolt') : null)),
         g.level ? h('p', { class: 'oc-level', 'data-testid': 'oc-level-' + g.goal }, icon('shieldCheck', 13), h('span', { text: 'Stufe: ' + g.level })) : null,
-        open ? h('ol', { class: 'oc-path', 'data-testid': 'oc-path-' + g.goal }, arr(g.menu).map(m => h('li', { text: m }))) : null));
+        path ? h('details', { class: 'oc-path-d' }, h('summary', { text: 'Menüpfad' }), h('ol', { class: 'oc-path', 'data-testid': 'oc-path-' + g.goal }, arr(g.menu).map(m => h('li', { text: m })))) : null));
     }
     wrap.appendChild(list);
     wrap.appendChild(h('p', { class: 'fine' }, icon('shieldCheck', 13), h('span', { text: 'Nie automatisch und nie vorausgewählt: eigene Spannungen, Takte und Multiplikatoren, Curve-Optimizer-Werte, RAM-Timings, Leistungsgrenzen über dem Hersteller-Wert, Secure Boot oder TPM abschalten.' })));
@@ -142,11 +166,11 @@ export function mountBiosOneClick(ctx, helpers) {
     const lp = p.lastPress;
     const flash = lp.flash;
     return h('div', { class: 'oc-keys', 'data-testid': 'oc-keys' },
-      h('h4', { class: 'ba-h4', text: 'Das bleibt für dich im BIOS – ' + (flash ? '3 Tasten und das Flashen' : 'nur ein paar Tasten') }),
-      h('p', { class: 'muted', text: 'Bei ' + vendorName + ' gibt es unter Windows keine Schnittstelle fürs BIOS. VELOX hat alles andere erledigt.' }),
-      h('ul', { class: 'oc-key-list' }, arr(lp.pressList).map(k => h('li', {}, h('kbd', { text: k.key }), h('span', { text: ' ' + k.what })))),
-      flash ? h('p', { class: 'fine' }, icon('info', 13), h('span', { text: 'Flashen: ' + flash.name + ' – ' + arr(flash.steps).join(' · ') })) : null,
-      arr(p.unmeasurable).length ? h('p', { class: 'fine oc-unmeasured', 'data-testid': 'oc-unmeasurable' }, icon('info', 13), h('span', { text: 'Ehrlich: ' + arr(p.unmeasurable).map(id => (arr(p.goals).find(g => g.goal === id) || { title: id }).title).join(', ') + ' kann VELOX von Windows aus nicht messen – das siehst nur du im BIOS.' })) : null);
+      h('p', { class: 'oc-keys-line' }, h('strong', { text: 'Im BIOS bleibt dir: ' }), ...arr(lp.pressList).flatMap((k, i) => [i ? h('span', { class: 'muted', text: ' · ' }) : null, h('kbd', { text: k.key, title: k.what }), h('span', { class: 'oc-key-what', text: ' ' + k.what.split(/\s[–-]\s/)[0] })]).filter(Boolean),
+        flash ? h('span', { text: ' – und das Flashen mit ' + flash.name + '.' }) : null),
+      h('p', { class: 'fine', text: 'Bei ' + vendorName + ' gibt es unter Windows keine Schnittstelle fürs BIOS – VELOX erledigt alles andere.' }),
+      flash ? h('details', { class: 'oc-flash-d' }, h('summary', { text: 'So flashst du mit ' + flash.name }), h('ol', { class: 'oc-path' }, arr(flash.steps).map(x => h('li', { text: x })))) : null,
+      arr(p.unmeasurable).length ? h('p', { class: 'fine oc-unmeasured', 'data-testid': 'oc-unmeasurable' }, icon('info', 13), h('span', { text: 'Ehrlich: ' + (arr(p.unmeasurable).length === 1 ? 'Einen Punkt (markiert mit „nur im BIOS sichtbar“)' : arr(p.unmeasurable).length + ' Punkte (markiert mit „nur im BIOS sichtbar“)') + ' kann VELOX von Windows aus nicht messen – das siehst nur du im BIOS.' })) : null);
   }
 
   function renderResult() {
@@ -163,6 +187,13 @@ export function mountBiosOneClick(ctx, helpers) {
     const unm = arr(S.plan && S.plan.unmeasurable).filter(id => arr(S.watching).includes(id) || S.watching === null);
     if (unm.length) box.appendChild(h('p', { class: 'fine', 'data-testid': 'oc-result-unmeasured' }, icon('info', 13), h('span', { text: 'Nicht messbar von Windows aus, nur im BIOS sichtbar: ' + unm.map(id => (arr(S.plan.goals).find(g => g.goal === id) || { title: id }).title).join(', ') + '.' })));
     return box;
+  }
+
+  /** One sentence: what Claude Code found and what VELOX does with it. */
+  function summaryLine(p, board) {
+    const n = arr(p.goals).length;
+    const what = n ? 'Claude Code hat ' + plural(n, 'Punkt', 'Punkte') + ' fürs BIOS ausgewählt. ' : 'Claude Code hat deinen PC analysiert. ';
+    return what + (board ? 'Ein Klick – VELOX ' + (p.needsStick ? 'holt die Datei, bereitet den Stick vor, ' : '') + 'schreibt deine Liste und startet ins BIOS; danach prüft es selbst nach.' : 'Ein Klick – VELOX setzt alles in einem Durchgang, startet neu und prüft danach selbst nach.');
   }
 
   // ---------------------------------------------------------------- the plan
@@ -185,7 +216,12 @@ export function mountBiosOneClick(ctx, helpers) {
     if (busy()) return;
     const p = S.plan;
     if (!p || !p.ok) return;
-    S.stage = 'working'; S.error = ''; S.cancelled = false; S.restarted = false; S.steps = { analyse: { state: 'done', text: 'Claude Code hat deinen PC analysiert' } };
+    S.stage = 'working'; S.error = ''; S.cancelled = false; S.restarted = false; S.opened = false; S.steps = { analyse: { state: 'done', text: 'Claude Code hat deinen PC analysiert' } };
+    // the vendor is known to say no to programs and no file is there yet: open its exact BIOS page NOW, while the click is still the user's own
+    // (a browser window that opens later, by itself, would be blocked or surprising)
+    const u0 = (ctx.cache.biosAuto || {}).upd;
+    const f0 = u0 && u0.flash;
+    if (p.mode === 'board' && p.needsStick && f0 && f0.enabled && !f0.found && f0.supportUrl && !arr(f0.downloads).some(d => d.fits && d.newer !== false)) S.opened = openOfficialPage(ctx, f0.supportUrl);
     if ((ctx.cache.biosAuto || {}).recheck) ctx.cache.biosAuto.recheck = null;
     render();
     try {
@@ -219,16 +255,28 @@ export function mountBiosOneClick(ctx, helpers) {
       if (!u) throw new Error('VELOX konnte die BIOS-Datei gerade nicht prüfen.');
       const f = u.flash;
       let file = null;
-      if (f && f.found && u.token) file = { source: 'official', token: u.token, label: (f.file && f.file.name) || 'BIOS-Datei' };
-      else {
-        const fit = arr(f && f.downloads).find(d => d.fits);
-        if (fit) file = { source: 'downloads', path: fit.path, label: fit.name };
-        else {
-          setStep('file', 'wait', 'Der Hersteller lässt VELOX die Datei nicht selbst holen. Lade sie im Browser herunter – VELOX sieht sie im Download-Ordner und macht dann von allein weiter.', { support: f && f.supportUrl });
-          const best = await waitFor(async () => { const r = await quietJob('bios-download-poll', {}); return r && r.found ? r.best : null; });
-          if (!best) { setStep('file', 'todo', 'Abgebrochen.'); return false; }
-          file = { source: 'downloads', path: best.path, label: best.name };
-        }
+      const vendorName = (f && f.vendorName) || p.vendorName || 'Hersteller';
+      let handoff = null;
+      // 1. a fitting file is already there (fetched earlier, or downloaded in the browser): take the newest
+      // with an offer from the vendor: only VELOX's own file or exactly that version - an older download never beats the honest fetch
+      const latestV = (f && f.found && f.file && f.file.version) || '';
+      const have = arr(f && f.downloads).find(d => d.fits && d.newer !== false && (!(f && f.found) || d.origin === 'velox' || (latestV && String(d.version) === String(latestV))));
+      if (have) file = { source: 'downloads', path: have.path, label: have.name };
+      // 2. VELOX downloads it itself - honestly, straight from the vendor, checksum checked
+      else if (f && f.found && u.token) {
+        setStep('file', 'doing', 'Lade die BIOS-Datei von ' + vendorName + ' …');
+        const r = await quietJob('bios-file-fetch', { token: u.token });
+        if (r && r.ok) file = { source: 'downloads', path: r.path, label: r.name + (r.hashChecked ? ' (Prüfsumme stimmt)' : '') };
+        else if (r && r.badChecksum) { setStep('file', 'fail', r.message); return false; }
+        else handoff = (r && r.handoff) || { url: f.supportUrl, text: 'Klick auf der ' + vendorName + '-Seite einmal auf Download – den Rest macht VELOX.' };
+      } else handoff = { url: f && f.supportUrl, text: 'Klick auf der ' + vendorName + '-Seite einmal auf Download – den Rest macht VELOX.' };
+      // 3. the vendor says no to programs: its exact BIOS page in the normal browser, ONE click on Download there, VELOX notices the file by itself
+      if (!file) {
+        if (handoff.url && !S.opened) { S.opened = openOfficialPage(ctx, handoff.url); }
+        setStep('file', 'wait', (S.opened ? 'Die BIOS-Seite von ' + vendorName + ' ist im Browser offen. ' : '') + handoff.text, { support: handoff.url, vendorName });
+        const best = await waitFor(async () => { const r = await quietJob('bios-download-poll', {}); return r && r.found ? r.best : null; });
+        if (!best) { setStep('file', 'todo', 'Abgebrochen.'); return false; }
+        file = { source: 'downloads', path: best.path, label: best.name + (best.version ? ' (Version ' + best.version + ')' : '') };
       }
       setStep('file', 'done', file.label);
       // ---- the stick: exactly one fitting stick is chosen by itself
@@ -411,14 +459,15 @@ export function mountBiosOneClick(ctx, helpers) {
 
   // silent gate: the card exists only while Claude Code is ready (the card "Mit Claude Code freischalten" is shown by the analysis card above)
   const box = h('div', { class: 'oc-wrap' }, el);
-  let on = false;
   const gate = () => {
     const ready = ccReady(ctx);
-    if (ready && !on) { on = true; start0(); } else if (!ready && on) { on = false; el.hidden = true; }
+    if (ready && !on) { on = true; start0(); } else if (!ready && on) { on = false; render(); }
     box.hidden = !ready;
   };
   const offG = ctx.on && ctx.on('ai-status', () => { if (box.isConnected || !on) gate(); });
   gate();
   loadAiStatus(ctx).then(gate).catch(() => {});
-  return { el: box, inner: el, start: start0, stop, state: S, reload: load };
+  /** The goals this card lists (the BIOS plan below does not repeat them). Empty while the card is not shown. */
+  const goalIds = () => (isActive() ? new Set(arr(S.plan.goals).map(g => g.goal)) : new Set());
+  return { el: box, inner: el, actionEl, start: start0, stop, state: S, reload: load, active: isActive, goalIds };
 }

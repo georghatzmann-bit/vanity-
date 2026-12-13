@@ -31,7 +31,7 @@ Test-Case 'aigate' 'Tabelle: was ohne Claude Code gesperrt ist und was frei blei
         foreach ($j in @($f.jobs)) { Assert-True ($types -contains $j) ("Job-Typ der Tabelle gibt es: $j") }
     }
     $locked = @{
-        'bios-settings-apply' = 'bios'; 'bios-update-apply' = 'bios'; 'bios-usb-prepare' = 'bios'; 'bios-tool-open' = 'bios'
+        'bios-settings-apply' = 'bios'; 'bios-update-apply' = 'bios'; 'bios-usb-prepare' = 'bios'; 'bios-tool-open' = 'bios'; 'bios-file-fetch' = 'bios'
         'ai-analyze' = 'analyze'; 'ai-analyze-apply' = 'analyze'; 'ai' = 'analyze'; 'claude' = 'analyze'; 'tuner-research' = 'tuner'; 'tuner-apply' = 'tuner'
     }
     foreach ($k in $locked.Keys) { Assert-Equal $locked[$k] ([string](Get-VxCcGateFeatureOf $k @{}).id) "gesperrt: $k" }
@@ -40,7 +40,7 @@ Test-Case 'aigate' 'Tabelle: was ohne Claude Code gesperrt ist und was frei blei
     Assert-Equal 'analyze' ([string](Get-VxCcGateFeatureOf 'plan-apply' @{ plan = @{ source = 'ai' } }).id) 'Plan der Quelle ai: gesperrt'
     foreach ($src in @('auto', 'package', 'maximum', 'setup', 'manual', 'assistant', 'profile', 'apps', 'network', 'game', 'maintenance')) { Assert-True ($null -eq (Get-VxCcGateFeatureOf 'plan-apply' @{ plan = @{ source = $src } })) "Plan der Quelle $src bleibt frei" }
     $free = @('apply', 'revert', 'restore', 'plan-preview', 'plan-undo', 'run-action', 'clean-scan', 'doctor-scan', 'net-test', 'net-apply', 'game-boost', 'game-profile-apply', 'startup-set', 'detweak',
-        'bios-scan', 'bios-reboot', 'bios-settings', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-usb-list', 'bios-plan', 'advisor', 'assistant', 'ai-status', 'cc-install', 'cc-login', 'tuner-revert', 'tuner-scan', 'tuner-analyze', 'roadmap-words', 'score-check')
+        'bios-scan', 'bios-reboot', 'bios-settings', 'bios-settings-revert', 'bios-recheck', 'bios-update-check', 'bios-usb-list', 'bios-download-poll', 'bios-plan', 'advisor', 'assistant', 'ai-status', 'cc-install', 'cc-login', 'tuner-revert', 'tuner-scan', 'tuner-analyze', 'roadmap-words', 'score-check')
     foreach ($t in $free) { Assert-True ($null -eq (Get-VxCcGateFeatureOf $t @{})) "frei: $t" }
     # the BIOS-Plan: "Neustart ins BIOS mit Zielen" stays free, with and without watch
     Assert-True ($null -eq (Get-VxCcGateFeatureOf 'bios-reboot' @{ watch = @('ram-profile') })) 'bios-reboot { watch } bleibt frei'
@@ -55,7 +55,7 @@ Test-Case 'aigate' 'Ohne Claude Code: gesperrte Jobs enden mit needsClaudeCode +
         Set-TestCc 'missing'
         $before = @(Get-VxBackupIds).Count
         foreach ($case in @(@('bios-settings-apply', @{ goals = @('ram-profile'); confirm = $true }, 'bios'), @('bios-update-apply', @{ confirm = $true; acknowledged = $true }, 'bios'), @('bios-usb-prepare', @{ confirm = $true }, 'bios'),
-                @('bios-tool-open', @{ tool = 'x' }, 'bios'), @('ai-analyze', @{}, 'analyze'), @('ai', @{ provider = 'claude-code' }, 'analyze'), @('tuner-research', @{ sessionId = 'x' }, 'tuner'), @('game-auto', @{ id = '0123456789'; phase = 'plan' }, 'games-ki'),
+                @('bios-tool-open', @{ tool = 'x' }, 'bios'), @('bios-file-fetch', @{ token = 'x' }, 'bios'), @('ai-analyze', @{}, 'analyze'), @('ai', @{ provider = 'claude-code' }, 'analyze'), @('tuner-research', @{ sessionId = 'x' }, 'tuner'), @('game-auto', @{ id = '0123456789'; phase = 'plan' }, 'games-ki'),
                 @('plan-apply', @{ plan = @{ v = 1; source = 'ai'; label = 'x'; items = @(@{ kind = 'tweak'; id = 'gaming.gamedvr-off'; op = 'on' }) } }, 'analyze'))) {
             $j = Invoke-TestJob $case[0] $case[1] -NoLogin
             Assert-True ($j.status -eq 'error' -and $null -ne $j.gate -and $j.gate.needsClaudeCode -eq $true) ($case[0] + ': Fehlercode needsClaudeCode')

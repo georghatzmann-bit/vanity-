@@ -14,7 +14,8 @@ export const SIMPLE_DESC = {
   timeline: 'Alles, was VELOX geändert hat – mit Rückgängig',
   tweaks: 'Die empfohlenen Anpassungen für deinen PC',
   settings: 'Aussehen, Start und Sicherheit',
-  bios: 'Was du im BIOS für deine Spiele einstellen solltest'
+  bios: 'Was du im BIOS für deine Spiele einstellen solltest',
+  'bios-update': 'Neues BIOS vom Hersteller – VELOX holt die Datei, du flashst im BIOS'
 };
 
 /** Words: the simple view says "Anpassung", Erweitert says "Tweak". */

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const GATE_FEATURES = [
   { id: 'bios', label: 'BIOS-Automatik', why: 'Claude Code analysiert zuerst dein BIOS und deinen PC und legt dann die Methode fest, die zu deinem System passt. Ohne Claude Code gibt es den BIOS-Plan mit Menüpfaden.',
-    jobs: ['bios-settings-apply', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open'], planSources: [], phases: [] },
+    jobs: ['bios-settings-apply', 'bios-update-apply', 'bios-usb-prepare', 'bios-tool-open', 'bios-file-fetch'], planSources: [], phases: [] },
   { id: 'analyze', label: 'KI-Analyse und KI-Vorschlag', why: 'Claude Code analysiert zuerst deinen PC und plant dann individuell – deshalb gibt es das nur mit Claude Code.',
     jobs: ['ai-analyze', 'ai-analyze-apply', 'ai', 'claude'], planSources: ['ai'], phases: [] },
   { id: 'games-ki', label: 'Spiele: KI optimieren', why: 'Claude Code recherchiert die besten Einstellungen für dein Spiel und deinen PC – deshalb gibt es das nur mit Claude Code.', jobs: ['game-auto'], planSources: [], phases: ['plan', 'run', 'auto'] },
@@ -196,7 +196,7 @@ export function createAiGate({ W, JOBS, MUTATING, advisorResult, planApply, bios
       if (menu.length || (wmi.length && report.bios && !report.bios.ok)) report.next.push({ id: 'bios-plan', title: 'Neustart ins BIOS mit deiner Liste', text: 'Auf der BIOS-Seite steht deine Liste mit Menüpfaden. Ein Klick startet den Neustart ins BIOS – den letzten Druck dort machst du.', page: 'bios' });
       if (wmi.length && report.bios && report.bios.ok) report.next.push({ id: 'restart', title: 'PC neu starten', text: 'Die BIOS-Einstellungen wirken erst nach einem Neustart. VELOX prüft danach selbst, was jetzt gilt.', page: 'bios' });
       if (an.bios.update && !upd && an.bios.update.way === 'usb-stick') report.next.push({ id: 'usb-stick', title: 'USB-Stick für das BIOS-Update vorbereiten', text: 'Du wählst den Stick, VELOX lädt und prüft die Datei, legt sie darauf und startet den Neustart ins BIOS. Geflasht wird im BIOS von dir.', page: 'bios' });
-      else if (an.bios.update && !upd && an.bios.update.way === 'vendor-update') report.next.push({ id: 'bios-update', title: 'BIOS-Update starten', text: 'Das BIOS-Update brauchte noch dein ausdrückliches Ja (Netzteil dran, nichts ausschalten). Du startest es unter Gesundheit › BIOS-Check.', page: 'bios' });
+      else if (an.bios.update && !upd && an.bios.update.way === 'vendor-update') report.next.push({ id: 'bios-update', title: 'BIOS-Update starten', text: 'Das BIOS-Update brauchte noch dein ausdrückliches Ja (Netzteil dran, nichts ausschalten). Du startest es unter BIOS › BIOS-Update.', page: 'bios-update' });
       report.ok = report.steps.every(s => s.ok);
       return report;
     }

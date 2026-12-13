@@ -51,6 +51,7 @@
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.8l8.5 6.7"/><path d="M5.5 9v10.2c0 .4.3.8.8.8H10v-5.5h4V20h3.7c.5 0 .8-.4.8-.8V9"/></symbol>
   <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 5.5l-.9 4a2.6 2.6 0 0 1-4.4 1.2L13.8 16h-3.6l-1.8 1.7A2.6 2.6 0 0 1 4 16.5l-.9-4A4.5 4.5 0 0 1 7.5 7Z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/><circle cx="17" cy="13" r=".6" fill="currentColor"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.4a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.7a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/></symbol>
   <symbol id="i-hz" viewBox="0 0 24 24"><path d="M2.5 12h3l2-6 3.5 12 3-9 2 5 1.5-2h4"/></symbol>
   <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M10 3.5 11.6 8a2 2 0 0 0 1.3 1.3l4.6 1.7-4.6 1.6a2 2 0 0 0-1.3 1.3L10 18.5l-1.6-4.6a2 2 0 0 0-1.3-1.3L2.5 11l4.6-1.7A2 2 0 0 0 8.4 8L10 3.5Z"/><path d="M18 3v4M16 5h4M18.5 16.5v3M17 18h3"/></symbol>
 </svg>
@@ -256,7 +257,8 @@
             <button class="ar-item" type="button" role="tab" id="ar-t-optimize" aria-selected="true" aria-controls="ar-p-optimize" data-area-set="optimize" data-label="Optimieren"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg><span>Optimieren</span></button>
             <button class="ar-item" type="button" role="tab" id="ar-t-games" aria-selected="false" aria-controls="ar-p-games" data-area-set="games" tabindex="-1" data-label="Spiele"><svg class="icon" aria-hidden="true"><use href="#i-gamepad"/></svg><span>Spiele</span></button>
             <button class="ar-item" type="button" role="tab" id="ar-t-network" aria-selected="false" aria-controls="ar-p-network" data-area-set="network" tabindex="-1" data-label="Netzwerk"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span>Netzwerk</span></button>
-            <button class="ar-item" type="button" role="tab" id="ar-t-health" aria-selected="false" aria-controls="ar-p-health" data-area-set="health" tabindex="-1" aria-label="Gesundheit, ein Hinweis" data-label="Gesundheit"><svg class="icon" aria-hidden="true"><use href="#i-hz"/></svg><span>Gesundheit</span><i class="ar-dot" aria-hidden="true"></i></button>
+            <button class="ar-item" type="button" role="tab" id="ar-t-bios" aria-selected="false" aria-controls="ar-p-bios" data-area-set="bios" tabindex="-1" aria-label="BIOS, ein Hinweis" data-label="BIOS"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg><span>BIOS</span><i class="ar-dot" aria-hidden="true"></i></button>
+            <button class="ar-item" type="button" role="tab" id="ar-t-health" aria-selected="false" aria-controls="ar-p-health" data-area-set="health" tabindex="-1" data-label="Gesundheit"><svg class="icon" aria-hidden="true"><use href="#i-hz"/></svg><span>Gesundheit</span></button>
             <button class="ar-item" type="button" role="tab" id="ar-t-ki" aria-selected="false" aria-controls="ar-p-ki" data-area-set="ki" tabindex="-1" data-label="KI"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg><span>KI</span></button>
             <button class="ar-item" type="button" role="tab" id="ar-t-undo" aria-selected="false" aria-controls="ar-p-undo" data-area-set="undo" tabindex="-1" data-label="Rückgängig"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Rückgängig</span></button>
             </div>
@@ -299,9 +301,9 @@
             <p class="ar-cap" data-cap-out aria-live="polite">Ein Klick testet deine Verbindung und schlägt Einstellungen vor.</p>
             <p class="fine ar-deep ar-adv-only">Dazu: Adapter, DNS, TCP/IP, MTU und Zurücksetzen.</p>
           </section>
-          <section class="ar-panel" id="ar-p-health" role="tabpanel" aria-labelledby="ar-t-health" data-area="health" data-advanced="false" hidden>
-            <div class="ar-bar"><div class="ar-tabs" role="tablist" aria-label="Gesundheit"><button class="ar-tab" type="button" role="tab" aria-selected="true" data-tab="doctor" data-cap="Eine Kopfzahl zum Zustand deines PCs. „Alles beheben“ zeigt erst die Vorschau.">PC-Doktor</button><button class="ar-tab" type="button" role="tab" aria-selected="false" data-tab="cleanup" data-cap="Aufräumen und die Speicher-Analyse: was wie viel Platz braucht." tabindex="-1">Aufräumen</button><button class="ar-tab" type="button" role="tab" aria-selected="false" data-tab="bios" data-cap="Was im BIOS fehlt – und was VELOX für dich setzen darf." tabindex="-1">BIOS-Check</button><button class="ar-tab ar-adv-tab" type="button" role="tab" aria-selected="false" data-tab="apps" data-cap="Was mit Windows startet und welche Apps du nicht brauchst." tabindex="-1">Autostart &amp; Apps</button><button class="ar-tab ar-adv-tab" type="button" role="tab" aria-selected="false" data-tab="maintenance" data-cap="Wartung nach deinem Plan, standardmäßig aus." tabindex="-1">Wartung</button></div><button class="ar-adv" type="button" role="switch" aria-checked="false" aria-label="Erweitert"><span>Erweitert</span><span class="sw-knob" aria-hidden="true"><span class="knob"></span></span></button></div>
-            <p class="ar-cap" data-cap-out aria-live="polite">Eine Kopfzahl zum Zustand deines PCs. „Alles beheben“ zeigt erst die Vorschau.</p>
+          <section class="ar-panel" id="ar-p-bios" role="tabpanel" aria-labelledby="ar-t-bios" data-area="bios" data-advanced="false" hidden>
+            <div class="ar-bar"><div class="ar-tabs" role="tablist" aria-label="BIOS"><button class="ar-tab" type="button" role="tab" aria-selected="true" data-tab="bios" data-cap="Was im BIOS fehlt – und was VELOX für dich setzen darf.">BIOS-Check</button><button class="ar-tab" type="button" role="tab" aria-selected="false" data-tab="bios-update" data-cap="Die neue BIOS-Version: holen, prüfen, Stick, Neustart ins BIOS." tabindex="-1">BIOS-Update</button></div></div>
+            <p class="ar-cap" data-cap-out aria-live="polite">Was im BIOS fehlt – und was VELOX für dich setzen darf.</p>
               <div class="bios" data-body="bios" data-vendor="write" data-s="idle">
                 <p class="ar-hint"><span class="ar-dot" aria-hidden="true"></span>Befund: 3 BIOS-Punkte sind offen.</p>
                 <div class="seg seg-wrap" role="radiogroup" aria-label="Dein Mainboard">
@@ -316,7 +318,6 @@
                   <li class="bl-row" data-g="todo"><p class="tr-name">Resizable BAR einschalten</p><span class="st" data-st>Offen</span></li>
                 </ul>
                 <p class="fine bl-note"><span data-vendor-note="write">Mit Claude Code setzt VELOX alle passenden Punkte in einem Durchgang, über die offizielle Schnittstelle des Herstellers. Du bestätigst einmal. Ohne Claude Code zeigt dir der BIOS-Plan den Menüpfad.</span><span data-vendor-note="read">Hier gibt es keine offizielle Schnittstelle zum Setzen. Mit Claude Code bereitet VELOX alles vor: Datei, Stick, Menüpfade, Neustart ins BIOS (Countdown zum Abbrechen) und Nachprüfung. Im BIOS bleiben 2–3 Tasten.</span></p>
-                <p class="fine bl-upd">BIOS-Update: Mit Claude Code macht VELOX das fast von allein – es sucht die neue Version (bei ASUS allein, sonst aus deinem Download-Ordner), prüft sie, schlägt einen USB-Stick vor (ein Haken zum Löschen) und startet ins BIOS. Ohne Claude Code zeigt VELOX Version und Schritte. Geflasht wird immer im BIOS, mit deiner Bestätigung.</p>
                 <p class="fine bl-opt">Claude Code wählt zusätzliche Ziele nur auf Herstellerstufen vor („Auto“, „Standard“). Spannungen, Takte, Timings und Lüfterkurven fasst VELOX nie an.</p>
                 <div class="bl-act">
                   <button class="btn btn-primary btn-sm" type="button" data-bios-act><span data-bios-label>Für mich einstellen</span></button>
@@ -324,6 +325,13 @@
                 </div>
                 <p class="fine bl-done" data-bios-done aria-live="polite" hidden>Gesetzt. Gilt nach dem Neustart. Rückgängig steht im Verlauf.</p>
               </div>
+              <div class="bupd" data-body="upd" hidden>
+                <p class="fine bl-upd">BIOS-Update: Mit Claude Code macht VELOX das fast von allein – es holt die neue Version zuerst selbst beim Hersteller. Sperrt die Herstellerseite das, öffnet VELOX genau die Seite deines Boards im Browser – du klickst einmal auf Download, VELOX findet die Datei im Download-Ordner von selbst, prüft sie, nimmt den passenden USB-Stick (ein Haken zum Löschen) und startet ins BIOS. Geflasht wird immer im BIOS, mit deiner Bestätigung – VELOX flasht nie selbst. Ohne Claude Code zeigt VELOX Version und Schritte.</p>
+              </div>
+          </section>
+          <section class="ar-panel" id="ar-p-health" role="tabpanel" aria-labelledby="ar-t-health" data-area="health" data-advanced="false" hidden>
+            <div class="ar-bar"><div class="ar-tabs" role="tablist" aria-label="Gesundheit"><button class="ar-tab" type="button" role="tab" aria-selected="true" data-tab="doctor" data-cap="Eine Kopfzahl zum Zustand deines PCs. „Alles beheben“ zeigt erst die Vorschau.">PC-Doktor</button><button class="ar-tab" type="button" role="tab" aria-selected="false" data-tab="cleanup" data-cap="Aufräumen und die Speicher-Analyse: was wie viel Platz braucht." tabindex="-1">Aufräumen</button><button class="ar-tab ar-adv-tab" type="button" role="tab" aria-selected="false" data-tab="apps" data-cap="Was mit Windows startet und welche Apps du nicht brauchst." tabindex="-1">Autostart &amp; Apps</button><button class="ar-tab ar-adv-tab" type="button" role="tab" aria-selected="false" data-tab="maintenance" data-cap="Wartung nach deinem Plan, standardmäßig aus." tabindex="-1">Wartung</button></div><button class="ar-adv" type="button" role="switch" aria-checked="false" aria-label="Erweitert"><span>Erweitert</span><span class="sw-knob" aria-hidden="true"><span class="knob"></span></span></button></div>
+            <p class="ar-cap" data-cap-out aria-live="polite">Eine Kopfzahl zum Zustand deines PCs. „Alles beheben“ zeigt erst die Vorschau.</p>
           </section>
           <section class="ar-panel" id="ar-p-ki" role="tabpanel" aria-labelledby="ar-t-ki" data-area="ki" data-advanced="false" hidden>
             <div class="ar-bar"><div class="ar-tabs" role="tablist" aria-label="KI"><button class="ar-tab" type="button" role="tab" aria-selected="true" data-tab="assistant" data-cap="Frag in eigenen Worten. VELOX erklärt und schlägt vor. Geändert wird nur über die Vorschau.">Frag VELOX</button></div></div>
@@ -374,7 +382,7 @@
           <span class="hold-label"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-hold-text>VELOX laden</span></span>
         </a>
         <p class="fine hold-hint">Halten oder klicken.</p>
-        <p class="fine mono meta">Version <span data-velox="version">4.2.2</span> · Windows 10 und 11</p>
+        <p class="fine mono meta">Version <span data-velox="version">4.2.3</span> · Windows 10 und 11</p>
         <p class="fine mono meta" data-sha-wrap hidden>SHA-256 <span data-velox="sha256" hidden></span></p>
         <p class="fine">Windows warnt bei neuen Programmen. <a href="faq.html#installieren">So geht es weiter.</a></p>
       </div>

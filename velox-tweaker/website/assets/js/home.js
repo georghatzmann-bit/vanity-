@@ -250,7 +250,7 @@ onTheme();
     function selectTab(t, focus) {
       tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
       cap.textContent = t.dataset.cap;
-      const want = { presets: 'pk', tweaks: 'tw', bios: 'bios' }[t.dataset.tab];
+      const want = { presets: 'pk', tweaks: 'tw', bios: 'bios', 'bios-update': 'upd' }[t.dataset.tab];
       bodies.forEach((b) => { b.hidden = b.dataset.body !== want; });
       if (focus) t.focus();
     }

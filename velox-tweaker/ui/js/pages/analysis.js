@@ -1,5 +1,5 @@
 // KI-Analyse (VELOX 4.1, core/AiAnalyze.ps1, docs/ARCHITECTURE.md section 9b) - a component of the page "advisor" (KI-Vorschlag), also mounted
-// as a card on Gesundheit > BIOS-Check. With Claude Code VELOX reads the facts of the PC (read-only), Claude Code decides what fits THIS
+// as a card on BIOS > BIOS-Check. With Claude Code VELOX reads the facts of the PC (read-only), Claude Code decides what fits THIS
 // system (tweaks, BIOS goals with their way, game profiles, order, reasons) and VELOX checks every entry. This file shows the result:
 //   loadAnalysis / runAnalysis   the stored analysis (GET /api/ai/analysis) and the job ai-analyze
 //   analysisSummary(an)          the short picture: counts, the first reasons, what stays with the user
@@ -46,7 +46,7 @@ const tName = (ctx, id) => (ctx.byId.get(id) || {}).name || id;
 const openTweaks = (ctx, an) => (an.tweaks || []).filter(t => ctx.byId.get(t.id) && !ctx.isApplied(t.id));
 
 /** counts + the honest line about who does the last press */
-export function analysisSummary(ctx, an) {
+export function analysisSummary(ctx, an, { compact = false } = {}) {
   const bios = an.bios || {};
   const steps = bios.steps || [];
   const wmi = steps.filter(s => s.way === 'wmi').length;
@@ -57,13 +57,26 @@ export function analysisSummary(ctx, an) {
   if ((an.games || []).length) chips.push(['gamepad', plural(an.games.length, 'Spiel-Profil', 'Spiel-Profile')]);
   if (wmi) chips.push(['board', plural(wmi, 'BIOS-Einstellung', 'BIOS-Einstellungen') + ' – VELOX setzt sie selbst']);
   if (menu) chips.push(['layers', plural(menu, 'BIOS-Punkt', 'BIOS-Punkte') + ' mit Menüpfad – du machst den letzten Druck']);
-  if (bios.update) chips.push(['download', bios.update.latest ? 'BIOS-Update ' + bios.update.latest + ' gefunden' : 'Dein BIOS ist alt – Update über den Stick möglich']);
+  // compact (BIOS-Check page): the update has its own line in the page head and the BIOS steps are the plan right below - each item once
+  if (bios.update && !compact) chips.push(['download', bios.update.latest ? 'BIOS-Update ' + bios.update.latest + ' gefunden' : 'Dein BIOS ist alt – Update über den Stick möglich']);
   const reasons = [];
   for (const t of openTweaks(ctx, an).slice(0, 2)) reasons.push(tName(ctx, t.id) + ': ' + t.reason);
-  for (const s of steps.slice(0, 2)) reasons.push(s.title + ': ' + s.reason);
+  // the reason never repeats the title (4.2.3: "Titel: Titel: …") - an older stored analysis may still start with it
+  if (!compact) for (const s of steps.slice(0, 2)) reasons.push(s.title + ': ' + stripTitle(s.reason, s.title));
   const total = nt + (an.games || []).length + steps.length + (bios.update ? 1 : 0);
   const lastPress = bios.lastPress && (menu || bios.update);
   return { chips, reasons, total, lastPress, vendor: bios.vendorName || '' };
+}
+
+/** "RAM-Profil: RAM-Profil: …" -> the reason without its title in front. */
+export function stripTitle(reason, title) {
+  let r = String(reason || '').trim(); const t = String(title || '').trim();
+  for (let i = 0; i < 2 && t && r.length > t.length && r.toLowerCase().startsWith(t.toLowerCase()); i++) {
+    const m = /^\s*[:\u2013\u2014-]\s*/.exec(r.slice(t.length));
+    if (!m) break;
+    r = r.slice(t.length + m[0].length).trim();
+  }
+  return r ? r[0].toUpperCase() + r.slice(1) : r;
 }
 
 /** The honest line under every analysis. */
@@ -126,7 +139,7 @@ export function openAnalysisPlan(ctx, an, { onDone } = {}) {
     return row({ title: s.title, reason: s.reason, id: s.goal, testid: 'an-bios', tick: { checked: sel.bios.has(s.goal), set: (v) => { if (v) sel.bios.add(s.goal); else sel.bios.delete(s.goal); } },
       badges: [s.optional ? badge('Optional – von Claude Code ausgewählt', 'neutral', 'sparkles') : null, s.levelText ? badge('Stufe: ' + (s.level || ''), 'neutral', 'shieldCheck') : null, badge(s.way === 'wmi' ? 'VELOX setzt es selbst' : 'Du machst den letzten Druck', 'neutral', s.way === 'wmi' ? 'bolt' : 'user'), riskBadge(s.risk)].filter(Boolean) });
   }
-  for (const key of order) if (rowsFor[key]) sect(key, rowsFor[key](), key === 'bios-menu' ? 'VELOX schreibt dir die Liste mit den Menüpfaden deines Boards, startet auf Wunsch den Neustart ins BIOS und prüft danach selbst, was jetzt gilt.' : key === 'bios-update' && !bios.update.auto ? 'Dieses Update bereitet VELOX vor (Stick, Neustart ins BIOS) – geflasht wird im BIOS von dir. Das startest du danach unter Gesundheit › BIOS-Check.' : null);
+  for (const key of order) if (rowsFor[key]) sect(key, rowsFor[key](), key === 'bios-menu' ? 'VELOX schreibt dir die Liste mit den Menüpfaden deines Boards, startet auf Wunsch den Neustart ins BIOS und prüft danach selbst, was jetzt gilt.' : key === 'bios-update' && !bios.update.auto ? 'Dieses Update bereitet VELOX vor (Stick, Neustart ins BIOS) – geflasht wird im BIOS von dir. Das startest du danach unter BIOS › BIOS-Update.' : null);
   const dropped = (an.dropped || []);
   const drop = dropped.length ? h('details', { class: 'pv-sect an-dropped', 'data-testid': 'an-dropped' }, h('summary', {}, icon('chevronRight', 14), h('span', { text: 'Nicht übernommen' }), h('span', { class: 'pv-count', text: String(dropped.length) })),
     h('ul', { class: 'pv-list' }, dropped.map(d => h('li', { class: 'pv-item pv-na' }, h('div', { class: 'pv-text' }, h('div', { class: 'pv-name', text: d.kind === 'tweak' ? tName(ctx, d.id) : d.id }), h('div', { class: 'pv-desc', text: d.reason })))))) : null;
@@ -198,11 +211,11 @@ function showAnalysisReport(ctx, an, rep, onDone) {
 // ------------------------------------------------------------------ the card of the BIOS-Check
 
 /**
- * The card on Gesundheit > BIOS-Check. Unlocked (Claude Code ready): "VELOX hat deinen PC analysiert - das passt zu deinem System: ..." and
+ * The card on BIOS > BIOS-Check. Unlocked (Claude Code ready): "VELOX hat deinen PC analysiert - das passt zu deinem System: ..." and
  * ONE click for the preview; the analysis runs by itself when hardware or BIOS changed (stored per fingerprint, at most once per visit
  * of the app per 30 minutes, switch in Einstellungen). Locked: the free way (BIOS-Plan) and the card "Mit Claude Code freischalten".
  */
-export function analysisCard(ctx, { onApplied } = {}) {
+export function analysisCard(ctx, { onApplied, compact = false } = {}) {
   const box = h('div', { class: 'an-card-wrap' });
   const unlocked = () => {
     const el = h('section', { class: 'card an-card', 'data-testid': 'an-card', 'aria-label': 'KI-Analyse deines PCs' });
@@ -220,7 +233,7 @@ export function analysisCard(ctx, { onApplied } = {}) {
         el.appendChild(h('div', { class: 'an-actions' }, button({ label: 'PC jetzt analysieren', icon: 'sparkles', variant: 'primary', cls: 'btn-brand', attrs: { 'data-testid': 'an-run' }, onClick: () => start(true) })));
         return;
       }
-      const sm = analysisSummary(ctx, an);
+      const sm = analysisSummary(ctx, an, { compact });
       el.appendChild(h('p', { class: 'an-text', 'data-testid': 'an-summary', text: an.summary || '' }));
       if (sm.chips.length) el.appendChild(h('ul', { class: 'an-chips', 'data-testid': 'an-chips' }, sm.chips.map(([ic, t]) => h('li', { class: 'an-chip' }, icon(ic, 14), h('span', { text: t })))));
       if (sm.reasons.length) el.appendChild(h('ul', { class: 'an-reasons' }, sm.reasons.map(t => h('li', { text: t }))));
@@ -251,8 +264,9 @@ export function analysisCard(ctx, { onApplied } = {}) {
   const locked = () => h('section', { class: 'card an-free', 'data-testid': 'an-free' },
     h('div', { class: 'an-card-head' }, h('span', { class: 'an-card-icon' }, icon('layers', 18)), h('div', { class: 'an-card-titles' }, h('span', { class: 'eyebrow', text: 'Ohne Claude Code' }), h('h2', { class: 'section-title', text: 'Dein BIOS-Plan Schritt für Schritt' }))),
     h('p', { class: 'an-text', text: 'Eine Liste mit allem, was für deinen PC im BIOS fehlt – mit den Menüpfaden deines Mainboards. VELOX startet auf Wunsch den Neustart ins BIOS, du kannst die Liste drucken oder aufs Handy holen, und nach dem Neustart prüft VELOX selbst, was jetzt gilt. Alles weiter unten auf dieser Seite.' }));
-  box.appendChild(ccGuard(ctx, { feature: 'bios', title: 'Mit Claude Code freischalten', why: 'Claude Code analysiert zuerst dein BIOS und deinen PC, legt dann die Methode und die Einstellungen fest, die zu deinem System passen – und VELOX macht fast alles automatisch, mit einer einzigen Bestätigung.',
+  // compact (the BIOS-Check page, 4.2.3): locked = only the small unlock card - the free BIOS-Plan is the page itself, no second card that says so
+  box.appendChild(ccGuard(ctx, { feature: 'bios', compact, title: 'Mit Claude Code freischalten', why: 'Claude Code analysiert zuerst dein BIOS und deinen PC, legt dann die Methode und die Einstellungen fest, die zu deinem System passen – und VELOX macht fast alles automatisch, mit einer einzigen Bestätigung.',
     free: 'Frei: der BIOS-Plan mit Menüpfaden, Neustart ins BIOS, Drucken, aufs Handy und die Prüfung nach dem Neustart – dazu das Lesen der Update-Version.',
-    unlocked, locked }));
+    unlocked, locked: compact ? null : locked }));
   return box;
 }

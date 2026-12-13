@@ -157,10 +157,10 @@ check('index.html: the Tweak count in the "Erweitert" list = data/', new RegExp(
   const hubs = reg.hubs.filter((h) => !h.foot);
   const nav = [...indexHtml.matchAll(/<button class="ar-item"[^>]*data-area-set="([a-z]+)"[^>]*><svg[^>]*><use[^>]*\/><\/svg><span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]);
   check(`index.html: the demo menu lists the app's ${hubs.length} areas (register.json) in order`, JSON.stringify(nav) === JSON.stringify(hubs.map((h) => [h.id, h.label])), JSON.stringify(nav));
-  const panels = [...indexHtml.matchAll(/<section class="ar-panel"[^>]*data-area="([a-z]+)"[\s\S]*?<div class="ar-tabs"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<button class="ar-tab( ar-adv-tab)?"[^>]*data-tab="([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((t) => [t[2], unesc(t[3]), !!t[1]])]);
+  const panels = [...indexHtml.matchAll(/<section class="ar-panel"[^>]*data-area="([a-z]+)"[\s\S]*?<div class="ar-tabs"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => [m[1], [...m[2].matchAll(/<button class="ar-tab( ar-adv-tab)?"[^>]*data-tab="([a-z-]+)"[^>]*>([^<]+)<\/button>/g)].map((t) => [t[2], unesc(t[3]), !!t[1]])]);
   const wantPanels = hubs.map((h) => [h.id, h.pages.map((pg) => [pg.id, pg.label, !!pg.advanced])]);
   check('index.html: every demo area shows the app\'s tabs in order, and the ones behind "Erweitert" are marked so', JSON.stringify(panels) === JSON.stringify(wantPanels), JSON.stringify(panels.slice(0, 2)));
-  check('index.html: the sidebar of the demo has at most 7 areas and each area at most 3 tabs without "Erweitert" (the app\'s own budget)', nav.length <= 7 && panels.every(([, t]) => t.filter((x) => !x[2]).length <= 3));
+  check('index.html: the sidebar of the demo has at most 8 areas and each area at most 3 tabs without "Erweitert" (the app\'s own budget, core/Register.ps1)', nav.length <= 8 && panels.every(([, t]) => t.filter((x) => !x[2]).length <= 3));
   const biosGoals = JSON.parse(read(path.join(app, 'data/bios/vendor-settings.json')));
   const rows = [...indexHtml.matchAll(/<li class="bl-row" data-g="(ok|todo)"><p class="tr-name">([^<]+)<\/p>/g)].map((m) => unesc(m[2]));
   check('index.html: the BIOS card lists goals VELOX really can set (data/bios/vendor-settings.json), by their titles', rows.length === 5 && rows.every((t) => biosGoals.goals.some((g) => g.title === t)) && stats.biosDemo.map((g) => g.title).join('|') === rows.join('|'), rows.join(' | '));
@@ -231,7 +231,8 @@ for (const [name, html] of [['index.html', indexHtml], ['faq.html', faq]]) {
     check('faq.html: "Der Doktor" hardware problems and drivers have no repair in the data (manual text with next step) and the FAQ says so', ['disk-failing', 'gpu-driver-old', 'drivers-problem'].every((k) => JSON.parse(read(path.join(app, 'data/doctor/fixes.json'))).manual[k]) && /Hardware-Probleme wie eine kaputte SSD kann er nicht beheben/.test(ans) && /Link zum Hersteller/.test(ans));
     check('faq.html: the changelog entry 4.2.0 also tells the Doctor (Alles beheben, preview first, only on request for long ones, undo, optional automatic run)', /<span class="ver">4\.2\.0<\/span><time datetime="2026-12-11">11\. Dezember 2026<\/time>[\s\S]*?PC-Doktor repariert: „Alles beheben“[\s\S]*?standardmäßig aus/.test(faq));
     check('faq.html: the changelog entry 4.2.0 also tells its intro, the contrast and the bug fixes - honestly (a dated entry; since 4.2.1 no longer the latest)', /<li class="release">\s*<div class="release-meta"><span class="ver">4\.2\.0<\/span><time datetime="2026-12-11">[\s\S]*?Neues Startbild[\s\S]*?Kontrast AA[\s\S]*?kleine Fehler behoben/.test(faq) && (faq.match(/class="release latest"/g) || []).length === 1);
-    check('faq.html: the changelog entry 4.2.2 is the latest, dated, short: the intro as in the first draft, its own short version, all colours in full sharpness', /<li class="release latest">\s*<div class="release-meta"><span class="ver">4\.2\.2<\/span><time datetime="2026-12-11">11\. Dezember 2026<\/time>[\s\S]*?Intro wie im ersten Entwurf, eigene Kurzfassung, alle Farben in voller Schärfe/.test(faq));
+    check('faq.html: the changelog entry 4.2.3 is the latest, dated, short: BIOS page tidied, BIOS download more automatic, its own area BIOS, one click on the vendor page, VELOX never flashes', /<li class="release latest">\s*<div class="release-meta"><span class="ver">4\.2\.3<\/span><time datetime="2026-12-13">13\. Dezember 2026<\/time>[\s\S]*?BIOS-Seite aufgeräumt, BIOS-Download automatischer[\s\S]*?eigener Bereich[\s\S]*?einmal auf Download[\s\S]*?nur im BIOS, mit deiner Bestätigung/.test(faq));
+    check('faq.html: the changelog entry 4.2.2 (a dated entry since 4.2.3) is short: the intro as in the first draft, its own short version, all colours in full sharpness', /<li class="release">\s*<div class="release-meta"><span class="ver">4\.2\.2<\/span><time datetime="2026-12-11">11\. Dezember 2026<\/time>[\s\S]*?Intro wie im ersten Entwurf, eigene Kurzfassung, alle Farben in voller Schärfe/.test(faq));
     check('faq.html: the changelog entry 4.2.1 (a dated entry since 4.2.2) is short: "Neues Intro" - the poster "Raster", the cut of the tip, no light, all eight themes, each clip once in the installer', /<li class="release">\s*<div class="release-meta"><span class="ver">4\.2\.1<\/span><time datetime="2026-12-11">11\. Dezember 2026<\/time>[\s\S]*?Neues Intro[\s\S]*?„Raster“[\s\S]*?Spitze des V[\s\S]*?ohne Licht[\s\S]*?acht Farbthemen[\s\S]*?nur noch einmal im Installer/.test(faq));
   }
   check('faq.html: the four flash tools VELOX names exist in data/bios/board-flash.json (EZ Flash, M-Flash, Q-Flash, Instant Flash) and the sources say ASUS is the one with a confirmed finder',
@@ -625,7 +626,7 @@ for (const mode of ['mouse', 'touch', 'keyboard']) {
   const tabsOf = (panel) => page.$$eval(`${panel} .ar-tab`, (e) => e.filter((t) => t.getClientRects().length > 0).map((t) => t.textContent));
   const stackH = () => page.$eval('.ar-main', (e) => Math.round(e.getBoundingClientRect().height));
   check(`${mode}: starts in Optimieren, simple: the tabs Pakete, Anpassungen, KI-Vorschlag, no Profil, "Erweitert" is off`, (await state(AREAS, 'data-area')) === 'optimize' && JSON.stringify(await tabsOf(OPT)) === JSON.stringify(['Pakete', 'Anpassungen', 'KI-Vorschlag']) && (await state(`${OPT} .ar-adv`, 'aria-checked')) === 'false' && (await state(OPT, 'data-advanced')) === 'false');
-  check(`${mode}: the seven areas are a tablist with names; Gesundheit carries a dot with an accessible name (a real finding is waiting)`, (await page.$$eval('.ar-item', (e) => e.length)) === 7 && (await page.$$eval('.ar-nav[role="tablist"] .ar-item[role="tab"]', (e) => e.length)) === 7 && (await page.$$eval('.ar-dot', (e) => e.length)) >= 1 && /ein Hinweis/.test(await state('.ar-item[data-area-set="health"]', 'aria-label')) && !(await page.$('.ar-item:not([data-area-set="health"]) .ar-dot')));
+  check(`${mode}: the eight areas are a tablist with names; BIOS carries a dot with an accessible name (a real finding is waiting)`, (await page.$$eval('.ar-item', (e) => e.length)) === 8 && (await page.$$eval('.ar-nav[role="tablist"] .ar-item[role="tab"]', (e) => e.length)) === 8 && (await page.$$eval('.ar-dot', (e) => e.length)) >= 1 && /ein Hinweis/.test(await state('.ar-item[data-area-set="bios"]', 'aria-label')) && !(await page.$('.ar-item:not([data-area-set="bios"]) .ar-dot')));
   check(`${mode}: Pakete shows the four base packages of the app with their taglines`, (await page.isVisible('.pk')) && (await page.$$eval('.pk-row', (e) => e.length)) === 4 && /Sicherer Boost/.test(await page.textContent('.pk')));
   await press(`${OPT} .ar-tab[data-tab="tweaks"]`);
   check(`${mode}: tab "Anpassungen": simple shows three recommended rows, no search, and says "Alle Einstellungen hinter „Erweitert“"`, (await visibleRows(`${OPT} .trow`)) === 3 && !(await page.isVisible('[data-search]')) && /hinter „Erweitert“/.test(await page.textContent(`${OPT} .ar-simple-only`)) && /Einzelne Einstellungen/.test(await page.textContent(`${OPT} [data-cap-out]`)));
@@ -654,11 +655,17 @@ for (const mode of ['mouse', 'touch', 'keyboard']) {
   check(`${mode}: Spiele with "Erweitert": KI-Tuner, Spielmodus, Messen join`, JSON.stringify(await tabsOf('.ar-panel[data-area="games"]')) === JSON.stringify(['Spiele', 'KI-Tuner', 'Spielmodus', 'Messen']));
   await press('.ar-panel[data-area="games"] .ar-adv[role="switch"]');
   check(`${mode}: and back to simple`, JSON.stringify(await tabsOf('.ar-panel[data-area="games"]')) === JSON.stringify(['Spiele']));
-  // Gesundheit: the dot goes quiet when the area is opened; the BIOS card tells the truth about who may be written
+  // Gesundheit no longer holds the BIOS (VELOX 4.2.3: own area "BIOS" between Netzwerk and Gesundheit)
   await press('.ar-item[data-area-set="health"]');
   await page.waitForTimeout(300);
-  check(`${mode}: opening Gesundheit makes its dot quiet (like in the app); tabs PC-Doktor, Aufräumen, BIOS-Check`, !(await page.$('.ar-item[data-area-set="health"] .ar-dot')) && (await state('.ar-item[data-area-set="health"]', 'aria-label')) === 'Gesundheit' && JSON.stringify(await tabsOf('.ar-panel[data-area="health"]')) === JSON.stringify(['PC-Doktor', 'Aufräumen', 'BIOS-Check']));
-  await press('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]');
+  check(`${mode}: Gesundheit shows PC-Doktor and Aufräumen - no BIOS-Check tab any more`, !(await page.$('.ar-item[data-area-set="health"] .ar-dot')) && JSON.stringify(await tabsOf('.ar-panel[data-area="health"]')) === JSON.stringify(['PC-Doktor', 'Aufräumen']) && !(await page.$('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]')));
+  // BIOS: the dot goes quiet when the area is opened; the BIOS card tells the truth about who may be written
+  await press('.ar-item[data-area-set="bios"]');
+  await page.waitForTimeout(300);
+  check(`${mode}: opening BIOS makes its dot quiet (like in the app); tabs BIOS-Check, BIOS-Update; the update tab tells the download order (official first, else one click on the vendor page) and that VELOX never flashes`, !(await page.$('.ar-item[data-area-set="bios"] .ar-dot')) && (await state('.ar-item[data-area-set="bios"]', 'aria-label')) === 'BIOS' && JSON.stringify(await tabsOf('.ar-panel[data-area="bios"]')) === JSON.stringify(['BIOS-Check', 'BIOS-Update']) && /zuerst selbst beim Hersteller/.test(await page.textContent('.bl-upd')) && /einmal auf Download/.test(await page.textContent('.bl-upd')) && /VELOX flasht nie selbst/.test(await page.textContent('.bl-upd')));
+  await press('.ar-panel[data-area="bios"] .ar-tab[data-tab="bios-update"]');
+  check(`${mode}: tab BIOS-Update shows the update story and hides the check list`, (await page.isVisible('.bl-upd')) && !(await page.isVisible('.bl-row')));
+  await press('.ar-panel[data-area="bios"] .ar-tab[data-tab="bios"]');
   check(`${mode}: BIOS-Check: five goals (Passt / Offen) and a finding line "3 BIOS-Punkte"; Dell, HP, Lenovo is the first choice and offers "Für mich einstellen"`, (await page.$$eval('.bl-row', (e) => e.length)) === 5 && /3 BIOS-Punkte/.test(await page.textContent('.ar-hint')) && (await state('.bios', 'data-vendor')) === 'write' && /Für mich einstellen/.test(await page.textContent('[data-bios-act]')) && /offizielle Schnittstelle des Herstellers/.test(await page.textContent('.bl-note')) && !(await page.isVisible('[data-vendor-only="read"]')));
   await press('[data-bios-act]');
   const bd = await page.evaluate(() => ({ done: document.querySelector('[data-bios-done]').textContent, st: [...document.querySelectorAll('.bl-row')].map((r) => r.querySelector('[data-st]').textContent), label: document.querySelector('[data-bios-label]').textContent }));
@@ -669,10 +676,10 @@ for (const mode of ['mouse', 'touch', 'keyboard']) {
   check(`${mode}: ASUS, MSI, Gigabyte, ASRock only get read: no button that sets anything, an honest note and the example checklist`, (await state('.bios', 'data-vendor')) === 'read' && !(await page.isVisible('[data-bios-act]')) && /keine offizielle Schnittstelle/.test(await page.textContent('.bl-note')) && (await page.isVisible('[data-vendor-only="read"]')) && /bios\.html#v=1/.test(await state('[data-vendor-only="read"]', 'href')) && (await page.$$eval('[data-st]', (e) => e.filter((x) => x.textContent === 'Offen').length)) === 3);
   if (mode === 'keyboard') {
     // arrow keys move through the areas and through the tabs
-    await arrow('.ar-item[data-area-set="health"]', 'ArrowDown');
-    check('keyboard: Arrow Down in the menu opens the next area (KI)', (await state(AREAS, 'data-area')) === 'ki' && (await page.evaluate(() => document.activeElement.dataset.areaSet)) === 'ki');
-    await arrow('.ar-item[data-area-set="ki"]', 'ArrowUp');
-    await arrow('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]', 'ArrowRight');
+    await arrow('.ar-item[data-area-set="bios"]', 'ArrowDown');
+    check('keyboard: Arrow Down in the menu opens the next area (Gesundheit)', (await state(AREAS, 'data-area')) === 'health' && (await page.evaluate(() => document.activeElement.dataset.areaSet)) === 'health');
+    await press('.ar-panel[data-area="health"] .ar-tab[data-tab="cleanup"]');
+    await arrow('.ar-panel[data-area="health"] .ar-tab[data-tab="cleanup"]', 'ArrowRight');
     check('keyboard: Arrow Right in the tab strip moves to the next visible tab (Autostart & Apps is hidden while simple, so it wraps to PC-Doktor)', (await state('.ar-panel[data-area="health"] .ar-tab[data-tab="doctor"]', 'aria-selected')) === 'true');
   }
   check(`${mode}: no console errors in the demos`, errors.length === 0, errors.join(' | '));
@@ -794,7 +801,7 @@ for (const [W, H] of [[390, 844], [360, 740]]) {
     await toDemo('[data-demo="areas"]');
     await shot(page, 'home-390-4-bereiche-erweitert');
     await page.tap('.site-header [data-theme-toggle]'); await page.waitForTimeout(500); await shot(page, 'home-390-4-bereiche-erweitert-tag');   // the rest of the phone shots stay in Tag until the hero shot below
-    await page.tap('.ar-item[data-area-set="health"]'); await page.tap('.ar-panel[data-area="health"] .ar-tab[data-tab="bios"]'); await page.waitForTimeout(700);
+    await page.tap('.ar-item[data-area-set="bios"]'); await page.tap('.ar-panel[data-area="bios"] .ar-tab[data-tab="bios"]'); await page.waitForTimeout(700);
     await toDemo('[data-demo="areas"]'); await shot(page, 'home-390-4-bereiche-bios');
     await page.tap('[data-bios-act]'); await page.waitForTimeout(500); await shot(page, 'home-390-4-bereiche-bios-gesetzt');
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));

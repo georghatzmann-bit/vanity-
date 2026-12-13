@@ -301,8 +301,8 @@ test('bootstrap renders, first-run scan, token removed from URL', async (t) => {
   const stored = await page.evaluate(() => sessionStorage.getItem('velox.token'));
   assert(stored && stored.length >= 32, 'token kept in sessionStorage');
   assert((await page.textContent('#topbar-title')) === 'Start', 'overview title');
-  // VELOX 4: the sidebar lists the areas (seven + Einstellungen), not the pages
-  assert((await page.$$('#nav .nav-item')).length === 8, 'nav items: seven areas plus Einstellungen');
+  // VELOX 4: the sidebar lists the areas (eight since 4.2.3, with BIOS + Einstellungen), not the pages
+  assert((await page.$$('#nav .nav-item')).length === 9, 'nav items: eight areas plus Einstellungen');
   assert(/Testmodus/.test(await page.textContent('#mode-chips')), 'Testmodus chip');
   await page.waitForFunction(() => document.querySelectorAll('.sys-card:not(.is-loading)').length === 6, null, { timeout: 30000 });
   const csp = await page.$eval('meta[http-equiv="Content-Security-Policy"]', m => m.content);
@@ -2140,7 +2140,7 @@ test('QR: Encoder bit-identisch zu einem zweiten Encoder, Versionen 1–40 dekod
 
 test('BIOS: System, „X von Y passen schon“, Warnungen, Checkliste mit Anleitung für ASUS + AMD', async (t) => {
   const page = await openBios(t);
-  assert((await page.textContent('#topbar-title')) === 'Gesundheit' && (await page.textContent('#hubtabs .hub-tab[aria-current="page"] .hub-tab-label')) === 'BIOS-Check', 'area and tab');   // the label only: the tab may carry a hint dot (VELOX 4.1: the page now looks for a BIOS update by itself)
+  assert((await page.textContent('#topbar-title')) === 'BIOS' && (await page.textContent('#hubtabs .hub-tab[aria-current="page"] .hub-tab-label')) === 'BIOS-Check', 'area and tab (4.2.3: the area „BIOS“)');   // the label only: the tab may carry a hint dot (VELOX 4.1: the page now looks for a BIOS update by itself)
   assert((await page.textContent('[data-testid="bios-count"]')) === '3', 'X: ' + await page.textContent('[data-testid="bios-count"]'));
   assert(/von 6/.test(await page.textContent('.bs-count-of')), 'Y');
   const sys = await page.textContent('[data-testid="bios-system"]');
@@ -2193,7 +2193,9 @@ test('BIOS: „Aufs Handy“ – QR-Code wird gezeichnet und dekodiert zurück z
   t.watch(page);
   await page.goto(t.server.url + '#/bios');
   await ready(page);
-  await page.waitForSelector('.bs-item', { timeout: 30000 });
+  // 4.2.3: with Claude Code (--real has the fake CLI) the simple list is the plan (.bp-item) once the analysis is in - either list will do, then let that job finish
+  await page.waitForSelector('.bs-item, .bp-item', { timeout: 30000 });
+  await idle(page);
   await scrollClick(page, '[data-testid="bios-qr"]');
   await page.waitForSelector('.layer .dialog [data-testid="bios-qr-code"] svg.qr');
   await page.waitForTimeout(450);
@@ -2222,7 +2224,16 @@ test('BIOS: „Aufs Handy“ – QR-Code wird gezeichnet und dekodiert zurück z
   await page.waitForFunction(() => !document.querySelector('.layer .dialog'));
 });
 
-test('BIOS: „Neustart ins BIOS“ fragt nach, zeigt den BitLocker-Schlüssel und pausiert BitLocker für einen Start', async (t) => {
+test('BIOS: „Neustart ins BIOS“ fragt nach, zeigt den BitLocker-Schlüssel und pausiert BitLocker für einen Start', async (t0) => {
+  // 4.2.3: "Neustart ins BIOS" is the main action of the page head without Claude Code (with it, "Alles vorbereiten" restarts -
+  // tests/ui/bios-oneclick-tests.mjs). So this runs without Claude Code: --real on a server of its own without the CLI, mock with it logged out.
+  const noCli = (process.env.PATH || '').split(path.delimiter).filter(p => p && !['claude', 'claude.cmd'].some(n => fs.existsSync(path.join(p, n)))).join(path.delimiter);
+  const own = MODE === 'mock' ? null : await startServer([], { env: { PATH: noCli, VELOX_CLAUDE_CLI: '' } });
+  const t = own ? Object.assign(Object.create(t0), { server: own }) : t0;
+  if (!own) await api(t.server, 'POST', '/__mock/ai', { claudeCode: 'missing' });
+  try { await rebootTest(t); } finally { if (own) stopServer(own); else await api(t.server, 'POST', '/__mock/ai', { claudeCode: 'ready' }); }
+});
+async function rebootTest(t) {
   const page = await openBios(t);
   const before = MODE === 'mock' ? (await api(t.server, 'GET', '/__mock/stats')).json.biosReboots.length : 0;
   await scrollClick(page, '[data-testid="bios-reboot"]');
@@ -2245,7 +2256,7 @@ test('BIOS: „Neustart ins BIOS“ fragt nach, zeigt den BitLocker-Schlüssel u
     const st = (await api(t.server, 'GET', '/__mock/stats')).json.biosReboots;
     assert(st.length === before + 1 && st[st.length - 1].suspendBitLocker === true, 'job got suspendBitLocker: ' + JSON.stringify(st));
   }
-});
+}
 
 test('BIOS: Legacy-PC – Neustart ins BIOS gesperrt mit Grund, Legacy-Warnung, allgemeine Pfade', async (t) => {
   await api(t.server, 'POST', '/__mock/bios', { fixture: 'dell-legacy' });
@@ -2304,7 +2315,7 @@ test('Übersicht: Mainboard, BIOS-Version und RAM-Profil, Klick öffnet den BIOS
   await shot(page, 'state-overview-bios');
   await scrollClick(page, '[data-testid="overview-bios"]');
   await page.waitForSelector('.page[data-page="bios"]');
-  assert((await page.textContent('#hubtabs .hub-tab[aria-current="page"]')) === 'BIOS-Check', 'navigated');
+  assert((await page.textContent('#hubtabs .hub-tab[aria-current="page"] .hub-tab-label')) === 'BIOS-Check' && (await page.textContent('#topbar-title')) === 'BIOS', 'navigated into the area „BIOS“');
 });
 
 // ------------------------------------------------------------------ Gaming Lab (ui/js/pages/lab.js)

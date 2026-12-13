@@ -192,7 +192,6 @@ function Add-VxBiosPlanWatch([string[]]$Goals) {
 #   Get-VxBiosAntiCheatNames      games on this PC whose anti-cheat needs Secure Boot / TPM (or is on the anti-cheat list)
 #   Get-VxBiosOptionalGoals       the optional goals that fit this PC (with the vendor's menu path)
 #   bios-oneclick-plan  { }       read-only: everything "Alles vorbereiten" shows (goals incl. the optional ones of Claude Code, the 2-3 keys that stay)
-#   bios-download-poll  { }       read-only, local only: is the BIOS file in the download folder yet?
 
 function Get-VxBiosOptionalData {
     $ctx = $global:VxCtx
@@ -308,11 +307,11 @@ function Add-VxBiosPlanAiGroup($Plan, $Facts, $Report, $Raw, $Data) {
             $id = [string]$i.id
             if ($picked.ContainsKey($id)) {
                 if ([string]$g.kind -eq 'setting') {
-                    $i['aiPick'] = $true; $i['aiReason'] = [string]$picked[$id].reason; $i['selected'] = $true
+                    $i['aiPick'] = $true; $i['aiReason'] = (Remove-VxReasonEcho ([string]$picked[$id].reason) ([string]$i.title)); $i['selected'] = $true
                     [void]$keep.Add($i)
                 } else {
                     # a hint / risky-group item that Claude Code picked moves up into the new group (never twice on the page)
-                    $i['aiPick'] = $true; $i['aiReason'] = [string]$picked[$id].reason; $i['selected'] = $true; $i['kind'] = 'setting'
+                    $i['aiPick'] = $true; $i['aiReason'] = (Remove-VxReasonEcho ([string]$picked[$id].reason) ([string]$i.title)); $i['selected'] = $true; $i['kind'] = 'setting'
                     [void]$newItems.Add($i)
                 }
                 $picked[$id] = $null
@@ -331,12 +330,12 @@ function Add-VxBiosPlanAiGroup($Plan, $Facts, $Report, $Raw, $Data) {
         if ($opt.ContainsKey($id)) {
             $o = $opt[$id]
             [void]$newItems.Add([ordered]@{ id = $id; code = [string]$o.code; title = [string]$o.title; why = (Get-VxPlanFirstSentence ([string]$o.why)); whyFull = [string]$o.why; info = [string]$o.info; risk = [string]$o.risk; status = [string]$o.status; note = [string]$o.note; neededBy = @()
-                    steps = @($o.steps); ownSteps = [bool]$o.ownSteps; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = [string]$s.reason; level = [string]$o.level; levelText = [string]$o.levelText; siteCode = [string]$o.siteCode })
+                    steps = @($o.steps); ownSteps = [bool]$o.ownSteps; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = (Remove-VxReasonEcho ([string]$s.reason) ([string]$o.title) ([string]$o.levelText)); level = [string]$o.level; levelText = [string]$o.levelText; siteCode = [string]$o.siteCode })
         } elseif ($byId.ContainsKey($id) -and $rows.ContainsKey($id)) {
             $text = $byId[$id]; $row = $rows[$id]
             $stp = Select-VxPlanSteps $text $vendor $cpu
             [void]$newItems.Add([ordered]@{ id = $id; code = [string](Get-VxProp $text 'code' ''); title = [string]$text.title; why = (Get-VxPlanFirstSentence ([string]$text.why)); whyFull = [string]$text.why; info = [string](Get-VxProp $text 'info' ''); risk = [string](Get-VxProp $text 'risk' 'safe')
-                    status = [string]$row.status; note = [string]$row.note; neededBy = @($row.neededBy); steps = @($stp.steps); ownSteps = [bool]$stp.own; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = [string]$s.reason })
+                    status = [string]$row.status; note = [string]$row.note; neededBy = @($row.neededBy); steps = @($stp.steps); ownSteps = [bool]$stp.own; verified = $false; selected = $true; kind = 'setting'; aiPick = $true; aiReason = (Remove-VxReasonEcho ([string]$s.reason) ([string]$text.title)) })
         }
     }
     if ($newItems.Count -gt 0) {
@@ -421,7 +420,7 @@ function Invoke-VxBiosOneClickPlanJob($Params) {
             if ($opt.ContainsKey($id)) { $menu = @($text.steps) } else { $menu = @((Select-VxPlanSteps $text ([string]$rep.vendor) ([string]$rep.cpuVendor)).steps) }
         }
         $pol = Get-VxBiosGoalPolicy $id
-        $o = [ordered]@{ goal = $id; title = [string]$s.title; way = [string]$s.way; reason = [string]$s.reason; risk = [string]$s.risk; preselected = [bool]$s.preselected
+        $o = [ordered]@{ goal = $id; title = [string]$s.title; way = [string]$s.way; reason = (Remove-VxReasonEcho ([string]$s.reason) ([string]$s.title) ([string](Get-VxProp $s 'levelText' ''))); risk = [string]$s.risk; preselected = [bool]$s.preselected
             optional = ([bool]$pol.optional -or [string](Get-VxProp $s 'section' '') -eq 'optional'); level = [string](Get-VxProp $s 'levelText' ''); menu = $menu; measurable = (Test-VxBiosGoalMeasurable $id); siteCode = $(if ($opt.ContainsKey($id)) { [string]$opt[$id].siteCode } else { '' }) }
         [void]$goals.Add($o)
         if ([bool]$s.preselected -and [string]$s.way -eq 'menu') { $watch.Add($id); if (-not $o.measurable) { $unm.Add($id) } }
@@ -448,29 +447,4 @@ function Invoke-VxBiosOneClickPlanJob($Params) {
     Write-VxLog 'ok' ('Ein-Klick-Plan: {0} Ziele, davon {1} für die BIOS-Liste.' -f $goals.Count, $watch.Count)
     Set-VxProgress 1 'Fertig'
     return $out
-}
-
-# ------------------------------------------------------------------ bios-download-poll
-
-# Local only (no network): is there a fitting BIOS file in the download folder yet? The UI asks every few seconds while it waits.
-function Invoke-VxBiosDownloadPollJob($Params) {
-    $data = Import-VxBiosData
-    $raw = Get-VxBiosRaw
-    $facts = ConvertTo-VxBiosFacts $raw @() $data
-    $id = Get-VxBiosUpdateIdentity $raw $facts
-    $v = [string]$id.vendor
-    if (-not (Test-VxBoardVendor $v)) { return [ordered]@{ ok = $false; found = $false; candidates = @(); best = $null; message = 'Nur für Mainboards von ASUS, MSI, Gigabyte und ASRock.' } }
-    $c = @(Get-VxBoardDownloadsCandidates $id $v)
-    # is the file newer than the BIOS of this PC? ($null = cannot tell) - a file that is not newer is not flashed "by the way"
-    $c = @($c | ForEach-Object {
-            $x = $_
-            $newer = $null
-            if ([string]$x.version) { try { $cmp = Compare-VxBoardVersion ([string]$x.version) ([string]$facts.bios.version); if ($null -ne $cmp) { $newer = ([int]$cmp -gt 0) } } catch { $newer = $null } }
-            $x['newer'] = $newer
-            $x
-        })
-    $fit = @($c | Where-Object { [bool]$_.fits })
-    $best = $null
-    if ($fit.Count -gt 0) { $best = $fit[0] }
-    return [ordered]@{ ok = $true; found = ($null -ne $best); candidates = $c; best = $best; vendor = $v; polledAt = (Get-VxNowIso) }
 }

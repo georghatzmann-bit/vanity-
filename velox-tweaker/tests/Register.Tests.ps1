@@ -16,7 +16,12 @@ Test-Case 'register' 'Register: gültig – keine Seite in zwei Bereichen, kein 
     Assert-Equal 0 $p.Count ('Probleme: ' + ($p -join ' | '))
     Assert-True (@($r.capabilities).Count -ge 20) 'Fähigkeiten vorhanden'
     $nav = @(@($r.hubs) | Where-Object { -not [bool](Get-VxProp $_ 'foot' $false) })
-    Assert-True ($nav.Count -le 7) ('höchstens 7 Bereiche in der Seitenleiste, sind ' + $nav.Count)
+    # owner-approved in 4.2.3: BIOS is an area of its own - the budget is 8 areas (docs/V4-ARCHITECTURE.md section 3)
+    Assert-True ($nav.Count -le 8) ('höchstens 8 Bereiche in der Seitenleiste, sind ' + $nav.Count)
+    Assert-True (@($nav | Where-Object { [string]$_.id -eq 'bios' }).Count -eq 1 -and @(@($nav | Where-Object { [string]$_.id -eq 'bios' })[0].pages | ForEach-Object { [string]$_.id }) -join ',' -eq 'bios,bios-update') 'BIOS ist ein eigener Bereich mit BIOS-Check und BIOS-Update'
+    Assert-True (@(@($nav | Where-Object { [string]$_.id -eq 'health' })[0].pages | Where-Object { [string]$_.id -like 'bios*' }).Count -eq 0) 'Gesundheit hat keinen BIOS-Reiter mehr (nichts doppelt)'
+    $ix = @($nav | ForEach-Object { [string]$_.id })
+    Assert-True ($ix.IndexOf('bios') -eq $ix.IndexOf('network') + 1 -and $ix.IndexOf('health') -eq $ix.IndexOf('bios') + 1) ('BIOS steht zwischen Netzwerk und Gesundheit: ' + ($ix -join ','))
     Assert-Equal 1 @(@($r.hubs) | Where-Object { [bool](Get-VxProp $_ 'foot' $false) }).Count 'genau ein Bereich am Fuß (Einstellungen)'
     # the rules really bite: the same file with a planted duplicate is rejected
     $bad = ConvertFrom-VxJsonText (ConvertTo-VxJson $r)

@@ -289,8 +289,10 @@ function Get-VxAnalyzeSimAnswer($A, [string]$Goal, [string]$Text, [bool]$AllowRi
         if (@($g.ways) -contains 'wmi') { $way = 'wmi'; $hasWmi = $true } else { $hasMenu = $true }
         $lv = 'on'
         if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'level' '')) { $lv = [string]$g.level }
-        $rs = ([string]$g.title + ': ' + [string]$g.note)
-        if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'why' '')) { $rs = ([string]$g.title + ': ' + (Get-VxPlanFirstSentence ([string]$g.why)) + ' Stufe: ' + [string]$g.levelText + '.') }
+        # the reason only: the UI shows the title (and the level) beside it - a reason that repeats them reads "Titel: Titel: ..." (fixed in 4.2.3)
+        $rs = [string]$g.note
+        if ([bool](Get-VxProp $g 'optional' $false) -and [string](Get-VxProp $g 'why' '')) { $rs = (Get-VxPlanFirstSentence ([string]$g.why)) }
+        if (-not $rs) { $rs = (Get-VxPlanFirstSentence ([string](Get-VxProp $g 'why' ''))) }
         $steps += [ordered]@{ goal = [string]$g.goal; way = $way; level = $lv; reason = $rs }
         if ($steps.Count -ge 7) { break }
     }
@@ -347,6 +349,29 @@ function Get-VxAnalyzeWayLabel([string]$Way) {
     return $Way
 }
 
+# A reason that starts with the title of its own step ("RAM-Profil an (XMP / EXPO): Laut ...") - the model (and the Testmodus answer up to
+# 4.2.2) wrote it that way, and every UI line puts the title in front itself, so the page read "Titel: Titel: ...". The title (and a
+# trailing "Stufe: <level>." that the UI also shows on its own) is cut off here, once, for every consumer of the analysis.
+function Remove-VxReasonEcho([string]$Reason, [string]$Title, [string]$LevelText = '') {
+    $r = ([string]$Reason).Trim()
+    $t = ([string]$Title).Trim()
+    for ($i = 0; $i -lt 2 -and $t; $i++) {
+        if ($r.Length -gt $t.Length -and $r.StartsWith($t, [StringComparison]::OrdinalIgnoreCase)) {
+            $rest = $r.Substring($t.Length)
+            $m = [regex]::Match($rest, '^\s*[:\u2013\u2014-]\s*')
+            if ($m.Success) { $r = $rest.Substring($m.Length).Trim() } else { break }
+        } else { break }
+    }
+    $lt = ([string]$LevelText).Trim()
+    if ($lt) {
+        foreach ($tail in @((' Stufe: ' + $lt + '.'), (' Stufe: ' + $lt), (' (Stufe: ' + $lt + ')'))) {
+            if ($r.Length -gt $tail.Length -and $r.EndsWith($tail, [StringComparison]::OrdinalIgnoreCase)) { $r = $r.Substring(0, $r.Length - $tail.Length).Trim(); break }
+        }
+    }
+    if ($r.Length -gt 0) { $r = $r.Substring(0, 1).ToUpperInvariant() + $r.Substring(1) }
+    return $r
+}
+
 function Get-VxAnalyzeClip([string]$Text, [int]$Max = 400) {
     $t = ([string]$Text -replace '[\x00-\x08\x0B\x0C\x0E-\x1F<>]', ' ').Trim()
     if ($t.Length -gt $Max) { $t = $t.Substring(0, $Max - 1) + '…' }
@@ -372,7 +397,7 @@ function ConvertTo-VxAnalysisResult($Parsed, $A, $Model, [string]$Goal, [string]
         if ($known.Count -eq 0) { & $drop 'game' $gid 'Dieses Spiel hat VELOX auf deinem PC nicht erkannt.'; continue }
         if ($seenG.ContainsKey($gid)) { continue }
         $seenG[$gid] = $true
-        [void]$games.Add([ordered]@{ id = $gid; name = [string]$known[0].name; level = 'auto'; reason = (Get-VxAnalyzeClip (Get-VxProp $g 'reason' '')) })
+        [void]$games.Add([ordered]@{ id = $gid; name = [string]$known[0].name; level = 'auto'; reason = (Get-VxAnalyzeClip (Remove-VxReasonEcho ([string](Get-VxProp $g 'reason' '')) ([string]$known[0].name))) })
     }
     # ---- BIOS goals
     $steps = New-Object System.Collections.ArrayList
@@ -403,7 +428,7 @@ function ConvertTo-VxAnalysisResult($Parsed, $A, $Model, [string]$Goal, [string]
         if ([bool]$pol.whenNeeded -and @($g.neededBy).Count -gt 0) { $pre = $true }
         if ([bool]$pol.hintOnly) { $pre = $false }
         $opt = ([bool](Get-VxProp $g 'optional' $false))
-        [void]$steps.Add([ordered]@{ goal = $gid; title = [string]$g.title; way = $way; wayLabel = (Get-VxAnalyzeWayLabel $way); reason = (Get-VxAnalyzeClip (Get-VxProp $s 'reason' '')); risk = $risk
+        [void]$steps.Add([ordered]@{ goal = $gid; title = [string]$g.title; way = $way; wayLabel = (Get-VxAnalyzeWayLabel $way); reason = (Get-VxAnalyzeClip (Remove-VxReasonEcho ([string](Get-VxProp $s 'reason' '')) ([string]$g.title) ([string](Get-VxProp $g 'levelText' '')))); risk = $risk
                 preselected = $pre; auto = ($way -eq 'wmi'); neededBy = @($g.neededBy); optional = $opt; section = [string]$g.section; level = $(if ($lvl) { $lvl.ToLowerInvariant() } else { 'on' }); levelText = [string](Get-VxProp $g 'levelText' '') })
     }
     # ---- BIOS update
@@ -594,7 +619,7 @@ function Invoke-VxAiAnalyzeApplyJob($Params) {
                     $of = Get-VxBiosUpdateOfferFile
                     $offer = $null
                     if ([IO.File]::Exists($of)) { $offer = Read-VxJsonFile $of }
-                    if ($null -eq $offer) { $report.steps += [ordered]@{ step = 'bios-update'; ok = $false; text = 'Es liegt kein geprüftes Update-Angebot vor – prüfe unter Gesundheit › BIOS-Check noch einmal.' }; break }
+                    if ($null -eq $offer) { $report.steps += [ordered]@{ step = 'bios-update'; ok = $false; text = 'Es liegt kein geprüftes Update-Angebot vor – prüfe unter BIOS › BIOS-Update noch einmal.' }; break }
                     $r = Invoke-VxBiosUpdateApplyJob ([pscustomobject]@{ confirm = $true; acknowledged = $true; token = [string]$offer.token; password = '' })
                     $report.update = $r
                     $report.steps += [ordered]@{ step = 'bios-update'; ok = [bool]$r.ok; text = [string]$r.message }
@@ -613,7 +638,7 @@ function Invoke-VxAiAnalyzeApplyJob($Params) {
     if ($null -ne $an.bios.update -and ($null -eq $upd) -and [string]$an.bios.update.way -eq 'usb-stick') {
         [void]$nx.Add([ordered]@{ id = 'usb-stick'; title = 'USB-Stick für das BIOS-Update vorbereiten'; text = 'Du wählst den Stick, VELOX lädt und prüft die Datei, legt sie darauf und startet den Neustart ins BIOS. Geflasht wird im BIOS von dir.'; page = 'bios' })
     } elseif ($null -ne $an.bios.update -and $null -eq $upd -and [string]$an.bios.update.way -eq 'vendor-update') {
-        [void]$nx.Add([ordered]@{ id = 'bios-update'; title = 'BIOS-Update starten'; text = 'Das BIOS-Update brauchte noch dein ausdrückliches Ja (Netzteil dran, nichts ausschalten). Du startest es unter Gesundheit › BIOS-Check.'; page = 'bios' })
+        [void]$nx.Add([ordered]@{ id = 'bios-update'; title = 'BIOS-Update starten'; text = 'Das BIOS-Update brauchte noch dein ausdrückliches Ja (Netzteil dran, nichts ausschalten). Du startest es unter BIOS › BIOS-Update.'; page = 'bios-update' })
     }
     $report.next = $nx.ToArray()
     $report.ok = (@($report.steps | Where-Object { -not $_.ok }).Count -eq 0)

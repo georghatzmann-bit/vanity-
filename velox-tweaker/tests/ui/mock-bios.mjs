@@ -39,15 +39,16 @@ const pad = (n) => String(n).padStart(2, '0');
 const isoNow = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
 
 // scenario: which fake PC the settings part reports (asus = read-only, the default); update: which fake PC the update part reports
-const B = { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false, dropped: false, polls: 0 };
-export function resetBiosAuto() { Object.assign(B, { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false, dropped: false, polls: 0 }); }
+const B = { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false, dropped: false, polls: 0, refuse: false, fetched: null };
+export function resetBiosAuto() { Object.assign(B, { scenario: 'asus', update: 'asus', pending: [], rebooted: false, applied: null, updPending: false, updDone: false, calls: [], watch: [], stick: null, stickDone: false, dropped: false, polls: 0, refuse: false, fetched: null }); }
 export function setBiosAuto(body) {
   if (body.reset) resetBiosAuto();
   if (body.scenario && hasScenario(body.scenario)) B.scenario = body.scenario;
   if (body.update && (sample().update[body.update] || flashOf(body.update))) B.update = body.update;
   if (body.reboot) B.rebooted = true;
   if ('drop' in body) B.dropped = !!body.drop;   // VELOX 4.2: the user put the BIOS file into the download folder
-  return { scenario: B.scenario, update: B.update, calls: B.calls.slice(), polls: B.polls, dropped: B.dropped };
+  if ('refuse' in body) B.refuse = !!body.refuse;   // VELOX 4.2.3: the vendor says no to VELOX's own download (-> the hand-off)
+  return { scenario: B.scenario, update: B.update, calls: B.calls.slice(), polls: B.polls, dropped: B.dropped, refuse: B.refuse };
 }
 const S = () => sample()[B.scenario] || flashOf(B.scenario);
 /** The board scenarios (VELOX 4.1) have their own sample; 'asus' also keeps the settings/update parts of the BIOS-Automatik sample. */
@@ -229,11 +230,32 @@ Object.assign(biosAutoJobs, {
   async 'bios-download-poll'(p, ctx) {
     B.polls++;
     await ctx.tick(0.1);
+    if (B.fetched) { const c = fileCand(B.fetched, 'velox'); return { ok: true, found: true, candidates: [c], best: c, polledAt: isoNow() }; }   // VELOX fetched it itself
     const pl = flashOf(B.update) && flashOf(B.update).poll;
-    if (!pl) return { ok: true, found: false, candidates: [], best: null };
+    if (!pl) {
+      // the vendor said no to VELOX's own download: after the user's one click on Download the file is in the Download folder
+      const ff = F().check.flash && F().check.flash.file;
+      if (B.refuse && B.dropped && ff) { const c = fileCand({ name: ff.name, version: ff.version, path: 'C:\\Users\\Gamer\\Downloads\\' + ff.name, hashChecked: false }, 'downloads'); return { ok: true, found: true, candidates: [c], best: c, polledAt: isoNow() }; }
+      return { ok: true, found: false, candidates: [], best: null };
+    }
     return clone(B.dropped ? pl.found : pl.empty);
+  },
+  // ---- VELOX 4.2.3: VELOX's own honest download first; a "no" of the vendor -> the hand-off (the exact BIOS page, one click on Download)
+  async 'bios-file-fetch'(p, ctx) {
+    B.calls.push({ type: 'fetch', token: p.token });
+    const f = F();
+    if (!f.check.token || p.token !== f.check.token) throw new Error('Die Bestätigung gehört nicht zu diesem Angebot. Prüfe noch einmal auf ein BIOS-Update.');
+    ctx.step('Lade die BIOS-Datei vom Hersteller …', 0.4); await ctx.tick(0.4);
+    const a = flash().asus;
+    const fl = f.check.flash || {};
+    const handoff = B.update === 'asus' ? clone(a.fetchRefused.handoff) : { url: fl.supportUrl, vendorName: fl.vendorName, text: 'Klick auf der ' + fl.vendorName + '-Seite einmal auf Download – den Rest macht VELOX.' };
+    if (B.refuse) return Object.assign(clone(a.fetchRefused), { handoff });
+    const r = B.update === 'asus' ? clone(a.fetch) : { ok: true, name: fl.file.name, version: fl.file.version, path: 'C:\\ProgramData\\VELOX\\bios-files\\' + fl.file.name, hashChecked: !!fl.file.hasChecksum, reused: false, handoff };
+    B.fetched = r;
+    return r;
   }
 });
+const fileCand = (x, origin) => ({ name: x.name, path: x.path, version: x.version, fits: true, newer: true, reason: '', sizeText: '8 MB', modified: isoNow(), origin, hashChecked: !!x.hashChecked });
 
 export function biosAutoRoute(req, p, send, res) {
   if (p === '/api/bios/pending' && req.method === 'GET') { send(res, 200, pendingSummary()); return true; }

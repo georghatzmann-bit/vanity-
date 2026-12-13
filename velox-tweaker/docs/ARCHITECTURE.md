@@ -577,6 +577,8 @@ mixed; `custom` a value is neither (set by another tool); `na` not applicable/no
 | `bios-plan` | `{}` | `{ plan, reboot, pending }` (§7a, BIOS plan) - read-only: ALL goals in one list with the menu path of the board vendor |
 | `bios-usb-list` | `{}` | `{ drives:[ { letter, label, sizeText, fs, serial, eligible, reason } ] }` - read-only; removable drives only |
 | `bios-usb-prepare` | `{ confirm, acknowledged, drive, serial, source, target, token?, downloadPath? }` | `{ ok, drive, fileOnStick, ... }` - downloads + checks the BIOS file, THEN formats the chosen stick (FAT32) and copies; never flashes (§7a) |
+| `bios-file-fetch` | `{ token }` | `{ ok, path, name, version, hashChecked, reused, handoff }` or `{ ok:false, refused, badChecksum, message, handoff:{ url, vendorName, text } }` - 4.2.3: VELOX's own honest download of the offered file into `%ProgramData%\VELOX\bios-files` (official host, VELOX's own client name, checksum, board check, sidecar `<zip>.velox.json`); nothing on any stick yet. A "no" of the vendor is not worked around: `handoff` names the exact BIOS page of the board and the one click left (§7a) |
+| `bios-download-poll` | `{}` | `{ found, candidates, best }` - read-only, free: the fitting BIOS zips in VELOX's own folder and the Download folder, best first (fits, newest version, newest file); the UI polls it instead of a "neu lesen" button |
 | `bios-tool-open` | `{ tool }` | `{ ok, name, where }` - opens the installed vendor program (Armoury Crate, MSI Center, ...); never remote-controls it |
 | `bios-reboot` | `{ suspendBitLocker, watch? }` | `{ ok, simulated, bitlockerPaused, watching }` - `shutdown /r /fw /t 10` (§7a); `watch` = goal ids of the BIOS plan that bios-recheck verifies after the restart; simulate: logged only |
 | `score-check` | `{}` | `{ point, history }` - PC-Score 2.0 (§7d), read-only |
@@ -828,7 +830,23 @@ Everything here needs Claude Code (the gate of section 9b); without it the BIOS 
    - Honest: on a board without a Windows interface the last press stays with the user; the card says exactly which 2-3 keys (`lastPress.pressList`, plus the flash tool's keys with a stick) and which
      goals VELOX cannot measure from Windows (`unmeasurable`: PBO, fan profile, C-States, PCIe - shown after the restart as "nur im BIOS sichtbar").
    - Mock: `tests/ui/biosoneclick-sample.json` is the backend's own output (`VELOX_UPDATE_SNAPSHOTS=1 pwsh tests/Run-Tests.ps1 -Only biosone`); UI tests `tests/ui/bios-oneclick-tests.mjs`.
-5. UI fix on the way: `quiet()` of the BIOS page retries when another quiet job took the idle moment (several cards waited for the same one; the loser silently stayed empty).
+5. **VELOX 4.2.3 - BIOS area, tidied page, the download** (owner: "das Tab sieht zu viel und unsortiert aus", "die Version, die man runterladen muss, mehr automatisieren"):
+   - The BIOS is an area of its own (`bios`, between Netzwerk and Gesundheit) with the tabs **BIOS-Check** (`bios`, capability `bios.check`) and **BIOS-Update** (`bios-update`, capability
+     `bios.update`, `ui/js/pages/bios-update.js`). Old links (`#/bios`, Start, Dein Plan, PC-Doktor, Strg K) keep working.
+   - BIOS-Check, simple view: every item exactly once. Head card = status + ONE main action ("Alles vorbereiten" while that card is on screen, else "Neustart ins BIOS"), Handy / Drucken /
+     Neu prüfen once, one line for the update (link to the tab). "Alles vorbereiten" carries Claude Code's picks (menu paths folded, keys once, "Dazu N Windows-Anpassungen - ansehen");
+     the BIOS-Plan below lists only what the card does not ("Außerdem im BIOS prüfen"), sorted fehlt -> im BIOS prüfen -> optional; everything that fits plus the pure hints fold into one row
+     "Alles andere (N)". The fTPM hint points to the update tab. Erweitert stays the full reference (system, warnings, the checklist with every step, fine-tuning).
+   - "Titel: Titel: ..." is fixed at the root: `Remove-VxReasonEcho` (core/AiAnalyze.ps1) strips an echoed title and "Stufe: ..." from every reason of an analysis (also older stored ones),
+     the simulated answer never writes them, the UI strips once more (`stripTitle`).
+   - The file, in this order: (1) a fitting file of exactly the offered version that is already there (VELOX's own folder or the Download folder); (2) VELOX's own honest download
+     (`bios-file-fetch`); (3) only when the vendor says no: the exact BIOS page of the board (`biosPage` in `data/bios/board-flash.json`) opens in the normal browser - in the user's click,
+     via `window.open`, which the host hands to the default browser; Testmodus only records it in `window.__veloxOpened` - and the card says the one thing left: "Klick auf der
+     <Hersteller>-Seite einmal auf Download - den Rest macht VELOX." VELOX polls `bios-download-poll` (3 s; Testmodus 0.9 s) and the sticks (`bios-usb-list`), takes the only fitting stick
+     by itself (asks only when there are several), keeps the erase confirmation, then countdown and restart as before. No WebView2 download capture: the host's rule is "never a second
+     browser window inside the app", and it could not be tested here - the default browser + watching does the same without it.
+   - Never: faked browser headers or user agents, a hidden headless browser, CAPTCHA solving (`tests/BiosFlash.Tests.ps1` scans the core sources). VELOX never flashes.
+6. UI fix on the way: `quiet()` of the BIOS page retries when another quiet job took the idle moment (several cards waited for the same one; the loser silently stayed empty).
 
 #### BIOS checklist link format
 

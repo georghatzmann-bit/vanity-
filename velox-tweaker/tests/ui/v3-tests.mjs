@@ -38,11 +38,11 @@ export function registerV3(H) {
   const hubOf = (id) => REGISTER.hubs.find(h => h.pages.some(p => p.id === id));
   const reloaded = (page) => page.waitForFunction(() => document.documentElement.classList.contains('ready') && document.getElementById('splash').hidden, null, { timeout: 60000 });
 
-  test('Eine Oberfläche: sieben Bereiche plus Einstellungen für alle, kein Modus-Schalter; „Erweitert“ gilt pro Bereich und bleibt nach dem Neuladen', async (t) => {
+  test('Eine Oberfläche: acht Bereiche plus Einstellungen für alle, kein Modus-Schalter; „Erweitert“ gilt pro Bereich und bleibt nach dem Neuladen', async (t) => {
     const page = await openApp(t, 'overview');
     const hubs = await navHubs(page);
-    assert(hubs.join(',') === HUBS.join(',') && hubs.length <= 8, 'the sidebar is the register: ' + hubs);
-    assert((await page.$$eval('#nav .nav-item .nav-label', es => es.map(e => e.textContent)).then(a => a.join(','))) === 'Start,Optimieren,Spiele,Netzwerk,Gesundheit,KI,Rückgängig,Einstellungen', 'plain names');
+    assert(hubs.join(',') === HUBS.join(',') && hubs.filter(h => h !== 'settings').length <= 8, 'the sidebar is the register (at most eight areas, core/Register.ps1): ' + hubs);
+    assert((await page.$$eval('#nav .nav-item .nav-label', es => es.map(e => e.textContent)).then(a => a.join(','))) === 'Start,Optimieren,Spiele,Netzwerk,BIOS,Gesundheit,KI,Rückgängig,Einstellungen', 'plain names');
     assert((await page.$$('#nav .nav-group, #nav .nav-num')).length === 0, 'no groups, no page numbers');
     assert(await page.$eval('#nav .nav-foot .nav-item', a => a.dataset.hub === 'settings'), 'Einstellungen sits at the foot');
     assert(!(await page.$('[data-testid="mode-switch"], [data-testid="mode-profi"], #settings-link')), 'no Einfach | Profi switch and no gear in the header');

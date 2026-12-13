@@ -49,6 +49,12 @@ export function registerBiosAuto(H) {
     await goPage(page, 'bios');
     return page;
   }
+  /** 4.2.3: the update is a tab of its own in the area "BIOS" */
+  async function openUpdate(t) {
+    const page = await openApp(t, '');
+    await goPage(page, 'bios-update');
+    return page;
+  }
   const calls = async (t) => MOCK ? (await api(t.server, 'GET', '/__mock/biosauto')).json.calls : [];
 
   // ------------------------------------------------------------------ BIOS settings
@@ -138,19 +144,26 @@ export function registerBiosAuto(H) {
     });
   });
 
-  test('BIOS-Automatik: ASUS/MSI/Gigabyte/ASRock – ehrlicher Text statt Knopf, kein Einstellungs-Job, Update nur über den Stick (nie von VELOX geflasht)', async (t) => {
+  test('BIOS-Automatik: ASUS/MSI/Gigabyte/ASRock – ehrlicher Satz (einmal) statt Knopf, kein Einstellungs-Job, Update nur über den Stick (nie von VELOX geflasht)', async (t) => {
     await withPc(t, 'asus', async (tt) => {
       const page = await openBios(tt);
-      await page.waitForSelector('[data-testid="bios-settings"]:not([hidden])', { timeout: 60000 });
+      await page.waitForSelector('[data-testid="bios-plan"]:not([hidden]) .bp-item', { timeout: 60000 });
       const caps = (await api(tt.server, 'GET', '/api/bios/capabilities')).json;
-      assert(caps.settingsWritable === false && caps.readOnlyText, 'the backend says read-only: ' + JSON.stringify(caps));
-      const card = await text(page, '[data-testid="bios-settings"]');
-      assert(card.includes(caps.readOnlyText.slice(0, 40)), 'the card shows the backend text: ' + card.slice(0, 200));
+      assert(caps.settingsWritable === false && caps.readOnlyText && caps.boardFlash === true, 'the backend says read-only, update over the stick: ' + JSON.stringify(caps));
+      // 4.2.3: on a board VELOX cannot write to, the BIOS-Plan IS the way - no second card that only says "VELOX cannot set this here"
+      assert(await page.$eval('[data-testid="bios-settings"]', e => e.hidden), 'no settings card on a read-only board with a plan');
       const whole = await text(page, '.page-bios');
-      assert(whole.split(caps.readOnlyText.slice(0, 40)).length === 2, 'the vendor hint appears exactly once on the page');
+      assert(whole.split('ändert im BIOS nichts selbst').length === 2, 'the honest sentence appears exactly once: ' + (whole.split('ändert im BIOS nichts selbst').length - 1));
       assert(!/Dell-, HP- und Lenovo-PCs setzt es/.test(whole), 'and not a second time in the hero');
       assert(!(await page.$('[data-testid="bios-apply"]')) && !(await page.$('[data-testid="bios-goals"]')), 'no apply button, no goal list');
       assert(await page.$eval('[data-testid="bios-pending"]', e => e.hidden), 'no pending line');
+      // the update: one line on the check, the flow on its own tab
+      await page.waitForSelector('[data-testid="bios-update-line"]:not([hidden])', { timeout: 90000 });
+      // the line first says that VELOX is still looking, then names the version
+      await page.waitForFunction(() => /3646/.test((document.querySelector('[data-testid="bios-update-line"]') || {}).textContent || ''), null, { timeout: 90000 }).catch(() => null);
+      assert(/3646/.test(await text(page, '[data-testid="bios-update-line"]')), 'the update line names the new version: ' + await text(page, '[data-testid="bios-update-line"]'));
+      await page.click('[data-testid="bios-update-link"]');
+      await page.waitForSelector('.page[data-page="bios-update"]');
       // VELOX 4.1: the update is searched by itself here too (official source of the vendor); but VELOX never offers to FLASH a mainboard -
       // only the way over the stick (ui/js/pages/bios-flash.js, tests in bios-flash-tests.mjs), and the last press stays with the user
       await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 90000 });
@@ -165,7 +178,7 @@ export function registerBiosAuto(H) {
   // ------------------------------------------------------------------ BIOS update
   test('BIOS-Update: Angebot mit Quelle, Änderungsliste, Prüfliste; "Jetzt aktualisieren" nur mit Warn-Dialog und Pflicht-Haken; danach Neustart und Prüfung', async (t) => {
     await withPc(t, 'dell-update', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 90000 });
       assert(/1\.26\.1/.test(await text(page, '[data-testid="bios-update-latest"]')), 'new version: ' + await text(page, '[data-testid="bios-update-latest"]'));
       assert(/Quelle: .*Dell/i.test(await text(page, '[data-testid="bios-update"]')), 'names the official source');
@@ -205,7 +218,7 @@ export function registerBiosAuto(H) {
     if (!MOCK) return;   // the blocked state needs the battery to be low: the backend test (BiosAuto.Tests.ps1) covers it, the mock plays its output
     await withPc(t, 'dell', async (tt) => {
       await api(tt.server, 'POST', '/__mock/biosauto', { update: 'lenovo-blocked' });
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector('[data-testid="bios-update-status"][data-status="update-available"]', { timeout: 60000 });
       assert(await page.$eval('[data-testid="bios-update-go"]', e => e.disabled), 'the button is off');
       assert(/Noch nicht/.test(await text(page, '[data-testid="bios-update-blockers"]')) && /Akku|Netzteil/.test(await text(page, '[data-testid="bios-update-blockers"]')), 'says why: ' + await text(page, '[data-testid="bios-update-blockers"]'));
@@ -220,7 +233,9 @@ export function registerBiosAuto(H) {
   test('BIOS-Automatik: auch in der einfachen Ansicht – kein technischer Text, dieselben Knöpfe, Erweitert zeigt die Schnittstelle', async (t) => {
     await withPc(t, 'dell', async (tt) => {
       const page = await openBios(tt);
-      await page.waitForSelector('[data-testid="bios-goals"] .ba-goal', { timeout: 60000 });
+      // VELOX 4.2.3: with Claude Code ready the goals stand ONCE, in "Alles vorbereiten" - the settings card does not list them a second time
+      await page.waitForSelector('[data-testid="oc-card"]:not([hidden]) .oc-goal', { timeout: 60000 });
+      assert(await page.$eval('[data-testid="bios-settings"]', e => e.hidden || !e.getClientRects().length), 'no second list of the same goals');
       assert(!(await page.$('.ba-attr')) && !(await page.$('.ba-fine code')), 'no attribute names in the simple view');
       assert(!(await page.$('[data-testid="bios-update-tech"]')), 'no hashes in the simple view');
       await shot(page, 'v4-bios-einfach-1360');

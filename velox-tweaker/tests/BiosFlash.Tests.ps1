@@ -561,10 +561,73 @@ Test-Case 'biosflash' 'Fähigkeiten: boardFlash nur für ASUS / MSI / Gigabyte /
     }
 }
 
+# ==================================================================== VELOX 4.2.3: the honest download first, the hand-off only after a "no"
+
+Test-Case 'biosflash' 'bios-file-fetch: VELOX lädt die Datei zuerst selbst (ehrlich, Prüfsumme) in seinen BIOS-Ordner; der Stick nimmt genau diese Datei (Prüfsumme bleibt bestätigt); ein zweiter Aufruf lädt nicht noch einmal' {
+    $null = New-BfContext 'asus-update'
+    $c = Get-BfResult 'bios-update-check'
+    Assert-True ($c.flash.found -and [string]$c.token) 'Angebot da'
+    $j = Invoke-TestJob 'bios-file-fetch' @{ token = 'falsch' }
+    Assert-Equal 'error' $j.status 'falscher Token: abgelehnt'
+    Assert-Equal 0 @(Get-BfCalls | Where-Object { $_ -match '^download' }).Count 'nichts geladen'
+    $f = Get-BfResult 'bios-file-fetch' @{ token = [string]$c.token }
+    Assert-True ($f.ok -and $f.hashChecked -and -not $f.reused) 'geladen und Prüfsumme stimmt'
+    Assert-True ([IO.File]::Exists([string]$f.path) -and [IO.File]::Exists([string]$f.path + '.velox.json')) 'Datei + Begleitdatei im BIOS-Ordner'
+    Assert-True (([string]$f.path).StartsWith((Get-VxBiosFilesDir))) 'nur im eigenen Ordner von VELOX'
+    Assert-Equal 1 @(Get-BfCalls | Where-Object { $_ -match '^download https://dlcdnets\.asus\.com/' }).Count 'genau ein Download, nur vom Download-Server des Herstellers'
+    $poll = Get-BfResult 'bios-download-poll'
+    Assert-True ($poll.found -and $poll.best.origin -eq 'velox' -and $poll.best.hashChecked -and $poll.best.path -eq $f.path) 'die Abfrage findet die eigene Datei als beste'
+    $again = Get-BfResult 'bios-file-fetch' @{ token = [string]$c.token }
+    Assert-True ($again.ok -and $again.reused) 'schon da: wird wiederverwendet'
+    Assert-Equal 1 @(Get-BfCalls | Where-Object { $_ -match '^download' }).Count 'kein zweiter Download'
+    $p = Get-BfPrepParams $c
+    $p.source = 'downloads'; $p.token = ''; $p.downloadPath = [string]$f.path
+    $r = Get-BfResult 'bios-usb-prepare' $p
+    Assert-True ($r.ok -and $r.checksumChecked -and $r.fileOnStick -eq 'ROG-STRIX-B550-F-GAMING-ASUS-3646.CAP') 'Stick aus der eigenen Datei, Prüfsumme bestätigt'
+    Assert-Equal 1 @(Get-BfCalls | Where-Object { $_ -match '^download' }).Count 'der Stick-Schritt lädt nicht noch einmal'
+    # a changed file is no longer "checked"
+    [IO.File]::AppendAllText([string]$f.path, 'x')
+    $poll2 = Get-BfResult 'bios-download-poll'
+    Assert-True (-not [bool]@($poll2.candidates | Where-Object { $_.origin -eq 'velox' })[0].hashChecked) 'veränderte Datei gilt nicht mehr als geprüft'
+}
+
+Test-Case 'biosflash' 'bios-file-fetch: sagt der Hersteller nein, kommt die Übergabe - die genaue BIOS-Seite des Boards (nicht die Startseite) und der eine Satz für den Nutzer; eine falsche Prüfsumme ist keine Übergabe' {
+    $null = New-BfContext 'asus-update'
+    $c = Get-BfResult 'bios-update-check'
+    (Get-BfSim).update.board.downloadFails = $true
+    $f = Get-BfResult 'bios-file-fetch' @{ token = [string]$c.token }
+    Assert-True (-not $f.ok -and $f.refused -and -not $f.badChecksum) 'abgelehnt -> Übergabe'
+    Assert-True ($f.handoff.url -like 'https://www.asus.com/supportonly/*/helpdesk_bios/' -and $f.handoff.url -match 'B550-F') ('genaue BIOS-Seite: ' + $f.handoff.url)
+    Assert-True ($f.handoff.text -match 'einmal auf Download' -and $f.handoff.text -match 'den Rest macht VELOX') ('ein Satz: ' + $f.handoff.text)
+    Assert-Equal 0 @(Get-ChildItem -LiteralPath (Get-VxBiosFilesDir) -Filter '*.zip' -ErrorAction SilentlyContinue).Count 'nichts Halbes im BIOS-Ordner'
+    $null = New-BfContext 'asus-update'
+    $c = Get-BfResult 'bios-update-check'
+    (Get-BfSim).update.board.hash = 'wrong'
+    $f = Get-BfResult 'bios-file-fetch' @{ token = [string]$c.token }
+    Assert-True (-not $f.ok -and $f.badChecksum -and -not $f.refused -and $f.message -match 'Prüfsumme') 'falsche Prüfsumme: verworfen, keine Übergabe zur selben Datei'
+    # the hand-off never pretends to be a browser: no faked user agent, no hidden browser anywhere in the download code
+    foreach ($n in @('BiosFlash.ps1', 'BiosBoard.ps1', 'BiosUpdateVendors.ps1')) {
+        $src = [IO.File]::ReadAllText((Join-Path (Join-Path $AppRoot 'core') $n), [Text.Encoding]::UTF8)
+        foreach ($bad in @('Mozilla/', 'Chrome/', 'AppleWebKit', '--headless', 'puppeteer', 'selenium', 'captcha-solver', '2captcha')) { Assert-True ($src.IndexOf($bad, [StringComparison]::OrdinalIgnoreCase) -lt 0) ($n + ' enthält nie ' + $bad) }
+    }
+}
+
+Test-Case 'biosflash' 'Genaue BIOS-Seite je Hersteller: ASUS helpdesk_bios, MSI #bios, Gigabyte #support-dl-bios, ASRock #BIOS; ohne Boardnamen die allgemeine Support-Seite' {
+    $null = New-BfContext 'asus-update'
+    $bf = Get-VxBoardFlashData
+    $id = @{ model = 'B650 AORUS ELITE AX'; slug = 'B650-AORUS-ELITE-AX-rev-10'; platform = 'AMD'; key = 'B650AORUSELITEAX' }
+    Assert-Equal 'https://www.gigabyte.com/Motherboard/B650-AORUS-ELITE-AX-rev-10/support#support-dl-bios' (Get-VxBoardBiosPageUrl $id $bf.vendors.gigabyte) 'Gigabyte'
+    Assert-Equal 'https://www.msi.com/Motherboard/B650-AORUS-ELITE-AX-rev-10/support#bios' (Get-VxBoardBiosPageUrl $id $bf.vendors.msi) 'MSI'
+    Assert-Equal 'https://www.asus.com/supportonly/B650%20AORUS%20ELITE%20AX/helpdesk_bios/' (Get-VxBoardBiosPageUrl $id $bf.vendors.asus) 'ASUS'
+    Assert-Equal 'https://www.asrock.com/MB/AMD/B650%20AORUS%20ELITE%20AX/index.asp#BIOS' (Get-VxBoardBiosPageUrl $id $bf.vendors.asrock) 'ASRock'
+    Assert-Equal ([string]$bf.vendors.gigabyte.supportUrl) (Get-VxBoardBiosPageUrl @{ model = ''; slug = ''; platform = '' } $bf.vendors.gigabyte) 'ohne Namen: allgemeine Seite'
+    foreach ($v in @('asus', 'msi', 'gigabyte', 'asrock')) { Assert-True (([string]$bf.vendors.$v.biosPage).StartsWith('https://')) ($v + ': https') }
+}
+
 # ==================================================================== mock data = backend (tests/ui/biosflash-sample.json)
 
 Test-Case 'biosflash' 'Mock-Daten = Backend (tests/ui/biosflash-sample.json): Prüfung, Sticks, Vorbereiten, BIOS-Plan, Nachprüfung je Fake-PC' {
-    $volatile = @('scanned', 'checkedAt', 'durationMs', 'appliedAt', 'startedAt', 'at', 'backupId', 'bootTime', 'modified')
+    $volatile = @('scanned', 'checkedAt', 'durationMs', 'appliedAt', 'startedAt', 'at', 'backupId', 'bootTime', 'modified', 'polledAt')   # polledAt: when the download folder was looked at (4.2.3)
     function ConvertTo-BfCanon($o) {
         if ($null -eq $o) { return $null }
         if ($o -is [string]) { return (($o -replace '\d{14}', '00000000000000') -replace 'velox-test-[a-z]+-[0-9a-f]{8}', 'velox-test-x-00000000') }
@@ -604,6 +667,14 @@ Test-Case 'biosflash' 'Mock-Daten = Backend (tests/ui/biosflash-sample.json): Pr
     $sim = Get-BfSim; foreach ($i in $ids) { $sim.overlay[$i] = $true }
     $a.watch.recheckDone = Get-BfResult 'bios-recheck' @{ simulateReboot = $true }
     $a.caps = Get-VxBiosCapabilities
+    $null = New-BfContext 'asus-update'
+    $c1 = Get-BfResult 'bios-update-check'
+    $a.fetch = Get-BfResult 'bios-file-fetch' @{ token = [string]$c1.token }
+    $a.fetchPoll = Get-BfResult 'bios-download-poll'
+    $null = New-BfContext 'asus-update'
+    $c1 = Get-BfResult 'bios-update-check'
+    (Get-BfSim).update.board.downloadFails = $true
+    $a.fetchRefused = Get-BfResult 'bios-file-fetch' @{ token = [string]$c1.token }
     $out['asus'] = $a
     # --- MSI MAG B650 TOMAHAWK WIFI (the page is a SYNTHETIC example), PCIe link too low in the plan
     $null = New-BfContext 'msi-update'

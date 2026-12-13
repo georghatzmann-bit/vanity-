@@ -17,11 +17,15 @@ export function registerBiosFlash(H) {
   const PCS = {
     asus: { bios: 'asus-5800x3d', auto: 'asus-update', mock: { scenario: 'asus', update: 'asus' } },
     msi: { bios: 'msi-b650-pcie-low', auto: 'msi-update', mock: { scenario: 'msi', update: 'msi' } },
-    'msi-blocked': { bios: 'msi-7800x3d', auto: 'msi-blocked', mock: { scenario: 'msi-blocked', update: 'msi-blocked' } }
+    'msi-blocked': { bios: 'msi-7800x3d', auto: 'msi-blocked', mock: { scenario: 'msi-blocked', update: 'msi-blocked' } },
+    // 4.2.3: the update is there, but the vendor says no to VELOX's own download of the file
+    'asus-refused': { bios: 'asus-5800x3d', auto: 'asus-refused', mock: { scenario: 'asus', update: 'asus', refuse: true } }
   };
 
   /** fn(tt) with the test context pointed at the fake PC `name` (a server of its own in --real). setup(server) runs before the page opens. */
-  async function withPc(t, name, fn, { einfach = false, setup } = {}) {
+  // cc: false = this PC without Claude Code (the free BIOS-Plan path: with Claude Code ready, "Alles vorbereiten" is the one main action instead)
+  const noCliPath = (process.env.PATH || '').split(path.delimiter).filter(p => p && !fs.existsSync(path.join(p, 'claude')) && !fs.existsSync(path.join(p, 'claude.cmd'))).join(path.delimiter);
+  async function withPc(t, name, fn, { einfach = false, setup, cc = true } = {}) {
     const n0 = t.contexts.length;
     const closeMine = async () => { for (const c of t.contexts.splice(n0)) { try { await c.close(); } catch { /* closed */ } } };
     const pc = PCS[name];
@@ -30,9 +34,10 @@ export function registerBiosFlash(H) {
       await api(t.server, 'POST', '/__mock/reset').catch(() => {});
       await api(t.server, 'POST', '/__mock/biosauto', Object.assign({ reset: true }, pc.mock));
       await prep(t.server, einfach);
-      try { return await fn(t); } finally { await closeMine(); await api(t.server, 'POST', '/__mock/biosauto', { reset: true }).catch(() => {}); }
+      if (!cc) await api(t.server, 'POST', '/__mock/ai', { claudeCode: 'missing' });
+      try { return await fn(t); } finally { await closeMine(); await api(t.server, 'POST', '/__mock/biosauto', { reset: true }).catch(() => {}); if (!cc) await api(t.server, 'POST', '/__mock/ai', { claudeCode: 'ready' }).catch(() => {}); }
     }
-    const s = await startServer([], { keepMode: true, env: { VELOX_BIOS_FIXTURE: pc.bios, VELOX_BIOSAUTO_FIXTURE: pc.auto } });
+    const s = await startServer([], { keepMode: true, env: Object.assign({ VELOX_BIOS_FIXTURE: pc.bios, VELOX_BIOSAUTO_FIXTURE: pc.auto }, cc ? {} : { PATH: noCliPath, VELOX_CLAUDE_CLI: '' }) });
     try {
       await prep(s, einfach);
       if (setup) await setup(s);
@@ -50,13 +55,19 @@ export function registerBiosFlash(H) {
     await goPage(page, 'bios');
     return page;
   }
+  /** 4.2.3: the update has its own tab in the area "BIOS" */
+  async function openUpdate(t) {
+    const page = await openApp(t, '');
+    await goPage(page, 'bios-update');
+    return page;
+  }
   const calls = async (t) => MOCK ? (await api(t.server, 'GET', '/__mock/biosauto')).json.calls : [];
   const FLASH = '[data-testid="bios-flash"]';
 
   // ------------------------------------------------------------------ the update card: ONE pattern
   test('BIOS-Update (ASUS): derselbe Aufbau für jeden Hersteller – Jetzt → Neu, Quelle, Weg, drei Schritte, EIN Hauptknopf, ehrlicher Satz; nur der Wechsel-Stick ist wählbar', async (t) => {
     await withPc(t, 'asus', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector(FLASH, { timeout: 90000 });
       assert(await page.$eval('[data-testid="bios-update-status"]', e => e.dataset.status === 'update-available'), 'update available');
       assert(/2803/.test(await text(page, '[data-testid="bios-update"] .ba-versions')) && /3646/.test(await text(page, '[data-testid="bios-update-latest"]')), 'Jetzt → Neu: ' + await text(page, '[data-testid="bios-update"] .ba-versions'));
@@ -88,7 +99,7 @@ export function registerBiosFlash(H) {
 
   test('BIOS-Update (ASUS): Stick vorbereiten – EINE Warnung mit Laufwerk, Name, Größe und Pflicht-Haken; Abbrechen startet nichts; danach drei Tasten im BIOS, „Neustart ins BIOS“, Nachprüfung', async (t) => {
     await withPc(t, 'asus', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector(FLASH, { timeout: 90000 });
       // cancel: nothing happens
       await page.click('[data-testid="bios-flash-go"]');
@@ -100,7 +111,8 @@ export function registerBiosFlash(H) {
       await shot(page, 'v41-bios-stick-confirm-1360');
       await page.click('.layer .dialog [data-action="cancel"]');
       await page.waitForSelector('.layer .dialog', { state: 'detached', timeout: 5000 }).catch(() => {});
-      if (MOCK) assert((await calls(tt)).length === 0, 'cancel starts nothing');
+      // the file is already fetched (VELOX's own honest download, harmless) - but cancel erases and copies nothing
+      if (MOCK) assert((await calls(tt)).filter(x => x.type !== 'fetch').length === 0, 'cancel starts nothing: ' + JSON.stringify(await calls(tt)));
       assert(!(await page.$(FLASH + ' [data-testid="bios-stick-done"]')), 'nothing prepared');
       // do it
       await page.click('[data-testid="bios-flash-go"]');
@@ -113,7 +125,14 @@ export function registerBiosFlash(H) {
       const keys = await page.$$eval('[data-testid="bios-flash-keys"] li', els => els.map(e => e.textContent));
       assert(keys.length === 3 && /F7/.test(keys[1]) && /EZ Flash 3/.test(keys[1]), 'the exact keys in the BIOS: ' + keys.join(' | '));
       assert(!(await page.$('[data-testid="bios-flash-go"]')), 'the main button is gone, the next one is "Neustart ins BIOS"');
-      if (MOCK) { const c = (await calls(tt)).filter(x => x.type === 'stick'); assert(c.length === 1 && c[0].drive === 'E:' && c[0].serial === 'A1B2C3D4' && c[0].source === 'official' && c[0].target === 'bios' && c[0].confirm === true && c[0].acknowledged === true, 'one prepare call with the stick, the serial and both confirmations: ' + JSON.stringify(c)); }
+      if (MOCK) {
+        const all = await calls(tt);
+        const f = all.filter(x => x.type === 'fetch');
+        assert(f.length === 1 && f[0].token, 'VELOX downloaded the file itself first, once, with the token of the offer: ' + JSON.stringify(f));
+        const c = all.filter(x => x.type === 'stick');
+        assert(c.length === 1 && c[0].drive === 'E:' && c[0].serial === 'A1B2C3D4' && c[0].source === 'downloads' && /bios-files/.test(c[0].downloadPath || '') && c[0].target === 'bios' && c[0].confirm === true && c[0].acknowledged === true, 'one prepare call with the stick, the serial, both confirmations and the file VELOX fetched: ' + JSON.stringify(c));
+        assert(all.indexOf(f[0]) < all.indexOf(c[0]), 'the download comes before the stick is erased');
+      }
       // the status line: a stick waits for the flash in the BIOS - not for a normal restart
       await page.waitForSelector('[data-testid="bios-pending"]:not([hidden])', { timeout: 15000 });
       assert(/jetzt im BIOS flashen/.test(await text(page, '[data-testid="bios-pending-title"]')), 'status line: ' + await text(page, '[data-testid="bios-pending-title"]'));
@@ -140,7 +159,7 @@ export function registerBiosFlash(H) {
 
   test('BIOS-Update (ASUS): Hersteller-Programm (Armoury Crate) wird nur geöffnet; Erweitert: Flashback mit dem Dateinamen, den ASUS verlangt', async (t) => {
     await withPc(t, 'asus', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector(FLASH, { timeout: 90000 });
       // Weg A
       await page.click('[data-testid="bios-ways"] .seg-btn[data-value="tool"]');
@@ -172,7 +191,7 @@ export function registerBiosFlash(H) {
 
   test('BIOS-Update (ASUS, Einfach): nur Schritte und ein Knopf – kein Erweitert-Teil, keine Prüfsummen', async (t) => {
     await withPc(t, 'asus', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector(FLASH, { timeout: 90000 });
       assert(!(await page.$('[data-testid="bios-flash-adv"]')) && !(await page.$('[data-testid="bios-flash-file"]')), 'no Erweitert part in the simple view');
       assert(!!(await page.$('[data-testid="bios-flash-go"]')) && (await page.$$('[data-testid="bios-flash-steps"] .bf-step')).length === 3, 'steps and the one button');
@@ -194,7 +213,7 @@ export function registerBiosFlash(H) {
       execFileSync('python3', ['-I', '-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED)\nz.writestr("E7D75AMS.K10",bytes(range(256))*16)\nz.writestr("Readme.txt","x")\nz.close()', path.join(dir, '7D75vK1.zip')]);
     };
     await withPc(t, 'msi-blocked', async (tt) => {
-      const page = await openBios(tt);
+      const page = await openUpdate(tt);
       await page.waitForSelector(FLASH + '[data-found="false"]', { timeout: 90000 });
       assert(await page.$eval('[data-testid="bios-update-status"]', e => e.dataset.status === 'unknown'), 'status unknown (not "manual", not an error)');
       const whole = await text(page, '[data-testid="bios-update"]');
@@ -202,6 +221,7 @@ export function registerBiosFlash(H) {
       assert(/^https:\/\//.test(await page.$eval('[data-testid="bios-support-link"]', e => e.href)), 'the official support link');
       assert(/Download-Ordner/.test(await text(page, '[data-testid="bios-fallback"]')), 'the download folder way');
       assert(!(await page.$('[data-testid="bios-update-go"]')), 'nothing VELOX could start');
+      assert(!/neu lesen|neu einlesen/i.test(await text(page, FLASH)), '4.2.3: no "neu lesen" buttons - VELOX watches by itself');
       // the file the user downloaded in the browser
       await page.waitForSelector('[data-testid="bios-downloads"] .bf-item[data-fits="true"]', { timeout: 15000 });
       assert(/7D75vK1\.zip/.test(await text(page, '[data-testid="bios-downloads"]')), 'found in the download folder');
@@ -218,6 +238,56 @@ export function registerBiosFlash(H) {
       if (MOCK) { const c = (await calls(tt)).filter(x => x.type === 'stick'); assert(c.length === 1 && c[0].source === 'downloads' && c[0].downloadPath, 'source downloads: ' + JSON.stringify(c)); }
       await shot(page, 'v41-bios-blocked-1360');
     }, { setup: async (s) => mkZip(s) });
+  });
+
+  // ------------------------------------------------------------------ 4.2.3: the vendor refuses VELOX's own download -> ONE click on the vendor's page, VELOX picks the file up by itself
+  test('BIOS-Update (Hersteller verweigert den Download): VELOX versucht es ehrlich, öffnet die BIOS-Seite, sagt den einen Klick – findet die Datei selbst und macht weiter', async (t) => {
+    await withPc(t, 'asus-refused', async (tt) => {
+      const page = await openUpdate(tt);
+      await page.waitForSelector(FLASH + '[data-found="true"]', { timeout: 90000 });
+      await page.evaluate(() => { window.__veloxOpened = []; });
+      assert(!(await page.$('[data-testid="bios-handoff"]')), 'before the try: no hand-off - VELOX downloads by itself first');
+      await page.click('[data-testid="bios-flash-go"]');
+      // the honest try was refused: the exact BIOS page of the board opens, the card says the ONE thing left in plain words
+      await page.waitForSelector('[data-testid="bios-handoff"]', { timeout: 30000 });
+      assert(!(await page.$('.layer .dialog [data-testid="bios-stick-ack"]')), 'no erase dialog without the file');
+      const say = await text(page, '[data-testid="bios-handoff"]');
+      assert(/^Klick auf der ASUS-Seite einmal auf Download – den Rest macht VELOX\.$/.test(say), 'the one action in plain words: ' + say);
+      const opened = await page.evaluate(() => window.__veloxOpened || []);
+      assert(opened.length === 1 && /^https:\/\/www\.asus\.com\/supportonly\/.*\/helpdesk_bios\/$/.test(opened[0]) && /B550-F/i.test(opened[0]), 'the exact BIOS page of the board opened once (Testmodus: only recorded): ' + JSON.stringify(opened));
+      assert(/^https:\/\/www\.asus\.com\//.test(await page.$eval('[data-testid="bios-support-link"]', e => e.href)), 'the link to open it again');
+      assert(await page.$('[data-testid="bios-downloads-wait"]'), 'VELOX says it is watching the download folder');
+      const btns = await page.$$eval(FLASH + ' button', els => els.map(e => e.textContent.trim()));
+      assert(!btns.some(b => /neu lesen|neu einlesen|erneut prüfen/i.test(b)), 'no "neu lesen" button: ' + btns.join(' | '));
+      assert(await page.$eval('[data-testid="bios-flash-go"]', e => e.disabled), 'the main button waits for the file');
+      await shot(page, 'v423-bios-handoff-1360');
+      // the user clicks Download on the vendor page - the browser puts the zip into the Download folder
+      if (MOCK) await api(tt.server, 'POST', '/__mock/biosauto', { drop: true });
+      else {
+        const dir = path.join(tt.server.dataRoot, 'Downloads'); fs.mkdirSync(dir, { recursive: true });
+        execFileSync('python3', ['-I', '-c', 'import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED)\nz.writestr("ROG-STRIX-B550-F-GAMING-ASUS-3646.CAP",bytes(range(256))*64)\nz.close()', path.join(dir, 'ROG-STRIX-B550-F-GAMING-ASUS-3646.zip')]);
+      }
+      // no click: VELOX notices it, checks that it fits and chooses it
+      await page.waitForSelector('[data-testid="bios-download-found"]', { timeout: 30000 });
+      assert(/ROG-STRIX-B550-F-GAMING-ASUS-3646\.(zip|CAP)/i.test(await text(page, '[data-testid="bios-download-found"]')) && /passt zu deinem Board/.test(await text(page, '[data-testid="bios-download-found"]')), 'found and fits: ' + await text(page, '[data-testid="bios-download-found"]'));
+      assert(!(await page.$('[data-testid="bios-handoff"]')), 'the hand-off is done');
+      assert(await page.$eval('[data-testid="bios-flash-go"]', e => !e.disabled), 'the one stick (E:) was taken by itself, the main button is ready');
+      assert(/Stick: E:/.test(await text(page, FLASH)), 'one usable stick: no list, just which one');
+      // the erase confirmation stays
+      await page.click('[data-testid="bios-flash-go"]');
+      await page.waitForSelector('.layer .dialog [data-testid="bios-stick-ack"]');
+      assert(/aus deinem Download-Ordner/.test(await text(page, '.layer .dialog')), 'the dialog names where the file came from');
+      await page.click('.layer .dialog [data-testid="bios-stick-ack"] >> xpath=ancestor::label[1]');
+      await page.click('.layer .dialog [data-testid="bios-stick-confirm"]');
+      await page.waitForSelector('[data-testid="bios-stick-done"]', { timeout: 90000 });
+      if (MOCK) {
+        const all = await calls(tt);
+        assert(all.filter(x => x.type === 'fetch').length === 1, 'one honest try, no retry loop against the vendor: ' + JSON.stringify(all));
+        const c = all.filter(x => x.type === 'stick');
+        assert(c.length === 1 && c[0].source === 'downloads' && /Downloads/.test(c[0].downloadPath || ''), 'the stick gets the file from the Download folder: ' + JSON.stringify(c));
+        assert((await api(tt.server, 'GET', '/__mock/biosauto')).json.polls >= 1, 'found by watching, not by a button');
+      }
+    }, { einfach: true });
   });
 
   // ------------------------------------------------------------------ the BIOS plan
@@ -247,7 +317,7 @@ export function registerBiosFlash(H) {
       await page.waitForTimeout(250);
       await shot(page, 'v41-bios-plan-1360');
       // restart into the BIOS with the ticked goals remembered
-      await page.click('[data-testid="bios-plan-reboot"]');
+      await page.click('[data-testid="bios-reboot"]');   // 4.2.3: the ONE main action of the page head
       await page.waitForSelector('.layer .dialog [data-action="confirm"]');
       assert(/ins BIOS neu starten/.test(await text(page, '.layer .dialog')), 'the existing restart dialog');
       await page.click('.layer .dialog [data-action="confirm"]');
@@ -266,7 +336,7 @@ export function registerBiosFlash(H) {
       else assert(lines.length >= 1 && lines.every(l => /^failed:/.test(l) && /F10/.test(l)), 'real fake PC: nothing was set -> honest "mit F10 gespeichert?": ' + lines.join(' | '));
       const page2 = page;
       await shot(page2, 'v41-bios-plan-rechecked-1360');
-    });
+    }, { cc: false });
   });
 
   test('BIOS-Plan (Einfach): keine riskante Gruppe, kein Feintuning; Drucken (alle Schritte offen, abgewählte weg), Handy-QR', async (t) => {
@@ -276,21 +346,21 @@ export function registerBiosFlash(H) {
       assert(!(await page.$('[data-testid="bios-plan-optional"]')), 'the risky group is behind Erweitert');
       assert((await page.$$('[data-testid="bios-plan"] .bp-item')).length >= 2, 'the list');
       // phone
-      await page.click('[data-testid="bios-plan-phone"]');
+      await page.click('[data-testid="bios-qr"]');   // 4.2.3: Handy and Drucken once, in the page head
       await page.waitForSelector('.layer .dialog [data-testid="bios-qr-code"] svg.qr');
       await page.click('.layer .dialog .btn-primary');
       await page.waitForSelector('.layer .dialog', { state: 'detached', timeout: 5000 }).catch(() => {});
       // print: the list prints with every step, the unticked item is gone, no buttons
       await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
       await page.click('.bp-item[data-id="ram-profile"] .cb');
-      await page.click('[data-testid="bios-plan-print"]');
+      await page.click('[data-testid="bios-print"]');
       assert(await page.evaluate(() => window.__printed === 1), 'window.print was called');
       await page.emulateMedia({ media: 'print' });
       const pr = await page.evaluate(() => {
         const vis = (el) => !!el && getComputedStyle(el).display !== 'none';
         const off = document.querySelector('.bp-item.is-off');
         const on = document.querySelector('.bp-item:not(.is-off) .bp-steps');
-        return { plan: vis(document.querySelector('[data-testid="bios-plan"]')), off: off ? vis(off) : null, steps: vis(on), btn: vis(document.querySelector('[data-testid="bios-plan-reboot"]')), checklist: vis(document.querySelector('.bs-list-card')) };
+        return { plan: vis(document.querySelector('[data-testid="bios-plan"]')), off: off ? vis(off) : null, steps: vis(on), btn: vis(document.querySelector('[data-testid="bios-reboot"]')), checklist: vis(document.querySelector('.bs-list-card')) };
       });
       await page.emulateMedia({ media: 'screen' });
       assert(pr.plan && pr.off === false && pr.steps && !pr.btn, 'print view: ' + JSON.stringify(pr));
@@ -306,6 +376,7 @@ export function registerBiosFlash(H) {
       assert(/PCI_E1 Link Speed/.test(await text(page, it)), 'the MSI menu path');
       assert(await page.$eval('[data-testid="bios-plan-cb-gpu-pcie"]', e => e.checked), 'preselected (safe)');
       assert(/MSI/.test(await text(page, '[data-testid="bios-plan"] .ba-desc')), 'the plan is for MSI');
+      await goPage(page, 'bios-update');
       await page.waitForSelector(FLASH, { timeout: 90000 });
       assert(/M-FLASH/.test(await text(page, FLASH)), 'M-FLASH named');
       assert(/Quelle/.test(await text(page, '[data-testid="bios-update"]')), 'source shown');

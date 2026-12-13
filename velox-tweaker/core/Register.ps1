@@ -96,7 +96,8 @@ function Get-VxRegisterProblems($Register = $null) {
         if ($simple -gt 3) { $out.Add("Bereich '$hid' zeigt ohne 'Erweitert' $simple Reiter - höchstens 3.") }
     }
     $navHubs = @(@($r.hubs) | Where-Object { -not [bool](Get-VxProp $_ 'foot' $false) })
-    if ($navHubs.Count -gt 7) { $out.Add("Die Seitenleiste hat $($navHubs.Count) Bereiche - höchstens 7 (plus Einstellungen unten).") }
+    # 8 since VELOX 4.2.3: the owner asked for BIOS as an area of its own ("am besten einen eigenen Tab oder eine Kategorie für den BIOS-Optimierer")
+    if ($navHubs.Count -gt 8) { $out.Add("Die Seitenleiste hat $($navHubs.Count) Bereiche - höchstens 8 (plus Einstellungen unten).") }
     $al = Get-VxProp $r 'aliases'
     if ($null -ne $al) {
         foreach ($p in $al.PSObject.Properties) {

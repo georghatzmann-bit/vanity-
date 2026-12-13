@@ -1,5 +1,5 @@
 {
-  "app": "4.2.2",
+  "app": "4.2.3",
   "catalog": {
     "tweaks": 505,
     "categories": 16,
@@ -479,6 +479,23 @@
       ]
     },
     {
+      "id": "bios",
+      "label": "BIOS",
+      "foot": false,
+      "tabs": [
+        {
+          "id": "bios",
+          "label": "BIOS-Check",
+          "advanced": false
+        },
+        {
+          "id": "bios-update",
+          "label": "BIOS-Update",
+          "advanced": false
+        }
+      ]
+    },
+    {
       "id": "health",
       "label": "Gesundheit",
       "foot": false,
@@ -491,11 +508,6 @@
         {
           "id": "cleanup",
           "label": "Aufräumen",
-          "advanced": false
-        },
-        {
-          "id": "bios",
-          "label": "BIOS-Check",
           "advanced": false
         },
         {

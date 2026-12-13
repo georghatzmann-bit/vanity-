@@ -290,17 +290,23 @@ export function registerAiGate(H) {
     }, { answer });
   });
 
-  test('KI-Analyse im BIOS-Check: läuft mit Claude Code von selbst, „VELOX hat deinen PC analysiert“, ein Klick öffnet den Plan; Einstellung schaltet es aus', async (t) => {
+  test('KI-Analyse im BIOS-Check: läuft mit Claude Code von selbst; EINE Karte „Alles vorbereiten“ trägt die Analyse, ein Klick führt zum ganzen Plan; Einstellung schaltet es aus', async (t) => {
     await ready(t, 'dell', async (tt) => {
       const page = await openApp(tt, 'bios');
-      await page.waitForSelector('[data-testid="an-card"]', { timeout: 30000 });
-      await page.waitForSelector('[data-testid="an-card"][data-state="ready"]', { timeout: 120000 });
-      const text = await page.textContent('[data-testid="an-card"]');
-      assert(/VELOX hat deinen PC analysiert – das passt zu deinem System/.test(text), 'headline: ' + text.slice(0, 200));
-      assert(await page.$('[data-testid="an-chips"] .an-chip'), 'counts as chips');
+      // VELOX 4.2.3: with Claude Code ready, the analysis and "Alles vorbereiten" are ONE card - the separate analysis card is not shown next to it
+      await page.waitForSelector('[data-testid="oc-card"]:not([hidden])', { timeout: 120000 });
+      await page.waitForFunction(() => /Claude Code hat (\d+ Punkte? fürs BIOS ausgewählt|deinen PC analysiert)/.test((document.querySelector('[data-testid="oc-sub"]') || {}).textContent || ''), null, { timeout: 120000 });
+      assert(!(await page.isVisible('[data-testid="an-card"]')), 'no second analysis card next to "Alles vorbereiten"');
+      assert(await page.isVisible('.bs-hero [data-testid="oc-go"]'), 'the one main action sits in the head card');
       await shot(page, 'state-aigate-bios-card');
       assert(!(await page.$(unlock)) && !(await page.$('[data-testid="an-free"]')), 'no unlock card while Claude Code is ready');
-      await page.click('[data-testid="an-open"]');
+      // the whole plan (Windows too) is one click away: the card links to it, the result page opens the ONE preview
+      await page.waitForSelector('[data-testid="oc-windows"]', { timeout: 30000 });
+      assert(/Dazu \d+ Windows-Anpassung/.test(await page.textContent('[data-testid="oc-windows"]')), 'the counts of the analysis are in the card');
+      await page.click('[data-testid="oc-windows"]');
+      await page.waitForSelector('[data-testid="advisor-result"]', { timeout: 30000 });
+      assert(/VELOX hat deinen PC analysiert – das passt zu deinem System/.test(await page.textContent('[data-testid="advisor-result"]')), 'headline of the analysis');
+      await page.click('[data-testid="plan-apply"]');
       await page.waitForSelector('[data-testid="an-plan"]', { timeout: 15000 });
       assert(/Dein Plan von Claude Code/.test(await page.textContent('.drawer')), 'the ONE preview opens');
       await page.click('[data-testid="an-cancel"]');

@@ -10,6 +10,10 @@
 #   bios-usb-prepare   { confirm, acknowledged, drive, serial, source, target, token?, downloadPath? }
 #                                              Datei holen + pruefen, DANN (erst dann) Stick formatieren + Datei kopieren
 #   bios-tool-open     { tool }               das installierte Hersteller-Programm oeffnen (kein Fernsteuern)
+#   bios-file-fetch    { token }              die geprüfte Datei ehrlich vom Hersteller laden (eigener User-Agent 'VELOX', kein
+#                                              Browser-Theater) und in VELOX' BIOS-Ordner legen. Lehnt der Hersteller ab, kommt
+#                                              { refused, handoff } zurück: die genaue BIOS-Seite fürs eine Klicken im Browser.
+#   bios-download-poll { }                    nur lesen: liegt die passende Datei schon da? (die UI fragt alle paar Sekunden)
 # Nur Funktionsdefinitionen.
 
 # ------------------------------------------------------------------ simulated stick / tools (Testmodus)
@@ -168,28 +172,84 @@ function Invoke-VxBiosToolOpenJob($Params) {
 
 # ------------------------------------------------------------------ what the update card shows (part of bios-update-check)
 
-# A file the user downloaded himself (browser) that looks like the BIOS of this board. -> [ { name; path; modified; sizeText; version; fits; reason } ]
+# VELOX's own folder for BIOS files it fetched itself (honest download, checksum checked). One sidecar <name>.velox.json per file.
+function Get-VxBiosFilesDir { return (Get-VxDataPath 'bios-files') }
+
+# The exact BIOS page of this board on the vendor's site (the BIOS tab, not the start page). Falls back to the general support page.
+function Get-VxBoardBiosPageUrl($Identity, $Bv) {
+    if ($null -eq $Bv) { return '' }
+    $t = [string](Get-VxProp $Bv 'biosPage' '')
+    $need = @()
+    if ($t.Contains('{model}')) { $need += [string]$Identity.model }
+    if ($t.Contains('{slug}')) { $need += [string]$Identity.slug }
+    if ($t.Contains('{platform}')) { $need += [string]$Identity.platform }
+    if ($t -and -not (@($need | Where-Object { -not $_ }).Count)) { return (Get-VxBoardFeedUrlFrom $t $Identity) }
+    $sp = [string](Get-VxProp $Bv 'supportPage' '')
+    if ($sp -and [string]$Identity.slug -and [string]$Identity.model) { return (Get-VxBoardFeedUrlFrom $sp $Identity) }
+    return [string]$Bv.supportUrl
+}
+
+# A BIOS package for this board: what VELOX fetched itself (bios-files) or what the user downloaded in the browser (Download folder).
+# -> [ { name; path; modified; sizeText; version; fits; reason; origin: velox|downloads; hashChecked } ], best first (fits, newest version, newest file)
 function Get-VxBoardDownloadsCandidates($Identity, [string]$Vendor) {
     $bf = Get-VxBoardFlashData
     $out = New-Object System.Collections.ArrayList
-    $dir = $null
-    try { $dir = Get-VxDoctorDownloadsDir } catch { $dir = $null }
-    if (Test-VxBiosFlashSimulated) { $bs = Get-VxBiosSimBoard; if ($null -ne $bs -and (Test-VxProp $bs 'downloadsDir')) { $dir = [string]$bs.downloadsDir } }
-    if (-not $dir -or -not [IO.Directory]::Exists($dir)) { return @() }
+    $dl = $null
+    try { $dl = Get-VxDoctorDownloadsDir } catch { $dl = $null }
+    if (Test-VxBiosFlashSimulated) { $bs = Get-VxBiosSimBoard; if ($null -ne $bs -and (Test-VxProp $bs 'downloadsDir')) { $dl = [string]$bs.downloadsDir } }
     $maxAge = [int](Get-VxProp $bf.fallback 'maxAgeDays' 14)
     $cutoff = (Get-Date).AddDays(-$maxAge)
     $maxBytes = [int64]([int](Get-VxProp $bf.usb 'maxPackageMB' 64)) * 1MB
-    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 60)) {
-        if ($f.LastWriteTime -lt $cutoff -or $f.Length -gt $maxBytes -or $f.Length -lt 200) { continue }
-        $nk = ConvertTo-VxBoardKey $f.Name
-        $hit = ($Identity.key -and $nk.IndexOf([string]$Identity.key, [StringComparison]::Ordinal) -ge 0)
-        if (-not $hit -and $Identity.msCode -and $f.Name.ToUpperInvariant().StartsWith([string]$Identity.msCode)) { $hit = $true }
-        if (-not $hit) { continue }
-        $fit = Test-VxBoardZipFit $f.FullName $Vendor $Identity
-        [void]$out.Add([ordered]@{ name = $f.Name; path = $f.FullName; modified = $f.LastWriteTime.ToString('yyyy-MM-ddTHH:mm:ss'); sizeText = (Format-VxStickSize ([double]$f.Length)); version = (Get-VxBoardZipVersion $Vendor $f.Name); fits = [bool]$fit.ok; reason = [string]$fit.reason })
-        if ($out.Count -ge 5) { break }
+    $own = Get-VxBiosFilesDir
+    foreach ($src in @(@{ dir = $own; origin = 'velox' }, @{ dir = $dl; origin = 'downloads' })) {
+        $dir = [string]$src.dir
+        if (-not $dir -or -not [IO.Directory]::Exists($dir)) { continue }
+        $n = 0
+        foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 60)) {
+            if ($f.LastWriteTime -lt $cutoff -or $f.Length -gt $maxBytes -or $f.Length -lt 200) { continue }
+            $nk = ConvertTo-VxBoardKey $f.Name
+            $hit = ($Identity.key -and $nk.IndexOf([string]$Identity.key, [StringComparison]::Ordinal) -ge 0)
+            if (-not $hit -and $Identity.msCode -and $f.Name.ToUpperInvariant().StartsWith([string]$Identity.msCode)) { $hit = $true }
+            $hashChecked = $false
+            if ($src.origin -eq 'velox') {
+                # VELOX's own folder: the sidecar names the board and says whether the vendor's checksum matched
+                $side = $f.FullName + '.velox.json'
+                if (-not [IO.File]::Exists($side)) { continue }
+                $meta = $null
+                try { $meta = Read-VxJsonFile $side } catch { $meta = $null }
+                if ($null -eq $meta) { continue }
+                if ([string](Get-VxProp $meta 'boardKey' '') -ne [string]$Identity.key) { continue }
+                $hit = $true
+                $hashChecked = [bool](Get-VxProp $meta 'hashChecked' $false) -and ([string](Get-VxProp $meta 'sha256' '') -eq (Get-VxBiosHashHex $f.FullName 'sha256'))
+            }
+            if (-not $hit) { continue }
+            $fit = Test-VxBoardZipFit $f.FullName $Vendor $Identity
+            [void]$out.Add([ordered]@{ name = $f.Name; path = $f.FullName; modified = $f.LastWriteTime.ToString('yyyy-MM-ddTHH:mm:ss'); sizeText = (Format-VxStickSize ([double]$f.Length)); version = (Get-VxBoardZipVersion $Vendor $f.Name); fits = [bool]$fit.ok; reason = [string]$fit.reason; origin = [string]$src.origin; hashChecked = $hashChecked })
+            $n++
+            if ($n -ge 5) { break }
+        }
     }
-    return $out.ToArray()
+    return @(Sort-VxBoardCandidates $out.ToArray())
+}
+
+# Best first: a fitting file before one that does not fit, then the newest version (as the vendor counts), then the newest file.
+function Sort-VxBoardCandidates($List) {
+    $a = New-Object System.Collections.ArrayList
+    foreach ($x in @($List)) { if ($null -ne $x) { [void]$a.Add($x) } }
+    # small lists (at most 10) - a plain insertion sort keeps the vendor's own version order without a sort key
+    for ($i = 1; $i -lt $a.Count; $i++) {
+        $j = $i
+        while ($j -gt 0 -and (Test-VxBoardCandidateBefore $a[$j] $a[$j - 1])) { $t = $a[$j]; $a[$j] = $a[$j - 1]; $a[$j - 1] = $t; $j-- }
+    }
+    return $a.ToArray()
+}
+
+function Test-VxBoardCandidateBefore($X, $Y) {
+    if ([bool]$X.fits -ne [bool]$Y.fits) { return [bool]$X.fits }
+    $c = $null
+    if ([string]$X.version -and [string]$Y.version) { try { $c = Compare-VxBoardVersion ([string]$X.version) ([string]$Y.version) } catch { $c = $null } }
+    if ($null -ne $c -and [int]$c -ne 0) { return ([int]$c -gt 0) }
+    return ([string]$X.modified -gt [string]$Y.modified)
 }
 
 # The version a vendor writes into the package name.
@@ -252,7 +312,7 @@ function Get-VxBiosFlashOffer($Identity, $Offer, $Facts, $Checks, $Capsule) {
         drives = $drives; maxStickGB = [int](Get-VxProp $bf.usb 'maxStickGB' 32); stickWarning = [string]$bf.usb.warning
         downloads = $(if ($found) { @() } else { @(Get-VxBoardDownloadsCandidates $Identity $v) })
         folderHint = [string]$bf.fallback.folderHint
-        supportUrl = [string]$bv.supportUrl
+        supportUrl = (Get-VxBoardBiosPageUrl $Identity $bv)
         rescue = [string]$bv.rescue
         honest = 'Der letzte Druck im BIOS bleibt bewusst bei dir: VELOX flasht nie selbst. Es holt, prüft und bereitet vor – das Flashen macht das Werkzeug deines Herstellers.'
         sourceConfirmed = [bool](Get-VxProp $board 'verified' $false)
@@ -260,6 +320,110 @@ function Get-VxBiosFlashOffer($Identity, $Offer, $Facts, $Checks, $Capsule) {
         canPrepare = (Test-VxBiosChecksPass $Checks)
     }
     return $flash
+}
+
+# ------------------------------------------------------------------ job: bios-file-fetch
+
+# Read the stored offer again and make sure it still belongs to this PC (same checks as the stick step).
+function Get-VxBiosCheckedOffer([string]$Token, $Id, $Udata) {
+    $f = Get-VxBiosUpdateOfferFile
+    if (-not [IO.File]::Exists($f)) { throw 'Es liegt kein geprüftes Angebot vor. Prüfe zuerst auf ein BIOS-Update.' }
+    $offer = Read-VxJsonFile $f
+    if (-not $Token -or $Token -ne [string]$offer.token) { throw 'Die Bestätigung gehört nicht zu diesem Angebot. Prüfe noch einmal auf ein BIOS-Update.' }
+    $ageH = ((Get-Date) - [datetime]::Parse([string]$offer.checkedAt, [Globalization.CultureInfo]::InvariantCulture)).TotalHours
+    if ($ageH -gt [double]$Udata.checks.offerMaxAgeHours -or $ageH -lt -1) { throw 'Das Angebot ist älter als ein Tag. Prüfe noch einmal auf ein BIOS-Update.' }
+    if ([string]$Id.vendor -ne [string]$offer.vendor -or [string]$Id.biosVersion -ne [string]$offer.identity.biosVersion) { throw 'Der PC oder die BIOS-Version hat sich seit der Prüfung geändert. Prüfe noch einmal.' }
+    return $offer
+}
+
+# The order on a real PC: 1. VELOX downloads the file itself, honestly (identifies as "VELOX", only the vendor's download host,
+# checksum when the vendor publishes one). 2. Only when the vendor says no, the hand-off: the exact BIOS page of this board opens
+# in the normal browser, the user clicks Download once, bios-download-poll notices the file. No faked browser, no hidden browser.
+# params { token } -> { ok; path; name; version; hashChecked } | { ok = $false; refused; message; handoff = { url; vendorName; text } }
+function Invoke-VxBiosFileFetchJob($Params) {
+    $udata = Get-VxBiosUpdateData
+    $bf = Get-VxBoardFlashData
+    $bdata = Import-VxBiosData
+    $raw = Get-VxBiosRaw
+    $facts = ConvertTo-VxBiosFacts $raw @() $bdata
+    $id = Get-VxBiosUpdateIdentity $raw $facts
+    $v = [string]$id.vendor
+    if (-not (Test-VxBoardVendor $v)) { throw 'Dieser Weg gilt nur für Mainboards von ASUS, MSI, Gigabyte und ASRock.' }
+    $bv = Get-VxProp $bf.vendors $v
+    $offer = Get-VxBiosCheckedOffer ([string](Get-VxProp $Params 'token' '')) $id $udata
+    $offerFull = [ordered]@{ latest = $offer.latest; extra = $offer.extra }
+    $handoff = [ordered]@{
+        url = (Get-VxBoardBiosPageUrl $id $bv); vendorName = [string]$bv.name
+        text = ('Klick auf der ' + [string]$bv.name + '-Seite einmal auf Download – den Rest macht VELOX.')
+    }
+    # already fetched earlier (same file, checksum still fine)? then nothing to download
+    $own = Get-VxBiosFilesDir
+    $name = [string]$offer.latest.fileName
+    $have = @(Get-VxBoardDownloadsCandidates $id $v | Where-Object { [string]$_.origin -eq 'velox' -and [string]$_.name -eq $name -and [bool]$_.fits })
+    if ($have.Count -gt 0) {
+        Set-VxProgress 1 'Schon da'
+        return [ordered]@{ ok = $true; path = [string]$have[0].path; name = $name; version = [string]$have[0].version; hashChecked = [bool]$have[0].hashChecked; reused = $true; handoff = $handoff }
+    }
+    $dir = Get-VxBiosUpdateWorkDir
+    if (-not [IO.Directory]::Exists($dir)) { [void][IO.Directory]::CreateDirectory($dir) }
+    Set-VxProgress 0.1 ('Lade die BIOS-Datei von ' + [string]$bv.name + ' ...')
+    $pkg = $null
+    try {
+        try { $pkg = Get-VxBoardPackage $offerFull $bv $dir }
+        catch {
+            $msg = [string]$_.Exception.Message
+            if ($msg -eq 'VX_CANCELLED') { throw }
+            # a checksum that does not match is not a "refusal" - the file is wrong, so no hand-off to the same file
+            $bad = ($msg -match 'Prüfsumme')
+            Write-VxLog 'warn' ('BIOS-Datei: ' + $msg)
+            Set-VxProgress 1 'Nicht geladen'
+            return [ordered]@{
+                ok = $false; refused = (-not $bad); badChecksum = $bad
+                message = $(if ($bad) { $msg } else { ('Die Seite von ' + [string]$bv.name + ' lässt VELOX die Datei gerade nicht selbst laden. Das ist kein Fehler an deinem PC.') })
+                handoff = $handoff
+            }
+        }
+        $fit = Test-VxBoardFileFit $v $id $offer.latest $pkg.files
+        if (-not $fit.ok) { throw ('Die geladene Datei passt nicht zu deinem Board: ' + [string]$fit.reason + ' Sie wird nicht benutzt.') }
+        if (-not [IO.Directory]::Exists($own)) { [void][IO.Directory]::CreateDirectory($own) }
+        $dest = [IO.Path]::Combine($own, $name)
+        if ([IO.File]::Exists($dest)) { [IO.File]::Delete($dest) }
+        [IO.File]::Copy([string]$pkg.zipPath, $dest)
+        $meta = [ordered]@{ boardKey = [string]$id.key; model = [string]$id.model; vendor = $v; version = [string]$offer.latest.version; hashChecked = [bool]$pkg.hashChecked; sha256 = (Get-VxBiosHashHex $dest 'sha256'); url = [string]$offer.latest.url; fetchedAt = (Get-VxNowIso) }
+        [IO.File]::WriteAllText($dest + '.velox.json', ($meta | ConvertTo-Json -Depth 30 -Compress), (New-Object System.Text.UTF8Encoding($false)))
+        Write-VxLog 'ok' ('BIOS-Datei geladen und geprüft: ' + $name + $(if ([bool]$pkg.hashChecked) { ' (Prüfsumme des Herstellers stimmt)' } else { '' }) + '.')
+        Set-VxProgress 1 'Fertig'
+        return [ordered]@{ ok = $true; path = $dest; name = $name; version = [string]$offer.latest.version; hashChecked = [bool]$pkg.hashChecked; reused = $false; handoff = $handoff }
+    } finally {
+        try { if ($null -ne $pkg -and [IO.Directory]::Exists([string]$pkg.dir)) { [IO.Directory]::Delete([string]$pkg.dir, $true) } } catch { $null = $_ }
+        try { if ($null -ne $pkg -and [IO.File]::Exists([string]$pkg.zipPath)) { [IO.File]::Delete([string]$pkg.zipPath) } } catch { $null = $_ }
+    }
+}
+
+# ------------------------------------------------------------------ job: bios-download-poll
+
+# Local only (no network): is there a fitting BIOS file yet - fetched by VELOX or downloaded in the browser? The UI asks every few seconds while it waits.
+function Invoke-VxBiosDownloadPollJob($Params) {
+    $data = Import-VxBiosData
+    $raw = Get-VxBiosRaw
+    $facts = ConvertTo-VxBiosFacts $raw @() $data
+    $id = Get-VxBiosUpdateIdentity $raw $facts
+    $v = [string]$id.vendor
+    if (-not (Test-VxBoardVendor $v)) { return [ordered]@{ ok = $false; found = $false; candidates = @(); best = $null; message = 'Nur für Mainboards von ASUS, MSI, Gigabyte und ASRock.' } }
+    $c = @(Get-VxBoardDownloadsCandidates $id $v)
+    # is the file newer than the BIOS of this PC? ($null = cannot tell) - a file that is not newer is not flashed "by the way"
+    $c = @($c | ForEach-Object {
+            $x = $_
+            $newer = $null
+            if ([string]$x.version) { try { $cmp = Compare-VxBoardVersion ([string]$x.version) ([string]$facts.bios.version); if ($null -ne $cmp) { $newer = ([int]$cmp -gt 0) } } catch { $newer = $null } }
+            $x['newer'] = $newer
+            $x
+        })
+    # the candidates come best first (fits, newest version); a file that is known to be older than the BIOS is never "the one"
+    $fit = @($c | Where-Object { [bool]$_.fits -and $_.newer -ne $false })
+    $best = $null
+    if ($fit.Count -gt 0) { $best = $fit[0] }
+    return [ordered]@{ ok = $true; found = ($null -ne $best); candidates = $c; best = $best; vendor = $v; polledAt = (Get-VxNowIso) }
 }
 
 # ------------------------------------------------------------------ job: bios-usb-prepare
@@ -323,15 +487,19 @@ function Invoke-VxBiosUsbPrepareJob($Params) {
     } else {
         $p = [string](Get-VxProp $Params 'downloadPath' '')
         $cands = @(Get-VxBoardDownloadsCandidates $id $v | Where-Object { [string]$_.path -eq $p })
-        if ($cands.Count -eq 0) { throw 'Diese Datei liegt nicht im Download-Ordner oder gehört nicht zu deinem Board.' }
+        if ($cands.Count -eq 0) { throw 'Diese Datei liegt nicht im Download-Ordner (oder im BIOS-Ordner von VELOX) oder gehört nicht zu deinem Board.' }
         if (-not [bool]$cands[0].fits) { throw ([string]$cands[0].reason + ' Es wurde nichts gelöscht.') }
         $name = [string]$cands[0].name
         $offerLatest = [ordered]@{ fileName = $name; version = [string]$cands[0].version; hash = ''; hashAlgo = ''; url = '' }
+        # a file VELOX fetched itself belongs to the stored offer: its description still knows the Flashback name (ASUS)
+        if ([string]$cands[0].origin -eq 'velox') {
+            try { $of0 = Get-VxBiosUpdateOfferFile; if ([IO.File]::Exists($of0)) { $o0 = Read-VxJsonFile $of0; if ([string]$o0.latest.fileName -eq $name -and [string]$o0.vendor -eq $v) { $offerFull = [ordered]@{ latest = $o0.latest; extra = $o0.extra } } } } catch { $offerFull = $null }
+        }
         $expected = [string]$cands[0].version
         Set-VxProgress 0.3 'Entpacke die BIOS-Datei ...'
         $xdir = [IO.Path]::Combine($dir, 'board-' + [IO.Path]::GetFileNameWithoutExtension($name))
         $files = @(Expand-VxBoardZip $p $xdir)
-        $pkg = [ordered]@{ zipPath = $p; dir = $xdir; files = $files; hashChecked = $false; bytes = [int64](Get-Item -LiteralPath $p).Length }
+        $pkg = [ordered]@{ zipPath = $p; dir = $xdir; files = $files; hashChecked = [bool](Get-VxProp $cands[0] 'hashChecked' $false); bytes = [int64](Get-Item -LiteralPath $p).Length }
     }
     try {
         $fit = Test-VxBoardFileFit $v $id $offerLatest $pkg.files
@@ -341,7 +509,7 @@ function Invoke-VxBiosUsbPrepareJob($Params) {
         $nameOnStick = [string]$fitFile.name
         if ($target -eq 'flashback') {
             $fb = ''
-            if ($source -eq 'official') { $fb = Get-VxBoardFlashbackName $v $bf $offerFull }
+            if ($null -ne $offerFull) { $fb = Get-VxBoardFlashbackName $v $bf $offerFull }
             else { $fl0 = Get-VxProp $bv 'flashback'; if ($null -ne $fl0 -and [string]$fl0.rename -eq 'fixed') { $fb = [string]$fl0.fixedName } }
             if (-not $fb) { throw 'Für den Flashback-Knopf kennt VELOX den Dateinamen bei deinem Board nicht sicher (bei ASUS steht er in der Beschreibung der Datei). Nimm „EZ Flash“ im BIOS oder benenne die Datei mit dem Werkzeug „BIOSRenamer“ von ASUS um.' }
             $nameOnStick = $fb

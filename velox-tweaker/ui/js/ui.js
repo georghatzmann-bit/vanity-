@@ -530,6 +530,9 @@ export function jobOverlay({ title, subtitle, cancellable, onCancel, icon: ic = 
     summaryEl,
     logBox,
     h('div', { class: 'dialog-foot' }, cancelBtn, closeBtn));
+  // one job window at a time: a finished one that only waits for "Schließen" makes room for the next (its result stays in the Verlauf) -
+  // otherwise two windows stack and the lower one can never be reached
+  for (const old of document.querySelectorAll('.layer:not(.closing) .job:not([data-job="running"]) .job-close:not([hidden])')) old.click();
   const entry = openLayer({ kind: 'dialog', panel, dismissible: false, label: title });
   // a step that starts with the title ("Wiederherstellungspunkt wird erstellt – das kann …") would
   // say the headline twice: keep only what it adds
