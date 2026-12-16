@@ -16,6 +16,17 @@ namespace JarvisLite.App;
 /// <summary>Ein Eintrag im Verlauf.</summary>
 public sealed record Eintrag(string Zeit, string Gesagt, string Antwort);
 
+/// <summary>Eine Zeile in der Timer-Liste: bleibt bestehen, nur die Restzeit ändert sich (Klicks gehen nicht verloren).</summary>
+public sealed class TimerZeile : INotifyPropertyChanged
+{
+    public TimerZeile(LaufenderTimer info) => Info = info;
+    public LaufenderTimer Info { get; }
+    public string Zeile => Info.Zeile;
+    public string Rest => Info.Rest;
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public void Aktualisieren() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Rest)));
+}
+
 /// <summary>Eine Festplatte für die System-Seite.</summary>
 public sealed record Platte(string Name, string Info, double Prozent);
 
@@ -30,6 +41,7 @@ public partial class Hauptfenster : Window
     readonly Blase _blase = new();
     Tray? _tray;
     readonly ObservableCollection<Eintrag> _verlauf = new();
+    readonly ObservableCollection<TimerZeile> _timerZeilen = new();
     readonly DispatcherTimer _sekunde = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer _systemUhr = new() { Interval = TimeSpan.FromSeconds(2) };
     readonly DispatcherTimer _meldungWeg = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -57,12 +69,13 @@ public partial class Hauptfenster : Window
         _ausfuehren.TimerGeaendert += TimerAnzeigen;
         _ausfuehren.NotizenGeaendert += NotizenZeigen;
         VerlaufListe.ItemsSource = _verlauf;
+        TimerListe.ItemsSource = _timerZeilen;
         VersionText.Text = $"Jarvis Lite {typeof(Hauptfenster).Assembly.GetName().Version?.ToString(2)} · offline";
         SchalterZeigen();
         StimmeKnopfZeigen();
         BeispieleBauen();
         NotizenZeigen();
-        MakrosZeigen(null);
+        MakrosZeigen(_speicher.Makros.FirstOrDefault());
         _sekunde.Tick += (_, _) => Sekuendlich();
         _sekunde.Start();
         _systemUhr.Tick += (_, _) => SystemZeigen();
@@ -493,13 +506,23 @@ public partial class Hauptfenster : Window
     void TimerAnzeigen()
     {
         var timer = _ausfuehren.Timer;
+        // nur ändern, was sich geändert hat: neue dazu, alte weg, sonst nur die Restzeit
+        for (var i = _timerZeilen.Count - 1; i >= 0; i--)
+            if (!timer.Contains(_timerZeilen[i].Info)) _timerZeilen.RemoveAt(i);
+        for (var i = 0; i < timer.Count; i++)
+        {
+            if (i < _timerZeilen.Count && _timerZeilen[i].Info == timer[i]) continue;
+            var vorhanden = _timerZeilen.FirstOrDefault(z => z.Info == timer[i]);
+            if (vorhanden is not null) _timerZeilen.Move(_timerZeilen.IndexOf(vorhanden), i);
+            else _timerZeilen.Insert(i, new TimerZeile(timer[i]));
+        }
+        foreach (var z in _timerZeilen) z.Aktualisieren();
         TimerBereich.Visibility = timer.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        TimerListe.ItemsSource = timer;
     }
 
     void TimerLoeschen_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: LaufenderTimer t }) _ausfuehren.Entfernen(t);
+        if (sender is FrameworkElement { DataContext: TimerZeile z }) _ausfuehren.Entfernen(z.Info);
     }
 
     void PegelZeigen(double wert)
@@ -714,7 +737,7 @@ public partial class Hauptfenster : Window
         MakroListe.ItemsSource = null;
         MakroListe.ItemsSource = _speicher.Makros;
         MakroListe.SelectedItem = waehlen;
-        if (waehlen is null) MakroEditor(null);
+        MakroEditor(waehlen);
     }
 
     void MakroEditor(Makro? m)
@@ -769,7 +792,7 @@ public partial class Hauptfenster : Window
         if (_makro is null) return;
         _speicher.Makros.Remove(_makro);
         _speicher.MakrosSpeichern();
-        MakrosZeigen(null);
+        MakrosZeigen(_speicher.Makros.FirstOrDefault());
         Melden("Gelöscht.", sprechen: false);
     }
 
