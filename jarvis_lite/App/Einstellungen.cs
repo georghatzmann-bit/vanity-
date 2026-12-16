@@ -13,6 +13,11 @@ public sealed class Einstellungen
     public int Mikrofon { get; set; } = -1; // -1 = Windows-Standard
     public string Stimme { get; set; } = "";
     public int Tempo { get; set; } = 1; // -10 bis 10
+    public bool Hintergrund { get; set; } = true;   // Schließen-Knopf: weiter im Infobereich
+    public bool Einblendung { get; set; } = true;   // kleine Anzeige oben beim Zuhören und Antworten
+    public bool Gespraech { get; set; } = true;     // nach einer Antwort kurz ohne "Jarvis" weiterhören
+    public bool Sprachchat { get; set; } = true;    // nicht weiterhören, wenn Discord und Co. das Mikrofon haben
+    public bool HintergrundGezeigt { get; set; }    // der Hinweis "läuft im Infobereich weiter" kam schon
 
     static string Ordner => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Jarvis Lite");
     static string Datei => Path.Combine(Ordner, "einstellungen.json");

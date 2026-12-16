@@ -64,6 +64,17 @@ public static class Zahlen
         return null;
     }
 
+    /// <summary>"erster" = 1, "dritten" = 3, "vierundzwanzigster" = 24, sonst null.</summary>
+    public static int? Ordnung(string wort)
+    {
+        var w = wort.Trim().ToLowerInvariant();
+        var m = Regex.Match(w, "^(.+?)(?:sten|ster|stes|ste|ten|ter|tes|te)$");
+        if (!m.Success) return null;
+        var stamm = m.Groups[1].Value;
+        var fest = stamm switch { "er" or "ers" => 1, "drit" => 3, "sieb" => 7, "ach" => 8, _ => (int?)null };
+        return fest ?? Wort(stamm);
+    }
+
     /// <summary>Ersetzt Zahlwörter im Satz durch Ziffern: "timer fünf minuten" → "timer 5 minuten".
     /// "ein"/"eine"/"einen" bleiben, außer vor einer Zeiteinheit ("eine minute" → "1 minute").</summary>
     public static string Ziffern(string satz)
@@ -78,6 +89,9 @@ public static class Zahlen
                 if (!Regex.IsMatch(naechstes, "^(sekunde|minute|stunde|viertelstunde)")) continue;
             }
             var zahl = Wort(w);
+            // Ordnungszahl vor einem Monat: "vierundzwanzigster dezember" → "24 dezember"
+            if (zahl is null && i + 1 < woerter.Length && Regex.IsMatch(woerter[i + 1], "^(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)$"))
+                zahl = Ordnung(w);
             if (zahl is not null) woerter[i] = zahl.Value.ToString(CultureInfo.InvariantCulture);
         }
         return string.Join(' ', woerter);

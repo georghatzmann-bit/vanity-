@@ -6,6 +6,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- nur für das Symbol im Infobereich (NotifyIcon) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -13,17 +15,24 @@
     <RootNamespace>JarvisLite.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Symbol.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <Product>Jarvis Lite</Product>
     <Company>Jarvis</Company>
     <Description>Jarvis Lite, der Offline-Sprachassistent</Description>
     <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
+    <!-- Die Bildschirm-Skalierung kommt aus app.manifest (WPF), nicht aus Windows Forms -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Vosk" Version="0.3.38" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="System.Speech" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WPF und Windows Forms haben gleichnamige Klassen: die Forms-Namen nur ausgeschrieben benutzen -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\JarvisLite.Core.csproj" />

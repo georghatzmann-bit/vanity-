@@ -21,11 +21,15 @@ public static class AppSuche
     /// <summary>Wie die Erkennung Namen oft schreibt → wie das Programm heißt.</summary>
     public static readonly Dictionary<string, string> Aliase = new()
     {
-        ["diskord"] = "discord", ["discort"] = "discord", ["this court"] = "discord", ["spotifai"] = "spotify", ["spotty fei"] = "spotify",
+        ["diskord"] = "discord", ["diskort"] = "discord", ["discorde"] = "discord", ["discort"] = "discord", ["this court"] = "discord", ["spotifai"] = "spotify", ["spotty fei"] = "spotify",
         ["vs code"] = "visual studio code", ["vscode"] = "visual studio code", ["code"] = "visual studio code",
         ["google chrome"] = "chrome", ["browser"] = "edge", ["microsoft edge"] = "edge", ["epic"] = "epic games launcher",
         ["epic games"] = "epic games launcher", ["obs"] = "obs studio", ["whats app"] = "whatsapp", ["minecraft launcher"] = "minecraft",
         ["power point"] = "powerpoint", ["fortnight"] = "fortnite", ["for night"] = "fortnite", ["steam client"] = "steam",
+        ["t s"] = "teamspeak", ["team speak"] = "teamspeak", ["photo shop"] = "photoshop", ["pre mia"] = "premiere",
+        ["e mail"] = "outlook",
+        ["roblox player"] = "roblox", ["valorant"] = "riot client", ["league"] = "league of legends", ["lol"] = "league of legends",
+        ["cs"] = "counter strike", ["counter strike"] = "counter strike 2", ["gta"] = "grand theft auto v", ["gta 5"] = "grand theft auto v",
     };
 
     /// <summary>Prozessnamen zum Schließen, wenn der Name allein nicht reicht ("Rechner" heißt als Prozess "CalculatorApp").</summary>
@@ -41,6 +45,14 @@ public static class AppSuche
         ["fortnite"] = new[] { "FortniteClient-Win64-Shipping", "FortniteLauncher" }, ["visual studio code"] = new[] { "Code" },
         ["eingabeaufforderung"] = new[] { "cmd", "WindowsTerminal" }, ["cmd"] = new[] { "cmd", "WindowsTerminal" },
         ["powershell"] = new[] { "powershell", "pwsh" }, ["einstellungen"] = new[] { "SystemSettings" },
+        ["spotify"] = new[] { "Spotify" }, ["discord"] = new[] { "Discord" }, ["steam"] = new[] { "steam" },
+        ["whatsapp"] = new[] { "WhatsApp", "WhatsApp.Root" }, ["telegram"] = new[] { "Telegram" }, ["firefox"] = new[] { "firefox" },
+        ["opera"] = new[] { "opera" }, ["opera gx"] = new[] { "opera" }, ["brave"] = new[] { "brave" }, ["vlc"] = new[] { "vlc" },
+        ["teamspeak"] = new[] { "ts3client_win64", "TeamSpeak" }, ["zoom"] = new[] { "Zoom" }, ["roblox"] = new[] { "RobloxPlayerBeta" },
+        ["riot client"] = new[] { "RiotClientServices", "VALORANT-Win64-Shipping" }, ["league of legends"] = new[] { "LeagueClient", "League of Legends" },
+        ["grand theft auto v"] = new[] { "GTA5", "PlayGTAV" }, ["counter strike 2"] = new[] { "cs2" }, ["photoshop"] = new[] { "Photoshop" },
+        ["fotos"] = new[] { "Microsoft.Photos" }, ["kamera"] = new[] { "WindowsCamera" }, ["xbox"] = new[] { "XboxPcApp" },
+        ["battle net"] = new[] { "Battle.net" }, ["ea"] = new[] { "EADesktop" }, ["ubisoft connect"] = new[] { "upc" },
     };
 
     static readonly Regex Unwichtig = new(@"\b(?:uninstall|deinstall\w*|readme|hilfe|help|documentation|dokumentation|website|webseite|release notes|license|lizenz|support|manual|handbuch|update|updater)\b",
@@ -81,7 +93,13 @@ public static class AppSuche
         {
             var bester = Aehnlich(gk, nk);
             foreach (var wort in n.Split(' ')) bester = Math.Max(bester, Aehnlich(gk, wort) * 0.95);
-            punkte = bester >= 0.72 ? (int)Math.Round(bester * 80) : 0;
+            punkte = bester >= 0.72 ? (int)Math.Round(bester * 80) : bester >= 0.7 && gk.Length >= 6 ? 60 : 0;
+            // Klingt gleich ("spotifei" und "spotify", "diskort" und "discord"): nach Gehör falsch geschrieben
+            if (gk.Length >= 4)
+            {
+                if (Phonetik.Gleich(gk, nk)) punkte = Math.Max(punkte, 82);
+                else if (n.Split(' ').Any(w => w.Length >= 4 && Phonetik.Gleich(gk, w))) punkte = Math.Max(punkte, 76);
+            }
         }
         if (punkte > 0 && Unwichtig.IsMatch(n) && !Unwichtig.IsMatch(g)) punkte -= 40;
         return Math.Max(0, punkte);

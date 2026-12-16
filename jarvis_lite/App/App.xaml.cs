@@ -37,6 +37,7 @@ public partial class App : Application
             return;
         }
         var fenster = new Hauptfenster(hintergrund: Array.IndexOf(args, "--hintergrund") >= 0);
+        SessionEnding += (_, _) => fenster.SchliessenErlauben(); // Abmelden oder Herunterfahren: nicht im Infobereich festhalten
         MainWindow = fenster;
         fenster.Starten();
     }
