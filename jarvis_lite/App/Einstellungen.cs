@@ -22,13 +22,15 @@ public sealed class Einstellungen
     {
         try
         {
-            if (File.Exists(Datei)) return JsonSerializer.Deserialize<Einstellungen>(File.ReadAllText(Datei)) ?? new Einstellungen();
+            var e = File.Exists(Datei) ? JsonSerializer.Deserialize<Einstellungen>(File.ReadAllText(Datei)) ?? new Einstellungen() : new Einstellungen();
+            e.Autostart = AutostartAn();
+            return e;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             Protokoll.Fehler("Einstellungen laden", ex);
         }
-        return new Einstellungen();
+        return new Einstellungen { Autostart = AutostartAn() };
     }
 
     public void Speichern()
@@ -46,6 +48,19 @@ public sealed class Einstellungen
 
     const string RunSchluessel = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RunName = "Jarvis Lite";
+
+    static bool AutostartAn()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunSchluessel);
+            return key?.GetValue(RunName) is not null;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Mit Windows starten (im Hintergrund, Fenster minimiert).</summary>
     public static void AutostartSetzen(bool an)

@@ -15,6 +15,11 @@ on:
 permissions:
   contents: write
 
+# Ein neuerer Stand bricht den älteren Bau ab: nur einer veröffentlicht unter dem festen Link
+concurrency:
+  group: jarvis-lite-release
+  cancel-in-progress: true
+
 jobs:
   bauen:
     runs-on: windows-latest
@@ -48,6 +53,8 @@ jobs:
           $p = Start-Process jarvis_lite/publish/JarvisLite.exe -ArgumentList "--selbsttest", "$env:RUNNER_TEMP\test" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "Selbsttest hängt" }
           Get-Content "$env:RUNNER_TEMP\test\bericht.json"
+          $b = Get-Content "$env:RUNNER_TEMP\test\bericht.json" -Raw | ConvertFrom-Json
+          if ($b.kritisch.Count -gt 0) { throw "Selbsttest kritisch: $($b.kritisch -join ', ')" }
           if (Test-Path "$env:LOCALAPPDATA\Jarvis Lite\protokoll.txt") { Get-Content "$env:LOCALAPPDATA\Jarvis Lite\protokoll.txt" -Tail 40 }
           Remove-Item -Recurse -Force jarvis_lite/publish/modell
           if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen (Exit $($p.ExitCode))" }
@@ -67,7 +74,8 @@ jobs:
           if (-not (Test-Path "$app\modell\am\final.mdl")) { throw "Sprachmodell fehlt nach der Installation" }
           $t = Start-Process "$app\JarvisLite.exe" -ArgumentList "--selbsttest", "$env:RUNNER_TEMP\test2" -PassThru
           if (-not $t.WaitForExit(240000)) { $t.Kill(); throw "Installierte App hängt" }
-          if ($t.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\test2\bericht.json"; throw "Installierte App: Selbsttest fehlgeschlagen" }
+          $b2 = Get-Content "$env:RUNNER_TEMP\test2\bericht.json" -Raw | ConvertFrom-Json
+          if ($t.ExitCode -ne 0 -or $b2.kritisch.Count -gt 0) { Get-Content "$env:RUNNER_TEMP\test2\bericht.json"; throw "Installierte App: Selbsttest fehlgeschlagen" }
           $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
           Start-Sleep -Seconds 3
           if (Test-Path "$app\JarvisLite.exe") { throw "Deinstallation hat die App nicht entfernt" }

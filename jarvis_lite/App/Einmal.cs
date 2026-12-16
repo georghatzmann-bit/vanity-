@@ -8,11 +8,14 @@ public static class Einmal
 {
     const string Name = @"Local\JarvisLiteZeigen";
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
+
     public static void AnderesFensterZeigen()
     {
         try
         {
             using var signal = EventWaitHandle.OpenExisting(Name);
+            AllowSetForegroundWindow(-1); // das laufende Jarvis darf sein Fenster nach vorne holen
             signal.Set();
         }
         catch (WaitHandleCannotBeOpenedException) { }

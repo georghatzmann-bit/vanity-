@@ -86,8 +86,7 @@ public static class Selbsttest
 
         bericht["kritisch"] = kritisch;
         File.WriteAllText(Path.Combine(ordner, "bericht.json"), JsonSerializer.Serialize(bericht, new JsonSerializerOptions { WriteIndented = true }));
-        fenster.Close();
-        app.Shutdown(kritisch.Count == 0 ? 0 : 1);
+        app.Shutdown(kritisch.Count == 0 ? 0 : 1); // vor dem Schließen: sonst gewinnt der Exit-Code 0 vom Hauptfenster
     }
 
     static void Warten(Dispatcher d, int ms)

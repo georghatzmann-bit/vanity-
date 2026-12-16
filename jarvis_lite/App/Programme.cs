@@ -140,7 +140,8 @@ public static class Programme
         }
         var namen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (AppSuche.Prozesse.TryGetValue(name, out var bekannte)) foreach (var b in bekannte) namen.Add(b);
-        var treffer = AppSuche.Bester(name, _liste, x => x.Name);
+        var bekannt = namen.Count > 0;
+        var treffer = bekannt ? null : AppSuche.Bester(name, _liste, x => x.Name);
         if (treffer is not null) anzeigeName = treffer.Name;
 
         // Fenster, deren Prozess, Beschreibung oder Titel passt

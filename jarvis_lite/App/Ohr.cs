@@ -28,7 +28,9 @@ public sealed class Ohr : IDisposable
         var basis = AppContext.BaseDirectory;
         foreach (var kandidat in new[] { Path.Combine(basis, "modell"), Path.Combine(basis, "..", "modell") })
         {
-            if (File.Exists(Path.Combine(kandidat, "am", "final.mdl"))) return Path.GetFullPath(kandidat);
+            if (File.Exists(Path.Combine(kandidat, "am", "final.mdl")) && File.Exists(Path.Combine(kandidat, "conf", "mfcc.conf"))
+                && Directory.Exists(Path.Combine(kandidat, "graph")))
+                return Path.GetFullPath(kandidat);
         }
         return null;
     }
@@ -48,6 +50,12 @@ public sealed class Ohr : IDisposable
         return liste;
     }
 
+    static IntPtr Zeiger(object vosk)
+    {
+        var feld = vosk.GetType().GetField("handle", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        return feld?.GetValue(vosk) is System.Runtime.InteropServices.HandleRef h ? h.Handle : new IntPtr(1); // unbekannt: nicht blockieren
+    }
+
     static string StandardName()
     {
         try { return WaveInEvent.DeviceCount > 0 ? WaveInEvent.GetCapabilities(0).ProductName : "Standardmikrofon"; }
@@ -58,8 +66,13 @@ public sealed class Ohr : IDisposable
     public void ModellLaden(string ordner)
     {
         Vosk.Vosk.SetLogLevel(-1);
-        _modell = new Model(ordner);
-        _erkenner = new VoskRecognizer(_modell, 16000f);
+        var modell = new Model(ordner);
+        // Vosk wirft nicht, wenn das Modell kaputt ist: es gibt einen leeren Zeiger, und der nächste Aufruf stürzt ab
+        if (Zeiger(modell) == IntPtr.Zero) throw new InvalidDataException("Das Sprachmodell lässt sich nicht laden: " + ordner);
+        var erkenner = new VoskRecognizer(modell, 16000f);
+        if (Zeiger(erkenner) == IntPtr.Zero) throw new InvalidDataException("Die Spracherkennung lässt sich nicht starten.");
+        _modell = modell;
+        _erkenner = erkenner;
         _erkenner.SetMaxAlternatives(0);
         _erkenner.SetWords(false);
     }
@@ -102,20 +115,21 @@ public sealed class Ohr : IDisposable
 
     void Daten(object? sender, WaveInEventArgs e)
     {
-        if (_erkenner is null) return;
         if (e.BytesRecorded > 1) Pegel?.Invoke(Lautheit(e.Buffer, e.BytesRecorded));
         if (_pause) return;
         string? fertig = null;
         string? teil = null;
         lock (_sperre)
         {
+            var erk = _erkenner; // beim Schließen schon freigegeben: nichts mehr tun
+            if (erk is null) return;
             if (_zuruecksetzen)
             {
-                _erkenner.Reset();
+                erk.Reset();
                 _zuruecksetzen = false;
             }
-            if (_erkenner.AcceptWaveform(e.Buffer, e.BytesRecorded)) fertig = Text(_erkenner.Result(), "text");
-            else teil = Text(_erkenner.PartialResult(), "partial");
+            if (erk.AcceptWaveform(e.Buffer, e.BytesRecorded)) fertig = Text(erk.Result(), "text");
+            else teil = Text(erk.PartialResult(), "partial");
         }
         if (!string.IsNullOrWhiteSpace(fertig)) Satz?.Invoke(fertig!);
         else if (teil is not null) Teil?.Invoke(teil);
@@ -175,7 +189,13 @@ public sealed class Ohr : IDisposable
     public void Dispose()
     {
         Stoppen();
-        _erkenner?.Dispose();
-        _modell?.Dispose();
+        // Unter der Sperre: ein Mikrofon-Rückruf, der gerade noch läuft, darf nicht in einen freigegebenen Erkenner greifen
+        lock (_sperre)
+        {
+            _erkenner?.Dispose();
+            _erkenner = null;
+            _modell?.Dispose();
+            _modell = null;
+        }
     }
 }

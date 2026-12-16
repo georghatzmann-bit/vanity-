@@ -373,7 +373,7 @@ public partial class Hauptfenster : Window
         ("Programme", "", new[] { "Öffne Spotify", "Starte Discord", "Schließe Chrome", "Mach Steam auf" }),
         ("Ordner und Webseiten", "", new[] { "Öffne Downloads", "Öffne YouTube", "Spiel Lofi auf YouTube", "Such nach Pizza Rezept" }),
         ("Lautstärke und Musik", "", new[] { "Mach lauter", "Lautstärke auf 30", "Ton aus", "Nächstes Lied" }),
-        ("Zeit und Timer", "", new[] { "Wie spät ist es?", "Welcher Tag ist heute?", "Timer 5 Minuten", "Erinnere mich in 20 Minuten an die Wäsche" }),
+        ("Zeit und Timer", "", new[] { "Wie spät ist es?", "Welcher Tag ist heute?", "Timer 5 Minuten", "Erinnere mich in 20 Minuten" }),
         ("Rechnen", "", new[] { "Was ist 12 mal 8?", "20 Prozent von 80", "Wurzel aus 144", "100 geteilt durch 8" }),
         ("PC", "", new[] { "Mach einen Screenshot", "Sperr den PC", "Zeig den Desktop", "Fahr den PC herunter", "Abbrechen" }),
     };
