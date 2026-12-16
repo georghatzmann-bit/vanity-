@@ -1,0 +1,99 @@
+# Jarvis Lite: offline Sprachassistent. Baut die App (WPF, .NET 8, ohne Installation von .NET), packt das deutsche
+# Sprachmodell dazu, prüft alles auf echtem Windows (--selbsttest: Spracherkennung, Stimme, Editor öffnen und
+# schließen, Bilder vom Fenster), baut JarvisLiteSetup.exe mit Inno Setup, installiert sie zur Probe und
+# veröffentlicht sie unter einem festen Link: releases/download/jarvis-lite-neueste/JarvisLiteSetup.exe
+name: Jarvis Lite bauen
+
+on:
+  push:
+    branches: [claude/luchs-gui-vanity-suite-4uff61]
+    paths:
+      - "jarvis_lite/**"
+      - ".github/workflows/jarvis-lite.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      JARVIS_LITE_VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Tests (was Jarvis versteht)
+        run: dotnet run --project jarvis_lite/Tests -c Release
+
+      - name: App bauen
+        run: dotnet publish jarvis_lite/App/JarvisLite.csproj -c Release -r win-x64 --self-contained true -p:Version=$env:JARVIS_LITE_VERSION -o jarvis_lite/publish
+
+      - name: Sprachmodell (Vosk Deutsch, klein)
+        run: |
+          $zip = "$env:RUNNER_TEMP\modell.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\modell"
+          Move-Item "$env:RUNNER_TEMP\modell\vosk-model-small-de-0.15" jarvis_lite/modell
+          if (-not (Test-Path jarvis_lite/modell/am/final.mdl)) { throw "Modell unvollständig" }
+
+      - name: Selbsttest auf Windows
+        run: |
+          Copy-Item -Recurse jarvis_lite/modell jarvis_lite/publish/modell
+          $p = Start-Process jarvis_lite/publish/JarvisLite.exe -ArgumentList "--selbsttest", "$env:RUNNER_TEMP\test" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "Selbsttest hängt" }
+          Get-Content "$env:RUNNER_TEMP\test\bericht.json"
+          if (Test-Path "$env:LOCALAPPDATA\Jarvis Lite\protokoll.txt") { Get-Content "$env:LOCALAPPDATA\Jarvis Lite\protokoll.txt" -Tail 40 }
+          Remove-Item -Recurse -Force jarvis_lite/publish/modell
+          if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen (Exit $($p.ExitCode))" }
+
+      - name: Installer bauen
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" jarvis_lite\installer\JarvisLite.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup ging nicht" }
+
+      - name: Probe-Installation
+        run: |
+          $p = Start-Process jarvis_lite\installer\Output\JarvisLiteSetup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$env:RUNNER_TEMP\setup.log" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 40; throw "Installation Exit $($p.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Jarvis Lite"
+          if (-not (Test-Path "$app\JarvisLite.exe")) { throw "JarvisLite.exe fehlt nach der Installation" }
+          if (-not (Test-Path "$app\modell\am\final.mdl")) { throw "Sprachmodell fehlt nach der Installation" }
+          $t = Start-Process "$app\JarvisLite.exe" -ArgumentList "--selbsttest", "$env:RUNNER_TEMP\test2" -PassThru
+          if (-not $t.WaitForExit(240000)) { $t.Kill(); throw "Installierte App hängt" }
+          if ($t.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\test2\bericht.json"; throw "Installierte App: Selbsttest fehlgeschlagen" }
+          $u = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$app\JarvisLite.exe") { throw "Deinstallation hat die App nicht entfernt" }
+          Write-Host "Installieren, Starten und Deinstallieren: in Ordnung"
+          (Get-Item jarvis_lite\installer\Output\JarvisLiteSetup.exe).Length / 1MB
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: JarvisLite
+          path: |
+            jarvis_lite/installer/Output/JarvisLiteSetup.exe
+            ${{ runner.temp }}/test/*.png
+            ${{ runner.temp }}/test/bericht.json
+
+      - name: Veröffentlichen (fester Link)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="jarvis-lite-neueste"
+          notes="Jarvis Lite $JARVIS_LITE_VERSION: offline Sprachassistent. JarvisLiteSetup.exe laden und doppelklicken. Windows fragt vielleicht nach: \"Weitere Informationen\" und \"Trotzdem ausführen\"."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" jarvis_lite/installer/Output/JarvisLiteSetup.exe --clobber
+            gh release edit "$tag" --notes "$notes" --latest=false
+          else
+            gh release create "$tag" jarvis_lite/installer/Output/JarvisLiteSetup.exe --target "$GITHUB_SHA" --title "Jarvis Lite (offline)" --notes "$notes" --latest=false
+          fi

@@ -1,0 +1,383 @@
+<Window x:Class="JarvisLite.App.Hauptfenster"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Jarvis Lite" Width="1180" Height="780" MinWidth="980" MinHeight="640"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="{StaticResource Hintergrund}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource Schrift}" FontSize="14" Icon="Symbol.ico"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="64" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Border x:Name="Rahmen" BorderBrush="{StaticResource Rand}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="286" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Titelleiste -->
+            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="22,0,0,0">
+                <Image Source="Symbol.ico" Width="30" Height="30" />
+                <TextBlock Text="JARVIS" FontSize="16" FontWeight="Bold" Margin="12,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="LITE" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource AkzentHell}" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
+                <Border x:Name="KopfStatus" Background="#0E1529" BorderBrush="{StaticResource Rand}" BorderThickness="1" CornerRadius="10" Height="40" Padding="14,0" Margin="0,0,10,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="KopfPunkt" Width="8" Height="8" Fill="{StaticResource Erfolg}" Margin="0,0,9,0" />
+                        <TextBlock x:Name="KopfText" Text="Startet …" FontSize="13" Foreground="{StaticResource Nebentext}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="StimmeKnopf" Style="{StaticResource KnopfKlein}" Content="&#xE767;" ToolTip="Antworten sprechen an/aus"
+                        WindowChrome.IsHitTestVisibleInChrome="True" Click="StimmeKnopf_Click" Margin="0,0,10,0" />
+                <Button Style="{StaticResource KnopfKlein}" Content="&#xE921;" ToolTip="Minimieren"
+                        WindowChrome.IsHitTestVisibleInChrome="True" Click="Minimieren_Click" Margin="0,0,10,0" />
+                <Button Style="{StaticResource KnopfKlein}" Content="&#xE8BB;" ToolTip="Schließen"
+                        WindowChrome.IsHitTestVisibleInChrome="True" Click="Schliessen_Click" />
+            </StackPanel>
+
+            <!-- Seitenleiste -->
+            <Border Grid.Row="1" Background="{StaticResource Leiste}" BorderBrush="{StaticResource Rand}" BorderThickness="1"
+                    CornerRadius="16" Margin="14,0,8,14" Padding="14,20,14,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Border Height="1" Background="{StaticResource Rand}" Margin="6,0,6,14" />
+                        <TextBlock Text="Läuft komplett auf diesem PC" Foreground="{StaticResource Nebentext}" FontSize="12" Margin="10,0,0,2" />
+                        <TextBlock x:Name="VersionText" Text="Jarvis Lite 1.0 · offline" Foreground="{StaticResource Schwach}" FontSize="12" Margin="10,0,0,0" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="ASSISTENT" Style="{StaticResource Abschnitt}" Margin="10,0,0,10" />
+                        <RadioButton x:Name="NaviStart" Style="{StaticResource Navi}" Tag="&#xE80F;" Content="Übersicht" IsChecked="True" GroupName="Navi" Checked="Navi_Checked" />
+                        <RadioButton x:Name="NaviBefehle" Style="{StaticResource Navi}" Tag="&#xE8FD;" Content="Befehle" GroupName="Navi" Checked="Navi_Checked" />
+                        <RadioButton x:Name="NaviProgramme" Style="{StaticResource Navi}" Tag="&#xE71D;" Content="Programme" GroupName="Navi" Checked="Navi_Checked" />
+                        <TextBlock Text="SYSTEM" Style="{StaticResource Abschnitt}" Margin="10,22,0,10" />
+                        <RadioButton x:Name="NaviVerlauf" Style="{StaticResource Navi}" Tag="&#xE81C;" Content="Verlauf" GroupName="Navi" Checked="Navi_Checked" />
+                        <RadioButton x:Name="NaviEinstellungen" Style="{StaticResource Navi}" Tag="&#xE713;" Content="Einstellungen" GroupName="Navi" Checked="Navi_Checked" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Inhalt -->
+            <Grid Grid.Row="1" Grid.Column="1" Margin="8,0,14,14">
+
+                <!-- Übersicht -->
+                <ScrollViewer x:Name="SeiteStart" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,8,0">
+                        <Border x:Name="StatusPille" HorizontalAlignment="Left" Background="{StaticResource ErfolgFlaeche}" BorderBrush="{StaticResource ErfolgRand}"
+                                BorderThickness="1" CornerRadius="9" Padding="12,6" Margin="0,0,0,14">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="StatusPunkt" Width="8" Height="8" Fill="{StaticResource Erfolg}" VerticalAlignment="Center" Margin="0,0,9,0" />
+                                <TextBlock x:Name="StatusText" Text="Lädt die Spracherkennung …" Foreground="#9CEBC8" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="330" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource KarteStil}" Padding="26,22">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="MikroKnopf" Width="120" Height="120" Cursor="Hand" Click="MikroKnopf_Click" ToolTip="Jetzt zuhören (Strg + Alt + J)">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid>
+                                                    <Ellipse x:Name="Hof" Fill="#16224A" />
+                                                    <Ellipse x:Name="PegelRing" Margin="6" Stroke="{StaticResource AkzentHell}" StrokeThickness="2" Opacity="0.35" RenderTransformOrigin="0.5,0.5">
+                                                        <Ellipse.RenderTransform>
+                                                            <ScaleTransform x:Name="PegelSkala" ScaleX="1" ScaleY="1" />
+                                                        </Ellipse.RenderTransform>
+                                                    </Ellipse>
+                                                    <Ellipse Margin="16">
+                                                        <Ellipse.Fill>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                <GradientStop Color="#7C97FF" Offset="0" />
+                                                                <GradientStop Color="#4C67E8" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Ellipse.Fill>
+                                                    </Ellipse>
+                                                    <Ellipse x:Name="Fokus" Margin="-4" Stroke="White" StrokeThickness="2" Visibility="Collapsed" />
+                                                    <TextBlock Text="&#xE720;" FontFamily="{StaticResource Symbole}" FontSize="34" Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Hof" Property="Fill" Value="#1C2B5C" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="Fokus" Property="Visibility" Value="Visible" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <StackPanel Grid.Column="1" Margin="26,4,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="SPRACHE" Style="{StaticResource Abschnitt}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="ZustandTitel" Text="Einen Moment …" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="ZustandText" Text="Die Spracherkennung startet." Style="{StaticResource Hinweis}" Margin="0,6,0,0" />
+                                        <TextBlock x:Name="TeilText" Text="" Foreground="{StaticResource AkzentHell}" FontSize="15" FontStyle="Italic" TextWrapping="Wrap" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource KarteStil}">
+                                <StackPanel>
+                                    <TextBlock Text="ZULETZT" Style="{StaticResource Abschnitt}" />
+                                    <TextBlock Text="Du" Foreground="{StaticResource Schwach}" FontSize="12" />
+                                    <TextBlock x:Name="DuText" Text="Noch nichts gesagt" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,12" />
+                                    <TextBlock Text="Jarvis" Foreground="{StaticResource Schwach}" FontSize="12" />
+                                    <TextBlock x:Name="AntwortText" Text="Sag „Jarvis, öffne Spotify“ oder tipp unten einen Befehl ein." Style="{StaticResource Hinweis}" FontSize="14" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource KarteStil}">
+                                <StackPanel>
+                                    <TextBlock Text="AUTOMATIK" Style="{StaticResource Abschnitt}" />
+                                    <Grid Margin="0,2,0,12">
+                                        <StackPanel Margin="0,0,70,0">
+                                            <TextBlock Text="Immer zuhören" Style="{StaticResource Titel}" />
+                                            <TextBlock Text="Reagiert, sobald du „Jarvis“ sagst" Style="{StaticResource Hinweis}" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="SchalterZuhoeren" Style="{StaticResource Schalter}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Click="Schalter_Click" AutomationProperties.Name="Immer zuhören" />
+                                    </Grid>
+                                    <Border Height="1" Background="{StaticResource Rand}" />
+                                    <Grid Margin="0,12">
+                                        <StackPanel Margin="0,0,70,0">
+                                            <TextBlock Text="Antworten sprechen" Style="{StaticResource Titel}" />
+                                            <TextBlock Text="Jarvis sagt laut, was er gemacht hat" Style="{StaticResource Hinweis}" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="SchalterSprechen" Style="{StaticResource Schalter}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Click="Schalter_Click" AutomationProperties.Name="Antworten sprechen" />
+                                    </Grid>
+                                    <Border Height="1" Background="{StaticResource Rand}" />
+                                    <Grid Margin="0,12,0,0">
+                                        <StackPanel Margin="0,0,70,0">
+                                            <TextBlock Text="Mit Windows starten" Style="{StaticResource Titel}" />
+                                            <TextBlock Text="Läuft nach dem Anmelden still im Hintergrund" Style="{StaticResource Hinweis}" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="SchalterAutostart" Style="{StaticResource Schalter}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  Click="Schalter_Click" AutomationProperties.Name="Mit Windows starten" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource KarteStil}">
+                                <StackPanel>
+                                    <TextBlock Text="SCHNELLSTART" Style="{StaticResource Abschnitt}" />
+                                    <UniformGrid Columns="3" x:Name="Schnell">
+                                        <Button Style="{StaticResource KnopfRahmen}" Margin="0,0,8,8" Height="70" Tag="öffne den rechner" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE8EF;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Rechner" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource KnopfRahmen}" Margin="0,0,8,8" Height="70" Tag="öffne den editor" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE70F;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Editor" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource KnopfRahmen}" Margin="0,0,0,8" Height="70" Tag="öffne den explorer" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Explorer" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource KnopfRahmen}" Margin="0,0,8,0" Height="70" Tag="mach einen screenshot" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE722;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Screenshot" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource KnopfRahmen}" Margin="0,0,8,0" Height="70" Tag="leiser" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE993;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Leiser" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource KnopfRahmen}" Height="70" Tag="lauter" Click="Schnell_Click">
+                                            <StackPanel><TextBlock Text="&#xE995;" FontFamily="{StaticResource Symbole}" FontSize="18" HorizontalAlignment="Center" /><TextBlock Text="Lauter" Margin="0,6,0,0" FontSize="13" /></StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource KarteStil}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="BEFEHL EINTIPPEN" Style="{StaticResource Abschnitt}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="Eingabe" Style="{StaticResource Eingabe}" Tag="Zum Beispiel: Öffne Spotify, Timer 5 Minuten, was ist 12 mal 8"
+                                             KeyDown="Eingabe_KeyDown" AutomationProperties.Name="Befehl eintippen" />
+                                    <Button Grid.Column="1" Style="{StaticResource KnopfAkzent}" Content="Ausführen" Margin="10,0,0,0" MinWidth="128" Height="48" Click="Ausfuehren_Click" />
+                                </Grid>
+                                <TextBlock x:Name="TimerText" Text="" Foreground="{StaticResource AkzentHell}" FontSize="13" FontWeight="SemiBold" Margin="0,12,0,0" Visibility="Collapsed" />
+                                <Border Height="1" Background="{StaticResource Rand}" Margin="0,16,0,14" />
+                                <TextBlock Style="{StaticResource Hinweis}" FontSize="13">
+                                    <Run Text="Wusstest du?" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                                    <Run Text="Mit Strg + Alt + J hört Jarvis sofort zu, auch wenn das Fenster im Hintergrund ist. Alles läuft offline auf diesem PC." />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Befehle -->
+                <ScrollViewer x:Name="SeiteBefehle" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="Was du sagen kannst" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Text="Sag zuerst „Jarvis“, dann den Befehl. Ein Klick auf ein Beispiel schreibt es in die Eingabe." Style="{StaticResource Hinweis}" Margin="0,4,0,14" />
+                        <UniformGrid x:Name="BeispielKarten" Columns="2" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Programme -->
+                <Grid x:Name="SeiteProgramme" Visibility="Collapsed">
+                    <Border Style="{StaticResource KarteStil}">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="PROGRAMME" Style="{StaticResource Abschnitt}" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="ProgrammeZahl" Text="Werden gesucht …" Style="{StaticResource Hinweis}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource KnopfRahmen}" Content="Neu einlesen" Click="Einlesen_Click" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBox x:Name="ProgrammSuche" DockPanel.Dock="Top" Style="{StaticResource Eingabe}" Tag="Programm suchen …" Margin="0,0,0,12"
+                                     TextChanged="ProgrammSuche_TextChanged" AutomationProperties.Name="Programm suchen" />
+                            <ListBox x:Name="ProgrammListe" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     VirtualizingPanel.IsVirtualizing="True">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Zeile" CornerRadius="10" Padding="14,8" Margin="0,0,6,4" Background="Transparent">
+                                                        <ContentPresenter />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Zeile" Property="Background" Value="{StaticResource KarteHell}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource Text}" FontSize="15" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <Button Grid.Column="1" Style="{StaticResource KnopfRahmen}" Content="Öffnen" MinHeight="36" Height="36" Padding="16,0" Click="ProgrammOeffnen_Click" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Verlauf -->
+                <Grid x:Name="SeiteVerlauf" Visibility="Collapsed">
+                    <Border Style="{StaticResource KarteStil}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <TextBlock Text="VERLAUF" Style="{StaticResource Abschnitt}" Margin="0,0,0,4" />
+                                <TextBlock Text="Was du gesagt hast und was Jarvis gemacht hat, seit dem Start." Style="{StaticResource Hinweis}" />
+                            </StackPanel>
+                            <TextBlock x:Name="VerlaufLeer" DockPanel.Dock="Top" Text="Noch nichts. Sag „Jarvis, wie spät ist es?“" Style="{StaticResource Hinweis}" Margin="0,8,0,0" />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="VerlaufListe">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource Rand}" BorderThickness="0,0,0,1" Padding="0,10" Margin="0,0,8,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="64" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Zeit}" Foreground="{StaticResource Schwach}" FontSize="13" />
+                                                    <StackPanel Grid.Column="1">
+                                                        <TextBlock Text="{Binding Gesagt}" Foreground="{StaticResource Text}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Antwort}" Foreground="{StaticResource Nebentext}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Einstellungen -->
+                <ScrollViewer x:Name="SeiteEinstellungen" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel Margin="0,0,8,0">
+                        <Border Style="{StaticResource KarteStil}">
+                            <StackPanel>
+                                <TextBlock Text="MIKROFON UND STIMME" Style="{StaticResource Abschnitt}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Mikrofon" Style="{StaticResource Titel}" Margin="0,0,0,8" />
+                                        <ComboBox x:Name="MikrofonWahl" Style="{StaticResource Auswahl}" SelectionChanged="MikrofonWahl_SelectionChanged" AutomationProperties.Name="Mikrofon" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Stimme" Style="{StaticResource Titel}" Margin="0,0,0,8" />
+                                        <ComboBox x:Name="StimmeWahl" Style="{StaticResource Auswahl}" SelectionChanged="StimmeWahl_SelectionChanged" AutomationProperties.Name="Stimme" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Sprechtempo" Style="{StaticResource Titel}" Margin="0,18,0,4" />
+                                <Slider x:Name="TempoRegler" Minimum="-5" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="TempoRegler_ValueChanged"
+                                        Foreground="{StaticResource Akzent}" AutomationProperties.Name="Sprechtempo" />
+                                <TextBlock Text="Fehlt eine deutsche Stimme: Windows-Einstellungen, Zeit und Sprache, Sprache, Deutsch, Sprachausgabe hinzufügen." Style="{StaticResource Hinweis}" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KarteStil}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="TASTENKÜRZEL" Style="{StaticResource Abschnitt}" />
+                                <TextBlock Text="Strg + Alt + J" Style="{StaticResource Titel}" />
+                                <TextBlock Text="Jarvis hört sofort zu, ohne dass du „Jarvis“ sagen musst. Geht auch, wenn das Fenster im Hintergrund ist." Style="{StaticResource Hinweis}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KarteStil}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="ÜBER JARVIS LITE" Style="{StaticResource Abschnitt}" />
+                                <TextBlock Text="Komplett offline: Die Spracherkennung (Vosk, kleines deutsches Modell) und die Stimme laufen auf diesem PC. Nur Suchen und Webseiten öffnen den Browser."
+                                           Style="{StaticResource Hinweis}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <Button Style="{StaticResource KnopfRahmen}" Content="Protokoll öffnen" Click="ProtokollOeffnen_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- Meldung unten (kurz, verschwindet von selbst) -->
+            <Border x:Name="Meldung" Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28"
+                    Background="#16214A" BorderBrush="{StaticResource RandHell}" BorderThickness="1" CornerRadius="10" Padding="18,10" Visibility="Collapsed">
+                <TextBlock x:Name="MeldungText" Foreground="{StaticResource Text}" FontSize="14" />
+            </Border>
+        </Grid>
+    </Border>
+</Window>
