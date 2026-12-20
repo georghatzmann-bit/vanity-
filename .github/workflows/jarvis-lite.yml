@@ -9,6 +9,8 @@ on:
     branches: [claude/luchs-gui-vanity-suite-4uff61]
     paths:
       - "jarvis_lite/**"
+      - "!jarvis_lite/**/*.md"
+      - "!jarvis_lite/docs/**"
       - ".github/workflows/jarvis-lite.yml"
   workflow_dispatch:
 

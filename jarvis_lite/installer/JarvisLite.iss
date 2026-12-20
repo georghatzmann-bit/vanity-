@@ -40,6 +40,8 @@ Name: "autostart"; Description: "Mit Windows starten (läuft still im Hintergrun
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\modell\*"; DestDir: "{app}\modell"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Jarvis Lite"; Filename: "{app}\JarvisLite.exe"
