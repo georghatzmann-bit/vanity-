@@ -1,6 +1,6 @@
 # ZWEITAKT: HEIMSHEIM – Bauplan
 
-> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“ und „ERWEITERUNG 2“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
+> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“, „ERWEITERUNG 2“ und „ERWEITERUNG 3“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
 
 Open-World-Mopedspiel (Windows-EXE) in **Godot 4.7.2 Forward+ (Vulkan)**. Heimsheim (71296, Enzkreis) wird aus amtlichen
 Vermessungsdaten 1:1 nachgebaut. Grafik-Messlatte: **MX Bikes / moderne PC-Rennspiele**. Fahrgefühl: glaubwürdige Zweirad-Physik,
@@ -158,3 +158,31 @@ Der Spieler entscheidet frei, beides muss sich lohnen:
 | recht | game/scripts/law/*.gd, game/dev/test_recht.gd |
 | shop_edeka | blender/wz_edeka.py, blender/wz_shop.py, game/scripts/shop/*.gd, game/assets/models/wahrzeichen/{edeka,shop}*; nach Abschluss des Wahrzeichen-Kollegen auch blender/wz_haendler.py und Einträge in landmarks.gd |
 | polizei_locker | nach Abschluss des Leben-Kollegen: game/scripts/life/police.gd |
+
+### Freiflächen der Wahrzeichen
+Auf den Grundstücken aus `game/assets/models/wahrzeichen/freiflaechen.json` (McDonald's, Tankstellen, Händler, Schmiede, Feuerwehr, Platz; bei neuen Orten wie Edeka/Shop Polygon ergänzen) stellen Kleinkram und Natur nichts auf. Prüffunktion: `tools/freiflaechen.py` → `belegt(x, z, rand)` / `linie_belegt(a, b)`. Einbau in `tools/bake_props.py` und `tools/bake_nature.py` durch die Leitung, sobald beide Module fertig sind; danach neu backen.
+
+## ERWEITERUNG 3 – Geheime Werkstatt hinter dem McDonald's, kaputte Teile (gilt VOR älteren Auftragstexten)
+Wörtlich: „mach die Tuning-Werkstatt hinter McDonald's, so versteckt, und McDonald's-Mitarbeiter helfen dir beim Tuning. Und dein Moped kann kaputtgehen, bestimmte Teile wie im echten Leben. Dann muss man entweder selbst Teile kaufen oder in die Werkstatt gehen beim McDonald's mit Mitarbeiter.“
+
+### Werkstatt „SPÄTSCHICHT“ (ersetzt die „2-Takt Schmiede“ im Gewerbegebiet; dort wird nichts mehr gebaut, vorhandene Modelle dürfen innen weiterverwendet werden)
+- **Eingang:** der echte kleine weiße Schuppen hinter dem Drive-in am Baumstreifen (Gebäude-Index 3614, Mitte (518, −1228), ca. 28 m², 6 m hoch). Außen unauffällig: Anlieferungstor, Paletten, Müllcontainer, Lüfter; nur kleine Hinweise (Ölfleck, Kritzelei eines Kolbens, abends orangenes Licht unter dem Tor). 2× hupen davor → Tor geht auf.
+- **Innen:** Der Schuppen ist ein Lastenaufzug. Reinfahren, Tor zu, kurze Fahrt nach unten, dann der versteckte Raum (eigener Innenraum weit unter der Karte bei y ≈ −80, KEIN Loch im Gelände nötig, Versetzen im geschlossenen Aufzug unsichtbar). Unten eine richtig geile Tuning-Höhle: Hebebühne, Prüfstand-Rolle, Werkzeugwände, Motorenregal, Neon, Sofa aus Autositzen, Burger-Tabletts, alte Fritteuse als Teilewaschbecken.
+- Zone-id `werkstatt` (dieselbe id wie bisher, neuer Ort) → Menü Werkstatt/Garage. Die Garage-Szene der UI nutzt den echten Innenraum: `game/scripts/shop/spaetschicht.gd` (Node3D): `func build(world)`, `func open()`, `func close()`, `func platz() -> Transform3D` (Moped auf der Bühne), `func camera_for(slot: String) -> Transform3D`, `func arbeite(slot: String, wer: String, sekunden: float)` (Mitarbeiter schraubt), `func mitarbeiter() -> Array`, `func versteckt() -> bool`.
+- **Versteck:** Wer mit geschlossenem Tor drin ist, wird nicht gesucht; Streife gibt auf (`police.give_up()` falls vorhanden) – außer sie hat das Reinfahren direkt gesehen, dann wartet sie kurz draußen.
+- **Mitarbeiter:** drei erfundene Leute in schlichter Arbeitskleidung mit Schürze/Kappe und Ölflecken: **Toni** (Motor, laut, übertreibt), **Jessi** (Elektrik/Vergaser, kann alles, trocken), **Olaf** (Nachtschicht-Leiter, Fahrwerk/Blech, will, dass es keiner merkt). Alle erwachsen. Sie schrauben sichtbar am Moped, geben Tipps nach dem echten Zustand/Umbau, haben Vertrauens-Stufen (durch Aufträge, Trinkgeld, Lieferjobs für den McDonald's): Rabatt, Spezialteile, Nachtschicht-Angebote (22–5 Uhr).
+- Gefunden wird sie in der Karriere durch einen Tipp von Leonie nach der ersten Panne oder den ersten 500 €; davor steht auf der Karte nur „???“. Im Hauptmenü bleibt die freie Werkstatt-Ansicht.
+- **Selbst schrauben oder machen lassen:** Teil besitzen + selbst einbauen = kostenlos (kurze Schraub-Handlung). Machen lassen = Arbeitslohn, dafür perfekte Einstellung (+ kleiner Bonus) und auch die schweren Sachen (Kurbelwelle, Getriebe, Motorspaltung).
+
+### Verschleiß und Pannen – `game/scripts/bike/verschleiss.gd` (Kind-Knoten am Moped)
+Einstellung `verschleiss`: `aus | locker (Standard) | realistisch`. Zustand je Teil 0..1 in `Game.state.bikes[id].zustand[slot]`, alte Spielstände = alles 1.0.
+- Defekte wie in echt, je mit Vorwarnung (Ton/Verhalten/Rauch), Wirkung, Notreparatur und richtiger Reparatur, mindestens: Zündkerze verölt, Kolbenklemmer, Kolbenfresser, Kurbelwellenlager, Zylinderfuß-/Kopfdichtung, Kupplung verschlissen, Kette lang/gerissen, Ritzel, Reifen platt, Speichen/Felge krumm, Gas-/Kupplungs-/Bremszug gerissen, Bremsbeläge, Gabel undicht, Dämpfer weich, Vergaser verstopft, Unterbrecher/Zündung, Birne/Rücklicht durch, Krümmer lose/gerissen, Auspuff-Halter gebrochen, Lenker/Fußraste verbogen (Sturz), Spiegel/Blinker abgebrochen (Sturz), Kennzeichen verloren (→ Polizei!).
+- Ursachen nachvollziehbar: Kilometer, Vollgas/Begrenzer, Überhitzung, harte Landungen, Stürze, Burnouts, falsche Abstimmung, zu starker Motor an Serienteilen (`needs`/Belastbarkeit), Billig-/Gebrauchtteile. Gute Teile halten länger. In „locker“ geht im Schnitt höchstens alle 20–30 Minuten etwas Kleines kaputt, große Schäden nur mit deutlicher Vorwarnung oder bei grobem Unfug.
+- Nie festsitzen: Notreparatur am Straßenrand (kostenlos, hält begrenzt, Leistung runter), Schieben, oder per Handy Abschleppen durch die Spätschicht (kostet etwas; bei leerem Konto anschreiben lassen).
+- API: `zustand(slot) -> float`, `defekte() -> Array[Dictionary]` {id, slot, name, text, schwere, symptom}, `notreparatur(id)`, `reparieren(slot, art: "selbst"|"werkstatt") -> bool`, `kosten(slot, art) -> int`, `schaden(slot, menge, grund)`, `faktor: Dictionary` (liest die Physik: `leistung`, `aussetzer`, `kupplung`, `bremse_v`, `bremse_h`, `grip_v`, `grip_h`, `feder_v`, `feder_h`, `zieht`, `licht`, `antrieb`), Signale `defekt(d)`, `repariert(slot)`. Global zusätzlich `Events.toast`/`Events.say` für Hinweise.
+- Anzeige: HUD zeigt nur bei Problemen ein kleines Symbol je Bauteil (gelb/rot); Werkstatt zeigt Zustandsbalken je Teil; Handy-App „Mopeds“ zeigt Zustand + „Abschleppen“.
+
+| Modul | Dateien |
+|---|---|
+| verschleiss | game/scripts/bike/verschleiss.gd, game/data/defekte.json, game/dev/test_verschleiss.gd; nach Abschluss von `katalog` minimale Anschlüsse in bike.gd/engine.gd/crash.gd |
+| spaetschicht | blender/wz_spaetschicht.py, blender/figuren_crew.py, game/scripts/shop/spaetschicht.gd, game/scripts/shop/crew.gd, game/assets/models/wahrzeichen/spaetschicht*, game/assets/models/figuren/crew_*; nach Abschluss des Wahrzeichen-Kollegen Einträge in landmarks.gd (alte Schmiede raus) |
