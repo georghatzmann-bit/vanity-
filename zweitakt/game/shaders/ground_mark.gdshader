@@ -1,0 +1,25 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx, shadows_disabled;
+// Markierungen/Schachtdeckel als Abziehbild knapp ueber der Fahrbahn. UV2.x Art (0 Farbe, 1 Kanaldeckel, 2 Ablauf, 3 Schieber, 4 "30"), UV2.y Breite, COLOR.r Abnutzung
+#include "ground_common.gdshaderinc"
+uniform sampler2D atlas_a : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D atlas_n : filter_linear_mipmap_anisotropic, repeat_disable;
+varying vec3 wp; varying vec3 wn; varying vec3 wt;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); v.xyz *= 1.0 - clamp(.012 / max(-v.z, .3), 0.0, .004) - .0009; POSITION = PROJECTION_MATRIX * v; }
+void fragment() {
+	int ty = int(UV2.x + .5); vec2 p = wp.xz; vec4 c1 = texture(crack_tex, p / 12.0), c2 = texture(crack_tex, p / 3.1 + .3); float len = length(VERTEX); vec3 n = normalize(wn); float al, ro = .55, sp = .45, me = 0.0; vec3 alb;
+	Lay g = lay_st(p, 9, 1.0);
+	if (ty == 0 || ty == 4) {
+		float wear = COLOR.r + (COLOR.g - .5) * .3; float e = 1.0;
+		if (ty == 0) { float fw = fwidth(UV.y) + .001; e = 1.0 - smoothstep(-fw, fw * .5, abs(UV.y) - UV2.y * .5 + .006 + (c2.b - .5) * .012); }
+		else e = texture(atlas_a, UV * .5 + .5).a;
+		float grain = smoothstep(wear * .95 - .22, wear * .95 + .12, g.h * .55 + c2.b * .45); grain = mix(grain, 1.0 - wear * .62, smoothstep(12.0, 50.0, len));
+		float cr = max(c1.r, texture(crack_tex, vec2(p.y, -p.x) / 19.7 + .37).r); al = e * mix(.10, .93, grain) * (1.0 - cr * .8); alb = vec3(.60, .60, .575) * (.80 + .3 * c1.b) * (.9 + .2 * g.h); n = world_n(n, g.n * .45); ro = .62;
+	} else {
+		vec2 o = ty == 1 ? vec2(0.0) : ty == 2 ? vec2(.5, 0.0) : vec2(0.0, .5); vec2 u = clamp(UV, .004, .996) * .5 + o; vec4 A = textureGrad(atlas_a, u, dFdx(UV) * .5, dFdy(UV) * .5), N = textureGrad(atlas_n, u, dFdx(UV) * .5, dFdy(UV) * .5);
+		vec3 tx = dFdx(wp) * dFdy(UV.y) - dFdy(wp) * dFdx(UV.y); vec3 ty_ = dFdy(wp) * dFdx(UV.x) - dFdx(wp) * dFdy(UV.x); float inv = sign(dFdx(UV.x) * dFdy(UV.y) - dFdy(UV.x) * dFdx(UV.y)); tx = normalize(tx * inv + 1e-6); ty_ = normalize(ty_ * inv + 1e-6); vec2 d = N.rg * 2.0 - 1.0; n = normalize(n + tx * d.x - ty_ * d.y);
+		alb = A.rgb * (.8 + .5 * c1.b); al = A.a; ro = N.b; me = N.a * .8;
+	}
+	float w = wetness; float pud = smoothstep(.60, .66, c1.a * .50 + texture(crack_tex, p / 31.0).a * .50 + w * .08) * smoothstep(.2, .6, w); alb *= mix(1.0, .7, w); ro = mix(ro, ro * .5, w); al *= 1.0 - pud * .45; ro = mix(ro, .05, pud); n = normalize(mix(n, normalize(wn), pud));
+	al *= 1.0 - smoothstep(260.0, 330.0, len); ALBEDO = alb; ALPHA = clamp(al, 0.0, 1.0); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); ROUGHNESS = ro; METALLIC = me; SPECULAR = sp;
+}

@@ -1,0 +1,64 @@
+extends RefCounted
+## Leistungspruefstand fuer die Werkstatt. Nutzt genau dieselbe Rechnung wie die Fahrphysik (engine.gd).
+const Motor := preload("res://scripts/bike/engine.gd")
+const G := 9.81
+const FAHRER := 75.0
+
+## [Vector3(Drehzahl, PS, Nm), ...] von Leerlauf bis Drehzahlgrenze
+static func curve(cfg: Dictionary) -> Array[Vector3]:
+	var p := Motor.params(cfg); var out: Array[Vector3] = []
+	var n := 1500.0
+	while n <= float(p.n_max) + 1.0:
+		var t := maxf(0.0, Motor.net(p, n) * _nitro(p, 0.0)); out.append(Vector3(n, t * n * 0.10471976 / 735.5, t)); n += 100.0
+	return out
+
+static func _nitro(_p: Dictionary, on: float) -> float: return lerpf(1.0, float(_p.nitro_x), on)
+
+static func resist(p: Dictionary, v: float, m: float) -> float:
+	return 0.6 * float(p.cda) * v * v + 0.018 * float(p.rollwid) * m * G * (1.0 + v * 0.008)
+
+## Hoechste Geschwindigkeit in m/s aus Leistung, Uebersetzung und Fahrwiderstand
+static func vmax(p: Dictionary, nitro := 0.0) -> float:
+	var m := float(p.masse) + FAHRER; var best := 0.0
+	for g in p.gaenge:
+		var i := float(g) * float(p.end); var v := 4.0
+		while v < 140.0:
+			var n := v / float(p.rad_h) * i * 9.5492966
+			if n > float(p.n_max): break
+			var f := minf(Motor.net(p, n) * _nitro(p, nitro), float(p.kupplung_nm)) * i * float(p.eta) / float(p.rad_h) + (float(p.rakete_n) if nitro > 0.0 else 0.0)
+			if f > resist(p, v, m): best = maxf(best, v)
+			v += 0.1
+	return best
+
+## Kraft am Hinterrad im besten Punkt des Gangs (N)
+static func pull(p: Dictionary, gear: int) -> float:
+	var i := float(p.gaenge[gear]) * float(p.end); var t := 0.0; var n := 1500.0
+	while n < float(p.n_max): t = maxf(t, Motor.net(p, n)); n += 100.0
+	return minf(t, float(p.kupplung_nm)) * i * float(p.eta) / float(p.rad_h)
+
+## Werte fuer die Werkstatt-Balken. *_n = 0..1 (fertig fuer Anzeige), Rest in echten Einheiten.
+static func stats(cfg: Dictionary) -> Dictionary:
+	var p := Motor.params(cfg); var ps := 0.0; var nm := 0.0; var n_ps := 0.0; var n_nm := 0.0
+	for c in curve(cfg):
+		if c.y > ps: ps = c.y; n_ps = c.x
+		if c.z > nm: nm = c.z; n_nm = c.x
+	var m := float(p.masse) + FAHRER; var v := vmax(p); var vn := vmax(p, 1.0)
+	# 0-50 km/h: Zug je Gang aufsummieren, Reifen begrenzt
+	var t := 0.0; var u := 0.0; var g := 0; var mu := float(p.grip)
+	while u < 13.89 and t < 60.0:
+		var i := float(p.gaenge[g]) * float(p.end); var n := maxf(u / float(p.rad_h) * i * 9.5492966, n_nm * 0.8)
+		if n > minf(n_ps * 1.07, float(p.n_max) * 0.985) and g < p.gaenge.size() - 1: g += 1; t += float(p.schaltzeit); continue
+		var f := minf(minf(Motor.net(p, n), float(p.kupplung_nm)) * i * float(p.eta) / float(p.rad_h), mu * m * G * 0.62) - resist(p, u, m)
+		if n > float(p.n_max) or f <= 1.0: t = 60.0; break
+		u += f / m * 0.02; t += 0.02
+	# Wheelie: Kraftueberschuss im letzten Gang gegen das, was zum Hochkommen noetig ist
+	var need := m * G * 0.40 / 0.74; var w := 0.0
+	for k in p.gaenge.size(): w += clampf(pull(p, k) / need, 0.0, 1.0) / p.gaenge.size()
+	var brake := clampf((float(p.bremse_v) / float(p.rad_v) + float(p.bremse_h) / float(p.rad_h) * 0.55) / (m * G), 0.0, float(p.grip) * 0.92)
+	return {
+		ps = snappedf(ps, 0.1), nm = snappedf(nm, 0.1), n_ps = n_ps, n_nm = n_nm, n_max = float(p.n_max), vmax = roundf(v * 3.6), vmax_extra = roundf(vn * 3.6), gewicht = snappedf(float(p.masse), 0.1),
+		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size(), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(13.89 * 13.89 / (2.0 * G * maxf(brake, 0.1)), 0.1), wheelie = snappedf(w, 0.01),
+		ps_n = clampf(ps / 36.0, 0.0, 1.0), nm_n = clampf(nm / 27.0, 0.0, 1.0), vmax_n = clampf(v * 3.6 / 160.0, 0.0, 1.0), beschl_n = clampf(1.0 - (t - 2.0) / 11.0, 0.03, 1.0), grip_n = clampf((mu - 0.7) / 0.7, 0.0, 1.0),
+		gelaende_n = clampf((float(p.grip_off) - 0.6) / 1.0 * 0.6 + (float(p.fw_v) - 0.10) / 0.16 * 0.4, 0.0, 1.0), bremse_n = clampf(brake / 1.25, 0.0, 1.0), wheelie_n = w,
+		fahrwerk_n = clampf((float(p.fw_v) - 0.09) / 0.17 * 0.5 + (float(p.zug_h) - 800.0) / 1600.0 * 0.5, 0.0, 1.0),
+	}

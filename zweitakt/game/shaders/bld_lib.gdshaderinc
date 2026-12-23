@@ -1,0 +1,14 @@
+// ZWEITAKT Gebaeude: gemeinsame Funktionen und Materialfelder (tools/bake_buildings_tex.py)
+global uniform float night;
+global uniform float wetness;
+uniform sampler2DArray t_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray t_nor : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray t_orm : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dachatlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+const vec2 KACHEL[16] = vec2[16](vec2(1.0), vec2(1.2), vec2(3.0), vec2(2.0), vec2(2.0), vec2(1.57), vec2(1.0), vec2(2.71), vec2(0.8), vec2(1.0), vec2(1.2), vec2(1.2, 1.36), vec2(1.08, 0.99), vec2(1.2, 1.36), vec2(1.6), vec2(2.0));
+float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { return vn(p) * .5 + vn(p * 2.03 + 7.1) * .28 + vn(p * 4.1 + 3.3) * .15 + vn(p * 8.3) * .07; }
+vec3 s2l(vec3 c) { return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(.04045))); }
+vec3 warm(float s) { return mix(vec3(1.0, .62, .27), mix(vec3(1.0, .78, .48), vec3(.80, .90, 1.0), step(.86, s)), step(.35, s)); }

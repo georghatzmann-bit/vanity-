@@ -1,0 +1,65 @@
+shader_type spatial;
+// Baeume/Buesche nah und mittel: Rinde + Blattkarten in einem Material (Texturfelder), Stufenwechsel je Baum mit Dither
+render_mode cull_disabled, world_vertex_coords, depth_draw_opaque;
+#include "res://shaders/veg_licht.gdshaderinc"
+global uniform vec3 wind;
+global uniform float wetness;
+uniform sampler2DArray leaf_a : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray leaf_n : hint_default_transparent, filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray bark_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray bark_n : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 lod = vec4(-2.0, -1.0, 60.0, 70.0);   // Einblenden von..bis, Ausblenden von..bis (m)
+uniform vec3 cam_pos;
+uniform float far_mix = 0.0;       // hoehere Stufen: kraeftigeres AO, weniger Flattern
+varying flat vec4 inst;            // Farbton, Helligkeit, Phase, Beschattung
+varying flat vec2 fade;            // Einblendgewicht, Ausblendgewicht
+varying vec4 vc;
+varying flat vec2 lay;
+varying vec3 wpos;
+
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root.xz, cam_pos.xz); inst = INSTANCE_CUSTOM; vc = COLOR; lay = UV2;
+	fade = vec2(1.0 - smoothstep(lod.x, lod.y, d), 1.0 - smoothstep(lod.z, lod.w, d));
+	if (fade.x >= 0.999 || fade.y <= 0.001) { VERTEX = root; }
+	else {
+		float hs = length(MODEL_MATRIX[1].xyz), h = max(VERTEX.y - root.y, 0.0), t = TIME + inst.z * 17.0;
+		vec2 w = wind.xz; float g = veg_gust(root.xz, w, TIME), s = length(w) * (0.35 + 1.15 * g);
+		vec2 dir = w / max(length(w), 0.001);
+		// Stamm biegt sich, Aeste schwingen, Blaetter zittern
+		float bend = pow(h / 22.0, 1.7) * 0.42 * s; vec2 o = dir * bend * (0.75 + 0.45 * sin(t * 1.15 + root.x)) + vec2(-dir.y, dir.x) * bend * 0.28 * sin(t * 1.7);
+		float a = COLOR.a * hs * s; float p1 = t * 2.1 + dot(VERTEX, vec3(0.55, 0.8, 0.47)); VERTEX.y += sin(p1) * a * 0.075; o += vec2(sin(p1 * 0.83 + 1.3), cos(p1 * 0.91)) * a * 0.05;
+		float p2 = TIME * (5.5 + COLOR.g * 3.0) + COLOR.g * 40.0; vec3 f = vec3(sin(p2), cos(p2 * 1.13), sin(p2 * 0.87 + 2.0)) * COLOR.b * (0.018 + 0.042 * s) * (1.0 - far_mix);
+		VERTEX += f; VERTEX.xz += o;
+	}
+	wpos = VERTEX;
+}
+
+void fragment() {
+	float dn = veg_ign(FRAGCOORD.xy);
+	if (dn < fade.x || dn >= fade.y) discard;
+	vec3 N = normalize(NORMAL); vec3 gn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (lay.y > 0.5) {
+		vec4 c = texture(leaf_a, vec3(UV, lay.x), -0.6); float al = c.a;
+		if (lay.y < 1.5) {
+			al = (al - 0.5) / max(fwidth(al), 0.0001) + 0.5;
+			float gz = abs(dot(gn, VIEW)); if (al < 0.5 || dn * 0.24 > gz) discard;   // Karten von der Kante ausblenden
+		}
+		vec3 n = texture(leaf_n, vec3(UV, lay.x)).rgb; vec2 nxy = n.xy * 2.0 - 1.0;
+		vec3 T = normalize(TANGENT), B = normalize(BINORMAL); if (!FRONT_FACING) { N = N; }
+		NORMAL = normalize(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix));
+		float ao = vc.r * mix(1.0, inst.w, 0.6); float v = 0.86 + 0.28 * vc.g;
+		vec3 al3 = c.rgb * v * (0.72 + 0.56 * inst.y); al3 *= mix(vec3(1.0), vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45), 1.0);
+		ALBEDO = al3 * mix(0.62, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.45, wetness); METALLIC = 0.0;
+		BACKLIGHT = al3 * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);
+	} else {
+		vec3 c = texture(bark_a, vec3(UV, lay.x)).rgb; vec3 n = texture(bark_n, vec3(UV, lay.x)).rgb; vec2 nxy = (n.xy * 2.0 - 1.0) * 1.25;
+		if (!FRONT_FACING) N = -N;
+		vec3 T = normalize(TANGENT), B = normalize(BINORMAL); NORMAL = normalize(N * sqrt(max(1.0 - dot(nxy, nxy), 0.12)) + T * nxy.x + B * nxy.y);
+		// Moos am Stammfuss und auf der Wetterseite, dunkler Erdansatz
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float m = smoothstep(0.55, 0.9, veg_noise(wpos.xz * 3.0 + wpos.y * 1.7) * 0.6 + 0.35 * wn.y + 0.25 * -wn.x + 0.35 * (1.0 - vc.r)) * 0.55;
+		c = mix(c, vec3(0.055, 0.075, 0.022) * (0.6 + n.b), m); c *= 0.80 + 0.4 * inst.y;
+		ALBEDO = c * mix(1.0, 0.55, wetness); AO = n.b * vc.r * inst.w; AO_LIGHT_AFFECT = 0.5; ROUGHNESS = mix(0.93, 0.5, wetness); SPECULAR = 0.3; BACKLIGHT = vec3(0.0);
+	}
+}
+
+#include "res://shaders/veg_lichtfn.gdshaderinc"

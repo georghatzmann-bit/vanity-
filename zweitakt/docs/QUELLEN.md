@@ -2,3 +2,26 @@
 - Gelände (DGM1/DOM1), Gebäude (LoD2), Luftbilder (DOP20): LGL-BW (2026), Datenlizenz Deutschland – Namensnennung – Version 2.0, www.lgl-bw.de (bearbeitet)
 - Straßen, Orte, Hausnummern: © OpenStreetMap-Mitwirkende, ODbL 1.0
 - Engine: Godot 4.7.2 (MIT)
+- NATUR, Blätter: ambientCG LeafSet 001, 002, 003, 004, 009, 010, 014, 016, 019, 024 und Rinde Bark001, https://ambientcg.com (CC0) – zu eigenen Zweig-Atlanten zusammengesetzt
+- NATUR, Rinde: Poly Haven bark_brown_02, bark_willow_02, japanese_sycamore, sakura_bark, tree_bark_03, pine_bark, bark_platanus, https://polyhaven.com (CC0)
+- NATUR, Farnwedel: Poly Haven fern_02, https://polyhaven.com (CC0)
+- NATUR, Bäume, Sträucher, Halme, Blüten, Felder: eigene Arbeit (blender/baeume.py, tools/bake_nature.py)
+- FIGUREN, Körperform, Hautbilder, Zähne, Wimpern, Gelenkgewichte: MakeHuman/MPFB2 Grunddaten und „makehuman_system_assets“, „skins01/02“, „eyebrows01“ und „eyelashes01“ (Mindfront), Gesichtsformen „faceunits01“ (M. Suominen), https://static.makehumancommunity.org (alle CC0)
+- FIGUREN, Gewebestruktur: Poly Haven denim_fabric, brown_leather, https://polyhaven.com (CC0)
+- FIGUREN, Kleidung (Schnittmuster und Stoffsimulation), Helme, Schuhe, Handschuhe, Haare, Texturen, Aufdrucke: eigene Arbeit (blender/figuren*.py); Personen frei erfunden
+- Boden: Poly Haven (CC0) – leafy_grass, dry_decay_leaves, brown_mud_leaves_01, farm_soil, brown_mud_02, gravel_ground_01, gravel_floor_02, asphalt_02, concrete_pavers_02, brick_pavement_02, cobblestone_floor_08, concrete_floor_worn_001
+- Boden: ambientCG (CC0) – Grass001, Ground037, Asphalt031, Asphalt026C
+- Umland (Horizont): Höhen aus „Terrain Tiles“ (Mapzen/AWS Open Data; für Deutschland EU-DEM/SRTM, © Europäische Union, Copernicus / NASA), Luftbild LGL-BW DOP20 (dl-de/by-2-0)
+- Risse, Kanaldeckel, Straßenabläufe, Markierungen: eigene Arbeit (tools/bake_ground.py)
+- GEBÄUDE, Stein-, Holz- und Betonflächen: Poly Haven sandstone_blocks_08, old_stone_wall, weathered_planks, weathered_plank_siding, rough_wood, concrete_wall_008, gravel_floor_02, https://polyhaven.com (CC0)
+- GEBÄUDE, Putz, Ziegel, Trapezblech, Schindeln, Fenster, Türen, Tore, Innenräume, Fassaden: eigene Arbeit (tools/bake_buildings*.py, blender/fenster.py); Grundkörper und Dachfarben aus LoD2/DOM1/DOP20 (LGL-BW, siehe oben)
+- KLEINKRAM, Material: Poly Haven wood_planks_grey, fine_grained_wood, pine_bark, concrete_wall_008, stone_wall, white_stucco, rock_face_03, https://polyhaven.com (CC0); ambientCG Plastic010, ThatchedRoof001A, Rubber004, Metal009, Metal024, https://ambientcg.com (CC0)
+- KLEINKRAM, Verkehrszeichen: amtliche Zeichen der StVO (§ 5 UrhG, gemeinfrei), SVG-Fassungen von Wikimedia Commons (Public Domain) aus dem npm-Paket @osm-traffic-signs/converter 0.9.0 (Bilder dort einzeln als „Public Domain“ gekennzeichnet; das Paket selbst ist AGPL, davon wird kein Code verwendet)
+- KLEINKRAM, Beschriftung der Schilder: Schrift D-DIN (Datto Inc., SIL Open Font License 1.1), nur als Bild gerendert
+- KLEINKRAM, Modelle, Wegweiser, Tafeln, Plakate, Platzierung: eigene Arbeit (blender/kleinkram*.py, tools/bake_props*.py); Straßennamen und Haltestellen aus OpenStreetMap (siehe oben)
+- WAHRZEICHEN, Flächen: Poly Haven asphalt_04, box_profile_metal_sheet, brown_leather, brown_mud_02, clay_roof_tiles_03, cobblestone_floor_08, concrete_pavers_02, concrete_slab_wall, concrete_wall_008, denim_fabric, granite_tile, grass_ground, gravel_floor_02, grey_plaster_03, medieval_wood, oak_wood_planks, painted_metal_shutter, plastered_wall_04, square_brick_paving, synthetic_wood, terrazzo_tiles, wooden_planks, https://polyhaven.com (CC0) – umgefärbt und zu einem Textur-Stapel gepackt (blender/wz_pack.py)
+- WAHRZEICHEN, Bruchstein, Putz, Biberschwanz, Solar, Bleiglas, Kupfer, Laub, Wasser, Schilder, Speisenbilder (Cycles) und alle Modelle: eigene Arbeit (blender/wz_*.py, blender/wahrzeichen.py); Maße aus LoD2/DGM/Luftbild (siehe oben), Aussehen nach frei zugänglichen Fotos nachempfunden (keine Fotos übernommen)
+- WAHRZEICHEN, Schriften: Inter (SIL OFL 1.1), Liberation (SIL OFL 1.1), Caladea und Carlito (Apache 2.0 / SIL OFL 1.1), nur als Bild bzw. Buchstabenform verwendet
+- WAHRZEICHEN, Markennamen echter Orte (McDonald's, Esso, tankpool24, Lidl, dm, EDEKA, Sparkasse, Volksbank u. a.) kennzeichnen nur den wirklichen Ort; Rechte bei den Inhabern, keine Verbindung zum Spiel. „Zweirad-Händler“ und „2-TAKT SCHMIEDE“ sind frei erfunden
+- KLANG, alle Geräusche (Motor, Auspuff, Reifen, Unfall, Werkstatt, Autos, Martinshorn, Vögel, Glocken, Wetter, Oberfläche): eigene Synthese aus Rechenmodellen (tools/synth_audio*.py, tools/synth_audio.c), keine fremden Aufnahmen
+- KLANG, Musik „Nachtschicht am Schlossberg“, „Achtnullacht am Kreisel“, „Resonanzbereich“, „Öl an den Fingern“: eigene Kompositionen, vollständig im Programm erzeugt (tools/synth_audio_musik.py)

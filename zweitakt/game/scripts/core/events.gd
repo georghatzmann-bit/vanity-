@@ -12,6 +12,7 @@ signal mission_started(data: Dictionary)
 signal mission_updated(data: Dictionary)
 signal mission_ended(data: Dictionary, success: bool)
 signal wanted_changed(level: int)                                ## 0..5
+signal police_seen(amount: float)                                ## 0..1 Verdacht der Streife (HUD-Auge), 0 = niemand schaut
 signal busted(fine: int)
 signal speed_camera(kmh: float, limit: float, fine: int)
 signal zone_entered(id: String, data: Dictionary)                ## Interaktionspunkte: haendler, werkstatt, mcdonalds, tankstelle, leonie, ...

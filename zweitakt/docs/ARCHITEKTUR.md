@@ -1,5 +1,7 @@
 # ZWEITAKT: HEIMSHEIM – Bauplan
 
+> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“ und „ERWEITERUNG 2“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
+
 Open-World-Mopedspiel (Windows-EXE) in **Godot 4.7.2 Forward+ (Vulkan)**. Heimsheim (71296, Enzkreis) wird aus amtlichen
 Vermessungsdaten 1:1 nachgebaut. Grafik-Messlatte: **MX Bikes / moderne PC-Rennspiele**. Fahrgefühl: glaubwürdige Zweirad-Physik,
 aber mit übertriebenen Wheelies, Flips und Tricks. Start mit einer serienmäßigen Simson S51, Geld verdienen, Teile kaufen,
@@ -78,3 +80,81 @@ Slots → Varianten (Variante = `visual` im Teil; „—“ = unsichtbar, nur We
 | missionen_netz | game/scripts/missions/*.gd, game/scripts/net/*.gd |
 | installer | installer/ |
 | Leitung | game/scripts/core/*, main.gd, world.gd, project.godot, export |
+
+## ERWEITERUNG 1 – Wunsch des Auftraggebers (gilt VOR älteren Auftragstexten und vor den Abschnitten oben)
+Wörtlich: „andere Modelle, individuelle Tuningteile und Tuning mit Garage usw., Sachen womit man Geld verdienen kann, der Simson-Kennzeichenhalter richtig, die Schwalbe, und wirklich krasse Sachen mit Krümmer und Aussehen-Tuning“. Also: mehr Mopeds, sehr viel mehr sichtbare Teile, viele Wege zu Geld.
+
+### Mopeds (`bikes` im Katalog, je ein `game/assets/models/mopeds/<id>.glb`)
+`s51` (Start) · `schwalbe` KR51/2 · `s50` S50 B2 · `s51e` S51 Enduro · `star` SR4-2 · `habicht` SR4-4 · `sr50` Roller SR50. Der Händler zeigt ALLE Mopeds aus dem Katalog (keine „Bald mehr“-Karten für diese), sortiert nach Preis; fehlt das GLB noch, wird das Moped ausgeblendet. Weitere Mopeds müssen nur Katalog-Eintrag + GLB brauchen – nirgends Moped-IDs fest einbauen.
+Vorderrad-Langschwinge (Schwalbe, Star, Habicht): Knoten `swing_f` (Ursprung Schwingenlager, Kind von `steer`, dreht um lokale X) → `wheel_f`; `fork_lower` ist dann ein leerer Knoten. Federbeine vorn `daempfer_f__l/r` (Ursprung oben) mit Kindern `…__u` (unteres Auge) und `…__f` (Feder), gleiche Mechanik wie `daempfer__*`. `bike_visual.gd` dreht `swing_f` so, dass die Achse um `susp_f` steigt. Wer es zuerst braucht, baut es ein; wer später kommt, benutzt es.
+
+### Neue Slots (zusätzlich zu oben; Werkstatt baut ihre Liste IMMER aus `slots`/`parts` des Katalogs, Gruppen aus `group`)
+| Slot | Varianten (`visual`) | Ort |
+|---|---|---|
+| `kruemmer` | stock (28 mm Chrom), sport (32 mm Edelstahl, Schweißnähte), renn (36 mm konisch, blau-gold angelaufen), titan (Regenbogen-Anlauffarben), hitzeband (umwickelt) | im Moped-GLB |
+| `auspuff` (mehr) | + hoch (hochgelegt), kurz (kurzer Brülltopf), titan (Resonanzbirne Titan + Carbon-Endtopf), flammen (offenes Rohr mit Flammenzünder) | im Moped-GLB |
+| `kennzeichen` | stock (ECHTER Simson-Halter, siehe unten), kurz, seitlich, heck (unter der Bank), ohne | teile.glb |
+| `ruecklicht` | stock, eckig, led | teile.glb (stock im Moped-GLB) |
+| `blinker` | stock, mini, lauflicht, ohne | teile.glb (stock im Moped-GLB) |
+| `gepaeck` | stock, ohne, sissybar, koffer, lieferbox | teile.glb (stock im Moped-GLB) |
+| `verkleidung` | ohne, windschild, cockpit, voll, bugspoiler | teile.glb |
+| `spoiler` | ohne, klein, riesig | teile.glb |
+| `griffe` | stock, sport, chrom | teile.glb (stock im Moped-GLB) |
+| `fussrasten` | stock, alu, renn | teile.glb (stock im Moped-GLB) |
+| `buegel` | ohne, chrom, schwarz | teile.glb |
+| `tacho` | stock, digital, drehzahl | teile.glb (stock im Moped-GLB) |
+| `deko` | ohne, fuchsschwanz, fahne, antenne, wuerfel | teile.glb |
+| `extra` (mehr) | + turbo, duese (Mini-Strahltriebwerk), sprung (Hüpf-Zylinder) | teile.glb |
+| `hupe` | — (nur Ton: stock, mehrklang, lkw, ente, sirene) | — |
+| `design` | ohne, streifen, doppelstreifen, flammen, blitz, karo, camo, rallye, rost, neon, carbon, heimsheim | Textur über `lack` (UV2) |
+
+**Krümmer/Auspuff:** Alle `kruemmer__*` laufen vom Zylinder-Auslass bis zum gemeinsamen Punkt `flansch` (Marker), alle `auspuff__*` beginnen genau dort. Dadurch passt jeder Krümmer zu jedem Auspuff. `doppel` hat sein Y-Stück im Auspuff. `fx_exhaust__<variante>` je Auspuff.
+**Anbauteile-Bausatz `teile.glb`:** Knoten `<slot>__<variante>`, Ursprung = Befestigungspunkt, −Z vorwärts. Montage an Markern des Mopeds: `anb_kennzeichen` (Kotflügelspitze hinten, Blech-Oberseite), `anb_kennzeichen_seite` (linkes Schwingenende), `anb_ruecklicht`, `anb_blinker_vl/vr/hl/hr`, `anb_gepaeck` (Trägerbasis hinter der Bank), `anb_verkleidung` (unter `steer`, Lampenmitte), `anb_verkleidung_rahmen` (Lenkkopf, fest), `anb_bug` (unter dem Motor), `anb_spoiler`, `anb_griff_l/r`, `anb_raste_l/r`, `anb_buegel`, `anb_tacho`, `anb_deko`, `anb_extra`. Jedes Moped-GLB liefert diese Marker; Serienteile heißen `<slot>__stock` im Moped-GLB und verschwinden bei anderer Variante. Regie: `game/scripts/bike/bike_anbau.gd` (`func setup(visual: Node3D, cfg: Dictionary)`, `func update_state(st, dt)`), aufgerufen aus `bike_visual.gd`.
+**Kennzeichenhalter richtig:** Vor dem Bauen echte Fotos vom Heck einer S51/S50/Schwalbe ansehen (Suche „Kennzeichenhalter Simson S51“, „Rücklichthalter S51“). Blechhalter mit Sicken und Schrauben am hinteren Kotflügel, in der echten Lage zu Rücklicht und Blinkern, NICHT am Gepäckträger klebend. Versicherungskennzeichen echt: 101 × 130 mm, oben drei Ziffern, unten drei Buchstaben, Farbe je Jahr (schwarz/blau/grün), Jahreszahl klein, leicht gewölbtes Blech mit geprägter Schrift. Ab 60 cm³ wahlweise großes Motorrad-Kennzeichen (zweizeilig, „PF ZT 71“).
+
+### Konfiguration (`Game.config()`)
+`{bike, parts:{slot:part_id}, colors:{lack,lack2,felge,sitz,rahmen,motor,feder,finish:"uni|metallic|perl|matt"}, design:{farbe:"#…",farbe2:"#…"}, kennzeichen:{text:"071 ZWT",farbe:"blau"}, startnummer:""}`. Alle neuen Schlüssel sind freiwillig (alte Spielstände müssen laufen; fehlende Slots = Serienteil aus `stock`). Werkstatt: Kennzeichen-Text (3 Ziffern + 3 Buchstaben, Schimpfwort-/NS-Kürzel-Sperrliste) und Startnummer eingeben, Farben je Bereich, bis zu 5 eigene „Looks“ speichern/laden (`Game.state.looks[bike]`), „Zufalls-Look“.
+
+### Geld verdienen – Modul `jobs` (`game/scripts/jobs/*.gd`)
+`jobs.gd` (Node; `func build(world)`): `board() -> Array[Dictionary]` {id,art,titel,text,lohn,km,zeit,schwer,ort:Vector2}, `accept(id) -> bool`, `cancel()`, `current: Dictionary`, `level`/`ruf`, Signale `changed`, `finished(id, lohn, sterne)`. `markt.gd`: `offers()`, `buy(id)`, `sell_part(bike, part_id)`, `sell_bike(bike)`, `wracks()`. `kunden.gd` (Kundenaufträge in der eigenen Werkstatt): `orders()`, `check(order_id) -> Dictionary`, `deliver(order_id)`. `marker.gd`: `static func make(art: String, farbe: Color, text: String) -> Node3D` – auch für Missionen benutzen.
+Arten: Lieferdienst (Pizza, Döner, Burger, Brötchen früh morgens, Zeitung, Pakete, Getränke zum Feuerwehrfest), Kundenaufträge („mach mein Moped 10 PS stark“), Gebrauchtmarkt (Teile + Wracks kaufen, reparieren, teurer verkaufen), Scheunenfunde, Wettrennen/Wheelie-Wetten um Spielgeld, Sponsoren, Fotojob, Tagesaufträge mit Serienbonus, eigene Zweirad-Werkstatt mit kleinem Einkommen. Missionen-Modul behält Story, Rennen, Stunts, Taxi, Flucht, Zündkerzen; wiederholbare Lieferjobs gehören zu `jobs`.
+UI: **Handy** (Taste `handy` = T, Steuerkreuz hoch) mit Apps Jobs, Markt, Karte, Nachrichten, Konto (Einnahmen/Ausgaben), Mopeds; ruft die APIs oben auf, falls die Dateien da sind. Kundenaufträge zusätzlich als Pinnwand in der Werkstatt.
+
+### Zuständigkeiten (neu)
+| Modul | Dateien |
+|---|---|
+| katalog | game/data/parts.json, game/scripts/bike/{bike,engine,dyno,crash}.gd, game/scripts/core/input_setup.gd, game/dev/test_physik.gd, game/dev/test_katalog.gd |
+| teile | blender/moped_teile*.py, game/assets/models/mopeds/teile.glb, game/assets/models/mopeds/tex/{teile_*,design_*,schild_*}, game/scripts/bike/bike_anbau.gd, game/dev/teile_studio.gd |
+| star_habicht | blender/moped_vogel*.py, blender/moped_star.py, blender/moped_habicht.py, star.glb, habicht.glb |
+| sr50 | blender/moped_sr50*.py, sr50.glb |
+| s50_s51e | blender/moped_s50.py, blender/moped_s51e.py, s50.glb, s51e.glb; nach Abschluss des S51-Kollegen auch moped_s51.py (Krümmer-Trennung, Marker) |
+| jobs | game/scripts/jobs/*.gd, game/dev/test_jobs.gd |
+
+## ERWEITERUNG 2 – Shop, Edeka, Polizei, legal oder illegal (gilt VOR älteren Auftragstexten)
+Wörtlich: „mach diesen Shop viel besser und auch die Map mit Edeka und Polizei, echte Polizei, die einen verfolgt, aber nicht zu krass, das machen wir später. Also Polizei fährt halt durchs Dorf, und wenn sie sehen, dass du illegal fährst, dann verfolgen die dich. Du kannst auch entscheiden, ob du anmelden willst oder nicht, legal oder illegal fahren willst.“
+
+### Moped-Shop („Zweirad-Händler, Finkenweg“)
+Richtiger Verkaufsraum statt Bude: helle Halle mit Glasfront, ALLE Katalog-Mopeds auf Podesten mit Preisschild, Teile-Wand, Theke, Gebraucht-Ecke, Leuchtschrift, abends beleuchtet, vom Moped aus durch die Scheibe sichtbar. `game/scripts/shop/showroom.gd` (Node3D): `func build(world)`, `func open()`, `func close()`, `func show_bike(id: String, cfg := {})`, `func camera_for(id: String) -> Transform3D`, `func slots() -> Array`, `signal ready_to_show`. Das Menü (`ui/dealer.gd`) zeigt die Mopeds IN diesem Raum (Kamera fährt von Podest zu Podest), falls die Datei da ist. Funktionen: Kaufen, Farbe vor dem Kauf wählen, **Probefahrt** (2 Minuten, `shop/probefahrt.gd`: `start(id)`, `stop()`), **altes Moped in Zahlung geben**, Vergleich mit dem eigenen Moped als Balken, Angebot des Tages, Gebrauchte (aus `jobs/markt.gd`), direkt Anmelden (siehe unten).
+
+### Karte und Orte
+Edeka (Gebäude-Index 1805, Mitte (-205, 423), Vordach/Nebenbau 2215) wird wie McDonald's als eigenes Wahrzeichen nachgebaut: Fassade, Eingang, Vordach, Schriftzug, Werbepylon, Parkplatz mit Buchten, Einkaufswagen-Unterstand. Zone-id `edeka` (Snacks/Getränke kaufen, Lieferjobs starten). Zone-id `rathaus` (Anmelden) und `polizei` (Polizeiposten, (-59, 969)). Die Vollbildkarte und die Minikarte zeigen gut lesbare Symbole mit Namen mindestens für: Edeka, McDonald's, Lidl, dm, Tankstellen, Zweirad-Händler, Werkstatt, Rathaus, Polizei, Feuerwehr, Schloss, Kirche, Bäcker, Marktplatz; Filter nach Art; Klick = Ziel + Route.
+
+### Legal oder illegal – `game/scripts/law/zulassung.gd` (statische Funktionen, Daten in `Game.state.bikes[id].zulassung`)
+Der Spieler entscheidet frei, beides muss sich lohnen:
+- `art`: `keine` · `versicherung` (kleines Kennzeichen, nur Serien-Leistung bis 50 cm³ und 60 km/h) · `gross` (angemeldetes Motorrad mit großem Kennzeichen; Umbauten müssen eingetragen sein).
+- `status(id) -> {art, legal: bool, gruende: Array[String], bis_tag: int}` · `kosten(id, art) -> int` · `anmelden(id, art) -> bool` · `abmelden(id)` · `eintragen(id) -> bool` (TÜV-Termin für alle verbauten Teile; nach weiterem Umbau wieder nötig) · `verstoss(st, ctx) -> Array[Dictionary]` {id, text, schwere 1..3} für laufende Verstöße (kein Kennzeichen, nicht angemeldet, nicht eingetragene Umbauten, deutlich zu schnell, nachts ohne Licht, Wheelie auf der Straße, Gehweg, falsche Richtung).
+- Legal: Lieferjobs mit bestem Lohn, Sponsoren, ruhiges Fahren. Illegal: keine Kosten, höhere Einsätze bei Straßenrennen/Wetten, dafür Risiko. Kein Zeigefinger, trockener Humor. Neue Karriere startet mit angemeldeter Serien-S51.
+- Anmelden geht am Rathaus, beim Händler und (teurer) per Handy.
+
+### Polizei – erstmal locker (wird später ausgebaut)
+1–2 Streifenwagen (später mehr per Einstellung) fahren normal nach Verkehrsregeln durchs Dorf, parken auch mal am Polizeiposten, Marktplatz oder an der Hauptstraße. Sie reagieren NUR auf das, was sie wirklich sehen: Sichtkegel ~110°, ~45 m (nachts weniger), freie Sichtlinie per Strahl; Lärm/Kennzeichen erst ab ~20 m. Verdacht steigt sichtbar (Augen-Symbol im HUD: `Events.police_seen(amount: float)`, 0..1). Ist der Verdacht voll: Blaulicht, Anhaltekelle, Untertitel „Bitte rechts ranfahren“.
+- Anhalten (< 5 km/h, 3 s) → kurze Kontrolle: Bußgeld nach Verstoß, höfliche, witzige Mängelkarte, weiterfahren.
+- Weiterfahren → Verfolgung Stufe 1, nach längerer Flucht höchstens Stufe 2. Streife fährt höchstens so schnell, dass ein leicht getuntes Moped über Gassen/Feldwege entkommen kann; rammt nicht, keine Straßensperren, kein Hubschrauber. Außer Sicht ~20 s → sie geben auf.
+- Einstellung `polizei`: `aus | locker (Standard) | normal | hart`; die alten Stufen 3–5 gibt es nur bei `hart`. Wer legal und normal fährt, wird nie verfolgt.
+- Erkennbares deutsches Streifenwagen-Design (silber/blau/neongelb, Blaulicht, Martinshorn), Polizisten als erfundene Figuren.
+
+| Modul | Dateien |
+|---|---|
+| recht | game/scripts/law/*.gd, game/dev/test_recht.gd |
+| shop_edeka | blender/wz_edeka.py, blender/wz_shop.py, game/scripts/shop/*.gd, game/assets/models/wahrzeichen/{edeka,shop}*; nach Abschluss des Wahrzeichen-Kollegen auch blender/wz_haendler.py und Einträge in landmarks.gd |
+| polizei_locker | nach Abschluss des Leben-Kollegen: game/scripts/life/police.gd |

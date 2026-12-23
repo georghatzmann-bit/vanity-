@@ -1,0 +1,84 @@
+extends SceneTree
+## Studioaufnahmen der Mopeds.  tools/run.sh 1600x900 --script res://dev/moped_studio.gd -- --bike=s51 --bilder=rechts,vorn34 --out=/tmp/s51_ [--t=auspuff:resonanz,zylinder:90] [--farbe=#c8281e] [--lack2=#b9bcc0] [--finish=metallic] [--licht] [--nacht] [--pose=steer:.4,susp_f:.05] [--stand=0]
+## Bilder: rechts links vorn34 vorn34l hinten34 hinten34l motor motorl cockpit tank heck rad vorn oben, varianten (Ausbau aller Slots)
+const A := {
+	rechts = [Vector3(3.9, .72, 0), Vector3(0, .58, .02), 28.0], links = [Vector3(-3.9, .72, 0), Vector3(0, .58, .02), 28.0],
+	vorn34 = [Vector3(2.15, 1.02, -2.45), Vector3(0, .52, .0), 36.0], vorn34l = [Vector3(-2.15, .85, -2.45), Vector3(0, .52, .0), 36.0], hinten34 = [Vector3(2.1, 1.15, 2.55), Vector3(0, .50, .04), 36.0], hinten34l = [Vector3(-2.1, .95, 2.55), Vector3(0, .50, .04), 36.0],
+	motor = [Vector3(1.15, .60, -.50), Vector3(.02, .37, .02), 34.0], motorl = [Vector3(-1.15, .62, -.52), Vector3(-.02, .36, .04), 34.0], cockpit = [Vector3(-.02, 1.46, .52), Vector3(.0, .93, -.32), 52.0], tank = [Vector3(1.0, 1.22, -.72), Vector3(0, .74, .0), 34.0],
+	heck = [Vector3(.85, .95, 1.75), Vector3(0, .56, .72), 36.0], rad = [Vector3(1.0, .52, -1.25), Vector3(0, .32, -.58), 36.0], vorn = [Vector3(.35, .95, -2.7), Vector3(0, .58, -.2), 34.0], kupplung = [Vector3(-.62, .40, -.16), Vector3(-.05, .33, -.02), 30.0], tacho = [Vector3(.06, 1.30, .02), Vector3(.074, .98, -.33), 26.0], deckel = [Vector3(.85, .62, .28), Vector3(.06, .52, .18), 34.0], oben = [Vector3(.9, 2.3, -.5), Vector3(0, .6, 0), 40.0]}
+func _initialize() -> void: _los.call_deferred()
+func _los() -> void:
+	var a := {}
+	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var nacht := a.has("nacht"); var w := Node3D.new(); root.add_child(w); root.msaa_3d = Viewport.MSAA_2X if not a.has("fein") else Viewport.MSAA_4X; RenderingServer.global_shader_parameter_set("night", 1.0 if nacht else 0.0)
+	var env := Environment.new(); var sky := Sky.new(); var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.shader.code = HIMMEL; sm.set_shader_parameter("k", .05 if nacht else 1.0); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_256; sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	env.sky = sky; env.background_mode = Environment.BG_COLOR; env.background_color = Color(.115, .12, .13) if not nacht else Color(.01, .011, .014); env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.0; env.ssao_enabled = true; env.ssao_radius = .35; env.ssao_intensity = 1.6; env.glow_enabled = true; env.glow_intensity = .35; env.glow_hdr_threshold = 1.3
+	var we := WorldEnvironment.new(); we.environment = env; w.add_child(we)
+	if not nacht:
+		var so := DirectionalLight3D.new(); so.rotation = Vector3(-.95, .75, 0); so.light_energy = .9; so.shadow_enabled = true; so.directional_shadow_max_distance = 9.0; so.light_angular_distance = 2.5; so.shadow_blur = 1.5; w.add_child(so)
+	var bo := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); bo.mesh = pm; var bm := ShaderMaterial.new(); bm.shader = Shader.new(); bm.shader.code = BODEN; bm.set_shader_parameter("rand", env.background_color); bo.material_override = bm; w.add_child(bo)
+	var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); w.add_child(v); var id: String = a.get("bike", "s51"); var teile := {}
+	for q in str(a.get("t", "")).split(",", false): teile[q.get_slice(":", 0)] = q.get_slice(":", 1)
+	var farb := {lack = a.get("farbe", "#c2301c"), lack2 = a.get("lack2", "#b9bcc0"), felge = a.get("felge", "#d0d0d0"), sitz = a.get("sitz", "#171717"), finish = a.get("finish", "")}
+	v.setup(id, {parts = teile, colors = farb}); if a.has("licht") or nacht: v.licht(true)
+	if a.has("pose"):
+		var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.headlight = nacht or a.has("licht"); st.engine_on = false
+		for q in str(a.pose).split(",", false): st.set(q.get_slice(":", 0), float(q.get_slice(":", 1)))
+		for i in 60: v.update_state(st, .05)
+		v.model.position.y = -float(st.susp_f + st.susp_r) * .5; v.model.rotation.x = atan2(float(st.susp_r) - float(st.susp_f), 1.21)
+	var cam := Camera3D.new(); cam.near = .03; w.add_child(cam); cam.make_current(); var out: String = a.get("out", "/tmp/moped_"); var tri := 0; var fl := 0
+	for n in v.model.find_children("*", "MeshInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		fl += n.mesh.get_surface_count(); for i in n.mesh.get_surface_count(): tri += n.mesh.surface_get_array_index_len(i) / 3
+	print("sichtbar: %d Dreiecke, %d Flaechen" % [tri, fl])
+	for b in str(a.get("bilder", "rechts,vorn34")).split(","):
+		if b == "varianten": await _varianten(v, cam, out, w); continue
+		var c: Array = A.get(b, A.vorn34); cam.fov = c[2]; cam.look_at_from_position(c[0], c[1]); await _foto(out + b + ".png")
+	quit()
+func _foto(p: String) -> void:
+	var t := Time.get_ticks_msec()
+	for i in 3: await process_frame
+	await RenderingServer.frame_post_draw
+	print(Time.get_ticks_msec() - t, " ms"); root.get_texture().get_image().save_png(p); print("%s  Zeichenaufrufe %d  Dreiecke %d" % [p, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+## Tafel: alle Varianten nebeneinander, jeweils nur der Slot sichtbar
+func _varianten(v: Node3D, cam: Camera3D, out: String, w: Node3D) -> void:
+	var tafel := {zylinder = ["stock", "60", "70", "90", "125"], vergaser = ["stock", "19", "21", "28"], auspuff = ["stock", "sport", "resonanz", "doppel"], lenker = ["stock", "enduro", "stummel"], sitzbank = ["stock", "hoecker", "lang"], scheinwerfer = ["stock", "led", "maske"], felgen = ["stock", "schwarz", "alu", "gold"], reifen = ["strasse", "gelaende", "slick"], daempfer = ["stock", "sport", "offroad"], bremsen = ["stock", "renn", "scheibe"], kotfluegel = ["stock", "kurz", "enduro"], extra = ["nitro", "rakete"]}
+	v.visible = false; cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	for s: String in tafel:
+		var ks: Array[Node3D] = []; var n: int = tafel[s].size(); var x := 0.0; var hoch := 0.0; var reihe := []
+		for va: String in tafel[s]:
+			var k: Node3D = load("res://scripts/bike/bike_visual.gd").new(); w.add_child(k); k.setup(v.bike, {parts = {s: va}, colors = {lack = "#c2301c", lack2 = "#b9bcc0", felge = "#d0d0d0", sitz = "#171717"}}); var bb := AABB(); var erst := true
+			for m in k.model.find_children("*", "MeshInstance3D", true, false):
+				var an: bool = String(m.name).begins_with(s + "__") and m.visible or (s == "felgen" and String(m.name).begins_with("reifen__strasse"))
+				var hinten: bool = String(m.name).ends_with("__h") or String(m.name).ends_with("__rh")
+				if s in ["felgen", "reifen", "bremsen", "kotfluegel"] and hinten: an = false
+				m.layers = 1 if an and m.is_visible_in_tree() else 1 << 18
+				if an and m.is_visible_in_tree(): var q: AABB = k._im_modell(m) * m.get_aabb(); bb = q if erst else bb.merge(q); erst = false
+			ks.append(k); reihe.append(bb)
+		var seite := s in ["auspuff", "sitzbank", "extra", "vergaser", "zylinder", "daempfer", "felgen", "reifen", "bremsen", "kotfluegel"]
+		for i in n:
+			var bb2: AABB = reihe[i]; var br := bb2.size.z if seite else bb2.size.x; ks[i].position = Vector3(0, 0, -(x + br * .5) - bb2.get_center().z) if seite else Vector3(x + br * .5 - bb2.get_center().x, 0, 0); x += br * 1.12; hoch = maxf(hoch, bb2.size.y)
+		var mi: Vector3 = (reihe[0] as AABB).get_center(); cam.size = maxf(hoch * 1.35, x * 9.0 / 16.0 * 1.05); cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.cull_mask = 1
+		if seite: var z := Vector3(0, mi.y, -x * .5); cam.look_at_from_position(z + Vector3(3, .55, -.5), z)
+		else: var z2 := Vector3(x * .5, mi.y, mi.z); cam.look_at_from_position(z2 + (Vector3(.4, .8, -3) if s == "scheinwerfer" else Vector3(.3, 1.5, 2.6)), z2)
+		await _foto(out + "var_" + s + ".png"); for k in ks: k.queue_free()
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.cull_mask = 0xFFFFF; v.visible = true
+const HIMMEL := """shader_type sky;
+uniform float k = 1.0;
+float feld(vec3 d, vec3 n, vec3 u, vec2 g, float w) { float t = dot(d, n); if (t < 0.05) return 0.0; vec3 p = d / t; vec3 r = cross(u, n); vec2 q = abs(vec2(dot(p, r), dot(p, u))) - g; return smoothstep(w, -w, max(q.x, q.y)); }
+void sky() {
+	vec3 d = EYEDIR; vec3 c = mix(vec3(0.055, 0.057, 0.063), vec3(0.02, 0.021, 0.024), smoothstep(-0.02, 0.8, d.y));
+	c = mix(c, vec3(0.030, 0.029, 0.028), smoothstep(0.0, -0.10, d.y));
+	c += vec3(4.6, 4.55, 4.4) * feld(d, vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), vec2(0.26, 1.7), 0.05);
+	c += vec3(1.5, 1.5, 1.5) * feld(d, normalize(vec3(0.75, 1.0, 0.0)), vec3(0.0, 0.0, 1.0), vec2(0.10, 1.4), 0.03);
+	c += vec3(1.5, 1.5, 1.5) * feld(d, normalize(vec3(-0.75, 1.0, 0.0)), vec3(0.0, 0.0, 1.0), vec2(0.10, 1.4), 0.03);
+	c += vec3(1.7, 1.75, 1.9) * feld(d, normalize(vec3(1.0, 0.36, -0.25)), vec3(0.0, 1.0, 0.0), vec2(1.1, 0.17), 0.05);
+	c += vec3(1.5, 1.45, 1.35) * feld(d, normalize(vec3(-1.0, 0.36, 0.1)), vec3(0.0, 1.0, 0.0), vec2(1.1, 0.17), 0.05);
+	c += vec3(2.0) * feld(d, normalize(vec3(0.25, 0.30, -1.0)), vec3(0.0, 1.0, 0.0), vec2(0.14, 0.50), 0.04);
+	c += vec3(1.2) * feld(d, normalize(vec3(-0.2, 0.35, 1.0)), vec3(0.0, 1.0, 0.0), vec2(0.5, 0.25), 0.05);
+	COLOR = c * k;
+}"""
+const BODEN := """shader_type spatial;
+uniform vec3 rand : source_color; varying vec3 p;
+void vertex() { p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() { float r = smoothstep(2.0, 7.5, length(p.xz)); ALBEDO = mix(vec3(0.055), vec3(0.0), r); EMISSION = rand * r; ROUGHNESS = mix(0.30, 1.0, r); SPECULAR = 0.4 * (1.0 - r); }"""

@@ -1,0 +1,100 @@
+[gd_resource type="AudioBusLayout" format=3 uid="uid://bd8qk4d0nil1"]
+
+[sub_resource type="AudioEffectHardLimiter" id="begrenzer"]
+resource_name = "Begrenzer"
+ceiling_db = -0.5
+release = 0.08
+
+[sub_resource type="AudioEffectDelay" id="echo"]
+resource_name = "Echo"
+tap1_delay_ms = 45.0
+tap1_level_db = -60.0
+tap1_pan = -0.7
+tap2_delay_ms = 70.0
+tap2_level_db = -60.0
+tap2_pan = 0.7
+
+[sub_resource type="AudioEffectReverb" id="hall"]
+resource_name = "Hall"
+predelay_msec = 20.0
+predelay_feedback = 0.0
+room_size = 0.3
+hipass = 0.1
+wet = 0.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="dumpf"]
+resource_name = "Dumpf"
+cutoff_hz = 20500.0
+resonance = 0.3
+
+[sub_resource type="AudioEffectEQ6" id="helm"]
+resource_name = "Helm"
+
+[sub_resource type="AudioEffectCompressor" id="motorkomp"]
+resource_name = "Kompressor"
+threshold = -7.0
+ratio = 2.0
+attack_us = 6000.0
+release_ms = 140.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="musikfilter"]
+resource_name = "Intensitaet"
+cutoff_hz = 20500.0
+resonance = 0.35
+
+[sub_resource type="AudioEffectAmplify" id="ducken"]
+resource_name = "Ducken"
+
+[resource]
+bus/0/effect/0/effect = SubResource("begrenzer")
+bus/0/effect/0/enabled = true
+bus/1/name = &"Welt"
+bus/1/solo = false
+bus/1/mute = false
+bus/1/bypass_fx = false
+bus/1/volume_db = 0.0
+bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("echo")
+bus/1/effect/0/enabled = false
+bus/1/effect/1/effect = SubResource("hall")
+bus/1/effect/1/enabled = false
+bus/1/effect/2/effect = SubResource("dumpf")
+bus/1/effect/2/enabled = false
+bus/2/name = &"Motor"
+bus/2/solo = false
+bus/2/mute = false
+bus/2/bypass_fx = false
+bus/2/volume_db = 0.0
+bus/2/send = &"Welt"
+bus/2/effect/0/effect = SubResource("helm")
+bus/2/effect/0/enabled = false
+bus/2/effect/1/effect = SubResource("motorkomp")
+bus/2/effect/1/enabled = true
+bus/3/name = &"FX"
+bus/3/solo = false
+bus/3/mute = false
+bus/3/bypass_fx = false
+bus/3/volume_db = 0.0
+bus/3/send = &"Welt"
+bus/4/name = &"Umgebung"
+bus/4/solo = false
+bus/4/mute = false
+bus/4/bypass_fx = false
+bus/4/volume_db = 0.0
+bus/4/send = &"Welt"
+bus/5/name = &"Musik"
+bus/5/solo = false
+bus/5/mute = false
+bus/5/bypass_fx = false
+bus/5/volume_db = 0.0
+bus/5/send = &"Master"
+bus/5/effect/0/effect = SubResource("musikfilter")
+bus/5/effect/0/enabled = false
+bus/5/effect/1/effect = SubResource("ducken")
+bus/5/effect/1/enabled = true
+bus/6/name = &"UI"
+bus/6/solo = false
+bus/6/mute = false
+bus/6/bypass_fx = false
+bus/6/volume_db = 0.0
+bus/6/send = &"Master"
