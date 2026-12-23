@@ -1,0 +1,22 @@
+extends Node3D
+## Baut Heimsheim aus den Teilsystemen. Jedes System: extends Node3D, func build(world) (darf await benutzen), optional func stream(cam: Vector3).
+signal progress(text: String, frac: float)
+const SYSTEMS := {
+	sky = ["res://scripts/world/sky.gd", "Himmel"], ground = ["res://scripts/world/ground.gd", "Gelände und Straßen"],
+	buildings = ["res://scripts/world/buildings.gd", "3756 Gebäude"], nature = ["res://scripts/world/nature.gd", "44 515 Bäume"],
+	landmarks = ["res://scripts/world/landmarks.gd", "McDonald's und Altstadt"], props = ["res://scripts/world/props.gd", "Schilder und Laternen"],
+	life = ["res://scripts/life/life.gd", "Verkehr"], fx = ["res://scripts/fx/fx.gd", "Effekte"],
+}
+var sys := {}
+func build(which: Array = SYSTEMS.keys()) -> void:
+	Game.world = self; var i := 0
+	for k in which:
+		progress.emit(SYSTEMS[k][1], float(i) / which.size()); await get_tree().process_frame
+		if ResourceLoader.exists(SYSTEMS[k][0]):
+			var n: Node3D = load(SYSTEMS[k][0]).new(); n.name = k; add_child(n); sys[k] = n; var t := Time.get_ticks_msec()
+			await n.build(self); print("[Welt] %s %d ms" % [k, Time.get_ticks_msec() - t])
+		i += 1
+	progress.emit("Fertig", 1.0)
+func _process(_d: float) -> void:
+	var c := get_viewport().get_camera_3d()
+	if c: for n in sys.values(): if n.has_method("stream"): n.stream(c.global_position)

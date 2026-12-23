@@ -1,0 +1,9 @@
+game/.godot/
+game/assets/textures/ph/
+game/assets/textures/hdri/
+game/baked/
+dist/
+**/bin/
+**/obj/
+__pycache__/
+*.part
