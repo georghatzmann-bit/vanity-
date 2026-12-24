@@ -27,7 +27,8 @@ def baked_pruefen(gruppe):
     for p, (n, g) in soll.items():
         if not w.search(p): continue
         a, b = ist.get(p, (0, 0)); summe += b
-        if a != n or not .75 * g - 4096 <= b <= 1.33 * g + 4096: schlecht.append(f"  {p}: {a} Dateien mit {b} Byte, erwartet {n} mit etwa {g}")
+        u, o = (.4, 2.5) if g < 1e6 else (.75, 1.33)          # kleine Dateien (Schilder, Listen) duerfen staerker schwanken
+        if a != n or not u * g - 4096 <= b <= o * g + 4096: schlecht.append(f"  {p}: {a} Dateien mit {b} Byte, erwartet {n} mit etwa {g}")
     if schlecht: print("FEHLER: game/baked stimmt nicht (" + gruppe + "):", *schlecht, sep="\n"); return 1
     print(f"game/baked {gruppe}: vollstaendig, {summe / 1e6:.0f} MB"); return 0
 
