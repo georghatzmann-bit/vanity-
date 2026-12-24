@@ -461,6 +461,7 @@ func _ziel_leonie(st: RefCounted, dt: float) -> void:
 		# Flach an der Taille entlang: Flaeche der sitzenden Jacke liegt seitlich bei z -.19, vorn bei -.25 (Raum von spine_01, geprueft in dev/test_figuren.gd)
 		var sp: int = driver.bi.spine_01; dq = driver.R[sp]; kopf_f = driver._pkt(driver.bi.head, driver.rh[driver.bi.head] + Vector3(0, .09, -.02)); var ba: Vector3 = driver._pkt(sp, driver.rh[sp])
 		zl = ba + dq * (HAND_L + HAND_D); zr = ba + dq * Vector3(-HAND_L.x, HAND_L.y - .03, HAND_L.z); vl = dq * HAND_V; vr = dq * Vector3(-HAND_V.x, HAND_V.y, HAND_V.z); ql = dq * Vector3(0, -1, 0); qr = ql
+		var auf_brett := smoothstep(.85, 1.0, driver._sitz); zl += dq * Vector3(0, 0, -.010) * auf_brett; zr += dq * Vector3(0, 0, -.004) * auf_brett      # Roller: Fahrer sitzt aufrechter, Finger sonst in der Jacke
 	var N := lerpf(.10, .30, _fest) - _n.x * .55 + _tuck * .12; var bn := .12 - .2 * maxf(0.0, N)
 	for i in 5:
 		_oberkoerper(h, N, roll, yaw, bn); var zu := maxf(P[bi.upperarm_l].distance_to(zl), P[bi.upperarm_r].distance_to(zr)) - (HAND_A if dr else .97) * al
