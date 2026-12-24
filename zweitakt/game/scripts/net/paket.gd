@@ -95,6 +95,7 @@ static func cfg(d: Variant, game: Node) -> Dictionary:
 		for k: String in ["lack", "lack2", "felge", "sitz", "rahmen", "motor", "feder"]: if _farbe(d.colors.get(k)): o.colors[k] = d.colors[k]
 		if d.colors.get("finish") is String and d.colors.finish in ["uni", "metallic", "perl", "matt"]: o.colors.finish = d.colors.finish
 	if d.get("design") is Dictionary: o.design = {}; for k: String in ["farbe", "farbe2"]: if _farbe(d.design.get(k)): o.design[k] = d.design[k]
+	if d.get("startnummer") is String and (d.startnummer as String).length() <= 3 and (d.startnummer as String).is_valid_int() and int(d.startnummer) > 0: o.startnummer = str(int(d.startnummer))
 	if d.get("kennzeichen") is Dictionary:
 		var kz: Dictionary = d.kennzeichen; var art := "gross" if kz.get("art") is String and kz.art == "gross" else "versicherung"; var t := _rein(kz.text, 10) if kz.get("text") is String else ""; var r := {ok = false}
 		if t != "" and ResourceLoader.exists("res://scripts/law/kennzeichen.gd"): r = (load("res://scripts/law/kennzeichen.gd") as GDScript).pruefen(t, art)
@@ -102,5 +103,5 @@ static func cfg(d: Variant, game: Node) -> Dictionary:
 	return o
 ## Was der andere braucht: nur Aussehen, kein Spielstand
 static func cfg_raus(c: Dictionary) -> Dictionary:
-	var o := {}; for k: String in ["bike", "parts", "colors", "design", "kennzeichen"]: if c.has(k): o[k] = c[k]
+	var o := {}; for k: String in ["bike", "parts", "colors", "design", "startnummer", "kennzeichen"]: if c.has(k): o[k] = c[k]
 	return o

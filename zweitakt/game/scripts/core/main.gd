@@ -57,7 +57,7 @@ func _start() -> void:
 	mod.net = _mk("net")
 	Events.graphics_changed.emit(Game.settings.preset)
 	await _aufwaermen()
-	_to_menu()
+	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
 
 ## Erste Bilder noch hinter dem Ladeschirm. Beim ersten Start uebersetzt die Grafikkarte dabei alle Shader; das dauert. Darum ein Teilsystem nach dem anderen,

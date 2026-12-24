@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ZT_RAW=${ZT_RAW:-$HOME/zt_roh}; export ZT_ROH=$ZT_RAW ZT_DATA=$ZT_RAW NATUR_TMP=$ZT_RAW/natur ZT_LOG=${ZT_LOG:-$ZT_RAW/log} OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
-mkdir -p "$ZT_RAW/natur" "$ZT_LOG" game/baked
+mkdir -p "$ZT_RAW/natur/work" "$ZT_LOG" game/baked      # work: bake_nature.py legt den Ordner nicht selbst an
 [ -f "$ZT_RAW/out/dgm.npy" ] || python3 tools/ci_rohdaten.py holen "$ZT_RAW"
 for g in "$@"; do
   case "$g" in himmel|boden|gebaeude) w=$g;; platz) w="natur kleinkram leben";; *) echo "Diese Gruppe gibt es nicht: $g"; exit 2;; esac

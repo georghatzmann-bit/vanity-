@@ -103,12 +103,15 @@ func fach(name_: String, def: Dictionary) -> Dictionary:
 	var s := z()
 	if not s.has(name_) or not s[name_] is Dictionary: s[name_] = def.duplicate(true)
 	var f: Dictionary = s[name_]
-	for k: String in def: if not f.has(k): f[k] = def[k].duplicate(true) if def[k] is Dictionary or def[k] is Array else def[k]
+	for k: String in def: if f.get(k) == null or def[k] is Array and not f[k] is Array or def[k] is Dictionary and not f[k] is Dictionary: f[k] = def[k].duplicate(true) if def[k] is Dictionary or def[k] is Array else def[k]
 	return f
 func zaehl(k: String, n := 1.0) -> void: var s: Dictionary = fach("stat", {}); s[k] = float(s.get(k, 0.0)) + n
 
 func _pruefe_stand() -> void:
 	if is_same(_ref, Game.state): return
+	var s: Variant = Game.state.get("jobs"); if s is Dictionary:                        # halb kaputter Stand: fehlende Faecher neu anlegen
+		for k: String in ["brett", "lauf", "stat"]: if not s.get(k) is Dictionary: s[k] = {}
+		for k: String in ["ruf", "serie", "tag"]: if not (s.get(k) is float or s.get(k) is int): s[k] = 1 if k == "tag" else 0
 	_ref = Game.state; _brett_key = ""; _alt.clear(); _aufraeumen(); current = {}; _fremd = false; _std_alt = stunde; z()
 	for k: String in TEILE: var n: Node = get(k); if n and n.has_method("neu_laden"): n.neu_laden()
 	var l: Dictionary = z().get("lauf", {})
@@ -366,8 +369,9 @@ func _physics_process(dt: float) -> void:
 	if menue != _menue: _menue = menue; _marken_sichtbar(not menue)
 	if menue: return
 	_pruefe_stand()
-	if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren"): _taste = true
-	if InputMap.has_action("foto") and Input.is_action_just_pressed("foto"): _foto = true
+	if not get_viewport().gui_get_focus_owner() is LineEdit:                                       # wer gerade in den Chat tippt, nimmt keinen Auftrag an
+		if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren"): _taste = true
+		if InputMap.has_action("foto") and Input.is_action_just_pressed("foto"): _foto = true
 	takt(dt)
 
 func takt(dt: float) -> void:

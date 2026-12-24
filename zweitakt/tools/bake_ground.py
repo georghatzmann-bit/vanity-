@@ -272,6 +272,8 @@ def layer_src(src,n):
         j=json.load(open(_get('https://api.polyhaven.com/files/'+n,d+'/files.json')));i=json.load(open(_get('https://api.polyhaven.com/info/'+n,d+'/info.json')))
         o={k:_get((j[q]['2k'].get('jpg') or j[q]['2k']['png'])['url'],f'{d}/{k}.jpg') for k,q in(('diff','Diffuse'),('nor','nor_gl'),('arm','arm'),('disp','Displacement'))}
         return o,i['dimensions'][0]/1000
+    da={k:f'{d}/{k}.jpg' for k in('diff','nor','rough','ao','disp') if os.path.exists(f'{d}/{k}.jpg')}          # liegt im Rohdaten-Paket (tools/ci_rohdaten.py texturen)
+    if len(da)>=4 and 'diff' in da and 'nor' in da:return da,0
     import zipfile
     z=zipfile.ZipFile(_get(f'https://ambientcg.com/get?file={n}_2K-JPG.zip',d+'/a.zip'));o={}
     for m in z.namelist():

@@ -31,6 +31,7 @@ const ZIELE := {
 var kombo := {punkte = 0, faktor = 1.0, rest = 0.0, anzahl = 0, text = "", laeuft = false}
 var bonus := {faktor = 1.0, rest = 0.0, name = ""}
 var letzter_grund := ""
+var _stand: Variant = null                ## zu welchem Spielstand Kombo, Snack und Kilometer gehoeren
 var _arten := {}; var _t := 0.0; var _wh := false; var _minute := 0.0; var _km := 0.0; var _alt := Vector3.INF; var _takt := 0.0; var _idx := {}
 
 func _init() -> void: add_to_group("economy")
@@ -60,6 +61,7 @@ func bonus_an(faktor: float, sekunden: float, name_: String) -> void: bonus = {f
 
 func _process(dt: float) -> void:
 	if Game.in_menu or Game.state.is_empty() or get_tree().paused: return
+	if not is_same(_stand, Game.state): _stand = Game.state; _leer(); bonus = {faktor = 1.0, rest = 0.0, name = ""}; _minute = 0.0; _km = 0.0; _alt = Vector3.INF          # neues Spiel: nichts vom alten mitnehmen
 	if bonus.rest > 0.0:
 		bonus.rest -= dt; if bonus.rest <= 0.0: bonus = {faktor = 1.0, rest = 0.0, name = ""}
 	_minute = maxf(0.0, _minute - dt * MINUTE_MAX[_stufe() - 1] / 60.0)
@@ -111,7 +113,9 @@ func preis(id: String, rabatt := 0.0) -> int: return int(roundf(float(teil(id).g
 func eingebaut(slot: String, bike := "") -> String:
 	bike = _b(bike); var c: Dictionary = Game.state.bikes.get(bike, {}).get("parts", {}); return str(c.get(slot, Game.catalog.get("bikes", {}).get(bike, {}).get("stock", {}).get(slot, "")))
 func ist_serie(id: String, bike := "") -> bool: var p := teil(id); return not p.is_empty() and str(Game.catalog.get("bikes", {}).get(_b(bike), {}).get("stock", {}).get(p.slot, "")) == id
-func besitzt(id: String, bike := "") -> bool: bike = _b(bike); return ist_serie(id, bike) or eingebaut(str(teil(id).get("slot", "")), bike) == id or (Game.state.get("owned", {}).get(bike, {}) as Dictionary).has(id)
+## "Ohne Blinker", "Ohne Spiegel" ...: kostet nichts, muss also niemand kaufen. Abnehmen geht immer
+func gratis(id: String, bike := "") -> bool: var p := teil(id); return not p.is_empty() and int(p.get("price", 0)) <= 0 and ((p.get("fits", []) as Array).is_empty() or _b(bike) in p.fits)
+func besitzt(id: String, bike := "") -> bool: bike = _b(bike); return ist_serie(id, bike) or gratis(id, bike) or eingebaut(str(teil(id).get("slot", "")), bike) == id or (Game.state.get("owned", {}).get(bike, {}) as Dictionary).has(id)
 
 ## Voraussetzungen rechnet das Motor-Modul (ein besseres Teil im selben Slot zaehlt auch)
 func _fehlt(p: Dictionary, bike: String) -> Array:
@@ -137,7 +141,7 @@ func einbauen(id: String, bike := "") -> bool:
 	bike = _b(bike); var p := teil(id); if not besitzt(id, bike): return _nein("Das Teil hast du noch nicht.")
 	var f := _fehlt(p, bike); if not f.is_empty(): return _nein(pruefe(id, bike).grund)
 	var alt := eingebaut(p.slot, bike); if alt != id and alt != "" and not ist_serie(alt, bike): if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
-	if alt != id and alt != "" and not ist_serie(alt, bike): Game.state.owned[bike][alt] = true                                         # ausgebaut = liegt im Regal
+	if alt != id and alt != "" and not ist_serie(alt, bike) and not gratis(alt, bike): Game.state.owned[bike][alt] = true                                         # ausgebaut = liegt im Regal
 	Game.state.bikes[bike].parts[p.slot] = id; _abhaengige(bike); _melde(bike); return true
 func serie(slot: String, bike := "") -> bool: bike = _b(bike); var s := str(Game.catalog.bikes.get(bike, {}).get("stock", {}).get(slot, "")); return einbauen(s, bike) if s != "" else _nein("Kein Serienteil bekannt.")
 ## Faellt eine Voraussetzung weg, gehen die abhaengigen Teile zurueck auf Serie (und bleiben im Regal)

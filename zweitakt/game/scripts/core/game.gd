@@ -2,6 +2,8 @@ extends Node
 ## Autoload "Game": Spielstand, Einstellungen, Teilekatalog.
 const SAVE := "user://spielstand.json"
 const SETTINGS := "user://einstellungen.json"
+const SICHERUNG := SAVE + ".bak"           ## der Spielstand davor: gilt, wenn die Datei kaputt ist
+const KAPUTT := SAVE + ".kaputt"           ## unlesbare Datei, nur zum Nachsehen aufgehoben
 var catalog: Dictionary                    ## data/parts.json (Schema siehe docs/ARCHITEKTUR.md)
 var state := {}
 var settings := {}
@@ -14,7 +16,7 @@ func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
 	settings = _load(SETTINGS, default_settings())
-	state = _load(SAVE, {})
+	state = _heile(_lade_stand())
 	if state.is_empty(): leer()
 	else: state.merge(new_state())                    # aeltere Spielstaende bekommen neue Felder
 
@@ -49,6 +51,39 @@ func part(id: String) -> Dictionary:
 	for p in catalog.get("parts", []): if p.id == id: return p
 	return {}
 
+## Spielstand lesen. Laesst sich die Datei nicht lesen (Absturz oder Stromausfall beim Speichern), gilt die Sicherung.
+func _lade_stand() -> Dictionary:
+	var d := _load(SAVE, {}); if not d.is_empty(): return d
+	if FileAccess.file_exists(SAVE): push_warning("Spielstand unlesbar, die Sicherung gilt"); DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE), ProjectSettings.globalize_path(KAPUTT))
+	return _load(SICHERUNG, {})
+
+static func _zahl(x: Variant) -> bool: return (x is float or x is int) and is_finite(float(x))
+static func _passt(x: Variant, muster: Variant) -> bool: return _zahl(x) if muster is float or muster is int else typeof(x) == typeof(muster)
+## Alte oder beschaedigte Spielstaende so herrichten, dass jedes Modul damit rechnen kann. Alles Brauchbare bleibt.
+func _heile(s: Dictionary) -> Dictionary:
+	if s.is_empty() or not catalog.has("bikes"): return s
+	var n := new_state(); for k: String in n: if not s.has(k) or not _passt(s[k], n[k]): s[k] = n[k]
+	for k: String in n.stats: if not _passt(s.stats.get(k), n.stats[k]): s.stats[k] = n.stats[k]
+	s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
+	if not (s.pos.size() == 3 and s.pos.all(func(x: Variant) -> bool: return _zahl(x) and absf(float(x)) < 20000.0)): s.pos = []
+	var teile := {}; for p: Dictionary in catalog.get("parts", []): teile[p.id] = p.slot
+	for id: Variant in s.bikes.keys():
+		if not catalog.bikes.has(id) or not s.bikes[id] is Dictionary: s.bikes.erase(id); continue
+		var c: Dictionary = s.bikes[id]; var serie := stock_config(id); c.bike = id
+		for f: String in ["parts", "colors"]:
+			if not c.get(f) is Dictionary: c[f] = serie[f]
+			for k: Variant in c[f].keys(): if not c[f][k] is String: c[f].erase(k)
+			for k: String in serie[f]: if not c[f].has(k): c[f][k] = serie[f][k]
+		for k: Variant in c.parts.keys():
+			if not serie.parts.has(k): c.parts.erase(k)
+			elif teile.get(c.parts[k], "") != k: c.parts[k] = serie.parts[k]          # Teil gibt es nicht (mehr): Serienteil
+		for k: String in ["setup", "design", "kennzeichen", "zulassung", "zustand", "pannen"]: if c.has(k) and not c[k] is Dictionary: c.erase(k)
+	if s.bikes.is_empty(): s.bikes = n.bikes
+	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
+	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)
+	for id: String in s.bikes: if not s.owned.has(id): s.owned[id] = {}
+	return s
+
 func _load(path: String, def: Dictionary) -> Dictionary:
 	if not FileAccess.file_exists(path): return def
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -57,5 +92,6 @@ func _load(path: String, def: Dictionary) -> Dictionary:
 	return d
 func _store(path: String, d: Dictionary) -> void:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE); if f == null: return
-	f.store_string(JSON.stringify(d)); f.close()
+	var ganz := f.store_string(JSON.stringify(d)) and f.get_error() == OK; f.close(); if not ganz: return          # Platte voll: lieber der alte Stand als ein halber
+	if path == SAVE and FileAccess.file_exists(SAVE): DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE), ProjectSettings.globalize_path(SICHERUNG))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))

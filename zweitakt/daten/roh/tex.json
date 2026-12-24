@@ -1,0 +1,20 @@
+{
+ "dateien": 25,
+ "teile": [
+  {
+   "name": "tex.tar.01",
+   "groesse": 45000000,
+   "sha256": "bfc00a5ae04c6cd0b2c5998c15a94d14d5f8c4abb65e34e72149937047838d27"
+  },
+  {
+   "name": "tex.tar.02",
+   "groesse": 45000000,
+   "sha256": "c04d925581404cd872449f343965721917ad1863483f6650e962597a1821541a"
+  },
+  {
+   "name": "tex.tar.03",
+   "groesse": 32705920,
+   "sha256": "6cf6ea455fe200f81d0000d486a95f005fbbb667271e9534beed32d3d6e8e483"
+  }
+ ]
+}

@@ -16,7 +16,7 @@ const RUHIG := 8                           ## so viele gute Messungen beim Fahre
 static var letztes_ende := ""              ## "" = sauber beendet, sonst wo es aufgehoert hat: start | laden | menue | fahrt
 static var zaehler: Zaehler                ## zaehlt Fehlermeldungen (Selbsttest, Protokoll)
 
-var _dt := PackedFloat32Array(); var _sum := 0.0; var _warte := 6.0; var _gut := 0; var _menue := true
+var _dt := PackedFloat32Array(); var _sum := 0.0; var _warte := 6.0; var _gut := 0; var _menue := true; var an := false          ## an: main.gd, sobald das Menue da ist
 
 class Zaehler extends Logger:
 	var fehler := 0; var warnungen := 0; var liste := {}; var _m := Mutex.new()
@@ -39,6 +39,7 @@ static func version() -> String: return str(ProjectSettings.get_setting("applica
 
 # ------------------------------------------------------------------ Protokoll
 static func protokoll() -> String: return ProjectSettings.globalize_path("user://logs")
+static func _hertz() -> float: var r := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()); return r if r > 10.0 else 60.0          # manche Treiber melden Unsinn
 static func ordner() -> void: OS.shell_show_in_file_manager(protokoll().path_join("godot.log"))
 ## Rechnerdaten fuer Protokoll und "Angaben kopieren". Keine Namen, keine Pfade.
 static func rechner() -> PackedStringArray:
@@ -49,7 +50,7 @@ static func rechner() -> PackedStringArray:
 	if not ohne_bild():
 		var t := OS.get_video_adapter_driver_info(); l.append("Grafikkarte: %s (%s), Treiber %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor(), " ".join(t) if t.size() > 0 else "unbekannt"])
 		l.append("Grafikart: %s, %s, %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_api_version()])
-		var b := DisplayServer.window_get_current_screen(); l.append("Bildschirm: %d x %d, %.0f Hz, %d Bildschirme" % [DisplayServer.screen_get_size(b).x, DisplayServer.screen_get_size(b).y, DisplayServer.screen_get_refresh_rate(b), DisplayServer.get_screen_count()])
+		var b := DisplayServer.window_get_current_screen(); l.append("Bildschirm: %d x %d, %.0f Hz, %d Bildschirme" % [DisplayServer.screen_get_size(b).x, DisplayServer.screen_get_size(b).y, _hertz(), DisplayServer.get_screen_count()])
 	l.append("Einstellung: Grafik %s, Bildschärfe %d %%, %s" % [s.get("preset", "?"), roundi(float(s.get("render_scale", 1.0)) * 100.0), "Vollbild" if s.get("fullscreen", true) else "Fenster"])
 	return l
 
@@ -61,8 +62,9 @@ static func anfang() -> void:
 	var s: Dictionary = g.settings
 	if FileAccess.file_exists(MERKER) and not selbsttest():
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(MERKER)); letztes_ende = str(d.get("ort", "start")) if d is Dictionary else "start"
-	if not FileAccess.file_exists(g.SETTINGS) and not ohne_bild() and not arg("--fenster") and not selbsttest():
-		s.stufe_auto = true; s.preset = stufe_fuer(RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type()); s.render_scale = schaerfe_fuer(DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())); g.save_settings()
+	var karte := "" if ohne_bild() else RenderingServer.get_video_adapter_name()
+	if hindernis() == "" and not ohne_bild() and not arg("--fenster") and not selbsttest() and (not FileAccess.file_exists(g.SETTINGS) or s.has("karte") and s.karte != karte):          # erster Start oder andere Grafikkarte
+		s.karte = karte; s.stufe_auto = true; s.preset = stufe_fuer(karte, RenderingServer.get_video_adapter_type()); s.render_scale = schaerfe_fuer(DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())); g.save_settings()
 	elif letztes_ende in ["start", "laden"] and not arg("--fenster"):                              # letztes Mal nicht bis ins Menue gekommen: so sparsam wie moeglich
 		s.stufe_auto = false; s.preset = "niedrig"; s.render_scale = minf(float(s.get("render_scale", 1.0)), .8); s.fullscreen = false
 	print("\n".join(rechner())); if letztes_ende != "": print("Letztes Mal nicht sauber beendet (%s)" % letztes_ende)
@@ -126,7 +128,7 @@ func _input(e: InputEvent) -> void:
 # ------------------------------------------------------------------ Nachmessen
 ## Laeuft nur, solange die Stufe automatisch ist. Median statt Mittelwert: einzelne Haenger (Nachladen, Shader) zaehlen nicht.
 func _process(dt: float) -> void:
-	if not Game.settings.get("stufe_auto", false) or ohne_bild(): return
+	if not an or not Game.settings.get("stufe_auto", false) or ohne_bild(): return
 	if get_tree().paused or not DisplayServer.window_is_focused() or get_viewport().disable_3d or Engine.time_scale < .9: _neu(2.0); return
 	if Game.in_menu != _menue: _menue = Game.in_menu; _neu(8.0); _gut = 0
 	messen(dt)
@@ -142,7 +144,7 @@ func messen(dt: float) -> void:
 ## Mehr Bilder kann es gar nicht geben (Begrenzung in den Einstellungen oder traeger Bildschirm)
 func _hoechstens() -> float:
 	var h := float(Engine.max_fps) if Engine.max_fps > 0 else 999.0
-	if not ohne_bild() and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED: var r := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()); if r > 10.0: h = minf(h, r)
+	if not ohne_bild() and DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED: h = minf(h, _hertz())
 	return h
 func _neu(warte: float) -> void: _dt.clear(); _sum = 0.0; _warte = maxf(_warte, warte)
 func _runter(bps: float) -> void:

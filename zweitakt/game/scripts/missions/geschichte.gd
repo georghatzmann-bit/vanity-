@@ -91,11 +91,11 @@ func _kap0() -> Array: return [
 	{h = "Bremsen mit %s, bis du stehst" % _t_("bremse"), bis = func() -> bool:
 		if absf(float(_st().speed)) > 5.0: _merk.schnell = true
 		return _merk.get("schnell", false) and absf(float(_st().speed)) < .8, max = 60.0},
-	{h = "%s drücken: andere Kamera. Es gibt auch die Sicht vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", 0) or Input.is_action_just_pressed("kamera"), max = 25.0},
+	{h = "%s drücken: andere Kamera. Es gibt auch die Sicht vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", _kam()) or Input.is_action_just_pressed("kamera"), max = 25.0},
 	{h = "%s drücken: Automatik oder selbst schalten" % _t_("schaltmodus"), tu = func() -> void: _merk.auto = bool(Game.settings.get("auto_shift", true)), bis = func() -> bool: return bool(Game.settings.get("auto_shift", true)) != _merk.get("auto", true) or Input.is_action_just_pressed("schaltmodus"), max = 25.0},
 	{h = "", live = func() -> String: return "Du schaltest selbst: %s hoch, %s runter" % [_t_("hoch"), _t_("runter")] if not bool(Game.settings.get("auto_shift", true)) else "Automatik an. Das Moped schaltet für dich", sag = [["Leonie", "Automatik ist zum Cruisen. Selbst schalten ist zum Angeben."]], min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
 ]
-func _kam() -> int: return int(Game.camera.get("mode")) if is_instance_valid(Game.camera) and Game.camera.get("mode") != null else 0
+func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
 func _kap1() -> Array: return [
 	{h = "Such dir ein gerades Stück und roll langsam", sag = [["Leonie", "So. Jetzt kommt der gute Teil. Der mit dem Vorderrad in der Luft."]], bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
 	{h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
@@ -107,10 +107,15 @@ func _zaehl_wheelie() -> int:
 	_merk.wh_an = w; return _merk.get("wh", 0)
 func _kap2() -> Array: return [
 	{h = "Hol Leonie am Marktplatz ab", tu = func() -> void: if not m.leonie.dabei: m.leonie.warte_bei(Vector2(9, 972.5)), ziel = Vector2(12, 972), name = "Leonie", symbol = "person", r = 11.0, bis = func() -> bool: return true},
-	{h = "%s: Leonie mitnehmen" % _t_("interagieren"), frei = true, sag = [["Leonie", "Da bist du ja! Ich hab Hunger. Du hast ein Moped. Merkst du was?"]], bis = func() -> bool: return m.leonie.dabei},
+	{h = "", live = _leonie_nah, frei = true, tu = _leonie_marke, r = 99999.0, halt = false, sag = [["Leonie", "Da bist du ja! Ich hab Hunger. Du hast ein Moped. Merkst du was?"]], bis = func() -> bool: return m.leonie.dabei},
 	{h = "Fahr mit Leonie zum McDonald's", sag = [["Leonie", "Immer die Mönsheimer hoch, kurz vor der Autobahn rechts. Man riecht es."], ["Leonie", "Fahr ruhig ein bisschen wild. Mit mir hinten drauf gibt's für jeden Trick mehr."]], tu = func() -> void: _spaeter_reden(9.0), ziel = Vector2(478, -1175), name = "McDonald's", symbol = "burger", r = 24.0},
 	{h = "Pommes-Pause", sag = [["Leonie", "Zwanzig Nuggets, zwei Leute. Mathe kann so schön sein."], ["Leonie", "Du, dein Moped hat aber kein gültiges Schild, oder? Wir sollten mal am Rathaus vorbei."], ["Leonie", "Oder eben nicht. Deine Entscheidung. Ich hab nichts gesagt."]]},
 ]
+## Leonie steigt erst auf, wenn du dicht neben ihr stehst: Marke genau bei ihr und sagen, wenn du noch zu weit weg bist
+func _leonie_nah() -> String: return "%s: Leonie mitnehmen" % _t_("interagieren") if Vector2(_p.global_position.x, _p.global_position.z).distance_to(m.leonie.ort) < m.leonie.NAH else "Fahr dicht an Leonie ran und halt an"
+func _leonie_marke() -> void:
+	if m.leonie.dabei: return
+	_ziel = m.leonie.ort; _hud.ziel = _ziel; _hud.ziel_name = "Leonie"; _marke = Marker.make("person", FARBE, "Leonie"); _marke.radius = 3.2; add_child(_marke); _marke.global_position = Vector3(_ziel.x, Strecke.hoehe(_ziel), _ziel.y); _weg_t = 0.0
 func _spaeter_reden(s: float) -> void: await get_tree().create_timer(s).timeout; if _k == 2: m.leonie.stumm = false
 func _kap3() -> Array: return [
 	{h = "Fahr zum Rathaus", ziel = Vector2(-91, 817), name = "Rathaus", symbol = "stern", r = 9.0},

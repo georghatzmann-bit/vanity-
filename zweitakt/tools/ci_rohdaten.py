@@ -2,6 +2,7 @@
 """Rohdaten fuer das Backen (Hoehen, Luftbild, OSM, Baumliste) als kleines Paket im Repository.
 
   python3 tools/ci_rohdaten.py packen [quelle] [ziel]      quelle: Ordner wie ZT_RAW, ziel: zweitakt/daten/roh
+  python3 tools/ci_rohdaten.py texturen <quelle> [ziel]    Boden-Texturen von ambientCG (CC0) dazu: die Seite antwortet den GitHub-Rechnern nicht
   python3 tools/ci_rohdaten.py holen  <ziel>               prueft die Pruefsummen und legt alles so hin, wie bake_all.sh es in ZT_RAW erwartet
 
 Raster werden verlustfrei gepackt (bitgleich, wird beim Packen geprueft). Aus OSM bleiben nur Geometrie und
@@ -55,26 +56,42 @@ def packen(quelle, ziel):
             if not fs: sys.exit("FEHLER: nichts gefunden: " + m)
             for f in fs: rein(os.path.relpath(f, quelle), open(f, "rb").read())
         rein("koepfe.json", json.dumps(koepfe).encode())
-    b = puffer.getvalue(); teile = []
-    for k in range(0, len(b), STUECK):
-        n = f"roh.tar.{k // STUECK + 1:02d}"; t = b[k:k + STUECK]; open(f"{ziel}/{n}", "wb").write(t); teile.append(dict(name=n, groesse=len(t), sha256=summe(t)))
-    json.dump(dict(dateien=len(liste), teile=teile), open(ziel + "/roh.json", "w"), indent=1); print(f"fertig: {len(b) / 1e6:.1f} MB in {len(teile)} Stuecken -> {ziel}")
+    stueckeln(puffer.getvalue(), ziel, "roh", len(liste))
 
-def holen(ziel):
-    m = json.load(open(PAKET + "/roh.json")); b = b""
+def stueckeln(b, ziel, name, anzahl):
+    teile = []
+    for k in range(0, len(b), STUECK):
+        n = f"{name}.tar.{k // STUECK + 1:02d}"; t = b[k:k + STUECK]; open(f"{ziel}/{n}", "wb").write(t); teile.append(dict(name=n, groesse=len(t), sha256=summe(t)))
+    json.dump(dict(dateien=anzahl, teile=teile), open(f"{ziel}/{name}.json", "w"), indent=1); print(f"fertig: {len(b) / 1e6:.1f} MB in {len(teile)} Stuecken -> {ziel}")
+
+def texturen(quelle, ziel):
+    """nur die Bilder, die bake_ground.py layer_src aus den ZIPs nimmt (diff, nor, rough, ao, disp)"""
+    [os.remove(f) for f in glob.glob(ziel + "/tex.*")]; puffer = io.BytesIO(); fs = sorted(f for z in glob.glob(quelle + "/boden/src/*/a.zip") for f in glob.glob(os.path.dirname(z) + "/*.jpg"))
+    if not fs: sys.exit("FEHLER: keine Texturen in " + quelle + "/boden/src")
+    with tarfile.open(fileobj=puffer, mode="w") as tar:
+        for f in fs: b = open(f, "rb").read(); i = tarfile.TarInfo(os.path.relpath(f, quelle)); i.size = len(b); i.mtime = 0; tar.addfile(i, io.BytesIO(b))
+    stueckeln(puffer.getvalue(), ziel, "tex", len(fs))
+
+def auspacken(name, ziel):
+    m = json.load(open(f"{PAKET}/{name}.json")); b = b""
     for t in m["teile"]:
         s = open(f"{PAKET}/{t['name']}", "rb").read()
         if summe(s) != t["sha256"]: sys.exit(f"FEHLER: {t['name']} ist beschaedigt")
         b += s
     with tarfile.open(fileobj=io.BytesIO(b)) as tar: tar.extractall(ziel, filter="data")
+    return m["dateien"]
+
+def holen(ziel):
+    n = auspacken("roh", ziel) + auspacken("tex", ziel)
     for r, kopf in json.load(open(ziel + "/koepfe.json")).items():
         f = f"{ziel}/out/{r}"; np.save(f + ".npy", raster_aus(kopf, lzma.decompress(open(f + ".xz", "rb").read()))); os.remove(f + ".xz")
     f = ziel + "/osm/osm.json"; open(f, "wb").write(lzma.decompress(open(f + ".xz", "rb").read())); os.remove(f + ".xz"); os.remove(ziel + "/koepfe.json")
     os.makedirs(ziel + "/tools", exist_ok=True); open(ziel + "/tools/roads.py", "w").write(open(WURZEL + "/tools/roads.py").read())    # ground_net.py und bake_props.py lesen es von dort
-    print(f"Rohdaten liegen in {ziel}: {m['dateien']} Dateien")
+    print(f"Rohdaten liegen in {ziel}: {n} Dateien")
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["packen"]: packen(a[1] if len(a) > 1 else os.environ.get("ZT_RAW", "."), a[2] if len(a) > 2 else PAKET)
+    elif a[:1] == ["texturen"] and len(a) > 1: texturen(a[1], a[2] if len(a) > 2 else PAKET)
     elif a[:1] == ["holen"] and len(a) == 2: holen(os.path.abspath(a[1]))
     else: sys.exit(__doc__)
