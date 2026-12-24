@@ -34,7 +34,7 @@ const WETTER := {
 	wolkig = {bed = .68, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .12, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
 	regen = {bed = .95, dichte = 1.0, basis = 1.05, dicke = 1.2, schleier = .0, dunkel = .30, decke = .97, dunst = .22, nebel = .00080, vol = .0007, sonne = .03, hell = .94, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
 	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
-	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .66, decke = .90, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
+	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .60, decke = .62, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
 }
 var hour := 15.0; var weather := "klar"; var preset := "hoch"
 var zeitraffer := 30.0
@@ -129,7 +129,7 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 func _on_preset(n: String) -> void:
 	preset = n if STUFEN.has(n) else "hoch"; _p = STUFEN[preset].duplicate(); var R := RenderingServer
 	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 26.0, bild = 1024, kacheln = 8, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
-	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, clampi(int(_p.gi), 0, 2) if not _soft or _voll else 0); _neu = true
+	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, {niedrig = 1, mittel = 1, hoch = 2, ultra = 3}[preset] if not _soft or _voll else 1); _neu = true
 	_sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
 	R.directional_shadow_atlas_set_size(_p.schatten, true); var q: int = [0, 1, 2, 3, 4][_p.weich]; R.directional_soft_shadow_filter_set_quality(q as RenderingServer.ShadowQuality); R.positional_soft_shadow_filter_set_quality(maxi(q - 1, 1) as RenderingServer.ShadowQuality)
 	for l: DirectionalLight3D in [sonne, mond]:
@@ -187,12 +187,12 @@ func wolkenschatten(p: Vector3, ruhe := Vector3.ZERO) -> float:
 	var d := ruhe if ruhe != Vector3.ZERO else _s; if _wb.is_empty() or d.y < .02: return 1.0
 	var k := minf(1.0 / d.y, 9.0); var q := Vector2(p.x, p.z) * .001 + _zug + Vector2(d.x, d.z) * k * (float(_w.basis) + .15 * float(_w.dicke) - .4); var u := q / 36.0 * float(WM); var ix := floori(u.x); var iy := floori(u.y); var c := 0.0; var hg := 0.0
 	for j in 2: for i in 2: var o := (((iy + j) & (WM - 1)) * WM + ((ix + i) & (WM - 1))) * 4; var ge := absf(1 - i - (u.x - ix)) * absf(1 - j - (u.y - iy)); c += _wb[o] * ge; hg += _wb[o + 1] * ge
-	var b: float = _w.bed; var t := (c / 255.0 - 1.0 + b) / maxf(b, .3) - pow(.15 / maxf(hg / 255.0, .05), 1.7); if t < -.30: return 1.0
+	var b: float = _w.bed; var t := (c / 255.0 - 1.0 + b) / maxf(b, .3) - pow(.15 / maxf(hg / 255.0, .05), 1.7); if t < -.36: return 1.0
 	var v := Vector3(q.x / 5.2, (float(_w.basis) + .15 * float(_w.dicke)) / 3.4, q.y / 5.2) * float(NW) - Vector3.ONE * .5; var x := floori(v.x); var y := floori(v.y); var z := floori(v.z); var n := 0.0
 	for a in 8:
 		var i := a & 1; var j := (a >> 1) & 1; var l := a >> 2; var o := ((((z + l) & (NW - 1)) * NW + ((y + j) & (NW - 1))) * NW + ((x + i) & (NW - 1))) * 2
-		n += (_nb[o] * .70 + _nb[o + 1] * .30) / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
-	return 1.0 - smoothstep(-.02, .14, (t + (n - .56) * .62) * float(_w.dichte)) * .94
+		n += (_nb[o] + _nb[o + 1]) * .5 / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
+	return 1.0 - smoothstep(-.02, .14, (t + (n - .55) * .80) * float(_w.dichte)) * .94
 
 # ---------------------------------------------------------------- Laufend
 func _process(dt: float) -> void:

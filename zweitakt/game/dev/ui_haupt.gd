@@ -18,7 +18,8 @@ func taste(k: Key) -> void:
 func _run() -> void:
 	t0 = Time.get_ticks_msec(); for s in OS.get_cmdline_user_args(): if s.begins_with("--out="): out = s.trim_prefix("--out=")
 	var g := root.get_node("Game"); for f: String in [g.SAVE, g.SETTINGS]: alt[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
-	g.leer(); g.settings = g.default_settings(); g.settings.fullscreen = false; var m: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(m); ui = m.ui; ok("Oberflaeche da", ui != null); if ui == null: quit(1); return
+	g.leer(); g.settings = g.default_settings(); g.settings.fullscreen = false; for q in OS.get_cmdline_user_args(): if q.begins_with("--stufe="): g.settings.preset = q.trim_prefix("--stufe=")
+	var m: Node = load("res://scenes/main.tscn").instantiate(); root.add_child(m); ui = m.ui; ok("Oberflaeche da", ui != null); if ui == null: quit(1); return
 	await process_frame; await process_frame; await bild("h0"); while not ui.offen("menue"): await process_frame
 	ok("Menue offen", true); while ui._laden: await process_frame
 	await warte(1.2); await bild("h1"); ok("Kein Weiterspielen ohne Spielstand", ui.oberster()._liste.get_child(0).titel == "Neues Spiel"); await taste(KEY_ENTER); while not ui.im_spiel: await process_frame

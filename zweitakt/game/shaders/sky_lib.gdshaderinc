@@ -41,7 +41,7 @@ vec4 wolken_lesen(vec3 d, float px, float cam_h, bool scharf) {
 }
 vec3 sterne(vec3 d, float px) {
 	float a = himmel_zeit.z * .000035 + 1.0; vec3 n = normalize(vec3(.2, .74, -.62)); d = d * cos(a) + cross(n, d) * sin(a) + n * dot(n, d) * (1.0 - cos(a)); vec3 o = vec3(0.0); float s0 = max(px * .62, .0008);
-	for (int k = 0; k < 2; k++) { float g = k == 0 ? 46.0 : 105.0; vec3 p = d * g; vec3 id = floor(p); vec3 h = h33(id + float(k) * 71.0); vec3 c = normalize(id + .2 + .6 * h); float m = h13(id * 1.7 + 9.0); float b = k == 0 ? pow(m, 22.0) * 1.9 + pow(m, 7.0) * .16 : pow(m, 9.0) * .12; float r = length(c - d);
+	for (int k = 0; k < 2; k++) { float g = k == 0 ? 46.0 : 105.0; vec3 p = d * g; vec3 id = floor(p); vec3 h = h33(id + float(k) * 71.0); vec3 c = normalize(id + .2 + .6 * h); float m = h13(id * 1.7 + 9.0); float b = k == 0 ? pow(m, 60.0) * 3.2 + pow(m, 14.0) * .16 : pow(m, 16.0) * .07; float r = length(c - d);
 		float tw = 1.0 + .35 * sin(himmel_zeit.z * (3.0 + h.x * 5.0) + h.y * 40.0) * (1.0 - sat(d.y)); vec3 f = mix(vec3(1.0, .82, .62), vec3(.72, .84, 1.0), h.z); o += f * b * tw * exp(-r * r / (s0 * s0)) * step(m, 1.0) * min(1.0, (.0008 * .0008) / (s0 * s0) * 2.2); }
 	vec3 mw = normalize(vec3(.62, .35, .70)); float b = dot(d, mw); vec3 t1 = normalize(cross(mw, vec3(0.0, 1.0, 0.0))), t2 = cross(mw, t1); float lo = atan(dot(d, t1), dot(d, t2)); vec2 uv = vec2(lo / 6.2832 * 3.0, b * .9); float nn = textureLod(wetter, uv, 1.0).r * .6 + textureLod(wetter, uv * 3.1 + .3, 1.0).g * .4;
 	float staub = textureLod(wetter, uv * 1.7 + .6, 1.0).r; o += vec3(.72, .78, 1.0) * exp(-b * b * 26.0) * (.35 + nn) * (1.0 - .75 * smoothstep(.45, .85, staub) * exp(-b * b * 160.0)) * .010; return o;

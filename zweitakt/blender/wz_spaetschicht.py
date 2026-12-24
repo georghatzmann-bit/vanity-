@@ -193,7 +193,7 @@ def schuppen():
         b.poly([(-TB,-Y-.55,-.058+.02),(TB,-Y-.55,-.085+.02),(TB,-Y-.02,.004),(-TB,-Y-.02,.004)],'metall_matt',(.30,.31,.31));b.box(-TB,TB,-Y-.03,-Y+.12,-.5,.002,'beton',GRAU)
         for i in range(17):
             for k in range(3):x=-TB+.10+i*.156;y=-Y-.14-k*.15;zz=.004-(.045+.0145*x+.004)*((-Y-.02-y)/.53)+.002;b.poly([(x-.035,y-.012,zz),(x,y-.022,zz),(x+.035,y+.012,zz),(x,y+.022,zz)],'metall_matt',(.46,.47,.47))
-        b.poly([(-TB,-Y-.06,.0065),(TB,-Y-.06,.0065),(TB,-Y-.035,.0065),(-TB,-Y-.035,.0065)],'leucht_nacht',srgb('#ff8c2e'));b.licht((0,-Y-.22,.10),'#ff8a30',2.4,.9,name='spalt')       # Licht unterm Tor
+        b.poly([(-TB,-Y-.06,.0065),(TB,-Y-.06,.0065),(TB,-Y-.035,.0065),(-TB,-Y-.035,.0065)],'leucht_nacht',srgb('#ff8c2e'));b.licht((0,-Y-.34,.34),'#ff8a30',2.2,.42,name='spalt')       # Licht unterm Tor
         # Drumherum: Paletten, Container, Kaesten, Eimer, Unkraut
         palette(b,2.55,-Y-.62,hz(2.55,-Y-.6)+.01,3,4);palette(b,2.62,-Y-.60,hz(2.6,-Y-.6)+.59,-5,1)
         with b.at(T(-2.75,-Y-.72,hz(-2.75,-Y-.7)+.01,2)):                 # Muellcontainer 1100 l

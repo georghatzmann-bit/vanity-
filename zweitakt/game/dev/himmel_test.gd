@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pruefstand fuer Himmel, Effekte und Kamera mit echtem Moped. tools/run.sh 960x540 --fixed-fps 30 --script res://dev/himmel_test.gd -- --plan=/pfad/plan.json [--sys=sky,ground,fx] [--voll]
 ## plan: [{ort:[x,z,gier_grad], hour, weather, mode, drive:{gas,..}, v: m/s Start, vor: Bilder, bilder: Anzahl, alle: Abstand, out:"/tmp/x", tun:"explosion"}]
-## Standbild ohne Moped: {cam:[x,"g+2",z], look:[..], fov, hour, weather, frames, out:"/tmp/x.png", env:{glow_enabled:false}, attr:{..}, setze:{nitro:1}}   --ohne_moped laesst das Moped ganz weg
+## Standbild ohne Moped: {cam:[x,"g+2",z], look:[..], fov, hour, weather, frames, out:"/tmp/x.png", env:{glow_enabled:false}, attr:{..}, setze:{nitro:1}, wolken:[2048,56,1]}   --ohne_moped laesst das Moped ganz weg
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var a := {}
@@ -42,6 +42,7 @@ func _stand(s: Dictionary, frei: Camera3D, geo: Node, w: Node3D) -> void:
 	var f := func(v: Array) -> Vector3: var y := str(v[1]); return Vector3(v[0], geo.height(float(v[0]), float(v[2])) + float(y.trim_prefix("g")) if y.begins_with("g") else float(y), v[2])
 	frei.make_current(); root.get_node("Game").camera = frei; frei.fov = float(s.get("fov", 62)); frei.look_at_from_position(f.call(s.cam), f.call(s.look)); var env: Environment = w.sys.sky.env; var alt := {}; var at: Object = w.sys.sky.attribute()
 	for k: String in s.get("setze", {}): w.sys.sky.post.setze(k, float(s.setze[k]))
+	if s.has("wolken"): w.sys.sky._wolken.stufe(int(s.wolken[0]), 8, float(s.wolken[1]), int(s.wolken[2])); w.sys.sky.sofort()
 	for k: String in s.get("mat", {}): w.sys.sky._mat.set_shader_parameter(k, s.mat[k])
 	var t := Time.get_ticks_msec(); var n := int(s.get("frames", 6))
 	for i in n:

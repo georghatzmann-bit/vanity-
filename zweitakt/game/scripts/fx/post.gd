@@ -15,8 +15,8 @@ layout(set = 0, binding = 3) uniform sampler3D wolken;
 layout(set = 0, binding = 4, std140) uniform U { mat4 inv; mat4 kam; vec4 sonne; vec4 wolke; vec4 zug; vec4 tal; vec4 farbe; vec4 licht; vec4 himmel; } u;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float schatten(vec3 w) {
-	if (u.sonne.y < .02) return 1.0; vec2 q = w.xz * .001 + u.zug.xy; float b = u.wolke.x; vec2 m = textureLod(wetter, q / 36.0, 0.0).rg; float t = (m.r - 1.0 + b) / max(b, .3) - pow(.15 / max(m.g, .05), 1.7); if (t < -.30) return 1.0;      // gleiche Formel wie shaders/sky_wolken form()
-	vec2 n = textureLod(wolken, vec3(q.x / 5.2, u.zug.z, q.y / 5.2), 0.0).rg; return 1.0 - smoothstep(-.02, .14, (t + (n.r * .70 + n.g * .30 - .56) * .62) * u.wolke.y) * .94;
+	if (u.sonne.y < .02) return 1.0; vec2 q = w.xz * .001 + u.zug.xy; float b = u.wolke.x; vec2 m = textureLod(wetter, q / 36.0, 0.0).rg; float t = (m.r - 1.0 + b) / max(b, .3) - pow(.15 / max(m.g, .05), 1.7); if (t < -.36) return 1.0;      // gleiche Formel wie shaders/sky_wolken form()
+	vec2 n = textureLod(wolken, vec3(q.x / 5.2, u.zug.z, q.y / 5.2), 0.0).rg; return 1.0 - smoothstep(-.02, .14, (t + (n.r * .50 + n.g * .50 - .55) * .80) * u.wolke.y) * .94;
 }
 void main() {
 	ivec2 g = ivec2(gl_GlobalInvocationID.xy), s = imageSize(bild); if (any(greaterThanEqual(g, s))) return;
@@ -98,7 +98,7 @@ class Luft extends Rechner:
 		var R := RenderingDevice; var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [rep, t_wetter]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [rep, t_wolken]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(pipe, set_, b.get_internal_size())
 
 class Unschaerfe extends Rechner:
-	var staerke := 0.0; var proben := 9; var moped := Transform3D(); var hat := false; var kam := RID(); var _v := Projection(); var _leer: RID; var _n := 0; var _da := false
+	var staerke := 0.0; var proben := 9; var moped := Transform3D(); var hat := false; var kam := RID(); var _v := {}; var _n := 0      # letzte Sicht je Bildpuffer: Rueckspiegel, Vorschau und Hauptbild duerfen sich nicht vermischen
 	var sh2: RID; var pipe2: RID
 	# vor den durchsichtigen Dingen: Regenfaeden, Qualm und Funken haben ihr eigenes Tempo und zerfielen sonst in Punktreihen
 	func _init() -> void: effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_PRE_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true
@@ -112,8 +112,8 @@ class Unschaerfe extends Rechner:
 	func _render_callback(_t: int, rda: RenderData) -> void:
 		if tot or not _baue(UNSCHAERFE) or not _baue2(): return
 		var b := rda.get_render_scene_buffers() as RenderSceneBuffersRD; var s := rda.get_render_scene_data(); if b == null or b.get_view_count() > 1: return
-		var pr := s.get_cam_projection(); var k := s.get_cam_transform(); var vp := pr * Projection(k.affine_inverse()); var alt := _v; _v = vp; _n = (_n + 1) % 64; if not _da: _da = true; return
-		if staerke < .02: return
+		var pr := s.get_cam_projection(); var k := s.get_cam_transform(); var vp := pr * Projection(k.affine_inverse()); var wer := b.get_instance_id(); _n = (_n + 1) % 64; if _v.size() > 8: _v.clear()
+		var neu := not _v.has(wer); var alt: Projection = vp if neu else _v[wer]; _v[wer] = vp; if neu or staerke < .02 or alt == vp and not b.has_texture("render_buffers", "velocity"): return      # Kamera steht: das Bild bleibt unberuehrt
 		var g := b.get_internal_size(); var R := RenderingDevice; var usage := R.TEXTURE_USAGE_SAMPLING_BIT | R.TEXTURE_USAGE_CAN_COPY_TO_BIT | R.TEXTURE_USAGE_STORAGE_BIT
 		if b.has_texture("zt", "kopie") and b.get_texture_format("zt", "kopie").width != g.x: b.clear_context("zt")
 		if not b.has_texture("zt", "kopie"): b.create_texture("zt", "kopie", R.DATA_FORMAT_R16G16B16A16_SFLOAT, usage, R.TEXTURE_SAMPLES_1, g, 1, 1, true, false)

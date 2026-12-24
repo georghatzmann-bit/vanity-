@@ -27,7 +27,7 @@ def bauen():
     # ---- Kennzeichen: Halter + Lage der Schilder
     n('schild__klein',H.kennzeichen_blech_klein());n('schild__gross',H.kennzeichen_blech_gross())
     for v,f,dz in(('stock',H.halter_stock,18.),('kurz',H.halter_kurz,-35.),('seitlich',H.halter_seitlich,-35.),('heck',H.halter_heck,35.)):
-        p,C,nn=f();R=aim(nn,(0,0,1))@HINT.T;k='kennzeichen__'+v;n(k,p);n(k+'__schild',None,k,C,R);n(k+'__schild_gross',None,k,C+R@V3([0,0,dz]),R)
+        p,C,nn=f();R=aim(nn,(0,0,1))@HINT.T;k='kennzeichen__'+v;n(k,p);n(k+'__schild',None,k,C,R);n(k+'__schild_gross',None,k,C+R@V3([0,0,dz])+V3(nn)*(3.6 if v=='stock' else 0.),R)   # stock: grosses Schild sitzt vor der Rinne, nicht darin
     n('ruecklicht__eckig',H.licht_eckig());n('ruecklicht__led',H.licht_led())
     for v,f in(('mini',H.blinker_mini),('lauflicht',H.blinker_lauf)):p=f();n(f'blinker__{v}__l',p);n(f'blinker__{v}__r',p.mir())
     n('gepaeck__sissybar',H.sissybar());n('gepaeck__koffer',H.koffer());n('gepaeck__koffer__oben',None,'gepaeck__koffer',(0,-190,322));n('gepaeck__lieferbox',H.lieferbox());n('gepaeck__lieferbox__oben',None,'gepaeck__lieferbox',(0,-238,444))

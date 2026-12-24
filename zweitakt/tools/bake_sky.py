@@ -87,13 +87,14 @@ def rank(f): o = np.empty(f.size); o[np.argsort(f, axis=None)] = np.linspace(0, 
 def worley(n, dim, pts):
     p = rng.random((pts, dim)); g = np.stack(np.meshgrid(*[(np.arange(n) + .5) / n] * dim, indexing="ij"), -1).reshape(-1, dim); d = cKDTree(p, boxsize=1.0).query(g, k=1, workers=2)[0] * pts ** (1 / dim); return np.clip(1 - d.reshape((n,) * dim) / 1.05, 0, 1)
 # wolken: r grosse Koerperform, g Blumenkohl in fuenf Groessen (Kachel 5,2 km, ein Punkt 40 m). wolken_fein: kleine Knospen (Kachel 0,92 km und nochmal 0,31 km)
+def breit(f, k=2.1): return np.clip(.5 + (f - f.mean()) / (2 * k * f.std()), 0, 1)
 def knospen(n, erst, stufen, abfall):                # Summe runder Beulen; jede Stufe wird von einer groben Karte verstaerkt oder beruhigt, damit nicht alle Klumpen gleich gross wirken
     o = np.zeros((n,) * 3); a = 1.0; z = float(erst)
     for i in range(stufen):
-        w = worley(n, 3, int(z ** 3)) ** 1.25; g = np.clip(.5 + .42 * field(n, 3, 2.0, 1, 4), .12, 1.0); o += a * (w - w.mean()) / w.std() * (g if i else 1.0); a *= abfall; z *= 1.9
+        w = np.sqrt(1 - (1 - worley(n, 3, int(z ** 3))) ** 2); g = np.clip(.62 + .40 * field(n, 3, 2.0, 1, 4), .20, 1.1); o += a * (w - w.mean()) / w.std() * (g if i else 1.0); a *= abfall; z *= 1.9
     return o
-n = 128; body = rank(field(n, 3, 2.2, 2, 14) * .55 + knospen(n, 4, 3, .62) * .8); blum = rank(knospen(n, 6.5, 4, .64))
-save("wolken", (np.stack([body, blum], -1) * 255).astype(np.uint8), "rg8", True); save("wolken_fein", (rank(knospen(64, 4.5, 4, .66))[..., None] * 255).astype(np.uint8), "r8", True)
+n = 128; body = breit(field(n, 3, 2.2, 2, 14) * .6 + knospen(n, 4, 3, .62) * .8, 1.9); blum = breit(knospen(n, 9, 3, .72))
+save("wolken", (np.stack([body, blum], -1) * 255).astype(np.uint8), "rg8", True); save("wolken_fein", (breit(knospen(64, 5, 3, .70))[..., None] * 255).astype(np.uint8), "r8", True)
 # wetter: r Bedeckung (Haufen von 0,25 bis 2,6 km Halbmesser, in Gruppen, mit Luecken), g Hoehe der Wolke (grosse Haufen werden hoeher), b Schleierwolken, a Zufall. Kachel 36 km, ein Punkt 70 m
 def haufen(n, km=36.0):
     G = n / km; o = np.full((n, n), -1.0); hh = np.full((n, n), .22); grp = rank(field(n, 2, 2.4, 2, 9)); wx, wy = field(n, 2, 2.1, 6, 90) * .13 * G, field(n, 2, 2.1, 6, 90) * .13 * G; ax = np.arange(n)

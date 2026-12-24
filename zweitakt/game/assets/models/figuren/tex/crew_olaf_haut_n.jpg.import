@@ -1,0 +1,17 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/models/figuren/tex/crew_olaf_haut_n.jpg"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/normal_map=1
+mipmaps/generate=true
+mipmaps/limit=-1
+detect_3d/compress_to=0

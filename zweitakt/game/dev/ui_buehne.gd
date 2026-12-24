@@ -5,7 +5,10 @@ class Pannen extends Node:
 	var l := []; var tat := {}
 	func aktion() -> Dictionary: return tat
 	func anzeige() -> Array: return l
-	func defekte() -> Array: return []
+	func defekte(_m := "") -> Array: return []
+	func kosten_abschleppen() -> int: return 35
+	func liegen() -> bool: return false
+	func abschleppen() -> bool: return true
 	func notreparatur(_i: String) -> bool: return true
 class Puppe extends Node3D:
 	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var nitro_fill := .7; var pitch_bal := 0.0; var verschleiss := Pannen.new(); var gesperrt := false; var ziel := Vector3.INF
