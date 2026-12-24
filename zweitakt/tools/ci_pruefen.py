@@ -28,7 +28,8 @@ def baked_pruefen(gruppe):
         if not w.search(p): continue
         a, b = ist.get(p, (0, 0)); summe += b
         u, o = (.4, 2.5) if g < 1e6 else (.75, 1.33)          # kleine Dateien (Schilder, Listen) duerfen staerker schwanken
-        if a != n or not u * g - 4096 <= b <= o * g + 4096: schlecht.append(f"  {p}: {a} Dateien mit {b} Byte, erwartet {n} mit etwa {g}")
+        z = .25 * n if "haube_" in p else 0          # wie viele Kacheln eine Feldhaube bekommen, haengt vom Luftbild ab
+        if abs(a - n) > z or not u * g - 4096 <= b <= o * g + 4096: schlecht.append(f"  {p}: {a} Dateien mit {b} Byte, erwartet {n} mit etwa {g}")
     if schlecht: print("FEHLER: game/baked stimmt nicht (" + gruppe + "):", *schlecht, sep="\n"); return 1
     print(f"game/baked {gruppe}: vollstaendig, {summe / 1e6:.0f} MB"); return 0
 

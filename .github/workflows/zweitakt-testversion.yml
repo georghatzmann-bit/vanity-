@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           lookup-only: true
-          key: zweitakt-boden-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json', 'zweitakt/daten/roh/tex.json') }}
+          key: zweitakt-boden2-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json', 'zweitakt/daten/roh/tex.json') }}
           path: |
             zweitakt/game/baked/ground
             zweitakt/game/baked/ground_layers.json
@@ -228,7 +228,7 @@ jobs:
         id: boden
         uses: actions/cache/restore@v6
         with:
-          key: zweitakt-boden-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json', 'zweitakt/daten/roh/tex.json') }}
+          key: zweitakt-boden2-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json', 'zweitakt/daten/roh/tex.json') }}
           path: |
             zweitakt/game/baked/ground
             zweitakt/game/baked/ground_layers.json

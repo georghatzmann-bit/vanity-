@@ -179,6 +179,7 @@ func _begin(fresh: bool) -> void:
 	if _schau: _schau.queue_free(); _schau = null
 	if _show: _show.queue_free(); _show = null
 	_blende.modulate.a = 0.0
+	if mod.get("jobs") and mod.jobs.has_method("_pruefe_stand"): mod.jobs._pruefe_stand()          # neues Spiel: der alte Auftrag muss weg sein, bevor Anzeige und Geschichte starten
 	var at := START; var yaw := -.6; var pos: Array = Game.state.get("pos", [])
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
 	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike

@@ -1,2 +1,2 @@
 0.1.0
-Erste Testversion zum Ausprobieren. Bau 2.
+Erste Testversion zum Ausprobieren. Bau 3.

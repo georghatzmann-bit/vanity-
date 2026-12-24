@@ -9,6 +9,10 @@ mkdir -p "$ZT_RAW/natur/work" "$ZT_LOG" game/baked      # work: bake_nature.py l
 [ -f "$ZT_RAW/out/dgm.npy" ] || python3 tools/ci_rohdaten.py holen "$ZT_RAW"
 for g in "$@"; do
   case "$g" in himmel|boden|gebaeude) w=$g;; platz) w="natur kleinkram leben";; *) echo "Diese Gruppe gibt es nicht: $g"; exit 2;; esac
+  if [ "$g" = platz ] && [ ! -s "$ZT_RAW/boden/fields.npz" ]; then echo "FEHLER: $ZT_RAW/boden/fields.npz fehlt, erst boden rechnen"; exit 1; fi
   tools/bake_all.sh $w || { echo "--- letzte Zeilen aller Protokolle"; tail -n 30 "$ZT_LOG"/*.log | tail -120; exit 1; }
+  # Natur und Kleinkram lesen die Bodenhoehe mit eingeschnittenen Strassen aus boden/fields.npz. bake_ground.py legt sie nur noch als f/T.npy ab; ohne die Datei
+  # nehmen beide still das grobe 2-m-Gelaende (am Strassenrand bis zu mehreren Dezimetern daneben)
+  if [ "$g" = boden ]; then python3 -c "import numpy as np,sys; b=sys.argv[1]+'/boden/'; np.savez(b+'fields.npz', T=np.load(b+'f/T.npy'))" "$ZT_RAW"; fi
   python3 tools/ci_pruefen.py baked "$g"
 done
