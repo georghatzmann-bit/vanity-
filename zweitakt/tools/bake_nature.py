@@ -231,7 +231,7 @@ def baeume_(which):
     b=gzip.open(S+'/old/public/data/trees.bin.gz').read();n=len(b)//6;x=np.frombuffer(b,'<u2',n)/20.-W/2;z=np.frombuffer(b,'<u2',n,2*n)/16.-H/2;h=np.frombuffer(b,'u1',n,4*n)/5.;con=np.frombuffer(b,'u1',n,5*n)>0
     x,z,h=x.copy(),z.copy(),h.copy();n0=n
     # 1) Stammfuss von Fahrbahnen/aus Gebaeuden schieben (Kronenspitze haengt oft ueber die Strasse)
-    x,z,o1=raus(x,z,D['fahr'],.75,5.);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);ok&=~freiflaeche(x,z,1.2);x,z,h,con=x[ok],z[ok],h[ok],con[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n)
+    x,z,o1=raus(x,z,D['fahr'],.75,5.);x3,z3,o4=raus(x,z,D['hart'],.40,2.3);o4&=bil(D['haus'],x3,z3)>1.2;x,z=np.where(o4,x3,x),np.where(o4,z3,z);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);ok&=~freiflaeche(x,z,1.2);x,z,h,con=x[ok],z[ok],h[ok],con[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n)
     dd,_=cKDTree(np.c_[x,z]).query(np.c_[x,z],k=5);nn0=dd[:,1:].mean(1);G=luecken(D,x,z,np.clip(nn0*.72,h*.13,h*.46),h)
     if len(G):
         gx,gz=G[:,0].copy(),G[:,1].copy();gx,gz,g1=raus(gx,gz,D['hart'],.45,3.);gx,gz,g2=raus(gx,gz,D['haus'],1.3,3.);g=g1&g2&~freiflaeche(gx,gz,1.2)&(np.abs(gx)<W/2-1)&(np.abs(gz)<H/2-1);x,z,h,con=np.r_[x,gx[g]],np.r_[z,gz[g]],np.r_[h,G[g,2]],np.r_[con,np.zeros(g.sum(),bool)];zus=np.r_[np.full(n,-1.),G[g,3]];n=len(x)
@@ -301,6 +301,9 @@ def hecken(D,K,rng,krone=None):
     # Hecken leben: Hoehe und Breite schwanken entlang der Hecke, einzelne Stuecke fehlen oder sind niedriger, trockene Stellen, neue Triebe
     w1=vnoise(x,z,2.6,61)-.5;w2=vnoise(x,z,9.,62)-.5;sy=np.where(hd,np.clip(sy*(1+.30*w1+.16*w2+rng.normal(0,.035,n)),.42,1.6),sy);sx=np.where(hd,np.clip(1+.34*w2+rng.normal(0,.07,n),.82,1.22),sx);lk=rng.random(n);weg=hd&(lk<.022);kl=hd&(lk>=.022)&(lk<.06);sy=np.where(kl,sy*rng.uniform(.58,.80,n),sy)
     fd=np.where(hd,.55*w1+.35*w2,0.)+np.where(hd&(vnoise(x,z,3.1,63)>.80),.30,0.);fh=np.where(hd,-.35*np.abs(w1),0.)
+    # Buesche stehen nicht auf dem Gehweg: vom Rand wegruecken und so breit lassen, wie Platz ist
+    x2,z2,_=raus(x,z,D['hart'],1.15,1.6);m=~hd&(bil(D['haus'],x2,z2)>.9);x=np.where(m,x2,x);z=np.where(m,z2,z)
+    pl=np.clip((bil(D['hart'],x,z)+.30)/(.80*np.array([K[q]['w'] for q in k])),.40,9.);sy=np.where(hd,sy,np.minimum(sy,np.maximum(.45,sy*np.sqrt(np.minimum(1.,pl/sx)))));sx=np.where(hd,sx,np.minimum(sx,pl))
     x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[q[~weg] for q in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)];n=len(x);print('Heckenluecken',int(weg.sum()),'Hecken',int(hd.sum()),'Buesche',int((~hd).sum()))
     return dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5)+rng.normal(0,.05,n),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2+fd,0,1),li=np.clip(.5+rng.normal(0,.10,n)+fh,0,1),sh=np.ones(n),b=np.ones(n,bool))
 def unterholz(D,K,rng,tx,tz,th):

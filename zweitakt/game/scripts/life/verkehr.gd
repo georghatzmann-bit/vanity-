@@ -23,7 +23,7 @@ class Wagen extends RefCounted:
 	var pfad := PackedInt32Array(); var pi := 0; var s := 0.0                                 ## s = Wagenmitte auf dem aktuellen Teil
 	var v := 0.0; var a := 0.0; var wunsch := 0.0; var vmax := 50.0; var stil := 1.0; var zug := 1.6
 	var vers := 0.0; var vers_z := 0.0; var vers_v := 0.0                                     ## seitlicher Versatz (+ = rechts)
-	var bits := 256; var denk := 0.0; var warte := 0.0; var block := 0.0; var frei := -1
+	var bits := 256; var denk := 0.0; var warte := 0.0; var block := 0.0; var frei := -1; var frei2 := -1
 	var schock := 0.0; var halt_t := 0.0; var hupe_t := 0.0; var alarm := 0.0
 	var p := Vector3.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var ab := 999.0    ## ab = Abstand zur Kamera
 	var nick := 0.0; var nick_v := 0.0; var roll := 0.0; var roll_v := 0.0; var lenk := 0.0; var a_ist := 0.0; var gier := 0.0
@@ -143,6 +143,7 @@ func _verlaengern(w: Wagen) -> void:
 			if gross and x > 60.0: g *= .03 if k == "residential" or vonk == "residential" else .12
 			if netz.teile[z].schmal: g *= .12
 			if gross and nz.eng_kurvig(z): g *= .02
+			if gross and w.art != "traktor" and x > 25.0 and not nz.bus_passt(netz, c): g *= .01         # hier kaeme er nicht um die Hausecke
 			if gross and float(netz.teile[z].w) < 6.4 and not k.begins_with("motorway"): g *= .02      # Lkw bleiben auf breiten Strassen
 			if netz.teile[t].j and netz.teile[z].j: g *= 1.1 if w.runde < 5 else .02                       # nicht ewig im Kreis fahren
 			g *= .25 + _rng.randf()
@@ -176,7 +177,7 @@ func schritt(dt: float) -> void:
 			w.s -= l; auf[w.teil()].erase(w); w.pi += 1; auf[w.teil()].append(w); l = netz.l[w.teil()]
 			_verlaengern(w)
 			_melden(w)
-			if w.frei == w.teil(): w.frei = -1
+			if w.frei == w.teil() or w.frei2 == w.teil(): w.frei = w.frei2 if w.frei2 != w.teil() else -1; w.frei2 = -1
 		if ende: weg(w); continue
 		w.vers += clampf(w.vers_z - w.vers, -1.0, 1.0) * minf(1.0, dt * 2.6) * clampf(w.v * .28, .0, 1.0); w.schock = maxf(0.0, w.schock - dt); w.hupe_t = maxf(0.0, w.hupe_t - dt); w.alarm = maxf(0.0, w.alarm - dt); w.vorgel = maxf(0.0, w.vorgel - dt); w.stand = w.stand + dt if w.v < .3 and w.halt_t <= 0.0 else 0.0
 		if w.ab < 160.0 or (w.nr + _bild) % 3 == 0: _stellen(w, dt if w.ab < 160.0 else dt * 3.0)
@@ -277,6 +278,7 @@ func _denken(w: Wagen, dt: float) -> void:
 		i += 1
 		if i < n: d += netz.l[w.pfad[i]]
 	# --- Kreuzungen und Ampeln
+	if (w.frei != -1 or w.frei2 != -1) and cur < sp and w.v < .1 and w.stand > 2.0: w.frei = -1; w.frei2 = -1      # zugesagt, aber steckt fest: die Zusage zuruecknehmen, sonst warten alle aufeinander
 	d = netz.l[cur] - w.s - w.bug; i = w.pi; var steht_vor := false
 	while i < n - 1 and d < look + 4.0:
 		var t := w.pfad[i]
@@ -287,13 +289,17 @@ func _denken(w: Wagen, dt: float) -> void:
 					var z := int(props.signal_state(_amp_i[t]))
 					if z == ROT or z == ROTGELB or (z == GELB and da > w.v * w.v / 7.0): acc = minf(acc, _halten(w, da - .3)); steht_vor = da < 3.0
 			var c := w.pfad[i + 1]
-			if _gibt[c] and w.frei != c: acc = minf(acc, _idm(w, sqrt(16.0 + 3.4 * maxf(0.0, d)), 999.0, 0.0))
-			if w.frei != c and not (netz.kf[c] as Array).is_empty() and d > -1.5:
+			if _gibt[c] and (w.frei != c and w.frei2 != c): acc = minf(acc, _idm(w, sqrt(16.0 + 3.4 * maxf(0.0, d)), 999.0, 0.0))
+			if (w.frei != c and w.frei2 != c) and not (netz.kf[c] as Array).is_empty() and d > -1.5:
 				var dh := d - netz.zurueck[c]; var bi: Array = _bitte.get(c, [])
 				if not bi.is_empty() and i == w.pi and bi[1] > _t and int(bi[0]) != w.nr and (w.laesst == int(bi[0]) or w.v < 15.0 and dh > w.v * w.v / 3.6 + .5) and dh > -.5: w.laesst = int(bi[0]); acc = minf(acc, _halten(w, dh - .4)); break      # jemand wartet schon ewig: vorlassen
 				if _darf(w, c, d):
 					if dh < maxf(2.0, w.v * w.v / 5.0):
-						w.frei = c; w.laesst = -1
+						if i == w.pi or w.frei == -1:
+							w.frei = c
+							if i + 3 < n and netz.l[w.pfad[i + 2]] < w.bug + w.hinten + 3.0 and not (netz.kf[w.pfad[i + 3]] as Array).is_empty(): w.frei2 = w.pfad[i + 3]      # kurzes Zwischenstueck: gleich beide zusagen, sonst stehen sich zwei mitten in der Kreuzung gegenueber
+						else: w.frei2 = c
+						w.laesst = -1
 						if _t < w.bitte_t + 12.0: for k in _bitte.keys(): if int(_bitte[k][0]) == w.nr: _bitte.erase(k)
 				else: acc = minf(acc, _halten(w, dh - .4)); steht_vor = steht_vor or dh < 3.5; break
 		i += 1; d += netz.l[w.pfad[i]]
@@ -302,10 +308,18 @@ func _denken(w: Wagen, dt: float) -> void:
 	if w.ab < 330.0: acc = minf(acc, _quer(w, cur >= sp or netz.l[cur] - w.s - w.bug < 9.0 or w.s < 14.0 or nz.scharf(cur, w.s, w.bug + 10.0)))
 	if w.bug + w.heck > 8.0 or w.anh:                                                         # lange Fahrzeuge holen beim Abbiegen aus
 		var c := cur if cur >= sp else (w.pfad[w.pi + 1] if w.pi + 1 < n and netz.l[cur] - w.s < 12.0 else (w.pfad[w.pi - 1] if w.pi > 0 and w.s < 3.0 else -1))
-		if c >= sp and absf(netz.winkel[c]) > 50.0 and w.weich == 0.0: w.weich = -signf(netz.winkel[c]) * clampf(absf(netz.winkel[c]) / 85.0, .5, 1.1)
+		if c >= sp and netz.winkel[c] < 0.0 and (cur == c and w.s > netz.l[c] * .5 or cur == netz.nach[c]): c = -1      # nach dem Linksbogen nicht mehr nach rechts druecken: da schwenkt die Nase schon hin
+		if c >= sp and absf(netz.winkel[c]) > 50.0 and w.weich == 0.0 and not nz.nachbar(netz, netz.von[c]) and not nz.nachbar(netz, netz.nach[c]): w.weich = -signf(netz.winkel[c]) * clampf(absf(netz.winkel[c]) / 85.0, .5, 1.1)
 		if w.ab < 400.0: w.weich = _wand_klemme(w, w.weich)
 	# --- Haltestelle
 	if not w.halte.is_empty(): acc = minf(acc, _haltestelle(w, look, dt))
+	# --- Kommt mir ein Ueberholer auf meiner Spur entgegen? Bremsen und Platz machen
+	if cur < sp:
+		var ge := nz.gegen(netz, cur)
+		if ge >= 0: for o: Wagen in auf[ge]:
+			if not o.ueber or o.vers > -.9: continue
+			var ab := netz.l[cur] - w.s - o.s - w.bug - o.bug
+			if ab > -4.0 and ab < 20.0 + (w.v + o.v) * 3.2: w.weich = maxf(w.weich, .7); acc = minf(acc, _halten(w, maxf(.5, (ab - 6.0) * w.v / maxf(w.v + o.v, 1.0))))
 	# --- Mopeds, Streife, Fussgaenger
 	if w.ab < 330.0 or not hindernisse.is_empty(): acc = minf(acc, _im_weg(w, dt, look))
 	if w.schock > 0.0: acc = minf(acc, -6.5)
@@ -367,6 +381,11 @@ func _wand_klemme(w: Wagen, z: float) -> float:
 	for u: float in [-w.heck, -w.heck * .5, 0.0, w.bug * .5, w.bug]:
 		var p := m + w.h * u
 		if nz.haus_nah(p): rl = minf(rl, nz.wand_rechts(p, re)); li = minf(li, nz.wand_rechts(p, -re))
+	if w.anh:                                                                                    # solange der Auflieger noch an der Wand entlang laeuft, bleibt auch die Zugmaschine drueben
+		var ra := Vector2(-w.anh.h.y, w.anh.h.x)
+		for u: float in [-2.5, 0.0, 3.0, 6.0]:
+			var p := w.anh.q + w.anh.h * u
+			if nz.haus_nah(p): rl = minf(rl, nz.wand_rechts(p, ra) + w.vers); li = minf(li, nz.wand_rechts(p, -ra) - w.vers)
 	var i := w.pi; var d := -w.s                                                                 # und voraus auf dem Weg, damit er rechtzeitig hinueberzieht
 	for u: float in [2.5, 5.0, 7.5, 10.0, 12.5, 15.0]:
 		while i < w.pfad.size() - 1 and u - d > netz.l[w.pfad[i]]: d += netz.l[w.pfad[i]]; i += 1
@@ -400,12 +419,14 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 	if lang > 9.0:
 		for ge in nz.gegenueber(netz, c, true):
 			for x: Wagen in auf[ge]: if x != w and not (x.v < .3 and w.vorgel > 0.0): return _nein(w, x)
-			for x: Wagen in kommt[ge]: if x != w and x.frei == ge and (x.v > .5 or w.nr > x.nr): return _nein(w, x)
-			for x: Wagen in auf[netz.nach[ge]]: if x != w and x.s - x.hinten < 1.0 and x.v > .3: return _nein(w, x)
+			for x: Wagen in kommt[ge]: if x != w and (x.frei == ge or x.frei2 == ge) and (x.v > .5 or w.nr > x.nr): return _nein(w, x)
+			for x: Wagen in auf[netz.nach[ge]]: if x != w and x.s - x.hinten < 1.0 and (x.v > .3 or w.vorgel <= 0.0): return _nein(w, x)
+		var gz := nz.gegen(netz, ziel) if absf(netz.winkel[c]) > 40.0 else -1                      # zwei Lange kommen direkt hinter der Ecke nicht aneinander vorbei
+		if gz >= 0: for x: Wagen in auf[gz]: if x.bug + x.hinten > 9.0 and x.s + x.bug > netz.l[gz] - 28.0 - x.v * 4.0 and not (x.v < .3 and w.vorgel > 0.0): return _nein(w, x)
 	if not _lange.is_empty():
 		for ge in nz.gegenueber(netz, c, false):
 			for l: Array in [auf[ge], kommt[ge], auf[netz.nach[ge]]]:
-				for x: Wagen in l: if x != w and x.bug + x.hinten > 9.0 and not (x.v < .3 and w.vorgel > 0.0) and (l == auf[ge] or l == kommt[ge] and x.frei == ge or l == auf[netz.nach[ge]] and x.s < x.hinten + 1.0): return _nein(w, x)
+				for x: Wagen in l: if x != w and x.bug + x.hinten > 9.0 and not (x.v < .3 and w.vorgel > 0.0) and (l == auf[ge] or l == kommt[ge] and (x.frei == ge or x.frei2 == ge) or l == auf[netz.nach[ge]] and x.s < x.hinten + 1.0): return _nein(w, x)
 	# Engstelle gleich hinter der Kreuzung: vorher warten, nicht mittendrin
 	for z: PackedFloat32Array in nz.zone[ziel]:
 		if z[0] < lang + 3.0:
@@ -424,8 +445,9 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 		for x: Wagen in auf[o]:
 			if x == w or x.s - x.hinten > f[4] + .6: continue
 			var davor: bool = x.s + x.bug < f[3] - .5                                             # steht noch vor der gemeinsamen Flaeche
+			if w.vorgel > 0.0 and x.v < .1 and w.stand > 10.0: continue                            # verkeilt: vorbeitasten, wenn Blech an Blech Platz ist (_quer bremst sonst)
 			if davor and (f[5] == 2.0 and x.v < .6 or x.schock > 0.0 or w.vorgel > 0.0 and x.v < .3): continue
-			if x.frei != o and f[5] != 1.0 and davor and (f[3] - x.s - x.bug) / maxf(x.v, .5) > tb: continue
+			if (x.frei != o and x.frei2 != o) and f[5] != 1.0 and davor and (f[3] - x.s - x.bug) / maxf(x.v, .5) > tb: continue
 			if x.v > 2.5 and x.a > -1.0 and ta > (f[4] + x.hinten - x.s) / x.v + 1.0: continue        # bis ich da bin, ist er durch
 			return _nein(w, x)
 		for x: Wagen in auf[netz.nach[o]]:                                                        # Heck haengt noch in der Kreuzung
@@ -440,10 +462,10 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 				if x.pfad[j] == o and j < x.pi - 2 and f[4] + x.hinten - hin > -.6: return _nein(w, x)
 				j -= 1
 		for x: Wagen in kommt[o]:                                                                 # hat sich schon entschieden und kann nicht mehr halten
-			if x == w or x.frei != o or w.frei == c: continue
+			if x == w or (x.frei != o and x.frei2 != o) or (w.frei == c or w.frei2 == c): continue
 			var hin := _bis(x, o); var tx := (hin + f[3] - x.bug) / maxf(x.v + 1.5, 2.5); var tr := (hin + f[4] + x.hinten) / maxf((x.v + minf(x.v, netz.tempo(o, netz.l[o] * .5))) * .5, 2.0)
-			if tb + .7 < tx or ta > tr + .9: continue
-			if w.vorgel > 0.0 and x.v < .1: x.frei = -1; continue
+			if tb + .7 < tx or ta > tr + (1.8 if netz.nach[o] == ziel else .9): continue
+			if w.vorgel > 0.0 and x.v < .1: x.frei = -1; x.frei2 = -1; continue
 			return _nein(w, x)
 		if f[5] == 1.0:
 			var eng := .72 if geduld else 1.0; var dahin := .32 if netz.nach[o] == ziel else 0.0
@@ -451,7 +473,7 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 				if x == w or x.schock > 0.0 or x.laesst == w.nr and x.v < 6.0: continue
 				if x.v < .5 and (x.warte > .3 or geduld): continue                                 # der wartet selbst
 				var weg_ := _bis(x, o) + f[3] - x.bug; var vx := maxf(x.v, 2.0) if x.a <= .2 else maxf(x.v, 2.0) * .5 + minf(x.wunsch, x.v + 5.0) * .5; var tx := weg_ / vx; var tr := (weg_ + f[4] - f[3] + x.bug + x.hinten) / minf(vx, maxf((x.v + netz.tempo(o, netz.l[o] * .5)) * .5, 2.0))
-				if tx < (tb + 1.1 + dahin * maxf(0.0, x.v - 5.0)) * eng and tr > ta - .6:
+				if tx < (tb + 1.1 + dahin * maxf(0.0, x.v - 5.0)) * eng and tr > ta - (1.4 if netz.nach[o] == ziel else .6):         # in dieselbe Strasse: nicht knapp hinter ihm, er koennte bremsen
 					if w.warte > 5.0 and w.warte > 10.0 - 2.0 * _hinter_mir(w): _bitten(w, c)
 					return _nein(w, x)
 			for g: Dictionary in _gaeste:
@@ -471,7 +493,7 @@ func _raum(w: Wagen, k: int, lang: float) -> bool:
 	var belegt := 0.0
 	for c in nz.hin[w.pfad[k + 1]]:
 		for o: Wagen in auf[c]: if o != w: belegt += o.bug + o.hinten + 1.5
-		for o: Wagen in kommt[c]: if o != w and o.frei == c: belegt += o.bug + o.hinten + 1.5
+		for o: Wagen in kommt[c]: if o != w and (o.frei == c or o.frei2 == c): belegt += o.bug + o.hinten + 1.5
 	return _hinten_frei(w, k + 1, lang + belegt)
 func _hinten_frei(w: Wagen, i: int, lang: float) -> bool:
 	var d := 0.0
@@ -490,7 +512,7 @@ func _kreis_frei(w: Wagen, k: int) -> bool:
 		if aus >= 0 and o.pfad.find(aus, o.pi) >= 0: belegt += o.bug + o.hinten + 1.5
 	for t in r.ein:
 		for l: Array in [auf[t], kommt[t]]: for o: Wagen in l:
-			if o == w or l == kommt[t] and o.frei != t: continue
+			if o == w or l == kommt[t] and (o.frei != t and o.frei2 != t): continue
 			zahl += 1 if o.bug + o.hinten < 9.0 else 2; letzter = o.nr
 			if aus >= 0 and o.pfad.find(aus, o.pi) >= 0: belegt += o.bug + o.hinten + 1.5
 	if zahl >= r.plaetze: w.grund = letzter; w.grund_art = 2; return false
@@ -525,7 +547,7 @@ func _umplanen(w: Wagen) -> void:
 		for o: Wagen in auf[netz.nach[c]]: steht = steht or o.v < 1.0 and o.s - o.hinten < w.bug + w.hinten + 2.0
 		if not steht: frei_.append(c)
 	if frei_.is_empty(): return
-	_abmelden(w); w.pfad = w.pfad.slice(0, w.pi + 1); w.pfad.append(frei_[_rng.randi() % frei_.size()]); w.frei = -1; statistik.umgeplant += 1; _verlaengern(w); _melden(w)
+	_abmelden(w); w.pfad = w.pfad.slice(0, w.pi + 1); w.pfad.append(frei_[_rng.randi() % frei_.size()]); w.frei = -1; w.frei2 = -1; statistik.umgeplant += 1; _verlaengern(w); _melden(w)
 
 ## Verklemmt? Einmal je Sekunde: Wer wartet auf wen? Schliesst sich der Kreis, bekommt der Geduldigste Vortritt.
 ## Hilft das nicht, wird einer der Beteiligten ausser Sicht herausgenommen (der Nachschub setzt ihn anderswo neu ein).
@@ -630,6 +652,7 @@ func _im_weg(w: Wagen, dt: float, look: float) -> float:
 		var laengs := ov.dot(w.h)
 		if w.ueber and art != 3 and vor > -w.hinten - 4.5 - maxf(0.0, laengs) * .35 and vor <= -.5 and absf(q.dot(re)) < 6.0:      # daneben oder knapp vorbei: erst mit Abstand wieder einscheren
 			dran = true; ziel = minf(ziel, w.vers + q.dot(re) - (halb + rad + .95) if vor > -w.hinten - 1.0 else w.vers); continue
+		if w.breit > 2.2 and art != 3 and laengs < -1.0 and vor > 0.0 and vor < 45.0 and absf(q.dot(re)) < 7.0: ziel = maxf(ziel, _wand_klemme(w, .45))      # Bus und Sattelzug halten sich bei Gegenverkehr rechts
 		if vor < -w.hinten or (vor < -.5 and art != 0): continue
 		# Weg vor dem Wagen abtasten (die Strasse ist krumm)
 		var x := vor; var y := q.dot(re)
@@ -809,7 +832,10 @@ func _nachschub() -> void:
 			if not _erst and (d < 75.0 or _sichtbar(q)): continue
 			if spieler and (spieler.p as Vector2).distance_to(Vector2(q.x, q.z)) < 40.0: continue
 			var v0 := _anlauf(t, s)
-			if v0 > 3.5 and _platz(t, s, 22.0): setze(_art_wuerfeln(k, 0), t, s, {v = v0}); ort += 1
+			if v0 > 3.5 and _platz(t, s, 22.0):
+				var art_ := _art_wuerfeln(k, 0); var hier := netz.ort(t, s)
+				if art_ in ["zugmaschine", "traktor"] and (s < 20.0 or wagen.any(func(x): return x.bug + x.hinten > 9.0 and x.p.distance_squared_to(hier) < 3600.0)): art_ = "kombi"      # Gespanne nur auf gestreckter Bahn und nicht neben einem anderen langen Wagen
+				setze(art_, t, s, {v = v0}); ort += 1
 	_erst = false
 	# Buslinie: ein Wagen, bei viel Verkehr zwei; er faehrt immer, auch weit weg
 	var lin := nz.bus

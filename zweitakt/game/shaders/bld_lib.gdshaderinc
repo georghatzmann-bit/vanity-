@@ -5,6 +5,8 @@ uniform sampler2DArray t_alb : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2DArray t_nor : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray t_orm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dachatlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+// Luftbildfarbe der Ziegel ohne Farbstich: gruene Flecken (Baumkronen, Schatten) und Lila (blauer Himmel) gibt es auf Ziegeln nicht
+vec3 ziegelton(vec3 c) { float g = min(c.g, c.r * .97); return mix(c, vec3(max(c.r, c.g * .98), g, min(c.b, g * 1.03)), .88); }
 const vec2 KACHEL[16] = vec2[16](vec2(1.0), vec2(1.2), vec2(3.0), vec2(2.0), vec2(2.0), vec2(1.57), vec2(1.0), vec2(2.71), vec2(0.8), vec2(1.0), vec2(1.2), vec2(1.2, 1.36), vec2(1.08, 0.99), vec2(1.2, 1.36), vec2(1.6), vec2(2.0));
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

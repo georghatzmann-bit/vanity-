@@ -5,6 +5,7 @@ extends Node3D
 ##   setup(bike_id, cfg)            cfg = {parts = {slot: teil_id}, colors = {lack, lack2, felge, sitz[, rahmen, motor, feder, finish]}[, design = {farbe, farbe2}]}  (Game.config()); darf beliebig oft gerufen werden
 ##   update_state(st, dt)           BikeState -> Lenkung, Gabel, Schwinge, Daempfer, Raeder, Tacho, Licht, Pedale, Vibration
 ##   marker(name) -> Node3D         ik_*, fx_exhaust, light_head, light_tail, cam_fp, speedo ... (passend zur eingebauten Variante; null = gibt es nicht)
+##   zustand(alter, schmutz)        0..1 Abnutzung und Dreck (cfg.pflege = {alter, schmutz}) · putzen()
 ##   zeige(slot, variante)          Variante direkt einschalten (Vorschau in der Werkstatt) · farben(colors) nur umfaerben
 ##   fokus(slot) -> Dictionary      {pos, dist, seite} fuer die Garagenkamera (lokale Koordinaten)
 ##   kick()                         Kickstarter treten · parken(an) Staender · passagier(an) Fussrasten hinten
@@ -13,35 +14,47 @@ const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
 	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
-## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz
+## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer 4 Riefen entlang U), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz | Rostneigung, blanke Kanten, truebe Flecken, Korn (mm)
 const PALETTE := [
-	[Color(.90, .90, .915), 1.0, .055, 3, .0, 1.0, .0, .10, .55, .5],      # chrom
-	[Color(.70, .70, .695), 1.0, .40, 0, .34, 2.2, .16, .14, 1.0, .5],   # motor (Alu-Guss)
-	[Color(.86, .86, .865), 1.0, .27, 3, .30, 1.0, .10, .22, .8, .5],      # alu
-	[Color(.80, .795, .775), 1.0, .30, 3, .2, 1.4, .10, .25, .9, .5],      # stahl (verzinkt)
-	[Color(.075, .075, .078), .0, .24, 2, .10, 1.0, .06, .22, .75, .55],   # schwarz (Rahmenlack)
-	[Color(.105, .105, .108), .0, .50, 2, .6, 1.6, .16, .10, .8, .45],    # plastik
-	[Color(.092, .092, .092), .0, .74, 2, 1.0, 1.0, .22, .06, .95, .40],   # gummi
-	[Color(.098, .097, .095), .0, .82, 2, 1.5, 1.2, .25, .04, .85, .35],   # reifen
-	[Color(.085, .085, .087), .0, .46, 1, .55, 2.1, .26, .05, .7, .50],       # sitz
-	[Color(.86, .86, .865), 1.0, .20, 3, .15, 1.0, .06, .14, .7, .5],      # felge
-	[Color(.08, .08, .083), .0, .26, 2, .10, 1.0, .06, .12, .7, .55],      # feder
-	[Color(.62, .035, .03), .75, .27, 3, .2, 1.0, .06, .14, .6, .5],       # rot (eloxiert)
-	[Color(.90, .895, .87), .0, .20, 2, .0, 1.0, .05, .05, .8, .55],       # keramik
-	[Color(.86, .70, .42), 1.0, .28, 3, .2, 1.0, .12, .16, .8, .5],        # messing
-	[Color(.76, .74, .71), 1.0, .33, 3, .35, 1.0, .18, .24, .6, .5],       # heiss (Stahlblech roh)
-	[Color(.50, .30, .10), .0, .16, 2, .0, 1.0, .05, .05, .3, .60],        # schlauch
-	[Color(.96, .97, .98), 1.0, .02, 3, .0, 1.0, .0, .02, .1, .5],         # spiegel
-	[Color(.90, .90, .885), .0, .42, 2, .0, 1.0, .05, .05, .4, .45],       # dekorw
-	[Color(.03, .16, .56), .65, .22, 3, .0, 1.0, .05, .10, .4, .55],       # nitro
-	[Color(.93, .93, .93), .0, .35, 2, .0, 1.0, .05, .05, .3, .5],         # dekor
-	[Color(.88, .88, .87), .0, .22, 2, .0, 1.0, .05, .08, .5, .55],        # dekor2
-	[Color(.95, .28, .06), .0, .40, 2, .0, 1.0, .0, .0, .0, .4],           # zeiger
-	[Color(.22, .45, .60), .0, .06, 2, .0, 1.0, .0, .0, .2, .7],           # glas2
-	[Color(.092, .092, .092), .0, .70, 2, .8, 1.0, .20, .05, .9, .40],      # gummi_flex
-	[Color(.84, .83, .81), 1.0, .17, 3, .22, 1.0, .08, .14, .5, .5],       # edelstahl (poliert)
-	[Color(.73, .69, .64), 1.0, .235, 3, .25, 1.0, .10, .10, .4, .5],      # titan
-	[Color(.33, .27, .20), .0, .90, 2, .5, 1.0, .10, .0, .9, .35]]         # hitzeband
+	[Color(.90, .90, .915), 1.0, .045, 3, .10, 1.0, .02, .30, .60, .5, .45, .0, .16, .4],      # chrom
+	[Color(.604, .62, .635), .62, .54, 0, 1.15, 1.0, .24, .10, 1.0, .5, .0, .8, .0, .6],         # motor (Sandguss, hell und kuehl)
+	[Color(.80, .81, .82), 1.0, .30, 4, .16, 1.0, .10, .25, .85, .5, .0, .5, .10, .2],            # alu
+	[Color(.70, .70, .69), 1.0, .36, 3, .25, 1.0, .12, .30, .95, .5, .65, .4, .14, .4],           # stahl (verzinkt)
+	[Color(.063, .067, .073), .0, .19, 2, .05, 1.0, .05, .22, .85, .55, .32, .8, .0, .5],         # schwarz (Rahmenlack)
+	[Color(.169, .173, .180), .0, .46, 2, .55, 1.0, .14, .14, .8, .45, .0, .35, .0, .5],          # plastik
+	[Color(.150, .150, .150), .0, .78, 2, .9, 1.0, .20, .06, .95, .40, .0, .3, .0, .5],           # gummi
+	[Color(.215, .219, .226), .0, .84, 2, 1.1, 1.0, .16, .06, 1.0, .38, .0, .2, .0, .5],          # reifen
+	[Color(.105, .108, .114), .0, .43, 1, .46, 1.0, .20, .06, .75, .55, .0, .2, .0, .9],          # sitz
+	[Color(.82, .825, .835), 1.0, .20, 4, .10, 1.0, .08, .18, .75, .5, .15, .3, .12, .2],         # felge
+	[Color(.075, .076, .08), .0, .24, 2, .06, 1.0, .06, .14, .8, .55, .45, .6, .0, .5],           # feder
+	[Color(.62, .035, .03), .75, .27, 3, .15, 1.0, .06, .16, .6, .5, .0, .5, .0, .4],            # rot (eloxiert)
+	[Color(.90, .895, .87), .0, .20, 2, .0, 1.0, .05, .05, .8, .55, .0, .0, .0, .5],              # keramik
+	[Color(.74, .60, .38), 1.0, .36, 3, .2, 1.0, .14, .20, .85, .5, .0, .5, .20, .4],             # messing
+	[Color(.72, .70, .67), 1.0, .33, 3, .30, 1.0, .18, .30, .65, .5, .55, .4, .10, .4],           # heiss (Stahlblech roh)
+	[Color(.50, .30, .10), .0, .16, 2, .0, 1.0, .05, .05, .3, .60, .0, .0, .0, .5],               # schlauch
+	[Color(.96, .97, .98), 1.0, .02, 3, .0, 1.0, .0, .02, .12, .5, .0, .0, .0, .4],               # spiegel
+	[Color(.90, .90, .885), .0, .42, 2, .0, 1.0, .05, .05, .4, .45, .0, .0, .0, .5],              # dekorw
+	[Color(.03, .16, .56), .65, .22, 3, .0, 1.0, .05, .12, .4, .55, .0, .4, .0, .4],              # nitro
+	[Color(.93, .93, .93), .0, .35, 2, .0, 1.0, .05, .05, .3, .5, .0, .0, .0, .5],                # dekor
+	[Color(.88, .88, .87), .0, .22, 2, .0, 1.0, .05, .08, .5, .55, .0, .0, .0, .5],               # dekor2
+	[Color(.95, .28, .06), .0, .40, 2, .0, 1.0, .0, .0, .0, .4, .0, .0, .0, .5],                  # zeiger
+	[Color(.22, .45, .60), .0, .06, 2, .0, 1.0, .0, .0, .2, .7, .0, .0, .0, .5],                  # glas2
+	[Color(.150, .150, .150), .0, .72, 2, .7, 1.0, .18, .05, .9, .40, .0, .2, .0, .5],            # gummi_flex
+	[Color(.84, .83, .81), 1.0, .15, 4, .08, 1.0, .06, .20, .5, .5, .0, .3, .08, .2],             # edelstahl (poliert)
+	[Color(.73, .69, .64), 1.0, .22, 4, .12, 1.0, .08, .14, .4, .5, .0, .3, .06, .2],             # titan
+	[Color(.33, .27, .20), .0, .90, 2, .5, 1.0, .10, .0, .9, .35, .0, .0, .0, .5],                # hitzeband
+	[Color(.72, .72, .715), 1.0, .32, 3, .25, 1.0, .10, .25, .9, .5, .5, .5, .14, .4],            # schraube (B = Zustand)
+	[Color(.74, .63, .37), 1.0, .36, 3, .20, 1.0, .12, .20, .9, .5, .5, .5, .10, .4],             # gelbzink
+	[Color(.427, .44, .451), .50, .58, 0, .70, 1.0, .20, .08, .95, .5, .0, .6, .0, .6],           # zinkguss (Vergaser)
+	[Color(.647, .659, .667), .85, .42, 4, .42, 1.0, .10, .18, .85, .5, .0, .5, .0, .2],          # gabelalu
+	[Color(.78, .79, .80), 1.0, .25, 4, .42, 1.0, .10, .15, .8, .5, .0, .5, .0, .2],              # gefraest
+	[Color(.53, .535, .54), .52, .66, 0, 1.15, 1.0, .18, .04, 1.0, .5, .0, .7, .0, .6],           # rippen
+	[Color(.33, .325, .32), .45, .60, 0, 1.35, 1.0, .20, .06, 1.0, .5, .35, .7, .0, .7],          # grauguss
+	[Color(.14, .14, .145), .55, .42, 3, .25, 1.0, .12, .15, .9, .5, .5, .6, .0, .4],             # bruenier
+	[Color(.36, .35, .34), .90, .36, 3, .25, 1.0, .12, .15, .95, .5, .7, .6, .0, .4],             # kette
+	[Color(.120, .120, .124), .0, .60, 2, .9, 1.0, .16, .10, 1.0, .42, .0, .3, .0, .5],           # kasten
+	[Color(.105, .105, .108), .0, .40, 2, .12, 1.0, .10, .08, .85, .48, .0, .0, .0, .5],          # kabel
+	[Color(.070, .072, .076), .0, .34, 0, .55, 1.0, .12, .05, .95, .50, .9, .6, .0, .6]]          # naht (Schweissnaht unter Rahmenlack)
 const ANBAU := ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "extra"]
 const LEUCHT := {blau = Color(.10, .35, 1.0), rot = Color(1.0, .05, .04), gruen = Color(.10, 1.0, .25), lila = Color(.62, .12, 1.0)}
 const FOKUS := {                                                          ## lokale Blickpunkte: Ort, Abstand, Seite (+1 rechts)
@@ -94,7 +107,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if anbau == null and ResourceLoader.exists("res://scripts/bike/bike_anbau.gd"):
 		var s: GDScript = load("res://scripts/bike/bike_anbau.gd"); if s and s.can_instantiate(): anbau = s.new() as Node; if anbau: add_child(anbau)
 	if anbau and anbau.has_method("setup"): anbau.setup(self, cfg)
-	_traeger()
+	_traeger(); _lagen(); _pflege_lesen(cfg)
 
 ## Lachgas und Rakete stehen auf dem Serientraeger: ohne ihn bleibt er stehen, auf Koffer oder Box wandern sie nach oben
 func _traeger() -> void:
@@ -131,6 +144,22 @@ func _laden(id: String) -> void:
 			if o and u and f: _dv[q] = {L = u.position.length(), f = f.get_aabb().size.y, unten = sw.transform.affine_inverse() * (o.transform * u.position)}
 	if kn.has("wheel_r"): _r_schwinge = (kn.wheel_r as Node3D).position
 	_lichter()
+
+## Ruhelage jedes Netzes an die Shader geben (Staub, Orangenhaut, Lackdesign rechnen in Moped-Koordinaten); Raeder: cos = sin = 0
+func _lagen() -> void:
+	var a := Vector4(605, 285, -605, 285)
+	for q: Array in [["wheel_f", 0], ["wheel_r", 2]]:
+		if kn.has(q[0]): var o := _ruhe_im_modell(kn[q[0]] as Node3D).origin * 1000.0; a[q[1]] = -o.z; a[int(q[1]) + 1] = o.y
+	for m: Material in mats.values(): if m is ShaderMaterial: (m as ShaderMaterial).set_shader_parameter("achsen", a)
+	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var e := n; var im_rad := false
+		while e != model and e != null: im_rad = im_rad or String(e.name).begins_with("wheel_"); e = e.get_parent()
+		var t := _ruhe_im_modell(n as Node3D); (n as MeshInstance3D).set_instance_shader_parameter("lage", Vector4() if im_rad else Vector4(t.origin.y, t.origin.z, t.basis.y.normalized().y, t.basis.y.normalized().z))
+
+func _ruhe_im_modell(n: Node3D) -> Transform3D:
+	var t: Transform3D = _ruhe.get(String(n.name), n.transform); var p := n.get_parent()
+	while p != null and p != model: t = (_ruhe.get(String(p.name), (p as Node3D).transform) as Transform3D) * t; p = p.get_parent()
+	return t
 
 func _im_modell(n: Node3D) -> Transform3D:
 	var t := n.transform; var p := n.get_parent()
@@ -200,21 +229,21 @@ func _shader(name_: String, werte: Dictionary) -> ShaderMaterial:
 	return m
 
 func _material_bauen() -> void:
-	var det := _res(ORT + "tex/detail.png"); var dek := _res(ORT + "tex/dekor_%s.png" % bike)
-	mats.teil = _shader("teil", {detail = det}); _palette({})
-	mats.lack = _shader("lack", {detail = det, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {detail = det, dekor_an = 0.0})
-	mats.licht_vorn = _shader("licht", {spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {kraft = 2.3}); mats.blinker = _shader("licht", {farbe = Color(.95, .36, .02), schein = Color(1, .45, .05), kraft = 3.4})
-	mats.glas = _shader("glas", {})
-	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0)}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
-	mats.carbon = _shader("carbon", {})
+	var f := _res(ORT + "tex/material.png"); var dek := _res(ORT + "tex/dekor_%s.png" % bike)
+	mats.teil = _shader("teil", {fein = f}); _palette({})
+	mats.lack = _shader("lack", {fein = f, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {fein = f, dekor_an = 0.0})
+	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4})
+	mats.glas = _shader("glas", {fein = f})
+	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
+	mats.carbon = _shader("carbon", {fein = f})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
 
 func _palette(aus: Dictionary) -> void:
-	var a := PackedVector4Array(); var b := PackedVector4Array(); var c := PackedVector4Array()
+	var a := PackedVector4Array(); var b := PackedVector4Array(); var c := PackedVector4Array(); var d := PackedVector4Array()
 	for i in PALETTE.size():
 		var p: Array = (aus.get(i, PALETTE[i]) as Array); var f := (p[0] as Color).srgb_to_linear()
-		a.append(Vector4(f.r, f.g, f.b, p[1])); b.append(Vector4(p[2], p[3], p[4], p[5])); c.append(Vector4(p[6], p[7], p[8], p[9]))
-	var m := mats.teil as ShaderMaterial; m.set_shader_parameter("pal_a", a); m.set_shader_parameter("pal_b", b); m.set_shader_parameter("pal_c", c)
+		a.append(Vector4(f.r, f.g, f.b, p[1])); b.append(Vector4(p[2], p[3], p[4], p[5])); c.append(Vector4(p[6], p[7], p[8], p[9])); d.append(Vector4(p[10], p[11], p[12], p[13]))
+	var m := mats.teil as ShaderMaterial; m.set_shader_parameter("pal_a", a); m.set_shader_parameter("pal_b", b); m.set_shader_parameter("pal_c", c); m.set_shader_parameter("pal_d", d)
 
 var _farben := {}
 static func _col(v: Variant, sonst: String) -> Color:
@@ -236,10 +265,11 @@ func _felge_faerben() -> void:
 	if not mats.has("teil"): return
 	var aus := {}; var p: Array = PALETTE[9].duplicate(); var v := str(varianten.get("felgen", "stock")); var f := _col(_farben.get("felge", "#d0d0d0"), "#d0d0d0")
 	match v:
-		"schwarz": p = [Color(.045, .045, .048), .0, .22, 3, .1, 1.0, .06, .12, .8, .6]
-		"gold": p = [Color(.90, .66, .27), 1.0, .24, 3, .15, 1.0, .06, .14, .7, .5]
+		"schwarz": p = [Color(.045, .045, .048), .0, .22, 2, .05, 1.0, .06, .12, .8, .6, .0, .7, .0, .5]
+		"gold": p = [Color(.90, .66, .27), 1.0, .24, 4, .10, 1.0, .06, .16, .7, .5, .0, .5, .05, .2]
 		_:
 			if f.s > .12 or f.v < .5: p[0] = f; p[1] = .35 if f.v > .2 else .0; p[2] = .25
+			elif f.v > .87 and v == "stock": p[0] = f; p[1] = .0; p[2] = .24             # weiss lackierte Stahlraeder (SR50)
 			elif v == "alu": p[2] = .27; p[0] = Color(.82, .82, .83)
 	aus[9] = p; var s: Array = PALETTE[8].duplicate(); s[0] = _col(_farben.get("sitz", "#171717"), "#171717"); (s[0] as Color).a = 1.0; aus[8] = s
 	for k: Array in [["rahmen", 4], ["motor", 1], ["feder", 10]]:            # freiwillige Farben: Rahmen, Motorgehaeuse, Federn
@@ -255,6 +285,63 @@ func _design(v: String, f: Variant) -> void:
 	var m := mats.lack as ShaderMaterial; var t: Resource = null; if v != "ohne" and v != "stock": t = _res(ORT + "tex/design_%s_%s.png" % [bike, v]); if t == null: t = _res(ORT + "tex/design_%s.png" % v)
 	m.set_shader_parameter("design", t); m.set_shader_parameter("design_an", 1.0 if t else 0.0); var d: Dictionary = f if f is Dictionary else {}
 	m.set_shader_parameter("design_f1", _col(d.get("farbe", "#f0f0ec"), "#f0f0ec")); m.set_shader_parameter("design_f2", _col(d.get("farbe2", "#141414"), "#141414"))
+
+# ---------------------------------------------------------------- Zustand: Alter und Schmutz
+## Beide 0..1. Vorgabe "gepflegt, wird gefahren". Gespeichert im Moped-Eintrag des Spielstands: pflege = {alter, schmutz}
+const SONDE := preload("res://scripts/bike/moped_sonde.gd")
+const PFLEGE := {alter = .30, schmutz = .35}
+var alter := .30; var schmutz := .35
+var _pfl_zeit := 0.0; var _pfl_bild := ""; var _pfl_neu := false
+func zustand(alter_: float, schmutz_: float) -> void:
+	alter = clampf(alter_, 0.0, 1.0); schmutz = clampf(schmutz_, 0.0, 1.0)
+	for m: Material in mats.values(): if m is ShaderMaterial: (m as ShaderMaterial).set_shader_parameter("alter", alter); (m as ShaderMaterial).set_shader_parameter("schmutz", schmutz)
+	var am: Variant = anbau.get("mats") if anbau else null
+	if am is Dictionary: for m: Variant in (am as Dictionary).values(): if m is ShaderMaterial: (m as ShaderMaterial).set_shader_parameter("schmutz", schmutz)
+
+## Eigenes Moped des Spielers? Dann der Eintrag im Spielstand (wird mitgespeichert), sonst null
+func _eigener_eintrag() -> Variant:
+	var g := get_node_or_null("/root/Game") if is_inside_tree() else null; if g == null or g.player == null or get_parent() != g.player: return null
+	var b: Dictionary = g.state.get("bikes", {}); return b.get(bike) if str(g.state.get("current", "")) == bike else null
+
+## Ohne Eintrag: Wrack und Rostlack alt, Laden und Neukauf sauber, gebraucht gekauft nach Zustand (Markt), sonst Vorgabe
+func _pflege_vorgabe(cfg: Dictionary) -> Dictionary:
+	if cfg.has("fehlt") or str(varianten.get("design", "")) == "rost": return {alter = .85, schmutz = .65}
+	if cfg.get("leihe", false): return {alter = .08, schmutz = .05}
+	var n: Node = get_parent()
+	while n:
+		var sk: Script = n.get_script(); if sk and sk.resource_path.ends_with("shop/showroom.gd"): return {alter = .05, schmutz = .03}
+		n = n.get_parent()
+	var g := get_node_or_null("/root/Game") if is_inside_tree() else null
+	if g and bike != "s51" and is_same(g.state.get("bikes", {}).get(bike), cfg):
+		var z := float(g.state.get("jobs", {}).get("markt", {}).get("zustand", {}).get("moped/" + bike, 1.0)); return {alter = clampf(1.0 - z * .95, .05, .9), schmutz = clampf(.9 - z * .87, .03, .6)}
+	return PFLEGE
+
+func _pflege_lesen(cfg: Dictionary) -> void:
+	var p: Dictionary = cfg.get("pflege", {}); if p.is_empty(): p = _pflege_vorgabe(cfg)
+	var bild := str(cfg.get("colors", {})) + str(cfg.get("parts", {})); var c: Variant = _eigener_eintrag()
+	if c is Dictionary and _pfl_bild.begins_with(bike + ":") and _pfl_bild != bike + ":" + bild:      # frisch lackiert oder umgebaut: dabei wird geputzt
+		var farbe_neu := not _pfl_bild.begins_with(bike + ":" + str(cfg.get("colors", {}))); p = {alter = maxf(.10, alter - .12) if farbe_neu else alter, schmutz = minf(schmutz, .05 if farbe_neu else .14)}; (c as Dictionary).pflege = p
+	_pfl_bild = bike + ":" + bild; zustand(float(p.get("alter", PFLEGE.alter)), float(p.get("schmutz", PFLEGE.schmutz)))
+
+## Dreck sammelt sich beim Fahren (Wiese, Schotter, nasse Strasse), Regen im Stand und bei langsamer Fahrt spuelt etwas ab. Reparatur in der Werkstatt = sauber
+const DRECK := {grass = .0009, forest = .0012, dirt = .0016, gravel = .0011}                          ## je Meter
+func _altern(st: Variant, dt: float) -> void:
+	_pfl_zeit += dt; if _pfl_zeit < .5: return
+	var z := _pfl_zeit; _pfl_zeit = 0.0; var c: Variant = _eigener_eintrag(); if not c is Dictionary: return
+	if not _pfl_neu:
+		_pfl_neu = true; if DisplayServer.get_name() != "headless" and get_node_or_null("Sonde") == null: var so: Node3D = SONDE.new(); so.name = "Sonde"; so.ziel = get_parent(); add_child(so)
+		var v: Variant = get_parent().get("verschleiss")
+		if v is Object and is_instance_valid(v) and (v as Object).has_signal("repariert"): (v as Object).connect("repariert", func(_s: Variant) -> void: putzen())
+	var g := get_node_or_null("/root/Game"); var himmel: Variant = g.world.sys.get("sky") if g.world and g.world.get("sys") is Dictionary else null; var nass := himmel != null and str(himmel.get("weather")) in ["regen", "gewitter"]
+	var weg := absf(float(st.speed)) * z; var s := schmutz; var stark := maxf(float(DRECK.get(str(st.surface_f), 0.0)) if st.contact_f else 0.0, float(DRECK.get(str(st.surface_r), 0.0)) if st.contact_r else 0.0)
+	s += weg * (stark * (1.8 if nass else 1.0) + .000012 + (.00010 if nass and st.contact_r else 0.0)) * (1.0 - s)
+	if nass: s -= z * .0022 * clampf(s - .22, 0.0, 1.0)
+	var a := minf(.85, alter + weg * .0000012 + (.02 if bool(st.crashed) and not _war_sturz else 0.0)); _war_sturz = bool(st.crashed)
+	if absf(s - schmutz) > .0008 or absf(a - alter) > .0008: zustand(a, s); (c as Dictionary).pflege = {alter = snappedf(a, .0001), schmutz = snappedf(s, .0001)}
+var _war_sturz := false
+
+func putzen(rest := .05) -> void:
+	zustand(alter, minf(schmutz, rest)); var c: Variant = _eigener_eintrag(); if c is Dictionary: (c as Dictionary).pflege = {alter = alter, schmutz = schmutz}
 
 # ---------------------------------------------------------------- Lampen
 func _lichter() -> void:
@@ -299,7 +386,7 @@ func update_state(st: Variant, dt: float) -> void:
 	parken(not lief and absf(float(st.speed)) < .4)
 	var h := get_parent(); if h and "has_passenger" in h: passagier(bool(h.has_passenger))
 	_klappen(dt); if anbau and anbau.has_method("update_state"): anbau.update_state(st, dt)
-	_gluehen(st, dt)
+	_gluehen(st, dt); _altern(st, dt)
 	# Licht
 	_licht_setzen(1.0 if bool(st.headlight) else 0.0, 1.0 if bool(st.brake_light) else 0.0)
 	(mats.blinker as ShaderMaterial).set_shader_parameter("an", 1.0 if bool(st.crashed) and fmod(_t, .8) < .42 else 0.0)

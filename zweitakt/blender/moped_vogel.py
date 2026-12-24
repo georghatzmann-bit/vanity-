@@ -82,11 +82,13 @@ def rollrand(g,r=2.4,n=7,step=9.,wo=None,mat='lack',lmin=60):
             if j-i>=2:p.add(tube(q[i:j+1],r,n,caps='round'),mat)
             i=j+1
     return p
-def blech(fn,lo,hi,schnitte=(),h=4.,tris=12000,innen=2600,rand=2.4,dicke=1.8,uv2=None,mat='lack',wo=None,halb=False,linien=()):
-    """linien = Funktionen(V), an deren Nullstellen eine Netzkante liegen soll (Praegungen). -> P: Aussenhaut, Innenhaut, Rollrand. halb=True: nur x>0 rechnen und spiegeln (Mittelnaht deckungsgleich)"""
+def blech(fn,lo,hi,schnitte=(),h=4.,tris=12000,innen=2600,rand=2.4,dicke=1.8,uv2=None,mat='lack',wo=None,halb=False,linien=(),teiler=()):
+    """linien = Funktionen(V), an deren Nullstellen eine Netzkante liegen soll (Praegungen). teiler = Funktionen(V), die das Netz schon VOR dem Schnitt teilen (enge Schnittkurven auf flachem Blech). -> P: Aussenhaut, Innenhaut, Rollrand. halb=True: nur x>0 rechnen und spiegeln (Mittelnaht deckungsgleich)"""
     lo=V3(lo,float);hi=V3(hi,float)
     def haut(f,t,hh):
         g=ziehen(sdf_geo(f,lo,hi,hh,tris=t),f)
+        for s in teiler:g=randreihe(g,s,0.)
+        if len(teiler):g=ziehen(g,f)
         for s in schnitte:g=schneide(g,s)
         if halb:g=schneide(g,lambda V:-V[:,0]);g=join([g,g.mir()]);g=clean(g,5e-3)
         return g

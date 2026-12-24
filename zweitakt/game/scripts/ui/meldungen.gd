@@ -5,10 +5,11 @@ const Z := preload("res://scripts/ui/zeichnen.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
 const B := preload("res://scripts/ui/bausteine.gd")
 const ART := {info = "info", ok = "haken", warn = "warnung", bad = "zu", money = "geld", epic = "stern"}
-const MAX := 4
-var ui: Node; var _liste := B.spalte(10); var _warte: Array = []; var _sagt := B.spalte(8); var _mitte := Control.new(); var _ergebnis: Control; var _letzt := ""
+const MAX := 2                             ## so viele Karten auf einmal; der Rest wartet und steht als kleine Zahl darunter
+const DRINGEND := {bad = 0, warn = 1, epic = 2, money = 2, ok = 3, info = 3}      ## was von den Wartenden zuerst drankommt
+var ui: Node; var _liste := B.spalte(10); var _warte: Array = []; var _mehr := Mehr.new(); var _sagt := B.spalte(8); var _mitte := Control.new(); var _ergebnis: Control; var _letzt := ""
 func _init() -> void:
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(_liste); add_child(_mitte); add_child(_sagt); _mitte.set_anchors_preset(PRESET_FULL_RECT); _mitte.mouse_filter = MOUSE_FILTER_IGNORE; _sagt.alignment = BoxContainer.ALIGNMENT_END; resized.connect(_ordne)
+	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(_liste); add_child(_mehr); _mehr.oben = _liste; add_child(_mitte); add_child(_sagt); _mitte.set_anchors_preset(PRESET_FULL_RECT); _mitte.mouse_filter = MOUSE_FILTER_IGNORE; _sagt.alignment = BoxContainer.ALIGNMENT_END; resized.connect(_ordne)
 func _ready() -> void:
 	Events.toast.connect(toast); Events.say.connect(sage); Events.busted.connect(func(f: int) -> void: balken("KONTROLLE", "Bußgeld: %s" % Stil.geld(f), Stil.POLIZEI, "polizei")); Events.mission_ended.connect(_auftrag_ende)
 	Events.speed_camera.connect(func(k: float, l: float, f: int) -> void: _blitz(); balken("GEBLITZT", "%d statt %d km/h%s" % [roundi(k), roundi(l), " · " + Stil.geld(f) if f > 0 else ""], Color("#ff6a4a"), "kamera"))
@@ -16,18 +17,47 @@ func _ready() -> void:
 func _ordne() -> void:
 	var rand := 40.0; _liste.size = Vector2(430, 0); _liste.position = Vector2(size.x - 430 - rand, 176 if ui == null or ui.im_spiel else 130); _sagt.size = Vector2(minf(980, size.x - 960), 160); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 160 - 104)
 func leeren() -> void:
-	B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _ergebnis = null; _ordne()
+	B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _zaehle(); _ergebnis = null; _ordne()
 
 # ------------------------------------------------------------------ Meldungen
 func toast(titel: String, text: String, art: String) -> void:
 	var k := titel + "|" + text; if k == _letzt and _liste.get_child_count() > 0: return
 	_letzt = k; _ordne(); if _liste.get_child_count() < MAX: _toast_neu(titel, text, art); return
-	_warte.append([titel, text, art]); if _warte.size() > 6: _warte.pop_front()
+	for w: Array in _warte: if w[0] == titel and w[1] == text: return
+	_warte.append([titel, text, art]); if _warte.size() > 6: _warte.erase(_naechste(true))
+	_zaehle()
+## Aus der Schlange: das Dringendste (bei gleichem Rang das aelteste) oder das Unwichtigste
+func _naechste(unwichtig := false) -> Array:
+	var b: Array = _warte[0]
+	for w: Array in _warte: var d: int = DRINGEND.get(w[2], 3) - DRINGEND.get(b[2], 3); if (d > 0 if unwichtig else d < 0): b = w
+	return b
+func _zaehle() -> void:
+	var f: Color = {bad = Stil.schlecht(), warn = Stil.WARNUNG, ok = Stil.gut(), money = Stil.AKZENT, epic = Stil.AKZENT}.get("" if _warte.is_empty() else str(_naechste()[2]), Stil.TEXT2)
+	_mehr.zeige(_warte.size(), f)
 func _toast_neu(titel: String, text: String, art: String) -> void:
 	var f: Color = {ok = Stil.gut(), warn = Stil.WARNUNG, bad = Stil.schlecht(), money = Stil.AKZENT, epic = Stil.AKZENT}.get(art, Stil.TEXT2); var k := ToastKarte.new(f, art == "epic"); var r := B.reihe(14); k.add_child(r); r.add_child(B.luft(0, 2)); r.add_child(Sym.rect(ART.get(art, "info"), 26, f)); var v := B.spalte(1); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(v)
 	var t := Stil.label(titel, "kopf2", null, true); t.add_theme_constant_override("line_spacing", -2); v.add_child(t); if text != "": v.add_child(Stil.label(text, "hinweis", null, true))
-	_liste.add_child(k); Stil.herein(k, Vector2(60, 0)); var dauer := clampf(2.6 + (titel.length() + text.length()) * .045, 3.2, 8.0); k.lebt(dauer); k.vorbei.connect(func() -> void:
-		Stil.hinaus(k, Vector2(40, 0)); await get_tree().create_timer(.2, true, false, true).timeout; if not _warte.is_empty(): var w: Array = _warte.pop_front(); _toast_neu(w[0], w[1], w[2]))
+	_liste.add_child(k); Stil.herein(k, Vector2(60, 0)); var dauer := clampf(2.6 + (titel.length() + text.length()) * .045, 3.2, 8.0) * (1.0 if _warte.is_empty() else .72); k.lebt(dauer); k.vorbei.connect(func() -> void:
+		Stil.hinaus(k, Vector2(40, 0)); await get_tree().create_timer(.2, true, false, true).timeout; if not _warte.is_empty(): var w := _naechste(); _warte.erase(w); _zaehle(); _toast_neu(w[0], w[1], w[2]))
+## Kleine Zahl unter den Karten: so viele Meldungen warten noch ("+2")
+class Mehr extends Control:
+	var oben: Control; var n := 0; var f := Color.WHITE; var _a := 0.0; var _puls := 0.0; var _y := -1.0
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; set_process(false)
+	func zeige(zahl: int, farbe: Color) -> void:
+		if zahl > n: _puls = 1.0
+		if zahl > 0: n = zahl; f = farbe
+		set_meta("zahl", zahl); set_process(true); queue_redraw()
+	func _process(dt: float) -> void:
+		dt = minf(dt / maxf(Engine.time_scale, .05), .1); var an: bool = int(get_meta("zahl", 0)) > 0; _a = move_toward(_a, 1.0 if an else 0.0, dt * 6.0); _puls = move_toward(_puls, 0.0, dt * 4.0)
+		if oben:
+			var u := 0.0
+			for c: Control in oben.get_children(): u = maxf(u, c.position.y + c.size.y)
+			var z := oben.position.y + u + 8.0; _y = z if _y < 0.0 or Stil.ruhig else lerpf(_y, z, 1.0 - exp(-dt * 16.0)); position = Vector2(oben.position.x + oben.size.x, _y)
+		queue_redraw(); if not an and _a <= 0.0: n = 0; _y = -1.0; set_process(false)
+	func _draw() -> void:
+		if _a <= .01 or n <= 0: return
+		var t := "+%d" % n; var b := Z.breite(t, Stil.zahl_fett(), 21) + 40.0; var g := 1.0 + (0.0 if Stil.ruhig else .10 * _puls); draw_set_transform(Vector2(-b * .5, 15), 0.0, Vector2(g, g)); var r := Rect2(-b * .5, -15, b, 30)
+		draw_style_box(Stil.box(Color(.055, .063, .078, (.93 if not Stil.kontrast else 1.0) * snappedf(_a, .05)), 15, Color(1, 1, 1, .09 * _a)), r); draw_circle(Vector2(r.position.x + 16, 0), 4.5, Color(f, _a), true, -1, true); Z.schreibe(self, t, Vector2(r.end.x - 13, 7.5), Stil.zahl_fett(), 21, Color(Stil.TEXT, _a), 2)
 class ToastKarte extends PanelContainer:
 	signal vorbei
 	var f: Color; var gross := false; var zeit := 0.0; var ges := 1.0

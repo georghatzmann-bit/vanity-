@@ -19,7 +19,7 @@ signal blitz_schlag(entfernung: float)
 const BREITE := deg_to_rad(48.806); const LAENGE := 8.862
 const DEKL := deg_to_rad(9.6)                     ## Ende August: Aufgang 6:42, Untergang 20:12 (MESZ)
 const KS := 0.394405
-const NW := 128; const WM := 512                  ## Kantenlaenge Wolkenrauschen und Wetterkarte (tools/bake_sky.py)
+const NW := 128; const WM := 1024                 ## Kantenlaenge Wolkenrauschen und Wetterkarte (tools/bake_sky.py)
 
 ## Qualitaetsstufen. aa: 0 aus, 1 FXAA, 2 SMAA, 3 TAA, 4 FSR2 (glaettet auch Leitungen und Laub am besten)
 const STUFEN := {
@@ -30,8 +30,8 @@ const STUFEN := {
 }
 ## Wetter. bed Bedeckung, dichte, basis/dicke km, schleier, dunkel, dunst (Himmel), nebel (1/m), vol (Volumennebel), sonne/hell Lichtfaktoren, nass, regen, wind m/s, grau (Farbstimmung nass)
 const WETTER := {
-	klar = {bed = .33, dichte = 1.0, basis = 1.75, dicke = 1.35, schleier = .42, dunkel = .0, decke = .0, dunst = .0, nebel = .00015, vol = .00022, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
-	wolkig = {bed = .68, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .12, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
+	klar = {bed = .33, dichte = 1.0, basis = 1.75, dicke = 1.10, schleier = .42, dunkel = .0, decke = .0, dunst = .0, nebel = .00015, vol = .00022, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
+	wolkig = {bed = .63, dichte = 1.05, basis = 1.60, dicke = 1.45, schleier = .62, dunkel = .06, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
 	regen = {bed = .95, dichte = 1.0, basis = 1.05, dicke = 1.2, schleier = .0, dunkel = .30, decke = .97, dunst = .22, nebel = .00080, vol = .0007, sonne = .03, hell = .94, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
 	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
 	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .62, decke = .80, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
@@ -186,14 +186,14 @@ static func _kurve(t: Array, x: float) -> float:
 ## Bedeckung vor der Sonne (gleiche Formel wie in shaders/sky_wolken form() und post.gd schatten())
 func wolkenschatten(p: Vector3, ruhe := Vector3.ZERO) -> float:
 	var d := ruhe if ruhe != Vector3.ZERO else _s; if _wb.is_empty() or d.y < .02: return 1.0
-	var k := minf(1.0 / d.y, 9.0); var q := Vector2(p.x, p.z) * .001 + _zug + Vector2(d.x, d.z) * k * (float(_w.basis) + .15 * float(_w.dicke) - .4); var u := q / 36.0 * float(WM); var ix := floori(u.x); var iy := floori(u.y); var c := 0.0; var hg := 0.0
+	var k := minf(1.0 / d.y, 9.0); var q := Vector2(p.x, p.z) * .001 + _zug + Vector2(d.x, d.z) * k * (float(_w.basis) + .08 * float(_w.dicke) - .4); var u := q / 36.0 * float(WM); var ix := floori(u.x); var iy := floori(u.y); var c := 0.0; var hg := 0.0
 	for j in 2: for i in 2: var o := (((iy + j) & (WM - 1)) * WM + ((ix + i) & (WM - 1))) * 4; var ge := absf(1 - i - (u.x - ix)) * absf(1 - j - (u.y - iy)); c += _wb[o] * ge; hg += _wb[o + 1] * ge
-	var b: float = _w.bed; var t := (c / 255.0 - 1.0 + b) / maxf(b, .3) - pow(.15 / maxf(hg / 255.0, .05), 1.7); if t < -.36: return 1.0
-	var v := Vector3(q.x / 5.2, (float(_w.basis) + .15 * float(_w.dicke)) / 3.4, q.y / 5.2) * float(NW) - Vector3.ONE * .5; var x := floori(v.x); var y := floori(v.y); var z := floori(v.z); var n := 0.0
+	var b: float = _w.bed; var t := (c / 255.0 - 1.0 + b) / maxf(b, .3) - pow(.08 / maxf(hg / 255.0, .05), 1.7); if t < -.60: return 1.0
+	var v := Vector3(q.x / 5.2, (float(_w.basis) + .08 * float(_w.dicke)) / 3.4, q.y / 5.2) * float(NW) - Vector3.ONE * .5; var x := floori(v.x); var y := floori(v.y); var z := floori(v.z); var n := 0.0
 	for a in 8:
 		var i := a & 1; var j := (a >> 1) & 1; var l := a >> 2; var o := ((((z + l) & (NW - 1)) * NW + ((y + j) & (NW - 1))) * NW + ((x + i) & (NW - 1))) * 2
-		n += (_nb[o] + _nb[o + 1]) * .5 / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
-	return 1.0 - smoothstep(-.02, .14, (t + (n - .55) * .80) * float(_w.dichte)) * .94
+		n += (_nb[o] * .4 + _nb[o + 1] * .6) / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
+	return 1.0 - smoothstep(.02, .34, (t + (n - .56) * 1.50) * float(_w.dichte)) * .94
 
 # ---------------------------------------------------------------- Laufend
 func _process(dt: float) -> void:
@@ -249,7 +249,7 @@ func _stimmung(cp: Vector3) -> void:
 	var himmel := Vector3(a.r, a.g, a.b) * kraft; var mk := Vector3(.60, .76, 1.0) * nacht * smoothstep(-.02, .22, _m.y) * .15 * lerpf(1.0, .12, bed)
 	himmel += mk * .22 + Vector3(.0035, .0045, .0072) * nacht; var grau := (himmel.x + himmel.y + himmel.z) / 3.0
 	var bodenl := (Vector3(.105, .115, .062) * (L * maxf(_s.y, 0.0) * float(_w.sonne) + himmel) + Vector3(.020, .016, .010) * nacht * .6)
-	var sw := Vector3(c.r, c.g, c.b) * kraft / PI * 1.25; var hz := _horizont(kraft)
+	var sw := Vector3(c.r, c.g, c.b) * kraft / PI * 1.25 * (1.0 - .93 * smoothstep(.12, .75, float(_w.decke))); var hz := _horizont(kraft)
 	var dunst: Vector3 = hz.lerp(Vector3.ONE * (hz.x + hz.y + hz.z) / 3.0 * Vector3(.975, 1.0, 1.03), maxf(.55 + .35 * float(_w.dunst), .94 * float(_w.decke))) * lerpf(1.0, 1.0 - .55 * float(_w.dunkel), 1.0); dunst = dunst.lerp(Vector3(.022, .020, .018), nacht * .8)
 	var P := func(n: String, v: Variant) -> void: _mat.set_shader_parameter(n, v); _werte[n] = v
 	P.call("sonne", _s); P.call("mond", _m); P.call("kraft", kraft * lerpf(1.0, .55, bed * float(_w.dunkel))); P.call("sonne_wolke", sw); P.call("mondlicht", mk); P.call("himmel_mittel", himmel.lerp(Vector3.ONE * grau, .25)); P.call("boden", bodenl); P.call("dunst_farbe", dunst); P.call("dunst", _w.dunst); P.call("nacht", nacht)

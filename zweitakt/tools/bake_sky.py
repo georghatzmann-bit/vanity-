@@ -5,7 +5,7 @@ Verfahren: Einfach- und Mehrfachstreuung nach Bruneton/Hillaire (Rayleigh, Mie, 
 """
 import json, os, sys, time
 import numpy as np
-from scipy.ndimage import map_coordinates, gaussian_filter
+from scipy.ndimage import map_coordinates, gaussian_filter, distance_transform_edt
 from scipy.spatial import cKDTree
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "baked"); os.makedirs(OUT, exist_ok=True)
 META = {}
@@ -95,22 +95,37 @@ def knospen(n, erst, stufen, abfall):                # Summe runder Beulen; jede
     return o
 n = 128; body = breit(field(n, 3, 2.2, 2, 14) * .6 + knospen(n, 4, 3, .62) * .8, 1.9); blum = breit(knospen(n, 9, 3, .72))
 save("wolken", (np.stack([body, blum], -1) * 255).astype(np.uint8), "rg8", True); save("wolken_fein", (breit(knospen(64, 5, 3, .70))[..., None] * 255).astype(np.uint8), "r8", True)
-# wetter: r Bedeckung (Haufen von 0,25 bis 2,6 km Halbmesser, in Gruppen, mit Luecken), g Hoehe der Wolke (grosse Haufen werden hoeher), b Schleierwolken, a Zufall. Kachel 36 km, ein Punkt 70 m
+rng = np.random.default_rng(71296)                      # eigener Zufall: die Karte bleibt gleich, wenn sich oben etwas aendert
+# wetter: r = ab welcher Bedeckung hier eine Wolke steht (1 - r) und wie weit innen man ist, g Hoehe der Wolke, b Schleierwolken. Kachel 36 km, ein Punkt 35 m.
+#   r .67..1  Schoenwetterhaufen (Halbmesser 0,12 bis 0,6 km, jeder ein Buendel aus Kuppeln, in Gruppen und Strassen, dazwischen weite Luecken)
+#   r .32..  Saum dieser Haufen + groessere Haufen bis 1,2 km: kommen bei "wolkig" dazu.   r 0...3  Rest: schliesst sich bei Regen
 def haufen(n, km=36.0):
-    G = n / km; o = np.full((n, n), -1.0); hh = np.full((n, n), .22); grp = rank(field(n, 2, 2.4, 2, 9)); wx, wy = field(n, 2, 2.1, 6, 90) * .13 * G, field(n, 2, 2.1, 6, 90) * .13 * G; ax = np.arange(n)
-    for i in range(3400):
-        r = .25 * (1 - rng.random() * (1 - (.25 / 2.6) ** 1.15)) ** (-1 / 1.15); x, y = rng.random(2) * n
-        if rng.random() > .12 + 1.1 * grp[int(y), int(x)] ** 1.6: continue
-        s = (.30 + .70 * (r / 2.6) ** .55) * rng.uniform(.75, 1.0); R = r * G; st = rng.uniform(.62, 1.0); an = rng.normal(.35, .35); m = int(R * 2.2) + 3; ix = np.arange(int(x) - m, int(x) + m + 1); iy = np.arange(int(y) - m, int(y) + m + 1); jx, jy = ix % n, iy % n
-        X, Y = np.meshgrid(ix - x, iy - y); X = X + wx[np.ix_(jy, jx)]; Y = Y + wy[np.ix_(jy, jx)]; u = X * np.cos(an) + Y * np.sin(an); v = (Y * np.cos(an) - X * np.sin(an)) / st; b = s * (1 - (u * u + v * v) / (R * R)); k = np.ix_(jy, jx); neu = b > o[k]; H = np.clip((.17 + .83 * (r / 2.6) ** .72) * rng.uniform(.72, 1.15), .12, 1.0); hh[k] = np.where(neu & (b > -.3), H, hh[k]); o[k] = np.where(neu, b, o[k])
-    return rank(np.maximum(o, -.6 + .10 * field(n, 2, 1.9, 3, 60)) + .05 * field(n, 2, 1.7, 8, 160)), np.clip(gaussian_filter(hh, 1.6, mode="wrap"), 0, 1)
-WN = 512; c, hgt = haufen(WN); sx = field(WN, 2, 2.0, 2, 90)
-yy, xx = np.meshgrid(np.arange(WN), np.arange(WN), indexing="ij"); ci = rank(map_coordinates(field(WN, 2, 1.45, 3, 200), [yy + 9 * sx, xx * .28 % WN + 6 * field(WN, 2, 2.1, 2, 40)], order=1, mode="wrap")); sm = np.minimum(np.arange(WN), WN - 1 - np.arange(WN)) / 48.0; ci = ci * np.clip(sm, 0, 1)[None] + np.roll(ci, WN // 2, 1) * (1 - np.clip(sm, 0, 1)[None])   # Naht wegblenden
-st = rng.random((WN, WN))
+    G = n / km; grp = rank(field(n, 2, 2.2, 3, 14)); wx, wy = field(n, 2, 1.9, 12, 260) * .030 * G, field(n, 2, 1.9, 12, 260) * .030 * G
+    def lage(zahl, klein, gross, steil, ab, hoch):
+        o = np.full((n, n), -1.0); hh = np.zeros((n, n)); gw = np.zeros((n, n))
+        def kuppel(x, y, r, s, H, st, an):
+            R = r * G; m = int(R * 1.5) + 3; ix = np.arange(int(x) - m, int(x) + m + 1); iy = np.arange(int(y) - m, int(y) + m + 1); k = np.ix_(iy % n, ix % n)
+            X, Y = np.meshgrid(ix - x, iy - y); X = X + wx[k]; Y = Y + wy[k]; u = X * np.cos(an) + Y * np.sin(an); v = (Y * np.cos(an) - X * np.sin(an)) / st; q = (u * u + v * v) / (R * R)
+            b = s * (1.0 - q); a = o[k]; d = np.clip(.5 + (b - a) / .20, 0, 1); o[k] = a * (1 - d) + b * d + .05 * d * (1 - d); g = np.exp(-2.0 * q); hh[k] += g * H; gw[k] += g      # weich vereinigt
+        for _ in range(zahl):
+            x, y = rng.random(2) * n
+            if rng.random() > .05 + 1.2 * grp[int(y), int(x)] ** ab: continue
+            R = klein + (gross - klein) * rng.random() ** steil; rel = R / gross; an = .35 + rng.normal(0, .45); st = rng.uniform(.5, .85); H = hoch(R) * rng.uniform(.75, 1.2); stark = (.62 + .38 * rel ** .5) * rng.uniform(.85, 1.0)
+            kuppel(x, y, R * .90, stark * .60, H * .8, st, an)
+            for _ in range(int(3 + 11 * rel)):
+                a = rng.uniform(0, 2 * np.pi); l = np.sqrt(rng.random()) * .9; px, py = R * l * np.cos(a), R * l * np.sin(a) * st; kuppel(x + (px * np.cos(an) - py * np.sin(an)) * G, y + (px * np.sin(an) + py * np.cos(an)) * G, max(R * rng.uniform(.26, .50) * (1.15 - .5 * l), .06), stark * (1.0 - .45 * l) * rng.uniform(.75, 1.0), H * (1.15 - .6 * l) * rng.uniform(.8, 1.2), rng.uniform(.75, 1.0), rng.uniform(0, 3.1))
+        return np.clip(o, 0, 1), hh, gw
+    A, h1, g1 = lage(1900, .14, .60, 1.7, 2.0, lambda R: .13 + .50 * (R / .6) ** .85); B, h2, g2 = lage(620, .35, 1.20, 1.4, 1.0, lambda R: .45 + .45 * (R / 1.2) ** .7)
+    fein = field(n, 2, 1.7, 14, 420); p = n // 4; weit = distance_transform_edt(np.pad(A <= .0, p, mode="wrap"))[p:-p, p:-p] / G; saum = .67 - weit * 1.32 + fein * .075 * np.clip(weit / .10, 0, 1)
+    r = np.maximum(np.where(A > 0, .67 + .33 * A, saum), np.where(B > 0, .32 + .26 * B, 0)); rest = .30 * rank(field(n, 2, 1.7, 4, 200)); r = np.maximum(r, rest); H = (h1 * 3 + h2 + .55 * .05) / (g1 * 3 + g2 + .05)
+    return np.clip(r, 0, 1), np.clip(gaussian_filter(H, 1.5, mode="wrap"), .10, 1)
+WN = 1024; c, hgt = haufen(WN); sx = field(WN, 2, 2.3, 2, 28)
+yy, xx = np.meshgrid(np.arange(WN), np.arange(WN), indexing="ij"); ci = rank(map_coordinates(field(WN, 2, 1.45, 3, 260), [yy + 13 * sx, xx * .28 % WN + 12 * field(WN, 2, 2.1, 2, 30)], order=1, mode="wrap")); sm = np.minimum(np.arange(WN), WN - 1 - np.arange(WN)) / 96.0; ci = ci * np.clip(sm, 0, 1)[None] + np.roll(ci, WN // 2, 1) * (1 - np.clip(sm, 0, 1)[None])   # Naht wegblenden
+st = rank(field(WN, 2, 1.75, 2, 200))                # a: allgemeines Wolkenrauschen fuer Schleier, Regendecke, Milchstrasse
 save("wetter", (np.stack([c, hgt, ci, st], -1) * 255).astype(np.uint8), "rgba8")
 
 # ------------------------------------------------------------------ Mond (Maria + Krater), Scheibe 256
-N = 256; y, x = np.mgrid[-1:1:N * 1j, -1:1:N * 1j]; rr = x * x + y * y; z = np.sqrt(np.clip(1 - rr, 0, 1)); f = field(128, 3, 2.0, 1, 30); smp = lambda s, o: map_coordinates(f, [((x * s + o) * 64) % 128, ((y * s + o * 2) * 64) % 128, ((z * s) * 64) % 128], order=1, mode="wrap")
+rng = np.random.default_rng(12); N = 256; y, x = np.mgrid[-1:1:N * 1j, -1:1:N * 1j]; rr = x * x + y * y; z = np.sqrt(np.clip(1 - rr, 0, 1)); f = field(128, 3, 2.0, 1, 30); smp = lambda s, o: map_coordinates(f, [((x * s + o) * 64) % 128, ((y * s + o * 2) * 64) % 128, ((z * s) * 64) % 128], order=1, mode="wrap")
 maria = 1 / (1 + np.exp(-(smp(.55, .31) * 1.2 + smp(1.3, .7) * .35 + .5 * np.exp(-((x + .3) ** 2 + (y + .25) ** 2) * 3) - .35) * 3.2)); alb = .92 - .46 * maria + smp(3.1, .2) * .035; hm = smp(4.0, .4) * .010
 for i in range(340):
     a = rng.uniform(0, 2 * np.pi); rad = np.sqrt(rng.random()) * .97; cx, cy = rad * np.cos(a), rad * np.sin(a); cz = np.sqrt(max(1 - cx * cx - cy * cy, 0)); s = .012 + .075 * rng.random() ** 5; dd = np.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / s; hm += s * .20 * (np.exp(-((dd - 1) / .28) ** 2) - .9 * (dd < 1) * (1 - dd ** 2)); alb += .05 * np.exp(-dd * .8) * rng.random()

@@ -8,7 +8,7 @@ def _fuss():
     p=P((rev([(0,-16),(11,-16),(11,-12),(7,-12),(7,0),(15,0),(15,5),(12,9),(8,11),(8,20),(0,20)],16),'chrom',None));p.add(rev([(7.5,-6),(17,-6),(18,-3),(17,0),(7.5,0)],18),'gummi');p.add(spring((0,0,20),(0,0,66),6.2,1.9,7,n=5,per=9),'chrom');p.add(lathe([(0,62),(6.6,62),(6.6,74),(4,80),(0,80)],16,.8,45),'chrom');return p
 def antenne():
     """-> (Fuss, Rute mit Kugel)"""
-    r=P((_rute(880,2.3,1.1,n=7,z0=76),'chrom',None));c=V3([0,0,976.]);n=20;a=np.linspace(0,np.pi,13);g=rev([(27*math.sin(t),-27*math.cos(t)) for t in a],n).xf(t=c);r.add(g,'rot')
+    r=P((_rute(880,3.4,1.9,n=8,z0=76),'dekorw',None));r.add(lathe([(0,70),(4.6,70),(4.6,118),(3.6,121)],12,.6),'chrom');r.add(rev([(1.8,938),(3.6,939),(3.6,950),(1.8,951)],10),'chrom');c=V3([0,0,976.]);n=20;a=np.linspace(0,np.pi,13);g=rev([(27*math.sin(t),-27*math.cos(t)) for t in a],n).xf(t=c);r.add(g,'rot')
     # Naht wie beim Tennisball
     t=np.linspace(0,2*np.pi,49)[:-1];q=np.stack([np.cos(t)*.86+np.cos(3*t)*.14,np.sin(t)*.86-np.sin(3*t)*.14,.0*t+.52*np.sin(2*t)],1);q/=np.linalg.norm(q,axis=1,keepdims=True);r.add(sweep(c+q*27.0,circle(.9,5),closed=True),'dekorw');return _fuss(),r
 def fahne():

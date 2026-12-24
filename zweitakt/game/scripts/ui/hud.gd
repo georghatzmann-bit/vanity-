@@ -149,9 +149,11 @@ func _strasse_malen() -> void:
 	var b := Z.breite(g, Stil.kopf(), 21) + 32; _tafel(Rect2(x, y + 2, b, 40), 1.0); Z.schreibe(_z, g, Vector2(x + 16, y + 29), Stil.kopf(), 21, Color(Stil.TEXT, _strasse_a))
 func _defekte() -> void:
 	if _defekt.is_empty() or not tacho.visible: return
-	var x: float = tacho.position.x - 8.0; var y: float = size.y - RAND - 48.0
-	for i in _defekt.size():
-		var d: Dictionary = _defekt[i]; var rot := int(d.stufe) >= 2; var f := Stil.schlecht() if rot else Stil.AKZENT; var q := Rect2(x - 48 - i * 56, y, 48, 48); _z.draw_style_box(Stil.box(Color(.05, .057, .071, .86), 10, Color(f, .75), 2), q); var a := 1.0 if not rot or Stil.ruhig else .65 + .35 * sin(_t * 6.0); Sym.male(_z, DEFEKT.get(str(d.gruppe), "warnung"), q.get_center(), 28, Color(f, a))
+	var x: float = tacho.position.x - 8.0; var y: float = size.y - RAND - 48.0; var l: Array = _defekt.duplicate(); l.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return int(p.stufe) > int(q.stufe)); var mehr := maxi(0, l.size() - 2)
+	if mehr > 0: l.resize(2)                   # hoechstens zwei Symbole, der Rest als kleine Zahl daneben
+	for i in l.size():
+		var d: Dictionary = l[i]; var rot := int(d.stufe) >= 2; var f := Stil.schlecht() if rot else Stil.AKZENT; var q := Rect2(x - 48 - i * 56, y, 48, 48); _z.draw_style_box(Stil.box(Color(.05, .057, .071, .86), 10, Color(f, .75), 2), q); var a := 1.0 if not rot or Stil.ruhig else .65 + .35 * sin(_t * 6.0); Sym.male(_z, DEFEKT.get(str(d.gruppe), "warnung"), q.get_center(), 28, Color(f, a))
+	if mehr > 0: var q := Rect2(x - 48 - 2 * 56 + 10, y + 9, 38, 30); _z.draw_style_box(Stil.box(Color(.05, .057, .071, .80), 15, Color(1, 1, 1, .12)), q); Z.schreibe(_z, "+%d" % mehr, q.get_center() + Vector2(0, 7), Stil.zahl_fett(), 19, Stil.TEXT, 1)
 	var sl: Dictionary = _defekt[0]; for d: Dictionary in _defekt: if int(d.stufe) > int(sl.stufe): sl = d
 	_schatten(str(sl.name), Vector2(x, y - 12), Stil.inter(600), 16, Stil.schlecht().lerp(Color.WHITE, .25) if int(sl.stufe) >= 2 else Stil.AKZENT, 2)
 ## Am Strassenrand flicken (verschleiss.aktion()): Taste halten, Balken laeuft

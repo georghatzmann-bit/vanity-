@@ -15,8 +15,8 @@ layout(set = 0, binding = 3) uniform sampler3D wolken;
 layout(set = 0, binding = 4, std140) uniform U { mat4 inv; mat4 kam; vec4 sonne; vec4 wolke; vec4 zug; vec4 tal; vec4 farbe; vec4 licht; vec4 himmel; } u;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float schatten(vec3 w) {
-	if (u.sonne.y < .02) return 1.0; vec2 q = w.xz * .001 + u.zug.xy; float b = u.wolke.x; vec2 m = textureLod(wetter, q / 36.0, 0.0).rg; float t = (m.r - 1.0 + b) / max(b, .3) - pow(.15 / max(m.g, .05), 1.7); if (t < -.36) return 1.0;      // gleiche Formel wie shaders/sky_wolken form()
-	vec2 n = textureLod(wolken, vec3(q.x / 5.2, u.zug.z, q.y / 5.2), 0.0).rg; return 1.0 - smoothstep(-.02, .14, (t + (n.r * .50 + n.g * .50 - .55) * .80) * u.wolke.y) * .94;
+	if (u.sonne.y < .02) return 1.0; vec2 q = w.xz * .001 + u.zug.xy; float b = u.wolke.x; vec2 m = textureLod(wetter, q / 36.0, 0.0).rg; float t = (m.r - 1.0 + b) / max(b, .3) - pow(.08 / max(m.g, .05), 1.7); if (t < -.60) return 1.0;      // gleiche Formel wie shaders/sky_wolken form()
+	vec2 n = textureLod(wolken, vec3(q.x / 5.2, u.zug.z, q.y / 5.2), 0.0).rg; return 1.0 - smoothstep(.02, .34, (t + (n.r * .40 + n.g * .60 - .56) * 1.50) * u.wolke.y) * .94;
 }
 void main() {
 	ivec2 g = ivec2(gl_GlobalInvocationID.xy), s = imageSize(bild); if (any(greaterThanEqual(g, s))) return;
@@ -92,8 +92,8 @@ class Luft extends Rechner:
 	func _render_callback(_t: int, rda: RenderData) -> void:
 		if w.is_empty() or not _baue(LUFT): return
 		var b := rda.get_render_scene_buffers() as RenderSceneBuffersRD; var s := rda.get_render_scene_data(); if b == null or b.get_view_count() > 1: return
-		var o := PackedFloat32Array(); pm(o, s.get_cam_projection().inverse()); var k := s.get_cam_transform(); pm(o, Projection(k)); var so: Vector3 = w.sonne; var f: Vector3 = w.farbe; var l: Vector3 = w.licht; var h: Vector3 = w.himmel; var kk := minf(1.0 / maxf(so.y, .11), 9.0) * (float(w.basis) + .15 * float(w.dicke) - .4)
-		p4(o, so.x, so.y, so.z, 0); p4(o, w.bed, w.dichte, w.stark, w.anteil); p4(o, zug.x + so.x * kk, zug.y + so.z * kk, (float(w.basis) + .15 * float(w.dicke)) / 3.4, zug.w); p4(o, w.tal, w.tal_y, w.tal_h, w.tal_max); p4(o, f.x, f.y, f.z, 0); p4(o, l.x, l.y, l.z, 0); p4(o, h.x, h.y, h.z, 0); _uni(o)
+		var o := PackedFloat32Array(); pm(o, s.get_cam_projection().inverse()); var k := s.get_cam_transform(); pm(o, Projection(k)); var so: Vector3 = w.sonne; var f: Vector3 = w.farbe; var l: Vector3 = w.licht; var h: Vector3 = w.himmel; var kk := minf(1.0 / maxf(so.y, .11), 9.0) * (float(w.basis) + .08 * float(w.dicke) - .4)
+		p4(o, so.x, so.y, so.z, 0); p4(o, w.bed, w.dichte, w.stark, w.anteil); p4(o, zug.x + so.x * kk, zug.y + so.z * kk, (float(w.basis) + .08 * float(w.dicke)) / 3.4, zug.w); p4(o, w.tal, w.tal_y, w.tal_h, w.tal_max); p4(o, f.x, f.y, f.z, 0); p4(o, l.x, l.y, l.z, 0); p4(o, h.x, h.y, h.z, 0); _uni(o)
 		if not t_wetter.is_valid() or not rd.texture_is_valid(t_wetter): return
 		var R := RenderingDevice; var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [rep, t_wetter]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [rep, t_wolken]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(pipe, set_, b.get_internal_size())
 

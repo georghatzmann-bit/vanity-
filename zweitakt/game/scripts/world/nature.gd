@@ -16,8 +16,8 @@ const ZELLE := 32.0
 const PRESETS := {
 	niedrig = {l0 = 16.0, l1 = 48.0, l2 = 80.0, sch0 = 0.0, sch1 = 45.0, busch = 180.0, gras = 0.28, gn = 7.0, gm = 24.0, gf = 48.0, blumen = 14.0, haube = 1200.0},
 	mittel = {l0 = 25.0, l1 = 75.0, l2 = 115.0, sch0 = 22.0, sch1 = 80.0, busch = 300.0, gras = 0.5, gn = 9.0, gm = 28.0, gf = 70.0, blumen = 22.0, haube = 2000.0},
-	hoch = {l0 = 32.0, l1 = 100.0, l2 = 155.0, sch0 = 24.0, sch1 = 115.0, busch = 450.0, gras = 0.82, gn = 11.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
-	ultra = {l0 = 46.0, l1 = 140.0, l2 = 210.0, sch0 = 36.0, sch1 = 160.0, busch = 700.0, gras = 1.2, gn = 13.0, gm = 42.0, gf = 120.0, blumen = 40.0, haube = 6000.0},
+	hoch = {l0 = 32.0, l1 = 92.0, l2 = 155.0, sch0 = 24.0, sch1 = 100.0, busch = 450.0, gras = 0.80, gn = 10.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
+	ultra = {l0 = 46.0, l1 = 140.0, l2 = 210.0, sch0 = 36.0, sch1 = 140.0, busch = 700.0, gras = 1.05, gn = 12.0, gm = 42.0, gf = 120.0, blumen = 40.0, haube = 6000.0},
 }
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
 var preset := "hoch"
@@ -291,7 +291,7 @@ func _gras_bauen() -> void:
 	_ring(4.0, int(6800 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
 	var gk := lerpf(gn, gm, 0.30)                                       # ab hier ist die Biegung eines Halms kleiner als ein Bildpunkt: ein Dreieck statt drei
 	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gk, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gk * 0.84, gk), 1.6)
-	_ring(8.0, int(6400 * g), [0.0, 1.0], gk * 0.80, gm, _gras_mats[3], Vector4(gk * 0.82, gk * 0.98, gm * 0.72, gm), 2.0)
+	_ring(8.0, int(6400 * g), [0.0, 1.0], gk * 0.80, gm, _gras_mats[3], Vector4(gk * 0.82, gk * 0.98, gm * 0.72, gm), 2.9)      # breiter, damit ein Dreieck so viel Boden deckt wie vorher drei
 	_ring(16.0, int(4600 * g), [0.0, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.5)      # weit hinten reicht ein Dreieck je Halm
 	var b := {gr = 8.0, von = -99.0, bis = P.blumen + 2.0, netz = _blumenfeld(8.0, int(240 * minf(g + 0.2, 1.4))), mat = _blumen_mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 3}
 	_blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen)); _ringe.append(b)

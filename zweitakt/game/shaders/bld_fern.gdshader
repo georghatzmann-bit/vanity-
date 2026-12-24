@@ -27,7 +27,7 @@ void fragment() {
 			float on = licht_an(s, ty == 1); EMISSION = c * warm(h11(s * 5.1)) * on * (ty == 1 ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + c * mix(.022, .006, night) * (1. - on);
 		}
 	} else {
-		if (lay == 6 || lay >= 10 && lay <= 15) { if (cu.b * 255. > .5) alb = texture(dachatlas, UV2).rgb; ro = lay == 6 ? .5 : .8; }
+		if (lay == 6 || lay >= 10 && lay <= 15) { if (cu.b * 255. > .5) { alb = texture(dachatlas, UV2).rgb; if (lay >= 11 && lay <= 13) alb = ziegelton(alb); } ro = lay == 6 ? .5 : .8; }
 		else { alb *= .93 + .14 * fbm(UV * .35 + cu.g * 91.); if (lay < 10) { ao *= mix(.6, 1., smoothstep(0., .8, UV2.y)); alb *= mix(vec3(1.), vec3(.72, .67, .6), smoothstep(.8, 0., UV2.x)); } }
 	}
 	{ float na = wetness * (cu.b * 255. > .5 ? 1. : .3); alb *= 1. - .3 * na; ro = mix(ro, .35, na * .7); }

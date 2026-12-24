@@ -21,6 +21,8 @@ extends RigidBody3D
 ##   WHEELIE_D     Daempfung der Nickbewegung im Wheelie (Fahrer gleicht aus), waechst mit Game.settings.assist
 ##   FLIP_MOMENT   Kraft fuer Flips in der Luft (Nm), FLIP_RATE = Ziel-Drehrate (rad/s)
 ##   BODEN         Haftung trocken/nass, Rollwiderstand, Rauheit je Untergrund
+##   FELGE_AB      ab so viel Eindruecken (m) schlaegt der Reifen bis auf die Felge durch: wird hart und federt kaum zurueck (FELGE_WEG = so viel vom Rueckstoss ist weg). Nur harte Landungen
+##   ANSCHLAG      Daempfung im letzten Stueck Federweg (Ns/m): Gummipuffer. Beides zusammen: Landung aus 2,5 m sitzt, statt wie ein Gummiball zu springen
 ##   KT, CT        Reifenfeder/-daempfer radial · KAPPA_P/ALPHA_P Schlupf beim Haftungsmaximum · RUTSCH Resthaftung im Rutschen
 ##   SCHIEB_V      so schnell (m/s) schiebst du ein liegengebliebenes Moped mit den Fuessen, Gas halten; der Berg wird fast ganz ausgeglichen
 ##   ZIEHEN        so weit (rad) legt sich das Moped mit ganz verbogenem Lenker von selbst schief (faktor "zieht" = 1)
@@ -69,6 +71,10 @@ const FLIP_MOMENT := 460.0
 const FLIP_RATE := 7.8
 const KT := 135000.0
 const CT := 420.0
+const FELGE_AB := 0.020
+const FELGE_WEG := 0.90
+const ANSCHLAG := 5200.0
+const N_MAX := 14000.0                           ## so viel Aufstandskraft zaehlt hoechstens fuer die Haftung (N), an Kanten auch fuer den Stoss
 const MU_RAD := 7.5                              ## ungefederte Masse je Rad (kg)
 const KAPPA_P := 0.10
 const ALPHA_P := 0.115
@@ -515,6 +521,11 @@ func _probe(wh: Wheel, hub: Vector3, axle: Vector3, first: bool) -> void:
 			wh.rbf = 1.0
 			if o is RigidBody3D: wh.rb = o; wh.rbf = clampf(wh.rb.mass / 90.0, 0.03, 1.0)
 
+## Harte Landung: Der Reifen ist platt bis auf die Felge. Ab da wird es steif, der Stoss verpufft in Reifen, Felge und Beinen, und zurueck kommt fast nichts.
+func _durchschlag(f: float, pen: float, vn: float) -> float:
+	var x := pen - FELGE_AB; f += 4.0e5 * x + 1.4e7 * x * x
+	return f - 3600.0 * minf(x * 40.0, 1.0) * vn if vn < 0.0 else f * (1.0 - FELGE_WEG * smoothstep(0.0, FELGE_AB * 1.5, x) * minf(vn * 2.0, 1.0))
+
 ## Ein Rad, ein Teilschritt: Reifenfeder, Reifenkraefte (Schlupf + Sturz, Reibungskreis), Radaufhaengung, Raddrehung
 func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 	var a := _B * wh.ax; var rh := _B * (wh.hub + wh.ax * wh.s) - cw; var hub := _x + rh
@@ -531,7 +542,8 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 			if wh.eiert > 0.0: pen += wh.eiert * sin(wh.angle)
 			if pen > 0.0:
 				if wh.rbf0 < 1.0: pen = minf(pen, 0.10)
-				var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vh.dot(wh.n0)) * wh.rbf0
+				var vn := vh.dot(wh.n0); var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vn) * wh.rbf0
+				if pen > FELGE_AB and wh.rbf0 >= 1.0: f = _durchschlag(f, pen, vn)
 				if wh.rbf0 < 1.0 and wh.rb: wh.jr -= wh.n0 * f * h
 				Nv = wh.n0 * f; cpw = (c - wh.n0 * (wh.rc - pen)) * f; sum = f; pen_max = pen
 	if wh.ob > 0:
@@ -544,15 +556,16 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 			if l > 0.03: n = e / l; pen = wh.R - l
 		if pen > 0.0:
 			pen = minf(pen, 0.10)
-			var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vh.dot(n)) * wh.rbf
+			var vn := vh.dot(n); var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vn) * wh.rbf
+			if pen > FELGE_AB and vn > 0.0: f *= 1.0 - FELGE_WEG * 0.6 * smoothstep(FELGE_AB, FELGE_AB * 2.5, pen) * minf(vn * 2.0, 1.0)      # Kante: der Schlag bleibt, nur das Hochschnellen wird kleiner
 			if wh.rbf < 1.0 and wh.rb: wh.jr -= n * f * h
 			Nv += n * f; cpw += c * f; sum += f; pen_max = maxf(pen_max, pen)
 	var Fc := Vector3.ZERO; var tx := 0.0
 	wh.contact = sum > 0.0; wh.pen = pen_max
 	if wh.contact:
-		var N := Nv.length()
-		if N > 14000.0: Nv *= 14000.0 / N; N = 14000.0
-		var n := Nv / maxf(N, 0.001); var cp := cpw / sum; var rc := cp - _x
+		var N := Nv.length(); var n := Nv / maxf(N, 0.001); var mehr := N_MAX if wh.ob > 0 else N_MAX * 5.0
+		if N > mehr: Nv *= mehr / N
+		N = minf(N, N_MAX); var cp := cpw / sum; var rc := cp - _x
 		wh.cp = cp; wh.cn = n; wh.N = N
 		var t := n.cross(axle); t = t.normalized(); var sd := t.cross(n)
 		var vc := _v + _w.cross(rc) + a * wh.sd - wh.gv
@@ -584,7 +597,8 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 		wh.N = 0.0; wh.Fx = 0.0; wh.Fy = 0.0; wh.ux *= 0.98; wh.uy *= 0.98; wh.slip = 0.0; wh.Nf = lerpf(wh.Nf, 0.0, h * 45.0)
 	# Federbein
 	var fs := _spring(wh, wh.s) + (wh.comp if wh.sd > 0.0 else wh.reb) * wh.sd
-	if wh.s > wh.trav * 0.86 and wh.sd > 0.0: fs += 2600.0 * wh.sd
+	if wh.sd > 0.0 and wh.s > wh.trav * 0.72: fs += ANSCHLAG * wh.sd * minf((wh.s / wh.trav - 0.72) * 4.0, 1.0)
+	elif wh.sd < 0.0 and wh.s > wh.trav * 0.55: fs += ANSCHLAG * 0.3 * wh.sd * minf((wh.s / wh.trav - 0.55) * 3.0, 1.0)      # der Puffer gibt den Schlag nicht zurueck
 	if not wh.front: fs += 0.22 * wh.Fx                                          # Kettenzug stellt das Heck auf
 	if wh.s <= 0.0 and fs > 0.0 and wh.N <= 0.0: fs = 0.0
 	wh.sd += (Fc.dot(a) - fs) / MU_RAD * h

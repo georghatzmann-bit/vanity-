@@ -27,7 +27,7 @@ const SFX := "res://scripts/audio/sfx.gd"                      ## erst bei Bedar
 const DATEI := "res://data/defekte.json"
 ## tempo = wie schnell alles altert · klein/gross = Mindestabstand in s Fahrzeit · warn = Vorwarnzeit-Faktor · gleichzeitig = offene Defekte · sturz = Schonzeit nach Sturzschaden
 const STUFE := {
-	locker = {tempo = 0.95, klein = 1200.0, gross = 4800.0, warn = 1.5, gleichzeitig = 2, klemmer = 0.55, sturz = 1620.0, je_sturz = 1},
+	locker = {tempo = 0.95, klein = 2100.0, gross = 7200.0, warn = 1.5, gleichzeitig = 2, klemmer = 0.55, sturz = 2400.0, je_sturz = 1},
 	realistisch = {tempo = 1.8, klein = 420.0, gross = 1800.0, warn = 1.0, gleichzeitig = 4, klemmer = 1.0, sturz = 180.0, je_sturz = 2}}
 const HALTBAR := [1.0, 1.15, 1.3, 1.5, 1.7, 1.95, 2.2]       ## je Teile-Stufe, einzelne Teile stehen in der JSON
 const SCHON_S := 1200.0                                        ## die ersten 20 min Fahrzeit mit einem neuen Moped geht nichts kaputt, ausser nach einem schweren Sturz
@@ -64,7 +64,7 @@ var _mission := false; var _gesucht := 0; var _zonen := {}
 var _flick := ""; var _losgelassen := true; var _hinweis_t := 0.0
 var _licht_war := true; var _licht_gemerkt := false; var _flacker := 0.0; var _heck_aus := false
 var _sagt_t := 0.0; var _gesagt: Array = []
-var _ton := {}; var _ton_t := 0.0; var _frng := RandomNumberGenerator.new()
+var _frng := RandomNumberGenerator.new()
 var _tilgt := false; var _rohr: Node3D; var _rz := 0.0; var _fz := 0.0; var _rauchart := "blau"
 var _knaelle := 0.0; var _kratzer := 0.0; var _kr_alt := 0.0; var _ruecke := 0; var _kick_t := 0.0; var _steht := 0.0; var _schob := 0.0; var _anhaenger := false
 
@@ -208,7 +208,7 @@ func _ruhe() -> void:
 	_an_war = false; moped = ""
 	_flick = ""; fortschritt = 0.0; faktor = NEUTRAL.duplicate(); if b.has_method("faktoren"): b.faktoren(faktor)
 	if _licht_gemerkt: b.st.headlight = _licht_war; _licht_gemerkt = false
-	_heck_aus = false; _toene_aus(); _conf = {}; _f = {}; geaendert.emit()
+	_heck_aus = false; _conf = {}; _f = {}; geaendert.emit()
 
 ## Neu aufgebautes Moped (bike.setup): Faktoren gelten weiter
 func neu() -> void:
@@ -425,7 +425,7 @@ func _zerbrich(x: Dictionary) -> void:
 	if b == null or _von_hand: return
 	if x.id == "kolben_fresser": b.klemmer = maxf(b.klemmer, 2.4); _klemmte = false
 	b.rumble(0.35 + 0.2 * int(x.schwere))
-	_klang({kette_riss = "ratsche", kolben_fresser = "aufprall_mittel", kw_lager = "aufprall_leicht", spiegel_ab = "glas", platt_h = "knall", platt_v = "knall", kennzeichen_ab = "staender", auspuff_halter = "gabel_schlag"}.get(x.id, "gabel_schlag"))
+	_klang({kette_riss = "kette_riss", kolben_fresser = "kolben_fresser", kw_lager = "kolben_fresser", ritzel_zaehne = "kette_sprung", spiegel_ab = "glas", platt_h = "knall", platt_v = "knall", kennzeichen_ab = "staender", auspuff_halter = "heck_aufsetzen", kruemmer_riss = "heck_aufsetzen", kupplung_zug = "kupplung_hebel"}.get(x.id, "gabel_schlag"))
 
 ## Sturz: impact in m/s (Events.crash kommt nur vom Moped des Spielers)
 func _sturz(impact: float, pos: Vector3) -> void:
@@ -657,33 +657,13 @@ func _process(dt: float) -> void:
 	if _heck_aus and b.visual and b.visual.get("mats") is Dictionary and b.visual.mats.has("licht_hinten"):           # Birne tot, Bremslicht hat einen eigenen Faden
 		var br := 1.0 if b.st.brake_light else 0.0; (b.visual.mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", br * 1.4)
 		if b.visual.get("ruecklicht"): b.visual.ruecklicht.light_energy = br * 1.1
-	if DisplayServer.get_name() != "headless": _geraeusch(dt); _rauchen(dt)
+	if DisplayServer.get_name() != "headless": _rauchen(dt)
 
 static var _sfx_s: GDScript
 static func _sfx() -> GDScript:
 	if _sfx_s == null: _sfx_s = load(SFX)
 	return _sfx_s
-func _schleife(n: String, an_: bool, vol: float, pitch: float) -> void:
-	if not an_ and not _ton.has(n): return
-	if not _ton.has(n): _ton[n] = _sfx().loop(n, self, -60.0)
-	var p: AudioStreamPlayer3D = _ton[n]; if p == null: return
-	p.volume_db = lerpf(p.volume_db, vol if an_ else -60.0, 0.15); p.pitch_scale = clampf(pitch, 0.3, 3.0); p.stream_paused = p.volume_db < -55.0
-func _toene_aus() -> void:
-	for n: String in _ton: if is_instance_valid(_ton[n]): _ton[n].queue_free()
-	_ton.clear()
-func _geraeusch(dt: float) -> void:
-	var t := {}; for e: Dictionary in _f.liste: var x := def(e.id); if x.has("ton"): t[x.ton] = maxf(float(t.get(x.ton, 0.0)), [0.0, 0.45, 1.0, 0.3][int(e.stufe)])
-	if t.is_empty() and _ton.is_empty(): return
-	var v := absf(b.st.speed); var an_: bool = b.st.engine_on; var n: float = b.st.rpm / 6000.0; var am_boden: bool = b.st.contact_r
-	_schleife("kette", t.has("kette") and v > 0.8 and am_boden, -7.0 + 9.0 * float(t.get("kette", 0.0)), 0.75 + v * 0.05)
-	var kr := maxf(float(t.get("mahlen", 0.0)) * float(an_) * clampf(n, 0.2, 1.2), maxf(float(t.get("kratzen", 0.0)) * float(b.st.brake_r > 0.1 and v > 1.0), float(t.get("schleifen", 0.0)) * clampf(absf(b.st.lean) * 2.6 - 0.35, 0.0, 1.0) * float(v > 2.0)))
-	_schleife("kratzen_metall", kr > 0.03, linear_to_db(maxf(kr, 0.01)) - 12.0, 0.45 + 0.5 * n if t.has("mahlen") else 0.8 + v * 0.02)
-	_ton_t -= dt; if _ton_t > 0.0: return
-	_ton_t = 0.2
-	if t.has("ticken") and v > 1.2: _ton_t = clampf(1.83 / v, 0.13, 1.4); _klang("schalt_klack", -13.0 + 5.0 * float(t.ticken), 1.7)
-	elif t.has("knattern") and an_ and b.st.load > 0.3: _ton_t = _frng.randf_range(0.09, 0.22); _klang("knall", -19.0 + 7.0 * float(t.knattern), _frng.randf_range(1.5, 2.1))
-	elif t.has("knall") and an_ and b.st.rpm > 2600.0: _ton_t = _frng.randf_range(1.2, 5.0); _klang("knall", -9.0 + 7.0 * float(t.knall), _frng.randf_range(0.85, 1.15)); b.flamme = maxf(b.flamme, 0.35 * float(t.knall))
-	elif t.has("zischen") and an_ and b.st.load > 0.25: _ton_t = 0.55; _klang("spraydose", -17.0 + 6.0 * float(t.zischen), _frng.randf_range(0.8, 1.2))
+## Dauergeraeusche der Defekte (Rasseln, Mahlen, Klopfen, Scheppern ...) macht scripts/audio/defekt_audio.gd aus defekte() und zustand()
 func _klang(n: String, vol := 0.0, pitch := 1.0) -> void:
 	if stumm or b == null or not b.is_inside_tree() or DisplayServer.get_name() == "headless": return
 	_sfx().go(n, null if n.begins_with("ui_") else b.global_position + Vector3(0, 0.4, 0), vol, pitch)
@@ -706,7 +686,7 @@ func _rauchen(dt: float) -> void:
 ## Alles, was man beim Fahren nur spuert: Kette springt ueber, Lager ruettelt, Anlassversuche, Hinweis zum Schieben
 func _liegen(dt: float) -> void:
 	var m: RefCounted = b.motor; var v := absf(b.st.speed); _kick_t = maxf(0.0, _kick_t - dt)
-	if m.ruecke != _ruecke: _ruecke = m.ruecke; b.rumble(0.45); b.crash.shake(b, 0.10); _klang("schalt_klack", 2.0, _frng.randf_range(0.6, 0.8))
+	if m.ruecke != _ruecke: _ruecke = m.ruecke; b.rumble(0.45); b.crash.shake(b, 0.10)
 	if faktor.ruettelt > 0.0 and b.st.engine_on: b.rumble(float(faktor.ruettelt) * clampf(b.st.rpm / 6000.0, 0.2, 1.0) * 0.6)
 	var ei: float = b.wf.eiert * float(b.wf.contact) + b.wr.eiert * float(b.wr.contact); if ei > 0.0 and v > 2.0: b.rumble(clampf(ei * 60.0, 0.0, 0.5) * (0.5 + 0.5 * sin(b.wf.angle)))      # eierndes Rad im Lenker
 	if not liegen() or b.st.crashed: _steht = 0.0; _schob = 0.0; return

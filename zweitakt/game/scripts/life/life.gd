@@ -43,14 +43,19 @@ func _strasse_raeumen() -> void:
 	for i in parkend.n:
 		var o: Vector3 = parkend.ort[i]; var p := Vector2(o.x, o.z); var f: Dictionary = parkend.Kat.info(parkend.ARTEN[parkend.typ[i]])
 		if f.is_empty(): continue
-		var h := Vector2(-sin(parkend.gier[i]), -cos(parkend.gier[i])); var re := Vector2(-h.y, h.x); var bu := float(f.bug); var he := float(f.heck); var br := float(f.B) * .5; var u := netz.umkreis(p, 8.0); var weg_ := false
+		var h := Vector2(-sin(parkend.gier[i]), -cos(parkend.gier[i])); var re := Vector2(-h.y, h.x); var bu := float(f.bug); var he := float(f.heck); var br := float(f.B) * .5; var u := netz.umkreis(p, 14.0); var teile := {}; var weg_ := false
 		for k in range(0, u.size(), 2):
-			var t := u[k]
-			if weg_ or not netz.gut[t] or netz.flach(t, u[k + 1]).distance_squared_to(p) > 170.0: continue
-			for m in range(u[k + 1] - 4, u[k + 1] + 5):
-				if m < 0 or m >= netz._n[t]: continue
-				var q := netz.flach(t, m) - p; var a := q.dot(h); var b := q.dot(re); var dx := maxf(maxf(-he - a, a - bu), 0.0); var dy := maxf(absf(b) - br, 0.0)
-				if dx * dx + dy * dy < 1.0: weg_ = true; break
+			if not netz.gut[u[k]] or netz.flach(u[k], u[k + 1]).distance_squared_to(p) > 420.0: continue
+			(teile.get_or_add(u[k], []) as Array).append(u[k + 1])
+			for c in netz.nx[u[k]]: if netz.gut[c] and not teile.has(c): teile[c] = range(4, netz._n[c] + 4, 8)      # auch die Bahnen ueber die Kreuzung
+		for t: int in teile:
+			var luft := 1.44 if t < netz.spuren else 4.4                                             # an der Kreuzung mehr: dort wird abgebogen (und Parken ist da verboten)
+			for z: int in teile[t]:
+				for m in range(maxi(0, z - 4), mini(netz._n[t], z + 5)):
+					var q := netz.flach(t, m) - p; var a := q.dot(h); var b := q.dot(re); var dx := maxf(maxf(-he - a, a - bu), 0.0); var dy := maxf(absf(b) - br, 0.0)
+					if dx * dx + dy * dy < luft: weg_ = true; break
+				if weg_: break
+			if weg_: break
 		if weg_: parkend.ort[i] = Vector3(9000, 0, 9000); parkend.da[i] = 0; geraeumt += 1
 
 func _process(_d: float) -> void:

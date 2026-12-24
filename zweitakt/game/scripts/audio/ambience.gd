@@ -4,6 +4,9 @@ extends Node3D
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const Raum := preload("res://scripts/audio/raum.gd")
 const CHURCH := Vector2(-56, 894)
+const PARKPLATZ := Vector2(-206, 428)       ## Edeka: Einkaufswagen, Autotuer, Schiebetuer (7 bis 22 Uhr, leise)
+const LUEFTER := Vector2(489, -1212)        ## McDonald's: nur die Lueftung auf dem Dach
+var _markt := 4.0; var _luft: AudioStreamPlayer3D
 var hour := 15.0; var weather := "klar"; var raum: Node3D
 var _wald := 0.0; var _ort := 0.0; var _offen := 1.0     ## Umfeld am Ohr 0..1
 var _beds := {}; var _bv := {}
@@ -31,7 +34,7 @@ func _ready() -> void:
 	for b in Geo.buildings: var c := Vector2i(int(floorf(b.c[0] / 64.0)), int(floorf(b.c[1] / 64.0))); _cells[c] = int(_cells.get(c, 0)) + 1
 	for n in ["wind_baeume", "wind_offen", "grillen", "regen"]:
 		var p := AudioStreamPlayer.new(); p.stream = Sfx.stream(n); p.bus = &"Umgebung"; add_child(p); _beds[n] = p; _bv[n] = 0.0
-	_a8 = _far("autobahn", 60.0); _brunnen = _far("brunnen", 5.0); _bach = _far("bach", 5.0);
+	_a8 = _far("autobahn", 60.0); _brunnen = _far("brunnen", 5.0); _bach = _far("bach", 5.0); _luft = _far("lueftung", 4.0); _luft.volume_db = -6.0
 	for n in ["glocke_viertel1", "glocke_viertel2", "glocke_stunde"]: var p := _far(n, 70.0); p.max_distance = 3500.0; p.max_polyphony = 4; p.volume_db = -4.0; p.position = Vector3(CHURCH.x, Geo.height(CHURCH.x, CHURCH.y) + 27.0, CHURCH.y); _bell[n] = p
 	for i in 5: var v := _far("", 9.0); _voices.append(v)
 
@@ -66,6 +69,12 @@ func _process(dt: float) -> void:
 	if weather == "gewitter":
 		_thunder -= dt
 		if _thunder <= 0.0: _thunder = randf_range(9.0, 26.0); Sfx.go("donner", null, randf_range(-5.0, 4.0), randf_range(.85, 1.08))
+	# Edeka und McDonald's: man merkt, dass dort Leute sind, mehr nicht
+	_markt -= dt
+	if _markt <= 0.0:
+		var auf := hour >= 7.0 and hour < 22.0; var voll := 1.0 if hour > 10.0 and hour < 19.0 else .45; _markt = randf_range(5.0, 16.0) / voll
+		if auf and e2.distance_to(PARKPLATZ) < 110.0 and up < 40.0:
+			var a := PARKPLATZ + Vector2(randf_range(-24.0, 24.0), randf_range(-14.0, 14.0)); var x := randf(); Sfx.go("einkaufswagen" if x < .5 else ("auto_tuer" if x < .8 else "schiebetuer"), Vector3(a.x, Geo.height(a.x, a.y) + .8, a.y), -5.0, randf_range(.92, 1.08))
 	# Glocken
 	while not _queue.is_empty() and _queue[0][0] <= _t:
 		_bell[_queue.pop_front()[1]].play()
@@ -89,6 +98,7 @@ func _look_around(e: Vector3, e2: Vector2) -> void:
 		var d := maxf(sqrt(best), 20.0); _place(_a8, Vector3(at.x, Geo.height(at.x, at.y) + 3.0, at.y), d < 1900.0); _a8.volume_db = 2.0 + 5.0 * clampf((d - 60.0) / 600.0, 0.0, 1.0) - _ort * 4.0
 	best = INF
 	for w in _wells: var d := w.distance_squared_to(e2); if d < best: best = d; at = w
+	_place(_luft, Vector3(LUEFTER.x, Geo.height(LUEFTER.x, LUEFTER.y) + 5.2, LUEFTER.y), e2.distance_squared_to(LUEFTER) < 60.0 * 60.0)
 	_place(_brunnen, Vector3(at.x, Geo.height(at.x, at.y) + .8, at.y), best < 70.0 * 70.0)
 	best = INF
 	for s in _streams:

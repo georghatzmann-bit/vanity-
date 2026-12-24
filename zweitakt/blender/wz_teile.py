@@ -92,8 +92,8 @@ def hecke(b,pf,w,h,hz,art='buchs',dichte=1.,seed=1,g_=.21,kern=(.92,.92,.92)):
     r=random.Random(seed);L=LineString(pf);n=max(2,int(L.length/.55)+1);S=np.linspace(0,L.length,n);rg=[]
     prof=((-.50,-.1),(-.52,.12),(-.53,.45),(-.51,.78),(-.44,.93),(-.28,1.),(0,1.02),(.28,1.),(.44,.93),(.51,.78),(.53,.45),(.52,.12),(.50,-.1))
     for q in S:
-        p=np.array(L.interpolate(q).coords[0]);e=np.array(L.interpolate(min(q+.15,L.length)).coords[0]);a=np.array(L.interpolate(max(q-.15,0)).coords[0]);t=unit(e-a);nn=np.array([t[1],-t[0]]);z=hz(*p);k=1+r.uniform(-.05,.05)
-        rg.append((p,nn,z,t,[V(*(p+nn*y*(w-.1)*(k+r.uniform(-.05,.05))),z+(h-.05)*u*(1+r.uniform(-.02,.02) if u>.5 else 1)) for y,u in prof]))
+        p=np.array(L.interpolate(q).coords[0]);e=np.array(L.interpolate(min(q+.15,L.length)).coords[0]);a=np.array(L.interpolate(max(q-.15,0)).coords[0]);t=unit(e-a);nn=np.array([t[1],-t[0]]);z=hz(*p);wl=.5*math.sin(q*1.9+seed)+.3*math.sin(q*4.3+seed*2.1)+.2*math.sin(q*9.1+seed*.7);k=1+.07*wl+r.uniform(-.05,.05);kh=1+.055*(.6*math.sin(q*1.3+seed*1.7)+.4*math.sin(q*5.2+seed))
+        rg.append((p,nn,z,t,[V(*(p+nn*y*(w-.1)*(k+r.uniform(-.05,.05))),z+(h-.05)*u*(kh+r.uniform(-.03,.03) if u>.5 else 1)) for y,u in prof]))
     m=len(prof);P=np.array([v for g in rg for v in g[4]]);N=[];U=[]
     for i,g in enumerate(rg):
         for k in range(m):
@@ -109,6 +109,8 @@ def hecke(b,pf,w,h,hz,art='buchs',dichte=1.,seed=1,g_=.21,kern=(.92,.92,.92)):
     for _ in range(int(L.length*(w+2*h)*24*dichte)):
         i=r.uniform(0,len(rg)-1.001);k=r.uniform(.6,m-1.6);i0,k0=int(i),int(k);p=P[i0*m+k0]*(1-i%1)*(1-k%1)+P[i0*m+k0+1]*(1-i%1)*(k%1)+P[(i0+1)*m+k0]*(i%1)*(1-k%1)+P[(i0+1)*m+k0+1]*(i%1)*(k%1);nr=unit(N[i0*m+k0]*(1-k%1)+N[i0*m+k0+1]*(k%1))
         karte(b,p+nr*r.uniform(-.035,.035),nr+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.45)),g_*r.uniform(.7,1.25),art,r,(.66,.74,.60),unit(nr+V(0,0,.25)))
+    for _ in range(int(L.length*w*9*dichte)):                                    # Triebe oben: bricht die gerade Kante
+        i=r.uniform(0,len(rg)-1.001);k=r.uniform(m*.36,m*.60);i0,k0=int(i),int(k);p=P[i0*m+k0]*(1-i%1)+P[(i0+1)*m+k0]*(i%1);karte(b,p+V(r.gauss(0,.05),r.gauss(0,.05),r.uniform(.02,.11)),V(r.gauss(0,1),r.gauss(0,1),.35),g_*r.uniform(.6,1.0),art,r,(.74,.84,.62),V(0,0,1))
 def grasbusch(b,x,y,z,h,r,n=5,art='gras'):
     for i in range(n):
         a=i*math.pi/n+r.uniform(-.2,.2);N=V(math.cos(a),math.sin(a),0);t=V(-N[1],N[0],0);w=h*.95;p=V(x+r.uniform(-.06,.06),y+r.uniform(-.06,.06),z);u,v=BL[art];k=r.uniform(.8,1.1);le=N*r.uniform(-.12,.12)*h

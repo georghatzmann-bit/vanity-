@@ -5,7 +5,7 @@ const B := "res://baked/buildings_"
 const WZ := "res://assets/models/wahrzeichen/"
 ## Wahrzeichen-Modell -> Gebaeude, die es ersetzt. Es gilt ersetzt.json (blender/wz_ersetzt.py); diese Liste nur, falls die Datei fehlt.
 const SONDER := {3613: [3613], 3616: [3616, 3592, 3617], 3679: [3679], 994: [994], 281: [281], 225: [225], 289: [287, 288, 289], 204: [204], 824: [824], 146: [146], 1281: [1281]}
-const WEITE := {niedrig = 120.0, mittel = 165.0, hoch = 200.0, ultra = 330.0}       ## Wechsel Nah/Fern (Abstand Kachelmitte)
+const WEITE := {niedrig = 120.0, mittel = 165.0, hoch = 200.0, ultra = 250.0}       ## Wechsel Nah/Fern (Abstand Kachelmitte)
 const BLENDE := 14.0                 ## halbe Breite der Ueberblendung in m
 const KLEIN := {niedrig = .55, mittel = .75, hoch = 1.0, ultra = 1.6}
 const SICHT := {traufe_pfanne = 85.0, traufe_biber = 85.0, traufe_falz = 85.0, first = 120.0, ortgang = 110.0, schild = 90.0, schuessel = 130.0}

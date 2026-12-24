@@ -181,6 +181,10 @@ def streifen(c,seal,bm,T):
     M=(((pv>.35)|(haus>0))&~hart).astype(np.uint8);O=cv2.dilate(cv2.morphologyEx(M,cv2.MORPH_OPEN,el(7)),el(3));weg=(M>0)&(O==0)&(haus==0)
     gz,gx=np.gradient(cv2.GaussianBlur(T.astype(np.float32),(0,0),1.2));weg|=(np.hypot(gx,gz)>.31)&(cv2.dilate(haus,el(5))==0)&~hart&(pv>.1)
     weg&=cv2.GaussianBlur((hart|(haus>0)|(pv>.5)).astype(np.float32),(0,0),12)<.84      # im dicht gepflasterten Ortskern bleibt es Pflaster
+    weg|=(np.hypot(gx,gz)>.42)&(cv2.dilate(haus,el(3))==0)&~hart&(pv>.1)                     # so steil pflastert niemand, auch nicht im Ortskern
+    # weitab von Haus und Strasse (Gaerten, Feldwege) ist eine graue Flaeche im Luftbild trockene Erde oder Schotter, kein Hof
+    _,lb,st,_=cv2.connectedComponentsWithStats(haus);gross=(st[:,4]>70)&(np.arange(len(st))>0);wohn=gross[lb]                 # Gartenhuetten zaehlen nicht
+    fern=(cv2.distanceTransform((~wohn).astype(np.uint8),cv2.DIST_L2,5)>15)&(cv2.distanceTransform((~hart).astype(np.uint8),cv2.DIST_L2,5)>7)&(pv>.1);weg|=fern
     w=np.clip(cv2.GaussianBlur(cv2.dilate(weg.astype(np.uint8),el(3)).astype(np.float32),(0,0),.7)*1.25,0,1)*(1-np.clip(seal,0,1)*.5);log('Streifen zu Rasen: %d m2'%weg.sum())
     c=c.copy();c[...,0]+=pv*w;c[...,2]=pv*(1-w);return c
 def st_ctrl():

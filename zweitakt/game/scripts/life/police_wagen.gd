@@ -41,6 +41,7 @@ var rueck := 0.0                               ## Sekunden Rueckwaertsfahren zum
 var blinker := 0                               ## -1 links, 1 rechts, 2 beide
 var hindernis: Object = null; var luft := 99.0 ## naechstes Hindernis auf der Linie und Abstand
 var umfeld: Array = []                         ## Autos in der Naehe ohne Blechkoerper (Koerper gibt es nur dicht am Spieler): {p, h, v, bug, heck, breit}
+var wege: Node = null                         ## Verkehr (fuer den Fahrweg langer Wagen), setzt police.gd zusammen mit umfeld
 var _stau_t := 0.0                            ## Sekunden hinter wartenden Autos
 var zaehler := {wenden = 0, zurueck = 0, ausweichen = 0, beruehrt = 0}
 var _wunsch := 0.0
@@ -201,10 +202,15 @@ func _querverkehr(i: int, ab: float) -> float:
 		if float(o.v) < 0.8 or absf(o.p.y - y) > 3.0: continue
 		var e := Vector2(o.p.x, o.p.z) - m
 		if e.length_squared() > 1300.0 or e.dot(h) < -3.0 or absf(h.dot(o.h)) > 0.86 and absf(e.cross(h)) < 3.0: continue
+		var lang: bool = float(o.bug) + float(o.hinten) > 9.0 and wege != null                    # Bus und Sattelzug: ihrem Bogen folgen statt geradeaus rechnen
 		var t := 0.3
 		while t < (1.3 if sonder else 2.6):
 			var k := mini(n - 2, i + int(tempo * t)); var r := linie.richtung(k); var q := linie.punkt(float(k)) + Vector2(-r.y, r.x) * versatz; var g: Vector2 = Vector2(o.p.x, o.p.z) + o.h * (float(o.v) * t + (float(o.bug) - float(o.heck)) * 0.5)
-			if absf(r.dot(o.h)) < 0.88 and _nah(q, r, BUG_L, 1.25, g, o.h, (float(o.bug) + float(o.heck)) * 0.5, float(o.breit) * 0.5 + 0.25):
+			var oh: Vector2 = o.h
+			if lang:
+				var a1: Vector3 = wege._auf(o, float(o.v) * t + 3.5); var a2: Vector3 = wege._auf(o, float(o.v) * t - 3.5); var a3 := Vector2(a1.x - a2.x, a1.z - a2.z)
+				if a3.length_squared() > 4.0: oh = a3.normalized(); g = Vector2(a1.x + a2.x, a1.z + a2.z) * 0.5
+			if (absf(r.dot(oh)) < 0.88 or absf(oh.dot(o.h)) < 0.985) and _nah(q, r, BUG_L, 1.25, g, oh, (float(o.bug) + float(o.heck)) * 0.5, float(o.breit) * 0.5 + 0.25):
 				vz = minf(vz, sqrt(2.0 * ab * 0.9 * maxf(0.0, tempo * t - 2.4))); break
 			t += 0.3
 	return vz

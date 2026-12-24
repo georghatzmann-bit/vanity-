@@ -467,3 +467,4 @@ def build(only=None, procs=3):
     if only and set(only) - set(names): print("unbekannt:", set(only) - set(names))
     with Pool(procs) as p:
         for name, o in p.imap_unordered(one, names): print("  %-18s" % name, " ".join("%.2fs/%.2f/%.0fLU" % a[1:] for a in o), flush=True)
+import synth_audio_sfx2                                     # zweiter Teil: haengt seine Klaenge an SFX an

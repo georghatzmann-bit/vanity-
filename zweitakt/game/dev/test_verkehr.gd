@@ -65,6 +65,14 @@ func _knoten() -> void:
 	for i in knoten.size():
 		var c := Vector2i((knoten[i][0] / 40.0).floor()); if not _kn_g.has(c): _kn_g[c] = []
 		_kn_g[c].append(i)
+## Steht in der Schlange vor einer Ampel (das ist kein Stau; die Wartezeit zaehlt trotzdem)
+func _vor_ampel(x) -> bool:
+	var d: float = -x.s
+	for i in range(x.pi, x.pfad.size()):
+		if v._amp_i[x.pfad[i]] >= 0: return true
+		d += netz.l[x.pfad[i]]
+		if d > 60.0: break
+	return false
 func _knoten_bei(p: Vector2) -> int:
 	var c := Vector2i((p / 40.0).floor()); var b := -1; var bd := 32.0
 	for z in 3: for x in 3: for i: int in _kn_g.get(c + Vector2i(x - 1, z - 1), []): var d: float = (knoten[i][0] as Vector2).distance_to(p); if d < bd: bd = d; b = i
@@ -115,7 +123,7 @@ func _messen(ort: Vector2, dichte: float, minuten: float, saat: int, tab := {}) 
 		takte += 1; var da := {}
 		for x in v.wagen:
 			tn += 1; r.tempo += x.v; var p2 := Vector2(x.p.x, x.p.z); var rot: bool = x.halt_t > 0.0
-			var t: float = float(steht.get(x.nr, 0.0)) + .2 if x.v < .3 and not rot else 0.0; steht[x.nr] = t; var kn := _knoten_bei(p2) if x.v < .3 else -1
+			var t: float = float(steht.get(x.nr, 0.0)) + .2 if x.v < .3 and not rot else 0.0; steht[x.nr] = t; var kn := _knoten_bei(p2) if x.v < .3 and not _vor_ampel(x) else -1
 			if t > 0.0 and kn >= 0: da[kn] = int(da.get(kn, 0)) + int(t > 8.0); if t > float(r.knoten.get(kn, 0.0)): r.knoten[kn] = t
 			if t > r.warten: r.warten = t; r.wo = {nr = x.nr, art = x.art, p = p2.round(), teil = x.teil(), s = snappedf(x.s, .1), l = snappedf(netz.l[x.teil()], .1), warte = snappedf(x.warte, .1), block = snappedf(x.block, .1), min = snappedf(f * DT / 60.0, .1)}
 			if x.ab > 260.0 and f % 60: continue
@@ -247,19 +255,21 @@ func _spieler() -> void:
 		if arg.has("laut") and f % 30 == 0: print('    t %.1f moped %.0f auto s %.1f v %.1f a %.1f vers %.2f ziel %.2f ueber %s nerv %.1f vor %.1f reihe %s wild %.1f' % [f * DT, s, w.s, w.v, w.a, w.vers, w.vers_z, w.ueber, w.nerv, q.dot(w.h), v.spieler.reihe, v.spieler.wild])
 	_pruef("ueberholt langsames Moped", da, "Moped bei %.0f m, Ueberholer %d" % [s, v.statistik.ueberholt]); _pruef("Seitenabstand mindestens 1,1 m", seite > 1.1 and nah > .9, "%.2f m" % seite)
 	# 4 dasselbe mit Gegenverkehr: keine Frontalbegegnung
-	var front := 9.0; var vorbei := 0; nah = 9.0
-	for lauf in 6:
-		_leer(60); w = v.setze("suv", STRASSE, 15.0); s = 45.0
+	var front := 99.0; var vorbei := 0; nah = 99.0; var treff := {}; var gleich := 0; var je := {}
+	for lauf in 24:                                                                            # der Entgegenkommende taucht jedes Mal ein Stueck naeher oder spaeter auf
+		_leer(60); w = v.setze("suv", STRASSE, 15.0); s = 45.0; var los: float = 30.0 * float(lauf % 6); var weit: float = 95.0 + 22.0 * float(lauf / 6)
 		for f in 60 * 24:
-			if f % (110 + lauf * 45) == 0: v.setze("klein", g, 4.0 + lauf)
+			if f >= los and int(f - los) % 260 == 0 and netz.l[g] - w.s - weit > 3.0: v.setze("klein", g, maxf(3.0, netz.l[g] - w.s - weit))
 			s += 5.0 * DT; _moped(s, .4, 5.0); v.schritt(DT); if not w in v.wagen: break
 			nah = minf(nah, _spalt(w))
-			for x in v.wagen: if x != w and x.h.dot(w.h) < -.6 and x.p.distance_to(w.p) < 12.0: var tf := _tiefe(_ecken(w), _ecken(x)); front = minf(front, -tf if tf > 0.0 else absf((Vector2(x.p.x - w.p.x, x.p.z - w.p.z)).dot(Vector2(-w.h.y, w.h.x))) - (x.breit + w.breit) * .5)
+			for x in v.wagen: if x != w and x.h.dot(w.h) < -.6 and x.p.distance_to(w.p) < 12.0: treff[Vector2i(lauf, x.nr)] = 1; gleich += int(w.vers < -1.0); var tf := _tiefe(_ecken(w), _ecken(x)); front = minf(front, -tf if tf > 0.0 else absf((Vector2(x.p.x - w.p.x, x.p.z - w.p.z)).dot(Vector2(-w.h.y, w.h.x))) - (x.breit + w.breit) * .5); je[lauf] = minf(je.get(lauf, 9.0), snappedf(-tf if tf > 0.0 else front, .01))
+			if arg.has("laut") and f % 30 == 0 and lauf == int(arg.laut): print('    lauf %d t %.0f moped %.0f auto %.0f v %.1f vers %.2f ueber %s gegen %s' % [lauf, f * DT, s, w.s, w.v, w.vers, w.ueber, v.wagen.filter(func(x): return x != w).map(func(x): return "%d:%.0f" % [x.teil(), x.s])])
 			if Vector2(_m.st.transform.origin.x - w.p.x, _m.st.transform.origin.z - w.p.z).dot(w.h) < -5.0: vorbei += 1; break
-	_pruef("mit Gegenverkehr: keine Beruehrung", front > .1 and nah > .3, "Luft zum Gegenverkehr %.2f m, zum Moped %.2f m, %d von 6 vorbei" % [front, nah, vorbei])
+	if arg.has("laut"): print("    je Lauf ", je)
+	_pruef("mit Gegenverkehr: keine Beruehrung", front > .1 and nah > .3, "Luft zum Gegenverkehr %.2f m, zum Moped %.2f m, %d von 24 vorbei, %d Begegnungen" % [front, nah, vorbei, treff.size()]); _pruef("dabei wirklich Gegenverkehr getroffen", treff.size() >= 20, "%d Wagen, in %d Takten war das Auto dabei ausgeschert" % [treff.size(), gleich])
 	# 5 Wheelie in Schlangenlinien: dahinter bleiben, nicht in den Gegenverkehr ausweichen
 	for hoch: float in [.6, 0.0]:
-		_leer(60); w = v.setze("kompakt", STRASSE, 20.0); s = 48.0; nah = 9.0; li = 0.0
+		_leer(60); w = v.setze("kompakt", STRASSE, 20.0); s = 48.0; nah = 99.0; li = 0.0
 		for f in 60 * 22: s += 7.5 * DT; _moped(s, sin(f * DT * 2.6) * 1.3, 7.5, hoch); v.schritt(DT); nah = minf(nah, _spalt(w)); li = minf(li, w.vers)
 		_pruef("Wheelie mit Schlenkern" if hoch > 0.0 else "Schlangenlinie ohne Wheelie", nah > 1.0 and li > -.5, "Abstand %.1f m, Versatz nach links %.2f m" % [nah, -li])
 	# 6 Moped kommt auf der eigenen Spur entgegen
@@ -297,8 +307,11 @@ func _parkende() -> void:
 	var schlecht := 0; var pa: Node = leben.parkend; var zahl := 0
 	for i in pa.n:
 		if pa.ort[i].x > 5000.0: continue
-		zahl += 1; var p := Vector2(pa.ort[i].x, pa.ort[i].z); var f: Dictionary = pa.Kat.info(pa.ARTEN[pa.typ[i]]); var h := Vector2(-sin(pa.gier[i]), -cos(pa.gier[i])); var re := Vector2(-h.y, h.x); var u: PackedInt32Array = netz.umkreis(p, 8.0); var x := false
-		for k in range(0, u.size(), 2): if netz.gut[u[k]]: for m in range(maxi(0, u[k + 1] - 4), mini(netz._n[u[k]], u[k + 1] + 5)):
-			var q: Vector2 = netz.flach(u[k], m) - p; if q.dot(h) < f.bug + .85 and q.dot(h) > -f.heck - .85 and absf(q.dot(re)) < f.B * .5 + .85: x = x or Vector2(maxf(maxf(-f.heck - q.dot(h), q.dot(h) - f.bug), 0.0), maxf(absf(q.dot(re)) - f.B * .5, 0.0)).length() < .85
+		zahl += 1; var p := Vector2(pa.ort[i].x, pa.ort[i].z); var f: Dictionary = pa.Kat.info(pa.ARTEN[pa.typ[i]]); var h := Vector2(-sin(pa.gier[i]), -cos(pa.gier[i])); var re := Vector2(-h.y, h.x); var u: PackedInt32Array = netz.umkreis(p, 14.0); var x := false
+		var teile := {}
+		for k in range(0, u.size(), 2):
+			if netz.gut[u[k]]: teile[u[k]] = 1; for c in netz.nx[u[k]]: if netz.gut[c]: teile[c] = 1
+		for t: int in teile: for m in netz._n[t]:
+			var q: Vector2 = netz.flach(t, m) - p; if q.dot(h) < f.bug + .85 and q.dot(h) > -f.heck - .85 and absf(q.dot(re)) < f.B * .5 + .85: x = x or Vector2(maxf(maxf(-f.heck - q.dot(h), q.dot(h) - f.bug), 0.0), maxf(absf(q.dot(re)) - f.B * .5, 0.0)).length() < .85
 		if x: schlecht += 1
 	_pruef("Parkende Autos blockieren keine Spur", schlecht == 0, "%d von %d, vorher entfernt %d" % [schlecht, zahl, leben.geraeumt])

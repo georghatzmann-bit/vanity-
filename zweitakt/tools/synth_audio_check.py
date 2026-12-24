@@ -57,4 +57,15 @@ def aufnahme(name, *args, png=True, fmax=12000, skript=os.path.join(ROOT, "tools
     P = J["log"]; print("  t/s  n/min  Gang Last km/h | LUFS kurz"); w = len(y) / max(P[-1][0], .1)
     for a in range(0, int(P[-1][0])): q = min(P, key=lambda r: abs(r[0] - a - .5)); seg = y[int(a * w):int((a + 1) * w)]; print("  %2d  %6.0f  %d   %.2f  %3.0f  | %.1f" % (a, q[2], q[3], q[4], q[5] * 3.6, lufs(seg)))
     print("%s: %.1f s, %.1f LUFS, Spitze %.2f" % (name, len(x) / fs, lufs(y), np.abs(x).max())); return x, fs, J["log"]
+def kurz(x, fs=SR, sek=3.0):
+    """groesste Kurzzeit-Lautheit (gleitend 3 s, EBU R128) und die groesste Spitze, vierfach ueberabgetastet"""
+    x = np.asarray(x, float); y = kweight(x, fs); c = np.vstack([np.zeros((1, y.shape[1])), np.cumsum(y * y, 0)]); w = int(sek * fs); i = np.arange(0, max(1, len(y) - w + 1), int(.1 * fs)); L = -.691 + 10 * np.log10(np.maximum(((c[np.minimum(i + w, len(y))] - c[i]) / w).sum(1), 1e-15))
+    return float(L.max()), float(np.abs(signal.resample_poly(x, 4, 1)).max())
+FAHRTEN = ["serie", "s50", "turbo125", "duese", "kupplung", "krank", "kette", "jagd", "flammen", "schieben", "umbau"]
+def fahrt(only=None, *args, zusatz=""):
+    """echtes Moped fahren lassen und messen (tools/synth_audio_fahrt.gd). Grenze: Kurzzeit nie ueber -9 LUFS, Spitze unter 1,0"""
+    bad = 0; T = []
+    for n in only or FAHRTEN:
+        x, fs, _ = aufnahme("fahrt_" + n + zusatz, "--fall=" + n, *args, skript=os.path.join(ROOT, "tools", "synth_audio_fahrt.gd")); k, p = kurz(x, fs); gut = k <= -9.0 and p < 1.0; bad += not gut; T.append("%-5s %-10s gesamt %6.1f LUFS  kurz max %6.1f LUFS  Spitze %.2f" % ("ok" if gut else "LAUT", n + zusatz, lufs(x, fs), k, p))
+    print("\n".join(T)); return bad
 def demo(): aufnahme("demo_4_gaenge", "--dur=20", "--teile=zyl_70,aus_reso,zue_vape,kw_verst,ver_21,luf_sport,kup_4,get_4k,kol_einring"); print("->", os.path.join(TMP, "demo_4_gaenge.wav"))

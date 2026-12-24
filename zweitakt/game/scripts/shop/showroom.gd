@@ -312,7 +312,7 @@ func _karte(id: String) -> Control:
 
 # ---------------------------------------------------------------- Händler-Menü
 func open() -> void:
-	_offen = true; _t = 1.0
+	_offen = true; _t = 1.0; var sfx := get_tree().get_first_node_in_group("sfx") if is_inside_tree() else null; if sfx: sfx.play("tuerglocke")
 	if _da: ready_to_show.emit.call_deferred()
 func close() -> void:
 	_offen = false; _vor_weg(); _fokus = ""; _dreht.clear()

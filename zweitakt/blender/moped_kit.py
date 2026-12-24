@@ -65,7 +65,9 @@ class P:
     def xf(s,R=None,t=(0,0,0),S=None):return P(*[(g.xf(R,t,S),m,b) for g,m,b in s.it])
     def mir(s):return P(*[(g.mir(),m,b) for g,m,b in s.it])
     def both(s):return s+s.mir()
-    def re(s,**k):return P(*[(g,k.get(m,m),b) for g,m,b in s.it])
+    def re(s,**k):                                                      # wer 'stahl' umfaerbt, meint auch die Schrauben von bolt()
+        if 'stahl' in k:k.setdefault('schraube',k['stahl'])
+        return P(*[(g,k.get(m,m),b) for g,m,b in s.it])
     @property
     def tris(s):return sum(g.tris for g,_,_ in s.it)
 
@@ -230,23 +232,44 @@ def spring(p0,p1,R,r,turns,n=8,per=20,flat=1.0):
     c=np.stack([R*np.cos(a),R*np.sin(a),h],1);return tube(c,r,n,caps='flat').xf(M,p0)
 
 # ---------------------------------------------------------------- Kleinteile
-def hexa(w,h,ch=.7,hole=0):
-    a=w/2/math.cos(math.pi/6);o=np.stack([a*np.cos(np.arange(6)*math.pi/3),a*np.sin(np.arange(6)*math.pi/3)],1);return ext(o,0,h,ch,k=1,bot=False)
-def bolt(d=6,head=None,k=None,washer=True,shaft=0,typ='hex'):
-    """Schraubenkopf auf z=0, Achse +Z. typ hex|slot|inbus|mutter"""
-    head=head or d*1.67;k=k or d*.68;p=P();z=0
-    if washer:p.add(rev([(d*1.02,0),(d*1.02,d*.15),(d*.96,d*.2),(d*.5,d*.2)],12),'stahl');z=d*.2
+def hexa(w,h,ch=.7,hole=0,beide=False):
+    """Sechskant mit gedrehter Kegelfase: Ecken sind abgerundet wie an einer echten Schraube (ch<=0: glattes Prisma). beide = Fase auch unten (Mutter)"""
+    a=w/2/math.cos(math.pi/6);n=np.arange(12);r=np.where(n%2==0,a,w/2);c,s=np.cos(n*math.pi/6),np.sin(n*math.pi/6)
+    if ch<=0:o=np.stack([a*np.cos(np.arange(6)*math.pi/3),a*np.sin(np.arange(6)*math.pi/3)],1);return ext(o,0,h,0,k=1,bot=False)
+    k=min((a-w/2)*.62+.16*ch,h*.3);kk=.12*ch;rs=lambda R,z:np.stack([R*c,R*s,np.broadcast_to(z,(12,)).astype(float)],1);eck=np.where(n%2==0,1.,0.)
+    L=[rs(r*(.985 if beide else 1),0. if not beide else eck*k+(1-eck)*kk)]
+    if beide:L=[rs(np.full(12,w/2*.955),0.)]+L
+    L+=[rs(r,h-eck*k-(1-eck)*kk),rs(np.full(12,w/2*.955),h)];return clean(join([grid(np.stack(L,1),True,False),cap(np.stack([w/2*.955*c,w/2*.955*s],1),h,True)]))
+_drall=[0]
+def zufallswinkel():
+    """jede Schraube steht anders: goldener Winkel, je Aufruf weiter"""
+    _drall[0]+=1;return (_drall[0]*137.508)%360.
+def gewinde(d,l,n=9):
+    """Gewindeende: Rillen statt glattem Zapfen, Kuppe oben; Achse +z ab 0"""
+    g=max(1,min(4,int(l/(d*.17)+.3)));st=l/g;pr=[]
+    for i in range(g):pr+=[(d*.5,i*st+st*.12),(d*.5,i*st+st*.45),(d*.435,i*st+st*.72),(d*.435,i*st+st*.9)]
+    return rev([(d*.45,0)]+pr+[(d*.40,l+d*.03),(0,l+d*.06)],n)
+def bolt(d=6,head=None,k=None,washer=True,shaft=0,typ='hex',dreh=None,ueber=None,m='schraube',ms=None):
+    """Schraubenkopf auf z=0, Achse +Z. typ hex|slot|inbus|mutter. dreh = Verdrehung in Grad (None: jede anders), ueber = Gewindeueberstand der Mutter in mm, m/ms = Material Kopf/Scheibe"""
+    head=head or d*1.67;k=k or d*.68;p=P();z=0;ms=ms or m
+    if washer:
+        r=max(d*1.02,head*.60);t=max(.8,d*.16);p.add(rev([(r,0),(r,t*.72),(r*.96,t),(d*.5,t)],14),ms);z=t
+    q=P()
     if typ in('hex','mutter'):
-        p.add(hexa(head,k).xf(t=(0,0,z)),'stahl')
-        if typ=='mutter':p.add(rev([(d*.5,z+k-.3),(d*.5,z+k+d*.35),(d*.36,z+k+d*.45),(0,z+k+d*.45)],9),'stahl')
+        q.add(hexa(head,k,1.0,beide=typ=='mutter').xf(t=(0,0,z)),m)
+        if typ=='mutter':q.add(gewinde(d,d*.34 if ueber is None else ueber).xf(t=(0,0,z+k-.2)),m)
+        elif k>3:q.add(rev([(head*.30,z+k-.01),(head*.27,z+k+.28),(0,z+k+.3)],10),m)                                      # Praegung auf dem Kopf (Guetezeichen als flacher Teller)
     elif typ=='slot':
-        r=head*.5;w=max(.9,d*.17);dp=k*.45;th=math.asin(w/2/r);
+        r=head*.5;w=max(.9,d*.17);dp=k*.45;th=math.asin(w/2/r);wo=k*.16
         for s in(0,math.pi):
-            a=np.linspace(th,math.pi-th,8)+s;o=np.stack([r*np.cos(a),r*np.sin(a)],1);p.add(ext(o,z+k-dp,z+k,.35,k=1,bot=False),'stahl')
-        p.add(rev([(r,z),(r,z+k-dp+.01),(0,z+k-dp+.01)],14),'stahl')
+            a=np.linspace(th,math.pi-th,9)+s;o=np.stack([r*np.cos(a),r*np.sin(a)],1);b=o*.80;b[:,1]=np.where(s==0,np.maximum(b[:,1],w/2),np.minimum(b[:,1],-w/2))
+            q.add(clean(join([grid(np.stack([np.c_[o,np.full(9,z+k-dp)],np.c_[o,np.full(9,z+k-wo*1.6)],np.c_[o*[.985,.985],np.full(9,z+k-wo*.8)],np.c_[b,np.full(9,z+k)]],1),True,False),cap(b,z+k,True)])),m)   # Linsenkopf, Kanten gebrochen
+        q.add(rev([(r*.985,z),(r,z+k*.12),(r,z+k-dp+.01),(0,z+k-dp+.01)],16),m)
     else:
-        r=head*.5;hx=np.stack([d*.45*np.cos(np.arange(6)*math.pi/3),d*.45*np.sin(np.arange(6)*math.pi/3)],1);p.add(ext(circle(r,14),z,z+k,.5,[hx],k=1,bot=False),'stahl');p.add(cap(hx,z+k*.4),'schwarz')
-    if shaft:p.add(rev([(d/2,-shaft),(d/2,0)],14),'stahl')
+        r=head*.5;hx=np.stack([d*.45*np.cos(np.arange(6)*math.pi/3),d*.45*np.sin(np.arange(6)*math.pi/3)],1);q.add(ext(circle(r,16),z,z+k,.5,[hx],k=1,bot=False),m);q.add(cap(hx,z+k*.4),'schwarz')
+    if shaft:q.add(rev([(d/2,-shaft),(d/2,0)],14),m)
+    p+=q.xf(rotm((0,0,1),zufallswinkel() if dreh is None else dreh))
+    if 'schraube' in(m,ms):b=(_drall[0]*.6180339+.13)%1.;p=P(*[(g,w,b if w=='schraube' and x is None else x) for g,w,x in p.it])                  # Zustand je Schraube: 30 % blank, 40 % matt grau, 30 % rostig
     return p
 def at(p,pos,d,up=(0,0,1)):return p.xf(aim(d,up),pos)
 
@@ -377,12 +400,14 @@ class Node:
             parts=[]
             for g,b in l:
                 if len(g.T)==0 or len(clean(g).T)==0:print('LEER',s.name,m,g.V.min(0) if len(g.V) else '',g.V.max(0) if len(g.V) else '');continue
-                d=finish(g,s.ang);n=len(d['V']);f2=None
-                if isinstance(b,dict):f2=b.get('uv2');b=b.get('b')
+                d=finish(g,s.ang);n=len(d['V']);f2=None;zu=[0,0]
+                if isinstance(b,dict):f2=b.get('uv2');zu=[b.get('abrieb') or 0,b.get('oel') or 0];b=b.get('b')
+                d['ZU']=None if zu==[0,0] else np.stack([np.broadcast_to(np.asarray(q(d['V'],d['N']) if callable(q) else q,float),(n,)) for q in zu],1).clip(-1,1)
                 d['B']=np.zeros(n) if b is None else (np.asarray(b(d['V']),float) if callable(b) else np.full(n,float(b)));d['UV2']=f2(d['V'],d['N']) if f2 else None;parts.append(d)
             if not parts:continue
             o=np.cumsum([0]+[len(d['V']) for d in parts]);D={k:np.concatenate([d[k] for d in parts]) for k in('V','N','UV','B')};D['T']=np.concatenate([d['T']+o[i] for i,d in enumerate(parts)]);D['mat']=m
             if m in UV2MATS or any(d['UV2'] is not None for d in parts):D['UV2']=np.concatenate([d['UV2'] if d['UV2'] is not None else np.full((len(d['V']),2),.9985) for d in parts])
+            if any(d['ZU'] is not None for d in parts):D['ZU']=np.concatenate([d['ZU'] if d['ZU'] is not None else np.zeros((len(d['V']),2)) for d in parts])   # Abrieb, Oel -> TEXCOORD_2 -> CUSTOM0 (moped_zustand.gdshaderinc)
             s.surf.append(D)
         s.p=P();return s
     @property
@@ -419,13 +444,15 @@ def quat(R):
     else:
         i=int(np.argmax(np.diag(R)));j=(i+1)%3;k=(i+2)%3;s=math.sqrt(1+R[i,i]-R[j,j]-R[k,k])*2;q=[0,0,0,(R[k,j]-R[j,k])/s];q[i]=s/4;q[j]=(R[j,i]+R[i,j])/s;q[k]=(R[k,i]+R[i,k])/s
     return [float(v) for v in q]
-PAL=['chrom','motor','alu','stahl','schwarz','plastik','gummi','reifen','sitz','felge','feder','rot','keramik','messing','heiss','schlauch','spiegel','dekorw','nitro','dekor','dekor2','zeiger','glas2','gummi_flex','edelstahl','titan','hitzeband']   # Reihenfolge = PALETTE in bike_visual.gd (nur hinten anhaengen, moped_teil.gdshader: N)
+PAL=['chrom','motor','alu','stahl','schwarz','plastik','gummi','reifen','sitz','felge','feder','rot','keramik','messing','heiss','schlauch','spiegel','dekorw','nitro','dekor','dekor2','zeiger','glas2','gummi_flex','edelstahl','titan','hitzeband',
+     'schraube','gelbzink','zinkguss','gabelalu','gefraest','rippen','grauguss','bruenier','kette','kasten','kabel','naht']   # Reihenfolge = PALETTE in bike_visual.gd (nur hinten anhaengen, moped_teil.gdshader: N)
 def pack_pal(surf):
     """Alle Palettenmaterialien eines Knotens zu EINER Flaeche 'teil' verschmelzen (Palettennummer in COLOR.a) -> wenige Zeichenaufrufe"""
     A=[d for d in surf if d['mat'] in PAL];B=[d for d in surf if d['mat'] not in PAL]
     if not A:return B
     o=np.cumsum([0]+[len(d['V']) for d in A]);k={q:np.concatenate([d[q] for d in A]) for q in('V','N','UV','B')};k['T']=np.concatenate([d['T']+o[i] for i,d in enumerate(A)]);k['mat']='teil';k['ID']=np.concatenate([np.full(len(d['V']),PAL.index(d['mat'])) for d in A])
     for q in('AO','CV'):k[q]=np.concatenate([d.get(q,np.ones(len(d['V']))) for d in A])
+    if any('ZU' in d for d in A):k['ZU']=np.concatenate([d['ZU'] if 'ZU' in d else np.zeros((len(d['V']),2)) for d in A])
     return [k]+B
 def write_glb(path,nodes,mats,alias={}):
     """nodes: Liste Node (Eltern vor Kindern egal). mats: name->(rgba,metal,rough,emissive). Knotenachsen: lokale Y = Hoch-Achse des Knotens"""
@@ -458,6 +485,7 @@ def write_glb(path,nodes,mats,alias={}):
                 col=np.stack([D.get('AO',np.ones(len(v))),D.get('CV',np.ones(len(v))),D['B'],D['ID']/255. if 'ID' in D else np.ones(len(v))],1);col=(np.clip(col,0,1)*255+.5).astype(np.uint8)
                 at=dict(POSITION=push(v,34962,5126,'VEC3',True),NORMAL=push(nn,34962,5126,'VEC3'),TEXCOORD_0=push(uv,34962,5126,'VEC2'))
                 if 'UV2' in D:at['TEXCOORD_1']=push(D['UV2'].astype(np.float32),34962,5126,'VEC2')
+                if 'ZU' in D:at['TEXCOORD_2']=push(D['ZU'].astype(np.float32),34962,5126,'VEC2')
                 at['COLOR_0']=push(col,34962,5121,'VEC4',norm=True)
                 if D['mat'] not in used:used.append(D['mat'])
                 pr.append(dict(attributes=at,indices=push(D['T'].astype(np.uint32).ravel(),34963,5125,'SCALAR'),material=used.index(D['mat'])))

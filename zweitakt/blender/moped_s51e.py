@@ -149,11 +149,11 @@ S.FORMEN['s51e']=([(0,0,0),(-60,0,0),(-126,4,112),(-172,-4,136),(-234,-20,140),(
 def lenker():return {'stock':S.bar_controls('s51e'),'enduro':S.bar_controls('enduro'),'stummel':S.bar_controls('stummel')}
 def raste_r():
     """rechte Beifahrerraste: klappt nach hinten statt nach vorn, damit sie innen am hochgelegten Auspuff vorbeigeht"""
-    h=V3([113,-437,250]);M=aim(unit((-.02,-.30,.95)))@aim(unit((.10,.30,.95))).T;return S.passpeg(1).xf(M,h-M@h)
+    h=V3([113,-437,250]);M=aim(unit((-.02,-.30,.95)))@aim(unit((.10,.30,.95))).T;return S.passpeg(1,140).xf(M,h-M@h)
 def build(only=None,tausch=None):
     bb=beine() if only is None or any('daempfer'.startswith(k[:8]) for k in only) else {}
     t={'frame.tank':tank,'frame.seitendeckel':lambda:deckel().both(),'frame.rahmen':lambda:S.frame_tubes()+unterzug()+motorschutz(),'abgas':ABGAS,'gabel__stock__o':gabel_o,'kotfluegel__stock__v':blech_v,
-       'scheinwerfer__stock':lampe,'sitzbank__stock':bank,'sitzbank__lang':lambda:bank('lang'),'unterlicht__led':lambda:ledstrip([(-86,96,214),(-86,-40,200),(-86,-190,184)]).both(),'fussrasten__stock__r':lambda:footpeg(122).xf(aim((1,0,.035)),(88,-123,240)),'fussraster_r':raste_r,'ik_pass_foot_r':(200,-437,270),'ik_foot_l':(-150,-123,259),'ik_foot_r':(178,-123,259),'anb_bug':(0,70,180)}
+       'scheinwerfer__stock':lampe,'sitzbank__stock':bank,'sitzbank__lang':lambda:bank('lang'),'unterlicht__led':lambda:ledstrip([(-86,96,214),(-86,-40,200),(-86,-190,184)]).both(),'fussrasten__stock__r':lambda:footpeg(152).xf(aim((1,0,.035)),(88,-123,240)),'fussraster_r':raste_r,'ik_pass_foot_r':(200,-437,270),'ik_foot_l':(-150,-123,259),'ik_foot_r':(178,-123,259),'anb_bug':(0,82,180)}
     if bb:t.update({'daempfer__stock':bb['o'],'daempfer__stock__u':bb['u'],'daempfer__stock__f':bb['f']})
     if only is None or any(k.startswith(('steer','lenker','griffe','spiegel')) or 'lenker'.startswith(k) for k in only):t['lenker']=lenker()
     t.update(tausch or {});return S.build(only,t)

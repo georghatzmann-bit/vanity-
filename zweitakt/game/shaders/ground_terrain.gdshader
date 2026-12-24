@@ -20,13 +20,13 @@ void fragment() {
 		float trk = sumr > .01 && at < 40.0 ? smoothstep(hw + .28, hw - .30, at + edge) * min(sumr, 1.0) : 0.0;
 		c *= 1.0 - trk;
 		if (c.r > .02) {   // Gras: saftig <-> mager/erdig
-			float m = smoothstep(.40, .62, mac + (mid.b - .5) * .3); vec3 tg = mix(vec3(.052, .088, .022), tint, .72);
+			float m = smoothstep(.40, .62, mac + (mid.b - .5) * .3); vec3 tg = mix(vec3(.050, .084, .022), tint, .60);
 			if (m < .98) { Lay l = lay_d(p, 0, 1.25, dist); mixin(A, N, R, O, W, HH, recolor(l, 0, tg), l, c.r * (1.0 - m)); }
 			if (m > .02) { Lay l = lay_d(p, 1, 1.3, dist); mixin(A, N, R, O, W, HH, recolor(l, 1, mix(tg, vec3(.098, .092, .042), .35)), l, c.r * m); }
 		}
 		if (c.g > .02) { Lay l = lay_d(p, 5, 1.6, dist); mixin(A, N, R, O, W, HH, recolor(l, 5, mix(vec3(.105, .070, .042), tint * .72, .7)), l, c.g); }
 		if (c.b > .02) {   // Hof: Pflaster oder alter Asphalt, je Grundstueck wechselnd
-			float s = smoothstep(.47, .50, texture(crack_tex, p / 190.0).b);
+			float s = smoothstep(.478, .492, textureLod(crack_tex, p / 190.0, 5.4).b);   // grob abgetastet: keine kleinen Asphaltinseln im Pflaster
 			vec3 tp = mix(vec3(.17, .165, .155), tint, .55);
 			if (s < .99) { Lay l = lay_1(p.yx, 12, 1.0); l.n = l.n.yx * vec2(-1.0, -1.0); mixin(A, N, R, O, W, HH, recolor(l, 12, tp) * (.85 + .3 * mid.b), l, c.b * (1.0 - s)); }
 			if (s > .01) { Lay l = lay_st(p, 10, 1.4); mixin(A, N, R, O, W, HH, recolor(l, 10, tp * .8), l, c.b * s); }

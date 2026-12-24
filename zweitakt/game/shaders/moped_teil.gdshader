@@ -1,26 +1,27 @@
 shader_type spatial;
 // Moped: alle festen Teile (Chrom, Guss, Stahl, Gummi, Leder, Kunststoff, Reifen ...) in EINEM Material.
-// COLOR.r = grosse Verschattung, .g = Fugen/Hohlkehlen, .b = Sondermaske (Anlassfarben, Schrift, Biegung), .a = Palettennummer
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-const int N = 27;                              // = Laenge von PALETTE (bike_visual.gd) und PAL (blender/moped_kit.py)
+// COLOR.r = grosse Verschattung, .g = Fugen/Hohlkehlen, .b = Sondermaske (Anlassfarben, Schrift, Schraubenzustand ...), .a = Palettennummer
+// CUSTOM0.x = Abrieb, .y = Oel/Falten (wahlfrei). Staub, Oel, Rost, Bremsstaub: moped_zustand.gdshaderinc
+render_mode cull_back, diffuse_burley, specular_schlick_ggx, specular_occlusion_disabled;
+#include "res://shaders/moped_zustand.gdshaderinc"
+const int N = 39;                              // = Laenge von PALETTE (bike_visual.gd) und PAL (blender/moped_kit.py)
 uniform vec4 pal_a[N];                         // rgb (linear), Metall
 uniform vec4 pal_b[N];                         // Rauheit, Detail-Lage, Detail-Staerke, Detail-Massstab
 uniform vec4 pal_c[N];                         // Rauheits-Streuung, Kratzer, Schmutz, Glanz (SPECULAR)
-uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float schmutz : hint_range(0, 1) = 0.35;
+uniform vec4 pal_d[N];                         // Rostneigung, blanke Kanten, truebe Flecken, Wellenlaenge des Korns (mm)
 uniform float nachtlicht = 0.0;                // Tachozeiger leuchtet mit
 uniform float susp = 0.0;                      // Einfederung vorn (Bremszug)
-uniform vec3 dreck : source_color = vec3(0.20, 0.165, 0.125);
-global uniform float wetness;
 varying flat vec4 va;
 varying flat vec4 vb;
 varying flat vec4 vc;
+varying flat vec4 vd;
 varying flat int id;
 
 void vertex() {
 	id = clamp(int(COLOR.a * 255.0 + 0.5), 0, N - 1);
-	va = pal_a[id]; vb = pal_b[id]; vc = pal_c[id];
+	va = pal_a[id]; vb = pal_b[id]; vc = pal_c[id]; vd = pal_d[id];
 	if (id == 23) { VERTEX.y += COLOR.b * susp; }
+	ZUSTAND_VERTEX
 }
 
 vec3 anlass(float t) {                          // Anlassfarben: Stroh - Braun - Violett - Blau - Graublau
@@ -41,41 +42,79 @@ vec3 titan(float t) {                           // Oxidfarben auf Titan: Gold - 
 }
 
 void fragment() {
-	vec2 uv = UV * vb.w;
-	vec4 d = texture(detail, vec3(uv, vb.y));
-	vec4 k = texture(detail, vec3(UV * 0.83 + vec2(0.37, 0.11), 3.0));
-	float ao = COLOR.r;
-	float fuge = 1.0 - COLOR.g;
-	float m = COLOR.b;
-	vec3 a = va.rgb;
-	float metall = va.a;
-	float rauh = vb.x + (d.b - 0.5) * vc.x + (k.b - 0.5) * vc.y;
-	if (id == 0 || id == 14) {                  // Kruemmer: Hitze
-		float t = clamp(m * (id == 0 ? 0.80 : 1.0) + (k.b - 0.5) * 0.14 * step(0.02, m), 0.0, 1.0);
-		vec3 an = anlass(t); an = mix(vec3(dot(an, vec3(0.33))), an, 1.25); a *= mix(vec3(1.0), an, id == 0 ? 0.62 : 0.92); rauh += smoothstep(0.1, 0.6, t) * 0.14;
+	float ao = COLOR.r; float fuge = 1.0 - COLOR.g; float m = COLOR.b;
+	vec3 mn = normalize(zn); vec3 dx = dFdx(zp); vec3 dy = dFdy(zp);
+	Zu z = zustand(ao, fuge, mn, dx, dy);
+	vec4 d = texture(fein, vec3(UV * vb.w, vb.y));
+	vec4 k = texture(fein, vec3(UV * 0.83 + vec2(0.37, 0.11), L_KRATZER));
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 a = va.rgb; float metall = va.a;
+	float reib = clamp(zm.x, 0.0, 1.0); float schon = clamp(-zm.x, 0.0, 1.0); float kr = (1.0 - k.a) * vc.y * (0.4 + alter * 1.6);
+	float rauh = vb.x + (d.b - 0.5) * vc.x + kr * 0.5 + (z.grob - 0.5) * vc.x * 0.5 + vd.z * smoothstep(0.35, 0.8, k.b) * (0.4 + alter);
+	vec2 nm = (d.rg - 0.5) * vb.z + (k.rg - 0.5) * vc.y * 1.3;
+	float spec = vc.w; float hoehe = 0.0; float rostig = vd.x; float schmier = vc.z; float leuchte = 0.0;
+	// Poren und Furchen sind dunkler als die Kuppen
+	a *= mix(1.0, 0.42 + 0.58 * d.a, clamp(vb.z * 0.75, 0.0, 1.0));
+	switch (id) {
+		case 0: case 14: {                      // Chrom, rohes Stahlblech: Anlauffarben nur, wo die Maske Hitze meldet
+			float t = clamp(m * (id == 0 ? 0.80 : 1.0) + (k.b - 0.3) * 0.12 * step(0.02, m), 0.0, 1.0);
+			vec3 an = anlass(t); an = mix(vec3(dot(an, vec3(0.33))), an, 1.25); a *= mix(vec3(1.0), an, id == 0 ? 0.62 : 0.92); rauh += smoothstep(0.1, 0.6, t) * 0.14; } break;
+		case 24: { a *= mix(vec3(1.0), anlass(clamp(m + (k.b - 0.3) * 0.10 * step(0.02, m), 0.0, 1.0)), 0.80); rauh += smoothstep(0.1, 0.6, m) * 0.06; } break;
+		case 25: { a *= titan(clamp(m + (k.b - 0.3) * 0.12, 0.0, 1.0)); } break;
+		case 26: {                              // Hitzeband: Leinwandbindung, am Auslass verkohlt
+			vec2 q = UV * vec2(62.0, 62.0); vec2 f = fract(q) - 0.5; float nah = 1.0 - smoothstep(0.25, 0.9, max(fwidth(q.x), fwidth(q.y)));
+			bool auf = mod(floor(q.x) + floor(q.y), 2.0) < 1.0; nm += (auf ? vec2(f.x * 1.3, f.y * 0.4) : vec2(f.x * 0.4, f.y * 1.3)) * nah * 0.55;
+			float faden = 1.0 - smoothstep(0.30, 0.5, auf ? abs(f.x) : abs(f.y)); a *= mix(0.8, mix(0.45, 1.12, faden), nah) * (0.85 + (z.w.a - 0.5) * 0.5); a = mix(a, vec3(0.020, 0.018, 0.017), m * 0.75); } break;
+		case 7: {                               // Reifen: Flanke mit Zierringen und Rissen, Lauf abgefahren und grau vom Asphalt
+			float r = length(zp.yz); float fl = smoothstep(0.50, 0.80, abs(mn.x)); float weiss = smoothstep(0.7, 1.0, m);
+			vec3 aus = normalize(vec3(0.0, zp.yz)); float ringe = sin(r * 2.0944) * fl * (1.0 - smoothstep(0.86, 0.94, abs(mn.x))) * (1.0 - smoothstep(0.7, 1.6, z.px)) * step(m, 0.05);
+			NORMAL = normalize(NORMAL + in_sicht(aus) * ringe * 0.16);
+			float lauf = 1.0 - fl; a = mix(a, vec3(0.088, 0.087, 0.086), lauf * smoothstep(0.55, 1.0, ao) * (0.35 + 0.5 * z.w.a) * (0.5 + alter)); rauh += lauf * 0.05;
+			a = mix(a, vec3(0.080, 0.080, 0.081), step(0.1, m) * step(m, 0.6) * 0.35); a = mix(a, vec3(0.62), weiss);
+			float bord = smoothstep(0.93, 0.985, abs(mn.x)) * smoothstep(0.60, 0.86, z.w.a) * (1.0 - k.a * 0.55) * alter; a = mix(a, vec3(0.16, 0.155, 0.15), clamp(bord * 1.6, 0.0, 0.7));
+			a = mix(a, vec3(0.074, 0.067, 0.060), fl * alter * z.grob * 0.45); } break;
+		case 8: {                               // Kunstleder: Falten neben Riemen und Naht, Sitzflaeche blank gesessen
+			Zwei f = zwei(L_LACK, zp + 31.0, dx, dy, mn, 1.0 / 118.0); float fa = clamp(0.22 + 1.3 * smoothstep(0.0, 0.30, fuge) + 1.6 * clamp(zm.y, 0.0, 1.0), 0.0, 1.6) * (0.55 + 0.9 * alter);
+			hoehe += (f.t.b - 0.5) * 2.3 * fa + (z.grob - 0.5) * 1.2; float sitz = max(reib, smoothstep(0.75, 0.98, mn.y) * 0.45); rauh -= sitz * 0.09; nm *= 1.0 - sitz * 0.35; a *= mix(1.0, 1.35, smoothstep(0.55, 0.95, mn.y) * alter);
+			rauh += 0.05 * (1.0 - smoothstep(0.0, 0.3, 1.0 - fuge)); schmier *= 0.6; } break;
+		case 27: case 28: {                     // Schrauben: blank, matt grau oder rostig
+			float grau = smoothstep(0.22, 0.38, m); float ro = smoothstep(0.62, 0.80, m + (z.s.a - 0.3) * 0.30) * clamp(alter * 2.4, 0.0, 1.0); a = mix(a, a * vec3(0.50, 0.50, 0.49), grau); rauh = mix(rauh, 0.52, grau); metall = mix(metall, 0.75, grau);
+			a = mix(a, vec3(0.145, 0.062, 0.030) * (0.7 + 0.7 * z.s.r), ro); rauh = mix(rauh, 0.85, ro); metall *= 1.0 - ro * 0.85; } break;
+		case 29: { float be = clamp(m + smoothstep(0.55, 0.9, z.w.a) * 0.45 + fuge * 0.35, 0.0, 1.0) * (0.3 + alter); a = mix(a, vec3(0.20, 0.135, 0.050), be * 0.65); rauh -= be * 0.12; } break;     // Benzinflecken
+		case 32: { a = mix(a, vec3(0.075, 0.055, 0.038), clamp(m + (1.0 - ao) * 0.55 * (0.4 + alter), 0.0, 0.85)); } break;                                                              // verkohlter Oelstaub zwischen den Rippen
+		case 33: { float ring = clamp(m, 0.0, 1.0) * (0.4 + alter); a = mix(a, vec3(0.16, 0.070, 0.030), ring * 0.8); rauh += ring * 0.2; } break;
+		case 38: { rostig += m * 1.5; } break;
+		case 21: { leuchte = nachtlicht * 0.9; } break;
+		default: break;
 	}
-	if (id == 24) { a *= mix(vec3(1.0), anlass(clamp(m + (k.b - 0.5) * 0.10 * step(0.02, m), 0.0, 1.0)), 0.80); rauh += smoothstep(0.1, 0.6, m) * 0.06; }
-	if (id == 25) { a *= titan(clamp(m + (k.b - 0.5) * 0.12, 0.0, 1.0)); }
-	vec2 gewebe = vec2(0.0);
-	if (id == 26) {                             // Hitzeband: Leinwandbindung, am Auslass verkohlt
-		vec2 q = UV * vec2(62.0, 62.0); vec2 f = fract(q) - 0.5; float nah = 1.0 - smoothstep(0.25, 0.9, max(fwidth(q.x), fwidth(q.y)));
-		bool auf = mod(floor(q.x) + floor(q.y), 2.0) < 1.0; gewebe = (auf ? vec2(f.x * 1.3, f.y * 0.4) : vec2(f.x * 0.4, f.y * 1.3)) * nah;
-		float faden = 1.0 - smoothstep(0.30, 0.5, auf ? abs(f.x) : abs(f.y)); a *= mix(0.8, mix(0.45, 1.12, faden), nah) * (0.85 + (k.b - 0.5) * 0.5); a = mix(a, vec3(0.020, 0.018, 0.017), m * 0.75);
-	}
-	if (id == 7) { a = mix(a, vec3(0.62), smoothstep(0.7, 1.0, m)); a *= 1.0 + 0.9 * step(0.2, m) * step(m, 0.6); }
-	if (id == 8) { a *= mix(0.72, 1.06, d.a); }
-	// Dreck setzt sich in Fugen, Wischspuren halten Kanten sauber
-	float s = smoothstep(0.22, 0.85, fuge * (1.0 + (d.b - 0.5) * 0.9 + (k.b - 0.5) * 1.6)) * schmutz * vc.z;
-	a = mix(a, dreck * mix(1.0, 0.35, metall), s);
-	metall *= 1.0 - s * 0.85;
-	rauh = mix(rauh, 0.88, s);
-	rauh = mix(rauh, rauh * 0.45, wetness * (1.0 - fuge) * 0.8);
-	ALBEDO = a * mix(mix(0.80, 0.42, metall), 1.0, smoothstep(0.0, 0.85, ao));
+	// Kanten: Metall blank gerieben, Lack bis aufs Blech, Kunststoff heller
+	float blank = clamp(z.kante * vd.y * (0.25 + alter * 1.1) * (1.0 - schon) * mix(0.4, 1.3, z.w.a) + reib * 0.8 * vd.y, 0.0, 1.0);
+	if (id == 4 || id == 38 || id == 10) {      // Rahmenlack: Abplatzer mit scharfem Rand
+		float t = clamp(blank * 1.15 + z.vornan * alter * 0.22, 0.0, 1.0); float ab = smoothstep(0.0, 0.05, max(z.w.r, z.w.g) - (1.02 - t * 0.75)) * step(0.01, t); a = mix(a, mix(vec3(0.25, 0.25, 0.245), vec3(0.115, 0.042, 0.017), smoothstep(0.35, 0.8, z.s.a + z.grob * 0.6)), ab); metall = mix(metall, 0.35, ab); rauh = mix(rauh, 0.62, ab); hoehe -= ab * 0.08;
+	} else if (metall > 0.4) { a = mix(a, min(a * 1.32, vec3(0.92)), blank * 0.75); rauh = mix(rauh, rauh * 0.55, blank); nm *= 1.0 - blank * 0.6; }
+	else { a = mix(a, a * 1.45 + 0.012, blank * 0.7); rauh = mix(rauh, id == 6 || id == 23 ? rauh * 0.72 : rauh * 0.85, max(blank, reib)); }
+	// Rost: Punkte, dichter in Ecken und unten
+	float rt = rostig * alter * (0.22 + fuge * 0.75 + z.unten * 0.50 + z.kante * 0.35) * mix(0.35, 1.5, z.grob); float rost = smoothstep(0.0, 0.07, z.s.a - (1.02 - clamp(rt, 0.0, 0.75))) * step(0.005, rt);
+	a = mix(a, mix(vec3(0.090, 0.032, 0.014), vec3(0.265, 0.095, 0.030), z.s.r), rost * 0.92); metall *= 1.0 - rost * 0.9; rauh = mix(rauh, 0.88, rost); hoehe += rost * 0.05;
+	// Oel, Bremsstaub, Staub, Schlamm
+	float oel = z.oel * clamp(schmier * 1.1, 0.0, 1.0) * (id == 8 ? 0.0 : 1.0); if (id == 35) { oel = max(oel, 0.55 + 0.3 * z.w.a); }
+	a = mix(a, mix(vec3(0.030, 0.023, 0.018), vec3(0.070, 0.056, 0.042), z.s.r * z.staub), oel * 0.80); metall *= 1.0 - oel * 0.65; rauh = mix(rauh, 0.24 + 0.34 * z.s.r, oel * 0.85); nm *= 1.0 - oel * 0.45;
+	float br = z.brems * clamp(schmier, 0.0, 1.0); a = mix(a, vec3(0.098, 0.083, 0.066) * mix(0.8, 1.2, z.s.r), br); metall *= 1.0 - br * 0.8; rauh = mix(rauh, 0.82, br);
+	float film = z.staub * mix(0.55, 1.0, clamp(schmier, 0.0, 1.0)) * (1.0 - oel * 0.5); float s = z.schlamm * schmier * (1.0 - oel * 0.6);
+	a = mix(a, staubfarbe * mix(1.0, 0.50, wetness), film * mix(0.66, 0.30, wetness)); a = mix(a, dreck * mix(0.72, 0.34, max(wetness, fuge)), s);
+	float fleck = z.w.b * schmutz * (1.0 - wetness) * smoothstep(0.0, 0.8, mn.y + 0.35) * step(rauh, 0.5); a = mix(a, staubfarbe, fleck * 0.12);
+	metall *= (1.0 - s * 0.9) * (1.0 - film * 0.75); rauh = mix(rauh, 0.88, max(s, film * 0.8)); rauh += fleck * 0.10;
+	rauh = mix(rauh, max(rauh * 0.42, 0.07), wetness * (1.0 - fuge) * 0.75);
+	// Fein genug fuer die Entfernung: kleine Neigungen werden Rauheit
+	float korn = max(vd.w, 0.15); float weg = clamp(z.px / korn * 0.5, 0.0, 1.0); rauh = mehr_rauh(rauh, 0.30 * vb.z + kr * 0.05, korn * 2.0, z.px); nm *= 1.0 - weg * weg * 0.6;
+	float eng = smoothstep(0.35, 1.1, length(fwidth(NORMAL))); rauh = max(rauh, eng * 0.30);
+	if (hoehe != 0.0 && z.px < 6.0) { NORMAL = relief(NORMAL, VERTEX, hoehe * (1.0 - smoothstep(2.5, 6.0, z.px))); }
+	NORMAL_MAP = vec3(clamp(vec2(0.5) + nm, vec2(0.0), vec2(1.0)), 1.0);
+	float zu = verdeckt(reflect(-VIEW, NORMAL), ao) * glanz_ao(ao, ndv, rauh);
+	ALBEDO = a * mix(mix(0.62, 1.0, smoothstep(0.0, 0.85, ao)), zu, metall);
 	METALLIC = metall;
 	ROUGHNESS = clamp(rauh, 0.035, 1.0);
-	SPECULAR = vc.w * mix(0.35, 1.0, ao);
-	NORMAL_MAP = vec3(0.5 + (d.rg - 0.5) * vb.z + (k.rg - 0.5) * vc.y * 0.9 + gewebe * 0.55, 1.0);
-	AO = ao;
-	EMISSION = id == 21 ? va.rgb * nachtlicht * 0.9 : vec3(0.0);
-	AO_LIGHT_AFFECT = 0.45;
+	SPECULAR = spec * mix(0.15, 1.0, zu) * (1.0 - 0.45 * max(s, film));
+	AO = mix(ao, ao * ao, 0.55); AO_LIGHT_AFFECT = 0.5;
+	EMISSION = va.rgb * leuchte;
 }

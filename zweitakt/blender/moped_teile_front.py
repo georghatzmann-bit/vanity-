@@ -32,7 +32,7 @@ def cockpit():
     W=196.;e=2.7
     def f(x,z):
         ax=np.abs(x);w=W*(1-.16*np.clip((-z)/150,0,1)**1.6-.20*np.clip((z-60)/230,0,1)**1.5);q=np.minimum(ax/w,1.15);return np.stack([x,34-np.abs(z+5)**1.7*.0062-150*q**e-np.where(z>0,z*.22,0),z],1)
-    h=[(0,262,0),(70,255,60),(116,205,60),(150,120,60),(178,96,14),(186,20,60),(172,-70,60),(120,-138,60),(56,-150,40),(0,-152,0)];o=fillet([q[:2] for q in h],[q[2] for q in h],8);ring=np.concatenate([o,(o[1:-1]*[-1,1])[::-1]]);fl=flaeche(ring,[circle(82.,44)])
+    h=[(0,262,0),(70,255,60),(116,205,60),(150,120,60),(178,96,14),(186,20,60),(172,-70,60),(122,-138,30),(64,-122,50),(0,-114,0)];o=fillet([q[:2] for q in h],[q[2] for q in h],8);ring=np.concatenate([o,(o[1:-1]*[-1,1])[::-1]]);fl=flaeche(ring,[circle(82.,44)])
     from shapely.geometry import Polygon,box
     zz=np.linspace(-220,220,45);tr=Polygon(np.concatenate([np.stack([zz,104+26*np.cos(zz/188*np.pi/2)],1),[(220,400),(-220,400)]]));lo=fl.difference(tr.buffer(0));hi=fl.intersection(tr.buffer(9))
     p=haut(lo,f,14,14,3,'lack','plastik',weg=(0,-400,0));g=lambda x,z:f(x,z)-[0,4.5,0];p+=haut(hi,g,16,16,0,'plexi',weg=(0,-400,0),kante='plastik',rk=1.7)
@@ -68,7 +68,8 @@ def voll():
     from shapely.geometry import Polygon,box
     from shapely.ops import unary_union
     # Umriss der Haelfte in Zeichenkoordinaten (t,z): Nase t=0 ab z=-92 bis Scheibenkante
-    vr=fillet([(268,-80),(236,-102),(176,-160),(100,-248),(38,-370),(8,-480),(-6,-600),(-10,-641)],[0,30,90,160,160,120,60,0],16);v=np.stack([_voll_t(vr[:,0],vr[:,1]),vr[:,1]],1);v[:,0]-=np.linspace(1,0,len(v))**2*v[0,0]
+    vr=fillet([(238,-58),(228,-100),(192,-150),(170,-204),(92,-268),(34,-370),(-4,-480),(-24,-600),(-28,-641)],[0,34,60,60,110,160,120,60,0],16);v=np.stack([_voll_t(vr[:,0],vr[:,1]),vr[:,1]],1)
+    a=np.linspace(0,1,14)[:-1];v=np.concatenate([np.stack([a*(v[0,0]-9),-60-2*a**3],1),fillet([(v[0,0]-9,-62),(v[0,0],-63),tuple(v[2])],[0,5,0],8),v[3:]])      # Bogen ueber dem Schutzblech: Platz fuer Volleinschlag bei voll eingefederter Gabel
     hinten=_seite([(-226,-641),(-256,-560),(-246,-400),(-214,-236),(-112,-104),(-6,-22),(84,56),(128,99),(200,99),(200,-641)],[14,60,120,60,120,120,60,14,2,2])
     hp=Polygon(np.stack([np.clip(hinten[:,0],0,100),hinten[:,1]],1)).buffer(0);fr=Polygon(np.concatenate([v,[(100,-641),(100,140),(0,140)]])).buffer(0)
     def rueck(z):return None

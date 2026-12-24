@@ -6,6 +6,8 @@ extends Node3D
 ##   ragdoll(an, tempo)                 Sturz-Puppe auf Ebene 6 · emote("jubel"|"angst"|"lachen"|"schimpfen"|"winken"|"daumen")
 ##   warte(blickziel)                   freies Stehen am Treffpunkt (atmet, schaut, winkt, tippt) · aufsteigen(sek) sanft aufs Moped
 ##   absteigen(sek)                     runter vom Moped und daneben stehen; Signal abgestiegen
+##   schieben_k                         0..1: laeuft neben dem liegengebliebenen Moped und schiebt (Fahrer links, Haende am Lenker; Mitfahrerin hinten, Haende am Buegel).
+##                                      Kommt von selbst: Moped tot + Gas halten; steigt wieder auf, sobald es laeuft oder bergab davonrollt
 ##   first_person(an)                   Kopf ausblenden (wirft weiter Schatten) · helm("integral"|"jet"|"ohne")
 ##   aussehen({jacke, hose, helm, helm2, handschuhe: "#rrggbb", helm_art, visier, matt, metallic})   leere/fehlende Schluessel = Serie; LOOKS = fertige Vorschlaege
 ##   Eigener Fahrer: Game.state.figur = dieses Dictionary, dann Events.bike_config_changed.emit() – wird sofort uebernommen
@@ -81,7 +83,7 @@ const HAND_L := Vector3(-.130, .080, -.190)   ## Leonies linke Handmitte am Fahr
 const HAND_A := .86                           ## Armstreckung beim Festhalten: etwas gebeugt, damit der Ellbogen am Fahrer vorbeigeht
 const HAND_P := Vector3(1, -.35, 0)             ## dorthin zeigt der Ellbogen (aussen am Fahrer vorbei)
 var _abst := 0.0                         ## so weit lehnt Leonie zurueck, damit die Helme sich nicht beruehren
-const HAND_D := Vector3(-.002, 0, -.025)          ## links steht die Jacke weiter vor
+const HAND_D := Vector3(-.002, 0, -.0265)          ## links steht die Jacke weiter vor
 const HAND_V := Vector3(.45, -.08, -.89)     ## Richtung der Finger, folgt der Rundung des Bauchs
 var _trick_v := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
 var _t := 0.0; var _emo := ""; var _emo_t := 0.0; var _emo_k := 0.0; var _whe_t := 0.0; var _fahrt := 0.0; var _lang := 0.0
@@ -90,6 +92,7 @@ var _wind := Vector3.ZERO; var _sitz := 1.0; var _blick := Vector2.ZERO; var _bl
 # Stehen
 var _stehend := false; var _st_t := 0.0; var _st_was := "schauen"; var _st_w := 1.0; var _handy: MeshInstance3D; var _helm_hand: MeshInstance3D; var _gewicht := 0.0; var _st_yaw := 0.0
 # Sturz
+var schieben_k := 0.0; var _sch_soll := false; var _sch_t := 0.0; var _sch_ph := 0.0; var _sch_v := 0.0; var _sch_kraft := 0.0; var _sch_lang := .45; var _sch_y := 0.0
 var _puppe := false; var _koerper: Array[RigidBody3D] = []; var _kn := PackedInt32Array(); var _kx: Array[Transform3D] = []; var _gelenke: Array[Joint3D] = []; var _nach := 1.0; var _L_alt: Array[Quaternion] = []
 
 # ================================================================ Aufbau
@@ -327,6 +330,7 @@ func update_state(st: RefCounted, dt: float) -> void:
 	_dynamik(st, dt)
 	if kind == "leonie": _ziel_leonie(st, dt)
 	else: _ziel_fahrer(st, dt)
+	_schieb_takt(st, dt)
 	if _auf < 1.0: _aufsteig_mischung(dt)
 	_fertig(dt)
 
@@ -421,6 +425,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	# --- Beine
 	for s: String in ["l", "r"]:
 		var sg := -1.0 if s == "l" else 1.0; var ra_ := fl if s == "l" else fr; var ziel := ra_ + Vector3(0, 0, -.01); var kipp := -.04 - .22 * _steh * clampf(_n.y * 6.0, -1.0, 1.0); var gier := .16 + .10 * _steh; var pol := Vector3(sg * (.30 - .16 * _steh), .45, -1.0)
+		var aus := _platz(s, ziel, kipp, gier, pol); ziel += Vector3(sg * aus.x, 0, -aus.y); pol.x += sg * aus.z
 		if s == "r": kipp -= _bh * .20; ziel.y -= _bh * .012; ziel.z -= .03 * _bh
 		elif _schalt > 0.0: var k := sin(PI * (1.0 - _schalt)); kipp += k * (.34 if _schalt_r > 0.0 else -.34); ziel += Vector3(.012, .018 * _schalt_r, -.045) * k
 		# Fuss runter: im Stand links, beim Rueckwaertsschieben abwechselnd, im Rutschen innen
@@ -486,7 +491,111 @@ func _ziel_leonie(st: RefCounted, dt: float) -> void:
 		if e > .01: ziel = ziel.lerp(z2, smoothstep(0.0, 1.0, e)) + Vector3(sg * .16, 0, .03) * sin(PI * e); vor = vor.slerp(v2.normalized(), e); q = q.lerp(q2, e); pol = pol.lerp(Vector3(sg, -.5, .3), e); gr = f2 if e > .35 else "locker"
 		_fing_ist[s].ziel = gr; _hand(s, ziel, vor, q, pol)
 	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var z := (fl if s == "l" else fr) + Vector3(0, .0, -.015); _bein_ik(s, z, -.03 - .10 * _fest, .14, Vector3(sg * (.42 - .14 * _fest), .40, -1.0))
+		var sg := -1.0 if s == "l" else 1.0; var z := (fl if s == "l" else fr) + Vector3(0, .0, -.015); var pol := Vector3(sg * (.42 - .14 * _fest), .40, -1.0); var aus := _platz(s, z, -.03 - .10 * _fest, .14, pol); _bein_ik(s, z + Vector3(sg * aus.x, 0, -aus.y), -.03 - .10 * _fest, .14, pol + Vector3(sg * aus.z, 0, 0))
+
+# ---------------------------------------------------------------- Platz neben dem Auspuff
+## Hochgelegte Auspuffe laufen da, wo sonst die Wade ist. Dann steht der Fuss weiter vorn auf der Raste, etwas weiter aussen, und das Knie geht auf: so weit wie noetig.
+static var _platz_buch := {}; var _platz_ist := {}; var _platz_key := ""; var _platz_uhr := 0
+## -> (nach aussen, nach vorn, Knie auf) fuer ein Bein auf der Raste
+func _platz(s: String, z: Vector3, kipp: float, gier: float, pol: Vector3) -> Vector3:
+	if s == "l": _platz_uhr -= 1
+	if _platz_uhr < 0 and visual and visual.get("varianten") is Dictionary:
+		_platz_uhr = 30; var key := "%s/%s/%s" % [kind, visual.get("bike"), visual.varianten.get("auspuff", "stock")]
+		if key != _platz_key: _platz_key = key; _platz_ist = _platz_buch.get(key, {})
+	if _platz_key == "": return Vector3.ZERO
+	if not _platz_ist.has(s): _platz_ist[s] = _platz_suchen(s, z, kipp, gier, pol); _platz_buch[_platz_key] = _platz_ist
+	return _platz_ist[s]
+func _platz_suchen(s: String, z: Vector3, kipp: float, gier: float, pol: Vector3) -> Vector3:
+	var sg := -1.0 if s == "l" else 1.0; var raster := {}; var hin := global_transform.affine_inverse()
+	for m: MeshInstance3D in visual.find_children("auspuff__*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.is_visible_in_tree() or String(m.name).contains("flamme"): continue
+		var T := hin * m.global_transform
+		for f in m.mesh.get_surface_count():
+			var vv: PackedVector3Array = m.mesh.surface_get_arrays(f)[Mesh.ARRAY_VERTEX]
+			for n in range(0, vv.size(), 3):
+				var q := T * vv[n]
+				if q.x * sg > .06 and q.y > z.y + .012 and q.y < z.y + .45 and q.z > z.z - .30 and q.z < z.z + .34: raster[Vector3i((q * 50.0).round())] = q
+	if raster.is_empty(): return Vector3.ZERO
+	var pu := PackedVector3Array(raster.values()); var bester := Vector3.ZERO; var alt: Array[Quaternion] = L.duplicate(); var wert := -INF
+	for i: int in 22:                                               # erst grob, dann rund um den besten Wert fein
+		var aus := Vector3((i % 4) * .030, (i / 4 % 2) * .05, (i / 8) * .3) if i < 16 else Vector3(clampf(bester.x + [-.018, .018, -.009, .009, -.0045, .0045][i - 16], 0.0, .10), bester.y, bester.z)
+		_bein_ik(s, z + Vector3(sg * aus.x, 0, -aus.y), kipp, gier, pol + Vector3(sg * aus.z, 0, 0)); _fk(); var frei := .005
+		for g: Array in [["thigh_" + s, "calf_" + s, .080, .060], ["calf_" + s, "foot_" + s, .058, .045], ["foot_" + s, "ball_" + s, .040, .040]]:
+			var A: Vector3 = P[bi[g[0]]]; var AB: Vector3 = P[bi[g[1]]] - A; var ll := AB.length_squared()
+			for q: Vector3 in pu: var t := clampf((q - A).dot(AB) / ll, 0.0, 1.0); frei = minf(frei, q.distance_to(A + AB * t) - lerpf(g[2], g[3], t))
+		var w := frei * 20.0 - aus.x - aus.y * .6 - aus.z * .08      # erst frei, dann so wenig wie moeglich verbiegen
+		if w > wert: wert = w; bester = aus
+		if i == 0 and frei >= .004: break
+	for i in L.size(): L[i] = alt[i]
+	_fk(); return bester
+
+# ---------------------------------------------------------------- Schieben (Motor tot)
+const SCHIEB_AB := .85                    ## Sekunden zum Ab- und Aufsteigen
+const SCHIEB_SCHRITT := Vector2(.34, .70) ## Schrittlaenge bei 0 und bei 2,5 m/s
+## Muss geschoben werden? Am eigenen Moped sagt es die Physik (_liegt), bei Mitspielern der tote Motor
+func _schieb_noetig(st: RefCounted) -> bool:
+	var p := get_parent(); var tot: bool = p.get("_liegt") == true if p and p.get("remote") == false and p.get("_liegt") != null else not st.engine_on
+	if not tot or st.crashed or st.airborne or st.wheelie or absf(st.lean) > .6 or st.trick != "": return false
+	var v := absf(float(st.speed)); return v < 3.4 if _sch_soll else v < 2.9 and st.throttle > .3 and st.contact_f and st.contact_r
+
+func _schieb_takt(st: RefCounted, dt: float) -> void:
+	var an := _schieb_noetig(st); _sch_t = _sch_t + dt if an != _sch_soll else 0.0
+	if _sch_t > (.12 if an else .30): _sch_soll = an; _sch_t = 0.0; if not an: _nv = Vector3.ZERO
+	if not _sch_soll and schieben_k <= 0.0: return
+	schieben_k = move_toward(schieben_k, 1.0 if _sch_soll else 0.0, dt / SCHIEB_AB)
+	if schieben_k <= 0.0: return
+	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_schieben(st, dt)
+	if schieben_k >= 1.0: return
+	# Ueberblenden Sitz <-> Schieben: das aeussere Bein schwingt ueber die Bank, die Haende bleiben am Lenker
+	var k := smoothstep(.08, .95, schieben_k); var bo := sin(PI * clampf((schieben_k - .05) / .85, 0.0, 1.0)); var l := kind == "leonie"
+	for i in L.size(): L[i] = zl[i].slerp(L[i], k)
+	wurzel = zw.lerp(wurzel, k) + Vector3(0, (.24 if l else .15) * bo, 0)
+	for s: String in (["l", "r"] if l else ["r"]):
+		var sg := -1.0 if s == "l" else 1.0; L[bi["thigh_" + s]] = Quaternion(Vector3.BACK, sg * bo * (.80 if l else 1.20)) * Quaternion(Vector3.RIGHT, -bo * (.15 if l else .55)) * L[bi["thigh_" + s]]; L[bi["calf_" + s]] = L[bi["calf_" + s]] * Quaternion(Vector3.RIGHT, -bo * (.35 if l else .75))
+	_fk(); _schieb_haende(1.0 if not l else smoothstep(.45, .9, schieben_k))
+
+## Hoehe des Bodens unter (x, z) im Figurraum, folgt der Strasse auch am Berg (beide Aufstandspunkte)
+func _boden_lang(st: RefCounted, x: float, z: float) -> float:
+	if not (st.contact_f and st.contact_r): return _boden(st, x, z)
+	var i: Transform3D = (st.transform as Transform3D).affine_inverse(); var a: Vector3 = i * (st.pos_r as Vector3); var b: Vector3 = i * (st.pos_f as Vector3)
+	if absf(a.y) > .5 or absf(b.y) > .5 or absf(a.z - b.z) < .5: return _boden(st, x, z)
+	var n: Vector3 = Vector3.UP * (st.transform as Transform3D).basis; return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z) - n.x / maxf(n.y, .3) * (x - a.x)
+
+func _pose_schieben(st: RefCounted, dt: float) -> void:
+	var l := kind == "leonie"; var v := float(st.speed); _sch_v = _weich(_sch_v, v, dt, 9.0); var va := absf(_sch_v); var geht := smoothstep(.06, .45, va)
+	_sch_kraft = _weich(_sch_kraft, clampf(float(st.throttle), 0.0, 1.0) * (1.0 - .45 * clampf(va / 2.5, 0.0, 1.0)) + clampf(float(st.pitch), 0.0, .2) * 1.5, dt, 4.0)
+	# Schrittfolge haengt am Weg, nicht an der Zeit: so rutscht kein Fuss
+	var schritt := lerpf(SCHIEB_SCHRITT.x, SCHIEB_SCHRITT.y, clampf(va / 2.5, 0.0, 1.0)) * (.94 if l else 1.0); _sch_ph = fposmod(_sch_ph + _sch_v * dt / (2.0 * schritt), 1.0); var stand := lerpf(.66, .58, clampf(va / 2.5, 0.0, 1.0)); var A := stand * schritt * geht
+	var ph := _sch_ph * TAU + (1.1 if l else 0.0); var wipp := cos(ph * 2.0) * .016 * geht; var wieg := sin(ph) * .016 * geht
+	var gl := _marke("ik_hand_l").origin; var gr := _marke("ik_hand_r").origin; var hl := _marke("ik_pass_hand_l").origin; var hr := _marke("ik_pass_hand_r").origin
+	# Standplatz: Fahrer links neben dem Tank, Mitfahrerin hinter dem Ruecklicht
+	var x0 := -.43; var z0 := gl.z + .50
+	if l: x0 = 0.0; z0 = (hl.z + hr.z) * .5 + .74
+	_sch_y = _weich(_sch_y, _boden_lang(st, x0, z0), dt, 14.0) if schieben_k > .05 else _boden_lang(st, x0, z0)
+	var steh: float = _hip0.y + float(masse.get("sohle", .027)) - .045 - .050 * geht - .055 * _sch_kraft; var h := Vector3(x0 + wieg, _sch_y + steh + wipp, z0 - .03 * _sch_kraft)
+	var N := (.34 + .20 * _sch_kraft) if not l else (.42 + .26 * _sch_kraft); var roll := .20 if not l else 0.0; var yaw := (.34 if not l else 0.0) + sin(ph) * .06 * geht; var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y; var zl := gl if not l else hl; var zr := gr if not l else hr
+	var wl := zl + Vector3(0, .045, .075); var wr_ := zr + Vector3(0, .045, .075)
+	for i in 6:                                                                        # so weit vorbeugen, bis beide Haende bequem hinkommen
+		_oberkoerper(h, N, roll, yaw, .06); var zu := maxf(P[bi.upperarm_l].distance_to(wl), P[bi.upperarm_r].distance_to(wr_)) - (.93 if not l else .90) * al
+		if zu <= .002: break
+		N += zu * 1.1; roll += zu * (.55 if not l else 0.0); h.x += zu * (.25 if not l else 0.0); h.z -= zu * .30
+	_kopf((-.10 if not l else .32 * (1.0 - .6 * _sch_kraft)) + sin(_t * .5) * .16, -.02 - float(st.pitch) * .3 + (.10 if l else 0.0), -float(st.lean) * .5)
+	_schieb_haende(1.0)
+	for s: String in ["l", "r"]:
+		var sg := -1.0 if s == "l" else 1.0; var p := fposmod(_sch_ph + (0.0 if s == "l" else .5) + (.18 if l else 0.0), 1.0); var zf := 0.0; var hoch := 0.0; var kipp := 0.0
+		if p < stand: var q := p / stand; zf = lerpf(-A, A, q); kipp = lerpf(.26, 0.0, smoothstep(0.0, .22, q)) * geht - .62 * smoothstep(.62, 1.0, q) * geht
+		else: var q := (p - stand) / (1.0 - stand); zf = lerpf(A, -A, smoothstep(0.0, 1.0, q)); hoch = sin(PI * q) * (.055 + .035 * geht) * geht; kipp = lerpf(-.62, .26, smoothstep(.05, .8, q)) * geht
+		var breit := (.085 if l else .075) + .035 * (1.0 - geht); var x := x0 + sg * breit + (.0 if l else -.03); var z := z0 + (.10 + .16 * _sch_kraft) * lerpf(.55, 1.0, geht) + zf + (0.0 if geht > .5 else sg * .06 * (1.0 - geht * 2.0)); if kipp > 0.0: hoch += .012 * kipp
+		_bein_ik(s, Vector3(x, _boden_lang(st, x, z) + hoch, z), kipp, .10, Vector3(sg * .10, .15, -1.0))
+
+## Haende an Lenker (Fahrer) bzw. Haltebuegel (Mitfahrerin). k = 0..1 von der jetzigen Handlage dorthin
+func _schieb_haende(k: float) -> void:
+	var l := kind == "leonie"
+	for s: String in ["l", "r"]:
+		var sg := -1.0 if s == "l" else 1.0; var m := _marke(("ik_pass_hand_" if l else "ik_hand_") + s); var ziel := m.origin + Vector3(0, .012, .008); var qx := Vector3(sg, 0, 0) if l else m.basis.x.normalized() * sg; var vor := Vector3(0, -.38, -.92).normalized(); var pol := Vector3(sg * .85, -.70, .35)
+		if not l: vor = (Vector3(.55, -.40, -.75) if s == "r" else Vector3(.10, -.45, -.88)).normalized(); pol = Vector3(-.9, -.45, .5) if s == "l" else Vector3(.15, -1.0, .35)
+		if k < 1.0: var h: int = bi["hand_" + s]; var ax: Basis = _handachse[s]; ziel = (P[h] + R[h] * (ax * Vector3(.082, 0, .030))).lerp(ziel, k); vor = (R[h] * ax.x).slerp(vor, k); qx = (R[h] * ax.y).lerp(qx, k)
+		_schulter(s, .05, .20 + .10 * _sch_kraft); _fing_ist[s].ziel = "lenker"; _hand(s, ziel, vor.normalized(), qx, pol)
 
 # ---------------------------------------------------------------- Aufsteigen
 func aufsteigen(sek := 1.5) -> void:
@@ -512,7 +621,7 @@ func _aufsteig_mischung(dt: float) -> void:
 
 # ================================================================ Stehen und Warten
 func warte(ziel: Node3D = null) -> void:
-	_stehend = true; blickziel = ziel; _st_t = 0.0; _st_was = "schauen"; _sitz = 0.0
+	schieben_k = 0.0; _sch_soll = false; _stehend = true; blickziel = ziel; _st_t = 0.0; _st_was = "schauen"; _sitz = 0.0
 	if skel and kind == "leonie": helm("ohne"); _helm_in_hand()
 
 func _helm_in_hand() -> void:
@@ -615,7 +724,7 @@ func ragdoll(an: bool, tempo := Vector3.ZERO) -> void:
 
 func _puppe_bauen(tempo: Vector3) -> void:
 	if not is_inside_tree(): return
-	_puppe = true; _emo = "angst"; _emo_k = 1.0; _emo_t = 1.5; _stehend = false; _auf = 1.0; var T := global_transform; var bq := T.basis.orthonormalized().get_rotation_quaternion(); var ziel_R: Array[Quaternion] = []; var ziel_P := P.duplicate(); var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel
+	schieben_k = 0.0; _sch_soll = false; _sch_t = 0.0; _puppe = true; _emo = "angst"; _emo_k = 1.0; _emo_t = 1.5; _stehend = false; _auf = 1.0; var T := global_transform; var bq := T.basis.orthonormalized().get_rotation_quaternion(); var ziel_R: Array[Quaternion] = []; var ziel_P := P.duplicate(); var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel
 	_fk(); for i in R.size(): ziel_R.append(R[i])
 	ziel_P = P.duplicate(); var welt: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root; var pm := PhysicsMaterial.new(); pm.friction = .62; pm.bounce = .08
 	# Mittelstellung: daran haengen die Gelenkgrenzen

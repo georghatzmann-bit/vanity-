@@ -263,6 +263,7 @@ def art(b,m):
 def stil(b,m,F,D):
     i=b['i'];r=R(i);c=np.array(m['c']);s=Welt();s.r=r;s.i=i;s.k=art(b,m);s.c=c;s.alt=min(np.hypot(*(c-MARKT)),np.hypot(*(c-SCHLEG)))<230;s.poi=m.get('poi',[]);s.gew=c[1]<-1050 and c[0]>300 and s.k in('halle','zweck','haus','silo','technik')
     s.putz=hx(r.w(PUTZ));j=r(.94,1.04);s.putz=tuple(int(min(236,x*j)) for x in s.putz);s.seed=r.i(0,256)
+    if s.k in('halle','zweck'):g=sum(s.putz)/3;s.putz=tuple(int(.28*x+.72*min(228,g*1.06+d)) for x,d in zip(s.putz,(3,0,-6)))      # Maerkte, Schulen, Hallen: gebrochenes Weiss oder Grau statt Rosa und Gelb
     q=r();s.rahmen=(0 if q<.62 else 1 if q<.86 else 4) if s.alt else (0 if q<.70 else 1 if q<.82 else 2 if q<.95 else 3)
     s.fach=False;big=max((f['ar'] for f in D),default=0);steil=any(f['ty']==2 and f['tan']>.6 for f in D)
     if s.alt and s.k in('haus','scheune') and steil and b['e']>3.4 and m['a']>45:s.fach=r.p(.46 if s.k=='haus' else .40)

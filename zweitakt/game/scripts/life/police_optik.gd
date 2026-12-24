@@ -44,7 +44,7 @@ func setup(wagen: AnimatableBody3D) -> void:
 	add_child(_schein)
 	_rueck = OmniLight3D.new(); _rueck.position = Vector3(0, .85, 2.45); _rueck.light_color = Color(1, .05, .02); _rueck.omni_range = 3.4; _rueck.light_specular = .1; _rueck.visible = false; add_child(_rueck)
 	_motor = Sfx.loop("auto_diesel", self); _rollen = Sfx.loop("auto_rollen", self); _horn = Sfx.loop("sirene", self, 0.0, false); _horn.position = Vector3(0, .6, -2.0); _quietsch = Sfx.loop("reifen_quietschen", self, -80.0, false)
-	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn]: p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
+	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn]: p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED      # eigener Doppler in _klang: die Kamera meldet kein Tempo
 	_koll = AnimatableBody3D.new(); _koll.collision_layer = 0; _koll.collision_mask = 0; _koll.sync_to_physics = false; _koll.top_level = true; _koll.set_meta("surface", "stoff"); _koll.set_meta("velocity", Vector3.ZERO); var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = .24; k.height = 1.78; c.shape = k; c.position.y = .92; _koll.add_child(c); add_child(_koll)
 
 func _figuren() -> void:
@@ -90,20 +90,32 @@ func _leuchten(dt: float) -> void:
 func _ton_aus() -> void:
 	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn, _quietsch]: if p.playing: p.stop()
 
+var _dop := 1.0; var _d_alt := -1.0; var _hinter := 0.0; var _strahl := 0.0; var _war_kelle := false; var _war_blau := false; var _funk := 6.0
 func _klang(dt: float) -> void:
-	var v := absf(w.v); var weit := _d > 260.0
+	var v := absf(w.v); var weit := _d > 260.0; _dop = Sfx.doppler(_dop, _d_alt, _d, dt); _d_alt = _d
+	# Haus dazwischen: Horn dumpfer und leiser. Viermal je Sekunde ein Strahl vom Ohr zum Wagen
+	_strahl -= dt
+	if _strahl <= 0.0 and _hv > .01 and _d < 500.0:
+		_strahl = .25; var ohr := get_viewport().get_camera_3d()
+		if ohr: var q3 := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.9, 0), ohr.global_position, 1); set_meta("zu", not get_world_3d().direct_space_state.intersect_ray(q3).is_empty())
+	_hinter = lerpf(_hinter, 1.0 if get_meta("zu", false) else 0.0, 1.0 - exp(-dt * 4.0))
+	# Kelle raus: kurzes Anhaltesignal. Blaulicht an und danach ab und zu: Funkgeraet (nur in der Naehe zu hoeren)
+	var kelle: bool = w.get_meta("kelle", false); if kelle and not _war_kelle and _d < 300.0: Sfx.go("anhaltesignal", global_position + Vector3(0, 1.4, 0), -2.0); Sfx.go("kelle", global_position + Vector3(0, 1.2, 0))
+	_war_kelle = kelle; _funk -= dt
+	if (w.sonder and not _war_blau) or (_funk <= 0.0 and (w.sonder or _z != "drin")): _funk = randf_range(7.0, 18.0); if _d < 40.0: Sfx.go("funk", global_position + Vector3(0, 1.1, 0))
+	_war_blau = w.sonder
 	# Automatik: Drehzahl aus Tempo und Gang, faellt beim Schalten
 	var stufen := [0.0, 5.2, 10.4, 16.0, 22.5, 30.0, 99.0]; while _gang < 6 and v > stufen[_gang] * (1.0 + .28 * w.gas): _gang += 1
 	while _gang > 1 and v < stufen[_gang - 1] * .72: _gang -= 1
 	var zd := 780.0 if v < .4 else lerpf(1250.0, 2350.0 + 1500.0 * w.gas, clampf(v / maxf(stufen[_gang] * (1.0 + .28 * w.gas), 1.0), 0.0, 1.0)); _drehz = lerpf(_drehz, zd, 1.0 - exp(-dt * 5.0))
 	var motor_an: bool = not weit and not (w.parken and v < .1 and not w.sonder)
 	if _motor.playing != motor_an: _motor.play(randf()) if motor_an else _motor.stop()
-	_motor.pitch_scale = clampf(_drehz / 1500.0, .5, 2.6); _motor.volume_db = -7.0 + 7.0 * w.gas + clampf(_drehz - 900.0, 0.0, 2600.0) / 2600.0 * 3.0
+	_motor.pitch_scale = clampf(_drehz / 1500.0, .5, 2.6) * _dop; _motor.volume_db = -7.0 + 7.0 * w.gas + clampf(_drehz - 900.0, 0.0, 2600.0) / 2600.0 * 3.0
 	if _rollen.playing != (motor_an and v > 1.0): _rollen.play(randf()) if motor_an and v > 1.0 else _rollen.stop()
-	_rollen.pitch_scale = clampf(.55 + v / 26.0, .5, 1.8); _rollen.volume_db = linear_to_db(clampf(v / 19.0, .01, 1.3)) - 2.0
+	_rollen.pitch_scale = clampf(.55 + v / 26.0, .5, 1.8) * _dop; _rollen.volume_db = linear_to_db(clampf(v / 19.0, .01, 1.3)) - 2.0
 	_hv = move_toward(_hv, 1.0 if bool(w.get_meta("ton", false)) else 0.0, dt * 5.0); var horn := _hv > .01 and _d < 700.0
 	if _horn.playing != horn: _horn.play() if horn else _horn.stop()
-	_horn.volume_db = 5.0 + linear_to_db(maxf(_hv, .001))
+	_horn.volume_db = 5.0 + linear_to_db(maxf(_hv, .001)) - 7.0 * _hinter; _horn.pitch_scale = _dop; _horn.attenuation_filter_cutoff_hz = lerpf(6500.0, 1300.0, _hinter)
 	var q := clampf(maxf(float(w.schlupf) * 2.4, (float(w.bremse) - .82) * 2.2 if v > 5.0 else 0.0), 0.0, 1.0)
 	if _quietsch.playing != (q > .05): _quietsch.play(randf()) if q > .05 else _quietsch.stop()
 	_quietsch.volume_db = -6.0 + linear_to_db(maxf(q, .001)); _quietsch.pitch_scale = .82 + .2 * q

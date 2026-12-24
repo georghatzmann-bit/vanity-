@@ -54,7 +54,35 @@ func gegenueber(n: Netz, c: int, ich_lang: bool) -> PackedInt32Array:
 			var e := gegen(n, n.von[c]); if e >= 0: for o in hin[e]: if not b.has(o) and n.von[o] != n.von[c]: b.append(o)
 		elif not ich_lang:
 			var e := gegen(n, n.nach[c]); if e >= 0: for o in n.nx[e]: if absf(n.winkel[o]) > 70.0 and not b.has(o) and n.nach[o] != n.nach[c]: b.append(o)
+	# Bahnen dicht daneben, die in der Karte nicht als Konflikt stehen (zwei Einmuendungen kurz hintereinander)
+	if not ich_lang or absf(n.winkel[c]) > 50.0:
+		var mitte := n.flach(c, n._n[c] / 2)
+		for o in range(n.spuren, n.teile.size()):
+			if o == c or b.has(o) or n.von[o] == n.von[c] or n.nach[o] == n.nach[c] or not ich_lang and absf(n.winkel[o]) <= 50.0: continue
+			if n.flach(o, n._n[o] / 2).distance_squared_to(mitte) > 484.0 or n.kf[c].any(func(f): return int(f[0]) == o): continue
+			if _dicht(n, c if ich_lang else o, o if ich_lang else c): b.append(o)
 	m[c] = b; return b
+func _dicht(n: Netz, langer: int, o: int) -> bool:
+	var wege: Array = []
+	for t: int in [langer, o]:
+		var w := PackedVector2Array(); var z := n.nach[t]; var a := n.von[t]
+		for k in range(maxi(0, n._n[a] - 1 - int((7.0 if t == langer else 2.0) * n._st[a])), n._n[a], 2): w.append(n.flach(a, k))      # das Heck haengt noch davor
+		for k in range(0, n._n[t], 2): w.append(n.flach(t, k)); if t == langer: w.append(n.flach(t, k) + n.richtung(t, k / n._st[t]) * 5.2)      # und die Nase ragt ueber den Bogen hinaus
+		for k in range(0, mini(n._n[z], int(5.0 * n._st[z])), 2): w.append(n.flach(z, k))
+		wege.append(w)
+	for p: Vector2 in wege[0]: for q: Vector2 in wege[1]: if p.distance_squared_to(q) < 14.5: return true
+	return false
+## Liegt eine zweite Spur in derselben Richtung daneben?
+var _neb := {}
+func nachbar(n: Netz, t: int) -> bool:
+	if _neb.has(t): return _neb[t]
+	var ja := false
+	for a: int in [n._n[t] / 4, n._n[t] * 3 / 4]:
+		var p := n.flach(t, a); var r := n.richtung(t, a / n._st[t]); var u := n.umkreis(p, 5.0)
+		for i in range(0, u.size(), 2):
+			if u[i] == t: continue
+			for m in range(maxi(0, u[i + 1] - 4), mini(n._n[u[i]], u[i + 1] + 5)): if n.flach(u[i], m).distance_squared_to(p) < 25.0 and n.richtung(u[i], m / n._st[u[i]]).dot(r) > .8: ja = true; break
+	_neb[t] = ja; return ja
 func eng_kurvig(t: int) -> bool: return _scharf.has(t) and (_scharf[t] as PackedByteArray).count(1) > 3
 
 # ================================================================ Kreisverkehr
@@ -97,13 +125,23 @@ func _haltelinie(n: Netz, c: int) -> float:
 
 # ================================================================ Buslinie
 ## Die gebackene Linie nahm auch 4-m-Gassen. Hier: dieselben Haltestellen in derselben Reihenfolge, aber nur Strassen und Kurven, durch die ein 12-m-Bus passt.
+## Kommt ein 12 m langer Wagen um diese Ecke, ohne eine Hauswand zu streifen? (gemerkt)
+var _passt := {}
+func bus_passt(n: Netz, c: int) -> bool:
+	if not _passt.has(c): _passt[c] = _bus_passt(n, c)
+	return _passt[c]
 func _bus_passt(n: Netz, c: int) -> bool:
-	var a := n.von[c]; var b := n.nach[c]; var platz := 1.75 if absf(n.winkel[c]) < 50.0 else 2.3
-	for x: Array in [[a, maxi(0, n._n[a] - 1 - int(8.0 * n._st[a])), n._n[a]], [c, 0, n._n[c]], [b, 0, mini(n._n[b], int(9.0 * n._st[b]))]]:
-		for k in range(x[1], x[2], 2):
-			var p := n.flach(x[0], k); if not haus_nah(p): continue
-			var r := n.richtung(x[0], k / n._st[x[0]]); var re := Vector2(-r.y, r.x)
-			if minf(wand_rechts(p, re), wand_rechts(p, -re)) < platz: return false
+	var a := n.von[c]; var b := n.nach[c]; var weg := PackedVector2Array(); var scharf_ := absf(n.winkel[c]) >= 50.0; var i0 := maxi(0, n._n[a] - 1 - int(12.0 * n._st[a]))
+	for k in range(i0, n._n[a]): weg.append(n.flach(a, k))
+	for k in n._n[c]: weg.append(n.flach(c, k))
+	for k in mini(n._n[b], int(14.0 * n._st[b])): weg.append(n.flach(b, k))
+	if not range(0, weg.size(), 3).any(func(k): return haus_nah(weg[k])): return true
+	# die Achsen folgen dem Weg; der Kasten schneidet dazwischen die Ecke ab, Nase und Heck schwenken aus
+	for k in range(0, weg.size()):
+		var h := weg[maxi(0, k - 3)]; var v := weg[mini(weg.size() - 1, k + 3)]; var r := (v - h).normalized(); var re := Vector2(-r.y, r.x); var m := (h + v) * .5
+		for u: float in [-6.3, -4.4, -2.2, 0.0, 2.2, 4.2, 5.6]:
+			var p := m + r * u
+			if haus_nah(p) and (_drin(p) or minf(wand_rechts(p, re), wand_rechts(p, -re)) < (1.6 if scharf_ else 1.45)): return false
 	return true
 func _buslinie(n: Netz) -> void:
 	for x in n.bus.get("linie", []): bus.append(int(x))
@@ -114,7 +152,7 @@ func _buslinie(n: Netz) -> void:
 	if folge.size() < 3: return
 	var a := AStar2D.new()
 	for t in n.spuren: if float(n.teile[t].w) >= 4.95 and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2))
-	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and _bus_passt(n, c): a.connect_points(n.von[c], n.nach[c], false)
+	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and bus_passt(n, c): a.connect_points(n.von[c], n.nach[c], false)
 	var o := PackedInt32Array(); var weg := func(x: int, y: int) -> PackedInt64Array: return a.get_id_path(x, y) if a.has_point(x) and a.has_point(y) else PackedInt64Array()
 	var i := 0; var start := folge[0]; var akt := start
 	while i < folge.size():
@@ -140,13 +178,17 @@ func _schleifen(n: Netz) -> void:
 ## Wo ein Bus oder Sattelzug abbiegt, halten die Wartenden weiter hinten, damit er herumkommt
 func _schwenk(n: Netz) -> void:
 	var da := {}
-	for c in bus: if c >= n.spuren: da[c] = 8.6
+	for c in bus: if c >= n.spuren: da[c] = 10.2
 	for c in range(n.spuren, n.teile.size()): if not da.has(c) and int(n.teile[n.von[c]].rang) >= 2 and int(n.teile[n.nach[c]].rang) >= 2: da[c] = 9.0 if n.winkel[c] < 0.0 else 6.5
 	for c: int in da:
 		if absf(n.winkel[c]) < 25.0 or ring_von[c] >= 0 or ring_ein[c] >= 0: continue
-		var weg := PackedVector2Array(); var z := n.nach[c]
+		var weg := PackedVector2Array(); var innen := PackedVector2Array(); var z := n.nach[c]
+		if not c in bus and absf(n.winkel[c]) > 60.0 and nachbar(n, n.von[c]): da[c] = 16.0        # zwei Spuren biegen nebeneinander ab: der Auflieger schneidet nach innen
 		for k in range(0, n._n[c], 2): weg.append(n.flach(c, k))
 		for k in range(0, mini(n._n[z], int(9.0 * n._st[z])), 2): weg.append(n.flach(z, k))
+		if not c in bus and absf(n.winkel[c]) > 50.0:                                             # der Auflieger schneidet die Kurve nach innen
+			for x: Array in [[c, n._n[c] / 2, n._n[c]], [z, 0, mini(n._n[z], int(9.0 * n._st[z]))]]:
+				for k in range(x[1], x[2], 2): var ri := n.richtung(x[0], k / n._st[x[0]]); innen.append(n.flach(x[0], k) + Vector2(-ri.y, ri.x) * signf(n.winkel[c]) * 1.4 * (1.0 if x[0] == c else 1.0 - k / (9.5 * n._st[z])))
 		var vo := n.von[c]                                                                        # die Nase eines Busses ist 5 m weiter vorn und schwenkt mit
 		for x: Array in [[vo, maxi(0, n._n[vo] - 1 - int(5.0 * n._st[vo])), n._n[vo]], [c, 0, n._n[c]]]: for k in range(x[1], x[2], 2): weg.append(n.flach(x[0], k) + n.richtung(x[0], k / n._st[x[0]]) * 5.2)
 		var nahe := {}
@@ -155,9 +197,10 @@ func _schwenk(n: Netz) -> void:
 		for t: int in nahe:
 			if t == n.von[c] or n.teile[t].j: continue
 			var frei := 0.0
-			for m in range(n._n[t] - 1, maxi(0, n._n[t] - 1 - int(8.0 * n._st[t])), -1):
+			for m in range(n._n[t] - 1, maxi(0, n._n[t] - 1 - int(10.0 * n._st[t])), -1):
 				var p := n.flach(t, m); for q in weg: if p.distance_squared_to(q) < float(da[c]): frei = (n._n[t] - 1 - m) / n._st[t] + .6; break
-			if frei > .7: for x in n.nx[t]: n.zurueck[x] = maxf(n.zurueck[x], minf(frei, 6.0))
+				for q in innen: if p.distance_squared_to(q) < 5.8: frei = maxf(frei, (n._n[t] - 1 - m) / n._st[t] + .6); break
+			if frei > .7: for x in n.nx[t]: n.zurueck[x] = maxf(n.zurueck[x], minf(frei, 8.0))
 
 # ================================================================ Gabelungen
 func _gabeln(n: Netz) -> void:

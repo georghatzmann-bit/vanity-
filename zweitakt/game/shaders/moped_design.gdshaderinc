@@ -1,5 +1,5 @@
 // Lackdesigns fuer JEDES Moped: Projektion von der Seite im Modellraum, keine eigenen UVs noetig. Regie: scripts/bike/bike_anbau.gd
-// Einbau im Lack-Shader: #include, dsg_vertex(VERTEX, NORMAL) im Vertex-Teil, DSG_FRAGMENT als letzte Zeile im Fragment-Teil.
+// Einbau im Lack-Shader: nach moped_zustand.gdshaderinc einbinden, im Fragment-Teil dsg_malen(UV, COLOR, farbe) in die Farbschicht mischen (Schmutz und Abrieb liegen darueber).
 // dsg_art: 0 ohne, 1 Maske, 2 Doppelstreifen, 3 Karo, 4 Tarnflecken, 5 Rost, 6 Neon, 7 Carbon, 8 Flammen
 #include "res://shaders/teile_carbon.gdshaderinc"
 uniform int dsg_art = 0;
@@ -17,12 +17,9 @@ uniform vec4 dsg_ziffern = vec4(-1.0);                   // Glyphen-Nummern
 uniform vec4 dsg_ziffern_x = vec4(0.0);                  // Mitten in Versalhoehen
 uniform vec3 dsg_nr_feld : source_color = vec3(0.93, 0.92, 0.88);
 uniform vec3 dsg_nr_farbe : source_color = vec3(0.03);
-instance uniform vec4 dsg_lage = vec4(0.0, 0.0, 1.0, 0.0);   // Ruhelage des Netzes im Modell: y, z (m), cos, sin um X
-varying vec3 dsg_p;                                       // mm: rechts, hoch, vorwaerts
-varying vec3 dsg_n;
-
-// Muss ein Makro sein: Varyings duerfen nur direkt in vertex() gesetzt werden, nicht in eigenen Funktionen
-#define dsg_vertex(v, n) dsg_p = vec3((v).x, dsg_lage.z * (v).y - dsg_lage.w * (v).z + dsg_lage.x, -(dsg_lage.w * (v).y + dsg_lage.z * (v).z + dsg_lage.y)) * 1000.0; dsg_n = vec3((n).x, dsg_lage.z * (n).y - dsg_lage.w * (n).z, -(dsg_lage.w * (n).y + dsg_lage.z * (n).z))
+// Ort und Normale im Modell kommen aus moped_zustand.gdshaderinc (zp, zn: mm rechts, hoch, vorwaerts)
+#define dsg_p zp
+#define dsg_n zn
 
 struct Dsg { vec3 farbe; float deck; float rauh; float metall; float klar; vec3 glut; vec2 rel; float nr; };
 
@@ -62,17 +59,17 @@ Dsg dsg_malen(vec2 uv, vec4 col, vec3 lack) {
 		float pc = px * 1.25; float r = dsg_kante(m.r, pc), q = dsg_kante(m.g, pc), o = dsg_kante(m.b, pc);
 		g.farbe = mix(mix(mix(lack, dsg_f1, r), dsg_f2, q), dsg_f2 * 0.16 + 0.008, o); g.deck = 1.0; g.rauh = 0.62; g.klar = 0.10;
 	} else if (dsg_art == 5) {
-		vec4 g1 = dsg_drei(dsg_rost, dsg_p, b, 0.0021), g2 = dsg_drei(dsg_rost, dsg_p, b, 0.0074); vec4 fein = texture(dsg_rost, uv * 1.15);
+		vec4 g1 = dsg_drei(dsg_rost, dsg_p, b, 0.0021), g2 = dsg_drei(dsg_rost, dsg_p, b, 0.0074); vec4 fr = texture(dsg_rost, uv * 1.15);
 		float fuge = 1.0 - col.g;
-		float f = g1.b * 0.52 + g2.b * 0.20 + g1.g * 0.20 + fein.g * 0.12 + fuge * 0.55 + (1.0 - col.r) * 0.42 + n.y * 0.05 + fein.a * 0.10;
+		float f = g1.b * 0.52 + g2.b * 0.20 + g1.g * 0.20 + fr.g * 0.12 + fuge * 0.55 + (1.0 - col.r) * 0.42 + n.y * 0.05 + fr.a * 0.10;
 		float alt = smoothstep(0.545, 0.565, f), grund = smoothstep(0.600, 0.618, f), ro = smoothstep(0.640, 0.70, f);
-		float ton = clamp(g2.r * 0.55 + fein.r * 0.55 - 0.05, 0.0, 1.0);
+		float ton = clamp(g2.r * 0.55 + fr.r * 0.55 - 0.05, 0.0, 1.0);
 		vec3 rf = mix(mix(vec3(0.045, 0.018, 0.010), vec3(0.23, 0.075, 0.022), smoothstep(0.15, 0.62, ton)), vec3(0.50, 0.21, 0.060), smoothstep(0.62, 1.0, ton) * 0.8);
 		float hell = dot(lack, vec3(0.3, 0.59, 0.11)); vec3 blass = mix(lack, vec3(hell), 0.18) * mix(0.62, 1.02, g2.a) + 0.012 * g1.a;
-		blass = mix(blass, rf * 1.1, smoothstep(0.50, 0.95, fein.g * 0.7 + g1.g * 0.5) * 0.75);                  // Flugrost
-		g.farbe = mix(mix(mix(blass, dsg_f1 * mix(0.55, 0.80, fein.a), alt), vec3(0.115, 0.105, 0.098), grund), rf, ro);
-		g.deck = 1.0; g.rauh = mix(mix(0.46, 0.60, max(alt, grund)) + (fein.a - 0.5) * 0.12, 0.88, ro); g.klar = 0.22 * (1.0 - max(alt, ro)); g.metall = 0.0;
-		float e = 0.006; vec2 hoch = vec2(texture(dsg_rost, uv * 1.15 + vec2(e, 0.0)).a, texture(dsg_rost, uv * 1.15 + vec2(0.0, e)).a) - fein.a;
+		blass = mix(blass, rf * 1.1, smoothstep(0.50, 0.95, fr.g * 0.7 + g1.g * 0.5) * 0.75);                  // Flugrost
+		g.farbe = mix(mix(mix(blass, dsg_f1 * mix(0.55, 0.80, fr.a), alt), vec3(0.115, 0.105, 0.098), grund), rf, ro);
+		g.deck = 1.0; g.rauh = mix(mix(0.46, 0.60, max(alt, grund)) + (fr.a - 0.5) * 0.12, 0.88, ro); g.klar = 0.22 * (1.0 - max(alt, ro)); g.metall = 0.0;
+		float e = 0.006; vec2 hoch = vec2(texture(dsg_rost, uv * 1.15 + vec2(e, 0.0)).a, texture(dsg_rost, uv * 1.15 + vec2(0.0, e)).a) - fr.a;
 		g.rel = -hoch * mix(0.35, 2.6, ro);
 	} else if (dsg_art == 6) {
 		vec4 m = dsg_lesen(lk); float r = dsg_kante(m.r, px), q = dsg_kante(m.g, px); vec2 d = clamp((0.5 - m.rg) * 32.0, 0.0, 16.0);
@@ -99,6 +96,3 @@ Dsg dsg_malen(vec2 uv, vec4 col, vec3 lack) {
 	}
 	return g;
 }
-
-// benutzt aus dem Lack-Shader: farbe, dreck, matt, s (Dreck in Fugen), ao, da (Abziehbild)
-#define DSG_FRAGMENT if (dsg_art > 0 || dsg_nummer.w > 0.5) { Dsg g = dsg_malen(UV, COLOR, farbe); float gd = mix(g.deck * (1.0 - da), 1.0, g.nr); float gs = gd * (1.0 - s); ALBEDO = mix(ALBEDO, mix(g.farbe, dreck, s) * mix(0.55, 1.0, smoothstep(0.0, 0.8, ao)), gd); METALLIC = mix(METALLIC, g.metall, gs); ROUGHNESS = mix(ROUGHNESS, mix(g.rauh, 0.62, matt), gs); CLEARCOAT = mix(CLEARCOAT, g.klar * (1.0 - matt * 0.93) * mix(0.35, 1.0, ao), gs); EMISSION = g.glut * gs; NORMAL_MAP = mix(NORMAL_MAP, vec3(clamp(0.5 + g.rel * 0.5, vec2(0.0), vec2(1.0)), 1.0), gs); }

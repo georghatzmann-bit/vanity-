@@ -10,6 +10,25 @@ var fehler := 0
 func _initialize() -> void: _run.call_deferred()
 func pruef(ok: bool, was: String) -> void:
 	print(("  ok      " if ok else "  FEHLER  ") + was); if not ok: fehler += 1
+func ausweich(f: Node3D, s: String) -> Vector3: var a: Vector3 = f._platz_ist.get(s, Vector3.ZERO); return Vector3(a.x * (-1.0 if s == "l" else 1.0), 0, -a.y)      # Platz neben einem hohen Auspuff
+## Motor tot: absteigen, schieben, aufsteigen. Haende bleiben am Lenker, Sohlen auf der Strasse, stehende Fuesse rutschen nicht
+func schieben(f: Node3D, l: Node3D, st: RefCounted) -> void:
+	var dt := 1.0 / 60.0; st.speed = 1.6; st.throttle = 1.0; st.engine_on = false; st.lean = 0.0; st.pitch = 0.0; st.steer = 0.0; st.wheelie = false; st.velocity = Vector3(0, 0, -1.6); var spr := 0.0; var alt: Vector3 = f.P[0]
+	for i in 100: f.update_state(st, dt); l.update_state(st, dt); spr = maxf(spr, alt.distance_to(f.P[0])); alt = f.P[0]
+	pruef(f.schieben_k == 1.0 and l.schieben_k == 1.0 and spr < .03, "Absteigen zum Schieben, groesster Schritt %.1f cm je Bild" % (spr * 100.0))
+	var hand := 0.0; var tief := 9.0; var rutsch := 0.0; var knie := 9.0; var vor := {}
+	for i in 120:
+		f.update_state(st, dt); l.update_state(st, dt)
+		for x: Node3D in [f, l]:
+			for s: String in ["l", "r"]:
+				hand = maxf(hand, handmitte(x, s).distance_to(x._marke(("ik_hand_" if x == f else "ik_pass_hand_") + s).origin)); var so := sohle(x, s); tief = minf(tief, so.y); var key: String = x.kind + s
+				if vor.has(key) and so.y < .006 and vor[key].y < .006: rutsch = maxf(rutsch, absf(so.z - vor[key].z - 1.6 * dt))
+				vor[key] = so
+		knie = minf(knie, minf(f.P[f.bi.calf_r].x, f.P[f.bi.calf_l].x) * -1.0)
+	pruef(hand < .035, "Schieben: Haende am Lenker und am Buegel, Abweichung %.1f cm" % (hand * 100.0)); pruef(tief > -.02, "Schieben: Sohlen nicht im Boden (%.1f cm)" % (tief * 100.0)); pruef(rutsch < .012, "Schieben: stehende Fuesse rutschen hoechstens %.1f mm je Bild" % (rutsch * 1000.0)); pruef(knie > .10, "Schieben: Beine neben dem Moped (%.2f m)" % knie)
+	st.engine_on = true; st.throttle = .2; st.speed = 5.0; st.velocity = Vector3(0, 0, -5); spr = 0.0
+	for i in 100: f.update_state(st, dt); l.update_state(st, dt); if i > 0: spr = maxf(spr, alt.distance_to(f.P[0])); alt = f.P[0]
+	pruef(f.schieben_k == 0.0 and sohle(f, "r").distance_to(f._marke("ik_foot_r").origin + ausweich(f, "r")) < .04, "Nach dem Schieben wieder auf dem Moped")
 func handmitte(f: Node3D, s: String) -> Vector3: var h: int = f.bi["hand_" + s]; return f.P[h] + f.R[h] * ((f._handachse[s] as Basis) * Vector3(.082, 0, .030))
 func sohle(f: Node3D, s: String) -> Vector3: var h: int = f.bi["foot_" + s]; var ba: Vector3 = f.rh[f.bi["ball_" + s]]; ba.y = f.rh[h].y - f._sohle; return f.P[h] + f.R[h] * (ba - f.rh[h])
 func kopfmitte(f: Node3D) -> Vector3: return f._pkt(f.bi.head, f.rh[f.bi.head] + Vector3(0, .09, -.02))
@@ -73,10 +92,11 @@ func _moped(id: String) -> void:
 		helme = minf(helme, kopfmitte(l).distance_to(kopfmitte(f))); var um := umarmung(f, l); for k: String in um: tiefe[k] = maxf(tiefe.get(k, -99.0), um[k])
 		for s: String in ["l", "r"]:
 			var a := handmitte(f, s).distance_to(f._marke("ik_hand_" + s).origin); if a > hand: hand = a; schlimm = str(z)
-			fuss = maxf(fuss, sohle(f, s).distance_to(f._marke("ik_foot_" + s).origin)); fussl = maxf(fussl, sohle(l, s).distance_to(l._marke("ik_pass_foot_" + s).origin))
+			fuss = maxf(fuss, sohle(f, s).distance_to(f._marke("ik_foot_" + s).origin + ausweich(f, s))); fussl = maxf(fussl, sohle(l, s).distance_to(l._marke("ik_pass_foot_" + s).origin + ausweich(l, s)))
 	pruef(hand < .025, "Haende am Griff: groesste Abweichung %.1f cm %s" % [hand * 100.0, schlimm]); pruef(fuss < .04, "Fuesse Fahrer auf Rasten: %.1f cm" % (fuss * 100.0)); pruef(fussl < .04, "Fuesse Leonie auf Rasten: %.1f cm" % (fussl * 100.0))
 	var gut := tiefe.size() == 6; for k: String in tiefe: gut = gut and tiefe[k] < (-.6 if k.begins_with("Finger") else -1.0)
 	pruef(gut, "Leonies Arme liegen auf der Jacke, nicht darin (cm hinter der Flaeche, muss negativ sein): " + str(tiefe.keys().map(func(k: String) -> String: return "%s %.1f" % [k, tiefe[k]])))
+	schieben(f, l, st)
 	pruef(helme > .285, "Helme beruehren sich nicht: Abstand der Mitten %.2f m" % helme)
 	# Zufallsfahrt mit Tricks und Gesten: Lage und Tempo aendern sich so schnell wie am echten Moped (4-5 rad/s), Tricks und Abheben schlagartig
 	seed(5); var ok := true; var sprung := 0.0; var ruck := 0.0; var wann := ""; var kopf: Vector3 = f.P[f.bi.head]; var weg := Vector3.ZERO

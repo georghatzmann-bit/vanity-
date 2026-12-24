@@ -541,6 +541,7 @@ func _umfeld(w: Wagen, wo := Vector2.INF) -> void:
 	w.umfeld.clear(); if _leben == null: _leben = get_parent()
 	if _leben == null: return
 	var m := w.mitte() if wo == Vector2.INF else wo; var ve: Object = _leben.get("verkehr"); var pa: Object = _leben.get("parkend")
+	w.wege = ve
 	if ve: for x: RefCounted in ve.wagen: if absf(x.p.x - m.x) < 60.0 and absf(x.p.z - m.y) < 60.0: w.umfeld.append(x)
 	if pa == null or not pa.get("ort") is PackedVector3Array: return
 	if _gitter_n != pa.ort.size():

@@ -110,7 +110,7 @@ def lampengehaeuse(q=0):
     for s in(1,-1):
         z=838.;yy=296.;x=float(S.surf_x(lampe_f,yy,z,40,215)[0]);p+=bolt(6,12,5).xf(aim((s*.80,.55,.24)),(s*x,yy,z))
     # Zuendschloss mit verchromter Rosette
-    c=V3([-37,352,float(_zt2(352))]);R=aim((0,-.06,1));p.add(lathe([(31,-2),(31,1),(29,3.4),(22,5.6),(12,6.4)],44,1).xf(R,c),'chrom');p.add(lathe([(13,5),(13,9),(11,11),(0,11)],30,1).xf(R,c),'schwarz');p.add(ext(fillet([(-5,-14),(5,-14),(6,0),(0,19),(-6,0)],[3,3,4,2,4],20,True),9,21,1.6).xf(R@rotm((0,0,1),-28),c),'schwarz');c=V3([6,372,float(_zt2(372))]);p.add(lathe([(7,-1),(7,1.4),(4,3),(0,3.4)],20,.6).xf(t=c),'blinker');return p
+    c=V3([-37,352,float(_zt2(352))]);R=aim((0,-.06,1));p.add(lathe([(31,-22),(31,1),(29,3.4),(22,5.6),(12,6.4)],44,1).xf(R,c),'chrom');p.add(lathe([(13,5),(13,9),(11,11),(0,11)],30,1).xf(R,c),'schwarz');p.add(ext(fillet([(-5,-14),(5,-14),(6,0),(0,19),(-6,0)],[3,3,4,2,4],20,True),9,21,1.6).xf(R@rotm((0,0,1),-28),c),'schwarz');c=V3([6,372,float(_zt2(372))]);p.add(lathe([(7,-1),(7,1.4),(4,3),(0,3.4)],20,.6).xf(t=c),'blinker');return p
 def scheinwerfer(kind):
     p=(lampenrahmen()+headlight(kind).xf(S=(.985,.985,.85),t=(0,0,2))).xf(aim(LN),LC);return p
 SPC=V3([38,326,907.]);SPN=unit((0,-.20,.98));SPU=unit((0,.98,.20));SPS=.80

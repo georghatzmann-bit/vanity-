@@ -40,7 +40,7 @@ func sim(sek: float, drive := {}, jeder := Callable()) -> void:
 ## frisches Moped im frischen Spielstand
 func frisch(bike := "s51", teile := [], geld := 500) -> void:
 	game.state = game.new_state(); game.state.money = geld; var c: Dictionary = game.stock_config(bike); for id: String in teile: c.parts[V.katalogteil(id).slot] = id
-	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; b.setup(c); b.assist = 0.6; b.hitze = 0.35; b.nitro_fill = 1.0; b.st.headlight = true; b.wet = 0.0
+	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; game.settings.auto_shift = true; b.setup(c); b.motor.auto = true; b.assist = 0.6; b.hitze = 0.35; b.nitro_fill = 1.0; b.st.headlight = true; b.wet = 0.0
 	if b.st.crashed: b.reset_upright(); await sim(0.3)
 	b.teleport(Vector3.ZERO, 0.0); b.has_passenger = false; v.sperre = false; v._sagt_t = 0.0; v.rabatt = 0.0
 	await sim(0.3); v._f.km = 10.0; v._f.zeit = 9999.0; rufe.clear(); sprueche.clear(); signale.clear()
@@ -60,7 +60,7 @@ func m_eiern(hinten: bool) -> float:
 	var a := [0.0, 0.0, 0]; await sim(1.5, {kupplung = 1.0}, func(): var n: float = b.wr.N if hinten else b.wf.N; a[0] += n; a[1] += n * n; a[2] += 1)
 	var mi: float = a[0] / a[2]; return sqrt(maxf(a[1] / a[2] - mi * mi, 0.0))
 func m_nachwippen(hinten: bool) -> float:
-	b.teleport(Vector3(0, 0.0, 0), 0.0); await sim(0.4); b._dv = Vector3(0, -1.6, 0); await sim(0.25); var g := [9.0, -9.0]
+	b.teleport(Vector3(0, 0.0, 0), 0.0); await sim(0.4); b._dv = Vector3(0, -1.6 if hinten else -0.7, 0); await sim(0.25); var g := [9.0, -9.0]
 	await sim(0.8, {}, func(): var s: float = b.wr.s if hinten else b.wf.s; g[0] = minf(g[0], s); g[1] = maxf(g[1], s)); return g[1] - g[0]
 func m_seitlich() -> float:
 	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 2; await sim(5.0, {gas = 0.7}); return absf(b.global_position.x)
@@ -377,5 +377,7 @@ func _fahre(modus: String, stil: String, stufe: String, std: int) -> void:
 	print("      %-7s %-6s  %8.2f  %8.2f  %8.2f  %7.2f  %8.2f  %9.0f min  %8.0f €  %12.1f %%  %12.0f €" % [stil, stufe, z.warnung / pro, z.d1 / pro, z.d2 / pro, z.d3 / pro, z.liegen / pro, pause / 60.0, ausgaben / pro, anteil_ * 100.0, lohn])
 	if args.has("arten"): var l: Array = arten.keys(); l.sort_custom(func(a, q): return arten[a] > arten[q]); print("         ", ", ".join(l.map(func(a): return "%s %d" % [a, arten[a]])))
 	ok("%s/%s/%s loesbar" % [modus, stil, stufe], unloesbar == 0 and eng == 0 and fest < 60.0, "Liegezeit %.0f s, kurz hintereinander %d" % [fest, kurz])
-	if modus == "locker" and stufe != "murks": ok("%s/%s Haeufigkeit" % [stil, stufe], je_h < {brav = 1.7, normal = 3.0, irre = 4.4}[stil] and (je_h > 0.4 or std < 60), "%.2f Pannen je Stunde = alle %.0f min" % [je_h, 60.0 / maxf(je_h, 0.01)])
+	if modus == "locker" and stufe != "murks":                                   # Ziel der Leitung: brav selten, normal 1,5 bis 2, wild 2,5 bis 3 Pannen je Stunde, nie mehr als 10 % vom Verdienst
+		ok("%s/%s Haeufigkeit" % [stil, stufe], je_h < {brav = 1.2, normal = 2.1, irre = 3.1}[stil] and (je_h > {brav = 0.4, normal = 1.4, irre = 2.3}[stil] or std < 60), "%.2f Pannen je Stunde = alle %.0f min" % [je_h, 60.0 / maxf(je_h, 0.01)])
+		ok("%s/%s Kosten" % [stil, stufe], anteil_ <= 0.10, "%.1f %% vom Verdienst" % (anteil_ * 100.0))
 	w.queue_free()

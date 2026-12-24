@@ -11,6 +11,7 @@ void vertex() {
 void fragment() {
 	vec2 k = KACHEL[lay]; vec3 q = vec3(UV.x / k.x, -UV.y / k.y, float(lay));
 	vec3 o = texture(t_orm, q).rgb; vec3 base = cu.b * 255. > .5 ? texture(dachatlas, UV2).rgb : tint;
+	if (lay >= 11 && lay <= 13) base = ziegelton(base);
 	vec3 det = texture(t_alb, q).rgb * 2.;
 	float g = fbm(UV * .45 + cu.g * 50.), m = smoothstep(.56, .86, fbm(UV * 1.7 + cu.g * 77.)) * smoothstep(9., 0., UV.y);
 	vec3 alb = base * det * (.90 + .2 * g);

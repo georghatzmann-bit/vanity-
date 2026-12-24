@@ -114,7 +114,7 @@ func _anbauen(va: Dictionary) -> void:
 ## Rueckleuchten und Blinker (Serie und Bausatz): Shader mit Spiegel und Birne, Blinker links/rechts getrennt schaltbar
 func _leuchten() -> void:
 	var sh := _lade(SH + "licht.gdshader") as Shader; if sh == null: return
-	for k: Array in [["licht_hinten", Color(.60, .012, .010), Color(1, .022, .012), 2.2], ["blinker", Color(.86, .27, .015), Color(1, .33, .02), 3.0]]:
+	for k: Array in [["licht_hinten", Color(.74, .035, .025), Color(1, .022, .012), 2.2], ["blinker", Color(1.0, .50, .06), Color(1, .33, .02), 3.0]]:
 		var m := v.mats.get(k[0]) as ShaderMaterial; if m == null: continue
 		if m.shader != sh: m.shader = sh; m.set_shader_parameter("farbe", k[1]); m.set_shader_parameter("schein", k[2]); m.set_shader_parameter("kraft", k[3]); m.set_shader_parameter("nur_lr", 1.0 if k[0] == "blinker" else 0.0)
 	var l := []; for n: String in v.kn: if n.begins_with("ruecklicht__") or n.begins_with("blinker__"): l.append(v.kn[n])

@@ -37,11 +37,11 @@ void fragment() {
 	} else if (birne.w < -0.5) {
 		glut = schein * (0.25 + 2.4 * pow(ndv, 5.0)) + vec3(1.0, 0.55, 0.35) * pow(ndv, 28.0) * 0.8;
 	}
-	float innen = mix(0.34, 1.0, mix(ndv, tief, 0.5));
+	float innen = mix(0.62, 1.0, mix(ndv, tief, 0.5));                                      // Streulicht im Topf hellt die Scheibe auf
 	ALBEDO = farbe * innen * mix(0.72, 1.05, pyr * fern) * mix(0.45, 1.0, ao);
 	// Rueckstrahler: leuchtet satt, wenn man von vorn draufschaut
 	NORMAL_MAP = vec3(0.5 - pr * 0.20 * fern, 1.0);
 	ROUGHNESS = 0.20; SPECULAR = 0.45; CLEARCOAT = 1.0; CLEARCOAT_ROUGHNESS = 0.035;
 	EMISSION = farbe * (0.025 + tag * 0.12) + glut * strom * kraft * mix(0.6, 1.0, ao);
-	AO = ao;
+	BACKLIGHT = farbe * 0.45; AO = ao;
 }
