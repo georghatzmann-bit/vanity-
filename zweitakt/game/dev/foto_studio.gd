@@ -93,9 +93,8 @@ func _moped(j: Dictionary) -> void:
 	v.setup(str(a.get("bike", j.get("bike", "s51"))), {parts = t, colors = f}); v.licht(bool(j.get("licht", false)) or a.has("licht"))
 	if a.has("schmutz") or j.has("schmutz"):
 		for m: Material in v.mats.values(): if m is ShaderMaterial: (m as ShaderMaterial).set_shader_parameter("schmutz", float(a.get("schmutz", j.get("schmutz", .35))))
-	var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.engine_on = false; st.steer = deg_to_rad(float(a.get("lenk", j.get("lenk", 0.0)))); st.contact_f = true; st.contact_r = true; var su: Array = j.get("susp", [0, 0]); st.susp_f = su[0] * .001; st.susp_r = su[1] * .001; v.parken(bool(j.get("staender", true)))
+	var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.engine_on = false; st.headlight = bool(j.get("licht", false)) or a.has("licht"); st.steer = deg_to_rad(float(a.get("lenk", j.get("lenk", 0.0)))); st.contact_f = true; st.contact_r = true; var su: Array = j.get("susp", [0, 0]); st.susp_f = su[0] * .001; st.susp_r = su[1] * .001; v.parken(bool(j.get("staender", true)))
 	for i in 80: v.update_state(st, .05)
-	st.headlight = false
 func _bild() -> Image:
 	for i in 4: vp.render_target_update_mode = SubViewport.UPDATE_ONCE; await process_frame
 	await RenderingServer.frame_post_draw; var im := vp.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); return im
@@ -111,7 +110,7 @@ func _aufnahme(name: String, j: Dictionary) -> void:
 		li.append([name, PackedFloat32Array(j.get("ausschnitt", [0, 0, wh.x, wh.y]))])
 		for k: String in j.get("zoom", {}): li.append([name + "_" + k, PackedFloat32Array(j.zoom[k])])
 	else:
-		for q in zo.split("+", false): var nm := q.get_slice(":", 0) if q.contains(":") else str(a.get("als", "zoom")); li.append([name + "_" + nm, (q.get_slice(":", 1) if q.contains(":") else q).split_floats(",")])
+		for q in zo.split("+", false): var nm := q.get_slice(":", 0) if q.contains(":") else str(a.get("als", "zoom")); li.append([name + "_" + nm, PackedFloat32Array(Array((q.get_slice(":", 1) if q.contains(":") else q).split_floats(",")))])
 	for e: Array in li:
 		var z: PackedFloat32Array = e[1]; var br := int(a.get("breite", "1200")); var gr := Vector2i(br, roundi(br * (z[3] - z[1]) / (z[2] - z[0]))); vp.size = gr; _kamera(j, z); var o: String = out + e[0]; var fo: Image = null; var im: Image = null
 		if foto: var s := foto.get_width() / wh.x; fo = foto.get_region(Rect2i(roundi(z[0] * s), roundi(z[1] * s), roundi((z[2] - z[0]) * s), roundi((z[3] - z[1]) * s))); fo.resize(gr.x, gr.y, Image.INTERPOLATE_LANCZOS)
