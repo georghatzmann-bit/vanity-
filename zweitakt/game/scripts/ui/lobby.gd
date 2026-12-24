@@ -45,7 +45,7 @@ func _process(dt: float) -> void:
 	else: _zeige_lan()
 func _spalte(b: float, dehnt := false) -> VBoxContainer:
 	var g := B.Glas.new(26); g.custom_minimum_size.x = b; if dehnt: g.size_flags_horizontal = SIZE_EXPAND_FILL
-	_platz.add_child(g); var ro := B.rolle(); g.add_child(ro); var m := B.rand(0, 0, 10, 0); m.size_flags_horizontal = SIZE_EXPAND_FILL; ro.add_child(m); var v := B.spalte(14); m.add_child(v); v.child_entered_tree.connect(_fest.bind(b - 64.0)); return v
+	_platz.add_child(g); var av := B.spalte(12); g.add_child(av); var ro := B.rolle(); av.add_child(ro); var u := B.spalte(10); av.add_child(u); var m := B.rand(0, 0, 10, 0); m.size_flags_horizontal = SIZE_EXPAND_FILL; ro.add_child(m); var v := B.spalte(14); m.add_child(v); v.set_meta("unten", u); v.child_entered_tree.connect(_fest.bind(b - 64.0)); return v
 static func _fest(n: Node, b: float) -> void:
 	if n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF: n.custom_minimum_size.x = b
 	elif n is HBoxContainer: for c in n.get_children(): if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF: c.custom_minimum_size.x = b - 34.0
@@ -77,12 +77,14 @@ func _zeige_lan() -> void:
 func _host() -> void:
 	_merke_name(); if _warte or net == null: return
 	_warte = true; _sage("Dein Spiel wird aufgemacht", Stil.AKZENT, true)
-	if ui.im_spiel: await net.host(); _warte = false; if is_inside_tree(): _baue()
+	if ui.im_spiel:
+		await net.host(); _warte = false; if is_inside_tree(): _baue(); if _an(): _sage("Verbunden", Stil.gut())
 	else: ui.los(ui.start_multiplayer, ["host", "", _name.text.strip_edges()])
 func _join(ziel: String) -> void:
 	_merke_name(); if _warte or net == null: return
 	_warte = true; _sage("Verbinde", Stil.AKZENT, true)
-	if ui.im_spiel: await net.join(ziel); _warte = false; if is_inside_tree(): _baue()
+	if ui.im_spiel:
+		await net.join(ziel); _warte = false; if is_inside_tree(): _baue(); if _an(): _sage("Verbunden", Stil.gut())
 	else: ui.los(ui.start_multiplayer, ["join", ziel, _name.text.strip_edges()])
 
 # ------------------------------------------------------------------ Verbunden
@@ -91,21 +93,21 @@ func _b_online() -> void:
 	for c: Dictionary in net.codes():
 		var f := B.Flaeche.new(16, Color(1, 1, 1, .06)); a.add_child(f); var v := B.spalte(2); f.add_child(v); v.add_child(Stil.label(c.name, "klein")); var r := B.reihe(12); v.add_child(r); var t := Stil.label(c.code, "zahl", Stil.AKZENT); t.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(t); var k := B.Knopf.new("Kopieren", "normal", "zeitung"); k.pressed.connect(func() -> void: DisplayServer.clipboard_set(c.code); Stil.ton("ui_erfolg"); _sage("Code kopiert. Jetzt in den Chat einfügen.", Stil.gut())); r.add_child(k); if str(c.text) != "": v.add_child(Stil.label(c.text, "hinweis"))
 	if net.gastgeber and str(net.get("internet")) == "nein": a.add_child(T2.punkt("warnung", "Dein Router lässt keine Verbindung von außen zu. Nutzt Radmin VPN, Hamachi oder dasselbe WLAN.", Stil.WARNUNG, "leise"))
-	a.add_child(B.trenner()); _knopf(a, "Weiterfahren", "haupt", func() -> void: ui.schliesse_alle(), "los"); _knopf(a, "Spiel schließen" if net.gastgeber else "Verlassen", "gefahr", func() -> void: ui.frage("Spiel schließen?" if net.gastgeber else "Spiel verlassen?", "Alle Mitspieler fliegen raus." if net.gastgeber else "Du fährst danach allein weiter.", [["Ja, trennen", "gefahr", func() -> void: net.leave(); _baue()], ["Dableiben", "normal", Callable()]]), "tuer")
+	var un: Control = a.get_meta("unten"); _knopf(un, "Weiterfahren", "haupt", func() -> void: ui.schliesse_alle(), "los"); _knopf(un, "Spiel schließen" if net.gastgeber else "Verlassen", "gefahr", func() -> void: ui.frage("Spiel schließen?" if net.gastgeber else "Spiel verlassen?", "Alle Mitspieler fliegen raus." if net.gastgeber else "Du fährst danach allein weiter.", [["Ja, trennen", "gefahr", func() -> void: net.leave(); _baue()], ["Dableiben", "normal", Callable()]]), "tuer")
 	var b := _spalte(480, true); b.add_child(Stil.label("Mit dabei", "kopf")); _leute = B.spalte(8); b.add_child(_leute); _zeige_leute(); b.add_child(B.trenner()); b.add_child(Stil.label("Schnell zurufen", "kopf")); var g := HFlowContainer.new(); g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); b.add_child(g); var spr: Array = net.get("SCHNELL") if net.get("SCHNELL") is Array else []
 	for i in spr.size(): var k := B.Knopf.new(spr[i], "normal"); k.pressed.connect(func() -> void: net.schnell(i); Stil.ton("ui_klick"); _sage("Gerufen: %s" % spr[i], Stil.gut())); g.add_child(k)
 	var c := _spalte(440); c.add_child(Stil.label("Was fahren wir?", "kopf")); if not net.gastgeber: c.add_child(Stil.label("Rennen und Spiele startet, wer das Spiel aufgemacht hat.", "text", Stil.TEXT2, true)); return
 	for m: Dictionary in net.modi():
-		var p := T2.Posten.new(MODUS_SYM.get(m.id, "flagge"), m.name, m.text if str(m.text) != "" else MODUS_TEXT.get(m.id, ""), "", 66); p.custom_minimum_size.x = 360; p.an = _modus == m.id; p.pressed.connect(func() -> void:
+		var p := T2.Posten.new(MODUS_SYM.get(m.id, "flagge"), m.name, "", "", 52); p.custom_minimum_size.x = 360; p.an = _modus == m.id; p.pressed.connect(func() -> void:
 			_modus = m.id; for q in c.get_children(): if q is T2.Posten: q.an = q == p; q.queue_redraw()
 			_kurs_zeile(c)); c.add_child(p)
-	_kurs_zeile(c); _knopf(c, "Starten", "haupt", _starte, "flagge"); if net.spielt(): _knopf(c, "Laufendes Spiel beenden", "gefahr", func() -> void: net.beende_modus(); _baue(), "zu")
+	var wt := Stil.label("", "leise", null, true); wt.name = "Text"; c.add_child(wt); _kurs_zeile(c); _knopf(c, "Starten", "haupt", _starte, "flagge"); if net.spielt(): _knopf(c, "Laufendes Spiel beenden", "gefahr", func() -> void: net.beende_modus(); _baue(), "zu")
 func _kurs_zeile(c: Control) -> void:
 	var z: Control = c.get_node_or_null("Kurs")
 	if z == null:
 		var o := []; for id: String in Kurse.ids(): o.append([id, str(Kurse.info(id).name)])
-		z = B.auswahl("Strecke", "", _kurs, o, func(x: String) -> void: _kurs = x); z.name = "Kurs"; z.custom_minimum_size = Vector2(300, 60); c.add_child(z)
-	z.visible = _modus == "rennen"
+		z = B.auswahl("Strecke", "", _kurs, o, func(x: String) -> void: _kurs = x; _kurs_zeile(c)); z.name = "Kurs"; z.custom_minimum_size = Vector2(300, 60); c.add_child(z)
+	z.visible = _modus == "rennen"; var wt: Label = c.get_node_or_null("Text"); if wt: for m: Dictionary in net.modi(): if m.id == _modus: wt.text = str(Kurse.info(_kurs).text) if _modus == "rennen" else (str(m.text) if str(m.text) != "" else str(MODUS_TEXT.get(m.id, "")))
 func _starte() -> void:
 	if _modus == "frei": net.beende_modus(); ui.schliesse_alle(); return
 	if net.starte_modus(_modus, _kurs if _modus == "rennen" else ""): ui.schliesse_alle()

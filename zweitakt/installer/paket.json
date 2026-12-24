@@ -1,0 +1,7 @@
+{
+  "name": "ZWEITAKT: HEIMSHEIM",
+  "exe": "ZweitaktHeimsheim.exe",
+  "basis": "https://github.com/georghatzmann-bit/vanity-/releases/download/zweitakt-v{version}",
+  "seite": "https://github.com/georghatzmann-bit/vanity-/releases/tag/zweitakt-v{version}",
+  "teil_mb": 1400
+}

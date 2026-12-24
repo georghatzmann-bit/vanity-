@@ -34,7 +34,7 @@ const WETTER := {
 	wolkig = {bed = .68, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .12, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
 	regen = {bed = .95, dichte = 1.0, basis = 1.05, dicke = 1.2, schleier = .0, dunkel = .30, decke = .97, dunst = .22, nebel = .00080, vol = .0007, sonne = .03, hell = .94, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
 	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
-	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .60, decke = .62, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
+	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .62, decke = .80, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
 }
 var hour := 15.0; var weather := "klar"; var preset := "hoch"
 var zeitraffer := 30.0
@@ -123,13 +123,14 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 	if cpu: aa = mini(aa, 2)
 	vp.msaa_3d = Viewport.MSAA_DISABLED; vp.use_taa = aa == 3; vp.screen_space_aa = {1: Viewport.SCREEN_SPACE_AA_FXAA, 2: Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED); vp.use_debanding = true
 	vp.scaling_3d_scale = s; vp.fsr_sharpness = .35; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aa == 4 else (Viewport.SCALING_3D_MODE_FSR if s < .99 else Viewport.SCALING_3D_MODE_BILINEAR)
+	vp.texture_mipmap_bias = -.5 if cpu and p.aa == 4 else (-.25 if aa == 2 else 0.0)      # ohne FSR2 fehlt dessen Nachschaerfen der Bodentexturen: vorn wirkte alles weich
 	vp.positional_shadow_atlas_size = p.atlas; vp.positional_shadow_atlas_16_bits = true; vp.mesh_lod_threshold = p.lod
 	if not cpu: vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X if n == "niedrig" else (Viewport.ANISOTROPY_8X if n == "mittel" else Viewport.ANISOTROPY_16X)
 
 func _on_preset(n: String) -> void:
 	preset = n if STUFEN.has(n) else "hoch"; _p = STUFEN[preset].duplicate(); var R := RenderingServer
 	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 26.0, bild = 1024, kacheln = 8, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
-	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, {niedrig = 1, mittel = 1, hoch = 2, ultra = 3}[preset] if not _soft or _voll else 1); _neu = true
+	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, {niedrig = 1, mittel = 1, hoch = 2, ultra = 3}[preset] if not _soft or _voll else 1)
 	_sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
 	R.directional_shadow_atlas_set_size(_p.schatten, true); var q: int = [0, 1, 2, 3, 4][_p.weich]; R.directional_soft_shadow_filter_set_quality(q as RenderingServer.ShadowQuality); R.positional_soft_shadow_filter_set_quality(maxi(q - 1, 1) as RenderingServer.ShadowQuality)
 	for l: DirectionalLight3D in [sonne, mond]:
@@ -221,7 +222,7 @@ func _process(dt: float) -> void:
 	if _last <= 0.0 or _sofort > 0: _last = .45; _stimmung(cp)
 	var ver := _zug + Vector2(cp.x, cp.z) * .001
 	if _neu: _neu = false; _wolken.voll(_werte, ver)
-	else: _wolken.bild(_werte, ver, dt <= 0.0 or _innen > .5)
+	else: _wolken.bild(_werte, ver, _innen > .5)
 	RenderingServer.global_shader_parameter_set("himmel_zeit", Vector4(ver.x, ver.y, fmod(_sek, 4000.0), _wolken.anteil))
 	_licht_energie(); if post: post.bild(dt, cam)
 	if wfx: wfx.bild(dt, cam)

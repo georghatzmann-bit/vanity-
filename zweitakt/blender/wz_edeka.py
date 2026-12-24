@@ -264,10 +264,17 @@ def polizei():
     """Polizeiposten an der Pforzheimer Strasse (Haus 234 bleibt stehen): Leuchtschild, blaue Lampe, Ausleger, Aushang, Stellplatz-Schild. Schlichte eigene Schilder ohne Hoheitszeichen."""
     A,B=np.array([-68.14,970.92]),np.array([-53.67,970.01]);h0=hoehe(-61.,973.);b=Bau((-61.,h0,970.6));d=B-A;L_=np.hypot(*d)
     with b.at(frame((A[0]+61.,-(A[1]-970.6),0),(d[0],-d[1],0))):
-        x=6.4;b.box(x-2.35,x+2.35,-.20,-.02,3.02,3.72,'lack',PSI,bev=.015);b.box(x-2.29,x+2.29,-.215,-.19,3.08,3.66,'lack',PBL,bev=.008);b.text('POLIZEI',.36,'leucht_nacht',srgb('#ffffff'),.03,'Inter-Black',x=x,y=-.216,z=3.19,seite='lack',sp=1.12);b.box(x-2.29,x+2.29,-.222,-.214,3.08,3.115,'leucht_nacht',srgb('#d8ff3a'))
+        x=6.4;b.box(x-2.35,x+2.35,-.20,-.02,3.20,3.90,'lack',PSI,bev=.015);b.box(x-2.29,x+2.29,-.215,-.19,3.26,3.84,'lack',PBL,bev=.008);b.text('POLIZEI',.36,'leucht_nacht',srgb('#ffffff'),.03,'Inter-Black',x=x,y=-.216,z=3.37,seite='lack',sp=1.12);b.box(x-2.29,x+2.29,-.222,-.214,3.26,3.295,'leucht_nacht',srgb('#d8ff3a'))
         b.licht((x,-1.3,3.4),'#dce8ff',5.5,1.3,name='posten')
+        # Eingang: die Haustuer (1,5 m, zwei Stufen, Unterkante +0,60) kommt aus dem Haus 234 (tools/bake_buildings.py EINGANG). Hier: Vordach, Lichtleiste, Handlauf, Fussmatte
+        b.box(x-1.30,x+1.30,-1.32,-.01,2.90,3.02,'lack',ANT,bev=.02);b.box(x-1.22,x+1.22,-1.24,-.05,2.885,2.90,'lack_matt',srgb('#e9e7e0'));b.box(x-1.30,x+1.30,-1.345,-1.315,2.86,3.06,'lack',PBL,bev=.006)
+        b.box(x-.75,x+.75,-.72,-.60,2.868,2.886,'leucht_nacht',srgb('#fff0d2'))
+        for s_ in(-1,1):b.zug([V(x+s_*1.18,-.02,2.42),V(x+s_*1.18,-.95,2.90)],.022,'lack',ANT,8);b.box(x+s_*1.18-.05,x+s_*1.18+.05,-.03,.0,2.34,2.50,'lack',ANT,bev=.008)
+        xr=x+1.06;gr=b.boden((xr,-.2));gv=b.boden((xr,-1.05));b.zug(rund([V(xr,-.14,gr-.1),V(xr,-.14,1.52),V(xr,-1.02,gv+.98),V(xr,-1.02,gv-.1)],.07,4),.020,'metall',None,8);b.zug([V(xr,-.14,1.02),V(xr,-1.02,gv+.50)],.012,'metall',None,6)
+        b.box(x+1.0,x+1.22,-.07,-.01,1.62,1.96,'lack',PSI,bev=.008);b.box(x+1.03,x+1.19,-.076,-.068,1.80,1.92,'lack_matt',SCHW);b.box(x+1.085,x+1.135,-.082,-.068,1.69,1.74,'leucht_nacht',srgb('#bfe0ff'))      # Klingel mit Sprechanlage
+        b.licht((x,-.75,2.75),'#ffe9c8',4.6,1.5,name='eingang')
         # blaue Lampe auf Wandarm
-        xl=x+3.35;b.box(xl-.07,xl+.07,-.05,-.01,3.05,3.55,'lack',ANT,bev=.01);b.zug(rund([V(xl,-.03,3.45),V(xl,-.62,3.45),V(xl,-.62,3.28)],.16,6),.018,'lack',ANT,8);b.dreh([(.05,.30),(.15,.27),(.17,.245),(.17,.225),(.0,.225)][::-1],'lack',ANT,20,(xl,-.62,2.98));b.dreh([(0,-.02),(.09,.0),(.145,.07),(.155,.13),(.14,.225)],'leucht_nacht',srgb('#2a62ff'),20,(xl,-.62,2.98))
+        xl=x+2.72;b.box(xl-.07,xl+.07,-.05,-.01,3.05,3.55,'lack',ANT,bev=.01);b.zug(rund([V(xl,-.03,3.45),V(xl,-.62,3.45),V(xl,-.62,3.28)],.16,6),.018,'lack',ANT,8);b.dreh([(.05,.30),(.15,.27),(.17,.245),(.17,.225),(.0,.225)][::-1],'lack',ANT,20,(xl,-.62,2.98));b.dreh([(0,-.02),(.09,.0),(.145,.07),(.155,.13),(.14,.225)],'leucht_nacht',srgb('#2a62ff'),20,(xl,-.62,2.98))
         for k in range(6):
             t=k*math.pi/3;b.zug([V(xl+r_*math.cos(t),-.62+r_*math.sin(t),2.98+z) for r_,z in((.16,.225),(.17,.13),(.155,.05),(.10,-.02),(.0,-.035))],.006,'lack',ANT,5,deckel=False)
         b.licht((xl,-.95,3.0),'#3468ff',7.,2.6,name='blaulampe')
@@ -276,10 +283,10 @@ def polizei():
         for s_ in(-1,1):
             with b.at(T(xa+s_*.062,-.58,0,90*s_)):b.text('POLIZEI',.15,'leucht_nacht',srgb('#ffffff'),.012,'Inter-Black',x=0,y=0,z=3.20,sp=1.06);b.text('Posten',.10,'leucht_nacht',srgb('#cfe0ff'),.010,'Inter-Bold',x=0,y=0,z=3.02)
         # Aushang
-        xh=x-3.2;b.box(xh-.36,xh+.36,-.09,-.01,1.25,2.15,'lack',ANT,bev=.01);b.box(xh-.31,xh+.31,-.096,-.088,1.30,2.10,'lack_matt',WEI)
+        xh=x-1.74;b.box(xh-.36,xh+.36,-.09,-.01,1.45,2.35,'lack',ANT,bev=.01);b.box(xh-.31,xh+.31,-.096,-.088,1.50,2.30,'lack_matt',WEI)
         with b.at(None,'nah'):
-         for k,(t,hh,c) in enumerate((('SPRECHZEITEN',.052,PBL),('Montag bis Freitag',.036,SCHW),('Wenn Licht brennt,',.036,SCHW),('ist jemand da.',.036,SCHW),('Sonst fahren wir',.036,SCHW),('gerade hinter dir.',.036,SCHW))):b.text(t,hh,'lack_matt',c,.004,'Inter-Bold',x=xh,y=-.097,z=1.98-k*.115)
-        b.poly([(xh-.33,-.104,1.28),(xh+.33,-.104,1.28),(xh+.33,-.104,2.12),(xh-.33,-.104,2.12)],'glas_klar')
+         for k,(t,hh,c) in enumerate((('SPRECHZEITEN',.052,PBL),('Montag bis Freitag',.036,SCHW),('Wenn Licht brennt,',.036,SCHW),('ist jemand da.',.036,SCHW),('Sonst fahren wir',.036,SCHW),('gerade hinter dir.',.036,SCHW))):b.text(t,hh,'lack_matt',c,.004,'Inter-Bold',x=xh,y=-.097,z=2.18-k*.115)
+        b.poly([(xh-.33,-.104,1.48),(xh+.33,-.104,1.48),(xh+.33,-.104,2.32),(xh-.33,-.104,2.32)],'glas_klar')
         # Fahrradbuegel und Poller
         for k in range(2):b.zug(rund([V(11.6+k*.8,-.7,0),V(11.6+k*.8,-.7,.8),V(11.6+k*.8,-1.4,.8),V(11.6+k*.8,-1.4,0)],.14,5),.021,'metall',None,8)
     # Stellplatz fuer den Streifenwagen gegenueber (Parkflaeche an der Kirchstrasse)
@@ -305,4 +312,6 @@ def rathaus():
         b.licht((0,-1.1,2.3),'#ffe9c4',4.5,1.1,name='stele')
     b.frei(sbox(-1.,-1.,1.,1.));q=(-76.2-x,-(821.5-z));b.spot('rathaus',(*q,hoehe(-76.2,821.5)-h0+.05),(-.2,-.98));kol(b,-.35,.35,-.62,.62,-.3,2.4)
     return schreibe(b,'rathaus')
-if __name__=='__main__':edeka();polizei();rathaus()
+if __name__=='__main__':
+    import sys
+    for k in(sys.argv[1:] or ['edeka','polizei','rathaus']):{'edeka':edeka,'polizei':polizei,'rathaus':rathaus}[k]()

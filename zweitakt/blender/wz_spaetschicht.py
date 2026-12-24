@@ -17,7 +17,8 @@ WEISS=srgb('#c9c8c0');GRAU=srgb('#8b8f90');GRUEN=srgb('#2f4a42');RAHMEN=srgb('#3
 
 # ---------------------------------------------------------------- kleine Helfer
 def flach(b,P,z,mat,c=None):
-    for q in geoms(P):b.poly([(x,y,z) for x,y in list(q.exterior.coords)[:-1]],mat,c,[[(x,y,z) for x,y in list(h.coords)[:-1]] for h in q.interiors])
+    from shapely.geometry.polygon import orient
+    for q in map(orient,geoms(P)):b.poly([(x,y,z) for x,y in list(q.exterior.coords)[:-1]],mat,c,[[(x,y,z) for x,y in list(h.coords)[:-1]] for h in q.interiors])
 def warn(b,x0,x1,y0,y1,z,n=None,mat='lack_matt'):
     """Warnstreifen gelb/schwarz auf dem Boden"""
     b.poly([(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],mat,GELB);R_=sbox(x0,y0,x1,y1);w=min(x1-x0,y1-y0);L=max(x1-x0,y1-y0);k=0.
@@ -340,15 +341,14 @@ def raum():
     # ---- Rueckwand: Auspuffwand, Bestzeitentafel, Reifen
     with b.at(T(0,RY1,0)):
         b.box(-5.05,-2.35,-.035,0,1.50,2.72,'holz_alt',srgb('#5a4634'),bev=.006)
-        for i in range(4):
-            c=[None,(.85,.55,.25),(.5,.6,.9),None][i];resonanz(b,(-4.85+(i%2)*.10,-.13,1.66+i*.30),1.02+.06*(i%3),c,0,-4,'chrom');resonanz(b,(-3.55+(i%2)*.10,-.13,1.66+i*.30),.98,[(.8,.7,.45),None,None,(.75,.45,.3)][i],0,-4,'chrom')
+        [b.zug([V(x,-.03,z),V(x,-.15,z-.01),V(x,-.17,z+.025)],.006,'chrom',None,6) for z in(1.70,2.05,2.40) for x in(-4.72,-4.28,-3.42,-2.98)]
         for i in range(3):b.box(-4.95+i*1.25,-4.92+i*1.25,-.16,-.03,1.56,2.66,'lack',OR)
         with b.at(T(2.62,0,0)):                                          # Schiefertafel (Zeiten schreibt das Spiel)
             b.box(-.02,1.62,-.03,0,1.42,2.62,'holz_glatt',srgb('#6b4a2c'),bev=.008);b.box(.03,1.57,-.034,-.028,1.47,2.57,'lack_matt',srgb('#1e2a26'));b.box(.05,1.0,-.09,-.03,1.40,1.42,'holz_glatt',srgb('#6b4a2c'),bev=.004);[b.rohr((.15+k*.16,-.06,1.43),(.22+k*.16,-.065,1.43),.006,'putz',c,6) for k,c in enumerate(((.9,.9,.88),(.95,.75,.25),(.9,.9,.88)))]
         SL.poster(b,'p_kolben',.62,-5.75,1.62,-.01)
         reifen(b,-6.45,-.42,0,6,seed=5);reifen(b,-5.72,-.40,0,4,seed=6)
         b.box(-4.9,-2.5,-.62,-.05,.72,.78,'holz_glatt',srgb('#8a6338'),bev=.008);[b.box(q,q+.06,-.60,-.08,0,.72,'lack',RAHMEN) for q in(-4.86,-3.73,-2.6)];b.box(-4.8,-2.6,-.56,-.10,.18,.21,'holz_alt',srgb('#8a7355'))
-        for i in range(5):zyl(b,-4.65+i*.24,-.30,.78,1.1+.12*(i%2),AL if i%2 else (.18,.18,.19));kolben(b,-3.32+i*.14,-.24-.10*(i%2),.78,.9-.05*(i%3))
+        for i in range(5):kolben(b,-3.32+i*.14,-.24-.10*(i%2),.78,.9-.05*(i%3))
         for i in range(4):b.cbox(-4.5+i*.55,-.33,.21,.42,.36,.24+.04*(i%2),'kunststoff',FARB[(i*2+1)%8],bev=.012)
         b.dreh([(.0,0),(.18,0),(.18,.02),(.03,.03),(.03,.18),(.0,.18)],'metall_matt',AL,20,(-2.85,-.30,.78))
     # ---- Lackierecke NO: Rueckwand mit Farbnebel, Schiene, Folienvorhang, Tank auf Staender
@@ -396,6 +396,29 @@ def raum():
     with b.at(T(-3.35,3.95,0,25)):[b.rohr((s*.25,t*.25,0),(s*.12,t*.12,.62),.018,'lack',OR,6) for s in(-1,1) for t in(-1,1)];b.cbox(0,0,.60,.42,.36,.03,'lack',ANT,bev=.006);motor(b,0,.75)
     stativ(b,2.35,4.25,0,1.55,150);b.dreh([(.17,.40),(.18,.42),(.175,.46),(0,.47)],'leder',GU,18,(-1.95,5.1,0));[b.rohr((-1.95+.05*math.cos(a),5.1+.05*math.sin(a),.40),(-1.95+.20*math.cos(a),5.1+.20*math.sin(a),0),.012,'chrom',None,6) for a in np.arange(4)*1.571+.4]
     b.zug(rund([V(1.25,8.9,H-.3),V(1.25,8.9,2.35)],.1,4),.012,'gummi',srgb('#1b3f8a'),8);b.zug([V(1.25+.07*math.cos(t),8.9+.07*math.sin(t),2.35-.030*t) for t in np.linspace(0,25,120)],.007,'gummi',srgb('#1b3f8a'),6);b.rohr((1.32,8.9,1.60),(1.34,8.9,1.48),.013,'metall',None,8)
+    # ---- Rund um die Buehne: Gummimatten, Auffangwanne, Rangierheber, Motorkran, Schlauchtrommel, Vorderrad, Altoel
+    for sx in(-1,1):
+        with b.at(T(sx*2.02,6.3,0)):
+            b.box(-.33,.33,-.95,.95,0,.012,'gummi',srgb('#1d1f21'),bev=.006);[b.box(-.29,.29,q,q+.022,.012,.0155,'gummi',srgb('#26292b')) for q in np.arange(-.90,.90,.075)]
+    with b.at(T(1.72,8.72,0,18)):
+        b.dreh([(0,.012),(.175,.012),(.200,.075),(.212,.078),(.212,.070),(.188,0),(0,0)],'kunststoff',srgb('#23262a'),28);flach(b,Point(0,0).buffer(.181,24),.034,'glas',srgb('#0d0a07'));kanne(b,.36,.05,0,srgb('#2f6f9e'))
+    with b.at(T(-2.52,9.35,0,-28)):                                      # Rangierheber
+        for y in(-.10,.10):b.box(-.30,.26,y-.012,y+.012,.05,.115,'lack',RT,bev=.005)
+        for x in(-.26,.22):[b.rohr((x,y-.020,.045),(x,y+.020,.045),.040,'metall',None,16) for y in(-.12,.12)]
+        b.rohr((.14,0,.08),(-.12,0,.19),.024,'chrom',None,12);b.box(-.17,-.07,-.05,.05,.19,.205,'gummi',GU,bev=.006);b.rohr((.22,0,.11),(.86,0,.82),.013,'metall',None,8);b.rohr((.74,0,.687),(.86,0,.82),.019,'gummi',GU,10)
+    with b.at(T(-1.55,10.35,0,8)):                                       # Motorkran mit haengendem Motor
+        for y in(-.34,.34):b.rohr((-.55,y*.55,.07),(.62,y,.07),.032,'lack',srgb('#d9a013'),10);[b.rohr((x,(y*.55 if x<0 else y)-.022,.045),(x,(y*.55 if x<0 else y)+.022,.045),.045,'gummi',GU,14) for x in(-.55,.62)]
+        b.rohr((-.55,-.20,.07),(-.55,.20,.07),.032,'lack',srgb('#d9a013'),10);b.box(-.585,-.515,-.035,.035,.07,1.62,'lack',srgb('#d9a013'),bev=.006);b.box(-.60,.52,-.030,.030,1.60,1.665,'lack',srgb('#d9a013'),bev=.006);b.rohr((-.52,0,.55),(-.16,0,1.12),.027,'lack',ANT,12);b.rohr((-.16,0,1.12),(.02,0,1.60),.016,'chrom',None,12)
+        b.rohr((-.52,0,.52),(-.86,0,.98),.012,'metall',None,8);[b.dreh([(.013,-.004),(.017,0),(.013,.004),(.009,0),(.013,-.004)],'metall',None,8,(.48,0,1.58-.034*k)) for k in range(13)];b.zug([V(.48,0,1.14),V(.48,0,1.09),V(.505,0,1.07),V(.50,0,1.04)],.006,'chrom',None,6)
+        for x,y in((-.12,0),(.10,0)):b.rohr((.48,0,1.05),(.48+x,y,.88),.004,'metall',None,5)
+        with b.at(T(.48,0,0)):motor(b,0,.72)
+    with b.at(T(RX,0,0,-90)):                                            # Schlauchtrommel an der Ostwand
+        with b.at(T(-7.42,-.17,1.32,0,90)):
+            for z in(-.075,.075):b.dreh([(.0,z-.004),(.20,z-.004),(.205,z),(.20,z+.004),(0,z+.004)],'lack',OR,32)
+            for k in range(5):b.zug([V((.105+.018*(k%2))*math.cos(t),(.105+.018*(k%2))*math.sin(t),-.055+k*.027) for t in np.linspace(0,6.283,28)],.0125,'gummi',srgb('#1b3f8a'),6)
+        b.box(-7.47,-7.37,-.27,0,1.28,1.36,'metall',None,bev=.006);b.zug(rund([V(-7.30,-.17,1.32),V(-7.28,-.17,.62),V(-7.36,-.20,.40)],.10,5),.012,'gummi',srgb('#1b3f8a'),8)
+    with b.at(T(-.95,RY1-.26,0,0)):b.cbox(0,0,0,.62,.34,.26,'holz_alt',srgb('#8a7355'),bev=.006);b.cbox(.02,.0,.26,.20,.26,.05,'gummi',GU,bev=.008)        # Kiste unterm Projekt-Moped
+    with b.at(T(2.05,RY1-.40,0,0)):b.cbox(0,0,0,.36,.36,.30,'kunststoff',srgb('#2c5f94'),bev=.012);[b.box(-.15+.09*k,-.09+.09*k,-.15,.12,.28,.335+.012*(k%2),'stoff',(srgb('#a83428'),srgb('#cfc7b4'),srgb('#4d6072'))[k%3],bev=.012) for k in range(4)]        # Putzlappen
     # Lichter (Gruppen: arbeit, neon, warm, folie)
     b.licht((0,6.3,2.9),'#fff1dc',6.2,5.2,'spot',(0,6.3,0),66,'arbeit',schatten=True)
     for x,y in((-3.6,4.2),(-3.4,8.6),(3.4,7.4),(2.9,3.4)):b.licht((x,y,2.55),'#ffeedd',5.6,1.25,name='arbeit')
@@ -405,9 +428,25 @@ def raum():
     b.extra['sonde']=[0,1.8,-6.8,14.0,3.6,10.5,0]
     # Kollision (Ebene 2 Moebel und Waende, Ebene 1 Boden)
     for a in((-RX-.3,-RX,1.2,RY1),(RX,RX+.3,1.2,RY1),(-RX,RX,RY1,RY1+.3),(-RX,-TB,1.24,RY0),(TB,RX,1.24,RY0)):kol(b,*a,0,H)
-    kol(b,-RX,RX,1.2,RY1,H,H+.3);kol(b,-RX,-RX+.76,3.1,8.3,0,2.1);kol(b,-RX,-RX+.5,8.7,10.3,0,2.6);kol(b,-RX,-2.4,RY1-.75,RY1,0,1.0);kol(b,4.6,RX,4.0,7.9,0,1.3);kol(b,3.3,6.4,1.6,2.9,0,1.0);kol(b,6.3,RX,3.0,3.7,0,1.45);kol(b,-3.7,-2.0,RY0,2.06,0,1.9);kol(b,-6.4,-4.2,RY0,2.4,0,1.2);kol(b,4.35,5.15,3.05,3.85,0,.4);kol(b,-3.15,-2.35,7.35,8.15,0,1.);kol(b,2.15,2.95,7.95,8.75,0,1.);kol(b,-3.6,-3.1,3.7,4.2,0,1.)
+    kol(b,-RX,RX,1.2,RY1,H,H+.3);kol(b,-RX,-RX+.76,3.1,8.3,0,2.1);kol(b,-RX,-RX+.5,8.7,10.3,0,2.6);kol(b,-RX,-2.4,RY1-.75,RY1,0,1.0);kol(b,4.6,RX,4.0,7.9,0,1.3);kol(b,3.3,6.4,1.6,2.9,0,1.0);kol(b,6.3,RX,3.0,3.7,0,1.45);kol(b,-3.7,-2.0,RY0,2.06,0,1.9);kol(b,-6.4,-4.2,RY0,2.4,0,1.2);kol(b,4.35,5.15,3.05,3.85,0,.4);kol(b,-3.15,-2.35,7.35,8.15,0,1.);kol(b,2.15,2.95,7.95,8.75,0,1.);kol(b,-3.6,-3.1,3.7,4.2,0,1.);kol(b,-2.2,-.85,9.95,10.72,0,1.7);kol(b,-1.35,2.3,10.95,RY1,0,1.05);kol(b,-2.8,-2.25,9.1,9.6,0,.3);kol(b,1.5,2.25,8.5,8.95,0,.3)
     with b.at(None,'kol_concrete'):b.poly([(-RX,1.22,0),(RX,1.22,0),(RX,RY1,0),(-RX,RY1,0)],'k')
+    boden_ao(b)
     schreibe(b,'spaetschicht_raum')
+
+def boden_ao(b,W=1024):
+    """Kontaktschatten des Bodens: Grundrisse aller Moebel nach Hoehe gestaffelt, weich gezeichnet -> spaetschicht_ao.png (Bereich 14 x 10,5 m)"""
+    from PIL import Image,ImageDraw,ImageFilter
+    from wz_lib import OUT
+    px=W/14.;Hh=int(round((RY1-1.5)*px));E=[(.0,.10,.030,.55),(.0,.35,.09,.50),(.10,.90,.24,.42),(.5,1.6,.46,.26)];ges=np.ones((Hh,W))
+    for z0,z1,rad,st in E:
+        im=Image.new('L',(W,Hh),0);d=ImageDraw.Draw(im)
+        for (t,m),L in b.d.items():
+            if t.startswith(('kol','licht')) or m in('spaet_boden','folie'):continue
+            for P,N,U,C,F in L:
+                q=P[F];lo,hi=q[:,:,2].min(1),q[:,:,2].max(1);ok=(hi>max(z0,.014))&(lo<z1)&(np.ptp(q[:,:,0],axis=1)<3)&(np.ptp(q[:,:,1],axis=1)<3)
+                for a in q[ok][:,:,:2]:d.polygon([((x+7)*px,(RY1-y)*px) for x,y in a],fill=255)
+        r=np.asarray(im.filter(ImageFilter.GaussianBlur(rad*px)),float)/255;ges*=1-st*np.clip(r*1.15,0,1)
+    Image.fromarray((np.clip(ges,0,1)*255).astype(np.uint8)).save(f'{OUT}/spaetschicht_ao.png',optimize=True);print('AO',W,Hh,round(float(ges.mean()),3))
 
 # ---------------------------------------------------------------- 4. Bewegliche Teile (jeder Knoten um seinen eigenen Nullpunkt)
 def teile():

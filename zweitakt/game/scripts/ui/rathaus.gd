@@ -10,7 +10,7 @@ const Buss := preload("res://scripts/law/bussgeld.gd")
 const SEITEN := ["Anmelden", "Legal oder illegal", "Bußgeld"]
 const AMT := ["Ziehen Sie eine Nummer. Es ist sonst niemand da, aber ziehen Sie eine.", "Der Kollege ist zu Tisch. Ich bin der Kollege. Aber ich mach mal eine Ausnahme.", "Formular 7b, dreifach. Kleiner Scherz. Doppelt reicht.", "Nächster! Ach, Sie sind das. Was haben Sie diesmal drangeschraubt?", "Stempel ist frisch geölt. Womit kann ich dienen?"]
 var seite := "Anmelden"; var moped := ""
-var _reiter: B.Reiter; var _platz: Control; var _amt: Label; var _ll: VBoxContainer; var _mv: VBoxContainer; var _ru: VBoxContainer; var _ziel: Control; var _neu := true
+var _reiter: B.Reiter; var _platz: Control; var _amt: Label; var _ll: VBoxContainer; var _mv: VBoxContainer; var _ru: VBoxContainer; var _gew: Control = null; var _ziel: Control; var _neu := true
 
 func hinweise() -> Array: return [["ui_accept", "Wählen"], ["ui_cancel", "Zurück"], ["blaettern", "Bereich"]]
 func bauen() -> void:
@@ -21,7 +21,7 @@ func auf(d: Dictionary) -> void:
 	_seite(SEITEN[i])
 func wieder() -> void: _seite(seite)
 func blaettern(d: int) -> void: _reiter.blaettern(d)
-func fokus_start() -> Control: return erster(_platz)
+func fokus_start() -> Control: return _gew if is_instance_valid(_gew) and _gew.is_inside_tree() else erster(_platz)
 func _process(_dt: float) -> void:
 	if _ziel != null:
 		if is_instance_valid(_ziel) and _ziel.is_visible_in_tree(): _ziel.grab_focus()
@@ -47,9 +47,9 @@ func _seite(n: String) -> void:
 func _s_anmelden() -> void:
 	if Game.state.get("bikes", {}).is_empty(): var l := _spalte(600); l[1].add_child(Stil.label("Ohne Moped gibt es hier nichts zu tun.", "kopf")); l[1].add_child(Stil.label("Starte zuerst ein Spiel.", "text", Stil.TEXT2, true)); return
 	if not Game.state.bikes.has(moped): moped = str(Game.state.current)
-	var li: Array = _spalte(340); _ll = li[1]; var mi: Array = _spalte(470, true); _mv = mi[1]; var re: Array = _spalte(450); _ru = re[1]; _ll.add_child(Stil.label("Deine Mopeds", "kopf")); var gew: Control = null
-	for id: String in Game.state.bikes: var q := Papiere.kurz(id); var p := T2.Posten.new("moped", Game.catalog.bikes[id].name, q[0], "", 66); p.custom_minimum_size.x = 270; p.unter_farbe = q[1]; p.schluessel = id; p.focus_entered.connect(_papier.bind(id)); p.pressed.connect(func() -> void: var e := erster(_ru); if e: e.grab_focus()); _ll.add_child(p); if id == moped: gew = p
-	var m := moped; moped = ""; _papier(m); if gew and not _neu: _ziel = gew
+	var li: Array = _spalte(340); _ll = li[1]; var mi: Array = _spalte(470, true); _mv = mi[1]; var re: Array = _spalte(450); _ru = re[1]; _ll.add_child(Stil.label("Deine Mopeds", "kopf")); _gew = null
+	for id: String in Game.state.bikes: var q := Papiere.kurz(id); var p := T2.Posten.new("moped", Game.catalog.bikes[id].name, q[0], "", 66); p.custom_minimum_size.x = 270; p.unter_farbe = q[1]; p.schluessel = id; p.focus_entered.connect(_papier.bind(id)); p.pressed.connect(func() -> void: var e := erster(_ru); if e: e.grab_focus()); _ll.add_child(p); if id == moped: _gew = p
+	var m := moped; moped = ""; _papier(m); if _gew and not _neu: _ziel = _gew
 func _papier(id: String) -> void:
 	if moped == id: return
 	moped = id; B.leeren(_mv); B.leeren(_ru); _mv.add_child(Stil.label(Game.catalog.bikes[id].name, "titel2")); Papiere.oben(_mv, id); _ru.add_child(Stil.label("Was darf es sein?", "kopf"))
@@ -83,4 +83,5 @@ func _s_buss() -> void:
 	if o == 0: v.add_child(T2.punkt("haken", "Du bist schuldenfrei. Das kann nicht jeder hier von sich sagen.", Stil.gut())); var rk := B.Knopf.new("Damit es so bleibt: Regeln ansehen", "normal", "buch"); rk.size_flags_horizontal = SIZE_SHRINK_BEGIN; rk.pressed.connect(func() -> void: _reiter.setze(1)); v.add_child(rk)
 	else:
 		v.add_child(T2.punkt("info", "Von jeder Einnahme geht ein Viertel ab, bis alles bezahlt ist.", Stil.WARNUNG)); var k := B.Knopf.new("Alles bezahlen" if g >= o else "So viel bezahlen, wie da ist", "haupt", "geld"); k.preis = Stil.geld(mini(o, g)); k.messen(); k.custom_minimum_size.x = 420; k.size_flags_horizontal = SIZE_SHRINK_BEGIN; k.disabled = g <= 0; k.pressed.connect(func() -> void: var n := Buss.abbezahlen(); Stil.ton("kasse"); Game.save(); _sag("„%s bezahlt. Quittung kommt per Post. Irgendwann.“" % Stil.geld(n), Stil.AKZENT); _seite("Bußgeld")); v.add_child(k)
-	var b: Array = _spalte(520); b[1].add_child(Stil.label("Was kostet was?", "kopf")); for t: Array in Buss.TEMPO.slice(0, 7): b[1].add_child(T2.zeile("Bis %d km/h zu schnell" % t[0], Stil.geld(t[1]))); b[1].add_child(Stil.label("Eine Kontrolle kostet nie mehr als 600 €. Und 20 € behältst du immer.", "hinweis", null, true))
+	var b: Array = _spalte(520); b[1].add_child(Stil.label("Was kostet was?", "kopf")); for t: Array in Buss.TEMPO.slice(0, 7): b[1].add_child(T2.zeile("Bis %d km/h zu schnell" % t[0], Stil.geld(t[1])))
+	b[1].add_child(Stil.label("Eine Kontrolle kostet nie mehr als 600 €. Und 20 € behältst du immer.", "hinweis", null, true))

@@ -5,7 +5,7 @@ extends SceneTree
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 class Welt extends Node3D: var sys := {}
 const B := {                                              # Kamera, Blick (x rechts, y hoch, -z in den Raum), Bildwinkel
-	raum1 = [Vector3(-6.2, 2.1, -2.2), Vector3(1.6, .8, -7.6), 74], raum2 = [Vector3(6.3, 2.3, -11.3), Vector3(-1.5, .7, -5.6), 74], raum3 = [Vector3(-6.1, 1.9, -11.2), Vector3(1.8, .8, -5.2), 74], raum4 = [Vector3(1.1, 1.65, -2.0), Vector3(-2.6, 1.0, -9.0), 72],
+	raum1 = [Vector3(-6.2, 2.1, -2.2), Vector3(1.6, .8, -7.6), 74], raum2 = [Vector3(3.3, 1.9, -8.2), Vector3(-3.6, .75, -6.2), 74], raum3 = [Vector3(-6.1, 1.9, -11.2), Vector3(1.8, .8, -5.2), 74], raum4 = [Vector3(1.1, 1.65, -2.0), Vector3(-2.6, 1.0, -9.0), 72],
 	buehne = [Vector3(-2.7, 1.45, -4.4), Vector3(0, .95, -6.4), 50], tafel = [Vector3(1.2, 1.7, -8.4), Vector3(4.0, 1.7, -12.0), 60], bank = [Vector3(-3.4, 1.7, -4.4), Vector3(-6.6, 1.1, -6.6), 62], sofa = [Vector3(2.6, 1.6, -5.2), Vector3(5.6, .8, -2.4), 62], kabine = [Vector3(-1.62, 1.92, .98), Vector3(.3, .7, -.2), 68], tor = [Vector3(-.6, 1.65, -4.6), Vector3(0, 1.1, 0), 62]}
 const AUSSEN := {weg = [Vector3(11.0, 1.75, 10.5), Vector3(-.5, 1.1, -.5), 52], tor = [Vector3(-3.4, 1.65, 7.6), Vector3(.2, 1.1, .6), 56], auf = [Vector3(-2.6, 1.6, 7.0), Vector3(.1, 1.0, .4), 56], drin = [Vector3(-1.62, 1.92, .98), Vector3(.3, .7, -.2), 68], seite = [Vector3(9.5, 2.2, 8.5), Vector3(-1, 1.1, -3), 58]}
 var a := {}
@@ -41,3 +41,16 @@ func _aussen(w: Node3D, cam: Camera3D, ev: Node, game: Node) -> void:
 		if t.size() > 2: ev.weather_changed.emit(t[2])
 		for i in 14: s._zt = 0.0; await process_frame
 		await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/a_%s.png" % [a.get("aus", "/tmp"), n]); print(n, " ms fertig")
+## toni|jessi|olaf = Porträt am Platz, arbeit_<wer>_<slot> = schraubt am Moped, ganz_<wer> = ganze Figur
+func b_figur(n: String, s: Node3D, cam: Camera3D) -> Transform3D:
+	var t := n.split("_"); var c: Node3D = s.crew.get(t[t.size() - 1] if t[0] == "ganz" else (t[1] if t[0] == "arbeit" else t[0])); if c == null: print("fehlt ", n); return cam.global_transform
+	for k: Node3D in s.crew.values(): k.visible = k == c
+	if t[0] == "arbeit":
+		c.arbeite(t[2], 60.0); for i in 900: c._process(.03); if c._phase == "arbeit": break
+		for i in 90: c._process(.03)
+		var P: Transform3D = s.platz(); var m: Vector3 = s._raum.to_global(c._punkt); var se := signf((P.affine_inverse() * c.global_position).x); var o: Vector3 = m + P.basis * Vector3(se * .95, .62, -1.35); cam.fov = 48.0; return Transform3D(Basis.looking_at(m + P.basis * Vector3(se * .28, .10, .10) - o), o)
+	if t[0] == "ganz": c.stelle(c._w(Vector2(-1.9, -8.9)), Vector2.ZERO + (c._w(Vector2(-1.2, -5.0)) - c._w(Vector2(-1.9, -8.9))))
+	c.tu("stehen"); c._phase = "gruss"; c._zeit = 99.0; for i in 60: c._process(.03)
+	var h: Vector3 = c.global_transform * (c.P[c.bi.head] + Vector3(0, .06, 0)); var v := c.global_transform.basis
+	if t[0] == "ganz": var o2: Vector3 = c.global_position + v * Vector3(-.75, 1.45, -2.35); cam.fov = 50.0; return Transform3D(Basis.looking_at(c.global_position + Vector3.UP * .92 - o2), o2)
+	var o3: Vector3 = h + v * Vector3(-.28, .02, -.78); cam.fov = 38.0; return Transform3D(Basis.looking_at(h - Vector3.UP * .06 - o3), o3)

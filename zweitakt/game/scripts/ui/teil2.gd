@@ -34,7 +34,7 @@ static func feld(titel: String, wert: String, platz: String, laenge: int, hilfe 
 class Saum extends Control:
 	func _init() -> void: set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
 	func _draw() -> void:
-		var o := size.y * .24; var u := size.y * .16; var a := Color(.02, .024, .03, .78); var n := Color(a, 0.0); draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, o), Vector2(0, o)]), PackedColorArray([a, a, n, n])); draw_polygon(PackedVector2Array([Vector2(0, size.y - u), Vector2(size.x, size.y - u), size, Vector2(0, size.y)]), PackedColorArray([n, n, a, a]))
+		var v := size.y * .11; var o := size.y * .27; var u := size.y * .16; var a := Color(.02, .024, .03, .80); var n := Color(a, 0.0); draw_rect(Rect2(0, 0, size.x, v), a); draw_polygon(PackedVector2Array([Vector2(0, v), Vector2(size.x, v), Vector2(size.x, o), Vector2(0, o)]), PackedColorArray([a, a, n, n])); draw_polygon(PackedVector2Array([Vector2(0, size.y - u), Vector2(size.x, size.y - u), size, Vector2(0, size.y)]), PackedColorArray([n, n, a, a]))
 
 # ------------------------------------------------------------------ Listenkarte
 class Posten extends "res://scripts/ui/bausteine.gd".Druck:

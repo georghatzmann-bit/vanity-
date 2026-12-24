@@ -115,9 +115,9 @@ def platz():
         b.box(-.9,.9,-.07,.07,.85,2.12,'lack',ANT,bev=.015);b.box(-1.,1.,-.18,.18,2.12,2.18,'lack',ANT,bev=.01);tafel(b,'stadtplan',-.8,.8,.88,2.08,-.074);kol(b,-.9,.9,-.1,.1,0,2.1)
     p,d=strasse(3.,975.);weltspot(b,'marktplatz',*p,d);return schreibe(b,'platz')
 # ------------------------------------------------------------------ Ladenschilder
-OHNE={'Stadtbücherei Heimsheim','Christuskirche'}
+OHNE={'Stadtbücherei Heimsheim','Christuskirche','Edeka','Polizei'}   # Edeka und Polizei: eigene Schilder in edeka.glb / polizei.glb
 # Hier haengt schon das schlichte Ladenschild des Gebaeude-Moduls an derselben Wand: nur ein Nasenschild darueber
-NASE={'Metzgerei Rühle','Augenpraxis Heimsheim','Waldhorn','Ristorante La Via','Gasthaus Lamm','Blumenlädle','Gommels Biohofladen','Fidan','Wunderlich','Sparkasse Pforzheim Calw','Salon Elementhaar','Hair-Shop','Reisestüble','Sanitätshaus Keller','Hotel-Gasthof Hirsch','myclubmaker GmbH','Spielstation','Dr. med. Christine Hermann','Völter'}
+NASE={'Metzgerei Rühle','Augenpraxis Heimsheim','Waldhorn','Ristorante La Via','Gasthaus Lamm','Blumenlädle','Gommels Biohofladen','Fidan','Wunderlich','Sparkasse Pforzheim Calw','Salon Elementhaar','Hair-Shop','Reisestüble','Sanitätshaus','Hotel-Gasthof Hirsch','myclubmaker GmbH','Spielstation','Arztpraxis','Völter'}
 KNEIPE={'Waldhorn','Gasthaus Lamm','Restaurant Hirsch','Adler','Drei König','Ristorante La Via','Trattoria Pizzeria da Michele','Sul Monte Pizzeria Ristorante','Kösk Kebap & Pizza','Chicken Biss','Haus des Bäckers','Metzgerei Rühle','Apotheke Butz','Blumenlädle','Velly','Hotel-Gasthof Hirsch','Wunderlich'}
 def wand_suchen(px,pz):
     """Hauswand, die zur naechsten Strasse zeigt: (A,B Welt, u, Normale)"""
@@ -195,8 +195,8 @@ def schilder():
         if np.array([d[1],-d[0]])@nb<0:a,e=e,a;d=-d
         w=min(w,L-.6);h=w/asp;m=(a+e)/2;g_=float(hoehe(m[0]+o[0],-m[1]+o[2]))-o[1];z=g_+min(3.7,meta['h']-h-1.0);n_+=1
         with b.at(frame((*a,0),(*d,0))):b.box(L/2-w/2-.05,L/2+w/2+.05,-.12,.02,z-.05,z+h+.05,'lack_matt',ANT,bev=.015);tafel(b,key,L/2-w/2,L/2+w/2,z,z+h,-.124,'schilder_licht')
-    # Pylon der Maerkte an der Einfahrt (Lidl, dm, Edeka)
-    for nm,x,z,ns in(('Lidl',-222.5,363.4,('lidl_o','l_lidl')),('Edeka',-205.5,428.1,('edeka_e','l_edeka')),('dm',-155.3,499.1,('dm_o','l_dm'))):
+    # Pylon der Maerkte an der Einfahrt (Lidl, dm; Edeka hat ihn im eigenen Modell)
+    for nm,x,z,ns in(('Lidl',-222.5,363.4,('lidl_o','l_lidl')),('dm',-155.3,499.1,('dm_o','l_dm'))):
         s,d=strasse(x,z,('residential','secondary','tertiary','primary','unclassified','service'),ab=-2.2);p=b.W(*s);g_=b.boden(p[:2]);asp=1.333 if nm=='dm' else 1.;w=1.9*asp
         with b.at(T(p[0],p[1],g_,math.degrees(math.atan2(-d[1],d[0]))+90)):
             for q in(-1,1):b.box(q*.55-.07,q*.55+.07,-.07,.07,-.4,3.6,'lack',srgb('#9ea2a5'))

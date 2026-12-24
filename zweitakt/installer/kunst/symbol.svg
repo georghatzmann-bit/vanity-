@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>
+ <linearGradient id="grund" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#2a303a"/><stop offset=".45" stop-color="#14181e"/><stop offset="1" stop-color="#07090c"/></linearGradient>
+ <linearGradient id="kante" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".4" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+ <linearGradient id="kolben" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b86a06"/><stop offset=".16" stop-color="#ffb020"/><stop offset=".34" stop-color="#ffe0a0"/><stop offset=".5" stop-color="#ffb020"/><stop offset=".84" stop-color="#e08a0c"/><stop offset="1" stop-color="#7d4503"/></linearGradient>
+ <linearGradient id="krone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3d6"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+ <radialGradient id="glut" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb020" stop-opacity=".85"/><stop offset=".35" stop-color="#ff8a10" stop-opacity=".34"/><stop offset="1" stop-color="#ff7a00" stop-opacity="0"/></radialGradient>
+ <linearGradient id="funke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff3d6"/><stop offset="1" stop-color="#ffc65a"/></linearGradient>
+ <clipPath id="form"><rect x="32" y="32" width="960" height="960" rx="212"/></clipPath>
+</defs>
+<rect x="32" y="32" width="960" height="960" rx="212" fill="url(#grund)"/><rect x="38" y="38" width="948" height="948" rx="206" fill="none" stroke="url(#kante)" stroke-width="12"/>
+<g clip-path="url(#form)"><circle cx="556" cy="300" r="330" fill="url(#glut)"/></g>
+<g transform="translate(512 528) skewX(-10) translate(-512 -512)">
+ <path d="M272 492 Q272 462 302 456 Q512 414 722 456 Q752 462 752 492 L752 826 Q752 856 722 856 L640 856 Q612 856 604 830 Q584 776 512 776 Q440 776 420 830 Q412 856 384 856 L302 856 Q272 856 272 826 Z" fill="url(#kolben)"/>
+ <path d="M272 492 Q272 462 302 456 Q512 414 722 456 Q752 462 752 492 Q512 446 272 492 Z" fill="url(#krone)"/>
+ <g fill="#1b1206"><path d="M272 528 Q512 484 752 528 L752 552 Q512 508 272 552 Z"/><path d="M272 588 Q512 544 752 588 L752 612 Q512 568 272 612 Z"/></g>
+ <g fill="#fff" opacity=".45"><path d="M272 554 Q512 510 752 554 L752 560 Q512 516 272 560 Z"/><path d="M272 614 Q512 570 752 614 L752 620 Q512 576 272 620 Z"/></g>
+ <circle cx="512" cy="690" r="54" fill="#1b1206"/><circle cx="512" cy="690" r="54" fill="none" stroke="#ffe0a0" stroke-opacity=".6" stroke-width="7"/><circle cx="512" cy="690" r="24" fill="#6c7484"/>
+</g>
+<g transform="translate(0 6)"><path d="M596 128 L424 330 L532 330 L470 470 L668 254 L552 254 Z" fill="#ff9d1c" stroke="#ff9d1c" stroke-width="34" stroke-linejoin="round" opacity=".55"/><path d="M596 128 L424 330 L532 330 L470 470 L668 254 L552 254 Z" fill="url(#funke)" stroke="#fff6e2" stroke-width="10" stroke-linejoin="round"/></g>
+</svg>

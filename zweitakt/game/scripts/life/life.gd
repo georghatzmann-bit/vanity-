@@ -31,10 +31,27 @@ func build(world: Node) -> void:
 		if not nur.is_empty() and not t[0] in nur or not ResourceLoader.exists(pf): continue
 		var n: Node = load(pf).new(); n.name = str(t[0]).capitalize(); set(t[0], n); add_child(n); await n.setup(self)
 		if is_inside_tree(): await get_tree().process_frame
+	if parkend: _strasse_raeumen()
 	if ResourceLoader.exists("res://scripts/life/police.gd") and (nur.is_empty() or "police" in nur):
 		var s: Script = load("res://scripts/life/police.gd")
 		if s and s.can_instantiate(): police = s.new(); add_child(police); police.build(world); verkehr.streife = police
 	verkehr.dichte = float(Game.settings.get("traffic", .7)); _zeit(verkehr.stunde)
+
+## Parkende Autos, die in eine befahrene Spur ragen, kommen weg (die Stellen stammen aus dem Luftbild, manche liegen auf der Fahrbahn)
+var geraeumt := 0
+func _strasse_raeumen() -> void:
+	for i in parkend.n:
+		var o: Vector3 = parkend.ort[i]; var p := Vector2(o.x, o.z); var f: Dictionary = parkend.Kat.info(parkend.ARTEN[parkend.typ[i]])
+		if f.is_empty(): continue
+		var h := Vector2(-sin(parkend.gier[i]), -cos(parkend.gier[i])); var re := Vector2(-h.y, h.x); var bu := float(f.bug); var he := float(f.heck); var br := float(f.B) * .5; var u := netz.umkreis(p, 8.0); var weg_ := false
+		for k in range(0, u.size(), 2):
+			var t := u[k]
+			if weg_ or not netz.gut[t] or netz.flach(t, u[k + 1]).distance_squared_to(p) > 170.0: continue
+			for m in range(u[k + 1] - 4, u[k + 1] + 5):
+				if m < 0 or m >= netz._n[t]: continue
+				var q := netz.flach(t, m) - p; var a := q.dot(h); var b := q.dot(re); var dx := maxf(maxf(-he - a, a - bu), 0.0); var dy := maxf(absf(b) - br, 0.0)
+				if dx * dx + dy * dy < 1.0: weg_ = true; break
+		if weg_: parkend.ort[i] = Vector3(9000, 0, 9000); parkend.da[i] = 0; geraeumt += 1
 
 func _process(_d: float) -> void:
 	if verkehr: verkehr.dichte = float(Game.settings.get("traffic", .7))

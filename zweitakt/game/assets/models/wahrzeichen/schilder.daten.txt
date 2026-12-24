@@ -1,1 +1,1 @@
-{"name":"schilder","o":[0.0,30.0,700.0],"lichter":[],"kol":[["kol",108]],"spots":{}}
+{"name":"schilder","o":[0.0,30.0,700.0],"lichter":[],"kol":[["kol",72]],"spots":{}}

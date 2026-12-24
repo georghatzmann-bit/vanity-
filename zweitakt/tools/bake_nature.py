@@ -297,8 +297,12 @@ def hecken(D,K,rng,krone=None):
     i=np.array(keep);x,z,h,a,hd=cx[i],cz[i],hh[i],ang[i],hedge[i];x,z,o1=raus(x,z,D['hart'],.45,2.2);x,z,o2=raus(x,z,D['haus'],.55,1.8);ok=o1&o2&(bil(D['hart'],x,z)>.2);x,z,h,a,hd=[q[ok] for q in(x,z,h,a,hd)];n=len(x)
     # Heckenart je Grundstueck (Rauschzellen), Buesche gemischt
     v=vnoise(np.round(x/11)*11,np.round(z/11)*11,3.7,21);u=rng.random(n);k=np.where(hd,np.where(v<.40,'hecke_thuja',np.where(v<.70,'hecke_liguster','hecke_hain')),np.where(u<.40,'busch_rund',np.where(u<.72,'busch_wild','busch_hasel'))).astype(object)
-    k=np.where(~hd&(h>1.9),'busch_hasel',k);mh=np.array([K[q]['h'] for q in k]);sy=np.clip(np.maximum(h,.7)/mh,.45,1.6);sx=np.where(hd,1.,np.clip(sy*rng.uniform(.9,1.3,n),.55,1.6));print('Hecken',int(hd.sum()),'Buesche',int((~hd).sum()))
-    return dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2,0,1),li=np.clip(.5+rng.normal(0,.10,n),0,1),sh=np.ones(n),b=np.ones(n,bool))
+    k=np.where(~hd&(h>1.9),'busch_hasel',k);mh=np.array([K[q]['h'] for q in k]);sy=np.clip(np.maximum(h,.7)/mh,.45,1.6);sx=np.where(hd,1.,np.clip(sy*rng.uniform(.9,1.3,n),.55,1.6))
+    # Hecken leben: Hoehe und Breite schwanken entlang der Hecke, einzelne Stuecke fehlen oder sind niedriger, trockene Stellen, neue Triebe
+    w1=vnoise(x,z,2.6,61)-.5;w2=vnoise(x,z,9.,62)-.5;sy=np.where(hd,np.clip(sy*(1+.30*w1+.16*w2+rng.normal(0,.035,n)),.42,1.6),sy);sx=np.where(hd,np.clip(1+.34*w2+rng.normal(0,.07,n),.82,1.22),sx);lk=rng.random(n);weg=hd&(lk<.022);kl=hd&(lk>=.022)&(lk<.06);sy=np.where(kl,sy*rng.uniform(.58,.80,n),sy)
+    fd=np.where(hd,.55*w1+.35*w2,0.)+np.where(hd&(vnoise(x,z,3.1,63)>.80),.30,0.);fh=np.where(hd,-.35*np.abs(w1),0.)
+    x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[q[~weg] for q in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)];n=len(x);print('Heckenluecken',int(weg.sum()),'Hecken',int(hd.sum()),'Buesche',int((~hd).sum()))
+    return dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5)+rng.normal(0,.05,n),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2+fd,0,1),li=np.clip(.5+rng.normal(0,.10,n)+fh,0,1),sh=np.ones(n),b=np.ones(n,bool))
 def unterholz(D,K,rng,tx,tz,th):
     """Waldmantel (dichtes Gebuesch am Rand) und lockerer Unterwuchs im Inneren"""
     w=D['wald']>.5;w=nd.binary_opening(w,structure=np.ones((3,3)),iterations=8);di=cv2.distanceTransform(w.astype(np.uint8),cv2.DIST_L2,5);do=cv2.distanceTransform((~w).astype(np.uint8),cv2.DIST_L2,5);P=[]
@@ -424,9 +428,9 @@ def karte(which):
     for f in F:
         if f['k']!=2:fill(kl,f['g'],f['k'],1);fill(row,f['g'],int(round((f['a']%math.pi)/math.pi*255)),1)
     # Boeschungen und Strassenraender im Ort: im Luftbild blass, aber begruent -> Halme bis an den Bordstein
-    l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.2);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);bs=(kl<=2)&(D['hart']>.12)&(D['haus']>1.2)&(D['sport']==0)&(ex>.018)&(bef<.80);di=np.where(bs,np.maximum(di,np.clip((ex-.012)/.03,0,1)*.8),di)
+    l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.2);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);bs=(kl<=2)&(D['hart']>.12)&(D['haus']>1.2)&(D['sport']==0)&(ex>.018)&(bef<.45);di=np.where(bs,np.maximum(di,np.clip((ex-.012)/.03,0,1)*.8),di)
     # steile Boeschungen (Strassendaemme, Bachufer) werden nicht gemaeht: hohes, dichtes Gras statt Zierrasen
-    gz,gx=np.gradient(nd.gaussian_filter(D['hoehe'],1.2));hang=(np.hypot(gx,gz)>.29)&(D['hart']>-.05)&(D['haus']>2.2)&(D['sport']==0)&(kl<=2)&(D['ort']>.03);hang&=nd.uniform_filter(hang.astype(np.float32),3)>.42;kl[hang]=11;di[hang]=np.maximum(di[hang],.92)
+    gz,gx=np.gradient(nd.gaussian_filter(D['hoehe'],1.2));hang=(np.hypot(gx,gz)>.29)&(D['hart']>-.05)&(D['haus']>2.2)&(D['sport']==0)&(kl<=2)&(D['ort']>.03)&(bef<.6);hang&=nd.uniform_filter(hang.astype(np.float32),3)>.42;kl[hang]=11;di[hang]=np.maximum(di[hang],.92)
     fe=(kl>=4);di=np.where(fe,1.,di);kl[(kl==2)&(acker>.5)]=11;di=np.where((kl==11)&(acker>.5),.55,di)
     # Rain: ungemaehter Streifen an Wegen, Feldraendern und um Baeume in der Flur
     rand=cv2.dilate(fe.astype(np.uint8),np.ones((5,5),np.uint8))>0;rain=(kl==2)&(((D['hart']<1.9)&(D['ort']<.3))|rand|(cv2.dilate((D['chm']>2.).astype(np.uint8),np.ones((3,3),np.uint8))>0)&(D['forst']>.12));kl[rain]=11;di[rain]=np.maximum(di[rain],.85)

@@ -261,5 +261,6 @@ func _a_crew() -> void:
 		_titel(p.name, p.rolle); _dv.add_child(T2.zeile("Vertrauen", p.stufe_name)); _dv.add_child(_balken(p.fortschritt)); if int(p.bis) > 0: _dv.add_child(Stil.label("Noch %d Punkte bis zur nächsten Stufe." % int(p.bis), "leise", null, true))
 		if str(p.naechstes) != "": _dv.add_child(T2.punkt("schloss_zu", "Danach: " + str(p.naechstes), Stil.TEXT2))
 		_dv.add_child(T2.punkt("werkzeug", "Rabatt auf Einbau und Reparatur: %d %%." % roundi(p.rabatt * 100), Stil.gut() if p.rabatt > 0 else Stil.TEXT3)); _dv.add_child(Stil.label("Lieferungen für die Spätschicht findest du bei den Jobs. Die bringen am meisten Vertrauen.", "leise", null, true))
-		if p.trinkgeld_ok: for b: Variant in c.trinkgeld: var k := _knopf("Trinkgeld geben", "normal", func() -> void: _tu("trinkgeld", p.id, int(b), "%s freut sich." % p.name), "geld", Stil.geld(int(b))); k.disabled = int(Game.state.money) < int(b)
+		if p.trinkgeld_ok:
+			for b: Variant in c.trinkgeld: var k := _knopf("Trinkgeld geben", "normal", func() -> void: _tu("trinkgeld", p.id, int(b), "%s freut sich." % p.name), "geld", Stil.geld(int(b))); k.disabled = int(Game.state.money) < int(b)
 		else: _du.add_child(Stil.label("Heute gab es schon Trinkgeld.", "hinweis", null, true))).balken = p.fortschritt

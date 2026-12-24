@@ -58,7 +58,7 @@ func _pruefen(id: String) -> int:
 	if not ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): print("FEHLER: %s.glb fehlt" % id); return 1
 	for k: String in PFLICHT: if not kn.has(k): f.append("Knoten fehlt: " + k)
 	for k: String in ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kruemmer", "auspuff"]: if not kn.keys().any(func(x: String) -> bool: return x.begins_with(k + "__stock")): f.append("Serienteil fehlt: %s__stock" % k)
-	for q: Array in [["steer", ["ik_hand_l", "ik_hand_r", "light_head", "fork_lower"]], ["wheel_f", []], ["wheel_r", []]]: for k: String in q[1]: if kn.has(k) and not (kn[q[0]] as Node).is_ancestor_of(kn[k]): f.append("%s muss unter %s haengen" % [k, q[0]])
+	for q: Array in [["steer", ["ik_hand_l", "ik_hand_r", "light_head", "fork_lower"]], ["wheel_f", []], ["wheel_r", []]]: for k: String in q[1]: if kn.has(k) and not (k == "light_head" and kn.has("swing_f")) and not (kn[q[0]] as Node).is_ancestor_of(kn[k]): f.append("%s muss unter %s haengen" % [k, q[0]])
 	for k: String in ["wheel_f", "wheel_r"]:
 		if kn.has(k): var o: Vector3 = v._im_modell(kn[k]).origin; if absf(o.x) > .002 or o.y < .15 or o.y > .35: f.append("%s sitzt falsch: %s" % [k, o])
 	var g: Node = root.get_node_or_null("Game"); var n := 0

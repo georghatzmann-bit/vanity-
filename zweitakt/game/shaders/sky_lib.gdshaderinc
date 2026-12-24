@@ -69,7 +69,7 @@ vec3 himmel(vec3 d, float px, float cam_h, bool cube, bool scharf) {
 	}
 	if (decke > .01) {                       // Regenhimmel: oben heller als am Horizont, darunter ziehende dunklere Fetzen
 		vec2 q = d.xz / max(d.y + .16, .05) * 1.1 + himmel_zeit.xy; float s1 = textureLod(wetter, q / 21.0, cube ? 2.0 : 0.0).r, s2 = textureLod(wetter, q.yx / 7.3 + .2, cube ? 2.0 : 0.0).r, s3 = textureLod(wetter, q / 2.6 + s1 * .1, cube ? 3.0 : 0.0).g;
-		float st = (s1 * .5 + s2 * .32 + s3 * .18 - .5) * smoothstep(.0, .22, d.y); float cs = max(dot(d, sonne), 0.0) * step(0.0, sonne.y); c = mix(c, dunst_farbe * (.80 + .55 * smoothstep(.0, .9, d.y) + .30 * pow(cs, 3.0)) * (1.0 - st * mix(.55, 1.15, wolken_dunkel)), decke);
+		float st = (s1 * .5 + s2 * .32 + s3 * .18 - .5) * smoothstep(.0, .22, d.y); float cs = max(dot(d, sonne), 0.0) * step(0.0, sonne.y); c = mix(c, dunst_farbe * (.80 + .55 * smoothstep(.0, .9, d.y) + .30 * pow(cs, 3.0)) * (1.0 - st * mix(.55, 1.75, wolken_dunkel)), decke);
 	}
 	float fern = smoothstep(.02, .20, d.y); c = c * mix(wk.a, mix(1.0, .93 - .22 * wolken_dunkel, (1.0 - wk.a) * fern), decke) + wk.rgb * (1.0 - decke);
 	c += vec3(.55, .66, 1.0) * himmel_blitz.w * (.05 + .5 * exp(-7.0 * (1.0 - dot(d, himmel_blitz.xyz))));

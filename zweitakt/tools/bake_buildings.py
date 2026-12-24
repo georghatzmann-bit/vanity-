@@ -313,6 +313,7 @@ def verdeckt(b,F):
         iv=[a for a in schnitt(F.P,min(max(top,F.v0+.02),F.v1-.02)) if a[0]<=u<=a[1]]
         if top>F.v0+.5 and frei and (top>F.v1-.02 or not iv):zu+=1
     F.weg=zu==n;return L
+EINGANG={234:(-61.75,970.52)}                                     # Haus -> Punkt (x,z) der Haustuer; 234 = Polizeiposten (Schild und Vordach: wz_edeka.py polizei)
 def geschosse(b,m,s,F,D):
     """z0 (Fussboden EG), fh, n; Strassen- und Gartenseite, Tuer"""
     name=' '.join(m.get('adr','').split(' ')[:-1]) if m.get('adr') else '';r=s.r;best=None
@@ -323,6 +324,8 @@ def geschosse(b,m,s,F,D):
         off=sum(1 for u in np.linspace(f.u0+.3,f.u1-.3,5) if f.P.contains(box(u-.2,max(f.gm,f.v0)+.3,u+.2,max(f.gm,f.v0)+1.9)) and not any(a<=u<=c and t>f.gm+1 for a,c,t in f.zu+f.eng))/5
         f.off=off;tief=f.v0<f.gm+1.0;sc=(face*1.3-d/45+min(f.breit,9)/16+(.25 if tief else -3)+off*1.2-(1 if f.breit<1.5 else 0)) if off>0 and f.breit>1.2 else -9;f.sc=sc
         if best is None or sc>best.sc:best=f
+    if b['i'] in EINGANG:                                        # Eingang von Hand auf die richtige Seite legen
+        w=np.array(EINGANG[b['i']]);best=min((f for f in F if f.breit>3),key=lambda f:min(np.hypot(*(np.array(f.xz(u,0.))-w)) for u in np.linspace(f.u0,f.u1,60)),default=best)
     s.front=best
     if best is None:return
     best.rolle='strasse'
@@ -359,12 +362,12 @@ def oeffne(f,t,u,v,w,h,**k):f.op.append(dict(t=t,u=u,v=v,w=w,h=h,**k))
 def plane_haus(b,m,s,F,D):
     r=s.r;st=s.front
     if st is None:return
-    laden=[p for p in s.poi if p[1] in LADEN_POI];s.laden_=bool(laden) or (b['f'] in(1123,2050,1121) and r.p(.7))
+    laden=[p for p in s.poi if p[1] in LADEN_POI];s.laden_=(bool(laden) or (b['f'] in(1123,2050,1121) and r.p(.7))) and b['i'] not in EINGANG
     # Tuer auf der Strassenseite; Bodenhoehe
     iv=max(schnitt(st.P,max(st.gm,st.v0)+1.2),key=lambda x:x[1]-x[0],default=(st.u0,st.u1));s.sp=r(1.95,2.45) if s.alt else r(2.5,3.3);s.mg=r(.85,1.15) if s.alt else r(1.0,1.45)
     ax=achsen(iv[0],iv[1]-iv[0],s.sp,s.mg);ax=[u for u in ax if not any(a<=u<=c and t>st.gm+1.4 for a,c,t in st.zu+st.eng)] or ax
-    ti=min(range(len(ax)),key=lambda j:abs(j-(len(ax)-1)/2+r(-.8,.8)));s.tu=ax[ti];g=st.gnd(s.tu,.6);hoch=s.zt-g
-    nst=0 if s.laden_ else (r.w([(3,1),(4,2),(3,3),(1,4)]) if hoch>3.2 else r.i(0,2));s.steps=nst;s.z0=g+.06+nst*.17
+    ti=min(range(len(ax)),key=lambda j:abs(j-(len(ax)-1)/2+r(-.8,.8)));s.tu=ax[ti];hand=EINGANG.get(b['i']);s.tu=min(np.linspace(st.u0+1,st.u1-1,200),key=lambda u:np.hypot(*(np.array(st.xz(u,0.))-hand))) if hand else s.tu;g=st.gnd(s.tu,.6);hoch=s.zt-g
+    nst=2 if hand else 0 if s.laden_ else (r.w([(3,1),(4,2),(3,3),(1,4)]) if hoch>3.2 else r.i(0,2));s.steps=nst;s.z0=g+.06+nst*.17
     ho=s.zt-s.z0;s.n=max(1,int((ho+.30)/2.70));s.fh=min(max(ho/s.n if ho/s.n<3.05 else 2.78,2.35),3.1)
     if ho<2.0:s.n=1;s.fh=2.5
     bw=r.c([.95,1.05,1.0]) if s.alt else r.c([1.1,1.2,1.3,1.35]);bh=r.c([1.25,1.35,1.4]) if s.alt else r.c([1.2,1.3,1.35]);s.bw,s.bh=bw,bh;fas=5 if (s.alt and not s.fach and r.p(.55)) or (not s.alt and r.p(.10)) else 0;s.fas=fas
@@ -394,15 +397,15 @@ def plane_haus(b,m,s,F,D):
                         if frei(f,u,gg,wd,hh,gnd=None,oben=.1):oeffne(f,'schaufenster',u,gg,wd,hh,b=bit(*[g for g,c in((1,tr),(3,mk)) if c]),a1=mr,a2=mc,st=0)
                     if laden:s.schild=(f,Lu+Wd/2,min(max(f.gnd(Lu),f.gnd(Ru))+.04+min(2.62,s.fh-.3)+(.74 if mk else .42),s.zt-.35),schildtext(laden[0],b['i']),min(Wd-.8,.34*len(schildtext(laden[0],b['i']))+.5))
             if not any(q['t']=='schaufenster' for q in f.op):
-                th=min(2.12,s.zt-s.z0-.35);seitl=(not s.alt) and Wd>4 and r.p(.33);tw=1.5 if seitl else (1.15 if s.alt else 1.02)
+                th=min(2.12,s.zt-s.z0-.35);seitl=bool(hand) or (not s.alt) and Wd>4 and r.p(.33);tw=1.5 if seitl else (1.15 if s.alt else 1.02)
                 if th>1.75:
                     u=min(max(s.tu,Lu+tw/2+.3),Ru-tw/2-.3)
-                    if s.alt and r.p(.62) and s.zt-s.z0>2.9:
+                    if s.alt and r.p(.62) and s.zt-s.z0>2.9 and not hand:
                         hh=2.55
                         if frei(f,u,s.z0,1.25,hh,gnd=None,mg=1,seit=.12,oben=.1):oeffne(f,'alttuer',u,s.z0,1.25,hh,b=bit(4),a1=s.rahmen,a2=s.tuer,st=0,tuer=1)
                     elif frei(f,u,s.z0,tw,th,gnd=None,mg=1,seit=.12,oben=.1):
                         vd=0
-                        if not s.fach and s.zt-s.z0>3 and r.p(.6):vd=5 if (s.neu or r.p(.3)) else 6
+                        if not s.fach and s.zt-s.z0>3 and r.p(.6) and not hand:vd=5 if (s.neu or r.p(.3)) else 6
                         oeffne(f,'haustuer',u,s.z0,tw,th,b=bit(*[g for g,c in((1,seitl),(r.c([2,3]),1),(4,fas),(vd,vd)) if c]),a1=s.rahmen if s.rahmen!=4 else 0,a2=s.tuer,st=0,tuer=1)
         # Hanggeschoss: Garage/Fenster im UG auf der Talseite
         for k in range(-1,7):

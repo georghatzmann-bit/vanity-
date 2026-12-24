@@ -6,7 +6,7 @@ Normalen aus dem Gradienten (keine Beulen in der Spiegelung), schneidet an Kurve
   Gabel       traeger(PV,...), langschwinge(PV,A), federbeine_vorn(B,oben,unten)   Knoten nach Vertrag (docs/ARCHITEKTUR.md, ERWEITERUNG 1)
   Beinschild  Beinschild(EBENEN)             Blechflaeche aus Hoehenschnitten: .netz .y(x,z) .blech(...) .auf(...) fuer Schriftzuege
   Trittbrett  trittbrett(umriss,...)         Alu-Wanne mit Riefengummi
-  Hinten      schwinge_hinten(PV,AR,FU,KETTE), Kleinteile ochsenauge(), hupe_gitter(), lampenrahmen(), kennzeichen_ruecklicht()"""
+  Hinten      schwinge_hinten(PV,AR,FU,KETTE), Kleinteile ochsenauge(), hupe_gitter(), lampenrahmen(), lampenrahmen()"""
 import hashlib
 from moped_bau import *
 from scipy.interpolate import CubicSpline,PchipInterpolator
@@ -24,6 +24,10 @@ def rmin(a,b,r):return -rmax(-a,-b,r)
 def sicke(y,z,a,b,r0,r1,h):
     """gepraegte Laengssicke in der Seitenansicht: Hoehe h, Breite laeuft von r0 (bei a) auf r1 (bei b)"""
     ax,ay=a;bx,by=b;ex,ey=bx-ax,by-ay;t=np.clip(((y-ax)*ex+(z-ay)*ey)/(ex*ex+ey*ey),0,1);r=r0+(r1-r0)*t;d=np.sqrt((y-ax-ex*t)**2+(z-ay-ey*t)**2)/r;return h*(r/r0)**.7*np.maximum(1-d*d,0)**2
+def sickenlinien(a,b,r0,r1,stufen=(0.,.34,.62,.82,1.)):
+    """Netzlinien laengs einer Sicke (fuer blech(linien=...)): die Kanten der Praegung liegen dann genau auf Netzkanten"""
+    def d(V):e=V3([b[0]-a[0],b[1]-a[1],0.])[:2];W=V[:,1:3]-np.asarray(a,float);t=np.clip(W@e/(e@e),0,1);return np.linalg.norm(W-t[:,None]*e,axis=1)/(r0+(r1-r0)*t)*r0
+    e=V3([b[0]-a[0],b[1]-a[1],0.])[:2];e/=np.linalg.norm(e);return [(lambda V:(V[:,1]-a[0])*-e[1]+(V[:,2]-a[1])*e[0]) if s==0 else (lambda V,s=s:d(V)-s*r0) for s in stufen]
 # ================================================================ Bleche aus Feldern
 def ziehen(g,fn,k=4,hmax=4.):
     """Punkte auf die Flaeche ziehen (Newton mit echtem Gefaelle), Normalen aus dem Gradienten; Netzkanten bleiben"""
@@ -44,6 +48,9 @@ def schneide(g,f):
         if zahl==1:oP.append(np.stack([p[:,0],p1,p2],1));oN.append(np.stack([n[:,0],n1,n2],1))
         else:oP+=[np.stack([p1,p[:,1],p[:,2]],1),np.stack([p1,p[:,2],p2],1)];oN+=[np.stack([n1,n[:,1],n[:,2]],1),np.stack([n1,n[:,2],n2],1)]
     Q=np.concatenate(oP);n=np.concatenate(oN);return clean(Geo(Q.reshape(-1,3),np.arange(len(Q)*3).reshape(-1,3),None,n),2e-3)
+def randreihe(g,f,b=7.):
+    """zusaetzliche Punktreihe b mm neben der Schnittkante f=0: die Verschattung am Umbug laeuft nicht in die grossen Dreiecke"""
+    h=lambda V:np.asarray(f(V),float)+b;return clean(join([schneide(g,h),schneide(g,lambda V:-h(V))]),2e-3)
 def raender(g,lmin=60):
     """offene Raender als Punktketten"""
     T=g.T;e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]);k=np.sort(e,1);k=k[:,0]*len(g.V)+k[:,1];_,i,c=np.unique(k,return_index=True,return_counts=True);e=e[i[c==1]];nx={}
@@ -75,22 +82,26 @@ def rollrand(g,r=2.4,n=7,step=9.,wo=None,mat='lack',lmin=60):
             if j-i>=2:p.add(tube(q[i:j+1],r,n,caps='round'),mat)
             i=j+1
     return p
-def blech(fn,lo,hi,schnitte=(),h=4.,tris=12000,innen=2600,rand=2.4,dicke=1.8,uv2=None,mat='lack',wo=None,halb=False):
-    """-> P: Aussenhaut, Innenhaut, Rollrand. halb=True: nur x>0 rechnen und spiegeln (Mittelnaht deckungsgleich)"""
+def blech(fn,lo,hi,schnitte=(),h=4.,tris=12000,innen=2600,rand=2.4,dicke=1.8,uv2=None,mat='lack',wo=None,halb=False,linien=()):
+    """linien = Funktionen(V), an deren Nullstellen eine Netzkante liegen soll (Praegungen). -> P: Aussenhaut, Innenhaut, Rollrand. halb=True: nur x>0 rechnen und spiegeln (Mittelnaht deckungsgleich)"""
     lo=V3(lo,float);hi=V3(hi,float)
     def haut(f,t,hh):
         g=ziehen(sdf_geo(f,lo,hi,hh,tris=t),f)
         for s in schnitte:g=schneide(g,s)
         if halb:g=schneide(g,lambda V:-V[:,0]);g=join([g,g.mir()]);g=clean(g,5e-3)
         return g
-    a=haut(fn,tris,h);p=P();p.add(a,mat,dict(uv2=uv2) if uv2 else None)
-    if rand:p+=rollrand(a,rand,wo=wo,mat=mat)
+    a=haut(fn,tris,h);kante=a
+    for s in schnitte:a=randreihe(a,s)
+    for s in linien:a=randreihe(a,s,0.)
+    if len(linien):a=ziehen(a,fn)
+    p=P();p.add(a,mat,dict(uv2=uv2) if uv2 else None)
+    if rand:p+=rollrand(kante,rand,wo=wo,mat=mat)
     if innen:p.add(haut(lambda x,y,z:fn(x,y,z)+dicke,innen,h*1.5).flip(),mat)
     return p
 # ================================================================ Rundbug-Kotfluegel vorn (lenkt mit, deckt den Schwingentraeger ab)
 #            Ruecken y,z     Rand y,z      halbe Breite
 KF_SCHWALBE=[((817,574),(812,569),13),((809,582),(802,568),26),((792,596),(784,566),35),((763,614),(750,564),42),((707,643),(690,562),50),((641,666),(625,560),56),((580,675),(562,553),60),((512,674),(500,538),63),((448,663),(452,506),66),((386,637),(420,463),68.5),((329,592),(404,415),70.5),((289,524),(394,362),72),((264,440),(377,312),72.5),((251,352),(351,266),71.5),((245,274),(318,234),69),((243,210),(284,211),63)]
-def kotfluegel_vorn(KF=KF_SCHWALBE,nu=104,nv=30,sicken=1.0,dicke=1.6,rand=2.6):
+def kotfluegel_vorn(KF=KF_SCHWALBE,nu=105,nv=30,sicken=1.0,dicke=1.6,rand=2.6):
     """Blechhaut mit zwei Laengssicken je Seite; KF siehe oben -> P in Fahrzeugkoordinaten"""
     A=np.array([[*a,*b,w] for a,b,w in KF],float);t=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff((A[:,:2]+A[:,2:4])/2,axis=0),axis=1))]);t/=t[-1];C=CubicSpline(t,A,bc_type='natural');u=np.linspace(0,1,nu);S=C(u)
     # Querschnitt: Kopf rund, Kehle, Wulst, senkrechte Flanke
@@ -100,8 +111,8 @@ def kotfluegel_vorn(KF=KF_SCHWALBE,nu=104,nv=30,sicken=1.0,dicke=1.6,rand=2.6):
     def haut(o):
         X=q[...,0]*S[:,4:5];H=q[...,1:2]*(S[:,None,2:4]-S[:,None,0:2])+S[:,None,0:2];Q=np.concatenate([X[...,None],H],2);return Q
     R=haut(0);Q=np.concatenate([R[:,:0:-1]*[-1,1,1],R],1);du=np.gradient(Q,axis=0);dv=np.gradient(Q,axis=1);n=np.cross(du,dv);n/=np.linalg.norm(n,axis=2,keepdims=True)+1e-9
-    M=np.stack([np.zeros(nu),(S[:,0]+S[:,2])/2,(S[:,1]+S[:,3])/2],1);s=np.sign(np.sum(n[:,nv]*(Q[:,nv]-M)));n*=s;a=grid(Q);b=grid(Q-n*dicke);a,b=(a,b.flip()) if s>0 else (a.flip(),b)
-    ed=np.concatenate([Q[:,0],Q[-1,1:-1],Q[::-1,-1],Q[0,::-1][1:-1]]);ed=np.concatenate([ed,ed[:1]]);p=P((a,'lack',None),(b,'lack',None));p.add(tube(ed-np.concatenate([n[:,0],n[-1,1:-1],n[::-1,-1],n[0,::-1][1:-1],n[:1,0]])*dicke*.5,rand,8,caps=None),'lack');return p
+    M=np.stack([np.zeros(nu),(S[:,0]+S[:,2])/2,(S[:,1]+S[:,3])/2],1);s=np.sign(np.sum(n[:,nv]*(Q[:,nv]-M)));n*=s;a=grid(Q);b=grid((Q-n*dicke)[::2,::2]);a,b=(a,b.flip()) if s>0 else (a.flip(),b)
+    ed=np.concatenate([Q[:,0],Q[-1,1:-1],Q[::-1,-1],Q[0,::-1][1:-1]]);ed=np.concatenate([ed,ed[:1]]);p=P((a,'lack',None),(b,'lack',None));p.add(tube(ed-np.concatenate([n[:,0],n[-1,1:-1],n[::-1,-1],n[0,::-1][1:-1],n[:1,0]])*dicke*.5,rand,7,caps=None),'lack');return p
 def gummilager(ort,s=1,r=15):
     """Gummitopf mit Scheibe und Mutter an der Kotfluegelflanke"""
     p=P();p.add(lathe([(0,-3),(r,-3),(r,4),(r-3,7),(8,7.5),(0,7.5)],28,1.4),'gummi');p.add(rev([(10.5,7),(10.5,9),(5,9)],24),'stahl');p+=bolt(6,10,5).xf(t=(0,0,9));return p.xf(aim((s,0,0)),V3(ort,float)*[s,1,1])
@@ -128,7 +139,7 @@ def langschwinge(PV,A,xa=61,xl=52,r=11,versteift=False,auge=(92,30)):
     return p
 def federbein_huelse(L,art='stock'):
     """Schwingen-Federbein mit Blechhuelse, Achse z, oberes Auge bei 0, unteres bei -L -> dict(o,u,f,zf)"""
-    o=P();u=P();f=P();h='schwarz' if art=='stock' else 'chrom';o.add(rev(fillet([(0,-9),(15,-9),(20.5,-15),(20.5,-L*.66),(19,-L*.66),(19,-22),(0,-20)],[0,4,5,.5,.5,2,0],20),36),h);u.add(lathe([(0,-L+10),(12,-L+10),(14.5,-L+15),(14.5,-L*.36),(12,-L*.34),(0,-L*.34)],32,1),'schwarz');u.add(lathe([(14.6,-L*.90),(17.4,-L*.90),(17.4,-L*.85),(14.6,-L*.85)],32,.8),'stahl');o.add(rev([(5,-L*.5),(5,-18)],14),'chrom')
+    o=P();u=P();f=P();h='schwarz' if art=='stock' else 'chrom';o.add(rev(fillet([(0,-20),(19,-22),(19,-L*.66),(20.5,-L*.66),(20.5,-15),(15,-9),(0,-9)],[0,2,.5,.5,5,4,0],20),36),h);u.add(lathe([(0,-L+10),(12,-L+10),(14.5,-L+15),(14.5,-L*.36),(12,-L*.34),(0,-L*.34)],32,1),'schwarz');u.add(lathe([(14.6,-L*.90),(17.4,-L*.90),(17.4,-L*.85),(14.6,-L*.85)],32,.8),'stahl');o.add(rev([(5,-L*.5),(5,-18)],14),'chrom')
     zf=(-22,-L*.62);f.add(spring((0,0,zf[1]),(0,0,zf[0]),16.6,2.6,13,7,18),'feder')
     for z,q in((0,o),(-L,u)):q.add(lathe([(6,-13),(12,-13),(12,13),(6,13)],26,1).xf(AX,(0,0,z)),'schwarz');q.add(rev([(4.5,-14),(9,-14),(9,14),(4.5,14)],20).xf(AX,(0,0,z)),'gummi');q+=onx(bolt(8,13,6,typ='mutter'),(14,0,z))+onx(bolt(8,13,6),(-14,0,z),-1)
     return dict(o=o,u=u,f=f,zf=zf)
@@ -140,7 +151,7 @@ def federbeine_vorn(B,oben,unten,eltern='steer',art='stock'):
 # ================================================================ Beinschild
 class Beinschild:
     """Blechflaeche aus waagerechten Schnitten: EB={z:[(x,y)...]} von der Mitte (x=0) bis zur Aussenkante, je Ebene gleich viele Punkte. Beide Richtungen C2-glatt"""
-    def __init__(s,EB,ns=46,nz=74):
+    def __init__(s,EB,ns=38,nz=60):
         z=np.array(sorted(EB));K=np.array([EB[k] for k in z],float);M=np.concatenate([K[:,:0:-1]*[-1,1],K],1);t=np.arange(-(K.shape[1]-1),K.shape[1],dtype=float);s.fs=CubicSpline(t,M,axis=1);s.z0,s.z1=z[0],z[-1];s.zc=z;s.t1=t[-1]
         s.fein=lambda tt,zz:CubicSpline(z,s.fs(tt),axis=0)(zz);T=np.linspace(-s.t1,s.t1,2*ns+1);Z=np.linspace(z[0],z[-1],nz);Q=s.fein(T,Z);s.netz=np.concatenate([Q,np.repeat(Z[:,None,None],len(T),1)],2)
         F=s.fein(np.linspace(-s.t1,s.t1,321),np.linspace(z[0],z[-1],241));ZZ=np.repeat(np.linspace(z[0],z[-1],241)[:,None],321,1);s.X=np.stack([F[...,0].ravel(),ZZ.ravel()],1);s.Y=F[...,1].ravel();s.kd=cKDTree(s.X)
@@ -157,6 +168,7 @@ class Beinschild:
         p=P();p.add(a,'lack',dict(uv2=uv2) if uv2 else None);p.add(b,'lack',dict(uv2=uv2) if uv2 else None);p+=rollrand(a,rand,wo=wo);return p
     def auf(s,g,mitte,quer,hoch,mat='chrom',h=0.):
         """flaches Teil (lokal x quer, y hoch, z = Abstand von der Flaeche, mm) auf die Vorderseite legen; mitte=(x,z), quer/hoch = 2D-Richtungen in (x,z)"""
+        for x0 in np.arange(g.V[:,0].min()+7,g.V[:,0].max()-1,7.):g=randreihe(g,lambda V:V[:,0]-x0,0.);g.N=None       # fein genug teilen, damit sich das Teil ueber die Woelbung legt
         V=g.V;x=mitte[0]+V[:,0]*quer[0]+V[:,1]*hoch[0];z=mitte[1]+V[:,0]*quer[1]+V[:,1]*hoch[1];y=s.y(x,z);e=2.;nx=-(s.y(x+e,z)-s.y(x-e,z))/(2*e);nz=-(s.y(x,z+e)-s.y(x,z-e))/(2*e);n=np.stack([nx,np.ones_like(nx),nz],1);n/=np.linalg.norm(n,axis=1,keepdims=True)
         g=Geo(np.stack([x,y,z],1)+n*(V[:,2:3]+h),g.T,g.UV);k=np.cross(g.V[g.T][:,1]-g.V[g.T][:,0],g.V[g.T][:,2]-g.V[g.T][:,0]);q=n[g.T].mean(1);flip=quer[0]*hoch[1]-quer[1]*hoch[0]>0;return P((g.flip() if flip else g,mat,None))
 def zierleiste(pts,b=5.,h=2.4,mat='chrom'):
@@ -195,8 +207,8 @@ def ochsenauge(s=1):
     """Lenkerendenblinker: Achse z nach aussen, Ursprung = Lenkerende. Leuchtet nach vorn und hinten"""
     p=P();n=28;zs=np.linspace(-12,54,18);t=(zs-21)/33;w=np.sqrt(np.maximum(1-np.abs(t)**2.5,0));p.add(rev([(0,-20),(12.5,-20),(13.5,-16),(15,-10)],n),'schwarz')
     a=np.linspace(0,2*np.pi,41);Q=np.stack([np.stack([30.*q*np.cos(a),24.*q*np.sin(a),np.full(41,z)],1) for q,z in zip(np.maximum(w,.02),zs)]);k=np.cos(a)[None,:,None]
-    g=grid(Q);f=np.cross(g.V[g.T][:,1]-g.V[g.T][:,0],g.V[g.T][:,2]-g.V[g.T][:,0]);m=g.V[g.T].mean(1)-[0,0,21];g=g if np.sum(f*m)>0 else g.flip();y=np.abs(g.V[g.T].mean(1)[:,1]);vo=y>9.5
-    p.add(Geo(g.V,g.T[vo],g.UV[vo]),'blinker');p.add(Geo(g.V*[1.02,1.0,1.02]-[0,0,.4],g.T[~vo],g.UV[~vo]),'dekorw')
+    g=grid(Q);f=np.cross(g.V[g.T][:,1]-g.V[g.T][:,0],g.V[g.T][:,2]-g.V[g.T][:,0]);m=g.V[g.T].mean(1)-[0,0,21];g=g if np.sum(f*m)>0 else g.flip()
+    for f,m,s in((lambda V:9.5-np.abs(V[:,1]),'blinker',V3([1,1,1.])),(lambda V:np.abs(V[:,1])-9.7,'dekorw',V3([1.02,1,1.02]))):t=schneide(g,f);p.add(Geo((t.V-[0,0,21])*s+[0,0,21],t.T),m)
     for e in(1,-1):
         for z in range(2,42,5):x=28*math.sqrt(max(1-abs((z-21)/33)**2.5,0))*.62;yy=24*math.sqrt(max(1-abs((z-21)/33)**2.5,0))*.8;p.add(tube([(-x,e*yy,z),(0,e*(yy+4.6),z),(x,e*yy,z)],.9,5,fil=18,caps=None),'blinker')
     return p
@@ -205,10 +217,10 @@ def hupe_gitter(r=27):
     p=P();p.add(lathe([(r-3,-14),(r+3.6,-14),(r+3.6,-2),(r,2.4),(r-3,3)],40,1),'schwarz');p.add(rev(fillet([(r-1,0),(r-3,4.5),(r-8,7),(0,9)],[0,2,8,0],20),40),'chrom')
     for x in(-10,0,10):p.add(ext(rrect(5,2*math.sqrt((r-5)**2-x*x)*.8,2.4),7.4-abs(x)*.05,9.6-abs(x)*.12,.3).xf(t=(x,0,-.4)),'schwarz')
     return p
-def lampenrahmen(b=166,h=160,r=74,tief=22):
+def lampenrahmen(b=166,h=160,r=74,tief=11):
     """schwarzer Rahmen mit Sonnenrand um den runden Scheinwerfer, Achse z nach vorn, y oben"""
     o=fillet([(-b/2,-h/2),(b/2,-h/2),(b/2,h/2),(-b/2,h/2)],[70,70,40,40],16,True);p=P();c=circle(r,64);n=96;aussen=resample(np.concatenate([o,o[:1]]),n,False)[:-1] if False else resample(o,n,True);w=np.arctan2(aussen[:,1],aussen[:,0]);ci=np.stack([np.cos(w),np.sin(w)],1)
-    vor=lambda y:tief+13*sstep(-.1,1,y/(h/2));rows=[np.concatenate([aussen,np.full((n,1),-6.)],1),np.concatenate([aussen*1.012,vor(aussen[:,1])[:,None]-2.4],1),np.concatenate([aussen*.996,vor(aussen[:,1])[:,None]],1),np.concatenate([aussen*.972,vor(aussen[:,1])[:,None]-1.2],1)]
+    vor=lambda y:tief+10*sstep(-.1,1,y/(h/2));rows=[np.concatenate([aussen,np.full((n,1),-6.)],1),np.concatenate([aussen*1.012,vor(aussen[:,1])[:,None]-2.4],1),np.concatenate([aussen*.996,vor(aussen[:,1])[:,None]],1),np.concatenate([aussen*.972,vor(aussen[:,1])[:,None]-1.2],1)]
     q=aussen*.94;inn=np.where((np.linalg.norm(q,axis=1)<r+6)[:,None],ci*(r+2.5),q);rows+=[np.concatenate([inn*.5+q*.5,vor(aussen[:,1])[:,None]*.72],1),np.concatenate([ci*(r+1.5),np.full((n,1),8.)],1),np.concatenate([ci*r,np.full((n,1),2.)],1),np.concatenate([ci*r,np.full((n,1),-6.)],1)];g=grid(np.stack(rows),False,True);k=g.V[g.T];f=np.cross(k[:,1]-k[:,0],k[:,2]-k[:,0]);v=k.mean(1);aus=np.linalg.norm(v[:,:2],axis=1)>r+12;g=g if np.sum(f[aus][:,2])>0 else g.flip();p.add(g,'schwarz')
     for x,y in((-b/2+16,h/2-16),(b/2-16,h/2-16)):p+=bolt(5,8,2.,typ='slot').xf(t=(x,y,tief*.86))
     return p

@@ -480,19 +480,40 @@ def nadelbaum(seed,H,z0,Rc,art,rinde,rb,whorl=.42,nb=6,ang=(-8,14),droop=.22,upt
     for k in range(3):a=k*1.05;cards(M[2],art,lay,np.array([at(z0)+UP*(H-z0)*.0]),np.array([UP]),np.array([[math.cos(a),math.sin(a),0.]]),np.array([(H-z0)*1.0]),np.array([at(z0)]),cen,rad,rng,(2,3),mode='f',ao=ao,sw=sw,flut=.3)
     return M,dict(h=H,r=float(rb),info=(M[0].tris(),len(C)))
 
-def hecke(seed,art,Lx,W,Hh,n=400,cs=.42,rough=.05,top=.0):
-    """Heckenstueck 2 m: dichter dunkler Kern + Karten auf der Oberflaeche. Laenge entlang X."""
-    rng=np.random.default_rng(seed);out=[]
-    for lod,(n_,c_,s_) in enumerate(((n,(0,1),1.),(int(n*.26),(2,3),1.95),(int(n*.07),(2,3),3.1))):
-        M=Mesh();ix=ARTEN.index(art);kx,kw,kh=Lx*.5-.06,W*.5*(.62 if lod<2 else .75),Hh*(.80 if lod<2 else .90)
-        # Kern: Kasten mit Blatt-Atlas (undurchsichtig, Typ 2)
-        for ax,sg in((1,1),(1,-1),(0,1),(0,-1),(2,1)):
-            q=np.array([[-1,-1],[1,-1],[1,1],[-1,1]],float);P=np.zeros((4,3));o=[k for k in range(3) if k!=ax];P[:,o[0]]=q[:,0];P[:,o[1]]=q[:,1];P[:,ax]=sg;P=P*[kx,kw,.5]+[0,0,.5];P[:,2]*=kh;nn=np.zeros(3);nn[ax]=sg;t=np.zeros(3);t[o[0]]=1;dim=[2*kx,2*kw,kh];U=np.c_[.09+.13*(q[:,0]*.5+.5)*dim[o[0]]/2,.36-.13*(q[:,1]*.5+.5)*dim[o[1]]/2]
-            f=np.array([[0,1,2],[0,2,3]]);c=np.cross(P[1]-P[0],P[2]-P[0]);f=f if c@nn<0 else f[:,::-1];M.add(P,np.tile(nn,(4,1)),np.tile([*t,1.],(4,1)),U,ix,2,np.c_[.22+.20*P[:,2]/kh,np.full(4,.5),np.zeros(4),np.zeros(4)],f)
-        ar=np.array([Lx*Hh,Lx*Hh,Lx*W*1.15]);j=rng.choice(3,n_,p=ar/ar.sum());x=rng.uniform(-Lx/2,Lx/2,n_);y=np.where(j==0,W/2,np.where(j==1,-W/2,rng.uniform(-W/2,W/2,n_)));z=np.where(j==2,Hh,rng.uniform(.02,1,n_)**.9*Hh);no=np.where((j==2)[:,None],UP,np.where((j==0)[:,None],[0,1.,0],[0,-1.,0]))
-        bul=rough*np.sin(x*2.3+seed)+rough*np.sin(z*3.1+x);S=cs*s_*rng.uniform(.8,1.2,n_);P=np.c_[x,y,z]+no*(bul[:,None]-.42*S[:,None]*.6);D=nz(no*.75+UP*.38+rng.normal(0,.42,(n_,3)));N=nz(UP*.7+no*.4+rng.normal(0,.5,(n_,3)))
-        P[:,2]=np.maximum(P[:,2],.02);ao=lambda p,nn_,Hh=Hh,W=W:np.clip(.34+.50*p[:,2]/Hh+.35*np.clip((np.abs(p[:,1])-W*.36)/(W*.2),0,1)*np.clip(p[:,2]/Hh+.35,0,1),.2,1)
-        cards(M,art,ix,P,D,N,S,P-no*.5-[0,0,.1],np.array([0,0,Hh*.35]),np.array([3.,W*.7,Hh*.8]),rng,c_,mode='x' if lod==0 else 'f',ao=ao,sw=(.45,.25,.30),flut=.6);out.append(M)
+def hecke(seed,art,Lx,W,Hh,n=400,cs=.42,rough=.05,top=.0,form=.5,triebe=12):
+    """Heckenstueck (Lx m, entlang X), wird alle 1,75 m gesetzt und ueberlappt. form 0 = wild gewachsen .. 1 = sauber geschnitten.
+    Kern: buckliger, unten eingezogener Koerper (sehr dunkel, nie als Kasten zu sehen). Davor: Blattkarten auf der Haut, Bueschel an der Oberkante, einzelne Triebe, haengende Zweige am Boden."""
+    rng=np.random.default_rng(seed);out=[];ix=ARTEN.index(art);ph=rng.uniform(0,6.28,8);wi=1-form
+    def beule(x,t):   # Radius-Faktor der Haut an Laenge x und Umfangswinkel t (0 = Fuss links, 1 = Fuss rechts)
+        return 1+(.05+.10*wi)*np.sin(x*3.9+ph[0]+3*t)+(.03+.07*wi)*np.sin(x*7.3-t*9+ph[1])+.035*np.sin(t*21+x*2.1+ph[2])
+    def oben(x):return 1+(.025+.085*wi)*np.sin(x*2.9+ph[3])+(.02+.06*wi)*np.sin(x*6.7+ph[4])+.02*np.sin(x*13+ph[5])
+    def haut(x,t,f=1.):
+        """Punkt und Normale auf der Heckenoberflaeche. t in 0..1 laeuft links hoch, ueber die Krone, rechts runter"""
+        x=np.asarray(x,float);t=np.asarray(t,float);a=math.pi*t;c,s_=np.cos(a),np.sin(a);e=.42+.20*wi                  # Superellipse: unten fast senkrecht, oben gerundet
+        y=-np.sign(c)*np.abs(c)**e*W*.5;z=np.abs(s_)**(e*.95)*Hh;zz=z/Hh;y=y*(.80+.26*np.clip(zz*2.4,0,1)-.20*np.clip(zz-.45,0,1));en=np.clip((np.abs(x)-Lx*.5+.42)/.42,0,1);k=1-.30*en**2
+        b=beule(x,t);y=y*b*k;z=z*oben(x)*(.94+.06*b)*(1-.13*en**2);no=np.stack([.35*np.sign(x)*en,-np.sign(c)*np.abs(c)**.8*1.,np.abs(s_)**1.6*1.1],-1);return np.stack([x,y*f,z*(1-(1-f)*.42)],-1),nz(no)
+    tt=np.linspace(0,1,600);kk=haut(np.zeros(600),tt)[0];bg=np.r_[0,np.cumsum(np.linalg.norm(np.diff(kk,axis=0),axis=1))];T_=lambda u:np.interp(np.asarray(u)*bg[-1],bg,tt)      # gleichmaessig nach Bogenlaenge verteilen
+    for lod,(n_,c_,s_,nx,nt) in enumerate(((n,(0,1),1.,8,9),(int(n*.27),(2,3),1.78,4,6),(int(n*.075),(2,3),2.9,2,5))):
+        M=Mesh();f_=.70 if lod<2 else .80
+        # Kern
+        gx,gt=np.meshgrid(np.linspace(-Lx*.5+.16,Lx*.5-.16,nx+1),np.linspace(0,1,nt+1),indexing='ij');P,No=haut(gx.ravel(),T_(gt.ravel()),f_);en_=np.clip((np.abs(P[:,0])-Lx*.5+.55)/.4,0,1);P[:,1]*=1-.45*en_;P[:,2]*=1-.16*en_;P[:,2]-=np.where((gt.ravel()<.01)|(gt.ravel()>.99),.12,0);ii,jj=np.meshgrid(np.arange(nx+1),np.arange(nt+1),indexing='ij')
+        U=np.c_[.075+.135*(ii.ravel()%2),.37-.135*(jj.ravel()%2)];q=lambda a,b:a*(nt+1)+b;F=[]
+        for a in range(nx):
+            for b in range(nt):F+=[(q(a,b),q(a+1,b),q(a+1,b+1)),(q(a,b),q(a+1,b+1),q(a,b+1))]
+        for a in(0,nx):F+=[(q(a,0),q(a,b),q(a,b+1)) if a else (q(a,0),q(a,b+1),q(a,b)) for b in range(1,nt)]
+        F=np.array(F);c=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]);fa=np.where((c*No[F[:,0]]).sum(1)>0,1,0);F=np.where(fa[:,None]==1,F[:,::-1],F)
+        zz=np.clip(P[:,2]/Hh,0,1);M.add(P,No,np.tile([1.,0,0,1.],(len(P),1)),U,ix,2,np.c_[.14+.20*zz,np.full(len(P),.5),np.zeros(len(P)),np.zeros(len(P))],F)
+        # Haut: Dichte schwankt (Loecher zeigen den dunklen Kern), unten und an den Kanten dichter
+        m=n_*3;x=rng.uniform(-Lx*.5,Lx*.5,m);t=T_(rng.beta(.88,.88,m)*.97+.015);di=.62+.38*np.sin(x*4.3+ph[6])*np.sin(t*13+ph[7]);w=np.clip(di,.12,1);j=rng.choice(m,n_,replace=False,p=w/w.sum());x,t=x[j],t[j]
+        S=cs*s_*rng.uniform(.72,1.28,n_);B,no=haut(x,t);nk=max(2,int(n_*.13));sk=np.where(rng.random(nk)<.5,-1.,1.);B[:nk]=np.c_[sk*(Lx*.5-rng.uniform(.0,.16,nk)),rng.uniform(-.34,.34,nk)*W,rng.uniform(.03,.90,nk)*Hh];no[:nk]=np.c_[sk,rng.normal(0,.35,nk),np.zeros(nk)+.1];no=nz(no);B=B-no*(S*.34+rng.uniform(-.05,.07,n_)*(1+wi))[:,None];fuss=np.clip(1-B[:,2]/(.28*Hh),0,1)[:,None]
+        D=nz(no*(.80+.3*fuss)+UP*(.45-.95*fuss)+rng.normal(0,.40+.12*wi,(n_,3)));N=nz(UP*.65+no*.45+rng.normal(0,.5,(n_,3)));B[:,2]=np.maximum(B[:,2],.05+.10*rng.random(n_))
+        # Bueschel an der Oberkante und Triebe: machen den Umriss unruhig
+        mo=max(3,int(n_*(.17+.08*wi)));xo=rng.uniform(-Lx*.48,Lx*.48,mo);to=np.clip(.5+rng.normal(0,.13,mo),.24,.76);Bo,no_=haut(xo,to);So=cs*s_*rng.uniform(.55,1.05,mo);Bo-=no_*So[:,None]*.38;Do=nz(UP*1.+no_*.35+rng.normal(0,.30,(mo,3)));No_=nz(no_*.6+rng.normal(0,.7,(mo,3))+[0,.3,.2])
+        mt=triebe if lod==0 else (triebe//3 if lod==1 else 0);xt=rng.uniform(-Lx*.47,Lx*.47,mt);Bt,nt_=haut(xt,np.clip(.5+rng.normal(0,.16,mt),.2,.8));St=cs*(1. if lod==0 else 1.35)*rng.uniform(.75,1.25,mt);Bt-=nt_*.10;Dt=nz(UP*1.25+nt_*.25+rng.normal(0,.24,(mt,3)));Nt=nz(rng.normal(0,1,(mt,3))+[0,.4,0])
+        B=np.r_[B,Bo,Bt];D=np.r_[D,Do,Dt];N=np.r_[N,No_,Nt];S=np.r_[S,So,St]
+        def ao(p,nn_):
+            z=np.clip(p[:,2]/Hh,0,1.2);k=np.abs(p[:,1])/(W*.5*(.80+.26*np.clip(z*2.4,0,1)-.20*np.clip(z-.45,0,1)));tief=np.clip((np.maximum(k,z**3)-.62)/.42,0,1);return np.clip((.30+.70*np.clip(z*1.5,0,1)**.8)*(.34+.66*tief),.10,1)
+        cards(M,art,ix,B,D,N,S,B-nz(np.c_[B[:,0]*0,B[:,1],B[:,2]-Hh*.45])*.4,np.array([0,0,Hh*.30]),np.array([3.2,W*.62,Hh*.80]),rng,c_,mode='x' if lod==0 else 'f',ao=ao,sw=(.42,.30,.28),flut=.6);out.append(M)
     return out,dict(h=Hh*1.03,r=0.,info=(0,0))
 
 sph=lambda a=.75,b=.62:(lambda t:max(.12,math.sin(math.pi*min(max(t,0.02),.985)**a)**b))
@@ -530,9 +551,9 @@ def arten():
     A['busch_hasel']=lambda:busch(121,'hasel',3.0,1.75,540,.66)
     A['busch_wild']=lambda:busch(122,'hain',2.0,1.45,480,.52)
     A['busch_rund']=lambda:busch(123,'liguster',1.3,.85,380,.44,ball=True)
-    A['hecke_thuja']=lambda:hecke(131,'thuja',2.,.85,1.8,n=300,cs=.50,rough=.03)
-    A['hecke_liguster']=lambda:hecke(132,'liguster',2.,.80,1.35,n=300,cs=.40,rough=.03)
-    A['hecke_hain']=lambda:hecke(133,'hain',2.,.90,1.6,n=300,cs=.50,rough=.05)
+    A['hecke_thuja']=lambda:hecke(131,'thuja',2.3,.92,1.8,n=270,cs=.46,form=.80,triebe=8)
+    A['hecke_liguster']=lambda:hecke(132,'liguster',2.3,.88,1.35,n=270,cs=.38,form=.45,triebe=16)
+    A['hecke_hain']=lambda:hecke(133,'hain',2.3,1.0,1.6,n=260,cs=.47,form=.15,triebe=18)
     A['farn']=lambda:farn(171)
     A['stumpf']=lambda:stumpf(181)
     A['totholz']=lambda:totholz(182)

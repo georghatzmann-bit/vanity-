@@ -174,6 +174,22 @@ def st_fields():
     os.makedirs(B+'/f',exist_ok=True)
     for k,a in dict(H0=H0,T=T,SA=SG[0],SB=SG[1],SC=SG[2],SH=SG[3],dist=dist).items():np.save(f'{B}/f/{k}.npy',a.astype(np.float32));pickle.dump(dict(streams=st,water=wat),open(B+'/water.pkl','wb'))
     log('Hoehenfelder')
+def streifen(c,seal,bm,T):
+    """Im Luftbild blasse Streifen zwischen Gehweg und Garten sind kein Pflaster (Bildunschaerfe, trockener Rasen), steile Boeschungen auch nicht:
+    schmaler als 5 m und ohne Haus daneben -> Rasen. Ohne das wachsen die Halme aus Pflastersteinen. c = [Gras, Erde, befestigt, Wald]"""
+    el=lambda d:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(d,d));hart=seal>.5;haus=cv2.dilate((bm>0).astype(np.uint8),el(3));pv=c[...,2]
+    M=(((pv>.35)|(haus>0))&~hart).astype(np.uint8);O=cv2.dilate(cv2.morphologyEx(M,cv2.MORPH_OPEN,el(7)),el(3));weg=(M>0)&(O==0)&(haus==0)
+    gz,gx=np.gradient(cv2.GaussianBlur(T.astype(np.float32),(0,0),1.2));weg|=(np.hypot(gx,gz)>.31)&(cv2.dilate(haus,el(5))==0)&~hart&(pv>.1)
+    weg&=cv2.GaussianBlur((hart|(haus>0)|(pv>.5)).astype(np.float32),(0,0),12)<.84      # im dicht gepflasterten Ortskern bleibt es Pflaster
+    w=np.clip(cv2.GaussianBlur(cv2.dilate(weg.astype(np.uint8),el(3)).astype(np.float32),(0,0),.7)*1.25,0,1)*(1-np.clip(seal,0,1)*.5);log('Streifen zu Rasen: %d m2'%weg.sum())
+    c=c.copy();c[...,0]+=pv*w;c[...,2]=pv*(1-w);return c
+def st_ctrl():
+    """nur die Steuerkarte nachbessern (streifen); danach dev/bake_ground.gd --stage=maps"""
+    n=net();seal=np.zeros((H,W),np.float32)
+    for k,g,_ in n['reg']:
+        if k in(1,2,3,6,7,8,9,12,15):seal=np.maximum(seal,cov(g,3))
+    q=cv2.imread(B+'/tex/ctrl.png',-1).astype(np.float32)/255;c=streifen(q[...,[2,1,0,3]],seal,np.load(S+'/out/bm.npy'),np.load(B+'/f/T.npy'))
+    cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8))
 def st_maps(n=None,cov_=None,bm=None,T=None):
     """Farbton (entschattet), Steuerkarte, Makronormalen"""
     if n is None:
@@ -213,6 +229,7 @@ def st_maps(n=None,cov_=None,bm=None,T=None):
         for q,_ in pickle.load(open(B+'/water.pkl','rb'))['streams']:cv2.polylines(bb,[ring(q,1)],False,255,2,cv2.LINE_AA,4)
         bb=(bb/255.*(seal<.3))[...,None].astype(np.float32);c=c*(1-bb)+bb*np.array([0,1,0,0],np.float32)
     c=np.stack([cv2.GaussianBlur(c[...,i],(0,0),.75) for i in range(4)],2)
+    c=streifen(c,seal,bm,T);
     cv2.imwrite(B+'/tex/ctrl.png',np.clip(c[...,[2,1,0,3]]*255,0,255).astype(np.uint8));cv2.imwrite(B+'/tex/ctrl_prev.png',np.clip(c[...,[2,1,0]]*255,0,255).astype(np.uint8)[::2,::2]);log('Steuerkarte')
     # ---- Farbton je Bodenart (2-m-Raster) aus sauberen Pixeln (ohne Schatten/Autos/Daecher/Kronen) fluten und nach Steuerkarte mischen
     grey=np.abs(f[...,1]-f[...,2])<.06;free=~(tree|bd|sh)&(seal<.05);okr=(seal>.9)&~tree&~sh&~bd&grey

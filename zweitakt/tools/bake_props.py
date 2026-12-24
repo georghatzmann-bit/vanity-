@@ -44,6 +44,9 @@ def osm():
             if len(q)<2 or not any(abs(a)<W/2 and abs(b)<H/2 for a,b in q):continue
             if 'highway' in t and t.get('lit') in('yes','no'):L.append(['lit',t['lit'],q])
             elif t.get('barrier') in('fence','wall','retaining_wall','guard_rail') or t.get('amenity') in('shelter','bicycle_parking') or t.get('power')=='generator' or t.get('power')=='plant' or t.get('leisure') in('playground','pitch'):L.append([t.get('barrier') or t.get('amenity') or t.get('power') or t.get('leisure'),{k:v for k,v in t.items() if not k.startswith(drop) and k!='name'},q])
+    for q in P:                                                   # Praxen tragen in OSM Namen echter Leute: neutral benennen
+        t=q[2];n={'doctors':'Arztpraxis','dentist':'Zahnarztpraxis','veterinary':'Tierarztpraxis'}.get(t.get('amenity')) or ('Sanitätshaus' if t.get('shop')=='medical_supply' else 'Praxis' if 'healthcare' in t else None)
+        if n and 'name' in t:t['name']=n
     o=dict(p=P,l=L);json.dump(o,open(f,'w'),ensure_ascii=False,separators=(',',':'));return o
 OSM=osm();log('OSM-Punkte',len(OSM['p']),'Linien',len(OSM['l']))
 # ------------------------------------------------------------ Belegungsraster 4 px/m

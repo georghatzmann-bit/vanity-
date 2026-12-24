@@ -232,11 +232,11 @@ func _preset_setzen() -> void:
 func _flur() -> void:
 	var tint: Texture2D = load("res://baked/ground/tint.dds") if ResourceLoader.exists("res://baked/ground/tint.dds") else _ersatzton()
 	var g := {karte = load(BAK + "karte.res"), hoehe = load(BAK + "hoehe.res"), tint_tex = tint}
-	for s in ["gras", "gras", "gras", "blume", "feld"]:
+	for s in ["gras", "gras", "gras", "blume", "feld", "gras"]:
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/veg_%s.gdshader" % s)
 		for k in g: m.set_shader_parameter(k, g[k])
 		_flur_mats.append(m)
-	_gras_mats = [_flur_mats[0], _flur_mats[1], _flur_mats[2]]; _blumen_mat = _flur_mats[3]; _feld_mat = _flur_mats[4]
+	_gras_mats = [_flur_mats[0], _flur_mats[1], _flur_mats[2], _flur_mats[5]]; _blumen_mat = _flur_mats[3]; _feld_mat = _flur_mats[4]
 	if FileAccess.file_exists(BAK + "haube.json"):
 		for k in JSON.parse_string(FileAccess.get_file_as_string(BAK + "haube.json")):
 			var hd := BAK + "haube_%d_%d.res" % [k[0], k[1]]
@@ -289,7 +289,9 @@ func _gras_bauen() -> void:
 	for r in _ringe: for n in r.frei + r.da.values(): n.queue_free()
 	_ringe.clear(); var g: float = P.gras; var gn: float = P.gn; var gm: float = P.gm; var gf: float = P.gf
 	_ring(4.0, int(6800 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
-	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gm, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gm * 0.72, gm), 1.6)
+	var gk := lerpf(gn, gm, 0.30)                                       # ab hier ist die Biegung eines Halms kleiner als ein Bildpunkt: ein Dreieck statt drei
+	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gk, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gk * 0.84, gk), 1.6)
+	_ring(8.0, int(6400 * g), [0.0, 1.0], gk * 0.80, gm, _gras_mats[3], Vector4(gk * 0.82, gk * 0.98, gm * 0.72, gm), 2.0)
 	_ring(16.0, int(4600 * g), [0.0, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.5)      # weit hinten reicht ein Dreieck je Halm
 	var b := {gr = 8.0, von = -99.0, bis = P.blumen + 2.0, netz = _blumenfeld(8.0, int(240 * minf(g + 0.2, 1.4))), mat = _blumen_mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 3}
 	_blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen)); _ringe.append(b)

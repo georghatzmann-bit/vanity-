@@ -22,10 +22,8 @@ float form(vec3 p, float h, float lod, out vec2 n, out vec3 u) {
 	if (c < -.50) { n = vec2(.5); return c + .36; }
 	n = textureLod(wolken, u / vec3(5.2, 3.4, 5.2), lod).rg; return c + (n.r * .50 + n.g * .50 - .55) * .80;
 }
-float knospe(vec3 u, vec2 n, float h, float lod) {
-	float f = textureLod(wolken_fein, u / .92 + n.g * .12, lod).r * .72 + textureLod(wolken_fein, u.zxy / .33 + .3, lod + 1.9).r * .28; return mix(1.0 - f, f, sat(h * 6.0));      // unten zerfranst, oben Blumenkohl
-}
-float voll_licht(float f, float h, float s) { float b = .025 + s * .42; return sat((f + b * .6) / (b * 1.6 + .03)) * mix(.38, 1.0, sat(h * 2.4)) * smoothstep(-.02 - s * .3, .045, h); }      // weicher, je groesser der Lichtschritt: keine Hoehenlinien im Schatten
+float knospe(vec3 u, vec2 n, float lod) { return textureLod(wolken_fein, u / .92 + n.g * .12, lod).r * .72 + textureLod(wolken_fein, u.zxy / .33 + .3, lod + 1.9).r * .28; }
+float voll_licht(float f, float h, float s) { float b = .03 + s * .75; return sat((f + b * .7) / (b * 1.7 + .03)) * mix(.38, 1.0, sat(h * 2.4)) * smoothstep(-.02 - s * .45, .045 + s * .15, h); }      // weicher, je groesser der Lichtschritt: keine Hoehenlinien im Schatten
 float voll(float f, float h) { return sat(f / .05) * mix(.38, 1.0, sat(h * 2.4)) * smoothstep(-.008, .045, h + f * .02); }
 
 vec4 gang(vec3 d) {
@@ -38,17 +36,17 @@ vec4 gang(vec3 d) {
 		if (t > t1) break; vec3 p = o + d * t, u; vec2 n; float h = (length(p) - R_ERDE - basis) / dicke, fp = t * punkt, eng = 64.0 / steps * (.006 + fp * .8) * (1.0 + .06 * max(float(i) - steps * 1.5, 0.0));      // streifende Strahlen: gegen Ende groessere Schritte, damit keiner auf halbem Weg stehen bleibt
 		float g = form(p, h, max(log2(fp / .034), 0.0), n, u);
 		if (g < -FEIN) { letzt = clamp(-(g + FEIN) * .55, eng * 1.5, .10 + t * .006); t += letzt; continue; }
-		float kn = knospe(u, n, h, max(log2(fp / .008), 0.0)), f = g + (kn - .5) * 2.0 * FEIN, hb = h - (kn - .5) * .05 - (n.g - .5) * .11, m = voll(f, hb);      // hb: Unterseite flach, aber mit sanften Beulen
+		float kn = knospe(u, n, max(log2(fp / .0058), 0.0)), f = g + (kn - .5) * 2.0 * FEIN, hb = h - (kn - .5) * .05 - (n.g - .5) * .11, m = voll(f, hb);      // hb: Unterseite flach, aber mit sanften Beulen
 		if (m < .004) { letzt = max(eng, -f * .40); t += letzt; continue; }
 		if (letzt > eng * .5) {          // Eintritt: Oberflaeche genau suchen, sonst entstehen Stufen auf den Flanken
-			float lo = t - letzt, hi = t; for (int k = 0; k < 4; k++) { float mi = (lo + hi) * .5; vec3 pm = o + d * mi, um; vec2 nm; float hm = (length(pm) - R_ERDE - basis) / dicke, gm = form(pm, hm, max(log2(fp / .034), 0.0), nm, um); if (gm > -FEIN) gm += (knospe(um, nm, hm, max(log2(fp / .008), 0.0)) - .5) * 2.0 * FEIN; if (voll(gm, hm - (nm.y - .5) * .11) < .004) lo = mi; else hi = mi; }
+			float lo = t - letzt, hi = t; for (int k = 0; k < 4; k++) { float mi = (lo + hi) * .5; vec3 pm = o + d * mi, um; vec2 nm; float hm = (length(pm) - R_ERDE - basis) / dicke, gm = form(pm, hm, max(log2(fp / .034), 0.0), nm, um); if (gm > -FEIN) gm += (knospe(um, nm, max(log2(fp / .0058), 0.0)) - .5) * 2.0 * FEIN; if (voll(gm, hm - (nm.y - .5) * .11) < .004) lo = mi; else hi = mi; }
 			t = hi; letzt = 0.0; continue; }
 		float dt = clamp(.42 / (m * sig), eng, .05 + fp * 2.0);
-		float od = 0.0, s = .030; vec3 q = p; for (int k = 0; k < 6; k++) {
-			q += ld * s; float hq = (length(q) - R_ERDE - basis) / dicke; if (hq > 1.25) break; vec2 nq; vec3 uq; float fq = form(q, hq, max(log2(fp / .034), float(k) * .5), nq, uq); if (k < licht_fein && fq > -FEIN) fq += (knospe(uq, nq, hq, max(log2(fp / .008), 1.0)) - .5) * 2.0 * FEIN;
+		float od = 0.0, s = .030, weg = 0.0; for (int k = 0; k < 6; k++) {
+			vec3 q = p + ld * (weg + s * .6); weg += s; float hq = (length(q) - R_ERDE - basis) / dicke; if (hq > 1.25) break; vec2 nq; vec3 uq; float fq = form(q, hq, max(log2(fp / .034), float(k) * .5), nq, uq); if (k < licht_fein && fq > -FEIN) fq += (knospe(uq, nq, max(log2(fp / .0058), 1.0)) - .5) * 2.0 * FEIN;
 			od += voll_licht(fq, hq, s) * s; s *= 1.85; }
 		od *= sig; vec3 at = exp(-od * vec3(1.0, .27, .072)); float pw = mix(1.0, 1.0 - exp(-m * sig * .10), .5 * sat(.6 - c * .5)), ritze = mix(.62, 1.14, smoothstep(.12, .85, kn));
-		vec3 li = lc * dot(at * ph, vec3(1.0, .54, .25)) * pw, am = mix(vec3(dot(himmel_mittel, vec3(.33))), himmel_mittel, .35 + .5 * sat(h)) * mix(.42, 1.55, sat(h * 1.25)) + boden * .60 * (1.0 - sat(h * 1.6));
+		vec3 li = lc * dot(at * ph, vec3(1.0, .54, .25)) * pw, am = mix(vec3(dot(himmel_mittel, vec3(.33))), himmel_mittel, (.35 + .5 * sat(h)) * (1.0 - .8 * wolken_dunkel)) * mix(.42, 1.55, sat(h * 1.25)) + boden * .46 * (1.0 - sat(h * 1.6));
 		li += am * mix(1.0, exp(-od * .05), .55) * ritze; li *= 1.0 - wolken_dunkel * (1.0 - .45 * sat(h));
 		float st = exp(-m * sig * dt), a = T * (1.0 - st); L += a * li; dist += a * t; wsum += a; T *= st; t += dt; letzt = 0.0; if (T < .010) { T = 0.0; break; }
 	}

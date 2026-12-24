@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Prüft die Installationslogik ohne Oberfläche: dotnet test installer/test  (Linux und Windows) -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>SYSLIB0014;CS1591;xUnit1031</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\setup\Engine.cs" Link="Engine.cs" />
+    <Compile Include="..\setup\Json.cs" Link="Json.cs" />
+    <Compile Include="..\setup\Schalter.cs" Link="Schalter.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>

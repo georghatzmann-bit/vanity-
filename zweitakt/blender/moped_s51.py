@@ -307,17 +307,23 @@ ABGAS=AP.Abgas(HDR,WEGE,halter_s51,PORT)
 
 # ---------------------------------------------------------------- Lenker
 BC=fp(0,-40,745)                                                                  # Klemmpunkt Lenkermitte
+FORMEN={}                                                                        # Serienlenker anderer Mopeds: {name:(Punkte linke Haelfte, Biegeradien[, Hoehe der Querstrebe])}
 def bar(kind='stock'):
     """-> (P, Griffpunkte links {pos,out})"""
     p=P();C=BC
     if kind=='stock':half=[(0,0,0),(-52,0,0),(-100,6,20),(-146,8,52),(-196,-6,62),(-240,-28,62),(-352,-92,58)];fil=[0,40,55,50,60,60,0];r=11
     elif kind=='enduro':half=[(0,0,0),(-58,0,0),(-140,4,104),(-190,-4,118),(-246,-22,120),(-372,-66,116)];fil=[0,34,45,60,60,0];r=11
+    elif kind in FORMEN:half,fil=FORMEN[kind][:2];r=11
     else:half=None;r=11
+    serie=kind=='stock' or kind in FORMEN
     if half:
-        h=V3(half);R=(h*[-1,1,1])[1:];pts=np.concatenate([h[::-1],R])+C;p.add(tube(pts,r,20,fil=fil[::-1]+fil[1:]),'chrom' if kind=='stock' else 'alu');e=pts[0];o=unit(pts[0]-pts[1]);gi=e-o*121
+        h=V3(half);R=(h*[-1,1,1])[1:];pts=np.concatenate([h[::-1],R])+C;p.add(tube(pts,r,20,fil=fil[::-1]+fil[1:]),'chrom' if serie else 'alu');e=pts[0];o=unit(pts[0]-pts[1]);gi=e-o*121
         for s in(1,-1):   # Lenkerboecke
             f=lambda x,y,z:smax(smin(s_cap(x,y,z,(0,0,-48),(0,0,-10),12.5,13.5),s_box(x,y,z,(0,0,2),(12,17,16),4),6),-(np.sqrt(y*y+z*z)-10.8),.6);g=sdf_geo(f,(-18,-20,-64),(18,20,22),1.8,tris=1000);p.add(g.xf(FR,C+[s*42,0,0]),'motor')
-            for dy in(-1,1):p+=bolt(6,10,6,typ='inbus' if kind!='stock' else 'hex').xf(FR,C+[s*42,0,0]+FR@V3([0,dy*11.5,18]))
+            for dy in(-1,1):p+=bolt(6,10,6,typ='inbus' if not serie else 'hex').xf(FR,C+[s*42,0,0]+FR@V3([0,dy*11.5,18]))
+        if serie and kind!='stock' and len(FORMEN[kind])>2:                       # verschraubte Querstrebe
+            zq=FORMEN[kind][2];b=[(a,c) for a,c in zip(h[:-1],h[1:]) if a[2]<zq<=c[2]][0];k=(zq-b[0][2])/(b[1][2]-b[0][2]);q=b[0]+(b[1]-b[0])*k;d=unit(b[1]-b[0]);p.add(tube([C+q,C+q*[-1,1,1]],6.5,16),'chrom')
+            for s in(1,-1):e1=C+q*[-s,1,1];p.add(lathe([(11,-9),(14.5,-9),(14.5,9),(11,9)],28,1).xf(aim(d*[-s,1,1]),e1),'stahl');p+=bolt(6,10,5).xf(aim((0,1,0)),e1+[0,14,0])
         if kind=='enduro':p.add(tube([C+[-118,3,76],C+[118,3,76]],7,14),'alu');p.add(tube([C+[-70,3,76],C+[70,3,76]],17,22,bev=5),'rot');p.add(text_geo('ZWEITAKT',FB,17,.5,1,0).xf(aim((0,1,.25),(0,0,1)),C+[0,20.6,80]),'dekorw')
     else:                    # Stummel an den Standrohren
         z0=676;q=fp(-HX,0,z0);o=unit((-1,-.36,-.16));e=q+o*205+[0,10,0];p.add(tube([q+[0,8,0],e],r,20),'rot');p.add(tube([q*[-1,1,1]+[0,8,0],e*[-1,1,1]],r,20),'rot')
@@ -327,8 +333,8 @@ def bar(kind='stock'):
     return p,gi,o
 def bar_controls(kind):
     p,gi,o=bar(kind);fw=unit((0,1,-.28 if kind!='stummel' else -.12));M,t=bar_frame(gi,o,fw)
-    L=lever('schwarz' if kind=='stock' else 'rot',1.0 if kind!='stummel' else .82)+switch_left();R=lever('schwarz' if kind=='stock' else 'rot',1.0 if kind!='stummel' else .82)+throttle_right();p+=L.xf(M,t)+R.xf(M,t).mir()
-    if kind!='stock':p.add(lathe([(0,0),(17,0),(17,4),(12,7),(12,13),(0,14)][::1],24,1).xf(M,t+M@V3([0,0,121.])),'rot');p.add(lathe([(0,0),(17,0),(17,4),(12,7),(12,13),(0,14)],24,1).xf(M,t+M@V3([0,0,121.])).mir(),'rot')
+    serie=kind=='stock' or kind in FORMEN;L=lever('schwarz' if serie else 'rot',1.0 if kind!='stummel' else .82)+switch_left();R=lever('schwarz' if serie else 'rot',1.0 if kind!='stummel' else .82)+throttle_right();p+=L.xf(M,t)+R.xf(M,t).mir()
+    if not serie:p.add(lathe([(0,0),(17,0),(17,4),(12,7),(12,13),(0,14)][::1],24,1).xf(M,t+M@V3([0,0,121.])),'rot');p.add(lathe([(0,0),(17,0),(17,4),(12,7),(12,13),(0,14)],24,1).xf(M,t+M@V3([0,0,121.])).mir(),'rot')
     # Zuege
     a=t+M@LEVER_CABLE[0];d=M@LEVER_CABLE[1];mi=V3([-1,1,1.]);st=fp(16,-OFF+22,528)
     mid=[a+d*36+[0,12,6],V3([a[0]*.42,BC[1]+66,BC[2]-6]),fp(-18,-6,632)] if kind!='stummel' else [a+d*20+[0,8,-10],fp(-46,24,640)]

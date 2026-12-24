@@ -43,7 +43,39 @@ def dekor(name,stil='s51',tank='S51',deckel='S51',zeile='4-GANG · 50 ccm'):
         d.rounded_rectangle([*px(-11,-15),*px(11,4)],int(2.4*k),fill=W)
         for v in(-10.6,-6.8):d.rectangle([*px(-11,v),*px(11,v+1.5)],fill=D)
         d.ellipse([*px(-3.2,-3.4),*px(3.2,3.0)],fill=D);d.polygon([px(-3,3),px(3,3),px(4.6,18),px(-4.6,18)],fill=W);d.ellipse([*px(-6.4,11.6),*px(6.4,24.4-3.4)],fill=W);d.ellipse([*px(-3,13.4),*px(3,19.4)],fill=D);comp(l)
-    a=np.asarray(im.resize((2048,2048),Image.LANCZOS)).copy();a[2040:,2040:]=0;a[-6:,:,3]=0;a[:,-6:,3]=0
+    if stil=='schwalbe':                                                        # Atlas 1300 mm: rechte Seite oben, linke unten (moped_schwalbe.uv_seite)
+        import moped_schwalbe as m;from moped_kit import inset,ccw
+        k=N/1300.;pan=ccw(np.array(m.PAN));l=layer();d=ImageDraw.Draw(l)
+        for b,e in((13.5,2.6),(18.6,1.2)):
+            q=inset(pan,b);q=q[q[:,1]>322]
+            q=np.roll(q,-int(np.argmax(np.linalg.norm(np.diff(np.concatenate([q,q[:1]]),axis=0),axis=1)))-1,0)      # offene Linie: Luecke unten
+            for T in(lambda y,z:((y+960)*k,(935-z)*k),lambda y,z:((340-y)*k,N/2+(935-z)*k)):d.line([T(*p) for p in q],fill=W,width=max(1,int(e*k)),joint='curve')
+        comp(l)
+        for x,y in((-566+960,935-404),(340+566,650+935-404)):text(tank,BLI,19,x,y,0,W,None,0,[(1.6,1.2),(4.6,1.2)],sp=-.3)
+    # ---- S50 und Enduro: Atlas 526 x 789 mm = Tank rechts, Seitendeckel, Tank links (eigene Zeile, damit die Schrift auch links mit der Tanklinie laeuft); UV: moped_s50.uv_tank/uv_deckel
+    if stil in('s50','s51e'):
+        C=lambda y,z:((y+365),263+(640-z));px_=lambda q:[(u*k,v*k) for u,v in q];BL=(112,178,232,255);teil=[]
+        def kontur(t,font,h,x,y,rot,fuell,lagen,sp=0):
+            """Schrift mit mehreren Umrissen: lagen = [(Farbe, Breite mm)] von aussen nach innen"""
+            for f_,b in lagen:text(t,font,h,x,y,rot,f_,f_,b,None,sp)
+            text(t,font,h,x,y,rot,fuell,None,0,None,sp)
+        for sg in(1,-1):
+            im=Image.new('RGBA',(N,N),(255,255,255,0));T=lambda y,z:((y+210) if sg>0 else (290-y),(856-z))
+            if stil=='s50':                                                    # siebziger Jahre: blaue Blockschrift mit doppeltem Rand, Raute, Aufkleber "S50 B"
+                x,y=T(112,712);kontur(tank,BLACK,33,x,y,7.6*sg,BL,[(W,3.9),(D,1.6)],1.2);l=layer();d=ImageDraw.Draw(l);x,y=T(214,772)
+                for r_,f_ in((17,D),(15.4,W),(13.6,D)):d.polygon(px_([(x,y-r_),(x+r_,y),(x,y+r_),(x-r_,y)]),fill=f_)
+                comp(l);text('ZWT',BLACK,7.2,x,y,0,W)
+                if sg>0:x,y=C(-222,447);kontur('B',BLI,44,x,y,0,BL,[(W,3.2),(D,1.7)]);x,y=C(-191,462);kontur(deckel,BLI,15,x,y,0,W,[(D,1.5)],-.2)
+            else:                                                              # achtziger Jahre: Streifenpaket und grosse Schraegschrift
+                l=layer();d=ImageDraw.Draw(l);n=7.4*math.pi/180;g=lambda y,z:T(76+(y-76)*math.cos(n)-(z-742)*math.sin(n),742+(y-76)*math.sin(n)+(z-742)*math.cos(n))
+                for z0,hh,f_ in((722,7.5,D),(711.5,5.5,W),(703,3.6,D),(696.8,2.2,W)):d.polygon(px_([g(-300,z0),g(300,z0),g(300,z0-hh),g(-300,z0-hh)]),fill=f_)
+                comp(l);x,y=T(66,752);kontur(tank,BLI,36,x,y,7.4*sg,W,[(D,1.9)],.2)
+                if sg>0:
+                    l=layer();d=ImageDraw.Draw(l);x,y=C(-200,512);d.polygon(px_([(x-46,y-9),(x+52,y-9),(x+47,y+9),(x-51,y+9)]),fill=D);d.polygon(px_([(x-44.4,y-7.6),(x+50.2,y-7.6),(x+45.8,y+7.6),(x-48.8,y+7.6)]),outline=W,width=int(.7*k));comp(l)
+                    text('ENDURO',BLI,12.6,x,y,0,W,None,0,None,1.5);x,y=C(-200,477);kontur(deckel,BLI,42,x,y,0,W,[(D,1.6)],-.6);x,y=C(-203,448);text(zeile,XB,6.4,x,y,0,W,None,0,None,.3)
+            a=np.asarray(im).copy();a[int(262*k):int(264*k)]=0;teil.append(Image.fromarray(a))
+        im=Image.new('RGBA',(N,N*3//2),(255,255,255,0));im.paste(teil[0],(0,0));im.paste(teil[1].crop((0,0,N,N//2)),(0,N))
+    a=np.asarray(im.resize((2048,2048*im.height//N),Image.LANCZOS)).copy();a[-8:,2040:]=0;a[-6:,:,3]=0;a[:,-6:,3]=0
     # Farbsaum: Farbe unter durchsichtige Punkte ziehen
     m=a[...,3]>8;idx=ni.distance_transform_edt(~m,return_distances=False,return_indices=True);a[...,:3]=a[...,:3][tuple(idx)];Image.fromarray(a).save(OUT+name);stub(name)
 # ---------------------------------------------------------------- Tacho: links bis 100, rechts bis 160 km/h
@@ -95,4 +127,4 @@ def kegel():
     n=256;y,x=np.mgrid[0:n,0:n]/(n-1)*2-1;r=np.sqrt(x*x+y*y);cut=1/(1+np.exp(-(y+.10+.10*np.clip(-x,0,1)-.0)*16));I=np.exp(-(x/.62)**2*1.3)*np.exp(-((y-.10)/.42)**2)*1.0+.35*np.exp(-(r/.75)**2);st=1+.10*np.sin(x*60)*np.exp(-r);I=I*(cut*.92+.08)*st*(1-np.clip((r-.8)/.19,0,1))
     v=np.clip(I/I.max(),0,1)**.9;Image.fromarray((np.stack([v,v*.97,v*.90],2)*255).astype(np.uint8)).save(OUT+'kegel.png');stub('kegel.png')
 if __name__=='__main__':
-    kegel();detail();tacho();schild();dekor('dekor_s51.png');print(os.listdir(OUT))
+    kegel();detail();tacho();schild();dekor('dekor_s51.png');dekor('dekor_s50.png','s50','SIMSON','S50');dekor('dekor_s51e.png','s51e',tank='ENDURO',zeile='4-GANG · 50 ccm');dekor('dekor_schwalbe.png','schwalbe','KR51/2');print(os.listdir(OUT))

@@ -8,7 +8,7 @@ extends Node
 const SPRUNG := .22                               ## km: weiter als das seit der Aufnahme bewegt = sofort neu
 var anteil := 0.0                                 ## Anteil von Bild B (0..1)
 var _vp: Array[SubViewport] = []; var _r: Array[ColorRect] = []; var _mat := ShaderMaterial.new(); var _himmel: ShaderMaterial
-var _kante := 0; var _teile := 6; var _ab: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]; var _vorn := 0; var _k := -1; var _blende := false; var _leer := true; var _stand := []
+var _kante := 0; var _teile := 6; var _ab: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]; var _vorn := 0; var _k := -1; var _blende := false; var _leer := true; var _stand := []; var _merk := []; var _gez := -1
 
 func setup(tex: Dictionary, himmel: ShaderMaterial) -> void:
 	_himmel = himmel; _mat.shader = load("res://shaders/sky_wolken.gdshader")
@@ -23,7 +23,7 @@ func stufe(kante: int, teile: int, schritte: float, licht_fein: int) -> void:
 	_teile = maxi(teile, 1); _mat.set_shader_parameter("steps", schritte); _mat.set_shader_parameter("licht_fein", licht_fein); _mat.set_shader_parameter("punkt", 2.4 / float(kante)); _himmel.set_shader_parameter("bild_n", float(kante))
 	if kante != _kante:
 		_kante = kante; for v in _vp: v.size = Vector2i(kante, kante)
-	_leer = true
+	_leer = true; if not _merk.is_empty(): voll(_merk[0], _merk[1])      # sonst waere der Himmel bis zum naechsten Bild leer
 
 func _rechne(i: int, von: Vector2i, gr: Vector2i) -> void:
 	_r[i].position = von; _r[i].size = gr; _vp[i].render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -33,10 +33,12 @@ func _beginne(i: int, werte: Dictionary, versatz: Vector2) -> void:
 	RenderingServer.global_shader_parameter_set("himmel_bild", Vector4(_ab[0].x, _ab[0].y, _ab[1].x, _ab[1].y))
 
 func voll(werte: Dictionary, versatz: Vector2) -> void:
-	if _kante == 0: return
+	_merk = [werte, versatz]; if _kante == 0: return
 	var i := _vorn if _leer else 1 - _vorn; _beginne(i, werte, versatz); _rechne(i, Vector2i.ZERO, Vector2i(_kante, _kante)); _vorn = i; anteil = float(i); _k = -1; _blende = false; _leer = false
 
 func bild(werte: Dictionary, versatz: Vector2, ruht: bool) -> void:
+	var g0 := Engine.get_frames_drawn(); if g0 == _gez: return      # Fenster klein oder verdeckt: es wird nicht gezeichnet, also auch keine Kachel abhaken
+	_gez = g0; _merk = [werte, versatz]
 	if _leer or versatz.distance_to(_ab[_vorn]) > SPRUNG: voll(werte, versatz); return
 	if _blende:
 		anteil = move_toward(anteil, float(_vorn), 2.0 / float(_teile * _teile))

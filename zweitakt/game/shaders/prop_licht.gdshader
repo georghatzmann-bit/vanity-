@@ -13,7 +13,7 @@ void vertex() {
 	v_inst = INSTANCE_CUSTOM;   // rgb Farbe, a Reichweite (negativ = aus)
 	v_pos = MODEL_MATRIX[3].xyz + vec3(0.0, length(MODEL_MATRIX[1].xyz) * 0.5 - 0.5, 0.0);   // Kasten haengt unter der Leuchte
 	float d = distance(v_pos, CAMERA_POSITION_WORLD);
-	v_an = nacht * step(0.0, v_inst.a) * (1.0 - smoothstep(fern * 0.6, fern, d));
+	v_an = nacht * step(0.0, v_inst.a) * (1.0 - smoothstep(fern * 0.6, fern, d)) * mix(0.35, 1.0, smoothstep(14.0, 48.0, d));   // nah an der Kamera leuchten die echten Lichter
 	if (v_an < 0.004 || v_inst.r < 0.01) VERTEX = vec3(0.0);
 }
 void fragment() {

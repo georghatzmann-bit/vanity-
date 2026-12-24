@@ -283,7 +283,9 @@ func t_verkehr() -> void:
 		weg += w.p.distance_to(alt); alt = w.p; zahl = maxi(zahl, ve.wagen.size())
 		if absf(w.v) < .3 and not w.parken and w._im_verkehr(w.hindernis): schlange += 1.0 / 60; schlange_max = maxf(schlange_max, schlange)
 		else: schlange = 0.0
-		if absf(w.v) < .3 and not w.parken and not w._im_verkehr(w.hindernis): steht += 1.0 / 60; if steht > steht_max: steht_max = steht; wo = m
+		if absf(w.v) < .3 and not w.parken and not w._im_verkehr(w.hindernis):
+			steht += 1.0 / 60
+			if steht > steht_max: steht_max = steht; wo = m
 		else: steht = 0.0
 		if a.has("genau") and steht > 12.0 and int(steht * 60.0) % 900 == 10:
 			print("   STEHT %.0f s bei %s blick %s v %.1f wunsch %.2f luft %.1f versatz %.1f stau %.0f wendet %d steht_bis %.1f halt %s s %.1f/%d" % [steht, m.round(), w.h.snapped(Vector2(.01, .01)), w.v, w._wunsch, w.luft, w.versatz, w._stau_t, w.wendet, w.steht_bis, str(w.linie.halt.filter(func(h): return absf(h[0] - w.s) < 30)), w.s, w.linie.n()])

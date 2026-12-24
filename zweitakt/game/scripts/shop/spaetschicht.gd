@@ -60,7 +60,7 @@ var zustand: int = Z.ZU
 var crew := {}                                        ## id -> crew.gd
 var handel: RefCounted                                ## Preise, Nachtangebote, Schraub-Handlung
 var texte: GDScript
-var ui_auf := false
+var ui_auf := false; var _plausch := 40.0
 var _zt := 0.0; var _hup := PackedFloat32Array(); var _horn := false; var _uhr := 0.0; var _pruef := 0.0
 var _mats := {}; var _teile := {}; var _tore := {}; var _kab := {}; var _schacht: ShaderMaterial; var _streif: Array[OmniLight3D] = []; var _kablicht := {}
 var _raum: Node3D; var _laedt := false; var _daten := {}; var _lichter := {}; var _leucht := {}; var _sonde: ReflectionProbe; var _bk: Node3D
@@ -143,6 +143,8 @@ func _raum_laden(warten := false) -> void:
 func _raum_bauen(sz: PackedScene) -> void:
 	_daten = JSON.parse_string(FileAccess.get_file_as_string(DIR + "spaetschicht_raum.daten.txt")); _raum = Node3D.new(); _raum.name = "raum"; _raum.transform = Transform3D(rahmen.basis, MITTE - Vector3(0, TIEFE, 0)); _raum.visible = false; add_child(_raum)
 	var s: Node3D = sz.instantiate(); _raum.add_child(s); var bo := ShaderMaterial.new(); bo.shader = load("res://shaders/spaet_boden.gdshader"); bo.set_shader_parameter("rausch", load(DIR + "tex/rauschen.png")); bo.set_shader_parameter("farbe", load(DIR + "tex/lagen_farbe.jpg"))
+	if ResourceLoader.exists(DIR + "spaetschicht_ao.png"): bo.set_shader_parameter("ao", load(DIR + "spaetschicht_ao.png"))
+	bo.set_shader_parameter("pfuetze", PFUETZEN)
 	var fo := StandardMaterial3D.new(); fo.albedo_color = Color(.80, .86, .90, .20); fo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fo.roughness = .12; fo.metallic_specular = .9; fo.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
 		var g := str(mi.name).trim_prefix("licht_")
@@ -184,7 +186,42 @@ func _buehne_stellen() -> void:
 	var h := .30 + _hub; var a := asin(clampf((h - .085) / 1.24, 0.0, .95))      # Schere: Länge 1,24 m
 	for i in _arme.size(): _arme[i].transform = Transform3D(Basis(Vector3.RIGHT, a * (1.0 if i % 2 else -1.0)), Vector3([-.25, -.215, .215, .25][i], -.335 + h * .5, 0))
 ## Echte Tuning-Teile aus den Moped-Modellen auf Regal und Auspuffwand, Bestzeiten auf die Tafel
+## Echte Bauteile aus dem Moped-Bausatz: Tuning-Auspuffe an der Wand, Zylinder auf dem Tisch, Projekt-Moped unter dem Neon-Schriftzug
+const PFUETZEN: Array[Vector4] = [Vector4(-1.62, -5.05, .13, .2), Vector4(1.66, -7.55, .10, 1.4), Vector4(-3.25, -4.45, .16, 2.3), Vector4(-5.55, -6.6, .09, 3.1), Vector4(.42, -3.35, .07, 4.7), Vector4(-1.05, -9.75, .15, 5.2), Vector4(1.72, -9.12, .11, 6.6), Vector4(4.25, -6.15, .12, 7.9), Vector4(-.35, -10.62, .12, 8.8), Vector4(-5.35, -10.9, .08, 9.7), Vector4(2.55, -7.45, .08, 10.3), Vector4(-2.45, -2.75, .06, 11.8), Vector4(3.30, -4.90, .07, 12.4), Vector4(-4.1, -8.3, .10, 13.9)]
+const AUSLAGE := [["auspuff__sport", -4.50, 2.40], ["auspuff__titan", -3.20, 2.40], ["auspuff__resonanz", -4.50, 2.05], ["auspuff__flammen", -3.20, 2.05], ["auspuff__hoch", -4.50, 1.70], ["auspuff__stock", -3.20, 1.70]]
+const TISCH := [["zylinder__60", -4.62], ["zylinder__70", -4.36], ["zylinder__90", -4.08], ["zylinder__125", -3.78], ["vergaser__28", -3.55]]
+const PROJEKT := ["frame", "steer", "gabel__sport__o", "gabel__sport__u", "swingarm", "lenker__enduro", "daempfer__sport__u", "daempfer__sport__f", "felgen__stock__h", "reifen__gelaende__h", "wheel_r"]
+func _teilmat() -> Material:
+	var v: Variant = Game.player.get("visual") if is_instance_valid(Game.player) else null
+	if v is Node3D and v.get("mats") is Dictionary and v.mats.get("teil") is Material: return (v.mats.teil as Material).duplicate()
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(.42, .43, .44); m.metallic = .8; m.roughness = .42; return m
+func _bauteile() -> void:
+	const S51 := "res://assets/models/mopeds/s51.glb"
+	if not ResourceLoader.exists(S51): return
+	var q: Node3D = (load(S51) as PackedScene).instantiate(); var teil := _teilmat(); var grund := StandardMaterial3D.new(); grund.albedo_color = Color(.21, .225, .235); grund.roughness = .82; var K := {}
+	for mi: MeshInstance3D in q.find_children("*", "MeshInstance3D", true, false): K[str(mi.name)] = mi
+	var haeng := func(n: String, t: Transform3D, weit := 14.0) -> void:
+		var a: MeshInstance3D = K.get(n); if a == null: return
+		var m := MeshInstance3D.new(); m.mesh = a.mesh; m.transform = t; m.lod_bias = .8; m.visibility_range_end = weit; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in a.mesh.get_surface_count(): var s := a.mesh.surface_get_material(i); m.set_surface_override_material(i, grund if s and s.resource_name == "lack" else teil)
+		_raum.add_child(m)
+	for w: Array in AUSLAGE: # längs an die Wand, Endstück leicht hoch
+		if not K.has(w[0]): continue
+		var bb: AABB = K[w[0]].get_aabb(); var b := Basis(Vector3.UP, -PI * .5) * Basis(Vector3.RIGHT, .16); haeng.call(w[0], Transform3D(b, Vector3(w[1], w[2], -12.0 + .10) - b * bb.get_center()))
+	for w: Array in TISCH:
+		if K.has(w[0]): var bb: AABB = K[w[0]].get_aabb(); var b := Basis(Vector3.UP, float(w[1]) * 5.0); haeng.call(w[0], Transform3D(b, Vector3(w[1], .78 + bb.size.y * .5, -11.68) - b * bb.get_center()))
+	var pro := Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, -.02), Vector3(.02, .0, -11.52))
+	for n: String in PROJEKT:
+		if not K.has(n): continue
+		var t := Transform3D(); var k: Node3D = K[n]
+		while k != q: t = k.transform * t; k = k.get_parent() as Node3D
+		haeng.call(n, pro * t)
+	if K.has("felgen__stock__v") and K.has("reifen__gelaende__v"): # Vorderrad lehnt an der Wand
+		for n: String in ["felgen__stock__v", "reifen__gelaende__v", "wheel_f"]: haeng.call(n, Transform3D(Basis(Vector3.UP, PI * .5) * Basis(Vector3.BACK, .26), Vector3(1.42, .272, -11.80)))
+	q.free()
+
 func _einrichten() -> void:
+	_bauteile()
 	var fe := load("res://assets/fonts/Caveat-Bold.ttf") if ResourceLoader.exists("res://assets/fonts/Caveat-Bold.ttf") else null
 	_tafel = Label3D.new(); _tafel.position = Vector3(2.68, 2.53, -12.008); _tafel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _tafel.vertical_alignment = VERTICAL_ALIGNMENT_TOP; _tafel.pixel_size = .0011; _tafel.font_size = 96; _tafel.outline_size = 0; _tafel.modulate = Color(.86, .87, .84); _tafel.shaded = true; _tafel.double_sided = false; _tafel.line_spacing = -8.0; if fe: _tafel.font = fe
 	_raum.add_child(_tafel); _tafel_schreiben()
@@ -201,6 +238,9 @@ func _tafel_schreiben() -> void:
 # ================================================================ Licht und Stimmung
 func stimmung(n: String) -> void: _stimmung = n; _stimmung_setzen()
 func nacht() -> bool: return _stunde >= 22.0 or _stunde < 5.0
+func stunde() -> float: return _stunde
+func gesucht() -> bool: var p := _polizei(); return p != null and int(p.get("stufe") if p.get("stufe") != null else 0) > 0 or _gesehen
+func mit_beifahrer() -> bool: return is_instance_valid(Game.player) and Game.player.get("passenger") != null and is_instance_valid(Game.player.get("passenger"))
 func _stimmung_setzen(sofort := false) -> void:
 	if _raum == null: return
 	var n := _stimmung if _stimmung != "" else ("nacht" if nacht() else "arbeit")
@@ -222,6 +262,12 @@ func _input(e: InputEvent) -> void:
 	elif zustand == Z.ZU and _zone == "spaet_tor" and e.is_action_pressed("interagieren", false) and not e.is_echo(): _klopfzeichen()
 	elif zustand in [Z.RUNTER, Z.HOCH] and e.is_action_pressed("interagieren", false): _schnell = true
 	elif _kfrei and _kam_an and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: _kwink -= e.relative.x * .004; _khoch = clampf(_khoch + e.relative.y * .003, .05, 1.0)
+## Unten: Nachtangebote einmal je Nacht von selbst, danach mit einmal Hupen; ab und zu redet jemand
+func _nachts_unten(dt: float) -> void:
+	if get_tree().paused: return
+	if _hup.size() == 1 and _uhr - _hup[0] > 1.5: _hup.clear(); handel.zeige()
+	elif nacht() and _zt > 5.0 and _zt - dt <= 5.0 and not handel.gezeigt(): handel.zeige()
+	_plausch -= dt; if _plausch <= 0.0: _plausch = randf_range(38.0, 75.0); if _zt > 20.0: _sag("")
 func _klopfzeichen() -> void: hupen(); _ton("hupe_s51"); await get_tree().create_timer(.35).timeout; hupen(); _ton("hupe_s51")
 func _ton(n: String) -> void: var s := get_tree().get_first_node_in_group("sfx"); if s and s.has_method("play"): s.play(n)
 func _zweimal() -> bool:
@@ -237,10 +283,14 @@ func _neu(z: int) -> void:
 		Z.AUF: _tor_an("obena", true); _klack(_tore.obena.global_position, 0.0, .9); _raum_laden(); _sag("tor_auf")
 		Z.EIN: _uebernehmen(); _fahre(_welt(Vector3.ZERO, rahmen.basis), 2.1); _kamera_kabine(1.0, false, 2.3)
 		Z.SCHLUSS: _tor_an("obena", false)
-		Z.RUNTER, Z.HOCH: _fahrt = 0.0; _hin = false; _schnell = false; _klack(_b.global_position, 2.0, .7); _k_auf.volume_db = -30.0; _k_auf.play()
+		Z.RUNTER, Z.HOCH:
+			for c: Node3D in crew.values(): c.platz_machen(true)
+			_fahrt = 0.0; _hin = false; _schnell = false; _klack(_b.global_position, 2.0, .7); _k_auf.volume_db = -30.0; _k_auf.play()
 		Z.RAUS_U: _tor_an("untenb", true); _k_raum.play()
 		Z.DRIN: _angekommen()
-		Z.REIN_U: _abfahren()
+		Z.REIN_U:
+			if handel: handel.abbrechen()
+			_abfahren()
 		Z.SCHLUSS_U: _tor_an("untenb", false)
 		Z.AUF_O: _tor_an("obena", true)
 		Z.RAUS: _raus_oben()
@@ -283,6 +333,7 @@ func _physics_process(dt: float) -> void:
 		Z.DRIN:
 			_drin_t += dt; _halte_auf_buehne(dt)
 			if not ui_auf and _zt > 1.2 and _zweimal(): _neu(Z.REIN_U)
+			elif not ui_auf and handel: _nachts_unten(dt)
 		Z.REIN_U: _rein_unten(dt)
 		Z.SCHLUSS_U: if _tore.untenb.offen <= .001 and _zt > .3: _neu(Z.HOCH)
 		Z.AUF_O: if _tore.obena.offen > .9: _neu(Z.RAUS)
@@ -406,11 +457,12 @@ func _buehne(dt: float) -> void:
 	if is_equal_approx(h, _hub): return
 	_hub = h; _buehne_stellen()
 func _angekommen() -> void:
+	for c: Node3D in crew.values(): c.platz_machen(false)
 	_drin_t = 0.0; _soll = platz(); _b.st.engine_on = false; _ton("staender"); _klappe(1.0); _zone_setzen("werkstatt"); _aufsitzen(false); _hup.clear(); _rabatt_setzen(); _tafel_schreiben()
 	var sp := _spaet(); var neu: bool = sp != null and not sp.entdeckt(); if sp: sp.entdecken()
 	if Game.state is Dictionary: Game.state.werkstatt_entdeckt = true; Game.state.spaet_unten = true      # wer unten speichert, steht beim Laden vor dem Tor
 	_sag("erstes_mal" if neu else ""); for c: Node3D in crew.values(): c.gruss()
-	if not neu and _uhr - float(get_meta("tipp_t", -999.0)) > 600.0: set_meta("tipp_t", _uhr); Events.toast.emit("Spätschicht", "Zweimal hupen [%s] bringt dich wieder nach oben." % Eingabe.label("hupe"), "info")
+	if not neu and _uhr - float(get_meta("tipp_t", -999.0)) > 600.0: set_meta("tipp_t", _uhr); Events.toast.emit("Spätschicht", ("Zweimal hupen [%s] bringt dich wieder nach oben." + (" Einmal hupen: Nachtangebote." if nacht() else "")) % Eingabe.label("hupe"), "info")
 	angekommen.emit(); get_tree().create_timer(1.5).timeout.connect(func() -> void: if zustand == Z.DRIN: _hub_ziel = HUB)
 func _klappe(z: float) -> void: var t := create_tween(); t.tween_method(func(v: float) -> void: _klapp = v; _buehne_stellen(), _klapp, z, .5).set_trans(Tween.TRANS_BACK if z > .5 else Tween.TRANS_SINE)
 func _abfahren() -> void:
@@ -500,11 +552,11 @@ func mitarbeiter() -> Array:
 func zustaendig(slot: String) -> String:
 	var v: Variant = Game.player.get("verschleiss") if is_instance_valid(Game.player) else null; var w := ""; if v and v.has_method("wer"): w = str(v.wer(slot))
 	if w in ["toni", "jessi", "olaf"]: return w
-	if slot in ["vergaser", "luftfilter", "zuendung", "scheinwerfer", "ruecklicht", "blinker", "hupe", "batterie", "tacho", "kabel", "beleuchtung", "sound"]: return "jessi"
-	return "toni" if slot in ["zylinder", "kolben", "kurbelwelle", "auspuff", "kruemmer", "kupplung", "getriebe", "ritzel", "kette", "motor", "nitro", "turbo", "membran", "zuendkerze"] else "olaf"
+	if slot in ["vergaser", "luftfilter", "zuendung", "kerze", "membran", "scheinwerfer", "ruecklicht", "blinker", "hupe", "tacho", "griffe", "unterlicht"]: return "jessi"
+	return "toni" if slot in ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "kupplung", "primaer", "getriebe", "ritzel", "kette", "motor", "extra"] else "olaf"
 func arbeite(slot: String, wer := "", sekunden := 4.0) -> void:
 	if wer == "": wer = zustaendig(slot)
-	if crew.has(wer): await crew[wer].arbeite(slot, sekunden)
+	if crew.has(wer) and _raum.visible: await crew[wer].arbeite(slot, sekunden)
 	else: await get_tree().create_timer(sekunden).timeout
 	fertig_gearbeitet.emit(slot, wer)
 

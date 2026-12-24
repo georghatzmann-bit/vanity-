@@ -101,7 +101,9 @@ func _wer(s: String) -> String:
 	return {"Motor": "toni", "Antrieb": "toni", "Gemisch & Auspuff": "jessi", "Licht & Hupe": "jessi"}.get(_gruppe_von(s), "olaf")
 const Pan := preload("res://scripts/ui/pannen_daten.gd")
 func _rabatt(wer := "") -> float: return float(jobs.spaet.rabatt(wer)) if jobs and jobs.get("spaet") and jobs.spaet.has_method("rabatt") else 0.0
-func _lohn(id: String) -> int: var p := Game.part(id); return maxi(5, int(roundf(clampf(8.0 + float(p.get("price", 0)) * .11, 10.0, 130.0) * (1.0 - _rabatt(_wer(p.slot))) / 5.0)) * 5)
+func _lohn(id: String) -> int:
+	var p := Game.part(id); var x := clampf(8.0 + float(p.get("price", 0)) * .11, 10.0, 130.0); x = float(raum.spaet.lohn(p.slot, x)) if raum and raum.spaet and raum.spaet.has_method("lohn") else x * (1.0 - _rabatt(_wer(p.slot)))      # unten mit Nachtrabatt
+	return maxi(5, int(roundf(x / 5.0)) * 5)
 func _geld_da() -> int: return int(Game.state.get("money", 0))
 ## Verschleiss-Knoten: der vom Fahrer, sonst ein eigener (Hauptmenue)
 func _pan() -> Node:
@@ -177,8 +179,20 @@ func _kann() -> bool:
 	return true
 
 # ------------------------------------------------------------------ UMBAUEN: Slots
+## 22 bis 5 Uhr hat die Spaetschicht eigene Angebote (shop/spaetschicht.gd): Restposten, Nachtrabatt
+func _nachtangebote() -> void:
+	var sp: Node = raum.spaet if raum else null; if sp == null or frei or kunde != "" or not sp.has_method("nachtangebote"): return
+	for o: Dictionary in sp.nachtangebote():
+		var pr := int(o.get("preis", 0)); var p := _posten(str(o.get("slot", "kerze")), str(o.get("titel", "Nachtangebot")), "Nur heute Nacht", Stil.geld(pr), 62); p.schluessel = "n:" + str(o.get("id", "")); p.farbe = Stil.AKZENT; p.focus_entered.connect(_nacht_info.bind(o)); p.pressed.connect(func() -> void: var f := erster(_ru); if f: f.grab_focus())
+func _nacht_info(o: Dictionary) -> void:
+	_rechts_leer(); var pr := int(o.get("preis", 0)); var alt := int(o.get("alt", 0)); if str(o.get("slot", "")) != "": raum.blick(o.slot)
+	_rv.add_child(Stil.label(str(o.get("titel", "Nachtangebot")), "titel2")); _rv.add_child(Stil.label("„%s“" % str(o.get("text", "")), "text", Stil.TEXT2, true)); _rv.add_child(T2.zeile("Von", str(o.get("wer", "")).capitalize(), null, "text")); if alt > pr: _rv.add_child(T2.zeile("Sonst", Stil.geld(alt))); _rv.add_child(T2.zeile("Du sparst", Stil.geld(alt - pr), Stil.gut()))
+	var k := _knopf(_ru, "Annehmen", "haupt", func() -> void:
+		var ok: bool = raum.spaet.annehmen(o.id); Stil.ton("kasse" if ok else "ui_fehler"); if ok: raum.moped(moped, _cfg()); _geaendert()
+		_melde("Abgemacht." if ok else "Das geht gerade nicht."); _seite(seite), "haken", Stil.geld(pr)); k.disabled = _geld_da() < pr
 func _slotliste() -> void:
 	_titel_links("Bauteile", "Wähle eine Stelle am Moped. Teile kannst du ansehen, bevor du kaufst."); var g := _gruppen(); if _gruppe == "": _gruppe = g[0][0]
+	_nachtangebote()
 	for q: Array in g:
 		var n := 0; var kaputt := false; for s: String in q[1]: if _drin(s) != _serienteil(s): n += 1
 		for s: String in q[1]: kaputt = kaputt or _defekt(s)
@@ -350,7 +364,8 @@ func _lack_kasse() -> void:
 	var a := _knopf(_ru, "Lackieren", "haupt", _lackieren, "pinsel", Stil.geld(k)); a.disabled = kunde == "" and _geld_da() < k; _knopf(_ru, "Verwerfen", "leise", func() -> void: _vor.clear(); _raum_neu(); _seite(seite)); if a.disabled: _ru.add_child(Stil.label("Dir fehlen %s." % Stil.geld(k - _geld_da()), "hinweis", Stil.WARNUNG))
 func _lackieren() -> void:
 	if not _kann(): return
-	if kunde != "": for q: String in _vor.get("colors", {}): jobs.kunden.lackieren(kunde, q, _vor.colors[q])
+	if kunde != "":
+		for q: String in _vor.get("colors", {}): jobs.kunden.lackieren(kunde, q, _vor.colors[q])
 	else:
 		var k := _kosten_vor(); if _geld_da() < k: _melde("Dir fehlen %s." % Stil.geld(k - _geld_da()), "ui_fehler"); return
 		if k > 0: eco.bezahle(k, "Lackierung", "lack")

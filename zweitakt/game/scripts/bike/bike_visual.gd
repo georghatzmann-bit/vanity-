@@ -181,13 +181,14 @@ func zeige(slot: String, v: String) -> void:
 			_vmax = 160.0 if str(varianten.get("zylinder", "stock")).to_int() >= 70 else 100.0
 			if mats.has("tacho"): (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
 
-## Spiegel und Seriengriffe wandern mit dem Lenker
+## Spiegel, Seriengriffe und Lenkerendenblinker wandern mit dem Lenker
 func _lenker_setzen() -> void:
 	var sf := "" if varianten.get("lenker", "stock") == "stock" else "__" + str(varianten.lenker)
 	for a: Array in [["spiegel__stock", "l"], ["spiegel__sport", "l"], ["spiegel__sport__r", "r"]]:
 		var m: Node3D = kn.get("anb_spiegel_%s%s" % [a[1], sf]); if m and kn.has(a[0]): (kn[a[0]] as Node3D).position = m.position
 	for q: String in ["l", "r"]:
 		var h: Node3D = kn.get("ik_hand_%s%s" % [q, sf]); var g: Node3D = kn.get("griffe__stock__" + q); if h and g: g.transform = h.transform
+		var e: Node3D = kn.get("anb_blinker_v%s%s" % [q, sf]); var b: Node3D = kn.get("blinker__stock__v" + q); if e and b and kn.has("anb_blinker_v%s__stummel" % q): b.transform = e.transform   # Lenkerendenblinker (Schwalbe, Star, Habicht)
 
 # ---------------------------------------------------------------- Farben und Material
 static func _res(pfad: String) -> Resource:

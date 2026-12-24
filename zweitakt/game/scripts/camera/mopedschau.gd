@@ -57,7 +57,9 @@ func _basis() -> Transform3D:                      # Moped-Raum ohne Schraeglage
 func _unhandled_input(e: InputEvent) -> void:
 	if not eingabe or ziel == null or not cam.current: return
 	if e is InputEventMouseButton:
-		if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: _zieht = e.pressed; if e.pressed: _greif()
+		if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:           # mehrzeilig lassen: sonst haengt das elif am inneren if
+			_zieht = e.pressed
+			if e.pressed: _greif()
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _greif(); _za = maxf(_za * .9, .9)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _greif(); _za = minf(_za * 1.11, 6.0)
 	elif e is InputEventMouseMotion and _zieht: _greif(); _zg += e.relative.x * .0065; _zn = clampf(_zn + e.relative.y * .0045, -.12, 1.25)

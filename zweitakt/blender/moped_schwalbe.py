@@ -35,17 +35,18 @@ class Ruecken:
 RUE=Ruecken()
 PAN=fillet([(-315,250),(-297,355),(-288,430),(-291,490),(-304,540),(-328,587),(-360,615),(-400,622),(-545,619),(-610,609),(-671,590),(-721,563),(-758,530),(-789,487),(-814,432),(-834,371),(-850,250)],[0,60,60,60,50,40,30,40,200,120,90,80,80,80,80,80,0],8,True)
 RAND=fillet([(-120,303),(-240,302),(-406,298),(-438,304),(-458,325),(-472,352),(-487,374),(-512,387),(-552,391),(-600,389),(-660,378),(-738,347),(-823,312),(-870,298),(-960,293),(-960,900),(-120,900)],[0,60,10,22,20,20,20,26,60,60,120,160,120,60,0,0,0],8,True)
+RIP=[((-352,532),(-722,513),13,8),((-368,461),(-756,443),13,8)]
 def haube_f(x,y,z,praeg=True):
     X=np.abs(x);y,z=np.broadcast_arrays(y,z);b=s_poly(y,z,HO);d=RUE(y,z);W=139-10*sstep(560,745,z)-5*np.clip((540-z)/240,0,1.4)**2
     e=np.exp(-np.maximum(d,-90)/125);q=X/W;g=e-1+q*q;f=g/np.sqrt((2*q/W)**2+(e/125)**2+.0036**2)                                  # bugfoermiger, geschlossener Heckquerschnitt
-    v=sstep(-340,-190,y);r=15+29*sstep(20,240,d)+70*v*(1-sstep(560,740,z)*.55);f=rmax(f,b,r);f=smin(f,tunnel_f(x,y,z),64)
+    v=sstep(-340,-190,y);r=15+29*sstep(20,240,d)+70*v*(1-sstep(560,740,z)*.55);f=rmax(f,b,r);f=smin(f,smax(tunnel_f(x,y,z),-430-y,50),64)      # Tunnel endet unter der Haube
     if praeg:
-        s=sstep(45,75,X);f=f-6.5*sstep(0,15,-s_poly(y,z,PAN))*s-(sicke(y,z,(-352,532),(-722,513),13,8,8)+sicke(y,z,(-368,461),(-756,443),13,8,8))*s
+        s=sstep(45,75,X);f=f-6.5*sstep(0,15,-s_poly(y,z,PAN))*s-sum(sicke(y,z,*q,8) for q in RIP)*s
     return f
 def ueber(V):return s_poly(V[:,1],V[:,2],RAND)
 @abschnitt
 def haube(q=0):
-    p=blech(haube_f,(-160,-960,240),(160,-140,760),[ueber,lambda V:V[:,1]+157],h=3.3,tris=52000,innen=4200,rand=3.0,uv2=uv_seite,wo=lambda V:V[:,1]<-160,halb=False)
+    p=blech(haube_f,(-160,-960,240),(160,-140,760),[ueber,lambda V:V[:,1]+157],h=3.3,tris=21000,innen=3000,rand=3.0,uv2=uv_seite,linien=[(lambda V,t=t:s_poly(V[:,1],V[:,2],PAN)+t) for t in(0,3.8,7.5,11.2,15)]+sum([sickenlinien(*q) for q in RIP],[]),wo=lambda V:V[:,1]<-160,halb=False)
     for s in(1,-1):                                                             # Schraube an der Naht, Fuehrungshaken
         x=float(S.surf_x(haube_f,-176,349,60,200)[0]);p+=onx(bolt(8,14,5),(s*x,-176,349),s)
     x=float(S.surf_x(haube_f,-478,712,60,200)[0]);p.add(rev(fillet([(17,-3),(17,2.5),(14,3.5),(9.5,1.5),(9.5,-6),(0,-6)],.8,40),30).xf(aim((-1,0,.12)),(-x,-478,712)),'gummi');p.add(lathe([(0,-6),(8.5,-6),(8.5,2),(7,3.2),(0,3.2)],24,.8).xf(aim((-1,0,.12)),(-x,-478,712)),'chrom');return p   # Bankschloss links
@@ -89,21 +90,22 @@ def schild(q=0):
         for s in(1,-1):
             xy=SCH.fein(np.array([s*tt]),np.array([z]))[0,0];p+=bolt(5,10,2.6,typ='slot').xf(aim((s*.55,.83,0)),(xy[0],xy[1]+.5,z))
     # Schriftzug: Schreibschrift, steigt nach hinten an (links) bzw. nach vorn (rechts)
-    g=text_geo('Schwalbe',FB,26,1.8,-.9,.35,seg=5);g=Geo(np.stack([g.V[:,0]+g.V[:,1]*.30,g.V[:,1],g.V[:,2]],1),g.T,g.UV);w=np.ptp(g.V[:,0]);k_=82/w;g=Geo(g.V*[k_,k_,1]-[k_*(g.V[:,0].min()+g.V[:,0].max())/2,0,0],g.T,g.UV);b=ext(fillet([(-34,-12.6),(41,-12.6),(38,-9.6),(-37,-9.6)],1,20,True),0,1.8,.3,k=1)
+    g=text_geo('Schwalbe',FB,26,1.8,-.9,.35,seg=3);g=Geo(np.stack([g.V[:,0]+g.V[:,1]*.30,g.V[:,1],g.V[:,2]],1),g.T,g.UV);w=np.ptp(g.V[:,0]);k_=82/w;g=Geo(g.V*[k_,k_,1]-[k_*(g.V[:,0].min()+g.V[:,0].max())/2,0,0],g.T,g.UV);b=ext(fillet([(-34,-12.6),(41,-12.6),(38,-9.6),(-37,-9.6)],1,20,True),0,1.8,.3,k=1)
     for s in(1,-1):
         for G in(g,b):p+=SCH.auf(G,(s*224,744),V3([-.62,.36]),V3([.06*-s,.95]),'chrom',.2)
     return p
 # ================================================================ Lampengehaeuse (fest am Schild)
 _yf=glatt([540,600,650,700,745,800,920],[372,396,412,419,415,413,417]);_wf=glatt([540,600,650,700,750,800,920],[40,50,60,71,79,81,81])
-_xs=glatt([540,581,640,700,760,800,845,881,905],[176,180,186,191,192,190,183,160,140]);_ys=glatt([540,581,640,700,760,800,845,881,899,915],[306,311,317,317,306,292,268,249,236,222]);_zt2=glatt([200,235,288,368,440,470],[884,889,899,908,909,909])
+_xs=glatt([540,581,640,700,760,800,845,881,905],[176,180,186,191,192,190,183,160,140]);_zn=np.array([540,581,610,640,670,700,730,760,790,820,845,868]);_ys=glatt([*_zn,881,899,915],[*(SCH.y(_xs(_zn),_zn)+3.8+2.6*sstep(800,868,_zn)),*(np.array([249,236,222])+6)])     # Naht liegt auf dem Beinschild auf
+_zt2=glatt([200,235,288,368,440,470],[884,889,899,908,909,909])
 def lampe_f(x,y,z):
     X=np.abs(x);yf=_yf(z);wf=_wf(z);xs=_xs(z);ys=_ys(z);u=np.clip((yf-14-y)/(yf-14-ys),0,1.5);W=wf+(xs-wf)*u**2.6;r=(36+24*np.clip((760-z)/140,0,1));a=rmax(X-W,(y-yf)*.98,r);return rmax(a,(z-_zt2(y))*.99,26+36*np.clip((430-y)/170,0,1)**1.2)
 LC=V3([0,411,833.]);LN=unit((0,1,-.055))
 _lip=glatt([0,50,90,130,172,200],[668,640,618,597,581,574])
 @abschnitt
 def lampengehaeuse(q=0):
-    p=blech(lampe_f,(-215,215,540),(215,470,925),[lambda V:_lip(np.abs(V[:,0]))-V[:,2],lambda V:(_ys(V[:,2])-3)-V[:,1],lambda V:np.where(V[:,1]>400,76-np.linalg.norm(np.cross(V-LC,LN),axis=1),-1.)],h=3.6,tris=15000,innen=3000,rand=0,uv2=uv_seite);g=[a for a,m,_ in p.it if m=='lack'][0]
-    na=lambda V:V[:,1]<_ys(V[:,2])+4;p+=rollrand(g,3.6,wo=na,mat='gummi');p+=rollrand(g,2.6,wo=lambda V:~na(V)&(V[:,2]<700))
+    p=blech(lampe_f,(-215,215,540),(215,470,925),[lambda V:_lip(np.abs(V[:,0]))-V[:,2],lambda V:_ys(V[:,2])-V[:,1],lambda V:np.where(V[:,1]>400,76-np.linalg.norm(np.cross(V-LC,LN),axis=1),-1.)],h=3.6,tris=11000,innen=2200,rand=0,uv2=uv_seite);g=[a for a,m,_ in p.it if m=='lack'][0]
+    na=lambda V:V[:,1]<_ys(V[:,2])+4;p+=rollrand(g,3.,wo=na,mat='gummi');p+=rollrand(g,2.6,wo=lambda V:~na(V)&(V[:,2]<700))
     zh=711.;y=float(_yf(zh));p+=hupe_gitter().xf(aim((0,1,.02)),(0,y+1,zh))
     for s in(1,-1):
         z=838.;yy=296.;x=float(S.surf_x(lampe_f,yy,z,40,215)[0]);p+=bolt(6,12,5).xf(aim((s*.80,.55,.24)),(s*x,yy,z))
@@ -192,7 +194,7 @@ def gepaeck():
 TL=V3([0,-920,486.])
 def ruecklicht():
     p=taillight().xf(aim((0,-1,-.02)),TL);p.add(sdf_geo(lambda x,y,z:smax(smax(np.sqrt(x*x+(z-486)**2)-42-(y+920)*.25,-y-922,1),y+862,2),(-70,-928,410),(70,-858,550),3.4,tris=700),'schwarz');return p
-KM=V3([0,-948,352.])
+KM=V3([0,-950,340.])
 def kennzeichen_arm():
     p=P();p.add(ext(rrect(64,86,8),0,2.4,.8,k=1).xf(aim((0,-1,.03),(0,0,1)),KM+[0,3,0]),'schwarz')
     for z in(-26,26):p.add(tube([KM+[0,2,z],KM+[0,28,z]],6,12),'schwarz');p+=bolt(5,9,3).xf(aim((0,-1,0)),KM+[0,.4,z])
@@ -264,6 +266,8 @@ def build(only=None,tausch=None):
     for v in('stock','sport'):nd(f'gabel__{v}__o','steer',lambda v=v:traeger(PV,achse(870),RAKE,DO-[14,0,0]).re(**({'schwarz':'chrom'} if v=='sport' else {})),ST,FR)
     bars={v:lenker(v) for v in('stock','enduro','stummel')} if tausch is None or 'lenker' not in B.tausch else B.tausch['lenker'];B.benutzt.add('lenker')
     for v,q in bars.items():nd('lenker__'+v,'steer',lambda q=q:q[0],ST,FR)
+    for v,q in bars.items():                                                    # Lenkerendenblinker wandern mit dem Lenker (bike_visual._lenker_setzen)
+        for c,z in(('l',-1),('r',1)):m=V3([-z,1,1]);B.N.append(Node('anb_blinker_v'+c+('' if v=='stock' else '__'+v),'steer',(q[1]+q[2]*150)*m+K,aim(q[2]*m,(0,1,0))@aim(GO*m,(0,1,0)).T@FR))
     B.haende({v:(q[1]+K,q[2],q[3],q[4]+K) for v,q in bars.items()},'steer',FR);sp=bars['stock'][1]+bars['stock'][3]@V3([14,20,-30.])
     nd('spiegel__stock','steer',lambda:mirror_round().xf(t=sp),sp,FR);nd('spiegel__sport','steer',lambda:mirror_sport().xf(t=sp),sp,FR);nd('spiegel__sport__r','steer',lambda:mirror_sport().mir().xf(t=sp*[-1,1,1]),sp*[-1,1,1],FR)
     B.node('fork_lower','steer',None,AF,FR);e=unit(AF-PV-K);RS=np.stack([V3([1,0,0]),e,np.cross([1,0,0],e)],1);B.node('swing_f','steer',None,PV+K,RS)
@@ -279,10 +283,10 @@ def build(only=None,tausch=None):
     # ---- Bedienteile
     nd('kickstarter','frame',kickstarter,WS);nd('gear_lever','frame',schalthebel,WS);nd('brake_pedal','frame',bremspedal,(0,60,276));B.node('kickstand','frame',staender,V3([0,-112,196]))
     # ---- Marker (docs/ARCHITEKTUR.md, ERWEITERUNG 1)
-    m={'ik_seat':('frame',(0,-352,848)),'ik_pass_seat':('frame',(0,-604,842)),'fx_rakete':('frame',(0,-979,684),(0,-.2,-.98),(0,1,0)),'light_head':('frame',LC+[0,16,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-96,0],(0,-1,0)),'cam_fp':('frame',(0,-212,1486),(0,1,-.10)),
+    m={'ik_seat':('frame',(0,-320,856)),'ik_pass_seat':('frame',(0,-590,826)),'fx_rakete':('frame',(0,-979,684),(0,-.2,-.98),(0,1,0)),'light_head':('frame',LC+[0,16,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-96,0],(0,-1,0)),'cam_fp':('frame',(0,-212,1486),(0,1,-.10)),
        'anb_kennzeichen':('frame',KM),'anb_kennzeichen_seite':('swingarm',AR-K+[-92,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-812,690)),'anb_spoiler':('frame',(0,-800,690)),'anb_extra':('frame',(0,-960,640)),'anb_deko':('frame',(0,-990,612)),
        'anb_bug':('frame',(0,150,215)),'anb_buegel':('frame',(0,80,330)),'anb_verkleidung':('steer',(0,262,952)),'anb_verkleidung_rahmen':('frame',(0,300,870)),'anb_tacho':('frame',SPC),'anb_sponsor':('frame',(0,-420,560))}
-    for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*182,24,309)),'ik_pass_foot_'+q:('frame',(s*174,-455,308)),'ik_pass_hand_'+q:('frame',(s*66,-722,822)),'anb_raste_'+q:('frame',(s*128,-6,296)),'anb_blinker_v'+q:('steer',(GI+GO*150)*[-s,1,1]),'anb_blinker_h'+q:('frame',(s*66,-880,560),(0,-1,0))})
+    for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*182,24,309)),'ik_pass_foot_'+q:('frame',(s*174,-455,308)),'ik_pass_hand_'+q:('frame',(s*66,-722,822)),'anb_raste_'+q:('frame',(s*128,-6,296)),'anb_blinker_h'+q:('frame',(s*66,-880,560),(0,-1,0))})
     B.marken({n:(w[0],V3(w[1],float)+K,*w[2:]) for n,w in m.items()})
     for n,e_ in(('speedo','frame'),('speedo_nadel','speedo')):nd(n,e_,(lambda:needle().xf(S=(SPS,SPS,SPS)).xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
     return B.fertig()

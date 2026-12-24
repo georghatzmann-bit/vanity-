@@ -23,8 +23,8 @@ class Art:
 	var mesh: Array[Mesh] = []
 	var mm: Array[RID] = []
 	var inst: Array[RID] = []
-	var cap: Array[int] = [0, 0, 0]
-	var r := [0.0, 0.0, 0.0]
+	var cap: Array[int] = [0, 0, 0, 0]  ## 3 = nur Schatten: grobes Netz, und nur so weit, wie ein Schatten ueberhaupt zu sehen ist
+	var r := [0.0, 0.0, 0.0, 0.0]
 	var gerade := {}                     ## Zellen, deren Hoehe schon angepasst ist
 	var lose := false
 	var knick := false
@@ -56,6 +56,8 @@ var _licht: Array[Light3D] = []
 var _licht_l: PackedInt32Array = []       ## Lampe je Licht (-1 frei)
 var _licht_e: PackedFloat32Array = []
 var _lt := 0.0
+var _sprung := true                        ## Kamerasprung oder ploetzlich Nacht: Lichter ohne Ueberblenden setzen
+var _nacht_alt := 0.0
 var _mm_glow: MultiMesh
 var _mm_vol: MultiMesh
 var _glow: MultiMeshInstance3D
@@ -92,10 +94,12 @@ func build(_world) -> void:
 		var h: Dictionary = kopf.types[t]; var o := Art.new(); o.name = t; o.i = arten.size(); o.meta = meta[t]; var s := int(h.o); var k := int(h.n)
 		o.buf = a.slice(s * 16, (s + k) * 16); o.ref = g.slice(s * 4, (s + k) * 4); o.zellen = c.slice(int(h.c) * 3, (int(h.c) + int(h.cn)) * 3); o.lose = o.meta.art == "lose"; o.knick = o.meta.art == "knick"; o.brech = float(o.meta.get("brech", 0.0))
 		for q in range(0, o.zellen.size(), 3): o.nach[o.zellen[q]] = q
-		for l in 3:
-			o.mesh.append(ms.get("%s_%d" % [t, l])); var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
-			if o.mesh[l]: RenderingServer.multimesh_set_mesh(rid, o.mesh[l].get_rid())
-			RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_ON if float(o.meta.get("schatten", 0)) > (0.0 if l < 2 else 90.0) else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+		var sch := float(o.meta.get("schatten", 0))
+		for l in 4:
+			var netz: Mesh = ms.get("%s_%d" % [t, l]) if l < 3 else (o.mesh[2] if o.mesh[2] else o.mesh[1])
+			o.mesh.append(netz); var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
+			if netz: RenderingServer.multimesh_set_mesh(rid, netz.get_rid())
+			RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if l == 3 else (RenderingServer.SHADOW_CASTING_SETTING_ON if l == 0 and sch > 0.0 else RenderingServer.SHADOW_CASTING_SETTING_OFF))
 			if o.name.begins_with("lamp_"): RenderingServer.instance_set_layer_mask(ins, LAMPEN_EBENE)   # wirft im Laternenlicht selbst keinen Schatten
 			o.mm.append(rid); o.inst.append(ins)
 		if o.knick:
@@ -135,6 +139,7 @@ func stream(cam: Vector3) -> void:
 	if arten.is_empty(): return
 	_cam = cam; var dt := get_process_delta_time()
 	if _ground == null and Game.world and Game.world.get("sys") is Dictionary: _ground = Game.world.sys.get("ground"); _boden_ok = _ground != null and _ground.has_method("ground_y")
+	if cam.distance_to(_cam_alt) > 25.0: _sprung = true
 	if cam.distance_to(_cam_alt) > 60.0:
 		for o in arten: _fuellen(o)                                      # Start, Teleport
 		_cam_alt = cam; _physik_zellen(99)
@@ -148,21 +153,26 @@ func stream(cam: Vector3) -> void:
 	if _pt <= 0.0: _pt = .12; _physik_zellen(2)
 
 func _fuellen(o: Art) -> void:
-	var b0 := PackedFloat32Array(); var b1 := PackedFloat32Array(); var b2 := PackedFloat32Array(); var r0: float = o.r[0]; var r1: float = o.r[1]; var r2: float = o.r[2]; var cx := _cam.x + _nx * _cell * .5; var cz := _cam.z + _nz * _cell * .5
+	var b0 := PackedFloat32Array(); var b1 := PackedFloat32Array(); var b2 := PackedFloat32Array(); var bs := PackedFloat32Array(); var rs: float = o.r[3]; var r0: float = o.r[0]; var r1: float = o.r[1]; var r2: float = o.r[2]; var cx := _cam.x + _nx * _cell * .5; var cz := _cam.z + _nz * _cell * .5
 	for q in range(0, o.zellen.size(), 3):
 		var k := o.zellen[q]; var x := (k % _nx) * _cell; var z := (k / _nx) * _cell; var dx := maxf(maxf(x - cx, cx - x - _cell), 0.0); var dz := maxf(maxf(z - cz, cz - z - _cell), 0.0); var d2 := dx * dx + dz * dz
 		if d2 > r2 * r2: continue
 		if _boden_ok and d2 < 32400.0 and not o.gerade.has(k): _boden(o, q)
 		var s := o.zellen[q + 1] * 16; var e := s + o.zellen[q + 2] * 16
-		if d2 > r1 * r1: b2.append_array(o.buf.slice(s, e))
-		elif d2 > r0 * r0 and Vector2(dx + _cell, dz + _cell).length() < r1: b1.append_array(o.buf.slice(s, e))
+		if d2 > r1 * r1:
+			b2.append_array(o.buf.slice(s, e))
+			if d2 < rs * rs: bs.append_array(o.buf.slice(s, e))
+		elif d2 > r0 * r0 and Vector2(dx + _cell, dz + _cell).length() < r1:
+			b1.append_array(o.buf.slice(s, e))
+			if d2 < rs * rs: bs.append_array(o.buf.slice(s, e))
 		else:
 			for p in range(s, e, 16):
 				var ax := o.buf[p + 3] - _cam.x; var az := o.buf[p + 11] - _cam.z; var a2 := ax * ax + az * az
+				if a2 >= r0 * r0 and a2 < rs * rs: bs.append_array(o.buf.slice(p, p + 16))
 				if a2 < r0 * r0: b0.append_array(o.buf.slice(p, p + 16))
 				elif a2 < r1 * r1: b1.append_array(o.buf.slice(p, p + 16))
 				else: b2.append_array(o.buf.slice(p, p + 16))
-	_setzen(o, 0, b0); _setzen(o, 1, b1); _setzen(o, 2, b2)
+	_setzen(o, 0, b0); _setzen(o, 1, b1); _setzen(o, 2, b2); _setzen(o, 3, bs)
 func _setzen(o: Art, l: int, b: PackedFloat32Array) -> void:
 	var n := b.size() / 16
 	if n == 0 or o.mesh[l] == null: RenderingServer.instance_set_visible(o.inst[l], false); return
@@ -189,7 +199,7 @@ func _verstecken(o: Art, t: int) -> void:
 func _grafik(p: String) -> void:
 	_preset = p if PRESET.has(p) else "hoch"; var f: float = PRESET[_preset][0]
 	for o in arten:
-		var l: Array = o.meta.lod; o.r = [float(l[0]) * lerpf(1.0, f, .7), float(l[1]) * f, float(l[2]) * f]
+		var l: Array = o.meta.lod; o.r = [float(l[0]) * lerpf(1.0, f, .7), float(l[1]) * f, float(l[2]) * f, float(o.meta.get("schatten", 0)) * f]
 		if o.name.begins_with("lamp_"): o.r[2] = maxf(o.r[2], 500.0)
 	_cam_alt = Vector3(1e9, 0, 0); _lichter_bauen()
 	if _vol: _vol.visible = _preset != "niedrig" and _nacht > .01; _vol.material_override.set_shader_parameter("fern", {mittel = 240.0, hoch = 380.0, ultra = 560.0}.get(_preset, 240.0))
@@ -222,13 +232,18 @@ func _farbe(typ: String, ai: int) -> Color:
 	return Color(1.0, .97, .92) if typ == "flut" else Color(1.0, .87, .70)
 func _lichter_bauen() -> void:
 	for i in _licht.size(): _licht[i].queue_free(); _kegel(_licht_l[i] if _licht_l[i] >= 0 else -2 - _licht_l[i], 1.0)
-	_licht.clear(); _licht_l.clear(); _licht_e.clear(); var n: int = PRESET[_preset][1]
+	_sprung = true; _licht.clear(); _licht_l.clear(); _licht_e.clear(); var n: int = PRESET[_preset][1]
 	for i in n:
 		var s := SpotLight3D.new(); s.rotation.x = -PI / 2; s.spot_range = 18; s.spot_angle = 74; s.spot_angle_attenuation = 7.0; s.spot_attenuation = .25; s.light_energy = 0; s.light_specular = .6; s.light_size = .12; s.shadow_enabled = false; s.shadow_caster_mask = 0xFFFFFFFF & ~LAMPEN_EBENE; s.shadow_bias = .06; s.visible = false; s.light_volumetric_fog_energy = 1.4
 		add_child(s); _licht.append(s); _licht_l.append(-1); _licht_e.append(0.0)
 func _licht_schritt(dt: float) -> void:
 	if _licht.is_empty(): return
-	_lt -= dt
+	if _nacht > .01 and _nacht_alt <= .01: _sprung = true
+	_nacht_alt = _nacht; _lt -= dt
+	var sprung := _sprung and _nacht > .01
+	if sprung:                                                            # sonst leuchten Ersatzkegel und spaete Lichter rund 1 s lang doppelt
+		_sprung = false; _lt = 0.0
+		for i in _licht.size(): _kegel(_licht_l[i] if _licht_l[i] >= 0 else -2 - _licht_l[i], 1.0); _licht_l[i] = -1; _licht_e[i] = 0.0; _licht[i].visible = false
 	if _lt <= 0.0 and _nacht > .01:
 		_lt = .25; var ca := get_viewport().get_camera_3d(); var z := _cam + (-ca.global_basis.z * 13.0 if ca else Vector3.ZERO); var c := Vector2i(floori(z.x / 64.0), floori(z.z / 64.0)); var nah: Array = []
 		for j in range(-1, 2):
@@ -246,6 +261,8 @@ func _licht_schritt(dt: float) -> void:
 		for i in frei: if _licht_l[i] >= 0: _licht_l[i] = -2 - _licht_l[i] if _licht_l[i] >= 0 else _licht_l[i]
 		var sch: int = PRESET[_preset][2]; var rang := 0
 		for e in nah: var li := _licht_l.find(e[1]); if li >= 0: _licht[li].shadow_enabled = rang < sch; rang += 1
+	if sprung:
+		for i in _licht.size(): if _licht_l[i] >= 0: _licht_e[i] = 1.0; _kegel(_licht_l[i], 0.0)
 	for i in _licht.size():
 		var an := _licht_l[i] >= 0 and _nacht > .01; var ev := _licht_e[i]; _licht_e[i] = move_toward(ev, 1.0 if an else 0.0, dt * 3.0); var l := _licht[i]
 		if ev != _licht_e[i]: _kegel(_licht_l[i] if _licht_l[i] >= 0 else -2 - _licht_l[i], 1.0 - _licht_e[i])

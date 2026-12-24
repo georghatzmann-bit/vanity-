@@ -1,0 +1,377 @@
+extends RefCounted
+## NACHARBEIT am gebackenen Spurnetz, einmal beim Laden (verkehr.gd ruft richten() auf):
+##   - Kreisverkehre erkennen (ringe, ring_ein); wer im Kreisel faehrt, hat immer Vorfahrt
+##   - Fahrlinien von Hauswaenden wegruecken; wo dann nur noch ein Wagen durchpasst, entsteht eine Engstelle (zone)
+##   - Gabelungen: wie weit zwei Abzweige derselben Spur noch ineinander liegen (gabel)
+const Netz := preload("res://scripts/life/netz.gd")
+const LUFT := 1.55                          ## Mitte der Fahrlinie bis zur Wand: halber Wagen mit Spiegel und Handbreit
+
+class Ring:
+	var mitte := Vector2.ZERO; var umfang := 0.0; var plaetze := 3
+	var teile := PackedInt32Array()          ## Ringspuren und Verbindungen dazwischen
+	var ein := PackedInt32Array()            ## Verbindungen hinein
+
+var ringe: Array[Ring] = []
+var ring_ein := PackedInt32Array()          ## Teil -> Ringnummer, wenn die Verbindung in einen Kreisel hineinfuehrt, sonst -1
+var ring_von := PackedInt32Array()          ## Teil -> Ringnummer, wenn das Teil zum Ring gehoert, sonst -1
+var gabel: Array[PackedFloat32Array] = []   ## Verbindung -> [andere, Meter bis sie frei auseinander sind, ...]
+var hin: Array[PackedInt32Array] = []       ## Spur -> Verbindungen, die in sie hineinfuehren
+var bus := PackedInt32Array()               ## Rundkurs der Buslinie (Spur, Verbindung, ...)
+var zone: Array = []                        ## Spur -> Engstellen [von, bis, Gegenspur, von, bis]: nur ein Wagen passt durch
+var versetzt := 0
+var eng := PackedInt32Array()
+var gesperrt := PackedInt32Array()          ## Spuren ohne Verkehr, weil ein Haus im Weg steht
+
+func richten(n: Netz) -> void:
+	var z := n.teile.size(); ring_ein.resize(z); ring_ein.fill(-1); ring_von.resize(z); ring_von.fill(-1); gabel.resize(z); hin.resize(z); zone.resize(z)
+	for i in z: zone[i] = []
+	for i in range(n.spuren, z): hin[n.nach[i]].append(i)
+	_waende(n); _ringe(n); _gabeln(n); _buslinie(n); _schwenk(n); _schleifen(n)
+
+## Gegenspur zu einer Spur (-1 = keine, z. B. Einbahnstrasse). Wird beim ersten Fragen gesucht und gemerkt.
+var _gegen := {}
+func gegen(n: Netz, t: int) -> int:
+	if _gegen.has(t): return _gegen[t]
+	var m := n._n[t] / 2; var p := n.flach(t, m); var r := n.richtung(t, m / n._st[t]); var u := n.umkreis(p, 9.0); var best := -1; var bd := 90.0
+	for i in range(0, u.size(), 2):
+		var b := u[i]; var d := n.flach(b, u[i + 1]).distance_squared_to(p)
+		if b != t and d < bd and n.richtung(b, u[i + 1] / n._st[b]).dot(r) < -.85 and absf(n.l[b] - n.l[t]) < 22.0 and n.flach(b, 0).distance_to(n.flach(t, n._n[t] - 1)) < 24.0: bd = d; best = b
+	_gegen[t] = best; return best
+
+## Wer mit einem langen Wagen abbiegt, ueberstreicht die Einmuendung daneben. ich_lang: Verbindungen, die dann frei sein muessen. Sonst: Verbindungen, auf denen kein langer Wagen abbiegen darf, waehrend ich losfahre
+var _neben := [{}, {}]
+func gegenueber(n: Netz, c: int, ich_lang: bool) -> PackedInt32Array:
+	var m: Dictionary = _neben[0 if ich_lang else 1]
+	if m.has(c): return m[c]
+	var b := PackedInt32Array()
+	if ring_ein[c] < 0 and ring_von[c] < 0:
+		var g := gegen(n, n.nach[c] if ich_lang else n.von[c])
+		if g >= 0:
+			if ich_lang and absf(n.winkel[c]) > 28.0: for o in n.nx[g]: if n.nach[o] != n.nach[c]: b.append(o)
+			if not ich_lang: for o in hin[g]: if absf(n.winkel[o]) > 28.0 and n.von[o] != n.von[c]: b.append(o)
+		# beim scharfen Abbiegen schwenkt das Heck auf die Gegenspur der eigenen Strasse
+		if ich_lang and absf(n.winkel[c]) > 70.0:
+			var e := gegen(n, n.von[c]); if e >= 0: for o in hin[e]: if not b.has(o) and n.von[o] != n.von[c]: b.append(o)
+		elif not ich_lang:
+			var e := gegen(n, n.nach[c]); if e >= 0: for o in n.nx[e]: if absf(n.winkel[o]) > 70.0 and not b.has(o) and n.nach[o] != n.nach[c]: b.append(o)
+	m[c] = b; return b
+func eng_kurvig(t: int) -> bool: return _scharf.has(t) and (_scharf[t] as PackedByteArray).count(1) > 3
+
+# ================================================================ Kreisverkehr
+func _ringe(n: Netz) -> void:
+	for s in n.spuren:
+		if not n.teile[s].j or ring_von[s] >= 0: continue
+		var r := Ring.new(); var nr := ringe.size(); ringe.append(r); var offen := [s]; ring_von[s] = nr; var zahl := 0
+		while not offen.is_empty():
+			var t: int = offen.pop_back(); r.teile.append(t); r.umfang += n.l[t]; r.mitte += n.flach(t, n._n[t] / 2); zahl += 1
+			for c in n.nx[t]:
+				if not n.teile[n.nach[c]].j: continue
+				ring_von[c] = nr; r.teile.append(c); r.umfang += n.l[c]
+				if ring_von[n.nach[c]] < 0: ring_von[n.nach[c]] = nr; offen.append(n.nach[c])
+			for c in hin[t]: if n.teile[n.von[c]].j and ring_von[n.von[c]] < 0: ring_von[n.von[c]] = nr; offen.append(n.von[c])
+		r.mitte /= zahl; r.plaetze = clampi(int(r.umfang / 13.0), 2, 7)
+		for t in r.teile: if t < n.spuren: for c in hin[t]: if ring_von[c] < 0: ring_ein[c] = nr; r.ein.append(c)
+	# Vorfahrt: Ring vor Einfahrt, auch wo die Karte das Schild der falschen Spur zugeordnet hat
+	for r in ringe:
+		for c in r.ein:
+			var neu := false
+			for f: PackedFloat32Array in n.kf[c]:
+				if ring_von[n.von[int(f[0])]] < 0 or f[5] == 1.0: continue
+				f[5] = 1.0; neu = true
+				for g: PackedFloat32Array in n.kf[int(f[0])]: if int(g[0]) == c: g[5] = 2.0
+			if neu: n.zurueck[c] = maxf(n.zurueck[c], _haltelinie(n, c))
+
+## Wartende duerfen nicht in die Fahrlinie der Vorfahrtberechtigten ragen (gleiche Regel wie tools/bake_life.py)
+func _haltelinie(n: Netz, c: int) -> float:
+	var a := n.von[c]; var ri := n.richtung(a, n.l[a]); var hl := 0.0
+	for f: PackedFloat32Array in n.kf[c]:
+		if f[5] != 1.0: continue
+		var o := int(f[0]); var s := 0.0
+		while s < minf(16.0, n.l[a] - 4.0):
+			var p := n.flach(a, int((n.l[a] - s) * n._st[a])); var nah := false
+			for t: int in [n.von[o], o, n.nach[o]]: for k in n._n[t]: if n.flach(t, k).distance_squared_to(p) < 6.8 and n.richtung(t, k / n._st[t]).dot(ri) > -.86: nah = true; break
+			if not nah: break
+			s += 1.0
+		hl = maxf(hl, s)
+	return hl
+
+# ================================================================ Buslinie
+## Die gebackene Linie nahm auch 4-m-Gassen. Hier: dieselben Haltestellen in derselben Reihenfolge, aber nur Strassen und Kurven, durch die ein 12-m-Bus passt.
+func _bus_passt(n: Netz, c: int) -> bool:
+	var a := n.von[c]; var b := n.nach[c]; var platz := 1.75 if absf(n.winkel[c]) < 50.0 else 2.3
+	for x: Array in [[a, maxi(0, n._n[a] - 1 - int(8.0 * n._st[a])), n._n[a]], [c, 0, n._n[c]], [b, 0, mini(n._n[b], int(9.0 * n._st[b]))]]:
+		for k in range(x[1], x[2], 2):
+			var p := n.flach(x[0], k); if not haus_nah(p): continue
+			var r := n.richtung(x[0], k / n._st[x[0]]); var re := Vector2(-r.y, r.x)
+			if minf(wand_rechts(p, re), wand_rechts(p, -re)) < platz: return false
+	return true
+func _buslinie(n: Netz) -> void:
+	for x in n.bus.get("linie", []): bus.append(int(x))
+	var da := {}; for h: Array in n.bus.get("halte", []): da[int(h[0])] = true
+	var folge: Array[int] = []
+	for x in bus: if da.has(x) and (folge.is_empty() or folge[-1] != x): folge.append(x)
+	while folge.size() > 1 and folge[-1] == folge[0]: folge.pop_back()
+	if folge.size() < 3: return
+	var a := AStar2D.new()
+	for t in n.spuren: if float(n.teile[t].w) >= 4.95 and not n._autobahn(t) and str(n.teile[t].k) != "service": a.add_point(t, n.flach(t, n._n[t] / 2))
+	for c in range(n.spuren, n.teile.size()): if absf(n.winkel[c]) <= 112.0 and a.has_point(n.von[c]) and a.has_point(n.nach[c]) and n.von[c] != n.nach[c] and _bus_passt(n, c): a.connect_points(n.von[c], n.nach[c], false)
+	var o := PackedInt32Array(); var weg := func(x: int, y: int) -> PackedInt64Array: return a.get_id_path(x, y) if a.has_point(x) and a.has_point(y) else PackedInt64Array()
+	var i := 0; var start := folge[0]; var akt := start
+	while i < folge.size():
+		i += 1; var w: PackedInt64Array = weg.call(akt, folge[i] if i < folge.size() else start)
+		if w.size() < 2: continue                                                            # Haltestelle fuer den Bus nicht erreichbar: auslassen
+		for k in w.size() - 1:
+			o.append(w[k])
+			for c in n.nx[w[k]]: if n.nach[c] == w[k + 1]: o.append(c); break
+		akt = int(w[-1])
+	if akt == start and o.size() > 40: bus = o
+
+## Schleifenstrasse (Anfang und Ende an derselben Kreuzung): wer hineinfaehrt und wer herauskommt, kreuzen sich. Das fehlt in der Karte.
+func _schleifen(n: Netz) -> void:
+	for t in n.spuren:
+		if not n.gut[t] or n.l[t] < 20.0 or n.flach(t, 0).distance_to(n.flach(t, n._n[t] - 1)) > 14.0: continue
+		for c in hin[t]: for o in n.nx[t]:
+			if c == o or n.kf[c].any(func(f): return int(f[0]) == o): continue
+			var a0 := 1e9; var a1 := -1.0; var b0 := 1e9; var b1 := -1.0
+			for k in n._n[c]: for m in n._n[o]:
+				if n.flach(c, k).distance_squared_to(n.flach(o, m)) < 4.4: a0 = minf(a0, k / n._st[c]); a1 = maxf(a1, k / n._st[c]); b0 = minf(b0, m / n._st[o]); b1 = maxf(b1, m / n._st[o])
+			if a1 >= 0.0: n.kf[c].append(PackedFloat32Array([o, a0, a1, b0, b1, 2.0])); n.kf[o].append(PackedFloat32Array([c, b0, b1, a0, a1, 1.0]))
+
+## Wo ein Bus oder Sattelzug abbiegt, halten die Wartenden weiter hinten, damit er herumkommt
+func _schwenk(n: Netz) -> void:
+	var da := {}
+	for c in bus: if c >= n.spuren: da[c] = 8.6
+	for c in range(n.spuren, n.teile.size()): if not da.has(c) and int(n.teile[n.von[c]].rang) >= 2 and int(n.teile[n.nach[c]].rang) >= 2: da[c] = 9.0 if n.winkel[c] < 0.0 else 6.5
+	for c: int in da:
+		if absf(n.winkel[c]) < 25.0 or ring_von[c] >= 0 or ring_ein[c] >= 0: continue
+		var weg := PackedVector2Array(); var z := n.nach[c]
+		for k in range(0, n._n[c], 2): weg.append(n.flach(c, k))
+		for k in range(0, mini(n._n[z], int(9.0 * n._st[z])), 2): weg.append(n.flach(z, k))
+		var vo := n.von[c]                                                                        # die Nase eines Busses ist 5 m weiter vorn und schwenkt mit
+		for x: Array in [[vo, maxi(0, n._n[vo] - 1 - int(5.0 * n._st[vo])), n._n[vo]], [c, 0, n._n[c]]]: for k in range(x[1], x[2], 2): weg.append(n.flach(x[0], k) + n.richtung(x[0], k / n._st[x[0]]) * 5.2)
+		var nahe := {}
+		for f: PackedFloat32Array in n.kf[c]: nahe[n.von[int(f[0])]] = true
+		if gegen(n, z) >= 0: nahe[gegen(n, z)] = true
+		for t: int in nahe:
+			if t == n.von[c] or n.teile[t].j: continue
+			var frei := 0.0
+			for m in range(n._n[t] - 1, maxi(0, n._n[t] - 1 - int(8.0 * n._st[t])), -1):
+				var p := n.flach(t, m); for q in weg: if p.distance_squared_to(q) < float(da[c]): frei = (n._n[t] - 1 - m) / n._st[t] + .6; break
+			if frei > .7: for x in n.nx[t]: n.zurueck[x] = maxf(n.zurueck[x], minf(frei, 6.0))
+
+# ================================================================ Gabelungen
+func _gabeln(n: Netz) -> void:
+	for t in n.spuren:
+		var x := n.nx[t]
+		for i in x.size(): for j in range(i + 1, x.size()):
+			var a := _punkte(n, x[i]); var b := _punkte(n, x[j]); var m := _trennung(a, b); gabel[x[i]].append_array([x[j], m]); gabel[x[j]].append_array([x[i], m])
+func _punkte(n: Netz, c: int) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	for t: int in [c, n.nach[c]]: for k in mini(n._n[t], 26): o.append(n.flach(t, k))
+	return o
+func _trennung(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in a.size():
+		if i: s += a[i].distance_to(a[i - 1])
+		if s > 24.0: break
+		var bd := 1e9
+		for q in b: bd = minf(bd, q.distance_squared_to(a[i]))
+		if bd > 5.3: return s
+	return minf(s, 24.0)
+
+# ================================================================ Hauswaende
+var _laenge := PackedFloat32Array()
+var _haus := {}                             ## 16-m-Zelle -> [PackedVector2Array, ...]
+func _haeuser() -> void:
+	for b: Dictionary in Geo.buildings:
+		if int(b.get("f", 0)) == 1800 or float(b.get("h", 5.0)) < 1.7: continue      # Bruecken und Mauern stehen auch in der Liste
+		var p := PackedVector2Array(); for q: Array in b.p: p.append(Vector2(q[0], q[1]))
+		if Geometry2D.is_polygon_clockwise(p): p.reverse()
+		var lo := p[0]; var hi := p[0]
+		for q in p: lo = lo.min(q); hi = hi.max(q)
+		lo = ((lo - Vector2(2.8, 2.8)) / 16.0).floor(); hi = ((hi + Vector2(2.8, 2.8)) / 16.0).floor()
+		for z in range(int(lo.y), int(hi.y) + 1): for x in range(int(lo.x), int(hi.x) + 1):
+			var c := Vector2i(x, z); if not _haus.has(c): _haus[c] = []
+			_haus[c].append(p)
+## Wie weit muss der Punkt nach rechts (+) oder links (-), damit beidseits Luft zur Wand bleibt?
+func _seite(p: Vector2, re: Vector2) -> float:
+	var li_d := 9.0; var re_d := 9.0
+	for h: PackedVector2Array in _haus.get(Vector2i((p / 16.0).floor()), []):
+		var bd := 5.8; var bq := Vector2.INF
+		for i in h.size(): var q := Geometry2D.get_closest_point_to_segment(p, h[i], h[(i + 1) % h.size()]) - p; var d := q.length_squared(); if d < bd: bd = d; bq = q
+		if bq == Vector2.INF: continue
+		var x := bq.dot(re); var d := sqrt(bd)
+		if Geometry2D.is_point_in_polygon(p, h) and Geometry2D.is_point_in_polygon(p + Vector2(.013, .007), h): x = -x; d = -d      # Fahrlinie laeuft durchs Haus: zur naechsten Wand hinaus
+		if x > 0.0: re_d = minf(re_d, d)
+		else: li_d = minf(li_d, d)
+	if re_d >= LUFT and li_d >= LUFT: return 0.0
+	return (re_d - li_d) * .5 if re_d + li_d < LUFT * 2.0 else (re_d - LUFT if re_d < LUFT else LUFT - li_d)
+
+## Abstand zur naechsten Hauswand rechts der Fahrlinie (9 = weit genug weg)
+func wand_rechts(p: Vector2, re: Vector2) -> float:
+	var m := 9.0
+	for h: PackedVector2Array in _haus.get(Vector2i((p / 16.0).floor()), []):
+		for i in h.size(): var q := Geometry2D.get_closest_point_to_segment(p, h[i], h[(i + 1) % h.size()]) - p; if q.dot(re) > 0.0: m = minf(m, q.length())
+	return m
+
+func _waende(n: Netz) -> void:
+	_laenge = n.l; _haeuser(); var schub := {}; var pruef: Array[int] = []
+	for t in n.spuren: if n.gut[t] and float(n.teile[t].w) < 4.3 and not n.teile[t].j: pruef.append(t)
+	for t in n.teile.size():
+		if n._autobahn(t) or n._n[t] < 2: continue
+		var o := n._o[t] * 3; var m := n._n[t]; var weg := PackedFloat32Array(); weg.resize(m); var noetig := false
+		for k in m:
+			var p := n.flach(t, k)
+			if not _haus.has(Vector2i((p / 16.0).floor())): continue
+			var a := n.flach(t, k - 1); var b := n.flach(t, k + 1); weg[k] = clampf(_seite(p, Vector2(-(b.y - a.y), b.x - a.x).normalized()), -2.6, 2.6); noetig = noetig or weg[k] != 0.0
+		if t < n.spuren and n.gut[t] and not n.teile[t].j: noetig = _kurven(n, t, weg) or noetig
+		if noetig: schub[t] = weg
+	# Ist eine Spur wegen einer Wand zur Mitte gerueckt, macht die Gegenspur Platz (bis zu ihrer eigenen Wand)
+	for t: int in schub.keys():
+		if t >= n.spuren or n.teile[t].j: continue
+		var w: PackedFloat32Array = schub[t]; var g := -2
+		for k in w.size():
+			if w[k] > -.1: continue
+			if g == -2: g = gegen(n, t)
+			if g < 0: break
+			var p := n.flach(t, k); var ri := n.richtung(t, k / n._st[t]); var q := p + Vector2(-ri.y, ri.x) * w[k]; var u := n._n[g] - 1 - int(k * float(n._n[g]) / w.size()); var bd := 99.0; var bm := -1
+			for m in range(maxi(0, u - 14), mini(n._n[g], u + 15)): var d := n.flach(g, m).distance_squared_to(q); if d < bd: bd = d; bm = m
+			if bm < 0 or bd > 5.5: continue
+			var frei := 1.2
+			for j in range(maxi(0, bm - int(8.0 * n._st[g])), mini(n._n[g], bm + int(8.0 * n._st[g]) + 1), 2): var rj := n.richtung(g, j / n._st[g]); frei = minf(frei, wand_rechts(n.flach(g, j), Vector2(-rj.y, rj.x)) - LUFT + .15 + absf(j - bm) / n._st[g] * .14)
+			if not schub.has(g): var neu_ := PackedFloat32Array(); neu_.resize(n._n[g]); schub[g] = neu_
+			var x := minf(2.35 - sqrt(bd), frei)
+			if x > 0.0 and schub[g][bm] >= 0.0: schub[g][bm] = maxf(schub[g][bm], x)
+	# Spurenden und Verbindungen muessen zusammenpassen: Versatz am Knoten uebernehmen, dann weich auslaufen lassen (14 cm je Meter Weg)
+	for _r in 3:
+		for t: int in schub.keys(): _weich(schub[t])
+		for c in range(n.spuren, n.teile.size()):
+			for x: Array in [[n.von[c], true], [n.nach[c], false]]:
+				var w: float = _rand(schub, x[0], x[1]); var e: float = _rand(schub, c, not x[1])
+				if absf(w - e) < .01: continue
+				var g := w if absf(w) > absf(e) else e
+				for y: Array in [[x[0], x[1]], [c, not x[1]]]:
+					if not schub.has(y[0]): var q := PackedFloat32Array(); q.resize(n._n[y[0]]); schub[y[0]] = q
+					schub[y[0]][-1 if y[1] else 0] = g
+	for t: int in schub:
+		var weg: PackedFloat32Array = schub[t]; var o := n._o[t] * 3; var neu := PackedVector2Array(); var hoch := 0.0
+		for k in weg.size(): var a := n.flach(t, k - 1); var b := n.flach(t, k + 1); neu.append(n.flach(t, k) + Vector2(-(b.y - a.y), b.x - a.x).normalized() * weg[k]); hoch = maxf(hoch, absf(weg[k]))
+		for k in weg.size(): n._f[o + k * 3] = neu[k].x; n._f[o + k * 3 + 1] = neu[k].y
+		if hoch > .02: versetzt += 1
+		if hoch > .02 and t < n.spuren and not t in pruef: pruef.append(t)
+	for t in pruef: _engstelle(n, t)
+	_kurvenzonen(n); _ausfahrten(n)
+	_sperren(n, schub)
+## Enge Kurven: Wagen schwenken vorn aus und ziehen hinten nach innen. Kommen sich die Gegenspuren dort zu nahe, ruecken beide nach rechts (hoechstens bis zum Fahrbahnrand).
+func _reihe(n: Netz, t: int) -> PackedVector2Array:
+	var o := PackedVector2Array(); o.resize(n._n[t]); var f := n._o[t] * 3
+	for k in o.size(): o[k] = Vector2(n._f[f + k * 3], n._f[f + k * 3 + 1])
+	return o
+func _kurven(n: Netz, t: int, weg: PackedFloat32Array) -> bool:
+	var m := n._n[t]; var st := n._st[t]; var h := maxi(1, int(3.0 * st)); var g := -2; var ja := false; var b := PackedByteArray(); var rand := float(n.teile[t].w) * .5 + .4 - .95; var pt := _reihe(n, t); var pg := PackedVector2Array()
+	for k in m:
+		var a := maxi(0, k - h); var e := mini(m - 1, k + h)
+		if e - a < 2 * h: a = maxi(0, mini(a, m - 1 - 2 * h)); e = mini(m - 1, a + 2 * h)
+		var mi := (a + e) / 2; var w := absf((pt[mi] - pt[a]).angle_to(pt[e] - pt[mi])); var ra := (e - a) / st * .5 / maxf(w, .001)
+		if ra > 26.0: continue
+		if g == -2:
+			g = gegen(n, t); b.resize(m)
+			if g >= 0: pg = _reihe(n, g)
+		if ra < 16.0: b[k] = 1
+		if g < 0 or weg[k] != 0.0: continue
+		var p := pt[k]; var d2 := 99.0; var u := pg.size() - 1 - int(k * float(pg.size()) / m)
+		for i in range(maxi(0, u - 14), mini(pg.size(), u + 15)): d2 = minf(d2, pg[i].distance_squared_to(p))
+		var x := (2.05 + 8.5 / maxf(ra, 4.5) - sqrt(d2)) * .5
+		if x > .04: weg[k] = minf(x, maxf(0.0, rand - sqrt(d2) * .5)); ja = ja or weg[k] > .04
+	if b.size() and b.count(1) > 0: _scharf[t] = b
+	return ja
+## Autobahn-Ausfahrt: die Spur nebenan zieht nach rechts, ehe der Ausfahrende drueben ist. Die Ausfahrt rueckt frueher nach rechts.
+func _ausfahrten(n: Netz) -> void:
+	for c in range(n.spuren, n.teile.size()):
+		if str(n.teile[n.von[c]].k) != "motorway" or str(n.teile[n.nach[c]].k) == "motorway": continue
+		var weg := PackedFloat32Array(); weg.resize(n._n[c]); var ja := false; var u := n.umkreis(n.flach(c, 0), 12.0); var da := {}
+		for i in range(0, u.size(), 2): for o in n.nx[u[i]]:
+			if da.has(o) or n.von[o] == n.von[c] or n.richtung(o, 0.0).dot(n.richtung(c, 0.0)) < .9 or n.flach(o, 0).distance_to(n.flach(c, 0)) > 9.0: continue
+			da[o] = true
+			for k in weg.size():
+				var p := n.flach(c, k); var r := n.richtung(c, k / n._st[c]); var bd := 1e9; var q := Vector2.ZERO
+				for m in range(maxi(0, k - 8), mini(n._n[o], k + 9)): var e := n.flach(o, m); var d := e.distance_squared_to(p); if d < bd: bd = d; q = e
+				var y := (p - q).dot(Vector2(-r.y, r.x)); if y > .3 and y < 3.0: weg[k] = maxf(weg[k], 3.0 - y); ja = true
+		if not ja: continue
+		_weich(weg); var neu := PackedVector2Array(); var f := n._o[c] * 3
+		for k in weg.size(): var r := n.richtung(c, k / n._st[c]); neu.append(n.flach(c, k) + Vector2(-r.y, r.x) * weg[k] * clampf(minf(k, weg.size() - 1 - k) / 6.0, 0.0, 1.0))
+		for k in weg.size(): n._f[f + k * 3] = neu[k].x; n._f[f + k * 3 + 1] = neu[k].y
+		versetzt += 1
+## Enge Kurven als Engstelle fuer Bus und Sattelzug merken (letzter Wert 1): kommt einer, wartet der Gegenverkehr davor
+func _kurvenzonen(n: Netz) -> void:
+	for t: int in _scharf.keys():
+		var g := gegen(n, t)
+		if g < 0 or n._autobahn(t) or zone[t].any(func(z): return z[5] > 0.0 and int(z[2]) == g): continue
+		var b: PackedByteArray = _scharf[t]; var k := 0
+		while k < b.size():
+			if not b[k]: k += 1; continue
+			var e := k
+			while e + 1 < b.size() and b.slice(e + 1, e + 6).count(1) > 0: e += 1
+			var a0 := maxf(0.0, k / n._st[t] - 4.0); var a1 := minf(n.l[t], e / n._st[t] + 4.0); var pa := n.flach(t, int(a0 * n._st[t])); var pb := n.flach(t, int(a1 * n._st[t])); var da := 1e9; var db := 1e9; var ma := 0; var mb := 0
+			for m in n._n[g]: var x := n.flach(g, m).distance_squared_to(pa); if x < da: da = x; ma = m
+			for m in n._n[g]: var y := n.flach(g, m).distance_squared_to(pb); if y < db: db = y; mb = m
+			if ma > mb and a1 - a0 < 60.0: zone[t].append(PackedFloat32Array([a0, a1, g, mb / n._st[g], ma / n._st[g], 1.0])); zone[g].append(PackedFloat32Array([mb / n._st[g], ma / n._st[g], t, a0, a1, 1.0]))
+			k = e + 1
+## Liegt auf den naechsten Metern eine enge Kurve (Halbmesser unter 16 m)?
+var _scharf := {}
+func scharf(t: int, s: float, weit: float) -> bool:
+	if not _scharf.has(t): return false
+	var b: PackedByteArray = _scharf[t]; var f := b.size() / maxf(_laenge[t], .1)
+	for k in range(maxi(0, int(s * f)), mini(b.size(), int((s + weit) * f) + 1)): if b[k]: return true
+	return false
+func haus_nah(p: Vector2) -> bool: return _haus.has(Vector2i((p / 16.0).floor()))
+## Steht ein Haus so weit in der Strasse, dass auch nach dem Versetzen kein Auto vorbeikommt, faehrt dort kein Verkehr (samt Spuren, die dann ins Leere fuehren)
+func _sperren(n: Netz, schub: Dictionary) -> void:
+	var zu := false
+	for t: int in schub:
+		var i := t if t < n.spuren else n.von[t]
+		if not n.gut[i]: continue
+		for k in n._n[t]:
+			var p := n.flach(t, k); var ri := n.richtung(t, k / n._st[t]); var re := Vector2(-ri.y, ri.x)
+			if _haus.has(Vector2i((p / 16.0).floor())) and (minf(wand_rechts(p, re), wand_rechts(p, -re)) < 1.0 or _drin(p)): n.gut[i] = 0; gesperrt.append(i); zu = true; break
+	var ab := zu
+	while ab:
+		ab = false
+		for i in n.spuren:
+			if not n.gut[i] or n.teile[i].rand: continue
+			var raus := false; for c in n.nx[i]: raus = raus or n.gut[n.nach[c]] == 1
+			var rein: bool = n.teile[i].ein == 1; for c in hin[i]: rein = rein or n.gut[n.von[c]] == 1
+			if not raus or not rein: n.gut[i] = 0; gesperrt.append(i); ab = true
+	for c in range(n.spuren, n.teile.size()): n.gut[c] = 1 if n.gut[n.von[c]] and n.gut[n.nach[c]] else 0
+func _drin(p: Vector2) -> bool:
+	for h: PackedVector2Array in _haus.get(Vector2i((p / 16.0).floor()), []): if Geometry2D.is_point_in_polygon(p, h) and Geometry2D.is_point_in_polygon(p + Vector2(.013, .007), h): return true
+	return false
+## Wo sich Gegenspuren auf unter 2 m naehern, passt nur ein Wagen durch: Abschnitt fuer beide Richtungen merken
+func _engstelle(n: Netz, t: int) -> void:
+	var nahe := {}
+	for k in range(0, n._n[t], 4): var u := n.umkreis(n.flach(t, k), 3.0); for i in range(0, u.size(), 2): if u[i] != t and n.flach(u[i], u[i + 1]).distance_squared_to(n.flach(t, k)) < 90.0: nahe[u[i]] = true
+	for b: int in nahe:
+		if zone[t].any(func(z): return int(z[2]) == b): continue
+		var a0 := 1e9; var a1 := -1e9; var b0 := 1e9; var b1 := -1e9
+		var pb := _reihe(n, b); var nb := pb.size(); var m0 := -1
+		for k in n._n[t]:
+			var p := n.flach(t, k); var bd := 1e9; var von := 0 if m0 < 0 else maxi(0, m0 - 7); var bis := nb if m0 < 0 else mini(nb, m0 + 8)
+			for m in range(von, bis): var d := pb[m].distance_squared_to(p); if d < bd: bd = d; m0 = m      # naechster Punkt der anderen Spur, wandert mit
+			if bd > 3.8: continue
+			var r := n.richtung(t, k / n._st[t])
+			for m in range(maxi(0, m0 - 3), mini(nb, m0 + 4)):
+				if pb[m].distance_squared_to(p) > 3.8 or n.richtung(b, m / n._st[b]).dot(r) > -.6: continue
+				a0 = minf(a0, k / n._st[t]); a1 = maxf(a1, k / n._st[t]); b0 = minf(b0, m / n._st[b]); b1 = maxf(b1, m / n._st[b])
+		if a1 < a0: continue
+		if a1 - a0 > n.l[t] * .85 and a1 - a0 > 20.0:                                          # durchgehend schmale Gasse: beide fahren eine Handbreit weiter rechts und kommen aneinander vorbei
+			for x in [t, b]: _rechts(n, x, .15)
+			continue
+		zone[t].append(PackedFloat32Array([a0, a1, b, b0, b1, 0.0])); zone[b].append(PackedFloat32Array([b0, b1, t, a0, a1, 0.0])); eng.append(t)
+func _rechts(n: Netz, t: int, um: float) -> void:
+	var neu := PackedVector2Array(); var o := n._o[t] * 3; var m := n._n[t]
+	for k in m: var a := n.flach(t, k - 1); var b := n.flach(t, k + 1); neu.append(n.flach(t, k) + Vector2(-(b.y - a.y), b.x - a.x).normalized() * um * clampf(minf(k, m - 1 - k) / 3.0, 0.0, 1.0))
+	for k in m: n._f[o + k * 3] = neu[k].x; n._f[o + k * 3 + 1] = neu[k].y
+func _rand(s: Dictionary, t: int, ende: bool) -> float: return 0.0 if not s.has(t) else (s[t] as PackedFloat32Array)[-1 if ende else 0]
+func _weich(w: PackedFloat32Array) -> void:
+	for k in range(1, w.size()): if absf(w[k - 1]) - .14 > absf(w[k]): w[k] = signf(w[k - 1]) * (absf(w[k - 1]) - .14)
+	for k in range(w.size() - 2, -1, -1): if absf(w[k + 1]) - .14 > absf(w[k]): w[k] = signf(w[k + 1]) * (absf(w[k + 1]) - .14)

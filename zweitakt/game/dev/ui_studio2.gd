@@ -39,3 +39,11 @@ func b_rathaus(n: String) -> void: var s := await _auf("rathaus"); s._reiter.set
 func b_lobby(n: String) -> void:
 	var x: Node = load("res://dev/test_ui2.gd").Netz.new(); root.add_child(x); var s := await _auf("lobby"); if n.ends_with("1"): await s._host(); s._modus = "rennen"; s._baue()
 	await b.bilder(3); await knips(n); await _zu(); x.free()
+## In der echten Umgebung: Spaetschicht-Keller und Verkaufshalle (laedt Himmel und Wahrzeichen dazu). Einzeln aufrufen: --nur=welt0 (Werkstatt Ueberblick) welt1 (Zylinder) welt2 (Haendler)
+func b_welt(n: String) -> void:
+	var i := int(n.right(1)); var w: Node3D = load("res://scripts/world/world.gd").new(); root.add_child(w); await w.build(["sky"] if i < 2 else ["sky", "landmarks"]); b.g.world = w; b.ev.time_changed.emit(15.0); var pf := "res://scripts/shop/%s.gd" % ("spaetschicht" if i < 2 else "showroom"); var s: Node3D = load(pf).new(); w.add_child(s); await s.build(w); w.sys["spaetschicht" if i < 2 else "showroom"] = s
+	b.g.state.money = 3300; if i >= 2: s.open(); await b.warte(1.0); for k in 200: if not s.fertig(): await b.warte(.1)
+	var x := await _auf("garage" if i < 2 else "dealer"); await b.bilder(6); if i == 1: x._slot_auf("zylinder"); await b.bilder(4)
+	if i == 3: x._zeige("s51"); await b.bilder(3)
+	_grund(false); if x.raum.kam: x.raum.kam.global_transform = x.raum._kz
+	await knips(n); await _zu()

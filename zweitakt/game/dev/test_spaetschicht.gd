@@ -15,7 +15,7 @@ var args := {}; var checks := 0; var fails := 0; var game: Node; var ev: Node; v
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	for a in OS.get_cmdline_user_args(): var kv := a.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	S = load("res://scripts/shop/spaetschicht.gd"); game = root.get_node("Game"); ev = root.get_node("Events"); game.state = game.new_state(); game.state.money = 5000; game.in_menu = false; game.settings.verschleiss = "locker"; Eingabe.setup()
+	S = load("res://scripts/shop/spaetschicht.gd"); game = root.get_node("Game"); game.settings = game.default_settings(); ev = root.get_node("Events"); game.state = game.new_state(); game.state.money = 5000; game.in_menu = false; game.settings.verschleiss = "locker"; Eingabe.setup()
 	ev.zone_entered.connect(func(z, d): zonen.append(["rein", z, d])); ev.zone_left.connect(func(z): zonen.append(["raus", z])); ev.say.connect(func(a, t, _x): sprueche.append([a, t]))
 	w = Welt.new(); root.add_child(w); _box(Vector3(120, 2, 120), Vector3(517.84, 54.10, -1228.15)); _schuppen()
 	for k: String in ["ground", "buildings", "nature", "landmarks", "props"]: var n := Node3D.new(); w.add_child(n); w.sys[k] = n if k != "landmarks" else null
@@ -24,7 +24,7 @@ func _run() -> void:
 	b = Bike.new(); if not args.has("fahrer"): b.set_meta("no_rider", true)
 	root.add_child(b); game.player = b; b.setup(game.config()); b.teleport(Vector3(530, 55.1, -1200), 0.0); s = S.new(); w.add_child(s); await s.build(w); ok("gebaut", s._kab.size() == 2)
 	if ResourceLoader.exists("res://scripts/jobs/spaet.gd"): var sp: Node = load("res://scripts/jobs/spaet.gd").new(); root.add_child(sp); if sp.has_method("setup"): sp.call("setup") if sp.get_method_argument_count("setup") == 0 else null
-	var all := ["ablauf", "abbruch", "versteck", "schnittstelle", "preise", "texte"]
+	var all := ["ablauf", "abbruch", "versteck", "schnittstelle", "crew", "preise", "texte"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all):
 		if not has_method("t_" + n): continue
 		var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
@@ -54,7 +54,8 @@ func hup() -> void:
 func rein() -> bool:
 	await hup(); if s.zustand != S.Z.AUF: return false
 	if not await bis(func() -> bool: return s._tore.obena.offen > .9, 4.0): return false
-	return await bis(func() -> bool: return s.zustand == S.Z.EIN, 6.0, {gas = .35})
+	var da := await bis(func() -> bool: return s.zustand == S.Z.EIN, 6.0, {gas = .35}); if not da: print("   steht bei ", s._lok(b.global_position), " v ", b.linear_velocity, " Motor ", b.st.engine_on, " Gang ", b.st.gear, " Tor ", s._tore.obena.offen, " n ", b.st.rpm)
+	return da
 func runter() -> bool: return await rein() and await bis(func() -> bool: return s.zustand == S.Z.DRIN, 26.0)
 func raus() -> bool: s.hupen(); s.hupen(); return await bis(func() -> bool: return s.zustand == S.Z.RAUS and not s._haelt or s.zustand == S.Z.ZU, 40.0)
 func frei(n: String) -> void: ok(n, not b.freeze and b.input_enabled and b.visible and game.camera == kam and kam.current and w.sys.ground.visible and b.global_position.y > 50.0, "freeze %s input %s kam %s y %.1f" % [b.freeze, b.input_enabled, game.camera == kam, b.global_position.y])
@@ -112,3 +113,42 @@ func t_schnittstelle() -> void:
 	b.teleport(Vector3(540, 55.1, -1200), 0.0); await sim(.5); s.open(); ok("open ohne Fahrt", s.geladen() and s._raum.visible); var p: Transform3D = s.platz(); ok("platz im Raum", absf(p.origin.y + 50.0 - S.HUB) < .1, str(p.origin))
 	for slot: String in ["", "zylinder", "vergaser", "auspuff", "reifen", "gabel", "sitzbank", "scheinwerfer"]: var c: Transform3D = s.camera_for(slot); var k: Vector3 = s._lok(c.origin); ok("camera_for " + slot, absf(k.x) < 6.6 and k.z < -1.6 and k.z > -12.0 and k.y > .2 and k.y < 3.4, str(k.snappedf(.01)))
 	ok("Mitarbeiter", s.mitarbeiter().size() == 3); var t0 := Engine.get_physics_frames(); await s.arbeite("zylinder", "toni", 1.5); ok("arbeite kommt zurück", (Engine.get_physics_frames() - t0) * TICK < 20.0, "%.1f s" % ((Engine.get_physics_frames() - t0) * TICK)); s.close(); ok("close räumt auf", not s._raum.visible)
+
+## Drei Leute: laufen, arbeiten an jedem Bauteil, stehen dem Aufzug nie im Weg
+func t_crew() -> void:
+	await vor_tor(); if not await runter(): ok("Crew: runter", false, str(s.zustand)); return
+	await sim(3.0); ok("Crew ist da", s.crew.size() == 3, str(s.crew.keys()))
+	for z: Array in [["toni", "zylinder"], ["jessi", "vergaser"], ["olaf", "reifen"], ["toni", "auspuff"], ["olaf", "gabel"]]:
+		var c: Node3D = s.crew.get(z[0]); if c == null: continue
+		c.arbeite(z[1], 3.0); var da := await bis(func() -> bool: return c._phase == "arbeit" and c._zeit < 1.0, 22.0); await sim(.2)
+		var h: Vector3 = c.global_transform * c.P[c.bi.hand_r]; var m: Vector3 = s._raum.to_global(c._punkt); ok("%s an %s" % z, da and h.distance_to(m) < .34, "Hand %.2f m vom Teil" % h.distance_to(m)); await bis(func() -> bool: return not c.arbeitet(), 8.0)
+	var im := 0; for i in 40: await sim(1.0); for c: Node3D in s.crew.values(): var q: Vector2 = c._r(c.ort()); if absf(q.x) < .42 and absf(q.y + 6.3) < 1.1: im += 1
+	ok("keiner läuft durch die Bühne", im == 0, str(im)); s.crew.toni.arbeite("zylinder", 60.0); await sim(6.0); var t0 := Engine.get_physics_frames(); ok("raus trotz Arbeit", await raus(), "%.1f s" % ((Engine.get_physics_frames() - t0) * TICK)); await sim(1.0); frei("Crew: danach frei")
+
+func t_preise() -> void:
+	var eco: Node = get_first_node_in_group("economy"); if eco == null: eco = (load("res://scripts/career/economy.gd") as GDScript).new(); w.add_child(eco)
+	var H: RefCounted = s.handel; var war: Dictionary = game.state.duplicate(true); await bis(func() -> bool: return s.zustand == S.Z.ZU, 25.0, {gas = .3}); await vor_tor(); if not await runter(): ok("Preise: runter", false, str(s.zustand)); return
+	s._stunde = 15.0; ok("tagsüber keine Angebote", s.nachtangebote().is_empty()); s._stunde = 23.0; game.state.money = 900; var L: Array = s.nachtangebote(); ok("nachts Angebote", L.size() >= 2, " | ".join(L.map(func(a: Dictionary) -> String: return "%s: %s %d statt %d" % [a.wer, a.titel, a.preis, a.alt])))
+	ok("billiger als sonst", L.all(func(a: Dictionary) -> bool: return a.preis < a.alt and a.preis > 0 and a.text != "")); ok("bleiben gleich", str(s.nachtangebote()) == str(L)); s._stunde = 2.0; ok("nach Mitternacht noch da", s.nachtangebote().size() >= 2)
+	s._stunde = 23.0; L = s.nachtangebote(); var T := L.filter(func(a: Dictionary) -> bool: return a.art == "teil"); game.state.money = 0; ok("ohne Geld geht nichts", not s.annehmen(L[0].id) and int(game.state.money) == 0)
+	if not T.is_empty():
+		var a: Dictionary = T[0]; game.state.money = 5000; ok("angenommen: " + a.titel, s.annehmen(a.id) and int(game.state.money) == 5000 - int(a.preis), str(game.state.money)); ok("weg nach dem Kauf", s.nachtangebote().all(func(q: Dictionary) -> bool: return q.id != a.id))
+		await bis(func() -> bool: return not H._offen.is_valid(), 30.0); ok("eingebaut", eco.eingebaut(a.slot) == a.teil, eco.eingebaut(a.slot))
+	var K: Array = s.nachtangebote(); if not K.is_empty(): game.state.money = 5000; s.annehmen(K[0].id); await sim(.5); H.abbrechen(); ok("Abbruch verliert nichts", not H._offen.is_valid() and (K[0].art != "teil" or eco.besitzt(K[0].teil)))
+	var v: Variant = b.get("verschleiss")
+	if v:
+		if v.has_method("an"): v.an(game.config())
+		v.schaden("reifen", .5, "Test"); game.state.spaet_nacht = {}; game.state.money = 3000; var O: Array = s.nachtangebote().filter(func(a: Dictionary) -> bool: return a.id == "olaf_heil"); ok("Olaf bietet: alles heil", O.size() == 1, "" if O.is_empty() else "%d statt %d" % [O[0].preis, O[0].alt])
+		if not O.is_empty(): s.annehmen("olaf_heil"); await bis(func() -> bool: return not H._offen.is_valid(), 30.0); ok("alles heil und bezahlt", v.zustand("reifen") > .97 and int(game.state.money) == 3000 - int(O[0].preis), "%.2f, %d" % [v.zustand("reifen"), int(game.state.money)])
+	else: print("   ohne Verschleiss-Modul")
+	ok("Lohn mit Rabatt", s.lohn("zylinder", 100.0) <= 92 and s.lohn("zylinder", 100.0) >= 65, str(s.lohn("zylinder", 100.0))); s._stunde = 15.0; ok("Lohn am Tag", s.lohn("zylinder", 100.0) <= 100, str(s.lohn("zylinder", 100.0)))
+	ok("Preise: raus", await raus()); for k: String in war: game.state[k] = war[k]
+
+func t_texte() -> void:
+	var X: GDScript = load("res://scripts/shop/crew_texte.gd"); var n := 0; var lang := 0; var leer := []; var lagen := {}
+	for p: String in X.T: for l: String in X.T[p]: lagen[l] = int(lagen.get(l, 0)) + 1; for t: String in X.T[p][l]: n += 1; if t.length() > 92: lang += 1; if t.strip_edges() == "" or t.contains("  "): leer.append(l)
+	ok("mindestens 120 Zeilen", n >= 120, str(n)); ok("alle drei können jede Lage", lagen.values().all(func(z: int) -> bool: return z == 3), str(lagen.size())); ok("kurz genug", lang == 0, str(lang)); ok("keine leeren", leer.is_empty())
+	var offen := 0; for p: String in X.T: for l: String in X.T[p]: for i in 6: if X.zeile(p, l, s).contains("{"): offen += 1
+	ok("alle Platzhalter gefüllt", offen == 0); var g := {}; for i in 400: s._stunde = randf() * 24.0; var a: Array = X.waehle("", s); g[a[1]] = true
+	ok("Auswahl ist bunt", g.size() >= 6, ", ".join(g.keys())); var z1: String = X.zeile("toni", "warten", s); var gleich := 0; for i in 12: var z2: String = X.zeile("toni", "warten", s); gleich += int(z1 == z2); z1 = z2
+	ok("nie zweimal hintereinander", gleich == 0); print("   Beispiele: ", X.zeile("toni", "kaputt", s), " / ", X.zeile("jessi", "schnell", s), " / ", X.zeile("olaf", "spaet", s))

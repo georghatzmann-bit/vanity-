@@ -52,7 +52,9 @@ func auf(d: Dictionary) -> void:
 func zu() -> void: if raum: raum.zu(); raum = null
 func wieder() -> void: _seite(seite)
 func blaettern(d: int) -> void: _reiter.blaettern(d)
-func fokus_start() -> Control: var c := erster(_ll); return c if c else erster(_r)
+func fokus_start() -> Control:
+	for p in _ll.get_children(): if p is T2.Posten and p.schluessel != "" and p.schluessel == moped: return p
+	var c := erster(_ll); return c if c else erster(_r)
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .05)
 	if _mt > 0.0: _mt -= dt; if _mt <= 0.0: var t := Stil.zug(_text, .3); t.tween_property(_text, "modulate:a", 0.0, .3)
@@ -83,7 +85,7 @@ func _seite(n: String) -> void:
 func _s_neu() -> void:
 	_titel("Im Laden", "Alle frisch gemacht und mit Garantie bis zum Ortsschild."); var l := sortiment(); var a := angebot(); var erst := moped if moped in l else ""
 	for id: String in l:
-		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var p := _posten("moped", b.name, "%s · %s PS · %d km/h" % [b.daten.bauzeit, Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(preis(id)) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= preis(id) else Stil.TEXT2
+		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var p := _posten("moped", b.name, "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(preis(id)) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= preis(id) else Stil.TEXT2
 		if hat: p.marke = "Gehört dir"
 		elif a.get("id", "") == id: p.marke = "Heute −%d %%" % a.prozent; p.marke_farbe = Stil.gut()
 		p.focus_entered.connect(_zeige.bind(id)); p.pressed.connect(_nach_rechts)
@@ -105,7 +107,7 @@ func _farbe(h: String, n: String) -> void:
 func _datenblatt(id: String, c: Dictionary, g: Dictionary) -> void:
 	B.leeren(_rv); B.leeren(_ru); _rr.scroll_vertical = 0; var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); _rv.add_child(Stil.label(b.name, "titel2")); _rv.add_child(Stil.label(b.desc if g.is_empty() else "„%s“" % g.text, "text", Stil.TEXT2, true))
 	if not g.is_empty(): _rv.add_child(T2.zeile("Kilometer", Stil.tausender(int(g.km)) + " km")); _rv.add_child(T2.zeile("Zustand", "%d %%" % roundi(g.zustand * 100), Stil.status(g.zustand))); _rv.add_child(T2.zeile("Farbe", g.farbname))
-	_rv.add_child(T2.zeile("Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1), null, "leise")); _rv.add_child(T2.zeile("Gänge und Reifen", "%d Gänge, %s" % [int(b.daten.gaenge), b.daten.reifen], null, "leise")); _rv.add_child(B.trenner())
+	_rv.add_child(T2.zeile("Gebaut", str(b.daten.bauzeit), null, "leise")); _rv.add_child(T2.zeile("Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1), null, "leise")); _rv.add_child(T2.zeile("Gänge und Reifen", "%d Gänge, %s" % [int(b.daten.gaenge), b.daten.reifen], null, "leise")); _rv.add_child(B.trenner())
 	var ich := str(Game.state.current); _rv.add_child(Stil.label("%s im Vergleich" % ("Serie" if ich == id else "Deine " + _name(ich)), "hinweis")); var x := Dyno.stats(Game.state.bikes[ich] if ich != id else Game.stock_config(id)); var y := Dyno.stats(c)
 	for k: Array in WERTE: var w := T2.Wert.new(k[1]); w.custom_minimum_size.y = 36; _rv.add_child(w); var u := float(y[k[0]]) - float(x[k[0]]); var f := 100.0 if k[2] == "%" else 1.0; w.balken.umgekehrt = k[4] < 0; w.setze(x[k[0]] / k[5], y[k[0]] / k[5], _wt(k, x[k[0]] * f), _wt(k, y[k[0]] * f), 0 if absf(u) < k[6] else int(signf(u)) * k[4])
 	for t: String in b.plus: _rv.add_child(T2.punkt("haken", t, Stil.gut(), "leise"))
@@ -156,7 +158,7 @@ func _gebraucht(g: Dictionary) -> void:
 func _s_verkaufen() -> void:
 	_titel("Deine Mopeds", "Der Händler zahlt bar. Eingebaute Tuning-Teile zählen mit.")
 	for id: String in Game.state.bikes:
-		var p := _posten("moped", _name(id), Papiere.kurz(id)[0], Stil.geld(_wert(id))); p.unter_farbe = Papiere.kurz(id)[1]; p.an = id == str(Game.state.current); if p.an: p.marke = "Fährst du"
+		var p := _posten("moped", _name(id), Papiere.kurz(id)[0], Stil.geld(_wert(id))); p.schluessel = id; p.unter_farbe = Papiere.kurz(id)[1]; p.an = id == str(Game.state.current); if p.an: p.marke = "Fährst du"
 		p.focus_entered.connect(_verkauf.bind(id)); p.pressed.connect(_nach_rechts)
 	_verkauf(str(Game.state.current))
 func _wert(id: String) -> int: return int(jobs.markt.preis_moped(id)) if jobs and jobs.get("markt") else 0

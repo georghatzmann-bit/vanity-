@@ -589,7 +589,9 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 	if wh.s <= 0.0 and fs > 0.0 and wh.N <= 0.0: fs = 0.0
 	wh.sd += (Fc.dot(a) - fs) / MU_RAD * h
 	wh.s += wh.sd * h
-	if wh.s < 0.0: wh.s = 0.0; wh.sd = maxf(wh.sd, 0.0); if Fc == Vector3.ZERO: fs = 0.0
+	if wh.s < 0.0:                                                              # mehrzeilig lassen: sonst haengt das elif am inneren if
+		wh.s = 0.0; wh.sd = maxf(wh.sd, 0.0)
+		if Fc == Vector3.ZERO: fs = 0.0
 	elif wh.s > wh.trav: wh.s = wh.trav; wh.sd = minf(wh.sd, 0.0); fs = maxf(fs, Fc.dot(a))
 	var P := Fc + a * (fs - Fc.dot(a))                                           # quer zur Federachse starr, laengs nur Federkraft
 	_F += P; _T += rh.cross(P)
