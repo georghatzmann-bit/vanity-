@@ -1,7 +1,8 @@
 name: ZWEITAKT Testversion
 
 # Baut das ganze Spiel fuer Windows, installiert und startet es auf einem echten Windows-Rechner und legt danach Setup und Spielteile als Artefakt ab.
-# Startet, wenn sich zweitakt/VERSION.txt aendert. Kein Release, kein Tag, nur Leserechte. Mehr dazu: zweitakt/installer/README.md
+# Startet, wenn sich zweitakt/VERSION.txt aendert. Nur der letzte Job (veroeffentlichen) darf schreiben: er legt nach bestandener Probe die Dateien fuer den Launcher ab
+# (Releases "zweitakt" und "zweitakt-v<Version>", nie als latest). Mehr dazu: zweitakt/installer/README.md, zweitakt/tools/ablegen.sh
 on:
   push:
     branches: ['claude/brave-goldberg-el1cld']
@@ -397,3 +398,38 @@ jobs:
 
           Zeigt Windows eine blaue Warnung: **Weitere Informationen**, dann **Trotzdem ausführen**. Das Setup hat keine gekaufte Unterschrift.
           "@ | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+  # Oeffentlich ablegen, erst wenn das Spiel auf Windows gelaufen ist. Nur dieser Job hat Schreibrechte und er fuehrt nur tools/ablegen.sh aus
+  veroeffentlichen:
+    name: Zum Herunterladen ablegen
+    needs: [bauen, windows]
+    if: github.ref == 'refs/heads/claude/brave-goldberg-el1cld'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: zweitakt-ablegen
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /zweitakt/tools/ablegen.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zwischenstand-ungeprueft
+          path: ablage
+
+      - name: Ablegen und nachsehen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.bauen.outputs.version }}
+        run: |
+          bash zweitakt/tools/ablegen.sh ablage "$VERSION"
+          echo "## ZWEITAKT: HEIMSHEIM $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "**[Launcher herunterladen](https://github.com/$GITHUB_REPOSITORY/releases/download/zweitakt/ZWEITAKT-Launcher.exe)**" >> "$GITHUB_STEP_SUMMARY"

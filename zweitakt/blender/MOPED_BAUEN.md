@@ -109,6 +109,7 @@ export OMP_NUM_THREADS=2
 python3 blender/moped_s51.py --bild=heck,abgas --v=auspuff:hoch,kotfluegel:kurz --teile=frame,auspuff --out=/pfad/bild_   # Schnellbild, etwa 10–60 s
 python3 blender/moped_s51.py --loecher             # sucht verkehrt herum gebaute Flächen, etwa 1,5 min. Über 0,5 cm2 immer beheben
 nice -n 10 python3 blender/moped_s51.py            # GLB backen, etwa 1 min
+nice -n 15 python3 blender/moped_render.py s51 --bild=v34,motor --out=/pfad/s51_   # schoene Bilder mit Blender aus dem fertigen GLB, etwa 1-4 min je Bild (--ort=strasse, --farben=lack:#7a1512)
 tools/import.sh                                    # danach immer
 godot --headless --path game --script res://dev/moped_studio.gd -- --pruefen --bike=s51        # Vertrag + jede Katalog-Variante
 tools/run.sh 1200x800 --script res://dev/moped_studio.gd -- --bike=s51 --serie=auspuff:hoch+kurz+titan --bilder=abgas --out=/pfad/x_
