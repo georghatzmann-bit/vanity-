@@ -210,14 +210,34 @@ def raus(x,z,sd,ab,maxd):
         a,b=bil(gx,x[m],z[m]),bil(gz,x[m],z[m]);l=np.hypot(a,b)+1e-6;st=np.minimum(ab-d[m]+.1,.8);x[m]+=a/l*st;z[m]+=b/l*st
     return x,z,(bil(sd,x,z)>=ab-.15)&(np.hypot(x-x0,z-z0)<=maxd)
 
+def freiflaeche(x,z,rand):
+    """True = Grundstueck eines Wahrzeichens (tools/freiflaechen.py), dort waechst nichts"""
+    sys.path.insert(0,R+'/tools');import freiflaechen;return np.asarray(freiflaechen.belegt(x,z,rand),bool)
+def luecken(D,x,z,r,h):
+    """Gehoelze, die in der Baumliste fehlen: Bewuchs > 2,4 m aus dem Oberflaechenmodell, gruen im Luftbild, von keiner Krone gedeckt -> zusaetzliche Baeume (Gaerten, Bachlauf, Hecken am Ortsrand)"""
+    c=cv2.GaussianBlur(D['chm'],(0,0),.8);l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.5);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02)
+    m=((c>2.4)&(ex>.035)&(D['haus']>1.3)&(D['fahr']>.2)&(D['forst']<.62)&(D['sport']!=2)&(D['sport']!=4)).astype(np.uint8);cov=np.zeros((H,W),np.uint8)
+    for a,b,q in zip(x,z,r):cv2.circle(cov,(int(a+W/2),int(b+H/2)),max(1,int(round(q*.92))),1,-1)
+    rng=np.random.default_rng(23);O=[]
+    for lauf,(rmin,f) in enumerate(((2.6,.30),(1.7,.27),(1.45,.24))):   # erst grosse Kronen in grosse Luecken, dann kleinere
+        fr=cv2.morphologyEx(((m>0)&(cov==0)).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3),np.uint8));dt=cv2.distanceTransform(fr,cv2.DIST_L2,5);ys,xs=np.nonzero(dt>=rmin*.62);v=dt[ys,xs]+.10*np.minimum(c[ys,xs],12)+rng.uniform(0,.5,len(ys));o=np.argsort(-v)
+        for i in o:
+            yy,xx=ys[i],xs[i]
+            if cov[yy,xx]:continue
+            hh=float(c[max(yy-1,0):yy+2,max(xx-1,0):xx+2].max());q=float(np.clip(min(hh*f+.5,dt[yy,xx]*1.25+.7),rmin*.8,5.2));O.append((xx+rng.random()-W/2,yy+rng.random()-H/2,hh,q));cv2.circle(cov,(int(xx),int(yy)),max(1,int(round(q*(.95 if lauf==0 else .85)))),1,-1)
+    O=np.array(O);print("Luecken geschlossen:",len(O),"davon klein",int((O[:,3]<1.6).sum()),'Baeume, Deckung vorher/nachher',round(1-float(((m>0)&(cov==0)).sum())/max(m.sum(),1),3));return O
 def baeume_(which):
     D=standort();META=json.load(open(ASSET+'/arten.json'));K={m['name']:m for m in META};os.makedirs(BAKED,exist_ok=True);rng=np.random.default_rng(7)
     b=gzip.open(S+'/old/public/data/trees.bin.gz').read();n=len(b)//6;x=np.frombuffer(b,'<u2',n)/20.-W/2;z=np.frombuffer(b,'<u2',n,2*n)/16.-H/2;h=np.frombuffer(b,'u1',n,4*n)/5.;con=np.frombuffer(b,'u1',n,5*n)>0
     x,z,h=x.copy(),z.copy(),h.copy();n0=n
     # 1) Stammfuss von Fahrbahnen/aus Gebaeuden schieben (Kronenspitze haengt oft ueber die Strasse)
-    x,z,o1=raus(x,z,D['fahr'],.75,5.);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);x,z,h,con=x[ok],z[ok],h[ok],con[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n)
+    x,z,o1=raus(x,z,D['fahr'],.75,5.);x,z,o2=raus(x,z,D['haus'],1.1,3.5);o3=bil(D['fahr'],x,z)>.35;sp=at(D['sport'],x,z);ok=o1&o2&o3&(sp!=2)&(sp!=4)&(np.abs(x)<W/2-1)&(np.abs(z)<H/2-1);ok&=~freiflaeche(x,z,1.2);x,z,h,con=x[ok],z[ok],h[ok],con[ok];n=len(x);print('Baeume',n0,'->',n,'entfernt',n0-n)
+    dd,_=cKDTree(np.c_[x,z]).query(np.c_[x,z],k=5);nn0=dd[:,1:].mean(1);G=luecken(D,x,z,np.clip(nn0*.72,h*.13,h*.46),h)
+    if len(G):
+        gx,gz=G[:,0].copy(),G[:,1].copy();gx,gz,g1=raus(gx,gz,D['hart'],.45,3.);gx,gz,g2=raus(gx,gz,D['haus'],1.3,3.);g=g1&g2&~freiflaeche(gx,gz,1.2)&(np.abs(gx)<W/2-1)&(np.abs(gz)<H/2-1);x,z,h,con=np.r_[x,gx[g]],np.r_[z,gz[g]],np.r_[h,G[g,2]],np.r_[con,np.zeros(g.sum(),bool)];zus=np.r_[np.full(n,-1.),G[g,3]];n=len(x)
+    else:zus=np.full(n,-1.)
     # 2) Merkmale
-    T=cKDTree(np.c_[x,z]);dd,_=T.query(np.c_[x,z],k=5);nn=dd[:,1:].mean(1);cnt=np.array([len(q) for q in T.query_ball_point(np.c_[x,z],20)]);forst=bil(D['forst'],x,z);ort=bil(D['ort'],x,z);wie=at(D['wiese'],x,z)>0
+    T=cKDTree(np.c_[x,z]);dd,_=T.query(np.c_[x,z],k=5);nn=dd[:,1:].mean(1);nn[:len(nn0)]=nn0;cnt=np.array([len(q) for q in T.query_ball_point(np.c_[x,z],20)]);forst=bil(D['forst'],x,z);ort=bil(D['ort'],x,z);wie=at(D['wiese'],x,z)>0
     ro=lambda s,k:vnoise(x,z,s,k);u=rng.random(n);st=np.clip(ro(55,1)*.75+ro(17,2)*.45-.1,0,1);wald=forst>.60;rand=~wald&(forst>.30);stadt=~wald&(ort>.22);k=np.empty(n,object);k[:]=''
     def pick(m,opts):
         """opts: [(Gewicht,Name)] ; Gewichte duerfen Felder sein"""
@@ -236,7 +256,8 @@ def baeume_(which):
     # freie Flur: Streuobst (Heckengaeu)
     pick(con&(h>=8),[(.55,'fichte_2'),(.45,'kiefer_2')]);pick(h>=11,[(.32,'eiche_f'),(.26,'linde_g'),(.27,'kirsche_1'),(.15,'birke_1')]);pick(h>=7.4,[(.52,'kirsche_1'),(.33,'apfel_2'),(.15,'linde_m')]);pick(h>=3.4,[(.34,'apfel_1'),(.30,'apfel_2'),(.18,'apfel_3'),(.18,'kirsche_2')]);pick(h>=0,[(.45,'apfel_3'),(.35,'busch_wild'),(.2,'busch_hasel')])
     # 3) Groesse: Hoehe aus Oberflaechenmodell, Breite aus Nachbarabstand
-    mh=np.array([K[q]['h'] for q in k]);mw=np.array([K[q]['w'] for q in k]);sy=np.clip(h/mh,.42,1.75);rk=np.clip(nn*.72,h*.13,h*.46);sxz=np.clip(rk/mw,sy*.72,sy*1.35);busch=np.array([q[:4]=='busc' for q in k]);sxz=np.where(busch,sy*rng.uniform(.9,1.25,n),sxz)
+    mh=np.array([K[q]['h'] for q in k]);mw=np.array([K[q]['w'] for q in k]);sy=np.clip(h/mh,.42,1.75);rk=np.clip(nn*.72,h*.13,h*.46);rk=np.where(zus>0,np.maximum(zus,h*.16),rk);fd=bil(D['fahr'],x,z);nadel=np.array([q[:6] in('fichte','kiefer','laerch') for q in k]);frei=np.maximum(fd+h*np.where(nadel,.055,.18)-.2,1.3);eng=frei<rk;rk=np.minimum(rk,frei);sxz=np.clip(rk/mw,sy*np.where(eng,np.where(nadel,.34,.46),.72),sy*1.35);print('Kronen am Fahrbahnrand schmaler',int(eng.sum()));   # niedrige Kronen haengen nicht in Lenkerhoehe ueber die Fahrbahn
+    busch=np.array([q[:4]=='busc' for q in k]);sxz=np.where(busch,sy*rng.uniform(.9,1.25,n),sxz)
     # Farbe: Helligkeit/Farbton der Krone aus dem Luftbild relativ zur Umgebung gleicher Art
     lb=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.3);c=np.stack([bil(lb[...,i],x,z) for i in range(3)],1);lum=c.mean(1);warm=(c[:,0]-c[:,2])/(lum+.05);hue=np.full(n,.5);li=np.full(n,.5)
     for q in set(k):
@@ -246,15 +267,23 @@ def baeume_(which):
     hue=np.clip(hue+rng.normal(0,.07,n),0,1);li=np.clip(li+rng.normal(0,.05,n),0,1);shade=np.where(wald,np.clip(1.15-.55*forst,.5,1),1.)
     L=[dict(k=k,x=x,z=z,sy=sy,sx=sxz,yaw=rng.uniform(0,6.283,n),hue=hue,li=li,sh=shade,b=np.zeros(n,bool))]
     # 4) Hecken und Buesche aus dem Bewuchsraster in Ortsnaehe
-    L.append(hecken(D,K,rng));u=unterholz(D,K,rng,x,z,h);bo=bodenholz(D,K,rng,x,z);L.append(bo)
+    kr=np.zeros((H,W),np.uint8)
+    for a,b_,q in zip(x,z,mw*sxz):cv2.circle(kr,(int(a+W/2),int(b_+H/2)),max(1,int(round(q*.8))),1,-1)
+    L.append(hecken(D,K,rng,kr));u=unterholz(D,K,rng,x,z,h);bo=bodenholz(D,K,rng,x,z);L.append(bo)
     # Holzpolter und Totholz freistellen
     for art,R in(('polter',5.6),('totholz',1.5)):
         q=bo['k']==art
         if q.any():m=cKDTree(np.c_[bo['x'],bo['z']][q]).query(np.c_[u['x'],u['z']])[0]>R;u={a:v[m] for a,v in u.items()}
     L.append(u)
-    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;schreiben(A,META,K,D)
-def hecken(D,K,rng):
-    b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy();T=cKDTree(np.c_[x,z]);P=np.c_[x,z]
+    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()};schreiben(A,META,K,D)
+def hecken(D,K,rng,krone=None):
+    b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy()
+    if krone is not None:      # niedriges Gartengruen, das in der Buschliste fehlt (0,8-2,6 m hoch, gruen im Luftbild)
+        l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),.8);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);cv=krone.copy()
+        for a,c in zip(x,z):cv2.circle(cv,(int(a+W/2),int(c+H/2)),1,1,-1)
+        q=(D['ort']>.12)&(D['haus']>.9)&(D['hart']>.3)&(D['chm']>.8)&(D['chm']<=2.6)&(ex>.035)&(cv==0);q&=nd.uniform_filter(q.astype(np.float32),3)>.40;ys,xs=np.nonzero(q);print('zusaetzliche Heckenpunkte',len(xs));x,z,h=np.r_[x,xs+.5-W/2],np.r_[z,ys+.5-H/2],np.r_[h,D['chm'][ys,xs]]
+        m=len(x)
+    T=cKDTree(np.c_[x,z]);P=np.c_[x,z]
     # Richtung aus Nachbarpunkten (Hauptachse), auf die Mittellinie ziehen
     nb=T.query_ball_point(P,2.7);ang=np.zeros(m);lin=np.zeros(m);cx,cz=x.copy(),z.copy();hh=h.copy()
     for i,q in enumerate(nb):
@@ -327,7 +356,8 @@ def schreiben(A,META,K,D):
 
 # ---------------------------------------------------------------- Karte: Bewuchsklassen, Hoehe, Feldschlaege
 # Klassen: 0 nichts 1 Rasen 2 Wiese 3 Waldboden 4 Weizen reif 5 Gerste reif 6 Raps 7 Mais 8 Stoppel 9 Acker offen 10 Weizen gruen 11 Rain (hohes Gras)
-FRUCHT={4:.92,5:.84,6:1.28,7:1.75,8:.16,9:0.,10:.74}
+# Jahreszeit: Fruehsommer (Mitte Juni) -> Gerste wird gelb, Weizen noch gruen, Raps in letzter Bluete, Mais kniehoch in Reihen ueber offenem Boden
+FRUCHT={4:.92,5:.84,6:1.28,7:.42,8:.16,9:0.,10:.74}
 def schlaege(D):
     """Feldschlaege aus dem entschatteten Luftbild: gleichfarbige, zusammenhaengende, rechteckige Flaechen in der freien Flur"""
     t=D['tint'];ct=S+'/boden/tex/ctrl.png';c=cv2.imread(ct,-1) if os.path.exists(ct) else None
@@ -354,13 +384,13 @@ def schlaege(D):
         b=cv2.boxPoints(r);e=max((b[1]-b[0],b[2]-b[1]),key=lambda v:v@v);a=math.atan2(e[1],e[0]);F.append(dict(g=P,lab=C[kid[j]],fill=fill_,a=a,u=rng.random(),h=rng.random()))
     for f in F:
         L_,a_,b_=f['lab'];gr=a_<125.5;f['gruen']=gr;u=f['u'];A=f['g'].area
-        f['k']=(5 if u<.34 else 4 if u<.66 else 8 if u<.86 else 9) if not gr else ((10 if u<.20 else 7 if u<.36 else 6 if u<.46 and f['fill']>.66 else 2) if f['fill']>.5 and A>2600 else 2)
+        f['k']=(5 if u<.30 else 10 if u<.52 else 7 if u<.90 else 9) if not gr else ((10 if u<.24 else 5 if u<.32 else 6 if u<.46 and f['fill']>.62 else 2) if f['fill']>.5 and A>2600 else 2)
     print('Schlaege',len(F),{k:(sum(f['k']==k for f in F),round(sum(f['g'].area for f in F if f['k']==k)/1e4,1)) for k in sorted({f['k'] for f in F})},'(Anzahl, ha)');return F
 def feldhaube(D,F):
     """Bestandsoberflaeche je Fruchtart als Netz: Gelaende + Wuchshoehe, 6-m-Raster exakt am Schlagrand geschnitten, dazu Seitenwand"""
     import mapbox_earcut as ec;J=[];T={}
     for f in F:
-        if f['k'] not in(4,5,6,7,10):continue
+        if f['k'] not in(4,5,6,10):continue
         g=f['g'].buffer(-.35);hh=FRUCHT[f['k']];ca,sa=math.cos(f['a']),math.sin(f['a'])
         for P in gpolys(g):
             if P.area<400:continue
@@ -393,6 +423,10 @@ def karte(which):
     di=np.clip(gras*1.15,0,1)*(1-bef);di=np.where(kl==3,.85*(1-bef),di);row=np.zeros((H,W),np.uint8)
     for f in F:
         if f['k']!=2:fill(kl,f['g'],f['k'],1);fill(row,f['g'],int(round((f['a']%math.pi)/math.pi*255)),1)
+    # Boeschungen und Strassenraender im Ort: im Luftbild blass, aber begruent -> Halme bis an den Bordstein
+    l=cv2.GaussianBlur(D['luft'].astype(np.float32)/255,(0,0),1.2);ex=(2*l[...,1]-l[...,0]-l[...,2])/(l.sum(2)+.02);bs=(kl<=2)&(D['hart']>.12)&(D['haus']>1.2)&(D['sport']==0)&(ex>.018)&(bef<.80);di=np.where(bs,np.maximum(di,np.clip((ex-.012)/.03,0,1)*.8),di)
+    # steile Boeschungen (Strassendaemme, Bachufer) werden nicht gemaeht: hohes, dichtes Gras statt Zierrasen
+    gz,gx=np.gradient(nd.gaussian_filter(D['hoehe'],1.2));hang=(np.hypot(gx,gz)>.29)&(D['hart']>-.05)&(D['haus']>2.2)&(D['sport']==0)&(kl<=2)&(D['ort']>.03);hang&=nd.uniform_filter(hang.astype(np.float32),3)>.42;kl[hang]=11;di[hang]=np.maximum(di[hang],.92)
     fe=(kl>=4);di=np.where(fe,1.,di);kl[(kl==2)&(acker>.5)]=11;di=np.where((kl==11)&(acker>.5),.55,di)
     # Rain: ungemaehter Streifen an Wegen, Feldraendern und um Baeume in der Flur
     rand=cv2.dilate(fe.astype(np.uint8),np.ones((5,5),np.uint8))>0;rain=(kl==2)&(((D['hart']<1.9)&(D['ort']<.3))|rand|(cv2.dilate((D['chm']>2.).astype(np.uint8),np.ones((3,3),np.uint8))>0)&(D['forst']>.12));kl[rain]=11;di[rain]=np.maximum(di[rain],.85)
@@ -406,7 +440,10 @@ def karte(which):
     # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald, Bit3 dichter Bestand (volles Halmnetz)
     b=lambda m:cv2.resize(m.astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA) if False else m.reshape(H//4,4,W//4,4).any((1,3)).astype(np.uint8);hd=(di>.08)&(hart>-.2);Z=b(hd&np.isin(kl,(1,2,11)))|b(hd&np.isin(kl,(4,5,6,7,8,10)))<<1|b(hd&(kl==3))<<2|b((di>.40)&(hart>-.2)&(kl!=3)&(kl!=0)&(kl!=9))<<3;open(BAKED+'/belegung.bin','wb').write(Z.tobytes());print('Belegung Gras %.2f Feld %.2f Wald %.2f'%tuple(((Z>>i)&1).mean() for i in range(3)))
     pal=np.array([[40,40,40],[120,200,80],[70,140,50],[60,50,30],[230,190,80],[240,215,130],[250,230,20],[30,90,40],[200,180,130],[120,80,50],[110,170,70],[150,190,90]],np.uint8);v=pal[kl];v[hart<0]=[150,150,160];cv2.imwrite(TMP+'/klassen.jpg',cv2.resize(v,(W*3//8,H*3//8),interpolation=cv2.INTER_AREA)[:,:,::-1])
-    godot(jobs+feldhaube(D,F))
+    J=feldhaube(D,F);neu={os.path.basename(j['out']) for j in J}
+    for f in os.listdir(BAKED):      # alte Kacheln, die es nicht mehr gibt
+        if f.startswith('haube_') and f not in neu:os.remove(BAKED+'/'+f)
+    godot(jobs+J)
 
 if __name__=='__main__':
     a=sys.argv[1:]

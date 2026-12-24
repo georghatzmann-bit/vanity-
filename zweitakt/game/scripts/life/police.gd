@@ -41,7 +41,7 @@ const RUNDEN := [
 	{name = "Suedrunde", p = [[15, 975], [17, 1092], [-86, 1180], [-145, 1193], [-220, 1126], [-276, 1094], [-374, 1029], [-190, 974], [15, 975]]},
 	{name = "Grabenrunde", p = [[15, 975], [35, 939], [262, 945], [286, 878], [233, 745], [133, 796], [19, 857], [15, 975]]},
 	{name = "Wohngebiet", p = [[0, 804], [-93, 509], [8, 449], [252, 505], [414, 605], [434, 707], [591, 806], [597, 845], [391, 930], [59, 1127], [15, 975]]}]
-const PLAETZE := [["posten", -73.0, 962.0, 70.0], ["markt", -72.0, 977.0, 55.0], ["pforzheimer", -240.0, 970.0, 45.0], ["flachter", -66.0, 492.0, 60.0], ["talstrasse", 250.0, 700.0, 40.0], ["roemer", 620.0, -1258.0, 60.0], ["schule", -226.0, 600.0, 50.0]]
+const PLAETZE := [["posten", -73.0, 962.0, 70.0], ["marktplatz", 7.0, 984.0, 50.0], ["hauptstrasse", 6.0, 822.0, 45.0], ["markt", -72.0, 977.0, 55.0], ["pforzheimer", -240.0, 970.0, 45.0], ["flachter", -66.0, 492.0, 60.0], ["talstrasse", 250.0, 700.0, 40.0], ["roemer", 620.0, -1258.0, 60.0], ["schule", -226.0, 600.0, 50.0]]
 
 var netz: Netz
 var wagen: Array[Wagen] = []
@@ -67,6 +67,7 @@ var _extern: Array[Dictionary] = []
 var _warten := 0.0                             ## vor dem Versteck warten
 var _ergebnis := {}
 var _spruch := false
+var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
 
 func _init() -> void: name = "Polizei"
 
@@ -156,7 +157,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	for w in wagen:
 		var d := m.distance_to(w.mitte()); var s := sieht_es(w, b); w.set_meta("abstand", d); w.set_meta("sieht", s)
 		if s: sieht = true
-		if s and d < naechst: naechst = d; wer = w
+		if s: naechst = minf(naechst, d); wer = w if wer == null or _wert(w, m, ve) < _wert(wer, m, ve) else wer
 		if s and not _gesehen_alt.get(w.nr, false): statistik.begegnungen += 1
 		if d > 90.0 or s: _gesehen_alt[w.nr] = s
 	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0
@@ -193,6 +194,18 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 
 ## Verstoss von aussen (Blitzer, Rempler). Wird im naechsten Takt gewertet, falls eine Streife hinschaut.
 func melden(id: String, text: String, schwere := 2, wert := 0.0) -> void: _extern.append({id = id, text = text, schwere = schwere, sicht = 60.0, wert = wert})
+
+## Wie gut kann dieser Wagen das Moped uebernehmen? Kleiner = besser. Wer erst wenden muss, zaehlt weiter weg.
+func _wert(w: Wagen, m: Vector2, ve: Vector2) -> float:
+	var rel := m - w.mitte(); return rel.length() + (28.0 if w.h.dot(rel) < 0.0 else 0.0) + (26.0 if ve.length() > 2.0 and w.h.dot(ve) < 0.0 else 0.0) + (22.0 if w.wendet != 0 else 0.0)
+
+## Steht ein Kollege viel besser, uebernimmt er; der andere faehrt weiter Streife
+func _uebernehmen(b: Node3D) -> void:
+	if _erster == null: return
+	var m := _ort(b); var ve := Vector2(b.st.velocity.x, b.st.velocity.z); var best := _erster; var wb := _wert(_erster, m, ve) - 14.0
+	for w in wagen: if w != _erster and not w.sonder and bool(w.get_meta("sieht")) and _wert(w, m, ve) < wb: best = w; wb = _wert(w, m, ve)
+	if best == _erster: return
+	_signal(_erster, false, false); _erster.folge = {}; _erster = best; best.parken = false; best.halt_bei = Vector2.INF; _signal(best, true, phase != Ph.SUCHE)
 
 # ================================================================ Regie
 func _neu(p: Ph) -> void: phase = p; phase_neu.emit(PH_NAME[p])
@@ -303,7 +316,7 @@ func _kontrolle_schritt(b: Node3D, dt: float) -> void:
 	match _kschritt:
 		0: if _kt > 0.7: _kschritt = 1; Events.say.emit("Streife", Texte.hole("kontrolle_hallo") if not b.st.crashed else "Alles heil? Gut. Dann schauen wir uns mal das Moped an.", 4.5)
 		1:
-			if _kt > 5.0 or (o and o.am_moped() and _kt > 3.4):
+			if _kt > (15.0 if o else 5.0) or (o and o.am_moped() and o._zt > 1.9 and _kt > 3.4):        # erst wenn der Beamte wirklich neben dir steht
 				_kschritt = 2; _kt = 0.0; _stufe(0); _ergebnis = Z.kontrolle(akte); var e := _ergebnis
 				if o: o.zeigen()
 				Events.say.emit("Streife", str(e.text) if str(e.text) != "" else str(e.karte).get_slice("\n", 1).trim_prefix("• "), 4.5)
@@ -321,6 +334,7 @@ func _frei(b: Node3D) -> void: if b and is_instance_valid(b) and b.has_method("s
 
 # ================================================================ Fuehren: Wer faehrt wohin?
 func _fuehren(b: Node3D) -> void:
+	if b and phase in [Ph.ANHALTEN, Ph.VERFOLGUNG, Ph.SUCHE]: _uebernehmen(b)
 	for w in wagen:
 		if w.fern and phase == Ph.STREIFE: _tour(w); continue
 		if b and w.sonder and phase in [Ph.ANHALTEN, Ph.VERFOLGUNG, Ph.SUCHE]: _jagen(w, b)
@@ -334,7 +348,7 @@ func _fuehren(b: Node3D) -> void:
 func _hinschauen(w: Wagen, b: Node3D) -> void:
 	w.set_meta("auftrag", "schauen"); w.stil = Wagen.STIL.neugierig; w.parken = false; w.halt_bei = Vector2.INF
 	var ziel: Vector2 = _ort(b) if sieht else letzte.pos; var ve := Vector2(b.st.velocity.x, b.st.velocity.z) if sieht else (letzte.vel as Vector2)
-	w.folge = {pos = ziel, vel = ve, ab = 9.0} if bool(w.get_meta("sieht")) else {}; _route(w, ziel, ve, false)
+	w.folge = {pos = ziel, vel = ve, ab = 4.0} if bool(w.get_meta("sieht")) else {}; _route(w, ziel, ve, false)       # nah genug, um das Kennzeichen zu lesen
 
 func _jagen(w: Wagen, b: Node3D) -> void:
 	w.set_meta("auftrag", "jagd"); w.parken = false; w.halt_bei = Vector2.INF
@@ -345,7 +359,7 @@ func _jagen(w: Wagen, b: Node3D) -> void:
 		var vm: float = hw.ort if netz.innerorts(w.mitte()) else hw.land; st = Wagen.STIL.jagd.duplicate(); st.vmax = vm * (1.06 if stufe >= 2 and haerte != "locker" else 1.0)
 		if phase == Ph.SUCHE and ziel.distance_to(w.mitte()) < 40.0: st = Wagen.STIL.suche
 		w.stil = st
-	w.folge = {pos = _ort(b), vel = Vector2(b.st.velocity.x, b.st.velocity.z), ab = 7.0 if w == _erster else 13.0} if bool(w.get_meta("sieht")) else {}
+	w.folge = {pos = _ort(b), vel = Vector2(b.st.velocity.x, b.st.velocity.z), ab = (4.4 if phase == Ph.ANHALTEN and absf(b.st.speed) < 4.0 else 7.0) if w == _erster else 13.0} if bool(w.get_meta("sieht")) else {}
 	if phase == Ph.SUCHE and not weiss and ziel.distance_to(w.mitte()) < 25.0 or (phase == Ph.SUCHE and str(w.get_meta("suche", "")) == "weiter"):
 		w.set_meta("suche", "weiter")
 		if w.rest() < 30.0: _weiter(w, true)
@@ -451,15 +465,23 @@ func _naechste(w: Wagen, von: int, davor: int) -> PackedInt64Array:
 	var r: Dictionary = RUNDEN[int(w.get_meta("runde"))]; var i := int(w.get_meta("i"))
 	if i >= (r.p as Array).size():
 		w.set_meta("i", 0); w.set_meta("runde", _runde_waehlen(w)); i = 0; r = RUNDEN[int(w.get_meta("runde"))]
-		if randf() < 0.55:
-			var pl: Array = PLAETZE[randi() % PLAETZE.size()]; var am := _platz_an(r, Vector2(pl[1], pl[2]))
-			if am: w.set_meta("park", Vector2(pl[1], pl[2])); w.set_meta("park_t", float(pl[3]) * randf_range(0.7, 1.3))
+		if w.has_meta("park"): w.remove_meta("park")
+		var pl := _platz_waehlen(int(w.get_meta("runde"))) if randf() < 0.75 else []
+		if not pl.is_empty(): w.set_meta("park", Vector2(pl[1], pl[2])); w.set_meta("park_t", float(pl[3]) * randf_range(0.7, 1.3))
 	w.set_meta("i", i + 1); var q := Vector2(r.p[i][0], r.p[i][1]); var z := netz.weg(von, netz.knoten(q), false, davor)
 	return z.slice(1) if z.size() > 1 else PackedInt64Array()
 
-func _platz_an(r: Dictionary, q: Vector2) -> bool:
-	for a: Array in r.p: if Vector2(a[0], a[1]).distance_to(q) < 180.0: return true
-	return false
+## Parkplatz, an dem diese Runde wirklich vorbeifuehrt ([] = keiner)
+func _platz_waehlen(runde: int) -> Array:
+	if not _platz_an.has(runde):
+		var r: Array = RUNDEN[runde].p; var ids := PackedInt64Array([netz.knoten(Vector2(r[0][0], r[0][1]))]); var an: Array = []
+		for i in range(1, r.size()): ids.append_array(netz.weg(ids[-1], netz.knoten(Vector2(r[i][0], r[i][1])), false, ids[-2] if ids.size() > 1 else -1).slice(1))
+		for p: Array in PLAETZE:
+			var q := Vector2(p[1], p[2])
+			for i in ids.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(q, Geo.node_pos(ids[i]), Geo.node_pos(ids[i + 1])).distance_to(q) < 7.0: an.append(p); break
+		_platz_an[runde] = an
+	var l: Array = _platz_an[runde]; return l[randi() % l.size()] if l.size() else []
 
 func _runde_waehlen(w: Wagen) -> int:
 	var b := _moped(); var alt := int(w.get_meta("runde")); var gew := PackedFloat32Array(); var summe := 0.0

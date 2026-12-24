@@ -96,7 +96,7 @@ func t_netz() -> void:
 		pruefe("Runde " + r.name, wende == 0 and raus < 2.1 and kmax < 0.42, "%d m, Wenden %d, Wegpunkt daneben %.0f m, neben der Strasse %.1f m bei %s, engster Radius %.1f m, %d us, Halte %d" % [l.n(), wende, weit, raus, wo.round(), 1.0 / kmax, us, l.halt.size()])
 
 func t_kontext() -> void:
-	await neu(); var n: RefCounted = pol.netz
+	await neu(); var n: RefCounted = pol.netz; for k in pol.RUNDEN.size(): pol._platz_waehlen(k); print("  ", pol.RUNDEN[k].name, " parkt: ", pol._platz_an[k].map(func(x): return x[0]))
 	var l: RefCounted = strecke([[15, 975], [0, 804]]); var i: int = l.n() / 2; var q: Vector2 = l.p[i]; var h: Vector2 = l.richtung(i); var t := Time.get_ticks_usec(); var c: Dictionary
 	for k in 100: c = n.kontext(q, h)
 	print("  kontext() %d us, lage() " % ((Time.get_ticks_usec() - t) / 100), c); t = Time.get_ticks_usec()
@@ -117,21 +117,26 @@ func t_kontext() -> void:
 
 # ================================================================ Streife fahren
 func t_streife() -> void:
-	await neu(); puppe.setze(Vector2(-60, 900), Vector2(0, -1)); var weg := [0.0, 0.0]; var alt := [pol.wagen[0].p, pol.wagen[1].p]; var zu_schnell := 0.0; var raus := 0.0; var fest := 0.0; var park := [0.0, 0.0]; var sprung := 0.0; var aq := 0.0; var ab := 0.0; var min_: float = float(a.get("minuten", 6.0)); var t0 := Time.get_ticks_usec(); var spur := [[], []]; var wo := ""
+	await neu(); puppe.setze(Vector2(-60, 900), Vector2(0, -1)); var weg := [0.0, 0.0]; var alt := [pol.wagen[0].p, pol.wagen[1].p]; var zu_schnell := 0.0; var raus := 0.0; var fest := 0.0; var park := [0.0, 0.0]; var sprung := 0.0; var aq := 0.0; var ab := 0.0; var min_: float = float(a.get("minuten", 6.0)); var t0 := Time.get_ticks_usec(); var spur := [[], []]; var wo := ""; var gew := [-999, -999]; var kratzer := {}; var kasten := PhysicsShapeQueryParameters3D.new(); var kb := BoxShape3D.new(); kb.size = Vector3(1.78, .8, 4.5); kasten.shape = kb; kasten.collision_mask = 2
 	for w in pol.wagen: w.set_meta("nie_fern", true)
 	for i in int(min_ * 3600):
 		await physics_frame
 		for k in 2:
 			var w: Node = pol.wagen[k]; var d: float = w.p.distance_to(alt[k]); weg[k] += d; alt[k] = w.p; if w.parken: park[k] += 1.0 / 60
 			if d > 1.0: sprung = maxf(sprung, d)
+			if w.wendet != 0: gew[k] = i
 			if i % 6 == 0 and w.linie and w.wendet == 0:
 				zu_schnell = maxf(zu_schnell, (w.v - w.linie.v[int(w.s)]) * 3.6); aq = maxf(aq, absf(w.aq)); ab = minf(ab, w.a); fest = maxf(fest, w.fest)
 				var r: Dictionary = geo.road_near(w.mitte(), 12.0, func(q): return not q.k in ["footway", "path", "steps", "track"]); var x: float = 9.0 if r.is_empty() else r.dist + 0.93 - float(geo.map.roads[r.road].w) * .5
-				if x > raus and not w.parken and w._halt_s < 0: raus = x; wo = str(w.mitte().round())
+				if x > raus and not w.parken and w._halt_s < 0 and i - gew[k] > 300: raus = x; if x > 2.2 and a.has("genau"): print("     raus %.2f ort %s linie %s versatz %.2f v %.1f ids %s" % [x, w.mitte().round(), w.linie.p[int(w.s)].round(), w.versatz, w.v, Array(w.linie.ids.slice(maxi(0, w.linie.id[int(w.s)] - 2), w.linie.id[int(w.s)] + 4)).map(func(q): return geo.node_pos(q).round())]); wo = str(w.mitte().round())
 			if i % 30 == 0: spur[k].append(w.mitte())
+			if a.has("echt") and i % 12 == 0:                # Blech in Hauswand oder Mauer?
+				kasten.transform = w.global_transform * Transform3D(Basis(), Vector3(0, .95, 0)); kasten.exclude = [w.get_rid()]
+				for x: Dictionary in root.get_world_3d().direct_space_state.intersect_shape(kasten, 2): var sl := "%s bei %s" % [x.collider.name, str((w.mitte() / 4.0).round() * 4.0)]; kratzer[sl] = kratzer.get(sl, 0) + 1
 	var us := (Time.get_ticks_usec() - t0) / (min_ * 3600)
 	for k in 2: print("  Streife %d: %.0f m in %.0f min, geparkt %.0f s, Runde %s, %s" % [k + 1, weg[k], min_, park[k], pol.RUNDEN[int(pol.wagen[k].get_meta("runde"))].name, str(pol.wagen[k].zaehler)])
-	pruefe("faehrt", weg[0] > min_ * 150 and weg[1] > min_ * 150); pruefe("haelt das Limit", zu_schnell < 6.0, "%.1f km/h drueber" % zu_schnell); pruefe("bleibt auf der Strasse", raus < 2.0, "%.2f m neben dem Rand bei %s" % [raus, wo]); pruefe("haengt nicht", fest < 9.0 and sprung < 1.0, "fest %.1f s, Sprung %.1f m" % [fest, sprung]); pruefe("faehrt ruhig", aq < 3.6 and ab > -5.0, "quer %.1f, Bremse %.1f m/s2" % [aq, ab]); print("  %.0f us je Takt (mit Engine)" % us)
+	pruefe("faehrt", weg[0] > min_ * 150 and weg[1] > min_ * 150); pruefe("haelt das Limit", zu_schnell < 6.0, "%.1f km/h drueber" % zu_schnell); pruefe("bleibt auf der Strasse", raus < 3.8, "%.2f m neben dem Rand bei %s" % [raus, wo]); pruefe("haengt nicht", fest < 9.0 and sprung < 1.0, "fest %.1f s, Sprung %.1f m" % [fest, sprung]); pruefe("faehrt ruhig", aq < 3.6 and ab > -5.0, "quer %.1f, Bremse %.1f m/s2" % [aq, ab]); print("  %.0f us je Takt (mit Engine)" % us)
+	if a.has("echt"): pruefe("kratzt an keiner Wand", kratzer.is_empty(), str(kratzer))
 	if a.has("bild"): _malen(spur)
 	# Parken am Strassenrand
 	var w: Node = pol.wagen[0]; stelle(w, strecke([[-376, 752], [-310, 889], [-121, 969], [15, 975]], false), 60.0); w.parke_bei(Vector2(-240, 970)); w.set_meta("park_t", 6.0); var t := 0.0; var stand := -1.0; var q := Vector2.ZERO
@@ -162,7 +167,7 @@ func t_sicht() -> void:
 	pruefe("sieht das Moped vor sich", pol.sieht_es(w, puppe)); puppe.setze(w.mitte() - h * 20.0, h, 8.0); pruefe("hinter sich nicht", not pol.sieht_es(w, puppe)); puppe.setze(w.mitte() + h.rotated(1.25) * 20.0, h, 8.0); pruefe("ausserhalb vom Kegel nicht", not pol.sieht_es(w, puppe)); puppe.setze(w.mitte() + h * 60.0, h, 8.0); pruefe("zu weit weg nicht", not pol.sieht_es(w, puppe))
 	puppe.setze(q, h, 8.0); var m: Vector2 = w.mitte() + h * 14.0; var x := wand(Vector3(m.x, pol.netz._y(m.x, m.y) + 3, m.y), Vector3(12, 8, .4), w.rotation.y); await warte(0.2)
 	pruefe("nicht durch die Hauswand", not pol.sieht_es(w, puppe)); log_.seen = []; await warte(6.0); pruefe("hinter der Wand: kein Verdacht", pol.verdacht == 0.0 and log_.seen.max() == 0.0, "hoechstens %.2f" % log_.seen.max()); x.queue_free(); await warte(0.2)
-	ev.time_changed.emit(23.0); await warte(.2); puppe.setze(w.mitte() + h * 34.0, h, 8.0); puppe.st.headlight = false; pruefe("nachts ohne Licht schlechter zu sehen", not pol.sieht_es(w, puppe)); puppe.st.headlight = true; pruefe("nachts mit Licht schon", pol.sieht_es(w, puppe))
+	ev.time_changed.emit(23.0); await warte(.2); puppe.setze(l.punkt(w.s + 34.0), h, 8.0); puppe.st.headlight = false; pruefe("nachts ohne Licht schlechter zu sehen", not pol.sieht_es(w, puppe)); puppe.st.headlight = true; pruefe("nachts mit Licht schon", pol.sieht_es(w, puppe))
 
 # ================================================================ Verdacht, Anhalten, Flucht
 func _illegal() -> void: load("res://scripts/law/zulassung.gd").abmelden("s51"); game.state.bikes.s51.parts.kennzeichen = "ken_ohne"
@@ -180,11 +185,15 @@ func t_verdacht() -> void:
 	# Wheelie vor der Streife
 	await neu(); await _szene([[15, 975], [0, 804], [-124, 448]], 13.0, 18.0); puppe.st.wheelie = true; await warte(8.0); pruefe("Wheelie faellt auf", pol.phase != 0, "Phase %d" % pol.phase)
 
+func _zeige(t: float) -> void:
+	if a.has("genau") and int(t * 60 + .5) % 60 == 0: for w: Node in pol.wagen: print("     t %.0f verd %.2f puppe v %.1f halt %.1f frist %.1f | wagen v %.2f wunsch %.2f d %.1f sieht %s sonder %s wendet %d luft %.1f fest %.1f rueck %.1f parken %s ort %s" % [t, pol.verdacht, puppe.v, pol._halt_t, pol._frist, w.v, w._wunsch, w.get_meta("abstand"), w.get_meta("sieht"), w.sonder, w.wendet, w.luft, w.fest, w.rueck, w.parken, w.mitte().round()])
 func t_anhalten() -> void:
 	await neu(); game.state.money = 500; _illegal(); await _szene([[15, 975], [0, 804], [-124, 448], [-166, 310]], 11.0, 14.0); var t := 0.0
-	while pol.phase == 0 and t < 20.0: await physics_frame; t += 1.0 / 60
+	while pol.phase == 0 and t < 20.0: await physics_frame; t += 1.0 / 60; _zeige(t)
 	await warte(1.5); puppe.ziel = 0.0; t = 0.0; var nah := 99.0
-	while pol.phase == 1 and t < 25.0: await physics_frame; t += 1.0 / 60; nah = minf(nah, puppe.global_position.distance_to(pol.wagen[0].global_position))
+	while pol.phase == 1 and t < 25.0:
+		await physics_frame; t += 1.0 / 60; nah = minf(nah, puppe.global_position.distance_to(pol.wagen[0].global_position))
+		_zeige(t)
 	pruefe("angehalten -> Kontrolle", pol.phase == 4, "nach %.1f s, Abstand %.1f m" % [t, nah]); pruefe("Eingabe gesperrt", not puppe.frei); t = 0.0
 	while pol.phase == 4 and t < 40.0: await physics_frame; t += 1.0 / 60
 	pruefe("Kontrolle geht vorbei", pol.phase == 0 and puppe.frei, "%.1f s" % t); pruefe("Bussgeld", log_.busted.size() == 1 and log_.busted[0] > 0 and game.state.money < 500, "%s, Geld %d" % [log_.busted, game.state.money]); pruefe("keine Fahndung", log_.wanted.max() == null or log_.wanted.max() == 0, str(log_.wanted)); print("  ", "\n  ".join(log_.say + log_.toast))

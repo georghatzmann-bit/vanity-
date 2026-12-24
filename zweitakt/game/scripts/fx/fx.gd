@@ -76,7 +76,7 @@ func funken(p: Vector3, d: Vector3, n: int, tempo := 6.0) -> void:
 	for i in _zahl(n): _wirf("funken", p + _streu(.02), (d + _streu(.38)).normalized() * tempo * _rng.randf_range(.25, 1.15), _rng.randf_range(.0022, .0048), Color(1, 1, 1, 1), _rng.randf_range(.18, .85), 0.0, by)
 func staub(p: Vector3, v: Vector3, belag: String, m: float) -> void:
 	var b: Array = BELAG.get(belag, BELAG.asphalt); var nass: float = _himmel.naesse if _himmel else 0.0; var by := boden(p) + .015; var tr := 1.0 - .92 * nass
-	for i in _zahl(m * 1.5 * tr * float(b[4])): var c: Color = b[0]; c = c * _rng.randf_range(.86, 1.08); c.a = clampf(.34 * float(b[4]) + .1, 0.0, .5); _wirf("staub", p + _streu(.05), v * _rng.randf_range(.25, .7) + _streu(.35) + Vector3.UP * .35, _rng.randf_range(.16, .30), c, _rng.randf_range(1.3, 3.2), 5.0, by)
+	for i in _zahl(m * 1.5 * tr * float(b[4])): var c: Color = b[0]; c = c * _rng.randf_range(.86, 1.08); c.a = clampf(.40 * float(b[4]) + .1, 0.0, .55); _wirf("staub", p + _streu(.05), v * _rng.randf_range(.25, .7) + _streu(.35) + Vector3.UP * .35, _rng.randf_range(.20, .40), c, _rng.randf_range(1.4, 3.4), 5.4, by)
 	for i in _zahl(m * 2.2 * float(b[2])): _wirf("klumpen", p + _streu(.03), v * _rng.randf_range(.5, 1.15) + _streu(.7), _rng.randf_range(.007, .034) * (1.0 + .5 * nass), (b[1] as Color) * _rng.randf_range(.8, 1.25), _rng.randf_range(1.6, 3.5), 0.0, by)
 	for i in _zahl(m * 1.6 * float(b[3])): _wirf("halme", p + _streu(.04), v * _rng.randf_range(.4, .95) + _streu(.8), _rng.randf_range(.05, .13), Color(.15, .22, .055).lerp(Color(.34, .31, .12), _rng.randf() * .7), _rng.randf_range(1.2, 2.6), 0.0, by)
 func wasser(p: Vector3, v: Vector3, n: int, nebel := .3) -> void:

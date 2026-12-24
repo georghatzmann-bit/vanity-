@@ -187,6 +187,9 @@ func preis_moped(bike: String) -> int:
 	var c: Dictionary = Game.state.get("bikes", {}).get(bike, {}); if c.is_empty(): return 0
 	var x := moped_wert(bike, float(fach().zustand.get("moped/" + bike, .88)))
 	for t: String in Game.state.get("owned", {}).get(bike, {}): x += int(preis_teil(bike, t) * .8)
+	if c.get("zustand") is Dictionary:                                # abgenutzte Serienteile druecken den Preis, hoechstens um ein Drittel
+		var ab := 0.0; for sl: String in c.zustand: if not Game.state.get("owned", {}).get(bike, {}).has(str(c.get("parts", {}).get(sl, ""))): ab += maxf(0.0, .9 - float(c.zustand[sl])) * W.ersatz(sl) * .7
+		x -= int(minf(ab, x * .33))
 	return x
 func sell_bike(bike: String) -> bool:
 	if not Game.state.bikes.has(bike): return _nein("Dieses Moped hast du nicht.")

@@ -28,8 +28,30 @@ var _grad := {}                                ## Knoten -> Nachbarn (fuer Autos
 var _orts := {}                                ## Strasse -> innerorts?
 var _haus := {}                                ## 64-m-Zelle -> Anzahl Gebaeude
 var boden: Node = null
+static var _wand := {}                         ## 8-m-Zelle -> Hauskanten [ax, az, bx, bz, ...]
+
+## Hauskanten nahe an Strassen einsortieren (einmal je Spielstart)
+static func _waende() -> void:
+	for b: Dictionary in Geo.buildings:
+		var p: Array = b.p; var n := p.size()
+		for i in n:
+			var a := Vector2(p[i][0], p[i][1]); var e := Vector2(p[(i + 1) % n][0], p[(i + 1) % n][1])
+			var lo := ((a.min(e) - Vector2(2.4, 2.4)) / 8.0).floor(); var hi := ((a.max(e) + Vector2(2.4, 2.4)) / 8.0).floor()
+			for z in range(int(lo.y), int(hi.y) + 1): for x in range(int(lo.x), int(hi.x) + 1):
+				var c := Vector2i(x, z)
+				if not _wand.has(c): _wand[c] = PackedFloat32Array()
+				_wand[c].append_array(PackedFloat32Array([a.x, a.y, e.x, e.y]))
+
+## Naechster Punkt einer Hauswand (hoechstens etwa 2,4 m weit), sonst INF
+static func _wand_bei(p: Vector2) -> Vector2:
+	var l: PackedFloat32Array = _wand.get(Vector2i((p / 8.0).floor()), PackedFloat32Array()); var best := Vector2.INF; var bd := 5.8
+	for i in range(0, l.size(), 4):
+		var q := Geometry2D.get_closest_point_to_segment(p, Vector2(l[i], l[i + 1]), Vector2(l[i + 2], l[i + 3])); var d := q.distance_squared_to(p)
+		if d < bd: bd = d; best = q
+	return best
 
 func _init() -> void:
+	if _wand.is_empty(): _waende()
 	for b: Dictionary in Geo.buildings:
 		var c := Vector2i(floori(float(b.c[0]) / 64.0), floori(float(b.c[1]) / 64.0)); _haus[c] = int(_haus.get(c, 0)) + 1
 	for ri in Geo.map.roads.size():
@@ -182,6 +204,26 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 		for _q in 4:
 			var alt := p.duplicate()
 			for x in eng: p[x] = (alt[x - 1] + alt[x] * 2.0 + alt[x + 1]) * 0.25
+	# Engstellen: Abstand zur Hauswand halten, in Kurven innen mehr (das Heck laeuft nach innen)
+	var nah := false
+	for _r in 3:
+		var schub := PackedVector2Array(); schub.resize(z); var da := false
+		for i in range(2, z - 2):
+			var w := _wand_bei(p[i])
+			if w == Vector2.INF: continue
+			var weg_ := p[i] - w; var dd := weg_.length(); var u := p[i] - p[maxi(0, i - 3)]; var u2 := p[mini(z - 1, i + 3)] - p[i]; var kr := u.angle_to(u2) / 3.0; var innen := signf(u2.cross(w - p[i])) == signf(kr)
+			var soll := 1.42 + (minf(1.0, absf(kr) * 4.2) if innen else 0.0)
+			if dd < soll and dd > 0.05: schub[i] = weg_ / dd * (soll - dd); da = true
+		if not da: break
+		nah = true
+		for _q in 4:
+			var vor := schub[0]
+			for i in range(1, z - 1): var x := schub[i]; schub[i] = (vor + x * 2.0 + schub[i + 1]) * .25 if x.length_squared() < .0004 else x * .8 + (vor + schub[i + 1]) * .1; vor = x
+		for i in range(1, z - 1): p[i] += schub[i]
+	if nah:
+		for _r in 2:
+			var vor := p[0]
+			for i in range(1, z - 1): var x := p[i]; p[i] = (vor + x * 2.0 + p[i + 1]) * 0.25; vor = x
 	var v := PackedFloat32Array(); var k := PackedFloat32Array(); var br := PackedFloat32Array(); v.resize(z); k.resize(z); br.resize(z)
 	var lim := PackedFloat32Array(); for i in m - 1: lim.append(limit(st[i], q[i]) if not st[i].is_empty() else 30.0)
 	for i in z:

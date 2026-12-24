@@ -286,6 +286,8 @@ def g(p):return [round(float(p[0]),3),round(float(p[2]),3),round(float(-p[1]),3)
 _F={}
 def _fontfile(n):
     import subprocess
+    e=os.path.join(os.path.dirname(os.path.abspath(__file__)),'schriften',n+'.ttf')      # mitgelieferte OFL-Schriften (docs/QUELLEN.md)
+    if os.path.exists(e):return e
     fam,_,st=n.partition('-');return subprocess.run(['fc-match','-f','%{file}',f'{fam}:style={st or "Regular"}'],capture_output=True,text=True).stdout
 def schrift(txt,font,sp=1.):
     """Schriftumrisse ueber Blender als shapely-Flaechen; Rueckgabe (Flaechen,(Breite,Versalhoehe))"""

@@ -4,7 +4,6 @@ shader_type spatial;
 #include "res://shaders/bld_lib.gdshaderinc"
 uniform sampler2D raeume : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D schrift : filter_linear_mipmap, repeat_disable;
-uniform sampler2D ziffern : filter_linear_mipmap, repeat_disable;
 uniform vec3 pal_rahmen[6];
 uniform vec3 pal_akzent[16];
 varying flat vec4 ic;
@@ -34,9 +33,9 @@ vec4 innen(vec3 d, float s, bool laden, vec2 sz, out float vorhang) {
 	vec3 p = vec3(lp.x + (laden ? 0. : (s1 - .5) * 1.1), lp.y + (sz.y > 1.9 ? .03 : .92), 0.); d.z = min(d.z, -.02);
 	vec3 iv = 1. / d; float tx = ((d.x > 0. ? R.x * .5 : -R.x * .5) - p.x) * iv.x, ty = ((d.y > 0. ? R.y : 0.) - p.y) * iv.y, tz = -R.z * iv.z; float t = max(0., min(min(tx, ty), tz)); vec3 H = p + d * t; float k = D / (D - H.z);
 	vec2 uv = clamp(vec2(.5 + H.x * k / R.x, .5 - (H.y - R.y * .5) * k / R.y), .004, .996); if (s2 > .5) uv.x = 1. - uv.x;
-	float id = laden ? 6. + floor(s3 * 1.999) : floor(s3 * 5.999); vec3 c = textureLod(raeume, (uv + vec2(mod(id, 4.), floor(id / 4.))) / vec2(4., 2.), 0.).rgb;
+	float id = laden ? 6. + floor(s3 * 1.999) : floor(s3 * 5.999); float lod = clamp(log2(max(length(fwidth(lp)) * (1. + t * .35) * 100., 1.)), 0., 3.5); vec3 c = textureLod(raeume, (clamp(uv, .001 * exp2(lod + 1.), 1. - .001 * exp2(lod + 1.)) + vec2(mod(id, 4.), floor(id / 4.))) / vec2(4., 2.), lod).rgb;
 	// Vorhang 11 cm hinter der Scheibe
-	vec2 q = lp.xy + d.xy * (.11 / -d.z); float xr = q.x / sz.x * 2., yr = q.y / sz.y; float art = h11(s * 17.9 + 2.); vorhang = 0.; vec3 vc = mix(vec3(.80, .78, .72), s1 > .7 ? vec3(.62, .50, .36) : vec3(.86, .85, .82), .5); float fa = .80 + .20 * sin(q.x * 46. + 3. * sin(q.x * 11. + s * 9.)) * (.6 + .4 * sin(q.x * 21.));
+	vec2 q = lp.xy + d.xy * (.11 / -d.z); float xr = q.x / sz.x * 2., yr = q.y / sz.y; float art = vorhang_art(s); vorhang = 0.; vec3 vc = mix(vec3(.80, .78, .72), s1 > .7 ? vec3(.62, .50, .36) : vec3(.86, .85, .82), .5); float fa = .80 + .20 * sin(q.x * 46. + 3. * sin(q.x * 11. + s * 9.)) * (.6 + .4 * sin(q.x * 21.));
 	if (!laden) {
 		if (art < .34) { float b = .46 + .30 * s2; vorhang = smoothstep(b - .02, b + .02, abs(xr) + .03 * sin(yr * 5. + s * 7.)); }
 		else if (art < .66) { vorhang = .60; fa = mix(fa, 1., .3); }
@@ -48,12 +47,12 @@ vec4 innen(vec3 d, float s, bool laden, vec2 sz, out float vorhang) {
 void glas(inout vec3 alb, inout vec3 em, inout float ro, inout float sp, inout vec3 nm, vec2 sz, float s, bool laden) {
 	float vo; vec3 d = normalize(vd); vec3 c = innen(d, s, laden, sz, vo).rgb; float pane = h21(floor(vec2(lp.x / max(sz.x, .1) * 2. + 5., s * 97.)));
 	alb = c * mix(laden ? .34 : .20, .62, vo); ro = .035; sp = .95; vec2 w = vec2(sin(lp.y * 3.1 + s * 40.) + .5 * sin(lp.x * 5.3 + lp.y * 2.), sin(lp.x * 3.7 + s * 23.) + .5 * sin(lp.y * 6.1)) * .0035 + (vec2(pane, fract(pane * 7.7)) - .5) * .018; nm = vec3(w * .5 + .5, 1.);
-	float sp_ = h11(s * 13.7 + .37); float on = step(sp_, laden ? .8 : .46) * night; vec3 wa = warm(h11(s * 5.1)); em = c * wa * on * (laden ? 3.0 : mix(2.4, 1.35, vo)) * (.7 + .8 * h11(s * 9.9)) + (1. - on) * night * c * vec3(.006, .008, .012);
+	float on = licht_an(s, laden); vec3 wa = warm(h11(s * 5.1)); em = c * wa * on * (laden ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + (1. - on) * night * c * vec3(.006, .008, .012);
 	em += (laden ? .05 : .022) * c * (1. - night);
 }
 vec3 putz(vec2 uv, vec3 ton, inout float ro, inout float ao, inout vec3 nm, int l) { vec3 q = vec3(uv.x / KACHEL[l].x, -uv.y / KACHEL[l].y, float(l)); vec3 o = texture(t_orm, q).rgb; ao *= o.r; ro = o.g; nm = vec3(texture(t_nor, q).rg, 1.); return ton * texture(t_alb, q).rgb * 2.; }
 void fragment() {
-	int bits = int(ic.z + .0005); float st = fract(ic.z), s = fract(ic.w); vec2 sz = ic.xy; vec3 ton = s2l(co.rgb), rah = pal_rahmen[clamp(int(co.a + .5), 0, 5)], akz = pal_akzent[clamp(int(ic.w), 0, 15)];
+	int bits = int(ic.z + .0005); float st = fract(ic.z), s = q8(fract(ic.w)); vec2 sz = ic.xy; vec3 ton = s2l(co.rgb), rah = pal_rahmen[clamp(int(co.a + .5), 0, 5)], akz = pal_akzent[clamp(int(ic.w), 0, 15)];
 	vec3 alb = ton, em = vec3(0.), nm = vec3(.5, .5, 1.); float ro = .6, me = 0., ao = vao, sp = .45; vec2 uv = abs(ln.x) > .7 ? vec2(lp.z * -ln.x, lp.y) : (abs(ln.y) > .7 ? vec2(lp.x, lp.z) : lp.xy); float gr = vn(uv * 6. + s * 50.);
 	if (mat_ == PUTZ) { alb = putz(uv + s, ton, ro, ao, nm, 0); alb *= mix(.80, 1., smoothstep(.0, .3, lp.y)); }
 	else if (mat_ == RAHMEN) { alb = rah * (.96 + .06 * gr); ro = .30; sp = .5; if (co.a > .5 && co.a < 1.5 || co.a > 2.5 && co.a < 3.5) { alb *= .75 + .5 * vn(vec2(uv.x * 9., uv.y * 9.) * (abs(uv.x) > abs(uv.y) ? vec2(.3, 9.) : vec2(9., .3))); ro = .45; } alb *= mix(.82, 1., smoothstep(.0, .12, lp.y)); }
@@ -85,7 +84,6 @@ void fragment() {
 	else if (mat_ == LAMPE) { alb = vec3(.85, .84, .80); ro = .25; em = vec3(1., .72, .40) * night * 3.2; }
 	else if (mat_ == SCHILD) {
 		alb = ton; ro = .35; if (sz.y > 2.3 && abs(lp.x) > sz.x * .5 + .1) { alb = mix(vec3(.70, .47, .03), vec3(.025), step(.5, fract((lp.y + lp.x + lp.z) / .26))) * (.8 + .3 * gr); ro = .5; }
-		else if ((bits & 1) == 1) { int num = int(st * 1000. + .2); vec2 p = lp.xy / sz + vec2(.5, 0.); float e = min(min(p.x, 1. - p.x) * sz.x, min(p.y, 1. - p.y) * sz.y); int nd = num > 99 ? 3 : num > 9 ? 2 : 1; float cw = .27; float x = (p.x - .5) / cw + float(nd) * .5; int k = int(floor(x)); float f = 0.; if (k >= 0 && k < nd && p.y > .08 && p.y < .92) { int dg = nd - 1 - k; int v = dg == 0 ? num % 10 : dg == 1 ? (num / 10) % 10 : num / 100; f = textureLod(ziffern, vec2((float(v) + clamp(fract(x), .02, .98)) / 10., 1. - (p.y - .08) / .84), 0.).r; } alb = mix(alb, vec3(.86), max(f, step(e, .008) * step(.004, e))); ro = .18; }
 		else if (ln.z > .5 && sz.x > 1.2 || sz.y < .7 && ln.z > .5) { int id = int(st * 64. + .1); vec2 p = vec2(lp.x, lp.y - sz.y * .5) / (vec2(8., 1.) * sz.y * .82) + .5; if (all(greaterThan(p, vec2(.004))) && all(lessThan(p, vec2(.996)))) { float f = texture(schrift, (vec2(float(id % 4), float(id / 4)) + vec2(p.x, 1. - p.y)) / vec2(4., 16.)).r; vec3 tx = dot(ton, vec3(.33)) > .35 ? vec3(.03, .035, .04) : vec3(.9); alb = mix(alb, tx, f); em = mix(ton * .35, tx, f) * night * .9; } }
 	}
 	else if (mat_ == BLECH) { alb = ton * (.93 + .1 * gr); ro = .42; me = .15; }

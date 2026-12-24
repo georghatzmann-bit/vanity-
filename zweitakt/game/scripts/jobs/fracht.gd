@@ -53,6 +53,24 @@ static func ding(n: String) -> ArrayMesh:
 				b.rohr(p, .007, Color("#d85a8c"), .82)
 		"eilkurier", "ersatzteil":
 			b.kiste(Vector3(0, .085, 0), Vector3(.30, .17, .20), PAPPE2, .006, .06); b.kiste(Vector3(0, .085, 0), Vector3(.302, .05, .202), Color("#e0a91c"), .002, .5); b.kiste(Vector3(.0, .1712, .0), Vector3(.10, .002, .07), PAPIER, .0008, .3); for i in 6: b.kiste(Vector3(-.125 + i * .05, .085, .1016), Vector3(.02, .05, .001), TINTE, .0003, .4)
+		"eisbox":                                                      # Styroporkiste mit blauem Klebeband
+			var w := Color("#f0f2f1"); b.kiste(Vector3(0, .105, 0), Vector3(.38, .21, .28), w, .016, .12); b.kiste(Vector3(0, .222, 0), Vector3(.392, .036, .292), w.darkened(.03), .012, .12); b.kiste(Vector3(0, .2035, 0), Vector3(.384, .004, .284), Color("#8d9494"), .001, .1)
+			for t: float in [-.11, .11]: b.kiste(Vector3(t, .121, 0), Vector3(.036, .2415, .2945), Color("#2a78c2"), .003, .8)
+			for a in 3: var o := b.x; b.x = o * Transform3D(Basis(Vector3.BACK, a * PI / 3.0), Vector3(0, .115, .1415)); b.kiste(Vector3.ZERO, Vector3(.10, .010, .002), Color("#2a78c2"), .0008, .5); for u: float in [-1.0, 1.0]: b.kiste(Vector3(u * .034, 0, .0002), Vector3(.007, .030, .002), Color("#2a78c2"), .0006, .5); b.x = o
+			for i in 5: b.kugel(Vector3(-.13 + i * .066, .018 + .02 * (i % 2), .1405), .006, Color("#cfe4ee"), .97, Vector3(1, 1.5, .5))
+		"holzkiste":                                                   # Lattenkiste, ein Zylinder schaut heraus
+			var h := Color("#b08d5c"); b.kiste(Vector3(0, .008, 0), Vector3(.36, .016, .26), h.darkened(.2), .003, .06)
+			for s: float in [-1.0, 1.0]:
+				for k in 3: var c := h.darkened(.05 * ((k + int(s > 0)) % 3)); b.kiste(Vector3(0, .038 + k * .062, s * .126), Vector3(.36, .046, .011), c, .003, .07); b.kiste(Vector3(s * .175, .038 + k * .062, 0), Vector3(.011, .046, .25), c.darkened(.06), .003, .07)
+				for t: float in [-1.0, 1.0]: b.kiste(Vector3(s * .160, .095, t * .111), Vector3(.026, .185, .024), h.darkened(.16), .003, .07)
+			for i in 22: var w := i * 2.39; b.rohr(PackedVector3Array([Vector3(cos(w) * .06, .10, sin(w) * .05), Vector3(cos(w) * .12, .135 + .02 * sin(i * 1.7), sin(w) * .085), Vector3(cos(w + .5) * .14, .12, sin(w + .5) * .10)]), .0035, Color("#d8c48c"), .1)
+			var o := b.x; b.x = o * Transform3D(Basis(Vector3.BACK, .16) * Basis(Vector3.RIGHT, .10), Vector3(.01, .085, 0)); b.dreh([[.001, 0], [.047, 0], [.047, .20], [.031, .20], [.031, .14], [.001, .14]], Color("#8d9194"), .72, 26)
+			for i in 8: b.kiste(Vector3(0, .028 + i * .021, 0), Vector3(.142 - .003 * absf(i - 3.5), .0055, .128 - .003 * absf(i - 3.5)), Color("#b4b9bb"), .002, .74)
+			b.x = o; b.kiste(Vector3(-.10, .162, .1335), Vector3(.09, .055, .002), Color("#d9c8a0"), .0008, .1); b.kiste(Vector3(-.10, .165, .1348), Vector3(.06, .006, .001), TINTE, .0003, .2); b.kiste(Vector3(-.108, .153, .1348), Vector3(.045, .006, .001), TINTE, .0003, .2)
+		"dunkelkiste":                                                 # schwarze Klappkiste, zugeklebt, ohne Aufschrift
+			var d := Color("#26282c"); b.kiste(Vector3(0, .10, 0), Vector3(.37, .20, .27), d, .014, .42); b.kiste(Vector3(0, .207, 0), Vector3(.386, .026, .286), d.lightened(.05), .008, .5); for i in 4: b.kiste(Vector3(0, .035 + i * .04, 0), Vector3(.376, .010, .276), d.lightened(.04), .003, .45)
+			b.kiste(Vector3(.03, .11, 0), Vector3(.05, .2265, .2895), Color("#8d9196"), .003, .72); for s: float in [-1.0, 1.0]: b.kiste(Vector3(s * .187, .155, 0), Vector3(.008, .030, .10), Color("#0f1012"), .004, .3)
+			b.kiste(Vector3(-.09, .10, .1385), Vector3(.10, .07, .002), Color("#3b3e44"), .0008, .1)
 		"zeitung":                                                     # gerollt, mit Gummi
 			var sp := PackedVector2Array(); for i in 44: var w := TAU * i / 14.0; var r := .010 + i * .00062; sp.append(Vector2(cos(w) * r, sin(w) * r))
 			var o := b.x; b.x = o * Transform3D(Basis(Vector3.UP, PI * .5), Vector3(0, .038, 0)); var dick := Geometry2D.offset_polyline(sp, .0021, Geometry2D.JOIN_ROUND, Geometry2D.END_BUTT); for d in dick: if d.size() > 3 and not Geometry2D.is_polygon_clockwise(d): b.platte(d, -.155, .155, PAPIER, .0006, .1)
@@ -63,14 +81,21 @@ static func ding(n: String) -> ArrayMesh:
 			for i in 7: b.kiste(Vector3([.0, .004, -.003, .002, -.004, .003, 0][i], .012 + i * .021, [0, -.003, .002, .004, -.002, 0, .002][i]), Vector3(.30, .020, .21), PAPIER.darkened(.04 * (i % 3)), .006, .1)
 			b.kiste(Vector3(0, .1495, -.07), Vector3(.24, .002, .028), TINTE, .0006, .15); b.kiste(Vector3(-.06, .1495, .03), Vector3(.12, .002, .09), Color("#7d8894"), .0006, .15); for i in 5: b.kiste(Vector3(.075, .1495, -.01 + i * .02), Vector3(.10, .0014, .006), TINTE.lightened(.4), .0004, .1)
 			b.kiste(Vector3(0, .075, 0), Vector3(.012, .156, .22), Color("#2d3b4d"), .003, .6); b.kiste(Vector3(0, .075, 0), Vector3(.31, .156, .012), Color("#2d3b4d"), .003, .6)
-		"gurt":
-			b.rohr(PackedVector3Array([Vector3(-.10, 0, .0), Vector3(-.19, .10, .0), Vector3(-.17, .25, 0), Vector3(0, .272, 0), Vector3(.17, .25, 0), Vector3(.19, .10, 0), Vector3(.10, 0, 0)]), .0065, GUMMI, .3)
 	_mesh[n] = b.st.commit(); return _mesh[n]
 
-const AUF := {paket = "paket", getraenke = "getraenke", pizza = "pizza", doener = "tuete", burger = "burger", broetchen = "paket", zeitung = "bund", apotheke = "apotheke", blumen = "blumen", torte = "torte", eilkurier = "eilkurier", ersatzteil = "ersatzteil"}
-const HOCH := {getraenke = .285, paket = .262, pizza = .18, bund = .155, torte = .235, eilkurier = .172, ersatzteil = .172}
+const AUF := {paket = "paket", getraenke = "getraenke", pizza = "pizza", doener = "tuete", burger = "burger", broetchen = "paket", zeitung = "bund", apotheke = "apotheke", blumen = "blumen", torte = "torte", eilkurier = "eilkurier", ersatzteil = "ersatzteil", nachschub = "eisbox", spaet_teile = "holzkiste", spaet_kunde = "ersatzteil", spaet_heimlich = "dunkelkiste"}
+const HOCH := {getraenke = .285, paket = .262, pizza = .18, bund = .155, torte = .235, eilkurier = .172, ersatzteil = .172, eisbox = .242, holzkiste = .20, dunkelkiste = .222}
 
 ## Ware sichtbar auf den Traeger schnallen. In Koffer und Lieferbox liegt sie innen.
+## Gummigurt, der straff um die Ware liegt (w = halbe Breite, h = Hoehe der Ware)
+static func _gurt(w: float, h: float) -> MeshInstance3D:
+	var k := "gurt%d_%d" % [roundi(w * 1000.0), roundi(h * 1000.0)]
+	if not _mesh.has(k):
+		var b := Formen.new(); b.st.begin(Mesh.PRIMITIVE_TRIANGLES); b.x = Transform3D(); var q := PackedVector3Array()
+		for p: Vector2 in [Vector2(w - .035, -.004), Vector2(w - .008, .002), Vector2(w + .003, .018), Vector2(w + .004, h * .5), Vector2(w + .003, h - .016), Vector2(w - .006, h - .001), Vector2(w - .03, h + .004), Vector2(w * .4, h + .005)]: q.append(Vector3(p.x, p.y, 0))
+		for i in range(q.size() - 1, -1, -1): q.append(Vector3(-q[i].x, q[i].y, 0))
+		b.rohr(q, .0062, GUMMI, .3); _mesh[k] = b.st.commit()
+	var m := MeshInstance3D.new(); m.mesh = _mesh[k]; m.material_override = material(); m.visibility_range_end = 60.0; return m
 static func anbauen(player: Node3D, art: String, gepaeck: String) -> Node3D:
 	var v: Variant = player.get("visual"); if not is_instance_valid(v) or gepaeck in ["koffer", "lieferbox"] or not AUF.has(art): return null
 	var n := Node3D.new(); n.name = "Ladung"; (v as Node3D).add_child(n); var wo := Vector3(0, .815, .86); var m: Node3D = v.marker("anb_gepaeck") if v.has_method("marker") else null
@@ -78,7 +103,7 @@ static func anbauen(player: Node3D, art: String, gepaeck: String) -> Node3D:
 	elif v.has_method("marker") and v.marker("ik_pass_hand_l"): var q: Vector3 = (v as Node3D).to_local(v.marker("ik_pass_hand_l").global_position); wo = Vector3(0, q.y + .012, q.z + .02)
 	if gepaeck == "ohne": wo.y -= .03
 	n.position = wo; var d := knoten(AUF[art], 120.0); n.add_child(d); var h: float = HOCH.get(AUF[art], .0)
-	if h > .0: for z: float in ([-.09, .09] if h > .2 else [0.0]): var g := knoten("gurt", 60.0); g.scale = Vector3(1.0, h / .272, 1.0); g.position.z = z; n.add_child(g)
+	if h > .0: for z: float in ([-.09, .09] if h > .2 else [0.0]): var g := _gurt((d as MeshInstance3D).get_aabb().size.x * .5, h); g.position.z = z; n.add_child(g)
 	return n
 
 ## Ware bleibt vor der Tuer stehen und verschwindet, wenn du lange weg bist.
@@ -90,7 +115,15 @@ static func ablegen(parent: Node, art: String, ort: Vector2, haus: Vector2) -> v
 
 static func zeitung() -> Node3D: return knoten("zeitung", 70.0)
 
-## Unvollstaendiges Moped: gleiche Modelle wie beim Fahren, fehlende Teile ausgeblendet, matt und staubig
+## Rost und Staub ueber das ganze Moped legen (z = Zustand 0..1). Eigene Lage, die Materialien der fahrenden Mopeds bleiben unberuehrt.
+static func _altern(v: Node3D, z: float) -> void:
+	var lage := []; for a in 3: var m := ShaderMaterial.new(); m.shader = load("res://scripts/jobs/alt.gdshader"); m.set_shader_parameter("art", a); m.set_shader_parameter("rost", clampf(1.0 - z * .75, .35, 1.0)); m.set_shader_parameter("staub", .78); lage.append(m)
+	for g: Node in v.find_children("*", "MeshInstance3D", true, false):
+		var mi := g as MeshInstance3D; if mi.mesh == null or mi.mesh.get_surface_count() == 0: continue
+		var alt: Material = mi.get_active_material(0); var pfad: String = (alt as ShaderMaterial).shader.resource_path if alt is ShaderMaterial and (alt as ShaderMaterial).shader else ""
+		mi.material_overlay = lage[0 if pfad.contains("moped_teil") else 1 if pfad.contains("moped_lack") else 2]
+	v.set_process(false)                                             # steht nur da; sonst raeumt die Auspuffglut die Lage wieder ab
+## Unvollstaendiges Moped: gleiche Modelle wie beim Fahren, fehlende Teile ausgeblendet, rostig und staubig
 static func wrack(cfg: Dictionary, z: float) -> Node3D:
 	var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); v.name = "Wrack"; var c := cfg.duplicate(true); c.colors.finish = "matt"; v.setup.call_deferred(c.bike, c)
 	(func():
@@ -98,7 +131,9 @@ static func wrack(cfg: Dictionary, z: float) -> Node3D:
 		var kn: Dictionary = v.get("kn"); if v.has_method("parken"): v.parken(true)
 		for s: String in cfg.get("fehlt", []):
 			for k: String in kn: if k.begins_with(s + "__") and kn[k] is Node3D: kn[k].visible = false
+		if "kotfluegel" in cfg.get("fehlt", []):                          # das Kennzeichen haengt am hinteren Schutzblech
+			for k: Node in v.find_children("*kennzeichen*", "Node3D", true, false): (k as Node3D).visible = false
 		for l: Node in v.find_children("*", "Light3D", true, false): (l as Light3D).visible = false
 		for g: Node in v.find_children("*", "GeometryInstance3D", true, false): (g as GeometryInstance3D).visibility_range_end = 140.0
-		v.set_meta("zustand", z)).call_deferred()
+		_altern(v, z); v.set_meta("zustand", z)).call_deferred()
 	return v

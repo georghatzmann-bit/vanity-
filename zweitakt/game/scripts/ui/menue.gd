@@ -1,0 +1,39 @@
+extends "res://scripts/ui/schirm.gd"
+## Hauptmenue ueber der laufenden Stadt.
+const Logo := preload("res://scripts/ui/logo.gd")
+var _logo: Control; var _liste: VBoxContainer; var _erkl: Label; var _links: VBoxContainer; var _karte: Control; var _platz: Control
+func _init() -> void: super(); vorhang = 0.0
+func hinweise() -> Array: return [["rauf_runter", "Wählen"], ["ui_accept", "Öffnen"]]
+func bauen() -> void:
+	grundriss(); var r := B.reihe(40); r.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(r); _links = B.spalte(0); _links.custom_minimum_size.x = 640; r.add_child(_links); r.add_child(B.fuell())
+	_platz = B.luft(150, 520); _links.add_child(_platz); _logo = Logo.new(112, false); _platz.add_child(_logo); _links.add_child(B.fuell()); _liste = B.spalte(2); _links.add_child(_liste)
+	var da := Game.has_save(); var g := 42
+	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], func() -> void: ui.los(ui.continue_game), "los", g)
+	_punkt("Neues Spiel", "Fang von vorne an: eine serienmäßige S51, 150 € und ganz Heimsheim.", _neu, "moped", g)
+	_punkt("Mehrspieler", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
+	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
+	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Hilfen.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
+	_links.add_child(B.luft(14)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(600, 54); _links.add_child(_erkl); _links.add_child(B.fuell()); (_links.get_child(-1) as Control).size_flags_stretch_ratio = .5
+	if da: _karte = _moped_karte(); _karte.size_flags_vertical = SIZE_SHRINK_END; r.add_child(_karte)
+	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version", "1.0")), "hinweis", Stil.TEXT3))
+func _passe() -> void: super(); if _platz: var eng := size.y < 960.0; _logo.scale = Vector2.ONE * (.8 if eng else 1.0); _platz.custom_minimum_size.y = 118.0 if eng else 150.0
+func _punkt(t: String, h: String, tu: Callable, sym: String, g: int) -> void:
+	var m := B.MenueZeile.new(t, h, g, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h if not m.disabled else "Kommt mit dem Mehrspieler-Teil."); _liste.add_child(m)
+func auf(d: Dictionary) -> void:
+	if not d.get("erst", false): _staffel(); return
+	for c: Control in [_logo, _liste, _erkl, _fuss, _karte]: if c: c.modulate.a = 0.0
+func logo_ort() -> Rect2: return Rect2(_logo.global_position, Vector2(_logo.weite, _logo.g) * _logo.scale.x)
+func logo_da() -> void: _logo.modulate.a = 1.0; _liste.modulate.a = 1.0; _staffel()
+func _staffel() -> void: Stil.staffel(_liste, Vector2(-34, 0), .035); for c: Control in [_erkl, _fuss, _karte]: if c: Stil.herein(c, Vector2(0, 12), .22)
+func wieder() -> void: _staffel()
+func fokus_start() -> Control: return _liste.get_child(0)
+func _moped() -> String: return str(Game.catalog.get("bikes", {}).get(Game.state.current, {}).get("name", "Moped"))
+func _moped_karte() -> Control:
+	var k := B.Glas.new(22); k.custom_minimum_size.x = 340; var v := B.spalte(6); k.add_child(v); v.add_child(Stil.label("DEIN MOPED", "klein", Stil.AKZENT)); v.add_child(Stil.label(_moped(), "kopf")); var st := {}
+	if ResourceLoader.exists("res://scripts/bike/dyno.gd"): st = load("res://scripts/bike/dyno.gd").stats(Game.config())
+	for q: Array in [["Leistung", Stil.komma(float(st.get("ps", 0.0))) + " PS"], ["Spitze", "%d km/h" % roundi(float(st.get("vmax", 0.0)))], ["Tuningteile", str((Game.state.get("owned", {}).get(Game.state.current, {}) as Dictionary).size())], ["Mopeds in der Garage", str((Game.state.bikes as Dictionary).size())]]: var r := B.reihe(); r.add_child(Stil.label(q[0], "hinweis")); r.add_child(B.fuell()); r.add_child(Stil.label(q[1], "zahl2")); v.add_child(r)
+	return k
+func _neu() -> void:
+	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", func() -> void: ui.los(ui.start_new)], ["Lieber nicht", "normal", Callable()]])
+	else: ui.los(ui.start_new)
+func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])

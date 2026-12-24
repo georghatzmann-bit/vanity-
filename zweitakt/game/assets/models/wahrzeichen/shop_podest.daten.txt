@@ -1,0 +1,1 @@
+{"name":"shop_podest","o":[0,0,0],"lichter":[],"kol":[["kol_concrete",240]],"spots":{}}

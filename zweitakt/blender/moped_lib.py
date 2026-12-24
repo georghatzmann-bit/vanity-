@@ -62,7 +62,7 @@ def tyre(kind='strasse',n=64):
     def ring(txt,size,a0,r0,sg):
         g=text_geo(txt,FX,size,.55,.6,0,True,seg=1);x,y,z=g.V.T;a=a0-(x/r0)*1.0;rr=r0+y;ww=np.interp(rr,V3([r for r,w in side[::-1]]),V3([w for r,w in side[::-1]]))+z-.1
         # von aussen lesbar: x-Richtung laeuft auf der rechten Seite im Uhrzeigersinn
-        X=np.stack([rr*np.cos(a if sg>0 else -a),rr*np.sin(a if sg>0 else -a),sg*ww],1);h=Geo(X,g.T,g.UV);return h.flip() if sg<0 else h
+        X=np.stack([rr*np.cos(a if sg>0 else -a),rr*np.sin(a if sg>0 else -a),sg*ww],1);return Geo(X,g.T,g.UV)
     for sg in(1,-1):
         for a0 in(math.pi/2,-math.pi/2):p.add(ring({'strasse':'ZWEITAKT  2.75-16','gelaende':'ZWEITAKT  ENDURO','slick':'ZWEITAKT  RACE'}[kind],8.5,a0,235,sg),'reifen',b=1.0 if kind=='slick' else .35)
     return p
@@ -103,12 +103,12 @@ def wheel_alu():
 def brake_plate(kind='stock'):
     """Bremsankerplatte (steht), Aussenseite +z, Auflage bei z=0 (Nabenrand bei z~33). Hebel zeigt nach -y (unten), Zug kommt von +y"""
     p=P();m='motor'
-    pr=[(0,15),(13,15),(15,12.5),(17,9.5),(40,8),(43,6),(58,5.2),(66,4),(72,1.4),(73,-1.5),(70,-3)];p.add(rev(fillet(pr,1.4,40),52),m)
+    pr=[(0,15),(13,15),(15,12.5),(17,9.5),(40,8),(43,6),(58,5.2),(66,4),(72,1.4),(73,-1.5),(70,-3)][::-1];p.add(rev(fillet(pr,1.4,40),52),m)
     if kind=='stock':
         for a in(60,120,240,300):
             o=V3([(19,-1.6),(56,-1.1),(56,1.1),(19,1.6)]);g=ext(o,4,9.4,.5,k=1,bot=False).xf(rotm((0,0,1),a));p.add(g,m)
     # Bremsschluessel-Welle + Hebel
-    sx,sy=(34,-34);p.add(lathe([(0,18),(5,18),(5.6,16),(9,13),(10,5),(12,3)],20,.6).xf(t=(sx,sy,0)),m)
+    sx,sy=(34,-34);p.add(lathe([(12,3),(10,5),(9,13),(5.6,16),(5,18),(0,18)],20,.6).xf(t=(sx,sy,0)),m)
     L=rrect(1,1,.2);o=fillet([(-7,-7),(7,-7),(6,20),(4.6,56),(-4.6,56),(-6,20)],[6,6,9,4.5,4.5,9],15,True);lev=ext(o,16.5,21,.8,[circle(2.4,10,(0,50))],k=1);M=rotm((0,0,1),118 if kind!='renn' else 124);p.add(lev.xf(M,(sx,sy,0)),'stahl' if kind=='stock' else 'rot');p+=bolt(6,typ='mutter').xf(t=(sx,sy,21))
     e=M@V3([0,50,0])+[sx,sy,0];p+=P((lathe([(0,0),(4.2,0),(4.2,9),(0,9)],12,.5).xf(t=e+[0,0,14]),'messing',None));p+=bolt(5,typ='mutter',washer=False).xf(t=e+[0,0,23])
     # Zugwiderlager
@@ -165,9 +165,8 @@ def engine_case(gears=4):
         d=s_ext(s_poly(y,z,Oc)+2.5,x,-52,38,4);d=smin(d,s_ext(_cy(y,z,(0,0),72),x,-50,48,4),6)
         w=y*ax[1]+z*ax[2];v=y*ZF[1,1]+z*ZF[2,1];seat=s_box(x,v,w,(0,0,56),(48,46,22),7);d=smin(d,seat,9)
         lug=s_cyl(x,y,z,(-20,*LG),(20,*LG),12,2);web=s_box(x,y,z,(0,LG[0]+6,LG[1]-22),(7,14,20),3);d=smin(d,smin(lug,web,6),7);d=smin(d,s_cyl(x,y,z,(-24,*LU),(24,*LU),12,2),8)
-        for dy in(-60,-30,0,30):d=smin(d,s_box(x,y,z,(4,dy-10,-46),(2.2,3,9),1.5) if 0 else d,2)
-        return d
-    p.add(sdf_geo(case,(-55,-205,-62),(50,85,112),2.4,tris=4200),'motor')
+        return d-2
+    p.add(sdf_geo(case,(-58,-216,-82),(56,90,114),2.4,tris=4200),'motor')
     p.add(ext(inset(ccw(Oc),1.2),-1.0,.4,0,k=1).xf(aim((1,0,0))),'schwarz')
     # ---- linker Deckel
     scr=[ph(q,85) for q in((26,379),(107,314),(47,257),(-86,384),(-60,258),(-146,318))]
@@ -180,7 +179,7 @@ def engine_case(gears=4):
     p.add(sdf_geo(left,(-99,-205,-62),(-48,85,112),1.9,tris=5400),'motor')
     p.add(lathe([(51.4,-8),(58.6,-1.6),(57.4,.7),(54,.9),(51.4,.5)],-56,.7,closed_prof=True).xf(aim((-1,0,0)),(-94,*KW)),'motor')      # gedrehter Rand, deckt die Gusskante
     for s in scr:p+=bolt(6,10,3.6,washer=False,typ='slot').xf(aim((-1,0,0)),(-80 if s[0]>-150 else -70,*s))
-    p.add(lathe([(0,2.6),(9.5,2.6),(12.2,1.6),(12.8,0),(12.8,-2)],28,.5).xf(aim((-1,0,0)),(-92,*KW)),'gummi')
+    p.add(lathe([(12.8,-2),(12.8,0),(12.2,1.6),(9.5,2.6),(0,2.6)],28,.5).xf(aim((-1,0,0)),(-92,*KW)),'gummi')
     # Kupplungsscheibe: abgedreht, Mulde mit Gangzahl
     from shapely.geometry import Polygon
     ds=Polygon(circle(52,72));mo=Polygon(circle(45,72)).difference(Polygon(circle(47,72,(26,-9))));L=aim((-1,0,0),(0,0,1));c=(-86.2,*KW);g=ds.difference(mo)
@@ -250,11 +249,11 @@ def cylinder(kind='stock'):
             q=superell(wx*(.99-.035*i),wv*(.99-.035*i),3.4,48);zz=z+i*9.2;h.add(ext(q,zz,zz+3.4,.8,k=1),K['h'])
         h.add(lathe([(42,z-4),(42,z+m*9.2-4),(26,z+m*9.2+3),(16,z+m*9.2+3),(14,z+m*9.2-6),(0,z+m*9.2-6)],40,1.2),K['h'])
         for a in range(8):t=rad(a*45+22.5);h+=bolt(6,10,6.5,typ='inbus').xf(t=(34*math.cos(t),34*math.sin(t),z+m*9.2-3.6))
-        h.add(text_geo(K['txt'],FB,15,1,.5,.2).xf(aim((0,1,0),(0,0,1)),(0,wv*.93,z+9)) if 0 else None,'alu');zk=z+m*9.2-6
+        zk=z+m*9.2-6
     # Zuendkerze + Metallstecker mit Winkel
     pl=P();pl.add(lathe([(9,0),(9,3),(7,4)],16,.4),'stahl');pl.add(hexa(20.8,11).xf(t=(0,0,3)),'stahl');pl.add(lathe([(6.4,14),(6.2,20),(5.2,22),(5.2,40),(3,42)],16,.8),'keramik')
     cap0=sdf_geo(lambda x,y,z:smin(s_cyl(x,y,z,(0,0,20),(0,0,49),10.5,3),smin(s_cap(x,y,z,(0,0,46),(0,-24,56),9.4,8.4),s_cap(x,y,z,(0,0,24),(0,0,30),12),3),6),(-15,-36,14),(15,14,68),1.6,tris=1100);pl.add(cap0,'alu')
-    pl.add(lathe([(8.6,0),(9,2),(9,8),(7,10),(6.6,20),(4.6,24),(3.6,26)],16,.6).xf(aim((0,-24,10)),(0,-24,56)),'gummi');h.add(pl.xf(rotm((1,0,0),-6),(0,2,zk)),None) if 0 else None
+    pl.add(lathe([(8.6,0),(9,2),(9,8),(7,10),(6.6,20),(4.6,24),(3.6,26)],16,.6).xf(aim((0,-24,10)),(0,-24,56)),'gummi')
     h+=pl.xf(rotm((0,0,1),-28)@rotm((1,0,0),-8),(0,2,zk))
     return p+zy(h)
 def plug_end(kind='stock'):
@@ -279,7 +278,6 @@ def carb(kind='stock'):
     p.add(lathe([(0,h+20),(6,h+20),(6.4,h+24),(5,h+27),(5.4,h+32),(3.4,h+40),(3,h+44)],16,.7),'gummi')
     p.add(lathe([(0,30),(6,30),(6,36),(4.6,37),(4.6,48),(3.2,55),(2.6,58)],14,.6).xf(t=(0,-26,2)),'gummi')
     for q,dr in(((-31,-10,-4),(-1,0,0)),((29,-2,-2),(1,.17,.17))):p+=bolt(6,9,4,washer=False,typ='slot').xf(aim(dr),q)
-    p.add(spring((25,22.8,10.4),(33,29,14),3.4,.6,4,5,10),'stahl') if 0 else None
     for sx in(1,-1):
         for sy in(1,-1):p+=bolt(4,7,3,washer=True,typ='slot').xf(aim((0,0,1)),(sx*21,sy*22-2,-14.6)) if abs(sx)>0 else P()
     p.add(tube([(14,-24,18),(24,-28,24),(27,-32,38)],3.2,10,fil=8),'messing')
@@ -299,7 +297,7 @@ HX=85.0;OFF=45.0                                                                
 def fork_uppers(kind='stock',ztop=712,zlow=522,zin=120):
     """Standrohre + Gabelbruecken (Teil von steer)"""
     p=P();tube_m='chrom' if kind=='stock' else 'messing'
-    leg=P();leg.add(rev([(16,zin),(16,ztop)],32),tube_m);leg.add(lathe([(0,ztop+9),(0,ztop+9)],8) if 0 else lathe([(17.5,ztop-1),(17.5,ztop+3),(14,ztop+4),(14,ztop+9),(0,ztop+9)],28,.8),'stahl' if kind=='stock' else 'rot')
+    leg=P();leg.add(rev([(16,zin),(16,ztop)],32),tube_m);leg.add(lathe([(17.5,ztop-1),(17.5,ztop+3),(14,ztop+4),(14,ztop+9),(0,ztop+9)],28,.8),'stahl' if kind=='stock' else 'rot')
     leg.add(hexa(17,6).xf(t=(0,0,ztop+8.5)),'stahl' if kind=='stock' else 'rot')
     if kind!='stock':
         for k in range(4):leg.add(rev([(16.15,560+k*30),(16.15,561.5+k*30)],24),'schwarz')
@@ -308,7 +306,7 @@ def fork_uppers(kind='stock',ztop=712,zlow=522,zin=120):
 def fork_bridges(ztop=712,zlow=522,m='schwarz'):
     p=P()
     def up(x,y,z):
-        X=np.abs(x);d=s_ext(np.sqrt((X-HX)**2+y*y)-23,z,ztop-25,ztop-3,3);d=smin(d,s_ext(np.sqrt(x*x+(y+OFF)**2)-31,z,ztop-22,ztop-1,3),6);t=np.clip(X/HX,0,1);d=smin(d,s_ext(np.abs(y+OFF*(1-t)-0)*.88-(17-4*t),z,ztop-20,ztop-6,3) if 0 else smax(np.abs(y+OFF*(1-t))*.88-(18-4*t),smax(np.abs(z-ztop+13)-7,X-HX,3),3),8)
+        X=np.abs(x);d=s_ext(np.sqrt((X-HX)**2+y*y)-23,z,ztop-25,ztop-3,3);d=smin(d,s_ext(np.sqrt(x*x+(y+OFF)**2)-31,z,ztop-22,ztop-1,3),6);t=np.clip(X/HX,0,1);d=smin(d,smax(np.abs(y+OFF*(1-t))*.88-(18-4*t),smax(np.abs(z-ztop+13)-7,X-HX,3),3),8)
         d=smax(d,-(np.sqrt((X-HX)**2+y*y)-16.2),.8);d=smin(d,s_box(X,y,z,(HX+2,-26,ztop-14),(8,7,8),2.5),3);return d
     p.add(sdf_geo(up,(-112,-82,ztop-28),(112,30,ztop+3),2.2,tris=2000),m)
     def lo(x,y,z):
@@ -317,7 +315,7 @@ def fork_bridges(ztop=712,zlow=522,m='schwarz'):
     p.add(sdf_geo(lo,(-112,-78,zlow-24),(112,30,zlow+24),2.3,tris=2000),m)
     for s in(1,-1):p+=bolt(8,13,5).xf(aim((s,0,0)),(s*(HX+9),-27,ztop-14));p+=bolt(8,13,5).xf(aim((s,0,0)),(s*(HX+7),-29,zlow))
     # Steuerrohr-Mutter + Gummikappe
-    p.add(lathe([(30,ztop-3),(30,ztop+7),(27,ztop+10),(20,ztop+11),(17,ztop+8),(13,ztop+3),(0,ztop+3)],32,1).xf(t=(0,-OFF,0)),'gummi');p.add(hexa(32,9).xf(t=(0,-OFF,ztop+1)),'stahl') if 0 else None
+    p.add(lathe([(30,ztop-3),(30,ztop+7),(27,ztop+10),(20,ztop+11),(17,ztop+8),(13,ztop+3),(0,ztop+3)],32,1).xf(t=(0,-OFF,0)),'gummi')
     return p
 @cached
 def fork_lowers(kind='stock',ztub=262,clampz=203):
@@ -325,7 +323,6 @@ def fork_lowers(kind='stock',ztub=262,clampz=203):
     p=P();m={'stock':'motor','sport':'schwarz'}[kind]
     def leg(x,y,z):
         r=np.sqrt(x*x+y*y);d=smax(r-(20.4+1.4*np.clip((70-z)/60,0,1)),np.abs(z-(ztub-26)/2-4)-(ztub+26)/2,3);d=smin(d,s_cyl(x,y,z,(-22,0,0),(19,0,0),17,3),8);d=smax(d,-(np.sqrt(y*y+z*z)-6.6),.8);d=smin(d,s_box(x,y,z,(0,-20,-6),(8,9,8),3),5)
-        d=smax(d,-s_box(x,y,z,(0,-30,-6),(1.2,20,14),.2),.6) if 0 else d
         return smin(d,smax(r-22.6,np.abs(z-ztub+6)-7,2),2)
     L=P((sdf_geo(leg,(-26,-34,-26),(26,26,ztub+4),2.0,tris=1300),m,None))
     # Gummimanschette
@@ -369,7 +366,7 @@ def shock(kind,L,xs):
     two=lambda q:q.xf(t=(xs,0,0))+q.mir().xf(t=(-xs,0,0));return dict(o=two(o),u=two(u),f=two(f),zf=zf)
 # ================================================================ Lenker/Armaturen (lokal links: x=oben, y=vorn, z=aussen; rechts per Spiegelung)
 def grip(L=122,kind='stock'):
-    n=24;zs=[0,0,1.5,4.5,6,7];rs=[12,22,23.5,23.5,22,17]
+    n=24;zs=[0,0,1.5,4.5,6,7];rs=[10,22,23.5,23.5,22,17]
     m=26;Q=[]
     for i in range(m+1):
         t=i/m;zs.append(8+t*(L-14));rs.append(None)
@@ -427,10 +424,10 @@ def headlight(kind='stock',R=74):
     """Scheinwerfer; Ursprung = Mitte Streuscheibe hinten (Ringebene), Topf nach -z. led = moderner LED-Einsatz"""
     p=P();pot=[(0,-92),(26,-91),(46,-84),(60,-70),(69,-50),(72.5,-28),(73,-8),(73,0),(70,1)][::1];p.add(rev(fillet(pot,[0,0,14,20,20,20,8,1,0],12),56),'plastik')
     p.add(lathe([(R-1.5,-12),(R+2.4,-12),(R+3.4,-9),(R+3.2,2),(R,7.5),(R-5,8.5),(R-7,6.5),(R-7.5,2)],60,1.6,18),'chrom')
-    r0=R-6.5
+    r0=R-6.5;p.add(rev([(r0+.2,-9 if kind!='stock' else -.8),(R-7.6,2.6)],56).flip(),'plastik')        # Wand hinter dem Chromring
     if kind=='stock':
         n=14;rf=[(r0*(i/n),-46+46*(i/n)**2) for i in range(1,n+1)];rf[0]=(9,-45.6);p.add(rev([(r,h) for r,h in rf],56),'licht_vorn',b=.0).it[-1]
-        p.it[-1]=(p.it[-1][0].flip(),'licht_vorn',0.0);p.add(lathe([(6.5,-46),(6.5,-28),(8,-27),(8,-12),(6,-7),(0,-5)],20,1.5),'licht_vorn',b=1.0);p.add(lathe([(11,-22),(11.5,-14),(9,-6),(0,-3.5)],20,1),'chrom') if 0 else None
+        p.it[-1]=(p.it[-1][0].flip(),'licht_vorn',0.0);p.add(lathe([(6.5,-46),(6.5,-28),(8,-27),(8,-12),(6,-7),(0,-5)],20,1.5),'licht_vorn',b=1.0)
         ds=[(r0*t,9.5*math.sqrt(max(0,1-(t*.93)**2))-2) for t in np.linspace(1,0,12)];g=rev(ds,56);g.UV=g.V[g.T][:,:,:2]/100.;p.add(g,'glas',1.0)
     else:
         p.add(cap(circle(r0,48),-8),'plastik');p.add(lathe([(r0-12,-7),(r0-12,-1.5),(r0-3,-1.5),(r0-3,-7)][::-1],56,1),'licht_vorn',b=.75)
@@ -438,7 +435,7 @@ def headlight(kind='stock',R=74):
             q=P((lathe([(21,-8),(21,-2),(18.5,0),(17,-3)],32,.6),'chrom',None),(rev([(17,-6),(15.5,0),(11,3.6),(5,5.4),(0,5.9)],32),'licht_vorn',1.0));p+=q.xf(t=(x,y,0))
         for s in(1,-1):p.add(ext(rrect(5,30,2),-8,-3,1).xf(t=(s*33,0,0)),'licht_vorn',b=.6)
         ds=[(r0*t,7.5*math.sqrt(max(0,1-(t*.93)**2))-1) for t in np.linspace(1,0,8)];p.add(rev(ds,48),'glas')
-    p.add(lathe([(0,0),(9,0),(11,4),(11,12)][::-1],20,.6).xf(aim((0,0,-1)),(0,0,-88)),'gummi');return p
+    p.add(lathe([(0,0),(9,0),(11,4),(11,12)],20,.6).xf(aim((0,0,-1)),(0,0,-88)),'gummi');return p
 def headlight_mask():
     """Lampenmaske mit integriertem Projektor (Streetfighter)"""
     p=P();o=fillet([(-62,-92),(62,-92),(98,-20),(108,70),(60,118),(0,96),(-60,118),(-108,70),(-98,-20)],[20,20,34,26,18,40,18,26,34],10,True)
@@ -452,6 +449,7 @@ def headlight_mask():
     for t,h in((1.0,-7),(1.0,-1.5),(.985,0)):rg.append(np.concatenate([out.mean(0)+(out-out.mean(0))*t,np.full((120,1),h)],1))
     for t in np.linspace(.08,.94,7):rg.append(np.concatenate([out*(1-t)*.985+out.mean(0)*(1-t)*.015+inn*t,np.full((120,1),4*math.sin(t*math.pi))],1))
     rg+=[np.concatenate([inn,np.full((120,1),-1.5)],1),np.concatenate([inn,np.full((120,1),-14)],1)];p.add(bend(grid(np.stack(rg,1),True,False)),'lack')
+    p.add(bend(grid(np.stack([rg[0]]+[q-[0,0,3] for q in rg[2:10]]+[np.concatenate([inn*1.03,np.full((120,1),-14.5)],1)],1),True,False).flip()),'plastik');p.add(bend(cap(inset(inn,-3),-14.5,False)),'plastik')   # Innenseite: aus dem Cockpit sichtbar
     p.add(bend(cap(inset(inn,-3),-13)),'plastik');p+=P((lathe([(24,-14),(24,-4),(21,-2),(19,-5)],36,.8),'chrom',None),(rev([(19,-9),(17,-3),(11,1),(5,2.8),(0,3.2)],36),'licht_vorn',1.0)).xf(t=(0,-22,-1))
     for s in(1,-1):p.add(ext(fillet([(26,-32),(41,-28),(43,-10),(30,-10)],4,20,True)*[s,1],-14,-8,1.5),'licht_vorn',b=.7)
     p.add(bend(cap(inset(inn,-1),-3)),'glas')
@@ -477,7 +475,7 @@ def speedo_pod():
     """Tacho im Topf: Ursprung = Zifferblattmitte, +z = Blickseite, +y = oben. Zeiger separat (needle)"""
     p=P();p.add(rev(fillet([(0,-66),(18,-66),(30,-63),(33,-58),(33,-46),(37,-45),(40.5,2),(39,3)],[0,0,4,3,1,1.5,1,0],25),48),'plastik');p.add(lathe([(39.5,-1),(41.2,-1),(41.2,4),(39,6.5),(35.5,6.5),(34.6,4),(34.6,1)],-52,.8,20),'chrom');p.add(rev([(34.7,1.2),(34.7,-.2)],-52),'schwarz')
     d=cap(circle(36,52),0);d.UV=(d.V[d.T][:,:,:2]/72+.5)*[1,-1]+[0,1];p.add(d,'tacho');p.add(rev([(35,5.2),(20,6),(0,6.2)],44),'glas')
-    p.add(lathe([(0,0),(6,0),(6,8),(4,9),(4,22)][::-1],14,.5).xf(aim((0,0,-1)),(0,0,-64)),'stahl');return p
+    p.add(lathe([(0,0),(6,0),(6,8),(4,9),(4,22)],14,.5).xf(aim((0,0,-1)),(0,0,-64)),'stahl');return p
 def needle():
     p=P();o=V3([(-1.5,-7),(1.5,-7),(.9,26),(0,29),(-.9,26)]);p.add(ext(o,1.6,2.5,.2,k=1),'zeiger');p.add(lathe([(4.4,1),(4.4,3.4),(3,4.2),(0,4.2)],20,.5),'plastik');return p
 # ================================================================ Auspuff
@@ -494,7 +492,7 @@ def weld(c,L,s,r,amp=.9,n=40):
     p0,d=along(c,L,s);a=np.arange(n)*2*math.pi/n;q=np.stack([(r+.5)*np.cos(a),(r+.5)*np.sin(a),np.sin(a*n/3)*.5],1);return tube(np.concatenate([q,q[:1]]),1.5*amp,6,caps=None).xf(aim(d),p0)
 def tailend(c,L,s,r,m='schwarz',depth=22):
     """dunkles Endrohr-Loch"""
-    p0,d=along(c,L,s);return P((rev([(r,.2),(r*.96,-depth),(0,-depth)][::-1],28).flip().xf(aim(d),p0+d*.25) if 0 else rev([(0,-depth),(r*.94,-depth),(r,.4)],28).flip().xf(aim(d),p0),m,None))
+    p0,d=along(c,L,s);return P((rev([(0,-depth),(r*.94,-depth),(r,.4)],28).flip().xf(aim(d),p0),m,None))
 # ================================================================ Zubehoer
 def nitro(L=300,R=43):
     """Lachgasflasche liegend, Achse z, Ventil bei +z"""
@@ -508,11 +506,11 @@ def nitro(L=300,R=43):
     return p
 def rocket():
     """Gag: Feuerwerksrakete im XXL-Format, Achse z, Duese bei z=0"""
-    p=P();p.add(rev(fillet([(0,0),(30,0),(34,4),(44,60),(50,130),(50,250),(44,310),(30,365),(12,402),(0,412)],[0,2,3,40,60,60,60,60,20,0],8),56),'dekor2');p.add(lathe([(0,-14),(0,-14)],8) if 0 else rev(fillet([(16,6),(20,-8),(31,-34),(33,-34),(33,-31),(24,-6),(22,6)],[0,8,0,0,0,8,0],15),40),'chrom')
+    p=P();p.add(rev(fillet([(0,0),(30,0),(34,4),(44,60),(50,130),(50,250),(44,310),(30,365),(12,402),(0,412)],[0,2,3,40,60,60,60,60,20,0],8),56),'dekor2');p.add(rev(fillet([(16,6),(20,-8),(31,-34),(33,-34),(33,-31),(24,-6),(22,6)],[0,8,0,0,0,8,0],15),40),'chrom')
     for z,r in((62,45),(252,50.4)):p.add(lathe([(r-1,z-6),(r+1.6,z-6),(r+1.6,z+6),(r-1,z+6)],52,.8),'chrom')
     for k in range(4):
         o=fillet([(40,20),(96,-30),(100,20),(74,86),(46,118)],[0,8,10,30,0],14,True);p.add(ext(o,-2.6,2.6,1.6).xf(V3([[1,0,0],[0,0,-1.],[0,1,0]])).xf(rotm((0,0,1),45+k*90)),'rot')
-    for a in(0,180):p.add(lathe([(0,0),(17,0),(17,4),(13,5)][::-1] if 0 else [(13,-2),(18,-2),(18,3),(14,5),(12.5,3)],32,.8).xf(aim((1,0,0)),(48.5,0,200)).xf(rotm((0,0,1),a)),'chrom');p.add(rev([(13,2),(8,4),(0,4.6)],24).xf(aim((1,0,0)),(48.5,0,200)).xf(rotm((0,0,1),a)),'glas2')
+    for a in(0,180):p.add(lathe([(13,-2),(18,-2),(18,3),(14,5),(12.5,3)],32,.8).xf(aim((1,0,0)),(48.5,0,200)).xf(rotm((0,0,1),a)),'chrom');p.add(rev([(13,2),(8,4),(0,4.6)],24).xf(aim((1,0,0)),(48.5,0,200)).xf(rotm((0,0,1),a)),'glas2')
     return p
 def ledstrip(pts,r=5):
     """Unterlicht: Alu-Schiene mit Leuchtlinse"""
@@ -531,7 +529,6 @@ def chaincase(L1=101,zt=52,zb=-55):
         for h in(zt,zb):d=smin(d,s_box(x,y,z,(50,L1+4,h),(11,9,13),4),3)
         return d
     p.add(sdf_geo(f,(34,-84,-84),(66,L1+16,84),2.2,tris=2800),'plastik')
-    for a in(30,150,270):t=rad(a);p+=bolt(5,9,3,typ='slot').xf(aim((1,0,0)),(61.5,66*math.cos(t)*.96,66*math.sin(t)*.96)) if 0 else P()
     return p
 def chainhose(a,b,sag=0,n=11):
     """Gummischlauch mit Faltenbalg am hinteren Ende (a hinten)"""

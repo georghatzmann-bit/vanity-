@@ -23,7 +23,7 @@ void vertex() {
 	if (fade.x >= 0.999 || fade.y <= 0.001) { VERTEX = root; }
 	else {
 		float hs = length(MODEL_MATRIX[1].xyz), h = max(VERTEX.y - root.y, 0.0), t = TIME + inst.z * 17.0;
-		vec2 w = wind.xz; float g = veg_gust(root.xz, w, TIME), s = length(w) * (0.35 + 1.15 * g);
+		vec2 w = wind.xz; float g = veg_gust(root.xz), s = length(w) * (0.35 + 1.15 * g);
 		vec2 dir = w / max(length(w), 0.001);
 		// Stamm biegt sich, Aeste schwingen, Blaetter zittern
 		float bend = pow(h / 22.0, 1.7) * 0.42 * s; vec2 o = dir * bend * (0.75 + 0.45 * sin(t * 1.15 + root.x)) + vec2(-dir.y, dir.x) * bend * 0.28 * sin(t * 1.7);
@@ -37,30 +37,32 @@ void vertex() {
 void fragment() {
 	float dn = veg_ign(FRAGCOORD.xy);
 	if (dn < fade.x || dn >= fade.y) discard;
-	vec3 N = normalize(NORMAL); vec3 gn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 N = veg_nz(NORMAL); vec3 gn = veg_nz(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (lay.y > 0.5) {
-		vec4 c = texture(leaf_a, vec3(UV, lay.x), -0.6); float al = c.a, fk = 0.5; vec2 fn = vec2(0.0);
+		vec4 c = texture(leaf_a, vec3(UV, lay.x), -0.6); float al = c.a, fk = 0.5, fm; vec2 fn = vec2(0.0);
 		// Sobald einzelne Blaetter kleiner als ein Pixel werden, uebernehmen Bueschel von rund 3 Pixeln Groesse (sonst: glatte Kleckse)
-		float upx = max(length(dFdx(UV)), length(dFdy(UV))), fm = smoothstep(0.005, 0.018, upx);
+		float upx = max(length(dFdx(UV)), length(dFdy(UV))); fm = smoothstep(0.0038, 0.0100, upx);
 		if (fm > 0.01) {
 			float z = clamp(log2(0.34 / max(upx, 1e-5)), 1.6, 6.0), z0 = floor(z); vec2 q0 = UV * exp2(z0) + vc.g * 57.0, q1 = UV * exp2(z0 + 1.0) + vc.g * 57.0; float zf = z - z0;
-			float a1 = mix(veg_noise(q0), veg_noise(q1), zf), a2 = mix(veg_noise(q0 + 23.0), veg_noise(q1 + 23.0), zf), a3 = mix(veg_noise(q0 + 41.0), veg_noise(q1 + 41.0), zf);
-			fk = smoothstep(0.12, 0.88, a1); fn = (vec2(a2, a3) * 2.0 - 1.0) * fm; al *= mix(1.0, 0.36 + 1.30 * fk, fm); fk = mix(0.5, fk, fm); }
+			float a1 = mix(veg_noise(q0), veg_noise(q1), zf), a2 = veg_noise(q0 + 23.0);
+			float gb = veg_noise(UV * 15.0 + vc.g * 91.0); al *= mix(1.0, 0.08 + 1.85 * gb, fm * 0.9);      // Karte in Zweigbueschel von rund 15 cm aufloesen, damit keine Riesenblaetter stehen bleiben
+			fk = smoothstep(0.12, 0.88, a1 * 0.55 + gb * 0.45); fn = (vec2(a2, gb) * 2.0 - 1.0) * fm; al *= mix(1.0, 0.36 + 1.30 * fk, fm); fk = mix(0.5, fk, fm); }
 		if (lay.y < 1.5) {
 			al = (al - 0.5) / max(fwidth(al), 0.0001) + 0.5;
 			float gz = abs(dot(gn, VIEW)); if (al < 0.5 || dn * 0.24 > gz) discard;   // Karten von der Kante ausblenden
 		}
 		vec3 n = texture(leaf_n, vec3(UV, lay.x)).rgb; vec2 nxy = n.xy * 2.0 - 1.0;
-		vec3 T = normalize(TANGENT), B = normalize(BINORMAL); if (!FRONT_FACING) { N = N; }
-		NORMAL = normalize(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix) + (T * fn.x + B * fn.y) * 0.85);
-		float ao = vc.r * mix(1.0, inst.w, 0.6) * (lay.y > 1.5 ? 0.55 : 1.0); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
+		vec3 T = veg_nz(TANGENT), B = veg_nz(BINORMAL); if (!FRONT_FACING) N = -N;   // Godot dreht die Normale auf Rueckseiten um; Blaetter behalten die Kronennormale (wie im Fernbild)
+		NORMAL = veg_nz(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix) + (T * fn.x + B * fn.y) * 0.85);
+		float zw = mix(0.34, 1.12, smoothstep(0.10, 0.92, n.b)); zw = mix(zw, 0.86, fm);      // Tiefe im Zweig selbst: Blaetter hinten/unten im Zweig liegen dunkler (sonst wirken grosse Karten flach)
+		float ao = min(vc.r * zw, 1.0) * mix(1.0, inst.w, 0.35) * (lay.y > 1.5 ? 0.55 : 1.0); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
 		vec3 al3 = c.rgb * v * (0.72 + 0.56 * inst.y); al3 *= mix(vec3(1.0), vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45), 1.0);
-		ALBEDO = al3 * mix(0.62, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.45, wetness); METALLIC = 0.0;
+		ALBEDO = al3 * mix(0.55, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.20, wetness); METALLIC = 0.0;
 		BACKLIGHT = al3 * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);
 	} else {
 		vec3 c = texture(bark_a, vec3(UV, lay.x)).rgb; vec3 n = texture(bark_n, vec3(UV, lay.x)).rgb; vec2 nxy = (n.xy * 2.0 - 1.0) * 1.25;
 		if (!FRONT_FACING) N = -N;
-		vec3 T = normalize(TANGENT), B = normalize(BINORMAL); NORMAL = normalize(N * sqrt(max(1.0 - dot(nxy, nxy), 0.12)) + T * nxy.x + B * nxy.y);
+		vec3 T = veg_nz(TANGENT), B = veg_nz(BINORMAL); NORMAL = veg_nz(N * sqrt(max(1.0 - dot(nxy, nxy), 0.12)) + T * nxy.x + B * nxy.y);
 		// Moos am Stammfuss und auf der Wetterseite, dunkler Erdansatz
 		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float m = smoothstep(0.55, 0.9, veg_noise(wpos.xz * 3.0 + wpos.y * 1.7) * 0.6 + 0.35 * wn.y + 0.25 * -wn.x + 0.35 * (1.0 - vc.r)) * 0.55;
 		c = mix(c, vec3(0.055, 0.075, 0.022) * (0.6 + n.b), m); c *= 0.80 + 0.4 * inst.y;

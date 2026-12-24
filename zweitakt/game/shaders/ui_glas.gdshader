@@ -1,27 +1,21 @@
 shader_type canvas_item;
-// Milchglas: verwischter Hintergrund, dunkle Toenung, runde Ecken, feine Lichtkante oben. Groesse kommt je Element als instance uniform.
-uniform sampler2D bild : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-global uniform float night;
-instance uniform vec2 groesse = vec2(400.0, 200.0);
-instance uniform vec4 ton = vec4(0.055, 0.063, 0.078, 0.74);
-instance uniform float ecke = 10.0;
-instance uniform float unschaerfe = 4.0;
-instance uniform float kante = 0.10;
-float kasten(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r; }
-float zufall(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+// Milchglas-Tafel: unscharfes Bild dahinter, Toenung, heller Rand oben, runde Ecken. Bausteine.glas() setzt "groesse".
+uniform sampler2D bild : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform vec4 ton : source_color = vec4(.052, .060, .074, .74);
+uniform vec4 rand : source_color = vec4(1., 1., 1., .11);
+uniform vec2 groesse = vec2(400., 300.);
+uniform float radius = 10.;
+uniform float weich = 3.4;
+varying vec2 p;
+float kasten(vec2 q, vec2 h, float r) { vec2 d = abs(q) - h + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+void vertex() { p = (UV - .5) * groesse; }
 void fragment() {
-	vec2 p = (UV - 0.5) * groesse; float d = kasten(p, groesse * 0.5, ecke); float w = max(fwidth(d), 0.0001);
-	float a = 1.0 - smoothstep(-w, 0.0, d);
-	vec3 h = ton.rgb;
-	if (unschaerfe > 0.05) {
-		vec2 s = SCREEN_PIXEL_SIZE * exp2(unschaerfe) * 0.62; float j = zufall(FRAGCOORD.xy) * 6.2831; mat2 m = mat2(vec2(cos(j), sin(j)), vec2(-sin(j), cos(j))); vec3 c = textureLod(bild, SCREEN_UV, unschaerfe).rgb * 2.0;
-		for (int i = 0; i < 6; i++) { float t = float(i) * 1.0472; c += textureLod(bild, SCREEN_UV + m * vec2(cos(t), sin(t)) * s, unschaerfe).rgb; }
-		c /= 8.0; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.25);
-		c = c / (1.0 + max(0.0, l - 0.35) * 1.6);                       // helles Tageslicht zaehmen, damit Schrift lesbar bleibt
-		h = mix(c, ton.rgb, ton.a);
-	}
-	float oben = clamp(1.0 - UV.y * groesse.y / 90.0, 0.0, 1.0);
-	h += vec3(0.022) * oben;
-	float rand = smoothstep(-1.6 - w, -1.0, d) * a; h += vec3(1.0) * rand * kante * mix(0.35, 1.0, clamp(1.0 - UV.y, 0.0, 1.0));
-	COLOR = vec4(h, a * (unschaerfe > 0.05 ? 1.0 : mix(ton.a, 1.0, 0.55))) * vec4(1.0, 1.0, 1.0, COLOR.a);
+	float d = kasten(p, groesse * .5, radius), px = max(fwidth(p.x), 1e-4);
+	vec2 s = SCREEN_PIXEL_SIZE * exp2(weich) * .95; vec3 c = textureLod(bild, SCREEN_UV, weich).rgb * .2;
+	for (int i = 0; i < 8; i++) { float w = float(i) * 2.399963, r = sqrt(float(i) + .6) * .62; c += textureLod(bild, SCREEN_UV + vec2(cos(w), sin(w)) * r * s, weich).rgb * .1; }
+	c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, 1.25); c = c / (1. + max(max(c.r, c.g), c.b) * .35);
+	c = mix(c, ton.rgb, ton.a); float oben = 1. - (p.y / groesse.y + .5); c += .020 * oben * oben;
+	c += (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
+	float k = smoothstep(px * 1.6, px * .4, abs(d + px * .8)); c = mix(c, rand.rgb, k * rand.a * (.55 + .9 * oben));
+	COLOR = vec4(c, clamp(.5 - d / px, 0., 1.) * COLOR.a);
 }

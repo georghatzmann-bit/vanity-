@@ -15,12 +15,12 @@ void vertex() {
 	else if (art == 4 || art == 5 || art == 10) { H = s0 > 5.5 && rm < 3.9 ? (0.88 + 0.12 * h1) : 0.0; da *= 0.8; }
 	da *= k.b; if (rm < 0.06 || h1 > da || d > weit.y || H <= 0.0) { VERTEX = vec3(root.x, -900.0, root.y); }
 	else {
-		float sc = 1.0 - smoothstep(weit.x, weit.y, d); vec2 wv = wind.xz; float g = veg_gust(root, wv, TIME); vec3 dk = druck(root); vec2 b = wv * (0.10 + 0.35 * g) * H + vec2(sin(TIME * 2.7 + h1 * 30.0), cos(TIME * 2.3 + h1 * 20.0)) * 0.025 * H + (vec2(veg_hash(root), h1) - 0.5) * 0.25 * H; b = mix(b, dk.xy * H * 0.9, dk.z);
+		float sc = 1.0 - smoothstep(weit.x, weit.y, d); vec2 wv = wind.xz; float g = veg_gust(root); vec3 dk = druck(root); vec2 b = wv * (0.10 + 0.35 * g) * H + vec2(sin(TIME * 2.7 + h1 * 30.0), cos(TIME * 2.3 + h1 * 20.0)) * 0.025 * H + (vec2(veg_hash(root), h1) - 0.5) * 0.25 * H; b = mix(b, dk.xy * H * 0.9, dk.z);
 		float kopf = COLOR.a, y = kopf > 0.5 ? 1.0 : v.y; vec3 p = vec3(root.x, boden(root) - 0.01, root.y) + vec3(b.x * y * y, H * y * sc * (1.0 - 0.7 * dk.z), b.y * y * y);
 		if (kopf > 0.5) { float a = h1 * 6.283; vec2 e = vec2(cos(a), sin(a)); vec3 q = v; q.y -= 1.0; q.xz = vec2(q.x * e.x - q.z * e.y, q.x * e.y + q.z * e.x); float ti = (h1 - 0.5) * 0.9 + 0.25; q = vec3(q.x, q.y * cos(ti) - q.z * sin(ti), q.y * sin(ti) + q.z * cos(ti)); p += q * gr * sc * (0.85 + 0.35 * h1) * (1.0 + d * 0.02); } else p.xz += v.xz * (1.0 + d * 0.12);
-		VERTEX = p; if (kopf > 0.5) NORMAL = normalize(NORMAL + vec3(0.0, 0.6, 0.0)); else NORMAL = vec3(0.0, 1.0, 0.0);
+		VERTEX = p; if (kopf > 0.5) NORMAL = veg_nz(NORMAL + vec3(0.0, 0.6, 0.0)); else NORMAL = vec3(0.0, 1.0, 0.0);
 	}
 	col = COLOR;
 }
-void fragment() { if (!FRONT_FACING) NORMAL = NORMAL; ALBEDO = col.rgb; ROUGHNESS = 0.6; SPECULAR = 0.15; BACKLIGHT = max(col.rgb * 0.7, vec3(0.002)); }
+void fragment() { if (!FRONT_FACING) NORMAL = -NORMAL; ALBEDO = col.rgb; ROUGHNESS = 0.6; SPECULAR = 0.15; BACKLIGHT = max(col.rgb * 0.7, vec3(0.002)); }
 #include "res://shaders/veg_lichtfn.gdshaderinc"

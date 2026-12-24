@@ -126,7 +126,8 @@ func _laden() -> void:
 	for i: int in folge:                                 # das Prachtstück zuerst
 		var p := plaetze[i]; var n: Dictionary = await _netz(p.id, not wand)
 		if nr != _lauf: return
-		if n.is_empty(): continue
+		if n.is_empty(): _verhuellt(p); continue
+		if is_instance_valid(p.get("tuch")): (p.tuch as Node).queue_free()
 		wand = true; erste = p.id if erste == "" else erste; p.da = true; p.mi = _stelle(n, p.teller, Transform3D()); (p.mi as Node3D).visible = not bool(p.get("weg", false))
 		if p.id == _vor_id and is_instance_valid(_vorschau): (p.mi as Node3D).visible = false
 		await get_tree().process_frame
@@ -141,8 +142,18 @@ func _raeumen() -> void:
 		p.da = false
 		if is_instance_valid(p.mi): (p.mi as Node).queue_free()
 		p.mi = null
+		if is_instance_valid(p.get("tuch")): (p.tuch as Node).queue_free()
+		p.erase("tuch")
 	for n in _extra: if is_instance_valid(n): n.queue_free()
 	_extra.clear(); _netze.clear(); _sonde.visible = false
+
+## Noch kein Modell da: Moped unter einem Tuch (blender/wz_shop_huelle.py). Kommt das Modell dazu, verschwindet es von selbst.
+func _verhuellt(p: Dictionary) -> void:
+	if is_instance_valid(p.get("tuch")) or not ResourceLoader.exists(DIR + "shop_huelle.glb"): return
+	var s: Node3D = (load(DIR + "shop_huelle.glb") as PackedScene).instantiate(); s.name = "tuch"; (p.teller as Node3D).add_child(s); p.tuch = s
+	for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = 60.0
+		if _mats.has("flaeche_innen"): mi.material_override = _mats.flaeche_innen
 
 ## Ein Moped zu wenigen Flächen verschmelzen (im Hintergrund, mit Fernstufen)
 func _netz(id: String, mit_wand := false) -> Dictionary:

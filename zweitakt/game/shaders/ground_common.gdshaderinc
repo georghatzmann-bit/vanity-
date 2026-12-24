@@ -57,6 +57,6 @@ void wet(inout vec3 alb, inout float rough, inout vec3 n, vec3 flat_n, inout flo
 	if (pool < 0.0) { alb *= mix(1.0, .60, w * porous); rough = mix(rough, .72, w); return; }
 	float pud = smoothstep(.60, .66, pool + w * .08) * smoothstep(.2, .6, w);
 	float damp = w * (1.0 - .35 * pool);
-	alb *= mix(1.0, .52, clamp(damp, 0.0, 1.0) * porous); rough = mix(rough, rough * .52, damp * porous);
+	alb *= mix(1.0, .42, clamp(damp, 0.0, 1.0) * porous); rough = mix(rough, rough * .30, clamp(damp, 0.0, 1.0) * porous);
 	alb = mix(alb, alb * .55, pud); rough = mix(rough, .035, pud); n = normalize(mix(n, flat_n, pud * .97)); spec = mix(spec, .5, max(pud, damp * .6));
 }

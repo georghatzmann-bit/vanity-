@@ -1,0 +1,78 @@
+extends Control
+## Meldungen (Events.toast), Untertitel (Events.say) und Balken quer ueber den Schirm (Sturz, Kontrolle, Blitzer, Auftrag fertig). Liegt ueber HUD und Menues.
+const Stil := preload("res://scripts/ui/stil.gd")
+const Z := preload("res://scripts/ui/zeichnen.gd")
+const Sym := preload("res://scripts/ui/symbole.gd")
+const B := preload("res://scripts/ui/bausteine.gd")
+const ART := {info = "info", ok = "haken", warn = "warnung", bad = "zu", money = "geld", epic = "stern"}
+const MAX := 4
+var ui: Node; var _liste := B.spalte(10); var _warte: Array = []; var _sagt := B.spalte(8); var _mitte := Control.new(); var _ergebnis: Control; var _letzt := ""
+func _init() -> void:
+	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(_liste); add_child(_mitte); add_child(_sagt); _mitte.set_anchors_preset(PRESET_FULL_RECT); _mitte.mouse_filter = MOUSE_FILTER_IGNORE; _sagt.alignment = BoxContainer.ALIGNMENT_END; resized.connect(_ordne)
+func _ready() -> void:
+	Events.toast.connect(toast); Events.say.connect(sage); Events.busted.connect(func(f: int) -> void: balken("KONTROLLE", "Bußgeld: %s" % Stil.geld(f), Stil.POLIZEI, "polizei")); Events.mission_ended.connect(_auftrag_ende)
+	Events.speed_camera.connect(func(k: float, l: float, f: int) -> void: _blitz(); balken("GEBLITZT", "%d statt %d km/h%s" % [roundi(k), roundi(l), " · " + Stil.geld(f) if f > 0 else ""], Color("#ff6a4a"), "kamera"))
+	_ordne()
+func _ordne() -> void:
+	var rand := 40.0; _liste.size = Vector2(430, 0); _liste.position = Vector2(size.x - 430 - rand, 176 if ui == null or ui.im_spiel else 130); _sagt.size = Vector2(minf(980, size.x - 960), 160); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 160 - 104)
+func leeren() -> void:
+	B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _ergebnis = null; _ordne()
+
+# ------------------------------------------------------------------ Meldungen
+func toast(titel: String, text: String, art: String) -> void:
+	var k := titel + "|" + text; if k == _letzt and _liste.get_child_count() > 0: return
+	_letzt = k; _ordne(); if _liste.get_child_count() < MAX: _toast_neu(titel, text, art); return
+	_warte.append([titel, text, art]); if _warte.size() > 6: _warte.pop_front()
+func _toast_neu(titel: String, text: String, art: String) -> void:
+	var f: Color = {ok = Stil.gut(), warn = Stil.WARNUNG, bad = Stil.schlecht(), money = Stil.AKZENT, epic = Stil.AKZENT}.get(art, Stil.TEXT2); var k := ToastKarte.new(f, art == "epic"); var r := B.reihe(14); k.add_child(r); r.add_child(B.luft(0, 2)); r.add_child(Sym.rect(ART.get(art, "info"), 26, f)); var v := B.spalte(1); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(v)
+	var t := Stil.label(titel, "kopf2", null, true); t.add_theme_constant_override("line_spacing", -2); v.add_child(t); if text != "": v.add_child(Stil.label(text, "hinweis", null, true))
+	_liste.add_child(k); Stil.herein(k, Vector2(60, 0)); var dauer := clampf(2.6 + (titel.length() + text.length()) * .045, 3.2, 8.0); k.lebt(dauer); k.vorbei.connect(func() -> void:
+		Stil.hinaus(k, Vector2(40, 0)); await get_tree().create_timer(.2, true, false, true).timeout; if not _warte.is_empty(): var w: Array = _warte.pop_front(); _toast_neu(w[0], w[1], w[2]))
+class ToastKarte extends PanelContainer:
+	signal vorbei
+	var f: Color; var gross := false; var zeit := 0.0; var ges := 1.0
+	func _init(farbe: Color, g := false) -> void: f = farbe; gross = g; add_theme_stylebox_override("panel", Stil.leer(18, 13, 18, 14)); custom_minimum_size = Vector2(430, 62); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func lebt(s: float) -> void: zeit = s; ges = s
+	func _process(dt: float) -> void: if zeit > 0.0: zeit -= dt / maxf(Engine.time_scale, .05); queue_redraw(); if zeit <= 0.0: vorbei.emit()
+	func _draw() -> void:
+		draw_style_box(Stil.box(Color(.055, .063, .078, .93 if not Stil.kontrast else 1.0), 8, Color(f, .45) if gross else Color(1, 1, 1, .09)), Rect2(Vector2.ZERO, size)); draw_style_box(Stil.box(f, 2), Rect2(0, 10, 4, size.y - 20)); draw_rect(Rect2(14, size.y - 3, (size.x - 28) * clampf(zeit / ges, 0, 1), 2), Color(f, .55))
+
+# ------------------------------------------------------------------ Untertitel
+func sage(wer: String, text: String, sek: float) -> void:
+	if not bool(Game.settings.get("untertitel", true)) or text == "": return
+	_ordne(); while _sagt.get_child_count() > 2: var a := _sagt.get_child(0); _sagt.remove_child(a); a.queue_free()
+	for c in _sagt.get_children(): if c.get_meta("wer", "") == wer: _sagt.remove_child(c); c.queue_free()
+	var g: int = {klein = 18, normal = 22, gross = 29}.get(str(Game.settings.get("untertitel_g", "normal")), 22); var m := CenterContainer.new(); m.mouse_filter = MOUSE_FILTER_IGNORE; m.set_meta("wer", wer); _sagt.add_child(m); var k := B.Flaeche.new(12, Color(.03, .035, .045, .78), 8); k.linie = Color(0, 0, 0, 0); k.innen_rand(20, 9); m.add_child(k); var r := B.reihe(12); k.add_child(r)
+	if wer != "": var w := Stil.label(wer, "kopf2", Stil.AKZENT if wer == "Leonie" else (Color("#8db8ff") if wer.begins_with("Polizei") or wer.begins_with("Streife") else Stil.AKZENT_HELL)); w.add_theme_font_size_override("font_size", g + 2); w.size_flags_vertical = SIZE_SHRINK_BEGIN; r.add_child(w)
+	var breit := Stil.inter().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x; var platz := _sagt.size.x - 80.0 - Z.breite(wer, Stil.kopf(), g + 2); var t := Stil.label(text, "text", null, breit > platz); t.add_theme_font_size_override("font_size", g); t.custom_minimum_size.x = minf(breit + 2, platz); r.add_child(t)
+	Stil.herein(m, Vector2(0, 10), 0.0, Stil.KURZ); await get_tree().create_timer(maxf(sek, 1.4 + text.length() * .045), true, false, true).timeout; if is_instance_valid(m) and m.is_inside_tree(): Stil.hinaus(m, Vector2(0, 6))
+
+# ------------------------------------------------------------------ Balken in der Mitte
+func balken(titel: String, text: String, f: Color, sym: String, sek := 3.4) -> void:
+	B.leeren(_mitte); var q := Quer.new(); q.titel = titel; q.text = text; q.f = f; q.sym = sym; q.set_anchors_preset(PRESET_FULL_RECT); _mitte.add_child(q); await get_tree().create_timer(sek, true, false, true).timeout; if is_instance_valid(q) and q.is_inside_tree(): Stil.hinaus(q, Vector2.ZERO, Stil.LANG)
+class Quer extends Control:
+	var titel := ""; var text := ""; var f := Color.WHITE; var sym := ""; var t := 0.0
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(dt: float) -> void: t += dt / maxf(Engine.time_scale, .05); queue_redraw(); if t > .6: set_process(false)
+	func _draw() -> void:
+		var e := Stil.sanft(t / .32) if not Stil.ruhig else 1.0; var y := size.y * .30; var h := 104.0; var m := size.x * .5; var b := 640.0 * e; var n := PackedColorArray([Color(.03, .035, .045, 0), Color(.03, .035, .045, .9), Color(.03, .035, .045, .9), Color(.03, .035, .045, 0)]); var xs := [m - b, m - b * .55, m + b * .55, m + b]
+		for i in 3: draw_polygon(PackedVector2Array([Vector2(xs[i], y - h * .5), Vector2(xs[i + 1], y - h * .5), Vector2(xs[i + 1], y + h * .5), Vector2(xs[i], y + h * .5)]), PackedColorArray([n[i], n[i + 1], n[i + 1], n[i]]))
+		draw_rect(Rect2(m - b * .5, y - h * .5, b, 3), f); var bt := Z.breite(titel, Stil.gross(), 50); var a := smoothstep(.3, 1.0, e); Sym.male(self, sym, Vector2(m - bt * .5 - 36, y - 12), 40, Color(f, a)); Z.schreibe(self, titel, Vector2(m + 4, y + 6), Stil.gross(), 50, Color(Stil.TEXT, a), 1); Z.schreibe(self, text, Vector2(m, y + 36), Stil.inter(600), 20, Color(Stil.TEXT2, a), 1)
+func _blitz() -> void:
+	if Stil.ruhig: return
+	var c := ColorRect.new(); c.color = Color(1, .96, .93); c.set_anchors_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE; c.modulate.a = .8; add_child(c); var t := Stil.zug(c); t.tween_property(c, "modulate:a", 0.0, .45); t.chain().tween_callback(c.queue_free)
+
+# ------------------------------------------------------------------ Abrechnung nach einem Auftrag
+func _auftrag_ende(d: Dictionary, ok: bool) -> void:
+	if Game.in_menu: return
+	var j := get_tree().get_first_node_in_group("jobs"); var l: Dictionary = j.get("letztes") if ok and d.get("quelle", "") == "jobs" and not d.get("wette", false) and j and j.get("letztes") is Dictionary else {}
+	if l.is_empty(): balken(str(d.get("titel_ende", "GESCHAFFT" if ok else "NICHT GESCHAFFT")), str(d.get("text_ende", d.get("grund", d.get("titel", "")))), Stil.gut() if ok else Stil.schlecht(), "haken" if ok else "zu"); return
+	abrechnung(l)
+func abrechnung(l: Dictionary) -> void:
+	B.leeren(_mitte); var k := B.Flaeche.new(28, Color(.045, .052, .066, .94), 12); k.custom_minimum_size.x = 520; k.set_anchors_preset(PRESET_CENTER_TOP); k.grow_horizontal = GROW_DIRECTION_BOTH; k.position.y = size.y * .16; _mitte.add_child(k); k.set_anchors_and_offsets_preset(PRESET_CENTER_TOP); k.offset_top = size.y * .16; _ergebnis = k; var v := B.spalte(9); k.add_child(v)
+	v.add_child(Stil.label("AUFTRAG FERTIG", "klein", Stil.AKZENT)); v.add_child(Stil.label(str(l.get("titel", "")), "titel2", null, true)); var s := B.reihe(6); v.add_child(s)
+	for i in 5: var st := Sym.rect("stern" if i < int(l.get("sterne", 0)) else "stern_leer", 30, Stil.AKZENT if i < int(l.get("sterne", 0)) else Stil.TEXT3); s.add_child(st); Stil.herein(st, Vector2(0, -14), .25 + i * .09)
+	if str(l.get("spruch", "")) != "": v.add_child(Stil.label("„%s“ %s" % [l.spruch, ("– " + str(l.get("wer", ""))) if str(l.get("wer", "")) != "" else ""], "hinweis", null, true))
+	v.add_child(B.trenner()); for z: Array in l.get("zeilen", []): var r := B.reihe(); r.add_child(Stil.label(str(z[0]), "text", Stil.TEXT2)); r.add_child(B.fuell()); r.add_child(Stil.label(Stil.plus(int(z[1])), "zahl2")); v.add_child(r)
+	v.add_child(B.trenner()); var g := B.reihe(); g.add_child(Stil.label("Zusammen", "kopf")); g.add_child(B.fuell()); g.add_child(Stil.label(Stil.plus(int(l.get("summe", 0))), "zahl", Stil.AKZENT)); v.add_child(g); if int(l.get("ruf", 0)) != 0: v.add_child(Stil.label("Ruf %+d" % int(l.ruf), "leise"))
+	Stil.herein(k, Vector2(0, -24)); await get_tree().create_timer(6.5, true, false, true).timeout; if is_instance_valid(k) and k.is_inside_tree(): Stil.hinaus(k, Vector2(0, -16))

@@ -45,7 +45,7 @@ var _wunsch := 0.0
 var _roll := 0.0; var _rollv := 0.0; var _nick := 0.0; var _nickv := 0.0; var _hub := 0.0; var _hubv := 0.0
 var rad_y := [0.0, 0.0, 0.0, 0.0]              ## Bodenhoehe je Rad: vl, vr, hl, hr
 var rad_dreh := 0.0
-var _w_basis := Vector2.ZERO; var _w_n := Vector2.RIGHT; var _w_b := 3.0; var _w_seite := -1.0; var _w_t := 0.0; var _w_wechsel := 0
+var _w_basis := Vector2.ZERO; var _w_n := Vector2.RIGHT; var _w_b := 3.0; var _w_seite := -1.0; var _w_t := 0.0; var _w_wechsel := 0; var _w_weg := 0.0
 var _halt_i := -1; var _halt_ok := -1
 var _q := PhysicsShapeQueryParameters3D.new(); var _kugel := SphereShape3D.new()
 var _t_plan := 0.0; var _t_seh := 0.0; var _frei_t := 0.0
@@ -261,7 +261,7 @@ func _wenden_an(_r: Vector2) -> void:
 	if wendet != 0: return
 	var i := clampi(int(s), 0, linie.n() - 2); var r := linie.richtung(i + 3); var o := _rechts_jetzt(float(i)); _w_n = Vector2(-r.y, r.x)
 	_w_basis = linie.p[i] - _w_n * o; _w_b = _breite(float(i)) + 0.75; _w_seite = 1.0 if h.cross(_w_basis - p) > 0.0 else -1.0
-	wendet = 1; _w_t = 0.0; _w_wechsel = 0; versatz = 0.0; _vz = 0.0; zaehler.wenden += 1
+	wendet = 1; _w_t = 0.0; _w_wechsel = 0; _w_weg = 0.0; versatz = 0.0; _vz = 0.0; zaehler.wenden += 1
 
 func _wenden(dt: float) -> void:
 	_w_t += dt; s = _naechster(mitte(), 0, mini(linie.n() - 1, int(s) + 25)); var r := linie.richtung(int(s) + 3); var w := h.angle_to(r)
@@ -273,13 +273,15 @@ func _wenden(dt: float) -> void:
 		if absf(l) > _w_b and signf(l) == signf(vor_l): stopp = true
 		zu = maxf(zu, absf(l))
 	if not stopp and _pruef(vorn + fahrt * 0.75, 0.8): stopp = true
+	_w_weg += absf(v) * dt
+	if wendet == -1 and (_w_weg > 4.6 or absf(w) < 0.95 and _w_weg > 1.6): stopp = true                      # beim Zuruecksetzen reicht ein kurzes Stueck
 	var z := _w_seite * LENK_MAX * dir
 	if absf(w) < 1.4 and wendet == 1: z = clampf(w * 1.3, -LENK_MAX, LENK_MAX)
 	lenk = move_toward(lenk, z, 1.7 * dt)
 	if stopp or _w_wechsel == 1:
 		_wunsch = 0.0; _w_wechsel = 1
-		if absf(v) < 0.15: wendet = -wendet; _w_wechsel = 0
-	else: _wunsch = 2.6 * dir if wendet == 1 else -2.1
+		if absf(v) < 0.15: wendet = -wendet; _w_wechsel = 0; _w_weg = 0.0
+	else: _wunsch = (3.4 if sonder else 2.6) * dir if wendet == 1 else (-2.9 if sonder else -2.1)
 
 func _platz_hinten() -> bool: return _pruef(p - h * (HECK + 1.6), 0.9) == null
 func _rueckwaerts(dt: float) -> void:

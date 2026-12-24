@@ -5,7 +5,9 @@ const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
 	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd",
+	jobs = "res://scripts/jobs/jobs.gd", showroom = "res://scripts/shop/showroom.gd", spaetschicht = "res://scripts/shop/spaetschicht.gd",
 }
+const ORTE := ["showroom", "spaetschicht"]  ## eigene Raeume, nach der Welt gebaut
 const START := Vector2(15, 975)            ## Marktplatz
 ## Kamerafahrten hinter dem Hauptmenue: [von, nach, Blickziel von, Blickziel nach, Sekunden]; y = Meter ueber Gelaende
 const MENU_SHOTS := [
@@ -41,15 +43,18 @@ func _ready() -> void:
 	world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
 	if ui and ui.has_method("show_loading"): ui.show_loading(world)
 	await world.build()
-	mod.missions = _mk("missions", true)
-	if mod.missions and mod.missions.has_method("build"): await mod.missions.build(world)
+	for k in ORTE + ["missions", "jobs"]:
+		var n := _mk(k, true)
+		if n and n.has_method("build"): await n.build(world)
 	mod.net = _mk("net")
 	Events.graphics_changed.emit(Game.settings.preset)
 	_to_menu()
 
 func _mk(k: String, pausable := false) -> Node:
 	if not ResourceLoader.exists(P[k]): push_warning("Modul fehlt: " + k); return null
-	var n: Node = load(P[k]).new(); n.name = k
+	var skript: Script = load(P[k])
+	if skript == null or not skript.can_instantiate(): push_error("Modul defekt: " + k); return null
+	var n: Node = skript.new(); n.name = k
 	if pausable: n.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(n); mod[k] = n; return n
 

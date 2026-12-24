@@ -45,7 +45,8 @@ var _g := Vector3.ZERO                                                  ## gegla
 var _rute := {}                                                         ## Biegung der Ruten: name -> {p, w, q, u}
 var _kette := PackedVector3Array(); var _kalt := PackedVector3Array()
 var _wuerfel := [[Vector2(.06, 0), Vector2.ZERO], [Vector2(-.05, .04), Vector2.ZERO]]
-var _lauf := 0.0; var _lauf_s := 0; var _lauf_n := 0.0
+var _lauf := 0.0; var _lauf_s := 0; var _lauf_n := 0.0; var _faden := [0.0, 0.0]
+var vorschau_blinker := 0                                               ## Werkstatt: -1 links, 1 rechts, 2 beide, 0 = selbst
 var _rad := 0.0; var _rad_w := 0.0; var _tri := 0.0; var _tri_w := 0.0; var _glut := 0.0; var _schub := 0.0
 var _km := 0.0; var _zeiger := 0.0
 var _flicker: OmniLight3D
@@ -89,6 +90,9 @@ func _anbauen(va: Dictionary) -> void:
 	if va.blinker in ["mini", "lauflicht"]:
 		var b := "blinker__" + str(va.blinker); if va.verkleidung != "voll": _nimm("blinker", b + "__l", "anb_blinker_vl"); _nimm("blinker", b + "__r", "anb_blinker_vr")
 		_nimm("blinker", b + "__r", "anb_blinker_hl", PI); _nimm("blinker", b + "__l", "anb_blinker_hr", PI)
+		if va.blinker == "lauflicht":
+			for n: Node3D in _slot.get("blinker", []):
+				var mi := n as MeshInstance3D; if mi: var i := 1 if _ruhe(mi).origin.x > 0.0 else 0; mi.set_meta("lauf_i", i); mi.set_surface_override_material(_flaeche(mi, "lauf"), _mat(["lauf_l", "lauf_r"][i]))
 	if not va.gepaeck in ["stock", "ohne"]: _nimm("gepaeck", "gepaeck__" + va.gepaeck, "anb_gepaeck")
 	match va.verkleidung:
 		"windschild", "cockpit": _nimm("verkleidung", "verkleidung__" + va.verkleidung, "anb_verkleidung")
@@ -103,9 +107,36 @@ func _anbauen(va: Dictionary) -> void:
 	if va.fussrasten != "stock": _nimm("fussrasten", "fussrasten__%s__l" % va.fussrasten, "anb_raste_l"); _nimm("fussrasten", "fussrasten__%s__r" % va.fussrasten, "anb_raste_r")
 	if va.buegel != "ohne": _nimm("buegel", "buegel__" + va.buegel, "anb_buegel")
 	if va.tacho != "stock": _tacho(va.tacho)
-	_deko(str(va.deko), hoch if kasten else Vector3.ZERO); _extra(str(va.extra), kasten, hoch, va)
+	_leuchten(); _deko(str(va.deko), hoch if kasten else Vector3.ZERO); _extra(str(va.extra), kasten, hoch, va)
 	quelle.free()
 	for s: String in _weg: if _weg[s]: verlust(s, true)
+
+## Rueckleuchten und Blinker (Serie und Bausatz): Shader mit Spiegel und Birne, Blinker links/rechts getrennt schaltbar
+func _leuchten() -> void:
+	var sh := _lade(SH + "licht.gdshader") as Shader; if sh == null: return
+	for k: Array in [["licht_hinten", Color(.60, .012, .010), Color(1, .022, .012), 2.6], ["blinker", Color(.86, .27, .015), Color(1, .33, .02), 3.0]]:
+		var m := v.mats.get(k[0]) as ShaderMaterial; if m == null: continue
+		if m.shader != sh: m.shader = sh; m.set_shader_parameter("farbe", k[1]); m.set_shader_parameter("schein", k[2]); m.set_shader_parameter("kraft", k[3])
+	var l := []; for n: String in v.kn: if n.begins_with("ruecklicht__") or n.begins_with("blinker__"): l.append(v.kn[n])
+	for q: String in ["ruecklicht", "blinker", "verkleidung", "gepaeck"]: l.append_array(_slot.get(q, []))
+	for n: Node in l:
+		for x: Node in [n] + n.find_children("*", "MeshInstance3D", true, false): if x is MeshInstance3D: _leuchte(x as MeshInstance3D)
+
+func _leuchte(mi: MeshInstance3D) -> void:
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i); if m == null or not m.resource_name in ["licht_hinten", "blinker"]: continue
+		var key := "leuchte%d_%d" % [mi.mesh.get_instance_id(), i]
+		if not _res.has(key):
+			var a := Vector3(9, 9, 9); var b := -a; for p: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]: a = a.min(p); b = b.max(p)
+			var g := b - a; var q := (a + b) * .5; var r := maxf(minf(g.x, g.y) * .5, .012); if absf(g.z) > maxf(g.x, .03): r = g.y * .5
+			_res[key] = [Vector3(q.x, q.y, q.z), r, g]
+		var o: Array = _res[key]; var hinten := m.resource_name == "licht_hinten"; var na := String(mi.name); var w := float(o[1])
+		if na.contains("__led"): w = -1.0
+		elif na.begins_with("gepaeck"): w = 0.0
+		elif na.contains("verkleidung"): w = -2.0
+		var ort: Vector3 = o[0]; ort.z += (o[2] as Vector3).z * .5 * (-1.0 if hinten or na.contains("__h") else 1.0); mi.set_instance_shader_parameter("birne", Vector4(ort.x, ort.y, ort.z, w))
+		var e := mi.get_parent(); var x := mi.position.x; if e != _modell and e is Node3D and not v.kn.has(na): x = _ruhe(mi).origin.x
+		if not hinten: mi.set_instance_shader_parameter("seite", 0.0 if na.contains("verkleidung") else signf(x))
 
 func _kennzeichen(va: Dictionary) -> void:
 	var art := str(va.kennzeichen); if art == "ohne": return
@@ -156,7 +187,9 @@ func _extra(art: String, kasten: bool, hoch: Vector3, va: Dictionary) -> void:
 			if d is MeshInstance3D: (d as MeshInstance3D).material_overlay = _mat("glut")
 			_flicker = OmniLight3D.new(); _flicker.light_color = Color(1, .48, .16); _flicker.omni_range = 3.2; _flicker.light_energy = 0.0; _flicker.visible = false; _flicker.distance_fade_enabled = true; _flicker.distance_fade_begin = 60.0; d.add_child(_flicker); _flicker.position = Vector3(0, .206, .45)
 		"sprung":
-			if not kasten: _nimm("extra", "extra__sprung", "anb_extra")
+			if not kasten:
+				var g := _nimm("extra", "extra__sprung", "anb_extra")
+				if g: for x: String in ["zyl", "stange"]: var k := g.get_node_or_null("extra__sprung__" + x) as Node3D; if k: k.free()                # sitzen einzeln an den Federbeinen
 			_zylinder(kasten)
 
 ## Huepf-Zylinder neben die Federbeine: oben fest am Rahmen, unten auf der Schwinge
@@ -385,7 +418,7 @@ func update_state(st: Variant, dt: float) -> void:
 	var kraft := _g + bas.inverse() * Vector3(0, 9.81, 0)                       # Gegenkraft: so zieht es an haengenden Teilen (nach unten = -kraft)
 	for k: String in _rute: _rute_schwingen(k, _rute[k], lv, dt, float(st.rpm) if bool(st.engine_on) else 0.0)
 	if _slot.has("deko") and str(v.varianten.get("deko", "")) == "wuerfel": _wuerfel_schwingen(kraft, lv, dt)
-	if mats.has("lauf"): _lauflicht(st, fahrt, dt)
+	_blinken(st, fahrt, dt)
 	if _slot.has("tacho"): _tachos(st, fahrt, dt)
 	if not _zyl.is_empty(): _zyl_stellen()
 	_antrieb(st, r, dt)
@@ -433,18 +466,25 @@ func _wuerfel_schwingen(kraft: Vector3, lv: Vector3, dt: float) -> void:
 		d[1] += ((z - d[0]) * w0 * w0 - d[1] * .55 + stoss) * dt; d[0] = ((d[0] as Vector2) + d[1] * dt).limit_length(1.5)
 		var n := w.get_node_or_null("deko__wuerfel__" + ["a", "b"][i]) as Node3D; if n: n.basis = Basis(Vector3.BACK, d[0].x) * Basis(Vector3.RIGHT, -d[0].y) * Basis(Vector3.UP, float(n.get_meta("drall", 0.0)) + d[0].x * .6)
 
-func _lauflicht(st: Variant, fahrt: float, dt: float) -> void:
+## Blinker: setzt sich vor engen Kurven und beim Abbiegen selbst, Warnblinker nach einem Sturz. Relais 1,5 Hz mit Nachgluehen; Lauflicht fuellt sich von innen nach aussen
+func _blinken(st: Variant, fahrt: float, dt: float) -> void:
 	var seite := 0; var warn := bool(st.crashed); var l := float(st.steer) + float(st.lean) * .25
 	if absf(fahrt) < 11.0 and absf(l) > .16: seite = 1 if l > 0.0 else -1
+	if vorschau_blinker != 0: seite = vorschau_blinker; warn = absi(seite) > 1
 	if seite != 0: _lauf_s = seite; _lauf_n = .9
 	else: _lauf_n -= dt
 	if _lauf_n <= 0.0 and not warn: _lauf = 0.0
-	else: _lauf = fmod(_lauf + dt / .85, 1.0)
-	var f := clampf(_lauf / .42, 0.0, 1.0); var an := 1.0 if _lauf < .66 else 0.0
+	else: _lauf = fmod(_lauf + dt / .68, 1.0)
+	var aktiv := warn or _lauf_n > 0.0; var hell := aktiv and _lauf < .54
+	for i in 2:
+		var ein := hell and (warn or (_lauf_s > 0) == (i == 1)); _faden[i] = lerpf(_faden[i], 1.0 if ein else 0.0, 1.0 - exp(-dt * (30.0 if ein else 16.0)))
+	if v.mats.has("blinker"):
+		var m := v.mats.blinker as ShaderMaterial; m.set_shader_parameter("an_l", _faden[0]); m.set_shader_parameter("an_r", _faden[1])
+	if not mats.has("lauf"): return
 	for n: Node3D in _slot.get("blinker", []):
-		var rechts := n.get_parent() != null and (v.global_transform.affine_inverse() * n.global_transform).origin.x > 0.0 if n.is_inside_tree() else n.position.x > 0.0; var q := "lauf_r" if rechts else "lauf_l"; var m := _mat(q) as ShaderMaterial
-		var mi := n as MeshInstance3D; if mi and mi.get_meta("lauf", "") != q: mi.set_surface_override_material(_flaeche(mi, "lauf"), m); mi.set_meta("lauf", q)
-		var ein := warn or _lauf_n > 0.0 and (_lauf_s > 0) == rechts; m.set_shader_parameter("fuellung", f); m.set_shader_parameter("an", an if ein else 0.0); m.set_shader_parameter("tag", .5 if bool(st.headlight) and not ein else .12)
+		var mi := n as MeshInstance3D; if mi == null or not mi.has_meta("lauf_i"): continue
+		var i := int(mi.get_meta("lauf_i")); var q := ["lauf_l", "lauf_r"][i] as String; var m := _mat(q) as ShaderMaterial
+		m.set_shader_parameter("fuellung", clampf(_lauf / .36, 0.0, 1.0)); m.set_shader_parameter("an", 1.0 if hell and (warn or (_lauf_s > 0) == (i == 1)) else 0.0); m.set_shader_parameter("tag", .5 if v.get("_licht") != null and float(v._licht) > .1 and not aktiv else .10)
 
 func _tachos(st: Variant, fahrt: float, dt: float) -> void:
 	_km += absf(fahrt) * dt * .001; var rel := clampf(float(st.rpm) / maxf(1.0, float(st.rpm_max)), 0.0, 1.1); var heiss := rel > .93 and fmod(_t, .12) < .07; var an := 1.0 if bool(st.engine_on) or bool(st.headlight) else .0

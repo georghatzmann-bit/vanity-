@@ -8,6 +8,7 @@ const Strecke := preload("res://scripts/jobs/strecke.gd")
 const HOF := Vector2(-162, 429)
 const ANZAHL := 8
 ## name, Wert (Minutenloehne), Modellknoten aus dem S51-Modell oder eigenes Teil, Groesse, Lage
+const WERT := 1.12                         ## Minutenloehne-Aufschlag auf alle Funde
 const DINGE := [
 	["Verrosteter Auspuff", 2.0, "auspuff__stock", 1.0], ["Alter Zylinder", 2.5, "zylinder__stock", 1.0], ["Krummer Lenker", 1.6, "lenker__stock", 1.0], ["Felge mit Moos", 2.3, "felgen__stock__h", 1.0], ["Sitzbank mit Mausnest", 1.6, "sitzbank__stock", 1.0],
 	["Scheinwerfer ohne Glas", 1.8, "scheinwerfer__stock", 1.0], ["Federbein", 1.8, "daempfer__stock", 1.0], ["Alu-Felge, fast rund", 3.0, "felgen__alu__h", 1.0], ["Resonanzauspuff mit Loch", 2.9, "auspuff__resonanz", 1.0], ["Vergaser aus dem Bach", 2.4, "vergaser__21", 1.0], ["Reifen, einer von vieren", 1.4, "reifen__gelaende__h", 1.0], ["Kotflügel mit Beule", 1.6, "kotfluegel__stock__h", 1.0]]
@@ -63,7 +64,7 @@ func abgeben() -> bool:
 	var n: int = fach().sack.size(); fach().sack = []; fach().verdient = int(fach().verdient) + w; j.konto.buche(w, "Schrott verkauft (%d Teile)" % n, "schrott"); j.gib_ruf(2 * n); j._klang("kasse"); Events.toast.emit("Wertstoffhof: +" + W.geld(w), "%d Teile abgegeben. Metall ist gerade teuer." % n, "money"); Game.save(); j.melden(); return true
 
 func _nimm(i: int) -> void:
-	var f := fach(); var q: Dictionary = f.liste[i]; var d: Array = DINGE[int(q.id)]; q.weg = true; var w := W.rund(W.rate(j.level) * float(d[1])); j.zaehl("schrott"); if j.tagesauftrag: j.tagesauftrag.melde("schrott")
+	var f := fach(); var q: Dictionary = f.liste[i]; var d: Array = DINGE[int(q.id)]; q.weg = true; var w := W.rund(W.rate(j.level) * float(d[1]) * WERT); j.zaehl("schrott"); if j.tagesauftrag: j.tagesauftrag.melde("schrott")
 	if _da.has(i) and is_instance_valid(_da[i]): _da[i].queue_free()
 	_da.erase(i); j._klang("teil_einbau")
 	if q.schatz:                                                        # seltener Fund: ein echtes Teil, runtergekommen aber brauchbar
@@ -109,7 +110,7 @@ func _weg() -> void:
 func _hinlegen(q: Dictionary) -> Node3D:
 	if DisplayServer.get_name() == "headless": return null
 	var n := Node3D.new(); add_child(n); var o := Vector2(q.ort[0], q.ort[1]); n.global_position = Vector3(o.x, Strecke.hoehe(o), o.y); n.rotation.y = float(q.dreh); var d: Array = DINGE[int(q.id)]
-	var t := modell(str(d[2])); n.add_child(t)
+	var t := modell(str(d[2])); t.position.y += .045; n.add_child(t)
 	var hx := Strecke.hoehe(o + Vector2(.5, 0)) - Strecke.hoehe(o - Vector2(.5, 0)); var hz := Strecke.hoehe(o + Vector2(0, .5)) - Strecke.hoehe(o - Vector2(0, .5)); n.global_basis = Basis(Vector3(0, 0, 1), atan(hx)) * Basis(Vector3(1, 0, 0), -atan(hz)) * n.global_basis
 	var m: Node3D = load("res://scripts/jobs/marker.gd").make("fund", Color("#ffcf5a"), ""); m.radius = .9; m.set("saeule", false); m.kraft = .5; n.add_child(m); return n
 
@@ -125,11 +126,13 @@ static func modell(knoten: String) -> Node3D:
 		var x := Transform3D(); var u: Node = m; while u != k: x = (u as Node3D).transform * x; u = u.get_parent()
 		var b := x * m.mesh.get_aabb(); box = b if erst else box.merge(b); erst = false; m.visible = true; m.visibility_range_end = 130.0
 		for i in m.mesh.get_surface_count():
-			var a: Material = m.mesh.surface_get_material(i); var mn := str(a.resource_name) if a else ""; m.set_surface_override_material(i, _rostig(mn, F))
+			var a: Material = m.mesh.surface_get_material(i); var mn := str(a.resource_name) if a else ""; m.set_surface_override_material(i, _rostig(knoten.get_slice("__", 0) + "/" + mn, F))
 	aus.add_child(k); var g := box.size; var dreh := Basis()                     # duennste Achse nach oben
 	if g.x <= g.y and g.x <= g.z: dreh = Basis(Vector3.BACK, PI * .5)
 	elif g.z <= g.y and g.z <= g.x: dreh = Basis(Vector3.RIGHT, PI * .5)
 	k.transform = Transform3D(dreh, Vector3.ZERO); var bb := k.transform * box; k.position = -bb.get_center() + Vector3(0, bb.size.y * .5 - .025, 0); return aus
 static func _rostig(n: String, F: GDScript) -> Material:
 	if n in _teile: return _teile[n]
-	var m: ShaderMaterial = F.material(.75).duplicate(); var weich := n.contains("gummi") or n.contains("reifen") or n.contains("sitz") or n.contains("plastik"); m.set_shader_parameter("rost", .15 if weich else .72); m.set_shader_parameter("grund", Color(.10, .10, .10) if weich else (Color(.42, .16, .10) if n.begins_with("lack") else Color(.62, .60, .57))); _teile[n] = m; return m
+	var m: ShaderMaterial = F.material(.75).duplicate(); var weich := n.begins_with("reifen") or n.begins_with("sitzbank"); var glas := n.contains("glas") or n.contains("licht"); var lack := n.contains("lack") or n.begins_with("kotfluegel"); var alu := n.begins_with("zylinder") or n.begins_with("vergaser") or n.begins_with("felgen")
+	m.set_shader_parameter("rost", .06 if weich or glas else (.45 if alu else .72)); m.set_shader_parameter("fest", .20 if weich else (.95 if glas else (.50 if lack else .72 if alu else .90)))
+	m.set_shader_parameter("grund", Color(.115, .11, .105) if weich else (Color(.34, .36, .35) if glas else (Color(.36, .13, .09) if lack else (Color(.56, .555, .53) if alu else Color(.40, .385, .365))))); _teile[n] = m; return m

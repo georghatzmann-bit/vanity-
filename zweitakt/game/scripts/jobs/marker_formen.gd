@@ -154,6 +154,11 @@ func _torte() -> void:
 		var r: float = t[0]; var y: float = t[1]; var h: float = t[2]; dreh([[.001, y], [r, y], [r, y + h - .03], [r - .03, y + h], [.001, y + h]], WEISS, .55); var g := PackedVector3Array(); for i in 48: var w := TAU * i / 48; g.append(Vector3(cos(w) * r, y + h - .02 - absf(sin(w * 6.0)) * .055, sin(w) * r))
 		rohr(g, .032, f, .7, true)
 	kugel(Vector3(0, .37, 0), .075, ROT, .95); rohr(PackedVector3Array([Vector3(0, .43, 0), Vector3(.03, .49, 0), Vector3(.09, .53, 0)]), .012, GRUEN.darkened(.3), .3)
+func _eis() -> void:                                                     # drei Eiswuerfel, einer obendrauf
+	for q: Array in [[Vector3(-.25, -.21, .05), .30, .10], [Vector3(.24, -.22, -.03), -.42, -.08], [Vector3(.0, .20, .03), .82, .16]]:
+		var o := x; x = x * Transform3D(Basis(Vector3.UP, q[1]) * Basis(Vector3.RIGHT, .18) * Basis(Vector3.BACK, q[2]), q[0]); kiste(Vector3.ZERO, Vector3(.43, .43, .43), f.lerp(WEISS, .08), .075, .97); kiste(Vector3(0, 0, 0), Vector3(.30, .30, .434), f.lerp(WEISS, .55), .05, .97)
+		kiste(Vector3(-.09, .10, .2185), Vector3(.10, .05, .008), WEISS, .003, .9); x = o
+	for q: Vector3 in [Vector3(-.50, -.38, .16), Vector3(.52, -.40, .12)]: kugel(q, .05, f, .97, Vector3(1.2, .6, 1.2))
 func _kiste() -> void:
 	var alt := x; x = x.rotated_local(Vector3.RIGHT, .34).rotated_local(Vector3.UP, .55); kiste(Vector3(0, -.40, 0), Vector3(.82, .05, .58), f.darkened(.25))
 	for z: float in [-.28, .28]: kiste(Vector3(0, -.29, z), Vector3(.84, .18, .05), f); kiste(Vector3(0, .0, z), Vector3(.84, .11, .05), f)

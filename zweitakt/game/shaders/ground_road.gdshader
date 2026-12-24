@@ -11,13 +11,13 @@ void fragment() {
 	vec3 bn = normalize(wn); vec3 tint = tint_at(p); vec4 c1 = texture(crack_tex, p / 12.0), c2 = texture(crack_tex, vec2(p.y, -p.x) / 19.7 + .37), lo = texture(crack_tex, p / 67.0);
 	float sp = .42, ro, ao = 1.0;
 	// ---- Grundmischung
-	float old = clamp(.35 + age * .75 + (lo.b - .5) * .9, 0.0, 1.0); old = mix(old, .35, hwy);
+	float old = clamp(.16 + age * .62 + (lo.b - .5) * .7 - smoothstep(2.6, 3.8, hw) * .14, 0.0, 1.0); old = mix(old, .35, hwy);
 	Lay a = lay_st(p, 9, 1.0), b = lay_st(p, 10, 1.15); float mb = smoothstep(.3, .7, old + (b.h - a.h) * .35);
 	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.066, .068, .072), vec3(.112, .110, .107), old) * mix(1.0, lum / .095, .45); 
 	vec3 alb = mix(recolor(a, 9, tgt), recolor(b, 10, tgt), mb); vec2 dn = mix(a.n, b.n, mb); ro = mix(a.r, b.r, mb); ao = mix(a.o, b.o, mb); float hh = mix(a.h, b.h, mb);
 	alb *= .86 + .28 * (lo.b * .5 + c1.b * .5);
 	// Netzrisse in alten Belaegen
-	float al = smoothstep(.60, .74, old * .5 + texture(crack_tex, p / 90.0 + .21).b * .62) * (1.0 - hwy);
+	float al = smoothstep(.70, .86, old * .5 + texture(crack_tex, p / 90.0 + .21).b * .62) * (1.0 - hwy) * .7;
 	if (al > .02 && nearf > .0) { Lay k = lay_st(p, 11, 1.0); alb = mix(alb, recolor(k, 11, tgt * .95), al); dn = mix(dn, k.n * 1.3, al); ao = mix(ao, k.o, al); ro = mix(ro, k.r, al); }
 	if (hwy > .5) { float sl = abs(fract((hw - 1.0 - t) / 3.6 + .0) - .0); sl = min(sl, 1.0 - sl) * 3.6; alb *= 1.0 - .16 * (1.0 - smoothstep(.02, .05, sl)) * nearf; }   // Fertigerbahn-Naht
 	// ---- Fahrspuren: vom Reifen poliert, Mitte mit Oelfahne
@@ -28,19 +28,19 @@ void fragment() {
 	float pm = 0.0, seam = 0.0, pnew = 0.0; float on = 1.0 - smoothstep(.02, .12, jf); on *= step(typ, .7) * (1.0 - hwy * .6);
 	if (on > .01) {
 		float wob = (c1.b - .5) * .10; vec2 q = vec2(s + wob, t + wob); vec2 cid = vec2(floor(s / 9.0), floor(age * 977.0)); vec2 h = hash22(cid), g = hash22(cid + 71.3);
-		if (h.x < mix(.03, .17, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); float d = box2(q - ce, hs); pm = 1.0 - smoothstep(-.01, .012, d); seam = 1.0 - smoothstep(.022, .038, abs(d)); pnew = g.y; }
+		if (h.x < mix(.02, .11, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); float d = box2(q - ce, hs); pm = 1.0 - smoothstep(-.01, .012, d); seam = 1.0 - smoothstep(.022, .038, abs(d)); pnew = g.y; }
 		vec2 tid = vec2(floor(s / 54.0), cid.y + 13.0); vec2 u = hash22(tid);                             // Laengsgraben
-		if (u.x < .22 && hw > 2.2) { float d = box2(q - vec2((tid.x + .5) * 54.0, (u.y * 1.3 - .65) * hw), vec2(20.0 + 6.0 * u.x, .42)); float m = 1.0 - smoothstep(-.01, .012, d); seam = max(seam * (1.0 - m), 1.0 - smoothstep(.022, .038, abs(d))); pm = max(pm, m); pnew = mix(pnew, .35 + u.y * .4, m); }
-		vec2 v = hash22(tid + 5.7); if (v.x < .38) { float d = abs(q.x - (tid.x + .1 + .8 * v.y) * 54.0) - .38; float m = 1.0 - smoothstep(-.01, .012, d); seam = max(seam * (1.0 - m), 1.0 - smoothstep(.022, .038, abs(d))); pm = max(pm, m); pnew = mix(pnew, v.y, m); }
+		if (u.x < .14 && hw > 2.2) { float d = box2(q - vec2((tid.x + .5) * 54.0, (u.y * 1.3 - .65) * hw), vec2(20.0 + 6.0 * u.x, .42)); float m = 1.0 - smoothstep(-.01, .012, d); seam = max(seam * (1.0 - m), 1.0 - smoothstep(.022, .038, abs(d))); pm = max(pm, m); pnew = mix(pnew, .35 + u.y * .4, m); }
+		vec2 v = hash22(tid + 5.7); if (v.x < .24) { float d = abs(q.x - (tid.x + .1 + .8 * v.y) * 54.0) - .38; float m = 1.0 - smoothstep(-.01, .012, d); seam = max(seam * (1.0 - m), 1.0 - smoothstep(.022, .038, abs(d))); pm = max(pm, m); pnew = mix(pnew, v.y, m); }
 		pm *= on; seam *= on;
 	}
 	if (pm > .01) { Lay k = lay_st(p + 7.7, 9, .72); vec3 pc = mix(tgt * .70, tgt * 1.06, pnew) * (.88 + .28 * c2.b); alb = mix(alb, recolor(k, 9, pc), pm); dn = mix(dn, k.n * .8, pm); ro = mix(ro, k.r * .97, pm); ao = mix(ao, 1.0, pm); }
 	// ---- Risse und Bitumenverguss
-	float cz = smoothstep(.46, .60, texture(crack_tex, p / 83.0 + .13).b + (old - .6) * .25);   // Risse nur zonenweise -> keine sichtbare Wiederholung
+	float cz = smoothstep(.55, .72, texture(crack_tex, p / 83.0 + .13).b + (old - .6) * .30);   // Risse nur zonenweise -> keine sichtbare Wiederholung
 	float cr = cz * max(c1.r * smoothstep(.25, .8, old + .15), c2.r * smoothstep(.55, .95, old)) * (1.0 - pm * .9) * (1.0 - hwy * .9);
 	float bt = max(cz * max(smoothstep(.35, .95, c1.g) * step(.45, old), smoothstep(.35, .95, c2.g) * step(.7, old)) * (1.0 - pm) * (1.0 - hwy * .85), seam * .9);
-	alb = mix(alb, alb * .28, cr); ao *= 1.0 - .55 * cr; ro = mix(ro, 1.0, cr * .6); hh -= cr * .5;
-	alb = mix(alb, vec3(.022, .022, .024), bt * .72); ro = mix(ro, .46, bt); dn *= 1.0 - .7 * bt;
+	alb = mix(alb, alb * .46, cr); ao *= 1.0 - .40 * cr; ro = mix(ro, 1.0, cr * .6); hh -= cr * .5;
+	alb = mix(alb, vec3(.030, .030, .032), bt * .55); ro = mix(ro, .46, bt); dn *= 1.0 - .7 * bt;
 	float st = smoothstep(.78, .92, max(c1.b, c2.b)) * step(typ, .9); alb = mix(alb, alb * .55, st * .8); ro = mix(ro, ro * .72, st);
 	// ---- Rinne (Betonsteine) am Bordstein und Schmutz
 	float gut = town * step(.42, fract(age * 7.13)) * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(.315, .325, de));

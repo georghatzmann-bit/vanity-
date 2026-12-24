@@ -16,7 +16,7 @@ const PLAETZE := {
 	donut = {art = "donut", name = "Donut-Wette", wer = "Kreisel-Karle", wo = "Lidl-Parkplatz", von = Vector2(-211, 334), nach = Vector2(-211, 334), laenge = 0.0, farbe = "#ff7ad1", text = ["Der Asphalt hier ist noch viel zu sauber.", "Einmal rum ist Parken. Zweimal rum ist Kunst."]}}
 const GEWONNEN := ["Das zählt nicht, ich hatte Gegenwind!", "Okay. Okay! Morgen will ich Revanche.", "Wer hat dir denn DAS Moped gebaut?", "Hier, nimm. Und jetzt fahr, bevor ich weine."]
 const VERLOREN := ["Danke fürs Mittagessen!", "Das üben wir noch mal, gell?", "Schönes Moped. Zum Anschauen.", "Ich schick dir eine Postkarte vom Ziel."]
-const EINSATZ := [.9, 2.7, 4.6]                  ## Minutenloehne
+const EINSATZ := [1.0, 3.2, 5.4]                 ## Minutenloehne
 const NAH := 7.0
 
 var j: Node
@@ -48,7 +48,14 @@ func quote(id: String) -> float: return 2.2 if PLAETZE[id].art == "rennen" else 
 func _zufall(id: String, x := 0) -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.seed = hash("%s/%d/%d" % [id, j.tag, x]); return r
 
 ## Was zu schaffen ist: Meter, km/h oder Sekunden. Haengt am Ruf und am eigenen Moped, bleibt immer machbar.
+var _zc := {}                              ## Leistungsrechnung kostet ein paar ms: je Tag, Ruf und Umbau nur einmal
 func ziel(id: String) -> float:
+	var k := "%s/%d/%d/%d" % [id, j.tag, j.level, hash(Game.config().get("parts", {}))]
+	if not _zc.has(k):
+		if _zc.size() > 40: _zc.clear()
+		_zc[k] = _ziel(id)
+	return _zc[k]
+func _ziel(id: String) -> float:
 	var r := _zufall(id); var c := Game.config()
 	match str(PLAETZE[id].art):
 		"wheelie": return roundf([14.0, 24.0, 40.0, 65.0, 105.0][j.level - 1] * r.randf_range(.85, 1.15) * lerpf(.75, 1.2, clampf(float(Dyno.stats(c).get("wheelie_n", Dyno.stats(c).get("wheelie", .5))), 0, 1)))

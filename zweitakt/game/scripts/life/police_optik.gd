@@ -58,6 +58,7 @@ func _process(dt: float) -> void:
 	_t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
 	if _d < FIGUR_WEIT + 8.0: _figuren()
 	for f: Node3D in beamte: f.visible = _d < FIGUR_WEIT or not f.angekommen()
+	auto.puppe(beamte.is_empty() or not beamte[0].visible)
 	if beamte.size() == 2: _beamte(dt)
 
 func _global_nacht() -> float:
@@ -70,16 +71,16 @@ func _blaulicht(dt: float) -> void:
 		if w.sonder: for b: Array in BLITZE: if t >= b[0] and t < b[0] + b[1]: an = 1.0
 		blau[i] = an if an > blau[i] else lerpf(blau[i], an, 1.0 - exp(-dt * 34.0))                    # LED: sofort an, ganz kurzes Nachglimmen
 		if blau[i] < .004: blau[i] = 0.0
-	var nah := _d < LICHT_WEIT; var tag := lerpf(.35, 1.0, _nacht)
+	var nah := _d < LICHT_WEIT; var tag := lerpf(.09, 1.0, _nacht)                    # am hellen Tag sieht man fast nur die Hauben selbst
 	for i in 2:
 		var x: float = blau[i]; _licht[i].visible = nah and x > .01; _licht[i].light_energy = x * 5.5 * tag; _wand[i].visible = nah and x > .01 and _d < 110.0; _wand[i].light_energy = x * 26.0 * tag; _wand[i].shadow_enabled = _d < 45.0 and _nacht > .3 and int(Game.settings.get("quality", 2)) >= 2
 	for i in 4: var x: float = blau[i % 2] if i < 2 else blau[1 - i % 2]; _blend[i].visible = x > .01; if x > .01: (_blend[i].material_override as ShaderMaterial).set_shader_parameter("staerke", x * (lerpf(1.6, 3.4, _nacht) if i < 2 else lerpf(.8, 1.6, _nacht)))
 	auto.blaulicht(blau[0], blau[1])
 
 func _leuchten(dt: float) -> void:
-	var an := not w.parken or w.sonder; var licht := an and (_nacht > .12 or w.sonder); _schein.visible = licht and _nacht > .05 and _d < 160.0; _schein.light_energy = 13.0 * _nacht; _schein.shadow_enabled = _d < 35.0
+	var an: bool = not w.parken or w.sonder; var licht: bool = an and (_nacht > .12 or w.sonder); _schein.visible = licht and _nacht > .05 and _d < 160.0; _schein.light_energy = 13.0 * _nacht; _schein.shadow_enabled = _d < 35.0
 	_bremst = w.bremse > .12 and an; _rueck.visible = _d < 60.0 and _nacht > .1 and (licht or _bremst); _rueck.light_energy = (1.0 if _bremst else .22) * _nacht
-	var bl := fposmod(_t, .70) < .37; var bv: int = w.blinker; auto.leuchten(licht, an, _bremst, bl and bv != 1 and bv != 0, bl and bv != -1 and bv != 0, w.v < -.05)
+	var bv: int = w.blinker; auto.sonder(w.sonder); auto.leuchten(licht, an, _bremst, bv == -1 or bv == 2, bv == 1 or bv == 2, w.v < -.05)
 	auto.anzeige(("STOP" if fposmod(_t, 2.2) < 1.3 else "FOLGEN") if bool(w.get_meta("kelle", false)) or w.sonder and _z != "drin" else "")
 
 # ================================================================ Klang
@@ -112,18 +113,21 @@ func _beamte(dt: float) -> void:
 	if _z == "drin": b.ziel_blick = Game.player if gesehen else null; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
 	b.kelle_raus = 0.0; var q: Vector2 = b.ort(); _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v)
 	match _z:
-		"raus": if _zt > .55: b.stelle(_welt2(TUER), _w2(Vector2(1, -.5))); _z = "hin"; _zt = 0.0; _koll.collision_layer = 8; _weg_hin(b)
+		"raus":
+			if _zt > .55: b.stelle(_welt2(TUER), _w2(Vector2(1, -.5))); _z = "hin"; _zt = 0.0; _koll.collision_layer = 8; _weg_hin(b)
 		"hin":
 			if _zt > .5: _tuer_z = 0.0
 			if _naechste and is_instance_valid(_moped): b.ziel_blick = _moped
 			if b.angekommen(): _z = "da"; _zt = 0.0; b.tu("gruss")
-		"da": if _zt > 1.75 and b.modus == "gruss": b.tu("schauen")
+		"da":
+			if _zt > 1.75 and b.modus == "gruss": b.tu("schauen")
 			elif _zt > 3.1 and b.modus == "schauen": b.tu("schreiben")
 		"zeigt": if _zt > 1.6 and b.modus == "abriss": b.tu("stehen")
 		"zurueck":
 			if q.distance_to(_welt2(TUER)) < 1.6 and _tuer_z < 1.0: _tuer_z = 1.0; _klapp(.0)
 			if b.angekommen(): _z = "rein"; _zt = 0.0; _koll.collision_layer = 0; b.position = auto.punkte.get("sitz_beifahrer", SITZ.beifahrer); b.sitze("beifahrer"); b.transform = Transform3D(Basis(), auto.punkte.get("sitz_beifahrer", SITZ.beifahrer))
-		"rein": if _zt > .35: _tuer_z = 0.0
+		"rein":
+			if _zt > .35: _tuer_z = 0.0
 			if _zt > .8: _z = "drin"; _klapp(1.0)
 
 func _w2(l: Vector2) -> Vector2: var r := Vector2(-w.h.y, w.h.x); return (r * l.x - w.h * l.y).normalized()

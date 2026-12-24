@@ -1,4 +1,6 @@
-"""Zweirad-Haendler (Finkenweg) und Tuning-Werkstatt 2-TAKT SCHMIEDE - frei erfunden, liebevoll eingerichtet."""
+"""Zweirad-Haendler (Finkenweg) - frei erfunden, liebevoll eingerichtet.
+schmiede(): alte Tuning-Werkstatt "2-TAKT SCHMIEDE" - steht seit ERWEITERUNG 3 NICHT mehr in der Welt. Die Bausteine (Hebebuehne, Pruefstand, Werkzeugwand ...)
+bleiben als Vorlage fuer die Spaetschicht; gebaut wird sie nur auf ausdruecklichen Aufruf: python3 wz_haendler.py schmiede"""
 from wz_alt import *
 from wz_fahrzeug import *
 OR=srgb('#ff6a13');RT=srgb('#a3221c');MG=srgb('#7fae93');CR=srgb('#efe6d0');HO=srgb('#a87a4c')
@@ -296,4 +298,4 @@ def schmiede():
     return schreibe(b,'schmiede')
 if __name__=='__main__':
     import sys
-    for n in sys.argv[1:] or('haendler','schmiede'):globals()[n]()
+    for n in sys.argv[1:] or('haendler',):globals()[n]()

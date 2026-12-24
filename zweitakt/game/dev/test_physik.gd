@@ -32,10 +32,12 @@ func _run() -> void:
 	for s in ["stunt", "crash", "wheelie_live"]: root.get_node("Events").connect(s, func(a = null, c = null, d = null): if s != "wheelie_live": events.append([s, a, c, d]))
 	Eingabe.setup(); _terrain(); await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var all := ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "stoppie", "burnout", "drift", "bordstein", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "sozius", "hang", "schwalbe", "zufall"]
-	var only: Array = Array(str(args.only).split(",")) if args.has("only") else all
+	var only: Array = Array(str(args.only).split(",")) if args.has("only") else liste()
 	for n in only: t0 = Time.get_ticks_msec(); print("\n== ", n); events.clear(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
+
+## Reihenfolge ohne --only (test_wheelie.gd erbt alles und hat eine eigene Liste)
+func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "stoppie", "burnout", "drift", "bordstein", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "sozius", "hang", "schwalbe", "zufall"]
 
 func ok(name: String, cond: bool, info := "") -> void:
 	checks += 1; if not cond: fails += 1

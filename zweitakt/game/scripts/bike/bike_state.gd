@@ -33,6 +33,10 @@ var airborne := false
 var air_time := 0.0
 var wheelie := false
 var stoppie := false
+var wheelie_art := ""                   ## womit das Vorderrad hochkam: "gas" | "kupplung" | "" (kein Wheelie)
+var clutch_kick := 0.0                  ## 0..1 Kupplung ist gerade geschnalzt (Schlag im Antrieb), klingt in 0,4 s ab. Fuer Kamera, Ton, Rauch, Verschleiss
+var shift_hint := 0.0                   ## 0..1 Handschaltung: Zeit zum Hochschalten (Drehzahl-Blitz); bei Automatik immer 0
+var automatik := true                   ## false = Handschaltung
 var nitro := 0.0                        ## 0..1 aktiv
 var crashed := false
 var body_x := 0.0                       ## Fahrer-Gewicht seitlich -1..1

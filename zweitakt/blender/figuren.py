@@ -41,7 +41,7 @@ def vier(W):
 def stoff(w):
     os.makedirs(CA, exist_ok=True); m = Mensch(SPEC[w]); K = KLEID[w]; V = m.V[:m.nb]; gew = koerpergewichte(m); P, N = wolke(V, m.bf); WP = gew(P, k=4); t = time.time()
     fus = WP[:, [m.bi[b] for b in ("foot_l", "foot_r", "ball_l", "ball_r")]].sum(1); P = P + N * (.012 * glatt(.2, .8, fus))[:, None]; hand = WP[:, [m.bi[b] for b in HANDK + ["hand_l", "hand_r"]]].sum(1); P -= N * (.004 * hand)[:, None]
-    p0 = Pose(m); ruhe_normalen(m, p0); p0.fk(); p1 = sitzpose(m, w); S0 = MASS["sitz"] if w == "fahrer" else MASS["psitz"]; sitz = dict(b=.13, y0=S0[1] - .25, y1=S0[1] + .22, z=S0[2]); ruhe = lambda k: (P, N, None)
+    p0 = Pose(m); ruhe_normalen(m, p0); p0.fk(); p1 = sitzpose(m, KLEID[w].get("basis", w)); S0 = MASS["sitz"] if KLEID[w].get("basis", w) == "fahrer" else MASS["psitz"]; sitz = dict(b=.13, y0=S0[1] - .25, y1=S0[1] + .22, z=S0[2]); ruhe = lambda k: (P, N, None)
     H = hose(m, **K["hose"]); H.lauf(36, ruhe, naehen=30, th=.004, g=2.0, daempf=.97, mu=.5, pins=bund_pins(m, H)); H.lauf(34, ruhe, th=.004, mu=.6, pins=bund_pins(m, H)); h0 = H.verschweissen(H.X)
     ablauf(m, H, P, N, WP, p0, p1, 45, 24, sitz, bund=True, th=.004, mu=.5); h1 = H.verschweissen(H.X); np.savez(f"{CA}/{w}_hose", X0=h0, X1=h1, UV=H.UV, wurzel=H.wurzel, info=json.dumps({k: v for k, v in H.info.items() if not isinstance(v, np.ndarray)}), teile=json.dumps({k: [int(g[0, 0]), *g.shape] for k, g in H.P.items()})); print(w, "Hose", round(time.time() - t), "s")
     # Jacke ueber Koerper mit Pulli + Hosenbund
@@ -56,7 +56,7 @@ def nur_kapuze(w):
     m = Mensch(SPEC[w]); P, N = wolke(m.V[:m.nb], m.bf); WP = koerpergewichte(m)(P, k=4); kapuzen(w, m, P, N, WP, np.load(f"{CA}/{w}_jacke.npz")["X0"], jacke(m, **KLEID[w]["jacke"]).Q)
 
 def kapuzen(w, m, P, N, WP, j0, JQ):
-    k = kapuze(m, steh=.040 if w == "fahrer" else .022, r0=.080 if w == "fahrer" else .076); kopf = WP[:, m.bi["head"]] > .4; NJ = normalen(j0, JQ); PP = np.concatenate([P[~kopf], j0]); NN = np.concatenate([N[~kopf], NJ])
+    k = kapuze(m, steh=.040 if KLEID[w].get("basis", w) == "fahrer" else .022, r0=.080 if KLEID[w].get("basis", w) == "fahrer" else .076); kopf = WP[:, m.bi["head"]] > .4; NJ = normalen(j0, JQ); PP = np.concatenate([P[~kopf], j0]); NN = np.concatenate([N[~kopf], NJ])
     k.lauf(56, lambda i: (PP, NN, None), naehen=12, th=.007, mu=.7, daempf=.97, rself=.0085, wind=lambda i: np.array([0, -6. if i < 26 else 0, 0])); np.savez(f"{CA}/{w}_kapuze", X0=k.verschweissen(k.X), UV=k.UV, wurzel=k.wurzel, info="{}", teile=json.dumps({"k": [0, *k.P["k"].shape]})); print(w, "Kapuze")
 
 if __name__ == "__main__":
@@ -66,6 +66,9 @@ if __name__ == "__main__":
         for w in wer: stoff(w)
     if "kapuze" in st:
         for w in wer: nur_kapuze(w)
+    if "haarprobe" in st:
+        import figuren_bau
+        for w in wer: figuren_bau.haarprobe(w)
     if "bau" in st:
         import figuren_bau
         for w in wer: figuren_bau.bau(w)

@@ -3,10 +3,13 @@ extends RefCounted
 ##   curve(cfg)            [(Drehzahl, PS, Nm)]  mit vollem Turbo-Druck
 ##   stats(cfg)            alle Werte fuer Balken und Karten; *_n = 0..1. Dazu passung, hitze, stil, polizei, laden, komfort
 ##   hinweise(cfg)         [{text, art}] Tipps zur Abstimmung (Kruemmer, Vergaser, Kupplung, Hitze ...) in einfachen Worten
+##   wheelie_art(cfg)      Satz fuer Werkstatt/Handy, z. B. "Wheelie: nur mit Kupplung". wheelie_stufe(cfg) = 0 nur Kupplung, 1 Gas + Gewicht, 2 Gas reicht
 ##   vergleich(cfg, teil)  {vorher, nachher, plus: {ps, nm, vmax ...}}  fuer die Vorschau vor dem Kauf
 const Motor := preload("res://scripts/bike/engine.gd")
 const G := 9.81
 const FAHRER := 75.0
+const GAS_REICHT := 1.02
+const GEWICHT_REICHT := 0.58
 
 ## [Vector3(Drehzahl, PS, Nm), ...] von Leerlauf bis Drehzahlgrenze
 static func curve(cfg: Dictionary) -> Array[Vector3]:
@@ -75,6 +78,15 @@ static func stats(cfg: Dictionary) -> Dictionary:
 		gelaende_n = clampf((float(p.grip_off) - 0.6) / 1.0 * 0.6 + (float(p.fw_v) - 0.10) / 0.16 * 0.4, 0.0, 1.0), bremse_n = clampf(brake / 1.25, 0.0, 1.0), wheelie_n = w,
 		fahrwerk_n = clampf((float(p.fw_v) - 0.09) / 0.17 * 0.5 + (float(p.zug_h) - 800.0) / 1600.0 * 0.5, 0.0, 1.0),
 	}
+
+## Wie viel fehlt zum Wheelie? Zugkraft im 1. Gang gegen das, was das Vorderrad ganz ohne Hilfe hebt (1 = Gas reicht). Gleiche Rechnung wie die Fahrphysik.
+static func hebt(cfg: Dictionary) -> float:
+	var p := Motor.params(cfg); var nm := 0.0; var n := 0.0; var m := float(p.masse) + FAHRER; var h := float(p.radstand) * 0.5
+	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
+	var y := (float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe)) / m; var z := h - (float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m
+	return Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z)
+static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 2 if x >= GAS_REICHT else (1 if x >= GEWICHT_REICHT else 0)
+static func wheelie_art(cfg: Dictionary) -> String: return ["Wheelie: nur mit Kupplung", "Wheelie: Gas und Gewicht nach hinten", "Wheelie: Gas reicht"][wheelie_stufe(cfg)]
 
 static func hinweise(cfg: Dictionary) -> Array: return Motor.hinweise(Motor.params(cfg))
 

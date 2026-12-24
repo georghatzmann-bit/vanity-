@@ -13,6 +13,8 @@ extends Node3D
 ##          schaden(slot, menge 0..1, grund) fuer andere Module · tilgen(betrag) angeschriebenes Geld zurueckzahlen · bestrafe(id) Defekt sofort ausloesen (Tests, Story)
 ## ANDERE MOPEDS  zustand/defekte/kosten/reparieren/teile/dauer nehmen als letzten Wert eine Moped-id.
 ## SIGNALE  warnung(d) · defekt(d) · geflickt(d) · repariert(slot) · geaendert (irgendwas neu, z. B. fuer Balken)
+## ANSCHLUSS: bike.gd legt den Knoten "verschleiss" in setup() an und ruft neu(); _rechne() gibt die Faktoren mit bike.faktoren(faktor) weiter, dort und in engine.gd verschleiss(f) wirken sie.
+## Leihmopeds (Probefahrt, Auftraege), Menue und fremde Mopeds: Pause, nichts nutzt ab, nichts heilt. Neues Moped: SCHON_S Fahrzeit lang geht nichts kaputt.
 ## `rabatt` 0..1 auf den Arbeitslohn setzt die Spaetschicht. `sperre` = true: es geht nichts Neues kaputt (Tutorial, Zwischenszenen).
 
 signal warnung(d: Dictionary)
@@ -25,10 +27,11 @@ const SFX := "res://scripts/audio/sfx.gd"                      ## erst bei Bedar
 const DATEI := "res://data/defekte.json"
 ## tempo = wie schnell alles altert · klein/gross = Mindestabstand in s Fahrzeit · warn = Vorwarnzeit-Faktor · gleichzeitig = offene Defekte · sturz = Schonzeit nach Sturzschaden
 const STUFE := {
-	locker = {tempo = 0.95, klein = 1080.0, gross = 4800.0, warn = 1.5, gleichzeitig = 2, klemmer = 0.55, sturz = 840.0, je_sturz = 1},
+	locker = {tempo = 0.95, klein = 1200.0, gross = 4800.0, warn = 1.5, gleichzeitig = 2, klemmer = 0.55, sturz = 1620.0, je_sturz = 1},
 	realistisch = {tempo = 1.8, klein = 420.0, gross = 1800.0, warn = 1.0, gleichzeitig = 4, klemmer = 1.0, sturz = 180.0, je_sturz = 2}}
 const HALTBAR := [1.0, 1.15, 1.3, 1.5, 1.7, 1.95, 2.2]       ## je Teile-Stufe, einzelne Teile stehen in der JSON
-const SCHON_KM := 2.5                                          ## ganz am Anfang der Karriere passiert nichts
+const SCHON_S := 1200.0                                        ## die ersten 20 min Fahrzeit mit einem neuen Moped geht nichts kaputt, ausser nach einem schweren Sturz
+const SCHWER := 7.0                                            ## so hart (Einheit "sturz", Aufprall ab etwa 8,5 m/s, also mit 50 gegen die Wand) muss er dann sein
 const KREDIT := 400                                            ## so viel schreibt die Spaetschicht an; was dich liegen laesst, repariert sie trotzdem
 const TILGUNG := 0.25                                          ## Anteil jeder Einnahme, der auf die Serviette geht
 const EINGESTELLT_KM := 90.0                                   ## so lange haelt die gute Einstellung aus der Werkstatt
@@ -62,7 +65,8 @@ var _flick := ""; var _losgelassen := true; var _hinweis_t := 0.0
 var _licht_war := true; var _licht_gemerkt := false; var _flacker := 0.0; var _heck_aus := false
 var _sagt_t := 0.0; var _gesagt: Array = []
 var _ton := {}; var _ton_t := 0.0; var _frng := RandomNumberGenerator.new()
-var _tilgt := false; var _rauch: Node3D
+var _tilgt := false; var _rohr: Node3D; var _rz := 0.0; var _rauchart := "blau"
+var _knaelle := 0.0; var _kratzer := 0.0; var _kr_alt := 0.0; var _ruecke := 0; var _kick_t := 0.0; var _steht := 0.0; var _schob := 0.0; var _anhaenger := false
 
 # ------------------------------------------------------------------------------------------------ Daten
 static func daten() -> Dictionary:
@@ -93,7 +97,7 @@ func modus() -> String:
 func _stufe() -> Dictionary: return STUFE.get(modus(), STUFE.locker)
 
 # ------------------------------------------------------------------------------------------------ Aufbau
-func _init() -> void: add_to_group("verschleiss"); name = "Verschleiss"; daten(); _frng.seed = 5
+func _init() -> void: add_to_group("verschleiss"); name = "verschleiss"; daten(); _frng.seed = 5
 func _ready() -> void:
 	if b == null: b = get_parent() as RigidBody3D
 	var ev := get_node_or_null("/root/Events"); if ev == null: return
@@ -110,7 +114,11 @@ func laeuft() -> bool:
 	if modus() == "aus": return false
 	if _von_hand: return true
 	var g := _spiel(); if g == null or b == null or not is_same(g.player, b) or b.remote or (not immer and not (b.drive as Dictionary).is_empty()): return false
-	return g.state.get("bikes", {}).has(b.cfg.get("bike", ""))
+	return g.state.get("bikes", {}).has(b.cfg.get("bike", "")) and not _geliehen()
+## Leihmoped (Probefahrt, Auftrag "Tonis Umbau"): da geht nichts kaputt, und am eigenen aendert sich nichts
+func _geliehen() -> bool:
+	if b.cfg.get("leihe", false): return true
+	var j := get_tree().get_first_node_in_group("jobs"); return j != null and j.get("_leih_an") == true
 
 func _binde(conf: Dictionary) -> void:
 	_conf = conf; moped = str(conf.get("bike", "s51")); _qual.clear(); _summe.clear(); _flick = ""; fortschritt = 0.0
@@ -119,16 +127,16 @@ func _binde(conf: Dictionary) -> void:
 	if neu: conf.pannen = {v = 1, saat = randi() % 1000000 if not stumm else hash(moped) % 1000000}
 	_f = conf.pannen
 	for k: String in ["last", "schwelle", "n", "teile", "weg", "lager", "ersatz"]: if not _f.get(k) is Dictionary: _f[k] = {}
-	for k: String in ["saat", "km", "ruhe", "gross", "sturz", "geduld", "gut"]: if not (_f.get(k) is float or _f.get(k) is int): _f[k] = 0.0
+	for k: String in ["saat", "km", "zeit", "ruhe", "gross", "sturz", "geduld", "gut"]: if not (_f.get(k) is float or _f.get(k) is int): _f[k] = 0.0
 	if not _f.get("liste") is Array: _f.liste = []
 	_f.liste = (_f.liste as Array).filter(func(e: Variant) -> bool: return e is Dictionary and _def_id.has(e.get("id", "")) and int(e.get("stufe", 0)) in [1, 2, 3])
 	for e: Dictionary in _f.liste: e.merge({rest = 0.0, start = 10.0, flick = 0})
 	if neu:
-		var z0 := _markt_moped()                                                  # Moped vom Gebrauchtmarkt: alles schon etwas muede
+		var z0 := _markt_moped(); if z0 < 0.97: _f.zeit = SCHON_S * 0.6                                                  # Moped vom Gebrauchtmarkt: alles schon etwas muede
 		for x: Dictionary in _def:
 			_rng.seed = hash([_f.saat, x.id]); _schwelle(x.id)
 			if z0 < 0.97 and not _conf.zustand.has(x.slot): _conf.zustand[x.slot] = snappedf(clampf(z0 + _rng.randf_range(-0.12, 0.10), 0.3, 1.0), 0.001)
-			_f.last[x.id] = float(x.get("start", _rng.randf_range(0.0, 0.32))) * float(_f.schwelle[x.id]) if x.get("art", "") != "sturz" else _rng.randf_range(0.0, 0.7) * float(_f.schwelle[x.id])
+			_f.last[x.id] = float(x.get("start", _rng.randf_range(0.0, 0.32))) * float(_f.schwelle[x.id]) if x.get("art", "") != "sturz" else _rng.randf_range(0.0, 0.8) * float(_f.schwelle[x.id])
 			_alt_start(x)
 	_teile_pruefen(); _rechne()
 
@@ -170,31 +178,41 @@ func _physics_process(dt: float) -> void:
 	if b == null or _von_hand: return
 	# Spitzen zwischen zwei Messungen merken (billig: ein paar Vergleiche)
 	_smax_v = maxf(_smax_v, b.wf.s); _smax_h = maxf(_smax_h, b.wr.s); if b.wf.ob > 0 and b.wf.pen > _kante: _kante = b.wf.pen
+	var mo: RefCounted = b.motor; _knaelle += mo.knall_neu; if mo.kratzt > _kr_alt + 0.5: _kratzer += 1.0
+	_kr_alt = mo.kratzt
 	_t += dt; if _t < 0.1: return
 	var z := _t; _t = 0.0
 	if not laeuft():
-		if _an_war: _aus()
+		if modus() == "aus": _heile_alles()
+		elif _an_war: _ruhe()
 		return
 	var c: Dictionary = _spiel().state.bikes[b.cfg.bike]
 	if not is_same(c, _conf) or not _an_war: _an_war = true; _binde(c)
 	elif c.parts != _f.teile: _teile_pruefen(); _rechne()
 	_wirke(z); takt(z, _messen(z))
-	_flicken(z); _licht(z); _sagt_t -= z
+	_flicken(z); _licht(z); _liegen(z); _sagt_t -= z
 
-## Ausgeschaltet: alles wieder heil und genau wie frueher
-func _aus() -> void:
-	_an_war = false
+## Einstellung "aus": alles wieder heil und genau wie frueher (auch wenn der Schalter im Hauptmenue umgelegt wurde)
+func _heile_alles() -> void:
+	if not _an_war:
+		var g := _spiel(); if g == null or not is_same(g.player, b) or b.remote or _geliehen(): return
+		var c: Dictionary = g.state.get("bikes", {}).get(b.cfg.get("bike", ""), {}); var f: Variant = c.get("pannen"); if not f is Dictionary or not f.get("liste") is Array or not f.get("weg") is Dictionary or (f.liste as Array).is_empty() and (f.weg as Dictionary).is_empty(): return
+		_binde(c)
 	if not _f.is_empty():
 		for s: String in _f.weg.keys(): _wieder_dran(s)
 		for e: Dictionary in _f.liste: _f.last[e.id] = 0.0
 		_f.liste = []
+	_ruhe()
+## Pause (Menue, Leihmoped, Vorfuehrung): faehrt heil, der Spielstand bleibt, wie er ist
+func _ruhe() -> void:
+	_an_war = false; moped = ""
 	_flick = ""; fortschritt = 0.0; faktor = NEUTRAL.duplicate(); if b.has_method("faktoren"): b.faktoren(faktor)
 	if _licht_gemerkt: b.st.headlight = _licht_war; _licht_gemerkt = false
 	_heck_aus = false; _toene_aus(); _conf = {}; _f = {}; geaendert.emit()
 
 ## Neu aufgebautes Moped (bike.setup): Faktoren gelten weiter
 func neu() -> void:
-	_qual.clear(); if _an_war and b and b.has_method("faktoren"): b.faktoren(faktor)
+	_qual.clear(); _rohr = null; if _an_war and b and b.has_method("faktoren"): b.faktoren(faktor)
 
 ## Was ist in den letzten dt Sekunden passiert? Einheiten siehe defekte.json "_hilfe"
 func _messen(dt: float) -> Dictionary:
@@ -220,6 +238,8 @@ func _messen(dt: float) -> Dictionary:
 			if m.slip and dw > 12.0: u.schleifen = mi * clampf(dw / 260.0, 0.0, 1.6) * clampf(m.clutch_cap / maxf(float(p.kupplung_nm), 1.0), 0.0, 1.0)
 		u.ruetteln = mi * (clampf((n - 4200.0) / 3400.0, 0.0, 1.6) * 0.7 + (0.5 if b.wr.rough > 0.002 and v > 4.0 else 0.0))
 		if s.headlight: u.licht = mi
+	if _knaelle > 0.0: u.knallen = _knaelle * clampf(m.nm_peak / (float(p.kupplung_nm) * 0.6), 0.5, 2.0); _knaelle = 0.0      # Kupplung schnalzen lassen: Schlag auf Kupplung, Kette, Getriebe
+	if _kratzer > 0.0: u.kratzen = _kratzer; _kratzer = 0.0
 	if m.gear != _gang:
 		if _gang >= 0 and v > 1.0: u.schalten = 0.01; if m.throttle > 0.8 and s.clutch < 0.5: u.schalt_hart = 0.004
 		_gang = m.gear
@@ -251,10 +271,10 @@ func takt(dt: float, u: Dictionary) -> void:
 	if u.has("landung") and _f.liste.any(func(e: Dictionary) -> bool: return int(e.stufe) == 3): _flick_ruck(float(u.landung))
 	_pruef += dt; if _pruef < 0.5: return
 	var zeit := _pruef; _pruef = 0.0; var fahrt := float(_summe.get("fahrt", 0.0)); var km := float(_summe.get("km", 0.0)); var st := _stufe()
-	_f.km = float(_f.km) + km; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
+	_f.km = float(_f.km) + km; _f.zeit = float(_f.zeit) + fahrt; var schon: bool = _f.zeit < SCHON_S; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
 	for k: String in ["ruhe", "gross", "sturz"]: _f[k] = maxf(0.0, float(_f[k]) - fahrt)
 	_laufende(fahrt, km)
-	var tempo: float = float(st.tempo) * (0.85 if _f.gut > 0.0 else 1.0); var best := {}; var bw := 0.0; var sturz := float(_summe.get("sturz", 0.0)) > 0.0
+	var tempo: float = float(st.tempo) * (0.85 if _f.gut > 0.0 else 1.0); var best := {}; var bw := 0.0; var sturz := float(_summe.get("sturz", 0.0)) > (SCHWER if schon else 0.0)
 	var offen: int = (_f.liste as Array).filter(func(e: Dictionary) -> bool: return int(e.stufe) < 3).size()
 	var q := PackedFloat32Array(); q.resize(_urs.size()); for k: String in _summe: if _urs.has(k): q[_urs[k]] = _summe[k]
 	var lasten: Dictionary = _f.last; var zust: Dictionary = _conf.zustand
@@ -271,7 +291,7 @@ func takt(dt: float, u: Dictionary) -> void:
 		if x.has("vorher") and float(zust.get(s, 1.0)) > float(x.vorher): a *= 0.7
 		last = minf(last + a, g * 1.12); lasten[id] = last
 		if a > 0.0: zust[s] = clampf(float(zust.get(s, 1.0)) - a / g * float(x.abnutzung) * 0.62, 0.03, 1.0)
-		if last < g or sperre or _f.km < SCHON_KM: continue
+		if last < g or sperre or schon: continue
 		if x.has("vorher") and zustand(s) > float(x.vorher): continue
 		if x.get("art", "") == "sturz":
 			if not sturz and last < g * 1.1: continue
@@ -293,7 +313,7 @@ func _sturzschaden(st: Dictionary) -> void:
 	if _f.sturz > 0.0 or sperre: return
 	var k: Array = _def.filter(func(x: Dictionary) -> bool: return x.get("art", "") == "sturz" and float(_f.last.get(x.id, 0.0)) >= float(_f.schwelle.get(x.id, 1.0)) and not _f.weg.has(x.slot) and not _aktiv_im_slot(x.slot) and _teil(x.slot).get("visual", "") != "ohne")
 	k.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return float(_f.last[p.id]) / float(_f.schwelle[p.id]) > float(_f.last[q.id]) / float(_f.schwelle[q.id]))
-	for i in mini(k.size(), int(st.je_sturz)): _warne(k[i]); _f.sturz = st.sturz
+	for i in mini(k.size(), int(st.je_sturz)): _warne(k[i]); _f.sturz = st.sturz; _f.ruhe = maxf(float(_f.ruhe), float(st.klein) * 0.6)
 
 ## Warnungen laufen ab, Flicken halten nur ein paar Kilometer
 func _laufende(fahrt: float, km: float) -> void:
@@ -356,12 +376,13 @@ func _zeige(slot: String, v: String) -> void:
 
 # ------------------------------------------------------------------------------------------------ Wirkung
 func _rechne() -> void:
-	var f := NEUTRAL.duplicate(); var links := -1.0 if int(_f.get("saat", 0)) % 2 == 0 else 1.0
+	var f := NEUTRAL.duplicate(); _rauchart = "blau"; var links := -1.0 if int(_f.get("saat", 0)) % 2 == 0 else 1.0
 	for e: Dictionary in _f.liste:
 		var x := def(e.id); var w: Dictionary = x.wirkung
 		match int(e.stufe):
 			1: w = x.vorwarnung.wirkung
 			3: w = x.notreparatur.wirkung
+		if w.has("rauch") and x.get("rauchart", "blau") != "blau": _rauchart = x.rauchart
 		for k: String in w:
 			if NULLEN.has(k): f[NULLEN[k]] = 0.0; continue
 			var v := float(w[k])
@@ -407,9 +428,9 @@ func _zerbrich(x: Dictionary) -> void:
 	_klang({kette_riss = "ratsche", kolben_fresser = "aufprall_mittel", kw_lager = "aufprall_leicht", spiegel_ab = "glas", platt_h = "knall", platt_v = "knall", kennzeichen_ab = "staender", auspuff_halter = "gabel_schlag"}.get(x.id, "gabel_schlag"))
 
 ## Sturz: impact in m/s (Events.crash kommt nur vom Moped des Spielers)
-func _sturz(impact: float, _pos: Vector3) -> void:
-	if not laeuft() or _f.is_empty(): return
-	var h := clampf(pow(impact / 8.0, 3.2), 0.05, 8.0) * (1.0 / (1.0 + float(b.p.get("schutz", 0.0)) * 0.25) if b else 1.0)
+func _sturz(impact: float, pos: Vector3) -> void:
+	if not laeuft() or _f.is_empty() or b and pos.distance_squared_to(b.global_position) > 25.0: return
+	var h := clampf(pow(impact / 4.6, 3.2), 0.02, 12.0) * (1.0 / (1.0 + float(b.p.get("schutz", 0.0)) * 0.25) if b else 1.0)
 	_summe.sturz = float(_summe.get("sturz", 0.0)) + h; _pruef = 1.0
 
 # ------------------------------------------------------------------------------------------------ Lesen
@@ -531,22 +552,33 @@ func tilgen(betrag: int) -> int:
 	if schulden() == 0: _melde("Schulden bezahlt", "Die Serviette der Spätschicht ist leer.", "ok")
 	return x
 
-func ort_werkstatt() -> Vector3:
+## Stellplatz vor der Spaetschicht. Weiss die Karte es genauer, gilt die Karte (Zone "werkstatt")
+func platz_werkstatt() -> Transform3D:
+	var g := _spiel(); var w: Variant = g.get("world") if g else null
+	if is_instance_valid(w) and w.get("sys") is Dictionary:
+		var lm: Variant = w.sys.get("landmarks"); if is_instance_valid(lm) and lm.has_method("ort") and not (lm.ort("werkstatt") as Dictionary).is_empty(): return lm.spot("werkstatt")
 	var o: Array = _d.abschleppen.ort; var p := Vector3(o[0], 0, o[1]); var geo := get_node_or_null("/root/Geo") if is_inside_tree() else null
 	if geo and geo.has_method("height"): p.y = geo.height(p.x, p.z)
-	return p
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(_d.abschleppen.yaw))), p)
+func ort_werkstatt() -> Vector3: return platz_werkstatt().origin
 func kosten_abschleppen() -> int:
 	var km := 0.0; if b: var o := ort_werkstatt(); km = Vector2(b.global_position.x - o.x, b.global_position.z - o.z).length() / 1000.0
 	return roundi((float(_d.abschleppen.grund) + km * float(_d.abschleppen.je_km)) * (1.0 - clampf(rabatt, 0.0, 0.9) * 0.5))
 ## Holt dich ab und stellt das Moped vor die Spaetschicht. Geht immer, notfalls auf Pump. Nur nicht, wenn die Polizei hinter dir her ist.
 func abschleppen() -> bool:
-	if b == null or not laeuft(): return false
+	if b == null or not laeuft() or _anhaenger: return false
 	if _gesucht > 0: _melde("Jetzt nicht", "Die Polizei ist hinter dir her. Da kommt keiner mit dem Transporter.", "warn"); return false
 	if absf(b.st.speed) > 3.0: _melde("Erst anhalten", "Bleib stehen, dann holen sie dich ab.", "warn"); return false
 	var preis := kosten_abschleppen(); if not _zahle(preis, "Abschleppen", true, true): return false
-	var war := stumm; stumm = true; b.reset_upright(); stumm = war
-	b.teleport(ort_werkstatt(), deg_to_rad(float(_d.abschleppen.yaw)))
-	_melde("Abgeschleppt", "Dein Moped steht bei der Spätschicht. Kosten: %d Euro." % preis, "info"); _sprich("abschleppen"); return true
+	var ui := get_tree().get_first_node_in_group("ui"); _anhaenger = true
+	if ui and ui.has_method("abblende"): ui.abblende(_aufladen.bind(preis, ui))                # Bild kurz schwarz, dann steht das Moped da
+	else: _aufladen(preis, null)
+	return true
+func _aufladen(preis: int, ui: Node) -> void:
+	if ui and ui.has_method("schliesse_alle"): ui.schliesse_alle()
+	_klang("staender"); var x := platz_werkstatt(); var war := stumm; stumm = true; if b.st.crashed: b.reset_upright()
+	stumm = war; b.teleport(x.origin, x.basis.get_euler().y); _anhaenger = false; if ui: for i in 12: await get_tree().physics_frame
+	_melde("Abgeschleppt", "Dein Moped steht bei der Spätschicht. Kosten: %d Euro." % preis, "info"); _sprich("abschleppen")
 
 # ------------------------------------------------------------------------------------------------ Notreparatur am Strassenrand
 func _naechster() -> Dictionary:                                                     ## was man gerade flicken koennte: Liegenbleiber zuerst
@@ -557,14 +589,14 @@ func _naechster() -> Dictionary:                                                
 	return o
 ## fuers HUD: {} oder {id, name, text, taste, fortschritt 0..1, sekunden}
 func aktion() -> Dictionary:
-	if b == null or _f.is_empty() or absf(b.st.speed) > 0.8 or b.st.crashed or b.st.airborne: return {}
+	if b == null or _f.is_empty() or absf(b.st.speed) > 0.8 or b.st.crashed or b.st.airborne or not _zonen.is_empty(): return {}      # in einer Zone gehoert die Taste dem Laden
 	var e := _naechster(); if e.is_empty(): return {}
 	var x := def(e.id); return {id = x.id, name = x.name, text = x.notreparatur.text, taste = _taste(), fortschritt = fortschritt, sekunden = float(x.notreparatur.sekunden)}
 func _flicken(dt: float) -> void:
 	var a := aktion(); var drueckt: bool = b.input_enabled and InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren")
 	if immer and (b.drive as Dictionary).has("flicken"): drueckt = bool(b.drive.flicken)
 	if not drueckt: _losgelassen = true
-	if a.is_empty() or not drueckt or not _losgelassen or not _zonen.is_empty():
+	if a.is_empty() or not drueckt or not _losgelassen:
 		if _flick != "": _flick = ""; fortschritt = 0.0; geaendert.emit()
 		return
 	if _flick != a.id: _flick = a.id; fortschritt = 0.0
@@ -617,7 +649,7 @@ func _process(dt: float) -> void:
 	if _heck_aus and b.visual and b.visual.get("mats") is Dictionary and b.visual.mats.has("licht_hinten"):           # Birne tot, Bremslicht hat einen eigenen Faden
 		var br := 1.0 if b.st.brake_light else 0.0; (b.visual.mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", br * 1.4)
 		if b.visual.get("ruecklicht"): b.visual.ruecklicht.light_energy = br * 1.1
-	if DisplayServer.get_name() != "headless": _geraeusch(dt); _rauchen()
+	if DisplayServer.get_name() != "headless": _geraeusch(dt); _rauchen(dt)
 
 static var _sfx_s: GDScript
 static func _sfx() -> GDScript:
@@ -647,7 +679,32 @@ func _geraeusch(dt: float) -> void:
 func _klang(n: String, vol := 0.0, pitch := 1.0) -> void:
 	if stumm or b == null or not b.is_inside_tree() or DisplayServer.get_name() == "headless": return
 	_sfx().go(n, null if n.begins_with("ui_") else b.global_position + Vector3(0, 0.4, 0), vol, pitch)
-func _rauchen() -> void: pass
+## Qualm: blau = verbrennt Oel (Kerze, Kolbenring, Simmerring), weiss = heiss gelaufen oder undicht. Kommt zur normalen Zweitakt-Fahne dazu.
+func _rauchen(dt: float) -> void:
+	var g := _spiel(); var w: Variant = g.get("world"); if not is_instance_valid(w) or not w.get("sys") is Dictionary or not is_instance_valid(w.sys.get("fx")): return
+	var fx: Node = w.sys.fx; var st: RefCounted = b.st; var x: Transform3D = st.transform; var v: Vector3 = st.velocity; var r: float = faktor.rauch
+	if faktor.schleift > 0.0 and st.contact_r and st.lean > 0.35 and v.length() > 3.0 and st.surface_r in ["asphalt", "concrete", "cobble"]:      # der Auspuff haengt rechts herunter
+		_rz += dt * 9.0; if _rz >= 1.0: _rz = 0.0; fx.funken(x * Vector3(0.20, 0.07, 0.35), x.basis.z + Vector3.UP * 0.15, 4, 2.0 + v.length() * 0.3)
+	if r < 0.05 or not st.engine_on: return
+	if not is_instance_valid(_rohr): _rohr = b.visual.marker("fx_exhaust") if b.visual and b.visual.has_method("marker") else null
+	var p: Vector3 = _rohr.global_position if is_instance_valid(_rohr) else x * Vector3(0.16, 0.30, 0.90); var u := clampf(st.rpm / maxf(st.rpm_max, 1000.0), 0.0, 1.2)
+	var c := Color(0.55, 0.63, 0.80) if _rauchart == "blau" else Color(0.90, 0.91, 0.92); _rz += dt * r * (8.0 + 30.0 * clampf(st.load, 0.0, 1.0) + 14.0 * u)
+	while _rz >= 1.0:
+		_rz -= 1.0; c.a = clampf((0.14 + 0.30 * r) * _frng.randf_range(0.6, 1.2), 0.05, 0.55)
+		fx.rauch(p - v * dt * _frng.randf() + x.basis.z * 0.05, v * 0.20 + x.basis.z * (0.9 + 3.2 * u) + Vector3(_frng.randfn(0, 0.2), _frng.randfn(0.15, 0.15), _frng.randfn(0, 0.2)), _frng.randf_range(0.10, 0.17), c, _frng.randf_range(1.5, 3.0), 4.5)
+		if _rauchart == "weiss" and _frng.randf() < 0.35: fx.rauch(x * Vector3(_frng.randf_range(-0.08, 0.08), 0.46, -0.12), v * 0.6 + Vector3.UP * 0.6, 0.07, Color(0.92, 0.93, 0.94, 0.26), 1.2, 5.0)
+
+## Alles, was man beim Fahren nur spuert: Kette springt ueber, Lager ruettelt, Anlassversuche, Hinweis zum Schieben
+func _liegen(dt: float) -> void:
+	var m: RefCounted = b.motor; var v := absf(b.st.speed); _kick_t = maxf(0.0, _kick_t - dt)
+	if m.ruecke != _ruecke: _ruecke = m.ruecke; b.rumble(0.45); b.crash.shake(b, 0.10); _klang("schalt_klack", 2.0, _frng.randf_range(0.6, 0.8))
+	if faktor.ruettelt > 0.0 and b.st.engine_on: b.rumble(float(faktor.ruettelt) * clampf(b.st.rpm / 6000.0, 0.2, 1.0) * 0.6)
+	var ei: float = b.wf.eiert * float(b.wf.contact) + b.wr.eiert * float(b.wr.contact); if ei > 0.0 and v > 2.0: b.rumble(clampf(ei * 60.0, 0.0, 0.5) * (0.5 + 0.5 * sin(b.wf.angle)))      # eierndes Rad im Lenker
+	if not liegen() or b.st.crashed: _steht = 0.0; _schob = 0.0; return
+	if v < 0.6 and _flick == "": _steht += dt
+	if faktor.an < 0.5 and v < 0.6 and b._gas > 0.5 and _kick_t <= 0.0: _kick_t = 1.7; _klang("kick", -2.0, _frng.randf_range(0.92, 1.05))
+	if v > 0.8 and v < 3.2 and b._gas > 0.5: _schob += dt; if _schob > 2.5: _schob = -90.0; _sprich("schieben")
+	if _steht > 7.0 and _steht < 100.0: _steht = 100.0; b._hinweis("schieben", 3, "Keine Lust zu schrauben?", "Gas halten = schieben. Oder ruf mit dem Handy [%s] die Spätschicht, die holt dich ab." % b._taste("handy"))
 
 func _melde(titel: String, text: String, art: String) -> void:
 	if stumm or not is_inside_tree(): return

@@ -18,6 +18,8 @@ void fragment() {
 	float dreck = smoothstep(.45, .8, n3(op * 14.0) * .6 + n3(op * 47.0) * .4);
 	c *= mix(1.0, .84 + faser * .3, weit * (1.0 - gl * .8)); c = mix(c, c * vec3(.72, .67, .60), dreck * .30 * (1.0 - gl * .5));
 	float metall = step(.885, gl) * step(max(max(ec.r, ec.g), ec.b) - min(min(ec.r, ec.g), ec.b), .10);
-	float r = rost * smoothstep(.30, .62, n3(op * 21.0) * .55 + n3(op * 70.0) * .3 + rost * .22); c = mix(c, mix(vec3(.20, .065, .022), vec3(.34, .13, .045), faser), r); metall *= 1.0 - r;
+	// Rost: dichte Flecken mit dunklem Rand, darunter bleibt mattes altes Metall; Flugrost faerbt den Rest nur leicht
+	float rn = n3(op * 19.0) * .52 + n3(op * 64.0) * .30 + n3(op * 190.0) * .18; float r = clamp(rost * 1.35, 0.0, 1.0) * smoothstep(.62 - rost * .34, .80 - rost * .34, rn);
+	vec3 rf = mix(vec3(.105, .036, .016), vec3(.33, .125, .032), smoothstep(.30, .72, n3(op * 44.0) * .6 + n3(op * 130.0) * .4)); c = mix(c * mix(vec3(1.0), vec3(.86, .66, .50), rost * .6), rf, r); metall *= 1.0 - max(r, rost * .55);
 	ALBEDO = c; METALLIC = metall; ROUGHNESS = clamp(mix(mix(.88, .20, gl), .92, r) + (faser - .5) * .12 - wetness * .25, .06, 1.0); SPECULAR = .45;
 }

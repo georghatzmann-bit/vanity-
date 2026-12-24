@@ -13,7 +13,7 @@ vec4 lese(sampler2D t, vec2 uv, float f) { float i = floor(f), k = f - i; vec2 a
 void fragment() {
 	float f = clamp(mix(anfang, ende, feuer > .5 ? ic.x : pow(ic.x, .75)), 0.0, 62.0); vec4 a = lese(bild_a, UV, f), b = lese(bild_b, UV, f); l1 = vec4(a.rgb, b.r); l2 = vec4(b.g, b.b, b.a, 0.0); bool sp = fract(ic.y * 7.3) > .5 && feuer < .5; if (sp) l1.xy = l1.yx;
 	float z = texture(tiefe, SCREEN_UV).r; vec4 w = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0); float dz = VERTEX.z - w.z / w.w; float al = a.a * COLOR.a * smoothstep(0.0, weich * clamp(ic.w * 1.2, .08, 1.0), dz) * smoothstep(nah * .25, nah, -VERTEX.z);
-	al *= feuer > .5 ? 1.0 - smoothstep(.72, 1.0, ic.x) : smoothstep(0.0, .06, ic.x) * pow(1.0 - ic.x, 1.25); vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec2 us = vec2(cs.x * up.x + cs.y * up.y, -cs.y * up.x + cs.x * up.y);
+	al *= feuer > .5 ? 1.0 - smoothstep(.72, 1.0, ic.x) : smoothstep(0.0, .025, ic.x) * pow(1.0 - ic.x, 1.25); vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec2 us = vec2(cs.x * up.x + cs.y * up.y, -cs.y * up.x + cs.x * up.y);
 	float ob = mix(l1.w, l1.z, us.y * .5 + .5) * .7 + .3 * l2.y; float un = mix(l1.z, l1.w, us.y * .5 + .5); ALBEDO = COLOR.rgb; EMISSION = COLOR.rgb * (himmel * (.25 + .95 * ob) + erde * un * .6);
 	if (feuer > .5) { float h = l2.z * (1.0 - smoothstep(.1, .85, ic.x) * .75) * 1.15; ALBEDO = vec3(.10, .09, .085); EMISSION = ALBEDO * himmel + (vec3(1.0, .30, .055) * smoothstep(.22, .62, h) * 2.2 + vec3(1.0, .62, .22) * smoothstep(.52, .95, h) * 6.5) * COLOR.rgb; }
 	ALPHA = al; if (al < .003) discard;

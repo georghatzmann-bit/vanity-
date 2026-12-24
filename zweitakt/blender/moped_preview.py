@@ -83,3 +83,20 @@ def quick(nodes,out,cam,look,lens=60,w=1200,h=760,ss=2,ref=None,clay=False,hide=
     dif=env(n,np.full(len(n),1.))*.75*(ao*sh)[:,None];sp=env(R,ro)*(.15+.85*np.where(ro<.5,occ,.5+.5*occ))[:,None]*(.35+.65*ao[:,None]);F0=.04+(alb-.04)*me;F=F0+(1-F0)*(fr*(1-ro)**1.5)[:,None];c=alb*(1-me)*dif+F*sp
     if cc.any():c=c*(1-.04*cc[:,None])+env(R,np.full(len(n),.04))*(cc*(.04+.96*fr)*(.2+.8*occ))[:,None]
     img[hit]=c;img=img.reshape(H,W,3);x=img*1.25;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);x=np.clip(x,0,1)**(1/2.2);x=x.reshape(h,ss,w,ss,3).mean((1,3));Image.fromarray((x*255).astype(np.uint8)).save(out)
+def rueckseiten(nodes,blicke=40,pix=420,weit=1.35):
+    """Loecher finden: Godot zeigt nur Vorderseiten, das Schnellbild zeigt beide. Schaut aus vielen Richtungen (parallel) auf das Moped
+    und zaehlt Bildpunkte, an denen man zuerst eine Rueckseite trifft. -> [(cm2 je Blick, Knoten, Material, Mitte in mm)], groesste zuerst"""
+    from embreex import rtcore_scene as rs
+    from embreex.mesh_construction import TriangleMesh
+    Q=[];K=[];w=[]
+    for n in nodes:
+        for d in n.surf:
+            if d['mat'] in('glas','glas2'):continue
+            Q.append(d['V'][d['T']]*.001);K.append(np.full(len(d['T']),len(w)));w.append((n.name,d['mat']))
+    if not Q:return []
+    Q=np.concatenate(Q);K=np.concatenate(K);gn=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]);sc=rs.EmbreeScene();TriangleMesh(sc,Q.astype(np.float32));m=np.zeros(len(w));S=np.zeros((len(w),3));a=np.arange(blicke)+.5;z=1-1.6*a/blicke;ph=a*2.399963;c=np.array([0,0,.55])
+    k=(np.arange(pix)+.5)/pix*2*weit-weit;X,Y=[q.reshape(-1,1) for q in np.meshgrid(k,k)]
+    for zz,p in zip(z,ph):
+        d=-np.array([math.cos(p)*math.sqrt(1-zz*zz),math.sin(p)*math.sqrt(1-zz*zz),zz]);r=np.cross(d,[0,0,1.]);r/=np.linalg.norm(r);u=np.cross(r,d);O=(c-d*3+X*r+Y*u).astype(np.float32);q=sc.run(O,np.repeat(d[None],len(O),0).astype(np.float32),output=1);h=q['primID']>=0;i=q['primID'][h];b=(gn[i]@d)>1e-3*np.linalg.norm(gn[i],axis=1);i=i[b]
+        np.add.at(m,K[i],1);np.add.at(S,K[i],(O[h][b]+d*q['tfar'][h][b][:,None])*1000)
+    fl=(2*weit/pix*100)**2/blicke;return [(m[i]*fl,)+w[i]+(tuple((S[i]/m[i]).round().astype(int).tolist()),) for i in np.argsort(-m) if m[i]*fl>.02]

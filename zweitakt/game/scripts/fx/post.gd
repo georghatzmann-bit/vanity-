@@ -21,6 +21,7 @@ float schatten(vec3 w) {
 void main() {
 	ivec2 g = ivec2(gl_GlobalInvocationID.xy), s = imageSize(bild); if (any(greaterThanEqual(g, s))) return;
 	vec2 uv = (vec2(g) + .5) / vec2(s); float z = texelFetch(tiefe, g, 0).r; vec4 p = u.inv * vec4(uv * 2.0 - 1.0, max(z, 1e-7), 1.0); vec3 v = p.xyz / p.w; vec3 d = normalize(mat3(u.kam) * normalize(v)); float L = z <= 0.0 ? 9000.0 : length(v); vec3 cam = u.kam[3].xyz; vec4 c = imageLoad(bild, g);
+	if (any(isnan(c.rgb)) || any(isinf(c.rgb))) { vec4 k = vec4(0.0); for (int i = 0; i < 4; i++) { vec4 q = imageLoad(bild, clamp(g + ivec2(i < 2 ? i * 4 - 2 : 0, i < 2 ? 0 : i * 4 - 10), ivec2(0), s - 1)); if (!any(isnan(q)) && !any(isinf(q))) k += vec4(q.rgb, 1.0); } c = vec4(k.a > 0.0 ? k.rgb / k.a : vec3(0.0), 1.0); }      // ein fehlerhafter Bildpunkt wuerde sonst im Glanz zum weissen Fleck
 	if (z > 0.0 && u.wolke.z > .001) {      // Verhaeltnis zum Licht am Ort der Kamera (dort dimmt schon die Sonne selbst)
 		float h = schatten(cam + d * L), k = u.wolke.w; float f = (k + h) / (k + u.zug.w); f = mix(1.0, f, u.wolke.z * smoothstep(12.0, 60.0, L) * exp(-L / 9000.0)); c.rgb *= f;
 	}
@@ -55,6 +56,12 @@ void main() {
 	imageStore(ziel, g, vec4(sum.rgb / sum.a, c.a));
 }"""
 
+const KOPIE := """#version 450
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(rgba16f, set = 0, binding = 0) uniform writeonly image2D ziel;
+layout(set = 0, binding = 1) uniform sampler2D quelle;
+void main() { ivec2 g = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(g, textureSize(quelle, 0)))) return; imageStore(ziel, g, texelFetch(quelle, g, 0)); }"""
+
 class Rechner extends CompositorEffect:
 	var rd: RenderingDevice; var sh: RID; var pipe: RID; var ubo: RID; var ubo_n := 0; var smp: RID; var rep: RID; var tot := false
 	func _baue(quell: String) -> bool:
@@ -71,8 +78,8 @@ class Rechner extends CompositorEffect:
 	func _u(typ: int, b: int, ids: Array) -> RDUniform:
 		var x := RDUniform.new(); x.uniform_type = typ as RenderingDevice.UniformType; x.binding = b; for i: RID in ids: x.add_id(i)
 		return x
-	func _lauf(set_: RID, g: Vector2i) -> void:
-		var l := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(l, pipe); rd.compute_list_bind_uniform_set(l, set_, 0); rd.compute_list_dispatch(l, (g.x + 7) / 8, (g.y + 7) / 8, 1); rd.compute_list_end()
+	func _lauf(pi: RID, set_: RID, g: Vector2i) -> void:
+		var l := rd.compute_list_begin(); rd.compute_list_bind_compute_pipeline(l, pi); rd.compute_list_bind_uniform_set(l, set_, 0); rd.compute_list_dispatch(l, (g.x + 7) / 8, (g.y + 7) / 8, 1); rd.compute_list_end()
 	static func pm(o: PackedFloat32Array, m: Projection) -> void:
 		for i in 4: o.append(m[i].x); o.append(m[i].y); o.append(m[i].z); o.append(m[i].w)
 	static func p4(o: PackedFloat32Array, a: float, b: float, c: float, d: float) -> void: o.append(a); o.append(b); o.append(c); o.append(d)
@@ -88,23 +95,33 @@ class Luft extends Rechner:
 		var o := PackedFloat32Array(); pm(o, s.get_cam_projection().inverse()); var k := s.get_cam_transform(); pm(o, Projection(k)); var so: Vector3 = w.sonne; var f: Vector3 = w.farbe; var l: Vector3 = w.licht; var h: Vector3 = w.himmel; var kk := minf(1.0 / maxf(so.y, .11), 9.0) * (float(w.basis) + .3 * float(w.dicke) - .4)
 		p4(o, so.x, so.y, so.z, 0); p4(o, w.bed, w.dichte, w.stark, w.anteil); p4(o, zug.x + so.x * kk, zug.y + so.z * kk, (float(w.basis) + .3 * float(w.dicke)) / 3.4, zug.w); p4(o, w.tal, w.tal_y, w.tal_h, w.tal_max); p4(o, f.x, f.y, f.z, 0); p4(o, l.x, l.y, l.z, 0); p4(o, h.x, h.y, h.z, 0); _uni(o)
 		if not t_wetter.is_valid() or not rd.texture_is_valid(t_wetter): return
-		var R := RenderingDevice; var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [rep, t_wetter]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [rep, t_wolken]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(set_, b.get_internal_size())
+		var R := RenderingDevice; var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [rep, t_wetter]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [rep, t_wolken]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(pipe, set_, b.get_internal_size())
 
 class Unschaerfe extends Rechner:
 	var staerke := 0.0; var proben := 9; var moped := Transform3D(); var hat := false; var kam := RID(); var _v := Projection(); var _leer: RID; var _n := 0; var _da := false
-	func _init() -> void: effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true
+	var sh2: RID; var pipe2: RID
+	# vor den durchsichtigen Dingen: Regenfaeden, Qualm und Funken haben ihr eigenes Tempo und zerfielen sonst in Punktreihen
+	func _init() -> void: effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_PRE_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true
+	func _baue2() -> bool:                          # Zurueckschreiben als eigener Rechenschritt: das Farbbild darf je nach Stufe nicht direkt kopiert werden
+		if pipe2.is_valid(): return true
+		var q := RDShaderSource.new(); q.language = RenderingDevice.SHADER_LANGUAGE_GLSL; q.source_compute = KOPIE; var sp := rd.shader_compile_spirv_from_source(q)
+		if sp.compile_error_compute != "": push_error(sp.compile_error_compute); tot = true; return false
+		sh2 = rd.shader_create_from_spirv(sp); pipe2 = rd.compute_pipeline_create(sh2); return true
+	func _notification(w: int) -> void:
+		if w == NOTIFICATION_PREDELETE and rd and sh2.is_valid(): rd.free_rid(sh2)
 	func _render_callback(_t: int, rda: RenderData) -> void:
-		if not _baue(UNSCHAERFE): return
+		if tot or not _baue(UNSCHAERFE) or not _baue2(): return
 		var b := rda.get_render_scene_buffers() as RenderSceneBuffersRD; var s := rda.get_render_scene_data(); if b == null or b.get_view_count() > 1: return
 		var pr := s.get_cam_projection(); var k := s.get_cam_transform(); var vp := pr * Projection(k.affine_inverse()); var alt := _v; _v = vp; _n = (_n + 1) % 64; if not _da: _da = true; return
 		if staerke < .02: return
 		var g := b.get_internal_size(); var R := RenderingDevice; var usage := R.TEXTURE_USAGE_SAMPLING_BIT | R.TEXTURE_USAGE_CAN_COPY_TO_BIT | R.TEXTURE_USAGE_STORAGE_BIT
 		if b.has_texture("zt", "kopie") and b.get_texture_format("zt", "kopie").width != g.x: b.clear_context("zt")
 		if not b.has_texture("zt", "kopie"): b.create_texture("zt", "kopie", R.DATA_FORMAT_R16G16B16A16_SFLOAT, usage, R.TEXTURE_SAMPLES_1, g, 1, 1, true, false)
-		var kop := b.get_texture("zt", "kopie"); var far := b.get_color_layer(0); if rd.texture_copy(far, kop, Vector3.ZERO, Vector3.ZERO, Vector3(g.x, g.y, 1), 0, 0, 0, 0) != OK: return
-		var vek := b.get_velocity_layer(0) if b.has_texture("render_buffers", "velocity") else RID(); var mv := vek.is_valid(); if not mv: vek = kop
+		var kop := b.get_texture("zt", "kopie"); var far := b.get_color_layer(0)
+		var vek := b.get_velocity_layer(0) if b.has_texture("render_buffers", "velocity") else RID(); var mv := vek.is_valid(); if not mv: vek = far
 		var o := PackedFloat32Array(); pm(o, pr.inverse()); pm(o, Projection(k)); pm(o, alt); pm(o, Projection(moped.affine_inverse())); p4(o, staerke, .045, 1.0 if mv else 0.0, 0); p4(o, proben, float(_n), 0, 1.0 if hat else 0.0); _uni(o)
-		var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [far]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, kop]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [smp, vek]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(set_, g)
+		var set_ := UniformSetCacheRD.get_cache(sh, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [kop]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, far]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [smp, b.get_depth_layer(0)]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, [smp, vek]), _u(R.UNIFORM_TYPE_UNIFORM_BUFFER, 4, [ubo])]); _lauf(pipe, set_, g)
+		_lauf(pipe2, UniformSetCacheRD.get_cache(sh2, 0, [_u(R.UNIFORM_TYPE_IMAGE, 0, [far]), _u(R.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [smp, kop])]), g)
 
 var moped: Node3D = null
 var werte := {nitro = 0.0, schock = 0.0, tempo = 0.0, tropfen = 0.0, scharf = 0.0}

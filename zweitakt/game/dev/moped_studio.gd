@@ -1,7 +1,10 @@
 extends SceneTree
 ## Studioaufnahmen der Mopeds.  tools/run.sh 1600x900 --script res://dev/moped_studio.gd -- --bike=s51 --bilder=rechts,vorn34 --out=/tmp/s51_ [--t=auspuff:resonanz,zylinder:90] [--farbe=#c8281e] [--lack2=#b9bcc0] [--finish=metallic] [--licht] [--nacht] [--pose=steer:.4,susp_f:.05] [--stand=0]
-## Bilder: rechts links vorn34 vorn34l hinten34 hinten34l motor motorl cockpit tank heck rad vorn oben, varianten (Ausbau aller Slots)
+## Bilder: rechts links vorn34 vorn34l hinten34 hinten34l motor motorl cockpit tank heck rad vorn oben, varianten (Ausbau aller Slots), abgas abgasl kruemmer heckl heckn
+## --serie=kruemmer:stock+sport+titan  jede Variante einmal am ganzen Moped, alle Bilder in EINEN Bogen (--spalten=2, --breite=800); gemischt: --serie=auspuff:hoch,kruemmer:titan+auspuff:kurz
+## --glut=1  Kruemmer glueht · --pruefen  Vertragspruefung ohne Bild (alle Katalog-Varianten, Marker, Ursprung)
 const A := {
+	endtopf = [Vector3(.72, .46, 1.45), Vector3(.13, .25, .74), 27.0], abgas = [Vector3(1.75, .55, -.35), Vector3(.10, .33, .27), 34.0], abgasl = [Vector3(-1.75, .50, -.30), Vector3(-.10, .33, .27), 34.0], kruemmer = [Vector3(1.05, .46, -.72), Vector3(.05, .24, -.08), 27.0], heckl = [Vector3(-.95, .80, 1.95), Vector3(0, .50, .76), 33.0], heckn = [Vector3(.10, .62, 2.35), Vector3(0, .52, .80), 27.0],
 	rechts = [Vector3(3.9, .72, 0), Vector3(0, .58, .02), 28.0], links = [Vector3(-3.9, .72, 0), Vector3(0, .58, .02), 28.0],
 	vorn34 = [Vector3(2.15, 1.02, -2.45), Vector3(0, .52, .0), 36.0], vorn34l = [Vector3(-2.15, .85, -2.45), Vector3(0, .52, .0), 36.0], hinten34 = [Vector3(2.1, 1.15, 2.55), Vector3(0, .50, .04), 36.0], hinten34l = [Vector3(-2.1, .95, 2.55), Vector3(0, .50, .04), 36.0],
 	motor = [Vector3(1.15, .60, -.50), Vector3(.02, .37, .02), 34.0], motorl = [Vector3(-1.15, .62, -.52), Vector3(-.02, .36, .04), 34.0], cockpit = [Vector3(-.02, 1.46, .52), Vector3(.0, .93, -.32), 52.0], tank = [Vector3(1.0, 1.22, -.72), Vector3(0, .74, .0), 34.0],
@@ -10,6 +13,7 @@ func _initialize() -> void: _los.call_deferred()
 func _los() -> void:
 	var a := {}
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if a.has("pruefen"): quit(await _pruefen(str(a.get("bike", "s51")))); return
 	var nacht := a.has("nacht"); var w := Node3D.new(); root.add_child(w); root.msaa_3d = Viewport.MSAA_2X if not a.has("fein") else Viewport.MSAA_4X; RenderingServer.global_shader_parameter_set("night", 1.0 if nacht else 0.0)
 	var env := Environment.new(); var sky := Sky.new(); var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.shader.code = HIMMEL; sm.set_shader_parameter("k", .05 if nacht else 1.0); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_256; sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	env.sky = sky; env.background_mode = Environment.BG_COLOR; env.background_color = Color(.115, .12, .13) if not nacht else Color(.01, .011, .014); env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.0; env.ssao_enabled = true; env.ssao_radius = .35; env.ssao_intensity = 1.6; env.glow_enabled = true; env.glow_intensity = .35; env.glow_hdr_threshold = 1.3
@@ -31,6 +35,11 @@ func _los() -> void:
 		if not n.is_visible_in_tree(): continue
 		fl += n.mesh.get_surface_count(); for i in n.mesh.get_surface_count(): tri += n.mesh.surface_get_array_index_len(i) / 3
 	print("sichtbar: %d Dreiecke, %d Flaechen" % [tri, fl])
+	if a.has("glut") and "_glut" in v: v._glut = float(a.glut); v._glut_zeigen()
+	if a.has("serie"):                                                        # mehrere Boegen in einem Lauf: --serie=A|B --bilder=x|y
+		var sn := str(a.serie).split("|"); var bn := str(a.get("bilder", "heck")).split("|")
+		for i in sn.size(): var a2 := a.duplicate(); a2.serie = sn[i]; a2.bilder = bn[mini(i, bn.size() - 1)]; await _serie(v, cam, out + ("" if sn.size() == 1 else "%d_" % (i + 1)), a2, teile, farb)
+		quit(); return
 	for b in str(a.get("bilder", "rechts,vorn34")).split(","):
 		if b == "varianten": await _varianten(v, cam, out, w); continue
 		var c: Array = A.get(b, A.vorn34); cam.fov = c[2]; cam.look_at_from_position(c[0], c[1]); await _foto(out + b + ".png")
@@ -40,6 +49,52 @@ func _foto(p: String) -> void:
 	for i in 3: await process_frame
 	await RenderingServer.frame_post_draw
 	print(Time.get_ticks_msec() - t, " ms"); root.get_texture().get_image().save_png(p); print("%s  Zeichenaufrufe %d  Dreiecke %d" % [p, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+## Vertragspruefung: Pflichtknoten, Marker, Ruhelagen, jede Katalog-Variante einmal eingebaut und bewegt.  godot --headless --path game --script res://dev/moped_studio.gd -- --pruefen --bike=s51
+const PFLICHT := ["frame", "steer", "fork_lower", "wheel_f", "swingarm", "wheel_r", "kickstand", "kickstarter", "gear_lever", "brake_pedal", "auslass", "flansch", "ik_seat", "ik_hand_l", "ik_hand_r", "ik_foot_l", "ik_foot_r", "ik_pass_seat", "ik_pass_foot_l", "ik_pass_foot_r", "ik_pass_hand_l", "ik_pass_hand_r", "fx_exhaust", "light_head", "light_tail", "cam_fp", "speedo",
+	"anb_kennzeichen", "anb_kennzeichen_seite", "anb_ruecklicht", "anb_blinker_vl", "anb_blinker_vr", "anb_blinker_hl", "anb_blinker_hr", "anb_gepaeck", "anb_verkleidung", "anb_verkleidung_rahmen", "anb_bug", "anb_spoiler", "anb_griff_l", "anb_griff_r", "anb_raste_l", "anb_raste_r", "anb_buegel", "anb_tacho", "anb_deko", "anb_extra"]
+func _pruefen(id: String) -> int:
+	await process_frame
+	var f: Array[String] = []; var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); root.add_child(v); v.setup(id, {}); var kn: Dictionary = v.kn; var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.rpm = 5000.0; st.speed = 9.0
+	if not ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): print("FEHLER: %s.glb fehlt" % id); return 1
+	for k: String in PFLICHT: if not kn.has(k): f.append("Knoten fehlt: " + k)
+	for k: String in ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kruemmer", "auspuff"]: if not kn.keys().any(func(x: String) -> bool: return x.begins_with(k + "__stock")): f.append("Serienteil fehlt: %s__stock" % k)
+	for q: Array in [["steer", ["ik_hand_l", "ik_hand_r", "light_head", "fork_lower"]], ["wheel_f", []], ["wheel_r", []]]: for k: String in q[1]: if kn.has(k) and not (kn[q[0]] as Node).is_ancestor_of(kn[k]): f.append("%s muss unter %s haengen" % [k, q[0]])
+	for k: String in ["wheel_f", "wheel_r"]:
+		if kn.has(k): var o: Vector3 = v._im_modell(kn[k]).origin; if absf(o.x) > .002 or o.y < .15 or o.y > .35: f.append("%s sitzt falsch: %s" % [k, o])
+	var g: Node = root.get_node_or_null("Game"); var n := 0
+	if g:
+		for t: Dictionary in g.catalog.get("parts", []):
+			if not id in t.get("fits", []) or str(t.get("visual", "")) == "" or not t.slot in v.SLOTS: continue
+			var vi := str(t.visual); v.setup(id, {parts = {t.slot: t.id}}); n += 1
+			for i in 3: st.wheel_f += .3; st.susp_f = .05 * i; st.susp_r = .04 * i; v.update_state(st, .016)
+			if v.varianten.get(t.slot, "") != vi: f.append("%s: Variante %s:%s fehlt (zeigt %s)" % [t.id, t.slot, vi, v.varianten.get(t.slot, "")])
+			var netze := 0; for k: String in kn: if k.begins_with(str(t.slot) + "__") and (kn[k] as Node3D).is_visible_in_tree(): netze += 1
+			if v.anbau and v.anbau.has_method("teile"): netze += v.anbau.teile(t.slot).size()
+			if vi != "ohne" and netze == 0: f.append("%s: nichts zu sehen (%s:%s)" % [t.id, t.slot, vi])
+			if t.slot == "auspuff" and v.marker("fx_exhaust") == kn.get("fx_exhaust") and vi != "stock": f.append("fx_exhaust__%s fehlt" % vi)
+	if kn.has("flansch"):
+		for k: String in kn:
+			if not (k.begins_with("kruemmer__") or k.begins_with("auspuff__")) or not kn[k] is MeshInstance3D: continue
+			var bb: AABB = v._im_modell(kn[k]) * (kn[k] as MeshInstance3D).get_aabb(); if not bb.grow(.004).has_point(v._im_modell(kn.flansch).origin): f.append("%s erreicht den Flansch nicht" % k)
+	print("%s: %d Katalogteile eingebaut, %d Fehler" % [id, n, f.size()]); for x in f: print("  FEHLER ", x)
+	return 1 if f.size() else 0
+## Bogen: mehrere Ausstattungen am ganzen Moped
+func _serie(v: Node3D, cam: Camera3D, out: String, a: Dictionary, grund: Dictionary, farb: Dictionary) -> void:
+	var bilder: Array[Image] = []; var slot := ""; var br := int(a.get("breite", "800"))
+	for q in str(a.serie).split("+", false):
+		var t := grund.duplicate()
+		for r in q.split(",", false):
+			if r.contains(":"): slot = r.get_slice(":", 0)
+			t[slot] = r.get_slice(":", 1) if r.contains(":") else r
+		v.setup(v.bike, {parts = t, colors = farb}); if a.has("glut"): v._glut = float(a.glut); v._glut_zeigen()
+		for b in str(a.get("bilder", "heck")).split(","):
+			var c: Array = A.get(b, A.vorn34); cam.fov = c[2]; cam.look_at_from_position(c[0], c[1])
+			for i in 3: await process_frame
+			await RenderingServer.frame_post_draw
+			var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(br, br * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS); bilder.append(im)
+	var sp := int(a.get("spalten", "2")); var h := bilder[0].get_height(); var z := ceili(bilder.size() / float(sp)); var bo := Image.create(br * sp, h * z, false, Image.FORMAT_RGB8)
+	for i in bilder.size(): bo.blit_rect(bilder[i], Rect2i(0, 0, br, h), Vector2i(i % sp * br, i / sp * h))
+	bo.save_png(out + "serie.png"); print(out + "serie.png ", bilder.size(), " Bilder")
 ## Tafel: alle Varianten nebeneinander, jeweils nur der Slot sichtbar
 func _varianten(v: Node3D, cam: Camera3D, out: String, w: Node3D) -> void:
 	var tafel := {zylinder = ["stock", "60", "70", "90", "125"], vergaser = ["stock", "19", "21", "28"], auspuff = ["stock", "sport", "resonanz", "doppel"], lenker = ["stock", "enduro", "stummel"], sitzbank = ["stock", "hoecker", "lang"], scheinwerfer = ["stock", "led", "maske"], felgen = ["stock", "schwarz", "alu", "gold"], reifen = ["strasse", "gelaende", "slick"], daempfer = ["stock", "sport", "offroad"], bremsen = ["stock", "renn", "scheibe"], kotfluegel = ["stock", "kurz", "enduro"], extra = ["nitro", "rakete"]}

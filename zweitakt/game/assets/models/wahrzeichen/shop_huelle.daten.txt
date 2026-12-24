@@ -1,0 +1,1 @@
+{"name":"shop_huelle","o":[0,0,0],"lichter":[],"kol":[],"spots":{}}

@@ -7,8 +7,9 @@ uniform float kraft = 1.0;
 uniform float radius = 5.5;
 uniform float fuell = 0.0;
 uniform float gut = 0.0;
+uniform float vor = .035;                                        // so weit rueckt der Ring zum Auge hin (Bodennetz im Feld ist groeber als die Hoehenkarte)
 float band(float d, float b) { float w = fwidth(d); return 1.0 - smoothstep(b - w, b + w, abs(d)); }
-void vertex() { VERTEX = (inverse(MODEL_MATRIX) * vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * .035, 1.0)).xyz; }
+void vertex() { VERTEX = (inverse(MODEL_MATRIX) * vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) * vor, 1.0)).xyz; }
 void fragment() {
 	float r = UV.y * radius; float w = UV.x;
 	float R = radius * .965;
@@ -21,5 +22,5 @@ void fragment() {
 	vec3 f = mix(farbe, vec3(.25, 1.0, .35), gut);
 	float a = max(max(linie * .92, innen), max(bogen, schein + puls)) + gut * .35 * step(r, R);
 	ALBEDO = mix(f, vec3(1.0), linie * .25 + bogen * .2) * mix(1.25, .72, night);
-	ALPHA = clamp(a * kraft * mix(1.0, .6, night), 0.0, .95) * (1.0 - smoothstep(110.0, 160.0, -VERTEX.z));
+	ALPHA = clamp(a * kraft * mix(1.3, .6, night), 0.0, .95) * (1.0 - smoothstep(110.0, 160.0, -VERTEX.z));
 }

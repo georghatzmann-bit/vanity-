@@ -227,7 +227,7 @@ def aussen(b,r,hz):
     for x in(6.75,14.,21.25,28.5,35.4):
         b.box(x-.09,x+.09,-.20,-.03,2.62,2.94,'lack',ANT2,bev=.012);b.poly([(x-.07,-.18,2.618),(x-.07,-.05,2.618),(x+.07,-.05,2.618),(x+.07,-.18,2.618)],'leucht_nacht',srgb('#ffe0b0'));b.licht((x,-.55,2.5),'#ffd9a0',6.5,1.7,name='fassade')
     # Pylon an der Einfahrt
-    px,pz=-158.6,405.6;M=np.linalg.inv(b.M);q=M@np.r_[b.W(px,pz),1];x,y=q[0],q[1];z=gz_(b,x,y)
+    x,y=39.86,-33.75;z=gz_(b,x,y)
     with b.at(T(x,y,z,90)):
         b.box(-1.05,1.05,-.20,.20,-.3,6.6,'lack',ANT,bev=.03);b.box(-1.25,1.25,-.28,.28,-.3,.32,'betonwand',srgb('#8a8883'),bev=.03)
         for s in(0,180):
@@ -243,6 +243,7 @@ def edeka():
         hz=gelaende(b,r);vorn(b,r);huelle(b,r)
         with b.at(None,'innen'):innen(b,r)
         aussen(b,r,hz)
+        import wz_edeka_park;wz_edeka_park.parkplatz(b,random.Random(21))
         for x in(52.5,57.8,63.,68.5):b.licht((x,VY*.5,VH-.25),'#ffe2bc',7.5,2.4,name='vordach')
         for x in(56.4,59.2,65.,68.2):b.licht((x,VY-.7,VH+.95),'#ffe9a8',4.,.9,name='schrift')
         for x,y,e in((44.5,3.2,3.4),(52.,4.4,3.2),(58.5,3.4,3.4),(66.5,3.4,3.0),(46.,9.,3.0),(58.,9.6,3.0)):b.licht((x,y,3.7),'#fff4e4',9.5,e,name='markt',tag=.85)

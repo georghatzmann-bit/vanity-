@@ -1,14 +1,14 @@
 extends Node
 ## GELD VERDIENEN – Zentrale. Auftragsbrett, laufender Auftrag, Ruf, Serie. Haelt die Untermodule als Kinder.
 ## Einbau: main.gd ruft wie bei missions   mod.jobs = _mk("jobs", true); mod.jobs.build(world)
-## Finden:  get_tree().get_first_node_in_group("jobs")   (Gruppen: jobs, konto, kunden, markt, wetten, sponsoren, tagesauftrag, betrieb, sammeln)
+## Finden:  get_tree().get_first_node_in_group("jobs")   (Gruppen: jobs, konto, kunden, markt, wetten, sponsoren, tagesauftrag, betrieb, sammeln, spaet)
 ##
-## FUER DIE OBERFLAECHE
-##   board() -> Array[Dictionary]   {id, art, titel, text, lohn, km, zeit, schwer (1..3), ort: Vector2, dabei: bool, braucht: String, halte, kunde, symbol, farbe: Color, art_name, wunsch}
+## FUER DIE OBERFLAECHE (das Handy nimmt am einfachsten handy_api.gd, dort steht alles gesammelt)
+##   board() -> Array[Dictionary]   {id, art, titel, text, lohn, km, zeit, schwer (1..3), ort: Vector2, dabei: bool, braucht: String, halte, kunde, symbol, farbe: Color, art_name, wunsch, crew ("" oder toni|jessi|olaf), vertrauen}
 ##   accept(id) -> bool · cancel() · level / ruf / serie · stufe_name() · uebersicht() · meldung (letzter Grund, wenn etwas false liefert)
 ##   current: Dictionary            leer = kein Auftrag. Sonst laufend frisch:
-##       {id, art, titel, text, symbol, farbe, lohn, ort / ziel: Vector2, ziel_name, schritt, schritte, typ (abholen|liefern|werfen|foto), hinweis, zeit_rest (s, -1 = laeuft noch nicht), zeit,
-##        zustand 0..1, waerme 0..1 oder -1, kmh_max oder 0, rest_m, strecke: PackedVector2Array, wunsch, fuellung 0..1, ware, blockiert}
+##       {id, art, titel, text, symbol, farbe, lohn, ort / ziel: Vector2, ziel_name, schritt, schritte, typ (abholen|liefern|werfen|foto|durch), hinweis, zeit_rest (s, -1 = laeuft noch nicht), zeit,
+##        zustand 0..1, waerme 0..1 oder -1, kalt: bool (waerme = wie viel Eis noch da ist), auffall 0..1 oder -1 (heimliche Fuhre), kmh_max oder 0, rest_m, strecke: PackedVector2Array, wunsch, fuellung 0..1, ware, blockiert}
 ##   letztes: Dictionary            Abrechnung {titel, sterne, zeilen: [[Text, Betrag]], summe, ruf, spruch, wer}
 ## SIGNALE  changed (Brett/Auftrag/Ruf hat sich geaendert) · finished(id, lohn, sterne) · failed(id, grund)
 ## Dasselbe geht auch als Events.mission_started/updated/ended hinaus, erkennbar an data.quelle == "jobs".
@@ -20,12 +20,15 @@ const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Arten := preload("res://scripts/jobs/arten.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
-const TEILE := {konto = "konto", kunden = "kunden", markt = "markt", wetten = "wetten", sponsoren = "sponsoren", tagesauftrag = "tagesauftrag", betrieb = "betrieb", sammeln = "sammeln"}
+const TEILE := {konto = "konto", kunden = "kunden", markt = "markt", wetten = "wetten", sponsoren = "sponsoren", tagesauftrag = "tagesauftrag", betrieb = "betrieb", sammeln = "sammeln", spaet = "spaet"}
+## Alle eigenen Shader gleich beim Laden holen, nicht mitten im Spiel: spart Ruckler. (Beim Entwickeln blieb Godot ein paar Mal beim ersten Bild stehen, vermutlich weil ein neuer Shader und viele Pipelines gleichzeitig dran waren. Nicht sicher geklaert.)
+const SHADER := [preload("res://scripts/jobs/alt.gdshader"), preload("res://scripts/jobs/ding.gdshader"), preload("res://scripts/jobs/marker_licht.gdshader"), preload("res://scripts/jobs/marker_ring.gdshader"), preload("res://scripts/jobs/marker_symbol.gdshader")]
 const VERSION := 1
 const TAGESZEIT := [[0.0, "Nacht"], [5.0, "Früh"], [9.0, "Vormittag"], [12.0, "Mittag"], [15.0, "Nachmittag"], [18.0, "Abend"], [22.0, "Spät"]]
 const TAG_SEK := 2880.0                    ## echte Sekunden je Spieltag, falls sonst niemand die Uhr stellt
 const RING := 5.5                          ## Radius der Haltepunkte (m)
-const ORTE := {haendler = Vector2(-270, 1240)}
+const ORTE := {haendler = Vector2(-270, 1240), spaet = Vector2(518, -1219)}      ## spaet = vor dem Tor des weissen Schuppens (gleicher Punkt wie beim Abschleppen)
+const DURCH := 11.0                        ## Radius der Kontrollpunkte (m)
 const PLATZ := {ohne = 1, stock = 2, sissybar = 2, koffer = 3, lieferbox = 5}
 const PLATZ_NAME := {2: "Gepäckträger", 3: "Koffer oder Lieferbox", 4: "Lieferbox", 5: "Lieferbox"}
 const STOSS_AB := 1.1                      ## g; darunter nimmt die Ware nichts uebel (gemessen: glatte Strasse .15, Bordstein 8 cm bei 30 km/h 1.5, bei 45 km/h 2.3, 12 cm bei 45 km/h 4.4)
@@ -45,13 +48,16 @@ var tag: int:
 var stunde: float:
 	get: return float(Game.state.get("hour", 12.0))
 
-var konto: Node; var kunden: Node; var markt: Node; var wetten: Node; var sponsoren: Node; var tagesauftrag: Node; var betrieb: Node; var sammeln: Node
+var konto: Node; var kunden: Node; var markt: Node; var wetten: Node; var sponsoren: Node; var tagesauftrag: Node; var betrieb: Node; var sammeln: Node; var spaet: Node
+var gesucht := 0                           ## Fahndungsstufe (Events.wanted_changed)
+var _blick := 0.0                          ## Verdacht der Streife (Events.police_seen)
 var world: Node3D
 var taste := false                         ## "interagieren" in diesem Takt gedrueckt (oder aktion() gerufen)
 var foto := false
 var _taste := false; var _foto := false
 var _ref: Variant = null
 var _brett: Array[Dictionary] = []; var _alt: Array[Dictionary] = []; var _brett_key := ""
+var _merk := {}; var _merk_key := ""; var _budget := -1; var _fehlt := false
 var _marken: Array[Node3D] = []
 var _fracht: Node3D
 var _halt_t := 0.0; var _hud_t := 0.0; var _g := 0.0; var _v_alt := Vector3.ZERO; var _v_da := false; var _spitze := 0.0; var _ruhe := 0.0
@@ -75,6 +81,7 @@ func _ready() -> void:
 		if not ResourceLoader.exists(p): continue
 		var n: Node = load(p).new(); n.name = k; n.set("j", self); n.add_to_group(k); set(k, n); add_child(n)
 	Events.crash.connect(_sturz); Events.time_changed.connect(_zeit); Events.bike_config_changed.connect(_moped_gewechselt)
+	Events.wanted_changed.connect(func(n: int): gesucht = n); Events.police_seen.connect(func(x: float): _blick = x)
 	Events.mission_started.connect(func(d: Dictionary): if d.get("quelle", "") != "jobs": _fremd = true; _marken_sichtbar(false))
 	Events.mission_ended.connect(func(d: Dictionary, _ok: bool): if d.get("quelle", "") != "jobs": _fremd = false; _marken_sichtbar(true))
 
@@ -155,37 +162,52 @@ func gepaeck() -> String:
 func platz() -> int: return int(PLATZ.get(gepaeck(), 2))
 
 # ------------------------------------------------------------------ Auftragsbrett
-func board() -> Array[Dictionary]:
+func board() -> Array[Dictionary]: _budget = -1; return _brett_holen()
+## Wird die Tageszeit gewechselt, baut takt() das neue Brett haeppchenweise (ein Angebot je Bild), damit nichts ruckelt.
+func _brett_holen() -> Array[Dictionary]:
 	if Game.state.is_empty(): return []
-	var tz := tageszeit(); var key := "%d-%d-%d-%d-%s" % [tag, tz, level, platz(), str(z().brett.get("weg", {}))]
+	var tz := tageszeit(); var cr := _crew_key(); var key := "%d-%d-%d-%d-%s-%s" % [tag, tz, level, platz(), cr, str(z().brett.get("weg", {}))]
 	if key != _brett_key:
 		var b: Dictionary = z().brett
 		if int(b.get("tag", 0)) != tag or int(b.get("tz", -1)) != tz: _alt = _brett; z().brett = {tag = tag, tz = tz, weg = {}}
-		key = "%d-%d-%d-%d-%s" % [tag, tz, level, platz(), str(z().brett.weg)]; _brett_key = key; _brett = _baue_brett(tz)
+		key = "%d-%d-%d-%d-%s-%s" % [tag, tz, level, platz(), cr, str(z().brett.weg)]
+		var kk := "%d-%d-%d-%s-%s" % [tag, tz, level, gepaeck(), cr]
+		if kk != _merk_key: _merk_key = kk; _merk.clear()
+		_fehlt = false; var neu_ := _baue_brett(tz); if spaet and not _fehlt: neu_.append_array(spaet.angebote(tz))
+		if _fehlt: return _brett                                     # noch nicht fertig, naechstes Bild weiter
+		_brett_key = key; _brett = neu_; if _budget >= 0: melden()       # neues Brett von selbst: Handy darf neu zeichnen
 	return _brett
+## Angebot mit Gedaechtnis. Ist das Haeppchen fuer dieses Bild verbraucht, kommt {} und _fehlt wird wahr.
+func ang(a: String, saat: int, id: String, kurz := false) -> Dictionary:
+	var k := "%s/%s" % [a, id]
+	if not _merk.has(k):
+		if _budget == 0: _fehlt = true; return {}
+		_budget -= 1; _merk[k] = angebot(a, saat, id, kurz)
+	return _merk[k]
+func _crew_key() -> String: return "" if spaet == null or not spaet.entdeckt() else "%d%d%d" % [spaet.stufe("toni"), spaet.stufe("jessi"), spaet.stufe("olaf")]
 
 func _baue_brett(tz: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []; var weg: Dictionary = z().brett.weg; var r := RandomNumberGenerator.new(); r.seed = hash("%d/%d" % [tag, tz])
 	var h0: float = TAGESZEIT[tz][0]; var h1: float = TAGESZEIT[tz + 1][0] if tz + 1 < TAGESZEIT.size() else 24.0
 	var pool := Arten.liste(level, (h0 + h1) * 0.5)
 	if tz == 0: pool = ["pizza", "doener", "burger", "eilkurier"].filter(func(a): return int(Arten.ARTEN[a].stufe) <= level)   # nachts haben nur Imbiss und Notdienst offen
-	var n := clampi(4 + (1 if level >= 2 else 0) + (1 if level >= 4 else 0), 4, 6); var folge := []
-	while folge.size() < n + 14:
+	var je := {}; var n := clampi(4 + (1 if level >= 2 else 0) + (1 if level >= 4 else 0), 4, 6); var folge := []
+	while folge.size() < n + 26:
 		var p := pool.duplicate()
 		for k in p.size(): var m := r.randi_range(k, p.size() - 1); var t: Variant = p[k]; p[k] = p[m]; p[m] = t
 		folge.append_array(p)
 	var pl := platz(); var zu_gross := 0; var k := 0
 	for i in n:
-		var g := int(weg.get(str(i), 0)); var ang := {}
-		while ang.is_empty() and k < folge.size():
+		var g := int(weg.get(str(i), 0)); var a_neu := {}
+		while a_neu.is_empty() and k < folge.size() and not _fehlt:
 			var a: String = folge[(k + g * 5) % folge.size()]; k += 1
-			var d := Arten.art(a)
+			var d := Arten.art(a); if int(je.get(a, 0)) >= 2: continue      # nie dreimal dasselbe
 			if int(d.platz) > pl:
 				if zu_gross >= 1: continue
 				zu_gross += 1                                        # ein Angebot als Anreiz: "dafuer brauchst du eine Lieferbox"
-			ang = angebot(a, hash("%d/%d/%d/%d" % [tag, tz, i, g]), "A%d-%d-%d-%d" % [tag, tz, i, g], i == 0 and level <= 2)
-			if k < folge.size() and out.any(func(o: Dictionary): return o.titel == ang.get("titel", "")): ang = {}
-		if not ang.is_empty(): out.append(ang)
+			a_neu = ang(a, hash("%d/%d/%d/%d" % [tag, tz, i, g]), "A%d-%d-%d-%d" % [tag, tz, i, g], i == 0 and level <= 2)
+			if out.any(func(o: Dictionary): return o.titel == a_neu.get("titel", "")): a_neu = {}
+		if not a_neu.is_empty(): out.append(a_neu); je[a_neu.art] = int(je.get(a_neu.art, 0)) + 1
 	return out
 
 ## Einen Auftrag erzeugen. {} wenn die Karte nichts Passendes hergibt.
@@ -199,26 +221,30 @@ func angebot(a: String, saat: int, id: String, kurz := false) -> Dictionary:
 		var weg := Strecke.kette(orte); var km: float = weg.m * .001
 		if not weg.ok or km < float(d.km[0]) or km > float(d.km[1]) + (1.2 if st.size() > 4 else 0.0): continue
 		if kurz and versuch < 16 and km > maxf(1.1, float(d.km[0]) * 1.25): continue                       # fuer Neulinge ist immer etwas in der Naehe dabei
-		var ziele := st.size() - (0 if d.has("foto") else 1); var halt_s := 1.5 if d.has("werfen") else (9.0 if d.has("foto") else W.HALT)
+		var ziele := st.size() - (0 if d.has("foto") else 1) - _punkte(st); var halt_s := 1.5 if d.has("werfen") else (9.0 if d.has("foto") else W.HALT)
 		var sek: float = weg.sek * W.MENSCH + halt_s * ziele
 		var minuten := (sek + W.ANFAHRT + (W.HALT if not d.has("foto") else 0.0)) / 60.0
 		var lohn := W.rund(W.rate(level) * minuten * float(d.f))
-		var kunde: String = Arten.KUNDEN[r.randi() % Arten.KUNDEN.size()]; var wunsch := ""
-		if not d.has("werfen") and not d.has("foto") and not d.has("leih") and r.randf() < .45:
+		var crew := str(d.get("crew", "")) if d.has("spaet") else ""; var kunde: String = Arten.KUNDEN[r.randi() % Arten.KUNDEN.size()]; var wunsch := ""; var worte_k := kunde
+		if crew != "" and spaet: kunde = str(spaet.LEUTE[crew].name); if spaet.stufe(crew) >= 3: lohn = W.rund(lohn * 1.06)      # wer dazugehoert, verdient auch besser
+		if d.has("wuensche"): wunsch = str(d.wuensche[r.randi() % (d.wuensche as Array).size()])
+		elif not d.has("spaet") and not d.has("werfen") and not d.has("foto") and not d.has("leih") and r.randf() < .45:
 			var wl: Array = ["leise", "hupe"] if float(d.get("vorsicht", 0)) > .5 or d.has("kmh") or a == "broetchen" else (["wheelie", "leise", "hupe", "flott"] if level > 1 else ["leise", "hupe", "flott", "wheelie"])
 			wunsch = wl[r.randi() % wl.size()]
-		var leih := ""
-		if d.has("leih"):
+		var leih := ""; var um := {}
+		if d.has("umbau") and spaet: um = spaet.umbau(r); leih = um.bike
+		elif d.has("leih"):
 			var m := W.mopeds().filter(func(b: String): return b != Game.state.get("current", "")); if m.is_empty(): m = W.mopeds()
 			leih = m[r.randi() % m.size()]
-		var worte := {n = ziele, k = kunde, s = st[-1].name, m = W.moped_name(leih) if leih != "" else "Maschine"}
+		var worte := {n = ziele, k = worte_k, s = st[-1].name, m = W.moped_name(leih) if leih != "" else "Maschine"}
 		var tl: Array = d.titel; if ziele < 2: tl = tl.filter(func(t: String): return not t.begins_with("{n}") or a == "getraenke")
 		if tl.is_empty(): tl = d.titel
 		var text := Arten.setze(str(d.text[r.randi() % d.text.size()]), worte).replace("[F]", "[%s]" % Eingabe.label("interagieren")).replace("[P]", "[%s]" % Eingabe.label("foto"))
 		return {id = id, art = a, art_name = d.name, titel = Arten.setze(str(tl[r.randi() % tl.size()]), worte), text = text, lohn = lohn, km = snappedf(km, .1), zeit = roundf(weg.sek * W.MENSCH * float(d.eile) + halt_s * 1.6 * ziele + 12.0),
-			schwer = int(d.schwer), ort = orte[0], halte = ziele, kunde = kunde, wunsch = wunsch, symbol = d.symbol, farbe = Color(str(d.farbe)), leih = leih, platz = int(d.platz), dabei = int(d.platz) <= platz(), braucht = "" if int(d.platz) <= platz() else str(PLATZ_NAME.get(int(d.platz), "Gepäckträger")), stopps = st}
+			schwer = int(d.schwer), ort = orte[0], halte = ziele, kunde = kunde, wunsch = wunsch, crew = crew, vertrauen = int(d.get("vertrauen", 0)), leih_teile = um.get("parts", {}), vziel = int(um.get("vziel", 0)), symbol = d.symbol, farbe = Color(str(d.farbe)), leih = leih, platz = int(d.platz), dabei = int(d.platz) <= platz(), braucht = "" if int(d.platz) <= platz() else str(PLATZ_NAME.get(int(d.platz), "Gepäckträger")), stopps = st}
 	return {}
 
+static func _punkte(st: Array) -> int: return st.reduce(func(n: int, s: Dictionary): return n + (1 if s.typ == "durch" else 0), 0)
 func _ort_suche(wort: String, r: RandomNumberGenerator) -> Vector2:
 	if ORTE.has(wort): return ORTE[wort]
 	var t := []; for q: Array in Geo.map.pois: if wort.to_lower() in str(q[0]).to_lower(): t.append(Vector2(q[2], q[3]))
@@ -226,13 +252,20 @@ func _ort_suche(wort: String, r: RandomNumberGenerator) -> Vector2:
 
 func _stopps(a: String, d: Dictionary, r: RandomNumberGenerator) -> Array:
 	var out := []; var von: Array = d.von; var letzter := Vector2.INF; var ziele := r.randi_range(int(d.halte[0]), int(d.halte[1]))
-	if gepaeck() == "lieferbox" and d.has("heiss"): ziele += r.randi_range(0, 2)
+	if gepaeck() == "lieferbox" and d.has("heiss") and not d.has("kalt"): ziele += r.randi_range(0, 2)
 	elif platz() >= 3 and a == "paket": ziele += r.randi_range(0, 1)
 	if von.size() > 0:
 		var q := _ort_suche(von[r.randi() % von.size()], r); if q == Vector2.INF: return []
 		var h := Strecke.halt(q, 130.0); if h.is_empty(): return []
 		letzter = h.ort; out.append({typ = "abholen", ort = [snappedf(h.ort.x, .01), snappedf(h.ort.y, .01)], haus = [q.x, q.y], name = str(d.abholen)})
 	if d.has("werfen"): return _zeitungen(out, ziele, letzter, d, r)
+	if d.has("durch"):                                       # Probefahrt: zwei Kontrollpunkte, die nicht nebeneinander liegen
+		var l: Array = (d.durch as Array).duplicate(); var n := 0
+		while n < 2 and not l.is_empty():
+			var w: String = l[r.randi() % l.size()]; l.erase(w); var q := _ort_suche(w, r); if q == Vector2.INF: continue
+			var h := Strecke.naechste(q, 90.0, true); if h.is_empty() or letzter.distance_to(h.pos) < 280.0 or not im_rand(h.pos): continue
+			letzter = h.pos; n += 1; out.append({typ = "durch", ort = [snappedf(letzter.x, .01), snappedf(letzter.y, .01)], haus = [q.x, q.y], name = _poi_text(w)})
+		if n < 2: return []
 	var nach: Array = (d.get("nach", [""]) as Array).duplicate()
 	for i in ziele:
 		var h := {}; var name_ := ""
@@ -240,7 +273,7 @@ func _stopps(a: String, d: Dictionary, r: RandomNumberGenerator) -> Array:
 		if d.has("foto") or (nach.size() > 2 and wort != ""): nach.erase(wort)
 		if wort != "":
 			var q := _ort_suche(wort, r); if q == Vector2.INF: continue
-			h = Strecke.halt(q, 130.0, not d.has("foto")); name_ = "Zweirad-Händler, Finkenweg" if wort == "haendler" else _poi_text(wort)
+			h = Strecke.halt(q, 130.0, not d.has("foto")); name_ = _poi_text(wort)
 		else:
 			h = _haus(r, letzter, 60.0 if i > 0 else 350.0, 750.0 if i > 0 else float(d.km[1]) * 900.0); name_ = str(h.get("name", ""))
 		if h.is_empty() or (letzter != Vector2.INF and letzter.distance_to(h.ort) < 45.0): return []
@@ -250,7 +283,7 @@ func _stopps(a: String, d: Dictionary, r: RandomNumberGenerator) -> Array:
 	return out if out.size() >= (1 if d.has("foto") else 2) else []
 
 func _poi_text(w: String) -> String:
-	return {"Schlegler Schloß": "Schleglerschloss", "Evangelische Stadtkirche": "Stadtkirche", "Graevenitz": "Graevenitz'sches Schloss", "Justizvollzugsanstalt": "Mauer der JVA", "Hangsofa": "Aussichtsbank über den Reben", "Feuerwehr Heimsheim": "Feuerwehr", "Vereinsgaststätte": "Vereinsheim", "Tuna Automobile": "Autowerkstatt, Römerstraße", "Völter": "Autohaus, Jakob-Hornung-Straße", "Esso": "Tankstelle an der A8", "tankpool24": "Lkw-Tankstelle", "Reitturniergelände": "Reitturnierplatz", "Kindergarten Lailberg": "Kindergarten Lailberg"}.get(w, w)
+	return {"haendler": "Zweirad-Händler, Finkenweg", "spaet": "Weißer Schuppen hinter dem McDonald's", "McDonald's": "McDonald's an der A8", "Sportzentrum Wanne": "Sportzentrum Wanne", "Krämer": "Reitsporthaus-Parkplatz", "Schlegler Schloß": "Schleglerschloss", "Evangelische Stadtkirche": "Stadtkirche", "Graevenitz": "Graevenitz'sches Schloss", "Justizvollzugsanstalt": "Mauer der JVA", "Hangsofa": "Aussichtsbank über den Reben", "Feuerwehr Heimsheim": "Feuerwehr", "Vereinsgaststätte": "Vereinsheim", "Tuna Automobile": "Autowerkstatt, Römerstraße", "Völter": "Autohaus, Jakob-Hornung-Straße", "Esso": "Tankstelle an der A8", "tankpool24": "Lkw-Tankstelle", "Reitturniergelände": "Reitturnierplatz", "Kindergarten Lailberg": "Kindergarten Lailberg"}.get(w, w)
 
 func _haus(r: RandomNumberGenerator, um: Vector2, dmin: float, dmax: float) -> Dictionary:
 	var l: Array = Geo.map.addr
@@ -304,7 +337,7 @@ func accept(id: String) -> bool:
 ## Auch fuer Untermodule (markt: Teil zum Kaeufer bringen). o wie von angebot(); o.sonder = {fach, id} meldet sich am Ende dort.
 func start_auftrag(o: Dictionary) -> void:
 	var l := o.duplicate(true); l.erase("farbe"); l.erase("ort"); l.erase("dabei"); l.erase("braucht")
-	l.merge({i = 0, t = 0.0, laeuft = l.stopps[0].typ != "abholen", zustand = 1.0, waerme = 1.0, sturz = 0, wurf = [], fotos = [], plus = 0.0, wuensche = [], geladen = false, stoss = 0}, true)
+	l.merge({i = 0, t = 0.0, laeuft = l.stopps[0].typ != "abholen", zustand = 1.0, waerme = 1.0, sturz = 0, wurf = [], fotos = [], vtop = 0.0, auffall = 0.0, plus = 0.0, wuensche = [], geladen = false, stoss = 0}, true)
 	z().lauf = l; Events.toast.emit(str(l.titel), "%s · %s km · %s" % [str(l.get("art_name", "")), W.komma(float(l.km)), W.geld(int(l.lohn))], "info")
 	_weiter(); Events.mission_started.emit(_hud()); zaehl("angenommen")
 
@@ -339,13 +372,13 @@ func _physics_process(dt: float) -> void:
 
 func takt(dt: float) -> void:
 	taste = _taste; foto = _foto; _taste = false; _foto = false
-	_uhr(dt)
+	_uhr(dt); _budget = 1; _brett_holen(); _budget = -1
 	var p: Node3D = Game.player
 	if is_instance_valid(p) and p.is_inside_tree():
 		if not is_same(p, _spieler):                         # neues Moped-Objekt (Neustart, Menue): Ladung wieder aufsetzen
 			_spieler = p; _leih_an = false; _last_kg = 0.0; _fracht = null; _v_da = false
 			if z().lauf.get("geladen", false): _laden(z().lauf)
-		for k: String in ["wetten", "sammeln", "markt", "kunden", "tagesauftrag", "sponsoren"]: var n: Node = get(k); if n and n.has_method("takt"): n.takt(dt, p)
+		for k: String in ["wetten", "sammeln", "markt", "kunden", "tagesauftrag", "sponsoren", "spaet"]: var n: Node = get(k); if n and n.has_method("takt"): n.takt(dt, p)
 		if not z().lauf.is_empty() and not _fremd: _auftrag(dt, p)
 	_papier_takt(dt)
 
@@ -358,7 +391,9 @@ func _auftrag(dt: float, p: Node3D) -> void:
 	else: _v_da = false
 	# Sonderwuensche: die letzten Meter beobachten
 	if e < 75.0: _w.t += dt; _w.vmax = maxf(_w.vmax, v) if e < 45.0 else 0.0; _w.wh += v * dt if st.wheelie else 0.0; _w.hupe = _w.hupe or (st.horn and e < 45.0)
-	var typ: String = s.typ; var fuell := 0.0; var zu_klein: bool = l.geladen and int(l.get("platz", 0)) > platz() and not d.has("leih")
+	if l.geladen: l.vtop = maxf(float(l.get("vtop", 0.0)), v)
+	if d.has("heimlich") and l.geladen: _heimlich(l)
+	var typ: String = s.typ; var fuell := 0.0; var zu_klein: bool = (l.geladen and int(l.get("platz", 0)) > platz() and not d.has("leih")) or (gesucht > 0 and d.has("spaet") and typ == "liefern")      # mit Blaulicht im Ruecken geht das Tor nicht auf
 	match typ:
 		"abholen", "liefern":
 			if zu_klein: fuell = 0.0
@@ -370,8 +405,9 @@ func _auftrag(dt: float, p: Node3D) -> void:
 				return
 		"werfen": if _werfen(l, s, p, dt): return
 		"foto": if _foto_takt(l, s, p, e): return
+		"durch": if e < DURCH and not st.crashed: _klang("ui_erfolg"); s.fertig = true; l.i = int(l.i) + 1; Events.toast.emit("Kontrollpunkt", str(s.name), "ok"); _weiter(); return
 	if l.laeuft and float(l.t) > float(l.zeit) * 1.7: _ende(false, "Viel zu spät. Der Kunde hat abbestellt." if not d.has("foto") else "Zeit vorbei. Die Zeitung nimmt andere Bilder.", -6); return
-	if float(l.zustand) <= 0.02: _ende(false, {torte = "Von der Torte ist nur noch Matsch übrig.", leihmoped = "Das Leihmoped ist Schrott. Der Händler ist sauer."}.get(l.art, "Die Ware ist hinüber."), -8); return
+	if float(l.zustand) <= 0.02: _ende(false, {torte = "Von der Torte ist nur noch Matsch übrig.", leihmoped = "Das Leihmoped ist Schrott. Der Händler ist sauer.", spaet_probe = "Der Umbau ist Schrott. Toni sagt gar nichts mehr. Das ist schlimm.", spaet_kunde = "Der Vergaser ist hinüber. Jessi zählt leise bis zehn."}.get(l.art, "Die Ware ist hinüber."), -8); return
 	_hud_t += dt; _route_t -= dt
 	if _hud_t > 0.1:
 		_hud_t = 0.0; _aktuell(fuell, e, zu_klein); Events.mission_updated.emit(_hud())
@@ -389,6 +425,13 @@ func _ware(l: Dictionary, d: Dictionary, st: RefCounted, dt: float) -> void:
 		if _ruhe <= 0.0 and d.has("vorsicht"): var x := minf(.28, (_spitze - STOSS_AB) * STOSS_X) * float(d.vorsicht); l.stoss = int(l.get("stoss", 0)) + 1; _schaden(l, x, "Rums!"); _ruhe = 0.3
 		_spitze = 0.0
 
+## Heimliche Fuhre: was die Streife sieht, zieht den Lohn runter
+func _heimlich(l: Dictionary) -> void:
+	var x := 1.0 if gesucht > 0 else clampf((_blick - .25) / .75, 0.0, 1.0); var alt := float(l.get("auffall", 0.0)); if x <= alt: return
+	l.auffall = x
+	if alt < .3 and x >= .3: Events.toast.emit("Die Streife schaut", "Fahr ruhig weiter und bieg bald ab.", "warn")
+	elif alt < .95 and x >= .95: Events.toast.emit("Aufgefallen", "Häng sie erst ab. Vorher macht am Schuppen keiner auf.", "bad")
+
 func _schaden(l: Dictionary, x: float, wort: String) -> void:
 	l.zustand = clampf(float(l.zustand) - x, 0.0, 1.0)
 	if wort != "" and x > .035: Events.toast.emit(wort, "%s: noch %d %% heil" % [str(Arten.art(l.art).ware), roundi(float(l.zustand) * 100.0)], "warn")
@@ -402,14 +445,15 @@ func _sturz(imp: float, _pos: Vector3) -> void:
 # ------------------------------------------------------------------ Stopps
 func _abgeholt(l: Dictionary, d: Dictionary) -> void:
 	l.geladen = true; l.laeuft = true; l.t = 0.0; l.i = int(l.i) + 1; _v_da = false; _g = 0.0; _ruhe = 1.2
-	_klang("teil_einbau"); _sagen(str(d.name), Arten.ABHOLEN.get(l.art, ["Gute Fahrt!"]))
-	if l.get("wunsch", "") != "": Events.toast.emit("Wunsch von " + str(l.kunde), Arten.WUENSCHE[l.wunsch].text, "info")
+	_klang("teil_einbau"); _sagen(str(l.kunde) if d.has("spaet") and d.von == ["spaet"] else str(d.name), Arten.ABHOLEN.get(l.art, ["Gute Fahrt!"]))
+	if l.get("wunsch", "") != "": Events.toast.emit("Wunsch von " + str(l.kunde), _wunsch_text(l), "info")
 	_weiter(); zaehl("abgeholt")
 
+static func _wunsch_text(l: Dictionary) -> String: return Arten.setze(str(Arten.WUENSCHE[l.wunsch].text), {v = l.get("vziel", 0)}) if l.get("wunsch", "") != "" else ""
 func _laden(l: Dictionary) -> void:
 	var d := Arten.art(l.art); var p: Node3D = Game.player
 	if d.has("kg"): _last(float(d.kg))
-	if d.has("leih"): _leihen(true, str(l.leih))
+	if d.has("leih"): _leihen(true, str(l.leih), l.get("leih_teile", {}))
 	elif is_instance_valid(p) and p.is_inside_tree() and not is_instance_valid(_fracht) and DisplayServer.get_name() != "headless" and ResourceLoader.exists("res://scripts/jobs/fracht.gd"):
 		_fracht = load("res://scripts/jobs/fracht.gd").anbauen(p, l.art, gepaeck())
 
@@ -421,20 +465,21 @@ func _last(kg: float) -> void:
 		elif p.has_method("add_load"): p.add_load(kg - _last_kg)
 	_last_kg = kg
 
-func _leihen(an: bool, bike := "") -> void:
+func _leihen(an: bool, bike := "", teile := {}) -> void:
 	if an == _leih_an: return
 	var p: Node3D = Game.player
 	if not is_instance_valid(p) or not p.has_method("setup"): _leih_an = false; return
 	_leih_an = an; var v: Vector3 = p.st.velocity
-	p.setup(Game.stock_config(bike) if an else Game.config())
+	var c: Dictionary = Game.stock_config(bike) if an else Game.config(); if an and not teile.is_empty(): c.parts.merge(teile, true); c.colors.merge({lack = "#1d1f22", felge = "#ff6a1f"}, true)      # Tonis Hausfarben
+	p.setup(c)
 	if v.length() < 1.0 and p.has_method("teleport"): p.teleport(p.global_position + Vector3.UP * .05, p.global_rotation.y)
-	if an: Events.toast.emit("Leihmoped", "Du fährst jetzt: %s. Bring es heil zurück." % W.moped_name(bike), "info")
+	if an: Events.toast.emit("Leihmoped", "Du fährst jetzt: %s%s. Bring es heil zurück." % [W.moped_name(bike), " (Tonis Umbau)" if not teile.is_empty() else ""], "info")
 
 func _moped_gewechselt() -> void:
 	if Game.state.is_empty(): return
 	var l: Dictionary = z().get("lauf", {}); _brett_key = ""; melden()
 	if l.is_empty() or not l.get("geladen", false): return
-	if Arten.art(l.art).has("leih"): _leih_an = false; _leihen.call_deferred(true, str(l.leih)); return
+	if Arten.art(l.art).has("leih"): _leih_an = false; _leihen.call_deferred(true, str(l.leih), l.get("leih_teile", {})); return
 	if is_instance_valid(_fracht): _fracht.queue_free(); _fracht = null
 	_last_kg = 0.0
 	if int(l.get("platz", 0)) > platz(): Events.toast.emit("Ladung passt nicht", "Auf dieses Moped passt die Ware nicht. Bau einen Gepäckträger an oder nimm das andere Moped.", "warn")
@@ -450,11 +495,12 @@ func _geliefert(l: Dictionary, d: Dictionary, s: Dictionary) -> void:
 			"leise": ok = _w.vmax < 9.2 and not _w.hupe
 			"hupe": ok = _w.hupe
 			"flott": ok = float(l.t) < float(l.zeit) * .66
+			"vollgas": ok = float(l.get("vtop", 0.0)) * 3.6 >= float(l.get("vziel", 60))
 		l.wuensche.append(ok); if ok: l.plus = float(l.plus) + float(Arten.WUENSCHE[w].plus)
 	if DisplayServer.get_name() != "headless" and ResourceLoader.exists("res://scripts/jobs/fracht.gd") and not d.has("leih"): load("res://scripts/jobs/fracht.gd").ablegen(self, l.art, Vector2(s.ort[0], s.ort[1]), Vector2(s.haus[0], s.haus[1]))
 	l.i = int(l.i) + 1
 	if int(l.i) >= l.stopps.size(): _ende(true, "")
-	else: _sagen(str(l.kunde), Arten.DANKE[4]); _weiter()
+	else: _sagen(str(l.kunde) if not d.has("spaet") else "Kunde", Arten.DANKE[4]); _weiter()
 
 # --- Zeitung werfen: Flug wird echt gerechnet, die Marke sagt den richtigen Moment voraus
 func wurf(p: Node3D, haus: Vector2) -> Dictionary:
@@ -530,6 +576,7 @@ func _sterne(l: Dictionary) -> int:
 	if d.has("heiss"): s -= clampf((.42 - float(l.waerme)) / .42, 0, 1) * 1.8
 	s -= (1.0 - float(l.zustand)) * 4.2 * (1.0 if float(d.get("vorsicht", 0)) > .3 or d.has("kmh") else .6)
 	s -= minf(1.5, int(l.sturz) * .5)
+	if d.has("heimlich"): s -= clampf((float(l.get("auffall", 0.0)) - .25) / .75, 0, 1) * 1.9
 	if d.has("werfen"): s = minf(s, 1.0 + _mittel(l.wurf) * 4.3)
 	if d.has("foto"): s = minf(s, _mittel(l.fotos) + .2)
 	return clampi(roundi(s), 1, 5)
@@ -543,7 +590,7 @@ func _ende(ok: bool, grund: String, ruf_minus := 0) -> void:
 	var l: Dictionary = z().lauf; var hud := _hud(); z().lauf = {}; _aufraeumen(); current = {}
 	if not ok:
 		z().serie = 0; z().ruf = maxi(0, ruf + ruf_minus); letztes = {titel = l.titel, sterne = 0, zeilen = [], summe = 0, ruf = ruf_minus, spruch = grund, wer = l.get("kunde", "")}
-		_klang("ui_fehler"); Events.toast.emit("Auftrag geplatzt" if ruf_minus < 0 else "Auftrag abgebrochen", grund, "bad" if ruf_minus < -4 else "info"); _sonder(l, false, 0)
+		_klang("ui_fehler"); Events.toast.emit("Auftrag geplatzt" if ruf_minus < 0 else "Auftrag abgebrochen", grund, "bad" if ruf_minus < -4 else "info"); _sonder(l, false, 0); if spaet: spaet.auftrag_fertig(l, 0, false)
 		Events.mission_ended.emit(hud, false); failed.emit(str(l.id), grund); melden(); return
 	var s := _sterne(l); var grund_l := int(l.lohn); var anteil: float = [0.0, .55, .78, .92, 1.0, 1.0][s]; var alt := level; var zeilen := []
 	var lohn := roundi(grund_l * anteil); zeilen.append(["Lohn" if anteil >= 1.0 else "Lohn (gekürzt)", lohn])
@@ -552,14 +599,16 @@ func _ende(ok: bool, grund: String, ruf_minus := 0) -> void:
 	var sb := roundi(grund_l * W.SERIE_PLUS * mini(5, serie - 1)) if serie > 1 else 0; if sb > 0: zeilen.append(["Serie ×%d" % serie, sb])
 	var bb := roundi(grund_l * betrieb.auftrag_plus()) if betrieb else 0; if bb > 0: zeilen.append(["Eigene Werkstatt", bb])
 	var es := roundi(grund_l * .5) if s >= 2 and not l.has("sonder") and float(fach("stat", {}).get("auftraege", 0.0)) < 2.0 else 0; if es > 0: zeilen.append(["Einstand für den Neuen", es])
-	var recht := _recht(); var ab := roundi(grund_l * maxf(0.0, float(recht.get("lohn", 1.0)) - 1.0)) if s >= 3 and not l.has("sonder") else 0; if ab > 0: zeilen.append(["Angemeldetes Moped", ab])
+	var recht := _recht(); var ab := roundi(grund_l * maxf(0.0, float(recht.get("lohn", 1.0)) - 1.0)) if s >= 3 and not l.has("sonder") and not Arten.art(l.art).has("spaet") else 0; if ab > 0: zeilen.append(["Angemeldetes Moped", ab])
 	var summe := lohn + tip + sb + bb + ab + es; var rp := roundi((s - 2) * 8 * (.85 + .15 * int(l.schwer)) * (.8 + .2 * level)); z().ruf = maxi(0, ruf + rp)
 	var spruch: String = Arten.DANKE[s][randi() % Arten.DANKE[s].size()]
+	if spaet and Arten.art(l.art).has("spaet"): spruch = spaet.spruch(str(l.crew), s)
 	if l.wuensche.size() > 0: spruch = Arten.WUENSCHE[l.wunsch].ok if l.wuensche[-1] else Arten.WUENSCHE[l.wunsch].nein
 	letztes = {titel = l.titel, sterne = s, zeilen = zeilen, summe = summe, ruf = rp, spruch = spruch, wer = l.get("kunde", ""), zeit = l.t, zustand = l.zustand}
 	konto.buche(summe, "%s: %s" % [str(l.get("art_name", "Auftrag")), str(l.titel)], "auftrag"); zaehl("auftraege"); zaehl("art_" + str(l.art)); zaehl("sterne", s); zaehl("km", float(l.km))
 	Events.toast.emit("★".repeat(s) + "☆".repeat(5 - s) + "  +" + W.geld(summe), str(l.titel), "money"); if spruch != "": Events.say.emit(_name_gross(str(l.kunde)), spruch, 3.5)
-	_sonder(l, true, summe); Events.mission_ended.emit(hud, true); finished.emit(str(l.id), summe, s)
+	_sonder(l, true, summe); if spaet: spaet.auftrag_fertig(l, s, true)
+	Events.mission_ended.emit(hud, true); finished.emit(str(l.id), summe, s)
 	if level > alt: _klang("ui_level"); Events.toast.emit("Neuer Ruf: " + stufe_name(), "Bessere Aufträge, mehr Lohn.", "epic")
 	Game.save(); melden()
 
@@ -591,15 +640,16 @@ func _aktuell(fuell := 0.0, e := -1.0, blockiert := false) -> void:
 		if e < 0.0: e = ort2(p).distance_to(ziel)
 	var hin := ""
 	match str(s.typ):
-		"abholen": hin = ("Hol das Leihmoped ab: %s" if d.has("leih") else "Hol die Ware ab: %s") % (str(s.name) if not d.has("leih") else Strecke.halt(Vector2(s.haus[0], s.haus[1]), 130.0).get("name", ""))
+		"abholen": hin = ("Hol Tonis Umbau ab: %s" if d.has("umbau") else "Hol das Leihmoped ab: %s" if d.has("leih") else "Hol die Ware ab: %s") % (str(s.name) if not d.has("leih") or d.has("umbau") else Strecke.halt(Vector2(s.haus[0], s.haus[1]), 130.0).get("name", ""))
 		"liefern": hin = "Bring es hin: %s" % s.name
 		"werfen": hin = "Wirf die Zeitung im Vorbeifahren [%s]" % Eingabe.label("interagieren")
+		"durch": hin = "Fahr durch: %s" % s.name
 		"foto": hin = "Fotografiere: %s [%s]" % [s.name, Eingabe.label("foto")]
 	if e >= 0.0 and e < RING and str(s.typ) in ["abholen", "liefern"] and fuell < .01: hin = "Halt hier an"
-	if blockiert: hin = "Die Ware passt nicht auf dieses Moped"
+	if blockiert: hin = "Häng erst die Streife ab" if gesucht > 0 and d.has("spaet") else "Die Ware passt nicht auf dieses Moped"
 	current = {id = l.id, art = l.art, art_name = l.get("art_name", ""), titel = l.titel, name = l.titel, text = l.text, symbol = d.symbol, farbe = Color(str(d.farbe)), lohn = int(l.lohn), km = l.km, ort = ziel, ziel = ziel, ziel_name = s.name, schritt = i + 1, schritte = l.stopps.size(), typ = s.typ, hinweis = hin,
 		zeit_rest = float(l.zeit) - float(l.t) if l.laeuft else -1.0, zeit = float(l.zeit), zustand = float(l.zustand), waerme = float(l.waerme) if d.has("heiss") and l.geladen else -1.0, kmh_max = float(d.get("kmh", 0)), rest_m = e, strecke = strecke, kunde = l.get("kunde", ""), sterne = _sterne(l) if l.laeuft and not d.has("foto") and not d.has("werfen") else 5,
-		wunsch = Arten.WUENSCHE[l.wunsch].text if l.get("wunsch", "") != "" else "", fuellung = fuell, ware = d.ware, blockiert = blockiert, vorsicht = float(d.get("vorsicht", 0)) > .3, geladen = l.geladen}
+		wunsch = _wunsch_text(l), kalt = d.has("kalt"), auffall = float(l.get("auffall", 0.0)) if d.has("heimlich") and l.geladen else -1.0, crew = l.get("crew", ""), leih = l.get("leih", ""), fuellung = fuell, ware = d.ware, blockiert = blockiert, vorsicht = float(d.get("vorsicht", 0)) > .3, geladen = l.geladen}
 
 func _hud() -> Dictionary:
 	if current.is_empty(): _aktuell()
@@ -610,12 +660,13 @@ func _marken_setzen() -> void:
 	_marken.clear(); var l: Dictionary = z().lauf
 	if l.is_empty() or DisplayServer.get_name() == "headless" and not has_meta("marken"): return
 	var M: GDScript = load("res://scripts/jobs/marker.gd"); var d := Arten.art(l.art); var i := int(l.i)
-	for k in range(i, mini(l.stopps.size(), i + (3 if d.has("werfen") else 1))):
+	for k in range(i, mini(l.stopps.size(), i + (3 if d.has("werfen") else (2 if s_typ(l, i) == "durch" else 1)))):
 		var s: Dictionary = l.stopps[k]; var w: bool = s.typ == "werfen"; var q: Array = s.haus if w else s.ort
-		var m: Node3D = M.make("matte" if w else ("kamera" if s.typ == "foto" else (d.symbol if s.typ == "abholen" else "haus")), Color(str(d.farbe)), str(s.name) if s.typ != "abholen" else "Abholen")
-		add_child(m); m.global_position = Vector3(q[0], Strecke.hoehe(Vector2(q[0], q[1])), q[1]); m.set("radius", 1.1 if w else RING); if k > i: m.set("kraft", .45)
+		var m: Node3D = M.make("matte" if w else ("flagge" if s.typ == "durch" else "kamera" if s.typ == "foto" else (d.symbol if s.typ == "abholen" else "haus")), Color(str(d.farbe)), str(s.name) if s.typ != "abholen" else "Abholen")
+		add_child(m); m.global_position = Vector3(q[0], Strecke.hoehe(Vector2(q[0], q[1])), q[1]); m.set("radius", 1.1 if w else (DURCH if s.typ == "durch" else RING)); if k > i: m.set("kraft", .45)
 		_marken.append(m)
 	_marken_sichtbar(not _fremd)
+static func s_typ(l: Dictionary, i: int) -> String: return str(l.stopps[i].typ) if i < l.stopps.size() else ""
 func _marken_sichtbar(an: bool) -> void: for m in _marken: if is_instance_valid(m): m.visible = an and not _fremd and not _menue
 
 func _name_gross(n: String) -> String: return n[0].to_upper() + n.substr(1) if n != "" else "Kunde"

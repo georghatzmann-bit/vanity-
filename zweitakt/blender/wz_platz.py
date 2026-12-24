@@ -249,9 +249,9 @@ def jva():
                     b.box(x0-.16,x0+.16,-.19,.19,z0-1.,zt+.02,'betonwand',srgb('#b1aea6'),ohne='z') if k or s0 else None
                     b.rohr((x0,0,zt+.12),(x1,0,zt+.12),.25,'beton',srgb('#aeb0ae'),12,deckel=k in(0,n-1));draht(b,np.array([x0,0.]),np.array([x1,0.]),zt+.36,zt+.36)
                     with b.at(None,'kol'):b.box(x0,x1,-.12,.12,z0-1,zt+.4,'k')
-                    if k%5==2:
+                    if k%3==1:
                         b.zug([V(x0,.1,zt-.3),V(x0,-.9,zt-.05)],.03,'lack',srgb('#80868a'),6);b.box(x0-.18,x0+.18,-1.15,-.85,zt-.12,zt-.02,'lack',srgb('#6c7276'),bev=.02);b.box(x0-.15,x0+.15,-1.12,-.88,zt-.13,zt-.12,'leucht_nacht',srgb('#ffe7bf'))
-                        b.licht((x0,-1.1,zt-.3),'#ffe2b4',17,6.,'spot',(x0,-2.0,zt-6),68,'mauer')
+                        b.licht((x0,-1.1,zt-.3),'#ffe2b4',22,17.,'spot',(x0,-2.0,zt-6),68,'mauer')
                     if k%9==5:b.rohr((x0+w/2,0,zt+.3),(x0+w/2,0,zt+1.9),.03,'metall_matt',AL2,6);b.box(x0+w/2-.07,x0+w/2+.07,-.34,.06,zt+1.8,zt+1.95,'lack',srgb('#dcdcd8'),bev=.02)
             if tor:
                 t0,t1=tor;g_=gz((t0+t1)/2)

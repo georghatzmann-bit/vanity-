@@ -66,8 +66,8 @@ def esso():
         for x in(2.6,5.26,7.9):b.box(x-.06,x+.06,.2,34.2,Z-.14,Z-.04,'lack',srgb('#c9ced0'))
         b.poly([(0,34.37,Z-.45),(10.53,34.37,Z-.45),(10.53,0,Z-.45),(0,0,Z-.45)],'trapez_licht',srgb('#e4e7e9'))
         # Blende rundum: weiss, blau, rote Linie
-        R_=[(-.12,-.12),(10.65,-.12),(10.65,34.49),(-.12,34.49)]
-        b.profil([(0,-.72),(.05,-.72),(.05,.22),(0,.22)],R_,'lack',EB,zu=True);b.profil([(.05,-.70),(.062,-.70),(.062,-.60),(.05,-.60)],R_,'plastik_licht',ER,zu=True);b.profil([(.05,.10),(.062,.10),(.062,.20),(.05,.20)],R_,'leucht_weich',(1,1,1),zu=True) if 0 else None
+        R_=[(-.12,-.12,Z),(10.65,-.12,Z),(10.65,34.49,Z),(-.12,34.49,Z)]          # Hoehe Z: sonst liegt die blaue Blende auf dem Boden
+        b.profil([(0,-.72),(.05,-.72),(.05,.22),(0,.22)],R_,'lack',EB,zu=True);b.profil([(.05,-.70),(.062,-.70),(.062,-.60),(.05,-.60)],R_,'plastik_licht',ER,zu=True);b.profil([(.05,.10),(.062,.10),(.062,.20),(.05,.20)],R_,'leucht_weich',(1,1,1),zu=True)
         with b.at(T(0,0,0)):pass
         for M in(T(5.26,-.18,0),T(10.71,4.5,0,90),T(10.71,29.9,0,90),T(5.26,34.55,0,180),T(-.18,2.6,0,-90)):
             with b.at(M@T(0,0,Z)):

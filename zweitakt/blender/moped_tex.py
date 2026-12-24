@@ -13,7 +13,8 @@ def stub(name,kind='farbe',slices=None):
     else:body=f'importer="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://assets/models/mopeds/tex/{name}"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\nmipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'
     open(p,'w').write('[remap]\n\n'+body)
 # ---------------------------------------------------------------- Abziehbilder: 526 x 526 mm; oben Tank (z 856..593), unten Seitendeckel (z 640..377)
-def dekor(name,stil='s51'):
+def dekor(name,stil='s51',tank='S51',deckel='S51',zeile='4-GANG · 50 ccm'):
+    """stil 's51' = Tank/Seitendeckel der S-Reihe (auch S50 und Enduro: nur Texte tauschen); andere Formen: eigener Zweig mit eigener Lage"""
     S=2;N=2048*S;k=N/526.;im=Image.new('RGBA',(N,N),(255,255,255,0));W=(238,238,232,255);D=(12,12,13,255)
     def layer():return Image.new('RGBA',(N,N),(0,0,0,0))
     def comp(l):nonlocal im;im=Image.alpha_composite(im,l)
@@ -33,9 +34,9 @@ def dekor(name,stil='s51'):
         import moped_s51 as m;from moped_kit import inset,ccw
         q=inset(ccw(np.array(m.PANEL)),7.5);P=np.stack([(q[:,0]+210)*k,(856-q[:,1])*k],1);l=layer();d=ImageDraw.Draw(l);d.line([tuple(p) for p in np.concatenate([P,P[:2]])],fill=W,width=int(2.0*k),joint='curve')
         q=inset(ccw(np.array(m.PANEL)),11.2);P=np.stack([(q[:,0]+210)*k,(856-q[:,1])*k],1);d.line([tuple(p) for p in np.concatenate([P,P[:2]])],fill=W,width=int(.7*k),joint='curve');comp(l)
-        x,y=T(76,752);text('S51',BLI,52,x,y,7.4,W,D,1.5,[(4.5,2.0),(10.6,2.0),(16.7,2.0)],sp=-1.5);x,y=T(-58,711);text('ZWEITAKT',BLI,15.5,x,y,7.4,W,D,.8,None,.6)
+        x,y=T(76,752);text(tank,BLI,52,x,y,7.4,W,D,1.5,[(4.5,2.0),(10.6,2.0),(16.7,2.0)],sp=-1.5);x,y=T(-58,711);text('ZWEITAKT',BLI,15.5,x,y,7.4,W,D,.8,None,.6)
         # Seitendeckel: Motorkennung + rundes Kolbenzeichen
-        C=lambda y,z:((y+365),263+(640-z));x,y=C(-162,476);text('S51',BLI,38,x,y,0,W,D,1.3,[(3.4,1.5),(8.0,1.5),(12.6,1.5)],sp=-1);x,y=C(-168,440);text('4-GANG · 50 ccm',XB,8.0,x,y,0,W,None,0,None,.4)
+        C=lambda y,z:((y+365),263+(640-z));x,y=C(-162,476);text(deckel,BLI,38,x,y,0,W,D,1.3,[(3.4,1.5),(8.0,1.5),(12.6,1.5)],sp=-1);x,y=C(-168,440);text(zeile,XB,8.0,x,y,0,W,None,0,None,.4)
         l=layer();d=ImageDraw.Draw(l);x,y=C(-280,512);R=26
         def el(r,f,w=0):b=[(x-r)*k,(y-r)*k,(x+r)*k,(y+r)*k];d.ellipse(b,fill=f if not w else None,outline=f if w else None,width=int(w*k) if w else 0)
         el(R,D);el(R-1.6,W,1.5);px=lambda u,v:((x+u)*k,(y+v)*k)

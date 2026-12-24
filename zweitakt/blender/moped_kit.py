@@ -419,7 +419,7 @@ def quat(R):
     else:
         i=int(np.argmax(np.diag(R)));j=(i+1)%3;k=(i+2)%3;s=math.sqrt(1+R[i,i]-R[j,j]-R[k,k])*2;q=[0,0,0,(R[k,j]-R[j,k])/s];q[i]=s/4;q[j]=(R[j,i]+R[i,j])/s;q[k]=(R[k,i]+R[i,k])/s
     return [float(v) for v in q]
-PAL=['chrom','motor','alu','stahl','schwarz','plastik','gummi','reifen','sitz','felge','feder','rot','keramik','messing','heiss','schlauch','spiegel','dekorw','nitro','dekor','dekor2','zeiger','glas2','gummi_flex']   # Reihenfolge = Palette in bike_visual.gd
+PAL=['chrom','motor','alu','stahl','schwarz','plastik','gummi','reifen','sitz','felge','feder','rot','keramik','messing','heiss','schlauch','spiegel','dekorw','nitro','dekor','dekor2','zeiger','glas2','gummi_flex','edelstahl','titan','hitzeband']   # Reihenfolge = PALETTE in bike_visual.gd (nur hinten anhaengen, moped_teil.gdshader: N)
 def pack_pal(surf):
     """Alle Palettenmaterialien eines Knotens zu EINER Flaeche 'teil' verschmelzen (Palettennummer in COLOR.a) -> wenige Zeichenaufrufe"""
     A=[d for d in surf if d['mat'] in PAL];B=[d for d in surf if d['mat'] not in PAL]

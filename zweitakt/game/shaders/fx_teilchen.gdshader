@@ -11,9 +11,10 @@ uniform int form = 0;              // 0 Bildkarte, 1 Strich in Flugrichtung, 2 t
 uniform float strich = .02;        // Laenge je m/s
 global uniform vec3 wind;
 vec3 kr(vec3 p) { return vec3(sin(p.y * 1.7 + p.z * .9) + sin(p.z * 3.1 + 1.0) * .5, sin(p.z * 1.3 + p.x * 1.1) * .6, cos(p.x * 1.6 + p.y * .8) + sin(p.y * 2.9 + 2.0) * .5); }
+float zf(uint n) { n = (n << 13u) ^ n; n = n * (n * n * 15731u + 789221u) + 1376312589u; return float(n & 0x7fffffffu) / 2147483647.0; }
 void start() {
 	USERDATA1 = vec4(CUSTOM.x, length(TRANSFORM[0].xyz), CUSTOM.z, CUSTOM.w); USERDATA2 = vec4(0.0, CUSTOM.y, 0.0, 0.0);
-	uint s = NUMBER + RANDOM_SEED; USERDATA3 = vec4(rand_from_seed(s) * 2.0 - 1.0, rand_from_seed(s + 11u) * 2.0 - 1.0, rand_from_seed(s + 23u) * 2.0 - 1.0, rand_from_seed(s + 37u)); CUSTOM = vec4(0.0, CUSTOM.y, 0.0, USERDATA1.y);
+	uint s = NUMBER + RANDOM_SEED; USERDATA3 = vec4(zf(s) * 2.0 - 1.0, zf(s + 11u) * 2.0 - 1.0, zf(s + 23u) * 2.0 - 1.0, zf(s + 37u)); CUSTOM = vec4(0.0, CUSTOM.y, 0.0, USERDATA1.y);
 }
 void process() {
 	float t = USERDATA2.x + DELTA; USERDATA2.x = t; float k = t / max(USERDATA1.x, .01); if (k >= 1.0) { ACTIVE = false; } else {

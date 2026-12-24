@@ -38,14 +38,19 @@ const PALETTE := [
 	[Color(.88, .88, .87), .0, .22, 2, .0, 1.0, .05, .08, .5, .55],        # dekor2
 	[Color(.95, .28, .06), .0, .40, 2, .0, 1.0, .0, .0, .0, .4],           # zeiger
 	[Color(.22, .45, .60), .0, .06, 2, .0, 1.0, .0, .0, .2, .7],           # glas2
-	[Color(.092, .092, .092), .0, .70, 2, .8, 1.0, .20, .05, .9, .40]]     # gummi_flex
+	[Color(.092, .092, .092), .0, .70, 2, .8, 1.0, .20, .05, .9, .40],      # gummi_flex
+	[Color(.84, .83, .81), 1.0, .17, 3, .22, 1.0, .08, .14, .5, .5],       # edelstahl (poliert)
+	[Color(.73, .69, .64), 1.0, .235, 3, .25, 1.0, .10, .10, .4, .5],      # titan
+	[Color(.33, .27, .20), .0, .90, 2, .5, 1.0, .10, .0, .9, .35]]         # hitzeband
 const ANBAU := ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "extra"]
 const LEUCHT := {blau = Color(.10, .35, 1.0), rot = Color(1.0, .05, .04), gruen = Color(.10, 1.0, .25), lila = Color(.62, .12, 1.0)}
 const FOKUS := {                                                          ## lokale Blickpunkte: Ort, Abstand, Seite (+1 rechts)
 	zylinder = [Vector3(0, .43, -.10), .75, 1], kolben = [Vector3(0, .43, -.10), .75, 1], kurbelwelle = [Vector3(0, .30, -.05), .8, 1], vergaser = [Vector3(0, .44, .02), .6, -1], luftfilter = [Vector3(0, .45, .08), .7, -1],
 	auspuff = [Vector3(.12, .22, .30), 1.25, 1], zuendung = [Vector3(0, .30, -.05), .7, 1], kupplung = [Vector3(0, .30, -.05), .7, -1], getriebe = [Vector3(0, .27, .06), .8, -1], ritzel = [Vector3(.05, .27, .15), .8, 1], kette = [Vector3(.05, .27, .45), .9, 1],
 	reifen = [Vector3(0, .27, -.605), 1.05, 1], felgen = [Vector3(0, .27, -.605), 1.05, 1], gabel = [Vector3(0, .55, -.50), 1.15, 1], daempfer = [Vector3(.10, .45, .51), .8, 1], bremsen = [Vector3(0, .27, -.605), .75, 1],
-	lenker = [Vector3(0, .98, -.22), 1.05, 1], sitzbank = [Vector3(0, .72, .50), 1.2, 1], scheinwerfer = [Vector3(0, .84, -.45), .85, 1], spiegel = [Vector3(-.28, 1.12, -.22), .8, -1], kotfluegel = [Vector3(0, .45, -.60), 1.3, 1], extra = [Vector3(0, .74, .86), 1.1, 1], unterlicht = [Vector3(0, .22, .0), 1.7, 1], lack = [Vector3(0, .72, -.04), 1.35, 1], lack2 = [Vector3(0, .45, -.60), 1.3, 1], sitz = [Vector3(0, .72, .50), 1.2, 1]}
+	lenker = [Vector3(0, .98, -.22), 1.05, 1], sitzbank = [Vector3(0, .72, .50), 1.2, 1], scheinwerfer = [Vector3(0, .84, -.45), .85, 1], spiegel = [Vector3(-.28, 1.12, -.22), .8, -1], kotfluegel = [Vector3(0, .45, -.60), 1.3, 1], extra = [Vector3(0, .74, .86), 1.1, 1], unterlicht = [Vector3(0, .22, .0), 1.7, 1], lack = [Vector3(0, .72, -.04), 1.35, 1], lack2 = [Vector3(0, .45, -.60), 1.3, 1], sitz = [Vector3(0, .72, .50), 1.2, 1],
+	kruemmer = [Vector3(.06, .27, -.10), .62, 1], griffe = [Vector3(-.30, 1.02, -.20), .62, -1], fussrasten = [Vector3(.13, .25, .13), .6, 1], tacho = [Vector3(.05, .98, -.33), .55, 1], ruecklicht = [Vector3(0, .56, .96), .75, 1], blinker = [Vector3(.10, .58, .92), .95, 1],
+	gepaeck = [Vector3(0, .72, .90), 1.1, 1], kennzeichen = [Vector3(0, .42, .97), .8, 1], verkleidung = [Vector3(0, .80, -.40), 1.4, 1], spoiler = [Vector3(0, .85, .95), 1.4, 1], buegel = [Vector3(.10, .35, -.10), 1.1, 1], deko = [Vector3(0, .95, .95), 1.7, 1], design = [Vector3(0, .62, .05), 1.6, 1]}
 static var _teile := {}                                                    ## gemeinsam genutzte Texturen/Shader/PackedScenes
 
 var bike := ""
@@ -76,6 +81,8 @@ var _brems := 0.0
 var _r_schwinge := Vector3(0, -.02, .39)
 var _r_vorn := Vector3.ZERO                                                ## Langschwinge vorn (Schwalbe, Star, Habicht): Lager -> Achse
 var _dv := {}
+var _glut := 0.0                                                          ## Kruemmer: 0 kalt .. 1 glueht
+var _glut_mat: ShaderMaterial
 var anbau: Node                                                            ## bike_anbau.gd (Teile-Bausatz), falls vorhanden
 
 # ---------------------------------------------------------------- Aufbau
@@ -87,6 +94,16 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if anbau == null and ResourceLoader.exists("res://scripts/bike/bike_anbau.gd"):
 		var s: GDScript = load("res://scripts/bike/bike_anbau.gd"); if s and s.can_instantiate(): anbau = s.new() as Node; if anbau: add_child(anbau)
 	if anbau and anbau.has_method("setup"): anbau.setup(self, cfg)
+	_traeger()
+
+## Lachgas und Rakete stehen auf dem Serientraeger: ohne ihn bleibt er stehen, auf Koffer oder Box wandern sie nach oben
+func _traeger() -> void:
+	var e := str(varianten.get("extra", "ohne")); var k: Node3D = kn.get("extra__" + e); if k == null: return
+	k.position = (_ruhe["extra__" + e] as Transform3D).origin; var g := str(varianten.get("gepaeck", "stock")); if g == "stock": return
+	if anbau and anbau.has_method("teile"):
+		for t: Node3D in anbau.teile("gepaeck"):
+			var o := t.get_node_or_null(NodePath(String(t.name) + "__oben")) as Node3D; if o: k.position += Vector3(0, t.position.y + o.position.y - .672, t.position.z + o.position.z - .926); return
+	if kn.has("gepaeck__stock"): (kn.gepaeck__stock as Node3D).visible = true
 
 func _laden(id: String) -> void:
 	if model: model.queue_free(); model = null
@@ -129,10 +146,20 @@ func _variante(slot: String, teil: Variant) -> String:
 func _gibt(slot: String, v: String) -> bool:
 	if slot == "felgen" and v in ["schwarz", "gold"] or slot == "unterlicht" and LEUCHT.has(v) or v == "ohne": return true
 	for k: String in kn: if k == slot + "__" + v or k.begins_with(slot + "__" + v + "__"): return true
-	return false
+	return slot in ANBAU and _im_satz(slot + "__" + v)
+
+## Steht das Bauteil im Bausatz teile.glb? (Die Namen werden einmal gelesen)
+static func _im_satz(n: String) -> bool:
+	if not _teile.has("satz"):
+		var l := {}; var ps := _res(ORT + "teile.glb") as PackedScene
+		if ps:
+			var s := ps.get_state()
+			for i in s.get_node_count(): var q := String(s.get_node_name(i)).split("__"); if q.size() > 1: l[q[0] + "__" + q[1]] = true
+		_teile.satz = l
+	return (_teile.satz as Dictionary).has(n)
 
 func zeige(slot: String, v: String) -> void:
-	if not _gibt(slot, v) and not (slot in ANBAU and ResourceLoader.exists(ORT + "teile.glb")): v = str(GRUND.get(slot, "stock"))   # Bausatz-Teile zeigt bike_anbau.gd
+	if not _gibt(slot, v): v = str(GRUND.get(slot, "stock"))                 # Bausatz-Teile (teile.glb) zeigt bike_anbau.gd
 	varianten[slot] = v; var netz := v
 	if slot == "felgen" and v in ["schwarz", "gold"]: netz = "stock"
 	if slot == "unterlicht": netz = "ohne" if v == "ohne" else "led"
@@ -140,9 +167,11 @@ func zeige(slot: String, v: String) -> void:
 		if not k.begins_with(slot + "__"): continue
 		var q := k.split("__"); if q.size() == 3 and slot == "daempfer": continue
 		(kn[k] as Node3D).visible = q[1] == netz
+	if slot in ["kennzeichen", "kotfluegel"] and kn.has("kennzeichen__stock__arm"): (kn["kennzeichen__stock__arm"] as Node3D).visible = varianten.get("kennzeichen", "stock") == "stock" and varianten.get("kotfluegel", "stock") != "stock"   # Halter braucht am kurzen Blech einen Ausleger
 	match slot:
 		"felgen": _felge_faerben()
-		"lenker", "spiegel": _spiegel_setzen()
+		"lenker", "spiegel": _lenker_setzen()
+		"kruemmer": _glut_zeigen()
 		"unterlicht":
 			var an := v != "ohne"; if unterboden: unterboden.visible = an
 			if an:
@@ -152,10 +181,13 @@ func zeige(slot: String, v: String) -> void:
 			_vmax = 160.0 if str(varianten.get("zylinder", "stock")).to_int() >= 70 else 100.0
 			if mats.has("tacho"): (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
 
-func _spiegel_setzen() -> void:
+## Spiegel und Seriengriffe wandern mit dem Lenker
+func _lenker_setzen() -> void:
 	var sf := "" if varianten.get("lenker", "stock") == "stock" else "__" + str(varianten.lenker)
 	for a: Array in [["spiegel__stock", "l"], ["spiegel__sport", "l"], ["spiegel__sport__r", "r"]]:
 		var m: Node3D = kn.get("anb_spiegel_%s%s" % [a[1], sf]); if m and kn.has(a[0]): (kn[a[0]] as Node3D).position = m.position
+	for q: String in ["l", "r"]:
+		var h: Node3D = kn.get("ik_hand_%s%s" % [q, sf]); var g: Node3D = kn.get("griffe__stock__" + q); if h and g: g.transform = h.transform
 
 # ---------------------------------------------------------------- Farben und Material
 static func _res(pfad: String) -> Resource:
@@ -173,6 +205,7 @@ func _material_bauen() -> void:
 	mats.licht_vorn = _shader("licht", {spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {kraft = 2.3}); mats.blinker = _shader("licht", {farbe = Color(.95, .36, .02), schein = Color(1, .45, .05), kraft = 3.4})
 	mats.glas = _shader("glas", {})
 	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0)}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
+	mats.carbon = _shader("carbon", {})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
 
 func _palette(aus: Dictionary) -> void:
@@ -265,6 +298,7 @@ func update_state(st: Variant, dt: float) -> void:
 	parken(not lief and absf(float(st.speed)) < .4)
 	var h := get_parent(); if h and "has_passenger" in h: passagier(bool(h.has_passenger))
 	_klappen(dt); if anbau and anbau.has_method("update_state"): anbau.update_state(st, dt)
+	_gluehen(st, dt)
 	# Licht
 	_licht_setzen(1.0 if bool(st.headlight) else 0.0, 1.0 if bool(st.brake_light) else 0.0)
 	(mats.blinker as ShaderMaterial).set_shader_parameter("an", 1.0 if bool(st.crashed) and fmod(_t, .8) < .42 else 0.0)
@@ -273,6 +307,22 @@ func update_state(st: Variant, dt: float) -> void:
 	var amp := 0.0 if not lief else lerpf(.0011, .00035, clampf((float(st.rpm) - 1000.0) / 4500.0, 0, 1))
 	model.position = Vector3(sin(_phase * .97 + _t * 41.0) * amp * .45, absf(sin(_phase)) * amp, sin(_phase * 1.03 + 1.3) * amp * .5); model.rotation.z = sin(_phase + _t * 23.0) * amp * .9
 	for k: String in ["spiegel__stock", "spiegel__sport", "spiegel__sport__r"]: if kn.has(k) and (kn[k] as Node3D).visible: _dreh(k, Vector3(.7, .2, .7), sin(_phase * 1.01) * amp * 9.0)
+
+## Kruemmer heizt sich bei Vollast auf und kuehlt langsam ab
+func _gluehen(st: Variant, dt: float) -> void:
+	var ziel := 0.0; if bool(st.engine_on): ziel = clampf(float(st.load) * smoothstep(.45, .95, float(st.rpm) / maxf(float(st.rpm_max), 1000.0)) * 1.15 + float(st.nitro) * .35, 0.0, 1.0)
+	var war := _glut; _glut = lerpf(_glut, ziel, 1.0 - exp(-dt * (.22 if ziel > _glut else .13)))
+	if (war > .06) != (_glut > .06): _glut_zeigen()
+	if _glut > .06 and _glut_mat: _glut_mat.set_shader_parameter("kraft", _glut)
+
+func _glut_zeigen() -> void:
+	for k: String in kn:
+		if not k.begins_with("kruemmer__"): continue
+		var m := kn[k] as MeshInstance3D; if m == null: continue
+		if _glut <= .06 or not m.visible: m.material_overlay = null; continue
+		if _glut_mat == null: _glut_mat = _shader("glut", {})
+		var a: Node3D = kn.get("auslass"); if a and a.get_parent() == m.get_parent(): _glut_mat.set_shader_parameter("mitte", m.transform.affine_inverse() * a.position)
+		_glut_mat.set_shader_parameter("kraft", _glut); m.material_overlay = _glut_mat
 
 func _dreh(n: String, achse: Vector3, w: float) -> void:
 	var k: Node3D = kn.get(n); if k: k.basis = (_ruhe[n] as Transform3D).basis * Basis(achse.normalized(), w)
@@ -285,7 +335,7 @@ static func _schwenk(r: Vector3, hub: float) -> float:
 
 func _daempfer() -> void:
 	for q: String in _dv: _federbein("daempfer_f__" + q, _dv[q], kn.swing_f as Node3D)
-	var v := str(varianten.get("daempfer", "stock")); if not _d.has(v): return
+	var v := str(varianten.get("daempfer", "stock")); if not _d.has(v) or not kn.has("swingarm"): return
 	_federbein("daempfer__" + v, _d[v], kn.swingarm as Node3D)
 
 func _federbein(n: String, d: Dictionary, schwinge: Node3D) -> void:
@@ -305,7 +355,7 @@ func kick() -> void: _kick = 1.0
 func licht(an: bool) -> void: _licht_setzen(1.0 if an else 0.0, 0.0)
 
 func marker(name_: String) -> Node3D:
-	for s: String in ["lenker", "auspuff", "kruemmer", "sitzbank"]:
+	for s: String in ["lenker", "auspuff", "kruemmer", "sitzbank", "kotfluegel"]:
 		var k := name_ + "__" + str(varianten.get(s, "")); if kn.has(k): return kn[k]
 	return kn.get(name_)
 

@@ -15,7 +15,7 @@ float rand_m(vec2 p) { return (textureLod(karte, p / WELT + 0.5, 0.0).r * 255.0 
 // gleiche Aufbereitung wie im Gelaende-Shader, damit Halme und Boden farblich verschmelzen
 vec3 aufbereiten(vec3 c) {
 	float l = dot(c, vec3(.2, .7, .1)); float mx = max(c.r, max(c.g, c.b)); float s = (mx - min(c.r, min(c.g, c.b))) / (mx + .01);
-	c = mix(vec3(l), c, 1.22); return max(c * mix(.86, .56, 1.0 - smoothstep(.12, .34, s)), vec3(.004));
+	c = mix(vec3(l), c, 1.22); c *= mix(.86, .47, 1.0 - smoothstep(.12, .34, s)); float e = dot(c, vec3(.21, .72, .07)); c *= (min(e, .15) + max(e - .15, 0.0) * .48) / max(e, 1e-3); return max(c, vec3(.004));
 }
 vec3 wiesenton(vec2 p) { return mix(vec3(.052, .088, .022), aufbereiten(textureLod(tint_tex, p / WELT + .5, 0.0).rgb), .72); }
 // Fahrspur: Richtung weg vom Rad, w = Staerke 0..1

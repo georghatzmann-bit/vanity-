@@ -2,7 +2,7 @@ shader_type spatial;
 // Moped: alle festen Teile (Chrom, Guss, Stahl, Gummi, Leder, Kunststoff, Reifen ...) in EINEM Material.
 // COLOR.r = grosse Verschattung, .g = Fugen/Hohlkehlen, .b = Sondermaske (Anlassfarben, Schrift, Biegung), .a = Palettennummer
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-const int N = 24;
+const int N = 27;                              // = Laenge von PALETTE (bike_visual.gd) und PAL (blender/moped_kit.py)
 uniform vec4 pal_a[N];                         // rgb (linear), Metall
 uniform vec4 pal_b[N];                         // Rauheit, Detail-Lage, Detail-Staerke, Detail-Massstab
 uniform vec4 pal_c[N];                         // Rauheits-Streuung, Kratzer, Schmutz, Glanz (SPECULAR)
@@ -31,6 +31,15 @@ vec3 anlass(float t) {                          // Anlassfarben: Stroh - Braun -
 	return mix(c, vec3(0.62, 0.63, 0.62), smoothstep(0.84, 1.0, t));
 }
 
+vec3 titan(float t) {                           // Oxidfarben auf Titan: Gold - Kupfer - Magenta - Violett - Koenigsblau - Tuerkis - helles Gold
+	vec3 c = mix(vec3(1.0), vec3(1.10, 0.84, 0.42), smoothstep(0.08, 0.26, t));
+	c = mix(c, vec3(0.98, 0.50, 0.36), smoothstep(0.28, 0.42, t));
+	c = mix(c, vec3(0.78, 0.30, 0.66), smoothstep(0.42, 0.55, t));
+	c = mix(c, vec3(0.34, 0.26, 0.92), smoothstep(0.55, 0.68, t));
+	c = mix(c, vec3(0.12, 0.48, 1.05), smoothstep(0.68, 0.80, t));
+	return mix(c, vec3(0.36, 0.95, 0.96), smoothstep(0.84, 1.0, t));
+}
+
 void fragment() {
 	vec2 uv = UV * vb.w;
 	vec4 d = texture(detail, vec3(uv, vb.y));
@@ -43,7 +52,15 @@ void fragment() {
 	float rauh = vb.x + (d.b - 0.5) * vc.x + (k.b - 0.5) * vc.y;
 	if (id == 0 || id == 14) {                  // Kruemmer: Hitze
 		float t = clamp(m * (id == 0 ? 0.80 : 1.0) + (k.b - 0.5) * 0.14 * step(0.02, m), 0.0, 1.0);
-		a *= mix(vec3(1.0), anlass(t), id == 0 ? 0.62 : 0.85); rauh += smoothstep(0.1, 0.6, t) * 0.14;
+		vec3 an = anlass(t); an = mix(vec3(dot(an, vec3(0.33))), an, 1.25); a *= mix(vec3(1.0), an, id == 0 ? 0.62 : 0.92); rauh += smoothstep(0.1, 0.6, t) * 0.14;
+	}
+	if (id == 24) { a *= mix(vec3(1.0), anlass(clamp(m + (k.b - 0.5) * 0.10 * step(0.02, m), 0.0, 1.0)), 0.80); rauh += smoothstep(0.1, 0.6, m) * 0.06; }
+	if (id == 25) { a *= titan(clamp(m + (k.b - 0.5) * 0.12, 0.0, 1.0)); }
+	vec2 gewebe = vec2(0.0);
+	if (id == 26) {                             // Hitzeband: Leinwandbindung, am Auslass verkohlt
+		vec2 q = UV * vec2(62.0, 62.0); vec2 f = fract(q) - 0.5; float nah = 1.0 - smoothstep(0.25, 0.9, max(fwidth(q.x), fwidth(q.y)));
+		bool auf = mod(floor(q.x) + floor(q.y), 2.0) < 1.0; gewebe = (auf ? vec2(f.x * 1.3, f.y * 0.4) : vec2(f.x * 0.4, f.y * 1.3)) * nah;
+		float faden = 1.0 - smoothstep(0.30, 0.5, auf ? abs(f.x) : abs(f.y)); a *= mix(0.8, mix(0.45, 1.12, faden), nah) * (0.85 + (k.b - 0.5) * 0.5); a = mix(a, vec3(0.020, 0.018, 0.017), m * 0.75);
 	}
 	if (id == 7) { a = mix(a, vec3(0.62), smoothstep(0.7, 1.0, m)); a *= 1.0 + 0.9 * step(0.2, m) * step(m, 0.6); }
 	if (id == 8) { a *= mix(0.72, 1.06, d.a); }
@@ -57,7 +74,7 @@ void fragment() {
 	METALLIC = metall;
 	ROUGHNESS = clamp(rauh, 0.035, 1.0);
 	SPECULAR = vc.w * mix(0.35, 1.0, ao);
-	NORMAL_MAP = vec3(0.5 + (d.rg - 0.5) * vb.z + (k.rg - 0.5) * vc.y * 0.9, 1.0);
+	NORMAL_MAP = vec3(0.5 + (d.rg - 0.5) * vb.z + (k.rg - 0.5) * vc.y * 0.9 + gewebe * 0.55, 1.0);
 	AO = ao;
 	EMISSION = id == 21 ? va.rgb * nachtlicht * 0.9 : vec3(0.0);
 	AO_LIGHT_AFFECT = 0.45;

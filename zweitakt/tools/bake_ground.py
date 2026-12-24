@@ -234,7 +234,7 @@ def st_maps(n=None,cov_=None,bm=None,T=None):
 LAYERS=[ # (Quelle, Name, Kantenlaenge m, Saettigung, Verstaerkung)
  ('acg','Grass001',1.4,.95,1.0),('acg','Ground037',2.1,.9,1.),('ph','leafy_grass',2.0,.9,1.),('ph','dry_decay_leaves',0,.75,1.),('ph','brown_mud_leaves_01',0,.85,1.),
  ('ph','farm_soil',2.0,.8,1.),('ph','brown_mud_02',1.3,1.,1.),('ph','gravel_ground_01',0,.55,1.),('ph','gravel_floor_02',2.0,.8,1.),
- ('ph','asphalt_02',3.0,.6,1.),('acg','Asphalt031',2.2,.5,1.),('acg','Asphalt026C',3.0,.6,1.),
+ ('acg','Asphalt020L',2.4,.5,1.),('acg','Asphalt031',2.2,.5,1.),('acg','Asphalt026C',3.0,.6,1.),
  ('ph','concrete_pavers_02',2.0,.35,1.15),('ph','brick_pavement_02',0,.6,1.2),('ph','cobblestone_floor_08',2.0,.8,1.),('ph','concrete_floor_worn_001',0,.6,1.)]
 def _get(u,f):
     import urllib.request

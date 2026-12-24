@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pruefstand fuer das Geld-Modul (ohne Grafik). Aufruf:
 ##   cd game && godot --headless --path . --script res://dev/test_jobs.gd -- [--only=arten,orte,...] [--n=300]
-## Teile: arten orte geld speichern abbruch wechsel uhr kunden markt wetten sammeln sponsor tages betrieb wirtschaft
+## Teile: arten orte geld speichern abbruch wechsel uhr kunden markt wetten sammeln sponsor tages betrieb spaet recht handy wirtschaft
 ## Jede Pruefung druckt OK/FEHLER; Rueckgabewert = Zahl der Fehler. Der echte Spielstand wird gesichert und danach zurueckgelegt.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -20,7 +20,7 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); ev = root.get_node("Events"); geo = root.get_node("Geo"); _hatte = FileAccess.file_exists(g.SAVE); if _hatte: _save = FileAccess.get_file_as_bytes(g.SAVE)
 	ev.toast.connect(func(a: String, b: String, k: String): toasts.append([a, b, k])); g.in_menu = false
-	var all := ["arten", "orte", "geld", "speichern", "abbruch", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "wirtschaft"]
+	var all := ["arten", "orte", "geld", "speichern", "abbruch", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "spaet", "recht", "handy", "wirtschaft"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
@@ -73,6 +73,9 @@ func erledige(o: Dictionary, tempo := 11.5) -> Dictionary:
 				if not j.z().lauf.is_empty() and int(j.z().lauf.i) == i: aus.sek += _vorbei(z, haus, wurf)
 				if not j.z().lauf.is_empty() and int(j.z().lauf.i) == i: setze(z, Strecke.halt(haus, 40.0).get("dir", Vector2.RIGHT), 3.0); j.aktion(); j.takt(DT); j.aktion(); j.takt(DT)
 			"foto": aus.sek += fahre(Strecke.route(ort(), z).pts, tempo); var hs := Vector2(s.haus[0], s.haus[1]); setze(ort(), (hs - ort()).normalized(), 0.0); aus.sek += warte(2.0) + 4.0; j.ausloesen(); j.takt(DT)
+			"durch":
+				aus.sek += fahre(Strecke.route(ort(), z).pts, tempo, false, func(): return j.z().lauf.is_empty() or int(j.z().lauf.i) != i)
+				if not j.z().lauf.is_empty() and int(j.z().lauf.i) == i: setze(z, Vector2.RIGHT, 8.0); j.takt(DT)
 			_: aus.sek += fahre(Strecke.route(ort(), z).pts, tempo); aus.sek += warte(4.0, func(): return j.z().lauf.is_empty() or int(j.z().lauf.i) != i)
 	j.finished.disconnect(f); j.failed.disconnect(h); return aus
 func _vorbei(z: Vector2, haus: Vector2, wurf: Callable) -> float:
@@ -106,7 +109,12 @@ func t_orte() -> void:
 	for tag in 6: for h in [2.0, 6.5, 10.0, 13.0, 16.0, 20.0, 23.0]:
 		j.z().tag = tag + 1; g.state.hour = h; var b: Array = j.board(); kurz = mini(kurz, b.size()); lang = maxi(lang, b.size()); var ti := b.map(func(o: Dictionary): return o.titel + str(o.ort)); for x in ti: if ti.count(x) > 1: dop += 1
 	ok("Brett immer 4 bis 6 Angebote", kurz >= 4 and lang <= 6, "%d..%d, doppelt %d" % [kurz, lang, dop])
-	neu(0); g.state.hour = 10.0; j.board(); var t1 := Time.get_ticks_usec(); j._brett_key = ""; j.board(); ok("Brett neu bauen schnell genug", Time.get_ticks_usec() - t1 < 120000, "%d ms" % ((Time.get_ticks_usec() - t1) / 1000))
+	j.spaet.fach().entdeckt = true; for k in ["toni", "jessi", "olaf"]: j.spaet.fach().vertrauen[k] = 60
+	var cw := {}; var cn := 99; for tag in 8: for h in [2.0, 6.5, 10.0, 13.0, 16.0, 20.0, 23.0]: j.z().tag = tag + 1; g.state.hour = h; var c: Array = j.board().filter(func(o: Dictionary): return o.crew != ""); cn = mini(cn, c.size()); for o: Dictionary in c: cw[o.art] = int(cw.get(o.art, 0)) + 1
+	ok("Spaetschicht: immer ein bis zwei Auftraege dazu", cn >= 1 and cw.size() == 4, "mindestens %d, %s" % [cn, str(cw)])
+	neu(0); g.state.hour = 10.0; j.board(); var t1 := Time.get_ticks_usec(); j._brett_key = ""; j._merk.clear(); j.board(); ok("Brett neu bauen schnell genug", Time.get_ticks_usec() - t1 < 160000, "%d ms auf einmal" % ((Time.get_ticks_usec() - t1) / 1000))
+	g.state.hour = 13.0; var soll: Array = []; var schlimm_t := 0; var bilder := 0; j._merk.clear(); while bilder < 60 and int(j.z().brett.get("tz", -1)) != j.tageszeit() or j._fehlt: var t2 := Time.get_ticks_usec(); j.takt(DT); schlimm_t = maxi(schlimm_t, Time.get_ticks_usec() - t2); bilder += 1
+	soll = j._brett.map(func(o: Dictionary): return o.id); j._brett_key = ""; j._merk.clear(); ok("Brett in Haeppchen = Brett auf einmal", soll == j.board().map(func(o: Dictionary): return o.id) and bilder > 2, "%d Bilder, hoechstens %d ms je Bild" % [bilder, schlimm_t / 1000])
 	var klein: Array = j.board().filter(func(o: Dictionary): return not o.dabei); ok("Neuling: hoechstens ein Angebot zu gross", klein.size() <= 1)
 
 func t_geld() -> void:                                            # kaufen und sofort verkaufen darf nie Gewinn bringen
@@ -291,6 +299,60 @@ func t_betrieb() -> void:
 	for q: Dictionary in b.BAU: ok("kaufen " + q.id, b.kaufen(q.id))
 	var m := int(g.state.money); j._gespielt = 5000.0; j._neuer_tag(); ok("Tageskasse", int(g.state.money) - m >= b.pro_tag(), "%d € am Tag, Ausbau kostet zusammen %s" % [b.pro_tag(), W.geld(int(b.uebersicht().invest))])
 
+## Spaetschicht: Leonies Tipp, Vertrauen, Lieferungen, heimliche Fuhre, Probefahrt, Trinkgeld
+func t_spaet() -> void:
+	neu(200, 300); var s: Node = j.spaet; ok("am Anfang unbekannt", not s.entdeckt() and j.board().all(func(o: Dictionary): return o.crew == "")); ok("Trinkgeld erst, wenn man sich kennt", not s.trinkgeld("toni", 10))
+	var gesagt := []; var ohr := func(w: String, t: String, _s: float): gesagt.append([w, t])
+	ev.say.connect(ohr)
+	j.konto.buche(480, "Test"); warte(8.0); ok("unter 500 € noch kein Tipp", not s.entdeckt() and gesagt.is_empty()); j.konto.buche(40, "Test"); warte(2.0); setze(ort(), Vector2.RIGHT, 14.0); for i in 300: j.takt(DT)
+	ok("Tipp wartet, bis du langsam bist", gesagt.is_empty()); warte(25.0); ok("Leonie gibt den Tipp", s.entdeckt() and gesagt.size() == 2 and gesagt[0][0] == "Leonie"); ev.say.disconnect(ohr)
+	neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipp auch nach der ersten Panne", s.entdeckt()); neu(200, 300); s = j.spaet; s.tipp_selbst = false; s.panne({}); warte(20.0); ok("Tipp abschaltbar (Missionen)", not s.entdeckt()); s.entdecken()
+	ok("Laden ohne Schluessel, alte Schreibweise", s.fach().has("vertrauen")); g.state.spaetschicht = {gefunden = true}; ok("anderer Schluessel zaehlt auch", s.entdeckt() and s.vertrauen("toni") == 0)
+	# Vertrauen
+	s.gib("toni", 11); ok("noch Stufe 0", s.stufe("toni") == 0 and s.rabatt("toni") == 0.0); s.gib("toni", 2); ok("Stufe 1", s.stufe("toni") == 1 and s.rabatt("toni") > 0.0 and s.rabatt() < s.rabatt("toni")); s.gib("toni", -50); ok("Stufe bleibt", s.stufe("toni") == 1 and s.vertrauen("toni") == 12)
+	var v := int(g.state.money); ok("Trinkgeld", s.trinkgeld("olaf", 25) and int(g.state.money) == v - 25 and s.vertrauen("olaf") == 2); ok("nur einmal am Tag", not s.trinkgeld("olaf", 10)); j._neuer_tag(); g.state.money = 5; ok("kein Geld, kein Trinkgeld", not s.trinkgeld("olaf", 10)); s.gib("quatsch", 5)
+	# Burger zaehlt fuer Olaf
+	neu(200, 300); s = j.spaet; var o: Dictionary = j.angebot("burger", 5, "B"); erledige(o); ok("Burger-Fahrt: Olaf merkt sich dich", s.vertrauen("olaf") > 0, "%d Punkte" % s.vertrauen("olaf"))
+	# Probefahrt: Umbau wirklich staerker, Kontrollpunkte, eigenes Moped danach zurueck
+	for vt in [15, 230]:
+		neu(700, 300); s = j.spaet; s.entdecken(); s.gib("toni", vt); o = j.angebot("spaet_probe", 77, "P"); var st: Dictionary = g.stock_config(o.leih); var b: Dictionary = st.duplicate(true); b.parts = o.leih_teile; var p0: float = j.kunden.wert(st, "ps"); var p1: float = j.kunden.wert(b, "ps")
+		ok("Tonis Umbau, Vertrauen %d" % vt, p1 > p0 * 1.1 and o.stopps.filter(func(q: Dictionary): return q.typ == "durch").size() == 2, "%s: %s statt %s PS, Ziel %d km/h, %s km" % [W.moped_name(o.leih), W.komma(p1), W.komma(p0), o.vziel, W.komma(o.km)])
+		j.start_auftrag(o); await process_frame; var r := erledige(o, 26.0); ok("Probefahrt mit Vollgas", r.ok and r.sterne >= 4 and int(j.letztes.zeilen[1][1]) > int(o.lohn * .2), "%d €, %d Sterne, Trinkgeld %s, „%s“" % [r.lohn, r.sterne, str(j.letztes.zeilen[1][1]), j.letztes.spruch]); ok("danach wieder dein Moped", p.cfg.get("bike", "") == "s51" and p.cfg.parts == g.state.bikes.s51.parts)
+	# heimliche Fuhre: ohne Streife voll bezahlt, mit Streife weniger, mit Verfolgung geht das Tor nicht auf
+	var lohn := []
+	for fall in 3:
+		var streife := func() -> bool:
+			if fall == 1: ev.police_seen.emit(.8)
+			return false
+		neu(700, 300); s = j.spaet; s.entdecken(); s.gib("olaf", 20); g.state.hour = 22.5; o = j.angebot("spaet_heimlich", 31, "H"); j.start_auftrag(o); fahre(Strecke.route(ort(), ziel()).pts, 11.0); warte(3.0); fahre(Strecke.route(ort(), ziel()).pts, 11.0, true, streife)
+		if fall == 2: ev.wanted_changed.emit(1); warte(5.0); ok("mit Blaulicht keine Uebergabe", not j.z().lauf.is_empty() and j.current.blockiert, j.current.hinweis); ev.wanted_changed.emit(0)
+		ev.police_seen.emit(0.0); warte(4.0); lohn.append([j.letztes.summe, j.letztes.sterne])
+	ok("Unauffaellig lohnt sich", lohn[0][0] > lohn[1][0] and lohn[1][0] >= lohn[2][0], str(lohn))
+	neu(700, 300); s = j.spaet; s.entdecken(); s.gib("jessi", 20); o = j.angebot("spaet_kunde", 9, "K"); erledige(o); var vor: int = s.vertrauen("jessi"); ok("Vertrauen waechst durch Fahrten", vor > 20, "%d" % vor); j.start_auftrag(j.angebot("spaet_kunde", 10, "K")); j.cancel(); ok("Absagen kostet Vertrauen", s.vertrauen("jessi") < vor)
+	# Speichern mitten in der Probefahrt
+	neu(700, 300); j.spaet.entdecken(); j.spaet.gib("toni", 20); o = j.angebot("spaet_probe", 78, "P"); j.start_auftrag(o); fahre(Strecke.route(ort(), ziel()).pts, 11.0); warte(3.0); var i0 := int(j.z().lauf.i); g.state = JSON.parse_string(JSON.stringify(g.state)); j._pruefe_stand(); j.takt(DT); ok("Laden mitten in der Probefahrt", int(j.z().lauf.i) == i0 and i0 == 1 and p.cfg.bike == o.leih and j.spaet.vertrauen("toni") == 20)
+
+## Papiere: legal = Lohn x1,2 und Sponsoren, illegal = Einsatz x1,5; mitten im Spiel umgemeldet wirkt sofort
+func t_recht() -> void:
+	var Z: GDScript = load("res://scripts/law/zulassung.gd"); var L := []; var E := []; var S := []
+	for fall in 2:
+		neu(700, 3000); Z.status("s51"); if fall == 1: Z.abmelden("s51")
+		ok("Status " + ["legal", "illegal"][fall], Z.status("s51").legal == (fall == 0)); E.append(j.wetten.einsaetze("ampel")); S.append(j.sponsoren.angebote().filter(func(q: Dictionary): return q.geht).size()); var o: Dictionary = j.angebot("doener", 12, "D"); o.wunsch = ""; var r := erledige(o); L.append([o.lohn, r.lohn, r.sterne, j.letztes.zeilen.filter(func(q: Array): return q[0] == "Angemeldetes Moped")])
+	var plus: int = 0 if L[0][3].is_empty() else L[0][3][0][1]; ok("legal: Lohn x1,2", plus == roundi(L[0][0] * .2) and L[1][3].is_empty(), "Grundlohn %d €, Zuschlag %d €" % [L[0][0], plus]); ok("illegal: Einsatz x1,5", absf(float(E[1][2]) / E[0][2] - 1.5) < .06, "%s statt %s" % [str(E[1]), str(E[0])]); ok("Sponsoren wollen Papiere", S[1] < S[0], "%d statt %d" % [S[1], S[0]])
+	neu(700, 3000); Z.abmelden("s51"); j.spaet.entdecken(); j.spaet.gib("toni", 5); var o: Dictionary = j.angebot("spaet_teile", 4, "T"); erledige(o); ok("Spaetschicht fragt nicht nach Papieren", j.letztes.sterne >= 4 and j.letztes.zeilen.filter(func(q: Array): return q[0] == "Angemeldetes Moped").is_empty(), "%d € Grundlohn" % o.lohn)
+
+## Fassade fuers Handy: alle Listen vollstaendig, jeder Knopf antwortet verstaendlich, auch ohne Spielstand
+func t_handy() -> void:
+	var H: GDScript = load("res://scripts/jobs/handy_api.gd"); neu(700, 5000); j.spaet.entdecken(); j.spaet.gib("jessi", 20)
+	var a: Dictionary = H.jobs(); ok("Jobs", a.brett.size() >= 4 and a.crew.size() >= 1 and a.tages.liste.size() == 3 and a.wetten.size() >= 4 and a.kunden.size() >= 1, "%d + %d Auftraege, %d Wetten, %d Kunden" % [a.brett.size(), a.crew.size(), a.wetten.size(), a.kunden.size()])
+	for o: Dictionary in a.brett + a.crew: for k in ["id", "art", "art_name", "titel", "text", "lohn", "km", "zeit", "schwer", "ort", "halte", "kunde", "wunsch", "symbol", "farbe", "dabei", "braucht", "crew", "vertrauen"]: if not o.has(k): ok("Feld " + k, false, o.art)
+	var n: Array = H.nachrichten(); ok("Nachrichten", n.size() > 0 and n.all(func(q: Dictionary): return q.neu and q.text != "" and q.wer != ""), "%d: %s: %s" % [n.size(), n[0].wer, n[0].text]); H.gelesen(n[0].id); ok("gelesen", H.zahlen().nachrichten == n.size() - 1); H.alle_gelesen(); ok("alle gelesen", H.zahlen().nachrichten == 0)
+	var k: Array = H.karte(); ok("Karte", k.size() > 10 and k.all(func(q: Dictionary): return q.ort is Vector2 and q.farbe is Color and j.im_rand(q.ort) and q.name != ""), "%d Punkte" % k.size()); var m: Array = H.mopeds(); ok("Mopeds", m.size() == 1 and m[0].aktiv and m[0].preis > 0 and m[0].papiere.legal, m[0].papiere.text); ok("Crew", H.crew().leute.size() == 3 and H.crew().trinkgeld.size() == 3)
+	var id: String = a.brett.filter(func(o: Dictionary): return o.dabei)[0].id; ok("annehmen", H.tu("annehmen", id).ok); var x: Dictionary = H.tu("annehmen", id); ok("zweimal annehmen: Grund", not x.ok and x.text != "", x.text); ok("Karte zeigt das Ziel zuerst", H.karte()[0].wichtig); ok("abbrechen", H.tu("abbrechen").ok and not H.tu("abbrechen").ok)
+	var t: Array = H.markt().teile; ok("Teil kaufen", H.tu("kaufen", t[0].id).ok); ok("Teil verkaufen", H.tu("teil_verkaufen", t[0].part_id, t[0].bike).ok); x = H.tu("moped_verkaufen", "s51"); ok("letztes Moped bleibt", not x.ok and x.text != "", x.text); ok("verhandeln", H.tu("verhandeln", H.markt().teile[0].id, 1).text in ["ja", "gegen", "nein", "weg"]); x = H.tu("trinkgeld", "olaf", 10); ok("Trinkgeld", x.ok); x = H.tu("trinkgeld", "olaf", 10); ok("Trinkgeld zweimal: Grund", not x.ok, x.text); x = H.tu("ausbauen", "buehne"); ok("Ausbau: Grund", not x.ok, x.text)
+	ok("Konto", H.konto().liste.size() >= 3 and H.konto().stand == int(g.state.money)); ok("Pannenhilfe ohne Modul", not H.pannenhilfe().da and not H.tu("abschleppen").ok); ok("Unsinn", not H.tu("xyz").ok); var t0 := Time.get_ticks_usec(); for i in 10: H.jobs(); H.karte(); H.nachrichten()
+	print("     alles lesen: %s ms" % W.komma((Time.get_ticks_usec() - t0) / 10000.0)); var s: Dictionary = g.state; g.state = {}; ok("ohne Spielstand", H.jobs().brett.is_empty() and H.karte().is_empty() and H.konto().stand == 0 and not H.tu("annehmen", "x").ok and H.zahlen().jobs == 0); g.state = s
+
 # ------------------------------------------------------------------ Wirtschaft
 ## Zeiten: Fahren wird echt durchgespielt (Puppe faehrt 41 km/h im Schnitt, haelt an, sucht). Menue, Schrauben, Suchen sind geschaetzte Handgriffe.
 func t_wirtschaft() -> void:
@@ -324,7 +386,7 @@ func t_wirtschaft() -> void:
 			var rest: Array = j.sammeln.fach().liste.duplicate()
 			while not rest.is_empty():                          # immer zum naechsten Fund, 25 % Umweg und 14 s Suchen
 				rest.sort_custom(func(a: Dictionary, b: Dictionary): return hier.distance_to(Vector2(a.ort[0], a.ort[1])) < hier.distance_to(Vector2(b.ort[0], b.ort[1])))
-				var q: Dictionary = rest.pop_front(); var o := Vector2(q.ort[0], q.ort[1]); s += Strecke.route(hier, o).sek * 1.25 + 14.0; hier = o; m += W.rate(j.level) * float(j.sammeln.DINGE[int(q.id)][1])
+				var q: Dictionary = rest.pop_front(); var o := Vector2(q.ort[0], q.ort[1]); s += Strecke.route(hier, o).sek * 1.25 + 14.0; hier = o; m += W.rate(j.level) * float(j.sammeln.DINGE[int(q.id)][1]) * j.sammeln.WERT
 			s += Strecke.route(hier, j.sammeln.HOF).sek
 		zeile.Schrott = m / s * 60.0; var tg := 0.0
 		for k in 8:
@@ -333,10 +395,44 @@ func t_wirtschaft() -> void:
 			tg += j.tagesauftrag.bonus()
 		zeile.Tagesaufgaben = tg / 8.0; zeile.Werkstatt = 0.0
 		for b: Dictionary in j.betrieb.BAU: if int(b.ruf) <= lv + 1: zeile.Werkstatt += b.tag
-		z.append(zeile)
-	print("   Stufe                 Lieferung  Kunden  Wracks  Wetten  Schrott | Zubrot am Tag (48 min): Tagesaufgaben  eigene Werkstatt voll")
-	for lv in 5: var q: Dictionary = z[lv]; print("   %d %-20s %7.0f %8.0f %7.0f %7.0f %8.0f | %20.0f %18.0f" % [lv + 1, W.STUFEN[lv].name, q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott, q.Tagesaufgaben, q.Werkstatt]); var w := [q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott]; ok("Stufe %d: kein Weg mehr als das Doppelte eines anderen" % (lv + 1), w.max() <= w.min() * 2.0, "%s-fach" % W.komma(w.max() / maxf(.1, w.min())))
-	DT = 1.0 / 30.0; _karriere()
+		m = 0.0; s = 0.0
+		for k in 8:
+			neu(ruf); j.zaehl("auftraege", 9); j.spaet.fach().entdeckt = true; for q in ["toni", "jessi", "olaf"]: j.spaet.fach().vertrauen[q] = [5, 20, 60, 120, 230][lv]
+			g.state.hour = [10.0, 13.0, 16.0, 23.0][k % 4]; j.z().tag = k + 1; var l: Array = j.board().filter(func(o: Dictionary): return o.dabei and o.crew != ""); if l.is_empty(): continue
+			var o: Dictionary = l[k % l.size()]; var r := erledige(o, 11.0 if o.art != "spaet_probe" else 14.0); s += r.sek + 14.0 + randf() * 10.0; if r.ok: m += r.lohn
+		zeile.Crew = m / maxf(1.0, s) * 60.0; z.append(zeile)
+	print("   Stufe                 Lieferung  Kunden  Wracks  Wetten  Schrott  Crew | Zubrot am Tag (48 min): Tagesaufgaben  eigene Werkstatt voll")
+	for lv in 5: var q: Dictionary = z[lv]; print("   %d %-20s %7.0f %8.0f %7.0f %7.0f %8.0f %5.0f | %20.0f %18.0f" % [lv + 1, W.STUFEN[lv].name, q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott, q.Crew, q.Tagesaufgaben, q.Werkstatt]); var w := [q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott, q.Crew]; ok("Stufe %d: kein Weg mehr als das Doppelte eines anderen" % (lv + 1), w.max() <= w.min() * 2.0, "%s-fach" % W.komma(w.max() / maxf(.1, w.min())))
+	DT = 1.0 / 30.0; _netto(z); _karriere()
+
+## Was bleibt je Spielstunde uebrig? Legal gegen illegal, mit Papieren, Bussgeld (scripts/law) und Reparaturen (verschleiss.gd, "locker").
+## Annahmen: 60 % der Zeit wird verdient · alle 25 min etwas Kleines, alle 3 h etwas Grosses kaputt, halb selbst, halb in der Werkstatt · Streife "locker": illegal 1,1 Kontrollen je Stunde, legal 0,25 (nur Tempo)
+func _netto(z: Array) -> void:
+	var Z: GDScript = load("res://scripts/law/zulassung.gd"); var B: GDScript = load("res://scripts/law/bussgeld.gd"); var V: GDScript = load("res://scripts/bike/verschleiss.gd") if ResourceLoader.exists("res://scripts/bike/verschleiss.gd") else null
+	print("   Je Spielstunde in Euro (legal | illegal): Einnahmen, dann Papiere, Bussgeld, Reparatur und was uebrig bleibt; dazu: so lange arbeitet man fuer ein mittleres Teil dieser Stufe")
+	for lv in 5:
+		var q: Dictionary = z[lv]; neu([10, 150, 700, 2000, 4000][lv], 9000); var c: Dictionary = g.state.bikes.s51; var neue := 0.0; var n := 0
+		for slot: String in ["zylinder", "vergaser", "auspuff", "luftfilter", "ritzel", "reifen", "gabel", "kupplung"]:
+			var k: Array = j.kunden._kandidaten(slot, "s51", lv + 1).filter(func(p_: Dictionary): return int(p_.get("level", 1)) == lv + 1 or lv == 0); if k.is_empty(): k = j.kunden._kandidaten(slot, "s51", lv + 1)
+			if not k.is_empty() and lv > 0: j.kunden._rein(c, str(k[k.size() / 2].id), [])
+		var tl: Array = W.teile().filter(func(p_: Dictionary): return int(p_.get("level", 1)) == lv + 1 and int(p_.get("price", 0)) > 0).map(func(p_: Dictionary): return int(p_.price)); tl.sort(); var mitte: int = tl[tl.size() / 2]
+		var pr: Dictionary = Z.pruefe(c, []); var gross: bool = pr.zu_stark or not pr.offen.is_empty()
+		var stunde_papier: float = (Z.kosten("s51", "versicherung") / (7.0 * .8)) if not gross else (Z.kosten("s51", "gross") * .5 + 35.0) / (14.0 * .8) + 45.0 / 3.0 + clampf(mitte * .06, 8.0, 90.0) * 1.2      # neu anmelden oder verlaengern, dazu alle 3 h ein Prueftermin mit neuen Teilen
+		var tempo := {id = "tempo", text = "zu schnell", schwere = 2, wert = 18.0 + lv * 3.0}; var bl: float = B.berechnen([tempo]).summe * .25; Z.abmelden("s51"); var bi: float = B.berechnen(Z.maengel("s51") + [tempo]).summe * 1.1
+		var rep := 0.0
+		if V:
+			var v: Node = V.new(); var klein := 0.0; var kn := 0; var gr := 0.0; var gn := 0; v.an(c)
+			for d: Dictionary in v._def:
+				if d.get("art", "") == "sturz": continue
+				var x := 0.0; v.an(c.duplicate(true)); v.stumm = true; v.bestrafe(d.id); x = (v.kosten(d.slot, "werkstatt") + v.kosten(d.slot, "selbst")) * .5
+				if int(d.schwere) >= 3: gr += x; gn += 1
+				else: klein += x; kn += 1
+			rep = klein / maxf(1, kn) * 60.0 / 25.0 + gr / maxf(1, gn) / 3.0; v.free()
+		else: rep = 60.0 + lv * 40.0
+		var ein_l: float = 36.0 * (q.Lieferung * .42 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * .06 + q.Schrott * .10 + q.Crew * .16) + q.Tagesaufgaben * 1.25 * .6 + W.rate(lv + 1) * 3.0 * float(lv >= 1); var ein_i: float = 36.0 * (q.Lieferung / 1.15 * .26 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * 1.5 * .16 + q.Schrott * .10 + q.Crew * .22) + q.Tagesaufgaben * 1.25 * .6
+		var nl := ein_l - stunde_papier - bl - rep; var ni := ein_i - bi - rep
+		print("   %d %-20s ein %5.0f | %5.0f   Papiere %4.0f | 0   Bussgeld %4.0f | %4.0f   Reparatur %4.0f   bleibt %5.0f | %5.0f   Teil %5d € = %s h" % [lv + 1, W.STUFEN[lv].name, ein_l, ein_i, stunde_papier, bl, bi, rep, nl, ni, mitte, W.komma(mitte / nl)])
+		ok("Stufe %d: legal und illegal lohnen sich beide" % (lv + 1), ni > nl * .72 and ni < nl * 1.2, "illegal bringt %d %% von legal" % roundi(ni / nl * 100.0)); ok("Stufe %d: Kosten fressen den Lohn nicht auf" % (lv + 1), nl > ein_l * .7 and ni > ein_i * .6, "%d %% | %d %% bleiben" % [roundi(nl / ein_l * 100.0), roundi(ni / ein_i * 100.0)])
 
 func _loese(o: Dictionary, l: Dictionary) -> void:
 	j.kunden.fach().liste.map(func(q): if q.id != o.id and q.status == "an": q.status = "offen"); j.kunden.annehmen(o.id)

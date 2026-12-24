@@ -16,8 +16,8 @@ const ZELLE := 32.0
 const PRESETS := {
 	niedrig = {l0 = 16.0, l1 = 48.0, l2 = 80.0, sch0 = 0.0, sch1 = 45.0, busch = 180.0, gras = 0.28, gn = 7.0, gm = 24.0, gf = 48.0, blumen = 14.0, haube = 1200.0},
 	mittel = {l0 = 25.0, l1 = 75.0, l2 = 115.0, sch0 = 22.0, sch1 = 80.0, busch = 300.0, gras = 0.5, gn = 9.0, gm = 28.0, gf = 70.0, blumen = 22.0, haube = 2000.0},
-	hoch = {l0 = 36.0, l1 = 105.0, l2 = 155.0, sch0 = 30.0, sch1 = 120.0, busch = 450.0, gras = 0.9, gn = 11.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
-	ultra = {l0 = 52.0, l1 = 150.0, l2 = 220.0, sch0 = 42.0, sch1 = 170.0, busch = 700.0, gras = 1.45, gn = 15.0, gm = 48.0, gf = 125.0, blumen = 40.0, haube = 6000.0},
+	hoch = {l0 = 32.0, l1 = 100.0, l2 = 155.0, sch0 = 24.0, sch1 = 115.0, busch = 450.0, gras = 0.82, gn = 11.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
+	ultra = {l0 = 46.0, l1 = 140.0, l2 = 210.0, sch0 = 36.0, sch1 = 160.0, busch = 700.0, gras = 1.2, gn = 13.0, gm = 42.0, gf = 120.0, blumen = 40.0, haube = 6000.0},
 }
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
 var preset := "hoch"
@@ -44,6 +44,7 @@ var _soll := Vector3.INF
 var _bel: PackedByteArray
 var _gras_mats: Array[ShaderMaterial] = []
 var _flur_mats: Array[ShaderMaterial] = []
+var _alle_mats: Array[ShaderMaterial] = []
 var _ringe: Array[Dictionary] = []
 var _blumen_mat: ShaderMaterial
 var _feld_mat: ShaderMaterial
@@ -51,6 +52,8 @@ var _hauben: Array[MeshInstance3D] = []
 var _spur: Array[Vector4] = []
 var _spur_t := PackedFloat32Array()
 var _spur_p := Vector2.INF
+var _boe := Vector2.ZERO               ## aufsummierter Windweg: das Boeenfeld laeuft mit dem Wind mit
+var _boe_t := 0
 # Staemme
 var _st_i: PackedInt32Array
 var _st: PackedFloat32Array
@@ -70,6 +73,8 @@ func build(_w: Node = null) -> void:
 	_materialien(); await get_tree().process_frame
 	_fernfeld(); await get_tree().process_frame
 	_flur(); await get_tree().process_frame
+	_alle_mats.assign(_mats.values()); _alle_mats.append_array(_flur_mats)
+	if _hat_fern: _alle_mats.append(_fern_mat); _alle_mats.append(_fern_mat_b)
 	_preset_setzen(); Events.graphics_changed.connect(_preset); ok = true
 	var c := get_viewport().get_camera_3d()
 	if c: stream(c.global_position); sofort()
@@ -159,30 +164,41 @@ func _sammeln(p: Vector3) -> void:
 		for a in na: out[k + "_" + str(a)] = buf[k][a]
 	_erg = out
 
-func _uebernehmen() -> void:
-	for k in _erg:
-		var n: MultiMeshInstance3D = _mm[k]; var b = _erg[k]
+## Fertige Puffer an die Grafikkarte geben. budget = Mikrosekunden je Bild (Rest folgt im naechsten Bild, die Reserve RAND deckt das ab)
+func _uebernehmen(budget := 1000000) -> void:
+	var t0 := Time.get_ticks_usec()
+	for k in _erg.keys():
+		var n: MultiMeshInstance3D = _mm[k]; var b = _erg[k]; _erg.erase(k)
 		if b == null or b.is_empty(): n.visible = false; continue
 		var m := n.multimesh; var c: int = b.size() / 16
 		if c > m.instance_count or c * 4 < m.instance_count: m.instance_count = int(c * 1.35) + 4
 		b.resize(m.instance_count * 16); m.buffer = b; m.visible_instance_count = c; n.visible = true
-	_erg = {}; _pos = _soll
+		if Time.get_ticks_usec() - t0 > budget: break
+	if _erg.is_empty(): _pos = _soll
+
+## Wind, wie ihn die Shader sehen (m/s * 0,28); ohne Himmel der Grundwert aus dem Projekt
+func _windvektor() -> Vector3:
+	var h = Game.world.sys.get("sky") if Game.get("world") and is_instance_valid(Game.world) and "sys" in Game.world else null
+	if h and is_instance_valid(h) and "wind" in h: return (h.wind as Vector3) * .28
+	return Vector3(1.0, 0.0, 0.35)
 
 func sofort() -> void:
 	if not ok: return
-	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1; _uebernehmen()
+	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if not _erg.is_empty(): _uebernehmen()
 	var c := get_viewport().get_camera_3d()
 	if c and c.global_position.distance_to(_pos) > 0.5: _soll = c.global_position; _sammeln(_soll); _uebernehmen()
 
 func stream(cam: Vector3) -> void:
 	if not ok: return
-	for m: ShaderMaterial in _mats.values(): m.set_shader_parameter("cam_pos", cam)
-	for m in _flur_mats: m.set_shader_parameter("cam_pos", cam)
-	if _hat_fern: _fern_mat.set_shader_parameter("cam_pos", cam); _fern_mat_b.set_shader_parameter("cam_pos", cam)
-	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1; _uebernehmen()
+	var jetzt := Time.get_ticks_msec(); var w3 := _windvektor(); _boe += Vector2(w3.x, w3.z) * 0.16 * minf((jetzt - _boe_t) * .001, 0.1); _boe_t = jetzt
+	if _boe.length_squared() > 4.0e6: _boe = Vector2.ZERO
+	for m in _alle_mats: m.set_shader_parameter("cam_pos", cam); m.set_shader_parameter("boe_weg", _boe)
+	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
+	if _auftrag == -1 and not _erg.is_empty(): _uebernehmen(900)
 	var j := Vector2(cam.x - _pos.x, cam.z - _pos.z).length() if _pos.is_finite() else 1e9
 	if j > 60.0: sofort()                 # Sprung: ohne Verzoegerung
-	elif j > 3.5 and _auftrag == -1: _soll = cam; _auftrag = WorkerThreadPool.add_task(_sammeln.bind(cam), true, "Natur")
+	elif j > 3.5 and _auftrag == -1 and _erg.is_empty(): _soll = cam; _auftrag = WorkerThreadPool.add_task(_sammeln.bind(cam), true, "Natur")
 	_gras(cam); _spuren(cam)
 	var a := _anker(); var q := a.global_position if a else cam
 	if Vector2(q.x, q.z).distance_to(_st_pos) > 5.0: _staemme(q)
@@ -223,7 +239,9 @@ func _flur() -> void:
 	_gras_mats = [_flur_mats[0], _flur_mats[1], _flur_mats[2]]; _blumen_mat = _flur_mats[3]; _feld_mat = _flur_mats[4]
 	if FileAccess.file_exists(BAK + "haube.json"):
 		for k in JSON.parse_string(FileAccess.get_file_as_string(BAK + "haube.json")):
-			var n := MeshInstance3D.new(); n.mesh = load(BAK + "haube_%d_%d.res" % [k[0], k[1]]); n.material_override = _feld_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.extra_cull_margin = 2.0; add_child(n); _hauben.append(n)
+			var hd := BAK + "haube_%d_%d.res" % [k[0], k[1]]
+			if not ResourceLoader.exists(hd): continue
+			var n := MeshInstance3D.new(); n.mesh = load(hd); n.material_override = _feld_mat; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.extra_cull_margin = 2.0; add_child(n); _hauben.append(n)
 	for i in 12: _spur.append(Vector4(0, 0, 0.6, 0)); _spur_t.append(-99.0)
 func _ersatzton() -> Texture2D:
 	var i := Image.create(4, 4, false, Image.FORMAT_RGB8); i.fill(Color(0.33, 0.38, 0.22)); return ImageTexture.create_from_image(i)
@@ -272,7 +290,7 @@ func _gras_bauen() -> void:
 	_ringe.clear(); var g: float = P.gras; var gn: float = P.gn; var gm: float = P.gm; var gf: float = P.gf
 	_ring(4.0, int(6800 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
 	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gm, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gm * 0.72, gm), 1.6)
-	_ring(16.0, int(4600 * g), [0.0, 0.5, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.0)
+	_ring(16.0, int(4600 * g), [0.0, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.5)      # weit hinten reicht ein Dreieck je Halm
 	var b := {gr = 8.0, von = -99.0, bis = P.blumen + 2.0, netz = _blumenfeld(8.0, int(240 * minf(g + 0.2, 1.4))), mat = _blumen_mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 3}
 	_blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen)); _ringe.append(b)
 	_feld_mat.set_shader_parameter("nah", Vector2(gm * 0.6, gf * 0.7))

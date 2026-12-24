@@ -15,9 +15,12 @@ func _enter_tree() -> void:
 	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
 	settings = _load(SETTINGS, default_settings())
 	state = _load(SAVE, {})
+	if state.is_empty(): leer()
+	else: state.merge(new_state())                    # aeltere Spielstaende bekommen neue Felder
 
 func default_settings() -> Dictionary:
-	return {preset = "hoch", vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, vol_master = .9, vol_engine = .9, vol_music = .55, vol_fx = .9, vol_ui = .8, camera = "verfolger", assist = .6, shake = .7, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7}
+	return {preset = "hoch", vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, vol_master = .9, vol_engine = .9, vol_music = .55, vol_fx = .9, vol_ui = .8, camera = "verfolger", assist = .6, shake = .7, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
+		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"]}
 
 func new_state() -> Dictionary:
 	return {version = 1, money = 150, bikes = {s51 = stock_config("s51")}, current = "s51", passenger = false, km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
@@ -27,10 +30,13 @@ func stock_config(bike: String) -> Dictionary:
 	if catalog.has("bikes") and catalog.bikes.has(bike): c.parts = catalog.bikes[bike].stock.duplicate(); c.colors = catalog.bikes[bike].colors.duplicate()
 	return c
 
-func has_save() -> bool: return not state.is_empty()
+## Platzhalter ohne Spielstand (Menue): Module duerfen Game.state immer lesen; wird nie gespeichert.
+func leer() -> void: state = new_state(); state.frisch = true
+func has_save() -> bool: return not state.is_empty() and not state.get("frisch", false)
 func config() -> Dictionary: return state.bikes[state.current]
 func start_new() -> void: state = new_state(); save()
-func save() -> void: _store(SAVE, state)
+func save() -> void:
+	if has_save(): _store(SAVE, state)
 func save_settings() -> void: _store(SETTINGS, settings)
 
 func add_money(d: int) -> void:

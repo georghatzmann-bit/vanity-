@@ -105,7 +105,7 @@ def hecke(b,pf,w,h,hz,art='buchs',dichte=1.,seed=1,g_=.21,kern=(.92,.92,.92)):
             F+=[(q[0],q[1],q[2]),(q[0],q[2],q[3])] if f>0 else [(q[2],q[1],q[0]),(q[3],q[2],q[0])]
     b.tris(P,N,np.array(U),col(kern),F,'pflanze')
     for g,s_ in((rg[0],-1),(rg[-1],1)):
-        Q=np.array(g[4]);nn=V(*(g[3]*s_),0);c=Q.mean(0);Q=np.r_[Q,[c]];f=[(k,k+1,m) for k in range(m-1)];f=f if np.cross(Q[1]-Q[0],c-Q[0])@nn>0 else [(y,x,z) for x,y,z in f];b.tris(Q,np.tile(nn,(m+1,1)),np.c_[Q[:,:2]@g[1],Q[:,2]],col(kern),f,'pflanze')
+        Q=np.array(g[4]);nn=V(*(g[3]*s_),0);c=Q.mean(0);Q=np.r_[Q,[c]];f=[(k,(k+1)%m,m) for k in range(m)];f=f if np.cross(Q[1]-Q[0],c-Q[0])@nn>0 else [(y,x,z) for x,y,z in f];b.tris(Q,np.tile(nn,(m+1,1)),np.c_[Q[:,:2]@g[1],Q[:,2]],col(kern),f,'pflanze')
     for _ in range(int(L.length*(w+2*h)*24*dichte)):
         i=r.uniform(0,len(rg)-1.001);k=r.uniform(.6,m-1.6);i0,k0=int(i),int(k);p=P[i0*m+k0]*(1-i%1)*(1-k%1)+P[i0*m+k0+1]*(1-i%1)*(k%1)+P[(i0+1)*m+k0]*(i%1)*(1-k%1)+P[(i0+1)*m+k0+1]*(i%1)*(k%1);nr=unit(N[i0*m+k0]*(1-k%1)+N[i0*m+k0+1]*(k%1))
         karte(b,p+nr*r.uniform(-.035,.035),nr+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.45)),g_*r.uniform(.7,1.25),art,r,(.66,.74,.60),unit(nr+V(0,0,.25)))

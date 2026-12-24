@@ -21,10 +21,10 @@ func texturen() -> void:
 			else: im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB if art == "alb" else Image.COMPRESS_SOURCE_GENERIC)
 			L.append(im)
 		var arr := Resource.new(); arr.set_meta("bilder", L); ResourceSaver.save(arr, OUT + "tex_%s.res" % art, ResourceSaver.FLAG_COMPRESS); print("Textur-Feld ", art, " ", L[0].get_format(), " ", L[0].get_size())
-	for n in ["dachatlas", "raeume", "schilder", "ziffern"]:
+	for n in ["dachatlas", "raeume", "schilder"]:
 		if not FileAccess.file_exists(RAW + n + ".png"): continue
 		var im := ladbild(n + ".png")
-		if n == "schilder" or n == "ziffern": im.convert(Image.FORMAT_L8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC)
+		if n == "schilder": im.convert(Image.FORMAT_L8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC)
 		else: im.convert(Image.FORMAT_RGB8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB)
 		ResourceSaver.save(ImageTexture.create_from_image(im), OUT + n + ".res", ResourceSaver.FLAG_COMPRESS)
 	print("Texturen %d ms" % (Time.get_ticks_msec() - t))

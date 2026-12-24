@@ -23,7 +23,7 @@ void fragment() {
 		vec2 a = vec2(uv.x * asp, uv.y); vec3 d = tropfen(a, TIME, 5.5, 0.0) + tropfen(a * 1.03 + .31, TIME, 11.0, 0.0) * .7 + tropfen(a + .17, TIME, 4.2, 1.0); deck = clamp(d.z, 0.0, 1.0); uv += d.xy * vec2(1.0 / asp, 1.0) * 1.1 * smoothstep(0.0, .3, regen); glanz = deck * (d.y * -3.0 + .02);
 	}
 	vec3 c = texture(bild, uv).rgb;
-	float zug = nitro * .030 + schock * .022;
+	float zug = nitro * .030 + schock * .022 + tempo * tempo * tempo * .0055;
 	if (zug > .0004) {                       // radiale Unschaerfe + Farbsaum nur am Rand
 		float k = smoothstep(.02, .55, r2); vec2 v = m * zug * k * 2.0; vec3 s = vec3(0.0), w = vec3(0.0); float j = h12(FRAGCOORD.xy + fract(TIME) * 61.0);
 		for (int i = 0; i < 8; i++) { float f = (float(i) + j) / 8.0; vec3 g = vec3(f, 1.0 - abs(f * 2.0 - 1.0), 1.0 - f) * .8 + .35; s += texture(bild, uv - v * f).rgb * g; w += g; } c = mix(c, s / w, smoothstep(0.0, .06, k));

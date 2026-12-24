@@ -1,4 +1,5 @@
 """WAHRZEICHEN - Einstieg. python3 wahrzeichen.py [schritt ...]   ohne Angabe: alles in richtiger Reihenfolge.
+Neuer Ort: eine Zeile in TABELLE (game/scripts/world/landmarks.gd, Anleitung im Kopf) + eigenes blender/wz_<name>.py, danach Schritt "ersetzt".
 Schritte: speisen (Cycles, ~1 min, nur falls Bilder fehlen) | tex | pack | schilder | mcd | tank | altstadt | feuerwehr | haendler | platz | ersetzt
 Danach tools/import.sh. Quelle der Masse: META/MAP (LoD2, OSM), siehe wz_lib.py."""
 import sys,os,subprocess,time

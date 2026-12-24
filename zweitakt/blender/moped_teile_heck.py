@@ -51,13 +51,13 @@ def halter_stock():
     return p,C,n
 def halter_kurz():
     """Kurzer gefraester Halter direkt unter dem Ruecklicht, Kennzeichen schraeg gestellt, eigene LED-Leuchte"""
-    p=P();n=unit((0,-1,.50));M=aim(n,(0,0,1));C=V3([0,-96,-136.]);o=fillet([(8,-6),(8,-44),(-20,-78),(-34,-100),(-44,-160),(-60,-196),(-72,-190),(-56,-92),(-30,-62),(-10,-40),(-6,-6)],[4,14,22,30,30,6,6,30,20,14,4],12,True)
+    p=P();n=unit((0,-1,.50));M=aim(n,(0,0,1));C=V3([0,-96.5,-140.]);o=fillet([(20,-6),(20,-50),(-4,-84),(-30,-108),(-44,-160),(-60,-196),(-72,-190),(-58,-104),(-34,-78),(6,-60),(7,-6)],[4,14,22,30,30,6,6,24,20,6,4],12,True)
     for s in(-1,1):p.add(platte(o,5,s*20,1.1,[circle(4.6,16,(-24,-84)),circle(6.2,18,(-42,-112)),circle(4.8,16,(-51,-140))]),'alu')
-    for y,z in((2,-14),(2,-34)):p.add(rev([(4,-18),(4,18)],14).xf(AX,(0,y,z)),'stahl')
-    p.add(platte(rrect(50,52,5),4,-10,1,[circle(3.2,12,(s*15,v)) for s in(-1,1) for v in(-14,14)],aim((0,-1,0))).xf(t=(0,0,-22)) if 0 else ext(rrect(50,52,5),0,4,1).xf(aim((0,1,0)),(0,8,-26)),'schwarz')
+    for y,z in((13,-16),(13,-40)):p.add(rev([(4,-18),(4,18)],14).xf(AX,(0,y,z)),'stahl')
+    p.add(platte(rrect(50,52,5),4,-10,1,[circle(3.2,12,(s*15,v)) for s in(-1,1) for v in(-14,14)],aim((0,-1,0))).xf(t=(0,0,-22)) if 0 else ext(rrect(50,52,5),0,4,1).xf(aim((0,1,0)),(0,7,-26)),'schwarz')
     for s in(-1,1):
-        for v in(-14,14):p+=schraube((s*9,12,-26+v),(0,1,0),n=5,typ='inbus')
-        for (y,z) in((-24+4,-66),(-46,-126)):p+=schraube((s*22.6,y-6,z-4),(s,0,0),n=5,typ='inbus',washer=False)
+        for v in(-14,14):p+=schraube((s*9,11,-26+v),(0,1,0),n=5,typ='inbus')
+        for (y,z) in((-16,-82),(-44,-126)):p+=schraube((s*22.6,y-6,z-4),(s,0,0),n=5,typ='inbus',washer=False)
     L=P();L.add(ext(rrect(86,122,9,18),-5.4,-1.9,1,[circle(3,12,(x,53)) for x in(-20,20)]+[rrect(9,44,4.4,20,(x,-14)) for x in(-26,0,26)],k=1),'schwarz')
     for x in(-20,20):L+=bolt(5,8.5,4,washer=False,typ='mutter').xf(aim((0,0,-1)),(x,53,-5.4))
     L.add(ext(rrect(58,13,5),-6,16,2,k=2).xf(t=(0,72,0)),'schwarz');L.add(ext(rrect(48,8,3),-1,1.4,.6,k=1).xf(aim((0,-1,0),(0,0,1)),(0,65,6)),'dekor');p+=L.xf(M,C);return p,C,n
@@ -66,7 +66,7 @@ def halter_seitlich():
     p=P();n=unit((0,-1,.14));M=aim(n,(0,0,1));C=V3([-68,-132,58.])
     o=fillet([(20,-17),(20,17),(-30,30),(-96,72),(-118,84),(-124,40),(-110,18),(-52,-6)],[17,17,30,20,8,8,24,30],12,True)
     p.add(platte(o,6,-15,1.4,[circle(6.4,18,(2,0)),fillet([(-34,2),(-30,18),(-62,38),(-74,34),(-56,10)],5,20,True),fillet([(-84,28),(-78,46),(-104,64),(-108,44)],5,20,True)]),'alu')
-    p.add(lathe([(6.6,-11),(12,-11),(12,0),(6.6,0)],22,.6).xf(AX,(-0.5,2,0)),'stahl');p+=bolt(12,19,10,typ='mutter').xf(aim((-1,0,0)),(-18.5,2,0))
+    p.add(lathe([(6.6,-11),(12,-11),(12,0),(6.6,0)],22,.6,closed_prof=True).xf(AX,(-0.5,2,0)),'stahl');p+=bolt(12,19,10,typ='mutter').xf(aim((-1,0,0)),(-18.5,2,0))
     T=P();T.add(ext(fillet([(-46,-50),(56,-50),(56,46),(30,58),(-46,58)],[8,4,4,14,8],18,True),-5.4,-1.9,1,[circle(3,12,(x,53)) for x in(-20,20)]+[rrect(44,9,4.4,20,(-4,v)) for v in(-26,-4,18)],k=1),'schwarz')
     for x in(-20,20):T+=bolt(5,8.5,4,washer=False,typ='mutter').xf(aim((0,0,-1)),(x,53,-5.4))
     T.add(ext(rrect(62,14,6),-6,17,2,k=2).xf(t=(0,75,0)),'alu');T.add(ext(rrect(50,9,3),-1,1.4,.6,k=1).xf(aim((0,-1,0),(0,0,1)),(0,67.6,6)),'dekor');p+=T.xf(M,C)
@@ -171,11 +171,13 @@ def koffer():
     p=_grundtraeger(230,72,'schwarz','schwarz');Y0,Y1=-26,-356;c=V3([0,(Y0+Y1)/2,0])
     def kontur(e):o=fillet([(-206+30,Y0),(206-30,Y0),(206,Y0-60),(196,Y1+46),(150,Y1),(-150,Y1),(-196,Y1+46),(-206,Y0-60)],[34,34,60,60,60,60,60,60],9,True);return inset(ccw(o),e)
     n=ccw(resample(kontur(0),96,True))
+    def ins(d):   # grosse Einzuege schrumpfen zur Mitte (sonst ueberschlagen sich die Ecken)
+        q=inset(n,min(d,26));m=q.mean(0);return q if d<=26 else m+(q-m)*(1-(d-26)/165)
     def ringe(l,m,dk):   # l = [(einzug, z)]
-        R=[np.concatenate([inset(n,d) if d else n,np.full((len(n),1),z)],1) for d,z in l];return grid(np.stack(R,1),True,False)
-    p.add(ringe([(46,36),(22,38),(8,46),(2,60),(0,90),(0,146),(-2.5,149),(-2.5,157)],0,0),'plastik');p.add(cap(inset(n,46),36,False),'plastik')
+        R=[np.concatenate([ins(d) if d else n,np.full((len(n),1),z)],1) for d,z in l];return grid(np.stack(R,1),True,False)
+    p.add(ringe([(46,36),(22,38),(8,46),(2,60),(0,90),(0,146),(-2.5,149),(-2.5,157)],0,0),'plastik');p.add(cap(ins(46),36,False),'plastik')
     p.add(ringe([(-1.2,157),(-1.2,161)],0,0),'gummi');D=[(-2.5,161),(-2.5,169),(0,172),(1,230),(5,268),(14,292),(30,306),(56,313)];p.add(ringe(D,0,0),'plastik')
-    q=inset(n,56);m=q.mean(0);rows=[np.concatenate([m+(q-m)*s,np.full((len(q),1),313+7*(1-s*s))],1) for s in(1,.75,.5,.25,0)];p.add(grid(np.stack(rows,1),True,False),'plastik')
+    q=ins(56);m=q.mean(0);rows=[np.concatenate([m+(q-m)*s,np.full((len(q),1),313+7*(1-s*s))],1) for s in(1,.75,.5,.25,0)];p.add(grid(np.stack(rows,1),True,False),'plastik')
     # Sicken auf dem Deckel, Tragegriff, Schloss
     for x in(-70,0,70):p.add(ext(rrect(26,176,12,14),312,322,3,k=2,bot=False).xf(t=(x,c[1]-4,0)),'plastik')
     yb=Y1-1;p.add(ext(rrect(168,40,14,14),0,9,3,k=2,bot=False).xf(HINT,(0,yb+4,124)),'schwarz');p.add(tube([(-62,yb-6,136),(-62,yb-28,132),(62,yb-28,132),(62,yb-6,136)],7,14,fil=14),'plastik')
@@ -238,7 +240,10 @@ def fluegel(b,c,dicke=.12,woelb=.06,n=44,quer=9,pfeil=0,anst=0):
     a=rad(-anst);R=V3([[math.cos(a),-math.sin(a)],[math.sin(a),math.cos(a)]]);xs=np.linspace(-b/2,b/2,quer);Q=np.empty((quer,len(pr),3))
     for i,x in enumerate(xs):
         q=(pr-[.3,0])@R.T;Q[i]=np.stack([np.full(len(pr),x),-q[:,0]*c-abs(x)/(b/2)*pfeil,q[:,1]*c],1)
-    g=grid(Q,False,True);qv=g.V[g.T];f=np.cross(qv[:,1]-qv[:,0],qv[:,2]-qv[:,0]);cen=V3([0,-.2*c,-.03*c]);return g if np.sum(f[:,1:]*(qv.mean(1)-cen)[:,1:])>0 else g.flip()
+    g=grid(Q,False,True);qv=g.V[g.T];f=np.cross(qv[:,1]-qv[:,0],qv[:,2]-qv[:,0]);cen=V3([0,-.2*c,-.03*c]);g=g if np.sum(f[:,1:]*(qv.mean(1)-cen)[:,1:])>0 else g.flip();gs=[g]
+    for i,s in((0,-1),(-1,1)):   # Enden zu (man sieht durch die Schlitze der Endplatten hinein)
+        r=Q[i];c=Geo(np.concatenate([r,r.mean(0)[None]]),V3([[k,(k+1)%len(r),len(r)] for k in range(len(r))]));qv=c.V[c.T];gs.append(c if np.cross(qv[:,1]-qv[:,0],qv[:,2]-qv[:,0])[:,0].sum()*s>0 else c.flip())
+    return join(gs)
 def spoiler_klein():
     """Abrisskante hinter der Bank: kleiner lackierter Fluegel auf zwei gefraesten Streben (passt ueber den Serientraeger)"""
     p=P();C=V3([0,-96,248.]);b=330

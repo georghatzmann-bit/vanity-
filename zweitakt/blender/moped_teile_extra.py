@@ -43,7 +43,7 @@ def fuchs():
     return r,h,fell,join(K)
 def wuerfel():
     """ein Plueschwuerfel an der Schnur; Ursprung = Aufhaengung. Fell-Huellen wie Fuchsschwanz, Augen als eigene Kissen"""
-    S=33.;L=118.;c=V3([0,0,-L-S*1.25]);p=P((tube(spline([(0,0,0),(1.5,.5,-L*.5),(0,0,-L-2)],8),1.1,6,caps=None),'dekorw',None));p.add(ring((0,0,-1),(0,1,0),3.4,.9,12,5),'chrom');R=rotm((1,1,0),12)@rotm((0,0,1),28);hu=[]
+    S=33.;L=70.;c=V3([0,0,-L-S*1.25]);p=P((tube(spline([(0,0,0),(1.5,.5,-L*.5),(0,0,-L-2)],8),1.1,6,caps=None),'dekorw',None));p.add(ring((0,0,-1),(0,1,0),3.4,.9,12,5),'chrom');R=rotm((1,1,0),12)@rotm((0,0,1),28);hu=[]
     b=sdf_geo(lambda x,y,z:s_box(x,y,z,(0,0,0),(S,S,S),12),(-S,-S,-S),(S,S,S),4.0,tris=420);n=b.V/np.linalg.norm(b.V,axis=1,keepdims=True)
     nn=np.sign(b.V)*np.maximum(np.abs(b.V)-(S-12),0);nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-9
     for k in range(6):
@@ -64,14 +64,14 @@ def turbo():
         a=np.linspace(0,2*np.pi*.94,n);rr=r0+(r1-r0)*(a/a[-1]);c=np.stack([np.full(n,x),(R0+rr*.62)*np.cos(a+dreh),(R0+rr*.62)*np.sin(a+dreh)],1);t=unit(c[-1]-c[-2]);c=np.concatenate([c,[c[-1]+t*aus*.5,c[-1]+t*aus]]);rr=np.concatenate([rr,[r1,r1]]);g=tube(c,rr,w,caps='flat');return g,c[-1],t
     # Verdichter (aussen, Alu) und Turbine (innen, heisser Guss)
     g,ce,ct=schnecke(30,8,17.5,-14,'alu',None,rad(200),40);p.add(g.xf(t=TC),'alu');p.add(rev([(46,-24),(46,-6),(40,-3),(0,-3)],28).xf(aim((1,0,0)),TC),'alu')
-    p.add(lathe([(24,14),(24,48),(27,52),(30,52),(31,47),(28,40),(28,22),(38,12),(38,4)],30,1,40).xf(aim((-1,0,0)),TC),'alu')
-    g,te,tt=schnecke(27,8,17,34,'heiss',None,rad(80),30);p.add(g.xf(t=TC),'heiss',.75);p.add(rev([(20,42),(38,38),(40,30),(40,8),(0,8)],26).xf(aim((1,0,0)),TC),'heiss',.6)
+    p.add(lathe([(24,14),(24,48),(27,52),(30,52),(31,47),(28,40),(28,22),(38,12),(38,4)],30,1,40).xf(aim((-1,0,0)),TC).flip(),'alu')
+    g,te,tt=schnecke(27,8,17,34,'heiss',None,rad(80),30);p.add(g.xf(t=TC),'heiss',.75);p.add(rev([(0,8),(40,8),(40,30),(38,38),(20,42),(0,42)],26).xf(aim((1,0,0)),TC),'heiss',.6)
     p.add(rev([(15,-3),(24,-3),(24,4),(16,8),(16,14),(24,18),(24,22)],22).xf(aim((1,0,0)),TC),'motor');p.add(ring(TC+[13,0,0],(1,0,0),41,3.0,30,6),'stahl')
     for k in range(6):a=k*np.pi/3;p+=bolt(4,7,3,washer=False).xf(aim((-1,0,0)),TC+[-6-20+18,43*math.cos(a),43*math.sin(a)]) if 0 else bolt(4,7,3,washer=False).xf(aim((-1,0,0)),TC+[-8,41*math.cos(a),41*math.sin(a)])
     # Abgas: vom Kruemmer (vorn Mitte) in die Turbine, Hosenrohr nach hinten unten
-    ein=TC+te;p.add(tube(spline([ein-tt*4,ein+tt*26,(-96,150,40) if 0 else ein+tt*52+[18,2,-4],(-40,150,96),(-4,142,104)],26),14.5,14,caps='flat'),'heiss',.9);p.add(lathe([(13,-3),(22,-3),(22,3),(13,3)],22,.7,50).xf(aim((1,-.1,.1)),(-6,142,104)),'stahl')
-    q=[TC+[40,0,0],TC+[62,-2,-6],TC+[60,-40,-60],TC+[34,-120,-104],TC+[10,-190,-112]];p.add(tube(spline(q,24),16.5,16,caps=None),'heiss',.35);e=V3(q[-1]);p.add(tube([e+[2,8,0],e+[-14,-62,4]],[16.5,20],16,caps=None),'chrom');p.add(tube([e+[-14,-62,4],e+[2,8,0]],[18.4,14.8],16,caps=None),'schwarz') if 0 else None
-    p.add(lathe([(15.5,-3),(24,-3),(24,3),(15.5,3)],22,.7,50).xf(aim((1,0,0)),TC+[42,0,0]),'stahl')
+    ein=TC+te;p.add(tube(spline([ein-tt*4,ein+tt*26,(-96,150,40) if 0 else ein+tt*52+[18,2,-4],(-40,150,96),(-4,142,104)],26),14.5,14,caps='flat'),'heiss',.9);p.add(lathe([(13,-3),(22,-3),(22,3),(13,3)],22,.7,50,closed_prof=True).xf(aim((1,-.1,.1)),(-6,142,104)),'stahl')
+    q=[TC+[40,0,0],TC+[62,-2,-6],TC+[60,-40,-60],TC+[34,-120,-104],TC+[10,-190,-112]];p.add(tube(spline(q,24),16.5,16,caps=None),'heiss',.35);e=V3(q[-1]);p.add(tube([e+[2,8,0],e+[-14,-62,4]],[16.5,20],16,caps=None),'chrom');q_=tube([e+[2,8,0],e+[-14,-62,4]],[14.8,18.6],16,caps=None).flip();p.add(q_,'heiss',.5);p.add(ring(e+[-14,-62,4],(-16,-70,4),19.3,.9,22,5),'chrom')
+    p.add(lathe([(15.5,-3),(24,-3),(24,3),(15.5,3)],22,.7,50,closed_prof=True).xf(aim((1,0,0)),TC+[42,0,0]),'stahl')
     # Ladeluft: Verdichterausgang -> hoch, hinter dem Zylinder zum Vergaser
     a=TC+ce;W=spline([a-ct*4,a+ct*22,a+ct*50+[2,-14,6],(-128,20,190),(-86,-62,176),(-38,-128,128)],44);L=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(W,axis=0),axis=1))]);W=resample(W,60);p.add(tube(W[::2],16,16,caps=None),'chrom')
     def muffe(i,j,m='nitro'):
@@ -80,7 +80,7 @@ def turbo():
     muffe(1,7);muffe(27,34);muffe(51,58)
     # Abblaseventil auf dem Rohr
     k=20;d=unit(W[k+1]-W[k-1]);u=unit(np.cross(d,(1,.2,0)));u=u if u[2]>0 else -u;u=unit(V3([-.75,.15,.6]));u=unit(u-d*np.dot(u,d));B=W[k];M=aim(u,d);p+=P((lathe([(10,12),(10,26),(20,28),(21,32),(21,52),(23,54),(23,60),(20,62),(14,66),(0,66)],26,1,40),'alu',None),(ring((0,0,44),(0,0,1),21.2,1.2,26,5),'rot',None),(lathe([(0,64),(5,64),(5,74),(3.4,75),(0,75)],14,.5,60),'messing',None)).xf(M,B)
-    t=tube([(16,0,40),(30,0,40),(44,0,30)],[8,8,15],14,fil=0,caps=None);p.add(t.xf(M,B),'alu');p.add(tube(spline([B+u*74,B+u*92+[0,20,6],TC+[-30,40,70],TC+[-22,30,40]],16),2.6,7,caps=None),'rot')
+    t=tube([(16,0,40),(30,0,40),(44,0,30)],[8,8,15],14,fil=0,caps=None);p.add(t.xf(M,B),'alu');p.add(t.flip().xf(M,B),'schwarz');p.add(tube(spline([B+u*74,B+u*92+[0,20,6],TC+[-30,40,70],TC+[-22,30,40]],16),2.6,7,caps=None),'rot')
     # Halter
     p.add(platte(fillet([(-30,-14),(30,-14),(30,8),(10,34),(-10,34),(-30,8)],6,24,True),4,0,.8,[circle(4,10,(0,22))],np.stack([[0,1,0],[0,0,1],[1.,0,0]],1)).xf(t=(-86,96,36)) if 0 else tube([(-60,70,40),(-104,92,46),(-126,112,58)],7,12,fil=20),'schwarz')
     # Verdichterrad
@@ -90,13 +90,13 @@ def turbo():
             a0=2*np.pi*(i+q_)/9;Q=np.stack([np.stack([V3([rr*math.cos(a0+zz*.022),rr*math.sin(a0+zz*.022),zz]) for zz in np.linspace(13,h0-(1-rr/22.5)*0,4)]) for rr in(6,22.5)]);g=grid(Q);r.add(g,'alu');r.add(g.flip(),'alu')
     return p,r.xf(aim((-1,0,0)))
 # ================================================================ Mini-Triebwerk (Ursprung = Traegerplatte, Achse nach hinten)
-DC=V3([0,-66.,206.])
+DC=V3([0,-70.,213.])
 def duese():
     """-> (Triebwerk, Schaufelrad, Flamme). Einlauf vorn (+y), Schubduese hinten"""
     p=P();n=36;f=lambda y:DC+[0,y,0];Mx=aim((0,1,0))   # z lokal = vorwaerts
-    p.add(rev([(74,150),(78,196),(82,208),(89,213),(95,208),(97,196),(97,120),(97,116)],n).xf(Mx,DC),'alu')                     # Einlauflippe
-    p.add(rev([(97,116),(94,114),(94,60),(97,58),(97,52),(94,50),(94,-70),(97,-72),(97,-80),(92,-84),(80,-150),(66,-196)],n).xf(Mx,DC),'lack')
-    p.add(rev([(64,-190),(66,-196),(67,-204),(54,-246),(51,-250),(49,-246),(56,-214),(56,-150),(74,-60),(74,150)],n).xf(Mx,DC).flip() if 0 else rev([(74,150),(74,-60),(56,-150),(56,-214),(49,-246),(51,-250),(54,-246),(67,-204),(66,-196)][::-1],n).xf(Mx,DC),'heiss',lambda c:np.clip((-(c[...,1]-DC[1])-60)/170,0,1))
+    p.add(rev([(74,150),(78,196),(82,208),(89,213),(95,208),(97,196),(97,120),(97,116)],n).xf(Mx,DC).flip(),'alu')                     # Einlauflippe
+    p.add(rev([(97,116),(94,114),(94,60),(97,58),(97,52),(94,50),(94,-70),(97,-72),(97,-80),(92,-84),(80,-150),(66,-196)],n).xf(Mx,DC).flip(),'lack')
+    p.add(rev([(74,150),(74,-60),(56,-150),(56,-214),(49,-246),(51,-250),(54,-246),(67,-204),(66,-196)],n).xf(Mx,DC),'heiss',lambda c:np.clip((-(c[...,1]-DC[1])-60)/170,0,1))
     p.add(rev([(20,-40),(24,-100),(22,-180),(0,-232)][::-1],20).xf(Mx,DC),'heiss',.95);p.add(rev([(74,128),(20,128)],n).xf(Mx,DC) if 0 else rev([(74,20),(20,20)],24).xf(Mx,DC),'schwarz')
     for i in range(9):   # Leitschaufeln
         a=2*np.pi*i/9;g=ext(V3([(-1.4,-26),(1.4,-26),(1.4,26),(-1.4,26)]),20,75,0,bot=False).xf(aim((math.cos(a),math.sin(a),0),(0,0,1)),(0,0,72)).xf(Mx,DC);p.add(g,'stahl')
@@ -133,15 +133,15 @@ def sprung_pumpe():
     p.add(lathe([(0,-56),(9,-56),(9,-52),(0,-52)],14,.4,60).xf(aim((0,1,0)),(0,-20,34)),'messing');return p
 def sprung_zyl():
     """Hydraulikzylinder: Ursprung = obere Lagerung, Zylinder nach -z (Laenge 190). Kolbenstange ist ein eigener Knoten"""
-    p=P();p.add(lathe([(8,-13),(15,-13),(15,13),(8,13)],20,1,45).xf(AX),'stahl');p.add(lathe([(0,-10),(12,-12),(17,-18),(20,-20),(20,-186),(23,-187),(23,-202),(17,-205),(10,-205),(10,-200)][::-1],22,.8,45),'chrom');p+=bolt(8,typ='mutter').xf(AX,(13,0,0))
+    p=P();p.add(lathe([(8,-13),(15,-13),(15,13),(8,13)],20,1,45,closed_prof=True).xf(AX),'stahl');p.add(lathe([(0,-10),(12,-12),(17,-18),(20,-20),(20,-186),(23,-187),(23,-202),(17,-205),(10,-205),(10,-200)][::-1],22,.8,45),'chrom');p+=bolt(8,typ='mutter').xf(AX,(13,0,0))
     for z in(-34,-172):p.add(ring((0,0,z),(0,0,1),20.2,2.2,22,6),'rot')
     p.add(lathe([(0,0),(5.5,0),(5.5,12),(0,12)],12,.6,60).xf(aim((0,1,0)),(0,18,-44)),'messing');return p
 def sprung_stange():
     """Kolbenstange: Ursprung = unteres Lager, Stange nach +z (Laenge 236)"""
-    p=P();p.add(lathe([(8,-13),(15,-13),(15,13),(8,13)],20,1,45).xf(AX),'stahl');p.add(rev([(0,10),(11,12),(12,22),(9.2,26),(9.2,236),(0,236)],18),'chrom');p+=bolt(8,typ='mutter').xf(AX,(13,0,0));return p
+    p=P();p.add(lathe([(8,-13),(15,-13),(15,13),(8,13)],20,1,45,closed_prof=True).xf(AX),'stahl');p.add(rev([(0,10),(11,12),(12,22),(9.2,26),(9.2,236),(0,236)],18),'chrom');p+=bolt(8,typ='mutter').xf(AX,(13,0,0));return p
 def sprung_schlauch():
     """vier Leitungen vom Ventilblock zu den Zylindern (Masse S51; Ursprung = Traegerplatte)"""
     p=P()
     for s in(-1,1):
-        for x,dz,m in((s*6.4,0,'gummi'),(s*19,-14,'rot')):p.add(tube(spline([(x,66,30+dz*.5),(x*1.6,98,22+dz),(s*70,150,-24+dz),(s*140,300,-44+dz),(s*152,430,-98+dz)],26),4.0 if m=='gummi' else 3.2,8,caps=None),m)
+        for x,dz,m in((s*6.4,0,'gummi'),(s*19,-14,'rot')):p.add(tube(spline([(x,66,30+dz*.5),(x*1.5,84,27+dz*.5),(s*62,89,16+dz),(s*120,96,-6+dz),(s*150,160,-34+dz),(s*156,300,-52+dz),(s*152,430,-98+dz)],40),4.0 if m=='gummi' else 3.2,8,caps=None),m)
     return p

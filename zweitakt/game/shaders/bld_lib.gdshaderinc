@@ -12,3 +12,9 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
 float fbm(vec2 p) { return vn(p) * .5 + vn(p * 2.03 + 7.1) * .28 + vn(p * 4.1 + 3.3) * .15 + vn(p * 8.3) * .07; }
 vec3 s2l(vec3 c) { return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(.04045))); }
 vec3 warm(float s) { return mix(vec3(1.0, .62, .27), mix(vec3(1.0, .78, .48), vec3(.80, .90, 1.0), step(.86, s)), step(.35, s)); }
+// Fensterzustand - Nah- und Fernstufe muessen dasselbe Ergebnis liefern, sonst springen Lichter und Vorhaenge beim Wechsel
+float q8(float s) { return floor(s * 255. + .5) / 255.; }
+float licht_an(float s, bool laden) { return step(h11(s * 13.7 + .37), (laden ? .8 : .46) * clamp(night * 1.25 - .1, 0., 1.)) * smoothstep(.02, .35, night); }
+float licht_kraft(float s) { return .7 + .8 * h11(s * 9.9); }
+// Vorhangart: < .34 Schals seitlich, < .66 Gardine ganz, < .76 Scheibengardine, < .84 Plissee, sonst frei
+float vorhang_art(float s) { return h11(s * 17.9 + 2.); }

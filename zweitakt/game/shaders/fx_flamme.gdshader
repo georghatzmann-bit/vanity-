@@ -6,8 +6,10 @@ uniform sampler3D rauschen : filter_linear_mipmap, repeat_enable;
 uniform float staerke = 0.0; uniform int art = 0; uniform float laenge = .5; uniform float dicke = .12; uniform float zufall = 0.0; uniform float hell = 1.0;
 varying float ff;
 void vertex() {
-	vec3 o = MODEL_MATRIX[3].xyz, y = normalize(MODEL_MATRIX[2].xyz); vec3 to = normalize(CAMERA_POSITION_WORLD - o); vec3 x = cross(y, to); float l = length(x); x = x / max(l, .001); ff = abs(dot(y, to)); float L = laenge * (.35 + .65 * staerke) * mix(1.0, .45, ff * ff); float D = dicke * (.6 + .4 * staerke);
-	vec3 u = normalize(cross(x, y)); vec3 ach = mix(y, normalize(cross(to, x)) * sign(dot(cross(to, x), y) + .0001), ff * .0); VERTEX = o + ach * (UV.y * 1.1 - .08) * L + x * (UV.x - .5) * 2.0 * D; MODELVIEW_MATRIX = VIEW_MATRIX;
+	vec3 o = MODEL_MATRIX[3].xyz, y = normalize(MODEL_MATRIX[2].xyz); vec3 to = normalize(CAMERA_POSITION_WORLD - o); ff = abs(dot(y, to)); float l = sqrt(max(1.0 - ff * ff, 0.0)); float L = laenge * (.35 + .65 * staerke), D = dicke * (.6 + .4 * staerke) * (1.0 + .45 * ff * ff);
+	// Von hinten schaut man genau in die Flamme (Verfolgerkamera): dann zuengelt sie im Bild nach oben auf, statt zum Strich zu werden
+	vec3 sd = y - to * dot(y, to), hoch = vec3(0.0, 1.0, 0.0) - to * to.y; sd = normalize(sd + hoch * .45 * (1.0 - l) + vec3(1e-4)); vec3 x = normalize(cross(sd, to)); float v = UV.y * 1.1 - .08;
+	VERTEX = o + (y + sd * max(0.0, .60 - l)) * v * L + to * .03 * ff + x * (UV.x - .5) * 2.0 * D; MODELVIEW_MATRIX = VIEW_MATRIX;
 }
 void fragment() {
 	float t = TIME; vec2 u = vec2((UV.x - .5) * 2.0, UV.y * 1.1 - .08); float n = textureLod(rauschen, vec3(u.x * .22 + zufall, u.y * .42 - t * (art == 0 ? 2.3 : 3.6), t * .55 + zufall), 0.0).r; float n2 = textureLod(rauschen, vec3(u.x * .5 + .3, u.y * .9 - t * 5.0, t * .8), 0.0).g; float v = max(u.y, 0.0);

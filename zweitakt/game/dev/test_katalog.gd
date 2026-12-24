@@ -359,7 +359,8 @@ func p_modelle() -> void:
 		var fehlt := {}
 		for t: Dictionary in teile:
 			if not passt(t, bk) or not sicht.has(t.slot) or t.slot in ["design", "unterlicht"] or t.visual in ["ohne", "stock", ""]: continue
-			if da.keys().any(func(x): return x.begins_with(t.slot) and x.ends_with("__" + t.visual)): continue
+			var gesucht: String = t.slot + "__" + t.visual                    # auch mehrteilig (gabel__sport__l); schwarze/goldene Felgen sind nur Farbe
+			if da.keys().any(func(x): return x == gesucht or x.begins_with(gesucht + "__")) or (t.slot == "felgen" and t.visual in ["schwarz", "gold"]): continue
 			if not fehlt.has(t.slot): fehlt[t.slot] = {}
 			fehlt[t.slot][t.visual] = 1
 		print("      Hinweis %s: %s" % [bk, "alle Bauteile da" if fehlt.is_empty() else "ohne eigenes Bauteil: " + ", ".join(fehlt.keys().map(func(s): return "%s (%s)" % [s, ", ".join(fehlt[s].keys())]))])

@@ -18,12 +18,15 @@ var _spots: Array[SpotLight3D] = []
 var _r := PackedFloat32Array()
 var _links: Array[bool] = []
 
-func setup(name_: String, farbe := 3, kz := 0, zufall := 0.3, mit_fahrer := true) -> bool:
+## nur_nah = ohne Fernstufen (die zeichnet verkehr.gd gesammelt), Raeder und Karosserie immer sichtbar
+func setup(name_: String, farbe := 3, kz := 0, zufall := 0.3, mit_fahrer := true, nur_nah := false) -> bool:
 	var m := Kat.modell(name_)
 	if m.is_empty(): return false
 	art = name_; info = m.info; daten = Vector4(farbe, kz, bits, zufall); koerper = Node3D.new(); koerper.name = "koerper"; add_child(koerper)
-	_mesh(m.get("k0"), koerper, 0.0, NAH, true); _mesh(m.get("k1"), koerper, NAH, MITTEL, true); _mesh(m.get("k2"), koerper, MITTEL, FERN, false)
-	if mit_fahrer and m.has("fahrer"): _mesh(m.fahrer, koerper, 0.0, NAH, false)
+	var bis := 0.0 if nur_nah else NAH
+	_mesh(m.get("k0"), koerper, 0.0, bis, true)
+	if not nur_nah: _mesh(m.get("k1"), koerper, NAH, MITTEL, true); _mesh(m.get("k2"), koerper, MITTEL, FERN, false)
+	if mit_fahrer and m.has("fahrer"): _mesh(m.fahrer, koerper, 0.0, bis, false)
 	var ax: Array = info.achsen
 	for i in ax.size():
 		var hi: bool = i > 0 and m.has("rad_h"); var r: float = info.rad[1 if hi else 0]; var br: float = info.breit[1 if hi else 0]
@@ -31,7 +34,7 @@ func setup(name_: String, farbe := 3, kz := 0, zufall := 0.3, mit_fahrer := true
 			var sp := float(info.spur[i]); var xs := [sp]
 			if float(i) in (info.zwilling as Array): xs.append(sp - br * 1.1)
 			for x: float in xs:
-				var q := _mesh(m.rad_h if hi else m.rad, self, 0.0, NAH, true); q.position = Vector3(s * x, r, ax[i]); raeder.append(q); _lenk.append(i == 0 and ax.size() < 3 and name_ != "auflieger"); _r.append(r); _links.append(s < 0.0)
+				var q := _mesh(m.rad_h if hi else m.rad, self, 0.0, bis, true); q.position = Vector3(s * x, r, ax[i]); raeder.append(q); _lenk.append(i == 0 and ax.size() < 3 and name_ != "auflieger"); _r.append(r); _links.append(s < 0.0)
 	rollen(0.0, 0.0); _setze_bits(bits); return true
 
 func _mesh(m: Mesh, p: Node3D, von: float, bis: float, schatten: bool) -> MeshInstance3D:

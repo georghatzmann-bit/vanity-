@@ -1,0 +1,71 @@
+extends Node3D
+## LEBEN: Verkehr, parkende Autos, Bus, Fussgaenger, Tiere, Blitzer und (falls vorhanden) die Streife.
+## Fuer andere Module:
+##   naechste_spur(ort: Vector2, richtung := Vector2.ZERO) -> {id, s, d, pos, dir, tempo (m/s), name} oder {}
+##   route(von: Vector2, nach: Vector2, richtung := Vector2.ZERO) -> PackedInt32Array   Spuren und Verbindungen in Fahrreihenfolge
+##   linie(teile) -> PackedVector3Array   fahrbare Linie dazu (alle 2 m, mit Hoehe)
+##   fahre(art, teile, opt := {}) -> Wagen   Auto auf fester Strecke fahren lassen (opt: tempo m/s, farbe, kz, ab, kreis); weg(wagen) entfernt es
+##   dichte(0..1), autos() -> Array, police (Knoten oder null), netz, verkehr, parkend, passanten, tiere, radar
+## Kinder: jedes Teil ist eine eigene Datei in scripts/life/ und fehlt ohne Absturz.
+const Netz := preload("res://scripts/life/netz.gd")
+const Verkehr := preload("res://scripts/life/verkehr.gd")
+var netz := Netz.new()
+var verkehr: Verkehr = null
+var parkend: Node = null
+var passanten: Node = null
+var tiere: Node = null
+var radar: Node = null
+var police: Node = null
+var nur: Array = []                            ## Test: nur diese Teile bauen (leer = alle)
+var bilder := DisplayServer.get_name() != "headless"
+var _welt: Node = null
+
+func build(world: Node) -> void:
+	_welt = world
+	if not netz.laden(): push_warning("Leben: game/baked/leben fehlt (tools/bake_life.py)"); return
+	var sys: Dictionary = world.sys if world and world.get("sys") is Dictionary else {}; netz.boden = sys.get("ground")
+	verkehr = Verkehr.new(); verkehr.name = "Verkehr"; verkehr.boden = netz.boden; verkehr.props = sys.get("props"); verkehr.bilder = bilder; add_child(verkehr); verkehr.setup(netz)
+	Events.time_changed.connect(_zeit); Events.weather_changed.connect(_wetter); Events.graphics_changed.connect(_grafik)
+	for t: Array in [["parkend", "parkend.gd"], ["passanten", "passanten.gd"], ["tiere", "tiere.gd"], ["radar", "radar.gd"]]:
+		var pf: String = "res://scripts/life/" + str(t[1])
+		if not nur.is_empty() and not t[0] in nur or not ResourceLoader.exists(pf): continue
+		var n: Node = load(pf).new(); n.name = str(t[0]).capitalize(); set(t[0], n); add_child(n); await n.setup(self)
+		if is_inside_tree(): await get_tree().process_frame
+	if ResourceLoader.exists("res://scripts/life/police.gd") and (nur.is_empty() or "police" in nur):
+		var s: Script = load("res://scripts/life/police.gd")
+		if s and s.can_instantiate(): police = s.new(); add_child(police); police.build(world); verkehr.streife = police
+	verkehr.dichte = float(Game.settings.get("traffic", .7)); _zeit(verkehr.stunde)
+
+func _process(_d: float) -> void:
+	if verkehr: verkehr.dichte = float(Game.settings.get("traffic", .7))
+func stream(cam: Vector3) -> void:
+	for n in [parkend, passanten, tiere]: if n and n.has_method("stream"): n.stream(cam)
+
+func _zeit(h: float) -> void:
+	if verkehr == null: return
+	verkehr.stunde = h; var nacht := h < 6.4 or h > 20.2 or verkehr.naesse > .4 or verkehr.has_meta("dunst")
+	verkehr.nacht = nacht
+	for n in [parkend, passanten, tiere, radar]: if n and n.has_method("zeit"): n.zeit(h, h < 6.4 or h > 20.2)
+func _wetter(k: String) -> void:
+	if verkehr == null: return
+	verkehr.naesse = {regen = 1.0, gewitter = 1.0, nebel = .3}.get(k, 0.0)
+	if k == "nebel": verkehr.set_meta("dunst", true)
+	elif verkehr.has_meta("dunst"): verkehr.remove_meta("dunst")
+	for n in [parkend, passanten, tiere]: if n and n.has_method("wetter"): n.wetter(k)
+	_zeit(verkehr.stunde)
+func _grafik(p: String) -> void:
+	for n in [parkend, passanten, tiere]: if n and n.has_method("grafik"): n.grafik(p)
+
+# ================================================================ API
+func naechste_spur(ort: Vector2, richtung := Vector2.ZERO, weit := 14.0) -> Dictionary: return netz.naechste_spur(ort, richtung, weit) if netz.ok else {}
+func route(von: Vector2, nach: Vector2, richtung := Vector2.ZERO) -> PackedInt32Array: return netz.route(von, nach, richtung) if netz.ok else PackedInt32Array()
+func linie(teile: PackedInt32Array, ab := 0.0) -> PackedVector3Array: return netz.linie(teile, ab)
+func fahre(art: String, teile: PackedInt32Array, opt := {}) -> Verkehr.Wagen: return verkehr.fahre(art, teile, opt) if verkehr else null
+func weg(w: Verkehr.Wagen) -> void: if verkehr and w in verkehr.wagen: verkehr.weg(w)
+func autos() -> Array: return verkehr.wagen if verkehr else []
+func dichte(x: float) -> void: Game.settings.traffic = clampf(x, 0.0, 1.0)
+## Unfallgegner melden: Zusammenstoss des Mopeds mit einem Auto (parkend oder fahrend)
+func rempler(staerke: float, ort: Vector3) -> void:
+	if police and police.has_method("melden") and staerke > 2.0: police.melden("rempler", "Auto angefahren", 2 if staerke < 6.0 else 3)
+	if staerke > 3.0 and Time.get_ticks_msec() - int(get_meta("spruch", -20000)) > 9000:
+		set_meta("spruch", Time.get_ticks_msec()); Events.say.emit("Autofahrer", ["He! Pass doch auf!", "Mein schöner Lack!", "Hast du Tomaten auf den Augen?", "Bremsen ist das andere Pedal!", "Ja spinnst du denn?"].pick_random(), 3.0)

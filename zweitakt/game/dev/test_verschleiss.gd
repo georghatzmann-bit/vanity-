@@ -39,8 +39,9 @@ func sim(sek: float, drive := {}, jeder := Callable()) -> void:
 func frisch(bike := "s51", teile := [], geld := 500) -> void:
 	game.state = game.new_state(); game.state.money = geld; var c: Dictionary = game.stock_config(bike); for id: String in teile: c.parts[V.katalogteil(id).slot] = id
 	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; b.setup(c); b.assist = 0.6; b.hitze = 0.35; b.nitro_fill = 1.0; b.st.headlight = true; b.wet = 0.0
+	if b.st.crashed: b.reset_upright(); await sim(0.3)
 	b.teleport(Vector3.ZERO, 0.0); b.has_passenger = false; v.sperre = false; v._sagt_t = 0.0; v.rabatt = 0.0
-	await sim(0.3); v._f.km = 10.0; rufe.clear(); sprueche.clear(); signale.clear()
+	await sim(0.3); v._f.km = 10.0; v._f.zeit = 9999.0; rufe.clear(); sprueche.clear(); signale.clear()
 func ruhig() -> void: v.sperre = true                                      ## waehrend der Messfahrt geht nichts Zufaelliges kaputt
 func anteil(a: float, c: float) -> float: return a / maxf(c, 0.001)
 
@@ -59,7 +60,11 @@ func m_eiern(hinten: bool) -> float:
 func m_nachwippen(hinten: bool) -> float:
 	b.teleport(Vector3(0, 0.0, 0), 0.0); await sim(0.4); b._dv = Vector3(0, -1.6, 0); await sim(0.25); var g := [9.0, -9.0]
 	await sim(0.8, {}, func(): var s: float = b.wr.s if hinten else b.wf.s; g[0] = minf(g[0], s); g[1] = maxf(g[1], s)); return g[1] - g[0]
-func m_seitlich() -> float: b.teleport(Vector3.ZERO, 0.0); await sim(0.3); await sim(5.0, {gas = 0.7}); return absf(b.global_position.x)
+func m_seitlich() -> float:
+	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 2; await sim(5.0, {gas = 0.7}); return absf(b.global_position.x)
+func m_flattern() -> float:                                                ## so weit huepft das Vorderrad beim Rollen (mm)
+	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -9.0); b.wf.w = 9.0 / b.wf.R; b.wr.w = 9.0 / b.wr.R; b.motor.gear = 0; await sim(1.6, {kupplung = 1.0})
+	var g := [9.0, -9.0]; await sim(0.6, {kupplung = 1.0}, func(): g[0] = minf(g[0], b.wf.s); g[1] = maxf(g[1], b.wf.s)); return (g[1] - g[0]) * 1000.0
 func m_schieben() -> float: b.teleport(Vector3.ZERO, 0.0); await sim(0.4); await sim(4.0, {gas = 1.0}); return b.st.speed
 func m_kurve() -> float:
 	b.teleport(Vector3.ZERO, 0.0); await sim(0.3); b._dv = Vector3(0, 0, -11.0); b.wf.w = 11.0 / b.wf.R; b.wr.w = 11.0 / b.wr.R; b.motor.gear = 3; await sim(1.8, {gas = 0.35, lenk = 1.0}); return absf(b.st.lean)
@@ -67,7 +72,7 @@ func m_kurve() -> float:
 # --- Daten --------------------------------------------------------------------------------------------------------------------
 func t_daten() -> void:
 	var d := V.daten(); var bad := []; var slots := {}; for s: Dictionary in game.catalog.slots: slots[s.id] = true
-	var urs := ["km", "vollgas", "begrenzer", "bummeln", "hitze", "fett", "kerze_oel", "drehzahl", "last_welle", "last_motor", "last_kupplung", "last_kette", "schleifen", "ruetteln", "licht", "schalten", "schalt_hart", "burnout", "drift", "wheelie", "dreck", "regen", "sozius", "bremse_v", "bremse_h", "holper", "landung", "sturz"]
+	var urs := ["km", "vollgas", "begrenzer", "bummeln", "hitze", "fett", "kerze_oel", "drehzahl", "last_welle", "last_motor", "last_kupplung", "last_kette", "schleifen", "knallen", "kratzen", "ruetteln", "licht", "schalten", "schalt_hart", "burnout", "drift", "wheelie", "dreck", "regen", "sozius", "bremse_v", "bremse_h", "holper", "landung", "sturz"]
 	var ids := {}; var feld := ["id", "slot", "name", "symptom", "erklaerung", "ursachen", "wirkung", "vorwarnzeit", "vorwarnung", "text", "notreparatur", "reparatur", "schwere", "gruppe", "abnutzung"]
 	for x: Dictionary in d.defekte:
 		for k: String in feld: if not x.has(k): bad.append("%s ohne %s" % [x.get("id"), k])
@@ -107,7 +112,7 @@ func t_aus() -> void:
 
 # --- Jeder Defekt einzeln: Warnung zuerst, dann Defekt, Wirkung messbar, Flicken, Reparieren ------------------------------------
 func t_defekte() -> void:
-	await frisch(); ruhig(); var heil := {anzug = await m_anzug(), brems = await m_bremsweg(false), brems_v = await m_bremsweg(true), roll = await m_ausrollen(), ei_v = await m_eiern(false), ei_h = await m_eiern(true), wipp_v = await m_nachwippen(false), wipp_h = await m_nachwippen(true), seit = await m_seitlich(), kurve = await m_kurve()}
+	await frisch(); ruhig(); var heil := {anzug = await m_anzug(), brems = await m_bremsweg(false), brems_v = await m_bremsweg(true), roll = await m_ausrollen(), ei_v = await m_flattern(), ei_h = await m_eiern(true), wipp_v = await m_nachwippen(false), wipp_h = await m_nachwippen(true), seit = await m_seitlich(), kurve = await m_kurve()}
 	print("   heil: ", heil)
 	var only: Array = Array(str(args.id).split(",")) if args.has("id") else []
 	for x: Dictionary in V.daten().defekte:
@@ -128,7 +133,7 @@ func t_defekte() -> void:
 			var a: float = await m_schieben(); messbar = a < 2.8 and a > 0.8 and v.liegen(); w = "kein Antrieb, Schieben %.1f km/h" % (a * 3.6)
 		elif wk.has("bremse_v") and float(wk.bremse_v) == 0.0: var a: float = await m_bremsweg(true); var c: float = await m_bremsweg(false); messbar = a > float(heil.brems_v) * 2.5 and c < float(heil.brems) * 3.2; w = "vorn %.1f m (heil %.1f), beide %.1f m" % [a, heil.brems_v, c]
 		elif wk.has("bremse_h"): var a: float = await m_bremsweg(false); var lose: bool = float(wk.bremse_h) == 0.0; messbar = a > float(heil.brems) * (1.06 if lose else 1.15) and a < float(heil.brems) * 3.2; w = "Bremsweg %.1f m (heil %.1f)" % [a, heil.brems]
-		elif wk.has("rundlauf_v"): var a: float = await m_eiern(false); messbar = a > float(heil.ei_v) * 1.4 + 12.0; w = "Radlast schwankt %.0f N (heil %.0f)" % [a, heil.ei_v]
+		elif wk.has("rundlauf_v"): var a: float = await m_flattern(); messbar = a > float(heil.ei_v) + 5.0; w = "Vorderrad huepft %.1f mm (heil %.1f)" % [a, heil.ei_v]
 		elif wk.has("rundlauf_h"): var a: float = await m_eiern(true); var r: float = await m_ausrollen(); messbar = a > float(heil.ei_h) * 1.5 + 15.0 and r < float(heil.roll); w = "Radlast schwankt %.0f N (heil %.0f), Ausrollen %.1f m/s (heil %.1f)" % [a, heil.ei_h, r, heil.roll]
 		elif wk.has("daempf_v"): var a: float = await m_nachwippen(false); messbar = a > float(heil.wipp_v) * 1.25; w = "Nachwippen %.0f mm (heil %.0f)" % [a * 1000.0, float(heil.wipp_v) * 1000.0]
 		elif wk.has("daempf_h"): var a: float = await m_nachwippen(true); messbar = a > float(heil.wipp_h) * 1.25; w = "Nachwippen %.0f mm (heil %.0f)" % [a * 1000.0, float(heil.wipp_h) * 1000.0]
@@ -228,18 +233,24 @@ func t_auftrag() -> void:
 	for i in 300: v.takt(0.5, {fahrt = 1.0})
 	ok("Im Auftrag bleibt man nicht liegen", v.defekte()[0].stufe == "warnung"); ev.mission_ended.emit({}, true)
 	for i in 5: v.takt(0.5, {fahrt = 1.0})
-	ok("Danach schon", v.defekte()[0].stufe == "defekt"); await frisch(); v._f.km = 0.0
-	for i in 200: v.takt(0.5, {fahrt = 0.5, km = 0.01, vollgas = 1.0, landung = 0.3})
-	ok("Auf den ersten Kilometern geht nichts kaputt", v.defekte().is_empty()); v.sperre = true; v._f.km = 50.0
+	ok("Danach schon", v.defekte()[0].stufe == "defekt"); await frisch(); v._f.zeit = 0.0
+	for i in 2390: v.takt(0.5, {fahrt = 0.5, km = 0.006, vollgas = 1.0, landung = 0.3, hitze = 0.1, sturz = 0.5 if i % 400 == 0 else 0.0})
+	ok("Die ersten 20 Minuten geht nichts kaputt, auch bei Vollgas und kleinen Stuerzen", v.defekte().is_empty() and signale.is_empty(), "%.1f min" % (v._f.zeit / 60.0))
+	for x: Dictionary in V.daten().defekte: if x.get("art", "") == "sturz": v._f.last[x.id] = 0.95 * float(v._f.schwelle[x.id])
+	v.takt(0.5, {fahrt = 0.5, sturz = 8.0}); ok("Schwerer Sturz: auch in der Schonzeit", v.defekte().size() == 1, "%s" % [v.defekte().map(func(d): return d.id)])
+	await frisch(); v.sperre = true
 	for i in 200: v.takt(0.5, {fahrt = 5.0, km = 1.0, vollgas = 1.0})
 	ok("sperre haelt alles auf", v.defekte().is_empty()); v.sperre = false
 
 func t_sturz() -> void:
-	var n := 0; var arten := {}
-	for i in 12:
-		await frisch(); b.teleport(Vector3(300, 0, -30), 0.0); await sim(0.3); b._dv = Vector3(0, 0, -15.0 - i % 4); b.wf.w = 15.0 / b.wf.R; b.wr.w = 15.0 / b.wr.R; b.motor.gear = 3; await sim(3.0, {gas = 1.0})
+	var n := 0; var arten := {}; var harte := [0, 0.0]; var hoer := func(st: float, _p: Vector3) -> void: if st > 7.8: harte[0] += 1; harte[1] = maxf(harte[1], st)
+	seed(11); root.get_node("Events").crash.connect(hoer)
+	for i in 24:
+		await frisch()
+		b.teleport(Vector3(300, 0, -30), 0.0); await sim(0.3); b._dv = Vector3(0, 0, -15.0 - i % 4); b.wf.w = 15.0 / b.wf.R; b.wr.w = 15.0 / b.wr.R; b.motor.gear = 3; await sim(3.0, {gas = 1.0})
 		for q: Array in signale: if q[0] == "warnung": n += 1; arten[q[1]] = true
-	ok("Gegen die Wand: Sturzschaeden mit Warnung", n >= 5 and n <= 13, "%d bei 12 Aufprallen: %s" % [n, arten.keys()])
+	root.get_node("Events").crash.disconnect(hoer)
+	ok("Gegen die Wand: oft, aber nicht immer geht etwas kaputt", harte[0] >= 12 and n >= harte[0] * 0.25 and n <= harte[0] * 0.9, "%d Schaeden bei %d harten Aufprallen (bis %.1f m/s): %s" % [n, harte[0], harte[1], arten.keys()])
 	await frisch()
 	for i in 8: v._sturz(12.0, Vector3.ZERO); v.takt(1.0, {fahrt = 1.0})
 	ok("Sturzserie: hoechstens ein Schaden auf einmal", v.defekte().size() <= 1 + 0, "%d" % v.defekte().size())
@@ -295,12 +306,12 @@ func t_tempo() -> void:
 const STUFEN := {serie = [], sport = ["zyl_60", "kol_sport", "ver_19", "luf_sport", "aus_sport", "kup_4", "zue_elek", "ket_verst", "rei_strasse"], ende = ["zyl_90", "kol_schmiede", "kw_renn", "ver_28", "luf_race", "aus_reso2", "krm_36", "kup_renn", "get_5r", "zue_race", "ket_race", "rei_semi", "fel_alu", "gab_usd", "dae_gas", "bre_scheibe"], murks = ["zyl_90", "kpf_plan", "ver_28", "luf_race", "aus_reso2", "krm_36", "zue_race"]}
 ## je Stunde Fahrzeit: brav = tuckert zur Arbeit, normal = Auftraege, Stadt und Landstrasse, irre = Wheelies, Spruenge, Burnouts, viele Stuerze
 const STIL := {
-	brav = {km = 33.0, vollgas = 5.0, begrenzer = 0.1, bummeln = 16.0, ruetteln = 9.0, licht = 60.0, schalten = 4.0, schalt_hart = 0.1, schleifen = 0.5, bremse_v = 5.0, bremse_h = 3.0, holper = 1.5, landung = 0.0, sturz = 0.3, stuerze = 0.4, dreck = 1.0, regen = 3.0, sozius = 10.0, last = 0.35},
-	normal = {km = 41.0, vollgas = 19.0, begrenzer = 1.6, bummeln = 8.0, ruetteln = 19.0, licht = 60.0, schalten = 8.0, schalt_hart = 0.6, schleifen = 1.2, bremse_v = 11.0, bremse_h = 6.0, holper = 7.0, landung = 1.0, sturz = 2.0, stuerze = 2.0, burnout = 0.3, drift = 0.4, wheelie = 1.2, dreck = 3.0, regen = 4.0, sozius = 18.0, last = 0.6},
-	irre = {km = 47.0, vollgas = 34.0, begrenzer = 7.0, bummeln = 3.0, ruetteln = 36.0, licht = 60.0, schalten = 13.0, schalt_hart = 3.0, schleifen = 3.6, bremse_v = 20.0, bremse_h = 13.0, holper = 24.0, landung = 9.0, sturz = 9.0, stuerze = 8.0, burnout = 3.5, drift = 3.0, wheelie = 7.0, dreck = 9.0, regen = 5.0, sozius = 10.0, last = 0.85}}
-## Verdienst je Minute aus wirtschaft.gd (Ruf-Stufe passend zum Ausbau), nur ein Teil der Zeit wird gearbeitet
-const LOHN := {serie = 38.0, sport = 52.0, ende = 70.0, murks = 60.0}
-const ARBEIT := {brav = 0.55, normal = 0.5, irre = 0.4}
+	brav = {km = 33.0, vollgas = 5.0, begrenzer = 0.1, bummeln = 16.0, ruetteln = 9.0, licht = 60.0, schalten = 4.0, schalt_hart = 0.1, schleifen = 0.5, bremse_v = 5.0, bremse_h = 3.0, holper = 1.5, landung = 0.0, sturz = 0.5, stuerze = 0.4, kratzen = 0.0, dreck = 1.0, regen = 3.0, sozius = 10.0, last = 0.35},
+	normal = {km = 41.0, vollgas = 19.0, begrenzer = 1.6, bummeln = 8.0, ruetteln = 19.0, licht = 60.0, schalten = 8.0, schalt_hart = 0.6, schleifen = 1.2, bremse_v = 11.0, bremse_h = 6.0, holper = 7.0, landung = 1.0, sturz = 3.6, stuerze = 2.0, knallen = 10.0, kratzen = 2.0, burnout = 0.3, drift = 0.4, wheelie = 1.2, dreck = 3.0, regen = 4.0, sozius = 18.0, last = 0.6},
+	irre = {km = 47.0, vollgas = 34.0, begrenzer = 7.0, bummeln = 3.0, ruetteln = 36.0, licht = 60.0, schalten = 13.0, schalt_hart = 3.0, schleifen = 3.6, bremse_v = 20.0, bremse_h = 13.0, holper = 24.0, landung = 9.0, sturz = 16.0, stuerze = 8.0, knallen = 55.0, kratzen = 6.0, burnout = 3.5, drift = 3.0, wheelie = 7.0, dreck = 9.0, regen = 5.0, sozius = 10.0, last = 0.85}}
+## Verdienst netto je Spielstunde (gemessen von jobs, Ruf-Stufe passend zum Ausbau). Wer nur Unsinn macht, arbeitet weniger.
+const LOHN := {serie = 1890.0, sport = 2560.0, ende = 3540.0, murks = 2420.0}
+const ARBEIT := {brav = 1.0, normal = 0.9, irre = 0.65}
 func t_balance() -> void:
 	var std := int(args.get("stunden", "100")); var modi: Array = Array(str(args.get("modus", "locker,realistisch")).split(","))
 	for modus: String in modi:
@@ -340,7 +351,7 @@ func _fahre(modus: String, stil: String, stufe: String, std: int) -> void:
 				var art := "selbst" if d.selbst and r.randf() < 0.55 else "werkstatt"; var k: int = w.kosten(d.slot, art); ausgaben += k
 				if not w.reparieren(d.slot, art): unloesbar += 1
 		if w.liegen(): fest += dt
-	var pro := float(std); var lohn: float = float(LOHN[stufe]) * 60.0 * float(ARBEIT[stil]); var anteil_ := ausgaben / pro / lohn; var pause := 0.0; var kurz := 0; for i in range(1, zeiten.size()): pause = maxf(pause, zeiten[i] - zeiten[i - 1]); kurz += int(zeiten[i] - zeiten[i - 1] < 240.0)
+	var pro := float(std); var lohn: float = float(LOHN[stufe]) * float(ARBEIT[stil]); var anteil_ := ausgaben / pro / lohn; var pause := 0.0; var kurz := 0; for i in range(1, zeiten.size()): pause = maxf(pause, zeiten[i] - zeiten[i - 1]); kurz += int(zeiten[i] - zeiten[i - 1] < 240.0)
 	var eng := 0; for i in range(1, gross.size()): eng += int(gross[i] - gross[i - 1] < 3600.0 * (0.95 if modus == "locker" else 0.4))
 	var je_h: float = float(z.d1 + z.d2 + z.d3) / pro
 	print("      %-7s %-6s  %8.2f  %8.2f  %8.2f  %7.2f  %8.2f  %9.0f min  %8.0f €  %12.1f %%  %12.0f €" % [stil, stufe, z.warnung / pro, z.d1 / pro, z.d2 / pro, z.d3 / pro, z.liegen / pro, pause / 60.0, ausgaben / pro, anteil_ * 100.0, lohn])

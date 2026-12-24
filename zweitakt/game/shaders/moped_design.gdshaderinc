@@ -21,10 +21,8 @@ instance uniform vec4 dsg_lage = vec4(0.0, 0.0, 1.0, 0.0);   // Ruhelage des Net
 varying vec3 dsg_p;                                       // mm: rechts, hoch, vorwaerts
 varying vec3 dsg_n;
 
-void dsg_vertex(vec3 v, vec3 n) {
-	dsg_p = vec3(v.x, dsg_lage.z * v.y - dsg_lage.w * v.z + dsg_lage.x, -(dsg_lage.w * v.y + dsg_lage.z * v.z + dsg_lage.y)) * 1000.0;
-	dsg_n = vec3(n.x, dsg_lage.z * n.y - dsg_lage.w * n.z, -(dsg_lage.w * n.y + dsg_lage.z * n.z));
-}
+// Muss ein Makro sein: Varyings duerfen nur direkt in vertex() gesetzt werden, nicht in eigenen Funktionen
+#define dsg_vertex(v, n) dsg_p = vec3((v).x, dsg_lage.z * (v).y - dsg_lage.w * (v).z + dsg_lage.x, -(dsg_lage.w * (v).y + dsg_lage.z * (v).z + dsg_lage.y)) * 1000.0; dsg_n = vec3((n).x, dsg_lage.z * (n).y - dsg_lage.w * (n).z, -(dsg_lage.w * (n).y + dsg_lage.z * (n).z))
 
 struct Dsg { vec3 farbe; float deck; float rauh; float metall; float klar; vec3 glut; vec2 rel; };
 

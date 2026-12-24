@@ -25,6 +25,14 @@ const KURZ := .14
 const MITTEL := .2
 const LANG := .25
 
+## Barrierefreiheit, gesetzt aus Game.settings (einstellungen.gd: anwenden)
+static var ruhig := false                 ## weniger Bewegung: Uebergaenge ohne Verschieben, kein Blinken
+static var kontrast := false              ## dunklere Flaechen hinter Schrift
+static var farben := "normal"             ## normal | rot_gruen | blau_gelb  (andere Statusfarben bei Farbsehschwaeche)
+static func gut() -> Color: return GUT if farben == "normal" else (Color("#4aa8ff") if farben == "rot_gruen" else Color("#35d0c0"))
+static func schlecht() -> Color: return SCHLECHT if farben == "normal" else (Color("#ff8a1f") if farben == "rot_gruen" else Color("#ff5f8f"))
+static func status(x: float) -> Color: return schlecht().lerp(WARNUNG if farben == "normal" else TEXT2, clampf(x * 2.0, 0, 1)).lerp(gut(), clampf(x * 2.0 - 1.0, 0, 1))
+
 static var _f := {}
 static var _boxen := {}
 static var _thema: Theme
@@ -127,6 +135,7 @@ static func zug(n: Node, dauer_s := MITTEL) -> Tween:
 	var t := n.create_tween(); t.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC).set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS); t.set_parallel(true); t.set_meta("d", dauer_s); return t
 ## Element weich hereinholen (verschiebt nur optisch, stoert keine Container)
 static func herein(c: Control, von := Vector2(0, 14), warte := 0.0, d := LANG) -> void:
+	if ruhig: von = Vector2.ZERO; warte = 0.0
 	c.offset_transform_enabled = true; c.offset_transform_position = von; c.modulate.a = 0.0
 	var t := zug(c); t.tween_property(c, "offset_transform_position", Vector2.ZERO, d).set_delay(warte); t.tween_property(c, "modulate:a", 1.0, d * .8).set_delay(warte)
 static func hinaus(c: Control, nach := Vector2(0, 8), d := KURZ, weg := true) -> void:

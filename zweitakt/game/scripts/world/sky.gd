@@ -28,11 +28,11 @@ const STUFEN := {
 }
 ## Wetter. bed Bedeckung, dichte, basis/dicke km, schleier, dunkel, dunst (Himmel), nebel (1/m), vol (Volumennebel), sonne/hell Lichtfaktoren, nass, regen, wind m/s, grau (Farbstimmung nass)
 const WETTER := {
-	klar = {bed = .36, dichte = 1.0, basis = 1.75, dicke = 1.35, schleier = .42, dunkel = .0, dunst = .0, nebel = .00015, vol = .0010, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
-	wolkig = {bed = .66, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .10, dunst = .05, nebel = .00024, vol = .0014, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
-	regen = {bed = 1.22, dichte = 1.1, basis = 1.15, dicke = 1.9, schleier = .8, dunkel = .34, dunst = .42, nebel = .00085, vol = .0034, sonne = .05, hell = .92, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
-	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, dunst = .93, nebel = .0105, vol = .0085, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
-	gewitter = {bed = 1.4, dichte = 1.5, basis = .95, dicke = 3.6, schleier = .9, dunkel = .66, dunst = .34, nebel = .0011, vol = .0042, sonne = .02, hell = .62, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
+	klar = {bed = .36, dichte = 1.0, basis = 1.75, dicke = 1.35, schleier = .42, dunkel = .0, decke = .0, dunst = .0, nebel = .00015, vol = .00022, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
+	wolkig = {bed = .68, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .12, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
+	regen = {bed = .95, dichte = 1.0, basis = 1.05, dicke = 1.2, schleier = .0, dunkel = .30, decke = .97, dunst = .22, nebel = .00080, vol = .0007, sonne = .03, hell = .94, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
+	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
+	gewitter = {bed = 1.2, dichte = 1.5, basis = .95, dicke = 2.6, schleier = .0, dunkel = .66, decke = .90, dunst = .20, nebel = .0013, vol = .0011, sonne = .02, hell = .60, nass = 1.0, regen = 1.0, wind = 10.5, grau = 1.0},
 }
 var hour := 15.0; var weather := "klar"; var preset := "hoch"
 var zeitraffer := 30.0
@@ -46,7 +46,7 @@ var _w := {}; var _attr := CameraAttributesPractical.new(); var _we: WorldEnviro
 var _mat: ShaderMaterial; var _sky := Sky.new(); var _p: Dictionary = STUFEN.hoch
 var _st: PackedFloat32Array; var _wb: PackedByteArray; var _nb: PackedByteArray; var _lb: PackedByteArray; var _lutkey := Vector4(-9, 0, 0, 0); var _lut := {}
 var _s := Vector3.UP; var _m := Vector3.UP; var _zug := Vector2.ZERO; var _sek := 0.0; var _tick := 0.0; var _ev := false; var _fest := ""; var _uhr := -1
-var _soft := false; var _voll := false; var _sofort := 0; var _innen := 0.0; var _last := -1.0; var _wett_t := 600.0
+var _hell_h := -99.0; var _hell_i := 0.0; var _hell_z := 0; var _soft := false; var _voll := false; var _sofort := 0; var _innen := 0.0; var _last := -1.0; var _wett_t := 600.0
 var _bl := 0.0; var _bl_t := 7.0; var _bl_dir := Vector3(0, .3, -1); var _bl_n := 0; var _bl_w := 0.0; var _sonne_e := 0.0; var _grund := 60.0
 static var _globals := false
 
@@ -93,7 +93,7 @@ func _umgebung() -> void:
 	_sky.sky_material = _mat; env.background_mode = Environment.BG_SKY; env.sky = _sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_contrast = 1.22; env.tonemap_agx_white = 12.0
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_EXPONENTIAL; env.fog_aerial_perspective = 1.0; env.fog_sky_affect = 0.0; env.fog_height_density = 0.0
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.glow_normalized = false; env.glow_intensity = .55; env.glow_strength = .95; env.glow_bloom = .0; env.glow_hdr_threshold = 1.15; env.glow_hdr_scale = 1.6; env.glow_hdr_luminance_cap = 24.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.glow_normalized = false; env.glow_intensity = .50; env.glow_strength = .95; env.glow_bloom = .0; env.glow_hdr_threshold = 2.1; env.glow_hdr_scale = 1.6; env.glow_hdr_luminance_cap = 24.0
 	for i in 7: env.set_glow_level(i, [0.0, .55, .75, .5, .32, .16, 0.0][i])
 	env.ssao_radius = 1.4; env.ssao_intensity = 2.2; env.ssao_power = 1.35; env.ssao_detail = .5; env.ssao_horizon = .07; env.ssao_light_affect = .06; env.ssao_ao_channel_affect = .4
 	env.ssil_radius = 4.5; env.ssil_intensity = .9; env.ssil_normal_rejection = 1.0
@@ -125,8 +125,8 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 
 func _on_preset(n: String) -> void:
 	preset = n if STUFEN.has(n) else "hoch"; _p = STUFEN[preset].duplicate(); var R := RenderingServer
-	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 12.0, halb = false, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
-	_mat.shader = load("res://shaders/sky_haupt.gdshader" if _p.halb else "res://shaders/sky_sparsam.gdshader"); _mat.set_shader_parameter("steps", _p.wolken); _mat.set_shader_parameter("korn", 1.0 if _p.aa >= 3 and not (_soft and not _voll) else 0.0)
+	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 18.0, halb = false, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
+	_mat.shader = load("res://shaders/sky_haupt.gdshader" if _p.halb else "res://shaders/sky_sparsam.gdshader"); _mat.set_shader_parameter("steps", _p.wolken); _mat.set_shader_parameter("streu", 1.0 if _p.aa >= 3 and not (_soft and not _voll) else .45); _mat.set_shader_parameter("licht_fein", clampi(int(_p.gi), 0, 2) if not _soft or _voll else 0); _mat.set_shader_parameter("korn", 1.0 if _p.aa >= 3 and not (_soft and not _voll) else 0.0)
 	_sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
 	R.directional_shadow_atlas_set_size(_p.schatten, true); var q: int = [0, 1, 2, 3, 4][_p.weich]; R.directional_soft_shadow_filter_set_quality(q as RenderingServer.ShadowQuality); R.positional_soft_shadow_filter_set_quality(maxi(q - 1, 1) as RenderingServer.ShadowQuality)
 	for l: DirectionalLight3D in [sonne, mond]:
@@ -219,6 +219,8 @@ func _process(dt: float) -> void:
 	if _last <= 0.0 or _sofort > 0: _last = .45; _stimmung(cp)
 	_licht_energie(); if post: post.bild(dt, cam)
 	if wfx: wfx.bild(dt, cam)
+	_attr.auto_exposure_speed = clampf(.6 / maxf(get_process_delta_time(), .004), 1.1, 60.0) if _hell_z > 0 else 1.1;      # Tempo mal Bildzeit muss unter 1 bleiben, sonst schwingt es ueber
+	_hell_z = maxi(0, _hell_z - 1)
 	if _sofort > 0: _sofort -= 1
 
 func _naechstes_wetter() -> void:
@@ -233,24 +235,24 @@ func _naechstes_wetter() -> void:
 func _stimmung(cp: Vector3) -> void:
 	_s = sonnenstand(hour); hoehe = rad_to_deg(asin(_s.y)); _m = _richtung(deg_to_rad((hour - .25) * 15.0), deg_to_rad(4.0)); nacht = 1.0 - smoothstep(-5.5, 2.2, hoehe)
 	RenderingServer.global_shader_parameter_set("night", clampf(maxf(nacht, .85 * smoothstep(.55, 1.0, float(_w.dunkel) * 1.5) * (1.0 - smoothstep(8.0, 25.0, hoehe))), 0.0, 1.0) if _innen < .5 else 1.0)
-	var hell: float = _w.hell; var offen := _kurve(OFFEN, hoehe) * 7.2 * hell; var wb := Vector3(.965, 1.0, 1.075)
+	var hell: float = _w.hell; var offen := _kurve(OFFEN, hoehe) * 7.2 * hell; var wb := Vector3(.985, 1.0, 1.045)
 	var d := _tab(0, hoehe); var c := _tab(1, hoehe); var a := _tab(2, hoehe); var kraft := wb * offen; var bed: float = clampf((float(_w.bed) - .55) / .6, 0.0, 1.0)
 	# Direktes Licht: in Godot-Einheiten = Bestrahlung / PI, Farbe getrennt von der Staerke
 	var L := Vector3(d.r, d.g, d.b) * kraft / PI; var e := maxf(L.x, maxf(L.y, L.z)); _sonne_e = e * float(_w.sonne) * smoothstep(-1.4, .3, hoehe); sonne.light_color = Color(L.x / maxf(e, 1e-5), L.y / maxf(e, 1e-5), L.z / maxf(e, 1e-5)).linear_to_srgb()
-	var himmel := Vector3(a.r, a.g, a.b) * kraft; var mk := Vector3(.60, .76, 1.0) * nacht * smoothstep(-.02, .22, _m.y) * .34 * lerpf(1.0, .12, bed)
-	himmel += mk * .10 + Vector3(.0035, .0045, .0072) * nacht; var grau := (himmel.x + himmel.y + himmel.z) / 3.0
+	var himmel := Vector3(a.r, a.g, a.b) * kraft; var mk := Vector3(.60, .76, 1.0) * nacht * smoothstep(-.02, .22, _m.y) * .15 * lerpf(1.0, .12, bed)
+	himmel += mk * .22 + Vector3(.0035, .0045, .0072) * nacht; var grau := (himmel.x + himmel.y + himmel.z) / 3.0
 	var bodenl := (Vector3(.105, .115, .062) * (L * maxf(_s.y, 0.0) * float(_w.sonne) + himmel) + Vector3(.020, .016, .010) * nacht * .6)
 	var sw := Vector3(c.r, c.g, c.b) * kraft / PI * 1.25; var hz := _horizont(kraft)
-	var dunst: Vector3 = hz.lerp(Vector3.ONE * (hz.x + hz.y + hz.z) / 3.0 * Vector3(.96, 1.0, 1.05), .55 + .35 * float(_w.dunst)) * lerpf(1.0, 1.0 - .55 * float(_w.dunkel), 1.0); dunst = dunst.lerp(Vector3(.022, .020, .018), nacht * .8)
+	var dunst: Vector3 = hz.lerp(Vector3.ONE * (hz.x + hz.y + hz.z) / 3.0 * Vector3(.975, 1.0, 1.03), maxf(.55 + .35 * float(_w.dunst), .94 * float(_w.decke))) * lerpf(1.0, 1.0 - .55 * float(_w.dunkel), 1.0); dunst = dunst.lerp(Vector3(.022, .020, .018), nacht * .8)
 	var P := func(n: String, v: Variant) -> void: _mat.set_shader_parameter(n, v)
 	P.call("sonne", _s); P.call("mond", _m); P.call("kraft", kraft * lerpf(1.0, .55, bed * float(_w.dunkel))); P.call("sonne_wolke", sw); P.call("mondlicht", mk); P.call("himmel_mittel", himmel.lerp(Vector3.ONE * grau, .25)); P.call("boden", bodenl); P.call("dunst_farbe", dunst); P.call("dunst", _w.dunst); P.call("nacht", nacht)
-	P.call("bedeckung", _w.bed); P.call("dichte", _w.dichte); P.call("basis", _w.basis); P.call("dicke", _w.dicke); P.call("schleier", _w.schleier); P.call("wolken_dunkel", _w.dunkel); P.call("sterne_an", smoothstep(.45, 1.0, nacht) * (1.0 - bed)); P.call("kam_hoehe", .40 + clampf(cp.y, 0.0, 400.0) * .001)
+	P.call("bedeckung", _w.bed); P.call("dichte", _w.dichte); P.call("basis", _w.basis); P.call("dicke", _w.dicke); P.call("schleier", _w.schleier); P.call("wolken_dunkel", _w.dunkel); P.call("decke", _w.decke); P.call("sterne_an", smoothstep(.45, 1.0, nacht) * (1.0 - bed)); P.call("kam_hoehe", .40 + clampf(cp.y, 0.0, 400.0) * .001)
 	# Fuellicht: Schatten bleiben lesbar
-	var f := himmel.lerp(Vector3.ONE * grau, .35) * 1.9 + Vector3(.0045, .0055, .0085) * nacht; f = f.lerp(Vector3(.05, .047, .043), _innen); var fe := maxf(f.x, maxf(f.y, f.z)); env.ambient_light_color = Color(f.x / fe, f.y / fe, f.z / fe).linear_to_srgb(); env.ambient_light_energy = fe; env.ambient_light_sky_contribution = lerpf(.62, 0.0, _innen)
+	var f := himmel.lerp(Vector3.ONE * grau, .60 + .32 * float(_w.decke)) * 1.9 + Vector3(.0078, .0092, .0132) * nacht; f = f.lerp(Vector3(.05, .047, .043), _innen); var fe := maxf(f.x, maxf(f.y, f.z)); env.ambient_light_color = Color(f.x / fe, f.y / fe, f.z / fe).linear_to_srgb(); env.ambient_light_energy = fe; env.ambient_light_sky_contribution = lerpf(.48, 0.0, _innen)
 	licht_himmel = f * .8 + Vector3.ONE * .002; licht_boden = bodenl * 2.2
 	# Nebel
 	var morgen := exp(-pow((hour - 6.9) / 1.25, 2.0)) + .45 * exp(-pow((hour - 20.6) / 1.1, 2.0)); var dn: float = _w.nebel; env.fog_enabled = _innen < .5; env.fog_density = dn * (1.0 + morgen * .9); env.fog_light_color = Color(dunst.x, dunst.y, dunst.z).linear_to_srgb(); env.fog_light_energy = 1.0; env.fog_aerial_perspective = lerpf(1.0, .35, float(_w.dunst)); env.fog_sun_scatter = .035 * float(_w.sonne) * (1.0 - nacht)
-	var vol: float = (float(_w.vol) + .0045 * morgen * (1.0 if weather in ["klar", "wolkig"] else .3)) * (1.0 + 1.2 * nacht); env.volumetric_fog_density = 0.0; env.volumetric_fog_ambient_inject = .9; env.volumetric_fog_albedo = Color(.93, .95, 1.0); env.volumetric_fog_enabled = _p.vol != Vector2i.ZERO and _innen < .5
+	var vol: float = (float(_w.vol) + .0016 * morgen * (1.0 if weather in ["klar", "wolkig"] else .3)) * (1.0 + 1.2 * nacht); env.volumetric_fog_density = 0.0; env.volumetric_fog_ambient_inject = .9; env.volumetric_fog_albedo = Color(.93, .95, 1.0); env.volumetric_fog_enabled = _p.vol != Vector2i.ZERO and _innen < .5
 	if wfx: wfx.nebel(vol, morgen, _grund, float(_w.nebel))
 	if post: post.luft_werte({sonne = _s, morgen = morgen, grund = _grund, basis = _w.basis, dicke = _w.dicke, bed = _w.bed, dichte = _w.dichte, farbe = dunst, licht = L * float(_w.sonne) / maxf(float(_w.sonne), .001) * float(_w.sonne), himmel = himmel, nebel = _w.nebel, nacht = nacht, grau = _w.grau, innen = _innen, regen = _w.regen})
 	env.ssr_enabled = _p.ssr and naesse > .12
@@ -269,8 +271,10 @@ func _zeige(l: DirectionalLight3D, d: Vector3) -> void:
 
 func _belichtung() -> void:
 	# schmales Fenster: Tunnel, Wald und Schnee gleichen sich aus, aber Nacht bleibt Nacht
-	var mitte := lerpf(.24, .060, nacht); if _innen > .5: mitte = .16
-	_attr.auto_exposure_scale = mitte * lerpf(1.62, 1.2, nacht); _attr.auto_exposure_min_sensitivity = mitte * .78 / .00125; _attr.auto_exposure_max_sensitivity = mitte * 1.45 / .00125
+	var mitte := lerpf(.225, .064, nacht) * lerpf(1.0, .84, float(_w.decke) * (1.0 - nacht)); if _innen > .5: mitte = .16
+	var sprung := absf(wrapf(hour - _hell_h, -12.0, 12.0)) > .2 or absf(_innen - _hell_i) > .4 or _sofort > 0; _hell_h = hour; _hell_i = _innen      # nach Schlafen, Laden, Tunnel: das Auge sofort anpassen statt sekundenlang ueberstrahlen
+	if sprung: _hell_z = 14
+	_attr.auto_exposure_scale = mitte * lerpf(1.62, 1.2, nacht); _attr.auto_exposure_min_sensitivity = mitte * .78 / .00125; _attr.auto_exposure_max_sensitivity = mitte * lerpf(1.22, 1.45, nacht) / .00125
 	env.tonemap_exposure = 1.0
 
 func _farben() -> void:

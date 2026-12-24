@@ -9,7 +9,7 @@ var _karte := PackedFloat32Array(); var _key := PackedInt32Array(); var _tex: Im
 
 func setup(h: Node3D) -> void:
 	_h = h; _karte.resize(N * N); _karte.fill(-1000.0); _key.resize(N * N); _key.fill(1 << 30); _tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, _karte.to_byte_array())); _q.collision_mask = 3
-	_rm = _mat("res://shaders/fx_regen.gdshader"); _sm = _mat("res://shaders/fx_spritzer.gdshader"); _reg = _netz(5200, _rm, 0); _spr = _netz(1500, _sm, 1); _reg.visible = false; _spr.visible = false
+	_rm = _mat("res://shaders/fx_regen.gdshader"); _sm = _mat("res://shaders/fx_spritzer.gdshader"); _reg = _netz(6400, _rm, 0); _spr = _netz(1500, _sm, 1); _reg.visible = false; _spr.visible = false
 	_nebel = FogVolume.new(); _nebel.shape = RenderingServer.FOG_VOLUME_SHAPE_WORLD; _nm = ShaderMaterial.new(); _nm.shader = load("res://shaders/sky_nebel.gdshader"); _nm.set_shader_parameter("wolken", h.textur("wolken")); _nebel.material = _nm; add_child(_nebel)
 func _mat(p: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load(p); m.set_shader_parameter("dach", _tex); m.set_shader_parameter("dach_lage", Vector4(N, Z, 0, 0)); m.render_priority = 5; return m
 func _netz(n: int, m: Material, art: int) -> MeshInstance3D:
@@ -32,10 +32,10 @@ func bild(dt: float, cam: Camera3D) -> void:
 	var r: float = _h.regen; var an := r > .02 and cam != null; _reg.visible = an; _spr.visible = an; if not an: _kam = cam.global_position if cam else _kam; return
 	var p := cam.global_position; if dt > 0.0: var v := (p - _kam) / dt; _kv = _kv.lerp(v if v.length() < 70.0 else Vector3.ZERO, 1.0 - exp(-dt * 14.0))
 	_kam = p; _t += dt; _dachkarte(p, 4096 if _h._sofort > 0 else 70)
-	var wi: Vector3 = _h.wind; var fv := Vector3(wi.x * .55, -9.2, wi.z * .55); var ka := Vector3(24, 15, 24); _fall += fv * dt / ka; for i in 3: _fall[i] = fposmod(_fall[i], 4.0)
+	var wi: Vector3 = _h.wind; var fv := Vector3(wi.x * .55, -9.2, wi.z * .55); var ka := Vector3(17, 11, 17); _fall += fv * dt / ka; for i in 3: _fall[i] = fposmod(_fall[i], 4.0)
 	var e: Environment = _h.env; var hl: Color = e.ambient_light_color.srgb_to_linear() * e.ambient_light_energy; var l: Vector3 = Vector3(hl.r, hl.g, hl.b) * .85 + Vector3.ONE * (.004 + _h._bl * .5); var la: Light3D = _lampe()
 	for m: ShaderMaterial in [_rm, _sm]:
-		m.set_shader_parameter("licht", l * (1.25 if m == _rm else 1.4)); m.set_shader_parameter("menge", clampf(r * _stark, 0.0, 1.0)); m.set_shader_parameter("lampe_an", 1.0 if la else 0.0)
+		m.set_shader_parameter("licht", l * (1.9 if m == _rm else 1.5)); m.set_shader_parameter("menge", clampf(r * _stark, 0.0, 1.0)); m.set_shader_parameter("lampe_an", 1.0 if la else 0.0)
 		if la: m.set_shader_parameter("lampe_pos", la.global_position); m.set_shader_parameter("lampe_dir", -la.global_basis.z.normalized())
 	_rm.set_shader_parameter("fall", _fall); _rm.set_shader_parameter("tempo_v", fv); _rm.set_shader_parameter("kam_v", _kv); _sm.set_shader_parameter("zeit", _t); _sm.set_shader_parameter("glanz", l * 1.2)
 func _lampe() -> Light3D:

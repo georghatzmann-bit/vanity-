@@ -5,7 +5,10 @@ extends Node3D
 ##   update_state(st, dt)               je Bild vom Moped aufgerufen
 ##   ragdoll(an, tempo)                 Sturz-Puppe auf Ebene 6 · emote("jubel"|"angst"|"lachen"|"schimpfen"|"winken"|"daumen")
 ##   warte(blickziel)                   freies Stehen am Treffpunkt (atmet, schaut, winkt, tippt) · aufsteigen(sek) sanft aufs Moped
-##   first_person(an)                   Kopf ausblenden (wirft weiter Schatten) · helm("integral"|"jet"|"ohne") · farbe(Color) Jackenton
+##   absteigen(sek)                     runter vom Moped und daneben stehen; Signal abgestiegen
+##   first_person(an)                   Kopf ausblenden (wirft weiter Schatten) · helm("integral"|"jet"|"ohne")
+##   aussehen({jacke, hose, helm, helm2, handschuhe: "#rrggbb", helm_art, visier, matt, metallic})   leere/fehlende Schluessel = Serie; LOOKS = fertige Vorschlaege
+##   Eigener Fahrer: Game.state.figur = dieses Dictionary, dann Events.bike_config_changed.emit() – wird sofort uebernommen
 ##
 ## Stellschrauben: FEDER_* Oberkoerper-Federung · KOPF_AUFRECHT · die Haltungen in _ziel_fahrer/_ziel_leonie
 const ORT := "res://assets/models/figuren/"
@@ -14,6 +17,7 @@ const FEDER_D := 11.0
 const KOPF_AUFRECHT := 0.72
 const ERSATZ := {ik_seat = Vector3(0, .764, .345), ik_pass_seat = Vector3(0, .767, .64), ik_hand_l = Vector3(-.31, 1.0, -.30), ik_hand_r = Vector3(.31, 1.0, -.30), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123), ik_pass_foot_l = Vector3(-.168, .268, .437), ik_pass_foot_r = Vector3(.168, .268, .437), ik_pass_hand_l = Vector3(-.084, .812, .846), ik_pass_hand_r = Vector3(.084, .812, .846)}
 const EMOTE_ZEIT := {jubel = 2.2, angst = 1.8, lachen = 2.4, schimpfen = 2.6, winken = 2.6, daumen = 1.8}
+const SEITE := Vector3(-.62, 0, .72)      ## Standplatz neben dem Moped beim Auf-/Absteigen
 const FINGER := ["index", "middle", "ring", "pinky"]
 ## Fingerhaltungen: [Grundglied, Mittelglied, Endglied (rad), Spreizung], Daumen [beugen, einwaerts]
 const GRIFF := {
@@ -26,9 +30,25 @@ const GRIFF := {
 	umarmung = [[.40, .48, .30], [.44, .50, .30], [.48, .52, .32], [.52, .55, .34], [.12, .20]],
 	handy = [[.70, .75, .40], [.75, .80, .45], [.80, .85, .45], [.85, .85, .45], [.45, .50]],
 }
+## Vorschlaege fuer die Umkleide (Namen sichtbar)
+const LOOKS := [
+	{name = "Klassik", jacke = "", hose = "", helm = "", helm2 = "", helm_art = "integral"},
+	{name = "Nachtschwarz", jacke = "#17181b", hose = "#22252c", helm = "#141518", helm2 = "#e8a21c", helm_art = "integral", visier = "gold"},
+	{name = "Rennrot", jacke = "#a01a17", hose = "", helm = "#b3201b", helm2 = "#f2efe8", helm_art = "integral", metallic = true},
+	{name = "Himmelblau", jacke = "#24507f", hose = "#3a3f47", helm = "#dfe7ec", helm2 = "#1f6fb4", helm_art = "integral", visier = "blau"},
+	{name = "Feldweg", jacke = "#4a5136", hose = "#6b5a3f", helm = "#5b6142", helm2 = "#d9c79a", helm_art = "jet", matt = true},
+	{name = "Sandsturm", jacke = "#b08a55", hose = "", helm = "#e6d7b8", helm2 = "#8a3b1c", helm_art = "jet"},
+]
+## Grundton je Stoff: [Farbe / Helligkeit, mittlere Helligkeit] der gebackenen Farbtextur
+const GRUND := {fahrer_jacke = [Vector3(1.273, .839, .615), .0445], leonie_jacke = [Vector3(.328, 1.13, 1.073), .0865], fahrer_hose = [Vector3(.621, .944, 1.665), .0539], leonie_hose = [Vector3(.69, 1.003, 1.544), .1641], fahrer_handschuhe = [Vector3(.891, .827, .737), .0213]}
+const VISIER := {dunkel = Color(.035, .038, .045, .86), klar = Color(.60, .64, .68, .16), gold = Color(.42, .24, .05, .90), blau = Color(.05, .13, .30, .90)}
+
+signal abgestiegen
+
 static var _mat_lager := {}
 
 var kind := "fahrer"
+var muster := "fahrer"                   ## Bauplan der Kleidung (fahrer = Leder/Stiefel, leonie = Nylon/Turnschuhe), steht in <kind>.json
 var visual: Node3D
 var skel: Skeleton3D
 var masse := {}
@@ -38,6 +58,7 @@ var driver: Node3D                       ## bei Leonie: der Fahrer davor
 var helm_art := "integral"
 var blickziel: Node3D
 var preset := "hoch"
+var eigener := true                      ## false = Mitspieler im Netz: Aussehen kommt ueber aussehen(), nicht aus dem Spielstand
 
 var bi := {}                             ## Knochenname -> Nummer
 var pa := PackedInt32Array(); var rh := PackedVector3Array(); var rb: Array[Quaternion] = []; var rl := PackedVector3Array(); var rbi: Array[Quaternion] = []
@@ -55,8 +76,16 @@ var _yaw := 0.0; var _schau := 0.0; var _steh := 0.0; var _whe := 0.0; var _sto 
 var _fuss := {l = 0.0, r = 0.0}; var _fuss_t := {l = Vector3.ZERO, r = Vector3.ZERO}; var _bein := 0.0
 var _gang := 0; var _schalt := 0.0; var _schalt_r := 1.0; var _kup := 0.0; var _br := 0.0; var _bh := 0.0
 var _trick := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
+var _streck := 0.0                       ## weiche Zusatz-Vorneigung, damit die Arme reichen
+const HAND_L := Vector3(-.130, .080, -.190)   ## Leonies linke Handmitte am Fahrer (Raum von spine_01)
+const HAND_A := .86                           ## Armstreckung beim Festhalten: etwas gebeugt, damit der Ellbogen am Fahrer vorbeigeht
+const HAND_P := Vector3(1, -.35, 0)             ## dorthin zeigt der Ellbogen (aussen am Fahrer vorbei)
+var _abst := 0.0                         ## so weit lehnt Leonie zurueck, damit die Helme sich nicht beruehren
+const HAND_D := Vector3(-.002, 0, -.025)          ## links steht die Jacke weiter vor
+const HAND_V := Vector3(.45, -.08, -.89)     ## Richtung der Finger, folgt der Rundung des Bauchs
+var _trick_v := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
 var _t := 0.0; var _emo := ""; var _emo_t := 0.0; var _emo_k := 0.0; var _whe_t := 0.0; var _fahrt := 0.0; var _lang := 0.0
-var _blinz := 2.0; var _sag := 0.0; var _auf := 1.0; var _auf_d := 1.3; var _auf_von := Transform3D()
+var _blinz := 2.0; var _sag := 0.0; var _auf := 1.0; var _ab := false; var _versetzt := false; var _auf_d := 1.3; var _auf_von := Transform3D()
 var _wind := Vector3.ZERO; var _sitz := 1.0; var _blick := Vector2.ZERO; var _bl_ziel := Vector2.ZERO; var _bl_t := 0.0; var _air := 0.0
 # Stehen
 var _stehend := false; var _st_t := 0.0; var _st_was := "schauen"; var _st_w := 1.0; var _handy: MeshInstance3D; var _helm_hand: MeshInstance3D; var _gewicht := 0.0; var _st_yaw := 0.0
@@ -73,14 +102,15 @@ func setup(k: String, vis: Node3D) -> void:
 		if visual:
 			_stehend = false
 			var p := get_parent(); var schnell := false
-			if p and p.get("st") != null: schnell = absf(float(p.st.speed)) > 1.0 or bool(p.get("remote"))
+			if p and p.get("st") != null: schnell = absf(float(p.st.speed)) > 1.0 or p.get("remote") == true
 			_auf = 1.0
 			if not schnell and p and p.get("rider") != null: aufsteigen(1.5)
 		else: warte(blickziel)
 	else:
 		var a := "integral"; var g := get_node_or_null("/root/Game")
 		if g and g.state is Dictionary: a = str(g.state.get("helm", "integral"))
-		helm(a)
+		helm(a); var pa_ := get_parent(); if pa_ and pa_.get("remote") == true: eigener = false
+		_aussehen_lesen()
 		if visual == null: warte(blickziel)
 
 func _laden() -> void:
@@ -90,11 +120,13 @@ func _laden() -> void:
 	skel = sz.find_children("*", "Skeleton3D", true, false)[0]
 	var f := FileAccess.get_file_as_string(ORT + kind + ".json"); var j: Variant = JSON.parse_string(f) if f != "" else null
 	masse = j if j is Dictionary else {}
+	muster = str(masse.get("basis", kind))
 	for m: MeshInstance3D in sz.find_children("*", "MeshInstance3D", true, false): mesh[str(m.name)] = m
 	_knochen(); _materialien()
 	var ev := get_node_or_null("/root/Events")
 	if ev:
 		if ev.has_signal("graphics_changed") and not ev.graphics_changed.is_connected(_qualitaet): ev.graphics_changed.connect(_qualitaet)
+		if ev.has_signal("bike_config_changed") and not ev.bike_config_changed.is_connected(_aussehen_lesen): ev.bike_config_changed.connect(_aussehen_lesen)
 		if ev.has_signal("say") and not ev.say.is_connected(_gesagt): ev.say.connect(_gesagt)
 	var g := get_node_or_null("/root/Game")
 	if g and g.settings is Dictionary: _qualitaet(str(g.settings.get("preset", "hoch")))
@@ -130,21 +162,21 @@ func _mat(n: String) -> Material:
 		return sm.call("fig_stoff", {tex_a = basis + "_a.jpg", tex_n = basis + "_n.jpg", tex_ns = basis + ("_ns.jpg" if sitz_ns else "_n.jpg"), tex_m = basis + "_m.png", tex_f = "detail_%s.png" % fein}, par.merged({kachel = kach}))
 	var b := kind + "_" + n
 	match n:
-		"jacke": return stoff.call(b, "leder", Vector2(4.0, 4.0), {fein = .75, fein_farbe = .5, glanz = .42, lack = .08, falten = 1.0}) if kind == "fahrer" else stoff.call(b, "nylon", Vector2(23.0, 23.0), {fein = .35, fein_farbe = .5, glanz = .32, flaum = .30, falten = 1.0})
+		"jacke": return stoff.call(b, "leder", Vector2(4.0, 4.0), {fein = .75, fein_farbe = .5, glanz = .42, lack = .08, falten = 1.0}) if muster == "fahrer" else stoff.call(b, "nylon", Vector2(23.0, 23.0), {fein = .35, fein_farbe = .5, glanz = .32, flaum = .30, falten = 1.0})
 		"hose": return stoff.call(b, "denim", Vector2(5.6, 5.6), {fein = .9, fein_farbe = .85, glanz = .25, flaum = .12, falten = 1.0})
 		"kapuze": return stoff.call(b, "trikot", Vector2(7.5, 7.5), {fein = .8, fein_farbe = .8, glanz = .2, flaum = .5}, false)
 		"handschuhe": return stoff.call(b, "leder", Vector2(1.4, 2.0), {fein = .6, fein_farbe = .4, glanz = .4, lack = .1}, false)
-		"schuhe": return stoff.call(b, "leder", Vector2(1.6, 1.6), {fein = .55 if kind == "fahrer" else .35, fein_farbe = .5 if kind == "fahrer" else .15, glanz = .4, lack = .15}, false)
+		"schuhe": return stoff.call(b, "leder", Vector2(1.6, 1.6), {fein = .55 if muster == "fahrer" else .35, fein_farbe = .5 if muster == "fahrer" else .15, glanz = .4, lack = .15}, false)
 		"haut": return sm.call("fig_haut", {tex_a = b + "_a.jpg", tex_n = b + "_n.jpg", tex_m = b + "_m.png", tex_f = "detail_haut.png"}, {})
 		"auge": return sm.call("fig_auge", {tex_a = "auge_a.jpg"}, {})
-		"haar": return sm.call("fig_haar", {tex = "haar.png"}, {kurz = 0.0} if kind == "leonie" else {kurz = 1.0, wurzel = Color(.075, .045, .030), spitze = Color(.14, .085, .052)})
+		"haar": return sm.call("fig_haar", {tex = "haar.png"}, {kurz = 0.0, wurzel = Color(.225, .148, .102), spitze = Color(.375, .255, .172)} if muster == "leonie" else {kurz = 1.0, wurzel = Color(.170, .115, .080), spitze = Color(.33, .235, .165)})
 		"teile": return sm.call("fig_teile", {}, {})
+		"helm_integral", "helm_jet": return sm.call("fig_helm", {tex_a = n + "_a.jpg"}, {})
 	var s := StandardMaterial3D.new(); var tx := func(f: String) -> Texture2D: return load(ORT + "tex/" + f) if ResourceLoader.exists(ORT + "tex/" + f) else null
 	match n:
-		"helm_integral", "helm_jet": s.albedo_texture = tx.call(n + "_a.jpg"); s.roughness = .34; s.metallic_specular = .5; s.clearcoat_enabled = true; s.clearcoat = 1.0; s.clearcoat_roughness = .035
 		"visier": s.albedo_color = Color(.035, .038, .045, .86); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .035; s.metallic = .35; s.metallic_specular = .9; s.cull_mode = BaseMaterial3D.CULL_DISABLED; s.clearcoat_enabled = true; s.clearcoat_roughness = .02
 		"glas": s.albedo_color = Color(.55, .38, .20, .22); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .03; s.metallic_specular = .8; s.cull_mode = BaseMaterial3D.CULL_DISABLED
-		"brauen": s.albedo_texture = tx.call(kind + "_brauen.png"); s.albedo_color = Color(.115, .066, .042) if kind == "leonie" else Color(.085, .052, .036); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .75; s.metallic_specular = .2
+		"brauen": s.albedo_texture = tx.call(kind + "_brauen.png"); s.albedo_color = Color(.115, .066, .042) if muster == "leonie" else Color(.165, .110, .078); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .75; s.metallic_specular = .2
 		"wimpern": s.albedo_texture = tx.call("wimpern.png"); s.albedo_color = Color(.03, .02, .016); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .7; s.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"zaehne": s.albedo_texture = tx.call("zaehne_a.jpg"); s.albedo_color = Color(.80, .76, .72); s.roughness = .22
 	return s
@@ -164,6 +196,7 @@ func _qualitaet(p: String) -> void:
 	if mats.has("haar"): (mats.haar as ShaderMaterial).shader = load(ORT + ("fig_haar_einfach.gdshader" if tief or p == "mittel" else "fig_haar.gdshader"))
 	if mats.has("haut"): (mats.haut as ShaderMaterial).set_shader_parameter("streuung", 0.0 if tief else .34)
 	for n: String in mesh: (mesh[n] as MeshInstance3D).lod_bias = {niedrig = .5, mittel = .8, hoch = 1.0, ultra = 1.6}.get(p, 1.0)
+	for n: String in ["haar_offen", "haar_helm"]: if mesh.has(n): (mesh[n] as MeshInstance3D).lod_bias = {niedrig = 1.5, mittel = 3.0, hoch = 5.0, ultra = 8.0}.get(p, 5.0)
 	for n: String in ["brille", "haar_helm"]: if mesh.has(n): (mesh[n] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if tief else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 ## Helm wechseln: "integral", "jet" (mit Brille) oder "ohne"
@@ -173,7 +206,25 @@ func helm(art: String) -> void:
 	var z := func(n: String, an: bool) -> void: if mesh.has(n): (mesh[n] as MeshInstance3D).visible = an
 	z.call("helm_integral", art == "integral"); z.call("helm_jet", art == "jet"); z.call("brille", art == "jet"); z.call("haar_offen", art == "ohne"); z.call("haar_helm", art != "ohne")
 
-func farbe(c: Color) -> void: if mats.has("jacke"): (mats.jacke as ShaderMaterial).set_shader_parameter("tint", c)
+func farbe(c: Color) -> void: aussehen({jacke = "#" + c.to_html(false), helm_art = helm_art})
+
+## Kleidung und Helm umfaerben. Schluessel siehe Kopf der Datei; "" oder fehlend = Serienfarbe
+func aussehen(d: Dictionary) -> void:
+	if skel == null: return
+	var um := func(mat: String, schl: String, par: String) -> void:
+		if not mats.has(mat): return
+		var h := str(d.get(schl, "")); var an := h != "" and Color.html_is_valid(h); var c := Color.html(h) if an else Color.WHITE; c.a = 1.0 if an else 0.0; var m := mats[mat] as ShaderMaterial
+		m.set_shader_parameter(par, c); var g: Array = GRUND.get(kind + "_" + mat, []); if g.size() == 2: m.set_shader_parameter("grund", g[0]); m.set_shader_parameter("grund_hell", g[1])
+	um.call("jacke", "jacke", "farbe"); um.call("hose", "hose", "farbe"); um.call("handschuhe", "handschuhe", "farbe")
+	for h: String in ["helm_integral", "helm_jet"]:
+		um.call(h, "helm", "farbe"); um.call(h, "helm2", "farbe2")
+		if mats.has(h): (mats[h] as ShaderMaterial).set_shader_parameter("matt", 1.0 if d.get("matt", false) else 0.0); (mats[h] as ShaderMaterial).set_shader_parameter("metallisch", 1.0 if d.get("metallic", false) else 0.0)
+	if mats.has("visier"): (mats.visier as StandardMaterial3D).albedo_color = VISIER.get(str(d.get("visier", "dunkel")), VISIER.dunkel)
+	if d.has("helm_art") and not (_stehend and kind == "leonie"): helm(str(d.helm_art))
+
+func _aussehen_lesen() -> void:
+	if kind != "fahrer" or not eigener: return
+	var g := get_node_or_null("/root/Game"); if g and g.state is Dictionary and g.state.get("figur") is Dictionary: aussehen(g.state.figur)
 
 func first_person(an: bool) -> void:
 	for n: String in ["koerper", "helm_integral", "helm_jet", "brille", "haar_offen", "haar_helm", "kapuze"]:
@@ -287,6 +338,7 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	_acc = _acc.lerp(a, 1.0 - exp(-dt * 22.0)); var al := _acc * B; var flug: bool = st.airborne
 	# Traegheit: Beschleunigung kippt nach hinten, Bremsen nach vorn, Schlaege stauchen
 	var F := Vector3(clampf(-al.z, -14.0, 14.0) * -.030, clampf(-al.y, -40.0, 40.0) * .0021, clampf(al.x + B.x.dot(Vector3.UP) * -0.0, -10.0, 10.0) * -.010)
+	var knall: Variant = st.get("clutch_kick"); if knall != null: F.x -= float(knall) * .16; F.y += float(knall) * .03   # Kupplung knallt: Kopf und Oberkoerper reissen nach hinten
 	_nv += ((F - _n) * Vector3(FEDER_K, 210.0, FEDER_K) - _nv * Vector3(FEDER_D, 15.0, FEDER_D)) * dt; _n += _nv * dt; _n = _n.clamp(Vector3(-.55, -.10, -.35), Vector3(.45, .13, .35))
 	var tempo: float = absf(st.speed); var wh: bool = st.wheelie; var gel: bool = str(st.surface_r) in ["gravel", "dirt", "grass", "forest"]
 	_whe = _weich(_whe, clampf(st.pitch / .75, 0.0, 1.0) if wh else 0.0, dt, 9.0); _sto = _weich(_sto, 1.0 if st.stoppie else 0.0, dt, 10.0); _air = _weich(_air, 1.0 if flug else 0.0, dt, 12.0 if flug else 7.0)
@@ -295,7 +347,7 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
 	_fahrt = _weich(_fahrt, tempo, dt, 5.0); _whe_t = _whe_t + dt if wh else 0.0
 	var ku: float = clampf(st.steer * 1.0 + st.lean * .55, -.95, .95); _schau = _weich(_schau, ku, dt, 6.0)
-	for k: String in _trick: _trick[k] = _weich(_trick[k], 1.0 if st.trick == k else 0.0, dt, 8.5)
+	for k: String in _trick: _trick_v[k] = _weich(_trick_v[k], 1.0 if st.trick == k else 0.0, dt, 17.0); _trick[k] = _weich(_trick[k], _trick_v[k], dt, 17.0)   # zwei Stufen: laeuft weich an
 	if st.gear != _gang: _schalt_r = 1.0 if st.gear > _gang else -1.0; _gang = st.gear; _schalt = 1.0
 	_schalt = maxf(0.0, _schalt - dt * 4.2)
 	# Wind im Figurraum
@@ -321,7 +373,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	var h := h0 + Vector3(bx * .045, maxf(-_n.y, -.012) * (1.0 - _steh), clampf(bz, -1.0, 1.0) * .10 + _whe * .10 - _tuck * .0 + _tuck * .04 - _sto * .05)
 	var auf := Vector3(bx * .05, ra.y + .76 - _n.y * 1.6 - .05 * _air * clampf(st.velocity.y * -.1, -.6, .6), ra.z + .26 + bz * .12); h = h.lerp(auf, _steh * (1.0 - _whe * .7))
 	var griff := (gl.origin + gr.origin) * .5
-	h = h.lerp(griff + Vector3(0, .30, .98), su); h = h.lerp(h0 + Vector3(0, .14, -.06), nf); h = h.lerp(h0 + Vector3(0, .10, -.02), nh * (1.0 - su)); h = h.lerp(h0 + Vector3(.16, .20, .02), ta); h = h.lerp(griff + Vector3(0, .10, .42), hc)
+	h = h.lerp(griff + Vector3(0, .30, .98), su); h = h.lerp(h0 + Vector3(0, .22, -.06), nf); h = h.lerp(h0 + Vector3(0, .10, -.02), nh * (1.0 - su)); h = h.lerp(h0 + Vector3(.16, .20, .02), ta); h = h.lerp(griff + Vector3(0, .10, .42), hc)
 	# --- Oberkoerper: Vorneigung so, dass die Arme passend gestreckt sind
 	var stre := lerpf(lerpf(lerpf(.90, .83, _tuck), .86, _steh), .985, _whe); stre = lerpf(stre, .80, _sto); stre = lerpf(stre, .97, su); var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
 	var roll := -float(st.lean) * .20 + bx * .10 + _n.z + ta * .35; var yaw := _schau * .28 - _rueck * .55; var bn := .17 - .35 * maxf(0.0, _lang) - su * 1.1; var N := _lang if _lang != 0.0 else .3
@@ -332,10 +384,14 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 		var g := -.42 if i == 0 or absf(N - alt) < 1e-4 else clampf((f - fa) / (N - alt), -.60, -.18); fa = f; alt = N; N = clampf(N - clampf(f / g, -.25, .25), -.40, 1.55)
 	_lang = _weich(_lang, N, dt, 16.0); N = _lang - _n.x * (1.0 - _tuck * .4) + _rueck * .05; N = lerpf(N, .05, nh * (1.0 - su))
 	_oberkoerper(h, N, roll, yaw, bn)
+	var halt := 1.0 - smoothstep(0.0, .5, nh)                                          # freihaendig: Korrektur weich ausblenden, sonst ruckt der Kopf
+	var N0 := N
 	for i in 3:                                                                        # Arme duerfen nie reissen
 		var zu := maxf(P[bi.upperarm_l].distance_to(wl), P[bi.upperarm_r].distance_to(wr_)) - .992 * al
-		if zu <= 0.0 or nh > .3: break
-		N += zu * 2.2; _oberkoerper(h, N, roll, yaw, bn)
+		if zu <= 0.0 or halt <= 0.0: break
+		N += zu * 2.2 * halt; _oberkoerper(h, N, roll, yaw, bn)
+	_streck = _weich(_streck, N - N0, dt, 30.0)
+	if absf(N0 + _streck - N) > 1e-4: N = N0 + _streck; _oberkoerper(h, N, roll, yaw, bn)
 	# --- Kopf: Blick in die Kurve, bleibt gegen den Horizont aufrecht
 	var kn: float = -float(st.pitch) * .55 + .03 + _tuck * .10 + sin(_t * .9) * .008; var ky := _schau * .85 - _rueck * 1.65; var kr: float = -float(st.lean) * KOPF_AUFRECHT + sin(_t * .7) * .01
 	if tempo < .5: ky += sin(_t * .43) * .22 * (1.0 if sin(_t * .19) > .2 else .15)
@@ -376,7 +432,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 		if soll > .5: _fuss_t[s] = bo if _fuss[s] < .1 else (_fuss_t[s] as Vector3).lerp(bo, 1.0 - exp(-dt * 16.0))
 		if w > 0.0: ziel = ziel.lerp(_fuss_t[s], w) + Vector3(sg * .10, .05, 0) * sin(PI * w); kipp = lerpf(kipp, bk, w); gier = lerpf(gier, .22, w); pol = pol.lerp(Vector3(sg * .45, .3, -1.0), w)
 		if su > 0.0: ziel = ziel.lerp(h + Vector3(sg * (.13 + .03 * sin(_t * 5.0)), .10 + .02 * sin(_t * 6.0 + sg), .86), su) + Vector3(sg * .16, 0, 0) * sin(PI * su); kipp = lerpf(kipp, -1.65, su); pol = pol.lerp(Vector3(sg * .3, -.8, -.4), su)
-		if nf > 0.0: ziel = ziel.lerp(h + Vector3(sg * (.60 + .02 * sin(_t * 6.0)), -.06 + .03 * sin(_t * 5.0 + sg), -.38), nf); kipp = lerpf(kipp, .35, nf); gier = lerpf(gier, .6, nf); pol = pol.lerp(Vector3(sg * .4, 1.0, -.3), nf)
+		if nf > 0.0: ziel = ziel.lerp(h + Vector3(sg * (1.02 + .015 * sin(_t * 6.0)), -.40 + .03 * sin(_t * 5.0 + sg), -.10), nf); kipp = lerpf(kipp, -.45, nf); gier = lerpf(gier, .9, nf); pol = pol.lerp(Vector3(sg * .15, .7, -.7), nf)   # Beine gestreckt zur Seite, unter den Armen durch
 		if ta > 0.0: ziel = ziel.lerp(ra_ + (Vector3(-.10, .30, .06) if s == "l" else Vector3(.06, .06, .10)), ta); pol = pol.lerp(Vector3(sg * .5, .6, -1.0), ta)
 		if hc > 0.0: ziel = ziel.lerp(griff + Vector3(sg * (.05 + .10 * absf(sin(_t * 6.0))), .26, -.34), hc) + Vector3(sg * .34, .10, -.05) * sin(PI * hc); kipp = lerpf(kipp, .5, hc); pol = pol.lerp(Vector3(sg * 1.4, .8, .2), hc)
 		_bein_ik(s, ziel, kipp, gier, pol)
@@ -397,23 +453,31 @@ func _ziel_leonie(st: RefCounted, dt: float) -> void:
 	# Haende am Bauch des Fahrers – oder am Haltebuegel, wenn vorn keiner sitzt
 	var zl := _marke("ik_pass_hand_l").origin; var zr := _marke("ik_pass_hand_r").origin; var vl := Vector3(0, -.35, .93); var vr := vl; var ql := Vector3(-1, 0, 0); var qr := Vector3(1, 0, 0); var kopf_f := Vector3(0, 1.6, .2); var dq := Quaternion.IDENTITY
 	if dr:
-		var sp: int = driver.bi.spine_01; dq = driver.R[sp]; var ba: Vector3 = driver._pkt(sp, driver.rh[sp] + Vector3(0, .055, -.168)); kopf_f = driver._pkt(driver.bi.head, driver.rh[driver.bi.head] + Vector3(0, .09, -.02)); var x := dq * Vector3.RIGHT; var v := dq * Vector3.FORWARD; var o := dq * Vector3.UP
-		zl = ba - x * .065 + o * .015; zr = ba + x * .055 - o * .030 + v * .012; vl = x + v * .10 - o * .10; vr = -x + v * .10 - o * .05; ql = -o - x * .10; qr = -o + x * .05
+		# Flach an der Taille entlang: Flaeche der sitzenden Jacke liegt seitlich bei z -.19, vorn bei -.25 (Raum von spine_01, geprueft in dev/test_figuren.gd)
+		var sp: int = driver.bi.spine_01; dq = driver.R[sp]; kopf_f = driver._pkt(driver.bi.head, driver.rh[driver.bi.head] + Vector3(0, .09, -.02)); var ba: Vector3 = driver._pkt(sp, driver.rh[sp])
+		zl = ba + dq * (HAND_L + HAND_D); zr = ba + dq * Vector3(-HAND_L.x, HAND_L.y - .03, HAND_L.z); vl = dq * HAND_V; vr = dq * Vector3(-HAND_V.x, HAND_V.y, HAND_V.z); ql = dq * Vector3(0, -1, 0); qr = ql
 	var N := lerpf(.10, .30, _fest) - _n.x * .55 + _tuck * .12; var bn := .12 - .2 * maxf(0.0, N)
 	for i in 5:
-		_oberkoerper(h, N, roll, yaw, bn); var zu := maxf(P[bi.upperarm_l].distance_to(zl), P[bi.upperarm_r].distance_to(zr)) - .97 * al
+		_oberkoerper(h, N, roll, yaw, bn); var zu := maxf(P[bi.upperarm_l].distance_to(zl), P[bi.upperarm_r].distance_to(zr)) - (HAND_A if dr else .97) * al
 		if zu <= 0.0: break
 		N += zu * 1.7
 	# Helm an Helm vermeiden: seitlich vorbeischauen
 	var seite := -1.0 if _schau < -.02 else 1.0; _yaw = _weich(_yaw, seite, dt, 2.2); var ko := _pkt(bi.head, rh[bi.head] + Vector3(0, .09, -.02)); var ab := Vector2(ko.x - kopf_f.x, ko.z - kopf_f.z).length(); var eng := clampf((.40 - ab) / .16, 0.0, 1.0) if dr else 0.0
-	roll += _yaw * (.10 + .20 * eng); _oberkoerper(h, N - .05 * eng, roll, yaw + _yaw * .10, bn)
+	roll += _yaw * (.10 + .20 * eng); N -= .05 * eng; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
+	if dr:                                                                             # Helme duerfen sich nie durchdringen (Wheelie: Fahrer kommt nach hinten) -> zuruecklehnen
+		var N0 := N
+		for i in 5:
+			var fehlt := .300 - _pkt(bi.head, rh[bi.head] + Vector3(0, .09, -.02)).distance_to(kopf_f)
+			if fehlt <= .001: break
+			N -= fehlt * 1.9; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
+		_abst = _weich(_abst, N0 - N, dt, 16.0); N = N0 - _abst; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
 	var ky := _schau * .7 + _yaw * (.22 + .10 * eng) + sin(_t * .37) * .30 * clampf(1.0 - _fahrt * .05, .25, 1.0); var kn: float = -float(st.pitch) * .5 + .02; var kr: float = -float(st.lean) * .62 + _yaw * .08
 	if _emo == "angst": kn = lerpf(kn, -.45, _emo_k); ky = lerpf(ky, _yaw * .9, _emo_k)
 	if _emo == "lachen": kn += _emo_k * (.18 + .05 * sin(_t * 16.0))
 	if _emo == "schimpfen": ky += _emo_k * .18 * sin(_t * 9.0)
 	_kopf(ky, kn, kr)
 	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var ziel := zl if s == "l" else zr; var vor := (vl if s == "l" else vr).normalized(); var q := ql if s == "l" else qr; var pol := Vector3(sg * 1.0, -.38, .25); _schulter(s, .05 + .06 * _fest, .22 + .10 * _fest); var gr := "umarmung" if dr else "lenker"; var sch: Vector3 = P[bi["upperarm_" + s]]; var e := 0.0; var z2 := ziel; var v2 := vor; var q2 := q; var f2 := gr
+		var sg := -1.0 if s == "l" else 1.0; var ziel := zl if s == "l" else zr; var vor := (vl if s == "l" else vr).normalized(); var q := ql if s == "l" else qr; var pol := Vector3(sg, HAND_P.y, HAND_P.z) if dr else Vector3(sg * 1.0, -.38, .25); _schulter(s, .05 + .06 * _fest, .22 + .10 * _fest); var gr := "umarmung" if dr else "lenker"; var sch: Vector3 = P[bi["upperarm_" + s]]; var e := 0.0; var z2 := ziel; var v2 := vor; var q2 := q; var f2 := gr
 		match _emo:
 			"jubel": if s == "l": e = _emo_k; z2 = sch + Vector3(-.17, .47 + .05 * sin(_t * 12.0), -.02 + .05 * sin(_t * 6.0)); v2 = Vector3(-.15, 1.0, -.05); q2 = Vector3(-.3, 0, 1.0); f2 = "faust"
 			"winken": if s == "r": e = _emo_k; z2 = sch + Vector3(.30 + .07 * sin(_t * 10.0), .34, -.08); v2 = Vector3(.25 * sin(_t * 10.0) + .1, 1.0, -.1); q2 = Vector3(1.0, 0, .15); f2 = "offen"
@@ -426,10 +490,23 @@ func _ziel_leonie(st: RefCounted, dt: float) -> void:
 
 # ---------------------------------------------------------------- Aufsteigen
 func aufsteigen(sek := 1.5) -> void:
-	_auf = 0.0; _auf_d = maxf(sek, .1); _helm_weg()
+	if _versetzt: transform = Transform3D.IDENTITY; _versetzt = false
+	_auf = 0.0; _ab = false; _auf_d = maxf(sek, .1); _stehend = false; _helm_weg(); if kind == "leonie": helm("jet")
+
+func absteigen(sek := 1.4) -> void:
+	if _puppe or _stehend: return
+	_ab = true; _auf = minf(_auf, .999); _auf_d = maxf(sek, .1)
+
+## Steht jetzt links neben dem Moped (Platz SEITE, leicht zum Moped gedreht) und wartet
+func _abgestiegen() -> void:
+	_ab = false; _auf = 1.0; _versetzt = true; var v := SEITE + Vector3(0, 0, 0.0 if kind == "leonie" else -.38); transform = transform * Transform3D(Basis(Vector3.UP, -.55), v); warte(blickziel); abgestiegen.emit()
 
 func _aufsteig_mischung(dt: float) -> void:
-	_auf = minf(1.0, _auf + dt / _auf_d); var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_stehen(0.0, false); var k := smoothstep(.12, .95, _auf); var dreh := Quaternion(Vector3.UP, lerpf(-.55, 0.0, smoothstep(0.0, .5, _auf))); var von := Vector3(-.62, 0, .72); var wu := R[0]; L[0] = dreh * wu; var hv := von + dreh * (_hip0 + wurzel); var wa := hv - L[0] * _hip_off - rh[0]
+	if _ab:
+		_auf = maxf(0.0, _auf - dt / _auf_d)
+		if _auf <= 0.0: _abgestiegen(); _pose_stehen(dt, true); return
+	else: _auf = minf(1.0, _auf + dt / _auf_d)
+	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_stehen(0.0, false); var k := smoothstep(.12, .95, _auf); var dreh := Quaternion(Vector3.UP, lerpf(-.55, 0.0, smoothstep(0.0, .5, _auf))); var von := SEITE + Vector3(0, 0, 0.0 if kind == "leonie" else -.38); var wu := R[0]; L[0] = dreh * wu; var hv := von + dreh * (_hip0 + wurzel); var wa := hv - L[0] * _hip_off - rh[0]
 	for i in L.size(): L[i] = L[i].slerp(zl[i], k)
 	wurzel = wa.lerp(zw, k) + Vector3(0, .20 * sin(PI * clampf((_auf - .15) / .75, 0.0, 1.0)), 0); var sw := sin(PI * clampf((_auf - .12) / .70, 0.0, 1.0)); L[bi.thigh_r] = Quaternion(Vector3.BACK, sw * 1.25) * Quaternion(Vector3.RIGHT, -sw * .35) * L[bi.thigh_r]; L[bi.calf_r] = L[bi.calf_r] * Quaternion(Vector3.RIGHT, -sw * .5); _sitz = k; _fk()
 

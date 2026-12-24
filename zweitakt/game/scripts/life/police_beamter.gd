@@ -5,8 +5,8 @@ extends "res://scripts/bike/rider.gd"
 ##   tu("stehen"|"schauen"|"schreiben"|"gruss"|"zeigen"|"abriss"|"kelle"|"lenken"|"beifahrer")
 ##   sitze(platz, rolle)             im Wagen sitzen ("lenken" oder "beifahrer"), Marker = Sitzmitte
 const TEILE := "res://assets/models/polizei/"
-const TEMPO := 1.42                      ## Gehtempo m/s
-const SCHRITT := 0.76                    ## Schrittlaenge m
+const TEMPO := 1.75                      ## Gehtempo m/s (zuegig, niemand wartet gern)
+const SCHRITT := 0.84                    ## Schrittlaenge m
 
 var netz: RefCounted
 var modus := "stehen"

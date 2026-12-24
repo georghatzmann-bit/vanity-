@@ -96,6 +96,7 @@ def haut(fl,fn,du,dv,t=3.0,aussen='lack',innen='plastik',weg=(0,0,0),kante=None,
     if np.sum(fn_*n[T[:,0]])<0:T=T[:,::-1]
     a=Geo(V,T,None if uvb is None else uvb(uv[T]))
     p.add(a,aussen)
+    if not t and aussen not in('glas','plexi','netz','blinker','licht_hinten'):p.add(a.flip(),aussen)      # einfache Bleche von beiden Seiten sichtbar
     if t:
         gi=netz_(fl.simplify(.3),du*2,dv*2);ui=gi.V[:,:2];Vi=fn(ui[:,0],ui[:,1]);ni=norm(ui)*s;m=np.abs(ui[:,0]-naht)<1e-6 if naht is not None else np.zeros(len(ui),bool);ni[m,0]=0;ni/=np.linalg.norm(ni,axis=1,keepdims=True)+1e-12;Ti=gi.T;q=Vi[Ti]
         if np.sum(np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0])*ni[Ti[:,0]])>0:Ti=Ti[:,::-1]
