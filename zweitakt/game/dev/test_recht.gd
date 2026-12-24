@@ -61,7 +61,7 @@ func t_texte() -> void:
 	var w := {wert = 1, limit = 50, text = "071 ZWT", preis = 1, geld = 1, fehlt = 1, teil = "x", ps = "4", moped = "m", tage = 2, bezahlt = 1, offen = 1}
 	for s: String in alle: if "{" in s.format(w): rest.append(s)
 	ok("alle Platzhalter bekannt", rest.is_empty(), rest)
-	for v: String in ["kennzeichen", "anmeldung", "ablauf", "umbau", "tempo", "licht", "wheelie", "gehweg", "gegenrichtung", "sirene", "unterlicht", "flucht"]: if not T.T.has("karte_" + v) or not (v == "tempo" or B.TABELLE.has(v)): ok("Text und Betrag für " + v, false)
+	for v: String in ["kennzeichen", "anmeldung", "ablauf", "umbau", "tempo", "licht", "wheelie", "gehweg", "gegenrichtung", "sirene", "unterlicht", "blinker", "spiegel", "ruecklicht", "lesbar", "flucht"]: if not T.T.has("karte_" + v) or not (v == "tempo" or B.TABELLE.has(v)): ok("Text und Betrag für " + v, false)
 
 func t_schild() -> void:
 	for q: Array in [["071 ZWT", "versicherung", "071 ZWT"], ["71zwt", "versicherung", "071 ZWT"], [" 5-abc ", "versicherung", "005 ABC"], ["PF ZT 71", "gross", "PF ZT 71"], ["zt71", "gross", "PF ZT 71"], ["pf-x-1234", "gross", "PF X 1234"], ["PF 71", "gross", "PF PF 71"]]:
@@ -222,6 +222,12 @@ func t_sicht() -> void:
 	var st := BikeState.new(); st.speed = 10.0; G.state.money = 5000; bau([teil("zylinder", "70")]); var v := fahr(st, {}, 2.0); ok("70er mit Serienauspuff fällt von außen nicht auf", v.size() == 1 and v[0].id == "umbau" and v[0].sicht == 0.0, v)
 	bau([teil("auspuff", "resonanz")]); v = fahr(st, {}, 2.0); ok("mit Resonanzauspuff hört man ihn (20 m)", v[0].sicht == 20.0); Z.abmelden("s51"); v = fahr(st, {}, 2.0); ok("ohne Schild sieht man es ab 20 m", v.filter(func(x: Dictionary) -> bool: return x.id == "kennzeichen")[0].sicht == 20.0)
 	for x: Dictionary in v: ok("Felder vollständig: " + x.id, x.has_all(["id", "text", "schwere", "sicht", "wert"]) and x.schwere >= 1 and x.schwere <= 3)
+
+	# abgeschraubt: bleibt legal, faellt aber manchmal auf
+	neu(); G.state.bikes.s51.parts.blinker = "bli_ohne"; G.state.bikes.s51.parts.spiegel = "spi_ohne"; G.state.bikes.s51.parts.ruecklicht = "rue_ohne"; var s: Dictionary = Z.status("s51"); ok("ohne Blinker, Spiegel, Rücklicht: weiter legal, mit Hinweis", s.legal and s.hinweise.size() == 1 and "Blinker" in s.hinweise[0], s.hinweise)
+	v = Z.maengel("s51"); ok("drei Kleinigkeiten mit Chance unter 20 %", v.size() == 3 and v.all(func(x: Dictionary) -> bool: return x.schwere == 1 and x.chance > 0.0 and x.chance < 0.2), v); var k: Dictionary = Z.kontrolle([]); ok("erste Kontrolle: nur Verwarnung", k.verwarnung and k.summe == 0 and k.posten.size() == 3, k.karte); k = Z.kontrolle([]); ok("danach kleines Geld", k.summe > 0 and k.summe <= 30, k.summe)
+	neu(); G.state.bikes.s51.parts.kennzeichen = "ken_ohne"; v = Z.maengel("s51"); ok("angemeldet, Halter ab: nur manchmal", v.size() == 1 and v[0].id == "kennzeichen" and v[0].chance < 0.5, v); Z.abmelden("s51"); ok("gar nicht angemeldet: fällt immer auf", Z.maengel("s51").all(func(x: Dictionary) -> bool: return not x.has("chance")))
+	neu(); G.state.bikes.s51.parts.kennzeichen = "ken_seite"; ok("seitlicher Halter: legal, fällt selten auf", Z.status("s51").legal and Z.maengel("s51")[0].id == "lesbar" and Z.maengel("s51")[0].chance < 0.1); neu(); ok("Serie: keine Mängel", Z.maengel("s51").is_empty())
 
 func t_bussgeld() -> void:
 	var vor := 0; var steigt := true

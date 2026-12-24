@@ -29,6 +29,15 @@ const T := {
 	karte_kennzeichen = [
 		"Kennzeichen: fehlt. Der Halter ist da, er wirkt einsam.", "Kein Kennzeichen am Fahrzeug. „Hatte ich gestern noch“ ist keine Nummer.",
 		"Hinten fehlt ein Blech. 101 mal 130 Millimeter, große Wirkung."],
+	karte_blinker = [
+		"Blinker: keine. Handzeichen haben wir gesehen, das Winken war aber nett.", "Beide Blinker fehlen. Rechts abbiegen war trotzdem gut geraten.",
+		"Ohne Blinker unterwegs. Wohin du willst, bleibt dein Geheimnis."],
+	karte_spiegel = [
+		"Kein Spiegel dran. Wir waren schon eine Weile hinter dir.", "Spiegel fehlt. Hinten passiert auch manchmal was.", "Ohne Spiegel. Dafür mit steifem Nacken."],
+	karte_ruecklicht = [
+		"Rücklicht fehlt. Von hinten bist du ein Gerücht.", "Hinten kein Licht dran. Glühwürmchen machen es besser.", "Kein Rücklicht. Schlicht, schick, nicht erlaubt."],
+	karte_lesbar = [
+		"Kennzeichen schlecht zu lesen. Wir mussten den Kopf schief legen.", "Schild sitzt sehr versteckt. Suchen spielen wir nur in der Pause."],
 	karte_anmeldung = [
 		"Fahrzeug ist nicht angemeldet. Das Rathaus kennt es nur vom Hören.", "Keine Versicherung, keine Anmeldung. Dafür sehr viel Selbstvertrauen.",
 		"Moped steht in keiner Liste. Offiziell sitzt du gerade auf nichts."],

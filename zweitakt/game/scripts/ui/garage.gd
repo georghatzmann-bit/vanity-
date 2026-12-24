@@ -224,7 +224,9 @@ func _gesetz(p: Dictionary) -> void:
 	match Zul.regel(p, Game.catalog.bikes[_cfg().bike].stock):
 		"pflicht": _rv.add_child(T2.punkt("schild", "Muss eingetragen werden. Das macht das Rathaus.", Stil.WARNUNG, "leise"))
 		"nie": _rv.add_child(T2.punkt("warnung", "Auf der Straße nie erlaubt. Wer dich damit anhält, kassiert.", Stil.schlecht(), "leise"))
-		_: _rv.add_child(T2.punkt("haken", "Erlaubt, ohne Eintragung.", Stil.gut(), "leise"))
+		_:
+			if float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.0)) > 0.0: _rv.add_child(T2.punkt("warnung", "Geht, aber die Streife hält dich damit etwas öfter an.", Stil.WARNUNG, "leise"))
+			else: _rv.add_child(T2.punkt("haken", "Erlaubt, ohne Eintragung.", Stil.gut(), "leise"))
 
 # ------------------------------------------------------------------ UMBAUEN: Teile eines Slots
 func _teileliste() -> void:

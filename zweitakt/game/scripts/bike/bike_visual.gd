@@ -272,7 +272,7 @@ func _licht_setzen(vorn: float, bremse: float) -> void:
 	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
 	(mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", vorn * .38 + bremse * 1.4)
 	if lampe: lampe.visible = vorn > .01; lampe.light_energy = vorn * (7.5 if varianten.get("scheinwerfer") == "stock" else 10.5); lampe.light_color = Color(1, .93, .80) if varianten.get("scheinwerfer") == "stock" else Color(.90, .95, 1.0); lampe.shadow_enabled = schatten_scheinwerfer
-	if ruecklicht: ruecklicht.visible = vorn + bremse > .01; ruecklicht.light_energy = vorn * .10 + bremse * .42
+	if ruecklicht: ruecklicht.visible = vorn + bremse > .01 and varianten.get("ruecklicht", "stock") != "ohne"; ruecklicht.light_energy = vorn * .10 + bremse * .42
 
 # ---------------------------------------------------------------- Bewegung
 func update_state(st: Variant, dt: float) -> void:

@@ -30,6 +30,7 @@ const NAH := 7.0                               ## so nah merken sie auch etwas n
 const VERLAUF := {1: 0.20, 2: 0.40, 3: 0.62}   ## Verdacht je Sekunde nach Schwere, aus der Naehe
 const ABBAU := 0.11                            ## Verdacht je Sekunde zurueck
 const NEUGIER := 0.30                          ## ab hier drehen sie um und schauen genauer hin
+const BLICK_NEU := 20.0                        ## so lange ausser Sicht = neue Begegnung, dann wird neu gewuerfelt, ob abgeschraubte Teile auffallen
 const HALT_KMH := 5.0
 const HALT_S := 3.0
 ## Runden durchs Dorf (Wegpunkte x, z); "park" = Halt am Strassenrand
@@ -67,6 +68,7 @@ var _strahl := PhysicsRayQueryParameters3D.new()
 var _extern: Array[Dictionary] = []
 var _warten := 0.0                             ## vor dem Versteck warten
 var _ergebnis := {}
+var _blick := {}                               ## diese Begegnung: Verstoss-id -> ist es ihnen aufgefallen? (nur Verstoesse mit "chance")
 var _spruch := false
 var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
 
@@ -165,6 +167,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 		if d > 90.0 or s: _gesehen_alt[w.nr] = s
 	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0
 	else: ausser_sicht += dt
+	if ausser_sicht > BLICK_NEU and phase == Ph.STREIFE: _blick.clear()
 	_wm = _wm + absf(st.speed) * dt if st.wheelie else 0.0
 	# Verstoesse laufend mitrechnen (die Zeitfilter brauchen das), gewertet wird nur Gesehenes
 	ctx = netz.kontext(m, ve.normalized() if ve.length() > 2.0 else Vector2.ZERO)
@@ -175,7 +178,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	var schwer := 0; var neu: Array[Dictionary] = []
 	if sieht and _ruhe <= 0.0:
 		for x: Dictionary in liste:
-			if float(x.sicht) >= naechst: neu.append(x); schwer = maxi(schwer, int(x.schwere))
+			if float(x.sicht) >= naechst and _faellt_auf(x): neu.append(x); schwer = maxi(schwer, 2 if x.has("chance") else int(x.schwere))
 	if not neu.is_empty(): akte = Bussgeld.sammeln(akte, neu)
 	if phase == Ph.STREIFE:
 		if schwer > 0:
@@ -194,6 +197,12 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	elif phase == Ph.SUCHE or phase == Ph.VERFOLGUNG: x = clampf(1.0 - ausser_sicht / float(hw.suche), 0.05, 1.0)
 	else: x = 1.0
 	Events.police_seen.emit(x)
+
+## Abgeschraubte Blinker und Spiegel sieht nicht jede Streife: einmal je Begegnung wuerfeln, dabei bleibt es dann. Strengere Streifen schauen genauer hin.
+func _faellt_auf(x: Dictionary) -> bool:
+	if not x.has("chance"): return true
+	if not _blick.has(x.id): _blick[x.id] = randf() < float(x.chance) * float(hw.gewinn)
+	return _blick[x.id]
 
 ## Verstoss von aussen (Blitzer, Rempler). Wird im naechsten Takt gewertet, falls eine Streife hinschaut.
 func melden(id: String, text: String, schwere := 2, wert := 0.0) -> void: _extern.append({id = id, text = text, schwere = schwere, sicht = 60.0, wert = wert})
@@ -224,7 +233,7 @@ func _anhalten(w: Wagen) -> void:
 	Events.say.emit("Streife", Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "Bitte rechts ranfahren und anhalten.", "warn")
 
 func _verfolgen() -> void:
-	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _stufe(1); _signal(_erster, true, true); _funk("funk_verfolgung", 5.0)
+	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; ausser_sicht = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _stufe(1); _signal(_erster, true, true); _funk("funk_verfolgung", 5.0)
 
 ## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
 func _ende() -> void:

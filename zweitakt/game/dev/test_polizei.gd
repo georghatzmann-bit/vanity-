@@ -182,6 +182,13 @@ func t_verdacht() -> void:
 	await neu(); _illegal(); await _szene([[15, 975], [0, 804], [-124, 448]], 11.0, 14.0); await warte(1.2); var v1: float = pol.verdacht; puppe.setze(Vector2(900, 1400), Vector2(0, 1)); await warte(14.0); pruefe("Verdacht baut sich ab", v1 > 0.1 and pol.verdacht == 0.0 and pol.phase == 0, "%.2f -> %.2f" % [v1, pol.verdacht])
 	# legal: nie
 	await neu(); await _szene([[15, 975], [0, 804], [-124, 448]], 13.0, 14.0); await warte(20.0); pruefe("legal: kein Verdacht", pol.verdacht == 0.0 and pol.phase == 0)
+	# Blinker ab: Der Wuerfel entscheidet, einmal je Begegnung
+	await neu(); game.state.bikes.s51.parts.blinker = "bli_ohne"; await _szene([[15, 975], [0, 804], [-124, 448]], 11.0, 14.0); pol._blick = {blinker = false}; await warte(15.0); pruefe("Blinker ab, nicht aufgefallen: nichts passiert", pol.verdacht == 0.0 and pol.phase == 0)
+	await neu(); game.state.bikes.s51.parts.blinker = "bli_ohne"; await _szene([[15, 975], [0, 804], [-124, 448]], 11.0, 14.0); pol._blick = {blinker = true}; t = 0.0
+	while pol.phase == 0 and t < 20.0: await physics_frame; t += 1.0 / 60
+	pruefe("Blinker ab, aufgefallen: sie halten dich an", pol.phase == 1, "nach %.1f s" % t)
+	var n := 0; for i in 4000: pol._blick.clear(); n += int(pol._faellt_auf({id = "blinker", chance = 0.12}))
+	pruefe("faellt etwa jedes achte Mal auf", n > 380 and n < 580, "%.1f %%" % (n / 40.0)); game.state.bikes.s51.parts.blinker = "bli_stock"
 	# Wheelie vor der Streife
 	await neu(); await _szene([[15, 975], [0, 804], [-124, 448]], 13.0, 18.0); puppe.st.wheelie = true; await warte(8.0); pruefe("Wheelie faellt auf", pol.phase != 0, "Phase %d" % pol.phase)
 

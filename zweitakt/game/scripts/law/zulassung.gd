@@ -13,6 +13,7 @@ extends RefCounted
 ##
 ## ctx fuer verstoss (alles freiwillig): limit km/h (0 = frei) · nacht · strasse · gehweg · gegenrichtung (bool) · wheelie_meter · dt (s) · id · schonfrist=false (fuer "hart")
 ## sicht = ab welcher Entfernung die Streife es bemerken kann: 60 Fahrfehler, 20 Kennzeichen/laute Umbauten, 0 = faellt nur bei einer Kontrolle auf.
+## chance (0..1, nur abgeschraubte Teile) = so oft faellt es der Streife bei einer Begegnung ueberhaupt auf; gewuerfelt wird in police.gd. Fehlt das Feld: immer.
 ##
 ## Vorbild, stark vereinfacht: Simson-Mopeds aus DDR-Produktion duerfen mit kleinem Versicherungskennzeichen 60 km/h fahren. Mehr Hubraum oder
 ## Leistung macht daraus ein Motorrad: grosses Kennzeichen und Umbauten eintragen lassen. Das hier ist ein Spiel und kein Rechtsrat.
@@ -49,6 +50,10 @@ const FREI_TEILE := {felgen = ["schwarz"]}                       ## nur Farbe
 const EINZELN := {rei_semi = "frei"}                             ## einzelne Teile, die aus der Reihe fallen (hat gerade noch Profil)
 const LAUT := ["auspuff", "kruemmer", "luftfilter", "extra"]     ## sieht oder hoert man im Vorbeifahren
 const WIRKUNG := ["ccm", "bmep", "n_port", "res_n", "res_gain", "carb", "luft", "zuend", "n_zuend", "n_welle", "nitro", "rakete", "schub", "turbo", "gaenge", "ritzel", "kranz", "prim", "bremse", "k_v", "k_h", "fw_v", "fw_h"]
+
+## Abgeschraubt oder schlecht zu sehen: fahren darf man damit, die Streife schaut nur etwas oefter hin. Wie oft, steht als "polizei_p" am Teil (parts.json).
+const ANBAU := {blinker = ["Keine Blinker", "Blinker"], spiegel = ["Kein Spiegel", "Spiegel"], ruecklicht = ["Kein Rücklicht", "Rücklicht"]}      ## Slot -> [Verstoss, Wort im Hinweis]
+const SICHT_ANBAU := 30.0
 
 const NAME := {keine = "Nicht angemeldet", versicherung = "Kleines Kennzeichen", gross = "Großes Kennzeichen"}
 
@@ -158,13 +163,17 @@ static func pruefe(cfg: Dictionary, eingetragen: Array = []) -> Dictionary:
 	var bike := str(cfg.get("bike", "s51")); var teile: Dictionary = cfg.get("parts", {}); var h := hash([bike, teile, eingetragen])
 	if _pr.has(h): return _pr[h]
 	var serie: Dictionary = (Game.catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("stock", {})
-	var r := {offen = [], nie = [], laut = false, ohne_schild = false, sirene = false, unterlicht = false, leistung = false}
+	var r := {offen = [], nie = [], laut = false, ohne_schild = false, sirene = false, unterlicht = false, leistung = false, anbau = [], schild_p = 1.0}
 	for slot: String in teile:
 		var p: Dictionary = Game.part(str(teile[slot]))
 		if p.is_empty(): continue
 		var v := str(p.get("visual", ""))
 		match slot:
-			"kennzeichen": r.ohne_schild = v == "ohne" or str(p.id).ends_with("_ohne")
+			"kennzeichen":
+				r.ohne_schild = v == "ohne" or str(p.id).ends_with("_ohne"); var q := float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.0))
+				if r.ohne_schild: r.schild_p = q if q > 0.0 else 1.0
+				elif q > 0.0: r.anbau.append({id = "lesbar", text = "Kennzeichen schlecht zu lesen", wort = "", p = q})
+			"blinker", "spiegel", "ruecklicht": if v == "ohne": r.anbau.append({id = slot, text = ANBAU[slot][0], wort = ANBAU[slot][1], p = float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.1))})
 			"hupe": r.sirene = v == "sirene" or "sirene" in str(p.id)
 			"unterlicht": r.unterlicht = v != "ohne" and v != "" and not str(p.id).ends_with("_ohne")
 		var g := regel(p, serie)
@@ -198,6 +207,8 @@ static func status(id: String) -> Dictionary:
 		if not offen.is_empty(): g.append("Nicht eingetragen: %s." % _kette(offen))
 		if not nie.is_empty(): g.append("Auf der Straße nie erlaubt: %s." % _kette(nie))
 	if p.unterlicht: h.append("Das Unterlicht ist nur im Stand erlaubt.")
+	var ab: Array[String] = []; for x: Dictionary in p.anbau: if x.wort != "": ab.append(x.wort)
+	if not ab.is_empty(): h.append("Abgeschraubt: %s. Die Streife schaut etwas öfter hin." % ", ".join(ab))
 	return {art = art, legal = g.is_empty(), gruende = g, bis_tag = int(z.bis_tag), tage = maxi(0, rest + 1) if art != "keine" else 0, hinweise = h, offen = offen, nie = nie, zu_stark = p.zu_stark, kennzeichen = str((c.get("kennzeichen", {}) as Dictionary).get("text", "")), ps = p.ps, ccm = p.ccm, vmax = p.vmax}
 
 static func _aufschlag(x: float, wo: String) -> int: return int(ceilf(x * HANDY - 0.001)) if wo == "handy" else roundi(x)
@@ -309,7 +320,10 @@ static func maengel(id: String) -> Array[Dictionary]:
 	var z := daten(id); var c: Dictionary = Game.state.bikes[id]; var p := pruefe(c, z.eingetragen); var leer := str((c.get("kennzeichen", {}) as Dictionary).get("text", "")) == ""
 	if z.art == "keine": o.append(_v("anmeldung", "Nicht angemeldet", 3, 20.0 if leer else 8.0))
 	elif int(z.bis_tag) < tag(): o.append(_v("ablauf", "Kennzeichen abgelaufen", 2, 12.0))
-	if p.ohne_schild or (z.art == "keine" and leer): o.append(_v("kennzeichen", "Kein Kennzeichen", 2, 20.0))
+	if p.ohne_schild or (z.art == "keine" and leer):
+		var k := _v("kennzeichen", "Kein Kennzeichen", 2, 20.0); o.append(k)
+		if z.art != "keine": k.chance = p.schild_p                                             # angemeldet, nur abgeschraubt: faellt nicht jedes Mal auf
+	for x: Dictionary in p.anbau: var a := _v(x.id, x.text, 1, SICHT_ANBAU); a.chance = x.p; o.append(a)
 	var klein: bool = z.art == "versicherung" and p.zu_stark
 	if klein or not p.offen.is_empty() or not p.nie.is_empty():
 		var schlimm: bool = klein or not p.nie.is_empty()

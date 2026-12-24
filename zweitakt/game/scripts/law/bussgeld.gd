@@ -16,7 +16,7 @@ const TEMPO_MAX := 450
 ## Betrag je Schwere 1, 2, 3
 const TABELLE := {
 	kennzeichen = [40, 50, 60], anmeldung = [90, 110, 130], ablauf = [30, 40, 60], umbau = [60, 90, 140], licht = [20, 25, 30], wheelie = [40, 60, 90],
-	gehweg = [40, 55, 70], gegenrichtung = [35, 50, 70], sirene = [30, 40, 50], unterlicht = [15, 20, 25], flucht = [90, 160, 240]}
+	gehweg = [40, 55, 70], gegenrichtung = [35, 50, 70], sirene = [30, 40, 50], unterlicht = [15, 20, 25], blinker = [10, 15, 20], spiegel = [10, 15, 20], ruecklicht = [15, 20, 25], lesbar = [10, 15, 20], flucht = [90, 160, 240]}
 const SONST := [25, 45, 80]
 const HOECHST := 600                 ## mehr kostet eine Kontrolle nie
 const NOTGROSCHEN := 20              ## bleibt immer uebrig
