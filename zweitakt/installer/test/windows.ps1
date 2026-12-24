@@ -31,7 +31,8 @@ $spiel = Start-Process "$Ziel\ZweitaktHeimsheim.exe" '60' -PassThru; Start-Sleep
 Pruefe 'aktualisiert (Code 0)' ((Setup $S2 "/still /test `"/ordner=$Ziel`"") -eq 0); Pruefe 'alle Dateien neu' (@(Gleich '2') -notcontains $false); Pruefe 'eigene Datei noch da' (Test-Path "$Ziel\meine Notiz.txt"); Pruefe 'Spielstand noch da' (Test-Path "$Stand\spielstand.json"); Pruefe 'Eintrag in Windows 1.1.0' ((Get-ItemProperty $Eintrag -ErrorAction SilentlyContinue).DisplayVersion -eq '1.1.0')
 $f = [IO.File]::OpenWrite("$Ziel\ZweitaktHeimsheim.pck"); $f.Position = 40000000; $f.WriteByte(7); $f.WriteByte(9); $f.Close(); Pruefe 'Datei ist beschaedigt' (@(Gleich '2') -contains $false)
 Pruefe 'repariert (Code 0)' ((Setup $S2 "/still /test /reparieren `"/ordner=$Ziel`"") -eq 0); Pruefe 'alle Dateien wieder heil' (@(Gleich '2') -notcontains $false)
-Remove-Item "$Ziel\meine Notiz.txt"; Pruefe 'entfernen startet aus dem Spielordner' ((Setup "$Ziel\ZWEITAKT-Setup.exe" '/uninstall /still /test') -eq 0)
+Remove-Item "$Ziel\meine Notiz.txt", "$Ziel\gestartet.txt" -ErrorAction SilentlyContinue   # gestartet.txt schreibt das Testspiel; fremde Dateien laesst das Setup liegen
+Pruefe 'entfernen startet aus dem Spielordner' ((Setup "$Ziel\ZWEITAKT-Setup.exe" '/uninstall /still /test') -eq 0)
 for ($i = 0; $i -lt 60 -and (Test-Path $Ziel); $i++) { Start-Sleep -Milliseconds 500 }
 Pruefe 'Ordner ist weg' (-not (Test-Path $Ziel)); Pruefe 'Eintrag und Symbole sind weg' (-not (Test-Path $Eintrag) -and -not (Test-Path $Desktop) -and -not (Test-Path $Start)); Pruefe 'Spielstand bleibt' (Test-Path "$Stand\spielstand.json")
 Pruefe 'ohne Installation: Code 1' ((Setup $S2 "/uninstall /still /test `"/ordner=$Ziel`"") -eq 1)
@@ -46,7 +47,8 @@ $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automat
 function Foto([string]$name) { try { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = [System.Drawing.Bitmap]::new($b.Width, $b.Height); $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$Ergebnis\bildschirm\$name.png"); $g.Dispose(); $i.Dispose() } catch { Write-Host "  (kein Bildschirmfoto: $_)" } }
 function Knopf([int]$id, [string]$name, [int]$sekunden) {
     $c = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, $id), [System.Windows.Automation.PropertyCondition]::new($A::NameProperty, $name), [System.Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))
-    for ($t = [Diagnostics.Stopwatch]::StartNew(); $t.Elapsed.TotalSeconds -lt $sekunden; Start-Sleep -Milliseconds 150) { try { $k = $A::RootElement.FindFirst($T::Descendants, $c); if ($k -and $k.Current.IsEnabled) { return $k } } catch { } }; throw "Knopf '$name' kam nicht"
+    $letzter = ''   # die Uhr darf nicht $t heissen: PowerShell unterscheidet $t und $T nicht
+    for ($uhr = [Diagnostics.Stopwatch]::StartNew(); $uhr.Elapsed.TotalSeconds -lt $sekunden; Start-Sleep -Milliseconds 150) { try { $k = $A::RootElement.FindFirst($T::Descendants, $c); if ($k -and $k.Current.IsEnabled) { return $k } } catch { $letzter = " ($_)" } }; throw "Knopf '$name' kam nicht$letzter"
 }
 function Klick($k) { $k.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 $server = Start-Process python @('installer/werkzeug/testserver.py', "`"$W\paket1`"", '8765', '9', '14') -PassThru -RedirectStandardOutput "$Ergebnis\server.txt" -WindowStyle Hidden; $allein = "$W\allein"; New-Item -ItemType Directory -Force $allein | Out-Null; Copy-Item $S1 $allein
