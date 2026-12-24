@@ -44,12 +44,16 @@ func _ready() -> void:
 	var cl := CanvasLayer.new(); cl.layer = -1; add_child(cl); _blende = ColorRect.new(); _blende.color = Color.BLACK; _blende.set_anchors_preset(Control.PRESET_FULL_RECT); _blende.mouse_filter = Control.MOUSE_FILTER_IGNORE; _blende.modulate.a = 0.0; cl.add_child(_blende)
 	world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
 	if ui and ui.has_method("show_loading"): ui.show_loading(world)
+	get_viewport().disable_3d = true                          # hinter dem Ladeschirm sieht man die Stadt nicht: laedt viel schneller
 	await world.build()
 	for k in ["missions", "jobs"]:
 		var n := _mk(k, true)
 		if n and n.has_method("build"): await n.build(world)
 	mod.net = _mk("net")
 	Events.graphics_changed.emit(Game.settings.preset)
+	get_viewport().disable_3d = false
+	_show_bike(); _menu_szene(-1); _himmel_sofort()
+	for i in 5: await get_tree().process_frame               # erste Bilder (Shader) noch hinter dem Ladeschirm
 	_to_menu()
 
 func _mk(k: String, pausable := false) -> Node:
