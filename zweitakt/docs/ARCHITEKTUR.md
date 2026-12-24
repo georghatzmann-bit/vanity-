@@ -1,6 +1,6 @@
 # ZWEITAKT: HEIMSHEIM – Bauplan
 
-> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“, „ERWEITERUNG 2“ und „ERWEITERUNG 3“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
+> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“, „ERWEITERUNG 2“ „ERWEITERUNG 3“ und „ERWEITERUNG 4“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
 
 Open-World-Mopedspiel (Windows-EXE) in **Godot 4.7.2 Forward+ (Vulkan)**. Heimsheim (71296, Enzkreis) wird aus amtlichen
 Vermessungsdaten 1:1 nachgebaut. Grafik-Messlatte: **MX Bikes / moderne PC-Rennspiele**. Fahrgefühl: glaubwürdige Zweirad-Physik,
@@ -186,6 +186,27 @@ Einstellung `verschleiss`: `aus | locker (Standard) | realistisch`. Zustand je T
 |---|---|
 | verschleiss | game/scripts/bike/verschleiss.gd, game/data/defekte.json, game/dev/test_verschleiss.gd; nach Abschluss von `katalog` minimale Anschlüsse in bike.gd/engine.gd/crash.gd |
 | spaetschicht | blender/wz_spaetschicht.py, blender/figuren_crew.py, game/scripts/shop/spaetschicht.gd, game/scripts/shop/crew.gd, game/assets/models/wahrzeichen/spaetschicht*, game/assets/models/figuren/crew_*; nach Abschluss des Wahrzeichen-Kollegen Einträge in landmarks.gd (alte Schmiede raus) |
+
+## ERWEITERUNG 4 – Fahrgefühl: Perspektiven, Schalten, Kupplungs-Wheelie (gilt VOR älteren Auftragstexten)
+Wörtlich: „man soll zwischen den Perspektiven switchen können, damit sich Wheelie usw. viel besser anfühlt. Man kann einstellen zwischen manuell und automatisch schalten. Für den Wheelie muss man, wenn das Moped nicht genug Leistung hat, eine Taste für die Clutch drücken, damit das dann hochpoppt. Bei fully tuned Bikes eher nicht, weil die viel zu viel PS haben, da geht das von allein.“
+
+### Schalten
+- `Game.settings.auto_shift` (bool, Standard true) = Automatik/Manuell, im Menü UND während der Fahrt umschaltbar: neue Aktion `schaltmodus` (Taste G; am Pad: `runter`+`hoch` gleichzeitig), Rückmeldung per Toast. Manuell: `hoch`/`runter`, Halbautomatik (Kupplung trennt beim Schalten selbst), Drehzahl-Blitz als Schalthinweis.
+- `Game.settings.kupplung_echt` (bool, Standard false): nur bei Manuell; Schalten geht nur mit gezogener Kupplung, zu langsames Einkuppeln/Anfahren würgt ab.
+- Automatik schaltet nie, solange die Kupplung gezogen ist, das Vorderrad oben ist oder gerade ein Kupplungs-Wheelie läuft; sie wählt für den Wheelie-Versuch bei passendem Tempo den richtigen (kleinen) Gang.
+
+### Kupplungs-Wheelie
+- Ablauf, in Automatik und Manuell gleich: Kupplung halten (C / LB) + Gas → Motor dreht hörbar hoch, Moped rollt → Kupplung loslassen → Schwungmasse + Motormoment schlagen aufs Hinterrad, Vorderrad poppt hoch. Mit `gewicht_hinten` höher. Danach mit Gas/Gewicht/Hinterradbremse halten.
+- Die Physik entscheidet, nicht eine PS-Tabelle: Serie und leichtes Tuning (bis grob 8 PS) heben ohne Kupplung höchstens kurz und flach ab, MIT Kupplung satt (35–55°) und einige Sekunden haltbar. Mittlere (grob 8–15 PS): Gas + Gewicht reicht im 1. Gang, mit Kupplung auch im 2./3. Voll getunt: Gas allein reicht, auch aus höherem Tempo; Kupplung knallen lassen ist da gefährlich (Überschlag, wenn man nicht reagiert).
+- Fehlertolerant auf der Tastatur: Einkuppel-Zeitfenster großzügig, kurzes Antippen genügt (Drehzahl steigt schnell), die Fahrhilfe (`assist`) fängt am Kipppunkt ab.
+- `BikeState.clutch_kick` (0..1, klingt in ~0,4 s ab) für Kamera, Ton, Rauch, Verschleiß; `BikeState.wheelie_art` ("gas" | "kupplung" | ""). `Dyno.wheelie_art(cfg) -> String` für Werkstatt/Handy („Wheelie: nur mit Kupplung“ / „Wheelie: Gas reicht“).
+- Lernhilfe: Wenn der Spieler mit zu schwachem Moped Gas + Gewicht hält und nichts passiert, erscheint (höchstens 3× je Spielstand) der Hinweis mit den echten Tastennamen: „Zu wenig Kraft. Halte [C], gib Gas und lass [C] los.“
+
+### Perspektiven
+- Taste `kamera` (V / R3) schaltet durch, F1–F7 wählt direkt, `kamera` lang gehalten = Blick nach hinten. Übergänge weich (≤ 0,35 s), kein Schnitt außer bei Helm/Lenker. Gewählte Ansicht wird gespeichert; im Menü ein-/ausblendbar, welche Ansichten in der Runde sind.
+- Ansichten: Verfolger, Nah dran, Tief am Hinterrad, Seite (fährt mit, zeigt den Wheelie-Winkel), Am Lenker, Helm, Kino.
+- Jede Ansicht hat ein eigenes Wheelie-Gefühl: Verfolger/Nah sinken und weiten sich, Tief zeigt Hinterrad und Funken groß, Seite hält Winkel und Vorderrad im Bild, Lenker/Helm: Horizont fällt weg, Himmel kommt, der Helm gleicht nur teilweise aus, beim Aufsetzen ein kurzer Schlag. `clutch_kick` gibt einen kleinen Ruck + kurzen Sichtfeld-Stoß. Keine Übelkeit: Rütteln über `shake` regelbar, Horizont in Helm/Lenker mit Option „ruhiger Horizont“.
+- Einstellung `stuntkamera` (bool, Standard false): schaltet bei Wheelies > 1 s selbst auf „Seite“ oder „Tief“ und danach zurück.
 
 ## WIEDERAUFNAHME UND STANDBLÄTTER
 Aufträge können jederzeit mittendrin abbrechen. Darum gilt für jedes Modul:
