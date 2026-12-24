@@ -183,7 +183,7 @@ func _suchpunkt(q: String) -> Vector3: var i := int(_t * .55 + (3.0 if q == "l" 
 ## Ratschen: zügig zurück (klickt), langsam ziehen. Liefert den Griffwinkel
 func _ratsche_takt(dt: float) -> float:
 	_ph_r = fposmod(_ph_r + dt / 1.15, 1.0); var z := smoothstep(0.0, .62, _ph_r) - smoothstep(.62, 1.0, _ph_r); var zug := _ph_r > .62
-	if zug != _zug: _zug = zug; if zug and _phase == "arbeit": _ton("ratsche", -7.0)
+	if zug != _zug: _zug = zug; if zug and _phase == "arbeit": _ton("schlagschrauber" if _slot in ["felgen", "reifen"] else "ratsche", -7.0)
 	return -.35 - .85 * z + .42
 func _werkzeug(t: Vector3, d: Vector3) -> void: var z := Vector3(0, 0, 1); _ratsche.transform = Transform3D(Basis(d, z.cross(d), z), t + Vector3(0, 0, .030))
 func _ton(n: String, vol: float) -> void: var q := get_tree().get_first_node_in_group("sfx"); if q and q.has_method("play"): q.play(n, global_position + Vector3.UP, vol, randf_range(.95, 1.05))

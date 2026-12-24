@@ -15,11 +15,14 @@ const BLITZE := [[0.0, .055], [.095, .055], [.185, .045]]
 const SITZ := {lenken = Vector3(-.375, .44, .02), beifahrer = Vector3(.375, .44, .02)}
 const TUER := Vector2(1.34, -.10)                 ## neben der Beifahrertuer (x rechts, z)
 const FIGUR_WEIT := 42.0
+const FIGUR_VOR := 140.0                         ## ab hier werden die Beamten vorbereitet
+const FIGUR := "res://assets/models/figuren/beamter.glb"
 const LICHT_WEIT := 170.0
 
 var w: AnimatableBody3D
 var auto: RefCounted                               ## Karosserie (police_auto.gd)
 var beamte: Array = []                             ## [Fahrer, Beifahrer]
+var _figur_da: Resource; var _figur_laedt := false; var _figur_t := 0.0
 var blau := [0.0, 0.0]                             ## Helligkeit rechts, links (0..1)
 var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _lampen: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
 var _horn: AudioStreamPlayer3D; var _motor: AudioStreamPlayer3D; var _rollen: AudioStreamPlayer3D; var _quietsch: AudioStreamPlayer3D
@@ -47,10 +50,22 @@ func setup(wagen: AnimatableBody3D) -> void:
 	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn]: p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED      # eigener Doppler in _klang: die Kamera meldet kein Tempo
 	_koll = AnimatableBody3D.new(); _koll.collision_layer = 0; _koll.collision_mask = 0; _koll.sync_to_physics = false; _koll.top_level = true; _koll.set_meta("surface", "stoff"); _koll.set_meta("velocity", Vector3.ZERO); var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = .24; k.height = 1.78; c.shape = k; c.position.y = .92; _koll.add_child(c); add_child(_koll)
 
-func _figuren() -> void:
-	if not beamte.is_empty() or not ResourceLoader.exists("res://assets/models/figuren/beamter.glb"): return
+## Beamte bauen. alle = false: hoechstens einer je Bild (vorbeikommende Streife), alle = true: sofort beide (jetzt steigt einer aus)
+func _figuren(alle := true) -> void:
+	if beamte.size() == 2 or not ResourceLoader.exists(FIGUR): return
 	for r: String in ["lenken", "beifahrer"]:
-		var f: Node3D = Beamter.new(); f.name = "Beamter_" + r; add_child(f); f.baue(w.netz); f.position = auto.punkte.get("sitz_" + r, SITZ[r]); f.sitze(r); beamte.append(f)
+		if has_node("Beamter_" + r): continue
+		var f: Node3D = Beamter.new(); f.name = "Beamter_" + r; add_child(f); f.baue(w.netz); f.position = auto.punkte.get("sitz_" + r, SITZ[r]); f.sitze(r); f.visible = false; beamte.append(f)
+		if not alle: return
+## Datei im Hintergrund holen, dann mit Abstand einen nach dem anderen bauen: so ruckelt es nicht, wenn die Streife naeher kommt
+func _vorbereiten(dt: float) -> void:
+	if beamte.size() == 2 or _d > FIGUR_VOR: return
+	if _figur_da == null:
+		if not _figur_laedt: _figur_laedt = ResourceLoader.load_threaded_request(FIGUR) == OK; return
+		if ResourceLoader.load_threaded_get_status(FIGUR) != ResourceLoader.THREAD_LOAD_LOADED: return
+		_figur_da = ResourceLoader.load_threaded_get(FIGUR); _figur_t = .3; return
+	_figur_t -= dt
+	if _figur_t <= 0.0: _figur_t = .5; _figuren(false)
 
 # ================================================================ Je Bild
 func _process(dt: float) -> void:
@@ -58,9 +73,9 @@ func _process(dt: float) -> void:
 	var c := get_viewport().get_camera_3d(); _d = c.global_position.distance_to(global_position) if c else 999.0; visible = not w.fern or _z != "drin"
 	if w.fern and _z == "drin": _ton_aus(); return
 	_t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
-	if _d < FIGUR_WEIT + 8.0: _figuren()
+	_vorbereiten(dt)
 	for f: Node3D in beamte: f.visible = _d < FIGUR_WEIT or not f.angekommen()
-	auto.puppe(beamte.is_empty() or not beamte[0].visible)
+	auto.puppe(beamte.size() < 2 or not beamte[0].visible)
 	if beamte.size() == 2: _beamte(dt)
 
 func _global_nacht() -> float:

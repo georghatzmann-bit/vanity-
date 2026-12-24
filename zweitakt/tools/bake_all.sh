@@ -61,7 +61,7 @@ schritt moped_tex       mopeds      modell "3 min"  "Texturen, Schriftzuege, Sch
 schritt mopeds          mopeds      modell "10 min" "Alle Mopeds: jede Datei blender/moped_{s51,s50,s51e,schwalbe,star,habicht,sr50}.py, die es gibt" 'for m in s51 s50 s51e schwalbe star habicht sr50; do [ -f blender/moped_$m.py ] || continue; echo "-- $m"; python3 blender/moped_$m.py || exit 1; done'
 schritt moped_teile     mopeds      modell "10 s"   "teile.glb: Anbauteile fuer alle Mopeds"                                                       "python3 blender/moped_teile.py"
 # ---- 10 Klang
-schritt klang_motor     klang       modell "20 min" "Motorklang je Auspuff und Drehzahl"                                                           "python3 tools/synth_audio.py motor"
+schritt klang_motor     klang       modell "20 min" "Motorklang je Auspuff und Drehzahl"                                                           "python3 tools/synth_audio.py motor zusatz"
 schritt klang_sfx       klang       modell "1 min"  "Geraeusche"                                                                                   "python3 tools/synth_audio.py sfx"
 schritt klang_musik     klang       modell "10 min" "Musik, braucht bis 3 GB"                                                                      "python3 tools/synth_audio.py musik"
 # ---- 11 Zum Schluss

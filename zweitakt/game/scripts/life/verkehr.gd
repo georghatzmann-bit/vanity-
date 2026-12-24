@@ -952,6 +952,8 @@ func _toene(dt: float) -> void:
 	var l := wagen.filter(func(x): return x.ab < 75.0); l.sort_custom(func(a, b): return a.ab < b.ab); l = l.slice(0, 4)
 	for t: Dictionary in _ton: if t.w and not t.w in l: _still(t)
 	for w: Wagen in l:
+		if w.a_ist < -4.5 and w.v > 3.0 and not w.get_meta("quietscht", false): w.set_meta("quietscht", true); Sfx.go("auto_bremsen", w.p, -4.0, .94 + .12 * w.zufall)
+		elif w.a_ist > -1.0 and w.get_meta("quietscht", false): w.set_meta("quietscht", false)
 		var da := false
 		for t: Dictionary in _ton: if t.w == w: da = true
 		if not da: for t: Dictionary in _ton: if t.w == null: t.w = w; var kl := "auto_lkw" if w.art in ["zugmaschine", "bus", "traktor"] else ("auto_diesel" if w.nr % 3 == 0 or w.art == "transporter" else "auto_benzin"); t.m = Sfx.loop(kl, t.n); t.r = Sfx.loop("auto_rollen", t.n); break
