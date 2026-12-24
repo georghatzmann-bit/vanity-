@@ -24,13 +24,19 @@ def mt(name,alt):
     return name if name in PAL else alt
 FRAES,RIPP,GRAU,ZKG,GABEL,BRUEN,KETTE,KASTEN,KABEL,GELB,NAHT,SCHR=mt('gefraest','alu'),mt('rippen','motor'),mt('grauguss','motor'),mt('zinkguss','motor'),mt('gabelalu','alu'),mt('bruenier','stahl'),mt('kette','stahl'),mt('kasten','plastik'),mt('kabel','gummi'),mt('gelbzink','messing'),mt('naht','schwarz'),mt('schraube','stahl')
 def fluche(kontur,h,loecher=(),step=9.,up=True):
-    """ebene Flaeche mit gleichmaessigem Netz (keine langen Dreiecke, sauberes AO). Randpunkte bleiben genau die der Kontur"""
+    """ebene Flaeche mit gleichmaessigem Netz (keine langen Dreiecke, sauberes AO). Randpunkte bleiben die der Kontur; nur wenn sonst Luecken an langen Kanten blieben, werden diese unterteilt"""
     from scipy.spatial import Delaunay
     from shapely.geometry import Polygon
     from shapely import contains_xy
-    o=ccw(kontur);H=[ccw(q) for q in loecher];pg=Polygon(o,[q for q in H]);x0,y0,x1,y1=pg.bounds;R=np.concatenate([o]+H);X,Y=np.meshgrid(np.arange(x0,x1+step,step),np.arange(y0,y1+step,step*.866));X=X+(np.arange(X.shape[0])%2)[:,None]*step/2;g=np.stack([X.ravel(),Y.ravel()],1);inn=pg.buffer(-step*.45)
-    g=g[contains_xy(inn,g[:,0],g[:,1])] if not inn.is_empty else g[:0];Q=np.concatenate([R,g]);T=Delaunay(Q).simplices;c=Q[T].mean(1);T=T[contains_xy(pg.buffer(1e-4),c[:,0],c[:,1])];a,b,d=Q[T[:,0]],Q[T[:,1]],Q[T[:,2]];ar=(b[:,0]-a[:,0])*(d[:,1]-a[:,1])-(b[:,1]-a[:,1])*(d[:,0]-a[:,0])
-    T=T[np.abs(ar)>1e-5];ar=ar[np.abs(ar)>1e-5];T=np.where((ar>0)[:,None]==up,T,T[:,::-1]);return Geo(np.c_[Q,np.full(len(Q),float(h))],T)
+    def fein(q,t):
+        k=np.linalg.norm(np.roll(q,-1,0)-q,axis=1);return np.concatenate([q[i]+(q[(i+1)%len(q)]-q[i])*np.linspace(0,1,max(1,int(math.ceil(k[i]/t)))+1)[:-1,None] for i in range(len(q))])
+    o=ccw(kontur);H=[ccw(q) for q in loecher];pg=Polygon(o,[q for q in H]);x0,y0,x1,y1=pg.bounds;X,Y=np.meshgrid(np.arange(x0,x1+step,step),np.arange(y0,y1+step,step*.866));X=X+(np.arange(X.shape[0])%2)[:,None]*step/2;g=np.stack([X.ravel(),Y.ravel()],1);inn=pg.buffer(-step*.45)
+    g=g[contains_xy(inn,g[:,0],g[:,1])] if not inn.is_empty else g[:0];best=None
+    for t in(None,step*.8,step*.4,step*.2):
+        R=np.concatenate([q if t is None else fein(q,t) for q in [o]+H]);Q=np.concatenate([R,g]);T=Delaunay(Q).simplices;c=Q[T].mean(1);T=T[contains_xy(pg.buffer(1e-4),c[:,0],c[:,1])];a,b,d=Q[T[:,0]],Q[T[:,1]],Q[T[:,2]];ar=(b[:,0]-a[:,0])*(d[:,1]-a[:,1])-(b[:,1]-a[:,1])*(d[:,0]-a[:,0]);fehl=abs(np.abs(ar).sum()/2-pg.area)/pg.area
+        if best is None or fehl<best[0]-1e-6:best=(fehl,Q,T,ar)
+        if fehl<2e-4:break
+    _,Q,T,ar=best;T=T[np.abs(ar)>1e-5];ar=ar[np.abs(ar)>1e-5];T=np.where((ar>0)[:,None]==up,T,T[:,::-1]);return Geo(np.c_[Q,np.full(len(Q),float(h))],T)
 def platte(outline,h0,h1,bev=1.,k=2,loecher=(),step=9.,bot=False):
     """wie ext(), aber Deckflaeche mit gleichmaessigem Netz: fuer grosse Guss- und Blechflaechen"""
     o=ccw(outline);H=[ccw(q) for q in loecher];lv=[(0,h0)]+[(bev*(1-math.cos(j/k*math.pi/2)),h1-bev*(1-math.sin(j/k*math.pi/2))) for j in range(k+1)];gs=[grid(np.stack([np.c_[inset(o,d),np.full(len(o),h)] for d,h in lv],1),True,False)]
@@ -51,25 +57,29 @@ def _flanke(kind):
     rc={'strasse':40.,'gelaende':44.,'slick':42.}[kind];Rc={'strasse':R_TYRE-4.0,'gelaende':R_TYRE-8.5,'slick':R_TYRE}[kind];tm={'strasse':43.,'gelaende':43.,'slick':45.}[kind];r0,w0=_crown(Rc,rc,tm);f=w0/35.2
     s=spline([(r0+3,w0-1.6),(r0,w0),(244.5,36.2*f),(238,35.9*f),(231,34.2*f),(224.5,30.8),(218.6,25.8),(213,21.6),(206,16.)],60)[4:];o=np.argsort(s[:,0]);return s[o],Rc,rc,tm
 def _crown(R,rc,w):a=w/rc;return R-rc*(1-math.cos(a)),rc*math.sin(a)
-def tyre(kind='strasse',n=72):
+def tyre(kind='strasse',n=54):
     """Reifen 2 3/4-16 (D 550). Profilbloecke sind echte Geometrie; Flanke mit Zierringen, Formtrennlinien, erhabener Schrift und Gumminoppen"""
-    p=P();fl,Rc,rc,tm=_flanke(kind);W=lambda r:np.interp(r,fl[:,0],fl[:,1]);cr=[_crown(Rc,rc,t) for t in np.linspace(0,tm,9)]
-    ringe=[(248.2 if kind!='slick' else 250.5,.9,.8),(244.6,.8,.7),(227.6,.7,.45),(225.0,.7,.45),(222.4,.7,.45),(219.8,.7,.45)];rs=set(np.round([206,210,214,217.5,230.5,234,238,241.5,cr[-1][0]-.8],2))
+    p=P();fl,Rc,rc,tm=_flanke(kind);W=lambda r:np.interp(r,fl[:,0],fl[:,1]);cr=[_crown(Rc,rc,t) for t in np.linspace(0,tm,8)]
+    if kind=='strasse':                                                                # Schulter laeuft glatt in die Flanke, das Profil liegt vertieft dazwischen (Foto B1-3)
+        cr=[]
+        for t,h in((0,0),(9,0),(18,0),(26.9,0),(27.1,3.3),(29.4,3.15),(32.5,2.4),(36.5,1.1),(43.,0)):a=t/rc;cr.append((Rc-rc+(rc+h)*math.cos(a),(rc+h)*math.sin(a)))
+    ringe=[(248.2 if kind!='slick' else 250.5,.9,.8)][:kind!='strasse']+[(244.6,.8,.7),(227.6,.9,.5),(223.2,.9,.5)];rs=set(np.round([206,212,217.5,232,238,241.5,cr[-1][0]-.8],2))
     for c,b,h in ringe:rs|={round(c-b,2),c,round(c+b,2)}
     seite=[(r,W(r)+max([h for c,b,h in ringe if abs(c-r)<1e-6] or [0])) for r in sorted(rs,reverse=True) if r<cr[-1][0]-.3];halb=cr+seite
     p.add(rev([(r,-w) for r,w in halb[::-1]]+halb[1:],n),'reifen')
     def block(o,h,bev):
         g=ext(o,-1.5,h,bev,k=1,bot=False);s,t,z=g.V.T;a=s/Rc;b=t/rc;rr=Rc-rc+(rc+z)*np.cos(b);w=(rc+z)*np.sin(b);return Geo(np.stack([rr*np.cos(a),rr*np.sin(a),w],1),g.T,g.UV)
     gs=[]
-    if kind=='strasse':
-        N=54;pl=2*math.pi*Rc/N;H=pl/2
-        for i in range(N):
-            o=i*pl;q=lambda P_:V3(P_,float)+[o,0]
-            gs.append(block(q([(.5,-5.2),(H,-8.4),(pl-.5,-5.2),(pl-.5,5.2),(H,2.0),(.5,5.2)]),4.0,.6))                      # Mittelrippe im Zickzack
-            for a,l,r in((0,8.4,5.2),(H,5.2,8.4)):gs.append(block(q([(a+.8,l),(a+H-.8,r),(a+H+1.6,19.6),(a+3.2,19.6)]),3.9,.6))
-            for a,l,r in((0,-8.4,-11.6),(H,-11.6,-8.4)):gs.append(block(q([(a+3.2,-21.),(a+H+1.6,-21.),(a+H-.8,r),(a+.8,l)]),3.9,.6))
-            for k,(a,e) in enumerate(((0,42.),(H,36.5))):
-                gs.append(block(q([(a+1.4,23.),(a+H-1.9,23.),(a+H+.6,e),(a+3.9,e)]),3.7,.7));a+=H*.5;e=78.5-e;gs.append(block(q([(a+3.9,-e),(a+H+.6,-e),(a+H-1.9,-24.2),(a+1.4,-24.2)]),3.7,.7))
+    if kind=='strasse':                                                                # fuenf durchlaufende Rippen, dazwischen schmale Rillen mit rechtwinkligen Stufen
+        N=72;H=math.pi*Rc/N;gr=[(-26.9,1.5),(-17.4,1.7),(-7.2,1.7),(7.2,1.7),(17.4,1.7),(26.9,1.5)];w=.8;k=np.arange(2*N);sg=np.where(k%2==0,1.,-1.)[:,None];s0=(k*H)[:,None];s1=s0+H
+        def lauf(u,t,h):a=u/Rc;b=t/rc;q=rc+h;return np.stack([(Rc-rc+q*np.cos(b))*np.cos(a),(Rc-rc+q*np.cos(b))*np.sin(a),q*np.sin(b)],-1)
+        for j,h in enumerate((3.3,3.75,4.0,3.75,3.3)):
+            (a,da),(b,db)=gr[j],gr[j+1];a+=w;b-=w;lo=a+da*sg;hi=b+db*sg;nl=a-da*sg;nh=b-db*sg;f=-.3;m=(lo+hi)/2;Q=[]
+            Q+=[[(s0,lo,h),(s1,lo,h),(s1,m,h),(s0,m,h)],[(s0,m,h),(s1,m,h),(s1,hi,h),(s0,hi,h)],[(s0,lo,f),(s1,lo,f),(s1,lo,h),(s0,lo,h)],[(s0,hi,h),(s1,hi,h),(s1,hi,f),(s0,hi,f)]]          # Lauf in zwei Streifen, Rillenwaende
+            V=[np.concatenate([lauf(*p_) for p_ in q],1) for q in Q]
+            for e0,e1,oben in((lo,nl,False),(hi,nh,True)):                               # Stufen der Rille
+                q=np.concatenate([lauf(s1,e0,f),lauf(s1,e1,f),lauf(s1,e1,h),lauf(s1,e0,h)],1);V.append(q[:,::-1] if oben else q)
+            V=np.concatenate(V).reshape(-1,3);n4=np.arange(0,len(V),4)[:,None];gs.append(Geo(V,np.concatenate([n4+[0,1,2],n4+[0,2,3]])))
     elif kind=='gelaende':
         N=40;pl=2*math.pi*Rc/N
         for i in range(N):
@@ -83,12 +93,12 @@ def tyre(kind='strasse',n=72):
         for k in range(8):
             a=k*math.pi/4+.35;z=lambda da,h:np.stack([rr*np.cos(a+da/rr),rr*np.sin(a+da/rr),sg*(W(rr)+h)],1);g=grid(np.stack([z(-.7,-.1),z(0,.42),z(.7,-.1)],0));gn.append(g if g.N is None and np.cross(g.V[g.T[0,1]]-g.V[g.T[0,0]],g.V[g.T[0,2]]-g.V[g.T[0,0]])[2]*sg>0 else g.flip())
         if kind!='slick':
-            for k in range(44):
-                if rnd.random()<.25:continue
-                a=2*math.pi*(k+rnd.uniform(-.1,.1))/44;r=[241.5,232.5][k%2]+rnd.uniform(-1,1);q=V3([r*math.cos(a),r*math.sin(a),sg*W(r)]);gn.append(nop.xf(aim(V3([math.cos(a)*.25,math.sin(a)*.25,sg])+rnd.uniform(-.3,.3,3)),q))
+            for k in range(14):
+                if rnd.random()<.2:continue
+                a=2*math.pi*(k+rnd.uniform(-.1,.1))/14;r=[241.5,232.5][k%2]+rnd.uniform(-1,1);q=V3([r*math.cos(a),r*math.sin(a),sg*W(r)]);gn.append(nop.xf(aim(V3([math.cos(a)*.25,math.sin(a)*.25,sg])+rnd.uniform(-.3,.3,3)),q))
     p.add(join(gn),'reifen')
     def ring(txt,size,a0,r0,sg,h=.65):
-        g=text_geo(txt,FX,size,h,.6,.18,True,seg=2);x,y,z=g.V.T;a=a0-(x/r0)*1.0;r=r0+y;w=W(r)+z-.1
+        g=text_geo(txt,FX,size,h,.6,0,True,seg=2 if size>9 else 1);x,y,z=g.V.T;a=a0-(x/r0)*1.0;r=r0+y;w=W(r)+z-.1
         X=np.stack([r*np.cos(a if sg>0 else -a),r*np.sin(a if sg>0 else -a),sg*w],1);return Geo(X,g.T,g.UV)                # von aussen lesbar
     T={'strasse':('HECKENGÄU','2 3/4 - 16   M/C 43 J'),'gelaende':('ZWEITAKT  ENDURO','2 3/4 - 16   46 M'),'slick':('ZWEITAKT  RACE','ZWEITAKT  RACE')}[kind]
     for sg in(1,-1):
@@ -102,7 +112,7 @@ def _speichen(rh,rr,zf):
         for k in range(18):
             d=1 if k%2==0 else -1;ah=rad(k*20+(10 if s<0 else 0)+r.uniform(-.25,.25));ar=ah+d*rad(60+r.uniform(-.35,.35));o.append((s,d,V3([rh*math.cos(ah),rh*math.sin(ah),0]),V3([rr*math.cos(ar),rr*math.sin(ar),s*3.5])))
     return o
-def rim(n=72):
+def rim(n=56):
     """Hochschulter-Alufelge 1,60-16: gerolltes Horn, zwei Schultern, tiefes Bett mit Rillen"""
     R=[(204,16.5),(213.4,18.4),(216.0,19.0),(217.5,20.2),(217.8,21.8),(216.8,23.2),(215.0,23.6),(213.2,22.9),(211.6,21.5),(208.6,20.5),(205.0,19.9),(202.8,18.7),(201.0,16.4),(198.8,15.1),(194.8,14.0),(192.0,12.2),(190.7,10.0),(190.0,9.2),(191.4,8.5),(191.4,7.4),(189.2,6.6),(188.0,4.0),(187.4,0)]
     return rev([(r,-w) for r,w in R[:-1]][:1]+R+[(r,-w) for r,w in R[-2:0:-1]],n,closed_prof=True)
@@ -110,22 +120,23 @@ def valve(ang=90,r=186):
     """Metallventil mit Mutter und schwarzer Kappe"""
     a=rad(ang);M=aim((-math.cos(a),-math.sin(a),0),(0,0,1));o=(r*math.cos(a),r*math.sin(a),0);p=P();p.add(rev([(6.5,-2),(6.2,.6),(5,1.4),(4,1.6)],16).xf(M,o),'gummi');p.add(hexa(9.5,3.4,.7,beide=True).xf(M,V3(o)+M@V3([0,0,1.4])),SCHR,.15)
     p.add(gewinde(5.6,20,10).xf(M,V3(o)+M@V3([0,0,4.6])),GELB,.2);p.add(lathe([(3.3,23),(3.9,23.6),(3.9,33),(3.1,35),(0,35.2)],14,.5).xf(M,o),'plastik');return p
-def spokes(rh=76.,rr=187.5,zf=29,seg=6):
+def spokes(rh=76.,rr=187.5,zf=29,seg=5):
     """36 gekreuzte Speichen D 3 mit Koepfen aussen am Flansch und vernickelten Nippeln"""
-    p=P();sp=[];ni=[];hd=[];nip=rev([(3.9,-1),(3.9,1.2),(3.0,2.6),(2.7,11),(2.2,12.2),(1.4,12.6)],8);dome=rev([(3.7,0),(3.3,1.3),(1.9,2.3),(0,2.6)],8)
+    p=P();sp=[];ni=[];hd=[];nip=rev([(3.9,-1),(3.9,1.2),(3.0,2.6),(2.6,11.4),(1.4,12.6)],6);dome=rev([(3.7,0),(3.2,1.5),(0,2.6)],6)
     for s,d,H,Rm in _speichen(rh,rr,zf):
         z0=s*(zf-d*3.6);z1=s*(zf+d*3.7);a=H+[0,0,z1];b=H+[0,0,z0-s*d*1.4];e=unit(Rm-b);sp.append(tube(fillet([a,b,Rm-e*2],[0,3.2,0],60),1.5,seg,caps=None));hd.append(dome.xf(aim((0,0,s*d)),a));ni.append(nip.xf(aim(-e),Rm+e*1.6))
-    p.add(join(sp),SCHR,.38);p.add(join(hd),SCHR,.62);p.add(join(ni),SCHR,.12);return p
-def hub(n=60):
+    p.add(join(sp),SCHR,.10);p.add(join(hd),SCHR,.45);p.add(join(ni),SCHR,.08);return p
+NABE=mt('rippen','motor')                                                           # Vollnabe und Ankerplatte: heller, matter Alu-Guss (Maske = Bremsstaub/braun)
+def hub(n=48):
     """Vollnabe aus Guss (dreht mit): Speichenflansche, vier flache Rippen, links glatte Kappe, rechts Trommelrand"""
     rb=[]
     for c in(-13.5,-4.5,4.5,13.5):rb+=[(64.,c-2.9),(66.3,c-1.9),(66.3,c+1.9),(64.,c+2.9)]
-    p=P();k=[(0,-36.6),(12,-36.6),(13,-37.3),(22,-37.5)];p.add(rev(k,40),GRAU,dict(b=.15,oel=.75))
-    p.add(rev([(22,-37.5),(36,-37.0),(49,-35.4),(52.2,-34.2),(53.4,-32.4),(54.2,-31.3),(57,-30.8),(66,-30.8)],n),GRAU,.12)
-    p.add(rev([(66,-30.8),(68.4,-32.2),(70,-32.8),(79.4,-32.5),(80.6,-31.4),(80.6,-27.2),(79.4,-26.1),(70,-24.8),(66,-21.6),(64,-19.4)]+rb+[(64,19.4),(66,21.6),(70,24.8),(79.4,26.1),(80.6,27.2),(80.6,31.4),(79.4,32.5),(76.,32.7),(75.2,32.0),(74.4,29.5)],n),GRAU,.28)
-    p.add(rev([(74.4,29.5),(74,27),(30,27),(0,27)],40),GRAU,.7);return p
+    p=P();k=[(0,-36.6),(12,-36.6),(13,-37.3),(22,-37.5)];p.add(rev(k,40),NABE,dict(b=.06,oel=.75))
+    p.add(rev([(22,-37.5),(36,-37.0),(49,-35.4),(52.2,-34.2),(53.4,-32.4),(54.2,-31.3),(57,-30.8),(66,-30.8)],n),NABE,.04)
+    p.add(rev([(66,-30.8),(68.4,-32.2),(70,-32.8),(79.4,-32.5),(80.6,-31.4),(80.6,-27.2),(79.4,-26.1),(70,-24.8),(66,-21.6),(64,-19.4)]+rb+[(64,19.4),(66,21.6),(70,24.8),(79.4,26.1),(80.6,27.2),(80.6,31.4),(79.4,32.5),(76.,32.7),(75.2,32.0),(74.4,29.5)],n),NABE,.10)
+    p.add(rev([(74.4,29.5),(74,27),(30,27),(0,27)],40),NABE,.30);return p
 def wheel_spoke():
-    p=P((rim(),'felge',None));k=rev([(8.0,-1.2),(7.0,.6),(5.2,1.8),(3.6,2.2),(3.2,1.2)],10);gs=[]
+    p=P((rim(),'felge',None));k=rev([(8.0,-1.2),(7.0,.6),(5.2,1.8),(3.6,2.2),(3.2,1.2)],8);gs=[]
     for s,d,H,Rm in _speichen(76.,188.,29):gs.append(k.xf(aim(unit(-Rm*[1,1,0]),(0,0,1)),Rm))                               # gepraegte Kuppen an den Nippeln
     p.add(join(gs),'felge');p+=spokes();p+=valve(95);return p
 @cached
@@ -145,21 +156,22 @@ def einsteller(l=34.,d=6.):
     """Einstellschraube mit zwei Muttern: Achse +z = Richtung zum Seil; Nullpunkt = Widerlager"""
     p=P();p.add(gewinde(d,l*.62,9).xf(t=(0,0,0)),GELB,.25);p.add(rev([(d*.5,-l*.38),(d*.5,0)],10),GELB,.25);p+=P((hexa(10,4.5,.7,beide=True).xf(t=(0,0,3)),SCHR,.3),(hexa(10,4.5,.7,beide=True).xf(t=(0,0,-7.5)),SCHR,.3));p.add(hexa(9,5,.7,beide=True).xf(rotm((0,0,1),17),(0,0,-l*.38-5)),GELB,.3);return p
 VDREH=30.                                                                          # Verdrehung der vorderen Ankerplatte in den Fahrzeugdateien (bv)
-BZ_VORN=(V3([-74.,-12.,15.]),unit((-.86,.50,.08)))                                 # S51 vorn: Eintritt des Bremszugs, (vor, hoch, aussen) ab Achse/Plattenebene
+BZ_VORN=(V3([-70.,-18.,15.]),unit((-.90,.44,.08)))                                 # S51 vorn: Eintritt des Bremszugs, (vor, hoch, aussen) ab Achse/Plattenebene
+BZ_HINTEN=(50.,-57.,20.)                                                           # S51 hinten: Hebelende (nach hinten, hoch, aussen ab Plattenebene)
 BZ_INNEN=(V3([-76.,-44.,12.]),unit((-.80,.58,.10)))                                # Schwalbe vorn (Hebel innen)
 @cached
 def brake_plate(kind='stock',hebel='stock'):
     """Bremsankerplatte (steht), Aussenseite +z, Auflage bei z=0 (Nabenrand bei z~33).
     hebel='stock': Hebelende bei (-10,-57), Zug von +y (alle hinten, Tuning); 's51v': S51 vorn nach Foto (Hebel zeigt nach unten vorn, Gussklaue ums Tauchrohr);
-    'innen': Schwalbe vorn, kein Aussenhebel, schraege Zugnase unten hinten. 's51v'/'innen' sind in Fahrzeugrichtung gebaut (Verdrehung VDREH ist herausgerechnet); Zug: BZ_VORN/BZ_INNEN"""
-    p=P();m=GRAU;gew=1.2 if hebel=='innen' else 0
-    p.add(rev([(73,-3.2),(73.4,1.4),(72.6,2.7),(69.8,3.2)],64),m,.55);p.add(rev([(69.8,3.2),(68.9,5.0),(67.6,6.1),(55,6.5+gew*.4),(40,6.9+gew*.7),(24.5,7.3+gew)],64),m,.12)
-    p.add(rev([(24.5,7.3+gew),(21.8,8.4+gew),(20.6,10.8),(20.0,13.2),(18.6,14.4),(8,14.6)],40),m,dict(b=.1,oel=.6))
-    def hebelwelle(q,ziel,feder=True,mh=SCHR):
+    's51h': S51 hinten (Verdrehung -40 der Fahrzeugdatei ist eingerechnet); 'innen': Schwalbe vorn, kein Aussenhebel, schraege Zugnase unten hinten. 's51v'/'innen' sind in Fahrzeugrichtung gebaut (Verdrehung VDREH ist herausgerechnet); Zug: BZ_VORN/BZ_INNEN"""
+    p=P();m=NABE;gew=1.2 if hebel=='innen' else 0
+    p.add(rev([(73,-3.2),(73.4,1.4),(72.6,2.7),(69.8,3.2)],64),m,.22);p.add(rev([(69.8,3.2),(68.9,5.0),(67.6,6.1),(55,6.5+gew*.4),(40,6.9+gew*.7),(24.5,7.3+gew)],64),m,.05)
+    p.add(rev([(24.5,7.3+gew),(21.8,8.4+gew),(20.6,10.8),(20.0,13.2),(18.6,14.4),(8,14.6)],40),m,dict(b=.05,oel=.6))
+    def hebelwelle(q,ziel,feder=True,mh=SCHR,breit=1.,zust=.3):
         """Bremsschluessel, geschmiedeter Hebel, Rueckholfeder; -> Hebelende"""
-        q=V3(q,float);z_=V3(ziel,float)-q;l=np.linalg.norm(z_);M=rotm((0,0,1),math.degrees(math.atan2(-z_[0],z_[1])));p.add(rev([(17.5,6.2),(14.6,7.2),(13.0,9.4),(12.4,14.2),(11.4,15.6),(5,15.8)],28).xf(t=(*q,0)),m,.2)
-        o=fillet([(-11,-9),(11,-9),(9.5,14),(5.6,l*.55),(6.2,l-4),(6.2,l+6.5),(-6.2,l+6.5),(-6.2,l-4),(-5.6,l*.55),(-9.5,14)],[10,10,12,30,6,5.5,5.5,6,30,12],14,True);g=ext(o,0,4.6,1.2,[circle(2.6,10,(0,l))],k=2);V=g.V.copy();t=np.clip((V[:,1]-10)/(l*.5),0,1);V[:,2]+=19.5-3.0*t*t*(3-2*t);p.add(Geo(V,g.T,g.UV).xf(M,(*q,0)),mh if kind=='stock' else 'rot',.3)
-        for s in(1,-1):p.add(ext(rrect(5,13,1.6),19.3,26.5,1.2,k=1).xf(M,(*(q+M[:2,:2]@V3([s*5.2,-9.5])),0)),mh if kind=='stock' else 'rot',.3)       # Klemmauge mit Schlitz
+        q=V3(q,float);z_=V3(ziel,float)-q;l=np.linalg.norm(z_);M=rotm((0,0,1),math.degrees(math.atan2(-z_[0],z_[1])));p.add(rev([(17.5,6.2),(14.6,7.2),(13.0,9.4),(12.4,14.2),(11.4,15.6),(5,15.8)],28).xf(t=(*q,0)),m,.07)
+        o=fillet([(-11,-9),(11,-9),(9.5,14),(5.6*breit,l*.55),(6.2,l-4),(6.2,l+6.5),(-6.2,l+6.5),(-6.2,l-4),(-5.6*breit,l*.55),(-9.5,14)],[10,10,12,30,6,5.5,5.5,6,30,12],14,True);g=ext(o,0,4.6,1.2,[circle(2.6,10,(0,l))],k=2);V=g.V.copy();t=np.clip((V[:,1]-10)/(l*.5),0,1);V[:,2]+=19.5-3.0*t*t*(3-2*t);p.add(Geo(V,g.T,g.UV).xf(M,(*q,0)),mh if kind=='stock' else 'rot',zust)
+        for s in(1,-1):p.add(ext(rrect(5,13,1.6),19.3,26.5,1.2,k=1).xf(M,(*(q+M[:2,:2]@V3([s*5.2,-9.5])),0)),mh if kind=='stock' else 'rot',zust)       # Klemmauge mit Schlitz
         b=M@V3([8,-10,23]);p.add(P(*bolt(5,8.4,3.6,m=SCHR).xf(aim(M@V3([1,0,0])),b+[*q,0]).it),None);p.add(P(*bolt(5,8.4,3.6,typ='mutter',m=SCHR).xf(aim(M@V3([-1,0,0])),M@V3([-8,-10,23])+[*q,0]).it),None)
         p.add(rev([(5.2,18),(5.2,28.2),(4.6,29),(0,29)],16).xf(t=(*q,0)),BRUEN);p.add(ext(rrect(1.2,8.6,.3),28.4,29.3,0,k=1).xf(t=(*q,0)),'schwarz')
         if feder:
@@ -171,16 +183,18 @@ def brake_plate(kind='stock',hebel='stock'):
         p.add(tube([a-d*9,w],.95,6),'stahl');p.add(rev([(2.4,0),(2.4,7),(1.6,8)],10).xf(aim(-d),a-d*5),SCHR);return -d
     U=lambda u,v:V3([u,v],float)
     if hebel=='s51v':
-        e=hebelwelle(U(35,15),U(50,-45));w,d=BZ_VORN
+        e=hebelwelle(U(48,8),U(65,-51),breit=1.45,zust=.16);w,d=BZ_VORN
         l=V3([-math.sin(rad(27)),math.cos(rad(27))]);nq=V3([l[1],-l[0]])
-        for s,a,b in((1,2,58),(-1,6,66)):                                            # Gussklaue: zwei Rippen links und rechts vom Tauchrohr
-            c=l*(a+b)/2+nq*s*26.5;o=fillet([(-(b-a)/2,0),((b-a)/2,0),((b-a)/2-3,24),((b-a)/2-12,29),(-(b-a)/2+7,29),(-(b-a)/2,18)],[1,1,8,8,8,8],20,True);M=np.stack([V3([*l,0]),V3([0,0,1.]),np.cross(V3([*l,0]),V3([0,0,1.]))],1);p.add(ext(o,-4.2,4.2,1.8,k=2).xf(M,(*c,3)),m,.2)
+        for s,a,b,n0,n1 in((1,2,58,26.5,26.5),(-1,-2,48,-27.5,-36.)):                                            # Gussklaue: zwei Rippen links und rechts vom Tauchrohr
+            c=l*(a+b)/2+nq*(n0+n1)/2;lr=unit(l*(b-a)+nq*(n1-n0));o=fillet([(-(b-a)/2,0),((b-a)/2,0),((b-a)/2-3,24),((b-a)/2-12,29),(-(b-a)/2+7,29),(-(b-a)/2,18)],[1,1,8,8,8,8],20,True);M=np.stack([V3([*lr,0]),V3([0,0,1.]),np.cross(V3([*lr,0]),V3([0,0,1.]))],1);p.add(ext(o,-4.6,4.6,1.8,k=2).xf(M,(*c,3)),m,.2)
         p.add(sdf_geo(lambda x,y,z:smin(s_box(x,y,z,(w[0]+10,w[1]-1,w[2]-2),(4.6,7.5,8),3),smax(s_cap(x,y,z,(w[0]+10,w[1]-1,4),(w[0]+26,w[1]+3,2),9,7),-z-2,1),5),(w[0]-2,w[1]-14,-3),(w[0]+38,w[1]+14,w[2]+9),1.6,tris=560),m,.2)
         dz=zugende(e,w+[10,1,0]-0*d);p+=einsteller(30).xf(aim(unit(w+[10,1,0]-e-[0,0,4.5])*-1),w+[10,1,0])
     elif hebel=='innen':
         w,d=BZ_INNEN;a=V3([-34,-30,6]);p.add(sdf_geo(lambda x,y,z:smax(smin(s_cap(x,y,z,(a[0]+8,a[1]-4,3),(w[0]+6,w[1]+2,w[2]-2),13,8.5),s_cyl(x,y,z,tuple(w+V3([8,-3,-1])),tuple(w),7.6,1.2),3),-z-3,1),(-92,-66,-4),(0,0,30),1.7,tris=1100),m,.2)
         p+=huelse(9,14).xf(aim(d),w-d*1);p.add(lathe([(4.4,12),(5.8,12.6),(5.8,17),(5.0,18),(5.4,24),(4.4,31),(3.6,38)],16,.7).xf(aim(d),w),'gummi')
         q=U(40,36);p.add(rev([(11,6.4),(8.8,7.4),(8.1,9.4),(8.0,13),(7.2,14),(0,14.2)],24).xf(t=(*q,0)),m,.2);p+=P(*bolt(6,10,4,m=SCHR).xf(t=(-22,46,7)).it)
+    elif hebel=='s51h':                                                              # S51 hinten: langer Hebel zeigt nach unten, Stange von vorn (Ende: BZ_HINTEN)
+        R4=rotm((0,0,1),40)[:2,:2];q=R4@U(47,34);hebelwelle(q,R4@U(*BZ_HINTEN[:2]))
     else:
         e=hebelwelle(U(34,-34),U(-10.1,-57.5));w=V3([57.,12.,15.])
         p.add(sdf_geo(lambda x,y,z:smin(s_cap(x,y,z,(50,10,8),(62,14,14),5,4.5),s_cap(x,y,z,(57,14,14),(66,12,14),5.5),4),(40,0,0),(78,26,24),1.5,tris=700),m,.2)
@@ -281,7 +295,7 @@ def engine_case(gears=4):
         for q in((30,-35),(-60,-36),(-120,-29)):d=smin(d,s_cyl(x,y,z,(-14,*q),(9,*q),6.4,1.2),4)                           # Schraubaugen der Gehaeusehaelften unten
         for k in range(5):d=smin(d,s_box(x,y,z,(-28+k*13,-72,96),(1.1,34,7),1),2.5)                                        # Rippen auf dem Getriebedach
         return d
-    p.add(sdf_geo(case,(-60,-216,-66),(62,92,116),2.1,tris=6200),m)
+    p.add(sdf_geo(case,(-60,-216,-66),(62,92,116),2.1,tris=5200,kante=34.),m)
     # ---- linker Deckel: Dichtfuge, Flansch mit Schraubaugen, erhabenes Feld, Trommel mit Gusskehle
     scr=[A_(29,388),A_(107,323),A_(47,266),A_(-90,390),A_(-60,268),A_(-128,300)];sp=lambda q:V3(q)*[-1,1];aus=unary_union([Polygon(sp(Oc))]+[kr_(sp(s),7.4) for s in scr])
     fl=rundum(aus,0,3.2);p.add(ext(inset(fl,.8),-1.,1.,0,k=1).xf(L,(-58.0,0,0)),'gummi');p.add(platte(fl,-1.6,20.2,1.6,3).xf(L,(-59.2,0,0)),m)
@@ -306,12 +320,12 @@ def engine_case(gears=4):
         d=s_ext(s_poly(y,z,OrF),x,34,63.4,11);a=s_ext(_cy(y,z,lm,64.4),x,34,79.4,1.6)
         for q in(L1,L2):a=smin(a,smax(np.abs(x-52)-14.5,s_cap(0*x,y,z,(0,*(lm+(q-lm)*.6)),(0,*q),15,7.2),1.2),4)
         d=smin(d,a,5);d=smin(d,s_ext(_cy(y,z,A_(-15,352),8.2),x,40,65.6,1.2),3);d=smin(d,s_cap(x,y,z,(54,*A_(-74,326)),(56,*A_(-58,322)),13,12),12);return smax(d,h1-y,.8)       # weicher Wulst des Tachoantriebs
-    p.add(sdf_geo(right,(32,-152,-46),(82,84,100),1.6,tris=8600),m)
+    p.add(sdf_geo(right,(32,-152,-46),(82,84,100),1.6,tris=6200,kante=22.),m)
     zz=A_(0,377)[1],A_(0,257)[1];ff=fillet([(h0,zz[1]-5),(h0+15,zz[1]-5),(h0+15,zz[1]+6),(h1+3,zz[1]+6),(h1+3,zz[0]),(h0,zz[0])],[2,3,3,.5,.5,3],20,True);p.add(platte(ff,34,61.4,1.4,3).xf(R_),m);p.add(platte(TGf,50,74.4,2.6,4).xf(R_),m)       # Flansch hinten, Ritzeldeckel
     if gears!=3:                                                                    # Deckel: polierte 45-Grad-Fase, vertieftes Schriftfeld
         c=(80.0,*lm);p.add(rev([(63.6,-1.5),(64.3,-.9),(64.5,0),(64.5,1.6),(63.9,2.3),(56.2,9.8),(55.2,10.2),(54.6,10.2)],128).xf(R_,c),FRAES);p.add(rev([(62.8,-1.6),(62.8,.2)],64).xf(R_,c),'gummi')
         f=ccw(fillet([(-46,-16.5),(46,-16.5),(46,16.5),(-46,16.5)],16.0,9,True)+V3([-1.,-6.5]));T=1.5;r=[(inset(f,-.63),10.2),(inset(f,-.17),10.2-T*.18),(inset(f,.35),10.2-T*.78),(inset(f,.84),10.2-T)]
-        p.add(fluche(circle(54.7,128),10.2,[r[0][0]]).xf(R_,c),m);p.add(clean(grid(np.stack([np.c_[q,np.full(len(q),z)] for q,z in r],1),True,False).flip()).xf(R_,c),FRAES);p.add(fluche(r[-1][0],10.2-T).xf(R_,c),m)
+        p.add(fluche(circle(54.7,128),10.2,[r[0][0]]).xf(R_,c),m);p.add(clean(grid(np.stack([np.c_[q,np.full(len(q),z)] for q,z in r],1),True,False)).xf(R_,c),FRAES);p.add(fluche(r[-1][0],10.2-T,(),3.4).xf(R_,c),m)
         p.add(wort_geo(16.,1.35,.5,71.).xf(t=(-1.,-6.5,8.5)).xf(R_,c),m)
     for q,h in((L1,66.6),(L2,66.6),(A_(-15,352),65)):p+=bolt(6,10.4,3.6,washer=True,typ='slot',m=SCHR,ms=SCHR).xf(R_,(h,*q))
     # Tachowelle: Sockel, weisse Kunststoffmutter, Metallhuelse
@@ -329,10 +343,10 @@ def engine_case(gears=4):
 def welle(o,amp,seed):
     """Kontur minimal unruhig machen (Sandguss)"""
     r=np.random.default_rng(seed);n=len(o);a=np.arange(n)*2*math.pi/n;d=sum(r.uniform(-1,1)*np.sin(k*a+r.uniform(0,6.3)) for k in(2,3,5,7,11))*amp*.5;o=ccw(o);T=np.roll(o,-1,0)-np.roll(o,1,0);return o+T[:,::-1]*[1,-1]/np.linalg.norm(T,axis=1,keepdims=True)*d[:,None]
-def rippe(o,w,kante=1.25,wurzel=2.5,innen=.58,seed=0,n=76,mk='alu',m='motor',schief=.0035):
+def rippe(o,w,kante=1.25,wurzel=2.5,innen=.58,seed=0,n=60,mk='alu',m='motor',schief=.0035):
     """gegossene Kuehlrippe quer zur Zylinderachse: blanke, runde Kante, nach innen dicker (Gussschraege), leicht ungleich. o = Umriss (x,v), w = Mitte"""
     r=np.random.default_rng(400+seed);o=resample(ccw(o),n,True);o=welle(o,.42,seed);c=o.mean(0);w=w+r.uniform(-.28,.28);kx,ky=r.uniform(-schief,schief,2);hz=lambda q,h:np.c_[q,w+h+q[:,0]*kx+q[:,1]*ky]
-    k=kante;e=[(1.1,-k),(.30,-k*.72),(0,-k*.25),(0,k*.25),(.30,k*.72),(1.1,k)];p=P((grid(np.stack([hz(inset(o,d),h) for d,h in e],1),True,False),mk,None));i=c+(o-c)*innen;j=c+(o-c)*.80
+    k=kante;e=[(1.1,-k),(.26,-k*.70),(0,0),(.26,k*.70),(1.1,k)];p=P((grid(np.stack([hz(inset(o,d),h) for d,h in e],1),True,False),mk,None));i=c+(o-c)*innen;j=c+(o-c)*.80
     p.add(grid(np.stack([hz(i,-wurzel),hz(j,-(wurzel+k)*.5),hz(inset(o,1.1),-k)],1),True,False),m);p.add(grid(np.stack([hz(inset(o,1.1),k),hz(j,(wurzel+k)*.5),hz(i,wurzel)],1),True,False),m);return p
 KZ={'stock':dict(n=6,w0=96.,st=12.4,wx=55,wv=62,m=RIPP,h=RIPP,txt=None),'60':dict(n=7,w0=94.,st=10.7,wx=57,wv=64,m=RIPP,h=RIPP,txt='60'),'70':dict(n=8,w0=84.,st=8.6,wx=59,wv=66,m='schwarz',h='alu',txt='70'),
     '90':dict(n=9,w0=84.,st=8.6,wx=62,wv=69,m='schwarz',h='rot',txt='90'),'125':dict(n=10,w0=84.,st=8.6,wx=68,wv=74,m='schwarz',h='messing',txt='125')}
@@ -421,7 +435,7 @@ def carb(kind='stock'):
         d=smin(d,s_cyl(x,yy,z,(-15,-3,-6),(-15,-3,17),6,1.2),3);d=smin(d,s_cyl(x,yy,z,(10,8,4),(24,8,9),4.8,1),2.5);d=smin(d,s_cyl(x,yy,z,(10,-6,-3),(25,-6,-3),5.4,1),2.5)
         d=smin(d,s_cyl(x,y,z,(0,26,0),(0,37,0),18.2,1.4),2);d=smin(d,s_box(x,y,z,(0,31,18.5),(4.6,4.2,7),1.2),1.6)                         # Klemmstutzen vorn
         d=smin(d,s_box(x,yy,z,(17.4,16,-7),(2.2,9,1.2),.8),1.6);return smin(d,s_box(x,yy,z,(-16.4,14,6),(2.4,1.4,12),.8),1.6)
-    p.add(sdf_geo(f,(-30,-38,-20),(30,42,hk+4),1.35,tris=8200),m)
+    p.add(sdf_geo(f,(-30,-38,-20),(30,42,hk+4),1.35,tris=5400),m)
     def bowl(x,y,z):
         yy=y-NEIG*z;r=np.sqrt(x*x+((yy-6)*.95)**2);d=smax(smax(r-23.2,np.sqrt(x*x+(yy-6)**2+(z+17)**2)-28.4,7),z+18.6,1);d=smin(d,smax(r-25.0,np.abs(z+20.4)-1.8,.8),1.6)
         for sx in(1,-1):d=smin(d,s_cyl(x,yy,z,(sx*20.4,sx*12+6,-23),(sx*20.4,sx*12+6,-18.7),4.8,.8),1.6)
@@ -467,11 +481,11 @@ def fork_bridges(ztop=712,zlow=522,m='schwarz'):
     def up(x,y,z):
         X=np.abs(x);d=s_ext(np.sqrt((X-HX)**2+y*y)-23,z,ztop-25,ztop-3,3);d=smin(d,s_ext(np.sqrt(x*x+(y+OFF)**2)-31,z,ztop-22,ztop-1,3),6);t=np.clip(X/HX,0,1);d=smin(d,smax(np.abs(y+OFF*(1-t))*.88-(18-4*t),smax(np.abs(z-ztop+13)-7,X-HX,3),3),8)
         d=smax(d,-(np.sqrt((X-HX)**2+y*y)-16.2),.8);d=smin(d,s_box(X,y,z,(HX+2,-26,ztop-14),(8,7,8),2.5),3);return d
-    p.add(sdf_geo(up,(-112,-82,ztop-28),(112,30,ztop+3),2.2,tris=2000),m)
+    p.add(sdf_geo(up,(-112,-82,ztop-28),(112,30,ztop+3),2.2,tris=1700),m)
     def lo(x,y,z):
         X=np.abs(x);d=s_ext(np.sqrt((X-HX)**2+y*y)-24,z,zlow-20,zlow+20,3);t=np.clip(X/HX,0,1);d=smin(d,smax(np.abs(y+OFF*(1-t))*.88-(20-3*t),smax(np.abs(z-zlow)-13,X-HX,3),4),9);d=smin(d,s_cyl(x,y,z,(0,-OFF,zlow-16),(0,-OFF,zlow+16),27,3),6)
         d=smax(d,-(np.sqrt((X-HX)**2+y*y)-16.2),.8);d=smin(d,s_box(X,y,z,(HX,-28,zlow),(8,8,13),2.5),3);return d
-    p.add(sdf_geo(lo,(-112,-78,zlow-24),(112,30,zlow+24),2.3,tris=2000),m)
+    p.add(sdf_geo(lo,(-112,-78,zlow-24),(112,30,zlow+24),2.3,tris=1700),m)
     for s in(1,-1):p+=bolt(8,13,5).xf(aim((s,0,0)),(s*(HX+9),-27,ztop-14));p+=bolt(8,13,5).xf(aim((s,0,0)),(s*(HX+7),-29,zlow))
     # Steuerrohr-Mutter + Gummikappe
     p.add(lathe([(30,ztop-3),(30,ztop+7),(27,ztop+10),(20,ztop+11),(17,ztop+8),(13,ztop+3),(0,ztop+3)],32,1).xf(t=(0,-OFF,0)),'gummi')
@@ -480,15 +494,14 @@ def fork_bridges(ztop=712,zlow=522,m='schwarz'):
 def fork_lowers(kind='stock',ztub=262,clampz=203):
     """Tauchrohre mit Achsklemmung und Staubmanschette (Teil von fork_lower)"""
     p=P();m={'stock':GABEL,'sport':'schwarz'}[kind]
-    p.add(rev([(20.6,24),(20.5,70),(20.0,90),(20.0,ztub-16),(21.4,ztub-12),(22.6,ztub-9),(22.6,ztub-1),(21.8,ztub),(16.4,ztub)],40),m)                            # gedrehtes Tauchrohr
+    p.add(rev([(20.6,24),(20.5,70),(20.0,90),(20.0,ztub+2),(20.6,ztub+10),(20.6,ztub+20),(16.4,ztub+20)] if kind=='stock' else [(20.6,24),(20.5,70),(20.0,90),(20.0,ztub-16),(21.4,ztub-12),(22.6,ztub-9),(22.6,ztub-1),(21.8,ztub),(16.4,ztub)],40),m)                            # gedrehtes Tauchrohr
     def fuss(x,y,z):
         r=np.sqrt(x*x+y*y);d=smax(r-20.9,np.abs(z-20)-24,4);d=smin(d,s_box(x,y,z,(0,-1,-7),(19,17,20),5),7);d=smin(d,s_cyl(x,y,z,(-22,0,0),(20,0,0),17.5,2.4),6)
         d=smin(d,s_box(x,y,z,(0,-23,-4),(8.5,9,10),3),5);d=smax(d,-(np.sqrt(y*y+z*z)-6.4),.8);return smax(d,-s_box(x,y,z,(0,-24,0),(30,20,1.1),.3),.6)               # Klemmschlitz hinten
     p.add(sdf_geo(fuss,(-26,-36,-30),(26,26,50),1.7,tris=2200),m)
     for z in(118,):p.add(ext(rrect(1.2,150,.5),19.6,20.9,.5,k=1).xf(aim((0,-1,0),(0,0,1)),(0,0,z+12)),m)                                                             # Naht des Gussteils
     if kind=='stock':
-        L=[(20.8,ztub-7),(24.4,ztub-6),(25.6,ztub-3.6),(25.9,ztub+9),(25.2,ztub+13),(23.4,ztub+15),(23.2,ztub+18),(24.0,ztub+20),(24.0,ztub+24),(22.4,ztub+27),(20.4,ztub+33),(18.6,ztub+37),(18.4,ztub+42),(17.2,ztub+44),(16.1,ztub+44)];p.add(rev(fillet(L,.9,40),40),'gummi')
-        p.add(rev([(25.7,ztub+1.4),(26.5,ztub+1.9),(26.5,ztub+4.3),(25.7,ztub+4.8)],36),SCHR,.5)                                                                     # Drahtring um die Manschette
+        L=[(20.4,ztub+13),(24.7,ztub+13),(26.0,ztub+29),(23.9,ztub+29.4),(22.9,ztub+32),(19.0,ztub+45),(18.3,ztub+48.4),(16.1,ztub+48.8)];p.add(rev(fillet(L,[0,1.6,1.8,.8,2,3,1.2,0],20),44),'gummi')
     else:
         pr=[(24,ztub-6)]
         for i in range(11):z=ztub+i*11.5;pr+=[(25.5,z+2),(25.5,z+5),(19.5,z+8.5),(19.5,z+10)]
@@ -496,10 +509,10 @@ def fork_lowers(kind='stock',ztub=262,clampz=203):
         for z in(60,140):p.add(lathe([(21.0,z),(23,z+1),(23,z+6),(21.0,z+7)],30,.4),'rot')
     L=p;p=L.xf(t=(HX,0,0))+L.mir().xf(t=(-HX,0,0));mk=GABEL if kind=='stock' else 'rot'
     for s in(1,-1):                                                                 # Schellen des Schutzblechs: zwei Halbschalen mit Schrauben
-        c=P((lathe([(20.0,clampz-10),(23.6,clampz-10),(23.6,clampz+10),(20.0,clampz+10)],36,1.2),mk,None))
+        c=P((lathe([(20.0,clampz-11),(24.0,clampz-11),(24.4,clampz+4),(24.0,clampz+22),(20.0,clampz+22)],36,1.4),mk,None))
         for a in(1,-1):
-            for q in(1,-1):c.add(ext(fillet([(-4,-10),(11,-7.5),(11,7.5),(-4,10)],[1,4,4,1],20,True),-3.6,3.6,1.1,k=2).xf(aim((s*q,0,0),(0,0,1)),(s*q*4.6,a*27,clampz)) if a*q*s<0 else ext(fillet([(-11,-7.5),(4,-10),(4,10),(-11,7.5)],[4,1,1,4],20,True),-3.6,3.6,1.1,k=2).xf(aim((s*q,0,0),(0,0,1)),(s*q*4.6,a*27,clampz)),mk)
-            c+=bolt(6,10,4,dreh=23+a*31+s*9).xf(aim((s,0,0)),(s*8.2,a*30,clampz));c+=bolt(6,10,4.6,typ='mutter',ueber=5,dreh=a*17+s*5).xf(aim((-s,0,0)),(-s*8.2,a*30,clampz))
+            for q in(1,-1):c.add(ext(fillet([(-4,-14),(11,-9),(11,9),(-4,14)],[1,4,4,1],20,True),-3.6,3.6,1.1,k=2).xf(aim((s*q,0,0),(0,0,1)),(s*q*4.6,a*27,clampz+6)) if a*q*s<0 else ext(fillet([(-11,-9),(4,-14),(4,14),(-11,9)],[4,1,1,4],20,True),-3.6,3.6,1.1,k=2).xf(aim((s*q,0,0),(0,0,1)),(s*q*4.6,a*27,clampz+6)),mk)
+            c+=bolt(6,10,4,dreh=23+a*31+s*9).xf(aim((s,0,0)),(s*8.2,a*30,clampz+6));c+=bolt(6,10,4.6,typ='mutter',ueber=5,dreh=a*17+s*5).xf(aim((-s,0,0)),(-s*8.2,a*30,clampz+6))
         p+=c.xf(t=(s*HX,0,0))
     # Steckachse: SW19, Scheibe D 26, 8 mm Gewinde; Klemmschrauben
     p.add(rev([(6,-HX-26),(6,HX+24)],16).xf(AX),SCHR,.3)
@@ -516,11 +529,11 @@ def feder_(z0,z1,R,r,wind,n=9,per=26,enden=1.1):
 # ================================================================ Federbeine (lokal: oberes Auge = Ursprung, Daempfer entlang -z, L = Augenabstand; x = Seite)
 def shock(kind,L,xs,bauart='feder'):
     """-> dict(o=oberer Teil, u=unterer Teil (Ursprung unteres Auge bei z=-L), f=Feder (zwischen zf0 und zf1), zf=(zf0,zf1)).
-    bauart (nur Serie): 'feder' = offene schwarze Feder (S51 N 1980), 'huelse' = verchromte Huelse oben, schwarzes Rohr unten (S51 B 1987)"""
+    bauart (nur Serie): 'feder' = offene schwarze Feder (S51 N 1980), 'huelse' = verchromte Huelse oben, schwarzes Rohr unten (S51 B 1987), 'schwarz' = dasselbe mit schwarzer Huelse (Schwalbe)"""
     o=P();u=P();f=P();EIS='schwarz'
-    if kind=='stock' and bauart=='huelse':
-        zs=-L*.565;o.add(rev(fillet([(23.0,zs+2.2),(23.6,zs-.4),(24.8,zs-.6),(25.4,zs+.6),(25.4,-26),(23.4,-18.5),(17,-15),(11,-13.6),(11,-12)],[0,.4,.4,.6,3,4,3,0,0],20),56),'chrom');o.add(rev([(23.0,zs+2.2),(23.0,-28)],40).flip(),'schwarz');o.add(rev([(17.4,zs+6),(23.1,zs+6)],36).flip(),'gummi')
-        o.add(rev([(25.42,zs+9),(25.75,zs+9.6),(25.75,zs+10.6),(25.42,zs+11.2)],48),'chrom');zf=(-32,-L*.60)
+    if kind=='stock' and bauart in('huelse','schwarz'):
+        zs=-L*.565;hm='chrom' if bauart=='huelse' else 'schwarz';o.add(rev(fillet([(23.0,zs+2.2),(23.6,zs-.4),(24.8,zs-.6),(25.4,zs+.6),(25.4,-26),(23.4,-18.5),(17,-15),(11,-13.6),(11,-12)],[0,.4,.4,.6,3,4,3,0,0],20),56),hm);o.add(rev([(23.0,zs+2.2),(23.0,-28)],40).flip(),'schwarz');o.add(rev([(17.4,zs+6),(23.1,zs+6)],36).flip(),'gummi')
+        o.add(rev([(25.42,zs+9),(25.75,zs+9.6),(25.75,zs+10.6),(25.42,zs+11.2)],48),hm);zf=(-32,-L*.60)
         u.add(rev(fillet([(0,-L+9),(13,-L+9),(17.4,-L+13),(18.4,-L+18),(18.4,-L*.40),(16,-L*.39),(6.5,-L*.39)],[0,2,4,4,1,1,0],12),40),'schwarz');u.add(rev([(18.5,-L+26),(19.1,-L+26.6),(19.1,-L+30),(18.5,-L+30.6)],36),'schwarz');u.add(rev([(18.45,zs-7),(20.4,zs-6),(20.8,zs-2),(20.0,zs+3)],36),'gummi')
         f.add(feder_(zf[1],zf[0],20.3,1.6,7,5,12),'feder')
     elif kind=='stock':
@@ -552,19 +565,20 @@ def grip(L=122,kind='stock'):
             a0=z0+k*fe;S+=[(a0,16.1,0),(a0+1.4,15.0,1),(a0+fe-3.6,15.0,1),(a0+fe-2.2,16.1,0)]
         S+=[(L-7.6,16.3,0),(L-6.6,18.6,0),(L-5.4,19.3,0),(L-2,19.3,0),(L-.6,18.4,0),(L,16.4,0),(L-.5,9,0),(L-1.2,0,0)];Q=[np.stack([(r+rl*k)*np.cos(a),(r+rl*k)*np.sin(a),np.full(n,z)],1) for z,r,k in S]
     return P((grid(np.stack(Q),False,True).flip(),'gummi',None))
+def sstep_(a,b,x):t=np.clip((np.asarray(x,float)-a)/(b-a),0,1);return t*t*(3-2*t)
 def flachstab(c,b,d,n=14,e=2.6):
     """Stab mit veraenderlichem Querschnitt in der y-z-Ebene: b = halbe Breite in der Ebene, d = halbe Dicke (x)"""
     c=V3(c,float);T=np.gradient(c,axis=0);T/=np.linalg.norm(T,axis=1,keepdims=True);N=np.stack([np.zeros(len(c)),-T[:,2],T[:,1]],1);N/=np.linalg.norm(N,axis=1,keepdims=True);a=np.arange(n)*2*math.pi/n;ca,sa=np.sign(np.cos(a))*np.abs(np.cos(a))**(2/e),np.sign(np.sin(a))*np.abs(np.sin(a))**(2/e);R=c[:,None]+N[:,None]*(ca[None,:]*np.asarray(b)[:,None])[...,None]+V3([1.,0,0])*(sa[None,:]*np.asarray(d)[:,None])[...,None]
     g=loft(list(R));q=g.V[g.T];return g if np.einsum('ij,ij->i',q[:,0]-c.mean(0),np.cross(q[:,1]-c.mean(0),q[:,2]-c.mean(0))).sum()>0 else g.flip()
 @cached
-def lever(m='schwarz',long=1.0,kugel=6.5,breit=7.,dick=3.5):
-    """Handhebel mit Schelle; Klemme bei z=-16 (innen), flacher Hebel (14x7) mit Kugelende laeuft nach aussen vor dem Griff"""
+def lever(m='schwarz',long=1.0,kugel=6.5,breit=7.,dick=3.5,spreiz=0.):
+    """Handhebel mit Schelle; Klemme bei z=-16 (innen), flacher Hebel (14x7) mit Kugelende laeuft nach aussen vor dem Griff; spreiz = Grad, um die der Hebel vom Griff absteht"""
     p=P();pv=V3([-3,33,-22]);ml='plastik' if m=='schwarz' else m
     def per(x,y,z):
         d=smax(np.sqrt(x*x+y*y)-16.6,np.abs(z+20)-9,2);d=smin(d,s_box(x,y,z,(-2.5,22,-22),(7.5,13,8.6),3),5);d=smin(d,s_cyl(x,y,z,(-10.5,33,-22),(5.5,33,-22),8,1.5),3);d=smin(d,s_cap(x,y,z,(-2,28,-32),(-2,34,-44),5.5,5),4);d=smax(d,-s_box(x,y,z,(-3,36,-13),(4.0,15,14),.6),.6)      # Schlitz, in dem der Hebel sitzt
         d=smin(d,s_box(x,y,z,(0,-18.4,-20),(9,4.4,8.4),2),2);return smax(d,-s_box(x,y,z,(20.5-22.5,-22,-20),(.9,9,20),.2),.5)
     p.add(sdf_geo(per,(-20,-28,-54),(20,46,-6),1.6,tris=1800),ml)
-    q=V3([(-3,31,-25),(-3,38,-14),(-3,46,4),(-3,53,34),(-2,52,74),(-2,46,108),(-2,47,132)],float);q[:,2]=pv[2]+(q[:,2]-pv[2])*long;c=spline(q,26);t=np.linspace(0,1,26);w=np.interp(t,[0,.08,.2,.45,.8,.95,1],[6.5,8,7.4,1.*breit,breit*.93,breit*.72,breit*.6]);h=np.interp(t,[0,.12,.3,.9,1],[3.4,3.6,dick,dick*.95,dick*.95]);p.add(flachstab(c,w,h),ml,None if m!='schwarz' else dict(b=None,abrieb=.35))
+    q=V3([(-3,31,-25),(-3,38,-14),(-3,46,4),(-3,53,34),(-2,52,74),(-2,46,108),(-2,47,132)],float);q[:,2]=pv[2]+(q[:,2]-pv[2])*long;w_=rad(spreiz)*sstep_(-20,30,q[:,2]);dy,dz=q[:,1]-pv[1],q[:,2]-pv[2];q[:,1],q[:,2]=pv[1]+dy*np.cos(w_)+dz*np.sin(w_),pv[2]+dz*np.cos(w_)-dy*np.sin(w_);c=spline(q,26);t=np.linspace(0,1,26);w=np.interp(t,[0,.08,.2,.45,.8,.95,1],[6.5,8,7.4,1.*breit,breit*.93,breit*.72,breit*.6]);h=np.interp(t,[0,.12,.3,.9,1],[3.4,3.6,dick,dick*.95,dick*.95]);p.add(flachstab(c,w,h),ml,None if m!='schwarz' else dict(b=None,abrieb=.35))
     e=c[-1]+unit(c[-1]-c[-3])*kugel*.75;p.add(rev(fillet([(0,-kugel)]+[(kugel*math.cos(x),kugel*math.sin(x)) for x in np.linspace(-1.3,1.3,9)]+[(0,kugel)],0),18).xf(aim(unit(c[-1]-c[-3])),e),ml)
     p+=bolt(6,10.4,3.2,typ='slot').xf(aim((1,0,0)),(5.6,33,-22));p+=bolt(6,10,4.4,typ='mutter',washer=False,ueber=2).xf(aim((-1,0,0)),(-10.6,33,-22))
     for z in(-24.5,-15.5):p+=bolt(4,7,3,typ='slot',washer=False).xf(aim((-1,0,0)),(-9.0,-19.6,z))
@@ -591,11 +605,11 @@ THR_CABLE=(V3([-19,30,-24]),unit((-.75,.4,-.5)))
 def bar_frame(pos,out,fwd=(0,1,0)):
     """Matrix/Ort fuer Teile am linken Lenkerende (pos = Griffinnenkante)"""
     return aim(out,fwd),V3(pos,float)
-def mirror_round(d=105):
-    """Rundspiegel mit Stange; lokal: Fuss = Ursprung, Stange z hoch; Glas zeigt nach -y"""
-    p=P();p+=P((join([hexa(17,8,1.,beide=True).xf(rotm((0,0,1),13),(0,0,-2)),rev([(5,-14),(5,-2)],14),rev([(7,6),(6,8),(5,9)],16)]),SCHR,.3));q=[(0,0,4),(0,2,18),(-22,14,62),(-58,20,128),(-66,20,142)];p.add(tube(q,4.0,14,fil=18),'chrom');c=V3([-74,8,156]);M=aim((.10,-1,-.06))
-    p.add(lathe([(d/2-1,3),(d/2+1.6,3.2),(d/2+2.2,6),(d/2+1.8,8.2),(d/2-1.8,8.6)],60,1).xf(M,c),'plastik');b=rev(fillet([(d/2+1.4,6),(d/2-.6,-1),(d*.38,-13),(d*.22,-27),(13,-34),(9,-38),(8,-43),(0,-43)],[0,4,18,18,6,3,1,0],10)[::-1],52);p.add(b.xf(M,c),'plastik')
-    p.add(rev([(d/2-1.4,6.4),(d*.3,7.4),(0,7.8)],60).xf(M,c),'spiegel');p.add(rev([(9.4,-30),(11.4,-29.4),(11.4,-22),(10,-20)],24).xf(M,c),SCHR,.3);return p
+def mirror_round(d=105,weg=None,mitte=(-74,8,156),blick=(.10,-1,-.06),tief=1.):
+    """Rundspiegel mit Stange; lokal: Fuss = Ursprung, Stange z hoch; Glas zeigt nach -y. weg/mitte/blick = eigener Stangenverlauf, Kopfmitte, Blickrichtung; tief < 1 = flachere Schale"""
+    p=P();p+=P((join([hexa(17,8,1.,beide=True).xf(rotm((0,0,1),13),(0,0,-2)),rev([(5,-14),(5,-2)],14),rev([(7,6),(6,8),(5,9)],16)]),SCHR,.3));q=weg or [(0,0,4),(0,2,18),(-22,14,62),(-58,20,128),(-66,20,142)];p.add(tube(q,4.0,16,fil=18,step=7),'chrom');c=V3(mitte,float);M=aim(blick)
+    p.add(lathe([(d/2-1,3),(d/2+1.6,3.2),(d/2+2.2,6),(d/2+1.8,8.2),(d/2-1.8,8.6)],60,1).xf(M,c),'plastik');b=rev(fillet([(d/2+1.4,6),(d/2-.6,-1),(d*.38,-13),(d*.22,-27),(13,-34),(9,-38),(8,-43),(0,-43)],[0,4,18,18,6,3,1,0],10)[::-1]*[1,tief]+[0,6*(1-tief)],52);p.add(b.xf(M,c),'plastik')
+    p.add(rev([(d/2-1.4,6.4),(d*.3,7.4),(0,7.8)],60).xf(M,c),'spiegel');p.add(rev([(9.4,-30),(11.4,-29.4),(11.4,-22),(10,-20)],24).xf(t=(0,0,17*(1-tief))).xf(M,c),SCHR,.3);return p
 def mirror_sport():
     """Lenkerendenspiegel; lokal: Fuss = Ursprung"""
     p=P();p.add(lathe([(0,-12),(5,-12),(5,-2),(8,-2),(8,6),(5,8)],16,.6),'rot');p.add(tube([(0,0,4),(0,4,22),(-34,14,58),(-52,16,70)],4,12,fil=14),'schwarz');o=fillet([(-52,-20),(50,-14),(58,10),(30,24),(-46,20)],[14,14,14,16,14],14,True);c=V3([-76,4,84]);M=aim((.12,-1,-.05))
@@ -604,12 +618,12 @@ def mirror_sport():
 # ================================================================ Leuchten (lokal: Achse z = Leuchtrichtung, y = oben)
 def headlight(kind='stock',R=74):
     """Scheinwerfer; Ursprung = Mitte Streuscheibe hinten (Ringebene), Topf nach -z. led = moderner LED-Einsatz"""
-    p=P();pot=[(0,-92),(24,-91.5),(44,-86),(58,-73),(66,-55),(69,-34),(69.6,-23.5),(74.6,-22),(75.2,-18),(75.2,-8),(73,0),(70,1)];p.add(rev(fillet(pot,[0,0,16,22,22,22,.8,1.4,1,1,1,0],12),64),'plastik')
-    p.add(rev(fillet([(R-1.5,-13),(R+2.8,-13),(R+3.6,-11),(R+4.2,-3),(R+2.4,4.6),(R-2.4,9.4),(R-6.4,9.8),(R-7.8,7.6),(R-8.2,2)],[0,.8,3,12,10,7,1.6,1.2,0],10),72),'chrom')
+    p=P();pot=[(0,-92),(24,-91.5),(44,-86),(58,-73),(66,-55),(69,-34),(69.6,-23.5),(74.6,-22),(75.2,-18),(75.2,-8),(73,0),(70,1)];p.add(rev(fillet(pot,[0,0,16,22,22,22,.8,1.4,1,1,1,0],20),52),'plastik')
+    p.add(rev(fillet([(R-1.5,-13),(R+2.8,-13),(R+3.6,-11),(R+4.2,-3),(R+2.4,4.6),(R-2.4,9.4),(R-6.4,9.8),(R-7.8,7.6),(R-8.2,2)],[0,.8,3,12,10,7,1.6,1.2,0],15),60),'chrom')
     r0=R-6.5;p.add(rev([(r0+.2,-9 if kind!='stock' else -.8),(R-7.6,2.6)],56).flip(),'plastik')        # Wand hinter dem Chromring
     if kind=='stock':
-        n=16;rf=[(r0*(i/n),-46+46*(i/n)**2) for i in range(1,n+1)];rf[0]=(6.2,-45.9);p.add(rev([(r,h) for r,h in rf],56).flip(),'licht_vorn',0.0);p.add(lathe([(6.5,-46),(6.5,-30),(8,-28.6),(8.6,-22),(7.6,-15),(4.6,-10.6),(0,-9.4)],22,2.),'licht_vorn',b=1.0)
-        ds=[(r0*t,8.*math.sqrt(max(0,1-(t*.93)**2))+.4) for t in np.linspace(1,0,12)];g=rev(ds,56);g.UV=g.V[g.T][:,:,:2]/100.;p.add(g,'glas',1.0)
+        n=12;rf=[(r0*(i/n),-46+46*(i/n)**2) for i in range(1,n+1)];rf[0]=(6.2,-45.9);p.add(rev([(r,h) for r,h in rf],48).flip(),'licht_vorn',0.0);p.add(lathe([(6.5,-46),(6.5,-30),(8,-28.6),(8.6,-22),(7.6,-15),(4.6,-10.6),(0,-9.4)],22,2.),'licht_vorn',b=1.0)
+        ds=[(r0*t,8.*math.sqrt(max(0,1-(t*.93)**2))+.4) for t in np.linspace(1,0,9)];g=rev(ds,48);g.UV=g.V[g.T][:,:,:2]/100.;p.add(g,'glas',1.0)
     else:
         p.add(cap(circle(r0,48),-8),'plastik');p.add(lathe([(r0-12,-7),(r0-12,-1.5),(r0-3,-1.5),(r0-3,-7)][::-1],56,1),'licht_vorn',b=.75)
         for x,y in((0,17),(0,-17)):
@@ -642,10 +656,10 @@ def headlight_mask():
     return p
 def blinker(front=True,ring=True):
     """runder Blinker: Ursprung = Stielanschluss seitlich im Gehaeuse; Lichtachse +z, Glas bei z~20"""
-    p=P();p.add(rev(fillet([(0,-45),(10,-45),(14.4,-42.5),(15.6,-33),(16.4,-25),(21,-15.5),(31,-6),(37,.5),(40,6.4),(40.4,9),(40.4,15.4),(39.4,16.6),(38,16.6)],[0,1.5,2.4,8,8,14,14,8,3,1,.6,.4,0],10),40),'plastik')
-    pr=[(38.4,15.8),(39.2,16.4),(39.2,18.4),(38.6,19),(38.6,25.4),(37.8,27.6),(36.0,28.6)];R0=36.;n=11
+    p=P();p.add(rev(fillet([(0,-45),(10,-45),(14.4,-42.5),(15.6,-33),(16.4,-25),(21,-15.5),(31,-6),(37,.5),(40,6.4),(40.4,9),(40.4,15.4),(39.4,16.6),(38,16.6)],[0,1.5,2.4,8,8,14,14,8,3,1,.6,.4,0],24),32),'plastik')
+    pr=[(38.4,15.8),(39.2,16.4),(39.2,18.4),(38.6,19),(38.6,25.4),(37.8,27.6),(36.0,28.6)];R0=36.;n=9
     for i in range(n):r=R0-(i+1)*R0/(n+.5)*.96;h=28.6+8.4*(1-(r/R0)**2);pr+=[(r+2.2,h-.55),(r+1.0,h+.35)] if i<n-1 else [(r+2.2,h-.4)]
-    p.add(rev(pr+[(0,37.2)],40),'blinker')
+    p.add(rev(pr+[(0,37.2)],30),'blinker')
     for s in(1,-1):p.add(rev([(4.2,26),(4.2,31.4),(3.4,32.4),(2.6,32.4),(2.4,30)],12).xf(t=(s*30.5,0,0)),'blinker');p+=P(*bolt(3,5,1.6,typ='slot',washer=False).xf(t=(s*30.5,0,30)).it)
     p.add(rev([(38.6,14.6),(39.8,14.9),(39.8,16.2),(38.6,16.4)],40),'gummi');return p
 def stalk(a,b,r=6,m='chrom'):
@@ -658,7 +672,7 @@ def taillight():
     n=96;a=np.arange(n)*2*math.pi/n;ker=np.exp(-((((np.arange(n)/n*12)%1)-.5)/.17)**4);S=[(0,20,0),(1,33,0),(4,40,0),(9,46.5,.5),(14,50.5,1),(20,52.4,1),(34,53.2,1),(39,53.4,1),(41,53.4,0),(46,53.4,0),(47,52.4,0),(47,50,0)];Q=[np.stack([(r-3*k*ker)*np.cos(a),(r-3*k*ker)*np.sin(a),np.full(n,z)],1) for z,r,k in S]
     p=P((grid(np.stack(Q),False,True).flip(),'plastik',None));p.add(rev([(0,-.0),(20,0)],24).flip(),'plastik');p.add(rev([(51.4,46.2),(53.0,46.6),(53.0,48.6),(51.4,49)],56),'gummi')
     pr=fillet([(50.4,48),(51.2,49),(51.2,61),(49.8,62.6),(48.8,63),(48.8,76),(47.4,77.6),(46.2,78),(46.2,87),(44.4,90),(41,91)],[0,.6,1.2,.5,.6,1.2,.5,.6,2,2,0],20);rg=[(41-i*4.1+(.0 if i%2 else 1.6),91.2+(.9 if i%2 else 0)+i*.10) for i in range(1,10)]
-    p.add(rev(list(map(tuple,pr))+rg+[(0,92.6)],64),'licht_hinten')
+    p.add(rev(list(map(tuple,pr))+rg+[(0,92.6)],52),'licht_hinten')
     # Rueckstrahler 60x25 mit Pyramidenraster
     B=[]
     for i in range(12):
@@ -666,7 +680,7 @@ def taillight():
             x,y=-27.5+i*5,-10+j*5;s=2.4;B.append(grid(np.stack([V3([(x-s,y-s,93.0),(x+s,y-s,93.0),(x+s,y+s,93.0),(x-s,y+s,93.0)]),V3([(x,y,95.0)]*4)],1),True,False))
     p.add(clean(join(B)),'licht_hinten',.5);p.add(ext(rrect(63,28,2.4),90,93.1,.8,k=2,bot=False),'licht_hinten',.3)
     for k in range(10):
-        t=rad(k*36+18);p.add(ext(rrect(1.6,12,.6),0,1.1,.5,k=1).xf(aim((math.cos(t),math.sin(t),0),(0,0,1)),(48.7*math.cos(t),48.7*math.sin(t),69.5)),'licht_hinten')
+        t=rad(k*36+18);p.add(ext(V3([(-.8,-6),(.8,-6),(.8,6),(-.8,6)]),0,1.1,.4,k=1).xf(aim((math.cos(t),math.sin(t),0),(0,0,1)),(48.7*math.cos(t),48.7*math.sin(t),69.5)),'licht_hinten')
     for s in(1,-1):p.add(rev([(6.6,86),(6.6,94),(5.4,95.4),(3.8,95.4),(3.6,92)],18).xf(t=(0,s*27.5,0)),'licht_hinten');p+=P(*bolt(4,6.8,2.2,typ='slot',washer=False).xf(t=(0,s*27.5,92)).it)
     return p
 def speedo_pod(ring='chrom'):
@@ -723,25 +737,35 @@ def plate(w=130,h=130):
     o=rrect(w,h,9,20);p=P();g=ext(o,-.6,.6,.3,k=1);p.add(g,'stahl');c=cap(inset(ccw(o),.5),.75);c.UV=c.V[c.T][:,:,:2]/[w,-h]+.5;p.add(c,'schild')
     for x in(-32,32):p+=bolt(5,9,3,typ='hex').xf(t=(x,h/2-12,.7))
     return p
+def rundum_(R,L1,H,x=49.):
+    """Trennnaht des glatten Kettenkastens (Linie rundum)"""
+    a=np.radians(np.linspace(90,270,30));o=np.concatenate([np.stack([R*np.cos(a),R*np.sin(a)],1),[(L1-14,-H-1),(L1-2,-H+8),(L1-2,H-10),(L1-14,H-1)]]);return np.c_[np.full(len(o),x),o*[1,1]]
 @cached
-def chaincase(L1=101,zt=52,zb=-55):
-    """Kettenkasten rechts, Ursprung = Hinterachse, x 36..64; Schlauchstutzen vorn bei y=L1"""
-    p=P()
+def chaincase(L1=101,zt=52,zb=-55,R=79.,glatt=False,m=KASTEN):
+    """Kettenkasten rechts, Ursprung = Hinterachse, x 36..64; Schlauchstutzen vorn bei y=L1. R = Aussenradius hinten, glatt = ohne Vertiefung und Schauloch (S51 Serie)"""
+    p=P();H=66+(R-79)*1.9
     def f(x,y,z):
-        r=np.sqrt(y*y+z*z);d2=smin(r-79,np.maximum(np.abs(y-L1*.5)-L1*.5,np.abs(z+1)-66),14);d=s_ext(d2,x,36,64,6);d=smax(d,-smax(np.abs(d2+5.5)-1.2,np.abs(x-64.4)-1.6,.6),.8);d=smax(d,-s_ext(r-54,x,61.8,80,1),1.6);d=smax(d,-s_ext(r-26,x,30,80,1),1)
-        d=smax(d,-smax(np.abs(x-49)-.6,-(d2+1.6),.3),.5)                              # Trennnaht der Haelften
-        d=smax(d,-s_ext(s_poly(y,z,np.stack([L1*.62+22.5*np.sign(np.cos(np.arange(24)*math.pi/12))*np.abs(np.cos(np.arange(24)*math.pi/12))**.8,10*np.sin(np.arange(24)*math.pi/12)],1)),x,60,80,.6),.8)      # ovales Schaufenster
+        r=np.sqrt(y*y+z*z);d2=smin(r-R,smax(np.abs(y-L1*.5)-L1*.5,np.abs(z+1)-H,.1+(R-79)),14);d=s_ext(d2,x,36,64,11 if glatt else 6);d=d if glatt else smax(d,-smax(np.abs(d2+5.5)-1.2,np.abs(x-64.4)-1.6,.6),.8);d=d if glatt else smax(d,-s_ext(r-54,x,61.8,80,1),1.6);d=smax(d,-s_ext(r-26,x,30,80,1),1)
+        if not glatt:d=smax(d,-smax(np.abs(x-49)-.6,-(d2+1.6),.3),.5)                              # Trennnaht der Haelften
+        if not glatt:d=smax(d,-s_ext(s_poly(y,z,np.stack([L1*.62+22.5*np.sign(np.cos(np.arange(24)*math.pi/12))*np.abs(np.cos(np.arange(24)*math.pi/12))**.8,10*np.sin(np.arange(24)*math.pi/12)],1)),x,60,80,.6),.8)      # ovales Schaufenster
         for h in(zt,zb):d=smin(d,s_box(x,y,z,(50,L1+4,h),(12,9,14),5),3)
         return d
-    p.add(sdf_geo(f,(34,-84,-84),(67,L1+16,84),1.9,tris=5200),KASTEN);p.add(ext(superell(22.8,10.3,2.6,28),59.4,61.6,.8,k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]]),(0,L1*.62,0)),'gummi')
-    for y,z in((L1*.93,33),(L1*.93,-36),(30,66),(30,-67)):p+=bolt(5,8.6,3,typ='slot').xf(AX,(63.4,y,z))
+    p.add(sdf_geo(f,(34,-R-5,-R-5),(67,L1+16,R+5),1.9,tris=2200 if glatt else 5200,kante=28. if glatt else None),m);glatt and p.add(sweep(rundum_(R,L1,H),V3([(-.7,-.7),(.7,-.7),(.7,.7),(-.7,.7)]),closed=True,up=(1,0,0)),'gummi')
+    if not glatt:p.add(ext(superell(22.8,10.3,2.6,28),59.4,61.6,.8,k=1).xf(V3([[0,0,1.],[1,0,0],[0,1,0]]),(0,L1*.62,0)),'gummi')
+    for y,z in((L1*.93,33),(L1*.93,-36),(30,H),(30,-H-1)) if not glatt else ((L1*.90,46),(L1*.90,-44),(-R*.55,-R*.64),(L1*.25,-H+9)):p+=bolt(5,8.6,3,typ='slot').xf(AX,(63.4,y,z))
     return p
-def chainhose(a,b,sag=0,n=11):
-    """Gummischlauch mit Faltenbalg am hinteren Ende (a hinten)"""
-    a=V3(a,float);b=V3(b,float);m=(a+b)/2+[0,0,-sag];c=spline([a,a+(b-a)*.25+[0,0,-sag*.7],m,b],12);L=np.linalg.norm(np.diff(c,axis=0),axis=1).sum();r=[(0,15)]
-    s=4
-    for i in range(n):r+=[((s)/L,15.3),((s+2.6)/L,18.8),((s+4.6)/L,18.8),((s+7.2)/L,15.3)];s+=8.2
-    r+=[((s+3)/L,14.2),(1-18/L,14.2),(1-16/L,16.5),(1,16.5)];g=tube(c,V3(r),14,caps='flat');return P((g,'gummi',None))
+def chainhose(a,b,sag=0,n=5,weg=None,rf=20.5,flansch=22.):
+    """Kettenschutzschlauch: am Kettenkasten (a, hinten) n dicke Falten, dann glatt und schlanker werdend, am Motor (b) ein dicker Bund. weg = Zwischenpunkte, rf = Faltenradius"""
+    a=V3(a,float);b=V3(b,float);m=(a+b)/2+[0,0,-sag];c=spline([a]+(list(weg) if weg is not None else [a+(b-a)*.25+[0,0,-sag*.7],m])+[b],27);L=np.linalg.norm(np.diff(c,axis=0),axis=1).sum();r=[(0,rf*.78),(3/L,rf*.80)];s=4.
+    for i in range(n):
+        k=rf*(1-.018*i)
+        for u,q in((0,.80),(2.0,.93),(4.6,1.),(7.4,1.),(9.6,.93),(11.4,.80)):r.append(((s+u)/L,k*q))
+        s+=12.
+    e=s/L;r0=rf*.80;r+=[(e+.02,r0*.97),(e+.10,r0*.90),(e+(1-e)*.45,r0*.80),(1-34/L,r0*.80),(1-22/L,r0*.86),(1-15/L,flansch*.90),(1-13/L,flansch*.985),(1-10/L,flansch),(1-3/L,flansch),(1-.8/L,flansch*.975),(1,flansch*.93)]
+    p=P((tube(c,V3(sorted(r)),14,caps='flat'),'gummi',dict(b=None,abrieb=.22)))
+    for x in(1-7.5/L,):                                                             # umlaufende Pressnaht am Bund
+        i=int(x*26);p.add(rev([(flansch-.2,-.8),(flansch+.7,-.4),(flansch+.7,.4),(flansch-.2,.8)],30).xf(aim(c[i+1]-c[i]),c[i]+(c[i+1]-c[i])*(x*26-i)),'gummi')
+    return p
 @cached
 def footpeg(L=105,m='gummi',art='laengs'):
     """Fussraste D 32, Achse z (aussen), Ursprung innen: 12 Laengsrillen, Bund D 50 innen und aussen ('ringe' = alte Ringform)"""
@@ -749,7 +773,7 @@ def footpeg(L=105,m='gummi',art='laengs'):
         pr=[(9,0),(9,8),(16,9),(16,13)];nr=max(4,int((L-26)/9));st=(L-26)/nr
         for i in range(nr):z=14+i*st;pr+=[(16.4,z),(16.4,z+st*.62),(14.0,z+st*.7),(14.0,z+st*.95)]
         return P((rev(pr+[(16.4,L-10),(19.5,L-8.5),(19.5,L-2),(17,L),(0,L)],18),m,None))
-    n=72;a=np.arange(n)*2*math.pi/n;k6=np.arange(n)%6;ri=np.where(k6<4,1.,0.);S=[(0,9,0),(7,9,0),(8,23.6,0),(9,24.6,0),(12.4,24.6,0),(13.6,23.6,0),(15.4,17,0),(17,16.2,0),(18.2,16.,1)]
+    n=60;a=np.arange(n)*2*math.pi/n;k6=np.arange(n)%6;ri=np.where(k6<4,1.,0.);S=[(0,9,0),(7,9,0),(8,23.6,0),(9,24.6,0),(12.4,24.6,0),(13.6,23.6,0),(15.4,17,0),(17,16.2,0),(18.2,16.,1)]
     f=max(2,int((L-34)/24));st=(L-15.6-18.2)/f
     for i in range(f):z=18.2+i*st;S+=[(z+.9,16.,1),(z+st-1.4,16.,1)]+([(z+st-.9,14.6,0),(z+st,14.6,0)] if i<f-1 else [])
     S+=[(L-15,16.2,0),(L-13.4,17,0),(L-11.6,23.6,0),(L-10.4,24.6,0),(L-4,24.6,0),(L-1.6,23.4,0),(L,20.6,0),(L+.6,8,0),(L+.6,0,0)];Q=[np.stack([(r-2.1*(1-ri)*k)*np.cos(a),(r-2.1*(1-ri)*k)*np.sin(a),np.full(n,z)],1) for z,r,k in S];return P((grid(np.stack(Q),False,True).flip(),m,dict(b=None,abrieb=.3) if m=='gummi' else None))

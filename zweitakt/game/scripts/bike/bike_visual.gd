@@ -16,15 +16,15 @@ const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "re
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
 ## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer 4 Riefen entlang U), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz | Rostneigung, blanke Kanten, truebe Flecken, Korn (mm)
 const PALETTE := [
-	[Color(.90, .90, .915), 1.0, .045, 3, .10, 1.0, .02, .30, .60, .5, .45, .0, .16, .4],      # chrom
-	[Color(.604, .62, .635), .62, .54, 0, 1.15, 1.0, .24, .10, 1.0, .5, .0, .8, .0, .6],         # motor (Sandguss, hell und kuehl)
+	[Color(.90, .90, .915), 1.0, .045, 3, .07, 1.0, .02, .30, .60, .5, .45, .0, .13, .4],      # chrom
+	[Color(.725, .745, .765), .88, .41, 0, .62, 1.5, .26, .12, 1.0, .5, .0, .8, .0, .4],         # motor (Guss, hell und kuehl)
 	[Color(.80, .81, .82), 1.0, .30, 4, .16, 1.0, .10, .25, .85, .5, .0, .5, .10, .2],            # alu
 	[Color(.70, .70, .69), 1.0, .36, 3, .25, 1.0, .12, .30, .95, .5, .65, .4, .14, .4],           # stahl (verzinkt)
 	[Color(.063, .067, .073), .0, .19, 2, .05, 1.0, .05, .22, .85, .55, .32, .8, .0, .5],         # schwarz (Rahmenlack)
 	[Color(.169, .173, .180), .0, .46, 2, .55, 1.0, .14, .14, .8, .45, .0, .35, .0, .5],          # plastik
 	[Color(.150, .150, .150), .0, .78, 2, .9, 1.0, .20, .06, .95, .40, .0, .3, .0, .5],           # gummi
-	[Color(.215, .219, .226), .0, .84, 2, 1.1, 1.0, .16, .06, 1.0, .38, .0, .2, .0, .5],          # reifen
-	[Color(.105, .108, .114), .0, .43, 1, .46, 1.0, .20, .06, .75, .55, .0, .2, .0, .9],          # sitz
+	[Color(.178, .183, .192), .0, .80, 2, 1.1, 1.0, .16, .06, .85, .40, .0, .2, .0, .5],          # reifen
+	[Color(.105, .108, .114), .0, .31, 1, .30, 1.0, .14, .06, .60, .64, .0, .2, .0, .9],          # sitz
 	[Color(.82, .825, .835), 1.0, .20, 4, .10, 1.0, .08, .18, .75, .5, .15, .3, .12, .2],         # felge
 	[Color(.075, .076, .08), .0, .24, 2, .06, 1.0, .06, .14, .8, .55, .45, .6, .0, .5],           # feder
 	[Color(.62, .035, .03), .75, .27, 3, .15, 1.0, .06, .16, .6, .5, .0, .5, .0, .4],            # rot (eloxiert)
@@ -45,14 +45,14 @@ const PALETTE := [
 	[Color(.33, .27, .20), .0, .90, 2, .5, 1.0, .10, .0, .9, .35, .0, .0, .0, .5],                # hitzeband
 	[Color(.72, .72, .715), 1.0, .32, 3, .25, 1.0, .10, .25, .9, .5, .5, .5, .14, .4],            # schraube (B = Zustand)
 	[Color(.74, .63, .37), 1.0, .36, 3, .20, 1.0, .12, .20, .9, .5, .5, .5, .10, .4],             # gelbzink
-	[Color(.427, .44, .451), .50, .58, 0, .70, 1.0, .20, .08, .95, .5, .0, .6, .0, .6],           # zinkguss (Vergaser)
+	[Color(.52, .535, .545), .74, .52, 0, .55, 1.5, .22, .10, .95, .5, .0, .6, .0, .4],           # zinkguss (Vergaser)
 	[Color(.647, .659, .667), .85, .42, 4, .42, 1.0, .10, .18, .85, .5, .0, .5, .0, .2],          # gabelalu
 	[Color(.78, .79, .80), 1.0, .25, 4, .42, 1.0, .10, .15, .8, .5, .0, .5, .0, .2],              # gefraest
-	[Color(.53, .535, .54), .52, .66, 0, 1.15, 1.0, .18, .04, 1.0, .5, .0, .7, .0, .6],           # rippen
-	[Color(.33, .325, .32), .45, .60, 0, 1.35, 1.0, .20, .06, 1.0, .5, .35, .7, .0, .7],          # grauguss
+	[Color(.66, .67, .68), .74, .56, 0, .80, 1.4, .20, .04, 1.0, .5, .0, .8, .0, .45],           # rippen
+	[Color(.50, .50, .50), .66, .54, 0, 1.0, 1.2, .20, .06, 1.0, .5, .35, .7, .0, .6],          # grauguss
 	[Color(.14, .14, .145), .55, .42, 3, .25, 1.0, .12, .15, .9, .5, .5, .6, .0, .4],             # bruenier
 	[Color(.36, .35, .34), .90, .36, 3, .25, 1.0, .12, .15, .95, .5, .7, .6, .0, .4],             # kette
-	[Color(.120, .120, .124), .0, .60, 2, .9, 1.0, .16, .10, 1.0, .42, .0, .3, .0, .5],           # kasten
+	[Color(.120, .120, .124), .0, .52, 2, .8, 1.0, .16, .10, .65, .45, .0, .3, .0, .5],           # kasten
 	[Color(.105, .105, .108), .0, .40, 2, .12, 1.0, .10, .08, .85, .48, .0, .0, .0, .5],          # kabel
 	[Color(.070, .072, .076), .0, .34, 0, .55, 1.0, .12, .05, .95, .50, .9, .6, .0, .6]]          # naht (Schweissnaht unter Rahmenlack)
 const ANBAU := ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "extra"]
@@ -111,7 +111,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 
 ## Lachgas und Rakete stehen auf dem Serientraeger: ohne ihn bleibt er stehen, auf Koffer oder Box wandern sie nach oben
 func _traeger() -> void:
-	var e := str(varianten.get("extra", "ohne")); var k: Node3D = kn.get("extra__" + e); if k == null: return
+	var e := str(varianten.get("extra", "ohne")); var k: Node3D = kn.get("extra__" + e); if k == null or e == "ohne": return   # extra__ohne = Gummigurt am Traeger
 	k.position = (_ruhe["extra__" + e] as Transform3D).origin; var g := str(varianten.get("gepaeck", "stock")); if g == "stock": return
 	if anbau and anbau.has_method("teile"):
 		for t: Node3D in anbau.teile("gepaeck"):
@@ -197,6 +197,7 @@ func zeige(slot: String, v: String) -> void:
 		var q := k.split("__"); if q.size() == 3 and slot == "daempfer": continue
 		(kn[k] as Node3D).visible = q[1] == netz
 	if slot in ["kennzeichen", "kotfluegel"] and kn.has("kennzeichen__stock__arm"): (kn["kennzeichen__stock__arm"] as Node3D).visible = varianten.get("kennzeichen", "stock") == "stock" and varianten.get("kotfluegel", "stock") != "stock"   # Halter braucht am kurzen Blech einen Ausleger
+	if slot in ["ruecklicht", "blinker"] and kn.has("heckbock"): (kn["heckbock"] as Node3D).visible = varianten.get("ruecklicht", "stock") == "stock" or varianten.get("blinker", "stock") == "stock"   # Haltearme unter der Bank: ohne Ruecklicht und Blinker ist das Heck ganz frei
 	match slot:
 		"felgen": _felge_faerben()
 		"lenker", "spiegel": _lenker_setzen()
@@ -232,7 +233,7 @@ func _material_bauen() -> void:
 	var f := _res(ORT + "tex/material.png"); var dek := _res(ORT + "tex/dekor_%s.png" % bike)
 	mats.teil = _shader("teil", {fein = f}); _palette({})
 	mats.lack = _shader("lack", {fein = f, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {fein = f, dekor_an = 0.0})
-	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4})
+	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4, ringe = 1.0})
 	mats.glas = _shader("glas", {fein = f})
 	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
 	mats.carbon = _shader("carbon", {fein = f})
@@ -258,7 +259,7 @@ func farben(c: Dictionary) -> void:
 		var m := mats[k] as ShaderMaterial; var grau := f.s < .12 and f.v > .42
 		m.set_shader_parameter("farbe", f); m.set_shader_parameter("glimmer", 1.0 if art in ["metallic", "perl"] or (art == "" and grau and f.v < .93) else 0.0); m.set_shader_parameter("matt", 1.0 if art == "matt" else 0.0)
 		m.set_shader_parameter("perl", .75 if art == "perl" else 0.0); m.set_shader_parameter("perlfarbe", Color.from_hsv(fposmod(f.h + .28, 1.0), minf(1.0, f.s + .25), clampf(f.v, .35, .8)))
-		m.set_shader_parameter("dekor_dunkel", 1.0 if f.get_luminance() > .52 else 0.0)
+		m.set_shader_parameter("dekor_dunkel", 1.0 if f.get_luminance() > .52 and not bike in ["s51", "s50", "s51e", "habicht"] else 0.0)   # S-Reihe: Folie mit eigenem dunklen Schatten
 	_felge_faerben()
 
 func _felge_faerben() -> void:

@@ -6,7 +6,6 @@ from shapely.ops import unary_union
 from shapely.affinity import affine_transform
 from shapely.prepared import prep
 from wz_lib import *
-from wz_mm import bogen_m
 SD=json.load(open(OUT+'/tex/schilder.json'))
 ANT=srgb('#2b2d30');ANT2=srgb('#1c1d1f');GOLD=srgb('#ffa900');ROT=srgb('#c00d26')
 def geoms(P):return [q for q in (P.geoms if hasattr(P,'geoms') else [P]) if q.geom_type=='Polygon' and q.area>1e-6] if not P.is_empty else []
@@ -190,12 +189,10 @@ def aussentisch(b,x,y,rz,hz,cs=srgb('#8a5c36'),l=1.5):
         for sx in(-l*.36,l*.36):
             b.box(sx-.03,sx+.03,-.34,.34,.685,.72,'lack',ANT);b.zug(rund([V(sx,-.84,.41),V(sx,-.42,.41),V(sx,-.30,.70)],.1),.022,'lack',ANT,7);b.zug(rund([V(sx,.84,.41),V(sx,.42,.41),V(sx,.30,.70)],.1),.022,'lack',ANT,7)
             for s in(-1,1):b.rohr((sx,s*.60,.42),(sx,s*.62,0),.022,'lack',ANT,7);b.box(sx-.05,sx+.05,s*.62-.05,s*.62+.05,0,.012,'lack',ANT)
-def muelleimer(b,x,y,rz,z,c=ANT,h=1.18,schrift_='mcd_danke',m=True,innen=False):
+def muelleimer(b,x,y,rz,z,c=ANT,h=1.18,schrift_='mcd_danke',innen=False):
     """Moderner Abfallbehaelter mit Klappe, Front -Y"""
     with b.at(T(x,y,z,rz)):
         b.box(-.27,.27,-.27,.27,.04,h,'lack_matt',c,bev=.02);b.box(-.23,.23,-.23,.23,0,.05,'lack_matt',ANT2);b.box(-.18,.18,-.285,-.262,h-.36,h-.16,'lack',srgb('#0e0e0f'));b.box(-.165,.165,-.292,-.283,h-.35,h-.17,'metall',(.8,.8,.8),bev=.003);b.box(-.29,.29,-.29,.29,h,h+.035,'holz_glatt' if innen else 'lack',srgb('#c7a06b') if innen else GOLD,bev=.008);tafel(b,schrift_,-.22,.22,h-.56,h-.475,-.274)
-        if m:
-            with b.at(T(0,-.276,.34)):b.platte(bogen_m(.18),.006,'lack',GOLD,rueck=False)
 def poller(b,x,y,z,h=1.,r=.06,c=GOLD,band=True):b.dreh([(r*1.6,0),(r*1.6,.02),(r,.03),(r,h-.03),(r*.7,h),(0,h+.008)],'lack',c,14,(x,y,z));band and b.dreh([(r+.003,h-.28),(r+.003,h-.16)],'lack',ANT2,14,(x,y,z))
 def lampe(b,x,y,z,h,rz=0,arme=1,c=ANT,name='mast',farbe='#fff0da',r=17.,e=12.,aus=.9):
     """Parkplatzleuchte: konischer Mast mit flachem LED-Kopf"""

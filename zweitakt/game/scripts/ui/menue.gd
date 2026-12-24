@@ -15,7 +15,7 @@ func bauen() -> void:
 	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Hilfen.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
 	_links.add_child(B.luft(14)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(600, 54); _links.add_child(_erkl); _links.add_child(B.fuell()); (_links.get_child(-1) as Control).size_flags_stretch_ratio = .5
 	if da: _karte = _moped_karte(); _karte.size_flags_vertical = SIZE_SHRINK_END; r.add_child(_karte)
-	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version", "1.0")), "hinweis", Stil.TEXT3))
+	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0"))), "hinweis", Stil.TEXT3))
 func _passe() -> void: super(); if _platz: var eng := size.y < 960.0; _logo.scale = Vector2.ONE * (.8 if eng else 1.0); _platz.custom_minimum_size.y = 118.0 if eng else 150.0
 func _punkt(t: String, h: String, tu: Callable, sym: String, g: int) -> void:
 	var m := B.MenueZeile.new(t, h, g, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h if not m.disabled else "Kommt mit dem Mehrspieler-Teil."); _liste.add_child(m)

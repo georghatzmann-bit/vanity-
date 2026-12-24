@@ -1,6 +1,7 @@
 extends Node
 ## Spielablauf: Start -> Laden -> Menue ueber laufender Stadt -> Fahrt. Verbindet die Module, enthaelt selbst keine Spielregeln.
 const WORLD := preload("res://scripts/world/world.gd")
+const Startklar := preload("res://scripts/core/startklar.gd")
 const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
@@ -32,29 +33,49 @@ var _km_from := Vector3.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().auto_accept_quit = false
+	get_tree().auto_accept_quit = false; Startklar.anfang(); add_child(Startklar.new())
 	if ResourceLoader.exists(P.input): load(P.input).setup()
-	_apply_window()
+	_apply_window(); var grund := Startklar.hindernis()
+	if grund != "": Startklar.meldung(self, grund, _start if grund == "ohne_karte" else Callable())
+	else: _start()
+
+func _start() -> void:
 	for k in ["sfx", "music", "ambience", "economy"]: _mk(k)
 	ui = _mk("ui")
 	if ui:
 		_link("start_new", _on_new); _link("continue_game", _on_continue); _link("start_multiplayer", _on_multi); _link("quit_to_menu", _to_menu)
 	Events.request_pause.connect(func(on: bool): get_tree().paused = on and not _online())
-	_menu_cam = Camera3D.new(); _menu_cam.fov = 42; _menu_cam.near = .05; _menu_cam.far = 6000; add_child(_menu_cam); _menu_cam.make_current(); Game.camera = _menu_cam
+	_menu_cam = Camera3D.new(); _menu_cam.fov = 42; _menu_cam.near = .05; _menu_cam.far = 6000; _menu_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(_menu_cam); _menu_cam.make_current(); Game.camera = _menu_cam
 	var cl := CanvasLayer.new(); cl.layer = -1; add_child(cl); _blende = ColorRect.new(); _blende.color = Color.BLACK; _blende.set_anchors_preset(Control.PRESET_FULL_RECT); _blende.mouse_filter = Control.MOUSE_FILTER_IGNORE; _blende.modulate.a = 0.0; cl.add_child(_blende)
 	world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
 	if ui and ui.has_method("show_loading"): ui.show_loading(world)
 	get_viewport().disable_3d = true                          # hinter dem Ladeschirm sieht man die Stadt nicht: laedt viel schneller
-	await world.build()
+	Startklar.ort("laden"); world.anteil = .72; await world.build()
 	for k in ["missions", "jobs"]:
 		var n := _mk(k, true)
 		if n and n.has_method("build"): await n.build(world)
 	mod.net = _mk("net")
 	Events.graphics_changed.emit(Game.settings.preset)
-	get_viewport().disable_3d = false
-	_show_bike(); _menu_szene(-1); _himmel_sofort()
-	for i in 5: await get_tree().process_frame               # erste Bilder (Shader) noch hinter dem Ladeschirm
+	await _aufwaermen()
 	_to_menu()
+	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
+
+## Erste Bilder noch hinter dem Ladeschirm. Beim ersten Start uebersetzt die Grafikkarte dabei alle Shader; das dauert. Darum ein Teilsystem nach dem anderen,
+## dann ein paar Blicke in die Stadt: So laeuft der Balken weiter, statt dass das Bild steht.
+const BLICKE := [["Marktplatz", Vector3(-20, 9, 960), Vector3(-56, 11, 894)], ["McDonald's", Vector3(540, 7, -1150), Vector3(489, 4, -1212)], ["Finkenweg", Vector3(-240, 3, 1262), Vector3(-275, 2, 1236)]]
+func _aufwaermen() -> void:
+	var t := Time.get_ticks_msec(); var teile: Array = world.sys.values().filter(func(n: Node) -> bool: return n is Node3D and n.visible); var n := teile.size() + BLICKE.size() + 1; var i := 0; var u := t; var zeiten := PackedStringArray()
+	for s: Node3D in teile: s.visible = false
+	_menu_cam.look_at_from_position(BLICKE[0][1] + Vector3.UP * Geo.height(BLICKE[0][1].x, BLICKE[0][1].z), BLICKE[0][2] + Vector3.UP * Geo.height(BLICKE[0][2].x, BLICKE[0][2].z)); get_viewport().disable_3d = false; _himmel_sofort()
+	for s: Node3D in teile:
+		world.melde("Grafik wird vorbereitet (beim ersten Mal dauert das)", .74 + .26 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; zeiten.append("%s %d" % [s.name, Time.get_ticks_msec() - u]); u = Time.get_ticks_msec()
+	for b: Array in BLICKE:
+		world.melde("Blick auf: " + b[0], .74 + .26 * i / n); _menu_cam.look_at_from_position(b[1] + Vector3.UP * Geo.height(b[1].x, b[1].z), b[2] + Vector3.UP * Geo.height(b[2].x, b[2].z)); i += 1
+		for k in 3: await get_tree().process_frame
+		zeiten.append("%s %d" % [b[0], Time.get_ticks_msec() - u]); u = Time.get_ticks_msec()
+	world.melde("Dein Moped", .74 + .26 * i / n); _show_bike(); _menu_szene(-1); _himmel_sofort()
+	for k in 5: await get_tree().process_frame
+	world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms (%s, Moped %d), geladen nach %.1f s" % [Time.get_ticks_msec() - t, ", ".join(zeiten), Time.get_ticks_msec() - u, Time.get_ticks_msec() * .001])
 
 func _mk(k: String, pausable := false) -> Node:
 	if not ResourceLoader.exists(P[k]): push_warning("Modul fehlt: " + k); return null
@@ -73,7 +94,7 @@ func _online() -> bool:
 
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has("--fenster"): return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	Startklar.fenster(Game.settings.fullscreen)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Game.settings.vsync else DisplayServer.VSYNC_DISABLED)
 
 # ------------------------------------------------------------------ Menue
@@ -83,9 +104,12 @@ func _to_menu() -> void:
 	if cam: cam.queue_free(); cam = null
 	if mod.get("missions") and mod.missions.has_method("abort"): mod.missions.abort()
 	if _online(): mod.net.leave()
-	get_tree().paused = false; Engine.time_scale = 1.0; Game.in_menu = true
+	get_tree().paused = false; Engine.time_scale = 1.0; Game.in_menu = true; Startklar.ort("menue")
 	_show_bike(); _menu_szene(-1); _himmel_sofort()
 	if ui: ui.show_menu()
+	if Startklar.letztes_ende != "":
+		var beim_laden: bool = Startklar.letztes_ende in ["start", "laden"]; Startklar.letztes_ende = ""
+		Events.toast.emit("Letztes Mal ging etwas schief", "Darum startet das Spiel jetzt mit sparsamer Grafik im Fenster. Ändern kannst du das in den Einstellungen." if beim_laden else "Das Spiel wurde nicht richtig beendet. Das Protokoll findest du unter Einstellungen, Hilfen.", "warn")
 
 func _show_bike() -> void:
 	if _show: _show.queue_free(); _show = null
@@ -151,7 +175,7 @@ func _on_multi(mode: String, code: String, player_name: String) -> void:
 
 func _begin(fresh: bool) -> void:
 	if _busy: return
-	_busy = true; Game.in_menu = false
+	_busy = true; Game.in_menu = false; Startklar.ort("fahrt")
 	if _schau: _schau.queue_free(); _schau = null
 	if _show: _show.queue_free(); _show = null
 	_blende.modulate.a = 0.0
@@ -173,4 +197,4 @@ func _begin(fresh: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if bike: _remember(); Game.save()
-		Game.save_settings(); get_tree().quit()
+		Game.save_settings(); Startklar.ort(""); get_tree().quit()

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """SIMSON HABICHT SR4-4 – baut auf moped_star.py auf (gleicher Rahmen, gleiches Heck, gleicher Motor); eigen sind nur die getauschten Bloecke:
-grosser kantiger Tank bis an die Bank, zweites Rahmenrohr, lange Bank, verchromte Federbeine, Beifahrerrasten am Rahmen, Zuendspule, Schmutzfaenger, Typschild, Abziehbild.
-  python3 blender/moped_habicht.py [--bild=v34,heck] [--v=slot:variante] [--loecher]     |  python3 blender/moped_habicht.py --dekor   (nur tex/dekor_habicht.png)
+grosser kantiger Tank bis an die Bank, zweites Rahmenrohr, lange Bank, verchromte Federbeine, Beifahrerrasten am Rahmen, Zuendspule, Schmutzfaenger, Typschild, Abziehbilder.
+  python3 blender/moped_habicht.py [--bild=v34,heck] [--v=slot:variante] [--loecher]     |  python3 blender/moped_habicht.py --dekor   (nur tex/dekor_habicht.png; wird beim Backen sonst mitgemalt)
 Masse aus entzerrten Fotos, FOTOKOORDINATEN wie moped_star.py."""
-import os,sys
+import os,sys,functools
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from moped_star import *
 import moped_star as T
@@ -20,7 +20,6 @@ def tank(q=0):
     y=np.linspace(-104,268,44);u=TH[(TH[:,1]<700)&(TH[:,0]>-135)&(TH[:,0]<290)];u=u[np.argsort(u[:,0])];z=np.interp(y,u[:,0],u[:,1])+10
     for s in(1,-1):
         x=S.surf_x(tank_f,y,z,20,130);p.add(tube(np.stack([s*(x-.5),y,z],1),1.9,6,caps='round'),'lack2')                                # Schweissnaht
-        m=(194,801);p+=zeichen(tank_f,m,s,1.08);[fluegel(p,tank_f,m,s,e,(17,14.5,12)) for e in(1,-1)]
     p+=benzinhahn(112,612,(-8,24,506))
     for s in(1,-1):p.add(ext(fillet([(228,618),(262,630),(258,662),(226,656)],6,20,True),-2,2,.8).xf(V3([[0,0,1.],[1,0,0],[0,1,0]]),(s*25,0,0)),'lack2');p+=onx(bolt(8,13,6),(s*27,245,631),s)      # Haltelasche
     return p
@@ -31,6 +30,7 @@ def bank_hf(x,y,z):return T.bank_f(x,y,z,BKH,_bh,_zo(y))
 @abschnitt
 def bank(q=0):return sitzbank(bank_hf,-140,-757,694,(-455,-486),zc=742.)
 # ================================================================ Anbauten: Rahmenrohr zum Tank, Zuendspule, Rastenrohre, Schmutzfaenger, Typschild
+TYP=(-366,660)
 def beifahrerrohr(s):
     """gebogenes Rohr vom Koerper hinter dem Deckel nach unten, Gummiraste am Ende (fest am Rahmen)"""
     p=P();x=float(S.surf_x(heck_f,-322,534,10,120)[0]);R=aim((s,0,.12));p.add(tube([V3([s*(x-2),-318,537]),V3([s*(x+15),-327,532]),V3([s*113,-358,508]),V3([s*113,-404,476]),V3([s*113,-425,403]),V3([s*113,-453,303])],8.5,14,fil=[0,10,26,34,60,0]),'lack')
@@ -48,33 +48,29 @@ def zusatz(q=0):
     x=np.linspace(-58,58,17);sec=np.concatenate([np.stack([x,x*x*.0032-1.5],1),np.stack([x[::-1],x[::-1]**2*.0032+1.5],1)]);w=spline(V3([(0,-922,318),(0,-924,288),(0,-925,248),(0,-930,198)]),12);p.add(sweep(w,sec,up=(0,1,0),scale=np.stack([np.linspace(1,1.10,12),np.ones(12)],1)),'gummi')
     for s in(1,-1):p+=bolt(6,11,3.4).xf(aim((s*.24,-1,0)),(s*42,-926.5,300))
     # Typschild rechts unter der Bank
-    m=(-366,660);p+=auflegen(heck_f,flach(rrect(58,27,2.5)),m,1,'alu',.5,fein=12.);p+=auflegen(heck_f,flach(rrect(55.4,24.4,1.8)),m,1,'schwarz',.8,fein=12.);t=flachtext('SIMSON',BLI,6.2,.5);p+=auflegen(heck_f,t.xf(t=(-9,6.4,0)),m,1,'alu',1.05,fein=20.)
-    for a,b,v in((-24,24,1.4),(-24,-4,-3.2),(1,24,-3.2),(-24,8,-7.8),(13,24,-7.8)):p+=auflegen(heck_f,flach([(a,v-.55),(b,v-.55),(b,v+.55),(a,v+.55)]),m,1,'alu',1.05,fein=20.)
+    m=TYP;p+=auflegen(heck_f,flach(rrect(58,27,2.5)),m,1,'alu',.5,fein=12.)                                                   # Schildrand mit Nieten; das bedruckte Feld kommt in typschild() darauf
     for u in(-26,26):p+=bolt(3,4.4,1.2,washer=False).xf(AX,(float(S.surf_x(heck_f,m[0]+u,m[1],10,120)[0])+.6,m[0]+u,m[1]))
     return p
-# ================================================================ Abziehbild auf dem Koerper (Atlas 1300 mm wie moped_schwalbe.uv_seite)
-def dekor(name='dekor_habicht.png'):
-    """selbst gezeichnet: Schwinge schwarz/rot mit gelbem Rand, Wortzug in Wagenfarbe ausgespart"""
-    import moped_tex as X;from PIL import Image,ImageDraw,ImageFont,ImageChops
-    N=6144;k=N/1300.;im=Image.new('RGBA',(N,N),(236,196,40,0));G=(236,196,40,255);D=(24,26,34,255);RO=(196,30,34,255);W=(250,236,150,255)
-    def kurve(q,ecken):
-        """geschlossene Linie durch die Punkte, an den genannten Punkten eckig"""
-        q=V3(q,float);n=len(q);e=sorted(ecken);o=[]
-        for a,b in zip(e,e[1:]+[e[0]+n]):s_=q[[i%n for i in range(a,b+1)]];o.append(spline(s_,max(2,(b-a)*14)) if b-a>1 else s_)
-        return np.concatenate(o)
-    RAND=kurve([(104,250),(150,239),(205,238),(300,252),(400,298),(500,378),(596,452),(672,496),(676,548),(756,556),(768,584),(752,650),(738,662),(392,662),(372,654),(382,598),(326,596),(288,535),(228,462),(158,362)],[0,7,8,9,10,11,12,13,14,15,16])
-    FELD=kurve([(128,263),(205,257),(292,272),(392,322),(490,403),(580,467),(650,505),(560,536),(470,562),(395,577),(326,578),(284,508),(236,456),(175,362)],[0,6,10])
-    AUGE=kurve([(262,472),(330,466),(400,468),(470,480),(532,500),(470,521),(400,530),(340,523),(283,508)],[0,4,8]);ROT=kurve([(128,263),(165,259),(205,257),(236,340),(270,410),(326,464),(262,468),(236,456),(175,362)],[0,2,5])
-    for s in(1,-1):
-        A=(lambda q:[((y+960)*k,(935-z)*k) for y,z in q]) if s>0 else (lambda q:[((340-y)*k,N/2+(935-z)*k) for y,z in q]);d=ImageDraw.Draw(im);L=lambda q:A(np.stack([-345+q[:,0]*.2188,660-q[:,1]*.2233],1))
-        d.polygon(L(RAND),fill=G);d.polygon(L(FELD),fill=D);d.polygon(L(ROT),fill=RO);q=L(FELD);d.line(q+q[:2],fill=W,width=int(1.0*k),joint='curve');d.polygon(L(AUGE),fill=G);q=L(AUGE);d.line(q+q[:2],fill=W,width=int(.7*k),joint='curve');q=L(RAND);d.line(q+q[:2],fill=(150,120,24,255),width=int(.5*k),joint='curve')
-        f=ImageFont.truetype(BLI,int(17.6*k));m=Image.new('L',(N,N),255);(u,v),=A([(-345+566*.2188,660-644*.2233)]);ImageDraw.Draw(m).text((u,v),'habicht',font=f,fill=0,anchor='ms');im.putalpha(ImageChops.multiply(im.getchannel('A'),m))      # Schrift = Wagenfarbe
-    a=np.asarray(im.resize((3072,3072),Image.LANCZOS)).copy();a[-8:,:,3]=0;a[:,-8:,3]=0;q=a[...,3]>8;idx=X.ni.distance_transform_edt(~q,return_distances=False,return_indices=True);a[...,:3]=a[...,:3][tuple(idx)];Image.fromarray(a).save(X.OUT+name,optimize=True);X.stub(name);print(X.OUT+name)
+# ================================================================ Abziehbilder (tex/dekor_habicht.png): Schwinge auf dem Koerper, Werkszeichen am Tank, Druck des Typschilds; alles auf dem Blech abgewickelt
+BLATT=SV.Blatt(2048,1280,6.6).feld('KR',1,1,152.5,102,19.2,-3.5).feld('KL',155,1,152.5,102,19.2,-3.5).feld('E',1,106,150,84,-75,-42).feld('T',154,106,130,62,-65,-31)      # Zeichen im Massstab 1,5, Typschild doppelt so gross gemalt
+def bilder(ziel=None):
+    """Abziehbild-Blatt malen. Gehoert zum gleichzeitig gebackenen Modell: Lage der Felder steht im zweiten UV-Satz"""
+    import moped_tex as X
+    f=ziel or X.OUT+'dekor_habicht.png';g=lambda L,k:[(c,SV.af.scale(q,k,k,origin=(0,0))) for c,q in L];BLATT.malen({'KR':SV.schwinge(),'KL':SV.schwinge(True),'E':g(SV.tankzeichen('habicht'),1.5),'T':g(SV.typschild(),2.)},f)
+    if not ziel:X.stub('dekor_habicht.png')
+    print(f)
+@functools.lru_cache(None)
+def heck_bild():
+    b=SV.schwinge()[0][1].bounds;return SV.Bildlage(heck_f,(-250,560),BLATT,{1:('KR',(95,47.8)),-1:('KL',(b[0]+b[2]-95,47.8))},ry=(-92,92),rz=(-62,62),lo=10,hi=120).trennen(T.heck(),K)
+@functools.lru_cache(None)
+def tank_bild():return SV.Bildlage(tank_f,(195,802),BLATT,{1:('E',(0,0)),-1:('E',(0,0))},dreh=2.6,massstab=1.5,ry=(-70,70),rz=(-44,44),lo=20,hi=150).trennen(tank(),K)
+def typschild():
+    p=auflegen(heck_f,flach(rrect(55.4,24.4,1.8)),TYP,1,'lack2',.8,fein=9.);g=p.it[0][0];return P((g,'lack2',dict(uv2=SV.Bildlage(heck_f,TYP,BLATT,{1:('T',(0,0))},massstab=2.,ry=(-40,40),rz=(-20,20),lo=10,hi=120).uv(K))))
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
-    t={'huelse':'chrom','frame.tank':lambda:tank().xf(t=K),'frame.zusatz':lambda:zusatz().xf(t=K),'frame.kabel':lambda:zuendkabel(((4,163,588),(24,182,590),(31,204,588))).xf(t=K),'swingarm.rasten':None,'gepaeck__stock':lambda:gepaeck(True).xf(t=K),
+    t={'huelse':'chrom','frame.tank':lambda:tank_bild()[0].xf(t=K),'frame.heck':lambda:heck_bild()[0].xf(t=K),'frame.zusatz':lambda:zusatz().xf(t=K),'frame_bilder':lambda:(heck_bild()[1]+tank_bild()[1]+typschild()).xf(t=K),'frame.kabel':lambda:zuendkabel(((4,163,588),(24,182,590),(31,204,588))).xf(t=K),'swingarm.rasten':None,'gepaeck__stock':lambda:gepaeck(True).xf(t=K),
        'sitzbank__stock':lambda:bank().xf(t=K),'sitzbank__hoecker':lambda:bank_v('hoecker').xf(t=K+[0,-32,0]),'sitzbank__lang':lambda:bank_v('lang').xf(t=K+[0,-32,0]),'ik_seat':('frame',(0,-352,803)),'ik_pass_seat':('frame',(0,-646,804)),'anb_deko':('frame',(0,-1010,618))}
     for q,s in(('l',-1),('r',1)):t['ik_pass_foot_'+q]=('frame',(s*166,-454,314))
     t.update(tausch or {});return T.build(only,t)
 ANSICHT=dict(T.ANSICHT)
-if __name__=='__main__':dekor() if '--dekor' in sys.argv else hauptprogramm('habicht',build,ANSICHT)
+if __name__=='__main__':T.backen('habicht',build,ANSICHT,bilder)

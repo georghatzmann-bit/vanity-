@@ -8,7 +8,7 @@ uniform sampler2DArray fein : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float schmutz : hint_range(0, 1) = 0.35;         // Strassendreck: sinkt beim Waschen
 uniform float alter : hint_range(0, 1) = 0.30;           // Abnutzung: Steinschlag, Kantenabrieb, Rost, Kratzer
 uniform vec3 dreck : source_color = vec3(0.34, 0.30, 0.245);   // trockener Schlamm (Spritzer, Fugen)
-uniform vec3 staubfarbe : source_color = vec3(0.545, 0.515, 0.465);
+uniform vec3 staubfarbe : source_color = vec3(0.560, 0.545, 0.515);
 uniform vec4 achsen = vec4(605.0, 285.0, -605.0, 285.0); // Vorder- und Hinterachse: vorwaerts, hoch (mm)
 global uniform float wetness;
 instance uniform vec4 lage : instance_index(8) = vec4(0.0, 0.0, 1.0, 0.0);   // Ruhelage: hoch, Tiefe (m), cos, sin um X; cos = sin = 0: Rad (setzt bike_visual.gd)
@@ -30,7 +30,7 @@ Zwei zwei(float l, vec3 p, vec3 dx, vec3 dy, vec3 n, float m) {
 	vec3 a = abs(n); int ma = a.x > a.y ? (a.x > a.z ? 0 : 2) : (a.y > a.z ? 1 : 2); int mi = a.x < a.y ? (a.x < a.z ? 0 : 2) : (a.y < a.z ? 1 : 2); if (mi == ma) { mi = (ma + 1) % 3; } int me = 3 - ma - mi;
 	vec4 x = textureGrad(fein, vec3(ebene(p, ma) * m, l), ebene(dx, ma) * m, ebene(dy, ma) * m);
 	vec4 y = textureGrad(fein, vec3(ebene(p, me) * m + 0.37, l), ebene(dx, me) * m, ebene(dy, me) * m);
-	vec2 w = clamp((vec2(a[ma], a[me]) - 0.5773) / 0.4227, vec2(0.0), vec2(1.0)); w = w * w * w; w /= max(w.x + w.y, 1e-4); if (a[ma] < 0.578) { w = vec2(0.5); }
+	vec2 w = clamp((vec2(a[ma], a[me]) - 0.5773) / 0.4227, vec2(0.0), vec2(1.0)); w /= max(w.x + w.y, 1e-4); if (a[ma] < 0.578) { w = vec2(0.5); }   // breiter Uebergang: keine sichtbare Naht auf runden Flaechen
 	Zwei z; z.t = x * w.x + y * w.y; z.n = hebe(neigung(x.rg), ma) * w.x + hebe(neigung(y.rg), me) * w.y; return z;
 }
 
@@ -69,8 +69,8 @@ Zu zustand(float ao, float fuge, vec3 n, vec3 dx, vec3 dy) {
 	float heck = fest * (1.0 - smoothstep(-60.0, 40.0, v - achsen.z)) * (1.0 - smoothstep(380.0, 700.0, h));
 	float oben = max(n.y, 0.0); oben *= oben;
 	float nest = clamp(fuge * 1.5 + (1.0 - ao) * 0.45 - 0.10, 0.0, 1.0) + clamp(-zm.y, 0.0, 1.0);
-	float deck = z.unten * 1.30 + oben * (0.20 + 0.35 * z.unten) + hinterrad * 0.45 + heck * 0.30 + nest * 0.45 * (0.35 + z.unten);
-	float wolke = mix(0.45, 1.55, z.s.r * 0.55 + z.grob * 0.45);
+	float deck = z.unten * mix(1.05, 0.70, rad) + oben * fest * (0.22 + 0.55 * z.unten) + hinterrad * 0.32 + heck * 0.28 + nest * 0.55 * (0.30 + z.unten);
+	float wolke = mix(0.25, 1.80, smoothstep(0.15, 0.85, z.s.r * 0.55 + z.grob * 0.45));
 	float lauf = mix(1.0, smoothstep(0.10, 0.75, z.s.b) * 1.25, 0.65 * smoothstep(0.35, 0.0, abs(n.y)) * fest);
 	z.staub = clamp(deck * schmutz * wolke * lauf, 0.0, 0.92);
 	// Spritzer: Tropfen aus Schlamm, dicht hinter den Raedern
@@ -88,11 +88,23 @@ Zu zustand(float ao, float fuge, vec3 n, vec3 dx, vec3 dy) {
 	z.staub *= 1.0 - 0.25 * wetness; return z;
 }
 
+// Wie viel Prozent ein Staubfilm wirklich zudeckt: duenn kaum, dick fast alles
+float deckend(float film) { return film * (0.16 + 0.84 * film); }
+// Belag deckt einen Anteil c der Flaeche: darunter bleibt der Glanz, wie er ist, und verliert nur diesen Anteil (Chrom unter Staub spiegelt weiter)
+void decken(inout vec3 a, inout float metall, vec3 belag, float c) {
+	vec3 d = mix(a * (1.0 - metall), belag, c); vec3 f = a * metall * (1.0 - c); a = d + f; metall = clamp((f.r + f.g + f.b) / max(a.r + a.g + a.b, 1e-4), 0.0, 1.0);
+}
+
 // Rohre und Flaechen, die zur Mopedmitte spiegeln, sehen Motor und Rahmen statt Himmel (die Sonde kennt das Moped nicht)
 float verdeckt(vec3 r, float ao) {
 	float seite = sign(zp.x); float ri = -dot(r, zr) * seite; float ho = dot(r, zh); float aussen = smoothstep(55.0, 120.0, abs(zp.x)) * (1.0 - rad * 0.4);
 	float h = 1.0 - smoothstep(560.0, 760.0, zp.y * (1.0 - rad) + rad * 280.0 + ho * 260.0);
-	return 1.0 - 0.80 * smoothstep(0.08, 0.55, ri) * aussen * h * (0.65 + 0.35 * (1.0 - ao));
+	float o = 1.0 - 0.80 * smoothstep(0.08, 0.55, ri) * aussen * h * (0.65 + 0.35 * (1.0 - ao));
+	if (ho < -0.02) {                                       // nach unten: der Boden unter dem Moped liegt im eigenen Schatten
+		float t = mix(max(zp.y, 0.0), 200.0, rad) / -ho; float quer = abs(zp.x + dot(r, zr) * t); float lang = abs(mix(zp.z, 0.0, rad) + dot(r, cross(zh, zr)) * t);
+		o *= 1.0 - 0.74 * (1.0 - smoothstep(110.0, 560.0, quer)) * (1.0 - smoothstep(650.0, 1050.0, lang)) * smoothstep(-0.02, -0.25, ho);
+	}
+	return o;
 }
 // Verschattung fuer Spiegelungen (Lagarde): glatte Flaechen verlieren weniger, streifender Blick mehr
 float glanz_ao(float ao, float ndv, float rauh) { return clamp(pow(ndv + ao, exp2(-16.0 * rauh - 1.0)) - 1.0 + ao, 0.0, 1.0); }

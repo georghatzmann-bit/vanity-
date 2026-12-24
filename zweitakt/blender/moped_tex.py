@@ -13,71 +13,53 @@ def stub(name,kind='farbe',slices=None):
     else:body=f'importer="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://assets/models/mopeds/tex/{name}"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\nmipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=0\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'
     open(p,'w').write('[remap]\n\n'+body)
 # ---------------------------------------------------------------- Abziehbilder: 526 x 526 mm; oben Tank (z 856..593), unten Seitendeckel (z 640..377)
-def dekor(name,stil='s51',tank='S51',deckel='S51',zeile='4-GANG · 50 ccm'):
-    """stil 's51' = Tank/Seitendeckel der S-Reihe (auch S50 und Enduro: nur Texte tauschen); andere Formen: eigener Zweig mit eigener Lage"""
-    S=2;N=2048*S;k=N/526.;im=Image.new('RGBA',(N,N),(255,255,255,0));W=(238,238,232,255);D=(12,12,13,255)
-    def layer():return Image.new('RGBA',(N,N),(0,0,0,0))
-    def comp(l):nonlocal im;im=Image.alpha_composite(im,l)
-    def text(t,font,h,x,y,rot,fill,edge=None,ew=0,streifen=None,sp=0):
-        """Text mittig um (x,y) mm im Bildraum (v nach unten)"""
-        f=ImageFont.truetype(font,int(h*k*1.38));l=layer();d=ImageDraw.Draw(l);w=sum(f.getlength(c) for c in t)+sp*k*(len(t)-1);cx=x*k-w/2;cy=y*k
-        for c in t:
-            d.text((cx,cy),c,font=f,fill=fill,anchor='lm',stroke_width=int(ew*k) if edge else 0,stroke_fill=edge);cx+=f.getlength(c)+sp*k
-        if streifen:   # Geschwindigkeitslinien herausschneiden
-            a=np.asarray(l).copy();yy=np.arange(N)/k-y
-            for y0,hh in streifen:m=(yy>y0)&(yy<y0+hh);a[m,:,3]=0
-            l=Image.fromarray(a)
-        comp(l.rotate(rot,Image.BICUBIC,center=(x*k,y*k)))
-    if stil=='s51':
-        T=lambda y,z:((y+210),(856-z))
-        # Zierlinie folgt der Sicke des Tanks
-        import moped_s51 as m;from moped_kit import inset,ccw
-        q=inset(ccw(np.array(m.PANEL)),7.5);P=np.stack([(q[:,0]+210)*k,(856-q[:,1])*k],1);l=layer();d=ImageDraw.Draw(l);d.line([tuple(p) for p in np.concatenate([P,P[:2]])],fill=W,width=int(2.0*k),joint='curve')
-        q=inset(ccw(np.array(m.PANEL)),11.2);P=np.stack([(q[:,0]+210)*k,(856-q[:,1])*k],1);d.line([tuple(p) for p in np.concatenate([P,P[:2]])],fill=W,width=int(.7*k),joint='curve');comp(l)
-        x,y=T(76,752);text(tank,BLI,52,x,y,7.4,W,D,1.5,[(4.5,2.0),(10.6,2.0),(16.7,2.0)],sp=-1.5);x,y=T(-58,711);text('ZWEITAKT',BLI,15.5,x,y,7.4,W,D,.8,None,.6)
-        # Seitendeckel: Motorkennung + rundes Kolbenzeichen
-        C=lambda y,z:((y+365),263+(640-z));x,y=C(-162,476);text(deckel,BLI,38,x,y,0,W,D,1.3,[(3.4,1.5),(8.0,1.5),(12.6,1.5)],sp=-1);x,y=C(-168,440);text(zeile,XB,8.0,x,y,0,W,None,0,None,.4)
-        l=layer();d=ImageDraw.Draw(l);x,y=C(-280,512);R=26
-        def el(r,f,w=0):b=[(x-r)*k,(y-r)*k,(x+r)*k,(y+r)*k];d.ellipse(b,fill=f if not w else None,outline=f if w else None,width=int(w*k) if w else 0)
-        el(R,D);el(R-1.6,W,1.5);px=lambda u,v:((x+u)*k,(y+v)*k)
-        d.rounded_rectangle([*px(-11,-15),*px(11,4)],int(2.4*k),fill=W)
-        for v in(-10.6,-6.8):d.rectangle([*px(-11,v),*px(11,v+1.5)],fill=D)
-        d.ellipse([*px(-3.2,-3.4),*px(3.2,3.0)],fill=D);d.polygon([px(-3,3),px(3,3),px(4.6,18),px(-4.6,18)],fill=W);d.ellipse([*px(-6.4,11.6),*px(6.4,24.4-3.4)],fill=W);d.ellipse([*px(-3,13.4),*px(3,19.4)],fill=D);comp(l)
-    if stil=='schwalbe':                                                        # Atlas 1300 mm: rechte Seite oben, linke unten (moped_schwalbe.uv_seite)
-        import moped_schwalbe as m;from moped_kit import inset,ccw
-        k=N/1300.;pan=ccw(np.array(m.PAN));l=layer();d=ImageDraw.Draw(l)
-        for b,e in((13.5,2.6),(18.6,1.2)):
-            q=inset(pan,b);q=q[q[:,1]>322]
-            q=np.roll(q,-int(np.argmax(np.linalg.norm(np.diff(np.concatenate([q,q[:1]]),axis=0),axis=1)))-1,0)      # offene Linie: Luecke unten
-            for T in(lambda y,z:((y+960)*k,(935-z)*k),lambda y,z:((340-y)*k,N/2+(935-z)*k)):d.line([T(*p) for p in q],fill=W,width=max(1,int(e*k)),joint='curve')
-        comp(l)
-        for x,y in((-566+960,935-404),(340+566,650+935-404)):text(tank,BLI,19,x,y,0,W,None,0,[(1.6,1.2),(4.6,1.2)],sp=-.3)
-    # ---- S50 und Enduro: Atlas 526 x 789 mm = Tank rechts, Seitendeckel, Tank links (eigene Zeile, damit die Schrift auch links mit der Tanklinie laeuft); UV: moped_s50.uv_tank/uv_deckel
-    if stil in('s50','s51e'):
-        C=lambda y,z:((y+365),263+(640-z));px_=lambda q:[(u*k,v*k) for u,v in q];BL=(112,178,232,255);teil=[]
-        def kontur(t,font,h,x,y,rot,fuell,lagen,sp=0):
-            """Schrift mit mehreren Umrissen: lagen = [(Farbe, Breite mm)] von aussen nach innen"""
-            for f_,b in lagen:text(t,font,h,x,y,rot,f_,f_,b,None,sp)
-            text(t,font,h,x,y,rot,fuell,None,0,None,sp)
-        for sg in(1,-1):
-            im=Image.new('RGBA',(N,N),(255,255,255,0));T=lambda y,z:((y+210) if sg>0 else (290-y),(856-z))
-            if stil=='s50':                                                    # siebziger Jahre: blaue Blockschrift mit doppeltem Rand, Raute, Aufkleber "S50 B"
-                x,y=T(112,712);kontur(tank,BLACK,33,x,y,7.6*sg,BL,[(W,3.9),(D,1.6)],1.2);l=layer();d=ImageDraw.Draw(l);x,y=T(214,772)
-                for r_,f_ in((17,D),(15.4,W),(13.6,D)):d.polygon(px_([(x,y-r_),(x+r_,y),(x,y+r_),(x-r_,y)]),fill=f_)
-                comp(l);text('ZWT',BLACK,7.2,x,y,0,W)
-                if sg>0:x,y=C(-222,447);kontur('B',BLI,44,x,y,0,BL,[(W,3.2),(D,1.7)]);x,y=C(-191,462);kontur(deckel,BLI,15,x,y,0,W,[(D,1.5)],-.2)
-            else:                                                              # achtziger Jahre: Streifenpaket und grosse Schraegschrift
-                l=layer();d=ImageDraw.Draw(l);n=7.4*math.pi/180;g=lambda y,z:T(76+(y-76)*math.cos(n)-(z-742)*math.sin(n),742+(y-76)*math.sin(n)+(z-742)*math.cos(n))
-                for z0,hh,f_ in((722,7.5,D),(711.5,5.5,W),(703,3.6,D),(696.8,2.2,W)):d.polygon(px_([g(-300,z0),g(300,z0),g(300,z0-hh),g(-300,z0-hh)]),fill=f_)
-                comp(l);x,y=T(66,752);kontur(tank,BLI,36,x,y,7.4*sg,W,[(D,1.9)],.2)
-                if sg>0:
-                    l=layer();d=ImageDraw.Draw(l);x,y=C(-200,512);d.polygon(px_([(x-46,y-9),(x+52,y-9),(x+47,y+9),(x-51,y+9)]),fill=D);d.polygon(px_([(x-44.4,y-7.6),(x+50.2,y-7.6),(x+45.8,y+7.6),(x-48.8,y+7.6)]),outline=W,width=int(.7*k));comp(l)
-                    text('ENDURO',BLI,12.6,x,y,0,W,None,0,None,1.5);x,y=C(-200,477);kontur(deckel,BLI,42,x,y,0,W,[(D,1.6)],-.6);x,y=C(-203,448);text(zeile,XB,6.4,x,y,0,W,None,0,None,.3)
-            a=np.asarray(im).copy();a[int(262*k):int(264*k)]=0;teil.append(Image.fromarray(a))
-        im=Image.new('RGBA',(N,N*3//2),(255,255,255,0));im.paste(teil[0],(0,0));im.paste(teil[1].crop((0,0,N,N//2)),(0,N))
-    a=np.asarray(im.resize((2048,2048*im.height//N),Image.LANCZOS)).copy();a[-8:,2040:]=0;a[-6:,:,3]=0;a[:,-6:,3]=0
-    # Farbsaum: Farbe unter durchsichtige Punkte ziehen
+def dekor_sreihe(name,zahl='51',b='B',fassung='87',farbe=(122,204,224),wort2=None,saat=7):
+    """S50 / S51 / Enduro: Atlas 526 x 789 mm (moped_s51_blech.uv_tank/uv_deckel): Tank rechts oben, Seitendeckel in der Mitte, Tank links unten.
+    Schrift und Zeichen kommen als Flaechen aus moped_schrift, nur verschoben, gedreht und gleichmaessig vergroessert (nie verzerrt); Lage und Drehung aus den
+    entzerrten Fotos (Rest unter 2,5 mm). Blatt 3072 x 4608 px = 5,8 px je mm: aus 30 cm Abstand noch scharf.
+    fassung '87': grosse weisse Schrift mit Schlagschatten und hellem Folienrand; '80': kleinere Schrift mit schwarzem Rand und gelber Linie;
+    'S50': blau mit schwarzem und weissem Rand; 'E' (Enduro): weiss mit Schatten, ohne Folienrand"""
+    import moped_schrift as SC
+    from shapely import affinity as af
+    from shapely.ops import transform,unary_union
+    S=2;N=2048*S;M=N*3//2;k=N/526.;im=Image.new('RGBA',(N,M),(0,0,0,0));d=ImageDraw.Draw(im);W=(243,243,239,255);D=(21,21,23,255);F=(203,208,216,255)
+    def male(g,f,u0,v0):
+        """Flaeche in Bild-mm (u nach rechts, w nach oben) malen; Loecher bleiben, was schon da ist"""
+        for q in(g.geoms if hasattr(g,'geoms') else [g]):
+            if q.is_empty or q.geom_type!='Polygon':continue
+            x0,y0,x1,y1=q.bounds;ox,oy=int((u0+x0)*k)-3,int((v0-y1)*k)-3;w,h=int((x1-x0)*k)+7,int((y1-y0)*k)+7;m=Image.new('L',(w,h),0);e=ImageDraw.Draw(m);z=lambda c:[((u0+x)*k-ox,(v0-y)*k-oy) for x,y in c.coords]
+            e.polygon(z(q.exterior),fill=255)
+            for r in q.interiors:e.polygon(z(r),fill=0)
+            im.paste(Image.new('RGBA',(w,h),f),(ox,oy),m)
+    def setz(g,rot,k_=1.,wa=0.,sh=0.):return af.rotate(transform(lambda u,v:(np.asarray(u)*k_+sh*np.asarray(v),np.asarray(v)*k_*(1-wa+2*wa*np.asarray(u)/207.)),g),rot,origin=(0,0))
+    for li in(0,1):
+        if fassung=='87':w,s_,f=SC.wort_folie();y,z,rot,sk,wa,sh=(-17.5,723.2,8.0,1.03,0,0) if not li else (199.6,738.2,-7.4,1.03,0,0);L=[(f,F),(s_,D),(w,W)]
+        elif fassung=='S50':w=af.scale(unary_union(SC.wort()),1.,.89,origin=(0,0));y,z,rot,sk,wa,sh=(62,778,5.2,.70,0,0) if not li else (206,791,-5.2,.70,0,0);L=[(w.buffer(5.4),W),(w.buffer(2.7),(18,26,70,255)),(w,farbe+(255,))]
+        elif fassung=='E':w,s_,f=SC.wort_folie();y,z,rot,sk,wa,sh=(-17.5,723.2,8.0,1.03,0,0) if not li else (199.6,738.2,-7.4,1.03,0,0);L=[(s_,D),(w,W)]
+        else:w=unary_union(SC.wort());y,z,rot,sk,wa,sh=(-15,703.5,7.6,.70,0,.10) if not li else (147,725,-7.6,.70,0,.10);L=[(w.buffer(7.2),(226,186,60,255)),(w.buffer(3.6),D),(w,W)]
+        u,v=((y+210) if not li else (290-y)),856-z+526*li
+        for g,c in L:male(setz(g,rot,sk,wa,sh),c,u,v)
+    if b=='S50':q=SC.zeichen_s50();u,v=141.2,903-444.5;L=((q['feld'],D),(q['weiss'],W),(q['farbe'],farbe+(255,)))
+    elif wort2:q=SC.zeichen_wort(zahl);u,v=-225.6+365,903-439.3;L=((q['feld'],D),(q['weiss'],farbe+(255,)))
+    else:q=SC.zeichen(b,zahl);u,v=-225.6+365,903-439.3;L=((q['feld'],D),(q['weiss'],W),(q['farbe'],farbe+(255,)))
+    for g,c in L:male(setz(g,.6 if b!='S50' else -1.2,1. if b!='S50' else 1.06,0,.085),c,u,v)
+    if wort2:                                                                   # rotes Wort im schwarzen Balken
+        gr=wort2.isupper();f=ImageFont.truetype(BLI,int((11.8 if gr else 10.6)*k*1.38));w_=f.getlength(wort2)/k;b_=81./w_;h=int(20*k);l=Image.new('L',(int(w_*k)+int(8*k),h),0);ImageDraw.Draw(l).text((4*k,15.2*k),wort2,font=f,fill=255,anchor='ls');l=l.resize((int(l.width*b_),h),Image.LANCZOS)
+        l=l.rotate(.6,Image.BICUBIC,center=(0,h/2));im.paste(Image.new('RGBA',l.size,(206,44,30,255)),(int((u+8.8+(76*.285)-4*b_+0.)*k),int((v-76.6-15.2)*k)),l)
+    # ---- Gebrauch: Folienrand abgestossen, Fehlstellen im Druck, feine Kratzer (nichts davon gleichmaessig)
+    a=np.asarray(im).astype(np.float32);r=np.random.default_rng(saat);al=a[...,3]>127;t=ni.distance_transform_edt(al)/k;ra=lambda s_:(lambda g:(g-g.mean())/g.std())(ni.zoom(ni.gaussian_filter(r.standard_normal((M//4,N//4)).astype(np.float32),s_*k/4),4,order=1))
+    gross=ra(14.);fein=ra(.45)+.6*ra(1.3);weg=(t<np.clip(.55+.75*gross+.0*fein,0,2.4))&(fein>1.7);loch=(fein+.55*gross>5.0)&(t>.4);a[...,3]=np.where(weg|loch,0,a[...,3])
+    hell=a[...,:3].min(2)>170;punkt=hell&(ra(.22)+.35*gross>3.9);a[punkt,:3]=a[punkt,:3]*.35+np.array([70,66,60])*.65;a[...,:3]*=(1-.035*np.clip(ra(5.)+.4*gross,0,3))[...,None]*np.array([1.,.997,.985])
+    kr=Image.new('L',(N,M),0);e=ImageDraw.Draw(kr);ys,xs=np.nonzero(al[::16,::16])
+    for i in range(70):j=r.integers(len(ys));x0,y0=xs[j]*16.,ys[j]*16.;w_=r.normal(.15,.5);l_=r.exponential(9)*k+2*k;e.line([(x0,y0),(x0+l_*.5*math.cos(w_),y0+l_*.5*math.sin(w_)+r.normal(0,3)),(x0+l_*math.cos(w_),y0+l_*math.sin(w_))],fill=int(60+110*r.random()),width=int(r.choice([1,1,2,2,3])))
+    m=(np.asarray(kr)/255.)[...,None]*(np.where(a[...,:3].mean(2)<90,1.,.55))[...,None];a[...,:3]=a[...,:3]*(1-m)+np.where(a[...,:3].mean(2)[...,None]<90,np.array([120.,120,122]),np.array([140.,136,130]))*m
+    a=np.asarray(Image.fromarray(np.clip(a,0,255).astype(np.uint8)).resize((3072,4608),Image.LANCZOS)).copy();a[-8:,:,3]=0;a[:,-8:,3]=0;a[:8,:,3]=0
     m=a[...,3]>8;idx=ni.distance_transform_edt(~m,return_distances=False,return_indices=True);a[...,:3]=a[...,:3][tuple(idx)];Image.fromarray(a).save(OUT+name);stub(name)
+def dekor(name):
+    """leeres Abziehbild-Blatt der Schwalbe: Die KR51/2 traegt ab Werk weder Zierlinie noch Typschrift auf dem Blech
+    (Schriftzug = Aluteil am Schild, 'simson' = Druck auf der Bank). Zierlinien gibt es als Design in der Werkstatt."""
+    Image.new('RGBA',(256,256),(255,255,255,0)).save(OUT+name);stub(name)
+def sreihe():dekor_sreihe('dekor_s51.png');dekor_sreihe('dekor_s50.png','50','S50','S50',(84,150,228),saat=11);dekor_sreihe('dekor_s51e.png','51','E','E',(240,226,158),'ENDURO',saat=19)
 # ---------------------------------------------------------------- Tacho: links bis 100, rechts bis 160 km/h
 def tacho():
     S=2;N=1024*S;im=Image.new('RGB',(2*N,N),(9,9,10))
@@ -127,4 +109,4 @@ def kegel():
     n=256;y,x=np.mgrid[0:n,0:n]/(n-1)*2-1;r=np.sqrt(x*x+y*y);cut=1/(1+np.exp(-(y+.10+.10*np.clip(-x,0,1)-.0)*16));I=np.exp(-(x/.62)**2*1.3)*np.exp(-((y-.10)/.42)**2)*1.0+.35*np.exp(-(r/.75)**2);st=1+.10*np.sin(x*60)*np.exp(-r);I=I*(cut*.92+.08)*st*(1-np.clip((r-.8)/.19,0,1))
     v=np.clip(I/I.max(),0,1)**.9;Image.fromarray((np.stack([v,v*.97,v*.90],2)*255).astype(np.uint8)).save(OUT+'kegel.png');stub('kegel.png')
 if __name__=='__main__':
-    kegel();detail();tacho();schild();dekor('dekor_s51.png');dekor('dekor_s50.png','s50','SIMSON','S50');dekor('dekor_s51e.png','s51e',tank='ENDURO',zeile='4-GANG · 50 ccm');dekor('dekor_schwalbe.png','schwalbe','KR51/2');print(os.listdir(OUT))
+    kegel();detail();tacho();schild();sreihe();dekor('dekor_schwalbe.png');print(os.listdir(OUT))

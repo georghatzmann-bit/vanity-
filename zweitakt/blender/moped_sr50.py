@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SIMSON SR50 (Roller, 12 Zoll) – nach Fotos beider Seiten, Kamera ueber Radstand und Raeder eingemessen. Alle Masse in Fahrlage, mm, x rechts, y vorn, z oben.
   python3 blender/moped_sr50.py [--bild=v34,heck] [--v=slot:variante] [--teile=frame] [--loecher]     (Schalter: moped_bau.hauptprogramm)
-Raeder: moped_sr50_rad.py · Abziehbilder: moped_sr50_tex.py · Motor, Gabel, Federbeine, Armaturen, Abgas: gemeinsame Bausteine
+Raeder: moped_sr50_rad.py · Schriften (Formen, Abziehbild, eigene UV2-Felder): moped_sr50_tex.py · Motor, Gabel, Federbeine, Armaturen, Abgas: gemeinsame Bausteine
 Aufbau: Beinschild mit zwei Buegen und Lenkkopf in der Mitte, Knieblech, Pressblech-Seiten mit umlaufender Sicke und Motorfenster, Trittbretter
 (= Rasten in Serie), weisser Seitenkasten unter der Bank, Lampe/Armaturenbrett/Hupenkasten drehen mit dem Lenker, Schutzblech hinten sitzt auf der Schwinge."""
 import os,sys
@@ -10,11 +10,12 @@ from moped_vogel import *
 import moped_s51 as S
 import moped_auspuff as AP
 from moped_sr50_rad import *
+import moped_sr50_tex as SX
 WB=625.;ZA=226.;AF=V3([0,WB,ZA]);AR=V3([0,-WB,ZA]);RAKE=28.5
-_ABS=open(os.path.abspath(__file__),encoding='utf8').read().split('\n# =====')
+_ABS=open(os.path.abspath(__file__),encoding='utf8').read().split('\n# =====');_SXH=hashlib.md5(open(SX.__file__,'rb').read()).hexdigest()
 def abschnitt(f):
     """wie @cached, aber neu gebaut, sobald sich der ganze Datei-Abschnitt (zwischen zwei # =====-Zeilen) oder moped_vogel.py aendert"""
-    k=hashlib.md5((_ABS[0]+next(t for t in _ABS if '\ndef '+f.__name__+'(' in t)).encode()).hexdigest()+QV;g=cached(f);return lambda *a:g(*a,q=k)
+    s=next(t for t in _ABS if '\ndef '+f.__name__+'(' in t);k=hashlib.md5((_ABS[0]+s+(_SXH if 'SX.' in s else '')).encode()).hexdigest()+QV;g=cached(f);return lambda *a:g(*a,q=k)
 FR=V3([[1,0,0],[0,math.cos(rad(RAKE)),-math.sin(rad(RAKE))],[0,math.sin(rad(RAKE)),math.cos(rad(RAKE))]])
 def fp(x,y,z):return AF+FR@V3([x,y,z],float)
 def fk(p):return p.xf(FR,AF)
@@ -23,27 +24,46 @@ achse=lambda z:fp(0,-OFF,gz(z))                                                 
 ST=fp(0,-OFF,595);EN=V3([0,-76,238.]);DE=EN-S.EN                                 # Ursprung Lenkung; Kurbelwelle; Versatz fuer Teile aus der S51
 PIV=V3([0,-322,262.]);FO=V3([122,-474,592.]);FU=V3([122,-525,275.])               # Schwingenlager, Federbeinaugen
 M_=V3([-1,1,1.])
-def uv_seite(V,N):
-    """Seitenbleche: rechte Seite obere Haelfte, linke untere Haelfte des Atlas (1300 mm Kante), beide lesbar"""
-    y=V[:,1];z=V[:,2];r=V[:,0]>=0;u=np.where(r,(y+520)/1300,(250-y)/1300);v=np.where(r,(905-z)/1300,.5+(905-z)/1300);return np.stack([np.clip(u,0,.592),np.clip(v,0,.9985)],1)
-def uv_schild(V,N):
-    """Beinschild: Vorderseite rechts oben im Atlas (von vorn lesbar), Rueckseite rechts unten"""
-    v=N[:,1]>0;u=np.where(v,(1035-V[:,0])/1300,(1035+V[:,0])/1300);w=np.where(v,(905-V[:,2])/1300,.5+(905-V[:,2])/1300);return np.stack([np.clip(u,.60,.9985),np.clip(w,0,.9985)],1)
+def teile_ab(g,F):
+    """Netz entlang der Kurven F teilen -> (Feld mit allen F<0, Rest). Beide haben am Schnitt dieselben Punkte und Normalen: keine Naht, kein Flimmern"""
+    for f in F:g=randreihe(g,f,0.)
+    c=g.V[g.T].mean(1);m=np.all([np.asarray(f(c))<0 for f in F],0);q=lambda w:Geo(g.V,g.T[w],None,None if g.N is None else g.N[w]);return q(m),q(~m)
+def aufsetzen(g,f,h=0.,schritt=9.5):
+    """erhabene Schrift (x Leserichtung, y hoch, z Hoehe) Punkt fuer Punkt auf eine gewoelbte Flaeche f(x,y) -> (n,3) legen. Deckflaeche bekommt die Normalen der Flaeche (spiegelt ruhig), Flanken bleiben scharf"""
+    for x0 in np.arange(g.V[:,0].min()+schritt/2,g.V[:,0].max()-1,schritt):g=randreihe(g,lambda V:V[:,0]-x0,0.);g.N=None
+    fn=lambda P:(lambda n:n/(np.linalg.norm(n,axis=1,keepdims=True)+1e-12))(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]))
+    x,y=g.V[:,0],g.V[:,1];n=np.cross(f(x+1,y)-f(x-1,y),f(x,y+1)-f(x,y-1));n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12;V=f(x,y)+n*(g.V[:,2:3]+h);oben=fn(g.V[g.T])[:,2]>.9;N=np.repeat(fn(V[g.T])[:,None],3,1);N[oben]=n[g.T][oben];return Geo(V,g.T,None,N)
+def uv_wort(V,N):
+    """"simson" auf den Seitenblechen (ebenes Feld): links Rauten hinter dem Wort, rechts davor; beide Seiten lesbar. Wort y -122..-240, Grundlinie z 387"""
+    r=V[:,0]>0;return np.where(r[:,None],SX.uv('rechts',V[:,1]+240.7,V[:,2]-387),SX.uv('links',-122-V[:,1],V[:,2]-387))
+WF=[lambda V:-272.4-V[:,1],lambda V:V[:,1]+118.8,lambda V:377-V[:,2],lambda V:V[:,2]-419]
 # ================================================================ Beinschild: zwei gewoelbte Buege, dazwischen der Kanal fuer Gabel und Lenkkopf
 _yk=glatt([240,255,284,327,388,443,500,560,620,684,746,800,815],[156,172,197,232,275,296,303,296,278,254,236,227,224])      # Kante (Keder)
 _ym=glatt([240,255,284,327,388,443,500,560,620,684,746,800,815],[180,202,240,282,315,330,338,335,320,295,269,249,243])      # Scheitel der Buege
 _yc=glatt([240,255,284,327,388,443,500,560,620,684,746,800,815],[162,180,210,243,271,284,289,283,267,245,222,202,196])      # Kanal
 def _reihe(z):
-    k,m,c=float(_yk(z)),float(_ym(z)),float(_yc(z));d=m-c;e=m-k
-    return [(0,c),(30,c),(58,c+.05*d),(84,c+.36*d),(112,c+.77*d),(146,m),(176,m-.10*e),(202,m-.36*e),(222,m-.70*e),(235,k),(247,k-.42*e-3)]
-_EB={z:_reihe(z) for z in(240,255,284,327,388,443,500,560,620,684,746,800,815)};SCH=Beinschild(_EB,ns=30,nz=38);SCHR=Beinschild(_EB,ns=17,nz=22)
+    """halber waagerechter Schnitt. Kanal, Wand, weicher Knick bei |x| = 142, dahinter ein fast ebenes Feld bis zur Kante (Fotos w22, w20: die Folie liegt dort glatt auf)"""
+    k,m,c=float(_yk(z)),float(_ym(z)),float(_yc(z));d=m-c;s1=.23*d/30.;s2=(m-k)/95.;kr=5.*min(1.,s2/.3);r=[(0,c),(30,c),(58,c+.05*d),(84,c+.36*d),(112,c+.77*d)]
+    for x in(127,135,142,149,157,178,200,219):
+        a=m-s1*(142-x);b=m-s2*(x-142)+1.2*math.sin(math.pi*min(1,max(0,(x-142)/95.)));q=min(a,b)-max(kr-abs(a-b),0)**2/(4*kr);r.append((x,q))
+    return r+[(235,k+.4),(247,k-.15*(m-k)-1.5)]
+_EB={z:_reihe(z) for z in(240,255,284,327,388,443,500,560,620,684,746,800,815)};SCH=Beinschild(_EB,ns=42,nz=38);SCHR=Beinschild(_EB,ns=26,nz=22)
 UMR=fillet([(-90,251),(234,251),(234.5,330),(235,640),(233,803),(146,803),(92,776),(43,768),(-90,768)],[0,36,300,300,58,50,60,40,0],7,True)      # halbe Vorderansicht (|x|, z)
 KUEHL=fillet([(-90,352),(47,352),(50,470),(43,506),(-90,506)],[0,16,60,18,0],8,True)                                               # Luftoeffnung vor dem Zylinder
+MF=fillet([(-90,330),(67,330),(67,553),(-90,553)],[0,10,16,0],6,True)                                                                # gepraegtes Mittelfeld um die Luftoeffnung, darueber "simson"
+# Folie "SR 50" (nur fahrzeuglinks, wie auf allen Fotos): rechte Folienkante 6 mm vor dem Keder, Unterkante z = 560. Gemessen wird auf dem Blech: u Bogenlaenge quer, v Bogenlaenge hoch
+_ZT=np.linspace(500,700,401);_VT=SCH.punkt(np.full(401,-215.),_ZT);_VT=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(_VT,axis=0),axis=1))]);_VT-=np.interp(560,_ZT,_VT);B0=float(np.interp(600,SCH._tafel()[4],SCH._tafel()[5]))-20.5-92.5
+def folie(V):return -SCH.bogen(V)[0]-B0,np.interp(V[:,2],_ZT,_VT)
+def uv_folie(V,N):return SX.uv('typ',*folie(V))
+FOL=[lambda V:2.4-folie(V)[0],lambda V:folie(V)[0]-92.6,lambda V:-1.6-folie(V)[1],lambda V:folie(V)[1]-77.6]
 @abschnitt
 def schild(q=0):
     X=lambda V:np.abs(V[:,0]);aus=lambda V:s_poly(X(V),V[:,2],UMR);kue=lambda V:-s_poly(X(V),V[:,2],KUEHL)
-    p=P();g=schneide(schneide(SCH.haut(),aus),kue);p.add(g,'lack',dict(uv2=uv_schild));p.add(schneide(schneide(SCHR.haut(-2.6).flip(),aus),kue),'lack',dict(uv2=uv_schild));rand=lambda V:(X(V)>46)&(np.abs(aus(V))<4)
-    p+=rollrand(g,3.3,6,12.,wo=rand,mat='gummi');p+=rollrand(g,2.4,5,12.,wo=lambda V:~rand(V))
+    g=SCH.haut();mf=lambda V:s_poly(X(V),V[:,2],MF)
+    for r in(-2.6,-.9,.9,2.6):g=randreihe(g,lambda V:mf(V)-r,0.)
+    hf=lambda V:1.7*(1-sstep(-2.2,2.2,mf(V)));e=.3;V=g.V;N=g.N;W=V[g.T].reshape(-1,3);gx=(hf(W+[e,0,0])-hf(W-[e,0,0]))/(2*e);gz_=(hf(W+[0,0,e])-hf(W-[0,0,e]))/(2*e);n=N.reshape(-1,3);n=n/np.maximum(n[:,1:2],.05)-np.stack([gx,0*gx,gz_],1);n/=np.linalg.norm(n,axis=1,keepdims=True);g=Geo(V+hf(V)[:,None]*[0,1.,0],g.T,None,n.reshape(-1,3,3))
+    g=schneide(schneide(g,aus),kue);fl,rest=teile_ab(g,FOL);p=P();p.add(rest,'lack');p.add(fl,'lack',dict(uv2=uv_folie));p.add(schneide(schneide(SCHR.haut(-2.6).flip(),aus),kue),'lack');rand=lambda V:(X(V)>46)&(np.abs(aus(V))<4)
+    p+=rollrand(g,3.3,6,12.,wo=rand,mat='gummi');p+=rollrand(g,2.4,5,12.,wo=lambda V:~rand(V));p.add(aufsetzen(SX.relief(SX.wort(),.80,1.0),lambda x,y:SCH.punkt(-x,529.5+y),1.7),'lack')
     for z,x in((742,196),(560,207),(330,200)):                                  # Senkschrauben der Buege
         for s in(1,-1):
             y=float(SCH.y(s*x,z));n=unit((-float(SCH.y(s*x+3,z)-SCH.y(s*x-3,z))/6,1,-float(SCH.y(s*x,z+3)-SCH.y(s*x,z-3))/6));p+=bolt(5,11,2.4,typ='slot').xf(aim(n),(s*x,y,z))
@@ -96,17 +116,21 @@ def sicke_d(y,z):
         a,b=SW_[i],SW_[i+1];e=b-a;t=np.clip(((y-a[0])*e[0]+(z-a[1])*e[1])/(e@e),0,1);q=np.hypot(y-a[0]-e[0]*t,z-a[1]-e[1]*t);m=q<d;d=np.where(m,q,d);l=np.where(m,_sl[i]+(_sl[i+1]-_sl[i])*t,l)
     return d,l
 def sicke_b(l):return 27-6*sstep(.55,1,l)
+# erhabenes Feld: oben die Sickenlinie, unten gerade ueber dem Motorfenster; hinten laeuft die Unterkante um die Fensterecke in das Standbein, das Feld bleibt bis zur Hinterkante offen (dort liegt der Schriftzug)
+_n=np.gradient(SW_,axis=0);_n=np.stack([_n[:,1],-_n[:,0]],1)/np.linalg.norm(_n,axis=1,keepdims=True);_ob=(SW_+_n*(sicke_b(_sl)-3)[:,None])[6:]
+SF=ccw(np.concatenate([_ob,V3([(-520,740),(-640,740),(-640,150)]),fillet([(-640,150),(-287,150),(-285,300),(-279,342),(-240,379),(231,379),(231,434),_ob[0]],[0,0,40,44,40,24,24,0],6)[1:-1]]))
+SFG=lambda V:s_poly(V[:,1],V[:,2],SF)
 def seite_x(y,z):
-    d,l=sicke_d(y,z);b=sicke_b(l);h=7.5*(1-sstep(b-9,b+3,d));o=np.where(y>-100,s_poly(y,z,SE),-99.)
+    h=7.5*(1-sstep(-6,6,s_poly(y,z,SF)))*sstep(292,350,z)*sstep(-474,-436,y);o=np.where(y>-100,s_poly(y,z,SE),-99.)
     f=5.5*np.clip(1+np.maximum(-s_poly(y,z,FENS),-14)/14.,0,1)**2                 # Blech zieht sich am Fenster nach innen
     return 124+h-f-4.5*sstep(434,447,z)*sstep(-150,-110,y)
-FENS=fillet([(196,200),(196,361),(-236,361),(-264,334),(-264,200)],[0,10,30,26,0],10,True)
+FENS=fillet([(196,200),(196,361),(-236,361),(-264,334),(-264,200)],[0,10,30,26,0],10,True)                 # hintere Kante nicht weiter nach vorn: dort laufen Kickstarter und Sportluftfilter durch
 @abschnitt
 def seitenblech(q=0):
     fn=lambda x,y,z:(x-seite_x(y,z))*.96
-    lin=[(lambda V,k=k:sicke_d(V[:,1],V[:,2])[0]-(sicke_b(sicke_d(V[:,1],V[:,2])[1])+k)) for k in(-9,3)]
-    lo,hi=(108,-520,208),(140,_ks(446)+22,622);aus=[lambda V:s_poly(V[:,1],V[:,2],SE)];p=blech(fn,lo,hi,aus,h=3.4,tris=2700,innen=0,rand=0,uv2=uv_seite,linien=lin,teiler=[lambda V,z=z:V[:,2]-z for z in(425,357,333,309,285,262,243,226)]+[lambda V,y=y:V[:,1]-y for y in(-296,140,_ks(446)-22)]);p+=rollrand(p.it[0][0],2.4,5,18.)
-    g=blech(lambda x,y,z:fn(x,y,z)+2.2,lo,hi,aus,h=5,tris=480,innen=0,rand=0,teiler=[lambda V,z=z:V[:,2]-z for z in(425,362,345,330,309)]+[lambda V,y=y:V[:,1]-y for y in(-296,-264,-236,-110,140,176,_ks(446)-22)]).it[0][0].flip();p.add(g,'lack',dict(uv2=uv_seite));return p
+    lin=[(lambda V,k=k:SFG(V)-k) for k in(-6.,6.4)]
+    lo,hi=(108,-520,208),(140,_ks(446)+22,622);aus=[lambda V:s_poly(V[:,1],V[:,2],SE)];p=blech(fn,lo,hi,aus,h=3.4,tris=1700,innen=0,rand=0,linien=lin,teiler=[lambda V,z=z:V[:,2]-z for z in(595,570,540,510,482,463,425,400,357,333,309,285,262,243,226)]+[lambda V,y=y:V[:,1]-y for y in(-478,-450,-420,-385,-350,-323,-296,-180,-140,140,_ks(446)-22)]);g=p.it[0][0];wf,rest=teile_ab(g,WF);p.it[0]=(rest,'lack',None);p.add(wf,'lack',dict(uv2=uv_wort));p+=rollrand(g,2.4,5,18.,lmin=400)
+    g=blech(lambda x,y,z:fn(x,y,z)+2.2,lo,hi,aus,h=5,tris=300,innen=0,rand=0,teiler=[lambda V,z=z:V[:,2]-z for z in(590,550,500,465,425,390,362,345,330,309)]+[lambda V,y=y:V[:,1]-y for y in(-470,-430,-380,-335,-296,-264,-236,-170,-110,140,176,_ks(446)-22)]).it[0][0].flip();p.add(g,'lack');return p
 def seiten():
     p=seitenblech();p=p+p.mir()
     for s in(1,-1):
@@ -172,7 +196,7 @@ def brett(matte=False,q=0):
     def leg(g):V=g.V.copy();V[:,1]+=np.minimum(V[:,2],0)*.95*sstep(110,185,V[:,1]);V[:,2]+=z0+(V[:,1]-ya)*(z1-z0)/(yb-ya);return Geo(V,g.T,g.UV,g.N)
     f=fillet(o,[6,20,20,20,20,24,22,22,6],12,True)
     if not matte:
-        i1=inset(f,3.2);w=dict(uv2=uv_seite);p.add(leg(ext(f,-27,0,1.4,[i1],k=2)),'lack',w);p.add(leg(ext(inset(f,1),-12,-9,.4,k=1)),'lack',w)
+        i1=inset(f,3.2);p.add(leg(ext(f,-27,0,1.4,[i1],k=2)),'lack');p.add(leg(ext(inset(f,1),-12,-9,.4,k=1)),'lack')
         return p
     m=inset(f,3.8);p.add(leg(ext(m,-9,-2.2,.9,k=1)),'gummi');n=rev([(11.2,-2.4),(11,.1),(9.7,.8),(0,.9)],8)
     for i,y in enumerate(np.arange(ya+17,yb,25.)):
@@ -252,13 +276,15 @@ _zt=glatt([118,137,190,251,300,340,372,384],[930,938,955,973,981,985,986,986]);_
 def cockpit(q=0):
     def fn(x,y,z):
         zt,zb,a=_zt(y),_zb(y),_ab(y);c=(zt+zb)/2;b=(zt-zb)/2;t=sstep(372,268,y);n=2+5.5*t**1.3;X=np.abs(x)/a;Z=np.abs(z-c)/b;r=(np.maximum(X,1e-4)**n+np.maximum(Z,1e-4)**n)**(1/n);d=(r-1)*np.minimum(a,b)*.92
-        vorn=(y-LC[1])*LN[1]+(z-LC[2])*LN[2]+5;d=smax(d,vorn,1.5);hint=(146-y)*.955-(z-930)*.30*0+(z-938)*.22;d=smax(d,hint*.96,9)
-        kern=smax((np.sqrt(x*x+(z-LC[2])**2)-77),-(y-300),2);return smax(d,-kern,1)
-    p=P();p.add(sdf_geo(fn,(-92,124,806),(92,392,992),2.9,tris=3200),'plastik')
+        hint=(146-y)*.955-(z-930)*.30*0+(z-938)*.22;d=smax(d,hint*.96,9)
+        kern=smax(smax((np.sqrt(x*x+(z-LC[2])**2)-77),-(y-300),2),zb+7-z,2);return smax(d,-kern,1)
+    p=P();p.add(schneide(sdf_geo(fn,(-92,124,806),(92,396,992),2.9,tris=3200),lambda V:(V-LC)@LN+5),'plastik');p.add(rev([(85.2,-5),(76.6,-5)],52).xf(aim(LN),LC),'plastik')      # vorn glatt abgeschnitten: gerade Fuge zum Lampenring
     for z in np.arange(872,926,8.4):                                            # Griffrippen an der Rueckkante
         for s in(1,-1):p.add(tube([V3([s*86.4,168,z+2]),V3([s*85.5,226,z+2])],1.9,5,caps=None),'plastik')
     for x,y in((-72,152),(72,152),(-73,246),(73,246)):p+=bolt(5,10,2.2,typ='slot').xf(aim(DN),(x,y,float(_zt(y))-1.4 if abs(x)<60 else float(_zt(y))-4.2))
-    g=text_geo('SIMSON',FB,17,1.2,1.6,.3,seg=3);p.add(g.xf(aim(unit((0,-.12,1)),(0,-1,0)),(0,318,float(_zt(318))-.6)),'schwarz')
+    # "simson" erhaben auf der Oberseite, von vorn lesbar (Foto w22), Punkt fuer Punkt auf die Woelbung gelegt
+    def oben(x,y):zt,zb,a=_zt(y),_zb(y),_ab(y);b=(zt-zb)/2;n=2+5.5*sstep(372,268,y)**1.3;return (zt+zb)/2+b*(1-np.clip(np.abs(x)/a,0,.98)**n)**(1/n)
+    p.add(aufsetzen(SX.relief(SX.wort(),.74,.9,.3),lambda x,y:np.stack([-x,320-y,oben(-x,320-y)],1)),'schwarz')
     # Zuendschloss links mit Schluessel und Anhaenger
     c=V3([-85.5,200,892]);R=aim((-1,0,0),(0,0,1));p.add(lathe([(0,-4),(14,-4),(14,3),(12,5),(9,5),(8.4,4),(0,4)],32,.8).xf(R,c),'chrom');p.add(ext(rrect(2.4,9,.5),4,18,.4,k=1).xf(R,c),'messing');p.add(ext(V3(circle(9.5,24)),17,20,.8,[circle(2.2,10,(0,-5))],k=1).xf(R@rotm((0,1,0),0),c),'schwarz')
     a=np.linspace(0,2*np.pi,20);k=c+V3([-19,0,-17]);p.add(tube(np.stack([np.full(20,k[0]),k[1]+9*np.sin(a),k[2]+9*np.cos(a)],1),.9,6,caps=None),'stahl');p.add(ext(rrect(13,30,4),-1.4,1.4,.6,k=1).xf(aim((-1,.1,0),(0,.12,1)),k+[0,2,-24]),'rot')
@@ -280,12 +306,22 @@ def hupenkasten(q=0):
     p.add(sdf_geo(fn,(-70,300,672),(70,462,846),2.8,tris=1100),'plastik');n=FR@unit(V3([0,1,.02]));R=np.stack([V3([-1.,0,0]),FR[:,2],n],1);o=fp(0,79.2,592)
     for x in(-27,9):
         for i in range(8):p.add(ext(rrect(31,4.6,1.6,45),-1.5,.3,.2,k=1,bot=False).xf(R,o+R@V3([x,-29+i*8.4,0])),'schwarz');p.add(ext(rrect(33,2.0,.8,45),-.5,1.6,.5,k=1,bot=False).xf(R,o+R@V3([x,-24.8+i*8.4,0])),'plastik')
-    p.add(ext(V3([(0,-7),(7,0),(0,7),(-7,0)]),-.5,1.0,.3,k=1).xf(R,o+R@V3([45,-30,0])),'schwarz')
+    rt=lambda r:V3([(0,-r),(r,0),(0,r),(-r,0)]);c=o+R@V3([44,-14,0]);p.add(ext(rt(12.),-.5,.8,.3,[rt(10.4)],k=1,bot=False).xf(R,c),'schwarz');p.add(SX.relief(SX.ifa(5.4,1.),1.,.7,.2).xf(R,c),'schwarz')
     for s in(1,-1):p+=bolt(6,11,4).xf(aim(n),fp(s*56,72,528));p.add(tube([fp(s*52,40,524),fp(s*66,14,530)],6,10),'schwarz')
     return p
 def vorderbau_kabel():
+    """Kabel von der Lampe bis zur Lenkachse (dreht mit); unten laufen sie als schmaler Strang weiter (kabel_unten), damit der gepraegte Wortzug im Schild frei bleibt"""
     p=P()
-    for i in range(4):p.add(tube(spline([V3([-26+i*17,322,862]),V3([-28+i*17,334,818]),fp(-26+i*14,3,620),fp(-27+i*15,2,520),fp(-26+i*14,-34,452),V3([-20+i*12,262,508])],24),2.4+.4*(i%2),7,caps=None),'gummi')
+    for i in range(4):p.add(tube(spline([V3([-26+i*17,322,862]),V3([-28+i*17,334,818]),fp(-26+i*14,3,620),fp(-20+i*12.4,1,512),fp(-13+i*8.4,-16,489),achse(640)+[-9+i*6,0,0]],24),2.4+.4*(i%2),7,caps=None),'gummi')
+    return p
+def _strang(i):
+    """Weg von Kabel i (0..3): Lenkachse, links neben dem Wortzug vorbei, um dessen Ecke in die Luftoeffnung"""
+    x=-9+i*6;u,w=((-2.7,-2.6),(-2.7,2.6),(2.7,-2.6),(2.7,2.6))[i];a=achse(640);return spline([a+[x,0,0],V3([-22+x*.6,342,606]),V3([-49+u,315+w,572]),V3([-57+u,302+w,540]),V3([-54+u,303+w,518]),V3([-42+u,302+w,501]),V3([-33+u,291+w,486]),V3([-29+u,264+w,471]),V3([-27+u*2,238+w*2,452])],36)
+def kabel_unten():
+    """fest am Rahmen: Tuelle auf der Lenkachse, vier Kabel als Strang neben dem Wortzug in die Luftoeffnung (Wortzug bleibt frei), Kabelbinder"""
+    p=P();a=achse(640);d=FR[:,2];p.add(tube([a+d*11,a-d*13],[(0,11.5),(.2,13.2),(.8,13.2),(1,10.5)],16),'gummi')
+    for i in range(4):p.add(tube(_strang(i),2.4+.4*(i%2),7,caps=None),'gummi')
+    c=np.mean([_strang(i) for i in range(4)],0);k=int(np.argmin(np.abs(c[:,2]-556)));e=unit(c[k+1]-c[k-1]);p.add(ext(rrect(12.6,12.6,3.6),-2.2,2.2,.5,[rrect(10,10,2.6)],k=1).xf(aim(e,(1,0,0)),c[k]),'schwarz')
     return p
 # ================================================================ Gabel mit langen Faltenbaelgen, Lenker
 CZ=246.
@@ -390,7 +426,7 @@ ABGAS=AP.Abgas(HDR,WEGE,halter,PORT)
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
     B=Bau(only,tausch);nd=B.node;ca=V3([0,-68,144.]);en=lambda p:p.xf(t=EN)
-    B.bloecke('frame',{'schild':schild,'lenkkopf':lenkkopf,'knieblech':knieblech,'matte':matte,'seiten':seiten,'kasten':kasten,'rahmen':rahmen,'innen':innen,'heck':heck,'schaltstange':schaltstange,'motor':lambda:en(engine_case())})
+    B.bloecke('frame',{'schild':schild,'lenkkopf':lenkkopf,'knieblech':knieblech,'matte':matte,'seiten':seiten,'kasten':kasten,'rahmen':rahmen,'innen':innen,'heck':heck,'kabel_unten':kabel_unten,'schaltstange':schaltstange,'motor':lambda:en(engine_case())})
     for v in('90','125'):B.tausch.setdefault('zylinder__'+v,lambda v=v:cylinder(v).xf(S=(1,1,.965 if v=='125' else .985)).xf(t=EN))      # hoher Kopf bleibt unter der Trittmatte
     B.tausch.setdefault('luftfilter__sport',lambda:P((tube(spline([EN+ca+[0,-32,0],EN+ca+[18,-62,-8],EN+ca+[56,-84,-30]],14),[(0,20),(1,21)],20),'gummi',None))+cone_filter().xf(rotm((0,0,1),58)@rotm((1,0,0),24),EN+ca+[52,-82,-27]).re())
     B.motor(EN,ca)
@@ -426,7 +462,7 @@ def build(only=None,tausch=None):
     nd('kickstarter','frame',kickstarter,WS,V3([[-1.,0,0],[0,-1,0],[0,0,1]]));nd('gear_lever','frame',schalthebel,GP);nd('brake_pedal','frame',bremspedal,BP);nd('kickstand','frame',staender,V3([0,-300,196]))
     # ---- Marker (docs/ARCHITEKTUR.md, ERWEITERUNG 1)
     m={'ik_seat':('frame',(0,-345,750)),'ik_pass_seat':('frame',(0,-636,745)),'fx_rakete':('frame',(0,-903,698),(0,-.2,-.98),(0,1,0)),'light_head':('steer',LC+[0,14,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-70,0],(0,-1,0)),'cam_fp':('frame',(0,-196,1382),(0,1,-.10)),
-       'anb_kennzeichen':('swingarm',KM,-KN,(0,.4,1)),'anb_kennzeichen_seite':('swingarm',AR+[-98,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-796,668)),'anb_spoiler':('frame',(0,-790,664)),'anb_extra':('frame',(0,-884,694)),'anb_deko':('frame',(0,-838,700)),
+       'anb_kennzeichen':('swingarm',KM,-KN,(0,.4,1)),'anb_kennzeichen_seite':('swingarm',AR+[-98,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-796,722)),'anb_spoiler':('frame',(0,-790,664)),'anb_extra':('frame',(0,-884,694)),'anb_deko':('frame',(0,-838,700)),
        'anb_bug':('frame',(0,120,170)),'anb_buegel':('frame',(0,60,300)),'anb_verkleidung':('steer',LC),'anb_verkleidung_rahmen':('frame',(0,270,820)),'anb_tacho':('steer',SPC),'anb_sponsor':('frame',(0,-420,520))}
     for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*178,62,318)),'ik_pass_foot_'+q:('frame',(s*168,-432,318)),'ik_pass_hand_'+q:('frame',(s*84,-812,800)),'anb_raste_'+q:('frame',(s*126,48,308)),'anb_blinker_v'+q:('steer',BVF*[s,1,1]),'anb_blinker_h'+q:('frame',(s*44,-806,648),(0,-1,0))})
     B.marken(m)

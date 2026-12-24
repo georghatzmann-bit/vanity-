@@ -72,7 +72,7 @@ func _spielhimmel() -> void:                                                   #
 	if himmel == null:
 		for x in w.get_children(): if x is WorldEnvironment: x.queue_free()
 		so.visible = false; himmel = load("res://scripts/world/sky.gd").new(); w.add_child(himmel); root.get_node("Game").camera = cam
-		if himmel.has_method("build"): await himmel.build()
+		if himmel.has_method("build"): await himmel.build(w)
 	root.get_node("Events").time_changed.emit(float(a.get("stunde", 14.5)))
 	for i in 12: vp.render_target_update_mode = SubViewport.UPDATE_ONCE; await process_frame
 func _boden(b: Dictionary) -> void:

@@ -60,26 +60,29 @@ class Bau:
         for v,(q,d) in plan.ende.items():
             if v.startswith('_'):s.mk('fx_exhaust_l',eltern,q,d) if v=='_links' else None
             else:s.mk('fx_exhaust'+('' if v=='stock' else '__'+v),eltern,q,d)
-    def federbeine(s,oben,unten,arten=('stock','sport','offroad'),eltern='frame',slot='daempfer'):
-        """freiliegende Federbeine hinten (Paar, ein Knoten): Ursprung obere Lagerachse, Kinder __u (unteres Auge) und __f (Feder)"""
+    def federbeine(s,oben,unten,arten=('stock','sport','offroad'),eltern='frame',slot='daempfer',bauart=None):
+        """freiliegende Federbeine hinten (Paar, ein Knoten): Ursprung obere Lagerachse, Kinder __u (unteres Auge) und __f (Feder).
+        bauart der Serie: 'feder' (offen, schwarz) oder 'huelse' (verchromte Huelse, S51 B); auch ueber tausch={'daempfer.bauart':'huelse'}"""
+        if slot+'.bauart' in s.tausch:s.benutzt.add(slot+'.bauart')
+        bauart=bauart or s.tausch.get(slot+'.bauart') or 'feder'
         A=oben*[0,1,1];z=aim(oben-unten,(0,1,0))[:,2];L=float(np.linalg.norm(oben-unten));RM=np.stack([V3([1,0,0]),np.cross(z,[1,0,0]),z],1)
         for v in arten:
-            q=shock(v,L,oben[0]) if s.an(slot) else dict(o=P(),u=P(),f=P(),zf=(-22,-L*.6));pl=lambda p:(lambda:p.xf(RM,A));n=f'{slot}__{v}'
+            q=shock(v,L,oben[0],bauart) if s.an(slot) else dict(o=P(),u=P(),f=P(),zf=(-22,-L*.6));pl=lambda p:(lambda:p.xf(RM,A));n=f'{slot}__{v}'
             s.node(n,eltern,pl(q['o']),A,RM);s.node(n+'__u',n,pl(q['u']),A+RM@V3([0,0,-L]),RM);s.node(n+'__f',n,pl(q['f']),A+RM@V3([0,0,q['zf'][0]]),RM)
     def rad(s,seite,eltern,A,reifen=('strasse','gelaende','slick'),scheibe=False):
         """Speichen- und Gussrad mit allen Reifen; seite 'v'|'h', eltern = wheel_f|wheel_r (dreht um A)"""
         s.node(f'felgen__stock__{seite}',eltern,lambda:onx(wheel_spoke(),A),A);s.node(f'felgen__alu__{seite}',eltern,lambda:onx(wheel_alu(),A),A)
         for v in reifen:s.node(f'reifen__{v}__{seite}',eltern,lambda v=v:onx(tyre(v),A),A)
         if scheibe:s.node('bremsen__scheibe__rv',eltern,lambda:onx(disc(),A+[36,0,0]),A)
-    def haende(s,lenker,eltern='steer',R=None,spiegel=V3([14,20,-30.])):
-        """lenker = {variante:(gi,o,M,t)}: Griffanfang innen links, Richtung nach aussen, Griffrahmen. Setzt ik_hand_*, anb_griff_*, anb_spiegel_* und die Seriengriffe"""
+    def haende(s,lenker,eltern='steer',R=None,spiegel=V3([14,20,-30.]),griff='stock'):
+        """lenker = {variante:(gi,o,M,t)}: Griffanfang innen links, Richtung nach aussen, Griffrahmen. Setzt ik_hand_*, anb_griff_*, anb_spiegel_* und die Seriengriffe (griff = 'stock' S-Reihe | 'schwalbe' Vogelserie)"""
         M1=V3([-1,1,1.])
         for v,(gi,o,M,t) in lenker.items():
             g=gi+o*62;sf='' if v=='stock' else '__'+v
             for q,k in(('l',-1),('r',1)):                                       # lokale X-Achse = Griffachse nach rechts, -Z = vorwaerts
                 pos=g if k<0 else g*M1;ax=-o if k<0 else o*M1;d=unit(np.cross([0,0,1],ax));H=np.stack([ax,d,np.cross(ax,d)],1)
                 for m in('ik_hand_','anb_griff_'):s.N.append(Node(m+q+sf,eltern,pos,H))
-                if v=='stock':s.node('griffe__stock__'+q,eltern,lambda k=k,M=M,t=t:grip(kind='stock').xf(M,t) if k<0 else grip(kind='stock').xf(M,t).mir(),pos,H)
+                if v=='stock':s.node('griffe__stock__'+q,eltern,lambda k=k,M=M,t=t:grip(kind=griff).xf(M,t) if k<0 else grip(kind=griff).xf(M,t).mir(),pos,H)
                 a=gi+M@spiegel;s.N.append(Node('anb_spiegel_'+q+sf,eltern,a if k<0 else a*M1,R))
     def marken(s,m):
         """{name:(eltern,ort[,vorn[,oben]])}"""

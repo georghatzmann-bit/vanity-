@@ -38,10 +38,10 @@ def kennzeichen_arm():
     """Ausleger fuer den Serienhalter, wenn das Schutzblech gekuerzt ist"""
     p=P()
     for s in(1,-1):
-        c=fillet([(s*46,-820,634),(s*52,-862,606),(s*65,-880,560),(s*65.5,KM[1]+34,KM[2]-9)],[18,40,60]);p.add(sweep(c,rrect(3,17,1.2,20),up=(0,1,.2)),'schwarz');p+=bolt(6,10,4).xf(aim((s,0,0)),(s*49,-830,629));p+=bolt(6,10,4).xf(aim((s,0,0)),(s*67.2,KM[1]+34,KM[2]+3))
+        c=fillet([(s*52,-792,646),(s*55,-850,622),(s*65,-880,560),(s*65.5,KM[1]+34,KM[2]-9)],[18,40,60]);p.add(sweep(c,rrect(3,17,1.2,20),up=(0,1,.2)),'schwarz');p+=bolt(6,10,4).xf(aim((s,0,0)),(s*54.6,-812,639));p+=bolt(6,10,4).xf(aim((s,0,0)),(s*67.2,KM[1]+34,KM[2]+3))
     p.add(tube([(-65,-880,560),(65,-880,560)],5,12),'schwarz');return p
 def extra_brk(k):
-    """Halterung auf dem Gepaecktraeger"""
+    """Halterung auf dem Gepaecktraeger (steht wie die Buegel 7,6 Grad nach hinten oben)"""
     p=P()
     if k==0:
         for s in(1,-1):
@@ -51,7 +51,7 @@ def extra_brk(k):
         p.add(ext(rrect(168,18,4),0,4,1).xf(t=(0,-884,672)),'schwarz');p.add(ext(rrect(156,18,4),0,4,1).xf(t=(0,-974,674)),'schwarz');p.add(lathe([(28,0),(34,0),(36,3),(36,20),(32,22),(28,20)],40,.8,closed_prof=True).xf(aim((0,.2,.98)),(0,-931,674)),'alu')
         for x in(-68,68):
             for y in(-884,-974):p+=bolt(6,10,4).xf(t=(x,y,677))
-    return p
+    R=rotm((1,0,0),-7.6);c=V3([0,-926,673]);return p.xf(R,c-R@c+[0,0,14.])
 # ---------------------------------------------------------------- Schwinge
 def swingarm():
     p=P();m='schwarz';p.add(rev(fillet([(17,-57),(20,-57),(20,57),(17,57)],.8,40),26).xf(AX,PIV),m)
@@ -81,9 +81,10 @@ def halter_s51(art,b,x,r):
     k=-1 if b.p(x)[0]<0 else 1;q=b.p(x)*[k,1,1]
     if art in('kurz','flammen'):
         xk=q[0];p.add(tube([(114,-428,318),(130,-424,318),(xk,-420,312),(xk,q[1],q[2]+r+44),(xk,q[1],q[2]+r+8)],6.5,14,fil=[0,10,16,30,0]),m)
-    else:
-        xk=min(max(q[0],134.),162.);w=q[1]<-560;p.add(tube([(108,-497,612),(xk,-520,614)]+([(xk,-566,606),(xk,min(-598,q[1]+10),560)] if w else [(xk,-540,592)])+[(xk,q[1],q[2]+r+34),(xk,q[1],q[2]+r+8)],7,14,fil=[0,12,24,30,30,0] if w else [0,14,24,30,0]),m)
-    p.add(ext(rrect(24,30,4),-1.8,1.8,.7).xf(aim((1,0,0)),(xk,q[1],q[2]+r+9)),'chrom');p+=bolt(8,13,5).xf(aim((1,0,0)),(xk+2,q[1],q[2]+r+13));p+=bolt(8,13,5,typ='mutter').xf(aim((-1,0,0)),(xk-2,q[1],q[2]+r+13));return p if k>0 else p.mir()
+    else:                                                                        # vom oberen Daempferbolzen waagerecht nach hinten, runder Bogen, fast senkrecht zur Schelle
+        xk=min(max(q[0],134.),162.);w=q[1]<-540;yb=-556. if w else -540.;p.add(tube([(112,-474,644.5),(119,-498,649),(127,yb,647),(xk,q[1]+(6 if w else 0),q[2]+r+40),(xk,q[1],q[2]+r+8)],7,16,fil=[0,14,42,30,0]),m)
+        p.add(sdf_geo(lambda x,y,z:smin(smax(s_cap(x,y,z,(112,-475,644),(114,-486,646.5),11.5,9.5),np.abs(x-(112+(-475-y)*.2))-2.2,1.5),s_cap(x,y,z,(115.4,-488,647),(119,-499,649),4.6,6.9),7),(100,-510,630),(130,-460,664),1.8,tris=700),m)   # flachgedruecktes Auge
+    p.add(ext(rrect(26,38,3),-1.8,1.8,.7).xf(aim((1,0,0)),(xk+5.4,q[1],q[2]+r+15)),'chrom');p+=bolt(8,13,5).xf(aim((1,0,0)),(xk+7.2,q[1],q[2]+r+15));p+=bolt(8,13,5,typ='mutter').xf(aim((-1,0,0)),(xk-7.2,q[1],q[2]+r+15));return p if k>0 else p.mir()
 _S1=[RP(-110,173,136),RP(-330,177,136),RP(-620,190,136),RP(-900,203,136)];_L=lambda q:q*[-1,1,1]
 WEGE={'stock':[FL]+_S1,'doppel':[FL]+_S1,'_links':[(-141,-122,144),(-141,-200,146),_L(_S1[1])+[0,-20,0],_L(_S1[2]),_L(_S1[3])],'_bruecke':[(135,-12,177),(134,-36,174),(118,-61,166),(84,-74,157),(0,-77,150),(-84,-74,145),(-126,-92,143.5),(-140,-126,144)],
 'sport':[FL,RP(-110,178,142),RP(-330,206,150),RP(-620,268,156),RP(-840,322,158)],'resonanz':[FL,RP(-110,176,146),RP(-300,192,158),RP(-470,214,158),RP(-640,236,152),RP(-890,262,150)],'titan':[FL,(142,-110,178),(156,-300,190),(159,-470,208),(155,-640,234),(152,-905,286)],
@@ -109,7 +110,7 @@ def bar(kind='stock'):
         if serie and kind!='stock' and len(FORMEN[kind])>2:                       # verschraubte Querstrebe
             zq=FORMEN[kind][2];b=[(a,c) for a,c in zip(h[:-1],h[1:]) if a[2]<zq<=c[2]][0];k=(zq-b[0][2])/(b[1][2]-b[0][2]);q=b[0]+(b[1]-b[0])*k;d=unit(b[1]-b[0]);p.add(tube([C+q,C+q*[-1,1,1]],6.5,16),'chrom')
             for s in(1,-1):e1=C+q*[-s,1,1];p.add(lathe([(11,-9),(14.5,-9),(14.5,9),(11,9)],28,1).xf(aim(d*[-s,1,1]),e1),'stahl');p+=bolt(6,10,5).xf(aim((0,1,0)),e1+[0,14,0])
-        if kind=='enduro':p.add(tube([C+[-118,3,76],C+[118,3,76]],7,14),'alu');p.add(tube([C+[-70,3,76],C+[70,3,76]],17,22,bev=5),'rot');p.add(text_geo('ZWEITAKT',FB,17,.5,1,0).xf(aim((0,1,.25),(0,0,1)),C+[0,20.6,80]),'dekorw')
+        if kind=='enduro':p.add(tube([C+[-118,3,76],C+[118,3,76]],7,14),'alu');p.add(tube([C+[-70,3,76],C+[70,3,76]],17,22,bev=5),'rot');p.add(text_geo('SIMSON',FB,17,.5,1,0).xf(aim((0,1,.25),(0,0,1)),C+[0,20.6,80]),'dekorw')
     else:                    # Stummel an den Standrohren
         z0=676;q=fp(-HX,0,z0);o=unit((-1,-.36,-.16));e=q+o*205+[0,10,0];p.add(tube([q+[0,8,0],e],r,20),'rot');p.add(tube([q*[-1,1,1]+[0,8,0],e*[-1,1,1]],r,20),'rot')
         for s in(1,-1):
@@ -137,18 +138,19 @@ def build(only=None,tausch=None):
     """-> Knotenliste. tausch ersetzt/entfernt Knoten ('sitzbank__stock') oder Bloecke ('frame.tank'); so entstehen S50 und Enduro"""
     B=Bau(only,tausch);node,mk=B.node,B.mk;en=lambda p:p.xf(t=EN);gt=lambda k:B.tausch.get(k)
     # ---- Rahmen, Motor, Abgas
-    B.bloecke('frame',{'rahmen':frame_tubes,'tank':tank,'seitendeckel':lambda:side_cover().both(),'kasten':airbox,'motor':lambda:en(engine_case()),'kleinteile':frame_bits,'heckbock':tail_brk})
+    B.bloecke('frame',{'rahmen':frame_tubes,'tank':tank,'seitendeckel':lambda:side_cover(1)+side_cover(-1),'kasten':airbox,'motor':lambda:en(engine_case()),'kleinteile':frame_bits,'heckbock':laschen_heck})
     B.motor(EN);node('luftfilter__stock','frame',intake_hose);B.abgas(gt('abgas') or ABGAS);B.benutzt.add('abgas')
     for v in('stock','hoecker','lang'):node('sitzbank__'+v,'frame',lambda v=v:seat(v))
     for v in('stock','kurz','enduro'):node(f'kotfluegel__{v}__h','frame',lambda v=v:fender_rear(v))
-    node('extra__nitro','frame',lambda:nitro().xf(aim((-1,0,0),(0,-.5,1)),(150,-926,721))+extra_brk(0))
-    node('extra__rakete','frame',lambda:rocket().xf(aim((0,.2,.98),(0,1,0)),(0,-929,694),.9)+extra_brk(1))
+    node('extra__nitro','frame',lambda:nitro().xf(aim((-1,0,0),(0,-.5,1)),(150,-926,741))+extra_brk(0))
+    node('extra__rakete','frame',lambda:rocket().xf(aim((0,.2,.98),(0,1,0)),(0,-929,714),.9)+extra_brk(1))
     node('unterlicht__led','frame',lambda:ledstrip([(-52,120,214),(-52,-60,196),(-52,-190,182)]).both())
     B.federbeine(SHO,SHU)
     # ---- Serienteile, die der Bausatz teile.glb ersetzen kann
-    node('gepaeck__stock','frame',rack,(0,-838,652));node('ruecklicht__stock','frame',lambda:taillight().xf(aim((0,-1,-.03)),TL),TL);node('kennzeichen__stock__arm','frame',kennzeichen_arm,KM)
+    node('heckbock','frame',heckbock)                                             # Arme fuer Ruecklicht und Blinker: bike_visual blendet sie aus, wenn beides ab ist
+    node('gepaeck__stock','frame',rack,(0,-842,668));node('extra__ohne','gepaeck__stock',rackgurt,(0,-842,668));node('ruecklicht__stock','frame',lambda:taillight().xf(aim((0,-1,-.03)),TL)+heckplatte(),TL);node('kennzeichen__stock__arm','frame',kennzeichen_arm,KM)
     for q,s in(('l',-1),('r',1)):
-        node('blinker__stock__h'+q,'frame',lambda s=s:rear_blinker(s),(s*40,-894,600));node('blinker__stock__v'+q,'steer',lambda s=s:front_blinker(s),BV*[s,1,1],FR);node('fussrasten__stock__'+q,'frame',lambda s=s:footpeg(100).xf(aim((s,0,.035)),(s*88,-123,240)),(s*88,-123,240));node('fussraster_'+q,'frame',lambda s=s:passpeg(s),V3([s*113,-437,250]))
+        node('blinker__stock__h'+q,'frame',lambda s=s:rear_blinker(s),(s*40,-894,600));node('blinker__stock__v'+q,'steer',lambda s=s:front_blinker(s),BV*[s,1,1],FR);node('fussrasten__stock__'+q,'frame',lambda s=s:footpeg(100).xf(aim((s,0,.035)),(s*88,-127,252)),(s*88,-127,252));node('fussraster_'+q,'frame',lambda s=s:passpeg(s),RASTE_H*[s,1,1])
     # ---- Lenkung
     B.bloecke('steer',{'bruecken':lambda:fk(fork_bridges()),'lampenhalter':headlight_brk,'tachohalter':speedo_brk,'bremszug':brake_cable},None,ST,FR)
     for v in('stock','sport'):node(f'gabel__{v}__o','steer',lambda v=v:fk(fork_uppers(v)),ST,FR)
@@ -170,10 +172,10 @@ def build(only=None,tausch=None):
     # ---- Bedienteile
     SWB=V3([0,*(SW+EN[1:])]);node('kickstarter','frame',lambda:kickstarter(SWB),SWB);node('gear_lever','frame',lambda:gearlever(SWB),SWB);node('brake_pedal','frame',brakepedal,V3([0,-168,204]));node('kickstand','frame',mainstand,V3([0,-150,196]))
     # ---- Marker: Fahrer, Licht, Anbauteile (Lage der Anbauteile: docs/ARCHITEKTUR.md, ERWEITERUNG 1)
-    m={'ik_seat':('frame',(0,-345,764)),'ik_pass_seat':('frame',(0,-640,767)),'fx_rakete':('frame',(0,-936,664),(0,-.2,-.98),(0,1,0)),'light_head':('steer',HLC+[0,14,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-96,0],(0,-1,0)),'cam_fp':('frame',(0,-205,1405),(0,1,-.10)),
-       'anb_kennzeichen':('frame',fpt(*FH,-85)),'anb_kennzeichen__kurz':('frame',KM),'anb_kennzeichen__enduro':('frame',KM),'anb_kennzeichen_seite':('swingarm',AR+[-92,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-838,652)),'anb_spoiler':('frame',(0,-838,640)),'anb_extra':('frame',(0,-926,672)),'anb_deko':('frame',(0,-1002,668)),
+    m={'ik_seat':('frame',(0,-342,773)),'ik_pass_seat':('frame',(0,-636,776)),'fx_rakete':('frame',(0,-936,683),(0,-.2,-.98),(0,1,0)),'light_head':('steer',HLC+[0,14,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-96,0],(0,-1,0)),'cam_fp':('frame',(0,-205,1405),(0,1,-.10)),
+       'anb_kennzeichen':('frame',fpt(*FH,-74.3)),'anb_kennzeichen__kurz':('frame',KM),'anb_kennzeichen__enduro':('frame',KM),'anb_kennzeichen_seite':('swingarm',AR+[-92,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-842,668)),'anb_spoiler':('frame',(0,-840,657)),'anb_extra':('frame',(0,-926,691)),'anb_deko':('frame',(0,-981,701)),
        'anb_bug':('frame',(0,40,190)),'anb_buegel':('frame',(0,60,330)),'anb_verkleidung':('steer',HLC),'anb_verkleidung_rahmen':('frame',(0,287,796)),'anb_tacho':('steer',SPC)}
-    for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*138,-123,259)),'ik_pass_foot_'+q:('frame',(s*168,-437,268)),'ik_pass_hand_'+q:('frame',(s*84,-846,812)),'anb_raste_'+q:('frame',(s*88,-123,240)),'anb_blinker_v'+q:('steer',BV*[s,1,1]),'anb_blinker_h'+q:('frame',(s*40,-894,600),(0,-1,0))})
+    for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*138,-127,271)),'ik_pass_foot_'+q:('frame',(s*172,-420,314)),'ik_pass_hand_'+q:('frame',(s*77,-815,828)),'anb_raste_'+q:('frame',(s*88,-127,252)),'anb_blinker_v'+q:('steer',BV*[s,1,1]),'anb_blinker_h'+q:('frame',(s*40,-894,600),(0,-1,0))})
     B.marken(m)
     for n,e in(('speedo','steer'),('speedo_nadel','speedo')):node(n,e,(lambda:needle().xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
     return B.fertig()
@@ -213,6 +215,9 @@ def mainstand():
     p.add(sdf_geo(f,(-118,-172,-3),(118,-60,216),2.6,tris=1700),'motor');p.add(tube([(-62,-150,196),(-96,-160,196),(-128,-214,196)],6.5,12,fil=16),'schwarz');p.add(tube([(-124,-206,196),(-134,-224,196)],9.5,14,bev=2),'gummi');return p
 def passpeg(s,L=100):
     """Beifahrerraste, hochgeklappt; Ursprung = Gelenk"""
-    p=P();h=V3([s*113,-437,250]);d=unit((s*.10,.30,.95));p.add(sdf_geo(lambda x,y,z:smax(smin(s_box(x,y,z,(h[0],h[1],h[2]-4),(12,11,16),3),s_cap(x,y,z,h,h+d*22,11,10),5),-s_box(x,y,z,(h[0],h[1],h[2]-14),(6,20,10),1),1),(h[0]-18,h[1]-18,h[2]-26),(h[0]+20,h[1]+26,h[2]+34),1.9,tris=800),'alu');p+=footpeg(L).xf(aim(d),h+d*20);p+=bolt(8,13,5).xf(aim((0,-1,0)),h+[0,-11,-2]);return p
+    p=P();h=RASTE_H*[s,1,1];d=unit((s*.10,.30,.95));p.add(sdf_geo(lambda x,y,z:smax(smin(s_box(x,y,z,(h[0],h[1],h[2]-4),(12,11,16),3),s_cap(x,y,z,h,h+d*22,11,10),5),-s_box(x,y,z,(h[0],h[1],h[2]-14),(6,20,10),1),1),(h[0]-18,h[1]-18,h[2]-26),(h[0]+20,h[1]+26,h[2]+34),1.9,tris=800),'alu');p+=footpeg(L).xf(aim(d),h+d*20);p+=bolt(8,13,5).xf(aim((0,-1,0)),h+[0,-11,-2]);return p
 
+if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),'moped_technik.py')):                          # Technikteile (Lenker, Halter, Bedienteile, Abgasweg) kommen aus moped_technik.py
+    import moped_technik as TK
+    if hasattr(TK,'s51'):TK.s51(globals())
 if __name__=='__main__':hauptprogramm('s51',build)

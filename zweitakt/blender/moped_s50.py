@@ -1,25 +1,17 @@
 #!/usr/bin/env python3
-"""SIMSON S50 B2 – baut auf moped_s51.build(only,tausch) auf und ersetzt, was am Vorbild anders ist: kantiger Tank ohne Sicke, gewoelbte
-Seitendeckel mit Falzrand und Praegung, Sitzbank mit hellem Keder, Motor M53 (eifoermiger Deckel, 3 Gaenge, kastiger Zylinder), verkleidete
-Federbeine, flacher Lenker, Blinker direkt an der Lampe, Tacho in der Mitte, eigene Schriftzuege (tex/dekor_s50.png).
+"""SIMSON S50 B2 – baut auf moped_s51.build(only,tausch) auf und ersetzt, was am Vorbild anders ist: rundlicher Tank mit Kniemulde,
+Zuendschloss ohne Hebel, Strebe am vorderen Schutzblech, Motor M53 (eifoermiger Deckel, 3 Gaenge, kastiger Zylinder), verkleidete Federbeine,
+flacher Lenker, Blinker direkt an der Lampe, Tacho in der Mitte, blaue Schrift und Zeichen "B S50" (tex/dekor_s50.png).
   python3 blender/moped_s50.py [Schalter wie moped_s51.py]"""
 import os,sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from moped_bau import *
 import moped_s51 as S
+import moped_s51_blech as BL
 FR,AF,EN,fp,ytab,sstep,surf_x=S.FR,S.AF,S.EN,S.fp,S.ytab,S.sstep,S.surf_x
 SX=V3([[0,0,1.],[1,0,0],[0,1,0]])                                                # Profil (y,z) -> quer durch das Fahrzeug
 # ================================================================ Gemeinsames fuer S50 und Enduro
-def uv_tank(V,N):
-    """Atlas 526 x 789 mm (moped_tex.dekor, Stil s50/s51e): rechts oben, links in der untersten Zeile"""
-    y=V[:,1];r=N[:,0]>=0;return np.stack([np.clip(np.where(r,(y+210)/526.,(290-y)/526.),0,.9985),np.clip((856-V[:,2]+np.where(r,0,526))/789.,0,.9985)],1)
-def uv_deckel(V,N):y=V[:,1];return np.stack([np.clip(np.where(V[:,0]>=0,(y+365)/526.,(-45-y)/526.),0,.9985),np.clip((903-V[:,2])/789.,0,.9985)],1)
-def tank_aus(TS,fn,tris=8600):
-    """Tank aus Seitenprofil TS und Abstandsfunktion fn: Blech, umlaufende Falznaht, Tankdeckel der S51"""
-    p=P((sdf_geo(fn,(-128,-196,582),(128,292,852),2.2,tris=tris),'lack',dict(uv2=uv_tank)));n=len(TS)
-    ys=np.concatenate([np.linspace(-181,-60,14),np.linspace(-45,266,30)]);zb=np.array([min(TS[k][1]+(TS[(k+1)%n][1]-TS[k][1])*((y-TS[k][0])/(TS[(k+1)%n][0]-TS[k][0]+1e-9)) for k in range(n) if min(TS[k][0],TS[(k+1)%n][0])<=y<=max(TS[k][0],TS[(k+1)%n][0]) and abs(TS[k][0]-TS[(k+1)%n][0])>1e-6) for y in ys]);zz=zb+7
-    xx=surf_x(fn,ys,zz,4,126);R=np.stack([xx+1.2,ys,zz],1);front=[V3([xx[-1]*math.cos(t),ys[-1]+10*math.sin(t),zz[-1]+7*math.sin(t)]) for t in np.linspace(.25,math.pi-.25,9)];back=[V3([-xx[0]*math.cos(t),ys[0]-3*math.sin(t),zz[0]]) for t in np.linspace(.15,math.pi-.15,9)]
-    p.add(sweep(resample(np.concatenate([R,V3(front),(R*[-1,1,1])[::-1],V3(back)]),110,True),rrect(9,3.0,1.4,95),closed=True,up=(0,0,1)),'lack');p.it+=S.tank().it[2:];return p
+uv_tank,uv_deckel=S.uv_tank,S.uv_deckel                                           # gemeinsamer Atlas 526 x 789 mm (moped_tex.dekor_sreihe)
 def federbein(q,teil):
     """Bauteil aus shock() an die Aufhaengung der S-Reihe setzen (Fahrzeuglage wie Bau.federbeine)"""
     z=aim(S.SHO-S.SHU,(0,1,0))[:,2];return q[teil].xf(np.stack([V3([1,0,0]),np.cross(z,[1,0,0]),z],1),S.SHO*[0,1,1])
@@ -28,47 +20,38 @@ def strahl(fn,o,d,hi=420.):
     o=V3(o,float);d=V3(d,float);d/=np.linalg.norm(d,axis=1,keepdims=True);a=np.zeros(len(o));b=np.full(len(o),hi)
     for _ in range(28):m=(a+b)/2;q=o+d*m[:,None];i=fn(q[:,0],q[:,1],q[:,2])<0;a=np.where(i,m,a);b=np.where(i,b,m)
     return o+d*((a+b)/2)[:,None]
-def keder(fn,w,oben,y0,y1,zc=728.,r=2.6,m='keramik',ab=5.):
-    """Keder auf der Oberkante der Bank: w(y) halbe Breite, oben(y) Hoehe"""
-    y=np.linspace(y0,y1,46);s=strahl(fn,np.stack([y*0,y,y*0+zc],1),np.stack([w(y)-ab,y*0,oben(y)-ab-zc],1));t=np.linspace(-1,1,15)[1:-1]
-    e=lambda yy,dy:strahl(fn,np.stack([t*(w(yy)-ab)*.97,t*0+(yy-dy*150),t*0+zc],1),np.stack([t*0,t*0+dy*150,t*0+oben(yy)-ab-zc],1))
-    c=np.concatenate([s,e(y1,-1 if y1<y0 else 1)[::-1],(s*[-1,1,1])[::-1],e(y0,1 if y1<y0 else -1)]);c=resample(c,150,True);return tube(np.concatenate([c,c[:1]]),r,7,caps=None)
-# ================================================================ Tank: gerade Flanken, 45-Grad-Fasen, scharfe Kanten
-TS=fillet([(-187,684),(-187,786),(-166,809),(-130,816),(50,833),(150,842),(212,845),(240,834),(262,792),(283,742),(283,722),(262,703),(200,667),(100,622),(20,594),(-20,590),(-62,598),(-110,622),(-160,654)],[16,22,20,40,0,0,30,16,30,14,10,20,60,90,40,40,60,60,18],12,True)
-def _poly(ys,vs,n):c=np.polyfit(np.asarray(ys,float)/100.,vs,n);return lambda y:np.polyval(c,np.clip(np.asarray(y,float),-200,296)/100.)
-tank_w=_poly([-190,-150,-90,-20,60,130,200,245,285],[110,115,120,122.5,121.5,116.5,107.5,99.5,91],4)
-tank_o=lambda y:817+(np.asarray(y,float)+130)*.0875-.00004*np.maximum(np.asarray(y,float)-60,0)**2*0
+# ================================================================ Tank: hoeher und rundlicher als bei der S51 (Form aus ref/s51/s50.jpg eingemessen), hinten eine flache Kniemulde mit weicher Kante
+TS=[(-173,682),(-174,790),(-160,822),(-131,845),(-84,859),(-22,867),(40,864.5),(115,856),(165,851),(205,842),(232,822),(246,792),(252,760),(245,739),(200,719),(150,697),(90,672),(20,650),(-40,644),(-96,660),(-150,684)]
+TR=[10,40,40,60,0,60,60,0,60,40,30,40,30,16,60,60,60,60,60,60,20]
+_TU=S.Umriss(TS,TR)
+UY=[-170,-150,-96,-40,20,90,150,200,245];UZ=[688,684,660,644,650,672,697,719,739]                                                 # Unterkante
+KY=[-174,-119,-82,-23,20,58,122,176,215,250];KZ=[716,704,696,690,696,708,732,752,765,774]                                        # Umlenkung Flanke/untere Schraege
+ZO=lambda y:ytab(y,[-174,-160,-131,-84,-22,40,115,165,205],[800,820,843,857,866,863.5,855.5,850.5,842])                             # Oberkante
+tank_w=lambda y:ytab(y,[-187,-150,-60,40,120,200,260],[100,106,112,115,113,107,96])
+tank_xf=lambda y:ytab(y,[-174,-60,60,250],[46,50,30,30])
 def tank_sdf(x,y,z,rec=True):
-    X=np.abs(x);W=tank_w(y);zo=tank_o(y);zc=664+.262*np.sqrt((y+80.)**2+48**2)+.05*(y+80)*(y<-80)*0+np.where(y>-80,.02*(y+80),0);zz=z+X*X*.0005*sstep(720,800,z)
-    d2=s_poly(y+X*0,zz,TS);sd=smax((X-(W-np.maximum(z-zc,0)*.055)),(X-(W-(zc-z)*1.0))*.707,17);f=(X-(W-27)+(zz-zo))*.70                   # f = Fase zwischen Flanke und Oberseite
-    d=smax(smax(d2,sd,14),f,13);r=np.sqrt((x)**2+(y-80)**2);return smin(d,smax(r-26.5,np.abs(z-820)-26,2),9)
-@cached
-def tank():return tank_aus(TS,tank_sdf,9000)
-# ================================================================ Seitendeckel: staerker gewoelbt, abgesetzter Falzrand, Praegung
-CO=S.COd
-def relief(y,z):
-    """gepraegtes Luefterrad: Ring und drei gebogene Schaufeln, 2,4 mm hoch"""
-    u=y+228.;w=z-514.;r=np.sqrt(u*u+w*w)+1e-6;ph_=np.arctan2(w,u);ring=1-sstep(1.0,5.0,np.abs(r-33));b=np.cos(3*(ph_-(r-6)*.050));fl=sstep(-.35,.65,b)*sstep(3,9,r)*(1-sstep(22,27,r));return 2.3*np.maximum(ring,fl)
-def deckel_sdf(x,y,z,praeg=True):
-    r=np.sqrt(((y+205)/150)**2+((z-510)/125)**2);f=106-13*r*r;d2=s_poly(y,z,CO);d=smin(smax(d2+8,x-f-(relief(y,z) if praeg else 0),20),s_ext(d2,x,50,66,2.5),3);q=np.sqrt((y+205)**2+(z-601)**2);d=d+7.5*(1-sstep(11,25,q))
-    return smax(d,-(x-57),.5)
-@cached
+    X=np.abs(x);W=tank_w(y);zc=ytab(y,KY,KZ);zb=ytab(y,UY,UZ);zz=z+X*X*.0012*sstep(720,820,z)
+    d=S.rmax(_TU(y+X*0,zz),X-(W-7.*np.clip((z-752)/90.,-1,1)**2),12+20*sstep(750,820,z));s=(W-tank_xf(y))/np.maximum(zc-zb,20);d=smax(d,(X-(W-(zc-z)*s))/np.sqrt(1+s*s),34)     # bauchige Flanke, rund nach unten eingezogen
+    d=smax(d,((X-W)+(y-(188+(822-z)*.36)))/1.4142,26);d=smax(d,((X-W)-(y+174)*.9+34)/1.345,26)                                    # vorn und hinten rund
+    yk=ytab(z,[690,697,721,762,794,820,846],[-18,-14,-1,15,22,18,4]);t=W-X;m=smax(smax(W-9.5-X,(y-yk+t*1.7)/1.97,14),(z-(ZO(y)-21)+t*1.1)/1.49,12)
+    d=smax(d,-m,4.+9.*(1-np.exp(-((y-4)**2+(z-838)**2)/1500.)))                                                                   # Kniemulde: vorn oben scharf, sonst weich
+    if rec:d=d+1.2*(1-sstep(12,17,X))*sstep(806,826,zz)*sstep(-150,-120,y)*(1-sstep(190,206,y))                                # Rinne mit der Naht oben
+    return S.stutzen(d,x,y,z,861.,-.06)
+@S.cached
+def tank():
+    p=P((S.hautuv(sdf_geo(tank_sdf,(-122,-182,600),(122,262,884),2.2,tris=9300),tank_w,ZO,-176,254),'lack',dict(uv2=uv_tank)));p.add(S.tank_naht(tank_sdf,lambda y:ytab(y,UY,UZ),cy=40.,y0=-174,y1=250,hoch=3.4),'lack',dict(uv2=uv_tank));p.add(S.tankhals(861.,-.06),'lack',dict(uv2=uv_tank));p+=S.tankdeckel(875.,neig=-3.4);return p
 def deckel():
-    p=P((sdf_geo(deckel_sdf,(56,-366,368),(112,-44,640),1.8,tris=10000),'lack',dict(uv2=uv_deckel)))
-    p.add(lathe([(0,0),(10.6,0),(11.2,1),(11.2,3.4),(9.4,4.8),(0,4.8)],30,.5).xf(AX,(96.5,-205,601)),'chrom');p.add(ext(rrect(1.8,10,.6),0,.6,0).xf(AX@rotm((0,0,1),-20),(101.2,-205,601)),'schwarz');return p
-# ================================================================ Sitzbank: flach, kantig, heller Keder auf der Oberkante, breiter Haltegurt
-SS=fillet([(-812,652),(-400,650),(-330,654),(-224,690),(-205,714),(-201,744),(-206,771),(-228,784),(-275,783),(-360,775),(-460,771),(-560,772),(-660,777),(-745,785),(-800,790),(-830,780),(-836,752),(-832,700),(-824,666)],[12,90,60,40,20,20,14,16,60,120,120,120,120,60,24,14,20,60,14],10,True)
-def bank_w(y):return ytab(y,[-836,-800,-740,-600,-470,-380,-300,-240,-200],[108,121,127,129,126,118,107,97,88])
-def bank_o(y):return ytab(y,[-830,-800,-745,-660,-560,-460,-360,-275,-206],[786,790,785,777,772,771,775,783,778])
-def bank_sdf(x,y,z):
-    X=np.abs(x);W=bank_w(y);zz=z+X*X*.00035*sstep(700,765,z);d2=s_poly(y+X*0,zz,SS);s=(X-(W-2.6*np.clip((z-690)/80,-.4,1)**2-2.6*np.clip((694-z)/40,0,1)**2))*.99;return smax(d2,s,9+7*sstep(700,770,z))
-@cached
-def bank():
-    fn=bank_sdf;p=P((sdf_geo(fn,(-133,-842,644),(133,-196,798),3.0,tris=4600),'sitz',None));p.add(keder(fn,bank_w,bank_o,-216,-822),'keramik')
-    for y in(-478,-520):p.add(tube(S.seat_line(fn,y,660,56,off=.25),1.2,6,caps=None),'sitz')
-    p.add(S.band(S.seat_line(fn,-499,653,72,off=.3),30,2.8),'plastik')
-    for s in(1,-1):q=strahl(fn,[(0,-499,690)],[(s,0,-.06)])[0];p.add(ext(rrect(34,20,3),0,3.4,1).xf(aim((s,0,0)),q-[s*.4,0,0]),'chrom');p+=bolt(5,9,3,washer=False,typ='slot').xf(aim((s,0,0)),q+[s*3,0,0])
-    p.add(text_geo('S50',FB,24,.5,1,0).xf(aim((0,-1,.12),(0,0,1)),(0,-837.2,738)),'dekorw');o=fillet([(-96,-330),(-104,-420),(-112,-776),(-90,-806),(90,-806),(112,-776),(104,-420),(96,-330)],[10,20,24,20,20,24,20,10],20,True);p.add(ext(o,641,652,1.5,k=1),'schwarz');return p
+    """Deckel wie bei der S51, links ohne Schalthebel: das Zuendschloss ist hier nur ein Schluesselloch"""
+    return S.side_cover(1)+BL._deckel(-1,False).mir()
+def bank():return S.seat('stock',None)
+def strebe():
+    """Rundstab D 9 schraeg durch das vordere Schutzblech, Enden flachgedrueckt und genietet, in der Mitte am Gusshalter"""
+    p=P();m='lack2'
+    for s in(1,-1):
+        a=V3([s*53.4,724,505]);b=V3([s*55.2,300,309]);k=a+(b-a)*.48;k[0]=s*61;e=unit(b-a);p.add(tube(spline([a+e*16,(a+k)/2+[s*2.5,0,0],k,(b+k)/2+[s*2,0,0],b-e*16],14),4.5,9,caps=None),m)
+        for q,d in((a,e),(b,-e)):p.add(sdf_geo(lambda x,y,z:smin(s_cap(x,y,z,q+d*19,q+d*13,4.6,4.4),smax(s_cap(x,y,z,q+d*10,q-d*3,7.6,7.6),np.abs(x-q[0]-s*.4)-1.5,1),5),q-20,q+20,1.7,tris=260),m);p+=S.niet(q+[s*2.0,0,0],(s,0,0),4.4)
+        p+=bolt(6,10,4).xf(aim((s,0,0)),k+[s*4.2,0,0]);p.add(ext(rrect(16,26,4),-1.3,1.3,.6).xf(aim((s,0,0),e),k-[s*4.6,0,0]),m)
+    return p
 # ================================================================ Motor M53: eifoermiges Gehaeuse, glatter Lichtmaschinendeckel, 3 Gaenge
 def _ei(rand=0):
     from shapely.geometry import Point
@@ -130,7 +113,7 @@ def lampe():
 S.FORMEN['s50']=([(0,0,0),(-56,0,0),(-104,3,18),(-150,2,34),(-206,-14,38),(-346,-86,32)],[0,40,50,55,60,0])
 def lenker():return {'stock':S.bar_controls('s50'),'enduro':S.bar_controls('enduro'),'stummel':S.bar_controls('stummel')}
 def build(only=None,tausch=None):
-    t={'frame.tank':tank,'frame.seitendeckel':lambda:deckel().both(),'frame.motor':lambda:motor_m53().xf(t=EN),'zylinder__stock':lambda:zylinder_m53().xf(t=EN),'sitzbank__stock':bank,
+    t={'frame.tank':tank,'frame.seitendeckel':deckel,'kotfluegel__stock__v':lambda:S.fender_front('stock')+strebe(),'frame.motor':lambda:motor_m53().xf(t=EN),'zylinder__stock':lambda:zylinder_m53().xf(t=EN),'sitzbank__stock':bank,
        'daempfer__stock':federbein_o,'scheinwerfer__stock':lampe,'blinker__stock__vl':lambda:blinker_v(-1),'blinker__stock__vr':lambda:blinker_v(1),'anb_blinker_vl':BV*[-1,1,1],'anb_blinker_vr':BV}
     if only is None or any(k.startswith(('steer','lenker','griffe','spiegel')) or 'lenker'.startswith(k) for k in only):t['lenker']=lenker()
     t.update(tausch or {});alt=S.SPC;S.SPC=SPC

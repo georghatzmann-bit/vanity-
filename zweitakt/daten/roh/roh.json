@@ -1,0 +1,20 @@
+{
+ "dateien": 185,
+ "teile": [
+  {
+   "name": "roh.tar.01",
+   "groesse": 45000000,
+   "sha256": "07e3dfc7caa564f9b4e6f87362ba339f95a5a368ea178d9e3383cc950e078899"
+  },
+  {
+   "name": "roh.tar.02",
+   "groesse": 45000000,
+   "sha256": "26742c379885127d7c474a84e7f1f4521dd390ed26920f51ae240333926a4fca"
+  },
+  {
+   "name": "roh.tar.03",
+   "groesse": 39556480,
+   "sha256": "4cc0ac2b159125cda91959b3c3bd8ec3b088c3bc196327157931ddc409f16bd4"
+  }
+ ]
+}

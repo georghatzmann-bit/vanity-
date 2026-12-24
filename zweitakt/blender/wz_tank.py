@@ -71,10 +71,9 @@ def esso():
         with b.at(T(0,0,0)):pass
         for M in(T(5.26,-.18,0),T(10.71,4.5,0,90),T(10.71,29.9,0,90),T(5.26,34.55,0,180),T(-.18,2.6,0,-90)):
             with b.at(M@T(0,0,Z)):
-                a=np.linspace(0,2*np.pi,49)[:-1];b.platte([(1.32*math.cos(t),-.24+.70*math.sin(t)) for t in a],.10,'lack',WE);b.platte([(1.26*math.cos(t),-.24+.64*math.sin(t)) for t in a],.02,'plastik_licht',EB) if 0 else None
-                with b.at(T(0,-.012,0)):
-                    b.platte(Polygon([(1.28*math.cos(t),-.24+.66*math.sin(t)) for t in a],[[(1.13*math.cos(t),-.24+.53*math.sin(t)) for t in a]]),.012,'plastik_licht',EB)
-                b.text('Esso',.62,'plastik_licht',ER,.03,'Inter-Black',y=0,z=-.55,seite='lack')
+                S_=sbox(-1.34,-.88,1.34,.40).buffer(.04,quad_segs=4);b.platte(S_,.10,'lack',srgb('#b9bdc1'))                    # schlichter Leuchtkasten mit dem Namen
+                with b.at(T(0,-.014,0)):b.platte(S_.buffer(-.05),.014,'leucht_weich',srgb('#f4f6f8'),rueck=False)
+                b.text('Esso',.66,'plastik_licht',EB,.03,'Inter-Bold',y=-.014,z=-.57,seite='lack')
         # Vier Inseln mit Stuetze, zwei Saeulen je Insel
         nr=0
         for y in(4.6,12.9,21.3,29.6):
@@ -90,7 +89,7 @@ def esso():
                 b.box(5.05,5.45,y-.2,y+.2,.1,Z-.45-z,'lack',EB,bev=.02);b.box(5.04,5.46,y-.21,y+.21,.17,1.1,'lack',WE,bev=.02);kol(b,5.05,5.45,y-.2,y+.2,0,5)
                 for s in(-1,1):
                     with b.at(T(5.25,y,3.05,90*s)):tafel(b,f'zahl{int((y-4)//8)*2+(1 if s<0 else 2)}',-.32,.32,0,.64,-.215,'schilder_licht')
-                muelleimer(b,5.25,y+2.28,0,.17,ANT,.9,'esso_blau',False);b.box(5.05,5.45,y-2.42,y-2.15,.17,.42,'kunststoff',srgb('#e6b400'),bev=.03)
+                muelleimer(b,5.25,y+2.28,0,.17,ANT,.9,'esso_blau');b.box(5.05,5.45,y-2.42,y-2.15,.17,.42,'kunststoff',srgb('#e6b400'),bev=.03)
                 for sy in(-2.62,2.62):b.zug(rund([V(4.75,y+sy,0),V(4.75,y+sy,.75),V(5.75,y+sy,.75),V(5.75,y+sy,0)],.18),.045,'lack',GOLD,10);kol(b,4.7,5.8,y+sy-.06,y+sy+.06,0,.8)
             for x in(2.4,8.1):
                 b.box(x-.45,x+.45,y-.9,y+.9,Z-.475,Z-.45,'lack',(1,1,1));b.poly([(x-.4,y+.85,Z-.478),(x+.4,y+.85,Z-.478),(x+.4,y-.85,Z-.478),(x-.4,y-.85,Z-.478)],'leucht_nacht',srgb('#f2f6ff'))
@@ -177,14 +176,14 @@ def tankpool():
             for x in(.6,4.1,7.6):b.box(x-.1,x+.1,-.1,.1,0,4.75,'lack',WE,bev=.02);kol(b,x-.1,x+.1,-.1,.1,0,4.7)
             b.box(-.8,9.,-2.4,2.4,4.75,5.2,'lack',WE,bev=.04);b.box(-.82,9.02,-2.42,2.42,4.80,5.05,'lack',GN,bev=.02)
             for rz,x0 in((0,4.1),(180,4.1)):
-                with b.at(T(x0,0,0,rz)):b.text('tankpool24',.26,'leucht_weich',(1,1,1),.02,'Inter-ExtraBold',y=-2.42,z=4.80,seite='lack')
+                with b.at(T(x0,0,0,rz)):b.text('tankpool24',.20,'leucht_weich',(1,1,1),.02,'Inter-Bold',y=-2.42,z=4.83,seite='lack')
             for x in(2.2,6.):b.poly([(x-.6,.3,4.747),(x+.6,.3,4.747),(x+.6,-.3,4.747),(x-.6,-.3,4.747)],'leucht_nacht',srgb('#f2f6ff'));b.licht((x,0,4.6),'#eef3ff',12,5.,'spot',(x,0,0),70,'dach')
             for x in(2.3,5.8):
                 with b.at(T(x,0,0)):
                     b.box(-.5,.5,-.32,.32,0,1.95,'lack',WE,bev=.03);b.box(-.51,.51,-.33,.33,1.62,1.95,'lack',GN,bev=.02);kol(b,-.5,.5,-.32,.32,0,2)
                     for rz in(0,180):
-                        with b.at(T(0,0,0,rz)):tafel(b,'esso_saeule',-.24,.24,.92,1.57,-.325,'schilder_an');b.box(.32,.44,-.42,-.31,.75,1.0,'kunststoff',ANT2,bev=.01);b.zug([V(.38,-.4,.8),V(.45,-.5,.5),V(.55,-.4,.2),V(.6,-.2,.5),V(.55,-.1,1.6)],.02,'gummi',None,7)
-            with b.at(T(-.6,0,0,-90)):b.box(-.4,.4,-.3,.3,0,1.9,'lack',GN,bev=.03);b.box(-.3,.3,-.31,-.30,1.0,1.65,'lack',ANT2);tafel(b,'mcd_terminal',-.18,.18,1.18,1.6,-.314,'schilder_an');b.box(-.12,.12,-.33,-.30,.95,1.12,'metall');kol(b,-.4,.4,-.3,.3,0,1.9)
+                        with b.at(T(0,0,0,rz)):tafel(b,'esso_saeule',-.24,.24,.92,1.57,-.325,'schilder_an');b.box(-.24,.24,-.330,-.32,1.484,1.574,'lack',GN);tafel(b,'tp_logo',-.235,.235,1.485,1.573,-.332,'schilder_an');b.box(.32,.44,-.42,-.31,.75,1.0,'kunststoff',ANT2,bev=.01);b.zug([V(.38,-.4,.8),V(.45,-.5,.5),V(.55,-.4,.2),V(.6,-.2,.5),V(.55,-.1,1.6)],.02,'gummi',None,7)
+            with b.at(T(-.6,0,0,-90)):b.box(-.4,.4,-.3,.3,0,1.9,'lack',GN,bev=.03);b.box(-.3,.3,-.31,-.30,1.0,1.65,'lack',ANT2);tafel(b,'tp_lkw',-.26,.26,1.38,1.519,-.314,'schilder_an');b.box(-.17,.17,-.316,-.30,1.16,1.34,'leucht',srgb('#cfe6d8'));b.box(-.12,.12,-.33,-.30,.95,1.12,'metall');kol(b,-.4,.4,-.3,.3,0,1.9)
             for x in(-1.35,9.55):
                 for y in(-.5,.5):poller(b,x,y,0,1.,.08)
         x,y=-4.6,-7.4;zz=hz(x,y)

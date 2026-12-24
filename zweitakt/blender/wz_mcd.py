@@ -135,8 +135,7 @@ def gelaende(b,hz):
         for x,w in((2.,0),(16.,0),(30.,0),(38.,0)):pfeil(b,x,-8.1,w,hz)
         for x in(8.,23.,35.):pfeil(b,x,-10.9,180,hz)
         for x in(34.,24.5,14.,2.,-8.):pfeil(b,x,16.3,180,hz,l=2.8)
-        pfeil(b,47.75,-1.5,93,hz,l=2.8);bodentext(b,'McDrive',.95,(47.55,3.2,3),hz,strecken=1.35);bodentext(b,'M',.0001,(0,0,0),hz) if 0 else None
-        gm=affine_transform(bogen_m(1.7),[1,0,0,1,45.2,-11.2]);belag(b,gm,'markierung',hz,srgb('#e0a400'),.013)
+        pfeil(b,47.75,-1.5,93,hz,l=2.8);bodentext(b,'McDrive',.95,(47.55,3.2,3),hz,strecken=1.35)
         linie(b,[(-9.8,14.75),(-9.8,17.85)],.45,hz,strich=None);linie(b,[(-17.,-9.4),(-17.,-6.7)],.45,hz)
         for i in range(5):linie(b,[(42.2+i*.62,-2.0),(43.3+i*.62,-5.0+i*.35)],.22,hz)
         for i in(1,2):                                                                                      # Behinderten-/Lade-Plaetze
@@ -186,7 +185,7 @@ def leiter(b):
         if k%2==0:b.rohr((-.2,R_+.20,zz),(.2,R_+.20,zz),.014,'metall',None,4,deckel=False)
         if k%6==0:b.zug([V(.36*math.cos(t),R_+.48+.36*math.sin(t),zz) for t in np.linspace(-.7,math.pi+.7,9)],.012,'metall',None,4)
 def pylon(b,hz):
-    """60 m hoher Autobahn-Pylon mit zwei grossen M"""
+    """60 m hoher Autobahn-Pylon: Leuchtkasten mit Namen, darunter Kasten "McDrive 24 h", von beiden Seiten lesbar"""
     x,y=-3.2,19.6;z=hz(x,y)-.05
     with b.at(T(x,y,z)):
         b.cbox(0,0,-.6,3.2,3.2,.85,'beton',srgb('#9b9890'),bev=.05);b.dreh([(1.05,.25),(1.05,.33),(.78,.35),(.74,18.),(.735,18.05),(.66,18.1),(.62,38.),(.55,38.05),(.50,56.)],'lack_matt',srgb('#9a9c9b'),28)
@@ -200,19 +199,19 @@ def pylon(b,hz):
             if k%6==0:
                 b.zug([V(.36*math.cos(t),R_+.48+.36*math.sin(t),zz) for t in np.linspace(-.7,math.pi+.7,9)],.012,'metall',None,4)
         for s in(-.2,.2):b.rohr((s,.99,2.6),(s,.71,55.),.02,'metall',None,5)
-        # Kopf: Rahmen, Kasten "McDrive", grosses M beidseitig
+        # Kopf: unten Kasten "McDrive", oben breiter Leuchtkasten mit dem Namen (Hoehe wie der echte Kopf)
         b.cbox(0,0,48.2,7.0,.95,2.3,'lack',srgb('#b8101f'),bev=.06)
-        b.cbox(0,0,50.6,1.6,.7,.5,'lack',srgb('#c2c5c8'))
+        b.cbox(0,0,50.45,1.6,.7,.75,'lack',srgb('#c2c5c8'))
+        b.cbox(0,0,51.1,10.4,1.05,4.6,'lack',srgb('#34373a'),bev=.08);b.cbox(0,0,51.32,9.96,1.13,4.16,'leucht_weich',srgb('#a30f1b'),bev=.03)
         for rz in(0,180):
             with b.at(T(0,0,0,rz)):
-                b.text('McDrive',1.05,'leucht_weich',(1,1,1),.06,'Inter-Bold',y=-.475,z=48.75,x=-.9,seite='lack');b.text('24h',.72,'plastik_licht',GOLD,.06,'Inter-ExtraBold',y=-.475,z=48.78,x=2.45,seite='lack')
-                with b.at(T(0,-.42,51.0)):b.platte(bogen_m(5.9),.10,'plastik_licht',GOLD,rueck=False,matr='lack')
-        with b.at(T(0,-.32,51.0)):b.platte(bogen_m(5.9),.64,'lack',srgb('#c98f00'),rueck=False)
-        for q in(-2.4,2.4):b.box(q-.1,q+.1,-.15,.15,50.4,52.,'lack',srgb('#c2c5c8'))
+                b.text('McDrive',.98,'leucht_weich',(1,1,1),.06,'Inter-Bold',y=-.475,z=48.86,x=-1.0,seite='lack');b.text('24 h',.72,'leucht_weich',(1,1,1),.06,'Inter-Medium',y=-.475,z=48.86,x=2.35,seite='lack')
+                b.text("McDonald's",1.22,'leucht_weich',(1,1,1),.08,'Inter-Bold',y=-.565,z=52.79,x=0,seite='lack')
+        for q in(-2.6,2.6):b.box(q-.12,q+.12,-.18,.18,50.4,51.2,'lack',srgb('#c2c5c8'))
         for q in(-1.5,1.5):b.dreh([(.10,56.9),(.10,57.05),(.07,57.18),(0,57.2)],'leucht_nacht',(1.,.02,.01),12,(q,0,0)) if 0 else None
         b.dreh([(.12,56.),(.12,56.3),(.09,56.5),(0,56.55)],'leucht_nacht',(1.,.03,.02),12)
         kol(b,-1.6,1.6,-1.6,1.6,-.5,.25);zylkol(b,0,0,.2,.8,12.)
-        b.licht((0,-4.5,53.5),'#ffb52e',12,2.,name='pylon')
+        b.licht((0,-4.5,53.5),'#ffd9d0',12,2.,name='pylon')
 def bauen():
     b=Bau((476.98,55.4,-1194.3));M0=frame((0,0,0),(.785,.6194,0));o=b.o;m=M0
     C={}

@@ -13,7 +13,7 @@ UV2MATS={'lack'}                              # Materialien mit Abziehbild-UV (U
 TILE=100.0                                   # 1 UV-Einheit = 100 mm (Detailtexturen)
 def nauto(R,n):
     """Umfangsteilung nach sichtbarer Groesse begrenzen"""
-    return -n if n<0 else int(min(n,max(6,round(4+4.3*math.sqrt(max(R,.1))))))      # n<0: genau |n|
+    return -n if n<0 else int(min(n,max(6,round(3+3.75*math.sqrt(max(R,.1))))))      # n<0: genau |n|
 def rad(a):return math.radians(a)
 def unit(v):v=np.asarray(v,float);return v/max(np.linalg.norm(v),1e-12)
 def rotm(axis,deg):
@@ -81,7 +81,7 @@ def fillet(pts,r=0,step=9.0,closed=False):
         if lu<1e-6 or lv<1e-6:continue
         u/=lu;v/=lv;th=math.acos(np.clip(np.dot(u,v),-1,1));turn=math.pi-th
         if turn<.02:out.append(b);continue
-        d=min(R[i]/math.tan(th/2),lu*.499,lv*.499);rr=d*math.tan(th/2);w=unit(u+v);ce=b+w*(rr/math.sin(th/2));k=max(1,int(math.ceil(math.degrees(turn)/step-.05)))
+        d=min(R[i]/math.tan(th/2),lu*.499,lv*.499);rr=d*math.tan(th/2);w=unit(u+v);ce=b+w*(rr/math.sin(th/2));st=max(step,min(30.,math.degrees(2*math.acos(1-min(.045/max(rr,1e-6),1)))));k=max(1,int(math.ceil(math.degrees(turn)/st-.05)))       # kleine Radien: Teilung nach 0,045 mm Sehnenfehler
         s=b+u*d-ce;e=b+v*d-ce
         for j in range(k+1):t=j/k;out.append(ce+(math.sin((1-t)*turn)*s+math.sin(t*turn)*e)/math.sin(turn))
     q=[out[0]]
@@ -141,9 +141,14 @@ def cap(p,h,up=True,holes=()):
         s=np.sum([(V[t[1]][0]-V[t[0]][0])*(V[t[2]][1]-V[t[0]][1])-(V[t[1]][1]-V[t[0]][1])*(V[t[2]][0]-V[t[0]][0]) for t in T[:50]])
         if (s>0)!=up:T=T[:,::-1]
     return Geo(np.concatenate([V,np.full((len(V),1),h)],1),T)
+def laengs(p,ab=70.,st=55.):
+    """lange Profilstuecke unterteilen, damit bake_ao Zwischenpunkte hat (sonst zieht sich die Verschattung der Enden ueber das ganze Rohr)"""
+    D=np.linalg.norm(np.diff(p,axis=0),axis=1);D=np.where(np.abs(np.diff(p[:,1]))>ab,D,0)
+    if not len(D) or D.max()<=ab:return p
+    t=np.concatenate([np.linspace(i,i+1,math.ceil(q/st),endpoint=False) if q>ab else [i] for i,q in enumerate(D)]+[[len(D)]]);z=np.arange(len(p));return np.stack([np.interp(t,z,p[:,k]) for k in range(p.shape[1])],1)
 def rev(prof,n=48,a0=0,a1=360,closed_prof=False):
     """Rotationskoerper um lokale Z-Achse. prof = [(r,h)...]; aussen liegt links der Laufrichtung (h steigend = Normale nach aussen)"""
-    p=np.asarray(prof,float);full=abs(a1-a0)>=359.99;n=nauto(p[:,0].max(),n) if full else n;a=np.linspace(rad(a0),rad(a1),n,endpoint=False) if full else np.linspace(rad(a0),rad(a1),n+1)
+    p=laengs(np.asarray(prof,float));full=abs(a1-a0)>=359.99;n=nauto(p[:,0].max(),n) if full else n;a=np.linspace(rad(a0),rad(a1),n,endpoint=False) if full else np.linspace(rad(a0),rad(a1),n+1)
     Q=np.stack([np.cos(a)[:,None]*p[None,:,0],np.sin(a)[:,None]*p[None,:,0],np.repeat(p[None,:,1],len(a),0)],2);R=p[:,0].max();q=np.concatenate([p,p[:1]]) if closed_prof else p
     U=np.arange(len(a)+1)*(rad(a1-a0)/n)*R/TILE;W=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))])/TILE;return grid(Q,full,closed_prof,(U,W))
 def lathe(prof,n=48,r=.6,step=None,**k):
@@ -178,6 +183,10 @@ def tube(pts,r,n=16,fil=0,caps='flat',step=12,bev=.6,sp=0,exakt=False):
         if r.ndim==2:   # Zwischenpunkte an den Radiuswechseln einfuegen
             t=np.unique(np.round(np.concatenate([L,r[:,0]]),6));p=np.stack([np.interp(t,L,p[:,k]) for k in range(3)],1);R=np.interp(t,r[:,0],r[:,1])
     else:R=np.full(len(p),float(r))
+    if R.max()>=1.2:                                           # lange gerade Stuecke unterteilen: sonst liegt die Verschattung nur an den Enden und zieht sich ueber das ganze Rohr
+        D=np.linalg.norm(np.diff(p,axis=0),axis=1)
+        if len(D) and D.max()>70:
+            t=np.concatenate([np.linspace(i,i+1,max(1,math.ceil(q/(55 if R.max()>=5 else 70))),endpoint=False) if q>70 else [i] for i,q in enumerate(D)]+[[len(D)]]);z=np.arange(len(p));p=np.stack([np.interp(t,z,p[:,k]) for k in range(3)],1);R=np.interp(t,z,R)
     n=nauto(R.max(),n);d,X,Y=frames(p);a=np.linspace(0,2*np.pi,n,endpoint=False);C=np.cos(a)[None,:,None];S=np.sin(a)[None,:,None];rows=[(p,R,d,X,Y)]
     def endrows(i,sg):
         o=[]
@@ -244,16 +253,16 @@ _drall=[0]
 def zufallswinkel():
     """jede Schraube steht anders: goldener Winkel, je Aufruf weiter"""
     _drall[0]+=1;return (_drall[0]*137.508)%360.
-def gewinde(d,l,n=9):
+def gewinde(d,l,n=8):
     """Gewindeende: Rillen statt glattem Zapfen, Kuppe oben; Achse +z ab 0"""
-    g=max(1,min(4,int(l/(d*.17)+.3)));st=l/g;pr=[]
+    g=max(1,min(2,int(l/(d*.17)+.3)));st=l/g;pr=[]
     for i in range(g):pr+=[(d*.5,i*st+st*.12),(d*.5,i*st+st*.45),(d*.435,i*st+st*.72),(d*.435,i*st+st*.9)]
     return rev([(d*.45,0)]+pr+[(d*.40,l+d*.03),(0,l+d*.06)],n)
 def bolt(d=6,head=None,k=None,washer=True,shaft=0,typ='hex',dreh=None,ueber=None,m='schraube',ms=None):
     """Schraubenkopf auf z=0, Achse +Z. typ hex|slot|inbus|mutter. dreh = Verdrehung in Grad (None: jede anders), ueber = Gewindeueberstand der Mutter in mm, m/ms = Material Kopf/Scheibe"""
     head=head or d*1.67;k=k or d*.68;p=P();z=0;ms=ms or m
     if washer:
-        r=max(d*1.02,head*.60);t=max(.8,d*.16);p.add(rev([(r,0),(r,t*.72),(r*.96,t),(d*.5,t)],14),ms);z=t
+        r=max(d*1.02,head*.60);t=max(.8,d*.16);p.add(rev([(r,0),(r*.985,t),(d*.5,t)],12),ms);z=t
     q=P()
     if typ in('hex','mutter'):
         q.add(hexa(head,k,1.0,beide=typ=='mutter').xf(t=(0,0,z)),m)
@@ -269,7 +278,7 @@ def bolt(d=6,head=None,k=None,washer=True,shaft=0,typ='hex',dreh=None,ueber=None
         r=head*.5;hx=np.stack([d*.45*np.cos(np.arange(6)*math.pi/3),d*.45*np.sin(np.arange(6)*math.pi/3)],1);q.add(ext(circle(r,16),z,z+k,.5,[hx],k=1,bot=False),m);q.add(cap(hx,z+k*.4),'schwarz')
     if shaft:q.add(rev([(d/2,-shaft),(d/2,0)],14),m)
     p+=q.xf(rotm((0,0,1),zufallswinkel() if dreh is None else dreh))
-    if 'schraube' in(m,ms):b=(_drall[0]*.6180339+.13)%1.;p=P(*[(g,w,b if w=='schraube' and x is None else x) for g,w,x in p.it])                  # Zustand je Schraube: 30 % blank, 40 % matt grau, 30 % rostig
+    if 'schraube' in(m,ms):b=.86*((_drall[0]*.6180339+.13)%1.)**1.3;p=P(*[(g,w,b if w=='schraube' and x is None else x) for g,w,x in p.it])                  # Zustand je Schraube: 45 % blank, 40 % matt grau, 15 % rostig
     return p
 def at(p,pos,d,up=(0,0,1)):return p.xf(aim(d,up),pos)
 
@@ -345,8 +354,19 @@ def s_poly(u,v,pts):
 def s_ext(d2,w,w0,w1,e=1.5):
     """2D-Abstand d2 zu Platte w0..w1 mit Kantenradius e"""
     a=d2+e;b=np.abs(w-(w0+w1)/2)-(w1-w0)/2+e;return np.sqrt(np.maximum(a,0)**2+np.maximum(b,0)**2)+np.minimum(np.maximum(a,b),0)-e
-def sdf_geo(fn,lo,hi,h=2.0,tris=None,keep=None):
-    """fn(x,y,z)->Abstand; Marching Cubes, Punkte exakt auf die Flaeche ziehen, ausduennen, Normalen aus dem Gradienten"""
+SPAR=.67                                                                          # Anteil der angefragten Dreiecke bei SDF-Teilen (Punkte und Normalen liegen genau auf der Flaeche, der Unterschied ist erst aus wenigen cm zu sehen)
+def _kanten_teilen(V,T,L):
+    """Kanten laenger als L halbieren, je Dreieck zuerst die laengste (luecken- und T-Stoss-frei)"""
+    E=np.sort(np.stack([T,np.roll(T,-1,1)],2).reshape(-1,2),1);U,inv=np.unique(E,axis=0,return_inverse=True);inv=np.asarray(inv).reshape(-1,3);le=np.linalg.norm(V[U[:,0]]-V[U[:,1]],axis=1);erst=np.zeros(len(U),bool);erst[inv[np.arange(len(T)),le[inv].argmax(1)]]=True;lang=(le>L)&erst
+    if not lang.any():return V,T,False
+    nr=np.full(len(U),-1);nr[lang]=len(V)+np.arange(lang.sum());W=np.concatenate([V,(V[U[lang,0]]+V[U[lang,1]])/2]);M=nr[inv];z=(M>=0).sum(1);out=[T[z==0]]
+    for k in range(3):
+        a,b,c=(T[:,(k+i)%3] for i in range(3));m0,m1,m2=(M[:,(k+i)%3] for i in range(3))
+        s=(z==1)&(m0>=0);out+=[np.stack([a,m0,c],1)[s],np.stack([m0,b,c],1)[s]]
+        s=(z==2)&(m2<0);out+=[np.stack([m0,b,m1],1)[s],np.stack([a,m0,m1],1)[s],np.stack([a,m1,c],1)[s]]
+    s=z==3;a,b,c=T[s].T;x,y,w=M[s].T;out+=[np.stack(q,1) for q in((a,x,w),(x,b,y),(w,y,c),(x,y,w))];return W,np.concatenate(out),True
+def sdf_geo(fn,lo,hi,h=2.0,tris=None,keep=None,kante=None):
+    """fn(x,y,z)->Abstand; Marching Cubes, Punkte exakt auf die Flaeche ziehen, ausduennen, Normalen aus dem Gradienten. kante = laengste erlaubte Kante in mm (grosse Gussflaechen: sonst zieht sich die Verschattung ueber lange Dreiecke)"""
     from skimage.measure import marching_cubes
     ax=[np.arange(lo[i]-h,hi[i]+2*h,h) for i in range(3)];F=np.broadcast_to(fn(ax[0][:,None,None],ax[1][None,:,None],ax[2][None,None,:]),tuple(len(a) for a in ax)).astype(np.float32)
     V,T,_,_=marching_cubes(F,0.0,spacing=(h,h,h));V=V+[a[0] for a in ax];del F
@@ -356,9 +376,15 @@ def sdf_geo(fn,lo,hi,h=2.0,tris=None,keep=None):
         for _ in range(k):V=V-gradf(V)*np.clip(fn(V[:,0],V[:,1],V[:,2]),-h,h)[:,None]
         return V
     V=proj(V,2)
+    tris=tris and max(260,int(tris*SPAR))
     if tris and len(T)>tris:
         import fast_simplification as fs
         V,T=fs.simplify(np.asarray(V,np.float32),np.asarray(T,np.int32),target_count=int(tris),agg=6);V=proj(np.asarray(V,float),2);T=T.astype(np.int64)
+    if kante:
+        for _ in range(7):
+            V,T,n_=_kanten_teilen(V,T,kante)
+            if not n_:break
+        V=proj(V,2)
     n=gradf(V);Q=V[T];fnm=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0])
     if np.mean(np.sum(fnm*n[T].mean(1),1))<0:T=T[:,::-1]
     g=clean(Geo(V,T,None,n[T]));
@@ -424,7 +450,8 @@ def bake_ao(targets,occluders,dist=220.,near=14.,rays=96,seed=1,ground=None):
             if d['mat'] in('glas','deko'):continue
             VV.append(d['V']);TT.append(d['T']+o);o+=len(d['V'])
     if ground is not None:s=4000.;VV.append(V3([[-s,-s,ground],[s,-s,ground],[s,s,ground],[-s,s,ground]]));TT.append(V3([[0,1,2],[0,2,3]])+o)
-    sc=rs.EmbreeScene();TriangleMesh(sc,np.concatenate(VV)[np.concatenate(TT)].astype(np.float32));rng=np.random.default_rng(seed)
+    F=np.concatenate(VV)[np.concatenate(TT)].astype(np.float32);sc=rs.EmbreeScene();TriangleMesh(sc,F);rng=np.random.default_rng(seed);FN=np.cross(F[:,1]-F[:,0],F[:,2]-F[:,0])
+    # Rueckseiten naeher als 3 mm zaehlen nicht: Punkte unter aufgesetzten Teilen (Praegung, Niet, Schild) wuerden sonst schwarze Hoefe in die grossen Dreiecke daneben ziehen
     # Kosinus-Verteilung (Fibonacci)
     i=np.arange(rays)+.5;r=np.sqrt(i/rays);ph=i*2.399963;L=np.stack([r*np.cos(ph),r*np.sin(ph),np.sqrt(1-r*r)],1)
     for n in targets:
@@ -432,7 +459,7 @@ def bake_ao(targets,occluders,dist=220.,near=14.,rays=96,seed=1,ground=None):
             V=d['V'];N=d['N'];m=len(V);t=np.where(np.abs(N[:,2:3])<.9,V3([[0,0,1.]]),V3([[1.,0,0]]));X=np.cross(t,N);X/=np.linalg.norm(X,axis=1,keepdims=True)+1e-9;Y=np.cross(N,X);far=np.zeros(m);nr=np.zeros(m);ro=rng.random(m)*2*np.pi;c,s=np.cos(ro)[:,None],np.sin(ro)[:,None];X,Y=X*c+Y*s,-X*s+Y*c
             O=(V+N*.6).astype(np.float32)
             for l in L:
-                D=(X*l[0]+Y*l[1]+N*l[2]).astype(np.float32);h=sc.run(O,D,query='DISTANCE');h=np.where(h>1e6,1e6,h);far+=np.clip(h/dist,0,1)**.6;nr+=np.clip(h/near,0,1)
+                D=(X*l[0]+Y*l[1]+N*l[2]).astype(np.float32);q=sc.run(O,D,output=1);h=np.where(q['primID']<0,1e6,np.minimum(q['tfar'],1e6));k=(q['primID']>=0)&(h<3.);k[k]=np.sum(FN[q['primID'][k]]*D[k],1)>0;h=np.where(k,1e6,h);far+=np.clip(h/dist,0,1)**.6;nr+=np.clip(h/near,0,1)
             d['AO']=far/rays;d['CV']=nr/rays
     return targets
 

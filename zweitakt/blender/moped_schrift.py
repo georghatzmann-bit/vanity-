@@ -46,14 +46,21 @@ def _kopf(t,b=25.,h=25.5,s=6.0):
     a=_rund(Polygon([(0,0),(b-3.4,0),(b,3.4),(b,h*.44),(b-2.2,h*.52),(b-.6,h*.58),(b-.6,h-3),(b-3.6,h),(0,h)]),1.0);return a.difference(_rund(box(s,s*.80,b-s*.95,h*.40),1.4)).difference(_rund(box(s,h*.60,b-s*1.05,h-s*.76),1.3))
 def zeichen(b='B',zahl='51',neig=.20):
     """Aufkleber am Seitendeckel: grosses S aus zwei Linien, Zahl, Querstrich, Buchstabe. Ursprung: Fusspunkt des S links unten"""
-    A=_linie([(57.5,52.6),(12.6,52.6),(12.6,23.4),(48.2,23.4),(48.2,12.0),(3.2,12.0)],4.9,7.2);B=_linie([(57.0,43.0),(22.0,43.0),(22.0,33.0),(58.0,33.0),(58.0,2.5),(.8,2.5)],4.9,6.6)
-    z=unary_union([af.translate(_ziffer(zahl[0],25.4),61.5,40.6),af.translate(_ziffer(zahl[1],25.4),76.4 if zahl[1]=='1' else 77.6,40.6)]);q=box(12.0,71.4,96.6,75.4);k=af.translate(_kopf(b),63.5,78.6)
+    A=_linie([(57.5,52.6),(12.6,52.6),(12.6,23.4),(48.2,23.4),(48.2,12.0),(8.4,12.0)],4.9,7.2);B=_linie([(57.0,43.0),(22.0,43.0),(22.0,33.0),(58.0,33.0),(58.0,2.5),(7.6,2.5)],4.9,6.6)
+    z=unary_union([af.translate(_ziffer(zahl[0],25.4),61.5,40.6),af.translate(_ziffer(zahl[1],25.4),76.4 if zahl[1]=='1' else 77.6,40.6)]);q=box(8.6,71.4,96.6,75.4);k=af.translate(_kopf(b),63.5,78.6)
     w=unary_union([A,B,z,q,k.buffer(1.5,join_style=2)]);f=k
-    feld=unary_union([unary_union([A,B]).buffer(3.6,join_style=1),Polygon([(0.8,0),(60,0),(60,30),(58,55),(12,55),(10,20)]),box(12.0,71.4,96.6,75.4).buffer(2.8),box(33,36,95.5,76),k.buffer(4.6,join_style=1),box(62,70,92,82)]).buffer(1.6).buffer(-1.6)
+    feld=unary_union([unary_union([A,B]).buffer(3.6,join_style=1),Polygon([(6,0),(60,0),(60,30),(58,55),(12,55),(11,20)]),box(8.6,71.4,96.6,75.4).buffer(2.8),box(33,36,95.5,76),k.buffer(4.6,join_style=1),box(62,70,92,82)]).buffer(1.6).buffer(-1.6)
     s=lambda g:af.affine_transform(g,[1,neig,0,1,0,0]);return dict(feld=s(feld),weiss=s(w.difference(f)),farbe=s(f))
-def zeichen_electronic():
-    """zweite Zeile der fruehen Fassung"""
-    return None
+def zeichen_wort(zahl='51',neig=.20):
+    """Fassung mit Wortzeile (electronic / ENDURO) auf schwarzem Balken ueber dem weissen Strich; das Wort selbst malt moped_tex"""
+    z=zeichen('B',zahl,0.);w=unary_union([z['weiss']]).difference(box(-5,77,130,120)).difference(box(-5,68,130,120));l=box(8.2,70.2,97.5,73.4);w=unary_union([w,l])
+    A=w.intersection(box(-5,-5,61,68)).buffer(3.6,join_style=1);feld=unary_union([A,Polygon([(6,0),(60,0),(60,30),(58,55),(12,55),(11,20)]),box(33,34.5,97.5,72),box(5.6,67.6,100,90.4)]).buffer(1.2).buffer(-1.2)
+    s=lambda g:af.affine_transform(g,[1,neig,0,1,0,0]);return dict(feld=s(feld),weiss=s(w),farbe=Polygon())
+def zeichen_s50(neig=.17):
+    """grosses blaues B, rechts oben klein S50; Ursprung Fusspunkt des B links unten"""
+    k=_kopf('B',46.,41.,10.);k=af.translate(k,5.5,5.5);d=lambda t,x:af.translate(af.scale(_ziffer(t,25.4),.60,.64,origin=(0,0)),x,38.5)
+    s_=af.translate(af.scale(unary_union([_linie([(13,22.2),(2.1,22.2),(2.1,13.0),(11.2,13.0),(11.2,2.1),(0,2.1)],4.3,3.2)]),.80,.44,origin=(0,0)),52.6,43.4);s=unary_union([s_,d('5',64.6),d('0',74.4)]);r=k.buffer(2.4,join_style=2,mitre_limit=2.)
+    r=Polygon(r.exterior,[h for h in r.interiors]);feld=unary_union([Polygon(r.exterior).buffer(3.0,join_style=1),box(49.5,35.4,85.6,58.0).buffer(1.2)]).buffer(1.5).buffer(-1.5);w=unary_union([r.difference(k),s]);g=lambda q:af.affine_transform(q,[1,neig,0,1,0,0]);return dict(feld=g(feld),weiss=g(w),farbe=g(k))
 def relief(g,hoehe,tiefe,bev=.25,mitte=True):
     """Flaeche (x-Hoehe 42) auf Schrifthoehe skalieren und als erhabene Platte ausziehen; lokale Ebene xy, Achse +z"""
     from moped_kit import ext,join,ccw
@@ -61,7 +68,7 @@ def relief(g,hoehe,tiefe,bev=.25,mitte=True):
     if mitte:g=af.translate(g,-(b[0]+b[2])/2,-(b[1]+b[3])/2)
     o=[]
     for q in(g.geoms if hasattr(g,'geoms') else [g]):
-        q=q.simplify(.02*max(1,hoehe/12.));q=q if q.geom_type=='Polygon' else max(q.geoms,key=lambda t:t.area)
+        q=q.simplify(.05*max(1,hoehe/12.)*42/42);q=q if q.geom_type=='Polygon' else max(q.geoms,key=lambda t:t.area)
         if q.area<.02:continue
         o.append(ext(np.array(q.exterior.coords)[:-1],0,tiefe,bev,[np.array(h.coords)[:-1] for h in q.interiors],k=1,bot=False))
     return join(o)

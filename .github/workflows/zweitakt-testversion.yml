@@ -1,0 +1,399 @@
+name: ZWEITAKT Testversion
+
+# Baut das ganze Spiel fuer Windows, installiert und startet es auf einem echten Windows-Rechner und legt danach Setup und Spielteile als Artefakt ab.
+# Startet, wenn sich zweitakt/VERSION.txt aendert. Kein Release, kein Tag, nur Leserechte. Mehr dazu: zweitakt/installer/README.md
+on:
+  push:
+    branches: ['claude/brave-goldberg-el1cld']
+    paths: ['zweitakt/VERSION.txt']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zweitakt-testversion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Drei Rechner gleichzeitig: Himmel, Boden und Gebaeude haengen nicht voneinander ab. Fertiges liegt im Zwischenspeicher, "bauen" holt es dort ab.
+  backen:
+    name: Rechnen (${{ matrix.gruppe }})
+    if: github.ref == 'refs/heads/claude/brave-goldberg-el1cld'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        gruppe: [himmel, boden, gebaeude]
+    defaults:
+      run:
+        shell: bash
+        working-directory: zweitakt
+    env:
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '4'
+    steps:
+      - name: Platz schaffen (Android, Haskell, CodeQL und Co. braucht hier niemand)
+        working-directory: .
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/powershell
+          df -h / | tail -1; nproc; free -m | sed -n 2p
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /zweitakt/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: zweitakt/tools/ci_pakete.txt
+
+      - name: Godot aus dem Zwischenspeicher
+        uses: actions/cache@v6
+        with:
+          key: zweitakt-godot-4.7.2
+          path: |
+            ~/zt_werkzeug
+            ~/.local/share/godot/export_templates
+
+      - name: Godot, Windows-Vorlage, Blender-Modul
+        run: bash tools/ci_einrichten.sh
+
+      - name: Himmel und Effekte (Zwischenspeicher)
+        id: himmel
+        if: matrix.gruppe == 'himmel'
+        uses: actions/cache/restore@v6
+        with:
+          lookup-only: true
+          key: zweitakt-himmel-${{ hashFiles('zweitakt/tools/bake_sky.py', 'zweitakt/tools/bake_fx.py', 'zweitakt/game/dev/bake_fx.gd') }}
+          path: |
+            zweitakt/game/baked/himmel*
+            zweitakt/game/baked/fx_*
+      - name: Himmel und Effekte rechnen
+        if: matrix.gruppe == 'himmel' && steps.himmel.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh himmel
+      - name: Himmel und Effekte merken
+        if: matrix.gruppe == 'himmel' && steps.himmel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.himmel.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/himmel*
+            zweitakt/game/baked/fx_*
+
+      - name: Boden (Zwischenspeicher)
+        id: boden
+        if: matrix.gruppe == 'boden'
+        uses: actions/cache/restore@v6
+        with:
+          lookup-only: true
+          key: zweitakt-boden-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json') }}
+          path: |
+            zweitakt/game/baked/ground
+            zweitakt/game/baked/ground_layers.json
+            zweitakt/game/baked/ortho_array.dds
+            ~/zt_roh/boden/net.pkl
+            ~/zt_roh/boden/fields.npz
+            ~/zt_roh/boden/tex/tint.png
+            ~/zt_roh/boden/tex/ctrl.png
+      - name: Boden rechnen (etwa 30 Minuten)
+        if: matrix.gruppe == 'boden' && steps.boden.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh boden
+      - name: Boden merken
+        if: matrix.gruppe == 'boden' && steps.boden.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.boden.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/ground
+            zweitakt/game/baked/ground_layers.json
+            zweitakt/game/baked/ortho_array.dds
+            ~/zt_roh/boden/net.pkl
+            ~/zt_roh/boden/fields.npz
+            ~/zt_roh/boden/tex/tint.png
+            ~/zt_roh/boden/tex/ctrl.png
+
+      - name: Gebäude (Zwischenspeicher)
+        id: gebaeude
+        if: matrix.gruppe == 'gebaeude'
+        uses: actions/cache/restore@v6
+        with:
+          lookup-only: true
+          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
+          path: |
+            zweitakt/game/baked/buildings_*
+            zweitakt/game/baked/bld_raw/.gdignore
+            zweitakt/game/baked/bld_raw/netze.json
+      - name: Gebäude rechnen (etwa 20 Minuten)
+        if: matrix.gruppe == 'gebaeude' && steps.gebaeude.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh gebaeude
+      - name: Gebäude merken
+        if: matrix.gruppe == 'gebaeude' && steps.gebaeude.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.gebaeude.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/buildings_*
+            zweitakt/game/baked/bld_raw/.gdignore
+            zweitakt/game/baked/bld_raw/netze.json
+
+      - name: Protokolle ablegen, wenn etwas schiefging
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: protokolle-${{ matrix.gruppe }}
+          path: ~/zt_roh/log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  bauen:
+    name: Spiel bauen
+    needs: backen
+    if: github.ref == 'refs/heads/claude/brave-goldberg-el1cld'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+        working-directory: zweitakt
+    env:
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '4'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Platz schaffen (Android, Haskell, CodeQL und Co. braucht hier niemand)
+        working-directory: .
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/powershell
+          df -h / | tail -1; nproc; free -m | sed -n 2p
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /zweitakt/
+          sparse-checkout-cone-mode: false
+
+      - name: Version
+        id: version
+        run: v=$(python3 tools/ci_pruefen.py version); echo "version=$v" >> "$GITHUB_OUTPUT"; echo "ZWEITAKT $v"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: zweitakt/tools/ci_pakete.txt
+
+      - name: Godot aus dem Zwischenspeicher
+        uses: actions/cache@v6
+        with:
+          key: zweitakt-godot-4.7.2
+          path: |
+            ~/zt_werkzeug
+            ~/.local/share/godot/export_templates
+
+      - name: Godot, Windows-Vorlage, Blender-Modul
+        run: bash tools/ci_einrichten.sh
+
+      # game/baked (765 MB) steht nicht im Git. Es wird hier aus daten/roh gerechnet: beim ersten Mal gut eine Stunde, danach kommt es aus dem Zwischenspeicher.
+      - name: Himmel und Effekte (Zwischenspeicher)
+        id: himmel
+        uses: actions/cache/restore@v6
+        with:
+          key: zweitakt-himmel-${{ hashFiles('zweitakt/tools/bake_sky.py', 'zweitakt/tools/bake_fx.py', 'zweitakt/game/dev/bake_fx.gd') }}
+          path: |
+            zweitakt/game/baked/himmel*
+            zweitakt/game/baked/fx_*
+      - name: Himmel und Effekte rechnen
+        if: steps.himmel.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh himmel
+      - name: Himmel und Effekte merken
+        if: steps.himmel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.himmel.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/himmel*
+            zweitakt/game/baked/fx_*
+
+      - name: Boden (Zwischenspeicher)
+        id: boden
+        uses: actions/cache/restore@v6
+        with:
+          key: zweitakt-boden-${{ hashFiles('zweitakt/tools/bake_ground.py', 'zweitakt/tools/ground_*.py', 'zweitakt/tools/roads.py', 'zweitakt/game/dev/bake_ground.gd', 'zweitakt/game/data/map.json', 'zweitakt/game/data/buildings_meta.json', 'zweitakt/daten/roh/roh.json') }}
+          path: |
+            zweitakt/game/baked/ground
+            zweitakt/game/baked/ground_layers.json
+            zweitakt/game/baked/ortho_array.dds
+            ~/zt_roh/boden/net.pkl
+            ~/zt_roh/boden/fields.npz
+            ~/zt_roh/boden/tex/tint.png
+            ~/zt_roh/boden/tex/ctrl.png
+      - name: Boden rechnen (etwa 30 Minuten)
+        if: steps.boden.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh boden
+      - name: Boden merken
+        if: steps.boden.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.boden.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/ground
+            zweitakt/game/baked/ground_layers.json
+            zweitakt/game/baked/ortho_array.dds
+            ~/zt_roh/boden/net.pkl
+            ~/zt_roh/boden/fields.npz
+            ~/zt_roh/boden/tex/tint.png
+            ~/zt_roh/boden/tex/ctrl.png
+
+      - name: Gebäude (Zwischenspeicher)
+        id: gebaeude
+        uses: actions/cache/restore@v6
+        with:
+          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
+          path: |
+            zweitakt/game/baked/buildings_*
+            zweitakt/game/baked/bld_raw/.gdignore
+            zweitakt/game/baked/bld_raw/netze.json
+      - name: Gebäude rechnen (etwa 20 Minuten)
+        if: steps.gebaeude.outputs.cache-hit != 'true'
+        run: bash tools/ci_backen.sh gebaeude
+      - name: Gebäude merken
+        if: steps.gebaeude.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.gebaeude.outputs.cache-primary-key }}
+          path: |
+            zweitakt/game/baked/buildings_*
+            zweitakt/game/baked/bld_raw/.gdignore
+            zweitakt/game/baked/bld_raw/netze.json
+
+      # Natur, Kleinkram und Verkehr haengen an fast allem und brauchen zusammen nur Minuten: immer frisch
+      - name: Natur, Kleinkram, Verkehr rechnen
+        run: bash tools/ci_backen.sh platz
+
+      - name: Rohdaten wegräumen
+        run: rm -rf ~/zt_roh/{out,dop,old,natur} ~/zt_roh/boden game/baked/bld_raw; du -sh game/baked; df -h / | tail -1
+
+      - name: In Godot importieren (zweimal, der zweite Lauf holt nach, was beim ersten noch fehlte)
+        run: |
+          ZT_TIMEOUT=3600 tools/import.sh 15
+          ZT_TIMEOUT=1200 tools/import.sh 40
+          python3 tools/ci_pruefen.py import
+
+      - name: Alle Skripte prüfen
+        run: tools/check.sh
+
+      - name: Prüfstände
+        run: bash tools/ci_tests.sh
+
+      - name: Export für Windows
+        run: |
+          tools/export.sh Windows
+          rm -rf game/.godot
+          test -s dist/app/ZweitaktHeimsheim.exe && test "$(stat -c %s dist/app/ZweitaktHeimsheim.pck)" -gt 1000000000
+          python3 -I tools/ci_pruefen.py spuren dist/projekt dist/app
+          rm -rf dist/projekt; df -h / | tail -1
+
+      - name: Paket und Setup
+        env:
+          SEITE: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/zweitakt-testversion.yml
+        run: |
+          tools/make_paket.sh dist/app --version=${{ steps.version.outputs.version }} "--seite=$SEITE"
+          rm -rf dist/app
+          mkdir -p dist/download
+          tools/make_installer.sh --aus=dist/download/ZWEITAKT-Heimsheim-Setup.exe
+          mv dist/paket/*.zip dist/download/
+          python3 tools/ci_pruefen.py anleitung dist/download/ANLEITUNG.txt
+          python3 -I tools/ci_pruefen.py spuren dist/download/ZWEITAKT-Heimsheim-Setup.exe dist/download/ANLEITUNG.txt dist/paket/manifest.json
+          ls -la dist/download; (cd dist/download && sha256sum -- *)
+
+      - name: Zwischenstand an den Windows-Rechner geben (verschwindet nach einem Tag)
+        uses: actions/upload-artifact@v7
+        with:
+          name: zwischenstand-ungeprueft
+          path: zweitakt/dist/download
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+      - name: Protokolle ablegen, wenn etwas schiefging
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: protokolle-bau
+          path: |
+            ~/zt_roh/log
+            /tmp/zt_tests
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows:
+    name: Auf Windows ausprobieren und ablegen
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: zweitakt
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /zweitakt/tools/ci_windows.ps1
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zwischenstand-ungeprueft
+          path: Download Übung/ZWEITAKT Testversion
+
+      - name: Installieren, spielen lassen, Bilder machen, entfernen
+        run: ./tools/ci_windows.ps1 -Paket '../Download Übung/ZWEITAKT Testversion' -Ergebnis test-ergebnis
+
+      - name: Bilder und Protokolle der Probe ablegen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-auf-windows
+          path: zweitakt/test-ergebnis
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Erst hier, nach der bestandenen Probe, entsteht der Download fuer den Spieler
+      - name: Testversion ablegen
+        id: ablegen
+        uses: actions/upload-artifact@v7
+        with:
+          name: ZWEITAKT-Heimsheim-Testversion-${{ needs.bauen.outputs.version }}
+          path: Download Übung/ZWEITAKT Testversion
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+      - name: Wegweiser auf die Seite des Laufs schreiben
+        env:
+          ADRESSE: ${{ steps.ablegen.outputs.artifact-url }}
+          VERSION: ${{ needs.bauen.outputs.version }}
+        run: |
+          @"
+          ## ZWEITAKT: HEIMSHEIM, Testversion $env:VERSION
+
+          **[Hier herunterladen]($env:ADRESSE)** (du musst bei GitHub angemeldet sein, die Datei liegt 90 Tage hier)
+
+          1. ZIP mit Rechtsklick und **Alle extrahieren** entpacken. Nicht direkt aus der ZIP starten.
+          2. Alle Dateien zusammen in einem Ordner lassen.
+          3. ``ZWEITAKT-Heimsheim-Setup.exe`` starten. Internet braucht das Setup dafür nicht.
+
+          Zeigt Windows eine blaue Warnung: **Weitere Informationen**, dann **Trotzdem ausführen**. Das Setup hat keine gekaufte Unterschrift.
+          "@ | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

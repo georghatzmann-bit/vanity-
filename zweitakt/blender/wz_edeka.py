@@ -101,13 +101,13 @@ def vorn(b,r):
     b.box(VX0-.03,VX1+.03,VY-.045,VY+.16,VH+1.42,VH+1.47,'metall_matt',ANT);b.box(VX0,VX1,VY-.065,VY-.05,VH+.03,VH+.06,'leucht_nacht',srgb('#ffe3b8'))
     b.poly([(VX0,VY+.14,VH+.32),(VX1,VY+.14,VH+.32),(VX1,-.03,VH+.32),(VX0,-.03,VH+.32)],'beton',srgb('#a5a5a0'))
     for x in(51.0,54.6,61.0,66.0,71.3):b.dreh([(.13,0),(.13,.02),(.075,.03),(.075,VH-.03)],'lack',ANT,18,(x,VY+.35,0));zylkol(b,x,VY+.35,-.3,.1,4.2)
-    w=b.text('EDEKA',.74,'leucht_nacht',GEL,.09,'Inter-Black',x=57.8,y=VY-.025,z=VH+.49,seite='lack',sp=1.08);b.text('Dein Markt in Heimsheim',.30,'leucht_nacht',srgb('#ffffff'),.05,'Inter-Bold',x=66.6,y=VY-.025,z=VH+.71,seite='lack')
+    w=b.text('Edeka',.76,'leucht_nacht',GEL,.09,'Inter-Bold',x=57.8,y=VY-.025,z=VH+.48,seite='lack');b.text('Dein Markt in Heimsheim',.30,'leucht_nacht',srgb('#ffffff'),.05,'Inter-Medium',x=66.6,y=VY-.025,z=VH+.71,seite='lack')
     for i in range(7):
         x=52.3+i*3.05;b.dreh([(.085,-.006),(.095,-.008),(.095,.004)],'metall',(.8,.8,.8),16,(x,VY*.5,VH-.03));b.poly([(x+.08*math.cos(t),VY*.5+.08*math.sin(t),VH-.034) for t in np.linspace(0,-2*math.pi,15)[:-1]],'leucht_warm',srgb('#ffe6c6'))
     # Attika und Ecke zum Nachbarmarkt
     b.box(-.06,B_+.02,-.08,.24,HO-.02,HO+.06,'metall_matt',ANT,bev=.012);b.box(B_-.02,B_+.03,-.06,1.,-.4,HO,'lack_matt',PAN2,ohne='z')
     # Schrift am suedlichen Fassadenteil
-    b.box(1.2,9.6,-.10,-.03,4.72,5.82,'lack',BLA,bev=.015);b.text('EDEKA',.62,'leucht_nacht',GEL,.07,'Inter-Black',x=5.4,y=-.105,z=4.96,seite='lack',sp=1.08)
+    b.box(1.2,9.6,-.10,-.03,4.72,5.82,'lack',BLA,bev=.015);b.text('Edeka',.64,'leucht_nacht',GEL,.07,'Inter-Bold',x=5.4,y=-.105,z=4.95,seite='lack')
 def huelle(b,r):
     """Seiten, Rueckseite, Dach"""
     U=unary_union([sbox(0,0,B_,23.71),sbox(6.17,0,B_,TI),sbox(-6.47,27.2,B_,TI)]);R_=np.array(U.exterior.coords)[:-1];R_=R_ if U.exterior.is_ccw else R_[::-1]
@@ -232,7 +232,7 @@ def aussen(b,r,hz):
         b.box(-1.05,1.05,-.20,.20,-.3,6.6,'lack',ANT,bev=.03);b.box(-1.25,1.25,-.28,.28,-.3,.32,'betonwand',srgb('#8a8883'),bev=.03)
         for s in(0,180):
             with b.at(T(0,0,0,s)):
-                b.box(-.98,.98,-.235,-.20,4.55,6.45,'lack',BLA,bev=.015);b.text('EDEKA',.34,'leucht_nacht',GEL,.04,'Inter-Black',x=0,y=-.236,z=5.55,seite='lack',sp=1.05);b.text('7 – 21 Uhr',.17,'leucht_nacht',srgb('#ffffff'),.025,'Inter-Bold',x=0,y=-.236,z=4.95,seite='lack')
+                b.box(-.98,.98,-.235,-.20,4.55,6.45,'lack',BLA,bev=.015);b.text('Edeka',.38,'leucht_nacht',GEL,.04,'Inter-Bold',x=0,y=-.236,z=5.53,seite='lack');b.text('7 – 21 Uhr',.17,'leucht_nacht',srgb('#ffffff'),.025,'Inter-Medium',x=0,y=-.236,z=4.95,seite='lack')
                 w=1.3;bild(b,'e_plakat1' if s else 'e_plakat0',-w/2,w/2,2.45,2.45+w/BD['e_plakat0'][4],-.206,KASTEN);bild(b,'e_kunden',-.8,.8,1.25,1.25+1.6/BD['e_kunden'][4],-.206)
     b.frei(affine_transform(sbox(-1.4,-.6,1.4,.6),[0,-1,1,0,x,y]))
     with b.at(T(x,y,z,90)):kol(b,-1.25,1.25,-.28,.28,-.3,6.6)

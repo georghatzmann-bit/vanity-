@@ -1,0 +1,33 @@
+ZWEITAKT: HEIMSHEIM - Testversion {version}
+
+SO GEHT ES
+1. Entpacke die ZIP-Datei: Rechtsklick auf die ZIP, dann "Alle extrahieren".
+   Wichtig: Starte das Setup nicht direkt aus der ZIP heraus, sonst findet es das Spiel nicht.
+2. Lass alle Dateien zusammen in einem Ordner liegen.
+3. Doppelklick auf "ZWEITAKT-Heimsheim-Setup.exe". Der Rest geht von allein, Internet brauchst du dafür nicht.
+4. Nach dem Installieren kannst du die ZIP und den entpackten Ordner löschen.
+
+WENN WINDOWS WARNT
+Windows zeigt vielleicht "Der Computer wurde durch Windows geschützt". Das kommt, weil das Setup neu ist und keine
+gekaufte Unterschrift hat. Klicke auf "Weitere Informationen" und dann auf "Trotzdem ausführen".
+Mach das nur, wenn du die ZIP selbst von der GitHub-Seite des Spiels geladen hast.
+
+DAS BRAUCHST DU
+- Windows 10 oder 11 (64 Bit)
+- eine Grafikkarte, die Vulkan kann (fast alle seit 2016), am besten mit neuem Treiber
+- 8 GB Arbeitsspeicher, besser 16 GB
+- etwa {platz} GB freien Platz
+
+NEU IN DIESER VERSION
+{neu}
+
+WENN ETWAS NICHT KLAPPT
+Das Spiel schreibt ein Protokoll. Du findest es so: Windows-Taste + R drücken, das hier eingeben und Eingabe drücken:
+   %APPDATA%\Godot\app_userdata
+Dort liegt im Ordner des Spiels der Ordner "logs". Schick die neueste Datei mit, wenn du einen Fehler meldest.
+
+ENTFERNEN
+Windows-Einstellungen > Apps > ZWEITAKT: HEIMSHEIM > Deinstallieren. Deine Spielstände bleiben, bis du sie selbst löschst.
+
+Das Spiel ist ein Fan-Projekt. Markennamen gehören ihren Besitzern, es gibt keine Verbindung zu ihnen.
+Alle Quellen und Lizenzen stehen im Spiel unter "Mitwirkende".

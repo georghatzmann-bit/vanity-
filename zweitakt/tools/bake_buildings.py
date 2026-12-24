@@ -1192,10 +1192,10 @@ def haus(bi):
     al=None
     if bild is not None:al=(np.clip(srgb(np.clip(out,0,1))*255+.5,0,255)).astype(np.uint8)
     tp=getattr(s,'tuerpos',None);return dict(i=bi,nah=nah.out(),dach=dach.out(),fern=fern.out(),lage={k:np.array(v,np.float32) for k,v in lage.D.items()},koll=np.concatenate(koll).astype(np.float32) if koll else None,occ=occ,atlas=al,k=s.k,tuer=None if tp is None else [round(float(x),2) for x in (*tp[0],tp[1][0],tp[1][2])],fach=s.fach,stat=(len(s.gauben),kam,sum(len(f.get('df',[])) for f in D),len(lage.D.get(TI['solar'],[]))))
-# Ladenschilder: nur bekannte Ketten, Wirtshausnamen und erfundene Namen - NIE Namen echter Leute aus der Karte
+# Ladenschilder: echte Namen bekannter Ketten und Wirtshaeuser, sonst schlicht die Art des Ladens. Nichts Erfundenes, NIE Namen echter Leute aus der Karte
 SCHILD_OK=['Lidl','dm','Edeka','Sparkasse','Volksbank','Polizei','Stadtbücherei','Gasthaus Lamm','Restaurant Hirsch','Waldhorn','Adler',"McDonald's"]
-SCHILD_ART=dict(doctors=['Arztpraxis','Hausarztpraxis'],dentist=['Zahnarzt'],physiotherapist=['Physiotherapie'],veterinary=['Tierarzt'],alternative=['Naturheilpraxis'],pharmacy=['Stadt-Apotheke','Apotheke am Tor'],bakery=['Bäckerei Krümel','Backstube'],butcher=['Metzgerei Wurstegal','Metzgerei'],hairdresser=['Haarscharf','Salon Schnipp'],florist=['Blumenlädle','Blütenreich'],convenience=['Hofladen','Dorflädle'],
-    supermarket=['Frischemarkt'],chemist=['Drogerie'],post_office=['Post & Lotto'],toys=['Spielwaren'],bank=['Bank'],travel_agency=['Reisestüble'],medical_supply=['Sanitätshaus'],fast_food=['Döner & Pizza','Grillstüble'],restaurant=['Ristorante La Piazza','Pizzeria Vesuv','Gasthof Krone'],bar=['Bistro Absacker','Café Kännle'],car=['Autohaus'],car_parts=['Autoteile'],trade=['Baustoffe','Fachhandel'],sports=['Reitsport'],gift=['Geschenke'],garden_centre=['Gärtnerei'],gambling=['Spielhalle'],library=['Stadtbücherei'],police=['Polizei'])
+SCHILD_ART=dict(doctors=['Arztpraxis'],dentist=['Zahnarzt'],physiotherapist=['Physiotherapie'],veterinary=['Tierarzt'],alternative=['Naturheilpraxis'],pharmacy=['Apotheke'],bakery=['Bäckerei'],butcher=['Metzgerei'],hairdresser=['Friseur'],florist=['Blumen'],convenience=['Lebensmittel'],
+    supermarket=['Supermarkt'],chemist=['Drogerie'],post_office=['Post'],toys=['Spielwaren'],bank=['Bank'],travel_agency=['Reisebüro'],medical_supply=['Sanitätshaus'],fast_food=['Imbiss'],restaurant=['Restaurant'],bar=['Bar'],car=['Autohaus'],car_parts=['Autoteile'],trade=['Baustoffe','Fachhandel'],sports=['Reitsport'],gift=['Geschenke'],garden_centre=['Gärtnerei'],gambling=['Spielhalle'],library=['Stadtbücherei'],police=['Polizei'])
 def schildtext(p,i):
     n,a=p[0],p[1]
     for q in SCHILD_OK:

@@ -60,14 +60,8 @@ def burger(lagen=1):
         a=r.uniform(0,6.28);t=r.random()**.6;R_=.93*t;h=z+.755-.36*(R_/1.0)**2.6-.0*t;sl=-.36*2.6*R_**1.6;o=dreh('ses',[(.001,-.036),(.014,-.02),(.018,0),(.012,.02),(.001,.034)],ses,8);o.location=(R_*math.cos(a),R_*math.sin(a),h+.004);o.rotation_euler=(1.57,0,r.uniform(0,6.28))
     kamera(s,(0,-6.4,1.7+z*.5),z*.62,82);aus(s,'burger%d'%lagen)
 def pommes():
-    s=szene();r=random.Random(5);rot=mat('rot',(.60,.012,.012),.35);gelb=mat('gelb',(.95,.55,.02),.4);p=mat('p',(.93,.62,.16),.5,.35,c2=(.80,.42,.07),sc=6,bump=.1)
+    s=szene();r=random.Random(5);rot=mat('rot',(.60,.012,.012),.35);p=mat('p',(.93,.62,.16),.5,.35,c2=(.80,.42,.07),sc=6,bump=.1)
     v=[(-.48,-.16,0),(.48,-.16,0),(.68,-.24,1.0),(.40,-.27,.86),(0,-.28,.80),(-.40,-.27,.86),(-.68,-.24,1.0),(-.48,.16,0),(.48,.16,0),(.70,.24,1.28),(0,.28,1.42),(-.70,.24,1.28)];obj('tuete',v,[(0,1,2,3,4,5,6),(8,7,11,10,9),(1,8,9,2),(7,0,6,11),(0,7,8,1)],rot,False)
-    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));from wz_lib import np as _n;from wz_mm import bogen_m
-    q=bogen_m(.42);vv=[];ff=[]
-    import mapbox_earcut as ec
-    for P in(q.geoms if q.geom_type=='MultiPolygon' else [q]):
-        rs=[np.array(P.exterior.coords)[:-1]]+[np.array(h.coords)[:-1] for h in P.interiors];A=np.concatenate(rs);F=ec.triangulate_float64(A,np.cumsum([len(x) for x in rs]).astype(np.uint32)).reshape(-1,3);o0=len(vv);vv+=[(x,-.164-.104*(.30+y)-.006,.30+y) for x,y in A];ff+=[tuple(int(k)+o0 for k in f) for f in F]
-    obj('m',vv,ff,gelb,False)
     for k in range(64):
         x=r.uniform(-.55,.55);y=r.uniform(-.06,.15);h=r.uniform(1.0,1.75)-abs(x)*.35;b=.047;o=obj('fr',[(-b,-b,0),(b,-b,0),(b,b,0),(-b,b,0),(-b,-b,h),(b,-b,h),(b,b,h),(-b,b,h)],[(0,1,2,3)[::-1],(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],p,False);o.location=(x*.75,y,.25);o.rotation_euler=(r.uniform(-.02,.10),x*.30+r.uniform(-.13,.13),r.uniform(0,1.5));m=o.modifiers.new('b','BEVEL');m.width=.012;m.segments=2
     kamera(s,(0,-6.4,1.5),.95,72);aus(s,'pommes')
@@ -85,5 +79,6 @@ def becher(n,farbe,flat=False,eis=False):
             dreh('d',[(r+.03,1.34),(r+.045,1.36),(r+.04,1.42),(r-.02,1.44),(r-.05,1.42),(.001,1.42)],we);dreh('s',[(.035,1.3),(.035,2.15)],st,20).rotation_euler=(.0,.14,0)
         kamera(s,(0,-6.4,1.9),.98,72)
     aus(s,n)
-if __name__=='__main__':
-    burger(1);burger(2);pommes();becher('cola',(.60,.012,.012));becher('kaffee',(.10,.05,.03),True);becher('eis',(.93,.92,.9),eis=True)
+ALLE=dict(burger1=lambda:burger(1),burger2=lambda:burger(2),pommes=pommes,cola=lambda:becher('cola',(.60,.012,.012)),kaffee=lambda:becher('kaffee',(.10,.05,.03),True),eis=lambda:becher('eis',(.93,.92,.9),eis=True))
+if __name__=='__main__':                                       # python3 wz_speisen.py [pommes cola ...]: ohne Namen alle
+    for n in sys.argv[1:] or ALLE:ALLE[n]()

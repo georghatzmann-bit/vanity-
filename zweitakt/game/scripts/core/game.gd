@@ -19,7 +19,7 @@ func _enter_tree() -> void:
 	else: state.merge(new_state())                    # aeltere Spielstaende bekommen neue Felder
 
 func default_settings() -> Dictionary:
-	return {preset = "hoch", vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, vol_master = .9, vol_engine = .9, vol_music = .55, vol_fx = .9, vol_ui = .8, camera = "verfolger", assist = .6, shake = .7, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
+	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, vol_master = .9, vol_engine = .9, vol_music = .55, vol_fx = .9, vol_ui = .8, camera = "verfolger", assist = .6, shake = .7, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
 		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"]}
 
 func new_state() -> Dictionary:
@@ -35,9 +35,10 @@ func leer() -> void: state = new_state(); state.frisch = true
 func has_save() -> bool: return not state.is_empty() and not state.get("frisch", false)
 func config() -> Dictionary: return state.bikes[state.current]
 func start_new() -> void: state = new_state(); save()
+var fluechtig := false                     ## Selbsttest: nichts auf die Platte schreiben
 func save() -> void:
-	if has_save(): _store(SAVE, state)
-func save_settings() -> void: _store(SETTINGS, settings)
+	if has_save() and not fluechtig: _store(SAVE, state)
+func save_settings() -> void: if not fluechtig: _store(SETTINGS, settings)
 
 func add_money(d: int) -> void:
 	state.money = maxi(0, int(state.money) + d); Events.money_changed.emit(int(state.money), d)

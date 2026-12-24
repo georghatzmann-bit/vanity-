@@ -1,10 +1,10 @@
 """McDonald's Heimsheim, Huelle nach Fotos der echten Filiale und Oberflaechenmodell (DOM 1 m):
-beiger Putz mit gelben Linien, geschwungenes Metalldach (Suedecke 5,85 m, laeuft wellenfoermig auf 3,9 m aus), zwei gelbe Boegen durch das Vordach,
-Holzblock an der Ecke, gruener McDrive-Galgen "Autoschalter", rundes weisses Dach am Bestellpunkt. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
+beiger Putz mit gelben Linien, geschwungenes Metalldach (Suedecke 5,85 m, laeuft wellenfoermig auf 3,9 m aus), zwei schlichte Metallportale durch das Vordach
+(Platz und Hoehe der echten Bauteile, ohne Bildmarke), Name ueberall als Wort in Inter, Holzblock an der Ecke, gruener McDrive-Galgen "Autoschalter", rundes weisses Dach am Bestellpunkt. Lokal: x entlang Parkplatzseite (SW->NO), Front = -y."""
 from wz_teile import *
 from scipy.interpolate import PchipInterpolator
 WOOD=srgb('#b5803f');WOOD2=srgb('#a5713a');SOF=srgb('#c08a4c');PAN=srgb('#4b4d4f');GRAU=srgb('#8d9094');WARM='#ffcf9a'
-PUTZ=srgb('#b0977a');SOCKEL=srgb('#5a5753');LINIE=srgb('#e9b200');DACH=srgb('#c3c7ca');UNTER=srgb('#9da1a4');HPL=srgb('#c4793a');BOGEN=srgb('#ffb300');ALU=srgb('#7f8386');BRAUN=srgb('#7c4129');GRUEN=srgb('#1d4a36');PFOSTEN=srgb('#7a3a2b')
+PUTZ=srgb('#b0977a');SOCKEL=srgb('#5a5753');LINIE=srgb('#e9b200');DACH=srgb('#c3c7ca');UNTER=srgb('#9da1a4');HPL=srgb('#c4793a');ALU=srgb('#7f8386');BRAUN=srgb('#7c4129');GRUEN=srgb('#1d4a36');PFOSTEN=srgb('#7a3a2b')
 F0=.20                                                   # Oberkante Fussboden
 _Z=PchipInterpolator([-4,0,4,6,8,10,12,14,16,18,21,25,60],[5.88,5.85,5.76,5.64,5.40,5.02,4.66,4.40,4.22,4.11,3.99,3.92,3.92])
 zd=lambda x:float(_Z(x))                                 # Oberkante Dach, nur von x abhaengig (so auch im DOM)
@@ -14,10 +14,6 @@ def paneel(b,x0,x1,z0,z1,y,br=1.2,ho=.62,c=PAN,mat='lack_matt',t=.05,zo=None):
     zo=zo or (lambda x:z1);b.poly([(x0,y,z0),(x1,y,z0),(x1,y,zo(x1)),(x0,y,zo(x0))],'lack_matt',ANT2);nx=max(1,round((x1-x0)/br));nz=max(1,round((z1-z0)/ho));dx=(x1-x0)/nx;dz=(z1-z0)/nz;r=random.Random(int(x0*31+z0*7))
     for i in range(nx):
         for j in range(nz):k=r.uniform(.93,1.07);b.box(x0+i*dx+.006,x0+(i+1)*dx-.006,y-t,y,z0+j*dz+.006,z0+(j+1)*dz-.006,mat,[q*k for q in c],ohne='Y')
-def em(b,h,t=.14,licht=True):
-    """Goldenes M als Leuchtkoerper"""
-    M=bogen_m(h);b.platte(M,t*.25,'plastik_licht',GOLD,matr='lack');
-    with b.at(T(0,t*.25,0)):b.platte(M.buffer(-.012*h),t*.75,'lack',srgb('#c98f00'),rueck=True)
 def klima(b,x,y,z,l,w,h,r):
     with b.at(T(x,y,z)):
         b.box(-l/2,l/2,-w/2,w/2,.12,h,'lack_matt',GRAU,bev=.03);b.box(-l/2+.1,l/2-.1,-w/2+.1,w/2-.1,0,.12,'lack_matt',ANT2)
@@ -57,16 +53,20 @@ def blende(b,pf):
 def strahler(b,x,y,z=None,licht=None,ziel=None,w=62,e=2.6,r=8.):
     z=zd(x)-DD-.004 if z is None else z;b.dreh([(.105,z),(.11,z-.012),(.075,z-.012)],'metall',None,16,(x,y,0));b.poly([(x+.075*math.cos(t),y+.075*math.sin(t),z-.011) for t in np.linspace(0,-2*np.pi,13)[:-1]],'leucht_nacht',srgb('#ffe2b8'))
     if licht:b.licht((x,y,z-.08),WARM,r,e,'spot',ziel or (x,y,0),w,licht)
-def bogen(b,cx,cy,W=2.65,H=6.95,z0=.12,d=.46):
-    """Grosser gelber Bogen (halbes M), steht vor der Wand und stoesst durch das Vordach"""
-    s=np.sin(np.linspace(0,np.pi/2,30));x=W*(.65*np.sqrt(1-s*s)+.35*np.sqrt(1-s));z=H*s;Q=np.r_[np.c_[-x,z],np.c_[x,z][::-1][1:]];w=np.interp(Q[:,1],[0,H*.8,H],[.80,.60,.52])
-    t=np.gradient(Q,axis=0);t/=np.linalg.norm(t,axis=1,keepdims=True);n=np.c_[-t[:,1],t[:,0]];P=Polygon(np.r_[Q+n*w[:,None]/2,(Q-n*w[:,None]/2)[::-1]]).buffer(0)
-    P=P.intersection(sbox(-W-1,0,W+1,H+1))
-    with b.at(T(cx,cy-d/2,z0)):
-        b.platte(P,d,'plastik_licht',BOGEN,matr='lack')
-        for q in(-W,W):b.box(q-.46,q+.46,-.06,d+.06,-.3,.05,'metall_matt',GRAU,bev=.012)
-    for q in(-W,W):kol(b,cx+q*.94-.42,cx+q*.94+.42,cy-d/2,cy+d/2,0,3.2)
-def schriftzug(b,x,y,z,h=.46):b.text('McCafé',h,'leucht_weich',srgb('#fff3df'),.05,'KaushanScript-Regular',x=x,y=y,z=z,seite='lack',cs=ANT2)
+def portal(b,cx,cy,rz,W=2.65,H=6.95,z0=.12,d=.46):
+    """Rechteckiges Portal vor dem Eingang, stoesst durch das Vordach: zwei Metallstuetzen mit warmer Lichtfuge, oben ein Leuchtkasten mit dem Namen (Front -Y)"""
+    XA=W*.94;B_=.52;ZK=H-1.02;AL=srgb('#8f9397')
+    with b.at(T(cx,cy,z0,rz)@T(0,-d/2,0)):
+        for q in(-1,1):
+            x=q*XA
+            b.box(x-B_/2,x+B_/2,0,d,-.10,ZK,'metall_matt',AL,bev=.018);b.box(x-B_/2-.05,x+B_/2+.05,-.05,d+.05,-.3,.04,'metall_matt',GRAU,bev=.012)
+            b.box(x-.028,x+.028,-.004,.02,.22,ZK-.06,'lack_matt',ANT2);b.box(x-.016,x+.016,-.006,.0,.25,ZK-.09,'leucht_nacht',srgb('#ffdfb4'))                    # Lichtfuge vorn
+            for z in(1.55,3.05,4.55):b.box(x-B_/2-.002,x+B_/2+.002,-.002,d+.002,z,z+.012,'lack_matt',ANT2)                                                    # Stossfugen der Bleche
+        b.box(-XA-B_/2,XA+B_/2,-.02,d+.02,ZK,H,'lack',ANT,bev=.02);b.box(-XA-B_/2-.015,XA+B_/2+.015,-.035,d+.035,H-.03,H+.02,'metall',DACH,bev=.006)
+        b.box(-XA+.02,XA-.02,.05,d-.05,ZK-.05,ZK,'leucht_nacht',srgb('#ffe6c4'))
+        b.text("McDonald's",.50,'leucht_weich',(1,1,1),.05,'Inter-Bold',x=0,y=-.02,z=ZK+.27,seite='lack')
+        for q in(-1,1):kol(b,q*XA-B_/2-.03,q*XA+B_/2+.03,0,d,-.12,3.2)
+def schriftzug(b,x,y,z,h=.46):b.text('McCafé',h*.86,'leucht_weich',srgb('#fff3df'),.05,'Inter-Bold',x=x,y=y,z=z+.03,seite='lack',cs=ANT2)
 # ---------------------------------------------------------------- Gebaeude
 def gebaeude(b):
     r=random.Random(7);YV,YH=-1.90,14.2;A=4.95;L_=41.65;zo=lambda x:zd(x)-DD+.02;west=lambda y:-1.3-1.7*(y-YV)/(YH-YV)
@@ -109,14 +109,13 @@ def gebaeude(b):
     with b.at(T(xa,ye,0,-90)):
         with b.at(T(1.62,-.036,1.05)@T(0,0,0,0,0,-90)):b.text("McDonald's",.40,'leucht_weich',srgb('#f2f3f3'),.05,'Inter-Bold',mitte=False,seite='metall')
     kol(b,xa,xe,ya,ye,-.4,4.5)
-    bogen(b,4.85,-.62);bogen(b,2.35,12.98)
+    portal(b,4.85,-.62,0);portal(b,2.35,12.98,180)
     # Wand zwischen Eingang und Theke: Plakate, Radnische; NO-Stueck mit Plakaten und Personaltuer
     for k,x in enumerate((17.9,19.5,31.6,34.0)):
         b.box(x-.60,x+.60,-.13,-.0,1.0,2.72,'lack',ALU,bev=.012);tafel(b,f'mcd_plakat{k%3}',x-.53,x+.53,1.10,2.584,-.134,'schilder_licht')
     b.box(38.1,39.2,-.05,-.01,F0,2.35,'lack',srgb('#7d7467'),bev=.01);b.box(39.0,39.06,-.13,-.05,1.15,1.28,'chrom');b.box(38.5,38.8,-.12,-.0,2.62,2.70,'leucht_nacht',srgb('#fff0d8'))
     schriftzug(b,10.0,-.02,3.62,.44)
     b.text("McDonald's",.50,'leucht_weich',(1,1,1),.07,'Inter-Bold',x=27.75,y=-.02,z=4.33,seite='lack')      # ueber der Sichtlinie der Vordachkante (3,95 m)
-    with b.at(T(27.75,-.02,3.36)):em(b,.74,.07)
     for k in range(3):b.box(35.9+k*.7,36.35+k*.7,-.11,-.0,.62,1.42,'lack_matt',srgb('#a9acad'),bev=.01) if k<2 else None             # Zaehlerkaesten
     b.zug([V(41.5,-.09,0),V(41.5,-.09,3.5)],.055,'metall_matt',GRAU,10)
     # Attika, Flachdach, Aufbau
@@ -156,8 +155,8 @@ def gebaeude(b):
         LO=[(fx(e),fx(a),F0,H) for a,e in HF];LE=[(fx(e),fx(a),1.0,3.2) for a,e in E_]
         fassade(b,0,fx(10.6),lambda x:A,LE+[(fx(12.75),fx(10.59),F0,H)],(1.12,2.24,3.36));fassade(b,fx(10.6),L_,lambda x:zo(fx(x)),[q for q in LO if q[0]>31.9]+[(fx(10.61),fx(9.55),F0,H)])
         for a,e,u,o in LO:fenster(b,a,e,u,o,1.1)
-        with b.at(T(fx(23.9)-1.75,-.10,1.62)):em(b,1.15)
-        b.text('McDrive',.46,'leucht_weich',(1,1,1),.06,'Inter-Bold',x=fx(23.9)+1.05,y=-.02,z=1.92,seite='lack');b.licht((fx(23.9),-1.6,2.4),'#ffc864',7,1.2,name='m')
+        b.box(fx(23.9)-2.35,fx(23.9)+2.35,-.09,0,1.52,2.72,'lack_matt',PAN,bev=.02)                       # Blende mit Schriftzug zwischen den Fenstern
+        b.text('McDrive',.50,'leucht_weich',(1,1,1),.05,'Inter-Bold',x=fx(23.9),y=-.09,z=1.88,seite='lack');b.licht((fx(23.9),-1.6,2.4),'#ffe2bc',7,1.2,name='schrift')
         b.box(1.6,2.7,-.05,-.01,F0,2.4,'lack',srgb('#7d7467'),bev=.01);b.box(4.2,5.6,-.06,-.01,1.6,2.7,'lack_matt',ANT2)
         for i in range(12):b.box(4.25,5.55,-.09,-.02,1.65+i*.085,1.70+i*.085,'metall_matt',GRAU)
         b.zug([V(7.6,-.12,0),V(7.6,-.12,3.5)],.05,'metall_matt',GRAU,8)
@@ -173,7 +172,7 @@ def gebaeude(b):
     for y in(2.4,5.6,8.8,11.8):strahler(b,-1.25,y);strahler(b,42.5,y)
     for x,e in((5.,3.4),(10.4,3.),(15.1,2.8),(21.4,2.8),(33.,2.6),(38.6,2.6)):b.licht((x,-1.6,zd(x)-.5),WARM,11.,e*2.1,'spot',(x,-1.7,0),72,'vordach')
     b.licht((-1.9,6.,5.2),WARM,10.,3.2,'spot',(-1.,6.,0),70,'vordach');b.licht((4.6,13.8,5.1),WARM,10.,3.0,'spot',(4.6,12.9,0),70,'vordach');b.licht((42.7,6.6,3.4),WARM,8.,2.6,'spot',(42.2,6.6,0),70,'vordach')
-    b.licht((4.85,-2.3,1.0),'#ffb52e',8.,1.7,name='bogen')
+    b.licht((4.85,-2.3,1.0),WARM,8.,1.7,name='portal')
     # ---- Kollision
     kol(b,0,41.65,0,.12,-.5,3.8);kol(b,0,41.65,12.08,12.2,-.5,3.8);kol(b,0,.12,0,12.2,-.5,3.8);kol(b,41.53,41.65,0,12.2,-.5,5.)
     with b.at(None,'kol'):
@@ -195,15 +194,13 @@ def st(b,hz,r):
         b.box(-.17,6.55,-.13,.13,4.62,5.36,'lack',GRUEN,bev=.02)
         for rz,xm in((0,3.2),(180,3.2)):
             with b.at(T(xm,0,0,rz)):
-                b.text('McDrive',.40,'leucht_weich',(1,1,1),.012,'AlfaSlabOne-Regular',x=-.35,y=-.13,z=4.80)
-                for q,h_ in((-3.02 if rz==0 else 3.02,.42),(2.72 if rz==0 else -2.72,.54)):
-                    with b.at(T(q,-.142,4.99-h_/2)):b.platte(bogen_m(h_),.012,'plastik_licht',GOLD,rueck=False)
+                b.text('McDrive',.40,'leucht_weich',(1,1,1),.012,'Inter-Bold',x=0,y=-.13,z=4.80)
         # Balken "Autoschalter" haengt an drei Stangen
         for x in(1.0,2.6,4.6):b.rohr((x,0,3.24),(x,0,4.64),.012,'metall',None,6,deckel=False)
         b.box(.35,5.25,-.045,.045,2.86,3.26,'lack',srgb('#ffc400'),bev=.012)
         for rz in(0,180):
             with b.at(T(2.8,0,0,rz)):
-                b.text('Autoschalter',.225,'lack',srgb('#141414'),.006,'AlfaSlabOne-Regular',y=-.045,z=2.955)
+                b.text('Autoschalter',.215,'lack',srgb('#141414'),.006,'Inter-Bold',y=-.045,z=2.955)
                 for xa,xe in((-2.43,-1.62),(1.62,2.43)):
                     for P in dreieckig(xa,xe,2.875,3.245,2,.3):
                         if not P.is_empty:

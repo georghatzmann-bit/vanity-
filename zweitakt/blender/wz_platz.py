@@ -186,23 +186,24 @@ def schilder():
                 for s,rz in((-1,-90),(1,90)):
                     with b.at(T(x+s*.034,-.54,zz+.395,rz)):tafel(b,key,-.42,.42,0,.137,0.,'schilder_licht')
             if nm=='Polizei':b.box(u+w/2+.25,u+w/2+.65,-.24,.0,z-.02,z+.38,'leucht_nacht',srgb('#1f5fff'),bev=.03)
-            for k_,nn in(('Edeka','edeka_e'),('Lidl','lidl_o'),('dm','dm_o')):
-                if nm==k_:
-                    s=2.0;asp={'dm_o':1.333}.get(nn,1.);x=float(np.clip(u-w/2-s*asp/2-.6,s*asp/2+.2,L)) if u-w/2>s*asp+.8 else min(u+w/2+s*asp/2+.6,L-s*asp/2-.1);zz=z+h/2-s/2+.1;b.box(x-s*asp/2-.04,x+s*asp/2+.04,-.16,.02,zz-.04,zz+s+.04,'lack_matt',ANT,bev=.02);tafel(b,nn,x-s*asp/2,x+s*asp/2,zz,zz+s,-.164,'schilder_licht')
     # Schule, Stadthalle
     for nm,key,w,asp,off in(('Ludwig-Uhland-Schule','schule_tafel',6.4,6.154,.0),('Stadthalle','halle_tafel',5.2,4.038,0.)):
         q=next(v for v in MAP['pois'] if v[0]==nm and v[1]!='sports_centre');r_=wand_suchen(q[2],q[3]);_,A,B,n,L,i,meta=r_;a=np.array([A[0]-o[0],-(A[1]-o[2])]);e=np.array([B[0]-o[0],-(B[1]-o[2])]);d=(e-a)/L;nb=np.array([n[0],-n[1]])
         if np.array([d[1],-d[0]])@nb<0:a,e=e,a;d=-d
         w=min(w,L-.6);h=w/asp;m=(a+e)/2;g_=float(hoehe(m[0]+o[0],-m[1]+o[2]))-o[1];z=g_+min(3.7,meta['h']-h-1.0);n_+=1
         with b.at(frame((*a,0),(*d,0))):b.box(L/2-w/2-.05,L/2+w/2+.05,-.12,.02,z-.05,z+h+.05,'lack_matt',ANT,bev=.015);tafel(b,key,L/2-w/2,L/2+w/2,z,z+h,-.124,'schilder_licht')
-    # Pylon der Maerkte an der Einfahrt (Lidl, dm; Edeka hat ihn im eigenen Modell)
-    for nm,x,z,ns in(('Lidl',-222.5,363.4,('lidl_o','l_lidl')),('dm',-155.3,499.1,('dm_o','l_dm'))):
-        s,d=strasse(x,z,('residential','secondary','tertiary','primary','unclassified','service'),ab=-2.2);p=b.W(*s);g_=b.boden(p[:2]);asp=1.333 if nm=='dm' else 1.;w=1.9*asp
-        with b.at(T(p[0],p[1],g_,math.degrees(math.atan2(-d[1],d[0]))+90)):
-            for q in(-1,1):b.box(q*.55-.07,q*.55+.07,-.07,.07,-.4,3.6,'lack',srgb('#9ea2a5'))
-            b.box(-w/2-.06,w/2+.06,-.16,.16,3.5,5.52,'lack',srgb('#e8e8e6'),bev=.03);kol(b,-.65,.65,-.1,.1,-.4,3.6)
+    # Lidl: der Eingang liegt an der Ostseite zum Parkplatz, dort haengt das Schild ein zweites Mal
+    a=np.array([-201.7-o[0],-(365.2-o[2])]);e=np.array([-208.9-o[0],-(342.0-o[2])]);L=np.hypot(*(e-a));d=(e-a)/L;w=7.;h=w/6.154;g_=float(hoehe(-205.3,353.6))-o[1];z=g_+4.05;u=L*.5
+    with b.at(frame((*a,0),(*d,0))):b.box(u-w/2-.03,u+w/2+.03,-.13,.02,z-.03,z+h+.03,'lack_matt',ANT,bev=.012);tafel(b,'l_lidl',u-w/2,u+w/2,z,z+h,-.134,'schilder_licht')
+    # Pylone der Maerkte im Gruenstreifen neben der Parkplatz-Einfahrt (Ort x,z und Blickrichtung einer Seite nach Luftbild; Edeka hat ihn im eigenen Modell)
+    for nn,w,c,x,z,n in(('lidl_o',1.9,'#0050aa',-176.5,336.5,(-.5,-.87)),('dm_o',2.533,'#ffffff',-127.,471.5,(-.46,-.89))):
+        p=b.W(x,z);g_=b.boden(p[:2])
+        with b.at(T(p[0],p[1],g_,math.degrees(math.atan2(-n[1],n[0]))+90)):
+            b.box(-w*.5-.12,w*.5+.12,-.30,.30,-.5,.10,'betonwand',srgb('#9b978f'),bev=.02)
+            for q in(-1,1):b.box(q*(w/2-.22)-.07,q*(w/2-.22)+.07,-.07,.07,.08,3.55,'lack',ANT,bev=.01);b.box(q*(w/2-.22)-.14,q*(w/2-.22)+.14,-.14,.14,.10,.13,'metall_matt',srgb('#8d9094'))
+            b.box(-w/2-.09,w/2+.09,-.17,.17,3.46,5.56,'lack',ANT,bev=.03);kol(b,-w/2,w/2,-.12,.12,-.4,3.6)
             for rz in(0,180):
-                with b.at(T(0,0,0,rz)):tafel(b,ns[0],-w/2,w/2,3.56,5.46,-.165,'schilder_licht')
+                with b.at(T(0,0,0,rz)):tafel(b,nn,-w/2,w/2,3.56,5.46,-.174,'schilder_licht')
     print(n_,'Schilder');return schreibe(b,'schilder')
 # ------------------------------------------------------------------ JVA
 MAUER=[(-211,-1243),(-203,-1238),(-195,-1230),(-189,-1218),(-181,-1210),(-173,-1206),(-166,-1205),(-156,-1206),(-21,-1262),(-17,-1272),(-83,-1430),(-91,-1448),(-88,-1449),(-92,-1458),(-95,-1456),(-98,-1457),(-118,-1465),(-190,-1494),(-299,-1448),(-303,-1437),(-227,-1259),(-223,-1251),(-218,-1246)]

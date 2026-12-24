@@ -74,6 +74,14 @@ def build(only=None,tausch=None):
 Eigene Flächen: lack, lack2, felge, sitz, glas, tacho, schild, licht_vorn, licht_hinten, blinker, carbon, unterlicht.
 **Neues Palettenmaterial:** hinten an `PAL` anhängen, dazu eine Zeile in `PALETTE` (`bike_visual.gd`) und `N` in `moped_teil.gdshader`. Alle drei müssen gleich lang sein. Danach alle Mopeds und `teile.glb` neu backen.
 
+**Oberfläche und Zustand** (`moped_zustand.gdshaderinc`, Texturen: `python3 blender/moped_material.py` → `tex/material.png`, danach `tools/import.sh`):
+Staub, Spritzer, Ölfilm, Bremsstaub, Rost, Kantenabrieb, Steinschlag, Orangenhaut und Gusskorn macht der Shader selbst. Er rechnet in Moped-Millimetern (Ruhelage), Räder erkennt er am Knotennamen `wheel_*`. Deshalb nichts davon modellieren.
+- Freiwillige Masken je Bauteil: `p.add(geo,'motor',dict(b=…,uv2=…,abrieb=0..1,oel=0..1))`, Zahl oder Funktion `f(V,N)`. Minuswerte heißen „bleibt schön“ (abrieb) und „Staubnest ohne Öl“ (oel). Beim Sitz ist `oel` = Falten.
+- Kanten brauchen eine echte Fase (0,5–1,5 mm, 2 Segmente), sonst findet der Shader keinen Abrieb.
+- 1 UV = 100 mm, Riefen und Bürstspuren laufen entlang U.
+- Lange Rohre: `tube` und `rev` teilen gerade Stücke über 70 mm selbst. Große ebene Böden mit dunklem Rand (Schriftfelder) selbst unterteilen, sonst zieht die Verschattung Zacken.
+- Bild zum Vergleich mit dem Foto: `game/dev/foto_studio.gd`. Alle Werkstoffe als Kugeln: `game/dev/material_kugeln.gd`. Spiegelungssonde: `game/dev/sonde_test.gd`.
+
 **Abziehbilder:** `p.add(g,'lack',dict(uv2=funktion))` legt Tank und Deckel in den Atlas `tex/dekor_<id>.png` (526 × 526 mm). S-Reihe: `moped_tex.dekor('dekor_s50.png',tank='S50',deckel='S50',zeile='3-GANG · 50 ccm')`. Andere Formen brauchen einen eigenen Zweig.
 
 ## 4. Auspuff und Krümmer

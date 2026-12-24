@@ -3,21 +3,24 @@
   python3 blender/moped_star.py [--bild=v34,heck] [--v=slot:variante] [--teile=frame] [--loecher]     (Schalter: moped_bau.hauptprogramm)
 Der Habicht (moped_habicht.py) ist dieses Moped mit getauschten Bloecken: build(only,tausch).
 Karosserie-Masse stehen in FOTOKOORDINATEN (ausgefedert auf dem Staender); K senkt alles Gefederte um 20 mm auf Fahrlage ab. Raeder/Achsen: Fahrlage."""
-import os,sys
+import os,sys,functools
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from moped_vogel import *
+from shapely.geometry import Polygon,Point
 import moped_s50 as S50
 import moped_s51 as S
 import moped_schwalbe as Q
 import moped_auspuff as AP
+import moped_schrift_vogel as SV
+SVQ=hashlib.md5(open(SV.__file__,'rb').read()).hexdigest()[:8]
 def abschnitte(pfad):
-    """wie @cached, aber neu gebaut, sobald sich der ganze Datei-Abschnitt (zwischen zwei # =====-Zeilen) oder moped_vogel.py aendert"""
+    """wie @cached, aber neu gebaut, sobald sich der ganze Datei-Abschnitt (zwischen zwei # =====-Zeilen) oder moped_vogel.py / moped_schrift_vogel.py aendert"""
     T=open(os.path.abspath(pfad),encoding='utf8').read().split('\n# =====')
     def deko(f):
-        k=hashlib.md5((T[0]+next(t for t in T if '\ndef '+f.__name__+'(' in t)).encode()).hexdigest()+QV;g=cached(f);return lambda *a:g(*a,q=k)
+        k=hashlib.md5((T[0]+next(t for t in T if '\ndef '+f.__name__+'(' in t)).encode()).hexdigest()+QV+SVQ;g=cached(f);return lambda *a:g(*a,q=k)
     return deko
 abschnitt=abschnitte(__file__)
-K=Q.K;FR=Q.FR;achse=Q.achse;WB,ZA,RAKE=600.,270.,26.;AF=V3([0,WB,ZA]);AR=V3([0,-WB,ZA]);SKRIPT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'schriften','KaushanScript-Regular.ttf');BLI='/usr/share/fonts/opentype/inter/InterDisplay-BlackItalic.otf'
+K=Q.K;FR=Q.FR;achse=Q.achse;WB,ZA,RAKE=600.,270.,26.;AF=V3([0,WB,ZA]);AR=V3([0,-WB,ZA]);
 EN=V3([0,60,321.]);PIV=V3([0,-196,312.]);PV=V3([0,298,272.])                      # Kurbelwelle, Schwingenlager hinten / vorn (Foto)
 FO=V3([100,-438,639.]);FU=V3([100,-535,351.])                                     # Federbein hinten (Foto)
 DO=V3([62,421,552.]);DU=AF+V3([61,-92,24.])                                       # Federbein vorn
@@ -38,7 +41,7 @@ def lampe_f(x,y,z):
 @abschnitt
 def lampengehaeuse(q=0):
     zu=lambda V:np.where(V[:,1]<400,ytab(V[:,1],[284,302,341,393,417,445],[664,655,622,636,650,657])-V[:,2],648-V[:,2]);saeule=lambda V:np.where(V[:,2]>850,33-np.linalg.norm(np.cross(V-achse(890),FR[:,2]),axis=1),-1.);loch=lambda V:15.5-np.hypot(V[:,1]-350,V[:,2]-699)
-    p=blech(lampe_f,(-112,196,600),(112,478,905),[lambda V:YW(V[:,2])-V[:,1],zu,saeule,loch,lambda V:np.where(V[:,1]>420,np.minimum(77-np.linalg.norm(np.cross(V-LC,LN),axis=1),_zt(V[:,1])-9-V[:,2]),-1.)],h=2.8,tris=4400,innen=1300,rand=0,uv2=Q.uv_seite,teiler=[(lambda V,c=c:V[:,2]-c) for c in range(658,870,24)]);g=[a for a,m,_ in p.it if m=='lack'][0]
+    p=blech(lampe_f,(-112,196,600),(112,478,905),[lambda V:YW(V[:,2])-V[:,1],zu,saeule,loch,lambda V:np.where(V[:,1]>420,np.minimum(77-np.linalg.norm(np.cross(V-LC,LN),axis=1),_zt(V[:,1])-9-V[:,2]),-1.)],h=2.8,tris=4400,innen=1300,rand=0,teiler=[(lambda V,c=c:V[:,2]-c) for c in range(658,870,24)]);g=[a for a,m,_ in p.it if m=='lack'][0]
     an=lambda V:np.abs(V[:,1]-YW(V[:,2]))<5;p+=rollrand(g,4.6,9,wo=lambda V:an(V)&(V[:,2]>655),mat='gummi');p+=rollrand(g,2.2,wo=lambda V:~an(V)&(V[:,2]<670))
     zh=703.;y=float(_yn(zh));p+=hupe_gitter(26).xf(aim((0,1,-.16)),(0,y+2.5,zh))
     for s in(1,-1):
@@ -72,26 +75,25 @@ def benzinhahn(y,z,ziel):
     """Hahn unter dem Tank mit Schlauch zum Vergaser"""
     p=P();o=V3([-30,y,z]);p.add(lathe([(0,8),(10,8),(10,-4),(13,-4),(13,-14),(8,-16),(8,-30),(10.5,-31),(10.5,-46),(6,-50),(4,-50),(4,-62),(0,-62)],20,.8).xf(t=o),'stahl');p.add(lathe([(0,0),(7,0),(7,12),(5,14),(0,14)],20,.8).xf(aim((-1,0,0)),o+[-8,0,-38]),'stahl');p.add(tube([o+[-20,0,-38],o+[-23,-10,-38],o+[-25,-40,-34]],[(0,4.4),(1,3)],10,fil=6),'stahl');e=V3(ziel,float);p.add(tube(spline([o+[0,0,-56],o+[0,-2,-76],(o+e)/2+[0,-6,-26],e],30),4.2,10,caps=None),'schlauch');return p
 def flach(o,loch=()):return cap(ccw(V3(o,float)),0.,True,[ccw(V3(q,float))[::-1] for q in loch])
-def flachtext(t,font,groesse,sperr=0,seg=2):
-    """Schriftzug als duenne Folie (ohne Dicke), mittig"""
-    ps,w=text_polys(t,font,groesse,sperr,seg);return join([cap(o,0.,True,h) for o,h in ps]).xf(t=(-w/2,-groesse*.36,0))
-def fluegel(p,fn,m,s,seite,laenge=(24,20,16),h=.5):
-    """drei gestufte Balken als Schwinge des Zeichens"""
-    for i,l in enumerate(laenge):
-        v=12.5-i*8.2;a=23.5-abs(v)*.10-(0 if i<2 else 1.6);q=V3([(a,v-2.6),(a+l-1.5,v-2.6),(a+l,v+2.6),(a-.6,v+2.6)])*[seite,1];p+=auflegen(fn,flach(q),m,s,'messing',h)
-def zeichen(fn,m,s,k=1.):
-    """rundes Werkszeichen als Abziehbild: goldener Ring, weisses Feld, Schriftzug, roter Blitz"""
-    p=P();p+=auflegen(fn,flach(circle(25.*k,48),[circle(20.2*k,48)]),m,s,'messing',.5,fein=12.);p+=auflegen(fn,flach(circle(20.6*k,40)),m,s,'dekorw',.4,fein=10.);t=flachtext('Simson',SKRIPT,10.5*k);t=t.xf(rotm((0,0,1),13),(-1.5*k,4.6*k,0));p+=auflegen(fn,t,m,s,'messing',.65,fein=14.);p+=auflegen(fn,flach(V3([(9.5,-1.5),(-5,-6.4),(1.2,-8.2),(-9,-14.2),(7.2,-8.6),(1.6,-6.6)])*k),m,s,'rot',.65,fein=14.);return p
 @abschnitt
 def tank(q=0):
     fn=TANK;g=sdf_geo(fn,(-122,-40,622),(122,384,850),2.6,tris=5200);p=P((g,'lack2',None));p+=tankdeckel(160,float(838))
-    for s in(1,-1):
-        m=(196 if s<0 else 128,728);zeichen_=zeichen(fn,m,s);p+=zeichen_;fluegel(p,fn,m,s,-1);t=flachtext('star',BLI,25,2.2);t=Geo(t.V*[1.24,.86,1],t.T);t=t.xf(t=(27-t.V[:,0].min(),-3.,0));p+=auflegen(fn,t,m,s,'messing',.5,fein=12.)
-        for v0,v1,l,d in((13.2,17.4,86,1.2),(9.8,11.6,66,.4)):p+=auflegen(fn,flach([(22.4,v0),(24+l,v1-d),(26+l,v1),(21,v1)]),m,s,'messing',.5)
     p+=benzinhahn(118,634,(-8,24,506))
     for y,z in((246,628),(22,642)):                                              # Haltelaschen zum Rahmenrohr
         for s in(1,-1):p.add(ext(fillet([(y-17,z-26),(y+17,z-20),(y+14,z+12),(y-14,z+12)],6,20,True),-2,2,.8).xf(V3([[0,0,1.],[1,0,0],[0,1,0]]),(s*25,0,0)),'lack2');p+=onx(bolt(8,13,6),(s*27,y,z-9),s)
     return p
+# ================================================================ Tankzeichen als Abziehbild (tex/dekor_star.png): Lage, Groesse und Neigung am Foto gemessen, auf dem Blech abgewickelt statt aufprojiziert
+BLATT=SV.Blatt(2048,1024,8).feld('L',2,1,252,62,-62,-31).feld('R',2,65,252,62,-190,-31)
+def bilder(ziel=None):
+    """Abziehbild-Blatt malen. Gehoert zum gleichzeitig gebackenen Modell: Lage der Felder steht im zweiten UV-Satz"""
+    import moped_tex as X
+    f=ziel or X.OUT+'dekor_star.png';BLATT.malen({'L':SV.tankzeichen('star'),'R':SV.tankzeichen('star',True)},f)
+    if not ziel:X.stub('dekor_star.png')
+    print(f)
+@functools.lru_cache(None)
+def tank_bild():
+    """-> (Tank ohne Bildfeld, Bildfeld)"""
+    return SV.Bildlage(TANK,(203,738.5),BLATT,{-1:('L',(0,0)),1:('R',(0,0))},dreh=2.3,ry=(-215,95),rz=(-46,46),lo=20,hi=150).trennen(tank(),K)
 # ================================================================ Heck: Koerper unter der Bank und Kotfluegel mit zwei umlaufenden Rippen, ein gemeinsames Feld
 MO=(-600.,270.);_rc=glatt([-.40,-.10,.17,.33,.50,.73,.94,1.20,1.45,1.70,2.2,3.0],[302,318,338,350,363,381,394,404,409,408,404,398])     # Ruecken: Radius ueber dem Winkel (0 = nach hinten, pi/2 = oben)
 KO=spline(V3([(-20,551),(-49,551),(-80,551),(-107,557),(-139,574),(-172,606),(-205,644),(-233,683),(-252,712)]),40)
@@ -110,7 +112,7 @@ def _hr(V):return s_poly(V[:,1],V[:,2],HRAND)
 @abschnitt
 def heck(q=0):
     rip=[lambda V,c=c:_rc(np.arctan2(V[:,2]-MO[1],MO[0]-V[:,1]))-np.hypot(V[:,1]-MO[0],V[:,2]-MO[1])-c for c in(42,52,92,104)]
-    p=blech(heck_f,(-80,-935,284),(80,-16,700),[_hr],h=3.0,tris=6400,innen=1500,rand=2.4,uv2=Q.uv_seite,linien=[(lambda V,f=f:np.where(np.abs(V[:,0])>34,f(V),9.)) for f in rip]+[(lambda V,c=c:np.where((np.abs(V[:,0])>20)&(V[:,1]>-425),V[:,2]-_do(V[:,1])-c,9.)) for c in(3,13)])      # c: Netzkanten dicht ueber dem Seitendeckel, sonst laeuft dessen Schatten in grosse Dreiecke aus
+    p=blech(heck_f,(-80,-935,284),(80,-16,700),[_hr],h=3.0,tris=6400,innen=1500,rand=2.4,wo=lambda V:~((V[:,1]>-296)&(V[:,1]<-150)&(V[:,2]<503)),linien=[(lambda V,f=f:np.where(np.abs(V[:,0])>34,f(V),9.)) for f in rip]+[(lambda V,c=c:np.where((np.abs(V[:,0])>20)&(V[:,1]>-425),V[:,2]-_do(V[:,1])-c,9.)) for c in(3,13)])      # c: Netzkanten dicht ueber dem Seitendeckel, sonst laeuft dessen Schatten in grosse Dreiecke aus
     x=S.surf_x(heck_f,NAHT[:,0],NAHT[:,1],20,120)
     for s in(1,-1):
         p.add(tube(np.stack([s*(x-.4),NAHT[:,0],NAHT[:,1]],1)[::2],2.2,7,caps='round'),'lack')
@@ -154,6 +156,12 @@ ML=fillet([(127,318),(113,353),(79,376),(30,384),(-48,380),(-108,364),(-135,340)
 MR=fillet([(55,448),(97,441),(135,422),(153,394),(156,357),(142,313),(117,272),(82,247),(49,243),(15,254),(-15,268),(-52,275),(-84,291),(-95,312),(-93,335),(-80,356),(-52,371),(-30,387),(-20,406),(0,430),(28,445)],24,10,True)
 MC=fillet([(122,318),(108,360),(70,392),(0,398),(-62,392),(-122,372),(-150,336),(-146,300),(-112,272),(-60,256),(50,252),(98,277)],24,10,True)
 SH=fillet([(88,500),(108,505),(146,492),(180,473),(190,454),(186,430),(157,379),(128,340),(60,360),(40,430),(60,480)],[10,10,20,16,14,20,30,30,30,30,20],12,True)
+# Gusszeichen am linken Deckel, am Foto abgenommen: Tropfen vorn rund, hinten spitz um die Scheibe; Schreibschrift mit Schwung davor, laeuft nach hinten hoch
+TROPFEN=spline(V3([(98.1,308.5),(95.2,318.5),(87.4,326.8),(76.5,332.2),(62,334.4),(41.2,333.8),(12.5,329.8),(-20,325.2),(-35,321.6),(-45.5,315.2),(-53.4,304.6),(-45.5,294.4),(-34,287.4),(-20,282.2),(10.4,276.8),(39.2,274.6),(62,275.2),(78.5,279.8),(90,288.6),(96.4,298.2),(98.1,308.5)]),200)[:-1]
+SCHEIBE=(-4.1,303.6)
+def _gussname():
+    g=SV.af.rotate(SV.af.scale(SV.handschrift(1.22,'guss'),2.02,1.98,origin=(0,0)),-4.5,origin=(0,0));b=g.bounds;c=((b[0]+b[2])/2,(b[1]+b[3])/2);return SV.af.scale(SV.af.translate(g,-c[0]-57.6,-c[1]+306.4),-1,1,origin=(0,0))      # u = -y (von links gesehen)
+GUSSNAME=_gussname()
 @abschnitt
 def motor(q=0):
     p=P();cy=lambda y,z,c:np.hypot(y-c[0],z-c[1]);C=lambda *a:EN+zp(*a)
@@ -164,12 +172,11 @@ def motor(q=0):
     def links(x,y,z):
         X=-x;W=90-.0011*((y-12)**2+1.6*(z-318)**2);d=s_ext(s_poly(y,z,ML),X,48,W,15)
         for s in scr:d=smin(d,s_ext(cy(y,z,s)-8.5,X,50,W+.8,2),5)
-        r=cy(y,z,(4,318));d=d-.9*sstep(21.5,20.5,r);return smin(d,s_ext(cy(y,z,(-102,308))-19,X,60,W+7,4),9)
-    p.add(sdf_geo(links,(-102,-146,246),(-46,132,390),1.7,tris=4400),'motor');L=aim((-1,0,0),(0,0,1))
+        return smin(d,s_ext(cy(y,z,(-102,308))-19,X,60,W+7,4),9)
+    TR=Polygon(TROPFEN);rand=TR.buffer(4.2);R_=ccw(np.array(rand.exterior.coords)[:-1]);g=schneide(sdf_geo(links,(-102,-146,246),(-46,132,390),1.7,tris=4400),lambda V:np.where(V[:,0]<-62,-s_poly(V[:,1],V[:,2],R_),-20.));p.add(g,'motor')
+    p.it+=[(g,m,None) for g,m in SV.guss(rand,[(TR.buffer(1.7).difference(TR.buffer(-1.7)),1.5,1.68),(Point(*SCHEIBE).buffer(21.2,64),1.3,1.4),(GUSSNAME,1.4,.62)],lambda x,y,z:links(-x,y,z),-1,60,130,blank=(2,))];L=aim((-1,0,0),(0,0,1))
     for y,z in scr:p+=bolt(6,10,3.4,washer=False,typ='slot').xf(L,(-90.6+.0011*((y-12)**2+1.6*(z-318)**2),y,z))
-    wx=lambda y,z:-(90-.0011*((y-12)**2+1.6*(z-318)**2));t=np.linspace(0,2*np.pi,65);y=4+np.where(np.cos(t)>0,88*np.cos(t),32*np.cos(t));z=318+5*np.maximum(np.cos(t),0)+27*np.sin(t)*(1-.42*np.maximum(np.cos(t),0)**1.4);p.add(tube(np.stack([wx(y,z)+.5,y,z],1),1.7,7,caps=None),'motor')
-    for y,z in((18,318),(-10,318)):p+=bolt(4,6,1.6,washer=False,typ='slot').xf(L,(-92.2,y,z))
-    t=text_geo('Simson',SKRIPT,15,1.4,.2,.2,seg=1);p.add(t.xf(L@rotm((0,0,1),9),(-90.2,58,321)),'alu')
+    for d in(16.2,-16.4):y,z=SCHEIBE[0]+d,SCHEIBE[1]-.4;p+=bolt(5,7.4,1.8,washer=False,typ='slot').xf(L,(-(90-.0011*((y-12)**2+1.6*(z-318)**2))-1.2,y,z))
     # rechts: Luefterdeckel, Gitter, Luefterrad
     gm=(58,321)
     def rechts(x,y,z):
@@ -223,7 +230,7 @@ def gepaeck(flach_=False):
     for x in(-26,26):p.add(tube([V3([x,a[1]+24,a[2]+17]),V3([x,a[1]-24,a[2]+14]),V3([x,-846,663]),V3([x,b[1]-34,b[2]+64])] if flach_ else [V3([x,a[1]+20,a[2]+66]),V3([x,a[1]-24,a[2]+22]),V3([x,-846,663]),V3([x,b[1]-34,b[2]+64])],4.2,10,fil=[0,26,40,0]),'chrom')
     for t in(.14,.62):c=a+(b-a)*t;p.add(sweep(np.stack([V3([-56,c[1],c[2]])+n*8,V3([56,c[1],c[2]])+n*8]),rrect(3,20,1.2,30),up=(0,1,0)),'chrom')
     return p
-TL=V3([0,-931,507.]);KM=V3([0,-938,352.])
+TL=V3([0,-931,507.]);KM=V3([0,-935,328.])      # Schild haengt ganz unter der Rueckleuchte (Unterkante 456, Schild klein bis KM+116)
 @abschnitt
 def leuchtenkasten(q=0):
     """lackierter Kasten auf dem Kotfluegel, traegt die Rueckleuchte"""
@@ -306,7 +313,8 @@ ABGAS=AP.Abgas(HDR,WEGE,halter,PORT)
 # ================================================================ Zusammenbau
 def build(only=None,tausch=None):
     t=dict(tausch or {});FO_=t.pop('FO',FO);FU_=t.pop('FU',FU);H_=t.pop('huelse','lack2');B=Bau(only,t);k=lambda f:(lambda:f().xf(t=K));nd=lambda n,e,f=None,o=(0,0,0),R=None:B.node(n,e,k(f) if f else None,V3(o,float)+K,R);ca=V3([0,-68,144.])
-    B.bloecke('frame',{'heck':k(heck),'griff':k(haltegriff),'kabel':k(zuendkabel),'lampe':k(lampengehaeuse),'tank':k(tank),'rahmen':k(rahmen),'deckel_l':k(lambda:deckel(-1)),'deckel_r':k(lambda:deckel(1)),'motor':k(motor),'leuchtenkasten':k(leuchtenkasten),'zusatz':None})
+    B.bloecke('frame',{'heck':k(heck),'griff':k(haltegriff),'kabel':k(zuendkabel),'lampe':k(lampengehaeuse),'tank':k(lambda:tank_bild()[0]),'rahmen':k(rahmen),'deckel_l':k(lambda:deckel(-1)),'deckel_r':k(lambda:deckel(1)),'motor':k(motor),'leuchtenkasten':k(leuchtenkasten),'zusatz':None})
+    nd('frame_bilder','frame',lambda:tank_bild()[1])                                # Blechfelder mit Abziehbild (zweiter UV-Satz)
     for v in('stock','60'):B.tausch.setdefault('zylinder__'+v,lambda:zylinder().xf(t=EN+K))
     for v in('stock','19','21','28'):B.tausch.setdefault('vergaser__'+v,lambda v=v:(manifold()+carb(v).xf(rotm((0,1,0),122),ca)).xf(t=EN+K))
     B.tausch.setdefault('luftfilter__sport',lambda:cone_filter().xf(S=.86).xf(rotm((1,0,0),4),(ca[0],ca[1]-32,ca[2]-10)).xf(t=EN+K).re());B.motor(EN+K)
@@ -358,7 +366,7 @@ def build(only=None,tausch=None):
     nd('kickstarter','frame',kickstarter,WS);nd('gear_lever','frame',schalthebel,WS);nd('brake_pedal','frame',bremspedal,(0,-172,238));B.node('kickstand','frame',staender,V3([0,-212,196]))
     # ---- Marker (docs/ARCHITEKTUR.md, ERWEITERUNG 1)
     m={'ik_seat':('frame',(0,-345,801)),'ik_pass_seat':('frame',(0,-642,793)),'fx_rakete':('frame',(0,-1019,642),(0,-.2,-.98),(0,1,0)),'light_head':('frame',LC+[0,16,0],(0,1,-.055)),'light_tail':('frame',TL+[0,-52,0],(0,-1,0)),'cam_fp':('frame',(0,-196,1440),(0,1,-.10)),
-       'anb_kennzeichen':('frame',KM),'anb_kennzeichen_seite':('swingarm',AR-K+[-92,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-852,640)),'anb_spoiler':('frame',(0,-842,646)),'anb_extra':('frame',(0,-1000,600)),'anb_deko':('frame',(0,-1010,618)),
+       'anb_kennzeichen':('frame',KM),'anb_kennzeichen_gross':('frame',KM+[0,0,-53]),'anb_kennzeichen_seite':('swingarm',AR-K+[-92,0,0]),'anb_ruecklicht':('frame',TL),'anb_gepaeck':('frame',(0,-852,640)),'anb_spoiler':('frame',(0,-842,646)),'anb_extra':('frame',(0,-1000,600)),'anb_deko':('frame',(0,-1010,618)),
        'anb_bug':('frame',(0,70,232)),'anb_buegel':('frame',(0,60,330)),'anb_verkleidung':('steer',(0,262,952)),'anb_verkleidung_rahmen':('frame',(0,320,850)),'anb_tacho':('frame',SPC),'anb_sponsor':('frame',(0,-300,560))}
     for q,s in(('l',-1),('r',1)):m.update({'ik_foot_'+q:('frame',(s*166,-120,269)),'ik_pass_foot_'+q:('swingarm',(s*140,-452,320)),'ik_pass_hand_'+q:('frame',(s*66,-738,754)),'anb_raste_'+q:('frame',(s*113,-120,251)),'anb_blinker_h'+q:('frame',(s*60,-900,560),(0,-1,0))})
     for n,v in t.items():
@@ -367,4 +375,9 @@ def build(only=None,tausch=None):
     for n,e_ in(('speedo','frame'),('speedo_nadel','speedo')):nd(n,e_,(lambda:needle().xf(S=(SPS,SPS,SPS)).xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
     return B.fertig()
 ANSICHT={'seite':dict(cam=(6.5,0,.75),look=(0,-.05,.55),lens=105),'seitel':dict(cam=(-6.5,0,.75),look=(0,-.05,.55),lens=105),'vl':dict(cam=(-1.45,2.0,1.05),look=(-.02,.16,.58),lens=58),'nah':dict(cam=(-1.1,1.15,1.05),look=(0,.24,.72),lens=58),'heckn':dict(cam=(-1.15,-1.5,.95),look=(0,-.62,.52),lens=58),'oben':dict(cam=(-.02,-.35,1.95),look=(0,.12,.8),lens=48),'front':dict(cam=(-.5,3.4,.95),look=(0,.3,.58),lens=70)}
-if __name__=='__main__':hauptprogramm('star',build,ANSICHT)
+def backen(name,build,ansicht,bilder):
+    """Kommandozeile; beim echten Backen wird das Abziehbild mitgemalt, damit Bild und Modell immer zusammenpassen"""
+    if '--dekor' in sys.argv:return bilder()
+    hauptprogramm(name,build,ansicht);aus=[x[6:] for x in sys.argv if x.startswith('--aus=')]
+    if not any(x.startswith(('--bild','--loecher')) for x in sys.argv):bilder(aus[0].replace('.glb','_dekor.png') if aus else None)
+if __name__=='__main__':backen('star',build,ANSICHT,bilder)

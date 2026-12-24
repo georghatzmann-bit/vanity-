@@ -41,7 +41,7 @@ func _ready() -> void:
 		add_child(_name)
 
 static func _schrift() -> Font:
-	for p: String in ["res://assets/ui/fonts/ui_bold.ttf", "res://assets/ui/fonts/bold.ttf"]: if ResourceLoader.exists(p): return load(p)
+	for p: String in ["res://assets/ui/fonts/barlow_condensed_700.ttf"]: if ResourceLoader.exists(p): return load(p)
 	return null
 
 func _still(m: MeshInstance3D) -> void: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(m)

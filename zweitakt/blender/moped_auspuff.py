@@ -90,14 +90,18 @@ def muendung(b,s,r,wand=1.6,tief=46,m='chrom',lippe=0):
 def bogen_t(b,x0,x1):                                                            # Maske 0..1 zwischen zwei Wegpunkten
     return lambda V:np.clip((b.weg(V)-x0)/(x1-x0),0,1)
 class Abgas:
-    def __init__(s,krm,wege,halter=None,port=None):s.k=Bahn(krm,glatt=15);s.w={k:Bahn(v) for k,v in wege.items() if v is not None};s.halter=halter;s.port=V3(krm[0]) if port is None else V3(port);s.flansch=s.k.c[-1];s.fd=s.k.d(s.k.l-2);s.ende={k:(b.p(b.l),b.d(b.l-2)) for k,b in s.w.items()}
+    def __init__(s,krm,wege,halter=None,port=None,kr=14.):s.kr=kr;s.k=Bahn(krm,glatt=15);s.w={k:Bahn(v) for k,v in wege.items() if v is not None};s.halter=halter;s.port=V3(krm[0]) if port is None else V3(port);s.flansch=s.k.c[-1];s.fd=s.k.d(s.k.l-2);s.ende={k:(b.p(b.l),b.d(b.l-2)) for k,b in s.w.items()}
     # ------------------------------------------------------------ Kruemmer
     def _bund(s,r,m,l=9,b=None):
         k=s.k;return P((lathe([(r-.5,-l-11),(r+.4,-l-11),(RB,-l),(RB,.3),(r-1,.3)],36,.7).xf(k.M(k.l),k.p(k.l)),m,b))
     def kruemmer(s,art='stock'):
         """Anlassfarben physikalisch: am Auslass am heissesten (graublau), dann Blau - Violett - Braun - Stroh - blank (Maske B, Shader moped_teil)"""
         k=s.k;L=k.l;p=P();w=k.weg
-        if art=='stock':p.add(rohr(k,[(0,14),(L,14)],26,8),'chrom',lambda V:np.clip(1.02-w(V)/(L*.52),0,1)**1.25);p+=s._bund(14,'chrom')
+        if art=='stock':                                                       # verbrannt braun am Zylinder, dann bronze, dann matter Chrom (kein Regenbogen)
+            r=s.kr;x1=min(118.,L*.42);un=lambda V:5*np.sin(V[:,0]*.21+V[:,2]*.13)+4*np.sin(V[:,1]*.17-V[:,0]*.09)                     # Grenzen ungleichmaessig
+            p.add(rohr(k,[(0,r),(x1+.6,r)],30,7),'heiss',dict(b=lambda V:.40-.20*np.clip((w(V)+un(V)-x1*.10)/(x1*.80),0,1),oel=lambda V,N:.62-.36*np.clip((w(V)+un(V)-x1*.10)/(x1*.80),0,1)))
+            p.add(rohr(k,[(x1,r),(x1+20,r),(x1+45,r),(L-34,r),(L-24,r),(L,r)],30,7),'chrom',dict(b=lambda V:.36*np.clip(1-(w(V)+un(V)-x1)/90.,0,1)+.24*np.exp(-((L-22-w(V))/9.)**2),oel=lambda V,N:np.maximum(.34*np.clip(1-(w(V)+un(V)-x1)/(L*.55),0,1)**.8,np.maximum(.16,.55*np.exp(-((L-24-w(V))/7.)**2)))));p+=s._bund(r,'chrom',9,dict(b=.25,oel=.5))
+            p.add(naht(k,L-20.5,r+.2,.55),'heiss',.35)
         elif art=='sport':
             J=[L*q for q in(.13,.30,.46,.62,.80)];hz=lambda V:np.maximum(np.clip(.86-w(V)/(L*.62),0,.8),.62*np.exp(-(np.min(np.abs(w(V)[:,None]-V3(J)[None]),1)/7.)**2));p.add(rohr(k,[(0,16),(L,16)],30,8),'edelstahl',hz);p+=s._bund(16,'edelstahl')
             for x in J:p.add(naht(k,x,16.0,.85),'edelstahl',.30)
@@ -119,11 +123,28 @@ class Abgas:
     def _halter(s,art,b,x,r,w=13,m='chrom'):
         p=schelle(b,x,r,w,m);h=s.halter(art,b,x,r) if s.halter else None;return p+h if h is not None else p
     def zigarre(s,b,k=1.,klemme=True,halter='stock'):
-        """verchromter Serientopf, Laenge nach der Bahn"""
-        L=b.l;p=P();f=lambda x:x/893.*L;pr=[(0,RM),(24,RM),(27,RM-1.6),(34,18.5),(100,25*k),(200,30*k),(f(312),34*k),(f(318),34*k),(f(322),36.4*k),(f(328),36.4*k),(f(332),34.6*k),(420,36*k),(f(620),37*k),(L-26,36.5*k),(L-14,35*k),(L-5,31*k),(L,25*k)];p.add(rohr(b,pr,34,18,None),'chrom',lambda V:np.clip(.42-b.weg(V)/200,0,1));p.add(rev([(RB-1,0),(RM,0)],34).xf(b.M(0),b.p(0)),'schwarz')
-        M,o=b.M(L),b.p(L);p.add(rev([(12.6,-6),(12.6,-.6),(25.4*k,1.2)],32).flip().xf(M,o),'chrom');p.add(rev([(0,-40),(12.6,-40),(12.6,-6)],32).flip().xf(M,o),'plastik')
-        if klemme:p+=schelle(b,12,RM,13,'chrom',90)
-        p+=s._halter(halter,b,L-285*L/893,37.2*k);return p
+        """verchromter Serientopf, Laenge nach der Bahn: schlanker Anlauf, Ringnaht bei 37 %, Trennstelle mit Sickenschelle bei 71 %, abgesetztes Endstueck mit rundem Boden.
+        Braune Raender (Oelkohle) an Muffe, Naht, Schelle und Boden ueber die Maske oel"""
+        L=b.l;p=P();f=lambda x:x/893.*L;xn,xs=f(333.),f(633.);w=b.weg
+        rand=lambda q,br:np.exp(-(np.abs(q)/br)**1.6)
+        def oel(V,N):
+            x=w(V);u=N[:,2];kr=.55+.45*np.sin(V[:,0]*.23+V[:,1]*.11)*np.sin(V[:,2]*.19+V[:,1]*.07);return np.clip(np.maximum.reduce([.62*rand(x-24,9.),.34*rand(x-xn,4.5),.60*rand(x-xs,10.),.66*rand(np.maximum(L-2-x,0),9.),.10+.12*np.clip(-u,0,1)])*(.75+.5*kr),0,.8)
+        hit=lambda V:np.clip(.30-w(V)/150.,0,1)
+        d=lambda x,q:[(x+e,q(x+e)) for e in(-22,-14,-9,-5)]
+        g=lambda x:float(np.interp(x,[31,46,f(110),f(194),f(300),f(329)],[17.4,16.9,20.4,25.8*k,33.2*k,34.5*k]));h=lambda x:float(np.interp(x,[f(337),f(400),f(480),f(560),xs],[34.9*k,36.2*k,37.1*k,37.3*k,37.0*k]))
+        pr=[(0,RM),(22,RM),(24.6,RM-.7),(26.4,RM-2),(28,18.0),(31,17.4),(38,17.0),(46,16.9)]+[(x,g(x)) for x in(f(78),f(110),f(150),f(194),f(235),f(270),f(300),xn-11,xn-7,xn-4)]+[(xn-2.6,34.5*k),(xn-2.0,35.4*k),(xn-1.0,35.75*k),(xn+1.0,35.75*k),(xn+2.0,35.4*k),(xn+2.6,34.9*k)]+[(x,h(x)) for x in(xn+5,xn+9,xn+14,f(400),f(480),f(560))]+d(xs,h)+[(xs-1,h(xs))]
+        p.add(rohr(b,pr,46,24,None),'chrom',dict(b=hit,oel=oel));p.add(rev([(RB-1.6,0),(RM-.5,-.6),(RM,0)],34).xf(b.M(0),b.p(0)),'heiss',dict(b=.42,oel=.7))
+        e=lambda x:float(np.interp(x,[xs,L],[36.0*k,34.3*k]));R=16.*k;q=[(L-R+R*math.sin(t),e(L-R)-R+R*math.cos(t)) for t in np.linspace(0,math.pi/2*.94,8)]
+        p.add(rohr(b,[(xs-1,36.0*k),(xs+5,e(xs+5)),(xs+10,e(xs+10)),(xs+18,e(xs+18)),(f(760),e(f(760))),(L-R-14,e(L-R-14))]+q,46,30,None),'chrom',dict(oel=oel))        # Endstueck
+        M,o=b.M(L),b.p(L);rb=q[-1][1];hb=q[-1][0]-L;p.add(rev([(9.6,-7.5),(10.2,-6.4),(12.0,-5.6),(15.,-4.6),(17.2*k,-1.6),(rb-1.5,hb+.3),(rb,hb)],40).flip().xf(M,o),'chrom',dict(oel=lambda V,N:np.clip(.85-np.linalg.norm((V-o)@M[:,:2],axis=1)/30.,.3,.75)))      # Boden mit zurueckgesetztem, engem Auslass
+        p.add(rev([(9.6,-60),(9.6,-7.5)],30).flip().xf(M,o),'heiss',dict(b=.5,oel=.9));p.add(rev([(0,-60),(9.6,-60)],24).flip().xf(M,o),'gummi')
+        if klemme:p+=schelle(b,13,RM,11,'stahl',90)
+        p+=s._sicke(halter,b,xs,37.4*k);return p
+    def _sicke(s,art,b,x,r):
+        """Schelle mit zwei Sicken und Blechlappen nach oben, Mutter M8 (Serie)"""
+        p=P((rev(fillet([(r-.8,-9.5),(r+1.5,-9.5),(r+1.7,-6.6),(r+3.4,-4.2),(r+1.7,-1.8),(r+1.7,1.8),(r+3.4,4.2),(r+1.7,6.6),(r+1.5,9.5),(r-.8,9.5)],[0,.7,1.5,1.5,1.5,1.5,1.5,1.5,.7,0],24),52).xf(b.M(x),b.p(x)),'chrom',dict(oel=.28)));q,n=b.lage(x,90,r);d=b.d(x);t=unit(np.cross(d,n))
+        for k in(-1,1):p.add(ext(fillet([(-9.5,-1.5),(9.5,-1.5),(12.5,9),(12.5,31),(-12.5,31),(-12.5,9)],[1,1,8,3,3,8],16,True),1.9,3.7,.7,k=2).xf(aim(t*k,n),q),'chrom',dict(oel=.2))
+        p+=bolt(8,13,6.2,typ='mutter',ueber=4).xf(aim(t),q+n*17+t*3.7);p+=bolt(8,13,5.2).xf(aim(-t),q+n*17-t*3.7);h=s.halter(art,b,x,r) if s.halter else None;return p+h if h is not None else p
     def auspuff(s,art='stock'):
         b=s.w[art];L=b.l;p=P();muffe=lambda m,c=0:schelle(b,13,RM,12,m,90)
         if art=='stock':return s.zigarre(b)

@@ -37,7 +37,7 @@ void fragment() {
 	vec3 ng = NORMAL; float ndv = clamp(dot(ng, VIEW), 0.0, 1.0);
 	// --- Farbschicht
 	vec2 fl = UV * 300.0; float funkel = glimmer * (1.0 - smoothstep(0.35, 1.6, length(fwidth(fl)))); vec3 r = h32(floor(fl)) * 2.0 - 1.0;
-	vec3 a = farbe;
+	vec3 a = max(farbe * 0.55, mix(vec3(dot(farbe, vec3(0.2126, 0.7152, 0.0722))), farbe, 1.20));      // satter: die Filmkurve (AgX) nimmt kraeftigen Farben Saettigung
 	a = mix(a, a * (0.80 + 0.34 * ndv), glimmer);                                 // Flop: am Rand dunkler
 	a = mix(a, mix(perlfarbe, a, smoothstep(0.15, 0.85, ndv)), perl);
 	a *= 1.0 + funkel * r.z * 0.16;
@@ -68,11 +68,13 @@ void fragment() {
 	// --- Schmutz
 	float film = z.staub; float s = max(z.schlamm, 0.0); float flecken = z.w.b * schmutz * 0.45 * (1.0 - wetness) * smoothstep(-0.2, 0.7, mn.y + 0.4);
 	a = mix(a, a * vec3(0.30, 0.25, 0.20), z.oel * 0.75);
-	a = mix(a, staubfarbe * mix(1.0, 0.55, wetness), film * mix(0.62, 0.30, wetness)); a = mix(a, dreck * mix(0.8, 0.38, max(wetness, fuge * 0.8)), s); a = mix(a, staubfarbe, flecken * 0.22);
+	a = mix(a, staubfarbe * mix(1.0, 0.55, wetness), deckend(film) * mix(1.0, 0.5, wetness)); a = mix(a, dreck * mix(0.8, 0.38, max(wetness, fuge * 0.8)), s); a = mix(a, staubfarbe, flecken * 0.22);
 	met *= 1.0 - max(s, film * 0.7);
-	float truebe = max(s, film * 0.85);
+	float truebe = max(s, deckend(film));
 	klar *= (1.0 - matt * 0.95) * (1.0 - truebe * mix(1.0, 0.35, wetness)) * (1.0 - z.oel * 0.35);
-	vec3 n = normalize(ng + in_sicht(kr));
+	// Regen perlt auf dem Klarlack: Tropfen 0,5-4 mm, stehen auf waagerechten Flaechen dichter
+	float perle = smoothstep(0.0, 0.16, z.s.g - mix(0.80, 0.30, smoothstep(0.15, 0.85, wetness) * (0.55 + 0.45 * abs(mn.y)))) * step(0.05, wetness) * klar; hoehe += perle * 0.55; a *= 1.0 - perle * 0.12;
+	vec3 n = normalize(ng + in_sicht(kr) * (1.0 - perle));
 	if (z.px < 1.2) { n = relief(n, VERTEX, hoehe * (1.0 - smoothstep(0.5, 1.2, z.px))); }
 	float ndk = clamp(dot(n, VIEW), 0.0, 1.0); vec3 R = reflect(-VIEW, n); float vd = verdeckt(R, ao); float ecke = length(fwidth(ng)); float eng = smoothstep(0.25, 0.9, ecke);
 	NORMAL = n;
@@ -80,10 +82,10 @@ void fragment() {
 	float dicht = mix(0.42, 1.0, smoothstep(0.0, 0.85, ao));
 	ALBEDO = a * mix(dicht, 1.0, 0.25);
 	METALLIC = met;
-	ROUGHNESS = clamp(mix(mix(ro, 0.62, matt), 0.9, max(s, film)) - wetness * 0.12 + eng * 0.12 + kratz * 0.05, 0.12, 1.0);
-	SPECULAR = mix(mix(0.72, 0.42, matt), 0.30, max(max(s, film), nackt)) * mix(0.25, 1.0, ao) * mix(1.0, vd, 0.7) * (1.0 + kratz * 0.35);
+	ROUGHNESS = clamp(mix(mix(ro, 0.62, matt), 0.9, truebe) - wetness * 0.12 + eng * 0.12 + kratz * 0.05, 0.12, 1.0);
+	SPECULAR = mix(mix(mix(0.42, 0.60, glimmer), 0.42, matt), 0.25, max(max(s, film), nackt)) * mix(0.25, 1.0, ao) * mix(1.0, vd, 0.7) * (1.0 + kratz * 0.35);
 	CLEARCOAT = klar * glanz_ao(ao, ndk, 0.05) * vd * (1.0 - eng * 0.55);
-	CLEARCOAT_ROUGHNESS = clamp(0.24 + (h2.t.b - 0.5) * 0.10 + scheuer * 0.9 + truebe * 1.2 + flecken * 0.8 + eng * 0.6 - wetness * 0.15, 0.04, 1.0);
+	CLEARCOAT_ROUGHNESS = clamp(0.24 + (h2.t.b - 0.5) * 0.10 + scheuer * 0.9 + film * 0.12 + smoothstep(0.35, 0.95, truebe) * 0.9 + flecken * 0.5 + eng * 0.6 - wetness * 0.15, 0.04, 1.0);
 	EMISSION = glut * (1.0 - max(s, nackt));
 	AO = ao * ao * 0.35 + ao * 0.65; AO_LIGHT_AFFECT = 0.45;
 }

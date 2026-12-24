@@ -185,7 +185,7 @@ def pl3(t):
     for i in range(26):x,y,s=q.uniform(.12,1.06),q.uniform(.68,1.42),q.uniform(.03,.09);c=q.choice([(214,84,54),(50,120,130),(236,180,60),(120,74,120),(70,120,70)]);t.rr(x-s,y-s*.7,x+s,y+s*.7,.015,c)
     t.tx(.59,1.58,'Jeden 1. Sonntag',.07,'b',(30,60,44))
 plakat('floh',(240,230,196),pl3)
-def mega(t):t.tx(1.5,.52,'HUFWERK',.46,'c',(250,232,190),mw=2.7);t.tx(1.5,1.12,'Alles rund um Pferd und Weide',.15,'b',WS,mw=2.8)
+def mega(t):t.tx(1.5,.52,'Krämer Mega Store',.30,'c',(250,232,190),mw=2.7);t.tx(1.5,1.12,'Pferdesport',.15,'b',WS,mw=2.8)
 tafel('mega',3.0,1.5,(22,74,66),WS,mega,130,.02,.03)
 t=T(.36,.24,520,GELB);t.tx(.18,.12,'Briefe',.075,'b',SW);t.out('brief')
 t=T(1.6,.30,240,(238,238,236));t.tx(.8,.15,'GLAS   bitte nach Farben trennen',.09,'b',(20,80,50),mw=1.5);t.out('glas')

@@ -1,0 +1,258 @@
+{
+"buildings_dachatlas.res": [
+1,
+5029421
+],
+"buildings_fern.res": [
+1,
+10734280
+],
+"buildings_lage.res": [
+1,
+6266958
+],
+"buildings_nah0.res": [
+1,
+8526164
+],
+"buildings_nah1.res": [
+1,
+7952720
+],
+"buildings_nah2.res": [
+1,
+8035078
+],
+"buildings_nah3.res": [
+1,
+7820243
+],
+"buildings_raeume.res": [
+1,
+834302
+],
+"buildings_schilder.res": [
+1,
+154874
+],
+"buildings_teile.res": [
+1,
+100940
+],
+"buildings_tex_alb.res": [
+1,
+7412679
+],
+"buildings_tex_nor.res": [
+1,
+19548777
+],
+"buildings_tex_orm.res": [
+1,
+16333183
+],
+"fx_feuer.bin": [
+1,
+8388608
+],
+"fx_feuer_a.res": [
+1,
+603644
+],
+"fx_feuer_b.res": [
+1,
+405774
+],
+"fx_rauch.bin": [
+1,
+8388608
+],
+"fx_rauch_a.res": [
+1,
+573142
+],
+"fx_rauch_b.res": [
+1,
+280258
+],
+"ground/atlas_a.dds": [
+1,
+5592580
+],
+"ground/atlas_n.dds": [
+1,
+5592580
+],
+"ground/bridge.res": [
+1,
+50849
+],
+"ground/c_*.res": [
+768,
+38610937
+],
+"ground/c_bridge.res": [
+1,
+17019
+],
+"ground/cracks.dds": [
+1,
+5592580
+],
+"ground/ctrl.dds": [
+1,
+16777412
+],
+"ground/far.res": [
+1,
+257728
+],
+"ground/fields.res": [
+1,
+17648601
+],
+"ground/layers_a.dds": [
+1,
+89479060
+],
+"ground/layers_n.dds": [
+1,
+89479060
+],
+"ground/mid.res": [
+1,
+4052759
+],
+"ground/nrm.dds": [
+1,
+16777412
+],
+"ground/t_*.res": [
+768,
+70838765
+],
+"ground/tint.dds": [
+1,
+2097324
+],
+"ground/umland.dds": [
+1,
+11184972
+],
+"ground/umland.res": [
+1,
+674013
+],
+"ground/water.res": [
+1,
+173244
+],
+"ground_layers.json": [
+1,
+1453
+],
+"himmel.json": [
+1,
+343
+],
+"himmel_lut.bin": [
+1,
+165888
+],
+"himmel_mie.bin": [
+1,
+1146880
+],
+"himmel_mond.bin": [
+1,
+262144
+],
+"himmel_sonne.bin": [
+1,
+12288
+],
+"himmel_streuung.bin": [
+1,
+1146880
+],
+"himmel_wetter.bin": [
+1,
+4194304
+],
+"himmel_wolken.bin": [
+1,
+4793490
+],
+"himmel_wolken_fein.bin": [
+1,
+299593
+],
+"leben/netz.bin": [
+1,
+1170328
+],
+"leben/netz.json": [
+1,
+255387
+],
+"leben/parkend.bin": [
+1,
+41920
+],
+"natur/belegung.bin": [
+1,
+786432
+],
+"natur/fern.bin": [
+1,
+11721792
+],
+"natur/fern_index.bin": [
+1,
+1540
+],
+"natur/haube.json": [
+1,
+336
+],
+"natur/haube_*.res": [
+42,
+2573585
+],
+"natur/hoehe.res": [
+1,
+23717443
+],
+"natur/karte.res": [
+1,
+23906755
+],
+"natur/kloetze.bin": [
+1,
+26488
+],
+"natur/nah.bin": [
+1,
+21797056
+],
+"natur/nah_index.bin": [
+1,
+928804
+],
+"natur/staemme.bin": [
+1,
+1068292
+],
+"ortho_array.dds": [
+1,
+134218516
+],
+"props.bin": [
+1,
+2674472
+],
+"props.json": [
+1,
+4931
+]
+}

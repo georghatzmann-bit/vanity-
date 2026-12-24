@@ -10,7 +10,7 @@ const STUFE := {mittel = [70.0, 3.2, 14.0, 9.0], hoch = [110.0, 2.2, 9.0, 6.0], 
 const HALB := Vector3(60, 34, 60); const RAND := 7.0            ## halbe Kastengroesse; das Moped sitzt RAND m ueber der Unterkante: Gewicht = (RAND / blend_distance)^2
 const MITTE_H := .75                                             ## Aufnahmepunkt ueber der Strasse
 const AUFBAU := 14                                               ## Bilder, bis eine Aufnahme samt Rauheitsstufen fertig ist
-var ziel: Node3D
+var ziel: Node3D; var _spiel: Node
 var aufnahmen := 0                                               ## Zaehler (Messung)
 var _p: Array[ReflectionProbe] = []; var _oben := 0.0; var _soll := 0.0; var _warte := 0; var _seit := 99.0; var _ort := Vector3(1e9, 0, 0); var _stunde := -9.0; var _neu := true; var _an := false; var _cfg: Array = STUFE.hoch
 
@@ -19,8 +19,9 @@ func _ready() -> void:
 	for i in 2:
 		var s := ReflectionProbe.new(); s.name = "Sonde%s" % ["B", "A"][i]; s.size = HALB * (2.0 if i == 0 else 1.96); s.update_mode = ReflectionProbe.UPDATE_ONCE; s.enable_shadows = false; s.box_projection = false; s.interior = false
 		s.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; s.cull_mask = 0xFFFFF & ~EBENE; s.reflection_mask = EBENE; s.blend_distance = 0.0 if i == 0 else HALB.y; s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; s.visible = false; add_child(s); _p.append(s)
-	Events.graphics_changed.connect(_stufe); Events.weather_changed.connect(func(_k: String) -> void: _neu = true)
-	_stufe(str(Game.settings.get("preset", "hoch")))
+	_spiel = get_node_or_null("/root/Game"); var ev := get_node_or_null("/root/Events")                   # nicht ueber die Namen: Pruefskripte laden diese Datei, bevor es sie gibt
+	if ev: ev.graphics_changed.connect(_stufe); ev.weather_changed.connect(func(_k: String) -> void: _neu = true)
+	_stufe(str(_spiel.settings.get("preset", "hoch")) if _spiel else "hoch")
 
 func _stufe(p: String) -> void:
 	_an = STUFE.has(p); _cfg = STUFE.get(p, STUFE.hoch); _neu = true
@@ -49,6 +50,6 @@ func _process(dt: float) -> void:
 		return
 	if _oben != _soll:
 		_oben = move_toward(_oben, _soll, dt / .55); var w := maxf(.02, smoothstep(0.0, 1.0, _oben)); _p[1].blend_distance = 1.0 if _oben >= 1.0 else minf(RAND / sqrt(w), HALB.y * .98); return      # voll da: schmaler Rand, damit Gefaelle nichts ausblendet
-	var weg := ort.distance_to(_ort); var std := float(Game.state.get("hour", 15.0)); var hell := absf(std - _stunde) > .12
+	var weg := ort.distance_to(_ort); var std := float(_spiel.state.get("hour", 15.0)) if _spiel else 15.0; var hell := absf(std - _stunde) > .12
 	if weg > 45.0 and _seit > .4 or _seit > float(_cfg[1]) and (weg > float(_cfg[2]) or _neu or hell and _seit > 6.0):
 		_stunde = std; _aufnehmen(_p[1] if _soll < .5 else _p[0], ort + v.limit_length(20.0) * .6)

@@ -15,7 +15,7 @@ static func ergaenzen() -> void:
 static func anwenden(t: SceneTree, fenster := true) -> void:
 	var s: Dictionary = t.root.get_node("Game").settings; Stil.ruhig = bool(s.get("ruhig", false)); Stil.kontrast = bool(s.get("kontrast", false)); Stil.farben = str(s.get("farben", "normal")); Engine.max_fps = int(s.get("fps_grenze", 0)); skala(t)
 	if fenster and DisplayServer.get_name() != "headless":
-		var voll := bool(s.fullscreen); var m := DisplayServer.window_get_mode(); if voll != (m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if voll else DisplayServer.WINDOW_MODE_WINDOWED)
+		load("res://scripts/core/startklar.gd").fenster(bool(s.fullscreen))
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s.vsync else DisplayServer.VSYNC_DISABLED)
 ## Groesse der Oberflaeche: Wunsch des Spielers x kleine Hilfe fuer kleine Fenster, aber nie so gross, dass etwas nicht mehr passt
 static func skala(t: SceneTree) -> void:
@@ -43,7 +43,8 @@ func _zeige(i: int) -> void:
 	_fertig(); B.leeren(_liste); B.leeren(_rechts); _werte.clear(); _rolle.scroll_vertical = 0; var S: Dictionary = Game.settings
 	match i:
 		0:
-			_wahl("preset", "Grafik", "Stellt alles auf einmal ein. Ruckelt es, geh eine Stufe runter.", [["niedrig", "Niedrig"], ["mittel", "Mittel"], ["hoch", "Hoch"], ["ultra", "Ultra"]], _verzoegert("preset"))
+			_wahl("preset", "Grafik", "Stellt alles auf einmal ein. Ruckelt es, geh eine Stufe runter.", [["niedrig", "Niedrig"], ["mittel", "Mittel"], ["hoch", "Hoch"], ["ultra", "Ultra"]], func(v: Variant) -> void: Game.settings.preset = v; Game.settings.stufe_auto = false; _warte = .35)
+			_liste.add_child(B.aktion("Passende Stufe suchen", "Schaut nach deiner Karte und misst beim Fahren nach. Ruckelt es, geht es von selbst runter.", func() -> void: get_tree().call_group("startklar", "neu_suchen"); _zeige(0)))
 			_regl("render_scale", "Bildschärfe", "Weniger = schneller, mehr = schärfer. 100 % passt genau zum Bildschirm.", .5, 1.25, .05, Callable(), true); _an("fullscreen", "Vollbild", "Aus zeigt das Spiel in einem Fenster.", true); _an("vsync", "Bild ruhig halten (VSync)", "Verhindert zerrissene Bilder, kostet etwas Reaktion.", true)
 			_wahl("fps_grenze", "Bilder pro Sekunde begrenzen", "Hält den Lüfter leise.", [[0, "Keine Grenze"], [30, "30"], [60, "60"], [90, "90"], [120, "120"], [144, "144"], [240, "240"]]); _an("motion_blur", "Bewegungsunschärfe", "Verwischt den Rand bei hohem Tempo.")
 			_werte_block("Dein Rechner", [["gpu", "Grafikkarte"], ["fenster", "Bildschirm"], ["render", "Berechnet mit"], ["fps", "Bilder pro Sekunde"]])
@@ -61,7 +62,9 @@ func _zeige(i: int) -> void:
 		4:
 			_titel("Lesen"); _wahl("ui_skala", "Größe der Anzeige", "Macht Schrift und Knöpfe überall größer oder kleiner.", [[.85, "Klein"], [1.0, "Normal"], [1.15, "Groß"], [1.3, "Sehr groß"]]); _an("untertitel", "Untertitel", "Zeigt als Text, was Leute zu dir sagen."); _wahl("untertitel_g", "Untertitel-Größe", "", [["klein", "Klein"], ["normal", "Normal"], ["gross", "Groß"]]); _an("kontrast", "Mehr Kontrast", "Dunklere Flächen hinter der Schrift.", true)
 			_titel("Sehen"); _wahl("farben", "Farben für Gut und Schlecht", "Andere Farbpaare, falls du Rot und Grün oder Blau und Gelb schlecht unterscheidest.", [["normal", "Grün und Rot"], ["rot_gruen", "Blau und Orange"], ["blau_gelb", "Türkis und Pink"]], func(v: Variant) -> void: S.farben = v; anwenden(get_tree()); _vorschau()); _an("ruhig", "Weniger Bewegung", "Keine Blitze, kein Blinken, ruhige Übergänge.", true)
-			_titel("Fahranzeige"); _wahl("hud", "Anzeige beim Fahren", "Wie viel beim Fahren zu sehen ist.", [["voll", "Alles"], ["wenig", "Nur Tacho"], ["aus", "Nichts"]]); _wahl("karte_dreht", "Minikarte", "Mitdrehen oder Norden immer oben.", [[true, "Dreht mit"], [false, "Norden oben"]]); _vorschau()
+			_titel("Fahranzeige"); _wahl("hud", "Anzeige beim Fahren", "Wie viel beim Fahren zu sehen ist.", [["voll", "Alles"], ["wenig", "Nur Tacho"], ["aus", "Nichts"]]); _wahl("karte_dreht", "Minikarte", "Mitdrehen oder Norden immer oben.", [[true, "Dreht mit"], [false, "Norden oben"]])
+			_titel("Etwas klappt nicht?"); _liste.add_child(B.aktion("Protokoll zeigen", "Öffnet den Ordner mit den Protokolldateien. Schick uns die neueste, dann finden wir den Fehler.", func() -> void: load("res://scripts/core/startklar.gd").ordner())); _liste.add_child(B.aktion("Rechnerdaten kopieren", "Grafikkarte, Treiber und Einstellungen in die Zwischenablage. Keine Namen, keine Passwörter.", func() -> void: DisplayServer.clipboard_set("\n".join(load("res://scripts/core/startklar.gd").rechner())); Events.toast.emit("Kopiert", "Mit Strg und V fügst du die Angaben ein.", "ok")))
+			_vorschau()
 		5: _kamera()
 	_fokus_neu.call_deferred()
 func _kamera() -> void:

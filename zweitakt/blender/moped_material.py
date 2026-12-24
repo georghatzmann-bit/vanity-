@@ -43,7 +43,7 @@ def striche(m,laenge,ri,streu,dicke=1,kurve=0.0):
 def bauen():
     L=[]
     # 0 Sandguss: koernige Haut 0,3-1 mm, einzelne Poren 0,3-0,8 mm, flache Beulen
-    k=band(1.5,4.5)*.62+band(3.0,9)*.55;k=np.where(k>0,k*.8,k*1.15);po=flecken(110,2.0,5.0,.5);h=k*.55+w(16)*.55-bl(po,.8)*3.2;a,b=normale(h,.62)
+    k=band(1.5,4.5)*.62+band(3.0,9)*.55;k=np.where(k>0,k*.8,k*1.15);po=flecken(110,2.0,5.0,.5);h=k*.55+w(16)*.20-bl(po,.8)*3.2;a,b=normale(h,.62)
     L.append(lage(a,b,.5+.11*w(70)+.09*w(28)+.05*w(4),1-bl(np.clip(po*1.6,0,1),.6)*.95-.16*np.clip(-k,0,2)))
     # 1 Kunstleder: Narben 0,6-1,1 mm, dazwischen schmale Furchen, vereinzelt laengere Knicklinien
     m=15500;p=r.random((m,2))*n

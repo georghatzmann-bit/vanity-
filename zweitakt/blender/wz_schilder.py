@@ -1,14 +1,16 @@
-"""Schilder-Atlas (4096x4096): alle Aufdrucke, Menuetafeln, Preistafeln, Ladenschilder. -> tex/schilder.png + tex/schilder.json {name:[u0,v0,u1,v1,breite/hoehe]}"""
+"""Schilder-Atlas (4096x4096): alle Aufdrucke, Menuetafeln, Preistafeln, Ladenschilder. -> tex/schilder.png + tex/schilder.json {name:[u0,v0,u1,v1,breite/hoehe]}
+Echte Orte tragen ihren echten Namen, immer als Wort in EINER Schrift (Inter Bold, Zusatz Inter Medium). Firmenlogos und Bildmarken werden nicht gezeichnet und
+nicht durch andere Zeichen ersetzt. ACHTUNG: Namen, Reihenfolge und Groessen bestimmen die Lage im Atlas; wer sie aendert, muss alle Wahrzeichen neu backen.
+Nur den Inhalt eines Schildes aendern ist frei."""
 import os,json,math,random
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageEnhance,ImageOps
 from wz_lib import OUT,RAW,MAP
-from wz_mm import bogen_m
 D=OUT+'/tex';SP=RAW+'/wz_raw/speise_';ROT='#c8102e';GELB='#ffbc0d';ANT='#26282b'
-FF={}
+INTER='/usr/share/fonts/opentype/inter/Inter-';FF={}
 def F(st,px):
     if (st,px) not in FF:
-        P={'b':'/usr/share/fonts/opentype/inter/Inter-Bold.otf','x':'/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf','k':'/usr/share/fonts/opentype/inter/Inter-Black.otf','m':'/usr/share/fonts/opentype/inter/Inter-Medium.otf','r':'/usr/share/fonts/opentype/inter/Inter-Regular.otf'}
+        P={'b':INTER+'Bold.otf','m':INTER+'Medium.otf'};P['x']=P['k']=P['b'];P['r']=P['m']                       # nur zwei Schnitte
         import subprocess
         p=P.get(st) or subprocess.run(['fc-match','-f','%{file}',st],capture_output=True,text=True).stdout
         if not os.path.exists(p):p=subprocess.run(['fc-match','-f','%{file}','Inter:style=Bold'],capture_output=True,text=True).stdout
@@ -27,10 +29,6 @@ def verl(w,h,a,b,hor=False):
 def essen(im,n,cx,cy,s,sat=1.55):
     p=Image.open(SP+n+'.png').convert('RGBA');p=p.crop(p.getbbox());k=s/max(p.size);p=p.resize((max(1,int(p.width*k)),max(1,int(p.height*k))),Image.LANCZOS);a=p.getchannel('A');q=ImageEnhance.Contrast(ImageEnhance.Color(p.convert('RGB')).enhance(sat)).enhance(1.12);q.putalpha(a)
     sh=Image.new('RGBA',im.size,(0,0,0,0));e=ImageDraw.Draw(sh);e.ellipse((cx-p.width*.42,cy+p.height*.42,cx+p.width*.42,cy+p.height*.56),fill=(0,0,0,110));sh=sh.filter(ImageFilter.GaussianBlur(s*.04));im.paste(Image.alpha_composite(im.convert('RGBA'),sh).convert('RGB'),(0,0));im.paste(q,(int(cx-p.width/2),int(cy-p.height/2)),q)
-def mlogo(d,cx,unten,h,c=GELB):
-    q=bogen_m(h)
-    for P in(q.geoms if q.geom_type=='MultiPolygon' else [q]):
-        d.polygon([(cx+x,unten-y) for x,y in P.exterior.coords],fill=c)
 def preis(d,x,y,p,px,c='#ffffff',an='rm'):txt(d,(x,y),p+' €','x',px,c,an)
 
 # --- McDonald's innen: 5 Bildschirme
@@ -44,7 +42,7 @@ for k in range(5):
         txt(d,(w*.5,h*.075),['MENÜS','BURGER','SÜSSES','NEU BEI UNS','SNACKS'][k],'x',int(h*.075),GELB)
 @schild('mcd_kiosk',216,384)
 def _(im,d):
-    w,h=im.size;im.paste(verl(w,h,'#ffffff','#f1ede6'));d=ImageDraw.Draw(im);d.rectangle((0,0,w,h*.13),fill=ROT);mlogo(d,w*.14,h*.115,h*.085);txt(d,(w*.60,h*.068),'Hier bestellen','b',int(h*.040))
+    w,h=im.size;im.paste(verl(w,h,'#ffffff','#f1ede6'));d=ImageDraw.Draw(im);d.rectangle((0,0,w,h*.13),fill=ROT);txt(d,(w*.5,h*.068),'Hier bestellen','b',int(h*.040))
     for i,(n,t) in enumerate((('burger2','Burger'),('pommes','Beilagen'),('cola','Getränke'),('eis','Desserts'),('kaffee','Kaffee'),('burger1','Menüs'))):
         x=w*(.27+.46*(i%2));y=h*(.255+.235*(i//2));d.rounded_rectangle((x-w*.21,y-h*.105,x+w*.21,y+h*.115),8,fill='#ffffff',outline='#ded8ce');essen(im,n,x,y-h*.015,h*.145);d=ImageDraw.Draw(im);txt(d,(x,y+h*.092),t,'b',int(h*.030),'#292929')
     d.rounded_rectangle((w*.06,h*.875,w*.94,h*.965),10,fill=GELB);txt(d,(w*.5,h*.92),'Bestellung starten','b',int(h*.036),'#292929')
@@ -61,42 +59,40 @@ def _(im,d):
     w,h=im.size;im.paste(verl(w,h,'#153d24','#0c2616'));d=ImageDraw.Draw(im);txt(d,(w*.5,h*.10),'Deine Bestellung','b',int(h*.065));z=[('1x Doppel-Cheese-Menü','9,99'),('1x Pommes groß','3,79'),('1x Eisbecher Schoko','2,79')]
     for i,(a,b) in enumerate(z):txt(d,(w*.06,h*(.26+.12*i)),a,'m',int(h*.044),an='lm');txt(d,(w*.94,h*(.26+.12*i)),b,'m',int(h*.044),an='rm')
     d.line((w*.06,h*.62,w*.94,h*.62),fill='#ffffff',width=2);txt(d,(w*.06,h*.72),'Summe','x',int(h*.07),an='lm');txt(d,(w*.94,h*.72),'16,57 €','x',int(h*.075),GELB,'rm');txt(d,(w*.5,h*.90),'Bitte weiterfahren','b',int(h*.055),GELB)
-def tafel(n,w,h,bg,t,c='#ffffff',st='b',px=.5,rand=None,rad=0,m=False,pf=None):
+def tafel(n,w,h,bg,t,c='#ffffff',st='b',px=.5,rand=None,rad=0,pf=None):
     @schild(n,w,h)
     def _(im,d):
         w,h=im.size;d.rectangle((0,0,w,h),fill=bg)
         if rand:d.rounded_rectangle((h*.05,h*.05,w-h*.05,h*.95),rad,outline=rand,width=max(2,int(h*.03)))
         z=t if isinstance(t,list) else [t];x=w*.5;mw=w*.92
-        if m:mlogo(d,h*.62,h*.82,h*.64)
         if pf:
             s=h*.30;px_=w-h*.55 if pf in('r','g','l2') else h*.55
             if pf=='l':P=[(px_-s,h/2),(px_,h/2-s),(px_,h/2-s*.35),(px_+s,h/2-s*.35),(px_+s,h/2+s*.35),(px_,h/2+s*.35),(px_,h/2+s)]
             else:P=[(px_+s,h/2),(px_,h/2-s),(px_,h/2-s*.35),(px_-s,h/2-s*.35),(px_-s,h/2+s*.35),(px_,h/2+s*.35),(px_,h/2+s)]
             d.polygon(P,fill=c);x=(w-h*1.0)/2 if pf!='l' else (w+h*1.0)/2;mw=w-h*1.35
-        if m:x=h*1.25+(w-h*(2.35 if pf else 1.45))/2;mw=w-h*(2.45 if pf else 1.5)
         for i,q in enumerate(z):txt(d,(x,h*(i+.5)/len(z)*(.9 if len(z)>1 else 1)+(h*.05 if len(z)>1 else 0)),q,st,int(h*px/len(z)*(1.35 if len(z)>1 else 1)),c,maxw=mw)
-tafel('mcd_drivepfeil',512,112,ANT,'McDrive',GELB,'x',.56,m=True,pf='r');tafel('mcd_einfahrt',420,96,ROT,'Einfahrt',px=.55,pf='r');tafel('mcd_ausfahrt',420,96,ANT,'Ausfahrt',px=.55,pf='l')
+tafel('mcd_drivepfeil',512,112,ANT,'McDrive','#ffffff','b',.56,pf='r');tafel('mcd_einfahrt',420,96,ROT,'Einfahrt',px=.55,pf='r');tafel('mcd_ausfahrt',420,96,ANT,'Ausfahrt',px=.55,pf='l')
 tafel('mcd_hoehe',900,72,GELB,'Durchfahrtshöhe max. 2,80 m','#1c1c1c','x',.60);tafel('mcd_hier',420,120,GELB,['Bitte hier','bestellen'],'#1c1c1c','x',.62);tafel('mcd_f1',300,96,ANT,'1  Bezahlen',GELB,'x',.48);tafel('mcd_f2',300,96,ANT,'2  Abholen',GELB,'x',.48);tafel('mcd_danke',512,96,ANT,'Danke & gute Fahrt!',px=.48)
 @schild('mcd_zeiten',240,320)
 def _(im,d):
-    w,h=im.size;d.rectangle((0,0,w,h),fill='#f7f4ee');mlogo(d,w*.5,h*.24,h*.17,'#e2a400');txt(d,(w*.5,h*.33),'Geöffnet','x',int(h*.085),'#222')
+    w,h=im.size;d.rectangle((0,0,w,h),fill='#f7f4ee');d.rectangle((0,0,w,h*.20),fill=ANT);txt(d,(w*.5,h*.10),"McDonald's",'b',int(h*.090));txt(d,(w*.5,h*.31),'Geöffnet','m',int(h*.072),'#222')
     for i,(a,b) in enumerate((('Mo – Do','7 – 24'),('Fr + Sa','7 – 2'),('Sonntag','8 – 24'),('McDrive','24 h'))):txt(d,(w*.10,h*(.47+.12*i)),a,'m',int(h*.058),'#333','lm');txt(d,(w*.90,h*(.47+.12*i)),b,'b',int(h*.058),'#333','rm')
 for k,(b,t,u,bg) in enumerate((('burger2','Doppelt lecker.','Jetzt probieren!',(ROT,'#6d0713')),('kaffee','Frisch gebrüht.','Kaffee ab 1,99 €',('#d9b48a','#7c5230')),('eis','Eiskalt.','Nur im Sommer',('#59b7d8','#1f6f98')))):
     @schild(f'mcd_plakat{k}',300,420)
     def _(im,d,b=b,t=t,u=u,bg=bg):
-        w,h=im.size;im.paste(verl(w,h,*bg));essen(im,b,w*.5,h*.52,h*.52);d=ImageDraw.Draw(im);txt(d,(w*.5,h*.12),t,'x',int(h*.085),maxw=w*.9);txt(d,(w*.5,h*.90),u,'b',int(h*.052),'#fff3cf');mlogo(d,w*.90,h*.985,h*.06)
+        w,h=im.size;im.paste(verl(w,h,*bg));essen(im,b,w*.5,h*.52,h*.52);d=ImageDraw.Draw(im);txt(d,(w*.5,h*.12),t,'x',int(h*.085),maxw=w*.9);txt(d,(w*.5,h*.90),u,'b',int(h*.052),'#fff3cf')
 @schild('mcd_fahne',220,440)
-def _(im,d):w,h=im.size;d.rectangle((0,0,w,h),fill=ROT);mlogo(d,w*.5,h*.42,w*.62);txt(d,(w*.5,h*.62),'McDrive','x',int(w*.19),'#fff');txt(d,(w*.5,h*.72),'24 h','x',int(w*.17),GELB)
+def _(im,d):                                                                                                  # Name laeuft wie auf Hochformat-Fahnen von unten nach oben
+    w,h=im.size;d.rectangle((0,0,w,h),fill=ROT);q=Image.new('RGB',(h,w),ROT);e=ImageDraw.Draw(q);txt(e,(h*.5,w*.42),"McDonald's",'b',int(w*.36),maxw=h*.86);txt(e,(h*.5,w*.76),'McDrive  24 h','m',int(w*.13));im.paste(q.rotate(90,expand=True),(0,0))
 @schild('mcd_wand',720,300)
 def _(im,d):
     w,h=im.size;im.paste(verl(w,h,'#e7dfd2','#d6cab8',True));d=ImageDraw.Draw(im);r=random.Random(2)
     for c,x,y,q in(('#d9a227',.10,.75,.40),('#b23b2e',.42,.15,.34),('#6f8f5b',.70,.85,.42),('#4a5a63',.92,.10,.30),('#e2c27a',.55,.60,.20)):d.ellipse((w*x-h*q,h*y-h*q,w*x+h*q,h*y+h*q),fill=c)
-    mlogo(d,w*.30,h*.82,h*.60,'#fffaf0');txt(d,(w*.68,h*.46),'HEIMSHEIM','k',int(h*.17),'#fffaf0');txt(d,(w*.68,h*.62),'schön, dass du da bist','m',int(h*.07),'#3a332a')
+    txt(d,(w*.5,h*.45),'Heimsheim','b',int(h*.26),'#3a332a');txt(d,(w*.5,h*.66),'schön, dass du da bist','m',int(h*.080),'#3a332a')
 # --- Tankstelle
 EB='#0a3d91';ER='#e4002b'
 @schild('esso_oval',360,200)
-def _(im,d):
-    w,h=im.size;d.rectangle((0,0,w,h),fill='#ffffff');d.ellipse((6,6,w-6,h-6),fill='#ffffff',outline=EB,width=16);txt(d,(w*.5,h*.50),'Esso','k',int(h*.50),ER)
+def _(im,d):w,h=im.size;d.rectangle((0,0,w,h),fill='#f4f6f8');txt(d,(w*.5,h*.51),'Esso','b',int(h*.56),EB)     # Leuchtfeld am Preismast
 def seg(d,x,y,t,h,c='#ffffff',aus='#26282c'):
     S={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg','-':'g'};w=h*.52;b=h*.105
     for ch in t:
@@ -173,39 +169,37 @@ def _(im,d):
     for i,(t,c) in enumerate((('Amtsblatt','#ffffff'),('Markttag','#fff3c4'),('Feuerwehrfest','#ffd9d2'),('Sperrmüll','#ffffff'),('Sitzung','#eaf3ff'),('Fundbüro','#ffffff'))):
         x=w*(.035+.32*(i%3));y=h*(.18+.40*(i//3));d.rectangle((x,y,x+w*.28,y+h*.36),fill=c,outline='#b9bcb8');txt(d,(x+w*.14,y+h*.05),t,'b',int(h*.045),'#222',maxw=w*.26)
         for j in range(8):d.line((x+w*.02,y+h*(.11+.028*j),x+w*r.uniform(.17,.26),y+h*(.11+.028*j)),fill='#8b8f8c',width=2)
-def laden(n,t,bg,c,st='b',w=640,h=104,klein=None,rand=None,px=.54):
+def laden(n,t,bg,c,w=640,h=104,klein=None,rand=None,px=.54):
     @schild(n,w,h)
     def _(im,d):
         w,h=im.size;im.paste(verl(w,h,bg,bg));d=ImageDraw.Draw(im)
         if rand:d.rectangle((h*.05,h*.05,w-h*.05,h*.95),outline=rand,width=max(2,int(h*.035)))
-        if klein:txt(d,(w*.5,h*.38),t,st,int(h*px*.86),c,maxw=w*.92);txt(d,(w*.5,h*.79),klein,'m',int(h*.21),c,maxw=w*.9)
-        else:txt(d,(w*.5,h*.51),t,st,int(h*px),c,maxw=w*.92)
-SE='Liberation Serif:style=Bold';SK='Caladea:style=Bold Italic';CA='Carlito:style=Bold'
-LADEN={ # Name in map.json -> (Schluessel, Text, Grund, Schrift, Stil, Zusatz)
- 'Edeka':('edeka','EDEKA','#ffe500','#1b3f94','k',None),'Lidl':('lidl','LIDL','#0050aa','#fff000','k',None),'dm':('dm','dm','#ffffff','#002878','k','drogerie markt'),
- 'Drei König':('dreikoenig','Drei König','#f3ead6','#5a2a18',SE,'Gasthof · Motel'),'Völter':('voelter','Autohaus Völter','#f4f5f6','#16324f','x','Werkstatt · Service'),'Apotheke Butz':('butz','Apotheke Butz','#ffffff','#c8102e','x',None),
- 'Naturheilpraxis':('naturheil','Naturheilpraxis','#eef3e6','#4c6b2f',CA,None),'Haarmanufaktur':('haarm','Haarmanufaktur','#1d1d1f','#e7d8bd',SE,None),'Metzgerei Rühle':('ruehle','Metzgerei Rühle','#7c1219','#ffffff',SE,'Fleisch & Wurst aus eigener Herstellung'),
- 'Trattoria Pizzeria da Michele':('michele','Trattoria da Michele','#1f5b34','#ffffff',SK,'Pizza · Pasta · Vino'),'Augenpraxis Heimsheim':('augen','Augenpraxis Heimsheim','#f2f7fa','#1c5a85','m',None),'Waldhorn':('waldhorn','Waldhorn','#e9dcc0','#3c2a17',SE,'Gasthaus'),
- 'Ristorante La Via':('lavia','Ristorante La Via','#f5efe2','#9b1c1f',SK,None),'Polizei':('polizei','POLIZEI','#12408c','#ffffff','k',None),'Stadtbücherei Heimsheim':('buecherei','Stadtbücherei','#f3efe6','#7a1f2b','b',None),'Gasthaus Lamm':('lamm','Gasthaus Lamm','#efe3c9','#4a2614',SE,None),
- 'Blumenlädle':('blumen','Blumenlädle','#dff0da','#a3286a',SK,None),'Restaurant Hirsch':('hirsch','Hirsch','#2c3b2a','#e9d79c',SE,'Hotel · Gasthof · Restaurant'),'Gommels Biohofladen':('gommel','Gommels Biohofladen','#e6efcf','#3f6b22',CA,None),'Fidan':('fidan','Fidan Autoteile','#1c1f24','#ffb400','x',None),
- 'Wunderlich':('wunderlich','Wunderlich','#ffcc00','#d40511','x','Post · Schreibwaren · Spielwaren'),'Volksbank':('volksbank','Volksbank','#0066b3','#ffffff','x',None),'Kindergarten':('kiga','Kindergarten','#fff6df','#cc5a1a','x',None),'Kindergarten Lailberg':('kiga2','Kindergarten Lailberg','#fff6df','#2b7a4b','x',None),
- 'Sparkasse Pforzheim Calw':('sparkasse','Sparkasse Pforzheim Calw','#e30613','#ffffff','x',None),'Salon Elementhaar':('element','Salon Elementhaar','#23252a','#e8e8ea','m',None),'Hair-Shop':('hair','Hair-Shop','#f1f1f1','#b0125b','k',None),'Adler':('adler','Adler','#33231a','#e0b969',SE,'Kneipe'),'Velly':('velly','Velly','#ffffff','#222222',SK,'Friseur'),
- 'Arztpraxis':('arzt','Arztpraxis','#f3f6f7','#2a4e63','m',None),'Reisestüble':('reise','Reisestüble','#fdf3d3','#0f6d9c',SK,'Reisebüro'),'Sanitätshaus':('sanitaet','Sanitätshaus','#f4f8f8','#0c7a78','b',None),'Chicken Biss':('chicken','Chicken Biss','#b5121b','#ffe08a','k',None),'Haus des Bäckers':('baecker','Haus des Bäckers','#5a3216','#f6dfae',SE,'Brot · Brezeln · Kuchen'),
- 'Haus Heckengäu':('heckengaeu','Haus Heckengäu','#f0ede4','#4d5b34','b',None),'Kösk Kebap & Pizza':('koesk','Kösk Kebap & Pizza','#c11a1d','#ffffff','k',None),'Hotel-Gasthof Hirsch':('hirsch2','Hotel Hirsch','#2c3b2a','#e9d79c',SE,None),'Haus Sonnenbühl':('sonnen','Haus Sonnenbühl','#fbf0cf','#a5661b','b',None),'Christuskirche':('christus','Christuskirche','#f2f2ee','#33424a',SE,None),
- 'myclubmaker GmbH':('myclub','myclubmaker','#101418','#7ed957','k',None),'Münzhandel Kleiner':('muenz','Münzhandel Kleiner','#1b2230','#d9b45a',SE,None),'Business-Motel Heimsheim':('motel','Business-Motel Heimsheim','#0f2a47','#ffffff','x',None),'Krämer MEGA STORE':('kraemer','KRÄMER MEGA STORE','#c5161d','#ffffff','k','Pferdesport'),
- 'Spielstation':('spiel','SPIELSTATION','#2b0e4f','#ffd23c','k',None),'Tuna Automobile':('tuna','Tuna Automobile','#14181d','#ffffff','x','An- & Verkauf · Werkstatt'),'Sul Monte Pizzeria Ristorante':('sulmonte','Sul Monte','#1f4a2e','#f7ecd0',SK,'Pizzeria · Ristorante'),'Blumen Kauffmann':('kauffmann','Blumen Kauffmann','#e9f3dc','#2f6b2c',SK,'Gärtnerei'),
- 'Tierarztpraxis':('tierarzt','Tierarztpraxis','#eef4f1','#25614d','b',None),'Kindergarten Heerstraße':('kiga3','Kindergarten Heerstraße','#fff6df','#1e6aa8','x',None),'Zahnarztpraxis':('zahn','Zahnarztpraxis','#f1f7fb','#1c6ea4','b',None),
- '(frei)':('frei','Heimsheim','#f1f7fb','#1c6ea4','b',None),   # Platzhalter: haelt die Lage aller Schilder im Atlas stabil
- 'Bloßenbergstraße Heimsheim':('kiga4','Kindergarten','#fff6df','#7a3fa0','x','Bloßenbergstraße'),'Westernreitschule Neuffer':('neuffer','Westernreitschule Neuffer','#4a2c17','#f0d9a8',SE,None),'Vereinsgaststätte „Nachspielzeit“':('nachspiel','Nachspielzeit','#15572e','#ffffff','k','Vereinsgaststätte'),'Saint-Gobain Weber':('weber','Saint-Gobain Weber','#ffffff','#e2001a','x',None),'Physiotherapie':('physio','Physiotherapie','#f1f6f3','#1f6b57','b',None)}
-for n,(k,t,bg,c,st,z) in LADEN.items():laden('l_'+k,t,bg,c,st,klein=z,rand=None if st in('k','x') else c)
-@schild('edeka_e',128,128)
-def _(im,d):w=im.size[0];d.rectangle((0,0,w,w),fill='#ffe500');txt(d,(w/2,w/2),'E','k',int(w*.9),'#1b3f94')
-@schild('lidl_o',160,160)
-def _(im,d):w=im.size[0];d.rectangle((0,0,w,w),fill='#0050aa');d.ellipse((w*.05,w*.05,w*.95,w*.95),fill='#fff000',outline='#e60a14',width=int(w*.056));txt(d,(w*.5,w*.512),'LIDL','k',int(w*.31),'#0050aa')
-@schild('dm_o',200,150)
-def _(im,d):
-    w=im.size[0];q=w/200;d.rectangle((0,0,w,w),fill='#ffffff');txt(d,(w*.5,w*.33),'dm','k',int(w*.52),'#002878')
-    for i,c in enumerate(('#e3000b','#ffcc00','#002878')):d.line([(14*q,(122+i*8)*q),(80*q,(112+i*8)*q),(186*q,(130+i*8)*q)],fill=c,width=int(6*q),joint='curve')
+        if klein:txt(d,(w*.5,h*.38),t,'b',int(h*px*.86),c,maxw=w*.92);txt(d,(w*.5,h*.79),klein,'m',int(h*.21),c,maxw=w*.9)
+        else:txt(d,(w*.5,h*.51),t,'b',int(h*px),c,maxw=w*.92)
+LADEN={ # Name in map.json -> (Schluessel, Text, Grund, Schriftfarbe, Rahmenlinie 0/1, Zusatz)
+ 'Edeka':('edeka','Edeka','#ffe500','#1b3f94',0,None),'Lidl':('lidl','Lidl','#0050aa','#ffffff',0,None),'dm':('dm','dm','#ffffff','#002878',0,'drogerie markt'),
+ 'Drei König':('dreikoenig','Drei König','#f3ead6','#5a2a18',1,'Gasthof · Motel'),'Völter':('voelter','Autohaus Völter','#f4f5f6','#16324f',0,'Werkstatt · Service'),'Apotheke Butz':('butz','Apotheke Butz','#ffffff','#c8102e',0,None),
+ 'Naturheilpraxis':('naturheil','Naturheilpraxis','#eef3e6','#4c6b2f',1,None),'Haarmanufaktur':('haarm','Haarmanufaktur','#1d1d1f','#e7d8bd',1,None),'Metzgerei Rühle':('ruehle','Metzgerei Rühle','#7c1219','#ffffff',1,'Fleisch & Wurst aus eigener Herstellung'),
+ 'Trattoria Pizzeria da Michele':('michele','Trattoria da Michele','#1f5b34','#ffffff',1,'Pizza · Pasta · Vino'),'Augenpraxis Heimsheim':('augen','Augenpraxis Heimsheim','#f2f7fa','#1c5a85',1,None),'Waldhorn':('waldhorn','Waldhorn','#e9dcc0','#3c2a17',1,'Gasthaus'),
+ 'Ristorante La Via':('lavia','Ristorante La Via','#f5efe2','#9b1c1f',1,None),'Polizei':('polizei','POLIZEI','#12408c','#ffffff',0,None),'Stadtbücherei Heimsheim':('buecherei','Stadtbücherei','#f3efe6','#7a1f2b',1,None),'Gasthaus Lamm':('lamm','Gasthaus Lamm','#efe3c9','#4a2614',1,None),
+ 'Blumenlädle':('blumen','Blumenlädle','#dff0da','#a3286a',1,None),'Restaurant Hirsch':('hirsch','Hirsch','#2c3b2a','#e9d79c',1,'Hotel · Gasthof · Restaurant'),'Gommels Biohofladen':('gommel','Gommels Biohofladen','#e6efcf','#3f6b22',1,None),'Fidan':('fidan','Fidan Autoteile','#1c1f24','#ffb400',0,None),
+ 'Wunderlich':('wunderlich','Wunderlich','#ffcc00','#d40511',0,'Post · Schreibwaren · Spielwaren'),'Volksbank':('volksbank','Volksbank','#0066b3','#ffffff',0,None),'Kindergarten':('kiga','Kindergarten','#fff6df','#cc5a1a',0,None),'Kindergarten Lailberg':('kiga2','Kindergarten Lailberg','#fff6df','#2b7a4b',0,None),
+ 'Sparkasse Pforzheim Calw':('sparkasse','Sparkasse Pforzheim Calw','#e30613','#ffffff',0,None),'Salon Elementhaar':('element','Salon Elementhaar','#23252a','#e8e8ea',1,None),'Hair-Shop':('hair','Hair-Shop','#f1f1f1','#b0125b',0,None),'Adler':('adler','Adler','#33231a','#e0b969',1,'Kneipe'),'Velly':('velly','Velly','#ffffff','#222222',1,'Friseur'),
+ 'Arztpraxis':('arzt','Arztpraxis','#f3f6f7','#2a4e63',1,None),'Reisestüble':('reise','Reisestüble','#fdf3d3','#0f6d9c',1,'Reisebüro'),'Sanitätshaus':('sanitaet','Sanitätshaus','#f4f8f8','#0c7a78',1,None),'Chicken Biss':('chicken','Chicken Biss','#b5121b','#ffe08a',0,None),'Haus des Bäckers':('baecker','Haus des Bäckers','#5a3216','#f6dfae',1,'Brot · Brezeln · Kuchen'),
+ 'Haus Heckengäu':('heckengaeu','Haus Heckengäu','#f0ede4','#4d5b34',1,None),'Kösk Kebap & Pizza':('koesk','Kösk Kebap & Pizza','#c11a1d','#ffffff',0,None),'Hotel-Gasthof Hirsch':('hirsch2','Hotel Hirsch','#2c3b2a','#e9d79c',1,None),'Haus Sonnenbühl':('sonnen','Haus Sonnenbühl','#fbf0cf','#a5661b',1,None),'Christuskirche':('christus','Christuskirche','#f2f2ee','#33424a',1,None),
+ 'myclubmaker GmbH':('myclub','myclubmaker','#101418','#7ed957',0,None),'Münzhandel Kleiner':('muenz','Münzhandel Kleiner','#1b2230','#d9b45a',1,None),'Business-Motel Heimsheim':('motel','Business-Motel Heimsheim','#0f2a47','#ffffff',0,None),'Krämer MEGA STORE':('kraemer','Krämer Mega Store','#c5161d','#ffffff',0,'Pferdesport'),
+ 'Spielstation':('spiel','Spielstation','#2b0e4f','#ffd23c',0,None),'Tuna Automobile':('tuna','Tuna Automobile','#14181d','#ffffff',0,'An- & Verkauf · Werkstatt'),'Sul Monte Pizzeria Ristorante':('sulmonte','Sul Monte','#1f4a2e','#f7ecd0',1,'Pizzeria · Ristorante'),'Blumen Kauffmann':('kauffmann','Blumen Kauffmann','#e9f3dc','#2f6b2c',1,'Gärtnerei'),
+ 'Tierarztpraxis':('tierarzt','Tierarztpraxis','#eef4f1','#25614d',1,None),'Kindergarten Heerstraße':('kiga3','Kindergarten Heerstraße','#fff6df','#1e6aa8',0,None),'Zahnarztpraxis':('zahn','Zahnarztpraxis','#f1f7fb','#1c6ea4',1,None),
+ '(frei)':('frei','Heimsheim','#f1f7fb','#1c6ea4',1,None),   # Platzhalter: haelt die Lage aller Schilder im Atlas stabil
+ 'Bloßenbergstraße Heimsheim':('kiga4','Kindergarten','#fff6df','#7a3fa0',0,'Bloßenbergstraße'),'Westernreitschule Neuffer':('neuffer','Westernreitschule Neuffer','#4a2c17','#f0d9a8',1,None),'Vereinsgaststätte „Nachspielzeit“':('nachspiel','Nachspielzeit','#15572e','#ffffff',0,'Vereinsgaststätte'),'Saint-Gobain Weber':('weber','Saint-Gobain Weber','#ffffff','#e2001a',0,None),'Physiotherapie':('physio','Physiotherapie','#f1f6f3','#1f6b57',1,None)}
+for n,(k,t,bg,c,ra,z) in LADEN.items():laden('l_'+k,t,bg,c,klein=z,rand=c if ra else None)
+# Felder fuer den Pylon der Maerkte: ruhige Flaeche in Hausfarbe, Name als Wort (Schluessel aus alter Zeit)
+def feld(n,w,h,bg,t,c,px,klein=None):
+    @schild(n,w,h)
+    def _(im,d):
+        w,h=im.size;d.rectangle((0,0,w,h),fill=bg);txt(d,(w*.5,h*(.46 if klein else .51)),t,'b',int(h*px),c)
+        if klein:txt(d,(w*.5,h*.76),klein,'m',int(h*.095),c,maxw=w*.8)
+feld('edeka_e',128,128,'#1b4a96','Edeka','#ffdd1a',.27);feld('lidl_o',160,160,'#0050aa','Lidl','#ffffff',.40);feld('dm_o',200,150,'#ffffff','dm','#002878',.44,'drogerie markt')
 tafel('fw_tafel',640,96,'#ffffff',['FREIWILLIGE FEUERWEHR HEIMSHEIM'],'#b0151c','x',.42);tafel('fw_frei',360,120,'#ffffff',['Feuerwehrzufahrt','freihalten!'],'#c8102e','x',.50,rand='#c8102e');tafel('fw_112',256,96,'#b0151c','112','#ffffff','k',.75);tafel('fw_seite',640,96,'#b0151c','FEUERWEHR','#ffffff','k',.70);tafel('fw_kz',256,56,'#ffffff','PF · HE 112','#111111','b',.62,rand='#222222',rad=6)
 tafel('jva_tafel',720,150,'#f4f4f2',['Justizvollzugsanstalt','Heimsheim'],'#1c1c1c','b',.52,rand='#c9a227');tafel('jva_verbot',300,220,'#ffd21c',['Halt!','Betreten','verboten'],'#111111','x',.52,rand='#111111',rad=8);tafel('schule_tafel',640,104,'#f6f3ea','Ludwig-Uhland-Schule','#22466b','b',.50);tafel('halle_tafel',420,104,'#2b2f33','Stadthalle','#ffffff','b',.52)
 # --- Zweirad-Haendler und Schmiede
