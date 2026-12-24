@@ -5,8 +5,8 @@ const Orte := preload("res://scripts/ui/orte.gd")
 const Mini := preload("res://scripts/ui/minikarte.gd")
 const Weg := preload("res://scripts/jobs/strecke.gd")
 const WELT := Rect2(-1536, -2048, 3072, 4096)
-const FILTER := [["job", "Aufträge", "paket"], ["eigen", "Händler und Werkstatt", "moped"], ["laden", "Läden", "einkauf"], ["essen", "Essen", "burger"], ["tanken", "Tankstellen", "tanken"], ["amt", "Ämter und Hilfe", "rathaus"], ["wahrzeichen", "Wahrzeichen", "burg"], ["sonst", "Weitere Orte", "pin"]]
-const ART := {job = "Auftrag", eigen = "Rund ums Moped", laden = "Laden", essen = "Essen und Trinken", tanken = "Tankstelle", amt = "Amt oder Hilfe", wahrzeichen = "Wahrzeichen", sonst = "Ort", punkt = "Eigener Punkt"}
+const FILTER := [["mission", "Missionen", "ziel"], ["job", "Aufträge", "paket"], ["eigen", "Händler und Werkstatt", "moped"], ["laden", "Läden", "einkauf"], ["essen", "Essen", "burger"], ["tanken", "Tankstellen", "tanken"], ["amt", "Ämter und Hilfe", "rathaus"], ["wahrzeichen", "Wahrzeichen", "burg"], ["sonst", "Weitere Orte", "pin"]]
+const ART := {job = "Auftrag", mission = "Mission", eigen = "Rund ums Moped", laden = "Laden", essen = "Essen und Trinken", tanken = "Tankstelle", amt = "Amt oder Hilfe", wahrzeichen = "Wahrzeichen", sonst = "Ort", punkt = "Eigener Punkt"}
 const TEMPO := 11.0                       ## m/s fuer die Fahrzeit-Schaetzung
 var _k: Control; var _welt := Node2D.new(); var _auf := Control.new(); var _mat: Array[ShaderMaterial] = []
 var _mitte := Vector2.ZERO; var _zoom := .6; var _zz := .6; var _zmin := .2; var _anker := Vector2.INF; var _zm := Vector2.INF
@@ -15,7 +15,7 @@ var _orte: Array[Dictionary] = []; var _aus := {}; var _dran := {}; var _wahl :=
 var _filter: Control; var _karte: PanelContainer; var _namen: Array = []; var _punkte: Array[Dictionary] = []; var _warte := true
 func _init() -> void: super(); vorhang = -1.0
 func hinweise() -> Array:
-	var x := "Auftrag annehmen" if _wahl.has("job") else "Schnellreise"; return [["schieben", "Verschieben"], ["zoomen", "Zoom"], ["ui_accept", "Ziel setzen"] if Z.gamepad or not _hilfsmaus else ["klick", "Ziel setzen"], ["x", x], ["blaettern", "Nächster Ort"], ["y", "Filter"], ["ui_cancel", "Zurück"]]
+	var x := "Auftrag annehmen" if _wahl.has("job") else ("Mission starten" if _wahl.has("mission") else "Schnellreise"); return [["schieben", "Verschieben"], ["zoomen", "Zoom"], ["ui_accept", "Ziel setzen"] if Z.gamepad or not _hilfsmaus else ["klick", "Ziel setzen"], ["x", x], ["blaettern", "Nächster Ort"], ["y", "Filter"], ["ui_cancel", "Zurück"]]
 func bauen() -> void:
 	_k = Control.new(); _k.set_anchors_preset(PRESET_FULL_RECT); _k.focus_mode = FOCUS_ALL; _k.clip_contents = true; _k.mouse_filter = MOUSE_FILTER_STOP; _k.accessibility_name = "Karte"; add_child(_k); var gr := ColorRect.new(); gr.color = Color("#0d1014"); gr.set_anchors_preset(PRESET_FULL_RECT); gr.mouse_filter = MOUSE_FILTER_IGNORE; _k.add_child(gr); _k.add_child(_welt)
 	_auf.set_anchors_preset(PRESET_FULL_RECT); _auf.mouse_filter = MOUSE_FILTER_IGNORE; _auf.draw.connect(_male); _k.add_child(_auf); _k.gui_input.connect(_maus_auf); _aus = Game.settings.get("karte_filter", {}).duplicate(); _orte = Orte.liste(); _punkte = Orte.auftraege(); _strassennamen()
@@ -128,6 +128,9 @@ func _tafel() -> void:
 		var j: Dictionary = _wahl.job; if str(j.get("text", "")) != "": v.add_child(Stil.label(str(j.text), "text", Stil.TEXT2, true))
 		var kn := B.Knopf.new("Annehmen", "haupt", "haken", "x"); kn.pressed.connect(_x); if int(j.get("lohn", 0)) > 0: kn.preis = Stil.geld(int(j.lohn)); kn.messen()
 		v.add_child(kn)
+	elif _wahl.has("mission"):
+		var mi: Dictionary = _wahl.mission; v.add_child(Stil.label(str(mi.get("text", "")), "text", Stil.TEXT2, true)); var mk := B.Knopf.new("Nochmal" if mi.get("fertig", false) else "Starten", "haupt", "ziel", "x"); mk.pressed.connect(_x); var lo: Variant = mi.get("lohn", 0); var geld := int(lo.max()) if lo is Array and not lo.is_empty() else (int(lo) if lo is int or lo is float else 0); if geld > 0: mk.preis = "bis " + Stil.geld(geld) if lo is Array and lo.size() > 1 else Stil.geld(geld); mk.messen()
+		v.add_child(mk)
 	else:
 		var g := reise_grund(_wahl); if _wahl.reise: var kn := B.Knopf.new("Schnellreise", "haupt", "weg", "x"); kn.preis = Stil.geld(reise_preis(_wahl)); kn.disabled = g != ""; kn.messen(); kn.pressed.connect(_x); v.add_child(kn)
 		if g != "" and _wahl.reise: v.add_child(Stil.label(g, "hinweis", null, true))
@@ -142,6 +145,9 @@ func _x() -> void:
 	if _wahl.has("job"):
 		var j := get_tree().get_first_node_in_group("jobs"); if j and j.accept(str(_wahl.job.id)): ui.schliesse_alle()
 		else: Events.toast.emit("Geht gerade nicht", str(j.meldung) if j and str(j.get("meldung")) != "" else "Schau im Handy nach.", "warn")
+		return
+	if _wahl.has("mission"):
+		var mi := get_tree().get_first_node_in_group("missions"); if mi and mi.start(str(_wahl.id)): ui.schliesse_alle()
 		return
 	var g := reise_grund(_wahl); if g != "": Events.toast.emit("Keine Schnellreise", g, "warn"); return
 	var h := Weg.halt(_wahl.pos, 90.0); var p: Node3D = Game.player; var e := get_tree().get_first_node_in_group("economy"); if h.is_empty() or not is_instance_valid(p) or e == null or not e.bezahle(reise_preis(_wahl), "Schnellreise", "fahrt"): return

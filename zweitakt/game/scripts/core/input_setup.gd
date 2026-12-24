@@ -70,7 +70,11 @@ static func reset_keys() -> void:
 	var g := _game(); if g: g.settings.keys = {}; g.save_settings(); setup()
 
 ## Lesbarer Name der Belegung, z. B. fuer Hinweise "[F]". joypad = true liefert den Gamepad-Knopf.
+## Ist auf dem gewuenschten Geraet nichts belegt, kommt der Name vom anderen Geraet, damit nie "[–]" im Satz steht. Fuer eine Belegungsliste: belegt()
 static func label(action: String, joypad := false) -> String:
+	var t := belegt(action, joypad); return t if t != "–" else belegt(action, not joypad)
+## Wie label(), aber nur dieses eine Geraet. "–" = nichts belegt
+static func belegt(action: String, joypad := false) -> String:
 	var g := _game(); var list: Array = (g.settings.keys if g else {}).get(action, DEFAULT.get(action, []))
 	for s: String in list:
 		var v := s.get_slice(":", 1)

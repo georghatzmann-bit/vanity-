@@ -65,7 +65,7 @@ func tu(n: String) -> void:
 func gehe(p: PackedVector2Array, blick := Vector2.ZERO) -> void: weg = p; _endblick = blick; tu("stehen")
 func angekommen() -> bool: return weg.is_empty() and v < 0.05
 func stelle(q: Vector2, h: Vector2) -> void:
-	_sitzt = false; h2 = h.normalized(); v = 0.0; weg = PackedVector2Array(); _y = netz._y(q.x, q.y) if netz else 0.0; top_level = true; global_transform = Transform3D(Basis(Vector3.UP, atan2(-h2.x, -h2.y)), Vector3(q.x, _y, q.y)); reset_physics_interpolation()
+	_sitzt = false; _sitz = 0.0; h2 = h.normalized(); v = 0.0; weg = PackedVector2Array(); _y = netz._y(q.x, q.y) if netz else 0.0; top_level = true; global_transform = Transform3D(Basis(Vector3.UP, atan2(-h2.x, -h2.y)), Vector3(q.x, _y, q.y)); reset_physics_interpolation()
 	for s: String in _hz: _hz[s].neu = true
 func sitze(rolle: String) -> void: _sitzt = true; top_level = false; weg = PackedVector2Array(); v = 0.0; tu(rolle); for s: String in _hz: _hz[s].neu = true
 func ort() -> Vector2: return Vector2(global_position.x, global_position.z)
@@ -77,7 +77,7 @@ func _process(dt: float) -> void:
 	if _emo_t > 0.0: _emo_t -= dt
 	_emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 8.0)
 	if _sitzt: _pose_sitz(dt)
-	else: _laufen(dt); _pose(dt)
+	else: _sitz = 0.0; _laufen(dt); _pose(dt)        # Stehform: sonst behaelt die Kleidung die Sitzfalten
 	_fertig(dt); _dinge()
 
 func _laufen(dt: float) -> void:
@@ -159,7 +159,7 @@ func _pose_sitz(dt: float) -> void:
 	for s: String in ["l", "r"]:
 		var sg := -1.0 if s == "l" else 1.0; _schulter(s, .01 + (.10 * k if s == "r" else 0.0), -.10); var sch: Vector3 = P[bi["upperarm_" + s]]; var z := Vector3(sg * .10, .20, -.24) - sch; var vo := Vector3(-sg * .35, -.25, -1.0); var q := Vector3(sg * .6, -.6, .2); var po := Vector3(sg * .9, -.7, .5); var gr := "locker"
 		if not ra: var w := lenkung * 1.0 + (PI if s == "l" else 0.0) + sg * .25; z = Vector3(.185 * cos(w), .40 + .165 * sin(w), -.44 + .05 * sin(w)) - sch; vo = Vector3(-sg * .3, .45, -.85); q = Vector3(sg * .5, -.75, -.1); gr = "lenker"
-		elif s == "r": z = z.lerp(Vector3(.56, .60, -.26) - sch, k); vo = vo.normalized().slerp(Vector3(.55, .25, -.80).normalized(), k); q = q.lerp(Vector3(.25, -1.0, .05), k); po = po.lerp(Vector3(.5, -1.0, .3), k); gr = "faust" if k > .15 else gr
+		elif s == "r": z = z.lerp(Vector3(.70, .60, -.30) - sch, k); vo = vo.normalized().slerp(Vector3(.55, .25, -.80).normalized(), k); q = q.lerp(Vector3(.25, -1.0, .05), k); po = po.lerp(Vector3(.5, -1.0, .3), k); gr = "faust" if k > .15 else gr
 		_setze_arm(s, sch, z, vo, q, po, gr, dt, 9.0); _bein_ik(s, Vector3(sg * .12, -.20, -.72), .25, .08, Vector3(sg * .35, 1.0, -.55))
 
 ## Block, Stift und Kelle in die Haende legen
@@ -169,7 +169,7 @@ func _dinge() -> void:
 	if _stift: _stift.visible = modus == "schreiben" and not _sitzt; if _stift.visible: var f := _griff("r"); var ri := (Vector3(.25, .85, .35)).normalized(); var x := ri.cross(Vector3.FORWARD).normalized(); _stift.transform = Transform3D(Basis(x, ri, x.cross(ri)), f.origin + f.basis.x * .055 - ri * .035)
 	if _kelle:
 		_kelle.visible = modus == "kelle" or _sitzt and kelle_raus > .12
-		if _kelle.visible: var f := _griff("r"); var y := -f.basis.y; var n := f.basis.z if not _sitzt else f.basis.x; n = (n - y * n.dot(y)).normalized(); _kelle.transform = Transform3D(Basis(y.cross(n), y, n), f.origin)
+		if _kelle.visible: var f := _griff("r"); var y := -f.basis.y; var n := f.basis.z if not _sitzt else -f.basis.x; n = (n - y * n.dot(y)).normalized(); _kelle.transform = Transform3D(Basis(y.cross(n), y, n), f.origin)
 
 ## Rahmen der Hand: x = zu den Fingern, y = Zeigefinger -> kleiner Finger, z = Handflaeche; Ursprung in der Faust
 func _griff(s: String) -> Transform3D:

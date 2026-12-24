@@ -71,7 +71,7 @@ func _lauf() -> void:
 	if a.has("echt"):
 		welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings"]); welt.sys.ground.load_all_collision()
 	else: var s := GDScript.new(); s.source_code = Welt; s.reload(); welt = s.new(); root.add_child(welt); game.world = welt
-	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "stufen", "aus", "mehrspieler", "versteck", "legal"]:
+	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "stufen", "aus", "mehrspieler", "versteck", "legal", "verkehr"]:
 		if will(t): print("--- ", t); await call("t_" + t)
 	print("ERGEBNIS: %d ok, %d Fehler" % [ok, fehler]); quit(1 if fehler else 0)
 
@@ -260,3 +260,68 @@ func t_legal() -> void:
 		await physics_frame; km += puppe.v / 60000.0; hoch = maxf(hoch, pol.verdacht)
 		if pol.verdacht > 0 and not pol.akte.is_empty(): for x in pol.akte: verst[x.id] = verst.get(x.id, 0) + 1
 	pruefe("%.0f Minuten legal, %.1f km" % [min_, km], pol.statistik.verfolgungen == 0 and pol.statistik.anhalten == 0 and pol.statistik.kontrollen == 0, str(pol.statistik)); pruefe("kein Verdacht", hoch == 0.0, "hoechster Verdacht %.3f %s" % [hoch, verst]); pruefe("viele Begegnungen", pol.statistik.begegnungen >= min_, "%d" % pol.statistik.begegnungen); print("  Rechenzeit %.0f s, Schnitt %.0f us je Takt" % [(Time.get_ticks_msec() - t0) * .001, (Time.get_ticks_msec() - t0) * 1000.0 / (min_ * 3600)])
+
+# ================================================================ Streife und Verkehr zusammen (braucht game/baked/leben)
+## Eindringtiefe zweier Rechtecke am Boden (0 = frei)
+func _tief(p: Vector2, h: Vector2, l: float, b: float, q: Vector2, g: Vector2, m: float, c: float) -> float:
+	var t := 99.0; var d := q - p
+	for ax: Vector2 in [h, Vector2(-h.y, h.x), g, Vector2(-g.y, g.x)]:
+		var r := absf(h.dot(ax)) * l + absf(h.cross(ax)) * b + absf(g.dot(ax)) * m + absf(g.cross(ax)) * c; t = minf(t, r - absf(d.dot(ax)))
+	return maxf(0.0, t)
+
+func t_verkehr() -> void:
+	await neu(); var leben: Node3D = load("res://scripts/life/life.gd").new(); leben.nur = ["parkend"]; leben.set("bilder", false); welt.add_child(leben); await leben.build(welt); var ve: Node = leben.verkehr; ve.streife = pol; pol._leben = leben; game.settings.traffic = float(a.get("dichte", .8))
+	var auge := Camera3D.new(); root.add_child(auge); auge.make_current(); var w: Node = pol.wagen[0]; w.set_meta("nie_fern", true); pol.wagen[1].set_meta("nie_fern", true); var min_ := float(a.get("minuten", 12.0)); var stoss := {}; var stossp := {}; var ecke := 0; var letzt := {}; var schlange := 0.0; var schlange_max := 0.0; var nahpark := 0; var steht := 0.0; var steht_max := 0.0; var wo := Vector2.ZERO; var weg := 0.0; var alt: Vector2 = w.p; var stau := 0.0; var wer := ""; var nah := 0; var zahl := 0
+	for i in int(min_ * 3600):
+		var m: Vector2 = w.mitte(); auge.global_position = Vector3(m.x, w.y + 3.0, m.y); await physics_frame
+		if a.has("genau"):
+			if w.p.distance_to(alt) > 2.0: print("   SPRUNG Streife t %.0f %s -> %s versetzt %s" % [i / 60.0, alt, w.p, w.get_meta("versetzt", 0)])
+			if m.distance_to(Vector2(-115, 972)) < 9.0 and i % 20 == 0 and ecke < 14:
+				ecke += 1; var nb := ""
+				for x in w.umfeld: var e := Vector2(x.p.x, x.p.z) - m; if e.length() < 7.0: nb += " [%s nr %s vor %.1f rechts %.1f winkel %.0f bug %.1f heck %.1f breit %.1f]" % [x.get("art"), x.nr, e.dot(w.h), e.dot(Vector2(-w.h.y, w.h.x)), rad_to_deg(w.h.angle_to(x.h)), x.bug, x.heck, x.breit]
+				print("   ECKE m %s v %.1f luft %.1f hind %s k %.3f versatz %.2f vz %.1f abseits %.2f%s" % [m, w.v, w.luft, w.hindernis.get("nr") if w.hindernis else "-", w.linie.k[int(w.s)], w.versatz, w._vz, m.distance_to(w.linie.punkt(w.s)), nb])
+		weg += w.p.distance_to(alt); alt = w.p; zahl = maxi(zahl, ve.wagen.size())
+		if absf(w.v) < .3 and not w.parken and w._im_verkehr(w.hindernis): schlange += 1.0 / 60; schlange_max = maxf(schlange_max, schlange)
+		else: schlange = 0.0
+		if absf(w.v) < .3 and not w.parken and not w._im_verkehr(w.hindernis): steht += 1.0 / 60; if steht > steht_max: steht_max = steht; wo = m
+		else: steht = 0.0
+		if a.has("genau") and steht > 12.0 and int(steht * 60.0) % 900 == 10:
+			print("   STEHT %.0f s bei %s blick %s v %.1f wunsch %.2f luft %.1f versatz %.1f stau %.0f wendet %d steht_bis %.1f halt %s s %.1f/%d" % [steht, m.round(), w.h.snapped(Vector2(.01, .01)), w.v, w._wunsch, w.luft, w.versatz, w._stau_t, w.wendet, w.steht_bis, str(w.linie.halt.filter(func(h): return absf(h[0] - w.s) < 30)), w.s, w.linie.n()])
+			if w.hindernis: print("       hindernis ", w.hindernis.get("art"), " ", w.hindernis.get("p"), " v ", w.hindernis.get("v"), " h ", w.hindernis.get("h"))
+			for x in w.umfeld: var e: Vector2 = Vector2(x.p.x, x.p.z) - m; if e.length() < 16.0: print("       %s vor %.1f rechts %.1f v %.1f winkel %.0f warte %.0f" % [x.get("art"), e.dot(w.h), e.dot(Vector2(-w.h.y, w.h.x)), x.v, rad_to_deg(w.h.angle_to(x.h)), x.warte if x.get("warte") != null else 0.0])
+		if i % 4: continue
+		# ab 20 cm: hier stehen Rechtecke gegeneinander, die echten Wagenecken sind rund
+		for x in w.umfeld:
+			if x.get("nr") != null and x.get("art") == null and not w.parken:
+				var t := _tief(m, w.h, 2.40, .92, Vector2(x.p.x, x.p.z) + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5); nahpark += 1
+				if t > .20 and t > stossp.get(x.nr, [0.0])[0]: stossp[x.nr] = [snappedf(t, .01), m.round(), snappedf(w.v, .1), snappedf(w.versatz, .1), "wendet" if w.wendet != 0 else ""]
+		for x in ve.wagen:
+			var q := Vector2(x.p.x, x.p.z); var d := q.distance_to(m)
+			if d < 40.0: nah += 1; if x.v < .3 and x.warte > stau: stau = x.warte; wer = "%s bei %s" % [x.art, q.round()]
+			if a.has("genau") and d < 12.0:
+				var tt := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				if tt > .06 and not letzt.get(x.nr, [0, 0, 0, false])[3]: var o: Array = letzt.get(x.nr, [Vector2.INF, Vector2.INF, 0.0, false]); print("   ERSTE BERUEHRUNG %s t %.0f: Streife %s->%s (v %.1f, versetzt %s, luft %.1f, hind %s) Auto %s->%s v %.1f a %.1f vers %.1f, vor %.1f rechts %.1f winkel %.0f tief %.2f" % [x.art, i / 60.0, o[0], m, w.v, w.get_meta("versetzt", 0), w.luft, w.hindernis.get("nr") == x.nr if w.hindernis else "-", o[1], q, x.v, x.a, x.vers, (q - m).dot(w.h), (q - m).dot(Vector2(-w.h.y, w.h.x)), rad_to_deg(w.h.angle_to(x.h)), tt])
+				letzt[x.nr] = [m, q, d, tt > .06]
+			else: letzt.erase(x.nr)
+			if d < 9.0 and absf(x.p.y - w.y) < 3.0:
+				var t := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				if t > .06 and t > stoss.get(x.nr, [0.0])[0]: stoss[x.nr] = [snappedf(t, .01), x.art, m.round(), snappedf(w.v, .1), snappedf(x.v, .1), "wendet %d rueck %.1f vz %.1f versatz %.1f stau %.0f vor %.1f rechts %.1f" % [w.wendet, w.rueck, w._vz, w.versatz, w._stau_t, (q - m).dot(w.h), (q - m).dot(Vector2(-w.h.y, w.h.x))]]
+	print("  parkende Autos in der Karte: %d" % (leben.parkend.ort.size() if leben.parkend else 0))
+	print("  %.0f min, %.0f m gefahren, bis %d Autos, %d Begegnungen (Takte unter 40 m), ausweichen %s" % [min_, weg, zahl, nah, str(w.zaehler)])
+	pruefe("genug Verkehr getroffen", nah > min_ * 100, str(nah)); pruefe("Streife faehrt nicht in andere Autos", stoss.is_empty(), str(stoss.values())); pruefe("Streife streift keine parkenden Autos", stossp.is_empty(), "%d gesehen, beruehrt %d: %s" % [nahpark, stossp.size(), str(stossp.values().slice(0, 14))]); pruefe("Streife kommt im Verkehr voran", weg > min_ * 150 and steht_max < 45.0, "laengster eigener Halt %.0f s bei %s; in einer Autoschlange hoechstens %.0f s" % [steht_max, wo.round(), schlange_max]); pruefe("kein Stau hinter der Streife", stau < 60.0, "%.0f s %s" % [stau, wer])
+	var us0 := Time.get_ticks_usec(); for i in 600: pol.takt(1.0 / 60)
+	print("  Rechenzeit der Polizei allein im Verkehr: %.0f us je Takt (2 Wagen, %d Autos im Umfeld)" % [(Time.get_ticks_usec() - us0) / 600.0, w.umfeld.size()])
+	# Einsatzfahrt durch den Verkehr
+	stoss.clear(); var l := strecke([[-376, 752], [-310, 889], [-121, 969], [15, 975], [35, 939], [0, 804], [-93, 509], [-124, 448]]); load("res://scripts/law/zulassung.gd").abmelden("s51"); puppe.linie = l; puppe.s = 70.0; puppe.v = 14.0; puppe.ziel = 16.5; puppe.kurve = 4.0; stelle(w, l, 45.0); w.v = 14.0; for i in 4: await physics_frame
+	pol._erster = w; pol.phase = 1; pol._verfolgen(); var platz := 0; var fern := 0.0; var dauer := 0.0
+	for i in 60 * 70:
+		var m: Vector2 = w.mitte(); auge.global_position = Vector3(m.x, w.y + 3.0, m.y); await physics_frame
+		if pol.phase == pol.Ph.STREIFE or puppe.s > l.n() - 20: break
+		fern = maxf(fern, puppe.global_position.distance_to(Vector3(m.x, w.y, m.y))); dauer += 1.0 / 60
+		if i % 4: continue
+		for x in ve.wagen:
+			var q := Vector2(x.p.x, x.p.z); var d := q.distance_to(m); if d < 45.0 and absf(x.vers) > .5: platz += 1
+			if d < 9.0:
+				var t := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				if t > .06 and t > stoss.get(x.nr, [0.0])[0]: stoss[x.nr] = [snappedf(t, .01), x.art, m.round(), snappedf(w.v, .1), snappedf(x.v, .1), snappedf(x.vers, .1)]
+	pruefe("Einsatzfahrt laeuft wirklich", dauer > 20.0 and fern > 5.0, "%.0f s, Phase %d" % [dauer, pol.phase]); pruefe("Einsatzfahrt ohne Blechschaden", stoss.is_empty(), "%s, Autos machten Platz (Takte) %d, groesster Abstand zum Moped %.0f m" % [str(stoss.values()), platz, fern]); ve.streife = null; pol._leben = null; leben.queue_free(); auge.queue_free(); await physics_frame

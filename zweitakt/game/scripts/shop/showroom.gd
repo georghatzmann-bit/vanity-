@@ -14,6 +14,7 @@ signal ready_to_show
 const BV := preload("res://scripts/bike/bike_visual.gd")
 const DIR := "res://assets/models/wahrzeichen/"
 const MOPED := "res://assets/models/mopeds/%s.glb"
+const VK := preload("res://scripts/shop/verkaeufer.gd")
 const SICHT := 46.0
 const NAH := 85.0                                    ## ab hier wird geladen (Abstand zur Hallenmitte)
 const WEG := 125.0                                   ## ab hier wird aufgeräumt
@@ -34,6 +35,7 @@ var probe: Node                                      ## scripts/shop/probefahrt.
 var _dreht := {}
 var _offen := false
 var _laeuft := false
+var verkaeufer: Node3D                               ## steht hinter der Theke (nur solange der Laden geladen ist)
 var _da := false
 var _lauf := 0                                       ## Nummer des Ladevorgangs (Abbruch, wenn sie sich ändert)
 var _sonde: ReflectionProbe
@@ -112,6 +114,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _t < .3: return
 	_t = 0.0; var a := _abstand()
+	if is_instance_valid(verkaeufer): verkaeufer.blickziel = _wer()
 	if (_offen or a < NAH) and not _da and not _laeuft: _laden()
 	elif not _offen and a > WEG and (_da or _laeuft): _raeumen()
 	for s in _lichter: s.visible = _da and (_offen or a < 48.0)
@@ -145,7 +148,8 @@ func _raeumen() -> void:
 		if is_instance_valid(p.get("tuch")): (p.tuch as Node).queue_free()
 		p.erase("tuch")
 	for n in _extra: if is_instance_valid(n): n.queue_free()
-	_extra.clear(); _netze.clear(); _sonde.visible = false
+	if is_instance_valid(verkaeufer): verkaeufer.queue_free()
+	verkaeufer = null; _extra.clear(); _netze.clear(); _sonde.visible = false
 
 ## Noch kein Modell da: Moped unter einem Tuch (blender/wz_shop_huelle.py). Kommt das Modell dazu, verschwindet es von selbst.
 func _verhuellt(p: Dictionary) -> void:
@@ -176,7 +180,10 @@ func _netz(id: String, mit_wand := false) -> Dictionary:
 	for i in n.mats.size():
 		for m: String in ["lack", "teil"]: if v.mats.get(m) == n.mats[i]: n[m].append(i)
 	_netze[id] = n
-	if erg.get("wand"): var mi := MeshInstance3D.new(); mi.mesh = erg.wand; for i in auf.size(): mi.set_surface_override_material(i, auf.keys()[i]); mi.visibility_range_end = 45.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _extra.append(mi)
+	if erg.get("wand"):
+		var mi := MeshInstance3D.new(); mi.mesh = erg.wand
+		for i in auf.size(): mi.set_surface_override_material(i, auf.keys()[i])
+		mi.visibility_range_end = 45.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _extra.append(mi)
 	return n
 
 ## Material -> Array[[Mesh, Fläche, Lage]] aller sichtbaren Netze unter v
@@ -229,7 +236,14 @@ func _wandteile(v: Node3D) -> Dictionary:
 	return d
 
 ## Hofreihe, Gebraucht-Ecke, Bühne: dieselben Netze in anderen Farben
+func _verkaeufer() -> void:
+	if is_instance_valid(verkaeufer) or not VK.gibt(): return
+	verkaeufer = VK.new(); add_child(verkaeufer); var o := _v(daten.achse.o); var x := (_v(daten.achse.x) - o).normalized(); var y := (_v(daten.achse.y) - o).normalized()
+	verkaeufer.transform = Transform3D(Basis(x * -1.0, Vector3.UP, y), o + x * 8.72 + y * 9.42); verkaeufer.beginne(_wer())    # Blick (-Z) über die Theke nach vorn
+func _wer() -> Node3D:
+	return Game.player if is_instance_valid(Game.player) and Game.player.is_inside_tree() else null
 func _umgebung() -> void:
+	_verkaeufer()
 	var ids: Array = _netze.keys(); if ids.is_empty(): return
 	for i in daten.draussen.size():
 		var q: Dictionary = daten.draussen[i]; var n: Dictionary = _netze[ids[(i * 2 + 1) % ids.size()]]; _extra.append(_stelle(n, self, Transform3D(Basis(Vector3.UP, deg_to_rad(q.w)), _v(q.p)), _lackiert(n, HOF_FARBEN[i % 6], .35, 0.0)))

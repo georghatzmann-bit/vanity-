@@ -70,14 +70,14 @@ func _szene() -> void:
 	moped = load("res://scripts/bike/bike.gd").new(); root.add_child(moped); moped.set_remote(true); moped.setup(g.config()); moped.collision_layer = 0
 	var orte := [[15, 975], [35, 939], [0, 804], [-93, 509], [-124, 448]]; var l := _linie(orte); var w: Node3D = pol.wagen[0]; _wagen_auf(pol.wagen[1], _linie([[-458, 610], [-376, 752], [-310, 889]]), 20.0)
 	for n: String in str(a.get("bilder", "fahrt")).split(","):
-		var nacht := n.ends_with("_n"); ev.time_changed.emit(22.4 if nacht else float(a.get("hour", 15.0))); g.state.hour = 22.4 if nacht else 15.0; pol._ende(); pol.akte.clear()
+		var nacht := n.ends_with("_n"); ev.time_changed.emit(22.4 if nacht else float(a.get("hour", 15.0))); g.state.hour = 22.4 if nacht else 15.0; pol._ende(); pol.akte.clear(); if pol._optik(w): pol._optik(w)._tuer_z = 0.0
 		match n.trim_suffix("_n"):
 			"fahrt":
 				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); _wagen_auf(w, l, 88.0, 11.0); await _zeit(1.2); _blick(w, Vector3(3.6, 1.35, -7.2), Vector3(-.2, .75, -.4), 42.0); await _foto(n)
 				_blick(w, Vector3(-4.6, 1.7, 7.4), Vector3(0, .8, 0), 44.0); await _foto(n + "_h", 3)
 			"jagd":
 				load("res://scripts/law/zulassung.gd").abmelden("s51"); puppe.linie = l; puppe.s = 82.0; puppe.v = 14.0; puppe.ziel = 16.0; puppe.st.headlight = true; _wagen_auf(w, l, 66.0, 14.0); pol._erster = w; pol.phase = 1; pol._verfolgen(); await _zeit(1.6)
-				_blick(puppe, Vector3(-1.6, 1.5, -4.6), Vector3(.5, .9, 5.0), 55.0); await _foto(n); _blick(w, Vector3(2.6, 2.3, 8.5), Vector3(-.2, 1.0, -9.0), 58.0); await _foto(n + "_h", 4)
+				_blick(puppe, Vector3(-3.4, 1.25, -9.5), Vector3(.2, 1.0, 5.0), 27.0); await _foto(n); _blick(w, Vector3(2.6, 2.3, 8.5), Vector3(-.2, 1.0, -9.0), 58.0); await _foto(n + "_h", 4)
 			"kontrolle", "kelle":
 				g.state.money = 500; load("res://scripts/law/zulassung.gd").abmelden("s51"); g.state.bikes.s51.parts.kennzeichen = "ken_ohne"; puppe.linie = l; puppe.s = 82.0; puppe.v = 11.0; puppe.ziel = 11.0; puppe.quer = 1.0; puppe.st.headlight = true; _wagen_auf(w, l, 64.0, 11.0); pol._anhalten(w); await _zeit(1.8)
 				if n.begins_with("kelle"): _blick(w, Vector3(4.4, 1.55, -5.4), Vector3(.7, 1.05, -.2), 40.0); await _foto(n); continue
@@ -88,4 +88,4 @@ func _szene() -> void:
 				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); _wagen_auf(w, l, 88.0, 0.0); w.parken = true; w.set_meta("park_t", 999.0); w.sonder = true; w.set_meta("kelle", true); await _zeit(1.0); var o: Node = pol._optik(w); o._tuer_z = 1.0; await _zeit(1.5)
 				_blick(w, Vector3(3.3, 1.45, 1.9), Vector3(.7, .75, -.3), 42.0); await _foto(n, 4); _blick(w, Vector3(3.4, 1.5, -2.6), Vector3(.8, .8, .1), 42.0); await _foto(n + "_v", 3); _blick(w, Vector3(1.0, 1.75, 4.6), Vector3(.1, 1.45, 0), 38.0); await _foto(n + "_h", 3)
 			"posten":
-				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); cam.fov = 58.0; var geo: Node = root.get_node("Geo"); cam.look_at_from_position(Vector3(-72, geo.height(-72, 984) + 2.0, 984), Vector3(-60, geo.height(-60, 969) + 2.2, 969)); await _zeit(.5); await _foto(n)
+				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); cam.fov = 58.0; var geo: Node = root.get_node("Geo"); cam.look_at_from_position(Vector3(-52, geo.height(-52, 986) + 1.8, 986), Vector3(-60, geo.height(-60, 969) + 2.6, 969)); await _zeit(.5); await _foto(n)

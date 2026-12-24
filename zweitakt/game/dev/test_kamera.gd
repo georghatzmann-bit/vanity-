@@ -25,6 +25,7 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ Helfer
 func stelle(x: float, z: float, grad: float, v := 0.0) -> void:
+	if b.st.crashed: b.reset_upright(); await bilder(5)
 	var gr: Node = w.sys.ground; var p := Vector3(x, geo.height(x, z), z); gr.ensure_collision(p, 90.0); p.y = gr.ground_y(p.x, p.z, p.y) + .05; b.teleport(p, deg_to_rad(grad)); b.drive = {gas = 0.0}
 	for i in 4: await physics_frame
 	if v > 0.0: b.add_impulse(-Basis(Vector3.UP, deg_to_rad(grad)).z * v)
@@ -66,18 +67,21 @@ func t_ruck() -> void:
 	for wackel: float in [0.0, .7]:
 		G.settings.shake = wackel
 		for m: String in MODI:
-			await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 9.0); rig.mode = m; rig._r.seed = 5; rig.schnitt(); await bilder(4); var r := Ruck.new(); var raus := 0; var n := 0; var nah := 9.0; var sp := []
-			for i in int(8.4 * fps()):
-				var t := i / fps(); for a: Array in RUNDE: if t < a[0]: b.drive = a[1]; break
-				var k: Variant = rig._k.get("t", 9.0); await process_frame
-				if m == "kino" and float(rig._k.get("t", 9.0)) < float(k): r.neu(); continue
-				if b.st.crashed: print("     Sturz bei Bild ", i); break
-				r.dazu(rig.cam.global_transform, lage().origin, i); n += 1; nah = minf(nah, koerper_abstand())
-				if not (drin(rad_h()) and drin(kopf())): raus += 1; if args.has("spur") and raus == 1: print("     raus ab ", _zustand(i))
-				if args.has("spur"): sp.append(_zustand(i))
-			var grenze := 1.0 if wackel == 0.0 else 1.35; var innen := m in ["helm", "lenker"]
-			ok("%s, Wackeln %.1f" % [m, wackel], r.max_p <= .03 * grenze and r.max_r <= .6 * grenze and (innen or raus == 0), r.text() + ("" if innen else ", nicht ganz im Bild %d/%d, Abstand zum Koerper min %.2f m" % [raus, n, nah]))
-			if args.has("spur"): for z: int in ([r.wo_p] if r.max_p > .03 * grenze else []) + ([r.wo_r] if r.max_r > .6 * grenze else []): for q in range(maxi(z - 3, 0), mini(z + 3, sp.size())): print("       ", sp[q])
+			for v0: float in [9.0, 9.2, 8.8]:                                     # die Runde endet auf der Wiese: rutscht er dort weg, noch einmal mit etwas anderem Tempo
+				await stelle(STRASSE[0], STRASSE[1], STRASSE[2], v0); rig.mode = m; rig._r.seed = 5; rig.schnitt(); await bilder(4); var r := Ruck.new(); var raus := 0; var n := 0; var nah := 9.0; var sp := []
+				for i in int(8.4 * fps()):
+					var t := i / fps(); for a: Array in RUNDE: if t < a[0]: b.drive = a[1]; break
+					var k: Variant = rig._k.get("t", 9.0); await process_frame
+					if m == "kino" and float(rig._k.get("t", 9.0)) < float(k): r.neu(); continue
+					if b.st.crashed: print("     Sturz bei Bild ", i); break
+					r.dazu(rig.cam.global_transform, lage().origin, i); n += 1; nah = minf(nah, koerper_abstand())
+					if not (drin(rad_h()) and drin(kopf())): raus += 1; if args.has("spur") and raus == 1: print("     raus ab ", _zustand(i))
+					if args.has("spur"): sp.append(_zustand(i))
+				if b.st.crashed and v0 != 8.8: continue
+				var grenze := 1.0 if wackel == 0.0 else 1.35; var innen := m in ["helm", "lenker"]
+				ok("%s, Wackeln %.1f" % [m, wackel], r.max_p <= .03 * grenze and r.max_r <= .6 * grenze and (innen or raus == 0), r.text() + ("" if innen else ", nicht ganz im Bild %d/%d, Abstand zum Koerper min %.2f m" % [raus, n, nah]))
+				if args.has("spur"): for z: int in ([r.wo_p] if r.max_p > .03 * grenze else []) + ([r.wo_r] if r.max_r > .6 * grenze else []): for q in range(maxi(z - 3, 0), mini(z + 3, sp.size())): print("       ", sp[q])
+				break
 	G.settings.shake = .7
 func fps() -> float:
 	for a in OS.get_cmdline_args(): if a.is_valid_int() and int(a) >= 24: return float(a)
@@ -180,7 +184,22 @@ func _stunt() -> void:
 		if oben > 0.0 and t > 3.2 and not b.st.wheelie and runter < 0.0: runter = t
 		if rig.mode in ["seite", "tief"] and an < 0.0: an = t
 		if an > 0.0 and rig.mode == "verfolger" and zurueck < 0.0: zurueck = t
-	ok("Stuntkamera", an - oben > .9 and an - oben < 1.6 and zurueck > runter and zurueck - runter < 1.2 and G.settings.camera == "verfolger", "Wheelie ab %.1f s, Schnitt %.1f s, unten %.1f s, zurueck %.1f s" % [oben, an, runter, zurueck]); G.settings.stuntkamera = false
+	ok("Stuntkamera", an - oben > .9 and an - oben < 1.6 and zurueck > runter and zurueck - runter < 1.2 and G.settings.camera == "verfolger", "Wheelie ab %.1f s, Schnitt %.1f s, unten %.1f s, zurueck %.1f s" % [oben, an, runter, zurueck])
+	# Eigene Wahl waehrend der Stuntkamera gilt bis zum Ende dieses Wheelies; mittendrin abgeschaltet kommt die eigene Ansicht zurueck
+	for fall in ["wahl", "aus"]:
+		G.settings.stuntkamera = true; rig.waehle("verfolger"); await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 3.0); var vor := ""; var danach := {}; var s := 0.0; var bis := 0.0
+		for i in int(6.0 * fps()):
+			var t := i / fps(); b.drive = {gas = 1.0, kupplung = 1.0 if t < .4 else 0.0, hinten = 1.0 if t > .3 and float(b.st.pitch) < .62 else 0.0}
+			await process_frame
+			if vor == "" and rig.mode in ["seite", "tief"]:
+				vor = rig.mode; s = t
+				if fall == "wahl": rig.waehle("nah")
+				else: G.settings.stuntkamera = false; await process_frame
+			if vor != "" and b.st.wheelie: danach[rig.mode] = true; bis = t
+			elif vor != "": break
+		var soll := "nah" if fall == "wahl" else "verfolger"
+		ok("Stuntkamera: " + ("eigene Wahl gilt" if fall == "wahl" else "mitten im Wheelie abgeschaltet"), vor != "" and danach.keys() == [soll] and bis - s > .5, "%s -> %s, %.1f s lang" % [vor, danach.keys(), bis - s])
+	rig.waehle("verfolger"); G.settings.stuntkamera = false
 
 # ------------------------------------------------------------------ Orte
 var _buesche := []

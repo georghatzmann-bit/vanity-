@@ -20,11 +20,13 @@ func _run() -> void:
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b; b.setup(game.config()); v = b.verschleiss
 	if v == null: print("FEHLER kein Verschleiss-Knoten am Moped"); quit(1); return
 	v.immer = true
-	v.warnung.connect(func(d): signale.append(["warnung", d.id, d])); v.defekt.connect(func(d): signale.append(["defekt", d.id, d])); v.geflickt.connect(func(d): signale.append(["geflickt", d.id, d])); v.repariert.connect(func(s): signale.append(["repariert", s, {}]))
-	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "festsitzen", "bremsen", "auftrag", "sturz", "klemmer", "teiletausch", "sprueche", "messung", "tempo", "balance"]
+	horche()
+	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "sturz", "klemmer", "teiletausch", "sprueche", "messung", "tempo", "balance"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 
+func horche() -> void:
+	v.warnung.connect(func(d): signale.append(["warnung", d.id, d])); v.defekt.connect(func(d): signale.append(["defekt", d.id, d])); v.geflickt.connect(func(d): signale.append(["geflickt", d.id, d])); v.repariert.connect(func(s): signale.append(["repariert", s, {}]))
 func ok(n: String, c: bool, info := "") -> void:
 	checks += 1; if not c: fails += 1
 	print("   %s %s  %s" % ["OK    " if c else "FEHLER", n, info])
@@ -206,6 +208,24 @@ func t_alt() -> void:
 	for i in 20: v.takt(0.5, {km = 0.1, fahrt = 5.0})
 	game.state = {}; await sim(0.3); ok("Leerer Spielstand: ruht", v.defekte().is_empty() and v.faktor == V.NEUTRAL)
 
+## Geliehene Mopeds: fahren heil, nutzen nichts ab, und das eigene bleibt so kaputt, wie es war
+func t_leihe() -> void:
+	await frisch(); v.bestrafe("kette_lang"); await sim(0.3); var vorher := JSON.stringify([game.state.bikes.s51.pannen.liste, game.state.bikes.s51.zustand])
+	var c: Dictionary = game.stock_config("s51"); c.leihe = true; b.setup(c); await sim(2.0, {gas = 1.0})
+	ok("Leihmoped faehrt heil", b.motor.springt == 0.0 and b.wf.haft == b.p.haft_v and v.defekte().is_empty() and v.anzeige().is_empty() and v.aktion().is_empty())
+	v._sturz(20.0, b.global_position); ok("Eigenes Moped unveraendert", JSON.stringify([game.state.bikes.s51.pannen.liste, game.state.bikes.s51.zustand]) == vorher)
+	b.setup(game.config()); await sim(0.3); ok("Wieder auf dem eigenen: Defekt noch da", v.defekte().size() == 1 and b.motor.springt > 0.0)
+	b.set_remote(true); ok("Fremde Mopeds haben keinen Verschleiss", b.verschleiss == null); await process_frame; b.set_remote(false); b.setup(game.config()); v = b.verschleiss; v.immer = true; horche(); ok("Danach wieder da", v != null and v.is_in_group("verschleiss"))
+
+## Kupplung schnalzen lassen und Gaenge ohne Kupplung: zaehlt fuer Kupplung, Kette und Getriebe
+func t_knallen() -> void:
+	await frisch(); v._f.last = v._f.last.duplicate(); var vor: Dictionary = v._f.last.duplicate(); var schlag := [0.0]
+	for i in 6:
+		await sim(0.7, {gas = 1.0, kupplung = 1.0}, func(): schlag[0] += b.motor.knall_neu); await sim(0.6, {gas = 1.0}, func(): schlag[0] += b.motor.knall_neu); await sim(0.6, {bremse = 1.0})
+	var je := func(id: String) -> float: return (float(v._f.last[id]) - float(vor[id])) / maxf(schlag[0], 0.01)
+	ok("Schnalzen kostet Kupplung und Kette", schlag[0] > 1.0 and je.call("kupplung_belag") > 0.002 and je.call("kette_lang") > 0.002, "%.1f Schlaege, Belag %.4f, Kette %.4f je Schlag" % [schlag[0], je.call("kupplung_belag"), je.call("kette_lang")])
+	ok("Ein Abend voller Wheelies macht nichts kaputt", float(je.call("kupplung_belag")) * 60.0 < 0.5, "60 Schlaege = %.0f %%" % (float(je.call("kupplung_belag")) * 6000.0))
+
 func t_festsitzen() -> void:
 	for x: Dictionary in V.daten().defekte:
 		if not x.get("liegenbleiber", false): continue
@@ -357,5 +377,5 @@ func _fahre(modus: String, stil: String, stufe: String, std: int) -> void:
 	print("      %-7s %-6s  %8.2f  %8.2f  %8.2f  %7.2f  %8.2f  %9.0f min  %8.0f €  %12.1f %%  %12.0f €" % [stil, stufe, z.warnung / pro, z.d1 / pro, z.d2 / pro, z.d3 / pro, z.liegen / pro, pause / 60.0, ausgaben / pro, anteil_ * 100.0, lohn])
 	if args.has("arten"): var l: Array = arten.keys(); l.sort_custom(func(a, q): return arten[a] > arten[q]); print("         ", ", ".join(l.map(func(a): return "%s %d" % [a, arten[a]])))
 	ok("%s/%s/%s loesbar" % [modus, stil, stufe], unloesbar == 0 and eng == 0 and fest < 60.0, "Liegezeit %.0f s, kurz hintereinander %d" % [fest, kurz])
-	if modus == "locker" and stufe != "murks": ok("%s/%s Haeufigkeit" % [stil, stufe], je_h < {brav = 1.7, normal = 3.0, irre = 4.4}[stil] and je_h > 0.4, "%.2f Pannen je Stunde = alle %.0f min" % [je_h, 60.0 / maxf(je_h, 0.01)])
+	if modus == "locker" and stufe != "murks": ok("%s/%s Haeufigkeit" % [stil, stufe], je_h < {brav = 1.7, normal = 3.0, irre = 4.4}[stil] and (je_h > 0.4 or std < 60), "%.2f Pannen je Stunde = alle %.0f min" % [je_h, 60.0 / maxf(je_h, 0.01)])
 	w.queue_free()

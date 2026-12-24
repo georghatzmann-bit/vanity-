@@ -1,9 +1,5 @@
 shader_type sky;
-render_mode use_quarter_res_pass, disable_fog, use_debanding;
-// Himmel, Wolken in viertel Aufloesung (niedrig, mittel)
+render_mode disable_fog, use_debanding;
+// Himmel mit fertigem Wolkenbild, einfach abgetastet (niedrig)
 #include "sky_lib.gdshaderinc"
-void sky() {
-	float ch = kam_hoehe;
-	if (AT_QUARTER_RES_PASS) { vec4 w = wolken_gang(EYEDIR, FRAGCOORD.xy, ch, AT_CUBEMAP_PASS); COLOR = w.rgb; ALPHA = w.a; }
-	else COLOR = himmel(EYEDIR, QUARTER_RES_COLOR, AT_CUBEMAP_PASS ? .02 : length(fwidth(EYEDIR)), ch, AT_CUBEMAP_PASS);
-}
+void sky() { COLOR = himmel(EYEDIR, AT_CUBEMAP_PASS ? 1.5708 / kante : length(fwidth(EYEDIR)), kam_hoehe, AT_CUBEMAP_PASS, false); }

@@ -14,21 +14,23 @@ extends Node3D
 ##   Knoten der Gruppe "zt_viewport" (Viewport) bekommen die Stufe automatisch.
 const Post := preload("res://scripts/fx/post.gd")
 const WetterFx := preload("res://scripts/fx/wetter_fx.gd")
+const Wolken := preload("res://scripts/world/sky_wolken.gd")
 signal blitz_schlag(entfernung: float)
 const BREITE := deg_to_rad(48.806); const LAENGE := 8.862
 const DEKL := deg_to_rad(9.6)                     ## Ende August: Aufgang 6:42, Untergang 20:12 (MESZ)
 const KS := 0.394405
+const NW := 128; const WM := 512                  ## Kantenlaenge Wolkenrauschen und Wetterkarte (tools/bake_sky.py)
 
 ## Qualitaetsstufen. aa: 0 aus, 1 FXAA, 2 SMAA, 3 TAA, 4 FSR2 (glaettet auch Leitungen und Laub am besten)
 const STUFEN := {
-	niedrig = {skala = .70, aa = 1, fsr = true, schatten = 2048, weite = 95.0, teile = 2, weich = 1, ssao = false, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 16.0, halb = false, strahl = 128, glanz = true, lod = 2.0, blur = 0, luft = true, regen = .45, atlas = 2048},
-	mittel = {skala = .87, aa = 2, fsr = true, schatten = 4096, weite = 140.0, teile = 4, weich = 2, ssao = true, ssil = false, ssr = false, gi = 0, vol = Vector2i(48, 48), vol_weit = 110.0, wolken = 22.0, halb = false, strahl = 256, glanz = true, lod = 1.5, blur = 6, luft = true, regen = .7, atlas = 4096},
-	hoch = {skala = 1.0, aa = 4, fsr = false, schatten = 4096, weite = 210.0, teile = 4, weich = 3, ssao = true, ssil = true, ssr = true, gi = 1, vol = Vector2i(80, 64), vol_weit = 170.0, wolken = 30.0, halb = true, strahl = 256, glanz = true, lod = 1.0, blur = 9, luft = true, regen = 1.0, atlas = 4096},
-	ultra = {skala = 1.0, aa = 4, fsr = false, schatten = 8192, weite = 300.0, teile = 4, weich = 4, ssao = true, ssil = true, ssr = true, gi = 2, vol = Vector2i(128, 96), vol_weit = 240.0, wolken = 44.0, halb = true, strahl = 256, glanz = true, lod = .7, blur = 13, luft = true, regen = 1.0, atlas = 8192},
+	niedrig = {skala = .70, aa = 1, fsr = true, schatten = 2048, weite = 95.0, teile = 2, weich = 1, ssao = false, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 30.0, bild = 1024, kacheln = 6, strahl = 128, glanz = true, lod = 2.0, blur = 0, luft = true, regen = .45, atlas = 2048},
+	mittel = {skala = .87, aa = 2, fsr = true, schatten = 4096, weite = 140.0, teile = 4, weich = 2, ssao = true, ssil = false, ssr = false, gi = 0, vol = Vector2i(48, 48), vol_weit = 110.0, wolken = 40.0, bild = 1536, kacheln = 6, strahl = 256, glanz = true, lod = 1.5, blur = 6, luft = true, regen = .7, atlas = 4096},
+	hoch = {skala = 1.0, aa = 4, fsr = false, schatten = 4096, weite = 210.0, teile = 4, weich = 3, ssao = true, ssil = true, ssr = true, gi = 1, vol = Vector2i(80, 64), vol_weit = 170.0, wolken = 56.0, bild = 2048, kacheln = 6, strahl = 256, glanz = true, lod = 1.0, blur = 9, luft = true, regen = 1.0, atlas = 4096},
+	ultra = {skala = 1.0, aa = 4, fsr = false, schatten = 8192, weite = 300.0, teile = 4, weich = 4, ssao = true, ssil = true, ssr = true, gi = 2, vol = Vector2i(128, 96), vol_weit = 240.0, wolken = 80.0, bild = 2048, kacheln = 6, strahl = 256, glanz = true, lod = .7, blur = 13, luft = true, regen = 1.0, atlas = 8192},
 }
 ## Wetter. bed Bedeckung, dichte, basis/dicke km, schleier, dunkel, dunst (Himmel), nebel (1/m), vol (Volumennebel), sonne/hell Lichtfaktoren, nass, regen, wind m/s, grau (Farbstimmung nass)
 const WETTER := {
-	klar = {bed = .36, dichte = 1.0, basis = 1.75, dicke = 1.35, schleier = .42, dunkel = .0, decke = .0, dunst = .0, nebel = .00015, vol = .00022, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
+	klar = {bed = .33, dichte = 1.0, basis = 1.75, dicke = 1.35, schleier = .42, dunkel = .0, decke = .0, dunst = .0, nebel = .00015, vol = .00022, sonne = 1.0, hell = 1.0, nass = 0.0, regen = 0.0, wind = 2.6, grau = 0.0},
 	wolkig = {bed = .68, dichte = 1.15, basis = 1.55, dicke = 1.6, schleier = .62, dunkel = .12, decke = .10, dunst = .05, nebel = .00024, vol = .0003, sonne = .95, hell = 1.05, nass = 0.0, regen = 0.0, wind = 4.4, grau = .22},
 	regen = {bed = .95, dichte = 1.0, basis = 1.05, dicke = 1.2, schleier = .0, dunkel = .30, decke = .97, dunst = .22, nebel = .00080, vol = .0007, sonne = .03, hell = .94, nass = 1.0, regen = .72, wind = 6.0, grau = 1.0},
 	nebel = {bed = .95, dichte = .8, basis = 1.0, dicke = .8, schleier = .3, dunkel = .0, decke = .6, dunst = .93, nebel = .0105, vol = .0050, sonne = .20, hell = 1.0, nass = .28, regen = 0.0, wind = .8, grau = .85},
@@ -43,7 +45,7 @@ var hoehe := 45.0                                 ## Sonnenhoehe in Grad
 var licht_himmel := Vector3(.3, .34, .42); var licht_boden := Vector3(.12, .11, .09)      ## Umgebungslicht (linear) fuer Rauch, Regen usw.
 var schatten_hier := 1.0                          ## 1 = Sonne frei, 0 = Wolke davor (am Ort der Kamera)
 var _w := {}; var _attr := CameraAttributesPractical.new(); var _we: WorldEnvironment
-var _mat: ShaderMaterial; var _sky := Sky.new(); var _p: Dictionary = STUFEN.hoch
+var _mat: ShaderMaterial; var _wolken: Node; var _tex := {}; var _werte := {}; var _neu := true; var _sky := Sky.new(); var _p: Dictionary = STUFEN.hoch
 var _st: PackedFloat32Array; var _wb: PackedByteArray; var _nb: PackedByteArray; var _lb: PackedByteArray; var _lutkey := Vector4(-9, 0, 0, 0); var _lut := {}
 var _s := Vector3.UP; var _m := Vector3.UP; var _zug := Vector2.ZERO; var _sek := 0.0; var _tick := 0.0; var _ev := false; var _fest := ""; var _uhr := -1
 var _hell_h := -99.0; var _hell_i := 0.0; var _hell_z := 0; var _soft := false; var _voll := false; var _sofort := 0; var _innen := 0.0; var _last := -1.0; var _wett_t := 600.0
@@ -57,7 +59,7 @@ func build(_world: Node) -> void:
 	zeitraffer = float(Game.settings.get("zeitraffer", 30.0))
 	if not _globals:
 		_globals = true
-		for g in [["night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wind", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(1, 0, .35)], ["himmel_zeit", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4()], ["himmel_blitz", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 1, 0, 0)]]:
+		for g in [["night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wind", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(1, 0, .35)], ["himmel_zeit", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4()], ["himmel_blitz", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 1, 0, 0)], ["himmel_bild", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4()]]:
 			if not ProjectSettings.has_setting("shader_globals/" + g[0]): RenderingServer.global_shader_parameter_add(g[0], g[1], g[2])
 	_w = WETTER.klar.duplicate(); _laden(); _umgebung(); _lichter()
 	post = Post.new(); post.name = "Nachbearbeitung"; add_child(post); post.setup(self, _we)
@@ -82,12 +84,13 @@ func _tex3(n: String, f: Image.Format, x: int, y: int, z: int, bpp: int, mips :=
 	var t := ImageTexture3D.new(); t.create(f, x, y, z, mips, l); return t
 func _laden() -> void:
 	_st = _bytes("sonne").to_float32_array(); _wb = _bytes("wetter"); _nb = _bytes("wolken"); _lb = _bytes("lut")
-	_mat = ShaderMaterial.new(); _mat.set_shader_parameter("streuung", _tex3("streuung", Image.FORMAT_RGBAH, 32, 80, 56, 8)); _mat.set_shader_parameter("mie", _tex3("mie", Image.FORMAT_RGBAH, 32, 80, 56, 8))
-	_mat.set_shader_parameter("wolken", _tex3("wolken", Image.FORMAT_RG8, 64, 64, 64, 2, true)); _mat.set_shader_parameter("wolken_fein", _tex3("wolken_fein", Image.FORMAT_R8, 32, 32, 32, 1, true))
-	for k in ["wetter", "mond"]:
+	_tex = {streuung = _tex3("streuung", Image.FORMAT_RGBAH, 32, 80, 56, 8), mie = _tex3("mie", Image.FORMAT_RGBAH, 32, 80, 56, 8), wolken = _tex3("wolken", Image.FORMAT_RG8, NW, NW, NW, 2, true), wolken_fein = _tex3("wolken_fein", Image.FORMAT_R8, 64, 64, 64, 1, true)}
+	for k: String in ["wetter", "mond"]:
 		var b := _bytes(k); if b.is_empty(): continue
-		var im := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, b); im.generate_mipmaps(); _mat.set_shader_parameter("wetter" if k == "wetter" else "mond_tex", ImageTexture.create_from_image(im))
-func textur(n: String) -> Texture: return _mat.get_shader_parameter(n)
+		var g := WM if k == "wetter" else 256; var im := Image.create_from_data(g, g, false, Image.FORMAT_RGBA8, b); im.generate_mipmaps(); _tex["wetter" if k == "wetter" else "mond_tex"] = ImageTexture.create_from_image(im)
+	_mat = ShaderMaterial.new(); for k: String in ["streuung", "mie", "wetter", "mond_tex"]: _mat.set_shader_parameter(k, _tex.get(k))
+	_wolken = Wolken.new(); _wolken.name = "Wolken"; add_child(_wolken); _wolken.setup(_tex, _mat)
+func textur(n: String) -> Texture: return _tex.get(n)
 
 func _umgebung() -> void:
 	_sky.sky_material = _mat; env.background_mode = Environment.BG_SKY; env.sky = _sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -125,8 +128,8 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 
 func _on_preset(n: String) -> void:
 	preset = n if STUFEN.has(n) else "hoch"; _p = STUFEN[preset].duplicate(); var R := RenderingServer
-	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 18.0, halb = false, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
-	_mat.shader = load("res://shaders/sky_haupt.gdshader" if _p.halb else "res://shaders/sky_sparsam.gdshader"); _mat.set_shader_parameter("steps", _p.wolken); _mat.set_shader_parameter("streu", 1.0 if _p.aa >= 3 and not (_soft and not _voll) else .45); _mat.set_shader_parameter("licht_fein", clampi(int(_p.gi), 0, 2) if not _soft or _voll else 0); _mat.set_shader_parameter("korn", 1.0 if _p.aa >= 3 and not (_soft and not _voll) else 0.0)
+	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 26.0, bild = 1024, kacheln = 8, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
+	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, clampi(int(_p.gi), 0, 2) if not _soft or _voll else 0); _neu = true
 	_sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
 	R.directional_shadow_atlas_set_size(_p.schatten, true); var q: int = [0, 1, 2, 3, 4][_p.weich]; R.directional_soft_shadow_filter_set_quality(q as RenderingServer.ShadowQuality); R.positional_soft_shadow_filter_set_quality(maxi(q - 1, 1) as RenderingServer.ShadowQuality)
 	for l: DirectionalLight3D in [sonne, mond]:
@@ -152,13 +155,13 @@ func _on_time(h: float) -> void:
 func _on_weather(k: String) -> void:
 	if _ev or not WETTER.has(k): return
 	if _fest != "" and k != _fest: return
-	if _soft or Engine.get_process_frames() < 120: _sofort = 3
+	if _soft or Game.in_menu or Engine.get_process_frames() < 120: sofort()
 	weather = k; _last = -1.0; _wett_t = randf_range(420.0, 1100.0)
 func wetter_fest(k: String) -> void:
 	_fest = ""; if k != "": _on_weather(k); _melden_wetter(k)
 	_fest = k
 func uhr_an(b: bool) -> void: _uhr = 1 if b else 0
-func sofort() -> void: _sofort = 3
+func sofort() -> void: _sofort = 3; _neu = true
 func sonne_richtung() -> Vector3: return _s
 func wind_vektor() -> Vector3: return wind
 func _melden_wetter(k: String) -> void:
@@ -179,17 +182,17 @@ const OFFEN := [[-12.0, 95.0], [-8.0, 60.0], [-5.0, 26.0], [-2.5, 9.5], [0.0, 4.
 static func _kurve(t: Array, x: float) -> float:
 	for i in t.size() - 1: if x < t[i + 1][0]: return lerpf(t[i][1], t[i + 1][1], clampf((x - t[i][0]) / (t[i + 1][0] - t[i][0]), 0.0, 1.0))
 	return t[-1][1]
-## Bedeckung vor der Sonne (gleiche Formel wie in shaders/sky_lib und post.gd)
+## Bedeckung vor der Sonne (gleiche Formel wie in shaders/sky_wolken form() und post.gd schatten())
 func wolkenschatten(p: Vector3, ruhe := Vector3.ZERO) -> float:
 	var d := ruhe if ruhe != Vector3.ZERO else _s; if _wb.is_empty() or d.y < .02: return 1.0
-	var k := minf(1.0 / d.y, 9.0); var q := Vector2(p.x, p.z) * .001 + _zug + Vector2(d.x, d.z) * k * (float(_w.basis) + .3 * float(_w.dicke) - .4); var u := q / 36.0 * 256.0; var ix := floori(u.x); var iy := floori(u.y); var c := 0.0
-	for j in 2: for i in 2: c += _wb[(((iy + j) & 255) * 256 + ((ix + i) & 255)) * 4] * (absf(1 - i - (u.x - ix))) * (absf(1 - j - (u.y - iy)))
-	var b: float = _w.bed; var cov := clampf((c / 255.0 - 1.0 + b) / maxf(.55 * b, .12), 0.0, 1.0); if cov <= .01: return 1.0
-	var v := Vector3(q.x / 5.2, (float(_w.basis) + .3 * float(_w.dicke)) / 3.4, q.y / 5.2) * 64.0 - Vector3.ONE * .5; var x := floori(v.x); var y := floori(v.y); var z := floori(v.z); var n := 0.0
+	var k := minf(1.0 / d.y, 9.0); var q := Vector2(p.x, p.z) * .001 + _zug + Vector2(d.x, d.z) * k * (float(_w.basis) + .15 * float(_w.dicke) - .4); var u := q / 36.0 * float(WM); var ix := floori(u.x); var iy := floori(u.y); var c := 0.0; var hg := 0.0
+	for j in 2: for i in 2: var o := (((iy + j) & (WM - 1)) * WM + ((ix + i) & (WM - 1))) * 4; var ge := absf(1 - i - (u.x - ix)) * absf(1 - j - (u.y - iy)); c += _wb[o] * ge; hg += _wb[o + 1] * ge
+	var b: float = _w.bed; var t := (c / 255.0 - 1.0 + b) / maxf(b, .3) - pow(.15 / maxf(hg / 255.0, .05), 1.7); if t < -.30: return 1.0
+	var v := Vector3(q.x / 5.2, (float(_w.basis) + .15 * float(_w.dicke)) / 3.4, q.y / 5.2) * float(NW) - Vector3.ONE * .5; var x := floori(v.x); var y := floori(v.y); var z := floori(v.z); var n := 0.0
 	for a in 8:
-		var i := a & 1; var j := (a >> 1) & 1; var l := a >> 2; var o := ((((z + l) & 63) * 64 + ((y + j) & 63)) * 64 + ((x + i) & 63)) * 2
-		n += (_nb[o] * .72 + _nb[o + 1] * .28) / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
-	return 1.0 - smoothstep(0.0, .20, (n - 1.0 + cov * .82) / (cov * .82) * float(_w.dichte)) * .94
+		var i := a & 1; var j := (a >> 1) & 1; var l := a >> 2; var o := ((((z + l) & (NW - 1)) * NW + ((y + j) & (NW - 1))) * NW + ((x + i) & (NW - 1))) * 2
+		n += (_nb[o] * .70 + _nb[o + 1] * .30) / 255.0 * absf(1 - i - (v.x - x)) * absf(1 - j - (v.y - y)) * absf(1 - l - (v.z - z))
+	return 1.0 - smoothstep(-.02, .14, (t + (n - .56) * .62) * float(_w.dichte)) * .94
 
 # ---------------------------------------------------------------- Laufend
 func _process(dt: float) -> void:
@@ -210,13 +213,16 @@ func _process(dt: float) -> void:
 	_zug += Vector2(wind.x, wind.z) * dt * .0022 * (1.0 + 2.0 / maxf(float(_w.wind), 1.0))
 	var ug := cp.y < -30.0; _innen = move_toward(_innen, 1.0 if ug else 0.0, 1.0 if _sofort > 0 or ug != (_innen > .5) else dt * 2.0)
 	_gewitter(dt)
-	RenderingServer.global_shader_parameter_set("himmel_zeit", Vector4(_zug.x + cp.x * .001, _zug.y + cp.z * .001, fmod(_sek, 4000.0), float(Engine.get_process_frames() % 64)))
 	RenderingServer.global_shader_parameter_set("himmel_blitz", Vector4(_bl_dir.x, _bl_dir.y, _bl_dir.z, _bl))
 	RenderingServer.global_shader_parameter_set("wind", Vector3(wind.x, 0, wind.z) * .28); RenderingServer.global_shader_parameter_set("wetness", naesse)
 	var g := Geo.height(cp.x, cp.z); _grund = lerpf(_grund, g, 1.0 if _sofort > 0 else 1.0 - exp(-dt * .7))
 	var s := wolkenschatten(cp); schatten_hier = lerpf(schatten_hier, s, 1.0 if _sofort > 0 else 1.0 - exp(-dt * 1.6))
 	_last -= dt
 	if _last <= 0.0 or _sofort > 0: _last = .45; _stimmung(cp)
+	var ver := _zug + Vector2(cp.x, cp.z) * .001
+	if _neu: _neu = false; _wolken.voll(_werte, ver)
+	else: _wolken.bild(_werte, ver, dt <= 0.0 or _innen > .5)
+	RenderingServer.global_shader_parameter_set("himmel_zeit", Vector4(ver.x, ver.y, fmod(_sek, 4000.0), _wolken.anteil))
 	_licht_energie(); if post: post.bild(dt, cam)
 	if wfx: wfx.bild(dt, cam)
 	_attr.auto_exposure_speed = clampf(.6 / maxf(get_process_delta_time(), .004), 1.1, 60.0) if _hell_z > 0 else 1.1;      # Tempo mal Bildzeit muss unter 1 bleiben, sonst schwingt es ueber
@@ -244,7 +250,7 @@ func _stimmung(cp: Vector3) -> void:
 	var bodenl := (Vector3(.105, .115, .062) * (L * maxf(_s.y, 0.0) * float(_w.sonne) + himmel) + Vector3(.020, .016, .010) * nacht * .6)
 	var sw := Vector3(c.r, c.g, c.b) * kraft / PI * 1.25; var hz := _horizont(kraft)
 	var dunst: Vector3 = hz.lerp(Vector3.ONE * (hz.x + hz.y + hz.z) / 3.0 * Vector3(.975, 1.0, 1.03), maxf(.55 + .35 * float(_w.dunst), .94 * float(_w.decke))) * lerpf(1.0, 1.0 - .55 * float(_w.dunkel), 1.0); dunst = dunst.lerp(Vector3(.022, .020, .018), nacht * .8)
-	var P := func(n: String, v: Variant) -> void: _mat.set_shader_parameter(n, v)
+	var P := func(n: String, v: Variant) -> void: _mat.set_shader_parameter(n, v); _werte[n] = v
 	P.call("sonne", _s); P.call("mond", _m); P.call("kraft", kraft * lerpf(1.0, .55, bed * float(_w.dunkel))); P.call("sonne_wolke", sw); P.call("mondlicht", mk); P.call("himmel_mittel", himmel.lerp(Vector3.ONE * grau, .25)); P.call("boden", bodenl); P.call("dunst_farbe", dunst); P.call("dunst", _w.dunst); P.call("nacht", nacht)
 	P.call("bedeckung", _w.bed); P.call("dichte", _w.dichte); P.call("basis", _w.basis); P.call("dicke", _w.dicke); P.call("schleier", _w.schleier); P.call("wolken_dunkel", _w.dunkel); P.call("decke", _w.decke); P.call("sterne_an", smoothstep(.45, 1.0, nacht) * (1.0 - bed)); P.call("kam_hoehe", .40 + clampf(cp.y, 0.0, 400.0) * .001)
 	# Fuellicht: Schatten bleiben lesbar

@@ -44,7 +44,7 @@ def bauen():
     for g,m,b in fe:q.add(g,m,b*.9)
     q.add(K,'fell',1.);n('deko__fuchsschwanz__schweif',q,'deko__fuchsschwanz',ao=False)
     p,hu=E.wuerfel();n('deko__wuerfel')
-    for g,m,b in hu:p.add(g,m,b)
+    for g,m,b in hu:p.add(g,m,b*.9)      # > .95 waere eine Straehnenkarte
     n('deko__wuerfel__a',p,'deko__wuerfel',ao=False)
     # ---- Extras
     p,r=E.turbo();n('extra__turbo',p);x=n('extra__turbo__rad',None,'extra__turbo',E.TC);x.add(r.xf(t=E.TC));x.build()

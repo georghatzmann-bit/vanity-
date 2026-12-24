@@ -50,13 +50,38 @@ def nimm(A, F, w):
     us, iv = np.unique(F[w], return_inverse=True); return [A['POSITION'][us].astype(float), A['NORMAL'][us].astype(float), iv.reshape(-1, 3), A['TEXCOORD_0'][us].astype(float), A['TEXCOORD_1'][us].astype(float), A['COLOR_0'][us].astype(float)]
 def zusammen(a, b): n = len(a[0]); return [np.concatenate([a[i], b[i] + (n if i == 2 else 0)]) for i in range(6)]
 
+def schneide(A, F, wahl, poly):
+    """Dreiecke aus wahl genau entlang des Umrisses poly (z, y) teilen, damit die Tuer eine glatte Kante bekommt"""
+    P = A['POSITION'].astype(float); W = np.where(wahl)[0]; t = P[F[W]][:, :, [2, 1]]; d = shapely.polygons(np.concatenate([t, t[:, :1]], 1)); lin = poly.exterior; shapely.prepare(lin)
+    tr = shapely.intersects(lin, d) & (shapely.area(d) > 1e-8); weg = np.zeros(len(F), bool); neu = {k: [v] for k, v in A.items()}; nf = []; n = len(P); zahl = 0
+    for i, g in zip(W[tr], d[tr]):
+        ein = g.intersection(poly); aus = g.difference(poly)
+        if min(ein.area, aus.area) < 1e-8: continue
+        e = P[F[i]]; a, b, c = e[:, [2, 1]]; det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); stueck = []
+        for h in (ein, aus):
+            for q in shapely.get_parts(shapely.constrained_delaunay_triangles(h)):
+                v = np.array(q.exterior.coords)[:3]
+                if ((v[1, 0] - v[0, 0]) * (v[2, 1] - v[0, 1]) - (v[2, 0] - v[0, 0]) * (v[1, 1] - v[0, 1])) * det < 0: v = v[::-1]
+                stueck.append(v)
+        if not stueck: continue
+        v = np.concatenate(stueck); w1 = ((v[:, 0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (v[:, 1] - a[1])) / det; w2 = ((b[0] - a[0]) * (v[:, 1] - a[1]) - (v[:, 0] - a[0]) * (b[1] - a[1])) / det; w = np.stack([1 - w1 - w2, w1, w2], 1)
+        for k in A:
+            x = w @ A[k][F[i]].astype(float)
+            if k == 'NORMAL': x /= np.linalg.norm(x, axis=1, keepdims=True) + 1e-9
+            if k == 'TEXCOORD_1': x[:] = A[k][F[i][0]]
+            neu[k].append(x.astype(A[k].dtype))
+        nf.append(np.arange(n, n + len(v)).reshape(-1, 3)); n += len(v); weg[i] = True; zahl += 1
+    print('Dreiecke an der Tuerfuge geteilt:', zahl); return {k: np.concatenate(v) for k, v in neu.items()}, np.concatenate([F[~weg]] + nf)
+
 def baue():
     tuer, dlo = umrisse(); quelle = lade(os.path.join(MOD, 'autos', 'streife.glb')); info = json.load(open(os.path.join(MOD, 'autos', 'autos.json')))['streife']; bug = info['bug']
     tz = shapely.affinity.translate(tuer, -bug, 0); dz = shapely.affinity.translate(dlo, -bug, 0); teile = dict((m, (A, F)) for m, A, F in quelle['koerper_0']); A, F = teile['auto']; P = A['POSITION'].astype(float); c = P[F].mean(1); M = np.rint(A['TEXCOORD_1'][F[:, 0], 0]).astype(int); K = np.rint(A['TEXCOORD_1'][F[:, 0], 1]).astype(int)
     lang = np.linalg.norm(P[F] - P[np.roll(F, 1, 1)], axis=2).max(1); fl = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1) / 2
     faden = (P[F][:, :, 1].min(1) < .05) | ((lang > .30) & (fl / lang < .0009))                                                  # Fadendreiecke zum Schatteneck
     print('Fadendreiecke entfernt:', int(faden.sum()))
-    tief = np.interp(c[:, 1], [.0, .88, .93, 1.1, 1.4], [.795, .795, .70, .60, .535])
+    TIEF = ([.0, .88, .93, 1.1, 1.4], [.795, .795, .70, .60, .535]); F = F[~faden]; c = P[F].mean(1); spie = (c[:, 0] > .945) & (c[:, 1] > .80) & (c[:, 1] < 1.25)
+    A, F = schneide(A, F, (c[:, 0] > np.interp(c[:, 1], *TIEF)) & ~spie, tz); P = A['POSITION'].astype(float); c = P[F].mean(1); M = np.rint(A['TEXCOORD_1'][F[:, 0], 0]).astype(int); K = np.rint(A['TEXCOORD_1'][F[:, 0], 1]).astype(int); faden = np.zeros(len(F), bool)
+    tief = np.interp(c[:, 1], *TIEF)
     ist = shapely.contains_xy(tz.buffer(.0005), c[:, 2], c[:, 1]) & (c[:, 0] > tief) & ~faden; spie = (c[:, 0] > .945) & (c[:, 1] > .80) & (c[:, 1] < 1.25); ist |= spie & ~faden
     blau = (M == 22) & (c[:, 1] > 1.3); anz = (M == 32) & (K == 6); rest = ~ist & ~blau & ~anz & ~faden
     # Aussenhaut der Tuer als Funktion x(z, y)
@@ -85,7 +110,7 @@ def baue():
     T.kasten((xi - .065, .655, z0 + .30), (xi + .02, .705, z0 + .86), 9, .02); T.kasten((xi - .05, .705, z0 + .52), (xi - .015, .722, z0 + .78), 2, .006); T.kasten((xi - .055, .36, z0 + .16), (xi + .02, .47, z0 + .78), 2, .018); T.kasten((xi - .02, .80, z0 + .34), (xi + .005, .825, z0 + .46), 4, .006); T.kasten((xi - .012, .40, z0 + .11 - .02), (xi + .02, .54, z0 + .13), 11, .004)
     # Einstiegsleiste und Schloss am Rahmen
     B.kasten((.70, .275, z0 + .12), (.845, .298, z0 + 1.02), 11, .006, .7)
-    G, GF = teile['auto_glas']; gp = G['POSITION'].astype(float); gc = gp[GF].mean(1); gt = shapely.contains_xy(tz, gc[:, 2], gc[:, 1]) & (gc[:, 0] > .5)
+    G, GF = teile['auto_glas']; gc = G['POSITION'].astype(float)[GF].mean(1); G, GF = schneide(G, GF, gc[:, 0] > .5, tz); gp = G['POSITION'].astype(float); gc = gp[GF].mean(1); gt = shapely.contains_xy(tz, gc[:, 2], gc[:, 1]) & (gc[:, 0] > .5)
     s = np.array([float(x_([(z0 + .02, .60)])[0]) - .045, 0, z0 + .012]); print('Scharnier', s.round(3), 'Tuerdreiecke', int(ist.sum()), 'Glas', int(gt.sum()))
     kn = []
     def knoten(name, listen, trans=None, eltern=None):

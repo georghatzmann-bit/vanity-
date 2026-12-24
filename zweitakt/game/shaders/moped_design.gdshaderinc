@@ -24,14 +24,14 @@ varying vec3 dsg_n;
 // Muss ein Makro sein: Varyings duerfen nur direkt in vertex() gesetzt werden, nicht in eigenen Funktionen
 #define dsg_vertex(v, n) dsg_p = vec3((v).x, dsg_lage.z * (v).y - dsg_lage.w * (v).z + dsg_lage.x, -(dsg_lage.w * (v).y + dsg_lage.z * (v).z + dsg_lage.y)) * 1000.0; dsg_n = vec3((n).x, dsg_lage.z * (n).y - dsg_lage.w * (n).z, -(dsg_lage.w * (n).y + dsg_lage.z * (n).z))
 
-struct Dsg { vec3 farbe; float deck; float rauh; float metall; float klar; vec3 glut; vec2 rel; };
+struct Dsg { vec3 farbe; float deck; float rauh; float metall; float klar; vec3 glut; vec2 rel; float nr; };
 
 float dsg_kante(float v, float px) { return clamp((v - 0.5) * 32.0 / px + 0.5, 0.0, 1.0); }
 vec4 dsg_lesen(vec2 hs) { return texture(dsg_maske, vec2(hs.x / 1300.0 + 0.5, 0.5 - hs.y / 650.0)); }
 vec4 dsg_drei(sampler2D t, vec3 p, vec3 g, float m) { return texture(t, p.zy * m) * g.x + texture(t, p.zx * m + 0.37) * g.y + texture(t, p.xy * m + 0.71) * g.z; }
 
 Dsg dsg_malen(vec2 uv, vec4 col, vec3 lack) {
-	Dsg g; g.farbe = lack; g.deck = 0.0; g.rauh = 0.42; g.metall = 0.0; g.klar = 1.0; g.glut = vec3(0.0); g.rel = vec2(0.0);
+	Dsg g; g.farbe = lack; g.deck = 0.0; g.rauh = 0.42; g.metall = 0.0; g.klar = 1.0; g.glut = vec3(0.0); g.rel = vec2(0.0); g.nr = 0.0;
 	vec3 n = normalize(dsg_n); vec3 b = pow(abs(n), vec3(5.0)); b /= b.x + b.y + b.z;
 	float ax = abs(dsg_p.x);
 	float roll = max(0.0, dsg_kasten.w - ax) * dsg_kasten.z;
@@ -95,10 +95,10 @@ Dsg dsg_malen(vec2 uv, vec4 col, vec3 lack) {
 			float v = textureGrad(dsg_glyphen, (c + vec2(mod(id, 8.0), floor(id / 8.0))) / vec2(8.0, 5.0), gx * vec2(1.0, -1.0) / vec2(8.0, 5.0), gy * vec2(1.0, -1.0) / vec2(8.0, 5.0)).r;
 			zi = max(zi, clamp((v - 0.5) * 20.0 * (H / 92.0) / p + 0.5, 0.0, 1.0));
 		}
-		g.farbe = mix(g.farbe, mix(dsg_nr_feld, dsg_nr_farbe, max(zi, ring)), feld); g.deck = max(g.deck, feld); g.rauh = mix(g.rauh, 0.40, feld); g.metall *= 1.0 - feld; g.klar = mix(g.klar, 1.0, feld); g.glut *= 1.0 - feld; g.rel *= 1.0 - feld;
+		g.farbe = mix(g.farbe, mix(dsg_nr_feld, dsg_nr_farbe, max(zi, ring)), feld); g.nr = feld; g.deck = max(g.deck, feld); g.rauh = mix(g.rauh, 0.40, feld); g.metall *= 1.0 - feld; g.klar = mix(g.klar, 1.0, feld); g.glut *= 1.0 - feld; g.rel *= 1.0 - feld;
 	}
 	return g;
 }
 
 // benutzt aus dem Lack-Shader: farbe, dreck, matt, s (Dreck in Fugen), ao, da (Abziehbild)
-#define DSG_FRAGMENT if (dsg_art > 0 || dsg_nummer.w > 0.5) { Dsg g = dsg_malen(UV, COLOR, farbe); float gd = g.deck * (1.0 - da); float gs = gd * (1.0 - s); ALBEDO = mix(ALBEDO, mix(g.farbe, dreck, s) * mix(0.55, 1.0, smoothstep(0.0, 0.8, ao)), gd); METALLIC = mix(METALLIC, g.metall, gs); ROUGHNESS = mix(ROUGHNESS, mix(g.rauh, 0.62, matt), gs); CLEARCOAT = mix(CLEARCOAT, g.klar * (1.0 - matt * 0.93) * mix(0.35, 1.0, ao), gs); EMISSION = g.glut * gs; NORMAL_MAP = mix(NORMAL_MAP, vec3(clamp(0.5 + g.rel * 0.5, vec2(0.0), vec2(1.0)), 1.0), gs); }
+#define DSG_FRAGMENT if (dsg_art > 0 || dsg_nummer.w > 0.5) { Dsg g = dsg_malen(UV, COLOR, farbe); float gd = mix(g.deck * (1.0 - da), 1.0, g.nr); float gs = gd * (1.0 - s); ALBEDO = mix(ALBEDO, mix(g.farbe, dreck, s) * mix(0.55, 1.0, smoothstep(0.0, 0.8, ao)), gd); METALLIC = mix(METALLIC, g.metall, gs); ROUGHNESS = mix(ROUGHNESS, mix(g.rauh, 0.62, matt), gs); CLEARCOAT = mix(CLEARCOAT, g.klar * (1.0 - matt * 0.93) * mix(0.35, 1.0, ao), gs); EMISSION = g.glut * gs; NORMAL_MAP = mix(NORMAL_MAP, vec3(clamp(0.5 + g.rel * 0.5, vec2(0.0), vec2(1.0)), 1.0), gs); }

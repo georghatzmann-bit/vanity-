@@ -37,7 +37,7 @@ func _run() -> void:
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
 ## Reihenfolge ohne --only (test_wheelie.gd erbt alles und hat eine eigene Liste)
-func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "stoppie", "burnout", "drift", "bordstein", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "sozius", "hang", "schwalbe", "zufall"]
+func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "gastippen", "stoppie", "burnout", "drift", "bordstein", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "sozius", "hang", "schwalbe", "zufall"]
 
 func ok(name: String, cond: bool, info := "") -> void:
 	checks += 1; if not cond: fails += 1
@@ -73,7 +73,7 @@ func _terrain() -> void:
 # --- Hilfen ----------------------------------------------------------------------------------------------------------------
 func mount(set_name: String, bike := "s51", assist := 0.6, auto := true) -> Dictionary:
 	var c: Dictionary = game.stock_config(bike); for id in SETS[set_name]: c.parts[game.part(id).slot] = id
-	game.settings.assist = assist; game.settings.auto_shift = auto; b.setup(c); b.assist = assist; b.motor.auto = auto; return c
+	game.settings.assist = assist; game.settings.auto_shift = auto; game.settings.kupplung_echt = false; b.setup(c); b.assist = assist; b.motor.auto = auto; return c
 
 func place(x: float, z: float, yaw := 0.0, y := 0.0) -> void:
 	b.drive = {gas = 0.0}; b.st.crashed = false; b.wet = 0.0; b.nitro_fill = 1.0
@@ -215,6 +215,22 @@ func t_wheelie_lenken() -> void:
 	await sim(3.0, func(_t): b.drive = {gas = 0.75, lenk = 0.7, hinten = 1.0 if b.st.pitch < 0.5 else 0.0}; f.a += -b._w.y / 120.0; f.lean = maxf(f.lean, b.st.lean); f.up += 1 if b.st.wheelie else 0; return b.st.crashed)
 	ok("Kurve im Wheelie", not b.st.crashed and f.a > 0.35 and f.up > 240, "Drehung %.0f°, Schraeglage %.0f°, %.0f %% der Zeit oben" % [deg(f.a), deg(f.lean), f.up / 3.6])
 	print("   ", y0, last)
+
+## Tastatur: Tempo halten heisst W tippen (0 oder 100 % Gas). Die Automatik darf dabei nicht hin und her schalten
+func t_gastippen() -> void:
+	for bk in ["s51", "schwalbe", "star", "sr50"]:
+		for k in ["serie", "siebz", "ende"]:
+			var schlimm := 0; var um_alle := 0; var viel := 0; var info := ""
+			for x in [[30, 0.4, 0.4], [30, 1.0, 1.0], [30, 2.0, 1.0], [38, 0.3, 0.3], [20, 0.6, 0.3], [45, 0.5, 0.5]]:
+				mount(k, bk); await place(0, 3900); launch(x[0] / 3.6); var o := {g = b.motor.gear, l = 0, n = 0, um = 0}
+				await sim(12.0, func(t):
+					b.drive = {gas = 1.0 if fmod(t, x[1] + x[2]) < x[1] else 0.0, hinten = -0.5}; var g: int = b.motor.gear
+					if g != o.g: var d := signi(g - o.g); o.um += int(o.l != 0 and d != o.l); o.l = d; o.n += 1; o.g = g
+					return false)
+				schlimm = maxi(schlimm, o.um); um_alle += o.um; viel = maxi(viel, o.n); info += "%d " % o.n
+			ok("%s %s: Gastaste tippen, kein Pendeln" % [bk, k], schlimm <= 1 and um_alle <= 2 and viel <= 5, "Wechsel in 12 s: %s, Umkehrungen zusammen %d" % [info, um_alle])
+	mount("siebz"); await place(0, 0); launch(45 / 3.6); b.motor.gear = 4; b.motor.w = b.wr.w * b.motor.gears[4]; b.drive = {gas = 0.3}; await sim(1.0, func(_t): return false); var g1: int = b.motor.gear
+	b.drive = {gas = 1.0}; var t := await sim(2.5, func(_t): return b.motor.gear < g1); ok("Vollgas im zu hohen Gang schaltet runter", g1 == 4 and b.motor.gear < g1 and t < 1.6, "Gang %d -> %d nach %.1f s" % [g1, b.motor.gear, t])
 
 func t_ueberschlag() -> void:
 	var o := await _wheelie("ende", 6.0, 0.0, 0.6, false); ok("Ueberziehen kippt nach hinten", b.st.crashed and b.crash.reason in ["ueberschlag", "kopf"], "max %.0f°, Grund %s" % [deg(o.ang), b.crash.reason])

@@ -21,7 +21,7 @@ var w: AnimatableBody3D
 var auto: RefCounted                               ## Karosserie (police_auto.gd)
 var beamte: Array = []                             ## [Fahrer, Beifahrer]
 var blau := [0.0, 0.0]                             ## Helligkeit rechts, links (0..1)
-var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
+var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _lampen: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
 var _horn: AudioStreamPlayer3D; var _motor: AudioStreamPlayer3D; var _rollen: AudioStreamPlayer3D; var _quietsch: AudioStreamPlayer3D
 var _t := 0.0; var _bl_t := 0.0; var _drehz := 800.0; var _gang := 1; var _nacht := 0.0; var _hv := 0.0; var _d := 999.0; var _bremst := false
 var _z := "drin"                                   ## drin | raus | hin | da | zeigt | zurueck | rein
@@ -37,7 +37,9 @@ func setup(wagen: AnimatableBody3D) -> void:
 	for i in 4:
 		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); m.mesh = q; var sm := ShaderMaterial.new(); sm.shader = BLEND; sm.set_shader_parameter("farbe", Vector3(.10, .32, 1.0)); sm.set_shader_parameter("gerichtet", 0.0 if i < 2 else .85); sm.set_shader_parameter("groesse", 1.25 if i < 2 else .55); sm.set_shader_parameter("strahlen", 1.4); m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 6.0
 		var s := 1.0 if i % 2 == 0 else -1.0; m.position = Vector3(s * bp.x, bp.y, bp.z) if i < 2 else Vector3(s * gp.x, gp.y, gp.z - .03); m.visible = false; add_child(m); _blend.append(m)
-	_schein = SpotLight3D.new(); _schein.position = Vector3(0, .72, -2.2); _schein.rotation.x = deg_to_rad(-3.2); _schein.spot_range = 46.0; _schein.spot_angle = 42.0; _schein.spot_attenuation = .8; _schein.spot_angle_attenuation = .8; _schein.light_color = Color(1, .965, .90); _schein.light_volumetric_fog_energy = .7; _schein.visible = false; _schein.distance_fade_enabled = true; _schein.distance_fade_begin = 120.0; _schein.distance_fade_length = 40.0
+	for s: float in [1.0, -1.0]:                       # Blendung der beiden Scheinwerfer, wenn man hineinsieht
+		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); m.mesh = q; var sm := ShaderMaterial.new(); sm.shader = BLEND; sm.set_shader_parameter("farbe", Vector3(1.0, .95, .86)); sm.set_shader_parameter("gerichtet", .9); sm.set_shader_parameter("groesse", .62); sm.set_shader_parameter("strahlen", 1.0); m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(s * .71, .665, -2.24); m.visible = false; add_child(m); _lampen.append(m)
+	_schein = SpotLight3D.new(); _schein.position = Vector3(0, .72, -2.2); _schein.rotation.x = deg_to_rad(-3.2); _schein.spot_range = 46.0; _schein.spot_angle = 42.0; _schein.spot_attenuation = .8; _schein.spot_angle_attenuation = .8; _schein.light_color = Color(1, .965, .90); _schein.light_volumetric_fog_energy = .7; _schein.light_specular = .2; _schein.visible = false; _schein.distance_fade_enabled = true; _schein.distance_fade_begin = 120.0; _schein.distance_fade_length = 40.0
 	if ResourceLoader.exists("res://assets/models/bikes/tex/kegel.png"): _schein.light_projector = load("res://assets/models/bikes/tex/kegel.png")
 	add_child(_schein)
 	_rueck = OmniLight3D.new(); _rueck.position = Vector3(0, .85, 2.45); _rueck.light_color = Color(1, .05, .02); _rueck.omni_range = 3.4; _rueck.light_specular = .1; _rueck.visible = false; add_child(_rueck)
@@ -71,7 +73,7 @@ func _blaulicht(dt: float) -> void:
 		if w.sonder: for b: Array in BLITZE: if t >= b[0] and t < b[0] + b[1]: an = 1.0
 		blau[i] = an if an > blau[i] else lerpf(blau[i], an, 1.0 - exp(-dt * 34.0))                    # LED: sofort an, ganz kurzes Nachglimmen
 		if blau[i] < .004: blau[i] = 0.0
-	var nah := _d < LICHT_WEIT; var tag := lerpf(.09, 1.0, _nacht)                    # am hellen Tag sieht man fast nur die Hauben selbst
+	var nah := _d < LICHT_WEIT; var tag := lerpf(.045, 1.0, _nacht)                    # am hellen Tag sieht man fast nur die Hauben selbst
 	for i in 2:
 		var x: float = blau[i]; _licht[i].visible = nah and x > .01; _licht[i].light_energy = x * 5.5 * tag; _wand[i].visible = nah and x > .01 and _d < 110.0; _wand[i].light_energy = x * 26.0 * tag; _wand[i].shadow_enabled = _d < 45.0 and _nacht > .3 and int(Game.settings.get("quality", 2)) >= 2
 	for i in 4: var x: float = blau[i % 2] if i < 2 else blau[1 - i % 2]; _blend[i].visible = x > .01; if x > .01: (_blend[i].material_override as ShaderMaterial).set_shader_parameter("staerke", x * (lerpf(1.6, 3.4, _nacht) if i < 2 else lerpf(.8, 1.6, _nacht)))
@@ -79,6 +81,7 @@ func _blaulicht(dt: float) -> void:
 
 func _leuchten(dt: float) -> void:
 	var an: bool = not w.parken or w.sonder; var licht: bool = an and (_nacht > .12 or w.sonder); _schein.visible = licht and _nacht > .05 and _d < 160.0; _schein.light_energy = 13.0 * _nacht; _schein.shadow_enabled = _d < 35.0
+	for m in _lampen: m.visible = licht and _d < 220.0; if m.visible: (m.material_override as ShaderMaterial).set_shader_parameter("staerke", lerpf(.35, 2.6, _nacht))
 	_bremst = w.bremse > .12 and an; _rueck.visible = _d < 60.0 and _nacht > .1 and (licht or _bremst); _rueck.light_energy = (1.0 if _bremst else .22) * _nacht
 	var bv: int = w.blinker; auto.sonder(w.sonder); auto.leuchten(licht, an, _bremst, bv == -1 or bv == 2, bv == 1 or bv == 2, w.v < -.05)
 	auto.anzeige(("STOP" if fposmod(_t, 2.2) < 1.3 else "FOLGEN") if bool(w.get_meta("kelle", false)) or w.sonder and _z != "drin" else "")

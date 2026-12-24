@@ -15,6 +15,10 @@ def liegend(b,n,cx,cy,w,z,rz=0.,art=MATT,c=(1,1,1)):
     """Bild flach auf dem Boden"""
     u0,v0,u1,v1,a=BD[n];h=w/a
     with b.at(T(cx,cy,z,rz)):b.poly([(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)],'shop_bild',(*c,art),uv=[(u0,-v1),(u1,-v1),(u1,-v0),(u0,-v0)])
+def scheibe(b,n,cx,cy,r,z,k=1.,art=MATT,c=(1,1,1)):
+    """rundes Bild flach auf dem Boden; k = Anteil des Bildes, der genutzt wird (Rand abschneiden)"""
+    u0,v0,u1,v1,_=BD[n];A=[q*math.pi/32 for q in range(64)];um,vm,du,dv=(u0+u1)/2,(v0+v1)/2,(u1-u0)/2*k,(v1-v0)/2*k
+    with b.at(T(cx,cy,z)):b.poly([(r*math.cos(q),r*math.sin(q),0) for q in A],'shop_bild',(*c,art),uv=[(um+du*math.cos(q),-(vm-dv*math.sin(q))) for q in A])
 def flagge(b,n,x,y,z,h,w=1.15,rz=0.,c=srgb('#d6d8da')):
     """Fahnenmast mit Hochformat-Fahne aus shop_bilder"""
     with b.at(T(x,y,z,rz)):

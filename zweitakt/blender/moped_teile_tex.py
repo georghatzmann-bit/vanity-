@@ -207,11 +207,11 @@ def neon():
     dsg('neon',r.m(),g.m())
 def heimsheim():
     """Schriftzug auf dem Tank, Dorf mit Schloss auf dem Seitendeckel. Schrift liegt bei x 88 +-175, y 128 +-36 (wird links gespiegelt)"""
-    r=Bild();g=Bild();h=56;f=ImageFont.truetype(IB,int(h*K*1.375));s='HEIMSHEIM';w=sum(f.getlength(c) for c in s)-8*1.0*K;t=Image.new('L',(int(w+8*K),int(110*K)),0);d=ImageDraw.Draw(t);cx=4*K
-    for c in s:d.text((cx,t.height/2),c,font=f,fill=255,anchor='lm');cx+=f.getlength(c)-1.0*K
-    a=np.asarray(t).copy();z=-(np.arange(t.height)/K-55);     # Tempo-Schlitze unten
-    for y0,b in((-10,3.0),(-17,4.4)):a[(z<y0+b/2)&(z>y0-b/2)]=0
-    t=Image.fromarray(a);o=r.p([(88-t.width/K/2,128+55)])[0];r.im.paste(255,(int(o[0]),int(o[1])),t)
+    r=Bild();g=Bild();S='HEIMSHEIM';SP=4.2*K;h=56.
+    for _ in range(4):f=ImageFont.truetype(IB,int(h*K*1.375));w=sum(f.getlength(c) for c in S)+8*SP;h*=344*K/w      # Laufweite so gross, dass die Buchstaben im Abstandsfeld getrennt bleiben
+    t=Image.new('L',(int(w+8*K),int(110*K)),0);d=ImageDraw.Draw(t);cx=4*K
+    for c in S:d.text((cx,t.height/2),c,font=f,fill=255,anchor='lm');cx+=f.getlength(c)+SP
+    o=r.p([(88-t.width/K/2,128+55)])[0];r.im.paste(255,(int(o[0]),int(o[1])),t)
     g.band([(760,82),(250,82),(-150,82)],7);g.band([(760,70),(250,70),(-150,70)],2.6)
     # Dorf: Haeuser, Schloss, Kirche; unten durchlaufende Flaeche
     y0=-150;D=g.d;o=g.p([(-148,y0)])[0];burg(D,o[0],o[1],122*K,255,0)

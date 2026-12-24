@@ -65,11 +65,14 @@ def turbo():
     # Verdichter (aussen, Alu) und Turbine (innen, heisser Guss)
     g,ce,ct=schnecke(30,8,17.5,-14,'alu',None,rad(200),40);p.add(g.xf(t=TC),'alu');p.add(rev([(46,-24),(46,-6),(40,-3),(0,-3)],28).xf(aim((1,0,0)),TC),'alu')
     p.add(lathe([(24,14),(24,48),(27,52),(30,52),(31,47),(28,40),(28,22),(38,12),(38,4)],30,1,40).xf(aim((-1,0,0)),TC).flip(),'alu')
-    g,te,tt=schnecke(27,8,17,34,'heiss',None,rad(80),30);p.add(g.xf(t=TC),'heiss',.75);p.add(rev([(0,8),(40,8),(40,30),(38,38),(20,42),(0,42)],26).xf(aim((1,0,0)),TC),'heiss',.6)
+    g,te,tt=schnecke(27,8,17,34,'heiss',None,rad(-138),22);p.add(g.xf(t=TC),'heiss',.75);p.add(rev([(0,8),(40,8),(40,30),(38,38),(20,42),(0,42)],26).xf(aim((1,0,0)),TC),'heiss',.6)
     p.add(rev([(15,-3),(24,-3),(24,4),(16,8),(16,14),(24,18),(24,22)],22).xf(aim((1,0,0)),TC),'motor');p.add(ring(TC+[13,0,0],(1,0,0),41,3.0,30,6),'stahl')
     for k in range(6):a=k*np.pi/3;p+=bolt(4,7,3,washer=False).xf(aim((-1,0,0)),TC+[-6-20+18,43*math.cos(a),43*math.sin(a)]) if 0 else bolt(4,7,3,washer=False).xf(aim((-1,0,0)),TC+[-8,41*math.cos(a),41*math.sin(a)])
     # Abgas: vom Kruemmer (vorn Mitte) in die Turbine, Hosenrohr nach hinten unten
-    ein=TC+te;p.add(tube(spline([ein-tt*4,ein+tt*26,(-96,150,40) if 0 else ein+tt*52+[18,2,-4],(-40,150,96),(-4,142,104)],26),14.5,14,caps='flat'),'heiss',.9);p.add(lathe([(13,-3),(22,-3),(22,3),(13,3)],22,.7,50,closed_prof=True).xf(aim((1,-.1,.1)),(-6,142,104)),'stahl')
+    # Zulauf am Kruemmer: Sattel mit zwei Schellen sitzt vorn am Rohr (Kruemmerachse bei (4,122,-16), Radius 14), daneben Flansch der Turbine
+    ein=TC+te;p.add(tube(spline([ein-tt*4,ein+tt*16,(-104,112,-14),(-62,121,-24),(7,118,-17)],24),list(np.interp(np.arange(24),[0,18,23],[14.5,14.2,12.8])),14,caps=None),'heiss',.9);p.add(lathe([(13,-4),(23,-4),(23,4),(13,4)],22,.7,50,closed_prof=True).xf(aim(tt),ein+tt*6),'stahl')
+    p.add(lathe([(13,-3.5),(21,-3.5),(21,3.5),(13,3.5)],22,.7,50,closed_prof=True).xf(aim((1,0,.12)),(-26,119.6,-20)),'stahl')
+    for a in range(4):b=a*np.pi/2+.78;p+=bolt(4,6,3,washer=False).xf(aim(-tt),ein+tt*2+aim(tt)@V3([19*math.cos(b),19*math.sin(b),0]))
     q=[TC+[40,0,0],TC+[62,-2,-6],TC+[60,-40,-60],TC+[34,-120,-104],TC+[10,-190,-112]];p.add(tube(spline(q,24),16.5,16,caps=None),'heiss',.35);e=V3(q[-1]);p.add(tube([e+[2,8,0],e+[-14,-62,4]],[16.5,20],16,caps=None),'chrom');q_=tube([e+[2,8,0],e+[-14,-62,4]],[14.8,18.6],16,caps=None).flip();p.add(q_,'heiss',.5);p.add(ring(e+[-14,-62,4],(-16,-70,4),19.3,.9,22,5),'chrom')
     p.add(lathe([(15.5,-3),(24,-3),(24,3),(15.5,3)],22,.7,50,closed_prof=True).xf(aim((1,0,0)),TC+[42,0,0]),'stahl')
     # Ladeluft: Verdichterausgang -> hoch, hinter dem Zylinder zum Vergaser
@@ -95,7 +98,7 @@ def duese():
     """-> (Triebwerk, Schaufelrad, Flamme). Einlauf vorn (+y), Schubduese hinten"""
     p=P();n=36;f=lambda y:DC+[0,y,0];Mx=aim((0,1,0))   # z lokal = vorwaerts
     p.add(rev([(74,150),(78,196),(82,208),(89,213),(95,208),(97,196),(97,120),(97,116)],n).xf(Mx,DC).flip(),'alu')                     # Einlauflippe
-    p.add(rev([(97,116),(94,114),(94,60),(97,58),(97,52),(94,50),(94,-70),(97,-72),(97,-80),(92,-84),(80,-150),(66,-196)],n).xf(Mx,DC).flip(),'lack')
+    p.add(rev([(97,116),(94,114),(94,60),(97,58),(97,52),(94,50),(94,34),(94,22),(94,-10),(94,-42),(94,-54),(94,-70),(97,-72),(97,-80),(92,-84),(90,-95),(80,-150),(66,-196)],n).xf(Mx,DC).flip(),'lack')
     p.add(rev([(74,150),(74,-60),(56,-150),(56,-214),(49,-246),(51,-250),(54,-246),(67,-204),(66,-196)],n).xf(Mx,DC),'heiss',lambda c:np.clip((-(c[...,1]-DC[1])-60)/170,0,1))
     p.add(rev([(20,-40),(24,-100),(22,-180),(0,-232)][::-1],20).xf(Mx,DC),'heiss',.95);p.add(rev([(74,128),(20,128)],n).xf(Mx,DC) if 0 else rev([(74,20),(20,20)],24).xf(Mx,DC),'schwarz')
     for i in range(9):   # Leitschaufeln

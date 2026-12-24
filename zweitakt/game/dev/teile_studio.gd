@@ -1,7 +1,7 @@
 extends SceneTree
 ## Studioaufnahmen des Teile-Bausatzes.
 ##   tools/run.sh 1600x900 --script res://dev/teile_studio.gd -- --out=/tmp/teile_ --bilder=hinten34,heck [--bike=s51] [--t=kennzeichen:kurz,deko:fahne] [--design=flammen] [--f1=#ffc21a] [--f2=#d42a0a]
-##        [--farbe=#c2301c] [--lack2=#b9bcc0] [--finish=metallic] [--schild="071 ZWT:blau"] [--nummer=71] [--fahrt=60] [--nacht] [--licht] [--modell=/pfad/anderes.glb] [--fein]
+##        [--farbe=#c2301c] [--lack2=#b9bcc0] [--finish=metallic] [--schild="071 ZWT:blau"] [--nummer=71] [--fahrt=60] [--blink=2] [--nur=teil1,teil2 --sicht=kamera (mit --tafel)] [--nacht] [--licht] [--modell=/pfad/anderes.glb] [--fein]
 ##   --tafel=alle|kennzeichen,deko,...   je Slot ein Bogen, jede Variante einzeln am Moped
 ##   --designs                            Bogen mit allen Lackdesigns · --aufbauten  Rennstrecke, Ratte, Chopper, Lieferdienst, Weltraum
 ##   --tag[=17.5]                         Tageslicht mit dem echten Spielhimmel (Stunde) auf Asphalt statt Studio · --federn=.06,.05 Einfederung vorn,hinten (m) · --lenk=.5
@@ -11,6 +11,7 @@ const A := {rechts = [Vector3(4.1, .80, 0), Vector3(0, .62, .04), 29.0], links =
 	hinten34 = [Vector3(2.1, 1.2, 2.55), Vector3(0, .56, .06), 37.0], hinten34l = [Vector3(-2.1, 1.1, 2.55), Vector3(0, .56, .06), 37.0], heck = [Vector3(.62, .80, 1.95), Vector3(0, .50, .92), 30.0], heckl = [Vector3(-.75, .72, 1.75), Vector3(0, .46, .86), 32.0], heckv = [Vector3(.0, .62, 2.2), Vector3(0, .48, .92), 24.0],
 	seite = [Vector3(-1.05, .55, 1.25), Vector3(-.06, .34, .62), 30.0], cockpit = [Vector3(-.05, 1.42, .34), Vector3(.0, .94, -.34), 50.0], tank = [Vector3(1.15, 1.20, -.62), Vector3(0, .70, .02), 36.0], tankl = [Vector3(-1.15, 1.20, -.62), Vector3(0, .70, .02), 36.0], traeger = [Vector3(1.15, 1.25, 1.85), Vector3(0, .84, .84), 34.0],
 	heckn = [Vector3(.42, .72, 1.62), Vector3(0, .47, .95), 27.0], hecknl = [Vector3(-.50, .66, 1.60), Vector3(0, .47, .92), 27.0], blink = [Vector3(.50, .72, 1.45), Vector3(0, .55, .95), 28.0], blinkv = [Vector3(.55, .95, -1.35), Vector3(0, .80, -.42), 30.0], seiten = [Vector3(-.70, .45, 1.05), Vector3(-.08, .33, .62), 26.0], schwingen = [Vector3(.80, .60, 1.00), Vector3(.12, .43, .56), 26.0], ladung = [Vector3(.85, 1.15, 1.75), Vector3(0, .90, .84), 34.0], turbon = [Vector3(-.70, .62, -.50), Vector3(-.10, .42, -.05), 34.0], duesen = [Vector3(.75, 1.05, 1.70), Vector3(0, .86, .90), 30.0], duesev = [Vector3(-.70, 1.15, .10), Vector3(0, .86, .84), 34.0], anzeige = [Vector3(-.02, 1.22, .02), Vector3(0, .97, -.33), 34.0],
+	lackl = [Vector3(-1.25, .92, -.42), Vector3(0, .62, -.02), 31.0], vollv = [Vector3(1.15, .50, -1.75), Vector3(0, .56, -.35), 34.0], obenl = [Vector3(-.55, 1.75, .55), Vector3(0, .74, -.02), 34.0],
 	deko = [Vector3(1.9, 1.20, 1.9), Vector3(0, 1.10, .95), 46.0], motorl = [Vector3(-1.05, .66, -.72), Vector3(-.06, .40, -.02), 36.0], bug = [Vector3(1.05, .42, -1.15), Vector3(0, .26, -.04), 32.0], griff = [Vector3(.72, 1.22, .22), Vector3(.27, .97, -.17), 26.0], raste = [Vector3(-.60, .44, -.28), Vector3(-.12, .245, .12), 26.0], schild = [Vector3(.10, .44, 1.42), Vector3(0, .30, 1.0), 17.0], schwinge = [Vector3(1.0, .62, 1.15), Vector3(.10, .44, .56), 30.0], oben = [Vector3(.2, 2.6, -.5), Vector3(0, .6, -.05), 34.0], wuerfel = [Vector3(-.75, 1.05, .50), Vector3(-.17, .90, -.24), 26.0]}
 const TAFEL := {kennzeichen = ["heckn", ["stock", "kurz", "seitlich", "heck", "ohne"]], ruecklicht = ["blink", ["stock", "eckig", "led"]], blinker = ["blink", ["stock", "mini", "lauflicht", "ohne"]], gepaeck = ["ladung", ["stock", "ohne", "sissybar", "koffer", "lieferbox"]], verkleidung = ["vorn34", ["ohne", "windschild", "cockpit", "voll", "bugspoiler"]],
 	spoiler = ["hinten34", ["ohne", "klein", "riesig"]], griffe = ["griff", ["stock", "sport", "chrom"]], fussrasten = ["raste", ["stock", "alu", "renn"]], buegel = ["motorl", ["ohne", "chrom", "schwarz"]], tacho = ["anzeige", ["stock", "digital", "drehzahl"]], deko = ["deko", ["ohne", "fuchsschwanz", "fahne", "antenne", "wuerfel"]], extra = ["ladung", ["ohne", "turbo", "duese", "sprung"]]}
@@ -46,12 +47,13 @@ func _los() -> void:
 		for s: String in l:
 			var b: Array[Image] = []
 			for va: String in TAFEL[s][1]:
-				var sicht: String = {turbo = "turbon", sprung = "schwingen", duese = "duesen", wuerfel = "wuerfel", seitlich = "seiten"}.get(va, TAFEL[s][0]); b.append(await _bild(_moped({s: va}, "ohne", {}, {}, sch, ""), sicht, "%s: %s" % [s, va]))
+				if a.has("nur") and not va in str(a.nur).split(","): continue
+				var sicht: String = str(a.sicht) if a.has("sicht") else {turbo = "turbon", sprung = "schwingen", duese = "duesen", wuerfel = "wuerfel", seitlich = "seiten"}.get(va, TAFEL[s][0]); b.append(await _bild(_moped({s: va}, "ohne", {}, {}, sch, ""), sicht, "%s: %s" % [s, va]))
 			_bogen(b, out + "tafel_" + s + ".png", 3)
 	elif a.has("designs"):
 		for si: String in str(a.get("bilder", "vorn34l")).split(","):
 			var b: Array[Image] = []
-			for d: String in (DSG if a.designs == "1" else Array(str(a.designs).split(","))): b.append(await _bild(_moped({}, d, {lack = DLACK[d]}, {}, sch, ""), si, d))
+			for d: String in (DSG if a.designs == "1" else Array(str(a.designs).split(","))): b.append(await _bild(_moped({}, d, {lack = DLACK[d]}, {}, sch, a.get("nummer", "")), si, d))
 			_bogen(b, out + "designs_" + si + ".png", 3)
 	elif a.has("aufbauten"):
 		for n: String in (BAU.keys() if a.aufbauten == "1" else Array(str(a.aufbauten).split(","))):
@@ -82,6 +84,7 @@ func _moped(t: Dictionary, d: String, f: Dictionary, g: Dictionary, s: String, n
 	if v.anbau: v.varianten.design = d; v.anbau.design(d, g)
 	var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); var kmh := float(a.get("fahrt", "0")); st.speed = kmh / 3.6; st.velocity = Vector3(0, 0, -st.speed); st.engine_on = kmh > 0.0 or a.has("nacht"); st.rpm = 1400.0 + kmh * 85.0; st.gear = 0 if kmh == 0.0 else clampi(int(kmh / 20.0) + 1, 1, 4)
 	st.headlight = a.has("nacht") or a.has("licht"); st.load = .8 if kmh > 0.0 else 0.0; st.nitro = 1.0 if a.has("schub") else 0.0; st.steer = float(a.get("lenk", "0")); st.brake_light = a.has("bremse"); var fe := str(a.get("federn", ".03,.03")).split_floats(","); st.susp_f = fe[0]; st.susp_r = fe[1]
+	if a.has("blink") and v.anbau: v.anbau.vorschau_blinker = int(a.blink)                 # -1 links, 1 rechts, 2 Warnblinker
 	for i in int(a.get("schritte", "110")): st.wheel_f += st.speed / .27 * .02; st.wheel_r = st.wheel_f; v.update_state(st, .02)
 	if kmh == 0.0:
 		v.parken(true)

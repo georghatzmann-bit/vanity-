@@ -75,7 +75,7 @@ func stelle(w: Node3D, dt: float, d: float) -> void:
 		var b := Basis(Vector3.UP, -le) * Basis(Vector3.RIGHT, -roll); _raeder[i].transform = Transform3D(b if o.x > 0.0 else b * Basis(Vector3.UP, PI), Vector3(o.x, _rad_h[i], o.z))
 
 func tuer(x: float) -> void:
-	if _tuer: _tuer.rotation.y = -TUER_WEIT * (x * x * (3.0 - 2.0 * x))
+	if _tuer: _tuer.rotation.y = TUER_WEIT * (x * x * (3.0 - 2.0 * x))
 func fenster(x: float) -> void:
 	if _fenster: _fenster.position = Vector3(.10 * x, _fenster_y - .46 * x, 0)
 ## Puppe am Steuer, solange die echten Beamten zu weit weg sind

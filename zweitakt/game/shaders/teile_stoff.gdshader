@@ -19,6 +19,8 @@ void vertex() {
 }
 void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	vec3 c = texture(bild, UV).rgb; float saum = smoothstep(0.012, 0.0, abs(UV.x - 0.03)); vec2 g = UV * vec2(420.0, 260.0) * 1.6; float nah = 1.0 - smoothstep(0.3, 0.9, fwidth(g.x));
+	// Schrift (0.245..0.955) auf der Gegenseite umdrehen, damit der Wimpel von beiden Seiten lesbar ist
+	vec2 tx = dFdx(UV), ty = dFdy(UV); vec2 uv = UV; if (tx.x * ty.y - tx.y * ty.x < 0.0 && uv.x > 0.24 && uv.x < 0.96) { uv.x = 1.2 - uv.x; }
+	vec3 c = textureGrad(bild, uv, tx, ty).rgb; float saum = smoothstep(0.012, 0.0, abs(UV.x - 0.03)); vec2 g = UV * vec2(420.0, 260.0) * 1.6; float nah = 1.0 - smoothstep(0.3, 0.9, fwidth(g.x));
 	ALBEDO = c * (0.94 + 0.06 * sin(g.x * 3.14) * sin(g.y * 3.14) * nah) * (1.0 - saum * 0.25) * (0.92 + 0.08 * falte); ROUGHNESS = 0.72; SPECULAR = 0.25; BACKLIGHT = c * 0.5;
 }

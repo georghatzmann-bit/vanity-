@@ -10,6 +10,7 @@ extends Node3D
 ## Verfolgt wird immer nur der eigene Spieler (Game.player). Im Mehrspieler rechnet jeder Rechner seine Streife selbst.
 signal phase_neu(name: String)
 signal kontrolle_fertig(ergebnis: Dictionary)
+const AutoKat := preload("res://scripts/life/auto_katalog.gd")
 const Netz := preload("res://scripts/life/police_netz.gd")
 const Wagen := preload("res://scripts/life/police_wagen.gd")
 const Z := preload("res://scripts/law/zulassung.gd")
@@ -123,7 +124,9 @@ func takt(dt: float) -> void:
 	if _t10 >= 0.1: _wahrnehmen(b, _t10); _t10 = 0.0
 	if b == null and phase != Ph.STREIFE: _ende()
 	_regie(b, dt)
-	if _t5 >= 0.2: _t5 = 0.0; _fuehren(b)
+	if _t5 >= 0.2:
+		_t5 = 0.0; _fuehren(b)
+		for w in wagen: if not w.fern: _umfeld(w)
 	for w in wagen: w.takt(dt)
 
 # ---------------------------------------------------------------- Wahrnehmen
@@ -447,7 +450,10 @@ func _tour(w: Wagen, neu := false) -> void:
 	w.set_meta("vorrat", vorrat)
 	if ids.size() < 2: return
 	var l := netz.linie(ids, false)
-	if neu or w.linie == null: w.setze(l, 4.0)
+	if neu or w.linie == null:
+		var ab := 4
+		while ab < l.n() - 40 and ab < 240 and not _frei_bei(w, l.p[ab]): ab += 8
+		w.setze(l, float(ab))
 	else: w.neue_linie(l)
 	if w.has_meta("park") and w.halt_bei == Vector2.INF: _parkplatz(w)
 
@@ -504,7 +510,7 @@ func _runde_waehlen(w: Wagen) -> int:
 func _naehe() -> void:
 	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var b := _moped()
 	for w in wagen:
-		var m := w.mitte(); var d := 9999.0
+		var m := w.mitte(); var d := 9999.0; _umfeld(w)
 		if b: d = _ort(b).distance_to(m)
 		if c: d = minf(d, Vector2(c.global_position.x, c.global_position.z).distance_to(m))
 		if b == null and c == null: d = 0.0
@@ -517,6 +523,30 @@ func _naehe() -> void:
 			w.fern = soll
 			w.collision_layer = 0 if soll else 8
 
+## Parkendes oder fahrendes Auto als Rechteck am Boden, auch wenn es gerade keinen Koerper hat
+class Blech extends RefCounted:
+	var p := Vector3.ZERO; var h := Vector2(0, -1); var v := 0.0; var bug := 2.0; var heck := 2.0; var breit := 1.8; var nr := -1
+var _parkgitter := {}; var _bleche := {}; var _leben: Node = null; var _gitter_n := -1
+const GITTER := 32.0
+func _umfeld(w: Wagen, wo := Vector2.INF) -> void:
+	w.umfeld.clear(); if _leben == null: _leben = get_parent()
+	if _leben == null: return
+	var m := w.mitte() if wo == Vector2.INF else wo; var ve: Object = _leben.get("verkehr"); var pa: Object = _leben.get("parkend")
+	if ve: for x: RefCounted in ve.wagen: if absf(x.p.x - m.x) < 60.0 and absf(x.p.z - m.y) < 60.0: w.umfeld.append(x)
+	if pa == null or not pa.get("ort") is PackedVector3Array: return
+	if _gitter_n != pa.ort.size():
+		_gitter_n = pa.ort.size(); _parkgitter.clear(); _bleche.clear()
+		for i in _gitter_n:
+			var c := Vector2i((Vector2(pa.ort[i].x, pa.ort[i].z) / GITTER).floor()); if not _parkgitter.has(c): _parkgitter[c] = PackedInt32Array()
+			_parkgitter[c].append(i)
+	var c0 := Vector2i((m / GITTER).floor())
+	for cx in range(-1, 2): for cy in range(-1, 2): for i: int in _parkgitter.get(c0 + Vector2i(cx, cy), PackedInt32Array()):
+		if pa.da[i] == 0: continue
+		var o: Blech = _bleche.get(i)
+		if o == null:
+			var f: Dictionary = AutoKat.info(pa.ARTEN[pa.typ[i]]); o = Blech.new(); o.nr = i; o.h = Vector2(-sin(pa.gier[i]), -cos(pa.gier[i])); o.bug = float(f.get("bug", 2.1)); o.heck = float(f.get("heck", 2.2)); o.breit = float(f.get("B", 1.8)); o.p = pa.ort[i]; o.p.y = netz._y(o.p.x, o.p.z); _bleche[i] = o
+		w.umfeld.append(o)
+
 func _pflegen() -> void:
 	for w in wagen:
 		if w.fern: w.fest = 0.0; continue
@@ -524,11 +554,12 @@ func _pflegen() -> void:
 		elif w.fest > 16.0: w.fest = 6.0; w._versuche = 0; _umdrehen(w)
 		elif w.linie and netz.lage(w.mitte(), w.h, true, 9.0).is_empty() and not _sichtbar(w.mitte()): _versetzen(w)
 
+func _frei_bei(w: Wagen, q: Vector2) -> bool: _umfeld(w, q); return w._pruef(q, 3.2) == null
 ## Haengt fest und niemand schaut: ein Stueck weiter neu aufsetzen
 func _versetzen(w: Wagen) -> void:
 	w.set_meta("versetzt", int(w.get_meta("versetzt", 0)) + 1); var l := w.linie
 	if l: for i in range(int(w.s) + 12, l.n() - 8, 8):
-		if not _sichtbar(l.p[i]) and w._pruef(l.p[i], 1.8) == null: w.setze(l, float(i)); return
+		if not _sichtbar(l.p[i]) and _frei_bei(w, l.p[i]): w.setze(l, float(i)); return
 	_aufsetzen(w, _fern_ort())
 
 func _umdrehen(w: Wagen) -> void:

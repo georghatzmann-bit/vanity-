@@ -20,8 +20,8 @@ func _ready() -> void:
 	var boden := func(w: Vector2) -> Vector3: return Vector3(w.x, Strecke.hoehe(p + w) - y, w.y)
 	var e := [boden.call(-q * h), boden.call(q * h)]; var vor := Vector3(d.x, 0, d.y); var seit := Vector3(q.x, 0, q.y)
 	for s: Vector3 in e:                                                                             # Pfosten: zwei gekreuzte Lichtblaetter
-		for r: Vector3 in [vor, seit, (vor + seit).normalized(), (vor - seit).normalized()]: _band(st, [s - Vector3.UP * .1, s + Vector3.UP * HOCH], [r * .17, r * .17], 0, 0.0, 1.0)
-	var bogen := []; var quer := []; var N := 28; var dick := .30 if ziel else .055
+		for r: Vector3 in [vor, seit, (vor + seit).normalized(), (vor - seit).normalized()]: _band(st, [s - Vector3.UP * .1, s + Vector3.UP * HOCH], [r * .22, r * .22], 0, 0.0, 1.0)
+	var bogen := []; var quer := []; var N := 28; var dick := .30 if ziel else .12
 	for i in N + 1:
 		var x := float(i) / N; var b: Vector3 = (e[0] as Vector3).lerp(e[1], x) + Vector3.UP * (HOCH - .12 + sin(x * PI) * h * .14); bogen.append(b); quer.append(Vector3.UP * dick)
 	_band(st, bogen, quer, 1, 0.0, 1.0)

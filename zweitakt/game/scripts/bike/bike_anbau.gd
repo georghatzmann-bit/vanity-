@@ -114,9 +114,9 @@ func _anbauen(va: Dictionary) -> void:
 ## Rueckleuchten und Blinker (Serie und Bausatz): Shader mit Spiegel und Birne, Blinker links/rechts getrennt schaltbar
 func _leuchten() -> void:
 	var sh := _lade(SH + "licht.gdshader") as Shader; if sh == null: return
-	for k: Array in [["licht_hinten", Color(.60, .012, .010), Color(1, .022, .012), 2.6], ["blinker", Color(.86, .27, .015), Color(1, .33, .02), 3.0]]:
+	for k: Array in [["licht_hinten", Color(.60, .012, .010), Color(1, .022, .012), 2.2], ["blinker", Color(.86, .27, .015), Color(1, .33, .02), 3.0]]:
 		var m := v.mats.get(k[0]) as ShaderMaterial; if m == null: continue
-		if m.shader != sh: m.shader = sh; m.set_shader_parameter("farbe", k[1]); m.set_shader_parameter("schein", k[2]); m.set_shader_parameter("kraft", k[3])
+		if m.shader != sh: m.shader = sh; m.set_shader_parameter("farbe", k[1]); m.set_shader_parameter("schein", k[2]); m.set_shader_parameter("kraft", k[3]); m.set_shader_parameter("nur_lr", 1.0 if k[0] == "blinker" else 0.0)
 	var l := []; for n: String in v.kn: if n.begins_with("ruecklicht__") or n.begins_with("blinker__"): l.append(v.kn[n])
 	for q: String in ["ruecklicht", "blinker", "verkleidung", "gepaeck"]: l.append_array(_slot.get(q, []))
 	for n: Node in l:
@@ -185,7 +185,7 @@ func _extra(art: String, kasten: bool, hoch: Vector3, va: Dictionary) -> void:
 		"duese":
 			var d := _nimm("extra", "extra__duese", "anb_extra", 0.0, hoch - _ort("anb_extra") if kasten else Vector3.ZERO); if d == null: return
 			if d is MeshInstance3D: (d as MeshInstance3D).material_overlay = _mat("glut")
-			_flicker = OmniLight3D.new(); _flicker.light_color = Color(1, .48, .16); _flicker.omni_range = 3.2; _flicker.light_energy = 0.0; _flicker.visible = false; _flicker.distance_fade_enabled = true; _flicker.distance_fade_begin = 60.0; d.add_child(_flicker); _flicker.position = Vector3(0, .206, .45)
+			_flicker = OmniLight3D.new(); _flicker.light_color = Color(1, .48, .16); _flicker.omni_range = 3.2; _flicker.light_energy = 0.0; _flicker.visible = false; _flicker.distance_fade_enabled = true; _flicker.distance_fade_begin = 60.0; d.add_child(_flicker); _flicker.position = Vector3(0, .213, .45)
 		"sprung":
 			if not kasten:
 				var g := _nimm("extra", "extra__sprung", "anb_extra")
@@ -274,7 +274,7 @@ func _mat(n: String) -> Material:
 		"rute": w = {}
 		"kette": s = "rute"; w = {laenge = .456}
 		"fell": w = {haar = _bild("teile_haar"), laenge = .456}
-		"pluesch": s = "fell"; w = {haar = _bild("teile_haar"), wurzel = Color(.50, .47, .43), mitte = Color(.93, .91, .87), spitze = Color(.95, .94, .92), weiss_ab = 2.0}
+		"pluesch": s = "fell"; w = {haar = _bild("teile_haar"), wurzel = Color(.80, .78, .74), mitte = Color(.98, .97, .94), spitze = Color(.98, .97, .95), weiss_ab = 2.0, dichte = Vector2(1.7, 1.7)}
 		"display": w = {glyphen = _bild("schild_glyphen")}
 		"zifferblatt": var z := ShaderMaterial.new(); z.shader = _lade("res://shaders/moped_bild.gdshader"); z.set_shader_parameter("bild", _bild("teile_zifferblatt")); mats[n] = z; return z
 		"blitz": var b := ShaderMaterial.new(); b.shader = _lade("res://shaders/moped_licht.gdshader"); b.set_shader_parameter("farbe", Color(.6, .03, .02)); b.set_shader_parameter("schein", Color(1, .10, .03)); b.set_shader_parameter("kraft", 9.0); mats[n] = b; return b
@@ -469,7 +469,7 @@ func _wuerfel_schwingen(kraft: Vector3, lv: Vector3, dt: float) -> void:
 ## Blinker: setzt sich vor engen Kurven und beim Abbiegen selbst, Warnblinker nach einem Sturz. Relais 1,5 Hz mit Nachgluehen; Lauflicht fuellt sich von innen nach aussen
 func _blinken(st: Variant, fahrt: float, dt: float) -> void:
 	var seite := 0; var warn := bool(st.crashed); var l := float(st.steer) + float(st.lean) * .25
-	if absf(fahrt) < 11.0 and absf(l) > .16: seite = 1 if l > 0.0 else -1
+	if absf(fahrt) > .8 and absf(fahrt) < 11.0 and absf(l) > .16: seite = 1 if l > 0.0 else -1
 	if vorschau_blinker != 0: seite = vorschau_blinker; warn = absi(seite) > 1
 	if seite != 0: _lauf_s = seite; _lauf_n = .9
 	else: _lauf_n -= dt

@@ -4,7 +4,8 @@ signal progress(text: String, frac: float)
 const SYSTEMS := {
 	sky = ["res://scripts/world/sky.gd", "Himmel"], ground = ["res://scripts/world/ground.gd", "Gelände und Straßen"],
 	buildings = ["res://scripts/world/buildings.gd", "3756 Gebäude"], nature = ["res://scripts/world/nature.gd", "44 515 Bäume"],
-	landmarks = ["res://scripts/world/landmarks.gd", "McDonald's und Altstadt"], props = ["res://scripts/world/props.gd", "Schilder und Laternen"],
+	landmarks = ["res://scripts/world/landmarks.gd", "McDonald's und Altstadt"], showroom = ["res://scripts/shop/showroom.gd", "Moped-Laden"], spaetschicht = ["res://scripts/shop/spaetschicht.gd", "Nichts Besonderes"],
+	props = ["res://scripts/world/props.gd", "Schilder und Laternen"],
 	life = ["res://scripts/life/life.gd", "Verkehr"], fx = ["res://scripts/fx/fx.gd", "Effekte"],
 }
 var sys := {}

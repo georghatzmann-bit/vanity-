@@ -5,7 +5,7 @@ const Motor := preload("res://scripts/bike/engine.gd")
 ## Ohne --only laeuft liste() (gut 3 Minuten). Nur zum Nachsehen, pruefen nichts: messen, spur1, start, kraft, halb, willig, gerade_spur
 
 
-func liste() -> Array: return ["serie_ohne", "serie_mit", "mittel", "voll", "lage", "automatik", "modus", "dyno"]
+func liste() -> Array: return ["serie_ohne", "serie_mit", "mittel", "voll", "lage", "stufen", "gangwahl", "automatik", "modus", "echt", "dyno"]
 
 ## Ein Tastatur-Ablauf. o: v0 km/h, halten s (0 = ohne Kupplung), gas_vor s (Gas so lange VOR der Kupplung, negativ = danach), hinten "nie|knall|immer|halten", dauer s nach dem Loslassen
 ## Danach faehrt der Spieler "vernuenftig" weiter: W bleibt gedrueckt, "hinten" wird mit 0,12 s Reaktionszeit an- und abgetippt, S nur kurz vor dem Ueberschlag.
@@ -78,6 +78,26 @@ func t_mittel() -> void:
 	for x in [["siebz", 2, 28.0], ["neunz", 2, 30.0], ["neunz", 3, 45.0], ["ende", 3, 60.0]]:                    # Gang fest: Handschaltung
 		mount(x[0], "s51", 0.6, false); await place(0, 0); launch(x[2] / 3.6); b.motor.gear = x[1]; b.motor.w = x[2] / 3.6 / b.wr.R * b.motor.gears[x[1]]
 		var r := await ablauf({halten = 0.4, dauer = 3.6}); ok("%s im %d. Gang bei %.0f km/h mit Kupplung" % [x[0], x[1], x[2]], deg(r.max) >= 30.0 and r.bmax >= 1.0 and not r.sturz, zeile(r))
+## Alle Mopeds: 60er mit Sportteilen (unter 8 PS) huepft ohne Kupplung nur kurz, 70er geht mit Gas + Gewicht, Endausbau mit Gas allein. Der Pruefstand sagt dasselbe
+func t_stufen() -> void:
+	const S60 := ["zyl_60", "ver_19", "luf_sport", "aus_sport", "zue_elek"]
+	for x in [["s60", "immer", 0], ["siebz", "immer", 1], ["ende", "nie", 2]]:
+		for bk in game.catalog.bikes:
+			var lo := 9.0; var hi := 0.0; var lang := 0.0; var kurz_ := 9.0; var stufe := -1
+			for v in [0, 8, 15, 22]:
+				var c := mount("serie" if x[0] == "s60" else x[0], bk)
+				if x[0] == "s60": for id in S60: c.parts[game.part(id).slot] = id
+				if x[0] == "s60": b.setup(c); b.assist = 0.6; b.motor.auto = true
+				stufe = Dyno.wheelie_stufe(c); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.0, hinten = x[1], dauer = 3.6}); lo = minf(lo, r.max); hi = maxf(hi, r.max); lang = maxf(lang, r.bmax); kurz_ = minf(kurz_, r.bmax)
+			ok("%s %s, %s" % [bk, x[0], ["ohne Kupplung nur ein Huepfer", "Gas + Gewicht reicht", "Gas allein reicht"][x[2]]], stufe == x[2] and ((deg(hi) <= 25.0 and lang <= 1.7) if x[2] == 0 else (deg(lo) >= 30.0 and kurz_ >= 1.5)), "%.0f bis %.0f°, %.1f bis %.1f s, Pruefstand Stufe %d" % [deg(lo), deg(hi), kurz_, lang, stufe])
+## Automatik legt bei jedem Tempo den richtigen Gang fuer den Kupplungs-Wheelie ein
+func t_gangwahl() -> void:
+	for bk in game.catalog.bikes:
+		var lo := 99.0; var info := ""
+		for v in range(15, 43, 3):
+			mount("serie", bk); await place(0, 0); launch(v / 3.6); b.drive = {gas = 1.0}; await warte(0.4); var r := await ablauf({halten = 0.3, dauer = 2.0, gas_vor = 0.1}); lo = minf(lo, deg(r.max)); info += "%d:%.0f°(%d) " % [v, deg(r.max), r.gang]
+		ok("%s Serie, Popp bei 15 bis 42 km/h" % bk, lo >= 30.0, info)
+
 ## Voll getunt: Gas allein reicht. Kupplung + Gas + Gewicht stehen lassen = Ueberschlag, rechtzeitig loslassen = keiner
 func t_voll() -> void:
 	var m := {a = 9.0, x = 0.0, lang = 0.0}
@@ -154,7 +174,8 @@ func t_modus() -> void:
 	# Tasten
 	mount("serie"); await place(0, 0); b.drive = {}; b.input_enabled = true; game.settings.kupplung_echt = false; game.settings.auto_shift = true; await warte(0.6); events.clear(); var auto0: bool = b.motor.auto
 	taste("schaltmodus", true); await warte(0.05); taste("schaltmodus", false); await warte(0.3); ok("Taste schaltmodus", auto0 and not b.motor.auto and not game.settings.auto_shift and rufe().size() == 1, str(rufe()))
-	b.motor.gear = 2; await warte(0.3); events.clear(); taste("runter", true); await warte(0.05); taste("hoch", true); await warte(0.05); taste("runter", false); taste("hoch", false); await warte(0.6); ok("runter + hoch zusammen = umschalten, Gang bleibt", b.motor.auto and rufe().size() == 1, "%s, Gang %d" % [rufe(), b.motor.gear])
+	b.motor.gear = 2; await warte(0.3); events.clear(); taste("hoch", true); await warte(0.05); taste("hoch", false); taste("runter", true); await warte(0.05); taste("runter", false); await warte(0.6); ok("Tastatur: schnell hoch und runter schaltet nur", not b.motor.auto and rufe().is_empty() and b.motor.gear == 2, "Gang %d" % b.motor.gear)
+	pad(13, true); await warte(0.05); pad(14, true); await warte(0.05); pad(13, false); pad(14, false); await warte(0.6); ok("Pad: runter + hoch zusammen = umschalten, Gang bleibt", b.motor.auto and rufe().size() == 1, "%s, Gang %d" % [rufe(), b.motor.gear])
 	# Lernhinweis: hoechstens dreimal, nur schwaches Moped, nicht im Alltag
 	game.state.erase("lern"); mount("ende"); await place(0, 0); events.clear(); b.drive = {gas = 1.0, hinten = 1.0}; await sim(2.0, func(_t): return b.st.crashed); var stark := rufe().size()
 	mount("serie"); await place(0, 0); events.clear(); b.drive = {gas = 1.0}; await warte(3.0); var normal := rufe().size()
@@ -163,6 +184,26 @@ func t_modus() -> void:
 	game.state.erase("lern"); b._kann = ""; await place(0, 0); events.clear(); await ablauf({halten = 0.4, dauer = 3.0}); b._lern_pause = 0.0; await place(0, 0); b.drive = {gas = 1.0, hinten = 1.0}; await warte(2.5); ok("Wer es kann, bekommt keinen Hinweis", rufe().is_empty(), str(rufe()))
 	if alt != "": var fa := FileAccess.open(datei, FileAccess.WRITE); fa.store_string(alt); fa.close()
 	elif FileAccess.file_exists(datei): DirAccess.remove_absolute(datei)
+func pad(i: int, an: bool) -> void: var e := InputEventJoypadButton.new(); e.button_index = i as JoyButton; e.device = 0; e.pressed = an; Input.parse_input_event(e)
+## Echte Kupplung: Anfahren mit gehaltenem Gewicht, im Stand einschalten, Gas im Leerlauf. Dazu: Der Wheelie aus dem Stand zaehlt ohne Luecke
+func t_echt() -> void:
+	horche(); crash_frei(); game.player = b
+	for bk in ["s51", "star", "schwalbe", "sr50"]:
+		for halt in [0.5, 4.0]:
+			mount("serie", bk, 0.6, false); b.motor.echt = true; await place(0, 0); b.motor.echt = true; b.motor.gear = 1; b.drive = {kupplung = 1.0}; await warte(0.3); var m := {p = 0.0, sturz = false, luecken = 0, an = false, boden = 0.0}
+			await sim(4.5, func(t):
+				b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.5 else 0.0, hinten = 1.0 if t >= 0.5 and t < 0.5 + halt else 0.0}; m.p = maxf(m.p, b.st.pitch); m.sturz = m.sturz or b.st.crashed
+				if b.wf.contact: m.boden = t
+				if m.an and not b.st.wheelie and t - m.boden > 0.12 and b.st.pitch > 0.15: m.luecken += 1
+				m.an = b.st.wheelie; return b.st.crashed)
+			ok("%s echte Kupplung, Gewicht %.1f s gehalten" % [bk, halt], not m.sturz and deg(m.p) > 30.0 and deg(m.p) < 62.0 and m.luecken == 0, "%.0f°, Anzeige setzt %d-mal aus" % [deg(m.p), m.luecken])
+	# im Stand einschalten: Leerlauf statt abwuergen. Gas im Leerlauf: Hinweis
+	mount("serie", "s51", 0.6, false); await place(0, 0); b.drive = {}; b.input_enabled = true; await warte(0.4); events.clear(); game.settings.kupplung_echt = true; await warte(1.2)
+	ok("Echt im Stand eingeschaltet: laeuft weiter im Leerlauf", b.motor.gear == 0 and not b.motor.aus and rufe().is_empty(), "Gang %d %s" % [b.motor.gear, rufe()])
+	taste("gas", true); await warte(1.6); taste("gas", false); ok("Gas im Leerlauf: Hinweis, Moped steht", rufe().size() == 1 and str(rufe()[0][1]) == "Leerlauf" and kmh() < 1.5, "%s %.1f km/h" % [rufe(), kmh()]); game.settings.kupplung_echt = false
+	# Kupplung nur am Pad belegt: im Hinweis steht der Pad-Knopf, nie ein Strich
+	var Eingabe: GDScript = load("res://scripts/core/input_setup.gd"); game.settings.keys = {kupplung = ["joy:9"]}; Eingabe.setup(); var n: String = Eingabe.label("kupplung"); var leer: String = Eingabe.belegt("kupplung"); game.settings.keys = {}; Eingabe.setup()
+	ok("Hinweis nennt immer eine Taste", n == "LB" and leer == "–" and Eingabe.label("kupplung") == "C", "%s / %s" % [n, leer])
 func crash_frei() -> void: b.drive = {gas = 0.0}; game.player = b
 
 ## Dyno sagt dasselbe wie die Fahrphysik

@@ -441,7 +441,13 @@ func p_charakter() -> void:
 		ok("Enduro ist auf der Wiese die Schnellste", wiese.keys().all(func(k): return k == "s51e" or wiese[k] < wiese.s51e - 1.0), "%.0f m" % wiese.s51e)
 		ok("SR50 schlaegt mit kleinen Raedern haerter an Kanten an", kante.values().all(func(v): return v < 5.0) and kante.sr50 > kante.s51 * 1.08, "%.2f gegen %.2f g" % [kante.sr50, kante.s51])
 		ok("SR50 lenkt schneller ein als die Schwalbe", l.sr50 < l.schwalbe * 0.9, "%.2f gegen %.2f s" % [l.sr50, l.schwalbe])
-		ok("Schwalbe steigt weniger willig als die S51", st.schwalbe < st.s51 - 2.0, "%.0f° gegen %.0f°" % [st.schwalbe, st.s51])
+		# Beide kommen mit dem halben Ausbau hoch (so steht es auf dem Pruefstand), die Schwalbe braucht laenger. Der Winkel taugt nicht als Mass: tiefer Schwerpunkt heisst Kipppunkt weiter hinten
+		var willig := {s51 = 0.0, schwalbe = 0.0}
+		for bk: String in willig:
+			for v in [0, 8, 15, 22]:
+				fahr(bau(bk, HALB[gruppe(bk)])); await place(0, 0); if v > 0: launch(v / 3.6)
+				willig[bk] += await sim(3.0, func(t): b.drive = {gas = 1.0, hinten = 1.0 if t > 0.25 else 0.0}; return b.st.crashed or deg(b.st.pitch) > 25.0)
+		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe > willig.s51 * 1.15 and willig.schwalbe < 11.0, "bis 25° im Mittel %.2f gegen %.2f s" % [willig.schwalbe / 4.0, willig.s51 / 4.0])
 		ok("Star ist unten der Schwaechste", br.star > br.s51 * 1.2, "%.1f gegen %.1f s" % [br.star, br.s51])
 		ok("Schwalbe federt weicher als die Enduro", w.schwalbe < w.s51e * 0.75 and w.habicht < w.s51, "%.2f gegen %.2f g" % [w.schwalbe, w.s51e])
 

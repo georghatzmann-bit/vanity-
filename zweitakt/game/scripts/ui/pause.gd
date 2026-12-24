@@ -7,10 +7,13 @@ func bauen() -> void:
 	_punkt("Weiterfahren", "Zurück auf die Straße.", func() -> void: ui.zurueck(), "los"); _punkt("Karte", "Orte finden, Ziel setzen, Schnellreise.", func() -> void: ui.open_map(), "karte")
 	if ui.gibt("handy"): _punkt("Handy", "Aufträge, Markt, Konto und deine Mopeds.", func() -> void: ui.open_phone(), "handy")
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary and not (j.current as Dictionary).is_empty(): _punkt("Auftrag abbrechen", "Den laufenden Auftrag hinschmeißen. Kostet etwas Ruf.", func() -> void: ui.frage("Auftrag abbrechen?", "Den Lohn gibt es dann nicht.", [["Abbrechen", "gefahr", func() -> void: j.cancel(); ui.zurueck()], ["Weitermachen", "normal", Callable()]]), "zu")
+	var mi := get_tree().get_first_node_in_group("missions")
+	if mi and not (mi.current as Dictionary).is_empty(): _punkt("Mission abbrechen", "Du kannst sie jederzeit neu starten.", func() -> void: mi.abort(); ui.zurueck(), "zu")
 	_punkt("Zurücksetzen", "Stellt dich auf die nächste Straße.", _reset, "neu"); _punkt("Fotomodus", "Freie Kamera, Blende, Zoom.", _foto, "kamera"); _punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Hilfen.", func() -> void: ui.open_settings(), "zahnrad"); _punkt("Hauptmenü", "Speichert und geht zurück ins Hauptmenü.", _raus, "tuer")
 	l.add_child(B.luft(16)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(480, 56); l.add_child(_erkl); r.add_child(B.fuell())
 	var rs := B.rolle(); rs.custom_minimum_size.x = 640; rs.size_flags_horizontal = SIZE_SHRINK_END; r.add_child(rs); var v := B.spalte(14); v.size_flags_horizontal = SIZE_EXPAND_FILL; rs.add_child(v); v.add_child(_fahrer(j)); var t := _tages(); if t: v.add_child(t)
 	var m := _ziele(); if m: v.add_child(m)
+	var c := _chaos(mi); if c: v.add_child(c)
 func auf(_d: Dictionary) -> void: Stil.staffel(_liste, Vector2(-26, 0), .025)
 func fokus_start() -> Control: return _liste.get_child(0)
 func _punkt(t: String, h: String, tu: Callable, sym: String) -> void: var m := B.MenueZeile.new(t, h, 36, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h); _liste.add_child(m)
@@ -33,6 +36,12 @@ func _ziele() -> Control:
 	var e := get_tree().get_first_node_in_group("economy"); if e == null: return null
 	var l: Array = e.meilensteine().filter(func(m: Dictionary) -> bool: return not m.fertig); if l.is_empty(): return null
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.stand / a.ziel > b.stand / b.ziel); var q := _block("NÄCHSTE MEILENSTEINE  ·  %d VON %d" % [e.meilensteine().size() - l.size(), e.meilensteine().size()]); for m: Dictionary in l.slice(0, 3): _fortschritt(q[1], m.text, m.stand, m.ziel, m.lohn, false)
+	return q[0]
+## Chaos-Schalter: erscheinen, sobald genug goldene Zuendkerzen gefunden sind
+func _chaos(mi: Node) -> Control:
+	if mi == null: return null
+	var frei: Array = mi.chaos_liste().filter(func(q: Dictionary) -> bool: return q.frei); if frei.is_empty(): return null
+	var q := _block("CHAOS"); for c: Dictionary in frei: (q[1] as Node).add_child(B.schalter(c.name, c.text, c.an, func(an: bool) -> void: mi.chaos(c.id, an)))
 	return q[0]
 func _reset() -> void: ui.zurueck(); if is_instance_valid(Game.player) and Game.player.has_method("reset_upright"): Game.player.reset_upright()
 func _foto() -> void:

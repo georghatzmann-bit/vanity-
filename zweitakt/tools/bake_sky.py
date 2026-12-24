@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HIMMEL: Streuungstabellen der Atmosphaere, Wolkenrauschen, Mond, Farb-LUTs -> game/baked/himmel_*.bin (+ himmel.json).
-Reine Eigenrechnung (numpy/scipy), keine Fremddaten. Aufruf: python3 tools/bake_sky.py   (~40 s)
+Reine Eigenrechnung (numpy/scipy), keine Fremddaten. Aufruf: python3 tools/bake_sky.py   (~2 min)
 Verfahren: Einfach- und Mehrfachstreuung nach Bruneton/Hillaire (Rayleigh, Mie, Ozon), Sonnenbestrahlung = 1.
 """
 import json, os, sys, time
@@ -86,13 +86,26 @@ def field(n, dim, beta, lo=1.0, hi=1e9):
 def rank(f): o = np.empty(f.size); o[np.argsort(f, axis=None)] = np.linspace(0, 1, f.size); return o.reshape(f.shape)
 def worley(n, dim, pts):
     p = rng.random((pts, dim)); g = np.stack(np.meshgrid(*[(np.arange(n) + .5) / n] * dim, indexing="ij"), -1).reshape(-1, dim); d = cKDTree(p, boxsize=1.0).query(g, k=1, workers=2)[0] * pts ** (1 / dim); return np.clip(1 - d.reshape((n,) * dim) / 1.05, 0, 1)
-n = 64; pn = rank(field(n, 3, 2.1, 2, 20)); w1, w2, w3 = worley(n, 3, 4 ** 3), worley(n, 3, 8 ** 3), worley(n, 3, 15 ** 3); wf = w1 * .625 + w2 * .25 + w3 * .125
-pw = np.clip((pn * .55 + .45 - (1 - wf)) / wf.clip(.05), 0, 1); pw = rank(pn * .55 + wf * .9)
-m = 32; d1, d2, d3 = worley(m, 3, 3 ** 3), worley(m, 3, 6 ** 3), worley(m, 3, 11 ** 3); det = rank(d1 * .55 + d2 * .3 + d3 * .15)
-save("wolken", (np.stack([pw, rank(wf)], -1) * 255).astype(np.uint8), "rg8", True); save("wolken_fein", (det[..., None] * 255).astype(np.uint8), "r8", True)
-c = rank(field(256, 2, 1.75, 3, 60)); hgt = rank(field(256, 2, 1.6, 2, 30)); ci = rank(field(256, 2, 1.5, 2, 90)); sx = field(256, 2, 1.7, 2, 90)
-yy, xx = np.meshgrid(np.arange(256), np.arange(256), indexing="ij"); ci = rank(map_coordinates(np.pad(field(256, 2, 1.35, 3, 110), 0), [yy + 8 * sx, xx * .28 % 256 + 5 * field(256, 2, 1.9, 2, 40)], order=1, mode="wrap")); sm = np.minimum(np.arange(256), 255 - np.arange(256)) / 24.0; ci = ci * np.clip(sm, 0, 1)[None] + np.roll(ci, 128, 1) * (1 - np.clip(sm, 0, 1)[None])   # Naht wegblenden
-st = rng.random((256, 256))
+# wolken: r grosse Koerperform, g Blumenkohl in fuenf Groessen (Kachel 5,2 km, ein Punkt 40 m). wolken_fein: kleine Knospen (Kachel 0,92 km und nochmal 0,31 km)
+def knospen(n, erst, stufen, abfall):                # Summe runder Beulen; jede Stufe wird von einer groben Karte verstaerkt oder beruhigt, damit nicht alle Klumpen gleich gross wirken
+    o = np.zeros((n,) * 3); a = 1.0; z = float(erst)
+    for i in range(stufen):
+        w = worley(n, 3, int(z ** 3)) ** 1.25; g = np.clip(.5 + .42 * field(n, 3, 2.0, 1, 4), .12, 1.0); o += a * (w - w.mean()) / w.std() * (g if i else 1.0); a *= abfall; z *= 1.9
+    return o
+n = 128; body = rank(field(n, 3, 2.2, 2, 14) * .55 + knospen(n, 4, 3, .62) * .8); blum = rank(knospen(n, 6.5, 4, .64))
+save("wolken", (np.stack([body, blum], -1) * 255).astype(np.uint8), "rg8", True); save("wolken_fein", (rank(knospen(64, 4.5, 4, .66))[..., None] * 255).astype(np.uint8), "r8", True)
+# wetter: r Bedeckung (Haufen von 0,25 bis 2,6 km Halbmesser, in Gruppen, mit Luecken), g Hoehe der Wolke (grosse Haufen werden hoeher), b Schleierwolken, a Zufall. Kachel 36 km, ein Punkt 70 m
+def haufen(n, km=36.0):
+    G = n / km; o = np.full((n, n), -1.0); hh = np.full((n, n), .22); grp = rank(field(n, 2, 2.4, 2, 9)); wx, wy = field(n, 2, 2.1, 6, 90) * .13 * G, field(n, 2, 2.1, 6, 90) * .13 * G; ax = np.arange(n)
+    for i in range(3400):
+        r = .25 * (1 - rng.random() * (1 - (.25 / 2.6) ** 1.15)) ** (-1 / 1.15); x, y = rng.random(2) * n
+        if rng.random() > .12 + 1.1 * grp[int(y), int(x)] ** 1.6: continue
+        s = (.30 + .70 * (r / 2.6) ** .55) * rng.uniform(.75, 1.0); R = r * G; st = rng.uniform(.62, 1.0); an = rng.normal(.35, .35); m = int(R * 2.2) + 3; ix = np.arange(int(x) - m, int(x) + m + 1); iy = np.arange(int(y) - m, int(y) + m + 1); jx, jy = ix % n, iy % n
+        X, Y = np.meshgrid(ix - x, iy - y); X = X + wx[np.ix_(jy, jx)]; Y = Y + wy[np.ix_(jy, jx)]; u = X * np.cos(an) + Y * np.sin(an); v = (Y * np.cos(an) - X * np.sin(an)) / st; b = s * (1 - (u * u + v * v) / (R * R)); k = np.ix_(jy, jx); neu = b > o[k]; H = np.clip((.17 + .83 * (r / 2.6) ** .72) * rng.uniform(.72, 1.15), .12, 1.0); hh[k] = np.where(neu & (b > -.3), H, hh[k]); o[k] = np.where(neu, b, o[k])
+    return rank(np.maximum(o, -.6 + .10 * field(n, 2, 1.9, 3, 60)) + .05 * field(n, 2, 1.7, 8, 160)), np.clip(gaussian_filter(hh, 1.6, mode="wrap"), 0, 1)
+WN = 512; c, hgt = haufen(WN); sx = field(WN, 2, 2.0, 2, 90)
+yy, xx = np.meshgrid(np.arange(WN), np.arange(WN), indexing="ij"); ci = rank(map_coordinates(field(WN, 2, 1.45, 3, 200), [yy + 9 * sx, xx * .28 % WN + 6 * field(WN, 2, 2.1, 2, 40)], order=1, mode="wrap")); sm = np.minimum(np.arange(WN), WN - 1 - np.arange(WN)) / 48.0; ci = ci * np.clip(sm, 0, 1)[None] + np.roll(ci, WN // 2, 1) * (1 - np.clip(sm, 0, 1)[None])   # Naht wegblenden
+st = rng.random((WN, WN))
 save("wetter", (np.stack([c, hgt, ci, st], -1) * 255).astype(np.uint8), "rgba8")
 
 # ------------------------------------------------------------------ Mond (Maria + Krater), Scheibe 256

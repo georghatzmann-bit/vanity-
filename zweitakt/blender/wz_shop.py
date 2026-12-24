@@ -129,7 +129,7 @@ def innen(b,r):
     for y in(8.1,10.0):leiste(b,(15.9,y,3.7),(20.2,y,3.7),.06)
     # Fahrgasse vom Tor, Werkstattflaeche
     for x in(15.35,19.05):b.poly([(x-.05,.35,.003),(x+.05,.35,.003),(x+.05,6.9,.003),(x-.05,6.9,.003)],'markierung',OG)
-    b.poly([(15.35,6.8,.003),(19.05,6.8,.003),(19.05,6.9,.003),(15.35,6.9,.003)],'markierung',OG);liegend(b,'s_boden',17.2,3.6,2.1,.004,0,MATT,(1,1,1))
+    b.poly([(15.35,6.8,.003),(19.05,6.8,.003),(19.05,6.9,.003),(15.35,6.9,.003)],'markierung',OG);scheibe(b,'s_boden',17.2,3.6,1.0,.004,.95)
     b.poly([(15.45,7.35,.004),(xi1,7.35,.004),(xi1,yi1,.004),(15.45,yi1,.004)],'terrazzo',srgb('#5d6468'))
     for i in range(18):
         a=15.45+i*.3;e=min(a+.15,xi1);b.poly([(a,7.30,.005),(e,7.30,.005),(e+.08,7.42,.005),(a+.08,7.42,.005)],'markierung',srgb('#f0b51e') )
@@ -199,7 +199,7 @@ def innen(b,r):
     with b.at(T(1.35,yi0,0,180)):poster(b,'p_helm',.84,0,1.42,-.0)
     b.box(.30,.86,3.0-.95,3.0-.15,0,.88,'holz_glatt',srgb('#6b4427'),bev=.01);b.box(.28,.88,2.03,2.87,.88,.92,'granit',srgb('#3b3d40'),bev=.006)
     with b.at(T(.55,2.42,.92,90)):b.cbox(0,0,0,.34,.36,.40,'metall',(.75,.76,.78),bev=.02);b.box(-.15,.15,-.185,-.178,.10,.26,'lack',ANT2);b.rohr((-.06,-.22,.20),(-.06,-.17,.20),.02,'chrom',None,8);b.rohr((.06,-.22,.20),(.06,-.17,.20),.02,'chrom',None,8);b.box(-.17,.17,-.26,-.18,.0,.03,'metall_matt',ANT);[b.dreh([(.028,0),(.036,.07),(.032,.07),(.026,.01),(0,.01)],'kunststoff',WEI,12,(-.10+.07*i,.05,.40)) for i in range(4)]
-    pflanze(b,2.35,.62,0,1.75,3);pflanze(b,14.45,.72,0,1.9,8);pflanze(b,6.8,yi1-.45,0,1.5,11)
+    pflanze(b,.80,.66,0,1.75,3);pflanze(b,14.45,.72,0,1.9,8);pflanze(b,6.8,yi1-.45,0,1.5,11)
     # Reifenspuren am Tor, kleine Matte
     b.box(TUER[0]+.1,TUER[1]-.1,.42,1.35,.002,.014,'stoff',srgb('#2d2f31'));bild(b,'s_offen',0,0,0,0) if 0 else None
     with b.at(T((TUER[1]+14.75)/2,.27,2.72,180)):pass

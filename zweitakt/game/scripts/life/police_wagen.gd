@@ -40,6 +40,8 @@ var fest := 0.0                                ## Sekunden ohne Vorankommen, obw
 var rueck := 0.0                               ## Sekunden Rueckwaertsfahren zum Freikommen
 var blinker := 0                               ## -1 links, 1 rechts, 2 beide
 var hindernis: Object = null; var luft := 99.0 ## naechstes Hindernis auf der Linie und Abstand
+var umfeld: Array = []                         ## Autos in der Naehe ohne Blechkoerper (Koerper gibt es nur dicht am Spieler): {p, h, v, bug, heck, breit}
+var _stau_t := 0.0                            ## Sekunden hinter wartenden Autos
 var zaehler := {wenden = 0, zurueck = 0, ausweichen = 0, beruehrt = 0}
 var _wunsch := 0.0
 var _roll := 0.0; var _rollv := 0.0; var _nick := 0.0; var _nickv := 0.0; var _hub := 0.0; var _hubv := 0.0
@@ -128,6 +130,7 @@ func _planen(dt: float) -> void:
 	while j < weit and i + int(j) < n:
 		var q := i + int(j); var z := sqrt(float(stil.aq) * grip / maxf(linie.k[q], 0.0004))
 		if lf > 0.0: z = minf(z, linie.v[q] * lf)
+		if not sonder and linie.k[q] > 0.09: z = minf(z, lerpf(3.4, 2.3, clampf((linie.k[q] - 0.09) / 0.10, 0.0, 1.0)))        # enge Altstadtecke: in Ruhe herum, sonst traegt es ihn weit hinaus
 		vz = minf(vz, sqrt(z * z + 2.0 * ab * 0.8 * maxf(0.0, j - 1.5))); j += 1.0 + v * 0.06
 	vz = minf(vz, sqrt(2.0 * ab * 0.7 * maxf(0.0, n - 2.0 - s - 2.4)))
 	if _halt_s >= 0.0:
@@ -139,6 +142,7 @@ func _planen(dt: float) -> void:
 		if d < 0.6 and v < 0.25: _halt_s = -1.0; halt_bei = Vector2.INF; parken = true; _frei_t = 0.0
 	var frei := vz
 	if lf > 0.0: vz = minf(vz, _kreuzung(i))
+	vz = minf(vz, _querverkehr(i, ab))
 	_t_seh -= dt
 	if _t_seh <= 0.0: _t_seh = 0.066; _schauen(i, maxf(weit + 4.0, 9.0), frei)
 	if luft < 90.0:
@@ -147,13 +151,14 @@ func _planen(dt: float) -> void:
 	if not folge.is_empty(): vz = minf(vz, _abstand())
 	_wunsch = maxf(0.0, vz)
 	# Haengt er fest?
-	if frei > 1.5 and _wunsch < 0.4 and v < 0.3 and steht_bis <= 0.0 and folge.is_empty(): fest += dt
+	if _im_verkehr(hindernis) and luft < 12.0 and _stau_t < 40.0: fest = maxf(0.0, fest - dt)              # steht nur in der Schlange
+	elif frei > 1.5 and _wunsch < 0.4 and v < 0.3 and steht_bis <= 0.0 and folge.is_empty(): fest += dt
 	elif _wunsch > 1.0 and v < 0.25: fest += dt
 	elif v > 1.0: fest = maxf(0.0, fest - dt * 2.0)
-	if fest > 5.0 and _versuche < 3 and _platz_hinten(): fest = 2.0; _versuche += 1; rueck = 2.4; zaehler.zurueck += 1
+	if fest > 5.0 and _versuche < 3 and not _im_verkehr(hindernis) and _platz_hinten(): fest = 2.0; _versuche += 1; rueck = 2.4; zaehler.zurueck += 1
 	if v > 4.0: _versuche = 0
 	# Lenken: Zielpunkt auf der Linie voraus, seitlich versetzt
-	var ld := clampf(3.2 + v * 0.42, 3.6, 15.0); var zi := mini(n - 1, i + int(ld + RADSTAND * 0.5)); var r := linie.richtung(zi); var ziel := linie.p[zi] + Vector2(-r.y, r.x) * versatz; var rel := ziel - p; var w := h.angle_to(rel)
+	var ld := clampf(2.7 + v * 0.48, 3.3, 15.0); var zi := mini(n - 1, i + int(ld + RADSTAND * 0.5)); var r := linie.richtung(zi); var ziel := linie.p[zi] + Vector2(-r.y, r.x) * versatz; var rel := ziel - p; var w := h.angle_to(rel)
 	_lenken_auf(atan(2.0 * RADSTAND * sin(w) / maxf(rel.length(), 2.0)), dt)
 	if absf(w) > 1.9 and v < 3.0: _wenden_an(linie.richtung(mini(n - 2, i + 4)))
 	_blinken(i)
@@ -189,27 +194,57 @@ func _kreuzung(i: int) -> float:
 		break
 	return vz
 
+## Wo sind quer fahrende Autos gleich? Kreuzt sich das mit dem eigenen Weg, rechtzeitig davor langsamer werden
+func _querverkehr(i: int, ab: float) -> float:
+	var vz := 99.0; var tempo := maxf(v, 2.5); var n := linie.n(); var m := mitte()
+	for o: RefCounted in umfeld:
+		if float(o.v) < 0.8 or absf(o.p.y - y) > 3.0: continue
+		var e := Vector2(o.p.x, o.p.z) - m
+		if e.length_squared() > 1300.0 or e.dot(h) < -3.0 or absf(h.dot(o.h)) > 0.86 and absf(e.cross(h)) < 3.0: continue
+		var t := 0.3
+		while t < (1.3 if sonder else 2.6):
+			var k := mini(n - 2, i + int(tempo * t)); var r := linie.richtung(k); var q := linie.punkt(float(k)) + Vector2(-r.y, r.x) * versatz; var g: Vector2 = Vector2(o.p.x, o.p.z) + o.h * (float(o.v) * t + (float(o.bug) - float(o.heck)) * 0.5)
+			if absf(r.dot(o.h)) < 0.88 and _nah(q, r, BUG_L, 1.25, g, o.h, (float(o.bug) + float(o.heck)) * 0.5, float(o.breit) * 0.5 + 0.25):
+				vz = minf(vz, sqrt(2.0 * ab * 0.9 * maxf(0.0, tempo * t - 2.4))); break
+			t += 0.3
+	return vz
+const BUG_L := 2.5
+static func _nah(p1: Vector2, h1: Vector2, l1: float, b1: float, p2: Vector2, h3: Vector2, l2: float, b2: float) -> bool:
+	var d := p2 - p1
+	for ax: Vector2 in [h1, Vector2(-h1.y, h1.x), h3, Vector2(-h3.y, h3.x)]:
+		if absf(d.dot(ax)) > absf(h1.dot(ax)) * l1 + absf(h1.cross(ax)) * b1 + absf(h3.dot(ax)) * l2 + absf(h3.cross(ax)) * b2: return false
+	return true
+
 ## Kommt jemand auf die Kreuzung zu? Alles, was sich auf Ebene 4/5 bewegt, zaehlt.
 func _quer_frei(kn: int, nur_rechts: bool) -> bool:
 	var c := Geo.node_pos(kn); var w := get_world_3d(); if w == null: return true
+	for o: RefCounted in umfeld: if not _laesst_fahren(Vector2(o.p.x, o.p.z) - c, o.h * float(o.v), nur_rechts): return false
 	var qs := PhysicsShapeQueryParameters3D.new(); var k := SphereShape3D.new(); k.radius = 30.0; qs.shape = k; qs.collision_mask = 8 | 16; qs.exclude = [get_rid()]; qs.transform.origin = Vector3(c.x, y, c.y)
 	for r: Dictionary in w.direct_space_state.intersect_shape(qs, 24):
-		var o := r.collider as Node3D; var ve := _vel(o)
-		if ve.length() < 1.2: continue
-		var q := Vector2(o.global_position.x, o.global_position.z) - c; var zu := -q.normalized().dot(ve.normalized()); var seit := h.cross(q)
-		if q.length() < 5.0 and ve.normalized().dot(h) < 0.6: return false
-		if zu > 0.75 and absf(h.dot(ve.normalized())) < 0.75 and q.length() / ve.length() < 3.2 and (not nur_rechts or seit > 2.0): return false
+		var o := r.collider as Node3D
+		if not _laesst_fahren(Vector2(o.global_position.x, o.global_position.z) - c, _vel(o), nur_rechts): return false
 	return true
+## q = Lage zur Kreuzungsmitte, ve = Fahrt des anderen
+func _laesst_fahren(q: Vector2, ve: Vector2, nur_rechts: bool) -> bool:
+	if ve.length() < 1.2 or q.length_squared() > 900.0: return true
+	var f := ve.normalized()
+	if q.length() < 5.0 and f.dot(h) < 0.6: return false
+	return not (-q.normalized().dot(f) > 0.75 and absf(h.dot(f)) < 0.75 and q.length() / ve.length() < 3.2 and (not nur_rechts or h.cross(q) > 2.0))
 
 static func _vel(o: Object) -> Vector2:
 	if o == null or not is_instance_valid(o): return Vector2.ZERO
+	if o is RefCounted: return o.h * float(o.v)
 	var w: Vector3 = o.linear_velocity if o is RigidBody3D else o.get_meta("velocity", Vector3.ZERO); return Vector2(w.x, w.z)
 func _tempo_von(o: Object) -> float: return _vel(o).dot(linie.richtung(int(s) + 4)) if o else 0.0
 
 func _pruef(q: Vector2, r := 1.04) -> Object:
-	_kugel.radius = r; _q.transform.origin = Vector3(q.x, netz._y(q.x, q.y) + r + 0.16, q.y)
+	var gy: float = netz._y(q.x, q.y); _kugel.radius = r; _q.transform.origin = Vector3(q.x, gy + r + 0.16, q.y)
 	for e: Dictionary in get_world_3d().direct_space_state.intersect_shape(_q, 3):
 		if e.collider is Node and not (e.collider as Node).is_in_group("polizei_egal"): return e.collider
+	for o: RefCounted in umfeld:
+		var e := q - Vector2(o.p.x, o.p.z); if e.length_squared() > 190.0 or absf(o.p.y - gy) > 3.5: continue
+		var vor := e.dot(o.h); var dx := maxf(0.0, maxf(vor - o.bug, -vor - o.heck)); var dy := maxf(0.0, absf(e.cross(o.h)) - o.breit * .5)
+		var rr := r + (0.14 if float(o.v) == 0.0 else 0.0); if dx * dx + dy * dy < rr * rr: return o
 	return null
 
 ## Linie vor dem Wagen abtasten; steht etwas im Weg, seitlich ausweichen (nur wenn der Gegenverkehr es zulaesst)
@@ -217,11 +252,13 @@ func _schauen(i: int, weit: float, frei: float) -> void:
 	hindernis = null; luft = 99.0
 	var start := BUG - RADSTAND * 0.5 + 0.9; var j := start; var n := linie.n()
 	while j < weit and i + int(j) < n - 1:
-		var o := _pruef(_versetzt(s + j, versatz if j < 7.0 + v * 0.5 else _vz))
+		var o := _pruef(_versetzt(s + j, versatz if j < 7.0 + v * 0.5 else _vz), 1.04 + minf(0.3, linie.k[mini(n - 1, i + int(j))] * 2.4))        # in Kurven schwenkt das Blech nach innen
 		if o: hindernis = o; luft = maxf(0.0, j - start - 0.5 + 0.9 - 1.04 + 0.5); break
-		j += 1.7
-	_frei_t += 0.066
-	if hindernis and (_vel(hindernis).length() < 0.6 or (sonder and _tempo_von(hindernis) < frei - 4.0)) and not _ist_moped(hindernis) and luft < 26.0:
+		j += 1.7 if linie.k[mini(n - 1, i + int(j))] < 0.04 else 0.9
+	_frei_t += 0.066; var schlange := _im_verkehr(hindernis) and not sonder
+	if schlange and v < 0.6: _stau_t += 0.066
+	elif v > 2.0: _stau_t = 0.0
+	if hindernis and not schlange and (_vel(hindernis).length() < 0.6 or (sonder and _tempo_von(hindernis) < frei - 4.0)) and not _ist_moped(hindernis) and luft < 26.0:
 		var wo := s + luft + start; var o0 := _rechts_jetzt(wo); var links := o0 + _breite(wo) - 1.06; var rechts := maxf(0.0, _breite(wo) - o0 - 1.0)
 		for c: float in [-0.5, -0.9, 0.5, -1.4, -2.0, -2.7, -3.4]:
 			if -c > links + (0.5 if sonder else 0.0) or c > rechts + 0.35: continue
@@ -231,6 +268,10 @@ func _schauen(i: int, weit: float, frei: float) -> void:
 		if _bahn_frei(s - 2.0, s + 14.0 + v, 0.0, false): _vz = 0.0
 	versatz = move_toward(versatz, _vz, (0.35 + v * 0.16) * 0.066)
 
+## Gehoert das Hindernis zum fliessenden Verkehr (faehrt also irgendwann weiter)?
+func _im_verkehr(o: Object) -> bool:
+	if o == null or not is_instance_valid(o): return false
+	return o.get("art") != null if o is RefCounted else o.has_meta("wagen")
 func _ist_moped(o: Object) -> bool: return o is CollisionObject3D and ((o as CollisionObject3D).collision_layer & 16) != 0
 func _versetzt(wo: float, c: float) -> Vector2: var r := linie.richtung(int(wo)); return linie.punkt(wo) + Vector2(-r.y, r.x) * c
 func _breite(wo: float) -> float: return linie.breite[clampi(int(wo), 0, linie.n() - 1)]

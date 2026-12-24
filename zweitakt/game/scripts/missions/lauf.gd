@@ -44,7 +44,7 @@ func _rennen_start(p: Node3D) -> void:
 		for e: Array in d.gegner:
 			var g := Gegner.new(); g.name = "Gegner%d" % k; add_child(g); var b: String = bikes[(k * 3 + hash(d.id)) % bikes.size()] if bikes.size() else "s51"; if b in ["harley", "hd"] or not Game.catalog.bikes.has(b): b = "s51"
 			g.setup(_s, {name = e[0], farbe = e[1], faktor = 1.0, werte = {ps = w.ps * lerpf(.94, 1.0, float(e[2])), vmax = w.vmax, masse = w.masse, quer = w.quer * float(e[2]), brems = w.brems * float(e[2])}, cfg = m.gegner_cfg(b, str(e[1]), k), platz = k, seed = hash(str(d.id) + str(e[0])), modell = m.mit_modellen}); gegner.append(g); k += 1
-	_tor_bauen(); hud.schritte = _s.tore.size(); hud.schritt = 0; hud.strecke = _s.pts; m.anzeige.ansage(str(d.name), "%s · %s" % [d.art_name, _km(_s.m)]); _schreib(p, true)
+	_tor_bauen(); hud.schritte = _s.tore.size(); hud.schritt = 0; m.anzeige.ansage(str(d.name), "%s · %s" % [d.art_name, _km(_s.m)]); _schreib(p, true)
 func _tor_bauen() -> void:
 	for k in 2:
 		var i := tor_i + _tore.size(); if i >= _s.tore.size() or _tore.size() >= 2: break
@@ -171,6 +171,7 @@ func _erwischt(_f: int) -> void: if not fertig and d.art in ["flucht", "versteck
 func _schreib(p: Node3D, neu: bool) -> void:
 	var hier := Vector2(p.global_position.x, p.global_position.z); var rest := float(d.get("zeit", 0.0)) - t
 	if d.has("kurs"):
+		hud.strecke = (_s.pts as PackedVector2Array).slice(maxi(0, _i))                                    # Kopie: die Minikarte kuerzt ihre Linie selbst und darf den Kurs nicht anfassen
 		var to: Dictionary = _s.tore[mini(tor_i, _s.tore.size() - 1)]; hud.ziel = to.pos; hud.ziel_name = "Ziel" if to.art == "ziel" else "Tor %d" % (tor_i + 1); hud.rest_m = maxf(0.0, (_s.tore[-1].i - _i) * Kurse.SCHRITT)
 		if d.art == "zeit":
 			var z := maxf(0.0, t) + _strafe; var k := 3; while k > 0 and z > float(_med[k - 1]): k -= 1
@@ -194,7 +195,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 			"versteck": hud.hinweis = "Ab in die Spätschicht, bevor sie dich haben" if _gesucht > 0 else ("Du brauchst eine Streife im Nacken" if not _war_gesucht else "Abgehängt. Hol sie dir zurück!")
 		if _ziel != Vector2.INF and d.art != "ziel_wheelie":
 			_weg_neu -= .12; if _weg_neu <= 0.0: _weg_neu = 2.5; _weg_ziel = Strecke.route(hier, _ziel).pts
-			hud.strecke = _weg_ziel
+			hud.strecke = _weg_ziel.duplicate()
 	m.current = hud; if neu: Events.mission_started.emit(hud)
 	else: Events.mission_updated.emit(hud)
 

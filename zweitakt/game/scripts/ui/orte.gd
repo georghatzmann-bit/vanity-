@@ -2,7 +2,7 @@ extends RefCounted
 ## Alle Orte auf Minikarte und Karte an einer Stelle. liste() -> [{id, name, art, symbol, pos: Vector2, farbe, wichtig: bool, reise: bool, zone}]
 ## art fuer die Filter: laden | essen | tanken | amt | wahrzeichen | sonst
 const Sym := preload("res://scripts/ui/symbole.gd")
-const FARBE := {laden = Color("#58b8ff"), essen = Color("#ff8f5a"), tanken = Color("#c58bff"), amt = Color("#8fa4c8"), wahrzeichen = Color("#8bd6a4"), sonst = Color("#8f98a8"), eigen = Color("#ffb020")}
+const FARBE := {mission = Color("#ff5f7a"), laden = Color("#58b8ff"), essen = Color("#ff8f5a"), tanken = Color("#c58bff"), amt = Color("#8fa4c8"), wahrzeichen = Color("#8bd6a4"), sonst = Color("#8f98a8"), eigen = Color("#ffb020")}
 ## [id, Name, Art, Symbol, x, z, Zone]
 const HAUPT := [["haendler", "Zweirad-Händler", "eigen", "moped", -270, 1240, "haendler"], ["werkstatt", "Spätschicht", "eigen", "werkzeug", 518, -1228, "werkstatt"], ["edeka", "Edeka", "laden", "einkauf", -205, 423, "edeka"], ["mcdonalds", "McDonald's", "essen", "burger", 489, -1212, "mcdonalds"],
 	["lidl", "Lidl", "laden", "einkauf", -222, 363, ""], ["dm", "dm", "laden", "drogerie", -155, 499, ""], ["esso", "Esso", "tanken", "tanken", 412, -1208, "tankstelle"], ["tankpool", "tankpool24", "tanken", "tanken", 569, -1445, ""], ["rathaus", "Rathaus", "amt", "rathaus", -91, 814, "rathaus"], ["polizei", "Polizei", "amt", "polizei", -59, 969, "polizei"],
@@ -27,6 +27,8 @@ static func liste() -> Array[Dictionary]:
 		if o.id == "werkstatt": var an := entdeckt("werkstatt"); o.name = "Spätschicht" if an else "???"; o.symbol = "werkzeug" if an else "frage"; o.reise = an
 	return _l
 static func auftraege() -> Array[Dictionary]:
-	var o: Array[Dictionary] = []; var j := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("jobs"); if j == null or Game.state.is_empty() or not j.has_method("board"): return o
+	var o: Array[Dictionary] = []; if Game.state.is_empty(): return o
+	var baum := Engine.get_main_loop() as SceneTree; var mi := baum.get_first_node_in_group("missions"); if mi and mi.has_method("karte"): for q: Dictionary in mi.karte(): o.append(q)
+	var j := baum.get_first_node_in_group("jobs"); if j == null or not j.has_method("board"): return o
 	for q: Dictionary in j.board(): if q.get("ort") is Vector2: o.append({id = "job:" + str(q.id), name = str(q.titel), art = "job", symbol = str(q.get("symbol", "paket")), pos = q.ort, farbe = q.get("farbe", FARBE.eigen), wichtig = true, reise = false, zone = "", job = q})
 	return o

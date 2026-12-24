@@ -471,6 +471,7 @@ func _leihen(an: bool, bike := "", teile := {}) -> void:
 	if not is_instance_valid(p) or not p.has_method("setup"): _leih_an = false; return
 	_leih_an = an; var v: Vector3 = p.st.velocity
 	var c: Dictionary = Game.stock_config(bike) if an else Game.config(); if an and not teile.is_empty(): c.parts.merge(teile, true); c.colors.merge({lack = "#1d1f22", felge = "#ff6a1f"}, true)      # Tonis Hausfarben
+	if an: c.leihe = true                                    # verschleiss.gd: nichts nutzt ab, nichts heilt
 	p.setup(c)
 	if v.length() < 1.0 and p.has_method("teleport"): p.teleport(p.global_position + Vector3.UP * .05, p.global_rotation.y)
 	if an: Events.toast.emit("Leihmoped", "Du fährst jetzt: %s%s. Bring es heil zurück." % [W.moped_name(bike), " (Tonis Umbau)" if not teile.is_empty() else ""], "info")

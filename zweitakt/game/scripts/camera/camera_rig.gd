@@ -24,7 +24,7 @@ var mode := "verfolger": set = _setze_modus
 var bike: Node3D; var cam: Camera3D
 var _st: Variant; var _r := RandomNumberGenerator.new(); var _t := 0.0; var _neu := true
 var _yaw := 0.0; var _yawv := 0.0; var _y := 0.0; var _roll := 0.0; var _fov := 60.0; var _zug := 0.0; var _zugv := 0.0; var _whe := 0.0; var _luft := 0.0; var _frei := Vector2.ZERO; var _frei_t := 0.0; var _wand := 1.0; var _v := Vector3.ZERO; var _acc := Vector3.ZERO; var _gier := 0.0; var _pos_alt := Vector3.ZERO; var _blick := Vector2.ZERO
-var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _seit := -1.0; var _seit_w := -1.0; var _seit_t := 0.0; var _kick := 0.0; var _stunt_t := 0.0; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _kickv := 0.0; var _eng := 0.0; var _platz := [4.2, 4.2, 4.2]; var _aus := 0.0; var _platz_t := 0.0; var _schw := false; var _bu: Array[Array] = []; var _bu_p := Vector3.INF; var _flach_y := 0.0; var _seit_v := 0.0; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _luftz := 0.0; var _fl := Vector2.ZERO; var _hoch := 0.0; var _heb := 0.0; var _rau := 0.0; var _trau := 0.0
+var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _seit := -1.0; var _seit_w := -1.0; var _seit_t := 0.0; var _kick := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _kickv := 0.0; var _eng := 0.0; var _platz := [4.2, 4.2, 4.2]; var _aus := 0.0; var _platz_t := 0.0; var _schw := false; var _bu: Array[Array] = []; var _bu_p := Vector3.INF; var _flach_y := 0.0; var _seit_v := 0.0; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _luftz := 0.0; var _fl := Vector2.ZERO; var _hoch := 0.0; var _heb := 0.0; var _rau := 0.0; var _trau := 0.0
 var _trauma := 0.0; var _rausch := FastNoiseLite.new(); var _kopf := Vector3.ZERO; var _kopfv := Vector3.ZERO; var _hb := Basis()
 var _zl := 1.0; var _zl_ziel := 1.0; var _zl_t := 0.0; var _zl_an := false; var _zl_gut := false
 var _k := {}; var _kugel := SphereShape3D.new(); var _q := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _akugel := SphereShape3D.new()
@@ -49,7 +49,7 @@ func naechste() -> void:
 	waehle(MODI[i])
 func waehle(m: String) -> void:
 	if not m in MODI: return
-	_stunt = ""; mode = m; Game.settings.camera = mode; if Game.has_method("save_settings"): Game.save_settings()
+	_stunt = ""; _stunt_zu = true; mode = m; Game.settings.camera = mode; if Game.has_method("save_settings"): Game.save_settings()
 	Events.toast.emit("Kamera", NAMEN[mode], "info")
 func _setze_modus(m: String) -> void:
 	if m == "frei": foto(true); return
@@ -136,10 +136,15 @@ func _gefuehl(st: Variant, g: float, dt: float) -> void:
 		if _hoch_t > .22 and not _vorn: var s := clampf(-_pitv / 2.4, .12, 1.0); _kopfv += Vector3(0, -1.15, -.55) * s * clampf(float(Game.settings.get("shake", .7)) / .7, 0.0, 1.3); _trauma = clampf(_trauma + .20 * s, 0.0, 1.0)      # Vorderrad schlaegt auf
 		_hoch_t = 0.0
 	_vorn = bool(st.contact_f)
-	if not bool(Game.settings.get("stuntkamera", false)) or mode == "kino" and _stunt == "": return
+	# Stuntkamera. Waehlt der Spieler waehrend eines Wheelies selbst eine Ansicht, gilt seine Wahl, bis dieser Wheelie vorbei ist (_stunt_zu)
+	if not bool(Game.settings.get("stuntkamera", false)):
+		if _stunt != "": var alt := _stunt; _stunt = ""; mode = alt                  # mitten im Wheelie abgeschaltet: zurueck zur eigenen Ansicht
+		_stunt_t = 0.0; return
+	if mode == "kino" and _stunt == "": return
 	if bool(st.wheelie) and not bool(st.crashed): _stunt_t = maxf(_stunt_t, 0.0) + dt
 	else: _stunt_t = minf(_stunt_t, 0.0) - dt
-	if _stunt == "" and _stunt_t > 1.0 and not mode in ["seite", "tief"]: _stunt = mode; mode = "seite" if _r.randf() < .65 else "tief"
+	if _stunt_t < -.3: _stunt_zu = false
+	if _stunt == "" and not _stunt_zu and _stunt_t > 1.0 and not mode in ["seite", "tief"]: _stunt = mode; mode = "seite" if _r.randf() < .65 else "tief"
 	elif _stunt != "" and _stunt_t < -.7: var z := _stunt; _stunt = ""; mode = z
 func _boden(p: Vector3) -> float:
 	var g: Node = Game.world.sys.get("ground") if Game.world and is_instance_valid(Game.world) else null; return g.ground_y(p.x, p.z, p.y) if g and g.has_method("ground_y") else Geo.height(p.x, p.z)

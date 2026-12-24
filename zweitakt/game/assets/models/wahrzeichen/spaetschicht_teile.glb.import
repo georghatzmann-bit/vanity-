@@ -1,0 +1,17 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+
+[deps]
+
+source_file="res://assets/models/wahrzeichen/spaetschicht_teile.glb"
+
+[params]
+
+meshes/generate_lods=true
+meshes/create_shadow_meshes=true
+meshes/light_baking=0
+meshes/ensure_tangents=true
+animation/import=false

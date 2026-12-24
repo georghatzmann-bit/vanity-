@@ -10,11 +10,11 @@ uniform float weit = 0.0;
 varying float oben;
 void vertex() { oben = UV.y; }
 void fragment() {
-	float h = 1.0 - oben;                                            // 0 unten, 1 oben
+	float h = clamp(1.0 - oben, 0.0, 1.0);                                            // 0 unten, 1 oben
 	float rand = abs(dot(normalize(NORMAL), VIEW)); rand = smoothstep(.0, .95, rand); rand *= rand;   // in der Mitte dicht, am Umriss weg = wirkt wie Volumen
 	float a = pow(1.0 - h, mix(2.3, 1.15, weit)) * .55 + pow(1.0 - h, 9.0) * .35;
 	float s = .5 + .5 * sin(UV.x * 37.7 + sin(TIME * .31 + UV.x * 12.6) * 2.0); s = mix(1.0, .72 + .56 * s * s, .55);
-	float welle = exp(-pow((h - fract(TIME * .11)) * 9.0, 2.0)) * .22 * (1.0 - h);
+	float welle = exp(-81.0 * (h - fract(TIME * .11)) * (h - fract(TIME * .11))) * .22 * (1.0 - h);
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(tiefe, SCREEN_UV).r, 1.0);
 	float weich = smoothstep(0.0, .9 + weit * 4.0, -p.z / p.w + VERTEX.z);
 	float nah = smoothstep(2.0, 9.0, -VERTEX.z);

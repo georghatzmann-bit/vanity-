@@ -21,7 +21,10 @@ func _run() -> void:
 	ev.toast.connect(func(a: String, b: String, k: String) -> void: toasts.append([a, b, k])); ev.say.connect(func(a: String, b: String, _s: float) -> void: gesagt.append([a, b])); ev.mission_ended.connect(func(d: Dictionary, o: bool) -> void: ende.append([d, o]))
 	(load("res://scripts/core/input_setup.gd") as GDScript).setup(); K = load("res://scripts/missions/katalog.gd"); Ku = load("res://scripts/missions/kurse.gd"); g.in_menu = false
 	m = load("res://scripts/missions/missions.gd").new(); root.add_child(m); m.set_physics_process(false); var t0 := Time.get_ticks_msec(); var w := Node3D.new(); root.add_child(w); await m.build(w); print("build %d ms" % (Time.get_ticks_msec() - t0))
-	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "sprueche", "leonie", "aufgaben", "rennen", "scheitern", "geschichte", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	if args.has("ui"):                                                                                # mit echter Oberflaeche: HUD, Minikarte und Meldungen reagieren mit
+		for f: String in ["res://scripts/career/economy.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x)
+		await process_frame; var u := get_first_node_in_group("ui"); g.in_menu = false; if u: u.start_game()
+	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "sprueche", "leonie", "aufgaben", "rennen", "scheitern", "geschichte", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -162,6 +165,20 @@ func t_geschichte() -> void:
 	ok("Dialoge", gesagt.size() > 20, str(gesagt.size())); var lang := gesagt.filter(func(x: Array) -> bool: return str(x[1]).length() > 130); ok("Sprechtexte kurz genug", lang.is_empty(), "" if lang.is_empty() else str(lang[0])); neu(1); m.start("kap1"); m.abort(); ok("Abbruch laesst Kapitel offen", m.kapitel() == 1 and m.current.is_empty())
 func st_neu() -> void: p.st.horn = false; p.st.wheelie = false; p.st.clutch = 0.0
 
+func t_hud() -> void:                                                                              ## Die Minikarte kuerzt ihre Linie: der Kurs selbst muss heil bleiben
+	var frisst := func(d: Dictionary) -> void: if d.get("strecke") is PackedVector2Array: var w: PackedVector2Array = d.strecke; while w.size() > 2: w.remove_at(0)
+	ev.mission_started.connect(frisst); ev.mission_updated.connect(frisst); var vor: int = m.Kurse.strecke("altstadt").pts.size(); mission("z_altstadt"); takt(90)
+	ok("Kurs bleibt heil, auch wenn das HUD seine Linie kuerzt", m.Kurse.strecke("altstadt").pts.size() == vor and vor > 400, str(vor)); m.abort(); ev.mission_started.disconnect(frisst); ev.mission_updated.disconnect(frisst)
+func t_neues_spiel() -> void:                                                                      ## main.gd ruft start_story() im selben Bild, in dem das Menue zugeht
+	neu(0); g.in_menu = true; takt(3); g.state = g.new_state(); g.in_menu = false; m.start_story(); takt(5); ok("Neues Spiel: Kapitel 1 bleibt an", m.current.get("id", "") == "kap0"); m.abort()
+	g.in_menu = true; takt(3); g.in_menu = false; g.state = g.new_state(); frei_alle(); m.fach("geschichte").kap = 8; ok("Start direkt nach dem Laden", m.start("w_30")); takt(5); ok("laeuft weiter", m.lauf != null and m.current.get("id", "") == "w_30"); m.abort()
+func t_ui() -> void:                                                                               ## nur mit --ui: ganze Fahrt, waehrend HUD und Minikarte wirklich mitlaufen
+	if not args.has("ui"): return
+	for id: String in ["z_altstadt", "r_altstadt", "z_wanne"]:
+		neu(); mission(id); while m.lauf and m.lauf.t < 0.0: takt()
+		var s: Dictionary = m.lauf._s; var pts: PackedVector2Array = s.pts; var n0 := pts.size(); var i := float(m.Kurse.VORLAUF - 1); var c := 0; var h := get_first_node_in_group("hud"); var linie := 0
+		while i < pts.size() - 1.01 and ende.is_empty(): i += 14.0 * DT / 2.0; var k := mini(int(i), pts.size() - 2); setze(pts[k].lerp(pts[k + 1], i - k), (pts[k + 1] - pts[k]).normalized(), 14.0); takt(); c += 1; linie = maxi(linie, h.mini.weg.size()); if c % 2 == 0: await process_frame
+		ok(id + " mit laufendem HUD", ende.size() == 1 and ende[0][1] and pts.size() == n0 and linie > 100, "Linie %d Punkte, Kurs %d von %d" % [linie, pts.size(), n0])
 func t_kerzen() -> void:
 	var o: Array = m.kerzen.orte; ok("30 Zuendkerzen", o.size() == 30)
 	for i in 30:

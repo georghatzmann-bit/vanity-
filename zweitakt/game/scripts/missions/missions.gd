@@ -67,6 +67,7 @@ func karte() -> Array:
 # ------------------------------------------------------------------ Starten und Beenden
 func start(id: String) -> bool:
 	if not is_instance_valid(Game.player) or Game.in_menu: return false
+	_ankommen()
 	if id.begins_with("kap"): return geschichte.beginne(int(id.trim_prefix("kap")))
 	var g := grund(id); if g == "": g = _beschaeftigt()
 	if g == "" and (Katalog.M[id] as Dictionary).get("nachts", false) and not nacht(): g = "Das Rennen gibt es nur zwischen 21 und 5 Uhr."
@@ -85,7 +86,8 @@ func abort() -> void:
 	elif geschichte and geschichte.laeuft(): geschichte.abbruch()
 	current = {}; _pause = 2.0
 func start_story() -> void:
-	if kapitel() == 0: geschichte.beginne(0)
+	if not is_instance_valid(Game.player) or Game.in_menu: return
+	_ankommen(); if kapitel() == 0: geschichte.beginne(0)
 func zu_ende(ok: bool, text: String, medaille: int, ergebnis: float, zwischen: Array) -> void:           ## ruft lauf.gd
 	var d: Dictionary = lauf.d; var h: Dictionary = lauf.hud; var id: String = d.id; var e: Dictionary = fach("liste").get_or_add(id, {}); var alt := int(e.get("medaille", 0)); var lohn: Array = d.lohn; var geld := 0; var rekord := false
 	if ok:
@@ -146,11 +148,14 @@ func _physics_process(dt: float) -> void:
 	if Game.in_menu or not is_instance_valid(p) or not (p as Node3D).is_inside_tree() or p.get("st") == null:
 		if not _menue: _menue = true; _alles_weg()
 		return
-	if _menue or not is_same(_ref, Game.state): _menue = false; _ref = Game.state; _alles_weg(); leonie.neu(bool(Game.state.get("passenger", false)))
+	_ankommen()
 	_pause = maxf(0.0, _pause - dt); chaos_.takt(dt, p); leonie.takt(dt, p); kerzen.takt(dt, p)
 	if is_instance_valid(lauf): lauf.takt(dt, p)
 	else: geschichte.takt(dt, p)
 	fach("leonie").laune = snappedf(leonie.laune, .01); _startmarken(dt, p)
+## Neue Fahrt oder anderer Spielstand: einmal alles frisch. Muss VOR dem ersten Missionsstart laufen, sonst wischt der naechste Takt ihn weg.
+func _ankommen() -> void:
+	if _menue or not is_same(_ref, Game.state): _menue = false; _ref = Game.state; _alles_weg(); leonie.neu(bool(Game.state.get("passenger", false)))
 func _alles_weg() -> void:
 	if is_instance_valid(lauf): lauf.weg(); lauf = null
 	current = {}; _marken_weg(); _zone = ""; _zonen.clear(); kerzen.neu(); geschichte.neu(); chaos_.aus(); anzeige.neu(); if _menue: leonie._figur_weg()

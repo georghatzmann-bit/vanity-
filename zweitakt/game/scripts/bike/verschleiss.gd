@@ -65,7 +65,7 @@ var _flick := ""; var _losgelassen := true; var _hinweis_t := 0.0
 var _licht_war := true; var _licht_gemerkt := false; var _flacker := 0.0; var _heck_aus := false
 var _sagt_t := 0.0; var _gesagt: Array = []
 var _ton := {}; var _ton_t := 0.0; var _frng := RandomNumberGenerator.new()
-var _tilgt := false; var _rohr: Node3D; var _rz := 0.0; var _rauchart := "blau"
+var _tilgt := false; var _rohr: Node3D; var _rz := 0.0; var _fz := 0.0; var _rauchart := "blau"
 var _knaelle := 0.0; var _kratzer := 0.0; var _kr_alt := 0.0; var _ruecke := 0; var _kick_t := 0.0; var _steht := 0.0; var _schob := 0.0; var _anhaenger := false
 
 # ------------------------------------------------------------------------------------------------ Daten
@@ -577,7 +577,15 @@ func abschleppen() -> bool:
 func _aufladen(preis: int, ui: Node) -> void:
 	if ui and ui.has_method("schliesse_alle"): ui.schliesse_alle()
 	_klang("staender"); var x := platz_werkstatt(); var war := stumm; stumm = true; if b.st.crashed: b.reset_upright()
-	stumm = war; b.teleport(x.origin, x.basis.get_euler().y); _anhaenger = false; if ui: for i in 12: await get_tree().physics_frame
+	stumm = war; b.teleport(x.origin, x.basis.get_euler().y); _anhaenger = false
+	if ui:                                                                        # noch ist das Bild dunkel: das Gelaende wird erst nachgeladen, so lange bleibt das Moped am Haken
+		for i in 180:
+			await get_tree().physics_frame; if not is_inside_tree() or b == null: return
+			var q := PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 1.5, x.origin - Vector3.UP * 1.5, 1, [b.get_rid()])
+			var da := not b.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+			if da and i >= 6: b.teleport(x.origin, x.basis.get_euler().y); break
+			if b.global_position.y < x.origin.y - 0.3: b.teleport(x.origin, x.basis.get_euler().y)
+		for i in 12: await get_tree().physics_frame
 	_melde("Abgeschleppt", "Dein Moped steht bei der Spätschicht. Kosten: %d Euro." % preis, "info"); _sprich("abschleppen")
 
 # ------------------------------------------------------------------------------------------------ Notreparatur am Strassenrand
@@ -684,13 +692,14 @@ func _rauchen(dt: float) -> void:
 	var g := _spiel(); var w: Variant = g.get("world"); if not is_instance_valid(w) or not w.get("sys") is Dictionary or not is_instance_valid(w.sys.get("fx")): return
 	var fx: Node = w.sys.fx; var st: RefCounted = b.st; var x: Transform3D = st.transform; var v: Vector3 = st.velocity; var r: float = faktor.rauch
 	if faktor.schleift > 0.0 and st.contact_r and st.lean > 0.35 and v.length() > 3.0 and st.surface_r in ["asphalt", "concrete", "cobble"]:      # der Auspuff haengt rechts herunter
-		_rz += dt * 9.0; if _rz >= 1.0: _rz = 0.0; fx.funken(x * Vector3(0.20, 0.07, 0.35), x.basis.z + Vector3.UP * 0.15, 4, 2.0 + v.length() * 0.3)
+		_fz += dt * 9.0; if _fz >= 1.0: _fz = 0.0; fx.funken(x * Vector3(0.20, 0.07, 0.35), x.basis.z + Vector3.UP * 0.15, 4, 2.0 + v.length() * 0.3)
 	if r < 0.05 or not st.engine_on: return
 	if not is_instance_valid(_rohr): _rohr = b.visual.marker("fx_exhaust") if b.visual and b.visual.has_method("marker") else null
 	var p: Vector3 = _rohr.global_position if is_instance_valid(_rohr) else x * Vector3(0.16, 0.30, 0.90); var u := clampf(st.rpm / maxf(st.rpm_max, 1000.0), 0.0, 1.2)
-	var c := Color(0.55, 0.63, 0.80) if _rauchart == "blau" else Color(0.90, 0.91, 0.92); _rz += dt * r * (8.0 + 30.0 * clampf(st.load, 0.0, 1.0) + 14.0 * u)
+	var c := Color(0.27, 0.39, 0.72) if _rauchart == "blau" else Color(0.92, 0.93, 0.94); _rz += dt * r * (10.0 + 34.0 * clampf(st.load, 0.0, 1.0) + 14.0 * u + 3.0 * minf(v.length(), 12.0))
+	_rz = minf(_rz, 4.0)
 	while _rz >= 1.0:
-		_rz -= 1.0; c.a = clampf((0.14 + 0.30 * r) * _frng.randf_range(0.6, 1.2), 0.05, 0.55)
+		_rz -= 1.0; c.a = clampf((0.18 + 0.34 * r) * _frng.randf_range(0.6, 1.2), 0.05, 0.55)
 		fx.rauch(p - v * dt * _frng.randf() + x.basis.z * 0.05, v * 0.20 + x.basis.z * (0.9 + 3.2 * u) + Vector3(_frng.randfn(0, 0.2), _frng.randfn(0.15, 0.15), _frng.randfn(0, 0.2)), _frng.randf_range(0.10, 0.17), c, _frng.randf_range(1.5, 3.0), 4.5)
 		if _rauchart == "weiss" and _frng.randf() < 0.35: fx.rauch(x * Vector3(_frng.randf_range(-0.08, 0.08), 0.46, -0.12), v * 0.6 + Vector3.UP * 0.6, 0.07, Color(0.92, 0.93, 0.94, 0.26), 1.2, 5.0)
 

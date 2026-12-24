@@ -18,6 +18,7 @@ extends Node3D
 ## Jede Zeile ist zugleich gueltiges JSON (blender/wz_ersetzt.py liest sie mit): Anfuehrungszeichen lassen, kein Kommentar am Zeilenende.
 const TABELLE: Array[Dictionary] = [
 	{"modell": "3613", "nah": 150, "innen": 110, "ersetzt": [3613], "zonen": {"mcdonalds": ["McDonald's Heimsheim", 26]}},
+	{"modell": "3614", "nah": 130, "innen": 0, "ersetzt": [3614], "zonen": {}},
 	{"modell": "3616", "nah": 150, "innen": 80, "ersetzt": [3592, 3616, 3617], "zonen": {"tankstelle": ["Esso Tankstelle", 20]}},
 	{"modell": "3679", "nah": 120, "innen": 0, "ersetzt": [3679], "zonen": {}},
 	{"modell": "994", "nah": 150, "innen": 0, "ersetzt": [994], "zonen": {}},

@@ -23,7 +23,7 @@ class Bild extends Control:
 		if erg_t < _voll: _ergebnis(w, h)
 		if laune_da > .01: _laune(w, h)
 	func _ergebnis(w: float, h: float) -> void:
-		var al := smoothstep(0.0, .22, erg_t) * (1.0 - smoothstep(_voll - .4, _voll, erg_t)); var f: Font = Stil.kopf(); var tx := Stil.kopf(); var br := 560.0; var ho := 150.0 + (34.0 if str(erg.neu) != "" else 0.0); var p := Vector2(w * .5 - br * .5, h * .16 + (1.0 - smoothstep(0.0, .25, erg_t)) * -18.0 * float(not Stil.ruhig)); var r := Rect2(p, Vector2(br, ho))
+		var al := smoothstep(0.0, .22, erg_t) * (1.0 - smoothstep(_voll - .4, _voll, erg_t)); var f: Font = Stil.kopf(); var tx := Stil.kopf(); var br := 560.0; var ho := 150.0 + (44.0 if str(erg.neu) != "" else 0.0); var p := Vector2(w * .5 - br * .5, h * .16 + (1.0 - smoothstep(0.0, .25, erg_t)) * -18.0 * float(not Stil.ruhig)); var r := Rect2(p, Vector2(br, ho))
 		draw_style_box(Stil.box(Color(Stil.FLAECHE, .92 * al), 14, Color(1, 1, 1, .08 * al)), r); var med: int = erg.medaille; var c: Color = MED[med] if erg.ok and med > 0 else (Stil.GUT if erg.ok else Stil.SCHLECHT); var mp := p + Vector2(74, 75)
 		var pop := 1.0 if Stil.ruhig else 1.0 + .35 * exp(-erg_t * 7.0) * cos(erg_t * 16.0); draw_circle(mp, 42.0 * pop, Color(c.darkened(.45), al), true, -1, true); draw_circle(mp, 36.0 * pop, Color(c, al), true, -1, true); draw_arc(mp, 30.0 * pop, 0, TAU, 48, Color(c.lightened(.45), .8 * al), 1.6, true); Symbole.male(self, "pokal" if erg.ok and med > 0 else ("haken" if erg.ok else "zu"), mp, 34.0, Color(.09, .07, .03, .92 * al))
 		var x := p.x + 142.0; draw_string(tx, Vector2(x, p.y + 42), str(erg.titel).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, br - 170, 22, Color(Stil.TEXT2, al)); draw_string(f, Vector2(x, p.y + 80), str(erg.text), HORIZONTAL_ALIGNMENT_LEFT, br - 160, 33 if str(erg.text).length() < 34 else 24, Color(Stil.TEXT, al))
@@ -31,7 +31,7 @@ class Bild extends Control:
 		if erg.rekord: u.append("Neue Bestzeit" if erg.best != null else "Neuer Rekord")
 		elif erg.best != null: u.append("Bestzeit " + (load("res://scripts/missions/lauf.gd") as GDScript).zeit(float(erg.best)))
 		draw_string(f, Vector2(x, p.y + 118), "   ·   ".join(u), HORIZONTAL_ALIGNMENT_LEFT, br - 160, 26, Color(Stil.GUT if erg.ok else Stil.TEXT2, al))
-		if str(erg.neu) != "": draw_line(p + Vector2(24, 146), p + Vector2(br - 24, 146), Color(1, 1, 1, .08 * al)); draw_string(f, p + Vector2(28, 173), "Neu frei: " + str(erg.neu), HORIZONTAL_ALIGNMENT_LEFT, br - 56, 21, Color(Stil.AKZENT_HELL, al))
+		if str(erg.neu) != "": draw_line(p + Vector2(24, 146), p + Vector2(br - 24, 146), Color(1, 1, 1, .08 * al)); draw_string(f, p + Vector2(28, 178), "Neu frei: " + str(erg.neu), HORIZONTAL_ALIGNMENT_LEFT, br - 56, 21, Color(Stil.AKZENT_HELL, al))
 	func _laune(w: float, h: float) -> void:
 		var r := Rect2(Vector2(w - 262, h - 372), Vector2(222, 34)); var al := laune_da; draw_style_box(Stil.box(Color(Stil.FLAECHE, .82 * al), 17), r); var c := Stil.SCHLECHT.lerp(Stil.AKZENT, clampf(laune * 2.0, 0, 1)).lerp(Stil.GUT, clampf(laune * 2.0 - 1.0, 0, 1))
 		Symbole.male(self, "herz", r.position + Vector2(20, 17), 18.0, Color(c, al)); draw_string(Stil.kopf(), r.position + Vector2(37, 24), "Leonie", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(Stil.TEXT, al)); var s := Rect2(r.position + Vector2(98, 14), Vector2(106, 6)); draw_style_box(Stil.box(Color(Stil.FLAECHE3, al), 3), s); s.size.x *= maxf(.06, laune); draw_style_box(Stil.box(Color(c, al), 3), s)

@@ -15,7 +15,7 @@ func _run() -> void:
 	m = load("res://scripts/missions/missions.gd").new(); root.add_child(m); await m.build(w); m.set_physics_process(false); m.fach("geschichte").kap = 8; g.in_menu = false
 	var ui := get_first_node_in_group("ui"); if ui.has_method("start_game"): ui.start_game()
 	setze(Vector2(15, 975), Vector2(0, -1), 0.0); await takt(3)
-	for n: String in str(a.get("nur", "start,rennen,tor,leonie,kerze,ergebnis")).split(","): var t := Time.get_ticks_msec(); await call("b_" + n); print("%s %d ms" % [n, Time.get_ticks_msec() - t])
+	for n: String in str(a.get("nur", "start,rennen,tor,ziel,leonie,kerze,ergebnis,nacht")).split(","): var t := Time.get_ticks_msec(); await call("b_" + n); print("%s %d ms" % [n, Time.get_ticks_msec() - t])
 	for f: String in alt:
 		if alt[f] == null: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 		else: var d := FileAccess.open(f, FileAccess.WRITE); d.store_buffer(alt[f]); d.close()
@@ -27,29 +27,50 @@ func takt(n: int, dt := 1.0 / 30.0) -> void:
 func kam(zurueck: float, hoch: float, seite := 0.0, vor := 6.0) -> void:
 	var o := p.global_position; var f := -p.global_basis.z; var r := p.global_basis.x; cam.look_at_from_position(o - f * zurueck + r * seite + Vector3.UP * hoch, o + f * vor + Vector3.UP * 1.0)
 func foto(n: String, bilder := 8) -> void:
+	p.st.velocity = Vector3.ZERO; p.apply_remote(p.st); p.global_transform = p.st.transform                            # langsame Bilder: Ferngesteuerte rollen sonst Meter weit weg
+	if m.lauf: for q: Node3D in m.lauf.gegner: q.st.velocity = Vector3.ZERO; q.n.apply_remote(q.st); q.n.global_transform = q.st.transform
 	for i in bilder: await process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(aus + n + ".png")
 func stunde(h: float) -> void: g.state.hour = h; ev.time_changed.emit(h)
 func frei() -> void: for id: String in m.Katalog.ids(): m.fach("liste")[id] = {mal = 1, medaille = 1, best = 9999.0}
 func fahre(pts: PackedVector2Array, von: int, bis: int, v: float) -> void:
-	for i in range(von, bis): var d := (pts[i + 1] - pts[i]).normalized(); setze(pts[i], d, v); m._physics_process(2.0 / v); if i % 4 == 0: await process_frame
+	for j in range(von, bis): var i := posmod(j, pts.size() - 1); var d := (pts[i + 1] - pts[i]).normalized(); setze(pts[i], d, v); m._physics_process(2.0 / v); if j % 4 == 0: await process_frame
+func los(id: String) -> Dictionary:                                                                  ## Mission starten und das Moped (hier ferngesteuert) an den Start stellen
+	frei(); m.start(id); m.anzeige.set_process(false); m.anzeige.visible = true; var s: Dictionary = m.lauf._s; var q: Array = m.Kurse.aufstellung(s, 0); setze(q[0], q[1], 0.0); m.lauf._alt = q[0]; return s
+func fest(z := 9.0, titel := 9.0, zw := 9.0) -> void: var b_: Control = m.anzeige._b; b_.zahl_t = z; b_.titel_t = titel; b_.zw_t = zw; b_.erg_t = 99.0; b_.queue_redraw()
+func voll() -> void: for x: Node in m.lauf._tore: x._k = x.kraft
 func b_start() -> void:
-	stunde(10.5); frei(); m.start("z_altstadt"); while m.lauf.t < -1.75: await takt(1)
-	kam(4.6, 2.0, .7); await foto("start", 5); m.abort()
+	stunde(10.5); los("z_altstadt"); while m.lauf.t < -1.75: await takt(1)
+	voll(); kam(4.6, 2.0, .7); fest(.4); await foto("start", 5); m.abort()
 func b_rennen() -> void:
-	stunde(17.8); frei(); m.start("r_roemer"); while m.lauf.t < -.4: await takt(1)
-	kam(5.2, 2.3, 1.6); await foto("rennen_start", 6); await takt(30); var s: Dictionary = m.lauf._s; await fahre(s.pts, 7, 24, 9.0); kam(4.6, 1.9, .5, 9.0); await foto("rennen", 5); m.abort()
+	stunde(17.0); var s := los("r_altstadt"); while m.lauf.t < -.4: await takt(1)
+	voll(); fest(9.0, 1.2); kam(-4.6, 1.3, -1.6, -1.5); await foto("rennen_start", 6)
+	while m.lauf.t < 0.0: await takt(1)
+	await fahre(s.pts, 7, 20, 5.0); await takt(1); voll(); fest(); kam(7.0, 2.3, .5, 9.0); await foto("rennen", 5); m.abort()
 func b_tor() -> void:
-	stunde(15.0); frei(); m.start("z_wanne"); while m.lauf.t < 0.0: await takt(2)
-	var s: Dictionary = m.lauf._s; var i: int = s.tore[0].i; await fahre(s.pts, 7, i - 9, 12.0); kam(4.4, 1.7, .4, 9.0); await foto("tor", 5); await fahre(s.pts, i - 9, i + 1, 12.0); kam(4.4, 1.7, .4, 9.0); await foto("tor_durch", 2); m.abort(); m.start("z_altstadt"); while m.lauf.t < 0.0: await takt(2)
-	s = m.lauf._s; m.lauf.tor_i = s.tore.size() - 1; for x: Node in m.lauf._tore: x.queue_free()
-	m.lauf._tore.clear(); m.lauf._tor_bauen(); i = s.tore[-1].i; m.lauf._i = i - 12; await fahre(s.pts, i - 12, i - 8, 8.0); kam(4.4, 1.7, .4, 9.0); await foto("tor_ziel", 6); m.abort()
+	stunde(15.0); var s := los("z_wanne"); while m.lauf.t < 0.0: await takt(2)
+	var i: int = s.tore[0].i; await fahre(s.pts, 7, i - 6, 12.0); voll(); fest(); kam(4.4, 1.7, .4, 9.0); await foto("tor", 5); m.abort()
+func b_ziel() -> void:
+	stunde(15.0); var s := los("z_altstadt"); while m.lauf.t < 0.0: await takt(2)
+	m.lauf.tor_i = s.tore.size() - 1; for x: Node in m.lauf._tore: x.queue_free()
+	m.lauf._tore.clear(); m.lauf._tor_bauen(); var i: int = s.tore[-1].i; m.lauf._i = i - 12; await fahre(s.pts, i - 12, i - 6, 8.0); voll(); m.anzeige.zwischen(83.4, -.42, ""); fest(9.0, 9.0, .6); kam(4.4, 1.7, .4, 9.0); await foto("tor_ziel", 6); m.abort()
 func b_leonie() -> void:
 	stunde(14.0); m.fach("geschichte").kap = 2; m.leonie.neu(false); setze(Vector2(11.5, 975.4), Vector2(-.6, -.8).normalized(), 0.0); await takt(8); kam(3.6, 1.8, 1.7, 2.0); await foto("leonie", 6); m.leonie.aufsteigen(); await takt(45); kam(-3.2, 1.5, 1.8, .3); await foto("leonie_auf", 6); m.fach("geschichte").kap = 8; m.leonie.dabei = false; p.set_passenger(false)
 func b_kerze() -> void:
 	stunde(12.0); var o: Vector2 = m.kerzen.orte[3]; setze(o + Vector2(3.2, 2.2), Vector2(-.8, -.55).normalized(), 0.0); await takt(26); kam(2.6, 1.5, .8, 3.0); await foto("kerze", 6)
 func b_ergebnis() -> void:
-	stunde(16.0); frei(); m.leonie.dabei = true; m.leonie.laune = .8; var s: Dictionary = m.Kurse.strecke("panorama"); setze(s.pts[20], s.dir, 9.0); await takt(6); m.anzeige.ergebnis({ok = true, titel = "Panorama-Runde", text = "Gold: 1:16,67", medaille = 3, geld = 150, rekord = true, best = 76.67, neu = "Heimsheim komplett"}); kam(4.4, 1.7, .4, 9.0); await foto("ergebnis", 12); m.leonie.dabei = false
+	stunde(16.0); frei(); m.leonie.dabei = true; m.leonie.laune = .8; m.anzeige.set_process(false); var s: Dictionary = m.Kurse.strecke("panorama"); setze(s.pts[20], s.dir, 9.0); await takt(6); m.anzeige.ergebnis({ok = true, titel = "Panorama-Runde", text = "Gold: 1:16,67", medaille = 3, geld = 150, rekord = true, best = 76.67, neu = "Heimsheim komplett"}); m.anzeige._b.erg_t = 1.2; m.anzeige._b.laune = .8; m.anzeige._b.laune_da = 1.0; m.anzeige._b.queue_redraw(); kam(4.4, 1.7, .4, 9.0); await foto("ergebnis", 12); m.leonie.dabei = false
 func b_nacht() -> void:
-	stunde(22.6); frei(); m.start("r_nacht"); while m.lauf.t < .3: await takt(1)
-	var s: Dictionary = m.lauf._s; await fahre(s.pts, 7, 30, 9.0); kam(4.6, 1.9, .5, 9.0); await foto("nacht", 6); m.abort()
+	stunde(22.6); var s := los("r_nacht"); while m.lauf.t < .3: await takt(1)
+	await fahre(s.pts, 7, 30, 9.0); voll(); fest(); kam(4.6, 1.9, .5, 9.0); await foto("nacht", 6); m.abort()
+func b_netz() -> void:                                                                             ## zwei Mitspieler ueber echte Pakete (packen, pruefen, entpacken), Chat und Spielertafel
+	var Paket: GDScript = load("res://scripts/net/paket.gd"); var n: Node = load("res://scripts/net/net.gd").new(); n.upnp_an = false; n.lan_an = false; root.add_child(n); stunde(17.6); g.settings.name = "Ben"; n.host(24777); var s: Dictionary = m.Kurse.strecke("panorama"); var k := 22; setze(s.pts[k], (s.pts[k + 1] - s.pts[k]).normalized(), 0.0)
+	var c2: Dictionary = g.stock_config("schwalbe"); var c3: Dictionary = g.stock_config("sr50"); n._dazu({nr = 2, name = "Kolbenkarl", cfg = c2}, true); n._dazu({nr = 3, name = "Toni", cfg = c3}, true); n.chat_neu.emit(2, "Wer ist zuerst am Schloss?"); n.chat_neu.emit(3, "Ich. Wie immer."); kam(4.2, 1.9, .5, 9.0)
+	for i in 14:
+		for j in 2:
+			var a: Vector2 = s.pts[k + 3 + j]; var d: Vector2 = (s.pts[k + 4 + j] - a).normalized(); var r := Vector2(-d.y, d.x); a += r * (1.3 if j == 0 else -1.5); var x: RefCounted = load("res://scripts/bike/bike_state.gd").new(); var w := 0.0 if j == 0 else .62; var b := Basis(Vector3.UP, atan2(-d.x, -d.y)) * Basis(Vector3.RIGHT, w); var hin := Basis(Vector3.UP, atan2(-d.x, -d.y)) * Vector3(0, 0, .6)
+			x.transform = Transform3D(b, Vector3(a.x, Strecke.hoehe(a), a.y) + hin - b * Vector3(0, 0, .6)); x.pitch = w; x.wheelie = w > 0.0; x.engine_on = true; x.headlight = true; x.contact_r = true; x.contact_f = w == 0.0; x.rpm = 6000; x.gear = 3; x.throttle = .8; n.players[j + 2].knoten.paket(Paket.entpacke(Paket.packe(x, {rauch = .8 if j == 0 else 0.0, schild_weg = j == 1}, Time.get_ticks_msec())))
+		await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(aus + "netz.png"); n.anzeige.tafel = true; n.anzeige._an = 1.0
+	for i in 3: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(aus + "netz_tafel.png"); n.leave(); n.queue_free()
