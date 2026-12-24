@@ -101,9 +101,9 @@ def _laub(n,N,cs,lg,br,seed,rand=True,blu=None):
         t=k/n
         if rand:
             x,y=r.uniform(.03,.97,2);d=max(abs(x-.5),abs(y-.5))*2;rr=np.hypot(x-.5,y-.5)*2
-            if r.random()<np.clip((rr-.62)/.42,0,1):continue
+            if r.random()<np.clip((rr-.22)/.66,0,1)**.55:continue      # nach aussen ausgeduennt = fransiger Umriss
         else:x,y=r.uniform(0,1,2)
-        w=r.uniform(0,360);L=lg*r.uniform(.6,1.25);B=br*r.uniform(.75,1.2);c=bgr(cs[r.integers(len(cs))])*r.uniform(.75,1.2)*(.30+.80*t);ist=blu and t>.60 and r.random()<.06
+        w=r.uniform(0,360);L=lg*r.uniform(.6,1.25);B=br*r.uniform(.75,1.2);c=bgr(cs[r.integers(len(cs))])*r.uniform(.75,1.2)*(.30+.80*t);ist=blu and t>.55 and r.random()<.15
         if ist:
             c=bgr(blu[r.integers(len(blu))]);
             for _ in range(16):

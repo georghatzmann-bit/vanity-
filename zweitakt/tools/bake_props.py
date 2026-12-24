@@ -86,16 +86,27 @@ INST=collections.defaultdict(list);GID=[0];LICHT=[];AMP=[]
 def gid():GID[0]+=1;return GID[0]
 yawf=lambda fx,fz:math.atan2(-fx,-fz)      # Drehung, damit Vorderseite (-Z) nach (fx,fz) zeigt
 def lin(h):return tuple(((c/255+.055)/1.055)**2.4 if c>10 else c/255/12.92 for c in(int(h[1:3],16),int(h[3:5],16),int(h[5:7],16)))
+# Grundstuecke der Wahrzeichen (docs/ARCHITEKTUR.md, "Freiflaechen"): dort steht nichts aus diesem Modul
+try:import freiflaechen as _ff;WZF=_ff.flaeche().buffer(.3);shapely.prepare(WZF)
+except ImportError:WZF=Polygon()
+if not WZF.is_empty:paint(WZF,BLD);log('Freiflaechen m2',round(WZF.area))
+NWZ=collections.Counter()
+def gesperrt(t,x,z,yaw):
+    if WZF.is_empty:return False
+    e=1.2 if t.startswith(('zaun','mauer','gabione','gartentor','planke','bauzaun')) else 0.
+    return any(shapely.contains_xy(WZF,x+math.cos(yaw)*a,z-math.sin(yaw)*a) for a in((-e,0,e) if e else (0,)))
 def put(t,x,z,yaw,y=0.,s=(1,1,1),cu=(0,0,0,0),g=None,shear=0.,basis=None,roll=0.,pitch=0.,h=None,slope=None):
     """basis = Bezugspunkt fuer Hoehe und Zelle; shear = Steigung entlang lokaler X-Achse"""
     if t not in MOD:raise KeyError(t)
     if isinstance(s,(int,float)):s=(s,s,s)
     bx,bz=basis or (x,z)
     if abs(bx)>W/2-1 or abs(bz)>H/2-1:return None
+    if gesperrt(t,x,z,yaw):NWZ[t]+=1;return None
     c,q=math.cos(yaw),math.sin(yaw);X=np.array([c,shear,-q]);Y=np.array([0,1.,0]);ZZ=np.array([q,0,c])
     if MOD[t]['art']=='lose' and h is None:           # lose Teile stehen auf dem Hang, nicht im Lot
-        e=.25;Y=np.array([hoehe(x-e,z)-hoehe(x+e,z),2*e,hoehe(x,z-e)-hoehe(x,z+e)],float);Y/=np.linalg.norm(Y)
-        if Y[1]<.93:Y=Y*np.array([.4,1,.4]);Y/=np.linalg.norm(Y)
+        e=.45;Y=np.array([hoehe(x-e,z)-hoehe(x+e,z),2*e,hoehe(x,z-e)-hoehe(x,z+e)],float);Y/=np.linalg.norm(Y)
+        k_=np.hypot(Y[0],Y[2])                        # hoechstens 5 Grad Neigung (Kanten am Haus und Bordstein nicht mitnehmen)
+        if k_>.087:Y=np.array([Y[0]*.087/k_,1.,Y[2]*.087/k_]);Y/=np.linalg.norm(Y)
         X=X-Y*(X@Y);X/=np.linalg.norm(X);ZZ=np.cross(X,Y)
     if roll or pitch:
         cr,sr,cp,sp=math.cos(roll),math.sin(roll),math.cos(pitch),math.sin(pitch);X,Y=X*cr+Y*sr,Y*cr-X*sr;Y,ZZ=Y*cp+ZZ*sp,ZZ*cp-Y*sp
@@ -981,4 +992,4 @@ for t in ty:
 os.makedirs(BK,exist_ok=True);A=np.vstack(bufs);Gd=np.vstack(gids);C=np.array(cells,np.int32)
 with open(BK+'/props.bin','wb') as f:f.write(A.tobytes());f.write(Gd.tobytes());f.write(C.tobytes())
 json.dump(dict(cell=CELL,nx=W//CELL,nz=H//CELL,n=len(A),cells=len(C),types=head,ampeln=AMP,ort=[[round(float(v),2) if not isinstance(v,str) else v for v in o] for o in ORT]),open(BK+'/props.json','w'),ensure_ascii=False,separators=(',',':'))
-tris=sum(head[t]['n']*MOD[t]['tris'][2] for t in ty);log('fertig:',len(A),'Teile,',len(ty),'Arten,',os.path.getsize(BK+'/props.bin')//1024,'KB, alles in LOD2:',tris,'Dreiecke');print({t:head[t]['n'] for t in ty})
+tris=sum(head[t]['n']*MOD[t]['tris'][2] for t in ty);log('auf Wahrzeichen-Grundstuecken weggelassen:',dict(NWZ));log('fertig:',len(A),'Teile,',len(ty),'Arten,',os.path.getsize(BK+'/props.bin')//1024,'KB, alles in LOD2:',tris,'Dreiecke');print({t:head[t]['n'] for t in ty})

@@ -25,6 +25,9 @@ def koerpergewichte(m):
     def gew(P, ohne=(), k=6):
         d, i = t.query(P, k=k); q = 1 / (d + 2e-3) ** 1.5; q /= q.sum(1, keepdims=True); w = (W0[i] * q[..., None]).sum(1)
         for b in ohne: w[:, m.bi[b]] = 0
+        leer = w.sum(1) < .15  # ueber der Hand haengende Buendchen: naechste erlaubte Koerperstelle statt gar keiner
+        if leer.any():
+            ja = np.setdiff1d(np.arange(W0.shape[1]), [m.bi[b] for b in ohne]); ok = np.where(W0[:, ja].sum(1) > .6)[0]; _, i = cKDTree(V[ok]).query(P[leer], k=4); w2 = np.zeros((leer.sum(), W0.shape[1])); w2[:, ja] = W0[ok[i]][:, :, ja].mean(1); w[leer] = w2
         return w / np.maximum(w.sum(1, keepdims=True), 1e-9)
     return gew
 

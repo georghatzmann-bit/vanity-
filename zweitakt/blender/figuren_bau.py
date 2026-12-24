@@ -158,7 +158,7 @@ def aufdruck_kreis():
 
 # ================================================================ Fahrerjacke: Leder, Cafe-Racer
 def jacke_fahrer(m, gew):
-    W = .552; bl = Blatt(m, "fahrer", "jacke", dict(vr=(.01, .56, 0), vl=(.01 + W / 2, .56, 0), hl=(.60, .56, 0), hr=(.60 + W / 2, .56, 0), al=(.01, .005, 0), ar=(.50, .005, 0), kr=(.01, 1.13, 0)), 1.19, 2048, gew, HAENDE + ["head", "thigh_l", "thigh_r", "calf_l", "calf_r"][:len(HAENDE) + 1]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv
+    W = .552; bl = Blatt(m, "fahrer", "jacke", dict(vr=(.01, .56, 0), vl=(.01 + W / 2, .56, 0), hl=(.60, .56, 0), hr=(.60 + W / 2, .56, 0), al=(.01, .005, 0), ar=(.50, .005, 0), kr=(.01, 1.166, 0)), 1.24, 2048, gew, HAENDE + ["head", "thigh_l", "thigh_r", "calf_l", "calf_r"][:len(HAENDE) + 1]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv
     leder = np.array([.060, .040, .030]); bl.alb[:] = leder; r = rausch(U.shape, 90, 1, 4); bl.alb *= (1 + .10 * r)[..., None]; bl.rau[:] = .55 + .05 * rausch(U.shape, 40, 2, 3)
     rumpf, arm = bl.teil("vl", "vr", "hl", "hr"), bl.teil("al", "ar"); L = i["aermel"]; creme = np.array([.72, .66, .54]); rot_ = np.array([.42, .030, .022])
     # Streifen am Oberarm (2x creme, 1x rot)
@@ -188,7 +188,7 @@ def jacke_fahrer(m, gew):
 
 # ================================================================ Leonies Bomberjacke: Nylon-Satin mit Strickbund
 def jacke_leonie(m, gew):
-    W = .600; bl = Blatt(m, "leonie", "jacke", dict(vr=(.01, .56, 0), vl=(.01 + W / 2, .56, 0), hl=(.625, .56, 0), hr=(.625 + W / 2, .56, 0), al=(.01, .005, 0), ar=(.52, .005, 0), kr=(.01, 1.12, 0)), 1.24, 2048, gew, HAENDE + ["head"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; L = i["aermel"]; rh = i["ribh"]
+    W = .600; bl = Blatt(m, "leonie", "jacke", dict(vr=(.01, .56, 0), vl=(.01 + W / 2, .56, 0), hl=(.625, .56, 0), hr=(.625 + W / 2, .56, 0), al=(.01, .005, 0), ar=(.52, .005, 0), kr=(.01, 1.186, 0)), 1.24, 2048, gew, HAENDE + ["head"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; L = i["aermel"]; rh = i["ribh"]
     rumpf, arm, kr = bl.teil("vl", "vr", "hl", "hr"), bl.teil("al", "ar"), bl.teil("kr"); farbe = np.array([.030, .105, .100]); aer = np.array([.030, .105, .100]); creme = np.array([.66, .60, .48])
     bl.alb[:] = farbe; r = rausch(U.shape, 70, 4, 4); bl.alb *= (1 + .07 * r)[..., None]; bl.rau[:] = .66 + .05 * r
     rib = np.clip(rumpf * glatt(rh + .001, rh - .001, Vv) + arm * glatt(L - rh * .96 - .001, L - rh * .96 + .001, Vv) + kr * 1.0, 0, 1)
@@ -264,7 +264,7 @@ def hautbilder(m, w, F, FT):
     else:  # Bartschatten
         ba = glatt(-.055, -.085, z) * glatt(-.10, -.02, y) * kopf * (1 - np.clip(li * 1.6, 0, 1)); st = np.clip(.5 + .25 * rausch((R, R), 2, 3), 0, 1); lin *= 1 - (.26 * ba * (.45 + .55 * st))[..., None] * np.array([1, .92, .80])
     # Kopfhaut in Haarfarbe
-    hl = haarlinie(im - e); ha = gaussian_filter(np.where(kopf, glatt(-.10, .16, hl + .035 * rausch((R, R), 9, 4, 2)), 0).astype(np.float32), 2); hc = np.array([.060, .030, .016]) if w == "leonie" else np.array([.040, .024, .015]); lin = lin * (1 - .92 * ha[..., None]) + hc * (.92 * ha)[..., None]
+    hl = haarlinie(im - e); ha = gaussian_filter(np.where(kopf, glatt(-.03, .09, hl + .030 * rausch((R, R), 9, 4, 2)), 0).astype(np.float32), 2); hc = (np.array([.030, .017, .011]) if w == "leonie" else np.array([.026, .016, .011])) * (.8 + .4 * rausch((R, R), 3, 2, 5))[..., None]; lin = lin * (1 - .95 * ha[..., None]) + hc * (.95 * ha)[..., None]
     pore = rausch((R, R), 4, 21) * .5 + rausch((R, R), 9, 22) * .5; lin *= (1 + .022 * pore)[..., None]; bild(f"{TEX}/{w}_haut_a.jpg", np.clip(lin, 0, 1) ** (1 / 2.2), 94)
     # Feinrelief (Lippenfurchen, Poren, Lidfalten) aus der Bildhelligkeit
     hh = gaussian_filter(lum[..., 0] ** .5, .8) - gaussian_filter(lum[..., 0] ** .5, 9); hh = np.clip(hh, -.06, .06) * (1 - ha) * .0035 + .00005 * pore * (1 - ha); gy, gx = np.gradient(hh, .00019); no = np.stack([-gx, gy, np.ones_like(gx)], 2); no /= np.linalg.norm(no, axis=2, keepdims=True); bild(f"{TEX}/{w}_haut_n.jpg", no * .5 + .5, 92)
@@ -289,23 +289,26 @@ def wachse(wz, wn, ziel, laenge, wolke_, k, abst, zug, rg, anlegen=None):
 
 def haar_leonie(m, bl_j, bl_k, helm_unten=None):
     e = (m.joints["joint-l-eye"] + m.joints["joint-r-eye"]) / 2; c = e + [0, -.088, .012]; rg = np.random.default_rng(11); V = m.V[:m.nb]; Q = [f for f in m.bf if (m.W[f][:, [m.bi["head"], m.bi["neck_01"]]].sum(1) > .5).all()]; P, N = wolke(V, m.bf); keep = (P[:, 2] > m.bones["spine_02"]["head"][2]); arm = koerpergewichte(m)(P)[:, [m.bi[b] for b in ARME]].sum(1) > .3
-    P, N = P[keep & ~arm], N[keep & ~arm]; NJ = normalen(bl_j.v0, bl_j.f); NK = normalen(bl_k.v0, bl_k.f); W = (np.concatenate([P, bl_j.v0, bl_k.v0]), np.concatenate([N, NJ, NK]))
+    P, N = P[keep & ~arm], N[keep & ~arm]; NJ = normalen(bl_j.v0, bl_j.f); NK = N[cKDTree(P).query(bl_k.v0, k=12)[1]].mean(1) * [1, 1, .3]; NK /= np.linalg.norm(NK, axis=1, keepdims=True); W = (np.concatenate([P, bl_j.v0, bl_k.v0]), np.concatenate([N, NJ, NK]))
     qf = np.array([list(f) for f in Q if len(f) == 4]); ar = np.linalg.norm(np.cross(V[qf[:, 2]] - V[qf[:, 0]], V[qf[:, 3]] - V[qf[:, 1]]), axis=1); NV = normalen(V, np.array(m.bf)); ctr = V[qf].mean(1); hl = haarlinie(ctr - e)
     def wurzeln(n, wo):
         w = ar * wo; i = rg.choice(len(qf), n, p=w / w.sum()); a, b = rg.random((2, n)); u = np.stack([(1 - a) * (1 - b), a * (1 - b), a * b, (1 - a) * b], 1); q = qf[i]; no = (NV[q] * u[..., None]).sum(1); return (V[q] * u[..., None]).sum(1), no / np.linalg.norm(no, axis=1, keepdims=True)
     sch = -.012  # Scheitel leicht links
     def ziel(p, s):
         r = p - c; x = r[:, 0] - sch; sd = np.sign(np.where(np.abs(x) < 1e-4, 1e-4, x)); oben = glatt(.03, .10, r[:, 2]); vorn = glatt(.0, .08, r[:, 1]); t = np.stack([sd * (1.0 * oben + .30 * (1 - oben) * glatt(.07, .02, np.abs(r[:, 0])) * glatt(-.02, .05, r[:, 1])), -.55 * oben - .80 * vorn * (1 - oben) - .22 * glatt(-.14, -.02, r[:, 2]), -.35 * oben - 1.0 * (1 - oben)], 1)
-        tief = glatt(-.10, -.20, r[:, 2]); t[:, 1] += tief * .12 * np.sign(r[:, 1] + .02); t[:, 0] -= np.sign(r[:, 0]) * glatt(-.03, -.10, r[:, 2]) * np.clip((np.abs(r[:, 0]) - .085) / .03, 0, 1.6) * .8; return t / np.linalg.norm(t, axis=1, keepdims=True)
+        tief = glatt(-.10, -.20, r[:, 2]); t[:, 1] -= glatt(-.04, -.14, r[:, 2]) * .62 * glatt(-.13, -.07, r[:, 1]); t[:, 0] -= np.sign(r[:, 0]) * glatt(-.03, -.10, r[:, 2]) * np.clip((np.abs(r[:, 0]) - .100) / .03, 0, 1.4) * .7; return t / np.linalg.norm(t, axis=1, keepdims=True)
     H = []
     if helm_unten is None:
-        r = ctr - c; sch_n = np.exp(-((r[:, 0] - sch) / .022) ** 2) * (r[:, 2] > .03); lagen = ((130, .003, .034, (hl > .02) * 1.), (120, .0075, .031, (hl > .05) * (.35 + 2.2 * sch_n + .8 * (r[:, 2] > .02))), (95, .012, .026, (hl > .08) * (.10 + 4 * sch_n + .3 * (r[:, 2] > .05))), (46, .0045, .018, np.exp(-(hl / .05) ** 2) * (ctr[:, 1] > c[1] - .06)))
+        r = ctr - c; sch_n = np.exp(-((r[:, 0] - sch) / .022) ** 2) * (r[:, 2] > .03); lagen = ((130, .003, .034, (hl > .02) * 1.), (120, .0075, .031, (hl > .05) * (.35 + 2.2 * sch_n + .8 * (r[:, 2] > .02))), (95, .012, .026, (hl > .08) * (.10 + 4 * sch_n + .3 * (r[:, 2] > .05))), (150, .0030, .011, np.exp(-((hl - .02) / .035) ** 2) * (ctr[:, 1] > c[1] - .06)))
+        # Scheitel: Wurzeln genau auf der Linie, abwechselnd nach links und rechts
+        n = 150; wk_ = rg.uniform(.60, 2.35, n); q = c + np.stack([np.full(n, sch) + np.where(np.arange(n) % 2, 1, -1) * rg.uniform(.0006, .003, n), np.cos(wk_) * .105, np.sin(wk_) * .105], 1); dd, ii = cKDTree(V[np.unique(qf)]).query(q, k=4); ii = np.unique(qf)[ii]; qq = (1 / (dd + .001) ** 2); qq /= qq.sum(1, keepdims=True); a = (V[ii] * qq[..., None]).sum(1); b = (NV[ii] * qq[..., None]).sum(1); b /= np.linalg.norm(b, axis=1, keepdims=True); a[:, 0] = q[:, 0]
+        L = rg.normal(.48, .03, n); g, nn = wachse(a, b * .3, ziel, L, W, 15, .004 + rg.uniform(0, .006, n), .22, rg, lambda p: glatt(c[2] - .075, c[2] - .01, p[:, 2])); H.append((g, nn, rg.normal(.021, .004, n).clip(.012, .03)))
         for n, ab, br, wo in lagen:
             a, b = wurzeln(n, wo); L = rg.normal(.47, .035, n) - .10 * (a[:, 2] < c[2] - .02); g, nn = wachse(a, b, ziel, L, W, 15, ab + rg.uniform(0, .004, n), .22, rg, lambda p: glatt(c[2] - .075, c[2] - .01, p[:, 2])); H.append((g, nn, rg.normal(br, .004, n).clip(.012, .05)))
     else:
         n = 150; az = rg.uniform(1.72, 2 * np.pi - 1.72, n); lay = rg.random(n); rr = .078 + .016 * lay; a = c + np.stack([np.sin(az) * rr, np.cos(az) * rr * 1.10 - .012, np.full(n, helm_unten + .035)], 1); b = np.stack([np.sin(az), np.cos(az), 0 * az], 1); L = rg.normal(.37, .035, n)
         z2 = lambda p, s: (lambda t: t / np.linalg.norm(t, axis=1, keepdims=True))(np.stack([.05 * np.sin(az), -.12 + 0 * az, -1 + 0 * az], 1)); g, nn = wachse(a, b * .2 + [0, 0, -.6], z2, L, W, 13, .004 + .016 * lay, .30, rg); nn[:, :3] = b[:, None]; H.append((g, nn, rg.normal(.028, .005, n).clip(.014, .05)))
-    ms = [T_.haare(g, nn, br, rg, dicht=[.2, .2, .15, .15, .12, .08, .06, .04] if j < 2 else [.05, .05, .1, .1, .2, .2, .18, .12]) for j, (g, nn, br) in enumerate(H)]; o = 0; F = []
+    ms = [T_.haare(g, nn, br, rg, dicht=[.2, .2, .15, .15, .12, .08, .06, .04] if j < 2 else [.05, .05, .1, .1, .2, .2, .18, .12] if j == 3 else [.25, .25, .2, .15, .1, .05, 0, 0]) for j, (g, nn, br) in enumerate(H)]; o = 0; F = []
     for q in ms: F.append(q["f"] + o); o += len(q["v"])
     r = {k: np.concatenate([q[k] for q in ms]) for k in ("v", "uv", "n", "col")}; r["f"] = np.concatenate(F); lay = np.concatenate([np.full(len(q["v"]), j / max(1, len(ms) - 1)) for j, q in enumerate(ms)]); r["col"][:, 2] = lay if helm_unten is None else 1.0
     kn = glatt(.0, 1., 1 - r["uv"][:, 1])  # 0 Wurzel .. 1 Spitze
@@ -314,9 +317,9 @@ def haar_leonie(m, bl_j, bl_k, helm_unten=None):
 def haar_fahrer(m):
     """Kurzer, verwuschelter Schnitt"""
     e = (m.joints["joint-l-eye"] + m.joints["joint-r-eye"]) / 2; c = e + [0, -.088, .012]; rg = np.random.default_rng(4); V = m.V[:m.nb]; Q = np.array([f for f in m.bf if (m.W[f][:, m.bi["head"]] > .5).all()]); ctr = V[Q].mean(1); hl = haarlinie(ctr - e); NV = normalen(V, np.array(m.bf)); ar = np.linalg.norm(np.cross(V[Q[:, 2]] - V[Q[:, 0]], V[Q[:, 3]] - V[Q[:, 1]]), axis=1); W = wolke(V, m.bf); H = []
-    for n, ab, br, L0 in ((190, .003, .024, .045), (170, .009, .020, .055), (90, .015, .016, .060)):
-        wo = ar * (hl > .03) * (.4 + 1.4 * (ctr[:, 2] > c[2] + .05)); i = rg.choice(len(Q), n, p=wo / wo.sum()); u = rg.dirichlet([1] * 4, n); a = (V[Q[i]] * u[..., None]).sum(1); b = (NV[Q[i]] * u[..., None]).sum(1); b /= np.linalg.norm(b, axis=1, keepdims=True); r = a - c; ob = glatt(.02, .09, r[:, 2]); L = L0 * (.45 + .75 * ob) * rg.uniform(.8, 1.2, n); wi = rg.normal(0, .5, n)
-        t0 = np.stack([.5 * np.sign(r[:, 0]) * (1 - ob) * .2 + .55 * ob + .35 * wi, .75 * ob * glatt(-.05, .06, r[:, 1]) - .55 * (1 - ob) + .3 * rg.normal(0, .5, n) - .4 * ob * glatt(0, -.08, r[:, 1]), .35 * ob * glatt(.0, .09, r[:, 1]) - 1.0 * (1 - ob)], 1) + b * .30 * ob[:, None]; t0 /= np.linalg.norm(t0, axis=1, keepdims=True); g, nn = wachse(a, b, lambda p, s: t0, L, W, 7, np.full(n, ab), .22, rg); H.append(T_.haare(g, nn, rg.normal(br, .003, n).clip(.01, .03), rg, dicht=[.1, .1, .15, .15, .2, .15, .1, .05]))
+    for n, ab, br, L0 in ((330, .0025, .013, .026), (300, .0060, .011, .034), (190, .0100, .009, .038)):
+        wo = ar * (hl > .03) * (.4 + 1.4 * (ctr[:, 2] > c[2] + .05)); i = rg.choice(len(Q), n, p=wo / wo.sum()); u = rg.dirichlet([1] * 4, n); a = (V[Q[i]] * u[..., None]).sum(1); b = (NV[Q[i]] * u[..., None]).sum(1); b /= np.linalg.norm(b, axis=1, keepdims=True); r = a - c; ob = glatt(.02, .09, r[:, 2]); L = L0 * (.45 + .75 * ob) * rg.uniform(.8, 1.2, n); wi = rg.normal(0, .24, n)
+        t0 = np.stack([.5 * np.sign(r[:, 0]) * (1 - ob) * .2 + .55 * ob + .35 * wi, .75 * ob * glatt(-.05, .06, r[:, 1]) - .55 * (1 - ob) + .3 * rg.normal(0, .25, n) - .4 * ob * glatt(0, -.08, r[:, 1]), .35 * ob * glatt(.0, .09, r[:, 1]) - 1.0 * (1 - ob)], 1) + b * .14 * ob[:, None]; t0 /= np.linalg.norm(t0, axis=1, keepdims=True); g, nn = wachse(a, b, lambda p, s: t0, L, W, 5, np.full(n, ab), .22, rg, lambda p: np.full(len(p), .8)); H.append(T_.haare(g, nn, rg.normal(br, .002, n).clip(.006, .02), rg, dicht=[.05, .05, .1, .1, .2, .25, .15, .10]))
     o = 0; F = []
     for q in H: F.append(q["f"] + o); o += len(q["v"])
     r = {k: np.concatenate([q[k] for q in H]) for k in ("v", "uv", "n", "col")}; r["f"] = np.concatenate(F); r["col"][:, 2] = np.concatenate([np.full(len(q["v"]), j / 2) for j, q in enumerate(H)]); r["W"] = np.zeros((len(r["v"]), len(m.order))); r["W"][:, m.bi["head"]] = 1; return r

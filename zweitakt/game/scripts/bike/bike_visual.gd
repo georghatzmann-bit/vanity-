@@ -2,7 +2,7 @@ extends Node3D
 ## Sichtbares Moped (S51, Schwalbe): laedt res://assets/models/mopeds/<bike>.glb, zeigt je Slot genau eine Variante, faerbt und bewegt alles.
 ## Braucht keine Physik - Garage, Menue und Mehrspieler benutzen dasselbe Skript.
 ##
-##   setup(bike_id, cfg)            cfg = {parts = {slot: teil_id}, colors = {lack, lack2, felge, sitz[, finish]}}  (Game.config()); darf beliebig oft gerufen werden
+##   setup(bike_id, cfg)            cfg = {parts = {slot: teil_id}, colors = {lack, lack2, felge, sitz[, rahmen, motor, feder, finish]}[, design = {farbe, farbe2}]}  (Game.config()); darf beliebig oft gerufen werden
 ##   update_state(st, dt)           BikeState -> Lenkung, Gabel, Schwinge, Daempfer, Raeder, Tacho, Licht, Pedale, Vibration
 ##   marker(name) -> Node3D         ik_*, fx_exhaust, light_head, light_tail, cam_fp, speedo ... (passend zur eingebauten Variante; null = gibt es nicht)
 ##   zeige(slot, variante)          Variante direkt einschalten (Vorschau in der Werkstatt) · farben(colors) nur umfaerben
@@ -10,7 +10,8 @@ extends Node3D
 ##   kick()                         Kickstarter treten · parken(an) Staender · passagier(an) Fussrasten hinten
 const ORT := "res://assets/models/mopeds/"
 const SH := "res://shaders/moped_"
-const SLOTS := ["zylinder", "vergaser", "luftfilter", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht"]
+const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
+	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
 ## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz
 const PALETTE := [
@@ -19,7 +20,7 @@ const PALETTE := [
 	[Color(.86, .86, .865), 1.0, .27, 3, .30, 1.0, .10, .22, .8, .5],      # alu
 	[Color(.80, .795, .775), 1.0, .30, 3, .2, 1.4, .10, .25, .9, .5],      # stahl (verzinkt)
 	[Color(.075, .075, .078), .0, .24, 2, .10, 1.0, .06, .22, .75, .55],   # schwarz (Rahmenlack)
-	[Color(.105, .105, .108), .0, .52, 2, 1.1, 1.6, .20, .10, .8, .45],    # plastik
+	[Color(.105, .105, .108), .0, .50, 2, .6, 1.6, .16, .10, .8, .45],    # plastik
 	[Color(.092, .092, .092), .0, .74, 2, 1.0, 1.0, .22, .06, .95, .40],   # gummi
 	[Color(.098, .097, .095), .0, .82, 2, 1.5, 1.2, .25, .04, .85, .35],   # reifen
 	[Color(.085, .085, .087), .0, .46, 1, .55, 2.1, .26, .05, .7, .50],       # sitz
@@ -38,6 +39,7 @@ const PALETTE := [
 	[Color(.95, .28, .06), .0, .40, 2, .0, 1.0, .0, .0, .0, .4],           # zeiger
 	[Color(.22, .45, .60), .0, .06, 2, .0, 1.0, .0, .0, .2, .7],           # glas2
 	[Color(.092, .092, .092), .0, .70, 2, .8, 1.0, .20, .05, .9, .40]]     # gummi_flex
+const ANBAU := ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko", "extra"]
 const LEUCHT := {blau = Color(.10, .35, 1.0), rot = Color(1.0, .05, .04), gruen = Color(.10, 1.0, .25), lila = Color(.62, .12, 1.0)}
 const FOKUS := {                                                          ## lokale Blickpunkte: Ort, Abstand, Seite (+1 rechts)
 	zylinder = [Vector3(0, .43, -.10), .75, 1], kolben = [Vector3(0, .43, -.10), .75, 1], kurbelwelle = [Vector3(0, .30, -.05), .8, 1], vergaser = [Vector3(0, .44, .02), .6, -1], luftfilter = [Vector3(0, .45, .08), .7, -1],
@@ -72,24 +74,30 @@ var _lief := true
 var _licht := 0.0
 var _brems := 0.0
 var _r_schwinge := Vector3(0, -.02, .39)
+var _r_vorn := Vector3.ZERO                                                ## Langschwinge vorn (Schwalbe, Star, Habicht): Lager -> Achse
+var _dv := {}
+var anbau: Node                                                            ## bike_anbau.gd (Teile-Bausatz), falls vorhanden
 
 # ---------------------------------------------------------------- Aufbau
 func setup(bike_id: String, cfg: Dictionary) -> void:
 	if bike_id != bike or model == null: _laden(bike_id)
 	var teile: Dictionary = cfg.get("parts", {})
 	for s in SLOTS: zeige(s, _variante(s, teile.get(s, "")))
-	farben(cfg.get("colors", {}))
+	farben(cfg.get("colors", {})); _design(_variante("design", teile.get("design", "")), cfg.get("design", {}))
+	if anbau == null and ResourceLoader.exists("res://scripts/bike/bike_anbau.gd"):
+		var s: GDScript = load("res://scripts/bike/bike_anbau.gd"); if s and s.can_instantiate(): anbau = s.new() as Node; if anbau: add_child(anbau)
+	if anbau and anbau.has_method("setup"): anbau.setup(self, cfg)
 
 func _laden(id: String) -> void:
 	if model: model.queue_free(); model = null
-	bike = id; kn.clear(); mats.clear(); _ruhe.clear(); _d.clear(); varianten.clear()
+	bike = id; kn.clear(); mats.clear(); _ruhe.clear(); _d.clear(); _dv.clear(); varianten.clear(); _r_vorn = Vector3.ZERO
 	var p := ORT + id + ".glb"
 	if not ResourceLoader.exists(p): p = ORT + "s51.glb"
 	model = (load(p) as PackedScene).instantiate() if ResourceLoader.exists(p) else Node3D.new()
 	model.name = "Modell"; add_child(model); _material_bauen()
 	for n: Node in model.find_children("*", "Node3D", true, false): kn[String(n.name)] = n; _ruhe[String(n.name)] = (n as Node3D).transform
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
+		var mi := n as MeshInstance3D; mi.lod_bias = 2.4                      # Heldenobjekt: feinere Stufen laenger halten
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i); var mn := String(m.resource_name) if m else "teil"
 			if mats.has(mn): mi.set_surface_override_material(i, mats[mn])
@@ -99,6 +107,11 @@ func _laden(id: String) -> void:
 		if u == null or f == null or not kn.has("swingarm"): continue
 		var L := u.position.length(); var fl := f.get_aabb().size.y
 		_d[v] = {L = L, f = fl, unten = (kn.swingarm as Node3D).transform.affine_inverse() * (_im_modell(o) * u.position), winkel = _im_modell(o).basis}
+	if kn.has("swing_f") and kn.has("wheel_f"):
+		var sw := kn.swing_f as Node3D; _r_vorn = (kn.wheel_f as Node3D).position
+		for q: String in ["l", "r"]:
+			var o: Node3D = kn.get("daempfer_f__" + q); var u: Node3D = kn.get("daempfer_f__%s__u" % q); var f := kn.get("daempfer_f__%s__f" % q) as MeshInstance3D
+			if o and u and f: _dv[q] = {L = u.position.length(), f = f.get_aabb().size.y, unten = sw.transform.affine_inverse() * (o.transform * u.position)}
 	if kn.has("wheel_r"): _r_schwinge = (kn.wheel_r as Node3D).position
 	_lichter()
 
@@ -119,7 +132,7 @@ func _gibt(slot: String, v: String) -> bool:
 	return false
 
 func zeige(slot: String, v: String) -> void:
-	if not _gibt(slot, v): v = str(GRUND.get(slot, "stock"))
+	if not _gibt(slot, v) and not (slot in ANBAU and ResourceLoader.exists(ORT + "teile.glb")): v = str(GRUND.get(slot, "stock"))   # Bausatz-Teile zeigt bike_anbau.gd
 	varianten[slot] = v; var netz := v
 	if slot == "felgen" and v in ["schwarz", "gold"]: netz = "stock"
 	if slot == "unterlicht": netz = "ohne" if v == "ohne" else "led"
@@ -136,7 +149,7 @@ func zeige(slot: String, v: String) -> void:
 				var c: Color = LEUCHT.get(v, Color(.2, .4, 1)); if unterboden: unterboden.light_color = c
 				(mats.unterlicht as StandardMaterial3D).emission = c; (mats.unterlicht as StandardMaterial3D).albedo_color = c * .4
 		"zylinder", "auspuff":
-			_vmax = 160.0 if varianten.get("zylinder", "stock") in ["70", "90", "125"] else 100.0
+			_vmax = 160.0 if str(varianten.get("zylinder", "stock")).to_int() >= 70 else 100.0
 			if mats.has("tacho"): (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
 
 func _spiegel_setzen() -> void:
@@ -157,7 +170,7 @@ func _material_bauen() -> void:
 	var det := _res(ORT + "tex/detail.png"); var dek := _res(ORT + "tex/dekor_%s.png" % bike)
 	mats.teil = _shader("teil", {detail = det}); _palette({})
 	mats.lack = _shader("lack", {detail = det, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {detail = det, dekor_an = 0.0})
-	mats.licht_vorn = _shader("licht", {spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {kraft = 4.5}); mats.blinker = _shader("licht", {farbe = Color(.95, .36, .02), schein = Color(1, .45, .05), kraft = 5.0})
+	mats.licht_vorn = _shader("licht", {spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {kraft = 2.3}); mats.blinker = _shader("licht", {farbe = Color(.95, .36, .02), schein = Color(1, .45, .05), kraft = 3.4})
 	mats.glas = _shader("glas", {})
 	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0)}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
@@ -194,7 +207,20 @@ func _felge_faerben() -> void:
 		_:
 			if f.s > .12 or f.v < .5: p[0] = f; p[1] = .35 if f.v > .2 else .0; p[2] = .25
 			elif v == "alu": p[2] = .27; p[0] = Color(.82, .82, .83)
-	aus[9] = p; var s: Array = PALETTE[8].duplicate(); s[0] = _col(_farben.get("sitz", "#171717"), "#171717"); (s[0] as Color).a = 1.0; aus[8] = s; _palette(aus)
+	aus[9] = p; var s: Array = PALETTE[8].duplicate(); s[0] = _col(_farben.get("sitz", "#171717"), "#171717"); (s[0] as Color).a = 1.0; aus[8] = s
+	for k: Array in [["rahmen", 4], ["motor", 1], ["feder", 10]]:            # freiwillige Farben: Rahmen, Motorgehaeuse, Federn
+		if str(_farben.get(k[0], "")) == "": continue
+		var q: Array = PALETTE[k[1]].duplicate(); var c := _col(_farben[k[0]], "#141414"); q[0] = c
+		if k[1] == 1 and (c.s > .12 or c.v < .5): q[1] = .15; q[2] = .38      # Motor lackiert statt roh
+		aus[k[1]] = q
+	_palette(aus)
+
+## Lackgestaltung ueber UV2: tex/design_<moped>_<variante>.png, sonst tex/design_<variante>.png (R = Farbe 1, G = Farbe 2, B = rau)
+func _design(v: String, f: Variant) -> void:
+	if not mats.has("lack"): return
+	var m := mats.lack as ShaderMaterial; var t: Resource = null; if v != "ohne" and v != "stock": t = _res(ORT + "tex/design_%s_%s.png" % [bike, v]); if t == null: t = _res(ORT + "tex/design_%s.png" % v)
+	m.set_shader_parameter("design", t); m.set_shader_parameter("design_an", 1.0 if t else 0.0); var d: Dictionary = f if f is Dictionary else {}
+	m.set_shader_parameter("design_f1", _col(d.get("farbe", "#f0f0ec"), "#f0f0ec")); m.set_shader_parameter("design_f2", _col(d.get("farbe2", "#141414"), "#141414"))
 
 # ---------------------------------------------------------------- Lampen
 func _lichter() -> void:
@@ -203,16 +229,16 @@ func _lichter() -> void:
 		lampe = SpotLight3D.new(); lampe.light_projector = _res(ORT + "tex/kegel.png") as Texture2D; lampe.spot_angle = 36.0; lampe.spot_range = 48.0; lampe.spot_attenuation = .75; lampe.spot_angle_attenuation = .25; lampe.light_color = Color(1, .93, .80)
 		lampe.light_energy = 0.0; lampe.light_specular = .6; lampe.visible = false; lampe.shadow_enabled = false; lampe.distance_fade_enabled = true; lampe.distance_fade_begin = 90.0; lampe.distance_fade_length = 40.0; h.add_child(lampe)
 	if t:
-		ruecklicht = OmniLight3D.new(); ruecklicht.light_color = Color(1, .06, .03); ruecklicht.omni_range = 2.6; ruecklicht.light_energy = 0.0; ruecklicht.visible = false; ruecklicht.distance_fade_enabled = true; ruecklicht.distance_fade_begin = 45.0; t.add_child(ruecklicht); ruecklicht.position.z = -.06
+		ruecklicht = OmniLight3D.new(); ruecklicht.light_color = Color(1, .06, .03); ruecklicht.omni_range = 2.0; ruecklicht.light_specular = .12; ruecklicht.light_energy = 0.0; ruecklicht.visible = false; ruecklicht.distance_fade_enabled = true; ruecklicht.distance_fade_begin = 45.0; t.add_child(ruecklicht); ruecklicht.position.z = -.14
 	unterboden = OmniLight3D.new(); unterboden.omni_range = 1.9; unterboden.omni_attenuation = 1.2; unterboden.light_energy = 2.2; unterboden.position = Vector3(0, .13, .04); unterboden.visible = false; unterboden.distance_fade_enabled = true; unterboden.distance_fade_begin = 50.0; model.add_child(unterboden)
 
 func _licht_setzen(vorn: float, bremse: float) -> void:
 	if is_equal_approx(vorn, _licht) and is_equal_approx(bremse, _brems): return
 	_licht = vorn; _brems = bremse
-	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55)
+	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
 	(mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", vorn * .38 + bremse * 1.4)
 	if lampe: lampe.visible = vorn > .01; lampe.light_energy = vorn * (7.5 if varianten.get("scheinwerfer") == "stock" else 10.5); lampe.light_color = Color(1, .93, .80) if varianten.get("scheinwerfer") == "stock" else Color(.90, .95, 1.0); lampe.shadow_enabled = schatten_scheinwerfer
-	if ruecklicht: ruecklicht.visible = vorn + bremse > .01; ruecklicht.light_energy = vorn * .25 + bremse * 1.1
+	if ruecklicht: ruecklicht.visible = vorn + bremse > .01; ruecklicht.light_energy = vorn * .10 + bremse * .42
 
 # ---------------------------------------------------------------- Bewegung
 func update_state(st: Variant, dt: float) -> void:
@@ -220,10 +246,11 @@ func update_state(st: Variant, dt: float) -> void:
 	_t += dt
 	_dreh("steer", Vector3.UP, -float(st.steer))
 	var sf := clampf(float(st.susp_f), -.01, .16); var sr := clampf(float(st.susp_r), -.01, .14)
-	(kn.fork_lower as Node3D).position = (_ruhe.fork_lower as Transform3D).origin + Vector3(0, sf, 0); (mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
+	if _r_vorn != Vector3.ZERO: _dreh("swing_f", Vector3.RIGHT, _schwenk(_r_vorn, sf))
+	elif kn.has("fork_lower"): (kn.fork_lower as Node3D).position = (_ruhe.fork_lower as Transform3D).origin + Vector3(0, sf, 0)
+	(mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
 	_dreh("wheel_f", Vector3.RIGHT, -float(st.wheel_f)); _dreh("wheel_r", Vector3.RIGHT, -float(st.wheel_r))
-	var R := Vector2(_r_schwinge.z, _r_schwinge.y).length(); _dreh("swingarm", Vector3.RIGHT, atan2(_r_schwinge.y, _r_schwinge.z) - asin(clampf((_r_schwinge.y + sr) / R, -.9, .9)))
-	_daempfer()
+	_dreh("swingarm", Vector3.RIGHT, _schwenk(_r_schwinge, sr)); _daempfer()
 	# Tacho mit traegem Zeiger
 	var z := absf(float(st.speed)) * 3.6; _nadel = lerpf(_nadel, z + (sin(_t * 31.0) * .35 + sin(_t * 17.0) * .3) * clampf(z * .08, 0, 1), 1.0 - exp(-dt * 9.0))
 	_dreh("speedo_nadel", Vector3.UP, deg_to_rad(130.0 - 260.0 * clampf(_nadel / _vmax, 0, 1.035)))
@@ -237,7 +264,7 @@ func update_state(st: Variant, dt: float) -> void:
 	_dreh("kickstarter", Vector3.RIGHT, -sin(pow(1.0 - _kick, .7) * PI) * 1.05 if _kick > 0.0 else 0.0)
 	parken(not lief and absf(float(st.speed)) < .4)
 	var h := get_parent(); if h and "has_passenger" in h: passagier(bool(h.has_passenger))
-	_klappen(dt)
+	_klappen(dt); if anbau and anbau.has_method("update_state"): anbau.update_state(st, dt)
 	# Licht
 	_licht_setzen(1.0 if bool(st.headlight) else 0.0, 1.0 if bool(st.brake_light) else 0.0)
 	(mats.blinker as ShaderMaterial).set_shader_parameter("an", 1.0 if bool(st.crashed) and fmod(_t, .8) < .42 else 0.0)
@@ -250,11 +277,21 @@ func update_state(st: Variant, dt: float) -> void:
 func _dreh(n: String, achse: Vector3, w: float) -> void:
 	var k: Node3D = kn.get(n); if k: k.basis = (_ruhe[n] as Transform3D).basis * Basis(achse.normalized(), w)
 
+## Schwingenwinkel um die lokale X-Achse, damit das Achsende (r ab Lager) um hub steigt
+static func _schwenk(r: Vector3, hub: float) -> float:
+	var R := Vector2(r.z, r.y).length(); if R < .001: return 0.0
+	var a := asin(clampf((r.y + hub) / R, -.95, .95)); if r.z < 0.0: a = (PI if r.y >= 0.0 else -PI) - a
+	return atan2(r.y, r.z) - a
+
 func _daempfer() -> void:
+	for q: String in _dv: _federbein("daempfer_f__" + q, _dv[q], kn.swing_f as Node3D)
 	var v := str(varianten.get("daempfer", "stock")); if not _d.has(v): return
-	var d: Dictionary = _d[v]; var o: Node3D = kn["daempfer__" + v]; var a: Vector3 = o.position; var b: Vector3 = (kn.swingarm as Node3D).transform * (d.unten as Vector3); var r := a - b; r.x = 0; var L := r.length()
-	var y := r / L; o.basis = Basis(Vector3.RIGHT, y, Vector3.RIGHT.cross(y)); (kn["daempfer__%s__u" % v] as Node3D).position = Vector3(0, -L, 0)
-	(kn["daempfer__%s__f" % v] as Node3D).scale = Vector3(1, clampf((float(d.f) + L - float(d.L)) / float(d.f), .3, 1.2), 1)
+	_federbein("daempfer__" + v, _d[v], kn.swingarm as Node3D)
+
+func _federbein(n: String, d: Dictionary, schwinge: Node3D) -> void:
+	var o: Node3D = kn[n]; var r := o.position - schwinge.transform * (d.unten as Vector3); r.x = 0; var L := r.length()
+	var y := r / L; o.basis = Basis(Vector3.RIGHT, y, Vector3.RIGHT.cross(y)); (kn[n + "__u"] as Node3D).position = Vector3(0, -L, 0)
+	(kn[n + "__f"] as Node3D).scale = Vector3(1, clampf((float(d.f) + L - float(d.L)) / float(d.f), .3, 1.2), 1)
 
 func _klappen(dt: float) -> void:
 	_staender = move_toward(_staender, _staender_ziel, dt * 2.6); _raste = move_toward(_raste, _raste_ziel, dt * 3.0)
@@ -268,7 +305,7 @@ func kick() -> void: _kick = 1.0
 func licht(an: bool) -> void: _licht_setzen(1.0 if an else 0.0, 0.0)
 
 func marker(name_: String) -> Node3D:
-	for s: String in ["lenker", "auspuff"]:
+	for s: String in ["lenker", "auspuff", "kruemmer", "sitzbank"]:
 		var k := name_ + "__" + str(varianten.get(s, "")); if kn.has(k): return kn[k]
 	return kn.get(name_)
 

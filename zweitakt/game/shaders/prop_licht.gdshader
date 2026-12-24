@@ -22,7 +22,7 @@ void fragment() {
 	if (z > 1e-6) {   // Himmel auslassen (sonst Division durch 0)
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	vec3 w = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
-	vec3 l = w - v_pos; float d = length(l); float r = abs(v_inst.a);
+	vec3 l = w - v_pos - vec3(0.0, 1.4, 0.0); float d = length(l); float r = abs(v_inst.a);
 	float c = -l.y / max(d, 0.001);
 	float a = smoothstep(0.15, 0.40, c) * pow(clamp(1.0 - pow(d / r, 4.0), 0.0, 1.0), 2.0) * c * pow(max(d, 0.6), -0.25);
 	vec3 s = clamp(textureLod(szene, SCREEN_UV, 0.0).rgb, vec3(0.0), vec3(1.0));

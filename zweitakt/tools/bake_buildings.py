@@ -37,7 +37,7 @@ class R:
         return L[-1][1]
     def i(s,a,b):return int(s.g.integers(a,b))
 # ------------------------------------------------------------------ Grundlagen
-class Welt:pass
+class Welt:nst=0
 W=Welt()
 def laden():
     b=open(DATA+'buildings.bin','rb').read();n,=struct.unpack_from('<I',b,0);o=4;L=[]
@@ -654,6 +654,15 @@ def fachwerk(buf,fern,f,s,ez):
 def fassadennetz(b,m,s,F,nah,fern,lage,ez):
     for f in F:
         f.Pn=f.P.intersection(affinity.translate(f.P,0,-.075));f.Pn=max(polys(f.Pn),key=lambda q:q.area,default=f.P)
+        f.stoss=[]
+        for g in F:   # Wandteil darueber in (fast) gleicher Ebene: dort nicht kuerzen, Versatz mit Gesims schliessen
+            if g is f or g.n@f.n<.998 or abs(g.d-f.d)>.35 or g.v1<f.v0 or g.v0>f.v1+.15:continue
+            q=f.P.intersection(affinity.translate(g.P,0,-.16)).difference(affinity.translate(f.P,0,-.08))
+            if q.area<.03:continue
+            u=unary_union([f.Pn,q.buffer(.004,join_style=2)]);f.Pn=max(polys(u),key=lambda q:q.area)
+            for z in polys(q):
+                x0,y0,x1,y1=z.bounds
+                if x1-x0>.6 and y1-y0<.2 and abs(g.d-f.d)>.025:f.stoss.append((x0,x1,y1,g.d-f.d))
         if f.v0<min(f.g0,f.g1)+.7:   # Schuerze unter Gelaende: kein Spalt, wo Hof oder Strasse tiefer liegt als die LoD2-Grundflaeche
             q=unary_union([f.Pn,*[box(a,f.v0-.7,c,f.v0+.02) for a,c in schnitt(f.Pn,f.v0+.01)]]);f.Pn=q if q.geom_type=='Polygon' else f.Pn
         if f.weg:continue
@@ -674,6 +683,8 @@ def fassadennetz(b,m,s,F,nah,fern,lage,ez):
                 v=s.z0+s.fh-.12
                 for a,c in schnitt(f.P,v):
                     if c-a>1.5 and not any(q['v']<v+.1 and q['v']+q['h']>v-.05 for q in f.op):leiste(nah,f,a,c,v-.05,v+.07,0,.045,GLATT,s.gescol,(255,s.seed,0,0))
+        for x0,x1,y1,dd in f.stoss:
+            if not any(q['v']<y1+.1 and q['v']+q['h']>y1-.1 and x0<q['u']+q['w']/2 and x1>q['u']-q['w']/2 for q in f.op):leiste(nah,f,x0,x1,y1-.09,y1+.05,min(0,dd)-.02,max(0,dd)+.035,GLATT,getattr(s,'gescol',s.putz),(255,s.seed,0,0));W.nst+=1
         if s.fach:fachwerk(nah,fern,f,s,ez)
         # Eckprofile / Attikablenden bei Blechfassaden
         if s.k in('halle',) and s.wmat in(TRAPEZ,PANEEL):

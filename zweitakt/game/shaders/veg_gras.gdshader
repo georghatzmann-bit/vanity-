@@ -29,15 +29,16 @@ void vertex() {
 			float fg = abs(mod(g.y, 18.0) - 9.0); if (art != 7 && (abs(fg - 0.9) < 0.17)) D *= 0.08;     // Fahrgassen
 		}
 		vec3 ton = wiesenton(root); float gr = veg_noise(root * 0.35) , fl = veg_noise(root * 2.3 + 31.0); float welk = step(0.90 - 0.10 * gr, h2);
-		if (art == 1) { H = mix(0.035, 0.075, h1) * (0.8 + 0.7 * smoothstep(0.62, 0.95, gr)); w = 0.0060; lean = 0.55 + 0.7 * h2; sp = ton * vec3(1.32, 1.30, 1.15); fu = ton * 0.62; }
+		if (!frucht) { vec3 gn = vec3(0.058, 0.098, 0.026) * clamp(dot(ton, vec3(0.3, 0.6, 0.1)) / 0.079, 0.75, 1.45); ton = mix(ton, gn, smoothstep(0.74, 1.05, ton.r / max(ton.g, 0.001)) * (h1 + fl * 0.5 < 0.85 ? 0.82 : 0.22)); }      // auch trockene Raender behalten gruene Halme
+		if (art == 1) { H = mix(0.035, 0.075, h1) * (0.8 + 0.7 * smoothstep(0.62, 0.95, gr)); w = 0.0045; lean = 0.55 + 0.7 * h2; sp = ton * vec3(1.32, 1.30, 1.15); fu = ton * 0.62; }
 		else if (art == 2 || art == 11) {
-			float hh = art == 2 ? mix(0.13, 0.50, k.a * 0.65 + 0.35 * fl) : mix(0.35, 0.78, k.a * 0.5 + 0.5 * fl); H = hh * (0.55 + 0.75 * h1); w = 0.0062 + 0.0032 * h2; lean = 0.45 + 1.15 * h2;
-			sp = ton * mix(vec3(1.25, 1.35, 1.0), vec3(1.75, 1.45, 1.2), gr * 0.6 + 0.4 * h1); fu = ton * vec3(0.42, 0.46, 0.38);
-			if (h3 < 0.48) { H *= 0.52; w *= 1.55; lean = 0.75 + 1.1 * h2; sp *= vec3(0.74, 0.80, 0.70); fu *= 0.8; }      // dichter Unterwuchs
+			float hh = art == 2 ? mix(0.13, 0.50, k.a * 0.65 + 0.35 * fl) : mix(0.35, 0.78, k.a * 0.5 + 0.5 * fl); H = hh * (0.55 + 0.75 * h1); w = 0.0042 + 0.0030 * h2; lean = 0.45 + 1.15 * h2;
+			sp = ton * mix(vec3(1.20, 1.32, 0.90), vec3(1.55, 1.38, 0.98), gr * 0.6 + 0.4 * h1); fu = ton * vec3(0.42, 0.46, 0.38);
+			if (h3 < 0.48) { H *= 0.55; w *= 1.45; lean = 0.75 + 1.1 * h2; sp *= vec3(0.74, 0.80, 0.70); fu *= 0.8; }      // dichter Unterwuchs
 			if (welk > 0.5) { sp = vec3(0.30, 0.235, 0.115); fu = vec3(0.10, 0.085, 0.04); }
-			if (h3 > (art == 2 ? 0.962 : 0.925)) { H = hh * (1.25 + 0.65 * h1); w = 0.0085; lean = 0.18 + 0.25 * h2; typ = 1.0; sp = mix(vec3(0.26, 0.215, 0.105), vec3(0.20, 0.165, 0.09), h1); fu = ton * 0.8; }     // Bluetenhalme
+			if (h3 > (art == 2 ? 0.968 : 0.955)) { H = hh * (1.25 + 0.65 * h1); w = 0.0085; lean = 0.18 + 0.25 * h2; typ = 1.0; sp = mix(vec3(0.26, 0.215, 0.105), vec3(0.20, 0.165, 0.09), h1); fu = ton * 0.8; }     // Bluetenhalme
 		}
-		else if (art == 3) { D *= 0.06 + 0.70 * smoothstep(0.42, 0.78, gr); H = mix(0.10, 0.34, h1); w = 0.0085; lean = 0.8 + 0.8 * h2; sp = mix(vec3(0.045, 0.082, 0.020), vec3(0.085, 0.105, 0.032), h2); fu = sp * 0.4; }
+		else if (art == 3) { D *= 0.05 + 0.42 * smoothstep(0.42, 0.78, gr); H = mix(0.10, 0.34, h1); w = 0.0085; lean = 0.8 + 0.8 * h2; sp = mix(vec3(0.045, 0.082, 0.020), vec3(0.085, 0.105, 0.032), h2); fu = sp * 0.4; }
 		else if (art == 4) { H = 0.90 * (0.92 + 0.14 * h1); w = 0.0088; lean = 0.10 + 0.14 * h2; typ = 1.0; steif = 0.75; sp = mix(vec3(0.46, 0.31, 0.115), vec3(0.52, 0.38, 0.17), h2); fu = vec3(0.22, 0.155, 0.065); }
 		else if (art == 5) { H = 0.86 * (0.90 + 0.16 * h1); w = 0.0150; lean = 0.22 + 0.50 * h2; typ = 2.0; steif = 0.9; sp = mix(vec3(0.50, 0.35, 0.125), vec3(0.56, 0.42, 0.175), h2); fu = vec3(0.24, 0.17, 0.065); }
 		else if (art == 10) { H = 0.72 * (0.90 + 0.16 * h1); w = 0.0088; lean = 0.10 + 0.22 * h2; typ = h3 > 0.45 ? 1.0 : 0.0; steif = 0.9; sp = mix(vec3(0.110, 0.165, 0.055), vec3(0.150, 0.195, 0.075), h2); fu = vec3(0.035, 0.066, 0.022); }

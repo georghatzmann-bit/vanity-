@@ -1,0 +1,39 @@
+uniform sampler2D kennz : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D folie : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+void vertex() { dat = DATEN; bits = int(dat.z + 0.5); ort = VERTEX; wn = NORMAL; }
+void fragment() {
+	int m = clamp(int(UV2.x + 0.5), 0, 35); int k = int(UV2.y + 0.5);
+	vec4 s = STOFF[m]; vec2 mc = METALL[m]; vec3 a = s.rgb; float r = s.a, me = mc.x, cc = mc.y; float ao = COLOR.r; float sp = 0.5; vec3 em = vec3(0.0);
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float zuf = dat.w; bool lack = false;
+	if (m == 0) {
+		vec4 l = LACK[clamp(int(dat.x + 0.5), 0, 23)]; a = l.rgb; lack = true;
+		// Metallplaettchen: nur aus der Naehe einzeln sichtbar, sonst Farbkipp zum Rand
+		vec3 q = ort * 420.0; vec2 u = abs(wn.y) > 0.6 ? q.xz : (abs(wn.x) > 0.5 ? q.zy : q.xy); float px = length(fwidth(u)); float nah = 1.0 - smoothstep(0.3, 1.5, px); vec3 h = a_h3(floor(u));
+		a *= mix(1.0, 0.66 + 0.58 * ndv, l.w); a *= 1.0 + l.w * nah * (h.z - 0.5) * 0.55; me = l.w * 0.55; r = mix(0.42, 0.33, l.w);
+	} else if (m == 18) {
+		float i = floor(dat.y + 0.5); vec2 c = vec2(mod(i, 6.0), floor(i / 6.0)); a = texture(kennz, (c + clamp(UV, 0.004, 0.996)) / vec2(6.0, 15.0)).rgb * 0.86;
+		if (an(1) && ort.z > 0.0) em = a * 0.35;
+	} else if (m == 19) { a = texture(folie, UV).rgb * 0.92; }
+	else if (m == 23) { vec2 u = UV; if (mod(floor(dat.x + 0.5), 2.0) > 0.5) u += UV.y < 0.75 ? vec2(0.0, 408.0 / 2048.0) : vec2(208.0 / 2048.0, 0.0); a = texture(folie, u).rgb * 0.80; }
+	else if (m == 32) {
+		vec2 u = UV; if (k == 7 && zuf > 0.5) u.y += 100.0 / 2048.0; vec3 t = texture(folie, u).rgb; bool aktiv = k == 7 ? an(256) : (an(64)); a = vec3(0.01); r = 0.2;
+		em = aktiv ? t * t * 5.0 * (k == 7 ? 1.0 : step(0.35, fract(TIME * 1.1))) : vec3(0.0);
+	} else if (m == 3 && k == 3) {
+		// Reifenprofil: Laengsrillen und Querlamellen (UV.x 0..2 quer, UV.y laengs)
+		float x = (UV.x - 1.0) * 2.6; float ri = smoothstep(0.86, 0.96, abs(fract(x + 0.5) - 0.5) * 2.0); float ql = smoothstep(0.80, 0.95, abs(fract(UV.y * 2.4 + x * 0.35) - 0.5) * 2.0) * step(0.18, abs(fract(x) - 0.5)); float fern = 1.0 - smoothstep(0.2, 1.0, fwidth(UV.y) * 2.4); a *= 1.0 - 0.75 * max(ri, ql * 0.8 * fern);
+	} else if (m == 34) {
+		float f = a_rausch(ort * vec3(60.0, 90.0, 22.0)) * 0.6 + a_rausch(ort * vec3(160.0, 30.0, 170.0)) * 0.4; a *= 0.45 + 0.95 * f; float sch = smoothstep(0.012, 0.004, abs(abs(fract(UV.x * 1.2) - 0.5) - 0.24)); a = mix(a, vec3(0.05, 0.16, 0.30), sch * 0.7);
+	} else if (m == 25) { a = mix(a, a_h3(vec2(floor(zuf * 997.0), 3.0)) * 0.35 + 0.02, 0.75); }
+	else if (m == 35) { a = mix(a, vec3(0.32, 0.22, 0.10), step(0.6, fract(zuf * 17.0))); }
+	else if (m == 28 && false) { a = s.rgb; }
+	em += leuchten(m, k, a, TIME + zuf * 0.7);
+	if (m >= 12 && m <= 17) a *= 0.8;
+	// Staub und Strassenschmutz: unten, in Fugen, je Wagen verschieden stark; Regen waescht glaenzend
+	if (lack || m == 1 || m == 2 || m == 3 || m == 5 || m == 6 || m == 19 || m == 27 || m == 29 || m == 23 || m == 26) {
+		float n = a_rausch(ort * 5.0 + zuf * 40.0) * 0.6 + a_rausch(ort * 19.0) * 0.4; float d = smoothstep(0.75, 0.10, ort.y + (n - 0.5) * 0.5) * (0.10 + 0.55 * zuf * zuf) + (1.0 - ao) * 0.10; d += smoothstep(0.75, 1.0, wn.y) * 0.08 * zuf * (0.5 + n); d = clamp(d * (0.6 + n * 0.8), 0.0, 0.7) * (m == 3 ? 0.55 : 1.0);
+		a = mix(a, vec3(0.145, 0.125, 0.10), d); r = mix(r, 0.88, d); me *= 1.0 - d; cc *= 1.0 - d;
+	}
+	if (m != 8 && m != 9 && m != 20) { r = mix(r, min(r, 0.22), wetness * 0.6); if (m == 2 || m == 3 || m == 10 || m == 34) a *= 1.0 - 0.35 * wetness; }
+	ALBEDO = a * mix(0.55, 1.0, ao); METALLIC = me; ROUGHNESS = r; SPECULAR = sp * smoothstep(0.0, 0.45, ao); AO = ao; AO_LIGHT_AFFECT = 0.25; EMISSION = em;
+	CLEARCOAT = cc * smoothstep(0.10, 0.60, ao); CLEARCOAT_ROUGHNESS = 0.035;
+}

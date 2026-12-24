@@ -13,7 +13,7 @@ UV2MATS={'lack'}                              # Materialien mit Abziehbild-UV (U
 TILE=100.0                                   # 1 UV-Einheit = 100 mm (Detailtexturen)
 def nauto(R,n):
     """Umfangsteilung nach sichtbarer Groesse begrenzen"""
-    return int(min(n,max(6,round(4+4.3*math.sqrt(max(R,.1))))))
+    return -n if n<0 else int(min(n,max(6,round(4+4.3*math.sqrt(max(R,.1))))))      # n<0: genau |n|
 def rad(a):return math.radians(a)
 def unit(v):v=np.asarray(v,float);return v/max(np.linalg.norm(v),1e-12)
 def rotm(axis,deg):
@@ -166,11 +166,12 @@ def sweep(path,sec,closed=False,caps=True,up=None,scale=None):
     # X x Y = -d -> Orientierung drehen
     if np.dot(np.cross(X[0],Y[0]),d[0])<0:a=a.flip();b=b.flip()
     return clean(join([g,a.xf(R0,p[0]),b.xf(R1,p[-1])]))
-def tube(pts,r,n=16,fil=0,caps='flat',step=12,bev=.6,sp=0):
+def tube(pts,r,n=16,fil=0,caps='flat',step=12,bev=.6,sp=0,exakt=False):
     """Rohr entlang Polylinie; fil = Biegeradius, sp>0 = Spline mit sp Punkten; r Zahl oder Liste (je Punkt nach Verrundung interpoliert)"""
     p=spline(pts,sp) if sp else fillet(pts,fil,step)
     L=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]);L/=L[-1]
-    if np.ndim(r)>0:
+    if exakt and len(r)==len(p):R=np.asarray(r,float)          # Radius je Bahnpunkt, keine Zwischenringe
+    elif np.ndim(r)>0:
         r=np.asarray(r,float);R=np.interp(L,r[:,0],r[:,1]) if r.ndim==2 else np.interp(L,np.linspace(0,1,len(r)),r)
         if r.ndim==2:   # Zwischenpunkte an den Radiuswechseln einfuegen
             t=np.unique(np.round(np.concatenate([L,r[:,0]]),6));p=np.stack([np.interp(t,L,p[:,k]) for k in range(3)],1);R=np.interp(t,r[:,0],r[:,1])
@@ -221,7 +222,7 @@ def loft(rings,closed=True,caps=(True,True)):
         r=Q[i];m=r.mean(0);k=len(r);V=np.concatenate([r,m[None]]);T=np.stack([np.arange(k),(np.arange(k)+1)%k,np.full(k,k)],1);gs.append(Geo(V,T if i else T[:,::-1]))
     return clean(join(gs))
 def spring(p0,p1,R,r,turns,n=8,per=20,flat=1.0):
-    per=min(per,14);n=min(n,6)
+    per=min(per,18);n=min(n,6)
     if 1:pass
     """Schraubenfeder von p0 nach p1, angelegte Endwindungen"""
     p0=np.asarray(p0,float);p1=np.asarray(p1,float);L=np.linalg.norm(p1-p0);M=aim(p1-p0);k=int(turns*per)+1;t=np.linspace(0,1,k);a=t*turns*2*np.pi

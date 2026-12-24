@@ -1,0 +1,515 @@
+extends Node3D
+## POLIZEI. Ein bis zwei Streifenwagen fahren normal durchs Dorf und reagieren nur auf das, was sie wirklich sehen.
+##   Ablauf: STREIFE -> (Verdacht 0..1 steigt) -> ANHALTEN (Blaulicht, Kelle) -> KONTROLLE   oder   -> VERFOLGUNG -> SUCHE -> aufgeben
+##   Einstellung Game.settings.polizei: aus | locker (Standard) | normal | hart.  locker und normal: hoechstens Stufe 2. hart: bis Stufe 5.
+## Fuer andere Module:
+##   phase, stufe (0..5), verdacht (0..1), wagen (Array der Streifenwagen), aktiv() -> bool
+##   give_up(gesehen := false)      Versteck (Spaetschicht): sofort aufgeben; gesehen = true: sie warten noch kurz davor
+##   melden(id, text, schwere)      Verstoss von aussen (z. B. Rempler, Blitzer) - zaehlt nur, wenn eine Streife hinschaut
+##   signale: phase_neu(name), kontrolle_fertig(ergebnis)
+## Verfolgt wird immer nur der eigene Spieler (Game.player). Im Mehrspieler rechnet jeder Rechner seine Streife selbst.
+signal phase_neu(name: String)
+signal kontrolle_fertig(ergebnis: Dictionary)
+const Netz := preload("res://scripts/life/police_netz.gd")
+const Wagen := preload("res://scripts/life/police_wagen.gd")
+const Z := preload("res://scripts/law/zulassung.gd")
+const Bussgeld := preload("res://scripts/law/bussgeld.gd")
+const Texte := preload("res://scripts/law/texte.gd")
+enum Ph {STREIFE, ANHALTEN, VERFOLGUNG, SUCHE, KONTROLLE}
+const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
+
+# --- Stellschrauben -----------------------------------------------------------------------------------------------------------
+## max = hoechste Stufe · ort/land = Hoechsttempo m/s · suche = Sekunden ausser Sicht bis zum Aufgeben · gewinn = Verdacht steigt schneller · stufe2 = Sekunden je Stufe
+const HAERTE := {
+	locker = {max = 2, ort = 19.4, land = 23.6, suche = 20.0, gewinn = 1.0, sicht = 45.0, fern = 1.55, je_stufe = 45.0, wagen = 2, frist = 10.0},
+	normal = {max = 2, ort = 25.5, land = 35.0, suche = 30.0, gewinn = 1.35, sicht = 50.0, fern = 1.8, je_stufe = 30.0, wagen = 2, frist = 8.0},
+	hart = {max = 5, ort = 32.0, land = 44.0, suche = 45.0, gewinn = 1.8, sicht = 58.0, fern = 2.0, je_stufe = 24.0, wagen = 4, frist = 6.0}}
+const KEGEL := 55.0                            ## halber Sichtwinkel in Grad (zusammen 110)
+const NAH := 7.0                               ## so nah merken sie auch etwas neben sich (Spiegel, Ohren)
+const VERLAUF := {1: 0.20, 2: 0.40, 3: 0.62}   ## Verdacht je Sekunde nach Schwere, aus der Naehe
+const ABBAU := 0.11                            ## Verdacht je Sekunde zurueck
+const NEUGIER := 0.30                          ## ab hier drehen sie um und schauen genauer hin
+const HALT_KMH := 5.0
+const HALT_S := 3.0
+## Runden durchs Dorf (Wegpunkte x, z); "park" = Halt am Strassenrand
+const RUNDEN := [
+	{name = "Dorfrunde", p = [[17, 1092], [15, 975], [0, 804], [-93, 509], [-124, 448], [-266, 325], [-566, 245], [-656, 333], [-637, 484], [-458, 610], [-376, 752], [-310, 889], [-121, 969], [15, 975]]},
+	{name = "Ostrunde", p = [[17, 1092], [59, 1127], [241, 1004], [509, 877], [597, 845], [591, 806], [444, 704], [334, 640], [224, 569], [63, 464], [-93, 509], [0, 804], [15, 975]]},
+	{name = "Altstadt", p = [[15, 975], [35, 939], [-15, 940], [-36, 852], [-77, 869], [-121, 946], [-121, 969], [-77, 975], [-69, 950], [-15, 940], [15, 975]]},
+	{name = "Schule", p = [[-121, 969], [-190, 974], [-160, 757], [-198, 750], [-234, 589], [-351, 570], [-494, 582], [-458, 610], [-376, 752], [-310, 889], [-121, 969]]},
+	{name = "Gewerbegebiet", p = [[-124, 448], [-104, 135], [172, -645], [356, -1141], [464, -1142], [470, -1157], [374, -1183], [361, -1185], [172, -645], [-104, 135], [-124, 448], [0, 804], [15, 975]]},
+	{name = "Suedrunde", p = [[15, 975], [17, 1092], [-86, 1180], [-145, 1193], [-220, 1126], [-276, 1094], [-374, 1029], [-190, 974], [15, 975]]},
+	{name = "Grabenrunde", p = [[15, 975], [35, 939], [262, 945], [286, 878], [233, 745], [133, 796], [19, 857], [15, 975]]},
+	{name = "Wohngebiet", p = [[0, 804], [-93, 509], [8, 449], [252, 505], [414, 605], [434, 707], [591, 806], [597, 845], [391, 930], [59, 1127], [15, 975]]}]
+const PLAETZE := [["posten", -73.0, 962.0, 70.0], ["markt", -72.0, 977.0, 55.0], ["pforzheimer", -240.0, 970.0, 45.0], ["flachter", -66.0, 492.0, 60.0], ["talstrasse", 250.0, 700.0, 40.0], ["roemer", 620.0, -1258.0, 60.0], ["schule", -226.0, 600.0, 50.0]]
+
+var netz: Netz
+var wagen: Array[Wagen] = []
+var phase := Ph.STREIFE
+var stufe := 0
+var verdacht := 0.0
+var akte: Array[Dictionary] = []
+var haerte := "locker"
+var hw: Dictionary = HAERTE.locker
+var sieht := false                             ## sieht gerade eine Streife das Moped?
+var ausser_sicht := 0.0
+var letzte := {pos = Vector2.ZERO, vel = Vector2.ZERO, y = 0.0}
+var ctx := {}                                  ## letzter Kontext des Mopeds (auch fuer die Anzeige)
+var statistik := {begegnungen = 0, verfolgungen = 0, kontrollen = 0, verloren = 0, sekunden = 0.0, anhalten = 0}
+var bilder := true                             ## Modell, Licht, Beamter (Tests: aus)
+var _welt: Node = null
+var _erster: Wagen = null                      ## fuehrt die Kontrolle oder Verfolgung an
+var _t := 0.0; var _t10 := 0.0; var _t5 := 0.0; var _t1 := 0.0
+var _halt_t := 0.0; var _frist := 0.0; var _jagd_t := 0.0; var _wm := 0.0; var _ruhe := 0.0; var _ohne := 9.0; var _funk_t := 0.0; var _kt := 0.0; var _kschritt := 0
+var _gemeldet := 0.0; var _limit_alt := [0.0, 0.0]; var _nacht := false; var _stunde := 15.0; var _wetter := 1.0; var _gesehen_alt := {}
+var _strahl := PhysicsRayQueryParameters3D.new()
+var _extern: Array[Dictionary] = []
+var _warten := 0.0                             ## vor dem Versteck warten
+var _ergebnis := {}
+var _spruch := false
+
+func _init() -> void: name = "Polizei"
+
+func build(world: Node) -> void: setup(world)
+func setup(welt: Node) -> void:
+	_welt = welt; netz = Netz.new(); var b: Node = welt.sys.get("ground") if welt and welt.get("sys") is Dictionary else null
+	netz.boden = b if b and b.has_method("ground_y") else null
+	Events.time_changed.connect(_zeit); Events.weather_changed.connect(func(k: String) -> void: _wetter = {regen = .8, gewitter = .7, nebel = .5}.get(k, 1.0); for w in wagen: w.set_meta("nass", 1.0 if k in ["regen", "gewitter"] else 0.0))
+	Events.speed_camera.connect(func(kmh: float, limit: float, _f: int) -> void: melden("tempo", "%d km/h zu schnell" % roundi(kmh - 3.0 - limit), 3 if kmh - limit > 43.0 else 2, kmh - 3.0 - limit))
+	_einstellung(); _zeit(float(Game.state.get("hour", 15.0)))
+	_wagen_neu(0, Vector2(-77, 975), 2); _wagen_neu(1, Vector2(0, 804), 0)
+	wagen[0].parken = true; wagen[0].set_meta("park_t", 45.0)                       # einer steht am Anfang am Posten
+
+func _wagen_neu(n: int, ort: Vector2, runde: int) -> Wagen:
+	var w := Wagen.new(); w.netz = netz; w.nr = n; w.name = "Streife%d" % (n + 1); add_child(w); wagen.append(w)
+	w.set_meta("vorrat", PackedInt64Array()); w.set_meta("auftrag", "streife"); w.set_meta("runde", runde); w.set_meta("i", 0); w.set_meta("park_t", 0.0); w.set_meta("sieht", false); w.set_meta("abstand", 999.0)
+	_aufsetzen(w, ort)
+	if bilder and ResourceLoader.exists("res://scripts/life/police_optik.gd"):
+		var o: Node3D = load("res://scripts/life/police_optik.gd").new(); o.name = "Optik"; w.add_child(o); o.setup(w); w.set_meta("optik", o)
+	return w
+
+static func _optik(w: Wagen) -> Node: return w.get_meta("optik") if w and w.has_meta("optik") else null
+
+## Wagen auf die Strasse nahe "ort" stellen und losschicken
+func _aufsetzen(w: Wagen, ort: Vector2) -> void:
+	var a := netz.knoten(ort); w.linie = null; w.set_meta("vorrat", PackedInt64Array()); w.set_meta("start", a); w.set_meta("i", 0); w.parken = false; w.halt_bei = Vector2.INF; _tour(w, true)
+
+func _zeit(st: float) -> void: _stunde = fposmod(st, 24.0); _nacht = _stunde < 6.3 or _stunde > 20.0
+func aktiv() -> bool: return phase != Ph.STREIFE
+func _einstellung() -> void:
+	var n := str(Game.settings.get("polizei", "locker"))
+	if not HAERTE.has(n) and n != "aus": n = "locker"
+	if n == haerte: return
+	haerte = n; hw = HAERTE.get(n, HAERTE.locker)
+	if n == "aus" and phase != Ph.KONTROLLE: _ende()
+	stufe = mini(stufe, int(hw.max))
+
+# ================================================================ Spieler
+func _moped() -> Node3D:
+	var b := Game.player
+	if b == null or not is_instance_valid(b) or not b.is_inside_tree() or Game.in_menu or b.get("st") == null or bool(b.get("remote")): return null
+	return b
+func _ort(b: Node3D) -> Vector2: return Vector2(b.global_position.x, b.global_position.z)
+
+# ================================================================ Takt
+func _physics_process(dt: float) -> void: takt(dt)
+
+func takt(dt: float) -> void:
+	if netz == null: return
+	_t += dt; _t10 += dt; _t5 += dt; _t1 += dt; statistik.sekunden += dt
+	if _t1 >= 1.0: _t1 = 0.0; _einstellung(); _naehe(); _pflegen()
+	var b := _moped()
+	if _t10 >= 0.1: _wahrnehmen(b, _t10); _t10 = 0.0
+	if b == null and phase != Ph.STREIFE: _ende()
+	_regie(b, dt)
+	if _t5 >= 0.2: _t5 = 0.0; _fuehren(b)
+	for w in wagen: w.takt(dt)
+
+# ---------------------------------------------------------------- Wahrnehmen
+func sichtweite(b: Node3D, w: Wagen) -> float:
+	var x: float = float(hw.sicht) * _wetter
+	if _nacht: x *= 0.92 if b.st.headlight else 0.62
+	if phase in [Ph.VERFOLGUNG, Ph.SUCHE, Ph.ANHALTEN]: x *= float(hw.fern)
+	return x
+
+## Sieht dieser Wagen das Moped? Kegel, Entfernung und ein echter Strahl vom Auge des Fahrers.
+func sieht_es(w: Wagen, b: Node3D) -> bool:
+	if w.fern: return false
+	var m := _ort(b); var rel := m - w.mitte(); var d := rel.length()
+	if d > sichtweite(b, w) or absf(b.global_position.y - w.y) > 14.0: return false
+	var kegel := KEGEL if phase == Ph.STREIFE else 80.0
+	if d > NAH and absf(w.h.angle_to(rel)) > deg_to_rad(kegel): return false
+	var raum := get_world_3d().direct_space_state; _strahl.collision_mask = 1 | 2 | 8; var aus: Array[RID] = [w.get_rid()]
+	if b is CollisionObject3D: aus.append((b as CollisionObject3D).get_rid())
+	_strahl.exclude = aus; _strahl.from = w.auge()
+	for hoch: float in [1.45, 0.8]:
+		_strahl.to = b.global_position + Vector3.UP * hoch
+		if raum.intersect_ray(_strahl).is_empty(): return true
+	return false
+
+func _wahrnehmen(b: Node3D, dt: float) -> void:
+	sieht = false; _ruhe = maxf(0.0, _ruhe - dt)
+	if b == null or haerte == "aus":
+		if verdacht > 0.0 or _spruch: verdacht = 0.0; akte.clear(); _spruch = false; Events.police_seen.emit(0.0)
+		return
+	var st: RefCounted = b.st; var m := _ort(b); var ve := Vector2(st.velocity.x, st.velocity.z); var naechst := 999.0; var wer: Wagen = null
+	for w in wagen:
+		var d := m.distance_to(w.mitte()); var s := sieht_es(w, b); w.set_meta("abstand", d); w.set_meta("sieht", s)
+		if s: sieht = true
+		if s and d < naechst: naechst = d; wer = w
+		if s and not _gesehen_alt.get(w.nr, false): statistik.begegnungen += 1
+		if d > 90.0 or s: _gesehen_alt[w.nr] = s
+	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0
+	else: ausser_sicht += dt
+	_wm = _wm + absf(st.speed) * dt if st.wheelie else 0.0
+	# Verstoesse laufend mitrechnen (die Zeitfilter brauchen das), gewertet wird nur Gesehenes
+	ctx = netz.kontext(m, ve.normalized() if ve.length() > 2.0 else Vector2.ZERO)
+	_limit_alt = [maxf(float(ctx.limit) if ctx.limit > 0.0 else 0.0, _limit_alt[0] - 6.0 * dt), 0.0]                 # hinter dem Schild noch etwas ausrollen lassen
+	var c := {limit = maxf(ctx.limit, _limit_alt[0]) if ctx.limit > 0.0 else 0.0, nacht = _nacht, strasse = ctx.strasse, gehweg = ctx.gehweg, gegenrichtung = ctx.gegenrichtung, wheelie_meter = _wm, dt = dt, schonfrist = haerte != "hart"}
+	var liste: Array = Z.verstoss(st, c); liste.append_array(_extern); _extern = []
+	if phase == Ph.KONTROLLE: return
+	var schwer := 0; var neu: Array[Dictionary] = []
+	if sieht and _ruhe <= 0.0:
+		for x: Dictionary in liste:
+			if float(x.sicht) >= naechst: neu.append(x); schwer = maxi(schwer, int(x.schwere))
+	if not neu.is_empty(): akte = Bussgeld.sammeln(akte, neu)
+	if phase == Ph.STREIFE:
+		if schwer > 0:
+			_ohne = 0.0; verdacht = minf(1.0, verdacht + float(VERLAUF[schwer]) * float(hw.gewinn) * clampf(1.2 - naechst / 75.0, 0.55, 1.1) * (1.0 + 0.15 * (neu.size() - 1)) * dt)
+			if verdacht > NEUGIER: _erster = wer
+			if verdacht > NEUGIER and not _spruch: _spruch = true; _funk("funk_verdacht")
+			if verdacht >= 1.0: _anhalten(wer)
+		else:
+			_ohne += dt
+			if _ohne > 1.0 and verdacht > 0.0:
+				verdacht = maxf(0.0, verdacht - ABBAU * (0.45 if verdacht > NEUGIER * 0.6 else 1.0) * dt)       # wer schon stutzig ist, vergisst langsamer
+				if verdacht <= 0.0: akte.clear(); _spruch = false; _erster = null
+	# Anzeige: Auge auf, solange jemand hinschaut; bei der Suche laeuft der Balken leer
+	var x := verdacht
+	if phase == Ph.STREIFE: x = maxf(verdacht, 0.04) if sieht else verdacht
+	elif phase == Ph.SUCHE or phase == Ph.VERFOLGUNG: x = clampf(1.0 - ausser_sicht / float(hw.suche), 0.05, 1.0)
+	else: x = 1.0
+	Events.police_seen.emit(x)
+
+## Verstoss von aussen (Blitzer, Rempler). Wird im naechsten Takt gewertet, falls eine Streife hinschaut.
+func melden(id: String, text: String, schwere := 2, wert := 0.0) -> void: _extern.append({id = id, text = text, schwere = schwere, sicht = 60.0, wert = wert})
+
+# ================================================================ Regie
+func _neu(p: Ph) -> void: phase = p; phase_neu.emit(PH_NAME[p])
+func _stufe(n: int) -> void:
+	n = clampi(n, 0, int(hw.max))
+	if n != stufe: stufe = n; Events.wanted_changed.emit(n)
+func _funk(topf: String, sek := 4.0) -> void:
+	if _t - _funk_t < 5.0 and topf != "funk_verloren": return
+	_funk_t = _t; Events.say.emit("Funk", Texte.hole(topf), sek)
+
+func _anhalten(w: Wagen) -> void:
+	_erster = w; verdacht = 1.0; _halt_t = 0.0; _frist = float(hw.frist); _jagd_t = 0.0; statistik.anhalten += 1; _neu(Ph.ANHALTEN); _signal(w, true, true)
+	Events.say.emit("Streife", Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "Bitte rechts ranfahren und anhalten.", "warn")
+
+func _verfolgen() -> void:
+	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _stufe(1); _signal(_erster, true, true); _funk("funk_verfolgung", 5.0)
+
+## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
+func _ende() -> void:
+	var war := phase != Ph.STREIFE; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _stufe(0)
+	for w in wagen: _signal(w, false, false); w.folge = {}; w.stil = Wagen.STIL.streife; w.tempo_max = 99.0; w.set_meta("auftrag", "streife"); w.set_meta("vorrat", PackedInt64Array())
+	_erster = null; _ruhe = 12.0 if war else _ruhe
+	if war: _neu(Ph.STREIFE)
+	Events.police_seen.emit(0.0)
+
+func give_up(gesehen := false) -> void:
+	if phase == Ph.STREIFE: verdacht = 0.0; akte.clear(); return
+	if phase == Ph.KONTROLLE: return
+	if gesehen and sieht: _warten = 14.0; return
+	statistik.verloren += 1; _funk("funk_verloren", 5.0); _ende()
+
+func _signal(w: Wagen, blau: bool, ton: bool) -> void:
+	if w == null: return
+	w.sonder = blau; w.set_meta("ton", ton); w.set_meta("kelle", blau and phase == Ph.ANHALTEN and w == _erster)
+
+func _regie(b: Node3D, dt: float) -> void:
+	if phase == Ph.STREIFE or b == null:
+		if b and _t - _funk_t > 260.0: for w in wagen: if float(w.get_meta("abstand")) < 45.0 and verdacht <= 0.0 and haerte != "aus": _funk("funk_streife", 4.5); break
+		return
+	var st: RefCounted = b.st; var kmh := absf(float(st.speed)) * 3.6; var d := _ort(b).distance_to(_erster.mitte()) if _erster else 999.0
+	if st.crashed: kmh = Vector3(st.velocity).length() * 3.6
+	_halt_t = _halt_t + dt if kmh < HALT_KMH else maxf(0.0, _halt_t - dt * 3.0)
+	match phase:
+		Ph.ANHALTEN:
+			if kmh < 26.0 and d < 45.0: _frist -= dt * 0.35           # wird langsamer: Zeit lassen
+			elif kmh >= HALT_KMH: _frist -= dt * (1.6 if d > 70.0 or not sieht else 1.0)
+			if _halt_t >= HALT_S and _da(b): _kontrolle(b)
+			elif _frist <= 0.0 and kmh > 12.0: _verfolgen()
+			elif _halt_t > 25.0: give_up()                             # steht brav, aber die Streife kommt nicht hin
+		Ph.VERFOLGUNG, Ph.SUCHE:
+			_jagd_t += dt
+			if _halt_t >= HALT_S and sieht and _da(b): _kontrolle(b); return
+			if sieht:
+				if phase == Ph.SUCHE: _neu(Ph.VERFOLGUNG); for w in wagen: if w.sonder: w.set_meta("ton", true)
+				if _jagd_t > float(hw.je_stufe) * stufe and stufe < int(hw.max): _stufe(stufe + 1); _verstaerkung()
+				elif _t - _funk_t > 16.0: _funk("funk_verfolgung", 4.5)
+			elif ausser_sicht > 3.0 and phase == Ph.VERFOLGUNG: _neu(Ph.SUCHE); for w in wagen: w.set_meta("ton", false)
+			if ausser_sicht > float(hw.suche): give_up()
+			if _warten > 0.0:
+				_warten -= dt
+				if _warten <= 0.0: give_up()
+		Ph.KONTROLLE: _kontrolle_schritt(b, dt)
+
+## Ist die Streife so nah dran, dass die Kontrolle losgehen kann?
+func _da(b: Node3D) -> bool:
+	for w: Wagen in ([_erster] if _erster else []) + wagen:
+		var d := _ort(b).distance_to(w.mitte())
+		if w.sonder and absf(w.v) < 0.6 and d < 26.0 and bool(w.get_meta("sieht")): _erster = w; return true
+	return false
+
+func _verstaerkung() -> void:
+	akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(mini(stufe, 3))]); _funk("funk_verfolgung", 5.0)
+	var n := 0; for w in wagen: if w.sonder: n += 1
+	if n >= mini(stufe, int(hw.wagen)): return
+	var best: Wagen = null
+	for w in wagen: if not w.sonder and (best == null or float(w.get_meta("abstand")) < float(best.get_meta("abstand"))): best = w
+	if best == null and wagen.size() < int(hw.wagen): best = _wagen_neu(wagen.size(), _fern_ort(), 0)
+	if best: best.parken = false; _signal(best, true, true)
+
+## Kreuzung 220..500 m vom Moped entfernt, die man gerade nicht sieht
+func _fern_ort() -> Vector2:
+	var m: Vector2 = letzte.pos; var best := Vector2(0, 804)
+	for i in 24:
+		var q := Geo.node_pos(netz.knoten(m + Vector2.from_angle(i * 2.4) * (230.0 + i * 11.0)))
+		if q.distance_to(m) > 190.0 and not _sichtbar(q): return q
+	return best
+
+func _sichtbar(q: Vector2) -> bool:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if c == null: return false
+	var p := Vector3(q.x, netz._y(q.x, q.y) + 1.0, q.y); var d := p.distance_to(c.global_position)
+	if d < 45.0: return true
+	if d > 420.0 or not c.is_position_in_frustum(p): return false
+	_strahl.from = c.global_position; _strahl.to = p; _strahl.collision_mask = 1 | 2; _strahl.exclude = []
+	return get_world_3d().direct_space_state.intersect_ray(_strahl).is_empty()
+
+# ---------------------------------------------------------------- Kontrolle
+func _kontrolle(b: Node3D) -> void:
+	statistik.kontrollen += 1; _neu(Ph.KONTROLLE); _kt = 0.0; _kschritt = 0; _ergebnis = {}
+	for w in wagen: w.set_meta("ton", false); w.set_meta("kelle", false)
+	if b.has_method("set_input_enabled"): b.set_input_enabled(false)
+	var o := _optik(_erster)
+	if o: o.aussteigen(b)
+
+func _kontrolle_schritt(b: Node3D, dt: float) -> void:
+	_kt += dt; var o := _optik(_erster)
+	if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren") and _kt > 0.6: _kt += 2.5
+	match _kschritt:
+		0: if _kt > 0.7: _kschritt = 1; Events.say.emit("Streife", Texte.hole("kontrolle_hallo") if not b.st.crashed else "Alles heil? Gut. Dann schauen wir uns mal das Moped an.", 4.5)
+		1:
+			if _kt > 5.0 or (o and o.am_moped() and _kt > 3.4):
+				_kschritt = 2; _kt = 0.0; _stufe(0); _ergebnis = Z.kontrolle(akte); var e := _ergebnis
+				if o: o.zeigen()
+				Events.say.emit("Streife", str(e.text) if str(e.text) != "" else str(e.karte).get_slice("\n", 1).trim_prefix("• "), 4.5)
+				if not e.sauber: Events.toast.emit("Mängelkarte", str(e.karte).trim_prefix("MÄNGELKARTE\n"), "warn" if e.verwarnung else "bad")
+				if int(e.summe) > 0: Events.busted.emit(int(e.summe))
+				kontrolle_fertig.emit(e)
+		2:
+			if _kt > 5.2:
+				_kschritt = 3; _kt = 0.0; Events.say.emit("Streife", str(_ergebnis.tschuess), 3.5); _frei(b)
+				if o: o.einsteigen()
+				for w in wagen: _signal(w, false, false)
+		3: if _kt > 7.0 or (o and o.im_wagen() and _kt > 1.5): _ende(); _ruhe = 20.0
+
+func _frei(b: Node3D) -> void: if b and is_instance_valid(b) and b.has_method("set_input_enabled"): b.set_input_enabled(true)
+
+# ================================================================ Fuehren: Wer faehrt wohin?
+func _fuehren(b: Node3D) -> void:
+	for w in wagen:
+		if w.fern and phase == Ph.STREIFE: _tour(w); continue
+		if b and w.sonder and phase in [Ph.ANHALTEN, Ph.VERFOLGUNG, Ph.SUCHE]: _jagen(w, b)
+		elif phase == Ph.KONTROLLE and w == _erster: w.folge = {}; w.tempo_max = 0.0
+		elif b and phase == Ph.STREIFE and w == _erster and verdacht > NEUGIER: _hinschauen(w, b)
+		else:
+			if str(w.get_meta("auftrag")) != "streife": w.set_meta("auftrag", "streife"); w.stil = Wagen.STIL.streife; w.folge = {}; w.tempo_max = 99.0; w.set_meta("vorrat", PackedInt64Array())
+			_tour(w)
+
+## Verdacht: ohne Blaulicht umdrehen und hinterherfahren, nach Verkehrsregeln
+func _hinschauen(w: Wagen, b: Node3D) -> void:
+	w.set_meta("auftrag", "schauen"); w.stil = Wagen.STIL.neugierig; w.parken = false; w.halt_bei = Vector2.INF
+	var ziel: Vector2 = _ort(b) if sieht else letzte.pos; var ve := Vector2(b.st.velocity.x, b.st.velocity.z) if sieht else (letzte.vel as Vector2)
+	w.folge = {pos = ziel, vel = ve, ab = 9.0} if bool(w.get_meta("sieht")) else {}; _route(w, ziel, ve, false)
+
+func _jagen(w: Wagen, b: Node3D) -> void:
+	w.set_meta("auftrag", "jagd"); w.parken = false; w.halt_bei = Vector2.INF
+	var weiss := ausser_sicht < 1.6; var ziel: Vector2 = _ort(b) if weiss else letzte.pos; var ve := Vector2(b.st.velocity.x, b.st.velocity.z) if weiss else (letzte.vel as Vector2)
+	var st: Dictionary = Wagen.STIL.anhalten if phase == Ph.ANHALTEN else Wagen.STIL.suche if phase == Ph.SUCHE and ziel.distance_to(w.mitte()) < 40.0 else Wagen.STIL.jagd
+	w.stil = st; w.tempo_max = 99.0
+	if phase == Ph.VERFOLGUNG or phase == Ph.SUCHE:
+		var vm: float = hw.ort if netz.innerorts(w.mitte()) else hw.land; st = Wagen.STIL.jagd.duplicate(); st.vmax = vm * (1.06 if stufe >= 2 and haerte != "locker" else 1.0)
+		if phase == Ph.SUCHE and ziel.distance_to(w.mitte()) < 40.0: st = Wagen.STIL.suche
+		w.stil = st
+	w.folge = {pos = _ort(b), vel = Vector2(b.st.velocity.x, b.st.velocity.z), ab = 7.0 if w == _erster else 13.0} if bool(w.get_meta("sieht")) else {}
+	if phase == Ph.SUCHE and not weiss and ziel.distance_to(w.mitte()) < 25.0 or (phase == Ph.SUCHE and str(w.get_meta("suche", "")) == "weiter"):
+		w.set_meta("suche", "weiter")
+		if w.rest() < 30.0: _weiter(w, true)
+	else: w.set_meta("suche", ""); _route(w, ziel, ve, true)
+
+## Einfach weiterfahren, an der naechsten Kreuzung zufaellig abbiegen
+func _weiter(w: Wagen, jagd: bool) -> void:
+	var l := w.linie
+	if l == null or l.n() < 4: return
+	var k := l.id[clampi(int(w.s), 0, l.n() - 1)]; var ids := l.ids.slice(k); var a := ids[-2] if ids.size() > 1 else ids[0]; var b := ids[-1]; var ast := netz._a_j if jagd else netz._a_s
+	for _i in 3:
+		var nb := ast.get_point_connections(b); var o: Array[int] = []
+		for c in nb: if c != a: o.append(c)
+		if o.is_empty(): break
+		var c: int = o[randi() % o.size()]; ids.append(c); a = b; b = c; var g := netz.geradeaus(a, b, 60.0, jagd); ids.append_array(g)
+		if g.size() > 0: a = ids[-2]; b = ids[-1]
+	w.neue_linie(netz.linie(ids, jagd))
+
+## Weg vom Wagen zum Moped (oder zur letzten bekannten Stelle), so dass er von hinten herankommt
+func _route(w: Wagen, ziel: Vector2, ve: Vector2, jagd: bool) -> void:
+	var lw := netz.lage(w.mitte(), w.h, true, 16.0); var lm := netz.lage(ziel, ve.normalized() if ve.length() > 1.5 else (ziel - w.mitte()).normalized(), jagd, 26.0)
+	if lw.is_empty(): lw = {a = netz.knoten(w.p, true), b = netz.knoten(w.bug() + w.h * 12.0, true), t = 0.5}
+	if lw.a == lw.b: return
+	var ids := PackedInt64Array(); var L := Geo.node_pos(lw.a).distance_to(Geo.node_pos(lw.b)); var vor := (1.0 - float(lw.t)) * L; var zur := float(lw.t) * L + (35.0 if jagd else 60.0) + absf(w.v) * 3.0
+	if lm.is_empty():                                             # Moped abseits aller Wege: so nah heran, wie es geht
+		var k := netz.knoten(ziel, true); var p1 := netz.weg(lw.b, k, true, lw.a); var p2 := netz.weg(lw.a, k, true, lw.b)
+		ids = _kette(lw, p1, p2, vor, zur)
+	elif lm.a == lw.a and lm.b == lw.b: 
+		if float(lm.t) * L > float(lw.t) * L - 4.0: ids.append_array([lw.a, lw.b]); ids.append_array(netz.geradeaus(lw.a, lw.b, 110.0, jagd))
+		else: ids.append_array([lw.b, lw.a]); ids.append_array(netz.geradeaus(lw.b, lw.a, 110.0, jagd))
+	elif lm.a == lw.b and lm.b == lw.a:                           # gleiches Stueck, faehrt andersherum
+		var tm := 1.0 - float(lm.t)
+		if tm * L > float(lw.t) * L + 5.0: ids.append_array([lw.a, lw.b]); ids.append_array(netz.geradeaus(lw.a, lw.b, 60.0, jagd))
+		else: ids.append_array([lw.b, lw.a]); ids.append_array(netz.geradeaus(lw.b, lw.a, 110.0, jagd))
+	else:
+		var p1 := netz.weg(lw.b, lm.a, true, lw.a); var p2 := netz.weg(lw.a, lm.a, true, lw.b); ids = _kette(lw, p1, p2, vor, zur)
+		if ids.size() > 1:
+			if ids[-1] == lm.a:
+				if ids[-2] == lm.b: ids.append_array(netz.geradeaus(lm.b, lm.a, 60.0, jagd))      # kommt von vorn an das Moped heran
+				else: ids.append(lm.b); ids.append_array(netz.geradeaus(lm.a, lm.b, 110.0, jagd))
+	if ids.size() < 2: return
+	if _gleich(w, ids) and w.rest() > 45.0: return
+	w.neue_linie(netz.linie(ids, jagd))
+
+func _kette(lw: Dictionary, p1: PackedInt64Array, p2: PackedInt64Array, vor: float, zur: float) -> PackedInt64Array:
+	var o := PackedInt64Array(); var c1 := netz.laenge(p1) + vor if not p1.is_empty() else 1e9; var c2 := netz.laenge(p2) + zur if not p2.is_empty() else 1e9
+	if p1.is_empty() and p2.is_empty(): return o
+	if c1 <= c2: o.append(lw.a); o.append_array(p1)
+	else: o.append(lw.b); o.append_array(p2)
+	return o
+
+## Fuehrt die Linie schon dorthin? (gleiche Knotenfolge fuer die naechsten Stuecke)
+func _gleich(w: Wagen, ids: PackedInt64Array) -> bool:
+	if w.linie == null or w.linie.n() < 4: return false
+	var alt := w.linie.ids; var k := w.linie.id[clampi(int(w.s), 0, w.linie.n() - 1)]; var i := ids.find(alt[k])
+	if i < 0: i = 0
+	for j in 8:
+		if k + j >= alt.size() or i + j >= ids.size(): return j >= 2
+		if alt[k + j] != ids[i + j]: return false
+	return true
+
+# ---------------------------------------------------------------- Streife fahren
+func _tour(w: Wagen, neu := false) -> void:
+	if w.parken:
+		w.set_meta("park_t", float(w.get_meta("park_t")) - 0.2)
+		if float(w.get_meta("park_t")) > 0.0: return
+		w.parken = false
+	if not neu and w.linie and w.rest() > 90.0 and not (w.get_meta("vorrat") as PackedInt64Array).is_empty(): return
+	if not neu and w.linie and w.rest() > 140.0: return
+	var ids := PackedInt64Array(); var vorrat: PackedInt64Array = w.get_meta("vorrat")
+	if neu or w.linie == null: ids.append(int(w.get_meta("start", 0)))
+	elif str(w.get_meta("auftrag")) == "streife" and not vorrat.is_empty() or _auf_streife(w):
+		var k := w.linie.id[clampi(int(w.s), 0, w.linie.n() - 1)]; ids = w.linie.ids.slice(maxi(0, k - 1))
+	else:                                                         # nach einem Einsatz: zurueck auf die normalen Strassen
+		var lw := netz.lage(w.mitte(), w.h, true, 20.0)
+		if lw.is_empty(): return
+		ids.append_array([lw.a, lw.b]); var k := netz.knoten(Geo.node_pos(lw.b)); var z := netz.weg(lw.b, k, true, lw.a)
+		for i in range(1, z.size()): ids.append(z[i])
+	var meter := 0.0; var sperre := 0
+	while meter < 260.0 and sperre < 12:
+		sperre += 1
+		if vorrat.is_empty(): vorrat = _naechste(w, ids[-1], ids[-2] if ids.size() > 1 else -1)
+		if vorrat.is_empty(): continue
+		while not vorrat.is_empty() and meter < 260.0: var n := vorrat[0]; vorrat = vorrat.slice(1); if n != ids[-1]: meter += Geo.node_pos(ids[-1]).distance_to(Geo.node_pos(n)); ids.append(n)
+	w.set_meta("vorrat", vorrat)
+	if ids.size() < 2: return
+	var l := netz.linie(ids, false)
+	if neu or w.linie == null: w.setze(l, 4.0)
+	else: w.neue_linie(l)
+	if w.has_meta("park") and w.halt_bei == Vector2.INF: _parkplatz(w)
+
+func _auf_streife(w: Wagen) -> bool:
+	for i in w.linie.ids: if not netz._a_s.has_point(i): return false
+	return w.linie.halt.size() > 0 or str(w.get_meta("auftrag")) == "streife"
+
+func _parkplatz(w: Wagen) -> void:
+	var q: Vector2 = w.get_meta("park"); w.parke_bei(q)
+	if w._halt_s >= 0.0: w.remove_meta("park")
+	else: w.halt_bei = Vector2.INF
+
+## Naechster Wegpunkt der Runde; am Ende eine neue Runde, gern in der Naehe des Spielers
+func _naechste(w: Wagen, von: int, davor: int) -> PackedInt64Array:
+	var r: Dictionary = RUNDEN[int(w.get_meta("runde"))]; var i := int(w.get_meta("i"))
+	if i >= (r.p as Array).size():
+		w.set_meta("i", 0); w.set_meta("runde", _runde_waehlen(w)); i = 0; r = RUNDEN[int(w.get_meta("runde"))]
+		if randf() < 0.55:
+			var pl: Array = PLAETZE[randi() % PLAETZE.size()]; var am := _platz_an(r, Vector2(pl[1], pl[2]))
+			if am: w.set_meta("park", Vector2(pl[1], pl[2])); w.set_meta("park_t", float(pl[3]) * randf_range(0.7, 1.3))
+	w.set_meta("i", i + 1); var q := Vector2(r.p[i][0], r.p[i][1]); var z := netz.weg(von, netz.knoten(q), false, davor)
+	return z.slice(1) if z.size() > 1 else PackedInt64Array()
+
+func _platz_an(r: Dictionary, q: Vector2) -> bool:
+	for a: Array in r.p: if Vector2(a[0], a[1]).distance_to(q) < 180.0: return true
+	return false
+
+func _runde_waehlen(w: Wagen) -> int:
+	var b := _moped(); var alt := int(w.get_meta("runde")); var gew := PackedFloat32Array(); var summe := 0.0
+	for i in RUNDEN.size():
+		var g := 1.0
+		if b: 
+			var d := 9999.0
+			for a: Array in RUNDEN[i].p: d = minf(d, _ort(b).distance_to(Vector2(a[0], a[1])))
+			g = 0.5 + 3.0 * clampf(1.0 - d / 500.0, 0.0, 1.0)
+		if i == alt: g *= 0.25
+		for o in wagen: if o != w and int(o.get_meta("runde", -1)) == i: g *= 0.3
+		gew.append(g); summe += g
+	var z := randf() * summe
+	for i in gew.size():
+		z -= gew[i]
+		if z <= 0.0: return i
+	return 0
+
+# ================================================================ Pflege (1x je Sekunde)
+func _naehe() -> void:
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var b := _moped()
+	for w in wagen:
+		var m := w.mitte(); var d := 9999.0
+		if b: d = _ort(b).distance_to(m)
+		if c: d = minf(d, Vector2(c.global_position.x, c.global_position.z).distance_to(m))
+		if b == null and c == null: d = 0.0
+		var soll := w.fern
+		if w.sonder or w.has_meta("nie_fern") or phase != Ph.STREIFE and w == _erster: soll = false
+		elif d > 290.0: soll = true
+		elif d < 250.0: soll = false
+		if soll != w.fern:
+			if not soll and w.linie and w._pruef(w.mitte(), 1.3) and not w.sonder: continue             # Platz besetzt: noch kurz unsichtbar weiter
+			w.fern = soll
+			w.collision_layer = 0 if soll else 8
+
+func _pflegen() -> void:
+	for w in wagen:
+		if w.fern: w.fest = 0.0; continue
+		if w.fest > 9.0 and not _sichtbar(w.mitte()): _versetzen(w)
+		elif w.fest > 16.0: w.fest = 6.0; w._versuche = 0; _umdrehen(w)
+		elif w.linie and netz.lage(w.mitte(), w.h, true, 9.0).is_empty() and not _sichtbar(w.mitte()): _versetzen(w)
+
+## Haengt fest und niemand schaut: ein Stueck weiter neu aufsetzen
+func _versetzen(w: Wagen) -> void:
+	w.set_meta("versetzt", int(w.get_meta("versetzt", 0)) + 1); var l := w.linie
+	if l: for i in range(int(w.s) + 12, l.n() - 8, 8):
+		if not _sichtbar(l.p[i]) and w._pruef(l.p[i], 1.8) == null: w.setze(l, float(i)); return
+	_aufsetzen(w, _fern_ort())
+
+func _umdrehen(w: Wagen) -> void:
+	var lw := netz.lage(w.mitte(), w.h, true, 16.0)
+	if lw.is_empty(): return
+	var ids := PackedInt64Array([lw.b, lw.a]); ids.append_array(netz.geradeaus(lw.b, lw.a, 120.0, w.sonder)); w.set_meta("vorrat", PackedInt64Array()); w.neue_linie(netz.linie(ids, w.sonder))

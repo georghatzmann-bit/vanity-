@@ -328,7 +328,7 @@ def gelaende(b,hz):
         for M in(T(.9,-1.3,0,90),T(.9,1.3,0,180)):
             with b.at(M):lamellen(b,0,2.6 if M[0,3]>.8 and abs(M[0,0])<.1 else 2.4,.1,1.9,0,WOOD2,.14,.1,.04)
     spots={'mcdonalds':(11.2,-4.3,(0,1)),'mcdonalds_2':(13.7,-4.3,(0,1)),'mcdonalds_3':(8.7,-4.3,(0,1)),'mcdrive':(33.,16.8,(-1,0))}
-    for k,(x,y,d) in spots.items():b.spot(k,(x,y),d)
+    for k,(x,y,d) in spots.items():b.spot(k,(x,y,hz(x,y)),d)
 def st(b,hz,r):
     """Hoehenbegrenzer, Bestellpunkt, Menuetafeln"""
     # Hoehenbegrenzer am Spurbeginn (quer zur Spur, Fahrtrichtung +y)

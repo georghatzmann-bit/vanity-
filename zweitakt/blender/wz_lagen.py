@@ -11,6 +11,7 @@ LAGEN={
  'granit':('sandstein',(1.4,1.4),.9,0,.6,2,.2,.3,0,0,'#8b8883'),'terrazzo':('terrazzo',(2,2),.55,0,.5,2,.03,.0,0,0,'#b9b4ab'),'fliesen':('fliesen',(2.3,2.3),.5,0,.7,2,.04,.0,0,0,'#8f8c87'),'trapez':('trapez',(2,2),1.,.15,1.,2,.08,.35,0,0,'#d9dbdc'),'tor':('tor',(2,2),1.,.1,1.,2,.08,.45,0,0,'#c9cbcc'),
  'kies':('kies',(2,2),1.,0,1.,1,.15,0,0,0,'#ffffff'),'gras':('gras',(2.51,2.51),1.,0,1.,1,.3,0,0,0,'#ffffff'),'erde':('erde',(1.3,1.3),1.,0,1.,1,.2,0,0,0,'#ffffff'),'stoff':('stoff',(.7,.7),1.1,0,.6,2,.05,0,0,0,'#7a3b22'),'leder':('leder',(1.2,1.2),.9,0,.5,2,.05,0,0,0,'#2a2a2c'),
  'solar':('solar',(1,1.7),1.,0,0,1,.05,0,0,0,'#ffffff'),'kupfer':('kupfer',(1.5,1.5),1.,1,.6,1,.2,0,0,0,'#ffffff'),'bleiglas':('bleiglas',(.52,.52),1.,0,1.6,1,.1,0,0,.35,'#ffffff'),'markierung':('weiss',(1,1),.7,0,0,1,.18,0,0,0,'#c9c9c4'),
- 'leucht':('weiss',(1,1),.4,0,0,1,0,0,1.2,3.2,'#ffffff'),'leucht_nacht':('weiss',(1,1),.4,0,0,1,0,0,.05,7.,'#ffffff'),'leucht_warm':('weiss',(1,1),.4,0,0,1,0,0,3.,3.4,'#ffc98a'),'leucht_weich':('weiss',(1,1),.5,0,0,1,0,0,.55,.8,'#ffffff'),'plastik_licht':('weiss',(1,1),.3,0,0,1,0,0,.30,1.55,'#ffb400'),
+ 'leucht':('weiss',(1,1),.4,0,0,1,0,0,1.2,3.2,'#ffffff'),'leucht_nacht':('weiss',(1,1),.4,0,0,1,0,0,.28,7.,'#ffffff'),'leucht_warm':('weiss',(1,1),.4,0,0,1,0,0,3.,3.4,'#ffc98a'),'leucht_weich':('weiss',(1,1),.5,0,0,1,0,0,.55,.8,'#ffffff'),'plastik_licht':('weiss',(1,1),.3,0,0,1,0,0,.30,1.55,'#ffb400'),
+ 'trapez_licht':('trapez',(2,2),1.,.0,1.,2,.05,.0,0,.30,'#e9edef'),
 }
 LN=list(LAGEN)

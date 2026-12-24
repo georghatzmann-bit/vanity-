@@ -39,15 +39,21 @@ void fragment() {
 	if (dn < fade.x || dn >= fade.y) discard;
 	vec3 N = normalize(NORMAL); vec3 gn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (lay.y > 0.5) {
-		vec4 c = texture(leaf_a, vec3(UV, lay.x), -0.6); float al = c.a;
+		vec4 c = texture(leaf_a, vec3(UV, lay.x), -0.6); float al = c.a, fk = 0.5; vec2 fn = vec2(0.0);
+		// Sobald einzelne Blaetter kleiner als ein Pixel werden, uebernehmen Bueschel von rund 3 Pixeln Groesse (sonst: glatte Kleckse)
+		float upx = max(length(dFdx(UV)), length(dFdy(UV))), fm = smoothstep(0.005, 0.018, upx);
+		if (fm > 0.01) {
+			float z = clamp(log2(0.34 / max(upx, 1e-5)), 1.6, 6.0), z0 = floor(z); vec2 q0 = UV * exp2(z0) + vc.g * 57.0, q1 = UV * exp2(z0 + 1.0) + vc.g * 57.0; float zf = z - z0;
+			float a1 = mix(veg_noise(q0), veg_noise(q1), zf), a2 = mix(veg_noise(q0 + 23.0), veg_noise(q1 + 23.0), zf), a3 = mix(veg_noise(q0 + 41.0), veg_noise(q1 + 41.0), zf);
+			fk = smoothstep(0.12, 0.88, a1); fn = (vec2(a2, a3) * 2.0 - 1.0) * fm; al *= mix(1.0, 0.36 + 1.30 * fk, fm); fk = mix(0.5, fk, fm); }
 		if (lay.y < 1.5) {
 			al = (al - 0.5) / max(fwidth(al), 0.0001) + 0.5;
 			float gz = abs(dot(gn, VIEW)); if (al < 0.5 || dn * 0.24 > gz) discard;   // Karten von der Kante ausblenden
 		}
 		vec3 n = texture(leaf_n, vec3(UV, lay.x)).rgb; vec2 nxy = n.xy * 2.0 - 1.0;
 		vec3 T = normalize(TANGENT), B = normalize(BINORMAL); if (!FRONT_FACING) { N = N; }
-		NORMAL = normalize(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix));
-		float ao = vc.r * mix(1.0, inst.w, 0.6); float v = 0.86 + 0.28 * vc.g;
+		NORMAL = normalize(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix) + (T * fn.x + B * fn.y) * 0.85);
+		float ao = vc.r * mix(1.0, inst.w, 0.6) * (lay.y > 1.5 ? 0.55 : 1.0); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
 		vec3 al3 = c.rgb * v * (0.72 + 0.56 * inst.y); al3 *= mix(vec3(1.0), vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45), 1.0);
 		ALBEDO = al3 * mix(0.62, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.45, wetness); METALLIC = 0.0;
 		BACKLIGHT = al3 * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);

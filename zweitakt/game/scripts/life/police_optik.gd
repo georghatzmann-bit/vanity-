@@ -1,0 +1,162 @@
+extends Node3D
+## Alles, was man vom Streifenwagen sieht und hoert: Karosserie, Raeder, Leuchten, Blaulicht mit Schein auf den Haeusern, Martinshorn, Motor, zwei Beamte, Kelle.
+## Haengt unter dem Wagen (police_wagen.gd, Ursprung = Mitte zwischen den Achsen am Boden, Blick -Z). Regie ruft:
+##   setup(wagen) · aussteigen(moped) · am_moped() -> bool · zeigen() · einsteigen() · im_wagen() -> bool
+const Sfx := preload("res://scripts/audio/sfx.gd")
+const Beamter := preload("res://scripts/life/police_beamter.gd")
+const Auto := preload("res://scripts/life/police_auto.gd")
+const BLEND := preload("res://shaders/fx_leuchten.gdshader")
+const BLAU := Color(.045, .20, 1.0)
+const BALKEN := Vector3(.40, 1.615, .10)          ## Mitte einer Blaulichthaube (rechts; links gespiegelt), wird vom Modell ueberschrieben
+const GRILL := Vector3(.17, .585, -2.27)
+## Blitzfolge einer Seite: Doppelblitz, danach die andere Seite. Zeiten in Sekunden je Umlauf
+const UMLAUF := 0.54
+const BLITZE := [[0.0, .055], [.095, .055], [.185, .045]]
+const SITZ := {lenken = Vector3(-.375, .44, .02), beifahrer = Vector3(.375, .44, .02)}
+const TUER := Vector2(1.34, -.10)                 ## neben der Beifahrertuer (x rechts, z)
+const FIGUR_WEIT := 42.0
+const LICHT_WEIT := 170.0
+
+var w: AnimatableBody3D
+var auto: RefCounted                               ## Karosserie (police_auto.gd)
+var beamte: Array = []                             ## [Fahrer, Beifahrer]
+var blau := [0.0, 0.0]                             ## Helligkeit rechts, links (0..1)
+var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
+var _horn: AudioStreamPlayer3D; var _motor: AudioStreamPlayer3D; var _rollen: AudioStreamPlayer3D; var _quietsch: AudioStreamPlayer3D
+var _t := 0.0; var _bl_t := 0.0; var _drehz := 800.0; var _gang := 1; var _nacht := 0.0; var _hv := 0.0; var _d := 999.0; var _bremst := false
+var _z := "drin"                                   ## drin | raus | hin | da | zeigt | zurueck | rein
+var _zt := 0.0; var _moped: Node3D = null; var _ziel := Vector2.ZERO; var _koll: AnimatableBody3D; var _naechste := false; var _tuer := 0.0; var _tuer_z := 0.0
+
+func setup(wagen: AnimatableBody3D) -> void:
+	w = wagen; auto = Auto.new(); auto.baue(self); _t = randf() * 9.0; _bl_t = randf()
+	var bp: Vector3 = auto.punkte.get("balken", BALKEN); var gp: Vector3 = auto.punkte.get("grill", GRILL)
+	for s: float in [1.0, -1.0]:
+		var o := OmniLight3D.new(); o.position = Vector3(s * (bp.x + .10), bp.y + .16, bp.z); o.light_color = BLAU; o.omni_range = 30.0; o.omni_attenuation = 1.05; o.light_specular = .8; o.light_volumetric_fog_energy = 3.0; o.shadow_enabled = false; o.visible = false; add_child(o); _licht.append(o)
+		# Breiter Streifen zur Seite: laeuft als blauer Schein ueber Hauswaende, mit Schatten von Zaeunen, Laternen und Mopeds
+		var sp := SpotLight3D.new(); sp.position = Vector3(s * (bp.x + .18), bp.y + .10, bp.z); sp.rotation = Vector3(deg_to_rad(3.0), -s * deg_to_rad(62.0), 0); sp.light_color = BLAU; sp.spot_range = 46.0; sp.spot_angle = 62.0; sp.spot_attenuation = .85; sp.spot_angle_attenuation = .55; sp.light_specular = .6; sp.light_volumetric_fog_energy = 2.0; sp.shadow_enabled = false; sp.visible = false; add_child(sp); _wand.append(sp)
+	for i in 4:
+		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(1, 1); m.mesh = q; var sm := ShaderMaterial.new(); sm.shader = BLEND; sm.set_shader_parameter("farbe", Vector3(.10, .32, 1.0)); sm.set_shader_parameter("gerichtet", 0.0 if i < 2 else .85); sm.set_shader_parameter("groesse", 1.25 if i < 2 else .55); sm.set_shader_parameter("strahlen", 1.4); m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.extra_cull_margin = 6.0
+		var s := 1.0 if i % 2 == 0 else -1.0; m.position = Vector3(s * bp.x, bp.y, bp.z) if i < 2 else Vector3(s * gp.x, gp.y, gp.z - .03); m.visible = false; add_child(m); _blend.append(m)
+	_schein = SpotLight3D.new(); _schein.position = Vector3(0, .72, -2.2); _schein.rotation.x = deg_to_rad(-3.2); _schein.spot_range = 46.0; _schein.spot_angle = 42.0; _schein.spot_attenuation = .8; _schein.spot_angle_attenuation = .8; _schein.light_color = Color(1, .965, .90); _schein.light_volumetric_fog_energy = .7; _schein.visible = false; _schein.distance_fade_enabled = true; _schein.distance_fade_begin = 120.0; _schein.distance_fade_length = 40.0
+	if ResourceLoader.exists("res://assets/models/bikes/tex/kegel.png"): _schein.light_projector = load("res://assets/models/bikes/tex/kegel.png")
+	add_child(_schein)
+	_rueck = OmniLight3D.new(); _rueck.position = Vector3(0, .85, 2.45); _rueck.light_color = Color(1, .05, .02); _rueck.omni_range = 3.4; _rueck.light_specular = .1; _rueck.visible = false; add_child(_rueck)
+	_motor = Sfx.loop("auto_diesel", self); _rollen = Sfx.loop("auto_rollen", self); _horn = Sfx.loop("sirene", self, 0.0, false); _horn.position = Vector3(0, .6, -2.0); _quietsch = Sfx.loop("reifen_quietschen", self, -80.0, false)
+	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn]: p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP
+	_koll = AnimatableBody3D.new(); _koll.collision_layer = 0; _koll.collision_mask = 0; _koll.sync_to_physics = false; _koll.top_level = true; _koll.set_meta("surface", "stoff"); _koll.set_meta("velocity", Vector3.ZERO); var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = .24; k.height = 1.78; c.shape = k; c.position.y = .92; _koll.add_child(c); add_child(_koll)
+
+func _figuren() -> void:
+	if not beamte.is_empty() or not ResourceLoader.exists("res://assets/models/figuren/beamter.glb"): return
+	for r: String in ["lenken", "beifahrer"]:
+		var f: Node3D = Beamter.new(); f.name = "Beamter_" + r; add_child(f); f.baue(w.netz); f.position = auto.punkte.get("sitz_" + r, SITZ[r]); f.sitze(r); beamte.append(f)
+
+# ================================================================ Je Bild
+func _process(dt: float) -> void:
+	if w == null: return
+	var c := get_viewport().get_camera_3d(); _d = c.global_position.distance_to(global_position) if c else 999.0; visible = not w.fern or _z != "drin"
+	if w.fern and _z == "drin": _ton_aus(); return
+	_t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
+	if _d < FIGUR_WEIT + 8.0: _figuren()
+	for f: Node3D in beamte: f.visible = _d < FIGUR_WEIT or not f.angekommen()
+	if beamte.size() == 2: _beamte(dt)
+
+func _global_nacht() -> float:
+	var h := fposmod(float(Game.state.get("hour", 15.0)), 24.0); return clampf(maxf(1.0 - smoothstep(5.6, 7.2, h), smoothstep(19.6, 21.0, h)), 0.0, 1.0)
+
+func _blaulicht(dt: float) -> void:
+	_bl_t = fposmod(_bl_t + dt, UMLAUF)
+	for i in 2:
+		var t := fposmod(_bl_t + UMLAUF * .5 * i, UMLAUF); var an := 0.0
+		if w.sonder: for b: Array in BLITZE: if t >= b[0] and t < b[0] + b[1]: an = 1.0
+		blau[i] = an if an > blau[i] else lerpf(blau[i], an, 1.0 - exp(-dt * 34.0))                    # LED: sofort an, ganz kurzes Nachglimmen
+		if blau[i] < .004: blau[i] = 0.0
+	var nah := _d < LICHT_WEIT; var tag := lerpf(.35, 1.0, _nacht)
+	for i in 2:
+		var x: float = blau[i]; _licht[i].visible = nah and x > .01; _licht[i].light_energy = x * 5.5 * tag; _wand[i].visible = nah and x > .01 and _d < 110.0; _wand[i].light_energy = x * 26.0 * tag; _wand[i].shadow_enabled = _d < 45.0 and _nacht > .3 and int(Game.settings.get("quality", 2)) >= 2
+	for i in 4: var x: float = blau[i % 2] if i < 2 else blau[1 - i % 2]; _blend[i].visible = x > .01; if x > .01: (_blend[i].material_override as ShaderMaterial).set_shader_parameter("staerke", x * (lerpf(1.6, 3.4, _nacht) if i < 2 else lerpf(.8, 1.6, _nacht)))
+	auto.blaulicht(blau[0], blau[1])
+
+func _leuchten(dt: float) -> void:
+	var an := not w.parken or w.sonder; var licht := an and (_nacht > .12 or w.sonder); _schein.visible = licht and _nacht > .05 and _d < 160.0; _schein.light_energy = 13.0 * _nacht; _schein.shadow_enabled = _d < 35.0
+	_bremst = w.bremse > .12 and an; _rueck.visible = _d < 60.0 and _nacht > .1 and (licht or _bremst); _rueck.light_energy = (1.0 if _bremst else .22) * _nacht
+	var bl := fposmod(_t, .70) < .37; var bv: int = w.blinker; auto.leuchten(licht, an, _bremst, bl and bv != 1 and bv != 0, bl and bv != -1 and bv != 0, w.v < -.05)
+	auto.anzeige(("STOP" if fposmod(_t, 2.2) < 1.3 else "FOLGEN") if bool(w.get_meta("kelle", false)) or w.sonder and _z != "drin" else "")
+
+# ================================================================ Klang
+func _ton_aus() -> void:
+	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn, _quietsch]: if p.playing: p.stop()
+
+func _klang(dt: float) -> void:
+	var v := absf(w.v); var weit := _d > 260.0
+	# Automatik: Drehzahl aus Tempo und Gang, faellt beim Schalten
+	var stufen := [0.0, 5.2, 10.4, 16.0, 22.5, 30.0, 99.0]; while _gang < 6 and v > stufen[_gang] * (1.0 + .28 * w.gas): _gang += 1
+	while _gang > 1 and v < stufen[_gang - 1] * .72: _gang -= 1
+	var zd := 780.0 if v < .4 else lerpf(1250.0, 2350.0 + 1500.0 * w.gas, clampf(v / maxf(stufen[_gang] * (1.0 + .28 * w.gas), 1.0), 0.0, 1.0)); _drehz = lerpf(_drehz, zd, 1.0 - exp(-dt * 5.0))
+	var motor_an: bool = not weit and not (w.parken and v < .1 and not w.sonder)
+	if _motor.playing != motor_an: _motor.play(randf()) if motor_an else _motor.stop()
+	_motor.pitch_scale = clampf(_drehz / 1500.0, .5, 2.6); _motor.volume_db = -7.0 + 7.0 * w.gas + clampf(_drehz - 900.0, 0.0, 2600.0) / 2600.0 * 3.0
+	if _rollen.playing != (motor_an and v > 1.0): _rollen.play(randf()) if motor_an and v > 1.0 else _rollen.stop()
+	_rollen.pitch_scale = clampf(.55 + v / 26.0, .5, 1.8); _rollen.volume_db = linear_to_db(clampf(v / 19.0, .01, 1.3)) - 2.0
+	_hv = move_toward(_hv, 1.0 if bool(w.get_meta("ton", false)) else 0.0, dt * 5.0); var horn := _hv > .01 and _d < 700.0
+	if _horn.playing != horn: _horn.play() if horn else _horn.stop()
+	_horn.volume_db = 5.0 + linear_to_db(maxf(_hv, .001))
+	var q := clampf(maxf(float(w.schlupf) * 2.4, (float(w.bremse) - .82) * 2.2 if v > 5.0 else 0.0), 0.0, 1.0)
+	if _quietsch.playing != (q > .05): _quietsch.play(randf()) if q > .05 else _quietsch.stop()
+	_quietsch.volume_db = -6.0 + linear_to_db(maxf(q, .001)); _quietsch.pitch_scale = .82 + .2 * q
+
+# ================================================================ Beamte
+func _beamte(dt: float) -> void:
+	var f: Node3D = beamte[0]; var b: Node3D = beamte[1]; _zt += dt; var kl := bool(w.get_meta("kelle", false)); f.lenkung = clampf(float(w.lenk) * 4.2, -2.6, 2.6)
+	var gesehen: bool = bool(w.get_meta("sieht", false)) and Game.player != null and is_instance_valid(Game.player); f.ziel_blick = Game.player if gesehen and (w.sonder or w.v < 1.0) else null
+	_tuer = move_toward(_tuer, _tuer_z, dt * 2.3); auto.tuer(_tuer); auto.fenster(b.kelle_raus)
+	if _z == "drin": b.ziel_blick = Game.player if gesehen else null; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
+	b.kelle_raus = 0.0; var q: Vector2 = b.ort(); _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v)
+	match _z:
+		"raus": if _zt > .55: b.stelle(_welt2(TUER), _w2(Vector2(1, -.5))); _z = "hin"; _zt = 0.0; _koll.collision_layer = 8; _weg_hin(b)
+		"hin":
+			if _zt > .5: _tuer_z = 0.0
+			if _naechste and is_instance_valid(_moped): b.ziel_blick = _moped
+			if b.angekommen(): _z = "da"; _zt = 0.0; b.tu("gruss")
+		"da": if _zt > 1.75 and b.modus == "gruss": b.tu("schauen")
+			elif _zt > 3.1 and b.modus == "schauen": b.tu("schreiben")
+		"zeigt": if _zt > 1.6 and b.modus == "abriss": b.tu("stehen")
+		"zurueck":
+			if q.distance_to(_welt2(TUER)) < 1.6 and _tuer_z < 1.0: _tuer_z = 1.0; _klapp(.0)
+			if b.angekommen(): _z = "rein"; _zt = 0.0; _koll.collision_layer = 0; b.position = auto.punkte.get("sitz_beifahrer", SITZ.beifahrer); b.sitze("beifahrer"); b.transform = Transform3D(Basis(), auto.punkte.get("sitz_beifahrer", SITZ.beifahrer))
+		"rein": if _zt > .35: _tuer_z = 0.0
+			if _zt > .8: _z = "drin"; _klapp(1.0)
+
+func _w2(l: Vector2) -> Vector2: var r := Vector2(-w.h.y, w.h.x); return (r * l.x - w.h * l.y).normalized()
+func _welt2(l: Vector2) -> Vector2: var r := Vector2(-w.h.y, w.h.x); var m: Vector2 = w.mitte(); return m + r * l.x - w.h * l.y
+func _klapp(zu: float) -> void: Sfx.go("auto_tuer", global_transform * Vector3(.9, .9, -.2), -2.0, .96 + .08 * zu)
+
+## Weg um den Wagen herum zum Lenker: Platz schraeg vor dem Fahrer auf der Seite, auf der die Streife kommt
+func _weg_hin(b: Node3D) -> void:
+	var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var q: Vector2 = b.ort(); var best := Vector2.ZERO; var bd := INF
+	for s: float in [1.0, -1.0]:
+		var p := m + h * .55 + r * s * 1.28; var y0: float = w.netz._y(m.x, m.y); var frei: float = absf(w.netz._y(p.x, p.y) - y0) * 6.0
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(m.x, y0 + 1.0, m.y) + Vector3(r.x, 0, r.y) * s * .55, Vector3(p.x, y0 + 1.0, p.y) + Vector3(r.x, 0, r.y) * s * .35, 2 | 8, [w.get_rid()]); if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): frei += 50.0
+		var d := q.distance_to(p) + frei; if d < bd: bd = d; best = p
+	_ziel = best; _naechste = true; var weg := PackedVector2Array(); var vorn := _welt2(Vector2(1.25, -2.5))
+	# nicht durch Motorhaube oder Moped laufen
+	if (best - q).dot(w.h) > 1.0 and absf((best - w.mitte()).dot(Vector2(-w.h.y, w.h.x))) < 1.3 or (best - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 0.0: weg.append(vorn)
+	var seite := signf((best - m).dot(r)); var hinten := m - h * 1.35 + r * seite * 1.05; if (q - m).dot(h) < -1.2: weg.append(hinten)
+	weg.append(best); b.gehe(weg, (m + h * .12 - best).normalized())
+
+func aussteigen(b: Node3D) -> void:
+	_moped = b; _figuren()
+	if beamte.size() < 2: return
+	if _z == "drin" or _z == "rein": _z = "raus"; _zt = 0.0; _tuer_z = 1.0; _klapp(0.0)
+	else: _z = "hin"; _zt = 1.0; _weg_hin(beamte[1])
+func am_moped() -> bool: return beamte.size() == 2 and _z in ["da", "zeigt"]
+func zeigen() -> void:
+	if beamte.size() == 2 and _z in ["da", "hin"]: _z = "zeigt"; _zt = 0.0; beamte[1].weg = PackedVector2Array(); beamte[1].tu("abriss")
+func einsteigen() -> void:
+	if beamte.size() < 2 or _z == "drin": return
+	var b: Node3D = beamte[1]
+	if _z == "raus": _z = "rein"; _zt = 0.0; return
+	_z = "zurueck"; _zt = 0.0; b.ziel_blick = null; b.schau_punkt = Vector3.INF; var weg := PackedVector2Array(); var q: Vector2 = b.ort()
+	if is_instance_valid(_moped): var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var s := signf((q - m).dot(r)); if (_welt2(TUER) - m).dot(h) < -1.2: weg.append(m - h * 1.35 + r * s * 1.15)
+	if (q - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 1.0: weg.append(_welt2(Vector2(1.25, -2.5)))
+	weg.append(_welt2(TUER)); b.gehe(weg, _w2(Vector2(-1, -.4)))
+func im_wagen() -> bool: return beamte.size() < 2 or _z == "drin"

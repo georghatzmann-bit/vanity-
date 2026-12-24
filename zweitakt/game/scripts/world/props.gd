@@ -9,6 +9,7 @@ const ROTGELB := 1
 const GRUEN := 2
 const GELB := 3
 const PRESET := {niedrig = [.55, 6, 0, 26.0], mittel = [.8, 10, 0, 32.0], hoch = [1.0, 16, 2, 38.0], ultra = [1.45, 22, 4, 44.0]}  ## Sichtweite, Lichter, davon mit Schatten, Radius loser Teile
+const LAMPEN_EBENE := 1 << 19
 const STEIN := ["mauer_putz", "mauer_stein", "mauer_beton", "mauer_sockel", "gabione", "betonwand", "steinblock", "blumenkuebel", "stromkasten", "poller_alt", "wegkreuz", "grenzstein"]
 
 class Art:
@@ -95,6 +96,7 @@ func build(_world) -> void:
 			o.mesh.append(ms.get("%s_%d" % [t, l])); var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
 			if o.mesh[l]: RenderingServer.multimesh_set_mesh(rid, o.mesh[l].get_rid())
 			RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_ON if float(o.meta.get("schatten", 0)) > (0.0 if l < 2 else 90.0) else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+			if o.name.begins_with("lamp_"): RenderingServer.instance_set_layer_mask(ins, LAMPEN_EBENE)   # wirft im Laternenlicht selbst keinen Schatten
 			o.mm.append(rid); o.inst.append(ins)
 		if o.knick:
 			for q in k:
@@ -222,7 +224,7 @@ func _lichter_bauen() -> void:
 	for i in _licht.size(): _licht[i].queue_free(); _kegel(_licht_l[i] if _licht_l[i] >= 0 else -2 - _licht_l[i], 1.0)
 	_licht.clear(); _licht_l.clear(); _licht_e.clear(); var n: int = PRESET[_preset][1]
 	for i in n:
-		var s := SpotLight3D.new(); s.rotation.x = -PI / 2; s.spot_range = 18; s.spot_angle = 74; s.spot_angle_attenuation = 7.0; s.spot_attenuation = .25; s.light_energy = 0; s.light_specular = .6; s.light_size = .12; s.shadow_enabled = false; s.shadow_bias = .06; s.visible = false; s.light_volumetric_fog_energy = 1.4
+		var s := SpotLight3D.new(); s.rotation.x = -PI / 2; s.spot_range = 18; s.spot_angle = 74; s.spot_angle_attenuation = 7.0; s.spot_attenuation = .25; s.light_energy = 0; s.light_specular = .6; s.light_size = .12; s.shadow_enabled = false; s.shadow_caster_mask = 0xFFFFFFFF & ~LAMPEN_EBENE; s.shadow_bias = .06; s.visible = false; s.light_volumetric_fog_energy = 1.4
 		add_child(s); _licht.append(s); _licht_l.append(-1); _licht_e.append(0.0)
 func _licht_schritt(dt: float) -> void:
 	if _licht.is_empty(): return
@@ -254,12 +256,12 @@ func _kegel(k: int, a: float) -> void:
 	if k < 0 or k >= _lampen.size() or _lampen[k] == null: return
 	var L: Array = _lampen[k]; var fa := _farbe(L[3], L[1]) * a; _mm_vol.set_instance_custom_data(k, Color(fa.r, fa.g, fa.b, _reichweite(L[3])))
 func _reichweite(typ: String) -> float: return 44.0 if typ == "flut" else (30.0 if typ == "spot" else 23.0)
-func _licht_an(i: int, k: int) -> void:
-	var L: Array = _lampen[k]; var s := _licht[i] as SpotLight3D; _licht_l[i] = k; s.position = L[0] + Vector3(0, -.06, 0); s.light_color = _farbe(L[3], L[1]); s.rotation = Vector3(-PI / 2, 0, 0)
+func _licht_an(i: int, k: int) -> void:   # Quelle etwas ueber der Leuchte: gleichmaessigere Ausleuchtung, wie mit LED-Optik
+	var L: Array = _lampen[k]; var s := _licht[i] as SpotLight3D; _licht_l[i] = k; s.position = L[0] + Vector3(0, {spot = 1.0, flut = 0.0}.get(L[3], 1.6), 0); s.light_color = _farbe(L[3], L[1]); s.rotation = Vector3(-PI / 2, 0, 0)
 	match L[3]:
-		"spot": s.spot_range = 34.0; s.spot_angle = 74.0; s.set_meta("e", 10.0); s.look_at(L[0] + Vector3(0, -1, 0) + (L[4] as Vector3) * .16, L[4])
-		"flut": s.spot_range = 48.0; s.spot_angle = 60.0; s.set_meta("e", 14.0); s.look_at(L[0] + Vector3(0, -1, 0) + (L[4] as Vector3) * .9, Vector3.UP)
-		_: s.spot_range = 28.0; s.spot_angle = 79.0; s.set_meta("e", 7.5)
+		"spot": s.spot_range = 34.0; s.spot_angle = 74.0; s.set_meta("e", 10.0); s.look_at(s.position + Vector3(0, -1, 0) + (L[4] as Vector3) * .16, L[4])
+		"flut": s.spot_range = 48.0; s.spot_angle = 60.0; s.set_meta("e", 14.0); s.look_at(s.position + Vector3(0, -1, 0) + (L[4] as Vector3) * .9, Vector3.UP)
+		_: s.spot_range = 29.0; s.spot_angle = 79.0; s.set_meta("e", 11.0)
 func lamp_positions() -> PackedVector3Array:
 	var o := PackedVector3Array()
 	for l in _lampen: if l != null: o.append(l[0])

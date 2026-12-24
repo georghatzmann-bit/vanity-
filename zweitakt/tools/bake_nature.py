@@ -246,7 +246,12 @@ def baeume_(which):
     hue=np.clip(hue+rng.normal(0,.07,n),0,1);li=np.clip(li+rng.normal(0,.05,n),0,1);shade=np.where(wald,np.clip(1.15-.55*forst,.5,1),1.)
     L=[dict(k=k,x=x,z=z,sy=sy,sx=sxz,yaw=rng.uniform(0,6.283,n),hue=hue,li=li,sh=shade,b=np.zeros(n,bool))]
     # 4) Hecken und Buesche aus dem Bewuchsraster in Ortsnaehe
-    L.append(hecken(D,K,rng));L.append(unterholz(D,K,rng,x,z,h));L.append(bodenholz(D,K,rng,x,z))
+    L.append(hecken(D,K,rng));u=unterholz(D,K,rng,x,z,h);bo=bodenholz(D,K,rng,x,z);L.append(bo)
+    # Holzpolter und Totholz freistellen
+    for art,R in(('polter',5.6),('totholz',1.5)):
+        q=bo['k']==art
+        if q.any():m=cKDTree(np.c_[bo['x'],bo['z']][q]).query(np.c_[u['x'],u['z']])[0]>R;u={a:v[m] for a,v in u.items()}
+    L.append(u)
     A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;schreiben(A,META,K,D)
 def hecken(D,K,rng):
     b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy();T=cKDTree(np.c_[x,z]);P=np.c_[x,z]
@@ -272,7 +277,7 @@ def unterholz(D,K,rng,tx,tz,th):
         gx,gz=np.meshgrid(np.arange(-W/2+sp,W/2-sp,sp),np.arange(-H/2+sp,H/2-sp,sp));x=(gx+rng.uniform(-.42,.42,gx.shape)*sp).ravel();z=(gz+rng.uniform(-.42,.42,gz.shape)*sp).ravel();m=at(cond,x,z);x,z=x[m],z[m]
         d=vnoise(x,z,9,31)*.6+vnoise(x,z,31,32)*.5;m=rng.random(len(x))<(np.clip(d*1.5,.25,.95) if wt else np.clip((d-.42)*3.,0,.9));P.append(np.c_[x[m],z[m],np.full(m.sum(),wt)])
     # Farnnester entlang der Waldwege und Raender
-    sp=1.35;nahw=(di>3)&(D['hart']<26)&(D['hart']>1.);gx,gz=np.meshgrid(np.arange(-W/2+sp,W/2-sp,sp),np.arange(-H/2+sp,H/2-sp,sp));x=(gx+rng.uniform(-.45,.45,gx.shape)*sp).ravel();z=(gz+rng.uniform(-.45,.45,gz.shape)*sp).ravel();m=at(nahw,x,z);x,z=x[m],z[m];d=vnoise(x,z,21,41)*.65+vnoise(x,z,6,42)*.35;m=rng.random(len(x))<np.clip((d-.50)*6,0,.85);P.append(np.c_[x[m],z[m],np.full(m.sum(),-1.)])
+    sp=1.35;nahw=(di>3)&(D['hart']<30)&(D['hart']>1.);gx,gz=np.meshgrid(np.arange(-W/2+sp,W/2-sp,sp),np.arange(-H/2+sp,H/2-sp,sp));x=(gx+rng.uniform(-.45,.45,gx.shape)*sp).ravel();z=(gz+rng.uniform(-.45,.45,gz.shape)*sp).ravel();m=at(nahw,x,z);x,z=x[m],z[m];d=vnoise(x,z,21,41)*.65+vnoise(x,z,6,42)*.35;m=rng.random(len(x))<np.clip((d-.46)*5,0,.85);P.append(np.c_[x[m],z[m],np.full(m.sum(),-1.)])
     P=np.concatenate(P);x,z,e=P[:,0],P[:,1],P[:,2];ok=(bil(D['hart'],x,z)>1.5)&(bil(D['haus'],x,z)>2.5)&(at(D['sport'],x,z)==0);d,_=cKDTree(np.c_[tx,tz]).query(np.c_[x,z]);ok&=d>.9;x,z,e=x[ok],z[ok],e[ok];n=len(x);u=rng.random(n);nz_=vnoise(x,z,25,33)
     k=np.where(e>0,np.where(u<.40,'busch_hasel',np.where(u<.82,'busch_wild','jung')),np.where(u<.30,'jung',np.where(u<.40+.3*nz_,'busch_wild',np.where(nz_>.55,'fichte_3','busch_hasel')))).astype(object);k=np.where(e<0,'farn',k);sy=rng.uniform(.6,1.25,n);sy=np.where(k=='fichte_3',rng.uniform(.18,.5,n),sy);print('Waldrand',int((e>0).sum()),'Unterwuchs',int((e==0).sum()),'Farn',int((e<0).sum()))
     return dict(k=k,x=x,z=z,sy=sy,sx=sy*rng.uniform(.9,1.3,n),yaw=rng.uniform(0,6.283,n),hue=np.clip(.45+rng.normal(0,.12,n),0,1),li=np.clip(.48+rng.normal(0,.1,n),0,1),sh=np.where(e>0,.9,.62),b=np.ones(n,bool))
@@ -297,7 +302,7 @@ def bodenholz(D,K,rng,tx,tz):
             if L<14:continue
             for t in np.arange(7,L-6,5.):
                 for s_ in(1,-1):
-                    n=np.array([-d[1],d[0]])*s_;q=a_+d*t+n*(r['w']/2+2.9)
+                    n=np.array([-d[1],d[0]])*s_;q=a_+d*t+n*(r['w']/2+2.45)
                     if abs(q[0])>1500 or abs(q[1])>2010 or at(D['forst'],q[:1],q[1:])[0]<.6 or any(np.hypot(*(q-v))<260 for v in last):continue
                     e=np.array([[q+d*u+n*v] for u in(-2.6,0,2.6) for v in(-1.9,0,1.9)])[:,0]
                     if T.query(e)[0].min()<1.1 or bil(D['hart'],e[:,0],e[:,1]).min()<.3 or np.ptp(bil(D['hoehe'],e[:,0],e[:,1]))>.7:continue
@@ -398,8 +403,8 @@ def karte(which):
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(fe,row/255.,hv)
     rg=lambda a:np.clip(a*255+.5,0,255).astype(np.uint8);K=np.dstack([np.clip(128+hart*32,0,255).astype(np.uint8),kl*16,rg(di),rg(hv)])
     T=np.clip(D['hoehe']+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
-    # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald
-    b=lambda m:cv2.resize(m.astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA) if False else m.reshape(H//4,4,W//4,4).any((1,3)).astype(np.uint8);hd=(di>.08)&(hart>-.2);Z=b(hd&np.isin(kl,(1,2,11)))|b(hd&np.isin(kl,(4,5,6,7,8,10)))<<1|b(hd&(kl==3))<<2;open(BAKED+'/belegung.bin','wb').write(Z.tobytes());print('Belegung Gras %.2f Feld %.2f Wald %.2f'%tuple(((Z>>i)&1).mean() for i in range(3)))
+    # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald, Bit3 dichter Bestand (volles Halmnetz)
+    b=lambda m:cv2.resize(m.astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA) if False else m.reshape(H//4,4,W//4,4).any((1,3)).astype(np.uint8);hd=(di>.08)&(hart>-.2);Z=b(hd&np.isin(kl,(1,2,11)))|b(hd&np.isin(kl,(4,5,6,7,8,10)))<<1|b(hd&(kl==3))<<2|b((di>.40)&(hart>-.2)&(kl!=3)&(kl!=0)&(kl!=9))<<3;open(BAKED+'/belegung.bin','wb').write(Z.tobytes());print('Belegung Gras %.2f Feld %.2f Wald %.2f'%tuple(((Z>>i)&1).mean() for i in range(3)))
     pal=np.array([[40,40,40],[120,200,80],[70,140,50],[60,50,30],[230,190,80],[240,215,130],[250,230,20],[30,90,40],[200,180,130],[120,80,50],[110,170,70],[150,190,90]],np.uint8);v=pal[kl];v[hart<0]=[150,150,160];cv2.imwrite(TMP+'/klassen.jpg',cv2.resize(v,(W*3//8,H*3//8),interpolation=cv2.INTER_AREA)[:,:,::-1])
     godot(jobs+feldhaube(D,F))
 

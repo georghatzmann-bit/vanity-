@@ -16,7 +16,7 @@ const ZELLE := 32.0
 const PRESETS := {
 	niedrig = {l0 = 16.0, l1 = 48.0, l2 = 80.0, sch0 = 0.0, sch1 = 45.0, busch = 180.0, gras = 0.28, gn = 7.0, gm = 24.0, gf = 48.0, blumen = 14.0, haube = 1200.0},
 	mittel = {l0 = 25.0, l1 = 75.0, l2 = 115.0, sch0 = 22.0, sch1 = 80.0, busch = 300.0, gras = 0.5, gn = 9.0, gm = 28.0, gf = 70.0, blumen = 22.0, haube = 2000.0},
-	hoch = {l0 = 36.0, l1 = 105.0, l2 = 155.0, sch0 = 30.0, sch1 = 120.0, busch = 450.0, gras = 1.0, gn = 11.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
+	hoch = {l0 = 36.0, l1 = 105.0, l2 = 155.0, sch0 = 30.0, sch1 = 120.0, busch = 450.0, gras = 0.9, gn = 11.0, gm = 36.0, gf = 95.0, blumen = 30.0, haube = 3500.0},
 	ultra = {l0 = 52.0, l1 = 150.0, l2 = 220.0, sch0 = 42.0, sch1 = 170.0, busch = 700.0, gras = 1.45, gn = 15.0, gm = 48.0, gf = 125.0, blumen = 40.0, haube = 6000.0},
 }
 const RAND := 10.0                     ## Reserve um die Stufen, damit zwischen zwei Aufbauten nichts fehlt
@@ -229,10 +229,11 @@ func _ersatzton() -> Texture2D:
 	var i := Image.create(4, 4, false, Image.FORMAT_RGB8); i.fill(Color(0.33, 0.38, 0.22)); return ImageTexture.create_from_image(i)
 
 ## Halmfeld: n Halme zufaellig, aber gleichmaessig verteilt (gestoertes Raster), Rang gemischt -> beliebig ausduennbar
-func _halme(gr: float, n: int, seg: PackedFloat32Array) -> ArrayMesh:
+func _halme(gr: float, n: int, seg: PackedFloat32Array, bis := 1.0) -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 77 + n; var V := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var I := PackedInt32Array(); var k := int(ceil(sqrt(float(n)))); var ord := range(k * k); seed(5); ord.shuffle(); var a := gr / k
 	for j in k * k:
 		var x := (j % k + r.randf()) * a; var z := (j / k + r.randf()) * a; var o := V.size(); var u2 := Vector2(float(ord[j]) / (k * k), r.randf())
+		if u2.x > bis: continue
 		for t in seg.size():
 			if t == seg.size() - 1: V.append(Vector3(x, 0, z)); U.append(Vector2(0.5, 1.0)); U2.append(u2); I.append_array([o + t * 2 - 2, o + t * 2 - 1, o + t * 2])
 			else:
@@ -269,24 +270,25 @@ func _blumenfeld(gr: float, n: int) -> ArrayMesh:
 func _gras_bauen() -> void:
 	for r in _ringe: for n in r.frei + r.da.values(): n.queue_free()
 	_ringe.clear(); var g: float = P.gras; var gn: float = P.gn; var gm: float = P.gm; var gf: float = P.gf
-	_ring(4.0, int(3600 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
-	_ring(8.0, int(3000 * g), [0.0, 0.55, 1.0], gn * 0.62, gm, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gm * 0.72, gm), 1.6)
-	_ring(16.0, int(2600 * g), [0.0, 0.5, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.0)
+	_ring(4.0, int(6800 * g), [0.0, 0.40, 0.75, 1.0], 0.0, gn, _gras_mats[0], Vector4(-2, -1, gn * 0.72, gn), 1.0)
+	_ring(8.0, int(7600 * g), [0.0, 0.55, 1.0], gn * 0.62, gm, _gras_mats[1], Vector4(gn * 0.66, gn * 0.95, gm * 0.72, gm), 1.6)
+	_ring(16.0, int(4600 * g), [0.0, 0.5, 1.0], gm * 0.62, gf, _gras_mats[2], Vector4(gm * 0.66, gm * 0.95, gf * 0.55, gf), 3.0)
 	var b := {gr = 8.0, von = -99.0, bis = P.blumen + 2.0, netz = _blumenfeld(8.0, int(240 * minf(g + 0.2, 1.4))), mat = _blumen_mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 3}
 	_blumen_mat.set_shader_parameter("weit", Vector2(P.blumen * 0.75, P.blumen)); _ringe.append(b)
 	_feld_mat.set_shader_parameter("nah", Vector2(gm * 0.6, gf * 0.7))
 func _ring(gr: float, n: int, seg: PackedFloat32Array, von: float, bis: float, mat: ShaderMaterial, r: Vector4, breit: float) -> void:
 	mat.set_shader_parameter("ring", r); mat.set_shader_parameter("feld", gr); mat.set_shader_parameter("breit", breit); mat.set_shader_parameter("abstand", gr / sqrt(float(n)))
-	_ringe.append({gr = gr, von = von, bis = bis, netz = _halme(gr, n, seg), mat = mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 7})
+	_ringe.append({gr = gr, von = von, bis = bis, netz = _halme(gr, n, seg), licht = _halme(gr, n, seg, 0.42), mat = mat, da = {}, frei = [], z = Vector2i(99999, 0), maske = 7 if gr < 16.0 else 3})
 
 func bewuchs(x: float, z: float) -> int:
 	var c := int((x + 1536.0) * .25); var r := int((z + 2048.0) * .25); return _bel[r * 768 + c] if c >= 0 and r >= 0 and c < 768 and r < 1024 and _bel.size() else 0
-func _belegt(x: float, z: float, g: float, maske: int) -> bool:
-	var n := int(g * .25); var c := int((x + 1536.0) * .25); var r := int((z + 2048.0) * .25)
-	if c < 0 or r < 0 or c + n > 768 or r + n > 1024: return false
+## 0 = nichts, sonst Vereinigung der Bits (Bit 3 = dichter Bestand, sonst reicht das ausgeduennte Netz)
+func _belegt(x: float, z: float, g: float, maske: int) -> int:
+	var n := int(g * .25); var c := int((x + 1536.0) * .25); var r := int((z + 2048.0) * .25); var b := 0
+	if c < 0 or r < 0 or c + n > 768 or r + n > 1024: return 0
 	for j in n:
-		for i in n: if _bel[(r + j) * 768 + c + i] & maske: return true
-	return false
+		for i in n: b |= _bel[(r + j) * 768 + c + i]
+	return b if b & maske else 0
 
 func _gras(cam: Vector3) -> void:
 	for R: Dictionary in _ringe:
@@ -300,10 +302,13 @@ func _gras(cam: Vector3) -> void:
 				soll[Vector2i(cx + i, cz + j)] = true
 		for k in R.da.keys(): if not soll.has(k): var q: MeshInstance3D = R.da[k]; q.visible = false; R.frei.append(q); R.da.erase(k)
 		for k: Vector2i in soll:
-			if R.da.has(k) or not _belegt(k.x * g, k.y * g, g, R.maske): continue
+			if R.da.has(k): continue
+			var bl := _belegt(k.x * g, k.y * g, g, R.maske)
+			if bl == 0: continue
 			var q: MeshInstance3D
 			if R.frei.size(): q = R.frei.pop_back()
-			else: q = MeshInstance3D.new(); q.mesh = R.netz; q.material_override = R.mat; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(q)
+			else: q = MeshInstance3D.new(); q.material_override = R.mat; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(q)
+			q.mesh = R.netz if bl & 8 or not R.has("licht") else R.licht
 			var h := Geo.height(k.x * g + s, k.y * g + s); q.position = Vector3(k.x * g, h, k.y * g); q.custom_aabb = AABB(Vector3(-1, -g * .45 - 1.0, -1), Vector3(g + 2, g * .9 + 4.0, g + 2)); q.visible = true; R.da[k] = q
 
 func _spuren(cam: Vector3) -> void:

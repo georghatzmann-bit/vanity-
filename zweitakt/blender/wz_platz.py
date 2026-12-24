@@ -230,10 +230,11 @@ def jva():
     o=(-150.,94.,-1350.);b=Bau(o)
     # Pforte (Haus 3630) steht in der Mauerflucht: Mauer laeuft aussen davor
     PG=Polygon([v[:2] for v in META[3630]['p']]).buffer(0).buffer(.75,join_style=2) if 3630 in META else None;MP=Polygon(MAUER);MP=MP.union(PG) if PG is not None else MP
-    MP=(max(MP.geoms,key=lambda g:g.area) if hasattr(MP,'geoms') else MP).simplify(.9);P=[b.W(*q)[:2] for q in list(MP.exterior.coords)[:-1]];ar=sum(P[i][0]*P[(i+1)%len(P)][1]-P[(i+1)%len(P)][0]*P[i][1] for i in range(len(P)));H=6.0;BE=srgb('#c3c0b8')
+    MP=(max(MP.geoms,key=lambda g:g.area) if hasattr(MP,'geoms') else MP).simplify(.9);Q=[tuple(q) for q in list(MP.exterior.coords)[:-1]];alt=lambda q:min(math.hypot(q[0]-v[0],q[1]-v[1]) for v in MAUER)<.35
+    Q=[q for i,q in enumerate(Q) if not(alt(q) and min(math.dist(q,Q[i-1]),math.dist(q,Q[(i+1)%len(Q)]))<1.9)];P=[b.W(*q)[:2] for q in Q];ar=sum(P[i][0]*P[(i+1)%len(P)][1]-P[(i+1)%len(P)][0]*P[i][1] for i in range(len(P)));H=6.0;BE=srgb('#c3c0b8')
     P=P if ar>0 else P[::-1];tor_a=min((np.array(q) for q in P),key=lambda q:np.hypot(*(q-np.array(b.W(-97,-1457.5)[:2]))))
     for i in range(len(P)):
-        a,e=np.array(P[i]),np.array(P[(i+1)%len(P)]);L=np.hypot(*(e-a));d=(e-a)/L
+        a,e=np.array(P[i]),np.array(P[(i+1)%len(P)]);L=np.hypot(*(e-a));d=(e-a)/L;g0=b.boden(a);b.rohr((*a,g0-1.),(*a,g0+H+.18),.27,'betonwand',srgb('#b1aea6'),14)      # Eckpfeiler
         ist=min(np.hypot(*(a-tor_a)),np.hypot(*(e-tor_a)))<.5 and L>15;u0=0.
         with b.at(frame((*a,0),(*d,0))):
             gz=lambda u:b.boden((u,0));tor=None
@@ -248,9 +249,9 @@ def jva():
                     b.box(x0-.16,x0+.16,-.19,.19,z0-1.,zt+.02,'betonwand',srgb('#b1aea6'),ohne='z') if k or s0 else None
                     b.rohr((x0,0,zt+.12),(x1,0,zt+.12),.25,'beton',srgb('#aeb0ae'),12,deckel=k in(0,n-1));draht(b,np.array([x0,0.]),np.array([x1,0.]),zt+.36,zt+.36)
                     with b.at(None,'kol'):b.box(x0,x1,-.12,.12,z0-1,zt+.4,'k')
-                    if k%6==3:
+                    if k%5==2:
                         b.zug([V(x0,.1,zt-.3),V(x0,-.9,zt-.05)],.03,'lack',srgb('#80868a'),6);b.box(x0-.18,x0+.18,-1.15,-.85,zt-.12,zt-.02,'lack',srgb('#6c7276'),bev=.02);b.box(x0-.15,x0+.15,-1.12,-.88,zt-.13,zt-.12,'leucht_nacht',srgb('#ffe7bf'))
-                        if k%12==3:b.licht((x0,-1.1,zt-.3),'#ffe2b4',16,4.,'spot',(x0,-2.2,zt-6),65,'mauer')
+                        b.licht((x0,-1.1,zt-.3),'#ffe2b4',17,6.,'spot',(x0,-2.0,zt-6),68,'mauer')
                     if k%9==5:b.rohr((x0+w/2,0,zt+.3),(x0+w/2,0,zt+1.9),.03,'metall_matt',AL2,6);b.box(x0+w/2-.07,x0+w/2+.07,-.34,.06,zt+1.8,zt+1.95,'lack',srgb('#dcdcd8'),bev=.02)
             if tor:
                 t0,t1=tor;g_=gz((t0+t1)/2)

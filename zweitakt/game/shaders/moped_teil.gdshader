@@ -8,6 +8,7 @@ uniform vec4 pal_b[N];                         // Rauheit, Detail-Lage, Detail-S
 uniform vec4 pal_c[N];                         // Rauheits-Streuung, Kratzer, Schmutz, Glanz (SPECULAR)
 uniform sampler2DArray detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float schmutz : hint_range(0, 1) = 0.35;
+uniform float nachtlicht = 0.0;                // Tachozeiger leuchtet mit
 uniform float susp = 0.0;                      // Einfederung vorn (Bremszug)
 uniform vec3 dreck : source_color = vec3(0.20, 0.165, 0.125);
 global uniform float wetness;
@@ -58,5 +59,6 @@ void fragment() {
 	SPECULAR = vc.w * mix(0.35, 1.0, ao);
 	NORMAL_MAP = vec3(0.5 + (d.rg - 0.5) * vb.z + (k.rg - 0.5) * vc.y * 0.9, 1.0);
 	AO = ao;
+	EMISSION = id == 21 ? va.rgb * nachtlicht * 0.9 : vec3(0.0);
 	AO_LIGHT_AFFECT = 0.45;
 }

@@ -13,6 +13,11 @@ extends RigidBody3D
 ##   FLIP_MOMENT   Kraft fuer Flips in der Luft (Nm), FLIP_RATE = Ziel-Drehrate (rad/s)
 ##   BODEN         Haftung trocken/nass, Rollwiderstand, Rauheit je Untergrund
 ##   KT, CT        Reifenfeder/-daempfer radial · KAPPA_P/ALPHA_P Schlupf beim Haftungsmaximum · RUTSCH Resthaftung im Rutschen
+##   WARM/KUEHL    Sekunden, bis der Motor heiss bzw. wieder kuehl ist · KLEMMT = so lange steht er nach einem Kolbenklemmer
+##
+## NUR LESEN, fuer HUD, Klang und Effekte (alle 0..1, wenn nicht anders gesagt):
+##   boost Ladedruck Turbo · abblasen Turbo-Ventil zischt · duese Schub Strahltriebwerk · sprung Huepf-Zylinder feuert · flamme Feuer am Auspuff
+##   hitze Motorwaerme (0,6 normal, ab 0,93 gelb, 1,0 klemmt) · klemmer Restzeit in s, bis er wieder laeuft · nitro_fill Vorrat (Nitro, Rakete, Kerosin, Druckluft)
 
 const Motor := preload("res://scripts/bike/engine.gd")
 const BikeState := preload("res://scripts/bike/bike_state.gd")
@@ -42,6 +47,10 @@ const SIG_X := 0.12
 const SIG_Y := 0.17
 const RUTSCH := 0.80
 const CAMBER := 0.80
+const WARM := 16.0
+const KUEHL := 11.0
+const KLEMMT := 3.4
+const SPRUNG_ZEIT := 0.075                       ## so lange druecken die Huepf-Zylinder (s)
 ## Untergrund: [Haftung trocken, Haftung nass, Rollwiderstand, Rauheit m, Wellenlaenge m, 1 = Gelaende]
 const BODEN := {
 	asphalt = [1.0, 0.74, 0.018, 0.0004, 0.9, 0], concrete = [0.98, 0.72, 0.018, 0.0004, 1.1, 0], cobble = [0.86, 0.54, 0.024, 0.0026, 0.23, 0],
@@ -68,6 +77,7 @@ class Wheel:
 	var surf := "asphalt"; var mu := 1.0; var crr := 0.018; var rough := 0.0; var wave := 6.0; var aid := 1.0
 	var vel := Vector3.ZERO                      ## Geschwindigkeit des Aufstandspunkts
 	var gv := Vector3.ZERO                       ## Geschwindigkeit des Untergrunds (fahrende Autos)
+	var kt := KT; var haft := 1.0; var haft_off := 1.0; var roll := 1.0      ## aus dem Reifendruck
 	var near := false                            ## Hindernis im Umkreis (Kante, Rampe, Wand)
 	var rb: RigidBody3D; var rbf := 1.0; var rbf0 := 1.0; var jr := Vector3.ZERO      ## loses Teil vor dem Rad: bekommt den Gegenstoss
 
@@ -81,7 +91,9 @@ var visual: Node3D; var rider: Node3D; var passenger: Node3D; var audio: Node3D;
 var drive := {}                                  ## Fernsteuerung (Tests, Vorfuehrung): {gas, bremse, vorn, lenk, hinten, kupplung, hand, nitro}
 var input_enabled := true
 var has_passenger := false
-var nitro_fill := 1.0                            ## 0..1 Vorrat Nitro/Rakete (Anzeige)
+var nitro_fill := 1.0                            ## 0..1 Vorrat Nitro/Rakete/Kerosin/Druckluft (Anzeige)
+var boost := 0.0; var abblasen := 0.0; var duese := 0.0; var sprung := 0.0; var flamme := 0.0; var hitze := 0.35; var klemmer := 0.0
+var spruenge := 0                                ## gezuendete Huepfer (Tests, Statistik)
 var wf := Wheel.new(); var wr := Wheel.new()
 var M := 153.5
 var com := Vector3(0, 0.7, 0.08)                 ## aktueller Schwerpunkt (lokal), wandert mit dem Fahrer
@@ -109,6 +121,8 @@ var _air_ref := 0.0; var _land_n := Vector3.UP; var _land_t := 9.0; var _land_k 
 var _crank := 0.0; var _tick := 0; var _hist := []; var _rng := RandomNumberGenerator.new()
 var _cos := PackedFloat32Array(); var _sin := PackedFloat32Array()
 var _shapes := []; var _rumble := 0.0; var _schub := 0.0; var _whip := 0.0; var _air_ago := 9.0
+var _gezogen := false; var _heiss := 0.6; var _heiss_t := 0.0; var _gewarnt := false; var _pannen := true; var _nitro_alt := false; var _hop := 0.0; var _hop_dreh := 0.0
+var _flam_t := 0.0; var _flam_n := 0.0; var _gas_alt := 0.0; var _schalt_alt := false; var _frng := RandomNumberGenerator.new()
 var _net_t := Transform3D(); var _net_v := Vector3.ZERO
 
 # --- Aufbau ----------------------------------------------------------------------------------------------------------
@@ -135,6 +149,10 @@ func setup(c: Dictionary) -> void:
 	_setup_wheel(wf, p.rad_v, p.fw_v, p.k_v, p.vor_v, p.zug_v, p.druck_v, p.rad_traeg)
 	_setup_wheel(wr, p.rad_h, p.fw_h, p.k_h, p.vor_h, p.zug_h, p.druck_h, float(p.rad_traeg) * 1.15)
 	wr.rc = 0.037
+	wf.kt = KT * float(p.reifen_k_v); wf.haft = p.haft_v; wf.haft_off = p.haft_off_v; wf.roll = p.roll_v
+	wr.kt = KT * float(p.reifen_k_h); wr.haft = p.haft_h; wr.haft_off = p.haft_off_h; wr.roll = p.roll_h
+	_heiss = Motor.heat(p); duese = 0.0; boost = 0.0; flamme = 0.0; klemmer = 0.0; _heiss_t = 0.0; _hop = 0.0
+	if new_bike: hitze = 0.35
 	_mass_props(true)
 	# statische Einfederung mit Fahrer -> Ursprung liegt im Stand genau auf dem Boden
 	var m0 := M; var b := L * 0.5 - com0.z
@@ -142,7 +160,7 @@ func setup(c: Dictionary) -> void:
 	wf.hub = Vector3(0, wf.R, -L * 0.5) - wf.ax * wf.s0; wr.hub = Vector3(0, wr.R, L * 0.5) - wr.ax * wr.s0
 	wf.s = wf.s0; wr.s = wr.s0
 	_build_shapes(); st.rpm_max = p.n_max
-	var s: Variant = _game("settings"); if s is Dictionary: assist = s.get("assist", 0.6); motor.auto = s.get("auto_shift", true)
+	var s: Variant = _game("settings"); if s is Dictionary: assist = s.get("assist", 0.6); motor.auto = s.get("auto_shift", true); _pannen = _pannen_an(s)
 	_attach(new_bike); _ready_ok = true
 
 func _setup_wheel(wh: Wheel, r: float, tr: float, k: float, pre: float, reb: float, comp: float, j: float) -> void:
@@ -247,7 +265,8 @@ func _clear_motion() -> void:
 	_v = Vector3.ZERO; _w = Vector3.ZERO; _dv = Vector3.ZERO; _dw = Vector3.ZERO; _v_set = Vector3.ZERO; _w_set = Vector3.ZERO
 	_steer = 0.0; _steer_t = 0.0; _phi_t = 0.0; _phi_td = 0.0; _pull = 0.0; _lean_z = 0.0; _air_t = 0.0; _up_t = 0.0; _whip = 0.0
 	for wh: Wheel in [wf, wr]: wh.s = wh.s0; wh.sd = 0.0; wh.w = 0.0; wh.ux = 0.0; wh.uy = 0.0; wh.contact = false; wh.hit = false; wh.ob = 0; wh.N = 0.0; wh.cn = Vector3.UP
-	motor.gear = 1; motor.shifting = 0.0; motor.running = true
+	motor.gear = 1; motor.shifting = 0.0; motor.running = true; motor.bremst = 0.0; motor.lader = 0.0
+	klemmer = 0.0; _heiss_t = 0.0; _hop = 0.0; duese = 0.0; _flam_t = 0.0
 
 func reset_upright() -> void: crash.recover(self)
 
@@ -302,8 +321,8 @@ func _surface(wh: Wheel, col: Object, pos: Vector3) -> void:
 	wh.surf = s; var d: Array = BODEN[s]
 	var dry: float = p.grip; var off: float = p.grip_off
 	var mu := lerpf(d[0], d[1], wet)
-	mu *= off * 1.06 if d[5] == 1 else dry * lerpf(1.0, float(p.grip_nass), wet)
-	wh.mu = mu; wh.crr = d[2] * float(p.rollwid) * (1.0 / clampf(off, 0.8, 1.5) if d[5] == 1 else 1.0); wh.rough = d[3]; wh.wave = TAU / float(d[4])
+	mu *= off * 1.06 * wh.haft_off if d[5] == 1 else dry * wh.haft * lerpf(1.0, float(p.grip_nass), wet)
+	wh.mu = mu; wh.crr = d[2] * float(p.rollwid) * wh.roll * (1.0 / clampf(off, 0.8, 1.5) if d[5] == 1 else 1.0); wh.rough = d[3]; wh.wave = TAU / float(d[4])
 
 # --- Kernschleife -----------------------------------------------------------------------------------------------------
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -373,7 +392,7 @@ func _env() -> void:
 	var s: Variant = _game("state"); var kind := "klar"
 	if s is Dictionary: kind = str(s.get("weather", "klar"))
 	wet = move_toward(wet, 1.0 if kind in ["regen", "gewitter"] else (0.15 if kind == "nebel" else 0.0), 0.05)
-	var c: Variant = _game("settings"); if c is Dictionary and drive.is_empty(): assist = c.get("assist", 0.6); motor.auto = c.get("auto_shift", true)
+	var c: Variant = _game("settings"); if c is Dictionary and drive.is_empty(): assist = c.get("assist", 0.6); motor.auto = c.get("auto_shift", true); _pannen = _pannen_an(c)
 
 ## Strahlen im Radfaecher: 1 x zum Boden, 9 x nach vorn/hinten fuer Bordsteine, Rampen und Waende
 func _probe(wh: Wheel, hub: Vector3, axle: Vector3, first: bool) -> void:
@@ -443,7 +462,7 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 				pen += wh.rough * (sin(u) + sin(u2 * 1.13 + 1.7) + 0.6 * sin(u * 2.37 + u2 * 0.4))
 			if pen > 0.0:
 				if wh.rbf0 < 1.0: pen = minf(pen, 0.10)
-				var f := maxf(0.0, KT * pen * (1.0 + pen * 6.0) - CT * vh.dot(wh.n0)) * wh.rbf0
+				var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vh.dot(wh.n0)) * wh.rbf0
 				if wh.rbf0 < 1.0 and wh.rb: wh.jr -= wh.n0 * f * h
 				Nv = wh.n0 * f; cpw = (c - wh.n0 * (wh.rc - pen)) * f; sum = f; pen_max = pen
 	if wh.ob > 0:
@@ -456,7 +475,7 @@ func _wheel(wh: Wheel, axle: Vector3, cw: Vector3, h: float) -> void:
 			if l > 0.03: n = e / l; pen = wh.R - l
 		if pen > 0.0:
 			pen = minf(pen, 0.10)
-			var f := maxf(0.0, KT * pen * (1.0 + pen * 6.0) - CT * vh.dot(n)) * wh.rbf
+			var f := maxf(0.0, wh.kt * pen * (1.0 + pen * 6.0) - CT * vh.dot(n)) * wh.rbf
 			if wh.rbf < 1.0 and wh.rb: wh.jr -= n * f * h
 			Nv += n * f; cpw += c * f; sum += f; pen_max = maxf(pen_max, pen)
 	var Fc := Vector3.ZERO; var tx := 0.0
@@ -529,9 +548,12 @@ func _assists(dt: float) -> void:
 	_air_t = _air_t + dt if air else 0.0
 	if front or rear: ground_n = ground_n.lerp(((wf.cn if front else Vector3.ZERO) + (wr.cn if rear else Vector3.ZERO)).normalized(), 0.2).normalized()
 	wf.aid = 1.0; wr.aid = 1.0
-	# Nitro / Rakete
-	_boost(dt, fwd)
+	_boost(dt, fwd, front or rear)
+	_waerme(dt); _feuer(dt)
 	var drag := 0.6 * float(p.cda) * (0.80 if _lean_z < -0.3 and v > 8.0 else 1.0) * (1.25 if st.trick == "superman" else 1.0) * (1.12 if has_passenger else 1.0)
+	if vf > 6.0 and (p.ab_v > 0.0 or p.ab_h > 0.0):                                # Bugspoiler und Heckfluegel druecken die Raeder auf die Strasse
+		var stau := 0.6 * vf * vf * (0.4 if air else 1.0); var dv := stau * float(p.ab_v); var dh := stau * float(p.ab_h)
+		_F -= _B.y * (dv + dh); _T += X * (dh * (float(p.radstand) * 0.5 + 0.10 - com.z) - dv * (float(p.radstand) * 0.5 - 0.05 + com.z))
 	_F -= _v * _v.length() * drag; _T += (_B.y * 0.12).cross(-_v * _v.length() * drag)
 	if st.crashed:
 		wf.tb = 4.0; wr.tb = 6.0; motor.control(dt, 0.0, 1.0, wr.w, true, true); _steer = move_toward(_steer, 0.55 * signf(X.y), dt * 2.0)
@@ -540,7 +562,7 @@ func _assists(dt: float) -> void:
 	var phi := asin(clampf(-X.y, -1.0, 1.0)); var phid := -(_w.cross(X)).y / maxf(cos(phi), 0.25); var r := -_w.y
 	var q := _w.dot(X)
 	st.lean = phi; st.pitch = asin(clampf(fwd.dot(ground_n), -1.0, 1.0)); if _B.y.dot(ground_n) < 0.0: st.pitch = signf(st.pitch if st.pitch != 0.0 else 1.0) * PI - st.pitch
-	var gas := _gas; var bf := _fbrake; var br := _brake
+	var gas := _gas if klemmer <= 0.0 else 0.0; var bf := _fbrake; var br := _brake
 	# Bremse: S bremst beide Raeder, im Stand schieben die Fuesse rueckwaerts
 	var back := br > 0.3 and gas < 0.1 and vf < 0.6 and not air
 	if back:
@@ -560,7 +582,7 @@ func _assists(dt: float) -> void:
 	if rear and not air: gas = _pitch_rear(dt, q, fl, gas, tb_r)
 	if front and not rear:
 		var d := (wf.cp - _x).dot(fl); var psi := atan2(d, maxf(_x.y - wf.cp.y, 0.1)) + q * 0.28       # + = noch nicht am Kipppunkt
-		_T -= X * ((40.0 + 150.0 * A) * q * clampf(_rear_t * 12.0, 0.0, 1.0))
+		_T -= X * ((40.0 + 210.0 * A) * q * clampf(_rear_t * 12.0, 0.0, 1.0))
 		if A > 0.15: tb_f *= clampf((psi - 0.20) / 0.30, 0.25 if _lean_z < -0.4 else 0.0, 1.0)
 	elif front and rear and A > 0.0: 
 		if _lean_z < -0.3 and bf > 0.4 and v > 3.0: _T -= X * 60.0
@@ -579,14 +601,74 @@ func _assists(dt: float) -> void:
 	_whip = 0.0; _air_ref = atan2(-fl.x, -fl.z)
 	_balance(dt, X, fl, vf, phi, phid, r, front, rear)
 
-func _boost(dt: float, fwd: Vector3) -> void:
-	var rocket := float(p.rakete_n) > 0.0; var secs := float(p.rakete_s) if rocket else float(p.nitro_s)
-	var on := _nitro and secs > 0.0 and nitro_fill > 0.0 and not st.crashed
+## Taste "nitro": Nitro, Rakete, Strahltriebwerk (halten) oder Huepf-Zylinder (tippen). Der Turbo arbeitet von allein.
+func _boost(dt: float, fwd: Vector3, boden: bool) -> void:
+	var kick := _nitro and not _nitro_alt; _nitro_alt = _nitro
+	var alt := boost; boost = motor.lader
+	abblasen = move_toward(abblasen, 0.0, dt * 3.2)
+	if _gas < _gas_alt - 0.02 and alt > 0.45 and _gas < 0.35 and abblasen < 0.05: abblasen = alt
+	sprung = move_toward(sprung, 0.0, dt * 2.6)
+	if float(p.sprung_v) > 0.0: _huepfen(dt, kick, boden); return
+	var rocket := float(p.rakete_n) > 0.0; var jet := float(p.duese_n) > 0.0; var secs := float(p.rakete_s) if rocket else float(p.duese_s) if jet else float(p.nitro_s)
+	var on := _nitro and secs > 0.0 and nitro_fill > 0.0 and not st.crashed and (klemmer <= 0.0 or rocket or jet)
 	if on: nitro_fill = maxf(0.0, nitro_fill - dt / secs)
 	elif secs > 0.0 and not _nitro: nitro_fill = minf(1.0, nitro_fill + dt / 28.0)
-	_nitro_f = move_toward(_nitro_f, 1.0 if on else 0.0, dt * 5.0); st.nitro = _nitro_f
-	motor.boost = lerpf(1.0, float(p.nitro_x), _nitro_f)
-	if rocket and _nitro_f > 0.0: _F += fwd * float(p.rakete_n) * _nitro_f
+	if jet:                                                                       # Turbine: laeuft langsam hoch und schiebt beim Loslassen noch nach
+		duese += ((1.0 if on else 0.0) - duese) * (1.0 - exp(-dt * 2.2 / (float(p.duese_an) if on else 1.1))); if duese < 0.004 and not on: duese = 0.0
+		_nitro_f = duese; _F += fwd * float(p.duese_n) * duese * duese
+	else:
+		_nitro_f = move_toward(_nitro_f, 1.0 if on else 0.0, dt * 5.0)
+		if rocket and _nitro_f > 0.0: _F += fwd * float(p.rakete_n) * _nitro_f
+	st.nitro = _nitro_f; motor.boost = lerpf(1.0, float(p.nitro_x), _nitro_f)
+
+## Druckluft-Zylinder: ein Drittel Vorrat je Sprung. Nach hinten lehnen = Nase hoch, nach vorn = Heck hoch, Lenken = seitlich versetzen.
+func _huepfen(dt: float, kick: bool, boden: bool) -> void:
+	if kick and boden and nitro_fill >= 0.32 and _hop <= 0.0 and not st.crashed:
+		nitro_fill -= 0.333; _hop = SPRUNG_ZEIT; _hop_dreh = clampf(_lean_z, -1.0, 1.0); sprung = 1.0; spruenge += 1; rumble(0.7)
+	elif boden and _hop <= 0.0: nitro_fill = minf(1.0, nitro_fill + dt / 15.0)
+	st.nitro = sprung
+	if _hop <= 0.0: return
+	var k := minf(_hop, dt) / SPRUNG_ZEIT / dt; _hop -= dt; var A: Vector3 = (_B.y * 0.5 + Vector3.UP * 0.5).normalized()
+	_F += A * (M * float(p.sprung_v) * k); _T += _B.x * (I.x * (0.75 * _hop_dreh + 0.12) * k)
+	var seite := Vector3(-_B.z.z, 0, _B.z.x)                                       # rechts, waagrecht
+	_F += seite * (M * 1.6 * _in_steer * k)
+
+## Motorwaerme: nur mageres Gemisch, Fruehzuendung und scharfe Teile zusammen bringen den Kolben zum Klemmen.
+## Abschaltbar mit Game.settings.pannen = false oder verschleiss = "aus". Keine Dauerschaeden: nach KLEMMT Sekunden laeuft er wieder.
+## klemmen(sek) loest denselben Aussetzer von aussen aus (Verschleiss, Missionen).
+static func _pannen_an(s: Dictionary) -> bool: return bool(s.get("pannen", true)) and str(s.get("verschleiss", "locker")) != "aus"
+func klemmen(sek := KLEMMT) -> void: _heiss_t = 0.0; klemmer = maxf(klemmer, sek); rumble(0.8)
+func _waerme(dt: float) -> void:
+	if klemmer > 0.0:
+		klemmer -= dt; motor.running = false; motor.bremst = 3.2 * minf(klemmer / KLEMMT, 1.0); hitze = move_toward(hitze, 0.70, dt * 0.09)
+		if klemmer <= 0.0: klemmer = 0.0; motor.running = true; motor.bremst = 0.0; _gewarnt = false
+		return
+	var last := _gas * clampf(motor.w * 9.5492966 / maxf(motor.n_peak, 1.0), 0.25, 1.0) * (1.0 if motor.running else 0.0)
+	var ziel := 0.32 + (_heiss - 0.32) * last + 0.04 * _nitro_f * float(p.nitro_x > 1.0) * last + 0.05 * (1.0 - clampf(absf(st.speed) / 6.0, 0.0, 1.0)) * float(motor.running) * float(p.kuehl < 1.2) * (1.0 - last)
+	hitze += (ziel - hitze) * (1.0 - exp(-dt / (WARM if ziel > hitze else KUEHL)))
+	if not _pannen or _heiss < 1.0: _heiss_t = 0.0; return
+	if hitze > 0.93 and not _gewarnt:
+		_gewarnt = true; if crash.mine(self): _emit("toast", ["Motor wird heiß", "Geh kurz vom Gas, sonst klemmt der Kolben. Eine fettere Düse hilft.", "warn"])
+	elif hitze < 0.80: _gewarnt = false
+	_heiss_t = _heiss_t + dt if hitze >= 1.0 else maxf(0.0, _heiss_t - dt * 2.0)
+	if _heiss_t > 2.0:
+		klemmen()
+		if crash.mine(self): _emit("toast", ["Kolbenklemmer!", "Zu heiß gefahren. Lass rollen, gleich läuft er wieder.", "bad"])
+
+## Flammen: beim Gaswegnehmen, Schalten und im Begrenzer knallt unverbranntes Gemisch im Auspuff
+func _feuer(dt: float) -> void:
+	flamme = maxf(0.0, flamme - dt * (5.0 + 7.0 * (1.0 - flamme)))
+	var f: float = p.flammen; var n := motor.w * 9.5492966 / maxf(float(p.n_max), 1.0); var schalt := motor.shifting > 0.0
+	if f > 0.0 and motor.running:
+		if _gas_alt > 0.55 and _gas <= 0.55 and n > 0.45: _flam_t = 0.35 + 0.9 * n; _flam_n = 0.0
+		if schalt and not _schalt_alt and _gas > 0.4 and n > 0.4: _flam_t = maxf(_flam_t, 0.12); _flam_n = 0.0
+		if motor.limiter: _flam_t = maxf(_flam_t, 0.06)
+		if _nitro_f > 0.3 and float(p.nitro_x) > 1.0: flamme = maxf(flamme, f * (0.55 + 0.25 * _frng.randf()) * _nitro_f)
+		if _flam_t > 0.0:
+			_flam_t -= dt; _flam_n -= dt
+			if _flam_n <= 0.0: _flam_n = _frng.randf_range(0.05, 0.19); flamme = maxf(flamme, minf(1.0, f * _frng.randf_range(0.55, 1.05) * lerpf(0.7, 1.1, n)))
+	else: _flam_t = 0.0
+	_gas_alt = _gas; _schalt_alt = schalt
 
 ## Hinterrad am Boden: Ziehen, Wheelie halten, Ueberschlag
 func _pitch_rear(_dt: float, q: float, fl: Vector3, gas: float, _tb: float) -> float:
@@ -597,7 +679,12 @@ func _pitch_rear(_dt: float, q: float, fl: Vector3, gas: float, _tb: float) -> f
 	if _pull > 0.0: _T += X * (PULL_IMPULS * _pull * lever * (0.45 + 0.55 * clampf(gas * 1.5, 0.0, 1.0)))
 	_schub = lerpf(_schub, maxf(wr.Fx, 0.0), 0.08)                                # geglaettete Antriebskraft: je mehr Druck am Hinterrad, desto mehr bringt das Ziehen
 	if _lean_z > 0.3 and gas > 0.15: _T += X * (minf(PULL_HALTEN + 0.45 * maxf(_schub - 300.0, 0.0), 340.0) * _lean_z * lever)
+	if _front_t <= 0.0: _gezogen = false
+	elif _held or _lean_z > 0.25: _gezogen = true
 	if up <= 0.0: return gas
+	if assist > 0.15 and (_lean_z < -0.25 or not _gezogen):                       # starker Motor, aber keiner zieht am Lenker: Vorderrad schwebt nur, statt sich im Dauer-Wheelie festzufahren
+		var hoch := lerpf(0.21, 0.07, clampf(-_lean_z * 2.5, 0.0, 1.0)) + (1.0 - assist) * 0.22
+		gas *= clampf((hoch - st.pitch - q * 0.20) / 0.13, 0.12, 1.0)
 	_T -= X * ((WHEELIE_D + 150.0 * assist) * q * up)
 	if _lean_z < -0.3: _T -= X * (110.0 * -_lean_z * up)
 	if _up_t < 0.7 and not _held and _air_ago < 0.8: _T -= X * (320.0 * assist * clampf(0.6 - pitch_bal, 0.0, 0.8))      # nach Spruengen drueckt der Fahrer vorn runter
@@ -614,7 +701,7 @@ func _balance(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, phid: f
 	var v := absf(vf); var A := assist; var wend: float = p.wendig; var L: float = p.radstand
 	var muf := wf.mu if front else wr.mu; var mug := minf(muf, wr.mu) * 1.0
 	var offs := atan2(com.x, com.y)                                              # Fahrer drueckt das Moped unter sich weg
-	var lim := lerpf(LEAN_MAX, minf(LEAN_MAX, atan(mug * 0.86) + 0.035), clampf(A * 1.6, 0.0, 1.0))
+	var lm := LEAN_MAX + float(p.schraeg); var lim := lerpf(lm, minf(lm, atan(mug * 0.86) + 0.035 + float(p.schraeg) * 0.4), clampf(A * 1.6, 0.0, 1.0))
 	var phi_v := atan(v * v / (G * R_MIN / wend))
 	if not front: phi_v = minf(phi_v, 0.62)
 	var target := _in_steer * minf(lim, phi_v)
@@ -675,6 +762,7 @@ func _air(dt: float, X: Vector3, fl: Vector3, phi: float, _phid: float, q: float
 	if _air_t < 0.05: return
 	if _land_k <= 0: _predict(); _land_k = 6
 	_land_k -= 1; _land_t -= dt
+	P *= 1.0 - 0.8 * minf(sprung * 1.6, 1.0)                                      # Huepfer: erst hoch, dann drehen
 	var Tq := 0.0; var fwd := -_B.z
 	if absf(P) > 0.25: Tq = clampf(I.x * 7.0 * (P * FLIP_RATE - q), -FLIP_MOMENT, FLIP_MOMENT) if absf(q) < FLIP_RATE or signf(q) != signf(P) else 0.0
 	else:

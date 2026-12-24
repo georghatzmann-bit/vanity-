@@ -4,7 +4,14 @@ extends RefCounted
 ## WICHTIGSTE STELLSCHRAUBEN
 ##   ccm, bmep        Hubraum und Arbeitsdruck -> Drehmoment (Nm = 0,0159 * bar * ccm)
 ##   n_port           Drehzahl, fuer die die Steuerzeiten des Zylinders gemacht sind (hoch = spitz, unten schwach)
-##   res_n/_gain/_w   Resonanzband des Auspuffs: wo, wie stark, wie breit. Davor gibt es ein "Loch".
+##   res_n/_gain/_w   Resonanzband des Auspuffs: wo, wie stark, wie breit. Davor gibt es ein "Loch" (res_loch).
+##   kr_d, kr_l       Kruemmer: Durchmesser und Laenge in mm. aus_d/aus_kl = dafuer ist der Auspuff gebaut.
+##                    Laenge: kuerzer = Band rutscht nach oben (Welle ist frueher zurueck), laenger = nach unten.
+##                    Dicke: zu duenn staut oben (ccm x Drehzahl / Querschnitt), zu dick macht unten lahm, und ein Sprung zum Auspuff
+##                    schwaecht die Welle. Resonanz und Steuerzeiten (n_port) muessen zusammenpassen, sonst wird das Loch tiefer.
+##   verd             Verdichtung (9,5 Serie): mehr Kraft unten und in der Mitte, weniger Ueberdrehen, mehr Hitze
+##   hitze, kuehl     Waermehaushalt, siehe heat(). Ab 1.0 klemmt der Kolben (bike.gd). Mit Einstellung 0/0 passiert das nie.
+##   turbo_x/_n/_lag  Turbolader: Mehrkraft bei vollem Druck, Drehzahl fuer vollen Druck, Verzoegerung in s
 ##   carb             Vergaserdurchmesser in mm: zu klein = oben zu, zu gross = unten lahm
 ##   n_zuend, n_welle Drehzahlgrenze durch Zuendung bzw. Kurbelwelle (die kleinere zaehlt)
 ##   nm_welle         so viel Nm haelt die Kurbelwelle; darueber geht Leistung verloren
@@ -13,21 +20,32 @@ extends RefCounted
 ##   gaenge, prim, ritzel, kranz  Uebersetzung. Gesamt = prim * gang * kranz / ritzel
 ##
 ## Teile-Werte ("mods") im Katalog: "ccm": 70 setzt, "bmep_x": 1.1 multipliziert, "masse_p": -2 addiert.
+## Feineinstellung (cfg.setup, Regler = "tuning" im Katalog): duese, zuendung, druck_v, druck_h, feder_v, feder_h.
+##
+## Fuer andere Module: params(cfg) · missing(cfg, id) · klang(cfg) · heat(p) · full(p, n) · hinweise(p) (Abstimmungs-Tipps in Klartext)
 
 const DEF := {
 	# Motor
 	ccm = 50.0, bmep = 6.95, n_port = 5250.0, port_lo = 1.05, port_hi = 0.50, res_n = 5200.0, res_gain = 0.06, res_w = 1600.0, res_loch = 0.0,
 	carb = 16.0, n_zuend = 6900.0, n_welle = 8200.0, nm_welle = 11.0, zuend = 1.0, luft = 1.0, reib = 1.0, leerlauf = 1350.0, schwung = 0.0036,
+	verd = 9.5, hitze = 0.0, kuehl = 1.0, kr_d = 28.0, kr_l = 380.0, kr_heiss = 1.0, kr_konus = 0.0, aus_d = 28.0, aus_kl = 380.0, flammen = 0.0, turbo_x = 0.0, turbo_n = 6500.0, turbo_lag = 0.8,
 	# Antrieb
-	kupplung_nm = 13.5, gaenge = [3.667, 2.5, 1.895, 1.4545], prim = 3.25, ritzel = 15.0, kranz = 34.0, schaltzeit = 0.24, eta = 0.90, kette_nm = 260.0,
+	kupplung_nm = 13.5, gaenge = [3.667, 2.5, 1.895, 1.4545], prim = 3.25, ritzel = 15.0, kranz = 34.0, schaltzeit = 0.24, eta = 0.90, kette_nm = 380.0,
 	# Fahrwerk
 	masse = 78.5, radstand = 1.21, rad_v = 0.292, rad_h = 0.296, sp_hoehe = 0.47, sp_hinten = 0.60, fahrer_hoehe = 0.96, fahrer_hinten = 0.46, lenkkopf = 27.0,
 	fw_v = 0.130, fw_h = 0.085, k_v = 7600.0, k_h = 15500.0, vor_v = 250.0, vor_h = 330.0, zug_v = 640.0, druck_v = 330.0, zug_h = 1050.0, druck_h = 520.0, prog = 0.5,
 	i_nick = 30.0, i_gier = 17.0, i_roll = 15.0,
 	bremse_v = 150.0, bremse_h = 170.0, grip = 1.12, grip_off = 0.88, grip_nass = 0.92, rollwid = 1.0, cda = 0.60, rad_traeg = 0.26, wendig = 1.0, bequem = 1.0,
 	# Extras
-	nitro_x = 1.0, nitro_s = 0.0, rakete_n = 0.0, rakete_s = 0.0, licht = 1.0, spiegel = 1.0,
+	nitro_x = 1.0, nitro_s = 0.0, rakete_n = 0.0, rakete_s = 0.0, duese_n = 0.0, duese_s = 0.0, duese_an = 1.5, sprung_v = 0.0, licht = 1.0, spiegel = 1.0,
+	ab_v = 0.0, ab_h = 0.0,                      # Abtriebsflaeche vorn/hinten in m2 (Bugspoiler, Heckfluegel)
+	schraeg = 0.0, schutz = 0.0,                 # mehr Schraeglage (rad) durch Rasten, mehr Schlagfestigkeit (m/s) durch Sturzbuegel
+	laden = 1.0, stil = 0.0, polizei = 0.0,      # Lieferungen auf einmal, Stil-Punkte, Auffaelligkeit 0..1+ (fuer Jobs/Polizei)
 }
+const SETZT := ["nitro_x", "turbo_x"]            ## enden auf _x, sind aber feste Werte
+## Regler ohne Eintrag im Katalog fallen auf diese Mitte zurueck
+const SETUP := {duese = [-3.0, 3.0, 0.0], zuendung = [-4.0, 4.0, 0.0], druck_v = [1.0, 2.6, 1.6], druck_h = [1.2, 3.0, 2.0], feder_v = [-5.0, 5.0, 0.0], feder_h = [-5.0, 5.0, 0.0]}
+const ROHR := 7.686e6                            ## mm * 1/min: Abstimmlaenge = 1700 ft/s x 178 Grad Auslass / Drehzahl
 
 ## --- Teile zusammenrechnen ------------------------------------------------------------------------------------------
 static func _catalog() -> Dictionary:
@@ -57,19 +75,57 @@ static func params(cfg: Dictionary) -> Dictionary:
 		for s in mounted:
 			var m: Dictionary = part(str(mounted[s])).get("mods", {})
 			for k: String in m:
-				var add := k.ends_with("_p"); var mul := k.ends_with("_x") and k != "nitro_x"
+				var add := k.ends_with("_p"); var mul := k.ends_with("_x") and not SETZT.has(k)
 				if phase == 0 and not add and not mul: p[k] = m[k]
 				elif phase == 1 and add: p[k.left(-2)] = float(p.get(k.left(-2), 0.0)) + float(m[k])
 				elif phase == 2 and mul: p[k.left(-2)] = float(p.get(k.left(-2), 1.0)) * float(m[k])
+	_setup(p, cfg.get("setup", {}))
+	_abstimmen(p)
+	return p
+
+## Feineinstellung aus cfg.setup: kostet nichts, wirkt sofort. Unbekanntes und Unsinn wird ignoriert.
+static func _setup(p: Dictionary, s: Variant) -> void:
+	for k: String in SETUP:
+		var g: Array = SETUP[k]; var v: Variant = s.get(k, g[2]) if s is Dictionary else g[2]
+		var x := float(v) if (v is float or v is int) else float(g[2])
+		p["s_" + k] = clampf(x, g[0], g[1]) if is_finite(x) else float(g[2])
+	for a: String in ["v", "h"]:
+		var p0: float = SETUP["druck_" + a][2]; var d: float = float(p["s_druck_" + a]) / p0 - 1.0; var w := maxf(-d, 0.0)
+		p["haft_" + a] = 1.0 + 0.16 * w - 0.40 * w * w - 0.07 * maxf(d, 0.0)          # etwas weniger Luft klebt besser, viel weniger walkt
+		p["haft_off_" + a] = 1.0 - 0.30 * d
+		p["roll_" + a] = pow(1.0 + d, -0.55); p["reifen_k_" + a] = pow(1.0 + d, 0.75)
+	p.wendig = float(p.wendig) * (1.0 + 0.06 * (float(p.s_druck_v) / 1.6 - 1.0))
+	p.vor_v = maxf(40.0, float(p.vor_v) + 22.0 * float(p.s_feder_v)); p.vor_h = maxf(60.0, float(p.vor_h) + 45.0 * float(p.s_feder_h))
+
+## Kruemmer, Auspuff und Zylinder zusammenbringen (einmal je Umbau)
+static func _abstimmen(p: Dictionary) -> void:
 	p.n_max = minf(p.n_zuend, p.n_welle)
 	p.end = float(p.prim) * float(p.kranz) / float(p.ritzel)
-	return p
+	var lang := maxf(ROHR / float(p.res_n) - float(p.aus_kl) + float(p.kr_l), 260.0)
+	p.res_da = ROHR / lang * float(p.kr_heiss)                                      # Resonanz mit DIESEM Kruemmer
+	var m := (float(p.kr_d) - float(p.aus_d)) / float(p.aus_d) / (0.15 + 0.11 * float(p.kr_konus))
+	p.fit_rohr = exp(-m * m)                                                         # Durchmesser-Sprung am Flansch
+	var z := log(float(p.res_da) / (float(p.n_port) * 1.07)) / 0.17
+	p.fit_zeit = exp(-z * z)                                                         # Welle kommt zurueck, solange der Auslass offen ist
+	p.res_kraft = float(p.res_gain) * (0.35 + 0.65 * float(p.fit_rohr)) * (0.60 + 0.55 * float(p.fit_zeit))
+	p.res_tief = clampf(float(p.res_loch) * (1.0 + 0.6 * (1.0 - float(p.fit_rohr)) + 0.7 * (1.0 - float(p.fit_zeit))), 0.0, 0.6)
+	p.wirkung = (1.0 - pow(float(p.verd), -0.35)) / 0.54524                          # Otto-Wirkungsgrad gegen 9,5 : 1
+	p.kr_grenze = 1150.0 * (1.0 + 0.1 * float(p.kr_konus))                              # ccm x 1/min je mm2: ab hier staut es
+	var q := float(p.ccm) * float(p.n_port) / (float(p.kr_d) * float(p.kr_d)) / float(p.kr_grenze)
+	p.stau = q                                                                       # 0,3 Serie .. 0,7 eng .. 1 verstopft
+	p.passung = clampf(sqrt(float(p.fit_rohr) * float(p.fit_zeit)) * (1.0 / sqrt(1.0 + pow(q, 4.0))) * 1.06, 0.0, 1.0)
 
 ## Welche Teile fehlen, damit "id" eingebaut werden darf? Ein hoeherwertiges Teil im selben Slot zaehlt auch. Leer = passt.
 static func missing(cfg: Dictionary, id: String) -> Array:
 	var out := []
 	for n in part(id).get("needs", []):
 		var q := part(n); if q.is_empty(): continue
+		var bike: String = cfg.get("bike", "s51")
+		if not bike in q.get("fits", [bike]):                                       # gibt es fuer dieses Moped nicht -> guenstigstes gleichwertiges Teil nennen
+			var e := {}
+			for x: Dictionary in _catalog().get("parts", []):
+				if x.slot == q.slot and bike in x.get("fits", []) and int(x.get("level", 0)) >= int(q.get("level", 0)) and (e.is_empty() or float(x.price) < float(e.price)): e = x
+			if not e.is_empty(): q = e
 		var cur := part(str(cfg.get("parts", {}).get(q.slot, "")))
 		if cur.is_empty() or int(cur.get("level", 0)) < int(q.get("level", 0)): out.append(q)
 	return out
@@ -79,13 +135,20 @@ static func indicated(p: Dictionary, n: float) -> float:
 	var x := n / float(p.n_port)
 	var w: float = p.port_lo if x < 1.0 else p.port_hi
 	var port := 1.0 / (1.0 + pow(absf(x - 1.0) / w, 2.4))
-	var r := (n - float(p.res_n)) / float(p.res_w)
-	var l := (n - float(p.res_n) * 0.64) / (float(p.res_n) * 0.15)
-	var res := 1.0 + float(p.res_gain) * exp(-r * r) - float(p.res_loch) * exp(-l * l)
+	var rn := float(p.res_da)
+	var r := (n - rn) / float(p.res_w)
+	var l := (n - rn * 0.64) / (rn * 0.15)
+	var res := 1.0 + float(p.res_kraft) * exp(-r * r) - float(p.res_tief) * exp(-l * l)
+	var gas := float(p.ccm) * n / (float(p.kr_d) * float(p.kr_d))         # Abgasmenge gegen Kruemmerquerschnitt
+	var rohr := 1.0085 / sqrt(1.0 + pow(gas / float(p.kr_grenze), 4.0)) * (1.0 - 0.30 * exp(-gas / 75.0))
+	var druck := float(p.wirkung) / (1.0 + maxf(float(p.verd) - 9.5, 0.0) * 0.115 * maxf(x - 1.0, 0.0))
+	var zz := float(p.s_zuendung); var funke := 1.0 + 0.028 * zz * clampf(1.05 - x, -0.5, 0.6) - 0.0012 * zz * zz
+	var du := float(p.s_duese); var mager := maxf(-du, 0.0); var fett := maxf(du, 0.0)
+	var gemisch := (1.0 + 0.022 * mager - 0.003 * mager * mager - 0.02 * fett - 0.002 * fett * fett) * (1.0 + 0.02 * du * clampf(1.0 - x / 0.6, 0.0, 1.0))
 	var q := float(p.ccm) * n / (float(p.carb) * float(p.carb))          # Luftbedarf gegen Vergaserquerschnitt
 	var qmax := 1950.0 * float(p.luft)
 	var carb := 1.0 / sqrt(1.0 + pow(q / qmax, 4.0)) * (1.0 - 0.38 * exp(-q / 190.0))
-	return 0.015915 * float(p.bmep) * float(p.ccm) * port * res * carb * float(p.zuend)
+	return 0.015915 * float(p.bmep) * float(p.ccm) * port * res * carb * rohr * druck * funke * gemisch * float(p.zuend)
 
 static func friction(p: Dictionary, n: float) -> float:
 	return float(p.reib) * pow(float(p.ccm) / 50.0, 0.8) * (0.32 + 0.000085 * n)
@@ -96,6 +159,64 @@ static func net(p: Dictionary, n: float) -> float:
 	var lim := float(p.nm_welle)
 	if t > lim: t = lim + (t - lim) * 0.25       # weiche Kurbelwelle verwindet sich, Leistung verpufft
 	return t
+
+## Ladedruck 0..1, den der Turbo bei dieser Drehzahl und Vollgas auf Dauer schafft
+static func laderate(p: Dictionary, n: float) -> float: return smoothstep(float(p.turbo_n) * 0.55, float(p.turbo_n), n) if float(p.turbo_x) > 0.0 else 0.0
+static func _mit_lader(p: Dictionary, t: float, druck: float) -> float:
+	if druck <= 0.0 or t <= 0.0: return t
+	t *= 1.0 + float(p.turbo_x) * druck; var lim := float(p.nm_welle)
+	return t if t <= lim else lim + (t - lim) * 0.25
+## Volllast mit vollem Ladedruck - das, was der Pruefstand misst
+static func full(p: Dictionary, n: float) -> float: return _mit_lader(p, net(p, n), laderate(p, n))
+
+## Beharrungs-Temperatur bei Vollgas: 0,6 normal, ab 1,0 klemmt der Kolben. Teile allein bleiben immer unter 0,95 -
+## erst mageres Gemisch und viel Fruehzuendung machen es gefaehrlich, bei scharfen Motoren frueher als bei zahmen.
+static func heat(p: Dictionary) -> float:
+	var ps := 0.0; var n := 2000.0
+	while n <= float(p.n_max): ps = maxf(ps, full(p, n) * n * 0.000142367); n += 250.0
+	var x := float(p.hitze) + 0.022 * (float(p.verd) - 9.5) + 0.5 * maxf(ps / maxf(float(p.ccm), 1.0) - 0.074, 0.0)
+	var h := 0.60 + (0.34 * (1.0 - exp(-x / 0.34)) if x > 0.0 else maxf(x, -0.15))
+	var du := float(p.s_duese); var zz := float(p.s_zuendung)
+	h += 0.13 * maxf(-du, 0.0) - 0.05 * maxf(du, 0.0) + 0.035 * maxf(zz, 0.0) + 0.010 * minf(zz, 0.0)
+	return h / sqrt(maxf(float(p.kuehl), 0.5))
+
+## Klang aller Teile zusammen: laut (dB), hell (-1 dumpf .. +1 schrill), knall 0..1, basis = Klangbank des Auspuffs, hupe, extra, lader
+static func klang(cfg: Dictionary) -> Dictionary:
+	var o := {laut = 0.0, hell = 0.0, knall = 0.0, basis = "stock", hupe = "stock", extra = "ohne", lader = false}
+	var m: Dictionary = (_catalog().get("bikes", {}).get(cfg.get("bike", "s51"), {}).get("stock", {}) as Dictionary).duplicate(); m.merge(cfg.get("parts", {}), true)
+	for s in m:
+		var t := part(str(m[s])); var k: Dictionary = t.get("klang", {})
+		o.laut += float(k.get("laut", 0.0)); o.hell += float(k.get("hell", 0.0)); o.knall = minf(1.0, float(o.knall) + float(k.get("knall", 0.0)))
+		if k.has("basis"): o.basis = k.basis
+		if s == "hupe": o.hupe = t.get("visual", "stock")
+		if s == "extra": o.extra = t.get("visual", "ohne"); o.lader = float(t.get("mods", {}).get("turbo_x", 0.0)) > 0.0
+	o.laut = clampf(o.laut, -6.0, 12.0); o.hell = clampf(o.hell, -1.0, 1.0); return o
+
+## Tipps zur Abstimmung in einfachen Worten, das Wichtigste zuerst: [{text, art: ok|warn|bad}]
+static func hinweise(p: Dictionary) -> Array:
+	var o := []; var add := func(art: String, text: String) -> void: o.append({art = art, text = text})
+	var h := heat(p); var q := float(p.stau); var v := float(p.ccm) * float(p.n_port) / (float(p.carb) * float(p.carb)) / (1950.0 * float(p.luft))
+	if h >= 1.0: add.call("bad", "Zu heiß! So klemmt der Kolben bei langem Vollgas. Stell die Düse fetter oder die Zündung später.")
+	elif h > 0.93 and (float(p.s_duese) < 0.0 or float(p.s_zuendung) > 0.0): add.call("warn", "Der Motor läuft an der Grenze. Noch magerer wäre gefährlich.")
+	if q > 0.72: add.call("bad" if q > 0.95 else "warn", "Der Krümmer ist zu dünn für diesen Zylinder. Oben staut sich das Abgas.")
+	elif q < 0.2: add.call("warn", "Der Krümmer ist zu dick für diesen Zylinder. Unten fehlt der Zug.")
+	if float(p.fit_rohr) < 0.55: add.call("warn", "Krümmer und Auspuff sind verschieden dick. Am Übergang geht Leistung verloren.")
+	if float(p.res_gain) > 0.1 and float(p.fit_zeit) < 0.6:
+		if float(p.res_da) > float(p.n_port) * 1.07: add.call("warn", "Der Auspuff will höher drehen als der Zylinder. Längerer Krümmer, zahmerer Auspuff oder schärferer Zylinder hilft.")
+		else: add.call("warn", "Der Zylinder will höher drehen als der Auspuff. Kürzerer Krümmer oder ein Renn-Auspuff hilft.")
+	if v > 1.05: add.call("warn", "Der Vergaser ist zu klein. Oben bekommt der Motor zu wenig Luft.")
+	elif v < 0.40: add.call("warn", "Der Vergaser ist zu groß. Unten verschluckt sich der Motor.")
+	var nm := 0.0; var np := 0.0; var best := 0.0; var n := 1500.0
+	while n <= 15000.0:
+		var t := full(p, n); if n <= float(p.n_max): nm = maxf(nm, t)
+		if t * n > best: best = t * n; np = n
+		n += 250.0
+	if np > float(p.n_max) * 1.02: add.call("warn", "Zündung oder Kurbelwelle bremst: Der Motor könnte noch höher drehen.")
+	if nm > float(p.kupplung_nm) * 0.97: add.call("bad", "Die Kupplung rutscht durch. Du brauchst eine stärkere.")
+	if nm > float(p.nm_welle) * 1.02: add.call("bad", "Die Kurbelwelle ist zu schwach für so viel Kraft.")
+	if nm * float(p.gaenge[0]) * float(p.end) > float(p.kette_nm) * 1.05: add.call("warn", "Die Kette springt im ersten Gang über. Nimm eine stärkere.")
+	if o.is_empty(): add.call("ok", "Alles passt gut zusammen." if float(p.passung) > 0.8 else "Läuft ordentlich. Mit dem passenden Krümmer geht noch etwas.")
+	return o
 
 ## --- Laufzeit -------------------------------------------------------------------------------------------------------
 var p := {}
@@ -114,6 +235,8 @@ var shifting := 0.0                  ## Restzeit des Schaltvorgangs
 var clutch_cap := 0.0                ## aktuell uebertragbare Nm
 var clutch_pos := 0.0                ## 1 = gezogen (fuer Anzeige/Hebel)
 var boost := 1.0                     ## Nitro
+var lader := 0.0                     ## Ladedruck 0..1 (Turbo), baut sich mit Verzoegerung auf
+var bremst := 0.0                    ## zusaetzliches Reibmoment (Kolbenklemmer)
 var kick := false                    ## Kickdown: Fahrer zieht am Lenker, also runterschalten
 var n_peak := 5500.0                 ## Drehzahl der Hoechstleistung
 var ps_peak := 3.7
@@ -130,6 +253,8 @@ var _kup := 13.5
 var _eta := 0.9
 var _nmax := 720.0
 var _idle := 141.0
+var _kette := 380.0
+var _turbo := 0.0
 
 func setup(cfg: Dictionary, params_ready := {}) -> void:
 	p = params(cfg) if params_ready.is_empty() else params_ready
@@ -138,12 +263,14 @@ func setup(cfg: Dictionary, params_ready := {}) -> void:
 		var n := i * 100.0
 		tab[i] = net(p, n); fri[i] = friction(p, n)
 		if n <= float(p.n_max):
-			if tab[i] * n > best: best = tab[i] * n; n_peak = n
-			if tab[i] > nm_peak: nm_peak = tab[i]; n_nm = n
+			var t := full(p, n)
+			if t * n > best: best = t * n; n_peak = n
+			if t > nm_peak: nm_peak = t; n_nm = n
 	ps_peak = best * 0.10471976 / 735.5
 	gears.resize(p.gaenge.size() + 1); gears[0] = 0.0
 	for i in p.gaenge.size(): gears[i + 1] = float(p.gaenge[i]) * float(p.end)
 	_j = p.schwung; _kup = p.kupplung_nm; _eta = p.eta; _nmax = float(p.n_max) * 0.10471976; _idle = float(p.leerlauf) * 0.10471976
+	_kette = p.kette_nm; _turbo = p.turbo_x; lader = 0.0; bremst = 0.0
 	gear = mini(gear, gears.size() - 1); w = _idle; shifting = 0.0
 
 func rpm() -> float: return w * 9.5492966
@@ -190,6 +317,9 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 			cap *= s * s if gas > 0.02 or _dump > 0.0 else 0.0
 	clutch_cap = cap; _was_on = cap > _kup * 0.6
 	clutch_pos = clampf(maxf(hand, 1.0 - cap / _kup), 0.0, 1.0)
+	if _turbo > 0.0:                                                          # Abgas treibt den Lader an: braucht Drehzahl, Gas und Zeit
+		var z := laderate(p, rpm()) * throttle if running else 0.0
+		lader += (z - lader) * (1.0 - exp(-dt / (float(p.turbo_lag) * lerpf(1.35, 0.7, lader) if z > lader else 0.22)))
 	limiter = _lim_t > 0.0
 	_lim_t = maxf(0.0, _lim_t - dt)
 
@@ -198,13 +328,15 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 	var x := w * 0.095492966                                                 # /100 min-1
 	var i := clampi(int(x), 0, 198); var f := clampf(x - i, 0.0, 1.0)
-	var full := lerpf(tab[i], tab[i + 1], f) * boost
-	var drag := lerpf(fri[i], fri[i + 1], f)
+	var zug := lerpf(tab[i], tab[i + 1], f)
+	if lader > 0.0: zug = _mit_lader(p, zug, lader)
+	zug *= boost
+	var drag := lerpf(fri[i], fri[i + 1], f) + bremst
 	var thr := throttle
 	if not running: thr = 0.0
 	if w > _nmax: _lim_t = 0.05
 	if _lim_t > 0.0 and w > _nmax * 0.982: thr = 0.0                          # Zuendaussetzer
-	var te := lerpf(-drag * 1.25, full, thr)
+	var te := lerpf(-drag * 1.25, zug, thr)
 	if running and w < _idle * 1.06: te = maxf(te, (_idle * 1.06 - w) * 0.09) # Leerlaufgemisch haelt ihn am Leben
 	load_f = clampf(te / maxf(nm_peak, 0.1), 0.0, 1.5)
 	var g := gears[gear] if shifting <= 0.0 else 0.0
@@ -212,7 +344,9 @@ func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 		w = maxf(0.0, w + te / _j * h); slip = false; return 0.0
 	# Moment, das beide Seiten in diesem Schritt gleich schnell machen wuerde
 	var t_lock := ((w - wr * g) / h + te / _j - g * t_ext / jr) / (1.0 / _j + g * g * _eta / jr)
-	var t := clampf(t_lock, -clutch_cap, clutch_cap)
-	slip = absf(t_lock) > clutch_cap
+	var cap := clutch_cap
+	if cap * g > _kette: cap = (_kette + (cap * g - _kette) * 0.35) / g       # schwache Kette springt ueber: weniger Zug kommt an
+	var t := clampf(t_lock, -cap, cap)
+	slip = absf(t_lock) > cap
 	w = maxf(0.0, w + (te - t) / _j * h)
 	return t * g * (_eta if t > 0.0 else 1.0)

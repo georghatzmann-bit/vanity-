@@ -40,7 +40,7 @@ void fragment() {
 	float cr = cz * max(c1.r * smoothstep(.25, .8, old + .15), c2.r * smoothstep(.55, .95, old)) * (1.0 - pm * .9) * (1.0 - hwy * .9);
 	float bt = max(cz * max(smoothstep(.35, .95, c1.g) * step(.45, old), smoothstep(.35, .95, c2.g) * step(.7, old)) * (1.0 - pm) * (1.0 - hwy * .85), seam * .9);
 	alb = mix(alb, alb * .28, cr); ao *= 1.0 - .55 * cr; ro = mix(ro, 1.0, cr * .6); hh -= cr * .5;
-	alb = mix(alb, vec3(.022, .022, .024), bt * .9); ro = mix(ro, .42, bt); dn *= 1.0 - .7 * bt;
+	alb = mix(alb, vec3(.022, .022, .024), bt * .72); ro = mix(ro, .46, bt); dn *= 1.0 - .7 * bt;
 	float st = smoothstep(.78, .92, max(c1.b, c2.b)) * step(typ, .9); alb = mix(alb, alb * .55, st * .8); ro = mix(ro, ro * .72, st);
 	// ---- Rinne (Betonsteine) am Bordstein und Schmutz
 	float gut = town * step(.42, fract(age * 7.13)) * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(.315, .325, de));

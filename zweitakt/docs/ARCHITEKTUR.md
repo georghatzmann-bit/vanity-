@@ -186,3 +186,9 @@ Einstellung `verschleiss`: `aus | locker (Standard) | realistisch`. Zustand je T
 |---|---|
 | verschleiss | game/scripts/bike/verschleiss.gd, game/data/defekte.json, game/dev/test_verschleiss.gd; nach Abschluss von `katalog` minimale Anschlüsse in bike.gd/engine.gd/crash.gd |
 | spaetschicht | blender/wz_spaetschicht.py, blender/figuren_crew.py, game/scripts/shop/spaetschicht.gd, game/scripts/shop/crew.gd, game/assets/models/wahrzeichen/spaetschicht*, game/assets/models/figuren/crew_*; nach Abschluss des Wahrzeichen-Kollegen Einträge in landmarks.gd (alte Schmiede raus) |
+
+## WIEDERAUFNAHME UND STANDBLÄTTER
+Aufträge können jederzeit mittendrin abbrechen. Darum gilt für jedes Modul:
+- Vorhandene Dateien im eigenen Bereich sind die Arbeit des Vorgängers und werden WEITERgebaut, nicht neu begonnen.
+- Nach jedem fertigen Schritt das eigene Standblatt aktualisieren (Pfad steht im Auftrag): was fertig ist, was gerade halb offen ist, nächster Schritt, Backbefehle, bekannte Fehler. Höchstens 60 Zeilen, immer ersetzen statt anhängen.
+- Nach jedem Schritt muss das Projekt laufen (tools/check.sh ohne Fehler für die eigenen Dateien).

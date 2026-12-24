@@ -178,6 +178,7 @@ def engine_case(gears=4):
         d=smin(d,s_ext(_cy(y,z,SW,17),X,55,97,3),9);d=smin(d,s_ext(_cy(y,z,ph((-72,375),85),14.5),X,60,83,2),4)
         rib=np.abs((y-SW[0])*.80+(z-SW[1])*.60-22)-1.6;d=smin(d,smax(s_ext(d2+7,X,60,73,1),rib,1.2),2.5);return d
     p.add(sdf_geo(left,(-99,-205,-62),(-48,85,112),1.9,tris=5400),'motor')
+    p.add(lathe([(51.4,-8),(58.6,-1.6),(57.4,.7),(54,.9),(51.4,.5)],-56,.7,closed_prof=True).xf(aim((-1,0,0)),(-94,*KW)),'motor')      # gedrehter Rand, deckt die Gusskante
     for s in scr:p+=bolt(6,10,3.6,washer=False,typ='slot').xf(aim((-1,0,0)),(-80 if s[0]>-150 else -70,*s))
     p.add(lathe([(0,2.6),(9.5,2.6),(12.2,1.6),(12.8,0),(12.8,-2)],28,.5).xf(aim((-1,0,0)),(-92,*KW)),'gummi')
     # Kupplungsscheibe: abgedreht, Mulde mit Gangzahl
@@ -466,15 +467,15 @@ def stalk(a,b,r=6):
 def taillight():
     """Rundes S51-Ruecklicht: Ursprung = Rueckseite, Licht nach +z"""
     p=P();p.add(lathe([(0,0),(34,0),(46,5),(55,14),(57,24),(57,46),(55,47)],52,3,14),'plastik');pr=[(55.5,45),(58,46.5),(58.5,52)]
-    n=22;Q=[];L=[(58.5,52),(58.5,82),(57,87),(53,90)]+[(50-i*5.4,91.2+(0 if i%2 else .9)) for i in range(9)]+[(0,92)];a=np.arange(40)*2*math.pi/40
-    for i,(r,h) in enumerate(pr+L):Q.append(np.stack([r*np.cos(a),r*np.sin(a),np.full(40,h)],1))
+    n=22;Q=[];L=[(58.5,52),(58.5,82),(57,87),(53,90)]+[(50-i*5.4,91.2+(0 if i%2 else .9)) for i in range(9)]+[(0,92)];a=np.arange(48)*2*math.pi/48
+    for i,(r,h) in enumerate(pr+L):Q.append(np.stack([r*np.cos(a),r*np.sin(a),np.full(48,h)],1))
     g=grid(np.stack(Q,1),True,False);p.add(g,'licht_hinten')
     for k in range(6):t=rad(k*60+30);p.add(ext(rrect(7,26,2),0,3,.8,k=1).xf(aim((math.cos(t),math.sin(t),0),(0,0,1)),(57.6*math.cos(t),57.6*math.sin(t),68)),'licht_hinten')
     for s in(1,-1):p.add(lathe([(6,86),(6,93.5),(4,95),(0,95)],16,.6).xf(t=(s*30,0,0)),'licht_hinten')
     return p
 def speedo_pod():
     """Tacho im Topf: Ursprung = Zifferblattmitte, +z = Blickseite, +y = oben. Zeiger separat (needle)"""
-    p=P();p.add(rev(fillet([(0,-66),(18,-66),(30,-63),(33,-58),(33,-46),(37,-45),(40.5,2),(39,3)],[0,0,4,3,1,1.5,1,0],25),48),'plastik');p.add(lathe([(39.5,-1),(41.2,-1),(41.2,4),(39,6.5),(35.5,6.5),(34.6,4),(34.6,1)],52,.8,20),'chrom')
+    p=P();p.add(rev(fillet([(0,-66),(18,-66),(30,-63),(33,-58),(33,-46),(37,-45),(40.5,2),(39,3)],[0,0,4,3,1,1.5,1,0],25),48),'plastik');p.add(lathe([(39.5,-1),(41.2,-1),(41.2,4),(39,6.5),(35.5,6.5),(34.6,4),(34.6,1)],-52,.8,20),'chrom');p.add(rev([(34.7,1.2),(34.7,-.2)],-52),'schwarz')
     d=cap(circle(36,52),0);d.UV=(d.V[d.T][:,:,:2]/72+.5)*[1,-1]+[0,1];p.add(d,'tacho');p.add(rev([(35,5.2),(20,6),(0,6.2)],44),'glas')
     p.add(lathe([(0,0),(6,0),(6,8),(4,9),(4,22)][::-1],14,.5).xf(aim((0,0,-1)),(0,0,-64)),'stahl');return p
 def needle():
@@ -483,7 +484,7 @@ def needle():
 def xpipe(path,prof,n=32,sp=60,caps='flat'):
     """Rohr mit Radienverlauf. prof=[(mm entlang, r)...]"""
     c=spline(path,sp*4);L=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))]);pr=V3(prof,float);s=np.unique(np.round(np.concatenate([np.linspace(0,pr[-1,0],sp),pr[:,0]]),3))
-    s=s[np.concatenate([[True],np.diff(s)>.05])];q=np.stack([np.interp(s,L,c[:,k]) for k in range(3)],1);r=np.interp(s,pr[:,0],pr[:,1]);t=s/s[-1];return tube(q,np.stack([t,r],1),n,caps=caps),c,L
+    s=s[np.concatenate([[True],np.diff(s)>.05])];q=np.stack([np.interp(s,L,c[:,k]) for k in range(3)],1);r=np.interp(s,pr[:,0],pr[:,1]);t=s/s[-1];return tube(q,r,n,caps=caps,exakt=True),c,L
 def along(c,L,s):
     s=min(max(s,0.),L[-1]-2.1)
     p=V3([np.interp(s,L,c[:,k]) for k in range(3)]);q=V3([np.interp(s+2,L,c[:,k]) for k in range(3)]);return p,unit(q-p)

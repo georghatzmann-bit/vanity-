@@ -97,7 +97,7 @@ def band(c,w,t):
 def seat(kind='stock'):
     p=P();base=lambda pts,w,z0,z1:ext(fillet(pts,20,20,True),z0,z1,1.5)
     if kind=='stock':
-        fn=seat_sdf;p.add(sdf_geo(fn,(-130,-834,644),(130,-198,790),3.0,tris=4800),'sitz')
+        fn=seat_sdf;p.add(sdf_geo(fn,(-130,-834,644),(130,-198,790),3.0,tris=3800),'sitz')
         for Y in((-752,-846),(-212,-203)):c=seat_line(fn,Y,655,64,off=.25);p.add(tube(c,1.35,6,caps=None),'sitz')
         c=seat_line(fn,-537,653,72,off=.3);p.add(band(c,25,2.6),'plastik')
         for s in(-9,9):p.add(tube(c+V3([0,s,0])+unit((0,0,1))*0,.1,4,caps=None),'sitz') if 0 else None
@@ -231,9 +231,9 @@ def frame_bits():
     r+=[(.92,18),(1,20)];p.add(tube(spline([a+[0,6,0],(a+b)/2,b+[0,-8,0]],40),V3(r),24,caps=None),'gummi') if 0 else None
     return p
 def intake_hose():
-    ca=EN+[0,-68,144];a=ca+[0,-30,0];b=V3([0,-86,449.]);n=36;r=[(0,19.5),(.18,19.5),(.22,17)]
+    ca=EN+[0,-68,144];a=ca+[0,-26.5,0];b=V3([0,-86,449.]);n=36;r=[(0,19.5),(.18,19.5),(.22,17)]
     for k in range(3):s=.26+k*.2;r+=[(s,17),(s+.05,21),(s+.10,21),(s+.15,17)]
-    r+=[(.9,17.5),(1,21)];p=P((tube(spline([a,(a+b)/2,b],n),V3(r),24,caps=None),'gummi',None));p.add(rev([(20.2,-4),(20.2,4)],28).xf(AX@rotm((0,1,0),0) if 0 else aim((0,-1,0)),a+[0,-6,0]),'stahl');return p
+    r+=[(.9,17.5),(1,21)];p=P((tube(spline([a,(a+b)/2,b],n),V3(r),24,caps=None),'gummi',None));p.add(lathe([(18.6,-4.5),(21.6,-4.5),(21.6,4.5),(18.6,4.5)],36,.7).xf(aim((0,-1,0)),a+[0,-7,0]),'stahl');return p
 def rack():
     p=P();c='chrom'
     p.add(tube([(-84,-862,646),(-86,-866,700),(-86,-846,812),(-80,-834,836),(80,-834,836),(86,-846,812),(86,-866,700),(84,-862,646)],8,18,fil=[0,60,20,20,20,20,60,0]),c)
@@ -358,9 +358,9 @@ def bar_controls(kind):
     # Zuege
     a=t+M@LEVER_CABLE[0];d=M@LEVER_CABLE[1];mi=V3([-1,1,1.]);st=fp(16,-OFF+22,528)
     mid=[a+d*36+[0,12,6],V3([a[0]*.42,BC[1]+66,BC[2]-6]),fp(-18,-6,632)] if kind!='stummel' else [a+d*20+[0,8,-10],fp(-46,24,640)]
-    p.add(tube(spline([a,a+d*12]+mid+[st],24),2.9,6,caps=None),'gummi')                                       # Kupplung
-    b=a*mi;e=d*mi;T=t+M@THR_CABLE[0];T=T*mi;Td=(M@THR_CABLE[1])*mi;p.add(tube(spline([T,T+Td*14,V3([T[0]*.5,BC[1]+44,BC[2]-22 if kind!='stummel' else BC[2]-60]),fp(20,-16,640),fp(-14,-OFF+12,556)],24),2.7,6,caps=None),'gummi')
-    lm=[b+e*36+[0,12,4],V3([b[0]*.5,BC[1]+72,BC[2]-20]),fp(66,30,640)] if kind!='stummel' else [b+e*20+[0,8,-10],fp(60,34,640)];p.add(tube(spline([b,b+e*12]+lm+[fp(62,34,560)],24),2.9,6,caps=None),'gummi')     # Bremse oben (bis untere Bruecke)
+    p.add(tube(spline([a,a+d*12]+mid+[st],52),2.9,-8,caps=None),'gummi')                                       # Kupplung
+    b=a*mi;e=d*mi;T=t+M@THR_CABLE[0];T=T*mi;Td=(M@THR_CABLE[1])*mi;p.add(tube(spline([T,T+Td*14,V3([T[0]*.5,BC[1]+44,BC[2]-22 if kind!='stummel' else BC[2]-60]),fp(20,-16,640),fp(-14,-OFF+12,556)],44),2.7,-8,caps=None),'gummi')
+    lm=[b+e*36+[0,12,4],V3([b[0]*.5,BC[1]+72,BC[2]-20]),fp(66,30,640)] if kind!='stummel' else [b+e*20+[0,8,-10],fp(60,34,640)];p.add(tube(spline([b,b+e*12]+lm+[fp(62,34,560)],52),2.9,-8,caps=None),'gummi')     # Bremse oben (bis untere Bruecke)
     p.add(tube(spline([gi+o*(-54)+[0,8,-20],V3([gi[0]*.6,BC[1]+34,BC[2]-24]),fp(-26,-4,650),fp(-22,-4,560)],16),3.2,6,caps=None),'gummi')
     return p,gi,o,M,t
 def brake_cable():
@@ -453,7 +453,7 @@ def front_blinkers():
 def caliper_brk():
     p=P();q=fp(0,0,0);p.add(ext(fillet([(-16,20),(16,20),(-22,96),(-52,86)],[8,8,8,8],20,True),-3,3,1.2).xf(V3([FR@V3([0,1,0]),FR@V3([0,0,1]),[1,0,0]]).T,fp(66,-14,0)),'schwarz');b=fp(62,34,560);c=spline([b,fp(60,36,480),fp(70,-40,330),fp(66,-60,180),fp(58,-58,112)],50);p.add(tube(c,3.6,9,caps=None),'gummi_flex',lambda V:sstep(0,.85,np.clip(((fp(0,0,560)-V)@FR[:,2])/450,0,1)));return p
 def kickstarter(o):
-    p=P();Q=lambda y,z,x:V3([-abs(x),*RP(y,z,x)[1:]]);p.add(sdf_geo(lambda x,y,z:smin(smax(np.sqrt((y-o[1])**2+(z-o[2])**2)-14.5,np.abs(x+111)-9,2.5),s_cap(x,y,z,(-112,o[1],o[2]),(-113,o[1]+9,o[2]+32),9,8),5),(-124,o[1]-18,o[2]-18),(-98,o[1]+22,o[2]+46),1.9,tris=900),'alu')
+    p=P();Q=lambda y,z,x:V3([-abs(x),*RP(y,z,x)[1:]]);p.add(sdf_geo(lambda x,y,z:smin(smax(np.sqrt((y-o[1])**2+(z-o[2])**2)-14.5,np.abs(x+111)-9,2.5),s_cap(x,y,z,(-112,o[1],o[2]),(-113,o[1]+9,o[2]+32),9,10.6),5),(-124,o[1]-18,o[2]-18),(-98,o[1]+24,o[2]+48),1.9,tris=1000),'alu')
     p.add(tube([Q(-106,300,113),Q(-97,352,117),Q(-112,389,124),Q(-160,393,128),Q(-262,397,130)],[(0,7.5),(.6,7.2),(1,6.4)],16,fil=[0,60,30,60,0]),'chrom');p.add(lathe([(0,0),(9,0),(9,3),(11.5,4),(11.5,46),(8,49),(0,49)],20,1.5).xf(aim((-1,0,0)),Q(-272,396,122)),'gummi');p.add(lathe([(7,-8),(9,-8),(9,0)],18,.5).xf(aim((-1,0,0)),Q(-272,396,122)),'stahl');p+=bolt(6,10,5).xf(aim((0,.3,1)),(-111,o[1]-2,o[2]+14));p+=bolt(8,13,4).xf(aim((-1,0,0)),(-120,o[1],o[2]));return p
 def gearlever(o):
     p=P();Q=lambda y,z,x:V3([-abs(x),*RP(y,z,x)[1:]]);a=V3([-104,o[1]+4,o[2]-4]);b=Q(-66,263,112);c=Q(-10,247,116);e=Q(26,239,118)
@@ -468,8 +468,8 @@ def brakepedal():
 def mainstand():
     p=P();O=V3([0,-150,196.])
     def f(x,y,z):
-        X=np.abs(x);d=s_cyl(x,y,z,O+[-50,0,0],O+[50,0,0],15,3);k=V3([40,-140,150.]);e=V3([98,-92,8.]);l=s_cap(X,y*1.0,z,O+[34,2,-8],e,15,10.5);l=smax(l,np.abs((y-O[1])*.955+(z-O[2])*.30)*1-9,4);d=smin(d,l,10);d=smin(d,s_box(X,y,z,(101,-84,6),(10,17,6),3),6);rec=s_cap(X,y,z,O+[42,16,-40],e+[-4,14,26],6,4.5);d=smax(d,-rec,2);d=smin(d,s_cap(x,y,z,(-46,-140,128),(46,-140,128),7.5),8);return d
-    p.add(sdf_geo(f,(-118,-172,-3),(118,-60,216),2.6,tris=2800),'motor');p.add(tube([(-62,-150,196),(-96,-160,196),(-128,-214,196)],6.5,12,fil=16),'schwarz');p.add(tube([(-124,-206,196),(-134,-224,196)],9.5,14,bev=2),'gummi');return p
+        X=np.abs(x);d=s_cyl(x,y,z,O+[-50,0,0],O+[50,0,0],15,3);k=V3([40,-140,150.]);e=V3([98,-92,8.]);l=s_cap(X,y*1.0,z,O+[34,2,-8],e,15,10.5);l=smax(l,np.abs((y-O[1])*.955+(z-O[2])*.30)*1-9,4);d=smin(d,l,10);d=smin(d,s_box(X,y,z,(101,-84,6),(10,17,6),3),6);d=smin(d,s_cap(x,y,z,(-46,-140,128),(46,-140,128),7.5),8);return d
+    p.add(sdf_geo(f,(-118,-172,-3),(118,-60,216),2.6,tris=1700),'motor');p.add(tube([(-62,-150,196),(-96,-160,196),(-128,-214,196)],6.5,12,fil=16),'schwarz');p.add(tube([(-124,-206,196),(-134,-224,196)],9.5,14,bev=2),'gummi');return p
 def passpeg(s):
     """Beifahrerraste, hochgeklappt; Ursprung = Gelenk"""
     p=P();h=V3([s*113,-437,250]);d=unit((s*.10,.30,.95));p.add(sdf_geo(lambda x,y,z:smax(smin(s_box(x,y,z,(h[0],h[1],h[2]-4),(12,11,16),3),s_cap(x,y,z,h,h+d*22,11,10),5),-s_box(x,y,z,(h[0],h[1],h[2]-14),(6,20,10),1),1),(h[0]-18,h[1]-18,h[2]-26),(h[0]+20,h[1]+26,h[2]+34),1.9,tris=800),'alu');p+=footpeg(100).xf(aim(d),h+d*20);p+=bolt(8,13,5).xf(aim((0,-1,0)),h+[0,-11,-2]);return p

@@ -42,7 +42,7 @@ def feuerwehr():
             for s in(-1,1):b.dreh([(.09,-.4),(.09,.9),(.06,.96),(0,.97)],'lack',srgb('#e8b400'),12,(x+s*(st/2-.12),-.28,0)) if 0<i<n_ else None
         b.text('FEUERWEHR',.62,'lack',RO,.10,'Inter-Bold',x=L*.26,y=-.02,z=ZS-.98) if 0 else None
         # Attika-Band mit Schriftzug
-        b.box(-.25,L+.25,-.45,.05,ZS-.05,ZS+.62,'lack',RO,bev=.02);b.text('FREIWILLIGE FEUERWEHR HEIMSHEIM',.34,'lack',srgb('#f6f4ee'),.05,'Inter-Bold',x=L/2,y=-.45,z=ZS+.12)
+        b.box(-.25,L+.25,-.45,.05,ZS-.05,ZS+.62,'lack',RO,bev=.02);b.text('FREIWILLIGE FEUERWEHR HEIMSHEIM',.34,'leucht_weich',srgb('#f6f4ee'),.05,'Inter-Bold',x=L/2,y=-.45,z=ZS+.12)
         for x in np.linspace(3.,L-3,6):b.box(x-.02,x+.02,-1.0,-.45,ZS+.5,ZS+.54,'lack_matt',ANT);b.box(x-.12,x+.12,-1.08,-.94,ZS+.44,ZS+.54,'lack_matt',ANT,bev=.01);b.box(x-.10,x+.10,-1.06,-.96,ZS+.43,ZS+.44,'leucht_nacht',srgb('#ffe9c6'));b.licht((x,-1.4,ZS+.2),'#ffe3ba',13,4.,'spot',(x,-1.6,0),70,'strahler')
         # Dach mit Solar (Suedseite flach), Nordseite
         yF=6.7;Ty=T_;W3=lambda x,y,z:(x,y,z);u=.35
@@ -61,7 +61,7 @@ def feuerwehr():
                     R_=ring(f);rahmen(b,off(R_,-.05),.05,.14,.06,'lack',srgb('#f2f2f0'));b.box(f['u']-.03,f['u']+.03,.13,.2,f['z'],f['z']+f['h'],'lack',srgb('#f2f2f0'));scheibe(b,R_,.18,r)
         # Freiwillige: Vorplatz
         PF=Polygon([(-2.5,-.02),(L+6.,-.02),(L+4.,-15.),(-6.,-9.)]);hz=lambda x,y:max(b.boden((x,y))+.05,-.02 if y>-2.5 else b.boden((x,y))+.05)
-        FH=lambda x,y:max(b.boden((x,y))+.05+beule(*(lambda q:(q[0]+b.o[0],-q[1]+b.o[2]))(b.M@V(x,y,0,1)),[(601.6,827.2,5.,.14)]),-.01-(.0 if y>-3 else (-y-3)*.05));belag(b,PF,'asphalt',FH,None,0,2.)
+        FH=lambda x,y:max(b.boden((x,y))+.075+beule(*(lambda q:(q[0]+b.o[0],-q[1]+b.o[2]))(b.M@V(x,y,0,1)),[(601.6,827.2,5.,.14)]),-.01-(.0 if y>-3 else (-y-3)*.05));belag(b,PF,'asphalt',FH,None,0,2.)
         b.frei(PF.buffer(.5,join_style=2))
         with b.at(None,'kol_asphalt'):belag(b,PF,'k',FH,raster=4.,kante=.4)
         for i in range(n_):

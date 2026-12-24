@@ -1,0 +1,40 @@
+"""Studiobild mit Cycles (nur zur Kontrolle beim Modellieren)."""
+from autos_netz import *
+FARBE = {0: ((.045, .09, .20), .25, .55, 1), 1: ((.006, .006, .007), .08, 0, 1), 2: ((.022, .023, .025), .55, 0, 0), 3: ((.012, .012, .012), .75, 0, 0), 4: ((.75, .76, .78), .12, 1, 0), 5: ((.42, .43, .45), .22, .9, .5), 6: ((.03, .03, .033), .25, .6, .5), 7: ((.35, .34, .33), .28, 1, 0), 8: ((.035, .037, .042), .9, 0, 0), 9: ((.03, .031, .034), .6, 0, 0), 10: ((.008, .008, .008), .9, 0, 0), 11: ((.12, .12, .13), .2, .9, 0), 12: ((.9, .93, 1), .3, 0, 0), 13: ((.8, .85, .9), .05, 0, 1), 14: ((.45, .008, .006), .15, 0, 1), 15: ((.6, .01, .01), .15, 0, 1), 16: ((.85, .28, .02), .15, 0, 1), 17: ((.85, .86, .88), .15, 0, 1), 18: ((.8, .8, .8), .4, 0, 0), 19: ((.7, .72, .74), .3, .4, 1), 20: ((.003, .003, .003), .9, 0, 0), 21: ((.5, .02, .02), .1, .3, 1), 22: ((.02, .06, .6), .1, 0, 1), 23: ((.55, .55, .55), .6, 0, 0), 24: ((.6, .36, .26), .5, 0, 0), 25: ((.1, .12, .18), .8, 0, 0), 26: ((.01, .012, .014), .03, 0, 1), 27: ((.5, .51, .52), .35, .9, 0), 28: ((.35, .02, .02), .35, 0, .6), 29: ((.35, .35, .36), .3, .2, 1), 30: ((.2, .08, .04), .9, 0, 0), 31: ((.8, .82, .85), .05, 0, 1), 33: ((.75, .5, .03), .35, 0, .5), 34: ((.55, .42, .17), .95, 0, 0), 35: ((.05, .03, .02), .7, 0, 0)}
+def szene(netze, lack=None, umg=1.0):
+    """netze: Bau oder Liste (P, N, F, M, U, K)"""
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 40; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 8; sc.cycles.transparent_max_bounces = 12; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; ms = {}
+    def mat(i):
+        if i in ms: return ms[i]
+        m = bpy.data.materials.new('m%d' % i); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; S = b.inputs
+        if i >= 40:
+            c = {40: (.62, .70, .68), 41: (.98, .98, .98), 42: (.9, .03, .02), 43: (0, 0, 0)}[i]; S['Base Color'].default_value = (*c, 1); S['Roughness'].default_value = 0; S['IOR'].default_value = 1.45
+            n = m.node_tree.nodes; t = n.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (*c, 1); g = n.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = .01; x = n.new('ShaderNodeMixShader'); f = n.new('ShaderNodeFresnel'); m.node_tree.links.new(f.outputs[0], x.inputs[0]); m.node_tree.links.new(t.outputs[0], x.inputs[1]); m.node_tree.links.new(g.outputs[0], x.inputs[2]); m.node_tree.links.new(x.outputs[0], n['Material Output'].inputs[0])
+        else:
+            c, r, me, co = FARBE.get(i, ((.5, 0, .5), .5, 0, 0)); c = lack if lack is not None and i == 0 else c; S['Base Color'].default_value = (*c, 1); S['Roughness'].default_value = r; S['Metallic'].default_value = me; S['Coat Weight'].default_value = co; S['Coat Roughness'].default_value = .02
+            if i in (12,): S['Emission Color'].default_value = (.9, .95, 1, 1); S['Emission Strength'].default_value = 1.2
+        ms[i] = m; return m
+    def bildmat(i):
+        k = 'b%d' % i
+        if k in ms: return ms[k]
+        m = bpy.data.materials.new(k); m.use_nodes = True; n = m.node_tree.nodes; b = n['Principled BSDF']; t = n.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../game/assets/models/autos/' + ('kennzeichen.png' if i == 18 else 'folie.png'))); m.node_tree.links.new(t.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .3; b.inputs['Coat Weight'].default_value = .6; ms[k] = m; return m
+    import autos_tex
+    for q in (netze if isinstance(netze, list) else [netze.fertig()]):
+        P, N, F, M = q[:4]; UV = q[4] if len(q) > 4 and q[4] is not None else np.zeros((len(P), 2)); ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]); print('entartet', int((~ok).sum())); F = F[ok]; M = M[ok]; us, iv = np.unique(F, return_inverse=True); P = P[us]; N = N[us]; UV = UV[us]; F = iv.reshape(-1, 3); fu = np.zeros((len(F), 3, 2)); fu[:] = UV[F]; fq = autos_tex.folie_uv(P)
+        for a_, f_ in fq.items(): i_ = np.where(M == a_)[0]; fu[i_] = f_(F[i_].ravel()).reshape(-1, 3, 2) if len(i_) else 0
+        i_ = M == 18; fu[i_] = fu[i_] * [1 / 6, 1 / 15] if len(P) else 0; P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1); N = np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1); me = bpy.data.meshes.new('n'); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.ravel()); me.loops.add(len(F) * 3); me.loops.foreach_set('vertex_index', F.ravel().astype(np.int32)); me.polygons.add(len(F)); me.polygons.foreach_set('loop_start', np.arange(0, len(F) * 3, 3, dtype=np.int32)); u = np.unique(M); 
+        for i in u: me.materials.append(bildmat(int(i)) if i in (18, 19, 23, 32) or i > 100 else mat(int(i)))
+        ul = me.uv_layers.new(name='u'); w_ = fu.reshape(-1, 2).copy(); w_[:, 1] = 1 - w_[:, 1]; ul.data.foreach_set('uv', w_.ravel().astype(np.float32))
+        me.polygons.foreach_set('material_index', np.searchsorted(u, M).astype(np.int32)); me.polygons.foreach_set('use_smooth', np.ones(len(F), bool)); me.update(); me.normals_split_custom_set_from_vertices(N.tolist()); ob = bpy.data.objects.new('n', me); sc.collection.objects.link(ob)
+    w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; n = w.node_tree.nodes; hd = '/home/user/vanity-/zweitakt/game/assets/textures/hdri'; hs = [f for f in (os.listdir(hd) if os.path.isdir(hd) else []) if f.endswith(('.hdr', '.exr'))]
+    sky = n.new('ShaderNodeTexSky'); sky.sky_type = 'MULTIPLE_SCATTERING' if 'MULTIPLE_SCATTERING' in [e.identifier for e in sky.bl_rna.properties['sky_type'].enum_items] else 'NISHITA'; sky.sun_elevation = math.radians(38); sky.sun_rotation = math.radians(215); sky.sun_intensity = .35; w.node_tree.links.new(sky.outputs[0], n['Background'].inputs[0]); n['Background'].inputs[1].default_value = .22 * umg
+    me = bpy.data.meshes.new('b'); me.from_pydata([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)], [], [(0, 1, 2, 3)]); ob = bpy.data.objects.new('b', me); sc.collection.objects.link(ob); m = bpy.data.materials.new('b'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.16, .16, .165, 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .7; me.materials.append(m)
+    # Reihe dunkler/heller Waende fuer lesbare Spiegelungen
+    for (x, y, b_, h, col) in ((-14, 0, 30, 5, .25), (16, 4, 30, 7, .4), (0, 22, 30, 6, .3), (0, -26, 30, 4, .3)):
+        me = bpy.data.meshes.new('w'); q = [(x, y - b_ / 2, 0), (x, y + b_ / 2, 0), (x, y + b_ / 2, h), (x, y - b_ / 2, h)] if abs(x) > 1 else [(x - b_ / 2, y, 0), (x + b_ / 2, y, 0), (x + b_ / 2, y, h), (x - b_ / 2, y, h)]; me.from_pydata(q, [], [(0, 1, 2, 3)]); ob = bpy.data.objects.new('w', me); sc.collection.objects.link(ob); m = bpy.data.materials.new('w'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (col, col * .95, col * .88, 1); me.materials.append(m); ob.visible_camera = False
+def bild(pfad, von, nach, brenn=50, B=960, H=540, proben=40):
+    """von/nach in Autokoordinaten (x rechts, y hoch, z hinten)"""
+    import mathutils
+    sc = bpy.context.scene; c = bpy.data.cameras.new('c'); c.lens = brenn; o = bpy.data.objects.new('c', c); sc.collection.objects.link(o); a = mathutils.Vector((von[0], -von[2], von[1])); b = mathutils.Vector((nach[0], -nach[2], nach[1])); o.location = a; o.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler(); sc.camera = o; sc.render.resolution_x = B; sc.render.resolution_y = H; sc.cycles.samples = proben; sc.render.filepath = pfad; sc.render.threads_mode = 'FIXED'; sc.render.threads = 3; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o)
+def kontakt(ziel, dateien, spalten=2):
+    import cv2; B = [cv2.imread(f) for f in dateien]; h, w = B[0].shape[:2]; B += [np.zeros_like(B[0])] * (-len(B) % spalten); cv2.imwrite(ziel, np.vstack([np.hstack(B[i:i + spalten]) for i in range(0, len(B), spalten)]))

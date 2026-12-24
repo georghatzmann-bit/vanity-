@@ -1,0 +1,253 @@
+extends RefCounted
+## Strassennetz fuer die Streife: Wegsuche, fahrbare Linien (rechte Spur, runde Kurven) und die Frage "Was macht das Moped da gerade?".
+##   weg(von, nach, jagd, meide) -> PackedInt64Array     Kartenknoten; Einbahnstrassen gelten (jagd: Sonderrechte, dazu Feldwege und A8)
+##   linie(knoten, jagd) -> Linie                        1-m-Punkte mit Tempolimit, Kruemmung und Haltestellen (Vorfahrt, rechts vor links, Ampel)
+##   lage(p, richtung, jagd) -> {a, b, t, d, road, ...}  auf welchem Strassenstueck und in welche Richtung
+##   kontext(p, richtung, tempo) -> Dictionary           fuer zulassung.verstoss(): strasse, gehweg, gegenrichtung, limit
+const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0, service = 2.4}
+const JAGD := {secondary = 1.0, tertiary = 1.0, residential = 1.1, living_street = 1.2, service = 1.5, track = 2.2, motorway = 1.0, motorway_link = 1.0, busway = 1.6}
+const OEFFENTLICH := {secondary = true, tertiary = true, residential = true, living_street = true, motorway = true, motorway_link = true, busway = true}
+const RANG := {motorway = 5, motorway_link = 4, secondary = 4, tertiary = 3, residential = 2, living_street = 1, service = 0, busway = 1, track = 0}
+
+class Linie:
+	var ids := PackedInt64Array()              ## Kartenknoten
+	var p := PackedVector2Array()              ## alle 1 m
+	var v := PackedFloat32Array()              ## Tempolimit m/s
+	var k := PackedFloat32Array()              ## Betrag der Kruemmung 1/m
+	var id := PackedInt32Array()               ## Nummer des letzten Knotens (Index in ids)
+	var halt: Array = []                       ## [[Index, "vorfahrt"|"rvl", Knoten], ...] aufsteigend
+	var breite := PackedFloat32Array()         ## halbe Fahrbahnbreite rechts der Linie
+	func n() -> int: return p.size()
+	func richtung(i: int) -> Vector2: i = clampi(i, 0, p.size() - 2); return (p[i + 1] - p[i]).normalized()
+	func punkt(s: float) -> Vector2: var i := clampi(int(s), 0, p.size() - 2); return p[i].lerp(p[i + 1], clampf(s - i, 0.0, 1.0))
+
+var _a_s := AStar2D.new()                      ## Streife
+var _a_j := AStar2D.new()                      ## Jagd
+var _kante := {}                               ## (a << 24) | b -> Strasse
+var _grad := {}                                ## Knoten -> Nachbarn (fuer Autos, ohne Einbahn)
+var _orts := {}                                ## Strasse -> innerorts?
+var _haus := {}                                ## 64-m-Zelle -> Anzahl Gebaeude
+var boden: Node = null
+
+func _init() -> void:
+	for b: Dictionary in Geo.buildings:
+		var c := Vector2i(floori(float(b.c[0]) / 64.0), floori(float(b.c[1]) / 64.0)); _haus[c] = int(_haus.get(c, 0)) + 1
+	for ri in Geo.map.roads.size():
+		var r: Dictionary = Geo.map.roads[ri]; var k := str(r.k); var s := _streife_darf(r); var j := JAGD.has(k) and not (k == "track" and (int(r.get("f", 0)) == 3 or float(r.w) < 2.5)) and str(r.get("sv", "")) != "drive-through"
+		if not j: continue
+		var o := int(r.get("o", 0)) if r.get("o") != null else 0; var p: Array = r.p
+		for i in p.size(): 
+			var id := int(p[i]); var q := Geo.node_pos(id)
+			if not _a_j.has_point(id): _a_j.add_point(id, q, float(JAGD[k]))
+			else: _a_j.set_point_weight_scale(id, minf(_a_j.get_point_weight_scale(id), float(JAGD[k])))
+			if s:
+				if not _a_s.has_point(id): _a_s.add_point(id, q, float(STREIFE[k]))
+				else: _a_s.set_point_weight_scale(id, minf(_a_s.get_point_weight_scale(id), float(STREIFE[k])))
+		var autobahn := k.begins_with("motorway")
+		for i in p.size() - 1:
+			var a := int(p[i]); var b := int(p[i + 1])
+			if a == b: continue
+			_kante[(a << 24) | b] = ri; _kante[(b << 24) | a] = ri
+			if o == 0:
+				_a_j.connect_points(a, b, true)
+				if s: _a_s.connect_points(a, b, true)
+			else:
+				var x := a if o > 0 else b; var y := b if o > 0 else a
+				_a_j.connect_points(x, y, false)
+				if s: _a_s.connect_points(x, y, false)
+				# Sonderrechte: kurze Einbahnstrassen im Ort duerfen sie auch andersherum, Kreisel und Autobahn nicht
+				if not autobahn and not r.get("j") and k in ["residential", "service", "living_street"]: _a_j.connect_points(y, x, false)
+			if s or k != "track":
+				for q: Array in [[a, b], [b, a]]:
+					if not _grad.has(q[0]): _grad[q[0]] = PackedInt64Array()
+					if not q[1] in _grad[q[0]]: _grad[q[0]].append(q[1])
+
+func _streife_darf(r: Dictionary) -> bool:
+	if not STREIFE.has(str(r.k)) or r.get("pr"): return false
+	if str(r.k) == "service": return r.has("n") and float(r.w) >= 3.5 and not r.has("sv")
+	return true
+
+func strasse(a: int, b: int) -> Dictionary: var i := int(_kante.get((a << 24) | b, -1)); return Geo.map.roads[i] if i >= 0 else {}
+func innerorts(p: Vector2) -> bool:
+	var c := Vector2i((p / 64.0).floor()); var n := 0
+	for y in range(-1, 2): for x in range(-1, 2): n += int(_haus.get(c + Vector2i(x, y), 0))
+	return n >= 12
+
+## Tempolimit in km/h (0 = keins). Fehlt die Angabe in der Karte, wird sie im Zweifel zugunsten des Fahrers geschaetzt.
+func limit(r: Dictionary, p: Vector2) -> float:
+	if r.get("v") != null: return float(r.v)
+	match str(r.k):
+		"motorway": return 0.0
+		"motorway_link": return 80.0
+		"secondary", "tertiary": return 50.0 if innerorts(p) else 100.0
+		"residential": return 50.0
+		"living_street": return 20.0
+		"service", "busway": return 50.0
+	return 0.0
+
+# ================================================================ Wegsuche
+func knoten(p: Vector2, jagd := false) -> int: return (_a_j if jagd else _a_s).get_closest_point(p)
+
+func weg(von: int, nach: int, jagd := false, meide := -1) -> PackedInt64Array:
+	var a := _a_j if jagd else _a_s
+	if not a.has_point(von) or not a.has_point(nach): return PackedInt64Array()
+	if von == nach: return PackedInt64Array([von])
+	if meide >= 0 and meide != nach and a.has_point(meide):
+		a.set_point_disabled(meide, true); var w := a.get_id_path(von, nach); a.set_point_disabled(meide, false)
+		if not w.is_empty(): return w
+	return a.get_id_path(von, nach)
+
+func laenge(ids: PackedInt64Array) -> float:
+	var s := 0.0; for i in ids.size() - 1: s += Geo.node_pos(ids[i]).distance_to(Geo.node_pos(ids[i + 1]))
+	return s
+
+## Von b aus weiter geradeaus (gekommen von a), bis mindestens "meter" zusammen sind.
+func geradeaus(a: int, b: int, meter: float, jagd := true) -> PackedInt64Array:
+	var o := PackedInt64Array(); var ast := _a_j if jagd else _a_s; var s := 0.0
+	for _i in 40:
+		if s >= meter or not ast.has_point(b): break
+		var pb := Geo.node_pos(b); var d := (pb - Geo.node_pos(a)).normalized(); var best := -1; var bw := -0.35; var r0 := strasse(a, b)
+		for c in ast.get_point_connections(b):
+			if c == a: continue
+			var r1 := strasse(b, c); var w := d.dot((Geo.node_pos(c) - pb).normalized()) + (0.25 if r0.get("n", "?") == r1.get("n", "") else 0.0) - (0.4 if str(r1.get("k", "")) in ["service", "track"] and str(r0.get("k", "")) != str(r1.get("k", "")) else 0.0)
+			if w > bw: bw = w; best = c
+		if best < 0: break
+		s += pb.distance_to(Geo.node_pos(best)); o.append(best); a = b; b = best
+	return o
+
+## Strassenstueck unter p, moeglichst in Fahrtrichtung. {} wenn keins naeher als weit.
+func lage(p: Vector2, ri: Vector2, jagd := true, weit := 14.0, vorige := -1) -> Dictionary:
+	var best := {}; var bw := weit + 3.0; var c0 := Vector2i(((p - Vector2(weit, weit)) / 32.0).floor()); var c1 := Vector2i(((p + Vector2(weit, weit)) / 32.0).floor()); var a := _a_j if jagd else _a_s
+	for z in range(c0.y, c1.y + 1): for x in range(c0.x, c1.x + 1):
+		var cell: PackedInt32Array = Geo._grid.get(Vector2i(x, z), PackedInt32Array())
+		for i in range(0, cell.size(), 2):
+			var r: Dictionary = Geo.map.roads[cell[i]]; var na := int(r.p[cell[i + 1]]); var nb := int(r.p[cell[i + 1] + 1])
+			if not a.has_point(na) or not a.has_point(nb) or not JAGD.has(str(r.k)): continue
+			var pa := Geo.node_pos(na); var ab := Geo.node_pos(nb) - pa; var l := ab.length()
+			if l < 0.05: continue
+			var t := clampf((p - pa).dot(ab) / (l * l), 0.0, 1.0); var d := p.distance_to(pa + ab * t); var dot := ab.dot(ri) / l
+			if d > weit: continue
+			var w := maxf(0.0, d - float(r.w) * 0.5) + d * 0.12 + (1.0 - absf(dot)) * 1.6 - (1.2 if cell[i] == vorige else 0.0)
+			var vor := dot >= 0.0
+			if not a.are_points_connected(na if vor else nb, nb if vor else na, false): vor = not vor; w += 1.5
+			if w < bw: bw = w; best = {a = na if vor else nb, b = nb if vor else na, t = t if vor else 1.0 - t, d = d, road = cell[i], pos = pa + ab * t, dir = (ab if vor else -ab) / l, w = float(r.w)}
+	return best
+
+# ================================================================ Fahrlinie
+static func _rechts(r: Dictionary) -> float:
+	var w := float(r.get("w", 5.0))
+	if r.get("o") or w < 3.7: return 0.0
+	return maxf(0.0, minf(w * 0.25 if w < 9.0 else w * 0.5 - 1.9, w * 0.5 - 1.12))
+
+func linie(ids: PackedInt64Array, jagd := false) -> Linie:
+	var l := Linie.new(); var q: Array[Vector2] = []; var n: Array[int] = []        # Ortsfolge ohne Doppelpunkte
+	for i in ids.size():
+		var p := Geo.node_pos(ids[i])
+		if q.size() and q[-1].distance_to(p) < 0.12: continue
+		q.append(p); n.append(ids[i])
+	if q.size() < 2: return l
+	var m := q.size(); var d: Array[Vector2] = []; var o: Array[float] = []; var st: Array[Dictionary] = []
+	for i in m - 1:
+		d.append((q[i + 1] - q[i]).normalized()); var r := strasse(n[i], n[i + 1])
+		if r.is_empty() and i > 0: r = st[i - 1]
+		st.append(r); o.append(_rechts(r))
+	# versetzte Eckpunkte (Schnitt der versetzten Geraden)
+	var e: Array[Vector2] = []
+	for i in m:
+		if i == 0: e.append(q[0] + Vector2(-d[0].y, d[0].x) * o[0]); continue
+		if i == m - 1: e.append(q[i] + Vector2(-d[i - 1].y, d[i - 1].x) * o[i - 1]); continue
+		var a := Vector2(-d[i - 1].y, d[i - 1].x) * o[i - 1]; var b := Vector2(-d[i].y, d[i].x) * o[i]; var c := d[i - 1].cross(d[i])
+		if absf(c) < 0.2: e.append(q[i] + (a + b) * 0.5)
+		else: e.append(q[i] + a + d[i - 1] * clampf((b - a).cross(d[i]) / c, -5.0, 5.0))
+	# 1-m-Raster
+	var p := PackedVector2Array(); var id := PackedInt32Array(); var rest := 0.0
+	for i in m - 1:
+		var s := e[i].distance_to(e[i + 1]); var t := rest
+		while t < s: p.append(e[i].lerp(e[i + 1], t / s)); id.append(i); t += 1.0
+		rest = t - s
+	p.append(e[m - 1]); id.append(m - 2)
+	if p.size() < 4: return l
+	# Ecken runden (1 2 1), Enden bleiben fest; enge Ecken bekommen mehr, bis ein Auto herumkommt
+	var z := p.size()
+	for _r in 7:
+		var vor := p[0]
+		for i in range(1, z - 1): var x := p[i]; p[i] = (vor + x * 2.0 + p[i + 1]) * 0.25; vor = x
+	for _r in 7:
+		var eng := PackedInt32Array(); var bis := 0
+		for i in range(3, z - 3):
+			var u := p[i] - p[i - 3]; var w := p[i + 3] - p[i]; var le := u.length() + w.length()
+			if le < 0.4 or absf(u.angle_to(w)) * 2.0 / le > 0.185:
+				for x in range(maxi(maxi(1, i - 7), bis), mini(z - 1, i + 8)): eng.append(x); bis = x + 1
+		if eng.is_empty(): break
+		for _q in 4:
+			var alt := p.duplicate()
+			for x in eng: p[x] = (alt[x - 1] + alt[x] * 2.0 + alt[x + 1]) * 0.25
+	var v := PackedFloat32Array(); var k := PackedFloat32Array(); var br := PackedFloat32Array(); v.resize(z); k.resize(z); br.resize(z)
+	var lim := PackedFloat32Array(); for i in m - 1: lim.append(limit(st[i], q[i]) if not st[i].is_empty() else 30.0)
+	for i in z:
+		var li := lim[id[i]]; v[i] = (li if li > 0.0 else 120.0) / 3.6; br[i] = float(st[id[i]].get("w", 5.0)) * 0.5
+		var a := p[maxi(0, i - 3)]; var b := p[mini(z - 1, i + 3)]; var u := p[i] - a; var w := b - p[i]
+		k[i] = absf(u.angle_to(w)) / maxf(1.0, (u.length() + w.length()) * 0.5) if u.length_squared() > 0.01 and w.length_squared() > 0.01 else 0.0
+	# Haltepunkte an Kreuzungen
+	if not jagd: for i in range(1, m - 1):
+		var nb: PackedInt64Array = _grad.get(n[i], PackedInt64Array())
+		if nb.size() < 3: continue
+		var rein := int(RANG.get(str(st[i - 1].k), 1)); var hoch := 0; var quer := false
+		for c in nb:
+			if c == n[i - 1] or c == n[i + 1]: continue
+			var r := strasse(n[i], c); hoch = maxi(hoch, int(RANG.get(str(r.get("k", "")), 0))); quer = quer or (str(r.get("k", "")) in ["residential", "living_street"])
+		var raus := int(RANG.get(str(st[i].k), 1)); hoch = maxi(hoch, raus)
+		var art := ""
+		if st[i].get("j") and not st[i - 1].get("j"): art = "vorfahrt"
+		elif not st[i - 1].get("j") and hoch > rein: art = "vorfahrt"
+		elif rein <= 2 and quer and not st[i - 1].get("o"): art = "rvl"
+		if art == "": continue
+		var am := id.find(i); if am < 0: continue
+		var quer_b := 3.0; for c in nb: if c != n[i - 1]: quer_b = maxf(quer_b, float(strasse(n[i], c).get("w", 5.0)) * 0.5)
+		l.halt.append([maxi(1, am - int(quer_b + 1.5)), art, n[i]])
+	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; return l
+
+# ================================================================ Was macht das Moped da?
+func _y(x: float, z: float) -> float: return boden.ground_y(x, z) if boden else Geo.height(x, z)
+func hoehe(q: Vector2, nahe: float) -> float: return boden.ground_y(q.x, q.y, nahe + 1.0) if boden else Geo.height(q.x, q.y)      ## nahe = eigene Hoehe (Bruecke/Unterfuehrung)
+
+## strasse: auf oeffentlicher Fahrbahn · gehweg: auf erhoehtem Gehweg oder Fussweg im Ort · gegenrichtung: Einbahn/Kreisel falsch herum · limit km/h
+func kontext(p: Vector2, ri: Vector2) -> Dictionary:
+	var o := {strasse = false, gehweg = false, gegenrichtung = false, limit = 0.0, art = "", name = "", feld = false}
+	var c0 := Vector2i(((p - Vector2(14, 14)) / 32.0).floor()); var c1 := Vector2i(((p + Vector2(14, 14)) / 32.0).floor()); var ld := 99.0; var li := 0.0; var falsch := false; var richtig := false; var rand := {}; var rd := 99.0; var fuss := 99.0; var auto := 99.0; var feld := 99.0
+	for z in range(c0.y, c1.y + 1): for x in range(c0.x, c1.x + 1):
+		var cell: PackedInt32Array = Geo._grid.get(Vector2i(x, z), PackedInt32Array())
+		for i in range(0, cell.size(), 2):
+			var r: Dictionary = Geo.map.roads[cell[i]]; var a := Geo.node_pos(int(r.p[cell[i + 1]])); var b := Geo.node_pos(int(r.p[cell[i + 1] + 1])); var ab := b - a; var l2 := ab.length_squared()
+			if l2 < 0.003: continue
+			var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0); var q := a + ab * t; var d := p.distance_to(q); var k := str(r.k); var ex := d - float(r.w) * 0.5
+			if k in ["footway", "path"]:
+				if k == "footway": fuss = minf(fuss, ex)
+				continue
+			if k == "track": feld = minf(feld, ex); continue
+			if k == "steps": continue
+			auto = minf(auto, ex)
+			var oeff: bool = OEFFENTLICH.has(k) or (k == "service" and r.has("n") and not r.has("sv"))
+			if not oeff: continue
+			if ex < 2.5:
+				var lv := limit(r, p); li = maxf(li, 999.0 if lv <= 0.0 else lv)            # an Uebergaengen gilt das hoehere Limit
+			if ex < 0.45:
+				if ex < ld: ld = ex; o.art = k; o.name = str(r.get("n", r.get("r", "")))
+				var w := int(r.get("o", 0)) if r.get("o") != null else 0
+				if w == 0: richtig = true
+				elif absf(ri.length_squared() - 1.0) < 0.1:
+					var dot := ab.normalized().dot(ri) * float(w)
+					if dot < -0.7 and ex < -0.5: falsch = true
+					elif dot > -0.3: richtig = true
+			elif ex < rd and OEFFENTLICH.has(k) and not k.begins_with("motorway"): rd = ex; rand = {r = r, a = a, b = b, q = q}
+	o.strasse = ld < 0.45; o.limit = 0.0 if li >= 999.0 or not o.strasse else li; o.gegenrichtung = o.strasse and falsch and not richtig
+	o.feld = not o.strasse and feld < 1.0
+	if not o.strasse and not o.feld and auto > 0.4 and innerorts(p):
+		if not rand.is_empty() and rd < 2.1:
+			var r: Dictionary = rand.r; var s: Variant = r.get("s"); var links: bool = ((rand.b as Vector2) - (rand.a as Vector2)).cross(p - (rand.a as Vector2)) < 0.0
+			var da: bool = float(r.w) >= 4.2 and str(r.k) != "living_street" if s == null else (int(s) & (1 if links else 2)) != 0
+			# nur wo er wirklich erhoeht ist: Einfahrten und Querungen sind abgesenkt
+			var innen: Vector2 = rand.q + (p - (rand.q as Vector2)).normalized() * (float(r.w) * 0.5 - 0.5)
+			o.gehweg = da and (boden == null or _y(p.x, p.y) - _y(innen.x, innen.y) > 0.075)
+		elif fuss < -0.1: o.gehweg = true
+	return o

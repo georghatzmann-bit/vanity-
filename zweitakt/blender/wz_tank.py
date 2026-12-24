@@ -33,6 +33,12 @@ def regal(b,x,y,rz,l,h,r,tief=.42,seiten=2,boeden=5,k0=.12,kuehl=False):
                         if fl:b.dreh([(.033,0),(.033,hh*.62),(.014,hh*.8),(.014,hh)],'kunststoff',c,7,(cx,s*(tief-.07),z))
                         else:b.box(cx-w/n*.44,cx+w/n*.44,s*(tief-.18),s*(tief-.02),z,z+hh,'kunststoff',c,ohne='z'+('y' if s>0 else 'Y'))
                     u+=w+.02
+def platte(b,P,hz,c,o,w,kante=0.):
+    """Betonplatten mit dunklen Dehnfugen"""
+    belag(b,P,'beton',hz,c,kante=kante);x0,y0,x1,y1=P.bounds;L=[]
+    for i in range(1,int((x1-o[0])/w[0])+1):L.append(LineString([(o[0]+i*w[0],y0),(o[0]+i*w[0],y1)]))
+    for i in range(1,int((y1-o[1])/w[1])+1):L.append(LineString([(x0,o[1]+i*w[1]),(x1,o[1]+i*w[1])]))
+    belag(b,unary_union(L).buffer(.014,cap_style=2).intersection(P.buffer(-.02)),'gummi',hz,srgb('#2b2b2a'),dz=.004)
 def esso():
     o=(412.82,57.0,-1188.15);b=Bau(o);M0=frame((0,0,0),(.961,-.2754,0));C={}
     def hz(x,y):
@@ -44,7 +50,7 @@ def esso():
         # Platz
         HOF=Polygon([(-29.,-1.),(-26.5,-6.5),(-17,-7.8),(8.,-8.5),(20.,-9.),(27.,-3.),(24.,14.),(17.8,27.),(13.,39.5),(-6.,41.5),(-24,41.5),(-29.,36.)])
         INS=[sbox(4.35,y-2.6,6.15,y+2.6) for y in(4.6,12.9,21.3,29.6)];LAD=sbox(-24.5,4.2,-10.6,30.);dach=sbox(-1.2,-1.4,11.7,35.8)
-        belag(b,HOF.difference(dach).difference(LAD),'asphalt',hz,kante=.4);belag(b,dach.difference(unary_union(INS)),'betonwand',hz,srgb('#9c9b97'))
+        belag(b,HOF.difference(dach).difference(LAD),'asphalt',hz,kante=.4);platte(b,dach.difference(unary_union(INS)),hz,srgb('#9c9b97'),(-1.2,-1.4),(4.3,4.65))
         b.frei(HOF.buffer(1.,join_style=2))
         with b.at(None,'kol_asphalt'):belag(b,HOF,'k',hz,raster=4.,kante=.4)
         hg=lambda x,y:max(hz(x,y)+.12,.0)
@@ -58,7 +64,7 @@ def esso():
         b.poly([(0,0,Z-.14),(10.53,0,Z-.14),(10.53,34.37,Z-.14),(0,34.37,Z-.14)],'lack_matt',srgb('#dfe3e4'))
         for i in range(12):y=.6+i*3.;b.box(.15,10.38,y-.06,y+.06,Z-.14,Z-.05,'lack',srgb('#c9ced0'))
         for x in(2.6,5.26,7.9):b.box(x-.06,x+.06,.2,34.2,Z-.14,Z-.04,'lack',srgb('#c9ced0'))
-        b.poly([(0,34.37,Z-.45),(10.53,34.37,Z-.45),(10.53,0,Z-.45),(0,0,Z-.45)],'trapez',srgb('#e4e7e9'))
+        b.poly([(0,34.37,Z-.45),(10.53,34.37,Z-.45),(10.53,0,Z-.45),(0,0,Z-.45)],'trapez_licht',srgb('#e4e7e9'))
         # Blende rundum: weiss, blau, rote Linie
         R_=[(-.12,-.12),(10.65,-.12),(10.65,34.49),(-.12,34.49)]
         b.profil([(0,-.72),(.05,-.72),(.05,.22),(0,.22)],R_,'lack',EB,zu=True);b.profil([(.05,-.70),(.062,-.70),(.062,-.60),(.05,-.60)],R_,'plastik_licht',ER,zu=True);b.profil([(.05,.10),(.062,.10),(.062,.20),(.05,.20)],R_,'leucht_weich',(1,1,1),zu=True) if 0 else None
@@ -156,14 +162,14 @@ def esso():
             r2=random.Random(8);h2=lambda x,y:hz(x,y)
             hecke(b,[(-22.,-8.6),(12.,-9.6)],.9,.72,h2,'laub',.9,9,.24)
             for x,y in((-12.,-8.9),(17.,-8.2)):lampe(b,x,y,hz(x,y),6.5,180,1,name='platz',e=14.,r=19.)
-        b.spot('tankstelle',(2.0,8.8),(0,1));b.spot('tankstelle_2',(8.6,8.8),(0,1))
+        b.spot('tankstelle',(2.0,8.8,hz(2.0,8.8)),(0,1));b.spot('tankstelle_2',(8.6,8.8,hz(8.6,8.8)),(0,1))
     b.extra['sonde']=None;q=M0@V(-16.4,13.,z0+1.7,1);b.extra['sonde']=[round(q[0],2),round(q[2],2),round(-q[1],2),8.4,3.6,17.6,round(-math.atan2(.2754,.961),4)]
     return schreibe(b,'3616')
 def tankpool():
     o=(564.27,57.47,-1442.98);b=Bau(o);M0=frame((0,0,0),(.786,.6186,0));C={};GN=srgb('#1d7a3c')
-    def hz(x,y):q=M0@V(x,y,0,1);x_,z_=q[0]+o[0],-q[1]+o[2];return float(hoehe(x_,z_))-o[1]+.12+beule(x_,z_,[(572.6,-1452.4,4.,.24),(568.,-1448.,3.5,.08)])
+    def hz(x,y):q=M0@V(x,y,0,1);x_,z_=q[0]+o[0],-q[1]+o[2];return float(hoehe(x_,z_))-o[1]+.14+beule(x_,z_,[(572.6,-1452.4,4.,.24),(568.,-1448.,3.5,.08)])
     with b.at(M0):
-        HOF=sbox(-6.5,-6.2,15.,7.);INS=sbox(-1.6,-.95,9.8,.95);belag(b,HOF.difference(INS),'betonwand',hz,srgb('#93928e'),kante=.4)
+        HOF=sbox(-6.5,-6.2,15.,7.);INS=sbox(-1.6,-.95,9.8,.95);platte(b,HOF.difference(INS),hz,srgb('#98978f'),(-6.5,-6.2),(4.3,4.4),.4)
         b.frei(HOF.buffer(.6,join_style=2))
         with b.at(None,'kol_concrete'):belag(b,HOF,'k',hz,raster=4.,kante=.4)
         ring=[(9.+.9*math.cos(t),.9*math.sin(t)) for t in np.linspace(-np.pi/2,np.pi/2,9)]+[(-.8+.9*math.cos(t),.9*math.sin(t)) for t in np.linspace(np.pi/2,1.5*np.pi,9)];z=max(hz(4,0),hz(-1,0),hz(9,0));b.prisma(ring,-.6,z+.17,'bordstein',srgb('#bdbab3'),oben='platten');b.prisma([(x*1.004,y*1.02) for x,y in ring],z-.02,z+.10,'lack',GOLD);kol(b,-1.5,9.7,-.9,.9,-.5,z+.17)
@@ -187,6 +193,6 @@ def tankpool():
             for rz in(90,-90):
                 with b.at(T(0,0,0,rz)):tafel(b,'tp_logo',-1.25,1.25,7.75,8.22,-.164,'schilder_licht');tafel(b,'tp_preise',-1.0,1.0,4.4,7.5,-.164,'schilder_an')
             b.licht((-1.5,0,6),'#dfffe8',7,.8,name='mast')
-        b.spot('tankpool',(2.3,-2.6),(1,0))
+        b.spot('tankpool',(2.3,-2.6,hz(2.3,-2.6)),(1,0))
     return schreibe(b,'3679')
 if __name__=='__main__':esso();tankpool()

@@ -56,6 +56,18 @@ def motor(b,x,z,c=AL):
 def auspuff(b,pts,y,r=.032):b.zug(rund([V(p[0],y*(1 if i else .4),p[1]) for i,p in enumerate(pts[:-1])],.07,4),.0155,'chrom',None,10);a,e=pts[-2],pts[-1];a=V(a[0],y,a[1]);e=V(e[0],y,e[1]);d=unit(e-a);b.rohr(a-d*.02,a+d*.05,.016,'chrom',None,14,r,deckel=False);b.rohr(a+d*.05,e,r,'chrom',None,16);b.rohr(e,e+d*.05,.011,'chrom',None,8)
 def scheinwerfer(b,x,z,r=.075,c=SW_):
     with b.at(T(x,0,z,0,0,90)):b.dreh([(0,-.11),(r*.5,-.10),(r*.85,-.065),(r,-.02),(r,.012)],'lack',c,18);b.dreh([(r,.012),(r*1.05,.018),(r*.98,.03),(r*.93,.03)],'chrom',None,18);b.dreh([(r*.93,.026),(r*.6,.036),(0,.040)],'leucht_nacht',srgb('#f4f0e2'),18)
+def helm(b,x,y,z,c,rz=0,offen=False):
+    """Motorradhelm: Schale mit Kinnbuegel, dunkles Visier, Zierstreifen, Kantengummi"""
+    with b.at(T(x,y,z,rz)):
+        rg=[]
+        for h,r,v in((-.115,.098,.012),(-.10,.112,.016),(-.05,.124,.018),(.0,.130,.012),(.05,.126,.004),(.095,.100,-.004),(.125,.062,-.008),(.138,.0,-.01)):rg.append([V((r*1.12+max(0,math.cos(t))*v)*math.cos(t)-.008,r*.94*math.sin(t),h) for t in np.linspace(0,2*math.pi,21)[:-1]])
+        loft(b,rg,'lack',c);w=np.linspace(-1.12,1.12,13)
+        vi=lambda k,h:[V((.1555+k)*math.cos(t)-.006,(.1235+k)*math.sin(t),h) for t in w]
+        A=[vi(.0,-.035),vi(.006,-.02),vi(.007,.02),vi(.0,.052)]
+        for p,q in zip(A[:-1],A[1:]):
+            for i in range(len(w)-1):b.poly([p[i],p[i+1],q[i+1],q[i]],'chrom' if 0 else 'lack',srgb('#0c0f13'))
+        for s in(-1,1):b.dreh([(.0,.012),(.016,.010),(.018,.0)],'lack_matt',srgb('#22252a'),12,(.03,s*.121,.0)) if 0 else b.cbox(.035,s*.122,-.014,.03,.012,.03,'lack_matt',srgb('#22252a'),bev=.004)
+        b.zug([V(.1205*math.cos(t)*1.1,.098*math.sin(t)*1.0,-.116) for t in np.linspace(0,2*math.pi,17)],.006,'gummi',srgb('#17181a'),5)
 def moped_s(b,M,c,sitz=SW_,felge=None,staender=True,kz=None,blick=0):
     """Simson-S51-artig: 16-Zoll-Raeder, Buechsentank, Sitzbank"""
     with b.at(M):

@@ -5,7 +5,7 @@ const A := {
 	rechts = [Vector3(3.9, .72, 0), Vector3(0, .58, .02), 28.0], links = [Vector3(-3.9, .72, 0), Vector3(0, .58, .02), 28.0],
 	vorn34 = [Vector3(2.15, 1.02, -2.45), Vector3(0, .52, .0), 36.0], vorn34l = [Vector3(-2.15, .85, -2.45), Vector3(0, .52, .0), 36.0], hinten34 = [Vector3(2.1, 1.15, 2.55), Vector3(0, .50, .04), 36.0], hinten34l = [Vector3(-2.1, .95, 2.55), Vector3(0, .50, .04), 36.0],
 	motor = [Vector3(1.15, .60, -.50), Vector3(.02, .37, .02), 34.0], motorl = [Vector3(-1.15, .62, -.52), Vector3(-.02, .36, .04), 34.0], cockpit = [Vector3(-.02, 1.46, .52), Vector3(.0, .93, -.32), 52.0], tank = [Vector3(1.0, 1.22, -.72), Vector3(0, .74, .0), 34.0],
-	heck = [Vector3(.85, .95, 1.75), Vector3(0, .56, .72), 36.0], rad = [Vector3(1.0, .52, -1.25), Vector3(0, .32, -.58), 36.0], vorn = [Vector3(.35, .95, -2.7), Vector3(0, .58, -.2), 34.0], kupplung = [Vector3(-.62, .40, -.16), Vector3(-.05, .33, -.02), 30.0], tacho = [Vector3(.06, 1.30, .02), Vector3(.074, .98, -.33), 26.0], deckel = [Vector3(.85, .62, .28), Vector3(.06, .52, .18), 34.0], oben = [Vector3(.9, 2.3, -.5), Vector3(0, .6, 0), 40.0]}
+	heck = [Vector3(.85, .95, 1.75), Vector3(0, .56, .72), 36.0], rad = [Vector3(1.0, .52, -1.25), Vector3(0, .32, -.58), 36.0], vorn = [Vector3(.35, .95, -2.7), Vector3(0, .58, -.2), 34.0], kupplung = [Vector3(-.62, .40, -.16), Vector3(-.05, .33, -.02), 30.0], tacho = [Vector3(.06, 1.30, .02), Vector3(.074, .98, -.33), 26.0], deckel = [Vector3(.85, .62, .28), Vector3(.06, .52, .18), 34.0], kegel = [Vector3(.7, 1.75, 3.0), Vector3(0, .35, -3.5), 58.0], oben = [Vector3(.9, 2.3, -.5), Vector3(0, .6, 0), 40.0]}
 func _initialize() -> void: _los.call_deferred()
 func _los() -> void:
 	var a := {}
@@ -16,7 +16,7 @@ func _los() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; w.add_child(we)
 	if not nacht:
 		var so := DirectionalLight3D.new(); so.rotation = Vector3(-.95, .75, 0); so.light_energy = .9; so.shadow_enabled = true; so.directional_shadow_max_distance = 9.0; so.light_angular_distance = 2.5; so.shadow_blur = 1.5; w.add_child(so)
-	var bo := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); bo.mesh = pm; var bm := ShaderMaterial.new(); bm.shader = Shader.new(); bm.shader.code = BODEN; bm.set_shader_parameter("rand", env.background_color); bo.material_override = bm; w.add_child(bo)
+	var bo := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); bo.mesh = pm; var bm := ShaderMaterial.new(); bm.shader = Shader.new(); bm.shader.code = BODEN; bm.set_shader_parameter("rand", env.background_color); bm.set_shader_parameter("grund", .16 if nacht else .055); if nacht: bm.shader.code = BODEN.replace("smoothstep(2.0, 7.5,", "smoothstep(14.0, 20.0,").replace("0.30, 1.0, r", "0.75, 1.0, r"); bo.material_override = bm; w.add_child(bo)
 	var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); w.add_child(v); var id: String = a.get("bike", "s51"); var teile := {}
 	for q in str(a.get("t", "")).split(",", false): teile[q.get_slice(":", 0)] = q.get_slice(":", 1)
 	var farb := {lack = a.get("farbe", "#c2301c"), lack2 = a.get("lack2", "#b9bcc0"), felge = a.get("felge", "#d0d0d0"), sitz = a.get("sitz", "#171717"), finish = a.get("finish", "")}
@@ -79,6 +79,6 @@ void sky() {
 	COLOR = c * k;
 }"""
 const BODEN := """shader_type spatial;
-uniform vec3 rand : source_color; varying vec3 p;
+uniform vec3 rand : source_color; uniform float grund = 0.055; varying vec3 p;
 void vertex() { p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() { float r = smoothstep(2.0, 7.5, length(p.xz)); ALBEDO = mix(vec3(0.055), vec3(0.0), r); EMISSION = rand * r; ROUGHNESS = mix(0.30, 1.0, r); SPECULAR = 0.4 * (1.0 - r); }"""
+void fragment() { float r = smoothstep(2.0, 7.5, length(p.xz)); ALBEDO = mix(vec3(grund), vec3(0.0), r); EMISSION = rand * r; ROUGHNESS = mix(0.30, 1.0, r); SPECULAR = 0.4 * (1.0 - r); }"""

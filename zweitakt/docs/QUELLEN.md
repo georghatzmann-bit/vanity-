@@ -25,3 +25,6 @@
 - WAHRZEICHEN, Markennamen echter Orte (McDonald's, Esso, tankpool24, Lidl, dm, EDEKA, Sparkasse, Volksbank u. a.) kennzeichnen nur den wirklichen Ort; Rechte bei den Inhabern, keine Verbindung zum Spiel. „Zweirad-Händler“ und „2-TAKT SCHMIEDE“ sind frei erfunden
 - KLANG, alle Geräusche (Motor, Auspuff, Reifen, Unfall, Werkstatt, Autos, Martinshorn, Vögel, Glocken, Wetter, Oberfläche): eigene Synthese aus Rechenmodellen (tools/synth_audio*.py, tools/synth_audio.c), keine fremden Aufnahmen
 - KLANG, Musik „Nachtschicht am Schlossberg“, „Achtnullacht am Kreisel“, „Resonanzbereich“, „Öl an den Fingern“: eigene Kompositionen, vollständig im Programm erzeugt (tools/synth_audio_musik.py)
+- MOPEDS, Simson S51 (alle Teile, Varianten, Texturen, Abziehbilder, Zifferblatt, Kennzeichen): eigene Arbeit (blender/moped_*.py). Fotos aus Wikimedia Commons nur zum Ansehen und Ausmessen, nichts davon im Spiel
+- MOPEDS, Schriften: Inter (SIL OFL 1.1), Liberation (SIL OFL 1.1), nur als Bild bzw. Buchstabenform. „Simson“ bezeichnet nur das nachgebaute Fahrzeug; Rechte beim Inhaber, keine Verbindung zum Spiel
+- HIMMEL, WETTER, EFFEKTE: Streuung (Rayleigh/Mie/Ozon), Wolken- und Wetterfelder, Mond, Farbtabellen, Rauch- und Feuer-Bildfolgen (Strömungsrechnung), Regen, Kamera, Nachbearbeitung: eigene Berechnung (tools/bake_sky.py, tools/bake_fx.py), keine fremden Bilder

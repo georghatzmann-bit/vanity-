@@ -6,18 +6,19 @@ const DEFAULT := {
 	gas = ["key:W", "key:Up", "axis:5+"], bremse = ["key:S", "key:Down", "axis:4+"],
 	links = ["key:A", "key:Left", "axis:0-"], rechts = ["key:D", "key:Right", "axis:0+"],
 	gewicht_hinten = ["key:Shift", "joy:0", "axis:1+"], gewicht_vorn = ["key:Ctrl", "axis:1-"],
-	vorderbremse = ["key:Space", "joy:1"], kupplung = ["key:C", "joy:9"], hoch = ["key:E", "joy:11"], runter = ["key:Q", "joy:12"],
-	nitro = ["key:N", "joy:10"], hupe = ["key:H", "joy:7"], licht = ["key:L", "joy:14"], kamera = ["key:V", "joy:8"], reset = ["key:R", "joy:13"],
+	vorderbremse = ["key:Space", "joy:1"], kupplung = ["key:C", "joy:9"], hoch = ["key:E", "joy:14"], runter = ["key:Q", "joy:13"],
+	nitro = ["key:N", "joy:10"], hupe = ["key:H", "joy:7"], licht = ["key:L", "joy:15"], kamera = ["key:V", "joy:8"], reset = ["key:R", "joy:12"],
 	interagieren = ["key:F", "joy:3"], trick1 = ["key:1"], trick2 = ["key:2"], trick3 = ["key:3"],
 	karte = ["key:M", "joy:4"], pause = ["key:Escape", "joy:6"], foto = ["key:P"], handbremse = ["key:X", "joy:2"],
+	handy = ["key:T", "joy:11"],                    ## Steuerkreuz: hoch = Handy, links/rechts = schalten, runter = zuruecksetzen
 }
 const NAMES := {
 	gas = "Gas", bremse = "Bremse", links = "Links", rechts = "Rechts", gewicht_hinten = "Nach hinten lehnen (Wheelie)", gewicht_vorn = "Nach vorn lehnen",
-	vorderbremse = "Vorderbremse (Stoppie)", kupplung = "Kupplung", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro / Rakete", hupe = "Hupe", licht = "Licht",
+	vorderbremse = "Vorderbremse (Stoppie)", kupplung = "Kupplung", hoch = "Gang hoch", runter = "Gang runter", nitro = "Extra zünden (Nitro, Rakete, Düse, Sprung)", hupe = "Hupe", licht = "Licht",
 	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
-	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)",
+	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy",
 }
-const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →"}
+const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →", 15: "Teilen"}
 const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "Stick ↓", "4+": "LT", "5+": "RT", "2-": "R-Stick ←", "2+": "R-Stick →", "3-": "R-Stick ↑", "3+": "R-Stick ↓"}
 
 static func _game() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")

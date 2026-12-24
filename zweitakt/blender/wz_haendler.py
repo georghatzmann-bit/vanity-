@@ -132,7 +132,12 @@ def haendler():
             for x0,x1,bm,bc in((.0,X1,'fliesen',srgb('#b9b2a2')),(X1,L,'beton',srgb('#8e8f8d'))):
                 b.poly([(x0,.26,.005),(x1,.26,.005),(x1,T_-.22,.005),(x0,T_-.22,.005)],bm,bc);b.poly([(x0,T_-.22,0),(x1,T_-.22,0),(x1,T_-.22,H),(x0,T_-.22,H)],'putz',srgb('#e7dfcc') if x0==0 else srgb('#cfcfc7'));b.poly([(x0,.26,3.3),(x0,T_-.22,3.3),(x1,T_-.22,3.3),(x1,.26,3.3)],'holz_lamelle' if x0==0 else 'putz',HO if x0==0 else srgb('#b9b9b2'))
                 xa=x0+.24 if x0==0 else x0+.02;xe=x1-.24 if x1==L else x1-.02
-                lochwand(b,xa,.26,T_-.22,H,[],1,'putz',srgb('#8fb0a0') if x0==0 else srgb('#cfcfc7'));lochwand(b,xe,.26,T_-.22,H,[(T_*.5,1.5,1.6,1.)] if x1==L else [],-1,'putz',srgb('#e7dfcc') if x0==0 else srgb('#cfcfc7'))
+                if x0==0:lochwand(b,xa,.26,T_-.22,H,[],1,'putz',srgb('#8fb0a0'))
+                if x1==L:lochwand(b,xe,.26,T_-.22,H,[(T_*.5,1.5,1.6,1.)],-1,'putz',srgb('#cfcfc7'))
+            # Offener Durchblick: Holztraeger auf Stuetzen, halbhohe Theke trennt Laden und Werkstatt
+            b.box(X1-.11,X1+.11,.26,T_-.22,3.02,3.3,'holz',HO,bev=.012);b.box(X1-.07,X1+.07,.30,5.2,0,.98,'holz',srgb('#8a5c36'),bev=.008);b.box(X1-.17,X1+.17,.27,5.28,.98,1.03,'holz_glatt',srgb('#5b3a20'),bev=.01)
+            for y in(.40,2.8,5.2):b.box(X1-.08,X1+.08,y-.08,y+.08,0,3.02,'holz_glatt',srgb('#9a6a40'),bev=.012)
+            for y,c in((1.2,RT),(1.75,MG),(3.6,SW_)):helm(b,X1,y,1.15,c,-60+y*25)
             # Ausstellung im Laden: 2 Mopeds auf Podest
             b.box(.35,3.9,.55,2.45,0,.14,'holz_glatt',srgb('#6d4a2c'),bev=.01);moped_k(b,T(.95,1.05,.14,8),srgb('#7fa7a0'),srgb('#5b3520'),'kz_moped');moped_s(b,T(1.9,1.95,.14,14),srgb('#c4581e'),SW_,None,True,'kz_moped')
             for x,y,n in((1.7,.62,'hd_preis1'),(3.4,1.45,'hd_preis2')):
@@ -140,7 +145,7 @@ def haendler():
             b.box(3.6,5.6,4.9,5.5,0,1.02,'holz',srgb('#8a5c36'),bev=.01);b.box(3.5,5.7,4.8,5.6,1.02,1.07,'holz_glatt',srgb('#5b3a20'),bev=.01);b.cbox(4.1,5.15,1.07,.34,.3,.16,'kunststoff',srgb('#2a2c2e'),bev=.02);b.cbox(5.1,5.1,1.07,.12,.12,.2,'glas_fern') if 0 else b.dreh([(.05,0),(.06,.12),(.05,.16)],'lack',RT,14,(5.1,5.1,1.07))
             regal(b,.3,3.0,T_-.25,0,2.5,.40,5,5,srgb('#8a5c36'));regal(b,3.3,5.9,T_-.25,0,2.5,.36,7,5,srgb('#8a5c36'))
             for i in range(5):                                           # Helme an der linken Wand
-                for k in range(2):b.dreh([(.10,-.10),(.13,-.06),(.14,.02),(.11,.11),(.05,.15),(0,.155)],'lack',FARB[(i*3+k)%8],16,(.44,3.+i*.42,1.35+k*.5));b.box(.24,.42,3.+i*.42-.12,3.+i*.42+.12,1.22+k*.5,1.24+k*.5,'holz_glatt',HO)
+                for k in range(2):helm(b,.42,3.+i*.42,1.36+k*.5,FARB[(i*3+k)%8],-12+i*6);b.box(.24,.42,3.+i*.42-.12,3.+i*.42+.12,1.22+k*.5,1.24+k*.5,'holz_glatt',HO)
             for x,y in((1.6,1.6),(3.2,3.6),(4.8,4.6)):pendel(b,x,y,3.3,2.45,MG,.19)
             b.licht((1.8,1.5,2.35),'#ffc98a',7,3.2,name='laden',tag=.7);b.licht((4.2,3.6,2.5),'#ffc98a',8,3.,name='laden',tag=.7)
             # Werkstatt
@@ -171,7 +176,7 @@ def haendler():
         with b.at(T(4.45-.4,-.42,hz(4.,-.42))):[b.box(-.62,.62,-.18+k*.12,-.08+k*.12,.42,.455,'holz_glatt',MG,bev=.006) for k in range(3)];[b.box(-.62,.62,.18,.205,.55+k*.12,.64+k*.12,'holz_glatt',MG,bev=.006) for k in range(2)];[b.zug(rund([V(s*.5,-.2,0),V(s*.5,-.2,.42),V(s*.5,.17,.42),V(s*.5,.21,.82)],.05,3),.014,'lack',ANT,6) for s in(-1,1)];[b.rohr((s*.5,.17,0),(s*.5,.17,.42),.014,'lack',ANT,6) for s in(-1,1)]
         for x,y,h in((18.5,-6.9,3.4),(12.0,-7.0,3.4),(-1.3,-6.9,3.4)):b.rohr((x,y,hz(x,y)-.2),(x,y,hz(x,y)+h),.045,'holz_alt',HO,8)
         A=lambda x,y:V(x,y,hz(x,y)+3.35);lichterkette(b,A(-1.3,-6.9),V(1.4,-.1,H+.3),12);lichterkette(b,A(12.,-7.),V(L-.3,-.1,H+.3),12);lichterkette(b,A(-1.3,-6.9),A(12.,-7.),22,.6);lichterkette(b,A(12.,-7.),A(18.5,-6.9),12,.4)
-        b.licht((5.,-5.6,2.7),'#ffb861',12,1.8,name='kette');b.licht((14.8,-4.8,2.7),'#ffb861',12,2.2,name='kette')
+        b.licht((5.,-5.6,2.7),'#ffc98c',12,1.3,name='kette');b.licht((14.8,-4.8,2.7),'#ffc98c',12,1.6,name='kette')
         with b.at(T(12.6,-6.95,hz(12.6,-6.95),-6)):                      # Aufsteller an der Strasse
             for s in(-1,1):
                 with b.at(T(0,s*.16,0,0 if s<0 else 180,-9 if s<0 else -9)):b.box(-.36,.36,0,.03,.05,1.1,'holz_glatt',srgb('#5b3a20'),bev=.006);tafel(b,'hd_ankauf',-.34,.34,.68,1.0,-.004);tafel(b,'hd_verkauf',-.34,.34,.42,.65,-.004)

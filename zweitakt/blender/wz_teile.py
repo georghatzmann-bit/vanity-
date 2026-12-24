@@ -108,7 +108,7 @@ def hecke(b,pf,w,h,hz,art='buchs',dichte=1.,seed=1,g_=.21,kern=(.92,.92,.92)):
         Q=np.array(g[4]);nn=V(*(g[3]*s_),0);c=Q.mean(0);Q=np.r_[Q,[c]];f=[(k,k+1,m) for k in range(m-1)];f=f if np.cross(Q[1]-Q[0],c-Q[0])@nn>0 else [(y,x,z) for x,y,z in f];b.tris(Q,np.tile(nn,(m+1,1)),np.c_[Q[:,:2]@g[1],Q[:,2]],col(kern),f,'pflanze')
     for _ in range(int(L.length*(w+2*h)*24*dichte)):
         i=r.uniform(0,len(rg)-1.001);k=r.uniform(.6,m-1.6);i0,k0=int(i),int(k);p=P[i0*m+k0]*(1-i%1)*(1-k%1)+P[i0*m+k0+1]*(1-i%1)*(k%1)+P[(i0+1)*m+k0]*(i%1)*(1-k%1)+P[(i0+1)*m+k0+1]*(i%1)*(k%1);nr=unit(N[i0*m+k0]*(1-k%1)+N[i0*m+k0+1]*(k%1))
-        karte(b,p+nr*r.uniform(-.035,.035),nr+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.45)),g_*r.uniform(.7,1.25),art,r,None,unit(nr+V(0,0,.25)))
+        karte(b,p+nr*r.uniform(-.035,.035),nr+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.45)),g_*r.uniform(.7,1.25),art,r,(.66,.74,.60),unit(nr+V(0,0,.25)))
 def grasbusch(b,x,y,z,h,r,n=5,art='gras'):
     for i in range(n):
         a=i*math.pi/n+r.uniform(-.2,.2);N=V(math.cos(a),math.sin(a),0);t=V(-N[1],N[0],0);w=h*.95;p=V(x+r.uniform(-.06,.06),y+r.uniform(-.06,.06),z);u,v=BL[art];k=r.uniform(.8,1.1);le=N*r.uniform(-.12,.12)*h
@@ -119,7 +119,7 @@ def busch(b,x,y,z,rad,r,art='buchs',n=None,flach=1.):
     for _ in range(n or int(6.5*rad*rad*4/(g_*g_)*.55)):
         N=unit((r.gauss(0,1),r.gauss(0,1),r.gauss(.35,1)));p=V(x,y,z+rad*.88*flach)+N*V(rad,rad,rad*flach)*r.uniform(.84,.97)
         if p[2]<z+.03:continue
-        karte(b,p,N+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.3)),g_*r.uniform(.75,1.25),art,r,None,unit(N+V(0,0,.25)))
+        karte(b,p,N+V(r.gauss(0,.45),r.gauss(0,.45),r.gauss(0,.3)),g_*r.uniform(.75,1.25),art,r,(.8,.86,.76) if art!='bluete' else None,unit(N+V(0,0,.25)))
 def kuebel(b,x,y,z,s=.5,h=.55,c=ANT,art='buchs',seed=1,mat='lack_matt'):
     with b.at(T(x,y,z)):
         b.cbox(0,0,0,s,s,h,mat,c,bev=.02,matt='erde');b.box(-s/2+.04,s/2-.04,-s/2+.04,s/2-.04,h-.02,h+.004,'erde',(1,1,1),ohne='z');r=random.Random(seed)

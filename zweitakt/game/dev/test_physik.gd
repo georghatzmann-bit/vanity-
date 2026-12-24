@@ -5,13 +5,15 @@ extends SceneTree
 const Bike := preload("res://scripts/bike/bike.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
+## Seit dem Kruemmer-Modell gehoert zu starken Zylindern ein passender Kruemmer (krm_*): Ohne ihn staut das Abgas und die Leistung bricht ein.
+## Die Membran steckte frueher im 21er Flachschieber und ist jetzt ein eigenes Teil (mem_gfk).
 const SETS := {
 	serie = [],
 	sport = ["zyl_50s", "ver_19", "luf_sport", "aus_sport", "zue_elek", "kol_sport"],
 	siebz = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "zue_vape", "kol_einring", "kup_4", "kw_fein", "rit_16", "bre_scheibe", "rei_sport"],
-	neunz = ["zyl_90", "ver_21m", "luf_race", "aus_reso2", "zue_vape", "kol_einring", "kup_5", "kw_verst", "get_5", "rit_17", "bre_scheibe", "rei_sport", "gab_sport", "dae_sport"],
-	ende = ["zyl_125", "ver_28", "luf_race", "aus_doppel", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "get_5r", "rit_18", "ket_race", "len_stummel", "sit_hoecker", "spi_ohne", "rei_slick", "fel_gold", "bre_race", "gab_usd", "dae_gas", "ext_nitro"],
-	rakete = ["zyl_125", "ver_28", "luf_race", "aus_doppel", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "get_5r", "rit_18", "ket_race", "rei_slick", "bre_race", "gab_usd", "dae_gas", "ext_rakete"],
+	neunz = ["zyl_90", "ver_21m", "luf_race", "aus_reso2", "zue_vape", "kol_einring", "kup_5", "kw_verst", "get_5", "rit_17", "bre_scheibe", "rei_sport", "gab_sport", "dae_sport", "krm_36", "mem_gfk"],
+	ende = ["zyl_125", "ver_28", "luf_race", "aus_doppel", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "get_5r", "rit_18", "ket_race", "len_stummel", "sit_hoecker", "spi_ohne", "rei_slick", "fel_gold", "bre_race", "gab_usd", "dae_gas", "ext_nitro", "krm_ti40"],
+	rakete = ["zyl_125", "ver_28", "luf_race", "aus_doppel", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "get_5r", "rit_18", "ket_race", "rei_slick", "bre_race", "gab_usd", "dae_gas", "ext_rakete", "krm_ti40"],
 }
 var b: RigidBody3D
 var world: Node3D

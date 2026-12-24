@@ -1,0 +1,253 @@
+extends SceneTree
+## Pruefstand fuer die Streife, ohne Grafik:
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_polizei.gd -- [--only=netz,sicht,...] [--minuten=30] [--echt]
+## --echt laedt Boden und Gebaeude dazu (sonst Gelaende aus Geo und Testwaende).
+var geo: Node; var game: Node; var ev: Node
+var pol: Node3D; var welt: Node3D; var puppe: Node3D
+var a := {}; var fehler := 0; var ok := 0; var log_ := {seen = [], wanted = [], busted = [], say = [], toast = []}
+const Welt := "extends Node3D\nvar sys := {}\n"
+
+func _initialize() -> void: _lauf.call_deferred()
+func pruefe(was: String, gut: bool, mehr := "") -> void:
+	if gut: ok += 1; print("  ok      ", was, "  ", mehr)
+	else: fehler += 1; print("  FEHLER  ", was, "  ", mehr)
+func frei_dort(q: Vector2, w: Node) -> bool: return q.distance_to(Vector2(puppe.global_position.x, puppe.global_position.z)) > 12.0 and pol.wagen.all(func(x): return x == w or x.mitte().distance_to(q) > 12.0)
+func auf(g: RefCounted, q: Vector2) -> float:
+	var b := 0; var bd := 1e9
+	for i in g.n():
+		var d: float = g.p[i].distance_to(q)
+		if d < bd: bd = d; b = i
+	return float(b)
+func will(n: String) -> bool: return not a.has("only") or n in str(a.only).split(",")
+
+class Puppe:
+	extends AnimatableBody3D
+	## Einfaches Moped auf Schienen: folgt einer Linie mit echtem Gas- und Bremsverhalten
+	var st: RefCounted = load("res://scripts/bike/bike_state.gd").new()
+	var remote := false; var frei := true; var linie: RefCounted = null; var s := 0.0; var v := 0.0; var ziel := 13.0; var quer := 0.35; var folgt_limit := false; var netz: RefCounted; var ag := 1.6; var ab := 3.0; var ende_stopp := false; var gegen := false; var kurve := 3.2
+	func _init() -> void: collision_layer = 16; collision_mask = 0; sync_to_physics = false; var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(.5, 1.2, 1.8); c.shape = b; c.position.y = .8; add_child(c)
+	func set_input_enabled(b: bool) -> void: frei = b
+	func setze(q: Vector2, h: Vector2, tempo := 0.0) -> void: linie = null; v = tempo; _lege(q, h, 0.0); reset_physics_interpolation()
+	func _lege(q: Vector2, h: Vector2, dt: float) -> void:
+		var y: float = netz._y(q.x, q.y); global_transform = Transform3D(Basis(Vector3.UP, atan2(-h.x, -h.y)), Vector3(q.x, y, q.y)); st.transform = global_transform; st.velocity = Vector3(h.x, 0, h.y) * v; st.speed = v; set_meta("velocity", st.velocity)
+	func _physics_process(dt: float) -> void:
+		if linie == null: return
+		var i := int(s); var z := ziel
+		if folgt_limit: z = minf(z, linie.v[mini(i, linie.n() - 1)] * 0.98)
+		var weit := v * v / (2.0 * ab) + 6.0; var j := 0.0
+		while j < weit and i + int(j) < linie.n():
+			var q := i + int(j); var zz := minf(sqrt(kurve / maxf(linie.k[q], .0004)), linie.v[q] * .98 if folgt_limit else 99.0)
+			z = minf(z, sqrt(zz * zz + 2.0 * ab * .8 * j)); j += 1.5
+		if ende_stopp: z = minf(z, sqrt(2.0 * ab * .8 * maxf(0.0, linie.n() - 3.0 - s)))
+		if not frei: z = 0.0
+		v = move_toward(v, z, (ag if z > v else ab * 1.3) * dt); s = minf(s + v * dt, linie.n() - 2.0)
+		var h: Vector2 = linie.richtung(int(s)); _lege(linie.punkt(s) + Vector2(-h.y, h.x) * quer, h, dt)
+
+func warte(sek: float) -> void:
+	var n := int(sek * Engine.physics_ticks_per_second)
+	for i in n: await physics_frame
+func strecke(orte: Array, jagd := true) -> RefCounted:
+	var n: RefCounted = pol.netz; var ids := PackedInt64Array([n.knoten(Vector2(orte[0][0], orte[0][1]), jagd)])
+	for i in range(1, orte.size()): var z: PackedInt64Array = n.weg(ids[-1], n.knoten(Vector2(orte[i][0], orte[i][1]), jagd), jagd, ids[-2] if ids.size() > 1 else -1); ids.append_array(z.slice(1))
+	return n.linie(ids, jagd)
+
+func neu(hart := "locker", hour := 15.0) -> void:
+	if pol: pol.queue_free(); await physics_frame
+	if puppe: puppe.queue_free(); await physics_frame
+	game.settings.polizei = hart; game.start_new(); game.state.hour = hour; game.in_menu = false; load("res://scripts/law/zulassung.gd").vergessen()
+	pol = load("res://scripts/life/police.gd").new(); pol.bilder = false; welt.add_child(pol); pol.setup(welt); ev.time_changed.emit(hour)
+	puppe = Puppe.new(); puppe.netz = pol.netz; root.add_child(puppe); puppe.setze(Vector2(1400, 1900), Vector2(0, -1)); game.player = puppe
+	for k in log_: log_[k] = []
+	await physics_frame
+
+## Streife n auf eine Linie setzen, "vorn" Meter vor (+) oder hinter (-) dem Moped
+func stelle(w: Node, l: RefCounted, wo: float) -> void: w.parken = false; w.halt_bei = Vector2.INF; w.fern = false; w.collision_layer = 8; w.setze(l, wo); w.v = 8.0; w.set_meta("vorrat", PackedInt64Array()); w.set_meta("auftrag", "streife")
+
+func _lauf() -> void:
+	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	geo = root.get_node("Geo"); game = root.get_node("Game"); ev = root.get_node("Events"); seed(int(a.get("seed", 7)))
+	Engine.physics_ticks_per_second = 60
+	ev.police_seen.connect(func(x: float) -> void: log_.seen.append(x)); ev.wanted_changed.connect(func(x: int) -> void: log_.wanted.append(x)); ev.busted.connect(func(x: int) -> void: log_.busted.append(x)); ev.say.connect(func(w: String, t: String, _s: float) -> void: log_.say.append(w + ": " + t)); ev.toast.connect(func(t: String, x: String, _k: String) -> void: log_.toast.append(t + ": " + x))
+	if a.has("echt"):
+		welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings"]); welt.sys.ground.load_all_collision()
+	else: var s := GDScript.new(); s.source_code = Welt; s.reload(); welt = s.new(); root.add_child(welt); game.world = welt
+	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "stufen", "aus", "mehrspieler", "versteck", "legal"]:
+		if will(t): print("--- ", t); await call("t_" + t)
+	print("ERGEBNIS: %d ok, %d Fehler" % [ok, fehler]); quit(1 if fehler else 0)
+
+# ================================================================ Netz und Kontext
+func t_netz() -> void:
+	var t0 := Time.get_ticks_msec(); await neu(); print("  Aufbau %d ms" % (Time.get_ticks_msec() - t0)); var n: RefCounted = pol.netz
+	for r: Dictionary in pol.RUNDEN:
+		var ids := PackedInt64Array([n.knoten(Vector2(r.p[0][0], r.p[0][1]))]); var wende := 0; var weit := 0.0
+		for i in range(1, r.p.size()):
+			var q := Vector2(r.p[i][0], r.p[i][1]); var k: int = n.knoten(q); weit = maxf(weit, geo.node_pos(k).distance_to(q)); if a.has("genau") and geo.node_pos(k).distance_to(q) > 12: print("     ", q, " -> ", geo.node_pos(k))
+			var z: PackedInt64Array = n.weg(ids[-1], k, false, ids[-2] if ids.size() > 1 else -1)
+			if z.size() < 2: wende += 100; continue
+			if ids.size() > 1 and z[1] == ids[-2]: wende += 1; print("     Wende bei ", geo.node_pos(ids[-1]).round())
+			if a.has("genau") and n.laenge(z) > 1.7 * geo.node_pos(z[0]).distance_to(geo.node_pos(z[-1])) + 120: print("     Umweg ", r.p[i - 1], r.p[i], " %.0f m" % n.laenge(z))
+			ids.append_array(z.slice(1))
+		var t := Time.get_ticks_usec(); var l: RefCounted = n.linie(ids); var us := Time.get_ticks_usec() - t; var raus := 0.0; var kmax := 0.0; var wo := Vector2.ZERO
+		for i in l.n(): 
+			var q: Dictionary = geo.road_near(l.p[i], 15.0); var d: float = 99.0 if q.is_empty() else q.dist - float(geo.map.roads[q.road].w) * .5
+			if d > raus: raus = d; wo = l.p[i]
+			kmax = maxf(kmax, l.k[i])
+		if a.has("bild"): _linie_malen(l, str(a.bild) + r.name + ".json")
+		pruefe("Runde " + r.name, wende == 0 and raus < 2.1 and kmax < 0.42, "%d m, Wenden %d, Wegpunkt daneben %.0f m, neben der Strasse %.1f m bei %s, engster Radius %.1f m, %d us, Halte %d" % [l.n(), wende, weit, raus, wo.round(), 1.0 / kmax, us, l.halt.size()])
+
+func t_kontext() -> void:
+	await neu(); var n: RefCounted = pol.netz
+	var l: RefCounted = strecke([[15, 975], [0, 804]]); var i: int = l.n() / 2; var q: Vector2 = l.p[i]; var h: Vector2 = l.richtung(i); var t := Time.get_ticks_usec(); var c: Dictionary
+	for k in 100: c = n.kontext(q, h)
+	print("  kontext() %d us, lage() " % ((Time.get_ticks_usec() - t) / 100), c); t = Time.get_ticks_usec()
+	for k in 100: n.lage(q, h)
+	print("  lage() %d us" % ((Time.get_ticks_usec() - t) / 100))
+	pruefe("Moensheimer Strasse", c.strasse and c.limit == 50.0 and not c.gegenrichtung and not c.gehweg, str(c.name))
+	c = n.kontext(q, -h); pruefe("Gegenspur ist keine falsche Richtung", not c.gegenrichtung)
+	var lr: Dictionary = geo.road_near(q, 10.0); var rn := Vector2(-h.y, h.x); var gw: Dictionary = n.kontext(lr.pos + rn * (float(geo.map.roads[lr.road].w) * .5 + 1.0), h)
+	print("  neben der Fahrbahn: ", gw); if a.has("echt"): pruefe("Gehweg erkannt", gw.gehweg and not gw.strasse)
+	# Kreisel falsch herum
+	for r: Dictionary in geo.map.roads:
+		if r.get("j") and r.k == "secondary" and r.p.size() > 5:
+			var p0: Vector2 = geo.node_pos(int(r.p[2])); var p1: Vector2 = geo.node_pos(int(r.p[3])); var d := (p1 - p0).normalized() * float(r.o); c = n.kontext((p0 + p1) * .5, d); var c2: Dictionary = n.kontext((p0 + p1) * .5, -d)
+			pruefe("Kreisel", not c.gegenrichtung and c2.gegenrichtung, str((p0 + p1) * .5)); break
+	c = n.kontext(Vector2(900, 1400), Vector2(1, 0)); pruefe("Acker ist frei", not c.strasse and not c.gehweg)
+	for r: Dictionary in geo.map.roads:
+		if r.k == "track" and r.get("n") == "Winterhangweg": var p0: Vector2 = geo.node_pos(int(r.p[r.p.size() / 2])); c = n.kontext(p0, Vector2(1, 0)); pruefe("Feldweg", not c.strasse and c.feld, str(p0)); break
+
+# ================================================================ Streife fahren
+func t_streife() -> void:
+	await neu(); puppe.setze(Vector2(-60, 900), Vector2(0, -1)); var weg := [0.0, 0.0]; var alt := [pol.wagen[0].p, pol.wagen[1].p]; var zu_schnell := 0.0; var raus := 0.0; var fest := 0.0; var park := [0.0, 0.0]; var sprung := 0.0; var aq := 0.0; var ab := 0.0; var min_: float = float(a.get("minuten", 6.0)); var t0 := Time.get_ticks_usec(); var spur := [[], []]; var wo := ""
+	for w in pol.wagen: w.set_meta("nie_fern", true)
+	for i in int(min_ * 3600):
+		await physics_frame
+		for k in 2:
+			var w: Node = pol.wagen[k]; var d: float = w.p.distance_to(alt[k]); weg[k] += d; alt[k] = w.p; if w.parken: park[k] += 1.0 / 60
+			if d > 1.0: sprung = maxf(sprung, d)
+			if i % 6 == 0 and w.linie and w.wendet == 0:
+				zu_schnell = maxf(zu_schnell, (w.v - w.linie.v[int(w.s)]) * 3.6); aq = maxf(aq, absf(w.aq)); ab = minf(ab, w.a); fest = maxf(fest, w.fest)
+				var r: Dictionary = geo.road_near(w.mitte(), 12.0, func(q): return not q.k in ["footway", "path", "steps", "track"]); var x: float = 9.0 if r.is_empty() else r.dist + 0.93 - float(geo.map.roads[r.road].w) * .5
+				if x > raus and not w.parken and w._halt_s < 0: raus = x; wo = str(w.mitte().round())
+			if i % 30 == 0: spur[k].append(w.mitte())
+	var us := (Time.get_ticks_usec() - t0) / (min_ * 3600)
+	for k in 2: print("  Streife %d: %.0f m in %.0f min, geparkt %.0f s, Runde %s, %s" % [k + 1, weg[k], min_, park[k], pol.RUNDEN[int(pol.wagen[k].get_meta("runde"))].name, str(pol.wagen[k].zaehler)])
+	pruefe("faehrt", weg[0] > min_ * 150 and weg[1] > min_ * 150); pruefe("haelt das Limit", zu_schnell < 6.0, "%.1f km/h drueber" % zu_schnell); pruefe("bleibt auf der Strasse", raus < 2.0, "%.2f m neben dem Rand bei %s" % [raus, wo]); pruefe("haengt nicht", fest < 9.0 and sprung < 1.0, "fest %.1f s, Sprung %.1f m" % [fest, sprung]); pruefe("faehrt ruhig", aq < 3.6 and ab > -5.0, "quer %.1f, Bremse %.1f m/s2" % [aq, ab]); print("  %.0f us je Takt (mit Engine)" % us)
+	if a.has("bild"): _malen(spur)
+	# Parken am Strassenrand
+	var w: Node = pol.wagen[0]; stelle(w, strecke([[-376, 752], [-310, 889], [-121, 969], [15, 975]], false), 60.0); w.parke_bei(Vector2(-240, 970)); w.set_meta("park_t", 6.0); var t := 0.0; var stand := -1.0; var q := Vector2.ZERO
+	while t < 90.0 and (stand < 0 or w.parken): await physics_frame; t += 1.0 / 60; if w.parken and stand < 0: stand = t; q = w.mitte()
+	var r: Dictionary = geo.road_near(q, 12.0); pruefe("parkt am Rand und faehrt weiter", stand > 0 and t < stand + 9.0 and q.distance_to(Vector2(-240, 970)) < 8.0, "nach %.0f s bei %s, %.1f m neben der Mitte" % [stand, q.round(), r.dist]); await warte(8.0); pruefe("faehrt weiter", w.v > 3.0, "v %.1f" % w.v)
+	
+func _linie_malen(l: RefCounted, wo: String) -> void:
+	var q := []
+	for x: Vector2 in l.p: q.append([x.x, x.y])
+	var fo := FileAccess.open(wo, FileAccess.WRITE); fo.store_string(JSON.stringify(q)); fo.close()
+
+func _malen(spur: Array) -> void:
+	var f := FileAccess.open(str(a.bild), FileAccess.WRITE); var o := []
+	for s: Array in spur:
+		var q := []
+		for p: Vector2 in s: q.append([p.x, p.y])
+		o.append(q)
+	f.store_string(JSON.stringify(o)); f.close()
+
+# ================================================================ Sehen
+func wand(p: Vector3, g: Vector3, yaw := 0.0) -> StaticBody3D:
+	var s := StaticBody3D.new(); s.collision_layer = 2; var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = g; c.shape = b; s.add_child(c); root.add_child(s); s.global_position = p; s.rotation.y = yaw; return s
+
+func t_sicht() -> void:
+	await neu(); game.state.bikes.s51.parts.kennzeichen = "ken_ohne"; load("res://scripts/law/zulassung.gd").abmelden("s51"); var l: RefCounted = strecke([[15, 975], [0, 804]]); var w: Node = pol.wagen[0]; stelle(pol.wagen[1], strecke([[575, 853], [330, 959]]), 10.0)
+	stelle(w, l, 40.0); w.parken = true; w.set_meta("park_t", 999.0); w.v = 0.0; await warte(0.3)
+	var h: Vector2 = w.h; var q: Vector2 = w.mitte() + h * 25.0; puppe.setze(q, h, 8.0); await physics_frame
+	pruefe("sieht das Moped vor sich", pol.sieht_es(w, puppe)); puppe.setze(w.mitte() - h * 20.0, h, 8.0); pruefe("hinter sich nicht", not pol.sieht_es(w, puppe)); puppe.setze(w.mitte() + h.rotated(1.25) * 20.0, h, 8.0); pruefe("ausserhalb vom Kegel nicht", not pol.sieht_es(w, puppe)); puppe.setze(w.mitte() + h * 60.0, h, 8.0); pruefe("zu weit weg nicht", not pol.sieht_es(w, puppe))
+	puppe.setze(q, h, 8.0); var m: Vector2 = w.mitte() + h * 14.0; var x := wand(Vector3(m.x, pol.netz._y(m.x, m.y) + 3, m.y), Vector3(12, 8, .4), w.rotation.y); await warte(0.2)
+	pruefe("nicht durch die Hauswand", not pol.sieht_es(w, puppe)); log_.seen = []; await warte(6.0); pruefe("hinter der Wand: kein Verdacht", pol.verdacht == 0.0 and log_.seen.max() == 0.0, "hoechstens %.2f" % log_.seen.max()); x.queue_free(); await warte(0.2)
+	ev.time_changed.emit(23.0); await warte(.2); puppe.setze(w.mitte() + h * 34.0, h, 8.0); puppe.st.headlight = false; pruefe("nachts ohne Licht schlechter zu sehen", not pol.sieht_es(w, puppe)); puppe.st.headlight = true; pruefe("nachts mit Licht schon", pol.sieht_es(w, puppe))
+
+# ================================================================ Verdacht, Anhalten, Flucht
+func _illegal() -> void: load("res://scripts/law/zulassung.gd").abmelden("s51"); game.state.bikes.s51.parts.kennzeichen = "ken_ohne"
+func _szene(orte: Array, tempo: float, vor := 22.0) -> void:
+	var l := strecke(orte); puppe.linie = l; puppe.s = 60.0; puppe.v = tempo; puppe.ziel = tempo; stelle(pol.wagen[0], strecke(orte, false), 60.0 - vor); pol.wagen[0].v = minf(tempo, 13.0); await physics_frame
+
+func t_verdacht() -> void:
+	await neu(); _illegal(); await _szene([[15, 975], [0, 804], [-124, 448]], 11.0, 14.0); var t := 0.0; var hoch := 0.0
+	while pol.phase == 0 and t < 20.0: await physics_frame; t += 1.0 / 60; hoch = maxf(hoch, pol.verdacht)
+	pruefe("ohne Kennzeichen vor der Streife: Verdacht bis zum Anhalten", pol.phase == 1, "nach %.1f s" % t); print("  ", log_.say)
+	# kurz gesehen, dann weg: Verdacht geht zurueck
+	await neu(); _illegal(); await _szene([[15, 975], [0, 804], [-124, 448]], 11.0, 14.0); await warte(1.2); var v1: float = pol.verdacht; puppe.setze(Vector2(900, 1400), Vector2(0, 1)); await warte(14.0); pruefe("Verdacht baut sich ab", v1 > 0.1 and pol.verdacht == 0.0 and pol.phase == 0, "%.2f -> %.2f" % [v1, pol.verdacht])
+	# legal: nie
+	await neu(); await _szene([[15, 975], [0, 804], [-124, 448]], 13.0, 14.0); await warte(20.0); pruefe("legal: kein Verdacht", pol.verdacht == 0.0 and pol.phase == 0)
+	# Wheelie vor der Streife
+	await neu(); await _szene([[15, 975], [0, 804], [-124, 448]], 13.0, 18.0); puppe.st.wheelie = true; await warte(8.0); pruefe("Wheelie faellt auf", pol.phase != 0, "Phase %d" % pol.phase)
+
+func t_anhalten() -> void:
+	await neu(); game.state.money = 500; _illegal(); await _szene([[15, 975], [0, 804], [-124, 448], [-166, 310]], 11.0, 14.0); var t := 0.0
+	while pol.phase == 0 and t < 20.0: await physics_frame; t += 1.0 / 60
+	await warte(1.5); puppe.ziel = 0.0; t = 0.0; var nah := 99.0
+	while pol.phase == 1 and t < 25.0: await physics_frame; t += 1.0 / 60; nah = minf(nah, puppe.global_position.distance_to(pol.wagen[0].global_position))
+	pruefe("angehalten -> Kontrolle", pol.phase == 4, "nach %.1f s, Abstand %.1f m" % [t, nah]); pruefe("Eingabe gesperrt", not puppe.frei); t = 0.0
+	while pol.phase == 4 and t < 40.0: await physics_frame; t += 1.0 / 60
+	pruefe("Kontrolle geht vorbei", pol.phase == 0 and puppe.frei, "%.1f s" % t); pruefe("Bussgeld", log_.busted.size() == 1 and log_.busted[0] > 0 and game.state.money < 500, "%s, Geld %d" % [log_.busted, game.state.money]); pruefe("keine Fahndung", log_.wanted.max() == null or log_.wanted.max() == 0, str(log_.wanted)); print("  ", "\n  ".join(log_.say + log_.toast))
+	puppe.ziel = 11.0; await warte(40.0); pruefe("danach Ruhe (Schonfrist)", pol.phase == 0 and pol.verdacht == 0.0)
+
+func _jagd(orte: Array, tempo: float, sek: float, haerte := "locker", ag := 1.6) -> Dictionary:
+	await neu(haerte); _illegal(); await _szene(orte, minf(tempo, 11.5), 14.0); var o := {verfolgt = -1.0, nah = 99.0, stufe = 0, ende = -1.0, abstand = [], fest = 0.0, vmax = 0.0, aq = 0.0}
+	for i in int(sek * 60):
+		await physics_frame; var t := i / 60.0
+		if pol.phase != 0: puppe.ziel = tempo; puppe.ag = ag; puppe.kurve = 5.0
+		if pol.phase == 2 and o.verfolgt < 0: o.verfolgt = t
+		if o.verfolgt >= 0 and pol.phase == 0 and o.ende < 0: o.ende = t; break
+		o.stufe = maxi(o.stufe, pol.stufe)
+		for w in pol.wagen:
+			o.nah = minf(o.nah, _luecke(w)); if w.sonder: o.fest = maxf(o.fest, w.fest); o.vmax = maxf(o.vmax, w.v * 3.6); o.aq = maxf(o.aq, absf(w.aq))
+		if i % 300 == 0: o.abstand.append(int(puppe.global_position.distance_to(pol.wagen[0].global_position)))
+		if puppe.s > puppe.linie.n() - 30: puppe.ziel = tempo; break
+	return o
+func _luecke(w: Node) -> float:                    ## Blech zu Moped
+	var q: Vector2 = Vector2(puppe.global_position.x, puppe.global_position.z) - w.mitte(); var l := absf(q.dot(w.h)) - 2.34; var c := absf(q.dot(Vector2(-w.h.y, w.h.x))) - 0.94; return Vector2(maxf(l, 0), maxf(c, 0)).length()
+
+const LANG := [[17, 1092], [15, 975], [0, 804], [-124, 448], [-166, 310], [-266, 325], [-566, 245], [-656, 333], [-637, 484], [-458, 610], [-310, 889], [-121, 969], [15, 975], [17, 1092], [59, 1127], [241, 1004], [575, 853], [984, 811]]
+func t_flucht() -> void:
+	var o := await _jagd(LANG, 17.0, 150.0); pruefe("weiterfahren -> Verfolgung", o.verfolgt > 0, str(o)); pruefe("Serien-Moped (61 km/h) wird sie auf der Strasse nicht los", o.ende < 0); pruefe("rammt nie", o.nah > 1.2, "naechster Abstand %.1f m" % o.nah); pruefe("hoechstens Stufe 2", o.stufe <= 2 and o.stufe == 2, "Stufe %d" % o.stufe); pruefe("haengt nicht", o.fest < 5.0, "%.1f s" % o.fest)
+	o = await _jagd(LANG, 27.0, 120.0, "locker", 3.2); pruefe("getuntes Moped (97 km/h) kann davonfahren", o.ende > 0, str(o))
+	o = await _jagd([[15, 975], [0, 804], [-93, 509], [167, 448], [224, 569], [327, 760], [233, 745], [330, 959], [286, 878], [-6, 452], [-93, 509], [0, 804], [15, 975]], 16.0, 130.0); pruefe("Verfolgung durch Wohnstrassen", o.nah > 1.2 and o.fest < 5.0, str(o))
+
+func t_feldweg() -> void:
+	await neu(); _illegal(); await _szene(LANG, 11.0, 14.0); var t := 0.0
+	while pol.phase != 2 and t < 60.0: await physics_frame; t += 1.0 / 60; puppe.ziel = 11.0 if pol.phase == 0 else 17.0
+	pruefe("Verfolgung laeuft", pol.phase == 2); await warte(3.0)
+	# quer ueber die Wiese davon (kein Weg fuer Autos)
+	var q := Vector2(puppe.global_position.x, puppe.global_position.z); var h := Vector2(1, 0.12).normalized(); t = 0.0; puppe.linie = null
+	while pol.phase != 0 and t < 90.0: await physics_frame; t += 1.0 / 60; q += h * 9.0 / 60.0; puppe.v = 9.0; puppe._lege(q, h, .016)
+	pruefe("ueber Wiese und Gassen abgehaengt", pol.phase == 0, "nach %.0f s" % t); pruefe("Funk meldet Verlust", log_.say.any(func(x): return x.begins_with("Funk")), str(log_.say.slice(-2))); pruefe("Stufe wieder 0", log_.wanted[-1] == 0, str(log_.wanted)); await warte(40.0)
+	var w: Node = pol.wagen[0]; pruefe("Streife faehrt wieder normal", not w.sonder and (w.v > 1.0 or w.parken or w.fern), "v %.1f fest %.1f fern %s" % [w.v, w.fest, w.fern])
+
+func t_stufen() -> void:
+	var o := await _jagd(LANG + LANG, 16.5, 260.0); pruefe("locker: nie ueber 2", o.stufe == 2, str(o)); o = await _jagd(LANG + LANG, 16.5, 150.0, "normal"); pruefe("normal: nie ueber 2", o.stufe == 2, str(o)); o = await _jagd(LANG + LANG, 16.5, 200.0, "hart"); pruefe("hart: bis 5", o.stufe >= 4, str(o)); pruefe("hart: rammt trotzdem nie", o.nah > 1.0)
+func t_aus() -> void:
+	var o := await _jagd(LANG, 17.0, 60.0, "aus"); pruefe("aus: keine Reaktion", o.verfolgt < 0 and pol.verdacht == 0.0 and log_.seen.filter(func(x): return x > 0.0).is_empty() and pol.wagen[0].v + pol.wagen[1].v >= 0.0, str(o))
+func t_mehrspieler() -> void:
+	await neu(); _illegal(); var l := strecke(LANG); var fremd := Puppe.new(); fremd.netz = pol.netz; fremd.remote = true; root.add_child(fremd); fremd.linie = l; fremd.s = 60.0; fremd.v = 12.0; fremd.ziel = 12.0; fremd.st.wheelie = true; stelle(pol.wagen[0], strecke(LANG, false), 45.0); puppe.setze(Vector2(-300, 1000), Vector2(0, 1)); await warte(20.0)
+	pruefe("fremder Fahrer loest nichts aus", pol.phase == 0 and pol.verdacht == 0.0); game.player = fremd; await warte(3.0); pruefe("ferngesteuertes Moped als Spieler: nichts", pol.phase == 0); game.player = puppe; fremd.queue_free()
+func t_versteck() -> void:
+	await neu(); _illegal(); await _szene(LANG, 11.0, 14.0); var t := 0.0
+	while pol.phase != 2 and t < 60.0: await physics_frame; t += 1.0 / 60; puppe.ziel = 11.0 if pol.phase == 0 else 17.0
+	pol.give_up(true); pruefe("beim Reinfahren gesehen: wartet noch", pol.phase == 2); await warte(16.0); pruefe("dann Abbruch", pol.phase == 0); await neu(); _illegal(); await _szene(LANG, 11.0, 14.0); t = 0.0
+	while pol.phase != 2 and t < 60.0: await physics_frame; t += 1.0 / 60; puppe.ziel = 11.0 if pol.phase == 0 else 17.0
+	pol.give_up(); pruefe("ungesehen: sofort Ruhe", pol.phase == 0 and pol.stufe == 0)
+
+# ================================================================ Der harte Test: legal = nie verfolgt
+func t_legal() -> void:
+	await neu(); var min_ := float(a.get("minuten", 30.0)); var hoch := 0.0; var alt := 0; puppe.folgt_limit = true; puppe.ziel = 99.0; puppe.ag = 1.3; var km := 0.0; var t0 := Time.get_ticks_msec(); var runde := -1; var verst := {}; puppe.ziel = 17.4
+	for i in int(min_ * 3600):
+		if puppe.linie == null or puppe.s > puppe.linie.n() - 12: runde += 1; var r: Dictionary = pol.RUNDEN[runde % pol.RUNDEN.size()]; puppe.linie = strecke(r.p, false); puppe.s = 4.0; puppe.quer = randf_range(-0.6, 0.7)
+		if i % 1800 == 900:       # dafuer sorgen, dass man sich oft begegnet: mal davor, mal dahinter, mal entgegen, mal geparkt
+			var art := (i / 1800) % 4; var w: Node = pol.wagen[(i / 1800) % 2]; var l: RefCounted = puppe.linie; var wo: float = puppe.s + [38.0, -26.0, 95.0, 70.0][art]
+			if wo > 12.0 and wo < l.n() - 60.0 and frei_dort(l.p[int(wo)], w):
+				if art == 2: var ids: PackedInt64Array = l.ids.slice(0, l.id[int(wo)] + 2); ids.reverse(); var g: RefCounted = pol.netz.linie(ids, false); stelle(w, g, auf(g, l.p[int(wo)]))
+				else: stelle(w, l, wo)
+				if art == 3: w.parken = true; w.v = 0.0; w.versatz = 1.6; w.set_meta("park_t", 14.0)
+		if i % (3600 * 6) == 3600: ev.time_changed.emit([15.0, 23.0, 8.0, 21.0][(i / 21600) % 4])
+		await physics_frame; km += puppe.v / 60000.0; hoch = maxf(hoch, pol.verdacht)
+		if pol.verdacht > 0 and not pol.akte.is_empty(): for x in pol.akte: verst[x.id] = verst.get(x.id, 0) + 1
+	pruefe("%.0f Minuten legal, %.1f km" % [min_, km], pol.statistik.verfolgungen == 0 and pol.statistik.anhalten == 0 and pol.statistik.kontrollen == 0, str(pol.statistik)); pruefe("kein Verdacht", hoch == 0.0, "hoechster Verdacht %.3f %s" % [hoch, verst]); pruefe("viele Begegnungen", pol.statistik.begegnungen >= min_, "%d" % pol.statistik.begegnungen); print("  Rechenzeit %.0f s, Schnitt %.0f us je Takt" % [(Time.get_ticks_msec() - t0) * .001, (Time.get_ticks_msec() - t0) * 1000.0 / (min_ * 3600)])

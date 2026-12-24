@@ -1,6 +1,6 @@
 extends RefCounted
 ## Zusammenstoesse, Stuerze, Zuruecksetzen – und die Stunt-Wertung (Wheelie, Stoppie, Flips, Drift, Beinahe-Unfall).
-## Stellschrauben: SCHLAG = so viel m/s Geschwindigkeitsaenderung wirft den Fahrer ab; LIEGEZEIT = Sekunden bis zum Aufstehen.
+## Stellschrauben: SCHLAG = so viel m/s Geschwindigkeitsaenderung wirft den Fahrer ab (+ "schutz" vom Sturzbuegel); LIEGEZEIT = Sekunden bis zum Aufstehen.
 const SCHLAG := 5.2
 const LIEGEZEIT := 2.7
 const KIPP := 1.13                          ## 65 Grad: ab hier ist das Moped nicht mehr zu retten
@@ -37,7 +37,7 @@ func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: fl
 	if imp > 0.8: b.rumble(clampf(imp * 0.15, 0.1, 1.0)); shake(b, clampf(imp * 0.08, 0.0, 0.8))
 	if b.st.crashed: return
 	var A: float = b.assist; var up: float = b._B.y.y
-	if imp > SCHLAG + 2.2 * A: fall(b, imp, "auto" if car else "wand")
+	if imp > SCHLAG + 2.2 * A + float(b.p.schutz): fall(b, imp, "auto" if car else "wand")
 	elif head and (imp > 1.6 + 1.2 * A or up < 0.35): fall(b, maxf(imp, 2.0), "kopf")
 
 func fall(b: RigidBody3D, impact: float, why: String) -> void:
@@ -97,7 +97,7 @@ func tick(b: RigidBody3D, dt: float) -> void:
 	_vr.append(b._v); if _vr.size() > 6: _vr.pop_front()
 	if b.wf.contact and b.wf.cn.y < 0.55 or b.wf.ob == 1 and b.wf.n1.y < 0.4:
 		var dv: float = (_vr[0] - b._v).length()
-		if dv > SCHLAG + 1.6 * b.assist and _vr.size() == 6: fall(b, dv, "wand"); return
+		if dv > SCHLAG + 1.6 * b.assist + float(b.p.schutz) and _vr.size() == 6: fall(b, dv, "wand"); return
 	var ground: bool = st.contact_f or st.contact_r
 	# umgekippt / ueberschlagen
 	if (ground or _touch > 0.0) and (absf(st.lean) > KIPP or absf(st.pitch) > 1.75):
