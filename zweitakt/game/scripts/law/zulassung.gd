@@ -36,7 +36,7 @@ const SCHONFRIST := 6.0                                          ## Spielstunden
 const KLEIN_CCM := 50.9
 const KLEIN_KMH := 60.0
 ## Zeitfilter: [so lange muss es dauern (s), so lange wirkt es nach (s)]
-const FILTER := {tempo = [1.5, 1.2], licht = [6.0, 0.6], wheelie = [0.0, 2.5], gehweg = [1.5, 1.0], gegenrichtung = [3.0, 1.0], sirene = [0.4, 3.0], unterlicht = [3.0, 0.6], papiere = [1.0, 3.0]}
+const FILTER := {stoppie = [0.3, 1.5], drift = [0.6, 1.5], gegenspur = [1.8, 1.0], wiese = [2.0, 0.8], laut = [2.5, 1.5], tempo = [1.5, 1.2], licht = [6.0, 0.6], wheelie = [0.0, 2.5], gehweg = [1.5, 1.0], gegenrichtung = [3.0, 1.0], sirene = [0.4, 3.0], unterlicht = [3.0, 0.6], papiere = [1.0, 3.0]}
 const TEMPO_AN := 10.0                                           ## erst ab so viel km/h drueber (nach 3 km/h Toleranz)
 const TEMPO_AUS := 5.0
 const WHEELIE_AB := 12.0                                         ## Meter
@@ -346,16 +346,21 @@ static func verstoss(st: Object, ctx: Dictionary = {}) -> Array[Dictionary]:
 	var zu := strasse and limit > 0.0 and drueber > (TEMPO_AUS if _aktiv(f, "tempo") else TEMPO_AN)
 	if _filtern(f, "tempo", zu, dt):
 		if zu: f.wert = maxf(f.wert, drueber); f.limit = limit
-		var s := 3 if f.wert > 40.0 else 2 if f.wert > 20.0 else 1; var v := _v("tempo", "%d km/h zu schnell" % roundi(f.wert), s, 60.0, float(roundi(f.wert))); v.limit = f.limit; o.append(v)
+		var s := 3 if f.wert > 40.0 else 2 if f.wert > 20.0 else 1; var v := _v("tempo", "%d km/h zu schnell" % roundi(f.wert), s, 60.0, float(roundi(f.wert))); v.limit = f.limit; v.kmh = float(roundi(f.wert + 3.0 + f.limit)); o.append(v)
 	elif not zu: f.wert = 0.0
 	if _filtern(f, "gegenrichtung", strasse and rollt and bool(ctx.get("gegenrichtung", false)), dt): o.append(_v("gegenrichtung", "Falsche Richtung", 2, 60.0))
 	if _filtern(f, "gehweg", gehweg and rollt, dt): o.append(_v("gehweg", "Auf dem Gehweg", 2, 60.0))
 	var m := float(ctx.get("wheelie_meter", 0.0)); var hoch := m >= WHEELIE_AB and (strasse or gehweg)
 	if _filtern(f, "wheelie", hoch, dt): f.meter = maxf(f.meter, m if hoch else 0.0); o.append(_v("wheelie", "Wheelie auf der Straße", 3 if f.meter >= 60.0 else 2, 60.0, float(roundi(f.meter))))
 	else: f.meter = 0.0
+	if _filtern(f, "stoppie", strasse and rollt and bool(st.stoppie), dt): o.append(_v("stoppie", "Hinterrad in der Luft", 1, 60.0))
+	if _filtern(f, "drift", strasse and kmh > 12.0 and (absf(float(st.slip_side)) > 2.4 or absf(float(st.spin_r)) > 5.0), dt): o.append(_v("drift", "Quer durch die Kurve", 1, 60.0))
+	if _filtern(f, "gegenspur", strasse and rollt and bool(ctx.get("gegenspur", false)), dt): o.append(_v("gegenspur", "Auf der Gegenspur", 2, 60.0))
+	if _filtern(f, "wiese", auf and kmh > 10.0 and bool(ctx.get("wiese", false)), dt): o.append(_v("wiese", "Quer über die Wiese", 1, 40.0))
 	if _filtern(f, "licht", nacht and (strasse or gehweg) and rollt and not bool(st.headlight), dt): o.append(_v("licht", "Nachts ohne Licht", 1, 60.0))
 	var p := pruefe(Game.state.bikes[id], z.eingetragen)
 	if _filtern(f, "sirene", p.sirene and bool(st.horn) and (strasse or gehweg), dt): o.append(_v("sirene", "Sirene benutzt", 2, 60.0))
+	if _filtern(f, "laut", p.laut and strasse and limit > 0.0 and limit <= 50.0 and float(st.rpm) > 0.78 * float(st.rpm_max) and float(st.throttle) > 0.5, dt): o.append(_v("laut", "Sehr laut im Ort", 1, 45.0))
 	# Papiere und Bauzustand zaehlen nur auf oeffentlicher Strasse und nicht waehrend der Schonfrist nach einer Kontrolle
 	var schon: bool = bool(ctx.get("schonfrist", true)) and float(z.get("karte_bis", 0.0)) > _jetzt()
 	if _filtern(f, "unterlicht", p.unterlicht and nacht and rollt and strasse and not schon, dt): o.append(_v("unterlicht", "Unterlicht während der Fahrt", 1, 60.0))
@@ -385,7 +390,7 @@ static func kontrolle(akte: Array = [], id := "") -> Dictionary:
 	if o.sauber: a.sauber = int(a.get("sauber", 0)) + 1; o.text = Texte.hole("kontrolle_sauber"); return o
 	if hat(id): daten(id).karte_bis = _jetzt() + SCHONFRIST / 24.0
 	var leicht := true; for v: Dictionary in liste: leicht = leicht and int(v.schwere) <= 1
-	if erste and leicht: o.verwarnung = true; o.summe = 0; o.text = Texte.hole("verwarnung")          # beim allerersten Mal und nur Kleinkram: kostenlos
+	if leicht and (erste or str(Game.regel("polizei")) == "locker" and int(a.kontrollen) % 2 == 1): o.verwarnung = true; o.summe = 0; o.text = Texte.hole("verwarnung")          # Kleinkram: beim ersten Mal kostenlos, mit der lockeren Streife jedes zweite Mal
 	else:
 		var k := Bussgeld.kassieren(o.summe); o.bezahlt = k.bezahlt; o.offen = k.offen; o.raten = k.raten; o.text = k.text
 	var z := PackedStringArray(["MÄNGELKARTE"])

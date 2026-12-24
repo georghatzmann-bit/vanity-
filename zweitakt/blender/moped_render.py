@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Schoene Bilder eines fertigen Mopeds mit Blender (Cycles). Liest das gebackene GLB, baut also nichts neu.
   nice -n 15 python3 blender/moped_render.py s51 --bild=v34,rechts,motor --out=/pfad/s51_ [--farben=lack:#7a1512,lack2:#c9ccd0,felge:#d0d2d4,sitz:#18181a]
-      [--v=auspuff:hoch] [--ort=studio|strasse] [--groesse=1600x1000] [--spp=96] [--blick=x,y,z:x,y,z:brennweite] [--tacho=voll] [--mit=teile.glb-Knoten,…]
+      [--v=auspuff:hoch] [--ort=studio|strasse] [--groesse=1600x1000] [--spp=96] [--blick=x,y,z:x,y,z:brennweite] [--glb=andere_datei.glb] [--lackrau=.5 --lackklar=0 fuer matten Lack]
 Achsen wie beim Bauen: Meter, x = rechts, y = vorn, z = oben. Ansichten: siehe ANSICHT. Speicher etwa 1,5 GB, 1-4 Minuten je Bild.
 Werkstoffe kommen aus PALETTE in game/scripts/bike/bike_visual.gd, Abziehbilder aus tex/dekor_<id>.png (UV2), Anzeige aus tex/tacho_<id>.png."""
 import math,os,re,sys,warnings
@@ -10,7 +10,7 @@ import numpy as np
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));MOP=ROOT+'/game/assets/models/mopeds/'
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 ANSICHT={ # Kamera, Blickpunkt, Brennweite (36-mm-Film)
-'rechts':((3.9,.0,.78),(0,.0,.54),72),'links':((-3.9,.0,.78),(0,.0,.54),72),'v34':((2.35,2.75,1.05),(.04,.06,.50),58),'v34l':((-2.35,2.75,1.05),(-.04,.06,.50),58),'h34':((2.35,-2.75,1.10),(.04,-.06,.50),58),'h34l':((-2.35,-2.75,1.10),(-.04,-.06,.50),58),
+'rechts':((3.9,.0,.78),(0,.0,.54),72),'links':((-3.9,.0,.78),(0,.0,.54),72),'v34':((2.35,2.75,1.05),(.04,.06,.57),52),'v34l':((-2.35,2.75,1.05),(-.04,.06,.57),52),'h34':((2.35,-2.75,1.10),(.04,-.06,.57),52),'h34l':((-2.35,-2.75,1.10),(-.04,-.06,.57),52),
 'vorn':((.35,3.7,.95),(0,0,.60),72),'heck':((.55,-3.6,.95),(0,0,.60),72),'motor':((1.25,.42,.62),(.02,-.02,.40),62),'motorl':((-1.25,.42,.62),(-.02,-.02,.40),62),'rad':((1.15,1.35,.55),(0,.62,.33),62),'radh':((1.25,-1.35,.60),(0,-.62,.36),62),
 'cockpit':((0,-.62,1.47),(0,.33,.98),36),'schrift':((-1.35,.30,.92),(-.05,-.08,.74),70),'schriftr':((1.35,.30,.92),(.05,-.08,.74),70),'tief':((1.75,2.35,.30),(0,.10,.50),40)}
 GRUND={'reifen':'strasse','felgen':'stock'}
@@ -53,9 +53,10 @@ class Bild:
     def werkstoff(s,n):
         T=MOP+'tex/';f=lambda k:srgb(s.farben[k])
         for i,(k,c,me,ro) in enumerate(s.pal):
+            if n==f'pal_{i}' and k in('felge','sitz'):return s.werkstoff(k)          # diese beiden Farben waehlt der Spieler
             if n==f'pal_{i}':return s.stoff(k,c,me,ro,.55 if k in('schwarz','feder') else 0,korn=KORN.get(k),staub=.55 if k in('reifen','gummi','motor','rippen','kasten','plastik','zinkguss','kette') else .3)
         dek=T+f'dekor_{s.id}.png'
-        if n=='lack':return s.stoff(n,f('lack'),0,float(s.o.get('lackrau',.30)),1,(dek,'UVMap.001',None) if os.path.exists(dek) and s.o.get('dekor','1')!='0' else None,staub=.12)
+        if n=='lack':return s.stoff(n,f('lack'),0,float(s.o.get('lackrau',.30)),float(s.o.get('lackklar',1)),(dek,'UVMap.001',None) if os.path.exists(dek) and s.o.get('dekor','1')!='0' else None,staub=.12)
         if n=='lack2':return s.stoff(n,f('lack2'),.35,.32,.7,staub=.12)
         if n=='felge':return s.stoff(n,f('felge'),float(s.o.get('felgemetall',.9)),.26,.2,staub=.2)
         if n=='sitz':return s.stoff(n,f('sitz'),0,.42,korn=KORN['sitz'],staub=.15)
@@ -71,7 +72,7 @@ class Bild:
         print('  unbekannter Werkstoff',n);return s.stoff(n,(.5,.5,.5),0,.5)
     # ------------------------------------------------------------ Modell
     def laden(s):
-        bpy=s.bpy;v=dict(GRUND);v.update(kv.split(':') for kv in s.o.get('v','').split(',') if ':' in kv);bpy.ops.import_scene.gltf(filepath=MOP+s.id+'.glb');n=0
+        bpy=s.bpy;v=dict(GRUND);v.update(kv.split(':') for kv in s.o.get('v','').split(',') if ':' in kv);bpy.ops.import_scene.gltf(filepath=s.o.get('glb',MOP+s.id+'.glb'));n=0
         def zeigen(k):
             q=k.split('.')[0].split('__');return not(len(q)>1 and q[1]!=v.get(q[0],'stock')) and not k.endswith('__arm')
         for ob in list(bpy.data.objects):
@@ -92,7 +93,7 @@ class Bild:
         l=s.bpy.data.lights.new('a','AREA');l.shape='RECTANGLE';l.size=b;l.size_y=h;l.energy=p;l.color=farbe;o=s.bpy.data.objects.new('a',l);o.location=ort;o.rotation_euler=(Vector(ziel)-Vector(ort)).to_track_quat('-Z','Y').to_euler();o.visible_camera=sichtbar;s.bpy.context.collection.objects.link(o)
     def szene(s):
         bpy=s.bpy;sc=bpy.context.scene;sc.render.engine='CYCLES';c=sc.cycles;c.device='CPU';c.samples=int(s.o.get('spp',96));c.use_adaptive_sampling=True;c.adaptive_threshold=.02;c.use_denoising=True;c.denoiser='OPENIMAGEDENOISE';c.max_bounces=8;c.transparent_max_bounces=10;c.caustics_reflective=False;c.caustics_refractive=False;sc.render.threads_mode='FIXED';sc.render.threads=int(s.o.get('kerne',3))
-        w,h=[int(x) for x in s.o.get('groesse','1600x1000').split('x')];sc.render.resolution_x=w;sc.render.resolution_y=h;sc.render.film_transparent=False;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=float(s.o.get('hell',.35 if s.o.get('ort','studio')=='studio' else 0));W=bpy.data.worlds.new('w');sc.world=W;W.use_nodes=True;nt=W.node_tree;bg=nt.nodes['Background']
+        w,h=[int(x) for x in s.o.get('groesse','1600x1000').split('x')];sc.render.resolution_x=w;sc.render.resolution_y=h;sc.render.film_transparent=False;sc.view_settings.view_transform=s.o.get('farbraum','Khronos PBR Neutral');sc.view_settings.exposure=float(s.o.get('hell',.0 if s.o.get('ort','studio')=='studio' else 0));W=bpy.data.worlds.new('w');sc.world=W;W.use_nodes=True;nt=W.node_tree;bg=nt.nodes['Background']
         me=bpy.data.meshes.new('boden');me.from_pydata([(-80,-80,0),(80,-80,0),(80,80,0),(-80,80,0)],[],[(0,1,2,3)]);bo=bpy.data.objects.new('boden',me);bpy.context.collection.objects.link(bo);m=bpy.data.materials.new('boden');m.use_nodes=True;t=m.node_tree;p=t.nodes['Principled BSDF'];L=t.links.new;me.materials.append(m);tc=t.nodes.new('ShaderNodeTexCoord')
         def rausch(sk,de=6):
             n=t.nodes.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=sk;n.inputs['Detail'].default_value=de;L(tc.outputs['Object'],n.inputs['Vector']);return n

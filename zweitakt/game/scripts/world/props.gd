@@ -25,6 +25,7 @@ class Art:
 	var inst: Array[RID] = []
 	var cap: Array[int] = [0, 0, 0, 0]  ## 3 = nur Schatten: grobes Netz, und nur so weit, wie ein Schatten ueberhaupt zu sehen ist
 	var r := [0.0, 0.0, 0.0, 0.0]
+	var bei := Vector3.INF                 ## Kameraort beim letzten Fuellen
 	var gerade := {}                     ## Zellen, deren Hoehe schon angepasst ist
 	var lose := false
 	var knick := false
@@ -145,14 +146,17 @@ func stream(cam: Vector3) -> void:
 		_cam_alt = cam; _physik_zellen(99)
 	else:
 		_cam_alt = cam
-		for k in _dirty.keys(): _fuellen(arten[k])
-		for k in 2: _next = (_next + 1) % arten.size(); _fuellen(arten[_next])
+		for k: int in _dirty: _fuellen(arten[k])
+		for k in 2:                                                       # reihum zwei Arten je Bild; steht die Kamera, gibt es nichts zu tun
+			_next = (_next + 1) % arten.size(); var o := arten[_next]
+			if o.bei.distance_squared_to(cam) > .6: _fuellen(o)
 	_bewegte()
 	_dirty.clear(); _wrack_schritt(dt); _licht_schritt(dt); _ampel_schritt(dt); _scheinwerfer()
 	_pt -= dt
-	if _pt <= 0.0: _pt = .12; _physik_zellen(2)
+	if _pt <= 0.0: _pt = .12; if _pz_offen or _mitte().distance_squared_to(_pz_bei) > 1.0: _physik_zellen(1)
 
 func _fuellen(o: Art) -> void:
+	o.bei = _cam
 	var b0 := PackedFloat32Array(); var b1 := PackedFloat32Array(); var b2 := PackedFloat32Array(); var bs := PackedFloat32Array(); var rs: float = o.r[3]; var r0: float = o.r[0]; var r1: float = o.r[1]; var r2: float = o.r[2]; var cx := _cam.x + _nx * _cell * .5; var cz := _cam.z + _nz * _cell * .5
 	for q in range(0, o.zellen.size(), 3):
 		var k := o.zellen[q]; var x := (k % _nx) * _cell; var z := (k / _nx) * _cell; var dx := maxf(maxf(x - cx, cx - x - _cell), 0.0); var dz := maxf(maxf(z - cz, cz - z - _cell), 0.0); var d2 := dx * dx + dz * dz
@@ -286,8 +290,12 @@ func lamp_positions() -> PackedVector3Array:
 func _scheinwerfer() -> void:
 	var p := Game.player; var an := 0.0
 	if p and is_instance_valid(p) and p.get("st") != null:
-		var st = p.st; an = 1.0 if st.headlight else 0.0; var x: Transform3D = st.transform; _param("scheinwerfer_pos", x * Vector3(0, .85, -.6)); _param("scheinwerfer_dir", (-x.basis.z).rotated(x.basis.y.normalized(), -float(st.steer) * .8).normalized())
-	_param("scheinwerfer", an * (.35 + .65 * _nacht))
+		var st = p.st; an = 1.0 if st.headlight else 0.0
+		if an == 0.0 and _sw_alt == 0.0: return
+		var x: Transform3D = st.transform; _param("scheinwerfer_pos", x * Vector3(0, .85, -.6)); _param("scheinwerfer_dir", (-x.basis.z).rotated(x.basis.y.normalized(), -float(st.steer) * .8).normalized())
+	var kraft := an * (.35 + .65 * _nacht)
+	if kraft != _sw_alt: _sw_alt = kraft; _param("scheinwerfer", kraft)
+var _sw_alt := -1.0
 
 # ------------------------------------------------------------------ Ampeln
 ## Zustand der Ampel idx fuer Fahrtrichtung dir (Vector2 oder Vector3); andere Richtungen sehen immer Gruen.
@@ -313,8 +321,11 @@ func signal_near(pos: Vector3, dir: Vector3, max_d := 45.0) -> Dictionary:
 		var q := Vector2(ampeln[i].p[0], ampeln[i].p[1]) - p; var l := q.dot(d)
 		if l > -1.0 and l < bd and absf(q.cross(d)) < 6.0 and d.dot(Vector2(ampeln[i].d[0], ampeln[i].d[1])) > .3: bd = l; best = {idx = i, dist = l, state = signal_state(i)}
 	return best
+var _amp_pruef := 0.0
 func _ampel_schritt(dt: float) -> void:
-	_amp_t += dt
+	_amp_t += dt; _amp_pruef -= dt
+	if _amp_pruef > 0.0: return
+	_amp_pruef = .1
 	if not art.has("ampelkopf"): return
 	var o: Art = art.ampelkopf
 	for t in o.buf.size() / 16:
@@ -335,12 +346,14 @@ func _physik_zellen(neu: int) -> void:
 			for b in _koerper[k]: if b: b.queue_free()
 			_koerper.erase(k)
 			for t in _teile.keys(): if _teile[t][1] == k: _teile.erase(t)
-	var keys := soll.keys(); keys.sort_custom(func(a, b): return soll[a] < soll[b])
+	_pz_bei = p; _pz_offen = false; var keys := soll.keys(); keys.sort_custom(func(a, b): return soll[a] < soll[b])
 	for k in keys:
 		if _koerper.has(k): continue
 		_zelle_fest(k); neu -= 1
-		if neu <= 0: break
-	_lose_pflegen(p)
+		if neu <= 0: _pz_offen = true; break
+	if neu > 0: _lose_pflegen(p)          # nicht im selben Bild wie eine neue Zelle
+var _pz_bei := Vector3.INF
+var _pz_offen := false
 func _zelle_fest(k: int) -> void:
 	var b: Array = [null, null]
 	for o in arten:
@@ -350,12 +363,13 @@ func _zelle_fest(k: int) -> void:
 		var w := 1 if o.name in STEIN else 0
 		for t in range(o.zellen[q + 1], o.zellen[q + 1] + o.zellen[q + 2]):
 			if _weg.has(int(o.ref[t * 4 + 3])): continue
-			if b[w] == null: var s := StaticBody3D.new(); s.collision_layer = 2; s.collision_mask = 0; s.set_meta("surface", ["metal", "concrete"][w]); add_child(s); b[w] = s
+			if b[w] == null: var s := StaticBody3D.new(); s.collision_layer = 2; s.collision_mask = 0; s.set_meta("surface", ["metal", "concrete"][w]); b[w] = s
 			var x := _xf(o.buf, t); var s3 := x.basis.get_scale(); var bas := Basis(x.basis.x.normalized(), Vector3.UP, Vector3.ZERO); bas.z = bas.x.cross(Vector3.UP).normalized(); bas.y = bas.z.cross(bas.x).normalized(); var rid := (b[w] as StaticBody3D).get_rid()
 			for c in o.meta.col:
 				var sh := _form(c, s3); var m := Vector3(float(c[1]) * s3.x, float(c[3]) * s3.y, -float(c[2]) * s3.z); var tk := Vector2i(o.i, t)
 				if not _teile.has(tk): _teile[tk] = [rid, k]
 				_teile[tk].append(PhysicsServer3D.body_get_shape_count(rid)); PhysicsServer3D.body_add_shape(rid, sh, Transform3D(bas, x.origin + bas * m))
+	for s: StaticBody3D in b: if s: add_child(s)          # erst mit allen Formen in die Welt: sonst baut Jolt den Koerper bei jeder Form neu
 	_koerper[k] = b
 func _form(c: Array, s: Vector3) -> RID:
 	var key := "%s %.2f %.2f %.2f" % [c[0], float(c[4]) * s.x, float(c[5]) * s.y if c[0] == "c" else float(c[6]) * s.y, 0.0 if c[0] == "c" else float(c[5]) * s.z]
@@ -383,7 +397,7 @@ func _lose_pflegen(p: Vector3) -> void:
 					var dx := o.buf[t * 16 + 3] - p.x; var dz := o.buf[t * 16 + 11] - p.z
 					if dx * dx + dz * dz > r * r or _lose.has(Vector2i(o.i, t)): continue
 					_lose_holen(o, t); neu += 1
-					if neu > 9: return
+					if neu > 4: _pz_offen = true; return
 func _lose_holen(o: Art, t: int) -> void:
 	var b := RigidBody3D.new(); var x := _xf(o.buf, t); var s := x.basis.get_scale(); b.mass = float(o.meta.masse); b.collision_layer = 4; b.collision_mask = 1 | 2 | 4 | 8 | 16; b.transform = Transform3D(x.basis.orthonormalized(), x.origin + Vector3(0, .006, 0)); b.sleeping = true; b.linear_damp = .15; b.angular_damp = .6; b.continuous_cd = false
 	var m := PhysicsMaterial.new() if not _lose_form.has("m") else _lose_form.m as PhysicsMaterial; m.friction = .62; m.bounce = .12; _lose_form.m = m; b.physics_material_override = m; b.set_meta("surface", "metal"); b.set_meta("prop", o.name)
@@ -428,13 +442,17 @@ func _physics_process(dt: float) -> void:
 	var pl := Game.player
 	if arten.is_empty() or not pl or not is_instance_valid(pl) or pl.get("st") == null: return
 	var v: Vector3 = pl.st.velocity
-	_loesen(pl.global_position + v * .06, 2.4 + v.length() * .06)
+	_loes_t -= dt; var o := pl.global_position
+	if _loes_t <= 0.0: _loes_t = .03; _loesen(o + v * .075, 2.4 + v.length() * .075)          # 30-mal je Sekunde, dafuer etwas weiter voraus
 	if v.length_squared() < 9.0: return
-	var verl := hit(pl.global_position + Vector3(0, .5, 0), v, .42, dt)
+	var verl := _treffen(pl.global_position + Vector3(0, .5, 0), v, .42, dt)
 	if verl > 0.0 and pl.has_method("add_impulse"): pl.add_impulse(-v * verl)
 ## Alles umfahren, was bei pos/vel getroffen wird. Liefert den Tempoverlust (0..1).
 func hit(pos: Vector3, vel: Vector3, radius := .5, dt := .0083) -> float:
 	if vel.length_squared() > 1.0: _loesen(pos + vel * .04, radius + 1.4)
+	return _treffen(pos, vel, radius, dt)
+var _loes_t := 0.0
+func _treffen(pos: Vector3, vel: Vector3, radius: float, dt: float) -> float:
 	var sp := vel.length(); var weit := pos + vel * (dt * 2.0 + .028); var verl := 0.0; var ziel: Array = []; var gx := (weit.x + _nx * _cell * .5) / _cell; var gz := (weit.z + _nz * _cell * .5) / _cell; var rd := 3.4 / _cell
 	for zj in range(floori(gz - rd), floori(gz + rd) + 1):
 		for zi in range(floori(gx - rd), floori(gx + rd) + 1):

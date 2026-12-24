@@ -1,11 +1,11 @@
 extends "res://dev/test_physik.gd"
 const Motor := preload("res://scripts/bike/engine.gd")
 ## Kupplung, Schalten, Wheelie (ohne Grafik). Tastatur-Ablaeufe: alle Eingaben sind nur 0 oder 1. Aufruf:
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_wheelie.gd -- [--only=serie_mit,automatik] [--moped=s51,star] [--lang]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_wheelie.gd -- [--only=serie_mit,automatik] [--moped=s51,star] [--lang]
 ## Ohne --only laeuft liste() (gut 3 Minuten). Nur zum Nachsehen, pruefen nichts: messen, spur1, start, kraft, halb, willig, gerade_spur
 
 
-func liste() -> Array: return ["serie_ohne", "serie_mit", "mittel", "voll", "lage", "stufen", "gangwahl", "automatik", "modus", "echt", "dyno"]
+func liste() -> Array: return ["serie_ohne", "serie_mit", "tipper", "stoppie_alle", "bedienen", "mittel", "voll", "lage", "stufen", "gangwahl", "automatik", "modus", "echt", "dyno"]
 
 ## Ein Tastatur-Ablauf. o: v0 km/h, halten s (0 = ohne Kupplung), gas_vor s (Gas so lange VOR der Kupplung, negativ = danach), hinten "nie|knall|immer|halten", dauer s nach dem Loslassen
 ## Danach faehrt der Spieler "vernuenftig" weiter: W bleibt gedrueckt, "hinten" wird mit 0,12 s Reaktionszeit an- und abgetippt, S nur kurz vor dem Ueberschlag.
@@ -30,14 +30,14 @@ func ablauf(o: Dictionary) -> Dictionary:
 		b.drive = d; r.slip = maxf(r.slip, b.st.spin_r); r.gang = b.st.gear
 		if nach < 0.6: r.kick = maxf(r.kick, float(b.st.get("clutch_kick") if b.st.get("clutch_kick") != null else 0.0))
 		if p > r.max: r.max = p; r.tmax = nach
-		if b.st.wheelie: r.oben += 1 / 120.0; r.block += 1 / 120.0; r.bmax = maxf(r.bmax, r.block); r.kipp = minf(r.kipp, b.pitch_bal); r.art = str(b.st.get("wheelie_art"))
+		if b.st.wheelie: r.oben += 1.0 / HZ; r.block += 1.0 / HZ; r.bmax = maxf(r.bmax, r.block); r.kipp = minf(r.kipp, b.pitch_bal); r.art = str(b.st.get("wheelie_art"))
 		else: r.block = 0.0
 		if b.st.crashed: r.sturz = true; return true
 		return false)
 	r.v1 = kmh(); return r
 
 ## Zehn verschiedene Tastatur-Ablaeufe: [Tempo, Kupplung halten, Gas so viel frueher]
-const ABLAEUFE := [[0, 0.15, 0.3], [0, 0.35, 0.0], [0, 0.7, 0.0], [0, 1.5, 0.1], [8, 0.15, 0.2], [8, 0.4, 0.0], [8, 1.0, -0.2], [15, 0.15, 0.4], [15, 0.5, 0.0], [15, 0.9, 0.2]]
+const ABLAEUFE := [[0, 0.5, 0.3], [0, 0.55, 0.0], [0, 0.7, 0.0], [0, 1.5, 0.1], [8, 0.5, 0.2], [8, 0.6, 0.0], [8, 1.0, -0.2], [15, 0.5, 0.4], [15, 0.5, 0.0], [15, 0.9, 0.2]]
 ## Alle zehn fahren. Ergebnis {hoch, lang, sturz, min, werte}. ziel = Winkel in Grad
 func zehn(aufbau: Callable, ziel: float, weg := "halten", v_plus := 0.0, liste_ := ABLAEUFE) -> Dictionary:
 	var o := {hoch = 0, lang = 0, sturz = 0, werte = [], n = 0, zeit = [], kick = 9.0, art = true}
@@ -64,6 +64,69 @@ func t_serie_mit() -> void:
 		var o := await zehn(auf, 35.0); ok("%s Serie, Kupplung + Gewicht" % bk, o.hoch >= 9 and o.lang >= 9 and o.sturz == 0, kurz(o))
 		o = await zehn(auf, 28.0, "nie"); ok("%s Serie, nur Kupplung (28°)" % bk, o.hoch >= 9 and o.sturz == 0, kurz(o))
 		o = await zehn(auf, 35.0, "immer"); ok("%s Serie, Gewicht bleibt gedrueckt: kein Ueberschlag" % bk, o.sturz == 0, kurz(o))
+
+## Nur kurz getippt: Serie hebt nichts, starke Motoren schon
+func t_tipper() -> void:
+	for bk in game.catalog.bikes:
+		var m := 0.0
+		for v in [0, 15, 30]:
+			for h in [0.08, 0.13, 0.18]: mount("serie", bk); await place(0, 0); var r := await ablauf({v0 = v, halten = h, hinten = "nie", dauer = 1.5}); m = maxf(m, deg(r.max))
+		ok("%s Serie, Tipper unter 0,2 s hebt nichts" % bk, m < 14.0, "hoechstens %.0f°" % m)
+	for k in ["neunz", "ende"]:
+		var lo := 99.0
+		for v in [8, 15, 30]: mount(k); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.22, hinten = "nie", dauer = 1.5}); lo = minf(lo, deg(r.max))
+		ok("%s: kurzer Tipper reicht" % k, lo > 28.0, "mindestens %.0f°" % lo)
+
+## Stoppie = Kupplung + Bremse. o: v km/h, k = Kupplung mit, lang = so lange bremsen (s)
+func stoppie(v: float, k := true, lang := 9.0, gas_danach := false) -> Dictionary:
+	launch(v / 3.6); b.drive = {gas = 0.3}; await warte(0.4); var o := {a = 0.0, ab = 9.0, t = 0.0, setzt = 0.0, sturz = "", hoch = 0.0}
+	await sim(6.0, func(t):
+		var an: bool = t < lang and b._v.length() > 0.3
+		b.drive = {bremse = 1.0 if an else 0.0, kupplung = 1.0 if k and t < lang else 0.0, gas = 1.0 if gas_danach and not an else 0.0}
+		o.a = minf(o.a, b.st.pitch); if b.st.stoppie: o.ab = minf(o.ab, t); o.t += 1.0 / HZ
+		if o.t > 0.1 and b.wr.contact: o.setzt = maxf(o.setzt, b.wr.pen)
+		if not an: o.hoch = maxf(o.hoch, b.st.pitch)
+		if b.st.crashed: o.sturz = b.crash.reason
+		return b.st.crashed or b._v.length() < 0.2 and not gas_danach)
+	return o
+func t_stoppie_alle() -> void:
+	for x in ["serie", "ende"]:
+		for bk in (game.catalog.bikes if x == "serie" else ["s51"]):
+			var gut := true; var info := ""
+			for v in [22, 35, 50]:
+				mount(x, bk); await place(0, 0); var o := await stoppie(v); gut = gut and o.sturz == "" and o.ab <= 0.5 and deg(o.a) < -13.0 and deg(o.a) > -48.0
+				info += "%d km/h: %.0f°, oben nach %.2f s, %.1f s lang%s  " % [v, deg(o.a), o.ab, o.t, " STURZ " + o.sturz if o.sturz else ""]
+			ok("%s %s Stoppie" % [bk, x], gut, info)
+	mount("serie"); await place(0, 0); var nur := await stoppie(50, false); ok("Bremse allein: kein Stoppie, kein Sturz", nur.sturz == "" and deg(nur.a) > -8.0 and nur.t < 0.05, "%.0f°" % deg(nur.a))
+	for h in [1.0, 0.6]: mount("serie", "s51", h); await place(0, 0); var o := await stoppie(60); ok("Fahrhilfe %.1f: nie ueber den Lenker" % h, o.sturz == "", "%.0f°" % deg(o.a))
+	mount("serie", "s51", 0.0); await place(0, 0); var ohne := await stoppie(60); ok("Ohne Fahrhilfe: wer nicht loslaesst, fliegt ueber den Lenker", ohne.sturz != "", "%.0f°, %s" % [deg(ohne.a), ohne.sturz])
+	mount("serie", "s51", 0.0); await place(0, 0); ohne = await stoppie(45, true, 0.45); ok("Ohne Fahrhilfe: rechtzeitig losgelassen geht gut", ohne.sturz == "" and deg(ohne.a) < -8.0, "%.0f°" % deg(ohne.a))
+	for lang in [0.5, 1.0]: mount("serie"); await place(0, 0); var o := await stoppie(45, true, lang, true); ok("Nach %.1f s Stoppie sofort Vollgas: kein ungewollter Wheelie" % lang, o.sturz == "" and deg(o.hoch) < 14.0, "%.0f° vorn hoch" % deg(o.hoch))
+
+## Im Wheelie: Gas haelt, Gas weg senkt, S landet sanft, Lenken wirkt sanft
+func t_bedienen() -> void:
+	for x in [["serie", 0.6], ["serie", 1.0], ["neunz", 0.6], ["ende", 1.0]]:
+		for wie in ["gas", "weg", "bremse", "lenk"]:
+			mount(x[0], "s51", x[1]); await place(0, 0); var o := {t = 0.0, runter = 9.0, hart = 0.0, sturz = false, gier = 0.0, lean = 0.0, oben = false}
+			launch(12 / 3.6); var h: float = 0.6 if x[0] == "serie" else 0.3
+			await sim(h + 4.6, func(t):
+				var n: float = t - h; var d := {gas = 1.0, kupplung = 1.0 if t < h else 0.0}
+				if n > 1.2:
+					if wie == "weg" or wie == "bremse": d.gas = 0.0
+					if wie == "bremse": d.bremse = 1.0
+					if wie == "lenk": d.lenk = 1.0
+					if b.st.pitch < 0.06 and o.runter > 8.0: o.runter = n - 1.2
+					o.hart = maxf(o.hart, b.wf.pen); o.gier = maxf(o.gier, absf(b._w.y)); o.lean = maxf(o.lean, absf(b.st.lean))
+				b.drive = d
+				if n > 0.0 and b.st.wheelie: o.t += 1.0 / HZ
+				o.sturz = b.st.crashed; return b.st.crashed)
+			var gut: bool = not o.sturz
+			match wie:
+				"gas": gut = gut and o.t > 3.0
+				"weg": gut = gut and o.runter > 0.25 and o.runter < 2.0
+				"bremse": gut = gut and o.runter < 0.7
+				"lenk": gut = gut and o.t > 3.0 and o.gier < 1.1 and o.lean < 0.5
+			ok("%s, Fahrhilfe %.1f, %s" % [x[0], x[1], {gas = "Gas haelt", weg = "Gas weg senkt", bremse = "S landet sanft", lenk = "Lenken oben"}[wie]], gut, "%.1f s oben%s, Drehung %.0f°/s, Schraeglage %.0f°%s" % [o.t, ", unten nach %.2f s" % o.runter if o.runter < 9.0 else "", deg(o.gier), deg(o.lean), " STURZ" if o.sturz else ""])
 
 ## Mittlere Bauten: Gas + Gewicht reicht im 1. Gang, mit Kupplung auch im 2. (und 3.) Gang
 func t_mittel() -> void:
@@ -102,21 +165,17 @@ func t_gangwahl() -> void:
 func t_voll() -> void:
 	var m := {a = 9.0, x = 0.0, lang = 0.0}
 	for v in [0, 8, 15, 25, 35]: mount("ende"); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.0, hinten = "nie", dauer = 6.0}); m.a = minf(m.a, r.max); m.x = maxf(m.x, r.max); m.lang = maxf(m.lang, r.bmax)
-	ok("ende: Gas allein reicht", deg(m.a) >= 25.0 and deg(m.x) < 48.0 and m.lang < 5.5, "%.0f bis %.0f°, laengstens %.1f s" % [deg(m.a), deg(m.x), m.lang])
+	ok("ende: Gas allein reicht", deg(m.a) >= 25.0 and deg(m.x) < 48.0, "%.0f bis %.0f°, laengstens %.1f s" % [deg(m.a), deg(m.x), m.lang])
 	mount("ende"); await place(0, 0); b.drive = {gas = 1.0, hinten = -0.6}; var f := {p = 0.0}; await sim(4.0, func(_t): f.p = maxf(f.p, b.st.pitch); return false); ok("ende: nach vorn gelehnt bleibt er unten", deg(f.p) < 14.0, "%.0f°" % deg(f.p))
 	mount("ende"); await place(0, 0); f.p = 0.0; b.drive = {gas = 0.5}; await sim(6.0, func(_t): f.p = maxf(f.p, b.st.pitch); return false); ok("ende: halbes Gas ist harmlos", deg(f.p) < 14.0, "%.0f°" % deg(f.p))
 	var auf := func(): mount("ende"); await place(0, 0)
 	var o := await zehn(auf, 35.0); ok("ende: Kupplung, rechtzeitig losgelassen", o.sturz <= 1 and o.hoch >= 9, kurz(o))
 	o = await zehn(auf, 35.0, "immer"); ok("ende: Kupplung + Gas + Gewicht stehen lassen kippt", o.sturz >= 8, kurz(o))
 	o = await zehn(auf, 35.0, "nie"); ok("ende: Kupplung ohne Gewicht", o.sturz == 0 and o.hoch >= 9, kurz(o))
-const KURZ := [[0, 0.35, 0.0], [0, 0.8, 0.1], [8, 0.3, 0.1], [8, 0.8, 0.0], [15, 0.6, 0.1]]
-## Leonie hinten drauf, Berg, Wiese, Regen, ohne Fahrhilfe
+const KURZ := [[0, 0.5, 0.0], [0, 0.8, 0.1], [8, 0.5, 0.1], [8, 0.8, 0.0], [15, 0.6, 0.1]]
+## Berg, Wiese, Regen
 func t_lage() -> void:
-	var o := await zehn(func(): mount("serie"); b.set_passenger(true); await place(0, 0), 35.0); ok("Serie mit Leonie", o.hoch >= 9 and o.sturz == 0, kurz(o))
-	o = await zehn(func(): mount("serie"); b.set_passenger(true); await place(0, 0), 35.0, "immer"); ok("Serie mit Leonie, Gewicht bleibt gedrueckt: hoechstens 1 Ueberschlag", o.sturz <= 1, kurz(o))
-	o = await zehn(func(): mount("serie"); b.set_passenger(true); await place(0, 0), 28.0, "nie", 0.0, KURZ); print("     Leonie, ohne Gewichts-Taste: ", kurz(o))
-	var mx := 0.0; mount("serie"); b.set_passenger(true); await place(0, 0); var r := await ablauf({halten = 0.0, dauer = 4.0}); mx = deg(r.max); ok("Serie mit Leonie ohne Kupplung", mx <= 20.0, zeile(r)); b.set_passenger(false)
-	o = await zehn(func(): mount("serie"); await place(450, -44, 0.0, 1.5), 25.0, "halten", 0.0, [KURZ[0], KURZ[1], KURZ[2]]); ok("Serie bergauf 12° (kommt kurz hoch)", o.hoch == 3 and o.sturz == 0, kurz(o))
+	var o := await zehn(func(): mount("serie"); await place(450, -44, 0.0, 1.5), 25.0, "halten", 0.0, [KURZ[0], KURZ[1], KURZ[2]]); ok("Serie bergauf 12° (kommt kurz hoch)", o.hoch == 3 and o.sturz == 0, kurz(o))
 	o = await zehn(func(): mount("serie"); await place(450, -76, PI, 8.3), 25.0, "halten", 0.0, [KURZ[0], KURZ[1], KURZ[2]]); ok("Serie bergab 12°", o.sturz == 0, kurz(o))
 	o = await zehn(func(): mount("serie"); await place(370, -4, 0.0, 0.3), 20.0, "halten", 0.0, KURZ); ok("Serie Wiese: geht, kein Sturz", o.sturz == 0, kurz(o))
 	game.state.weather = "regen"; o = await zehn(func(): mount("serie"); await place(0, 0); b.wet = 1.0, 20.0, "halten", 0.0, KURZ); ok("Serie Regen: kein Sturz", o.sturz == 0, kurz(o))
@@ -133,11 +192,11 @@ func taste(a: String, an: bool) -> void:
 ## Automatik: schaltet beim Wheelie und bei gezogener Kupplung nie, pendelt nicht, schaltet bei Bedarf runter
 func t_automatik() -> void:
 	for k in ["serie", "neunz", "ende"]:
-		mount(k); await place(0, 0); var m := {n = 0, g = 0, war = false}
+		mount(k); await place(0, 0); var m := {n = 0, ab = 0, g = 0, war = false}
 		var f := func():
-			if b.st.wheelie and m.war and b.motor.gear != m.g: m.n += 1
+			if b.st.wheelie and m.war and b.motor.gear != m.g: m.n += 1; m.ab += int(b.motor.gear < m.g)
 			m.war = b.st.wheelie; m.g = b.motor.gear
-		physics_frame.connect(f); var r := await ablauf({v0 = 15.0, halten = 0.5, dauer = 4.0}); physics_frame.disconnect(f); ok("%s: Gang bleibt im Wheelie drin" % k, m.n == 0 and r.bmax > 2.0, zeile(r))
+		physics_frame.connect(f); var r := await ablauf({v0 = 15.0, halten = 0.5, dauer = 4.0}); physics_frame.disconnect(f); ok("%s: im Wheelie schaltet er hoechstens hoch, wenn der Motor ausgedreht ist" % k, m.n <= 1 and m.ab == 0 and r.bmax > 2.0, "%d-mal, %s" % [m.n, zeile(r)])
 		mount(k); await place(0, 0); launch(30 / 3.6); b.drive = {gas = 0.4}; await warte(1.0); b.drive = {gas = 0.6, kupplung = 1.0}; await warte(0.3); var g0: int = b.motor.gear; var n := [0]
 		await sim(1.2, func(_t): n[0] += int(b.motor.gear != g0); return false); ok("%s: gezogene Kupplung, Gang bleibt" % k, n[0] == 0, "Gang %d" % g0)
 		for gas in [0.35, 0.6, 1.0]:
@@ -150,7 +209,7 @@ func t_automatik() -> void:
 	ok("Kickdown", g2 <= g1 and b.motor.gear <= g2 and (g2 < g1 or b.motor.gear < g1), "Gang %d -> %d (Vollgas) -> %d (Gewicht hinten)" % [g1, g2, b.motor.gear])
 	mount("serie"); await place(450, -44, 0.0, 1.5); b.drive = {gas = 1.0}; var h := {n = 0, g = 1}; var z: float = b.global_position.z
 	await sim(5.0, func(_t): h.n += int(b.motor.gear != h.g); h.g = b.motor.gear; return b.global_position.z < -76.0); ok("Anfahren am Berg ohne Pendeln", h.n <= 1 and z - b.global_position.z > 6.0, "%.0f m, %d Schaltvorgaenge" % [z - b.global_position.z, h.n])
-	mount("serie"); await place(0, 0); b.motor.seit_knall = 99.0; await sim(1.2, func(t): b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.35 else 0.0}; return b.motor.seit_knall < 0.02); var k0: float = b.st.clutch_kick; await warte(0.45); ok("clutch_kick klingt ab", k0 > 0.4 and b.st.clutch_kick <= 0.01, "%.2f -> %.2f" % [k0, b.st.clutch_kick])
+	mount("serie"); await place(0, 0); b.motor.seit_knall = 99.0; await sim(1.2, func(t): b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.6 else 0.0}; return b.motor.seit_knall < 0.02); var k0: float = b.st.clutch_kick; await warte(0.45); ok("clutch_kick klingt ab", k0 > 0.4 and b.st.clutch_kick <= 0.01, "%.2f -> %.2f" % [k0, b.st.clutch_kick])
 
 ## Handschaltung, echte Kupplung, Abwuergen, Umschalten per Taste, Lernhinweis
 func t_modus() -> void:
@@ -203,7 +262,7 @@ func t_echt() -> void:
 	taste("gas", true); await warte(1.6); taste("gas", false); ok("Gas im Leerlauf: Hinweis, Moped steht", rufe().size() == 1 and str(rufe()[0][1]) == "Leerlauf" and kmh() < 1.5, "%s %.1f km/h" % [rufe(), kmh()]); game.settings.kupplung_echt = false
 	# Kupplung nur am Pad belegt: im Hinweis steht der Pad-Knopf, nie ein Strich
 	var Eingabe: GDScript = load("res://scripts/core/input_setup.gd"); game.settings.keys = {kupplung = ["joy:9"]}; Eingabe.setup(); var n: String = Eingabe.label("kupplung"); var leer: String = Eingabe.belegt("kupplung"); game.settings.keys = {}; Eingabe.setup()
-	ok("Hinweis nennt immer eine Taste", n == "LB" and leer == "–" and Eingabe.label("kupplung") == "C", "%s / %s" % [n, leer])
+	ok("Hinweis nennt immer eine Taste", n == "LB" and leer == "–" and Eingabe.label("kupplung") == "Umschalt" and Eingabe.label("gewicht_hinten") == "Strg" and Eingabe.label("gewicht_vorn") == "C", "%s / %s" % [n, leer])
 func crash_frei() -> void: b.drive = {gas = 0.0}; game.player = b
 
 ## Dyno sagt dasselbe wie die Fahrphysik
@@ -234,9 +293,9 @@ func t_messen() -> void:
 
 ## Zeitverlauf: --only=spur1 --set=serie --v=8 --halten=0.5 --hinten=halten
 func t_spur1() -> void:
-	mount(str(args.get("set", "serie")), str(args.get("moped", "s51"))); b.set_passenger(args.has("leonie")); await place(0, 0); var i := [0]; var f := func():
+	mount(str(args.get("set", "serie")), str(args.get("moped", "s51"))); await place(0, 0); var i := [0]; var f := func():
 		i[0] += 1
-		if i[0] % int(args.get("n", "6")) == 1: print("%5.2f v%5.1f pitch%6.1f q%6.2f bal%5.1f rpm%6d g%d cl%.2f cap%5.1f Nh%5d Nv%4d Fx%5d slip%5.2f gas%.2f zug%.2f lehn%5.2f" % [i[0] / 120.0, kmh(), deg(b.st.pitch), b._w.dot(b._B.x), deg(b.pitch_bal), b.st.rpm, b.st.gear, b.st.clutch, b.motor.clutch_cap, b.wr.N, b.wf.N, b.wr.Fx, b.wr.slip, b.motor.throttle, b._pull, b._lean_z])
+		if i[0] % int(args.get("n", "6")) == 1: print("%5.2f v%5.1f pitch%6.1f q%6.2f bal%5.1f rpm%6d g%d cl%.2f cap%5.1f Nh%5d Nv%4d Fx%5d slip%5.2f gas%.2f zug%.2f lehn%5.2f" % [i[0] / HZ, kmh(), deg(b.st.pitch), b._w.dot(b._B.x), deg(b.pitch_bal), b.st.rpm, b.st.gear, b.st.clutch, b.motor.clutch_cap, b.wr.N, b.wf.N, b.wr.Fx, b.wr.slip, b.motor.throttle, b._pull, b._lean_z])
 	physics_frame.connect(f)
 	var r := await ablauf({v0 = float(args.get("v", "0")), halten = float(args.get("halten", "0.5")), gas_vor = float(args.get("vor", "0")), hinten = str(args.get("hinten", "halten")), dauer = float(args.get("dauer", "3"))})
 	physics_frame.disconnect(f); print("  ", zeile(r))

@@ -20,12 +20,13 @@ func aktualisiere(b: Node3D, dt: float) -> void:
 	for m in _mat: m.set_shader_parameter("px", 1.0 / _zoom)
 	_auf.queue_redraw(); _ring.queue_redraw()
 func _am_rand(p: Vector2, rand: float) -> Vector2: var d := p - Vector2(r, r); return Vector2(r, r) + d.limit_length(r - rand)
+var _wichtig: Array[Dictionary] = []; var _orte_t := 0.0
 func _marken() -> void:
 	if _b == null: return
 	if weg.size() > 1: var q := _x * weg; _auf.draw_polyline(q, Color(0, 0, 0, .55), 9.0, true); _auf.draw_polyline(q, ziel_farbe, 5.0, true)
 	var m := Vector2(r, r)
-	for o in Orte.liste():
-		if not o.wichtig: continue
+	if _t >= _orte_t or _t < _orte_t - 2.0: _orte_t = _t + 1.0; _wichtig = Orte.liste().filter(func(o: Dictionary) -> bool: return o.wichtig)          # einmal je Sekunde reicht
+	for o in _wichtig:
 		var p: Vector2 = _x * o.pos; if p.distance_to(m) > r + 8.0: continue
 		_punkt(p, str(o.symbol), o.farbe, 11.5)
 	for w in streifen(): var p := _am_rand(_x * Vector2(w.global_position.x, w.global_position.z), 13.0); if (_x * Vector2(w.global_position.x, w.global_position.z)).distance_to(m) < r * 1.35: var an := fmod(_t, .5) < .25 and not Stil.ruhig; _auf.draw_circle(p, 9.5, Color(0, 0, 0, .6), true, -1, true); _auf.draw_circle(p, 7.5, Stil.POLIZEI if not an else Color("#bcd3ff"), true, -1, true); Sym.male(_auf, "polizei", p, 11, Color.WHITE if not an else Stil.POLIZEI)

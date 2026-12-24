@@ -16,6 +16,7 @@ class Fuss extends RefCounted:
 	var f: Leute.Figur; var weg := 0; var ri := 1; var s := 0.0; var l := 1.0; var v := 1.3; var tempo := 0.0; var seite := 0.0; var seite_z := 0.0
 	var st := GEHEN; var t := 0.0; var p := Vector3.ZERO; var gier := 0.0; var gier_z := 0.0; var y_z := 0.0; var pruef := 0.0; var fahrbahn := false
 	var naechst := -1; var luecke := 0.0; var lv := Vector2.ZERO; var lb := Vector2.ZERO                          ## Weg ueber die Strasse zum naechsten Gehweg
+	var sp_w := -1; var sp_i := 0; var sp_a := 0.0; var sp_l := 0.0; var sp_r := Vector2.ZERO; var rest := 0.0          ## gemerktes Wegstueck (Weg, Nummer, Anfang, Laenge, Richtung); gesammelte Zeit
 	var spr_v := Vector2.ZERO; var spr_b := Vector2.ZERO; var partner: Fuss = null; var jogger := false; var bild := 0.0
 var leben: Node = null
 var leute: Array[Fuss] = []
@@ -45,6 +46,15 @@ func _ort(w: int, s: float) -> Array:           ## [Ort, Richtung]
 		if s <= d: break
 		s -= d; i += 1
 	var r := g[i + 1] - g[i]; var q := r.length(); r = r / maxf(q, .001); return [g[i] + r * clampf(s, 0.0, q), r]
+## Wie _ort, aber merkt sich das Wegstueck des Fussgaengers: kein Suchen vom Anfang, keine neue Liste
+func _ort_f(f: Fuss) -> Vector2:                ## Ort; die Richtung steht danach in f.sp_r
+	var g: PackedVector2Array = leben.netz.gang
+	if f.sp_w != f.weg or f.s < f.sp_a or f.s > f.sp_a + f.sp_l:
+		var x: Array = leben.netz.wege[f.weg]; var i := int(x[0]); var e := i + int(x[1]) - 1; var s := f.s; var a := 0.0; var d := g[i].distance_to(g[i + 1])
+		while i < e - 1 and s > d: s -= d; a += d; i += 1; d = g[i].distance_to(g[i + 1])
+		f.sp_w = f.weg; f.sp_i = i; f.sp_a = a if a > 0.0 else -1e9; f.sp_l = d if a > 0.0 else 1e9 + d; f.sp_r = (g[i + 1] - g[i]) / maxf(d, .001)
+		if i >= e - 1: f.sp_l = 3e9
+	var a0 := maxf(f.sp_a, 0.0); return g[f.sp_i] + f.sp_r * clampf(f.s - a0, 0.0, g[f.sp_i].distance_to(g[f.sp_i + 1]))
 func _boden(p: Vector2, y := INF) -> float: return leben.netz.boden.ground_y(p.x, p.y, y) if leben.netz.boden else 0.0
 
 func _belebt(p: Vector2) -> float:
@@ -109,7 +119,8 @@ func schritt(dt: float, kam: Vector3, blick: Vector3) -> void:
 	for i in range(leute.size() - 1, -1, -1):
 		var f := leute[i]; f.pruef -= dt
 		if f.pruef <= 0.0: f.pruef += .12 if f.p.distance_squared_to(kam) < 3600.0 else .3; _denken(f)
-		_bewegen(f, dt)
+		f.rest += dt; var e2 := f.p.distance_squared_to(kam); var takt := 0.0 if e2 < 1600.0 or f.st == SPRUNG else (.03 if e2 < 4900.0 else .06)          # nah jedes Bild, ab 40 m 30-mal, ab 70 m 15-mal je Sekunde
+		if f.rest >= takt: _bewegen(f, f.rest); f.rest = 0.0
 		if f.fahrbahn or f.st == SPRUNG: fuss.append([Vector2(f.p.x, f.p.z), Vector2(-sin(f.gier), -cos(f.gier)) * f.tempo, f.p.y])
 
 func _gefahr(f: Fuss) -> Vector2:                ## Ausweichrichtung oder ZERO
@@ -187,7 +198,7 @@ func _bewegen(f: Fuss, dt: float) -> void:
 				f.s += f.tempo * dt; r = (f.lb - f.lv).normalized(); neu = f.lv + r * minf(f.s, f.luecke)
 				if f.s >= f.luecke: f.weg = f.naechst % _lang.size(); f.ri = 1 if f.naechst < _lang.size() else -1; f.l = _lang[f.weg]; f.s = 0.0 if f.ri > 0 else f.l; f.naechst = -1; f.fahrbahn = false
 			else:
-				f.s += f.tempo * dt * f.ri; var o := _ort(f.weg, f.s); r = o[1] * f.ri; neu = o[0]
+				f.s += f.tempo * dt * f.ri; neu = _ort_f(f); r = f.sp_r * f.ri
 				if f.s >= f.l and f.ri > 0 or f.s <= 0.0 and f.ri < 0: _weiter(f, neu)
 			f.gier_z = atan2(-r.x, -r.y); var ziel := neu + Vector2(-r.y, r.x) * f.seite; neu = p.lerp(ziel, minf(1.0, dt * 5.0)) if p.distance_squared_to(ziel) < 4.0 else ziel
 			if f.jogger and f.f.c != "rennen": f.f.clip("rennen")

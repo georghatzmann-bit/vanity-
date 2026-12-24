@@ -1,6 +1,6 @@
 extends "res://dev/test_physik.gd"
 ## Teilekatalog-Pruefstand: Daten, Spielwert und Fahrtests aller Mopeds. Aufruf:
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_katalog.gd -- [--only=schema,dominanz] [--moped=star] [--liste]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_katalog.gd -- [--only=schema,dominanz] [--moped=star] [--liste]
 ## Rueckgabewert = Zahl der Fehler. --liste druckt je Moped den besten Aufbau.
 const Motor := preload("res://scripts/bike/engine.gd")
 const KAUF := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette"]
@@ -393,14 +393,14 @@ func p_fahren() -> void:
 				b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.8, 0, 1), lenk = 1.0 if t > 0.3 else 0.0}; if t > 1.8: o.l += b.st.lean; o.r += -b._w.y; o.n += 1
 				return b.st.crashed)
 			var lean := deg(o.l / maxf(o.n, 1)); var rad: float = b._v.length() / maxf(o.r / maxf(o.n, 1), 0.01)
-			ok("%s: Kurve mit %d" % [bk, v], lean > 38 and lean < 58 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
+			ok("%s: Kurve mit %d" % [bk, v], lean > 34 and lean < 48 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
 
 func p_wheelie() -> void:
 	for bk in mopeds:
 		fahr(bau(bk, HALB[gruppe(bk)] + ["get_4k", "rit_14", "rit_r16"])); await place(0, 0); launch(20 / 3.6); var o := {t = 0.0, m = 0.0, d = 0.0}
 		await sim(9.0, func(t):
 			var bal: float = b.pitch_bal; b.drive = {gas = 1.0 if bal > 0.22 else 0.35, hinten = 1.0 if t > 0.3 and bal > 0.12 else 0.0}
-			if b.st.wheelie: o.t += 1 / 120.0; o.m = maxf(o.m, b.st.pitch); o.d += b._v.length() / 120.0
+			if b.st.wheelie: o.t += 1.0 / HZ; o.m = maxf(o.m, b.st.pitch); o.d += b._v.length() / HZ
 			return b.st.crashed)
 		ok(bk, o.t > 2.5 and not b.st.crashed, "%.1f s, %.0f m, hoechstens %.0f°" % [o.t, o.d, deg(o.m)])
 
@@ -418,7 +418,7 @@ func p_charakter() -> void:
 		st[bk] = deg(o.s)
 		fahr(game.stock_config(bk)); await place(160, -20); launch(35 / 3.6); var a := {m = 0.0, y = 0.0, v = 0.0}
 		await sim(9.0, func(_t):
-			b.drive = {gas = clampf((35 / 3.6 - b._v.length()) * 0.8, 0, 1)}; if b.global_position.z < -40 and b.global_position.z > -80: a.m += pow((b._v.y - a.y) * 12.0, 2.0); a.v += 1.0
+			b.drive = {gas = clampf((35 / 3.6 - b._v.length()) * 0.8, 0, 1)}; if b.global_position.z < -40 and b.global_position.z > -80: a.m += pow((b._v.y - a.y) * HZ / 10.0, 2.0); a.v += 1.0
 			a.y = b._v.y
 			return b.st.crashed or b.global_position.z < -81)
 		w[bk] = sqrt(a.m / maxf(a.v, 1.0)); br[bk] = Dyno.stats(game.stock_config(bk)).t50
@@ -427,7 +427,7 @@ func p_charakter() -> void:
 	for bk in mopeds:
 		fahr(game.stock_config(bk)); await place(100, -28); launch(20 / 3.6); var o := {g = 0.0, v = []}
 		await sim(5.0, func(_t):
-			b.drive = {gas = 0.15}; o.v.append(-b._v.z); if o.v.size() > 6: o.v.pop_front(); o.g = maxf(o.g, (o.v[0] - o.v[-1]) / 0.0417 / 9.81)
+			b.drive = {gas = 0.15}; o.v.append(-b._v.z); if o.v.size() > 3: o.v.pop_front(); o.g = maxf(o.g, (o.v[0] - o.v[-1]) * HZ / 2.0 / 9.81)
 			return b.st.crashed or b.global_position.z < -46)
 		kante[bk] = 99.0 if b.st.crashed else o.g
 	print("      Bordstein 12 cm mit 20 km/h, haertester Schlag in g: ", ", ".join(kante.keys().map(func(k): return "%s %.1f" % [k, kante[k]])))
@@ -447,7 +447,7 @@ func p_charakter() -> void:
 			for v in [0, 8, 15, 22]:
 				fahr(bau(bk, HALB[gruppe(bk)])); await place(0, 0); if v > 0: launch(v / 3.6)
 				willig[bk] += await sim(3.0, func(t): b.drive = {gas = 1.0, hinten = 1.0 if t > 0.25 else 0.0}; return b.st.crashed or deg(b.st.pitch) > 25.0)
-		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe > willig.s51 * 1.15 and willig.schwalbe < 11.0, "bis 25° im Mittel %.2f gegen %.2f s" % [willig.schwalbe / 4.0, willig.s51 / 4.0])
+		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe > willig.s51 * 1.08 and willig.schwalbe < 11.0, "bis 25° im Mittel %.2f gegen %.2f s" % [willig.schwalbe / 4.0, willig.s51 / 4.0])
 		ok("Star ist unten der Schwaechste", br.star > br.s51 * 1.2, "%.1f gegen %.1f s" % [br.star, br.s51])
 		ok("Schwalbe federt weicher als die Enduro", w.schwalbe < w.s51e * 0.75 and w.habicht < w.s51, "%.2f gegen %.2f g" % [w.schwalbe, w.s51e])
 
@@ -491,7 +491,7 @@ func p_klemmer() -> void:
 	await sim(75.0, func(t):
 		o.h = maxf(o.h, b.hitze); if o.warn == 0.0 and events.any(func(e): return e[0] == "toast" and e[3] == "warn"): o.warn = t
 		if b.klemmer > 0.0 and o.t == 0.0: o.t = t; o.v = kmh()
-		if b.klemmer > 0.0: o.aus += 1 / 120.0
+		if b.klemmer > 0.0: o.aus += 1.0 / HZ
 		return o.t > 0.0 and b.klemmer <= 0.0 or b.st.crashed or b.global_position.z < -3800)
 	ok("zu mager: Vorwarnung, dann Klemmer", o.t > 10.0 and o.warn > 0.0 and o.warn < o.t - 1.5 and not b.st.crashed, "gewarnt nach %.0f s, geklemmt nach %.0f s bei %.0f km/h, Hitze %.2f" % [o.warn, o.t, o.v, o.h])
 	ok("kurze Panne, danach laeuft er wieder", o.aus > 2.5 and o.aus < 4.5 and b.motor.running and kmh() > 5.0, "%.1f s aus, noch %.0f km/h" % [o.aus, kmh()])

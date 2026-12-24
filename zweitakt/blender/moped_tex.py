@@ -61,22 +61,24 @@ def dekor(name):
     Image.new('RGBA',(256,256),(255,255,255,0)).save(OUT+name);stub(name)
 def sreihe():dekor_sreihe('dekor_s51.png');dekor_sreihe('dekor_s50.png','50','S50','S50',(84,150,228),saat=11);dekor_sreihe('dekor_s51e.png','51','E','E',(240,226,158),'ENDURO',saat=19)
 # ---------------------------------------------------------------- Tacho: links bis 100, rechts bis 160 km/h
-def tacho():
-    S=2;N=1024*S;im=Image.new('RGB',(2*N,N),(9,9,10))
+def tacho(name='tacho.png',hell=False):
+    """hell = elfenbeinfarbenes Zifferblatt mit schwarzer Teilung (Schwalbe), ohne Schriftzug"""
+    S=2;N=1024*S;GR=(226,219,197) if hell else (9,9,10);im=Image.new('RGB',(2*N,N),GR)
     for j,(vm,st) in enumerate(((100,10),(160,20))):
-        l=Image.new('RGB',(N,N),(9,9,10));d=ImageDraw.Draw(l);c=N/2;R=N/2;W=(232,232,222);G=(90,200,140)
+        l=Image.new('RGB',(N,N),GR);d=ImageDraw.Draw(l);c=N/2;R=N/2;W=(24,23,21) if hell else (232,232,222);G=(90,200,140)
         P=lambda r,a:(c+r*R*math.sin(rad_(a)),c-r*R*math.cos(rad_(a)));rad_=math.radians
         d.ellipse([c-.985*R,c-.985*R,c+.985*R,c+.985*R],outline=(70,70,70),width=int(.008*R));A=lambda v:-130+260*v/vm
         for v in range(0,vm+1,2 if vm==100 else 5):
             big=v%st==0;mid=v%(st//2)==0;a=A(v);d.line([P(.94,a),P(.80 if big else .85 if mid else .885,a)],fill=(225,60,30) if v in(50,) and big else W,width=int((.022 if big else .013 if mid else .008)*R))
         f=ImageFont.truetype(BLACK,int(.135*R))
         for v in range(0,vm+1,st):d.text(P(.67,A(v)),str(v),font=f,fill=W,anchor='mm')
-        d.text((c,c-.30*R),'km/h',font=ImageFont.truetype(XB,int(.088*R)),fill=W,anchor='mm');d.text((c,c+.66*R),'ZWEITAKT',font=ImageFont.truetype(BLI,int(.082*R)),fill=(190,190,182),anchor='mm')
+        d.text((c,c-.30*R),'km/h',font=ImageFont.truetype(XB,int(.088*R)),fill=W,anchor='mm')
+        if not hell:d.text((c,c+.66*R),'ZWEITAKT',font=ImageFont.truetype(BLI,int(.082*R)),fill=(190,190,182),anchor='mm')
         # Zaehlwerk
         b=[c-.27*R,c+.30*R,c+.27*R,c+.46*R];d.rounded_rectangle(b,int(.02*R),fill=(3,3,3),outline=(120,120,115),width=int(.008*R));z='07129'
-        for i,q in enumerate(z+'6'):x=c-.27*R+(i+.5)*.09*R;d.rectangle([x-.040*R,c+.318*R,x+.040*R,c+.442*R],fill=(22,22,22) if i<5 else (222,222,212));d.text((x,c+.38*R),q,font=ImageFont.truetype(XB,int(.105*R)),fill=W if i<5 else (190,30,20),anchor='mm')
+        for i,q in enumerate(z+'6'):x=c-.27*R+(i+.5)*.09*R;d.rectangle([x-.040*R,c+.318*R,x+.040*R,c+.442*R],fill=(22,22,22) if i<5 else (222,222,212));d.text((x,c+.38*R),q,font=ImageFont.truetype(XB,int(.105*R)),fill=(232,232,222) if i<5 else (190,30,20),anchor='mm')
         d.ellipse([c-.05*R,c-.52*R,c+.05*R,c-.42*R],fill=(20,60,150));im.paste(l,(j*N,0))
-    im.resize((2048,1024),Image.LANCZOS).save(OUT+'tacho.png');stub('tacho.png')
+    im.resize((2048,1024),Image.LANCZOS).save(OUT+name);stub(name)
 def schild():
     S=2;N=512*S;im=Image.new('RGB',(N,N),(226,226,220));d=ImageDraw.Draw(im);B=(14,14,16);d.rounded_rectangle([N*.025,N*.025,N*.975,N*.975],int(N*.055),outline=B,width=int(N*.018))
     def fit(t,y,w,h):
@@ -109,4 +111,4 @@ def kegel():
     n=256;y,x=np.mgrid[0:n,0:n]/(n-1)*2-1;r=np.sqrt(x*x+y*y);cut=1/(1+np.exp(-(y+.10+.10*np.clip(-x,0,1)-.0)*16));I=np.exp(-(x/.62)**2*1.3)*np.exp(-((y-.10)/.42)**2)*1.0+.35*np.exp(-(r/.75)**2);st=1+.10*np.sin(x*60)*np.exp(-r);I=I*(cut*.92+.08)*st*(1-np.clip((r-.8)/.19,0,1))
     v=np.clip(I/I.max(),0,1)**.9;Image.fromarray((np.stack([v,v*.97,v*.90],2)*255).astype(np.uint8)).save(OUT+'kegel.png');stub('kegel.png')
 if __name__=='__main__':
-    kegel();detail();tacho();schild();sreihe();dekor('dekor_schwalbe.png');print(os.listdir(OUT))
+    kegel();detail();tacho();tacho('tacho_hell.png',True);schild();sreihe();dekor('dekor_schwalbe.png');print(os.listdir(OUT))

@@ -1,9 +1,8 @@
 extends RefCounted
-## Preise und Nachtangebote der Spätschicht (22 bis 5 Uhr), Schraub-Handlung.
+## Preise und Nachtangebote der Spätschicht (22 bis 5 Uhr).
 ##   angebote() -> Array                 [{id, wer, art: "teil"|"heil"|"fein", slot, titel, text, alt, preis, teil}] je Person höchstens eins, gilt die ganze Nacht
 ##   annehmen(id) -> bool                bezahlen, die Person schraubt sichtbar, danach ist es drin (auch wenn man vorher losfährt)
 ##   zeige(i = 0)                        Angebote als Dialog durchblättern (ui.gd frage)
-##   schrauben(slot, wohin) -> float     Einbau zum Mitmachen (ui/schraube.gd), 0..1; nur ein kleiner Bonus, nie eine Strafe
 ##   abbrechen()                         offene Arbeit sofort fertig machen
 ## Speicher: Game.state.spaet_nacht = {nacht: int, weg: [ids], gezeigt: bool, wahl: {moped/person: Teil-ID}} (einmal gewürfelt bleibt es die Nacht über gleich)
 const TOPF := {toni = ["zylinder", "kolben", "kurbelwelle", "kopf", "kupplung", "getriebe", "ritzel", "kette", "primaer"], jessi = ["vergaser", "luftfilter", "zuendung", "kerze", "membran", "scheinwerfer", "ruecklicht", "blinker", "hupe", "unterlicht"], olaf = ["auspuff", "kruemmer", "reifen", "felgen", "gabel", "daempfer", "bremsen", "sitzbank", "lenker"]}
@@ -83,11 +82,3 @@ func zeige(i := 0) -> void:
 	i = posmod(i, L.size()); var a: Dictionary = L[i]; s.set_meta("was", a.titel); if i == 0: s.spruch(a.wer, "angebot")
 	var K := [["Nehmen für %d €" % a.preis, "haupt", func() -> void: annehmen(a.id)]]; if L.size() > 1: K.append(["Nächstes", "normal", func() -> void: zeige.call_deferred(i + 1)])
 	K.append(["Später", "leise", Callable()]); ui.frage("%s: %s" % [NAME[a.wer], a.titel], "%s\n\nSonst %d €, heute Nacht %d €. Du hast %d €." % [a.text, a.alt, a.preis, int(Game.state.get("money", 0))], K)
-
-func schrauben(slot: String, wohin: Node) -> float:
-	var S := load("res://scripts/ui/schraube.gd") as GDScript; if S == null or not s.is_inside_tree(): return 0.0
-	var v := _pannen(); var titel: String = v.slot_name(slot) if v else slot.capitalize(); var lage: CanvasLayer = null
-	if wohin == null: lage = CanvasLayer.new(); lage.layer = 24; s.add_child(lage); wohin = lage
-	var x: Control = S.new(titel, "selbst", 2.4); wohin.add_child(x); var g: float = await x.fertig; x.queue_free(); if lage: lage.queue_free()
-	if g >= .6 and is_instance_valid(s): s.spruch(s.zustaendig(slot), "gut_geschraubt")
-	return g

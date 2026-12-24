@@ -47,4 +47,4 @@ func _nimm(i: int) -> void:
 	if n >= K.size(): m.zahle(500, "Alle 30 Zündkerzen", "fund"); Events.toast.emit("Alle 30 Zündkerzen!", "500 € und der Titel „Zündmeister“ gehören dir.", "epic")
 	elif frei != "": Events.toast.emit("Chaos-Schalter frei: " + frei, "%d von 30 Zündkerzen. Schalten kannst du an der Zehntscheune." % n, "epic")
 	else: Events.toast.emit("Goldene Zündkerze", "%d von 30. Nächster Tipp: %s" % [n, hinweis()], "ok")
-	m.leonie.sag("kerze"); Game.save()
+	Game.save()

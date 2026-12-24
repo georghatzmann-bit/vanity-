@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pruefstand fuer das Geld-Modul (ohne Grafik). Aufruf:
 ##   cd game && godot --headless --path . --script res://dev/test_jobs.gd -- [--only=arten,orte,...] [--n=300]
-## Teile: arten orte geld speichern abbruch wechsel uhr kunden markt wetten sammeln sponsor tages betrieb spaet recht handy wirtschaft
+## Teile: arten orte geld speichern abbruch ziele zufall wechsel uhr kunden markt wetten sammeln sponsor tages betrieb spaet recht handy wirtschaft
 ## Jede Pruefung druckt OK/FEHLER; Rueckgabewert = Zahl der Fehler. Der echte Spielstand wird gesichert und danach zurueckgelegt.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -20,7 +20,7 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); ev = root.get_node("Events"); geo = root.get_node("Geo"); _hatte = FileAccess.file_exists(g.SAVE); if _hatte: _save = FileAccess.get_file_as_bytes(g.SAVE)
 	ev.toast.connect(func(a: String, b: String, k: String): toasts.append([a, b, k])); g.in_menu = false
-	var all := ["arten", "orte", "geld", "speichern", "abbruch", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "spaet", "recht", "handy", "wirtschaft"]
+	var all := ["arten", "orte", "geld", "speichern", "abbruch", "ziele", "zufall", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "spaet", "recht", "handy", "wirtschaft"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
@@ -112,7 +112,8 @@ func t_orte() -> void:
 	j.spaet.fach().entdeckt = true; for k in ["toni", "jessi", "olaf"]: j.spaet.fach().vertrauen[k] = 60
 	var cw := {}; var cn := 99; for tag in 8: for h in [2.0, 6.5, 10.0, 13.0, 16.0, 20.0, 23.0]: j.z().tag = tag + 1; g.state.hour = h; var c: Array = j.board().filter(func(o: Dictionary): return o.crew != ""); cn = mini(cn, c.size()); for o: Dictionary in c: cw[o.art] = int(cw.get(o.art, 0)) + 1
 	ok("Spaetschicht: immer ein bis zwei Auftraege dazu", cn >= 1 and cw.size() == 4, "mindestens %d, %s" % [cn, str(cw)])
-	neu(0); g.state.hour = 10.0; j.board(); var t1 := Time.get_ticks_usec(); j._brett_key = ""; j._merk.clear(); j.board(); ok("Brett neu bauen schnell genug", Time.get_ticks_usec() - t1 < 160000, "%d ms auf einmal" % ((Time.get_ticks_usec() - t1) / 1000))
+	neu(0); g.state.hour = 10.0; j.board(); var am := 9999999; for lauf in 4: var t1 := Time.get_ticks_usec(); j._brett_key = ""; j._merk.clear(); j.board(); am = mini(am, Time.get_ticks_usec() - t1)
+	ok("Brett neu bauen schnell genug", am < 160000, "%d ms auf einmal (bester von 4, der Rechner hat oft noch anderes zu tun)" % (am / 1000))
 	g.state.hour = 13.0; var soll: Array = []; var schlimm_t := 0; var bilder := 0; j._merk.clear(); while bilder < 60 and int(j.z().brett.get("tz", -1)) != j.tageszeit() or j._fehlt: var t2 := Time.get_ticks_usec(); j.takt(DT); schlimm_t = maxi(schlimm_t, Time.get_ticks_usec() - t2); bilder += 1
 	soll = j._brett.map(func(o: Dictionary): return o.id); j._brett_key = ""; j._merk.clear(); ok("Brett in Haeppchen = Brett auf einmal", soll == j.board().map(func(o: Dictionary): return o.id) and bilder > 2, "%d Bilder, hoechstens %d ms je Bild" % [bilder, schlimm_t / 1000])
 	var klein: Array = j.board().filter(func(o: Dictionary): return not o.dabei); ok("Neuling: hoechstens ein Angebot zu gross", klein.size() <= 1)
@@ -167,12 +168,73 @@ func t_speichern() -> void:
 func t_abbruch() -> void:
 	neu(200); var o: Dictionary = j.board()[0]; ok("annehmen", j.accept(o.id)); ok("zweiter geht nicht", not j.accept(j.board()[1].id)); var w := int(g.state.money); j.cancel(); ok("Abbruch vor dem Abholen kostet nichts", j.ruf == 200 and int(g.state.money) == w and j.current.is_empty())
 	var o2 := {}; for s in 9: o2 = j.angebot("pizza", 10 + s, "A1"); if not o2.is_empty(): break
-	j.start_auftrag(o2); fahre(Strecke.route(ort(), ziel()).pts, 12.0); warte(3.0); ok("geladen", j.current.geladen); j.cancel(); ok("Abbruch mit Ware kostet etwas Ruf", j.ruf < 200 and j.ruf > 180, str(j.ruf)); ok("wieder frei", j.accept(j.board()[1].id)); j.cancel()
+	j.start_auftrag(o2); fahre(Strecke.route(ort(), ziel()).pts, 12.0); warte(3.0); ok("geladen", j.current.geladen); j.cancel(); ok("Abbruch mit Ware kostet auch nichts", j.ruf == 200 and int(g.state.money) == w, str(j.ruf)); ok("wieder frei", j.accept(j.board()[1].id)); j.cancel()
 	j.start_auftrag(o2); fahre(Strecke.route(ort(), ziel()).pts, 12.0); warte(3.0); var t := 0.0; while not j.z().lauf.is_empty() and t < 2000.0: j.takt(.5); t += .5
 	ok("Zeit laeuft ab", j.letztes.sterne == 0 and t < float(o2.zeit) * 1.8, j.letztes.spruch); toasts.clear(); j.start_auftrag(o2); g.in_menu = true; g.state = g.new_state(); g.in_menu = false; j._pruefe_stand(); ok("neues Spiel raeumt auf", j.current.is_empty() and j.ruf == 0)
 	neu(500); for s in 9: o2 = j.angebot("torte", 10 + s, "A1"); if not o2.is_empty(): break
 	j.start_auftrag(o2); fahre(Strecke.route(ort(), ziel()).pts, 12.0); warte(3.0); for k in 4: ev.crash.emit(9.0, p.global_position); j.takt(DT)
 	ok("Torte uebersteht vier Stuerze nicht", j.z().lauf.is_empty() and j.letztes.sterne == 0, j.letztes.spruch)
+
+## Was nach einem Auftrag noch in der Welt haengt
+func spuren() -> Dictionary:
+	for i in 3: await process_frame
+	var sig := 0; var fremd := func(o: Object) -> bool: return o is Node and (o == j.wetten or j.wetten.is_ancestor_of(o))      # wartende Wettgegner kommen und gehen mit der Entfernung
+	for s: Dictionary in ev.get_signal_list(): for c: Dictionary in ev.get_signal_connection_list(s.name): if not fremd.call(c.callable.get_object()): sig += 1
+	return {kinder = j.get_child_count(), marken = get_nodes_in_group("weltmarken").filter(func(n: Node) -> bool: return not fremd.call(n)).size(), signale = sig, zeitgeber = root.find_children("*", "Timer", true, false).size(), moped = str(p.cfg.get("bike", g.state.current))}
+## Jede Auftragsart: annehmen -> Ziel da, Weg da, erreichbar; springt nach jedem Halt weiter; in jedem Schritt abbrechen -> alles weg, nichts verloren
+func t_ziele() -> void:
+	var schlecht := []; var arten := 0; var schritte := 0; var j_meta := true
+	for a: String in load("res://scripts/jobs/arten.gd").ARTEN:
+		neu(1600, 3000); j.set_meta("marken", j_meta); var o := {}; for s in 12: o = j.angebot(a, 10 + s, "Z%d" % s); if not o.is_empty(): break
+		if o.is_empty(): continue
+		arten += 1; j.takt(DT); var vor: Dictionary = await spuren(); var n: int = 0
+		for bis in 6:                                                                              # bis zu diesem Halt fahren, dann abbrechen
+			var ruf: int = j.ruf; var geld := int(g.state.money); var serie := int(j.z().serie); j.start_auftrag(o); if j.z().lauf.is_empty(): schlecht.append(a + " startet nicht"); break
+			n = maxi(n, (j.z().lauf.stopps as Array).size()); var alt := Vector2.INF
+			for k in bis + 1:
+				if j.z().lauf.is_empty(): break
+				j.takt(.2); var c: Dictionary = j.current; schritte += 1; if c.ziel == alt and k > 0: schlecht.append("%s Halt %d Ziel springt nicht weiter" % [a, k])
+				alt = c.ziel; if c.ziel_name == "" or c.ziel.distance_to(ziel()) > .5: schlecht.append("%s Halt %d ohne Ziel" % [a, k])
+				if (c.strecke as PackedVector2Array).size() < 2 or not Strecke.route(ort(), c.ziel).ok or (c.strecke as PackedVector2Array)[-1].distance_to(c.ziel) > 1.0: schlecht.append("%s Halt %d ohne Weg" % [a, k])
+				if get_nodes_in_group("weltmarken").size() <= int(vor.marken): schlecht.append("%s Halt %d ohne Lichtsaeule" % [a, k])
+				if k == bis: break
+				var i0 := int(j.z().lauf.i); setze(ziel(), Vector2.RIGHT, 0.0); warte(14.0, func() -> bool: return j.z().lauf.is_empty() or int(j.z().lauf.i) > i0); if not j.z().lauf.is_empty() and int(j.z().lauf.i) == i0: break
+			if j.z().lauf.is_empty(): break
+			var geld2 := int(g.state.money); j.cancel(); j.takt(DT); if j.ruf != ruf or int(g.state.money) < mini(geld, geld2) or int(j.z().serie) != serie: schlecht.append("%s Halt %d Abbruch kostet etwas" % [a, bis])
+			var nach: Dictionary = await spuren(); if nach != vor or not j.current.is_empty() or not j.z().lauf.is_empty(): schlecht.append("%s Halt %d bleibt haengen: %s statt %s" % [a, bis, nach, vor])
+			setze(Vector2(15, 975), Vector2.RIGHT, 0.0); if bis + 1 >= n: break
+	ok("%d Auftragsarten, %d Halte: Ziel, Weg, Lichtsaeule, Abbruch umsonst" % [arten, schritte], schlecht.is_empty(), "" if schlecht.is_empty() else str(schlecht.slice(0, 6)))
+	schlecht = []
+	for id: String in j.wetten.PLAETZE:
+		neu(1600, 3000); var w: Node = j.wetten; setze(w.PLAETZE[id].von + Vector2(12, 0), Vector2.RIGHT, 0.0); j.takt(DT); var los: bool = w.start(id, 1); j.takt(.2); var d: Dictionary = w.hud(); if not los: schlecht.append("%s startet nicht: %s" % [id, str(toasts.slice(-1))]); continue
+		if d.ziel == Vector2.INF or d.ziel_name == "" or not Strecke.route(ort(), d.ziel).ok: schlecht.append(id + " ohne Ziel")
+		setze(w._startplatz(id, 1.0) if w.PLAETZE[id].art == "rennen" else w.PLAETZE[id].von, w._richtung(id), 0.0); warte(8.0); w.abbrechen(); warte(.5); await spuren(); if int(g.state.money) != 3000 or w.laeuft or not w.hud().is_empty() or w.get("_ampel") != null and is_instance_valid(w._ampel): schlecht.append("%s Abbruch: %d €" % [id, int(g.state.money)])
+	ok("Wetten: Ziel da, Abbruch ohne Verlust", schlecht.is_empty(), "" if schlecht.is_empty() else str(schlecht))
+	# Der Weg wird nur neu gesucht, wenn man abbiegt
+	neu(1600); var W: GDScript = load("res://scripts/jobs/weg.gd"); var weg: RefCounted = W.new(); var a := Vector2(15, 975); var z := Vector2(489, -1212); var linie: PackedVector2Array = Strecke.gleich(Strecke.route(a, z).pts, 1.4); var t := 0; var falsch := 0; var laenge := INF
+	for q in linie:
+		t += 1; if t % 3: continue
+		weg.takt(q, z, .1); if weg.linie[0].distance_to(q) > 2.0 or weg.rest > laenge + 6.0: falsch += 1
+		laenge = weg.rest
+	ok("auf dem Weg nur eine Suche", weg.gesucht == 1 and falsch == 0, "%d Suchen auf %.1f km" % [weg.gesucht, linie.size() * 1.4 / 1000.0]); var g0: int = weg.gesucht; for i in 100: weg.takt(Vector2(-300, 560) + Vector2(i * 1.2, 0), z, .1)
+	ok("abgebogen: neu, aber hoechstens alle 2,5 s", weg.gesucht > g0 and weg.gesucht - g0 <= 5, "%d in 10 s" % (weg.gesucht - g0))
+## 20 zufaellige Abfolgen aus Auftraegen und Wetten: danach sieht die Welt aus wie vorher
+func t_zufall() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 77; neu(1600, 9000); j.set_meta("marken", true); j.takt(DT); var vor: Dictionary = await spuren(); var schlecht := []; var log := {fertig = 0, abgebrochen = 0, wette = 0}
+	for i in 20:
+		if r.randf() < .25:
+			var ids: Array = j.wetten.PLAETZE.keys(); j.wetten.start(ids[r.randi() % ids.size()], 0); warte(r.randf_range(.2, 6.0)); j.wetten.abbrechen(); log.wette += 1
+		else:
+			var b: Array = j.board().filter(func(q: Dictionary) -> bool: return q.dabei); if b.is_empty(): g.state.hour = fmod(float(g.state.hour) + 3.0, 24.0); continue
+			j.accept(b[r.randi() % b.size()].id); for k in r.randi_range(0, 5):
+				if j.z().lauf.is_empty(): break
+				match r.randi() % 3:
+					0: setze(ziel(), Vector2.RIGHT, 0.0); warte(6.0)
+					1: ev.crash.emit(r.randf_range(2.0, 7.0), p.global_position); j.takt(DT)
+					2: setze(Vector2(r.randf_range(-300, 600), r.randf_range(400, 1000)), Vector2.RIGHT, 9.0); warte(2.0)
+			log["fertig" if j.z().lauf.is_empty() else "abgebrochen"] += 1; j.cancel()
+		setze(Vector2(15, 975), Vector2.RIGHT, 0.0); j.takt(DT); var nach: Dictionary = await spuren(); if nach != vor or not j.current.is_empty(): schlecht.append("Runde %d %s" % [i, nach])
+	ok("20 zufaellige Abfolgen hinterlassen nichts", schlecht.is_empty(), str(log) if schlecht.is_empty() else str(vor, schlecht.slice(0, 4)))
 
 func t_wechsel() -> void:
 	neu(1400); g.state.bikes["schwalbe"] = g.stock_config("schwalbe"); g.state.bikes.schwalbe.parts.gepaeck = "gep_ohne"; var o := {}; for s in 9: o = j.angebot("paket", 10 + s, "W1"); if not o.is_empty(): break
@@ -299,13 +361,14 @@ func t_betrieb() -> void:
 	for q: Dictionary in b.BAU: ok("kaufen " + q.id, b.kaufen(q.id))
 	var m := int(g.state.money); j._gespielt = 5000.0; j._neuer_tag(); ok("Tageskasse", int(g.state.money) - m >= b.pro_tag(), "%d € am Tag, Ausbau kostet zusammen %s" % [b.pro_tag(), W.geld(int(b.uebersicht().invest))])
 
-## Spaetschicht: Leonies Tipp, Vertrauen, Lieferungen, heimliche Fuhre, Probefahrt, Trinkgeld
+## Spaetschicht: Nachricht von Unbekannt, Vertrauen, Lieferungen, heimliche Fuhre, Probefahrt, Trinkgeld
 func t_spaet() -> void:
 	neu(200, 300); var s: Node = j.spaet; ok("am Anfang unbekannt", not s.entdeckt() and j.board().all(func(o: Dictionary): return o.crew == "")); ok("Trinkgeld erst, wenn man sich kennt", not s.trinkgeld("toni", 10))
-	var gesagt := []; var ohr := func(w: String, t: String, _s: float): gesagt.append([w, t])
-	ev.say.connect(ohr)
+	var gesagt := []; var ohr := func(w: String, t: String, _s: String): if "Unbekannt" in w: gesagt.append([w, t])
+	ev.toast.connect(ohr)
 	j.konto.buche(480, "Test"); warte(8.0); ok("unter 500 € noch kein Tipp", not s.entdeckt() and gesagt.is_empty()); j.konto.buche(40, "Test"); warte(2.0); setze(ort(), Vector2.RIGHT, 14.0); for i in 300: j.takt(DT)
-	ok("Tipp wartet, bis du langsam bist", gesagt.is_empty()); warte(25.0); ok("Leonie gibt den Tipp", s.entdeckt() and gesagt.size() == 2 and gesagt[0][0] == "Leonie"); ev.say.disconnect(ohr)
+	ok("Tipp wartet, bis du langsam bist", gesagt.is_empty()); warte(25.0); ok("Nachricht von Unbekannt, genau einmal", s.entdeckt() and gesagt.size() == 1 and "hup zweimal" in gesagt[0][1] and s.fach().nachricht and not s.nachricht()); ev.toast.disconnect(ohr)
+	g.settings.tipps = "aus"; neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipps aus: keine Nachricht", not s.entdeckt()); g.settings.tipps = "selten"
 	neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipp auch nach der ersten Panne", s.entdeckt()); neu(200, 300); s = j.spaet; s.tipp_selbst = false; s.panne({}); warte(20.0); ok("Tipp abschaltbar (Missionen)", not s.entdeckt()); s.entdecken()
 	ok("Laden ohne Schluessel, alte Schreibweise", s.fach().has("vertrauen")); g.state.spaetschicht = {gefunden = true}; ok("anderer Schluessel zaehlt auch", s.entdeckt() and s.vertrauen("toni") == 0)
 	# Vertrauen
@@ -328,7 +391,7 @@ func t_spaet() -> void:
 		if fall == 2: ev.wanted_changed.emit(1); warte(5.0); ok("mit Blaulicht keine Uebergabe", not j.z().lauf.is_empty() and j.current.blockiert, j.current.hinweis); ev.wanted_changed.emit(0)
 		ev.police_seen.emit(0.0); warte(4.0); lohn.append([j.letztes.summe, j.letztes.sterne])
 	ok("Unauffaellig lohnt sich", lohn[0][0] > lohn[1][0] and lohn[1][0] >= lohn[2][0], str(lohn))
-	neu(700, 300); s = j.spaet; s.entdecken(); s.gib("jessi", 20); o = j.angebot("spaet_kunde", 9, "K"); erledige(o); var vor: int = s.vertrauen("jessi"); ok("Vertrauen waechst durch Fahrten", vor > 20, "%d" % vor); j.start_auftrag(j.angebot("spaet_kunde", 10, "K")); j.cancel(); ok("Absagen kostet Vertrauen", s.vertrauen("jessi") < vor)
+	neu(700, 300); s = j.spaet; s.entdecken(); s.gib("jessi", 20); o = j.angebot("spaet_kunde", 9, "K"); erledige(o); var vor: int = s.vertrauen("jessi"); ok("Vertrauen waechst durch Fahrten", vor > 20, "%d" % vor); j.start_auftrag(j.angebot("spaet_kunde", 10, "K")); j.cancel(); ok("Absagen kostet kein Vertrauen", s.vertrauen("jessi") == vor)
 	# Speichern mitten in der Probefahrt
 	neu(700, 300); j.spaet.entdecken(); j.spaet.gib("toni", 20); o = j.angebot("spaet_probe", 78, "P"); j.start_auftrag(o); fahre(Strecke.route(ort(), ziel()).pts, 11.0); warte(3.0); var i0 := int(j.z().lauf.i); g.state = JSON.parse_string(JSON.stringify(g.state)); j._pruefe_stand(); j.takt(DT); ok("Laden mitten in der Probefahrt", int(j.z().lauf.i) == i0 and i0 == 1 and p.cfg.bike == o.leih and j.spaet.vertrauen("toni") == 20)
 

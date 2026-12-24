@@ -8,7 +8,7 @@ extends Node
 const SPRUNG := .22                               ## km: weiter als das seit der Aufnahme bewegt = sofort neu
 var anteil := 0.0                                 ## Anteil von Bild B (0..1)
 var _vp: Array[SubViewport] = []; var _r: Array[ColorRect] = []; var _mat := ShaderMaterial.new(); var _himmel: ShaderMaterial
-var _kante := 0; var _teile := 6; var _ab: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]; var _vorn := 0; var _k := -1; var _blende := false; var _leer := true; var _stand := []; var _merk := []; var _gez := -1
+var _kante := 0; var _teile := 6; var _ab: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]; var _vorn := 0; var _k := -1; var _blende := false; var _leer := true; var _stand := []; var _merk := []; var _gez := -1; var _alt_teile := 0
 
 func setup(tex: Dictionary, himmel: ShaderMaterial) -> void:
 	_himmel = himmel; _mat.shader = load("res://shaders/sky_wolken.gdshader")
@@ -21,8 +21,9 @@ func setup(tex: Dictionary, himmel: ShaderMaterial) -> void:
 
 func stufe(kante: int, teile: int, schritte: float, licht_fein: int) -> void:
 	_teile = maxi(teile, 1); _mat.set_shader_parameter("steps", schritte); _mat.set_shader_parameter("licht_fein", licht_fein); _mat.set_shader_parameter("punkt", 2.4 / float(kante)); _himmel.set_shader_parameter("bild_n", float(kante))
-	if kante != _kante:
-		_kante = kante; for v in _vp: v.size = Vector2i(kante, kante)
+	if teile != _alt_teile: _alt_teile = teile; _k = -1                   # angefangenes Bild verwerfen: die Kacheln passen nicht mehr zusammen
+	if kante == _kante: return                                             # nur feiner oder groeber: gilt ab dem naechsten Bild, nichts haelt an
+	_kante = kante; for v in _vp: v.size = Vector2i(kante, kante)
 	_leer = true; if not _merk.is_empty(): voll(_merk[0], _merk[1])      # sonst waere der Himmel bis zum naechsten Bild leer
 
 func _rechne(i: int, von: Vector2i, gr: Vector2i) -> void:

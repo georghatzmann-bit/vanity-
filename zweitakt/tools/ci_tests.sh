@@ -12,7 +12,7 @@ test_figuren|300|||3
 test_shop|300||
 test_jobs|400||--only=arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse
-test_verschleiss|300|--fixed-fps 120|--only=daten,aus'
+test_verschleiss|300|--fixed-fps 60|--only=daten,aus'
 while IFS='|' read -r n sek gs ts mal <&3; do
   [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
   t0=$SECONDS

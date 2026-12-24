@@ -262,7 +262,7 @@ def lappen(M,H,B,T,n=19,m=13,dick=3.0,rund=.15):
         Q[i]=np.stack([w*((1-q)*np.sign(t)*(1-(1-e)**1.55)+q*t),C[i,0]-N[i,0]*r+tg[i,0]*z,C[i,1]-N[i,1]*r+tg[i,1]*z],1)
     G=np.gradient(Q,axis=0);W=np.gradient(Q,axis=1);nn=np.cross(G,W);nn/=np.linalg.norm(nn,axis=2,keepdims=True)+1e-9;nn*=np.sign(np.sum(nn[:,m//2]*np.stack([s*0,N[:,0],N[:,1]],1)))
     I=Q-nn*dick;g=grid(Q);q=g.V[g.T];f_=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]);up=np.sum(f_[:len(f_)//2]@V3([0,N[0,0],N[0,1]]))>0;g=g if up else g.flip();i=grid(I);i=i.flip() if up else i;ed=lambda X:np.concatenate([X[:,0],X[-1,1:-1],X[::-1,-1],X[0,::-1][1:-1]]);r=(ed(Q)+ed(I))/2
-    return P((g,'gummi',None),(i,'gummi',None),(tube(np.concatenate([r,r[:1]]),dick*.55,5,caps=None),'gummi',None))
+    return P((g,'plastik',None),(i,'plastik',None),(tube(np.concatenate([r,r[:1]]),dick*.55,5,caps=None),'plastik',None))
 FV=(605,270,311);FH=(-676,367,274)                                               # Mitte y,z und Radius der Scheitellinie vorn / hinten
 def _hinten():
     """Scheitel- und Randlinie des hinteren Schutzblechs (aus beiden Seitenfotos)"""

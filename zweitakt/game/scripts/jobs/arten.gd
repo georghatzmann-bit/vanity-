@@ -35,7 +35,7 @@ const ARTEN := {
 		titel = ["Dreistöckige Hochzeitstorte", "Schwarzwälder für 30 Leute", "Torte mit Zuckerfiguren"],
 		text = ["Das Schwerste überhaupt: Sahne auf zwei Rädern. Jeder Rumpler macht aus der Torte Pudding.", "Brautpaar wartet, Fotograf wartet, Sahne wartet nicht. Fahr, als wäre der Sattel aus Glas."]},
 	getraenke = {name = "Kisten fürs Feuerwehrfest", symbol = "kiste", farbe = "#4aa3ff", von = ["Edeka", "Lidl"], nach = ["Feuerwehr Heimsheim"], halte = [1, 1], km = [.8, 3.4], zeit = [9, 21], stufe = 2, platz = 2, f = 1.15, schwer = 3, vorsicht = .4, kg = 26, eile = 1.7, ware = "Getränkekiste", abholen = "Getränkemarkt",
-		titel = ["Das Fest sitzt auf dem Trockenen", "{n} Kisten Sprudel für die Feuerwehr", "Limo-Nachschub"],
+		titel = ["Das Fest sitzt auf dem Trockenen", "Zwei Kisten Sprudel für die Feuerwehr", "Limo-Nachschub"],
 		text = ["Schwere Ladung: Das Moped bremst schlechter und will vorne hoch. Bring die Kisten zum Feuerwehrfest.", "120 Gäste, null Getränke. Die Feuerwehr löscht heute nur Durst."]},
 	eilkurier = {name = "Ersatzteil-Eilkurier", symbol = "zahnrad", farbe = "#c8d2dc", von = ["Fidan", "Völter"], nach = ["Tuna Automobile", "Völter", "Esso", "tankpool24", "Tennisclub"], halte = [1, 1], km = [1.3, 4.6], zeit = [7, 20], stufe = 2, platz = 1, f = 1.16, schwer = 2, eile = 1.08, ware = "Ersatzteil", abholen = "Teilelager",
 		titel = ["Lichtmaschine, vorgestern gebraucht", "Der Kunde steht schon daneben", "Dichtung für 2 Euro, Eile für 200"],

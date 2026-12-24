@@ -73,7 +73,14 @@ func stream(cam: Vector3) -> void:
 		if d < R_NAH * R_NAH: _nahliste.append(i); continue
 		var e: Array = _neu[typ[i]]; var k := 0 if d < R_MITTE * R_MITTE else 1; e[k].append_array(_werte[i]); e[2 + k] += 1
 	if _i < n: return
-	_i = -1; _erst = false; var bild: bool = leben.bilder
+	var bild: bool = leben.bilder
+	if bild:                                                                                  # neue nahe Wagen einzeln bereitstellen (einer je Bild), erst dann alle zusammen umschalten
+		for i in _nahliste:
+			if _nah.has(i): continue
+			_nah_holen(i)
+			if not _erst: _nah[i].visible = false; return
+		for i in _nahliste: _nah[i].visible = true
+	_i = -1; _erst = false
 	if bild:
 		for a in ARTEN.size(): for k in 2:
 			var mm: MultiMesh = _mm[a][k]
@@ -81,9 +88,9 @@ func stream(cam: Vector3) -> void:
 			var z: int = _neu[a][2 + k]
 			if mm.instance_count != z: mm.instance_count = z
 			if z > 0: mm.buffer = _neu[a][k]
+	var soll := {}; for i in _nahliste: soll[i] = true
 	for i: int in _nah.keys():
-		if not i in _nahliste: var f: Node3D = _nah[i]; f.visible = false; _pool[f.art].append(f); _nah.erase(i)
-	if bild: for i in _nahliste: if not _nah.has(i): _nah_holen(i)
+		if not soll.has(i): var f: Node3D = _nah[i]; f.visible = false; _pool[f.art].append(f); _nah.erase(i)
 
 func _nah_holen(i: int) -> void:
 	var a: String = ARTEN[typ[i]]; var f: Node3D
@@ -92,29 +99,35 @@ func _nah_holen(i: int) -> void:
 	else: f = _pool[a].pop_back(); f.visible = true
 	var w := _werte[i]; f.transform = lage(i); f.umfaerben(int(w[12]), int(w[13]), w[15]); f.bits = 12 if alarm.has(i) else 0; f.koerper.transform = Transform3D(); f.rollen(0.0, (_zufall(i, 7) - .5) * .5 if platz[i] < 3 else 0.0); _nah[i] = f
 
+var _gehupt := {}                       ## geparkter Wagen -> so oft hat seine Alarmanlage schon gehupt
 func _process(dt: float) -> void:
 	_hup -= dt; var hup := _hup <= 0.0
 	if hup: _hup = .75
 	for i: int in alarm.keys():
 		alarm[i] -= dt
 		if alarm[i] <= 0.0:
-			alarm.erase(i)
+			alarm.erase(i); _gehupt.erase(i)
 			if _nah.has(i): _nah[i].bits = 0
-		elif hup and platz[i] < 3: Sfx.go("auto_hupe", ort[i] + Vector3.UP, -3.0, 1.06)
+		elif hup and platz[i] < 3 and int(_gehupt.get(i, 0)) < 3: _gehupt[i] = int(_gehupt.get(i, 0)) + 1; Sfx.go("auto_hupe", ort[i] + Vector3.UP, -3.0, 1.06)   # dreimal, danach blinkt er nur noch
 	for i: int in _wackel.keys():                                                              # Ruck in der Federung
 		var w: Array = _wackel[i]; w[1] += (-w[0] * 70.0 - w[1] * 4.5) * dt; w[0] += w[1] * dt; w[3] += (-w[2] * 70.0 - w[3] * 4.5) * dt; w[2] += w[3] * dt
 		if _nah.has(i): _nah[i].koerper.transform = Transform3D(Basis(Vector3.RIGHT, w[0]) * Basis(Vector3.BACK, w[2]), Vector3.ZERO)
 		if absf(w[0]) + absf(w[1]) + absf(w[2]) + absf(w[3]) < .002: _wackel.erase(i)
 
-func _physics_process(_dt: float) -> void:
+var _kt := 0.0
+func _physics_process(dt: float) -> void:
 	var sp: Dictionary = leben.verkehr.spieler if leben.verkehr else {}
 	if sp.is_empty(): return
-	var p: Vector2 = sp.p
+	var p: Vector2 = sp.p; _kt -= dt
+	if _kt <= 0.0: _kt = .1; _koerper_pflegen(p)
+	_rempeln(sp, p)
+func _koerper_pflegen(p: Vector2) -> void:
 	for i: int in _koerper.keys():
 		if Vector2(ort[i].x, ort[i].z).distance_to(p) > R_KOERPER + 5.0 or da[i] == 0: var b: Node = _koerper[i]; leben.verkehr.kasten_zurueck(ARTEN[typ[i]], b); _koerper.erase(i)
 	for i in _nahliste:
 		if _koerper.has(i) or bereit[i] == 0 or Vector2(ort[i].x, ort[i].z).distance_to(p) > R_KOERPER: continue
 		var b: AnimatableBody3D = leben.verkehr.kasten(ARTEN[typ[i]]); b.global_transform = lage(i); b.reset_physics_interpolation(); b.set_meta("velocity", Vector3.ZERO); b.set_meta("parkend", i); _koerper[i] = b
+func _rempeln(sp: Dictionary, p: Vector2) -> void:
 	for i: int in _koerper:
 		var e := p - Vector2(ort[i].x, ort[i].z)
 		if e.length_squared() > 60.0 or alarm.has(i) or absf(float(sp.y) - ort[i].y) > 1.6: continue

@@ -20,7 +20,7 @@ class Puppe extends Node3D:
 var t: SceneTree; var g: Node; var ev: Node; var geo: Node; var ui: CanvasLayer; var p: Puppe; var j: Node; var eco: Node; var _alt := {}
 func _init(baum: SceneTree) -> void:
 	t = baum; g = t.root.get_node("Game"); ev = t.root.get_node("Events"); geo = t.root.get_node("Geo"); for f: String in [g.SAVE, g.SETTINGS]: _alt[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
-	g.state = g.new_state(); g.settings = g.default_settings(); g.state.money = 1240; g.state.km = 84.3; g.state.stats = {wheelie_m = 1340.0, top = 74.0, kombo = 5200}; g.in_menu = true; load("res://scripts/core/input_setup.gd").setup()
+	g.state = g.new_state(); g.settings = g.default_settings(); g.settings.hilfe_gefragt = true; g.state.money = 1240; g.state.km = 84.3; g.state.stats = {wheelie_m = 1340.0, top = 74.0, kombo = 5200}; g.in_menu = true; load("res://scripts/core/input_setup.gd").setup()
 	p = Puppe.new(); p.cfg = g.config(); t.root.add_child(p); g.player = p; p.global_position = Vector3(-104, geo.height(-104, 690), 690)
 	eco = load("res://scripts/career/economy.gd").new(); t.root.add_child(eco); j = load("res://scripts/jobs/jobs.gd").new(); t.root.add_child(j); j.build(null)
 	ui = load("res://scripts/ui/ui.gd").new(); t.root.add_child(ui)

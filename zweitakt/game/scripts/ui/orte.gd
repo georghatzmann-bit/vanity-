@@ -32,3 +32,23 @@ static func auftraege() -> Array[Dictionary]:
 	var j := baum.get_first_node_in_group("jobs"); if j == null or not j.has_method("board"): return o
 	for q: Dictionary in j.board(): if q.get("ort") is Vector2: o.append({id = "job:" + str(q.id), name = str(q.titel), art = "job", symbol = str(q.get("symbol", "paket")), pos = q.ort, farbe = q.get("farbe", FARBE.eigen), wichtig = true, reise = false, zone = "", job = q})
 	return o
+## "Zum Rathaus", "Zur Hirschgasse", "Zu Toni": fuer die Zeile oben. Passt nichts sicher, steht "Ziel: ..." da
+const ZUR := ["straße", "gasse", "allee", "steige", "brücke", "schule", "halle", "kirche", "feuerwehr", "schicht", "apotheke", "post", "pizzeria", "tankstelle", "werkstatt", "polizei", "wette", "startlinie", "ecke", "scheune", "wanne", "zulassung", "runde", "siedlung", "halde"]
+const ZUM := ["weg", "platz", "markt", "ring", "hof", "laden", "imbiss", "bäcker", "händler", "tor", "blitzer", "start", "ziel", "rathaus", "schloss", "mcdonald's", "burger king", "lidl", "edeka", "dm", "schuppen", "kreisel", "brunnen", "lager", "rennen", "schrott", "sportzentrum", "motiv", "friedhof", "pfad", "wertstoffhof", "zieltor", "stadion", "spielplatz", "kindergarten"]
+static func hin(name_: String) -> String:
+	if name_ == "": return "Zum Ziel"
+	if name_ in ["Toni", "Jessi", "Olaf"]: return "Zu " + name_
+	var k := name_.get_slice(",", 0); for t: String in [" in ", " an ", " am ", " im ", " hinter ", " vor ", " bei "]: k = k.get_slice(t, 0)
+	var w := k.split(" ", false); if w.is_empty(): return "Ziel: " + name_
+	while w.size() > 1 and w[-1].is_valid_int(): w.remove_at(w.size() - 1)
+	var a := w[0].to_lower(); if w.size() > 1: for t: String in ["platz", "zentrum", "garten", "gasthaus", "gasthof", "hotel"]: if a.ends_with(t): return "Zum " + name_
+	if a in ["jva", "apotheke", "metzgerei"]: return "Zur " + name_
+	var e := w[-1].to_lower(); if w[0] in ["Am", "Im", "An", "In", "Auf", "Beim", "Bei", "Unter", "Hinter", "Vor", "Zum", "Zur", "Ober"]: return "Ziel: " + name_
+	for s: String in ZUM: if e == s or s.length() > 2 and e.ends_with(s): return "Zum " + _beugt(name_, w, "er")
+	for s: String in ZUR: if e == s or e.ends_with(s): return "Zur " + _beugt(name_, w, "e")
+	return "Ziel: " + name_
+## "Hintere Strasse" -> "Zur Hinteren Strasse", "Alter Weg" -> "Zum Alten Weg"; "Mönsheimer Strasse" bleibt
+static func _beugt(n: String, w: PackedStringArray, endung: String) -> String:
+	if w.size() < 2 or not w[0].ends_with(endung): return n
+	if endung == "er" and not w[0].to_lower() in ["alter", "neuer", "großer", "kleiner", "langer", "kurzer", "oberer", "unterer", "hinterer", "vorderer", "mittlerer", "hoher"]: return n
+	return w[0].substr(0, w[0].length() - endung.length()) + "en" + n.substr(w[0].length())

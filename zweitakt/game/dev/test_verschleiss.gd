@@ -1,12 +1,12 @@
 extends SceneTree
 ## Pruefstand fuer scripts/bike/verschleiss.gd und data/defekte.json.
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_verschleiss.gd -- [--only=daten,aus,...] [--stunden=100]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_verschleiss.gd -- [--only=daten,aus,...] [--stunden=100]
 ## "balance" faehrt 100 Stunden je Fahrstil und Ausbaustufe (nur die Verschleiss-Rechnung, ohne Physik) und druckt Pannen und Kosten je Stunde.
 const Bike := preload("res://scripts/bike/bike.gd")
 const V := preload("res://scripts/bike/verschleiss.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
-const TICK := 1.0 / 120.0
+var TICK := 1.0 / Engine.physics_ticks_per_second          ## Aufruf mit --fixed-fps gleich diesem Wert (project.godot)
 var args := {}; var checks := 0; var fails := 0
 var game: Node; var ev: Node; var world: Node3D; var b: RigidBody3D; var v: Node3D
 var rufe := []; var sprueche := []; var signale := []
@@ -42,7 +42,7 @@ func frisch(bike := "s51", teile := [], geld := 500) -> void:
 	game.state = game.new_state(); game.state.money = geld; var c: Dictionary = game.stock_config(bike); for id: String in teile: c.parts[V.katalogteil(id).slot] = id
 	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; game.settings.auto_shift = true; b.setup(c); b.motor.auto = true; b.assist = 0.6; b.hitze = 0.35; b.nitro_fill = 1.0; b.st.headlight = true; b.wet = 0.0
 	if b.st.crashed: b.reset_upright(); await sim(0.3)
-	b.teleport(Vector3.ZERO, 0.0); b.has_passenger = false; v.sperre = false; v._sagt_t = 0.0; v.rabatt = 0.0
+	b.teleport(Vector3.ZERO, 0.0); v.sperre = false; v._sagt_t = 0.0; v.rabatt = 0.0
 	await sim(0.3); v._f.km = 10.0; v._f.zeit = 9999.0; rufe.clear(); sprueche.clear(); signale.clear()
 func ruhig() -> void: v.sperre = true                                      ## waehrend der Messfahrt geht nichts Zufaelliges kaputt
 func anteil(a: float, c: float) -> float: return a / maxf(c, 0.001)
@@ -74,7 +74,7 @@ func m_kurve() -> float:
 # --- Daten --------------------------------------------------------------------------------------------------------------------
 func t_daten() -> void:
 	var d := V.daten(); var bad := []; var slots := {}; for s: Dictionary in game.catalog.slots: slots[s.id] = true
-	var urs := ["km", "vollgas", "begrenzer", "bummeln", "hitze", "fett", "kerze_oel", "drehzahl", "last_welle", "last_motor", "last_kupplung", "last_kette", "schleifen", "knallen", "kratzen", "ruetteln", "licht", "schalten", "schalt_hart", "burnout", "drift", "wheelie", "dreck", "regen", "sozius", "bremse_v", "bremse_h", "holper", "landung", "sturz"]
+	var urs := ["km", "vollgas", "begrenzer", "bummeln", "hitze", "fett", "kerze_oel", "drehzahl", "last_welle", "last_motor", "last_kupplung", "last_kette", "schleifen", "knallen", "kratzen", "ruetteln", "licht", "schalten", "schalt_hart", "burnout", "drift", "wheelie", "dreck", "regen", "bremse_v", "bremse_h", "holper", "landung", "sturz"]
 	var ids := {}; var feld := ["id", "slot", "name", "symptom", "erklaerung", "ursachen", "wirkung", "vorwarnzeit", "vorwarnung", "text", "notreparatur", "reparatur", "schwere", "gruppe", "abnutzung"]
 	for x: Dictionary in d.defekte:
 		for k: String in feld: if not x.has(k): bad.append("%s ohne %s" % [x.get("id"), k])
@@ -295,13 +295,14 @@ func t_teiletausch() -> void:
 	ok("Scheunenfund ist schon muede", z / V.daten().teile.size() < 0.8, "Schnitt %.2f" % (z / V.daten().teile.size()))
 
 func t_sprueche() -> void:
-	await frisch(); game.state.spaetschicht = {entdeckt = true}; b.has_passenger = true; var doppelt := 0; var letzte := []
+	await frisch(); game.state.spaetschicht = {entdeckt = true}; v._gesagt.clear(); var doppelt := 0; var letzte := []
 	for i in 120: v._sagt_t = 0.0; v._sprich(["zuendung", "kette", "bremse", "geflickt", "reifen", "motor"][i % 6])
 	for s: Array in sprueche: doppelt += int(s[1] in letzte); letzte.append(s[1]); if letzte.size() > 15: letzte.pop_front()
 	ok("Keine Wiederholung innerhalb von 15 Spruechen", doppelt == 0 and sprueche.size() > 25, "%d Sprueche" % sprueche.size())
-	b.has_passenger = false; sprueche.clear(); v._gesagt.clear()
-	for i in 12: v._sagt_t = 0.0; v._sprich("zuendung")
-	ok("Leonie redet nur, wenn sie dabei ist", sprueche.size() > 0 and sprueche.all(func(s): return s[0] != "Leonie")); game.state.spaetschicht = {}; sprueche.clear(); v._gesagt.clear(); v._sagt_t = 0.0; v._sprich("zuendung"); ok("Die Crew erst, wenn man sie kennt", sprueche.is_empty())
+	ok("Nur die Crew redet", sprueche.all(func(s): return s[0] in ["", "Toni", "Jessi", "Olaf"])); game.state.spaetschicht = {}; sprueche.clear()
+	for gruppe: String in v._d.texte: v._gesagt.clear(); v._sagt_t = 0.0; v._sprich(gruppe)
+	ok("Vorher sagt das Moped selbst, was los ist, die Crew erst danach", sprueche.size() > 10 and sprueche.all(func(s): return s[0] == ""), "%d Saetze" % sprueche.size())
+	var ohne: Array = v._d.texte.keys().filter(func(k): return not v._d.texte[k].any(func(t): return t[0] == "")); ok("Jede Panne hat einen sachlichen Satz ohne Person", ohne.is_empty(), str(ohne))
 
 # --- Echte Mengen aus der Physik (Grundlage der Balance) ------------------------------------------------------------------------
 func t_messung() -> void:
@@ -326,9 +327,9 @@ func t_tempo() -> void:
 const STUFEN := {serie = [], sport = ["zyl_60", "kol_sport", "ver_19", "luf_sport", "aus_sport", "kup_4", "zue_elek", "ket_verst", "rei_strasse"], ende = ["zyl_90", "kol_schmiede", "kw_renn", "ver_28", "luf_race", "aus_reso2", "krm_36", "kup_renn", "get_5r", "zue_race", "ket_race", "rei_semi", "fel_alu", "gab_usd", "dae_gas", "bre_scheibe"], murks = ["zyl_90", "kpf_plan", "ver_28", "luf_race", "aus_reso2", "krm_36", "zue_race"]}
 ## je Stunde Fahrzeit: brav = tuckert zur Arbeit, normal = Auftraege, Stadt und Landstrasse, irre = Wheelies, Spruenge, Burnouts, viele Stuerze
 const STIL := {
-	brav = {km = 33.0, vollgas = 5.0, begrenzer = 0.1, bummeln = 16.0, ruetteln = 9.0, licht = 60.0, schalten = 4.0, schalt_hart = 0.1, schleifen = 0.5, bremse_v = 5.0, bremse_h = 3.0, holper = 1.5, landung = 0.0, sturz = 0.5, stuerze = 0.4, kratzen = 0.0, dreck = 1.0, regen = 3.0, sozius = 10.0, last = 0.35},
-	normal = {km = 41.0, vollgas = 19.0, begrenzer = 1.6, bummeln = 8.0, ruetteln = 19.0, licht = 60.0, schalten = 8.0, schalt_hart = 0.6, schleifen = 1.2, bremse_v = 11.0, bremse_h = 6.0, holper = 7.0, landung = 1.0, sturz = 3.6, stuerze = 2.0, knallen = 10.0, kratzen = 2.0, burnout = 0.3, drift = 0.4, wheelie = 1.2, dreck = 3.0, regen = 4.0, sozius = 18.0, last = 0.6},
-	irre = {km = 47.0, vollgas = 34.0, begrenzer = 7.0, bummeln = 3.0, ruetteln = 36.0, licht = 60.0, schalten = 13.0, schalt_hart = 3.0, schleifen = 3.6, bremse_v = 20.0, bremse_h = 13.0, holper = 24.0, landung = 9.0, sturz = 16.0, stuerze = 8.0, knallen = 55.0, kratzen = 6.0, burnout = 3.5, drift = 3.0, wheelie = 7.0, dreck = 9.0, regen = 5.0, sozius = 10.0, last = 0.85}}
+	brav = {km = 33.0, vollgas = 5.0, begrenzer = 0.1, bummeln = 16.0, ruetteln = 9.0, licht = 60.0, schalten = 4.0, schalt_hart = 0.1, schleifen = 0.5, bremse_v = 5.0, bremse_h = 3.0, holper = 1.5, landung = 0.0, sturz = 0.5, stuerze = 0.4, kratzen = 0.0, dreck = 1.0, regen = 3.0, last = 0.35},
+	normal = {km = 41.0, vollgas = 19.0, begrenzer = 1.6, bummeln = 8.0, ruetteln = 19.0, licht = 60.0, schalten = 8.0, schalt_hart = 0.6, schleifen = 1.2, bremse_v = 11.0, bremse_h = 6.0, holper = 7.0, landung = 1.0, sturz = 3.6, stuerze = 2.0, knallen = 10.0, kratzen = 2.0, burnout = 0.3, drift = 0.4, wheelie = 1.2, dreck = 3.0, regen = 4.0, last = 0.6},
+	irre = {km = 47.0, vollgas = 34.0, begrenzer = 7.0, bummeln = 3.0, ruetteln = 36.0, licht = 60.0, schalten = 13.0, schalt_hart = 3.0, schleifen = 3.6, bremse_v = 20.0, bremse_h = 13.0, holper = 24.0, landung = 9.0, sturz = 16.0, stuerze = 8.0, knallen = 55.0, kratzen = 6.0, burnout = 3.5, drift = 3.0, wheelie = 7.0, dreck = 9.0, regen = 5.0, last = 0.85}}
 ## Verdienst netto je Spielstunde (gemessen von jobs, Ruf-Stufe passend zum Ausbau). Wer nur Unsinn macht, arbeitet weniger.
 const LOHN := {serie = 1890.0, sport = 2560.0, ende = 3540.0, murks = 2420.0}
 const ARBEIT := {brav = 1.0, normal = 0.9, irre = 0.65}

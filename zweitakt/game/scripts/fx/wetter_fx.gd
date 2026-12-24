@@ -7,6 +7,7 @@ const Z := .75
 var _h: Node3D; var _reg: MeshInstance3D; var _spr: MeshInstance3D; var _nebel: FogVolume; var _nm: ShaderMaterial; var _rm: ShaderMaterial; var _sm: ShaderMaterial
 var _karte := PackedFloat32Array(); var _key := PackedInt32Array(); var _tex: ImageTexture; var _todo: Array[Vector2i] = []; var _mitte := Vector2i(1 << 20, 0); var _fall := Vector3.ZERO; var _t := 0.0; var _kam := Vector3.ZERO; var _kv := Vector3.ZERO; var _stark := 1.0; var _q := PhysicsRayQueryParameters3D.new(); var _blitz: MeshInstance3D; var _bt := 0.0
 
+var vor := 0                               ## so viele Bilder lang Regen zeigen, damit seine Shader vor der Fahrt uebersetzt sind (core/vorzeichnen.gd)
 func setup(h: Node3D) -> void:
 	_h = h; _karte.resize(N * N); _karte.fill(-1000.0); _key.resize(N * N); _key.fill(1 << 30); _tex = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, _karte.to_byte_array())); _q.collision_mask = 3
 	_rm = _mat("res://shaders/fx_regen.gdshader"); _sm = _mat("res://shaders/fx_spritzer.gdshader"); _reg = _netz(6400, _rm, 0); _spr = _netz(1500, _sm, 1); _reg.visible = false; _spr.visible = false
@@ -28,8 +29,9 @@ func dach(x: float, z: float) -> float:
 	var c := Vector2i(floori(x / Z), floori(z / Z)); return _karte[posmod(c.y, N) * N + posmod(c.x, N)]
 
 func bild(dt: float, cam: Camera3D) -> void:
-	if _bt > 0.0: _bt -= dt; if _blitz: _blitz.visible = _h._bl > .12; if _bt <= 0.0 and _blitz: _blitz.queue_free(); _blitz = null
-	var r: float = _h.regen; var an := r > .02 and cam != null; _reg.visible = an; _spr.visible = an; if not an: _kam = cam.global_position if cam else _kam; return
+	if _bt > 0.0: _bt -= dt if vor <= 0 else 0.0; if _blitz: _blitz.visible = _h._bl > .12 or vor > 0; if _bt <= 0.0 and _blitz: _blitz.queue_free(); _blitz = null
+	var r: float = _h.regen; if vor > 0: vor -= 1; r = maxf(r, .03)
+	var an := r > .02 and cam != null; _reg.visible = an; _spr.visible = an; if not an: _kam = cam.global_position if cam else _kam; return
 	var p := cam.global_position; if dt > 0.0: var v := (p - _kam) / dt; _kv = _kv.lerp(v if v.length() < 70.0 else Vector3.ZERO, 1.0 - exp(-dt * 14.0))
 	_kam = p; _t += dt; _dachkarte(p, 4096 if _h._sofort > 0 else 70)
 	var wi: Vector3 = _h.wind; var fv := Vector3(wi.x * .55, -9.2, wi.z * .55); var ka := Vector3(17, 11, 17); _fall += fv * dt / ka; for i in 3: _fall[i] = fposmod(_fall[i], 4.0)

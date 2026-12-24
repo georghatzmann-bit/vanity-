@@ -5,7 +5,7 @@ extends Node
 ##
 ## FUER DIE OBERFLAECHE (das Handy nimmt am einfachsten handy_api.gd, dort steht alles gesammelt)
 ##   board() -> Array[Dictionary]   {id, art, titel, text, lohn, km, zeit, schwer (1..3), ort: Vector2, dabei: bool, braucht: String, halte, kunde, symbol, farbe: Color, art_name, wunsch, crew ("" oder toni|jessi|olaf), vertrauen}
-##   accept(id) -> bool · cancel() · level / ruf / serie · stufe_name() · uebersicht() · meldung (letzter Grund, wenn etwas false liefert)
+##   accept(id) -> bool · cancel() (kostet nichts, nur der Lohn ist weg) · level / ruf / serie · stufe_name() · uebersicht() · meldung (letzter Grund, wenn etwas false liefert)
 ##   current: Dictionary            leer = kein Auftrag. Sonst laufend frisch:
 ##       {id, art, titel, text, symbol, farbe, lohn, ort / ziel: Vector2, ziel_name, schritt, schritte, typ (abholen|liefern|werfen|foto|durch), hinweis, zeit_rest (s, -1 = laeuft noch nicht), zeit,
 ##        zustand 0..1, waerme 0..1 oder -1, kalt: bool (waerme = wie viel Eis noch da ist), auffall 0..1 oder -1 (heimliche Fuhre), kmh_max oder 0, rest_m, strecke: PackedVector2Array, wunsch, fuellung 0..1, ware, blockiert}
@@ -19,6 +19,7 @@ signal failed(id: String, grund: String)
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Arten := preload("res://scripts/jobs/arten.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
+const Weg := preload("res://scripts/jobs/weg.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const TEILE := {konto = "konto", kunden = "kunden", markt = "markt", wetten = "wetten", sponsoren = "sponsoren", tagesauftrag = "tagesauftrag", betrieb = "betrieb", sammeln = "sammeln", spaet = "spaet"}
 ## Alle eigenen Shader gleich beim Laden holen, nicht mitten im Spiel: spart Ruckler. (Beim Entwickeln blieb Godot ein paar Mal beim ersten Bild stehen, vermutlich weil ein neuer Shader und viele Pipelines gleichzeitig dran waren. Nicht sicher geklaert.)
@@ -68,7 +69,7 @@ var _last_kg := 0.0
 var _uhr_t := 0.0; var _uhr_ich := false; var _std_alt := -1.0; var _uhr_sende := 0.0; var _gespielt := 0.0
 var _melden_wartet := false
 var _papier: Array = []
-var _route_t := 0.0
+var _weg := Weg.new()
 var _spieler: Variant = null
 var _menue := false
 
@@ -175,7 +176,7 @@ func _brett_holen() -> Array[Dictionary]:
 		if int(b.get("tag", 0)) != tag or int(b.get("tz", -1)) != tz: _alt = _brett; z().brett = {tag = tag, tz = tz, weg = {}}
 		key = "%d-%d-%d-%d-%s-%s" % [tag, tz, level, platz(), cr, str(z().brett.weg)]
 		var kk := "%d-%d-%d-%s-%s" % [tag, tz, level, gepaeck(), cr]
-		if kk != _merk_key: _merk_key = kk; _merk.clear()
+		if kk != _merk_key: _merk_key = kk; _merk.clear(); _halb.clear()
 		_fehlt = false; var neu_ := _baue_brett(tz); if spaet and not _fehlt: neu_.append_array(spaet.angebote(tz))
 		if _fehlt: return _brett                                     # noch nicht fertig, naechstes Bild weiter
 		_brett_key = key; _brett = neu_; if _budget >= 0: melden()       # neues Brett von selbst: Handy darf neu zeichnen
@@ -185,8 +186,11 @@ func ang(a: String, saat: int, id: String, kurz := false) -> Dictionary:
 	var k := "%s/%s" % [a, id]
 	if not _merk.has(k):
 		if _budget == 0: _fehlt = true; return {}
-		_budget -= 1; _merk[k] = angebot(a, saat, id, kurz)
+		var h: Dictionary = _halb.get(k, {}); h.einzeln = _budget > 0; _budget -= 1; var o := angebot(a, saat, id, kurz, h)
+		if h.has("warten"): h.erase("warten"); _halb[k] = h; _fehlt = true; return {}          # Ort hat nicht gepasst: naechster Versuch im naechsten Schritt
+		_halb.erase(k); _merk[k] = o
 	return _merk[k]
+var _halb := {}                            ## angefangene Angebote: {r = Wuerfel, v = naechster Versuch}
 func _crew_key() -> String: return "" if spaet == null or not spaet.entdeckt() else "%d%d%d" % [spaet.stufe("toni"), spaet.stufe("jessi"), spaet.stufe("olaf")]
 
 func _baue_brett(tz: int) -> Array[Dictionary]:
@@ -214,13 +218,22 @@ func _baue_brett(tz: int) -> Array[Dictionary]:
 	return out
 
 ## Einen Auftrag erzeugen. {} wenn die Karte nichts Passendes hergibt.
-func angebot(a: String, saat: int, id: String, kurz := false) -> Dictionary:
+## halb.einzeln: nur eine Wegsuche je Aufruf (kostet ein paar ms); halb.warten sagt, dass es weitergeht
+func angebot(a: String, saat: int, id: String, kurz := false, halb := {}) -> Dictionary:
 	var d := Arten.art(a); if d.is_empty(): return {}
-	var r := RandomNumberGenerator.new(); r.seed = saat
-	for versuch in (22 if kurz else 10):
-		var st := _stopps(a, d, r)
+	var r: RandomNumberGenerator = halb.get("r"); var ab := int(halb.get("v", 0))
+	if r == null: r = RandomNumberGenerator.new(); r.seed = saat
+	for versuch in range(ab, 22 if kurz else 10):
+		if versuch > ab and halb.get("einzeln", false): halb.r = r; halb.v = versuch; halb.warten = true; return {}
+		var st: Array = halb.get("st", []); halb.erase("st")
+		if st.is_empty(): st = _stopps(a, d, r)
 		if st.is_empty(): continue
 		var orte := []; for s: Dictionary in st: orte.append(Vector2(s.ort[0], s.ort[1]))
+		if halb.get("einzeln", false) and orte.size() > 3:          # viele Halte: je Aufruf zwei Teilwege suchen (Strecke merkt sie sich), am Ende nur noch zusammenzaehlen
+			var b := int(halb.get("b", 0)); halb.erase("b")
+			if b < orte.size() - 1:
+				for q in range(b, mini(b + 2, orte.size() - 1)): Strecke.route(orte[q], orte[q + 1])
+				halb.b = b + 2; halb.st = st; halb.r = r; halb.v = versuch; halb.warten = true; return {}
 		var weg := Strecke.kette(orte); var km: float = weg.m * .001
 		if not weg.ok or km < float(d.km[0]) or km > float(d.km[1]) + (1.2 if st.size() > 4 else 0.0): continue
 		if kurz and versuch < 16 and km > maxf(1.1, float(d.km[0]) * 1.25): continue                       # fuer Neulinge ist immer etwas in der Naehe dabei
@@ -341,18 +354,16 @@ func accept(id: String) -> bool:
 func start_auftrag(o: Dictionary) -> void:
 	var l := o.duplicate(true); l.erase("farbe"); l.erase("ort"); l.erase("dabei"); l.erase("braucht")
 	l.merge({i = 0, t = 0.0, laeuft = l.stopps[0].typ != "abholen", zustand = 1.0, waerme = 1.0, sturz = 0, wurf = [], fotos = [], vtop = 0.0, auffall = 0.0, plus = 0.0, wuensche = [], geladen = false, stoss = 0}, true)
-	z().lauf = l; Events.toast.emit(str(l.titel), "%s · %s km · %s" % [str(l.get("art_name", "")), W.komma(float(l.km)), W.geld(int(l.lohn))], "info")
+	z().lauf = l; Events.toast.emit(str(l.titel), "Angenommen. Der Weg ist auf der Karte.", "info")
 	_weiter(); Events.mission_started.emit(_hud()); zaehl("angenommen")
 
 func _weiter() -> void:
-	var l: Dictionary = z().lauf; _halt_t = 0.0; _w = {wh = 0.0, hupe = false, vmax = 0.0, t = 0.0}; _route_t = 0.0
+	var l: Dictionary = z().lauf; _halt_t = 0.0; _w = {wh = 0.0, hupe = false, vmax = 0.0, t = 0.0}
 	if l.get("geladen", false): _laden(l)
 	_aktuell(); _marken_setzen(); melden()
 
-func cancel() -> void:
-	var l: Dictionary = z().lauf; if l.is_empty(): return
-	var weg: bool = l.get("geladen", false) or l.get("laeuft", false)
-	_ende(false, "Abgebrochen", -4 if weg and l.stopps[0].typ == "abholen" else 0)
+## Jederzeit und ohne Strafe: kein Ruf weg, die Serie bleibt, die Spaetschicht ist nicht sauer
+func cancel() -> void: if not z().lauf.is_empty(): _ende(false, "", 0, true)
 
 func _aufraeumen() -> void:
 	for m in _marken: if is_instance_valid(m): m.queue_free()
@@ -372,7 +383,10 @@ func _physics_process(dt: float) -> void:
 	if not get_viewport().gui_get_focus_owner() is LineEdit:                                       # wer gerade in den Chat tippt, nimmt keinen Auftrag an
 		if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren"): _taste = true
 		if InputMap.has_action("foto") and Input.is_action_just_pressed("foto"): _foto = true
-	takt(dt)
+	_rest += dt          # ohne Auftrag und Wette reichen 30 Takte je Sekunde; Ladung (Stoesse) und Wetten brauchen jeden Schritt
+	if _rest < .032 and not _taste and not _foto and _papier.is_empty() and (z().get("lauf", {}) as Dictionary).is_empty() and not (wetten and wetten.laeuft): return
+	dt = _rest; _rest = 0.0; takt(dt)
+var _rest := 0.0
 
 func takt(dt: float) -> void:
 	taste = _taste; foto = _foto; _taste = false; _foto = false
@@ -412,9 +426,9 @@ func _auftrag(dt: float, p: Node3D) -> void:
 		"durch": if e < DURCH and not st.crashed: _klang("ui_erfolg"); s.fertig = true; l.i = int(l.i) + 1; Events.toast.emit("Kontrollpunkt", str(s.name), "ok"); _weiter(); return
 	if l.laeuft and float(l.t) > float(l.zeit) * 1.7: _ende(false, "Viel zu spät. Der Kunde hat abbestellt." if not d.has("foto") else "Zeit vorbei. Die Zeitung nimmt andere Bilder.", -6); return
 	if float(l.zustand) <= 0.02: _ende(false, {torte = "Von der Torte ist nur noch Matsch übrig.", leihmoped = "Das Leihmoped ist Schrott. Der Händler ist sauer.", spaet_probe = "Der Umbau ist Schrott. Toni sagt gar nichts mehr. Das ist schlimm.", spaet_kunde = "Der Vergaser ist hinüber. Jessi zählt leise bis zehn."}.get(l.art, "Die Ware ist hinüber."), -8); return
-	_hud_t += dt; _route_t -= dt
+	_hud_t += dt
 	if _hud_t > 0.1:
-		_hud_t = 0.0; _aktuell(fuell, e, zu_klein); Events.mission_updated.emit(_hud())
+		_aktuell(fuell, e, zu_klein, _hud_t); _hud_t = 0.0; Events.mission_updated.emit(_hud())
 		for m in _marken: if is_instance_valid(m) and m.has_method("fuellung"): m.fuellung(fuell if m == _marken[0] else 0.0)
 
 func _ware(l: Dictionary, d: Dictionary, st: RefCounted, dt: float) -> void:
@@ -591,8 +605,10 @@ static func _mittel(a: Array) -> float:
 	for w: float in a: m += w / a.size()
 	return m
 
-func _ende(ok: bool, grund: String, ruf_minus := 0) -> void:
-	var l: Dictionary = z().lauf; var hud := _hud(); z().lauf = {}; _aufraeumen(); current = {}
+func _ende(ok: bool, grund: String, ruf_minus := 0, freiwillig := false) -> void:
+	var l: Dictionary = z().lauf; var hud := _hud(); z().lauf = {}; _aufraeumen(); _weg.leer(); current = {}
+	if freiwillig:
+		letztes = {}; _klang("ui_zurueck"); Events.toast.emit("Auftrag abgebrochen", "Kein Problem. Es kostet dich nichts.", "info"); _sonder(l, false, 0); hud.abgebrochen = true; Events.mission_ended.emit(hud, false); failed.emit(str(l.id), "Abgebrochen"); Game.save(); melden(); return
 	if not ok:
 		z().serie = 0; z().ruf = maxi(0, ruf + ruf_minus); letztes = {titel = l.titel, sterne = 0, zeilen = [], summe = 0, ruf = ruf_minus, spruch = grund, wer = l.get("kunde", "")}
 		_klang("ui_fehler"); Events.toast.emit("Auftrag geplatzt" if ruf_minus < 0 else "Auftrag abgebrochen", grund, "bad" if ruf_minus < -4 else "info"); _sonder(l, false, 0); if spaet: spaet.auftrag_fertig(l, 0, false)
@@ -636,13 +652,11 @@ func uebersicht() -> Dictionary:
 		serie = serie, tag = tag, tageszeit = TAGESZEIT[tageszeit()][1], platz = platz(), stat = (z().get("stat", {}) as Dictionary).duplicate(), auftrag = current.get("titel", "")}
 
 # ------------------------------------------------------------------ Anzeige
-func _aktuell(fuell := 0.0, e := -1.0, blockiert := false) -> void:
+func _aktuell(fuell := 0.0, e := -1.0, blockiert := false, dt := 0.0) -> void:
 	var l: Dictionary = z().get("lauf", {})
 	if l.is_empty(): current = {}; return
-	var d := Arten.art(l.art); var i := int(l.i); var s: Dictionary = l.stopps[i]; var ziel := Vector2(s.ort[0], s.ort[1]); var p: Node3D = Game.player; var strecke: PackedVector2Array = current.get("strecke", PackedVector2Array())
-	if is_instance_valid(p) and p.is_inside_tree() and (_route_t <= 0.0 or current.get("ziel") != ziel):
-		_route_t = 2.0; strecke = Strecke.route(ort2(p), ziel).pts
-		if e < 0.0: e = ort2(p).distance_to(ziel)
+	var d := Arten.art(l.art); var i := int(l.i); var s: Dictionary = l.stopps[i]; var ziel := Vector2(s.ort[0], s.ort[1]); var p: Node3D = Game.player; var strecke := PackedVector2Array(); var rest := e
+	if is_instance_valid(p) and p.is_inside_tree(): strecke = _weg.takt(ort2(p), ziel, dt); rest = _weg.rest; if e < 0.0: e = ort2(p).distance_to(ziel)
 	var hin := ""
 	match str(s.typ):
 		"abholen": hin = ("Hol Tonis Umbau ab: %s" if d.has("umbau") else "Hol das Leihmoped ab: %s" if d.has("leih") else "Hol die Ware ab: %s") % (str(s.name) if not d.has("leih") or d.has("umbau") else Strecke.halt(Vector2(s.haus[0], s.haus[1]), 130.0).get("name", ""))
@@ -653,7 +667,7 @@ func _aktuell(fuell := 0.0, e := -1.0, blockiert := false) -> void:
 	if e >= 0.0 and e < RING and str(s.typ) in ["abholen", "liefern"] and fuell < .01: hin = "Halt hier an"
 	if blockiert: hin = "Häng erst die Streife ab" if gesucht > 0 and d.has("spaet") else "Die Ware passt nicht auf dieses Moped"
 	current = {id = l.id, art = l.art, art_name = l.get("art_name", ""), titel = l.titel, name = l.titel, text = l.text, symbol = d.symbol, farbe = Color(str(d.farbe)), lohn = int(l.lohn), km = l.km, ort = ziel, ziel = ziel, ziel_name = s.name, schritt = i + 1, schritte = l.stopps.size(), typ = s.typ, hinweis = hin,
-		zeit_rest = float(l.zeit) - float(l.t) if l.laeuft else -1.0, zeit = float(l.zeit), zustand = float(l.zustand), waerme = float(l.waerme) if d.has("heiss") and l.geladen else -1.0, kmh_max = float(d.get("kmh", 0)), rest_m = e, strecke = strecke, kunde = l.get("kunde", ""), sterne = _sterne(l) if l.laeuft and not d.has("foto") and not d.has("werfen") else 5,
+		zeit_rest = float(l.zeit) - float(l.t) if l.laeuft else -1.0, zeit = float(l.zeit), zustand = float(l.zustand), waerme = float(l.waerme) if d.has("heiss") and l.geladen else -1.0, kmh_max = float(d.get("kmh", 0)), rest_m = rest, strecke = strecke, kunde = l.get("kunde", ""), sterne = _sterne(l) if l.laeuft and not d.has("foto") and not d.has("werfen") else 5,
 		wunsch = _wunsch_text(l), kalt = d.has("kalt"), auffall = float(l.get("auffall", 0.0)) if d.has("heimlich") and l.geladen else -1.0, crew = l.get("crew", ""), leih = l.get("leih", ""), fuellung = fuell, ware = d.ware, blockiert = blockiert, vorsicht = float(d.get("vorsicht", 0)) > .3, geladen = l.geladen}
 
 func _hud() -> Dictionary:

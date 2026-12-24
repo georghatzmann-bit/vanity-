@@ -2,7 +2,7 @@ extends SceneTree
 ## Sieht man den Tacho in der Lenker- und Helmansicht? godot --headless --path . --script res://dev/tacho_sicht.gd -- [--mopeds=s51,schwalbe]
 ## Je Moped: Lage der Scheibe im Bild (x, y von -1 bis 1, unten = -1) und wie viel davon frei liegt (Strahlen gegen das ganze Moped mit Fahrer-Lenker)
 class Halter extends Node3D:
-	var rider: Node3D; var passenger: Node3D; var st = null; var remote := false; var visual: Node3D; var has_passenger := false
+	var rider: Node3D; var st = null; var remote := false; var visual: Node3D
 func _initialize() -> void: _los.call_deferred()
 func _los() -> void:
 	var a := {mopeds = "s51,schwalbe,s50,s51e,star,habicht,sr50"}

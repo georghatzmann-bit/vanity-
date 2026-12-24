@@ -1,6 +1,6 @@
 """FIGUREN: Haare aus Karten. Atlas (straehnen_textur) -> Leitlinien wachsen auf Kopf/Jacke (wachse) -> Karten (karten).
 Punktfarbe: r = Phase, g = Laenge in m, b = Lage (0 innen .. 1 aussen). UV: u = Spalte im Atlas, v = Wurzel -> Spitze.
-Neue Frisur: Felder ziel(p, s) (Kaemmrichtung) und Lagen aendern, dann `python3 blender/figuren.py haarprobe leonie` und ansehen (FIGUREN_BAUEN.md)."""
+Neue Frisur: Felder ziel(p, s) (Kaemmrichtung) und Lagen aendern, dann `python3 blender/figuren.py haarprobe fahrer` und ansehen (FIGUREN_BAUEN.md)."""
 import numpy as np, cv2
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
@@ -76,7 +76,7 @@ def _kopfhaut(m, linie, bones, grenze=.5):
 EINS = lambda t: t / np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
 SCHEITEL = -.014  # Scheitel leicht links
 
-def leonie(m, linie, kleider, arm, helm_unten=None):
+def lang(m, linie, kleider, arm, helm_unten=None):
     """Schulterlange, leicht gewellte Haare mit Scheitel; helm_unten: nur das, was unten aus dem Helm schaut. kleider: Liste (v, f)"""
     rg = np.random.default_rng(11); e, c, ctr, hl, wurzeln, auf = _kopfhaut(m, linie, ["head", "neck_01"]); P, N = wolke(m.V[:m.nb], m.bf); keep = (P[:, 2] > m.bones["spine_02"]["head"][2]) & ~arm(P); W = (np.concatenate([P[keep]] + [v for v, f in kleider]), np.concatenate([N[keep]] + [normalen(v, f) for v, f in kleider])); H = []; lage = []
     phase = lambda a, n: (np.arctan2(a[:, 0] - c[0], a[:, 1] - c[1]) * .55 + rg.normal(0, .09, n)) % 1.0

@@ -8,7 +8,7 @@ extends Node3D
 ##   zustand(alter, schmutz)        0..1 Abnutzung und Dreck (cfg.pflege = {alter, schmutz}) · putzen()
 ##   zeige(slot, variante)          Variante direkt einschalten (Vorschau in der Werkstatt) · farben(colors) nur umfaerben
 ##   fokus(slot) -> Dictionary      {pos, dist, seite} fuer die Garagenkamera (lokale Koordinaten)
-##   kick()                         Kickstarter treten · parken(an) Staender · passagier(an) Fussrasten hinten
+##   kick()                         Kickstarter treten · parken(an) Staender
 const ORT := "res://assets/models/mopeds/"
 const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
@@ -83,8 +83,6 @@ var _nadel := 0.0
 var _vmax := 100.0
 var _staender := 1.0
 var _staender_ziel := 1.0
-var _raste := 0.0
-var _raste_ziel := 0.0
 var _kick := 0.0
 var _gang := 0
 var _schalt := 0.0
@@ -235,7 +233,8 @@ func _material_bauen() -> void:
 	mats.lack = _shader("lack", {fein = f, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {fein = f, dekor_an = 0.0})
 	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4, ringe = 1.0})
 	mats.glas = _shader("glas", {fein = f})
-	mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho.png"), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
+	mats.tacho = _shader("bild", {bild = _res(ORT + ("tex/tacho_hell.png" if bike == "schwalbe" else "tex/tacho.png")), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
+	if bike == "schwalbe": (mats.tacho as ShaderMaterial).set_shader_parameter("schein", Color(.42, .35, .22))   # helles Zifferblatt: Beleuchtung schwaecher, sonst blendet es nachts
 	mats.carbon = _shader("carbon", {fein = f})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
 
@@ -302,6 +301,7 @@ func zustand(alter_: float, schmutz_: float) -> void:
 ## Eigenes Moped des Spielers? Dann der Eintrag im Spielstand (wird mitgespeichert), sonst null
 func _eigener_eintrag() -> Variant:
 	var g := get_node_or_null("/root/Game") if is_inside_tree() else null; if g == null or g.player == null or get_parent() != g.player: return null
+	var k: Variant = get_parent().get("cfg"); if k is Dictionary and (k as Dictionary).get("leihe", false): return null          # Probefahrt: der Leihschmutz gehoert nicht aufs eigene Moped
 	var b: Dictionary = g.state.get("bikes", {}); return b.get(bike) if str(g.state.get("current", "")) == bike else null
 
 ## Ohne Eintrag: Wrack und Rostlack alt, Laden und Neukauf sauber, gebraucht gekauft nach Zustand (Markt), sonst Vorgabe
@@ -319,10 +319,10 @@ func _pflege_vorgabe(cfg: Dictionary) -> Dictionary:
 
 func _pflege_lesen(cfg: Dictionary) -> void:
 	var p: Dictionary = cfg.get("pflege", {}); if p.is_empty(): p = _pflege_vorgabe(cfg)
-	var bild := str(cfg.get("colors", {})) + str(cfg.get("parts", {})); var c: Variant = _eigener_eintrag()
+	var bild := str(cfg.get("colors", {})) + str(cfg.get("parts", {})); var leihe := bool(cfg.get("leihe", false)); var c: Variant = null if leihe else _eigener_eintrag()
 	if c is Dictionary and _pfl_bild.begins_with(bike + ":") and _pfl_bild != bike + ":" + bild:      # frisch lackiert oder umgebaut: dabei wird geputzt
 		var farbe_neu := not _pfl_bild.begins_with(bike + ":" + str(cfg.get("colors", {}))); p = {alter = maxf(.10, alter - .12) if farbe_neu else alter, schmutz = minf(schmutz, .05 if farbe_neu else .14)}; (c as Dictionary).pflege = p
-	_pfl_bild = bike + ":" + bild; zustand(float(p.get("alter", PFLEGE.alter)), float(p.get("schmutz", PFLEGE.schmutz)))
+	_pfl_bild = "" if leihe else bike + ":" + bild; zustand(float(p.get("alter", PFLEGE.alter)), float(p.get("schmutz", PFLEGE.schmutz)))
 
 ## Dreck sammelt sich beim Fahren (Wiese, Schotter, nasse Strasse), Regen im Stand und bei langsamer Fahrt spuelt etwas ab. Reparatur in der Werkstatt = sauber
 const DRECK := {grass = .0009, forest = .0012, dirt = .0016, gravel = .0011}                          ## je Meter
@@ -338,7 +338,9 @@ func _altern(st: Variant, dt: float) -> void:
 	s += weg * (stark * (1.8 if nass else 1.0) + .000012 + (.00010 if nass and st.contact_r else 0.0)) * (1.0 - s)
 	if nass: s -= z * .0022 * clampf(s - .22, 0.0, 1.0)
 	var a := minf(.85, alter + weg * .0000012 + (.02 if bool(st.crashed) and not _war_sturz else 0.0)); _war_sturz = bool(st.crashed)
-	if absf(s - schmutz) > .0008 or absf(a - alter) > .0008: zustand(a, s); (c as Dictionary).pflege = {alter = snappedf(a, .0001), schmutz = snappedf(s, .0001)}
+	alter = clampf(a, 0.0, 1.0); schmutz = clampf(s, 0.0, 1.0)                                            # laeuft immer mit, auch in winzigen Schritten
+	if absf(schmutz - _pfl_zuletzt.y) > .0015 or absf(alter - _pfl_zuletzt.x) > .0015: _pfl_zuletzt = Vector2(alter, schmutz); zustand(alter, schmutz); (c as Dictionary).pflege = {alter = snappedf(alter, .00001), schmutz = snappedf(schmutz, .00001)}
+var _pfl_zuletzt := Vector2(-1, -1)
 var _war_sturz := false
 
 func putzen(rest := .05) -> void:
@@ -365,12 +367,18 @@ func _licht_setzen(vorn: float, bremse: float) -> void:
 # ---------------------------------------------------------------- Bewegung
 func update_state(st: Variant, dt: float) -> void:
 	if st == null or model == null or not kn.has("steer"): return
+	# Fremde Mopeds in der Ferne: ab 45 m 30-mal, ab 140 m 6-mal je Sekunde
+	_fern_dt += dt; var ka := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if ka:
+		var fe := ka.global_position.distance_squared_to(global_position)
+		if fe > 2025.0 and _fern_dt < (.033 if fe < 19600.0 else .16): return
+	dt = _fern_dt; _fern_dt = 0.0
 	_t += dt
 	_dreh("steer", Vector3.UP, -float(st.steer))
 	var sf := clampf(float(st.susp_f), -.01, .16); var sr := clampf(float(st.susp_r), -.01, .14)
 	if _r_vorn != Vector3.ZERO: _dreh("swing_f", Vector3.RIGHT, _schwenk(_r_vorn, sf))
 	elif kn.has("fork_lower"): (kn.fork_lower as Node3D).position = (_ruhe.fork_lower as Transform3D).origin + Vector3(0, sf, 0)
-	(mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
+	if absf(sf - _susp_alt) > .0004: _susp_alt = sf; (mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
 	_dreh("wheel_f", Vector3.RIGHT, -float(st.wheel_f)); _dreh("wheel_r", Vector3.RIGHT, -float(st.wheel_r))
 	_dreh("swingarm", Vector3.RIGHT, _schwenk(_r_schwinge, sr)); _daempfer()
 	# Tacho mit traegem Zeiger
@@ -385,18 +393,19 @@ func update_state(st: Variant, dt: float) -> void:
 	if _kick > 0.0: _kick = maxf(0.0, _kick - dt / .55)
 	_dreh("kickstarter", Vector3.RIGHT, -sin(pow(1.0 - _kick, .7) * PI) * 1.05 if _kick > 0.0 else 0.0)
 	parken(not lief and absf(float(st.speed)) < .4)
-	var h := get_parent(); if h and "has_passenger" in h: passagier(bool(h.has_passenger))
 	_klappen(dt); if anbau and anbau.has_method("update_state"): anbau.update_state(st, dt)
 	_gluehen(st, dt); _altern(st, dt)
 	# Licht
 	_licht_setzen(1.0 if bool(st.headlight) else 0.0, 1.0 if bool(st.brake_light) else 0.0)
-	(mats.blinker as ShaderMaterial).set_shader_parameter("an", 1.0 if bool(st.crashed) and fmod(_t, .8) < .42 else 0.0)
+	var blk := 1.0 if bool(st.crashed) and fmod(_t, .8) < .42 else 0.0
+	if blk != _blk_alt: _blk_alt = blk; (mats.blinker as ShaderMaterial).set_shader_parameter("an", blk)
 	# Motor schuettelt: im Leerlauf sichtbar, oben fein
 	_phase += float(st.rpm) / 60.0 * TAU * dt
 	var amp := 0.0 if not lief else lerpf(.0011, .00035, clampf((float(st.rpm) - 1000.0) / 4500.0, 0, 1))
 	model.position = Vector3(sin(_phase * .97 + _t * 41.0) * amp * .45, absf(sin(_phase)) * amp, sin(_phase * 1.03 + 1.3) * amp * .5); model.rotation.z = sin(_phase + _t * 23.0) * amp * .9
 	for k: String in ["spiegel__stock", "spiegel__sport", "spiegel__sport__r"]: if kn.has(k) and (kn[k] as Node3D).visible: _dreh(k, Vector3(.7, .2, .7), sin(_phase * 1.01) * amp * 9.0)
 
+var _fern_dt := 0.0; var _susp_alt := -9.0
 ## Kruemmer heizt sich bei Vollast auf und kuehlt langsam ab
 func _gluehen(st: Variant, dt: float) -> void:
 	var ziel := 0.0; if bool(st.engine_on): ziel = clampf(float(st.load) * smoothstep(.45, .95, float(st.rpm) / maxf(float(st.rpm_max), 1000.0)) * 1.15 + float(st.nitro) * .35, 0.0, 1.0)
@@ -416,6 +425,7 @@ func _glut_zeigen() -> void:
 func _dreh(n: String, achse: Vector3, w: float) -> void:
 	var k: Node3D = kn.get(n); if k: k.basis = (_ruhe[n] as Transform3D).basis * Basis(achse.normalized(), w)
 
+var _blk_alt := -1.0
 ## Schwingenwinkel um die lokale X-Achse, damit das Achsende (r ab Lager) um hub steigt
 static func _schwenk(r: Vector3, hub: float) -> float:
 	var R := Vector2(r.z, r.y).length(); if R < .001: return 0.0
@@ -433,12 +443,10 @@ func _federbein(n: String, d: Dictionary, schwinge: Node3D) -> void:
 	(kn[n + "__f"] as Node3D).scale = Vector3(1, clampf((float(d.f) + L - float(d.L)) / float(d.f), .3, 1.2), 1)
 
 func _klappen(dt: float) -> void:
-	_staender = move_toward(_staender, _staender_ziel, dt * 2.6); _raste = move_toward(_raste, _raste_ziel, dt * 3.0)
-	_dreh("kickstand", Vector3.RIGHT, -(1.0 - smoothstep(0, 1, _staender)) * 1.33); var w := smoothstep(0, 1, _raste) * 1.42
-	_dreh("fussraster_r", Vector3.BACK, -w); _dreh("fussraster_l", Vector3.BACK, w)
+	_staender = move_toward(_staender, _staender_ziel, dt * 2.6)
+	_dreh("kickstand", Vector3.RIGHT, -(1.0 - smoothstep(0, 1, _staender)) * 1.33)                 # die Fussrasten hinten bleiben eingeklappt, so stehen sie im Modell
 
 func parken(an: bool) -> void: _staender_ziel = 1.0 if an else 0.0
-func passagier(an: bool) -> void: _raste_ziel = 1.0 if an else 0.0
 func kick() -> void: _kick = 1.0
 ## Licht ohne Physik schalten (Garage)
 func licht(an: bool) -> void: _licht_setzen(1.0 if an else 0.0, 0.0)

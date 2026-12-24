@@ -8,6 +8,7 @@ const SONDER := {3613: [3613], 3616: [3616, 3592, 3617], 3679: [3679], 994: [994
 const WEITE := {niedrig = 120.0, mittel = 165.0, hoch = 200.0, ultra = 250.0}       ## Wechsel Nah/Fern (Abstand Kachelmitte)
 const BLENDE := 14.0                 ## halbe Breite der Ueberblendung in m
 const KLEIN := {niedrig = .55, mittel = .75, hoch = 1.0, ultra = 1.6}
+var _werfer: Array[GeometryInstance3D] = []; var _wirft := true
 const SICHT := {traufe_pfanne = 85.0, traufe_biber = 85.0, traufe_falz = 85.0, first = 120.0, ortgang = 110.0, schild = 90.0, schuessel = 130.0}
 var m_wand: ShaderMaterial
 var m_dach: ShaderMaterial
@@ -89,6 +90,7 @@ func teile_setzen(L: Resource) -> void:
 		var n: String = N[int(z.t)]; mm.mesh = T[n]; mm.instance_count = int(z.n); var o := int(z.off) / 4; mm.buffer = F.slice(o, o + int(z.n) * 20)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = Vector3(z.o[0], z.o[1], z.o[2]); eltern(mi, z.i, z.j, 4)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n in ["balkon", "kamin", "haustuer", "schaufenster", "klima", "schuessel"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n in ["haustuer", "schaufenster", "klima", "schuessel"]: _werfer.append(mi)
 		if SICHT.has(n): _klein.append([mi, SICHT[n]])
 
 func kollision(L: Resource) -> void:
@@ -104,4 +106,6 @@ func grenze(w: float) -> void:
 	for f in _fern.values(): f.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF; f.visibility_range_begin = w; f.visibility_range_begin_margin = BLENDE
 func qualitaet(p: String) -> void:
 	grenze(WEITE.get(p, 225.0))
+	var wirft := p == "ultra"                                              # Tueren, Schaufenster, Klimakaesten: der Schatten ist kaum zu sehen, kostet aber je Schattenstufe einen Zeichenaufruf
+	if wirft != _wirft: _wirft = wirft; for m in _werfer: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if wirft else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for k in _klein: k[0].visibility_range_end = k[1] * KLEIN.get(p, 1.0) + 16.0; k[0].visibility_range_end_margin = 4.0

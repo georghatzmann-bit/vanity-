@@ -156,11 +156,6 @@ def beide(p, w): return {f"eyes/l-eye-{p}": w, f"eyes/r-eye-{p}": w}
 def wange(p, w): return {f"cheek/l-cheek-{p}": w, f"cheek/r-cheek-{p}": w}
 
 SPEC = {
-    "leonie": dict(gender="female", height=1.68, muscle=.5, weight=.44, ideal=.45, cup="averagecup", cupw=.5, details={
-        "head/head-oval": .45, "nose/nose-scale-horiz-decr": .35, "nose/nose-point-up": .35, "nose/nose-scale-vert-decr": .2, "nose/nose-hump-decr": .35, "nose/nose-point-width-decr": .2, "nose/nose-width1-decr": .3,
-        **beide("scale-incr", .16), **beide("height2-incr", .2), **beide("corner2-up", .22), **beide("bag-decr", .5),
-        "mouth/mouth-lowerlip-volume-incr": .3, "mouth/mouth-upperlip-volume-incr": .28, "mouth/mouth-angles-up": .3, "mouth/mouth-cupidsbow-incr": .25,
-        "chin/chin-width-decr": .22, "chin/chin-height-decr": .15, "chin/chin-triangle": .15, **wange("bones-incr", .3), **wange("volume-incr", .18), "neck/neck-scale-horiz-decr": .2}),
     "fahrer": dict(gender="male", height=1.80, muscle=.55, weight=.45, ideal=.5, details={
         "head/head-rectangular": .2, "nose/nose-scale-horiz-decr": .15, "nose/nose-hump-incr": .12, "chin/chin-jaw-drop-decr": .1, "chin/chin-width-incr": .15, **wange("bones-incr", .25), **beide("height2-incr", .12), **beide("bag-decr", .4), "mouth/mouth-angles-up": .2}),
 }

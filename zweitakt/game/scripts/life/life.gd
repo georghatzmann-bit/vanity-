@@ -9,6 +9,7 @@ extends Node3D
 ## Kinder: jedes Teil ist eine eigene Datei in scripts/life/ und fehlt ohne Absturz.
 const Netz := preload("res://scripts/life/netz.gd")
 const Verkehr := preload("res://scripts/life/verkehr.gd")
+const Startklar := preload("res://scripts/core/startklar.gd")
 var netz := Netz.new()
 var verkehr: Verkehr = null
 var parkend: Node = null
@@ -35,7 +36,7 @@ func build(world: Node) -> void:
 	if ResourceLoader.exists("res://scripts/life/police.gd") and (nur.is_empty() or "police" in nur):
 		var s: Script = load("res://scripts/life/police.gd")
 		if s and s.can_instantiate(): police = s.new(); add_child(police); police.build(world); verkehr.streife = police
-	verkehr.dichte = float(Game.settings.get("traffic", .7)); _zeit(verkehr.stunde)
+	verkehr.dichte = float(Game.regel("traffic")) * Startklar.verkehr; _zeit(verkehr.stunde)
 
 ## Parkende Autos, die in eine befahrene Spur ragen, kommen weg (die Stellen stammen aus dem Luftbild, manche liegen auf der Fahrbahn)
 var geraeumt := 0
@@ -58,8 +59,10 @@ func _strasse_raeumen() -> void:
 			if weg_: break
 		if weg_: parkend.ort[i] = Vector3(9000, 0, 9000); parkend.da[i] = 0; geraeumt += 1
 
-func _process(_d: float) -> void:
-	if verkehr: verkehr.dichte = float(Game.settings.get("traffic", .7))
+var _regel_t := 0.0
+func _process(d: float) -> void:
+	_regel_t -= d
+	if _regel_t <= 0.0 and verkehr: _regel_t = .25; verkehr.dichte = float(Game.regel("traffic")) * Startklar.verkehr          # Einstellung mal Wert der Grafikstufe
 func stream(cam: Vector3) -> void:
 	for n in [parkend, passanten, tiere]: if n and n.has_method("stream"): n.stream(cam)
 
@@ -85,7 +88,7 @@ func linie(teile: PackedInt32Array, ab := 0.0) -> PackedVector3Array: return net
 func fahre(art: String, teile: PackedInt32Array, opt := {}) -> Verkehr.Wagen: return verkehr.fahre(art, teile, opt) if verkehr else null
 func weg(w: Verkehr.Wagen) -> void: if verkehr and w in verkehr.wagen: verkehr.weg(w)
 func autos() -> Array: return verkehr.wagen if verkehr else []
-func dichte(x: float) -> void: Game.settings.traffic = clampf(x, 0.0, 1.0)
+func dichte(x: float) -> void: Game.setze_regel("traffic", clampf(x, 0.0, 1.0))
 ## Unfallgegner melden: Zusammenstoss des Mopeds mit einem Auto (parkend oder fahrend)
 func rempler(staerke: float, ort: Vector3) -> void:
 	if police and police.has_method("melden") and staerke > 2.0: police.melden("rempler", "Auto angefahren", 2 if staerke < 6.0 else 3)

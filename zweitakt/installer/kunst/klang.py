@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Klaenge des Setups, alle aus der eigenen Synthese des Spiels (tools/synth_audio*.py): Auftakt, Anspringen, Motorschleifen fuer den Drehzahlmesser, Bedienklaenge.
-  python3 kunst/klang.py   ->  assets/klang/*.wav"""
+"""Klaenge des Launchers, alle aus der eigenen Synthese des Spiels (tools/synth_audio*.py): Auftakt, Anspringen, Motorschleifen fuer den Drehzahlmesser, Bedienklaenge.
+  python3 kunst/klang.py            ->  assets/klang/*.wav und assets/klang.bin
+  python3 kunst/klang.py packen     ->  nur assets/klang.bin (das steckt im Launcher, ein Zehntel der WAV-Dateien)"""
 import os, sys, wave
 import numpy as np
 HIER = os.path.dirname(os.path.abspath(__file__)); INST = os.path.dirname(HIER); WURZEL = os.path.dirname(INST); sys.path.insert(0, WURZEL + "/tools")
-from synth_audio_dsp import *
+from klein import packe
+if 'packen' not in sys.argv: from synth_audio_dsp import *
 AUDIO = WURZEL + "/game/assets/audio/"; ZIEL = INST + "/assets/klang/"
 RPM = [1000, 1500, 2300, 3300, 4500, 5800, 7200, 8600, 10200, 11800, 13500]; SPR = [2560, 1280, 1280, 640, 640, 320, 320, 320, 320, 160, 160]; REV = [39, 52, 65, 78, 104, 130, 156, 182, 221, 247, 286]; TEIL = [1, 2, 3, 4, 5, 6]
 
 def lies(p):
     w = wave.open(p); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, w.getnchannels()) / 32768.; return x
-def schreib(name, x, fs=SR):
+def schreib(name, x, fs=44100):
     os.makedirs(ZIEL, exist_ok=True); x = np.asarray(x); x = x[:, None] if x.ndim == 1 else x; w = wave.open(ZIEL + name + ".wav", "wb"); w.setnchannels(x.shape[1]); w.setsampwidth(2); w.setframerate(int(fs))
     w.writeframes((np.clip(x + np.random.default_rng(1).uniform(-.5, .5, x.shape) / 32768, -1, 1) * 32767).astype("<i2").tobytes()); w.close(); print("%-12s %.2f s  Spitze %.2f  %d KB" % (name, len(x) / fs, np.abs(x).max(), len(x) * x.shape[1] * 2 // 1024))
 
-aus = lies(AUDIO + "motor/auspuff_50_sport.wav")[:, 0]; mot = lies(AUDIO + "motor/motor_50.wav")[:, 0]; N = [s * r for s, r in zip(SPR, REV)]; AB = np.cumsum([0] + N)
+aus, mot = (lies(AUDIO + "motor/%s.wav" % n)[:, 0] if 'packen' not in sys.argv else None for n in ("auspuff_50_sport", "motor_50")); N = [s * r for s, r in zip(SPR, REV)]; AB = np.cumsum([0] + N)
 def schleife(i, last):                       # last: 0 Zug, 1 Schub, 2 Teillast
     if last < 2: a = aus[last * AB[-1] + AB[i]:][:N[i]]
     else: a = aus[2 * AB[-1] + sum(N[t] for t in TEIL[:TEIL.index(i)]):][:N[i]]
@@ -71,4 +73,34 @@ def leerlauf():
 def bedienung():
     for neu, alt, g, sek in (("klick", "ui_klick", .55, .3), ("hover", "ui_hover", .28, .2), ("schritt", "ui_auf", .42, .9), ("zurueck", "ui_zurueck", .45, .4), ("fehler", "ui_fehler", .60, .75)):
         x = lies(AUDIO + "fx/%s.wav" % alt)[:int(sek * SR)]; n = int(.03 * SR); x = x.copy(); x[-n:] *= np.linspace(1, 0, n)[:, None]; schreib(neu, x / np.abs(x).max() * g)
-if __name__ == "__main__": anspringen(); auftakt(); leerlauf(); bedienung()
+
+# ---------------------------------------------------------------- klein packen
+BLOCK = dict(anspringen=512, auftakt=1024, leerlauf=1024, klick=128, hover=128, schritt=512, zurueck=256, fehler=512)          # Laenge eines Blocks: kurz fuer Klicks, damit nichts vorausklingt
+def baender(n, rate):
+    f, g = 0., [0]
+    while g[-1] < n: f = max(f * 1.17, f + 90); g.append(min(n, max(g[-1] + 4, int(f / (rate / 2) * n))))
+    return g
+def packen():
+    """MDCT (Sinusfenster), je Band eine Schrittweite in 1,5-dB-Stufen, Werte als Byte, alles zusammen durch LZMA. Gegenstueck: setup/Klangdatei.cs"""
+    import struct
+    kopf, strom = b"", b""
+    for name, n in BLOCK.items():
+        w = wave.open(ZIEL + name + ".wav"); rate = 32000 if name == "leerlauf" else 44100; x = lies(ZIEL + name + ".wav"); kan = x.shape[1]; x = np.stack([(x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2], 1) if kan == 2 else x
+        lang = len(x); fr = lang // n + 2; y = np.zeros(((fr + 1) * n, kan)); y[n:n + lang] = x; fen = np.sin(np.pi * (np.arange(2 * n) + .5) / (2 * n)); C = np.cos(np.pi / n * np.outer(np.arange(2 * n) + .5 + n / 2, np.arange(n) + .5)); b = baender(n, rate); roh = b""; zurueck = np.zeros_like(y)
+        for k in range(kan):
+            X = np.stack([(y[i * n:(i + 2) * n, k] * fen) @ C for i in range(fr)]) * np.sqrt(2. / n); q = np.zeros((fr, n), np.int8); s = np.zeros((fr, len(b) - 1), np.uint8)
+            for j, (a, e) in enumerate(zip(b, b[1:])):
+                mitte = (a + e) / 2 / n * rate / 2; abstand = np.interp(mitte, [0, 400, 2500, 8000, 14000], [21, 20, 16, 11, 8]); r = np.sqrt((X[:, a:e] ** 2).mean(1)); still = 10 ** (np.interp(mitte, [0, 60, 200, 1000, 4000, 9000, 14000, 17000], [-60, -66, -80, -88, -94, -84, -66, -40]) / 20)
+                st = np.maximum(np.maximum(r * 10 ** (-abstand / 20), still) * 3.46, np.abs(X[:, a:e]).max(1) / 126.4); g = np.clip(np.ceil(4 * np.log2(st) + 100), 1, 255); v = np.round(X[:, a:e] / 2 ** ((g[:, None] - 100) / 4)); leer = ~v.any(1); g[leer] = 0; q[:, a:e] = v; s[:, j] = g
+            for i in range(1, fr): s[i][s[i] == 0] = s[i - 1][s[i] == 0]          # leere Baender behalten die Stufe des Vorgaengers, das packt besser
+            X = q * np.repeat(2 ** ((s.astype(float) - 100) / 4), np.diff(b), 1); z = (X * np.sqrt(2. / n)) @ C.T * fen
+            for i in range(fr): zurueck[i * n:(i + 2) * n, k] += z[i]
+            d = np.diff(s.astype(np.int16), axis=0, prepend=0).astype(np.int8); zz = lambda v: ((v.astype(np.int16) << 1) ^ (v.astype(np.int16) >> 15)).astype(np.uint8)
+            roh += zz(d).T.tobytes() + zz(q).T.tobytes()
+        f = zurueck[n:n + lang] - x; print("%-11s %6.2f s  Abstand %.1f dB  allein %d KB" % (name, lang / rate, 10 * np.log10((x ** 2).sum() / (f ** 2).sum()), len(packe(roh, 0, 0, 0)) // 1000))
+        kopf += struct.pack("<12s5i", name.encode(), kan, lang, n, fr, rate); strom += roh
+        if "hoeren" in sys.argv: z = zurueck[n:n + lang]; z = np.stack([z[:, 0] + z[:, 1], z[:, 0] - z[:, 1]], 1) if kan == 2 else z; np.save(sys.argv[-1] + "/" + name + ".npy", z)
+    d = min((packe(struct.pack("<i", len(BLOCK)) + kopf + strom, lc, 0, 0) for lc in (0, 1, 2, 3)), key=len); open(ZIEL[:-1] + ".bin", "wb").write(d); print("klang.bin", len(d) // 1000, "KB")
+if __name__ == "__main__":
+    if "packen" not in sys.argv: anspringen(); auftakt(); leerlauf(); bedienung()
+    packen()

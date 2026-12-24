@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Symbol fuer Setup und Spiel: Kolben mit Zuendfunke, eigener Entwurf.
+"""Symbol fuer Launcher und Spiel: Kolben mit Zuendfunke, eigener Entwurf.
 Schreibt symbol.svg + symbol_klein.svg (Vorlage), assets/symbol.png/.ico und game/assets/ui/icon.png/.ico.
 Aufruf: python3 installer/kunst/symbol.py   (braucht Chrome oder Chromium zum Rastern und Pillow)"""
 import io, os, shutil, struct, subprocess, sys, tempfile
@@ -61,5 +61,5 @@ if __name__ == "__main__":
     stufen = {n: (k if n < 40 else g).resize((n, n), Image.LANCZOS) for n in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)}
     for ordner, name in ((os.path.join(os.path.dirname(HIER), "assets"), "symbol"), (os.path.join(WURZEL, "game", "assets", "ui"), "icon")):
         g.resize((512, 512), Image.LANCZOS).save(os.path.join(ordner, name + ".png"), optimize=True)
-        ico(os.path.join(ordner, name + ".ico"), stufen)
+        ico(os.path.join(ordner, name + ".ico"), stufen if name == "icon" else {n: b for n, b in stufen.items() if n in (16, 20, 24, 32, 48, 256)})          # im Launcher zaehlt jedes Kilobyte
     print("fertig:", {n: b.size for n, b in stufen.items()})

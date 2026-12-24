@@ -1,16 +1,20 @@
-ZWEITAKT: HEIMSHEIM - Testversion {version}
+ZWEITAKT: HEIMSHEIM - Version {version}
 
 SO GEHT ES
-1. Entpacke die ZIP-Datei: Rechtsklick auf die ZIP, dann "Alle extrahieren".
-   Wichtig: Starte das Setup nicht direkt aus der ZIP heraus, sonst findet es das Spiel nicht.
-2. Lass alle Dateien zusammen in einem Ordner liegen.
-3. Doppelklick auf "ZWEITAKT-Heimsheim-Setup.exe". Der Rest geht von allein, Internet brauchst du dafür nicht.
-4. Nach dem Installieren kannst du die ZIP und den entpackten Ordner löschen.
+1. Lade "ZWEITAKT-Launcher.exe" herunter. Das ist eine kleine Datei, nur 2 MB.
+2. Doppelklick darauf, dann auf "Installieren". Der Launcher holt das Spiel ({laden} GB) und richtet alles ein.
+   Du kannst jederzeit Pause machen. Bricht das Internet ab, geht es später dort weiter, wo es aufgehört hat.
+3. Klick auf "Spielen". Ab jetzt startest du das Spiel über das Symbol auf dem Desktop.
+   Die heruntergeladene Datei kannst du löschen.
+
+UPDATES
+Gibt es eine neue Version, steht im Launcher "Aktualisieren". Er lädt nur, was sich geändert hat.
+Deine Spielstände bleiben. Ohne Internet kannst du trotzdem spielen.
 
 WENN WINDOWS WARNT
-Windows zeigt vielleicht "Der Computer wurde durch Windows geschützt". Das kommt, weil das Setup neu ist und keine
-gekaufte Unterschrift hat. Klicke auf "Weitere Informationen" und dann auf "Trotzdem ausführen".
-Mach das nur, wenn du die ZIP selbst von der GitHub-Seite des Spiels geladen hast.
+Windows zeigt beim ersten Mal vielleicht "Der Computer wurde durch Windows geschützt". Das kommt, weil der Launcher neu ist
+und keine gekaufte Unterschrift hat. Klicke auf "Weitere Informationen" und dann auf "Trotzdem ausführen".
+Mach das nur, wenn du die Datei selbst von der GitHub-Seite des Spiels geladen hast.
 
 DAS BRAUCHST DU
 - Windows 10 oder 11 (64 Bit)
@@ -22,12 +26,17 @@ NEU IN DIESER VERSION
 {neu}
 
 WENN ETWAS NICHT KLAPPT
-Das Spiel schreibt ein Protokoll. Du findest es so: Windows-Taste + R drücken, das hier eingeben und Eingabe drücken:
+Im Launcher oben rechts auf die Einstellungen, dann auf "Mehr":
+- "Grafik zurücksetzen" hilft, wenn das Spiel nicht startet oder das Bild spinnt.
+- "Dateien prüfen und reparieren" holt nur, was kaputt ist oder fehlt.
+- "Protokoll öffnen" zeigt, was zuletzt passiert ist. Schick die Datei mit, wenn du einen Fehler meldest.
+Das Protokoll vom Spiel selbst findest du so: Windows-Taste + R drücken, das hier eingeben und Eingabe drücken:
    %APPDATA%\Godot\app_userdata
-Dort liegt im Ordner des Spiels der Ordner "logs". Schick die neueste Datei mit, wenn du einen Fehler meldest.
+Dort liegt im Ordner des Spiels der Ordner "logs". Nimm die neueste Datei.
 
 ENTFERNEN
-Windows-Einstellungen > Apps > ZWEITAKT: HEIMSHEIM > Deinstallieren. Deine Spielstände bleiben, bis du sie selbst löschst.
+Im Launcher unter "Mehr" auf "Spiel entfernen", oder in den Windows-Einstellungen unter Apps.
+Deine Spielstände bleiben, wenn du sie nicht ausdrücklich mitlöschst.
 
 Das Spiel ist ein Fan-Projekt. Markennamen gehören ihren Besitzern, es gibt keine Verbindung zu ihnen.
 Alle Quellen und Lizenzen stehen im Spiel unter "Mitwirkende".

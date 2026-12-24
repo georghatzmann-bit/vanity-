@@ -8,7 +8,7 @@ Normalen aus dem Gradienten (keine Beulen in der Spiegelung), schneidet an Kurve
   Trittbrett  trittbrett(umriss,...)         Alu-Wanne mit Riefengummi
   Hinten      schwinge_hinten(PV,AR,FU,KETTE), Kleinteile ochsenauge(), hupe_gitter(), hupe_rund(), lampenrahmen(), gummilager(), sechskant(), linse()
   Linien      weich() glaettet Randkurven, bord() legt den Umbug, schiene() zieht ein Profil ueber Blech, anlegen() setzt Punkte aufs Blech
-  Schrift     schrift_schwalbe(), schrift_simson(), feder_schrift() (eigene Zeichnung aus Strichen)"""
+  Schrift     schrift_schwalbe(), schrift_simson() (eigene Zeichnung aus Strichen)"""
 import hashlib
 from moped_bau import *
 from scipy.interpolate import CubicSpline,PchipInterpolator
@@ -227,10 +227,6 @@ def schrift_simson(h=18.,h0=0.,h1=.5,rund=True):
     s=lambda x:[(x+7.4,8.2),(x+1.2,8.2),(x,7.6),(x,5.3),(x+.8,4.6),(x+6.6,4.6),(x+7.4,3.9),(x+7.4,1.),(x+6.4,0),(x,0)];b=lambda x,w:[(x,0),(x,8.2),(x+w-1.4,8.2),(x+w,6.8),(x+w,0)]
     Z=[s(0),[(11.8,0),(11.8,8.2)],[(11.8,11.2),(11.8,11.9)],b(16.2,6.6),[(16.2+6.4,7.4),(16.2+7.4,8.2),(16.2+11.8,8.2),(16.2+13.2,6.8),(16.2+13.2,0)],s(33.6),[(45.4,1.4),(45.4,6.8),(46.8,8.2),(51.2,8.2),(52.6,6.8),(52.6,1.4),(51.2,0),(46.8,0),(45.4,1.4)],b(57,7.2)]
     k=h/10.8;g=platte(striche(Z,2.6,rund),h0,h1,min(.2,(h1-h0)*.4),[[k,0],[0,k]]);c=(g.V[:,:2].min(0)+g.V[:,:2].max(0))/2;g.V[:,0]-=c[0];g.V[:,1]-=k*4.1;return g
-def feder_schrift(h0,h1,L=27.):
-    """geschwungenes "Simson" fuer das runde Emblem"""
-    Z=[spline([(7.5,9.5),(5,11.2),(2.4,9.6),(3.4,6.6),(6,4.4),(5.2,1.4),(2,.6),(-1,2.6),(-.4,4.6)],26),spline([(6.4,2.2),(8.4,4.6),(8.6,1.2),(10,1.4),(11,4.4),(11.6,1.),(12.4,4.),(14,4.2),(14.4,1.),(15.4,4),(17,4.1),(17.2,1.),(18.6,1.8),(19.8,4.6),(20.6,2.),(19,.8),(21.4,1.4),(23.4,4.2),(22.2,2.4),(23.6,.8),(25.2,2.6),(23.8,4.2),(26,3.6),(26.4,1.),(27,3.8),(28.8,4.2),(29,1.2),(31,1.6)],90),[(8.7,6.8),(9.2,7.4)],spline([(3,-1.6),(14,-.8),(29,-2.2)],12)]
-    g=platte(striche(Z,.95,True),h0,h1,.12);c=(g.V[:,:2].min(0)+g.V[:,:2].max(0))/2;k=L/np.ptp(g.V[:,0]);g.V[:,:2]=(g.V[:,:2]-c)*k;return g
 # ================================================================ Rundbug-Kotfluegel vorn (lenkt mit, deckt den Schwingentraeger ab)
 #            Ruecken y,z     Rand y,z      halbe Breite
 KF_SCHWALBE=[((817,574),(812,569),13),((809,582),(802,568),26),((792,596),(784,566),35),((763,614),(750,564),42),((707,643),(690,562),50),((641,666),(625,560),56),((580,675),(562,553),60),((512,674),(500,538),63),((448,663),(452,506),66),((386,637),(420,463),68.5),((329,592),(404,415),70.5),((289,524),(394,362),72),((264,440),(377,312),72.5),((251,352),(351,266),71.5),((245,274),(318,234),69),((243,210),(284,211),63)]

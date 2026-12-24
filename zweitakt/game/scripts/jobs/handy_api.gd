@@ -13,10 +13,12 @@ extends RefCounted
 ##   crew()       wie spaet.uebersicht(), dazu trinkgeld: [Betraege]
 ##   karte()      Punkte fuer die Karten-App: [{id, art, name, text, ort: Vector2, symbol, farbe: Color, umkreis (m, 0 = genau), wichtig}]
 ##   nachrichten()   [{id, wer, text, app, ziel, neu}] neueste oben · gelesen(id) / alle_gelesen()
+##   laeuft()     {} oder was gerade laeuft, egal ob Auftrag, Mission oder Wette: {von: job|mission|wette, titel, hinweis, ziel, ziel_name, symbol, farbe, lohn}
+##   missionen()  Liste aus missions.list() (Geschichte zuerst)
 ##   zahlen()     {jobs, markt, nachrichten, mopeds} kleine rote Zahlen auf den Symbolen
 ## KNOEPFE
 ##   tu(was, id = "", wert = null) -> {ok: bool, text: String}     text = Grund, wenn es nicht geht
-##     annehmen · abbrechen · kunde_annehmen · kunde_ablehnen · kaufen · verhandeln (wert = Gebot, Antwort in text: ja|gegen|nein|weg) · gesuch · teil_verkaufen (id = Teil, wert = Moped) · moped_verkaufen
+##     annehmen · abbrechen (Auftrag, Mission oder Wette, ohne Strafe) · mission · kunde_annehmen · kunde_ablehnen · kaufen · verhandeln (wert = Gebot, Antwort in text: ja|gegen|nein|weg) · gesuch · teil_verkaufen (id = Teil, wert = Moped) · moped_verkaufen
 ##     wrack_verkaufen · wrack_behalten · sponsor · kuendigen · ausbauen · trinkgeld (wert = Betrag) · abschleppen
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 const RECHT := "res://scripts/law/zulassung.gd"
@@ -37,6 +39,15 @@ static func jobs() -> Dictionary:
 	var j := zentrale(); var b: Array = j.board(); var t: Node = j.tagesauftrag
 	return {ruf = j.uebersicht(), aktuell = j.current, letztes = j.letztes, brett = b.filter(func(o: Dictionary) -> bool: return str(o.get("crew", "")) == ""), crew = b.filter(func(o: Dictionary) -> bool: return str(o.get("crew", "")) != ""),
 		tages = {liste = t.liste(), serie = int(t.serie), bonus = t.bonus()}, wetten = j.wetten.orte(), sponsor = {vertrag = j.sponsoren.vertrag(), angebote = j.sponsoren.angebote()}, kunden = j.kunden.orders(), werkstatt = {uebersicht = j.betrieb.uebersicht(), ausbauten = j.betrieb.ausbauten()}}
+static func missionen_knoten() -> Node: return _baum().get_first_node_in_group("missions")
+static func laeuft() -> Dictionary:
+	if not da(): return {}
+	var j := zentrale(); var m := missionen_knoten(); var c: Dictionary = j.current; var von := "job"
+	if c.is_empty() and m: c = m.current; von = "mission"
+	if c.is_empty() and j.wetten.laeuft: c = j.wetten.hud(); von = "wette"
+	if c.is_empty(): return {}
+	return {von = von, titel = str(c.get("titel", "Auftrag")), hinweis = str(c.get("hinweis", "")), ziel = c.get("ziel", Vector2.INF), ziel_name = str(c.get("ziel_name", "")), symbol = str(c.get("symbol", "ziel")), farbe = c.get("farbe", Color("#ffb020")), lohn = int(c.get("lohn", 0))}
+static func missionen() -> Array: var m := missionen_knoten(); return m.list() if da() and m else []
 static func markt() -> Dictionary:
 	if not da(): return {teile = [], wracks = [], gesuche = [], verkaufbar = [], meine_wracks = []}
 	var m := _teil("markt"); return {teile = m.offers(), wracks = m.wracks(), gesuche = m.gesuche(), verkaufbar = m.verkaufbar(), meine_wracks = m.meine_wracks()}
@@ -85,7 +96,8 @@ static func nachrichten() -> Array:
 	for q: Dictionary in j.markt.gesuche(): if q.moeglich: o.append(_brief("g" + str(q.id), q.kunde, q.text, "markt", q.id))
 	for w: Dictionary in j.markt.wracks(): if w.scheune: o.append(_brief("w" + str(w.id), w.verkaeufer, "%s %s" % [w.text, "Kostet %s." % W.geld(w.preis)], "markt", w.id))
 	var v: Dictionary = j.sponsoren.vertrag(); if not v.is_empty() and not v.pflicht_ok: o.append(_brief("s%s%d" % [v.id, j.tag], v.name, "Denk an deinen Vertrag: %s" % v.pflicht, "sponsor", v.id))
-	for q: Dictionary in o: q.neu = not q.id in g
+	if bool(j.spaet.fach().get("nachricht", false)): o.append(_brief("unbekannt", j.spaet.NACHRICHT.wer, j.spaet.NACHRICHT.text, "schuppen", ""))
+	for q: Dictionary in o: q.neu = not q.id in g and not (q.id == "unbekannt" and bool(_game().state.get("werkstatt_entdeckt", false)))
 	o.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.neu and not b.neu); return o
 static func _brief(id: String, wer: String, text: String, app: String, ziel: Variant) -> Dictionary: return {id = id, wer = wer, text = text, app = app, ziel = str(ziel), neu = true}
 static func gelesen(id: String) -> void:
@@ -106,7 +118,13 @@ static func tu(was: String, id := "", wert: Variant = null) -> Dictionary:
 	j.meldung = ""
 	match was:
 		"annehmen": m = j; ok = j.accept(id)
-		"abbrechen": m = j; ok = not j.current.is_empty(); j.cancel(); text = "" if ok else "Du hast gerade keinen Auftrag."
+		"abbrechen":
+			var c := laeuft(); ok = not c.is_empty(); text = "" if ok else "Du hast gerade keinen Auftrag."
+			if ok: match str(c.von):
+				"job": j.cancel()
+				"mission": missionen_knoten().abort()
+				"wette": j.wetten.abbrechen()
+		"mission": var mi := missionen_knoten(); ok = mi != null and mi.start(id); text = "" if ok else ("Mach erst fertig, was gerade läuft." if not laeuft().is_empty() else "Das geht gerade nicht.")
 		"kunde_annehmen": m = j.kunden; ok = m.annehmen(id)
 		"kunde_ablehnen": m = j.kunden; m.ablehnen(id); ok = true
 		"kaufen": m = j.markt; ok = m.buy(id)

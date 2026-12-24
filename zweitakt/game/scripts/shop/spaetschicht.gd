@@ -16,7 +16,6 @@ extends Node3D
 ##   stimmung(n)                        "arbeit" | "nacht" | "" = richtet sich nach der Uhr
 ##   lohn(slot, basis) -> int           Arbeitslohn mit Rabatt der zuständigen Person · rabatt() -> 0..0.35
 ##   nachtangebote() -> Array           22 bis 5 Uhr: [{id, wer, art, slot, titel, text, alt, preis}] · annehmen(id) -> bool
-##   schrauben(slot, wohin) -> float    Schraub-Handlung beim Selbermachen (await), 0..1; 0 = übersprungen, nie ein Nachteil
 ##   spruch(wer, lage)                  eine Zeile aus crew_texte.gd sagen
 ## Signale: angekommen() · abgefahren() · fertig_gearbeitet(slot, wer)
 signal angekommen
@@ -37,6 +36,7 @@ const LADEN := 170.0
 const WEG := 280.0
 enum Z { ZU, AUF, EIN, SCHLUSS, RUNTER, RAUS_U, DRIN, REIN_U, SCHLUSS_U, HOCH, AUF_O, RAUS }
 const CREW := "res://scripts/shop/crew.gd"
+const FIGUR := "res://assets/models/figuren/"
 const TEXTE := "res://scripts/shop/crew_texte.gd"
 const HANDEL := "res://scripts/shop/spaet_handel.gd"
 
@@ -58,7 +58,7 @@ var welt: Node3D
 var rahmen := Transform3D(Basis(Vector3(.6194, 0, .785).normalized(), Vector3.UP, Vector3(-.785, 0, .6194).normalized()), MITTE)
 var zustand: int = Z.ZU
 var crew := {}                                        ## id -> crew.gd
-var handel: RefCounted                                ## Preise, Nachtangebote, Schraub-Handlung
+var handel: RefCounted                                ## Preise, Nachtangebote
 var texte: GDScript
 var ui_auf := false; var _plausch := 40.0
 var _zt := 0.0; var _hup := PackedFloat32Array(); var _horn := false; var _uhr := 0.0; var _pruef := 0.0
@@ -77,6 +77,7 @@ func _init() -> void: add_to_group("spaetschicht"); name = "spaetschicht"; proce
 func build(w: Node3D) -> void:
 	welt = w
 	for n: String in ["spaetschicht_kabine", "spaetschicht_teile", "spaetschicht_raum"]: if not ResourceLoader.exists(DIR + n + ".glb"): push_warning("Spätschicht nicht gebacken (blender/wz_spaetschicht.py)"); return
+	if ResourceLoader.exists(CREW): _crew = load(CREW)
 	var lm: Node = w.sys.get("landmarks") if w and "sys" in w else null
 	if lm == null or lm.mats.is_empty(): lm = LM.new(); lm._materialien(); _mats = lm.mats; lm.free(); lm = null
 	else: _mats = lm.mats
@@ -133,16 +134,35 @@ func _leuchtmat(gruppe: String, kern := 0.0) -> ShaderMaterial:
 	return _leucht[gruppe]
 
 # ---------------------------------------------------------------- Raum laden und aufräumen
-func geladen() -> bool: return _raum != null
+var _crew: GDScript; var _schritte: Array[Callable] = []; var _dateien: Array[String] = []; var _vorrat := {}       ## der Raum entsteht in Häppchen, eins je Schritt: am Stück stünde das Bild kurz still
+func geladen() -> bool: return _raum != null and _schritte.is_empty()
+## Sofort alles (warten) oder je Aufruf ein Häppchen
 func _raum_laden(warten := false) -> void:
-	var p := DIR + "spaetschicht_raum.glb"
-	if _raum: return
-	if not _laedt: _laedt = true; ResourceLoader.load_threaded_request(p)
-	if not warten and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
-	var sz := ResourceLoader.load_threaded_get(p) as PackedScene; _laedt = false; if sz: _raum_bauen(sz)
+	if _raum:
+		while not _schritte.is_empty():
+			var f: Callable = _schritte.pop_front(); f.call()
+			if not warten: return
+		return
+	if not _laedt:
+		_laedt = true; _dateien = [DIR + "spaetschicht_raum.glb", "res://assets/models/mopeds/s51.glb", DIR + "tex/rauschen.png", DIR + "tex/lagen_farbe.jpg", DIR + "spaetschicht_ao.png"]
+		for id: String in ["toni", "jessi", "olaf"]: _dateien.append(FIGUR + "crew_%s.glb" % id)
+		for n: String in ResourceLoader.list_directory(FIGUR + "tex/"): if n.begins_with("crew_") or n.begins_with("detail_") or n in ["haar.png", "auge_a.jpg"]: _dateien.append(FIGUR + "tex/" + n)      # sonst lädt jede Figur ihre Bilder mitten im Fahren
+		_dateien = _dateien.filter(func(p: String) -> bool: return ResourceLoader.exists(p)); for p in _dateien: ResourceLoader.load_threaded_request(p)
+	if not warten: for p in _dateien: if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+	for p in _dateien: _vorrat[p] = ResourceLoader.load_threaded_get(p)
+	_laedt = false; var sz := _vorrat.get(DIR + "spaetschicht_raum.glb") as PackedScene; if sz == null: return
+	_raum_bauen(sz); if warten: _raum_laden(true)
 func _raum_bauen(sz: PackedScene) -> void:
-	_daten = JSON.parse_string(FileAccess.get_file_as_string(DIR + "spaetschicht_raum.daten.txt")); _raum = Node3D.new(); _raum.name = "raum"; _raum.transform = Transform3D(rahmen.basis, MITTE - Vector3(0, TIEFE, 0)); _raum.visible = false; add_child(_raum)
-	var s: Node3D = sz.instantiate(); _raum.add_child(s); var bo := ShaderMaterial.new(); bo.shader = load("res://shaders/spaet_boden.gdshader"); bo.set_shader_parameter("rausch", load(DIR + "tex/rauschen.png")); bo.set_shader_parameter("farbe", load(DIR + "tex/lagen_farbe.jpg"))
+	_daten = JSON.parse_string(FileAccess.get_file_as_string(DIR + "spaetschicht_raum.daten.txt")); _raum = Node3D.new(); _raum.name = "raum"; _raum.transform = Transform3D(rahmen.basis, MITTE - Vector3(0, TIEFE, 0)); _raum.visible = false; add_child(_raum); _lichter.clear()
+	var s: Node3D = sz.instantiate(); _raum.add_child(s); _schritte = [_raum_farben.bind(s)]
+	var F := FileAccess.get_file_as_bytes(DIR + "spaetschicht_raum.kol.txt").to_float32_array(); var j := 0
+	for k in _daten.kol: _schritte.append(_raum_wand.bind(F, j, int(k[1]), str(k[0]))); j += int(k[1]) * 3
+	_schritte.append_array([_raum_licht, _buehne_bauen, _bauteile, _einrichten] as Array[Callable])
+	for id: String in ["toni", "jessi", "olaf"]: _schritte.append(_raum_crew.bind(id))
+	for x in range(-24, 29, 4): _schritte.append(_raum_wege.bind(x))
+	_schritte.append(_raum_fertig)
+func _raum_farben(s: Node3D) -> void:
+	var bo := ShaderMaterial.new(); bo.shader = load("res://shaders/spaet_boden.gdshader"); bo.set_shader_parameter("rausch", load(DIR + "tex/rauschen.png")); bo.set_shader_parameter("farbe", load(DIR + "tex/lagen_farbe.jpg"))
 	if ResourceLoader.exists(DIR + "spaetschicht_ao.png"): bo.set_shader_parameter("ao", load(DIR + "spaetschicht_ao.png"))
 	bo.set_shader_parameter("pfuetze", PFUETZEN)
 	var fo := StandardMaterial3D.new(); fo.albedo_color = Color(.80, .86, .90, .20); fo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fo.roughness = .12; fo.metallic_specular = .9; fo.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -151,12 +171,11 @@ func _raum_bauen(sz: PackedScene) -> void:
 		for i in mi.mesh.get_surface_count():
 			var n := mi.mesh.surface_get_material(i).resource_name; mi.set_surface_override_material(i, bo if n == "spaet_boden" else fo if n == "folie" else _leuchtmat(g, .85 if g == "neon" else 0.0) if n == "spaet_leucht" else _mat(n))
 		if str(mi.name).begins_with("licht_"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var F := FileAccess.get_file_as_bytes(DIR + "spaetschicht_raum.kol.txt").to_float32_array(); var j := 0
-	for k in _daten.kol:
-		var P := PackedVector3Array(); P.resize(int(k[1]))
-		for v in int(k[1]): P[v] = Vector3(F[j], F[j + 1], F[j + 2]); j += 3
-		var sh := ConcavePolygonShape3D.new(); sh.set_faces(P); var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = sh; b.add_child(c); b.collision_layer = 2 if str(k[0]) == "kol" else 1; b.collision_mask = 0; b.set_meta("surface", "concrete"); _raum.add_child(b)
-	_lichter.clear()
+func _raum_wand(F: PackedFloat32Array, j: int, n: int, art: String) -> void:
+	var P := PackedVector3Array(); P.resize(n)
+	for v in n: P[v] = Vector3(F[j], F[j + 1], F[j + 2]); j += 3
+	var sh := ConcavePolygonShape3D.new(); sh.set_faces(P); var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = sh; b.add_child(c); b.collision_layer = 2 if art == "kol" else 1; b.collision_mask = 0; b.set_meta("surface", "concrete"); _raum.add_child(b)
+func _raum_licht() -> void:
 	for q in _daten.lichter:
 		var l: Light3D
 		if q.a == "spot": var sp := SpotLight3D.new(); sp.spot_range = q.r; sp.spot_angle = q.w; sp.spot_attenuation = .9; sp.spot_angle_attenuation = .8; l = sp
@@ -165,14 +184,13 @@ func _raum_bauen(sz: PackedScene) -> void:
 		l.light_color = Color(q.c[0], q.c[1], q.c[2]).linear_to_srgb(); l.shadow_enabled = q.s; l.shadow_blur = 1.4; l.light_specular = .6; l.light_energy = 0.0; _raum.add_child(l); if not _lichter.has(q.n): _lichter[q.n] = []
 		_lichter[q.n].append([l, float(q.e)])
 	var d: Array = _daten.sonde; _sonde = ReflectionProbe.new(); _sonde.position = Vector3(d[0], d[1], d[2]); _sonde.size = Vector3(d[3] + .1, d[4] + .1, d[5] + .1); _sonde.interior = true; _sonde.box_projection = true; _sonde.max_distance = 30.0; _sonde.update_mode = ReflectionProbe.UPDATE_ONCE; _sonde.origin_offset = Vector3(0, .2, 0); _sonde.ambient_mode = ReflectionProbe.AMBIENT_COLOR; _sonde.mesh_lod_threshold = 3.0; _raum.add_child(_sonde)
-	_buehne_bauen(); _einrichten(); _k_hub.global_position = _raum.to_global(BUEHNE)
-	if ResourceLoader.exists(CREW):
-		for id: String in ["toni", "jessi", "olaf"]:
-			if not ResourceLoader.exists("res://assets/models/figuren/crew_%s.glb" % id): continue
-			var c: Node3D = load(CREW).new(); c.name = id; _raum.add_child(c); c.beginne(id, self); crew[id] = c
-	_stimmung_setzen(true)
+func _raum_crew(id: String) -> void:
+	if _crew == null or not ResourceLoader.exists(FIGUR + "crew_%s.glb" % id): return
+	var c: Node3D = _crew.new(); c.name = id; _raum.add_child(c); c.beginne(id, self); crew[id] = c
+func _raum_wege(bis: int) -> void: if not crew.is_empty(): crew.values()[0]._netz_bauen(bis)          # wo man im Raum laufen kann
+func _raum_fertig() -> void: _k_hub.global_position = _raum.to_global(BUEHNE); _vorrat.clear(); _stimmung_setzen(true)
 func _raum_weg() -> void:
-	crew.clear(); _lichter.clear(); _arme.clear(); _sonde = null; _teller = null; _tisch = null; _klemme = null; _tafel = null; _bk = null
+	_schritte.clear(); _vorrat.clear(); crew.clear(); _lichter.clear(); _arme.clear(); _sonde = null; _teller = null; _tisch = null; _klemme = null; _tafel = null; _bk = null
 	if _raum: _raum.queue_free(); _raum = null
 
 func _buehne_bauen() -> void:
@@ -221,7 +239,6 @@ func _bauteile() -> void:
 	q.free()
 
 func _einrichten() -> void:
-	_bauteile()
 	var fe := load("res://assets/fonts/Caveat-Bold.ttf") if ResourceLoader.exists("res://assets/fonts/Caveat-Bold.ttf") else null
 	_tafel = Label3D.new(); _tafel.position = Vector3(2.68, 2.53, -12.008); _tafel.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _tafel.vertical_alignment = VERTICAL_ALIGNMENT_TOP; _tafel.pixel_size = .0011; _tafel.font_size = 96; _tafel.outline_size = 0; _tafel.modulate = Color(.86, .87, .84); _tafel.shaded = true; _tafel.double_sided = false; _tafel.line_spacing = -8.0; if fe: _tafel.font = fe
 	_raum.add_child(_tafel); _tafel_schreiben()
@@ -240,9 +257,8 @@ func stimmung(n: String) -> void: _stimmung = n; _stimmung_setzen()
 func nacht() -> bool: return _stunde >= 22.0 or _stunde < 5.0
 func stunde() -> float: return _stunde
 func gesucht() -> bool: var p := _polizei(); return p != null and int(p.get("stufe") if p.get("stufe") != null else 0) > 0 or _gesehen
-func mit_beifahrer() -> bool: return is_instance_valid(Game.player) and Game.player.get("passenger") != null and is_instance_valid(Game.player.get("passenger"))
 func _stimmung_setzen(sofort := false) -> void:
-	if _raum == null: return
+	if not geladen(): return
 	var n := _stimmung if _stimmung != "" else ("nacht" if nacht() else "arbeit")
 	var W: Dictionary = {arbeit = {arbeit = 1.0, neon = .75, warm = .8, folie = 1.0}, nacht = {arbeit = .36, neon = 1.5, warm = 1.25, folie = .55}}.get(n, {}); set_meta("lichtwerte", W)
 	for g: String in _lichter: for q in _lichter[g]: q[0].light_energy = q[1] * float(W.get(g, 1.0))
@@ -300,8 +316,12 @@ func _frei_im_tor(k: String) -> bool:                    # steht etwas unter dem
 	var q := PhysicsShapeQueryParameters3D.new(); var x := BoxShape3D.new(); x.size = Vector3(2.5, 1.6, .5); q.shape = x; q.collision_mask = 4 | 8 | 16 | 32; q.transform = _tore[k].global_transform * Transform3D(Basis(), Vector3(0, 1.0, 0)); q.exclude = [_b.get_rid()] if _haelt and _b is CollisionObject3D else []
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
+var _fern := false; var _fern_t := 0.0          ## weit weg und alles zu: nur 5-mal je Sekunde nachsehen
 func _physics_process(dt: float) -> void:
 	if _kab.is_empty(): return
+	_fern_t += dt
+	if _fern and zustand == Z.ZU and not _haelt and _fern_t < .2: return
+	dt = _fern_t; _fern_t = 0.0; _fern = not is_instance_valid(Game.player) or Game.player.global_position.distance_squared_to(MITTE) > 22500.0
 	_uhr += dt; _zt += dt; var b: Node3D = Game.player if is_instance_valid(Game.player) and Game.player.get("st") != null else null
 	for k: String in _tore:
 		var t: Tor = _tore[k]; var z := float(t.get_meta("ziel", 0.0)); if is_equal_approx(t.offen, z): continue
@@ -477,16 +497,13 @@ func _rein_unten(dt: float) -> void:
 			_dreh = PI * smoothstep(.1, 2.3, _zt); _buehne_stellen(); _soll = platz(); if _zt > 2.35: _k_hub.stop(); set_meta("phase", 2); _b.st.engine_on = true; _ton("kick"); _fahre(_welt(Vector3.ZERO, rahmen.basis * Basis(Vector3.UP, PI), true), 3.4); _kamera_kabine(-1.0, true, 3.4)
 		2: if _gleite(dt) and _kt >= _kd: _neu(Z.SCHLUSS_U); for c: Node3D in crew.values(): c.platz_machen(false)
 func _raus_oben() -> void: _k_raum.stop(); var x := _welt(Vector3(0, 0, 4.7), rahmen.basis * Basis(Vector3.UP, PI)); x.origin.y = _boden(x.origin) + .01; _fahre(x, 2.7); _kamera_heim(2.6)
-## Fahrer (und Mitfahrer) absteigen lassen oder wieder draufsetzen
+## Fahrer absteigen lassen oder wieder draufsetzen
 func _aufsitzen(auf: bool) -> void:
 	if _b == null or auf == not _abgesessen: return
-	for n: String in ["rider", "passenger"]:
-		var r: Node3D = _b.get(n); if not is_instance_valid(r) or not r.has_method("absteigen"): continue
-		if auf: r.top_level = false; r.aufsteigen(1.0)
-		else:
-			r.absteigen(1.3); var pl := _welt(Vector3(-2.15 if n == "rider" else -2.55, 0, -4.35 if n == "rider" else -5.2), rahmen.basis * Basis(Vector3.UP, -1.05), true)
-			get_tree().create_timer(1.45).timeout.connect(func() -> void: if zustand == Z.DRIN and is_instance_valid(r): r.top_level = true; r.global_transform = pl; r.warte(crew.get("toni", _b)))
-	_abgesessen = not auf
+	_abgesessen = not auf; var r: Node3D = _b.get("rider"); if not is_instance_valid(r) or not r.has_method("absteigen"): return
+	if auf: r.top_level = false; r.aufsteigen(1.0); return
+	r.absteigen(1.3); var pl := _welt(Vector3(-2.15, 0, -4.35), rahmen.basis * Basis(Vector3.UP, -1.05), true)
+	get_tree().create_timer(1.45).timeout.connect(func() -> void: if zustand == Z.DRIN and is_instance_valid(r): r.top_level = true; r.global_transform = pl; r.warte(crew.get("toni", _b)))
 
 # ================================================================ Kamera
 func _kamera_an() -> void:
@@ -515,7 +532,7 @@ func _kamera_zurueck(hart := false) -> void:
 	if get_viewport().get_camera_3d() != _kam: return           # jemand anderes filmt gerade
 	c.make_current(); Game.camera = c; var rig := c.get_parent(); if rig and rig.has_method("schnitt"): rig.schnitt(); if not hart and rig and "mode" in rig and rig.has_method("_kopf_weg"): rig._kopf_weg(rig.mode in ["helm", "lenker"])
 func _process(dt: float) -> void:
-	if _kab.is_empty(): return
+	if _kab.is_empty() or _fern and zustand == Z.ZU and not _haelt and not _kam_an: return
 	if _tore.obena.offen > .01 or zustand in [Z.EIN, Z.SCHLUSS] or zustand in [Z.AUF_O, Z.RAUS]: _kabine_licht("oben", 1.0)
 	elif zustand == Z.ZU and (_kablicht.oben as Light3D).visible: _kabine_licht("oben", 0.0)
 	if zustand in [Z.RAUS_U, Z.DRIN, Z.REIN_U, Z.SCHLUSS_U]: _kabine_licht("unten", .8)
@@ -566,7 +583,6 @@ func _rabatt_setzen() -> void: if is_instance_valid(Game.player) and Game.player
 func lohn(slot: String, basis: float) -> int: var sp := _spaet(); return int(round(basis * (1.0 - clampf((float(sp.rabatt(zustaendig(slot))) if sp else 0.0) + (.08 if nacht() else 0.0), 0.0, .35))))
 func nachtangebote() -> Array: return handel.angebote() if handel else []
 func annehmen(id: String) -> bool: return handel.annehmen(id) if handel else false
-func schrauben(slot: String, wohin: Node = null) -> float: return await handel.schrauben(slot, wohin) if handel else 0.0
 func spruch(wer: String, lage: String) -> void:
 	if texte == null: return
 	var t: String = texte.zeile(wer, lage, self); if t != "": Events.say.emit(wer.capitalize(), t, clampf(1.6 + t.length() * .055, 2.2, 6.5)); if crew.has(wer): crew[wer].redet(clampf(1.2 + t.length() * .05, 1.5, 6.0))

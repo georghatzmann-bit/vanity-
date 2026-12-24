@@ -9,10 +9,26 @@ const T := {
 		"Bitte rechts ranfahren.", "Du auf dem Moped: bitte einmal rechts ran.", "Bitte anhalten. Dauert nicht lange, versprochen.",
 		"Rechts ran, bitte. Und nicht erst hinterm Ortsschild.", "Einmal anhalten, bitte. Wir wollen nur mal gucken."],
 	kontrolle_hallo = [
-		"Guten Tag. Schönes Moped. Hört man auch schon seit drei Straßen.", "Hallo. Weißt du, warum wir dich anhalten? Wir hätten da eine kleine Auswahl.",
+		"Guten Tag. Schönes Moped. Hört man auch schon seit drei Straßen.", "Hallo. Wir machen es kurz, versprochen.",
 		"Servus. Motor aus, bitte. Sonst versteht hier keiner was.", "Guten Tag, allgemeine Verkehrskontrolle. Heute ist hier sonst nichts los.",
 		"Hallo. Die Papiere, bitte. Die vom Moped, nicht die vom Döner.", "Guten Tag. Bleib ruhig sitzen, das Moped kippelt schon genug.",
 		"Hallo. Keine Sorge, wir beißen nicht. Wir schreiben nur.", "Guten Tag. Mein Kollege hatte früher auch so eine. Deshalb schauen wir jetzt ganz genau hin."],
+	# Warum halten sie dich an? Ein einfacher Satz, immer der Hauptgrund.
+	kontrolle_gruss = ["Guten Tag.", "Hallo.", "Servus. Motor aus, bitte.", "Guten Tag. Bleib ruhig sitzen."],
+	grund_tempo = ["Du warst mit {kmh} in der {limit}er-Zone."], grund_tempo_ort = ["Du warst mit {kmh} unterwegs. Erlaubt sind hier {limit}."],
+	grund_wheelie = ["Du bist auf dem Hinterrad gefahren. Mitten auf der Straße."], grund_stoppie = ["Dein Hinterrad war in der Luft. Das geht hier nicht."], grund_drift = ["Du bist quer durch die Kurve gerutscht."],
+	grund_gegenspur = ["Du warst auf der Gegenspur."], grund_gegenrichtung = ["Du bist falsch herum in die Einbahnstraße gefahren."], grund_gehweg = ["Du bist auf dem Gehweg gefahren."], grund_wiese = ["Du bist quer über die Wiese gefahren."],
+	grund_rot = ["Du bist bei Rot gefahren."], grund_vorfahrt = ["Du hast einem Auto die Vorfahrt genommen."], grund_laut = ["Dein Moped war sehr laut. Das hört das ganze Dorf."], grund_gefaehrdet = ["Das war knapp. Da musste jemand zur Seite springen."],
+	grund_licht = ["Du fährst im Dunkeln ohne Licht."], grund_unterlicht = ["Dein buntes Licht unten ist an. Während der Fahrt geht das nicht."], grund_sirene = ["Du hast eine Sirene am Moped. Das dürfen nur wir."],
+	grund_rempler = ["Du hast ein Auto angefahren."], grund_unfallflucht = ["Du hast ein Auto angefahren und bist einfach weitergefahren."], grund_flucht = ["Du hast nicht angehalten."],
+	grund_kennzeichen = ["Dein Kennzeichen fehlt."], grund_anmeldung = ["Wir finden dein Moped in keiner Liste."], grund_ablauf = ["Dein Kennzeichen ist abgelaufen."], grund_umbau = ["Dein Moped klingt nicht mehr nach Serie."],
+	grund_blinker = ["An deinem Moped fehlen die Blinker."], grund_spiegel = ["An deinem Moped fehlt der Spiegel."], grund_ruecklicht = ["Dein Rücklicht fehlt."], grund_lesbar = ["Dein Kennzeichen kann man kaum lesen."],
+	grund_routine = ["Nur eine kurze Kontrolle. Du hast nichts falsch gemacht."], grund_sonst = ["Wir wollten kurz mit dir reden."],
+	# Ermahnung im Vorbeifahren (Lichthupe). Danach hast du ein paar Sekunden, um es besser zu machen.
+	mahn_tempo = ["Langsamer, bitte. Hier ist {limit}.", "Fahr bitte langsamer. Erlaubt sind {limit}."], mahn_wheelie = ["Beide Räder auf die Straße, bitte."], mahn_stoppie = ["Hinterrad bitte unten lassen."], mahn_drift = ["Nicht so wild, bitte."],
+	mahn_gegenspur = ["Bitte rechts fahren."], mahn_gegenrichtung = ["Das ist eine Einbahnstraße. Bitte umdrehen."], mahn_gehweg = ["Runter vom Gehweg, bitte."], mahn_wiese = ["Bitte auf der Straße bleiben."], mahn_rot = ["Rot heißt anhalten. Das war deine Warnung."],
+	mahn_vorfahrt = ["Pass auf die Vorfahrt auf, bitte."], mahn_laut = ["Etwas leiser, bitte. Hier wohnen Leute."], mahn_gefaehrdet = ["Pass bitte auf die Leute auf."], mahn_licht = ["Mach bitte dein Licht an."], mahn_unterlicht = ["Mach bitte das bunte Licht aus."],
+	mahn_sirene = ["Die Sirene lässt du bitte aus."], mahn_rempler = ["Vorsicht mit den Autos, bitte."], mahn_sonst = ["Fahr bitte vorsichtig."],
 	kontrolle_sauber = [
 		"Alles in Ordnung. Wir sind fast ein bisschen enttäuscht.", "Licht geht, Kennzeichen dran, Papiere da. So macht das keinen Spaß. Gute Fahrt!",
 		"Nichts zu finden. Und wir haben wirklich gesucht.", "Alles sauber. Du darfst weiter, und wir dürfen Kaffee trinken.",
@@ -71,6 +87,16 @@ const T := {
 	karte_flucht = [
 		"Beim ersten Mal nicht angehalten. Beim zweiten Mal dann doch, danke.", "Weitergefahren trotz Kelle. Die Kelle war rot, groß und beleuchtet.",
 		"Kleine Rundfahrt mit uns gemacht. Der Sprit geht auf dich."],
+	karte_stoppie = ["Hinterrad in der Luft. Es soll beim Bremsen dabei sein.", "Nur vorne gefahren. Das Hinterrad fühlt sich ausgeladen."],
+	karte_drift = ["Quer durch die Kurve. Schräg geparkt wird bei uns im Stand.", "Reifen auf der Straße verteilt. Die gehört der Gemeinde."],
+	karte_gegenspur = ["Auf der Gegenspur gefahren. Da kommen die anderen her.", "Linke Seite benutzt. Wir sind hier nicht in England."],
+	karte_wiese = ["Quer über die Wiese. Die Kühe haben sich beschwert.", "Abkürzung durchs Gras. Das Gras wusste nichts davon."],
+	karte_rot = ["Rote Ampel. Rot ist das obere.", "Bei Rot gefahren. Grün wäre gleich gekommen."],
+	karte_vorfahrt = ["Vorfahrt genommen. Bitte wieder zurückgeben.", "Vorfahrt missachtet. Der andere hat gebremst, zum Glück für beide."],
+	karte_laut = ["Sehr laut im Ort. Drei Hunde und eine Oma sind wach.", "Lautstärke: Volksfest. Datum: kein Volksfest."],
+	karte_gefaehrdet = ["Jemand musste zur Seite springen. Er kann das jetzt, wollte es aber nie lernen.", "Zu knapp an Leuten vorbei. Leute brauchen Platz."],
+	karte_rempler = ["Auto angefahren. Es stand da. Oder es fuhr. Jedenfalls war es im Recht.", "Fremdes Blech berührt. Das macht man nicht."],
+	karte_unfallflucht = ["Nach dem Unfall einfach weitergefahren. Anhalten kostet weniger.", "Erst gerempelt, dann gerannt. Beides steht jetzt hier."],
 	karte_sonst = ["Sonstiges. Steht so auch auf der Karte.", "Kleinigkeit gefunden. Kleinigkeiten kosten auch.", "Mangel ohne eigenen Namen. Wir nennen ihn einfach Punkt sieben."],
 	karte_fuss = [
 		"Bitte beheben und nicht wieder vorführen.", "Diese Karte ersetzt weder Bremsen noch Verstand.", "Zum Aufheben. Oder zum Unterlegen, wenn der Ständer wackelt.",
@@ -83,7 +109,9 @@ const T := {
 		"Streife an Zentrale: Nichts los. Wir bleiben dran.", "Eine Ente quert die Straße. Wir sichern ab.", "Traktor vor uns. Rechnen mit Ankunft morgen."],
 	funk_verdacht = [
 		"Schau mal, das Moped da vorn. War das schon immer so laut?", "Moment. Serie klingt anders.", "Siehst du ein Kennzeichen? Ich auch nicht.",
-		"Da hat es aber jemand eilig. In Heimsheim. Wohin denn?", "Das schauen wir uns mal genauer an."],
+		"Fehlt da hinten nicht was?", "Das schauen wir uns mal genauer an."],
+	funk_fahrweise = [
+		"Schau mal, wie der fährt.", "Da hat es aber jemand eilig. In Heimsheim. Wohin denn?", "Den behalten wir mal im Auge.", "Hast du das gesehen? Ich auch.", "Moment. Das schauen wir uns genauer an."],
 	funk_verfolgung = [
 		"Zentrale, Moped hält nicht an. Wir fahren hinterher. Gemütlich, aber bestimmt.", "Moped biegt ab. Biegt nochmal ab. Mir wird schlecht.",
 		"Fahrzeug flüchtet Richtung Feldweg. Wir haben gestern erst gewaschen.", "Moped ist klein und wendig. Wir sind beides nicht.",

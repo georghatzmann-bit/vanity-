@@ -59,6 +59,9 @@ def scheinwerfer(kind):
         p.add(g,m,b)
     return p.xf(aim(LN),LC)
 SPC=V3([35,350,903.5]);SPN=unit((0,-.10,.995));SPU=unit((0,.995,.10));SPS=.84
+def zeiger():
+    """Tachozeiger endet vor den Zahlen: im Stand bleibt die 0 ganz lesbar"""
+    p=needle();g,m,b=p.it[0];V=g.V.copy();V[:,1]=np.where(V[:,1]>0,V[:,1]*.72,V[:,1]);p.it[0]=(Geo(V,g.T,g.UV,g.N),m,b);return p
 # ================================================================ Tank: Ei mit rundem Querschnitt, vorn in das Lampengehaeuse geschoben
 class Hohlform:
     """glatte Seitenansicht aus Umrisspunkten (Fourier um die Mitte), Querschnitt Superellipse: fn(x,y,z) ~ Abstand in mm"""
@@ -160,7 +163,7 @@ SH=fillet([(88,500),(108,505),(146,492),(180,473),(190,454),(186,430),(157,379),
 TROPFEN=spline(V3([(98.1,308.5),(95.2,318.5),(87.4,326.8),(76.5,332.2),(62,334.4),(41.2,333.8),(12.5,329.8),(-20,325.2),(-35,321.6),(-45.5,315.2),(-53.4,304.6),(-45.5,294.4),(-34,287.4),(-20,282.2),(10.4,276.8),(39.2,274.6),(62,275.2),(78.5,279.8),(90,288.6),(96.4,298.2),(98.1,308.5)]),200)[:-1]
 SCHEIBE=(-4.1,303.6)
 def _gussname():
-    g=SV.af.rotate(SV.af.scale(SV.handschrift(1.22,'guss'),2.02,1.98,origin=(0,0)),-4.5,origin=(0,0));b=g.bounds;c=((b[0]+b[2])/2,(b[1]+b[3])/2);return SV.af.scale(SV.af.translate(g,-c[0]-57.6,-c[1]+306.4),-1,1,origin=(0,0))      # u = -y (von links gesehen)
+    g=SV.af.scale(SV.gussschrift(),1.1,1.07,origin=(0,0));b=g.bounds;c=((b[0]+b[2])/2,(b[1]+b[3])/2);return SV.af.scale(SV.af.translate(g,-c[0]-54.8,-c[1]+305.6),-1,1,origin=(0,0))      # u = -y (von links gesehen)
 GUSSNAME=_gussname()
 @abschnitt
 def motor(q=0):
@@ -174,7 +177,7 @@ def motor(q=0):
         for s in scr:d=smin(d,s_ext(cy(y,z,s)-8.5,X,50,W+.8,2),5)
         return smin(d,s_ext(cy(y,z,(-102,308))-19,X,60,W+7,4),9)
     TR=Polygon(TROPFEN);rand=TR.buffer(4.2);R_=ccw(np.array(rand.exterior.coords)[:-1]);g=schneide(sdf_geo(links,(-102,-146,246),(-46,132,390),1.7,tris=4400),lambda V:np.where(V[:,0]<-62,-s_poly(V[:,1],V[:,2],R_),-20.));p.add(g,'motor')
-    p.it+=[(g,m,None) for g,m in SV.guss(rand,[(TR.buffer(1.7).difference(TR.buffer(-1.7)),1.5,1.68),(Point(*SCHEIBE).buffer(21.2,64),1.3,1.4),(GUSSNAME,1.4,.62)],lambda x,y,z:links(-x,y,z),-1,60,130,blank=(2,))];L=aim((-1,0,0),(0,0,1))
+    p_=[(TR.buffer(1.5).difference(TR.buffer(-1.5)),SV.WULST,1.5),(Point(*SCHEIBE).buffer(21.2,64),SV.TELLER,1.5),(GUSSNAME,SV.RUND,.6)];p.it+=SV.guss(rand,p_,lambda x,y,z:links(-x,y,z),-1,60,130,verschub=K);L=aim((-1,0,0),(0,0,1))
     for y,z in scr:p+=bolt(6,10,3.4,washer=False,typ='slot').xf(L,(-90.6+.0011*((y-12)**2+1.6*(z-318)**2),y,z))
     for d in(16.2,-16.4):y,z=SCHEIBE[0]+d,SCHEIBE[1]-.4;p+=bolt(5,7.4,1.8,washer=False,typ='slot').xf(L,(-(90-.0011*((y-12)**2+1.6*(z-318)**2))-1.2,y,z))
     # rechts: Luefterdeckel, Gitter, Luefterrad
@@ -356,6 +359,7 @@ def build(only=None,tausch=None):
     for v in('stock','sport'):B.node(f'gabel__{v}__u','swing_f',lambda v=v:langschwinge(PV+K,AF,versteift=v=='sport').re(schwarz='lack'),PV+K,RS)
     federbeine_vorn(B,DO+K,AF-e*92+np.cross([1,0,0],e)*30+[61,0,0])
     # ---- Raeder, Bremsen, Schwinge mit Beifahrerrasten
+    for q,o in(('v',AF),('h',AR)):B.tausch.setdefault('reifen__strasse__'+q,lambda o=o:onx(SV.reifen(),o))      # Marke auf der Flanke gut lesbar
     bv=lambda p:p.xf(V3([[0,0,1.],[1,0,0],[0,1,0]])@rotm((0,0,1),30),AF+[33,0,0]);bh=lambda p:p.xf(aim((-1,0,0),(0,0,1))@rotm((0,0,1),-40),AR+[-33,0,0]);kn=EN+K
     B.bloecke('swingarm',{'arm':lambda:schwinge_hinten(PIV+K,AR,FU_+K,(V3([46,kn[1]-150,kn[2]+31]),V3([46,kn[1]-152,kn[2]-22]))).re(schwarz='lack'),'rasten':lambda:soziusraste(1)+soziusraste(-1)},None,PIV+K)
     zug=lambda:P((tube(spline([PV+K+[40,20,-34],PV+K+[52,70,-52],AF+[58,-128,-62],AF+[60,-70,-70],AF+[56,-30,-58]],34),3.2,8,caps=None),'gummi',None))
@@ -372,7 +376,7 @@ def build(only=None,tausch=None):
     for n,v in t.items():
         if n in m:m[n]=((v if isinstance(v,tuple) and isinstance(v[0],str) else (m[n][0],v))+m[n][2:]);B.tausch.pop(n,None)       # Marker-Tausch: Fotokoordinaten, wahlweise (Eltern,Ort)
     B.marken({n:(w[0],V3(w[1],float)+K,*w[2:]) for n,w in m.items()})
-    for n,e_ in(('speedo','frame'),('speedo_nadel','speedo')):nd(n,e_,(lambda:needle().xf(S=(SPS,SPS,SPS)).xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
+    for n,e_ in(('speedo','frame'),('speedo_nadel','speedo')):nd(n,e_,(lambda:zeiger().xf(S=(SPS,SPS,SPS)).xf(np.stack([np.cross(SPU,SPN),SPU,SPN],1),SPC)) if n!='speedo' else None,SPC,dirR(SPU,SPN))
     return B.fertig()
 ANSICHT={'seite':dict(cam=(6.5,0,.75),look=(0,-.05,.55),lens=105),'seitel':dict(cam=(-6.5,0,.75),look=(0,-.05,.55),lens=105),'vl':dict(cam=(-1.45,2.0,1.05),look=(-.02,.16,.58),lens=58),'nah':dict(cam=(-1.1,1.15,1.05),look=(0,.24,.72),lens=58),'heckn':dict(cam=(-1.15,-1.5,.95),look=(0,-.62,.52),lens=58),'oben':dict(cam=(-.02,-.35,1.95),look=(0,.12,.8),lens=48),'front':dict(cam=(-.5,3.4,.95),look=(0,.3,.58),lens=70)}
 def backen(name,build,ansicht,bilder):

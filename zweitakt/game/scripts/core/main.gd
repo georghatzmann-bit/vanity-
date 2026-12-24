@@ -58,6 +58,10 @@ func _start() -> void:
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
 	else: get_viewport().disable_3d = false
+	var we: Variant = mod.jobs.get("wetten") if mod.get("jobs") else null
+	if we is Node and we.has_method("vorbauen"): for id: String in we.PLAETZE: we.vorbauen(id); await get_tree().process_frame
+	(load("res://scripts/jobs/marker.gd") as GDScript).set("sofort", false)
+	if ui and "SCHIRME" in ui: for n: String in ui.SCHIRME.values(): if ResourceLoader.exists(ui.P % n): _schirme.append(load(ui.P % n)); await get_tree().process_frame     # alle Bildschirme jetzt einlesen, sonst steht das Bild beim ersten Oeffnen
 	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
 
@@ -78,7 +82,7 @@ func _aufwaermen() -> void:
 		notiz.call(b[0])
 	world.melde("Dein Moped", .74 + .26 * i / n); _show_bike(); _menu_szene(-1); _himmel_sofort()
 	for k in 5: await get_tree().process_frame
-	notiz.call("Moped"); world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
+	notiz.call("Moped"); await Startklar.vorgezeichnet(); world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
 
 func _mk(k: String, pausable := false) -> Node:
 	if not ResourceLoader.exists(P[k]): push_warning("Modul fehlt: " + k); return null
@@ -98,8 +102,9 @@ func _online() -> bool:
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has("--fenster"): return
 	Startklar.fenster(Game.settings.fullscreen)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Game.settings.vsync else DisplayServer.VSYNC_DISABLED)
+	Startklar.bildtakt()
 
+var _schirme: Array = []                   ## haelt die Skripte der Bildschirme fest, damit sie im Speicher bleiben
 # ------------------------------------------------------------------ Menue
 func _to_menu() -> void:
 	if bike:
@@ -187,7 +192,6 @@ func _begin(fresh: bool) -> void:
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
 	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
-	if bike.has_method("set_passenger"): bike.set_passenger(bool(Game.state.passenger))
 	cam = _mk("cam", true)
 	if cam:
 		cam.follow(bike)

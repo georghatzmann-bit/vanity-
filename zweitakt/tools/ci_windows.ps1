@@ -1,8 +1,9 @@
-# Probe der Testversion auf echtem Windows: genau die Dateien, die spaeter im Download liegen, installieren, spielen lassen, entfernen.
-# Aufruf aus dem Ordner zweitakt:  pwsh tools/ci_windows.ps1 -Paket <ordner mit Setup und Teilen> [-Ergebnis test-ergebnis] [-Fahrt 40]
+# Probe der Testversion auf echtem Windows: genau die Dateien, die spaeter zum Herunterladen abgelegt werden, installieren, spielen lassen, aktualisieren, entfernen.
+# Aufruf aus dem Ordner zweitakt:  pwsh tools/ci_windows.ps1 -Paket <ordner mit fest/ und version/, aus tools/ablage.py> [-Ergebnis test-ergebnis] [-Fahrt 40] [-Teil paket|bild]
+# Bei GitHub laufen zwei Rechner gleichzeitig: "paket" prueft Installieren, Aktualisieren, Selbsttest ohne Bild und Entfernen, "bild" nur das Spiel im Fenster.
 # Der Rechner bei GitHub hat keine Grafikkarte. Das Bild rechnet dort der Prozessor (Mesa lavapipe fuer Vulkan, sonst Direct3D 12): sehr langsam, mit Vulkan aber derselbe Weg
 # durch die Grafik wie beim Spieler. Was nur an der Langsamkeit liegt, ist deshalb ein Hinweis und kein Fehler.
-param([Parameter(Mandatory)][string]$Paket, [string]$Ergebnis = 'test-ergebnis', [int]$Fahrt = 40)
+param([Parameter(Mandatory)][string]$Paket, [string]$Ergebnis = 'test-ergebnis', [int]$Fahrt = 40, [ValidateSet('alles', 'paket', 'bild')][string]$Teil = 'alles')
 $ErrorActionPreference = 'Stop'; Set-Location (Join-Path $PSScriptRoot '..')
 $Paket = (Resolve-Path $Paket).Path; $Ergebnis = [IO.Path]::GetFullPath((Join-Path (Get-Location) $Ergebnis)); New-Item -ItemType Directory -Force $Ergebnis | Out-Null
 $fehler = [System.Collections.Generic.List[string]]::new(); $hinweise = [System.Collections.Generic.List[string]]::new(); $gut = [System.Collections.Generic.List[string]]::new()
@@ -17,39 +18,68 @@ function Bildwerte([string]$datei) {
     $m = ($w | Measure-Object -Average).Average; return @{ da = $true; hell = $m; streuung = [math]::Sqrt((($w | ForEach-Object { ($_ - $m) * ($_ - $m) }) | Measure-Object -Average).Average) }
 }
 
-$Setup = Join-Path $Paket 'ZWEITAKT-Heimsheim-Setup.exe'; $Ziel = Join-Path $env:LOCALAPPDATA 'Programs\ZweitaktHeimsheim'; $Exe = Join-Path $Ziel 'ZweitaktHeimsheim.exe'
+$Laden = Join-Path $Paket 'fest\ZWEITAKT-Launcher.exe'; $Ziel = Join-Path $env:LOCALAPPDATA 'Programs\ZweitaktHeimsheim'; $Launcher = Join-Path $Ziel 'ZWEITAKT-Launcher.exe'; $Spiel = Join-Path $Ziel 'spiel'; $Exe = Join-Path $Spiel 'ZweitaktHeimsheim.exe'
 $Eintrag = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ZweitaktHeimsheim'; $Links = @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'ZWEITAKT HEIMSHEIM.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'ZWEITAKT HEIMSHEIM.lnk'))
-function Setup([string]$datei, [string]$werte, [string]$protokoll) { $p = Start-Process $datei "$werte `"/protokoll=$protokoll`"" -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(900000)) { $p.Kill(); return 999 }; return $p.ExitCode }
+function Launcher([string]$datei, [string]$werte, [string]$protokoll) { $p = Start-Process $datei "$werte `"/protokoll=$protokoll`"" -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(900000)) { $p.Kill(); return 999 }; return $p.ExitCode }
+function Summe { (Get-ChildItem $Spiel -Recurse -File | Sort-Object FullName | ForEach-Object { "$($_.FullName.Substring($Spiel.Length)) $((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join "`n" }
 
 Write-Host '== Paket'
-Get-ChildItem $Paket | ForEach-Object { Write-Host ('  {0,14:N0}  {1}' -f $_.Length, $_.Name) }
-$teile = @(Get-ChildItem $Paket -Filter 'ZWEITAKT-Heimsheim-App-*.zip'); Pruefe 'Setup, Teile und Anleitung liegen nebeneinander' ((Test-Path $Setup) -and $teile.Count -ge 1 -and (Test-Path (Join-Path $Paket 'ANLEITUNG.txt')))
+Get-ChildItem $Paket -Recurse -File | ForEach-Object { Write-Host ('  {0,14:N0}  {1}' -f $_.Length, $_.FullName.Substring($Paket.Length + 1)) }
+$m = Get-Content (Join-Path $Paket 'fest\manifest.json') -Raw -Encoding utf8 | ConvertFrom-Json; $da = @(Get-ChildItem (Join-Path $Paket 'version') -File)
+Pruefe "Launcher, manifest.json und Spieldateien der Version $($m.version) sind da" ((Test-Path $Laden) -and $da.Count -ge 2 -and @($da | Where-Object { $_.Name -notlike "zweitakt-$($m.version)-*" }).Count -eq 0); Pruefe ('Launcher ist klein ({0:N0} KB)' -f ((Get-Item $Laden).Length / 1000)) ((Get-Item $Laden).Length -le 4000000)
 
-Write-Host '== Installieren: still, ohne Internet, mit den Teilen neben dem Setup'
-$regel = $null; try { $regel = New-NetFirewallRule -DisplayName 'ZWEITAKT Probe ohne Netz' -Direction Outbound -Program $Setup -Action Block } catch { Write-Host "  (Netz liess sich nicht sperren: $_)" }
-$uhr = [Diagnostics.Stopwatch]::StartNew(); $code = Setup $Setup '/still' "$Ergebnis\setup.txt"; $dauer = [int]$uhr.Elapsed.TotalSeconds; $text = Get-Content "$Ergebnis\setup.txt" -Raw -ErrorAction SilentlyContinue
+Write-Host '== Installieren: still, ohne Internet, aus dem Ordner'
+$regel = $null; try { $regel = New-NetFirewallRule -DisplayName 'ZWEITAKT Probe ohne Netz' -Direction Outbound -Program $Laden -Action Block } catch { Write-Host "  (Netz liess sich nicht sperren: $_)" }
+$uhr = [Diagnostics.Stopwatch]::StartNew(); $code = Launcher $Laden "/still `"/quelle=$Paket`"" "$Ergebnis\launcher.txt"; $dauer = [int]$uhr.Elapsed.TotalSeconds; $text = Get-Content "$Ergebnis\launcher.txt" -Raw -ErrorAction SilentlyContinue
 Pruefe "installiert in $dauer s (Code $code)" ($code -eq 0)
 if ($regel) { Remove-NetFirewallRule -DisplayName 'ZWEITAKT Probe ohne Netz' }
-foreach ($t in $teile) { Pruefe "$($t.Name) kam aus dem Ordner" ($text -match [regex]::Escape("$($t.Name): liegt bereit")) }; Pruefe 'nichts aus dem Netz geladen' ($text -notmatch ': geladen,')
-Pruefe 'Spiel liegt im Ordner' ((Test-Path $Exe) -and (Test-Path (Join-Path $Ziel 'ZweitaktHeimsheim.pck'))); Pruefe 'in Windows eingetragen, Symbole auf Desktop und im Startmenue' ((Test-Path $Eintrag) -and @($Links | Where-Object { Test-Path $_ }).Count -eq 2)
+Pruefe 'Spiel und Launcher liegen im Ordner' ((Test-Path $Exe) -and (Test-Path (Join-Path $Spiel 'ZweitaktHeimsheim.pck')) -and (Test-Path $Launcher)); Pruefe 'in Windows eingetragen, Symbole auf Desktop und im Startmenue' ((Test-Path $Eintrag) -and @($Links | Where-Object { Test-Path $_ }).Count -eq 2)
 if ($code -ne 0) { Write-Host $text; throw 'Ohne Installation geht es nicht weiter.' }
-Write-Host ('  Version {0}, {1:N0} MB' -f (Get-ItemProperty $Eintrag).DisplayVersion, ((Get-ChildItem $Ziel -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
+Write-Host ('  Version {0}, {1:N0} MB' -f (Get-ItemProperty $Eintrag).DisplayVersion, ((Get-ChildItem $Spiel -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
+
+if ($Teil -ne 'bild') {
+Write-Host '== Update: aus dem Spiel eine kuenstlich aeltere Fassung machen, der Launcher muss genau das Fehlende holen'
+function Aelter {
+    # Im Verzeichnis des installierten Spiels bekommen ein paar Stuecke eine andere Pruefsumme, und in der .pck steht an ihrer Stelle etwas anderes: so sieht eine alte Fassung aus
+    $vz = Join-Path $Spiel '.verzeichnis.gz'; $q = [IO.Compression.GZipStream]::new([IO.File]::OpenRead($vz), [IO.Compression.CompressionMode]::Decompress); $l = [IO.StreamReader]::new($q, [Text.Encoding]::UTF8); $j = $l.ReadToEnd(); $l.Dispose(); $o = $j | ConvertFrom-Json
+    $pck = $o.dateien | Where-Object { $_.pfad -like '*.pck' }; $soll = @(10, 11, 400, 900); $ab = [long]0; $nr = 0; $sha = [Security.Cryptography.SHA256]::Create(); $f = [IO.File]::Open((Join-Path $Spiel $pck.pfad), 'Open', 'ReadWrite'); $n = 0
+    foreach ($s in $pck.stuecke) {
+        $x = $o.stuecke[$s]; $gross = [long]$x[0]; $alt = [string]$x[5]
+        if ($soll -contains $nr) { $b = [byte[]]::new($gross); [Random]::new($nr).NextBytes($b); $f.Position = $ab; $f.Write($b, 0, $b.Length); $j = $j.Replace($alt, [Convert]::ToHexString($sha.ComputeHash($b)).ToLower()); $n++ }
+        $ab += $gross; $nr++
+    }
+    $f.Dispose(); $j = $j.Replace("`"version`":`"$($m.version)`"", '"version":"0.0.1"'); $r = [Text.UTF8Encoding]::new($false).GetBytes($j); (Get-Item $vz -Force).Attributes = 'Normal'; $a = [IO.File]::Create($vz); $g = [IO.Compression.GZipStream]::new($a, [IO.Compression.CompressionLevel]::Fastest); $g.Write($r, 0, $r.Length); $g.Dispose(); $a.Dispose()
+    $k = (Get-FileHash -LiteralPath $vz).Hash.ToLower(); $fa = Join-Path $Spiel '.fassung.json'; (Get-Item $fa -Force).Attributes = 'Normal'; $w = Get-Content $fa -Raw -Encoding utf8 | ConvertFrom-Json; $w.version = '0.0.1'; $w.kennung = $k; [IO.File]::WriteAllText($fa, ($w | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false)); return $n
+}
+$vorher = Summe; $n = Aelter; $mitte = Summe; $uhr = [Diagnostics.Stopwatch]::StartNew(); $code = Launcher $Launcher "/still `"/quelle=$Paket`"" "$Ergebnis\update.txt"; $dauer = [int]$uhr.Elapsed.TotalSeconds; $text = Get-Content "$Ergebnis\update.txt" -Raw -ErrorAction SilentlyContinue
+Pruefe "aktualisiert in $dauer s (Code $code)" ($code -eq 0); Pruefe 'war vorher wirklich anders, ist jetzt Byte fuer Byte die neue Fassung' ($mitte -ne $vorher -and (Summe) -eq $vorher)
+if ($text -match 'bernommen: (\d+) von (\d+)') { Pruefe "nur $n von $($Matches[2]) Stuecken kamen neu, der Rest vom alten Spiel" ([int]$Matches[2] - [int]$Matches[1] -eq $n) } else { Pruefe 'das alte Spiel wurde wiederverwendet' $false }
+}
+
+if ($Teil -ne 'bild') {
+Write-Host '== Launcher mit Fenster'
+$p = Start-Process $Launcher "`"/quelle=$Paket`" `"/protokoll=$Ergebnis\launcher_fenster.txt`"" -PassThru; foreach ($i in 1..3) { Start-Sleep -Milliseconds 1200; Foto "launcher_$i" }; Start-Sleep 5; Foto 'launcher_uebersicht'; $lebt = -not $p.HasExited; if ($lebt) { $p.Kill(); $p.WaitForExit() }; $text = Get-Content "$Ergebnis\launcher_fenster.txt" -Raw -ErrorAction SilentlyContinue
+Pruefe 'Launcher oeffnet sich und laeuft' ($lebt -and $text -match 'Fenster da nach (\d+) ms' -and $text -notmatch 'Absturz|Fehler:'); if ($text -match 'Fenster da nach (\d+) ms') { Write-Host "  Fenster nach $($Matches[1]) ms"; if ([int]$Matches[1] -gt 1500) { Hinweis "Der Launcher brauchte $($Matches[1]) ms bis zum Fenster (Baurechner ohne Grafikkarte)" } }
+}
 
 # Startet das installierte Spiel und wartet. Liefert Protokoll, Rueckgabewert und ob es abgebrochen werden musste
-function Spiel([string]$name, [string]$schalter, [string]$eigene, [int]$sekunden, [string]$bis = '') {      # $bis: so lange warten, bis diese Zeile im Protokoll steht
-    $log = "$Ergebnis\spiel_$name.txt"; $z = "$schalter --log-file `"$log`""; if ($eigene) { $z += " -- $eigene" }; $uhr = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe $z -PassThru -WorkingDirectory $Ziel; $null = $p.Handle; $spitze = 0; $foto = 0
-    while (-not $p.HasExited -and $uhr.Elapsed.TotalSeconds -lt $sekunden) { Start-Sleep -Milliseconds 500; try { $p.Refresh(); $spitze = [math]::Max($spitze, $p.PeakWorkingSet64) } catch { }; if ($schalter -notmatch 'headless' -and $uhr.Elapsed.TotalSeconds -gt 45 * ($foto + 1) -and $foto -lt 4) { $foto++; Foto "${name}_$foto" }; if ($bis -and (Get-Content $log -Raw -ErrorAction SilentlyContinue) -match $bis) { Start-Sleep 5; break } }
+function Spielen([string]$name, [string]$schalter, [string]$eigene, [int]$sekunden, [string]$bis = '', [string]$bisBild = '') {      # $bis: bis diese Zeile im Protokoll steht, $bisBild: bis dieses Bild da ist
+    $log = "$Ergebnis\spiel_$name.txt"; $z = "$schalter --log-file `"$log`""; if ($eigene) { $z += " -- $eigene" }; $uhr = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $Exe $z -PassThru -WorkingDirectory $Spiel; $null = $p.Handle; $spitze = 0; $foto = 0
+    while (-not $p.HasExited -and $uhr.Elapsed.TotalSeconds -lt $sekunden) { Start-Sleep -Milliseconds 500; try { $p.Refresh(); $spitze = [math]::Max($spitze, $p.PeakWorkingSet64) } catch { }; if ($schalter -notmatch 'headless' -and $uhr.Elapsed.TotalSeconds -gt 45 * ($foto + 1) -and $foto -lt 4) { $foto++; Foto "${name}_$foto" }; if ($bis -and (Get-Content $log -Raw -ErrorAction SilentlyContinue) -match $bis) { Start-Sleep 5; break }; if ($bisBild -and (Test-Path $bisBild)) { Start-Sleep 10; break } }
     $abbruch = -not $p.HasExited; if ($abbruch) { if ($schalter -notmatch 'headless') { Foto "${name}_ende" }; $p.Kill() }; $p.WaitForExit(); $t = Get-Content $log -Raw -ErrorAction SilentlyContinue; if (-not $t) { $t = '' }
     Write-Host ("  {0}: {1:N0} s, Rueckgabe {2}, Speicher bis {3:N0} MB{4}" -f $name, $uhr.Elapsed.TotalSeconds, $p.ExitCode, ($spitze / 1MB), $(if ($abbruch) { ', nach Zeitgrenze beendet' })); ($t -split "`n" | Where-Object { $_ -match '^\[Selbsttest\]|^SCRIPT ERROR|^ERROR|^Grafik|^Start angehalten' } | Select-Object -First 60) | ForEach-Object { Write-Host "    $($_.TrimEnd())" }
     return @{ text = $t; code = $p.ExitCode; abbruch = $abbruch; maengel = @([regex]::Matches($t, '(?m)^\[Selbsttest\] FEHLER (.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() }); fertig = $t -match '\[Selbsttest\] FERTIG'; skript = ([regex]::Matches($t, '(?m)^(SCRIPT ERROR|.*Parse Error)')).Count }
 }
 $egal = 'Faehrt danach weiter'          # der Autopilot bleibt manchmal an einem Zaun haengen, das ist kein Fehler im Paket
 
+if ($Teil -ne 'bild') {
 Write-Host '== Spielen ohne Bild: Menue, neues Spiel, Fahrt durch den Ort, alle Bildschirme'
-$r = Spiel 'ohne_bild' '--headless' '--selbsttest=60' 600
+$r = Spielen 'ohne_bild' '--headless' '--selbsttest=60' 600
 Pruefe 'Selbsttest ohne Bild lief bis zum Ende' ($r.fertig -and -not $r.abbruch); Pruefe 'keine Skriptfehler' ($r.skript -eq 0)
 foreach ($m in $r.maengel) { if ($m.StartsWith($egal)) { Hinweis "Autopilot: $m" } else { Pruefe "Selbsttest: $m" $false } }
+}
 
+if ($Teil -ne 'paket') {
 Write-Host '== Spielen mit Fenster, Bild vom Prozessor gerechnet'
 function Vulkan_bereitstellen {
     $w = Join-Path ([IO.Path]::GetTempPath()) 'zt_vulkan'; New-Item -ItemType Directory -Force $w | Out-Null
@@ -67,13 +97,14 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | 
 $wege = @('d3d12'); try { Vulkan_bereitstellen; $wege = @('vulkan', 'd3d12') } catch { Hinweis "Software-Vulkan liess sich nicht einrichten: $_" }
 $lief = $false
 foreach ($weg in $wege) {
-    $bilder = "$Ergebnis\bilder_$weg"; $r = Spiel "fenster_$weg" "--rendering-driver $weg --windowed --resolution 960x540" "--selbsttest=$Fahrt --stufe=niedrig `"--bilder=$bilder`"" 1800
+    $bilder = "$Ergebnis\bilder_$weg"; $r = Spielen "fenster_$weg" "--rendering-driver $weg --windowed --resolution 960x540" "--selbsttest=$Fahrt --stufe=niedrig `"--bilder=$bilder`"" 1800 '' "$bilder\2_fahrt01.png"
     if ($r.text -notmatch '(?m)^Grafikart: (\w+), forward_plus') { Hinweis "Grafik ueber $weg kam auf diesem Rechner nicht hoch (Rueckgabe $($r.code))"; continue }
     # Das Spiel weicht selbst auf Direct3D 12 aus, wenn Vulkan nicht geht. Der Lauf zaehlt dann trotzdem, nur eben fuer den anderen Weg
     $art = $Matches[1]; $lief = $true; if ($art -ne $weg) { Hinweis "Vulkan ging auf diesem Rechner nicht, das Spiel ist von selbst auf $art ausgewichen" }
     Pruefe "Fenster ($art): keine Skriptfehler" ($r.skript -eq 0); Pruefe "Fenster ($art): nicht abgestuerzt" ($r.fertig -or $r.abbruch)
-    $m0 = Bildwerte "$bilder\0_menue.png"; $m4 = Bildwerte "$bilder\4_menue.png"; $menue = if ($m4.da) { $m4 } else { $m0 }
-    if ($menue.da) { Pruefe ("Fenster ($art): Menue ist zu sehen (hell {0:N0}, Streuung {1:N0})" -f $menue.hell, $menue.streuung) ($menue.hell -gt 48 -and $menue.streuung -gt 20) } else { Hinweis "Fenster ($art): bis ins Menue hat die Zeit nicht gereicht" }
+    # Gewertet wird das Menue nach der Fahrt oder ein helles erstes Bild. Ein dunkles erstes Bild ist auf diesem langsamen Rechner der Ladebildschirm, das ist kein Fehler
+    $m0 = Bildwerte "$bilder\0_menue.png"; $m4 = Bildwerte "$bilder\4_menue.png"; $menue = if ($m4.da) { $m4 } else { $m0 }; $zu_sehen = $menue.hell -gt 48 -and $menue.streuung -gt 20; $werte = 'hell {0:N0}, Streuung {1:N0}' -f $menue.hell, $menue.streuung
+    if ($m4.da -or $zu_sehen) { Pruefe "Fenster ($art): Menue ist zu sehen ($werte)" $zu_sehen } elseif ($m0.da) { Hinweis "Fenster ($art): das erste Bild zeigt noch den Ladebildschirm ($werte)" } else { Hinweis "Fenster ($art): bis ins Menue hat die Zeit nicht gereicht" }
     $stadt = Bildwerte "$bilder\2_fahrt01.png"
     if ($stadt.da) { Pruefe ("Fenster ($art): Stadt ist zu sehen (hell {0:N0}, Streuung {1:N0})" -f $stadt.hell, $stadt.streuung) ($stadt.hell -gt 80 -and $stadt.streuung -gt 20) } else { Hinweis "Fenster ($art): bis in die Stadt hat die Zeit nicht gereicht" }
     # Zu langsam gefahren ist hier normal. Fehlermeldungen der Engine sind es nicht: sie treffen auch den Spieler
@@ -81,16 +112,19 @@ foreach ($weg in $wege) {
     break
 }
 if (-not $lief) { Hinweis 'Ohne Grafikkarte liess sich das Bild hier gar nicht pruefen. Das sagt nichts ueber einen PC mit Grafikkarte.' }
+}
 
+if ($Teil -ne 'bild') {
 Write-Host '== Start wie beim Spieler, aber ohne Grafikkarte: muss verstaendlich Bescheid sagen'
-$r = Spiel 'ohne_grafikkarte' '' '' 90 '(?m)^Start angehalten'
+$r = Spielen 'ohne_grafikkarte' '' '' 90 '(?m)^Start angehalten'
 if ($r.text -match '(?m)^Start angehalten: (\w+)') { Pruefe "Spiel sagt Bescheid ($($Matches[1])), statt zu ruckeln" $true } else { Hinweis 'Die Seite "Windows benutzt deine Grafikkarte nicht" kam nicht, das Spiel hat einfach angefangen zu laden (startklar.gd, hindernis)' }
 
 Write-Host '== Entfernen'
-Pruefe 'entfernt (Code 0)' ((Setup (Join-Path $Ziel 'ZWEITAKT-Setup.exe') '/uninstall /still' "$Ergebnis\entfernen.txt") -eq 0); for ($i = 0; $i -lt 60 -and (Test-Path $Ziel); $i++) { Start-Sleep -Milliseconds 500 }
+Pruefe 'entfernt (Code 0)' ((Launcher $Launcher '/uninstall /still' "$Ergebnis\entfernen.txt") -eq 0); for ($i = 0; $i -lt 60 -and (Test-Path $Ziel); $i++) { Start-Sleep -Milliseconds 500 }
 Pruefe 'Ordner, Eintrag und Symbole sind weg' (-not (Test-Path $Ziel) -and -not (Test-Path $Eintrag) -and @($Links | Where-Object { Test-Path $_ }).Count -eq 0)
+}
 
 if ($env:GITHUB_STEP_SUMMARY) {
-    $z = @('### Probe auf Windows', '') + ($fehler | ForEach-Object { "- :x: $_" }) + ($hinweise | ForEach-Object { "- :warning: $_" }) + ($gut | ForEach-Object { "- :white_check_mark: $_" }); $z -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+    $z = @("### Probe auf Windows ($Teil)", '') + ($fehler | ForEach-Object { "- :x: $_" }) + ($hinweise | ForEach-Object { "- :warning: $_" }) + ($gut | ForEach-Object { "- :white_check_mark: $_" }); $z -join "`n" | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 }
 if ($fehler.Count) { Write-Host "`n$($fehler.Count) Fehler:`n - $($fehler -join "`n - ")" -ForegroundColor Red; exit 1 }; Write-Host "`nAlles gut, $($hinweise.Count) Hinweise."; exit 0

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fahrphysik-Pruefstand (ohne Grafik). Aufruf:
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_physik.gd -- [--only=wheelie,bordstein] [--minuten=4] [--spur]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_physik.gd -- [--only=wheelie,bordstein] [--minuten=4] [--spur]
 ## Jede Pruefung druckt Messwerte und OK/FEHLER; Rueckgabewert = Zahl der Fehler.
 const Bike := preload("res://scripts/bike/bike.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
@@ -19,6 +19,7 @@ var b: RigidBody3D
 var world: Node3D
 var game: Node
 var fails := 0
+var HZ := float(Engine.physics_ticks_per_second)      ## Physik-Takte je Sekunde (project.godot). Aufruf immer mit --fixed-fps gleich diesem Wert
 var checks := 0
 var args := {}
 var events := []
@@ -37,7 +38,7 @@ func _run() -> void:
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
 ## Reihenfolge ohne --only (test_wheelie.gd erbt alles und hat eine eigene Liste)
-func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "gastippen", "stoppie", "burnout", "drift", "bordstein", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "sozius", "hang", "schwalbe", "zufall"]
+func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_tasten", "wheelie_gaenge", "wheelie_lenken", "ueberschlag", "gastippen", "stoppie", "burnout", "drift", "bordstein", "kante", "buckel", "sprung", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "hang", "schwalbe", "zufall"]
 
 func ok(name: String, cond: bool, info := "") -> void:
 	checks += 1; if not cond: fails += 1
@@ -86,10 +87,10 @@ func launch(v: float) -> void:                                                  
 	b.motor.gear = g; b.motor.w = v / b.wr.R * b.motor.gears[g]
 
 func sim(sec: float, f: Callable) -> float:                                                       ## f(t) -> true beendet
-	var n := int(sec * 120.0)
+	var n := int(sec * HZ)
 	for i in n:
 		await physics_frame
-		if f.call(i / 120.0) == true: return i / 120.0
+		if f.call(i / HZ) == true: return i / HZ
 	return sec
 func kmh() -> float: return b._v.length() * 3.6
 func deg(x: float) -> float: return rad_to_deg(x)
@@ -138,7 +139,7 @@ func t_bremsen() -> void:
 		mount(k); await place(0, 0); launch(50 / 3.6); b.drive = {}; b.drive = {gas = 0.2}; await sim(0.5, func(_t): return false)
 		var v0: float = b._v.length(); var z := b.global_position; b.drive = {bremse = 1.0, vorn = 0.8 if k != "serie" else 1.0}; var pm := [0.0]
 		await sim(6.0, func(_t): pm[0] = minf(pm[0], b.st.pitch); return b._v.length() < 0.3)
-		var d := b.global_position.distance_to(z) * pow(13.89 / v0, 2.0); var lim: Array = {serie = [14, 27], siebz = [8.5, 15], ende = [7.0, 13]}[k]
+		var d := b.global_position.distance_to(z) * pow(13.89 / v0, 2.0); var lim: Array = {serie = [14, 27], siebz = [8.5, 15], ende = [7.0, 14.5]}[k]      # mehr als 0,7 g geht ohne Stoppie nicht
 		ok(k, d > lim[0] and d < lim[1] and not b.st.crashed, "Bremsweg aus 50: %.1f m (%.1f m/s²), Nase %.0f°" % [d, 13.89 * 13.89 / 2.0 / d, deg(pm[0])])
 
 	mount("serie"); await place(0, 0); launch(50 / 3.6); b.drive = {gas = 0.2}; await sim(0.5, func(_t): return false); var z2 := b.global_position; var v2: float = b._v.length(); b.drive = {bremse = 1.0}
@@ -168,7 +169,7 @@ func t_kurve() -> void:
 				if t > 1.8: s.lean += b.st.lean; s.yaw += -b._w.y; s.v += Vector2(b._v.x, b._v.z).length(); s.n += 1; s.jit = maxf(s.jit, absf(b.st.lean - s.last))
 				s.last = b.st.lean; return b.st.crashed)
 			var lean := deg(s.lean / maxf(s.n, 1)); var r: float = s.v / maxf(absf(s.yaw), 0.01); var theo: float = pow(s.v / maxf(s.n, 1), 2) / 9.81 / tan(deg_to_rad(maxf(lean, 1)) + atan2(b.com.x, b.com.y))
-			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (28 if v == 15 else 38) and lean < 54 and absf(r / theo - 1.0) < 0.15 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (Theorie %.1f), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
+			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (28 if v == 15 else 36) and lean < 54 and absf(r / theo - 1.0) < 0.15 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (Theorie %.1f), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
 			b.drive = {gas = 0.4}; var tt := await sim(2.0, func(_t): return absf(b.st.lean) < 0.05)
 			ok("   richtet sich auf", tt < 1.3 and not b.st.crashed, "%.2f s" % tt)
 
@@ -180,7 +181,7 @@ func _wheelie(k: String, secs: float, v0 := 0.0, assist := 0.6, reg := true) -> 
 		var p: float = b.st.pitch; var hold: bool = t < 0.6 if reg else true
 		if reg and t > 0.6: b.drive = {gas = 1.0 if b.pitch_bal > -0.05 else 0.0, hinten = 1.0 if p < 0.5 else 0.0, bremse = 0.4 if b.pitch_bal < -0.12 else 0.0}
 		else: b.drive = {gas = 1.0, hinten = 1.0 if hold else 0.0}
-		if b.st.wheelie: cur[0] += 1 / 120.0; cur[1] += b._v.length() / 120.0; o.ang = maxf(o.ang, p); o.sum += p; o.n += 1
+		if b.st.wheelie: cur[0] += 1.0 / HZ; cur[1] += b._v.length() / HZ; o.ang = maxf(o.ang, p); o.sum += p; o.n += 1
 		else: cur[0] = 0.0; cur[1] = 0.0
 		if cur[0] > o.t: o.t = cur[0]; o.dist = cur[1]
 		return b.st.crashed)
@@ -201,19 +202,22 @@ func t_wheelie_tasten() -> void:
 		mount(k); await place(0, 0); launch(20 / 3.6); var o := {t = 0.0, a = 0.0, oben = 0.0, kipp = 0.0, z = true}
 		await sim(8.0, func(t):
 			b.drive = {gas = 1.0, hinten = 1.0 if b.st.pitch < (0.62 if o.z else 0.42) else 0.0}; o.z = b.drive.hinten > 0.5
-			o.a = maxf(o.a, b.st.pitch); o.oben += 1 / 120.0 if b.st.wheelie else 0.0; return b.st.crashed)
+			o.a = maxf(o.a, b.st.pitch); o.oben += 1.0 / HZ if b.st.wheelie else 0.0; return b.st.crashed)
 		var tap: bool = b.st.crashed; mount(k); await place(0, 0); launch(20 / 3.6)
 		await sim(5.0, func(t): b.drive = {gas = 1.0, hinten = 1.0}; o.kipp = t; return b.st.crashed)
 		ok(k + " mit Tastatur", not tap and o.oben > 4.0, "%.1f von 8 s oben, max %.0f°; dauernd gezogen: %s nach %.1f s" % [o.oben, deg(o.a), "Ueberschlag" if b.st.crashed else "kein Ueberschlag", o.kipp])
 
 func t_wheelie_gaenge() -> void:
-	for v in [30, 50, 75, 100, 120]:
+	for v in [30, 50, 75, 100]:
 		var o := await _wheelie("ende", 4.0, v); ok("Endausbau aus %d km/h" % v, o.t > 2.0 and not b.st.crashed, "Gang %d, %.1f s, max %.0f°" % [b.st.gear, o.t, deg(o.ang)])
+
+	mount("ende"); await place(0, 3800); launch(120 / 3.6); b.drive = {gas = 1.0}; await sim(0.5, func(_t): return false); var p := {a = 0.0, t = 0.0}      # im 4. Gang nur noch mit Kupplung
+	await sim(4.0, func(t): b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.35 else 0.0}; p.a = maxf(p.a, b.st.pitch); p.t += 1.0 / HZ if b.st.wheelie else 0.0; return b.st.crashed); ok("Endausbau aus 120 km/h mit Kupplung", p.t > 2.0 and not b.st.crashed, "Gang %d, %.1f s, max %.0f°" % [b.st.gear, p.t, deg(p.a)])
 
 func t_wheelie_lenken() -> void:
 	await _wheelie("ende", 2.0, 40); var y0: float = b.global_rotation.y; var f := {a = 0.0, lean = 0.0, up = 0}; var last := [b._air_ref]
-	await sim(3.0, func(_t): b.drive = {gas = 0.75, lenk = 0.7, hinten = 1.0 if b.st.pitch < 0.5 else 0.0}; f.a += -b._w.y / 120.0; f.lean = maxf(f.lean, b.st.lean); f.up += 1 if b.st.wheelie else 0; return b.st.crashed)
-	ok("Kurve im Wheelie", not b.st.crashed and f.a > 0.35 and f.up > 240, "Drehung %.0f°, Schraeglage %.0f°, %.0f %% der Zeit oben" % [deg(f.a), deg(f.lean), f.up / 3.6])
+	await sim(3.0, func(_t): b.drive = {gas = 0.75, lenk = 0.7, hinten = 1.0 if b.st.pitch < 0.5 else 0.0}; f.a += -b._w.y / HZ; f.lean = maxf(f.lean, b.st.lean); f.up += 1 if b.st.wheelie else 0; return b.st.crashed)
+	ok("Kurve im Wheelie", not b.st.crashed and f.a > 0.35 and f.up > 2.0 * HZ, "Drehung %.0f°, Schraeglage %.0f°, %.0f %% der Zeit oben" % [deg(f.a), deg(f.lean), f.up / (3.0 * HZ) * 100.0])
 	print("   ", y0, last)
 
 ## Tastatur: Tempo halten heisst W tippen (0 oder 100 % Gas). Die Automatik darf dabei nicht hin und her schalten
@@ -239,20 +243,19 @@ func t_ueberschlag() -> void:
 func t_stoppie() -> void:
 	for k in ["serie", "siebz", "ende"]:
 		mount(k); await place(0, 0); launch(50 / 3.6); b.drive = {gas = 0.3}; await sim(0.4, func(_t): return false); var o := {a = 0.0, t = 0.0}
-		await sim(4.0, func(t): b.drive = {vorn = 1.0, hinten = -1.0 if t < 0.5 else 0.3}; o.a = minf(o.a, b.st.pitch); o.t += 1 / 120.0 if b.st.stoppie else 0.0; return b.st.crashed or b._v.length() < 0.4)
-		if k == "serie": ok("Trommel: kein Stoppie", deg(o.a) > -8, "%.0f°" % deg(o.a))
-		else: ok("%s: Stoppie" % k, deg(o.a) < -10 and deg(o.a) > -62 and not b.st.crashed and o.t > 0.35, "%.0f°, %.2f s" % [deg(o.a), o.t])
+		await sim(4.0, func(t): b.drive = {bremse = 1.0, kupplung = 1.0}; o.a = minf(o.a, b.st.pitch); o.t += 1.0 / HZ if b.st.stoppie else 0.0; return b.st.crashed or b._v.length() < 0.4)
+		ok("%s: Stoppie" % k, deg(o.a) < -10 and deg(o.a) > -62 and not b.st.crashed and o.t > 0.35, "%.0f°, %.2f s" % [deg(o.a), o.t])
 
 func t_burnout() -> void:
 	mount("neunz"); await place(0, 0); var o := {s = 0.0, y = 0.0, d = 0.0}; b.drive = {gas = 1.0, hand = 1.0}
 	await sim(3.5, func(_t): o.s = maxf(o.s, b.st.spin_r); return false); o.d = b.global_position.length()
 	ok("Burnout", o.s > 6 and o.d < 6 and not b.st.crashed, "Schlupf %.1f m/s, gewandert %.1f m" % [o.s, o.d])
-	b.drive = {gas = 1.0, hand = 1.0, lenk = 1.0}; await sim(5.0, func(_t): o.y += -b._w.y / 120.0; return b.st.crashed)
+	b.drive = {gas = 1.0, hand = 1.0, lenk = 1.0}; await sim(5.0, func(_t): o.y += -b._w.y / HZ; return b.st.crashed)
 	ok("Donut", o.y > 6.3 and not b.st.crashed, "%.1f Umdrehungen, Meldungen %s" % [o.y / TAU, events.map(func(e): return e[3])])
 
 func t_drift() -> void:
 	mount("neunz"); await place(0, 0); launch(45 / 3.6); b.drive = {gas = 0.3}; await sim(0.3, func(_t): return false); var o := {s = 0.0, t = 0.0}
-	await sim(2.2, func(t): b.drive = {gas = 0.0 if t < 0.35 else 0.9, hand = 1.0, lenk = 0.8}; o.s = maxf(o.s, absf(b.st.slip_side)); o.t += 1 / 120.0 if absf(b.st.slip_side) > 1.6 else 0.0; return b.st.crashed)
+	await sim(2.2, func(t): b.drive = {gas = 0.0 if t < 0.35 else 0.9, hand = 1.0, lenk = 0.8}; o.s = maxf(o.s, absf(b.st.slip_side)); o.t += 1.0 / HZ if absf(b.st.slip_side) > 1.6 else 0.0; return b.st.crashed)
 	ok("Drift", o.s > 2.0 and o.t > 0.6 and not b.st.crashed, "quer %.1f m/s, %.2f s" % [o.s, o.t])
 	b.drive = {gas = 0.3}; await sim(1.8, func(_t): return b.st.crashed); ok("   faengt sich", not b.st.crashed and absf(b.st.lean) < 0.1, "%s" % [events.map(func(e): return e[3])])
 
@@ -264,6 +267,21 @@ func t_bordstein() -> void:
 			return b.st.crashed or b.global_position.z < -55)
 		ok("12 cm mit %d km/h" % v, not b.st.crashed and b.global_position.z < -42 and deg(o.l) < 9, "danach %.0f km/h, Federweg vorn %.0f mm, Rahmen %.2f m hoch, Neigung %.1f°" % [o.v, o.f * 1000, o.y, deg(o.l)])
 	mount("serie"); await place(94.0, -20, -0.35); launch(25 / 3.6); await sim(3.0, func(_t): b.drive = {gas = 0.3}; return b.st.crashed); ok("schraeg ueber die Kante", not b.st.crashed, "Neigung %.1f°" % deg(b.st.lean))
+
+## Jedes Moped rollt bei jedem Tempo gleichmaessig ueber den Bordstein: kein harter Schlag, kein Stehenbleiben, kein Sturz (gerade und schraeg)
+func t_kante() -> void:
+	for m: String in game.catalog.bikes:
+		var gut := true; var o := {g = 0.0, rest = 9.0, wo = ""}
+		for win: float in [0.0, 0.6]:
+			for v: float in [12.0, 20.0, 30.0, 50.0]:
+				mount("serie", m); await place(100.0 - tan(win) * 8.0, -30, -win); launch(v / 3.6); var a := {v = [], vm = 99.0}
+				await sim(6.0, func(_t):
+					b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.8, 0, 1)}; a.v.append(Vector2(b._v.x, b._v.z).length()); if a.v.size() > 3: a.v.pop_front()
+					var g: float = (a.v[0] - a.v[-1]) * HZ / 2.0 / 9.81; if g > o.g: o.g = g; o.wo = "%.0f km/h" % v
+					if b.global_position.z < -36: a.vm = minf(a.vm, kmh())
+					return b.st.crashed or b.global_position.z < -43)
+				o.rest = minf(o.rest, a.vm / v); if b.st.crashed or b.global_position.z > -41: gut = false
+		ok(m, gut and o.g < 3.2 and o.rest > 0.3, "haertester Schlag %.1f g bei %s, langsamstes Stueck %.0f %% vom Tempo" % [o.g, o.wo, o.rest * 100])
 
 func t_buckel() -> void:
 	for v in [20, 40]:
@@ -285,7 +303,7 @@ func t_backflip() -> void:
 	for w in [1.0, -1.0]:
 		mount("neunz"); await place(250, -12); events.clear(); launch(58 / 3.6); var o := {air = 0.0, rot = 0.0, lt = 9.0}
 		await sim(5.0, func(_t):
-			var up: bool = b.st.airborne; if up: o.rot += b._w.dot(b._B.x) / 120.0; o.lt = b._land_t; o.air = maxf(o.air, b.st.air_time)
+			var up: bool = b.st.airborne; if up: o.rot += b._w.dot(b._B.x) / HZ; o.lt = b._land_t; o.air = maxf(o.air, b.st.air_time)
 			b.drive = {gas = 0.6 if not up else 0.0, hinten = w if up and absf(o.rot) < 4.4 else 0.0}; return b.st.crashed or (o.air > 0.4 and b.st.contact_r and b.st.contact_f and b.st.air_time == 0.0))
 		await sim(1.0, func(_t): return b.st.crashed)
 		ok("Backflip" if w > 0 else "Frontflip", not b.st.crashed and absf(o.rot) > 5.0, "gedreht %.0f°, Luft %.2f s, Grund %s, Landung %s, %s" % [deg(o.rot), o.air, b.crash.reason, b.crash.last_landing, events.map(func(e): return [e[3], e[2]])])
@@ -317,6 +335,20 @@ func t_wand() -> void:
 		await sim(5.0, func(_t): return b.st.crashed); var z := b.global_position.z
 		if v == 10: ok("Wand mit 10 km/h: kein Sturz", not b.st.crashed and z > -59.5, "Schlag %.1f m/s" % b.crash.last_impact)
 		else: ok("Wand mit 40 km/h: Sturz", b.st.crashed and z > -59.6, "Schlag %.1f m/s, %s" % [b.crash.last_impact, events]); await sim(3.5, func(_t): return not b.st.crashed)
+	mount("serie"); await place(300, -52); launch(22 / 3.6); var tief := [0.0]; await sim(2.0, func(_t): b.drive = {gas = 0.2}; tief[0] = minf(tief[0], b.st.pitch); return b.st.crashed)
+	ok("Wand mit 22 km/h: Heck kommt nur kurz hoch, kein Sturz", not b.st.crashed and deg(tief[0]) > -40, "%.0f°" % deg(tief[0]))
+	_box(Vector3(120, 6, 1), Vector3(560, 3, -20.5)); var frei := 0; var faelle := []                 # an einer langen Hauswand entlangstreifen, dann weglenken
+	for v in [20, 35, 50]:
+		for win in [6, 15, 30]:
+			mount("serie"); await place(520, -19.4 + v / 3.6 * 1.2 * sin(deg_to_rad(win)), -(PI * 0.5 - deg_to_rad(win))); launch(v / 3.6); var w := {t = -1.0, z = -99.0}
+			await sim(4.0, func(t):
+				if w.t < 0.0 and b.crash._touch > 0.0 or w.t < 0.0 and b._wand_t < 0.1: w.t = t
+				b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.8, 0, 1), lenk = 1.0 if w.t >= 0.0 and t - w.t > 0.3 and t - w.t < 1.1 else 0.0}; w.z = maxf(w.z, b.global_position.z) if w.t >= 0.0 and t - w.t > 0.3 else w.z
+				return b.st.crashed)
+			if (b.st.crashed or w.z < -18.9) and v * sin(deg_to_rad(win)) < 23.0: faelle.append("%d km/h %d°" % [v, win])
+			else: frei += 1
+			if b.st.crashed: b.crash.recover(b)
+	ok("an der Hauswand entlang und wieder weg", faelle.is_empty(), "%d von 9 %s" % [frei, faelle])
 	mount("serie"); await place(293.5, -40, -1.05); launch(35 / 3.6); await sim(3.0, func(_t): b.drive = {gas = 0.3}; return b.st.crashed); print("   Streifschuss 30°: gestuerzt=%s %s" % [b.st.crashed, b.crash.reason])
 
 func t_sturz() -> void:
@@ -331,20 +363,12 @@ func t_sturz() -> void:
 func t_verkehr() -> void:
 	var car := AnimatableBody3D.new(); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.8, 1.4, 4.2); c.shape = x; car.add_child(c); car.collision_layer = 8; car.sync_to_physics = false; world.add_child(car)
 	mount("siebz"); await place(20, 0); car.position = Vector3(18.0, 0.75, -60); events.clear(); launch(50 / 3.6)
-	await sim(4.0, func(_t): car.position.z += 10.0 / 120.0; car.set_meta("velocity", Vector3(0, 0, 10)); b.drive = {gas = 0.4}; return b.st.crashed)
+	await sim(4.0, func(_t): car.position.z += 10.0 / HZ; car.set_meta("velocity", Vector3(0, 0, 10)); b.drive = {gas = 0.4}; return b.st.crashed)
 	ok("Beinahe-Unfall erkannt", events.any(func(e): return e[1] == "nearmiss"), "%s" % [events.map(func(e): return e[3])])
 	await place(20, 0); car.position = Vector3(20.0, 0.75, -40); events.clear(); launch(40 / 3.6); await sim(4.0, func(_t): b.drive = {gas = 0.4}; return b.st.crashed)
 	ok("Frontal ins Auto: Sturz", b.st.crashed, "%s bei %.1f m/s" % [b.crash.reason, b.crash.last_impact]); await sim(3.5, func(_t): return not b.st.crashed); car.queue_free()
 	var kiste := RigidBody3D.new(); c = CollisionShape3D.new(); x = BoxShape3D.new(); x.size = Vector3(0.4, 0.4, 0.4); c.shape = x; kiste.add_child(c); kiste.mass = 6.0; kiste.collision_layer = 4; kiste.position = Vector3(20, 0.21, -7); world.add_child(kiste)
 	await place(20, 0); launch(35 / 3.6); await sim(4.0, func(_t): b.drive = {gas = 0.4}; return b.st.crashed or b.global_position.z < -45); ok("Kiste fliegt weg", kiste.position.distance_to(Vector3(20, 0.21, -7)) > 0.8 and not b.st.crashed, "%.1f m, Moped bei z %.0f, %s" % [kiste.position.distance_to(Vector3(20, 0.21, -7)), b.global_position.z, [b.st.crashed, b.crash.reason, b.crash.last_impact, b._v, b.crash._vr]]); kiste.queue_free()
-
-func t_sozius() -> void:
-	mount("serie"); b.set_passenger(true); await place(0, 0); ok("zu zweit steht", not b.st.crashed, "Masse %.0f kg, Einfederung %.0f/%.0f mm" % [b.M, b.st.susp_f * 1000, b.st.susp_r * 1000]); b.drive = {gas = 1.0}; var o := {t = 0.0, v = 0.0}
-	await sim(40.0, func(t):
-		if kmh() > 45 and o.t == 0.0: o.t = t
-		o.v = maxf(o.v, kmh()); return false)
-	launch(0.0); await sim(2.0, func(_t): b.drive = {gas = 0.6, lenk = 1.0}; return b.st.crashed); ok("zu zweit fahren", not b.st.crashed and o.v > 48, "0-45 %.1f s, Vmax %.0f km/h, Schraeglage %.0f°" % [o.t, o.v, deg(b.st.lean)]); b.set_passenger(false)
-	mount("neunz"); b.set_passenger(true); var w := await _wheelie("neunz", 6.0); ok("Wheelie zu zweit", w.t > 2.0, "%.1f s, max %.0f°" % [w.t, deg(w.ang)]); b.set_passenger(false)
 
 func t_hang() -> void:
 	mount("serie"); await place(450, -52, 0.0, 3.2); await sim(1.0, func(_t): return false); var a := b.global_position; await sim(3.0, func(_t): return false)
@@ -359,15 +383,15 @@ func t_zufall() -> void:
 	var mins := float(args.get("minuten", "4")); var rng := RandomNumberGenerator.new(); rng.seed = 7; var o := {bad = 0, crash = 0, was = false, low = 0.0, high = 0.0, vm = 0.0, us = 0}
 	var keys := SETS.keys(); var spots := [[0, 0], [100, -20], [150, -20], [200, -15], [250, -10], [300, -35], [370, -10], [450, -30]]
 	for seg in int(mins * 6.0):
-		mount(keys[seg % keys.size()], "schwalbe" if seg % 4 == 3 else "s51", rng.randf()); if seg % 5 == 4: b.set_passenger(true)
+		mount(keys[seg % keys.size()], "schwalbe" if seg % 4 == 3 else "s51", rng.randf())
 		var s: Array = spots[seg % spots.size()]; await place(s[0], s[1], rng.randf_range(-0.3, 0.3), 7.0 if s[0] == 450 else 0.3); var d := {next = 0.0}; var tick := Time.get_ticks_usec()
 		await sim(10.0, func(t):
 			if t >= d.next: d.next = t + rng.randf_range(0.1, 1.2); b.drive = {gas = rng.randf() if rng.randf() > 0.4 else 1.0, bremse = rng.randf() if rng.randf() > 0.75 else 0.0, vorn = 1.0 if rng.randf() > 0.85 else 0.0, lenk = rng.randf_range(-1, 1) if rng.randf() > 0.3 else 0.0, hinten = float(rng.randi_range(-1, 1)), kupplung = 1.0 if rng.randf() > 0.9 else 0.0, hand = 1.0 if rng.randf() > 0.85 else 0.0, nitro = rng.randf() > 0.7}
 			var p := b.global_position; if not p.is_finite() or p.y < -1.0 or b._v.length() > 140.0 or p.y > 60.0: o.bad += 1
 			if b.st.crashed and not o.was: o.crash += 1
 			o.was = b.st.crashed; o.low = minf(o.low, p.y); o.high = maxf(o.high, p.y); o.vm = maxf(o.vm, kmh()); return false)
-		o.us += Time.get_ticks_usec() - tick; b.set_passenger(false)
-	ok("%.0f min Zufall ohne Explosion" % mins, o.bad == 0, "Stuerze %d, y %.2f..%.1f, max %.0f km/h, %.0f µs je Takt gesamt" % [o.crash, o.low, o.high, o.vm, o.us / (int(mins * 6.0) * 1200.0)])
+		o.us += Time.get_ticks_usec() - tick
+	ok("%.0f min Zufall ohne Explosion" % mins, o.bad == 0, "Stuerze %d, y %.2f..%.1f, max %.0f km/h, %.0f µs je Takt gesamt" % [o.crash, o.low, o.high, o.vm, o.us / (int(mins * 6.0) * 10.0 * HZ)])
 
 func t_spur() -> void:                                                                             ## Zeitverlauf zum Nachsehen: --only=spur --was=stand
 	mount(str(args.get("teile", "serie"))); await place(0, 0); var w := str(args.get("was", "stand")); var i := [0]

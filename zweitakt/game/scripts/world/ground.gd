@@ -142,25 +142,70 @@ func flush() -> void:
 	for k: Vector2i in _want.keys(): var m := ResourceLoader.load_threaded_get(_want[k]) as ArrayMesh; _want.erase(k); if m: _place(k, m)
 
 # ---------------------------------------------------------------- Kollision
-func _physics_process(_d: float) -> void:
+const KOL_WEIT := 150.0                 ## so weit voraus wird Kollision im Hintergrund geladen
+const KOL_STUECK := 600                 ## hoechstens so viele Dreiecke je Koerper: Jolt baut den Suchbaum beim Einsetzen im Hauptfaden (etwa 1 ms je 1000)
+var _kol_t := 0.0
+var _kol_weg := 0.0
+var _kol_bei: Array[Vector3] = [Vector3.INF, Vector3.INF]      ## Kamera, Moped: hier wurde zuletzt nachgesehen
+func _physics_process(d: float) -> void:
 	if not _ok: return
-	var pts: PackedVector3Array = []
-	var c := get_viewport().get_camera_3d()
-	if c: pts.append(c.global_position)
-	if Game.get("bike") is Node3D and is_instance_valid(Game.bike): pts.append(Game.bike.global_position)
-	for q in get_tree().get_nodes_in_group("boden_anker"): pts.append(q.global_position)
-	for q in pts: ensure_collision(q, 20.0); _col_request(q, 150.0)
+	_kol_t -= d; _kol_weg -= d; var c := get_viewport().get_camera_3d(); var m := Game.player; var pk := c.global_position if c else Vector3.INF; var pm := m.global_position if is_instance_valid(m) and m.is_inside_tree() else Vector3.INF
+	if _kol_t <= 0.0 or c and pk.distance_squared_to(_kol_bei[0]) > 16.0 or pm != Vector3.INF and pm.distance_squared_to(_kol_bei[1]) > 16.0:
+		_kol_t = .25; _kol_bei[0] = pk; _kol_bei[1] = pm; var pts: PackedVector3Array = []
+		if Game.in_menu and pm == Vector3.INF: pts.append(_startort())          # im Hauptmenue faehrt niemand: nur der Ort, an dem es gleich losgeht
+		elif c: pts.append(pk)
+		if pm != Vector3.INF: pts.append(pm)
+		for q: Node3D in get_tree().get_nodes_in_group("boden_anker"): pts.append(q.global_position)
+		for q in pts: ensure_collision(q, 20.0); _col_request(q, KOL_WEIT)
+		if _kol_weg <= 0.0 and not _col_keep:
+			_kol_weg = 1.0
+			for k: Vector2i in _col.keys():
+				var keep := false
+				for q in pts: keep = keep or _dist(Vector2(q.x, q.z), k.x, k.y, TS) < 290.0
+				if not keep: _col[k].queue_free(); _col.erase(k); break                            # hoechstens eine Kachel auf einmal
+	if not _col_want.is_empty(): _kol_holen()
+	if not _col_queue.is_empty():         # je Physikschritt hoechstens etwa 0,8 ms fuer neue Koerper: kein Ruckeln beim Fahren
+		var bis := Time.get_ticks_usec() + 500
+		while not _col_queue.is_empty():
+			var e: Array = _col_queue.pop_front()
+			if is_instance_valid(e[2]): _body(e[0], e[1], e[2])
+			if Time.get_ticks_usec() > bis: break
+func _startort() -> Vector3:
+	var p: Variant = Game.state.get("pos", []); var q := Vector2(p[0], p[1]) if p is Array and p.size() == 3 else Vector2(15, 975)          # wie START in main.gd
+	return Vector3(q.x, 0.0, q.y)
+## Fertig geladene Kacheln im Hintergrund in kleine Stuecke teilen, dann Stueck fuer Stueck einsetzen
+var _kol_auf := {}                      ## Kachel -> Auftrag im Hintergrund
+var _kol_stk := {}                      ## Kachel -> [[Art, Form], ...]
+func _kol_holen() -> void:
 	for k: Vector2i in _col_want.keys():
+		if _kol_auf.has(k):
+			if not WorkerThreadPool.is_task_completed(_kol_auf[k]): continue
+			WorkerThreadPool.wait_for_task_completion(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null)
+			for e: Array in _kol_stk[k]: _col_queue.append([e[0], e[1], _col[k]])
+			_kol_stk.erase(k); return
 		if ResourceLoader.load_threaded_get_status(_col_want[k]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
-		_col_place(k, ResourceLoader.load_threaded_get(_col_want[k]), true); _col_want.erase(k); break
-	if _col_queue.size():                 # je Physikschritt hoechstens ein Koerper: kein Ruckeln beim Fahren
-		var e: Array = _col_queue.pop_front()
-		if is_instance_valid(e[2]): _body(e[0], e[1], e[2])
-	if Engine.get_physics_frames() % 60 == 0:
-		for k: Vector2i in _col.keys():
-			var keep := false
-			for q in pts: keep = keep or _dist(Vector2(q.x, q.z), k.x, k.y, TS) < 290.0
-			if not keep and not _col_keep: _col[k].queue_free(); _col.erase(k)
+		var r := ResourceLoader.load_threaded_get(_col_want[k]); var l := []; _kol_stk[k] = l
+		if r == null: _kol_stk.erase(k); _col_want.erase(k); _col_place(k, null); return
+		_kol_auf[k] = WorkerThreadPool.add_task(_zerteilen.bind(r.get_meta("formen"), l), false, "Bodenstuecke"); return
+func _exit_tree() -> void:
+	for id: int in _kol_auf.values(): WorkerThreadPool.wait_for_task_completion(id)
+	_kol_auf.clear()
+static func _zerteilen(formen: Dictionary, o: Array) -> void:
+	for i: int in formen:
+		if not formen[i] is ConcavePolygonShape3D: o.append([i, formen[i]]); continue
+		var f: PackedVector3Array = formen[i].get_faces()
+		if f.size() <= KOL_STUECK * 3: o.append([i, formen[i]]); continue
+		var st := [f]; while not st.is_empty():
+			var g: PackedVector3Array = st.pop_back()
+			if g.size() <= KOL_STUECK * 3: var s := ConcavePolygonShape3D.new(); s.backface_collision = formen[i].backface_collision; s.set_faces(g); o.append([i, s]); continue
+			var bb := AABB(g[0], Vector3.ZERO); for j in range(0, g.size(), 3): bb = bb.expand(g[j])
+			var ax := 0 if bb.size.x > bb.size.z else 2; var mitte := PackedFloat32Array(); for j in range(0, g.size(), 3): mitte.append(g[j][ax] + g[j + 1][ax] + g[j + 2][ax])
+			var so := mitte.duplicate(); so.sort(); var t := so[so.size() / 2]; var a := PackedVector3Array(); var b := PackedVector3Array()
+			for j in mitte.size():
+				if mitte[j] < t: a.append(g[j * 3]); a.append(g[j * 3 + 1]); a.append(g[j * 3 + 2])
+				else: b.append(g[j * 3]); b.append(g[j * 3 + 1]); b.append(g[j * 3 + 2])
+			if a.is_empty() or b.is_empty(): var s := ConcavePolygonShape3D.new(); s.backface_collision = formen[i].backface_collision; s.set_faces(g); o.append([i, s]); continue
+			st.append(a); st.append(b)
 var _col_keep := false
 func _cells(p: Vector3, r: float) -> Array[Vector2i]:
 	var o: Array[Vector2i] = []
@@ -177,7 +222,10 @@ func ensure_collision(p: Vector3, r := 60.0) -> void:
 		if _col.has(k):
 			if _col_queue.size() and _col_pending(k): for e in _col_queue.duplicate(): if e[2] == _col[k]: _col_queue.erase(e); _body(e[0], e[1], e[2])
 			continue
-		if _col_want.has(k): _col_place(k, ResourceLoader.load_threaded_get(_col_want[k])); _col_want.erase(k)
+		if _kol_auf.has(k):                   # wird gerade im Hintergrund geteilt: abwarten und ganz einsetzen
+			WorkerThreadPool.wait_for_task_completion(_kol_auf[k]); _kol_auf.erase(k); _col_want.erase(k); _col_place(k, null); for e: Array in _kol_stk[k]: _body(e[0], e[1], _col[k])
+			_kol_stk.erase(k)
+		elif _col_want.has(k): _col_place(k, ResourceLoader.load_threaded_get(_col_want[k])); _col_want.erase(k)
 		else: _col_place(k, ResourceLoader.load(_col_path(k), "", ResourceLoader.CACHE_MODE_IGNORE))
 ## Ganze Karte (Tests)
 func load_all_collision() -> void: _col_keep = true; ensure_collision(Vector3.ZERO, 4000.0)
@@ -192,7 +240,7 @@ func _add_shapes(r: Resource, to: Node3D, later := false) -> void:
 		if later: _col_queue.append([i, d[i], to])
 		else: _body(i, d[i], to)
 func _body(i: int, form: Shape3D, to: Node3D) -> void:
-	var s := StaticBody3D.new(); s.collision_layer = 1; s.collision_mask = 0; s.set_meta("surface", NAMES[i]); s.physics_material_override = _pm(i); var c := CollisionShape3D.new(); c.shape = form; s.add_child(c); to.add_child(s)
+	var s := StaticBody3D.new(); s.collision_layer = 1; s.collision_mask = 0; s.set_meta("surface", NAMES[i]); s.physics_material_override = _pm(i); s.shape_owner_add_shape(s.create_shape_owner(s), form); to.add_child(s)          # Form ohne eigenen Knoten
 func _pm(i: int) -> PhysicsMaterial:
 	if not _phys_mat.has(i): var m := PhysicsMaterial.new(); m.friction = [.55, .95, .85, .9, .65, .6][i]; m.bounce = 0.0; _phys_mat[i] = m
 	return _phys_mat[i]

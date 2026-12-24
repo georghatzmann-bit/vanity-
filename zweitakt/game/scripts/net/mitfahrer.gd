@@ -1,7 +1,8 @@
 extends Node3D
 ## EIN MITSPIELER: Moped, Fahrer und Namensschild. Bekommt Pakete (paket.gd) und bewegt sich dazwischen weich.
 ##   setup(id, name, farbe, cfg) · neu_cfg(cfg) · paket(d) · ort() · zeige_rolle("" | "faenger")
-## Wiedergabe laeuft ein paar Hundertstel hinter dem Empfang (mindestens 80 ms, bei schlechter Leitung mehr), zwischen zwei Paketen wird mit Tempo weich verbunden, bei Luecken bis 0,25 s weitergerollt.
+## BEWEGUNGSPUFFER: Die Wiedergabe laeuft ein Stueck hinter dem Empfang (70 bis 260 ms, je nachdem, wie ungleichmaessig die Leitung ist). Ihre Uhr laeuft gleichmaessig und holt Abweichungen
+## mit hoechstens 10 % Tempo auf, springt also nie. Zwischen zwei Paketen wird mit Tempo weich verbunden, bei Luecken bis 0,25 s weitergerollt und danach weich zurueckgefuehrt.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const MAX_WEITER := .25
@@ -10,7 +11,7 @@ var n: Node3D                                ## bike.gd oder null (Tests ohne Bi
 var st := Zustand.new()
 var alter := 99.0                            ## Sekunden seit dem letzten Paket
 var letzt := {}                              ## letztes gueltiges Paket
-var _puffer: Array = []; var _versatz := INF; var _schwank := 0.0; var _schild: Label3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _sozia := false; var _warte_verz := .10; var _letzte_zeit := -1
+var _puffer: Array = []; var _versatz := INF; var _schwank := 0.0; var _an := PackedFloat32Array(); var _uhr := INF; var _jetzt := 0.0; var _fehlt := 0.0; var _letztes_b := -1; var _rest := Vector3.ZERO; var _gerollt := false; var _p := Vector3.ZERO; var _v := Vector3.ZERO; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _warte_verz := .10; var _letzte_zeit := -1; var _basis := 0.0
 
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false
@@ -21,38 +22,53 @@ func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 func _modell() -> void:
 	if n == null: n = (load("res://scripts/bike/bike.gd") as GDScript).new(); n.name = "Moped"; add_child(n); n.set_remote(true)
 	n.setup(cfg); _teile = ""; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("aussehen"): f.aussehen({jacke = "#" + farbe.lerp(Color("#262a30"), .35).to_html(false), helm = "#" + farbe.to_html(false), helm_art = "integral", visier = "dunkel"})
-func neu_cfg(c: Dictionary) -> void: cfg = c; if n: _modell()
+func neu_cfg(c: Dictionary) -> void:
+	var nur := n != null and _ohne(cfg) == _ohne(c); cfg = c; if n == null: return
+	if not nur: _lag = false; _modell()
+	elif c.has("pflege") and n.get("visual") and n.visual.has_method("zustand"): n.visual.zustand(c.pflege.alter, c.pflege.schmutz)          # nur dreckiger geworden: dafuer nichts neu bauen
+static func _ohne(c: Dictionary) -> Dictionary: var o := c.duplicate(); o.erase("pflege"); return o
 func zeige_rolle(r: String) -> void:
 	if r == _rolle: return
 	_rolle = r; _schild.text = ("FÄNGER\n" if r == "faenger" else "") + name_; _schild.modulate = Color("#ff5a55") if r == "faenger" else farbe.lerp(Color.WHITE, .35)
 func ort() -> Vector3: return st.transform.origin
 
 func paket(d: Dictionary) -> void:
-	var jetzt := Time.get_ticks_msec(); var z: int = d.zeit
+	var jetzt := Time.get_ticks_usec() * .001; var z: int = d.zeit
 	if _letzte_zeit >= 0 and z <= _letzte_zeit and _letzte_zeit - z < 5000: return                       # alt oder doppelt
-	if _letzte_zeit >= 0 and absi(z - _letzte_zeit) > 5000: _puffer.clear(); _versatz = INF
-	_letzte_zeit = z; var v := float(jetzt - z)
-	if _versatz == INF: _versatz = v
-	_schwank = lerpf(_schwank, absf(v - _versatz), .08); _versatz = minf(v, _versatz + .15) if v > _versatz else lerpf(_versatz, v, .5)
-	if not letzt.is_empty() and (d.pos as Vector3).distance_to(letzt.pos) > 25.0: _puffer.clear()        # Teleport: nicht quer durch die Stadt gleiten
+	if _letzte_zeit >= 0 and absi(z - _letzte_zeit) > 5000: _puffer.clear(); _an.clear(); _uhr = INF
+	_letzte_zeit = z; var v := jetzt - z; if _an.is_empty(): _basis = v                      # Zahlen klein halten
+	_an.append(v - _basis); if _an.size() > 60: _an.remove_at(0)
+	var k := _an.duplicate(); k.sort(); _versatz = _basis + k[0]; _schwank = lerpf(_schwank, k[int((k.size() - 1) * .95)] - k[0], .1)          # schnellstes Paket der letzten 2 s = Laufzeit, der Rest ist Schwankung
+	if not letzt.is_empty() and (d.pos as Vector3).distance_to(letzt.pos) > 25.0: _puffer.clear(); _rest = Vector3.ZERO; _gerollt = false; _frisch = 1.5        # Teleport: nicht quer durch die Stadt gleiten
 	if letzt.is_empty(): st.transform = Transform3D(Basis(d.rot as Quaternion), d.pos)                    # ort() stimmt damit ab dem ersten Paket
 	letzt = d; alter = 0.0; _puffer.append(d); if _puffer.size() > 24: _puffer.pop_front()
 
 func _process(dt: float) -> void:
-	alter += dt; if _puffer.is_empty(): return
-	_warte_verz = lerpf(_warte_verz, clampf(.075 + _schwank * .0025, .08, .26), 1.0 - exp(-dt * .8)); var t := float(Time.get_ticks_msec()) - _versatz - _warte_verz * 1000.0
+	alter += dt; var jetzt := Time.get_ticks_usec() * .001; var echt := dt * 1000.0 / maxf(Engine.time_scale, .05); _fehlt = clampf(_fehlt + jetzt - _jetzt - echt, -1000.0, 1000.0); if _fehlt > 50.0: echt += _fehlt; _fehlt = 0.0
+	_jetzt = jetzt; if _puffer.is_empty(): return          # dt ist geglaettet (die Uhr des Rechners zittert je Bild), laesst aber bei Rucklern und wenig Bildern Zeit aus: die kommt hier dazu
+	_warte_verz = lerpf(_warte_verz, clampf(.06 + _schwank * .0012, .07, .26), 1.0 - exp(-dt * .8)); var ziel := jetzt - _versatz - _warte_verz * 1000.0
+	if absf(ziel - _uhr) > 400.0 or not is_finite(_uhr): _uhr = ziel
+	else: _uhr += echt * (1.0 + clampf((ziel - _uhr) / 250.0, -.1, .1))
+	var t := _uhr; _frisch = maxf(0.0, _frisch - dt)
 	while _puffer.size() > 2 and float(_puffer[1].zeit) < t: _puffer.pop_front()
 	var a: Dictionary = _puffer[0]; var b: Dictionary = _puffer[mini(1, _puffer.size() - 1)]; var p: Vector3; var q: Quaternion
-	if t >= float(b.zeit) or a == b:                                                                    # nichts Neues da: kurz weiterrollen, dann stehen
+	var rollt := t >= float(b.zeit) or a == b; if rollt:                                                                    # nichts Neues da: kurz weiterrollen, dann stehen
 		var w := clampf((t - float(b.zeit)) * .001, 0.0, MAX_WEITER); p = b.pos + (b.velocity as Vector3) * w; q = b.rot; var wv: Vector3 = b.angular
 		if wv.length() > .01 and not b.crashed: q = (Quaternion(wv.normalized(), wv.length() * minf(w, .12)) * q).normalized()
 		Paket.fuelle(st, b, b, 1.0)
 	elif t <= float(a.zeit): p = a.pos; q = a.rot; Paket.fuelle(st, a, a, 1.0)
 	else:
 		var h := (float(b.zeit) - float(a.zeit)) * .001; var x := clampf((t - float(a.zeit)) * .001 / h, 0.0, 1.0); var x2 := x * x; var x3 := x2 * x
-		if h < .5: p = (a.pos as Vector3) * (2.0 * x3 - 3.0 * x2 + 1.0) + (a.velocity as Vector3) * (x3 - 2.0 * x2 + x) * h + (b.pos as Vector3) * (-2.0 * x3 + 3.0 * x2) + (b.velocity as Vector3) * (x3 - x2) * h
+		if h < .5:                                                                                      # haengt der Rechner des anderen, kommt er nicht so weit, wie sein Tempo sagt: dann zaehlt der echte Weg
+			var va: Vector3 = a.velocity; var vb: Vector3 = b.velocity; var soll := (va + vb).length() * .5 * h; var g := clampf((b.pos as Vector3).distance_to(a.pos) / soll, 0.0, 1.25) if soll > .02 else 1.0
+			p = (a.pos as Vector3) * (2.0 * x3 - 3.0 * x2 + 1.0) + va * (x3 - 2.0 * x2 + x) * h * g + (b.pos as Vector3) * (-2.0 * x3 + 3.0 * x2) + vb * (x3 - x2) * h * g
 		else: p = (a.pos as Vector3).lerp(b.pos, x)
 		q = (a.rot as Quaternion).slerp(b.rot, x); Paket.fuelle(st, a, b, x)
+	# Wer ueber das letzte Paket hinausrollt, hat geraten. Kommt das naechste, steht das Moped etwas woanders: den Rest weich abbauen, statt zu springen
+	if _gerollt and (not rollt or int(b.zeit) != _letztes_b): var r := _p + _v * dt - p; if r.length() < 6.0: _rest = r
+	_gerollt = rollt and not b.crashed; _letztes_b = int(b.zeit); _rest *= exp(-dt * 9.0); if _rest.length_squared() < .0001: _rest = Vector3.ZERO
+	if rollt and alter < .25: _warte_verz = minf(_warte_verz + dt * .3, .26)                             # der Puffer war zu knapp: etwas mehr Abstand
+	p += _rest; _p = p; _v = st.velocity
 	st.transform = Transform3D(Basis(q), p); var v := (st.velocity as Vector3).dot(-st.transform.basis.z); st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * dt / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * dt / .29, TAU)
 	visible = alter < 8.0; _zeige(dt)
 
@@ -60,8 +76,11 @@ func _zeige(dt: float) -> void:
 	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0
 	_schild.visible = visible and e < 140.0; _schild.global_position = o + Vector3.UP * (2.05 + clampf(e * .006, 0.0, .5)); _schild.modulate.a = 1.0 - smoothstep(90.0, 140.0, e); _schild.outline_modulate.a = .85 * _schild.modulate.a
 	if n == null: return
-	n.apply_remote(st); n.global_transform = st.transform; var l := letzt
-	if bool(l.sozia) != _sozia: _sozia = l.sozia; n.set_passenger(_sozia)
+	n.apply_remote(st); n.set("_net_v", Vector3.ZERO); n.global_transform = st.transform; var l := letzt          # das Tempo steckt schon in der Stelle, sonst zittert es
+	if st.crashed != _lag:                                                                              # Sturz: der Fahrer fliegt auch hier herunter
+		_lag = st.crashed; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("ragdoll"): f.ragdoll(_lag, st.velocity + Vector3.UP * 1.6)
+		if not _lag: _frisch = 1.5
+	var eb := 8 if bool(Game.regel("stoss")) and not _lag and _frisch <= 0.0 and alter < 1.0 else 0; if n.collision_layer != eb: n.collision_layer = eb          # Regel "Zusammenstoesse"; frisch gesetzt erst einmal durchlaessig
 	var ab := "%s%s%s" % [l.schild_weg, l.spiegel_weg, l.blinker_weg]
 	if ab != _teile and n.get("visual") and n.visual.has_method("zeige"):                                # abgefallene Teile fehlen auch bei den anderen
 		var war := _teile; _teile = ab; if war != "" and ab.count("true") < war.count("true"): _modell(); _teile = ab

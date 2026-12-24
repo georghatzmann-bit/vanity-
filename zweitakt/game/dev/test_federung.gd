@@ -1,6 +1,6 @@
 extends "res://dev/test_physik.gd"
 ## Federung und Landung (ohne Grafik): Fall aus 1 m, 2,5 m und 5 m, im Stand und in Fahrt. Aufruf:
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_federung.gd -- [--only=landung,ruhe] [--moped=s51,schwalbe] [--spur]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_federung.gd -- [--only=landung,ruhe] [--moped=s51,schwalbe] [--spur]
 ## Gemessen wird: Federweg gegen Anschlag, Rueckprall (wie hoch beide Raeder danach noch einmal abheben), Eindringen in den Boden, Zittern nach 1,5 s.
 
 func liste() -> Array: return ["ruhe", "landung", "getunt", "schlaege"]
@@ -23,11 +23,11 @@ func fall_(h: float, v: float) -> Dictionary:
 			return b.st.crashed
 		var n: float = t - m.t; o.sv = maxf(o.sv, b.wf.s / b.wf.trav); o.sh = maxf(o.sh, b.wr.s / b.wr.trav)
 		var u := unten(); o.tief = minf(o.tief, u)
-		if not b.wf.contact and not b.wr.contact: o.luft2 += 1 / 120.0; o.hops = maxf(o.hops, u)
+		if not b.wf.contact and not b.wr.contact: o.luft2 += 1.0 / HZ; o.hops = maxf(o.hops, u)
 		o.hoch = maxf(o.hoch, b._v.y)
 		if absf(b._v.y) > 0.10 or absf(b.wf.sd) > 0.20 or absf(b.wr.sd) > 0.20: o.ruhig = n
 		if n > 2.0: o.zit = maxf(o.zit, maxf(absf(b._v.y), maxf(absf(b.wf.sd), absf(b.wr.sd))))
-		if args.has("spur") and int(t * 120.0) % 4 == 0: m.sp.append("%.2f s  y %.3f  vy %.2f  sv %.0f sh %.0f mm  N %.0f %.0f" % [n, b.global_position.y, b._v.y, b.wf.s * 1000, b.wr.s * 1000, b.wf.N, b.wr.N])
+		if args.has("spur") and int(t * HZ) % 4 == 0: m.sp.append("%.2f s  y %.3f  vy %.2f  sv %.0f sh %.0f mm  N %.0f %.0f" % [n, b.global_position.y, b._v.y, b.wf.s * 1000, b.wr.s * 1000, b.wf.N, b.wr.N])
 		return b.st.crashed)
 	o.sturz = b.st.crashed; for z: String in m.sp.slice(0, 40): print("      ", z)
 	return o
@@ -51,9 +51,6 @@ func t_landung() -> void:
 func t_getunt() -> void:
 	for s: String in ["neunz", "ende"]:
 		for h: float in [1.0, 2.5, 5.0]: mount(s); var o := await fall_(h, 14.0); ok("%s %.1f m, 50 km/h" % [s, h], gut(o, h), zeile_(o))
-	mount("serie"); b.set_passenger(true)
-	for h: float in [1.0, 2.5]: var o := await fall_(h, 11.0); ok("zu zweit %.1f m, 40 km/h" % h, gut(o, h), zeile_(o))
-	b.set_passenger(false)
 
 ## Bordstein und Buckel in Fahrt: der Anschlag darf nicht wie ein Katapult wirken
 func t_schlaege() -> void:

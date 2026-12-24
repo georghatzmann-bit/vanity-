@@ -107,10 +107,18 @@ func auge() -> Vector3: var m := p + h * 1.5; return Vector3(m.x, _hub + 1.32, m
 func kmh() -> float: return absf(v) * 3.6
 
 # ================================================================ Takt
+var _spar := 0.0; var _ruhig := 0.0; var _t_rad := 0.0; var _weit := false
 func takt(dt: float) -> void:
-	if fern: _fern(dt); return
-	_t_plan -= dt
-	if _t_plan <= 0.0: _t_plan = 0.033; _planen(0.033)
+	# Unsichtbar oder geparkt: viermal in der Sekunde reicht
+	_ruhig = _ruhig + dt if parken and absf(v) < 0.01 and not sonder and rueck <= 0.0 and wendet == 0 else 0.0
+	if fern or _ruhig > 2.0:
+		_spar += dt
+		if _spar < 0.25: return
+		dt = _spar; _spar = 0.0
+		if fern: _fern(dt); return
+		dt = 0.033
+	_weit = not sonder and float(get_meta("abstand", 0.0)) > 70.0 and has_meta("abstand"); _t_plan -= dt
+	if _t_plan <= 0.0: _t_plan = 0.066 if _weit else 0.033; _planen(_t_plan)
 	_fahren(dt); _stellen(dt)
 
 ## Unsichtbar weit weg: auf der Linie mitlaufen, ohne Kollision und Federung
@@ -118,7 +126,7 @@ func _fern(dt: float) -> void:
 	if linie == null or linie.n() < 4: return
 	var i := int(s); var z := minf(linie.v[mini(i, linie.n() - 1)] * maxf(0.9, float(stil.limit)), float(stil.vmax)) if not parken else 0.0
 	z = minf(z, minf(sqrt(2.2 / maxf(linie.k[mini(i, linie.n() - 1)], 0.0005)), tempo_max)); v = move_toward(v, z if rest() > 2.0 else 0.0, 2.5 * dt); s = minf(s + v * dt, linie.n() - 1.5)
-	h = linie.richtung(int(s)); p = linie.punkt(s) - h * 1.4; versatz = 0.0; _vz = 0.0; var m := mitte(); y = netz._y(m.x, m.y); _hub = y; lenk = 0.0; aq = 0.0; a = 0.0; _stellen(dt)
+	h = linie.richtung(int(s)); p = linie.punkt(s) - h * 1.4; versatz = 0.0; _vz = 0.0; var m := mitte(); y = netz._y(m.x, m.y); _hub = y; _hubv = 0.0; lenk = 0.0; aq = 0.0; a = 0.0; _stellen(dt)
 
 # ---------------------------------------------------------------- Fahrer
 func _planen(dt: float) -> void:
@@ -371,9 +379,11 @@ func _moped_im_weg(pn: Vector2, hn: Vector2) -> bool:
 func _stellen(dt: float) -> void:
 	var m := mitte(); var r := Vector2(-h.y, h.x); var va := m + h * RADSTAND * 0.5; var ha := m - h * RADSTAND * 0.5; var w := [va - r * SPUR, va + r * SPUR, ha - r * SPUR, ha + r * SPUR]
 	if fern: var q := netz._y(m.x, m.y); for k in 4: rad_y[k] = q
-	else: for k in 4: rad_y[k] = netz.hoehe(w[k], _hub)
+	else:
+		_t_rad -= dt
+		if not _weit or _t_rad <= 0.0 or dt <= 0.0: _t_rad = 0.05; for k in 4: rad_y[k] = netz.hoehe(w[k], _hub)      # weiter weg: Bodenhoehe seltener abtasten
 	var mh: float = (rad_y[0] + rad_y[1] + rad_y[2] + rad_y[3]) * 0.25
-	if dt <= 0.0 or absf(mh - _hub) > 0.8: _hub = mh; _hubv = 0.0
+	if dt <= 0.0 or fern or dt > 0.06 or not absf(mh - _hub) <= 0.8: _hub = mh; _hubv = 0.0      # grosse Schritte (weit weg) wuerden die Federung aufschaukeln
 	else: _hubv += ((mh - _hub) * 190.0 - _hubv * 17.0) * dt; _hub += _hubv * dt + (mh - y) * 0.72; y = mh
 	y = mh
 	var laengs := atan2((rad_y[0] + rad_y[1]) * 0.5 - (rad_y[2] + rad_y[3]) * 0.5, RADSTAND); var quer := atan2((rad_y[0] + rad_y[2]) * 0.5 - (rad_y[1] + rad_y[3]) * 0.5, SPUR * 2.0)

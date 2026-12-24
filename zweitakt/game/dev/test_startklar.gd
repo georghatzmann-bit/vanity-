@@ -1,37 +1,92 @@
 extends SceneTree
-## Prueft startklar.gd ohne Bild: Grafikstufe je Karte, Bildschaerfe je Bildschirm, Absturzmerker, Rechnerdaten.   godot --headless --path . --script res://dev/test_startklar.gd
+## Prueft startklar.gd und core/regler.gd ohne Bild: Startschaetzung je Karte und Bildschirm, Automatik mit erfundenen Messwerten, alte Einstellungen, Absturzmerker, Rechnerdaten.
+##   godot --headless --path . --script res://dev/test_startklar.gd [-- --lang]
+const Regler := preload("res://scripts/core/regler.gd")
 const D := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
 const I := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+const CPU := RenderingDevice.DEVICE_TYPE_CPU
+const FHD := Vector2i(1920, 1080); const QHD := Vector2i(2560, 1440); const UHD := Vector2i(3840, 2160)
+## Karte, Art, Stufe bei 1920 x 1080 und 60 Hz, bei 2560 x 1440 und 144 Hz
 const KARTEN := [
-	["NVIDIA GeForce RTX 4090", D, "hoch"], ["NVIDIA GeForce RTX 5060 Ti", D, "hoch"], ["NVIDIA GeForce RTX 5050", D, "mittel"], ["NVIDIA GeForce RTX 3060", D, "hoch"], ["NVIDIA GeForce RTX 3060 Laptop GPU", D, "mittel"], ["NVIDIA GeForce RTX 4070 Laptop GPU", D, "hoch"], ["NVIDIA GeForce RTX 3050", D, "mittel"],
-	["NVIDIA GeForce RTX 2060", D, "mittel"], ["NVIDIA GeForce RTX 2070 SUPER", D, "hoch"], ["NVIDIA RTX A2000", D, "mittel"], ["NVIDIA GeForce GTX 1650", D, "mittel"], ["NVIDIA GeForce GTX 1660 Ti", D, "mittel"], ["NVIDIA GeForce GTX 1080", D, "mittel"], ["NVIDIA GeForce GTX 1050 Ti", D, "niedrig"], ["NVIDIA GeForce GTX 960M", D, "niedrig"],
-	["NVIDIA GeForce MX450", D, "niedrig"], ["NVIDIA GeForce GT 1030", D, "niedrig"], ["AMD Radeon RX 570 Series", D, "mittel"], ["Radeon RX 580 Series", D, "mittel"], ["AMD Radeon RX 550", D, "niedrig"], ["AMD Radeon RX 6400", D, "niedrig"], ["AMD Radeon RX 6600", D, "mittel"], ["AMD Radeon RX 6700 XT", D, "hoch"], ["AMD Radeon RX 7800 XT", D, "hoch"], ["AMD Radeon RX 9070 XT", D, "hoch"],
-	["AMD Radeon RX 6600M", D, "mittel"], ["AMD Radeon(TM) Graphics", I, "niedrig"], ["AMD Radeon 780M Graphics", I, "niedrig"], ["Intel(R) UHD Graphics 630", I, "niedrig"], ["Intel(R) Iris(R) Xe Graphics", I, "niedrig"], ["Intel(R) Arc(TM) A770 Graphics", D, "mittel"], ["Intel(R) Arc(TM) B580 Graphics", D, "mittel"], ["Intel(R) Arc(TM) A380 Graphics", D, "niedrig"],
-	["llvmpipe (LLVM 20.1.2, 256 bits)", RenderingDevice.DEVICE_TYPE_CPU, "niedrig"], ["Microsoft Basic Render Driver", RenderingDevice.DEVICE_TYPE_CPU, "niedrig"], ["Irgendeine neue Karte", D, "mittel"], ["", RenderingDevice.DEVICE_TYPE_OTHER, "mittel"]]
+	["NVIDIA GeForce RTX 4090", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 5060 Ti", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3060 Ti", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3060", D, "hoch", "mittel"], ["NVIDIA GeForce RTX 3060 Laptop GPU", D, "mittel", "mittel"], ["NVIDIA GeForce RTX 4070 Laptop GPU", D, "hoch", "hoch"], ["NVIDIA GeForce RTX 3050", D, "mittel", ""],
+	["NVIDIA GeForce RTX 2060", D, "mittel", "mittel"], ["NVIDIA RTX A2000", D, "mittel", ""], ["NVIDIA GeForce GTX 1650", D, "mittel", "niedrig"], ["NVIDIA GeForce GTX 1660 Ti", D, "mittel", ""], ["NVIDIA GeForce GTX 1080", D, "mittel", ""], ["NVIDIA GeForce GTX 1050 Ti", D, "niedrig", "niedrig"], ["NVIDIA GeForce GTX 960M", D, "niedrig", "niedrig"],
+	["NVIDIA GeForce MX450", D, "niedrig", "niedrig"], ["NVIDIA GeForce GT 1030", D, "niedrig", "niedrig"], ["AMD Radeon RX 570 Series", D, "mittel", ""], ["Radeon RX 580 Series", D, "mittel", ""], ["AMD Radeon RX 550", D, "niedrig", "niedrig"], ["AMD Radeon RX 6400", D, "niedrig", "niedrig"], ["AMD Radeon RX 6600", D, "mittel", "mittel"], ["AMD Radeon RX 6700 XT", D, "hoch", "hoch"], ["AMD Radeon RX 7800 XT", D, "hoch", "hoch"], ["AMD Radeon RX 9070 XT", D, "hoch", "hoch"],
+	["AMD Radeon RX 6600M", D, "mittel", ""], ["AMD Radeon(TM) Graphics", I, "niedrig", "niedrig"], ["AMD Radeon 780M Graphics", I, "niedrig", "niedrig"], ["Intel(R) UHD Graphics 630", I, "niedrig", "niedrig"], ["Intel(R) Iris(R) Xe Graphics", I, "niedrig", "niedrig"], ["Intel(R) Arc(TM) A770 Graphics", D, "mittel", "mittel"], ["Intel(R) Arc(TM) A380 Graphics", D, "niedrig", "niedrig"],
+	["llvmpipe (LLVM 20.1.2, 256 bits)", CPU, "niedrig", "niedrig"], ["Microsoft Basic Render Driver", CPU, "niedrig", "niedrig"], ["Irgendeine neue Karte", D, "mittel", ""], ["", RenderingDevice.DEVICE_TYPE_OTHER, "mittel", ""]]
 var fails := 0
 func ok(n: String, c: bool, i := "") -> void:
 	if not c: fails += 1
 	print("   %s %s %s" % ["OK    " if c else "FEHLER", n, i])
+
+## Erfundener Rechner. Die Karte braucht kosten() / kraft, der Prozessor cpu ms (weniger mit jedem Schritt der Stadt-Leiter); schwer(t) = wie voll das Bild gerade ist
+class Rechner:
+	var px := QHD; var hz := 144.0; var kraft := 1.0; var cpu := 6.0; var ohne_uhr := false; var schwer := Callable()
+	var t := 0.0; var z := RandomNumberGenerator.new(); var wechsel := 0; var letzte: Array = []; var stufen := 0
+	func messung(r: Regler) -> Array:
+		var s: String = Regler.STUFEN[r.stufe]; var g := Regler.kosten(s, px, r.bild) / kraft * (1.0 - .07 * r.spar) * (float(schwer.call(t)) if schwer.is_valid() else 1.0) * z.randf_range(.96, 1.05); var c: float = cpu * [1.0, .88, .78, .66, .55][r.welt] * z.randf_range(.95, 1.06); var ms: float = maxf(maxf(g, c + .4), 1000.0 / hz); return [ms, 0.0 if ohne_uhr else g, c]
+	## laeuft sek Sekunden und gibt [Bilder/s zuletzt, schlechtester Wert der zweiten Haelfte] zurueck
+	func lauf(r: Regler, sek: int) -> Array:
+		var l := PackedFloat32Array(); wechsel = 0; letzte = []; stufen = 0
+		for i in sek:
+			t += 1.0; var m := messung(r); l.append(1000.0 / m[0]); var w := r.takt(1.0, m[0], m[1], m[2])
+			if w != Regler.NICHTS: wechsel += 1; letzte.append([i, w]); if w & Regler.STUFE: stufen += 1
+		var h := l.slice(sek / 2); var a := 0.0; for x in h: a += x
+		var f := h.duplicate(); f.sort(); return [a / h.size(), f[int(h.size() * .05)]]
+	func ruhig(ab: int) -> int: return letzte.filter(func(x: Array) -> bool: return x[0] >= ab).size()
+func bau(karte: String, art: int, px: Vector2i, hz: float, cpu := 5.0, echt := 1.0) -> Array:
+	var r := Regler.new(); r.ziel = Regler.zielbild(hz); r.setze(Regler.schaetzen(karte, art, px, hz)); var c := Rechner.new(); c.px = px; c.hz = hz; c.kraft = Regler.kraft(karte, art) * echt; c.cpu = cpu; c.z.seed = 7; return [r, c]
+func _voll_leer(t: float) -> float: return 1.35 if fmod(t, 120.0) < 60.0 else .8
+func zeile(r: Regler, e: Array, c: Rechner) -> String: return "%.0f Bilder/s (5 %%: %.0f), %s, Auflösung %d %%, gespart %d, Stadt %d, %d Schritte, davon %d Stufen" % [e[0], e[1], Regler.STUFEN[r.stufe], roundi(r.bild * 100.0), r.spar, r.welt, c.wechsel, c.stufen]
+
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
-	var S: Script = load("res://scripts/core/startklar.gd"); var g := root.get_node("Game")
-	for k: Array in KARTEN: var s: String = S.stufe_fuer(k[0], k[1]); ok(k[0], s == k[2], s if s == k[2] else "%s statt %s" % [s, k[2]])
-	for q: Array in [[Vector2i(1920, 1080), 1.0], [Vector2i(2560, 1440), 1.0], [Vector2i(3840, 2160), .65], [Vector2i(1366, 768), 1.0], [Vector2i(3440, 1440), .85], [Vector2i.ZERO, 1.0]]: ok("Schaerfe %s" % q[0], is_equal_approx(S.schaerfe_fuer(q[0]), q[1]), str(S.schaerfe_fuer(q[0])))
+	print("Startschätzung"); for k: Array in KARTEN:
+		var a := Regler.schaetzen(k[0], k[1], FHD, 60.0); var b := Regler.schaetzen(k[0], k[1], QHD, 144.0); ok(k[0] if k[0] != "" else "(ohne Namen)", a.stufe == k[2] and (k[3] == "" or b.stufe == k[3]), "1080p60 %s %d %%, 1440p144 %s %d %%" % [a.stufe, roundi(a.bild * 100.0), b.stufe, roundi(b.bild * 100.0)])
+	var u := Regler.schaetzen("NVIDIA GeForce RTX 3060 Ti", D, UHD, 60.0); ok("3060 Ti an 4K", u.stufe in ["hoch", "mittel"] and u.bild < .8, "%s %d %%" % [u.stufe, roundi(u.bild * 100.0)])
+	ok("2 GB: nie über niedrig", Regler.schaetzen("NVIDIA GeForce GTX 960", D, FHD, 60.0).hoechste == "niedrig"); ok("4 GB: nie über mittel", Regler.schaetzen("NVIDIA GeForce GTX 1650", D, FHD, 60.0).hoechste == "mittel")
+
+	print("Automatik"); var q := bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); var e: Array = q[1].lauf(q[0], 300); ok("3060 Ti, 1440p, 144 Hz", e[1] >= 90.0 and q[0].stufe == 2 and q[1].stufen == 0, zeile(q[0], e, q[1])); ok("   steht danach still", q[1].ruhig(150) <= 3, "%d Schritte in der zweiten Hälfte" % q[1].ruhig(150))
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0, 5.0, .55); e = q[1].lauf(q[0], 300); ok("dieselbe, aber nur halb so schnell wie gedacht", e[1] >= 60.0 and q[0].bild < .77, zeile(q[0], e, q[1])); ok("   kein Hin und Her", q[1].ruhig(150) <= 6, "%d Schritte" % q[1].ruhig(150))
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, UHD, 60.0); e = q[1].lauf(q[0], 300); ok("3060 Ti, 4K, 60 Hz", e[1] >= 55.0, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce GTX 1660", D, FHD, 60.0); e = q[1].lauf(q[0], 300); ok("GTX 1660, 1080p, 60 Hz", e[1] >= 57.0 and q[0].stufe >= 1, zeile(q[0], e, q[1]))
+	q = bau("Irgendeine neue Karte", D, FHD, 60.0, 5.0, .16); e = q[1].lauf(q[0], 400); ok("unbekannte, sehr langsame Karte: landet unten", q[0].stufe == 0 and q[0].bild <= .77, zeile(q[0], e, q[1]))
+	q = bau("Irgendeine neue Karte", D, FHD, 60.0, 5.0, 5.0); e = q[1].lauf(q[0], 600); ok("unbekannte, sehr schnelle Karte: geht hoch", q[0].stufe == 2 and q[0].bild >= .95 and e[1] >= 59.0, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce RTX 4090", D, FHD, 60.0, 24.0); var vorher: float = q[0].bild; e = q[1].lauf(q[0], 300); ok("langsamer Prozessor: Auflösung bleibt, Stadt wird leerer", q[0].bild >= vorher and q[0].stufe == 2 and q[0].spar == 0 and q[0].welt >= 3, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, FHD, 144.0, 10.5); e = q[1].lauf(q[0], 300); ok("90 statt 120 wegen Prozessor: Stadt nicht leer räumen", q[0].welt <= 2 and q[0].stufe == 2, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); q[1].schwer = _voll_leer; e = q[1].lauf(q[0], 1200); ok("mal voller Ort, mal freies Feld (20 min): nur Auflösung", q[1].stufen == 0 and e[1] >= 60.0, zeile(q[0], e, q[1])); ok("   höchstens alle 12 s ein Schritt", q[1].wechsel <= 100, "%d Schritte in 20 min" % q[1].wechsel)
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 60.0, 5.0, .5); q[1].ohne_uhr = true; e = q[1].lauf(q[0], 300); ok("Karte misst ihre Zeit nicht", e[1] >= 55.0, zeile(q[0], e, q[1]))
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); var r0: Regler = q[0]; var st := r0.stand(); for i in 60: r0.takt(1.0, 30.0, 4.0, 4.0)
+	ok("Hänger ohne Ursache in Grafik oder Prozessor: nichts tun", r0.bild >= float(st.bild) and r0.welt == 0 and r0.stufe == 2 and r0.spar == 0)
+	r0 = Regler.new(); r0.ziel = 60.0; r0.setze({stufe = "hoch", bild = .9}); var unten := 0; while (r0.stufe > 0 or r0.bild > .6) and unten < 200: r0.takt(1.0, 250.0, 250.0, 5.0); unten += 1
+	ok("viel zu langsam: schnell ganz nach unten", unten <= 40, "%d s" % unten)
+	r0 = Regler.new(); r0.ziel = 60.0; r0.setze({stufe = "hoch", bild = 1.0}); var zeiten: Array = []; for i in 40: if r0.takt(1.0, 40.0, 40.0, 5.0) != Regler.NICHTS: zeiten.append(i)
+	var eng := 99; for i in range(1, zeiten.size()): eng = mini(eng, zeiten[i] - zeiten[i - 1])
+	ok("mindestens 2 s zwischen zwei Schritten", eng >= 2, str(zeiten)); r0 = Regler.new(); r0.ziel = 60.0; r0.nur_bild = true; r0.setze({stufe = "hoch", bild = .8}); for i in 60: r0.takt(1.0, 60.0, 60.0, 30.0)
+	ok("im Menü nur die Auflösung", is_equal_approx(r0.bild, Regler.BILD_MIN) and r0.stufe == 2 and r0.spar == 0 and r0.welt == 0)
+
+	print("Startklar"); var S: Script = load("res://scripts/core/startklar.gd"); var g := root.get_node("Game")
+	var a1: Dictionary = g.default_settings(); a1.merge({preset = "ultra", stufe_auto = false, render_scale = .8, karte = "NVIDIA GeForce RTX 3060 Ti"}, true); a1.erase("auto_02"); S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("alte Einstellungen aus 0.1: einmal auf Automatik", a1.stufe_auto and a1.auto_02 and a1.preset == "hoch", "%s %d %%" % [a1.preset, roundi(S.bild * 100.0)])
+	a1.stufe_auto = false; a1.preset = "ultra"; S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("danach zählt die Wahl des Spielers", not a1.stufe_auto and a1.preset == "ultra")
+	a1.stufe_auto = true; a1.auto_stand = {stufe = "mittel", hoechste = "hoch", bild = .7, spar = 1, welt = 2, karte = "NVIDIA GeForce RTX 3060 Ti", schirm = "2560x1440"}; S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("Gelerntes bleibt", a1.preset == "mittel" and S.spar == 1 and is_equal_approx(S.bild, .7) and S.verkehr < .7); S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("neue Karte: neu schätzen", a1.preset == "hoch" and S.spar == 0 and S.verkehr == 1.0)
+	a1 = JSON.parse_string(JSON.stringify(a1)); S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("übersteht Speichern und Laden", a1.preset == "hoch" and S.spar == 0)
+	for x: Array in [[-1, 60.0, 58], [-1, 144.0, 139], [-1, 120.0, 117], [-1, 240.0, 226], [0, 144.0, 0], [90, 144.0, 90]]: ok("Bildgrenze %d bei %.0f Hz" % [x[0], x[1]], S.grenze(x[0], x[1]) == x[2], str(S.grenze(x[0], x[1])))
+	var fa := PackedInt32Array(); fa.resize(400); fa[20] = 990; fa[80] = 10; ok("schlechtestes 1 %", is_equal_approx(S.schlechtestes(fa, 1000), 40.25), "%.2f ms" % S.schlechtestes(fa, 1000)); fa[399] = 10; ok("   auch bei sehr langen Bildern", is_equal_approx(S.schlechtestes(fa, 1000, 4000.0), 400.0))
+
 	var alt := {}; for f: String in [g.SETTINGS, S.MERKER]: alt[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
 	S.ort("laden"); ok("ohne Bild kein Merker", not FileAccess.file_exists(S.MERKER) or alt[S.MERKER] != null); S.merker_immer = true
-	S.ort("laden"); S.letztes_ende = ""; S.anfang(); ok("Absturz beim Laden erkannt", S.letztes_ende == "laden"); ok("abgesicherter Start", g.settings.preset == "niedrig" and not g.settings.fullscreen and not g.settings.stufe_auto)
-	S.ort("fahrt"); S.letztes_ende = ""; g.settings = g.default_settings(); S.anfang(); ok("Absturz beim Fahren: Grafik bleibt", S.letztes_ende == "fahrt" and g.settings.preset == "hoch")
+	S.ort("laden"); S.letztes_ende = ""; S.anfang(); ok("Absturz beim Laden erkannt", S.letztes_ende == "laden"); ok("abgesicherter Start", g.settings.preset == "niedrig" and not g.settings.fullscreen)
+	S.ort("fahrt"); S.letztes_ende = ""; g.settings = g.default_settings(); var pr: String = g.settings.preset; S.anfang(); ok("Absturz beim Fahren: Grafik bleibt", S.letztes_ende == "fahrt" and g.settings.preset == pr)
 	S.ort(""); S.letztes_ende = ""; S.anfang(); ok("sauber beendet", S.letztes_ende == ""); S.ort(""); ok("Merker weg", not FileAccess.file_exists(S.MERKER))
-	var r := "\n".join(S.rechner()); ok("Rechnerdaten ohne Namen und Pfade", not r.contains("/home") and not r.contains("\\Users") and not r.contains(OS.get_environment("USER") if OS.get_environment("USER") != "" else "#"))
-	push_error("Absichtlicher Fehler fuer die Zaehlung"); ok("Fehler werden gezaehlt", S.zaehler.fehler >= 1, str(S.zaehler.liste.keys()))
-	var n: Node = S.new(); root.add_child(n); g.settings = g.default_settings(); g.settings.stufe_auto = true; g.fluechtig = true; n._menue = false; n._warte = 0.0
-	for i in 2000: n.messen(1.0 / 60.0)
-	ok("60 Bilder/s: Stufe bleibt", g.settings.preset == "hoch" and g.settings.stufe_auto); for i in 1200: n.messen(1.0 / 60.0)
-	ok("danach steht die Stufe fest", not g.settings.stufe_auto and g.settings.preset == "hoch"); g.settings.stufe_auto = true; n._gut = 0
-	for i in 400: n.messen(1.0 / 60.0 if i % 9 else .3)
-	ok("einzelne Haenger zaehlen nicht", g.settings.preset == "hoch"); n._neu(0.0); for i in 180: n.messen(1.0 / 20.0)
-	ok("20 Bilder/s: eine Stufe runter", g.settings.preset == "mittel", g.settings.preset); for i in 2000: n.messen(1.0 / 20.0)
-	ok("bleibt langsam: niedrig und groeber", g.settings.preset == "niedrig" and is_equal_approx(g.settings.render_scale, .6) and not g.settings.stufe_auto, "%s %.2f" % [g.settings.preset, g.settings.render_scale]); g.fluechtig = false
+	var rd := "\n".join(S.rechner()); ok("Rechnerdaten ohne Namen und Pfade", not rd.contains("/home") and not rd.contains("\\Users") and not rd.contains(OS.get_environment("USER") if OS.get_environment("USER") != "" else "#"))
+	push_error("Absichtlicher Fehler fuer die Zaehlung"); ok("Fehler werden gezaehlt", S.zaehler.fehler >= 1, str(S.zaehler.liste.size()))
+
+	var n: Node = S.new(); root.add_child(n); g.settings = g.default_settings(); g.settings.stufe_auto = true; g.settings.preset = "hoch"; g.settings.auto_stand = {stufe = "hoch", hoechste = "hoch", bild = .8, spar = 0, welt = 0, karte = "X", schirm = "2560x1440"}; g.fluechtig = true; S._uebernehme(g.settings); g.in_menu = false; n._wechsel()
+	var toene: Array = []; root.get_node("Events").toast.connect(func(a: String, _b: String, _c: String) -> void: toene.append(a)); var stadt: Array = []; root.get_node("Events").graphics_changed.connect(func(p: String) -> void: stadt.append([p, S.nur_welt]))
+	for i in 90: n.messen(1.0, 45.0, 45.0, 5.0, 60.0); n._process(.016)
+	ok("22 Bilder/s, Karte zu langsam: Stufe runter", g.settings.preset == "niedrig" and g.settings.auto_stand.stufe == "niedrig" and g.settings.stufe_auto, "%s %d %%" % [g.settings.preset, roundi(S.bild * 100.0)]); ok("höchstens eine Meldung", toene.size() == 1, str(toene)); ok("Stadt zieht nach, Himmel behält seine Stufe", stadt.size() >= 1 and stadt.all(func(x: Array) -> bool: return x[1]) and stadt[-1][0] == "niedrig", str(stadt))
+	g.settings.auto_stand = {stufe = "hoch", hoechste = "hoch", bild = .8, spar = 0, welt = 0}; g.settings.preset = "hoch"; n.regler = Regler.new(); n.regler.setze(g.settings.auto_stand); n._stadt = "hoch"; for i in 90: n.messen(1.0, 40.0, 6.0, 40.0, 60.0); n._process(.016)
+	ok("Prozessor zu langsam: weniger Verkehr, Bild gleich scharf", S.verkehr < .5 and S.bild >= .8 and g.settings.preset == "hoch" and stadt[-1][0] == "niedrig", "Verkehr %.2f, Schatten %.2f, Stadt %s" % [S.verkehr, S.schatten, stadt[-1][0]])
+	n.automatik(false); ok("Automatik aus: alles wieder normal", S.verkehr == 1.0 and S.schatten == 1.0 and S.spar == 0 and not g.settings.stufe_auto); g.fluechtig = false; g.in_menu = true
 	for f: String in alt:
 		if alt[f] == null: DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 		else: var d := FileAccess.open(f, FileAccess.WRITE); d.store_buffer(alt[f]); d.close()

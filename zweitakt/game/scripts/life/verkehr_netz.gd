@@ -257,6 +257,17 @@ func wand_rechts(p: Vector2, re: Vector2) -> float:
 		for i in h.size(): var q := Geometry2D.get_closest_point_to_segment(p, h[i], h[(i + 1) % h.size()]) - p; if q.dot(re) > 0.0: m = minf(m, q.length())
 	return m
 
+## Abstand zur naechsten Hauswand rechts (x) und links (y), in einem Durchgang
+func wand_beide(p: Vector2, re: Vector2) -> Vector2:
+	var a := 81.0; var b := 81.0
+	for h: PackedVector2Array in _haus.get(Vector2i((p / 16.0).floor()), []):
+		var v := h[-1]
+		for q in h:
+			var c := Geometry2D.get_closest_point_to_segment(p, v, q) - p; var d := c.length_squared(); v = q
+			if d < a and c.dot(re) > 0.0: a = d
+			elif d < b and c.dot(re) < 0.0: b = d
+	return Vector2(sqrt(a), sqrt(b))
+
 func _waende(n: Netz) -> void:
 	_laenge = n.l; _haeuser(); var schub := {}; var pruef: Array[int] = []
 	for t in n.spuren: if n.gut[t] and float(n.teile[t].w) < 4.3 and not n.teile[t].j: pruef.append(t)

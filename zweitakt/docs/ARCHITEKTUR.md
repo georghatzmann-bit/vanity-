@@ -1,12 +1,12 @@
 # ZWEITAKT: HEIMSHEIM – Bauplan
 
-> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“, „ERWEITERUNG 2“ „ERWEITERUNG 3“ und „ERWEITERUNG 4“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
+> **Wichtig: Ganz unten stehen „ERWEITERUNG 1“, „ERWEITERUNG 2“, „ERWEITERUNG 3“, „ERWEITERUNG 4“, „ERWEITERUNG 5“ und „ERWEITERUNG 6“ mit neuen Wünschen des Auftraggebers. Sie gelten vor allem anderen – unbedingt mitlesen und umsetzen.**
 
 Open-World-Mopedspiel (Windows-EXE) in **Godot 4.7.2 Forward+ (Vulkan)**. Heimsheim (71296, Enzkreis) wird aus amtlichen
 Vermessungsdaten 1:1 nachgebaut. Grafik-Messlatte: **MX Bikes / moderne PC-Rennspiele**. Fahrgefühl: glaubwürdige Zweirad-Physik,
 aber mit übertriebenen Wheelies, Flips und Tricks. Start mit einer serienmäßigen Simson S51, Geld verdienen, Teile kaufen,
-Schwalbe KR51/2 beim Händler im Finkenweg kaufen. Mitfahrerin **Leonie** (nur Vorname, 19, erfundene Figur, gute Freundin,
-KEINE Romanze, KEIN Wohnort – Treffpunkt Marktplatz). Alle sichtbaren Texte **Deutsch, einfache Sprache, Du-Form**.
+Schwalbe KR51/2 beim Händler im Finkenweg kaufen. Der Spieler fährt allein, auf dem Moped
+ist nur ein Platz (Ware kommt auf den Gepäckträger). Alle sichtbaren Texte **Deutsch, einfache Sprache, Du-Form**.
 
 ## Regeln für alle Module
 1. Nur Dateien im eigenen Bereich anlegen/ändern (Tabelle unten). Braucht ihr etwas von anderen: über `Events`/`Geo`/`Game` oder im Abschlussbericht melden.
@@ -14,7 +14,7 @@ KEINE Romanze, KEIN Wohnort – Treffpunkt Marktplatz). Alle sichtbaren Texte **
 3. Schwere Vorarbeit offline (Python/Blender/headless Godot) nach `game/baked/` (nicht im Git, wird durch `tools/bake_all.sh` neu erzeugt). Laufzeit-Schleifen über >100k Elemente in GDScript vermeiden.
 4. Skripte: `tools/run.sh` (Rendern mit Software-Vulkan, max. 2 gleichzeitig, wartet selbst), `tools/import.sh` (nach neuen Assets; gesperrt), `tools/check.sh [res://…]` (Syntax). Niemals `godot --import` oder den Editor direkt starten. Der Rechner hat 4 Kerne/15 GB für ~8 Leute: `--sys=` auf das Nötige begrenzen, 1280x720, wenige Frames, mehrere Bilder pro Lauf (`--shots=`).
 5. **Jedes sichtbare Ergebnis per Screenshot rendern, mit Read ansehen, ehrlich kritisieren, verbessern – mehrere Runden.** „Kompiliert“ reicht nicht. Software-Rendering ist langsam (1–10 s/Bild), das ist normal.
-6. Bodenplatte: Ziel 60 FPS auf GTX 1650/RX 570 in „mittel“, 90+ auf RTX 3060 in „hoch“. Sichtbare Dreiecke < 5 Mio, Zeichenaufrufe < 2500. LODs (`ImporterMesh.generate_lods`), `visibility_range_*`, MultiMesh, Occlusion nutzen. Qualitätsstufen auf `Events.graphics_changed(preset)` reagieren: `niedrig|mittel|hoch|ultra`.
+6. Bodenplatte (0.2): „hoch“ = 90+ Bilder/s auf RTX 3060 Ti bei 2560×1440, „mittel“ = 60 auf GTX 1660/RTX 3050 bei 1920×1080, „niedrig“ = eingebaute Grafik. SDFGI, SSIL und SSR nur in „ultra“ (nur von Hand wählbar). Grafikspeicher höchstens 3 / 2,2 / 1,5 GB. **Automatik ist Standard** (`settings.stufe_auto`): `core/regler.gd` rechnet, `core/startklar.gd` misst und stellt um (Auflösung → einzelne Effekte → Stufe; bei langsamem Prozessor Verkehr, Schattenweite, Gras statt Auflösung). Module nehmen die Stufe aus dem Wert von `graphics_changed`, nicht aus `settings.preset`: Bei langsamem Prozessor bekommt die Stadt eine kleinere Stufe als das Bild (`Startklar.nur_welt`). Umstellen kommt mitten in der Fahrt vor und darf nicht hängen. Wer Verkehr dosiert, nimmt `Startklar.verkehr` mal. Was erst in der Fahrt auftaucht (Shader, Teilchen, Figuren), gehört in die Liste von `core/vorzeichnen.gd`; Nachweis `dev/test_vorzeichnen.gd` (0 Fassungen zu spät). **Falle:** `RenderingServer.directional_/positional_soft_shadow_filter_set_quality` werfen in Godot 4.7 bei jedem Aufruf alle übersetzten Shader weg, auch mit gleichem Wert (`decals_set_filter` und `light_projectors_set_filter` nur bei neuem Wert) – im Spiel nur über `sky.gd _schattenfilter`. Karten mit wenig Speicher laden die Stadtbilder halb so groß (`core/bilder_klein.gd`). Sichtbare Dreiecke < 5 Mio, Zeichenaufrufe < 2500. LODs (`ImporterMesh.generate_lods`), `visibility_range_*`, MultiMesh, Occlusion nutzen. Qualitätsstufen auf `Events.graphics_changed(preset)` reagieren: `niedrig|mittel|hoch|ultra`.
 7. Fremdmaterial nur CC0/eigene Arbeit: polyhaven (`tools/fetch_assets.py`), ambientcg, blender.org human-base-meshes. Quelle in `docs/QUELLEN.md` anhängen (nur eigene Zeilen anfügen).
 8. Kein Git-Commit/Push – macht die Leitung.
 9. API-Fragen zu Godot 4.7: Klassenreferenz als XML unter `/tmp/claude-0/s/774785565310/scratchpad/gdoc/doc/classes/*.xml` (grep!). Nicht raten.
@@ -53,14 +53,14 @@ Slots → Varianten (Variante = `visual` im Teil; „—“ = unsichtbar, nur We
 `Game.config()` = `{bike, parts:{slot:part_id}, colors:{lack:"#rrggbb",…}}`; Besitz `Game.state.owned[bike][part_id]=true`. Nach Änderungen `Events.bike_config_changed.emit()`.
 
 ## Bike-Szene (`scripts/bike/bike.gd`, extends Node3D bzw. RigidBody3D)
-`func setup(cfg)`, `var st` (BikeState), `func teleport(pos: Vector3, yaw: float)`, `func reset_upright()`, `func set_input_enabled(b)`, `func add_impulse(v)`, `func set_passenger(b)`; bindet – falls vorhanden – `bike_visual.gd`, `rider.gd` (2×), `engine_audio.gd`, `bike_fx.gd` und ruft deren `update_state(st, dt)`. `var remote := false` → folgt nur Netzdaten (`apply_remote(st)`).
-`scripts/bike/rider.gd`: `func setup(kind: "fahrer"|"leonie", visual)`, `func update_state(st, dt)`, `func ragdoll(on: bool, velocity: Vector3)`, `func emote(name)`.
+`func setup(cfg)`, `var st` (BikeState), `func teleport(pos: Vector3, yaw: float)`, `func reset_upright()`, `func set_input_enabled(b)`, `func add_impulse(v)`; bindet – falls vorhanden – `bike_visual.gd`, `rider.gd`, `engine_audio.gd`, `bike_fx.gd` und ruft deren `update_state(st, dt)`. `var remote := false` → folgt nur Netzdaten (`apply_remote(st)`).
+`scripts/bike/rider.gd`: `func setup(kind: "fahrer", visual)`, `func update_state(st, dt)`, `func ragdoll(on: bool, velocity: Vector3)`, `func emote(name)`.
 `scripts/audio/engine_audio.gd`: `func setup(bike_id, cfg)`, `func update_state(st, dt)`. `scripts/fx/bike_fx.gd`: ebenso.
 `scripts/bike/dyno.gd`: `static func curve(cfg) -> Array[Vector3]` (Drehzahl, PS, Nm), `static func stats(cfg) -> Dictionary` (ps, nm, vmax, gewicht, wheelie, grip …) für die Werkstatt.
 `scripts/camera/camera_rig.gd`: `func follow(bike)`, `var mode` in verfolger|nah|helm|kino|frei, `func shake(a)`.
 
 ## Eingaben (Aktionen legt `scripts/core/input_setup.gd` an – Physik-Modul)
-`gas`(W/↑/RT) `bremse`(S/↓/LT, im Stand rückwärts) `links` `rechts` (A/D/←/→/Stick) `gewicht_hinten`(Shift/A-Taste halten = Wheelie ziehen) `gewicht_vorn`(Strg) `vorderbremse`(Leertaste/B) `kupplung`(C/LB) `hoch`(E) `runter`(Q) `nitro`(N/RB) `hupe`(H) `licht`(L) `kamera`(V) `reset`(R) `interagieren`(F/Y) `trick1..3`(1,2,3) `karte`(M) `pause`(Esc) `foto`(P) `handbremse`(X).
+`gas`(W/↑/RT) `bremse`(S/↓/LT, im Stand rückwärts) `links` `rechts` (A/D/←/→/Stick) `kupplung`(Umschalt/LB: Gas + loslassen = Wheelie, dazu `bremse` = Stoppie) `gewicht_hinten`(Strg/A) `gewicht_vorn`(C) `vorderbremse`(Leertaste/B, normale Vorderbremse, keine Stoppie-Taste) `hoch`(E) `runter`(Q) `nitro`(N/RB) `hupe`(H) `licht`(L) `kamera`(V) `reset`(R) `interagieren`(F/Y) `trick1..3`(1,2,3) `karte`(M) `pause`(Esc) `foto`(P) `handbremse`(X).
 
 ## Zuständigkeiten
 | Modul | Dateien |
@@ -78,7 +78,7 @@ Slots → Varianten (Variante = `visual` im Teil; „—“ = unsichtbar, nur We
 | himmel_fx | game/scripts/world/sky.gd, game/scripts/fx/*.gd, game/scripts/camera/*.gd, game/shaders/{sky,fx,post}_*.gdshader |
 | ui | game/scripts/ui/*.gd, game/scripts/career/*.gd, game/assets/ui/, game/shaders/ui_*.gdshader |
 | missionen_netz | game/scripts/missions/*.gd, game/scripts/net/*.gd |
-| installer | installer/ |
+| installer | installer/ (Launcher), tools/{make_installer.sh,ablage.py} |
 | Leitung | game/scripts/core/*, main.gd, world.gd, project.godot, export |
 
 ## ERWEITERUNG 1 – Wunsch des Auftraggebers (gilt VOR älteren Auftragstexten und vor den Abschnitten oben)
@@ -117,8 +117,12 @@ Vorderrad-Langschwinge (Schwalbe, Star, Habicht): Knoten `swing_f` (Ursprung Sch
 
 ### Geld verdienen – Modul `jobs` (`game/scripts/jobs/*.gd`)
 `jobs.gd` (Node; `func build(world)`): `board() -> Array[Dictionary]` {id,art,titel,text,lohn,km,zeit,schwer,ort:Vector2}, `accept(id) -> bool`, `cancel()`, `current: Dictionary`, `level`/`ruf`, Signale `changed`, `finished(id, lohn, sterne)`. `markt.gd`: `offers()`, `buy(id)`, `sell_part(bike, part_id)`, `sell_bike(bike)`, `wracks()`. `kunden.gd` (Kundenaufträge in der eigenen Werkstatt): `orders()`, `check(order_id) -> Dictionary`, `deliver(order_id)`. `marker.gd`: `static func make(art: String, farbe: Color, text: String) -> Node3D` – auch für Missionen benutzen.
-Arten: Lieferdienst (Pizza, Döner, Burger, Brötchen früh morgens, Zeitung, Pakete, Getränke zum Feuerwehrfest), Kundenaufträge („mach mein Moped 10 PS stark“), Gebrauchtmarkt (Teile + Wracks kaufen, reparieren, teurer verkaufen), Scheunenfunde, Wettrennen/Wheelie-Wetten um Spielgeld, Sponsoren, Fotojob, Tagesaufträge mit Serienbonus, eigene Zweirad-Werkstatt mit kleinem Einkommen. Missionen-Modul behält Story, Rennen, Stunts, Taxi, Flucht, Zündkerzen; wiederholbare Lieferjobs gehören zu `jobs`.
+Arten: Lieferdienst (Pizza, Döner, Burger, Brötchen früh morgens, Zeitung, Pakete, Getränke zum Feuerwehrfest), Kundenaufträge („mach mein Moped 10 PS stark“), Gebrauchtmarkt (Teile + Wracks kaufen, reparieren, teurer verkaufen), Scheunenfunde, Wettrennen/Wheelie-Wetten um Spielgeld, Sponsoren, Fotojob, Tagesaufträge mit Serienbonus, eigene Zweirad-Werkstatt mit kleinem Einkommen. Missionen-Modul behält Story, Rennen, Stunts, Torte und Pommes, Flucht, Zündkerzen; wiederholbare Lieferjobs gehören zu `jobs`.
 UI: **Handy** (Taste `handy` = T, Steuerkreuz hoch) mit Apps Jobs, Markt, Karte, Nachrichten, Konto (Einnahmen/Ausgaben), Mopeds; ruft die APIs oben auf, falls die Dateien da sind. Kundenaufträge zusätzlich als Pinnwand in der Werkstatt.
+**Ziel und freiwillige Missionen (0.2, gilt vor älteren Texten):** Nichts startet von selbst, nichts sperrt Mopeds, Teile, Orte, Geld oder Multiplayer. Ein neues Spiel ist freie Fahrt (`missions.start_story()` zeigt nur einen Hinweis). Einstellung `Game.settings.tipps` = `an | selten | aus`.
+Wer etwas annimmt, bekommt sofort ein Ziel: `current`/`mission_started` bringt `ziel: Vector2` (Vector2.INF = geht überall), `ziel_name`, `strecke`, `rest_m` (Meter auf der Straße), `farbe`, `symbol`. Den Weg sucht nur `jobs/weg.gd` (`takt(hier, ziel, dt)`; neu nur nach Abbiegen, höchstens alle 2,5 s). Fehlt `strecke`, sucht das HUD selbst. Eigenes Ziel: `hud.setze_ziel(ort, name)` samt Lichtsäule, Vector2.INF löscht. Zeile oben: `ui/orte.gd hin(name)`. Missionen, die weit weg angenommen werden, beginnen mit der Anfahrt (`typ = "anfahrt"`, keine Uhr).
+Abbrechen geht immer und kostet nichts: `handy_api.tu("abbrechen")` für Auftrag, Mission und Wette, `handy_api.laeuft()` sagt, was läuft. `mission_ended` hat dann `abgebrochen = true`. Danach darf nichts übrig sein (Marken, Gegner, Uhr, Streife der Mission).
+Hinweise statt Gerede: Lernschritte und alles unterwegs stehen als kurzer Satz in der Auftragszeile (`current.hinweis`). Es spricht nur, wer in der Szene eine eigene Rolle hat (Feuerwehr, Edeka, Bürgerbüro, Benno, Crew).
 
 ### Zuständigkeiten (neu)
 | Modul | Dateien |
@@ -146,12 +150,17 @@ Der Spieler entscheidet frei, beides muss sich lohnen:
 - Legal: Lieferjobs mit bestem Lohn, Sponsoren, ruhiges Fahren. Illegal: keine Kosten, höhere Einsätze bei Straßenrennen/Wetten, dafür Risiko. Kein Zeigefinger, trockener Humor. Neue Karriere startet mit angemeldeter Serien-S51.
 - Anmelden geht am Rathaus, beim Händler und (teurer) per Handy.
 
-### Polizei – erstmal locker (wird später ausgebaut)
-1–2 Streifenwagen (später mehr per Einstellung) fahren normal nach Verkehrsregeln durchs Dorf, parken auch mal am Polizeiposten, Marktplatz oder an der Hauptstraße. Sie reagieren NUR auf das, was sie wirklich sehen: Sichtkegel ~110°, ~45 m (nachts weniger), freie Sichtlinie per Strahl; Lärm/Kennzeichen erst ab ~20 m. Verdacht steigt sichtbar (Augen-Symbol im HUD: `Events.police_seen(amount: float)`, 0..1). Ist der Verdacht voll: Blaulicht, Anhaltekelle, Untertitel „Bitte rechts ranfahren“.
-- Anhalten (< 5 km/h, 3 s) → kurze Kontrolle: Bußgeld nach Verstoß, höfliche, witzige Mängelkarte, weiterfahren.
-- Weiterfahren → Verfolgung Stufe 1, nach längerer Flucht höchstens Stufe 2. Streife fährt höchstens so schnell, dass ein leicht getuntes Moped über Gassen/Feldwege entkommen kann; rammt nicht, keine Straßensperren, kein Hubschrauber. Außer Sicht ~20 s → sie geben auf.
+### Polizei – achtet auf die Fahrweise (0.2)
+1–2 Streifenwagen fahren normal nach Verkehrsregeln durchs Dorf, parken auch mal am Polizeiposten, Marktplatz oder an der Hauptstraße. Sie reagieren NUR auf das, was sie wirklich sehen: Sichtkegel ~110°, ~45 m (nachts weniger), freie Sichtlinie per Strahl. Aufmerksamkeit (`police.verdacht`, `Events.police_seen(0..1)`, Auge im HUD) steigt mit Fahrfehlern vor ihren Augen: zu schnell, Wheelie, Stoppie, Drift, Gegenspur, Gehweg, Wiese, rote Ampel, Vorfahrt, sehr laut, jemanden fast angefahren, ohne Licht, Rempler, Fahrerflucht. Sauber fahren baut sie ab. Fehlende Teile und Papiere führen nur selten zur Kontrolle (Würfel je Begegnung, locker unter 10 %); wer legal und sauber fährt, wird nie angehalten (Ausnahme „hart“: 2 %).
+- `police.zustand` + Signal `zustand_neu(name, daten)`: ruhe → guckt (Funkgerät) → ermahnt (Lichthupe + ein Satz, 3,5 s Zeit) → haelt_an (Blaulicht, Kelle, Grund) → kontrolle oder verfolgung → verloren. Schlimmes (Schwere 3, ab 30 km/h drüber) überspringt die Ermahnung.
+- Kontrolle: beginnt nur in `kontrolle_beginnt(b, grund)`, endet nur in `kontrolle_endet(b, ergebnis)`. Die Streife sagt zuerst in einem einfachen Satz, warum („Du warst mit 71 in der 30er-Zone.“).
+- Anhalten (< 5 km/h, 3 s) → Bußgeld nach Verstoß oder Verwarnung, Mängelkarte, weiterfahren.
+- Weiterfahren → Verfolgung. Rammt nie, keine Straßensperren, kein Hubschrauber. Abschütteln: außer Sicht 18/26/38 s (locker/normal/hart; abseits der Straße oder weit weg zählt es schneller), dazu Geduld 45/90/220 s. Höchststufe 2 (hart: 5).
 - Einstellung `polizei`: `aus | locker (Standard) | normal | hart`; die alten Stufen 3–5 gibt es nur bei `hart`. Wer legal und normal fährt, wird nie verfolgt.
 - Erkennbares deutsches Streifenwagen-Design (silber/blau/neongelb, Blaulicht, Martinshorn), Polizisten als erfundene Figuren.
+
+### Verkehr – Rücksicht auf das Moped (0.2)
+Autos sehen das Moped immer (auch zwischen den Spuren, quer, gestürzt), halten 1,7 s Abstand, weichen aus, wenn der Bremsweg nicht reicht, schieben nie. Steht es im Weg, warten sie kurz und fahren langsam vorbei. Einsetzen nie unter 60 m neben dem Moped. Hupen nur bei: Vorfahrt genommen, Gegenspur, über 8 s grundlos blockiert, gerammt; je Auto höchstens alle 25 s, insgesamt höchstens alle 10 s. Signal `verkehr.vorfall(art, wagen)`: vorfahrt | entgegen | blockiert | ramm | rot.
 
 | Modul | Dateien |
 |---|---|
@@ -171,8 +180,8 @@ Wörtlich: „mach die Tuning-Werkstatt hinter McDonald's, so versteckt, und McD
 - Zone-id `werkstatt` (dieselbe id wie bisher, neuer Ort) → Menü Werkstatt/Garage. Die Garage-Szene der UI nutzt den echten Innenraum: `game/scripts/shop/spaetschicht.gd` (Node3D): `func build(world)`, `func open()`, `func close()`, `func platz() -> Transform3D` (Moped auf der Bühne), `func camera_for(slot: String) -> Transform3D`, `func arbeite(slot: String, wer: String, sekunden: float)` (Mitarbeiter schraubt), `func mitarbeiter() -> Array`, `func versteckt() -> bool`.
 - **Versteck:** Wer mit geschlossenem Tor drin ist, wird nicht gesucht; Streife gibt auf (`police.give_up()` falls vorhanden) – außer sie hat das Reinfahren direkt gesehen, dann wartet sie kurz draußen.
 - **Mitarbeiter:** drei erfundene Leute in schlichter Arbeitskleidung mit Schürze/Kappe und Ölflecken: **Toni** (Motor, laut, übertreibt), **Jessi** (Elektrik/Vergaser, kann alles, trocken), **Olaf** (Nachtschicht-Leiter, Fahrwerk/Blech, will, dass es keiner merkt). Alle erwachsen. Sie schrauben sichtbar am Moped, geben Tipps nach dem echten Zustand/Umbau, haben Vertrauens-Stufen (durch Aufträge, Trinkgeld, Lieferjobs für den McDonald's): Rabatt, Spezialteile, Nachtschicht-Angebote (22–5 Uhr).
-- Gefunden wird sie in der Karriere durch einen Tipp von Leonie nach der ersten Panne oder den ersten 500 €; davor steht auf der Karte nur „???“. Im Hauptmenü bleibt die freie Werkstatt-Ansicht.
-- **Selbst schrauben oder machen lassen:** Teil besitzen + selbst einbauen = kostenlos (kurze Schraub-Handlung). Machen lassen = Arbeitslohn, dafür perfekte Einstellung (+ kleiner Bonus) und auch die schweren Sachen (Kurbelwelle, Getriebe, Motorspaltung).
+- Gefunden wird sie, wenn man selbst hinfährt, oder durch eine Handy-Nachricht von „Unbekannt“ nach der ersten Panne oder den ersten 500 € (`spaet.nachricht()`, nicht bei „Tipps: Aus“); davor steht auf der Karte nur „???“. Im Hauptmenü bleibt die freie Werkstatt-Ansicht.
+- **Anbauen mit einem Klick (0.2, gilt vor allen älteren Texten):** Keine Schraub-Aufgabe, kein Arbeitslohn, keine Folgen durch „schlecht festgezogen“. „Kaufen & anbauen“ = Teil ist dran, Einbau-Bild ≤ 0,8 s, jeder Klick/Esc überspringt es. Pflichtteile und passende Teile gehen im selben Klick mit. Zündung/Düse stimmen sich beim Anbauen selbst ab; Regler nur unter „Für Profis“. Vier Reiter: Umbauen, Reparieren, Prüfstand, Kunden. Rechnen: `scripts/ui/umbau.gd` (`GRUPPEN`, `kette`, `kosten`, `montiere`, `passt_dazu`, `pakete`, `klein_ab/dran`), Anzeige: `scripts/ui/garage.gd`, Karten: `T2.Teilkarte`. Neue Slots/Teile/Mopeds aus dem Katalog erscheinen von selbst (Gruppe aus `group`). Die Spätschicht hilft sichtbar mit und gibt mit Vertrauen Rabatt auf Teile (`spaetschicht.rabatt()`).
 
 ### Verschleiß und Pannen – `game/scripts/bike/verschleiss.gd` (Kind-Knoten am Moped)
 Einstellung `verschleiss`: `aus | locker (Standard) | realistisch`. Zustand je Teil 0..1 in `Game.state.bikes[id].zustand[slot]`, alte Spielstände = alles 1.0.
@@ -196,17 +205,59 @@ Wörtlich: „man soll zwischen den Perspektiven switchen können, damit sich Wh
 - Automatik schaltet nie, solange die Kupplung gezogen ist, das Vorderrad oben ist oder gerade ein Kupplungs-Wheelie läuft; sie wählt für den Wheelie-Versuch bei passendem Tempo den richtigen (kleinen) Gang.
 
 ### Kupplungs-Wheelie
-- Ablauf, in Automatik und Manuell gleich: Kupplung halten (C / LB) + Gas → Motor dreht hörbar hoch, Moped rollt → Kupplung loslassen → Schwungmasse + Motormoment schlagen aufs Hinterrad, Vorderrad poppt hoch. Mit `gewicht_hinten` höher. Danach mit Gas/Gewicht/Hinterradbremse halten.
-- Die Physik entscheidet, nicht eine PS-Tabelle: Serie und leichtes Tuning (bis grob 8 PS) heben ohne Kupplung höchstens kurz und flach ab, MIT Kupplung satt (35–55°) und einige Sekunden haltbar. Mittlere (grob 8–15 PS): Gas + Gewicht reicht im 1. Gang, mit Kupplung auch im 2./3. Voll getunt: Gas allein reicht, auch aus höherem Tempo; Kupplung knallen lassen ist da gefährlich (Überschlag, wenn man nicht reagiert).
-- Fehlertolerant auf der Tastatur: Einkuppel-Zeitfenster großzügig, kurzes Antippen genügt (Drehzahl steigt schnell), die Fahrhilfe (`assist`) fängt am Kipppunkt ab.
+- Ablauf, in Automatik und Manuell gleich: Kupplung halten (Umschalt / LB) + Gas → Motor dreht hörbar hoch, Moped rollt → Kupplung loslassen → Schwungmasse + Motormoment schlagen aufs Hinterrad, Vorderrad poppt hoch. Danach: Gas hält, Gas weg senkt, `bremse` holt sanft runter, Lenken wirkt sanfter. Vor-/Zurücklehnen (Strg / C) ist nur Zugabe und nie nötig.
+- Die Physik entscheidet, nicht eine PS-Tabelle: Serie und leichtes Tuning (bis grob 8 PS) heben ohne Kupplung höchstens kurz und flach ab, MIT Kupplung (≥ 0,5 s halten) auf 25–45°, mindestens 3 s haltbar. Kurzes Antippen unter 0,2 s reicht in Serie nicht. Mittlere (grob 8–15 PS): Gas + Gewicht reicht im 1. Gang, mit Kupplung auch im 2./3. Voll getunt: Gas allein reicht, auch aus höherem Tempo; Kupplung knallen lassen ist da gefährlich (Überschlag, wenn man nicht reagiert).
+- Fehlertolerant auf der Tastatur: Einkuppel-Zeitfenster großzügig, die Fahrhilfe (`assist`) fängt am Kipppunkt ab.
 - `BikeState.clutch_kick` (0..1, klingt in ~0,4 s ab) für Kamera, Ton, Rauch, Verschleiß; `BikeState.wheelie_art` ("gas" | "kupplung" | ""). `Dyno.wheelie_art(cfg) -> String` für Werkstatt/Handy („Wheelie: nur mit Kupplung“ / „Wheelie: Gas reicht“).
-- Lernhilfe: Wenn der Spieler mit zu schwachem Moped Gas + Gewicht hält und nichts passiert, erscheint (höchstens 3× je Spielstand) der Hinweis mit den echten Tastennamen: „Zu wenig Kraft. Halte [C], gib Gas und lass [C] los.“
+- Lernhilfe: Wenn der Spieler mit zu schwachem Moped Gas + Gewicht hält und nichts passiert, erscheint (höchstens 3× je Spielstand) der Hinweis mit den echten Tastennamen: „Zu wenig Kraft. Halte [Umschalt], gib Gas und lass [Umschalt] los.“
 
-### Perspektiven
-- Taste `kamera` (V / R3) schaltet durch, F1–F7 wählt direkt, `kamera` lang gehalten = Blick nach hinten. Übergänge weich (≤ 0,35 s), kein Schnitt außer bei Helm/Lenker. Gewählte Ansicht wird gespeichert; im Menü ein-/ausblendbar, welche Ansichten in der Runde sind.
-- Ansichten: Verfolger, Nah dran, Tief am Hinterrad, Seite (fährt mit, zeigt den Wheelie-Winkel), Am Lenker, Helm, Kino.
-- Jede Ansicht hat ein eigenes Wheelie-Gefühl: Verfolger/Nah sinken und weiten sich, Tief zeigt Hinterrad und Funken groß, Seite hält Winkel und Vorderrad im Bild, Lenker/Helm: Horizont fällt weg, Himmel kommt, der Helm gleicht nur teilweise aus, beim Aufsetzen ein kurzer Schlag. `clutch_kick` gibt einen kleinen Ruck + kurzen Sichtfeld-Stoß. Keine Übelkeit: Rütteln über `shake` regelbar, Horizont in Helm/Lenker mit Option „ruhiger Horizont“.
-- Einstellung `stuntkamera` (bool, Standard false): schaltet bei Wheelies > 1 s selbst auf „Seite“ oder „Tief“ und danach zurück.
+### Stoppie (0.2)
+- Umschalt halten + S (Pad: LB + LT) ab etwa 20 km/h: Hinterrad kommt hoch (15–45°) und setzt weich wieder auf, sobald eine Taste los ist. Danach löst das Loslassen der Kupplung keinen Wheelie aus. S allein = kurze, sichere Bremsung. Mit Fahrhilfe kein Überschlag, ohne geht es über den Lenker. `BikeState.stoppie`, Event `stunt` "stoppie".
+
+### Lenkung und Takt (0.2)
+- `bike.gd` `_controls` glättet den Lenkbefehl, `_lenken` macht daraus Drehrate, Schräglage und Lenkereinschlag, `_takt` führt Rollen und Gieren in 480 Teilschritten je Sekunde nach. Federung, Reifen und Nicken bleiben freie Physik. Ohne Eingabe hält das Moped den Kurs. Stellwerte und ihre Wirkung stehen im Kopf von `bike.gd`.
+- 60 Physikschritte je Sekunde. Nirgends „alle N Schritte“ zählen, immer mit `dt`.
+- Kanten und Wände: Eine steile Fläche ist nie Boden (`_probe`, `ground_n`). Bordsteine bis 12 cm nimmt jedes Moped ab Schritttempo mit höchstens etwa 2,5 g. Gegen die Wand: bis rund 25 km/h stehen bleiben, darüber Sturz; schräg streift man entlang.
+- Eigenart je Moped: `_flink` (aus `wendig`) = wie schnell es sich hinlegt, `_willig` (aus dem Schwerpunkt) = wie gern es vorn steigt.
+- Prüfen: `dev/test_lenkung.gd` (Zahlen auf dem Prüfplatz), `dev/test_ort.gd` (Tastatur-Fahrer `dev/fahrer_tastatur.gd` im echten Heimsheim: haupt, kreisel, altstadt, wohnen), `dev/test_wheelie.gd`, `dev/test_physik.gd`. Alle mit `--fixed-fps 60`.
+
+### Perspektiven (Stand 0.2)
+Grundsatz: Die Kamera ist ruhig und vorhersehbar. Sie wechselt nie von selbst die Seite und schwenkt nie ohne klaren Grund.
+- Taste `kamera` (V / R3) schaltet durch, F1–F7 wählt direkt. `kamera` lang gehalten = Blick nach hinten, und zwar als Schnitt, nicht als Schwenk. Übergänge zwischen Ansichten weich (≤ 0,35 s), Schnitt bei Helm/Lenker, nach Zurücksetzen und Versetzen. Gewählte Ansicht wird gespeichert; im Menü ein-/ausblendbar, welche Ansichten in der Runde sind.
+- Ansichten: Verfolger (Standard), Nah dran, Tief am Hinterrad, Seite, Am Lenker, Helm, Kino.
+- Verfolger: Moped fest im unteren Bilddrittel. Blick höchstens 10–14 Grad hinter der Fahrtrichtung, in der Kurve schaut er leicht hinein. Der Nase folgt er sofort, dem Rutschen langsam. Höhe folgt weich: Bordsteine und Federung sieht man nicht. Tempo: Sichtfeld höchstens +8 Grad, Abstand höchstens +0,5 m.
+- Ruheband (`SPIEL`, 2,4 Grad, bei hohem Tempo schmaler): Kleine Lenktipper der Tastatur bewegen das Bild nicht. Wie weit das Moped in der Kurve weiter innen fährt, als die Nase zeigt, rechnet die Kamera aus Drehung und Tempo (`NACHLAUF`), nicht aus `st.velocity` (zappelt).
+- Wheelie/Stoppie: Der Aufhängepunkt (`_anker`) kippt nicht mit. Im Wheelie geht der Verfolger etwas tiefer und sanft nach links, damit man Vorderrad und Straße sieht; nur wenn dort eine Wand steht, nach rechts.
+- Hindernisse: Wände und Boden = weich näher heran. Pfosten, Schilder, Büsche und Autos zwischen Kamera und Moped werden weggeschnitten (`_freischneiden`, Nahgrenze der Kamera), ihnen weicht sie nicht aus. „Seite“ und „Tief“ rücken in engen Gassen hinter das Moped.
+- Maus/rechter Stick: wirkt sofort, kommt nach 1,5 s Fahrt weich zurück. Ein kleiner Stups an der Maus zählt nicht.
+- Alle Filter rechnen in festen Schritten von 1/240 s mit der interpolierten Lage des Mopeds: gleiches Bild bei 30, 60 und 144 Bildern je Sekunde.
+- Einstellungen: `kamera_abstand` ("nah"|"normal"|"weit"), `fov`, `shake` (0–1, Standard 0,25; in den Ansichten von außen nur bei Stürzen und harten Schlägen, nie vom Motor), `kamera_mitlegen` (0–1, Standard 0,5 = 12 % der Schräglage im Verfolger, höchstens 25 %), `kamera_empf` (Maus, Standard 1), `kamera_ansichten`; unter „Mehr“: `fov_innen`, `ruhiger_horizont`, `stuntkamera` (Standard false, schaltet bei Wheelies > 1 s selbst um), `kamera_umkehren`.
+- `kamera_fassung` (Standard 1): `CameraRig.vorgaben_heben()` hebt einmalig alte Werte auf die neuen Vorgaben (shake, stuntkamera) und setzt es auf 2.
+- Prüfen: `dev/test_kamera.gd`. `--nur=fahrten` spielt aufgezeichnete Fahrten auf der kleinen Bühne `dev/kamera_buehne.gd` ab (ohne Stadt, ohne Bild), `--nur=folge` macht Bilderfolgen, `--nur=ort` fährt mit `dev/fahrer_tastatur.gd` vier echte Strecken, `--nur=ruck,wheelie,eingabe,enge,orte` prüft in der Stadt.
+
+## ERWEITERUNG 5 – Ton, Einstellungen, Regeln der Runde (0.2, gilt VOR älteren Texten)
+- **Spielregeln liest jedes System nur über `Game.regel(name)`**, nie direkt aus `Game.settings`: `polizei`, `verschleiss`, `pannen`, `traffic`, `tageszeit`, `zeitraffer` (0 bei fester Tageszeit), `wetter`, `assist` (eigene Fahrhilfe, gedeckelt), `assist_max`. dazu `tuning`, `nitro`, `stoss`. Allein = eigene Einstellungen, in einer Runde (auch als Gastgeber) = `Game.runden_regeln`, siehe ERWEITERUNG 6. Ändern nur mit `Game.setze_regel(name, wert)` (gibt in fremden Runden `false`). Signal `Game.regeln_neu`.
+- **Fahrhilfe** heißt für den Spieler Leicht (1,0, Standard), Normal (0,6), Profi (0,1), nie „Prozent“. `scripts/ui/fahrhilfe.gd` fragt einmal vor der ersten Fahrt (`settings.hilfe_gefragt`).
+- **Busse:** Master ← Welt (← Motor ← MotorIch, FX, Umgebung), Musik, Stimmen, UI. Fahrzeuge, Wind, Wetter, Tiere = `Umgebung`. Reifen, Stürze, Funken = `FX`. Hinweistöne, Funk, Publikum = `Stimmen`. Regler: `vol_master, vol_music, vol_engine, vol_umgebung, vol_fx, vol_stimmen, vol_ui` und `settings.stumm`. Der Motor führt: bei Vollgas liegt die Musik gut 10 dB darunter. Prüfstand: `dev/test_ton.gd`.
+- **Tasten:** K = Musik aus/an (`musik`, geht überall, auch im Ladeschirm), B = nächster Sender (`radio`).
+- **Einstellungen:** je Reiter höchstens etwa sechs sichtbare Zeilen, Seltenes nach `_mehr("…")`. Fenster und Bildtakt werden nur angefasst, wenn genau diese Zeile geändert wurde. Gespeichert wird 0,6 s nach der letzten Änderung.
+
+## ERWEITERUNG 6 – Mehrspieler: Der Ersteller bestimmt (0.2, gilt VOR älteren Texten)
+- **Ablauf:** Lobby → „Runde erstellen“ → Seite mit Regeln (`net/regeln.gd`: `VORLAGEN` Entspannt/Normal/Hart/Nur Stunts, `FELDER`, die ersten `IMMER` = 6 sichtbar, Rest unter „Mehr“) → „Runde starten“. Während der Fahrt: Pause → „Regeln der Runde“ = `ui.oeffne("lobby", {reiter = 1})`. Gäste sehen dieselbe Seite gesperrt.
+- **Game:** Gastgeber `setze_runde(regeln, true)`, Gast `setze_runde(regeln)`, Ende `setze_runde({})`. In einer Runde ändert `setze_regel` nur `runden_regeln`, nie `settings`. `runde_eigen` = ich bin Gastgeber, `fremde_runde()` = nur ansehen. Uhr und Wetter von vor der Runde werden gemerkt, beim Verlassen zurückgesetzt und allein sie kommen in den Spielstand. Letzte eigene Runde: `settings.runde`.
+- **Leitung:** `Paket.PROTO` = 4 (bei jeder Änderung am Format erhöhen). „willkommen“ trägt `regeln` und `runde {name, max, privat}`, Änderungen kommen als Nachricht „regeln“ (0,35 s gesammelt). Alles aus dem Netz läuft durch `Regeln.pruefe` / `Regeln.runde_pruefe` / `Paket.*`; Regeln von Gästen werden verworfen. `tuning`/`nitro` setzt `Regeln.erlaubt(cfg, r)` durch, beim Gastgeber noch einmal für alle; der Spielstand bleibt unberührt.
+- **Fremde Mopeds** (`net/mitfahrer.gd`): Zustand 30-mal je Sekunde im Physiktakt mit Physik-Uhr, Wiedergabe 70–260 ms dahinter mit eigener gleichmäßiger Uhr. Ebene 8 nur bei Regel `stoss`, nicht im Sturz und nicht in den ersten 1,5 s. Über das Netz gehen nur `bike, parts, colors, design, startnummer, kennzeichen, pflege` (`Paket.cfg_raus`). Wer der Moped-Konfiguration ein neues sichtbares Feld gibt, trägt es dort und in `Paket.cfg` (Prüfung) ein, sonst sehen es die Freunde nicht.
+- **Gleich für alle:** Regeln, Uhr, Wetter, Mopeds, Stürze, Rennen und Spiele. **Je Rechner eigen:** einzelne Autos, Fußgänger, Streife und wen sie verfolgt.
+- **Tasten im Netz:** nur Tab (Tafel) und Enter (Schreiben, darin 1–8 = schneller Spruch). Prüfstand: `dev/test_netz.gd` (Teile einzeln mit `--only=`).
+
+## RECHENZEIT (Stand 0.2, gilt für alles, was pro Bild oder pro Physikschritt läuft)
+- 60 Physikschritte je Sekunde (nicht mehr 120), höchstens 4 je Bild: Ist der Rechner zu langsam, läuft das Spiel kurz in Zeitlupe, statt zu hängen.
+- Nie „alle N Schritte“ zählen, sondern `dt` sammeln. Was weit weg ist, rechnet seltener (10–30 Hz) oder schläft. Im Hauptmenü ruht alles, was man nicht sieht.
+- Pro Bild keine Suche mit `get_nodes_in_group`/`get_node`, keine neuen Arrays, Dictionaries oder Texte. Shader-Werte nur setzen, wenn sie sich geändert haben.
+- Schweres verteilen: höchstens ein teures Teil je Bild, Netze im Nebenfaden bauen, im Ladebildschirm vorbauen (`wetten.vorbauen()`, `marker.sofort`).
+- Bodenkollision (`ground.gd`): Kacheln werden im Nebenfaden in Stücke zerlegt und mit festem Zeitbudget eingesetzt. Ein Körper je Kachel mit vielen Formen, keine `CollisionShape3D`-Knoten.
+- Speichern: `Game.save()` merkt nur vor, geschrieben wird im Nebenfaden. Wer sofort eine fertige Datei braucht: `Game.sichern_fertig()`. In Prüfständen (Skript am SceneTree) wird sofort geschrieben.
+- Messen: `dev/zeitmesser.gd` (Schalter stehen oben in der Datei).
 
 ## WIEDERAUFNAHME UND STANDBLÄTTER
 Aufträge können jederzeit mittendrin abbrechen. Darum gilt für jedes Modul:

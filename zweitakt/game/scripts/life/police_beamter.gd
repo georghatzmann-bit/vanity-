@@ -23,7 +23,6 @@ static var _mats := {}
 
 func helm(_a: String) -> void: pass
 func farbe(_c: Color) -> void: pass
-func _helm_in_hand() -> void: pass
 
 func baue(n: RefCounted) -> void:
 	netz = n; kind = "beamter"; _laden()
@@ -152,7 +151,7 @@ func _finger(s: String, dt: float) -> void:
 # ================================================================ Im Wagen
 ## Ursprung der Figur = Sitzflaeche (Hueftpunkt), Blick -Z
 func _pose_sitz(dt: float) -> void:
-	var ra := modus == "beifahrer"; _bein = 0.0; var k := kelle_raus if ra else 0.0; var bl := Vector2(sin(_t * .37) * .35, -.05)
+	var ra := modus == "beifahrer"; var k := kelle_raus if ra else 0.0; var bl := Vector2(sin(_t * .37) * .35, -.05)
 	if ziel_blick and is_instance_valid(ziel_blick): var d := global_transform.affine_inverse() * (ziel_blick.global_position + Vector3.UP) - Vector3(0, .62, 0); bl = Vector2(atan2(d.x, -d.z), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.4, .3))
 	_bz = _bz.lerp(Vector2(clampf(bl.x, -1.2, 1.2), bl.y), 1.0 - exp(-dt * 4.0)); _sitz = 1.0; var at := sin(_t * 1.35)
 	_oberkoerper(Vector3(0, .09, 0), -.24 + .10 * k + at * .004, .14 * k, .10 * _bz.x + .35 * k, .38); _fk(); _kopf(_bz.x, _bz.y, 0.0)

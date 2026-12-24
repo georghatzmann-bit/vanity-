@@ -4,9 +4,9 @@ const Stil := preload("res://scripts/ui/stil.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
 const B := preload("res://scripts/ui/bausteine.gd")
-const ART := {info = "info", ok = "haken", warn = "warnung", bad = "zu", money = "geld", epic = "stern"}
+const ART := {info = "info", ok = "haken", warn = "warnung", bad = "zu", money = "geld", epic = "stern", nachricht = "nachricht"}
 const MAX := 2                             ## so viele Karten auf einmal; der Rest wartet und steht als kleine Zahl darunter
-const DRINGEND := {bad = 0, warn = 1, epic = 2, money = 2, ok = 3, info = 3}      ## was von den Wartenden zuerst drankommt
+const DRINGEND := {bad = 0, warn = 1, epic = 2, money = 2, ok = 3, info = 3, nachricht = 2}      ## was von den Wartenden zuerst drankommt
 var ui: Node; var _liste := B.spalte(10); var _warte: Array = []; var _mehr := Mehr.new(); var _sagt := B.spalte(8); var _mitte := Control.new(); var _ergebnis: Control; var _letzt := ""
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(_liste); add_child(_mehr); _mehr.oben = _liste; add_child(_mitte); add_child(_sagt); _mitte.set_anchors_preset(PRESET_FULL_RECT); _mitte.mouse_filter = MOUSE_FILTER_IGNORE; _sagt.alignment = BoxContainer.ALIGNMENT_END; resized.connect(_ordne)
@@ -35,7 +35,7 @@ func _zaehle() -> void:
 	var f: Color = {bad = Stil.schlecht(), warn = Stil.WARNUNG, ok = Stil.gut(), money = Stil.AKZENT, epic = Stil.AKZENT}.get("" if _warte.is_empty() else str(_naechste()[2]), Stil.TEXT2)
 	_mehr.zeige(_warte.size(), f)
 func _toast_neu(titel: String, text: String, art: String) -> void:
-	var f: Color = {ok = Stil.gut(), warn = Stil.WARNUNG, bad = Stil.schlecht(), money = Stil.AKZENT, epic = Stil.AKZENT}.get(art, Stil.TEXT2); var k := ToastKarte.new(f, art == "epic"); var r := B.reihe(14); k.add_child(r); r.add_child(B.luft(0, 2)); r.add_child(Sym.rect(ART.get(art, "info"), 26, f)); var v := B.spalte(1); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(v)
+	var f: Color = {ok = Stil.gut(), warn = Stil.WARNUNG, bad = Stil.schlecht(), money = Stil.AKZENT, epic = Stil.AKZENT, nachricht = Stil.AKZENT_HELL}.get(art, Stil.TEXT2); var k := ToastKarte.new(f, art == "epic"); var r := B.reihe(14); k.add_child(r); r.add_child(B.luft(0, 2)); r.add_child(Sym.rect(ART.get(art, "info"), 26, f)); var v := B.spalte(1); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(v)
 	var t := Stil.label(titel, "kopf2", null, true); t.add_theme_constant_override("line_spacing", -2); v.add_child(t); if text != "": v.add_child(Stil.label(text, "hinweis", null, true))
 	_liste.add_child(k); Stil.herein(k, Vector2(60, 0)); var dauer := clampf(2.6 + (titel.length() + text.length()) * .045, 3.2, 8.0) * (1.0 if _warte.is_empty() else .72); k.lebt(dauer); k.vorbei.connect(func() -> void:
 		Stil.hinaus(k, Vector2(40, 0)); await get_tree().create_timer(.2, true, false, true).timeout; if not _warte.is_empty(): var w := _naechste(); _warte.erase(w); _zaehle(); _toast_neu(w[0], w[1], w[2]))
@@ -73,7 +73,7 @@ func sage(wer: String, text: String, sek: float) -> void:
 	_ordne(); while _sagt.get_child_count() > 2: var a := _sagt.get_child(0); _sagt.remove_child(a); a.queue_free()
 	for c in _sagt.get_children(): if c.get_meta("wer", "") == wer: _sagt.remove_child(c); c.queue_free()
 	var g: int = {klein = 18, normal = 22, gross = 29}.get(str(Game.settings.get("untertitel_g", "normal")), 22); var m := CenterContainer.new(); m.mouse_filter = MOUSE_FILTER_IGNORE; m.set_meta("wer", wer); _sagt.add_child(m); var k := B.Flaeche.new(12, Color(.03, .035, .045, .78), 8); k.linie = Color(0, 0, 0, 0); k.innen_rand(20, 9); m.add_child(k); var r := B.reihe(12); k.add_child(r)
-	if wer != "": var w := Stil.label(wer, "kopf2", Stil.AKZENT if wer == "Leonie" else (Color("#8db8ff") if wer.begins_with("Polizei") or wer.begins_with("Streife") else Stil.AKZENT_HELL)); w.add_theme_font_size_override("font_size", g + 2); w.size_flags_vertical = SIZE_SHRINK_BEGIN; r.add_child(w)
+	if wer != "": var w := Stil.label(wer, "kopf2", Color("#8db8ff") if wer.begins_with("Polizei") or wer.begins_with("Streife") else Stil.AKZENT_HELL); w.add_theme_font_size_override("font_size", g + 2); w.size_flags_vertical = SIZE_SHRINK_BEGIN; r.add_child(w)
 	var breit := Stil.inter().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x; var platz := _sagt.size.x - 80.0 - Z.breite(wer, Stil.kopf(), g + 2); var t := Stil.label(text, "text", null, breit > platz); t.add_theme_font_size_override("font_size", g); t.custom_minimum_size.x = minf(breit + 2, platz); r.add_child(t)
 	Stil.herein(m, Vector2(0, 10), 0.0, Stil.KURZ); await get_tree().create_timer(maxf(sek, 1.4 + text.length() * .045), true, false, true).timeout; if is_instance_valid(m) and m.is_inside_tree(): Stil.hinaus(m, Vector2(0, 6))
 
@@ -94,7 +94,7 @@ func _blitz() -> void:
 
 # ------------------------------------------------------------------ Abrechnung nach einem Auftrag
 func _auftrag_ende(d: Dictionary, ok: bool) -> void:
-	if Game.in_menu: return
+	if Game.in_menu or d.get("abgebrochen", false): return                        # selbst abgebrochen: kein roter Balken, eine kleine Meldung reicht
 	var j := get_tree().get_first_node_in_group("jobs"); var l: Dictionary = j.get("letztes") if ok and d.get("quelle", "") == "jobs" and not d.get("wette", false) and j and j.get("letztes") is Dictionary else {}
 	if l.is_empty(): balken(str(d.get("titel_ende", "GESCHAFFT" if ok else "NICHT GESCHAFFT")), str(d.get("text_ende", d.get("grund", d.get("titel", "")))), Stil.gut() if ok else Stil.schlecht(), "haken" if ok else "zu"); return
 	abrechnung(l)

@@ -1,7 +1,7 @@
 extends Node3D
 ## VERSCHLEISS UND PANNEN. Haengt als Kind am Moped (bike.gd legt es an, Zugriff: Game.player.verschleiss oder Gruppe "verschleiss").
 ## Laeuft mit 10 Hz neben der Physik, wirkt nur ueber `faktor` (bike.faktoren() rechnet das einmal ein, nicht in jedem Teilschritt).
-## Alle Defekte, Texte und Preise stehen in data/defekte.json. Einstellung Game.settings.verschleiss: "aus" | "locker" (Standard) | "realistisch".
+## Alle Defekte, Texte und Preise stehen in data/defekte.json. Regel Game.regel("verschleiss"): "aus" | "locker" (Standard) | "realistisch".
 ##
 ## ABLAUF je Defekt: Ursachen sammeln sich an -> WARNUNG (Teil faengt an zu spinnen) -> DEFEKT -> GEFLICKT (haelt ein paar km) -> repariert
 ##
@@ -93,7 +93,7 @@ static func zustand_von(bike: String, slot: String) -> float:
 	var g := _spiel(); return clampf(float(g.state.get("bikes", {}).get(bike, {}).get("zustand", {}).get(slot, 1.0)), 0.0, 1.0) if g else 1.0
 
 func modus() -> String:
-	var g := _spiel(); var s: String = str(g.settings.get("verschleiss", "locker")) if g else "locker"; return s if STUFE.has(s) or s == "aus" else "locker"
+	var g := _spiel(); var s: String = str(g.regel("verschleiss")) if g else "locker"; return s if STUFE.has(s) or s == "aus" else "locker"
 func _stufe() -> Dictionary: return STUFE.get(modus(), STUFE.locker)
 
 # ------------------------------------------------------------------------------------------------ Aufbau
@@ -249,7 +249,6 @@ func _messen(dt: float) -> Dictionary:
 		if s.wheelie: u.wheelie = mi
 		if int(b.BODEN[b.wr.surf][5]) == 1: u.dreck = km
 		if b.wet > 0.5: u.regen = km
-		if b.has_passenger: u.sozius = mi
 		u.bremse_v = b.wf.tb * absf(b.wf.w) * dt * 1e-5; u.bremse_h = b.wr.tb * absf(b.wr.w) * dt * 1e-5      # 100 kJ
 	# Durchschlagen und Bordsteine
 	var dv: bool = _smax_v > b.wf.trav * 0.95; var dh: bool = _smax_h > b.wr.trav * 0.95; var h := 0.0
@@ -698,11 +697,11 @@ func _liegen(dt: float) -> void:
 func _melde(titel: String, text: String, art: String) -> void:
 	if stumm or not is_inside_tree(): return
 	var ev := get_node_or_null("/root/Events"); if ev: ev.toast.emit(titel, text, art)
-## Spruch zur Lage. Leonie nur, wenn sie hinten drauf sitzt; die Crew nur, wenn man sie schon kennt. Nichts wiederholt sich so schnell.
+## Spruch zur Lage. Saetze ohne Sprecher kommen immer, die Crew redet erst mit, wenn man sie kennt. Nichts wiederholt sich so schnell.
 func _sprich(gruppe: String) -> void:
 	if stumm or _sagt_t > 0.0 or not is_inside_tree(): return
-	var kennt := kennt_werkstatt(); var leonie: bool = b != null and b.has_passenger
-	var l: Array = (_d.texte.get(gruppe, []) as Array).filter(func(t: Array) -> bool: return not t[1] in _gesagt and (leonie if t[0] == "Leonie" else kennt))
+	var kennt := kennt_werkstatt()
+	var l: Array = (_d.texte.get(gruppe, []) as Array).filter(func(t: Array) -> bool: return not t[1] in _gesagt and (kennt or t[0] == ""))
 	if l.is_empty(): return
 	var t: Array = l[_frng.randi() % l.size()]; _gesagt.append(t[1]); if _gesagt.size() > 40: _gesagt.pop_front()
 	_sagt_t = 14.0; var ev := get_node_or_null("/root/Events"); if ev: ev.say.emit(t[0], t[1], clampf(1.6 + str(t[1]).length() * 0.055, 2.5, 6.5))

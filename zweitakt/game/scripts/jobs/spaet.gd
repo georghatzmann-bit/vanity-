@@ -4,9 +4,10 @@ extends Node
 ##   vertrauen(wer) -> int Punkte · stufe(wer) -> 0..4 ("" = Schnitt aller drei) · stufe_name(n) · rabatt(wer = "") -> 0..0.22 auf den Arbeitslohn
 ##   gib(wer, punkte, grund = "")       Vertrauen aendern (Auftraege macht dieses Modul selbst; andere duerfen auch: Spruch erraten, Werkzeug mitgebracht ...)
 ##   trinkgeld(wer, betrag) -> bool     Betraege TRINKGELD, je Person einmal am Spieltag
-##   entdeckt() -> bool · entdecken()   Leonies Tipp (nach der ersten Panne oder den ersten 500 €) gibt dieses Modul selbst. tipp_selbst = false: jemand anderes erzaehlt das
+##   entdeckt() -> bool · entdecken()   Nach der ersten Panne oder den ersten 500 € kommt eine Handy-Nachricht von "Unbekannt". Die schickt dieses Modul selbst; tipp_selbst = false: jemand anderes macht das
+##   nachricht() -> bool                diese Nachricht zeigen (einmal je Spielstand). Danach steht sie im Handy unter Nachrichten (fach().nachricht)
 ##   angebote(tageszeit)                Auftraege der Crew. Stehen ganz normal auf jobs.board(), erkennbar an o.crew ("toni"|"jessi"|"olaf") und o.vertrauen (Punkte bei 5 Sternen)
-## Speicher: Game.state.spaetschicht = {entdeckt, vertrauen: {toni, jessi, olaf}, trinkgeld: {wer: tag}} – gemeinsam mit scripts/shop/spaetschicht.gd, dort nur lesen oder gib() rufen.
+## Speicher: Game.state.spaetschicht = {entdeckt, nachricht, vertrauen: {toni, jessi, olaf}, trinkgeld: {wer: tag}} – gemeinsam mit scripts/shop/spaetschicht.gd, dort nur lesen oder gib() rufen.
 ## SIGNAL stufe_neu(wer, stufe)
 signal stufe_neu(wer: String, stufe: int)
 const W := preload("res://scripts/jobs/wirtschaft.gd")
@@ -17,7 +18,7 @@ const LEUTE := {
 	olaf = {name = "Olaf", rolle = "Fahrwerk und Blech, Leiter der Nachtschicht", frei = {1: "Olaf vertraut dir nachts unauffällige Fuhren an.", 2: "10 % weniger Arbeitslohn bei Olaf.", 3: "Nachtfuhren bringen mehr Geld.", 4: "Olaf grüßt dich zurück. Und 22 % Rabatt."}}}
 const STUFEN := [{name = "Kennt dich nicht", ab = 0, rabatt = 0.0}, {name = "Bekanntes Gesicht", ab = 12, rabatt = .05}, {name = "Kumpel", ab = 45, rabatt = .10}, {name = "Gehört dazu", ab = 110, rabatt = .16}, {name = "Familie", ab = 220, rabatt = .22}]
 const TRINKGELD := {10: 1, 25: 2, 60: 4}
-const TIPP_AB := 500                       ## so viel verdient -> Leonie erzaehlt von der Spaetschicht
+const TIPP_AB := 500                       ## so viel verdient -> die Nachricht ohne Absender kommt
 const DANK := {
 	toni = {gut = ["Ha! Schneller als mein letzter Kolbenring!", "Alles heil? Du bist eingestellt. Fast.", "Hör zu: Das wird der stärkste Motor im ganzen Landkreis!", "Stell's zum Zylinder. Nein, zum ANDEREN Zylinder."], mies = ["Das hat auf dem Weg gelitten. Ich auch.", "War da ein Schlagloch? Oder zehn?", "Na ja. Krieg ich wieder gerade geklopft."]},
 	jessi = {gut = ["Pünktlich. Komisch. Gut.", "Nichts verbogen. Dann kann ich ja anfangen.", "Kunde ist zufrieden. Ich auch. Erzähl's keinem.", "Sauber gefahren."], mies = ["Hast du das geschüttelt? Das merkt man.", "Zu spät. Nicht schlimm. Aber zu spät.", "Ich stell es noch mal ein. Danke für nix."]},
@@ -26,12 +27,12 @@ const STUFE_SPRUCH := {
 	toni = ["", "Dich kenn ich! Komm rum, ich hab was zum Einfahren.", "Für dich leg ich mich sogar unter den Auspuff.", "Du kriegst ab jetzt die wilden Sachen. Sag's nicht Olaf.", "Ich hab einen Kolben nach dir benannt. Kein Witz!"],
 	jessi = ["", "Du kannst fahren, ohne was kaputt zu machen. Selten.", "Okay. Du darfst mein Werkzeug anschauen.", "Dir geb ich auch die empfindlichen Sachen mit.", "Gut gemacht. So. Das war das Lob."],
 	olaf = ["", "Nachts hätt ich da was. Kein Wort zu niemandem.", "Du bist unauffällig. Das meine ich nett.", "Wenn einer fragt: Du bist der Neue am Grill.", "Du hast hier einen Haken für deine Jacke. Hinten links."]}
-const LEONIE := ["Du, ich hab da was gehört: Hinter dem McDonald's ist ein weißer Schuppen. Stell dich davor und hup zweimal.", "Da schraubt nachts die halbe Schicht an Mopeds. Aber pssst, ja?"]
+const NACHRICHT := {wer = "Unbekannt", text = "Hinter dem McDonald's ist ein weißer Schuppen. Stell dich davor und hup zweimal."}
 
 var j: Node
 var meldung := ""
 var tipp_selbst := true
-var _tipp_t := -1.0; var _pruef_t := 0.0; var _zeile := 0; var _rabatt_an: Variant = null
+var _tipp_t := -1.0; var _pruef_t := 0.0; var _da := false; var _rabatt_an: Variant = null
 
 func fach() -> Dictionary:
 	if not Game.state is Dictionary or Game.state.is_empty(): return {vertrauen = {}, trinkgeld = {}}
@@ -39,11 +40,15 @@ func fach() -> Dictionary:
 	var f: Dictionary = Game.state.spaetschicht
 	for k: String in ["vertrauen", "trinkgeld"]: if not f.get(k) is Dictionary: f[k] = {}
 	return f
-func neu_laden() -> void: _tipp_t = -1.0; _zeile = 0; _rabatt_an = null
+func neu_laden() -> void: _tipp_t = -1.0; _da = false; _rabatt_an = null
 func entdeckt() -> bool: var f := fach(); return bool(f.get("entdeckt", f.get("gefunden", false))) or bool(Game.state.get("werkstatt_entdeckt", false))
 func entdecken() -> void:
 	if entdeckt(): return
-	fach().entdeckt = true; Events.toast.emit("Neuer Ort: Spätschicht", "Der weiße Schuppen hinter dem McDonald's. Zweimal hupen, dann geht das Tor auf.", "epic"); if j: j._brett_key = ""; j._klang("ui_level"); j.melden()
+	fach().entdeckt = true; Events.toast.emit("Neuer Ort: Spätschicht", "Der weiße Schuppen steht jetzt auf deiner Karte." if bool(fach().get("nachricht", false)) else "Der weiße Schuppen hinter dem McDonald's. Zweimal hupen, dann geht das Tor auf.", "epic"); if j: j._brett_key = ""; j._klang("ui_level"); j.melden()
+func nachricht() -> bool:
+	if entdeckt() or bool(fach().get("nachricht", false)): return false
+	fach().nachricht = true; Events.toast.emit("Nachricht von: " + str(NACHRICHT.wer), NACHRICHT.text, "nachricht"); if j: j.melden()
+	return true
 
 # ------------------------------------------------------------------ Vertrauen
 func vertrauen(wer: String) -> int: return int((fach().vertrauen as Dictionary).get(wer, 0))
@@ -120,7 +125,7 @@ func auftrag_fertig(l: Dictionary, sterne: int, ok: bool) -> void:
 	gib(wer, roundi(float(d.vertrauen) * float([0, 0, .5, .75, .9, 1.0][sterne])), "" if not d.has("spaet") else "%s hat gesehen, wie du fährst." % LEUTE[wer].name)
 func spruch(wer: String, sterne: int) -> String: var l: Array = DANK[wer].gut if sterne >= 4 else DANK[wer].mies; return l[randi() % l.size()]
 
-# ------------------------------------------------------------------ Takt: Leonies Tipp, Rabatt ans Moped
+# ------------------------------------------------------------------ Takt: Nachricht von Unbekannt, Rabatt ans Moped
 func panne(_d: Variant = null) -> void: if j: j.zaehl("pannen")
 func takt(dt: float, p: Node3D) -> void:
 	_pruef_t -= dt
@@ -129,10 +134,10 @@ func takt(dt: float, p: Node3D) -> void:
 		if is_instance_valid(v) and v is Node:
 			if v.has_signal("defekt") and not v.is_connected("defekt", panne): v.connect("defekt", panne)
 			if not is_same(_rabatt_an, v) and v.get("rabatt") != null and get_tree().get_first_node_in_group("spaetschicht") == null: _rabatt_an = v; v.set("rabatt", rabatt())      # gibt es die Werkstatt-Szene, setzt sie den Rabatt selbst
-		if tipp_selbst and not entdeckt() and _tipp_t < 0.0 and (float(j.z().get("stat", {}).get("pannen", 0.0)) > 0.0 or int(j.konto.gesamt().ein) >= TIPP_AB): _tipp_t = 5.0; _zeile = 0
+		if tipp_selbst and str(Game.settings.get("tipps", "selten")) != "aus" and not entdeckt() and _tipp_t < 0.0 and (float(j.z().get("stat", {}).get("pannen", 0.0)) > 0.0 or int(j.konto.gesamt().ein) >= TIPP_AB): _tipp_t = 5.0; _da = false
 	if _tipp_t < 0.0: return
 	# erst wenn Ruhe ist: kein Auftrag, keine Flucht, langsam unterwegs
-	if _zeile == 0 and (not j.z().lauf.is_empty() or j._fremd or j.gesucht > 0 or absf(p.st.speed) > 9.0 or p.st.crashed): return
+	if not _da and (not j.z().lauf.is_empty() or j._fremd or j.gesucht > 0 or absf(p.st.speed) > 9.0 or p.st.crashed): return
 	_tipp_t -= dt; if _tipp_t > 0.0: return
-	if _zeile < LEONIE.size(): Events.say.emit("Leonie", LEONIE[_zeile], 6.0); _zeile += 1; _tipp_t = 6.5
+	if not _da: _da = true; nachricht(); _tipp_t = 9.0           # erst lesen lassen, dann erscheint der Ort auf der Karte
 	else: _tipp_t = -1.0; entdecken(); Game.save()

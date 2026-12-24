@@ -30,7 +30,7 @@ func _stufe(p: String) -> void:
 		if not _an: s.visible = false
 	if not _an: _ort = Vector3(1e9, 0, 0); _oben = 0.0; _soll = 0.0; _warte = 0
 
-## Eigenes Moped und Fahrer aus der Aufnahme nehmen (auch spaeter angebaute Teile und die Mitfahrerin)
+## Eigenes Moped und Fahrer aus der Aufnahme nehmen (auch spaeter angebaute Teile)
 func _ebene_setzen() -> void:
 	for n: Node in ziel.find_children("*", "GeometryInstance3D", true, false):
 		if (n as GeometryInstance3D).layers == 1: (n as GeometryInstance3D).layers = EBENE

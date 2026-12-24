@@ -8,6 +8,16 @@ static func form(art: String, farbe: Color) -> ArrayMesh:
 	if not _da.has(k): var b := new(); b.f = farbe; b.st.begin(Mesh.PRIMITIVE_TRIANGLES); b.bauen(art); _da[k] = b.st.commit()
 	return _da[k]
 
+## Wie form(), aber ohne Warten: null, solange ein Nebenfaden das Netz noch baut (ein Symbol kostet 5 bis 10 ms)
+static var _auftrag := {}
+static func form_bald(art: String, farbe: Color) -> ArrayMesh:
+	var k := art + farbe.to_html(false)
+	if _da.has(k): return _da[k]
+	if not _auftrag.has(k): var o := []; _auftrag[k] = [WorkerThreadPool.add_task(_im_faden.bind(art, farbe, o), false, "Weltmarke"), o]; return null
+	if not WorkerThreadPool.is_task_completed(_auftrag[k][0]): return null
+	WorkerThreadPool.wait_for_task_completion(_auftrag[k][0]); _da[k] = _auftrag[k][1][0]; _auftrag.erase(k); return _da[k]
+static func _im_faden(art: String, farbe: Color, o: Array) -> void: var b := new(); b.f = farbe; b.st.begin(Mesh.PRIMITIVE_TRIANGLES); b.bauen(art); o.append(b.st.commit())
+
 var st := SurfaceTool.new()
 var f := Color.WHITE
 var x := Transform3D()
@@ -214,14 +224,6 @@ func _schluessel() -> void:
 	var alt := x; x = x.rotated_local(Vector3.BACK, -.72); platte(eck(.17, .62, .03, Vector2(0, -.06)), -.055, .055, STAHL, .03, .95); platte(eck(.06, .40, .03, Vector2(0, -.08)), .045, .07, f, .01, .6)
 	platte(aus([-.09, .20, -.23, .30, -.25, .48, -.15, .60, -.10, .60, -.10, .43, 0, .37, .10, .43, .10, .60, .15, .60, .25, .48, .23, .30, .09, .20]), -.065, .065, STAHL, .03, .95); platte(kreis(.17, Vector2(0, -.44), 26), -.065, .065, STAHL, .03, .95); platte(kreis(.085, Vector2(0, -.44), 6), .05, .072, DUNKEL, .006, .3); x = alt
 func _blitz() -> void: platte(aus([.10, .56, -.32, -.06, -.04, -.06, -.12, -.56, .32, .10, .04, .10]), -.09, .09, f, .05, .9)
-func _person() -> void:                                                  # Mitfahrer mit Jethelm und Fliegerbrille
-	var haut := Color("#e9b58c"); kugel(Vector3(0, .27, .035), .185, haut, .3); kugel(Vector3(0, .235, .222), .026, haut.darkened(.06), .35)
-	var alt := x; x = x * Transform3D(Basis(Vector3.RIGHT, -.42), Vector3(0, .295, -.01)); var h := []; for i in 13: var w := lerpf(-.12, PI * .5, i / 12.0); h.append([maxf(.0005, cos(w)) * .238, sin(w) * .238])
-	h.push_front([.205, -.035]); dreh(h, f, .92, 36); dreh([[.205, -.05], [.243, -.045], [.243, -.015], [.232, -.01]], DUNKEL, .5, 36); x = alt
-	platte(eck(.30, .10, .045, Vector2(0, .315)), .165, .215, DUNKEL, .02, .5); platte(eck(.105, .066, .03, Vector2(-.068, .315)), .205, .226, Color("#8fd4ff"), .012, 1.0); platte(eck(.105, .066, .03, Vector2(.068, .315)), .205, .226, Color("#8fd4ff"), .012, 1.0)
-	platte(aus([-.05, .165, -.02, .155, .02, .155, .05, .165, .02, .142, -.02, .142]), .185, .212, Color("#8a3b2e"), .004, .3)
-	alt = x; x = x * Transform3D(Basis.from_scale(Vector3(1, 1, .72)), Vector3.ZERO); dreh([[.001, -.50], [.29, -.50], [.315, -.46], [.33, -.20], [.29, -.04], [.18, .045], [.10, .07], [.001, .07]], Color("#3a4350"), .35); dreh([[.12, .03], [.145, .04], [.15, .10], [.12, .11]], Color("#59657a"), .3); x = alt
-	platte(eck(.022, .46, .004, Vector2(0, -.24)), .20, .243, STAHL, .006, .9); for s: float in [-1.0, 1.0]: platte(eck(.13, .10, .015, Vector2(.165 * s, -.17)), .15, .232, f, .01, .5)
 func _kerze() -> void:
 	var alt := x; x = x.rotated_local(Vector3.BACK, .45); dreh([[.001, .56], [.05, .56], [.05, .49], [.07, .47], [.07, .44], [.001, .44]], STAHL, .95); dreh([[.001, .45], [.085, .45], [.10, .38], [.085, .35], [.105, .30], [.09, .27], [.11, .20], [.125, .02], [.001, .02]], WEISS, .95); dreh([[.001, .03], [.19, .03], [.21, .0], [.21, -.13], [.19, -.16], [.001, -.16]], STAHL, .9, 6); dreh([[.001, -.15], [.14, -.15], [.14, -.18]], f, .9)
 	var g := []; for i in 13: g.append([.125 if i % 2 else .105, -.18 - i * .021]); dreh(g, STAHL.darkened(.12), .9)

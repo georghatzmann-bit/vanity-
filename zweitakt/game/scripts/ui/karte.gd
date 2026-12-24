@@ -1,6 +1,7 @@
 extends "res://scripts/ui/schirm.gd"
 ## GROSSE KARTE. Maus: ziehen, Mausrad, Klick = Ziel + Route. Tastatur/Gamepad: Pfeile/Stick schieben, das Fadenkreuz waehlt aus. X = Schnellreise bzw. Auftrag annehmen, C/Y = Filter, Q/E = naechster Ort.
 const Bild := preload("res://scripts/ui/kartenbild.gd")
+const Api := preload("res://scripts/jobs/handy_api.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
 const Mini := preload("res://scripts/ui/minikarte.gd")
 const Weg := preload("res://scripts/jobs/strecke.gd")
@@ -25,7 +26,10 @@ func bauen() -> void:
 	r.add_child(B.fuell()); _karte = B.Glas.new(24); _karte.custom_minimum_size.x = 380; _karte.size_flags_vertical = SIZE_SHRINK_BEGIN; _karte.visible = false; r.add_child(_karte)
 	var fz := B.reihe(0); inhalt.add_child(fz); var fk := B.Glas.new(0, 8); fk.innen_rand(18, 9); fz.add_child(fk); _fuss = B.reihe(26); fk.add_child(_fuss); fuss_neu()
 func auf(d: Dictionary) -> void:
-	var p := _ich(); _mitte = d.get("ort", p if p != Vector2.INF else Vector2(15, 700)); _zoom = .85; _zz = .85; _grenzen(); var h: Control = ui.hud; if h.ziel_ort() != Vector2.INF: _waehle(_bei(h.ziel_ort()), false)
+	var p := _ich(); _mitte = d.get("ort", p if p != Vector2.INF else Vector2(15, 700)); _zoom = .85; _zz = .85; _grenzen(); var h: Control = ui.hud; if h.ziel_ort() != Vector2.INF:
+		var o := _bei(h.ziel_ort()); if o.id == "punkt" and h.ziel_text() != "": o.name = h.ziel_text()
+		if o.id == "punkt" and h.ziel == Vector2.INF: o.art = "job"; o.symbol = h.mini.ziel_symbol; o.farbe = h.mini.ziel_farbe
+		_waehle(o, false)
 func zu() -> void: Game.settings["karte_filter"] = _aus
 func fokus_start() -> Control: return _k
 func _schalte(a: String, an: bool) -> void:
@@ -105,7 +109,9 @@ func _bei(w: Vector2) -> Dictionary:
 func _setze() -> void:
 	var o: Dictionary = _dran if not _dran.is_empty() else _bei(_zu_welt(_maus if _hilfsmaus and _maus != Vector2.INF else size * .5)); if not WELT.has_point(o.pos): return
 	if ui.hud.ziel != Vector2.INF and ui.hud.ziel.distance_to(o.pos) < 3.0: _loesche(); return
-	_waehle(o); ui.hud.setze_ziel(o.pos, o.name); Stil.ton("ui_ok"); _tafel()
+	_waehle(o); _ziel_an(o); Stil.ton("ui_ok"); _tafel()
+func _ziel_an(o: Dictionary) -> void:
+	ui.hud.setze_ziel(o.pos, o.name)
 func _loesche() -> void:
 	if ui.hud.ziel != Vector2.INF: Stil.ton("ui_zurueck")
 	ui.hud.setze_ziel(Vector2.INF); _wahl = {}; _route = {}; _i = -1; _karte.visible = false; fuss_neu()
@@ -129,15 +135,17 @@ func _tafel() -> void:
 		var kn := B.Knopf.new("Annehmen", "haupt", "haken", "x"); kn.pressed.connect(_x); if int(j.get("lohn", 0)) > 0: kn.preis = Stil.geld(int(j.lohn)); kn.messen()
 		v.add_child(kn)
 	elif _wahl.has("mission"):
-		var mi: Dictionary = _wahl.mission; v.add_child(Stil.label(str(mi.get("text", "")), "text", Stil.TEXT2, true)); var mk := B.Knopf.new("Nochmal" if mi.get("fertig", false) else "Starten", "haupt", "ziel", "x"); mk.pressed.connect(_x); var lo: Variant = mi.get("lohn", 0); var geld := int(lo.max()) if lo is Array and not lo.is_empty() else (int(lo) if lo is int or lo is float else 0); if geld > 0: mk.preis = "bis " + Stil.geld(geld) if lo is Array and lo.size() > 1 else Stil.geld(geld); mk.messen()
+		var mi: Dictionary = _wahl.mission; v.add_child(Stil.label(str(mi.get("text", "")), "text", Stil.TEXT2, true)); var mk := B.Knopf.new("Nochmal fahren" if mi.get("fertig", false) else "Annehmen", "haupt", "haken", "x"); mk.pressed.connect(_x); var lo: Variant = mi.get("lohn", 0); var geld := int(lo.max()) if lo is Array and not lo.is_empty() else (int(lo) if lo is int or lo is float else 0); if geld > 0: mk.preis = "bis " + Stil.geld(geld) if lo is Array and lo.size() > 1 else Stil.geld(geld); mk.messen()
 		v.add_child(mk)
 	else:
 		var g := reise_grund(_wahl); if _wahl.reise: var kn := B.Knopf.new("Schnellreise", "haupt", "weg", "x"); kn.preis = Stil.geld(reise_preis(_wahl)); kn.disabled = g != ""; kn.messen(); kn.pressed.connect(_x); v.add_child(kn)
 		if g != "" and _wahl.reise: v.add_child(Stil.label(g, "hinweis", null, true))
+	var c := Api.laeuft(); if not c.is_empty() and c.ziel is Vector2 and c.ziel != Vector2.INF and _wahl.pos.distance_to(c.ziel) < 12.0:
+		v.add_child(Stil.label("Läuft gerade: " + str(c.titel), "text", Stil.AKZENT, true)); var ab := B.Knopf.new("Auftrag abbrechen", "normal", "zu"); ab.pressed.connect(func() -> void: Api.tu("abbrechen"); _wahl = {}; _route = {}; _karte.visible = false; _punkte = Orte.auftraege(); _k.grab_focus()); v.add_child(ab)
 	var zb := B.Knopf.new("Ziel löschen" if ist else "Ziel setzen", "normal", "zu" if ist else "ziel"); zb.pressed.connect(_ziel_knopf.bind(ist)); v.add_child(zb); if neu: Stil.herein(_karte, Vector2(24, 0))
 func _ziel_knopf(ist: bool) -> void:
 	if ist: _loesche()
-	else: ui.hud.setze_ziel(_wahl.pos, _wahl.name); _tafel()
+	else: _ziel_an(_wahl); _tafel()
 	_k.grab_focus()
 func _x() -> void:
 	if _wahl.is_empty() and _dran.is_empty(): return
@@ -206,10 +214,12 @@ func _nadel(o: Dictionary, p: Vector2, r: float, stark := false) -> void:
 	if not stark and o.art != "job": _auf.draw_circle(p, r - .75, Color(o.farbe, .95 if o.wichtig else .55), false, 1.75, true)
 	Sym.male(_auf, str(o.symbol), p, r * 1.3, Stil.AUF_AKZENT if stark or o.art == "job" else o.farbe)
 func _weg_malen() -> void:
-	var w: PackedVector2Array = _route.get("pts", PackedVector2Array()); if _wahl.is_empty() and ui.hud.ziel_ort() != Vector2.INF: w = ui.hud.mini.weg
+	var h: Control = ui.hud; if h.ziel_ort() != Vector2.INF and h.mini.weg.size() > 1 and h.mini.ziel == h.ziel_ort(): _linie(h.mini.weg, h.mini.ziel_farbe if _wahl.is_empty() or h.ziel == Vector2.INF else Stil.AKZENT, 5.5)
+	if not _wahl.is_empty() and (h.ziel_ort() == Vector2.INF or h.mini.ziel != h.ziel_ort() or _wahl.pos.distance_to(h.ziel_ort()) > 12.0): _linie(_route.get("pts", PackedVector2Array()), Stil.AKZENT if h.ziel == _wahl.pos else Color.WHITE, 4.0 if h.ziel != _wahl.pos else 5.5)
+func _linie(w: PackedVector2Array, f: Color, b: float) -> void:
 	if w.size() < 2: return
 	var q := PackedVector2Array(); for p in w: q.append(_zu_bild(p))
-	_auf.draw_polyline(q, Color(.02, .025, .03, .75), 10.0, true); _auf.draw_polyline(q, Stil.AKZENT, 5.5, true)
+	_auf.draw_polyline(q, Color(.02, .025, .03, .75), b + 4.5, true); _auf.draw_polyline(q, f, b, true)
 func _du() -> void:
 	var p := _ich(); if p == Vector2.INF: return
 	var c := _zu_bild(p); var v := -Game.player.global_basis.z; var h := Vector2(v.x, v.z).normalized(); var n := Vector2(-h.y, h.x); var pu := fmod(_t, 1.8) / 1.8; if not Stil.ruhig: _auf.draw_circle(c, 16 + pu * 26, Color(1, 1, 1, .35 * (1.0 - pu)), false, 2.0, true)

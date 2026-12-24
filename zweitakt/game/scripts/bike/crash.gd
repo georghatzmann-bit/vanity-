@@ -45,7 +45,7 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	var v: Vector3 = b._v; b.st.crashed = true; reason = why; t = 0.0; _soft = v.length() < 2.2 and impact < 3.0
 	_cancel(b); b.st.wheelie = false; b.st.stoppie = false
 	var dir := v + Vector3.UP * clampf(impact * 0.22 + 0.6, 0.6, 4.0)
-	for r: Node3D in [b.rider, b.passenger]: if r and r.has_method("ragdoll"): r.ragdoll(true, dir)
+	if b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(true, dir)
 	var L: float = b.M; b._mass_props(false)
 	# Fahrer springt ab: das leichtere Moped bekommt einen Dreher
 	b._dw += Vector3(b._rng.randf_range(-1, 1), b._rng.randf_range(-1.4, 1.4), b._rng.randf_range(-1, 1)) * clampf(impact * 0.25, 0.2, 2.2) * (L / b.M) * 0.6
@@ -59,7 +59,7 @@ func mine(b: Node) -> bool: return is_same(b._game("player"), b)
 ## Wieder aufstellen: letzte sichere Strassenposition, rechts auf der Fahrbahn, in Fahrtrichtung
 func recover(b: RigidBody3D) -> void:
 	var was: bool = b.st.crashed; b.st.crashed = false; t = 0.0; _down = 0.0; _cancel(b); _in_air = false
-	for r: Node3D in [b.rider, b.passenger]: if r and r.has_method("ragdoll") and was: r.ragdoll(false, Vector3.ZERO)
+	if was and b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(false, Vector3.ZERO)
 	b._mass_props(true); b.physics_material_override.friction = 0.18; b.physics_material_override.bounce = 0.0
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", false)
 	var pos: Vector3 = b.safe_pos; var yaw: float = b.safe_yaw

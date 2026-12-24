@@ -4,8 +4,8 @@ Ein 3D-Mopedspiel für Windows. Du fährst mit Simson S51, Schwalbe und Co. durc
 
 ## Spielen
 
-1. `ZWEITAKT-Heimsheim-Setup.exe` starten.
-2. Der Installer lädt das Spiel, prüft es und legt ein Symbol auf den Desktop.
+1. `ZWEITAKT-Launcher.exe` starten (eine kleine Datei, 2 MB).
+2. Der Launcher lädt das Spiel, hält es aktuell und legt ein Symbol auf den Desktop.
 3. **Neues Spiel** wählen. Du startest mit einer S51 im Serienzustand auf dem Marktplatz.
 
 Gebraucht wird Windows 10 oder 11 (64 Bit) und eine Grafikkarte mit Vulkan. Ruckelt es, stell im Menü unter **Einstellungen → Grafik** eine kleinere Stufe ein.
@@ -16,13 +16,14 @@ Gebraucht wird Windows 10 oder 11 (64 Bit) und eine Grafikkarte mit Vulkan. Ruck
 |---|---|---|
 | Gas / Bremse | W / S | RT / LT |
 | Lenken | A / D | linker Stick |
-| Gewicht nach hinten (Wheelie) | Umschalt | A oder linker Stick zurück |
-| Gewicht nach vorn | Strg | linker Stick vor |
-| Kupplung | C | LB |
+| Kupplung | Umschalt | LB |
+| Wheelie | Umschalt halten, Gas, Umschalt loslassen | LB halten, RT, LB loslassen |
+| Stoppie | Umschalt halten und S | LB halten und LT |
+| Zurücklehnen / vorlehnen (muss man nicht) | Strg / C | linker Stick zurück / vor |
 | Gang hoch / runter | E / Q | Steuerkreuz rechts / links |
 | Automatik oder selbst schalten | G | Steuerkreuz links + rechts |
 | Perspektive wechseln | V, direkt F1 bis F7 | rechten Stick drücken |
-| Vorderbremse | Leertaste | B |
+| Nur Vorderbremse | Leertaste | B |
 | Benutzen, einsteigen, schrauben | F | Y |
 | Karte / Pause | M / Esc | Ansicht / Menü |
 
@@ -37,7 +38,7 @@ Alle Tasten lassen sich im Spiel ändern.
 | `game/` | das Spiel (Godot 4.7) |
 | `blender/` | Programme, die Mopeds, Figuren, Autos und Gebäude bauen |
 | `tools/` | Karte, Texturen und Klänge erzeugen, Bilder rendern, prüfen, exportieren |
-| `installer/` | die Setup-EXE |
+| `installer/` | der Launcher: lädt, aktualisiert und startet das Spiel |
 | `docs/` | Bauplan und Quellen |
 
 ## Selbst bauen

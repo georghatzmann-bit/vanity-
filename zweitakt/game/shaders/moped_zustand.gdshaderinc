@@ -70,7 +70,7 @@ Zu zustand(float ao, float fuge, vec3 n, vec3 dx, vec3 dy) {
 	float oben = max(n.y, 0.0); oben *= oben;
 	float nest = clamp(fuge * 1.5 + (1.0 - ao) * 0.45 - 0.10, 0.0, 1.0) + clamp(-zm.y, 0.0, 1.0);
 	float deck = z.unten * mix(1.05, 0.70, rad) + oben * fest * (0.22 + 0.55 * z.unten) + hinterrad * 0.32 + heck * 0.28 + nest * 0.55 * (0.30 + z.unten);
-	float wolke = mix(0.25, 1.80, smoothstep(0.15, 0.85, z.s.r * 0.55 + z.grob * 0.45));
+	float wolke = mix(0.25 + 0.35 * rad, 1.80 - 0.45 * rad, smoothstep(0.15, 0.85, z.s.r * 0.55 + z.grob * 0.45));
 	float lauf = mix(1.0, smoothstep(0.10, 0.75, z.s.b) * 1.25, 0.65 * smoothstep(0.35, 0.0, abs(n.y)) * fest);
 	z.staub = clamp(deck * schmutz * wolke * lauf, 0.0, 0.92);
 	// Spritzer: Tropfen aus Schlamm, dicht hinter den Raedern

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="Zweitakt.Heimsheim.Setup"/>
+  <assemblyIdentity version="1.0.0.0" name="Zweitakt.Heimsheim.Launcher"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Installation nur für den eigenen Benutzer: kein Administrator nötig -->
+        <!-- Alles nur für den eigenen Benutzer: kein Administrator nötig -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>

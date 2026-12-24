@@ -1,0 +1,119 @@
+extends RefCounted
+## REGLER der Automatik: reine Rechnung, ohne Bild und ohne Knoten (dev/test_startklar.gd spielt ihn mit erfundenen Messwerten durch).
+## startklar.gd misst, ruft einmal je Sekunde takt() und setzt um, was sich geaendert hat.
+##   Karte zu langsam      1. innere Aufloesung (bild, 0,55 bis 1)  2. einzelne teure Effekte (spar, siehe sky.gd SPAREN)  3. eine ganze Stufe tiefer
+##   Prozessor zu langsam  welt 0..4: weniger Verkehr, kuerzere Schatten, zuletzt Gras und Sichtweite (siehe WELT). Die Aufloesung bleibt dabei stehen: sie wuerde nichts helfen
+##   Luft nach oben        derselbe Weg zurueck, aber langsamer. Ging ein Schritt nach oben schief, wartet der naechste Versuch doppelt so lange
+const STUFEN := ["niedrig", "mittel", "hoch"]                ## "ultra" waehlt nur der Spieler selbst
+const BILD_MIN := .55; const BILD_GUT := .77                 ## darunter wird erst alles andere wieder hochgeholt
+const SPAR_MAX := {niedrig = 1, mittel = 3, hoch = 4}
+const VIEL := 2.2                                            ## so viel mal zu langsam: grosse Schritte
+const ANTEIL := .72                                          ## so viel der Grafikzeit haengt an der Zahl der Bildpunkte
+## Verkehr (Faktor), Schattenweite (Faktor), so viele Stufen tiefer fuer Gras, Baeume, Haeuser und Kleinkram
+const WELT := [[1.0, 1.0, 0], [.8, .8, 0], [.6, .65, 0], [.6, .6, 1], [.45, .5, 2]]
+enum {NICHTS = 0, BILD = 1, SPAR = 2, STUFE = 4, WELTSTUFE = 8}
+## Rechenkraft der Karte, RTX 3060 Ti = 1. Der laengste passende Name gilt. Laptops: KLEIN
+const KRAFT := {"rtx 2050": .33, "rtx 2060": .62, "rtx 2060 super": .7, "rtx 2070": .75, "rtx 2070 super": .86, "rtx 2080": .92, "rtx 2080 super": .97, "rtx 2080 ti": 1.15, "rtx 3050": .48, "rtx 3060": .76, "rtx 3060 ti": 1.0, "rtx 3070": 1.12, "rtx 3070 ti": 1.2, "rtx 3080": 1.5, "rtx 3080 ti": 1.65, "rtx 3090": 1.7,
+	"rtx 4050": .62, "rtx 4060": .88, "rtx 4060 ti": 1.08, "rtx 4070": 1.4, "rtx 4070 super": 1.6, "rtx 4070 ti": 1.75, "rtx 4080": 2.2, "rtx 4090": 2.8, "rtx 5050": .68, "rtx 5060": 1.05, "rtx 5060 ti": 1.25, "rtx 5070": 1.7, "rtx 5070 ti": 2.0, "rtx 5080": 2.3, "rtx 5090": 3.4,
+	"gtx 960": .24, "gtx 970": .36, "gtx 980": .42, "gtx 980 ti": .52, "gtx 1050": .19, "gtx 1050 ti": .23, "gtx 1060": .37, "gtx 1070": .5, "gtx 1070 ti": .56, "gtx 1080": .6, "gtx 1080 ti": .78, "gtx 1630": .2, "gtx 1650": .3, "gtx 1650 super": .4, "gtx 1660": .43, "gtx 1660 super": .48, "gtx 1660 ti": .49,
+	"rx 470": .33, "rx 480": .37, "rx 550": .11, "rx 560": .17, "rx 570": .35, "rx 580": .39, "rx 590": .42, "rx vega": .55, "rx 5500": .4, "rx 5600": .62, "rx 5700": .74, "rx 5700 xt": .82, "rx 6400": .24, "rx 6500": .32, "rx 6600": .66, "rx 6600 xt": .78, "rx 6650": .8, "rx 6700": .88, "rx 6700 xt": .97, "rx 6750": 1.02, "rx 6800": 1.25, "rx 6800 xt": 1.5, "rx 6900": 1.6, "rx 6950": 1.7,
+	"rx 7600": .84, "rx 7700": 1.25, "rx 7800": 1.5, "rx 7900": 2.0, "rx 9060": 1.05, "rx 9070": 1.8, "arc a310": .12, "arc a380": .2, "arc a580": .5, "arc a750": .58, "arc a770": .62, "arc b570": .6, "arc b580": .69, "mx": .13, "gt 1030": .09}
+const KLEIN := .74
+## Karten mit wenig Grafikspeicher (GB). Alles andere zaehlt als 8. Godot verraet die Groesse nicht, darum die Liste
+const WENIG := {"gtx 960": 2, "gtx 970": 4, "gtx 980": 4, "gtx 1050": 3, "gtx 1060 3gb": 3, "gtx 1060": 6, "gtx 1630": 4, "gtx 1650": 4, "gtx 1660": 6, "rtx 2050": 4, "rtx 2060": 6, "rtx 3050": 6, "rtx 4050": 6, "rx 470": 4, "rx 550": 2, "rx 560": 4, "rx 570": 4, "rx 580": 8, "rx 5500": 4, "rx 5600": 6, "rx 6400": 4, "rx 6500": 4, "arc a310": 4, "arc a380": 6, "mx": 2, "gt 1030": 2}
+## GESCHAETZTE (auf keiner echten Karte gemessene) Grafikzeit einer RTX 3060 Ti in ms, nur fuer den allerersten Start, danach zaehlt die Messung: fester Teil, je Million innerer Bildpunkte, je Million Bildpunkte auf dem Schirm (Hochrechnen, Glanz, Linse)
+const KOSTEN := {niedrig = [1.0, 1.1, .2], mittel = [1.8, 1.7, .42], hoch = [2.6, 2.3, .45]}
+
+var ziel := 60.0                                             ## Bilder pro Sekunde
+var stufe := 2; var hoechste := 2; var spar := 0; var bild := BILD_GUT; var welt := 0
+var nur_bild := false                                        ## Hauptmenue: dort nur die Aufloesung anfassen
+var engpass := ""                                            ## "" (passt) | grafik | prozessor
+var grund := ""                                              ## letzter Schritt in Worten (Protokoll)
+var _t := 0.0; var _ruhe := 0.0; var _boese_g := 0; var _boese_c := 0; var _gut_g := 0.0; var _gut_c := 0.0
+var _hoch_g := -99.0; var _hoch_c := -99.0; var _geduld_g := 5.0; var _geduld_c := 20.0; var _sperre := 0.0; var _strafe := 120.0
+
+# ------------------------------------------------------------------ Startschaetzung
+static func _suche(liste: Dictionary, karte: String) -> Variant:
+	var k := " " + karte.to_lower().replace("(tm)", "").replace("(r)", "").replace("-", " ").replace("  ", " ") + " "; var best := ""
+	for n: String in liste:
+		var i := k.find(" " + n)
+		if i >= 0 and n.length() > best.length() and (n == "mx" or k[i + 1 + n.length()] in [" ", "m", "x", "g"] or k.substr(i + 1 + n.length(), 1).is_empty()): best = n
+	return liste[best] if best != "" else null
+static func mobil(karte: String) -> bool:
+	var k := karte.to_lower(); if k.contains("laptop") or k.contains("mobile") or k.contains("max-q"): return true
+	var r := RegEx.create_from_string("\\b\\d{3,4}(m|s mobile)\\b"); return r.search(k) != null
+## Rechenkraft im Vergleich zur RTX 3060 Ti
+static func kraft(karte: String, art: int) -> float:
+	var k := karte.to_lower()
+	if art == RenderingDevice.DEVICE_TYPE_CPU or k.contains("llvmpipe") or k.contains("swiftshader") or k.contains("basic render"): return .01
+	var w: Variant = _suche(KRAFT, karte)
+	if w != null: return float(w) * (KLEIN if mobil(karte) and not k.contains("mx") else 1.0)
+	if art == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU or k.contains("intel") or k.contains("radeon(tm) graphics") or k.contains("radeon graphics"): return .16 if k.contains("780m") or k.contains("890m") or k.contains("880m") else .08
+	var m := RegEx.create_from_string("rtx\\s*(\\d)0\\d0").search(k); if m and int(m.get_string(1)) >= 6: return 1.2          # neuer als diese Liste
+	return .5
+static func speicher_gb(karte: String) -> int: var w: Variant = _suche(WENIG, karte); return 8 if w == null else int(w)
+static func zielbild(hertz: float, grenze := 0) -> float: var z := clampf(hertz, 60.0, 120.0); return minf(z, float(grenze)) if grenze > 0 else z
+static func kosten(st: String, px: Vector2i, b: float) -> float: var mp := float(px.x) * float(px.y) / 1e6; return KOSTEN[st][0] + KOSTEN[st][1] * mp * b * b + KOSTEN[st][2] * mp
+## Beim ersten Start: Karte + Bildschirm + Speicher -> {stufe, bild, hoechste}. Lieber etwas zu vorsichtig, der Regler geht von selbst hoeher.
+static func schaetzen(karte: String, art: int, px: Vector2i, hertz: float) -> Dictionary:
+	var k := kraft(karte, art); var gb := speicher_gb(karte); if px.x * px.y < 100000: px = Vector2i(1920, 1080)
+	var deckel := 2 if gb >= 6 else (1 if gb >= 4 else 0); var start := mini(deckel, 2 if k >= .72 else (1 if k >= .28 else 0)); var mp := float(px.x) * float(px.y) / 1e6
+	var platz := 1000.0 / minf(zielbild(hertz), 90.0 if k >= .72 else 75.0) * .85 * k          # so viele ms duerfte die 3060 Ti dafuer brauchen
+	for i in range(start, -1, -1):
+		var c: Array = KOSTEN[STUFEN[i]]; var frei := (platz - float(c[0]) - float(c[2]) * mp) / float(c[1]); var b := clampf(sqrt(maxf(frei, 0.0) / mp), 0.0, 1.0)
+		if b >= .67 or b >= BILD_MIN and b * b * mp >= (1.6 if i == 2 else .85) or i == 0:          # niedrig sieht deutlich schlichter aus: vorher lieber etwas groeber rechnen
+			return {stufe = STUFEN[i], bild = snappedf(clampf(b, BILD_MIN, 1.0), .01), hoechste = STUFEN[deckel]}
+	return {stufe = "niedrig", bild = .7, hoechste = "niedrig"}
+
+# ------------------------------------------------------------------ Regeln
+func setze(d: Dictionary) -> void:
+	hoechste = maxi(0, STUFEN.find(str(d.get("hoechste", "hoch")))); stufe = clampi(STUFEN.find(str(d.get("stufe", "mittel"))), 0, hoechste); bild = clampf(float(d.get("bild", BILD_GUT)), BILD_MIN, 1.0); spar = clampi(int(d.get("spar", 0)), 0, SPAR_MAX[STUFEN[stufe]]); welt = clampi(int(d.get("welt", 0)), 0, WELT.size() - 1); neu()
+func stand() -> Dictionary: return {stufe = STUFEN[stufe], hoechste = STUFEN[hoechste], bild = bild, spar = spar, welt = welt}
+## Alles Gemessene vergessen (nach Laden, Pause, Umstellen)
+func neu(ruhe := 0.0) -> void: _ruhe = maxf(_ruhe, ruhe); _boese_g = 0; _boese_c = 0; _gut_g = 0.0; _gut_c = 0.0
+
+## Eine Messung (etwa 1 s): Bildzeit, Grafikzeit, Prozessorzeit, jeweils der mittlere Wert in ms. Einzelne Haenger zaehlen so nicht.
+## Rueckgabe: was sich geaendert hat (BILD | SPAR | STUFE | WELTSTUFE)
+func takt(sek: float, ms: float, gpu: float, cpu: float) -> int:
+	_t += sek; _ruhe -= sek; var b := 1000.0 / ziel; var fehlt := ms > b * 1.07
+	if gpu <= .01: gpu = ms if fehlt and cpu < ms * .75 else minf(ms, b) * .75          # die Karte misst nicht: was der Prozessor nicht erklaert, ist Grafik
+	var g := gpu > b * .95 or fehlt and gpu > b * .78; var c := cpu > b * .95 or fehlt and cpu > b * .78
+	engpass = ("grafik" if gpu >= cpu else "prozessor") if g and c else ("grafik" if g else ("prozessor" if c else ""))
+	_boese_g = _boese_g + 1 if g and (gpu >= cpu or gpu > b * .95) else 0; _boese_c = _boese_c + 1 if c else 0
+	_gut_g = _gut_g + sek if gpu < b * .70 and (not fehlt or c) else 0.0; _gut_c = _gut_c + sek if cpu < b * .52 and not fehlt else 0.0
+	if _ruhe > 0.0: return NICHTS
+	if _boese_g >= (1 if gpu > b * 1.6 else 2): return _weniger_grafik(ms, gpu, b)
+	if nur_bild: return NICHTS
+	if _boese_c >= 3: return _weniger_welt(ms, cpu)
+	if _gut_g >= _geduld_g: var r := _mehr_grafik(gpu, b); if r != NICHTS: return r
+	if _gut_c >= _geduld_c and welt > 0:
+		welt -= 1; _hoch_c = _t; grund = "Prozessor hat Luft (%.1f ms)" % cpu; neu(4.0); return WELTSTUFE
+	return NICHTS
+
+func _weniger_grafik(ms: float, gpu: float, b: float) -> int:
+	if _t - _hoch_g < 15.0: _geduld_g = minf(_geduld_g * 2.0, 160.0)                                   # der letzte Schritt nach oben war zu viel
+	_hoch_g = -99.0; grund = "Grafik zu langsam (%.1f von %.1f ms)" % [gpu, b]; var knapp := ms > 1000.0 / 72.0 or ziel <= 60.5
+	var u := BILD_MIN if knapp else (.62 if ms > 1000.0 / 90.0 else .68)                                                                  # ab 72 Bildern pro Sekunde nicht das ganze Bild opfern, ab 90 noch weniger
+	if bild > u + .005:
+		var s := sqrt(maxf(bild * bild * (1.0 - (1.0 - b * .84 / gpu) / ANTEIL), 0.0)); bild = snappedf(maxf(u, clampf(s, bild - (.45 if gpu > b * VIEL else (.16 if gpu > b * 1.5 else .08)), bild - .02)), .01); neu(2.0); return BILD
+	if nur_bild: return NICHTS
+	if gpu > b * VIEL and knapp and stufe > 0: spar = SPAR_MAX[STUFEN[stufe]]                          # einzelne Effekte retten das nicht mehr: gleich die naechste Stufe
+	if spar < (SPAR_MAX[STUFEN[stufe]] if knapp else mini(2, SPAR_MAX[STUFEN[stufe]])): spar += 1; neu(3.0); return SPAR
+	if knapp and stufe > 0:
+		if _sperre > 0.0: _strafe = minf(_strafe * 2.0, 1800.0)
+		stufe -= 1; spar = 0; bild = BILD_GUT if gpu < b * VIEL else .6; _sperre = _t + _strafe; neu(8.0); return STUFE | BILD
+	return NICHTS
+func _mehr_grafik(gpu: float, b: float) -> int:
+	var was := NICHTS; var bis := BILD_GUT if spar > 0 else 1.0
+	if bild < bis - .005:
+		var s := minf(bis, bild + .04); if gpu * (1.0 + ANTEIL * (s * s / (bild * bild) - 1.0)) < b * .84: bild = snappedf(s, .01); was = BILD
+	elif spar > 0:
+		if gpu * 1.12 < b * .84: spar -= 1; was = SPAR
+	elif stufe < hoechste and _t > _sperre and gpu < b * .60: stufe += 1; spar = 0; bild = BILD_GUT; was = STUFE | BILD
+	if was == NICHTS: return was
+	_hoch_g = _t; grund = "Grafik hat Luft (%.1f von %.1f ms)" % [gpu, b]; neu(8.0 if was & STUFE else 2.0); return was
+func _weniger_welt(ms: float, cpu: float) -> int:
+	if _t - _hoch_c < 40.0: _geduld_c = minf(_geduld_c * 2.0, 600.0)
+	_hoch_c = -99.0; var knapp := ms > 1000.0 / 58.0
+	if welt >= (WELT.size() - 1 if knapp else 2): return NICHTS                                        # fuer 120 statt 90 Bilder die Stadt nicht leer raeumen
+	welt += 1; grund = "Prozessor zu langsam (%.1f ms)" % cpu; neu(4.0); return WELTSTUFE

@@ -1,4 +1,4 @@
-// Kleiner JSON-Leser und -Schreiber. Das Setup ist eine einzelne EXE ohne Zusatz-DLLs, darum kein fremdes Paket.
+// Kleiner JSON-Leser und -Schreiber. Der Launcher ist eine einzelne EXE ohne Zusatz-DLLs, darum kein fremdes Paket.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

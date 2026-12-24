@@ -19,7 +19,7 @@ FONT = [f for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", *glo
 
 
 def basis(w):
-    """Bauplan einer Figur: weitere Personen (z. B. Werkstatt-Leute) nennen in KLEID[w]["basis"] ihr Muster "fahrer" oder "leonie" """
+    """Bauplan einer Figur: weitere Personen (z. B. Werkstatt-Leute) nennen in KLEID[w]["basis"] ihr Muster "fahrer" (Leder, Stiefel) oder "nylon" (Nylonblouson, Turnschuhe) """
     return KLEID.get(w, {}).get("basis", w)
 
 
@@ -191,8 +191,8 @@ def jacke_fahrer(m, gew, w="fahrer"):
     bl.alb = SRGB(bl.alb); bl.sichern(); return bl
 
 
-# ================================================================ Leonies Bomberjacke: Nylon-Satin mit Strickbund
-def jacke_leonie(m, gew, w="leonie"):
+# ================================================================ Bomberjacke: Nylon-Satin mit Strickbund
+def jacke_nylon(m, gew, w):
     W = KLEID[w]["jacke"]["W"]; bl = Blatt(m, w, "jacke", dict(vr=(.01, .56, 0), vl=(.01 + W / 2, .56, 0), hl=(.625, .56, 0), hr=(.625 + W / 2, .56, 0), al=(.01, .005, 0), ar=(.52, .005, 0), kr=(.01, 1.186, 0)), 1.24, 2048, gew, HAENDE + ["head"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; L = i["aermel"]; rh = i["ribh"]
     rumpf, arm, kr = bl.teil("vl", "vr", "hl", "hr"), bl.teil("al", "ar"), bl.teil("kr"); farbe = np.array([.030, .105, .100]); aer = np.array([.030, .105, .100]); creme = np.array([.66, .60, .48])
     bl.alb[:] = farbe; r = rausch(U.shape, 70, 4, 4); bl.alb *= (1 + .07 * r)[..., None]; bl.rau[:] = .66 + .05 * r
@@ -212,7 +212,7 @@ def jacke_leonie(m, gew, w="leonie"):
 
 # ================================================================ Jeans
 def jeans(m, w, gew):
-    bl = Blatt(m, w, "hose", dict(vr=(.01, .01, 0), vl=(.335, .01, 0), hl=(.66, .01, 0), hr=(1.03, .01, 0)), 1.40, 2048, gew, ARME + ["head", "neck_01", "upperarm_l", "upperarm_r"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; Lg = i["L"]; hell = basis(w) == "leonie"
+    bl = Blatt(m, w, "hose", dict(vr=(.01, .01, 0), vl=(.335, .01, 0), hl=(.66, .01, 0), hr=(1.03, .01, 0)), 1.40, 2048, gew, ARME + ["head", "neck_01", "upperarm_l", "upperarm_r"]); P, i = bl.P, bl.info; U, Vv = bl.U, bl.Vv; Lg = i["L"]; hell = basis(w) == "nylon"
     vorn, hint = bl.teil("vl", "vr"), bl.teil("hl", "hr"); blau = np.array([.060, .110, .205]) if hell else np.array([.022, .036, .072]); weiss = np.array([.34, .43, .56]) if hell else np.array([.115, .165, .26]); r = rausch(U.shape, 60, 6, 5); streif = cv2.GaussianBlur(rausch(U.shape, 3, 8), (1, 91), 0, sigmaY=18); streif /= streif.std()
     kn = i["vk"]; oben = i["vc"]; Ub = np.where(vorn, U / .24, U / .29); g = bl.tex(np.stack([bl.hohl(bl.X0, bl.hn(bl.X0)), bl.hohl(bl.X1, bl.hn(bl.X1))], 1)); grat = np.clip(-g[..., 1], 0, 1.3)
     aus = vorn * (.80 * np.exp(-((Ub - .52) / .30) ** 2) * (.75 * np.exp(-((Vv - (oben - .07)) / .16) ** 2) + .85 * np.exp(-((Vv - kn - .02) / .11) ** 2) + .25)) + hint * (.55 * np.exp(-((Ub - .55) / .30) ** 2) * np.exp(-((Vv - (oben + .06)) / .12) ** 2) + .30 * np.exp(-((Ub - .5) / .3) ** 2) * np.exp(-((Vv - kn) / .10) ** 2) + .12)
@@ -248,7 +248,7 @@ def kapuze_b(m, w, gew):
 # ================================================================ Haut
 def hautbilder(m, w, F, FT):
     """Kopf + Haende aus dem 2048er-MakeHuman-Bild neu anordnen (Kopf ca. 1.45x), Farbe veredeln -> neue UV je Ecke"""
-    src = SYS + ("/skins/young_caucasian_female/young_lightskinned_female_diffuse.png" if basis(w) == "leonie" else "/skins/young_caucasian_male/young_lightskinned_male_diffuse.png"); A = np.asarray(Image.open(src).convert("RGB"), np.float32) / 255; vt = m.base["vt"]; R = 2048
+    src = SYS + ("/skins/young_caucasian_female/young_lightskinned_female_diffuse.png" if basis(w) == "nylon" else "/skins/young_caucasian_male/young_lightskinned_male_diffuse.png"); A = np.asarray(Image.open(src).convert("RGB"), np.float32) / 255; vt = m.base["vt"]; R = 2048
     # Quellfelder (u0, v0, u1, v1) -> Zielfelder (Pixel x, y von oben, Breite, Hoehe)
     feld = [((.635, .145, 1.0, .830), (0, 0, 1092, 2048)), ((.355, .000, .565, .205), (1100, 0, 940, 918)), ((.565, .000, .775, .205), (1100, 926, 940, 918)), ((.755, .005, .930, .142), (1100, 1852, 240, 188)), ((.000, .540, .160, .640), (1350, 1852, 300, 188)), ((.250, .860, .515, .995), (1660, 1852, 380, 188))]
     out = np.zeros((R, R, 3), np.float32) + A[1000, 1000]; ziel = np.zeros((len(vt), 2)); ok = np.zeros(len(vt), bool)
@@ -257,19 +257,19 @@ def hautbilder(m, w, F, FT):
     # 3D-Lage in den Bildraum rastern -> anatomische Masken
     f3 = [(f[0], f[a], f[a + 1]) for f in F for a in range(1, len(f) - 1)]; t3 = [(f[0], f[a], f[a + 1]) for f in FT for a in range(1, len(f) - 1)]; f3, t3 = np.array(f3), np.array(t3); im, mk = raster(ziel[t3], m.V[f3], R); im = fuellen(im, mk); out = fuellen(np.clip(out, 0, 1), cv2.dilate(mk.astype(np.uint8), np.ones((9, 9))) > 0); e = (m.joints["joint-l-eye"] + m.joints["joint-r-eye"]) / 2; x, y, z = im[..., 0], im[..., 1] - e[1], im[..., 2] - e[2]; kopf = np.zeros((R, R), bool); kopf[:, :1096] = True
     out = np.clip(out, 0, 1); lin = out ** 2.2; lum = lin.mean(2, keepdims=True)
-    lin = lin * (np.array([.98, .80, .68]) if basis(w) == "leonie" else np.array([.86, .68, .56]))                         # waermer, weniger blass
+    lin = lin * (np.array([.98, .80, .68]) if basis(w) == "nylon" else np.array([.86, .68, .56]))                         # waermer, weniger blass
     g = lambda cx, cy, cz, rx, ry, rz: np.exp(-(((np.abs(x) - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2)) * kopf
     rt = .38 * g(.042, -.005, -.042, .020, .05, .016) + .34 * g(0, .025, -.040, .013, .03, .014) + .16 * g(.0, .01, -.095, .02, .04, .012); lin *= 1 - rt[..., None] * np.array([.02, .34, .32])  # Wangen, Nase, Kinn
-    li = g(0, .010, -.0745, .0235, .03, .0072); lin *= 1 - (li * (.55 if basis(w) == "leonie" else .28))[..., None] * np.array([.12, .62, .52])       # Lippen
+    li = g(0, .010, -.0745, .0235, .03, .0072); lin *= 1 - (li * (.55 if basis(w) == "nylon" else .28))[..., None] * np.array([.12, .62, .52])       # Lippen
     lid = g(.031, .0, .008, .017, .03, .006); lin *= 1 - .25 * lid[..., None] * np.array([.6, .9, .9])
-    if basis(w) == "leonie":  # Sommersprossen
+    if basis(w) == "nylon":  # Sommersprossen
         rg = np.random.default_rng(5); so = np.zeros((R, R), np.float32); wo = np.clip(1.3 * g(.024, .0, -.030, .026, .05, .014) + .9 * g(0, .02, -.022, .014, .04, .014), 0, 1); p = np.argwhere(wo > .15); p = p[rg.random(len(p)) < wo[p[:, 0], p[:, 1]] * .0026]
         for (j, i) in p: cv2.circle(so, (int(i), int(j)), int(rg.integers(1, 4)), float(rg.uniform(.25, .9)), -1, cv2.LINE_AA)
         so = gaussian_filter(so, 1.1); lin *= 1 - so[..., None] * np.array([.22, .40, .50])
     else:  # Bartschatten
         ba = glatt(-.055, -.085, z) * glatt(-.10, -.02, y) * kopf * (1 - np.clip(li * 1.6, 0, 1)); st = np.clip(.5 + .25 * rausch((R, R), 2, 3), 0, 1); lin *= 1 - (.26 * ba * (.45 + .55 * st))[..., None] * np.array([1, .92, .80])
     # Kopfhaut in Haarfarbe
-    hl = haarlinie(im - e); ha = gaussian_filter(np.where(kopf, glatt(-.03, .09, hl + .030 * rausch((R, R), 9, 4, 2)), 0).astype(np.float32), 2); hc = (np.array([.030, .017, .011]) if basis(w) == "leonie" else np.array([.026, .016, .011])) * (.8 + .4 * rausch((R, R), 3, 2, 5))[..., None]; lin = lin * (1 - .95 * ha[..., None]) + hc * (.95 * ha)[..., None]
+    hl = haarlinie(im - e); ha = gaussian_filter(np.where(kopf, glatt(-.03, .09, hl + .030 * rausch((R, R), 9, 4, 2)), 0).astype(np.float32), 2); hc = (np.array([.030, .017, .011]) if basis(w) == "nylon" else np.array([.026, .016, .011])) * (.8 + .4 * rausch((R, R), 3, 2, 5))[..., None]; lin = lin * (1 - .95 * ha[..., None]) + hc * (.95 * ha)[..., None]
     pore = rausch((R, R), 4, 21) * .5 + rausch((R, R), 9, 22) * .5; lin *= (1 + .022 * pore)[..., None]; bild(f"{TEX}/{w}_haut_a.jpg", np.clip(lin, 0, 1) ** (1 / 2.2), 94)
     # Feinrelief (Lippenfurchen, Poren, Lidfalten) aus der Bildhelligkeit
     hh = gaussian_filter(lum[..., 0] ** .5, .8) - gaussian_filter(lum[..., 0] ** .5, 9); hh = np.clip(hh, -.06, .06) * (1 - ha) * .0035 + .00005 * pore * (1 - ha); gy, gx = np.gradient(hh, .00019); no = np.stack([-gx, gy, np.ones_like(gx)], 2); no /= np.linalg.norm(no, axis=2, keepdims=True); bild(f"{TEX}/{w}_haut_n.jpg", no * .5 + .5, 92)
@@ -282,9 +282,11 @@ def haarlinie(p):
 
 
 # ================================================================ Haare (figuren_haare.py)
+def frisur(w): return KLEID.get(w, {}).get("haar", "fahrer" if basis(w) == "fahrer" else "lang")
+
 def haar(m, w, kleider=(), helm_unten=None):
     """-> Netz; kleider: Liste (v, f), auf denen offene Haare aufliegen"""
-    if KLEID.get(w, {}).get("haar", basis(w)) == "leonie": r = HA.leonie(m, haarlinie, list(kleider), lambda P: koerpergewichte(m)(P)[:, [m.bi[b] for b in ARME]].sum(1) > .3, helm_unten)
+    if frisur(w) == "lang": r = HA.lang(m, haarlinie, list(kleider), lambda P: koerpergewichte(m)(P)[:, [m.bi[b] for b in ARME]].sum(1) > .3, helm_unten)
     else: r = HA.fahrer(m, haarlinie)
     r["mat"] = "haar"; return r
 
@@ -303,7 +305,7 @@ def stoffhuelle(w, name):
 def haarprobe(w):
     """Nur Haare neu bauen (ca. 20 s) -> $ZT_FIG/haar_<wer>.glb + tex/haar.png; ansehen mit dev/figuren_studio.gd und HAAR=1"""
     haarbild(); m = Mensch(SPEC[w]); s = Szene(m); kl = [stoffhuelle(w, "jacke")]; s.netz("haar_offen", [haar(m, w, kl)])
-    if basis(w) == "leonie": s.netz("haar_helm", [haar(m, w, kl, -.108)])
+    if frisur(w) == "lang": s.netz("haar_helm", [haar(m, w, kl, -.108)])
     s.export(f"{S}/haar_{w}.glb")
 
 
@@ -314,7 +316,7 @@ def ecken(m, res=None):
 
 def brauen(m, w):
     """Echte Haar-Geometrie der Brauen flach in eine Alphakarte rastern, Karte liegt auf der Haut"""
-    q = m.proxy(f"{DL}/eyebrows01/eyebrows/mindfront_eyebrows_{'04' if w == 'leonie' else '05'}/mindfront_eyebrows_{'04' if w == 'leonie' else '05'}.mhclo"); v = q["v"]; f = np.array([(a[0], a[i], a[i + 1]) for a in q["f"] for i in range(1, len(a) - 1)]); R = (512, 160); A = np.zeros((R[1] * 2, R[0]), np.float32); V = m.V[:m.nb]; P, N = wolke(V, m.bf); T = cKDTree(P); out = []
+    q = m.proxy(f"{DL}/eyebrows01/eyebrows/mindfront_eyebrows_05/mindfront_eyebrows_05.mhclo"); v = q["v"]; f = np.array([(a[0], a[i], a[i + 1]) for a in q["f"] for i in range(1, len(a) - 1)]); R = (512, 160); A = np.zeros((R[1] * 2, R[0]), np.float32); V = m.V[:m.nb]; P, N = wolke(V, m.bf); T = cKDTree(P); out = []
     for k, sg in enumerate((-1, 1)):
         fs = f[(np.sign(v[f].mean(1)[:, 0]) == sg)]; p = v[np.unique(fs)]; x0, x1 = np.abs(p[:, 0]).min() - .003, np.abs(p[:, 0]).max() + .003; z0, z1 = p[:, 2].min() - .003, p[:, 2].max() + .003; a = np.stack([(np.abs(v[:, 0]) - x0) / (x1 - x0), (v[:, 2] - z0) / (z1 - z0)], 1); im, mk = raster(a[fs], np.ones((len(fs), 3, 1)), (R[0] * 3, R[1] * 3)); A[k * R[1]:(k + 1) * R[1]] = cv2.resize(mk.astype(np.float32), R, interpolation=cv2.INTER_AREA)
         def fn(s, t):
@@ -368,7 +370,7 @@ def helm_bild(w, art, h):
         for o, b, f in ((.0, .017, tk), (.026, .0045, ock), (.036, .0025, tk)): c = c * (1 - wk(np.abs(x) - o, b)) + f * wk(np.abs(x) - o, b)
         ku = z + .072 + .02 * np.cos(az); 
         for o, f in ((.0, tk), (.010, ock)): c = c * (1 - wk(ku - o, .0035)) + f * wk(ku - o, .0035)
-        txt = [("LEONIE", -.050, -.046, .046, tk)]
+        txt = [("ZWEITAKT", -.050, -.0385, .056, tk)]
     for t, y0, z0, b, f in txt:
         fo = ImageFont.truetype(FONT[0], 160); bb = fo.getbbox(t); T = Image.new("L", (bb[2] - bb[0] + 8, bb[3] - bb[1] + 8)); ImageDraw.Draw(T).text((4 - bb[0], 4 - bb[1]), t, 255, font=fo); T = np.asarray(T, np.float32) / 255; hh = b * T.shape[0] / T.shape[1]
         for sg in (-1, 1): u = (sg * (y - y0)) / b + .5; v = .5 - (z - z0) / hh; s = cv2.remap(T, (u * T.shape[1]).astype(np.float32), (v * T.shape[0]).astype(np.float32), cv2.INTER_AREA if False else cv2.INTER_LINEAR, borderValue=0) * (sg * x > .05); s = gaussian_filter(s, .7)[..., None]; c = c * (1 - s) + f * s
@@ -510,18 +512,18 @@ def bau(w):
     if not os.path.exists(TEX + "/auge_a.jpg"): augenbild()
     m = Mensch(SPEC[w]); gew = koerpergewichte(m); V, W, NV = m.V[:m.nb], m.W[:m.nb], normalen(m.V[:m.nb], np.array(m.bf)); p0 = Pose(m); ruhe_normalen(m, p0); p1 = sitzpose(m, basis(w)); s = Szene(m); nz = m.bones["neck_01"]["head"][2]; e = (m.joints["joint-l-eye"] + m.joints["joint-r-eye"]) / 2; kc = e + [0, -.088, .012]; MO = list(MORPHS)
     # --- Kleidung
-    bj = (jacke_fahrer if basis(w) == "fahrer" else jacke_leonie)(m, gew, w); bh = jeans(m, w, gew); bk = kapuze_b(m, w, gew); print("Kleidung fertig")
+    bj = (jacke_fahrer if basis(w) == "fahrer" else jacke_nylon)(m, gew, w); bh = jeans(m, w, gew); bk = kapuze_b(m, w, gew); print("Kleidung fertig")
     def kleid(bl, name, mat, wulst, wind):
         d = p1.unskin(bl.v1, bl.W); mm = [dict(v=bl.v0, f=bl.f, uvc=bl.uvc, W=bl.W, mat=mat, col=wind(bl.v0), mo=dict(sitz=d))]; q, x1 = saumwulst(bl, *wulst); T = cKDTree(bl.v0); i = T.query(q["v"])[1]; ww = bl.W[i]; q.update(W=ww, mat=mat, col=wind(q["v"]), mo=dict(sitz=p1.unskin(x1, ww))); q.pop("n"); mm.append(q); s.netz(name, mm, ["sitz"])
     P = bj.P; ring = lambda a, b: np.r_[a, b[::-1]]; hem = bj.v0[:, 2].min(); wj = lambda v: np.stack([np.clip(glatt(hem + .22, hem, v[:, 2]) * .8 + .22 * (np.abs(v[:, 0]) > .27), 0, 1), 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]], 1)
-    kleid(bj, "jacke", "jacke", ([(np.r_[P["vl"][0][::-1], P["hl"][0], P["hr"][0][::-1], P["vr"][0]], False), (P["al"][-1], True), (P["ar"][-1], True), (P["kr"][-1], False)], .0034 if basis(w) == "leonie" else .0024), wj); P = bh.P
+    kleid(bj, "jacke", "jacke", ([(np.r_[P["vl"][0][::-1], P["hl"][0], P["hr"][0][::-1], P["vr"][0]], False), (P["al"][-1], True), (P["ar"][-1], True), (P["kr"][-1], False)], .0034 if basis(w) == "nylon" else .0024), wj); P = bh.P
     kleid(bh, "hose", "hose", ([(ring(P["v" + q][0], P["h" + q][0]), True) for q in "lr"], .0022), lambda v: np.stack([.30 * glatt(.45, .1, v[:, 2]), 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]], 1))
-    P = bk.P["k"]; q, _ = saumwulst(bk, [(P[:, 0], False), (P[:, -1], False)], .0042); q["W"] = bk.W[cKDTree(bk.v0).query(q["v"])[1]]; q["mat"] = "kapuze"; q.pop("n"); wk = lambda v: np.stack([glatt(.02, .22, nz + .04 - v[:, 2]) * .9, 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]], 1); b = bib(m, .0065, huelle(m, .010 if basis(w) == "leonie" else .002)); b["mat"] = "kapuze"; b["col"] = wk(b["v"]) * [0, 1, 1, 1]
+    P = bk.P["k"]; q, _ = saumwulst(bk, [(P[:, 0], False), (P[:, -1], False)], .0042); q["W"] = bk.W[cKDTree(bk.v0).query(q["v"])[1]]; q["mat"] = "kapuze"; q.pop("n"); wk = lambda v: np.stack([glatt(.02, .22, nz + .04 - v[:, 2]) * .9, 0 * v[:, 0], 0 * v[:, 0], 1 + 0 * v[:, 0]], 1); b = bib(m, .0065, huelle(m, .010 if basis(w) == "nylon" else .002)); b["mat"] = "kapuze"; b["col"] = wk(b["v"]) * [0, 1, 1, 1]
     # Socken
     so = [f for f in m.bf if (V[f][:, 2] > .035).all() and (V[f][:, 2] < .20).all() and (np.abs(V[f][:, 0]) > .05).all()]; u = np.unique(so); mp = -np.ones(m.nb, int); mp[u] = np.arange(len(u)); sk = dict(v=V[u] + NV[u] * .0025, f=mp[np.array(so)], uv=np.stack([V[u][:, 0] + .5, V[u][:, 2] + .3], 1), W=vier(W[u]), mat="kapuze", col=np.tile([0, 0, 0, 1.], (len(u), 1)))
     # Abgelegte Kapuze nur auf Wunsch (KLEID[w]["kapuze"]): stiess unter dem Jackenkragen durch
     s.netz("kapuze", ([dict(v=bk.v0, f=bk.f, uvc=bk.uvc, W=bk.W, mat="kapuze", col=wk(bk.v0)), dict(q, col=wk(q["v"]))] if KLEID[w].get("kapuze") else []) + [b, sk])
-    # --- Kopf (+ Haende bei Leonie)
+    # --- Kopf (+ Haende, wenn keine Handschuhe)
     hk = W[:, m.bi["head"]] + W[:, m.bi["neck_01"]]; kf = [i for i, f in enumerate(m.bf) if (V[f][:, 2] > nz - .055).all() and (np.abs(V[f][:, 0]) < .115).all() and (hk[f] > .12).any()]; hs = KLEID[w].get("handschuhe", basis(w) == "fahrer"); hf = [] if hs else handflaechen(m); al = kf + hf + (handflaechen(m) if hs else []); ziel = hautbilder(m, w, [m.bf[i] for i in al], [m.bft[i] for i in al]); ii = kf + hf; F = np.array([m.bf[i] for i in ii]); FT = np.array([m.bft[i] for i in ii]); u = np.unique(F); mp = -np.ones(m.nb, int); mp[u] = np.arange(len(u)); D = {k: m.gesicht(MORPHS[k]) for k in MO}
     teile = [dict(v=V[u], f=mp[F], uvc=ziel[FT], W=vier(W[u]), mat="haut", mo={k: V[u] + m.dwelt(D[k][u]) for k in MO})]; kw = np.zeros((1, len(m.order))); kw[0, m.bi["head"]] = 1
     def anhang(a, mat, mo=None, **x): a = dict(a, W=np.repeat(kw, len(a["v"]), 0), mat=mat, **x); a["mo"] = mo or {}; teile.append(a)
@@ -541,7 +543,7 @@ def bau(w):
         h = T_.helm(art); helm_bild(w, art, h); lack = "helm_" + art; X = [farbig(h["rand"], *(gummi if art == "integral" else ((.075, .036, .018), .6))), farbig(h["futter"], *stoff_)] + ([farbig(h["knopf"], *chrom)] if "knopf" in h else []); s.netz("helm_" + art, [kopfteil(h["lack"], lack), kopfteil(verein_c(*X), "teile")] + ([kopfteil(h["visier"], "visier")] if "visier" in h else []))
         if art == "jet": b = T_.brille(T_.jet_r); s.netz("brille", [kopfteil(verein_c(farbig(b["rahmen"], (.070, .034, .018), .5), farbig(b["band"], (.028, .024, .021), .9)), "teile"), kopfteil(b["glas"], "glas")])
     # --- Haare
-    if KLEID[w].get("haar", basis(w)) == "leonie":
+    if frisur(w) == "lang":
         kl = [(bj.v0, bj.f)]; s.netz("haar_offen", [haar(m, w, kl)]); s.netz("haar_helm", [haar(m, w, kl, -.108)])
     else: s.netz("haar_offen", [haar(m, w)])
     s.export(f"{ZIEL}/{w}.glb")

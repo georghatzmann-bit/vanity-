@@ -1,15 +1,13 @@
 #!/bin/bash
-# Baut das Setup: dist/ZWEITAKT-Heimsheim-Setup.exe (eine Datei, laeuft auf jedem Windows 10/11 ohne Zusatzprogramme).
-# Aufruf: tools/make_installer.sh [manifest.json] [--aus=DATEI]     Vorgabe: dist/paket/manifest.json (kommt aus tools/make_paket.sh)
+# Baut den Launcher: dist/ZWEITAKT-Launcher.exe (eine Datei, rund 2 MB, laeuft auf jedem Windows 10/11 ohne Zusatzprogramme).
+# Aufruf: tools/make_installer.sh [--aus=DATEI] [--version=X.Y.Z]     Vorgabe fuer die Version: "launcher" in installer/paket.json
+# Der Launcher kennt nur die feste Adresse aus installer/paket.json, nicht die Version des Spiels. Er wird VOR der Ablage gebaut (danach: tools/ablage.py ... --launcher=dist/ZWEITAKT-Launcher.exe).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-WURZEL=$PWD; MANIFEST=$WURZEL/dist/paket/manifest.json; AUS=$WURZEL/dist/ZWEITAKT-Heimsheim-Setup.exe
-for a in "$@"; do case "$a" in --aus=*) AUS=$(realpath -m "${a#--aus=}");; -*) echo "Unbekannter Schalter: $a" >&2; exit 2;; *) MANIFEST=$(realpath "$a");; esac; done
-if [ ! -f "$MANIFEST" ]; then
-  echo "ACHTUNG: $MANIFEST fehlt. Das Setup kennt dann kein Paket und kann nur entfernen. Erst tools/make_paket.sh laufen lassen." >&2
-  MANIFEST=$WURZEL/installer/setup/manifest.leer.json
-fi
-PY=${PYTHON:-python3}; VERSION=$("$PY" -c 'import json,re,sys; v=json.load(open(sys.argv[1],encoding="utf-8")).get("version","1.0.0"); print(v if re.fullmatch(r"\d+(\.\d+){1,3}",v) else "1.0.0",end="")' "$MANIFEST")
+WURZEL=$PWD; ANGABEN=$WURZEL/installer/paket.json; AUS=$WURZEL/dist/ZWEITAKT-Launcher.exe; PY=${PYTHON:-python3}; VERSION=
+for a in "$@"; do case "$a" in --aus=*) AUS=$(realpath -m "${a#--aus=}");; --version=*) VERSION=${a#--version=};; *) echo "Unbekannter Schalter: $a" >&2; exit 2;; esac; done
+[ -n "$VERSION" ] || VERSION=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8"))["launcher"],end="")' "$ANGABEN")
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Die Version des Launchers sieht falsch aus: $VERSION" >&2; exit 1; }
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 # WPF braucht das WindowsDesktop-SDK. Das SDK von Microsoft hat es immer, das aus Ubuntu nicht.
@@ -25,8 +23,8 @@ if [ -z "$DOTNET" ]; then
   tar xzf "$T/sdk.tgz" -C "$SDK_ORDNER"; DOTNET=$SDK_ORDNER/dotnet
 fi
 P() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }      # Git-Bash unter Windows
-# --no-incremental: sonst bliebe bei einer aelteren manifest.json die vorige im Setup stecken
-"$DOTNET" build "$(P "$WURZEL/installer/setup/ZweitaktSetup.csproj")" -c Release --no-incremental -v q -clp:NoSummary "-p:ManifestDatei=$(P "$MANIFEST")" "-p:Version=$VERSION"
-mkdir -p "$(dirname "$AUS")"; cp -f "$WURZEL/installer/setup/bin/Release/net48/ZWEITAKT-Heimsheim-Setup.exe" "$AUS"
-"$PY" -c 'import sys; b=[open(p,"rb").read() for p in sys.argv[1:]]; sys.exit(b[0] not in b[1])' "$MANIFEST" "$AUS" || { echo "FEHLER: Die manifest.json steckt nicht im Setup." >&2; exit 1; }
-echo "fertig: $AUS, Version $VERSION, $(($(wc -c < "$AUS") / 1000)) KB"
+"$DOTNET" build "$(P "$WURZEL/installer/setup/ZweitaktSetup.csproj")" -c Release --no-incremental -v q -clp:NoSummary "-p:Version=$VERSION"
+mkdir -p "$(dirname "$AUS")"; cp -f "$WURZEL/installer/setup/bin/Release/net48/ZWEITAKT-Launcher.exe" "$AUS"
+"$PY" -c 'import sys; b=[open(p,"rb").read() for p in sys.argv[1:]]; sys.exit(b[0] not in b[1])' "$ANGABEN" "$AUS" || { echo "FEHLER: Die Angaben aus paket.json stecken nicht im Launcher." >&2; exit 1; }
+G=$(wc -c < "$AUS"); [ "$G" -le 4000000 ] || { echo "FEHLER: Der Launcher ist mit $((G / 1000)) KB zu gross (hoechstens 4000 KB)." >&2; exit 1; }
+echo "fertig: $AUS, Version $VERSION, $((G / 1000)) KB"

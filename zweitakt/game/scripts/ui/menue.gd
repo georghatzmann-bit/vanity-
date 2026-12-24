@@ -8,11 +8,11 @@ func bauen() -> void:
 	grundriss(); var r := B.reihe(40); r.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(r); _links = B.spalte(0); _links.custom_minimum_size.x = 640; r.add_child(_links); r.add_child(B.fuell())
 	_platz = B.luft(150, 520); _links.add_child(_platz); _logo = Logo.new(112, false); _platz.add_child(_logo); _links.add_child(B.fuell()); _liste = B.spalte(2); _links.add_child(_liste)
 	var da := Game.has_save(); var g := 42
-	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], func() -> void: ui.los(ui.continue_game), "los", g)
+	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], _los.bind("continue_game"), "los", g)
 	_punkt("Neues Spiel", "Fang von vorne an: eine serienmäßige S51, 150 € und ganz Heimsheim.", _neu, "moped", g)
 	_punkt("Mehrspieler", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
 	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
-	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Hilfen.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
+	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Anzeige.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
 	_links.add_child(B.luft(14)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(600, 54); _links.add_child(_erkl); _links.add_child(B.fuell()); (_links.get_child(-1) as Control).size_flags_stretch_ratio = .5
 	if da: _karte = _moped_karte(); _karte.size_flags_vertical = SIZE_SHRINK_END; r.add_child(_karte)
 	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0"))), "hinweis", Stil.TEXT2))
@@ -34,6 +34,10 @@ func _moped_karte() -> Control:
 	for q: Array in [["Leistung", Stil.komma(float(st.get("ps", 0.0))) + " PS"], ["Spitze", "%d km/h" % roundi(float(st.get("vmax", 0.0)))], ["Tuningteile", str((Game.state.get("owned", {}).get(Game.state.current, {}) as Dictionary).size())], ["Mopeds in der Garage", str((Game.state.bikes as Dictionary).size())]]: var r := B.reihe(); r.add_child(Stil.label(q[0], "hinweis")); r.add_child(B.fuell()); r.add_child(Stil.label(q[1], "zahl2")); v.add_child(r)
 	return k
 func _neu() -> void:
-	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", func() -> void: ui.los(ui.start_new)], ["Lieber nicht", "normal", Callable()]])
-	else: ui.los(ui.start_new)
+	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", _los.bind("start_new")], ["Lieber nicht", "normal", Callable()]])
+	else: _los("start_new")
+## Vor der allerersten Fahrt einmal kurz fragen, wie viel das Spiel helfen soll. Danach nie wieder
+func _los(sig: String) -> void:
+	if Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
+	else: ui.oeffne("fahrhilfe", {weiter = sig})
 func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])

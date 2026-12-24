@@ -4,6 +4,8 @@ extends RefCounted
 ##   T2.Wert.new(name)  setze(alt, neu, alt_text, neu_text, besser)      Zahl vorher -> nachher mit Balken
 ##   T2.Kurve.new()     setze(neu, alt, name_neu, name_alt)              Pruefstand: PS oben, Nm unten, gemeinsame Drehzahl; lauf 0..1 zeichnet sie nach und nach
 ##   T2.Farbfeld.new(farbe, name) · T2.Schild.new(text, farbe, gross) · T2.Kachel.new(symbol, name, farbe, zahl) · T2.Marke.new(text, farbe)
+##   T2.Dreier.new(namen)  setze(i, vorher, nachher, text, besser)      drei Balken nebeneinander: Kraft, Spitze, Wheelie
+##   T2.Teilkarte.new(id, breite)  Werkstatt-Karte: kopf(name, satz, marke, farbe, dran) · balken(namen) · hinweis(text, farbe) · haupt(text, ...) · zusatz(text, ...); Signal gezeigt
 ##   T2.Kartchen.new()  zeige(punkte, route)                             kleine Karte mit Punkten [{ort, farbe, symbol}]
 ##   T2.absatz(titel, text) · T2.zeile(links, rechts) · T2.kasten(titel) -> [Tafel, Spalte] · T2.feld(titel, wert, platzhalter, laenge) -> [Spalte, LineEdit]
 const Stil := preload("res://scripts/ui/stil.gd")
@@ -111,7 +113,7 @@ class Kurve extends Control:
 			for n in range(0, int(_dmax) + 1, 1000 if _dmax < 9000 else 2000):
 				var xx := r.position.x + r.size.x * n / _dmax; if n > 0: draw_line(Vector2(xx, r.position.y), Vector2(xx, r.end.y), Color(1, 1, 1, .035), 1.0)
 				if f == 1: Z.schreibe(self, Stil.tausender(n), Vector2(clampf(xx, li + 10, size.x - 22), r.end.y + 20), Stil.inter_zahl(), 14, Stil.TEXT3, 1)
-			Z.schreibe(self, "PS" if f == 0 else "Nm", Vector2(r.position.x + 10, r.position.y + 20), Stil.kopf(), 20, Stil.TEXT2)
+			Z.schreibe(self, "Kraft (PS)" if f == 0 else "Zug (Nm)", Vector2(r.position.x + 10, r.position.y + 20), Stil.kopf(), 20, Stil.TEXT2)
 			_linie(alt_, f, r, mx, Stil.TEXT2, 1.0, true); _linie(neu_, f, r, mx, Stil.AKZENT, lauf, false)
 			if ganz: _gipfel(alt_, f, r, mx, false); _gipfel(neu_, f, r, mx, true)
 		# Fadenkreuz: Maus oder laufender Prueflauf
@@ -187,6 +189,52 @@ class Marke extends Control:
 	func _init(t := "", f := Stil.AKZENT, gr := 20, v := false) -> void: g = gr; farbe = f; voll = v; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; size_flags_vertical = Control.SIZE_SHRINK_CENTER; setze(t, f)
 	func setze(t: String, f: Color) -> void: text = t; farbe = f; custom_minimum_size = Vector2(Z.breite(t, Stil.kopf(), g) + g * 1.3, g * 1.65); queue_redraw()
 	func _draw() -> void: draw_style_box(Stil.box(farbe if voll else Color(farbe, .17), 6, Color(farbe, .0 if voll else .55)), Rect2(Vector2.ZERO, custom_minimum_size)); Z.schreibe(self, text, Vector2(custom_minimum_size.x * .5, custom_minimum_size.y * .5 + g * .36), Stil.kopf(), g, Stil.AUF_AKZENT if voll else farbe.lerp(Color.WHITE, .3), 1)
+
+# ------------------------------------------------------------------ Werkstatt: eine Karte je Teil, genau ein Hauptknopf
+class Dreier extends Control:
+	var n: Array = []; var w: Array = []; var _t := 1.0
+	func _init(namen: Array) -> void: n = namen; custom_minimum_size = Vector2(200, 48); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; for i in n.size(): w.append([0.0, 0.0, "", 0])
+	## a, b = 0..1; besser: 1 gruen, -1 rot, 0 gleich
+	func setze(i: int, a: float, b: float, text: String, besser: int) -> void: w[i] = [clampf(a, 0, 1), clampf(b, 0, 1), text, besser]; _t = 1.0 if Stil.ruhig else 0.0; set_process(true); queue_redraw()
+	func _process(dt: float) -> void: _t = minf(_t + dt * 4.0 / maxf(Engine.time_scale, .05), 1.0); queue_redraw(); if _t >= 1.0: set_process(false)
+	func _draw() -> void:
+		var luft := 22.0; var b := (size.x - luft * (n.size() - 1)) / n.size()
+		for i in n.size():
+			var x := i * (b + luft); var q: Array = w[i]; var f: Color = Stil.TEXT if q[3] == 0 else (Stil.gut() if q[3] > 0 else Stil.schlecht()); Z.schreibe(self, n[i], Vector2(x, 20), Stil.inter(), 16, Stil.TEXT2); Z.schreibe(self, q[2], Vector2(x + b, 21), Stil.zahl_fett(), 21, f, 2)
+			var y := 31.0; var a: float = q[0]; var e: float = lerpf(a, q[1], Stil.sanft(_t)); draw_style_box(Stil.box(Stil.FLAECHE3, 4), Rect2(x, y, b, 8)); var mi := maxf(minf(a, e) * b, 8.0)
+			if absf(e - a) * b > .8: draw_style_box(Stil.box(f, 4), Rect2(x, y, maxf(maxf(a, e) * b, 8.0), 8))
+			draw_style_box(Stil.box(Stil.TEXT, 4), Rect2(x, y, mi, 8))
+
+class Teilkarte extends PanelContainer:
+	signal gezeigt
+	var id := ""; var dran := false; var knopf: B.Knopf; var zweiter: B.Knopf; var werte: Dreier; var breite := 500.0; var schluessel := ""; var kompakt := false
+	var _v: VBoxContainer; var _rechts: VBoxContainer; var _hell := false
+	func _init(id_: String, breite_: float, eng := false) -> void:
+		id = id_; schluessel = "t:" + id_; breite = breite_ - 36.0; kompakt = eng; mouse_filter = Control.MOUSE_FILTER_PASS; size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_theme_stylebox_override("panel", Stil.leer(18, 13, 18, 14))
+		_v = B.spalte(8); _v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if eng: var r := B.reihe(14); add_child(r); r.add_child(_v); _v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _rechts = B.spalte(0); _rechts.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(_rechts); breite -= 236.0
+		else: add_child(_v)
+		mouse_entered.connect(func() -> void: gezeigt.emit()); resized.connect(queue_redraw)
+	func kopf(name_: String, satz: String, marke := "", farbe := Color.WHITE, dran_ := false) -> void:
+		dran = dran_; var r := B.reihe(10); _v.add_child(r); if dran: var h := Sym.rect("haken", 22, Stil.AKZENT); h.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(h)
+		var l := Stil.label(name_, "kopf2", null, true); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.custom_minimum_size.x = breite - (Z.breite(marke, Stil.kopf(), 16) + 32.0 if marke != "" and not kompakt else 0.0) - (34.0 if dran else 0.0); r.add_child(l)
+		if marke != "": var m := Marke.new(marke, farbe, 16); (r if not kompakt else _v).add_child(m)
+		if satz != "": var s := Stil.label(satz, "leise", Stil.TEXT2, true); s.custom_minimum_size.x = breite; _v.add_child(s); if kompakt and marke != "": _v.move_child(s, 1)
+	func balken(namen: Array) -> void: werte = Dreier.new(namen); _v.add_child(werte)
+	func hinweis(text: String, farbe: Color, symbol := "") -> void:
+		if symbol == "": var l := Stil.label(text, "hinweis", farbe, true); l.custom_minimum_size.x = breite; _v.add_child(l); return
+		var p := B.reihe(10); var s := Sym.rect(symbol, 20, farbe); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; p.add_child(s); var t := Stil.label(text, "leise", farbe, true); t.custom_minimum_size.x = breite - 32.0; p.add_child(t); _v.add_child(p)
+	func _knopf(t: String, art: String, sym: String, preis: String, tu: Callable) -> B.Knopf:
+		var k := B.Knopf.new(t, art, sym); k.preis = preis; k.hoehe = 48.0; k.messen(); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if kompakt: k.custom_minimum_size.x = 236.0
+		k.set_meta("teil", id)
+		if tu.is_valid(): k.pressed.connect(tu)
+		k.focus_entered.connect(func() -> void: _hell = true; queue_redraw(); gezeigt.emit()); k.focus_exited.connect(func() -> void: _hell = false; queue_redraw()); (_rechts if kompakt else _v).add_child(k); return k
+	func haupt(t: String, art := "haupt", sym := "", preis := "", tu := Callable()) -> B.Knopf: knopf = _knopf(t, art, sym, preis, tu); return knopf
+	func zusatz(t: String, sym := "", preis := "", tu := Callable()) -> B.Knopf: zweiter = _knopf(t, "normal", sym, preis, tu); return zweiter
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size); draw_style_box(Stil.box(Color(1, 1, 1, .085 if _hell else (.065 if dran else .038)), 10), r)
+		if dran: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, .6), 10, 2), r)
+		elif _hell: draw_style_box(Stil.rahmen(Color(1, 1, 1, .22), 10, 1), r)
 
 ## Kleine Karte fuer Handy: Punkte und Route aus der grossen Karte, passt den Ausschnitt selbst an
 class Kartchen extends Control:

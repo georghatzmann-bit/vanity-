@@ -12,7 +12,7 @@ func an(n: String) -> bool: return _an.get(n, false)
 func wirkt(n: String) -> bool: return an(n) and (m.current.is_empty() or m.current.get("typ", "") == "geschichte") and not m.im_rennen_netz()
 func setze(n: String, on: bool) -> bool:
 	if not C.has(n) or on and not frei(n): return false
-	_an[n] = on; if n == "mond" and on: m.leonie.sag("mond")
+	_an[n] = on
 	return true
 func aus() -> void: _an.clear(); _groesse(1.0)
 func bei(n: int) -> String:

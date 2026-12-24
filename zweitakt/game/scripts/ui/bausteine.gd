@@ -4,6 +4,8 @@ extends RefCounted
 ##   B.Knopf.new("Kaufen", "haupt", "geld")           Knopf; Arten: haupt | normal | leise | gefahr. Signal pressed
 ##   B.MenueZeile.new("Weiterspielen", "Erklaerung")   grosse schraege Menuezeile
 ##   B.schalter / regler / auswahl / aktion(...)       Einstellungs-Zeile mit Erklaerung, Signal geaendert(wert); links/rechts aendert, Maus auch
+##       auswahl: Optionen [wert, "Name"] oder [wert, "Name", "Satz, was dann passiert"] · zeile.gesperrt = "Grund" sperrt mit Schloss · B.TonZeile.new("vol_music", "Musik", "Satz") Lautstaerke mit Stumm-Symbol und Hoerprobe, B.RadioZeile.new()
+##   B.Karten.new([[wert, "Leicht", "Satz", "symbol"], ...], wert)      grosse Karten nebeneinander, Signal gewaehlt(wert)
 ##   B.Glas.new(24)                                    Milchglas-Tafel (PanelContainer) · B.Flaeche.new(16) ohne Unschaerfe (HUD, Karten auf Glas)
 ##   B.Reiter.new(["Motor", ...])                      Reiter oben, Signal gewechselt(i), blaettern(+1/-1) kommt von ui.gd (Q/E, LB/RB)
 ##   B.Taste.new("interagieren")                       Tastenkappe, wechselt von selbst zwischen Tastatur und Gamepad
@@ -12,6 +14,7 @@ extends RefCounted
 const Stil := preload("res://scripts/ui/stil.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
+const Sfx := preload("res://scripts/audio/sfx.gd")
 
 # ------------------------------------------------------------------ Behaelter
 static func spalte(abstand := 8) -> VBoxContainer: var v := VBoxContainer.new(); v.add_theme_constant_override("separation", abstand); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; return v
@@ -112,6 +115,12 @@ class Zeile extends Druck:
 	var titel := ""; var hilfe := ""; var typ := "aktion"; var wert: Variant = null: set = _w
 	var von := 0.0; var bis := 1.0; var schritt := .05; var optionen: Array = []; var form := Callable(); var symbol := ""; var rechts := ""; var gesperrt := ""
 	var _zieht := false; var _lauf := 0.0; var _da := -1.0
+	var mit_ton := false; var stumm := false: set = _s                          ## Lautstaerkeregler: Lautsprecher links vom Regler schaltet stumm
+	var flach := false; var _rad_ms := -9999; static var _rolle_ms := -9999
+	signal stumm_neu(an: bool)
+	func _s(an: bool) -> void: stumm = an; _wach()
+	func _satz() -> String: return str(optionen[index()][2]) if typ == "auswahl" and not optionen.is_empty() and (optionen[index()] as Array).size() > 2 else hilfe
+	func _tonfeld() -> Rect2: var f := _feld(); return Rect2(f.position.x - 6, size.y * .5 - 22, 44, 44)
 	func _init() -> void: super(); custom_minimum_size = Vector2(520, 72); pressed.connect(_druck); action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	func _w(v: Variant) -> void:
 		wert = v; _wach(); if _da < 0.0: _da = _ziel()
@@ -131,39 +140,51 @@ class Zeile extends Druck:
 		var alt: Variant = wert
 		match typ:
 			"schalter": wert = r > 0
-			"regler": wert = snappedf(clampf(float(wert) + r * schritt, von, bis), .001)
+			"regler":
+				if mit_ton and stumm: stumm = false; stumm_neu.emit(false)
+				wert = snappedf(clampf(float(wert) + r * schritt, von, bis), .001)
 			"auswahl": wert = optionen[posmod(index() + r, optionen.size())][0]
 			_: return
 		if alt != wert: geaendert.emit(wert); Stil.ton("ui_klick")
 	func _druck() -> void:
-		if gesperrt != "": return
+		if gesperrt != "": Stil.ton("ui_fehler"); return
 		if typ == "schalter": wert = not wert; geaendert.emit(wert)
+		elif mit_ton and not _maus_links(): stumm = not stumm; stumm_neu.emit(stumm)
 		elif typ == "auswahl" and not _maus_links(): aendere(1)
 	func _maus_links() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	func _feld() -> Rect2: var b := clampf(size.x * .42, 210.0, 400.0); return Rect2(size.x - b - 20, 0, b, size.y)
+	func _feld() -> Rect2: var b := clampf(size.x * (.72 if mit_ton and size.x < 700.0 else .42), 210.0, 430.0); return Rect2(size.x - b - 20, 0, b, size.y)
 	func _gui_input(e: InputEvent) -> void:
 		if typ in ["regler", "auswahl", "schalter"]:
 			if e.is_action_pressed("ui_left", true): aendere(-1); accept_event(); return
 			if e.is_action_pressed("ui_right", true): aendere(1); accept_event(); return
 		var f := _feld()
 		if typ == "regler":
+			if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				# Rad ueber dem Regler aendert ihn. Rollt gerade die Liste (Rad begann daneben), rollt sie weiter und verstellt nichts
+				var jetzt := Time.get_ticks_msec()
+				if e.position.x < f.position.x - 6 or jetzt - _rolle_ms < 450: _rolle_ms = jetzt; return
+				aendere(1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1); accept_event(); return
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+				if mit_ton and e.pressed and gesperrt == "" and _tonfeld().has_point(e.position): stumm = not stumm; stumm_neu.emit(stumm); return
 				_zieht = e.pressed and e.position.x > f.position.x - 12
 				if _zieht: _setze_maus(e.position.x)
 			elif e is InputEventMouseMotion and _zieht: _setze_maus(e.position.x)
-		elif typ == "auswahl" and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: aendere(-1 if e.position.x > f.position.x and e.position.x < f.get_center().x else 1)
+		elif e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: _rolle_ms = Time.get_ticks_msec()
+		elif typ == "auswahl" and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and gesperrt == "": aendere(-1 if e.position.x > f.position.x and e.position.x < f.get_center().x else 1)
 	func _setze_maus(x: float) -> void:
 		if gesperrt != "": return
-		var f := _schiene(); var n := snappedf(lerpf(von, bis, clampf((x - f.position.x) / f.size.x, 0, 1)), schritt); if n != wert: wert = n; geaendert.emit(n)
-	func _schiene() -> Rect2: var f := _feld(); return Rect2(f.position.x + 4, size.y * .5 - 3, f.size.x - 92, 6)
+		var f := _schiene(); var n := snappedf(lerpf(von, bis, clampf((x - f.position.x) / f.size.x, 0, 1)), schritt); if mit_ton and stumm: stumm = false; stumm_neu.emit(false)
+		if n != wert: wert = n; geaendert.emit(n)
+	func _schiene() -> Rect2: var f := _feld(); var l := 48.0 if mit_ton else 4.0; return Rect2(f.position.x + l, size.y * .5 - 3, f.size.x - 88 - l, 6)
 	func _draw() -> void:
 		var e := weich(); var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 20.0
 		draw_style_box(Stil.box(Color(1, 1, 1, lerpf(.035, .095, e)), 8), Rect2(Vector2.ZERO, size))
 		if e > .01: draw_style_box(Stil.box(Color(Stil.AKZENT, e), 2), Rect2(0, 12, 4, size.y - 24))
 		if symbol != "": Sym.male(self, symbol, Vector2(x0 + 13, m), 26, Stil.TEXT2.lerp(Stil.AKZENT, e)); x0 += 42
-		var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 20; var hi := gesperrt if gesperrt != "" else hilfe
+		var hilfe := _satz(); var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 20; var hi := gesperrt if gesperrt != "" else hilfe
 		Z.schreibe(self, titel, Vector2(x0, m - 5 if hi != "" else m + 7), Stil.inter(600), 18, Stil.TEXT if not zu else Stil.TEXT3, 0, bt)
-		if hi != "": Z.schreibe(self, hi, Vector2(x0, m + 19), Stil.inter(), 15, Stil.TEXT2 if gesperrt == "" else Stil.WARNUNG, 0, bt)
+		if gesperrt != "": Sym.male(self, "schloss_zu", Vector2(x0 + 8, m + 13.5), 17, Stil.WARNUNG); Z.schreibe(self, hi, Vector2(x0 + 24, m + 19), Stil.inter(), 15, Stil.WARNUNG, 0, bt - 24)
+		elif hi != "": Z.schreibe(self, hi, Vector2(x0, m + 19), Stil.inter(), 15, Stil.TEXT2, 0, bt)
 		var tf := Stil.TEXT if not zu else Stil.TEXT3
 		match typ:
 			"schalter":
@@ -171,10 +192,11 @@ class Zeile extends Druck:
 				draw_circle(Vector2(lerpf(r.position.x + 14, r.end.x - 14, _da), m), 10, Color.WHITE if _da < .5 else Stil.AUF_AKZENT, true, -1, true)
 				Z.schreibe(self, "An" if wert else "Aus", Vector2(r.position.x - 14, m + 6.5), Stil.kopf(), 20, Stil.TEXT2, 2)
 			"regler":
+				if mit_ton: zu = zu or stumm; tf = Stil.TEXT3 if zu else tf; Lautsprecher.male(self, _tonfeld().get_center(), 24, stumm or float(wert) < .005, Stil.WARNUNG if stumm else Stil.TEXT2.lerp(Stil.TEXT, e))
 				var r := _schiene(); draw_style_box(Stil.box(Stil.FLAECHE3, 3), r); var x := r.position.x + r.size.x * _da
 				if _da > .01: draw_style_box(Stil.box(Stil.AKZENT if not zu else Stil.TEXT3, 3), Rect2(r.position, Vector2(r.size.x * _da, 6)))
 				draw_circle(Vector2(x, m), 9 + 2 * e, Color.WHITE, true, -1, true)
-				Z.schreibe(self, form.call(wert) if form.is_valid() else "%d %%" % roundi(float(wert) * 100), Vector2(f.end.x, m + 7), Stil.zahl_fett(), 21, tf, 2)
+				Z.schreibe(self, "stumm" if mit_ton and stumm else form.call(wert) if form.is_valid() else "%d %%" % roundi(float(wert) * 100), Vector2(f.end.x, m + 7), Stil.zahl_fett(), 21, tf, 2)
 			"auswahl":
 				draw_style_box(Stil.box(Color(0, 0, 0, .28), 8, Color(1, 1, 1, .07)), Rect2(f.position.x, m - 21, f.size.x, 42)); var c := f.get_center().x
 				Sym.male(self, "pfeil_l", Vector2(f.position.x + 20, m), 20, Stil.TEXT2.lerp(Stil.AKZENT, e)); Sym.male(self, "pfeil_r", Vector2(f.end.x - 20, m), 20, Stil.TEXT2.lerp(Stil.AKZENT, e))
@@ -194,7 +216,67 @@ static func regler(titel: String, hilfe: String, wert: float, von: float, bis: f
 static func auswahl(titel: String, hilfe: String, wert: Variant, optionen: Array, tu := Callable()) -> Zeile: var z := _zeile("auswahl", titel, hilfe); z.optionen = optionen; z.wert = wert; return _an(z.geaendert, tu, z)
 static func aktion(titel: String, hilfe: String, tu := Callable(), symbol := "", rechts := "") -> Zeile: var z := _zeile("aktion", titel, hilfe); z.symbol = symbol; z.rechts = rechts; return _an(z.pressed, tu, z)
 
+## Lautstaerke-Regler, fertig verdrahtet: wirkt sofort, laesst die Quelle gleich hoeren, wird gespeichert. Taste "Musik aus" stellt ihn von aussen nach (Gruppe zt_ton)
+class TonZeile extends Zeile:
+	var k := ""
+	func _init(schluessel: String, t: String, hi := "", klein := false) -> void:
+		super(); k = schluessel; typ = "regler"; titel = t; hilfe = hi; mit_ton = true; accessibility_name = "Lautstärke " + t; accessibility_description = hi; size_flags_horizontal = Control.SIZE_EXPAND_FILL; if klein: custom_minimum_size = Vector2(420, 50)
+		ton_neu(); geaendert.connect(_neu); stumm_neu.connect(_still)
+	func _enter_tree() -> void: add_to_group("zt_ton")
+	func ton_neu() -> void: stumm = Sfx.stumm(k); wert = float(Game.settings.get(k, .8))
+	func _neu(v: Variant) -> void: Game.settings[k] = float(v); Sfx.uebernehmen(); _hoer()
+	func _still(an: bool) -> void: Sfx.setze_stumm(k, an); if not an: _hoer()
+	func _hoer() -> void: if is_inside_tree(): get_tree().call_group("sfx", "probe", k)
+class RadioZeile extends Zeile:
+	func _init(klein := false) -> void: super(); typ = "schalter"; titel = "Radio beim Fahren"; accessibility_name = titel; size_flags_horizontal = Control.SIZE_EXPAND_FILL; geaendert.connect(func(an: Variant) -> void: get_tree().call_group("music", "radio", bool(an)); ton_neu()); if klein: custom_minimum_size = Vector2(420, 62)
+	func _enter_tree() -> void: add_to_group("zt_ton"); ton_neu()
+	func ton_neu() -> void:
+		var m := get_tree().get_first_node_in_group("music"); if m == null: return
+		wert = m.radio_an(); hilfe = "Läuft: " + m.station_name() + (", „%s“" % m.title() if m.title() != "" and not Game.in_menu else "") if wert else "Aus. Du hörst nur deinen Motor und den Ort."; queue_redraw()
+
+## Eine von mehreren grossen Karten waehlen (Fahrhilfe). Titel, ein Satz, Haken bei der gewaehlten. gesperrt: Werte, die gerade nicht gehen
+class Karte extends Druck:
+	var wert: Variant; var titel := ""; var satz := ""; var symbol := ""; var an := false: set = _an_; var zu := ""; var _l: Label
+	func _init(w: Variant, t: String, s: String, sym := "") -> void:
+		super(); wert = w; titel = t; satz = s; symbol = sym; accessibility_name = t + ". " + s; size_flags_horizontal = Control.SIZE_EXPAND_FILL; custom_minimum_size = Vector2(240, 188)
+		_l = Stil.label(s, "text", Stil.TEXT2, true); _l.mouse_filter = Control.MOUSE_FILTER_IGNORE; _l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _l.offset_left = 22; _l.offset_right = -18; _l.offset_top = 82; _l.offset_bottom = -12; add_child(_l)
+	func _an_(b: bool) -> void: an = b; queue_redraw()
+	func sperre(grund: String) -> void: zu = grund; _l.text = grund if grund != "" else satz; _l.add_theme_color_override("font_color", Stil.WARNUNG if grund != "" else Stil.TEXT2); queue_redraw()
+	func _draw() -> void:
+		var e := weich(); var r := Rect2(Vector2.ZERO, size).grow(-1.5 * gedr); var f := Stil.TEXT3 if zu != "" else (Stil.AKZENT if an else Stil.TEXT)
+		draw_style_box(Stil.box(Color(Stil.AKZENT, .13 + .05 * e) if an else Color(1, 1, 1, lerpf(.045, .11, e)), 10, Color(1, 1, 1, .08)), r)
+		if an or e > .01: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, 1.0 if an else e * .8), 10, 2), r)
+		if symbol != "": Sym.male(self, "schloss_zu" if zu != "" else symbol, Vector2(36, 45), 30, f)
+		Z.schreibe(self, titel, Vector2(62 if symbol != "" else 22, 54), Stil.kopf(), 30, f, 0, size.x - 110)
+		var c := Vector2(size.x - 34, 44); draw_arc(c, 11, 0, TAU, 32, Stil.AKZENT if an else Color(1, 1, 1, .25), 2.0, true); if an: draw_circle(c, 6, Stil.AKZENT, true, -1, true)
+class Karten extends HBoxContainer:
+	signal gewaehlt(wert: Variant)
+	var wert: Variant
+	func _init(l: Array, w: Variant) -> void:
+		add_theme_constant_override("separation", 14); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for q: Array in l: var k := Karte.new(q[0], q[1], q[2], q[3] if q.size() > 3 else ""); add_child(k); k.pressed.connect(_druck.bind(k))
+		setze(w)
+	func _ready() -> void:
+		for i in get_child_count():
+			var k: Control = get_child(i); if i > 0: k.focus_neighbor_left = k.get_path_to(get_child(i - 1))
+			if i < get_child_count() - 1: k.focus_neighbor_right = k.get_path_to(get_child(i + 1))
+	func setze(w: Variant) -> void: wert = w; for k: Karte in get_children(): k.an = k.wert == w
+	func _druck(k: Karte) -> void:
+		if k.zu != "": Stil.ton("ui_fehler"); return
+		setze(k.wert); gewaehlt.emit(k.wert)
+	func gewaehlte() -> Control:
+		for k: Karte in get_children(): if k.an: return k
+		return get_child(0)
+
 # ------------------------------------------------------------------ Kleinteile
+## Kleines Lautsprecher-Symbol, durchgestrichen = stumm
+class Lautsprecher extends Control:
+	var aus := false: set = _aus
+	func _init(a := false) -> void: aus = a; custom_minimum_size = Vector2(26, 26); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _aus(a: bool) -> void: aus = a; queue_redraw()
+	static func male(ci: CanvasItem, mitte: Vector2, g: float, durch: bool, farbe: Color) -> void:
+		Sym.male(ci, "ton", mitte, g, farbe if not durch else Color(farbe, .7)); if durch: var h := g * .42; ci.draw_line(mitte + Vector2(-h, h), mitte + Vector2(h, -h), farbe, 2.4, true)
+	func _draw() -> void: male(self, size * .5, 24, aus, Stil.WARNUNG if aus else Stil.TEXT)
 class Reiter extends Control:
 	signal gewechselt(i: int)
 	var namen: Array = []; var i := 0; var _x := 0.0; var _b := 0.0; var _r: Array = []; var g := 24; var _maus := -1

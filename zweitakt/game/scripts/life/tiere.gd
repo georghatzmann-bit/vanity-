@@ -18,6 +18,7 @@ var _pool := {}; var _rng := RandomNumberGenerator.new(); var _t := 0.0; var _st
 func setup(l: Node) -> void:
 	leben = l; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
 	if not Leute.hat("taube") or not l.bilder: set_process(false)
+	elif is_inside_tree(): for n: String in Leute.tiere(): Leute.person(n); await get_tree().process_frame          # beim Laden, nicht erst beim ersten Auftritt
 func zeit(h: float, _n: bool) -> void: _stunde = h
 func wetter(k: String) -> void: _regen = k in ["regen", "gewitter"]
 func _hoehe(p: Vector2) -> float: return leben.netz.boden.ground_y(p.x, p.y) if leben.netz.boden else 0.0

@@ -3,7 +3,7 @@ extends Node3D
 ##
 ## Fuer andere Module:
 ##   hour, weather, preset              aktueller Stand (lesen). Setzen ueber Events.time_changed / weather_changed / graphics_changed
-##   zeitraffer                         Spielsekunden je echte Sekunde (Standard 30 -> ein Tag dauert 48 min); 0 = Uhr steht. Einstellung Game.settings.zeitraffer
+##   zeitraffer                         Spielsekunden je echte Sekunde (Standard 30 -> ein Tag dauert 48 min); 0 = Uhr steht. Regel Game.regel("zeitraffer")
 ##   uhr_an(b)                          Uhr laufen lassen (sonst automatisch nur waehrend der Fahrt)
 ##   wetter_fest(art)                   Wetter fuer Missionen festhalten ("" = wieder frei); sofort(): Uebergaenge ueberspringen
 ##   sonne_richtung(), nacht, naesse, regen, wind    Vector3 zur Sonne, 0..1, 0..1, 0..1, m/s
@@ -15,6 +15,7 @@ extends Node3D
 const Post := preload("res://scripts/fx/post.gd")
 const WetterFx := preload("res://scripts/fx/wetter_fx.gd")
 const Wolken := preload("res://scripts/world/sky_wolken.gd")
+const Startklar := preload("res://scripts/core/startklar.gd")
 signal blitz_schlag(entfernung: float)
 const BREITE := deg_to_rad(48.806); const LAENGE := 8.862
 const DEKL := deg_to_rad(9.6)                     ## Ende August: Aufgang 6:42, Untergang 20:12 (MESZ)
@@ -22,11 +23,23 @@ const KS := 0.394405
 const NW := 128; const WM := 1024                 ## Kantenlaenge Wolkenrauschen und Wetterkarte (tools/bake_sky.py)
 
 ## Qualitaetsstufen. aa: 0 aus, 1 FXAA, 2 SMAA, 3 TAA, 4 FSR2 (glaettet auch Leitungen und Laub am besten)
+##   skala     Vorschlag fuer die innere Aufloesung, wenn der Spieler die Stufe von Hand waehlt (Automatik: startklar.gd bild)
+##   weich     Schattenfilter. niedrig, mittel und hoch muessen gleich sein, siehe _schattenfilter(). halb = Halbschatten nach Abstand (teuer)
+##   ao        Eckenschatten 0 aus, sonst Guete 1..4 (halbe Aufloesung). bild/kacheln = Wolkenbild in kacheln x kacheln Stuecken, jedes Bild eines
+## Grundsatz: SDFGI, SSIL und SSR nur in "ultra". GESCHAETZT (nicht gemessen, keine veroeffentlichten Werte gefunden): zusammen 7 bis 10 ms auf einer RTX 3060 Ti bei 2560 x 1440,
+## "hoch" hat fuer das ganze Bild nur 11. Echte Werte liefert die Zeile [Leistung] im Protokoll des Spielers.
 const STUFEN := {
-	niedrig = {skala = .70, aa = 1, fsr = true, schatten = 2048, weite = 95.0, teile = 2, weich = 1, ssao = false, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 30.0, bild = 1024, kacheln = 6, strahl = 128, glanz = true, lod = 2.0, blur = 0, luft = true, regen = .45, atlas = 2048},
-	mittel = {skala = .87, aa = 2, fsr = true, schatten = 4096, weite = 140.0, teile = 4, weich = 2, ssao = true, ssil = false, ssr = false, gi = 0, vol = Vector2i(48, 48), vol_weit = 110.0, wolken = 40.0, bild = 1536, kacheln = 6, strahl = 256, glanz = true, lod = 1.5, blur = 6, luft = true, regen = .7, atlas = 4096},
-	hoch = {skala = 1.0, aa = 4, fsr = false, schatten = 4096, weite = 210.0, teile = 4, weich = 3, ssao = true, ssil = true, ssr = true, gi = 1, vol = Vector2i(80, 64), vol_weit = 170.0, wolken = 56.0, bild = 2048, kacheln = 6, strahl = 256, glanz = true, lod = 1.0, blur = 9, luft = true, regen = 1.0, atlas = 4096},
-	ultra = {skala = 1.0, aa = 4, fsr = false, schatten = 8192, weite = 300.0, teile = 4, weich = 4, ssao = true, ssil = true, ssr = true, gi = 2, vol = Vector2i(128, 96), vol_weit = 240.0, wolken = 80.0, bild = 2048, kacheln = 6, strahl = 256, glanz = true, lod = .7, blur = 13, luft = true, regen = 1.0, atlas = 8192},
+	niedrig = {skala = .67, aa = 1, fsr = true, schatten = 2048, weite = 80.0, teile = 2, weich = 2, halb = 0.0, ao = 0, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 28.0, bild = 1024, kacheln = 8, fein = 1, strahl = 128, glanz = true, lod = 2.8, blur = 0, luft = true, regen = .45, atlas = 1024, aniso = 1},
+	mittel = {skala = .77, aa = 4, fsr = false, schatten = 4096, weite = 110.0, teile = 2, weich = 2, halb = 0.0, ao = 1, ssil = false, ssr = false, gi = 0, vol = Vector2i.ZERO, vol_weit = 0.0, wolken = 36.0, bild = 1536, kacheln = 9, fein = 1, strahl = 128, glanz = true, lod = 2.0, blur = 5, luft = true, regen = .7, atlas = 2048, aniso = 2},
+	hoch = {skala = .8, aa = 4, fsr = false, schatten = 4096, weite = 150.0, teile = 2, weich = 2, halb = 0.0, ao = 2, ssil = false, ssr = false, gi = 0, vol = Vector2i(64, 48), vol_weit = 120.0, wolken = 46.0, bild = 1536, kacheln = 8, fein = 2, strahl = 256, glanz = true, lod = 1.4, blur = 7, luft = true, regen = 1.0, atlas = 4096, aniso = 3},
+	ultra = {skala = 1.0, aa = 4, fsr = false, schatten = 8192, weite = 260.0, teile = 4, weich = 4, halb = .53, ao = 3, ssil = true, ssr = true, gi = 2, vol = Vector2i(96, 64), vol_weit = 200.0, wolken = 72.0, bild = 2048, kacheln = 8, fein = 3, strahl = 256, glanz = true, lod = .8, blur = 12, luft = true, regen = 1.0, atlas = 4096, aniso = 4},
+}
+## Einzelne teure Dinge, die die Automatik der Reihe nach weglaesst, bevor sie eine ganze Stufe tiefer geht (core/regler.gd spar). Was am wenigsten auffaellt, zuerst.
+const SPAREN := {
+	niedrig = [{weite = 50.0, lod = 4.0, glanz = false}],
+	mittel = [{blur = 0}, {weite = 75.0, lod = 2.8}, {ao = 0, wolken = 28.0}],
+	hoch = [{vol = Vector2i.ZERO}, {weite = 105.0, lod = 2.0}, {ao = 1, blur = 0}, {wolken = 32.0, kacheln = 9, strahl = 128, aniso = 2}],
+	ultra = [],
 }
 ## Wetter. bed Bedeckung, dichte, basis/dicke km, schleier, dunkel, dunst (Himmel), nebel (1/m), vol (Volumennebel), sonne/hell Lichtfaktoren, nass, regen, wind m/s, grau (Farbstimmung nass)
 const WETTER := {
@@ -50,13 +63,14 @@ var _st: PackedFloat32Array; var _wb: PackedByteArray; var _nb: PackedByteArray;
 var _s := Vector3.UP; var _m := Vector3.UP; var _zug := Vector2.ZERO; var _sek := 0.0; var _tick := 0.0; var _ev := false; var _fest := ""; var _uhr := -1
 var _hell_h := -99.0; var _hell_i := 0.0; var _hell_z := 0; var _soft := false; var _voll := false; var _sofort := 0; var _innen := 0.0; var _last := -1.0; var _wett_t := 600.0
 var _bl := 0.0; var _bl_t := 7.0; var _bl_dir := Vector3(0, .3, -1); var _bl_n := 0; var _bl_w := 0.0; var _sonne_e := 0.0; var _grund := 60.0
+var _gesetzt := false; var _schub := 0
 static var _globals := false
 
 func build(_world: Node) -> void:
 	add_to_group("himmel"); process_mode = Node.PROCESS_MODE_ALWAYS
 	var a := OS.get_cmdline_user_args(); _soft = RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU; _voll = a.has("--voll") or a.has("--voll=1")
 	preset = str(Game.settings.get("preset", "hoch")); for s in a: if s.begins_with("--preset="): preset = s.get_slice("=", 1)
-	zeitraffer = float(Game.settings.get("zeitraffer", 30.0))
+	zeitraffer = float(Game.regel("zeitraffer"))
 	if not _globals:
 		_globals = true
 		for g in [["night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wetness", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0], ["wind", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(1, 0, .35)], ["himmel_zeit", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4()], ["himmel_blitz", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 1, 0, 0)], ["himmel_bild", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4()]]:
@@ -117,36 +131,62 @@ func _lichter() -> void:
 
 # ---------------------------------------------------------------- Qualitaet
 static func stufe(n: String) -> Dictionary: return STUFEN.get(n, STUFEN.hoch)
+## Stufe samt allem, was die Automatik gerade weglaesst
+static func werte(n: String) -> Dictionary:
+	var p: Dictionary = stufe(n).duplicate(); if bool(Game.settings.get("stufe_auto", false)): for i in mini(Startklar.spar, SPAREN.get(n, []).size()): p.merge(SPAREN[n][i], true)
+	p.weite = float(p.weite) * Startklar.schatten; return p
 static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 	if n == "": n = str(Game.settings.get("preset", "hoch"))
-	var p := stufe(n); var s := clampf(float(p.skala) * faktor, .4, 1.5); var aa: int = p.aa; var cpu := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU and not (OS.get_cmdline_user_args().has("--voll") or OS.get_cmdline_user_args().has("--voll=1"))
+	var p := werte(n); var s := clampf(Startklar.innen() * faktor, .33, 1.5); var aa: int = p.aa; var cpu := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU and not (OS.get_cmdline_user_args().has("--voll") or OS.get_cmdline_user_args().has("--voll=1"))
 	if cpu: aa = mini(aa, 2)
 	vp.msaa_3d = Viewport.MSAA_DISABLED; vp.use_taa = aa == 3; vp.screen_space_aa = {1: Viewport.SCREEN_SPACE_AA_FXAA, 2: Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED); vp.use_debanding = true
-	vp.scaling_3d_scale = s; vp.fsr_sharpness = .35; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aa == 4 else (Viewport.SCALING_3D_MODE_FSR if s < .99 else Viewport.SCALING_3D_MODE_BILINEAR)
+	vp.scaling_3d_scale = s; vp.fsr_sharpness = .3 if aa == 4 and s < .9 else .35; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aa == 4 and s <= 1.0 else (Viewport.SCALING_3D_MODE_FSR if s < .99 else Viewport.SCALING_3D_MODE_BILINEAR)
 	vp.texture_mipmap_bias = -.5 if cpu and p.aa == 4 else (-.25 if aa == 2 else 0.0)      # ohne FSR2 fehlt dessen Nachschaerfen der Bodentexturen: vorn wirkte alles weich
 	vp.positional_shadow_atlas_size = p.atlas; vp.positional_shadow_atlas_16_bits = true; vp.mesh_lod_threshold = p.lod
-	if not cpu: vp.anisotropic_filtering_level = Viewport.ANISOTROPY_4X if n == "niedrig" else (Viewport.ANISOTROPY_8X if n == "mittel" else Viewport.ANISOTROPY_16X)
+	if not cpu: vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][p.aniso]
 
+## graphics_changed. Schickt die Automatik der Stadt eine kleinere Stufe (Prozessor am Anschlag), bleiben Himmel, Licht und Bild bei ihrer eigenen.
 func _on_preset(n: String) -> void:
-	preset = n if STUFEN.has(n) else "hoch"; _p = STUFEN[preset].duplicate(); var R := RenderingServer
-	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 26.0, bild = 1024, kacheln = 8, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), strahl = 128}, true)
-	_mat.shader = load("res://shaders/sky_sparsam.gdshader" if preset == "niedrig" else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, {niedrig = 1, mittel = 1, hoch = 2, ultra = 3}[preset] if not _soft or _voll else 1)
-	_sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
-	R.directional_shadow_atlas_set_size(_p.schatten, true); var q: int = [0, 1, 2, 3, 4][_p.weich]; R.directional_soft_shadow_filter_set_quality(q as RenderingServer.ShadowQuality); R.positional_soft_shadow_filter_set_quality(maxi(q - 1, 1) as RenderingServer.ShadowQuality)
-	for l: DirectionalLight3D in [sonne, mond]:
-		l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _p.teile == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		l.directional_shadow_max_distance = _p.weite; var w: float = _p.weite; l.directional_shadow_split_1 = (8.5 / w) if _p.teile == 4 else (22.0 / w); l.directional_shadow_split_2 = 26.0 / w; l.directional_shadow_split_3 = 78.0 / w
-		l.directional_shadow_blend_splits = _p.teile == 4; l.light_angular_distance = 0.0 if _p.weich < 3 else .53; l.shadow_blur = 1.0
-	env.ssao_enabled = _p.ssao; env.ssil_enabled = _p.ssil; R.environment_set_ssao_quality([0, 0, 1, 2, 3][_p.weich] as RenderingServer.EnvironmentSSAOQuality, true, .5, 2, 60.0, 260.0); R.environment_set_ssil_quality((1 if preset != "ultra" else 2) as RenderingServer.EnvironmentSSILQuality, true, .5, 3, 60.0, 220.0)
-	env.sdfgi_enabled = _p.gi > 0
-	if _p.gi > 0: env.sdfgi_cascades = 4 if _p.gi == 1 else 5; env.sdfgi_min_cell_size = .32; R.gi_set_use_half_resolution(_p.gi == 1); R.environment_set_sdfgi_ray_count((RenderingServer.ENV_SDFGI_RAY_COUNT_16 if _p.gi == 1 else RenderingServer.ENV_SDFGI_RAY_COUNT_32)); R.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_15_FRAMES); R.environment_set_sdfgi_frames_to_update_light(RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_4_FRAMES)
-	env.glow_enabled = _p.glanz; var v: Vector2i = _p.vol; env.volumetric_fog_enabled = v != Vector2i.ZERO
-	if v != Vector2i.ZERO: R.environment_set_volumetric_fog_volume_size(v.x, v.y); R.environment_set_volumetric_fog_filter_active(true); env.volumetric_fog_length = _p.vol_weit
-	var f := float(Game.settings.get("render_scale", 1.0)); viewport_anwenden(get_viewport(), preset, f)
-	for n2 in get_tree().get_nodes_in_group("zt_viewport"): if n2 is Viewport: viewport_anwenden(n2, preset, f)
+	if Startklar.nur_welt: return
+	preset = n if STUFEN.has(n) else "hoch"; umstellen()
+## Setzt nur, was sich wirklich aendert: Die Automatik ruft das mitten in der Fahrt, da darf nichts haengen
+func umstellen() -> void:
+	var alt := _p; _p = werte(preset); var R := RenderingServer; var neu := not _gesetzt; _gesetzt = true
+	if _soft and not _voll: _p.merge({gi = 0, ssil = false, ssr = false, vol = Vector2i(32, 32) if _p.vol != Vector2i.ZERO else Vector2i.ZERO, wolken = 26.0, bild = 1024, kacheln = 8, schatten = mini(_p.schatten, 4096), weich = mini(_p.weich, 2), halb = 0.0, strahl = 128, fein = 1}, true)
+	var anders := func(l: Array) -> bool: return neu or l.any(func(k: String) -> bool: return alt.get(k) != _p.get(k))
+	if anders.call(["strahl", "aa"]):
+		_mat.shader = load("res://shaders/sky_sparsam.gdshader" if _p.aa == 1 else "res://shaders/sky_haupt.gdshader"); _mat.set_shader_parameter("kante", float(_p.strahl)); _sky.radiance_size = Sky.RADIANCE_SIZE_256 if _p.strahl == 256 else Sky.RADIANCE_SIZE_128; _sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if not _soft else Sky.PROCESS_MODE_QUALITY
+	if anders.call(["bild", "kacheln", "wolken", "fein"]): _wolken.stufe(_p.bild, _p.kacheln, _p.wolken, _p.fein)
+	if anders.call(["schatten"]): R.directional_shadow_atlas_set_size(_p.schatten, true)
+	_schattenfilter(int(_p.weich))
+	if anders.call(["weite", "teile", "halb"]):
+		for l: DirectionalLight3D in [sonne, mond]:
+			var w: float = _p.weite; l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _p.teile == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			l.directional_shadow_max_distance = w; l.directional_shadow_split_1 = (8.5 / w) if _p.teile == 4 else (20.0 / w); l.directional_shadow_split_2 = 26.0 / w; l.directional_shadow_split_3 = 78.0 / w
+			l.directional_shadow_blend_splits = _p.aa != 1; l.light_angular_distance = _p.halb; l.shadow_blur = 1.0 if _p.halb > 0.0 else 1.25
+	if anders.call(["ao", "ssil"]):
+		env.ssao_enabled = _p.ao > 0; env.ssil_enabled = _p.ssil; env.ssao_light_affect = .06 if _p.ssil else .17; env.ssao_intensity = 2.2 if _p.ssil else 2.5          # ohne SSIL traegt der Eckenschatten auch in der Sonne ein wenig: Autos und Zaeune stehen fester
+		R.environment_set_ssao_quality(maxi(int(_p.ao) - 1, 0) as RenderingServer.EnvironmentSSAOQuality, true, .5, 2, 60.0, 260.0 if _p.ao > 2 else 140.0); R.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, .5, 3, 60.0, 220.0)
+	if anders.call(["gi"]):
+		env.sdfgi_enabled = _p.gi > 0
+		if _p.gi > 0: env.sdfgi_cascades = 4 if _p.gi == 1 else 5; env.sdfgi_min_cell_size = .32; R.gi_set_use_half_resolution(true); R.environment_set_sdfgi_ray_count(RenderingServer.ENV_SDFGI_RAY_COUNT_16); R.environment_set_sdfgi_frames_to_converge(RenderingServer.ENV_SDFGI_CONVERGE_IN_15_FRAMES); R.environment_set_sdfgi_frames_to_update_light(RenderingServer.ENV_SDFGI_UPDATE_LIGHT_IN_4_FRAMES)
+	env.glow_enabled = _p.glanz; var v: Vector2i = _p.vol; env.volumetric_fog_enabled = v != Vector2i.ZERO and _innen < .5
+	if v != Vector2i.ZERO and anders.call(["vol", "vol_weit"]): R.environment_set_volumetric_fog_volume_size(v.x, v.y); R.environment_set_volumetric_fog_filter_active(true); env.volumetric_fog_length = _p.vol_weit
+	schaerfe()
 	if post: post.stufe(_p)
 	if wfx: wfx.stufe(_p)
 	_last = -1.0; _lutkey.x = -9.0
+## ACHTUNG: Schon der Aufruf (auch mit demselben Wert) laesst Godot 4.7 ALLE uebersetzten Shader wegwerfen, danach haengt jedes Ding beim ersten Auftauchen. Darum nur, wenn sich
+## der Wert aendert. niedrig, mittel und hoch haben denselben; nur wer "ultra" von Hand waehlt, wechselt ihn, dann wird alles noch einmal vorgezeichnet.
+static var _filter := -1
+static func _schattenfilter(w: int) -> void:
+	if _filter < 0: _filter = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2))
+	if w == _filter: return
+	_filter = w; RenderingServer.directional_soft_shadow_filter_set_quality(w as RenderingServer.ShadowQuality); RenderingServer.positional_soft_shadow_filter_set_quality(maxi(w - 1, 1) as RenderingServer.ShadowQuality); Startklar.nochmal()
+## Nur die innere Aufloesung (Automatik, alle paar Sekunden ein kleines Stueck)
+func schaerfe() -> void:
+	viewport_anwenden(get_viewport(), preset)
+	for n2 in get_tree().get_nodes_in_group("zt_viewport"): if n2 is Viewport: viewport_anwenden(n2, preset)
 
 # ---------------------------------------------------------------- Zeit und Wetter
 func _on_time(h: float) -> void:
@@ -207,7 +247,7 @@ func _process(dt: float) -> void:
 		_wett_t -= dt
 		if _wett_t <= 0.0:
 			_wett_t = randf_range(420.0, 1100.0)
-			if _fest == "" and bool(Game.settings.get("wetter_auto", true)): _naechstes_wetter()
+			if _fest == "" and str(Game.regel("wetter")) == "wechselt": _naechstes_wetter()
 	var k := 1.0 if _sofort > 0 else 1.0 - exp(-dt * .16); var ziel: Dictionary = WETTER[weather]
 	for n: String in ziel: _w[n] = lerpf(_w[n], ziel[n], k * (.35 if n == "nass" and float(ziel.nass) < float(_w.nass) and _sofort <= 0 else 1.0))
 	naesse = _w.nass; regen = _w.regen * (1.0 - _innen); wind = Vector3(.94, 0, .34) * float(_w.wind) * (1.0 + .25 * sin(_sek * .13) + .16 * sin(_sek * .41 + 1.0))
@@ -251,7 +291,8 @@ func _stimmung(cp: Vector3) -> void:
 	var bodenl := (Vector3(.105, .115, .062) * (L * maxf(_s.y, 0.0) * float(_w.sonne) + himmel) + Vector3(.020, .016, .010) * nacht * .6)
 	var sw := Vector3(c.r, c.g, c.b) * kraft / PI * 1.25 * (1.0 - .93 * smoothstep(.12, .75, float(_w.decke))); var hz := _horizont(kraft)
 	var dunst: Vector3 = hz.lerp(Vector3.ONE * (hz.x + hz.y + hz.z) / 3.0 * Vector3(.975, 1.0, 1.03), maxf(.55 + .35 * float(_w.dunst), .94 * float(_w.decke))) * lerpf(1.0, 1.0 - .55 * float(_w.dunkel), 1.0); dunst = dunst.lerp(Vector3(.022, .020, .018), nacht * .8)
-	var P := func(n: String, v: Variant) -> void: _mat.set_shader_parameter(n, v); _werte[n] = v
+	_schub = (_schub + 1) % 3; var schub := _sofort > 0 or _schub == 0 or absf(float(_w.bed) - float(WETTER[weather].bed)) > .004 or absf(float(_w.dunst) - float(WETTER[weather].dunst)) > .004          # jede Aenderung laesst das Spiegelbild des Himmels neu rechnen: bei ruhigem Wetter reicht alle 1,4 s
+	var P := func(n: String, v: Variant) -> void: _werte[n] = v; if schub: _mat.set_shader_parameter(n, v)
 	P.call("sonne", _s); P.call("mond", _m); P.call("kraft", kraft * lerpf(1.0, .55, bed * float(_w.dunkel))); P.call("sonne_wolke", sw); P.call("mondlicht", mk); P.call("himmel_mittel", himmel.lerp(Vector3.ONE * grau, .25)); P.call("boden", bodenl); P.call("dunst_farbe", dunst); P.call("dunst", _w.dunst); P.call("nacht", nacht)
 	P.call("bedeckung", _w.bed); P.call("dichte", _w.dichte); P.call("basis", _w.basis); P.call("dicke", _w.dicke); P.call("schleier", _w.schleier); P.call("wolken_dunkel", _w.dunkel); P.call("decke", _w.decke); P.call("sterne_an", smoothstep(.45, 1.0, nacht) * (1.0 - bed)); P.call("kam_hoehe", .40 + clampf(cp.y, 0.0, 400.0) * .001)
 	# Fuellicht: Schatten bleiben lesbar

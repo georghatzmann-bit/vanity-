@@ -4,13 +4,14 @@ extends Node3D
 ##   var m := Marker.make("pizza", Color("#ff7a3c"), "Pizzeria"); add_child(m); m.global_position = boden
 ##   m.radius = 5.5        Ringgroesse (0 = kein Ring) · m.fuellung(0..1) Fortschrittsbogen · m.leuchten(0..1) "jetzt!" in Gruen
 ##   m.kraft = .5          zurueckhaltender (z. B. uebernaechstes Ziel) · m.saeule = false   nur Symbol und Ring
-## art: pizza doener burger brezel zeitung paket kreuz blume torte kiste zahnrad moped kamera haus matte flagge stern geld schrott schluessel blitz person kerze frage pfeil eis
-##      dazu Namen wie ziel, start, rennen, stunt, taxi, flucht, werkstatt, haendler, tanken, wette, foto, scheune (siehe GLEICH)
+## art: pizza doener burger brezel zeitung paket kreuz blume torte kiste zahnrad moped kamera haus matte flagge stern geld schrott schluessel blitz kerze frage pfeil eis
+##      dazu Namen wie ziel, start, rennen, stunt, flucht, werkstatt, haendler, tanken, wette, foto, scheune (siehe GLEICH)
 const Formen := preload("res://scripts/jobs/marker_formen.gd")
-const GLEICH := {ziel = "flagge", finish = "flagge", rennen = "flagge", race = "flagge", checkpoint = "flagge", start = "pfeil", stunt = "blitz", flucht = "blitz", taxi = "person", leonie = "person", werkstatt = "schluessel", kunde = "schluessel", haendler = "moped", scheune = "moped", wrack = "moped", tanken = "kanister", tankstelle = "kanister",
+const GLEICH := {ziel = "flagge", finish = "flagge", rennen = "flagge", race = "flagge", checkpoint = "flagge", start = "pfeil", stunt = "blitz", flucht = "blitz", werkstatt = "schluessel", kunde = "schluessel", haendler = "moped", scheune = "moped", wrack = "moped", tanken = "kanister", tankstelle = "kanister",
 	wette = "geld", geld_ = "geld", foto = "kamera", broetchen = "brezel", apotheke = "kreuz", blumen = "blume", getraenke = "kiste", eilkurier = "zahnrad", ersatzteil = "zahnrad", leihmoped = "moped", zuendkerze = "kerze", mcdonalds = "burger", fund = "schrott", liefern = "haus", nachschub = "eis", spaetschicht = "schluessel", crew = "schluessel"}
 static var _sh := {}
 static var _zyl: CylinderMesh
+static var sofort := true                  ## false = Symbol im Nebenfaden bauen (main.gd stellt das nach dem Laden um); es blendet ohnehin weich ein
 
 var art := "pfeil"
 var farbe := Color(1, .75, .2)
@@ -34,7 +35,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_to_group("weltmarken")
 	if _zyl == null: _zyl = CylinderMesh.new(); _zyl.top_radius = 1.0; _zyl.bottom_radius = 1.0; _zyl.height = 1.0; _zyl.cap_top = false; _zyl.cap_bottom = false; _zyl.radial_segments = 40; _zyl.rings = 1
 	_licht = MeshInstance3D.new(); _licht.mesh = _zyl; _licht.material_override = _mat("licht"); _licht.material_override.set_shader_parameter("farbe", farbe); _still(_licht); _licht.visible = saeule
-	_sym = MeshInstance3D.new(); _sym.mesh = Formen.form(art, farbe); _sym.material_override = _mat("symbol"); _still(_sym)
+	_sym = MeshInstance3D.new(); _sym.mesh = Formen.form(art, farbe) if sofort else Formen.form_bald(art, farbe); _sym.material_override = _mat("symbol"); _still(_sym)
 	if text != "":
 		_name = Label3D.new(); _name.text = text; _name.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _name.font_size = 64; _name.pixel_size = .0042; _name.outline_size = 14; _name.modulate = Color(1, 1, 1, 0); _name.outline_modulate = Color(0, 0, 0, 0); _name.no_depth_test = false; _name.shaded = false; _name.double_sided = true
 		var f: Font = _schrift(); if f: _name.font = f
@@ -62,11 +63,14 @@ func _ring_bauen() -> void:
 	for i in N: for j in k - 1: var a := i * k + j; st.add_index(a); st.add_index(a + 1); st.add_index(a + k + 1); st.add_index(a); st.add_index(a + k + 1); st.add_index(a + k)
 	_ring = MeshInstance3D.new(); _ring.mesh = st.commit(); _ring.material_override = _mat("ring"); _ring.material_override.set_shader_parameter("farbe", farbe); _ring.material_override.set_shader_parameter("radius", radius); _ring.material_override.set_shader_parameter("vor", .4 if radius < 2.0 else .035); _still(_ring); _ring.top_level = true; _ring.global_position = o
 
+var _warte := 0.0; var _abstand_t := 0.0
 func _process(dt: float) -> void:
-	if not is_visible_in_tree(): return
+	_warte += dt; if _warte < _abstand_t or not is_visible_in_tree(): return          # weit weg reichen 15 bis 30 Bilder je Sekunde
+	dt = _warte; _warte = 0.0
+	if _sym.mesh == null: _sym.mesh = Formen.form_bald(art, farbe)
 	_t += dt; _ein = minf(1.0, _ein + dt * 2.2); _gut = move_toward(_gut, _gut_ziel, dt * 9.0)
 	if _ring_neu: _ring_bauen()
-	var c := get_viewport().get_camera_3d(); var e := 30.0 if c == null else c.global_position.distance_to(global_position); var weit := smoothstep(35.0, 280.0, e); var auf := 1.0 - pow(1.0 - _ein, 3.0)
+	var c := get_viewport().get_camera_3d(); var e := 30.0 if c == null else c.global_position.distance_to(global_position); _abstand_t = 0.0 if e < 60.0 or _ein < 1.0 else (.032 if e < 160.0 else .066); var weit := smoothstep(35.0, 280.0, e); var auf := 1.0 - pow(1.0 - _ein, 3.0)
 	var k := kraft * auf
 	if _licht and saeule:
 		var b := lerpf(minf(.75, radius * .5), 5.0, smoothstep(30.0, 620.0, e)); var h := lerpf(9.0, 70.0, smoothstep(25.0, 420.0, e)) * auf

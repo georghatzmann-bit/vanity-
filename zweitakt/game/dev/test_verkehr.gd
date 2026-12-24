@@ -4,6 +4,7 @@ extends SceneTree
 ##   ... -- --lang [--minuten=30] [--dichte=0.4,0.7,1.0]                                         alle Kreuzungen der Karte
 ##   ... -- --ort=-155,315 --minuten=16 [--dichte=0.7] [--saat=5] [--stunde=16] [--liste=20]     eine Stelle genau ansehen
 ##   ... -- --spieler                                                                            nur die Faelle mit Moped
+##   ... -- --fahrer [--minuten=30] [--saat=1] [--polizei] [--laut]                              Dauerfahrt: ein Moped faehrt wie ein Spieler (troedelt, bremst voll, wendet, steht im Weg ...)
 ## Gemessen: laengstes Warten, Stau (4 und mehr stehen laenger als 8 s an einem Knoten), Durchdringungen, Autos an Hauswaenden, Frontalbegegnung, Neuaufsetzer, ms je Schritt.
 const DT := 1.0 / 60.0
 const ORTE := [Vector2(-155, 315), Vector2(-40, 940), Vector2(500, 860), Vector2(470, -1300), Vector2(-420, 900), Vector2(480, -1720)]
@@ -14,7 +15,7 @@ class Schein extends Node3D:
 		var crashed := false
 		var headlight := true
 		var steer := 0.0
-	var st := St.new()
+	var st: RefCounted = St.new()
 	func setze(p: Vector3, d: Vector2, v: float) -> void:
 		st.transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y), Vector3.UP), p); st.velocity = Vector3(d.x, 0, d.y) * v; global_transform = st.transform
 class Ampel extends Node:
@@ -49,6 +50,8 @@ func _lauf() -> void:
 		if not arg.has("dichte"): di = PackedStringArray(["0.4", "0.7", "1.0"])
 		_lang(di, float(arg.get("minuten", 30)))
 	elif arg.has("spieler"): _spieler()
+	elif arg.has("prof"): _prof()
+	elif arg.has("fahrer"): await _dauerfahrt(float(arg.get("minuten", 30)), int(arg.get("saat", 1)))
 	else:
 		for i in ORTE.size(): var r := _messen(ORTE[i], [.7, .7, 1.0, .7, 1.0, .7][i], float(arg.get("minuten", 5)), 5 + i); _bericht(r); _urteil(r)
 		_spieler()
@@ -236,15 +239,17 @@ func _spieler() -> void:
 	print("\nMoped und Streife"); var g: int = v.nz.gegen(netz, STRASSE); var w; var w2; var nah := 9.0; var li := 0.0; var mi := 0.0; var s := 0.0; var t_hupe := -1.0; var steht_ab := -1.0; var da := false
 	# 1 steht mitten in der Spur, Gegenverkehr laesst kein Ueberholen zu
 	_leer(150); w = v.setze("kompakt", STRASSE, 30.0); 
-	for f in 60 * 16:
-		if f % 90 == 0 and f < 60 * 13: v.setze("klein", g, 5.0)
+	for f in 60 * 26:
+		if f % 90 == 0 and f < 60 * 22: v.setze("klein", g, 5.0)
 		_moped(150, 0.0, 0.0); v.schritt(DT); nah = minf(nah, _spalt(w))
 		if w.v < 1.5 and steht_ab < 0.0: steht_ab = f * DT
 		if v.statistik.hupen and t_hupe < 0.0: t_hupe = f * DT - steht_ab
-	_pruef("Moped steht im Weg: Auto haelt an", nah > .3 and steht_ab > 0.0, "Abstand %.1f m" % nah); _pruef("hupt nach etwa 3 s", t_hupe > 2.4 and t_hupe < 5.0, "%.1f s" % t_hupe)
+	_pruef("Moped steht im Weg: Auto haelt an", nah > .3 and steht_ab > 0.0, "Abstand %.1f m" % nah); _pruef("hupt erst nach mehr als 8 s, und nur einmal", t_hupe > 8.0 and t_hupe < 13.0 and v.statistik.hupen == 1, "%.1f s, %d mal" % [t_hupe, v.statistik.hupen])
 	# 2 Strasse frei: vorbei mit Abstand und wieder auf die eigene Spur
 	nah = 9.0
-	for f in 60 * 20: _moped(150, 0.0, 0.0); v.schritt(DT); if w in v.wagen: nah = minf(nah, _spalt(w)); li = minf(li, w.vers); da = da or w.teil() != STRASSE or w.s > 165.0
+	for f in 60 * 24:
+		_moped(150, 0.0, 0.0); v.schritt(DT); if w in v.wagen: nah = minf(nah, _spalt(w)); li = minf(li, w.vers); da = da or w.teil() != STRASSE or w.s > 165.0
+		if arg.has("laut") and f % 60 == 0: print('    t %.1f auto s %.1f v %.1f a %.1f vers %.2f ziel %.2f ueber %s folgt %.1f rueck %.1f block %.1f' % [f * DT, w.s, w.v, w.a, w.vers, w.vers_z, w.ueber, w.folgt, w.rueck, w.block])
 	_pruef("Gegenspur frei: faehrt mit Abstand vorbei", da and nah > .75, "Abstand %.2f m, Versatz %.1f m" % [nah, li]); _pruef("ordnet sich wieder ein", absf(w.vers) < .4, "%.2f m" % w.vers)
 	# 3 langsames Moped mit 20 km/h
 	_leer(60); w = v.setze("kombi", STRASSE, 20.0); s = 50.0; nah = 9.0; var seite := 9.0; da = false
@@ -265,7 +270,7 @@ func _spieler() -> void:
 			for x in v.wagen: if x != w and x.h.dot(w.h) < -.6 and x.p.distance_to(w.p) < 12.0: treff[Vector2i(lauf, x.nr)] = 1; gleich += int(w.vers < -1.0); var tf := _tiefe(_ecken(w), _ecken(x)); front = minf(front, -tf if tf > 0.0 else absf((Vector2(x.p.x - w.p.x, x.p.z - w.p.z)).dot(Vector2(-w.h.y, w.h.x))) - (x.breit + w.breit) * .5); je[lauf] = minf(je.get(lauf, 9.0), snappedf(-tf if tf > 0.0 else front, .01))
 			if arg.has("laut") and f % 30 == 0 and lauf == int(arg.laut): print('    lauf %d t %.0f moped %.0f auto %.0f v %.1f vers %.2f ueber %s gegen %s' % [lauf, f * DT, s, w.s, w.v, w.vers, w.ueber, v.wagen.filter(func(x): return x != w).map(func(x): return "%d:%.0f" % [x.teil(), x.s])])
 			if Vector2(_m.st.transform.origin.x - w.p.x, _m.st.transform.origin.z - w.p.z).dot(w.h) < -5.0: vorbei += 1; break
-	if arg.has("laut"): print("    je Lauf ", je)
+	if arg.has("laut"): print("    je Runde ", je)
 	_pruef("mit Gegenverkehr: keine Beruehrung", front > .1 and nah > .3, "Luft zum Gegenverkehr %.2f m, zum Moped %.2f m, %d von 24 vorbei, %d Begegnungen" % [front, nah, vorbei, treff.size()]); _pruef("dabei wirklich Gegenverkehr getroffen", treff.size() >= 20, "%d Wagen, in %d Takten war das Auto dabei ausgeschert" % [treff.size(), gleich])
 	# 5 Wheelie in Schlangenlinien: dahinter bleiben, nicht in den Gegenverkehr ausweichen
 	for hoch: float in [.6, 0.0]:
@@ -278,7 +283,7 @@ func _spieler() -> void:
 		if s > 32.0: s -= 9.0 * DT
 		_moped(s, -.3, 9.0, 0.0, true); v.schritt(DT)
 		if s > w.s: li = minf(li, w.vers); v_min = minf(v_min, w.v)
-	_pruef("Geisterfahrer-Moped: bremst und bleibt auf seiner Spur", li > -.5 and v_min < 3.0, "langsamstes Tempo %.0f km/h, links %.2f m, gehupt %d" % [v_min * 3.6, -li, v.statistik.hupen])
+	_pruef("Geisterfahrer-Moped: bremst und bleibt auf seiner Spur", li > -.5 and v_min < 3.0 and v.statistik.hupen <= 1, "langsamstes Tempo %.0f km/h, links %.2f m, gehupt %d (hoechstens einmal)" % [v_min * 3.6, -li, v.statistik.hupen])
 	# 7 Vollbremsung vor dem Auto
 	_leer(60); w = v.setze("transporter", STRASSE, 25.0); s = 43.0; nah = 9.0; var vm := 12.5; w.v = 12.5
 	for f in 60 * 8:
@@ -315,3 +320,215 @@ func _parkende() -> void:
 			var q: Vector2 = netz.flach(t, m) - p; if q.dot(h) < f.bug + .85 and q.dot(h) > -f.heck - .85 and absf(q.dot(re)) < f.B * .5 + .85: x = x or Vector2(maxf(maxf(-f.heck - q.dot(h), q.dot(h) - f.bug), 0.0), maxf(absf(q.dot(re)) - f.B * .5, 0.0)).length() < .85
 		if x: schlecht += 1
 	_pruef("Parkende Autos blockieren keine Spur", schlecht == 0, "%d von %d, vorher entfernt %d" % [schlecht, zahl, leben.geraeumt])
+
+# ================================================================ Dauerfahrt: ein Moped, das sich wie ein Spieler benimmt
+## Faehrt auf dem Strassennetz und macht dabei alles, was Spieler so machen. Je Laune: Gewicht, Dauer in Sekunden.
+const LAUNEN := {normal = [5.0, 12.0], troedel = [2.0, 14.0], vollbremse = [2.0, 5.0], stoppie = [1.5, 4.0], wheelie = [2.0, 7.0], steht = [1.2, 7.0], steht_lang = [.7, 26.0], wenden = [1.0, 9.0], gegen = [1.0, 7.0], rand = [1.0, 12.0], mitte = [1.2, 12.0], sturz = [.7, 7.0], schlenkern = [1.0, 8.0], draengeln = [.8, 10.0]}
+class Fahrer extends RefCounted:
+	var v: Node; var n: RefCounted; var m: Node3D; var st: RefCounted; var rng := RandomNumberGenerator.new()
+	var pfad := PackedInt32Array(); var pi := 0; var s := 0.0; var tempo := 8.0; var quer := .3; var quer_z := .3; var fall := "normal"; var t := 4.0; var frech := false; var frei := false
+	var p := Vector2.ZERO; var h := Vector2(0, -1); var dreh := 0.0; var ziel_spur := -1; var ziel_h := Vector2.ZERO; var faelle := {}; var letzt := {}; var uhr := 0.0; var ignoriert := -99.0; var y := 0.0; var wagt := 0.0
+	func start(spur: int, ab: float) -> void:
+		pfad = PackedInt32Array([spur]); pi = 0; s = ab; frei = false; tempo = 6.0; _weiter(); _hin(0.0)
+	func _weiter() -> void:
+		if pi > 8: pfad = pfad.slice(pi - 3); pi = 3
+		while pfad.size() - pi < 12:
+			var e := pfad[-1]
+			if e >= n.spuren: pfad.append(n.nach[e]); continue
+			var best := -1; var bw := 0.0
+			for c in n.nx[e]:
+				var z: int = n.nach[c]
+				if not n.gut[z] or str(n.teile[z].k).begins_with("motorway"): continue
+				var g: float = rng.randf_range(.3, 1.0) * float({secondary = 1.0, tertiary = 1.0, residential = .8}.get(str(n.teile[z].k), .2))
+				if absf(n.winkel[c]) > 130.0: g *= .01
+				if g > bw: bw = g; best = c
+			if best < 0: break
+			pfad.append(best)
+	func _laune() -> void:
+		var su := 0.0
+		for k: String in LAUNEN: su += LAUNEN[k][0]
+		var z := rng.randf() * su
+		for k: String in LAUNEN:
+			z -= LAUNEN[k][0]
+			if z <= 0.0: fall = k; break
+		if fall in ["wenden", "gegen"] and (pfad[pi] >= n.spuren or v.nz.gegen(n, pfad[pi]) < 0 or n.l[pfad[pi]] - s < 30.0 or n.teile[pfad[pi]].j): fall = "normal"
+		t = LAUNEN[fall][1] * rng.randf_range(.7, 1.3); faelle[fall] = int(faelle.get(fall, 0)) + 1; frech = rng.randf() < .2; wagt = 0.0
+		quer_z = {rand = 1.15, mitte = -1.25, gegen = -3.1}.get(fall, rng.randf_range(-.3, .6))
+		if fall == "wenden": ziel_spur = v.nz.gegen(n, pfad[pi])
+	func _hin(dt: float) -> void:
+		var o: Vector3 = n.ort(pfad[pi], s); var r: Vector2 = n.richtung(pfad[pi], s); y = o.y; var q := Vector2(o.x, o.z) + Vector2(-r.y, r.x) * quer; var d := q - p
+		h = d.normalized() if dt > 0.0 and tempo > 1.0 and d.length() > .01 and d.dot(r) > 0.0 else r; p = q
+	## Wer steht oder faehrt vor mir? Ein Spieler faehrt niemandem absichtlich hinten rein.
+	func _vor_mir() -> float:
+		var z := 99.0
+		for x in v.wagen:
+			var e := Vector2(x.p.x, x.p.z) - p; var l := e.dot(h)
+			if l < -1.0 or l > tempo * 2.4 + 14.0 or absf(e.dot(Vector2(-h.y, h.x))) > 1.7 + (0.6 if l > 12.0 else 0.0) + x.breit * .1: continue
+			var luft: float = l - (x.hinten if x.h.dot(h) > 0.0 else x.bug) - 1.6
+			z = minf(z, sqrt(2.0 * 3.5 * maxf(0.0, luft)) + maxf(0.0, x.v * x.h.dot(h)) * .9 if luft > 0.0 else 0.0)
+		return z
+	func _kreuzung() -> float:
+		var d: float = -s; var z := 99.0
+		for i in range(pi, mini(pi + 4, pfad.size() - 1)):
+			var e := pfad[i]; d += n.l[e]
+			if d > 45.0: break
+			if e >= n.spuren: continue
+			var c := pfad[i + 1]; z = minf(z, sqrt(pow(n.tempo(c, n.l[c] * .5), 2.0) + 7.0 * maxf(0.0, d)))
+			if v._amp_i[e] >= 0 and v.props and d < 40.0 and int(v.props.signal_state(v._amp_i[e])) in [0, 1, 3]: z = minf(z, sqrt(7.0 * maxf(0.0, d - 2.5)))
+			var warten := false
+			for f: PackedFloat32Array in n.kf[c]:
+				if f[5] != 1.0: continue
+				z = minf(z, sqrt(20.0 + 6.0 * maxf(0.0, d)))
+				for l: Array in [v.auf[int(f[0])], v.kommt[int(f[0])]]:
+					for x in l:
+						if x.v > 1.0 and Vector2(x.p.x, x.p.z).distance_to(p) < 14.0 + x.v * 3.6: warten = true
+			if warten and frech and d < 25.0: ignoriert = uhr
+			elif warten:
+				wagt += .017
+				if wagt < 14.0: z = minf(z, sqrt(6.0 * maxf(0.0, d - 1.5)))
+			elif d < 3.0: wagt = 0.0
+		return z
+	func schritt(dt: float) -> void:
+		uhr += dt; t -= dt
+		if t <= 0.0 and not frei:
+			if pfad[pi] < n.spuren: _laune()
+			else: fall = "normal"; quer_z = .3
+		letzt[fall] = uhr; var lim: float = n.tempo(pfad[pi], s); var z := minf(lim * 1.06, 16.5); var ab := 4.0; var nase := 0.0; var hin := 2.2; var sturz := false
+		match fall:
+			"troedel": z = minf(z, 5.5)
+			"vollbremse", "stoppie":
+				if t < LAUNEN[fall][1] * .7: z = 0.0; ab = 9.2 if fall == "vollbremse" else 10.5; nase = -.45 if fall == "stoppie" and tempo > 1.5 else 0.0
+			"wheelie": z = minf(z, 11.0); nase = .7 if tempo > 3.0 else 0.0; quer_z = sin(uhr * 1.7) * .5
+			"schlenkern": quer_z = sin(uhr * 2.3) * 1.1; hin = 3.2
+			"steht", "steht_lang": z = 0.0; ab = 3.5
+			"sturz": z = 0.0; ab = 11.0; sturz = true
+			"wenden": z = 2.4
+			"draengeln": z = minf(lim * 1.3, 17.0)
+		if frei: _wenden(dt)
+		else:
+			if not sturz: z = minf(z, minf(_vor_mir(), _kreuzung() if fall != "gegen" else 99.0))
+			tempo = move_toward(tempo, z, (ab if z < tempo else 2.3) * dt); quer = move_toward(quer, quer_z, hin * dt * clampf(tempo * .3, 0.0, 1.0)); s += tempo * dt
+			while s >= n.l[pfad[pi]] and pi + 1 < pfad.size():
+				s -= n.l[pfad[pi]]; pi += 1; _weiter()
+				if fall in ["gegen", "wenden"]: fall = "normal"; quer_z = .3
+			if pi + 1 >= pfad.size() and s > n.l[pfad[pi]] - 6.0 and pfad[pi] < n.spuren:                 # Sackgasse: umdrehen
+				ziel_spur = v.nz.gegen(n, pfad[pi]); fall = "wenden"; t = 9.0
+				if ziel_spur < 0: _neu_anfangen()
+			steht_t = 0.0 if tempo > 1.0 else steht_t + dt
+			steckt = 0.0 if tempo > 1.5 else steckt + dt * (0.0 if fall in ["steht", "steht_lang", "sturz"] else 1.0)
+			if steckt > 45.0: _neu_anfangen()
+			_hin(dt)
+			if fall == "wenden" and tempo < 3.2 and ziel_spur >= 0: frei = true; dreh = 0.0; ziel_h = -h
+		var d3 := Vector3(h.x, 0, h.y); st.transform = Transform3D(Basis.looking_at(d3, Vector3.UP) * Basis(Vector3.RIGHT, nase), Vector3(p.x, y, p.y)); st.velocity = d3 * tempo; st.speed = tempo; st.crashed = sturz; st.wheelie = nase > .1; st.stoppie = nase < -.1; st.pitch = nase; st.rpm = 3000.0 + tempo * 250.0; m.global_transform = st.transform
+	var steckt := 0.0; var steht_t := 0.0; var versetzt := 0
+	func _neu_anfangen() -> void:
+		steckt = 0.0; versetzt += 1
+		for i in 60:
+			var q: Dictionary = n.naechste_spur(Vector2(rng.randf_range(-500, 500), rng.randf_range(400, 1150)), Vector2.ZERO, 60.0, true)
+			if not q.is_empty() and n.l[q.id] > 60.0 and not n.teile[q.id].j: start(q.id, n.l[q.id] * .3); fall = "normal"; t = 6.0; return
+	## Umdrehen: kleiner Bogen nach links auf die Gegenspur
+	func _wenden(dt: float) -> void:
+		tempo = move_toward(tempo, minf(2.4, _vor_mir() + .3), 4.0 * dt); var g := -tempo / 2.3 * dt
+		if dreh > -PI + .15: h = h.rotated(g); dreh += g
+		p += h * tempo * dt
+		if dreh <= -PI + .15:
+			var b := 1e9; var bk := 0
+			for k in n._n[ziel_spur]:
+				var q: float = n.flach(ziel_spur, k).distance_squared_to(p)
+				if q < b: b = q; bk = k
+			pfad = PackedInt32Array([ziel_spur]); pi = 0; s = bk / n._st[ziel_spur]; var r: Vector2 = n.richtung(ziel_spur, s); quer = clampf((p - n.flach(ziel_spur, bk)).dot(Vector2(-r.y, r.x)), -3.5, 2.5); quer_z = .3; frei = false; fall = "normal"; t = 6.0; _weiter()
+	func ecken() -> PackedVector2Array: var r := Vector2(-h.y, h.x) * .32; return PackedVector2Array([p + h * .92 + r, p + h * .92 - r, p - h * .92 - r, p - h * .92 + r])
+	func eben(k: String, sek: float) -> bool: return uhr - float(letzt.get(k, -99.0)) < sek
+
+func _dauerfahrt(minuten: float, saat: int) -> void:
+	_leeren(); v.dichte = float(arg.get("dichte", .7)); v._rng.seed = saat; seed(saat); _m = Schein.new(); root.add_child(_m); var bst: RefCounted = load("res://scripts/bike/bike_state.gd").new(); _m.set("st", bst); game.player = _m
+	var f := Fahrer.new(); f.v = v; f.n = netz; f.m = _m; f.st = bst; f.rng.seed = saat; var sp: Dictionary = netz.naechste_spur(Vector2(6, 822), Vector2.ZERO, 30.0, true); f.start(sp.id, sp.s); v.spieler = {}
+	var pol: Node = null
+	if arg.has("polizei"): var sk := GDScript.new(); sk.source_code = "extends Node3D\nvar verkehr: Node\nvar parkend: Object\nvar passanten: Object"; sk.reload(); var we: Node3D = sk.new(); we.verkehr = v; root.add_child(we); root.get_node("Game").start_new(); root.get_node("Game").in_menu = false; root.get_node("Game").settings.polizei = "locker"; game.player = _m; pol = load("res://scripts/life/police.gd").new(); pol.bilder = false; we.add_child(pol); pol.set_physics_process(false); pol.setup(null); v.streife = pol; await physics_frame
+	var nahe_n := 0; var vorn_n := 0; var schritte := int(minuten * 60.0 / DT); var kon := {}; var treffer: Array = []; var ch := PackedFloat32Array(); var cp := PackedFloat32Array(); var us := 0; var up := 0; var warten := 0.0; var warten_wo := {}; var steht := {}; var hup0 := {}; var neu_nah := 0; var kennt := {}; var schieben := 0; var hupen: Array = []; var spur: Array[String] = []; var alt := not v.has_method("_wache")
+	for i in schritte:
+		if i % 60 == 0: for x in v.wagen: var e := Vector2(x.p.x, x.p.z) - f.p; if e.length() < 80.0: nahe_n += 1; if e.dot(f.h) > 0.0: vorn_n += 1
+		v.props.t += DT; f.schritt(DT); v.kamera = Vector3(f.p.x, f.y + 2.0, f.p.y) - Vector3(f.h.x, 0, f.h.y) * 5.0; v.blick = Vector3(f.h.x, 0, f.h.y); var t0 := Time.get_ticks_usec()
+		if alt: v.schritt(DT)
+		v._physics_process(DT * .5); v._physics_process(DT * .5)
+		us += Time.get_ticks_usec() - t0
+		if pol: t0 = Time.get_ticks_usec(); pol.takt(DT * .5); pol.takt(DT * .5); up += Time.get_ticks_usec() - t0
+		if i % 60 == 59: ch.append(us / 1000.0); cp.append(up / 1000.0); us = 0; up = 0
+		for k: String in v.statistik:
+			if k.begins_with("hupe_") and int(v.statistik[k]) > int(hup0.get(k, 0)): hup0[k] = int(v.statistik[k]); hupen.append([snappedf(f.uhr, .1), k, f.fall, snappedf(f.tempo, .1), f.p.round(), f.h.round(), _grund(k, f)])
+		var me := f.ecken()
+		if arg.has("laut") and i % 12 == 0:                                                      # Mitschnitt: der naechste Wagen in den letzten 3 s
+			var nw = null
+			for x in v.wagen: if nw == null or x.p.distance_squared_to(Vector3(f.p.x, f.y, f.p.y)) < nw.p.distance_squared_to(Vector3(f.p.x, f.y, f.p.y)): nw = x
+			if nw: var q0 := f.p - Vector2(nw.p.x, nw.p.z); spur.append("%.1f %s %d: vor %.1f rechts %.1f | v %.1f a %.1f vers %.1f>%.1f ueber %s ausw %.1f | moped %.1f richtung %.1f" % [f.uhr, nw.art, nw.nr, q0.dot(nw.h), q0.dot(Vector2(-nw.h.y, nw.h.x)), nw.v, nw.a, nw.vers, nw.vers_z, nw.ueber, nw.ausw_t, f.tempo, f.h.dot(nw.h)])
+			if spur.size() > 16: spur.pop_front()
+		for x in v.wagen:
+			var o := Vector2(x.p.x, x.p.z); var d2 := o.distance_squared_to(f.p)
+			if not kennt.has(x.nr):
+				kennt[x.nr] = 1
+				if d2 < 3600.0 and i > 120: neu_nah += 1
+			if i % 12 == 0:
+				if x.v >= .3 or x.halt_t > 0.0: steht.erase(x.nr)
+				else:
+					steht[x.nr] = float(steht.get(x.nr, 0.0)) + .2
+					if steht[x.nr] > warten and not _vor_ampel(x): warten = steht[x.nr]; warten_wo = {art = x.art, p = o.round(), auf = x.grund, warum = x.grund_art, fall = f.fall, bei = f.p.round(), min = snappedf(f.uhr / 60.0, .1)}
+			if d2 > 170.0 or absf(x.p.y - f.y) > 3.0: continue
+			var ko: Node3D = x.koerper; var px: Vector2 = Vector2(ko.global_position.x, ko.global_position.z) if ko else o; var hh: Vector2 = Vector2(-ko.global_basis.z.x, -ko.global_basis.z.z).normalized() if ko else x.h; var r: Vector2 = Vector2(-hh.y, hh.x) * (float(x.breit) * .5); var e := PackedVector2Array([px + hh * x.bug + r, px + hh * x.bug - r, px - hh * x.heck - r, px - hh * x.heck + r])
+			if _tiefe(e, me) <= 0.0: continue
+			if x.v > .3 and kon.get(x.nr, -99.0) > f.uhr - .5 and (f.p - px).dot(hh) > 0.0: schieben += 1
+			if f.uhr - float(kon.get(x.nr, -99.0)) > 4.0:
+				var q := f.p - px; var vorn: bool = q.dot(hh) > x.bug - .7; var quer_: bool = absf(q.dot(Vector2(-hh.y, hh.x))) > x.breit * .5 - .1; var gl := f.h.dot(hh); var no: Vector2 = (hh if vorn else (r.normalized() * signf(q.dot(r)) if quer_ else -hh)); var va: float = x.v * hh.dot(no); var vm := -f.tempo * f.h.dot(no); var auto_faehrt: bool = va > .25 and va > vm; var art := "Moped faehrt rein"
+				if auto_faehrt: art = "hinten drauf" if gl > .35 or f.tempo < 1.0 else ("frontal" if gl < -.6 else "von der Seite")
+				var schuld: bool = not auto_faehrt or f.eben("gegen", 2.5) and gl < .35 or f.eben("wenden", 3.0) or f.uhr - f.ignoriert < 5.0
+				treffer.append([snappedf(f.uhr, .1), art, "Spieler" if schuld else "AUTO", f.fall, "auto %.1f moped %.1f" % [x.v, f.tempo], x.art, f.p.round(), "Teil %d" % x.teil(), "vers %.1f ueber %s" % [x.vers, x.ueber]])
+				if arg.has("laut"): print("  -- ", treffer[-1]); print("      ", "\n      ".join(spur))
+			kon[x.nr] = f.uhr
+	var su := 0.0; var sp_ := 0.0
+	for x in ch: su += x
+	for x in cp: sp_ += x
+	var ch2 := ch.duplicate(); ch2.sort(); var cp2 := cp.duplicate(); cp2.sort(); var nz := maxi(ch.size(), 1); var zahl := {}
+	print("\nDAUERFAHRT %.0f min, Saat %d, Dichte %.1f. Faelle: %s" % [minuten, saat, v.dichte, f.faelle])
+	for x: Array in treffer: var k := "%s (%s)" % [x[1], x[2]]; zahl[k] = int(zahl.get(k, 0)) + 1
+	print("  Beruehrungen: ", zahl, "  geschoben (Schritte): ", schieben)
+	for x: Array in treffer.filter(func(x): return x[2] == "AUTO" or arg.has("laut")).slice(0, 40): print("    ", x)
+	var hf := {}
+	for x: Array in hupen: var k := "%s bei %s" % [x[1], x[2]]; hf[k] = int(hf.get(k, 0)) + 1
+	print("  Hupen: ", v.statistik.hupen, " = %.2f je Minute  " % (v.statistik.hupen / minuten), hf)
+	var ohne := hupen.filter(func(x): return x[6] == ""); print("  Hupen ohne Grund: ", ohne.size())
+	for x: Array in (hupen if arg.has("laut") else ohne): print("    ", x)
+	_pruef("Dauerfahrt: keine Hupe ohne Grund", ohne.is_empty() or alt, str(ohne.size()))
+	print("  Moped versetzt (Sackgasse oder festgefahren): ", f.versetzt); print("  Eingesetzt unter 60 m: ", neu_nah, "  laengstes Warten %.0f s %s" % [warten, warten_wo]); print("  ", v.statistik)
+	print("  Verkehr: %.1f ms je Spielsekunde (Mitte %.1f, bestes Viertel %.1f, schlimmste Sekunde %.1f) = %.3f ms je Schritt bei 120/s, %.3f bei 60/s" % [su / nz, ch2[nz / 2], ch2[nz / 4], ch2[-1], su / nz / 120.0, su / nz / 60.0])
+	print("  Autos im Umkreis von 80 m: %.1f im Mittel, davon vor dem Moped %.1f; Wagen insgesamt %d" % [nahe_n * 60.0 / schritte, vorn_n * 60.0 / schritte, v.wagen.size()])
+	if pol: print("  Polizei: %.1f ms je Spielsekunde (Mitte %.1f, bestes Viertel %.1f) = %.3f ms bei 120/s; %s" % [sp_ / nz, cp2[nz / 2], cp2[nz / 4], sp_ / nz / 120.0, pol.statistik])
+	var auf_ := treffer.filter(func(x): return x[2] == "AUTO").size(); _pruef("Dauerfahrt: kein Auto faehrt das Moped an", auf_ == 0, str(auf_))
+
+## Wohin geht die Rechenzeit? Ruft die Teile einzeln auf einem laufenden Bild auf.
+func _prof() -> void:
+	var o: PackedStringArray = str(arg.get("wo", "6,822")).split(","); _leeren(); v.dichte = float(arg.get("dichte", .7)); v._rng.seed = 5; var q: Dictionary = netz.naechste_spur(Vector2(float(o[0]), float(o[1])), Vector2.ZERO, 60.0, true); var p: Vector3 = netz.ort(q.id, q.s)
+	v.kamera = p; v._kam = p; v._erst = true; _m = Schein.new(); root.add_child(_m); game.player = _m; _m.setze(p + Vector3(300, 0, 0), Vector2(1, 0), 0.0)
+	for f in 60 * 60: v.props.t += DT; v.schritt(DT)
+	var t0 := Time.get_ticks_usec(); for f in 600: v.schritt(DT)
+	print("schritt: %.1f ms je Spielsekunde, %d Wagen" % [(Time.get_ticks_usec() - t0) / 10000.0, v.wagen.size()])
+	for name_: String in ["_denken", "_quer", "_im_weg", "_stellen", "_nachbarn", "_spieler_lesen", "_nachschub", "_verklemmt"]:
+		t0 = Time.get_ticks_usec(); var n := 0
+		for k in 40:
+			if name_ in ["_spieler_lesen"]: v.call(name_, DT); n += 1; continue
+			if name_ in ["_nachschub", "_verklemmt"]: v.call(name_); n += 1; continue
+			for w in v.wagen.duplicate():
+				n += 1
+				match name_:
+					"_denken": v._denken(w, .1)
+					"_quer": v._quer(w, true)
+					"_im_weg": v._im_weg(w, .1, 40.0)
+					"_stellen": v._stellen(w, .1)
+					"_nachbarn": w.nahe_t = -1.0; v._nachbarn(w)
+		print("  %-16s %.1f us je Aufruf" % [name_, (Time.get_ticks_usec() - t0) / float(maxi(n, 1))])
+	print("  Denken je Sekunde: ", v.wagen.map(func(w): return 1.0 / w.takt).reduce(func(a, b): return a + b, 0.0))
+
+## War die Hupe berechtigt? Leer = nein.
+func _grund(k: String, f: Fahrer) -> String:
+	if k.ends_with("vorfahrt"): return "Vorfahrt genommen" if f.uhr - f.ignoriert < 7.0 else ("zieht quer" if f.eben("wenden", 5.0) or f.eben("gegen", 5.0) or f.eben("schlenkern", 2.0) else "")
+	if k.ends_with("entgegen"): return "Gegenspur" if f.eben("gegen", 4.0) or f.eben("wenden", 5.0) or f.eben("mitte", 3.0) or f.eben("schlenkern", 3.0) else ""
+	if k.ends_with("ramm"): return "gerammt"
+	return "blockiert" if f.steht_t > 7.5 else ""

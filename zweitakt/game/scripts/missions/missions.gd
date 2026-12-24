@@ -1,15 +1,16 @@
 extends Node
-## MISSIONEN: Zentrale. Freie Missionen (katalog.gd), Geschichte (geschichte.gd), Leonie, 30 Zuendkerzen, Chaos-Schalter.
-##   build(world) · list() -> Array · start(id) -> bool · abort() · current -> Dictionary ({} = nichts) · start_story()
+## MISSIONEN: Zentrale. Freie Missionen (katalog.gd), Geschichte (geschichte.gd), 30 Zuendkerzen, Chaos-Schalter.
+## FREIWILLIG: nichts startet von selbst, nichts sperrt Mopeds, Teile, Orte oder Geld. start(id) = angenommen: Bist du nicht am Startpunkt, kommt erst die Anfahrt (Ziel, Weg, Lichtsaeule, keine Uhr).
+##   build(world) · list() -> Array · start(id) -> bool · abort(text) -> bool (jederzeit, ohne Strafe, raeumt alles weg) · current -> Dictionary ({} = nichts) · start_story()
 ##   chaos(name, an) -> bool · chaos_liste() -> Array · karte() -> Array fuer die Stadtkarte · offen(id) -> bool · grund(id) -> String · medaillen() -> int
 ##   HUD laeuft ueber Events.mission_started/updated/ended mit quelle = "missionen".
-## Spielstand: Game.state.missions = {liste = {id: {best, medaille, mal, zwischen}}, geschichte = {kap}, kerzen = {ids}, leonie = {laune}, chaos = {}}
+## Spielstand: Game.state.missions = {liste = {id: {best, medaille, mal, zwischen}}, geschichte = {kap}, kerzen = {ids}, chaos = {}}
 const Katalog := preload("res://scripts/missions/katalog.gd")
 const Kurse := preload("res://scripts/missions/kurse.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Marker := preload("res://scripts/jobs/marker.gd")
+const Weg := preload("res://scripts/jobs/weg.gd")
 const Lauf := preload("res://scripts/missions/lauf.gd")
-const Leonie := preload("res://scripts/missions/leonie.gd")
 const Geschichte := preload("res://scripts/missions/geschichte.gd")
 const Kerzen := preload("res://scripts/missions/kerzen.gd")
 const Chaos := preload("res://scripts/missions/chaos.gd")
@@ -17,20 +18,21 @@ const Anzeige := preload("res://scripts/missions/anzeige.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const SICHT := 420.0
 const NAH := 4.6
+const AM_START := 26.0                       ## m; weiter weg heisst: erst hinfahren
 const CHAOS_ORT := Vector2(-30, 822)
 var world: Node3D
 var current := {}
 var lauf: Node3D
-var leonie: Node; var geschichte: Node; var kerzen: Node3D; var chaos_: Node; var anzeige: CanvasLayer
+var geschichte: Node; var kerzen: Node3D; var chaos_: Node; var anzeige: CanvasLayer
 var mit_modellen := false                    ## Tests: auch headless Figuren laden
-var _marken := {}; var _t := 0.0; var _zone := ""; var _zonen := {}; var _taste := true; var _ref: Variant = null; var _start := {}; var _menue := true; var _ruhe := 0.0; var _pause := 0.0
+var _marken := {}; var _t := 0.0; var _zone := ""; var _taste := true; var _ref: Variant = null; var _start := {}; var _menue := true; var _pause := 0.0
+var _an := {}                                ## Anfahrt: angenommen, aber noch nicht am Start {d, ziel, marke, weg, t}
+var _tipp_t := 0.0
 
 func _ready() -> void:
 	add_to_group("missions")
-	Events.zone_entered.connect(func(id: String, d: Dictionary) -> void: if str(d.get("aktion", "")) != "": _zonen[id] = true)
-	Events.zone_left.connect(func(id: String) -> void: _zonen.erase(id))
 func build(w: Node3D) -> void:
-	world = w; anzeige = Anzeige.new(); anzeige.name = "Anzeige"; add_child(anzeige); leonie = Leonie.new(); leonie.name = "Leonie"; leonie.m = self; add_child(leonie); geschichte = Geschichte.new(); geschichte.name = "Geschichte"; geschichte.m = self; add_child(geschichte)
+	world = w; anzeige = Anzeige.new(); anzeige.name = "Anzeige"; add_child(anzeige); geschichte = Geschichte.new(); geschichte.name = "Geschichte"; geschichte.m = self; add_child(geschichte);
 	kerzen = Kerzen.new(); kerzen.name = "Kerzen"; kerzen.m = self; add_child(kerzen); chaos_ = Chaos.new(); chaos_.name = "Chaos"; chaos_.m = self; add_child(chaos_); anzeige.m = self
 	kerzen.bau(); await get_tree().process_frame
 	for id: String in Katalog.ids(): _start[id] = Katalog.hol(id); if (Katalog.M[id] as Dictionary).has("kurs"): await get_tree().process_frame      # Strecken sind danach fertig gerechnet
@@ -44,12 +46,11 @@ func eintrag(id: String) -> Dictionary: return fach("liste").get(id, {})
 func geschafft(id: String) -> bool: return int(eintrag(id).get("mal", 0)) > 0
 func kapitel() -> int: return int(fach("geschichte").get("kap", 0))
 func medaillen() -> int:
-	var n := 0; for id: String in fach("liste"): if int(eintrag(id).get("medaille", 0)) > 0: n += 1
+	var n := 0; for id: String in fach("liste"): if Katalog.hat(id) and int(eintrag(id).get("medaille", 0)) > 0: n += 1
 	return n
 func grund(id: String) -> String:
 	if not Katalog.hat(id): return "Diese Mission gibt es nicht."
 	var d: Dictionary = Katalog.M[id]
-	if kapitel() < int(d.get("kap", 0)): return "Erst weiter in der Geschichte."
 	for v: String in d.get("nach", []): if not geschafft(v): return "Schaffe erst „%s“." % Katalog.M[v].name
 	return ""
 func offen(id: String) -> bool: return grund(id) == ""
@@ -71,9 +72,33 @@ func start(id: String) -> bool:
 	if id.begins_with("kap"): return geschichte.beginne(int(id.trim_prefix("kap")))
 	var g := grund(id); if g == "": g = _beschaeftigt()
 	if g == "" and (Katalog.M[id] as Dictionary).get("nachts", false) and not nacht(): g = "Das Rennen gibt es nur zwischen 21 und 5 Uhr."
-	if g == "" and Katalog.M[id].art in ["flucht", "versteck"] and str(Game.settings.get("polizei", "locker")) == "aus": g = "Dafür muss die Polizei eingeschaltet sein. Das geht in den Einstellungen."
+	if g == "" and Katalog.M[id].art in ["flucht", "versteck"] and str(Game.regel("polizei")) == "aus": g = "Dafür muss die Polizei eingeschaltet sein. Das geht in den Einstellungen."
 	if g != "": Events.toast.emit("Geht gerade nicht", g, "warn"); return false
-	_zone_aus(); chaos_._groesse(1.0); lauf = Lauf.new(); lauf.name = "Lauf"; lauf.m = self; add_child(lauf); lauf.start(_start[id] if _start.has(id) else Katalog.hol(id), Game.player); _marken_weg(); klang("ui_auf"); return true
+	_zone_aus(); _marken_weg(); var d: Dictionary = _start[id] if _start.has(id) else Katalog.hol(id); var hier := Vector2(Game.player.global_position.x, Game.player.global_position.z)
+	if hier.distance_to(d.start) > AM_START: _anfahrt(d, hier)
+	else: _los(d)
+	klang("ui_auf"); return true
+func _los(d: Dictionary) -> void:
+	_an_weg(); chaos_._groesse(1.0); lauf = Lauf.new(); lauf.name = "Lauf"; lauf.m = self; add_child(lauf); lauf.start(d, Game.player)
+
+# --- Anfahrt: zum Startpunkt fahren
+func _anfahrt(d: Dictionary, hier: Vector2) -> void:
+	_an = {d = d, ziel = Vector2.INF, marke = null, weg = Weg.new(), t = 0.0}
+	current = {id = d.id, titel = d.name, text = d.get("text", ""), hinweis = "", typ = "anfahrt", farbe = d.farbe, symbol = d.symbol, quelle = "missionen", zeit_rest = -1.0, ziel = d.start, ziel_name = "Start"}
+	_an_schreib(hier, 0.0); Events.mission_started.emit(current); Events.toast.emit(str(d.name), "Angenommen. Der Weg ist auf der Karte.", "info")
+func _an_takt(dt: float, p: Node3D) -> void:
+	var hier := Vector2(p.global_position.x, p.global_position.z); _an.t -= dt; if _an.t <= 0.0: _an.t = .12; _an_schreib(hier, .12); Events.mission_updated.emit(current)
+	if hier.distance_to(_an.d.start) < 8.0 and absf(float(p.st.speed)) < 5.0 and not p.st.crashed and not ui_offen(): _los(_an.d)
+func _an_schreib(hier: Vector2, dt: float) -> void:
+	var z: Vector2 = _an.d.start
+	if z != _an.ziel:
+		_an.ziel = z; if is_instance_valid(_an.marke): _an.marke.queue_free()
+		var mk := Marker.make(str(_an.d.symbol), _an.d.farbe, "Start: " + str(_an.d.name)); mk.radius = 6.0; add_child(mk); mk.global_position = Vector3(z.x, Strecke.hoehe(z), z.y); _an.marke = mk
+	current.ziel = z; current.ziel_name = "Start"; current.strecke = _an.weg.takt(hier, z, dt); current.rest_m = _an.weg.rest
+	current.hinweis = "Halt am Start kurz an" if hier.distance_to(z) < 60.0 else "Fahr zum Start. Die Zeit läuft noch nicht"
+func _an_weg() -> void:
+	if not _an.is_empty() and is_instance_valid(_an.marke): _an.marke.queue_free()
+	_an = {}
 func _beschaeftigt() -> String:
 	if not current.is_empty() or is_instance_valid(lauf): return "Du bist schon mitten in einer Mission."
 	if im_rennen_netz(): return "Gerade läuft ein Rennen mit den anderen."
@@ -81,22 +106,35 @@ func _beschaeftigt() -> String:
 	if j and j.get("current") is Dictionary and not j.current.is_empty(): return "Mach erst deinen Auftrag fertig."
 	if j and j.get("wetten") and j.wetten.get("laeuft"): return "Erst die Wette, dann das Vergnügen."
 	return ""
-func abort() -> void:
-	if is_instance_valid(lauf): var d: Dictionary = lauf.hud; lauf.weg(); lauf = null; current = {}; d.titel_ende = "Abgebrochen"; d.text_ende = "Vielleicht beim nächsten Mal."; Events.mission_ended.emit(d, false)
-	elif geschichte and geschichte.laeuft(): geschichte.abbruch()
-	current = {}; _pause = 2.0
+func abort(text := "Kein Problem. Es kostet dich nichts.") -> bool:
+	var d := {}; if is_instance_valid(lauf): d = lauf.hud; lauf.weg(); lauf = null
+	elif not _an.is_empty(): d = current
+	elif geschichte == null or not geschichte.laeuft(): current = {}; return false
+	_an_weg(); current = {}; _pause = 2.0; anzeige.neu()
+	if d.is_empty(): geschichte.abbruch(text)
+	else: d.titel_ende = "Abgebrochen"; d.text_ende = text; d.abgebrochen = true; Events.mission_ended.emit(d, false)
+	if not Game.in_menu: Events.toast.emit("Abgebrochen", text, "info")
+	return true
+## Neues Spiel: freie Fahrt. Nur ein kleiner Hinweis, wo es etwas zu tun gibt.
 func start_story() -> void:
 	if not is_instance_valid(Game.player) or Game.in_menu: return
-	_ankommen(); if kapitel() == 0: geschichte.beginne(0)
+	_ankommen(); if tipps() != "aus": Events.toast.emit("Freie Fahrt", "Fahr, wohin du willst. Wenn du etwas tun magst: Karte %s oder Handy %s." % [taste("karte"), taste("handy")], "info")
+## Einstellung "Tipps": an | selten | aus
+func tipps() -> String: return str(Game.settings.get("tipps", "selten"))
+## Kleiner Hinweis auf die Geschichte, nie waehrend du etwas anderes machst. selten: einmal in der Stunde, an: alle zwoelf Minuten
+func _tipp(dt: float) -> void:
+	_tipp_t += dt; var t := tipps(); if t == "aus" or _tipp_t < (420.0 if t == "an" else 900.0): return
+	if kapitel() >= Geschichte.KAP.size() or not geschichte._bereit(kapitel()) or _beschaeftigt() != "" or ui_offen(): return
+	_tipp_t = -300.0 if t == "an" else -2700.0; Events.toast.emit("Tipp", "„%s“ liegt als Stern auf der Karte. Nur wenn du magst." % Geschichte.KAP[kapitel()].name, "info")
 func zu_ende(ok: bool, text: String, medaille: int, ergebnis: float, zwischen: Array) -> void:           ## ruft lauf.gd
 	var d: Dictionary = lauf.d; var h: Dictionary = lauf.hud; var id: String = d.id; var e: Dictionary = fach("liste").get_or_add(id, {}); var alt := int(e.get("medaille", 0)); var lohn: Array = d.lohn; var geld := 0; var rekord := false
 	if ok:
 		if d.art in ["zeit", "rennen"]:
 			rekord = not e.has("best") or ergebnis < float(e.best)
 			if rekord: e.best = snappedf(ergebnis, .01); e.zwischen = zwischen
-		elif not e.has("best") or (ergebnis > float(e.best) if d.art in ["wheelie", "ziel_wheelie", "tempo", "stunt", "wild", "taxi", "pommes"] else ergebnis < float(e.best)): e.best = snappedf(ergebnis, .01); rekord = int(e.get("mal", 0)) > 0
+		elif not e.has("best") or (ergebnis > float(e.best) if d.art in ["wheelie", "ziel_wheelie", "tempo", "stunt", "torte", "pommes"] else ergebnis < float(e.best)): e.best = snappedf(ergebnis, .01); rekord = int(e.get("mal", 0)) > 0
 		var k := medaille if medaille > 0 else 3; var voll: int = lohn[mini(k, lohn.size()) - 1]
-		if d.art == "taxi": voll = int(voll * [.0, .5, .8, 1.0][k])
+		if d.art == "torte": voll = int(voll * [.0, .5, .8, 1.0][k])
 		geld = voll if e.get("mal", 0) == 0 or medaille > alt and lohn.size() > 1 else int(voll * .3)
 		if medaille > alt and alt > 0: geld -= int(lohn[mini(alt, lohn.size()) - 1])                     # bessere Medaille: nur der Unterschied
 		geld = maxi(5, int(roundf(geld / 5.0)) * 5); e.medaille = maxi(alt, medaille if medaille > 0 else 3); e.mal = int(e.get("mal", 0)) + 1
@@ -104,7 +142,7 @@ func zu_ende(ok: bool, text: String, medaille: int, ergebnis: float, zwischen: A
 	var ren := d.has("kurs"); lauf.weg(); lauf = null; current = {}; _pause = 4.0
 	Events.mission_ended.emit(h, ok); anzeige.ergebnis({ok = ok, titel = d.name, text = text, medaille = medaille, geld = geld, rekord = rekord, best = e.get("best", null) if ren else null, neu = _neu_frei(id) if ok and int(e.mal) == 1 else ""})
 	if ok: zahle(geld, d.name, "mission")
-	klang("ui_erfolg" if ok else "ui_fehler"); leonie.sag(("gold" if medaille == 3 and ren else "sieg") if ok else "niederlage"); Game.save()
+	klang("ui_erfolg" if ok else "ui_fehler"); Game.save()
 func _neu_frei(id: String) -> String:
 	var l := []; for q: String in Katalog.ids(): if (Katalog.M[q].get("nach", []) as Array).has(id) and offen(q): l.append(Katalog.M[q].name)
 	return ", ".join(l)
@@ -122,13 +160,8 @@ func im_rennen_netz() -> bool: var n := get_tree().get_first_node_in_group("net"
 func polizei() -> Node: var l: Variant = world.sys.get("life") if world and world.get("sys") is Dictionary else null; return (l as Node).find_child("Polizei", true, false) if is_instance_valid(l) else null
 func klang(n: String) -> void: var s := get_tree().get_first_node_in_group("sfx") if is_inside_tree() else null; if s and s.has_method("play"): s.play(n)
 func taste(a: String) -> String: return Eingabe.label(a, Input.get_connected_joypads().size() > 0 and anzeige.pad)
-func zone_da() -> bool: return _zonen.keys().any(func(k: String) -> bool: return k != "leonie")
 func ui() -> Node: return get_tree().get_first_node_in_group("ui") if is_inside_tree() else null
 func ui_offen() -> bool: var u := ui(); return u != null and u.has_method("offen") and bool(u.offen())
-func gesperrt(_wer := "") -> bool:                                     ## Leonie darf gerade nicht ein- oder aussteigen
-	if is_instance_valid(lauf): return true
-	if geschichte.laeuft(): return not geschichte.leonie_frei
-	return ui_offen()
 func setz_moped(q: Vector2, dir: Vector2) -> void:
 	var p: Variant = Game.player; if not is_instance_valid(p): return
 	var tu := func() -> void: if is_instance_valid(p): p.teleport(Vector3(q.x, Strecke.hoehe(q), q.y), atan2(-dir.x, -dir.y))
@@ -148,17 +181,21 @@ func _physics_process(dt: float) -> void:
 	if Game.in_menu or not is_instance_valid(p) or not (p as Node3D).is_inside_tree() or p.get("st") == null:
 		if not _menue: _menue = true; _alles_weg()
 		return
-	_ankommen()
-	_pause = maxf(0.0, _pause - dt); chaos_.takt(dt, p); leonie.takt(dt, p); kerzen.takt(dt, p)
+	_ankommen(); chaos_.takt(dt, p)          # Spasskraefte wirken in jedem Schritt; der Rest braucht nur 30 Takte je Sekunde, ausser die Zeit laeuft
+	_rest += dt; if _rest < .032 and not is_instance_valid(lauf): return
+	dt = _rest; _rest = 0.0
+	_pause = maxf(0.0, _pause - dt); kerzen.takt(dt, p)
 	if is_instance_valid(lauf): lauf.takt(dt, p)
-	else: geschichte.takt(dt, p)
-	fach("leonie").laune = snappedf(leonie.laune, .01); _startmarken(dt, p)
+	elif not _an.is_empty(): _an_takt(dt, p)
+	else: geschichte.takt(dt, p); _tipp(dt)
+	_startmarken(dt, p)
+var _rest := 0.0
 ## Neue Fahrt oder anderer Spielstand: einmal alles frisch. Muss VOR dem ersten Missionsstart laufen, sonst wischt der naechste Takt ihn weg.
 func _ankommen() -> void:
-	if _menue or not is_same(_ref, Game.state): _menue = false; _ref = Game.state; _alles_weg(); leonie.neu(bool(Game.state.get("passenger", false)))
+	if _menue or not is_same(_ref, Game.state): _menue = false; _ref = Game.state; _alles_weg()
 func _alles_weg() -> void:
 	if is_instance_valid(lauf): lauf.weg(); lauf = null
-	current = {}; _marken_weg(); _zone = ""; _zonen.clear(); kerzen.neu(); geschichte.neu(); chaos_.aus(); anzeige.neu(); if _menue: leonie._figur_weg()
+	_an_weg(); current = {}; _marken_weg(); _tipp_t = 0.0; _zone = ""; kerzen.neu(); geschichte.neu(); chaos_.aus(); anzeige.neu()
 func _marken_weg() -> void:
 	for k: String in _marken: _marken[k].queue_free()
 	_marken.clear()

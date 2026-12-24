@@ -224,37 +224,49 @@ def main():
         f = FAHRTEN[n // BILDER]; lampe_an(mats, 9 if f["name"] == "lampe" else 0); stelle(f, (n % BILDER) / (BILDER - 1)); schuss(p + ".neu.png"); os.replace(p + ".neu.png", p)
 
 def packen():
-    """Aus 16 gerechneten Schluesselbildern je Fahrt werden 30: das Zwischenbild entsteht aus dem optischen Fluss beider Nachbarn. Dazu ein leichter Schein um helle Stellen.
-    In loop.txt steht je Bildpaar die Bewegung als Matrix: das Setup schiebt beide Bilder beim Ueberblenden aufeinander, so gibt es keine Doppelkanten."""
-    import cv2
-    ziel = INST + "/assets/loop"; os.makedirs(ziel, exist_ok=True); g = 0; n = 0; gruppen = []
-    guete = int(OPT.get("guete", 86)); schreib = [cv2.IMWRITE_JPEG_QUALITY, guete, cv2.IMWRITE_JPEG_OPTIMIZE, 1]
-    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); dis.setFinestScale(0)
+    """Der Launcher soll klein sein: von den 16 gerechneten Bildern je Fahrt kommt nur jedes dritte hinein, dazu je Paar ein grobes Bewegungsfeld (Raster 16 Pixel, Viertelpixel).
+    Die Bilder dazwischen rechnet der Launcher selbst (setup/Zwischenbild.cs, gleiche Rechnung wie zwischen() hier). Links deckt das Fenster das Bild fast ganz ab, dort ist es weichgezeichnet und kostet nichts.
+      assets/loop/NN.jpg, fertig.jpg   Bilder        assets/loop/bewegung.bin   Fahrten, Felder, Matrizen fuer das Ueberblenden (klein.py)
+    Kodierer: cjpegli aus libjxl (Umgebungsvariable CJPEGLI oder im PATH), sonst OpenCV (gut ein Viertel groesser)."""
+    import cv2, shutil, struct, subprocess, tempfile
+    from klein import packe
+    ziel = INST + "/assets/loop"; os.makedirs(ziel, exist_ok=True); W, H, R, SCHRITT, TEILE = 1280, 720, 16, 3, 6; guete = int(OPT.get("guete", 70)); cj = os.environ.get("CJPEGLI") or shutil.which("cjpegli"); g = 0
+    gx, gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32)); dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); dis.setFinestScale(0); hell = lambda x: cv2.createCLAHE(3, (8, 8)).apply(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY))
+    deck = np.interp(np.arange(W) / W, [0, .30, .42, .53, .65, .80, 1], [.96, .93, .80, .50, .18, 0, 0])[None, :, None].astype(np.float32)          # Deckkraft des dunklen Verlaufs in Fenster.xaml
     def schein(b, w=.09):
-        # etwas dichtere Mitten und kraeftigere Farbe, danach der Schein
+        # etwas dichtere Mitten und kraeftigere Farbe, danach ein leichter Schein um helle Stellen
         f = b.astype(np.float32) / 255; f = np.clip(f ** 1.10, 0, 1); g = f.mean(2, keepdims=True); f = np.clip(g + (f - g) * 1.14, 0, 1); h = np.clip(f - .55, 0, 1); k = cv2.resize(h, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
         k = cv2.GaussianBlur(k, (0, 0), 5) * .6 + cv2.GaussianBlur(k, (0, 0), 16) * .8; return np.clip((1 - (1 - f) * (1 - w * 3 * cv2.resize(k, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_CUBIC))) * 255 + .5, 0, 255).astype(np.uint8)
-    def mitte(a, b):
-        ga, gb = (cv2.cvtColor(x, cv2.COLOR_BGR2GRAY) for x in (a, b)); ga, gb = (cv2.createCLAHE(3, (8, 8)).apply(x) for x in (ga, gb)); h, w = ga.shape
-        vor, rueck = (cv2.GaussianBlur(dis.calc(x, y, None), (0, 0), 3) for x, y in ((ga, gb), (gb, ga))); gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-        zieh = lambda q, m: cv2.remap(q, gx - m[..., 0] * .5, gy - m[..., 1] * .5, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-        # Der Fluss gilt am Ursprungsort: erst selbst auf halbe Strecke ziehen, dann damit die Bilder holen
-        va, vb = zieh(vor, vor), zieh(rueck, rueck); A = zieh(a, va).astype(np.float32); B = zieh(b, vb).astype(np.float32); u = np.abs(A - B).max(2, keepdims=True); m = (A + B) / 2
-        weich = (a.astype(np.float32) + b) / 2; k = cv2.GaussianBlur(np.clip((u - 40) / 60, 0, 1), (0, 0), 2)[..., None]; return np.clip(m * (1 - k) + weich * k + .5, 0, 255).astype(np.uint8)
-    def bewegung(a, b):
-        ga, gb = (cv2.cvtColor(x, cv2.COLOR_BGR2GRAY) for x in (a, b)); m = dis.calc(ga, gb, None); kante = cv2.GaussianBlur(np.abs(cv2.Laplacian(ga, cv2.CV_32F)), (0, 0), 3); kante[:, :420] *= .3
-        ys, xs = np.nonzero(kante > np.percentile(kante, 82)); w = np.random.default_rng(1).choice(len(ys), 6000); p0 = np.stack([xs[w], ys[w]], 1).astype(np.float32); p1 = p0 + m[ys[w], xs[w]]
-        M, _ = cv2.estimateAffine2D(p0, p1, method=cv2.RANSAC, ransacReprojThreshold=1.5); rest.append((np.median(np.linalg.norm(p1 - p0, axis=1)), np.median(np.linalg.norm(p0 @ M[:, :2].T + M[:, 2] - p1, axis=1)))); return " ".join("%.6g" % v for v in M.T.reshape(-1))
-    rest = []
+    def weich(b):
+        a = b.astype(np.float32); k1 = np.clip((deck - .3) / .35, 0, 1); k2 = np.clip((deck - .72) / .15, 0, 1); a = a * (1 - k1) + cv2.GaussianBlur(a, (0, 0), 1.6) * k1; return np.clip(a * (1 - k2) + cv2.GaussianBlur(a, (0, 0), 3.5) * k2 + .5, 0, 255).astype(np.uint8)
+    def jpg(b, pfad, q):
+        if not cj: cv2.imwrite(pfad, b, [cv2.IMWRITE_JPEG_QUALITY, q, cv2.IMWRITE_JPEG_OPTIMIZE, 1, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]); return os.path.getsize(pfad)
+        with tempfile.TemporaryDirectory() as d: cv2.imwrite(d + "/a.png", b, [cv2.IMWRITE_PNG_COMPRESSION, 1]); subprocess.run([cj, d + "/a.png", pfad, "-q", str(q), "--chroma_subsampling=420", "-p", "2"], check=True, capture_output=True)
+        return os.path.getsize(pfad)
+    def feld(a, b):
+        """V gilt in der Mitte: ein Punkt x kommt zur halben Zeit aus a bei x - V/2 und aus b bei x + V/2. In vier Durchgaengen verfeinert"""
+        ga, gb = hell(a), hell(b); V = np.zeros((H, W, 2), np.float32); zieh = lambda q, f: cv2.remap(q, gx + V[..., 0] * f, gy + V[..., 1] * f, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        for s in (24, 14, 9, 7): A, B = zieh(ga, -.5), zieh(gb, .5); V = cv2.GaussianBlur(V + (dis.calc(A, B, None) - dis.calc(B, A, None)) / 2, (0, 0), s)
+        return V
+    def grob(V): return np.clip(np.round(np.pad(V[::R, ::R], ((0, 1), (0, 1), (0, 0)), "edge") * 4), -127, 127).astype(np.int8)          # 46 x 81 Stuetzpunkte
+    def fein(q): return np.stack([cv2.remap(q[..., c].astype(np.float32) / 4, gx / R, gy / R, cv2.INTER_LINEAR) for c in (0, 1)], -1)
+    def zwischen(a, b, V, t):
+        A, B = (cv2.remap(q, gx + V[..., 0] * f, gy + V[..., 1] * f, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32) for q, f in ((a, -t), (b, 1 - t))); return np.clip(A * (1 - t) + B * t + .5, 0, 255).astype(np.uint8)
+    def bewegung(bild, V, i):
+        """Matrix, die Zwischenbild i auf i + 1 schiebt: das Fenster zeigt dazwischen beide halb durchsichtig, so gibt es keine Doppelkanten"""
+        kante = cv2.GaussianBlur(np.abs(cv2.Laplacian(cv2.cvtColor(bild, cv2.COLOR_BGR2GRAY), cv2.CV_32F)), (0, 0), 3); kante[:, :420] *= .3
+        ys, xs = np.nonzero(kante > np.percentile(kante, 82)); w = np.random.default_rng(1).choice(len(ys), 6000); v = V[ys[w], xs[w]]; p0 = (np.stack([xs[w], ys[w]], 1) + v * (i / TEILE - .5)).astype(np.float32); p1 = p0 + v / TEILE
+        M, _ = cv2.estimateAffine2D(p0, p1, method=cv2.RANSAC, ransacReprojThreshold=1.5); rest.append(np.median(np.linalg.norm(p0 @ M[:, :2].T + M[:, 2] - p1, axis=1))); return M.T.reshape(-1).astype("<f4")
+    for alt in os.listdir(ziel): os.remove(ziel + "/" + alt)
+    rest, felder, matrizen, guete_z, n = [], [], [], [], 0
     for f in range(len(FAHRTEN)):
-        q = [p for p in ("%s/bild_%03d.png" % (ARBEIT, f * BILDER + i) for i in range(BILDER)) if os.path.exists(p)]; q = [cv2.imread(p) for p in q]; k = 0; folge = []
-        for i in range(len(q) - 1):
-            for b in (q[i], mitte(q[i], q[i + 1])):
-                folge.append(b); p = "%s/%03d.jpg" % (ziel, n); cv2.imwrite(p, schein(b), schreib); g += os.path.getsize(p); n += 1; k += 1
-        if k: gruppen.append("%s %d" % (FAHRTEN[f]["name"], k)); gruppen += [bewegung(a, b) for a, b in zip(folge, folge[1:])]
-    for alt in os.listdir(ziel):
-        if alt.endswith(".jpg") and int(alt[:3]) >= n: os.remove(ziel + "/" + alt)
-    open(ziel + "/loop.txt", "w").write("\n".join(gruppen) + "\n")
-    if os.path.exists(ARBEIT + "/fertig.png"): cv2.imwrite(INST + "/assets/fertig.jpg", schein(cv2.imread(ARBEIT + "/fertig.png")), [cv2.IMWRITE_JPEG_QUALITY, 90])
-    print(n, "Bilder", round(g / 1e6, 2), "MB, Bewegung je Bild (Pixel) %.1f, nach Ausgleich %.2f, schlechtestes Paar %.2f" % (np.median([x[0] for x in rest]), np.median([x[1] for x in rest]), max(x[1] for x in rest)))
-main()
+        q = [weich(schein(cv2.imread("%s/bild_%03d.png" % (ARBEIT, f * BILDER + i)))) for i in range(BILDER)]; k = []
+        for i in range(0, BILDER, SCHRITT): p = "%s/%02d.jpg" % (ziel, n); g += jpg(q[i], p, guete); k.append(cv2.imread(p)); n += 1
+        for i in range(len(k) - 1):
+            felder.append(grob(feld(q[i * SCHRITT], q[(i + 1) * SCHRITT]))); V = fein(felder[-1]); folge = [k[i]] + [zwischen(k[i], k[i + 1], V, t / TEILE) for t in range(1, TEILE)] + [k[i + 1]]; matrizen += [bewegung(folge[3], V, t) for t in range(TEILE)]
+            for e in (2, 4): guete_z.append(cv2.PSNR(folge[e][:, 420:], q[i * SCHRITT + e // 2][:, 420:]))
+            if "bilder" in OPT: cv2.imwrite("%s/zw_%d_%d.png" % (OPT["bilder"], f, i), np.hstack([folge[2][:, 420:], q[i * SCHRITT + 1][:, 420:]]))
+    je = len(range(0, BILDER, SCHRITT)); roh = struct.pack("<6i", len(FAHRTEN), je, TEILE, W, H, R) + np.stack(felder).transpose(3, 0, 1, 2).tobytes() + np.stack(matrizen).tobytes(); b = packe(roh, lc=0, lp=0, pb=0); open(ziel + "/bewegung.bin", "wb").write(b)
+    s = jpg(schein(cv2.imread(ARBEIT + "/fertig.png")), INST + "/assets/fertig.jpg", 80) if os.path.exists(ARBEIT + "/fertig.png") else 0
+    print(n, "Bilder %.2f MB, Bewegung %d KB, Schlussbild %d KB, Zwischenbilder gegen gerechnete Bilder PSNR %.1f (schlechtestes %.1f), Rest beim Ueberblenden %.2f Pixel" % (g / 1e6, len(b) // 1000, s // 1000, np.mean(guete_z), min(guete_z), np.median(rest)))
+if __name__ == "__main__": main()

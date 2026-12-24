@@ -135,11 +135,11 @@ def schild(q=0):
     def dk(V):b_=SCH.bogen(V)[0];return s_poly(b_-np.interp(V[:,2],zk,bk),V[:,2]-729.,rk)
     hk=lambda V:(lambda d:4.*sstep(0,-6,d)+1.1*np.cos(np.clip((d+20)/3.2,-1,1)*np.pi/2)**2)(dk(V))
     for e in(0,2.,4.,6.,16.8,20.,23.2):b=randreihe(b,lambda V,e=e:np.where(V[:,0]>8,dk(V)+e,9.),0.)
-    b=leicht(praegen(b,lambda V:hk(V)+2.6*sstep(6,45,SCH.bogen(V)[1])*sstep(306,340,V[:,2])*sstep(892,870,V[:,2])*sstep(24,44,np.linalg.norm(V-c,axis=1))),6500);a=leicht(a,8200);hin=a;g=schrift_schwalbe(76);bm=_bogen_bei(296,745)+10;wi=35.
+    b=leicht(praegen(b,lambda V:hk(V)+2.6*sstep(6,45,SCH.bogen(V)[1])*sstep(306,340,V[:,2])*sstep(892,870,V[:,2])*sstep(24,44,np.linalg.norm(V-c,axis=1))),6500);a=leicht(a,8200);hin=a;g=schrift_schwalbe(76);b0=_bogen_bei(296,745)+10;BM={-1:b0,1:b0+9.};wi=35.
     # feine Netzreihen neben Keder und Schriftzug: ihr Schatten bleibt eine schmale, ruhige Linie
     for e in(-5.,3.6,7.5,13.,22.):a=randreihe(a,lambda V,e=e:np.where((np.abs(V[:,0])>118)&(V[:,2]>560),V[:,1]-_ys(V[:,2]),99.),e)
     def feld(V,s,q):
-        b_=SCH.bogen(V)[0];u,v=s*bm-b_,V[:,2]-744.;c_,w=math.cos(rad(wi)),math.sin(rad(wi));return u*c_+v*w if q==0 else v*c_-u*w
+        b_=SCH.bogen(V)[0];u,v=s*BM[s]-b_,V[:,2]-744.;c_,w=math.cos(rad(wi)),math.sin(rad(wi));return u*c_+v*w if q==0 else v*c_-u*w
     for s in(1,-1):
         rest=[];i=a                                                               # Rechteck um den Schriftzug herausloesen und nur dort fein teilen
         for q,r in((0,44.),(1,15.)):
@@ -154,7 +154,7 @@ def schild(q=0):
     for s in(1,-1):
         p.add(ext(rrect(20,38,3),0,1.6,.4,k=1).xf(t=(s*203,208,300)),'lack');p+=sechskant(10,4.5,14,maske=.7).xf(aim((0,0,-1)),(s*203,206,300))
     # Schriftzug aus einem Stueck Alu: steigt 34 Grad in Leserichtung, beginnt links am Keder
-    for s in(1,-1):p+=SCH.auflegen(g,(s*bm,744.),wi,'alu',.1)
+    for s in(1,-1):p+=SCH.auflegen(g,(s*BM[s],744.),wi,'alu',.1)
     return p
 # ================================================================ Lampengehaeuse (fest am Schild)
 RC=V3([0,427.,824.5]);RU=V3([0,.216,.9764]);RN=V3([0,.9764,-.216])              # Mundebene der Lampe, 12,5 Grad nach vorn geneigt (Mittel beider Fotos)
@@ -191,7 +191,7 @@ def lampengehaeuse(q=0):
     for s in(1,-1):
         c,n=anlegen(lampe_f,[[s*177,272,842.]]);p+=linse(14,3.8,maske=.5).xf(aim(n[0],(0,.4,1)),c[0])
     # Zuendschloss: gewoelbte Chromrosette auf Gummi, geripptes Hebelchen; daneben Blindstopfen
-    c=V3([-37,329,float(_zt2(329))]);R=aim((0,-.05,1));p.add(lathe([(26,-6),(31.4,-6),(31.4,.9),(26,.9)],48,.5).xf(R,c),'gummi');p.add(rev(fillet([(31,-4),(31,3.2),(27,5.2),(18,6.8),(8,7.4),(0,7.4)],[0,1.6,6,10,6,0],12),52).xf(R,c),'chrom')
+    c=V3([-37,329,float(_zt2(329))+2.]);R=aim((-.03,-.185,1));p.add(lathe([(26,-6),(31.4,-6),(31.4,.9),(26,.9)],48,.5).xf(R,c),'gummi');p.add(rev(fillet([(31,-4),(31,3.2),(27,5.2),(18,6.8),(8,7.4),(0,7.4)],[0,1.6,6,10,6,0],12),52).xf(R,c),'chrom')
     for w in(-58,-20,20,58,180):                                                     # eingeschlagene Schaltstellungen
         a=rad(90-w);p.add(ext(rrect(1.1,5,.4,20),0,.35,.1,k=1,bot=False).xf(R@aim((math.cos(a)*.17,math.sin(a)*.17,1),(math.cos(a),math.sin(a),0)),c+R@V3([25*math.cos(a),25*math.sin(a),5.55])),'schwarz')
     p.add(lathe([(12,6),(12,10),(10,12),(0,12)],30,1).xf(R,c),'plastik');h=sdf_geo(lambda x,y,z:smin(s_box(x,y,z,(0,5,14.5),(8.6-np.clip(y,0,30)*.17,20,7.5),4),s_cyl(x,y,z,(0,0,9),(0,0,21),11,2),4)+.9*np.where(np.abs(x)>4,np.abs(np.sin(y*.9)),0)*(y>3),(-14,-20,6),(14,30,27),1.3,tris=900);p.add(h.xf(R@rotm((0,0,1),-24),c),'plastik')
@@ -213,8 +213,9 @@ def abdeckung():
     else:u=u.flip()
     p.add(g,'kasten');p.add(u,'kasten');h=Q[:,-1];d=np.gradient(h,axis=0);d/=np.linalg.norm(d,axis=1,keepdims=True);p.add(tube(h-[0,0,1.2],1.7,10,caps='round'),'kasten')
     for i in(0,-1):p.add(tube(Q[i]-[0,0,1.2],1.3,8,caps='round'),'kasten')
+    p.add(tube(Q[:,0]-[0,0,.6],.75,8,caps='round'),'kasten')                                        # Vorderkante geschlossen
     for s in(1,-1):y,z=_blende(np.array(66.),np.array(.5));p+=linse(14,3.2,maske=.55).xf(aim((s*.05,-.12,1),(s*.8,.5,0)),(s*66,float(y),float(z)))
-    a=achse(899);p.add(lathe([(17,-12),(29,-12),(29,-2),(27.5,1),(24.5,4),(25.5,7),(22,10),(20.5,18),(17,18)],36,1.5).xf(FR,a),'gummi');return p
+    a=achse(899);p.add(lathe([(17,-12),(29,-12),(29,-2),(27.5,1),(24.5,4),(25,6.4),(20.5,8),(18.6,10.5),(17,10.5)],36,1.5).xf(FR,a),'gummi');return p
 # ================================================================ Kotfluegel, Lenkung
 KFS=[((804,585),(790,562),13),((797,591.5),(780,561.5),26),((781,601),(764,560.5),36),((750,615),(738,559),45),((700,631.5),(684,556),54),((640,647.5),(622,555),62.5),((580,661.5),(562,552),70.5),((512,667),(500,537),77.5),((448,658.5),(452,506),82.5),((386,637),(420,463),85),((329,592),(404,415),84),((289,524),(394,362),79),((264,440),(377,312),74),((251,352),(351,266),71),((245,274),(318,234),69),((243,210),(284,211),63)]
 def KFB():return rundbug(KFS,fein=8500,mulden=[([(404,604),(470,628),(550,630),(640,611),(730,580)],38,3.4,.14,.5),([(420,582),(490,590),(575,586),(660,570),(735,556)],36,3.,.14,.5),([(368,540),(338,470),(314,400),(300,325)],44,3.2,.35,.4)])
@@ -251,7 +252,7 @@ def lenker(kind):
     # Steuerrohr, Klemmbock
     a=achse(905)
     if ser:
-        p.add(tube([achse(872),achse(948)],[(0,17),(1,17)],30),'schwarz');p.add(sdf_geo(lambda x,y,z:smin(smin(s_box(x,y,z,(0,BCS[1],BCS[2]-2),(27,15,15),5),s_cap(x,y,z,achse(934),(0,BCS[1]+3,BCS[2]-12),19,18),8),s_box(x,y,z,(0,achse(921)[1]-20,921),(9,12,15),3),4),(-32,BCS[1]-26,896),(32,BCS[1]+50,BCS[2]+18),2.4,tris=1100),'schwarz')
+        p.add(tube([achse(872),achse(924)],[(0,17),(1,17)],30),'schwarz');p.add(sdf_geo(lambda x,y,z:smin(smin(s_box(x,y,z,(0,BCS[1],BCS[2]-2),(27,15,15),5),s_cap(x,y,z,achse(924),(0,BCS[1]+3,BCS[2]-12),18,18),8),s_box(x,y,z,(0,achse(921)[1]-20,921),(9,12,15),3),4),(-32,BCS[1]-26,896),(32,BCS[1]+50,BCS[2]+18),2.4,tris=1100),'schwarz')
         c=achse(921)+[0,-26,0]
         for s in(1,-1):p+=sechskant(10,4.5,16,maske=.5).xf(aim((s,0,0)),c+[s*9,2,0])                                                       # Klemmschraube am Steuerrohr
     else:
@@ -277,19 +278,16 @@ def abdeck_f(x,y,z):
 def standlicht():
     p=P();c=V3([0,200,974.]);b=lambda x,y,z,q=0:s_box(x,y,z,(0,200,986),(29-(z-974)*.30-q,8.5-(z-974)*.10-q,12.5-q),6);p.add(sdf_geo(lambda x,y,z:s_box(x,y,z,(0,200,973.5),(33,11.5,3.4),2.4),(-36,186,968),(36,214,979),1.8,tris=500),'chrom');p.add(sdf_geo(lambda x,y,z:smax(b(x,y,z),np.abs(y-200)-1.6,.4),(-32,190,972),(32,210,1002),1.5,tris=500),'chrom')
     a=sdf_geo(lambda x,y,z:smax(b(x,y,z,.7)+.35*np.abs(np.sin(x*1.05)),200.8-y,.5),(-32,198,975),(32,212,1001),1.5,tris=900);p.add(a,'dekorw');p.add(Geo(a.V*[1,-1,1]+[0,400,0],a.T[:,::-1],None,None if a.N is None else a.N[:,::-1]*[1,-1,1]),'licht_hinten')
-    for s in(1,-1):p+=linse(7,1.8,maske=.4).xf(t=(s*41,200,973.2))
+    for s in(1,-1):p+=linse(7,1.8,maske=.4).xf(t=(s*41,200,975.0))
     return p
-def emblem():
-    """Plakette auf der Lenkerabdeckung, eigener Entwurf: Zahnrad mit dem Wort simson, daran eine Schwinge aus drei Federn; Mitte = Ursprung, x rechts, y hoch"""
-    p=P();al=lambda g:p.add(g,'alu');m=V3([-7.,0,0]);w=np.linspace(0,2*np.pi,20*8,endpoint=False);k=(w*20/(2*np.pi))%1
-    rad_=17.6+2.9*(np.clip(np.minimum(k-.18,.82-k)/.13,0,1));al(ext(np.stack([rad_*np.cos(w),rad_*np.sin(w)],1),0,1.5,.35,k=1).xf(t=m));al(lathe([(17.2,1.2),(17.2,2.8),(16.4,3.2),(15.6,2.8),(15.2,1.6),(0,1.6)],56,.4).xf(t=m));al(feder_schrift(1.5,2.3,25).xf(t=m))
-    for x1,y0,h in((30.,6.6,4.6),(25.,.8,4.4),(20.5,-4.8,4.2)):                             # Federn: innen am Zahnrad, aussen spitz und nach oben geschwungen
-        s=np.linspace(0,1,14);x=11.5+(x1-11.5)*s;y=y0+5.2*s**2;d=h/2*(1-.80*s**1.7);al(ext(ccw(np.concatenate([np.stack([x,y-d],1),np.stack([x,y+d],1)[::-1]])),0,1.5,.25,k=1))
-    return p
+def schriftzug_abdeckung(h=8.4,hoch=1.7):
+    """nur das Wort simson aus blankem Alu, liegt vorn auf der Lenkerabdeckung und folgt der Woelbung"""
+    g=schrift_simson(h,0,hoch);_,n=anlegen(abdeck_f,[[0,246,945.]]);n=n[0]/np.linalg.norm(n[0]);R=aim(n,(0,0,1));c,_=anlegen(abdeck_f,[[0,246,945.]])
+    V=g.V.copy();u=V[:,2].copy();V[:,2]=0;q,m=anlegen(abdeck_f,V@R.T+c[0]);return Geo(q+m*(u-.25)[:,None],g.T)
 @abschnitt
 def abdeckblech(q=0):
     p=blech(abdeck_f,(-160,90,880),(160,290,1016),[_saum,lambda V:np.abs(V[:,0])-CB],h=2.6,tris=7000,innen=700,fein=4600,rand=0,dicke=1.2,mat='lack2');g=[a for a,m,_ in p.it if m=='lack2'][0];p+=bord(g,1.4,4,6.,mat='lack2',lmin=30,n=6);p+=standlicht()
-    c,n=anlegen(abdeck_f,[[0,246,945.]]);R=aim(n[0],(0,0,1));p+=emblem().xf(R,c[0]-n[0]*.4)
+    p.add(schriftzug_abdeckung(),'alu',.1)
     for s in(1,-1):
         c,n=anlegen(abdeck_f,[[s*(CB-13),float(_cy(CB-13)),1000.]]);p.add(lathe([(4,-2),(9.5,-2),(9.5,.7),(4,.7)],24,.4).xf(aim(n[0]),c[0]),'gummi');p+=linse(13,2.2,maske=.4).xf(aim(n[0],(s*.4,1,0)),c[0]+n[0]*.5)
     return p
@@ -484,7 +482,8 @@ def bank_naht(seite,oben,p,feld,ab=6.2):
     for e in(-3.4,3.4):
         c,_=anlegen(feld,q+b*e,3);T=[];V=[]
         for s0 in np.arange(4,L[-1]-6,ab):
-            g=lambda s_:V3([np.interp(s_,L,c[:,k]) for k in range(3)]);m=V3([np.interp(s0+2,L,n[:,k]) for k in range(3)]);t=[g(s0)-m*.5,g(s0+2.05)+m*.62,g(s0+4.1)-m*.5];p.add(tube(t,[(0,.40),(.5,.5),(1,.40)],-3,caps=None),'gummi_flex')
+            s_=s0+np.array([0.,.55,3.55,4.1]);h_=np.array([-.35,.42,.42,-.35]);g=np.stack([np.interp(s_,L,c[:,k]) for k in range(3)],1);m=np.stack([np.interp(s_,L,n[:,k]) for k in range(3)],1);w=np.stack([np.interp(s_,L,b[:,k]) for k in range(3)],1)
+            f=grid(np.stack([g+w*x+m*(h_+z)[:,None] for x,z in((-.55,-.3),(0,.12),(.55,-.3))],1));f=f if np.sum(np.cross(f.V[f.T][:,1]-f.V[f.T][:,0],f.V[f.T][:,2]-f.V[f.T][:,0])@m[1])>0 else f.flip();p.add(f,'gummi_flex')      # Garnstich: flach aufliegendes, leicht gewoelbtes Stueck
 @abschnitt
 def bank(kind='stock',q=0):
     p=P()
@@ -502,10 +501,10 @@ def bank(kind='stock',q=0):
     for _ in range(3):c,n=anlegen(fn,c,8);c[:,1]=_ry(c[:,2])
     c=c[c[:,2]>737];c=weich(c,6,8.);c,n=anlegen(fn,c,4);p.add(schiene(c,n,[(-11,-1.2),(11,-1.2),(11,2.8),(10,3.9),(8.2,3.9),(7.2,2.7),(-7.2,2.7),(-8.2,3.9),(-10,3.9),(-11,2.8)]),'gummi')
     for e in(0,-1):R=aim(n[e],(0,0,1));p.add(ext(rrect(26,14,2),-1,4.8,.7).xf(R,c[e]+[0,0,5]),'schraube',.45)
-    if st:                                                                          # Aufdruck auf der Heckseite, folgt dem Bezug
-        g=schrift_simson(16,0,.35);V=g.V;x=V[:,0];zz=V[:,1]+777;lo=np.full(len(V),-770.);hi=np.full(len(V),-690.)
+    if st:                                                                          # Aufdruck auf der Heckseite, folgt dem Bezug; steht ueber dem Griffbuegel, damit Riemen und Buegel kein Zeichen verdecken
+        g=schrift_simson(14.5,0,.35);V=g.V;x=V[:,0];zz=V[:,1]+814;lo=np.full(len(V),-770.);hi=np.full(len(V),-690.)
         for _ in range(24):m=(lo+hi)/2;i=fn(x,m,zz)<0;hi=np.where(i,m,hi);lo=np.where(i,lo,m)
-        g=Geo(np.stack([x,(lo+hi)/2+.1-V[:,2],zz],1),g.T,g.UV);k=g.V[g.T]-g.V.mean(0);p.add(g if np.sum(np.einsum('ij,ij->i',np.cross(k[:,0],k[:,1]),k[:,2]))>0 else g.flip(),'dekorw')
+        g=Geo(np.stack([x,(lo+hi)/2-.4-V[:,2],zz],1),g.T,g.UV);k=g.V[g.T]-g.V.mean(0);p.add(g if np.sum(np.einsum('ij,ij->i',np.cross(k[:,0],k[:,1]),k[:,2]))>0 else g.flip(),'dekorw')
     p.add(ext(fillet([(-70,-200),(-84,-330),(-84,-640),(-74,-690),(74,-690),(84,-640),(84,-330),(70,-200)],[20,30,30,20,20,30,30,20],20,True),741,746,1,k=1),'schwarz')
     for x in(-70,70):
         for y in(-260,-600):p.add(lathe([(0,-1),(9,-1),(8.4,8),(0,8)],18,1).xf(t=(x,y,732)),'gummi')

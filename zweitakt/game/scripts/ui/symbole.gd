@@ -59,7 +59,7 @@ const S := {
 	motor = "<path d='M4 10h3V7h8v3h3l2.6 2.4V18H17v2H8.4L6 17.6H4zM9.4 7V4.4M12.6 7V4.4M8 4.4h6.4M2.4 11.6v5'/>", mischung = "<path d='M12 3c3.6 4.6 5.6 7.6 5.6 10.8a5.6 5.6 0 01-11.2 0C6.4 10.6 8.4 7.6 12 3zM9.4 14.2a2.8 2.8 0 002.8 2.8'/>", lack = "<path d='M6.6 9.6h7V21h-7zM8 9.6V6.4h4.2v3.2M10 6.4V4.2h1.4M15 4.6h.1M17.6 3.4h.1M17.6 6.2h.1M20.2 2.8h.1M20.2 5h.1M20.2 7.4h.1M6.6 13h7'/>",
 	schraube = "<path d='M9 3.6h6l3 4.4-3 4.4H9L6 8zM10 12.4v8.2h4v-8.2M10 15h4M10 17.8h4'/>", zustand = "<path d='M3 12h4l2.4-6 4.2 12 2.6-6H21'/>",
 }
-const GLEICH := {haendler = "moped", mcdonalds = "burger", edeka = "einkauf", supermarket = "einkauf", tankstelle = "tanken", fuel = "tanken", leonie = "person", start = "rennen", stunt = "stern", taxi = "leute", flucht = "polizei", foto_ = "kamera", scheune = "schrott", wette = "geld", schrottplatz = "schrott", wrack = "schrott",
+const GLEICH := {haendler = "moped", mcdonalds = "burger", edeka = "einkauf", supermarket = "einkauf", tankstelle = "tanken", fuel = "tanken", start = "rennen", stunt = "stern", flucht = "polizei", foto_ = "kamera", scheune = "schrott", wette = "geld", schrottplatz = "schrott", wrack = "schrott",
 	castle = "burg", schloss = "burg", place_of_worship = "kirche", townhall = "rathaus", fire_station = "feuerwehr", police = "polizei", bakery = "brezel", baecker = "brezel", chemist = "drogerie", restaurant = "gabel_messer", fast_food = "gabel_messer", school = "schule", doctors = "arzt", pharmacy = "arzt", dentist = "arzt",
 	parking = "parken", sports_centre = "sport", pitch = "sport", hotel = "bett", motel = "bett", marktplatz = "brunnen", antrieb = "ritzel", rahmen = "warnung", licht = "scheinwerfer", bremse = "bremsen", fahrwerk = "daempfer", zug = "kette"}
 static var _t := {}

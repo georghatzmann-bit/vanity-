@@ -1,112 +1,39 @@
-// ZWEITAKT-Setup: die eigentliche Arbeit, ganz ohne Oberfläche und ohne Windows-Aufrufe (die stecken hinter ISystem).
+// ZWEITAKT-Launcher: die eigentliche Arbeit, ganz ohne Oberfläche und ohne Windows-Aufrufe (die stecken hinter ISystem).
 //
-// Ablauf beim Installieren:
-//   1. Prüfen     Zielordner, laufendes Spiel, freier Platz, Reste eines früheren Abbruchs
-//   2. Laden      Teil für Teil, mit Fortsetzen, Wiederholen und SHA-256. Quelle: eigene Quelle > neben der Setup-EXE > Internet
-//   3. Entpacken  läuft schon, während der nächste Teil noch lädt. Große Dateien liegen in Stücken und werden direkt zusammengesetzt
-//   4. Tauschen   alles entsteht in "<Ziel>.zt-neu"; erst wenn alles geprüft ist, wird umbenannt. Vorher bleibt das alte Spiel unberührt
+// So liegt alles auf der Platte:
+//   <Ziel>/ZWEITAKT-Launcher.exe    der Launcher selbst
+//   <Ziel>/.zweitakt.json           Beleg: dieser Ordner gehört uns
+//   <Ziel>/spiel/                   das Spiel, dazu .fassung.json (Version) und .verzeichnis.gz (Liste der Stücke)
+//   <Ziel>/spiel.neu/, .laden.*     ein angefangener Download. Erst wenn alles da und geprüft ist, wird umbenannt. Bis dahin bleibt das alte Spiel spielbar
+//
+// Ein Update nimmt jedes Stück, das es im alten Spiel schon gibt, von der Platte und lädt nur den Rest. Jedes Stück wird gegen seine Prüfsumme geprüft, bevor es geschrieben wird.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace ZweitaktSetup
 {
-    // ---------------------------------------------------------------- Beschreibung des Pakets (manifest.json)
-
-    public sealed class Teil
-    {
-        public string Name, Sha256, Url;
-        public long Groesse, Entpackt;
-    }
-
-    public sealed class Stueck
-    {
-        public string Name, Sha256;
-        public long Groesse, Ab;
-        public int Teil;
-    }
-
-    public sealed class Datei
-    {
-        public string Pfad;
-        public long Groesse;
-        public List<Stueck> Stuecke = new List<Stueck>();
-    }
-
-    public sealed class Manifest
-    {
-        public string Name, Version, Exe, Basis, Seite, Spielstand, Kennung;
-        public List<Teil> Teile = new List<Teil>();
-        public List<Datei> Dateien = new List<Datei>();
-        public long Download { get { return Teile.Sum(t => t.Groesse); } }
-        public long Entpackt { get { return Dateien.Sum(d => d.Groesse); } }
-        public bool Leer { get { return Teile.Count == 0; } }
-
-        public static Manifest Lesen(string json)
-        {
-            var o = Json.Lesen(json) as Dictionary<string, object>;
-            if (o == null) throw new FormatException("manifest.json ist kein Objekt");
-            var m = new Manifest
-            {
-                Name = o.Hole("name", "ZWEITAKT: HEIMSHEIM"), Version = o.Hole("version", "0.0.0"), Exe = o.Hole("exe", "ZweitaktHeimsheim.exe"),
-                Basis = o.Hole("basis", ""), Seite = o.Hole("seite", ""), Spielstand = o.Hole("spielstand", ""),
-            };
-            foreach (var t in o.Hole("teile", new List<object>()).OfType<Dictionary<string, object>>())
-                m.Teile.Add(new Teil { Name = Sicher(t.Hole("name", "")), Groesse = t.Zahl("groesse"), Entpackt = t.Zahl("entpackt"), Sha256 = t.Hole("sha256", "").ToLowerInvariant(), Url = t.Hole("url", "") });
-            foreach (var d in o.Hole("dateien", new List<object>()).OfType<Dictionary<string, object>>())
-            {
-                var x = new Datei { Pfad = Sicher(d.Hole("pfad", "")), Groesse = d.Zahl("groesse") };
-                long ab = 0;
-                foreach (var s in d.Hole("stuecke", new List<object>()).OfType<Dictionary<string, object>>())
-                {
-                    var y = new Stueck { Name = Sicher(s.Hole("name", "")), Groesse = s.Zahl("groesse"), Sha256 = s.Hole("sha256", "").ToLowerInvariant(), Teil = (int)s.Zahl("teil"), Ab = ab };
-                    if (y.Teil < 0 || y.Teil >= m.Teile.Count) throw new FormatException("manifest.json: Teil fehlt für " + x.Pfad);
-                    ab += y.Groesse; x.Stuecke.Add(y);
-                }
-                if (ab != x.Groesse) throw new FormatException("manifest.json: Größe passt nicht bei " + x.Pfad);
-                m.Dateien.Add(x);
-            }
-            using (var h = SHA256.Create()) m.Kennung = Hex(h.ComputeHash(Encoding.UTF8.GetBytes(m.Version + "|" + string.Join("|", m.Teile.Select(t => t.Sha256)))));
-            return m;
-        }
-
-        /// <summary>Pfade aus dem Paket dürfen den Zielordner nie verlassen.</summary>
-        public static string Sicher(string pfad)
-        {
-            var p = (pfad ?? "").Replace('\\', '/');
-            if (p.Length == 0 || p.StartsWith("/") || p.Contains(":") || p.Split('/').Any(s => s == ".." || s == "." || s.Length == 0)) throw new FormatException("Unsicherer Pfad im Paket: " + pfad);
-            return p;
-        }
-
-        public static string Hex(byte[] b) { var s = new StringBuilder(b.Length * 2); foreach (var x in b) s.Append(x.ToString("x2")); return s.ToString(); }
-    }
-
     // ---------------------------------------------------------------- Meldungen
 
-    public enum Phase { Pruefen, Laden, Entpacken, Einrichten, Fertig }
+    public enum Phase { Pruefen, Laden, Einrichten, Fertig }
 
-    /// <summary>Stand für die Anzeige. Anteil zählt über alle Teile, Laden und Entpacken zusammen (0..1).</summary>
+    /// <summary>Stand für die Anzeige.</summary>
     public sealed class Fortschritt
     {
         public Phase Phase;
         public double Anteil, Tempo;            // Tempo in Byte je Sekunde
         public long Geladen, Gesamt;
-        public int Teil, Teile;
         public TimeSpan? Rest;
-        public bool AusOrdner;                  // Teile lagen neben dem Setup, nichts wird geladen
+        public bool AusOrdner, Wartet;          // Wartet = keine Verbindung, es geht von allein weiter
         public string Text = "";
     }
 
-    public enum Grund { Allgemein, KeinPaket, KeinNetz, NichtGefunden, Beschaedigt, KeinPlatz, KeinZugriff, SpielLaeuft, KeineInstallation, Ordner }
+    public enum Grund { Allgemein, KeinPaket, KeinNetz, NichtGefunden, Beschaedigt, KeinPlatz, KeinZugriff, SpielLaeuft, KeineInstallation, Ordner, LauncherZuAlt }
 
     /// <summary>Fehler mit klarer Meldung und dem, was jetzt zu tun ist.</summary>
     public sealed class SetupFehler : Exception
@@ -120,7 +47,7 @@ namespace ZweitaktSetup
 
     public sealed class Eintrag
     {
-        public string Ordner, Version, Exe, Name, Setup;
+        public string Ordner, Version, Name, Launcher;
         public long Groesse;
         public bool Desktop, Startmenue;
     }
@@ -142,43 +69,54 @@ namespace ZweitaktSetup
     public sealed class Auftrag
     {
         public string Ziel;
-        public bool Desktop = true, Startmenue = true, Reparieren;
-        /// <summary>Ordner oder Webadresse mit den Teilen (/quelle=, ZWEITAKT_QUELLE). Leer = nicht gesetzt.</summary>
-        public string Quelle = "";
-        /// <summary>Ordner der Setup-EXE: liegen die Teile dort, wird nichts geladen.</summary>
-        public string NebenSetup = "";
-        /// <summary>Die Setup-EXE selbst; sie wird für Reparatur und Deinstallation mitkopiert.</summary>
-        public string SetupDatei = "";
+        public bool Desktop = true, Startmenue = true;
+        /// <summary>Die Launcher-EXE, die gerade läuft, und ihre Version; sie kommt mit in den Zielordner.</summary>
+        public string LauncherDatei = "", LauncherVersion = "0.0.0";
     }
 
     public sealed class Installation
     {
-        public string Ordner, Version, Exe;
-        public List<string> Dateien = new List<string>();
-        public bool Desktop, Startmenue;
+        public string Ordner, Spiel, Version, Exe, Kennung;       // Spiel = Ordner mit der Spiel-EXE
+        public bool Desktop, Startmenue, Uralt;                   // Uralt = 0.1, dort lag alles direkt im Zielordner
+        public string ExePfad { get { return Path.Combine(Spiel, Exe.Replace('/', Path.DirectorySeparatorChar)); } }
+        public List<string> AlteDateien = new List<string>();
+    }
+
+    /// <summary>Pause und Weiter, ohne den Download abzubrechen.</summary>
+    public sealed class Pause
+    {
+        readonly object s = new object(); TaskCompletionSource<bool> tor; CancellationTokenSource lauf = new CancellationTokenSource();
+        public bool An { get { lock (s) return tor != null; } }
+        public CancellationToken Zeichen { get { lock (s) return lauf.Token; } }
+        public void Anhalten() { CancellationTokenSource c; lock (s) { if (tor != null) return; tor = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously); c = lauf; } c.Cancel(); }
+        public void Weiter() { TaskCompletionSource<bool> t; lock (s) { if (tor == null) return; t = tor; tor = null; lauf = new CancellationTokenSource(); } t.TrySetResult(true); }
+        public async Task Warten(CancellationToken ct) { while (true) { Task t; lock (s) { if (tor == null) return; t = tor.Task; } await Task.WhenAny(t, Task.Delay(-1, ct)).ConfigureAwait(false); ct.ThrowIfCancellationRequested(); } }
     }
 
     // ---------------------------------------------------------------- Einrichter
 
     public sealed class Einrichter
     {
-        public const string Beleg = ".zweitakt.json", SetupName = "ZWEITAKT-Setup.exe", Unterordner = "ZweitaktHeimsheim";
-        const string EndeNeu = ".zt-neu", EndeAlt = ".zt-alt", EndeWeg = ".zt-weg", LadeOrdner = ".laden", StandDatei = ".stand.json";
-        const long Reserve = 150L * 1024 * 1024;
+        public const string Beleg = ".zweitakt.json", LauncherName = "ZWEITAKT-Launcher.exe", Unterordner = "ZweitaktHeimsheim", SpielOrdner = "spiel";
+        const string AlterName = "ZWEITAKT-Setup.exe", NeuOrdner = "spiel.neu", AltOrdner = "spiel.alt", RestOrdner = "spiel.rest", FassungDatei = ".fassung.json", VzDatei = ".verzeichnis.gz", StandDatei = ".laden.json", StandVz = ".laden.gz", RestStand = ".rest.json", RestVz = ".rest.gz";
+        const long Reserve = 200L << 20;
+        static readonly string[] Eigenes = { Beleg, LauncherName, AlterName, StandDatei, StandVz, RestStand, RestVz, StandDatei + ".neu", LauncherName + ".neu", LauncherName + ".alt" };
 
-        readonly Manifest m; readonly ISystem sys; readonly Action<Fortschritt> melden;
-        /// <summary>Pausen zwischen den Versuchen (Anzahl = Wiederholungen). Nur Tests ändern das.</summary>
-        public int[] Pausen = { 1000, 3000, 7000, 15000 };
-        /// <summary>So lange darf die Leitung schweigen, bevor neu verbunden wird.</summary>
-        public int StilleMs = 30000;
+        readonly Herkunft h; readonly ISystem sys; readonly Quelle quelle; readonly Action<Fortschritt> melden;
+        public readonly Pause Pause = new Pause();
+        /// <summary>Pausen zwischen den Versuchen, danach ist Schluss (oder mit Ausdauer: immer wieder die letzte).</summary>
+        public int[] Pausen = { 1000, 2000, 4000, 8000, 15000 };
+        /// <summary>true = bei fehlendem Netz endlos weiterversuchen, bis der Spieler anhält.</summary>
+        public bool Ausdauer;
+        public int Leitungen = 6; public int BlockGroesse = 8 << 20;
 
-        public Einrichter(Manifest manifest, ISystem system, Action<Fortschritt> fortschritt = null) { m = manifest; sys = system; melden = fortschritt ?? (_ => { }); }
+        public Einrichter(Herkunft herkunft, ISystem system, Quelle woher, Action<Fortschritt> fortschritt = null) { h = herkunft; sys = system; quelle = woher; melden = fortschritt ?? (_ => { }); }
 
         // ------------------------------------------------------------ Ordner
 
         public static string Voll(string p) { return Path.GetFullPath(Environment.ExpandEnvironmentVariables((p ?? "").Trim().Trim('"'))).TrimEnd('\\', '/'); }
 
-        /// <summary>Fremde, volle Ordner fasst das Setup nie an: dann kommt das Spiel in einen eigenen Unterordner.</summary>
+        /// <summary>Fremde, volle Ordner fasst der Launcher nie an: dann kommt das Spiel in einen eigenen Unterordner.</summary>
         public static string ZielBestimmen(string wunsch)
         {
             if (string.IsNullOrWhiteSpace(wunsch)) throw new SetupFehler(Grund.Ordner, "Es ist kein Ordner ausgewählt.", "Wähle einen Ordner, in den das Spiel soll.");
@@ -190,441 +128,419 @@ namespace ZweitaktSetup
             return z;
         }
 
+        /// <summary>Was liegt in diesem Ordner? null = nichts von uns. Version "0.0.0" = angefangen oder kaputt.</summary>
         public static Installation Finden(string ordner)
         {
             try
             {
-                if (string.IsNullOrEmpty(ordner)) return null;
-                var p = Path.Combine(ordner, Beleg);
-                if (!File.Exists(p)) return null;
-                var o = Json.Lesen(File.ReadAllText(p, Encoding.UTF8)) as Dictionary<string, object>;
-                var i = new Installation { Ordner = ordner, Version = o.Hole("version", "0.0.0"), Exe = Manifest.Sicher(o.Hole("exe", "ZweitaktHeimsheim.exe")), Desktop = o.Hole("desktop", false), Startmenue = o.Hole("startmenue", false) };
-                foreach (var d in o.Hole("dateien", new List<object>()).OfType<string>()) i.Dateien.Add(Manifest.Sicher(d));
-                return i;
+                if (string.IsNullOrEmpty(ordner)) return null; var p = Path.Combine(ordner, Beleg); if (!File.Exists(p)) return null;
+                var o = Json.Lesen(File.ReadAllText(p, Encoding.UTF8)) as Dictionary<string, object>; if (o == null) return null;
+                var i = new Installation { Ordner = ordner, Desktop = o.Hole("desktop", false), Startmenue = o.Hole("startmenue", false), Version = "0.0.0", Exe = "ZweitaktHeimsheim.exe", Kennung = "" };
+                if (o.Zahl("format") < 2)
+                {
+                    i.Uralt = true; i.Spiel = ordner; i.Version = o.Hole("version", "0.0.0"); i.Exe = Manifest.Sicher(o.Hole("exe", i.Exe)); foreach (var d in o.Hole("dateien", new List<object>()).OfType<string>()) i.AlteDateien.Add(Manifest.Sicher(d));
+                    return File.Exists(i.ExePfad) ? i : null;
+                }
+                i.Spiel = Path.Combine(ordner, SpielOrdner);
+                var f = Path.Combine(i.Spiel, FassungDatei); if (!File.Exists(f)) return null;
+                o = Json.Lesen(File.ReadAllText(f, Encoding.UTF8)) as Dictionary<string, object>; i.Version = o.Hole("version", "0.0.0"); i.Exe = Manifest.Sicher(o.Hole("exe", i.Exe)); i.Kennung = o.Hole("kennung", ""); return i;
             }
             catch (Exception) { return null; }
         }
 
-        /// <summary>Kleiner 0: installiert ist älter als dieses Setup.</summary>
+        /// <summary>Kleiner 0: a ist älter als b.</summary>
         public static int Vergleich(string a, string b)
         {
-            Version x, y;
-            if (!Version.TryParse(a, out x)) x = new Version(0, 0);
-            if (!Version.TryParse(b, out y)) y = new Version(0, 0);
-            return x.CompareTo(y);
+            Version x, y; if (!Version.TryParse(a, out x)) x = new Version(0, 0); if (!Version.TryParse(b, out y)) y = new Version(0, 0);
+            return Rund(x).CompareTo(Rund(y));
         }
+        static Version Rund(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)); }
 
-        static string Neben(string ziel, string ende) { return ziel + ende; }
-
-        /// <summary>Räumt Reste eines Abbruchs auf und stellt nach einem Absturz mitten im Tausch das alte Spiel wieder her.</summary>
+        /// <summary>Stellt nach einem Absturz mitten im Tausch das alte Spiel wieder her und räumt auf.</summary>
         public void Heilen(string ziel)
         {
-            var alt = Neben(ziel, EndeAlt);
-            if (Directory.Exists(alt))
-            {
-                if (!Directory.Exists(ziel)) { Verschieben(alt, ziel); sys.Protokoll("Altes Spiel nach Abbruch wiederhergestellt"); }
-                else Loeschen(alt);
-            }
-            Loeschen(Neben(ziel, EndeWeg));
+            string alt = Path.Combine(ziel, AltOrdner), spiel = Path.Combine(ziel, SpielOrdner);
+            if (Directory.Exists(alt)) { if (!Directory.Exists(spiel)) { Verschieben(alt, spiel); sys.Protokoll("Altes Spiel nach Abbruch wiederhergestellt"); } else Loeschen(alt); }
         }
 
-        /// <summary>Verwirft angefangene Downloads zu diesem Ziel.</summary>
-        public void Verwerfen(string wunsch) { Loeschen(Neben(ZielBestimmen(wunsch), EndeNeu)); }
-
-        // ------------------------------------------------------------ Installieren
-
-        sealed class Stand { public readonly HashSet<int> Fertig = new HashSet<int>(); public string Kennung; }
-
-        readonly object schloss = new object();
-        long geladen, ladeGesamt, entpackt, entpackGesamt;
-        int teilNr, teileAnzahl;
-        bool ausOrdner;
-        Phase phase;
-        readonly Queue<KeyValuePair<double, long>> messung = new Queue<KeyValuePair<double, long>>();
-        readonly Stopwatch uhr = Stopwatch.StartNew();
-        double zuletzt = -1, tempo;
-
-        public async Task<Installation> Installieren(Auftrag a, CancellationToken ct)
+        /// <summary>Liegt hier ein angefangener Download?</summary>
+        public static bool Angefangen(string ziel) { try { return !string.IsNullOrEmpty(ziel) && File.Exists(Path.Combine(ziel, StandDatei)) && Directory.Exists(Path.Combine(ziel, NeuOrdner)); } catch (Exception) { return false; } }
+        /// <summary>Verwirft einen angefangenen Download.</summary>
+        public void Verwerfen(string wunsch)
         {
-            Melde(Phase.Pruefen, 0, "Alles wird geprüft");
-            if (m.Leer || m.Dateien.Count == 0) throw new SetupFehler(Grund.KeinPaket, "In diesem Setup steckt noch kein Spiel.", "Lade das Setup neu herunter. Adresse: " + m.Seite);
-            var ziel = ZielBestimmen(a.Ziel); var arbeit = Neben(ziel, EndeNeu); var laden = Path.Combine(arbeit, LadeOrdner);
+            string z; try { z = Voll(wunsch); } catch (Exception) { return; }
+            Loeschen(Path.Combine(z, NeuOrdner)); Loeschen(Path.Combine(z, RestOrdner)); foreach (var d in new[] { StandDatei, StandVz, RestStand, RestVz }) Weg(Path.Combine(z, d));
+            if (!Directory.Exists(Path.Combine(z, SpielOrdner)) && Finden(z) == null) { Weg(Path.Combine(z, Beleg)); try { if (Directory.Exists(z) && !Directory.EnumerateFileSystemEntries(z).Any()) Directory.Delete(z); } catch (Exception) { } }
+        }
+
+        // ------------------------------------------------------------ Nachsehen, was es gibt
+
+        public string ManifestText { get; private set; }
+
+        /// <summary>Holt manifest.json. Beim Hochladen einer neuen Version fehlt sie für Sekunden, darum mehrere Versuche.</summary>
+        public async Task<Manifest> Nachsehen(CancellationToken ct)
+        {
+            Exception letzter = null;
+            for (int v = 0; v <= 3; v++)
+            {
+                if (v > 0) await Task.Delay(Pausen[Math.Min(v - 1, Pausen.Length - 1)], ct).ConfigureAwait(false);
+                try { var b = await quelle.Klein(null, "manifest.json", 1 << 20, ct).ConfigureAwait(false); var t = Encoding.UTF8.GetString(b); ManifestText = t; return Manifest.Lesen(t); }
+                catch (NeuereFassung e) { throw new SetupFehler(Grund.LauncherZuAlt, "Dein Launcher ist zu alt für die neue Version.", "Lade den Launcher neu herunter und starte ihn. Dein Spiel und deine Spielstände bleiben. Adresse: " + h.Seite, e); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e) { letzter = e; sys.Protokoll("manifest.json: " + e.Message); if (v >= 1 && !(e is Fehlt) && !(e is FormatException)) break; }
+            }
+            throw letzter is Fehlt ? new SetupFehler(Grund.NichtGefunden, "Das Spiel ist gerade nicht erreichbar.", "Vielleicht wird gerade eine neue Version hochgeladen. Versuch es in ein paar Minuten noch einmal.", letzter)
+                : letzter is FormatException ? new SetupFehler(Grund.Beschaedigt, "Die Liste mit den Spieldateien ist beschädigt angekommen.", "Versuch es in ein paar Minuten noch einmal.", letzter) : KeinNetz(letzter);
+        }
+
+        SetupFehler KeinNetz(Exception e) { return new SetupFehler(Grund.KeinNetz, "Die Verbindung zum Server klappt gerade nicht.", "Prüfe dein Internet und klicke auf \u201eNochmal\u201c. Es geht dann dort weiter, wo es aufgehört hat.", e); }
+
+        async Task<byte[]> Geprueft(string ordner, string name, long groesse, string sha, int hoechstens, CancellationToken ct)
+        {
+            Exception letzter = null;
+            for (int v = 0; ; v++)
+            {
+                await Pause.Warten(ct).ConfigureAwait(false);
+                try { var b = await quelle.Klein(ordner, name, hoechstens, ct).ConfigureAwait(false); if (b.Length == groesse && Hash.Von(b) == sha) return b; letzter = new InvalidDataException(name + ": Prüfsumme falsch"); }
+                catch (OperationCanceledException) { throw; }
+                catch (IOException e) { letzter = e; }
+                sys.Protokoll(name + ": " + letzter.Message); bool netz = letzter is IOException && !(letzter is Fehlt);
+                if (v >= (netz ? Pausen.Length : 2) && !(netz && Ausdauer)) throw netz ? KeinNetz(letzter) : letzter is Fehlt ? new SetupFehler(Grund.NichtGefunden, "Diese Version liegt nicht mehr auf dem Server.", "Wahrscheinlich gibt es schon eine neuere. Starte den Launcher neu.", letzter) : new SetupFehler(Grund.Beschaedigt, "Der Download ist mehrmals beschädigt angekommen.", "Das liegt meist am Netz oder am Virenschutz. Warte kurz und klicke auf \u201eNochmal\u201c.", letzter);
+                if (netz) MeldeWarten(); await Task.Delay(Pausen[Math.Min(v, Pausen.Length - 1)], ct).ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Holt den neuen Launcher und legt ihn geprüft nach "nach".</summary>
+        public async Task LauncherHolen(Manifest m, string nach, CancellationToken ct) { var b = await Geprueft(null, m.LauncherName, m.LauncherGroesse, m.LauncherSha, 40 << 20, ct).ConfigureAwait(false); if (b.Length < 2 || b[0] != 'M' || b[1] != 'Z') throw new InvalidDataException("Der neue Launcher ist kein Programm"); File.WriteAllBytes(nach, b); }
+
+        // ------------------------------------------------------------ Installieren und Aktualisieren
+
+        /// <summary>Wo Stücke schon auf der Platte liegen: altes Spiel oder ein angefangener Download einer anderen Version.</summary>
+        sealed class Vorrat { public string Ordner; public Verzeichnis V; public bool[] Da; }
+
+        /// <summary>Wie viel ein Update wirklich lädt (Byte). Braucht nur das kleine Verzeichnis. -1 = nicht zu ermitteln.</summary>
+        public async Task<long> UpdateGroesse(Installation da, Manifest m, CancellationToken ct)
+        {
+            try { var alt = LiesVz(da); if (alt == null) return m.Download; var neu = await VerzeichnisHolen(m, ct).ConfigureAwait(false); var hat = new HashSet<string>(alt.Stuecke.Select(s => s.Sha)); return neu.Stuecke.Where(s => !hat.Contains(s.Sha)).Sum(s => (long)s.Gepackt); }
+            catch (OperationCanceledException) { throw; } catch (Exception e) { sys.Protokoll("Update-Größe: " + e.Message); return -1; }
+        }
+        async Task<Verzeichnis> VerzeichnisHolen(Manifest m, CancellationToken ct)
+        {
+            var v = Verzeichnis.Lesen(await Geprueft(m.Ordner, m.VzName, m.VzGroesse, m.VzSha, 32 << 20, ct).ConfigureAwait(false)); if (v.Ordner != m.Ordner || v.Version != m.Version) throw new SetupFehler(Grund.Beschaedigt, "Die Liste der Spieldateien passt nicht zusammen.", "Versuch es in ein paar Minuten noch einmal."); return v;
+        }
+        static Verzeichnis LiesVz(Installation i) { try { if (i == null || i.Uralt) return null; var b = File.ReadAllBytes(Path.Combine(i.Spiel, VzDatei)); return Hash.Von(b) == i.Kennung ? Verzeichnis.Lesen(b) : null; } catch (Exception) { return null; } }
+
+        public async Task<Installation> Installieren(Auftrag a, Manifest m, CancellationToken ct)
+        {
+            Melde(Phase.Pruefen, 0, "Alles wird geprüft"); var ziel = ZielBestimmen(a.Ziel); string spiel = Path.Combine(ziel, SpielOrdner), neu = Path.Combine(ziel, NeuOrdner);
             try
             {
-                NichtLaufend(ziel);
-                Heilen(ziel);
-                var bisher = Finden(ziel);
-                var noetig = new SortedSet<int>(Enumerable.Range(0, m.Teile.Count)); var kaputt = new HashSet<string>(StringComparer.Ordinal);
-                bool nurKaputtes = a.Reparieren && bisher != null && Vergleich(bisher.Version, m.Version) == 0;
-                if (nurKaputtes)
-                {
-                    await Task.Run(() => { foreach (var d in Kaputte(ziel, ct)) { kaputt.Add(d.Pfad); } }, ct).ConfigureAwait(false);
-                    noetig = new SortedSet<int>(m.Dateien.Where(d => kaputt.Contains(d.Pfad)).SelectMany(d => d.Stuecke).Select(s => s.Teil));
-                    sys.Protokoll("Reparatur: " + kaputt.Count + " Dateien fehlen oder sind beschädigt");
-                }
-                var stand = StandLesen(arbeit, nurKaputtes);
-                if (nurKaputtes && stand.Fertig.Count == 0) { Loeschen(arbeit); }
-                Directory.CreateDirectory(laden); StandSchreiben(arbeit, stand);
+                var bisher = Finden(ziel); NichtLaufend(bisher); Directory.CreateDirectory(ziel); Heilen(ziel); bisher = Finden(ziel); BelegSchreiben(ziel, a);
+                var v = await VerzeichnisHolen(m, ct).ConfigureAwait(false);
+                var vorraete = new List<Vorrat>(); var altVz = LiesVz(bisher); if (altVz != null) vorraete.Add(new Vorrat { Ordner = spiel, V = altVz });
+                var fertig = StandLesen(ziel, v, vorraete); Directory.CreateDirectory(neu); Verstecken(neu);
 
-                var offen = noetig.Where(i => !stand.Fertig.Contains(i)).ToList();
-                var orte = offen.ToDictionary(i => i, i => Oertlich(a, m.Teile[i]));
-                lock (schloss)
-                {
-                    teileAnzahl = noetig.Count; teilNr = noetig.Count - offen.Count + 1; ausOrdner = offen.Count > 0 && orte.Values.All(o => o != null);
-                    ladeGesamt = noetig.Sum(i => m.Teile[i].Groesse); geladen = noetig.Where(i => stand.Fertig.Contains(i)).Sum(i => m.Teile[i].Groesse);
-                    entpackGesamt = noetig.Sum(i => EntpacktIn(i)); entpackt = noetig.Where(i => stand.Fertig.Contains(i)).Sum(i => EntpacktIn(i));
-                }
-                long nochLaden = offen.Where(i => orte[i] == null).Sum(i => m.Teile[i].Groesse - Liegt(Path.Combine(laden, m.Teile[i].Name + ".teil"))); long nochPacken = offen.Sum(i => EntpacktIn(i));
-                long frei = sys.FreierPlatz(ziel); long brauche = nochLaden + nochPacken + (offen.Count > 0 ? Reserve : 0);
-                if (frei >= 0 && frei < brauche) throw KeinPlatz(ziel, brauche, frei);
+                // Jedes Stück einmal, aber mit allen Stellen, an die es gehört
+                var orte = new List<KeyValuePair<int, long>>[v.Stuecke.Length];
+                for (int d = 0; d < v.Dateien.Count; d++) { long ab = 0; foreach (var s in v.Dateien[d].Stuecke) { (orte[s] = orte[s] ?? new List<KeyValuePair<int, long>>(1)).Add(new KeyValuePair<int, long>(d, ab)); ab += v.Stuecke[s].Roh; } }
+                long liegt = v.Dateien.Sum(d => Math.Min(d.Groesse, Liegt(Path.Combine(neu, Lokal(d.Pfad))))), brauche = v.Groesse - liegt + Reserve, frei = sys.FreierPlatz(ziel); if (frei >= 0 && frei < brauche) throw KeinPlatz(ziel, brauche, frei);
 
-                using (var gemeinsam = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                using (var netz = NeuerClient())
+                using (var platte = new Platte(neu, v.Dateien))
                 {
-                    var bereit = offen.ToDictionary(i => i, i => new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
-                    foreach (var b in bereit.Values) { var egal = b.Task.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted); }
-                    Exception erster = null;
-                    Action<Exception> scheitert = e => { if (Interlocked.CompareExchange(ref erster, e, null) == null) gemeinsam.Cancel(); foreach (var b in bereit.Values) b.TrySetCanceled(); };
-                    var lader = Task.Run(async () =>
+                    if (fertig.Any(x => x)) await Task.Run(() => Nachpruefen(platte, v, orte, fertig, ct), ct).ConfigureAwait(false);
+                    var stand = new Merker(ziel, v, fertig);
+                    try
                     {
-                        try
-                        {
-                            foreach (var i in offen)
-                            {
-                                lock (schloss) teilNr = noetig.ToList().IndexOf(i) + 1;
-                                bereit[i].TrySetResult(await Bereitstellen(a, netz, m.Teile[i], orte[i], laden, gemeinsam.Token).ConfigureAwait(false));
-                            }
-                        }
-                        catch (Exception e) { scheitert(e); }
-                    });
-                    var packer = Task.Run(async () =>
-                    {
-                        try
-                        {
-                            foreach (var i in offen)
-                            {
-                                var zip = await bereit[i].Task.ConfigureAwait(false);
-                                if (lader.IsCompleted) phase = Phase.Entpacken;
-                                Entpacken(i, zip, arbeit, nurKaputtes ? kaputt : null, gemeinsam.Token);
-                                stand.Fertig.Add(i); StandSchreiben(arbeit, stand);
-                                if (zip.StartsWith(laden, StringComparison.OrdinalIgnoreCase)) try { File.Delete(zip); } catch (IOException) { }
-                            }
-                        }
-                        catch (Exception e) { scheitert(e); }
-                    });
-                    phase = ausOrdner ? Phase.Entpacken : Phase.Laden;
-                    await Task.WhenAll(lader, packer).ConfigureAwait(false);
-                    if (erster != null)
-                    {
-                        if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(erster).Throw();
+                        // 1. Was es auf der Platte schon gibt
+                        var wo = new Dictionary<string, Fund>(StringComparer.Ordinal);
+                        foreach (var q in vorraete) foreach (var d in q.V.Dateien) { long ab = 0; foreach (var s in d.Stuecke) { if ((q.Da == null || q.Da[s]) && !wo.ContainsKey(q.V.Stuecke[s].Sha)) wo[q.V.Stuecke[s].Sha] = new Fund { Datei = Path.Combine(q.Ordner, Lokal(d.Pfad)), Ab = ab }; ab += q.V.Stuecke[s].Roh; } }
+                        var offen = Enumerable.Range(0, v.Stuecke.Length).Where(i => orte[i] != null && !fertig[i]).ToList(); var kopieren = offen.Where(i => wo.ContainsKey(v.Stuecke[i].Sha)).ToList();
+                        Rechnung(v, fertig, kopieren, orte); if (kopieren.Count > 0) await Kopieren(kopieren, v, wo, orte, platte, stand, ct).ConfigureAwait(false);
+                        // 2. Der Rest kommt aus dem Netz
+                        var holen = offen.Where(i => !fertig[i]).ToList(); Rechnung(v, fertig, new List<int>(), orte); phase = quelle.AusOrdner ? Phase.Einrichten : Phase.Laden;
+                        if (holen.Count > 0) await Holen(v, holen, (i, roh) => { foreach (var o in orte[i]) platte.Schreib(o.Key, o.Value, roh, v.Stuecke[i].Roh); stand.Fertig(i); }, ct).ConfigureAwait(false);
+                        ct.ThrowIfCancellationRequested();
                     }
+                    finally { stand.Schreiben(); }
                 }
-                ct.ThrowIfCancellationRequested();
 
                 // Ab hier wird nicht mehr abgebrochen: umbenennen dauert nur einen Augenblick.
-                Melde(Phase.Einrichten, .985, "Das Spiel wird eingerichtet");
-                Pruefe(arbeit, nurKaputtes ? kaputt : null);
-                NichtLaufend(ziel);
-                Loeschen(laden); File.Delete(Path.Combine(arbeit, StandDatei));
-                if (nurKaputtes) Einzeln(arbeit, ziel);
-                else
-                {
-                    BelegSchreiben(arbeit, a); SetupMitnehmen(a, arbeit);
-                    Tauschen(ziel, arbeit, bisher);
-                }
-                BelegSchreiben(ziel, a); if (nurKaputtes) SetupMitnehmen(a, ziel);
+                Melde(Phase.Einrichten, .99, "Das Spiel wird eingerichtet");
+                foreach (var d in v.Dateien) if (Liegt(Path.Combine(neu, Lokal(d.Pfad))) != d.Groesse) { Weg(Path.Combine(ziel, StandDatei)); throw new SetupFehler(Grund.Beschaedigt, "Eine Spieldatei fehlt: " + d.Pfad, "Klicke auf \u201eNochmal\u201c. Hilft das nicht, schau in deinem Virenschutz nach, ob er die Datei gesperrt hat."); }
+                NichtLaufend(bisher); File.WriteAllBytes(Path.Combine(neu, VzDatei), v.Gepackt); Verstecken(Path.Combine(neu, VzDatei)); FassungSchreiben(neu, v);
+                Tauschen(ziel, altVz); if (bisher != null && bisher.Uralt) AltesRaeumen(ziel, bisher);
+                foreach (var d in new[] { StandDatei, StandVz, RestStand, RestVz }) Weg(Path.Combine(ziel, d)); Loeschen(Path.Combine(ziel, RestOrdner)); LauncherMitnehmen(a, ziel);
             }
             catch (IOException e) when (PlatzWeg(e)) { throw KeinPlatz(ziel, 0, 0, e); }
-            catch (UnauthorizedAccessException e) { throw new SetupFehler(Grund.KeinZugriff, "In diesen Ordner darf das Setup nicht schreiben.", "Wähle einen anderen Ordner. Der vorgeschlagene Ordner klappt immer und braucht kein Administrator-Passwort.", e); }
+            catch (UnauthorizedAccessException e) { throw new SetupFehler(Grund.KeinZugriff, "In diesen Ordner darf der Launcher nicht schreiben.", "Wähle einen anderen Ordner. Der vorgeschlagene Ordner klappt immer und braucht kein Administrator-Passwort.", e); }
             catch (IOException e) { throw new SetupFehler(Grund.KeinZugriff, "Eine Datei ließ sich nicht schreiben.", "Schließe andere Programme, die den Ordner benutzen, und klicke auf \u201eNochmal\u201c. Meldung: " + e.Message, e); }
-
-            sys.Eintragen(new Eintrag { Ordner = ziel, Version = m.Version, Exe = Path.Combine(ziel, Lokal(m.Exe)), Name = m.Name, Setup = Path.Combine(ziel, SetupName), Groesse = m.Entpackt, Desktop = a.Desktop, Startmenue = a.Startmenue });
-            Melde(Phase.Fertig, 1, "Fertig");
-            return Finden(ziel);
+            var da = Finden(ziel); Eintragen(da, a, m.Entpackt); sys.Protokoll("Fertig: Version " + da.Version + " in " + da.Ordner); Melde(Phase.Fertig, 1, "Fertig"); return da;
         }
+
+        public void Eintragen(Installation da, Auftrag a, long groesse) { sys.Eintragen(new Eintrag { Ordner = da.Ordner, Version = da.Version, Name = h.Name, Launcher = Path.Combine(da.Ordner, LauncherName), Groesse = groesse, Desktop = a.Desktop, Startmenue = a.Startmenue }); }
+
+        struct Fund { public string Datei; public long Ab; }
+
+        /// <summary>Offene Dateien des neuen Spiels. Jede bekommt gleich ihre volle Größe.</summary>
+        sealed class Platte : IDisposable
+        {
+            readonly FileStream[] f;
+            public Platte(string ordner, List<Datei> dateien, bool nurVorhandene = false)
+            {
+                f = new FileStream[dateien.Count];
+                try { for (int i = 0; i < f.Length; i++) { var p = Path.Combine(ordner, Lokal(dateien[i].Pfad)); Directory.CreateDirectory(Path.GetDirectoryName(p)); if (File.Exists(p)) File.SetAttributes(p, FileAttributes.Normal); f[i] = new FileStream(p, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read, 4096); if (f[i].Length != dateien[i].Groesse) f[i].SetLength(dateien[i].Groesse); } }
+                catch (Exception) { Dispose(); throw; }
+            }
+            public void Schreib(int datei, long ab, byte[] b, int n) { var s = f[datei]; lock (s) { s.Position = ab; s.Write(b, 0, n); } }
+            public bool Lies(int datei, long ab, byte[] b, int n) { var s = f[datei]; lock (s) { s.Position = ab; return Ganz(s, b, n); } }
+            public void Dispose() { foreach (var s in f) if (s != null) s.Dispose(); }
+        }
+        static bool Ganz(Stream s, byte[] b, int n) { int k = 0, x; while (k < n && (x = s.Read(b, k, n - k)) > 0) k += x; return k == n; }
+        static bool Stimmt(System.Security.Cryptography.SHA256 p, byte[] b, int n, string sha) { return Hash.Hex(p.ComputeHash(b, 0, n)) == sha; }
+
+        /// <summary>Rechnet mit mehreren Kernen über eine Liste von Stücken.</summary>
+        static void Parallel_(List<int> liste, CancellationToken ct, Action<int, byte[], System.Security.Cryptography.SHA256> tun)
+        {
+            var o = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(4, Environment.ProcessorCount - 1)), CancellationToken = ct };
+            try { Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(liste, true), o, () => new KeyValuePair<byte[], System.Security.Cryptography.SHA256>(new byte[Verzeichnis.StueckHoechstens], Hash.Neu()), (i, z, l) => { ct.ThrowIfCancellationRequested(); tun(i, l.Key, l.Value); return l; }, l => l.Value.Dispose()); }
+            catch (AggregateException e) { ct.ThrowIfCancellationRequested(); System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.Flatten().InnerExceptions[0]).Throw(); }
+        }
+
+        /// <summary>Angefangener Download: nichts glauben, jedes Stück auf der Platte nachrechnen (ein Stromausfall kann Löcher lassen).</summary>
+        void Nachpruefen(Platte platte, Verzeichnis v, List<KeyValuePair<int, long>>[] orte, bool[] fertig, CancellationToken ct)
+        {
+            var l = Enumerable.Range(0, fertig.Length).Where(i => fertig[i] && orte[i] != null).ToList(); long gesamt = Math.Max(1, l.Sum(i => (long)v.Stuecke[i].Roh)), n = 0; int schlecht = 0;
+            Parallel_(l, ct, (i, b, p) => { var s = v.Stuecke[i]; if (!orte[i].All(o => platte.Lies(o.Key, o.Value, b, s.Roh) && Stimmt(p, b, s.Roh, s.Sha))) { fertig[i] = false; Interlocked.Increment(ref schlecht); } Melde(Phase.Pruefen, .02 * Interlocked.Add(ref n, s.Roh) / gesamt, "Angefangener Download wird geprüft", true); });
+            sys.Protokoll("Fortsetzen: " + (l.Count - schlecht) + " Stücke liegen schon da, " + schlecht + " sind unbrauchbar");
+        }
+
+        Task Kopieren(List<int> liste, Verzeichnis v, Dictionary<string, Fund> wo, List<KeyValuePair<int, long>>[] orte, Platte platte, Merker stand, CancellationToken ct)
+        {
+            return Task.Run(() =>
+            {
+                long n = 0; int gut = 0; phase = Phase.Pruefen;
+                Parallel_(liste, ct, (i, b, p) =>
+                {
+                    var s = v.Stuecke[i]; var q = wo[s.Sha]; bool ok = false;
+                    try { using (var f = new FileStream(q.Datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096)) { f.Position = q.Ab; ok = Ganz(f, b, s.Roh) && Stimmt(p, b, s.Roh, s.Sha); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                    if (!ok) return; foreach (var o in orte[i]) platte.Schreib(o.Key, o.Value, b, s.Roh); stand.Fertig(i); Interlocked.Increment(ref gut); Interlocked.Add(ref n, s.Roh); Uebernommen(s.Roh);
+                });
+                sys.Protokoll("Vom alten Spiel übernommen: " + gut + " von " + v.Stuecke.Length + " Stücken, " + Groesse(n));
+            }, ct);
+        }
+
+        // ------------------------------------------------------------ Laden mit mehreren Leitungen
+
+        sealed class Block { public int[] Stuecke; public int Pos; }
+
+        async Task Holen(Verzeichnis v, List<int> stuecke, Action<int, byte[]> fertig, CancellationToken ct)
+        {
+            // Nachbarn kommen mit einer Anfrage. Reihenfolge wie in der Datei, damit die Platte vorn anfängt
+            var offen = new LinkedList<Block>(); var l = stuecke.OrderBy(i => v.Stuecke[i].Sammel).ThenBy(i => v.Stuecke[i].Ab).ToList(); var jetzt = new List<int>(); long g = 0;
+            foreach (var i in l)
+            {
+                var s = v.Stuecke[i]; if (jetzt.Count > 0) { var z = v.Stuecke[jetzt[jetzt.Count - 1]]; if (z.Sammel != s.Sammel || z.Ab + z.Gepackt != s.Ab || g >= BlockGroesse) { offen.AddLast(new Block { Stuecke = jetzt.ToArray() }); jetzt.Clear(); g = 0; } }
+                jetzt.Add(i); g += s.Gepackt;
+            }
+            if (jetzt.Count > 0) offen.AddLast(new Block { Stuecke = jetzt.ToArray() });
+            int unterwegs = 0; var falsch = new Dictionary<int, int>(); Exception erster = null;
+            using (var alle = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                Func<Task> leitung = async () =>
+                {
+                    var gepackt = new byte[1 << 20]; var roh = new byte[1 << 21]; var lz = new Lzma(); int fehlversuche = 0;
+                    using (var pruefer = Hash.Neu())
+                        while (true)
+                        {
+                            alle.Token.ThrowIfCancellationRequested(); if (Pause.An) { Melde(phase, -1, null); await Pause.Warten(alle.Token).ConfigureAwait(false); Neustart(); }
+                            Block b = null; lock (offen) { if (offen.Count > 0) { b = offen.First.Value; offen.RemoveFirst(); unterwegs++; } else if (unterwegs == 0) return; }
+                            if (b == null) { await Task.Delay(40, alle.Token).ConfigureAwait(false); continue; }           // vielleicht gibt eine andere Leitung noch etwas zurück
+                            int teil = 0; bool schreibt = false; Exception fehler = null;
+                            try
+                            {
+                                using (var c = CancellationTokenSource.CreateLinkedTokenSource(alle.Token, Pause.Zeichen))
+                                {
+                                    var s0 = v.Stuecke[b.Stuecke[b.Pos]]; long laenge = 0; for (int i = b.Pos; i < b.Stuecke.Length; i++) laenge += v.Stuecke[b.Stuecke[i]].Gepackt;
+                                    using (var a = await quelle.Oeffnen(v.Ordner, v.Sammel[s0.Sammel].Name, s0.Ab, laenge, c.Token).ConfigureAwait(false))
+                                        while (b.Pos < b.Stuecke.Length)
+                                        {
+                                            int nr = b.Stuecke[b.Pos]; var s = v.Stuecke[nr]; if (gepackt.Length < s.Gepackt) gepackt = new byte[s.Gepackt]; if (roh.Length < s.Roh) roh = new byte[s.Roh];
+                                            while (teil < s.Gepackt) { int n = await a.Lesen(gepackt, teil, s.Gepackt - teil, c.Token).ConfigureAwait(false); if (n <= 0) throw new IOException("Verbindung endete zu früh"); teil += n; Geladen(n); }
+                                            bool gut = false; try { lz.Auspacken(s.Art, gepackt, s.Gepackt, roh, s.Roh); gut = Stimmt(pruefer, roh, s.Roh, s.Sha); } catch (InvalidDataException) { }
+                                            if (!gut)
+                                            {
+                                                int mal; lock (falsch) { falsch.TryGetValue(nr, out mal); falsch[nr] = ++mal; }
+                                                sys.Protokoll("Stück " + nr + ": Prüfsumme falsch, Versuch " + mal); if (mal >= 3) throw new SetupFehler(Grund.Beschaedigt, "Der Download ist mehrmals beschädigt angekommen.", quelle.AusOrdner ? "Die Dateien im Ordner sind kaputt. Kopiere sie noch einmal." : "Das liegt meist am Netz oder am Virenschutz. Warte kurz und klicke auf \u201eNochmal\u201c.");
+                                                throw new IOException("Prüfsumme falsch");
+                                            }
+                                            schreibt = true; fertig(nr, roh); schreibt = false; teil = 0; b.Pos++; fehlversuche = 0; wartet = false;
+                                        }
+                                }
+                            }
+                            catch (Exception e) { fehler = e; }
+                            Geladen(-teil); lock (offen) { unterwegs--; if (b.Pos < b.Stuecke.Length) offen.AddFirst(b); }
+                            if (fehler == null) continue;
+                            alle.Token.ThrowIfCancellationRequested(); if (fehler is OperationCanceledException) continue;              // Pause
+                            if (schreibt || fehler is SetupFehler || fehler is UnauthorizedAccessException) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(fehler).Throw();
+                            sys.Protokoll("Leitung: " + fehler.Message);
+                            if (fehler is Fehlt && fehlversuche >= 2) throw new SetupFehler(Grund.NichtGefunden, "Diese Version liegt nicht mehr auf dem Server.", "Wahrscheinlich gibt es schon eine neuere. Starte den Launcher neu.", fehler);
+                            if (fehlversuche >= Pausen.Length && !Ausdauer) throw KeinNetz(fehler); if (fehlversuche >= 1) MeldeWarten();
+                            await Task.WhenAny(Task.Delay(Pausen[Math.Min(fehlversuche++, Pausen.Length - 1)], alle.Token)).ConfigureAwait(false);
+                        }
+                };
+                Func<Task> sicher = async () => { try { await Task.Run(leitung).ConfigureAwait(false); } catch (Exception e) { if (!(e is OperationCanceledException)) Interlocked.CompareExchange(ref erster, e, null); alle.Cancel(); } };
+                Neustart(); await Task.WhenAll(Enumerable.Range(0, Math.Max(1, Math.Min(quelle.AusOrdner ? 3 : Leitungen, offen.Count))).Select(_ => sicher())).ConfigureAwait(false);
+            }
+            ct.ThrowIfCancellationRequested(); if (erster != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(erster).Throw();
+        }
+
+        // ------------------------------------------------------------ Prüfen und Reparieren
+
+        /// <summary>Liest das ganze Spiel und holt nur die Stücke neu, die nicht stimmen. Gibt die Anzahl kaputter Stücke zurück.</summary>
+        public async Task<int> Reparieren(Auftrag a, Installation da, Manifest neueste, CancellationToken ct)
+        {
+            Melde(Phase.Pruefen, 0, "Deine Dateien werden geprüft"); NichtLaufend(da);
+            try
+            {
+                var v = LiesVz(da);
+                if (v == null)
+                {
+                    // Die Liste selbst fehlt: Dann hilft nur die neueste Fassung. Installieren nimmt, was es brauchen kann
+                    if (neueste == null) neueste = await Nachsehen(ct).ConfigureAwait(false); v = Vergleich(da.Version, neueste.Version) == 0 ? await VerzeichnisHolen(neueste, ct).ConfigureAwait(false) : null;
+                    if (v == null) { await Installieren(a, neueste, ct).ConfigureAwait(false); return -1; }
+                    File.WriteAllBytes(FreiMachen(Path.Combine(da.Spiel, VzDatei)), v.Gepackt); FassungSchreiben(da.Spiel, v);
+                }
+                var orte = new List<KeyValuePair<int, long>>(); var liste = new List<int>(); for (int d = 0; d < v.Dateien.Count; d++) { long ab = 0; foreach (var s in v.Dateien[d].Stuecke) { liste.Add(orte.Count); orte.Add(new KeyValuePair<int, long>(d, ab)); ab += v.Stuecke[s].Roh; } }
+                var welche = v.Dateien.SelectMany(d => d.Stuecke).ToArray(); var kaputt = new Dictionary<int, List<KeyValuePair<int, long>>>(); long gesamt = Math.Max(1, v.Groesse), n = 0;
+                using (var platte = new Platte(da.Spiel, v.Dateien))
+                {
+                    await Task.Run(() => Parallel_(liste, ct, (i, b, p) => { var s = v.Stuecke[welche[i]]; if (!platte.Lies(orte[i].Key, orte[i].Value, b, s.Roh) || !Stimmt(p, b, s.Roh, s.Sha)) lock (kaputt) { List<KeyValuePair<int, long>> o; if (!kaputt.TryGetValue(welche[i], out o)) kaputt[welche[i]] = o = new List<KeyValuePair<int, long>>(); o.Add(orte[i]); } Melde(Phase.Pruefen, .5 * Interlocked.Add(ref n, s.Roh) / gesamt, "Deine Dateien werden geprüft", true); }), ct).ConfigureAwait(false);
+                    sys.Protokoll("Prüfung: " + kaputt.Count + " von " + v.Stuecke.Length + " Stücken sind kaputt");
+                    if (kaputt.Count > 0) { lock (schloss) { geladen = 0; ladeGesamt = kaputt.Keys.Sum(i => (long)v.Stuecke[i].Gepackt); arbeitGesamt = arbeit = 0; sockel = .5; } phase = Phase.Laden; await Holen(v, kaputt.Keys.ToList(), (i, roh) => { foreach (var o in kaputt[i]) platte.Schreib(o.Key, o.Value, roh, v.Stuecke[i].Roh); }, ct).ConfigureAwait(false); }
+                }
+                LauncherMitnehmen(a, da.Ordner); Eintragen(da, a, v.Groesse); Melde(Phase.Fertig, 1, "Fertig"); return kaputt.Count;
+            }
+            catch (IOException e) when (PlatzWeg(e)) { throw KeinPlatz(da.Ordner, 0, 0, e); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { throw new SetupFehler(Grund.KeinZugriff, "Eine Spieldatei ließ sich nicht öffnen.", "Schließe das Spiel und schau nach, ob dein Virenschutz den Ordner sperrt. Klicke dann auf \u201eNochmal\u201c. Meldung: " + e.Message, e); }
+        }
+
+        // ------------------------------------------------------------ Ordner wechseln
+
+        /// <summary>Zieht das Spiel in einen anderen Ordner um. Der alte Launcher bleibt liegen, bis der neue ihn wegräumt (AufraeumenAlt).</summary>
+        public async Task<Installation> Umziehen(Auftrag a, Installation da, string wunsch, CancellationToken ct)
+        {
+            var ziel = ZielBestimmen(wunsch); var von = da.Ordner; Melde(Phase.Pruefen, 0, "Alles wird geprüft"); NichtLaufend(da);
+            if (string.Equals(ziel, Voll(von), StringComparison.OrdinalIgnoreCase)) return da; if ((ziel + Path.DirectorySeparatorChar).StartsWith(Voll(von) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new SetupFehler(Grund.Ordner, "Der neue Ordner liegt im alten.", "Wähle einen Ordner außerhalb vom jetzigen Spielordner.");
+            if (da.Uralt) throw new SetupFehler(Grund.Ordner, "Diese alte Version kann noch nicht umziehen.", "Aktualisiere das Spiel zuerst. Danach geht es.");
+            if (Finden(ziel) != null) throw new SetupFehler(Grund.Ordner, "In diesem Ordner liegt schon ein ZWEITAKT.", "Wähle einen anderen Ordner."); var nach = Path.Combine(ziel, SpielOrdner);
+            try
+            {
+                Directory.CreateDirectory(ziel); BelegSchreiben(ziel, a); bool leicht = string.Equals(Path.GetPathRoot(ziel), Path.GetPathRoot(Voll(von)), StringComparison.OrdinalIgnoreCase); if (leicht) try { Verschieben(da.Spiel, nach); } catch (IOException) { leicht = false; }
+                if (!leicht)
+                {
+                    var alle = Directory.EnumerateFiles(da.Spiel, "*", SearchOption.AllDirectories).ToList(); long gesamt = Math.Max(1, alle.Sum(f => Liegt(f))), n = 0, frei = sys.FreierPlatz(ziel); if (frei >= 0 && frei < gesamt + Reserve) throw KeinPlatz(ziel, gesamt + Reserve, frei);
+                    var zwischen = Path.Combine(ziel, NeuOrdner); Loeschen(zwischen);
+                    try
+                    {
+                        await Task.Run(() =>
+                        {
+                            var p = new byte[1 << 20];
+                            foreach (var f in alle) { var z = Path.Combine(zwischen, f.Substring(da.Spiel.Length + 1)); Directory.CreateDirectory(Path.GetDirectoryName(z)); using (var e = File.OpenRead(f)) using (var s = File.Create(z)) { int k; while ((k = e.Read(p, 0, p.Length)) > 0) { ct.ThrowIfCancellationRequested(); s.Write(p, 0, k); n += k; Melde(Phase.Einrichten, .98 * n / gesamt, "Das Spiel zieht um", true); } } if (Liegt(z) != Liegt(f)) throw new IOException("Kopie unvollständig"); File.SetAttributes(z, File.GetAttributes(f)); }
+                        }, ct).ConfigureAwait(false);
+                        Verschieben(zwischen, nach);
+                    }
+                    catch (Exception) { Loeschen(zwischen); Weg(Path.Combine(ziel, Beleg)); try { Directory.Delete(ziel); } catch (Exception) { } throw; }
+                }
+                LauncherMitnehmen(a, ziel); var neu = Finden(ziel); if (neu == null) throw new IOException("Das Spiel fehlt im neuen Ordner"); Eintragen(neu, a, new DirectoryInfo(nach).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)); if (!leicht) Loeschen(da.Spiel); Weg(Path.Combine(von, Beleg)); Melde(Phase.Fertig, 1, "Fertig"); return neu;
+            }
+            catch (IOException e) when (PlatzWeg(e)) { throw KeinPlatz(ziel, 0, 0, e); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { throw new SetupFehler(Grund.KeinZugriff, "In diesen Ordner darf der Launcher nicht schreiben.", "Wähle einen anderen Ordner. Dein Spiel liegt noch am alten Platz.", e); }
+        }
+
+        /// <summary>Nach dem Umzug oder einem Update: Reste des vorigen Launchers löschen.</summary>
+        public void AufraeumenAlt(string ordner)
+        {
+            if (string.IsNullOrEmpty(ordner) || !Directory.Exists(ordner) || Finden(ordner) != null) return; foreach (var d in Eigenes) Weg(Path.Combine(ordner, d), 20);
+            try { if (!Directory.EnumerateFileSystemEntries(ordner).Any()) Directory.Delete(ordner); } catch (Exception e) { sys.Protokoll("Alter Ordner bleibt: " + e.Message); }
+        }
+
+        // ------------------------------------------------------------ Kleinteile
 
         static string Lokal(string pfad) { return pfad.Replace('/', Path.DirectorySeparatorChar); }
         static long Liegt(string p) { var f = new FileInfo(p); return f.Exists ? f.Length : 0; }
-        long EntpacktIn(int teil) { return m.Dateien.SelectMany(d => d.Stuecke).Where(s => s.Teil == teil).Sum(s => s.Groesse); }
+        static string FreiMachen(string p) { if (File.Exists(p)) File.SetAttributes(p, FileAttributes.Normal); return p; }
+        static void Verstecken(string p) { try { File.SetAttributes(p, File.GetAttributes(p) | FileAttributes.Hidden); } catch (Exception) { } }
 
-        void NichtLaufend(string ziel)
+        void NichtLaufend(Installation i)
         {
-            var p = sys.LaufendesProgramm(ziel);
+            var p = i == null ? null : sys.LaufendesProgramm(i.Spiel);
             if (p != null) throw new SetupFehler(Grund.SpielLaeuft, "Das Spiel läuft noch.", "Speichere, beende das Spiel und klicke dann auf \u201eNochmal\u201c. (" + p + ")");
         }
 
         SetupFehler KeinPlatz(string ziel, long brauche, long frei, Exception e = null)
         {
-            var lw = Path.GetPathRoot(ziel); var text = brauche > 0 ? "Es fehlen noch " + Groesse(brauche - frei) + "." : "Beim Schreiben war die Festplatte voll.";
-            return new SetupFehler(Grund.KeinPlatz, "Auf dem Laufwerk " + lw + " ist zu wenig Platz.", text + " Räume etwas auf oder wähle ein anderes Laufwerk.", e);
+            var text = brauche > 0 ? "Es fehlen noch " + Groesse(brauche - frei) + "." : "Beim Schreiben war die Festplatte voll.";
+            return new SetupFehler(Grund.KeinPlatz, "Auf dem Laufwerk " + Path.GetPathRoot(ziel) + " ist zu wenig Platz.", text + " Räume etwas auf oder wähle ein anderes Laufwerk.", e);
         }
         static bool PlatzWeg(IOException e) { int c = e.HResult & 0xFFFF; return c == 112 || c == 39 || (Path.DirectorySeparatorChar == '/' && c == 28); }
 
         public static string Groesse(long b)
         {
             var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
-            if (b >= 1000L * 1000 * 1000) return (b / 1e9).ToString("0.0", de) + " GB";
-            if (b >= 1000 * 1000) return (b / 1e6).ToString("0", de) + " MB";
+            if (b >= 1000L * 1000 * 1000) return (b / 1e9).ToString("0.0", de) + " GB"; if (b >= 10 * 1000 * 1000) return (b / 1e6).ToString("0", de) + " MB"; if (b >= 1000 * 1000) return (b / 1e6).ToString("0.0", de) + " MB";
             return Math.Max(1, b / 1000).ToString("0", de) + " KB";
         }
 
-        // ------------------------------------------------------------ Quellen
-
-        static bool IstWeb(string q) { return q != null && (q.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || q.StartsWith("https://", StringComparison.OrdinalIgnoreCase)); }
-
-        /// <summary>Liegt der Teil in der eigenen Quelle oder neben dem Setup? Nur die Größe wird hier geprüft, die Prüfsumme folgt vor dem Entpacken.</summary>
-        string Oertlich(Auftrag a, Teil t)
+        void Tauschen(string ziel, Verzeichnis altVz)
         {
-            foreach (var o in new[] { IstWeb(a.Quelle) ? "" : a.Quelle, a.NebenSetup })
-            {
-                if (string.IsNullOrWhiteSpace(o)) continue;
-                try { var p = Path.Combine(Voll(o), t.Name); if (Liegt(p) == t.Groesse) return p; } catch (Exception e) { sys.Protokoll("Quelle " + o + ": " + e.Message); }
-            }
-            return null;
-        }
-
-        public string Adresse(Auftrag a, Teil t)
-        {
-            if (IstWeb(a.Quelle)) return a.Quelle.TrimEnd('/') + "/" + Uri.EscapeDataString(t.Name);
-            if (!string.IsNullOrEmpty(t.Url)) return IstWeb(t.Url) ? t.Url : m.Basis.TrimEnd('/') + "/" + t.Url;
-            return m.Basis.TrimEnd('/') + "/" + Uri.EscapeDataString(t.Name);
-        }
-
-        string Handweg { get { return " Klappt es gar nicht: Lade alle Teile von Hand und lege sie neben dieses Setup, dann installiert es ohne Internet. Adresse: " + (string.IsNullOrEmpty(m.Seite) ? m.Basis : m.Seite); } }
-
-        async Task<string> Bereitstellen(Auftrag a, HttpClient netz, Teil t, string ort, string laden, CancellationToken ct)
-        {
-            if (ort != null)
-            {
-                var h = Sha(ort, ct, n => Geladen(n)); if (h == t.Sha256) { sys.Protokoll(t.Name + ": liegt bereit, Prüfsumme stimmt"); return ort; }
-                Geladen(-t.Groesse); sys.Protokoll(t.Name + ": örtliche Datei ist beschädigt (" + h + "), lade neu");
-                lock (schloss) ausOrdner = false; phase = Phase.Laden;
-            }
-            var ziel = Path.Combine(laden, t.Name); var teil = ziel + ".teil"; var url = Adresse(a, t);
-            for (int runde = 0; ; runde++)
-            {
-                var h = await Laden(netz, url, teil, t, ct).ConfigureAwait(false);
-                if (h == t.Sha256) { if (File.Exists(ziel)) File.Delete(ziel); File.Move(teil, ziel); sys.Protokoll(t.Name + ": geladen, Prüfsumme stimmt"); return ziel; }
-                sys.Protokoll(t.Name + ": Prüfsumme falsch (" + h + ")"); File.Delete(teil); Geladen(-t.Groesse);
-                if (runde >= 1) throw new SetupFehler(Grund.Beschaedigt, "Der Download ist zweimal beschädigt angekommen.", "Das liegt meist am Netz oder am Virenschutz. Warte kurz und klicke auf \u201eNochmal\u201c." + Handweg);
-            }
-        }
-
-        static HttpClient NeuerClient()
-        {
-            try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; } catch (NotSupportedException) { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; }
-            var c = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("ZWEITAKT-Setup/1.0");
-            return c;
-        }
-
-        /// <summary>Lädt mit Fortsetzen und Wiederholen, liefert die Prüfsumme der ganzen Datei.</summary>
-        async Task<string> Laden(HttpClient netz, string url, string datei, Teil t, CancellationToken ct)
-        {
-            int versuch = 0; Exception letzter = null;
-            if (Liegt(datei) > t.Groesse) File.Delete(datei);
-            while (true)
-            {
-                ct.ThrowIfCancellationRequested();
-                long start = Liegt(datei), da = start;
-                using (var sha = SHA256.Create())
-                {
-                    var puffer = new byte[256 * 1024];
-                    if (start > 0) using (var f = File.OpenRead(datei)) { int n; while ((n = f.Read(puffer, 0, puffer.Length)) > 0) { ct.ThrowIfCancellationRequested(); sha.TransformBlock(puffer, 0, n, null, 0); } }
-                    Geladen(start);
-                    try
-                    {
-                        if (start < t.Groesse)
-                            using (var stille = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                            {
-                                stille.CancelAfter(StilleMs);
-                                var anfrage = new HttpRequestMessage(HttpMethod.Get, url);
-                                if (start > 0) anfrage.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(start, null);
-                                using (var antwort = await netz.SendAsync(anfrage, HttpCompletionOption.ResponseHeadersRead, stille.Token).ConfigureAwait(false))
-                                {
-                                    if (antwort.StatusCode == HttpStatusCode.NotFound || antwort.StatusCode == HttpStatusCode.Gone)
-                                        throw new SetupFehler(Grund.NichtGefunden, "Das Spielpaket liegt nicht mehr an der bekannten Stelle.", "Wahrscheinlich gibt es eine neuere Version. Lade das Setup neu herunter. Adresse: " + m.Seite);
-                                    if (antwort.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable) { File.Delete(datei); throw new IOException("Server kann nicht fortsetzen"); }
-                                    antwort.EnsureSuccessStatusCode();
-                                    bool neu = start > 0 && antwort.StatusCode != HttpStatusCode.PartialContent;
-                                    if (neu) { sys.Protokoll(t.Name + ": Server setzt nicht fort, beginne von vorn"); Geladen(-start); da = 0; }
-                                    // Schließen der Antwort weckt auch einen hängenden Lesevorgang (unter .NET Framework beachtet ReadAsync das Zeichen nicht).
-                                    using (stille.Token.Register(() => { try { antwort.Dispose(); } catch (Exception) { } }))
-                                    using (var strom = await antwort.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                                    using (var f = new FileStream(datei, neu ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.Read, 1 << 20))
-                                    {
-                                        var h = neu ? SHA256.Create() : sha;
-                                        try
-                                        {
-                                            int n;
-                                            while ((n = await strom.ReadAsync(puffer, 0, puffer.Length, stille.Token).ConfigureAwait(false)) > 0)
-                                            {
-                                                stille.CancelAfter(StilleMs);
-                                                if (da + n > t.Groesse) throw new IOException("Server schickt zu viel");
-                                                f.Write(puffer, 0, n); h.TransformBlock(puffer, 0, n, null, 0); da += n; Geladen(n);
-                                            }
-                                            if (da == t.Groesse) { f.Flush(true); h.TransformFinalBlock(puffer, 0, 0); return Manifest.Hex(h.Hash); }
-                                        }
-                                        finally { if (neu) h.Dispose(); }
-                                    }
-                                }
-                                throw new IOException("Verbindung endete zu früh");
-                            }
-                        sha.TransformFinalBlock(puffer, 0, 0); return Manifest.Hex(sha.Hash);
-                    }
-                    catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
-                    catch (SetupFehler) { throw; }
-                    catch (IOException e) when (PlatzWeg(e)) { throw; }
-                    catch (UnauthorizedAccessException) { throw; }
-                    catch (Exception e) { letzter = e; }
-                }
-                long jetzt = Liegt(datei); Geladen(-da);
-                if (jetzt - start > 4 * 1024 * 1024) versuch = 0;       // es ging voran: der Zähler beginnt neu
-                sys.Protokoll(t.Name + ": Versuch " + (versuch + 1) + " bei " + jetzt + " Byte gescheitert: " + letzter.Message);
-                if (versuch >= Pausen.Length)
-                    throw new SetupFehler(Grund.KeinNetz, "Die Verbindung zum Server klappt gerade nicht.", "Prüfe dein Internet und klicke auf \u201eNochmal\u201c. Es geht dann dort weiter, wo es aufgehört hat." + Handweg, letzter);
-                Melde(Phase.Laden, -1, "Verbindung unterbrochen, neuer Versuch " + (versuch + 1) + " von " + Pausen.Length);
-                await Task.Delay(Pausen[versuch++], ct).ConfigureAwait(false);
-            }
-        }
-
-        static string Sha(string datei, CancellationToken ct, Action<int> weiter = null)
-        {
-            using (var h = SHA256.Create())
-            using (var f = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
-            {
-                var p = new byte[1 << 20]; int n;
-                while ((n = f.Read(p, 0, p.Length)) > 0) { ct.ThrowIfCancellationRequested(); h.TransformBlock(p, 0, n, null, 0); if (weiter != null) weiter(n); }
-                h.TransformFinalBlock(p, 0, 0); return Manifest.Hex(h.Hash);
-            }
-        }
-
-        // ------------------------------------------------------------ Entpacken
-
-        void Entpacken(int nr, string zip, string arbeit, HashSet<string> nur, CancellationToken ct)
-        {
-            var plan = new Dictionary<string, KeyValuePair<Datei, Stueck>>(StringComparer.Ordinal);
-            foreach (var d in m.Dateien) foreach (var s in d.Stuecke) if (s.Teil == nr) plan[s.Name] = new KeyValuePair<Datei, Stueck>(d, s);
-            var puffer = new byte[1 << 20];
-            try
-            {
-                using (var f = new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
-                using (var z = new ZipArchive(f, ZipArchiveMode.Read))
-                    foreach (var e in z.Entries)
-                    {
-                        KeyValuePair<Datei, Stueck> p; var name = e.FullName.Replace('\\', '/');
-                        if (name.EndsWith("/") || !plan.TryGetValue(name, out p)) continue;
-                        plan.Remove(name);
-                        if (nur != null && !nur.Contains(p.Key.Pfad)) { Entpackt(p.Value.Groesse); continue; }
-                        var ziel = Path.Combine(arbeit, Lokal(p.Key.Pfad)); Directory.CreateDirectory(Path.GetDirectoryName(ziel));
-                        using (var sha = SHA256.Create())
-                        using (var ein = e.Open())
-                        using (var aus = new FileStream(ziel, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 20))
-                        {
-                            aus.Position = p.Value.Ab; long da = 0; int n;
-                            while ((n = ein.Read(puffer, 0, puffer.Length)) > 0)
-                            {
-                                ct.ThrowIfCancellationRequested(); da += n; if (da > p.Value.Groesse) break;
-                                aus.Write(puffer, 0, n); sha.TransformBlock(puffer, 0, n, null, 0); Entpackt(n);
-                            }
-                            sha.TransformFinalBlock(puffer, 0, 0);
-                            if (da != p.Value.Groesse || Manifest.Hex(sha.Hash) != p.Value.Sha256) throw new InvalidDataException(name);
-                            if (p.Key.Stuecke.Count == 1 && aus.Length > da) aus.SetLength(da);
-                        }
-                    }
-                if (plan.Count > 0) throw new InvalidDataException("fehlt: " + plan.Keys.First());
-            }
-            catch (InvalidDataException e) { throw new SetupFehler(Grund.Beschaedigt, "Beim Entpacken stimmt etwas nicht.", "Klicke auf \u201eNochmal\u201c. Kommt der Fehler wieder, prüfe die Festplatte. (" + e.Message + ")", e); }
-        }
-
-        void Pruefe(string ordner, HashSet<string> nur)
-        {
-            foreach (var d in m.Dateien)
-                if ((nur == null || nur.Contains(d.Pfad)) && Liegt(Path.Combine(ordner, Lokal(d.Pfad))) != d.Groesse)
-                { File.Delete(Path.Combine(ordner, StandDatei)); throw new SetupFehler(Grund.Beschaedigt, "Eine Spieldatei fehlt: " + d.Pfad, "Klicke auf \u201eNochmal\u201c. Hilft das nicht, schau in deinem Virenschutz nach, ob er die Datei gesperrt hat."); }
-        }
-
-        /// <summary>Dateien, die fehlen oder nicht zur Prüfsumme passen.</summary>
-        public List<Datei> Kaputte(string ordner, CancellationToken ct)
-        {
-            var aus = new List<Datei>(); long gesamt = Math.Max(1, m.Entpackt), fertig = 0; var puffer = new byte[1 << 20];
-            foreach (var d in m.Dateien)
-            {
-                var p = Path.Combine(ordner, Lokal(d.Pfad)); bool gut = Liegt(p) == d.Groesse;
-                if (gut)
-                    using (var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
-                        foreach (var s in d.Stuecke)
-                            using (var h = SHA256.Create())
-                            {
-                                long rest = s.Groesse;
-                                while (rest > 0)
-                                {
-                                    ct.ThrowIfCancellationRequested(); int n = f.Read(puffer, 0, (int)Math.Min(rest, puffer.Length)); if (n <= 0) break;
-                                    h.TransformBlock(puffer, 0, n, null, 0); rest -= n; fertig += n; Melde(Phase.Pruefen, .10 * fertig / gesamt, "Vorhandene Dateien werden geprüft", true);
-                                }
-                                h.TransformFinalBlock(puffer, 0, 0); if (rest > 0 || Manifest.Hex(h.Hash) != s.Sha256) gut = false;
-                            }
-                else fertig += d.Groesse;
-                if (!gut) aus.Add(d);
-            }
-            return aus;
-        }
-
-        // ------------------------------------------------------------ Tauschen
-
-        void Tauschen(string ziel, string arbeit, Installation bisher)
-        {
-            var alt = Neben(ziel, EndeAlt); bool gabEs = Directory.Exists(ziel);
-            Directory.CreateDirectory(Path.GetDirectoryName(ziel));
-            if (gabEs) Verschieben(ziel, alt);
-            try { Verschieben(arbeit, ziel); }
-            catch (Exception) { if (gabEs && !Directory.Exists(ziel)) Verschieben(alt, ziel); throw; }
+            string spiel = Path.Combine(ziel, SpielOrdner), alt = Path.Combine(ziel, AltOrdner), neu = Path.Combine(ziel, NeuOrdner); bool gabEs = Directory.Exists(spiel); if (gabEs) Verschieben(spiel, alt);
+            try { Verschieben(neu, spiel); } catch (Exception) { if (gabEs && !Directory.Exists(spiel)) Verschieben(alt, spiel); throw; }
+            try { File.SetAttributes(spiel, FileAttributes.Directory); } catch (Exception) { }
             if (!gabEs) return;
-            // Eigene Dateien des Spielers im Spielordner (zum Beispiel Bildschirmfotos) ziehen mit um.
-            var bekannt = new HashSet<string>((bisher != null ? bisher.Dateien : new List<string>()).Concat(new[] { Beleg, SetupName }), StringComparer.OrdinalIgnoreCase);
-            foreach (var f in Directory.EnumerateFiles(alt, "*", SearchOption.AllDirectories).ToList())
+            // Eigene Dateien des Spielers im Spielordner (zum Beispiel Bildschirmfotos) ziehen mit um
+            if (altVz != null)
             {
-                var rel = f.Substring(alt.Length + 1).Replace('\\', '/'); var neu = Path.Combine(ziel, Lokal(rel));
-                if (bekannt.Contains(rel) || File.Exists(neu)) continue;
-                try { Directory.CreateDirectory(Path.GetDirectoryName(neu)); File.Move(f, neu); } catch (Exception e) { sys.Protokoll("Eigene Datei blieb zurück: " + rel + " " + e.Message); return; }
+                var bekannt = new HashSet<string>(altVz.Dateien.Select(d => d.Pfad).Concat(new[] { VzDatei, FassungDatei }), StringComparer.OrdinalIgnoreCase);
+                foreach (var f in Directory.EnumerateFiles(alt, "*", SearchOption.AllDirectories).ToList())
+                {
+                    var rel = f.Substring(alt.Length + 1).Replace('\\', '/'); var z = Path.Combine(spiel, Lokal(rel)); if (bekannt.Contains(rel) || File.Exists(z)) continue;
+                    try { Directory.CreateDirectory(Path.GetDirectoryName(z)); File.Move(f, z); } catch (Exception e) { sys.Protokoll("Eigene Datei blieb zurück: " + rel + " " + e.Message); return; }
+                }
             }
             Loeschen(alt);
         }
 
-        void Einzeln(string arbeit, string ziel)
+        /// <summary>In 0.1 lag das Spiel direkt im Zielordner: diese Dateien gehen weg, alles andere bleibt.</summary>
+        void AltesRaeumen(string ziel, Installation i)
         {
-            foreach (var f in Directory.EnumerateFiles(arbeit, "*", SearchOption.AllDirectories).ToList())
+            foreach (var d in i.AlteDateien.Concat(new[] { AlterName })) Weg(Path.Combine(ziel, Lokal(d)));
+            foreach (var o in i.AlteDateien.Select(d => Path.GetDirectoryName(Lokal(d))).Where(o => !string.IsNullOrEmpty(o)).Distinct().OrderByDescending(o => o.Length)) for (var p = o; !string.IsNullOrEmpty(p); p = Path.GetDirectoryName(p)) try { var q = Path.Combine(ziel, p); if (Directory.Exists(q) && !Directory.EnumerateFileSystemEntries(q).Any()) Directory.Delete(q); } catch (Exception) { }
+        }
+
+        public void BelegSchreiben(string ordner, Auftrag a)
+        {
+            var alt = Finden(ordner); var p = Path.Combine(ordner, Beleg); if (alt != null && alt.Uralt) return;          // der alte Beleg gilt, bis das neue Spiel steht
+            File.WriteAllText(FreiMachen(p), Json.Schreiben(new Dictionary<string, object> { { "format", 2 }, { "name", h.Name }, { "desktop", a.Desktop }, { "startmenue", a.Startmenue } }), new UTF8Encoding(false)); Verstecken(p);
+        }
+        static void FassungSchreiben(string spiel, Verzeichnis v) { var p = Path.Combine(spiel, FassungDatei); File.WriteAllText(FreiMachen(p), Json.Schreiben(new Dictionary<string, object> { { "version", v.Version }, { "exe", v.Exe }, { "kennung", v.Kennung } }), new UTF8Encoding(false)); Verstecken(p); }
+
+        /// <summary>Legt den laufenden Launcher in den Zielordner, außer dort liegt schon ein neuerer.</summary>
+        public void LauncherMitnehmen(Auftrag a, string ordner)
+        {
+            try
             {
-                var neu = Path.Combine(ziel, f.Substring(arbeit.Length + 1)); Directory.CreateDirectory(Path.GetDirectoryName(neu));
-                Mehrmals(() => { if (File.Exists(neu)) { File.SetAttributes(neu, FileAttributes.Normal); File.Delete(neu); } File.Move(f, neu); });
+                var p = Path.Combine(ordner, Beleg); if (File.Exists(p) && Json.Lesen(File.ReadAllText(p, Encoding.UTF8)) is Dictionary<string, object> o && o.Zahl("format") < 2) { File.Delete(FreiMachen(p)); BelegSchreiben(ordner, a); }
+                if (string.IsNullOrEmpty(a.LauncherDatei) || !File.Exists(a.LauncherDatei)) return; var z = Path.Combine(ordner, LauncherName); if (string.Equals(Path.GetFullPath(a.LauncherDatei), Path.GetFullPath(z), StringComparison.OrdinalIgnoreCase)) return;
+                if (File.Exists(z)) { string da = null; try { da = FileVersionInfo.GetVersionInfo(z).FileVersion; } catch (Exception) { } if (da != null && Vergleich(da, a.LauncherVersion) > 0) return; }
+                Mehrmals(() => File.Copy(a.LauncherDatei, z, true)); try { File.Delete(z + ":Zone.Identifier"); } catch (Exception) { }
             }
-            Loeschen(arbeit);
-        }
-
-        void BelegSchreiben(string ordner, Auftrag a)
-        {
-            var p = Path.Combine(ordner, Beleg); if (File.Exists(p)) File.SetAttributes(p, FileAttributes.Normal);
-            File.WriteAllText(p, Json.Schreiben(new Dictionary<string, object> {
-                { "name", m.Name }, { "version", m.Version }, { "exe", m.Exe }, { "desktop", a.Desktop }, { "startmenue", a.Startmenue }, { "dateien", m.Dateien.Select(d => d.Pfad).ToList() } }), new UTF8Encoding(false));
-            try { File.SetAttributes(p, FileAttributes.Hidden); } catch (Exception) { }
-        }
-
-        void SetupMitnehmen(Auftrag a, string ordner)
-        {
-            if (string.IsNullOrEmpty(a.SetupDatei) || !File.Exists(a.SetupDatei)) return;
-            var z = Path.Combine(ordner, SetupName); if (string.Equals(Path.GetFullPath(a.SetupDatei), Path.GetFullPath(z), StringComparison.OrdinalIgnoreCase)) return;
-            try { File.Copy(a.SetupDatei, z, true); } catch (Exception e) { sys.Protokoll("Setup nicht kopiert: " + e.Message); }
+            catch (Exception e) { sys.Protokoll("Launcher nicht kopiert: " + e.Message); }
         }
 
         /// <summary>Virenscanner halten frische Dateien gern kurz fest: mehrmals versuchen.</summary>
-        static void Mehrmals(Action tun)
-        {
-            for (int i = 0; ; i++)
-                try { tun(); return; }
-                catch (Exception e) when (i < 12 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(80 + 60 * i); }
-        }
+        static void Mehrmals(Action tun, int mal = 12) { for (int i = 0; ; i++) try { tun(); return; } catch (Exception e) when (i < mal && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(80 + 60 * i); } }
         static void Verschieben(string von, string nach) { Mehrmals(() => Directory.Move(von, nach)); }
+        void Weg(string datei, int mal = 4) { try { if (File.Exists(datei)) Mehrmals(() => { File.SetAttributes(datei, FileAttributes.Normal); File.Delete(datei); }, mal); } catch (Exception e) { sys.Protokoll("Nicht gelöscht: " + datei + " " + e.Message); } }
         void Loeschen(string ordner)
         {
             if (!Directory.Exists(ordner)) return;
@@ -634,81 +550,104 @@ namespace ZweitaktSetup
 
         // ------------------------------------------------------------ Merkzettel für das Fortsetzen
 
-        Stand StandLesen(string arbeit, bool reparatur)
+        /// <summary>Schreibt höchstens alle zwei Sekunden auf, welche Stücke schon liegen.</summary>
+        sealed class Merker
         {
-            var s = new Stand { Kennung = m.Kennung + (reparatur ? "-reparatur" : "") };
-            try
+            readonly string p; readonly Verzeichnis v; readonly bool[] f; readonly object s = new object(); readonly Stopwatch t = Stopwatch.StartNew();
+            public Merker(string ziel, Verzeichnis vz, bool[] fertig) { p = Path.Combine(ziel, StandDatei); v = vz; f = fertig; var g = Path.Combine(ziel, StandVz); File.WriteAllBytes(FreiMachen(g), v.Gepackt); Verstecken(g); Schreiben(); }
+            public void Fertig(int i) { lock (s) { f[i] = true; if (t.ElapsedMilliseconds < 2000) return; } Schreiben(); }
+            public void Schreiben()
             {
-                var p = Path.Combine(arbeit, StandDatei);
-                if (File.Exists(p))
-                {
-                    var o = Json.Lesen(File.ReadAllText(p, Encoding.UTF8)) as Dictionary<string, object>;
-                    if (o.Hole("kennung", "") == s.Kennung) { foreach (var i in o.Hole("fertig", new List<object>()).OfType<double>()) if (i >= 0 && i < m.Teile.Count) s.Fertig.Add((int)i); return s; }
-                }
-            }
-            catch (Exception e) { sys.Protokoll("Merkzettel unlesbar: " + e.Message); s.Fertig.Clear(); }
-            Loeschen(arbeit); return s;
-        }
-        void StandSchreiben(string arbeit, Stand s)
-        {
-            var p = Path.Combine(arbeit, StandDatei); File.WriteAllText(p + ".neu", Json.Schreiben(new Dictionary<string, object> { { "kennung", s.Kennung }, { "fertig", s.Fertig.Select(i => (object)i).ToList() } }), new UTF8Encoding(false));
-            if (File.Exists(p)) File.Delete(p); File.Move(p + ".neu", p);
-        }
-
-        // ------------------------------------------------------------ Deinstallieren
-
-        public string SpielstandOrdner { get { return string.IsNullOrWhiteSpace(m.Spielstand) ? null : Path.Combine(sys.AppDaten, "Godot", "app_userdata", Manifest.Sicher(m.Spielstand)); } }
-
-        /// <summary>Entfernt nur, was das Setup selbst angelegt hat. Spielstände nur, wenn es ausdrücklich gewünscht ist.</summary>
-        public void Deinstallieren(string ordner, bool spielstaende)
-        {
-            var i = Finden(ordner); if (i == null) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu entfernen.");
-            NichtLaufend(ordner); Melde(Phase.Pruefen, .05, "Das Spiel wird entfernt");
-            var weg = Neben(ordner, EndeWeg); Loeschen(weg);
-            var liste = i.Dateien.Concat(new[] { Beleg, SetupName }).ToList(); var bekannt = new HashSet<string>(liste, StringComparer.OrdinalIgnoreCase);
-            bool fremdes = Directory.EnumerateFiles(ordner, "*", SearchOption.AllDirectories).Any(f => !bekannt.Contains(f.Substring(ordner.Length + 1).Replace('\\', '/')));
-            try
-            {
-                if (!fremdes) { Verschieben(ordner, weg); sys.Austragen(); Melde(Phase.Entpacken, .5, "Dateien werden gelöscht"); Loeschen(weg); }
-                else
-                {
-                    int k = 0;
-                    foreach (var d in liste)
+                lock (s)
+                    try
                     {
-                        var p = Path.Combine(ordner, Lokal(d));
-                        if (File.Exists(p)) Mehrmals(() => { File.SetAttributes(p, FileAttributes.Normal); File.Delete(p); });
-                        Melde(Phase.Entpacken, .1 + .8 * ++k / liste.Count, "Dateien werden gelöscht", true);
+                        t.Restart(); var b = new byte[(f.Length + 7) / 8]; for (int i = 0; i < f.Length; i++) if (f[i]) b[i >> 3] |= (byte)(1 << (i & 7));
+                        File.WriteAllText(FreiMachen(p + ".neu"), Json.Schreiben(new Dictionary<string, object> { { "kennung", v.Kennung }, { "fertig", Convert.ToBase64String(b) } })); File.Copy(p + ".neu", FreiMachen(p), true); File.Delete(p + ".neu"); Verstecken(p);
                     }
-                    foreach (var o in Directory.EnumerateDirectories(ordner, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length).ToList()) if (!Directory.EnumerateFileSystemEntries(o).Any()) Directory.Delete(o);
-                    sys.Austragen(); sys.Protokoll("Eigene Dateien im Spielordner bleiben liegen: " + ordner);
+                    catch (IOException) { } catch (UnauthorizedAccessException) { }              // nur ein Merkzettel, der nächste Versuch kommt gleich
+            }
+        }
+        static bool[] LiesStand(string datei, string kennung, int anzahl)
+        {
+            var o = Json.Lesen(File.ReadAllText(datei, Encoding.UTF8)) as Dictionary<string, object>; if (o == null || o.Hole("kennung", "") != kennung) return null;
+            var b = Convert.FromBase64String(o.Hole("fertig", "")); var f = new bool[anzahl]; for (int i = 0; i < anzahl && i >> 3 < b.Length; i++) f[i] = (b[i >> 3] >> (i & 7) & 1) != 0; return f;
+        }
+        /// <summary>Welche Stücke dieser Version liegen schon? Ein angefangener Download einer anderen Version wird zum Vorrat.</summary>
+        bool[] StandLesen(string ziel, Verzeichnis v, List<Vorrat> vorraete)
+        {
+            string neu = Path.Combine(ziel, NeuOrdner), rest = Path.Combine(ziel, RestOrdner), stand = Path.Combine(ziel, StandDatei), vz = Path.Combine(ziel, StandVz), rs = Path.Combine(ziel, RestStand), rv = Path.Combine(ziel, RestVz);
+            bool[] f = null;
+            if (Directory.Exists(neu))
+            {
+                try { if (File.Exists(stand)) f = LiesStand(stand, v.Kennung, v.Stuecke.Length); } catch (Exception e) { sys.Protokoll("Merkzettel unlesbar: " + e.Message); }
+                if (f == null && File.Exists(stand) && File.Exists(vz)) { Loeschen(rest); Weg(rs); Weg(rv); try { Verschieben(neu, rest); File.Move(stand, rs); File.Move(vz, rv); } catch (IOException e) { sys.Protokoll("Rest: " + e.Message); } }
+                if (f == null) Loeschen(neu);
+            }
+            try { if (Directory.Exists(rest)) { var b = File.ReadAllBytes(rv); var r = Verzeichnis.Lesen(b); var d = LiesStand(rs, r.Kennung, r.Stuecke.Length); if (d != null) vorraete.Add(new Vorrat { Ordner = rest, V = r, Da = d }); } } catch (Exception e) { sys.Protokoll("Rest unbrauchbar: " + e.Message); Loeschen(rest); }
+            return f ?? new bool[v.Stuecke.Length];
+        }
+
+        // ------------------------------------------------------------ Entfernen
+
+        public string SpielstandOrdner(string name) { return string.IsNullOrWhiteSpace(name) ? null : Path.Combine(sys.AppDaten, "Godot", "app_userdata", Manifest.Sicher(name)); }
+
+        /// <summary>Entfernt nur, was der Launcher selbst angelegt hat. Spielstände (Ordnername) nur, wenn es ausdrücklich gewünscht ist.</summary>
+        public void Deinstallieren(string ordner, string spielstand)
+        {
+            var i = Finden(ordner); if (i == null && !Angefangen(ordner)) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu entfernen.");
+            NichtLaufend(i); Melde(Phase.Pruefen, .05, "Das Spiel wird entfernt"); var spiel = Path.Combine(ordner, SpielOrdner); var weg = Path.Combine(ordner, AltOrdner); Loeschen(weg);
+            try
+            {
+                if (i != null && i.Uralt) { AltesRaeumen(ordner, i); }
+                else if (Directory.Exists(spiel))
+                {
+                    var v = LiesVz(i); var bekannt = v == null ? null : new HashSet<string>(v.Dateien.Select(d => d.Pfad).Concat(new[] { VzDatei, FassungDatei }), StringComparer.OrdinalIgnoreCase);
+                    var fremd = bekannt == null ? new List<string>() : Directory.EnumerateFiles(spiel, "*", SearchOption.AllDirectories).Where(f => !bekannt.Contains(f.Substring(spiel.Length + 1).Replace('\\', '/'))).ToList();
+                    Verschieben(spiel, weg); foreach (var f in fremd) { var z = Path.Combine(spiel, f.Substring(spiel.Length + 1)); Directory.CreateDirectory(Path.GetDirectoryName(z)); File.Move(Path.Combine(weg, f.Substring(spiel.Length + 1)), z); }
+                    if (fremd.Count > 0) sys.Protokoll("Eigene Dateien im Spielordner bleiben liegen: " + spiel);
                 }
+                sys.Austragen(); Melde(Phase.Einrichten, .5, "Dateien werden gelöscht"); Loeschen(weg); Loeschen(Path.Combine(ordner, NeuOrdner)); Loeschen(Path.Combine(ordner, RestOrdner)); foreach (var d in Eigenes) Weg(Path.Combine(ordner, d), 20);
+                try { if (!Directory.EnumerateFileSystemEntries(ordner).Any()) Directory.Delete(ordner); } catch (IOException) { }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { throw new SetupFehler(Grund.KeinZugriff, "Der Spielordner ist gerade in Benutzung.", "Schließe das Spiel und alle Fenster, die den Ordner zeigen. Klicke dann auf \u201eNochmal\u201c.", e); }
-            Loeschen(Neben(ordner, EndeNeu)); Loeschen(Neben(ordner, EndeAlt));
-            if (spielstaende && SpielstandOrdner != null) { Loeschen(SpielstandOrdner); sys.Protokoll("Spielstände gelöscht"); }
+            var s = SpielstandOrdner(spielstand); if (s != null) { Loeschen(s); sys.Protokoll("Spielstände gelöscht"); }
             Melde(Phase.Fertig, 1, "Entfernt");
         }
 
         // ------------------------------------------------------------ Fortschritt
 
-        void Geladen(long n) { lock (schloss) { geladen += n; } Melde(phase, -1, null, true); }
-        void Entpackt(long n) { lock (schloss) { entpackt += n; } Melde(phase, -1, null, true); }
+        readonly object schloss = new object(); long geladen, ladeGesamt, arbeit, arbeitGesamt; double sockel; volatile bool wartet; Phase phase;
+        readonly Queue<KeyValuePair<double, long>> messung = new Queue<KeyValuePair<double, long>>(); readonly Stopwatch uhr = Stopwatch.StartNew(); double zuletzt = -1, tempo;
+
+        /// <summary>Was ist zu tun? Kopieren zählt ein Zwölftel von Laden, so läuft der Balken gleichmäßig.</summary>
+        void Rechnung(Verzeichnis v, bool[] fertig, List<int> kopieren, List<KeyValuePair<int, long>>[] orte)
+        {
+            var k = new HashSet<int>(kopieren);
+            lock (schloss)
+            {
+                long da = 0, gesamt = 0; for (int i = 0; i < fertig.Length; i++) { if (orte[i] == null || k.Contains(i)) continue; if (fertig[i]) { if (!uebernommen.Contains(i)) { da += v.Stuecke[i].Gepackt; gesamt += v.Stuecke[i].Gepackt; } } else gesamt += v.Stuecke[i].Gepackt; }
+                if (kopieren.Count > 0) { foreach (var i in kopieren) uebernommen.Add(i); arbeitGesamt = kopieren.Sum(i => (long)v.Stuecke[i].Roh); arbeit = 0; }
+                geladen = da; ladeGesamt = gesamt; sockel = 0; messung.Clear(); tempo = 0;
+            }
+        }
+        readonly HashSet<int> uebernommen = new HashSet<int>();
+        void Neustart() { lock (schloss) { messung.Clear(); tempo = 0; } wartet = false; }
+        void Geladen(long n) { if (n == 0) return; lock (schloss) geladen += n; Melde(phase, -1, null, true); }
+        void Uebernommen(long n) { lock (schloss) arbeit += n; Melde(phase, -1, "Vorhandene Dateien werden übernommen", true); }
+        void MeldeWarten() { wartet = true; Melde(phase, -1, "Keine Verbindung. Es geht von allein weiter, sobald das Internet wieder da ist"); }
 
         void Melde(Phase p, double anteil, string text, bool sparsam = false)
         {
             Fortschritt f;
             lock (schloss)
             {
-                double t = uhr.Elapsed.TotalSeconds; if (sparsam && t - zuletzt < .08) return;
-                zuletzt = t; phase = p;
-                if (messung.Count == 0 || geladen < messung.Last().Value) messung.Clear();
-                messung.Enqueue(new KeyValuePair<double, long>(t, geladen)); while (messung.Count > 2 && t - messung.Peek().Key > 6) messung.Dequeue();
-                double dt = t - messung.Peek().Key; if (dt > .4) tempo = (geladen - messung.Peek().Value) / dt;
-                double gl = ausOrdner ? .25 : .82, x = anteil;
-                if (x < 0) x = ladeGesamt == 0 ? 0 : .98 * (gl * geladen / ladeGesamt + (1 - gl) * entpackt / Math.Max(1, entpackGesamt));
-                f = new Fortschritt { Phase = p, Anteil = Math.Max(0, Math.Min(1, x)), Geladen = geladen, Gesamt = ladeGesamt, Tempo = ausOrdner ? 0 : tempo, Teil = Math.Min(teilNr, Math.Max(1, teileAnzahl)), Teile = teileAnzahl, AusOrdner = ausOrdner };
-                if (!ausOrdner && tempo > 1000 && p == Phase.Laden && dt > 1.5) f.Rest = TimeSpan.FromSeconds((ladeGesamt - geladen) / tempo);
-                f.Text = text ?? (p == Phase.Laden ? "Das Spiel wird geladen" : p == Phase.Entpacken ? "Das Spiel wird entpackt" : p == Phase.Pruefen ? "Alles wird geprüft" : "Das Spiel wird eingerichtet");
+                double t = uhr.Elapsed.TotalSeconds; if (sparsam && t - zuletzt < .08) return; zuletzt = t; phase = p;
+                if (messung.Count == 0 || geladen < messung.Last().Value - (4 << 20)) messung.Clear(); messung.Enqueue(new KeyValuePair<double, long>(t, geladen)); while (messung.Count > 2 && t - messung.Peek().Key > 6) messung.Dequeue();
+                double dt = t - messung.Peek().Key, x = anteil; if (dt > .4) tempo = Math.Max(0, (geladen - messung.Peek().Value) / dt);
+                if (x < 0) { double k = arbeitGesamt / 12.0, g = k + ladeGesamt; x = g <= 0 ? sockel : sockel + (.985 - sockel) * (arbeit / 12.0 + geladen) / g; }
+                f = new Fortschritt { Phase = p, Anteil = Math.Max(0, Math.Min(1, x)), Geladen = Math.Max(0, geladen), Gesamt = ladeGesamt, Tempo = quelle != null && quelle.AusOrdner ? 0 : tempo, AusOrdner = quelle != null && quelle.AusOrdner, Wartet = wartet && p == Phase.Laden };
+                if (!f.AusOrdner && !wartet && tempo > 1000 && p == Phase.Laden && dt > 1.5) f.Rest = TimeSpan.FromSeconds((ladeGesamt - geladen) / tempo);
+                f.Text = text ?? (wartet && p == Phase.Laden ? "Keine Verbindung. Es geht von allein weiter, sobald das Internet wieder da ist" : p == Phase.Laden ? "Das Spiel wird geladen" : p == Phase.Pruefen ? "Alles wird geprüft" : "Das Spiel wird eingerichtet");
             }
             melden(f);
         }

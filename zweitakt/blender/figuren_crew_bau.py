@@ -227,7 +227,7 @@ def bau(w):
     s.netz("ausruestung", aus)
     # Kopf und Haende; Hautbild je Person
     hk = W[:, m.bi["head"]] + W[:, m.bi["neck_01"]]; kf = [i for i, f in enumerate(m.bf) if (V[f][:, 2] > nz - .055).all() and (np.abs(V[f][:, 0]) < .115).all() and (hk[f] > .12).any()]; hs = A["hand"] != "nackt"; hf = handflaechen(m); al = kf + hf; ii = kf if hs else al
-    mw = "female" if basis(w) == "leonie" else "male"; sys_ = B.SYS; ers = f"{FG.CA}/sys_{w}"; q = f"{ers}/skins/young_caucasian_{mw}/young_lightskinned_{mw}_diffuse.png"; os.makedirs(os.path.dirname(q), exist_ok=True)
+    mw = "female" if basis(w) == "nylon" else "male"; sys_ = B.SYS; ers = f"{FG.CA}/sys_{w}"; q = f"{ers}/skins/young_caucasian_{mw}/young_lightskinned_{mw}_diffuse.png"; os.makedirs(os.path.dirname(q), exist_ok=True)
     if not os.path.exists(q): os.symlink(sorted(glob.glob(f"{sys_}/skins/{A['haut']}/*diffuse*.png"))[0], q)
     B.SYS = ers; ziel = hautbilder(m, w, [m.bf[i] for i in al], [m.bft[i] for i in al]); B.SYS = sys_; schmutz(m, w, ziel, V, e, A)
     F = np.array([m.bf[i] for i in ii]); FT = np.array([m.bft[i] for i in ii]); u = np.unique(F); mp = -np.ones(m.nb, int); mp[u] = np.arange(len(u)); D = {k: m.gesicht(MORPHS[k]) for k in MO}

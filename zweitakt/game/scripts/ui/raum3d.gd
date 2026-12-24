@@ -4,16 +4,16 @@ extends Node3D
 ##   uebersicht()                    Ueberblick (nur Verkaufshalle, sonst Blick "ganz")
 ##   moped(id, cfg)                  Moped zeigen bzw. umbauen (Game.config()-Form)      farben(c)   nur Farben (schnell, fuer Vorschau)
 ##   blick(slot|name)                Kamera: Slot aus dem Katalog oder ganz, vorn, hinten, links, rechts, motor ...
-##   versatz                         Moped im Bild verschieben (Platz fuer Tafeln)
-##   einflug(slot)                   das neue Teil fliegt ein, Funken, Ton                funken(slot)
+##   versatz                         Moped im Bild verschieben (Platz fuer Tafeln)      weite = Abstand beim ganzen Moped (1 = nah)
+##   einbau(slots, wer)              kurzer Einbau (0,8 s): Kamera hin, Schrauber, Teile fliegen ein, Funken; einbau_laeuft(), einbau_ende() = abkuerzen; einflug(slot) = einbau([slot]); funken(slot)
 ##   arbeite(slot, wer, sek)         Mitarbeiter schraubt sichtbar (nur in der Spaetschicht)
 ##   zu()                            raeumt auf und gibt die alte Kamera zurueck
 const Schau := preload("res://scripts/camera/mopedschau.gd")
 const BV := preload("res://scripts/bike/bike_visual.gd")
 const Stil := preload("res://scripts/ui/stil.gd")
 const PH := "res://assets/textures/ph/%s/%s.jpg"
-var schau: Node3D; var visual: Node3D; var _weg: Node3D = null; var spaet: Node = null; var laden: Node = null; var kam: Camera3D; var versatz := Vector2.ZERO: set = _vs
-var _alt_kamera: Camera3D = null; var _alt_spiel: Variant = null; var _halter: Node3D; var _id := ""; var _modus := -1; var _teller := 0.0; var _blende := 0.0; var _flug: Tween; var _offen := false
+var schau: Node3D; var visual: Node3D; var _weg: Node3D = null; var spaet: Node = null; var laden: Node = null; var kam: Camera3D; var versatz := Vector2.ZERO: set = _vs; var weite := 1.0
+var _alt_kamera: Camera3D = null; var _alt_spiel: Variant = null; var _halter: Node3D; var _id := ""; var _modus := -1; var _teller := 0.0; var _blende := 0.0; var _flug: Tween; var _baut := false; var _offen := false
 var _kz := Transform3D(); var _kda := false
 static var _himmel: Sky = null; static var _mat := {}
 
@@ -44,14 +44,14 @@ func moped(id: String, cfg: Dictionary) -> void:
 	if laden: _id = id; laden.show_bike(id, cfg); _kz = laden.camera_for(id); return
 	var neu := id != _id; if visual == null: visual = BV.new(); visual.name = "Schaustueck"; _halter.add_child(visual)
 	_id = id; visual.setup(id, cfg); visual.parken(true); visual.licht(false)
-	if schau.ziel == null: schau._versatz = versatz; schau.zeige(visual)
+	if schau.ziel == null: schau._versatz = versatz; schau._za = 3.9 * weite; schau.zeige(visual)
 	if neu: blick("ganz")
 func farben(c: Dictionary) -> void:
 	if laden: if _id != "": laden.show_bike(_id, {bike = _id, parts = Game.stock_config(_id).parts, colors = c})
 	if visual: visual.farben(c)
 func blick(n: String) -> void:
 	if schau == null or schau.ziel == null: return
-	schau.blick(n); if n != "ganz": schau._za = clampf(schau._za * 1.22, .9, 3.6)                       # zwischen den Tafeln ist nur die Mitte frei
+	schau.blick(n); schau._za = clampf(schau._za * 1.22 * weite * weite, .9, 4.0) if n != "ganz" else schau._za * weite     # zwischen den Tafeln ist nur die Mitte frei
 func eingabe(an: bool) -> void: if schau: schau.eingabe = an
 func _process(dt: float) -> void:
 	if _offen and laden and kam:
@@ -86,14 +86,25 @@ func ort(slot: String) -> Vector3:
 	if visual == null: return global_position
 	var f: Dictionary = visual.fokus(slot) if visual.has_method("fokus") else {}; if f.has("pos"): return visual.global_transform * (f.pos as Vector3) if (f.pos as Vector3).length() < 5.0 else f.pos
 	return visual.global_transform * Vector3(0, .5, 0)
-func einflug(slot: String) -> void:
-	if _flug and _flug.is_valid(): _flug.custom_step(9.0)
-	var l := _teile(slot); Stil.ton("teil_einbau"); if l.is_empty() or Stil.ruhig: funken(slot); return
-	_flug = create_tween().set_parallel(); var i := 0
-	for n in l.slice(0, 6):
-		var ziel: Transform3D = n.transform; var seite := visual.global_transform.basis.x * (.55 if schau.cam.global_position.x > global_position.x else -.55) + Vector3(0, .28, 0); var pb: Basis = (n.get_parent() as Node3D).global_transform.basis.inverse() if n.get_parent() is Node3D else Basis()
-		n.position = ziel.origin + pb * seite; _flug.tween_property(n, "position", ziel.origin, .42).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN).set_delay(i * .06); i += 1
-	_flug.chain().tween_callback(funken.bind(slot))
+func einflug(slot: String) -> void: einbau([slot])
+## Kurzer Einbau (hoechstens EINBAU Sekunden): Kamera schwenkt hin, Schrauber laeuft, die Teile fliegen an ihren Platz, Funken. Rein zum Anschauen, das Teil ist da schon dran.
+const EINBAU := .78
+func einbau(slots: Array, wer := "") -> void:
+	einbau_ende(); if slots.is_empty(): return
+	var s0: String = slots[0]; blick(s0); if wer != "": arbeite(s0, wer, 1.6)
+	var l: Array[Node3D] = []; for s: String in slots: if l.size() < 9: l.append_array(_teile(s))
+	Stil.ton("schlagschrauber" if slots.size() > 1 else "ratsche"); _baut = true
+	if Stil.ruhig or not is_inside_tree(): l.clear()
+	l = l.slice(0, 9); var stufe := minf(.05, .28 / maxf(l.size(), 1)); _flug = create_tween().set_parallel(); var i := 0
+	for n in l:
+		var ziel: Transform3D = n.transform; var seite := visual.global_transform.basis.x * (.55 if schau.cam.global_position.x > global_position.x else -.55) + Vector3(0, .28, 0); var pb: Basis = (n.get_parent() as Node3D).global_transform.basis.inverse()
+		n.position = ziel.origin + pb * seite; _flug.tween_property(n, "position", ziel.origin, .40).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN).set_delay(i * stufe); i += 1
+	_flug.tween_interval(.40 + stufe * maxi(i - 1, 0)); _flug.chain().tween_callback(func() -> void: Stil.ton("teil_einbau"); funken(s0)); _flug.chain().tween_interval(.08); _flug.chain().tween_callback(func() -> void: _baut = false)
+func einbau_laeuft() -> bool: return _baut and _flug != null and _flug.is_valid()
+## Abkuerzen: alles sitzt sofort
+func einbau_ende() -> void:
+	if _flug and _flug.is_valid(): _flug.custom_step(9.0); _flug.kill()
+	_baut = false
 func funken(slot: String) -> void:
 	var p := GPUParticles3D.new(); p.amount = 46; p.lifetime = .55; p.one_shot = true; p.explosiveness = .96; p.local_coords = false; var m := ParticleProcessMaterial.new(); m.direction = Vector3(0, .6, 0); m.spread = 80.0; m.initial_velocity_min = 1.2; m.initial_velocity_max = 4.2; m.gravity = Vector3(0, -8.5, 0); m.scale_min = .5; m.scale_max = 1.3; m.particle_flag_align_y = true
 	var g := Gradient.new(); g.colors = PackedColorArray([Color(1, .93, .72), Color(1, .55, .12), Color(.6, .12, .02, 0)]); g.offsets = PackedFloat32Array([0, .5, 1]); var gt := GradientTexture1D.new(); gt.gradient = g; m.color_ramp = gt; p.process_material = m

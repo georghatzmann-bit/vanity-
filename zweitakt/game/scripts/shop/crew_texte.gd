@@ -1,8 +1,8 @@
 extends RefCounted
-## Was die drei von der Spätschicht sagen. Hängt ab von: Zustand des Mopeds, Tuning, Uhrzeit, Geld, Vertrauen, Polizei draußen, Beifahrer.
+## Was die drei von der Spätschicht sagen. Hängt ab von: Zustand des Mopeds, Tuning, Uhrzeit, Geld, Vertrauen, Polizei draußen.
 ##   zeile(wer, lage, s) -> String     eine Zeile (wiederholt sich erst, wenn alle dran waren); s = spaetschicht.gd
 ##   waehle(lage, s) -> [wer, lage]    wer etwas sagt und welche Lage am besten passt ("" = normale Ankunft)
-## Lagen: tor_auf, tor_klemmt, erstes_mal, tschuess, tschuess_nacht, polizei, kaputt, muede, wie_neu, langsam, schnell, voll, serie, pleite, reich, morgen, nacht, spaet, fremd, freund, familie, beifahrer, angebot, gekauft, kein_geld, arbeit, fertig, gut_geschraubt, warten
+## Lagen: tor_auf, tor_klemmt, erstes_mal, tschuess, tschuess_nacht, polizei, kaputt, muede, wie_neu, langsam, schnell, voll, serie, pleite, reich, morgen, nacht, spaet, fremd, freund, familie, angebot, gekauft, kein_geld, arbeit, fertig, warten
 const T := {
 	toni = {
 		tor_auf = ["Hupkonzert? Das kann nur einer sein. Komm rein!", "Tor geht auf! Bauch einziehen!", "Rein mit der Fuhre, bevor der Olaf wieder schimpft!"],
@@ -26,18 +26,16 @@ const T := {
 		fremd = ["Neu hier? Fass nix an, was heiß ist. Also gar nix.", "Ich bau die stärksten Motoren im Landkreis. Sagt jeder. Also ich."],
 		freund = ["Da ist er ja! Ich hab grad von deinem Zylinder geträumt.", "Für dich hab ich den guten Kolben aufgehoben."],
 		familie = ["Familie! Komm her, der Schraubenschlüssel liegt an deinem Platz.", "Der Kolben mit deinem Namen läuft wie Butter. Heiße Butter."],
-		beifahrer = ["Zu zweit da? Dann hält einer die Lampe!", "Hallo ihr zwei! Setzt euch, aber nicht auf die Kupplung."],
 		angebot = ["Pass auf, nur heute Nacht: {was}. Der Preis ist eigentlich zu schön.", "Ich hab da was unterm Tisch. {was}. Morgen ist es weg."],
 		gekauft = ["Ha! Gute Wahl. Halt dich beim Anfahren fest.", "Sitzt! Wenn dich einer fragt: Das war schon immer drin."],
 		kein_geld = ["Das reicht nicht ganz. Ich leg's dir zur Seite. Bis fünf.", "Knapp daneben! Der Olaf gibt keinen Kredit. Ich hab gefragt."],
 		arbeit = ["Gib mir den Zehner. Nein, den anderen Zehner!", "Das ziehen wir an, bis es singt.", "Schau weg, jetzt kommt der große Hammer. Spaß!"],
 		fertig = ["Fertig! Schöner kriegt das keiner hin. Nicht mal ich morgen.", "So. Das hält länger als mein Rücken."],
-		gut_geschraubt = ["Sauber angezogen! Du klaust mir noch den Job.", "Das war genau richtig. Hast du heimlich geübt?"],
 		warten = ["Na, was darf's sein? Mehr Hubraum? Noch mehr Hubraum?", "Ich erzähl dir mal vom schnellsten Moped der Welt. Meins.", "Weißt du, was fehlt? Musik und fünf Kubik."]},
 	jessi = {
 		tor_auf = ["Ist offen.", "Zweimal hupen. Du lernst schnell.", "Rein. Zieht."],
 		tor_klemmt = ["Da liegt was im Tor. Merkt man, wenn man schaut.", "Tor geht nicht zu. Weg da."],
-		erstes_mal = ["Aha. Leonie hat geplaudert. Na gut. Ich bin Jessi. Alles mit Strom gehört mir."],
+		erstes_mal = ["Zweimal gehupt. Das weiß nicht jeder. Ich bin Jessi. Alles mit Strom gehört mir."],
 		tschuess = ["Fahr. Ich hab zu tun.", "Bis dann. Kerze im Blick behalten.", "Mach nichts kaputt, was ich gerade eingestellt hab."],
 		tschuess_nacht = ["Licht funktioniert. Mach es auch an.", "Gute Nacht. Oder guten Morgen. Je nachdem."],
 		polizei = ["Sie stehen oben. Du sitzt unten. Problem gelöst.", "Motor aus, dann hört dich keiner.", "Ich hab nichts gesehen. Ich hab Schaltpläne gelesen."],
@@ -56,13 +54,11 @@ const T := {
 		fremd = ["Hallo. Nichts verstellen. Danke.", "Wenn's nicht anspringt: Benzinhahn. Frag nicht, warum ich das sage."],
 		freund = ["Ach, du. Gut.", "Ich hab dir einen Kaffee gemacht. Bild dir nichts ein."],
 		familie = ["Du darfst mein Messgerät benutzen. Das darf sonst keiner.", "Schön, dass du da bist. So. Genug Gefühle."],
-		beifahrer = ["Zu zweit auf der Bank. Reifendruck geprüft? Dachte ich mir.", "Hallo. Einer von euch hält mal kurz das Kabel."],
 		angebot = ["Ich hätte gerade Zeit. {was}. Preis steht dran.", "{was}. Nur weil heute nichts los ist."],
 		gekauft = ["Gut. Dauert nicht lang.", "Erledigt. Hörst du den Unterschied? Solltest du."],
 		kein_geld = ["Reicht nicht. Ist aber bis fünf da.", "Zu wenig. Nächstes Mal."],
 		arbeit = ["Kurz still halten. Du auch.", "Halbe Umdrehung zurück. Da ist es.", "Kabel sind wie Pommes. Nur nicht so lecker."],
 		fertig = ["Läuft. Natürlich läuft es.", "Fertig. Kannst schauen, aber nicht anfassen."],
-		gut_geschraubt = ["Sauber. Hätte ich auch so gemacht. Fast.", "Nicht schlecht. Das sag ich nicht oft."],
 		warten = ["Nimm dir einen Hocker. Der wackelt, aber er hält.", "Wenn du nichts brauchst: Der Tresen oben sucht noch Leute.", "Gemisch zu fett riecht man. Zu mager hört man."]},
 	olaf = {
 		tor_auf = ["Pssst! Rein, schnell, und Licht aus!", "Hat dich einer gesehen? Rein mit dir.", "Einmal hupen hätt auch gereicht. Nein, hätt es nicht."],
@@ -86,13 +82,11 @@ const T := {
 		fremd = ["Du warst nie hier, und ich heiße nicht Olaf. Gut?", "Schuhe abputzen. Und kein Wort oben am Tresen."],
 		freund = ["Komm rein. Dein Kaffee steht beim Reifenstapel.", "Bei dir muss ich nicht mal zum Tor schauen. Hab ich aber."],
 		familie = ["Dein Haken ist hinten links. Der mit deinem Namen. Ganz klein.", "Wenn ich mal Urlaub mach, machst du das Tor. Falls ich mal Urlaub mach."],
-		beifahrer = ["Zu zweit? Das sind ja schon ZWEI Zeugen!", "Hallo zusammen. Bitte beide leise sein."],
 		angebot = ["Heute Nacht ist wenig los. {was}. Sag's nicht weiter.", "{was}. Günstiger wird's nicht. Und leise ist es auch."],
 		gekauft = ["Erledigt. Quittung gibt's keine. Hat's nie gegeben. Doch, gibt's oben.", "Gut so. Jetzt klappert nichts mehr. Ich hab genau hingehört."],
 		kein_geld = ["Das reicht nicht. Ist nicht schlimm. Leise weinen, bitte.", "Fahr noch eine Runde für uns. Bis fünf gilt der Preis."],
 		arbeit = ["Nicht hämmern! Ich sag's ja nur. Sanft klopfen.", "Das drück ich gerade. Und keiner hat's gesehen.", "Festhalten. Ruhig. Und leise."],
 		fertig = ["So. Rund, fest und leise.", "Fertig. Sieht aus, als wär nie was gewesen. Genau so."],
-		gut_geschraubt = ["Kein Quietschen, kein Krach. Du bist ein Naturtalent.", "Ordentlich. Und so schön leise."],
 		warten = ["Setz dich aufs Sofa. Der linke Sitz ist aus einem Unfallwagen. Der rechte auch.", "Hörst du das? Nein? Eben. So muss das sein.", "Wenn oben die Glocke geht, sind wir ein Kühlraum."]}}
 static var _dran := {}; static var _wert := {}; static var _wert_h := 0
 
@@ -130,7 +124,7 @@ static func waehle(lage: String, s: Node) -> Array:
 	if s and s.has_method("gesucht") and s.gesucht(): return ["olaf" if randf() < .6 else w, "polizei"]
 	var z := werte(s); if z.defekt: return [z.wer, "kaputt"]
 	var L: Array = [[w, "warten", 1.0]]; var sp: Node = (Engine.get_main_loop() as SceneTree).get_first_node_in_group("spaet"); var st := int(sp.stufe(w)) if sp else 0
-	L.append([w, ["fremd", "fremd", "freund", "freund", "familie"][clampi(st, 0, 4)], 1.6]); if s and s.has_method("mit_beifahrer") and s.mit_beifahrer(): L.append([w, "beifahrer", 3.0])
+	L.append([w, ["fremd", "fremd", "freund", "freund", "familie"][clampi(st, 0, 4)], 1.6])
 	if float(z.zust) < .55: L.append([z.wer, "muede", 3.0])
 	elif float(z.zust) > .93: L.append([w, "wie_neu", .8])
 	if z.serie: L.append([w, "serie", 1.2])

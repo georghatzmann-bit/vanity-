@@ -104,14 +104,15 @@ void fragment() {
 	float oel = z.oel * clamp(schmier * 1.1, 0.0, 1.0) * (id == 8 ? 0.0 : 1.0); if (id == 35) { oel = max(oel, 0.55 + 0.3 * z.w.a); }
 	decken(a, metall, mix(vec3(0.030, 0.023, 0.018), vec3(0.070, 0.056, 0.042), z.s.r * z.staub), oel * 0.80); rauh = mix(rauh, 0.24 + 0.34 * z.s.r, oel * 0.85); nm *= 1.0 - oel * 0.45;
 	float br = z.brems * clamp(schmier, 0.0, 1.0); decken(a, metall, vec3(0.105, 0.095, 0.082) * mix(0.8, 1.2, z.s.r), br * 0.62); rauh = mix(rauh, 0.82, br * 0.6);
-	float film = z.staub * mix(0.55, 1.0, clamp(schmier, 0.0, 1.0)) * (1.0 - oel * 0.5); float s = z.schlamm * schmier * (1.0 - oel * 0.6);
+	float film = z.staub * mix(0.55, 1.0, clamp(schmier, 0.0, 1.0)) * (1.0 - oel * 0.5) * mix(mix(0.58, 1.0, smoothstep(0.35, 0.85, schmutz)), 1.0, smoothstep(0.01, 0.12, dot(va.rgb, vec3(0.333))));      // auf Schwarz faellt Staub viel staerker auf: gepflegt bleibt es schwarz
+	 float s = z.schlamm * schmier * (1.0 - oel * 0.6);
 	decken(a, metall, staubfarbe * mix(1.0, 0.50, wetness), deckend(film) * mix(1.0, 0.5, wetness)); decken(a, metall, dreck * mix(0.72, 0.34, max(wetness, fuge)), s * 0.95);
 	float fleck = z.w.b * schmutz * (1.0 - wetness) * smoothstep(0.0, 0.8, mn.y + 0.35) * step(rauh, 0.5); a = mix(a, staubfarbe, fleck * 0.12);
 	float bel = max(s, deckend(film)); rauh = mix(rauh, 0.88, smoothstep(0.30, 0.95, bel)); rauh += fleck * 0.08 + film * 0.05;
 	rauh = mix(rauh, max(rauh * 0.42, 0.07), wetness * (1.0 - fuge) * 0.75);
 	// Fein genug fuer die Entfernung: kleine Neigungen werden Rauheit
 	float korn = max(vd.w, 0.15); float weg = clamp(z.px / korn * 0.5, 0.0, 1.0); rauh = mehr_rauh(rauh, STEIL[int(vb.y + 0.5)] * vb.z * 0.7 + kr * 0.03, korn * 2.0, z.px); nm *= 1.0 - weg * weg * 0.6;
-	float eng = smoothstep(0.35, 1.1, length(fwidth(NORMAL))); rauh = max(rauh, eng * 0.30);
+	vec3 n1 = dFdx(NORMAL); vec3 n2 = dFdy(NORMAL); rauh = pow(pow(max(rauh, 0.0), 4.0) + clamp(0.5 * (dot(n1, n1) + dot(n2, n2)) - 0.008, 0.0, 0.14), 0.25);      // duenne Rohre, Speichen, Rippen: Woelbung im Bildpunkt wird Rauheit, sonst blitzen einzelne Punkte
 	if (hoehe != 0.0 && z.px < 6.0) { NORMAL = relief(NORMAL, VERTEX, hoehe * (1.0 - smoothstep(2.5, 6.0, z.px))); }
 	NORMAL_MAP = vec3(clamp(vec2(0.5) + nm, vec2(0.0), vec2(1.0)), 1.0);
 	float zu = verdeckt(reflect(-VIEW, NORMAL), ao) * glanz_ao(ao, ndv, rauh);

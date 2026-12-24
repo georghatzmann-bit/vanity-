@@ -3,6 +3,7 @@ extends Node
 ##   const Sfx := preload("res://scripts/audio/sfx.gd")
 ##   Sfx.go("glas", pos)                         einmal abspielen (pos = null: ohne Ort, z. B. Oberflaeche)
 ##   var p := Sfx.loop("sirene", auto_node)      Schleife an einem Node3D; p.volume_db / p.pitch_scale frei, p.queue_free() beendet
+##   Regler: Sfx.stumm("vol_music"), Sfx.setze_stumm("vol_music", true), Sfx.uebernehmen(), Instanz probe("vol_engine")
 ##   Sfx.stream("auto_diesel")                   nur der Klang (AudioStream), fuer eigene Player
 ## Alternativ ueber die Instanz: get_tree().get_first_node_in_group("sfx").play(name, pos, vol, pitch)
 const DIRS := ["res://assets/audio/fx/", "res://assets/audio/umgebung/"]
@@ -14,16 +15,16 @@ const DEF := {
 	kupplung_knall = [-1.0, 5.0, .05, "Motor"], kupplung_hebel = [-6.0, 2.0, .05, "Motor"], getriebe_kratzt = [-3.0, 4.0, .05, "Motor"], reifen_chirp = [-2.0, 7.0, .05, "FX"], kette_riss = [1.0, 6.0, .02, "Motor"], kette_rasselt = [-4.0, 4.0, 0.0, "Motor"], kette_sprung = [0.0, 5.0, .06, "Motor"], kolben_klemmt = [0.0, 7.0, .02, "Motor"], kolben_fresser = [2.0, 8.0, .02, "Motor"],
 	heck_schleift = [-2.0, 7.0, 0.0, "FX"], heck_aufsetzen = [0.0, 6.0, .06, "FX"], raste_schleift = [-4.0, 6.0, 0.0, "FX"],
 	bremse_quietscht = [-8.0, 6.0, 0.0, "FX"], bremse_schleift = [-5.0, 5.0, 0.0, "FX"], rad_eiert = [-3.0, 4.0, 0.0, "FX"], platt_walkt = [-1.0, 5.0, 0.0, "FX"], radlager = [-7.0, 4.0, 0.0, "FX"], falschluft = [-7.0, 4.0, 0.0, "Motor"], blech_scheppert = [2.0, 5.0, 0.0, "Motor"], schieben = [-3.0, 3.0, 0.0, "FX"],
-	funk = [0.0, 4.0, .03, "FX"], anhaltesignal = [0.0, 16.0, 0.0, "FX"], kelle = [0.0, 4.0, .04, "FX"], hupe_mehrklang = [0.0, 10.0, 0.0, "FX"], hupe_ente = [0.0, 9.0, 0.0, "FX"], hupe_sirene = [1.0, 14.0, 0.0, "FX"],
+	funk = [0.0, 4.0, .03, "Stimmen"], anhaltesignal = [-1.5, 16.0, 0.0, "Umgebung"], kelle = [-1.5, 4.0, .04, "Umgebung"], hupe_mehrklang = [0.0, 10.0, 0.0, "FX"], hupe_ente = [0.0, 9.0, 0.0, "FX"], hupe_sirene = [1.0, 14.0, 0.0, "FX"],
 	tuerglocke = [0.0, 6.0, .01, "UI"], einkaufswagen = [0.0, 7.0, .05, "Umgebung"], schiebetuer = [0.0, 5.0, .03, "Umgebung"], lueftung = [0.0, 5.0, 0.0, "Umgebung"],
 	rollen_asphalt = [0.0, 6.0, 0.0, "FX"], rollen_pflaster = [0.0, 6.0, 0.0, "FX"], rollen_schotter = [0.0, 6.0, 0.0, "FX"], rollen_gras = [0.0, 6.0, 0.0, "FX"], taube = [0.0, 8.0, .05, "Umgebung"], kraehe = [0.0, 12.0, .05, "Umgebung"], kraehe_1 = [0.0, 12.0, .05, "Umgebung"], kraehe_2 = [0.0, 12.0, .05, "Umgebung"],
 	knall = [3.0, 9.0, .10, "Motor"], nitro_start = [0.0, 6.0, .03, "Motor"], nitro_loop = [-4.0, 6.0, 0.0, "Motor"], rakete_start = [3.0, 14.0, .03, "Motor"], rakete_loop = [2.0, 14.0, 0.0, "Motor"],
 	kick = [0.0, 4.0, .04, "Motor"], abstellen = [-2.0, 4.0, .02, "Motor"], schalt_klack = [-5.0, 3.0, .05, "Motor"], staender = [-2.0, 4.0, .03, "FX"], hupe_s51 = [0.0, 9.0, 0.0, "FX"], hupe_schwalbe = [0.0, 9.0, 0.0, "FX"],
-	reifen_quietschen = [-2.0, 7.0, 0.0, "FX"], rutschen_schotter = [-1.0, 6.0, 0.0, "FX"], kette = [-6.0, 3.0, 0.0, "Motor"], fahrtwind = [0.0, 5.0, 0.0, "FX"],
-	ratsche = [-2.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "UI"], geld_aus = [-1.0, 5.0, .03, "UI"], tanken = [-3.0, 4.0, 0.0, "FX"],
-	sirene = [5.0, 24.0, 0.0, "FX"], auto_hupe = [3.0, 14.0, .02, "FX"], auto_hupe_tief = [3.0, 14.0, .02, "FX"], lkw_hupe = [5.0, 20.0, .02, "FX"], auto_benzin = [-5.0, 5.0, 0.0, "FX"], auto_diesel = [-3.0, 6.0, 0.0, "FX"], auto_lkw = [0.0, 8.0, 0.0, "FX"], auto_sport = [-1.0, 7.0, 0.0, "FX"], auto_rollen = [-2.0, 7.0, 0.0, "FX"], auto_bremsen = [0.0, 9.0, .06, "FX"], auto_tuer = [-1.0, 5.0, .05, "FX"], vorbei = [0.0, 6.0, .10, "FX"],
-	blitzer = [0.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "FX"], jubel = [1.0, 14.0, .03, "FX"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
-	ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "UI"], ui_fehler = [0.0, 5.0, 0.0, "UI"], ui_info = [0.0, 5.0, 0.0, "UI"], ui_warnung = [0.0, 5.0, 0.0, "UI"], ui_level = [0.0, 5.0, 0.0, "UI"], stunt = [-1.0, 5.0, .03, "UI"],
+	reifen_quietschen = [-2.0, 7.0, 0.0, "FX"], rutschen_schotter = [-1.0, 6.0, 0.0, "FX"], kette = [-6.0, 3.0, 0.0, "Motor"], fahrtwind = [-1.5, 5.0, 0.0, "Umgebung"],
+	ratsche = [-2.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"],
+	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
+	blitzer = [0.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
+	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [-1.0, 5.0, .03, "Stimmen"],
 }
 ## Andere Schreibweisen, damit niemand den genauen Namen kennen muss
 const ALIAS := {
@@ -43,6 +44,7 @@ var _vols := {}
 var _hover: Control = null
 var _enden: Array = []                     ## laufende Schleifen aus play(): [Ende ms, Player, Kennung oder -1, dB]
 var _lade := -1; var _motor: GDScript = null
+var _probe: AudioStreamPlayer; var _probe_k := ""; var _probe_db := 0.0; var _probe_bis := 0; var _probe_ms := 0; var _merken_t := -1.0          ## Hoerprobe; Speichern kurz nach der letzten Aenderung
 
 static func resolve(n: String) -> String: return ALIAS.get(n, n)
 
@@ -91,8 +93,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	apply_volumes(true)
 	for i in 20:
-		var p := AudioStreamPlayer3D.new(); p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); _p3.append(p)
-	for b in ["UI", "FX", "Motor", "Umgebung"]:
+		var p := AudioStreamPlayer3D.new(); p.bus = &"FX"; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); _p3.append(p)
+	for b in ["UI", "FX", "Motor", "Umgebung", "Stimmen"]:
 		var p := AudioStreamPlayer.new(); var s := AudioStreamPolyphonic.new(); s.polyphony = 16; p.stream = s; p.bus = b; add_child(p); p.play(); _p2[b] = p
 	Events.crash.connect(_on_crash); Events.toast.connect(_on_toast); Events.money_changed.connect(_on_money); Events.stunt.connect(_on_stunt)
 	Events.speed_camera.connect(func(_k, _l, _f): play("blitzer", _player_pos()))
@@ -123,6 +125,8 @@ func _process(dt: float) -> void:
 	_vol_t -= dt
 	if _vol_t <= 0.0: _vol_t = .2; apply_volumes()
 	if not _enden.is_empty(): _ausklingen()
+	if _probe and _probe.playing: _probe_lauf()
+	if _merken_t > 0.0: _merken_t -= dt; if _merken_t <= 0.0: Game.save_settings()
 
 func _ausklingen() -> void:
 	var now := Time.get_ticks_msec()
@@ -138,16 +142,53 @@ func _ausklingen() -> void:
 			if pb: pb.set_stream_volume(e[2], db); if rest <= 0.0: pb.stop_stream(e[2])
 		if rest <= 0.0: _enden.remove_at(i)
 
-## Bus, Einstellung, Vorgabe, Ausgleich dB. Der Ausgleich haelt den Motor neben der Musik ertraeglich (gemessen mit synth_audio.py fahrt)
-const MISCHUNG := [["Master", "vol_master", .9, 0.0], ["Motor", "vol_engine", .9, -4.0], ["Musik", "vol_music", .55, 2.5], ["FX", "vol_fx", .9, -1.5], ["Umgebung", "vol_fx", .9, 0.0], ["UI", "vol_ui", .8, 0.0]]
-## Uebernimmt die Regler aus Game.settings (laeuft von selbst alle 0,2 s, bei Bedarf sofort aufrufbar)
+## Bus, Einstellung, Vorgabe, Ausgleich dB. 50 % klingt halb so laut (-9,6 dB), 0 % und "stumm" sind wirklich still.
+## Der Motor fuehrt: bei Vollgas liegt die Musik rund 10 dB darunter (gemessen mit dev/test_ton.gd)
+const MISCHUNG := [["Master", "vol_master", .9, 0.0], ["Motor", "vol_engine", .9, -4.0], ["Musik", "vol_music", .45, 0.0], ["FX", "vol_fx", .9, -1.5], ["Umgebung", "vol_umgebung", .9, 0.0], ["Stimmen", "vol_stimmen", .8, 0.0], ["UI", "vol_ui", .8, 0.0]]
+## Uebernimmt die Regler aus Game.settings (laeuft von selbst alle 0,2 s, auch in Pause und Menue; bei Bedarf sofort aufrufbar)
 func apply_volumes(force := false) -> void:
 	var s: Dictionary = Game.settings
 	for kv in MISCHUNG:
-		var v := clampf(float(s.get(kv[1], kv[2])), 0.0, 1.0)
+		var v := 0.0 if stumm(kv[1]) else clampf(float(s.get(kv[1], kv[2])), 0.0, 1.0)
 		if force or _vols.get(kv[0], -1.0) != v:
-			_vols[kv[0]] = v; var i := AudioServer.get_bus_index(kv[0])
-			if i >= 0: AudioServer.set_bus_volume_db(i, linear_to_db(pow(v, 1.6)) + float(kv[3]) if v > .001 else -80.0)
+			_vols[kv[0]] = v; var i := AudioServer.get_bus_index(kv[0]); if i < 0: continue
+			AudioServer.set_bus_mute(i, v < .005); AudioServer.set_bus_volume_db(i, linear_to_db(pow(maxf(v, .01), 1.6)) + float(kv[3]))
+
+# ------------------------------------------------------------------ Stumm und Hoerprobe (Einstellungen, Pause, Taste)
+static func stumm(k: String) -> bool: var d: Variant = Game.settings.get("stumm"); return d is Dictionary and bool(d.get(k, false))
+## Regler stumm oder wieder an. Merkt sich den Reglerstand, gilt sofort und auch nach einem Neustart
+static func setze_stumm(k: String, an: bool) -> void:
+	if not Game.settings.get("stumm") is Dictionary: Game.settings.stumm = {}
+	if an: Game.settings.stumm[k] = true
+	else: Game.settings.stumm.erase(k)
+	uebernehmen()
+static func uebernehmen() -> void:
+	if is_instance_valid(inst): inst.apply_volumes(); inst._merken_t = .6
+## Hoerprobe zu einem Regler: klingt, solange daran gezogen wird, und kurz danach. Ungefiltert, auch wenn das Spiel angehalten ist.
+const PROBEN := {vol_master = "motor", vol_engine = "motor", vol_umgebung = "auto_diesel", vol_fx = "reifen_quietschen", vol_stimmen = "ui_info", vol_ui = "ui_klick"}
+const PROBE_S := 1.0
+func probe(k: String) -> void:
+	var now := Time.get_ticks_msec(); _raum_klar(PROBE_S + .5)
+	if k == "vol_music": get_tree().call_group("music", "hoerprobe", 3.0); return
+	var n: String = PROBEN.get(k, "ui_klick")
+	if n.begins_with("ui_"):
+		if now - _probe_ms > 170: _probe_ms = now; play(n)
+		return
+	_probe_bis = now + int(PROBE_S * 1000.0)
+	if _probe_k == k and _probe.playing: return
+	var s: AudioStream = null; var db := 0.0; var ton := 1.0
+	if n == "motor":                                                         # der eigene Auspuff bei etwa 5000 Umdrehungen
+		var satz: Array = _motor._bank.get(_motor._namen(Game.config())[0], []) if not Game.state.is_empty() else []
+		if satz.size() > 5: s = satz[4]; ton = 5000.0 / 750.0; db = -5.0
+		else: _motor.vorladen(Game.config()); play("kick"); return
+	else: s = stream(n); db = float(def(n)[0]) - 2.0; if k == "vol_umgebung": play("amsel", null, -8.0)
+	if s == null: return
+	if _probe == null: _probe = AudioStreamPlayer.new(); add_child(_probe)
+	_probe_k = k; _probe.stop(); _probe.stream = s; _probe.bus = "Motor" if n == "motor" else str(def(n)[3]); _probe.pitch_scale = ton; _probe_db = db; _probe.volume_db = -60.0; _probe.play()
+func _raum_klar(sek: float) -> void: (load("res://scripts/audio/raum.gd") as GDScript).klar_bis = Time.get_ticks_msec() + int(sek * 1000.0)
+func _probe_lauf() -> void:
+	var rest := (_probe_bis - Time.get_ticks_msec()) * .001; if rest <= -.02: _probe.stop(); _probe_k = ""; return
+	_probe.volume_db = _probe_db + linear_to_db(clampf(rest / .35, .001, 1.0)); if _probe_k in ["vol_engine", "vol_master"]: _probe.pitch_scale = lerpf(_probe.pitch_scale, (5000.0 + 1500.0 * sin(Time.get_ticks_msec() * .004)) / 750.0, .2)
 
 ## Einmal abspielen. pos = Vector3 oder null (ohne Ort). vol in dB, pitch als Faktor.
 func play(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:

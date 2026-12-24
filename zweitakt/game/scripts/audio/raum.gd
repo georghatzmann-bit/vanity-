@@ -3,6 +3,7 @@ extends Node3D
 ## Unterfuehrung/Bruecke -> langer Hall. Enge Altstadtgasse -> kurzer dichter Hall. Hausfront -> Echo mit der wirklichen Laufzeit (2 x Abstand / 343 m/s).
 ## Ausserdem: dumpf bei Pause und Zeitlupe, und im Helm (Ansicht "helm"): Hoehen weg, Droehnen dazu. Am Lenker klingt es normal.
 const DIRS := 8
+static var klar_bis := 0                   ## ms: solange kein Pausenfilter (Hoerprobe in den Einstellungen)
 static var helm := 0.0                     ## 0..1: der Kopf steckt im Helm (lesen engine_audio.gd und roll_audio.gd)
 const HELM_DB := [1.5, 3.0, 1.0, -2.5, -7.0, -12.0]                ## Baender 32, 100, 320, 1000, 3200, 10000 Hz
 var _eq: AudioEffectEQ; var _hv := -1.0
@@ -53,9 +54,9 @@ func _process(dt: float) -> void:
 		any = _echo_tap(0, dl, dt) or any; any = _echo_tap(1, dr, dt) or any
 	AudioServer.set_bus_effect_enabled(_bus, 0, any)
 	# Pause und Zeitlupe
-	var pause := get_tree().paused and not Game.in_menu; var ts := clampf(Engine.time_scale, .1, 1.0)
+	var probe := Time.get_ticks_msec() < klar_bis; var pause := get_tree().paused and not Game.in_menu and not probe; var ts := clampf(Engine.time_scale, .1, 1.0)
 	_slow = lerpf(_slow, lerpf(1.0, ts, .55), 1.0 - exp(-minf(.05, dt / ts) * 9.0)); AudioServer.playback_speed_scale = _slow if _slow < .985 else 1.0
-	_cut = lerpf(_cut, 900.0 if pause else (20500.0 if ts > .95 else 2600.0), 1.0 - exp(-minf(.05, dt / ts) * 7.0)); AudioServer.set_bus_effect_enabled(_bus, 2, _cut < 19000.0); _lp.cutoff_hz = _cut
+	_cut = lerpf(_cut, 900.0 if pause else (20500.0 if ts > .95 else 2600.0), 1.0 - exp(-minf(.05, dt / ts) * (45.0 if probe else 7.0))); AudioServer.set_bus_effect_enabled(_bus, 2, _cut < 19000.0); _lp.cutoff_hz = _cut
 
 func _echo_tap(i: int, d: float, dt: float) -> bool:
 	var ms := clampf(2000.0 * d / 343.0, 12.0, 260.0); var tg := -60.0 if d > 40.0 or d < 2.2 else clampf(-9.0 - 14.0 * log(d / 4.0) / log(10.0), -30.0, -8.0); var tp: Array = _tap[i]

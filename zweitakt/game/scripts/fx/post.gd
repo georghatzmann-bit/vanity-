@@ -130,6 +130,8 @@ var _himmel: Node3D; var _luft := Luft.new(); var _un := Unschaerfe.new(); var _
 func setup(himmel: Node3D, we: WorldEnvironment) -> void:
 	_himmel = himmel; process_mode = Node.PROCESS_MODE_ALWAYS; var c := Compositor.new(); c.compositor_effects = [_luft, _un]; we.compositor = c
 	_ebene = CanvasLayer.new(); _ebene.layer = -20; _ebene.name = "Linse"; add_child(_ebene); _flaeche = ColorRect.new(); _flaeche.set_anchors_preset(Control.PRESET_FULL_RECT); _flaeche.mouse_filter = Control.MOUSE_FILTER_IGNORE; _m = ShaderMaterial.new(); _m.shader = load("res://shaders/post_linse.gdshader"); _flaeche.material = _m; _ebene.add_child(_flaeche)
+## Beide Rechenschritte im Ladebildschirm uebersetzen, nicht erst beim ersten schnellen Schwenk (core/vorzeichnen.gd)
+func vorbereiten() -> void: RenderingServer.call_on_render_thread(func() -> void: _luft._baue(LUFT); if _un._baue(UNSCHAERFE): _un._baue2())
 func setze(n: String, v: float) -> void: werte[n] = v
 func sichtbar(b: bool) -> void: _ebene.visible = b
 func stufe(p: Dictionary) -> void:

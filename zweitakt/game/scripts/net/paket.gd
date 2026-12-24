@@ -1,8 +1,8 @@
 extends RefCounted
 ## PAKETE und ihre PRUEFUNG. Alles, was aus dem Netz kommt, geht hier durch: falsche Laenge, falscher Typ oder unmoegliche Werte = weg damit.
-##   packe(st, extra, zeit_ms) -> 68 Byte · entpacke(b) -> {} oder {id, zeit, st-Felder ...} · fuelle(st, a, b, x) mischt zwei Pakete in einen BikeState
+##   packe(st, extra, zeit_ms) -> 68 Byte (zeit = Physik-Uhr des Absenders, net.gd) · entpacke(b) -> {} oder {id, zeit, st-Felder ...} · fuelle(st, a, b, x) mischt zwei Pakete in einen BikeState
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 3                                 ## hochzaehlen, sobald sich hier etwas aendert
+const PROTO := 4                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde)
 const T_TEXT := 1
 const T_ZUSTAND := 2
 const LANG := 68
@@ -12,7 +12,7 @@ const BODEN := ["asphalt", "cobble", "concrete", "grass", "gravel", "dirt", "for
 const WART := ["", "gas", "kupplung"]
 ## Schalter in dieser Reihenfolge, je ein Bit
 const BITS := ["engine_on", "limiter", "airborne", "wheelie", "stoppie", "crashed", "headlight", "brake_light", "horn", "contact_f", "contact_r", "automatik"]
-const EXTRA := ["sozia", "schild_weg", "spiegel_weg", "blinker_weg"]          ## Bits 12..15
+const EXTRA := ["frei", "schild_weg", "spiegel_weg", "blinker_weg"]          ## Bits 12..15 ("frei" ist noch zu haben)
 
 static func _u(x: float, m := 1.0) -> int: return clampi(roundi(x / m * 255.0), 0, 255) if is_finite(x) else 0
 static func _s8(x: float, m: float) -> int: return clampi(roundi(x / m * 127.0), -127, 127) if is_finite(x) else 0
@@ -100,8 +100,10 @@ static func cfg(d: Variant, game: Node) -> Dictionary:
 		var kz: Dictionary = d.kennzeichen; var art := "gross" if kz.get("art") is String and kz.art == "gross" else "versicherung"; var t := _rein(kz.text, 10) if kz.get("text") is String else ""; var r := {ok = false}
 		if t != "" and ResourceLoader.exists("res://scripts/law/kennzeichen.gd"): r = (load("res://scripts/law/kennzeichen.gd") as GDScript).pruefen(t, art)
 		o.kennzeichen = {text = r.text if r.ok else "", farbe = kz.farbe if kz.get("farbe") is String and kz.farbe in ["blau", "gruen", "schwarz"] else "blau"}; if art == "gross": o.kennzeichen.art = "gross"
+	if d.get("pflege") is Dictionary: o.pflege = {alter = snappedf(zahl(d.pflege, "alter", 0.0, 1.0, .22), .01), schmutz = snappedf(zahl(d.pflege, "schmutz", 0.0, 1.0, .16), .01)}          # wie alt und wie dreckig
 	return o
 ## Was der andere braucht: nur Aussehen, kein Spielstand
 static func cfg_raus(c: Dictionary) -> Dictionary:
 	var o := {}; for k: String in ["bike", "parts", "colors", "design", "startnummer", "kennzeichen"]: if c.has(k): o[k] = c[k]
+	if c.get("pflege") is Dictionary: o.pflege = {alter = snappedf(zahl(c.pflege, "alter", 0.0, 1.0, .22), .01), schmutz = snappedf(zahl(c.pflege, "schmutz", 0.0, 1.0, .16), .01)}
 	return o

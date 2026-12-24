@@ -1,6 +1,6 @@
 extends SceneTree
 ## Spiegelungssonde pruefen: faehrt ein Moped durch die Stadt, misst Zeichenaufrufe je Bild und Helligkeitsspruenge auf dem Moped (Flackern beim Weitersetzen).
-##   tools/run.sh 640x360 --fixed-fps 60 --script res://dev/sonde_test.gd -- --sys=sky,ground,buildings --von=-56,950 --nach=-56,890 --bilder=150 --preset=hoch --out=/pfad/s_ [--hour=15] [--weather=regen] [--bike=s51] [--farbe=#e8452a] [--zeige=0,40,80] [--ohne=1 keine Sonde] [--stand=1 steht] [--wechsel=1 mit --stand: Sonde alle 60 Bilder neu] [--kam=seite,hoch,vor] [--szenen=15:klar:0+22.5:regen:1]
+##   tools/run.sh 640x360 --fixed-fps 60 --script res://dev/sonde_test.gd -- --sys=sky,ground,buildings --von=-56,950 --nach=-56,890 --bilder=150 --preset=hoch --out=/pfad/s_ [--hour=15] [--weather=regen] [--bike=s51] [--farbe=#e8452a] [--zeige=0,40,80] [--ohne=1 keine Sonde] [--stand=1 steht] [--wechsel=1 mit --stand: Sonde alle 60 Bilder neu] [--kam=seite,hoch,vor] [--szenen=15:klar:0+22.5:regen:1 [--blicke=…]] [--kosten=1]
 func _initialize() -> void: _run.call_deferred()
 class Halter extends Node3D:
 	var st := {velocity = Vector3.ZERO}
@@ -38,7 +38,19 @@ func _run() -> void:
 	for sz: String in str(a.get("szenen", "")).split("+", false):
 		var q := sz.split(":"); ev.time_changed.emit(float(q[0])); g.state.hour = float(q[0]); ev.weather_changed.emit(q[1]); v.licht(q.size() > 2 and q[2] == "1"); h.st.velocity = Vector3.ZERO
 		for x in get_nodes_in_group("himmel"): if x.has_method("sofort"): x.sofort()
-		if so: so._neu = true; so._seit = 99.0
-		for i in int(a.get("ruhe", "50")): await process_frame
-		await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.save_png(str(a.get("out", "/tmp/s_")) + "sz_%s_%s.png" % [q[0], q[1]]); print("Szene ", sz)
+		if so: so._ort = Vector3(1e9, 0, 0); so._warte = 0; so._oben = 0.0; so._soll = 0.0; so._p[1].blend_distance = 60.0          # Sonde sofort gueltig neu aufnehmen
+		var kk := 0
+		for blick: String in str(a.get("blicke", str(a.get("kam", "2.6,1.15,.5")))).split("+"):                                 # --blicke=seite,hoch,vor[,zielhoch,zielvor]+…
+			var f := blick.split(","); cam.look_at_from_position(h.position + seite * float(f[0]) + Vector3.UP * float(f[1]) + ri * float(f[2]), h.position + Vector3.UP * (float(f[3]) if f.size() > 3 else .62) + ri * (float(f[4]) if f.size() > 4 else 0.0))
+			for i in (int(a.get("ruhe", "20")) if kk == 0 else 4): await process_frame
+			await RenderingServer.frame_post_draw; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.save_png(str(a.get("out", "/tmp/s_")) + "sz_%s_%s_%d.png" % [q[0], q[1], kk]); kk += 1
+		print("Szene ", sz)
+	# Kosten einer Aufnahme: Zeichenaufrufe in sechs Richtungen mit Sichtweite und LOD der Sonde (die Zaehlung von Godot laesst Sonden aus)
+	if so and a.has("kosten"):
+		v.visible = false; cam.fov = 90.0; cam.far = so._cfg[0]; root.size = Vector2i(256, 256); root.mesh_lod_threshold = so._cfg[3]; var auf := []
+		for r: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3.UP, Vector3.DOWN]:
+			cam.look_at_from_position(h.position + Vector3.UP * .75, h.position + Vector3.UP * .75 + r, Vector3.UP if absf(r.y) < .5 else Vector3.RIGHT)
+			for i in 3: await process_frame
+			auf.append(root.get_viewport().get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		print("KOSTEN Aufnahme (%s): Zeichenaufrufe je Seite %s, zusammen %d, verteilt auf 6 Bilder" % [a.get("preset", "hoch"), auf, auf.reduce(func(x, y): return x + y, 0)])
 	print("fertig"); OS.kill(OS.get_process_id()) if a.has("schnell") else quit()

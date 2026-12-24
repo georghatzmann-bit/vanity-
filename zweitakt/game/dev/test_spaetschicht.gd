@@ -1,11 +1,11 @@
 extends SceneTree
 ## Prüfstand für scripts/shop/spaetschicht.gd (Tor, Aufzug, Werkstatt, Versteck, Preise, Vertrauen).
-##   cd game && godot --headless --fixed-fps 120 --path . --script res://dev/test_spaetschicht.gd -- [--only=ablauf,abbruch,...] [--runden=20] [--fahrer=1]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_spaetschicht.gd -- [--only=ablauf,abbruch,...] [--runden=20] [--fahrer=1]
 const Bike := preload("res://scripts/bike/bike.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 var S: Variant                                        # erst zur Laufzeit laden: braucht die Autoloads
 const DIR := "res://assets/models/wahrzeichen/"
-const TICK := 1.0 / 120.0
+var TICK := 1.0 / Engine.physics_ticks_per_second          ## Aufruf mit --fixed-fps gleich diesem Wert (project.godot)
 class Welt extends Node3D: var sys := {}
 class Cop extends Node:
 	var sieht := false; var phase := 1; var rufe := []
@@ -103,7 +103,7 @@ func t_abbruch() -> void:
 	await vor_tor(4.4, PI); await hup(); ok("Hupen geht auch rückwärts stehend", s.zustand == S.Z.AUF); await sim(3.0); ok("fährt aber nicht von selbst rein", s.zustand == S.Z.AUF); b.teleport(Vector3(535, 55.1, -1205), 0.0); await bis(func() -> bool: return s.zustand == S.Z.ZU, 12.0)
 	await sim(2.2); b.teleport(s._welt(Vector3(0, 0, 0)).origin, 0.0); await sim(1.0); ok("Spielstand im Schuppen: wird rausgestellt", s._lok(b.global_position).z > 3.0, str(s._lok(b.global_position)))
 	game.state.spaet_unten = true; b.teleport(s._welt(Vector3(0, 0, -6.3)).origin, 0.0); await sim(1.0); ok("unten gespeichert: steht vor dem Tor", s._lok(b.global_position).z > 3.0 and not game.state.has("spaet_unten"))
-	b.set_passenger(true); await vor_tor(); r = await runter() and await raus(); ok("mit Mitfahrerin", r and b.has_passenger); b.set_passenger(false); await sim(3.0, {gas = .5})
+	await vor_tor(); r = await runter() and await raus(); ok("und gleich noch einmal rein und raus", r and (not is_instance_valid(b.rider) or not b.rider.top_level)); await sim(3.0, {gas = .5})
 
 func t_versteck() -> void:
 	cop.rufe.clear(); cop.sieht = false; cop.phase = 2; await vor_tor(); var r := await rein(); ok("Tor offen = nicht versteckt", not s.versteckt()); r = r and await bis(func() -> bool: return s.zustand == S.Z.DRIN, 26.0); ok("ungesehen rein: Polizei gibt auf", r and cop.rufe == [false], str(cop.rufe)); await raus(); await sim(3.0, {gas = .5}); await sim(2.0)

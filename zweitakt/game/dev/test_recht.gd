@@ -58,7 +58,7 @@ func t_texte() -> void:
 	for i in 300: var t: String = T.hole("kontrolle_hallo"); wdh = wdh or t == vor; vor = t
 	ok("nie zweimal derselbe", not wdh); ok("unbekannter Topf macht nichts kaputt", T.hole("gibtsnicht") == "")
 	var rest := []
-	var w := {wert = 1, limit = 50, text = "071 ZWT", preis = 1, geld = 1, fehlt = 1, teil = "x", ps = "4", moped = "m", tage = 2, bezahlt = 1, offen = 1}
+	var w := {wert = 1, limit = 50, text = "071 ZWT", preis = 1, geld = 1, fehlt = 1, teil = "x", ps = "4", moped = "m", tage = 2, bezahlt = 1, offen = 1, kmh = 71}
 	for s: String in alle: if "{" in s.format(w): rest.append(s)
 	ok("alle Platzhalter bekannt", rest.is_empty(), rest)
 	for v: String in ["kennzeichen", "anmeldung", "ablauf", "umbau", "tempo", "licht", "wheelie", "gehweg", "gegenrichtung", "sirene", "unterlicht", "blinker", "spiegel", "ruecklicht", "lesbar", "flucht"]: if not T.T.has("karte_" + v) or not (v == "tempo" or B.TABELLE.has(v)): ok("Text und Betrag für " + v, false)

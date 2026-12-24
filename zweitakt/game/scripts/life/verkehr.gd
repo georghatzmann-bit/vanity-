@@ -1,6 +1,8 @@
 extends Node3D
 ## FAHRENDER VERKEHR. Hoechstens 60 Wagen rund um die Kamera, dazu die Buslinie. Jeder Wagen faehrt auf dem Spurnetz (netz.gd) und
-## haelt Abstand (IDM), beachtet Vorfahrt, rechts vor links, Ampeln und Kreisel, bremst, hupt und weicht aus, wenn das Moped im Weg ist.
+## haelt Abstand (IDM), beachtet Vorfahrt, rechts vor links, Ampeln und Kreisel. Das Moped sieht er immer (_rad): 1,7 s Abstand, bremst rechtzeitig, weicht im Notfall aus,
+## wartet hinter einem Stehenden ein paar Sekunden und faehrt dann langsam vorbei. Beruehrt er es doch, bleibt er stehen. Gehupt wird nur mit Grund (_hupen).
+## RECHENZEIT: Jeder Wagen denkt und faehrt in seinem eigenen Takt (takt: 15-mal je Sekunde am Moped, 3-mal in der Ferne), dazwischen gleitet nur das Bild (pose).
 ##   wagen: Array[Wagen] · setze(art, spur, s, opt) -> Wagen · fahre(art, teile, opt) -> Wagen · weg(w) · getroffen(w, staerke, richtung)
 ## Darstellung: nah (< 34 m) echte Knoten mit Raedern, dahinter gesammelt (MultiMesh). Koerper zum Anstossen nur in der Naehe des Mopeds (Ebene 4).
 const Kat := preload("res://scripts/life/auto_katalog.gd")
@@ -15,6 +17,10 @@ const R_WEG := 460.0
 const R_WEG_A8 := 950.0
 const R_KOERPER := 46.0
 const G := 9.81
+const FOLGE_T := 1.7                           ## Abstand zum Moped in Sekunden
+const HUPE_WAGEN := 25.0                       ## derselbe Wagen hupt fruehestens nach so vielen Sekunden wieder
+const HUPE_ALLE := 10.0                        ## und im ganzen Umkreis hoechstens einer in dieser Zeit
+const ZELLE := 48.0                            ## Raster fuer die Suche nach Nachbarn (m)
 enum {ROT, ROTGELB, GRUEN, GELB}                 ## wie props.gd
 
 class Wagen extends RefCounted:
@@ -34,9 +40,18 @@ class Wagen extends RefCounted:
 	var ueber := false; var nass := 1.0; var bild := 0
 	var grund := -1; var grund_art := 0                                                       ## auf wen er wartet (nr; -1 niemand, -2 Moped/Streife/Fussgaenger) und warum: 1 Vordermann, 2 Vorfahrt, 3 kein Platz dahinter, 4 Engstelle
 	var vorgel := 0.0; var laesst := -1; var runde := 0; var weich := 0.0; var bitte_t := -99.0; var bitte_zu := 0.0; var nerv := 0.0; var stand := 0.0                    ## Vortritt bekommen (s) · wen er gerade vorlaesst · wie lange das Moped ihn schon aufhaelt · wie lange er steht
+	var takt := .1; var uhr := 0.0; var faellig := 0.0; var xa := Transform3D(); var ta := 0.0       ## eigener Takt: zuletzt gerechnet, naechstes Mal faellig; das Bild gleitet von xa (Zeit ta) nach xf (Zeit faellig)
+	var zelle := Vector2i(99999, 0); var nahe: Array[Wagen] = []; var nahe_t := -1.0; var tot := false; var mab := 999.0      ## Raster, Nachbarn, Abstand zum Moped
+	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase) · setzt zurueck (m)
 	func teil() -> int: return pfad[pi]
+	func pose(t: float) -> Transform3D: return xa.interpolate_with(xf, clampf((t - ta) / maxf(faellig - ta, .001), 0.0, 1.35))
+	func pose_anh(t: float) -> Transform3D: return anh.xa.interpolate_with(anh.xf, clampf((t - ta) / maxf(faellig - ta, .001), 0.0, 1.35))
+## Ein Zweirad, auf das alle aufpassen: der Spieler oder ein Mitspieler
+class Rad extends RefCounted:
+	var knoten: Node3D = null; var q := Vector2.ZERO; var ve := Vector2.ZERO; var h := Vector2(0, -1); var y := 0.0; var tempo := 0.0
+	var sturz := false; var sturz_t := -99.0; var wild := 0.0; var steht := 0.0; var reihe := false; var wege := {}; var spur := -1; var letzte := -1; var letzte_t := -9.0; var s := 0.0; var ab := 0.0; var auf_linie := false; var falsch := 0.0; var dreh := 0.0; var gegen_t := 0.0; var vorfahrt_t := -99.0; var ich := false; var zuletzt := -1.0
 class Anhang extends RefCounted:
-	var art := ""; var info := {}; var vorn := 1.6; var achse := 8.7; var q := Vector2.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var nah: Node3D = null; var koerper: AnimatableBody3D = null; var breit := 2.5
+	var art := ""; var info := {}; var vorn := 1.6; var achse := 8.7; var q := Vector2.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var xa := Transform3D(); var nah: Node3D = null; var koerper: AnimatableBody3D = null; var breit := 2.5
 
 var netz: Netz
 var nz := VNetz.new()
@@ -50,18 +65,24 @@ var fuss: Array = []                           ## fuellt passanten.gd
 var streife: Node = null
 var kamera := Vector3.ZERO; var blick := Vector3.FORWARD
 var spieler := {}                              ## {p, v, y, spur, s}
-var statistik := {haenger = 0, sichtbar = 0, knoten = 0, vortritt = 0, umgeplant = 0, ueberholt = 0, gesetzt = 0, entfernt = 0, hupen = 0, treffer = 0}
+var statistik := {haenger = 0, sichtbar = 0, knoten = 0, vortritt = 0, umgeplant = 0, ueberholt = 0, gesetzt = 0, entfernt = 0, hupen = 0, treffer = 0, hupe_vorfahrt = 0, hupe_entgegen = 0, hupe_blockiert = 0, hupe_ramm = 0, beruehrt = 0, notbremse = 0, ausgewichen = 0}
 var bilder := true
 signal treffer(w: Wagen, staerke: float)
+const VORRAT := {kompakt = 3, kombi = 3, klein = 2, suv = 2, limo = 2, transporter = 2, oldie = 1, bus = 1, traktor = 1}
+signal vorfall(art: String, w: Wagen)          ## "vorfahrt" | "entgegen" | "blockiert" | "ramm" | "rot" (ohne Wagen): was das Moped einem Wagen angetan hat (die Streife hoert mit)
 var _nr := 0; var _mm := {}; var _pool := {}; var _kpool := {}; var _rng := RandomNumberGenerator.new(); var _gibt := PackedByteArray(); var _zip: Array = []; var _amp_s := PackedFloat32Array(); var _amp_i := PackedInt32Array()
 var _a8: PackedInt32Array = []; var _a8_mitte := PackedVector2Array(); var _t := 0.0; var _nach_t := 0.0; var _sp_t := 0.0; var _erst := true; var _kam := Vector3.ZERO; var _ton: Array = []; var _ton_t := 0.0; var _bild := 0; var _licht_t := 0.0
 var _busse: Array[Wagen] = []; var _gaeste: Array = []; var _bitte := {}; var _loes_t := 0.0; var _gassen := {}; var _lange: Array[Wagen] = []
+var raeder: Array[Rad] = []; var _ich := Rad.new(); var _raster := {}; var _hupe_bis := 0.0; var _um_mich: Array[Wagen] = []; var _um_t := 0.0; var _dtp := 1.0 / 60.0; var _fern_bild := 0; var _ist_bahn := PackedByteArray(); var _hind_t := 0.0; var _andere: Array[Node] = []
+# Fahrweg des gerade denkenden Wagens (wiederverwendet, damit nichts neu angelegt wird)
+var _bu := PackedFloat32Array(); var _bp := PackedVector2Array(); var _br := PackedVector2Array(); var _bz := 0; var _b_wer := -1; var _b_t := -1.0; var _b_weit := 0.0
+var _z := 0.0; var _zmin := -4.1; var _zmax := .9; var _dran := false; var _haelt := false; var _folge := false
 
 func setup(n: Netz) -> void:
 	netz = n; nz.richten(n); physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
-	var z := netz.teile.size(); auf.resize(z); kommt.resize(z); _gibt.resize(z); _zip.resize(z); _amp_s.resize(z); _amp_i.resize(z)
+	var z := netz.teile.size(); _ist_bahn.resize(z); _bu.resize(48); _bp.resize(48); _br.resize(48); auf.resize(z); kommt.resize(z); _gibt.resize(z); _zip.resize(z); _amp_s.resize(z); _amp_i.resize(z)
 	for i in z:
-		auf[i] = []; kommt[i] = []; _amp_i[i] = -1
+		auf[i] = []; kommt[i] = []; _amp_i[i] = -1; _ist_bahn[i] = 1 if netz.art(i).begins_with("motorway") else 0
 		if i < netz.spuren:
 			var t: Dictionary = netz.teile[i]
 			if t.amp != null: _amp_i[i] = int(t.amp[0]); _amp_s[i] = float(t.amp[1])
@@ -81,6 +102,8 @@ func setup(n: Netz) -> void:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m.get(k); mm.instance_count = HOECHSTENS + 4; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-2500, -200, -2500), Vector3(5000, 900, 5000))
 			var q := MultiMeshInstance3D.new(); q.multimesh = mm; q.name = art + "_" + k; q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == "k1" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; add_child(q); e[k] = mm
 		_mm[art] = [e.k1, e.k2, 0, 0]
+	# Nahe Modelle schon beim Laden bauen: im Spiel gaebe jedes neue einen kleinen Ruckler
+	for art: String in VORRAT: var l: Array = []; for i in int(VORRAT[art]): l.append(_pool_holen(art)); for f: Node3D in l: _pool_zurueck(f)
 
 # ================================================================ Wagen anlegen und entfernen
 func setze(art: String, teil: int, s: float, opt := {}) -> Wagen:
@@ -101,8 +124,10 @@ func setze(art: String, teil: int, s: float, opt := {}) -> Wagen:
 		var x := Anhang.new(); x.art = "auflieger" if art == "zugmaschine" else "anhaenger"; x.info = Kat.info(x.art)
 		if not x.info.is_empty():
 			var ac: Array = x.info.achsen; x.vorn = float(i.get("sattel", i.get("haken", 2.0))); x.achse = (float(ac[0]) + float(ac[-1])) * .5; x.breit = x.info.B; w.anh = x; w.hinten = x.vorn + float(x.info.heck)
-	auf[w.teil()].append(w); wagen.append(w); _verlaengern(w); _melden(w); w.v = float(opt.get("v", minf(netz.tempo(w.teil(), s) * w.stil, w.vmax))); w.denk = _rng.randf() * .1; w.bits = 256; statistik.gesetzt += 1
-	_stellen(w, 0.0, true); return w
+	auf[w.teil()].append(w); wagen.append(w); _verlaengern(w); _melden(w); w.v = float(opt.get("v", minf(netz.tempo(w.teil(), s) * w.stil, w.vmax))); w.bits = 256; statistik.gesetzt += 1; w.uhr = _t; w.takt = .1; w.faellig = _t + _rng.randf() * .1
+	_stellen(w, 0.0, true); w.xa = w.xf; w.ta = _t
+	if w.anh: w.anh.xa = w.anh.xf
+	return w
 
 ## Wagen auf fester Strecke fahren lassen (Missionen, Begleitfahrzeuge). opt: tempo m/s, farbe, kz, ab (Meter), kreis
 func fahre(art: String, teile: PackedInt32Array, opt := {}) -> Wagen:
@@ -110,7 +135,8 @@ func fahre(art: String, teile: PackedInt32Array, opt := {}) -> Wagen:
 	var o: Dictionary = opt.duplicate(); o.teile = teile; return setze(art, teile[0], float(opt.get("ab", 0.0)), o)
 
 func weg(w: Wagen) -> void:
-	auf[w.teil()].erase(w); _abmelden(w); wagen.erase(w); _busse.erase(w); _nah_weg(w); _koerper_weg(w); statistik.entfernt += 1
+	w.tot = true; auf[w.teil()].erase(w); _abmelden(w); wagen.erase(w); _busse.erase(w); _um_mich.erase(w); if _raster.has(w.zelle): _raster[w.zelle].erase(w)
+	_nah_weg(w); _koerper_weg(w); statistik.entfernt += 1
 
 func _melden(w: Wagen) -> void:
 	_abmelden(w)
@@ -153,34 +179,22 @@ func _verlaengern(w: Wagen) -> void:
 
 # ================================================================ Hauptschleife
 func _process(dt: float) -> void:
-	if netz == null or not netz.ok: return
-	dt = minf(dt, .1)
-	var cam := get_viewport().get_camera_3d() if bilder else null
+	if netz == null or not netz.ok or not bilder: return
+	var cam := get_viewport().get_camera_3d()
 	if cam: kamera = cam.global_position; blick = -cam.global_basis.z
-	schritt(dt)
-	if bilder: _zeichnen(dt); _toene(dt)
+	_zeichnen(minf(dt, .1)); _toene(dt)
 
-## Ein Rechenschritt (auch fuer Tests ohne Bild)
+func _physics_process(dt: float) -> void:
+	if netz == null or not netz.ok: return
+	_dtp = dt; schritt(dt); _koerper(dt)
+
+## Ein Rechenschritt. Es rechnen immer nur die Wagen, die gerade faellig sind; so verteilt sich die Arbeit gleichmaessig.
 func schritt(dt: float) -> void:
-	_t += dt; _spieler_lesen(dt); _bild += 1
+	_t += dt; _spieler_lesen(dt)
 	var i := wagen.size() - 1
 	while i >= 0:
-		var w := wagen[i]; i -= 1; w.denk -= dt
-		if w.denk <= 0.0:
-			var takt := .10 if w.ab < 90.0 else (.18 if w.ab < 250.0 else .26)
-			_denken(w, takt); w.denk += takt
-		w.a_ist += (w.a - w.a_ist) * minf(1.0, dt * 7.0); w.v = maxf(0.0, w.v + w.a_ist * dt)
-		if w.v < .04 and w.a <= 0.0: w.v = 0.0
-		w.s += w.v * dt; var l := netz.l[w.teil()]; var ende := false
-		while w.s >= l:
-			if w.pi + 1 >= w.pfad.size(): ende = true; break
-			w.s -= l; auf[w.teil()].erase(w); w.pi += 1; auf[w.teil()].append(w); l = netz.l[w.teil()]
-			_verlaengern(w)
-			_melden(w)
-			if w.frei == w.teil() or w.frei2 == w.teil(): w.frei = w.frei2 if w.frei2 != w.teil() else -1; w.frei2 = -1
-		if ende: weg(w); continue
-		w.vers += clampf(w.vers_z - w.vers, -1.0, 1.0) * minf(1.0, dt * 2.6) * clampf(w.v * .28, .0, 1.0); w.schock = maxf(0.0, w.schock - dt); w.hupe_t = maxf(0.0, w.hupe_t - dt); w.alarm = maxf(0.0, w.alarm - dt); w.vorgel = maxf(0.0, w.vorgel - dt); w.stand = w.stand + dt if w.v < .3 and w.halt_t <= 0.0 else 0.0
-		if w.ab < 160.0 or (w.nr + _bild) % 3 == 0: _stellen(w, dt if w.ab < 160.0 else dt * 3.0)
+		if i < wagen.size(): var w := wagen[i]; if w.faellig <= _t: _wagen_schritt(w, _t - w.uhr)
+		i -= 1
 	_loes_t -= dt
 	if _loes_t <= 0.0: _loes_t = 1.0; _verklemmt()
 	_nach_t -= dt
@@ -188,11 +202,57 @@ func schritt(dt: float) -> void:
 	_kam = kamera
 	if _nach_t <= 0.0 or _erst: _nach_t = .12; _nachschub()
 
+func _wagen_schritt(w: Wagen, dt: float) -> void:
+	w.uhr = _t; w.mab = 999.0; for r in raeder: w.mab = minf(w.mab, Vector2(w.p.x, w.p.z).distance_to(r.q))
+	w.sperre = maxf(0.0, w.sperre - dt); w.schock = maxf(0.0, w.schock - dt); w.alarm = maxf(0.0, w.alarm - dt); w.vorgel = maxf(0.0, w.vorgel - dt); w.ausw_t = maxf(0.0, w.ausw_t - dt)
+	_denken(w, dt)
+	w.a_ist += (w.a - w.a_ist) * (1.0 - exp(-dt * (14.0 if w.a < w.a_ist else 6.0))); var v1 := w.v + w.a_ist * dt
+	if v1 <= 0.0 or v1 < .04 and w.a <= 0.0: w.s += minf(w.v * dt, w.v * w.v / maxf(-2.0 * w.a_ist, 1.0)); w.v = 0.0
+	else:
+		var ds := (w.v + v1) * .5 * dt; w.v = v1
+		if w.mab < 14.0:
+			var m := _vor_blech(w)
+			if ds > m: ds = maxf(0.0, m); w.v = 0.0; w.a_ist = 0.0; if w.sperre <= 0.0: w.sperre = 2.0; statistik.beruehrt += 1      # Stossstange am Moped: stehen bleiben, nie schieben
+		w.s += ds
+	if w.rueck > 0.0:                                                                             # ein Stueck zuruecksetzen, um am Stehenden vorbeizukommen
+		var zr := minf(w.rueck, 1.1 * dt); w.rueck -= zr
+		if w.v < .1 and w.s - w.hinten > 5.0 and _hinten_leer(w): w.s -= zr
+		else: w.rueck = 0.0
+	var l := netz.l[w.teil()]
+	while w.s >= l:
+		if w.pi + 1 >= w.pfad.size(): weg(w); return
+		w.s -= l; auf[w.teil()].erase(w); w.pi += 1; auf[w.teil()].append(w); l = netz.l[w.teil()]
+		_verlaengern(w)
+		_melden(w)
+		if w.frei == w.teil() or w.frei2 == w.teil(): w.frei = w.frei2 if w.frei2 != w.teil() else -1; w.frei2 = -1
+	var qz := signf(w.ausw - w.vers) * minf(4.4, w.v * .55) if w.ausw_t > 0.0 else clampf((w.vers_z - w.vers) * 2.6, -2.6, 2.6)      # Seitentempo: hoechstens so schraeg, wie die Raeder einschlagen
+	var qm := w.v * (.55 if w.ueber or w.ausw_t > 0.0 else .20); w.quer_v = move_toward(w.quer_v, clampf(qz, -qm, qm), dt * (30.0 if w.ausw_t > 0.0 else 7.0)); w.quer_v = clampf(w.quer_v, -qm, qm)
+	var qe := w.ausw if w.ausw_t > 0.0 else w.vers_z; if w.mab < 9.0 and w.quer_v != 0.0 and _seite_zu(w): w.quer_v = 0.0; qe = w.vers
+	var qd := w.quer_v * dt; w.vers = qe if absf(qe - w.vers) < absf(qd) and signf(qd) == signf(qe - w.vers) else w.vers + qd
+	w.stand = w.stand + dt if w.v < .3 and w.halt_t <= 0.0 else 0.0
+	# Bild: von da, wo er gerade zu sehen ist, bis zur neuen Stelle gleiten
+	w.xa = w.pose(_t); if w.anh: w.anh.xa = w.pose_anh(_t)
+	w.ta = _t; _stellen(w, dt); var z := Vector2i(floori(w.p.x / ZELLE), floori(w.p.z / ZELLE))
+	if z != w.zelle:
+		if _raster.has(w.zelle): _raster[w.zelle].erase(w)
+		w.zelle = z; if not _raster.has(z): _raster[z] = []
+		_raster[z].append(w)
+	var ab := minf(w.ab, w.mab); w.takt = .07 if w.mab < 45.0 else (.11 if ab < 90.0 else (.17 if ab < 160.0 else (.28 if ab < 280.0 else .42))); w.faellig = maxf(w.faellig + w.takt, _t + w.takt * .5)
+
+## Wagen in der Naehe (etwa 50 m), aus dem Raster, ein paarmal je Sekunde aufgefrischt
+func _nachbarn(w: Wagen) -> Array[Wagen]:
+	if _t < w.nahe_t: return w.nahe
+	w.nahe_t = _t + (.4 if w.ab < 150.0 else .8); w.nahe.clear()
+	for z in range(w.zelle.y - 1, w.zelle.y + 2): for x in range(w.zelle.x - 1, w.zelle.x + 2):
+		var l: Variant = _raster.get(Vector2i(x, z))
+		if l != null: for o: Wagen in l: if o != w and o.p.distance_squared_to(w.p) < 4225.0: w.nahe.append(o)
+	return w.nahe
+
 # ================================================================ Fahrer-Kopf
-func _idm(w: Wagen, vz: float, luft: float, vl: float) -> float:
+func _idm(w: Wagen, vz: float, luft: float, vl: float, zeit := 1.25, rest := 2.0) -> float:
 	var frei := 1.0 - pow(w.v / maxf(vz, .3), 4.0) if w.v <= vz else -minf(1.0, (w.v - vz) * .55) * 1.4
 	if luft > 400.0: return w.zug * frei
-	var s_ := 2.0 + maxf(0.0, w.v * 1.25 + w.v * (w.v - vl) / (2.0 * sqrt(w.zug * 2.2))); var g := maxf(luft, .15)
+	var s_ := rest + maxf(0.0, w.v * zeit + w.v * (w.v - vl) / (2.0 * sqrt(w.zug * 2.2))); var g := maxf(luft, .15)
 	return clampf(minf(w.zug * frei, w.zug * (frei if frei < 0.0 else 1.0) - w.zug * (s_ / g) * (s_ / g)), -8.5, w.zug)
 func _halten(w: Wagen, d: float) -> float:
 	if d < .25: return -4.0 if w.v > .05 else -1.0
@@ -241,7 +301,7 @@ func _denken(w: Wagen, dt: float) -> void:
 				if dx > bis_ or dx == bis_ and o.nr < w.nr: continue
 				var g := bis_ - dx - o.hinten - w.bug
 				if g < luft: luft = maxf(g, .3); vl = o.v; vorn = o.nr
-	var acc := _idm(w, vz, luft, vl)
+	var acc := _idm(w, vz, luft, vl, 1.25, 4.3 if luft < 14.0 and w.v < 6.0 and nz.scharf(cur, w.s, w.bug + 9.0) else 2.0)      # in der Haarnadel stehen die Ecken naeher beisammen
 	if luft < 7.0 and vl < .6: w.grund = vorn; w.grund_art = 1
 	# --- Engstelle: nur einer passt durch, wer zuerst da ist
 	d = -w.s; i = w.pi
@@ -260,13 +320,13 @@ func _denken(w: Wagen, dt: float) -> void:
 		d += netz.l[w.pfad[i]]; i += 1
 	# --- Einfaedeln: wer naeher an der Engstelle ist, faehrt zuerst; der andere laesst eine Luecke
 	d = netz.l[cur] - w.s; i = w.pi
-	while i < n and d < 190.0:
+	while _ist_bahn[cur] and i < n and d < 190.0:
 		var c := w.pfad[i]
 		if c >= sp and not (_zip[c] as PackedInt32Array).is_empty():
 			var zz: PackedInt32Array = _zip[c]
 			for j in range(0, zz.size(), 3):
 				var o2 := zz[j]; var mein := d - netz.l[c] + zz[j + 1]
-				for x: Wagen in auf[o2] + kommt[o2]:
+				for li: Array in [auf[o2], kommt[o2]]: for x: Wagen in li:
 					if x == w: continue
 					var dx := netz.l[o2] - x.s if x.teil() == o2 else _bis(x, o2) + netz.l[o2]; var sein := dx - netz.l[o2] + zz[j + 2]
 					var tw := mein / maxf(w.v, 4.0); var tx := sein / maxf(x.v, 4.0)
@@ -321,8 +381,8 @@ func _denken(w: Wagen, dt: float) -> void:
 			var ab := netz.l[cur] - w.s - o.s - w.bug - o.bug
 			if ab > -4.0 and ab < 20.0 + (w.v + o.v) * 3.2: w.weich = maxf(w.weich, .7); acc = minf(acc, _halten(w, maxf(.5, (ab - 6.0) * w.v / maxf(w.v + o.v, 1.0))))
 	# --- Mopeds, Streife, Fussgaenger
-	if w.ab < 330.0 or not hindernisse.is_empty(): acc = minf(acc, _im_weg(w, dt, look))
-	if w.schock > 0.0: acc = minf(acc, -6.5)
+	acc = minf(acc, _im_weg(w, dt, look))
+	if w.schock > 0.0 or w.sperre > 0.0: acc = minf(acc, -6.5)
 	w.a = acc; w.wunsch = vz
 	if w.v < .4 and steht_vor: w.warte += dt
 	elif w.v > 1.5: w.warte = 0.0
@@ -348,8 +408,9 @@ func _denken(w: Wagen, dt: float) -> void:
 ## Tastet den eigenen Weg bis zum Bremspunkt ab und haelt vor fremdem Blech, das hineinragt
 func _quer(w: Wagen, kreuzung: bool) -> float:
 	var p2 := Vector2(w.p.x, w.p.z); var acc := 99.0; var re := Vector2(-w.h.y, w.h.x); var weit := w.v * w.v / 7.0 + 2.0; var bahn := PackedVector2Array(); var r := w.breit * .5 + (.35 if w.bug + w.heck > 8.0 else 0.0)
-	for o in wagen:
-		if o == w or absf(o.p.x - w.p.x) > 45.0 or absf(o.p.z - w.p.z) > 45.0 or absf(o.p.y - w.p.y) > 3.5: continue
+	var kreis := minf(45.0, weit + w.bug + 20.0); kreis *= kreis
+	for o in _nachbarn(w):
+		if o.p.distance_squared_to(w.p) > (kreis if o.hinten < 6.0 else 2025.0) or o.tot or absf(o.p.y - w.p.y) > 3.5: continue
 		var q := Vector2(o.p.x, o.p.z) - p2; var vor := q.dot(w.h)
 		if vor < -4.0: continue
 		if o.breit + w.breit > 4.1 and o.h.dot(w.h) < (-.5 if w.breit < 2.2 else -.15) and absf(q.dot(re)) < (7.0 if w.breit < 2.2 else 12.0): w.weich = .55 if w.breit < 2.2 else .35
@@ -377,22 +438,29 @@ func _quer(w: Wagen, kreuzung: bool) -> float:
 
 ## Seitlicher Versatz fuer lange Wagen: nur so weit, wie die Hauswaende es zulassen, und weg von der Wand, wenn sie zu nahe kommt (vorn, hinten und unter dem Wagen gemessen)
 func _wand_klemme(w: Wagen, z: float) -> float:
+	if _t > w.kl_t: w.kl_t = _t + .18; w.kl = _wand_luft(w)
+	var rl := w.kl.x; var li := w.kl.y; return (rl - li) * .5 if rl + li < 0.0 else clampf(z, -li, rl)
+var _wand_merk := {}
+func _wand_am(t: int, k: int) -> Vector2:          ## Luft zur Wand rechts und links an einem Spurpunkt, einmal gemessen und gemerkt
+	var s := t * 8192 + k
+	if not _wand_merk.has(s):
+		var p := netz.flach(t, k); var ri := netz.richtung(t, k / netz._st[t]); var rq := Vector2(-ri.y, ri.x); _wand_merk[s] = nz.wand_beide(p, rq)
+	return _wand_merk[s]
+func _wand_luft(w: Wagen) -> Vector2:
 	var re := Vector2(-w.h.y, w.h.x); var m := Vector2(w.p.x, w.p.z) - re * w.vers; var li := 9.0; var rl := 9.0
 	for u: float in [-w.heck, -w.heck * .5, 0.0, w.bug * .5, w.bug]:
 		var p := m + w.h * u
-		if nz.haus_nah(p): rl = minf(rl, nz.wand_rechts(p, re)); li = minf(li, nz.wand_rechts(p, -re))
+		if nz.haus_nah(p): var wb := nz.wand_beide(p, re); rl = minf(rl, wb.x); li = minf(li, wb.y)
 	if w.anh:                                                                                    # solange der Auflieger noch an der Wand entlang laeuft, bleibt auch die Zugmaschine drueben
 		var ra := Vector2(-w.anh.h.y, w.anh.h.x)
 		for u: float in [-2.5, 0.0, 3.0, 6.0]:
 			var p := w.anh.q + w.anh.h * u
-			if nz.haus_nah(p): rl = minf(rl, nz.wand_rechts(p, ra) + w.vers); li = minf(li, nz.wand_rechts(p, -ra) - w.vers)
+			if nz.haus_nah(p): var wb := nz.wand_beide(p, ra); rl = minf(rl, wb.x + w.vers); li = minf(li, wb.y - w.vers)
 	var i := w.pi; var d := -w.s                                                                 # und voraus auf dem Weg, damit er rechtzeitig hinueberzieht
 	for u: float in [2.5, 5.0, 7.5, 10.0, 12.5, 15.0]:
 		while i < w.pfad.size() - 1 and u - d > netz.l[w.pfad[i]]: d += netz.l[w.pfad[i]]; i += 1
-		var t := w.pfad[i]; var p := netz.flach(t, int((u - d) * netz._st[t]))
-		if nz.haus_nah(p): var ri := netz.richtung(t, u - d); var rq := Vector2(-ri.y, ri.x); rl = minf(rl, nz.wand_rechts(p, rq) + .1); li = minf(li, nz.wand_rechts(p, -rq) + .1)
-	rl -= w.breit * .5 + .3; li -= w.breit * .5 + .3
-	return (rl - li) * .5 if rl + li < 0.0 else clampf(z, -li, rl)
+		var t := w.pfad[i]; var wa := _wand_am(t, clampi(int((u - d) * netz._st[t]), 0, netz._n[t] - 1)); rl = minf(rl, wa.x + .1); li = minf(li, wa.y + .1)
+	return Vector2(rl - w.breit * .5 - .3, li - w.breit * .5 - .3)
 
 func _im_zip(c: int, o: int) -> bool:
 	var z: PackedInt32Array = _zip[c]
@@ -423,7 +491,9 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 			for x: Wagen in auf[netz.nach[ge]]: if x != w and x.s - x.hinten < 1.0 and (x.v > .3 or w.vorgel <= 0.0): return _nein(w, x)
 		var gz := nz.gegen(netz, ziel) if absf(netz.winkel[c]) > 40.0 else -1                      # zwei Lange kommen direkt hinter der Ecke nicht aneinander vorbei
 		if gz >= 0: for x: Wagen in auf[gz]: if x.bug + x.hinten > 9.0 and x.s + x.bug > netz.l[gz] - 28.0 - x.v * 4.0 and not (x.v < .3 and w.vorgel > 0.0): return _nein(w, x)
-	if not _lange.is_empty():
+	var langer := false
+	for x in _lange: if x != w and x.p.distance_squared_to(w.p) < 4900.0: langer = true; break
+	if langer:
 		for ge in nz.gegenueber(netz, c, false):
 			for l: Array in [auf[ge], kommt[ge], auf[netz.nach[ge]]]:
 				for x: Wagen in l: if x != w and x.bug + x.hinten > 9.0 and not (x.v < .3 and w.vorgel > 0.0) and (l == auf[ge] or l == kommt[ge] and (x.frei == ge or x.frei2 == ge) or l == auf[netz.nach[ge]] and x.s < x.hinten + 1.0): return _nein(w, x)
@@ -437,10 +507,11 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 	if tief < 2 and not ring and nz.ring_ein[c] < 0 and netz.l[ziel] < lang + 3.0:
 		var k := w.pfad.find(c, w.pi)
 		if k >= 0 and k + 2 < w.pfad.size() and not (netz.kf[w.pfad[k + 2]] as Array).is_empty() and not _darf(w, w.pfad[k + 2], d + netz.l[c] + netz.l[ziel], tief + 1): return false
-	var vm := maxf(minf(netz.tempo(c, netz.l[c] * .5) * w.stil, w.vmax), 2.5); var zieh := w.zug * .75
+	var vm := maxf(minf(netz.tempo(c, netz.l[c] * .5) * w.stil, w.vmax), 2.5); var zieh := w.zug * .75; var gast := false; var p2 := Vector2(w.p.x, w.p.z)
+	for g: Dictionary in _gaeste: if (g.p as Vector2).distance_squared_to(p2) < 22500.0: gast = true; break
 	for f: PackedFloat32Array in netz.kf[c]:
 		var o := int(f[0])
-		if f[5] >= 0.0 and _im_zip(c, o): continue
+		if not gast and not langer and (auf[o] as Array).is_empty() and (kommt[o] as Array).is_empty() and (auf[netz.nach[o]] as Array).is_empty() or f[5] >= 0.0 and _im_zip(c, o): continue
 		var ich: float = maxf(d + f[2] + lang, .1); var t1 := maxf(0.0, vm - w.v) / zieh; var w1 := (w.v + vm) * .5 * t1; var tb := t1 + (ich - w1) / vm if w1 < ich else (-w.v + sqrt(w.v * w.v + 2.0 * zieh * ich)) / zieh; var hin_ := maxf(0.0, d + f[1]); var ta := hin_ / w.v if w.v >= vm else (sqrt(w.v * w.v + 2.0 * zieh * hin_) - w.v) / zieh
 		for x: Wagen in auf[o]:
 			if x == w or x.s - x.hinten > f[4] + .6: continue
@@ -454,7 +525,7 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 			if x == w or x.pi < 1 or x.pfad[x.pi - 1] != o or netz.nach[o] == ziel: continue
 			var rest := f[4] + x.hinten - x.s - netz.l[o]
 			if rest > -.6 and (x.v < 2.5 or ta < rest / x.v + .8): return _nein(w, x)
-		for x in _lange:                                                                          # Sattelzug oder Bus: das Ende kann noch zwei Kreuzungen weiter hinten sein
+		if langer: for x in _lange:                                                               # Sattelzug oder Bus: das Ende kann noch zwei Kreuzungen weiter hinten sein
 			if x == w or absf(x.p.x - w.p.x) + absf(x.p.z - w.p.z) > 60.0: continue
 			var hin := x.s; var j := x.pi - 1
 			while j >= 0 and hin < x.hinten + 1.0:
@@ -474,13 +545,18 @@ func _darf(w: Wagen, c: int, d: float, tief := 0) -> bool:
 				if x.v < .5 and (x.warte > .3 or geduld): continue                                 # der wartet selbst
 				var weg_ := _bis(x, o) + f[3] - x.bug; var vx := maxf(x.v, 2.0) if x.a <= .2 else maxf(x.v, 2.0) * .5 + minf(x.wunsch, x.v + 5.0) * .5; var tx := weg_ / vx; var tr := (weg_ + f[4] - f[3] + x.bug + x.hinten) / minf(vx, maxf((x.v + netz.tempo(o, netz.l[o] * .5)) * .5, 2.0))
 				if tx < (tb + 1.1 + dahin * maxf(0.0, x.v - 5.0)) * eng and tr > ta - (1.4 if netz.nach[o] == ziel else .6):         # in dieselbe Strasse: nicht knapp hinter ihm, er koennte bremsen
-					if w.warte > 5.0 and w.warte > 10.0 - 2.0 * _hinter_mir(w): _bitten(w, c)
+					if w.warte > 2.0 and w.warte > 10.0 - 2.6 * _hinter_mir(w): _bitten(w, c)
 					return _nein(w, x)
-			for g: Dictionary in _gaeste:
-				if int(g.spur) != netz.von[o] or float(g.tempo) < 1.5: continue
-				if (netz.l[g.spur] - float(g.s) + f[3]) / float(g.tempo) < tb + 1.4: w.grund = -2; w.grund_art = 2; return false
+			if gast: for g: Dictionary in _gaeste:
+				if float(g.tempo) < 1.2 or not (g.wege as Dictionary).has(o): continue
+				if (float(g.wege[o]) + f[3]) / float(g.tempo) < tb + 1.6: w.grund = -2; w.grund_art = 2; return false
+		else:                                                                                      # er muesste warten, kommt aber ungebremst oder ist schon drauf: lieber stehen bleiben
+			if gast: for g: Dictionary in _gaeste:
+				if float(g.tempo) < 3.0 or g.sonder or not (g.wege as Dictionary).has(o): continue
+				var weit_ := float(g.wege[o]) + f[3]
+				if weit_ < 3.0 + float(g.tempo) * float(g.tempo) / 11.0 and weit_ / float(g.tempo) < tb + .5: w.grund = -2; w.grund_art = 2; return false
 	# Blaulicht hat immer Vorfahrt
-	for g: Dictionary in _gaeste:
+	if gast: for g: Dictionary in _gaeste:
 		if not g.sonder or float(g.tempo) < 3.0 or int(g.spur) == netz.von[c]: continue
 		var q := netz.flach(c, netz._n[c] / 2) - (g.p as Vector2); var ab := q.length()
 		if ab < 12.0 + float(g.tempo) * 3.0 and q.dot(g.h) > ab * .6: w.grund = -2; w.grund_art = 2; return false
@@ -603,104 +679,294 @@ func _halt_luft(h: Array) -> float:
 	return _gassen[k]
 
 # ================================================================ Mopeds, Streife, Fussgaenger
+## Der Spieler wird in jedem Schritt gelesen, Mitspieler, Streife und Leute auf der Fahrbahn 20-mal je Sekunde. Wo auf dem Netz die Mopeds sind und wohin sie gleich koennen: 5-mal je Sekunde.
 func _spieler_lesen(dt: float) -> void:
-	hindernisse.clear(); _sp_t -= dt; var neu := _sp_t <= 0.0
-	if neu: _sp_t = .2; _gaeste.clear()
-	var b: Node3D = Game.player if Game.player and is_instance_valid(Game.player) else null
+	var b: Node3D = Game.player if Game.player and is_instance_valid(Game.player) else null; var da := false
 	if b and b.is_inside_tree() and b.get("st") != null:
-		var st: Object = b.st; var q: Vector3 = st.transform.origin if st.get("transform") != null else b.global_position; var ve: Vector3 = st.velocity; var v2 := Vector2(ve.x, ve.z)
+		var st: Object = b.st; var xf: Transform3D = st.transform; da = true
+		_rad_lesen(_ich, xf, st.velocity, bool(st.get("crashed")), dt); _ich.ich = true; _ich.knoten = b
 		if spieler.is_empty(): spieler = {spur = -1, s = 0.0, wild = 0.0, reihe = false}
-		var vorn := Vector2(-st.transform.basis.z.x, -st.transform.basis.z.z).normalized(); spieler.p = Vector2(q.x, q.z); spieler.v = v2; spieler.y = q.y; spieler.tempo = v2.length()
-		# Wheelie oder Schlangenlinie: Autos bleiben hinten und ueberholen nicht
-		var nase: float = -st.transform.basis.z.y - (ve.y / maxf(spieler.tempo, 3.0)); spieler.wild = maxf(0.0, float(spieler.wild) - dt)
-		if nase > .17 and spieler.tempo > 1.5 or absf(v2.dot(Vector2(-vorn.y, vorn.x))) > 1.4: spieler.wild = 2.5
-		if neu:
-			var ri := v2.normalized() if spieler.tempo > 1.0 else vorn; var g := _gast(spieler.p, ri, spieler.tempo, false); spieler.spur = g.spur; spieler.s = g.s; spieler.reihe = g.reihe
-			if spieler.has("quer_p"): var se: float = absf(((spieler.p as Vector2) - (spieler.quer_p as Vector2)).dot(Vector2(-ri.y, ri.x))); if se > .28 and se < 4.0 and spieler.tempo > 2.0: spieler.wild = maxf(spieler.wild, 1.6)
-			spieler.quer_p = spieler.p
-		hindernisse.append([spieler.p, v2, .75 if not st.get("crashed") else 1.3, q.y, 0, spieler.reihe, float(spieler.wild) > 0.0])
-	else: spieler = {}
-	for m in get_tree().get_nodes_in_group("mitspieler") if is_inside_tree() else []:
-		if not m is Node3D: continue
-		var ve: Vector3 = m.get_meta("velocity", Vector3.ZERO); var p2 := Vector2(m.global_position.x, m.global_position.z); var v2 := Vector2(ve.x, ve.z)
-		if neu: m.set_meta("reihe", _gast(p2, v2.normalized() if v2.length() > 1.0 else Vector2(-m.global_basis.z.x, -m.global_basis.z.z).normalized(), v2.length(), false).reihe)
-		hindernisse.append([p2, v2, .75, m.global_position.y, 0, m.get_meta("reihe", false), false])
+		spieler.p = _ich.q; spieler.v = _ich.ve; spieler.y = _ich.y; spieler.tempo = _ich.tempo; spieler.wild = _ich.wild
+	elif not spieler.is_empty(): spieler = {}
+	_sp_t -= dt; _hind_t -= dt; var neu := _sp_t <= 0.0
+	if _hind_t > 0.0 and not neu and hindernisse.is_empty() != da: return
+	var dh := .05 - _hind_t; _hind_t = .05; hindernisse.clear(); raeder.clear()
+	if neu: _sp_t = .2; _gaeste.clear(); if is_inside_tree(): _andere = get_tree().get_nodes_in_group("mitspieler")
+	if da: raeder.append(_ich)
+	for m in _andere:
+		if not is_instance_valid(m) or not m is Node3D: continue
+		if not m.has_meta("rad"): m.set_meta("rad", Rad.new())
+		var r: Rad = m.get_meta("rad"); r.knoten = m; _rad_lesen(r, m.global_transform, m.get_meta("velocity", Vector3.ZERO), false, dh); raeder.append(r)
+	for r in raeder:
+		if neu: _einordnen(r)
+		hindernisse.append([r.q, r.ve, .75 if not r.sturz else 1.3, r.y, 0, r.reihe, r.wild > 0.0])
+	if da: spieler.spur = _ich.spur; spieler.s = _ich.s; spieler.reihe = _ich.reihe
 	if streife: for x: Node3D in streife.wagen:
 		var h: Vector2 = x.h; var art := 2 if x.sonder else 1
-		if neu: x.set_meta("reihe", _gast(x.p + h * 1.3, h, absf(float(x.v)), x.sonder).reihe)
+		if x.get("fern") == true: continue                                                             # unsichtbar weit weg: stoert niemanden
+		if neu:                                                                                        # letzte Spur merken: sonst ist die Streife mitten auf der Kreuzung unsichtbar
+			var sp := int(x.get_meta("letzte", -1)); var g := _gast(x.p + h * 1.3, h, absf(float(x.v)), x.sonder, sp); x.set_meta("reihe", g.reihe)
+			if int(g.spur) >= 0 and not netz.teile[g.spur].j: x.set_meta("letzte", g.spur); x.set_meta("letzte_t", _t)
+			elif sp >= 0 and _t - float(x.get_meta("letzte_t", 0.0)) > 6.0: x.set_meta("letzte", -1)
 		for u: float in [-.2, 1.3, 2.8]: hindernisse.append([x.p + h * u, h * float(x.v), 1.0, x.y, art, x.get_meta("reihe", false), false])
 	for f: Array in fuss: hindernisse.append([f[0], f[1], .45, f[2], 3, false, false])
 
-## Moped oder Streife auf dem Spurnetz einordnen. reihe = steht oder faehrt in der Schlange, vor einer Kreuzung oder an der Ampel: da wird nicht ueberholt
-func _gast(p: Vector2, ri: Vector2, tempo: float, sonder: bool) -> Dictionary:
-	var n := netz.naechste_spur(p, ri, 5.0, true); var g := {p = p, h = ri, tempo = tempo, sonder = sonder, spur = -1, s = 0.0, reihe = false}
+func _rad_lesen(r: Rad, xf: Transform3D, ve: Vector3, sturz: bool, dt: float) -> void:
+	var q := Vector2(xf.origin.x, xf.origin.z); var v2 := Vector2(ve.x, ve.z); var vorn := Vector2(-xf.basis.z.x, -xf.basis.z.z)
+	if r.zuletzt >= 0.0 and q.distance_to(r.q) > 12.0 + v2.length() * dt * 3.0: _versetzt(q)
+	r.zuletzt = _t; r.q = q; r.ve = v2; r.y = xf.origin.y; r.tempo = v2.length(); vorn = vorn.normalized() if vorn.length_squared() > .01 else r.h
+	r.dreh = lerpf(r.dreh, clampf(r.h.angle_to(vorn) / maxf(dt, .001), -2.0, 2.0) if r.tempo > 1.0 else 0.0, minf(1.0, dt * 5.0)); r.h = vorn
+	if sturz: r.sturz_t = _t
+	r.sturz = sturz; r.steht = r.steht + dt if r.tempo < .6 else 0.0; r.wild = maxf(0.0, r.wild - dt)
+	# Wheelie oder Schlangenlinie: Autos bleiben hinten und ueberholen nicht
+	if -xf.basis.z.y - ve.y / maxf(r.tempo, 3.0) > .17 and r.tempo > 1.5 or r.tempo > 2.0 and absf(v2.dot(Vector2(-vorn.y, vorn.x))) > 1.4: r.wild = 2.5
+## Das Moped ist ploetzlich woanders (Abschlepper, Speicherstand): wer gerade darauf zufaehrt, ist langsam genug, um noch anzuhalten
+func _versetzt(q: Vector2) -> void:
+	for w in wagen:
+		var e := q - Vector2(w.p.x, w.p.z); var d := e.length()
+		if d < 60.0 and e.dot(w.h) > 0.0: w.v = minf(w.v, sqrt(maxf(0.0, 9.0 * (d - w.bug - 3.0))))
+
+## Wo ist das Moped auf dem Spurnetz, und welche Abzweige kann es gleich nehmen?
+func _einordnen(r: Rad) -> void:
+	var ri := r.ve / r.tempo if r.tempo > 1.0 and r.ve.dot(r.h) > 0.0 else r.h; var alt := r.ab; var g := _gast(r.q, ri, r.tempo, false, r.letzte)
+	if r.ich and props and r.spur >= 0 and r.spur < netz.spuren and _amp_i[r.spur] >= 0 and r.tempo > 2.0 and r.s < _amp_s[r.spur]:       # ueber die Haltelinie, obwohl Rot ist
+		if (g.spur == r.spur and g.s >= _amp_s[r.spur] or g.spur != r.spur and _amp_s[r.spur] - r.s < 9.0) and int(props.signal_state(_amp_i[r.spur])) == ROT: vorfall.emit("rot", null)
+	r.spur = g.spur; r.s = g.s; r.reihe = g.reihe; r.wege = g.wege; r.ab = g.ab; r.auf_linie = g.spur >= 0 and absf(r.ab) < 1.35 and float(g.gleich) > .96
+	if r.spur >= 0:
+		if r.letzte == r.spur and r.tempo > 2.0 and absf(r.ab - alt) > .28 and absf(r.ab - alt) < 3.0: r.wild = maxf(r.wild, 1.6)
+		r.letzte = r.spur; r.letzte_t = _t
+	elif _t - r.letzte_t > 6.0: r.letzte = -1
+	# Wie lange schon auf der Gegenspur?
+	var fa := false
+	if r.tempo > 3.0 and absf(r.dreh) < .7 and (r.spur < 0 or absf(r.ab) > 1.5): var o := netz.naechste_spur(r.q, -ri, 1.3, true); fa = not o.is_empty() and ri.dot(o.dir) < -.9 and int(o.id) < netz.spuren
+	r.falsch = r.falsch + .2 if fa else 0.0
+## Moped oder Streife auf dem Spurnetz einordnen. reihe = steht oder faehrt in der Schlange, vor einer Kreuzung oder an der Ampel: da wird nicht ueberholt. wege: Abzweig -> Meter bis dahin
+func _gast(p: Vector2, ri: Vector2, tempo: float, sonder: bool, letzte := -1) -> Dictionary:
+	var n := netz.naechste_spur(p, ri, 5.0, true); var w := {}; var g := {p = p, h = ri, tempo = tempo, sonder = sonder, spur = -1, s = 0.0, reihe = false, wege = w, ab = 0.0, gleich = 0.0}
 	if not n.is_empty() and ri.dot(n.dir) > .3:
-		g.spur = n.id; g.s = n.s; var rest := netz.l[n.id] - float(n.s)
+		g.spur = n.id; g.s = n.s; g.ab = float(n.d) * float(n.seite); g.gleich = ri.dot(n.dir); var rest := netz.l[n.id] - float(n.s)
 		if rest < 22.0: for c in netz.nx[n.id]: if not (netz.kf[c] as Array).is_empty() or nz.ring_ein[c] >= 0: g.reihe = true
 		if netz.teile[n.id].j or _amp_i[n.id] >= 0 and rest < 40.0: g.reihe = true
 		for o: Wagen in auf[n.id]: if o.s > float(n.s) and o.s - o.hinten - float(n.s) < 12.0 + tempo and o.v < tempo + 2.0 and o.v < 6.0: g.reihe = true
+		if rest < 90.0: for c in netz.nx[n.id]:
+			w[c] = rest; var z := netz.nach[c]; var bis := rest + netz.l[c] + netz.l[z]
+			if bis < 90.0: for c2 in netz.nx[z]: if not w.has(c2): w[c2] = bis
+	if letzte >= 0: for c in netz.nx[letzte]:                                                      # gerade mitten auf der Kreuzung
+		var bd := 9.0; var bk := -1; var k := 0; var m: int = netz._n[c]; var sc := maxi(1, m / 8)
+		while k < m:
+			var d := netz.flach(c, k).distance_squared_to(p); k += sc
+			if d < bd: bd = d; bk = k - sc
+		if bk > 0 and bk < m - 2 and ri.dot(netz.richtung(c, bk / netz._st[c])) > .2: w[c] = -bk / netz._st[c]; g.reihe = true
+	var z0 := Vector2i(floori(p.x / ZELLE), floori(p.y / ZELLE))
+	for z in range(z0.y - 1, z0.y + 2): for x in range(z0.x - 1, z0.x + 2):                            # steht vor ihm Blech, kann es nicht weg
+		var li: Variant = _raster.get(Vector2i(x, z))
+		if li != null: for o: Wagen in li: var e := Vector2(o.p.x, o.p.z) - p; var vor := e.dot(ri); if o.v < 2.0 and vor > 0.0 and vor < 11.0 and absf(e.dot(Vector2(-ri.y, ri.x))) < 2.2: g.reihe = true
 	_gaeste.append(g); return g
 
+## Der Weg, den der Wagen mit seiner Nase nimmt: Punkte ab Wagenmitte, zwei Meter auseinander (ferner vier)
+func _bahn(w: Wagen, weit: float) -> void:
+	if _b_wer == w.nr and _b_t == _t and _b_weit >= weit: return
+	_b_wer = w.nr; _b_t = _t; _b_weit = weit; _bz = 0; var i := w.pi; var u := 0.0; var s := w.s; var n := w.pfad.size(); var l := netz.l[w.pfad[i]]
+	while _bz < 48 and u < weit:
+		while s > l and i + 1 < n: s -= l; i += 1; l = netz.l[w.pfad[i]]
+		if s > l: break
+		var t := w.pfad[i]; var x := s * netz._st[t]; var k := mini(int(x), netz._n[t] - 2); var a := netz.flach(t, k); var ab := netz.flach(t, k + 1) - a; var r := ab.normalized()
+		_bu[_bz] = u; _bp[_bz] = a + ab * minf(x - k, 1.0); _br[_bz] = r; _bz += 1; var sch := 2.0 if u < 26.0 else 4.0; u += sch; s += sch
+var _lx := 0.0; var _ly := 0.0; var _lr := Vector2.ZERO; var _lk := 0
+## Wo liegt p auf diesem Weg? _lx = Meter voraus, _ly = Meter rechts der Fahrlinie, _lr = Fahrtrichtung dort. ab_k: Suche nur in der Naehe des letzten Treffers
+func _lage(p: Vector2) -> float:
+	var bd := 1.0e9; var bk := 0
+	for k in _bz: var d := _bp[k].distance_squared_to(p); if d < bd: bd = d; bk = k
+	var e := p - _bp[bk]; _lr = _br[bk]; _lk = bk; _lx = _bu[bk] + e.dot(_lr); _ly = e.dot(Vector2(-_lr.y, _lr.x)); return bd
+
+## Moped als Kapsel (1,7 m lang) im Rahmen des Wagens: wie weit darf der Wagen noch vor, bis Blech an Reifen kommt?
+func _vor_blech(w: Wagen) -> float:
+	var m := 99.0; var p2 := Vector2(w.p.x, w.p.z); var re := Vector2(-w.h.y, w.h.x); var halb := w.breit * .5
+	for r in raeder:
+		if absf(r.y - w.p.y) > 2.0 or r.q.distance_squared_to(p2) > 225.0: continue
+		for u: float in [-.62, 0.0, .62]:
+			var e := r.q + r.h * u - p2; var x := e.dot(w.h)
+			if absf(e.dot(re)) < halb + .26 and x > 0.0: m = minf(m, x - w.bug - .34)
+	return m
+## Steht oder faehrt auf der Seite, zu der ich gerade rutsche, ein Moped dicht neben mir?
+func _seite_zu(w: Wagen) -> bool:
+	var re := Vector2(-w.h.y, w.h.x)
+	for r in raeder:
+		var e := r.q - Vector2(w.p.x, w.p.z); var y := e.dot(re) * signf(w.quer_v); var x := e.dot(w.h)
+		if y > 0.0 and y < w.breit * .5 + .85 and x < w.bug + .9 and x > -w.hinten - 1.2 and absf(r.y - w.p.y) < 2.0: return true
+	return false
+func _hinten_leer(w: Wagen) -> bool:
+	var p2 := Vector2(w.p.x, w.p.z)
+	for r in raeder: var e := r.q - p2; if e.dot(w.h) < 0.0 and e.dot(w.h) > -w.hinten - 5.0 and absf(e.dot(Vector2(-w.h.y, w.h.x))) < 2.5: return false
+	for o in _nachbarn(w): var e := Vector2(o.p.x, o.p.z) - p2; if not o.tot and e.dot(w.h) < 0.0 and e.length() < w.hinten + o.bug + 3.5: return false
+	return true
+
 func _im_weg(w: Wagen, dt: float, look: float) -> float:
-	var acc := 99.0; var p2 := Vector2(w.p.x, w.p.z); var re := Vector2(-w.h.y, w.h.x); var halb := w.breit * .5; var ziel := 0.0; var platz := false; var haelt_auf := false; var dran := false
+	var acc := 99.0; var p2 := Vector2(w.p.x, w.p.z); var fh := w.fh; var re := Vector2(-fh.y, fh.x); var halb := w.breit * .5; var platz := false; _z = 0.0; _dran = false; _haelt = false; _folge = false
+	for r in raeder: acc = minf(acc, _wache(w, r, dt, look))
 	for o: Array in hindernisse:
+		var art := int(o[4])
+		if art == 0: continue
 		var q: Vector2 = o[0] - p2; var dl := q.length_squared(); var weit := look + 14.0
 		if dl > weit * weit or absf(float(o[3]) - w.p.y) > 4.0: continue
-		var vor := q.dot(w.h); var ov: Vector2 = o[1]; var art := int(o[4]); var rad := float(o[2])
-		if art == 2 and vor < 4.0 and vor > -75.0 and absf(q.dot(re)) < 9.0 and ov.dot(w.h) > 4.0: platz = true; continue      # Martinshorn von hinten: Platz machen
-		if art == 2 and vor > 0.0 and vor < 60.0 and ov.dot(w.h) < -4.0: ziel = maxf(ziel, .6); acc = minf(acc, _idm(w, 8.0, 999.0, 0.0))      # kommt mit Blaulicht entgegen: rechts halten, langsamer
-		var laengs := ov.dot(w.h)
+		var vor := q.dot(fh); var ov: Vector2 = o[1]; var rad := float(o[2])
+		if art == 2 and vor < 4.0 and vor > -75.0 and absf(q.dot(re)) < 9.0 and ov.dot(fh) > 4.0: platz = true; continue      # Martinshorn von hinten: Platz machen
+		if art == 2 and vor > 0.0 and vor < 60.0 and ov.dot(fh) < -4.0: _z = maxf(_z, .6); acc = minf(acc, _idm(w, 8.0, 999.0, 0.0))      # kommt mit Blaulicht entgegen: rechts halten, langsamer
+		var laengs := ov.dot(fh)
 		if w.ueber and art != 3 and vor > -w.hinten - 4.5 - maxf(0.0, laengs) * .35 and vor <= -.5 and absf(q.dot(re)) < 6.0:      # daneben oder knapp vorbei: erst mit Abstand wieder einscheren
-			dran = true; ziel = minf(ziel, w.vers + q.dot(re) - (halb + rad + .95) if vor > -w.hinten - 1.0 else w.vers); continue
-		if w.breit > 2.2 and art != 3 and laengs < -1.0 and vor > 0.0 and vor < 45.0 and absf(q.dot(re)) < 7.0: ziel = maxf(ziel, _wand_klemme(w, .45))      # Bus und Sattelzug halten sich bei Gegenverkehr rechts
-		if vor < -w.hinten or (vor < -.5 and art != 0): continue
-		# Weg vor dem Wagen abtasten (die Strasse ist krumm)
-		var x := vor; var y := q.dot(re)
+			_dran = true; _z = minf(_z, w.vers + q.dot(re) - (halb + rad + .95) if vor > -w.hinten - 1.0 else w.vers); continue
+		if w.breit > 2.2 and art != 3 and laengs < -1.0 and vor > 0.0 and vor < 45.0 and absf(q.dot(re)) < 7.0: _z = maxf(_z, _wand_klemme(w, .45))      # Bus und Sattelzug halten sich bei Gegenverkehr rechts
+		if vor < -.5: continue
+		var x := vor; var y := q.dot(re) + w.vers
 		if vor > 9.0:
-			var bd := 1.0e9; var u := 6.0; var d := netz.l[w.teil()] - w.s; var i := w.pi
-			while u < weit:
-				while u > d and i + 1 < w.pfad.size(): i += 1; d += netz.l[w.pfad[i]]
-				if u > d: break
-				var sl := u - d + netz.l[w.pfad[i]]; var c := netz.flach(w.pfad[i], int(sl * netz._st[w.pfad[i]])); var e: Vector2 = (o[0] as Vector2) - c; var l2 := e.length_squared()
-				if l2 < bd: var ri := netz.richtung(w.pfad[i], sl); bd = l2; x = u + e.dot(ri); y = e.dot(Vector2(-ri.y, ri.x)); laengs = ov.dot(ri)
-				u += 5.0
-			if bd > 90.0: continue
-		else: y += w.vers                                                                       # beide Faelle: y = Abstand von der Fahrlinie
+			_bahn(w, weit)
+			if _lage(o[0]) > 90.0: continue
+			x = _lx; y = _ly; laengs = ov.dot(_lr)
 		var luft := x - w.bug - rad; var quer := y - w.vers; var eng := halb + rad + .22
+		if art != 3 and not w.ueber and w.v > .8 and luft > .3 and absf(quer) > eng and absf(quer) < 14.0:      # Streife rollt quer in meine Bahn: rechtzeitig langsamer, nicht erst wenn sie darin steht
+			var qs := ov.dot(Vector2(-_lr.y, _lr.x) if vor > 9.0 else re)
+			if qs * quer < 0.0 and absf(qs) > .5:
+				var t0 := (absf(quer) - eng) / absf(qs); var t1 := (absf(quer) + eng + 3.0) / absf(qs)      # so lange ist meine Bahn belegt
+				if t0 < 3.2 and w.v * t1 > luft - .5 and maxf(0.0, w.v * t0 - w.bug - w.hinten) < luft + 2.0 * rad: acc = minf(acc, _idm(w, 60.0, maxf(luft - 1.8, .1), maxf(0.0, laengs)))
 		if absf(quer) > eng + 1.9 and art != 3 and not w.ueber: continue
 		if art == 3: eng += .9
-		if o[6]: eng += .55                                                                      # faehrt Schlangenlinien oder auf dem Hinterrad: mehr Platz lassen
 		if luft < -.6 or absf(quer) >= eng:
-			if absf(quer) < eng + .5 and luft > -w.hinten and luft < 22.0 and not w.ueber: ziel = -signf(quer) * .30; acc = minf(acc, _idm(w, 7.0 + absf(quer) * 3.0, 999.0, 0.0)) if art == 0 and laengs < -1.0 else acc      # eng, aber es passt: etwas zur Seite
+			if absf(quer) < eng + .5 and luft > -w.hinten and luft < 22.0 and not w.ueber: _z = -signf(quer) * .30      # eng, aber es passt: etwas zur Seite
 			if not w.ueber or luft > 30.0 or luft < -w.hinten - w.bug: continue
 		if laengs < -1.2 and not w.ueber:                                                        # kommt mir auf meiner Spur entgegen: bremsen, hoechstens an den rechten Rand, nie in die Gegenspur
-			var t := maxf(luft, .1) / (w.v - laengs)
-			if t < 3.4: acc = minf(acc, -7.5); ziel = .85 if quer < .5 else -.25; _hupen(w, 2.2)
+			if maxf(luft, .1) / (w.v - laengs) < 3.4: acc = minf(acc, -7.5); _z = .85 if quer < .5 else -.25
 			else: acc = minf(acc, -2.0)
 			continue
-		var g := _idm(w, 60.0, maxf(luft - (3.5 if o[6] else (.6 if o[5] or art == 3 or laengs > 4.0 else 1.9)), .1), maxf(0.0, laengs))      # hinter einem Stehenden Platz zum Ausscheren lassen
+		var g := _idm(w, 60.0, maxf(luft - (.6 if o[5] or art == 3 or laengs > 4.0 else 3.8), .1), maxf(0.0, laengs))
 		if art == 3 and luft < 12.0: g = minf(g, _halten(w, maxf(0.0, luft - 2.2)))
-		# Langsam oder steht: ueberholen, wenn die Gegenspur lange genug frei ist. Seitenabstand 1,5 m zum Moped.
 		if art != 3 and laengs < maxf(2.5, w.wunsch * .68) and w.wunsch > 4.0 and luft < 28.0 + laengs * 1.5:
-			var noetig := y - (halb + rad + (1.12 if art == 0 else .55)); var neben := absf(quer) >= eng and w.ueber
-			if w.ueber:
-				if luft > 1.5 and not _links_frei(w, luft, laengs, true): w.ueber = false                # Gegenverkehr taucht auf und ich bin noch dahinter: abbrechen
-			elif noetig < -.4 and noetig > -4.1 and not o[5] and not o[6] and w.schock <= 0.0 and (w.block > .8 or laengs > 1.0 or luft > 3.0 and w.nerv > 2.0) and _links_frei(w, luft, laengs, false): w.ueber = true; statistik.ueberholt += 1
-			if w.ueber:
-				dran = true; ziel = minf(ziel, noetig); neben = neben or absf(quer) > halb + rad + .45
-				g = _idm(w, maxf(laengs + 5.5, minf(w.wunsch, 9.0)), 999.0, 0.0) if neben else (_idm(w, laengs + 2.2 if luft < 6.0 else laengs + 4.0, 999.0, 0.0) if luft > .3 or absf(quer) > halb + .6 else _halten(w, 0.0))
-				if absf(quer) < halb + rad - .1 and luft < 2.0: g = minf(g, -5.0)                       # zieht mir vor die Haube
-		if art == 0 and luft < 9.0 and laengs < 2.2 and w.v < 2.5 and not w.ueber: haelt_auf = true
-		if art == 0 and g < -6.0 and w.v > 5.0: _hupen(w, 3.0)
+			var g2 := _vorbei(w, y, quer, luft, laengs, rad, .55, eng, o[5] or w.schock > 0.0 or not (w.block > .8 or laengs > 1.0))
+			if w.ueber: g = g2
 		acc = minf(acc, g)
 		if w.v < .5 and luft < 6.0: w.grund = -2; w.grund_art = 1
-	# Drei Sekunden Geduld, dann wird gehupt (an Kreuzung und Ampel spaeter: da wartet man eben)
-	w.nerv = w.nerv + dt if haelt_auf else maxf(0.0, w.nerv - dt * 2.0)
-	if haelt_auf and w.nerv > (3.0 if spieler.is_empty() or not spieler.reihe else 9.0): _hupen(w, _rng.randf_range(3.5, 7.0))
-	if w.ueber and not dran: w.ueber = false
-	if platz: ziel = maxf(ziel, .85) if not w.ueber else ziel; acc = minf(acc, _idm(w, 3.5 if w.teil() < netz.spuren else 8.0, 999.0, 0.0))
-	if w.halt_t <= 0.0 and (w.halte.is_empty() or w.weich != 0.0) or ziel != 0.0: w.vers_z = clampf(ziel if ziel != 0.0 else w.weich, -4.1, .9)
+	w.nerv = w.nerv + dt if _haelt else maxf(0.0, w.nerv - dt * 2.0); w.folgt = w.folgt + dt if _folge else maxf(0.0, w.folgt - dt * .7)
+	if w.nerv > 8.0 and _haelt: _aerger(w, _ich, "blockiert")
+	if w.ueber and not _dran: w.ueber = false
+	if platz: _z = maxf(_z, .85) if not w.ueber else _z; acc = minf(acc, _idm(w, 3.5 if w.teil() < netz.spuren else 8.0, 999.0, 0.0))
+	if w.halt_t <= 0.0 and (w.halte.is_empty() or w.weich != 0.0) or _z != 0.0: w.vers_z = clampf(_z if _z != 0.0 else w.weich, -4.1, .9)
 	return acc
+
+## Vorbeifahren an etwas Langsamem oder Stehendem. y = Seite des Hindernisses ab Fahrlinie, seite = gewuenschter lichter Abstand
+func _vorbei(w: Wagen, y: float, quer: float, luft: float, laengs: float, rad: float, seite: float, eng: float, warten: bool) -> float:
+	var halb := w.breit * .5; var noetig := y - (halb + rad + seite)
+	if w.ueber:
+		if luft > 1.5 and not _links_frei(w, luft, laengs, true): w.ueber = false                        # Gegenverkehr taucht auf und ich bin noch dahinter: abbrechen
+	elif noetig < -.4 and noetig > -4.1 and not warten and _links_frei(w, luft, laengs, false): w.ueber = true; statistik.ueberholt += 1
+	if not w.ueber: return 99.0
+	_dran = true; _z = minf(_z, noetig); var frei_ := absf(quer) - halb - rad; var g: float; var genug := seite * (.85 if laengs > 1.2 else .7)
+	if frei_ > genug: g = _idm(w, laengs + 5.5 if laengs > 1.2 else 2.6 + 1.6 * clampf(frei_, 0.0, 1.0), 999.0, 0.0)      # neben ihm genug Platz
+	else: g = _halten(w, maxf(0.0, luft - .5)) if laengs < 1.2 else _idm(w, laengs + 2.0 if luft < 6.0 else laengs + 4.0, 999.0, 0.0)
+	if laengs < 1.2 and frei_ <= genug: g = maxf(minf(g, _idm(w, 2.2, 999.0, 0.0)), _idm(w, 1.3, 999.0, 0.0) if frei_ > .3 else -9.0)      # im Schritttempo ausscheren
+	if absf(quer) < halb + rad - .1 and luft < 2.0 and laengs > 1.2: g = minf(g, -5.0)                       # zieht mir vor die Haube
+	return g
+
+## Die WACHE: passt auf ein Moped auf, egal auf welcher Spur es ist, ob es schraeg steht, abbiegt, liegt oder gerade erst da ist. Liefert die Beschleunigung, die noch erlaubt ist.
+func _wache(w: Wagen, r: Rad, dt: float, look: float) -> float:
+	var p2 := Vector2(w.p.x, w.p.z); var q := r.q - p2; var weit := look + 16.0
+	if q.length_squared() > weit * weit or absf(r.y - w.p.y) > 4.0: return 99.0
+	var fh := w.fh; var re := Vector2(-fh.y, fh.x); var vor := q.dot(fh); var halb := w.breit * .5; var rad := .95 if r.sturz else .42; var lang := .95
+	if vor < -w.hinten - 1.5 and not w.ueber: return 99.0                                           # hinter mir
+	var x := vor; var y := q.dot(re) + w.vers; var vl := r.ve.dot(fh); var vq := r.ve.dot(re); var weg_ := false
+	if vor > w.bug - .5:
+		_bahn(w, weit); weg_ = _lage(r.q) > 160.0
+		if not weg_: x = _lx; y = _ly; vl = r.ve.dot(_lr); vq = r.ve.dot(Vector2(-_lr.y, _lr.x))
+	var luft := x - w.bug - lang; var quer := y - w.vers; var frei_ := absf(quer) - halb - rad; var acc := 99.0
+	# --- Es ist neben mir
+	if not weg_ and vor <= w.bug + .2:
+		if w.ueber and absf(quer) < 6.0 and vor > -w.hinten - 4.0 - maxf(0.0, vl) * .5:                 # beim Vorbeifahren: Abstand halten, erst spaeter wieder einscheren
+			_dran = true; _z = minf(_z, y - (halb + rad + 1.1) if vor > -w.hinten - 1.0 else w.vers)
+			return _idm(w, vl + 5.5 if vl > 1.2 else 3.6, 999.0, 0.0) if frei_ > .3 or vor < 0.0 else -3.0
+		if frei_ < .08 and vor > w.bug * .3 and w.v > 0.0: return -9.0                                 # klebt an meiner Ecke: stehen bleiben
+		if vor > -w.hinten - .5 and frei_ < .8:
+			if quer != 0.0: _z = -signf(quer) * .35
+			if w.v > 2.0 and vl > w.v - 3.0 and frei_ < .5: return -1.5                                  # faehrt dicht neben mir: es darf vor
+		return acc
+	# --- Es ist vor mir, in meiner Bahn oder so dicht daneben, dass ich nicht mit Abstand vorbeikomme
+	var mit := vl > 1.2; var seit := (.35 if r.auf_linie or r.steht > 0.0 else .5) if vl < -1.2 else (1.3 if r.wild > 0.0 else 1.0) if mit else .8
+	if not weg_ and (frei_ < seit or w.ueber and vl > -1.2 and absf(quer) < 5.0):
+		if vl < -1.2:
+			if r.auf_linie and frei_ > .05: _z = maxf(_z, .3) if quer < 0.0 else minf(_z, -.3)             # enge Strasse, beide halten sich rechts
+			elif r.auf_linie and nz.gegen(netz, w.teil()) < 0 or r.auf_linie and frei_ > -.4: acc = _idm(w, 4.0, 999.0, 0.0) if luft < 30.0 else 99.0; _z = maxf(_z, .6)
+			else:                                                                                      # kommt auf meiner Spur entgegen: stehen, bevor es da ist
+				var t := maxf(luft, .1) / (w.v - vl)
+				if t < 4.5: acc = -clampf(w.v / maxf(t - .5, .15), 1.5, 8.5); _z = .85 if quer < .5 else -.25
+				if t < 2.4 and r.falsch > .5 and frei_ < -.1 and w.teil() < netz.spuren and not r.auf_linie: _aerger(w, r, "entgegen")
+			return acc
+		if frei_ > .45 and not mit and not w.ueber:                                                                # steht am Rand: langsam vorbei, etwas Abstand nehmen
+			if luft < 25.0: _z = -signf(quer) * minf(.6, 1.05 - frei_ + .1); acc = _idm(w, 5.0 + (frei_ - .45) * 14.0, 999.0, 0.0)
+			return acc
+		_folge = luft < 26.0 + vl; var steht := r.tempo < .8 or vl < .8
+		var rest := (1.6 if r.reihe else 4.6) if steht else 2.4; var g := _idm(w, 60.0, luft, maxf(0.0, vl), FOLGE_T, rest)
+		# Reicht der Weg, wenn es jetzt voll bremst oder stuerzt?
+		var er := maxf(0.0, vl) * maxf(0.0, vl) / 19.0; var need := w.v * w.v / (2.0 * maxf(.3, luft - .7 + er - w.v * .08))
+		if frei_ > .3 and w.ueber: need = 0.0
+		if need > 4.0: g = minf(g, -minf(need, 9.0))
+		if vl > w.v - .8 and luft > .8: g = maxf(g, -4.5)                                              # gerade eingeschert: Luecke zuegig, aber ohne Vollbremsung aufmachen
+		if need > 9.2 and w.v > 3.0 and vl < w.v - 2.0 and (r.tempo < 2.5 or vl > r.tempo * .7 and r.ve.dot(fh) > 0.0): _ausweichen(w, y, rad)      # nur, wenn es in meiner Richtung faehrt oder steht; kreuzt es, hilft nur bremsen
+		if g < -7.0 and w.v > 4.0: statistik.notbremse += 1
+		if luft < 9.0 and steht and w.v < .5 and not r.reihe and not r.sturz: _haelt = true
+		if w.v < .5 and luft < 8.0: w.grund = -2; w.grund_art = 1
+		if vl < maxf(2.5, w.wunsch * .68) and w.wunsch > 4.0 and luft < 28.0 + vl * 1.5:
+			var geduld := (2.6 + 1.6 * w.zufall if steht else 1.5) + (6.0 if r.reihe else 0.0); var warten := r.wild > 0.0 or w.schock > 0.0 or w.folgt < geduld
+			var rechts := y + halb + rad + .8
+			if steht and not warten and rechts < .95 and y < 0.0: _z = rechts; return minf(g if frei_ < .4 else 99.0, _idm(w, 3.0, 999.0, 0.0))      # steht links: in der eigenen Spur rechts vorbei
+			if steht and not warten and frei_ < .3 and luft < 3.6 and w.v < .1 and w.rueck <= 0.0 and w.folgt > geduld + 1.5: w.rueck = 4.4 - luft; w.ueber = false      # zu dicht dran zum Ausscheren: ein Stueck zurueck
+			if r.falsch > .1:                                                                       # Moped faehrt selbst links: nicht ueberholen, angefangenes Ueberholen abbrechen
+				warten = true
+				if w.ueber and luft > -.5: w.ueber = false
+			var g2 := _vorbei(w, y, quer, luft, vl, rad, 1.15, 0.0, warten or steht and luft < 3.0 and w.rueck <= 0.0 and w.folgt < geduld + 6.0 or w.rueck > 0.0)
+			if w.ueber: g = g2
+		return minf(acc, g)
+	# --- Noch nicht in meiner Bahn. Kommt es gleich hinein (Kreuzung, Ausfahrt, zieht herueber)?
+	if r.tempo < .8 or vor < -2.0 or r.auf_linie and vl < -.8 * r.tempo: return acc
+	_bahn(w, weit); var dv := r.ve; var pos := r.q; var hin := w.v
+	for k in range(1, 8):
+		dv = dv.rotated(r.dreh * .35 * (.85 if k > 3 else 1.0)); pos += dv * .35; var t := k * .35
+		if _lage(pos) > 25.0: continue
+		var fr := absf(_ly - w.vers) - halb - rad
+		if fr > .3 or _lx < 0.0: continue
+		if _lx + 1.2 < w.v * t - w.hinten: break                                                   # bis dahin bin ich laengst vorbei
+		var a := 2.0 * (_lx - w.bug - lang - .7 - hin * t) / (t * t); var laeuft := dv.dot(_lr)
+		if laeuft > 2.0 and a < 0.0: a = maxf(a, -4.5) if laeuft > w.v - 2.0 else a
+		if a < acc: acc = a
+		if a < -6.0 and t < 1.5 and r.tempo > 3.5 and w.v > 4.0 and laeuft < r.tempo * .8 and _hab_vorfahrt(w, r): _aerger(w, r, "vorfahrt")
+	if acc < -9.0 and w.v > 3.0 and r.ve.dot(w.fh) > r.tempo * .5: _ausweichen(w, _ly, rad)            # kreuzt es, waere jede Seite falsch: nur bremsen
+	return maxf(acc, -9.0)
+
+## Muesste das Moped mich nach den Regeln vorlassen? (Schild, rechts vor links, rote Ampel, Ausfahrt)
+func _hab_vorfahrt(w: Wagen, r: Rad) -> bool:
+	if r.letzte >= 0 and _amp_i[r.letzte] >= 0 and props and (r.spur == r.letzte or r.spur < 0): return int(props.signal_state(_amp_i[r.letzte])) == ROT
+	var c := w.teil() if w.teil() >= netz.spuren else (w.pfad[w.pi + 1] if w.pi + 1 < w.pfad.size() and netz.l[w.teil()] - w.s < 30.0 else -1)
+	if r.wege.is_empty(): return r.spur < 0 and r.letzte < 0                                       # kommt vom Hof oder von der Wiese
+	if c < 0: return false
+	for f: PackedFloat32Array in netz.kf[c]: if f[5] == 2.0 and r.wege.has(int(f[0])) and float(r.wege[int(f[0])]) < 3.0: return true
+	return false
+
+## Zum Anhalten reicht es nicht mehr: an der freien Seite vorbei
+func _ausweichen(w: Wagen, y: float, rad: float) -> void:
+	if w.ausw_t > .15: return
+	var halb := w.breit * .5; var li := y - halb - rad - .45; var re := y + halb + rad + .45; var p2 := Vector2(w.p.x, w.p.z); var rv := Vector2(-w.h.y, w.h.x)
+	var geht_l := li > -3.7; var geht_r := re < 1.5 and nz.wand_rechts(p2 + w.h * w.bug, rv) > halb + re + .3
+	if geht_l: for o in _nachbarn(w):
+		var e := Vector2(o.p.x, o.p.z) - p2; var v_ := e.dot(w.h)
+		if not o.tot and v_ > -w.hinten - 2.0 and v_ < 12.0 + (w.v + o.v) * 1.2 and e.dot(rv) < -.8 and e.dot(rv) > -5.5 and o.h.dot(w.h) < .5: geht_l = false; break
+	if not geht_l and not geht_r: return
+	w.ausw = re if geht_r and (not geht_l or absf(re - w.vers) < absf(li - w.vers)) else li; w.ausw_t = .8; statistik.ausgewichen += 1
+
+## Das Moped hat etwas Aergerliches getan. Die Streife erfaehrt es; gehupt wird hoechstens einmal kurz.
+func _aerger(w: Wagen, r: Rad, art: String) -> void:
+	if art == "entgegen": if _t - r.gegen_t < 6.0: return
+	if art == "vorfahrt": if _t - r.vorfahrt_t < 6.0: return
+	if art == "blockiert" and (r.sturz or _t - r.sturz_t < 20.0 or r.reihe): return
+	if art == "entgegen": r.gegen_t = _t
+	if art == "vorfahrt": r.vorfahrt_t = _t
+	if r.ich and (art != "blockiert" or _t > w.hupe_bis): vorfall.emit(art, w)
+	if not r.sturz and _t - r.sturz_t > 8.0: _hupen(w, art)
 
 ## Reicht die freie Gegenspur zum Ueberholen? luft = Abstand zum Hindernis, vo = dessen Tempo. laeuft = schon ausgeschert (dann zaehlt nur, was wirklich kommt)
 func _links_frei(w: Wagen, luft: float, vo: float, laeuft: bool) -> bool:
@@ -734,14 +1000,15 @@ func _links_frei(w: Wagen, luft: float, vo: float, laeuft: bool) -> bool:
 	for o: Array in hindernisse: var q: Vector2 = o[0] - p2; if (o[1] as Vector2).dot(w.h) < -1.5 and q.dot(w.h) > 0.0 and q.length() < weit * .8: return false
 	return true
 
-func _hupen(w: Wagen, pause: float) -> void:
-	if w.hupe_t > 0.0: return
-	w.hupe_t = pause; statistik.hupen += 1
+func _hupen(w: Wagen, grund: String) -> void:
+	if _t < w.hupe_bis or _t < _hupe_bis: return
+	w.hupe_bis = _t + HUPE_WAGEN; _hupe_bis = _t + HUPE_ALLE; statistik.hupen += 1; statistik["hupe_" + grund] += 1
 	if w.ab < 160.0 and bilder: Sfx.go("lkw_hupe" if w.art in ["zugmaschine", "bus"] else ("auto_hupe_tief" if w.nr % 3 == 0 else "auto_hupe"), w.p, 0.0, .94 + .12 * w.zufall)
 
 ## Das Moped ist in den Wagen gefahren
 func getroffen(w: Wagen, staerke: float, richtung := Vector2.ZERO) -> void:
-	statistik.treffer += 1; w.schock = clampf(2.5 + staerke * .6, 3.0, 9.0); w.roll_v += richtung.dot(Vector2(-w.h.y, w.h.x)) * staerke * .10; w.nick_v += richtung.dot(w.h) * staerke * .06; w.hupe_t = 0.0; _hupen(w, 6.0); treffer.emit(w, staerke)
+	statistik.treffer += 1; w.schock = clampf(2.5 + staerke * .6, 3.0, 9.0); w.roll_v += richtung.dot(Vector2(-w.h.y, w.h.x)) * staerke * .10; w.nick_v += richtung.dot(w.h) * staerke * .06; treffer.emit(w, staerke)
+	if staerke > 2.5: _hupen(w, "ramm"); vorfall.emit("ramm", w)
 	if get_parent().has_method("rempler"): get_parent().rempler(staerke, w.p)
 
 # ================================================================ Lage im Raum
@@ -755,9 +1022,9 @@ func _auf(w: Wagen, ds: float) -> Vector3:
 func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 	var vo := _auf(w, w.rs); var hi := _auf(w, -w.rs); var f := vo - hi
 	if f.length_squared() < .01: f = Vector3(w.h.x, 0, w.h.y)
-	f = f.normalized(); var h2 := Vector2(f.x, f.z).normalized(); var alt := w.h
+	f = f.normalized(); var h2 := Vector2(f.x, f.z).normalized(); var alt := w.h; w.fh = h2
 	if absf(w.vers) > .01:
-		var r2 := Vector3(-h2.y, 0, h2.x); vo += r2 * w.vers; hi += r2 * w.vers; var z := clampf((w.vers_z - w.vers), -1.0, 1.0) * clampf(w.v * .28, 0.0, 1.0) * 2.6 / maxf(w.v, 3.0); h2 = h2.rotated(clampf(z, -.22, .22)); f = Vector3(h2.x * sqrt(1.0 - f.y * f.y), f.y, h2.y * sqrt(1.0 - f.y * f.y))
+		var r2 := Vector3(-h2.y, 0, h2.x); vo += r2 * w.vers; hi += r2 * w.vers; h2 = h2.rotated(clampf(w.quer_v / maxf(w.v, 1.0), -.5, .5)); f = Vector3(h2.x * sqrt(1.0 - f.y * f.y), f.y, h2.y * sqrt(1.0 - f.y * f.y))
 	w.h = h2; w.p = (vo + hi) * .5; var qn := netz.quer(w.teil(), w.s); var re := Vector3(-h2.y, qn, h2.x).normalized(); var up := re.cross(f).normalized(); w.xf = Transform3D(Basis(f.cross(up), up, -f), w.p); w.ab = w.p.distance_to(kamera)
 	if w.anh:
 		var x := w.anh; var kupp := Vector2(w.p.x, w.p.z) - h2 * x.vorn
@@ -790,6 +1057,9 @@ func _sichtbar(q: Vector3) -> bool:
 ## Freie Stelle? Kein Wagen quer in der Naehe, in derselben Richtung genug Weg zum Bremsen (Sattelzuege sind lang)
 func _platz(t: int, s: float, lang: float) -> bool:
 	var q := netz.ort(t, s); var ri := netz.richtung(t, s); var weit := lang + 26.0 if not _erst else lang + 8.0
+	for r in raeder:                                                                              # nie dicht vor oder hinter ein Moped setzen
+		var e := Vector2(q.x, q.z) - r.q; var d2 := e.length_squared()
+		if d2 < 3600.0 or d2 < 9000.0 and absf(e.dot(r.h)) > .8 * sqrt(d2): return false
 	for x in wagen:
 		var dx := x.p.x - q.x; var dz := x.p.z - q.z
 		if absf(dx) > weit or absf(dz) > weit: continue
@@ -823,14 +1093,13 @@ func _nachschub() -> void:
 				var art := _art_wuerfeln("motorway", int(netz.teile[t].li))
 				if _platz(t, s, 34.0): var w := setze(art, t, s, {stil = _rng.randf_range(.80, .92) + .11 * int(netz.teile[t].li)}); a8 += 1; w.ab = q.distance_to(kamera)
 		if ort < soll - soll8 / 2 and a8 + ort < HOECHSTENS:
-			var r := (20.0 if _erst else 85.0) + (330.0 if _erst else 290.0) * pow(_rng.randf(), 1.35); var m := k2 + Vector2.from_angle(_rng.randf() * TAU) * r; var u := netz.umkreis(m, 20.0)
+			var r := (45.0 if _erst else 85.0) + (330.0 if _erst else 290.0) * pow(_rng.randf(), 1.35); var m := k2 + Vector2.from_angle(_rng.randf() * TAU) * r; var u := netz.umkreis(m, 20.0)
 			if u.is_empty(): continue
 			var j := (_rng.randi() % (u.size() / 2)) * 2; var t := u[j]; var tt: Dictionary = netz.teile[t]; var k := str(tt.k)
 			if not netz.gut[t] or k == "motorway" or tt.j or tt.schmal or netz.l[t] < 14.0: continue
 			if _rng.randf() > ({secondary = 1.0, tertiary = .8, residential = .38, motorway_link = .5}.get(k, .05) as float): continue
 			var s := clampf(u[j + 1] / netz._st[t], 5.0, netz.l[t] - 5.0); var q := netz.ort(t, s); var d := q.distance_to(kamera)
 			if not _erst and (d < 75.0 or _sichtbar(q)): continue
-			if spieler and (spieler.p as Vector2).distance_to(Vector2(q.x, q.z)) < 40.0: continue
 			var v0 := _anlauf(t, s)
 			if v0 > 3.5 and _platz(t, s, 22.0):
 				var art_ := _art_wuerfeln(k, 0); var hier := netz.ort(t, s)
@@ -851,22 +1120,23 @@ func _nachschub() -> void:
 func _daten(w: Wagen) -> Color: return Color(w.farbe, w.kz, w.bits, w.zufall)
 func _zeichnen(dt: float) -> void:
 	for e: Array in _mm.values(): e[2] = 0; e[3] = 0
+	var t := _t - _dtp * (1.0 - Engine.get_physics_interpolation_fraction())                       # derselbe Augenblick, in dem auch das Moped gezeichnet wird
 	for w in wagen:
 		var nah := w.ab < R_NAH + (3.0 if w.nah else 0.0)
 		if nah:
 			if w.nah == null: _nah_holen(w)
-			w.nah.transform = w.xf; w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(w.v * dt, w.lenk)
+			w.nah.transform = w.pose(t); w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(w.v * dt, w.lenk)
 		else:
 			if w.nah: _nah_weg(w)
-			if _mm.has(w.art): _reihe(_mm[w.art], w.ab, w.xf, _daten(w))
+			if _mm.has(w.art): _reihe(_mm[w.art], w.ab, w.pose(t), _daten(w))
 		if w.anh:
 			var x := w.anh; var dx := x.xf.origin.distance_to(kamera)
 			if dx < R_NAH + 6.0:
 				if x.nah == null: x.nah = _pool_holen(x.art); x.nah.umfaerben(w.farbe, w.kz, w.zufall)
-				x.nah.transform = x.xf; x.nah.bits = w.bits; x.nah.rollen(w.v * dt, 0.0)
+				x.nah.transform = w.pose_anh(t); x.nah.bits = w.bits; x.nah.rollen(w.v * dt, 0.0)
 			else:
 				if x.nah: _pool_zurueck(x.nah); x.nah = null
-				if _mm.has(x.art): _reihe(_mm[x.art], dx, x.xf, _daten(w))
+				if _mm.has(x.art): _reihe(_mm[x.art], dx, w.pose_anh(t), _daten(w))
 	for e: Array in _mm.values():
 		(e[0] as MultiMesh).visible_instance_count = e[2]; (e[1] as MultiMesh).visible_instance_count = e[3]
 	if nacht or _licht_t > 0.0:
@@ -919,26 +1189,33 @@ func _koerper_weg(w: Wagen) -> void:
 func _exit_tree() -> void:
 	for l: Array in _kpool.values(): for b: Node in l: if is_instance_valid(b) and not b.is_inside_tree(): b.queue_free()
 
-func _physics_process(dt: float) -> void:
+func _koerper(dt: float) -> void:
+	_um_t -= dt
+	if _um_t <= 0.0:                                                                              # wer ist nah genug? viermal je Sekunde reicht
+		_um_t = .25; _um_mich.clear()
+		for w in wagen:
+			var nah := false
+			for r in raeder: if r.ich and Vector2(w.p.x, w.p.z).distance_squared_to(r.q) < pow(R_KOERPER + (6.0 if w.koerper else 0.0), 2.0): nah = true
+			if nah: _um_mich.append(w)
+			elif w.koerper: _koerper_weg(w)
 	if spieler.is_empty(): return
 	var sp: Vector2 = spieler.p
-	for w in wagen:
-		var p2 := Vector2(w.p.x, w.p.z); var d := p2.distance_to(sp); var nah := d < R_KOERPER + (6.0 if w.koerper else 0.0)
-		if not nah:
-			if w.koerper: _koerper_weg(w)
-			continue
-		var ve := Vector3(w.h.x, 0, w.h.y) * w.v; ve.y = -w.xf.basis.z.y * w.v
-		if w.koerper == null: w.koerper = _kasten(w.info, w.art); w.koerper.set_meta("wagen", w); w.koerper.global_transform = w.xf; w.koerper.reset_physics_interpolation()
-		var q := w.koerper.global_position + ve * dt; q = q.lerp(w.p, .12) if q.distance_squared_to(w.p) < 9.0 else w.p; w.koerper.global_transform = Transform3D(w.xf.basis, q); w.koerper.set_meta("velocity", ve)
+	for w in _um_mich:
+		var x := w.pose(_t); var ve := Vector3(w.h.x, 0, w.h.y) * w.v; ve.y = -w.xf.basis.z.y * w.v
+		if w.koerper == null: w.koerper = _kasten(w.info, w.art); w.koerper.set_meta("wagen", w); w.koerper.global_transform = x; w.koerper.reset_physics_interpolation()
+		if w.v > 0.0 or w.koerper.position.distance_squared_to(x.origin) > 1.0e-6: w.koerper.global_transform = x; w.koerper.set_meta("velocity", ve)
 		if w.anh:
 			if w.anh.koerper == null: w.anh.koerper = _kasten(w.anh.info, w.anh.art); w.anh.koerper.set_meta("wagen", w)
-			w.anh.koerper.global_transform = w.anh.xf; w.anh.koerper.set_meta("velocity", ve)
+			w.anh.koerper.global_transform = w.pose_anh(_t); w.anh.koerper.set_meta("velocity", ve)
 		# Beruehrung
-		if d > 12.0 or absf(float(spieler.y) - w.p.y) > 1.9: continue
-		var e := sp - Vector2(q.x, q.z); var vor := e.dot(w.h); var quer := e.dot(Vector2(-w.h.y, w.h.x)); var rel: Vector2 = (spieler.v as Vector2) - w.h * w.v; var al := vor < w.bug + .55 and vor > -w.heck - .55; var aq := absf(quer) - w.breit * .5
-		if al and aq < .42 and w.schock <= 0.0:
-			var no := Vector2(-w.h.y, w.h.x) * signf(quer) if absf(quer) / w.breit > absf(vor) / (w.bug + w.heck) else w.h * signf(vor); var st := -rel.dot(no)
-			if st > 1.4: getroffen(w, st, -no)
+		var e := sp - Vector2(x.origin.x, x.origin.z)
+		if e.length_squared() > 144.0 or absf(float(spieler.y) - x.origin.y) > 1.9: continue
+		var vor := e.dot(w.h); var quer := e.dot(Vector2(-w.h.y, w.h.x)); var rel: Vector2 = (spieler.v as Vector2) - w.h * w.v; var al := vor < w.bug + .75 and vor > -w.heck - .75; var aq := absf(quer) - w.breit * .5
+		if al and aq < .42:
+			w.sperre = maxf(w.sperre, 1.5)
+			if w.schock <= 0.0:
+				var no := Vector2(-w.h.y, w.h.x) * signf(quer) if absf(quer) / w.breit > absf(vor) / (w.bug + w.heck) else w.h * signf(vor); var st := -rel.dot(no); var sein := -(spieler.v as Vector2).dot(no)
+				if st > 1.4 and sein > .8: getroffen(w, st, -no)
 
 # ================================================================ Toene: die vier naechsten Wagen bekommen Motor und Reifen
 func _toene(dt: float) -> void:

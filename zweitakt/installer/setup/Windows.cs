@@ -12,7 +12,7 @@ namespace ZweitaktSetup
     public sealed class WindowsSystem : ISystem
     {
         readonly bool test; readonly string protokoll;
-        public WindowsSystem(bool testmodus, string protokollDatei) { test = testmodus; protokoll = string.IsNullOrEmpty(protokollDatei) ? Path.Combine(Path.GetTempPath(), "ZWEITAKT-Setup.log") : Path.GetFullPath(protokollDatei); }
+        public WindowsSystem(bool testmodus, string protokollDatei) { test = testmodus; protokoll = Path.GetFullPath(protokollDatei); }
 
         public string ProtokollDatei { get { return protokoll; } }
         string Schluessel { get { return @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZweitaktHeimsheim" + (test ? "-Test" : ""); } }
@@ -22,7 +22,7 @@ namespace ZweitaktSetup
         public string AppDaten { get { return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData); } }
         public static string StandardOrdner { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ZweitaktHeimsheim"); } }
 
-        public void Protokoll(string text) { try { File.AppendAllText(protokoll, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + Environment.NewLine, Encoding.UTF8); } catch (Exception) { } }
+        public void Protokoll(string text) { try { Directory.CreateDirectory(Path.GetDirectoryName(protokoll)); File.AppendAllText(protokoll, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + Environment.NewLine, Encoding.UTF8); } catch (Exception) { } }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool GetDiskFreeSpaceEx(string ordner, out ulong frei, out ulong gesamt, out ulong alles);
@@ -60,8 +60,8 @@ namespace ZweitaktSetup
                 using (var k = Registry.CurrentUser.CreateSubKey(Schluessel))
                 {
                     var zusatz = test ? " /test" : "";
-                    k.SetValue("DisplayName", e.Name + (test ? " (Test)" : "")); k.SetValue("DisplayVersion", e.Version); k.SetValue("Publisher", "ZWEITAKT"); k.SetValue("InstallLocation", e.Ordner); k.SetValue("DisplayIcon", e.Setup + ",0");
-                    k.SetValue("UninstallString", "\"" + e.Setup + "\" /uninstall" + zusatz); k.SetValue("QuietUninstallString", "\"" + e.Setup + "\" /uninstall /still" + zusatz); k.SetValue("ModifyPath", "\"" + e.Setup + "\"" + zusatz);
+                    k.SetValue("DisplayName", e.Name + (test ? " (Test)" : "")); k.SetValue("DisplayVersion", e.Version); k.SetValue("Publisher", "ZWEITAKT"); k.SetValue("InstallLocation", e.Ordner); k.SetValue("DisplayIcon", e.Launcher + ",0");
+                    k.SetValue("UninstallString", "\"" + e.Launcher + "\" /uninstall" + zusatz); k.SetValue("QuietUninstallString", "\"" + e.Launcher + "\" /uninstall /still" + zusatz); k.SetValue("ModifyPath", "\"" + e.Launcher + "\"" + zusatz);
                     k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd")); k.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, e.Groesse / 1024), RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 }
             }
@@ -75,7 +75,7 @@ namespace ZweitaktSetup
             {
                 if (!an) { if (File.Exists(pfad)) File.Delete(pfad); return; }
                 Directory.CreateDirectory(Path.GetDirectoryName(pfad));
-                var l = (IShellLinkW)new ShellLink(); l.SetPath(e.Exe); l.SetWorkingDirectory(e.Ordner); l.SetIconLocation(e.Setup, 0); /* das Setup trägt immer unser Symbol, die Spiel-EXE vielleicht das von Godot */ l.SetDescription(e.Name); ((IPersistFile)l).Save(pfad, true); Marshal.FinalReleaseComObject(l);
+                var l = (IShellLinkW)new ShellLink(); l.SetPath(e.Launcher); l.SetWorkingDirectory(e.Ordner); l.SetIconLocation(e.Launcher, 0); l.SetDescription(e.Name); ((IPersistFile)l).Save(pfad, true); Marshal.FinalReleaseComObject(l);
             }
             catch (Exception x) { Protokoll("Verknüpfung " + pfad + ": " + x.Message); }
         }

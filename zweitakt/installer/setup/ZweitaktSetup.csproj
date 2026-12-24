@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- ZWEITAKT-Setup: WPF auf .NET Framework 4.8 (auf jedem Windows 10/11 vorhanden), eine einzelne EXE ohne Zusatzdateien.
-       Bauen immer über tools/make_installer.sh, das bettet auch die richtige manifest.json ein. -->
+  <!-- ZWEITAKT-Launcher: WPF auf .NET Framework 4.8 (auf jedem Windows 10/11 vorhanden), eine einzelne EXE ohne Zusatzdateien.
+       Bauen immer über tools/make_installer.sh, das setzt auch die Version aus installer/paket.json. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
@@ -9,15 +9,15 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <Prefer32Bit>false</Prefer32Bit>
-    <AssemblyName>ZWEITAKT-Heimsheim-Setup</AssemblyName>
+    <AssemblyName>ZWEITAKT-Launcher</AssemblyName>
     <RootNamespace>ZweitaktSetup</RootNamespace>
     <ApplicationIcon>..\assets\symbol.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version Condition="'$(Version)' == ''">1.0.0</Version>
     <Product>ZWEITAKT: HEIMSHEIM</Product>
     <Company>ZWEITAKT</Company>
-    <AssemblyTitle>ZWEITAKT: HEIMSHEIM – Setup</AssemblyTitle>
-    <Description>Setup für ZWEITAKT: HEIMSHEIM</Description>
+    <AssemblyTitle>ZWEITAKT: HEIMSHEIM – Launcher</AssemblyTitle>
+    <Description>ZWEITAKT: HEIMSHEIM</Description>
     <Copyright>ZWEITAKT: HEIMSHEIM</Copyright>
     <NeutralLanguage>de</NeutralLanguage>
     <DebugType>none</DebugType>
@@ -27,7 +27,8 @@
     <StartupObject>ZweitaktSetup.App</StartupObject>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
-    <ManifestDatei Condition="'$(ManifestDatei)' == ''">manifest.leer.json</ManifestDatei>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
     <NoWarn>CS1591;NU1701</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -36,13 +37,10 @@
     <Reference Include="System.Net.Http" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="$(ManifestDatei)" LogicalName="manifest.json" />
-    <EmbeddedResource Include="..\assets\loop\*.jpg" LogicalName="loop/%(Filename).jpg" />
-    <EmbeddedResource Include="..\assets\loop\loop.txt" LogicalName="loop/loop.txt" />
+    <EmbeddedResource Include="..\paket.json" LogicalName="paket.json" />
+    <EmbeddedResource Include="..\assets\loop\*" LogicalName="loop/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\assets\fertig.jpg" LogicalName="fertig.jpg" />
-    <EmbeddedResource Include="..\assets\klang\*.wav" LogicalName="klang/%(Filename).wav" />
+    <EmbeddedResource Include="..\assets\klang.bin" LogicalName="klang.bin" />
     <Resource Include="..\assets\schrift\*.ttf" Link="schrift\%(Filename).ttf" />
-    <Resource Include="..\assets\symbol.png" Link="symbol.png" />
-    <Resource Include="..\assets\symbol.ico" Link="symbol.ico" />
   </ItemGroup>
 </Project>

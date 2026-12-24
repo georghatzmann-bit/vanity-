@@ -1,7 +1,7 @@
 extends Node
 ## Wetten um Spielgeld: An festen Plaetzen warten erfundene Fahrer. Ampelrennen, Wheelie-Laenge, Topspeed, Donut-Zeit.
 ##   orte() -> [{id, art (rennen|wheelie|tempo|donut), name, wer, wo, ort: Vector2, text, ziel_text, einsaetze: [3], quote, offen (heute noch moeglich), grund, rekord}]
-##   start(id, stufe 0..2) -> bool · abbrechen() (Einsatz ist weg, sobald es losging) · laeuft: bool · stand: Dictionary (fuer die Anzeige) · meldung
+##   start(id, stufe 0..2) -> bool · abbrechen() (jederzeit, der Einsatz bleibt bei dir) · laeuft: bool · stand: Dictionary (fuer die Anzeige) · meldung
 ## Am Platz: Zone "wette". Tasten 1/2/3 waehlen den Einsatz, [F] startet. Jeder Fahrer laesst sich am Tag einmal schlagen (und nimmt dir hoechstens dreimal Geld ab).
 ## Der Gegner faehrt wirklich: gleiche Moped- und Fahrermodelle, Fahrplan aus der echten Leistungsrechnung (dyno.gd), entlang der echten Strassenkurve.
 const W := preload("res://scripts/jobs/wirtschaft.gd")
@@ -105,7 +105,10 @@ func start(id: String, stufe := 1) -> bool:
 	if q.art == "rennen": _plan_bauen(id); _ampel_bauen(id)
 	else: _r.phase = "bereit"
 	_marke_setzen(id); _melde_hud(); Events.mission_started.emit(_daten()); Events.say.emit(q.wer, "Einsatz %s. Abgemacht!" % W.geld(e), 3.0); _aus_zone(); j.melden(); return true
-func abbrechen() -> void: if laeuft: _schluss(false, "Aufgegeben.", _r.phase == "fahrt" or _r.phase == "bereit" and _r.t > 0.0)
+func abbrechen() -> void:
+	if not laeuft: return
+	var id: String = _r.id; _schluss(false, "Kein Problem. Dein Einsatz bleibt bei dir.", false, true); _ampel_weg()
+	if _g.has(id) and not _g[id].get("aus", false): _g[id].st.engine_on = false; if _g[id].has("m") and is_instance_valid(_g[id].m): _g[id].m.visible = true
 
 # ------------------------------------------------------------------ Rechnung: so schnell waere dieses Moped wirklich
 static func _kraft(p: Dictionary) -> PackedFloat32Array:                       ## Zugkraft minus Widerstand je 0,5 m/s
@@ -220,7 +223,7 @@ func _probe(dt: float, st: RefCounted, id: String, hier: Vector2, v: float, _pf:
 func _rekord(id: String, x: float, klein: bool) -> void:
 	var f := fach(); var a := float(f.rekord.get(id, 0.0)); if a == 0.0 or (x < a if klein else x > a): f.rekord[id] = snappedf(x, .01)
 
-func _schluss(ok: bool, text: String, zaehlt: bool) -> void:
+func _schluss(ok: bool, text: String, zaehlt: bool, freiwillig := false) -> void:
 	var q: Dictionary = PLAETZE[_r.id]; var d := _daten(); var f := _heute(); var e := int(_r.einsatz); var g := int(e * (quote(_r.id) - 1.0)); laeuft = false
 	if ok:
 		f.sieg[_r.id] = true; f.plus = int(f.plus) + g; j.konto.buche(g, "Wette gewonnen: " + q.wer, "wette"); j.gib_ruf(10 + j.level * 3); j.zaehl("wetten_gewonnen"); if j.tagesauftrag: j.tagesauftrag.melde("wette")
@@ -229,7 +232,8 @@ func _schluss(ok: bool, text: String, zaehlt: bool) -> void:
 		f.nieder[_r.id] = int(f.nieder.get(_r.id, 0)) + 1; f.minus = int(f.minus) + e; j.konto.buche(-mini(e, int(Game.state.money)), "Wette verloren: " + q.wer, "wette"); j.zaehl("wetten_verloren")
 		Events.toast.emit("Verloren: -" + W.geld(e), text, "bad"); Events.say.emit(q.wer, VERLOREN[randi() % VERLOREN.size()], 4.0); j._klang("ui_fehler")
 	else: Events.toast.emit("Wette abgesagt", text, "info")
-	_marke_weg(); stand = {}; Events.mission_ended.emit(d, ok); _r = {}; Game.save(); j.melden()
+	_marke_weg(); stand = {}; if freiwillig: d.abgebrochen = true
+	Events.mission_ended.emit(d, ok); _r = {}; Game.save(); j.melden()
 	if is_inside_tree(): get_tree().create_timer(12.0).timeout.connect(func(): if not laeuft: _ampel_weg())
 	for k: String in _g: if _g[k].get("weg", 0.0) > 5.0: _g[k].aus = true
 func _raeumen() -> void: laeuft = false; _r = {}; stand = {}; _marke_weg(); _ampel_weg(); _zone = ""
@@ -244,8 +248,13 @@ func _melde_hud() -> void:
 		"fahrt": h = "Gib alles!"
 		"bereit": h = _ziel_text(_r.id)
 	stand = {id = _r.id, art = _r.art, titel = q.name, wer = q.wer, einsatz = _r.einsatz, phase = _r.phase, zeit = maxf(0.0, _r.t), zeit_rest = L - float(_r.t) if L > 0.0 else -1.0, wert = float(_r.wert), best = float(_r.best), soll = float(_r.ziel), einheit = {wheelie = "m", tempo = "km/h", donut = "s", rennen = "m"}[_r.art], hinweis = h,
-		vorsprung = float(_r.wert) - _weg_gegner(_r.t) if _r.phase == "fahrt" else 0.0, ziel = z[mini(int(float(q.laenge) / 2.0), z.size() - 1)] if _r.art == "rennen" and _r.phase == "fahrt" else q.von}
-func _daten() -> Dictionary: _melde_hud(); var d := stand.duplicate(); d.merge({quelle = "jobs", wette = true, typ = "wette", symbol = "geld", name = d.get("titel", ""), text = d.get("hinweis", ""), ort = d.get("ziel", Vector2.ZERO), ziel_name = PLAETZE[_r.id].wo if not _r.is_empty() else "", farbe = Color(str(PLAETZE[_r.id].farbe)) if not _r.is_empty() else Color.WHITE}); return d
+		vorsprung = float(_r.wert) - _weg_gegner(_r.t) if _r.phase == "fahrt" else 0.0, ziel = z[mini(int(float(q.laenge) / 2.0), z.size() - 1)] if _faehrt() else q.von,
+		ziel_name = "Ziel" if _faehrt() else ("Startlinie" if q.art != "donut" else str(q.wo))}
+## Schon unterwegs auf der Geraden: dann zeigt der Pfeil ans Ende, vorher an die Startlinie
+func _faehrt() -> bool: return float(PLAETZE[_r.id].laenge) > 0.0 and (_r.phase == "fahrt" or _r.phase == "bereit" and float(_r.t) > 0.0)
+## Was die Anzeige gerade zeigt ({} = keine Wette)
+func hud() -> Dictionary: return _daten() if laeuft else {}
+func _daten() -> Dictionary: _melde_hud(); var d := stand.duplicate(); d.merge({quelle = "jobs", wette = true, typ = "wette", symbol = "geld", name = d.get("titel", ""), text = d.get("hinweis", ""), ort = d.get("ziel", Vector2.ZERO), ziel_name = str(d.get("ziel_name", "")), farbe = Color(str(PLAETZE[_r.id].farbe)) if not _r.is_empty() else Color.WHITE}); return d
 
 # ------------------------------------------------------------------ Gegner-Moped
 const LACKE := ["#c2185b", "#f2b01e", "#1e8fd6", "#33a852", "#e8e4da", "#ff5a1f", "#6a3fc4", "#1c1e22"]
@@ -260,15 +269,22 @@ var _geladen := {}
 func _vorladen(id: String) -> void:
 	if _geladen.has(id): return
 	var p := "res://assets/models/mopeds/%s.glb" % str(_cfg(id).bike); _geladen[id] = p; if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p): ResourceLoader.load_threaded_request(p)
+## Fertige Gegner stehen unsichtbar und angehalten bereit (main.gd baut sie beim Laden): Hinfahren und Wegfahren kosten dann kein Bild
+var _lager := {}
+func vorbauen(id: String) -> Node3D:
+	if _lager.has(id) and is_instance_valid(_lager[id]): return _lager[id]
+	var n: Node3D = load("res://scripts/bike/bike.gd").new(); n.name = "Gegner_" + id; add_child(n); n.set_remote(true); n.setup(_cfg(id)); n.visible = false; n.process_mode = Node.PROCESS_MODE_DISABLED; _lager[id] = n
+	return n
 func _gegner_da(id: String) -> void:
 	var wo := warteplatz(id); var d := _richtung(id); if PLAETZE[id].art == "donut": d = Vector2(-1, -.3).normalized()
-	var n: Node3D = load("res://scripts/bike/bike.gd").new(); n.name = "Gegner_" + id; add_child(n); n.set_remote(true); n.setup(_cfg(id)); var st := Zustand.new(); _g[id] = {n = n, st = st, weg = 0.0, v = 0.0, quer = 0.0}
+	var n := vorbauen(id); n.visible = true; n.process_mode = Node.PROCESS_MODE_INHERIT; var st := Zustand.new(); _g[id] = {n = n, st = st, weg = 0.0, v = 0.0, quer = 0.0}
 	st.engine_on = false; st.headlight = false; _setzen(id, wo, d, 0.0, 0.0); n.global_transform = st.transform; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("farbe"): f.farbe(Color(str(PLAETZE[id].farbe)).lerp(Color("#2a2c30"), .35))
 	if n.get("visual") and n.visual.has_method("parken"): n.visual.parken(false)
 	if _grund(id) == "": var m: Node3D = load("res://scripts/jobs/marker.gd").make("wette", Color(str(PLAETZE[id].farbe)), PLAETZE[id].wer); m.radius = 0.0; m.hoehe = 2.6; m.kraft = .6; m.set("saeule", false); add_child(m); m.global_position = Vector3(wo.x, Strecke.hoehe(wo), wo.y); _g[id].m = m
 func _gegner_weg(id: String) -> void:
 	if not _g.has(id): return
-	for k: String in ["n", "m"]: if _g[id].has(k) and is_instance_valid(_g[id][k]): _g[id][k].queue_free()
+	if _g[id].has("m") and is_instance_valid(_g[id].m): _g[id].m.queue_free()
+	if is_instance_valid(_g[id].n): _g[id].n.visible = false; _g[id].n.process_mode = Node.PROCESS_MODE_DISABLED
 	_g.erase(id)
 func _gegner_an(id: String) -> void:
 	if not _g.has(id): _gegner_da(id)

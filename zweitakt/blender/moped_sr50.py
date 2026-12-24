@@ -129,7 +129,7 @@ FENS=fillet([(196,200),(196,361),(-236,361),(-264,334),(-264,200)],[0,10,30,26,0
 def seitenblech(q=0):
     fn=lambda x,y,z:(x-seite_x(y,z))*.96
     lin=[(lambda V,k=k:SFG(V)-k) for k in(-6.,6.4)]
-    lo,hi=(108,-520,208),(140,_ks(446)+22,622);aus=[lambda V:s_poly(V[:,1],V[:,2],SE)];p=blech(fn,lo,hi,aus,h=3.4,tris=1700,innen=0,rand=0,linien=lin,teiler=[lambda V,z=z:V[:,2]-z for z in(595,570,540,510,482,463,425,400,357,333,309,285,262,243,226)]+[lambda V,y=y:V[:,1]-y for y in(-478,-450,-420,-385,-350,-323,-296,-180,-140,140,_ks(446)-22)]);g=p.it[0][0];wf,rest=teile_ab(g,WF);p.it[0]=(rest,'lack',None);p.add(wf,'lack',dict(uv2=uv_wort));p+=rollrand(g,2.4,5,18.,lmin=400)
+    lo,hi=(108,-520,208),(140,_ks(446)+22,622);aus=[lambda V:s_poly(V[:,1],V[:,2],SE)];p=blech(fn,lo,hi,aus,h=3.4,tris=1700,innen=0,rand=0,linien=lin,teiler=[lambda V,z=z:V[:,2]-z for z in(595,570,540,510,482,463,425,400,357,333,309,285,262,243,226)]+[lambda V,y=y:V[:,1]-y for y in(-478,-450,-420,-385,-350,-323,-296,-180,-140,140,_ks(446)-22)]);g=p.it[0][0];wf,rest=teile_ab(g,WF);p.it[0]=(rest,'lack',None);p.add(wf,'lack',dict(uv2=uv_wort));p+=rollrand(g,2.5,5,9.,lmin=400)
     g=blech(lambda x,y,z:fn(x,y,z)+2.2,lo,hi,aus,h=5,tris=300,innen=0,rand=0,teiler=[lambda V,z=z:V[:,2]-z for z in(590,550,500,465,425,390,362,345,330,309)]+[lambda V,y=y:V[:,1]-y for y in(-470,-430,-380,-335,-296,-264,-236,-170,-110,140,176,_ks(446)-22)]).it[0][0].flip();p.add(g,'lack');return p
 def seiten():
     p=seitenblech();p=p+p.mir()
@@ -278,13 +278,13 @@ def cockpit(q=0):
         zt,zb,a=_zt(y),_zb(y),_ab(y);c=(zt+zb)/2;b=(zt-zb)/2;t=sstep(372,268,y);n=2+5.5*t**1.3;X=np.abs(x)/a;Z=np.abs(z-c)/b;r=(np.maximum(X,1e-4)**n+np.maximum(Z,1e-4)**n)**(1/n);d=(r-1)*np.minimum(a,b)*.92
         hint=(146-y)*.955-(z-930)*.30*0+(z-938)*.22;d=smax(d,hint*.96,9)
         kern=smax(smax((np.sqrt(x*x+(z-LC[2])**2)-77),-(y-300),2),zb+7-z,2);return smax(d,-kern,1)
-    p=P();p.add(schneide(sdf_geo(fn,(-92,124,806),(92,396,992),2.9,tris=3200),lambda V:(V-LC)@LN+5),'plastik');p.add(rev([(85.2,-5),(76.6,-5)],52).xf(aim(LN),LC),'plastik')      # vorn glatt abgeschnitten: gerade Fuge zum Lampenring
+    p=P();p.add(schneide(sdf_geo(fn,(-92,124,806),(92,396,992),2.9,tris=3200),lambda V:(V-LC)@LN+12.6),'plastik');p.add(rev([(83.6,-12.7),(76.6,-12.7)],52).xf(aim(LN),LC),'plastik')      # vorn glatt abgeschnitten: gerade Fuge zum Lampenring
     for z in np.arange(872,926,8.4):                                            # Griffrippen an der Rueckkante
         for s in(1,-1):p.add(tube([V3([s*86.4,168,z+2]),V3([s*85.5,226,z+2])],1.9,5,caps=None),'plastik')
     for x,y in((-72,152),(72,152),(-73,246),(73,246)):p+=bolt(5,10,2.2,typ='slot').xf(aim(DN),(x,y,float(_zt(y))-1.4 if abs(x)<60 else float(_zt(y))-4.2))
     # "simson" erhaben auf der Oberseite, von vorn lesbar (Foto w22), Punkt fuer Punkt auf die Woelbung gelegt
     def oben(x,y):zt,zb,a=_zt(y),_zb(y),_ab(y);b=(zt-zb)/2;n=2+5.5*sstep(372,268,y)**1.3;return (zt+zb)/2+b*(1-np.clip(np.abs(x)/a,0,.98)**n)**(1/n)
-    p.add(aufsetzen(SX.relief(SX.wort(),.74,.9,.3),lambda x,y:np.stack([-x,320-y,oben(-x,320-y)],1)),'schwarz')
+    p.add(aufsetzen(SX.relief(SX.wort(),.76,1.5,.35),lambda x,y:np.stack([-x,320-y,oben(-x,320-y)],1)),'schwarz')
     # Zuendschloss links mit Schluessel und Anhaenger
     c=V3([-85.5,200,892]);R=aim((-1,0,0),(0,0,1));p.add(lathe([(0,-4),(14,-4),(14,3),(12,5),(9,5),(8.4,4),(0,4)],32,.8).xf(R,c),'chrom');p.add(ext(rrect(2.4,9,.5),4,18,.4,k=1).xf(R,c),'messing');p.add(ext(V3(circle(9.5,24)),17,20,.8,[circle(2.2,10,(0,-5))],k=1).xf(R@rotm((0,1,0),0),c),'schwarz')
     a=np.linspace(0,2*np.pi,20);k=c+V3([-19,0,-17]);p.add(tube(np.stack([np.full(20,k[0]),k[1]+9*np.sin(a),k[2]+9*np.cos(a)],1),.9,6,caps=None),'stahl');p.add(ext(rrect(13,30,4),-1.4,1.4,.6,k=1).xf(aim((-1,.1,0),(0,.12,1)),k+[0,2,-24]),'rot')

@@ -1,4 +1,4 @@
-// Klang des Setups: kleiner eigener Mischer über waveOut. Er kann, was die Bordmittel nicht können:
+// Klang des Launchers: kleiner eigener Mischer über waveOut. Er kann, was die Bordmittel nicht können:
 // mehrere Klänge gleichzeitig und einen Motor, dessen Drehzahl stufenlos der Nadel folgt.
 using System;
 using System.Collections.Generic;
@@ -12,13 +12,12 @@ namespace ZweitaktSetup
     {
         const int Rate = 44100, Laenge = 1024, Anzahl = 5;
 
-        sealed class Stimme { public short[] D; public int Kanaele, Pos; public float Laut; }
         sealed class Schleife { public double Rpm; public int JeUmdrehung, Umdrehungen, Ab; }
         // Lage der Schleifen in leerlauf.wav, siehe kunst/klang.py
         static readonly Schleife[] motor = { new Schleife { Rpm = 1500, JeUmdrehung = 640, Umdrehungen = 52, Ab = 0 }, new Schleife { Rpm = 3300, JeUmdrehung = 640, Umdrehungen = 78, Ab = 33280 }, new Schleife { Rpm = 5800, JeUmdrehung = 320, Umdrehungen = 130, Ab = 83200 } };
 
         static readonly object schloss = new object();
-        static readonly Dictionary<string, Stimme> vorrat = new Dictionary<string, Stimme>();
+        static Dictionary<string, Stimme> vorrat = new Dictionary<string, Stimme>();
         static readonly List<Stimme> stimmen = new List<Stimme>();
         static short[] leerlauf; static double umdrehung, rpm = 1300, rpmZiel = 1300; static float laut, lautZiel, gesamt = 1, gesamtZiel = 1;
         static IntPtr geraet; static Thread faden; static volatile bool ende; static bool stumm;
@@ -29,8 +28,8 @@ namespace ZweitaktSetup
         {
             try
             {
-                foreach (var n in new[] { "auftakt", "anspringen", "klick", "hover", "schritt", "zurueck", "fehler", "leerlauf" }) vorrat[n] = Lesen(n);
-                leerlauf = vorrat["leerlauf"].D;
+                var v = Klangdatei.Lesen(Ablage.Aus(Ablage.Bytes("klang.bin")));
+                leerlauf = v["leerlauf"].D; vorrat = v;
                 var f = new Format { Tag = 1, Kanaele = 2, Rate = Rate, Bytes = Rate * 4, Block = 4, Bits = 16 };
                 var ereignis = new AutoResetEvent(false);
                 if (waveOutOpen(out geraet, -1, ref f, ereignis.SafeWaitHandle.DangerousGetHandle(), IntPtr.Zero, 0x50000) != 0) { geraet = IntPtr.Zero; return; }
@@ -40,22 +39,6 @@ namespace ZweitaktSetup
         }
 
         public static void Schluss() { ende = true; if (faden != null) faden.Join(400); }
-
-        static Stimme Lesen(string name)
-        {
-            using (var s = typeof(Klang).Assembly.GetManifestResourceStream("klang/" + name + ".wav"))
-            using (var r = new BinaryReader(s))
-            {
-                r.ReadBytes(12); int kan = 1;
-                while (true)
-                {
-                    var k = new string(r.ReadChars(4)); int n = r.ReadInt32();
-                    if (k == "fmt ") { r.ReadInt16(); kan = r.ReadInt16(); r.ReadBytes(n - 4); }
-                    else if (k == "data") { var b = r.ReadBytes(n); var d = new short[b.Length / 2]; Buffer.BlockCopy(b, 0, d, 0, d.Length * 2); return new Stimme { D = d, Kanaele = kan }; }
-                    else r.ReadBytes(n);
-                }
-            }
-        }
 
         public static void Spiele(string name, float lautstaerke = 1)
         {

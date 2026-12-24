@@ -10,22 +10,26 @@ var settings := {}
 var player: Node3D = null                  ## aktuelles Bike (scripts/bike/bike.gd)
 var world: Node3D = null
 var camera: Camera3D = null
-var in_menu := true
+var in_menu := true: set = _menue_wechsel
+const FASSUNG := 2                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if FileAccess.file_exists("res://data/parts.json"): catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/parts.json"))
-	settings = _load(SETTINGS, default_settings())
+	settings = _einstellungen()
 	state = _heile(_lade_stand())
 	if state.is_empty(): leer()
 	else: state.merge(new_state())                    # aeltere Spielstaende bekommen neue Felder
+	if settings.has("wetter_auto"): _umzug_welt()
 
 func default_settings() -> Dictionary:
-	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, vol_master = .9, vol_engine = .9, vol_music = .55, vol_fx = .9, vol_ui = .8, camera = "verfolger", assist = .6, shake = .7, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
-		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"]}
+	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = 1.0, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
+		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "locker", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
+		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
+		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1}
 
 func new_state() -> Dictionary:
-	return {version = 1, money = 150, bikes = {s51 = stock_config("s51")}, current = "s51", passenger = false, km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
+	return {version = 1, money = 150, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
 
 func stock_config(bike: String) -> Dictionary:
 	var c := {bike = bike, parts = {}, colors = {}}
@@ -39,8 +43,82 @@ func config() -> Dictionary: return state.bikes[state.current]
 func start_new() -> void: state = new_state(); save()
 var fluechtig := false                     ## Selbsttest: nichts auf die Platte schreiben
 func save() -> void:
-	if has_save() and not fluechtig: _store(SAVE, state)
+	if not has_save() or fluechtig: return
+	if _welt_merk.is_empty(): _store(SAVE, state)
+	else: var d := state.duplicate(); d.merge(_welt_merk, true); _store(SAVE, d)              # in einer Runde: Uhr und Wetter des Gastgebers nicht mitspeichern
 func save_settings() -> void: if not fluechtig: _store(SETTINGS, settings)
+
+## Einstellungen lesen. Dateien aus 0.1 ziehen einmal um: Wer dort nichts verstellt hat, bekommt die neuen Vorgaben, alles Verstellte bleibt.
+func _einstellungen() -> Dictionary:
+	var d := _load(SETTINGS, {}); var n := default_settings(); if d.is_empty(): return n
+	if int(d.get("fassung", 1)) < 2:
+		if absf(float(d.get("vol_music", .55)) - .55) < .001: d.vol_music = n.vol_music          # alte Vorgabe war zu laut neben dem Motor
+		d.vol_umgebung = float(d.get("vol_fx", n.vol_fx)); d.vol_stimmen = float(d.get("vol_ui", n.vol_ui)); d.fassung = FASSUNG
+	for k: String in n: if not d.has(k) or not _passt(d[k], n[k]): d[k] = n[k]
+	return d
+## Uhr und Wetter waren in 0.1 zwei Schalter, jetzt sind es zwei Auswahlen
+func _umzug_welt() -> void:
+	if not bool(settings.wetter_auto): settings.wetter = str(state.get("weather", "klar"))
+	if float(settings.zeitraffer) <= 0.0: var h := float(state.get("hour", 15.0)); settings.tageszeit = "nacht" if h < 5.0 or h > 21.0 else ("morgen" if h < 10.0 else ("mittag" if h < 17.5 else "abend"))
+	settings.zeitraffer = 30.0; settings.erase("wetter_auto")
+
+# ------------------------------------------------------------------ Spielregeln
+## EINE Stelle fuer alle Spielregeln. Jedes System fragt  Game.regel("polizei")  und liest NIE selbst in settings.
+##   allein                      die eigenen Einstellungen
+##   Gastgeber einer Runde       runden_regeln, die er selbst aendern darf (runde_eigen). Seine eigenen Einstellungen bleiben unberuehrt.
+##   Gast in einer Runde         runden_regeln (Werte des Gastgebers). Was darin fehlt, gilt wie die Vorgabe des Spiels.
+## Namen: polizei aus|locker|normal|hart · verschleiss aus|locker|realistisch · pannen bool · traffic 0..1 · tageszeit laeuft|morgen|mittag|abend|nacht ·
+##   zeitraffer Spielsekunden je Sekunde (0 = steht; folgt aus tageszeit) · wetter wechselt|klar|wolkig|regen|nebel|gewitter · assist_max 0..1 (so viel Hilfe ist hoechstens erlaubt) · assist = eigene Hilfe, gedeckelt
+##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
+## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
+signal regeln_neu
+const REGELN := {polizei = "locker", verschleiss = "locker", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
+const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
+const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
+var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen
+var runde_eigen := false                   ## true = eigene Runde: runden_regeln gelten, aber ich darf sie aendern
+var _welt_merk := {}                       ## Uhr und Wetter von vor der Runde. Nur die kommen in den Spielstand
+
+func fremde_runde() -> bool: return not runden_regeln.is_empty() and not runde_eigen
+func regel(n: String) -> Variant:
+	if n == "assist": return minf(clampf(float(settings.get("assist", 1.0)), 0.0, 1.0), float(regel("assist_max")))
+	var q := settings if runden_regeln.is_empty() else runden_regeln; var v: Variant = q.get(n, REGELN.get(n))
+	if REGELN.has(n) and (not _passt(v, REGELN[n]) or WERTE.has(n) and not v in WERTE[n]): v = REGELN[n]
+	match n:
+		"zeitraffer": return 0.0 if regel("tageszeit") != "laeuft" else clampf(float(v), 0.0, 600.0)
+		"traffic", "assist_max": return clampf(float(v), 0.0, 1.0)
+		"pannen": return bool(v) and regel("verschleiss") != "aus"
+	return v
+## Die eigenen Einstellungen als Regeln (Vorschlag fuer eine neue Runde)
+func eigene_regeln() -> Dictionary:
+	var d := {}; for k: String in REGELN: d[k] = settings.get(k, REGELN[k])
+	return d
+## Regeln einer Runde uebernehmen ({} = wieder die eigenen). Unbekanntes und Kaputtes faellt heraus. eigen = ich bin der Gastgeber
+func setze_runde(d: Dictionary, eigen := false) -> void:
+	var neu := {}
+	if not d.is_empty(): for k: String in REGELN: var v: Variant = d.get(k); neu[k] = v if d.has(k) and _passt(v, REGELN[k]) and (not WERTE.has(k) or v in WERTE[k]) else REGELN[k]
+	eigen = eigen and not neu.is_empty(); if neu == runden_regeln and eigen == runde_eigen: return
+	var vor := runden_regeln.is_empty(); runden_regeln = neu; runde_eigen = eigen
+	if vor and not state.is_empty(): _welt_merk = {hour = state.get("hour", 15.0), weather = state.get("weather", "klar")}
+	elif neu.is_empty(): var m := _welt_merk; _welt_merk = {}; if not m.is_empty() and not state.is_empty(): state.merge(m, true); Events.time_changed.emit(float(m.hour)); Events.weather_changed.emit(str(m.weather))
+	regeln_anwenden()
+## Eine Regel aendern (Einstellungen, Lobby des Gastgebers). In der eigenen Runde gilt es nur fuer die Runde. In fremden Runden gesperrt: gibt dann false zurueck.
+func setze_regel(k: String, v: Variant) -> bool:
+	if fremde_runde() and REGELN.has(k): return false
+	if runde_eigen and REGELN.has(k): runden_regeln[k] = v
+	else: settings[k] = v
+	regeln_anwenden(); return true
+## Losfahren: Uhr und Wetter stehen schon richtig im Spielstand, bevor main.gd sie an alle meldet
+func _menue_wechsel(an: bool) -> void:
+	var los := in_menu and not an; in_menu = an; if los and not state.is_empty() and is_inside_tree(): regeln_anwenden()
+## Uhr und Wetter stellen, Rest liest von selbst nach
+func regeln_anwenden() -> void:
+	var h := get_tree().get_first_node_in_group("himmel") if is_inside_tree() else null; if h and h.get("zeitraffer") != null: h.zeitraffer = float(regel("zeitraffer"))
+	if not in_menu and not state.is_empty():
+		var z: String = regel("tageszeit"); var w: String = regel("wetter")
+		if UHRZEIT.has(z) and absf(float(state.get("hour", 15.0)) - float(UHRZEIT[z])) > .01: state.hour = UHRZEIT[z]; Events.time_changed.emit(float(state.hour))
+		if w != "wechselt" and str(state.get("weather", "klar")) != w: state.weather = w; Events.weather_changed.emit(w)
+	regeln_neu.emit()
 
 func add_money(d: int) -> void:
 	state.money = maxi(0, int(state.money) + d); Events.money_changed.emit(int(state.money), d)
@@ -82,15 +160,35 @@ func _heile(s: Dictionary) -> Dictionary:
 	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
 	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)
 	for id: String in s.bikes: if not s.owned.has(id): s.owned[id] = {}
+	s.erase("passenger"); for k: Variant in s.missions.keys(): if s.missions[k] is Dictionary and s.missions[k].keys() == ["laune"]: s.missions.erase(k)          # Reste aus 0.1, die niemand mehr liest
 	return s
 
 func _load(path: String, def: Dictionary) -> Dictionary:
+	sichern_fertig()
 	if not FileAccess.file_exists(path): return def
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not d is Dictionary: return def
 	for k in def: if not d.has(k): d[k] = def[k]
 	return d
+## Speichern haelt nie ein Bild auf: save() merkt nur vor, im naechsten Bild entsteht eine Abschrift, Text und Datei macht ein Nebenfaden.
+var _vorgemerkt := {}; var _faden := -1
 func _store(path: String, d: Dictionary) -> void:
+	if is_inside_tree() and get_tree().get_script() != null: _schreibe(path, d); return          # Pruefstaende lesen die Datei sofort wieder
+	_vorgemerkt[path] = d
+func _process(_dt: float) -> void:
+	if _faden >= 0:
+		if not WorkerThreadPool.is_task_completed(_faden): return
+		WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+	if _vorgemerkt.is_empty(): return
+	var path: String = _vorgemerkt.keys()[0]; var d: Dictionary = (_vorgemerkt[path] as Dictionary).duplicate(true); _vorgemerkt.erase(path)
+	_faden = WorkerThreadPool.add_task(_schreibe.bind(path, d), false, "Speichern")
+## Alles Vorgemerkte jetzt auf die Platte (Beenden, Einlesen)
+func sichern_fertig() -> void:
+	if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+	for path: String in _vorgemerkt: _schreibe(path, _vorgemerkt[path])
+	_vorgemerkt.clear()
+func _exit_tree() -> void: sichern_fertig()
+static func _schreibe(path: String, d: Dictionary) -> void:
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE); if f == null: return
 	var ganz := f.store_string(JSON.stringify(d)) and f.get_error() == OK; f.close(); if not ganz: return          # Platte voll: lieber der alte Stand als ein halber
 	if path == SAVE and FileAccess.file_exists(SAVE): DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE), ProjectSettings.globalize_path(SICHERUNG))

@@ -94,12 +94,56 @@
             <Ellipse x:Name="Knopf" Width="18" Height="18" Fill="#C3C9D5" HorizontalAlignment="Left" Margin="3,0,0,0"><Ellipse.RenderTransform><TranslateTransform x:Name="K"/></Ellipse.RenderTransform></Ellipse></Grid>
           <StackPanel Margin="0,0,18,0"><TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Fliess}" FontWeight="SemiBold" LineHeight="21"/><TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Hinweis}"/></StackPanel></DockPanel></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Knopf" Property="Fill" Value="#15110A"/>
-            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="X" To="20" Duration="0:0:0.18" EasingFunction="{StaticResource Aus}"/><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.18" EasingFunction="{StaticResource Aus}"/><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rand" Property="Background" Value="#0FFFFFFF"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rand" Property="BorderBrush" Value="{StaticResource AkzentHell}"/></Trigger>
+          <!-- der Zustand steht im Setter, die Bewegung liegt nur darüber: so stimmt das Bild auch, wenn der Schalter schon vorher an war -->
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Knopf" Property="Fill" Value="#15110A"/><Setter TargetName="Knopf" Property="Margin" Value="23,0,0,0"/><Setter TargetName="An" Property="Opacity" Value="1"/>
+            <Trigger.EnterActions><BeginStoryboard><Storyboard FillBehavior="Stop"><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="X" From="-20" To="0" Duration="0:0:0.18" EasingFunction="{StaticResource Aus}"/><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+            <Trigger.ExitActions><BeginStoryboard><Storyboard FillBehavior="Stop"><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="X" From="20" To="0" Duration="0:0:0.18" EasingFunction="{StaticResource Aus}"/><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rand" Property="Background" Value="#0FFFFFFF"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rand" Property="BorderBrush" Value="{StaticResource AkzentHell}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rand" Property="Opacity" Value=".45"/></Trigger>
         </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
     </Style>
+
+    <!-- Auswahl nebeneinander, gewählt = Akzent -->
+    <Style x:Key="Wahl" TargetType="RadioButton">
+      <Setter Property="FontFamily" Value="{StaticResource Barlow}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="19"/><Setter Property="Foreground" Value="{StaticResource Text2}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Height" Value="40"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="Rand" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent"><Grid><Border x:Name="Hell" CornerRadius="6" Background="#14FFFFFF" Opacity="0"/><Border x:Name="An" CornerRadius="6" Background="{StaticResource Akzent}" Opacity="0"/><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hell" Property="Opacity" Value="1"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{StaticResource AufAkzent}"/><Setter TargetName="An" Property="Opacity" Value="1"/>
+            <Trigger.EnterActions><BeginStoryboard><Storyboard FillBehavior="Stop"><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard FillBehavior="Stop"><DoubleAnimation Storyboard.TargetName="An" Storyboard.TargetProperty="Opacity" From="1" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rand" Property="BorderBrush" Value="{StaticResource AkzentHell}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rand" Property="Opacity" Value=".45"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Schieberegler -->
+    <Style x:Key="Spur" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" Height="24"><Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"/></Border></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="Slider">
+      <Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="SmallChange" Value="0.05"/><Setter Property="LargeChange" Value="0.1"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Track x:Name="PART_Track" Height="24">
+          <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Spur}" Background="{StaticResource Akzent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton><Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Spur}" Background="{StaticResource Flaeche3}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+          <Track.Thumb><Thumb Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Width="22" Height="22"><Ellipse x:Name="Hof" Fill="#33FFB020" Opacity="0"/><Ellipse Width="14" Height="14" Fill="#F2F4F8"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hof" Property="Opacity" Value="1"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="Hof" Property="Opacity" Value="1"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track>
+        <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="PART_Track" Property="Opacity" Value=".4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Zeile zum Anklicken: Überschrift + graue Erklärung (Content + Tag), Winkel rechts -->
+    <Style x:Key="Reihe" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Margin" Value="0,0,0,2"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Rand" CornerRadius="8" Background="Transparent" BorderThickness="2" BorderBrush="Transparent" Padding="8,7" Margin="-10,0"><DockPanel>
+          <Path x:Name="Pfeil" DockPanel.Dock="Right" Data="M0,0 L5,5 L0,10" Stroke="{StaticResource Text3}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <StackPanel Margin="0,0,18,0"><TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Fliess}" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" LineHeight="21"/><TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Hinweis}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel></DockPanel></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rand" Property="Background" Value="#0FFFFFFF"/><Setter TargetName="Pfeil" Property="Stroke" Value="{StaticResource Akzent}"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rand" Property="BorderBrush" Value="{StaticResource AkzentHell}"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rand" Property="Opacity" Value=".4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- Karte zum Anklicken (Neuigkeiten) -->
+    <Style x:Key="Karte" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Grid><Border x:Name="Rand" CornerRadius="10" Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Linie}" BorderThickness="1"/><Border x:Name="Hell" CornerRadius="10" Background="#12FFFFFF" Opacity="0"/><ContentPresenter Margin="20,14,20,15"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hell" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hell" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rand" Property="BorderBrush" Value="{StaticResource AkzentHell}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <!-- schmaler Rollbalken -->
+    <Style TargetType="ScrollBar"><Setter Property="Width" Value="6"/><Setter Property="MinWidth" Value="6"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="#40FFFFFF"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
 
     <Style TargetType="TextBox">
       <Setter Property="FontFamily" Value="{StaticResource Inter}"/><Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="CaretBrush" Value="{StaticResource Akzent}"/><Setter Property="SelectionBrush" Value="{StaticResource Akzent}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>

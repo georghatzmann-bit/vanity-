@@ -54,7 +54,7 @@ schritt leben_modelle   leben       modell "15 min" "Autos, 12 Passanten, Tiere,
 schritt leben           leben       baked  "40 s"   "Fahrspuren, Kreuzungen, Gehwege, parkende Autos"                                              "python3 tools/bake_life.py"
 schritt leben_edeka     leben       baked  "10 s"   "Parkende Autos am Edeka in die neuen Buchten stellen. IMMER nach 'leben'"                      "python3 blender/wz_edeka_park.py autos"
 # ---- 8 Figuren
-schritt figuren         figuren     modell "25 min" "Fahrer und Leonie (laden, Stoff, bauen)"                                                      "python3 blender/figuren.py laden stoff bau"
+schritt figuren         figuren     modell "20 min" "Der Fahrer (Rohdaten laden, Stoff, bauen)"                                                   "python3 blender/figuren.py laden stoff bau"
 schritt figuren_mehr    figuren     modell "35 min" "Verkaeufer, Crew der Werkstatt, Beamter (brauchen die Rohdaten von 'figuren')"                "python3 blender/shop_figur.py stoff bau && python3 blender/figuren_crew.py stoff bau && python3 blender/polizei_figur.py"
 # ---- 9 Mopeds: erst Texturen, dann S51 (Grundlage der anderen), dann Anbauteile
 schritt moped_tex       mopeds      modell "3 min"  "Texturen, Schriftzuege, Schilder und Muster"                                                  "python3 blender/moped_tex.py && python3 blender/moped_teile_tex.py"

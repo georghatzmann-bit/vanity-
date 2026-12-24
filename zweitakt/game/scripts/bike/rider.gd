@@ -1,25 +1,25 @@
 extends Node3D
-## Fahrer und Mitfahrerin: Haltung komplett berechnet (eigener Zwei-Knochen-Loeser), dazu Koerperdynamik, Tricks, Gesten, Gesicht, Sturz-Puppe.
+## Fahrer: Haltung komplett berechnet (eigener Zwei-Knochen-Loeser), dazu Koerperdynamik, Tricks, Gesten, Gesicht, Sturz-Puppe.
 ##
-##   setup("fahrer"|"leonie", visual)   visual = bike_visual.gd (oder irgendein Knoten mit marker(name)); null = Figur steht frei
+##   setup("fahrer", visual)            visual = bike_visual.gd (oder irgendein Knoten mit marker(name)); null = Figur steht frei
 ##   update_state(st, dt)               je Bild vom Moped aufgerufen
 ##   ragdoll(an, tempo)                 Sturz-Puppe auf Ebene 6 · emote("jubel"|"angst"|"lachen"|"schimpfen"|"winken"|"daumen")
 ##   warte(blickziel)                   freies Stehen am Treffpunkt (atmet, schaut, winkt, tippt) · aufsteigen(sek) sanft aufs Moped
 ##   absteigen(sek)                     runter vom Moped und daneben stehen; Signal abgestiegen
-##   schieben_k                         0..1: laeuft neben dem liegengebliebenen Moped und schiebt (Fahrer links, Haende am Lenker; Mitfahrerin hinten, Haende am Buegel).
+##   schieben_k                         0..1: laeuft neben dem liegengebliebenen Moped und schiebt (links daneben, Haende am Lenker).
 ##                                      Kommt von selbst: Moped tot + Gas halten; steigt wieder auf, sobald es laeuft oder bergab davonrollt
 ##   first_person(an)                   Kopf ausblenden (wirft weiter Schatten) · helm("integral"|"jet"|"ohne")
 ##   aussehen({jacke, hose, helm, helm2, handschuhe: "#rrggbb", helm_art, visier, matt, metallic})   leere/fehlende Schluessel = Serie; LOOKS = fertige Vorschlaege
 ##   Eigener Fahrer: Game.state.figur = dieses Dictionary, dann Events.bike_config_changed.emit() – wird sofort uebernommen
 ##
-## Stellschrauben: FEDER_* Oberkoerper-Federung · KOPF_AUFRECHT · die Haltungen in _ziel_fahrer/_ziel_leonie
+## Stellschrauben: FEDER_* Oberkoerper-Federung · KOPF_AUFRECHT · die Haltung in _ziel_fahrer
 const ORT := "res://assets/models/figuren/"
 const FEDER_K := 95.0
 const FEDER_D := 11.0
 const KOPF_AUFRECHT := 0.72
-const ERSATZ := {ik_seat = Vector3(0, .764, .345), ik_pass_seat = Vector3(0, .767, .64), ik_hand_l = Vector3(-.31, 1.0, -.30), ik_hand_r = Vector3(.31, 1.0, -.30), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123), ik_pass_foot_l = Vector3(-.168, .268, .437), ik_pass_foot_r = Vector3(.168, .268, .437), ik_pass_hand_l = Vector3(-.084, .812, .846), ik_pass_hand_r = Vector3(.084, .812, .846)}
+const ERSATZ := {ik_seat = Vector3(0, .764, .345), ik_hand_l = Vector3(-.31, 1.0, -.30), ik_hand_r = Vector3(.31, 1.0, -.30), ik_foot_l = Vector3(-.138, .259, .123), ik_foot_r = Vector3(.138, .259, .123)}
 const EMOTE_ZEIT := {jubel = 2.2, angst = 1.8, lachen = 2.4, schimpfen = 2.6, winken = 2.6, daumen = 1.8}
-const SEITE := Vector3(-.62, 0, .72)      ## Standplatz neben dem Moped beim Auf-/Absteigen
+const SEITE := Vector3(-.62, 0, .34)      ## Standplatz neben dem Moped beim Auf-/Absteigen
 const FINGER := ["index", "middle", "ring", "pinky"]
 ## Fingerhaltungen: [Grundglied, Mittelglied, Endglied (rad), Spreizung], Daumen [beugen, einwaerts]
 const GRIFF := {
@@ -42,7 +42,7 @@ const LOOKS := [
 	{name = "Sandsturm", jacke = "#b08a55", hose = "", helm = "#e6d7b8", helm2 = "#8a3b1c", helm_art = "jet"},
 ]
 ## Grundton je Stoff: [Farbe / Helligkeit, mittlere Helligkeit] der gebackenen Farbtextur
-const GRUND := {fahrer_jacke = [Vector3(1.273, .839, .615), .0445], leonie_jacke = [Vector3(.328, 1.13, 1.073), .0865], fahrer_hose = [Vector3(.621, .944, 1.665), .0539], leonie_hose = [Vector3(.69, 1.003, 1.544), .1641], fahrer_handschuhe = [Vector3(.891, .827, .737), .0213]}
+const GRUND := {fahrer_jacke = [Vector3(1.273, .839, .615), .0445], fahrer_hose = [Vector3(.621, .944, 1.665), .0539], fahrer_handschuhe = [Vector3(.891, .827, .737), .0213]}
 const VISIER := {dunkel = Color(.035, .038, .045, .86), klar = Color(.60, .64, .68, .16), gold = Color(.42, .24, .05, .90), blau = Color(.05, .13, .30, .90)}
 
 signal abgestiegen
@@ -50,13 +50,12 @@ signal abgestiegen
 static var _mat_lager := {}
 
 var kind := "fahrer"
-var muster := "fahrer"                   ## Bauplan der Kleidung (fahrer = Leder/Stiefel, leonie = Nylon/Turnschuhe), steht in <kind>.json
+var muster := "fahrer"                   ## Bauplan der Kleidung (fahrer = Leder/Stiefel, nylon = Nylon/Turnschuhe), steht in <kind>.json
 var visual: Node3D
 var skel: Skeleton3D
 var masse := {}
 var mesh := {}                           ## Name -> MeshInstance3D
 var mats := {}                           ## Name -> ShaderMaterial/StandardMaterial3D (nur diese Figur)
-var driver: Node3D                       ## bei Leonie: der Fahrer davor
 var helm_art := "integral"
 var blickziel: Node3D
 var preset := "hoch"
@@ -74,23 +73,17 @@ var _sohle := 0.10
 
 # Dynamik
 var _v_alt := Vector3.ZERO; var _acc := Vector3.ZERO; var _n := Vector3.ZERO; var _nv := Vector3.ZERO      ## x = vor/zurueck, y = Stauchung, z = seitlich
-var _yaw := 0.0; var _schau := 0.0; var _steh := 0.0; var _whe := 0.0; var _sto := 0.0; var _tuck := 0.0; var _rueck := 0.0; var _gas := 0.0; var _fest := 0.0
-var _fuss := {l = 0.0, r = 0.0}; var _fuss_t := {l = Vector3.ZERO, r = Vector3.ZERO}; var _bein := 0.0
+var _schau := 0.0; var _steh := 0.0; var _whe := 0.0; var _sto := 0.0; var _tuck := 0.0; var _rueck := 0.0; var _gas := 0.0
+var _fuss := {l = 0.0, r = 0.0}; var _fuss_t := {l = Vector3.ZERO, r = Vector3.ZERO}
 var _gang := 0; var _schalt := 0.0; var _schalt_r := 1.0; var _kup := 0.0; var _br := 0.0; var _bh := 0.0
 var _trick := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
 var _streck := 0.0                       ## weiche Zusatz-Vorneigung, damit die Arme reichen
-const HAND_L := Vector3(-.130, .080, -.190)   ## Leonies linke Handmitte am Fahrer (Raum von spine_01)
-const HAND_A := .86                           ## Armstreckung beim Festhalten: etwas gebeugt, damit der Ellbogen am Fahrer vorbeigeht
-const HAND_P := Vector3(1, -.35, 0)             ## dorthin zeigt der Ellbogen (aussen am Fahrer vorbei)
-var _abst := 0.0                         ## so weit lehnt Leonie zurueck, damit die Helme sich nicht beruehren
-const HAND_D := Vector3(-.002, 0, -.0265)          ## links steht die Jacke weiter vor
-const HAND_V := Vector3(.45, -.08, -.89)     ## Richtung der Finger, folgt der Rundung des Bauchs
 var _trick_v := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
-var _t := 0.0; var _emo := ""; var _emo_t := 0.0; var _emo_k := 0.0; var _whe_t := 0.0; var _fahrt := 0.0; var _lang := 0.0
+var _t := 0.0; var _emo := ""; var _emo_t := 0.0; var _emo_k := 0.0; var _lang := 0.0
 var _blinz := 2.0; var _sag := 0.0; var _auf := 1.0; var _ab := false; var _versetzt := false; var _auf_d := 1.3; var _auf_von := Transform3D()
 var _wind := Vector3.ZERO; var _sitz := 1.0; var _blick := Vector2.ZERO; var _bl_ziel := Vector2.ZERO; var _bl_t := 0.0; var _air := 0.0
 # Stehen
-var _stehend := false; var _st_t := 0.0; var _st_was := "schauen"; var _st_w := 1.0; var _handy: MeshInstance3D; var _helm_hand: MeshInstance3D; var _gewicht := 0.0; var _st_yaw := 0.0
+var _stehend := false; var _st_t := 0.0; var _st_w := 1.0; var _gewicht := 0.0; var _st_yaw := 0.0
 # Sturz
 var schieben_k := 0.0; var _sch_soll := false; var _sch_t := 0.0; var _sch_ph := 0.0; var _sch_v := 0.0; var _sch_kraft := 0.0; var _sch_lang := .45; var _sch_y := 0.0
 var _puppe := false; var _koerper: Array[RigidBody3D] = []; var _kn := PackedInt32Array(); var _kx: Array[Transform3D] = []; var _gelenke: Array[Joint3D] = []; var _nach := 1.0; var _L_alt: Array[Quaternion] = []
@@ -100,21 +93,11 @@ func setup(k: String, vis: Node3D) -> void:
 	kind = k; visual = vis
 	if skel == null: _laden()
 	if skel == null: return
-	if kind == "leonie":
-		helm("jet")
-		if visual:
-			_stehend = false
-			var p := get_parent(); var schnell := false
-			if p and p.get("st") != null: schnell = absf(float(p.st.speed)) > 1.0 or p.get("remote") == true
-			_auf = 1.0
-			if not schnell and p and p.get("rider") != null: aufsteigen(1.5)
-		else: warte(blickziel)
-	else:
-		var a := "integral"; var g := get_node_or_null("/root/Game")
-		if g and g.state is Dictionary: a = str(g.state.get("helm", "integral"))
-		helm(a); var pa_ := get_parent(); if pa_ and pa_.get("remote") == true: eigener = false
-		_aussehen_lesen()
-		if visual == null: warte(blickziel)
+	var a := "integral"; var g := get_node_or_null("/root/Game")
+	if g and g.state is Dictionary: a = str(g.state.get("helm", "integral"))
+	helm(a); var pa_ := get_parent(); if pa_ and pa_.get("remote") == true: eigener = false
+	_aussehen_lesen()
+	if visual == null: warte(blickziel)
 
 func _laden() -> void:
 	var weg := ORT + kind + ".glb"
@@ -149,7 +132,7 @@ func _knochen() -> void:
 		# Handachsen in Ruhe: laengs (zu den Fingern), quer (Zeigefinger -> kleiner Finger), Handflaeche
 		var w := rh[bi["hand_" + s]]; var mi := rh[bi["middle_01_" + s]]; var qu := rh[bi["pinky_01_" + s]] - rh[bi["index_01_" + s]]; var la := (mi - w).normalized(); qu = (qu - la * qu.dot(la)).normalized(); var fl := la.cross(qu) * (-1.0 if s == "l" else 1.0)
 		_handachse[s] = Basis(la, qu, fl)
-		_fing_ist[s] = {griff = "", ziel = "locker", w = PackedFloat32Array(), soll = PackedFloat32Array()}
+		_fing_ist[s] = {ruhig = false, probe = Quaternion.IDENTITY, griff = "", ziel = "locker", w = PackedFloat32Array(), soll = PackedFloat32Array()}
 	_hip0 = (rh[bi.thigh_l] + rh[bi.thigh_r]) * .5; _hip_off = _hip0 - rh[bi.pelvis]
 	_sohle = rh[bi.foot_l].y + float(masse.get("sohle", .027))
 
@@ -172,14 +155,14 @@ func _mat(n: String) -> Material:
 		"schuhe": return stoff.call(b, "leder", Vector2(1.6, 1.6), {fein = .55 if muster == "fahrer" else .35, fein_farbe = .5 if muster == "fahrer" else .15, glanz = .4, lack = .15}, false)
 		"haut": return sm.call("fig_haut", {tex_a = b + "_a.jpg", tex_n = b + "_n.jpg", tex_m = b + "_m.png", tex_f = "detail_haut.png"}, {})
 		"auge": return sm.call("fig_auge", {tex_a = "auge_a.jpg"}, {})
-		"haar": return sm.call("fig_haar", {tex = "haar.png"}, {kurz = 0.0, wurzel = Color(.225, .148, .102), spitze = Color(.375, .255, .172)} if muster == "leonie" else {kurz = 1.0, wurzel = Color(.170, .115, .080), spitze = Color(.33, .235, .165)})
+		"haar": return sm.call("fig_haar", {tex = "haar.png"}, {kurz = 1.0, wurzel = Color(.170, .115, .080), spitze = Color(.33, .235, .165)})
 		"teile": return sm.call("fig_teile", {}, {})
 		"helm_integral", "helm_jet": return sm.call("fig_helm", {tex_a = n + "_a.jpg"}, {})
 	var s := StandardMaterial3D.new(); var tx := func(f: String) -> Texture2D: return load(ORT + "tex/" + f) if ResourceLoader.exists(ORT + "tex/" + f) else null
 	match n:
 		"visier": s.albedo_color = Color(.035, .038, .045, .86); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .035; s.metallic = .35; s.metallic_specular = .9; s.cull_mode = BaseMaterial3D.CULL_DISABLED; s.clearcoat_enabled = true; s.clearcoat_roughness = .02
 		"glas": s.albedo_color = Color(.55, .38, .20, .22); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .03; s.metallic_specular = .8; s.cull_mode = BaseMaterial3D.CULL_DISABLED
-		"brauen": s.albedo_texture = tx.call(kind + "_brauen.png"); s.albedo_color = Color(.115, .066, .042) if muster == "leonie" else Color(.165, .110, .078); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .75; s.metallic_specular = .2
+		"brauen": s.albedo_texture = tx.call(kind + "_brauen.png"); s.albedo_color = Color(.165, .110, .078); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .75; s.metallic_specular = .2
 		"wimpern": s.albedo_texture = tx.call("wimpern.png"); s.albedo_color = Color(.03, .02, .016); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.roughness = .7; s.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"zaehne": s.albedo_texture = tx.call("zaehne_a.jpg"); s.albedo_color = Color(.80, .76, .72); s.roughness = .22
 	return s
@@ -204,7 +187,6 @@ func _qualitaet(p: String) -> void:
 
 ## Helm wechseln: "integral", "jet" (mit Brille) oder "ohne"
 func helm(art: String) -> void:
-	if art == "integral" and not mesh.has("helm_integral"): art = "jet"
 	helm_art = art
 	var z := func(n: String, an: bool) -> void: if mesh.has(n): (mesh[n] as MeshInstance3D).visible = an
 	z.call("helm_integral", art == "integral"); z.call("helm_jet", art == "jet"); z.call("brille", art == "jet"); z.call("haar_offen", art == "ohne"); z.call("haar_helm", art != "ohne")
@@ -223,7 +205,7 @@ func aussehen(d: Dictionary) -> void:
 		um.call(h, "helm", "farbe"); um.call(h, "helm2", "farbe2")
 		if mats.has(h): (mats[h] as ShaderMaterial).set_shader_parameter("matt", 1.0 if d.get("matt", false) else 0.0); (mats[h] as ShaderMaterial).set_shader_parameter("metallisch", 1.0 if d.get("metallic", false) else 0.0)
 	if mats.has("visier"): (mats.visier as StandardMaterial3D).albedo_color = VISIER.get(str(d.get("visier", "dunkel")), VISIER.dunkel)
-	if d.has("helm_art") and not (_stehend and kind == "leonie"): helm(str(d.helm_art))
+	if d.has("helm_art"): helm(str(d.helm_art))
 
 func _aussehen_lesen() -> void:
 	if kind != "fahrer" or not eigener: return
@@ -277,22 +259,28 @@ func _bein_ik(s: String, sohle: Vector3, kipp: float, yaw: float, pol: Vector3) 
 
 func _finger(s: String, dt: float) -> void:
 	var f: Dictionary = _fing_ist[s]; var g: Array = GRIFF[f.ziel]
+	if f.griff == f.ziel and f.get("ruhig", false) and L[bi["middle_01_" + s]] == f.probe: return          # Hand steht still: nichts zu rechnen
 	if f.griff != f.ziel or f.has("extra"):
 		var so := PackedFloat32Array(); for k in 4: for j in 3: so.append(g[k][j])
 		so.append(g[4][0]); so.append(g[4][1]); f.soll = so; f.griff = f.ziel
 		if f.w.size() != so.size(): f.w = so.duplicate()
 	var w: PackedFloat32Array = f.w; var k := 1.0 - exp(-dt * 14.0); var ax: Basis = _handachse[s]; var sg := 1.0 if s == "l" else -1.0
-	for i in w.size(): w[i] += (f.soll[i] - w[i]) * k
-	f.w = w
+	var so_: PackedFloat32Array = f.soll; var rest := 0.0
+	for i in w.size(): var u := so_[i] - w[i]; w[i] += u * k; rest = maxf(rest, absf(u))
+	f.w = w; f.ruhig = rest < .002
 	for a in 4:
 		var na: String = FINGER[a]
 		for j in 3: L[bi["%s_0%d_%s" % [na, j + 1, s]]] = Quaternion(ax.y * sg, w[a * 3 + j])
 	# Daumen: beugt ueber die Handflaeche
-	var dq := Quaternion(ax.x, sg * w[13] * .9); L[bi["thumb_01_" + s]] = dq * Quaternion(ax.y * sg, -w[12] * .35); var da := (rh[bi["thumb_03_" + s]] - rh[bi["thumb_02_" + s]]).normalized(); var db := da.cross(ax.z + ax.x * .6).normalized(); L[bi["thumb_02_" + s]] = Quaternion(db, w[12] * .7); L[bi["thumb_03_" + s]] = Quaternion(db, w[12] * .7)
+	var dq := Quaternion(ax.x, sg * w[13] * .9); L[bi["thumb_01_" + s]] = dq * Quaternion(ax.y * sg, -w[12] * .35); var da := (rh[bi["thumb_03_" + s]] - rh[bi["thumb_02_" + s]]).normalized(); var db := da.cross(ax.z + ax.x * .6).normalized(); L[bi["thumb_02_" + s]] = Quaternion(db, w[12] * .7); L[bi["thumb_03_" + s]] = Quaternion(db, w[12] * .7); f.probe = L[bi["middle_01_" + s]]
 
+var _geschr: Array[Quaternion] = []          ## zuletzt geschriebene Drehung: Knochen in Ruhe (meist 30 Fingerglieder) bleiben unberuehrt
 func _schreiben() -> void:
+	if _geschr.size() != L.size(): _geschr.resize(L.size()); _geschr.fill(Quaternion(9, 9, 9, 9))
 	for i in L.size():
-		skel.set_bone_pose_rotation(i, (rbi[pa[i]] * L[i] * rb[i]) if pa[i] >= 0 else (R[i] * rb[i]))
+		var q := L[i] if pa[i] >= 0 else R[i]
+		if q == _geschr[i]: continue
+		_geschr[i] = q; skel.set_bone_pose_rotation(i, (rbi[pa[i]] * q * rb[i]) if pa[i] >= 0 else (q * rb[i]))
 	skel.set_bone_pose_position(0, rl[0] + wurzel)
 
 # ================================================================ Moped-Marker
@@ -327,13 +315,19 @@ func update_state(st: RefCounted, dt: float) -> void:
 	dt = clampf(dt, 0.0005, 0.05); _t += dt
 	if _puppe: _puppe_lesen(dt); return
 	if _stehend: return
+	# Fremde Fahrer in der Ferne: ab 45 m 30-mal, ab 140 m 6-mal je Sekunde
+	_fern_dt += dt; var ka := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if ka and _auf >= 1.0:
+		var fe := ka.global_position.distance_squared_to(global_position)
+		if fe > 2025.0 and _fern_dt < (.033 if fe < 19600.0 else .16): return
+	dt = minf(_fern_dt, .05); _fern_dt = 0.0
 	_dynamik(st, dt)
-	if kind == "leonie": _ziel_leonie(st, dt)
-	else: _ziel_fahrer(st, dt)
+	_ziel_fahrer(st, dt)
 	_schieb_takt(st, dt)
 	if _auf < 1.0: _aufsteig_mischung(dt)
 	_fertig(dt)
 
+var _fern_dt := 0.0
 func _weich(a: float, b: float, dt: float, k: float) -> float: return lerpf(a, b, 1.0 - exp(-dt * k))
 
 func _dynamik(st: RefCounted, dt: float) -> void:
@@ -349,7 +343,6 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	_steh = _weich(_steh, 1.0 if (flug or (gel and tempo > 5.5 and not wh)) and st.trick == "" else 0.0, dt, 7.0 if flug else 4.5)
 	_tuck = _weich(_tuck, clampf((tempo - 12.0) / 10.0, 0.0, 1.0) * clampf(st.throttle * 1.3, 0.0, 1.0) * (1.0 if st.body_z < -.25 else .45), dt, 3.0)
 	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
-	_fahrt = _weich(_fahrt, tempo, dt, 5.0); _whe_t = _whe_t + dt if wh else 0.0
 	var ku: float = clampf(st.steer * 1.0 + st.lean * .55, -.95, .95); _schau = _weich(_schau, ku, dt, 6.0)
 	for k: String in _trick: _trick_v[k] = _weich(_trick_v[k], 1.0 if st.trick == k else 0.0, dt, 17.0); _trick[k] = _weich(_trick[k], _trick_v[k], dt, 17.0)   # zwei Stufen: laeuft weich an
 	if st.gear != _gang: _schalt_r = 1.0 if st.gear > _gang else -1.0; _gang = st.gear; _schalt = 1.0
@@ -370,14 +363,12 @@ func _boden(st: RefCounted, x: float, z: float) -> float:
 func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	var sitz := _marke("ik_seat").origin; var gl := _marke("ik_hand_l"); var gr := _marke("ik_hand_r"); var fl := _marke("ik_foot_l").origin; var fr := _marke("ik_foot_r").origin
 	var su: float = smoothstep(0.0, 1.0, _trick.superman); var nh: float = smoothstep(0.0, 1.0, _trick.nohander); var ta: float = smoothstep(0.0, 1.0, _trick.tabletop); var hc: float = smoothstep(0.0, 1.0, _trick.heelclicker); var bx: float = st.body_x; var bz: float = st.body_z; var tempo: float = absf(st.speed)
-	# Mit Leonie hintendrauf waere sie im Weg: dann Beine seitlich weg statt flach nach hinten
-	var nf := 0.0; var par := get_parent(); if par and par.get("passenger") != null and is_instance_valid(par.get("passenger")): nf = su; su = 0.0
 	# --- Becken
 	var h0 := sitz + Vector3(0, .095, 0); var ra := (fl + fr) * .5
 	var h := h0 + Vector3(bx * .045, maxf(-_n.y, -.012) * (1.0 - _steh), clampf(bz, -1.0, 1.0) * .10 + _whe * .10 - _tuck * .0 + _tuck * .04 - _sto * .05)
 	var auf := Vector3(bx * .05, ra.y + .76 - _n.y * 1.6 - .05 * _air * clampf(st.velocity.y * -.1, -.6, .6), ra.z + .26 + bz * .12); h = h.lerp(auf, _steh * (1.0 - _whe * .7))
 	var griff := (gl.origin + gr.origin) * .5
-	h = h.lerp(griff + Vector3(0, .30, .98), su); h = h.lerp(h0 + Vector3(0, .22, -.06), nf); h = h.lerp(h0 + Vector3(0, .10, -.02), nh * (1.0 - su)); h = h.lerp(h0 + Vector3(.16, .20, .02), ta); h = h.lerp(griff + Vector3(0, .10, .42), hc)
+	h = h.lerp(griff + Vector3(0, .30, .98), su); h = h.lerp(h0 + Vector3(0, .10, -.02), nh * (1.0 - su)); h = h.lerp(h0 + Vector3(.16, .20, .02), ta); h = h.lerp(griff + Vector3(0, .10, .42), hc)
 	# --- Oberkoerper: Vorneigung so, dass die Arme passend gestreckt sind
 	var stre := lerpf(lerpf(lerpf(.90, .83, _tuck), .86, _steh), .985, _whe); stre = lerpf(stre, .80, _sto); stre = lerpf(stre, .97, su); var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
 	var roll := -float(st.lean) * .20 + bx * .10 + _n.z + ta * .35; var yaw := _schau * .28 - _rueck * .55; var bn := .17 - .35 * maxf(0.0, _lang) - su * 1.1; var N := _lang if _lang != 0.0 else .3
@@ -437,7 +428,6 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 		if soll > .5: _fuss_t[s] = bo if _fuss[s] < .1 else (_fuss_t[s] as Vector3).lerp(bo, 1.0 - exp(-dt * 16.0))
 		if w > 0.0: ziel = ziel.lerp(_fuss_t[s], w) + Vector3(sg * .10, .05, 0) * sin(PI * w); kipp = lerpf(kipp, bk, w); gier = lerpf(gier, .22, w); pol = pol.lerp(Vector3(sg * .45, .3, -1.0), w)
 		if su > 0.0: ziel = ziel.lerp(h + Vector3(sg * (.13 + .03 * sin(_t * 5.0)), .10 + .02 * sin(_t * 6.0 + sg), .86), su) + Vector3(sg * .16, 0, 0) * sin(PI * su); kipp = lerpf(kipp, -1.65, su); pol = pol.lerp(Vector3(sg * .3, -.8, -.4), su)
-		if nf > 0.0: ziel = ziel.lerp(h + Vector3(sg * (1.02 + .015 * sin(_t * 6.0)), -.40 + .03 * sin(_t * 5.0 + sg), -.10), nf); kipp = lerpf(kipp, -.45, nf); gier = lerpf(gier, .9, nf); pol = pol.lerp(Vector3(sg * .15, .7, -.7), nf)   # Beine gestreckt zur Seite, unter den Armen durch
 		if ta > 0.0: ziel = ziel.lerp(ra_ + (Vector3(-.10, .30, .06) if s == "l" else Vector3(.06, .06, .10)), ta); pol = pol.lerp(Vector3(sg * .5, .6, -1.0), ta)
 		if hc > 0.0: ziel = ziel.lerp(griff + Vector3(sg * (.05 + .10 * absf(sin(_t * 6.0))), .26, -.34), hc) + Vector3(sg * .34, .10, -.05) * sin(PI * hc); kipp = lerpf(kipp, .5, hc); pol = pol.lerp(Vector3(sg * 1.4, .8, .2), hc)
 		_bein_ik(s, ziel, kipp, gier, pol)
@@ -445,54 +435,6 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 func _hebel(s: String, zug: float) -> void:
 	var f: Dictionary = _fing_ist[s]; f.griff = ""; f.w = f.w if f.w.size() == 14 else PackedFloat32Array([.4, .6, .4, .5, .7, .4, 1.1, 1.3, .8, 1.1, 1.2, .8, .5, .7]); var a: Array = GRIFF.hebel; var b: Array = GRIFF.lenker
 	for k in 2: for j in 3: f.w[k * 3 + j] = lerpf(f.w[k * 3 + j], lerpf(a[k][j], float(b[k][j]) * .92, zug), .35)
-
-# ---------------------------------------------------------------- Leonie
-func _ziel_leonie(st: RefCounted, dt: float) -> void:
-	var sitz := _marke("ik_pass_seat").origin; var fl := _marke("ik_pass_foot_l").origin; var fr := _marke("ik_pass_foot_r").origin; var par := get_parent(); driver = par.get("rider") if par and par.get("rider") is Node3D else driver
-	var dr: bool = driver != null and is_instance_valid(driver) and driver.get("skel") != null and not bool(driver.get("_puppe")); var wh: float = _whe
-	if _whe_t > .55 and _whe_t < .60 and _emo == "": emote("jubel")
-	if st.stoppie and _emo == "" and _sto > .5: emote("angst")
-	_fest = _weich(_fest, clampf(_gas * 1.1 + wh * .8 + _sto + _air + (1.0 if _emo == "angst" else 0.0), 0.0, 1.0), dt, 5.0)
-	var h := sitz + Vector3(float(st.body_x) * .02, .095 + maxf(-_n.y, -.012) * .9 + _air * .05, .02 - _fest * .035)
-	var roll := -float(st.lean) * .12 + _n.z * 1.1; var yaw := _schau * .15; var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
-	# Haende am Bauch des Fahrers – oder am Haltebuegel, wenn vorn keiner sitzt
-	var zl := _marke("ik_pass_hand_l").origin; var zr := _marke("ik_pass_hand_r").origin; var vl := Vector3(0, -.35, .93); var vr := vl; var ql := Vector3(-1, 0, 0); var qr := Vector3(1, 0, 0); var kopf_f := Vector3(0, 1.6, .2); var dq := Quaternion.IDENTITY
-	if dr:
-		# Flach an der Taille entlang: Flaeche der sitzenden Jacke liegt seitlich bei z -.19, vorn bei -.25 (Raum von spine_01, geprueft in dev/test_figuren.gd)
-		var sp: int = driver.bi.spine_01; dq = driver.R[sp]; kopf_f = driver._pkt(driver.bi.head, driver.rh[driver.bi.head] + Vector3(0, .09, -.02)); var ba: Vector3 = driver._pkt(sp, driver.rh[sp])
-		zl = ba + dq * (HAND_L + HAND_D); zr = ba + dq * Vector3(-HAND_L.x, HAND_L.y - .03, HAND_L.z); vl = dq * HAND_V; vr = dq * Vector3(-HAND_V.x, HAND_V.y, HAND_V.z); ql = dq * Vector3(0, -1, 0); qr = ql
-		var auf_brett := smoothstep(.85, 1.0, driver._sitz); zl += dq * Vector3(0, 0, -.010) * auf_brett; zr += dq * Vector3(0, 0, -.004) * auf_brett      # Roller: Fahrer sitzt aufrechter, Finger sonst in der Jacke
-	var N := lerpf(.10, .30, _fest) - _n.x * .55 + _tuck * .12; var bn := .12 - .2 * maxf(0.0, N)
-	for i in 5:
-		_oberkoerper(h, N, roll, yaw, bn); var zu := maxf(P[bi.upperarm_l].distance_to(zl), P[bi.upperarm_r].distance_to(zr)) - (HAND_A if dr else .97) * al
-		if zu <= 0.0: break
-		N += zu * 1.7
-	# Helm an Helm vermeiden: seitlich vorbeischauen
-	var seite := -1.0 if _schau < -.02 else 1.0; _yaw = _weich(_yaw, seite, dt, 2.2); var ko := _pkt(bi.head, rh[bi.head] + Vector3(0, .09, -.02)); var ab := Vector2(ko.x - kopf_f.x, ko.z - kopf_f.z).length(); var eng := clampf((.40 - ab) / .16, 0.0, 1.0) if dr else 0.0
-	roll += _yaw * (.10 + .20 * eng); N -= .05 * eng; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
-	if dr:                                                                             # Helme duerfen sich nie durchdringen (Wheelie: Fahrer kommt nach hinten) -> zuruecklehnen
-		var N0 := N
-		for i in 5:
-			var fehlt := .300 - _pkt(bi.head, rh[bi.head] + Vector3(0, .09, -.02)).distance_to(kopf_f)
-			if fehlt <= .001: break
-			N -= fehlt * 1.9; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
-		_abst = _weich(_abst, N0 - N, dt, 16.0); N = N0 - _abst; _oberkoerper(h, N, roll, yaw + _yaw * .10, bn)
-	var ky := _schau * .7 + _yaw * (.22 + .10 * eng) + sin(_t * .37) * .30 * clampf(1.0 - _fahrt * .05, .25, 1.0); var kn: float = -float(st.pitch) * .5 + .02; var kr: float = -float(st.lean) * .62 + _yaw * .08
-	if _emo == "angst": kn = lerpf(kn, -.45, _emo_k); ky = lerpf(ky, _yaw * .9, _emo_k)
-	if _emo == "lachen": kn += _emo_k * (.18 + .05 * sin(_t * 16.0))
-	if _emo == "schimpfen": ky += _emo_k * .18 * sin(_t * 9.0)
-	_kopf(ky, kn, kr)
-	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var ziel := zl if s == "l" else zr; var vor := (vl if s == "l" else vr).normalized(); var q := ql if s == "l" else qr; var pol := Vector3(sg, HAND_P.y, HAND_P.z) if dr else Vector3(sg * 1.0, -.38, .25); _schulter(s, .05 + .06 * _fest, .22 + .10 * _fest); var gr := "umarmung" if dr else "lenker"; var sch: Vector3 = P[bi["upperarm_" + s]]; var e := 0.0; var z2 := ziel; var v2 := vor; var q2 := q; var f2 := gr
-		match _emo:
-			"jubel": if s == "l": e = _emo_k; z2 = sch + Vector3(-.17, .47 + .05 * sin(_t * 12.0), -.02 + .05 * sin(_t * 6.0)); v2 = Vector3(-.15, 1.0, -.05); q2 = Vector3(-.3, 0, 1.0); f2 = "faust"
-			"winken": if s == "r": e = _emo_k; z2 = sch + Vector3(.30 + .07 * sin(_t * 10.0), .34, -.08); v2 = Vector3(.25 * sin(_t * 10.0) + .1, 1.0, -.1); q2 = Vector3(1.0, 0, .15); f2 = "offen"
-			"daumen": if s == "r": e = _emo_k; z2 = sch + Vector3(.18, .05, -.36); v2 = Vector3(-.3, .2, -.9); q2 = Vector3(-.1, -1.0, -.1); f2 = "daumen"
-			"schimpfen": if s == "r" and dr: e = _emo_k; z2 = driver.P[driver.bi.upperarm_r] + Vector3(.02, .115 + .05 * absf(sin(_t * 11.0)), .03); v2 = Vector3(-.25, -.15, -.95); q2 = Vector3(1.0, .1, -.2); f2 = "offen"
-		if e > .01: ziel = ziel.lerp(z2, smoothstep(0.0, 1.0, e)) + Vector3(sg * .16, 0, .03) * sin(PI * e); vor = vor.slerp(v2.normalized(), e); q = q.lerp(q2, e); pol = pol.lerp(Vector3(sg, -.5, .3), e); gr = f2 if e > .35 else "locker"
-		_fing_ist[s].ziel = gr; _hand(s, ziel, vor, q, pol)
-	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var z := (fl if s == "l" else fr) + Vector3(0, .0, -.015); var pol := Vector3(sg * (.42 - .14 * _fest), .40, -1.0); var aus := _platz(s, z, -.03 - .10 * _fest, .14, pol); _bein_ik(s, z + Vector3(sg * aus.x, 0, -aus.y), -.03 - .10 * _fest, .14, pol + Vector3(sg * aus.z, 0, 0))
 
 # ---------------------------------------------------------------- Platz neben dem Auspuff
 ## Hochgelegte Auspuffe laufen da, wo sonst die Wade ist. Dann steht der Fuss weiter vorn auf der Raste, etwas weiter aussen, und das Knie geht auf: so weit wie noetig.
@@ -548,12 +490,11 @@ func _schieb_takt(st: RefCounted, dt: float) -> void:
 	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_schieben(st, dt)
 	if schieben_k >= 1.0: return
 	# Ueberblenden Sitz <-> Schieben: das aeussere Bein schwingt ueber die Bank, die Haende bleiben am Lenker
-	var k := smoothstep(.08, .95, schieben_k); var bo := sin(PI * clampf((schieben_k - .05) / .85, 0.0, 1.0)); var l := kind == "leonie"
+	var k := smoothstep(.08, .95, schieben_k); var bo := sin(PI * clampf((schieben_k - .05) / .85, 0.0, 1.0))
 	for i in L.size(): L[i] = zl[i].slerp(L[i], k)
-	wurzel = zw.lerp(wurzel, k) + Vector3(0, (.24 if l else .15) * bo, 0)
-	for s: String in (["l", "r"] if l else ["r"]):
-		var sg := -1.0 if s == "l" else 1.0; L[bi["thigh_" + s]] = Quaternion(Vector3.BACK, sg * bo * (.80 if l else 1.20)) * Quaternion(Vector3.RIGHT, -bo * (.15 if l else .55)) * L[bi["thigh_" + s]]; L[bi["calf_" + s]] = L[bi["calf_" + s]] * Quaternion(Vector3.RIGHT, -bo * (.35 if l else .75))
-	_fk(); _schieb_haende(1.0 if not l else smoothstep(.45, .9, schieben_k))
+	wurzel = zw.lerp(wurzel, k) + Vector3(0, .15 * bo, 0)
+	L[bi.thigh_r] = Quaternion(Vector3.BACK, bo * 1.20) * Quaternion(Vector3.RIGHT, -bo * .55) * L[bi.thigh_r]; L[bi.calf_r] = L[bi.calf_r] * Quaternion(Vector3.RIGHT, -bo * .75)
+	_fk(); _schieb_haende()
 
 ## Hoehe des Bodens unter (x, z) im Figurraum, folgt der Strasse auch am Berg (beide Aufstandspunkte)
 func _boden_lang(st: RefCounted, x: float, z: float) -> float:
@@ -563,45 +504,42 @@ func _boden_lang(st: RefCounted, x: float, z: float) -> float:
 	var n: Vector3 = Vector3.UP * (st.transform as Transform3D).basis; return a.y + (b.y - a.y) * (z - a.z) / (b.z - a.z) - n.x / maxf(n.y, .3) * (x - a.x)
 
 func _pose_schieben(st: RefCounted, dt: float) -> void:
-	var l := kind == "leonie"; var v := float(st.speed); _sch_v = _weich(_sch_v, v, dt, 9.0); var va := absf(_sch_v); var geht := smoothstep(.06, .45, va)
+	var v := float(st.speed); _sch_v = _weich(_sch_v, v, dt, 9.0); var va := absf(_sch_v); var geht := smoothstep(.06, .45, va)
 	_sch_kraft = _weich(_sch_kraft, clampf(float(st.throttle), 0.0, 1.0) * (1.0 - .45 * clampf(va / 2.5, 0.0, 1.0)) + clampf(float(st.pitch), 0.0, .2) * 1.5, dt, 4.0)
 	# Schrittfolge haengt am Weg, nicht an der Zeit: so rutscht kein Fuss
-	var schritt := lerpf(SCHIEB_SCHRITT.x, SCHIEB_SCHRITT.y, clampf(va / 2.5, 0.0, 1.0)) * (.94 if l else 1.0); _sch_ph = fposmod(_sch_ph + _sch_v * dt / (2.0 * schritt), 1.0); var stand := lerpf(.66, .58, clampf(va / 2.5, 0.0, 1.0)); var A := stand * schritt * geht
-	var ph := _sch_ph * TAU + (1.1 if l else 0.0); var wipp := cos(ph * 2.0) * .016 * geht; var wieg := sin(ph) * .016 * geht
-	var gl := _marke("ik_hand_l").origin; var gr := _marke("ik_hand_r").origin; var hl := _marke("ik_pass_hand_l").origin; var hr := _marke("ik_pass_hand_r").origin
-	# Standplatz: Fahrer links neben dem Tank, Mitfahrerin hinter dem Ruecklicht
+	var schritt := lerpf(SCHIEB_SCHRITT.x, SCHIEB_SCHRITT.y, clampf(va / 2.5, 0.0, 1.0)); _sch_ph = fposmod(_sch_ph + _sch_v * dt / (2.0 * schritt), 1.0); var stand := lerpf(.66, .58, clampf(va / 2.5, 0.0, 1.0)); var A := stand * schritt * geht
+	var ph := _sch_ph * TAU; var wipp := cos(ph * 2.0) * .016 * geht; var wieg := sin(ph) * .016 * geht
+	var gl := _marke("ik_hand_l").origin; var gr := _marke("ik_hand_r").origin
+	# Standplatz: links neben dem Tank
 	var x0 := -.43; var z0 := gl.z + .50
-	if l: x0 = 0.0; z0 = (hl.z + hr.z) * .5 + .74
 	_sch_y = _weich(_sch_y, _boden_lang(st, x0, z0), dt, 14.0) if schieben_k > .05 else _boden_lang(st, x0, z0)
 	var steh: float = _hip0.y + float(masse.get("sohle", .027)) - .045 - .050 * geht - .055 * _sch_kraft; var h := Vector3(x0 + wieg, _sch_y + steh + wipp, z0 - .03 * _sch_kraft)
-	var N := (.34 + .20 * _sch_kraft) if not l else (.42 + .26 * _sch_kraft); var roll := .20 if not l else 0.0; var yaw := (.34 if not l else 0.0) + sin(ph) * .06 * geht; var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y; var zl := gl if not l else hl; var zr := gr if not l else hr
-	var wl := zl + Vector3(0, .045, .075); var wr_ := zr + Vector3(0, .045, .075)
+	var N := .34 + .20 * _sch_kraft; var roll := .20; var yaw := .34 + sin(ph) * .06 * geht; var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
+	var wl := gl + Vector3(0, .045, .075); var wr_ := gr + Vector3(0, .045, .075)
 	for i in 6:                                                                        # so weit vorbeugen, bis beide Haende bequem hinkommen
-		_oberkoerper(h, N, roll, yaw, .06); var zu := maxf(P[bi.upperarm_l].distance_to(wl), P[bi.upperarm_r].distance_to(wr_)) - (.93 if not l else .90) * al
+		_oberkoerper(h, N, roll, yaw, .06); var zu := maxf(P[bi.upperarm_l].distance_to(wl), P[bi.upperarm_r].distance_to(wr_)) - .93 * al
 		if zu <= .002: break
-		N += zu * 1.1; roll += zu * (.55 if not l else 0.0); h.x += zu * (.25 if not l else 0.0); h.z -= zu * .30
-	_kopf((-.10 if not l else .32 * (1.0 - .6 * _sch_kraft)) + sin(_t * .5) * .16, -.02 - float(st.pitch) * .3 + (.10 if l else 0.0), -float(st.lean) * .5)
-	_schieb_haende(1.0)
+		N += zu * 1.1; roll += zu * .55; h.x += zu * .25; h.z -= zu * .30
+	_kopf(-.10 + sin(_t * .5) * .16, -.02 - float(st.pitch) * .3, -float(st.lean) * .5)
+	_schieb_haende()
 	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var p := fposmod(_sch_ph + (0.0 if s == "l" else .5) + (.18 if l else 0.0), 1.0); var zf := 0.0; var hoch := 0.0; var kipp := 0.0
+		var sg := -1.0 if s == "l" else 1.0; var p := fposmod(_sch_ph + (0.0 if s == "l" else .5), 1.0); var zf := 0.0; var hoch := 0.0; var kipp := 0.0
 		if p < stand: var q := p / stand; zf = lerpf(-A, A, q); kipp = lerpf(.26, 0.0, smoothstep(0.0, .22, q)) * geht - .62 * smoothstep(.62, 1.0, q) * geht
 		else: var q := (p - stand) / (1.0 - stand); zf = lerpf(A, -A, smoothstep(0.0, 1.0, q)); hoch = sin(PI * q) * (.055 + .035 * geht) * geht; kipp = lerpf(-.62, .26, smoothstep(.05, .8, q)) * geht
-		var breit := (.085 if l else .075) + .035 * (1.0 - geht); var x := x0 + sg * breit + (.0 if l else -.03); var z := z0 + (.10 + .16 * _sch_kraft) * lerpf(.55, 1.0, geht) + zf + (0.0 if geht > .5 else sg * .06 * (1.0 - geht * 2.0)); if kipp > 0.0: hoch += .012 * kipp
+		var breit := .075 + .035 * (1.0 - geht); var x := x0 + sg * breit - .03; var z := z0 + (.10 + .16 * _sch_kraft) * lerpf(.55, 1.0, geht) + zf + (0.0 if geht > .5 else sg * .06 * (1.0 - geht * 2.0)); if kipp > 0.0: hoch += .012 * kipp
 		_bein_ik(s, Vector3(x, _boden_lang(st, x, z) + hoch, z), kipp, .10, Vector3(sg * .10, .15, -1.0))
 
-## Haende an Lenker (Fahrer) bzw. Haltebuegel (Mitfahrerin). k = 0..1 von der jetzigen Handlage dorthin
-func _schieb_haende(k: float) -> void:
-	var l := kind == "leonie"
+## Beide Haende am Lenker
+func _schieb_haende() -> void:
 	for s: String in ["l", "r"]:
-		var sg := -1.0 if s == "l" else 1.0; var m := _marke(("ik_pass_hand_" if l else "ik_hand_") + s); var ziel := m.origin + Vector3(0, .012, .008); var qx := Vector3(sg, 0, 0) if l else m.basis.x.normalized() * sg; var vor := Vector3(0, -.38, -.92).normalized(); var pol := Vector3(sg * .85, -.70, .35)
-		if not l: vor = (Vector3(.55, -.40, -.75) if s == "r" else Vector3(.10, -.45, -.88)).normalized(); pol = Vector3(-.9, -.45, .5) if s == "l" else Vector3(.15, -1.0, .35)
-		if k < 1.0: var h: int = bi["hand_" + s]; var ax: Basis = _handachse[s]; ziel = (P[h] + R[h] * (ax * Vector3(.082, 0, .030))).lerp(ziel, k); vor = (R[h] * ax.x).slerp(vor, k); qx = (R[h] * ax.y).lerp(qx, k)
+		var sg := -1.0 if s == "l" else 1.0; var m := _marke("ik_hand_" + s); var ziel := m.origin + Vector3(0, .012, .008); var qx := m.basis.x.normalized() * sg
+		var vor := (Vector3(.55, -.40, -.75) if s == "r" else Vector3(.10, -.45, -.88)).normalized(); var pol := Vector3(-.9, -.45, .5) if s == "l" else Vector3(.15, -1.0, .35)
 		_schulter(s, .05, .20 + .10 * _sch_kraft); _fing_ist[s].ziel = "lenker"; _hand(s, ziel, vor.normalized(), qx, pol)
 
 # ---------------------------------------------------------------- Aufsteigen
 func aufsteigen(sek := 1.5) -> void:
 	if _versetzt: transform = Transform3D.IDENTITY; _versetzt = false
-	_auf = 0.0; _ab = false; _auf_d = maxf(sek, .1); _stehend = false; _helm_weg(); if kind == "leonie": helm("jet")
+	_auf = 0.0; _ab = false; _auf_d = maxf(sek, .1); _stehend = false
 
 func absteigen(sek := 1.4) -> void:
 	if _puppe or _stehend: return
@@ -609,60 +547,47 @@ func absteigen(sek := 1.4) -> void:
 
 ## Steht jetzt links neben dem Moped (Platz SEITE, leicht zum Moped gedreht) und wartet
 func _abgestiegen() -> void:
-	_ab = false; _auf = 1.0; _versetzt = true; var v := SEITE + Vector3(0, 0, 0.0 if kind == "leonie" else -.38); transform = transform * Transform3D(Basis(Vector3.UP, -.55), v); warte(blickziel); abgestiegen.emit()
+	_ab = false; _auf = 1.0; _versetzt = true; transform = transform * Transform3D(Basis(Vector3.UP, -.55), SEITE); warte(blickziel); abgestiegen.emit()
 
 func _aufsteig_mischung(dt: float) -> void:
 	if _ab:
 		_auf = maxf(0.0, _auf - dt / _auf_d)
-		if _auf <= 0.0: _abgestiegen(); _pose_stehen(dt, true); return
+		if _auf <= 0.0: _abgestiegen(); _pose_stehen(dt); return
 	else: _auf = minf(1.0, _auf + dt / _auf_d)
-	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_stehen(0.0, false); var k := smoothstep(.12, .95, _auf); var dreh := Quaternion(Vector3.UP, lerpf(-.55, 0.0, smoothstep(0.0, .5, _auf))); var von := SEITE + Vector3(0, 0, 0.0 if kind == "leonie" else -.38); var wu := R[0]; L[0] = dreh * wu; var hv := von + dreh * (_hip0 + wurzel); var wa := hv - L[0] * _hip_off - rh[0]
+	var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel; _pose_stehen(0.0); var k := smoothstep(.12, .95, _auf); var dreh := Quaternion(Vector3.UP, lerpf(-.55, 0.0, smoothstep(0.0, .5, _auf))); var wu := R[0]; L[0] = dreh * wu; var hv := SEITE + dreh * (_hip0 + wurzel); var wa := hv - L[0] * _hip_off - rh[0]
 	for i in L.size(): L[i] = L[i].slerp(zl[i], k)
 	wurzel = wa.lerp(zw, k) + Vector3(0, .20 * sin(PI * clampf((_auf - .15) / .75, 0.0, 1.0)), 0); var sw := sin(PI * clampf((_auf - .12) / .70, 0.0, 1.0)); L[bi.thigh_r] = Quaternion(Vector3.BACK, sw * 1.25) * Quaternion(Vector3.RIGHT, -sw * .35) * L[bi.thigh_r]; L[bi.calf_r] = L[bi.calf_r] * Quaternion(Vector3.RIGHT, -sw * .5); _sitz = k; _fk()
 
 # ================================================================ Stehen und Warten
 func warte(ziel: Node3D = null) -> void:
-	schieben_k = 0.0; _sch_soll = false; _stehend = true; blickziel = ziel; _st_t = 0.0; _st_was = "schauen"; _sitz = 0.0
-	if skel and kind == "leonie": helm("ohne"); _helm_in_hand()
-
-func _helm_in_hand() -> void:
-	if _helm_hand or not mesh.has("helm_jet"): return
-	_helm_hand = MeshInstance3D.new(); _helm_hand.mesh = (mesh.helm_jet as MeshInstance3D).mesh; skel.add_child(_helm_hand)
-	for i in _helm_hand.mesh.get_surface_count(): _helm_hand.set_surface_override_material(i, (mesh.helm_jet as MeshInstance3D).get_surface_override_material(i))
-	_handy = MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(.072, .150, .009); _handy.mesh = b; var m := StandardMaterial3D.new(); m.albedo_color = Color(.02, .02, .025); m.roughness = .12; m.metallic_specular = .7; _handy.material_override = m; var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(.064, .138); q.mesh = qm; var e := StandardMaterial3D.new(); e.albedo_color = Color(.1, .12, .15); e.emission_enabled = true; e.emission = Color(.55, .70, .95); e.emission_energy_multiplier = .55; e.roughness = .1; q.material_override = e; q.position = Vector3(0, 0, .0051); _handy.add_child(q); skel.add_child(_handy); _handy.visible = false
-
-func _helm_weg() -> void:
-	if _helm_hand: _helm_hand.queue_free(); _helm_hand = null
-	if _handy: _handy.queue_free(); _handy = null
+	schieben_k = 0.0; _sch_soll = false; _stehend = true; blickziel = ziel; _st_t = 0.0; _sitz = 0.0
 
 func _process(dt: float) -> void:
 	if not _stehend or skel == null or _puppe: return
-	_t += dt; dt = minf(dt, .05); _pose_stehen(dt, true); _wind = _wind.lerp(Vector3(sin(_t * .31) * 1.4, 0, 1.2 + sin(_t * .23)), dt)
+	_t += dt; dt = minf(dt, .05); _pose_stehen(dt); _wind = _wind.lerp(Vector3(sin(_t * .31) * 1.4, 0, 1.2 + sin(_t * .23)), dt)
 	if _emo_t > 0.0: _emo_t -= dt
 	else: _emo = "" if _emo_k < .02 else _emo
 	_emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 8.0); _fertig(dt)
 
-func _pose_stehen(dt: float, hand_dinge: bool) -> void:
+func _pose_stehen(dt: float) -> void:
 	var bl := Vector2.ZERO; var nah := false
 	if blickziel and is_instance_valid(blickziel) and is_inside_tree():
 		var z := global_transform.affine_inverse() * (blickziel.global_position + Vector3(0, 1.35, 0)); var d := z - Vector3(0, 1.5, 0); nah = d.length() < 11.0
 		if nah: bl = Vector2(atan2(d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
 	_st_t -= dt
 	if _st_t <= 0.0 and dt > 0.0:
-		_st_w = randf_range(-1.0, 1.0); _st_t = randf_range(2.5, 6.0); _bl_ziel = Vector2(randf_range(-.8, .8), randf_range(-.12, .08)); _st_was = "schauen" if nah or randf() < .55 else "handy"
+		_st_w = randf_range(-1.0, 1.0); _st_t = randf_range(2.5, 6.0); _bl_ziel = Vector2(randf_range(-.8, .8), randf_range(-.12, .08))
 		if nah and _emo == "" and randf() < .45: emote("winken")
-	_gewicht = _weich(_gewicht, signf(_st_w) * .8, dt, 1.6); var hdy := _st_was == "handy" and _emo == "" and not nah and kind == "leonie"; _bein = _weich(_bein, 1.0 if hdy and hand_dinge else 0.0, dt, 4.0)
-	var at := sin(_t * 1.45); var wo := bl if nah else _bl_ziel; wo = wo.lerp(Vector2(.12, -.62), _bein); _blick = _blick.lerp(wo, 1.0 - exp(-dt * (4.5 if nah else 2.4)))
+	_gewicht = _weich(_gewicht, signf(_st_w) * .8, dt, 1.6)
+	var at := sin(_t * 1.45); var wo := bl if nah else _bl_ziel; _blick = _blick.lerp(wo, 1.0 - exp(-dt * (4.5 if nah else 2.4)))
 	if nah: _st_yaw = _weich(_st_yaw, clampf(bl.x, -.5, .5) if absf(bl.x) > .5 else 0.0, dt, 1.5)
 	var h := _hip0 + Vector3(_gewicht * .032, -.022 + float(masse.get("sohle", .027)) - absf(_gewicht) * .006, .012)
-	_oberkoerper(h, -.015 + at * .006 + _bein * .06, -_gewicht * .05, _blick.x * .22, -.02 + _gewicht * 0.0)
+	_oberkoerper(h, -.015 + at * .006, -_gewicht * .05, _blick.x * .22, -.02 + _gewicht * 0.0)
 	L[bi.pelvis] = Quaternion(Vector3.BACK, -_gewicht * -.055) * L[bi.pelvis]; _fk()
 	_kopf(clampf(_blick.x, -1.2, 1.2), _blick.y * .8 + at * .006, _gewicht * .05 + sin(_t * .33) * .03)
 	for s: String in ["l", "r"]:
 		var sg := -1.0 if s == "l" else 1.0; _schulter(s, .015 + at * .012, .0); var sch: Vector3 = P[bi["upperarm_" + s]]; var ziel := sch + Vector3(sg * .085 + _gewicht * .01, -.565, -.035 + .012 * sin(_t * .8 + sg)); var vor := Vector3(-sg * .04, -1.0, -.16); var q := Vector3(sg * .25, -.1, 1.0); var pol := Vector3(sg * .55, 0, 1.0); var gr := "locker"
-		if hand_dinge and s == "l" and _helm_hand: ziel = sch + Vector3(-.13, -.44, -.17); vor = Vector3(.45, -.55, -.70); q = Vector3(-.5, -.8, .35); pol = Vector3(-.9, -.2, .8); gr = "umarmung"
 		if s == "r":
-			if _bein > .01: ziel = ziel.lerp(sch + Vector3(-.10, -.16, -.30), _bein); vor = vor.slerp(Vector3(-.45, .75, -.45).normalized(), _bein); q = q.lerp(Vector3(.8, .3, .35), _bein); pol = pol.lerp(Vector3(.5, -1.0, .2), _bein); gr = "handy" if _bein > .4 else gr
 			if _emo_k > .01 and _emo in ["winken", "jubel", "daumen"]:
 				var e := smoothstep(0.0, 1.0, _emo_k); var wi := sin(_t * 9.5); var z2 := sch + Vector3(.24 + .06 * wi, .30, -.12); var v2 := Vector3(.10 + .28 * wi, 1.0, -.06); var q2 := Vector3(1.0, 0, .1); var f2 := "offen"
 				if _emo == "jubel": z2 = sch + Vector3(.14, .47 + .05 * wi, -.03); v2 = Vector3(.1, 1, 0); q2 = Vector3(.3, 0, 1); f2 = "faust"
@@ -670,9 +595,6 @@ func _pose_stehen(dt: float, hand_dinge: bool) -> void:
 				ziel = ziel.lerp(z2, e) + Vector3(.16, 0, -.06) * sin(PI * e); vor = vor.slerp(v2.normalized(), e); q = q.lerp(q2, e); pol = pol.lerp(Vector3(.8, -.7, .2), e); gr = f2 if e > .35 else gr
 		_fing_ist[s].ziel = gr; _hand(s, ziel, vor.normalized(), q, pol)
 		var fx := rh[bi["ball_" + s]]; var frei := maxf(0.0, _gewicht * -sg); _bein_ik(s, Vector3(sg * (.098 + .035 * frei), 0, fx.z - .035 * frei), 0.0, .14 + .16 * frei, Vector3(sg * (.18 + .15 * frei), .1, -1.0))
-	if hand_dinge and _helm_hand:
-		var bk := R[bi.spine_01]; var ko: Array = masse.get("kopf", [0, 0, 1.6]); var mitte := Vector3(ko[0], ko[2], -float(ko[1])); var pb := Basis(bk * Quaternion(Vector3.UP, .9) * Quaternion(Vector3.BACK, -.25)); _helm_hand.transform = Transform3D(pb, P[bi.spine_01] + bk * Vector3(-.285, .075, -.06) - pb * mitte)
-		_handy.visible = _bein > .35; var hi: int = bi.hand_r; var ax: Basis = _handachse.r; var qh := R[hi]; var la := qh * ax.x; var fl := qh * ax.z; var qu := qh * ax.y; _handy.transform = Transform3D(Basis(qu, la, fl) if Basis(qu, la, fl).determinant() > 0.0 else Basis(-qu, la, fl), P[hi] + la * .105 + fl * .034)
 
 # ================================================================ Abschluss: Finger, Gesicht, Wind, Knochen schreiben
 func _fertig(dt: float) -> void:
@@ -680,10 +602,15 @@ func _fertig(dt: float) -> void:
 	# Sitzfalten der Kleidung folgen dem Hueftwinkel
 	if _auf >= 1.0 and not _stehend:
 		var b := (R[bi.pelvis] * Vector3.UP).angle_to(R[bi.thigh_l] * Vector3.UP); var c := (R[bi.pelvis] * Vector3.UP).angle_to(R[bi.thigh_r] * Vector3.UP); _sitz = clampf(maxf(b, c) / 1.35, 0.0, 1.0)
-	for n: String in ["jacke", "hose"]:
-		if mesh.has(n): (mesh[n] as MeshInstance3D).set_blend_shape_value(0, _sitz); (mats[n] as ShaderMaterial).set_shader_parameter("sitz", _sitz)
+	if absf(_sitz - _sitz_alt) > .003:
+		_sitz_alt = _sitz
+		for n: String in ["jacke", "hose"]:
+			if mesh.has(n): (mesh[n] as MeshInstance3D).set_blend_shape_value(0, _sitz); (mats[n] as ShaderMaterial).set_shader_parameter("sitz", _sitz)
 	var w := _wind.length(); var v := Vector4(0, 0, 1, clampf(w / 24.0, 0.0, 1.0)); if w > .05: v = Vector4(_wind.x / w, _wind.y / w, _wind.z / w, clampf(w / 24.0, 0.0, 1.0))
-	for n: String in ["jacke", "hose", "kapuze", "haar"]: if mats.has(n): (mats[n] as ShaderMaterial).set_shader_parameter("wind", v)
+	if v.distance_squared_to(_wind_alt) > .0001:
+		_wind_alt = v
+		for n: String in ["jacke", "hose", "kapuze", "haar"]: if mats.has(n): (mats[n] as ShaderMaterial).set_shader_parameter("wind", v)
+var _sitz_alt := -1.0; var _wind_alt := Vector4(9, 9, 9, 9); var _formen: Array[String] = []
 
 func _gesicht(dt: float) -> void:
 	if not mesh.has("koerper"): return
@@ -698,9 +625,17 @@ func _gesicht(dt: float) -> void:
 		"winken", "daumen": la = lerpf(la, .70, _emo_k)
 	la = maxf(la, _whe * .6); stau = maxf(stau, _air * .5)
 	if _sag > 0.0: stau = maxf(stau, (.5 + .5 * sin(_t * 17.0)) * (.5 + .5 * sin(_t * 7.3 + 1.0)) * .55)
-	var wt := {blinzeln = bz, laecheln = la, staunen = stau, schreien = sch, boese = boe}
-	for i in k.mesh.get_blend_shape_count():
-		var n := str(k.mesh.get_blend_shape_name(i)); if wt.has(n): var a := k.get_blend_shape_value(i); k.set_blend_shape_value(i, wt[n] if n == "blinzeln" else _weich(a, wt[n], dt, 16.0))
+	if _formen.is_empty(): for i in k.mesh.get_blend_shape_count(): _formen.append(str(k.mesh.get_blend_shape_name(i)))
+	for i in _formen.size():
+		var z := 0.0
+		match _formen[i]:
+			"blinzeln": z = bz
+			"laecheln": z = la
+			"staunen": z = stau
+			"schreien": z = sch
+			"boese": z = boe
+			_: continue
+		var a := k.get_blend_shape_value(i); if absf(a - z) > .002: k.set_blend_shape_value(i, z if _formen[i] == "blinzeln" else _weich(a, z, dt, 16.0))
 	_bl_t -= dt
 	if _bl_t < 0.0: _bl_t = randf_range(.6, 2.8); _hand_x["ziel"] = Vector2(randf_range(-.16, .16), randf_range(-.07, .05))
 	var zi: Vector2 = _hand_x.get("ziel", Vector2.ZERO); var ist: Vector2 = _hand_x.get("ist", Vector2.ZERO); ist = ist.lerp(zi, 1.0 - exp(-dt * 26.0)); _hand_x["ist"] = ist

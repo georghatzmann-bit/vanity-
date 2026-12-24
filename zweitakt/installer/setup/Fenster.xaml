@@ -1,27 +1,30 @@
 <Window x:Class="ZweitaktSetup.Fenster" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:z="clr-namespace:ZweitaktSetup"
-        Title="ZWEITAKT: HEIMSHEIM – Setup" Icon="symbol.ico" Width="1180" Height="740" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Title="ZWEITAKT: HEIMSHEIM" Width="1368" Height="808" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" Focusable="True" FocusVisualStyle="{x:Null}" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" FontFamily="{StaticResource Inter}">
   <Window.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource Fliess}"/></Window.Resources>
   <Window.TaskbarItemInfo><TaskbarItemInfo x:Name="Leiste"/></Window.TaskbarItemInfo>
-  <Grid x:Name="Wurzel" Width="1180" Height="740" RenderTransformOrigin=".5,.5">
+  <Grid x:Name="Wurzel" Width="1368" Height="808" RenderTransformOrigin=".5,.5">
     <Border Margin="44" CornerRadius="16" Background="#0A0C10" IsHitTestVisible="False"><Border.CacheMode><BitmapCache/></Border.CacheMode><Border.Effect><DropShadowEffect BlurRadius="42" ShadowDepth="9" Direction="270" Opacity=".62" Color="Black"/></Border.Effect></Border>
-    <Grid x:Name="Karte" Width="1100" Height="660" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#0A0C10">
-      <Grid.Clip><RectangleGeometry Rect="0,0,1100,660" RadiusX="16" RadiusY="16"/></Grid.Clip>
+    <Grid x:Name="Karte" Width="1280" Height="720" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#0A0C10">
+      <Grid.Clip><RectangleGeometry Rect="0,0,1280,720" RadiusX="16" RadiusY="16"/></Grid.Clip>
 
       <z:Bildschleife x:Name="Schleife" Opacity="0"/>
+      <!-- diese Deckkraft steht auch in kunst/bildschleife.py (deck): links sind die Bilder weichgezeichnet, weil man sie dort kaum sieht -->
       <Rectangle IsHitTestVisible="False"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#F50A0C10" Offset="0"/><GradientStop Color="#EE0A0C10" Offset=".30"/><GradientStop Color="#CC0A0C10" Offset=".42"/><GradientStop Color="#800A0C10" Offset=".53"/><GradientStop Color="#2E0A0C10" Offset=".65"/><GradientStop Color="#000A0C10" Offset=".80"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
-      <Rectangle IsHitTestVisible="False" Height="190" VerticalAlignment="Bottom"><Rectangle.Fill><LinearGradientBrush StartPoint="0,1" EndPoint="0,0"><GradientStop Color="#D90A0C10" Offset="0"/><GradientStop Color="#000A0C10" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
-      <Rectangle IsHitTestVisible="False" Height="130" VerticalAlignment="Top"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D90A0C10" Offset="0"/><GradientStop Color="#990A0C10" Offset=".45"/><GradientStop Color="#000A0C10" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+      <Rectangle IsHitTestVisible="False" Height="200" VerticalAlignment="Bottom"><Rectangle.Fill><LinearGradientBrush StartPoint="0,1" EndPoint="0,0"><GradientStop Color="#D90A0C10" Offset="0"/><GradientStop Color="#000A0C10" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+      <Rectangle IsHitTestVisible="False" Height="136" VerticalAlignment="Top"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D90A0C10" Offset="0"/><GradientStop Color="#990A0C10" Offset=".45"/><GradientStop Color="#000A0C10" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Rectangle x:Name="Dunkel" IsHitTestVisible="False" Opacity="0"><Rectangle.Fill><RadialGradientBrush Center=".74,.47" GradientOrigin=".74,.47" RadiusX=".62" RadiusY=".85"><GradientStop Color="#C70A0C10" Offset="0"/><GradientStop Color="#A30A0C10" Offset=".55"/><GradientStop Color="#D90A0C10" Offset="1"/></RadialGradientBrush></Rectangle.Fill></Rectangle>
+      <Rectangle x:Name="Ruhe" IsHitTestVisible="False" Opacity="0" Fill="#D90A0C10"/>
 
-      <z:Drehzahlmesser x:Name="Tacho" Width="420" Height="420" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,98,70,0" Opacity="0" Visibility="Collapsed" RenderTransformOrigin=".5,.5"><z:Drehzahlmesser.RenderTransform><ScaleTransform/></z:Drehzahlmesser.RenderTransform></z:Drehzahlmesser>
+      <z:Drehzahlmesser x:Name="Tacho" Width="440" Height="440" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,118,92,0" Opacity="0" Visibility="Collapsed" RenderTransformOrigin=".5,.5"><z:Drehzahlmesser.RenderTransform><ScaleTransform/></z:Drehzahlmesser.RenderTransform></z:Drehzahlmesser>
 
       <!-- Kopf -->
-      <Grid x:Name="Kopf" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" Height="92" VerticalAlignment="Top" Background="#01000000" Opacity="0">
-        <StackPanel Orientation="Horizontal" Margin="56,34,0,0" VerticalAlignment="Top" IsHitTestVisible="False">
+      <Grid x:Name="Kopf" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" Height="96" VerticalAlignment="Top" Background="#01000000" Opacity="0">
+        <StackPanel Orientation="Horizontal" Margin="64,36,0,0" VerticalAlignment="Top" IsHitTestVisible="False">
           <TextBlock Text="ZWEITAKT" FontFamily="{StaticResource Barlow}" FontWeight="Black" FontStyle="Italic" FontSize="26" LineHeight="28"/><Border Width="2" Height="17" Background="{StaticResource Akzent}" Margin="10,1,11,0"><Border.RenderTransform><SkewTransform AngleX="-14"/></Border.RenderTransform></Border><TextBlock Text="HEIMSHEIM" FontFamily="{StaticResource Barlow}" FontWeight="SemiBold" FontStyle="Italic" FontSize="26" LineHeight="28" Foreground="{StaticResource Text2}"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,28,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,30,30,0">
+          <Button x:Name="RadKnopf" Style="{StaticResource FensterKnopf}" ToolTip="Einstellungen" AutomationProperties.Name="Einstellungen" Click="Einstellungen_Click"><Path Style="{StaticResource Strich}" Data="M0,2.5 L8,2.5 M12,2.5 L16,2.5 M10,0.5 A2,2 0 1 1 9.99,0.5 M0,11.5 L4,11.5 M8,11.5 L16,11.5 M6,9.5 A2,2 0 1 1 5.99,9.5"/></Button>
           <Button x:Name="TonKnopf" Style="{StaticResource FensterKnopf}" ToolTip="Ton aus oder an (M)" AutomationProperties.Name="Ton" Click="Ton_Click"><Grid Width="18" Height="14"><Path Style="{StaticResource Strich}" Data="M1,5 L4,5 L8,1.5 L8,12.5 L4,9 L1,9 Z"/><Path x:Name="TonAn" Style="{StaticResource Strich}" Data="M11,4.5 C12.4,6 12.4,8 11,9.5 M13.6,2.4 C16.2,5 16.2,9 13.6,11.6"/><Path x:Name="TonAus" Style="{StaticResource Strich}" Data="M11.5,4.8 L16,9.3 M16,4.8 L11.5,9.3" Visibility="Collapsed"/></Grid></Button>
           <Button Style="{StaticResource FensterKnopf}" ToolTip="Verkleinern" AutomationProperties.Name="Verkleinern" Click="Klein_Click"><Path Style="{StaticResource Strich}" Data="M0,0 L11,0"/></Button>
           <Button x:Name="ZuKnopf" Style="{StaticResource FensterKnopf}" ToolTip="Schließen" AutomationProperties.Name="Schließen" Click="Zu_Click"><Path Style="{StaticResource Strich}" Data="M0,0 L10,10 M10,0 L0,10"/></Button>
@@ -29,70 +32,110 @@
       </Grid>
 
       <!-- Seiten: links, immer gleicher Rahmen; Knöpfe immer an derselben Stelle -->
-      <Grid x:Name="Seiten" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1" Width="500" Margin="56,124,0,96" HorizontalAlignment="Left">
-        <Grid x:Name="SWillkommen" Visibility="Collapsed"><StackPanel>
-            <TextBlock Style="{StaticResource Titel}"><Run Text="BOCK AUF"/><LineBreak/><Run Text="HEIMSHEIM?" Foreground="{StaticResource Akzent}"/></TextBlock>
-            <TextBlock Style="{StaticResource Zeile}" Margin="0,24,0,0" MaxWidth="420" HorizontalAlignment="Left" Text="50 Kubik, ein Dorf, deine Werkstatt. Das Setup holt das Spiel und richtet alles ein. Du musst fast nichts tun."/>
-            <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
+      <Grid x:Name="Seiten" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1" Width="1152" Margin="64,132,0,92" HorizontalAlignment="Left">
+
+        <Grid x:Name="SStart" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}"><Run x:Name="STitel1"/><LineBreak/><Run x:Name="STitel2" Foreground="{StaticResource Akzent}"/></TextBlock>
+            <TextBlock x:Name="SText" Style="{StaticResource Zeile}" Margin="0,14,0,0" MaxWidth="500" HorizontalAlignment="Left"/>
+            <StackPanel x:Name="SZahlen" Orientation="Horizontal" Margin="0,24,0,0">
               <StackPanel Margin="0,0,34,0"><TextBlock Style="{StaticResource Klein}" Text="LADEN"/><TextBlock x:Name="WLaden" Style="{StaticResource Zahl}"/></StackPanel><StackPanel Margin="0,0,34,0"><TextBlock Style="{StaticResource Klein}" Text="PLATZ"/><TextBlock x:Name="WPlatz" Style="{StaticResource Zahl}"/></StackPanel><StackPanel><TextBlock Style="{StaticResource Klein}" Text="VERSION"/><TextBlock x:Name="WVersion" Style="{StaticResource Zahl}"/></StackPanel></StackPanel>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="WWeiter" Style="{StaticResource Haupt}" Content="Los geht's" Click="ZuOrt_Click"/></StackPanel></Grid>
+            <Button x:Name="SOrtReihe" Style="{StaticResource Reihe}" Margin="0,20,60,0" Content="Kommt in diesen Ordner" Click="ZuOrt_Click"/>
+            <Button x:Name="SNeuKarte" Style="{StaticResource Karte}" Margin="0,18,0,0" ToolTip="Alles Neue ansehen" Click="ZuNeu_Click"><StackPanel><DockPanel><TextBlock x:Name="SNeuMehr" DockPanel.Dock="Right" Style="{StaticResource Klein}" Text="ALLES ANSEHEN"/><TextBlock x:Name="SNeuKopf" Style="{StaticResource Klein}" Foreground="{StaticResource Akzent}"/></DockPanel><StackPanel x:Name="SNeuPunkte" Margin="0,5,0,0"/></StackPanel></Button>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="SHaupt" Style="{StaticResource Haupt}" Height="68" FontSize="28" MinWidth="248" Click="Haupt_Click"/><Button x:Name="STrotzdem" Style="{StaticResource Neben}" Height="68" Content="Trotzdem spielen" Click="Spielen_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SVorhanden" Visibility="Collapsed"><StackPanel>
-            <TextBlock Style="{StaticResource Titel}"><Run Text="WIEDER"/><LineBreak/><Run Text="DABEI." Foreground="{StaticResource Akzent}"/></TextBlock>
-            <TextBlock x:Name="VText" Style="{StaticResource Zeile}" Margin="0,24,0,0" MaxWidth="430" HorizontalAlignment="Left"/><TextBlock x:Name="VOrdner" Style="{StaticResource Hinweis}" Margin="0,12,0,0" Foreground="{StaticResource Text3}"/>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="VHaupt" Style="{StaticResource Haupt}" Click="VHaupt_Click"/><Button x:Name="VReparieren" Style="{StaticResource Neben}" Content="Reparieren" Click="VReparieren_Click"/><Button Style="{StaticResource Leise}" Content="Entfernen" Click="ZuEntfernen_Click"/></StackPanel></Grid>
+        <Grid x:Name="SNeu" Width="700" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}" FontSize="58" LineHeight="54" Text="WAS IST NEU?"/>
+            <ScrollViewer Height="352" Margin="0,20,0,0" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="NListe" Margin="0,0,22,0"/></ScrollViewer>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button Style="{StaticResource Neben}" Margin="0" Content="Zurück" Click="Heim_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SOrt" Visibility="Collapsed"><StackPanel Margin="0,-6,0,0">
+        <Grid x:Name="SOrt" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel Margin="0,-6,0,0">
             <TextBlock Style="{StaticResource Titel}" FontSize="58" LineHeight="54" Text="WOHIN DAMIT?"/>
             <Border Margin="0,20,0,0" Height="52" CornerRadius="8" Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Linie}" BorderThickness="1"><DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Neben}" Height="38" Margin="6,0,6,0" Padding="14,0" FontSize="17" Content="Ändern" Click="Aendern_Click"/><Path Data="M0,2.5 C0,1 1,0 2.5,0 L6,0 L8,2.5 L15.5,2.5 C17,2.5 18,3.5 18,5 L18,12 C18,13.5 17,14.5 15.5,14.5 L2.5,14.5 C1,14.5 0,13.5 0,12 Z" Stroke="{StaticResource Akzent}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="16,0,12,0"/><TextBox x:Name="OOrdner" FontSize="13" AutomationProperties.Name="Zielordner" TextChanged="Ordner_Changed"/></DockPanel></Border>
             <Grid Height="6" Margin="0,14,0,0"><Border CornerRadius="3" Background="{StaticResource Flaeche3}"/><Border x:Name="OBelegt" CornerRadius="3" Background="#6C7484" HorizontalAlignment="Left" Width="0"/><Border x:Name="OBraucht" CornerRadius="3" Background="{StaticResource Akzent}" HorizontalAlignment="Left" Width="0"/></Grid>
             <TextBlock x:Name="OPlatz" Style="{StaticResource Hinweis}" Margin="0,8,0,0"/>
-            <StackPanel Margin="0,12,0,0"><CheckBox x:Name="ODesktop" IsChecked="True" Content="Symbol auf dem Desktop" Tag="Ein Doppelklick und du sitzt drauf."/><CheckBox x:Name="OStart" IsChecked="True" Content="Eintrag im Startmenü" Tag="Damit du es über die Suche findest."/><CheckBox x:Name="ODanach" IsChecked="False" Content="Gleich danach starten" Tag="Das Spiel geht auf, sobald alles fertig ist."/></StackPanel>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="OWeiter" Style="{StaticResource Haupt}" Content="Installieren" Click="Installieren_Click"/><Button Style="{StaticResource Leise}" Content="Zurück" Click="Zurueck_Click"/></StackPanel></Grid>
+            <StackPanel Margin="0,14,0,0"><CheckBox x:Name="ODesktop" IsChecked="True" Content="Symbol auf dem Desktop" Tag="Ein Doppelklick und du sitzt drauf."/><CheckBox x:Name="OStart" IsChecked="True" Content="Eintrag im Startmenü" Tag="Damit du es über die Suche findest."/></StackPanel>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="OWeiter" Style="{StaticResource Haupt}" Height="68" FontSize="28" MinWidth="248" Content="Installieren" Click="Installieren_Click"/><Button Style="{StaticResource Leise}" Height="68" Content="Zurück" Click="Heim_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SLaden" Visibility="Collapsed"><StackPanel>
-            <TextBlock x:Name="LTitel" Style="{StaticResource Titel}" Text="VOLLGAS."/><TextBlock x:Name="LText" Style="{StaticResource Zeile}" Margin="0,14,0,0"/>
+        <Grid x:Name="SLaden" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock x:Name="LTitel" Style="{StaticResource Titel}" Text="VOLLGAS."/><TextBlock x:Name="LText" Style="{StaticResource Zeile}" Margin="0,14,0,0" MaxWidth="480" HorizontalAlignment="Left"/>
             <Grid Margin="0,24,0,0"><StackPanel x:Name="LWerte" Orientation="Horizontal">
-              <StackPanel x:Name="LFeld1" Width="140"><TextBlock x:Name="LKopf1" Style="{StaticResource Klein}" Text="TEMPO"/><TextBlock x:Name="LTempo" Style="{StaticResource Zahl}" Text="–"/></StackPanel><StackPanel x:Name="LFeld2" Width="140"><TextBlock Style="{StaticResource Klein}" Text="NOCH ETWA"/><TextBlock x:Name="LRest" Style="{StaticResource Zahl}" Text="–"/></StackPanel><StackPanel x:Name="LFeld3"><TextBlock x:Name="LKopf3" Style="{StaticResource Klein}" Text="GELADEN"/><TextBlock x:Name="LMenge" Style="{StaticResource Zahl}" Text="–"/></StackPanel></StackPanel></Grid>
-            <Border Margin="0,28,30,0" MinHeight="86" CornerRadius="8" Background="{StaticResource Flaeche}" Padding="20,14,20,16"><StackPanel x:Name="LTipp"><StackPanel.RenderTransform><TranslateTransform/></StackPanel.RenderTransform><TextBlock x:Name="LTippKopf" Style="{StaticResource Klein}" Foreground="{StaticResource Akzent}"/><TextBlock x:Name="LTippText" Margin="0,4,0,0" FontSize="14" LineHeight="21"/></StackPanel></Border>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="LAbbrechen" Style="{StaticResource Neben}" Margin="0" Content="Abbrechen" Click="Zu_Click"/></StackPanel></Grid>
+              <StackPanel x:Name="LFeld1" Width="140"><TextBlock Style="{StaticResource Klein}" Text="TEMPO"/><TextBlock x:Name="LTempo" Style="{StaticResource Zahl}" Text="–"/></StackPanel><StackPanel x:Name="LFeld2" Width="140"><TextBlock Style="{StaticResource Klein}" Text="NOCH ETWA"/><TextBlock x:Name="LRest" Style="{StaticResource Zahl}" Text="–"/></StackPanel><StackPanel><TextBlock x:Name="LKopf3" Style="{StaticResource Klein}" Text="GELADEN"/><TextBlock x:Name="LMenge" Style="{StaticResource Zahl}" Text="–"/></StackPanel></StackPanel></Grid>
+            <Border Margin="0,28,30,0" MinHeight="86" CornerRadius="10" Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Linie}" BorderThickness="1" Padding="20,14,20,16"><StackPanel x:Name="LTipp"><StackPanel.RenderTransform><TranslateTransform/></StackPanel.RenderTransform><TextBlock x:Name="LTippKopf" Style="{StaticResource Klein}" Foreground="{StaticResource Akzent}"/><TextBlock x:Name="LTippText" Margin="0,4,0,0" FontSize="14" LineHeight="21"/></StackPanel></Border>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="LPause" Style="{StaticResource Neben}" Height="68" MinWidth="150" Margin="0,0,12,0" Content="Pause" Click="Pause_Click"/><Button x:Name="LAbbrechen" Style="{StaticResource Leise}" Height="68" Margin="0" Content="Abbrechen" Click="Zu_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SFertig" Visibility="Collapsed"><StackPanel>
-            <TextBlock x:Name="FTitel" Style="{StaticResource Titel}" FontSize="104" LineHeight="90" Text="LÄUFT."/><TextBlock x:Name="FText" Style="{StaticResource Zeile}" Margin="0,16,0,0" MaxWidth="400" HorizontalAlignment="Left"/>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="FStart" Style="{StaticResource Haupt}" Height="64" FontSize="26" MinWidth="236" Content="Spiel starten" Click="Starten_Click"/><Button Style="{StaticResource Neben}" Height="64" Content="Schließen" Click="Ende_Click"/></StackPanel></Grid>
+        <Grid x:Name="SFertig" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}" FontSize="104" LineHeight="90" Text="LÄUFT."/><TextBlock x:Name="FText" Style="{StaticResource Zeile}" Margin="0,16,0,0" MaxWidth="420" HorizontalAlignment="Left"/>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="FStart" Style="{StaticResource Haupt}" Height="68" FontSize="28" MinWidth="248" Content="Spielen" Click="Spielen_Click"/><Button Style="{StaticResource Leise}" Height="68" Content="Zur Übersicht" Click="Heim_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SEntfernen" Visibility="Collapsed"><StackPanel>
-            <TextBlock Style="{StaticResource Titel}"><Run Text="MOTOR"/><LineBreak/><Run Text="AUS?" Foreground="{StaticResource Schlecht}"/></TextBlock><TextBlock Style="{StaticResource Zeile}" Margin="0,24,0,0" MaxWidth="430" HorizontalAlignment="Left" Text="Das Spiel, die Symbole und der Eintrag in Windows werden entfernt. Deine Spielstände bleiben liegen, damit du später weiterspielen kannst."/>
+        <Grid x:Name="SEinst" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}" FontSize="58" LineHeight="54" Text="EINSTELLUNGEN"/>
+            <StackPanel x:Name="EKasten" Margin="0,18,0,0">
+              <TextBlock FontWeight="SemiBold" Text="Grafik"/>
+              <Border Margin="0,8,0,0" CornerRadius="10" Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Linie}" BorderThickness="1" Padding="3"><Grid x:Name="EGrafik"><Grid.ColumnDefinitions><ColumnDefinition Width="1.35*"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <RadioButton GroupName="G" Style="{StaticResource Wahl}" Content="Automatisch" Tag="auto" Click="Grafik_Click"/><RadioButton GroupName="G" Grid.Column="1" Style="{StaticResource Wahl}" Content="Niedrig" Tag="niedrig" Click="Grafik_Click"/><RadioButton GroupName="G" Grid.Column="2" Style="{StaticResource Wahl}" Content="Mittel" Tag="mittel" Click="Grafik_Click"/><RadioButton GroupName="G" Grid.Column="3" Style="{StaticResource Wahl}" Content="Hoch" Tag="hoch" Click="Grafik_Click"/><RadioButton GroupName="G" Grid.Column="4" Style="{StaticResource Wahl}" Content="Ultra" Tag="ultra" Click="Grafik_Click"/></Grid></Border>
+              <TextBlock x:Name="EGrafikText" Style="{StaticResource Hinweis}" Margin="0,8,0,0"/>
+              <CheckBox x:Name="EVollbild" Margin="0,14,0,0" Content="Vollbild" Tag="Aus zeigt das Spiel in einem Fenster." Click="Vollbild_Click"/>
+              <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="44"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel><DockPanel><TextBlock x:Name="EGesamtWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}"/><TextBlock FontWeight="SemiBold" Text="Lautstärke"/></DockPanel><Slider x:Name="EGesamt" Maximum="1" Margin="0,4,0,0" AutomationProperties.Name="Lautstärke" ValueChanged="Regler_Changed"/></StackPanel>
+                <StackPanel Grid.Column="2"><DockPanel><TextBlock x:Name="EMusikWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}"/><TextBlock FontWeight="SemiBold" Text="Musik"/></DockPanel><Slider x:Name="EMusik" Maximum="1" Margin="0,4,0,0" AutomationProperties.Name="Musik" ValueChanged="Regler_Changed"/></StackPanel></Grid>
+            </StackPanel>
+            <TextBlock x:Name="ELaeuft" Style="{StaticResource Hinweis}" Margin="0,14,0,0" Foreground="{StaticResource Akzent}" Visibility="Collapsed" Text="Das Spiel läuft gerade. Beende es, dann kannst du hier etwas ändern."/>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="EZurueck" Style="{StaticResource Neben}" Margin="0" Content="Fertig" Click="Heim_Click"/><Button Style="{StaticResource Leise}" Content="Mehr" Click="Mehr_Click"/></StackPanel></Grid>
+
+        <Grid x:Name="SMehr" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}" FontSize="58" LineHeight="54" Text="MEHR"/>
+            <Grid Margin="0,22,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="72"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel x:Name="MLinks">
+                <CheckBox x:Name="MAuto" Content="Automatisch aktualisieren" Tag="Neues wird gleich beim Öffnen geladen." Click="Auto_Click"/>
+                <StackPanel x:Name="MSchaerfeKasten" Margin="0,9,0,9"><DockPanel><TextBlock x:Name="MSchaerfeWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}"/><TextBlock FontWeight="SemiBold" LineHeight="21" Text="Auflösung"/></DockPanel><TextBlock Style="{StaticResource Hinweis}" Text="Weniger läuft schneller, mehr ist schärfer."/><Slider x:Name="MSchaerfe" Minimum=".5" Maximum="1.25" Margin="0,2,0,0" AutomationProperties.Name="Auflösung" ValueChanged="Regler_Changed"/></StackPanel>
+                <Button x:Name="MOrdner" Style="{StaticResource Reihe}" Content="Spielordner öffnen" Click="OrdnerOeffnen_Click"/>
+                <Button x:Name="MUmzug" Style="{StaticResource Reihe}" Content="Spiel verschieben" Tag="In einen anderen Ordner oder auf ein anderes Laufwerk." Click="Umzug_Click"/>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <Button x:Name="MPruefen" Style="{StaticResource Reihe}" Content="Dateien prüfen und reparieren" Tag="Holt nur, was kaputt ist oder fehlt." Click="Reparieren_Click"/>
+                <Button x:Name="MGrafik" Style="{StaticResource Reihe}" Content="Grafik zurücksetzen" Tag="Wenn das Spiel nicht startet oder das Bild spinnt." Click="GrafikZurueck_Click"/>
+                <Button Style="{StaticResource Reihe}" Content="Protokoll öffnen" Tag="Zeigt, was der Launcher zuletzt gemacht hat." Click="Protokoll_Click"/>
+                <Button x:Name="MWeg" Style="{StaticResource Reihe}" Content="Spiel entfernen" Foreground="{StaticResource Schlecht}" Tag="Deine Spielstände bleiben, wenn du willst." Click="ZuEntfernen_Click"/>
+              </StackPanel></Grid>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button Style="{StaticResource Neben}" Margin="0" Content="Zurück" Click="Einstellungen_Click"/></StackPanel></Grid>
+
+        <Grid x:Name="SHilfe" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}"><Run Text="GLEICH WIEDER"/><LineBreak/><Run Text="AUSGEGANGEN." Foreground="{StaticResource Akzent}"/></TextBlock><TextBlock Style="{StaticResource Zeile}" Margin="0,22,0,0" MaxWidth="450" HorizontalAlignment="Left" Text="Das Spiel hat sich kurz nach dem Start beendet. Meistens hilft es, die Grafik zurückzusetzen. Deine Spielstände bleiben."/>
+            <StackPanel Margin="0,16,60,0"><Button Style="{StaticResource Reihe}" Content="Dateien prüfen und reparieren" Tag="Wenn das Zurücksetzen nicht geholfen hat." Click="Reparieren_Click"/><Button Style="{StaticResource Reihe}" Content="Protokoll öffnen" Tag="Zum Weiterschicken, wenn gar nichts hilft." Click="SpielProtokoll_Click"/></StackPanel>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button Style="{StaticResource Haupt}" Height="68" Content="Zurücksetzen und starten" Click="HilfeStart_Click"/><Button Style="{StaticResource Leise}" Height="68" Content="Zur Übersicht" Click="Heim_Click"/></StackPanel></Grid>
+
+        <Grid x:Name="SEntfernen" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
+            <TextBlock Style="{StaticResource Titel}"><Run Text="MOTOR"/><LineBreak/><Run Text="AUS?" Foreground="{StaticResource Schlecht}"/></TextBlock><TextBlock Style="{StaticResource Zeile}" Margin="0,24,0,0" MaxWidth="430" HorizontalAlignment="Left" Text="Das Spiel, der Launcher und die Symbole werden entfernt. Deine Spielstände bleiben liegen, damit du später weiterspielen kannst."/>
             <CheckBox x:Name="EStaende" Margin="0,18,30,0" Content="Spielstände auch löschen" Tag="Alle Mopeds, alles Geld, alle Fortschritte. Das geht nicht rückgängig."/>
           </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="EWeg" Style="{StaticResource Gefahr}" Content="Entfernen" Click="Entfernen_Click"/><Button x:Name="EBleib" Style="{StaticResource Neben}" Content="Doch behalten" Click="Behalten_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SWeg" Visibility="Collapsed"><StackPanel>
+        <Grid x:Name="SWeg" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
             <TextBlock Style="{StaticResource Titel}" Text="WEG IST ES."/><TextBlock x:Name="GText" Style="{StaticResource Zeile}" Margin="0,16,0,0" MaxWidth="430" HorizontalAlignment="Left"/>
           </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="GZu" Style="{StaticResource Haupt}" Tag="ohne" Content="Schließen" Click="Ende_Click"/></StackPanel></Grid>
 
-        <Grid x:Name="SFehler" Visibility="Collapsed"><StackPanel>
+        <Grid x:Name="SFehler" Width="540" HorizontalAlignment="Left" Visibility="Collapsed"><StackPanel>
             <TextBlock Style="{StaticResource Titel}" Foreground="{StaticResource Schlecht}" Text="ABGEWÜRGT."/><TextBlock x:Name="XMeldung" Margin="0,16,24,0" FontSize="18" LineHeight="26" FontWeight="SemiBold"/>
-            <TextBox x:Name="XRat" Margin="-2,12,24,0" IsReadOnly="True" TextWrapping="Wrap" FontSize="14.5" Foreground="{StaticResource Text2}" Background="Transparent" MaxHeight="170" TextBlock.LineHeight="22" AutomationProperties.Name="Was jetzt zu tun ist"/>
-          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="XNochmal" Style="{StaticResource Haupt}" Tag="ohne" MinWidth="150" Content="Nochmal" Click="Nochmal_Click"/><Button x:Name="XSeite" Style="{StaticResource Neben}" Content="Download-Seite" Click="Seite_Click"/><Button Style="{StaticResource Leise}" Margin="4,0,0,0" Padding="16,0" Content="Protokoll" Click="Protokoll_Click"/></StackPanel></Grid>
+            <TextBox x:Name="XRat" Margin="-2,12,24,0" IsReadOnly="True" TextWrapping="Wrap" FontSize="14.5" Foreground="{StaticResource Text2}" Background="Transparent" MaxHeight="190" TextBlock.LineHeight="22" AutomationProperties.Name="Was jetzt zu tun ist"/>
+          </StackPanel><StackPanel Orientation="Horizontal" VerticalAlignment="Bottom"><Button x:Name="XNochmal" Style="{StaticResource Haupt}" Tag="ohne" MinWidth="150" Content="Nochmal" Click="Nochmal_Click"/><Button x:Name="XHeim" Style="{StaticResource Neben}" Content="Zur Übersicht" Click="Heim_Click"/><Button x:Name="XSeite" Style="{StaticResource Leise}" Margin="4,0,0,0" Padding="16,0" Content="Download-Seite" Click="Seite_Click"/><Button Style="{StaticResource Leise}" Margin="4,0,0,0" Padding="16,0" Content="Protokoll" Click="Protokoll_Click"/></StackPanel></Grid>
       </Grid>
 
-      <!-- Schrittanzeige und Fuß -->
-      <StackPanel x:Name="Schritte" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="56,0,0,34" Opacity="0" IsHitTestVisible="False"/>
-      <TextBlock x:Name="Fuss" Style="{StaticResource Klein}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,40,32" Opacity="0"/>
+      <!-- Fuß: links, was gerade los ist, rechts die Version -->
+      <StackPanel x:Name="Lage" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="64,0,0,36" Opacity="0" IsHitTestVisible="False"><Ellipse x:Name="LagePunkt" Width="7" Height="7" Fill="{StaticResource Text3}" Margin="0,1,10,0" VerticalAlignment="Center"/><TextBlock x:Name="LageText" Style="{StaticResource Hinweis}" Foreground="{StaticResource Text2}"/></StackPanel>
+      <TextBlock x:Name="Fuss" Style="{StaticResource Klein}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,44,36" Opacity="0"/>
 
       <!-- Auftakt -->
       <Grid x:Name="Auftakt" IsHitTestVisible="False" Visibility="Collapsed">
-        <StackPanel x:Name="AWort" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Vertical"><StackPanel.RenderTransform><TransformGroup><SkewTransform/><TranslateTransform/></TransformGroup></StackPanel.RenderTransform><TextBlock Text="ZWEITAKT" FontFamily="{StaticResource Barlow}" FontWeight="Black" FontStyle="Italic" FontSize="150" LineHeight="128" HorizontalAlignment="Center"/><TextBlock Text="H E I M S H E I M" FontFamily="{StaticResource Barlow}" FontWeight="SemiBold" FontSize="28" LineHeight="40" Foreground="{StaticResource Akzent}" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
-        <Rectangle x:Name="AStreif1" Width="620" Height="5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-700,-130,0,0" Opacity="0"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFB020" Offset="0"/><GradientStop Color="#FFFFB020" Offset="1"/></LinearGradientBrush></Rectangle.Fill><Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform></Rectangle>
-        <Rectangle x:Name="AStreif2" Width="460" Height="3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-560,150,0,0" Opacity="0"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#CCFFFFFF" Offset="1"/></LinearGradientBrush></Rectangle.Fill><Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform></Rectangle>
+        <StackPanel x:Name="AWort" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Vertical"><StackPanel.RenderTransform><TransformGroup><SkewTransform/><TranslateTransform/></TransformGroup></StackPanel.RenderTransform><TextBlock Text="ZWEITAKT" FontFamily="{StaticResource Barlow}" FontWeight="Black" FontStyle="Italic" FontSize="168" LineHeight="142" HorizontalAlignment="Center"/><TextBlock Text="H E I M S H E I M" FontFamily="{StaticResource Barlow}" FontWeight="SemiBold" FontSize="31" LineHeight="44" Foreground="{StaticResource Akzent}" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+        <Rectangle x:Name="AStreif1" Width="620" Height="5" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-700,-146,0,0" Opacity="0"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFB020" Offset="0"/><GradientStop Color="#FFFFB020" Offset="1"/></LinearGradientBrush></Rectangle.Fill><Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform></Rectangle>
+        <Rectangle x:Name="AStreif2" Width="460" Height="3" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-560,168,0,0" Opacity="0"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#CCFFFFFF" Offset="1"/></LinearGradientBrush></Rectangle.Fill><Rectangle.RenderTransform><TranslateTransform/></Rectangle.RenderTransform></Rectangle>
       </Grid>
 
       <!-- Rückfrage beim Abbrechen -->
       <Grid x:Name="Frage" Background="#C70A0C10" Visibility="Collapsed" Opacity="0" KeyboardNavigation.TabNavigation="Cycle">
         <Border x:Name="FrageKarte" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="12" Background="#F2171B21" BorderBrush="{StaticResource Linie}" BorderThickness="1" Padding="34,30,34,30"><Border.RenderTransform><TranslateTransform/></Border.RenderTransform><StackPanel>
-          <TextBlock Style="{StaticResource Titel}" FontSize="46" LineHeight="44" Text="ANHALTEN?"/><TextBlock Margin="0,12,0,0" Foreground="{StaticResource Text2}" Text="Das Spiel ist noch nicht fertig installiert. An deinem PC ändert sich nichts, wenn du jetzt aufhörst."/>
+          <TextBlock Style="{StaticResource Titel}" FontSize="46" LineHeight="44" Text="ANHALTEN?"/><TextBlock x:Name="QText" Margin="0,12,0,0" Foreground="{StaticResource Text2}"/>
           <CheckBox x:Name="QBehalten" Margin="0,16,0,0" IsChecked="True" Content="Geladenes aufheben" Tag="Beim nächsten Mal geht es dort weiter."/>
-          <StackPanel Orientation="Horizontal" Margin="0,24,0,0"><Button x:Name="QWeiter" Style="{StaticResource Haupt}" Tag="ohne" MinWidth="170" Content="Weiterladen" Click="QWeiter_Click"/><Button Style="{StaticResource Neben}" Content="Anhalten" Click="QStopp_Click"/></StackPanel></StackPanel></Border>
+          <StackPanel Orientation="Horizontal" Margin="0,24,0,0"><Button x:Name="QWeiter" Style="{StaticResource Haupt}" Tag="ohne" MinWidth="170" Content="Weitermachen" Click="QWeiter_Click"/><Button Style="{StaticResource Neben}" Content="Anhalten" Click="QStopp_Click"/></StackPanel></StackPanel></Border>
       </Grid>
       <Border CornerRadius="16" BorderBrush="#1FFFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
     </Grid>

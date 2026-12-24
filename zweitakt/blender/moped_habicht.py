@@ -61,7 +61,7 @@ def bilder(ziel=None):
     print(f)
 @functools.lru_cache(None)
 def heck_bild():
-    b=SV.schwinge()[0][1].bounds;return SV.Bildlage(heck_f,(-250,560),BLATT,{1:('KR',(95,47.8)),-1:('KL',(b[0]+b[2]-95,47.8))},ry=(-92,92),rz=(-62,62),lo=10,hi=120).trennen(T.heck(),K)
+    return SV.Bildlage(heck_f,(-250,560),BLATT,{1:('KR',(95,47.8)),-1:('KL',(2*SV.MU-95,47.8))},ry=(-92,92),rz=(-62,62),lo=10,hi=120).trennen(T.heck(),K)
 @functools.lru_cache(None)
 def tank_bild():return SV.Bildlage(tank_f,(195,802),BLATT,{1:('E',(0,0)),-1:('E',(0,0))},dreh=2.6,massstab=1.5,ry=(-70,70),rz=(-44,44),lo=20,hi=150).trennen(tank(),K)
 def typschild():

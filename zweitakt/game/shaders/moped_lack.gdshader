@@ -38,7 +38,7 @@ void fragment() {
 	// --- Farbschicht
 	vec2 fl = UV * 300.0; float funkel = glimmer * (1.0 - smoothstep(0.35, 1.6, length(fwidth(fl)))); vec3 r = h32(floor(fl)) * 2.0 - 1.0;
 	vec3 a = max(farbe * 0.55, mix(vec3(dot(farbe, vec3(0.2126, 0.7152, 0.0722))), farbe, 1.20));      // satter: die Filmkurve (AgX) nimmt kraeftigen Farben Saettigung
-	a = mix(a, a * (0.80 + 0.34 * ndv), glimmer);                                 // Flop: am Rand dunkler
+	a = mix(a, a * (0.62 + 0.38 * ndv), glimmer);                                 // Flop: am Rand dunkler
 	a = mix(a, mix(perlfarbe, a, smoothstep(0.15, 0.85, ndv)), perl);
 	a *= 1.0 + funkel * r.z * 0.16;
 	vec3 ds = texture(design, UV2).rgb * design_an;

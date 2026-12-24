@@ -18,6 +18,7 @@ static func _lies() -> void:
 static func da() -> bool: _lies(); return not _menschen.is_empty()
 static func hat(n: String) -> bool: _lies(); return _js.has(n)
 static func namen() -> Array: _lies(); return _menschen
+static func tiere() -> Array: _lies(); return _js.keys().filter(func(n: String) -> bool: return not n in _menschen)
 static func person(n: String) -> Dictionary:
 	if _fertig.has(n): return _fertig[n]
 	_lies()

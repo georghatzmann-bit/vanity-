@@ -56,15 +56,15 @@ def importiert():
     print(f"{n} importierte Dateien, alle vollstaendig"); return 0
 
 def anleitung(ziel):
-    z = open(WURZEL + "/VERSION.txt", encoding="utf8").read().splitlines(); m = json.load(open(WURZEL + "/dist/paket/manifest.json", encoding="utf8"))
-    platz = -(-(2 * sum(t["groesse"] for t in m["teile"]) + sum(d["groesse"] for d in m["dateien"])) // 10**9) + 1      # ZIP + entpackter Ordner + Spiel
+    z = open(WURZEL + "/VERSION.txt", encoding="utf8").read().splitlines(); m = json.load(open(WURZEL + "/dist/ablage/fest/manifest.json", encoding="utf8")); gb = lambda b: ("%.1f" % (b / 1e9)).replace(".", ",")
+    platz = -(-2 * m["entpackt"] // 10**9); laden = gb(m["download"])          # ein Update baut die neue Fassung neben der alten, darum etwas Luft
     neu = "\n".join("- " + x.strip().lstrip("- ") for x in z[1:] if x.strip()) or "- kleine Verbesserungen"
-    t = open(WURZEL + "/tools/ci_anleitung.txt", encoding="utf8").read().replace("{version}", z[0].strip()).replace("{platz}", str(platz)).replace("{neu}", neu)
+    t = open(WURZEL + "/tools/ci_anleitung.txt", encoding="utf8").read().replace("{version}", z[0].strip()).replace("{platz}", str(platz)).replace("{laden}", laden).replace("{neu}", neu)
     with open(ziel, "w", encoding="utf-8-sig", newline="\r\n") as f: f.write(t)
     print(ziel, len(t), "Zeichen, Platz", platz, "GB"); return 0
 
 # Was in einer oeffentlichen Fassung nichts verloren hat: grob mit grep suchen (schnell genug fuer mehrere GB), dann genau pruefen.
-# Die Adresse dieses Repositorys ist erlaubt, das Setup nennt sie.
+# Die Adresse dieses Repositorys ist erlaubt, der Launcher nennt sie.
 SPUREN = [("Entwicklerpfad", r"/tmp/claude|scratchpad/|/home/[a-z][a-z0-9_.-]+/.{0,14}|/root/\.|/Users/[A-Za-z]|[A-Z]:\\+Users\\+[A-Za-z]", r"\\Users\\+Public|/home/runner/(?!work/vanity)"),      # /home/runner: Baurechner der Godot-Macher
           ("Schluessel", r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-(ant|proj)-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----.{0,3}[A-Za-z0-9+/]{20}", None),
           ("Mailadresse", r"[A-Za-z0-9][A-Za-z0-9_.+-]{2,40}@(gmail|gmx|web|outlook|hotmail|yahoo|icloud|t-online|proton|anthropic)[.][a-z]{2,4}", None),

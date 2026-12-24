@@ -19,7 +19,7 @@ SPEC["crew_olaf"] = dict(gender="male", height=1.89, muscle=.46, weight=.50, ide
     **wange("bones-incr", .45), **beide("bag-incr", .45), **beide("height2-decr", .15), "mouth/mouth-angles-up": .05})
 FG.KLEID["crew_toni"] = dict(basis="fahrer", th=.010, pulli=.006, hose=dict(bund=.98, huefte=1.15, schenkel=.695, knie=.50, saum=.430, stau=.03, k=(0, 0, .4, 24.)),
     jacke=dict(W=.640, lang=.590, A=.262, aermel=.520, cuff=.262, zip=1.0, kragen=.044, kragen_k=(0, 0, .2, 1.0), saum=.985, hoch=.05, k=(0, 0, .3, 10.)))
-FG.KLEID["crew_jessi"] = dict(basis="leonie", th=.009, pulli=.005, hose=dict(bund=.77, huefte=1.05, schenkel=.635, knie=.465, saum=.400, stau=.010, k=(0, 0, .4, 22.)),
+FG.KLEID["crew_jessi"] = dict(basis="nylon", th=.009, pulli=.005, hose=dict(bund=.77, huefte=1.05, schenkel=.635, knie=.465, saum=.400, stau=.010, k=(0, 0, .4, 22.)),
     jacke=dict(W=.575, lang=.600, A=.238, aermel=.495, cuff=.236, zip=1.0, kragen=.042, kragen_k=(0, 0, .2, 1.0), saum=1.0, hoch=.06, k=(0, 0, .35, 14.)))
 FG.KLEID["crew_olaf"] = dict(basis="fahrer", th=.010, pulli=.006, hose=dict(bund=.92, huefte=1.10, schenkel=.660, knie=.485, saum=.425, stau=.02, k=(0, 0, .4, 24.)),
     jacke=dict(W=.604, lang=.665, A=.248, aermel=.560, cuff=.250, zip=1.0, kragen=.050, kragen_k=(0, 0, .2, 1.0), saum=1.02, hoch=.05, k=(0, 0, .35, 14.)))

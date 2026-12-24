@@ -75,10 +75,10 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	# --- Fahrtwind nur fuer den eigenen Fahrer, ohne Ort
 	if own:
 		var w := clampf((vel.length() - 5.0) / 27.0, 0.0, 1.35); w = w * w * (.80 if Raum.helm > .5 else (.42 if dist > 1.9 else .50)); _wv = lerpf(_wv, w, 1.0 - exp(-dt * 5.0))
-		if _wind == null: _wind = AudioStreamPlayer.new(); _wind.stream = Sfx.stream("fahrtwind"); _wind.bus = &"FX"; add_child(_wind)
+		if _wind == null: _wind = AudioStreamPlayer.new(); _wind.stream = Sfx.stream("fahrtwind"); _wind.bus = &"Umgebung"; add_child(_wind)
 		if _wv > .004:
 			if not _wind.playing and _wind.stream: _wind.play()
-			_wind.volume_db = linear_to_db(_wv) - 3.0; _wind.pitch_scale = .75 + clampf(vel.length() / 40.0, 0.0, 1.0) * .55
+			_wind.volume_db = linear_to_db(_wv) - 4.5; _wind.pitch_scale = .75 + clampf(vel.length() / 40.0, 0.0, 1.0) * .55
 		elif _wind.playing: _wind.stop()
 	# --- Landung und harte Kanten
 	_cd -= dt; var df: float = (st.susp_f - _sf) / dt; var dr: float = (st.susp_r - _sr) / dt; _sf = st.susp_f; _sr = st.susp_r

@@ -53,7 +53,7 @@ var _spur: Array[Vector4] = []
 var _spur_t := PackedFloat32Array()
 var _spur_p := Vector2.INF
 var _boe := Vector2.ZERO               ## aufsummierter Windweg: das Boeenfeld laeuft mit dem Wind mit
-var _boe_t := 0
+var _boe_t := 0.0
 # Staemme
 var _st_i: PackedInt32Array
 var _st: PackedFloat32Array
@@ -189,17 +189,25 @@ func sofort() -> void:
 	var c := get_viewport().get_camera_3d()
 	if c and c.global_position.distance_to(_pos) > 0.5: _soll = c.global_position; _sammeln(_soll); _uebernehmen()
 
+var _wind := Vector3(1.0, 0.0, 0.35)
+var _wind_t := 99.0
+var _mat_cam := Vector3.INF
 func stream(cam: Vector3) -> void:
 	if not ok: return
-	var jetzt := Time.get_ticks_msec(); var w3 := _windvektor(); _boe += Vector2(w3.x, w3.z) * 0.16 * minf((jetzt - _boe_t) * .001, 0.1); _boe_t = jetzt
-	if _boe.length_squared() > 4.0e6: _boe = Vector2.ZERO
-	for m in _alle_mats: m.set_shader_parameter("cam_pos", cam); m.set_shader_parameter("boe_weg", _boe)
+	_boe_t += get_process_delta_time(); var takt := _boe_t >= .03          # Wind und Spuren aendern sich langsam: 30-mal je Sekunde reicht
+	if takt:
+		_wind_t += _boe_t; if _wind_t > .25: _wind_t = 0.0; _wind = _windvektor()
+		_boe += Vector2(_wind.x, _wind.z) * 0.16 * minf(_boe_t, 0.1); _boe_t = 0.0
+		if _boe.length_squared() > 4.0e6: _boe = Vector2.ZERO
+		for m in _alle_mats: m.set_shader_parameter(&"boe_weg", _boe)
+	if cam.distance_squared_to(_mat_cam) > .0025: _mat_cam = cam; for m in _alle_mats: m.set_shader_parameter(&"cam_pos", cam)
 	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
 	if _auftrag == -1 and not _erg.is_empty(): _uebernehmen(900)
 	var j := Vector2(cam.x - _pos.x, cam.z - _pos.z).length() if _pos.is_finite() else 1e9
 	if j > 60.0: sofort()                 # Sprung: ohne Verzoegerung
 	elif j > 3.5 and _auftrag == -1 and _erg.is_empty(): _soll = cam; _auftrag = WorkerThreadPool.add_task(_sammeln.bind(cam), true, "Natur")
-	_gras(cam); _spuren(cam)
+	_gras(cam)
+	if takt: _spuren(cam)
 	var a := _anker(); var q := a.global_position if a else cam
 	if Vector2(q.x, q.z).distance_to(_st_pos) > 5.0: _staemme(q)
 
@@ -311,6 +319,7 @@ func _belegt(x: float, z: float, g: float, maske: int) -> int:
 	return b if b & maske else 0
 
 func _gras(cam: Vector3) -> void:
+	var weit := cam.distance_squared_to(_gras_cam) > 400.0; _gras_cam = cam          # Sprung: alles auf einmal, sonst je Bild ein Ring
 	for R: Dictionary in _ringe:
 		var g: float = R.gr; var s := g * 0.5; var z := Vector2i(floori(cam.x / s), floori(cam.z / s))
 		if z == R.z: continue
@@ -330,6 +339,8 @@ func _gras(cam: Vector3) -> void:
 			else: q = MeshInstance3D.new(); q.material_override = R.mat; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(q)
 			q.mesh = R.netz if bl & 8 or not R.has("licht") else R.licht
 			var h := Geo.height(k.x * g + s, k.y * g + s); q.position = Vector3(k.x * g, h, k.y * g); q.custom_aabb = AABB(Vector3(-1, -g * .45 - 1.0, -1), Vector3(g + 2, g * .9 + 4.0, g + 2)); q.visible = true; R.da[k] = q
+		if not weit: return
+var _gras_cam := Vector3.INF
 
 func _spuren(cam: Vector3) -> void:
 	var a := _anker(); var t := Time.get_ticks_msec() * .001

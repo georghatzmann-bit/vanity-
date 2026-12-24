@@ -23,7 +23,8 @@ extends RefCounted
 ##   VORWAHL          Automatik nimmt fuer den Kupplungs-Wheelie den kleinsten Gang, in dem das Rad hoechstens diesen Anteil der Hoechstdrehzahl braucht (gemessen: bis 0,62 ueberall ueber 33 Grad, ab 0,75 kaum noch)
 ##   GAS_WEG          darunter gilt das Gas als losgelassen: dann schaltet die Automatik nicht hoch (ausser der Motor ueberdreht bergab)
 ##   UMKEHR_T         so lange (s) schaltet sie nach einem Wechsel nicht wieder in die andere Richtung. So pendelt sie nicht, wenn man die Gastaste tippt
-##   HILFE_T          nur kurz angetippt: so lange laesst der Finger den Motor noch hochdrehen, bevor es knallt (s)
+##   FREI_X           ausgekuppelt dreht der Motor so viel mal traeger hoch (Gas, Vergaser und Schwung brauchen Zeit). Schwache Motoren sammeln darum erst nach etwa 0,4 s genug
+##                    Energie fuer den Hochgang, starke schon nach einem Tipper. FREI_NM = Mindestmoment dabei. knall_e = Energie (J) beim Loslassen, daraus rechnet bike.gd _knall() den Winkel
 ##
 ## KUPPLUNGS-KNALL: Kupplung ziehen + Gas = Kurbelwelle dreht frei hoch. Loslassen: Schwungmasse (schwung) und Motor schlagen ueber die
 ## rutschende Kupplung auf Kette und Hinterrad, bis beide Seiten gleich schnell drehen. NUR LESEN: knall 0..1 = Staerke, klingt in 0,4 s ab.
@@ -55,7 +56,8 @@ const KNALL_X := 1.75
 const KNALL_T := 0.42
 const KETTE_X := 1.7
 const VORWAHL := 0.62
-const HILFE_T := 0.32
+const FREI_X := 1.55
+const FREI_NM := 0.95
 const GAS_WEG := 0.15
 const UMKEHR_T := 2.0
 const SETZT := ["nitro_x", "turbo_x"]            ## enden auf _x, sind aber feste Werte
@@ -273,6 +275,8 @@ var hilfe := true                    ## Fahrhilfe: kurzes Antippen der Kupplung 
 var knall := 0.0                     ## Schlag beim harten Einkuppeln 0..1, klingt in 0,4 s ab
 var knall_neu := 0.0                 ## > 0 nur in dem Takt, in dem es knallt
 var seit_knall := 99.0               ## s
+var knall_e := 0.0                   ## Schwung-Energie beim letzten Loslassen (J)
+var lim_lang := 0.0                  ## so lange dreht er schon am Anschlag (s)
 var aus := false                     ## abgewuergt
 var kratzt := 0.0                    ## 0..1 Getriebe kracht (Schalten ohne Kupplung), klingt ab
 var n_peak := 5500.0                 ## Drehzahl der Hoechstleistung
@@ -280,7 +284,7 @@ var ps_peak := 3.7
 var nm_peak := 5.0
 var n_nm := 4800.0
 var _dump := 0.0; var _was_on := false
-var _zug := false; var _zug_t := 0.0; var _nach := 0.0; var _gewaehlt := false; var _wuerg := 0.0; var _stark := 0.0
+var _hoch := PackedFloat32Array(); var _zug := false; var _zug_t := 0.0; var _gewaehlt := false; var _wuerg := 0.0; var _stark := 0.0
 var _lim_t := 0.0
 var _next := 0
 var _shift_total := 0.24
@@ -322,6 +326,11 @@ func setup(cfg: Dictionary, params_ready := {}) -> void:
 	_biss = smoothstep(17.0, 24.0, ps_peak)
 	gears.resize(p.gaenge.size() + 1); gears[0] = 0.0
 	for i in p.gaenge.size(): gears[i + 1] = float(p.gaenge[i]) * float(p.end)
+	_hoch.resize(gears.size()); _hoch.fill(n_peak * 1.07)                     # Schaltpunkt je Gang bei Vollgas: ab dort zieht der naechste Gang staerker
+	for i in range(1, gears.size() - 1):
+		var q := gears[i + 1] / gears[i]; var n := n_peak
+		while n < float(p.n_max) * 0.97 and tab[mini(int(n / 100.0), 199)] > tab[int(n * q / 100.0)] * q: n += 50.0
+		_hoch[i] = n
 	_j = p.schwung; _kup = p.kupplung_nm; _eta = p.eta; _nmax = float(p.n_max) * 0.10471976; _idle = float(p.leerlauf) * 0.10471976
 	_kette = p.kette_nm; _turbo = p.turbo_x; lader = 0.0; bremst = 0.0
 	gut = 1.0; aussetzer = 0.0; springt = 0.0; schalt_x = 1.0; tot = false; ab = false; hebel_da = true      # heil, bis bike.faktoren() etwas anderes sagt
@@ -330,7 +339,7 @@ func setup(cfg: Dictionary, params_ready := {}) -> void:
 ## Alles auf Anfang (Umbau, Versetzen, nach einem Sturz)
 func ruhe() -> void:
 	_g_auf = 0.0; _g_ab = 0.0; _g_lang = 1.0; _voll_t = 0.0; _hoch_t = 0.0; _dir = 0; _dir_t = 99.0
-	fehlt = false; ruck = 0.0; shifting = 0.0; knall = 0.0; knall_neu = 0.0; seit_knall = 99.0; aus = false; kratzt = 0.0; _dump = 0.0; _zug = false; _nach = 0.0; _wuerg = 0.0; _gewaehlt = false
+	fehlt = false; ruck = 0.0; shifting = 0.0; knall = 0.0; knall_neu = 0.0; seit_knall = 99.0; aus = false; kratzt = 0.0; _dump = 0.0; _zug = false; _wuerg = 0.0; knall_e = 0.0; lim_lang = 0.0; _gewaehlt = false
 
 ## Was gerade kaputt ist (Schluessel siehe verschleiss.gd NEUTRAL). Heil = genau die Werte aus setup()
 func verschleiss(f: Dictionary) -> void:
@@ -381,15 +390,13 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 	kratzt = maxf(0.0, kratzt - dt * 4.0); knall = maxf(0.0, knall - _stark * dt / 0.4); knall_neu = 0.0; seit_knall += dt
 	if aussetzer > 0.0 or springt > 0.0: _spinnen(dt)
 	var hart := echt and hebel_da and not auto                                            # echte Kupplung: nichts trennt von selbst
-	# Kupplungshebel. Wer nur kurz antippt, dessen Finger laesst den Motor noch hochdrehen (hilfe), dann schnalzt sie los.
+	# Kupplungshebel. Gedrueckt = getrennt, losgelassen = packt sofort zu. Wie hart, bestimmt nur der Schwung des Motors
 	var zu := hand > 0.5
 	if zu:
 		if not _zug: _zug = true; _zug_t = 0.0; _gewaehlt = false
-		_zug_t += dt; _nach = 0.0
+		_zug_t += dt
 	elif _zug:
-		var frei := wr * gears[gear]
-		if hilfe and not hart and _nach < (HILFE_T if gas > 0.45 else 0.10) and (w < _nmax * 0.96 or gas > 0.45 and _zug_t + _nach < 0.30) and gear > 0 and shifting <= 0.0 and running: _nach += dt; zu = true
-		else: _zug = false; _loslassen(w - frei, gas)
+		_zug = false; _loslassen(wr * gears[gear], gas)
 	if zu and auto and not _gewaehlt and gas > 0.3 and shifting <= 0.0 and gear > 0:      # Automatik legt EINMAL den passenden Gang bereit (auch einen hoeheren, wenn der jetzige schon ausgedreht ist), danach schaltet sie nicht mehr
 		_gewaehlt = true; var k := 1
 		while k < gears.size() - 1 and absf(wr) * gears[k] > _nmax * VORWAHL: k += 1
@@ -417,7 +424,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 	if _turbo > 0.0:                                                          # Abgas treibt den Lader an: braucht Drehzahl, Gas und Zeit
 		var z := laderate(p, rpm()) * throttle if running else 0.0
 		lader += (z - lader) * (1.0 - exp(-dt / (float(p.turbo_lag) * lerpf(1.35, 0.7, lader) if z > lader else 0.22)))
-	limiter = _lim_t > 0.0
+	limiter = _lim_t > 0.0; lim_lang = lim_lang + dt if limiter and gas > 0.5 else 0.0
 	_lim_t = maxf(0.0, _lim_t - dt)
 
 ## Automatik. Auf der Tastatur gibt es nur 0 oder 100 % Gas, Tempo halten heisst also tippen. Damit sie dabei nicht hin und her schaltet:
@@ -431,8 +438,8 @@ func _automatik(dt: float, gas: float, wr: float, darf: bool, hold_up: bool, hol
 	_g_lang += (gas - _g_lang) * (1.0 - exp(-dt / (0.2 if _voll_t > 1.5 else 3.5)))
 	if n < _idle * 14.0: _g_lang = maxf(_g_lang, gas)                          # Anfahren
 	if not darf: return
-	var voll := minf(n_peak * 1.07, float(p.n_max) * 0.985)
-	var up := minf(lerpf(n_peak * 0.66, n_peak * 1.07, clampf(minf(_g_auf, _g_lang * 1.6), 0.0, 1.0)), voll)
+	var voll := minf(_hoch[gear], float(p.n_max) * 0.975)
+	var up := minf(lerpf(n_peak * 0.66, voll, clampf(minf(_g_auf, _g_lang * 1.6), 0.0, 1.0)), voll)
 	_hoch_t = _hoch_t + dt if n > up and gas > GAS_WEG else 0.0                # erst sehen, wie viel Gas er wirklich gibt (die Taste laeuft in 0,14 s hoch)
 	if gear < gears.size() - 1 and not hold_up and (n > voll or _hoch_t > 0.35 and (_dir >= 0 or _dir_t > UMKEHR_T)): _dir = 1; _dir_t = 0.0; _hoch_t = 0.0; shift(1)
 	elif gear > 1 and not hold_down:
@@ -441,11 +448,12 @@ func _automatik(dt: float, gas: float, wr: float, darf: bool, hold_up: bool, hol
 		if schnell: dn = n_nm * 0.96; up = voll
 		if n < dn and n_dn < up * (0.98 if schnell else (0.90 if _voll_t > 2.0 else 0.82)) and (schnell or _dir <= 0 or _dir_t > UMKEHR_T or n < n_nm * 0.45): _dir = -1; _dir_t = 0.0; shift(-1)
 
-## Kupplung schnalzt zu: Drehzahl-Ueberschuss der Kurbelwelle und Gas ergeben die Staerke
-func _loslassen(dw: float, gas: float) -> void:
-	_dump = KNALL_T; _stark = 0.0
-	if aus or tot or ab or not running or gear == 0 or shifting > 0.0: return
-	_stark = clampf(dw / (0.42 * _nmax), 0.0, 1.0) * clampf(gas * 1.6 - 0.2, 0.0, 1.0)
+## Kupplung packt zu: Die Drehzahl ueber dem, was das Hinterrad braucht, steckt als Energie in der Schwungmasse (J). Sie bestimmt die Staerke, zusammen mit dem Gas
+func _loslassen(rad: float, gas: float) -> void:
+	_dump = KNALL_T; _stark = 0.0; knall_e = 0.0
+	if aus or tot or ab or not running or gear == 0 or shifting > 0.0 or w <= rad: return
+	knall_e = 0.5 * _j * FREI_X * (w * w - rad * rad) * clampf(gas * 1.6 - 0.2, 0.0, 1.0)
+	_stark = clampf((knall_e - 120.0) / 600.0, 0.0, 1.0)
 	if _stark > 0.12: knall = _stark; knall_neu = _stark; seit_knall = 0.0; _wait = maxf(_wait, 0.7)
 
 ## Echte Kupplung: faellt die Drehzahl im eingekuppelten Zustand zu tief, geht der Motor aus
@@ -473,7 +481,8 @@ func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 	load_f = clampf(te / maxf(nm_peak, 0.1), 0.0, 1.5)
 	var g := gears[gear] if shifting <= 0.0 else 0.0
 	if g <= 0.0 or clutch_cap <= 0.0 or ab or ruck > 0.0:
-		w = maxf(0.0, w + te / _j * h); slip = false; return 0.0
+		if thr > 0.3 and w < _nmax * 0.9: te = maxf(te, thr * FREI_NM * nm_peak)      # ohne Last kommt er auch von ganz unten zuegig
+		w = maxf(0.0, w + te / (_j * FREI_X) * h); slip = false; return 0.0
 	# Moment, das beide Seiten in diesem Schritt gleich schnell machen wuerde
 	var t_lock := ((w - wr * g) / h + te / _j - g * t_ext / jr) / (1.0 / _j + g * g * _eta / jr)
 	var cap := clutch_cap

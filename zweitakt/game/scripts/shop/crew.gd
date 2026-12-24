@@ -19,7 +19,7 @@ class Boden extends RefCounted:
 var id := ""; var s: Node3D
 var _arbeitet := false; var _halt := false; var _zeit := 0.0; var _phase := ""; var _stat := 0; var _ist := {}; var _eigen := false; var _punkt := Vector3.ZERO; var _reich := 0.0; var _wartet := 0.0; var _ph_r := 0.0; var _zug := false; var _blick_t := 0.0; var _schaut_spieler := false; var _sek := 4.0; var _slot := ""
 var _ratsche: Node3D; var _becher: Node3D
-static var _netz: AStarGrid2D
+static var _netz: AStarGrid2D; static var _netz_x := -28          ## bis zu dieser Spalte gelesen
 
 func beginne(wer: String, spaet: Node3D) -> void:
 	id = wer; s = spaet; kind = "crew_" + wer; _laden()
@@ -59,10 +59,11 @@ func _dinge_bauen() -> void:
 # ================================================================ Wege im Raum (gemeinsames Netz, einmal aus der Kollision gelesen)
 func _w(p: Vector2) -> Vector2: var q := (get_parent() as Node3D).global_transform * Vector3(p.x, 0, p.y); return Vector2(q.x, q.z)
 func _r(p: Vector2) -> Vector2: var q := (get_parent() as Node3D).global_transform.affine_inverse() * Vector3(p.x, netz.y, p.y); return Vector2(q.x, q.z)
-func _netz_bauen() -> void:
-	_netz = AStarGrid2D.new(); _netz.region = Rect2i(-28, -49, 56, 43); _netz.cell_size = Vector2(.25, .25); _netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; _netz.update()
+func _netz_bauen(bis := 28) -> void:          ## in Häppchen aufrufbar (spaetschicht.gd)
+	if _netz == null: _netz = AStarGrid2D.new(); _netz.region = Rect2i(-28, -49, 56, 43); _netz.cell_size = Vector2(.25, .25); _netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; _netz.update()
 	var sp := get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); var z := CylinderShape3D.new(); z.radius = .27; z.height = 1.2; q.shape = z; q.collision_mask = 2; var g := (get_parent() as Node3D).global_transform
-	for x in range(-28, 28):
+	for x in range(_netz_x, bis):
+		_netz_x = x + 1
 		for y in range(-49, -6):
 			var p := Vector2(x, y) * .25; q.transform = g * Transform3D(Basis(), Vector3(p.x, .85, p.y)); var zu := p.distance_to(Vector2(0, -6.3)) < 1.32 or not sp.intersect_shape(q, 1).is_empty(); _netz.set_point_solid(Vector2i(x, y), zu)
 			if not zu and absf(p.x) < 1.0 and p.y > -5.2: _netz.set_point_weight_scale(Vector2i(x, y), 3.0)
@@ -74,7 +75,7 @@ func _zelle(p: Vector2) -> Vector2i:
 		var q := c + Vector2i(x, y); if _netz.region.has_point(q) and not _netz.is_point_solid(q): var d := (Vector2(q) * .25).distance_to(p); if d < bd: bd = d; b = q
 	return b
 func _geh(ziel: Vector2, blick: Vector2) -> void:
-	if _netz == null: _netz_bauen()
+	if _netz_x < 28: _netz_bauen()
 	var a := _r(ort()); var P := _netz.get_point_path(_zelle(a), _zelle(ziel)); var o := PackedVector2Array(); var i := 0
 	while i < P.size(): # Zickzack glätten: so weit wie möglich geradeaus
 		o.append(_w(P[i])); var j := P.size() - 1

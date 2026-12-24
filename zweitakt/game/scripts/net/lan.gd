@@ -1,6 +1,6 @@
 extends Node
 ## SPIELE IM HEIMNETZ finden: kleine UDP-Frage an alle, der Gastgeber antwortet. Ports 24556-24559 (mehrere Spiele auf einem Rechner).
-##   anbieten(info: Callable) · suche(an) · spiele() -> [{name, ip, port, code, n, max, modus, passt}] · schluss()
+##   anbieten(info: Callable) · suche(an) · spiele() -> [{name, ip, port, code, n, max, modus, runde, regeln, netz, passt}] · schluss()
 const Code := preload("res://scripts/net/code.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const VON := 24556
@@ -43,5 +43,5 @@ func _process(dt: float) -> void:
 			var po := int(Paket.zahl(d, "port", 0, 65535, 0)); if po < 1 or Code.ip_zahl(ip) < 0: continue
 			var k := Paket.wort(d, "kennung", 12); if k == "": k = "%s:%d" % [ip, po]
 			if _da.has(k) and Code.art(ip) == "selbst": _da[k].t = Time.get_ticks_msec(); continue                      # dasselbe Spiel nicht zweimal zeigen
-			_da[k] = {t = Time.get_ticks_msec(), d = {name = Paket.name_(d.get("name")), ip = ip, port = po, code = Code.mache(ip, po), n = int(Paket.zahl(d, "n", 1, 16, 1)), max = int(Paket.zahl(d, "max", 1, 16, 8)), modus = Paket.wort(d, "modus", 20), passt = int(Paket.zahl(d, "v", 0, 9999, 0)) == Paket.PROTO}}
+			_da[k] = {t = Time.get_ticks_msec(), d = {name = Paket.name_(d.get("name")), ip = ip, port = po, code = Code.mache(ip, po), n = int(Paket.zahl(d, "n", 1, 16, 1)), max = int(Paket.zahl(d, "max", 1, 16, 8)), modus = Paket.wort(d, "modus", 20), runde = Paket.wort(d, "runde", 24), regeln = Paket.wort(d, "regeln", 20), netz = Paket.wort(d, "netz", 14), passt = int(Paket.zahl(d, "v", 0, 9999, 0)) == Paket.PROTO}}
 		for k: String in _da.keys(): if Time.get_ticks_msec() - int(_da[k].t) > 5000: _da.erase(k)

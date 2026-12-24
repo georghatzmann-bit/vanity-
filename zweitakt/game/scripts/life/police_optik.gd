@@ -24,7 +24,7 @@ var auto: RefCounted                               ## Karosserie (police_auto.gd
 var beamte: Array = []                             ## [Fahrer, Beifahrer]
 var _figur_da: Resource; var _figur_laedt := false; var _figur_t := 0.0
 var blau := [0.0, 0.0]                             ## Helligkeit rechts, links (0..1)
-var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _lampen: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
+var _spar := 0.0; var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _lampen: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
 var _horn: AudioStreamPlayer3D; var _motor: AudioStreamPlayer3D; var _rollen: AudioStreamPlayer3D; var _quietsch: AudioStreamPlayer3D
 var _t := 0.0; var _bl_t := 0.0; var _drehz := 800.0; var _gang := 1; var _nacht := 0.0; var _hv := 0.0; var _d := 999.0; var _bremst := false
 var _z := "drin"                                   ## drin | raus | hin | da | zeigt | zurueck | rein
@@ -72,7 +72,9 @@ func _process(dt: float) -> void:
 	if w == null: return
 	var c := get_viewport().get_camera_3d(); _d = c.global_position.distance_to(global_position) if c else 999.0; visible = not w.fern or _z != "drin"
 	if w.fern and _z == "drin": _ton_aus(); return
-	_t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
+	_spar += dt
+	if _d > 60.0 and not w.sonder and _spar < .06 and _z == "drin" and (beamte.is_empty() or _d > FIGUR_WEIT): return                    # weiter weg und ohne Blaulicht reicht jedes vierte Bild
+	dt = _spar; _spar = 0.0; _t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
 	_vorbereiten(dt)
 	for f: Node3D in beamte: f.visible = _d < FIGUR_WEIT or not f.angekommen()
 	auto.puppe(beamte.size() < 2 or not beamte[0].visible)
@@ -96,7 +98,14 @@ func _blaulicht(dt: float) -> void:
 
 func _leuchten(dt: float) -> void:
 	var an: bool = not w.parken or w.sonder; var licht: bool = an and (_nacht > .12 or w.sonder); _schein.visible = licht and _nacht > .05 and _d < 160.0; _schein.light_energy = 13.0 * _nacht; _schein.shadow_enabled = _d < 35.0
-	for m in _lampen: m.visible = licht and _d < 220.0; if m.visible: (m.material_override as ShaderMaterial).set_shader_parameter("staerke", lerpf(.35, 2.6, _nacht))
+	var lh := float(w.get_meta("lichthupe", 0.0)); var hell := false                              # Lichthupe: dreimal kurz aufblenden
+	if lh > 0.0:
+		if lh > 1.05 and _d < 200.0: Sfx.go("anhaltesignal", global_position + Vector3(0, 1.4, 0), -9.0)
+		lh -= dt; w.set_meta("lichthupe", lh); hell = fposmod(lh, .37) > .15
+		if hell: _schein.visible = _d < 160.0; _schein.light_energy = maxf(_schein.light_energy, 5.0) * 2.2
+		else: _schein.light_energy *= .35                                                         # nachts brennt das Licht schon: dazwischen dunkler, dann sieht man das Blinken
+	if w.has_meta("blip"): w.remove_meta("blip"); if _d < 90.0: Sfx.go("funk", global_position + Vector3(0, 1.1, 0), -1.0)      # sie haben dich bemerkt
+	for m in _lampen: m.visible = (licht or hell) and _d < 220.0; if m.visible: (m.material_override as ShaderMaterial).set_shader_parameter("staerke", (4.6 + 2.4 * _nacht) if hell else lerpf(.35, 2.6 if lh <= 0.0 else .8, _nacht))
 	_bremst = w.bremse > .12 and an; _rueck.visible = _d < 60.0 and _nacht > .1 and (licht or _bremst); _rueck.light_energy = (1.0 if _bremst else .22) * _nacht
 	var bv: int = w.blinker; auto.sonder(w.sonder); auto.leuchten(licht, an, _bremst, bv == -1 or bv == 2, bv == 1 or bv == 2, w.v < -.05)
 	auto.anzeige(("STOP" if fposmod(_t, 2.2) < 1.3 else "FOLGEN") if bool(w.get_meta("kelle", false)) or w.sonder and _z != "drin" else "")

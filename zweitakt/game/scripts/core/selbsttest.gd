@@ -24,10 +24,10 @@ func _bis(c: Callable, s: float) -> bool:
 func _taste(a: String) -> void: Input.action_press(a); await _warte(.12); Input.action_release(a)
 func _bild(n: String) -> void:
 	if _ordner == "" or Startklar.ohne_bild(): return
-	for k in 3: await get_tree().process_frame
+	for i in 8: await get_tree().process_frame                   # bei sehr langsamer Grafik: erst wenn Blenden und Schirme wirklich gezeichnet sind
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(_ordner.path_join(n + ".png"))
 func _zahlen(n: String) -> void:
-	var R := RenderingServer; var g := "ohne Bild" if Startklar.ohne_bild() else "%d Zeichenaufrufe, %.2f Mio Dreiecke, %d MB Grafikspeicher" % [R.get_rendering_info(R.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), R.get_rendering_info(R.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, R.get_rendering_info(R.RENDERING_INFO_VIDEO_MEM_USED) / 1048576]
+	var R := RenderingServer; var g := "ohne Bild" if Startklar.ohne_bild() else "%d Zeichenaufrufe, %.2f Mio Dreiecke, %d MB Grafikspeicher, %d Shader, Spiel selbst %d MB" % [R.get_rendering_info(R.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), R.get_rendering_info(R.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, R.get_rendering_info(R.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, Startklar.shader(), OS.get_static_memory_usage() / 1048576]
 	_sag("%s: %.1f Bilder/s (laengstes Bild %d ms, %d ueber 50 ms), %s, Knoten %d, Physik %.1f ms" % [n, Engine.get_frames_per_second(), roundi(_dt_max), _zaeh, g, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]); _dt_max = 0.0; _zaeh = 0
 
 func _los() -> void:

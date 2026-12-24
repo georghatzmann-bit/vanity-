@@ -73,13 +73,13 @@ func _hud() -> void:
 	print("== HUD"); var h: Control = b.ui.hud; b.p.st.speed = 14.0; b.p.verschleiss.l = [{gruppe = "zug", name = "Kette locker", stufe = 1}, {gruppe = "bremse", name = "Bremse hinten weg", stufe = 2}, {gruppe = "motor", name = "Kolben klemmt", stufe = 2}, {gruppe = "licht", name = "Licht aus", stufe = 1}]
 	for g: Vector2i in GROESSEN:
 		root.size = g; await b.bilder(3); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._limit = 50; b.ev.mission_updated.emit(b.auftrag()); b.ev.wanted_changed.emit(2); b.ev.wheelie_live.emit(120.0, 8.0, 40.0); b.ev.stunt.emit("wheelie", 900, "Wheelie"); b.ui.meldungen.leeren(); for i in 4: b.ev.toast.emit("Meldung %d" % i, "Ein ziemlich langer Text, damit zwei Zeilen daraus werden und es eng wird.", "info")
-		b.ev.say.emit("Leonie", "Fahr langsamer, sonst fällt mir die Pommes runter! Und schau nach vorne, nicht zu mir.", 9.0); await b.warte(.5); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._z.queue_redraw(); await b.bilder(2); var bild := Rect2(Vector2.ZERO, h.size)
+		b.ev.say.emit("Bremsen-Benno", "Fahr langsamer, sonst fallen dir die Pommes runter! Und schau nach vorne, nicht zu mir.", 9.0); await b.warte(.5); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._z.queue_redraw(); await b.bilder(2); var bild := Rect2(Vector2.ZERO, h.size)
 		var l: Array = h.flaechen.map(func(r: Rect2) -> Array: return ["Tafel", r]); l.append(["Minikarte", h.mini.get_rect()]); l.append(["Tacho", h.tacho.get_rect().grow(-14)]); for c: Control in b.ui.meldungen._liste.get_children(): l.append(["Meldung", c.get_global_rect()])
 		for c in b.ui.meldungen._sagt.get_children(): l.append(["Untertitel", c.get_child(0).get_global_rect()])
 		ok("HUD zeichnet %s" % g, l.size() >= 9, str(l.size()))
 		for i in l.size():
 			ok("HUD %s ausserhalb: %s" % [g, l[i][0]], bild.grow(12).encloses(l[i][1]), str(l[i][1])); for k in i: ok("HUD %s ueberlappt: %s %s | %s %s" % [g, l[i][0], l[i][1], l[k][0], l[k][1]], not (l[i][1] as Rect2).grow(-2).intersects(l[k][1]))
-	b.ev.wanted_changed.emit(0); b.ev.mission_ended.emit({quelle = "test"}, true); b.ui.meldungen.leeren(); b.p.verschleiss.l = []; root.size = Vector2i(1920, 1080); await b.bilder(3); ok("Nichts gekuerzt", Z.zu_eng.is_empty(), str(Z.zu_eng.slice(0, 14)))
+	b.ev.wanted_changed.emit(0); b.ev.mission_ended.emit({quelle = "test"}, true); b.ui.meldungen.leeren(); b.p.verschleiss.l = []; root.size = Vector2i(1920, 1080); await b.bilder(3); ok("Nichts gekuerzt", Z.zu_eng.is_empty(), str(Z.zu_eng.slice(0, 40)))
 ## Alle Anzeige-Arten mit allen Ereignissen, dazu die grossen Einblendungen
 func _modi() -> void:
 	print("== Anzeige-Arten"); var m: Control = b.ui.meldungen; b.ui.schliesse_alle(); await b.warte(.3)
@@ -108,13 +108,13 @@ func _tasten() -> void:
 	b.p.st.speed = 0.0; b.ev.zone_entered.emit("edeka", {}); await b.bilder(3); ok("Zone mit Text", u.zone_text() == "Einkaufen", u.zone_text()); await taste(KEY_F); if not u.offen("ort"): u._zone_los()
 	ok("Laden offen", u.offen("ort")); var geld: int = b.g.state.money; await taste(KEY_ENTER); ok("Kauf kostet", b.g.state.money < geld, "%d -> %d" % [geld, b.g.state.money]); ok("Bonus wirkt", b.eco.bonus.rest > 0.0); u.schliesse_alle(); b.ev.zone_left.emit("edeka"); await b.warte(.2)
 func _belegen() -> void:
-	print("== Belegung"); var u: Node = b.ui; var s: Control = u.oeffne("einstellungen", {reiter = 2}); await b.bilder(3); var kn: Array = s._liste.find_children("*", "Button", true, false).filter(func(x: Node) -> bool: return x.get("aktion") == "hupe"); ok("Belegungsfelder", kn.size() == 3, str(kn.size())); if kn.size() < 3: return
+	print("== Belegung"); var u: Node = b.ui; var s: Control = u.oeffne("einstellungen", {reiter = 2}); s.mehr(true); await b.bilder(3); var kn: Array = s._liste.find_children("*", "Button", true, false).filter(func(x: Node) -> bool: return x.get("aktion") == "hupe"); ok("Belegungsfelder", kn.size() == 3, str(kn.size())); if kn.size() < 3: return
 	var gas: String = b.g.settings.keys.get("gas", load("res://scripts/core/input_setup.gd").DEFAULT.gas)[0]; var alt: String = kn[0].text_(); kn[0].pressed.emit(); await b.bilder(2); await taste(KEY_J); ok("Neue Taste J", kn[0].text_() == "J", kn[0].text_()); await b.bilder(2); kn[0].pressed.emit(); await b.bilder(2); await taste(KEY_ESCAPE); ok("Esc bricht nur die Belegung ab", u.offen("einstellungen") and kn[0].text_() == "J"); await b.bilder(2)
 	kn[0].pressed.emit(); await b.bilder(2); await taste(OS.find_keycode_from_string(gas.get_slice(":", 1))); ok("Tausch mit Gas", kn[0].text_() != "J" and (b.g.settings.keys.gas as Array).has("key:J"), "%s / %s" % [kn[0].text_(), b.g.settings.keys.get("gas")]); load("res://scripts/core/input_setup.gd").reset_keys(); ok("Standard wieder da", kn[0].text_() == alt, kn[0].text_()); await b.bilder(2); kn[2].pressed.emit(); await b.bilder(2); await knopf(JOY_BUTTON_LEFT_STICK); ok("Gamepad-Taste L3", kn[2].text_() == "L3", kn[2].text_()); load("res://scripts/core/input_setup.gd").reset_keys(); u.schliesse_alle(); await b.warte(.3)
 func _werte() -> void:
 	print("== Einstellungen durchschalten"); var u: Node = b.ui
 	for i in [0, 1, 3, 4, 5]:
-		var s: Control = u.oeffne("einstellungen", {reiter = i}); await b.bilder(2); var z: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("typ") != null)
+		var s: Control = u.oeffne("einstellungen", {reiter = i}); s.mehr(true); await b.bilder(2); var z: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("typ") != null)
 		for c: Control in z:
 			if not is_instance_valid(c) or not c.is_inside_tree(): continue
 			c.grab_focus(); var vor: Variant = c.wert; await taste(KEY_RIGHT); if c.wert == vor: await taste(KEY_LEFT)

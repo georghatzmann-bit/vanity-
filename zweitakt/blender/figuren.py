@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FIGUREN: Fahrer und Leonie. Aufruf: python3 blender/figuren.py [stoff] [bau] [export] [fahrer|leonie]   (ohne Angabe: alles)
+"""FIGUREN: der Fahrer. Aufruf: python3 blender/figuren.py [laden] [stoff] [bau]   (ohne Angabe: alles)
 1. laden  - CC0-Rohdaten holen (MakeHuman/MPFB)          2. stoff - Kleidung naehen und simulieren (stehend + sitzend), Zwischenablage $ZT_FIG/cache
 3. bau    - Spielnetze, UV, Texturen (Falten-Normalen stehend/sitzend, AO, Farbe), Haare, Helme, Schuhe     4. export - GLB + Texturen nach game/assets/models/figuren"""
 import os, sys, time, json
@@ -16,7 +16,6 @@ ZIEL = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 rng = np.random.default_rng(7)
 KLEID = {
     "fahrer": dict(hose=dict(schenkel=.60, knie=.425, saum=.375, stau=.02), jacke=dict(W=.552, lang=.590, A=.235, aermel=.525, cuff=.240, zip=1.0, kragen=.046, kragen_k=(0, 0, .2, 1.0), saum=1.0, hoch=.05, k=(0, 0, .25, 14.)), th=.010, pulli=.006),
-    "leonie": dict(hose=dict(bund=.75, huefte=1.02, schenkel=.62, knie=.45, saum=.375, stau=-.022, k=(0, 0, .4, 22.)), jacke=dict(W=.600, lang=.615, A=.240, aermel=.485, cuff=.235, rib=.84, kragen=.040, kragen_k=(0, 0, .3, 6.), zip=.93, hoch=.085, hals=.084, k=(0, 0, .4, 26.)), th=.010, pulli=.016),
 }
 
 
