@@ -6,7 +6,7 @@ const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
 	missions = "res://scripts/missions/missions.gd", net = "res://scripts/net/net.gd", economy = "res://scripts/career/economy.gd",
-	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd",
+	schau = "res://scripts/camera/mopedschau.gd", jobs = "res://scripts/jobs/jobs.gd", laden = "res://scripts/bike/laden.gd",
 }
 const START := Vector2(15, 975)            ## Marktplatz
 ## Kamerafahrten hinter dem Hauptmenue: [von, nach, Blickziel von, Blickziel nach, Sekunden]; y = Meter ueber Gelaende
@@ -54,7 +54,7 @@ func _start() -> void:
 	for k in ["missions", "jobs"]:
 		var n := _mk(k, true)
 		if n and n.has_method("build"): await n.build(world)
-	mod.net = _mk("net")
+	mod.net = _mk("net"); _mk("laden")                         # laden: Strom fuer die E Ride
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
 	else: get_viewport().disable_3d = false
@@ -117,7 +117,7 @@ func _to_menu() -> void:
 	if ui: ui.show_menu()
 	if Startklar.letztes_ende != "":
 		var beim_laden: bool = Startklar.letztes_ende in ["start", "laden"]; Startklar.letztes_ende = ""
-		Events.toast.emit("Letztes Mal ging etwas schief", "Darum startet das Spiel jetzt mit sparsamer Grafik im Fenster. Ändern kannst du das in den Einstellungen." if beim_laden else "Das Spiel wurde nicht richtig beendet. Das Protokoll findest du unter Einstellungen, Hilfen.", "warn")
+		Events.toast.emit("Letztes Mal ging etwas schief", "Darum startet das Spiel jetzt mit sparsamer Grafik im Fenster. Ändern kannst du das in den Einstellungen." if beim_laden else "Das Spiel wurde nicht richtig beendet. Das Protokoll dazu liegt unter Einstellungen, Anzeige, Mehr.", "warn")
 
 func _show_bike() -> void:
 	if _show: _show.queue_free(); _show = null
@@ -149,6 +149,7 @@ func ground_y(x: float, z: float) -> float:
 func _process(dt: float) -> void:
 	if Game.in_menu:
 		if world == null or not world.is_inside_tree() or _show == null: return
+		if ui and ui.oberster() and ui.oberster().vorhang < 0.0: _blende.modulate.a = 0.0; return          # Werkstatt und Startmoped haben ihre eigene Buehne: der Film wartet
 		_menu_t += dt; var dauer: float = MENU_FILM if _menu_i < 0 else MENU_SHOTS[_menu_i][4]
 		_blende.modulate.a = maxf(smoothstep(dauer - .5, dauer, _menu_t), 1.0 - smoothstep(0.0, .7, _menu_t))
 		if _menu_t > dauer: _menu_szene(_menu_i + 1)
@@ -167,8 +168,9 @@ func _remember() -> void:
 	if bike: Game.state.pos = [bike.global_position.x, bike.global_position.z, bike.global_rotation.y]
 
 # ------------------------------------------------------------------ Fahrt
-func _on_new() -> void:
-	Game.start_new(); await _begin(true)
+## wahl = {moped = "schwalbe"} aus ui/startwahl.gd, leer = S51
+func _on_new(wahl := {}) -> void:
+	Game.start_new(wahl); await _begin(true)
 
 func _on_continue() -> void:
 	if not Game.has_save(): Game.start_new()

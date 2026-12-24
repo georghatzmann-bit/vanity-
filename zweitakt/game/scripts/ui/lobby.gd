@@ -101,12 +101,17 @@ func _zeige_lan() -> void:
 func _host() -> void:
 	_merke_name(); if _warte or net == null: return
 	if not _r.is_empty(): Regeln.merke(_r, _r.regeln)
+	if _frag_moped(_host): return
 	_warte = true; _sage("Deine Runde wird gestartet", Stil.AKZENT, true)
 	if ui.im_spiel:
 		await net.host(); _warte = false; if is_inside_tree(): _reiter.setze(0, false); _baue(); if _an(): _sage("Deine Runde läuft. Schick deinen Freunden den Code.", Stil.gut())
 	else: ui.los(ui.start_multiplayer, ["host", "", str(Game.settings.get("name", ""))])
+## Noch kein eigenes Moped gewaehlt (kein Spielstand oder einer aus 0.1): erst fragen, dann geht es hier von selbst weiter
+func _frag_moped(danach: Callable) -> bool:
+	if ui.im_spiel or not Game.start_fehlt() or not ui.gibt("startwahl"): return false
+	ui.oeffne("startwahl", {danach = danach}); return true
 func _join(ziel: String) -> void:
-	_merke_name(); if _warte or net == null: return
+	_merke_name(); if _warte or net == null or _frag_moped(_join.bind(ziel)): return
 	_warte = true; _sage("Verbinde", Stil.AKZENT, true)
 	if ui.im_spiel:
 		await net.join(ziel); _warte = false; if is_inside_tree(): _reiter.setze(0, false); _baue(); if _an(): _sage("Verbunden", Stil.gut())

@@ -4,6 +4,7 @@ extends RefCounted
 ##   Karte zu langsam      1. innere Aufloesung (bild, 0,55 bis 1)  2. einzelne teure Effekte (spar, siehe sky.gd SPAREN)  3. eine ganze Stufe tiefer
 ##   Prozessor zu langsam  welt 0..4: weniger Verkehr, kuerzere Schatten, zuletzt Gras und Sichtweite (siehe WELT). Die Aufloesung bleibt dabei stehen: sie wuerde nichts helfen
 ##   Luft nach oben        derselbe Weg zurueck, aber langsamer. Ging ein Schritt nach oben schief, wartet der naechste Versuch doppelt so lange
+##   nach einer Stoerung   heim = die Stufe, die zur Karte passt. Liegt die Automatik darunter, rechnet _zurueck() aus der gemessenen Zeit voraus, mit welcher Aufloesung sie wieder passt, und springt hin
 const STUFEN := ["niedrig", "mittel", "hoch"]                ## "ultra" waehlt nur der Spieler selbst
 const BILD_MIN := .55; const BILD_GUT := .77                 ## darunter wird erst alles andere wieder hochgeholt
 const SPAR_MAX := {niedrig = 1, mittel = 3, hoch = 4}
@@ -26,11 +27,14 @@ const KOSTEN := {niedrig = [1.0, 1.1, .2], mittel = [1.8, 1.7, .42], hoch = [2.6
 
 var ziel := 60.0                                             ## Bilder pro Sekunde
 var stufe := 2; var hoechste := 2; var spar := 0; var bild := BILD_GUT; var welt := 0
+var heim := 2                                                ## Stufe, die zur Karte passt: aus der Schaetzung, oder schon mindestens 5 min gut gelaufen
+var mp := 3.7                                                ## Millionen Bildpunkte auf dem Schirm (fuer _zurueck)
 var nur_bild := false                                        ## Hauptmenue: dort nur die Aufloesung anfassen
 var engpass := ""                                            ## "" (passt) | grafik | prozessor
 var grund := ""                                              ## letzter Schritt in Worten (Protokoll)
 var _t := 0.0; var _ruhe := 0.0; var _boese_g := 0; var _boese_c := 0; var _gut_g := 0.0; var _gut_c := 0.0
-var _hoch_g := -99.0; var _hoch_c := -99.0; var _geduld_g := 5.0; var _geduld_c := 20.0; var _sperre := 0.0; var _strafe := 120.0
+var _hoch_g := -99.0; var _hoch_c := -99.0; var _geduld_g := 5.0; var _geduld_c := 20.0; var _sperre := 0.0; var _strafe := 90.0
+var _hoch_s := -9999.0; var _gut_z := 0.0; var _mittel := 0.0          ## wann es zuletzt eine Stufe hoch ging, so lange passt es schon, geglaettete Grafikzeit
 
 # ------------------------------------------------------------------ Startschaetzung
 static func _suche(liste: Dictionary, karte: String) -> Variant:
@@ -61,16 +65,19 @@ static func schaetzen(karte: String, art: int, px: Vector2i, hertz: float) -> Di
 	var platz := 1000.0 / minf(zielbild(hertz), 90.0 if k >= .72 else 75.0) * .85 * k          # so viele ms duerfte die 3060 Ti dafuer brauchen
 	for i in range(start, -1, -1):
 		var c: Array = KOSTEN[STUFEN[i]]; var frei := (platz - float(c[0]) - float(c[2]) * mp) / float(c[1]); var b := clampf(sqrt(maxf(frei, 0.0) / mp), 0.0, 1.0)
-		if b >= .67 or b >= BILD_MIN and b * b * mp >= (1.6 if i == 2 else .85) or i == 0:          # niedrig sieht deutlich schlichter aus: vorher lieber etwas groeber rechnen
-			return {stufe = STUFEN[i], bild = snappedf(clampf(b, BILD_MIN, 1.0), .01), hoechste = STUFEN[deckel]}
-	return {stufe = "niedrig", bild = .7, hoechste = "niedrig"}
+		if _reicht(b, i, mp) or i == 0:
+			return {stufe = STUFEN[i], bild = snappedf(clampf(b, BILD_MIN, 1.0), .01), hoechste = STUFEN[deckel], heim = STUFEN[i], mp = mp}
+	return {stufe = "niedrig", bild = .7, hoechste = "niedrig", heim = "niedrig", mp = mp}
+## Sieht Stufe i mit innerer Aufloesung b noch gut genug aus? niedrig ist deutlich schlichter: vorher lieber etwas groeber rechnen
+static func _reicht(b: float, i: int, mpx: float) -> bool: return b >= .67 or b >= BILD_MIN and b * b * mpx >= (1.6 if i == 2 else .85)
 
 # ------------------------------------------------------------------ Regeln
 func setze(d: Dictionary) -> void:
 	hoechste = maxi(0, STUFEN.find(str(d.get("hoechste", "hoch")))); stufe = clampi(STUFEN.find(str(d.get("stufe", "mittel"))), 0, hoechste); bild = clampf(float(d.get("bild", BILD_GUT)), BILD_MIN, 1.0); spar = clampi(int(d.get("spar", 0)), 0, SPAR_MAX[STUFEN[stufe]]); welt = clampi(int(d.get("welt", 0)), 0, WELT.size() - 1); neu()
-func stand() -> Dictionary: return {stufe = STUFEN[stufe], hoechste = STUFEN[hoechste], bild = bild, spar = spar, welt = welt}
+	heim = clampi(maxi(stufe, STUFEN.find(str(d.get("heim", "")))), 0, hoechste); mp = maxf(.2, float(d.get("mp", mp)))
+func stand() -> Dictionary: return {stufe = STUFEN[stufe], hoechste = STUFEN[hoechste], bild = bild, spar = spar, welt = welt, heim = STUFEN[heim], mp = mp}
 ## Alles Gemessene vergessen (nach Laden, Pause, Umstellen)
-func neu(ruhe := 0.0) -> void: _ruhe = maxf(_ruhe, ruhe); _boese_g = 0; _boese_c = 0; _gut_g = 0.0; _gut_c = 0.0
+func neu(ruhe := 0.0) -> void: _ruhe = maxf(_ruhe, ruhe); _boese_g = 0; _boese_c = 0; _gut_g = 0.0; _gut_c = 0.0; _gut_z = 0.0
 
 ## Eine Messung (etwa 1 s): Bildzeit, Grafikzeit, Prozessorzeit, jeweils der mittlere Wert in ms. Einzelne Haenger zaehlen so nicht.
 ## Rueckgabe: was sich geaendert hat (BILD | SPAR | STUFE | WELTSTUFE)
@@ -81,10 +88,13 @@ func takt(sek: float, ms: float, gpu: float, cpu: float) -> int:
 	engpass = ("grafik" if gpu >= cpu else "prozessor") if g and c else ("grafik" if g else ("prozessor" if c else ""))
 	_boese_g = _boese_g + 1 if g and (gpu >= cpu or gpu > b * .95) else 0; _boese_c = _boese_c + 1 if c else 0
 	_gut_g = _gut_g + sek if gpu < b * .70 and (not fehlt or c) else 0.0; _gut_c = _gut_c + sek if cpu < b * .52 and not fehlt else 0.0
+	_gut_z = _gut_z + sek if gpu < b * .92 and (not fehlt or c) else 0.0; _mittel = gpu if _gut_z <= sek else lerpf(_mittel, gpu, .25)
+	if stufe > heim and _t - _hoch_s > 300.0: heim = stufe
 	if _ruhe > 0.0: return NICHTS
 	if _boese_g >= (1 if gpu > b * 1.6 else 2): return _weniger_grafik(ms, gpu, b)
-	if nur_bild: return NICHTS
+	if nur_bild: return _mehr_grafik(gpu, b) if _gut_g >= _geduld_g else NICHTS
 	if _boese_c >= 3: return _weniger_welt(ms, cpu)
+	if stufe < heim and _gut_z >= 8.0 and _t > _sperre and _zurueck(b): return STUFE | BILD
 	if _gut_g >= _geduld_g: var r := _mehr_grafik(gpu, b); if r != NICHTS: return r
 	if _gut_c >= _geduld_c and welt > 0:
 		welt -= 1; _hoch_c = _t; grund = "Prozessor hat Luft (%.1f ms)" % cpu; neu(4.0); return WELTSTUFE
@@ -100,18 +110,28 @@ func _weniger_grafik(ms: float, gpu: float, b: float) -> int:
 	if gpu > b * VIEL and knapp and stufe > 0: spar = SPAR_MAX[STUFEN[stufe]]                          # einzelne Effekte retten das nicht mehr: gleich die naechste Stufe
 	if spar < (SPAR_MAX[STUFEN[stufe]] if knapp else mini(2, SPAR_MAX[STUFEN[stufe]])): spar += 1; neu(3.0); return SPAR
 	if knapp and stufe > 0:
-		if _sperre > 0.0: _strafe = minf(_strafe * 2.0, 1800.0)
+		_strafe = minf(_strafe * 2.0, 1800.0) if _t - _hoch_s < 900.0 else 90.0          # gerade erst hochgegangen und schon wieder zu langsam: naechster Versuch viel spaeter
 		stufe -= 1; spar = 0; bild = BILD_GUT if gpu < b * VIEL else .6; _sperre = _t + _strafe; neu(8.0); return STUFE | BILD
 	return NICHTS
 func _mehr_grafik(gpu: float, b: float) -> int:
-	var was := NICHTS; var bis := BILD_GUT if spar > 0 else 1.0
+	var was := NICHTS; var bis := BILD_GUT if spar > 0 and not nur_bild else 1.0
 	if bild < bis - .005:
-		var s := minf(bis, bild + .04); if gpu * (1.0 + ANTEIL * (s * s / (bild * bild) - 1.0)) < b * .84: bild = snappedf(s, .01); was = BILD
+		var s := minf(bis, bild + (.08 if gpu < b * .5 else .04)); if gpu * (1.0 + ANTEIL * (s * s / (bild * bild) - 1.0)) < b * .84: bild = snappedf(s, .01); was = BILD
+	elif nur_bild: return NICHTS
 	elif spar > 0:
 		if gpu * 1.12 < b * .84: spar -= 1; was = SPAR
-	elif stufe < hoechste and _t > _sperre and gpu < b * .60: stufe += 1; spar = 0; bild = BILD_GUT; was = STUFE | BILD
+	elif stufe < hoechste and _t > _sperre and gpu < b * .60: stufe += 1; spar = 0; bild = BILD_GUT; was = STUFE | BILD; _hoch_s = _t
 	if was == NICHTS: return was
 	_hoch_g = _t; grund = "Grafik hat Luft (%.1f von %.1f ms)" % [gpu, b]; neu(8.0 if was & STUFE else 2.0); return was
+## Zurueck zur Stufe, die zur Karte passt (oder wenigstens naeher heran), sobald sie nach dem Kostenverhaeltnis samt brauchbarer Aufloesung in 82 % der Bildzeit passt
+func _zurueck(b: float) -> bool:
+	var q: Array = KOSTEN[STUFEN[stufe]]; var eins: float = _mittel / ((q[0] + (q[1] * bild * bild + q[2]) * mp) * (1.0 - .07 * spar))          # so viele echte ms je geschaetzte ms
+	for i in range(heim, stufe, -1):
+		for sp in 3:
+			var z: Array = KOSTEN[STUFEN[i]]; var s: float = sqrt(maxf((b * .82 / eins / (1.0 - .07 * sp) - z[0] - z[2] * mp) / (z[1] * mp), 0.0))
+			if _reicht(s, i, mp):
+				stufe = i; spar = sp; bild = snappedf(minf(s, 1.0), .01); _hoch_g = _t; _hoch_s = _t; grund = "Grafik wieder frei (%.1f von %.1f ms)" % [_mittel, b]; neu(8.0); return true
+	return false
 func _weniger_welt(ms: float, cpu: float) -> int:
 	if _t - _hoch_c < 40.0: _geduld_c = minf(_geduld_c * 2.0, 600.0)
 	_hoch_c = -99.0; var knapp := ms > 1000.0 / 58.0

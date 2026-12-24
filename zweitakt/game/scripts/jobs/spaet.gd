@@ -4,7 +4,7 @@ extends Node
 ##   vertrauen(wer) -> int Punkte · stufe(wer) -> 0..4 ("" = Schnitt aller drei) · stufe_name(n) · rabatt(wer = "") -> 0..0.22 auf den Arbeitslohn
 ##   gib(wer, punkte, grund = "")       Vertrauen aendern (Auftraege macht dieses Modul selbst; andere duerfen auch: Spruch erraten, Werkzeug mitgebracht ...)
 ##   trinkgeld(wer, betrag) -> bool     Betraege TRINKGELD, je Person einmal am Spieltag
-##   entdeckt() -> bool · entdecken()   Nach der ersten Panne oder den ersten 500 € kommt eine Handy-Nachricht von "Unbekannt". Die schickt dieses Modul selbst; tipp_selbst = false: jemand anderes macht das
+##   entdeckt() -> bool · entdecken()   Nach der ersten Panne oder den ersten 500 € kommt eine Handy-Nachricht von "Unbekannt". Nicht, wenn die Tipps in den Einstellungen aus sind oder man den Schuppen schon selbst gefunden hat
 ##   nachricht() -> bool                diese Nachricht zeigen (einmal je Spielstand). Danach steht sie im Handy unter Nachrichten (fach().nachricht)
 ##   angebote(tageszeit)                Auftraege der Crew. Stehen ganz normal auf jobs.board(), erkennbar an o.crew ("toni"|"jessi"|"olaf") und o.vertrauen (Punkte bei 5 Sternen)
 ## Speicher: Game.state.spaetschicht = {entdeckt, nachricht, vertrauen: {toni, jessi, olaf}, trinkgeld: {wer: tag}} – gemeinsam mit scripts/shop/spaetschicht.gd, dort nur lesen oder gib() rufen.
@@ -31,7 +31,6 @@ const NACHRICHT := {wer = "Unbekannt", text = "Hinter dem McDonald's ist ein wei
 
 var j: Node
 var meldung := ""
-var tipp_selbst := true
 var _tipp_t := -1.0; var _pruef_t := 0.0; var _da := false; var _rabatt_an: Variant = null
 
 func fach() -> Dictionary:
@@ -134,7 +133,7 @@ func takt(dt: float, p: Node3D) -> void:
 		if is_instance_valid(v) and v is Node:
 			if v.has_signal("defekt") and not v.is_connected("defekt", panne): v.connect("defekt", panne)
 			if not is_same(_rabatt_an, v) and v.get("rabatt") != null and get_tree().get_first_node_in_group("spaetschicht") == null: _rabatt_an = v; v.set("rabatt", rabatt())      # gibt es die Werkstatt-Szene, setzt sie den Rabatt selbst
-		if tipp_selbst and str(Game.settings.get("tipps", "selten")) != "aus" and not entdeckt() and _tipp_t < 0.0 and (float(j.z().get("stat", {}).get("pannen", 0.0)) > 0.0 or int(j.konto.gesamt().ein) >= TIPP_AB): _tipp_t = 5.0; _da = false
+		if str(Game.settings.get("tipps", "selten")) != "aus" and not entdeckt() and _tipp_t < 0.0 and (float(j.z().get("stat", {}).get("pannen", 0.0)) > 0.0 or int(j.konto.gesamt().ein) >= TIPP_AB): _tipp_t = 5.0; _da = false
 	if _tipp_t < 0.0: return
 	# erst wenn Ruhe ist: kein Auftrag, keine Flucht, langsam unterwegs
 	if not _da and (not j.z().lauf.is_empty() or j._fremd or j.gesucht > 0 or absf(p.st.speed) > 9.0 or p.st.crashed): return

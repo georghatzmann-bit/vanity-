@@ -39,6 +39,8 @@ extends RigidBody3D
 ##   hitze Motorwaerme (0,6 normal, ab 0,93 gelb, 1,0 klemmt) · klemmer Restzeit in s, bis er wieder laeuft · nitro_fill Vorrat (Nitro, Rakete, Kerosin, Druckluft)
 
 const Motor := preload("res://scripts/bike/engine.gd")
+const Elektro := preload("res://scripts/bike/elektro.gd")
+const Strom := preload("res://scripts/bike/strom.gd")
 const BikeState := preload("res://scripts/bike/bike_state.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
@@ -65,6 +67,7 @@ const WH_W := 7.6
 const WH_D := 0.88
 const WH_MIN := 0.62
 const WH_MAX := 0.76
+const WH_E := 0.57                        ## E Ride: steht flacher, denn die Kraft ist sofort da
 const WH_ZEIT := 3.6
 const WH_ZEIT_A := 12.0
 const WH_FALL := 0.95
@@ -134,6 +137,7 @@ var st := BikeState.new()
 var remote := false
 var cfg := {}
 var p := {}                                      ## Fahrzeugwerte aus dem Katalog
+var strom: Strom = null                 ## nur E Ride: Akku, Fahrstufe, Verbrauch (strom.gd)
 var motor := Motor.new()
 var crash := Crash.new()
 var visual: Node3D; var rider: Node3D; var audio: Node3D; var fx: Node3D
@@ -201,10 +205,14 @@ func _ready() -> void:
 
 func _game(k: String) -> Variant:
 	var g := get_node_or_null("/root/Game"); return g.get(k) if g else null
+## Spielregeln kommen immer aus Game.regel(): allein die eigenen, in einer Runde die des Gastgebers
+func _regel(k: String) -> Variant: return get_node("/root/Game").regel(k)
 
 func setup(c: Dictionary) -> void:
 	var new_bike: bool = cfg.get("bike", "") != c.get("bike", "s51") or visual == null
-	cfg = c.duplicate(true); p = Motor.params(cfg); motor.setup(cfg, p)
+	cfg = c.duplicate(true); p = Motor.params(cfg); var strom_an: bool = p.antrieb == "elektro"
+	if strom_an != motor.elektro: motor = Elektro.new() if strom_an else Motor.new()
+	strom = (strom if strom else Strom.new()) if strom_an else null; motor.setup(cfg, p); st.elektro = strom_an; if strom: strom.setup(self)
 	var L: float = p.radstand; var rake := deg_to_rad(p.lenkkopf)
 	wf.ax = Vector3(0, cos(rake), sin(rake)); wr.ax = Vector3(0, 0.985, 0.17).normalized()
 	_setup_wheel(wf, p.rad_v, p.fw_v, p.k_v, p.vor_v, p.zug_v, p.druck_v, p.rad_traeg)
@@ -221,7 +229,7 @@ func setup(c: Dictionary) -> void:
 	wf.hub = Vector3(0, wf.R, -L * 0.5) - wf.ax * wf.s0; wr.hub = Vector3(0, wr.R, L * 0.5) - wr.ax * wr.s0
 	wf.s = wf.s0; wr.s = wr.s0
 	_build_shapes(); st.rpm_max = p.n_max; _L2 = L * 0.5; _ab_v = p.ab_v; _ab_h = p.ab_h; wf.boden_id = 0; wr.boden_id = 0; _env_t = 0.0
-	var s: Variant = _game("settings"); if s is Dictionary: assist = s.get("assist", 0.6); motor.auto = s.get("auto_shift", true); motor.echt = s.get("kupplung_echt", false); _pannen = _pannen_an(s)
+	var s: Variant = _game("settings"); if s is Dictionary: assist = _regel("assist"); motor.auto = s.get("auto_shift", true); motor.echt = s.get("kupplung_echt", false); _pannen = _regel("pannen")
 	motor.hilfe = assist > 0.15
 	_attach(new_bike); _ready_ok = true
 	if verschleiss: verschleiss.neu()
@@ -309,8 +317,9 @@ func set_input_enabled(b: bool) -> void: input_enabled = b
 ## Stoss: v = Geschwindigkeitsaenderung in m/s
 func add_impulse(v: Vector3) -> void: _dv += v
 
-## Aufrecht an eine Stelle setzen. pos = Boden, yaw = Drehung um Y (0 = nach -Z/Norden)
+## Aufrecht an eine Stelle setzen. pos = Boden, yaw = Drehung um Y (0 = nach -Z/Norden). Ein Sturz ist damit vorbei (Schnellreise, Rennstart im Netz)
 func teleport(pos: Vector3, yaw: float) -> void:
+	var lag: bool = st.crashed and not remote; if lag: crash.aufstehen(self)
 	var bas := Basis(Vector3.UP, yaw)
 	if is_inside_tree() and _ready_ok:                                            # Laengsneigung dem Boden anpassen
 		var sp := get_world_3d().direct_space_state; var L2 := float(p.radstand) * 0.5; var hy := []
@@ -324,6 +333,7 @@ func teleport(pos: Vector3, yaw: float) -> void:
 	st.transform = _tele_x; st.velocity = Vector3.ZERO; st.speed = 0.0; _clear_motion()
 	safe_pos = pos; safe_yaw = yaw; _hist.clear()
 	if is_inside_tree(): reset_physics_interpolation()
+	if lag: _emit("respawned")
 
 func _clear_motion() -> void:
 	_v = Vector3.ZERO; _w = Vector3.ZERO; _dv = Vector3.ZERO; _dw = Vector3.ZERO; _v_set = Vector3.ZERO; _w_set = Vector3.ZERO
@@ -334,7 +344,7 @@ func _clear_motion() -> void:
 	for k in _lose.keys(): if is_instance_valid(k): remove_collision_exception_with(k)
 	if not _lose.is_empty(): _lose.clear(); _q.exclude = [get_rid()]
 	for wh: Wheel in [wf, wr]: wh.s = wh.s0; wh.sd = 0.0; wh.w = 0.0; wh.ux = 0.0; wh.uy = 0.0; wh.contact = false; wh.hit = false; wh.ob = 0; wh.N = 0.0; wh.cn = Vector3.UP; wh.nah = 0; wh.boden_id = 0
-	motor.ruhe(); motor.gear = 0 if motor.echt and not motor.auto else 1; motor.running = true; _wart = ""; _kick_t = 0.0; motor.bremst = 0.0; motor.lader = 0.0
+	motor.ruhe(); motor.gear = 0 if motor.echt and not motor.auto and not motor.elektro else 1; motor.running = true; _wart = ""; _kick_t = 0.0; motor.bremst = 0.0; motor.lader = 0.0
 	klemmer = 0.0; _heiss_t = 0.0; _hop = 0.0; duese = 0.0; _flam_t = 0.0
 
 func reset_upright() -> void: crash.recover(self)
@@ -495,7 +505,7 @@ func _env() -> void:
 	var s: Variant = _game("state"); var kind := "klar"
 	if s is Dictionary: kind = str(s.get("weather", "klar"))
 	wet = move_toward(wet, 1.0 if kind in ["regen", "gewitter"] else (0.15 if kind == "nebel" else 0.0), 0.05)
-	var c: Variant = _game("settings"); if c is Dictionary and drive.is_empty(): var vorher := motor.echt and not motor.auto; assist = c.get("assist", 0.6); motor.auto = c.get("auto_shift", true); motor.echt = c.get("kupplung_echt", false); _pannen = _pannen_an(c); _echt_an(vorher)
+	var c: Variant = _game("settings"); if c is Dictionary and drive.is_empty(): var vorher := motor.echt and not motor.auto; assist = _regel("assist"); motor.auto = c.get("auto_shift", true); motor.echt = c.get("kupplung_echt", false); _pannen = _regel("pannen"); _echt_an(vorher)
 	motor.hilfe = assist > 0.15
 	var w: Variant = _game("world"); _grund = null
 	if w and w.get("sys") is Dictionary and w.sys.has("ground") and w.sys.ground.has_method("surface"): _grund = w.sys.ground
@@ -746,9 +756,10 @@ func _assists(dt: float) -> void:
 	if _gas < 0.2: _schub_t = 0.0
 	if _liegt and _gas > 0.3 and front and rear and v < SCHIEB_V + 0.5 and absf(phi) < 0.4 and br < 0.1:
 		_schieben(dt, fl, v); _schub_t += dt; if _schub_t > 1.6: gas = 0.0      # merkt, dass nichts ankommt, und laesst den Motor in Ruhe
-	elif gas > 0.4 and front and rear and v < 2.4 and absf(phi) < 0.3 and _hand < 0.1 and _clutch < 0.1 and motor.gear > 0: _F += fl * (150.0 * (1.0 - v / 2.4))      # mit den Fuessen anschieben (Berg!)
+	elif gas > 0.4 and front and rear and v < 2.4 and absf(phi) < 0.3 and _hand < 0.1 and _clutch < 0.1 and motor.gear > 0 and not motor.elektro: _F += fl * (150.0 * (1.0 - v / 2.4))      # mit den Fuessen anschieben (Berg!)
 	# Wheelie / Stoppie
 	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_peak * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z); _kz = Motor.hebt_gefuehlt(p, kraft, com0.y, com0.z)
+	if strom: strom.takt(self, dt); if motor.hilfe: _kz = minf(_kz, 0.95)      # E Ride mit Fahrhilfe: Gas allein hebt nichts
 	var sb := _stoppie(dt, q, fl, vf, phi, front, rear)
 	if sb >= 0.0: tb_f = sb * _fb_v; tb_r = 0.0
 	elif not air or _wh > 0: gas = _wheelie(dt, q, fl, gas, rear)
@@ -792,6 +803,7 @@ func _schieben(dt: float, fl: Vector3, v: float) -> void:
 func _knall(k: float, e: float, fl: Vector3) -> void:
 	rumble(0.35 + 0.45 * k)
 	if not wr.contact or _lean_z < -0.3 or _sto: return
+	if motor.elektro: _wh_start(lerpf(0.08, WH_E, smoothstep(0.25, 0.85, k))); return      # Schub: der Winkel folgt der aufgebauten Kraft
 	var d := (_x - wr.cp).dot(fl); var ht := maxf(_x.y - wr.cp.y, 0.05); var ro := sqrt(d * d + ht * ht)
 	e *= lerpf(smoothstep(0.05, 0.30, motor._zug_t), 1.0, smoothstep(0.5, 0.9, _kz))      # schwacher Motor: ein kurzer Tipper hebt nichts
 	var dh := (e * POPP_ANTEIL - POPP_VERLUST * M / 153.0) / (M * G); if dh < 0.012: return
@@ -800,7 +812,7 @@ func _knall(k: float, e: float, fl: Vector3) -> void:
 	if ziel > 0.06: _wh_start(ziel)
 
 ## So hoch steht der Wheelie, wenn man das Gas haelt
-func _wh_hoch() -> float: return lerpf(WH_MIN, WH_MAX, smoothstep(0.5, 1.2, _kz))
+func _wh_hoch() -> float: return WH_E if motor.elektro else lerpf(WH_MIN, WH_MAX, smoothstep(0.5, 1.2, _kz))
 func _wh_start(ziel: float) -> void:
 	_wh = 1 if ziel > 0.28 else 2; _wh_t = 0.0; _wh_z = maxf(ziel, st.pitch); _wh_halt = WH_ZEIT + WH_ZEIT_A * assist; _wh_zieh = 0.0
 
@@ -940,6 +952,7 @@ func _lenken(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, front: b
 ## Gang-Tasten. Am Pad beide auf einmal (Steuerkreuz: schnell von einer Seite zur anderen) = Automatik/Handschaltung umschalten.
 ## Auf der Tastatur gilt das nicht: Dort gibt es dafuer eine eigene Taste, und schnell hoch und wieder runter ist normales Schalten.
 func _gangtaste(d: int) -> void:
+	if strom: strom.schalten(self, d); return                                    # E Ride: Q/E = Fahrstufe
 	var pad := _vom_pad("hoch" if d > 0 else "runter")
 	if _modus_d == -d and _modus_t < KOMBI_T and pad and _modus_pad: motor.shifting = 0.0; motor.gear = _modus_g; motor.kratzt = 0.0; _modus_d = 0; _kratz_t = 0.0; schaltmodus(); return
 	_modus_d = d; _modus_t = 0.0; _modus_g = motor.gear; _modus_pad = pad; motor.shift(d)
@@ -957,9 +970,11 @@ func _vom_pad(a: String) -> bool:
 	return false
 ## Echte Kupplung wird im Stand eingeschaltet (Menue oder Umschalten auf Hand): Leerlauf rein, sonst ginge der Motor sofort aus
 func _echt_an(vorher: bool) -> void:
+	if motor.elektro: return
 	if vorher or not motor.echt or motor.auto or motor.gear == 0 or absf(st.speed) > 3.0 / 3.6 or st.airborne: return
 	motor.shifting = 0.0; motor.gear = 0; _leer_pause = 0.0
 func schaltmodus() -> void:
+	if motor.elektro: return
 	var vorher := motor.echt and not motor.auto; motor.auto = not motor.auto; _echt_an(vorher); var s: Variant = _game("settings")
 	if s is Dictionary: s.auto_shift = motor.auto; get_node("/root/Game").save_settings()
 	if motor.auto and motor.gear == 0: motor.gear = 1
@@ -996,6 +1011,7 @@ func _leerlauf(dt: float) -> void:
 
 ## Zu schwaches Moped, Gas und Gewicht gehalten, nichts passiert -> Kupplung erklaeren (hoechstens 3-mal, danach nie wieder)
 func _lernen(dt: float) -> void:
+	if strom: strom.lernen(self, dt); return
 	_lern_pause = maxf(0.0, _lern_pause - dt)
 	if st.wheelie:
 		_lern_t = 0.0; var s: Variant = _game("state")
@@ -1044,9 +1060,9 @@ func _huepfen(dt: float, kick: bool, boden: bool) -> void:
 ## Motorwaerme: nur mageres Gemisch, Fruehzuendung und scharfe Teile zusammen bringen den Kolben zum Klemmen.
 ## Abschaltbar mit Game.settings.pannen = false oder verschleiss = "aus". Keine Dauerschaeden: nach KLEMMT Sekunden laeuft er wieder.
 ## klemmen(sek) loest denselben Aussetzer von aussen aus (Verschleiss, Missionen).
-static func _pannen_an(s: Dictionary) -> bool: return bool(s.get("pannen", true)) and str(s.get("verschleiss", "locker")) != "aus"
 func klemmen(sek := KLEMMT) -> void: _heiss_t = 0.0; klemmer = maxf(klemmer, sek); rumble(0.8)
 func _waerme(dt: float) -> void:
+	if motor.elektro: hitze = 0.35; return
 	if klemmer > 0.0:
 		klemmer -= dt; motor.running = false; motor.bremst = 3.2 * minf(klemmer / KLEMMT, 1.0); hitze = move_toward(hitze, 0.70, dt * 0.09)
 		if klemmer <= 0.0: klemmer = 0.0; motor.running = true; motor.bremst = 0.0; _gewarnt = false
@@ -1144,7 +1160,7 @@ func _write_state(dt: float, xf: Transform3D) -> void:
 	st.wheelie = not st.crashed and on and _front_t > 0.10 and st.pitch > (0.09 if st.wheelie else 0.12) and (_v.length() > 0.7 or st.wheelie and _wh_steht < 0.4)
 	if st.wheelie and _wart == "": _wart = "kupplung" if motor.seit_knall < 1.3 else "gas"
 	elif _front_t <= 0.0 or st.crashed: _wart = ""
-	st.wheelie_art = _wart if st.wheelie else ""; st.clutch_kick = motor.knall; st.shift_hint = motor.hinweis(); st.automatik = motor.auto
+	st.wheelie_art = _wart if st.wheelie else ""; st.clutch_kick = motor.knall; st.shift_hint = motor.hinweis(); st.automatik = motor.auto; st.spann = motor.spann
 	st.stoppie = not st.crashed and (wf.contact or _front_t < 0.12) and _rear_t > 0.10 and st.pitch < -0.07 and _v.length() > 0.7
 	st.body_x = clampf(_phi_t * 1.3, -1.0, 1.0); st.body_z = _lean_z
 
@@ -1172,5 +1188,5 @@ func set_remote(on: bool) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if on else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 func apply_remote(s: RefCounted) -> void:
 	if not remote: set_remote(true)
-	st = s; _net_t = s.transform; _net_v = s.velocity
+	st = s; st.elektro = motor.elektro; _net_t = s.transform; _net_v = s.velocity
 	if global_position.distance_to(_net_t.origin) > 12.0: global_transform = _net_t

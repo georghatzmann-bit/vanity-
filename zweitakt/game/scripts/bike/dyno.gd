@@ -12,7 +12,7 @@ const FAHRER := 75.0
 ## [Vector3(Drehzahl, PS, Nm), ...] von Leerlauf bis Drehzahlgrenze
 static func curve(cfg: Dictionary) -> Array[Vector3]:
 	var p := Motor.params(cfg); var out: Array[Vector3] = []
-	var n := 1500.0
+	var n := 1500.0 if p.antrieb != "elektro" else 100.0
 	while n <= float(p.n_max) + 1.0:
 		var t := maxf(0.0, Motor.full(p, n)); out.append(Vector3(n, t * n * 0.10471976 / 735.5, t)); n += 100.0
 	return out
@@ -49,27 +49,29 @@ static func pull(p: Dictionary, gear: int) -> float:
 
 ## Werte fuer die Werkstatt-Balken. *_n = 0..1 (fertig fuer Anzeige), Rest in echten Einheiten.
 static func stats(cfg: Dictionary) -> Dictionary:
-	var p := Motor.params(cfg); var ps := 0.0; var nm := 0.0; var n_ps := 0.0; var n_nm := 0.0
+	var p := Motor.params(cfg); var ps := 0.0; var nm := 0.0; var n_ps := 0.0; var n_nm := 0.0; var strom: bool = p.antrieb == "elektro"
 	for c in curve(cfg):
 		if c.y > ps: ps = c.y; n_ps = c.x
 		if c.z > nm: nm = c.z; n_nm = c.x
 	var m := float(p.masse) + FAHRER; var v := vmax(p); var vn := vmax(p, 1.0)
 	# 0-50 km/h: Zug je Gang aufsummieren, Reifen begrenzt
 	var t := 0.0; var u := 0.0; var g := 0; var mu := float(p.grip) * (float(p.haft_v) * 0.4 + float(p.haft_h) * 0.6)
-	while u < 13.89 and t < 60.0:
+	var bis := minf(13.89, v * 0.96)                                       # wer keine 50 schafft (45er Drossel): bis kurz vor Schluss messen und hochrechnen
+	while u < bis and t < 60.0:
 		var i := float(p.gaenge[g]) * float(p.end); var n := maxf(u / float(p.rad_h) * i * 9.5492966, n_nm * 0.8)
 		if n > minf(n_ps * 1.07, float(p.n_max) * 0.985) and g < p.gaenge.size() - 1: g += 1; t += float(p.schaltzeit); continue
 		var nm0 := Motor._mit_lader(p, Motor.net(p, n), Motor.laderate(p, n) * (1.0 - exp(-t / float(p.turbo_lag))))
 		var f := minf(force(p, nm0, i), mu * m * G * 0.62) - resist(p, u, m)
 		if n > float(p.n_max) or f <= 1.0: t = 60.0; break
 		u += f / m * 0.02; t += 0.02
+	if bis < 13.89 and t < 60.0: t *= 13.89 / maxf(bis, 1.0)
 	# Wheelie: Kraftueberschuss im letzten Gang gegen das, was zum Hochkommen noetig ist
 	var need := m * G * 0.40 / 0.74; var w := 0.0
 	for k in p.gaenge.size(): w += clampf(pull(p, k) / need, 0.0, 1.0) / p.gaenge.size()
 	var brake := clampf((float(p.bremse_v) / float(p.rad_v) + float(p.bremse_h) / float(p.rad_h) * 0.55) / (m * G), 0.0, mu * 0.92)
 	return {
 		ps = snappedf(ps, 0.1), nm = snappedf(nm, 0.1), n_ps = n_ps, n_nm = n_nm, n_max = float(p.n_max), vmax = roundf(v * 3.6), vmax_extra = roundf(vn * 3.6), gewicht = snappedf(float(p.masse), 0.1),
-		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size(), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(13.89 * 13.89 / (2.0 * G * maxf(brake, 0.1)), 0.1), wheelie = snappedf(w, 0.01),
+		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size() if not strom else 0, elektro = strom, reichweite = roundf(float(p.akku_wh) / 60.0), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(13.89 * 13.89 / (2.0 * G * maxf(brake, 0.1)), 0.1), wheelie = snappedf(w, 0.01),
 		passung = snappedf(float(p.passung), 0.01), hitze = snappedf(Motor.heat(p), 0.01), stil = roundf(float(p.stil)), polizei = snappedf(maxf(0.0, float(p.polizei)), 0.01), laden = int(p.laden), komfort = snappedf(float(p.bequem), 0.01), licht = snappedf(float(p.licht), 0.1), schutz = float(p.schutz),
 		grip_off = snappedf(float(p.grip_off) * (float(p.haft_off_v) * 0.4 + float(p.haft_off_h) * 0.6), 0.01), grip_nass = snappedf(mu * float(p.grip_nass), 0.01), wendig = snappedf(float(p.wendig), 0.01),
 		ps_n = clampf(ps / 56.0, 0.0, 1.0), nm_n = clampf(nm / 36.0, 0.0, 1.0), vmax_n = clampf(v * 3.6 / 200.0, 0.0, 1.0), beschl_n = clampf(1.0 - (t - 2.0) / 11.0, 0.03, 1.0), grip_n = clampf((mu - 0.7) / 0.7, 0.0, 1.0),
@@ -83,8 +85,10 @@ static func hebt(cfg: Dictionary) -> float:
 	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
 	var y := (float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe)) / m; var z := h - (float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m
 	return Motor.hebt_gefuehlt(p, Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z), y, z)
-static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 2 if x >= Motor.GAS_REICHT else (1 if x >= Motor.GEWICHT_REICHT else 0)
-static func wheelie_art(cfg: Dictionary) -> String: return ["Wheelie: nur mit Kupplung", "Wheelie: Gas und Gewicht nach hinten", "Wheelie: Gas reicht"][wheelie_stufe(cfg)]
+static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 1 if Motor.params(cfg).antrieb == "elektro" else 2 if x >= Motor.GAS_REICHT else (1 if x >= Motor.GEWICHT_REICHT else 0)
+static func wheelie_art(cfg: Dictionary) -> String:
+	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Umschalt halten, Gas geben, loslassen"
+	return ["Wheelie: nur mit Kupplung", "Wheelie: Gas und Gewicht nach hinten", "Wheelie: Gas reicht"][wheelie_stufe(cfg)]
 
 static func hinweise(cfg: Dictionary) -> Array: return Motor.hinweise(Motor.params(cfg))
 

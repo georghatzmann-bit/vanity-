@@ -45,7 +45,9 @@ jobs:
           python -m pip install -q numpy
           dotnet test installer/test/ZweitaktSetup.Test.csproj -c Release --nologo
 
+      # Laeuft auch, wenn oben ein Test rot ist: EXE und Bilder helfen dann beim Suchen. Der Lauf bleibt trotzdem rot.
       - name: Launcher bauen, still und mit Fenster ausprobieren, Bilder machen
+        if: ${{ !cancelled() }}
         run: ./installer/test/windows.ps1 -Ergebnis test-ergebnis
 
       - name: EXE und Bilder ablegen

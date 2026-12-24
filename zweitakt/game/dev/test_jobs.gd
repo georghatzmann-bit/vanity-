@@ -93,6 +93,10 @@ func t_arten() -> void:
 		ok(a + ": aufgeraeumt", j.current.is_empty() and j.z().lauf.is_empty() and j._leih_an == false)
 		ok(a + ": Text sauber", not ("{" in o.text or "{" in o.titel or "[F]" in o.text and false))
 
+## Rechenzeit dieses Programms in Mikrosekunden. Die Wanduhr misst auf einem vollen Rechner vor allem das Warten; Linux zaehlt mit, wie lange wirklich gerechnet wurde. Woanders bleibt die Wanduhr
+static func _rechenzeit() -> int:
+	var f := FileAccess.open("/proc/self/schedstat", FileAccess.READ); var l := f.get_line().split(" ") if f else PackedStringArray()
+	return int(l[0]) / 1000 if l.size() > 1 and l[0].is_valid_int() else Time.get_ticks_usec()
 func t_orte() -> void:
 	var n := int(args.get("n", "300")); var arten := Arten.ARTEN.keys().filter(func(a: String): return int(Arten.ARTEN[a].stufe) < 90); var weit := 0; var schlimm := []; var leer := 0; var max_d := 0.0; var gez := {}; var i := 0; var gut := 0; var t := 0
 	neu(3500)
@@ -112,8 +116,8 @@ func t_orte() -> void:
 	j.spaet.fach().entdeckt = true; for k in ["toni", "jessi", "olaf"]: j.spaet.fach().vertrauen[k] = 60
 	var cw := {}; var cn := 99; for tag in 8: for h in [2.0, 6.5, 10.0, 13.0, 16.0, 20.0, 23.0]: j.z().tag = tag + 1; g.state.hour = h; var c: Array = j.board().filter(func(o: Dictionary): return o.crew != ""); cn = mini(cn, c.size()); for o: Dictionary in c: cw[o.art] = int(cw.get(o.art, 0)) + 1
 	ok("Spaetschicht: immer ein bis zwei Auftraege dazu", cn >= 1 and cw.size() == 4, "mindestens %d, %s" % [cn, str(cw)])
-	neu(0); g.state.hour = 10.0; j.board(); var am := 9999999; for lauf in 4: var t1 := Time.get_ticks_usec(); j._brett_key = ""; j._merk.clear(); j.board(); am = mini(am, Time.get_ticks_usec() - t1)
-	ok("Brett neu bauen schnell genug", am < 160000, "%d ms auf einmal (bester von 4, der Rechner hat oft noch anderes zu tun)" % (am / 1000))
+	neu(0); g.state.hour = 10.0; j.board(); var am := 9999999; for lauf in 4: var t1 := _rechenzeit(); j._brett_key = ""; j._merk.clear(); j.board(); am = mini(am, _rechenzeit() - t1)
+	ok("Brett neu bauen schnell genug", am < 160000, "%d ms Rechenzeit auf einmal (bester von 4)" % (am / 1000))
 	g.state.hour = 13.0; var soll: Array = []; var schlimm_t := 0; var bilder := 0; j._merk.clear(); while bilder < 60 and int(j.z().brett.get("tz", -1)) != j.tageszeit() or j._fehlt: var t2 := Time.get_ticks_usec(); j.takt(DT); schlimm_t = maxi(schlimm_t, Time.get_ticks_usec() - t2); bilder += 1
 	soll = j._brett.map(func(o: Dictionary): return o.id); j._brett_key = ""; j._merk.clear(); ok("Brett in Haeppchen = Brett auf einmal", soll == j.board().map(func(o: Dictionary): return o.id) and bilder > 2, "%d Bilder, hoechstens %d ms je Bild" % [bilder, schlimm_t / 1000])
 	var klein: Array = j.board().filter(func(o: Dictionary): return not o.dabei); ok("Neuling: hoechstens ein Angebot zu gross", klein.size() <= 1)
@@ -369,7 +373,7 @@ func t_spaet() -> void:
 	j.konto.buche(480, "Test"); warte(8.0); ok("unter 500 € noch kein Tipp", not s.entdeckt() and gesagt.is_empty()); j.konto.buche(40, "Test"); warte(2.0); setze(ort(), Vector2.RIGHT, 14.0); for i in 300: j.takt(DT)
 	ok("Tipp wartet, bis du langsam bist", gesagt.is_empty()); warte(25.0); ok("Nachricht von Unbekannt, genau einmal", s.entdeckt() and gesagt.size() == 1 and "hup zweimal" in gesagt[0][1] and s.fach().nachricht and not s.nachricht()); ev.toast.disconnect(ohr)
 	g.settings.tipps = "aus"; neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipps aus: keine Nachricht", not s.entdeckt()); g.settings.tipps = "selten"
-	neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipp auch nach der ersten Panne", s.entdeckt()); neu(200, 300); s = j.spaet; s.tipp_selbst = false; s.panne({}); warte(20.0); ok("Tipp abschaltbar (Missionen)", not s.entdeckt()); s.entdecken()
+	neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipp auch nach der ersten Panne", s.entdeckt()); neu(200, 300); s = j.spaet; s.entdecken(); s.panne({}); warte(25.0); ok("Selbst gefunden: keine Nachricht mehr", not s.fach().get("nachricht", false) and not s.nachricht())
 	ok("Laden ohne Schluessel, alte Schreibweise", s.fach().has("vertrauen")); g.state.spaetschicht = {gefunden = true}; ok("anderer Schluessel zaehlt auch", s.entdeckt() and s.vertrauen("toni") == 0)
 	# Vertrauen
 	s.gib("toni", 11); ok("noch Stufe 0", s.stufe("toni") == 0 and s.rabatt("toni") == 0.0); s.gib("toni", 2); ok("Stufe 1", s.stufe("toni") == 1 and s.rabatt("toni") > 0.0 and s.rabatt() < s.rabatt("toni")); s.gib("toni", -50); ok("Stufe bleibt", s.stufe("toni") == 1 and s.vertrauen("toni") == 12)

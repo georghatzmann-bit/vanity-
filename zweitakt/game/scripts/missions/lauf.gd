@@ -110,7 +110,7 @@ func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
 			if st.wheelie and str(st.get("wheelie_art")) == "kupplung": _kupp = true
 			_wh_zu = 0.0 if st.wheelie else _wh_zu + dt
 			if _wh_zu > .25: _kupp = false; _live = 0.0
-			if wert >= float(d.ziel): _aus(true, "%d Kupplungs-Wheelies. Die Kupplung riecht ein bisschen." % int(wert), 0, t)
+			if wert >= float(d.ziel): _aus(true, ("%d Wheelies ohne einen Tropfen Benzin." if st.get("elektro") == true else "%d Kupplungs-Wheelies. Die Kupplung riecht ein bisschen.") % int(wert), 0, t)
 		"ziel_wheelie":
 			if Kurse.durchfahren(_tor, _alt, hier):
 				if st.wheelie and _live >= float(d.ziel): _tore[0].durchfahren(); _tore.clear(); _aus(true, "%d Meter bis ins Ziel. Auf EINEM Rad." % int(_live), 0, _live)

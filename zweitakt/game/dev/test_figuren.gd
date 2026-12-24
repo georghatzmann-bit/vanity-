@@ -42,7 +42,8 @@ func _run() -> void:
 	for id in ids: await _moped(id)
 	print("FIGUREN OK" if fehler == 0 else "FEHLER %d" % fehler); quit(1 if fehler else 0)
 func _moped(id: String) -> void:
-	print("== ", id); var h := Halter.new(); h.freeze = true; root.add_child(h); var mo: Node3D = Optik.new(); h.add_child(mo); mo.setup(id, {}); var f: Node3D = Rider.new(); h.add_child(f); f.setup("fahrer", mo); h.rider = f
+	print("== ", id); seed(id.hash())      # Blinzeln und Blicke wuerfeln mit: so ist jede Fahrt wiederholbar, und jedes Moped faehrt eine andere
+	var h := Halter.new(); h.freeze = true; root.add_child(h); var mo: Node3D = Optik.new(); h.add_child(mo); mo.setup(id, {}); var f: Node3D = Rider.new(); h.add_child(f); f.setup("fahrer", mo); h.rider = f
 	var st := Zustand.new(); st.contact_f = true; st.contact_r = true; h.st = st; var dt := 1.0 / 60.0
 	var lauf := func(n: int) -> void: for i in n: f.update_state(st, dt)
 	# Aufsteigen
@@ -62,14 +63,14 @@ func _moped(id: String) -> void:
 	pruef(hand < .025, "Haende am Griff: groesste Abweichung %.1f cm %s" % [hand * 100.0, schlimm]); pruef(fuss < .04, "Fuesse auf den Rasten: %.1f cm" % (fuss * 100.0))
 	schieben(f, st)
 	# Zufallsfahrt mit Tricks und Gesten: Lage und Tempo aendern sich so schnell wie am echten Moped (4-5 rad/s), Tricks und Abheben schlagartig
-	seed(5); var ok := true; var sprung := 0.0; var ruck := 0.0; var wann := ""; var kopf: Vector3 = f.P[f.bi.head]; var weg := Vector3.ZERO
+	var ok := true; var sprung := 0.0; var ruck := 0.0; var wann := ""; var kopf: Vector3 = f.P[f.bi.head]; var weg := Vector3.ZERO
 	for k in 260:
 		var zv := randf_range(-2, 22); var zl := randf_range(-.8, .8); var zp := randf_range(-.5, 1.1); var zs := randf_range(-.4, .4); st.throttle = randf(); st.airborne = randf() < .25; st.wheelie = zp > .5; st.trick = ["", "", "superman", "nohander", "tabletop", "heelclicker"][randi() % 6] if st.airborne else ""; st.surface_r = ["asphalt", "dirt", "grass"][randi() % 3]
 		if randf() < .25: f.emote(Rider.EMOTE_ZEIT.keys()[randi() % 6])
 		for i in 24:
 			st.speed = move_toward(st.speed, zv, 25.0 * dt); st.lean = move_toward(st.lean, zl, 4.0 * dt); st.pitch = move_toward(st.pitch, zp, 5.0 * dt); st.steer = move_toward(st.steer, zs, 3.0 * dt); lauf.call(1); ok = ok and heil(f)
 			var d: Vector3 = f.P[f.bi.head] - kopf; kopf = f.P[f.bi.head]; sprung = maxf(sprung, d.length()); var r := d.distance_to(weg); weg = d; if r > ruck: ruck = r; wann = "Bild %d %s" % [i, st.trick]
-	pruef(ok, "Zufallsfahrt: alle Knochen heil"); pruef(ruck < .065 and sprung < .105, "Kopf ruckfrei: Schritt aendert sich je Bild um hoechstens %.1f cm (%s), schnellster Schritt %.1f cm" % [ruck * 100.0, wann, sprung * 100.0])
+	pruef(ok, "Zufallsfahrt: alle Knochen heil"); pruef(ruck < .05 and sprung < .10, "Kopf ruckfrei: Schritt aendert sich je Bild um hoechstens %.1f cm (%s), schnellster Schritt %.1f cm" % [ruck * 100.0, wann, sprung * 100.0])
 	st.airborne = false; st.trick = ""; st.pitch = 0.0; st.lean = 0.0; st.wheelie = false; st.speed = 20.0; lauf.call(40)
 	# Sturz
 	f.ragdoll(true, Vector3(0, 2.5, -20)); var vmax := 0.0; var tief := 9.0; var weit := 0.0

@@ -227,8 +227,6 @@ func _fk(von := 0) -> void:
 func _setz(i: int, g: Quaternion) -> void:
 	var p := pa[i]; L[i] = (R[p].inverse() * g) if p >= 0 else g; R[i] = g
 
-func _pkt(i: int, ruhe: Vector3) -> Vector3: return P[i] + R[i] * (ruhe - rh[i])
-
 func _rahmen(x: Vector3, n: Vector3) -> Basis:
 	x = x.normalized(); var y := n.cross(x).normalized(); return Basis(x, y, x.cross(y))
 
@@ -344,7 +342,7 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	_tuck = _weich(_tuck, clampf((tempo - 12.0) / 10.0, 0.0, 1.0) * clampf(st.throttle * 1.3, 0.0, 1.0) * (1.0 if st.body_z < -.25 else .45), dt, 3.0)
 	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
 	var ku: float = clampf(st.steer * 1.0 + st.lean * .55, -.95, .95); _schau = _weich(_schau, ku, dt, 6.0)
-	for k: String in _trick: _trick_v[k] = _weich(_trick_v[k], 1.0 if st.trick == k else 0.0, dt, 17.0); _trick[k] = _weich(_trick[k], _trick_v[k], dt, 17.0)   # zwei Stufen: laeuft weich an
+	for k: String in _trick: _trick_v[k] = _weich(_trick_v[k], 1.0 if st.trick == k else 0.0, dt, 14.0); _trick[k] = _weich(_trick[k], _trick_v[k], dt, 14.0)   # zwei Stufen: laeuft weich an; bei 17 riss es den Kopf beim Wechsel aus dem Superman
 	if st.gear != _gang: _schalt_r = 1.0 if st.gear > _gang else -1.0; _gang = st.gear; _schalt = 1.0
 	_schalt = maxf(0.0, _schalt - dt * 4.2)
 	# Wind im Figurraum
@@ -379,7 +377,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 		var g := -.42 if i == 0 or absf(N - alt) < 1e-4 else clampf((f - fa) / (N - alt), -.60, -.18); fa = f; alt = N; N = clampf(N - clampf(f / g, -.25, .25), -.40, 1.55)
 	_lang = _weich(_lang, N, dt, 16.0); N = _lang - _n.x * (1.0 - _tuck * .4) + _rueck * .05; N = lerpf(N, .05, nh * (1.0 - su))
 	_oberkoerper(h, N, roll, yaw, bn)
-	var halt := 1.0 - smoothstep(0.0, .5, nh)                                          # freihaendig: Korrektur weich ausblenden, sonst ruckt der Kopf
+	var halt := 1.0 - smoothstep(0.0, .9, nh)                                          # freihaendig: Korrektur weich aus- und einblenden, sonst ruckt der Kopf
 	var N0 := N
 	for i in 3:                                                                        # Arme duerfen nie reissen
 		var zu := maxf(P[bi.upperarm_l].distance_to(wl), P[bi.upperarm_r].distance_to(wr_)) - .992 * al

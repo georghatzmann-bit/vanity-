@@ -55,7 +55,10 @@ func _moped() -> Node3D: return Game.player if is_instance_valid(Game.player) an
 func _nein(t: String) -> bool: grund = t; Events.toast.emit("Keine Probefahrt", t, "warn"); return false
 func _sag(l: Array, sek := 3.5, sperre := 0.0) -> void:
 	if sperre > 0.0 and _gerufen > 0.0: return
-	_gerufen = maxf(_gerufen, sperre); Events.say.emit(WER, l[_rng.randi() % l.size()], sek)
+	_gerufen = maxf(_gerufen, sperre); Events.say.emit(WER, _strom(l[_rng.randi() % l.size()]), sek)
+## Bei der E Ride ist nicht der Tank leer, sondern der Akku
+func _strom(t: String) -> String:
+	return t if not Game.elektrisch(id_leih) else t.replace("Der Sprit reicht", "Der Akku reicht").replace("Tank leer. Ich fülle bei Probefahrten nur einen halben Liter ein.", "Akku leer. Ich lade bei Probefahrten nur ein bisschen auf.").replace("der Tank leer", "der Akku leer").replace("s Sprit", "s Strom")
 
 ## Darf man gerade? Leerer Text = ja (fürs Menü, um den Knopf auszugrauen)
 func geht(id: String) -> String:
@@ -132,7 +135,7 @@ func _physics_process(dt: float) -> void:
 	_gerufen = maxf(0.0, _gerufen - dt); var a := Vector2(b.global_position.x - _laden.x, b.global_position.z - _laden.z).length()
 	_rest -= dt
 	if a > ENDE_WEIT:
-		if _flucht <= 0.0: Events.toast.emit("Dreh um!", "Noch %d Sekunden, dann ist der Tank leer." % int(FRIST), "warn")
+		if _flucht <= 0.0: Events.toast.emit("Dreh um!", _strom("Noch %d Sekunden, dann ist der Tank leer." % int(FRIST)), "warn")
 		_flucht += dt
 	else:
 		if _flucht > 0.0: _gerufen = 0.0; _sag(["Na also. Geht doch."], 3.0)
@@ -161,7 +164,7 @@ func _abbruch_ohne_moped() -> void:
 
 func _daten(a := 0.0) -> Dictionary:
 	var n := str((Game.catalog.bikes.get(id_leih, {}) as Dictionary).get("name", "Moped")); var hin := "Fahr eine Runde ums Dorf"
-	if _flucht > 0.0: hin = "Dreh um! Noch %d s Sprit" % ceili(FRIST - _flucht)
+	if _flucht > 0.0: hin = _strom("Dreh um! Noch %d s Sprit" % ceili(FRIST - _flucht))
 	elif _rest <= 0.0: hin = "Häng die Polizei ab"
 	elif a > RUFWEITE: hin = "Zurück Richtung Laden"
 	return {id = "probefahrt", quelle = "probefahrt", titel = "Probefahrt: " + n, name = "Probefahrt: " + n, text = "Zwei Minuten, dann holt dich der Händler zurück. Schäden kosten nichts.", hinweis = hin, zeit_rest = rest(), zeit = DAUER, symbol = "moped", farbe = Color("#ff6a1a"),

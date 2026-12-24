@@ -1,6 +1,6 @@
 extends Node
 ## SELBSTTEST im fertigen Programm: spielt ohne Zutun vom Menue bis in die Stadt, faehrt mit den echten Tasten durch den Ort, oeffnet jeden Bildschirm und beendet sich.
-##   ZweitaktHeimsheim.exe -- --selbsttest=180 [--stufe=mittel] [--bilder=C:\ordner]        (auch mit --headless davor)
+##   ZweitaktHeimsheim.exe -- --selbsttest=180 [--stufe=mittel] [--moped=schwalbe] [--bilder=C:\ordner]        (auch mit --headless davor)
 ## Spielstand und Einstellungen bleiben unberuehrt. Rueckgabe 0 = alles gut, sonst Zahl der Beanstandungen. Ergebnis steht im Protokoll (Zeilen mit [Selbsttest]).
 const Startklar := preload("res://scripts/core/startklar.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -33,9 +33,15 @@ func _zahlen(n: String) -> void:
 func _los() -> void:
 	var sek := float(Startklar.wert("--selbsttest", "60")); _ordner = Startklar.wert("--bilder"); if _ordner != "": DirAccess.make_dir_recursive_absolute(_ordner)
 	var ui: Node = main.ui; _pruefe("Menue ist da", await _bis(func() -> bool: return ui.offen("menue") and ui._laden == null, 120.0), "nach %.1f s" % (Time.get_ticks_msec() * .001)); await _warte(1.0); _zahlen("Menue"); await _bild("0_menue")
-	ui.los(ui.start_new); _pruefe("Neues Spiel startet", await _bis(func() -> bool: return ui.im_spiel and is_instance_valid(Game.player), 60.0)); await _warte(2.0); await _bild("1_start")
+	var mo := Startklar.wert("--moped")
+	if mo == "": ui.los(ui.start_new)
+	else:                                                                               # wie ein Spieler: "Welches Moped faehrst du in echt?" aufmachen, blaettern, nehmen
+		Game.settings.hilfe_gefragt = true; ui.oeffne("startwahl", {weiter = "start_new"}); var w: Control = ui.oberster(); for i in w._l.size(): if w._l[i][0] == mo: w._reiter.setze(i)
+		var da: bool = await _bis(func() -> bool: return w._steht == mo, 30.0); await _warte(1.5); _pruefe("Startmoped steht auf der Buehne", da and w.id == mo and w.raum.is_ancestor_of(get_viewport().get_camera_3d()), str(get_viewport().get_camera_3d().get_path())); await _bild("0_startwahl"); w._ja.pressed.emit()
+	_pruefe("Neues Spiel startet", await _bis(func() -> bool: return ui.im_spiel and is_instance_valid(Game.player), 60.0)); await _warte(2.0); await _bild("1_start")
 	if main.mod.get("missions"): main.mod.missions.abort()                    # freie Fahrt
-	await _warte(1.0); _pruefe("Moped steht", is_instance_valid(Game.player) and not Game.player.st.crashed); _alt = Game.player.global_position; _faehrt = true; _weiter()
+	await _warte(1.0); if mo != "": _pruefe("Es ist das gewaehlte", Game.state.current == mo and Game.state.start.moped == mo and str(Game.player.cfg.bike) == mo, str(Game.state.current))
+	_pruefe("Moped steht", is_instance_valid(Game.player) and not Game.player.st.crashed); _alt = Game.player.global_position; _faehrt = true; _weiter()
 	var ende := Time.get_ticks_msec() + int(sek * 1000.0); var t := 0
 	while Time.get_ticks_msec() < ende:
 		await _warte(minf(15.0, (ende - Time.get_ticks_msec()) * .001 + .05)); t += 1; var p: Vector3 = Game.player.global_position

@@ -42,6 +42,11 @@ var crashed := false
 var body_x := 0.0                       ## Fahrer-Gewicht seitlich -1..1
 var body_z := 0.0                       ## Fahrer-Gewicht laengs, + = nach hinten
 var trick := ""                         ## "", "superman", "nohander", "tabletop" ...
+var elektro := false                    ## E Ride: dann gelten akku, fahrstufe und spann, Drehzahl und Gang sagen nichts
+var akku := 1.0                         ## 0..1
+var fahrstufe := "sport"                ## eco | sport | race
+var spann := 0.0                        ## 0..1 Ring im Tacho: Kraft fuer den Schub (Umschalt + W)
+var laedt := false                      ## haengt am Strom
 var headlight := true
 var brake_light := false
 var horn := false

@@ -118,7 +118,7 @@ func abort(text := "Kein Problem. Es kostet dich nichts.") -> bool:
 ## Neues Spiel: freie Fahrt. Nur ein kleiner Hinweis, wo es etwas zu tun gibt.
 func start_story() -> void:
 	if not is_instance_valid(Game.player) or Game.in_menu: return
-	_ankommen(); if tipps() != "aus": Events.toast.emit("Freie Fahrt", "Fahr, wohin du willst. Wenn du etwas tun magst: Karte %s oder Handy %s." % [taste("karte"), taste("handy")], "info")
+	_ankommen(); if tipps() != "aus": Events.toast.emit("Freie Fahrt", "Fahr, wohin du willst. Aufträge und Missionen gibt es, wenn du magst.", "info")
 ## Einstellung "Tipps": an | selten | aus
 func tipps() -> String: return str(Game.settings.get("tipps", "selten"))
 ## Kleiner Hinweis auf die Geschichte, nie waehrend du etwas anderes machst. selten: einmal in der Stunde, an: alle zwoelf Minuten
@@ -232,6 +232,7 @@ func _suche(id: String) -> Dictionary:
 func _kurztext(q: Dictionary) -> String:
 	var t := str(q.text); if q.art == "zeit" and q.get("best") != null: t = "Deine Bestzeit: %s. " % Lauf.zeit(float(q.best)) + t
 	if int(q.get("ab_ps", 0)) > 0 and moped_werte().ps < float(q.ab_ps): t += " Tipp: Dafür brauchst du etwa %d PS." % int(q.ab_ps)
+	elif q.art == "tempo" and moped_werte().vmax * 3.6 < float(Katalog.M.get(q.id, {}).get("ziel", 0.0)): t += " Tipp: Dein Moped ist dafür noch zu langsam. In der Werkstatt machst du es schneller."          # Beta und E Ride gedrosselt: 45
 	return t
 func _chaos_frage() -> void:
 	var u := ui(); if u == null or not u.has_method("frage"): return

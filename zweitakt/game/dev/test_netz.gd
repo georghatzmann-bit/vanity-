@@ -35,37 +35,51 @@ func bis(sek: float, c := Callable()) -> bool:
 		await process_frame; if c.is_valid() and c.call(): return true
 	return false
 # --- Kreisfahrt, damit jeder nachrechnen kann, wo der andere sein muesste
-var spur := 0; var still := false; var wo := Vector3.INF
+var spur := 0; var still := false; var wo := Vector3.INF; var gefahren := 0.0          ## gefahrene Zeit: zaehlt je Physikschritt. Haengt der Rechner, bleibt die Puppe stehen wie das echte Moped
 static func kreis(k: int, t: float) -> Array: var m := Vector2(300 + k * 200, 1000); var w := t * 12.0 / 50.0; return [m + Vector2(cos(w), sin(w)) * 50.0, Vector2(-sin(w), cos(w)), m]
 func fahre() -> void:
 	var st: RefCounted = p.st; var mo: Node = n.modus
 	if mo.art == "rennen" and mo.phase in ["vorlauf", "lauf"]:
 		var s: Dictionary = mo.Kurse.strecke(mo.kurs); var i := clampf(mo.Kurse.VORLAUF - 1 + maxf(0.0, mo.t) * (44.0 + spur * 4.0) / 2.0, 0, s.pts.size() - 1.01); var k := int(i); var q: Vector2 = s.pts[k].lerp(s.pts[k + 1], i - k); setze(q, (s.pts[k + 1] - s.pts[k]).normalized(), 45.0 if mo.t > 0.0 else 0.0); return
 	if wo != Vector3.INF: p.global_position = wo; st.velocity = Vector3.ZERO; st.speed = 0.0; return
-	var a := kreis(spur, n._ms * .001); setze(a[0], a[1], 12.0); st.angular = Vector3(0, -12.0 / 50.0, 0); st.clutch_kick = 1.0 if (Time.get_ticks_msec() / 500) % 4 == 0 else 0.0; st.wheelie_art = "kupplung" if st.clutch_kick > 0.0 else ""
+	gefahren += 1.0 / Engine.physics_ticks_per_second; var a := kreis(spur, gefahren); setze(a[0], a[1], 12.0); st.angular = Vector3(0, -12.0 / 50.0, 0); st.clutch_kick = 1.0 if (Time.get_ticks_msec() / 500) % 4 == 0 else 0.0; st.wheelie_art = "kupplung" if st.clutch_kick > 0.0 else ""
 func setze(q: Vector2, d: Vector2, v: float) -> void: p.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(q.x, 500.0, q.y)); p.st.velocity = Vector3(d.x, 0, d.y) * v; p.st.speed = v
 
 # ------------------------------------------------------------------ Mitspieler-Prozess
 func _mitspieler() -> void:
-	spur = int(args.nr); g.settings.name = "Fahrer%d" % spur; var e := {join = false, n = 0, fehler = 0.0, mittel = 0.0, sprung = 0.0, proben = 0, luecke = 0.0, clutch = false, chat = [], modi = [], cfg = "", rauch = 0.0}; var anf := Time.get_ticks_msec(); var ergeb := []; ev.mission_ended.connect(func(d: Dictionary, _o: bool) -> void: ergeb.append([d.id, d.get("text_ende", "")]))
+	spur = int(args.nr); g.settings.name = "Fahrer%d" % spur; var auge := Auge.new(); var e := {join = false, n = 0, clutch = false, chat = [], modi = [], cfg = "", rauch = 0.0}; var anf := Time.get_ticks_msec(); var ergeb := []; ev.mission_ended.connect(func(d: Dictionary, _o: bool) -> void: ergeb.append([d.id, d.get("text_ende", "")]))
 	g.settings.polizei = "locker"; g.settings.assist = 1.0; g.state.hour = 9.25; g.state.weather = "wolkig"
 	if spur == 2: g.state.bikes["schwalbe"] = g.stock_config("schwalbe"); g.state.current = "schwalbe"
-	e.join = await n.join(args.code); e.zeit_join = Time.get_ticks_msec() - anf; e.meld = meld.duplicate(); var alt := {}; var war := {}; schreibe(e)
+	e.join = await n.join(args.code); e.zeit_join = Time.get_ticks_msec() - anf; e.meld = meld.duplicate(); schreibe(e)
 	while n.online:
 		await process_frame
+		if n.modus.art == "frei" and wo == Vector3.INF: auge.schau(n)
 		for i: int in n.players:
-			var k: Variant = n.players[i].knoten; if not is_instance_valid(k) or k.letzt.is_empty() or n.modus.art != "frei" or wo != Vector3.INF or k._puffer.size() < 3: continue
-			var o: Vector3 = k.ort(); var s2 := 0 if i == 1 else (n.players[i].name as String).right(1).to_int(); var m: Vector2 = kreis(s2, 0.0)[2]; var f := absf(Vector2(o.x, o.z).distance_to(m) - 50.0); if f > 20.0: continue                                        # steht gerade fuer einen anderen Test woanders
-			war[i] = int(war.get(i, 0)) + 1; if war[i] < 60: alt[i] = [o, Time.get_ticks_usec()]; continue
-			e.fehler = maxf(e.fehler, f); e.mittel += f; e.proben += 1; e.luecke = maxf(e.luecke, k.alter); e.verz = k._warte_verz; if k.st.clutch_kick > .9 and k.st.wheelie_art == "kupplung": e.clutch = true
-			e.rauch = maxf(e.rauch, k.letzt.rauch); var dt := (Time.get_ticks_usec() - int(alt[i][1])) * 1e-6; if dt > .004: var weg: float = o.distance_to(alt[i][0]); e.sprung = maxf(e.sprung, weg - 12.0 * dt); alt[i] = [o, Time.get_ticks_usec()]
+			var k: Variant = n.players[i].knoten; if not is_instance_valid(k) or k.letzt.is_empty(): continue
+			e.verz = k._warte_verz; e.rauch = maxf(e.rauch, k.letzt.rauch); if k.st.clutch_kick > .9 and k.st.wheelie_art == "kupplung": e.clutch = true
 		if n.modus.art == "wheelie" and n.modus.t > 1.0: ev.wheelie_live.emit(minf(n.modus.t * 8.0, 20.0 + spur * 15.0), 3.0, .6)
 		for c: Array in chat_:
 			match str(c[1]):
-				"stand": e.chat = chat_.map(func(x: Array) -> Array: return [n.name_von(x[0]), x[1]]); e.n = n.players.size(); e.hour = g.state.hour; e.cfg = n.players[1].cfg.bike; e.wetter = n._wetter; e.ping = n.ping(); e.modi = ergeb; e.geholt = p.geholt; e.regeln = g.runden_regeln; e.runde = n.runde; e.fremd = g.fremde_runde(); e.darf = g.setze_regel("polizei", "aus"); e.gilt = g.regel("polizei"); e.hilfe = g.regel("assist"); e.toast = toast_.duplicate(); schreibe(e)
+				"haenger": if spur == 1: OS.delay_msec(1500)                                             # dieses Spiel steht 1,5 s ganz still, wie beim Nachladen auf einem langsamen Rechner
+				"stand": e.auge = auge.raus(); e.chat = chat_.map(func(x: Array) -> Array: return [n.name_von(x[0]), x[1]]); e.n = n.players.size(); e.hour = g.state.hour; e.cfg = n.players[1].cfg.bike; e.wetter = n._wetter; e.ping = n.ping(); e.modi = ergeb; e.geholt = p.geholt; e.regeln = g.runden_regeln; e.runde = n.runde; e.fremd = g.fremde_runde(); e.darf = g.setze_regel("polizei", "aus"); e.gilt = g.regel("polizei"); e.hilfe = g.regel("assist"); e.toast = toast_.duplicate(); schreibe(e)
 				"hallo alle": n.chat("Servus von %d [b]<x>" % spur)
 		chat_.clear()
 	e.ende = meld[-1] if meld.size() else []; await process_frame; e.weg = true; e.gilt = g.regel("polizei"); e.hilfe = g.regel("assist"); e.leer = g.runden_regeln.is_empty(); e.hour = g.state.hour; e.weather = g.state.weather; e.set_polizei = g.settings.polizei; e.offline_leer = n.players.is_empty(); schreibe(e)
+## Sieht den anderen beim Fahren zu: Abweichung vom Kreis, Schritt je Bild gegen das erlaubte Tempo (12 m/s, die Abspieluhr darf 10 % schneller laufen), Rueckwaertsfahren, laengste Paketluecke und das laengste eigene Bild (daran erkennt man einen ueberlasteten Rechner)
+class Auge:
+	var fehler := 0.0; var mittel := 0.0; var sprung := 0.0; var rueck := 0; var luecke := 0.0; var bild := 0.0; var proben := 0; var alt := {}; var war := {}; var _z := 0; var _gut := 0.0; var _gut_n := 0
+	func schau(n: Node) -> void:
+		var j := Time.get_ticks_usec(); var dt := (j - _z) * 1e-6; if _z > 0: bild = maxf(bild, dt)
+		_z = j; _gut_n -= 1; if dt > .35 and dt < 60.0: _gut = 12.0 * 1.1 * dt; _gut_n = 3                 # stand dieses Spiel selbst, darf die Welt danach einmal nachruecken
+		elif _gut_n <= 0: _gut = 0.0
+		for i: int in n.players:
+			var k: Variant = n.players[i].knoten; if not is_instance_valid(k) or k.letzt.is_empty() or k._puffer.size() < 2: continue
+			var o: Vector3 = k.ort(); var m := Vector2(300 + (0 if i == 1 else (n.players[i].name as String).right(1).to_int()) * 200, 1000); var f := absf(Vector2(o.x, o.z).distance_to(m) - 50.0); if f > 20.0: alt.erase(i); continue          # steht gerade fuer einen anderen Test woanders
+			war[i] = int(war.get(i, 0)) + 1; if war[i] < 60 or not alt.has(i): alt[i] = [o, j]; continue
+			var weg_ := o - (alt[i][0] as Vector3); var d := (j - int(alt[i][1])) * 1e-6; alt[i] = [o, j]; fehler = maxf(fehler, f); mittel += f; proben += 1; luecke = maxf(luecke, k.alter); sprung = maxf(sprung, weg_.length() - 12.0 * 1.1 * d - _gut); if weg_.dot(-k.st.transform.basis.z) < -.002: rueck += 1
+	func gut() -> bool: return proben > 100 and fehler < .6 and sprung < .8 and rueck == 0
+	func text() -> String: return "Abweichung max %.3f m, Mittel %.4f m, groesster Sprung %.2f m, rueckwaerts %d mal, Luecke %d ms, laengstes eigenes Bild %d ms" % [fehler, mittel / maxf(1, proben), sprung, rueck, int(luecke * 1000), int(bild * 1000)]
+	func raus() -> Dictionary: return {gut = gut(), text = text()}
 func schreibe(e: Dictionary) -> void: var f := FileAccess.open(ordner + "/%s_neu.json" % args.nr, FileAccess.WRITE); f.store_string(JSON.stringify(e)); f.close(); DirAccess.rename_absolute(ordner + "/%s_neu.json" % args.nr, ordner + "/%s.json" % args.nr)
 func lies(nr: int) -> Dictionary: var x: Variant = JSON.parse_string(FileAccess.get_file_as_string(ordner + "/%d.json" % nr)) if FileAccess.file_exists(ordner + "/%d.json" % nr) else null; return x if x is Dictionary else {}
 func kind(nr: int, code: String) -> int:
@@ -123,39 +137,55 @@ func t_serie() -> void:
 static func weg(t: float) -> Array:
 	var s := t * .001; var bogen := 11.0 * s + 9.0 * sin(s * .6) / .6; var v := 11.0 + 9.0 * cos(s * .6); var w := sin(bogen * .02) * 1.2; var q := Vector2.ZERO; var n_ := int(bogen / 5.0)
 	q = Vector2(bogen, 40.0 * sin(bogen * .02)); var d := Vector2(1.0, .8 * cos(bogen * .02)); return [q, d.normalized(), v * d.length(), w, n_]
-func t_puffer() -> void: await _puffer_lauf(false); await _puffer_lauf(true); await _puffer_lauf(false, true)
-## ruckt = der Rechner des Absenders ruckelt: seine Pakete kommen stossweise, alle 15 bis 130 ms ein Schwung
-## lahm = der Absender schafft seine Physik nicht: Alle 0,7 s kommt er 130 ms lang nur ein Drittel so weit, wie sein Tempo sagt. Er wird also wirklich um bis zu 13 m/s langsamer, nur schwingen darf es nicht
-func _puffer_lauf(ruckt: bool, lahm := false) -> void:
-	var schub := 0.0; var weniger := 0.0; var lz := float(args.get("laufzeit", "150")); var sw := float(args.get("schwank", "40")); var ve := float(args.get("verlust", "3")); var S: GDScript = load("res://scripts/net/mitfahrer.gd")
-	if args.has("mitfahrer"): S = GDScript.new(); S.source_code = FileAccess.get_file_as_string(args.mitfahrer); S.reload()
-	var k: Node3D = S.new(); root.add_child(k); k.setup(2, "Probe", Color.RED, g.stock_config("s51")); var r := RandomNumberGenerator.new(); r.seed = 11; var t0 := Time.get_ticks_msec(); var post := []; var naechst := 0.0; var letzt := -1.0; var st := Zustand.new(); var alt := Vector3.INF; var l := []; var rueck := 0; var ruck := []; var alt_v := -1.0; var hinten := []; var ab := []; var letzte_an := 0.0
-	while Time.get_ticks_msec() - t0 < int(float(args.get("dauer", "25")) * 1000.0):
-		await process_frame; var j := float(Time.get_ticks_msec() - t0); var dt := root.get_process_delta_time()
-		if ruckt and j > schub: schub = j + r.randf_range(15.0, 130.0)
+## BEWEGUNGSPUFFER mit gerechneter Uhr: Bilder, Pakete und Leitung laufen in einer eigenen Zeit, nicht in der des Rechners. Das Ergebnis ist darum auf jedem Rechner gleich, auch unter Vollast. In mitfahrer.gd wird dafuer nur die Uhr getauscht
+##   ruckt = Pakete kommen stossweise, alle 15 bis 130 ms ein Schwung · lahm = der Absender schafft seine Physik nicht: alle 0,7 s kommt er 130 ms lang nur ein Drittel so weit, wie sein Tempo sagt. Er wird wirklich um bis zu 17 m/s langsamer, nur schwingen darf es nicht
+##   selbst = der eigene Rechner ruckelt: Bilder von 12 bis 45 ms, jedes 60. haengt 70 bis 300 ms (Godot laesst dann Zeit aus) · haengt = der Absender steht alle 5 s fuer 1,2 s ganz · loch, langloch = alle 5 s kommt 0,4 s oder 1 s lang nichts an
+const PUFFER := {"": [.30, 1.2, 2.5], "ruckt": [.30, 1.2, 2.5], "lahm": [.80, 13.0, 18.0], "selbst": [.40, 2.0, 5.0], "haengt": [.30, 2.0, 4.0], "loch": [.30, 2.0, 7.0], "langloch": [.60, 6.0, 9.0]}          ## Fall -> Temposprung im Mittel, 99 % darunter, groesster (m/s)
+const FALL := {"": "", "ruckt": ", Absender ruckelt", "lahm": ", Absender in Zeitlupe", "selbst": ", eigener Rechner ruckelt", "haengt": ", Absender haengt 1,2 s", "loch": ", Funkloch 0,4 s", "langloch": ", Funkloch 1 s"}
+func t_puffer() -> void:
+	for f: String in PUFFER: if not args.has("fall") or args.fall == (f if f != "" else "glatt"): _puffer_lauf(f)
+## Im langen Funkloch faehrt der andere geradeaus weiter, weil niemand seine Kurve kennt: darum darf er dort bis 1,2 m neben der Spur sein
+func _puffer_lauf(fall: String) -> void:
+	var lz := float(args.get("laufzeit", "150")); var sw := float(args.get("schwank", "40")); var ve := float(args.get("verlust", "3")); var dauer := float(args.get("dauer", "120")) * 1000.0
+	var S := GDScript.new(); var q: String = FileAccess.get_file_as_string(args.get("mitfahrer", "res://scripts/net/mitfahrer.gd")); var uhren := q.count("Time.get_ticks_usec() * .001"); S.source_code = q.replace("Time.get_ticks_usec() * .001", "probe_ms") + "\nvar probe_ms := 0.0\n"; ok("Uhr getauscht" + FALL[fall], uhren == 2 and not S.source_code.contains("Time.get_ticks") and S.reload() == OK)
+	var k: Node3D = S.new(); root.add_child(k); k.set_process(false); k.setup(2, "Probe", Color.RED, g.stock_config("s51")); var r := RandomNumberGenerator.new(); r.seed = int(args.get("saat", "11")); var post := []; var naechst := 0.0; var st := Zustand.new(); var alt := Vector3.INF; var j := 0.0; var schub := 0.0; var letzte_an := 0.0
+	var weniger := 0.0; var rueck := 0; var ruck := []; var alt_v := -1.0; var hinten := []; var vmax := 0.0; var ab := 0.0; var bild := 0
+	while j < dauer:
+		var echt := 1000.0 / 60.0; bild += 1                                                            # ein Bild: so lange dauert es, und das sagt Godot dem Spiel davon
+		if fall == "selbst": echt = r.randf_range(70.0, 300.0) if bild % 60 == 0 else r.randf_range(12.0, 45.0)
+		j += echt; var dt := minf(echt, 4000.0 / 60.0) * .001; k.probe_ms = j + r.randf_range(-1.5, 1.5)
+		if fall == "ruckt" and j > schub: schub = j + r.randf_range(15.0, 130.0)
 		while naechst <= j:                                                                             # Paket losschicken
-			if lahm and fmod(naechst, 700.0) < 130.0: weniger += 22.0
-			var a := weg(naechst - weniger); st.transform = Transform3D(Basis(Vector3.UP, atan2(-a[1].x, -a[1].y)), Vector3(a[0].x, 500, a[0].y)); st.velocity = Vector3(a[1].x, 0, a[1].y) * a[2]; st.speed = a[2]
-			if r.randf() * 100.0 >= ve: var an := maxf(j, schub) + lz + r.randf_range(-sw, sw); if an > letzte_an: letzte_an = an; post.append([an, Paket.packe(st, {}, int(naechst))])          # ueberholte Pakete wirft ENet weg
+			var stempel := naechst; var an := naechst; if fall == "lahm" and fmod(naechst, 700.0) < 130.0: weniger += 22.0
+			if fall == "haengt" and fmod(naechst, 5000.0) < 1200.0 and naechst > 5000.0:                 # der Rechner steht: danach zwei Pakete mit altem Stempel, dann geht es an derselben Stelle weiter
+				var h := fmod(naechst, 5000.0); if h > 67.0: weniger += 1000.0 / 30.0; naechst += 1000.0 / 30.0; continue
+				an = naechst - h + 1200.0
+			var a := weg(stempel - weniger); st.transform = Transform3D(Basis(Vector3.UP, atan2(-a[1].x, -a[1].y)), Vector3(a[0].x, 500, a[0].y)); st.velocity = Vector3(a[1].x, 0, a[1].y) * a[2]; st.speed = a[2]
+			if r.randf() * 100.0 >= ve and not (fall.ends_with("loch") and fmod(naechst, 5000.0) < (400.0 if fall == "loch" else 1000.0)): an = maxf(an, schub) + lz + r.randf_range(-sw, sw); if an > letzte_an: letzte_an = an; post.append([an, Paket.packe(st, {}, int(stempel))])          # ueberholte Pakete wirft ENet weg
 			naechst += 1000.0 / 30.0
 		while post.size() and post[0][0] <= j: k.paket(Paket.entpacke(post.pop_front()[1]))
-		if j < 4000.0 or k.letzt.is_empty() or k._puffer.size() < 2: alt = k.st.transform.origin; continue
-		k.set_process(false); k._process(dt); var o: Vector3 = k.st.transform.origin; var d := o - alt; alt = o; var v := Vector2(d.x, d.z).length() / maxf(dt, .001)
-		if d.dot(-k.st.transform.basis.z) < -.002: rueck += 1
+		k._process(dt); var o: Vector3 = k.st.transform.origin; var d := o - alt; alt = o; if j < 4000.0: continue
+		var v := Vector2(d.x, d.z).length() / (echt * .001); if d.dot(-k.st.transform.basis.z) < -.002: rueck += 1
 		if alt_v >= 0.0: ruck.append(absf(v - alt_v))
-		alt_v = v; var tb := j; var best := 1e9; for m in range(0, 700, 5): var e: float = (weg(j - weniger - m)[0] as Vector2).distance_to(Vector2(o.x, o.z)); if e < best: best = e; tb = m
-		hinten.append(float(tb)); ab.append(best)
-	ruck.sort(); ab.sort(); hinten.sort(); ok("schlechte Leitung %d ms +-%d, %d %% Verlust: faehrt gleichmaessig%s" % [lz, sw, ve, ", Absender ruckelt" if ruckt else (", Absender in Zeitlupe" if lahm else "")], rueck == 0 and ruck[int(ruck.size() * .99)] < (6.0 if ruckt else (13.0 if lahm else 4.0)) and (not lahm or ruck.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / ruck.size() < .8) and ab[-1] < 1.0, "Temposprung von Bild zu Bild: Mittel %.2f, 99 %% unter %.2f, groesster %.2f m/s · rueckwaerts %d mal · neben der Spur max %.2f m · %d ms hinterher" % [ruck.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / ruck.size(), ruck[int(ruck.size() * .99)], ruck[-1], rueck, ab[-1], hinten[hinten.size() / 2]]); k.queue_free()
+		alt_v = v; vmax = maxf(vmax, v - k.letzt.velocity.length()); var sch := .8 * cos(o.x * .02); ab = maxf(ab, absf(o.z - 40.0 * sin(o.x * .02)) / sqrt(1.0 + sch * sch))
+		var u := j - weniger - 2500.0; var w := j - weniger + 500.0                                      # wie weit hinterher: wann war der Absender an dieser Stelle
+		for i in 14:
+			var m := (u + w) * .5
+			if (weg(m)[0] as Vector2).x < o.x: u = m
+			else: w = m
+		hinten.append(j - weniger - u)
+		if args.has("spur") and ruck.size() and ruck[-1] > float(args.spur): print("   %.0f ms: Tempo %.1f, Sprung %.1f, Rest %.2f, rollt %s, Paket vor %.0f ms, Uhr %.0f vor dem letzten, Bild %.0f" % [j, v, ruck[-1], k._rest.length(), k._gerollt, k.alter * 1000.0, float(k._puffer[-1].zeit) - k._uhr, echt])
+	ruck.sort(); hinten.sort(); var mit: float = ruck.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / ruck.size(); var p99: float = ruck[int(ruck.size() * .99)]; var g_: Array = PUFFER[fall]
+	ok("schlechte Leitung %d ms +-%d, %d %% Verlust: faehrt gleichmaessig%s" % [lz, sw, ve, FALL[fall]], rueck == 0 and mit < g_[0] and p99 < g_[1] and ruck[-1] < g_[2] and ab < (1.2 if fall == "langloch" else .5) and vmax < 22.0, "Temposprung von Bild zu Bild: Mittel %.2f, 99 %% unter %.2f, groesster %.2f m/s · rueckwaerts %d mal · neben der Spur max %.2f m · hoechstens %.0f m/s schneller als der andere wirklich · %d ms hinterher" % [mit, p99, ruck[-1], rueck, ab, vmax, hinten[hinten.size() / 2]]); k.queue_free()
 func t_fahrt() -> void:
 	ok("Spiel offen", oeffne(), n.my_code()); ok("zu dritt", await zu_dritt(), str(n.players.values().map(func(x: Dictionary) -> String: return x.name))); if n.players.size() < 3: return
-	g.state.hour = 22.5; ev.weather_changed.emit("klar"); g.state.weather = "regen"; n._welt_t = 0.0; ok("Moped von Fahrer2", n.players.values().any(func(x: Dictionary) -> bool: return x.cfg.bike == "schwalbe")); var dauer := float(args.get("dauer", "60")); var f := [0.0, 0.0, 0, 0.0]; var b0: int = n.bilanz.bytes_raus; await bis(3.0)
-	await bis(dauer, func() -> bool:
-		for i: int in n.players: if i != 1: var k: Node3D = n.players[i].knoten; var o: Vector3 = k.ort(); var e := absf(Vector2(o.x, o.z).distance_to(kreis((n.players[i].name as String).right(1).to_int(), 0.0)[2]) - 50.0); f[0] = maxf(f[0], e); f[1] += e; f[2] += 1; f[3] = maxf(f[3], k.alter)
-		return false)
-	ok("%d s Fahrt beim Gastgeber" % int(dauer), f[0] < .6 and f[2] > 100, "Abweichung max %.3f m, Mittel %.4f m, laengste Luecke %d ms, %.1f kB/s raus" % [f[0], f[1] / maxf(1, f[2]), int(f[3] * 1000), (n.bilanz.bytes_raus - b0) / dauer / 1024.0])
+	g.state.hour = 22.5; ev.weather_changed.emit("klar"); g.state.weather = "regen"; n._welt_t = 0.0; ok("Moped von Fahrer2", n.players.values().any(func(x: Dictionary) -> bool: return x.cfg.bike == "schwalbe")); var dauer := float(args.get("dauer", "60")); var b0: int = n.bilanz.bytes_raus; await bis(3.0)
+	var auge := Auge.new(); await bis(dauer * .5, func() -> bool: auge.schau(n); return false)
+	n._chat_t = 0.0; n.chat("haenger"); await bis(dauer * .5, func() -> bool: auge.schau(n); return false)
+	ok("%d s Fahrt beim Gastgeber, ein Mitspieler haengt 1,5 s" % int(dauer), auge.gut() and auge.luecke > 1.0, "%s, %.1f kB/s raus" % [auge.text(), (n.bilanz.bytes_raus - b0) / dauer / 1024.0])
 	n._chat_t = 0.0; n.chat("hallo alle"); g.state.bikes["sr50"] = g.stock_config("sr50"); g.state.current = "sr50"; ev.bike_config_changed.emit(); await bis(2.5); ok("Chat kommt an, ohne Steuerzeichen", chat_.any(func(x: Array) -> bool: return str(x[1]) == "Servus von 1 b/x" or str(x[1]).begins_with("Servus von 1")) and not str(chat_).contains("<"), str(chat_)); await stand_holen()
 	for i in [1, 2]:
-		var e := lies(i); ok("Fahrer%d dabei" % i, e.get("join", false) and e.get("n", 0) == 3, "nach %d ms" % int(e.get("zeit_join", -1))); ok("Fahrer%d sieht glatte Fahrt" % i, e.get("proben", 0) > 100 and e.fehler < .6 and e.sprung < .8, "Abweichung max %.3f m, Mittel %.4f m, groesster Sprung %.2f m, Luecke %d ms, Verzoegerung %d ms" % [e.get("fehler", 9), e.get("mittel", 9) / maxf(1, e.get("proben", 1)), e.get("sprung", 9), int(e.get("luecke", 9) * 1000), int(e.get("verz", 9) * 1000)]); ok("Fahrer%d Kupplungs-Kick" % i, e.get("clutch", false)); ok("Fahrer%d Uhr und Wetter" % i, absf(e.get("hour", 0) - 22.5) < .2 and e.get("wetter", "") == "regen", "%.2f %s" % [e.get("hour", 0), e.get("wetter", "")]); ok("Fahrer%d sieht neues Moped" % i, e.get("cfg", "") == "sr50"); ok("Fahrer%d zum Gastgeber gesetzt" % i, e.get("geholt", 0) >= 1)
+		var e := lies(i); ok("Fahrer%d dabei" % i, e.get("join", false) and e.get("n", 0) == 3, "nach %d ms" % int(e.get("zeit_join", -1))); ok("Fahrer%d sieht glatte Fahrt" % i, e.get("auge", {}).get("gut", false), "%s, Verzoegerung %d ms" % [e.get("auge", {}).get("text", "nichts gemessen"), int(e.get("verz", 9) * 1000)]); ok("Fahrer%d Kupplungs-Kick" % i, e.get("clutch", false)); ok("Fahrer%d Uhr und Wetter" % i, absf(e.get("hour", 0) - 22.5) < .2 and e.get("wetter", "") == "regen", "%.2f %s" % [e.get("hour", 0), e.get("wetter", "")]); ok("Fahrer%d sieht neues Moped" % i, e.get("cfg", "") == "sr50"); ok("Fahrer%d zum Gastgeber gesetzt" % i, e.get("geholt", 0) >= 1)
 func t_regeln() -> void:
 	if not await zu_dritt(): ok("zu dritt", false); return
 	ok("Gastgeber darf, eigene Einstellung bleibt", g.setze_regel("polizei", "hart") and g.regel("polizei") == "hart" and g.settings.polizei != "hart" and not g.fremde_runde()); for k: Array in [["traffic", .35], ["assist_max", .6], ["wetter", "regen"], ["tageszeit", "nacht"], ["nitro", false], ["tuning", "serie"], ["stoss", false]]: g.setze_regel(k[0], k[1])

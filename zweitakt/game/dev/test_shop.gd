@@ -28,9 +28,8 @@ func _run() -> void:
 		var r := ds.intersect_ray(PhysicsRayQueryParameters3D.create(t.origin + Vector3(0, 1, 0), t.origin - Vector3(0, 2, 0), 3)); p("Boden unter " + id, not r.is_empty() and absf(r.position.y - t.origin.y) < .25, "%s" % (t.origin.y - r.position.y if r else 99.0))
 	# --- Verkaufsraum
 	var sr: Node3D = load("res://scripts/shop/showroom.gd").new(); w.add_child(sr); sr.build(w); w.sys.showroom = sr; cam.position = lm.spot("haendler").origin + Vector3(0, 2, 0); var fertig := [false]; sr.ready_to_show.connect(func() -> void: fertig[0] = true); sr.open()
-	for i in 600:
-		if fertig[0]: break
-		await warte(.1)
+	var t0 := Time.get_ticks_msec()
+	while not fertig[0] and Time.get_ticks_msec() - t0 < 150000: await warte(.1)          # auf einem vollen Rechner dauert das Laden laenger als eine Minute
 	p("Laden steht", fertig[0] and sr.fertig()); var S: Array = sr.slots(); p("alle Mopeds haben ein Podest", S.size() == G.catalog.bikes.size(), "%d von %d" % [S.size(), G.catalog.bikes.size()]); var da := 0
 	for s: Dictionary in S:
 		var c: Transform3D = sr.camera_for(s.id); var z: Vector3 = sr.global_transform * (s.pos as Vector3) if (s.pos as Vector3).length() < 60.0 else s.pos; da += 1 if s.da else 0
@@ -39,6 +38,9 @@ func _run() -> void:
 		var kn: Node = sr.plaetze[S.find(s)].teller; p("Podest nicht leer " + s.id, kn.get_child_count() > 0)
 	print("Modelle vorhanden: ", da, " von ", S.size(), ", Rest unter Tuch. Verkäufer: ", is_instance_valid(sr.verkaeufer))
 	p("mindestens ein Moped", da > 0); sr.show_bike("s51", G.stock_config("s51")); await warte(.3); sr.close(); p("Hofplatz", sr.frei_platz().origin.distance_to(lm.spot("haendler").origin) < 30.0)
+	# --- Gestürzt und woanders hingestellt (Schnellreise, Rennstart im Netz): steht sofort wieder, sonst bekommt man hier keine Probefahrt
+	var auf := [0]; var zaehl := (func() -> void: auf[0] += 1); E.respawned.connect(zaehl); b.crash.fall(b, 8.0, "wand"); p("Sturz zählt", b.st.crashed); await warte(.3)
+	var hof: Transform3D = lm.spot("haendler"); b.teleport(hof.origin + Vector3(0, .3, 0), hof.basis.get_euler().y); p("steht nach dem Umsetzen", not b.st.crashed and auf[0] == 1, "gestürzt %s, gemeldet %d" % [b.st.crashed, auf[0]]); p("Händler sagt ja", sr.probe.geht("s51") == "", str(sr.probe.geht("s51"))); E.respawned.disconnect(zaehl)
 	# --- Probefahrt
 	if get_nodes_in_group("verschleiss").is_empty(): b.add_child(load("res://scripts/bike/verschleiss.gd").new())
 	var st: Transform3D = lm.spot("haendler"); b.teleport(st.origin + Vector3(0, .3, 0), st.basis.get_euler().y); await warte(1.0); G.state.wanted = 0; var pr: Node = sr.probe; var ende := []; pr.beendet.connect(func(i: String, g: String) -> void: ende.append([i, g]))

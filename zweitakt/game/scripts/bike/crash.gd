@@ -56,12 +56,16 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 
 func mine(b: Node) -> bool: return is_same(b._game("player"), b)
 
-## Wieder aufstellen: letzte sichere Strassenposition, rechts auf der Fahrbahn, in Fahrtrichtung
-func recover(b: RigidBody3D) -> void:
+## Sturz beenden, ohne das Moped zu bewegen: Fahrer sitzt wieder, Gewicht und Reibung wie beim Fahren
+func aufstehen(b: RigidBody3D) -> void:
 	var was: bool = b.st.crashed; b.st.crashed = false; t = 0.0; _down = 0.0; _cancel(b); _in_air = false
 	if was and b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(false, Vector3.ZERO)
 	b._mass_props(true); b.physics_material_override.friction = 0.18; b.physics_material_override.bounce = 0.0
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", false)
+
+## Wieder aufstellen: letzte sichere Strassenposition, rechts auf der Fahrbahn, in Fahrtrichtung
+func recover(b: RigidBody3D) -> void:
+	aufstehen(b)
 	var pos: Vector3 = b.safe_pos; var yaw: float = b.safe_yaw
 	if b._hist.size() > 0: pos = b._hist[0][0]; yaw = b._hist[0][1]
 	var geo := b.get_node_or_null("/root/Geo")

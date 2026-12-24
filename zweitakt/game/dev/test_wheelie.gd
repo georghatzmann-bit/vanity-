@@ -54,16 +54,27 @@ func kurz(o: Dictionary) -> String: return "%d/%d hoch, %d/%d ueber 2 s, Stuerze
 ## Alle Serien-Mopeds: ohne Kupplung flach und kurz, mit Kupplung satt
 func t_serie_ohne() -> void:
 	for bk in game.catalog.bikes:
+		if game.elektrisch(bk): await _stark_ab_werk(bk); continue
 		var m := {a = 0.0, t = 0.0}
 		for v in [0, 8, 15, 25]:
 			for weg in ["nie", "halten", "immer"]: mount("serie", bk); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.0, hinten = weg, dauer = 3.0}); m.a = maxf(m.a, r.max); m.t = maxf(m.t, r.bmax)
 		ok("%s Serie ohne Kupplung" % bk, deg(m.a) <= 20.0 and m.t <= 1.2, "hoechstens %.0f°, %.1f s" % [deg(m.a), m.t])
+## Die E Ride ist schon ab Werk stark: Gas allein laesst das Vorderrad unten (Fahrhilfe), wer sich dazu zuruecklehnt (Strg), kommt hoch. Mit Gefuehl bleibt sie oben, dauernd gehalten kippt sie wie jeder starke Aufbau
+func _stark_ab_werk(bk: String) -> void:
+	var nie := {a = 0.0, t = 0.0}; var lo := 9.0; var sturz := 0
+	for v in [0, 8, 15, 25]:
+		mount("serie", bk); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.0, hinten = "nie", dauer = 3.0}); nie.a = maxf(nie.a, r.max); nie.t = maxf(nie.t, r.bmax)
+		mount("serie", bk); await place(0, 0); r = await ablauf({v0 = v, halten = 0.0, hinten = "halten", dauer = 3.0}); lo = minf(lo, r.max); if r.sturz: sturz += 1
+	ok("%s Serie, nur Gas: Vorderrad bleibt unten" % bk, deg(nie.a) <= 20.0 and nie.t <= 1.2, "hoechstens %.0f°, %.1f s" % [deg(nie.a), nie.t])
+	ok("%s Serie, Gas + Gewicht mit Gefuehl: hebt ab, kein Sturz" % bk, deg(lo) >= 25.0 and sturz == 0, "mindestens %.0f°, Stuerze %d" % [deg(lo), sturz])
 func t_serie_mit() -> void:
 	for bk in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes):
 		var auf := func(): mount("serie", bk); await place(0, 0)
 		var o := await zehn(auf, 35.0); ok("%s Serie, Kupplung + Gewicht" % bk, o.hoch >= 9 and o.lang >= 9 and o.sturz == 0, kurz(o))
 		o = await zehn(auf, 28.0, "nie"); ok("%s Serie, nur Kupplung (28°)" % bk, o.hoch >= 9 and o.sturz == 0, kurz(o))
-		o = await zehn(auf, 35.0, "immer"); ok("%s Serie, Gewicht bleibt gedrueckt: kein Ueberschlag" % bk, o.sturz == 0, kurz(o))
+		o = await zehn(auf, 35.0, "immer")
+		if game.elektrisch(bk): ok("%s Serie, Gewicht bleibt gedrueckt: kippt wie jeder starke Motor" % bk, o.sturz >= 8, kurz(o))
+		else: ok("%s Serie, Gewicht bleibt gedrueckt: kein Ueberschlag" % bk, o.sturz == 0, kurz(o))
 
 ## Nur kurz getippt: Serie hebt nichts, starke Motoren schon
 func t_tipper() -> void:
@@ -146,6 +157,7 @@ func t_stufen() -> void:
 	const S60 := ["zyl_60", "ver_19", "luf_sport", "aus_sport", "zue_elek"]
 	for x in [["s60", "immer", 0], ["siebz", "immer", 1], ["ende", "nie", 2]]:
 		for bk in game.catalog.bikes:
+			if game.catalog.bikes[bk].has("klein_kmh"): continue                    # Beta und E Ride haben eigene Teile, siehe unten
 			var lo := 9.0; var hi := 0.0; var lang := 0.0; var kurz_ := 9.0; var stufe := -1
 			for v in [0, 8, 15, 22]:
 				var c := mount("serie" if x[0] == "s60" else x[0], bk)
@@ -153,13 +165,20 @@ func t_stufen() -> void:
 				if x[0] == "s60": b.setup(c); b.assist = 0.6; b.motor.auto = true
 				stufe = Dyno.wheelie_stufe(c); await place(0, 0); var r := await ablauf({v0 = v, halten = 0.0, hinten = x[1], dauer = 3.6}); lo = minf(lo, r.max); hi = maxf(hi, r.max); lang = maxf(lang, r.bmax); kurz_ = minf(kurz_, r.bmax)
 			ok("%s %s, %s" % [bk, x[0], ["ohne Kupplung nur ein Huepfer", "Gas + Gewicht reicht", "Gas allein reicht"][x[2]]], stufe == x[2] and ((deg(hi) <= 25.0 and lang <= 1.7) if x[2] == 0 else (deg(lo) >= 30.0 and kurz_ >= 1.5)), "%.0f bis %.0f°, %.1f bis %.1f s, Pruefstand Stufe %d" % [deg(lo), deg(hi), kurz_, lang, stufe])
+	var U: GDScript = load("res://scripts/ui/umbau.gd")
+	for x in [["schneller", "immer", 0, 0.0], ["wheelie", "nie", 2, 0.0], ["wheelie", "nie", 3, 0.4]]:                    # Beta mit ihren eigenen Paketen aus der Garage
+		var lo := 9.0; var hi := 0.0; var stufe := -1
+		for v in ([22, 30] if x[2] == 3 else [0, 8, 15]):                             # Gas allein: untere Gaenge. Darueber mit Kupplung
+			var c := mount("serie", "beta"); for id: String in U.paket("beta", x[0]): c.parts[game.part(id).slot] = id
+			b.setup(c); b.assist = 0.6; b.motor.auto = true; stufe = Dyno.wheelie_stufe(c); await place(0, 0); var r := await ablauf({v0 = v, halten = x[3], hinten = x[1], dauer = 3.6}); lo = minf(lo, r.max); hi = maxf(hi, r.max)
+		ok("beta Paket %s, %s" % [x[0], ["ohne Kupplung hoechstens Gas + Gewicht", "", "Gas allein reicht bis 15 km/h", "mit Kupplung bei 22 und 30 km/h"][x[2]]], stufe < 2 if x[2] == 0 else stufe == 2 and deg(lo) >= 30.0, "%.0f bis %.0f°, Pruefstand Stufe %d" % [deg(lo), deg(hi), stufe])
 ## Automatik legt bei jedem Tempo den richtigen Gang fuer den Kupplungs-Wheelie ein
 func t_gangwahl() -> void:
 	for bk in game.catalog.bikes:
 		var lo := 99.0; var info := ""
-		for v in range(15, 43, 3):
+		for v in range(15, 31 if game.catalog.bikes[bk].has("klein_kmh") and not game.elektrisch(bk) else 43, 3):      # gedrosselte Beta: ab 33 km/h dreht sie schon fast am Begrenzer
 			mount("serie", bk); await place(0, 0); launch(v / 3.6); b.drive = {gas = 1.0}; await warte(0.4); var r := await ablauf({halten = 0.3, dauer = 2.0, gas_vor = 0.1}); lo = minf(lo, deg(r.max)); info += "%d:%.0f°(%d) " % [v, deg(r.max), r.gang]
-		ok("%s Serie, Popp bei 15 bis 42 km/h" % bk, lo >= 30.0, info)
+		ok("%s Serie, Popp bei 15 km/h bis fast Endtempo" % bk, lo >= 30.0, info)
 
 ## Voll getunt: Gas allein reicht. Kupplung + Gas + Gewicht stehen lassen = Ueberschlag, rechtzeitig loslassen = keiner
 func t_voll() -> void:
@@ -276,7 +295,7 @@ func t_dyno() -> void:
 	for x in [["siebz", "schwalbe"], ["siebz", "habicht"], ["neunz", "schwalbe"], ["neunz", "sr50"]]:
 		var c := mount(x[0], x[1]); var st: int = Dyno.wheelie_stufe(c); await place(0, 0); var r := await ablauf({v0 = 8, halten = 0.0, hinten = "halten", dauer = 3.0})
 		ok("%s %s: %s" % [x[1], x[0], Dyno.wheelie_art(c)], (deg(r.max) > 25.0) == (st >= 1), "Kennzahl %.2f, mit Gewicht %.0f°" % [Dyno.hebt(c), deg(r.max)])
-	for bk in game.catalog.bikes: ok("%s Serie" % bk, Dyno.wheelie_stufe(game.stock_config(bk)) == 0, "%.2f" % Dyno.hebt(game.stock_config(bk)))
+	for bk in game.catalog.bikes: ok("%s Serie" % bk, Dyno.wheelie_stufe(game.stock_config(bk)) == (1 if game.elektrisch(bk) else 0), "%.2f" % Dyno.hebt(game.stock_config(bk)))
 	ok("drei Texte", texte.size() == 3)
 
 func zeile(r: Dictionary) -> String: return "max %3.0f° nach %.2f s, am Stueck %.1f s, Drehzahl %5d, %2.0f -> %2.0f km/h, Gang %d, Schlupf %.1f%s" % [deg(r.max), r.tmax, r.bmax, r.rpm, r.v, r.v1, r.gang, r.slip, "  STURZ " + b.crash.reason if r.sturz else ""]

@@ -55,6 +55,7 @@ var stumm := false                                             ## keine Texte (S
 var fortschritt := 0.0                                         ## 0..1 beim Flicken am Strassenrand
 var b: RigidBody3D
 var moped := ""
+var _meine: Array = []                                         ## die Defekte, die dieses Moped haben kann
 var _conf := {}; var _f := {}                                  ## Moped-Eintrag im Spielstand und sein Fach "pannen"
 var _von_hand := false                                         ## an(conf) gerufen: laeuft ohne Moped (Simulation)
 var _summe := {}; var _qual := {}; var _t := 0.0; var _pruef := 0.0; var _an_war := false
@@ -80,6 +81,14 @@ static func daten() -> Dictionary:
 			x.nr = nr; x.r = r
 	return _d
 static func def(id: String) -> Dictionary: daten(); return _def_id.get(id, {})
+## Hat dieses Moped so ein Teil? Die E Ride hat keinen Zylinder und keine Zuendkerze: nichts davon geht kaputt oder steht in einer Liste
+static func hat_slot(bike: String, slot: String) -> bool:
+	var g := _spiel(); var s: Variant = g.catalog.get("bikes", {}).get(bike, {}).get("stock") if g else null; return not s is Dictionary or s.is_empty() or s.has(slot)
+const ALTE_TECHNIK := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator"]      ## Seilzug-Bremsen und Unterbrecher: haben E Ride und Beta nicht
+static func _passt(x: Dictionary, bike: String) -> bool:
+	if not hat_slot(bike, x.slot): return false
+	var g := _spiel(); if g == null: return true
+	return not (x.id in ALTE_TECHNIK and g.catalog.get("bikes", {}).get(bike, {}).has("klein_kmh")) and not (x.id == "gaszug" and g.elektrisch(bike))
 static func _spiel() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 static func katalogteil(id: String) -> Dictionary:
 	if _teil_idx.is_empty():
@@ -122,6 +131,7 @@ func _geliehen() -> bool:
 
 func _binde(conf: Dictionary) -> void:
 	_conf = conf; moped = str(conf.get("bike", "s51")); _qual.clear(); _summe.clear(); _flick = ""; fortschritt = 0.0
+	_meine = _def.filter(func(x: Dictionary) -> bool: return _passt(x, moped))
 	if not conf.has("zustand") or not conf.zustand is Dictionary: conf.zustand = {}
 	var neu: bool = not conf.has("pannen") or not conf.pannen is Dictionary or not conf.pannen.has("last")
 	if neu: conf.pannen = {v = 1, saat = randi() % 1000000 if not stumm else hash(moped) % 1000000}
@@ -129,11 +139,11 @@ func _binde(conf: Dictionary) -> void:
 	for k: String in ["last", "schwelle", "n", "teile", "weg", "lager", "ersatz"]: if not _f.get(k) is Dictionary: _f[k] = {}
 	for k: String in ["saat", "km", "zeit", "ruhe", "gross", "sturz", "geduld", "gut"]: if not (_f.get(k) is float or _f.get(k) is int): _f[k] = 0.0
 	if not _f.get("liste") is Array: _f.liste = []
-	_f.liste = (_f.liste as Array).filter(func(e: Variant) -> bool: return e is Dictionary and _def_id.has(e.get("id", "")) and int(e.get("stufe", 0)) in [1, 2, 3])
+	_f.liste = (_f.liste as Array).filter(func(e: Variant) -> bool: return e is Dictionary and _def_id.has(e.get("id", "")) and int(e.get("stufe", 0)) in [1, 2, 3] and _passt(def(e.id), moped))
 	for e: Dictionary in _f.liste: e.merge({rest = 0.0, start = 10.0, flick = 0})
 	if neu:
 		var z0 := _markt_moped(); if z0 < 0.97: _f.zeit = SCHON_S * 0.6                                                  # Moped vom Gebrauchtmarkt: alles schon etwas muede
-		for x: Dictionary in _def:
+		for x: Dictionary in _meine:
 			_rng.seed = hash([_f.saat, x.id]); _schwelle(x.id)
 			if z0 < 0.97 and not _conf.zustand.has(x.slot): _conf.zustand[x.slot] = snappedf(clampf(z0 + _rng.randf_range(-0.12, 0.10), 0.3, 1.0), 0.001)
 			_f.last[x.id] = float(x.get("start", _rng.randf_range(0.0, 0.32))) * float(_f.schwelle[x.id]) if x.get("art", "") != "sturz" else _rng.randf_range(0.0, 0.8) * float(_f.schwelle[x.id])
@@ -277,7 +287,7 @@ func takt(dt: float, u: Dictionary) -> void:
 	var offen: int = (_f.liste as Array).filter(func(e: Dictionary) -> bool: return int(e.stufe) < 3).size()
 	var q := PackedFloat32Array(); q.resize(_urs.size()); for k: String in _summe: if _urs.has(k): q[_urs[k]] = _summe[k]
 	var lasten: Dictionary = _f.last; var zust: Dictionary = _conf.zustand
-	for x: Dictionary in _def:
+	for x: Dictionary in _meine:
 		var a := 0.0; var ks: PackedInt32Array = x.nr; var r: PackedFloat32Array = x.r
 		for i in ks.size(): a += q[ks[i]] * r[i]
 		var id: String = x.id; var last := float(lasten.get(id, 0.0))
@@ -310,7 +320,7 @@ func _aktiv_im_slot(s: String) -> bool:
 ## Nach einem Sturz geht hoechstens je_sturz Teil kaputt (das, das es am ehesten trifft)
 func _sturzschaden(st: Dictionary) -> void:
 	if _f.sturz > 0.0 or sperre: return
-	var k: Array = _def.filter(func(x: Dictionary) -> bool: return x.get("art", "") == "sturz" and float(_f.last.get(x.id, 0.0)) >= float(_f.schwelle.get(x.id, 1.0)) and not _f.weg.has(x.slot) and not _aktiv_im_slot(x.slot) and _teil(x.slot).get("visual", "") != "ohne")
+	var k: Array = _meine.filter(func(x: Dictionary) -> bool: return x.get("art", "") == "sturz" and float(_f.last.get(x.id, 0.0)) >= float(_f.schwelle.get(x.id, 1.0)) and not _f.weg.has(x.slot) and not _aktiv_im_slot(x.slot) and _teil(x.slot).get("visual", "") != "ohne")
 	k.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return float(_f.last[p.id]) / float(_f.schwelle[p.id]) > float(_f.last[q.id]) / float(_f.schwelle[q.id]))
 	for i in mini(k.size(), int(st.je_sturz)): _warne(k[i]); _f.sturz = st.sturz; _f.ruhe = maxf(float(_f.ruhe), float(st.klein) * 0.6)
 
@@ -456,6 +466,7 @@ func fahrbereit() -> bool: return not liegen()
 func teile(m := "") -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; var kaputt := {}; for d: Dictionary in defekte(m): kaputt[d.slot] = d
 	for s: String in _d.teile:
+		if not hat_slot(m if m != "" else moped, s): continue
 		o.append({slot = s, name = slot_name(s), zustand = zustand(s, m), defekt = kaputt.get(s, {}), selbst = kosten(s, "selbst", m), werkstatt = kosten(s, "werkstatt", m), geht_selbst = selbst_moeglich(s, m), wer = _d.teile[s][1], ersatzteile = ersatzteile(s, m)})
 	o.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return (0.0 if p.defekt.is_empty() else -1.0) + p.zustand < (0.0 if q.defekt.is_empty() else -1.0) + q.zustand); return o
 
@@ -509,7 +520,7 @@ func _heile(c: Dictionary, slot: String, z: float) -> void:
 func _loesche(slot: String) -> void: _f.liste = (_f.liste as Array).filter(func(e: Dictionary) -> bool: return def(e.id).slot != slot)
 
 func _zu_tun(nur_defekt: bool, m := "") -> Array:
-	var o := []; for s: String in _d.teile: if not _im_slot(s, m).is_empty() or (not nur_defekt and zustand(s, m) < 0.8): o.append(s)
+	var o := []; for s: String in _d.teile: if hat_slot(m if m != "" else moped, s): if not _im_slot(s, m).is_empty() or (not nur_defekt and zustand(s, m) < 0.8): o.append(s)
 	return o
 ## Alles, was kaputt ist (nur_defekt = false: auch alles unter 80 %)
 func kosten_alles(art := "werkstatt", nur_defekt := true, m := "") -> int:
@@ -625,7 +636,7 @@ func notreparatur(id: String) -> bool:
 ## Schaden von aussen: menge 0..1 vom Teil, grund = Ursache aus defekte.json ("sturz", "vollgas" ...) oder freier Text
 func schaden(slot: String, menge: float, grund := "") -> void:
 	if _f.is_empty() or menge <= 0.0: return
-	_conf.zustand[slot] = snappedf(clampf(zustand(slot) - menge * 0.7, 0.03, 1.0), 0.001); var hat := false; var l: Array = _def.filter(func(x: Dictionary) -> bool: return x.slot == slot)
+	_conf.zustand[slot] = snappedf(clampf(zustand(slot) - menge * 0.7, 0.03, 1.0), 0.001); var hat := false; var l: Array = _meine.filter(func(x: Dictionary) -> bool: return x.slot == slot)
 	for x: Dictionary in l: if x.ursachen.has(grund): hat = true
 	for x: Dictionary in l: if not hat or x.ursachen.has(grund): _f.last[x.id] = minf(float(_f.last.get(x.id, 0.0)) + menge, float(_f.schwelle.get(x.id, 1.0)) * 1.12)
 	_f.ruhe = minf(_f.ruhe, 30.0); _rechne()

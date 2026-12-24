@@ -14,6 +14,8 @@ const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
 	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
+const DIGITAL := ["eride", "beta"]                                         ## Anzeige statt Zeigertacho: eigenes Bild tex/tacho_<moped>.png, keine Nadel
+const E_FOKUS := {akku = [Vector3(0, .62, .02), 1.15, 1], drossel = [Vector3(0, .42, .02), 1.0, 1], kettenrad = [Vector3(.06, .33, .60), .9, 1]}
 ## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer 4 Riefen entlang U), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz | Rostneigung, blanke Kanten, truebe Flecken, Korn (mm)
 const PALETTE := [
 	[Color(.90, .90, .915), 1.0, .045, 3, .07, 1.0, .02, .30, .60, .5, .45, .0, .13, .4],      # chrom
@@ -168,7 +170,10 @@ func _variante(slot: String, teil: Variant) -> String:
 	var v := ""; var id := str(teil); var g := get_node_or_null("/root/Game") if is_inside_tree() else (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 	if g and id != "": v = str(g.part(id).get("visual", ""))
 	if v == "" and id != "" and _gibt(slot, id): v = id                     # Vorschau: direkt der Variantenname
-	return v if v != "" else str(GRUND.get(slot, "stock"))
+	return v if v != "" else _grund(slot)
+
+## Serienteil am Modell (die E Ride steht ab Werk auf Gelaendereifen)
+func _grund(slot: String) -> String: return "gelaende" if slot == "reifen" and bike == "eride" else str(GRUND.get(slot, "stock"))
 
 func _gibt(slot: String, v: String) -> bool:
 	if slot == "felgen" and v in ["schwarz", "gold"] or slot == "unterlicht" and LEUCHT.has(v) or v == "ohne": return true
@@ -186,7 +191,7 @@ static func _im_satz(n: String) -> bool:
 	return (_teile.satz as Dictionary).has(n)
 
 func zeige(slot: String, v: String) -> void:
-	if not _gibt(slot, v): v = str(GRUND.get(slot, "stock"))                 # Bausatz-Teile (teile.glb) zeigt bike_anbau.gd
+	if not _gibt(slot, v): v = _grund(slot)                                  # Bausatz-Teile (teile.glb) zeigt bike_anbau.gd
 	varianten[slot] = v; var netz := v
 	if slot == "felgen" and v in ["schwarz", "gold"]: netz = "stock"
 	if slot == "unterlicht": netz = "ohne" if v == "ohne" else "led"
@@ -194,7 +199,7 @@ func zeige(slot: String, v: String) -> void:
 		if not k.begins_with(slot + "__"): continue
 		var q := k.split("__"); if q.size() == 3 and slot == "daempfer": continue
 		(kn[k] as Node3D).visible = q[1] == netz
-	if slot in ["kennzeichen", "kotfluegel"] and kn.has("kennzeichen__stock__arm"): (kn["kennzeichen__stock__arm"] as Node3D).visible = varianten.get("kennzeichen", "stock") == "stock" and varianten.get("kotfluegel", "stock") != "stock"   # Halter braucht am kurzen Blech einen Ausleger
+	if slot in ["kennzeichen", "kotfluegel"] and kn.has("kennzeichen__stock__arm"): (kn["kennzeichen__stock__arm"] as Node3D).visible = varianten.get("kennzeichen", "stock") == "stock" and (varianten.get("kotfluegel", "stock") != "stock" or bike in DIGITAL)   # Halter braucht am kurzen Blech einen Ausleger
 	if slot in ["ruecklicht", "blinker"] and kn.has("heckbock"): (kn["heckbock"] as Node3D).visible = varianten.get("ruecklicht", "stock") == "stock" or varianten.get("blinker", "stock") == "stock"   # Haltearme unter der Bank: ohne Ruecklicht und Blinker ist das Heck ganz frei
 	match slot:
 		"felgen": _felge_faerben()
@@ -207,7 +212,7 @@ func zeige(slot: String, v: String) -> void:
 				(mats.unterlicht as StandardMaterial3D).emission = c; (mats.unterlicht as StandardMaterial3D).albedo_color = c * .4
 		"zylinder", "auspuff":
 			_vmax = 160.0 if str(varianten.get("zylinder", "stock")).to_int() >= 70 else 100.0
-			if mats.has("tacho"): (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
+			if mats.has("tacho") and not bike in DIGITAL: (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
 
 ## Spiegel, Seriengriffe und Lenkerendenblinker wandern mit dem Lenker
 func _lenker_setzen() -> void:
@@ -234,6 +239,7 @@ func _material_bauen() -> void:
 	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4, ringe = 1.0})
 	mats.glas = _shader("glas", {fein = f})
 	mats.tacho = _shader("bild", {bild = _res(ORT + ("tex/tacho_hell.png" if bike == "schwalbe" else "tex/tacho.png")), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
+	if bike in DIGITAL: mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho_%s.png" % bike), ausschnitt = Vector4(1, 1, 0, 0), gilb = 0.0, rauh = .18, an = .55, schein = Color(1, 1, 1)})
 	if bike == "schwalbe": (mats.tacho as ShaderMaterial).set_shader_parameter("schein", Color(.42, .35, .22))   # helles Zifferblatt: Beleuchtung schwaecher, sonst blendet es nachts
 	mats.carbon = _shader("carbon", {fein = f})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
@@ -282,6 +288,7 @@ func _felge_faerben() -> void:
 ## Lackgestaltung ueber UV2: tex/design_<moped>_<variante>.png, sonst tex/design_<variante>.png (R = Farbe 1, G = Farbe 2, B = rau)
 func _design(v: String, f: Variant) -> void:
 	if not mats.has("lack"): return
+	if bike == "beta": (mats.lack as ShaderMaterial).set_shader_parameter("dekor_an", 1.0 if v == "eigen" else 0.0)   # Dekor des Besitzers nur am Startmoped
 	var m := mats.lack as ShaderMaterial; var t: Resource = null; if v != "ohne" and v != "stock": t = _res(ORT + "tex/design_%s_%s.png" % [bike, v]); if t == null: t = _res(ORT + "tex/design_%s.png" % v)
 	m.set_shader_parameter("design", t); m.set_shader_parameter("design_an", 1.0 if t else 0.0); var d: Dictionary = f if f is Dictionary else {}
 	m.set_shader_parameter("design_f1", _col(d.get("farbe", "#f0f0ec"), "#f0f0ec")); m.set_shader_parameter("design_f2", _col(d.get("farbe2", "#141414"), "#141414"))
@@ -359,7 +366,7 @@ func _lichter() -> void:
 func _licht_setzen(vorn: float, bremse: float) -> void:
 	if is_equal_approx(vorn, _licht) and is_equal_approx(bremse, _brems): return
 	_licht = vorn; _brems = bremse
-	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
+	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55 if not bike in DIGITAL else .55 + vorn * .25); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
 	(mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", vorn * .38 + bremse * 1.4)
 	if lampe: lampe.visible = vorn > .01; lampe.light_energy = vorn * (7.5 if varianten.get("scheinwerfer") == "stock" else 10.5); lampe.light_color = Color(1, .93, .80) if varianten.get("scheinwerfer") == "stock" else Color(.90, .95, 1.0); lampe.shadow_enabled = schatten_scheinwerfer
 	if ruecklicht: ruecklicht.visible = vorn + bremse > .01 and varianten.get("ruecklicht", "stock") != "ohne"; ruecklicht.light_energy = vorn * .10 + bremse * .42
@@ -375,7 +382,7 @@ func update_state(st: Variant, dt: float) -> void:
 	dt = _fern_dt; _fern_dt = 0.0
 	_t += dt
 	_dreh("steer", Vector3.UP, -float(st.steer))
-	var sf := clampf(float(st.susp_f), -.01, .16); var sr := clampf(float(st.susp_r), -.01, .14)
+	var e := bool(st.elektro); var sf := clampf(float(st.susp_f), -.01, .14 if e else .16); var sr := clampf(float(st.susp_r), -.01, .17 if e else .14)
 	if _r_vorn != Vector3.ZERO: _dreh("swing_f", Vector3.RIGHT, _schwenk(_r_vorn, sf))
 	elif kn.has("fork_lower"): (kn.fork_lower as Node3D).position = (_ruhe.fork_lower as Transform3D).origin + Vector3(0, sf, 0)
 	if absf(sf - _susp_alt) > .0004: _susp_alt = sf; (mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
@@ -385,7 +392,7 @@ func update_state(st: Variant, dt: float) -> void:
 	var z := absf(float(st.speed)) * 3.6; _nadel = lerpf(_nadel, z + (sin(_t * 31.0) * .35 + sin(_t * 17.0) * .3) * clampf(z * .08, 0, 1), 1.0 - exp(-dt * 9.0))
 	_dreh("speedo_nadel", Vector3.UP, deg_to_rad(130.0 - 260.0 * clampf(_nadel / _vmax, 0, 1.035)))
 	# Pedale, Kick, Schaltung, Staender, Rasten
-	var lief := bool(st.engine_on); if lief and not _lief: kick()
+	var lief := bool(st.engine_on); if lief and not _lief and not e: kick()
 	_lief = lief
 	if int(st.gear) != _gang: _schalt = -1.0 if int(st.gear) > _gang else 1.0; _gang = int(st.gear)
 	_schalt = move_toward(_schalt, 0.0, dt * 6.0); _dreh("gear_lever", Vector3.RIGHT, sin(_schalt * PI) * .16)
@@ -401,14 +408,14 @@ func update_state(st: Variant, dt: float) -> void:
 	if blk != _blk_alt: _blk_alt = blk; (mats.blinker as ShaderMaterial).set_shader_parameter("an", blk)
 	# Motor schuettelt: im Leerlauf sichtbar, oben fein
 	_phase += float(st.rpm) / 60.0 * TAU * dt
-	var amp := 0.0 if not lief else lerpf(.0011, .00035, clampf((float(st.rpm) - 1000.0) / 4500.0, 0, 1))
+	var amp := 0.0 if not lief or e else lerpf(.0011, .00035, clampf((float(st.rpm) - 1000.0) / 4500.0, 0, 1))
 	model.position = Vector3(sin(_phase * .97 + _t * 41.0) * amp * .45, absf(sin(_phase)) * amp, sin(_phase * 1.03 + 1.3) * amp * .5); model.rotation.z = sin(_phase + _t * 23.0) * amp * .9
 	for k: String in ["spiegel__stock", "spiegel__sport", "spiegel__sport__r"]: if kn.has(k) and (kn[k] as Node3D).visible: _dreh(k, Vector3(.7, .2, .7), sin(_phase * 1.01) * amp * 9.0)
 
 var _fern_dt := 0.0; var _susp_alt := -9.0
 ## Kruemmer heizt sich bei Vollast auf und kuehlt langsam ab
 func _gluehen(st: Variant, dt: float) -> void:
-	var ziel := 0.0; if bool(st.engine_on): ziel = clampf(float(st.load) * smoothstep(.45, .95, float(st.rpm) / maxf(float(st.rpm_max), 1000.0)) * 1.15 + float(st.nitro) * .35, 0.0, 1.0)
+	var ziel := 0.0; if bool(st.engine_on) and not bool(st.elektro): ziel = clampf(float(st.load) * smoothstep(.45, .95, float(st.rpm) / maxf(float(st.rpm_max), 1000.0)) * 1.15 + float(st.nitro) * .35, 0.0, 1.0)
 	var war := _glut; _glut = lerpf(_glut, ziel, 1.0 - exp(-dt * (.22 if ziel > _glut else .13)))
 	if (war > .06) != (_glut > .06): _glut_zeigen()
 	if _glut > .06 and _glut_mat: _glut_mat.set_shader_parameter("kraft", _glut)
@@ -457,4 +464,4 @@ func marker(name_: String) -> Node3D:
 	return kn.get(name_)
 
 func fokus(slot: String) -> Dictionary:
-	var f: Array = FOKUS.get(slot, [Vector3(0, .55, 0), 2.4, 1]); return {pos = f[0], dist = f[1], seite = f[2]}
+	var f: Array = FOKUS.get(slot, E_FOKUS.get(slot, [Vector3(0, .55, 0), 2.4, 1])); return {pos = f[0], dist = f[1], seite = f[2]}

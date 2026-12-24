@@ -7,7 +7,8 @@ LOG=${ZT_LOG:-/tmp/zt_tests}; mkdir -p "$LOG"; rot=()
 # name | Sekunden bis zum Abbruch | Godot-Schalter | Schalter fuer den Pruefstand | Versuche (nur fuer Pruefstaende, die wuerfeln: ein echter Fehler ist in jedem Versuch rot)
 LISTE='test_klang|180||
 test_recht|180||
-test_katalog|300|--fixed-fps 120|--only=schema,dominanz
+test_katalog|300|--fixed-fps 120|--only=schema,neue,dominanz
+test_strom|300|--fixed-fps 60|
 test_figuren|300|||3
 test_shop|300||
 test_jobs|400||--only=arten,orte,geld,speichern,kunden,markt

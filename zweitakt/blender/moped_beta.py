@@ -22,7 +22,8 @@ def build(only=None,tausch=None):
     # ---- Lenkung: Brücken, Lenker, Lampe, Kotflügel
     B.bloecke('steer',{'bruecken':bruecken,'geber':geber_vorn,'bremsschlauch':bremsschlauch_v,'kotbolzen':kotbolzen},None,fp(0,-OFF,0),FR)
     nd('gabel__stock__o','steer',gabel_oben,fp(0,-OFF,0),FR)
-    lk=lenker();nd('lenker__stock','steer',lk[0],BK,FR);B.haende({'stock':lk[1:]},'steer',FR,V3([14,20,-64.]))
+    lk=lenker();nd('lenker__stock','steer',lk[0],BK,FR);gr=lambda:grip().re(gummi='kasten').xf(lk[3],lk[4]);B.tausch.setdefault('griffe__stock__l',gr);B.tausch.setdefault('griffe__stock__r',lambda:gr().mir())      # Griffe dunkelgrau
+    B.haende({'stock':lk[1:]},'steer',FR,V3([14,20,-64.]))
     nd('scheinwerfer__stock','steer',lambda:maske()+maskendekor()+lampe(),(0,440,1010),MR);nd('kotfluegel__stock__v','steer',kotfluegel,(0,520,880),KR_);nd('tacho__stock','steer',tacho_lcd,TA['o'],FR)
     sp_,sa=spiegel_l();nd('spiegel__stock','steer',sp_,sa,FR)
     # ---- Gabel unten, Räder, Bremsen, Schwinge

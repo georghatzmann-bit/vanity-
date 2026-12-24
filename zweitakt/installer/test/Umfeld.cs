@@ -35,6 +35,7 @@ namespace ZweitaktSetup.Test
         public Func<string, int, bool> Verfaelscht = (n, k) => false;
         public Func<string, int, int> Antwort = (n, k) => 200;
         public Func<int, bool> Abgelaufen = marke => false;             // weitergeleitete Adresse gilt nicht mehr
+        public bool Auflegen = false;                                   // Leitung nach jeder Antwort zu. So kommt die nächste Anfrage gleich nach dem letzten Byte, wie beim Webserver von Windows (http.sys). Der von Linux wartet auf Close()
         public bool Leitet = true, KannTeile = true; public int PauseMs = 0, Gleichzeitig, Hoechstens; public long Gesendet;
         public readonly List<string> Anfragen = new List<string>(); public readonly HashSet<int> Marken = new HashSet<int>(); readonly Dictionary<string, int> zahl = new Dictionary<string, int>(); int marke;
         public Server()
@@ -51,7 +52,7 @@ namespace ZweitaktSetup.Test
                 if (w[0] == "rd" && Leitet) { int m; lock (Marken) Marken.Add(m = ++marke); c.Response.StatusCode = 302; c.Response.RedirectLocation = Adresse + "/a/" + m + "/" + w[1] + "/" + w[2]; c.Response.Close(); return; }
                 if (w[0] == "a") { if (Abgelaufen(int.Parse(w[1]))) { c.Response.StatusCode = 403; c.Response.Close(); return; } w = w.Skip(1).ToArray(); }
                 var name = w[2]; int k; lock (zahl) { zahl.TryGetValue(name, out k); zahl[name] = ++k; Anfragen.Add(name + " " + c.Request.Headers["Range"]); }
-                Hoechstens = Math.Max(Hoechstens, Interlocked.Increment(ref Gleichzeitig));
+                lock (zahl) Hoechstens = Math.Max(Hoechstens, ++Gleichzeitig); bool belegt = true; void Frei() { if (belegt) { belegt = false; lock (zahl) Gleichzeitig--; } }
                 try
                 {
                     int code = Antwort(name, k); string o; lock (Ordner) Ordner.TryGetValue(w[1], out o); var p = o == null ? "" : Path.Combine(o, name);
@@ -59,22 +60,41 @@ namespace ZweitaktSetup.Test
                     var b = File.ReadAllBytes(p); long ab = 0, bis = b.Length - 1; var r = c.Request.Headers["Range"];
                     if (r != null && KannTeile) { var x = r.Replace("bytes=", "").Split('-'); ab = long.Parse(x[0]); if (x[1] != "") bis = Math.Min(bis, long.Parse(x[1])); c.Response.StatusCode = 206; c.Response.AddHeader("Content-Range", $"bytes {ab}-{bis}/{b.Length}"); }
                     if (Verfaelscht(name, k)) b[(ab + bis) / 2] ^= 0x55;
-                    c.Response.ContentLength64 = bis - ab + 1; long kappen = AbbruchNach(name, k), weg = 0;
+                    c.Response.KeepAlive = !Auflegen; c.Response.ContentLength64 = bis - ab + 1; long kappen = AbbruchNach(name, k), weg = 0;
                     while (ab <= bis)
                     {
                         int n = (int)Math.Min(32 * 1024, bis - ab + 1); if (kappen >= 0 && weg + n > kappen) n = (int)(kappen - weg);
+                        if (ab + n > bis) Frei();          // vor dem letzten Byte: sobald der Launcher alles hat, darf er die nächste Anfrage schicken. Wer erst danach zählt, zählt sie unter Windows doppelt
                         await c.Response.OutputStream.WriteAsync(b, (int)ab, n); ab += n; weg += n; Interlocked.Add(ref Gesendet, n); await c.Response.OutputStream.FlushAsync();
                         if (kappen >= 0 && weg >= kappen) { c.Response.Abort(); return; }
                         if (Haengt(name, k)) { await Task.Delay(20000); c.Response.Abort(); return; }
-                        if (PauseMs > 0) await Task.Delay(PauseMs);
+                        if (PauseMs > 0 && ab <= bis) await Task.Delay(PauseMs);
                     }
                     c.Response.Close();
                 }
-                finally { Interlocked.Decrement(ref Gleichzeitig); }
+                finally { Frei(); }
             }
             catch { try { c.Response.Abort(); } catch { } }
         }
         public void Dispose() { try { h.Stop(); h.Close(); } catch { } }
+    }
+
+    /// <summary>Zählt im Launcher selbst, wie viele Leitungen er zugleich offen hat: von der Anfrage bis zum Schließen. Das hängt an keinem Server und an keiner Uhr.</summary>
+    public sealed class ZaehlQuelle : Quelle
+    {
+        readonly Quelle q; int jetzt; public int Hoechstens; public int Jetzt { get { lock (this) return jetzt; } } public ZaehlQuelle(Quelle q) { this.q = q; }
+        void Zu() { lock (this) jetzt--; }
+        sealed class Offen : Abschnitt
+        {
+            readonly Abschnitt a; readonly ZaehlQuelle z; int zu; public Offen(Abschnitt a, ZaehlQuelle z) { this.a = a; this.z = z; }
+            public override Task<int> Lesen(byte[] p, int ab, int n, CancellationToken ct) => a.Lesen(p, ab, n, ct);
+            public override void Dispose() { a.Dispose(); if (Interlocked.Exchange(ref zu, 1) == 0) z.Zu(); }
+        }
+        public override async Task<Abschnitt> Oeffnen(string ordner, string name, long ab, long laenge, CancellationToken ct)
+        {
+            lock (this) Hoechstens = Math.Max(Hoechstens, ++jetzt); try { return new Offen(await q.Oeffnen(ordner, name, ab, laenge, ct), this); } catch { Zu(); throw; }
+        }
+        public override void Dispose() => q.Dispose();
     }
 
     /// <summary>Arbeitsordner mit Leerzeichen und Umlaut, dazu eine künstliche Ablage wie von tools/ablage.py.</summary>

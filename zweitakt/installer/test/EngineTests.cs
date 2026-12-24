@@ -22,10 +22,12 @@ namespace ZweitaktSetup.Test
             Assert.Equal("1.0.0", i.Version); Assert.True(File.Exists(i.ExePfad)); Assert.True(File.Exists(Path.Combine(u.Ziel, "ZWEITAKT-Launcher.exe"))); Assert.Equal(Path.Combine(u.Ziel, "ZWEITAKT-Launcher.exe"), u.Sys.Eingetragen.Launcher); Assert.Equal("1.0.0", Einrichter.Finden(u.Ziel).Version);
         }
 
-        [Fact]
-        public void MehrereLeitungen_GleichzeitigUndNurTeilstuecke()
+        [Theory, InlineData(false), InlineData(true)]
+        public void MehrereLeitungen_GleichzeitigUndNurTeilstuecke(bool auflegen)
         {
-            using var u = new Umfeld(mb: 6); u.S.PauseMs = 5; u.Los(); Heil(u); Assert.InRange(u.S.Hoechstens, 3, 4);
+            // 4 Leitungen sind eingestellt. Gezählt wird zweimal: im Launcher (offene Leitungen) und am Server (was wirklich zugleich fließt). StilleMs normal lang, damit ein träger Baurechner kein Neuverbinden auslöst
+            using var u = new Umfeld(mb: 6); u.S.PauseMs = 5; u.S.Auflegen = auflegen; var z = new ZaehlQuelle(new NetzQuelle(u.H.Basis, u.H.Fest)); u.Los(e: u.E(z)); Heil(u);
+            Assert.True(z.Hoechstens >= 3 && z.Hoechstens <= 4, "im Launcher offen: " + z.Hoechstens); Assert.Equal(0, z.Jetzt); Assert.True(u.S.Hoechstens >= 3 && u.S.Hoechstens <= 4, "am Server gezählt: " + u.S.Hoechstens + ", im Launcher offen: " + z.Hoechstens);
             Assert.All(u.S.Anfragen.Where(a => a.Contains("teil")), a => Assert.Matches(@"bytes=\d+-\d+$", a)); Assert.InRange(u.S.Marken.Count, 3, 10);          // gemerkte Adresse: nicht jede Anfrage läuft über die Weiterleitung
         }
 

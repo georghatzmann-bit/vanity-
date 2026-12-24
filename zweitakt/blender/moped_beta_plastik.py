@@ -220,7 +220,7 @@ def _zellen(O,xs,zs):
             for n in range(1,len(c)-1):T_.append((c[0],c[n],c[n+1]))
     return Geo(V3([(a,b,0.) for a,b in L]),T_)
 def lampe():
-    """heller Facettenspiegel (senkrechte Felder wie bei einer Klarglaslampe) mit kleiner Glühlampe, klare gewölbte Scheibe; Gehäuse hinten"""
+    """heller Facettenspiegel (senkrechte Felder wie bei einer Klarglaslampe) mit kleiner Glühlampe, gewölbte Streuscheibe mit senkrechten Riffeln und milchiger Scheibe dahinter; Gehäuse hinten"""
     from shapely.geometry import Polygon
     A,B,c=_rahmen();p=P();n=64;w=np.linspace(-math.pi,math.pi,n,endpoint=False)+1e-4;K=_strahl(rund(GLAS,GLAS_R,9),c,w);k=f_maske(K[:,0],K[:,1]);m=f_maske(V3([0.]),V3([c[1]]))[0];ym=k[:,1].mean();R=[]
     for q,t in((1.0,3),(1.0,9),(.975,10)):r=(k-m)*V3([q,0,q])+m;r[:,1]=ym-t+(k[:,1]-ym)*(.9 if q>.99 else .6);R.append(r)
@@ -229,5 +229,7 @@ def lampe():
     a=((x/13+.5)%1)*2-1;b=(((z-m[2])/22+.5)%1)*2-1;y=ym-34+24*u**2+(np.interp(np.arctan2(z-m[2],x),wk[o],R[-1][o,1],period=2*np.pi)-ym+10)*u+np.clip((d-15)/5,0,1)*(1.5*(1-a*a)+.9*(1-b*b))*np.clip((1-u)/.06,0,1);G=Geo(np.stack([x,y,z],1),G.T);q=G.V[G.T];p.add(G if np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]).sum(0)[1]>0 else G.flip(),'licht_vorn')
     b=V3([0,ym-34.5,m[2]]);p.add(rev([(7.5,0),(7.5,5),(5.2,6.5),(5.2,17),(3.6,20),(0,21)],18).xf(aim((0,1,0)),b),'licht_vorn',1.0);p.add(rev([(8.6,0),(8.6,3.4),(7.5,4)],18).xf(aim((0,1,0)),b),'chrom')
     h=grid(np.stack([(R[1][::2]-m)*[z_,1,z_]+m-[0,y_,0] for z_,y_ in((1.0,.5),(.985,14),(.72,28),(.34,34))]),False,True);q=h.V[h.T];p.add(h if np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]).sum(0)[1]<0 else h.flip(),'plastik')      # Lampentopf von hinten
-    F=flaeche((K-c)*.995+c);f=lambda x,t:f_maske(x,t)+np.stack([0*x,9.5*np.clip(1-(x/66.)**2,0,1)**.8*np.clip(1-((t-c[1])/66.)**2,0,1)**.8+.6,0*x],1);p.add(haut(F,f,10,10,0,'glas',weg=(0,300,980),rand=False).it[0][0],'glas')
+    F=flaeche((K-c)*.995+c);f=lambda x,t:f_maske(x,t)+np.stack([0*x,9.5*np.clip(1-(x/66.)**2,0,1)**.8*np.clip(1-((t-c[1])/66.)**2,0,1)**.8+.6,0*x],1);
+    for tief,ma,ph in((0.,13,0.),(4.5,15,1.3)):                                          # Riffelbild: x in mm, waagerechte Kante oben (Shader moped_glas, Maske B = 1)
+        g=haut(F,lambda x,t:f(x,t)-[0,tief,0],ma,ma,0,'glas',weg=(0,300,980),rand=False).it[0][0];q=g.V[g.T];g.UV=np.stack([q[:,:,0]*(1 if tief==0 else .62)+ph,(1036-q[:,:,2])*.35],2)/100;p.add(g,'glas',1.0)
     G=lathe([(0,-34),(24,-34),(30,-31),(40,-22),(44,-6),(44,14),(0,14)],30,3).xf(aim((0,1,0)),(0,432,992));p.add(G,'plastik');p.add(rev([(13,-48),(15,-45),(15,-32)],16).xf(aim((0,1,0)),(0,432,992)),'gummi');p.add(rev([(0,-48),(13,-48)],16).flip().xf(aim((0,1,0)),(0,432,992)),'gummi');return p

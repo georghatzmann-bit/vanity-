@@ -3,12 +3,16 @@
 Aufruf: python3 installer/werkzeug/testserver.py <ablage-ordner> <port> [--mbs=9] [--abriss=14] [--weg=20:8] [--gilt=60]      dann: ZWEITAKT-Launcher.exe /test /quelle=http://127.0.0.1:<port>
   --mbs=N       Tempo aller Verbindungen zusammen in MB/s          --abriss=N    nach N MB alle offenen Verbindungen einmal kappen
   --weg=A:D     A Sekunden nach der ersten grossen Datei D Sekunden lang nicht erreichbar (WLAN weg)          --gilt=N   weitergeleitete Adressen gelten N Sekunden, danach 403
+Sagt an, wie viele Downloads gleichzeitig laufen ("--- gleichzeitig: 6"). Nach einer Pause im Launcher kann die Zahl kurz zu hoch sein.
 <ablage-ordner> kommt aus tools/ablage.py und hat die Ordner fest/ und version/"""
 import http.server, os, re, sys, threading, time, urllib.parse
 frei = [a for a in sys.argv[1:] if not a.startswith("--")]; opt = dict(a[2:].partition("=")[::2] for a in sys.argv[1:] if a.startswith("--"))
 if len(frei) != 2: sys.exit(__doc__)
 ORDNER, PORT = os.path.abspath(frei[0]), int(frei[1]); TEMPO = float(opt.get("mbs", 0)) * 1e6; ABRISS = float(opt.get("abriss", 0)) * 1e6; GILT = float(opt.get("gilt", 0)); AB, DAUER = [float(x) for x in opt.get("weg", "0:0").split(":")]
-schloss = threading.Lock(); stand = {"weg": 0, "kappen": 0, "frei_ab": 0.0, "erste": 0.0}
+schloss = threading.Lock(); druck = threading.Lock(); stand = {"weg": 0, "kappen": 0, "frei_ab": 0.0, "erste": 0.0, "jetzt": 0, "hoechstens": 0}
+
+def sag(text):          # eine Zeile am Stueck, sonst mischen sich die Zeilen mehrerer Leitungen
+    with druck: sys.stdout.write(text + "\n"); sys.stdout.flush()
 
 def ort(marke, name):
     o = "fest" if marke in ("zweitakt", "fest") else "version" if marke == "version" or marke.startswith("zweitakt-v") else None; p = os.path.join(ORDNER, o or "", os.path.basename(name)); return p if o and os.path.isfile(p) else None
@@ -33,20 +37,32 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
         if ab > bis and n: self.leer(416); return
         self.send_response(206 if m else 200); self.send_header("Accept-Ranges", "bytes"); self.send_header("Content-Length", str(bis - ab + 1))
         if m: self.send_header("Content-Range", "bytes %d-%d/%d" % (ab, bis, n))
-        self.end_headers(); runde = stand["kappen"]
+        self.end_headers(); runde = stand["kappen"]; zaehlt = p.endswith(".bin") and ab <= bis
         if p.endswith(".bin") and not stand["erste"]: stand["erste"] = jetzt
+        if zaehlt:
+            with schloss:
+                stand["jetzt"] += 1
+                if stand["jetzt"] > stand["hoechstens"]: stand["hoechstens"] = stand["jetzt"]; sag("--- gleichzeitig: %d" % stand["hoechstens"])
+        try: self.schicken(p, ab, bis, runde, zaehlt)
+        finally:
+            if self.gezaehlt:
+                with schloss: stand["jetzt"] -= 1
+    def schicken(self, p, ab, bis, runde, zaehlt):
+        self.gezaehlt = zaehlt
         with open(p, "rb") as f:
             f.seek(ab)
             while ab <= bis:
                 b = f.read(min(1 << 16, bis - ab + 1)); warte = 0
                 with schloss:
                     stand["weg"] += len(b)
-                    if ABRISS and not stand["kappen"] and stand["weg"] > ABRISS: stand["kappen"] = 1; print("--- alle Verbindungen gekappt", flush=True)
+                    if ABRISS and not stand["kappen"] and stand["weg"] > ABRISS: stand["kappen"] = 1; sag("--- alle Verbindungen gekappt")
                     if TEMPO: stand["frei_ab"] = max(stand["frei_ab"], time.time()) + len(b) / TEMPO; warte = stand["frei_ab"] - time.time()
                 if runde != stand["kappen"] or (AB and AB <= time.time() - stand["erste"] < AB + DAUER): self.close_connection = True; self.connection.close(); return
                 if warte > 0: time.sleep(warte)
+                if self.gezaehlt and ab + len(b) > bis:          # vor dem letzten Byte: danach darf der Launcher schon das naechste Stueck holen
+                    with schloss: stand["jetzt"] -= 1; self.gezaehlt = False
                 self.wfile.write(b); ab += len(b)
-    def log_message(self, fmt, *a): print(time.strftime("%H:%M:%S"), fmt % a, self.headers.get("Range", "") if getattr(self, "headers", None) else "", flush=True)
+    def log_message(self, fmt, *a): sag("%s %s %s" % (time.strftime("%H:%M:%S"), fmt % a, self.headers.get("Range", "") if getattr(self, "headers", None) else ""))
     def handle_one_request(self):
         try: super().handle_one_request()
         except (ConnectionError, OSError, ValueError): self.close_connection = True

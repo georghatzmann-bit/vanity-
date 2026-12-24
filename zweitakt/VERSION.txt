@@ -1,5 +1,7 @@
 0.2.0
-Neu in 0.2:
+Neu in 0.2 (Beta-Version):
+- Zwei neue Bikes: die E Ride Pro SR fährt mit Akku, die Beta RR 50 hat einen Zweitakter.
+- Am Anfang suchst du dir aus neun Bikes dein eigenes Startmoped aus.
 - Neuer kleiner Launcher: Er lädt das Spiel, hält es aktuell und startet es. Bei Updates kommt nur noch das Neue.
 - Lenkung, Fahrgefühl und Kamera sind komplett überarbeitet.
 - Shift ist die Kupplung: mit Vollgas halten und loslassen, dann kommt das Vorderrad hoch. Shift und S zusammen ist der Stoppie.

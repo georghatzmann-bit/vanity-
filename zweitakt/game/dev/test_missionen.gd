@@ -23,7 +23,7 @@ func _run() -> void:
 	if args.has("ui"):                                                                                # mit echter Oberflaeche: HUD, Minikarte und Meldungen reagieren mit
 		for f: String in ["res://scripts/career/economy.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x)
 		await process_frame; var u := get_first_node_in_group("ui"); g.in_menu = false; if u: u.start_game()
-	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -230,6 +230,16 @@ func t_geschichte() -> void:
 		ok("Kapitel %d geschafft" % k, m.kapitel() == k + 1, "%d s  Schritte %s" % [int(t * DT), str(schritt)]); st_neu(); if m.kapitel() != k + 1: m.fach("geschichte").kap = k + 1; m.geschichte.neu(); m.current = {}
 	ok("jeder Schritt sagt, was zu tun ist", leer.is_empty(), str(leer)); var wer := {}; for x: Array in gesagt: wer[x[0]] = int(wer.get(x[0], 0)) + 1
 	ok("Dialoge", gesagt.size() >= 9 and wer.keys().all(func(n: String) -> bool: return n in ["Drive-in", "Bürgerbüro", "Edeka", "Feuerwehr", "Spätschicht", "Bremsen-Benno"]), str(wer)); var lang := gesagt.filter(func(x: Array) -> bool: return str(x[1]).length() > 130); ok("Sprechtexte kurz genug", lang.is_empty(), "" if lang.is_empty() else str(lang[0])); neu(1); m.start("kap1"); m.abort(); ok("Abbruch laesst Kapitel offen", m.kapitel() == 1 and m.current.is_empty())
+## Kapitel 6 mit und ohne die Nachricht von Unbekannt: Wer den Schuppen selbst gefunden hat, darf nichts von einer Nachricht hoeren
+func t_schuppen() -> void:
+	var j: Node = load("res://scripts/jobs/jobs.gd").new(); j.set_physics_process(false); root.add_child(j); j.build(null)
+	for selbst: bool in [false, true]:
+		neu(5); g.state.money = 600; j._pruefe_stand(); frei_alle(); var s: Object = j.spaet; if selbst: s.entdecken()
+		var wie := "Schuppen selbst gefunden: " if selbst else "Schuppen noch unbekannt: "; var q: Dictionary = m.geschichte.liste()[5]; ok(wie + "Karte", q.offen and ("Nachricht" in q.text) != selbst, q.text)
+		m._pause = 0.0; toasts.clear(); gesagt.clear(); ok(wie + "startet", m.start("kap5")); var h := str(m.current.hinweis); var t := 0
+		while m.geschichte.laeuft() and t < 30 * 90: t += 1; setze(Vector2(518, -1219), Vector2(0, -1), 0.0); p.st.horn = t % 20 < 6; takt()
+		var kam := toasts.any(func(x: Array) -> bool: return "Unbekannt" in str(x[0])); ok(wie + "Texte passen", m.kapitel() == 6 and s.entdeckt() and kam != selbst and gesagt.size() == 1 and ("Nachricht" in str(gesagt[0][1])) != selbst, "%s / %s" % [h, str(gesagt[0][1]) if gesagt.size() else "-"]); st_neu()
+	j.free()
 func st_neu() -> void: p.st.horn = false; p.st.wheelie = false; p.st.clutch = 0.0
 
 func t_hud() -> void:                                                                              ## Die Minikarte kuerzt ihre Linie: der Kurs selbst muss heil bleiben

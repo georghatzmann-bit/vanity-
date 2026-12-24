@@ -29,11 +29,14 @@ func liste() -> Array:
 	for i in KAP.size():
 		var q: Dictionary = KAP[i]; if not _halt.has(i): _halt[i] = Strecke.halt(Vector2(q.ort[0], q.ort[1]), 60.0)
 		var h: Dictionary = _halt[i]; var g := "" if i == kap and _bereit(i) else ("Schon erledigt." if i < kap else ("Verdiene erst 500 € oder hab eine Panne." if i == kap else "Erst das Kapitel davor."))
-		l.append({id = "kap%d" % i, name = q.name, text = q.text, art = "geschichte", art_name = "Geschichte", symbol = "stern", farbe = FARBE, pos = h.get("ort", Vector2(q.ort[0], q.ort[1])), offen = g == "", grund = g, fertig = i < kap, medaille = 0, best = null, lohn = [q.lohn], ab_ps = 0, mal = int(i < kap)})
+		l.append({id = "kap%d" % i, name = q.name, text = _text(i), art = "geschichte", art_name = "Geschichte", symbol = "stern", farbe = FARBE, pos = h.get("ort", Vector2(q.ort[0], q.ort[1])), offen = g == "", grund = g, fertig = i < kap, medaille = 0, best = null, lohn = [q.lohn], ab_ps = 0, mal = int(i < kap)})
 	return l
 func _bereit(i: int) -> bool: return true if i != 5 else _spaet_reif()
 func _jobs() -> Node: return get_tree().get_first_node_in_group("jobs") if is_inside_tree() else null
 func _spaet() -> Object: var j := _jobs(); return j.get("spaet") if j else null
+## Schuppen selbst gefunden (oder schon in einem Stand aus 0.1 gekannt): Dann kam nie eine Nachricht, und niemand redet davon
+func _ohne_nachricht() -> bool: var s := _spaet(); return s != null and s.has_method("entdeckt") and s.entdeckt() and not bool(s.fach().get("nachricht", false))
+func _text(i: int) -> String: return "Den weißen Schuppen kennst du schon. Schau nach, was dort nachts los ist." if i == 5 and _ohne_nachricht() else str(KAP[i].text)
 func _spaet_reif() -> bool:
 	var j := _jobs(); var ein := 0; var ko := get_tree().get_first_node_in_group("konto") if is_inside_tree() else null; if ko and ko.has_method("gesamt"): ein = int(ko.gesamt().get("ein", 0))
 	return ein >= 500 or int(Game.state.get("money", 0)) >= 500 or (j and j.has_method("z") and int(j.z().stat.get("pannen", 0)) > 0) or _kaputt()
@@ -43,7 +46,7 @@ func beginne(k: int) -> bool:
 	if k != m.kapitel() or not _bereit(k): Events.toast.emit("Noch nicht", str(liste()[clampi(k, 0, KAP.size() - 1)].grund), "warn"); return false
 	var g: String = m._beschaeftigt() if not laeuft() else ""; if g != "": Events.toast.emit("Geht gerade nicht", g, "warn"); return false
 	_aufraeumen(); m._zone_aus(); m._marken_weg(); _p = Game.player; _k = k; _punkte = 0; _schritte = call("_kap%d" % k); _i = -1
-	_hud = {id = "kap%d" % k, titel = KAP[k].name, hinweis = "", text = KAP[k].text, typ = "geschichte", farbe = FARBE, symbol = "stern", quelle = "missionen", zeit_rest = -1.0, ziel = Vector2.INF, ziel_name = "", schritte = _schritte.size(), schritt = 0}
+	_hud = {id = "kap%d" % k, titel = KAP[k].name, hinweis = "", text = _text(k), typ = "geschichte", farbe = FARBE, symbol = "stern", quelle = "missionen", zeit_rest = -1.0, ziel = Vector2.INF, ziel_name = "", schritte = _schritte.size(), schritt = 0}
 	m.current = _hud; Events.mission_started.emit(_hud); m.anzeige.ansage(KAP[k].name, "Kapitel %d" % (k + 1)); _weiter(); return true
 func abbruch(text := "Kein Problem. Der Stern bleibt auf der Karte.") -> void: var h := _hud; _aufraeumen(); m.current = {}; h.titel_ende = "Abgebrochen"; h.text_ende = text; h.abgebrochen = true; Events.mission_ended.emit(h, false)
 func _weiter() -> void:
@@ -90,13 +93,17 @@ func _kap0() -> Array: return [
 		if absf(float(_st().speed)) > 5.0: _merk.schnell = true
 		return _merk.get("schnell", false) and absf(float(_st().speed)) < .8, max = 60.0},
 	{h = "%s drücken: andere Kamera. Es gibt auch die Sicht vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", _kam()) or Input.is_action_just_pressed("kamera"), max = 25.0},
+] + ([
+	{h = "Dein Moped fährt mit Strom. Schalten musst du nicht", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
+] if _strom() else [
 	{h = "%s drücken: Automatik oder selbst schalten" % _t_("schaltmodus"), tu = func() -> void: _merk.auto = bool(Game.settings.get("auto_shift", true)), bis = func() -> bool: return bool(Game.settings.get("auto_shift", true)) != _merk.get("auto", true) or Input.is_action_just_pressed("schaltmodus"), max = 25.0},
 	{h = "", live = func() -> String: return "Du schaltest selbst: %s hoch, %s runter" % [_t_("hoch"), _t_("runter")] if not bool(Game.settings.get("auto_shift", true)) else "Automatik an. Das Moped schaltet für dich", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
-]
+])
+func _strom() -> bool: return _st().get("elektro") == true          ## E Ride: nichts zu schalten, der Motor dreht im Stand nicht hoch
 func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
 func _kap1() -> Array: return [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
-	{h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
+	{h = "%s halten und dabei %s: Der Ring im Tacho füllt sich" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().get("spann")) > .9, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
 	{h = "Jetzt %s LOSLASSEN und weiter Gas geben" % _t_("kupplung"), bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
 	{h = "", live = func() -> String: return ("Stark! Gleich noch einer. Zu steil? Kurz %s antippen" if not _st().wheelie else "Oben bleiben: Gas dosieren. Zu steil? Kurz %s antippen") % _t_("bremse"), bis = func() -> bool: return _merk.get("wh", 0) >= 2 or _zaehl_wheelie() >= 2, max = 75.0},
 ]
@@ -140,12 +147,13 @@ func _kap4() -> Array: return [
 	{h = "Bring die Kisten zur Feuerwehr. Jeder Sturz kostet eine", live = func() -> String: return "Zur Feuerwehr! Noch %d von 3 Kisten heil" % int(_merk.get("kisten", 3)), ziel = Vector2(632, 807), name = "Feuerwehr", symbol = "flagge", r = 12.0},
 	{h = "Kisten werden abgeladen", tu = func() -> void: var n: int = _merk.get("kisten", 3); m.zahle(n * 20, "Getränke für die Feuerwehr"); Events.say.emit("Feuerwehr", ["", "Eine Kiste. Na ja. Wir trinken langsam.", "Zwei Kisten! Die dritte war wohl durstig.", "Alle drei heil! Du bist ein Held. Willst du ein Steak?"][n], 4.0), min = 4.5, bis = func() -> bool: return true},
 ]
-func _kap5() -> Array: return [
-	{h = "Fahr hinter den McDonald's und such den weißen Schuppen", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = Vector2(518, -1219), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 15.0},
+func _kap5() -> Array:
+	var kennt := _ohne_nachricht(); return [
+	{h = "Fahr zum weißen Schuppen hinter dem McDonald's" if kennt else "Fahr hinter den McDonald's und such den weißen Schuppen", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = Vector2(518, -1219), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 15.0},
 	{h = "%s: zweimal kurz hupen" % _t_("hupe"), bis = func() -> bool:
 		var h: bool = _st().horn; if h and not _merk.get("h", false): _merk.n = int(_merk.get("n", 0)) + 1
 		_merk.h = h; return int(_merk.get("n", 0)) >= 2, max = 25.0},
-	{h = "Merk dir den Ort. Hier werden kaputte Teile wieder ganz", sag = [["Spätschicht", "Zweimal kurz. Du hast die Nachricht also gelesen. Komm rein, aber tritt nicht ins Öl."]], tu = func() -> void: var s := _spaet(); if s and s.has_method("gib") and s.get("DANK") is Dictionary: s.gib(s.get("DANK").keys()[0], 2, "Du kannst ein Geheimnis behalten")},
+	{h = "Merk dir den Ort. Hier werden kaputte Teile wieder ganz", sag = [["Spätschicht", "Zweimal kurz. Du %s. Komm rein, aber tritt nicht ins Öl." % ("kennst dich also schon aus" if kennt else "hast die Nachricht also gelesen")]], tu = func() -> void: var s := _spaet(); if s and s.has_method("gib") and s.get("DANK") is Dictionary: s.gib(s.get("DANK").keys()[0], 2, "Du kannst ein Geheimnis behalten")},
 ]
 func _kap6() -> Array: return [
 	{h = "Fahr zum Marktplatz", ziel = Vector2(15, 975), name = "Marktplatz", symbol = "flagge", r = 14.0},

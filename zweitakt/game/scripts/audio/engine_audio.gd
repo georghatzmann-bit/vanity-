@@ -15,6 +15,8 @@ const Roll := preload("res://scripts/audio/roll_audio.gd")
 const Defekt := preload("res://scripts/audio/defekt_audio.gd")
 const Raum := preload("res://scripts/audio/raum.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
+const Elektro := preload("res://scripts/audio/elektro_audio.gd")      ## E Ride: eigener, leiser Klang statt der Zweitakt-Saetze
+var strom: Node3D
 signal backfire(strength: float)           ## Knall im Auspuff 0..1 - fuer Flammen (bike_fx)
 const N := 11
 ## Auspuff-Bauart (visual im Katalog) -> eigener Schleifensatz. Was hier fehlt, nimmt "basis" aus dem Katalog.
@@ -46,8 +48,12 @@ var _own := true; var _ready_ok := false
 var _noise := FastNoiseLite.new()
 
 ## Laedt alles, was dieses Moped braucht, im Hintergrund. Aufrufen, sobald feststeht, womit gefahren wird (Ladeschirm, Werkstatt, Haendler).
-static func vorladen(cfg: Dictionary) -> void: for n: String in _namen(cfg): _anfordern(n)
+static func elektrisch(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "elektro"
+static func vorladen(cfg: Dictionary) -> void:
+	if elektrisch(cfg): Elektro.vorladen()
+	for n: String in _namen(cfg): _anfordern(n)
 static func _namen(cfg: Dictionary) -> Array:
+	if elektrisch(cfg): return []
 	var c := _wahl(cfg); var g: String = "50k" if c.kurz else str(c.cc)
 	return ["auspuff_%s_%s" % [g if c.kind == "stock" else c.cc, c.kind], "motor_" + g]
 ## Zylinderklasse und Auspuffsatz aus der Konfiguration
@@ -80,7 +86,16 @@ static func _fertig(n: String, out: Array) -> void:
 	if _bank.size() > 16: for k: String in _bank.keys(): if not k.begins_with("zusatz") and k != n: _bank.erase(k); break      # nur die letzten Saetze behalten (laufende Spieler halten ihre selbst)
 
 func setup(bike_id: String, cfg: Dictionary) -> void:
-	var c := cfg if cfg.has("bike") else cfg.merged({bike = bike_id}); var w := _wahl(c); var k: Dictionary = w.k; var m: Dictionary = w.m; var p: Dictionary = w.p; var bikes: Dictionary = Motor._catalog().bikes
+	var c := cfg if cfg.has("bike") else cfg.merged({bike = bike_id})
+	if elektrisch(c):
+		if _ex == null: _build()
+		_halt(); _exs = null; _mos = null; _ready_ok = false; _will = []; _habe = []; knallt = 0.0; flammen = false; extra = "ohne"; turbo = 0.0; gerade = false; geblaese = 0.0; laut = 0.0; hell = 0.0; aussetzer = 0.0; _pops.clear(); _on = false; _gain = 0.0; _seq = -1.0
+		if strom == null: strom = Elektro.new(); add_child(strom)
+		if roll: roll.setup(bike_id, c, str(Motor.klang(c).get("hupe", "stock")))
+		if _eigen(): _farbe()
+		return
+	if strom: strom.queue_free(); strom = null
+	var w := _wahl(c); var k: Dictionary = w.k; var m: Dictionary = w.m; var p: Dictionary = w.p; var bikes: Dictionary = Motor._catalog().bikes
 	var x := log(float(w.ccm) / float(NENN[w.cc])) / log(10.0)                               # kleiner als der Satz: leiser und heller, groesser: lauter und dunkler
 	var l := float(k.laut); laut = (l if l < 3.0 else 3.0 + (l - 3.0) * .5) + 10.0 * x; hell = clampf(float(k.hell) - 1.3 * x, -1.0, 1.0); knallt = clampf(float(k.knall), 0.0, 1.0)
 	extra = str(k.extra); turbo = float(p.turbo_x); flammen = float(p.flammen) > 0.0; gerade = str(m.get("primaer", "")) == "pri_gerade"; geblaese = float(bikes.get(bike_id, {}).get("geblaese", GEBLAESE.get(bike_id, 0.0)))
@@ -165,12 +180,13 @@ func update_state(st: RefCounted, dt: float) -> void:
 	_t += dt; var bike := get_parent(); _own = bike == null or not bool(bike.get("remote"))
 	var cam := get_viewport().get_camera_3d(); var d := cam.global_position.distance_to(global_position) if cam else 4.0
 	roll.update_state(st, dt, d, _own)
-	if d > 380.0: _halt(); _dist = -1.0; return
+	if d > (380.0 if strom == null else 90.0): _halt(); _dist = -1.0; return
 	# --- Doppler: aus der Abstandsaenderung, bei der eigenen Verfolgerkamera ausgeblendet
 	var vr := (d - _dist) / dt if _dist >= 0.0 else 0.0
 	_dist = d
 	if absf(vr) > 110.0: vr = 0.0
 	_dop = lerpf(_dop, 343.0 / (343.0 + vr * smoothstep(7.0, 16.0, d)), 1.0 - exp(-dt * 9.0))
+	if strom: strom.takt(st, dt, _dop, _own, _bus_name()); return
 	if _will != _habe and bereit(_will[0]) and bereit(_will[1]): _load_bank()
 	if _ort_neu: _orte(bike)
 	_engine(st, dt)
@@ -190,6 +206,7 @@ func _orte(bike: Node) -> void:
 
 func _halt() -> void:
 	if _ex.playing: _ex.stop(); _mo.stop()
+	if strom: strom.aus()
 	for n: String in _zu: _zu[n].p.stop()
 	for p: AudioStreamPlayer3D in [_tur, _geb, _pri]: if p and p.playing: p.stop()
 	if _nit and _nit.playing: _nit.stop()

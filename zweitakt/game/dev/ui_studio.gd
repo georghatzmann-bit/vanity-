@@ -27,7 +27,7 @@ func b_menue(n: String) -> void:
 	await knips(n, 1.4)
 func _fahrt() -> void:
 	if not b.ui.im_spiel: b.ui.start_game(); await b.bilder(3)
-	if b.ui.hud._hilfe and not a.has("hilfe"): b.ui.hud._hilfe.queue_free(); b.ui.hud._hilfe = null
+	if not a.has("hilfe"): b.g.settings.gelernt = b.ui.hud.tipps.TEXT.keys(); b.ui.hud.tipps.neu_start(false)
 	b.ui.meldungen.leeren()
 func b_hud(n: String) -> void:
 	await _fahrt(); var st: RefCounted = b.p.st; st.rpm_max = 7200.0; b.p.verschleiss.l = []

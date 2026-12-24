@@ -31,7 +31,7 @@ func _neu() -> void:
 	for g in 3:
 		var k := POOL.keys().filter(func(q: String): return POOL[q].g == g and int(POOL[q].get("ab", 1)) <= j.level); var id: String = k[r.randi() % k.size()]; var p: Dictionary = POOL[id]
 		var n := roundf(lerpf(p.n[0], p.n[1], clampf((j.level - 1) / 4.0 + r.randf_range(-.1, .15), 0, 1)))
-		if id == "top": var v := Dyno.vmax(Dyno.Motor.params(Game.config())) * 3.6; n = maxf(45.0, floorf(v * .93 / 5.0) * 5.0)
+		if id == "top": var v := Dyno.vmax(Dyno.Motor.params(Game.config())) * 3.6; n = maxf(35.0, floorf(v * .93 / 5.0) * 5.0)
 		if id.begins_with("wh"): n = roundf(n / 5.0) * 5.0
 		f.liste.append({id = id, ziel = n, stand = 0.0, lohn = W.rund(W.rate(j.level) * float(p.m)), fertig = false})
 	j.melden()

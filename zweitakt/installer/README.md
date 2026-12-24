@@ -70,7 +70,7 @@ ZWEITAKT-Launcher.exe /test /quelle=http://127.0.0.1:8765
 |---|---|
 | `setup/` | Oberfläche (WPF) und Kern ohne Oberfläche: `Engine.cs` (Arbeit), `Quelle.cs` (Netz und Ordner), `Paket.cs` (Verzeichnis), `Lzma.cs`, `Einstellungen.cs` |
 | `test/` | `dotnet test installer/test/ZweitaktSetup.Test.csproj`, `windows.ps1` für die Probe auf echtem Windows |
-| `werkzeug/` | Testspiel, Testserver |
+| `werkzeug/` | Testspiel, Testserver (sagt auch an, wie viele Downloads gleichzeitig laufen: höchstens 6) |
 | `kunst/` | erzeugt Bildschleife (Blender Cycles), Klänge, Symbol, Schriften |
 | `assets/` | Ergebnis davon, wird eingebettet |
 

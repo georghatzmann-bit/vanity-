@@ -403,7 +403,7 @@ func _farbe_waehlen() -> void:
 	_palette(_farbwert(bereich), func(f: String) -> void: _probier("colors", bereich, f); _lack_kasse())
 	if kunde != "": return
 	var fi := B.auswahl("Glanz", "", str(_cfg_vor().colors.get("finish", "uni")), FINISH, func(w: String) -> void: _probier("colors", "finish", w); _lack_kasse()); fi.custom_minimum_size = Vector2(300, 58); _rv.add_child(fi); var r := B.reihe(10); _rv.add_child(r); _knopf(r, "Zufall", "normal", _zufall, "wuerfel")
-	var original: bool = _cfg().colors.get("lack", "") == U.bike_daten(moped).get("colors", {}).get("lack", "") and str(_cfg().colors.get("finish", "uni")) == "uni"; _knopf(r, "Wie ab Werk", "normal", _serienlack, "stern_leer", Stil.geld(60)).disabled = original
+	var werk: Dictionary = U.bike_daten(moped).get("colors", {}); var original: bool = _cfg().colors.get("lack", "") == werk.get("lack", "") and str(_cfg().colors.get("finish", "uni")) == str(werk.get("finish", "uni")); _knopf(r, "Wie ab Werk", "normal", _serienlack, "stern_leer", Stil.geld(60)).disabled = original
 func _bereich_an(b: String) -> void: klicks += 1; bereich = b; raum.blick(BEREICHE.filter(func(q: Array) -> bool: return q[0] == b)[0][3]); _rechts("b:" + b, true)
 func _palette(jetzt: String, tu: Callable) -> void:
 	var g := GridContainer.new(); g.columns = 8; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); _rv.add_child(g); var n := Stil.label(_farbname(jetzt), "kopf2"); var regler: Array = []; var setze := func(h: String, von_regler: bool) -> void:
@@ -542,7 +542,7 @@ func _reparieren(l: Array) -> void:
 	_melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder in Ordnung.") if gut else "Nicht alles ging. Reicht dein Geld?", "kasse" if preis > 0 else ""); _seite("Reparieren")
 
 # ------------------------------------------------------------------ PRUEFSTAND
-static func _wheelie(c: Dictionary) -> String: return ["Wheelie geht nur mit der Kupplung.", "Wheelie geht mit Gas und Gewicht nach hinten.", "Wheelie geht allein mit Gas."][Dyno.wheelie_stufe(c)]
+static func _wheelie(c: Dictionary) -> String: return "Wheelie: %s halten, Gas geben, loslassen." % load("res://scripts/core/input_setup.gd").label("kupplung") if Game.elektrisch(str(c.get("bike", ""))) else ["Wheelie geht nur mit der Kupplung.", "Wheelie geht mit Gas und Gewicht nach hinten.", "Wheelie geht allein mit Gas."][Dyno.wheelie_stufe(c)]
 func _pruefstand() -> void:
 	_titel_links("Prüfstand", "So stark ist dein Moped."); _r.custom_minimum_size.x = 780.0 if size.x > 1500 else 660.0; var c := _cfg(); var st := _stat(c); var alt := _gegen_cfg(); var se := _stat(alt)
 	for k: Array in WERTE:
@@ -562,7 +562,7 @@ class Rolle extends Node3D:                       ## engine_audio.gd fragt sein 
 	var motor: Node3D
 func _lauf_an() -> void:
 	if _kurve == null or _lauf >= 0.0: return
-	_lauf = 0.0; _kurve.lauf = 0.0; raum.blick("auspuff"); var kl := _cfg(); _st = load("res://scripts/bike/bike_state.gd").new(); _st.engine_on = true; _st.rpm = 1300.0; _st.rpm_max = float(_stat(kl).n_max); _st.gear = 2; _ton = Rolle.new(); raum.visual.add_child(_ton); _ton.motor = load("res://scripts/audio/engine_audio.gd").new(); _ton.add_child(_ton.motor); _ton.motor.setup(kl.bike, kl); Stil.ton("kick"); raum.visual.kick()
+	_lauf = 0.0; _kurve.lauf = 0.0; raum.blick("auspuff"); var kl := _cfg(); _st = load("res://scripts/bike/bike_state.gd").new(); _st.engine_on = true; _st.elektro = Game.elektrisch(str(kl.bike)); _st.rpm = 1300.0; _st.rpm_max = float(_stat(kl).n_max); _st.gear = 2; _ton = Rolle.new(); raum.visual.add_child(_ton); _ton.motor = load("res://scripts/audio/engine_audio.gd").new(); _ton.add_child(_ton.motor); _ton.motor.setup(kl.bike, kl); Stil.ton("kick"); raum.visual.kick()
 func _lauf_schritt(dt: float) -> void:
 	_lauf += dt; var d := 5.2; var x := clampf((_lauf - .6) / d, 0.0, 1.0); if _kurve: _kurve.lauf = x
 	if _st and is_instance_valid(_ton): _st.throttle = 1.0 if x > 0.0 and x < 1.0 else 0.0; _st.load = _st.throttle; _st.rpm = lerpf(1300.0, _st.rpm_max, x) if _lauf < d + .7 else lerpf(_st.rpm_max, 1300.0, clampf(_lauf - d - .7, 0, 1)); _ton.motor.update_state(_st, dt)

@@ -9,7 +9,7 @@ extends CanvasLayer
 ##   frage(titel, text, [["Ja", "gefahr", Callable], ["Nein", "normal", Callable()]])        Rueckfrage, B/Esc = letzter Knopf
 ##   abblende(tu: Callable)                kurz schwarz, dazwischen tu() ausfuehren
 ## Neue Bildschirme: extends "res://scripts/ui/schirm.gd", Bausteine aus bausteine.gd, Karrierelogik aus career/economy.gd (Gruppe "economy").
-signal start_new
+signal start_new                                                                  ## mit {moped = "schwalbe"} aus startwahl.gd oder ohne alles (S51)
 signal continue_game
 signal start_multiplayer(mode: String, code: String, player_name: String)       ## mode: host | join
 signal quit_to_menu
@@ -22,7 +22,7 @@ const Bild := preload("res://scripts/ui/kartenbild.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Einst := preload("res://scripts/ui/einstellungen.gd")
 const P := "res://scripts/ui/%s.gd"
-const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby"}
+const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby", startwahl = "startwahl"}
 ## Zone -> [Bildschirm, Text auf der Taste]
 const ZONEN := {werkstatt = ["garage", "Werkstatt öffnen"], haendler = ["dealer", "Zum Händler"], rathaus = ["rathaus", "Zur Zulassung"], edeka = ["ort", "Einkaufen"], mcdonalds = ["ort", "Bestellen"], tankstelle = ["ort", "Zur Kasse"]}
 var im_spiel := false
@@ -107,7 +107,7 @@ func schliesse_alle() -> void:
 	if stapel.is_empty(): _zustand(); return
 	while not stapel.is_empty(): _weg(stapel.back())
 	_zustand(); schirm_gewechselt.emit("")
-func _fokus(s: Control, w: Control) -> void:
+func _fokus(s: Control, w: Variant) -> void:                                       # w kann inzwischen weggeraeumt sein (Lobby baut sich neu)
 	if not is_instance_valid(s) or s != oberster() or _dialog: return
 	if w == null or not is_instance_valid(w) or not w.is_visible_in_tree(): w = s.fokus_start()
 	if w == null: w = s.erster()

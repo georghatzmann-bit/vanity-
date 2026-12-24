@@ -25,6 +25,7 @@ var inhalt: VBoxContainer                 ## Hauptbereich zwischen Kopf und Fuss
 var _fuss: HBoxContainer
 var _geld: Label
 var fokus_alt: Control = null
+var kopf_frei: Control = null             ## leere Stelle in der Kopfzeile zwischen Titel und Geld: dort zeigt meldungen.gd Meldungen, ohne etwas zu verdecken
 
 func _init() -> void: set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = Stil.thema()
 func bauen() -> void: pass
@@ -47,7 +48,7 @@ func _passe() -> void:
 func kopf(titel: String, unter := "", mit_geld := false, rechts: Control = null) -> VBoxContainer:
 	var g := grundriss(); var k := B.reihe(20); g.add_child(k); var strich := TitelStrich.new(); k.add_child(strich); var v := B.spalte(-4); v.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(v)
 	v.add_child(Stil.label(titel.to_upper(), "titel")); if unter != "": v.add_child(Stil.label(unter, "hinweis"))
-	k.add_child(B.fuell()); if rechts: rechts.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(rechts)
+	kopf_frei = B.fuell(); k.add_child(kopf_frei); if rechts: rechts.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(rechts)
 	if mit_geld and not Game.state.is_empty():
 		var f := B.Flaeche.new(14, Color(1, 1, 1, .06)); f.innen_rand(18, 8); f.size_flags_vertical = SIZE_SHRINK_CENTER; _geld = Stil.label(Stil.geld(int(Game.state.money)), "zahl", Stil.AKZENT); f.add_child(_geld); k.add_child(f)
 		Events.money_changed.connect(_geld_neu)

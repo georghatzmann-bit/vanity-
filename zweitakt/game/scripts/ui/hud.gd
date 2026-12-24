@@ -11,9 +11,9 @@ const Weg := preload("res://scripts/jobs/weg.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
 const RAND := 40.0
 const DEFEKT := {motor = "motor", zug = "kette", auspuff = "auspuff", antrieb = "ritzel", reifen = "reifen", bremse = "bremsen", fahrwerk = "daempfer", licht = "scheinwerfer", rahmen = "warnung", kennzeichen = "kennzeichen"}
-const HILFE := [["gas", "Gas geben"], ["bremse", "Bremsen, rückwärts"], ["kupplung", "Halten, Gas, loslassen: Wheelie"], ["kupplung", "Halten und bremsen: Stoppie"], ["interagieren", "Benutzen, reden"], ["karte", "Karte"], ["handy", "Handy: Aufträge, Markt"], ["reset", "Zurück auf die Straße"], ["kamera", "Kamera, halten = Blick zurück"], ["schaltmodus", "Automatik an oder aus"]]
+const Tipps := preload("res://scripts/ui/tipps.gd")
 var ui: Node
-var tacho: Control; var mini: Control; var _z := Control.new(); var _hilfe: Control; var _letzt := {}
+var tacho: Control; var mini: Control; var _z := Control.new(); var tipps := Tipps.new(); var _letzt := {}      ## tipps: Tasten erklaeren, eine nach der anderen (tipps.gd)
 var auftrag := {}                          ## letzter Stand aus mission_started/updated
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
@@ -21,14 +21,14 @@ var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a
 var _aa := 0.0; var _geld := 0.0; var _delta := 0; var _delta_t := 0.0; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0; var _wh := [0.0, 0.0, 0.0]; var _wha := 0.0; var _wh_best := 0.0
 var _ka := 0.0; var _kp := 0.0; var _kpuls := 0.0; var _kende := []; var _kende_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _strasse := ""; var _limit := 0; var _defekt: Array = []; var _def_t := 0.0; var _za := 0.0; var _zt := ""; var _weg_t := 0.0; var _sturz := 0.0; var _stunde := 15.0; var _rot := 0.0; var _strasse_a := 0.0; var _tat := {}
 func _init() -> void:
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_to_group("hud"); add_to_group("zt_tasten"); mini = Mini.new(132.0); tacho = Tacho.new(300.0); _z.set_anchors_preset(PRESET_FULL_RECT); _z.mouse_filter = MOUSE_FILTER_IGNORE; _z.draw.connect(_male); add_child(mini); add_child(tacho); add_child(_z); resized.connect(_ordne)
+	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_to_group("hud"); mini = Mini.new(132.0); tacho = Tacho.new(300.0); _z.set_anchors_preset(PRESET_FULL_RECT); _z.mouse_filter = MOUSE_FILTER_IGNORE; _z.draw.connect(_male); add_child(mini); add_child(tacho); add_child(_z); resized.connect(_ordne)
 func _ready() -> void:
 	Events.money_changed.connect(_geld_neu)
 	Events.mission_started.connect(func(d: Dictionary) -> void: setze_ziel(Vector2.INF); auftrag = d); Events.mission_updated.connect(func(d: Dictionary) -> void: auftrag = d); Events.mission_ended.connect(func(_d: Dictionary, _o: bool) -> void: auftrag = {}; _weg_t = 0.0)
 	Events.police_seen.connect(func(a: float) -> void: _polizei = a; if a > 0.0: _pol_t = 1.2); Events.wanted_changed.connect(func(n: int) -> void: _stufe = n)
 	Events.wheelie_live.connect(_wheelie)
 	Events.crash.connect(func(i: float, _p: Vector3) -> void: if i > 3.0: _sturz = 1.0); Events.respawned.connect(func() -> void: _sturz = 0.0); Events.time_changed.connect(func(h: float) -> void: _stunde = h)
-	Events.bike_config_changed.connect(func() -> void: _def_t = 0.0); _wirtschaft.call_deferred(); _ordne()
+	Events.bike_config_changed.connect(func() -> void: _def_t = 0.0); _wirtschaft.call_deferred(); tipps.verbinden(self); _ordne()
 func _geld_neu(v: int, d: int) -> void:
 	if d == 0: _geld = v; return
 	_delta = _delta + d if _delta_t > 0.0 else d; _delta_t = 2.6
@@ -38,11 +38,10 @@ func _wheelie(m: float, s: float, a: float) -> void:
 func _wirtschaft() -> void:
 	var e := get_tree().get_first_node_in_group("economy"); if e == null: return
 	e.kombo_neu.connect(func(_k: Dictionary) -> void: _kpuls = 1.0; _kende_t = 0.0); e.kombo_ende.connect(func(p: int, g: int) -> void: _kende = [p, g]; _kende_t = 2.4 if p > 0 else 1.0)
-func neu_start(hilfe: bool) -> void:
-	_geld = float(Game.state.get("money", 0)); _delta_t = 0.0; _stufe = 0; _polizei = 0.0; _wha = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); if hilfe: hilfe_zeigen()
+func neu_start(neues_spiel: bool) -> void:
+	_geld = float(Game.state.get("money", 0)); _delta_t = 0.0; _stufe = 0; _polizei = 0.0; _wha = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); tipps.neu_start(neues_spiel)
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
-func neu() -> void: if _hilfe: _hilfe.queue_free(); _hilfe = null; hilfe_zeigen()
-func _ordne() -> void: mini.position = Vector2(RAND, size.y - 264 - RAND); tacho.position = Vector2(size.x - 300 - RAND + 6, size.y - 300 - RAND + 14); mini.pivot_offset = Vector2(0, 264); if _hilfe: _hilfe.position = Vector2(RAND, size.y * .5 - _hilfe.size.y * .5 - 40)
+func _ordne() -> void: mini.position = Vector2(RAND, size.y - 264 - RAND); tacho.position = Vector2(size.x - 300 - RAND + 6, size.y - 300 - RAND + 14); mini.pivot_offset = Vector2(0, 264)
 ## Eigenes Ziel (Karte, Handy): Weg, Zeile oben und eine Lichtsaeule am Strassenrand. Vector2.INF = loeschen
 func setze_ziel(p: Vector2, name_ := "") -> void:
 	if is_instance_valid(_marke): _marke.queue_free()
@@ -50,10 +49,6 @@ func setze_ziel(p: Vector2, name_ := "") -> void:
 	var h: Dictionary = Strecke.halt(p, 60.0, false); if not h.is_empty() and p.distance_to(h.ort) > 7.0: _halt = h.ort
 	if is_instance_valid(Game.world) and Game.world.is_inside_tree() and (DisplayServer.get_name() != "headless" or has_meta("marken")): _marke = (load("res://scripts/jobs/marker.gd") as GDScript).make("ziel", Stil.AKZENT, name_); Game.world.add_child(_marke); _marke.global_position = Vector3(_halt.x, Strecke.hoehe(_halt), _halt.y)
 func zone_neu() -> void: _za = minf(_za, .4)
-func hilfe_zeigen(sek := 18.0) -> void:
-	if _hilfe: return
-	var k := B.Flaeche.new(20); _hilfe = k; var v := B.spalte(9); k.add_child(v); v.add_child(Stil.label("SO FÄHRST DU", "klein", Stil.AKZENT)); for h: Array in HILFE: v.add_child(B.Taste.new(h[0], h[1], 27))
-	add_child(k); k.size = Vector2.ZERO; _ordne.call_deferred(); Stil.herein(k, Vector2(-30, 0), .6); await get_tree().create_timer(sek).timeout; if is_instance_valid(k) and k == _hilfe: _hilfe = null; Stil.hinaus(k, Vector2(-20, 0), Stil.LANG)
 
 # ------------------------------------------------------------------ Takt
 func _process(dt: float) -> void:
@@ -67,9 +62,9 @@ func _process(dt: float) -> void:
 	var e := get_tree().get_first_node_in_group("economy"); var laeuft: bool = e != null and e.kombo.laeuft; _ka = move_toward(_ka, 1.0 if laeuft else 0.0, dt * 6.0); if laeuft: _kp = lerpf(_kp, float(e.kombo.punkte), 1.0 - exp(-dt * 12.0))
 	elif _ka <= 0.0: _kp = 0.0
 	var zt: String = ui.zone_text() if ui else ""; if zt != "": _zt = zt
-	_za = move_toward(_za, 1.0 if zt != "" and ui.zone_frei() else 0.0, dt * 6.0)
+	_za = move_toward(_za, 1.0 if zt != "" and ui.zone_frei() and not tipps.gas_zuerst() else 0.0, dt * 6.0)
 	if da: tacho.aktualisiere(b, dt); if mini.visible: mini.aktualisiere(b, dt)
-	if da: _umgebung(b, dt)
+	if da: _umgebung(b, dt); tipps.takt(dt, b)
 	_z.queue_redraw()
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:

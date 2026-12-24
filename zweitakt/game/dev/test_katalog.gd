@@ -12,6 +12,11 @@ const GRENZE := {s51 = [62, 90, 205], s51e = [62, 90, 200], sr50 = [62, 90, 205]
 ## Je Eigenschaft: +1 mehr ist besser, -1 weniger ist besser. Alles andere ist Geschmack und wird nicht verglichen.
 const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kette_nm = 1, schaltzeit = -1, grip = 1, grip_off = 1, grip_nass = 1, rollwid = -1, bremse_v = 1, bremse_h = 1, masse = -1, cda = -1, wendig = 1, bequem = 1, rad_traeg = -1,
 	fw_v = 1, fw_h = 1, licht = 1, spiegel = 1, laden = 1, stil = 1, polizei = -1, schutz = 1, schraeg = 1, ab_h = 1, ab_v = 1, flammen = 1, kuehl = 1, hitze = -1, sprung_v = 1, nitro_x = 1, nitro_s = 1, rakete_n = 1, duese_n = 1, turbo_x = 1, zug_v = 1, zug_h = 1, prog = 1}
+## Mopeds mit eigenen Teilen: Aufbauten zum Vergleichen und Grenzen [PS, km/h]
+const NEUE := {
+	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"]],
+	eride = [[], ["er_dro_80"], ["er_dro_offen"]]}
+const NEUE_GRENZE := {beta = [20.0, 105.0], eride = [36.0, 140.0]}
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
 	alt = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
@@ -29,12 +34,12 @@ func _run() -> void:
 	game = root.get_node("Game"); game.state = game.new_state(); root.get_node("Geo").free(); rng.seed = 7
 	for s in ["stunt", "crash", "toast"]: root.get_node("Events").connect(s, func(a = null, c = null, d = null): events.append([s, a, c, d]))
 	teile = game.catalog.parts; for t: Dictionary in teile: nach_id[t.id] = t
-	mopeds = Array(str(args.moped).split(",")) if args.has("moped") else game.catalog.bikes.keys()
+	mopeds = Array(str(args.moped).split(",")) if args.has("moped") else SERIE.keys()               # Beta und E Ride haben eigene Teile: Abschnitt "neue" und test_strom.gd
 	Eingabe.setup(); _terrain()
 	_mesh(func(_x, z): return 0.0 if absf(z + 60.0) > 22.0 else 0.035 * (1.0 - cos((z + 38.0) / 1.9 * TAU)) * 0.5, 156, 164, -90, -30, 0.2, "asphalt")      # Flickenteppich: 3,5 cm Wellen
 	await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "fahren", "wheelie", "charakter", "turbo", "duesenflug", "huepfen", "klemmer", "fluegel", "flammen", "luftdruck", "buegel", "tasten"]
+	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "fahren", "wheelie", "charakter", "turbo", "duesenflug", "huepfen", "klemmer", "fluegel", "flammen", "luftdruck", "buegel", "tasten"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): t0 = Time.get_ticks_msec(); print("\n== ", n); events.clear(); await call("p_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
@@ -105,18 +110,19 @@ func p_schema() -> void:
 		for k: String in m.base: if not Motor.DEF.has(k): bad.append("%s: Wert %s" % [bk, k])
 		for s: String in slots:
 			var t: Dictionary = nach_id.get(m.stock.get(s, ""), {})
+			if not m.stock.has(s) and im_slot(s, bk).is_empty() and (NEUE.has(bk) or s in ["drossel", "akku", "kettenrad"]): continue                 # so ein Teil hat dieses Moped nicht
 			if t.is_empty() or t.slot != s or not passt(t, bk): bad.append("%s/%s Serie falsch" % [bk, s])
 			elif float(t.price) > 0.0 or int(t.level) != 0 or not (t.needs as Array).is_empty(): bad.append("%s/%s Serie kostet oder braucht etwas" % [bk, s])
-			if im_slot(s, bk).size() < 2 and s not in ["buegel", "verkleidung", "kotfluegel"]: bad.append("%s/%s keine Auswahl" % [bk, s])
+			if not NEUE.has(bk) and im_slot(s, bk).size() < 2 and s not in ["buegel", "verkleidung", "kotfluegel"]: bad.append("%s/%s keine Auswahl" % [bk, s])
 		for s: String in m.stock: if not slots.has(s): bad.append("%s: Serie in unbekanntem Slot %s" % [bk, s])
 	# Ein Teil fuer 0 € ist entweder irgendwo Serie oder ein "ohne"
 	for t: Dictionary in teile: if float(t.price) == 0.0 and not t.visual == "ohne" and not c.bikes.values().any(func(m): return m.stock.get(t.slot) == t.id): bad.append(t.id + ": geschenkt")
-	for t: Dictionary in teile: if float(t.price) == 0.0 and t.visual != "ohne" and not (t.fits as Array).all(func(f): return c.bikes[f].stock[t.slot] == t.id or int(t.level) == 0): bad.append(t.id + ": gratis, aber nicht Serie")
+	for t: Dictionary in teile: if float(t.price) == 0.0 and t.visual != "ohne" and not (t.fits as Array).all(func(f): return c.bikes[f].stock.get(t.slot) == t.id or int(t.level) == 0): bad.append(t.id + ": gratis, aber nicht Serie")
 	ok("Aufbau der Datei", bad.is_empty(), "%s" % [bad.slice(0, 12)])
-	ok("Umfang", teile.size() >= 200 and slots.size() >= 38 and c.bikes.size() == 7, "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [teile.size(), slots.size(), gruppen.size(), c.bikes.size()])
+	ok("Umfang", teile.size() >= 200 and slots.size() >= 38 and c.bikes.size() == SERIE.size() + NEUE.size(), "%d Teile, %d Slots in %d Gruppen, %d Mopeds" % [teile.size(), slots.size(), gruppen.size(), c.bikes.size()])
 	var sicht := {}; for s: Dictionary in c.slots: if s.sichtbar: sicht[s.id] = 1
 	ok("Sichtbare Teile", teile.filter(func(t): return sicht.has(t.slot)).size() >= 120, "%d" % teile.filter(func(t): return sicht.has(t.slot)).size())
-	var preise: Array = c.bikes.values().map(func(m): return float(m.price)); var steigt := preises_ok(preise)
+	var preise: Array = SERIE.keys().map(func(k): return float(c.bikes[k].price)); preise.sort(); var steigt := preises_ok(preise)
 	ok("Moped-Preise gestaffelt", steigt and preise[0] == 0.0, "%s" % [preise])
 	var tun: Array = c.tuning; var tb := []
 	for t: Dictionary in tun:
@@ -173,6 +179,24 @@ func p_voraussetzung() -> void:
 	ok("Voraussetzungen erfuellbar, keine Kreise", bad.is_empty(), "laengste Kette %d Kaeufe %s" % [tief, bad.slice(0, 10)])
 
 # --- Werte ---------------------------------------------------------------------------------------------------------------------
+## Beta und E Ride: jedes Teil bringt etwas, keins ist billiger und rundum besser, und alles bleibt glaubwuerdig
+func p_neue() -> void:
+	for bk: String in NEUE:
+		var bauten: Array = NEUE[bk].map(func(l): return bau(bk, l)); var leer := []; var dom := []; var ps := 0.0; var v := 0.0; var merk := func(c: Dictionary) -> Dictionary: var m := merkmale(c); var p := Motor.params(c); m["=akku"] = float(p.akku_wh); m["=stil"] = float(p.stil); return m
+		for s: Dictionary in game.catalog.slots:
+			if s.id in LOOK or im_slot(s.id, bk).size() < 2: continue
+			var m := {}; for t: Dictionary in im_slot(s.id, bk): m[t.id] = bauten.map(func(c): return merk.call(mit(c, t.id)))
+			var basis: String = game.catalog.bikes[bk].stock[s.id]
+			for t: Dictionary in im_slot(s.id, bk):
+				if t.id != basis and not t.visual == "ohne" and not range(bauten.size()).any(func(i): return besser(m[t.id][i], m[basis][i])[0] > 0): leer.append(t.id)
+				for u: Dictionary in im_slot(s.id, bk):
+					if float(t.price) >= float(u.price): continue
+					if range(bauten.size()).all(func(i): var r := besser(m[t.id][i], m[u.id][i]); return r[1] == 0): dom.append("%s (%d) schlaegt %s (%d)" % [t.id, t.price, u.id, u.price])
+		for c: Dictionary in bauten: var x := Dyno.stats(c); ps = maxf(ps, x.ps); v = maxf(v, x.vmax)
+		ok(bk + ": jedes Teil bringt etwas", leer.is_empty(), "%s" % [leer]); ok(bk + ": keins billiger und rundum besser", dom.is_empty(), "%s" % [dom])
+		var st := Dyno.stats(game.stock_config(bk)); var d: Dictionary = game.catalog.bikes[bk].daten
+		ok(bk + ": Serie wie im Prospekt", absf(st.ps - float(d.ps)) < 0.4 and absf(st.vmax - float(d.vmax)) < 3.0 and absf(st.gewicht - float(d.gewicht)) < 1.5, "%.1f PS, %d km/h, %.1f kg" % [st.ps, st.vmax, st.gewicht])
+		ok(bk + ": Grenzen", ps < NEUE_GRENZE[bk][0] and v < NEUE_GRENZE[bk][1], "hoechstens %.1f PS, %d km/h" % [ps, v])
 func p_serie() -> void:
 	for bk in mopeds:
 		var s := Dyno.stats(game.stock_config(bk)); var e: Array = SERIE[bk]; var d: Dictionary = game.catalog.bikes[bk].daten
@@ -185,7 +209,7 @@ func p_nutzen() -> void:
 	for bk in mopeds:
 		var bauten := [game.stock_config(bk), bau(bk, HALB[gruppe(bk)]), bau(bk, voll(bk))]
 		for s: Dictionary in game.catalog.slots:
-			if s.id in LOOK: continue
+			if s.id in LOOK or not game.catalog.bikes[bk].stock.has(s.id): continue                # drossel, akku, kettenrad gibt es nur an E Ride und Beta
 			var basis: String = game.catalog.bikes[bk].stock[s.id]; var ref := bauten.map(func(c): return merkmale(mit(c, basis)))
 			for t: Dictionary in im_slot(s.id, bk):
 				if t.id == basis: continue

@@ -13,7 +13,7 @@ func _los() -> void:
 	if not a.has("hoch"): b.g.settings.preset = "mittel"; root.scaling_3d_scale = .6 if a.has("schnell") else 1.0
 	if a.has("skala"): b.g.settings.ui_skala = float(a.skala); load("res://scripts/ui/einstellungen.gd").skala(self)
 	if not b.ui.im_spiel: b.ui.start_game(); await b.bilder(3)
-	if b.ui.hud._hilfe: b.ui.hud._hilfe.queue_free(); b.ui.hud._hilfe = null
+	b.g.settings.gelernt = b.ui.hud.tipps.TEXT.keys(); b.ui.hud.tipps.neu_start(false)
 	b.ui.meldungen.leeren()
 func _auf(n: String, d := {}) -> Control: await _los(); _grund(n in ["handy", "rathaus", "lobby"]); _s = b.ui.oeffne(n, d); await b.bilder(6); return _s
 func _zu() -> void: b.ui.schliesse_alle(); await b.warte(.4)

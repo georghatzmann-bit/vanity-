@@ -34,6 +34,7 @@ const HILFE := {
 	reifen = "Wie gut du an der Straße klebst.", bremsen = "Wie schnell du wieder stehst.", felgen = "Schönere und leichtere Räder.", gabel = "Federung vorn.", daempfer = "Federung hinten.",
 	lenker = "Wie du sitzt und lenkst.", sitzbank = "Bequem oder sportlich.", verkleidung = "Weniger Wind, mehr Rennmaschine.", scheinwerfer = "Damit du nachts etwas siehst.", unterlicht = "Buntes Licht unter dem Moped.", hupe = "Leise ist anders.", kotfluegel = "Über den Rädern.",
 	spiegel = "Einer muss dran sein, sonst meckert die Streife.", blinker = "Dürfen auch ab.", ruecklicht = "Ohne sieht dich hinten keiner.", kennzeichen = "Ohne darfst du nicht auf die Straße.", gepaeck = "Für deine Lieferungen.", spoiler = "Sieht schnell aus.", buegel = "Schützt das Moped beim Umfallen.", deko = "Kleiner Schmuck.", tacho = "Zeigt dir, wie schnell du bist.", griffe = "Für die Hände.", fussrasten = "Für die Füße.", design = "Ein Muster über dem Lack.",
+	drossel = "Bestimmt, wie schnell es fahren darf. Davon hängt auch das Kennzeichen ab.", akku = "Hier steckt der Strom. Größer heißt weiter fahren.", kettenrad = "Das große Zahnrad hinten. Größer: mehr Kraft. Kleiner: mehr Tempo.",
 	zuendung = "Zündet das Benzin. Eine bessere lässt den Motor höher drehen.", kurbelwelle = "Dreht sich im Motor. Dicke Zylinder brauchen eine starke.", kolben = "Geht im Zylinder auf und ab.", kopf = "Sitzt oben auf dem Zylinder.", gehaeuse = "Der Block um den Motor.", membran = "Eine Klappe vor dem Motor. Hilft beim Losfahren.", kerze = "Macht den Funken.", primaer = "Erstes Zahnrad nach dem Motor.", kette = "Zieht das Hinterrad.", ritzel = "Kleines Zahnrad vorn an der Kette.",
 }
 const SATZ := {
@@ -72,9 +73,9 @@ const PAKETE := {
 }
 ## je Slot der Wunsch, von links nach rechts; genommen wird das erste, das an dieses Moped passt ("" = dann lieber nichts)
 const WUNSCH := {
-	schneller = {zylinder = ["zyl_60"], vergaser = ["ver_19"], kruemmer = ["krm_32"], auspuff = ["aus_sport"], luftfilter = ["luf_sport"], zuendung = ["zue_elek"], kupplung = ["kup_4"], ritzel = ["rit_16", "rit_r19"], getriebe = ["get_4n", ""]},
-	wheelie = {zylinder = ["zyl_77"], kurbelwelle = ["kw_verst"], vergaser = ["ver_21"], kruemmer = ["krm_32l"], auspuff = ["aus_dreh"], luftfilter = ["luf_sport"], zuendung = ["zue_vape"], kupplung = ["kup_5"], getriebe = ["get_4k"], ritzel = ["rit_14", "rit_r16"], kette = ["ket_verst"], kopf = ["kpf_sport"], membran = ["mem_gfk"], bremsen = ["bre_renn"]},
-	vollgas = {zylinder = ["zyl_125", "zyl_90", "zyl_70r"], kurbelwelle = ["kw_renn"], gehaeuse = ["geh_weit"], zuendung = ["zue_race"], vergaser = ["ver_32", "ver_28", "ver_24"], kruemmer = ["krm_ti40", "krm_36"], auspuff = ["aus_gp", "aus_doppel", "aus_titan"], luftfilter = ["luf_box"], kupplung = ["kup_renn"], getriebe = ["get_6", "get_5r"], ritzel = ["rit_18", "rit_r21"], kette = ["ket_race"], kolben = ["kol_schmiede"], kopf = ["kpf_kuehl"], kerze = ["krz_race"], bremsen = ["bre_race"], reifen = ["rei_semi"], gabel = ["gab_sport", "gab_ssport"], daempfer = ["dae_sport"]},
+	schneller = {zylinder = ["zyl_60"], vergaser = ["ver_19"], kruemmer = ["krm_32"], auspuff = ["aus_sport", "bt_aus_renn"], luftfilter = ["luf_sport"], zuendung = ["zue_elek"], kupplung = ["kup_4"], ritzel = ["rit_16", "rit_r19"], getriebe = ["get_4n", ""], drossel = ["er_dro_80", "bt_dro_offen"], kettenrad = [""], akku = [""]},
+	wheelie = {zylinder = ["zyl_77"], kurbelwelle = ["kw_verst"], vergaser = ["ver_21"], kruemmer = ["krm_32l"], auspuff = ["aus_dreh"], luftfilter = ["luf_sport"], zuendung = ["zue_vape"], kupplung = ["kup_5"], getriebe = ["get_4k"], ritzel = ["rit_14", "rit_r16", "bt_rit_11"], drossel = ["er_dro_offen", "bt_dro_offen"], kettenrad = ["er_kra_62"], akku = [""], kette = ["ket_verst"], kopf = ["kpf_sport"], membran = ["mem_gfk"], bremsen = ["bre_renn"]},
+	vollgas = {zylinder = ["zyl_125", "zyl_90", "zyl_70r"], kurbelwelle = ["kw_renn"], gehaeuse = ["geh_weit"], zuendung = ["zue_race"], vergaser = ["ver_32", "ver_28", "ver_24"], kruemmer = ["krm_ti40", "krm_36"], auspuff = ["aus_gp", "aus_doppel", "aus_titan"], luftfilter = ["luf_box"], kupplung = ["kup_renn"], getriebe = ["get_6", "get_5r"], ritzel = ["rit_18", "rit_r21"], drossel = ["er_dro_offen", "bt_dro_offen"], kettenrad = ["er_kra_48"], kette = ["ket_race"], kolben = ["kol_schmiede"], kopf = ["kpf_kuehl"], kerze = ["krz_race"], bremsen = ["bre_race"], reifen = ["rei_semi"], gabel = ["gab_sport", "gab_ssport"], daempfer = ["dae_sport"]},
 }
 ## Mopeds mit eigenen Teilen: Stufe des Teils statt fester Name
 const STUFE := {schneller = 1, wheelie = 3, vollgas = 6}
@@ -108,6 +109,7 @@ static func karten(slot: String, bike: String) -> Array: return passende(slot, b
 ## Kann man das, was dran ist, einfach abnehmen?
 static func abnehmbar(cfg: Dictionary, slot: String) -> bool: var o := ohne(slot, str(cfg.bike)); return o != "" and drin(cfg, slot) != o
 static func ist_leistung(slot: String) -> bool:
+	if slot == "akku": return false                                                                            # macht nicht schneller, nur weiter
 	if slot in LEISTUNG or slot in FAHREN: return true
 	return not GRUPPEN.any(func(g: Dictionary) -> bool: return slot in g.slots)                                    # unbekannte Slots zeigen immer Balken
 static func gruppen(bike: String) -> Array:
@@ -116,7 +118,14 @@ static func gruppen(bike: String) -> Array:
 	for g: Dictionary in GRUPPEN:
 		var l: Array = (g.slots as Array).duplicate(); for s: Dictionary in Game.catalog.get("slots", []): if not bekannt.has(s.id) and SONST.get(str(s.get("group", "")), "aussehen") == g.id: l.append(str(s.id))
 		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
+		if "drossel" in l: l.erase("drossel"); l.push_front("drossel")                                                 # der erste und billigste Schritt
 		if not l.is_empty() or g.id == "lack": var q := g.duplicate(); q.slots = l; o.append(q)
+	if not Game.elektrisch(bike): return o
+	var kette_ := []; for g: Dictionary in o: if g.id == "profi": kette_ = g.slots                                # E Ride: kein Getriebe und nichts einzustellen, nur Kette und Kettenrad
+	o = o.filter(func(g: Dictionary) -> bool: return g.id != "profi")
+	for g: Dictionary in o:
+		if g.id == "motor": g.text = "Tempo, Kraft und Akku"
+		elif g.id == "getriebe": g.name = "Antrieb"; g.text = "Kettenrad und Kette"; g.slots = g.slots + kette_
 	return o
 static func satz(id: String) -> String:
 	if SATZ.has(id): return SATZ[id]
@@ -181,7 +190,9 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 				var l := kette(c, [z], hab); var d := mit(c, l); var x := _ps(d); if x < ps0 * 1.15: continue
 				var e := d.duplicate(true); e.parts[p.slot] = ohne_.parts[p.slot]; if x < _ps(e) * 1.02: continue
 				o.append_array(l); c = d; ps = x; basis += float(teil(z).price); break
-	for s: String in ["vergaser", "kruemmer", "zuendung"]:
+	if drin(c, "drossel") != "" and not Game.elektrisch(bike) and int(teil(drin(c, "drossel")).get("level", 0)) == 0:      # Beta: gedrosselt bringt kein Teil etwas
+		for i: String in karten("drossel", bike): if int(teil(i).get("level", 0)) > 0: o.append(i); c.parts.drossel = i; ps = maxf(_ps(c), .1); break
+	for s: String in ["vergaser", "kruemmer", "zuendung"] + (["auspuff"] if karten("kruemmer", bike).size() < 2 else []):
 		if s == str(p.slot) or o.any(func(i: String) -> bool: return teil(i).slot == s): continue
 		var da := int(teil(drin(c, s)).get("level", 0)); var best := ""; var bw := .04
 		for i: String in karten(s, bike):

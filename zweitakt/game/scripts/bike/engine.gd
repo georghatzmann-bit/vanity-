@@ -36,6 +36,7 @@ extends RefCounted
 
 const DEF := {
 	# Motor
+	antrieb = "benzin", nm = 0.0, kw = 0.0, kw_dauer = 0.0, akku_wh = 0.0, v_grenze = 0.0,      # elektro (elektro.gd): Moment am Motor, Spitzen- und Dauerleistung, Akku, Tempogrenze in km/h (0 = keine)
 	ccm = 50.0, bmep = 6.95, n_port = 5250.0, port_lo = 1.05, port_hi = 0.50, res_n = 5200.0, res_gain = 0.06, res_w = 1600.0, res_loch = 0.0,
 	carb = 16.0, n_zuend = 6900.0, n_welle = 8200.0, nm_welle = 11.0, zuend = 1.0, luft = 1.0, reib = 1.0, leerlauf = 1350.0, schwung = 0.0036,
 	verd = 9.5, hitze = 0.0, kuehl = 1.0, kr_d = 28.0, kr_l = 380.0, kr_heiss = 1.0, kr_konus = 0.0, aus_d = 28.0, aus_kl = 380.0, flammen = 0.0, turbo_x = 0.0, turbo_n = 6500.0, turbo_lag = 0.8,
@@ -183,14 +184,22 @@ static func indicated(p: Dictionary, n: float) -> float:
 	return 0.015915 * float(p.bmep) * float(p.ccm) * port * res * carb * rohr * druck * funke * gemisch * float(p.zuend)
 
 static func friction(p: Dictionary, n: float) -> float:
+	if p.antrieb == "elektro": return 0.25 + 0.00006 * n
 	return float(p.reib) * pow(float(p.ccm) / 50.0, 0.8) * (0.32 + 0.000085 * n)
 
 ## Netto an der Kurbelwelle, Vollgas
 static func net(p: Dictionary, n: float) -> float:
+	if p.antrieb == "elektro": return _net_e(p, n)
 	var t := indicated(p, n) - friction(p, n)
 	var lim := float(p.nm_welle)
 	if t > lim: t = lim + (t - lim) * 0.25       # weiche Kurbelwelle verwindet sich, Leistung verpufft
 	return t
+
+## Elektromotor: volles Moment ab 0, dann haelt er die Leistung. An der Tempogrenze und kurz vor der Hoechstdrehzahl laesst er weich nach
+static func _net_e(p: Dictionary, n: float) -> float:
+	var om := maxf(n * 0.10471976, 1.0); var t := minf(float(p.nm), float(p.kw) * 1000.0 / om) * clampf((float(p.n_max) - n) / (float(p.n_max) * 0.035), 0.0, 1.0)
+	if float(p.v_grenze) > 0.0: var v := om / (float(p.gaenge[0]) * float(p.end)) * float(p.rad_h) * 3.6; t *= clampf((float(p.v_grenze) * 1.035 - v) / (float(p.v_grenze) * 0.07), 0.0, 1.0)
+	return t - friction(p, n) * clampf(n / 60.0, 0.0, 1.0)
 
 ## Ladedruck 0..1, den der Turbo bei dieser Drehzahl und Vollgas auf Dauer schafft
 static func laderate(p: Dictionary, n: float) -> float: return smoothstep(float(p.turbo_n) * 0.55, float(p.turbo_n), n) if float(p.turbo_x) > 0.0 else 0.0
@@ -204,6 +213,7 @@ static func full(p: Dictionary, n: float) -> float: return _mit_lader(p, net(p, 
 ## Beharrungs-Temperatur bei Vollgas: 0,6 normal, ab 1,0 klemmt der Kolben. Teile allein bleiben immer unter 0,95 -
 ## erst mageres Gemisch und viel Fruehzuendung machen es gefaehrlich, bei scharfen Motoren frueher als bei zahmen.
 static func heat(p: Dictionary) -> float:
+	if p.antrieb == "elektro": return 0.5
 	var ps := 0.0; var n := 2000.0
 	while n <= float(p.n_max): ps = maxf(ps, full(p, n) * n * 0.000142367); n += 250.0
 	var x := float(p.hitze) + 0.022 * (float(p.verd) - 9.5) + 0.5 * maxf(ps / maxf(float(p.ccm), 1.0) - 0.074, 0.0)
@@ -226,6 +236,7 @@ static func klang(cfg: Dictionary) -> Dictionary:
 
 ## Tipps zur Abstimmung in einfachen Worten, das Wichtigste zuerst: [{text, art: ok|warn|bad}]
 static func hinweise(p: Dictionary) -> Array:
+	if p.antrieb == "elektro": return _hinweise_e(p)
 	var o := []; var add := func(art: String, text: String) -> void: o.append({art = art, text = text})
 	var h := heat(p); var q := float(p.stau); var v := float(p.ccm) * float(p.n_port) / (float(p.carb) * float(p.carb)) / (1950.0 * float(p.luft))
 	if h >= 1.0: add.call("bad", "Zu heiß! So klemmt der Kolben bei langem Vollgas. Stell die Düse fetter oder die Zündung später.")
@@ -250,7 +261,16 @@ static func hinweise(p: Dictionary) -> Array:
 	if o.is_empty(): add.call("ok", "Alles passt gut zusammen." if float(p.passung) > 0.8 else "Läuft ordentlich. Mit dem passenden Krümmer geht noch etwas.")
 	return o
 
+static func _hinweise_e(p: Dictionary) -> Array:
+	var kmh := float(p.n_max) * 0.10471976 / (float(p.gaenge[0]) * float(p.end)) * float(p.rad_h) * 3.6; var o := []
+	if float(p.v_grenze) > 0.0 and float(p.kranz) < 55.0: o.append({art = "warn", text = "Das kleine Kettenrad bringt erst etwas, wenn die Drossel offen ist."})
+	if float(p.v_grenze) <= 0.0: o.append({art = "warn", text = "Offen läuft sie rund %d km/h. Auf der Straße ist das nicht erlaubt." % int(kmh)})
+	if o.is_empty(): o.append({art = "ok", text = "Alles passt zusammen. Ein voller Akku reicht rund %d Kilometer." % int(float(p.akku_wh) / 60.0)})
+	return o
+
 ## --- Laufzeit -------------------------------------------------------------------------------------------------------
+var elektro := false                 ## true = elektro.gd
+var spann := 0.0                     ## elektro: 0..1 aufgebaute Kraft fuer den Schub (Umschalt + W)
 var p := {}
 var tab := PackedFloat32Array()      ## Volllast netto je 100/min
 var fri := PackedFloat32Array()

@@ -71,7 +71,7 @@ func _lauf() -> void:
 	if a.has("echt"):
 		welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings"]); welt.sys.ground.load_all_collision()
 	else: var s := GDScript.new(); s.source_code = Welt; s.reload(); welt = s.new(); root.add_child(welt); game.world = welt
-	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "stufen", "aus", "mehrspieler", "versteck", "legal", "verkehr"]:
+	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "fussgaenger", "stufen", "aus", "mehrspieler", "versteck", "legal", "verkehr"]:
 		if will(t): print("--- ", t); await call("t_" + t)
 	print("ERGEBNIS: %d ok, %d Fehler" % [ok, fehler]); quit(1 if fehler else 0)
 
@@ -272,6 +272,39 @@ func t_fahrweise() -> void:
 	var s1: String = pol.grund_von([{id = "tempo", schwere = 2, wert = 38.0, limit = 30.0, kmh = 71.0, text = ""}]).satz; pruefe("Satz Tempo 30", s1 == "Du warst mit 71 in der 30er-Zone.", s1)
 	# Rempler, dann abhauen
 	await neu("normal"); await _szene(ORT, 11.0, 40.0); pol.melden("rempler", "Auto angefahren", 2); pol._extern.clear(); await warte(7.0); pruefe("weitergefahren nach dem Rempler: Fahrerflucht", pol.akte.any(func(x): return x.id == "unfallflucht") or pol._unfall.is_empty() == false, str(pol.akte))
+
+# ================================================================ Fussgaenger springt weg: Schuld hat nur, wer ihn wirklich fast erwischt haette
+class Boden extends Node:
+	var n: RefCounted
+	func ground_y(x: float, z: float, _y := INF) -> float: return n._y(x, z)
+func t_fussgaenger() -> void:
+	const ORT := [[15, 975], [0, 804], [-124, 448], [-166, 310]]
+	await neu("normal"); pol.queue_free(); pol = null; var traffic: Variant = game.settings.get("traffic"); game.settings.traffic = 0.0
+	var l: Node3D = load("res://scripts/life/life.gd").new(); l.nur = ["passanten"]; l.bilder = false; welt.add_child(l); await l.build(welt)
+	pol = load(str(a.get("pol", "res://scripts/life/police.gd"))).new(); pol.bilder = false; l.add_child(pol); pol.build(welt); l.police = pol; l.verkehr.streife = pol; var bo := Boden.new(); bo.n = pol.netz; root.add_child(bo); l.netz.boden = bo
+	var pa: Node = l.passanten; pa.bilder = false; pa.dichte = 0.0; var f: RefCounted = pa._neu(0, 5.0, 1); var freund := Node3D.new(); root.add_child(freund)
+	var hin := func(q: Vector2) -> void:
+		if not f in pa.leute: pa.leute.append(f)
+		f.st = pa.STEHEN; f.t = 99.0; f.p = Vector3(q.x, pol.netz._y(q.x, q.y), q.y); f.y_z = f.p.y; l.verkehr.kamera = f.p
+	for fall: String in ["steht", "weit weg", "Mitspieler", "bremst", "Abstand", "zu knapp"]:
+		pol._ende(); pol._ruhe = 0.0; for x in pol.wagen: x.set_meta("nie_fern", true)
+		var v0 := 0.0 if fall in ["steht", "Mitspieler"] else 8.0; await _szene(ORT, v0, 12.0); puppe.quer = 0.35; puppe.frei = true; pol.wagen[0].v = v0; var hoch := 0.0; var gesehen := false; var akte: Array = []; var satz := ""; var n0: int = pa.statistik.spruenge
+		var wo := func(vor: float, quer: float) -> Vector2: var i := int(puppe.s + vor); var h: Vector2 = puppe.linie.richtung(i); return puppe.linie.punkt(float(i)) + Vector2(-h.y, h.x) * quer
+		hin.call(wo.call(6.0, 2.6) if fall in ["steht", "Mitspieler"] else (wo.call(30.0, 70.0) if fall == "weit weg" else wo.call(26.0, {"Abstand": 0.35 + 1.12}.get(fall, 0.5))))
+		for i in 420:
+			if i % 30 == 5 and (fall == "steht" or fall == "weit weg" and i < 40): pa._springen(f, Vector2(1, 0))
+			if fall == "Mitspieler":
+				if i == 1: freund.add_to_group("mitspieler")
+				var d: Vector2 = puppe.linie.richtung(int(puppe.s + 6.0)); var q: Vector2 = Vector2(f.p.x, f.p.z) if i == 1 else Vector2.ZERO; if i == 1: freund.set_meta("ab", q - d * 30.0)
+				if i > 0: var z: Vector2 = freund.get_meta("ab") + d * 9.0 * i / 60.0; freund.global_transform = Transform3D(Basis.looking_at(Vector3(d.x, 0, d.y)), Vector3(z.x, pol.netz._y(z.x, z.y), z.y)); freund.set_meta("velocity", Vector3(d.x, 0, d.y) * 9.0)
+			if fall == "bremst" and pa.statistik.spruenge > n0: puppe.frei = false
+			await physics_frame; hoch = maxf(hoch, pol.verdacht); gesehen = gesehen or pol.sieht
+			if not pol.akte.is_empty(): akte = pol.akte.map(func(x: Dictionary) -> String: return x.id); satz = pol.grund().satz
+		if freund.is_in_group("mitspieler"): freund.remove_from_group("mitspieler")
+		var n: int = pa.statistik.spruenge - n0; var schuld: bool = hoch > 0.0 or not akte.is_empty()
+		pruefe("Fußgänger springt, %s: %s" % [fall, "faellt auf" if fall == "zu knapp" else "keine Schuld"], n > 0 and gesehen and schuld == (fall == "zu knapp"), "Spruenge %d, Verdacht %.2f, %s, %s" % [n, hoch, pol.zustand, satz])
+		if fall == "zu knapp": pruefe("nur einmal gezaehlt, Satz passt", akte == ["gefaehrdet"] and satz.contains("springen"), "%s %s" % [akte, satz])
+	game.settings.traffic = traffic; l.queue_free(); freund.queue_free(); bo.queue_free(); pol = null; await physics_frame
 
 # ================================================================ Abschuetteln: kurz aus der Sicht, dann ist nach 25 bis 60 s Ruhe
 func t_abschuetteln() -> void:

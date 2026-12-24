@@ -104,7 +104,7 @@ func t_katalog() -> void:
 		slots[p.slot] += 1; ids[p.id] = p
 		for k: String in p.mods: if not def.has(k) and not def.has(k.trim_suffix("_x").trim_suffix("_p")): bad.append(p.id + ":" + k)
 	for p in c.parts: for n in p.needs: if not ids.has(n): bad.append(p.id + "->" + n)
-	for bk in c.bikes: for s in slots: if not ids.has(c.bikes[bk].stock.get(s, "")): bad.append(bk + "/" + s)
+	for bk in c.bikes: for s in (slots if not bk in ["eride", "beta"] else c.bikes[bk].stock): if not ids.has(c.bikes[bk].stock.get(s, "")) and not s in ["drossel", "akku", "kettenrad"]: bad.append(bk + "/" + s)      # E Ride und Beta haben nicht alle Plaetze
 	ok("Katalog", bad.is_empty() and c.parts.size() >= 60, "%d Teile, %d Slots %s" % [c.parts.size(), slots.size(), bad])
 	for k in SETS: var s := Dyno.stats(mount(k)); print("   %-7s %5.1f PS @%5d  %4.1f Nm @%5d  Vmax %3d/%3d  0-50 %4.1f s  %.1f kg  Wheelie %.2f" % [k, s.ps, s.n_ps, s.nm, s.n_nm, s.vmax, s.vmax_extra, s.t50, s.gewicht, s.wheelie])
 

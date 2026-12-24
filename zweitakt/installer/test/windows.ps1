@@ -59,6 +59,11 @@ function Knopf([int]$id, [string]$name, [int]$sekunden) {
 function Klick($k) { $k.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Server([string]$ablage, [string[]]$mehr) { Start-Process python (@('installer/werkzeug/testserver.py', "`"$ablage`"", '8765') + $mehr) -PassThru -RedirectStandardOutput "$Ergebnis\server_$(Split-Path $ablage -Leaf).txt" -WindowStyle Hidden }
 function Fenster([string]$exe, [string]$werte) { Start-Process $exe "/test /quelle=http://127.0.0.1:8765 $werte `"/protokoll=$Ergebnis\protokoll_fenster.txt`"" -PassThru }
+# Wie viele Downloads laufen zugleich? Der Testserver zaehlt mit. Eigener Lauf ohne Abriss und ohne Pause, denn danach zaehlt er alte Leitungen kurz mit
+$server = Server "$W\ablage1" @('--mbs=20'); for ($i = 0; $i -lt 50; $i++) { try { [System.Net.Sockets.TcpClient]::new('127.0.0.1', 8765).Dispose(); break } catch { Start-Sleep -Milliseconds 200 } }
+$code = Launcher $L1 "/still /test `"/ordner=$Ziel`" /quelle=http://127.0.0.1:8765"; $server.Kill(); $server.WaitForExit()
+$zugleich = [int]((Select-String -LiteralPath "$Ergebnis\server_ablage1.txt" -Pattern '^--- gleichzeitig: (\d+)$' | ForEach-Object { [int]$_.Matches[0].Groups[1].Value } | Measure-Object -Maximum).Maximum)
+Pruefe 'still vom Server installiert (Code 0)' ($code -eq 0); Pruefe "laedt mit mehreren Leitungen, hoechstens 6 ($zugleich gezaehlt)" ($zugleich -ge 3 -and $zugleich -le 6); Pruefe 'wieder entfernt' ((Launcher $L1 "/uninstall /still /test `"/ordner=$Ziel`"") -eq 0)
 $server = Server "$W\ablage1" @('--mbs=6', '--abriss=14'); $p = Fenster $L1 "/ohnedesktop `"/ordner=$Ziel`""
 try {
     Start-Sleep -Milliseconds 900; Foto '1_auftakt'; $k = Knopf $p.Id 'Installieren' 40; Start-Sleep 2; Foto '2_installieren'; Klick $k

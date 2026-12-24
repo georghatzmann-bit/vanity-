@@ -121,7 +121,7 @@ func t_crew() -> void:
 	for z: Array in [["toni", "zylinder"], ["jessi", "vergaser"], ["olaf", "reifen"], ["toni", "auspuff"], ["olaf", "gabel"]]:
 		var c: Node3D = s.crew.get(z[0]); if c == null: continue
 		c.arbeite(z[1], 3.0); var da := await bis(func() -> bool: return c._phase == "arbeit" and c._zeit < 1.0, 22.0); await sim(.2)
-		var h: Vector3 = c.global_transform * c.P[c.bi.hand_r]; var m: Vector3 = s._raum.to_global(c._punkt); ok("%s an %s" % z, da and h.distance_to(m) < .34, "Hand %.2f m vom Teil" % h.distance_to(m)); await bis(func() -> bool: return not c.arbeitet(), 8.0)
+		var h: Vector3 = c.global_transform * c.P[c.bi.hand_r]; var m: Vector3 = s._raum.to_global(c._punkt); ok("%s an %s" % z, da and h.distance_to(m) < .34, "Hand %.2f m vom Teil, Fuesse %.2f m davon, Phase %s, Geste %s" % [h.distance_to(m), Vector2(c.global_position.x - m.x, c.global_position.z - m.z).length(), c._phase, c._emo if c._emo_k > .02 else "keine"]); await bis(func() -> bool: return not c.arbeitet(), 8.0)
 	var im := 0; for i in 40: await sim(1.0); for c: Node3D in s.crew.values(): var q: Vector2 = c._r(c.ort()); if absf(q.x) < .42 and absf(q.y + 6.3) < 1.1: im += 1
 	ok("keiner läuft durch die Bühne", im == 0, str(im)); s.crew.toni.arbeite("zylinder", 60.0); await sim(6.0); var t0 := Engine.get_physics_frames(); ok("raus trotz Arbeit", await raus(), "%.1f s" % ((Engine.get_physics_frames() - t0) * TICK)); await sim(1.0); frei("Crew: danach frei")
 

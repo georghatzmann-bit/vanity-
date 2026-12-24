@@ -194,6 +194,7 @@ func preis_moped(bike: String) -> int:
 func sell_bike(bike: String) -> bool:
 	if not Game.state.bikes.has(bike): return _nein("Dieses Moped hast du nicht.")
 	if Game.state.bikes.size() <= 1: return _nein("Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung.")
+	if Game.ist_original(bike): return _nein("Das ist dein Moped aus dem echten Leben. Das kauft dir kein Händler ab.")
 	if bike == Game.state.current: return _nein("Auf dem sitzt du gerade. Nimm erst ein anderes.")
 	letzter_betrag = preis_moped(bike); Game.state.bikes.erase(bike); Game.state.owned.erase(bike); if Game.state.has("looks") and Game.state.looks is Dictionary: Game.state.looks.erase(bike)
 	for k: String in fach().zustand.keys(): if k.begins_with(bike + "/") or k == "moped/" + bike: fach().zustand.erase(k)

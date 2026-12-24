@@ -12,9 +12,11 @@ extends Node3D
 ##   dreh(id, an) · fertig() -> bool · geladen() -> bool · frei_platz() -> Transform3D  Platz im Hof für das neue Moped
 signal ready_to_show
 const BV := preload("res://scripts/bike/bike_visual.gd")
+const Wirt := preload("res://scripts/jobs/wirtschaft.gd")
 const DIR := "res://assets/models/wahrzeichen/"
 const MOPED := "res://assets/models/mopeds/%s.glb"
 const VK := preload("res://scripts/shop/verkaeufer.gd")
+const Faeden := preload("res://scripts/core/faeden.gd")
 const SICHT := 46.0
 const NAH := 85.0                                    ## ab hier wird geladen (Abstand zur Hallenmitte)
 const WEG := 125.0                                   ## ab hier wird aufgeräumt
@@ -38,6 +40,8 @@ var _laeuft := false
 var verkaeufer: Node3D                               ## steht hinter der Theke (nur solange der Laden geladen ist)
 var _da := false
 var _lauf := 0                                       ## Nummer des Ladevorgangs (Abbruch, wenn sie sich ändert)
+var _backt := {}                                     ## laufende Arbeiten im Hintergrund: Auftrag -> true
+var _halt := [false]                                 ## [true] = laufendes Backen beim nächsten Schritt abbrechen
 var _sonde: ReflectionProbe
 var _lichter: Array[Light3D] = []
 var _angebot := {}
@@ -66,13 +70,13 @@ static func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 ## Alle Mopeds aus dem Katalog, billigstes zuerst
 static func katalog() -> Array:
 	var ids: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys(); ids.sort_custom(func(a: String, b: String) -> bool:
-		var x := int(Game.catalog.bikes[a].get("price", 0)); var y := int(Game.catalog.bikes[b].get("price", 0)); return x < y or x == y and a < b)
+		var x := int(Wirt.moped_neu(a)); var y := int(Wirt.moped_neu(b)); return x < y or x == y and a < b)
 	return ids
 func geladen() -> bool: return _da
 func fertig() -> bool: return _da and not _laeuft
 func slots() -> Array:
 	var L := []
-	for i in plaetze.size(): var p := plaetze[i]; L.append({id = p.id, name = str(Game.catalog.bikes[p.id].name), preis = int(Game.catalog.bikes[p.id].get("price", 0)), da = _gibt(p.id), platz = i, pos = to_global(p.pos), gross = p.gross})
+	for i in plaetze.size(): var p := plaetze[i]; L.append({id = p.id, name = str(Game.catalog.bikes[p.id].name), preis = int(Wirt.moped_neu(p.id)), da = _gibt(p.id), platz = i, pos = to_global(p.pos), gross = p.gross})
 	return L
 func _platz(id: String) -> Dictionary:
 	for p in plaetze: if p.id == id: return p
@@ -139,8 +143,12 @@ func _laden() -> void:
 	if nr != _lauf: return
 	_da = true; _laeuft = false; _sonde.visible = str(get_meta("stufe", "hoch")) != "niedrig"; _spiegeln(); ready_to_show.emit()
 
+## Das Spiel wird geschlossen (oder die Stadt abgebaut), während im Hintergrund gebacken wird: abbrechen und einsammeln. Einfach warten geht nicht, siehe core/faeden.gd
+func _exit_tree() -> void:
+	_lauf += 1; _halt[0] = true; for k: int in _backt: Faeden.warte(k)
+	_backt.clear()
 func _raeumen() -> void:
-	_lauf += 1; _laeuft = false; _da = false; _vor_weg()
+	_lauf += 1; _laeuft = false; _da = false; _halt[0] = true; _halt = [false]; _vor_weg()
 	for p in plaetze:
 		p.da = false
 		if is_instance_valid(p.mi): (p.mi as Node).queue_free()
@@ -172,10 +180,10 @@ func _netz(id: String, mit_wand := false) -> Dictionary:
 	var teile := _sammeln(v, v.global_transform.affine_inverse()); var st := teile.size()
 	var auf := {}
 	if mit_wand and v.get("kn") is Dictionary: auf = _wandteile(v)
-	var erg := {}; var k := WorkerThreadPool.add_task(func() -> void: erg.netz = _backen(teile, true); if not auf.is_empty(): erg.wand = _backen(auf, true))
+	var erg := {}; var k := WorkerThreadPool.add_task(_backe.bind(teile, auf, erg, _halt), false, "Moped fuer den Laden"); _backt[k] = true
 	while not WorkerThreadPool.is_task_completed(k): await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(k); v.queue_free()
-	if st == 0 or erg.netz == null: return {}
+	_backt.erase(k); WorkerThreadPool.wait_for_task_completion(k); v.queue_free()
+	if st == 0 or erg.get("netz") == null: return {}
 	var n := {mesh = erg.netz, mats = teile.keys(), lack = [], teil = [], id = q}
 	for i in n.mats.size():
 		for m: String in ["lack", "teil"]: if v.mats.get(m) == n.mats[i]: n[m].append(i)
@@ -196,18 +204,22 @@ static func _sammeln(v: Node3D, inv: Transform3D) -> Dictionary:
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i); if m: (d.get_or_add(m, []) as Array).append([mi.mesh, i, inv * mi.global_transform])
 	return d
-static func _backen(d: Dictionary, lod: bool) -> ArrayMesh:
+static func _backe(teile: Dictionary, auf: Dictionary, erg: Dictionary, halt: Array) -> void:
+	erg.netz = _backen(teile, true, halt); if not auf.is_empty(): erg.wand = _backen(auf, true, halt)
+static func _backen(d: Dictionary, lod: bool, halt := [false]) -> ArrayMesh:
 	var im := ImporterMesh.new()
 	for m in d:
 		var st := SurfaceTool.new()
-		for q in d[m]: st.append_from(q[0], q[1], q[2])
+		for q in d[m]:
+			if halt[0]: return null
+			st.append_from(q[0], q[1], q[2])
 		var a := st.commit_to_arrays(); if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null: continue
 		var art := 0; var z: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()          # Zusatzwerte (CUSTOM) brauchen ihr Format, sonst nimmt die Grafikkarte die ganze Flaeche nicht an
 		for k in 4:
 			var c: Variant = a[Mesh.ARRAY_CUSTOM0 + k]; if c is PackedFloat32Array: art |= (Mesh.ARRAY_CUSTOM_R_FLOAT + clampi(c.size() / maxi(z, 1), 1, 4) - 1) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + k * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 			elif c is PackedByteArray: art |= (Mesh.ARRAY_CUSTOM_RGBA8_UNORM if c.size() == z * 4 else Mesh.ARRAY_CUSTOM_RGBA_HALF) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + k * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m, "", art)
-	if im.get_surface_count() == 0: return null
+	if im.get_surface_count() == 0 or halt[0]: return null
 	if lod: im.generate_lods(60.0, 25.0, [])
 	return im.get_mesh()
 func _stelle(n: Dictionary, an: Node3D, t: Transform3D, ersatz := {}) -> MeshInstance3D:
@@ -300,13 +312,13 @@ static func schriftart(fett := 700) -> Font:
 	for f: String in ["res://assets/fonts/Inter-%s.ttf" % ("Bold" if fett > 600 else "Medium"), "res://assets/fonts/Inter.ttf"]: if ResourceLoader.exists(f): return load(f)
 	var s := SystemFont.new(); s.font_names = PackedStringArray(["Inter", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"]); s.font_weight = fett; return s
 func _karte(id: String) -> Control:
-	var B: Dictionary = Game.catalog.bikes[id]; var c := ColorRect.new(); c.size = Vector2(512, 360); c.color = Color("#f4f1ea"); var da := _gibt(id); var D: Dictionary = B.get("daten", {}); var preis := int(B.get("price", 0)); var mein: bool = (Game.state.get("bikes", {}) as Dictionary).has(id); var an: bool = _angebot.has(id) and not mein
+	var B: Dictionary = Game.catalog.bikes[id]; var c := ColorRect.new(); c.size = Vector2(512, 360); c.color = Color("#f4f1ea"); var da := _gibt(id); var D: Dictionary = B.get("daten", {}); var preis := int(Wirt.moped_neu(id)); var mein: bool = (Game.state.get("bikes", {}) as Dictionary).has(id); var an: bool = _angebot.has(id) and not mein
 	var streif := ColorRect.new(); streif.color = Color("#17191c"); streif.size = Vector2(512, 104); c.add_child(streif); var rand := ColorRect.new(); rand.color = Color("#ff6a1a") if not an else Color("#d3261c"); rand.position = Vector2(0, 104); rand.size = Vector2(512, 9); c.add_child(rand)
 	var f := func(t: String, x: float, y: float, w: float, g: int, fa: String, fett := 700, rechts := false) -> Label:
 		var l := Label.new(); var fo := schriftart(fett); while g > 12 and fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x > w: g -= 1
 		l.text = t; l.position = Vector2(x, y); l.size = Vector2(w, g * 1.3); l.clip_text = false; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if rechts else HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_font_override("font", fo); l.add_theme_font_size_override("font_size", g); l.add_theme_color_override("font_color", Color(fa)); c.add_child(l); return l
 	f.call(str(B.name), 26, 22, 360, 44, "#ffffff", 800); f.call(str(int(B.get("year", 0))), 386, 34, 100, 30, "#ffb27a", 700, true)
-	f.call("%s PS   ·   %d Gänge   ·   %s kg" % [str(D.get("ps", "")).replace(".", ","), int(D.get("gaenge", 0)), str(D.get("gewicht", "")).replace(".", ",")], 26, 132, 460, 25, "#3a3f45", 600)
+	f.call("%s PS   ·   %s   ·   %s kg" % [str(D.get("ps", "")).replace(".", ","), "%d Gänge" % int(D.get("gaenge", 0)) if int(D.get("gaenge", 0)) > 0 else "Elektro", str(D.get("gewicht", "")).replace(".", ",")], 26, 132, 460, 25, "#3a3f45", 600)
 	var plus: Array = B.get("plus", []); if not plus.is_empty(): f.call(str(plus[0]), 26, 170, 460, 23, "#6a6f75", 500)
 	if not da: f.call("Demnächst", 26, 228, 460, 72, "#ff6a1a", 800); return c
 	if mein: f.call("Gehört dir", 26, 232, 460, 66, "#2f7d4a", 800); return c

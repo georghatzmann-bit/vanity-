@@ -84,7 +84,7 @@ var _extern: Array[Dictionary] = []
 var _warten := 0.0                             ## vor dem Versteck warten
 var _ergebnis := {}
 var _blick := {}                               ## diese Begegnung: routine = halten sie auch ohne Fahrfehler an?
-var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t := 0.0; var _nah_t := 0.0; var _grund := {}; var _unfall := {}; var _hoert := false; var _spruenge := -1; var _fi := 0; var _tipp := false; var _einsam := 0.0; var _anz := 0.0
+var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t := 0.0; var _nah_t := 0.0; var _grund := {}; var _unfall := {}; var _hoert := false; var _beinah: Array[Dictionary] = []; var _fi := 0; var _tipp := false; var _einsam := 0.0; var _anz := 0.0
 var _spruch := false
 var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
 
@@ -172,7 +172,7 @@ func sieht_es(w: Wagen, b: Node3D) -> bool:
 func _wahrnehmen(b: Node3D, dt: float) -> void:
 	sieht = false; _ruhe = maxf(0.0, _ruhe - dt); _mahn_t = maxf(0.0, _mahn_t - dt); _zustand_t += dt
 	if b == null or haerte == "aus":
-		_extern.clear(); _unfall = {}; _mahnungen = 0
+		_extern.clear(); _unfall = {}; _beinah.clear(); _mahnungen = 0
 		if verdacht > 0.0 or _spruch or _anz > 0.0: verdacht = 0.0; akte.clear(); _spruch = false; _zeig(0.0)
 		if phase == Ph.STREIFE: _zustand("ruhe")
 		return
@@ -190,10 +190,10 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	if ausser_sicht > BLICK_NEU and phase == Ph.STREIFE: _blick.clear(); _nah_t = 0.0
 	if zustand == "verloren" and _zustand_t > 5.0: _zustand("ruhe")
 	_wm = _wm + absf(st.speed) * dt if st.wheelie else 0.0
-	_unfallwache(m, tempo, dt)
+	_unfallwache(m, tempo, dt); _beinahe(m, ve, dt)
 	if phase == Ph.STREIFE and hoerbar > 150.0 and verdacht <= 0.0 and _extern.is_empty(): _zeig(0.0); return         # niemand in der Naehe: nichts zu rechnen
 	# Verstoesse laufend mitrechnen (die Zeitfilter brauchen das), gewertet wird nur Gesehenes
-	ctx = netz.kontext(m, ve.normalized() if tempo > 2.0 else Vector2.ZERO); _fahrkontext(st, tempo)
+	ctx = netz.kontext(m, ve.normalized() if tempo > 2.0 else Vector2.ZERO); _fahrkontext(st)
 	_limit_alt = [maxf(float(ctx.limit) if ctx.limit > 0.0 else 0.0, _limit_alt[0] - 6.0 * dt), 0.0]                 # hinter dem Schild noch etwas ausrollen lassen
 	var c := {limit = maxf(ctx.limit, _limit_alt[0]) if ctx.limit > 0.0 else 0.0, nacht = _nacht, strasse = ctx.strasse, gehweg = ctx.gehweg, gegenrichtung = ctx.gegenrichtung, gegenspur = ctx.gegenspur, wiese = ctx.wiese, wheelie_meter = _wm, dt = dt, schonfrist = haerte != "hart"}
 	var liste: Array = Z.verstoss(st, c)
@@ -239,18 +239,30 @@ func _zeig(z: float) -> void:
 	if z > 0.0 or _anz > 0.0: Events.police_seen.emit(z)
 	_anz = z
 
-## Gegenspur und Wiese (Spurnetz vom Verkehr, Untergrund vom Moped), Fussgaenger, die zur Seite springen mussten
-func _fahrkontext(st: RefCounted, tempo: float) -> void:
+## Gegenspur und Wiese (Spurnetz vom Verkehr, Untergrund vom Moped)
+func _fahrkontext(st: RefCounted) -> void:
 	ctx.gegenspur = false; ctx.wiese = not ctx.strasse and not ctx.gehweg and not ctx.feld and str(st.surface_r) in ["grass", "forest"] and bool(st.contact_r)
 	if _leben == null: _leben = get_parent()
 	if _leben == null: return
 	var v: Object = _leben.get("verkehr")
 	if v and v.get("_ich") != null: ctx.gegenspur = float(v._ich.falsch) > 0.1
-	var pa: Object = _leben.get("passanten")
-	if pa and pa.get("statistik") is Dictionary:
-		var n := int(pa.statistik.get("spruenge", 0))
-		if _spruenge >= 0 and n > _spruenge and tempo > 3.0: melden("gefaehrdet", "Fast jemanden angefahren", 2)
-		_spruenge = n
+
+## Ein Fussgaenger springt gerade zur Seite. Das zaehlt nur, wenn der Spieler selbst auf ihn zufaehrt (kein Auto, kein Mitspieler) UND danach wirklich knapp dort vorbeikommt, wo der Fussgaenger stand.
+## Wer steht, bremst, ausweicht oder nur um die Kurve faehrt, hat nichts falsch gemacht.
+const SPRUNG_KNAPP := 0.95; const SPRUNG_ZEIT := 1.8       # m neben der Mitte des Mopeds (Lenker und Schulter brauchen schon 0,6); s
+func _gesprungen() -> void:
+	var l := get_parent(); var v: Object = l.get("verkehr") if l else null; var pa: Object = l.get("passanten") if l else null
+	if v == null or pa == null or v.raeder.is_empty() or v.hindernisse.is_empty() or not v.raeder[0].ich: return
+	var h: Array = v.hindernisse[0]                              # erstes Hindernis = erstes Moped = der Spieler
+	for f: RefCounted in pa.leute:
+		if f.st == pa.SPRUNG and f.t == 0.0 and pa._nah_dran(f.spr_v, h[0], h[1], 1.25, float(h[3]) - f.p.y) != Vector2.ZERO: _beinah.append({ort = f.spr_v, t = SPRUNG_ZEIT})
+func _beinahe(m: Vector2, ve: Vector2, dt: float) -> void:
+	var i := _beinah.size() - 1
+	while i >= 0:
+		var x := _beinah[i]; x.t = float(x.t) - dt; var knapp := ve.length() > 3.0 and Geometry2D.get_closest_point_to_segment(x.ort, m - ve * dt, m).distance_to(x.ort) < SPRUNG_KNAPP
+		if knapp: melden("gefaehrdet", "Fast jemanden angefahren", 2)
+		if knapp or float(x.t) <= 0.0: _beinah.remove_at(i)
+		i -= 1
 
 ## Nach einem Rempler anhalten ist in Ordnung. Wer wegfaehrt, faellt spaeter mit Fahrerflucht auf.
 func _unfallwache(m: Vector2, tempo: float, dt: float) -> void:
@@ -308,6 +320,7 @@ func _vorfall(art: String, _w: RefCounted) -> void:
 ## Verstoss von aussen (Blitzer, Rempler). Zaehlt, falls in den naechsten Augenblicken eine Streife hinschaut (oder es hoert).
 func melden(id: String, text: String, schwere := 2, wert := 0.0, mehr := {}) -> void:
 	if haerte == "aus" or phase == Ph.KONTROLLE: return
+	if id == "fussgaenger": _gesprungen(); return                # erst pruefen, wer schuld war
 	var v := {id = id, text = text, schwere = schwere, sicht = 60.0, wert = wert, t = 0.8}; v.merge(mehr); _extern.append(v)
 	if id == "rempler" and _unfall.is_empty() and Game.player and is_instance_valid(Game.player): _unfall = {ort = _ort(Game.player), t = 0.0, halt = 0.0}
 
@@ -345,7 +358,7 @@ func _verfolgen() -> void:
 
 ## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
 func _ende() -> void:
-	var war := phase != Ph.STREIFE; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _stufe(0)
+	var war := phase != Ph.STREIFE; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _beinah.clear(); _stufe(0)
 	for w in wagen: _signal(w, false, false); w.folge = {}; w.stil = Wagen.STIL.streife; w.tempo_max = 99.0; w.set_meta("auftrag", "streife"); w.set_meta("vorrat", PackedInt64Array())
 	_erster = null; _ruhe = 12.0 if war else _ruhe
 	if war: _neu(Ph.STREIFE)

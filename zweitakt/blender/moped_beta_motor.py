@@ -138,26 +138,35 @@ def _rohrs(s0,s1,n,ds):
 def _dreck(V,N=None):
     """Schmutz: unten und vorn am Bogen dunkel"""
     x=AB.weg(V);c=np.stack([np.interp(x,AB.L,AB.c[:,k]) for k in range(3)],1);n=V-c;n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9;return np.clip(.24-.42*n[:,2]+.22*np.clip((430-V[:,2])/130,0,1)+.10*np.sin(V[:,0]*.07+V[:,1]*.05)*np.sin(V[:,2]*.09),.06,.92)
+def _russ(V,N=None):
+    """eingebrannter Ruß und Öl: wolkig über den ganzen Auspuff, unten dichter, über 0,5 fast schwarz"""
+    x=AB.weg(V);c=np.stack([np.interp(x,AB.L,AB.c[:,k]) for k in range(3)],1);n=V-c;n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9;return np.clip(.52-.18*n[:,2]+.17*np.sin(V[:,0]*.052+V[:,1]*.031+.8)*np.sin(V[:,2]*.061+V[:,1]*.027)+.06*np.sin(V[:,1]*.13+V[:,2]*.17),.20,.95)
+def _anlauf(lo,hi,J=(),k=.34):
+    """bronzener Anlauf, zu den Nähten J (Weg in mm) hin rostiger"""
+    f=_rost(lo,hi)
+    def g(V):x=AB.weg(V);return np.clip(f(V)+(k*np.exp(-(np.min(np.abs(x[:,None]-V3(J)[None]),1)/11.)**2) if len(J) else 0),0,.95)
+    return g
 def _rost(lo,hi):return lambda V:np.clip(lo+(hi-lo)*(.5+.5*np.sin(V[:,0]*.055+1.3)*np.sin(V[:,1]*.047+V[:,2]*.06))+.05*np.sin(V[:,0]*.31+V[:,2]*.27),0,.8)
 KN=AS[0]-6.
 def kruemmer():
-    """Bogen vorn herum: dunkelbraun-anthrazit mit etwas Rost, eine Längsnaht, Schelle am Zylinder; geht glatt in den Kegel über"""
-    p=P((_rohrs(0,KN,24,13.),'grauguss',dict(b=_rost(.24,.62),oel=lambda V,N=None:np.clip(_dreck(V)+.22,0,.95))))
+    """Bogen vorn herum: fast schwarz verbrannt, eine Längsnaht mit etwas Rost, Schelle am Zylinder; geht glatt in den Kegel über"""
+    p=P((_rohrs(0,KN,24,13.),'bruenier',dict(b=None,oel=lambda V,N=None:np.clip(_russ(V)-.10,0,.9))))
     p.add(ext(rund([(-31,-15),(31,-15),(31,15),(-31,15)],9,20),0,7,1,[circle(13,20)],k=1).xf(aim(ZQ,(1,0,0))@rotm((0,0,1),0),AUS+ZQ*1),'stahl')
-    x=np.linspace(40,KN,44);p.add(T.naht(V3([AB.lage(t,205,ar(t)+.1)[0] for t in x]),1.1,5,.3,8.),'grauguss',.5);return p
+    x=np.linspace(40,KN,44);p.add(T.naht(V3([AB.lage(t,205,ar(t)+.1)[0] for t in x]),1.1,5,.3,8.),'grauguss',dict(b=.9,oel=.30));return p
 def flachring(x,b=3.4,h=.9,n=44):
     r=ar(x);return rev([(r-.8,-b),(r+h*.4,-b),(r+h,-b*.5),(r+h,b*.5),(r+h*.4,b),(r-.8,b)],n).xf(AB.M(x),AB.p(x))
 def bauch():
-    """Resonanzkörper aus Rohstahl, unten verschmutzt, drei flache Ringe in der Mitte; Rohr innen am Rahmen vorbei zum kurzen mattschwarzen Endtopf"""
-    J=[AS[1]+6,(AS[1]+AS[2])/2+8,AS[2]+18];p=P();dk=dict(b=_rost(.0,.16),oel=_dreck)
-    p.add(_rohrs(KN-3,J[0],36,11.),'grauguss',dk);p.add(_rohrs(J[0],J[2],36,11.),'heiss',dict(b=lambda V:.02+0*V[:,0],oel=lambda V,N=None:np.clip(_dreck(V)*.8,0,.7)));p.add(_rohrs(J[2],AS[4]+30,34,10.),'grauguss',dict(b=_rost(.0,.18),oel=lambda V,N=None:np.clip(_dreck(V)+.16*(V[:,1]<120),0,.9)));p.add(_rohrs(AS[4]+28,AB.l-4,16,14.),'bruenier')
-    for x in J:p.add(flachring(x),'heiss',dict(b=.06,oel=.30))
-    x=np.linspace(KN+20,AS[4]-10,44);p.add(T.naht(V3([AB.lage(t,165,ar(t)+.1)[0] for t in x]),1.3,5,.3,8.),'grauguss',.12)
+    """Resonanzkörper dunkel anthrazitbraun verbrannt mit bronzenem Anlauf, Rost an den Nähten, drei flache Ringe in der Mitte; Rohr innen am Rahmen vorbei zum kurzen mattschwarzen Endtopf"""
+    J=[AS[1]+6,(AS[1]+AS[2])/2+8,AS[2]+18];p=P();dk=dict(b=_anlauf(.22,.55,[KN,J[0]]),oel=_russ)
+    p.add(_rohrs(KN-3,J[0],36,11.),'grauguss',dk);p.add(_rohrs(J[0],J[2],36,11.),'heiss',dict(b=lambda V:_rost(.42,.58)(V),oel=lambda V,N=None:np.clip(_russ(V)+.12,.46,.9)));p.add(_rohrs(J[2],AS[4]+30,34,10.),'grauguss',dict(b=_anlauf(.30,.62,[J[2],AS[4]+12]),oel=lambda V,N=None:np.clip(_russ(V)-.04,.2,.9)));p.add(_rohrs(AS[4]+28,AB.l-4,16,14.),'bruenier')
+    for x in J:p.add(flachring(x,n=40),'grauguss',dict(b=.85,oel=.30))
+    p.add(flachring(KN,1.6,1.0,26),'grauguss',dict(b=.9,oel=.34))
+    x=np.linspace(KN+20,AS[4]-10,44);p.add(T.naht(V3([AB.lage(t,165,ar(t)+.1)[0] for t in x]),1.3,5,.3,8.),'grauguss',dict(b=.9,oel=.28))
     # Gummilager zwischen Bauch und linkem/rechtem Rahmenrohr
-    a=V3([62,181,466]);q=AB.p(AS[1]);d=unit(a-q);e=q+d*(ar(AS[1])-2);p.add(tube([e,e+d*7],[13,11],18),'grauguss',dict(b=.1,oel=.4));p.add(tube([e+d*5,a],8.5,16),'gummi');p.add(rev([(12,-1.6),(12,1.6),(5,1.6)],18).xf(aim(d),e+d*7),'stahl')
+    a=V3([62,181,466]);q=AB.p(AS[1]);d=unit(a-q);e=q+d*(ar(AS[1])-2);p.add(tube([e,e+d*7],[13,11],18),'grauguss',dict(b=.5,oel=.5));p.add(tube([e+d*5,a],8.5,16),'gummi');p.add(rev([(12,-1.6),(12,1.6),(5,1.6)],18).xf(aim(d),e+d*7),'stahl')
     # Endtopf: glatt, mattschwarz, leicht kantig, ohne Schellen
     M=aim(ED,(1,0,0));L=float(np.linalg.norm(ET1-ET0));sec=lambda k,t:np.concatenate([superell(37.5*k,36.5*k,2.75,40),np.full((40,1),t)],1)
-    G=grid(np.stack([sec(.40,-9),sec(.46,-5),sec(.80,2),sec(.93,8),sec(1.0,16),sec(1.0,30),sec(.985,31.2),sec(.985,33),sec(1.0,34.2)]+[sec(1.0,t) for t in np.linspace(60,L-34,5)]+[sec(1.0,L-24),sec(.96,L-14),sec(.84,L-5),sec(.70,L-1),sec(.55,L)]),False,True);G=G if _vol(G)>0 else G.flip();p.add(G.xf(M,ET0),'plastik')
+    G=grid(np.stack([sec(.40,-9),sec(.46,-5),sec(.80,2),sec(.93,8),sec(1.0,16),sec(1.0,30),sec(.985,31.2),sec(.985,33),sec(1.0,34.2)]+[sec(1.0,t) for t in np.linspace(60,L-34,5)]+[sec(1.0,L-24),sec(.96,L-14),sec(.84,L-5),sec(.70,L-1),sec(.55,L)]),False,True);G=G if _vol(G)>0 else G.flip();p.add(G.xf(M,ET0),'kasten')
     p.add(rev([(21.4,L-.4),(18.4,L+1.2),(17.4,L+9),(16.2,L+9),(15.8,L),(15.8,L-60)],30).xf(M,ET0),'schwarz');p.add(rev([(15.9,L-60),(0,L-60)],24).xf(M,ET0),'gummi')
     for w in(20,200):c=ET0+ED*22+M@V3([37.4*math.cos(rad(w)),36.6*math.sin(rad(w)),0]);p+=bolt(5,8.6,2.6,typ='inbus',washer=False).xf(aim(M@V3([math.cos(rad(w)),math.sin(rad(w)),0])),c)
     # zwei Halter nach innen zum Heckrahmen

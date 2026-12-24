@@ -1,15 +1,15 @@
 extends "res://scripts/ui/schirm.gd"
 ## Hauptmenue ueber der laufenden Stadt.
 const Logo := preload("res://scripts/ui/logo.gd")
-var _logo: Control; var _liste: VBoxContainer; var _erkl: Label; var _links: VBoxContainer; var _karte: Control; var _platz: Control
+var _logo: Control; var _liste: VBoxContainer; var _erkl: Label; var _links: VBoxContainer; var _karte: Control; var _platz: Control; var _war_da := false
 func _init() -> void: super(); vorhang = 0.0
 func hinweise() -> Array: return [["rauf_runter", "Wählen"], ["ui_accept", "Öffnen"]]
 func bauen() -> void:
 	grundriss(); var r := B.reihe(40); r.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(r); _links = B.spalte(0); _links.custom_minimum_size.x = 640; r.add_child(_links); r.add_child(B.fuell())
 	_platz = B.luft(150, 520); _links.add_child(_platz); _logo = Logo.new(112, false); _platz.add_child(_logo); _links.add_child(B.fuell()); _liste = B.spalte(2); _links.add_child(_liste)
-	var da := Game.has_save(); var g := 42
+	var da := Game.has_save(); _war_da = da; var g := 42
 	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], _los.bind("continue_game"), "los", g)
-	_punkt("Neues Spiel", "Fang von vorne an: eine serienmäßige S51, 150 € und ganz Heimsheim.", _neu, "moped", g)
+	_punkt("Neues Spiel", "Fang von vorne an: dein Moped, 150 € und ganz Heimsheim.", _neu, "moped", g)
 	_punkt("Mehrspieler", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
 	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
 	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Anzeige.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
@@ -25,7 +25,9 @@ func auf(d: Dictionary) -> void:
 func logo_ort() -> Rect2: return Rect2(_logo.global_position, Vector2(_logo.weite, _logo.g) * _logo.scale.x)
 func logo_da() -> void: _logo.modulate.a = 1.0; _liste.modulate.a = 1.0; _staffel()
 func _staffel() -> void: Stil.staffel(_liste, Vector2(-34, 0), .035); for c: Control in [_erkl, _fuss, _karte]: if c: Stil.herein(c, Vector2(0, 12), .22)
-func wieder() -> void: _staffel()
+func wieder() -> void:
+	if Game.has_save() != _war_da: ui.show_menu.call_deferred(); return          # im Mehrspieler gerade ein Moped gewaehlt: jetzt gibt es "Weiterspielen"
+	_staffel()
 func fokus_start() -> Control: return _liste.get_child(0)
 func _moped() -> String: return str(Game.catalog.get("bikes", {}).get(Game.state.current, {}).get("name", "Moped"))
 func _moped_karte() -> Control:
@@ -36,8 +38,9 @@ func _moped_karte() -> Control:
 func _neu() -> void:
 	if Game.has_save(): ui.frage("Neu anfangen?", "Dein alter Spielstand wird überschrieben: Mopeds, Teile und Geld sind dann weg.", [["Ja, neu anfangen", "gefahr", _los.bind("start_new")], ["Lieber nicht", "normal", Callable()]])
 	else: _los("start_new")
-## Vor der allerersten Fahrt einmal kurz fragen, wie viel das Spiel helfen soll. Danach nie wieder
+## Neues Spiel oder Spielstand aus 0.1: erst "Welches Moped faehrst du in echt?". Vor der allerersten Fahrt einmal fragen, wie viel das Spiel helfen soll. Danach nie wieder
 func _los(sig: String) -> void:
-	if Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
+	if sig == "start_new" or Game.start_fehlt(): ui.oeffne("startwahl", {weiter = sig})
+	elif Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
 	else: ui.oeffne("fahrhilfe", {weiter = sig})
 func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])

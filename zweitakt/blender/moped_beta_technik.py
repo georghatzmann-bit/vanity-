@@ -186,7 +186,7 @@ _tn=unit((0,-.62,.78));TA=dict(o=V3([0,339,1127]),R=np.stack([V3([1.,0,0]),np.cr
 def blinker_(s,o,stiel):
     """Spindelblinker orange mit schwarzem Fuß: o = Mitte, Stiel aus Richtung Fahrzeug"""
     p=P();d=V3([s,0,0]);h=o[1]<0;t=np.linspace(-1,1,25);pr=[(16.5*(1-abs(x)**1.75)**.86 if abs(x)<1 else 0.,37.5*x) for x in t];g=rev(pr,28).xf(aim(d),V3(o),(1,1,1));m='plastik' if h else 'blinker'
-    if not h:g.UV=np.full((len(g.T),3,2),0.)+V3([.5/9,.52/30])
+    if not h:g.UV=np.full((len(g.T),3,2),0.)+V3([.5/9,.97/30])          # Rand des Prismas: dunkleres Orange
     p.add(g,m);p.add(rev([(5.2,-38),(7,-31),(11.4,-26),(12.8,-20.5),(11.4,-19)],20).xf(aim(d),V3(o)),'plastik');p.add(tube([V3(stiel),V3(o)-d*34],[7,5.6],14),'gummi');return p
 BVO=V3([150,396,1012]);BHO=V3([146,-845,962])
 # ================================================================ Bedienteile, Rasten, Ständer

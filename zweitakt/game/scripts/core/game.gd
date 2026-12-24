@@ -26,7 +26,7 @@ func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = 1.0, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
 		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "locker", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
-		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1}
+		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
 func new_state() -> Dictionary:
 	return {version = 1, money = 150, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
@@ -34,13 +34,43 @@ func new_state() -> Dictionary:
 func stock_config(bike: String) -> Dictionary:
 	var c := {bike = bike, parts = {}, colors = {}}
 	if catalog.has("bikes") and catalog.bikes.has(bike): c.parts = catalog.bikes[bike].stock.duplicate(); c.colors = catalog.bikes[bike].colors.duplicate()
+	if elektrisch(bike): c.akku = 1.0; c.fahrstufe = "sport"
 	return c
+## E Ride: Akku statt Tank, Fahrstufe statt Gang
+func elektrisch(bike: String) -> bool: return str((catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("antrieb", "")) == "elektro"
 
 ## Platzhalter ohne Spielstand (Menue): Module duerfen Game.state immer lesen; wird nie gespeichert.
 func leer() -> void: state = new_state(); state.frisch = true
 func has_save() -> bool: return not state.is_empty() and not state.get("frisch", false)
 func config() -> Dictionary: return state.bikes[state.current]
-func start_new() -> void: state = new_state(); save()
+## Neues Spiel. wahl = {moped = "schwalbe"} aus dem Bildschirm "Welches Moped faehrst du in echt?" (ui/startwahl.gd); leer = S51
+func start_new(wahl := {}) -> void:
+	state = new_state(); if not wahl.is_empty(): _startmoped(str(wahl.get("moped", "s51")), false)
+	else: state.start = {moped = "s51", schild = "klein", alt = false}; state.bikes.s51.original = ""
+	save()
+## Spielstand ohne Startmoped (aus 0.1): Es wurde noch nicht gefragt. Ohne Spielstand auch nicht
+func start_fehlt() -> bool: return not has_save() or not state.get("start") is Dictionary
+## Alter Spielstand: das gewaehlte Moped kommt geschenkt dazu (schon da: nur merken). Geht genau einmal, alles andere bleibt, wie es war
+func start_dazu(bike: String) -> bool:
+	if not has_save() or not start_fehlt() or not catalog.get("bikes", {}).has(bike): return false
+	_startmoped(bike, true); save(); return true
+## So steht das Startmoped da: Serie, dazu die Startteile aus dem Katalog (bikes.x.start.klein)
+func start_config(bike: String) -> Dictionary:
+	var c := stock_config(bike); var t: Variant = catalog.get("bikes", {}).get(bike, {}).get("start", {}); t = t.get("klein", {}).get("parts", {}) if t is Dictionary else {}
+	for slot: String in t: if c.parts.has(slot) and part(str(t[slot])).get("slot", "") == slot: c.parts[slot] = t[slot]
+	return c
+## Startmopeds sind Einzelstuecke: Feld original am Moped ("" = meins). Kein Haendler nimmt sie
+func ist_original(bike: String) -> bool: var c: Variant = state.get("bikes", {}).get(bike); return c is Dictionary and c.has("original")
+func original_von(bike: String) -> String: return "" if not ist_original(bike) else str(state.bikes[bike].original) if str(state.bikes[bike].original) != "" else str(settings.get("name", "Fahrer"))
+func _startmoped(id: String, alt: bool) -> void:
+	if not catalog.get("bikes", {}).has(id): id = "s51"
+	var recht: Script = load("res://scripts/law/zulassung.gd"); var schild: Script = load("res://scripts/law/kennzeichen.gd")
+	if alt: for b: String in state.bikes: recht.daten(b)                                   # wer schon angemeldet ist, bleibt es
+	else: state.bikes = {}; state.owned = {}; state.current = id
+	if not state.bikes.has(id):
+		var c := start_config(id); c.kennzeichen = {text = schild.neu("versicherung"), farbe = "blau"}; state.bikes[id] = c; state.owned[id] = {}
+		c.zulassung = {art = "versicherung", bis_tag = int(recht.tag()) - 1 + int(recht.TAGE.versicherung), eingetragen = [], letztes = c.kennzeichen.text}          # in echt ist es ja auch angemeldet
+	state.bikes[id].original = ""; state.start = {moped = id, schild = "klein", alt = alt}
 var fluechtig := false                     ## Selbsttest: nichts auf die Platte schreiben
 func save() -> void:
 	if not has_save() or fluechtig: return
@@ -156,10 +186,13 @@ func _heile(s: Dictionary) -> Dictionary:
 			if not serie.parts.has(k): c.parts.erase(k)
 			elif teile.get(c.parts[k], "") != k: c.parts[k] = serie.parts[k]          # Teil gibt es nicht (mehr): Serienteil
 		for k: String in ["setup", "design", "kennzeichen", "zulassung", "zustand", "pannen"]: if c.has(k) and not c[k] is Dictionary: c.erase(k)
+		if elektrisch(id): c.akku = clampf(float(c.akku), 0.0, 1.0) if _zahl(c.get("akku")) else 1.0; c.fahrstufe = str(c.get("fahrstufe")) if str(c.get("fahrstufe")) in ["eco", "sport", "race"] else "sport"
 	if s.bikes.is_empty(): s.bikes = n.bikes
 	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
 	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)
 	for id: String in s.bikes: if not s.owned.has(id): s.owned[id] = {}
+	for id: String in s.bikes: if s.bikes[id].has("original") and not s.bikes[id].original is String: s.bikes[id].erase("original")
+	if s.has("start") and not (s.start is Dictionary and catalog.bikes.has(s.start.get("moped"))): s.start = {moped = s.current, schild = "klein", alt = true}
 	s.erase("passenger"); for k: Variant in s.missions.keys(): if s.missions[k] is Dictionary and s.missions[k].keys() == ["laune"]: s.missions.erase(k)          # Reste aus 0.1, die niemand mehr liest
 	return s
 

@@ -97,7 +97,7 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | 
 $wege = @('d3d12'); try { Vulkan_bereitstellen; $wege = @('vulkan', 'd3d12') } catch { Hinweis "Software-Vulkan liess sich nicht einrichten: $_" }
 $lief = $false
 foreach ($weg in $wege) {
-    $bilder = "$Ergebnis\bilder_$weg"; $r = Spielen "fenster_$weg" "--rendering-driver $weg --windowed --resolution 960x540" "--selbsttest=$Fahrt --stufe=niedrig `"--bilder=$bilder`"" 1800 '' "$bilder\2_fahrt01.png"
+    $bilder = "$Ergebnis\bilder_$weg"; $r = Spielen "fenster_$weg" "--rendering-driver $weg --windowed --resolution 960x540" "--selbsttest=$Fahrt --stufe=niedrig --ohne-vorbereiten `"--bilder=$bilder`"" 1200 '' "$bilder\2_fahrt01.png"
     if ($r.text -notmatch '(?m)^Grafikart: (\w+), forward_plus') { Hinweis "Grafik ueber $weg kam auf diesem Rechner nicht hoch (Rueckgabe $($r.code))"; continue }
     # Das Spiel weicht selbst auf Direct3D 12 aus, wenn Vulkan nicht geht. Der Lauf zaehlt dann trotzdem, nur eben fuer den anderen Weg
     $art = $Matches[1]; $lief = $true; if ($art -ne $weg) { Hinweis "Vulkan ging auf diesem Rechner nicht, das Spiel ist von selbst auf $art ausgewichen" }

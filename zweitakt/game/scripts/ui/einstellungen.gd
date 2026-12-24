@@ -6,7 +6,7 @@ const STANDARD := {fps_grenze = 0, auto_shift = true, kupplung_echt = false, stu
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
 const REITER := ["Grafik", "Ton", "Steuerung", "Spiel", "Anzeige", "Kamera"]
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
-const HILFEN := [[1.0, "Leicht", "Das Moped hält sich fast von selbst. Du kippst beim Wheelie nicht nach hinten.", "gesicht"], [.6, "Normal", "Das Spiel hilft dir ein bisschen beim Balancieren. Umfallen kannst du trotzdem.", "moped"], [.1, "Profi", "Nichts hilft dir. Zu viel Gas = du liegst hinten drauf.", "pokal"]]
+const HILFEN := [[1.0, "Leicht", "Das Moped hält sich fast von selbst. Du kippst beim Wheelie nicht nach hinten.", "gesicht"], [.6, "Normal", "Das Spiel hilft dir ein bisschen beim Balancieren. Umfallen kannst du trotzdem.", "moped"], [.1, "Profi", "Nichts hilft dir. Mit einem starken Moped und zu viel Gas liegst du hinten drauf.", "pokal"]]
 const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
@@ -100,7 +100,7 @@ func _zeige(i: int) -> void:
 		2: _steuerung()
 		3:
 			_fremd = Game.fremde_runde(); _titel("Wie viel hilft dir das Spiel beim Fahren?"); _liste.add_child(hilfe_karten(func(v: Variant) -> void: S.assist = float(v); _merken = .6))
-			_wahl("schaltung", "Schalten", "", [["auto", "Automatik", "Die Gänge wechseln von selbst."], ["hand", "Von Hand", "Du wechselst die Gänge selbst: %s hoch, %s runter." % [Belegung.name_von("hoch", 0), Belegung.name_von("runter", 0)]], ["echt", "Wie in echt", "Von Hand und mit Kupplung (%s). Ohne Kupplung kratzt es oder der Motor geht aus." % Belegung.name_von("kupplung", 0)]], func(v: Variant) -> void: S.auto_shift = v == "auto"; S.kupplung_echt = v == "echt"; _merken = .6, "auto" if S.auto_shift else ("echt" if S.kupplung_echt else "hand"))
+			if not Game.elektrisch(str(Game.state.get("current", ""))): _wahl("schaltung", "Schalten", "", [["auto", "Automatik", "Die Gänge wechseln von selbst."], ["hand", "Von Hand", "Du wechselst die Gänge selbst: %s hoch, %s runter." % [Belegung.name_von("hoch", 0), Belegung.name_von("runter", 0)]], ["echt", "Wie in echt", "Von Hand und mit Kupplung (%s). Ohne Kupplung kratzt es oder der Motor geht aus." % Belegung.name_von("kupplung", 0)]], func(v: Variant) -> void: S.auto_shift = v == "auto"; S.kupplung_echt = v == "echt"; _merken = .6, "auto" if S.auto_shift else ("echt" if S.kupplung_echt else "hand"))
 			_titel("Was im Ort los ist")
 			_regel("polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife ermahnt dich erst und gibt bald auf."], ["normal", "Normal", "Die Streife bleibt länger an dir dran."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]])
 			_regel("verschleiss", "Teile gehen kaputt", [["aus", "Nie", "Dein Moped läuft immer."], ["locker", "Selten", "Ab und zu eine Kleinigkeit, zum Beispiel die Zündkerze."], ["realistisch", "Wie in echt", "Teile nutzen sich ab. Du musst dein Moped pflegen."]])
@@ -108,7 +108,7 @@ func _zeige(i: int) -> void:
 			_mehr("Tageszeit, Wetter und Tipps.")
 			_regel("tageszeit", "Tageszeit", [["laeuft", "Läuft weiter", "Es wird Abend, Nacht und wieder Morgen. Ein Tag dauert 48 Minuten."], ["morgen", "Immer Morgen", "Die Sonne steht tief, der Ort wacht auf."], ["mittag", "Immer Mittag", "Hell, beste Sicht."], ["abend", "Immer Abend", "Goldenes Licht."], ["nacht", "Immer Nacht", "Dunkel. Mach dein Licht an."]])
 			_regel("wetter", "Wetter", [["wechselt", "Wechselt", "Mal Sonne, mal Regen, wie es kommt."], ["klar", "Immer Sonne", "Trockene Straße, die Reifen halten gut."], ["wolkig", "Immer Wolken", "Bedeckt, aber trocken."], ["regen", "Immer Regen", "Nasse Straße. Du rutschst leichter weg."], ["nebel", "Immer Nebel", "Du siehst nicht weit."], ["gewitter", "Immer Gewitter", "Regen, Blitz und Donner."]])
-			_wahl("tipps", "Tipps", "", [["an", "An", "Du bekommst öfter einen Hinweis, was du tun kannst."], ["selten", "Nur selten", "Ab und zu kommt ein kleiner Hinweis."], ["aus", "Aus", "Keine Hinweise. Missionen stehen im Handy und auf der Karte."]])
+			_wahl("tipps", "Tipps", "", [["an", "An", "Du bekommst öfter einen Hinweis, was du tun kannst."], ["selten", "Nur selten", "Ab und zu kommt ein kleiner Hinweis."], ["aus", "Aus", "Keine Hinweise, auch nicht zu den Tasten. Die Tasten stehen unter Steuerung."]])
 			_werte_block("So spielst du", [["schwer", "Insgesamt"]]); _rechts.get_child(-1).get_child(0).add_child(Stil.label(("Du fährst gerade in der Runde von jemand anderem. Was ein Schloss hat, bestimmt er." if _fremd else "Alles hier kannst du jederzeit ändern, auch mitten in der Fahrt. Fährst du bei jemand anderem mit, gelten seine Regeln."), "text", Stil.TEXT2, true))
 		4:
 			_titel("Lesen und Sehen"); _wahl("ui_skala", "Größe der Anzeige", "Macht Schrift und Knöpfe überall größer oder kleiner.", [[.85, "Klein"], [1.0, "Normal"], [1.15, "Groß"], [1.3, "Sehr groß"]]); _an("untertitel", "Untertitel", "Zeigt als Text, was Leute zu dir sagen.")
@@ -194,8 +194,8 @@ func _steuerung() -> void:
 		if g[1] == GRUPPEN[0][1]: _mehr("Alle anderen Tasten.")
 		_titel(g[0]); for a: String in g[1]:
 			if not Eingabe.DEFAULT.has(a): continue
-			var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 6); var r := B.reihe(8); f.add_child(r); var l := Stil.label(str(Eingabe.NAMES.get(a, a)), "text"); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(l); r.set_meta("aktion", a)
-			for s in 3: var b := Belegung.new(a, s); b.accessibility_name = "%s, %s" % [Eingabe.NAMES.get(a, a), ["Taste", "zweite Taste", "Gamepad"][s]]; b.pressed.connect(_warten.bind(b)); r.add_child(b)
+			var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 6); var r := B.reihe(8); f.add_child(r); var l := Stil.label(Eingabe.name_fuer(a), "text"); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; r.add_child(l); r.set_meta("aktion", a)
+			for s in 3: var b := Belegung.new(a, s); b.accessibility_name = "%s, %s" % [Eingabe.name_fuer(a), ["Taste", "zweite Taste", "Gamepad"][s]]; b.pressed.connect(_warten.bind(b)); r.add_child(b)
 			_liste.add_child(f)
 	_titel("Alles auf Anfang"); _liste.add_child(B.aktion("Standard wiederherstellen", "Setzt alle Tasten zurück.", func() -> void: ui.frage("Tasten zurücksetzen?", "Deine eigene Belegung geht verloren.", [["Zurücksetzen", "gefahr", func() -> void: Eingabe.reset_keys(); _zeige(2)], ["Behalten", "normal", Callable()]]), "neu"))
 	var v := _kasten("Tasten ändern"); v.add_child(Stil.label("Feld auswählen, dann die neue Taste drücken. War sie schon vergeben, tauschen die beiden.", "text", Stil.TEXT2, true)); v.add_child(Stil.label("Esc bricht ab, Entf leert das Feld.", "text", Stil.TEXT2, true)); v.add_child(B.trenner()); v.add_child(Stil.label("Am Gamepad: Gang hoch und Gang runter zusammen drücken schaltet die Automatik an oder aus.", "text", Stil.TEXT2, true)); v.add_child(B.trenner()); var pads := Input.get_connected_joypads(); v.add_child(Stil.label("Gamepad", "hinweis")); v.add_child(Stil.label(Input.get_joy_name(pads[0]) if not pads.is_empty() else "Keins angeschlossen", "fett", null, true))
@@ -226,7 +226,7 @@ func _belege(b: Belegung, neu: String) -> void:
 				var k := x.find(neu); if k < 0: continue
 				if alt != "": x[k] = alt
 				else: x.remove_at(k)
-			if neu in Game.settings.keys.get(a, Eingabe.DEFAULT[a]): Game.settings.keys[a] = q[0] + q[1]; Events.toast.emit("Getauscht", "„%s“ hatte diese Taste schon." % Eingabe.NAMES.get(a, a), "info")
+			if neu in Game.settings.keys.get(a, Eingabe.DEFAULT[a]): Game.settings.keys[a] = q[0] + q[1]; Events.toast.emit("Getauscht", "„%s“ hatte diese Taste schon." % Eingabe.name_fuer(a), "info")
 		if i < l.size(): l[i] = neu
 		else: l.append(neu)
 	Game.settings.keys[b.aktion] = t[0] + t[1]; Game.save_settings(); Eingabe.setup(); _ende_warten(); for n in _liste.find_children("*", "Button", true, false): (n as Control).queue_redraw()

@@ -15,6 +15,7 @@ func setup(id: String, cfg: Dictionary) -> void:
 	# groesserer Vergaser, Resonanzbirne, wenig Verschleiss -> andere Fahne
 	var va := func(slot: String) -> String: var t: Dictionary = Game.part(str(tl.get(slot, ""))); return str(t.get("visual", "stock"))
 	qualm = 1.0 + float({"19": .12, "21": .22, "28": .4}.get(va.call("vergaser"), 0.0)) + float({"70": .12, "90": .25, "125": .35}.get(va.call("zylinder"), 0.0))
+	if id == "eride": qualm = 0.0                                            # Elektromotor: kein Auspuff, kein Rauch, keine Fehlzuendung
 	var v: Node = bike.get("visual"); if v and v.has_method("marker"):
 		for n: String in ["fx_exhaust", "fx_exhaust_l"]: var m: Node3D = v.marker(n); if m and (n == "fx_exhaust" or str(v.get("varianten").get("auspuff", "")) == "doppel"): _rohr.append(m)
 		_rak = v.marker("fx_duese") if str(va.call("extra")) == "duese" else v.marker("fx_rakete")
