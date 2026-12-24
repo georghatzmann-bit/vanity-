@@ -203,5 +203,15 @@ func abblende(tu: Callable, bleibt := false) -> void:
 ## Schnellreise: Moped an den Strassenrand stellen (waehrend es dunkel ist)
 func reise(ort: Vector2, richtung: Vector2) -> void:
 	schliesse_alle(); var p: Node3D = Game.player; if not is_instance_valid(p): return
-	p.teleport(Vector3(ort.x, Strecke.hoehe(ort) + .35, ort.y), atan2(-richtung.x, -richtung.y)); for i in 12: await get_tree().physics_frame
+	# steht am Halt eine Schranke, ein Zaun oder ein Auto, rueckt das Moped auf derselben Strasse ein Stueck weiter (sonst haengt es fest)
+	var q := ort; var r := richtung
+	for w: float in [0.0, 4.0, 8.0, -4.0, -8.0, 13.0, -13.0, 19.0, -19.0]:
+		if w != 0.0:
+			var h: Dictionary = Strecke.halt(ort + richtung * w, 12.0); if h.is_empty(): continue
+			q = h.ort; r = h.dir if (h.dir as Vector2).dot(richtung) >= 0.0 else -h.dir
+		p.teleport(Vector3(q.x, Strecke.hoehe(q) + .35, q.y), atan2(-r.x, -r.y)); for i in 12: await get_tree().physics_frame
+		if not is_instance_valid(p) or _platz_frei(p, q, r): return
+static func _platz_frei(p: Node3D, ort: Vector2, richtung: Vector2) -> bool:
+	var k := BoxShape3D.new(); k.size = Vector3(.9, .9, 3.4); var f := PhysicsShapeQueryParameters3D.new(); f.shape = k; f.collision_mask = 2 | 8; if p is CollisionObject3D: f.exclude = [p.get_rid()]
+	f.transform = Transform3D(Basis(Vector3.UP, atan2(-richtung.x, -richtung.y)), Vector3(ort.x, Strecke.hoehe(ort) + .85, ort.y)); return p.get_world_3d().direct_space_state.intersect_shape(f, 1).is_empty()
 func _hell() -> void: var t := Stil.zug(_schwarz); t.tween_property(_schwarz, "modulate:a", 0.0, .45).set_delay(.12); t.chain().tween_callback(_schwarz.hide)

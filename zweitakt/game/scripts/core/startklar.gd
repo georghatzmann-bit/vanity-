@@ -39,6 +39,10 @@ static func version() -> String: return str(ProjectSettings.get_setting("applica
 
 # ------------------------------------------------------------------ Protokoll
 static func protokoll() -> String: return ProjectSettings.globalize_path("user://logs")
+## Bisher uebersetzte Shader-Fassungen (Pipelines)
+static func shader() -> int:
+	var n := 0; for m: int in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]: n += int(Performance.get_monitor(m))
+	return n
 static func _hertz() -> float: var r := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen()); return r if r > 10.0 else 60.0          # manche Treiber melden Unsinn
 static func ordner() -> void: OS.shell_show_in_file_manager(protokoll().path_join("godot.log"))
 ## Rechnerdaten fuer Protokoll und "Angaben kopieren". Keine Namen, keine Pfade.
@@ -70,9 +74,10 @@ static func anfang() -> void:
 	print("\n".join(rechner())); if letztes_ende != "": print("Letztes Mal nicht sauber beendet (%s)" % letztes_ende)
 	ort("start")
 
+static var merker_immer := false          ## nur fuer dev/test_startklar.gd
 ## Merkt sich, wie weit das Spiel ist. "" = sauber beendet
 static func ort(o: String) -> void:
-	if selbsttest() or arg("--fenster"): return
+	if selbsttest() or arg("--fenster") or ohne_bild() and not merker_immer: return          # Pruefungen ohne Bild hinterlassen keinen Merker
 	if o == "":
 		if FileAccess.file_exists(MERKER): DirAccess.remove_absolute(ProjectSettings.globalize_path(MERKER))
 		return

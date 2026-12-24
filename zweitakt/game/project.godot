@@ -3,8 +3,8 @@ config_version=5
 [application]
 
 config/name="ZWEITAKT: HEIMSHEIM"
-config/version="0.1.0"
-config/version_anzeige="0.1 Testversion"
+config/version="0.1.1"
+config/version_anzeige="0.1.1 Testversion"
 config/icon="res://assets/ui/icon.png"
 run/main_scene="res://scenes/main.tscn"
 run/flush_stdout_on_print=true

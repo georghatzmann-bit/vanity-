@@ -71,13 +71,27 @@ func recover(b: RigidBody3D) -> void:
 			var d: Vector2 = r.dir; if d.dot(Vector2(-sin(yaw), -cos(yaw))) < 0.0: d = -d
 			var w: float = float(geo.map.roads[r.road].get("w", 5.0)); var side := Vector2(-d.y, d.x) * clampf(w * 0.24, 0.6, 2.2)
 			pos = Vector3(r.pos.x + side.x, pos.y, r.pos.y + side.y); yaw = atan2(-d.x, -d.y)
-	if b.is_inside_tree():
-		var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 4.0, pos - Vector3.UP * 30.0, 3); q.exclude = [b.get_rid()]
-		var sp: PhysicsDirectSpaceState3D = b.get_world_3d().direct_space_state
-		var h := sp.intersect_ray(q) if sp else {}
-		if not h.is_empty(): pos.y = h.position.y
-		elif geo and absf(pos.x) < 1536.0 and absf(pos.z) < 2048.0: pos.y = maxf(pos.y, geo.height(pos.x, pos.z))
+	pos = _boden_unter(b, pos, geo)
+	if not _platz_frei(b, pos, yaw):                      # Schranke, Zaun oder Auto genau hier: ein Stueck zurueck (oder vor), sonst klemmt das Moped und R hilft nicht
+		var vor := Vector3(-sin(yaw), 0, -cos(yaw))
+		for w: float in [-3.0, -5.0, 4.0, -8.0, 7.0, -12.0, 11.0]:
+			var o := _boden_unter(b, pos + vor * w, geo); if absf(o.y - pos.y) < 2.5 and _platz_frei(b, o, yaw): pos = o; break
 	var keep: Array = b._hist.duplicate(); b.teleport(pos, yaw); b._hist = keep.slice(0, 1); b._emit("respawned")
+
+func _boden_unter(b: RigidBody3D, pos: Vector3, geo: Node) -> Vector3:
+	if not b.is_inside_tree(): return pos
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 4.0, pos - Vector3.UP * 30.0, 3); q.exclude = [b.get_rid()]
+	var sp: PhysicsDirectSpaceState3D = b.get_world_3d().direct_space_state
+	var h := sp.intersect_ray(q) if sp else {}
+	if not h.is_empty(): pos.y = h.position.y
+	elif geo and absf(pos.x) < 1536.0 and absf(pos.z) < 2048.0: pos.y = maxf(pos.y, geo.height(pos.x, pos.z))
+	return pos
+## Passt das Moped mit Fahrer hier hin? (feste Dinge und Fahrzeuge, ohne Bordsteine)
+func _platz_frei(b: RigidBody3D, pos: Vector3, yaw: float) -> bool:
+	var sp: PhysicsDirectSpaceState3D = b.get_world_3d().direct_space_state if b.is_inside_tree() else null
+	if sp == null: return true
+	var k := BoxShape3D.new(); k.size = Vector3(.6, .9, 2.0); var q := PhysicsShapeQueryParameters3D.new(); q.shape = k; q.collision_mask = 2 | 8; q.exclude = [b.get_rid()]
+	q.transform = Transform3D(Basis(Vector3.UP, yaw), pos + Vector3.UP * .9); return sp.intersect_shape(q, 1).is_empty()
 
 func shake(b: Node, a: float) -> void:
 	if not mine(b): return

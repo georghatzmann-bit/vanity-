@@ -75,7 +75,7 @@ func _trupp_neu(art: String, o: Vector2, n: int) -> void:
 
 func _trupp(g: Trupp, dt: float, kam: Vector3, q: Vector2, tempo: float) -> void:
 	if g.ort.distance_to(Vector2(kam.x, kam.z)) > R + 30.0 or g.l.is_empty():
-		for t in g.l: _weg(t)
+		for t in g.l: _weg(t); t.trupp = null                    # sonst halten sich Trupp und Tiere gegenseitig fest und bleiben fuer immer im Speicher
 		trupps.erase(g); return
 	if not g.auf:
 		var weit := (7.0 + tempo * .9) if tempo > 1.0 else 2.2; var schreck := g.ort.distance_to(q) < weit

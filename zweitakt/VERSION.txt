@@ -1,2 +1,5 @@
-0.1.0
-Erste Testversion zum Ausprobieren. Bau 3.
+0.1.1
+Neu in 0.1.1:
+- Beim Zweirad-Händler sind jetzt alle Mopeds vollständig zu sehen.
+- Zurück auf die Straße (R) und Schnellreise setzen dich nicht mehr in eine Schranke oder einen Zaun.
+- Bergab mit vollem Lenkeinschlag kippt das Moped nicht mehr so leicht um.

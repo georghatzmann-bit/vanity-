@@ -202,7 +202,11 @@ static func _backen(d: Dictionary, lod: bool) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		for q in d[m]: st.append_from(q[0], q[1], q[2])
 		var a := st.commit_to_arrays(); if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null: continue
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m)
+		var art := 0; var z: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()          # Zusatzwerte (CUSTOM) brauchen ihr Format, sonst nimmt die Grafikkarte die ganze Flaeche nicht an
+		for k in 4:
+			var c: Variant = a[Mesh.ARRAY_CUSTOM0 + k]; if c is PackedFloat32Array: art |= (Mesh.ARRAY_CUSTOM_R_FLOAT + clampi(c.size() / maxi(z, 1), 1, 4) - 1) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + k * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+			elif c is PackedByteArray: art |= (Mesh.ARRAY_CUSTOM_RGBA8_UNORM if c.size() == z * 4 else Mesh.ARRAY_CUSTOM_RGBA_HALF) << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + k * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m, "", art)
 	if im.get_surface_count() == 0: return null
 	if lod: im.generate_lods(60.0, 25.0, [])
 	return im.get_mesh()

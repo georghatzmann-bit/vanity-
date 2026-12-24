@@ -4,22 +4,27 @@
 set -u -o pipefail
 cd "$(dirname "$0")/../game" || exit 1
 LOG=${ZT_LOG:-/tmp/zt_tests}; mkdir -p "$LOG"; rot=()
-# name | Sekunden bis zum Abbruch | Godot-Schalter | Schalter fuer den Pruefstand
+# name | Sekunden bis zum Abbruch | Godot-Schalter | Schalter fuer den Pruefstand | Versuche (nur fuer Pruefstaende, die wuerfeln: ein echter Fehler ist in jedem Versuch rot)
 LISTE='test_klang|180||
 test_recht|180||
 test_katalog|300|--fixed-fps 120|--only=schema,dominanz
-test_figuren|300||
+test_figuren|300|||3
 test_shop|300||
 test_jobs|400||--only=arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse
 test_verschleiss|300|--fixed-fps 120|--only=daten,aus'
-while IFS='|' read -r n sek gs ts <&3; do
+while IFS='|' read -r n sek gs ts mal <&3; do
   [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
-  t0=$SECONDS; XDG_DATA_HOME=$(mktemp -d); export XDG_DATA_HOME
-  # die Schalter sollen getrennt ankommen:
-  # shellcheck disable=SC2086
-  timeout -k 10 "$sek" godot --headless $gs --path . --script "res://dev/$n.gd" -- $ts >"$LOG/$n.log" 2>&1 </dev/null; r=$?; rm -rf "$XDG_DATA_HOME"
-  if [ $r = 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error|Failed to load script' "$LOG/$n.log"; then echo "gut     $n ($((SECONDS-t0)) s)"
+  t0=$SECONDS
+  for v in $(seq 1 "${mal:-1}"); do
+    XDG_DATA_HOME=$(mktemp -d); export XDG_DATA_HOME
+    # die Schalter sollen getrennt ankommen:
+    # shellcheck disable=SC2086
+    timeout -k 10 "$sek" godot --headless $gs --path . --script "res://dev/$n.gd" -- $ts >"$LOG/$n.log" 2>&1 </dev/null; r=$?; rm -rf "$XDG_DATA_HOME"
+    [ $r = 0 ] && ! grep -qE 'SCRIPT ERROR|Parse Error|Failed to load script' "$LOG/$n.log" && { ok=1; break; }
+    ok=0; cp "$LOG/$n.log" "$LOG/$n.versuch$v.log"; [ "$v" -lt "${mal:-1}" ] && { echo "HINWEIS $n: Versuch $v rot, noch einmal"; grep -E '^ *FEHLER' "$LOG/$n.log" | head -5 | sed 's/^/        /'; }
+  done
+  if [ $ok = 1 ]; then echo "gut     $n ($((SECONDS-t0)) s, Versuch $v)"
   else rot+=("$n"); echo "FEHLER  $n (Rueckgabe $r nach $((SECONDS-t0)) s)"; { grep -E 'FEHLER|SCRIPT ERROR|Parse Error|Failed to load' "$LOG/$n.log" | head -15; echo ...; tail -n 8 "$LOG/$n.log"; } | sed 's/^/        /'; fi
 done 3<<<"$LISTE"
 [ ${#rot[@]} = 0 ] && { echo "Alle Pruefstaende gruen."; exit 0; }

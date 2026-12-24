@@ -921,7 +921,8 @@ func _balance(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, phid: f
 		var rho := y / (1.0 + sqrt(1.0 - y * y))
 		var tl := clampf(-_axf.dot(wf.cn), -0.9, 0.9)
 		var ky := rho - CAMBER * tl / sqrt(1.0 - tl * tl) / (2.0 * wf.mu) * clampf(v * 0.4, 0.0, 1.0)
-		var vc := wf.vel; var bf := atan2(vc.dot(Vector3(-fl.z, 0, fl.x)), maxf(absf(vc.dot(fl)), 1.0)) * signf(vf)
+		var fn := ground_n.cross(X); fn = fn.normalized() if fn.length_squared() > 0.01 else fl      # Radspur in der Strassenebene: am Gefaelle zeigt ein schraeges Rad sonst neben die Kurve
+		var vc := wf.vel; var bf := atan2(vc.dot(fn.cross(ground_n)), maxf(absf(vc.dot(fn)), 1.0)) * signf(vf)
 		var dyn := (bf + clampf(ky, -0.9, 0.9) * ALPHA_P) * cos(phi) * 1.05
 		var kin := atan(L * G * tan(_phi_t) * clampf(absf(_in_steer) * 5.0, 0.0, 1.0) / maxf(v * v, 0.8)) if v > 0.8 else _in_steer * 0.6
 		if v < 0.8: kin = lerpf(_in_steer * 0.62, kin, v / 0.8)

@@ -56,7 +56,8 @@ func _start() -> void:
 		if n and n.has_method("build"): await n.build(world)
 	mod.net = _mk("net")
 	Events.graphics_changed.emit(Game.settings.preset)
-	await _aufwaermen()
+	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
+	else: get_viewport().disable_3d = false
 	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)
 
@@ -64,18 +65,20 @@ func _start() -> void:
 ## dann ein paar Blicke in die Stadt: So laeuft der Balken weiter, statt dass das Bild steht.
 const BLICKE := [["Marktplatz", Vector3(-20, 9, 960), Vector3(-56, 11, 894)], ["McDonald's", Vector3(540, 7, -1150), Vector3(489, 4, -1212)], ["Finkenweg", Vector3(-240, 3, 1262), Vector3(-275, 2, 1236)]]
 func _aufwaermen() -> void:
-	var t := Time.get_ticks_msec(); var teile: Array = world.sys.values().filter(func(n: Node) -> bool: return n is Node3D and n.visible); var n := teile.size() + BLICKE.size() + 1; var i := 0; var u := t; var zeiten := PackedStringArray()
+	var t := Time.get_ticks_msec(); var teile: Array = world.sys.values().filter(func(n: Node) -> bool: return n is Node3D and n.visible); var n := teile.size() + BLICKE.size() + 1; var i := 0; var u := [t]
+	var notiz := func(was: String) -> void: print("[Grafik] %s %d ms, Videospeicher %d MB (Bilder %d, Netze %d), Shader %d" % [was, Time.get_ticks_msec() - u[0], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Startklar.shader()]); u[0] = Time.get_ticks_msec()          # sofort ins Protokoll: nach einem Absturz sieht man, wobei es passiert ist
+	notiz.call("vorher")
 	for s: Node3D in teile: s.visible = false
 	_menu_cam.look_at_from_position(BLICKE[0][1] + Vector3.UP * Geo.height(BLICKE[0][1].x, BLICKE[0][1].z), BLICKE[0][2] + Vector3.UP * Geo.height(BLICKE[0][2].x, BLICKE[0][2].z)); get_viewport().disable_3d = false; _himmel_sofort()
 	for s: Node3D in teile:
-		world.melde("Grafik wird vorbereitet (beim ersten Mal dauert das)", .74 + .26 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; zeiten.append("%s %d" % [s.name, Time.get_ticks_msec() - u]); u = Time.get_ticks_msec()
+		world.melde("Grafik wird vorbereitet (beim ersten Mal dauert das)", .74 + .26 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; notiz.call(s.name)
 	for b: Array in BLICKE:
 		world.melde("Blick auf: " + b[0], .74 + .26 * i / n); _menu_cam.look_at_from_position(b[1] + Vector3.UP * Geo.height(b[1].x, b[1].z), b[2] + Vector3.UP * Geo.height(b[2].x, b[2].z)); i += 1
 		for k in 3: await get_tree().process_frame
-		zeiten.append("%s %d" % [b[0], Time.get_ticks_msec() - u]); u = Time.get_ticks_msec()
+		notiz.call(b[0])
 	world.melde("Dein Moped", .74 + .26 * i / n); _show_bike(); _menu_szene(-1); _himmel_sofort()
 	for k in 5: await get_tree().process_frame
-	world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms (%s, Moped %d), geladen nach %.1f s" % [Time.get_ticks_msec() - t, ", ".join(zeiten), Time.get_ticks_msec() - u, Time.get_ticks_msec() * .001])
+	notiz.call("Moped"); world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
 
 func _mk(k: String, pausable := false) -> Node:
 	if not ResourceLoader.exists(P[k]): push_warning("Modul fehlt: " + k); return null

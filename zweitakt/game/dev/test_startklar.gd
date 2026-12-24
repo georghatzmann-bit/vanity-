@@ -18,6 +18,7 @@ func _run() -> void:
 	for k: Array in KARTEN: var s: String = S.stufe_fuer(k[0], k[1]); ok(k[0], s == k[2], s if s == k[2] else "%s statt %s" % [s, k[2]])
 	for q: Array in [[Vector2i(1920, 1080), 1.0], [Vector2i(2560, 1440), 1.0], [Vector2i(3840, 2160), .65], [Vector2i(1366, 768), 1.0], [Vector2i(3440, 1440), .85], [Vector2i.ZERO, 1.0]]: ok("Schaerfe %s" % q[0], is_equal_approx(S.schaerfe_fuer(q[0]), q[1]), str(S.schaerfe_fuer(q[0])))
 	var alt := {}; for f: String in [g.SETTINGS, S.MERKER]: alt[f] = FileAccess.get_file_as_bytes(f) if FileAccess.file_exists(f) else null
+	S.ort("laden"); ok("ohne Bild kein Merker", not FileAccess.file_exists(S.MERKER) or alt[S.MERKER] != null); S.merker_immer = true
 	S.ort("laden"); S.letztes_ende = ""; S.anfang(); ok("Absturz beim Laden erkannt", S.letztes_ende == "laden"); ok("abgesicherter Start", g.settings.preset == "niedrig" and not g.settings.fullscreen and not g.settings.stufe_auto)
 	S.ort("fahrt"); S.letztes_ende = ""; g.settings = g.default_settings(); S.anfang(); ok("Absturz beim Fahren: Grafik bleibt", S.letztes_ende == "fahrt" and g.settings.preset == "hoch")
 	S.ort(""); S.letztes_ende = ""; S.anfang(); ok("sauber beendet", S.letztes_ende == ""); S.ort(""); ok("Merker weg", not FileAccess.file_exists(S.MERKER))

@@ -73,8 +73,8 @@ Der Knopf „Run workflow“ erscheint erst, wenn die Datei auch auf dem Hauptzw
 
 | Schritt | Dauer |
 |---|---|
-| Ubuntu: `game/baked` aus `daten/roh` rechnen (`tools/ci_backen.sh`), danach aus dem Zwischenspeicher | beim ersten Mal gut 1 Stunde, sonst wenige Minuten |
-| Import, `tools/check.sh`, schnelle Prüfstände (`tools/ci_tests.sh`), Export, Paket, Setup, Suche nach privaten Spuren (`tools/ci_pruefen.py spuren`) | etwa 30 Minuten |
+| Drei Ubuntu-Rechner gleichzeitig: `game/baked` aus `daten/roh` rechnen (`tools/ci_backen.sh`), danach aus dem Zwischenspeicher | beim ersten Mal knapp 10 Minuten, sonst 2 bis 3 |
+| Natur und Kleinkram, Import, `tools/check.sh`, schnelle Prüfstände (`tools/ci_tests.sh`), Export, Paket, Setup, Suche nach privaten Spuren (`tools/ci_pruefen.py spuren`) | knapp 20 Minuten |
 | Windows: Setup still installieren, Spiel ohne Bild und mit Fenster starten, Bilder machen, entfernen (`tools/ci_windows.ps1`) | etwa 20 Minuten |
 | erst danach: Download `ZWEITAKT-Heimsheim-Testversion-<Version>`, 90 Tage | |
 
