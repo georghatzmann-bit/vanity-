@@ -37,7 +37,7 @@ var _stellen := {}                             ## Weg -> [[s, Weg drueben, s dru
 var _ende := {}                                ## Wegende -> [[Anschluss, quer ueber die Strasse?], ...]
 var _fahr: Array = []                          ## je Weg: Stellen, wo er selbst ueber eine Strasse fuehrt: [[von, bis, Art, Ampel], ...]
 var _klar := PackedFloat32Array()              ## je Wegende: Meter, bis zu denen man gehen kann, ohne auf der Fahrbahn zu stehen
-var _spurab := PackedFloat32Array()            ## je Gehwegpunkt: Abstand der Fahrlinie, zur Hausseite hin gezaehlt (99 = keine in der Naehe)
+var _spurab := PackedFloat32Array()            ## je Gehwegpunkt: Abstand der Fahrlinie, zur Hausseite hin gezaehlt (99 = keine in der Naehe, 98 = eine quer dazu)
 var _luft := PackedFloat32Array()              ## je Gehwegpunkt: Platz bis zur Hauswand auf der Hausseite
 const RAND := 2.05                             ## so weit neben der Fahrlinie (Mitte der Autos) geht man, wenn Platz ist
 var _auftrag := -1; var bereit := false
@@ -58,7 +58,7 @@ func setup(l: Node) -> void:
 	_aus.resize(nr); _aus.fill(9.0)
 	var karte: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
 	if karte is Dictionary: for q: Array in karte.get("pts", []): if str(q[0]) == "crossing": _osm.append([Vector2(q[1], q[2]), AMPEL if q[-1] == "traffic_signals" else (ZEBRA if q[-1] in ["marked", "uncontrolled", "zebra"] else STELLE)])
-	_fahr.resize(nr); _klar.resize(nr * 2); _spurab.resize(_pw.size()); _luft.resize(_pw.size())
+	_fahr.resize(nr); _zu.resize(nr); _sack.resize(nr * 2); _klar.resize(nr * 2); _spurab.resize(_pw.size()); _luft.resize(_pw.size())
 	for c in range(l.netz.spuren, l.netz.teile.size()):
 		if not l.netz.gut[c]: continue
 		for k in l.netz._n[c]:
@@ -72,14 +72,36 @@ func setup(l: Node) -> void:
 func _exit_tree() -> void:
 	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
 func _vorrechnen() -> void:
-	for w in _lang.size(): _hausseite(w); _querungen(w); _raender(w)
+	for w in _lang.size(): _hausseite(w); _querungen(w); _raender(w); _enge(w)
 	for w in _lang.size(): _uebergaenge(w)
 	for e in _lang.size() * 2: _anschluesse(e)
 func _raender(w: int) -> void:
 	var g: PackedVector2Array = leben.netz.gang; var a := int(leben.netz.wege[w][0]); var n := int(leben.netz.wege[w][1]); var au := _aus[w] if _aus[w] != 0.0 else 1.0
 	for i in range(a, a + n):
 		var r := (g[mini(i + 1, a + n - 1)] - g[maxi(i - 1, a)]).normalized(); var hs := _re(r) * au; var sp := _spur(g[i], 2.6); _luft[i] = _wand(g[i], hs)
-		_spurab[i] = 99.0 if sp.is_empty() or absf((sp.dir as Vector2).dot(r)) < .5 else (g[i] - (sp.pos as Vector2)).dot(hs)
+		_spurab[i] = 99.0 if sp.is_empty() else 98.0 if absf((sp.dir as Vector2).dot(r)) < .5 else (g[i] - (sp.pos as Vector2)).dot(hs)
+## Enge Gassen: wo zwischen Hauswand und Autos kein Mensch passt, geht auch keiner. Vom Weg bleibt das laengste gute Stueck, davor kehrt man um.
+const PLATZ := 1.2
+var _zu := PackedByteArray(); var _sack := PackedByteArray()             ## Weg ganz gesperrt · Wegende ohne Anschluss
+func _enge(w: int) -> void:
+	var n := _lang.size(); var g0 := int(leben.netz.wege[w][0]); var s := 0.0; var von := -1.0; var bv := 0.0; var bb := -1.0; var a: float = _klar[w]; var b: float = _klar[w + n]; var alles := true; var bis := 0.0; var g: PackedVector2Array = leben.netz.gang; var m := int(leben.netz.wege[w][1])
+	for i in m:
+		if i > 0: s += g[g0 + i - 1].distance_to(g[g0 + i])
+		if s < a - .5 or s > b + .5: continue
+		var gut: bool = _spurab[g0 + i] > 98.5 or _fahr[w].any(func(x: Array) -> bool: return s > x[0] - .6 and s < x[1] + .6) or _neben(w, g0 + i, i, m) >= PLATZ and not (_aus[w] == 0.0 and absf(_spurab[g0 + i]) < PLATZ)          # Fussweg laeuft schraeg in die Strasse: er endet am Rand
+		if gut:
+			if von < 0.0: von = s
+			bis = s
+			if bis - von > bb - bv: bv = von; bb = bis
+		else: von = -1.0; alles = false
+	if alles: return
+	if bb - bv < 6.0: _zu[w] = 1; _klar[w] = _lang[w]; _klar[w + n] = 0.0; return
+	if bv > a + 1.0: _klar[w] = bv; _sack[w] = 1 if bv > a + 6.0 else 0
+	if bb < b - 1.0: _klar[w + n] = bb; _sack[w + n] = 1 if bb < b - 6.0 else 0
+func _neben(w: int, gp: int, i: int, m: int) -> float:                            ## so weit neben der Fahrlinie geht man an diesem Gehwegpunkt
+	var g: PackedVector2Array = leben.netz.gang; var ab: float = _spurab[gp]; var laengs := ab < 90.0; var hi := clampf(_luft[gp] - .42, 0.0, 2.6 if laengs else 1.1); var q := minf(.3, hi); var hs := _re((g[gp + mini(1, m - 1 - i)] - g[gp - mini(1, i)]).normalized()) * (_aus[w] if _aus[w] != 0.0 else 1.0)
+	if laengs: q = maxf(q, minf(hi, RAND - ab)) if _aus[w] != 0.0 or ab >= 0.0 else maxf(-2.4, minf(q, -RAND - ab))
+	return _abstand(g[gp] + hs * q)
 ## Wo fuehrt der Weg selbst ueber eine Fahrbahn? Endet er mitten auf der Strasse, gilt der letzte Punkt davor als Ende.
 func _querungen(w: int) -> void:
 	var l: Array = []; var n := _lang.size(); var ga: int = leben.netz.wege[w][2]; var g: float = _lang[w]; var von := -1.0; var quer := false; var s := 0.0; _klar[w] = 0.0; _klar[w + n] = g
@@ -227,9 +249,10 @@ func _stelle_dazu(l: Array, w: int, s: float, au: float, art: int) -> void:
 func _anschluesse(ende: int) -> Array:
 	if _ende.has(ende): return _ende[ende]
 	var l: Array = []; _ende[ende] = l; var n := _lang.size(); var w0 := ende % n; var a: Vector2 = _ort(w0, _klar[ende])[0]; var haus: Callable = leben.verkehr.nz._drin
+	if _sack[ende]: return l
 	for j in leben.netz.an[ende]:
 		var w := int(j) % n
-		if w == w0 or _lang[w] < 3.0: continue
+		if w == w0 or _lang[w] < 3.0 or _zu[w] or _sack[int(j)]: continue
 		var b: Vector2 = _ort(w, _klar[int(j)])[0]; var d := a.distance_to(b); var quer := false; var schraeg := false
 		for k in range(1, int(d / .7)):
 			var q := a.lerp(b, k * .7 / d); var sp := _spur(q, 1.7)
@@ -340,7 +363,7 @@ func schritt(dt: float, kam: Vector3, blick: Vector3) -> void:
 	_kam = kam; _t += dt; _nah_t -= dt; _nach_t -= dt; _ruf_t -= dt
 	if _nah_t <= 0.0:
 		_nah_t = 1.0; _nah.clear(); var k := Vector2(kam.x, kam.z)
-		for i in _mitte.size(): if _mitte[i].distance_squared_to(k) < R_WEG * R_WEG and _lang[i] > 6.0: _nah.append(i)
+		for i in _mitte.size(): if _mitte[i].distance_squared_to(k) < R_WEG * R_WEG and _lang[i] > 6.0 and not (bereit and _zu[i]): _nah.append(i)
 	if _nach_t <= 0.0:
 		_nach_t = .15; var soll := _soll(Vector2(kam.x, kam.z))
 		for i in range(leute.size() - 1, -1, -1): if i < leute.size() and (leute[i].p.distance_to(kam) > R_WEG or leute.size() > soll + 4 and leute[i].p.distance_to(kam) > 110.0): _weg(leute[i])
@@ -556,8 +579,9 @@ func _koennen_halten(f: Fuss) -> bool:
 	return true
 ## Unterwegs auf der Strasse: kommt doch einer, rechtzeitig stehen bleiben, zuegig weiter oder einen Schritt zurueck. Nie davor.
 func _quere_denken(f: Fuss) -> void:
-	f.qhalt = false; f.qzur = false; var eile := f.v * 1.12; var vz := eile
-	for x: Array in _kommt(f.qa, f.qb, f.p.y):
+	f.qhalt = false; f.qzur = false; var eile := f.v * 1.12; var vz := eile; var kommt := _kommt(f.qa, f.qb, f.p.y)
+	var mitten: bool = kommt.any(func(x: Array) -> bool: return x[5] > 0.0 and x[3] > .35 and x[0] < x[3] * 4.0 and absf(f.qs - x[1]) < x[2] + .35)          # stehe ich schon in der Bahn von jemandem? Dann nicht zoegern
+	for x: Array in kommt:
 		var v: float = x[3]; var u: float = x[1]; var b: float = x[2] + .35
 		if x[5] < 0.0 or f.qs > u + b: continue                                                      # vorbei, oder ich bin schon drueber
 		if v < .35 and x[0] > .3: continue
@@ -565,6 +589,7 @@ func _quere_denken(f: Fuss) -> void:
 		if x[4] != null and x[4].a_ist < -.8 and x[0] > v * v / 4.5 + 1.0: continue                          # bremst schon fuer mich
 		if t0 > 4.5: continue
 		var hin := u + b - f.qs                                                                     # so weit muss ich noch, bis er hinter mir durchpasst
+		if f.qs < u - b and not mitten and hin / eile > t0 - (1.5 if x[4] == null else 1.0): f.qhalt = f.qhalt or u - b - f.qs < 1.1; continue      # noch davor: stehen bleiben und vorbeilassen, nicht knapp durchhuschen
 		if hin / eile < t0 - .5: continue
 		if hin / 2.2 < t0 - .35: vz = 2.2; continue                                                 # zuegig weiter
 		if f.qs < u - b: if (u - b - f.qs) / eile < t1: f.qhalt = f.qhalt or u - b - f.qs < 1.1            # davor stehen bleiben, bis er vorbei ist
