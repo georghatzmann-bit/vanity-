@@ -335,7 +335,7 @@ func _ampel_schritt(dt: float) -> void:
 		if int(o.buf[t * 16 + 12]) != b: o.buf[t * 16 + 12] = float(b); _dirty[o.i] = true
 
 # ------------------------------------------------------------------ Physik
-func _mitte() -> Vector3: return Game.player.global_position if Game.player and is_instance_valid(Game.player) and Game.player.is_inside_tree() else _cam
+func _mitte() -> Vector3: var p := Game.ich(); return p.global_position if p and is_instance_valid(p) and p.is_inside_tree() else _cam
 func _physik_zellen(neu: int) -> void:
 	if not Game.player or not is_instance_valid(Game.player): return
 	var p := _mitte(); var soll := {}; var cx := floori((p.x + _nx * _cell * .5) / _cell); var cz := floori((p.z + _nz * _cell * .5) / _cell)
@@ -441,7 +441,7 @@ func _lose_ablegen(key: Vector2i, b: RigidBody3D) -> void:
 
 # Knicken: vor dem Aufprall pruefen, ob das Teil dem Tempo standhaelt
 func _physics_process(dt: float) -> void:
-	var pl := Game.player
+	var pl := Game.ich()
 	if arten.is_empty() or not pl or not is_instance_valid(pl) or pl.get("st") == null: return
 	var v: Vector3 = pl.st.velocity
 	_loes_t -= dt; var o := pl.global_position

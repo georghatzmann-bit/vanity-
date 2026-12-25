@@ -113,7 +113,8 @@ var _schirme: Array = []                   ## haelt die Skripte der Bildschirme 
 # ------------------------------------------------------------------ Menue
 func _to_menu() -> void:
 	if bike:
-		_remember(); Game.save(); bike.queue_free(); bike = null; Game.player = null
+		_remember(); Game.save(); if Game.fuss: Game.fuss.queue_free(); Game.fuss = null
+		bike.queue_free(); bike = null; Game.player = null
 	if cam: cam.queue_free(); cam = null
 	if mod.get("missions") and mod.missions.has_method("abort"): mod.missions.abort()
 	if _online(): mod.net.leave()
@@ -169,8 +170,16 @@ func _process(dt: float) -> void:
 		_km_from = p; _autosave += dt
 		if _autosave > 45.0: _autosave = 0.0; _remember(); Game.save()
 
+## Zu Fuss: der Spieler neben seinem Moped (bike/zufuss.gd, danach Game.fuss). Stand er beim Speichern irgendwo, geht es genau dort weiter
+func _zu_fuss_an(fresh: bool) -> void:
+	var f: Node3D = load("res://scripts/bike/zufuss.gd").new(); add_child(f); f.verbinde(bike)
+	if not fresh and not _online(): f.laden()
+	else: Game.state.erase("zufuss")
+	if f.zustand == 0: f.verwahrt_weg()                                                      # sitzt er drauf, obwohl es bei der Polizei stand: Gebuehr zahlen oder anschreiben, nie ohne Moped
 func _remember() -> void:
-	if bike: Game.state.pos = [bike.global_position.x, bike.global_position.z, bike.global_rotation.y]
+	if bike == null: return
+	if Game.fuss: Game.fuss.merken()
+	Game.state.pos = [bike.global_position.x, bike.global_position.z, bike.global_rotation.y]
 
 # ------------------------------------------------------------------ Fahrt
 ## wahl = {moped = "schwalbe"} aus ui/startwahl.gd, leer = S51
@@ -185,7 +194,7 @@ func _on_multi(mode: String, code: String, player_name: String) -> void:
 	if not Game.has_save(): Game.start_new()
 	if player_name.strip_edges() != "": Game.settings.name = player_name.strip_edges().left(20); Game.save_settings()
 	if mod.get("net") == null: Events.net_status.emit("Mehrspieler ist nicht verfügbar.", false); return
-	var ok: bool = await mod.net.host() if mode == "host" else await mod.net.join(code)
+	var ok: bool = mod.net.online or (await mod.net.host() if mode == "host" else await mod.net.join(code))          # die Lobby hat meistens schon verbunden
 	if ok: await _begin(false)
 
 func _begin(fresh: bool) -> void:
@@ -199,6 +208,7 @@ func _begin(fresh: bool) -> void:
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
 	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
+	_zu_fuss_an(fresh)
 	cam = _mk("cam", true)
 	if cam:
 		cam.follow(bike)

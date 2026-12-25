@@ -1,6 +1,7 @@
 extends Node
 ## SPIELMODI im Netz. Der Gastgeber ist Schiedsrichter, alle anderen melden nur, was sie geschafft haben.
 ##   frei · rennen (Strecken aus missions/kurse.gd, gemeinsamer Countdown) · wheelie (laengster in 3 Minuten) · fangen (4 Minuten, wer am Ende am kuerzesten Faenger war)
+##   Gastgeberwechsel: erbe() = der Neue macht aus dem letzten Stand weiter · meiner() -> Dictionary, was ich selbst schon geschafft habe · nachtrag(nr, d) · wieder_da(info)
 ##   Gastgeber: starte(art, kurs := "") -> bool · beende() · wert(id, d) · takt(dt)     Alle: an(d) = Nachricht vom Gastgeber
 signal geaendert
 const Kurse := preload("res://scripts/missions/kurse.gd")
@@ -18,7 +19,7 @@ var t := 0.0                                                 ## < 0 Countdown
 var werte := {}                                              ## id -> {tor, zeit, fertig, m, faenger_s}
 var faenger := 0
 var platz := 0
-var _tor := 0; var _i := 0; var _alt := Vector2.INF; var _tore: Array = []; var _hud := {}; var _hud_t := 0.0; var _zahl := 9; var _send_t := 0.0; var _best := 0.0; var _live := 0.0; var _sperre := 0.0; var _ende_t := 0.0; var _tafel: Array = []; var _erste := -1.0; var _wbest := 0.0
+var _tor := 0; var _i := 0; var _alt := Vector2.INF; var _tore: Array = []; var _hud := {}; var _hud_t := 0.0; var _zahl := 9; var _send_t := 0.0; var _best := 0.0; var _live := 0.0; var _sperre := 0.0; var _ende_t := 0.0; var _tafel: Array = []; var _erste := -1.0; var _wbest := 0.0; var _reihe: Array = []; var _meld_t := 0.0
 
 func _ready() -> void: Events.wheelie_live.connect(func(m: float, _s: float, _a: float) -> void: _live = m; if phase == "lauf" and art == "wheelie" and t > 0.0: _best = maxf(_best, m))
 func laeuft() -> bool: return phase in ["vorlauf", "lauf"]
@@ -26,7 +27,8 @@ func laeuft() -> bool: return phase in ["vorlauf", "lauf"]
 func starte(a: String, k := "") -> bool:
 	if not net.gastgeber or a not in NAMEN or a == "rennen" and not Kurse.KURSE.has(k): return false
 	if a == "frei": beende(); return true
-	var ids: Array = net.players.keys(); ids.sort(); if a == "fangen" and ids.size() < 2: Events.toast.emit("Zu wenige", "Fangen geht erst zu zweit.", "warn"); return false
+	var ids: Array = net.players.keys().filter(func(i: int) -> bool: return not net.players[i].get("fehlt", false))          # wer gerade keine Leitung hat, steht nicht am Start
+	ids.sort(); if a == "fangen" and ids.size() < 2: Events.toast.emit("Zu wenige", "Fangen geht erst zu zweit.", "warn"); return false
 	werte.clear(); for i: int in ids: werte[i] = {tor = 0, zeit = 0.0, fertig = false, m = 0.0, faenger_s = 0.0, neu = 0.0, t = 0.0}
 	art = a; kurs = k; phase = "vorlauf"; t = -COUNTDOWN; _erste = -1.0; faenger = ids[randi() % ids.size()] if a == "fangen" else 0; net.an_alle({t = "modus", tu = "start", art = a, kurs = k, ms = int(COUNTDOWN * 1000.0), reihe = ids, faenger = faenger}); _los(ids); return true
 func beende() -> void: if net.gastgeber: net.an_alle({t = "modus", tu = "aus"}); _aus()
@@ -48,18 +50,59 @@ func takt(dt: float) -> void:
 	if not net.gastgeber: if phase == "ende": _ende_t -= dt; if _ende_t <= 0.0: _aus()
 	if not net.gastgeber: return
 	_sperre -= dt; _send_t -= dt
-	for i: int in werte.keys(): if not net.players.has(i): werte.erase(i); if i == faenger and werte.size(): faenger = werte.keys()[0]; _sperre = 3.0
+	for i: int in werte.keys(): if not net.players.has(i): werte.erase(i); if i == faenger and werte.size(): _fange(werte.keys()[0])
+	if art == "fangen" and faenger > 0 and werte.has(faenger) and net.players[faenger].get("fehlt", false):          # der Faenger hat gerade keine Leitung: jemand anderes jagt weiter
+		var da: Array = werte.keys().filter(func(i: int) -> bool: return not net.players[i].get("fehlt", false)); if da.size(): _fange(da[randi() % da.size()])
 	if phase == "lauf":
 		if art == "fangen" and werte.has(faenger):
 			werte[faenger].faenger_s += dt; var o: Vector3 = net.ort_von(faenger)
 			if _sperre <= 0.0 and o != Vector3.INF:
 				for i: int in werte:
-					var q: Vector3 = net.ort_von(i); if i == faenger or q == Vector3.INF or q.distance_to(o) > 3.2: continue
-					faenger = i; _sperre = 4.0; net.an_alle({t = "modus", tu = "faenger", id = i}); _neuer_faenger(i); break
-		var alle: bool = art == "rennen" and werte.values().all(func(w: Dictionary) -> bool: return w.fertig); var um: bool = t > float(DAUER.get(art, 1e9)) or art == "rennen" and (_erste >= 0.0 and t > _erste + 60.0 or t > 900.0)
-		if alle or um or werte.is_empty(): _fertig()
+					var q: Vector3 = net.ort_von(i); if i == faenger or q == Vector3.INF or net.players[i].get("fehlt", false) or q.distance_to(o) > 3.2: continue
+					_fange(i); break
+		var alle: bool = art == "rennen" and _alle_da(); var um: bool = t > float(DAUER.get(art, 1e9)) or art == "rennen" and (_erste >= 0.0 and t > _erste + 60.0 or t > 900.0)
+		if alle or um or werte.is_empty() or art == "fangen" and werte.size() < 2: _fertig()
 		elif _send_t <= 0.0: _send_t = .5; var st := stand(); net.an_alle({t = "modus", tu = "stand", stand = st, zeit = snappedf(t, .01)}, false); _tafel = st
 	elif phase == "ende": _ende_t -= dt; if _ende_t <= 0.0: _aus()
+## Rennen vorbei? Wer keine Leitung hat, darf noch 10 s nach dem letzten im Ziel wiederkommen, laenger wartet niemand auf ihn
+func _alle_da() -> bool:
+	var offen := false; var letzter := -1.0
+	for i: int in werte:
+		if werte[i].fertig: letzter = maxf(letzter, werte[i].t); continue
+		if not net.players[i].get("fehlt", false): return false
+		offen = true
+	return not offen or letzter >= 0.0 and t > letzter + 10.0
+func _fange(i: int) -> void: faenger = i; _sperre = 4.0; net.an_alle({t = "modus", tu = "faenger", id = i}); _neuer_faenger(i)
+## Der alte Gastgeber ist weg: Aus dem letzten Stand, den alle kennen (hoechstens eine halbe Sekunde alt), wird wieder eine volle Wertung. Uhr und Tore laufen bei jedem ohnehin weiter
+func erbe() -> void:
+	werte.clear(); _erste = -1.0; _sperre = 3.0; _send_t = 0.0; if not laeuft(): return
+	for i: int in _reihe: if net.players.has(i): werte[i] = {tor = 0, zeit = 0.0, fertig = false, m = 0.0, faenger_s = 0.0, neu = 0.0, t = 0.0}
+	for q: Array in _tafel:
+		if not werte.has(q[0]): continue
+		var w: Dictionary = werte[q[0]]; w.fertig = q[2]
+		match art:
+			"rennen":
+				if q[2]: w.tor = 99; w.zeit = q[1]; _erste = q[1] if _erste < 0.0 else minf(_erste, q[1])
+				else: w.tor = int(q[1])
+			"wheelie": w.m = q[1]
+			"fangen": w.faenger_s = q[1]
+	nachtrag(net.ich, meiner()); if art == "fangen" and not werte.has(faenger) and werte.size(): _fange(werte.keys()[0])
+## Was ich selbst weiss. Meldungen aus der Zeit ohne Gastgeber waeren sonst verloren
+func meiner() -> Dictionary: return {tor = _tor, zeit = snappedf(_meld_t, .01), m = snappedf(_best, .1)} if laeuft() else {}
+func nachtrag(nr: int, d: Dictionary) -> void:
+	if phase != "lauf" or not werte.has(nr) or t < 0.0: return
+	var w: Dictionary = werte[nr]
+	if art == "wheelie": wert(nr, {m = d.get("m")})
+	elif art == "rennen" and not w.fertig:
+		var s := Kurse.strecke(kurs); var bis := mini(int(Paket.zahl(d, "tor", 0, 99, 0)), s.tore.size()); var war: int = w.tor; var weg := 0.0
+		while int(w.tor) < bis:
+			var i: int = w.tor; var vor: Vector2 = s.start if i == 0 else s.tore[i - 1].pos; weg += vor.distance_to(s.tore[i].pos); if weg > (t - float(w.t)) * 75.0 + 6.0: break
+			w.tor = i + 1
+		if int(w.tor) > war: w.t = t
+		if w.tor >= s.tore.size(): w.fertig = true; var gem := Paket.zahl(d, "zeit", 0.0, 3600.0, t); w.zeit = gem if gem <= t + 1.2 and gem > 0.0 else t; _erste = w.zeit if _erste < 0.0 else minf(_erste, w.zeit)
+## Wieder drin: Laeuft beim Gastgeber noch dasselbe Spiel? Sonst ist es fuer mich auch zu Ende
+func wieder_da(x: Variant) -> void:
+	var d: Dictionary = x if x is Dictionary else {}; if laeuft() and (d.get("art") != art or not d.get("phase") in ["vorlauf", "lauf"]): _aus()
 func stand() -> Array:                                                                             ## sortiert: [[id, Wert, fertig], ...]
 	var l := []; for i: int in werte: var w: Dictionary = werte[i]; l.append([i, snappedf(w.zeit if art == "rennen" and w.fertig else (float(w.tor) if art == "rennen" else (w.m if art == "wheelie" else w.faenger_s)), .01), w.fertig])
 	var a := art; l.sort_custom(func(x: Array, y: Array) -> bool:
@@ -86,7 +129,7 @@ func _pruef_stand(x: Variant) -> Array:
 	for q: Variant in (x as Array).slice(0, 8): if q is Array and q.size() == 3 and (q[0] is float or q[0] is int) and (q[1] is float or q[1] is int) and q[2] is bool and net.players.has(int(q[0])): l.append([int(q[0]), float(q[1]), q[2]])
 	return l
 func _los(ids: Array) -> void:
-	_tor = 0; _alt = Vector2.INF; _best = 0.0; _wbest = 0.0; _zahl = 9; _tafel = []; platz = 0; _tore_weg(); var p: Variant = Game.player; var mi := _miss()
+	_reihe = ids; _meld_t = 0.0; _tor = 0; _alt = Vector2.INF; _best = 0.0; _wbest = 0.0; _zahl = 9; _tafel = []; platz = 0; _tore_weg(); var p: Variant = Game.player; var mi := _miss()
 	if mi and not mi.current.is_empty(): mi.abort()
 	if art == "rennen":
 		var s := Kurse.strecke(kurs); _i = Kurse.VORLAUF - 1; if is_instance_valid(p) and p.has_method("teleport"): var a := Kurse.aufstellung(s, maxi(0, ids.find(net.ich))); p.teleport(Vector3(a[0].x, Strecke.hoehe(a[0]), a[0].y), atan2(-a[1].x, -a[1].y))
@@ -116,7 +159,7 @@ func _eigen(dt: float) -> void:
 		var s := Kurse.strecke(kurs); _i = Kurse.naechster(s.pts, hier, _i); _hud.strecke = (s.pts as PackedVector2Array).slice(maxi(0, _i))          # Kopie, die Minikarte kuerzt sie
 		if t < 0.0 and _i > Kurse.VORLAUF + 1: var a := Kurse.aufstellung(s, 0); p.teleport(Vector3(a[0].x, Strecke.hoehe(a[0]), a[0].y), atan2(-a[1].x, -a[1].y)); _i = Kurse.VORLAUF - 1; hier = a[0]; Events.toast.emit("Frühstart!", "Zurück auf Los.", "warn")
 		elif t >= 0.0 and _tor < s.tore.size() and Kurse.durchfahren(s.tore[_tor], _alt, hier):
-			net.melde_wert({tor = _tor, zeit = snappedf(t, .01)}); _tor += 1; _hud.schritt = _tor; if _tore.size(): _tore.pop_front().durchfahren()
+			_meld_t = t; net.melde_wert({tor = _tor, zeit = snappedf(t, .01)}); _tor += 1; _hud.schritt = _tor; if _tore.size(): _tore.pop_front().durchfahren()
 			_tore_bauen(); _zeige("zwischen", [t, null, "Platz %d" % platz if platz > 0 else ""]); if _tor >= s.tore.size(): Events.toast.emit("Im Ziel!", "Warte auf die anderen.", "ok")
 		if _tor < s.tore.size(): _hud.ziel = s.tore[_tor].pos; _hud.ziel_name = "Ziel" if _tor == s.tore.size() - 1 else "Tor %d" % (_tor + 1)
 	elif art == "wheelie" and _best > _wbest + .5: _wbest = _best; net.melde_wert({m = snappedf(_best, .1)})

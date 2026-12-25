@@ -11,10 +11,10 @@ const T := {
 	kontrolle_hallo = [
 		"Guten Tag. Schönes Moped. Hört man auch schon seit drei Straßen.", "Hallo. Wir machen es kurz, versprochen.",
 		"Servus. Motor aus, bitte. Sonst versteht hier keiner was.", "Guten Tag, allgemeine Verkehrskontrolle. Heute ist hier sonst nichts los.",
-		"Hallo. Die Papiere, bitte. Die vom Moped, nicht die vom Döner.", "Guten Tag. Bleib ruhig sitzen, das Moped kippelt schon genug.",
+		"Hallo. Die Papiere, bitte. Die vom Moped, nicht die vom Döner.", "Guten Tag. Ganz in Ruhe, wir haben Zeit.",
 		"Hallo. Keine Sorge, wir beißen nicht. Wir schreiben nur.", "Guten Tag. Mein Kollege hatte früher auch so eine. Deshalb schauen wir jetzt ganz genau hin."],
 	# Warum halten sie dich an? Ein einfacher Satz, immer der Hauptgrund.
-	kontrolle_gruss = ["Guten Tag.", "Hallo.", "Servus. Motor aus, bitte.", "Guten Tag. Bleib ruhig sitzen."],
+	kontrolle_gruss = ["Guten Tag.", "Hallo.", "Servus. Motor aus, bitte.", "Guten Tag. Es dauert nicht lange."],
 	grund_tempo = ["Du warst mit {kmh} in der {limit}er-Zone."], grund_tempo_ort = ["Du warst mit {kmh} unterwegs. Erlaubt sind hier {limit}."],
 	grund_wheelie = ["Du bist auf dem Hinterrad gefahren. Mitten auf der Straße."], grund_stoppie = ["Dein Hinterrad war in der Luft. Das geht hier nicht."], grund_drift = ["Du bist quer durch die Kurve gerutscht."],
 	grund_gegenspur = ["Du warst auf der Gegenspur."], grund_gegenrichtung = ["Du bist falsch herum in die Einbahnstraße gefahren."], grund_gehweg = ["Du bist auf dem Gehweg gefahren."], grund_wiese = ["Du bist quer über die Wiese gefahren."],

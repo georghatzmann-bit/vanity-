@@ -607,7 +607,7 @@ func _naechster() -> Dictionary:                                                
 	return o
 ## fuers HUD: {} oder {id, name, text, taste, fortschritt 0..1, sekunden}
 func aktion() -> Dictionary:
-	if b == null or _f.is_empty() or absf(b.st.speed) > 0.8 or b.st.crashed or b.st.airborne or not _zonen.is_empty(): return {}      # in einer Zone gehoert die Taste dem Laden
+	if b == null or b.get("abgestiegen") == true or _f.is_empty() or absf(b.st.speed) > 0.8 or b.st.crashed or b.st.airborne or not _zonen.is_empty(): return {}      # in einer Zone gehoert die Taste dem Laden
 	var e := _naechster(); if e.is_empty(): return {}
 	var x := def(e.id); return {id = x.id, name = x.name, text = x.notreparatur.text, taste = _taste(), fortschritt = fortschritt, sekunden = float(x.notreparatur.sekunden)}
 func _flicken(dt: float) -> void:

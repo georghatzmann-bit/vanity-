@@ -139,6 +139,8 @@ static func tu(was: String, id := "", wert: Variant = null) -> Dictionary:
 		"ausbauen": m = j.betrieb; ok = m.kaufen(id)
 		"trinkgeld": m = j.spaet; ok = m.trinkgeld(id, int(wert))
 		"abschleppen": var v := _panne(); ok = v != null and v.abschleppen(); text = "" if ok else "Gerade kann dich niemand abholen."
+		"moped_holen": var f: Node3D = _game().fuss; text = (f.holen() if id == "" or id == str(_game().state.current) else f.bringen(id)) if f else "Gerade nicht."; ok = text == ""
+		"ausloesen": var ve: GDScript = load("res://scripts/law/verwahrung.gd"); ok = ve.da(id); text = ve.satz(ve.loesen(id)) if ok else "Das steht nicht bei der Polizei."; _game().save()
 		_: return {ok = false, text = "Unbekannt: " + was}
 	if not ok and text == "" and m: text = str(m.get("meldung")) if m.get("meldung") != null else ""
 	return {ok = ok, text = text}

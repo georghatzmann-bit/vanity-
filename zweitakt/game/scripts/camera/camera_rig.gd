@@ -48,7 +48,7 @@ const LAUB := {linde_g = [1.7, 1.7, 1.6, 1.6, 1.9, 2.1, 2.1, 2.6], linde_m = [1.
 const RAD_H := Vector3(0, .31, .62)       ## Achsen im Rahmen des Mopeds
 const RAD_V := Vector3(0, .31, -.62)
 var mode := "verfolger": set = _setze_modus
-var bike: Node3D; var cam: Camera3D
+var bike: Node3D; var cam: Camera3D; var _zf: Node = null                      ## Kamera zu Fuss
 var _st: Variant; var _r := RandomNumberGenerator.new(); var _t := 0.0; var _neu := true
 # Verfolger: Zustand der Filter (Wert, Geschwindigkeit)
 var _yaw := 0.0                           ## wo die Kamera steht (Gier um den Anker)
@@ -73,6 +73,7 @@ var _foto := false; var _f_pos := Vector3.ZERO; var _f_dreh := Vector3.ZERO; var
 func _ready() -> void:
 	name = "Kamera"; process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 60; _r.seed = 7; _rausch.frequency = .9; _rausch.fractal_octaves = 2; _kugel.radius = .20; _q.shape = _kugel; _q.collision_mask = 3; _rq.collision_mask = 3; _aq.shape = _akugel; _akugel.radius = .16
 	cam = Camera3D.new(); cam.name = "Auge"; cam.near = .06; cam.far = 7000.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.top_level = true; add_child(cam)
+	_zf = preload("res://scripts/camera/fuss_kamera.gd").new(); add_child(_zf)
 	vorgaben_heben(); mode = str(Game.settings.get("camera", "verfolger"))
 	for s in [["crash", _auf_sturz], ["stunt", _auf_stunt]]: Events.connect(s[0], s[1])
 	Events.respawned.connect(func() -> void: schnitt())
@@ -81,7 +82,7 @@ func follow(b: Node3D) -> void:
 func _anmelden() -> void: var p := _post(); if p: p.moped = bike
 func _sky() -> Node: return Game.world.sys.get("sky") if Game.world and is_instance_valid(Game.world) and Game.world.get("sys") is Dictionary else null
 func _post() -> Node: var s := _sky(); return s.get("post") if s else null
-func schnitt() -> void: _neu = true; _ueb = 0.0
+func schnitt() -> void: _neu = true; _ueb = 0.0; if _zf: _zf.schnitt()
 ## Einmalig nach dem Umstieg von 0.1: gespeichertes starkes Wackeln und die Stuntkamera waren die alten Vorgaben und machen das Bild unruhig. Danach gilt wieder, was der Spieler einstellt
 static func vorgaben_heben() -> void:
 	var g: Node = (Engine.get_main_loop() as SceneTree).root.get_node("Game"); var s: Dictionary = g.settings; if int(s.get("kamera_fassung", 1)) >= 2: return
@@ -130,6 +131,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if bike == null: return
 	if _foto: _foto_eingabe(e); return
 	if get_tree().paused: return
+	if _zf and _zf.eingabe(self, e): return                                        # zu Fuss: fuss_kamera.gd
 	if e.is_action_pressed("kamera") and not e.is_echo(): _taste_t = 0.0; get_viewport().set_input_as_handled()
 	elif e.is_action_released("kamera"):
 		if _taste_t >= 0.0 and not _rueck_an: naechste()
@@ -151,6 +153,7 @@ func _process(dt_: float) -> void:
 	if _foto: _foto_bild(dt); return
 	if get_tree().paused: return
 	_st = bike.get("st"); if _st == null: return
+	if _zf and _zf.bild(self, dt): return
 	_zeit(dt); _t += dt_; var x := bike.get_global_transform_interpolated() if bike.is_inside_tree() else bike.global_transform; var st: Variant = _st; var p := x.origin
 	var v: Vector3 = st.velocity; var sp := v.length(); var g := maxf(dt_, .001)
 	if _pos_alt.distance_to(p) > 3.0 + sp * g * 3.0: _neu = true                      # versetzt: sauberer Schnitt statt Durchflug

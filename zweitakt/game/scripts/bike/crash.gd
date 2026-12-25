@@ -92,9 +92,9 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 func mine(b: Node) -> bool: return is_same(b._game("player"), b)
 
 ## Sturz beenden, ohne das Moped zu bewegen: Fahrer sitzt wieder, Gewicht und Reibung wie beim Fahren
-func aufstehen(b: RigidBody3D) -> void:
+func aufstehen(b: RigidBody3D, fahrer := true) -> void:
 	var was: bool = b.st.crashed; b.st.crashed = false; t = 0.0; _down = 0.0; _cancel(b); _in_air = false
-	if was and b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(false, Vector3.ZERO)
+	if fahrer and was and b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(false, Vector3.ZERO)
 	b._mass_props(true); b.physics_material_override.friction = 0.18; b.physics_material_override.bounce = 0.0
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", false)
 
@@ -116,6 +116,9 @@ func recover(b: RigidBody3D) -> void:
 		for w: float in [-3.0, -5.0, 4.0, -8.0, 7.0, -12.0, 11.0]:
 			var o := _boden_unter(b, pos + vor * w, geo); if absf(o.y - pos.y) < 2.5 and _platz_frei(b, o, yaw): pos = o; break
 	var keep: Array = b._hist.duplicate(); b.teleport(pos, yaw); b._hist = keep.slice(0, 1); b._emit("respawned")
+
+## Moped wieder in die Hand nehmen, ohne es zu versetzen (zufuss.gd)
+func aufgehoben(b: RigidBody3D) -> void: _touch = 0.0; aufstehen(b, false)
 
 func _boden_unter(b: RigidBody3D, pos: Vector3, geo: Node) -> Vector3:
 	if not b.is_inside_tree(): return pos
@@ -143,7 +146,8 @@ func tick(b: RigidBody3D, dt: float) -> void:
 	var st: RefCounted = b.st; _n += 1
 	_spark(b)
 	if st.crashed:
-		t += dt; var slow: bool = b._v.length() < 0.6
+		t += dt; if b.zufuss and b.zufuss.sturz(): return          # der Spieler steht selbst wieder auf (zufuss.gd)
+		var slow: bool = b._v.length() < 0.6
 		if t > LIEGEZEIT or (_soft and t > 1.3) or (slow and t > 2.0): recover(b)
 		return
 	# Vorderrad rammt eine Wand: in 50 ms zu viel Tempo verloren

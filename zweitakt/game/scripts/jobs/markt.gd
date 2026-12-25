@@ -97,7 +97,7 @@ func wracks() -> Array[Dictionary]:
 		out.append({id = o.id, art = "wrack", scheune = o.scheune, bike = o.bike, name = ("Scheunenfund: " if o.scheune else "Wrack: ") + W.moped_name(o.bike), preis = int(o.preis), transport = _transport(), zustand = roundi(float(o.z) * 100.0), fehlt = o.fehlt.duplicate(), fehlt_text = ", ".join((o.fehlt as Array).map(func(s: String): return W.slot_name(s))), teile_kosten = _wrack_teile(o),
 			wert = moped_wert(o.bike, .55 + float(o.z) * .45), verkaeufer = o.wer, text = o.text, ort = Vector2(o.ort[0], o.ort[1]), ortsname = o.ortsname, vor_ort = _vor_ort(o), verhandelt = int(o.vh)})
 	return out
-func _vor_ort(o: Dictionary) -> bool: var p: Node3D = Game.player; return is_instance_valid(p) and p.is_inside_tree() and Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(o.ort[0], o.ort[1])) < 14.0
+func _vor_ort(o: Dictionary) -> bool: var p: Node3D = Game.ich(); return is_instance_valid(p) and p.is_inside_tree() and Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(o.ort[0], o.ort[1])) < 14.0
 
 func offers() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []; if Game.state.is_empty(): return out
@@ -196,6 +196,7 @@ func sell_bike(bike: String) -> bool:
 	if Game.state.bikes.size() <= 1: return _nein("Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung.")
 	if Game.ist_original(bike): return _nein("Das ist dein Moped aus dem echten Leben. Das kauft dir kein Händler ab.")
 	if bike == Game.state.current: return _nein("Auf dem sitzt du gerade. Nimm erst ein anderes.")
+	if (load("res://scripts/law/verwahrung.gd") as GDScript).da(bike): return _nein("Das steht noch bei der Polizei. Hol es erst ab.")
 	letzter_betrag = preis_moped(bike); Game.state.bikes.erase(bike); Game.state.owned.erase(bike); if Game.state.has("looks") and Game.state.looks is Dictionary: Game.state.looks.erase(bike)
 	for k: String in fach().zustand.keys(): if k.begins_with(bike + "/") or k == "moped/" + bike: fach().zustand.erase(k)
 	j.konto.buche(letzter_betrag, "Moped verkauft: " + W.moped_name(bike), "markt"); j._klang("kasse"); Events.toast.emit("Verkauft", "%s: +%s" % [W.moped_name(bike), W.geld(letzter_betrag)], "money"); Game.save(); j.melden(); return true
@@ -213,7 +214,7 @@ func gesuch_annehmen(id: String) -> bool:
 		if g.id != id: continue
 		if not _hat(g): return _nein("Du brauchst das Teil im Lager: ausgebaut und mit mindestens %d %% Zustand." % roundi(float(g.z) * 100.0))
 		if not j.z().lauf.is_empty(): return _nein("Mach erst deinen laufenden Auftrag fertig.")
-		var p: Node3D = Game.player; var von: Vector2 = j.ort2(p) if is_instance_valid(p) and p.is_inside_tree() else Vector2(15, 975); var weg := Strecke.route(von, Vector2(g.ort[0], g.ort[1]))
+		var p: Node3D = Game.ich(); var von: Vector2 = j.ort2(p) if is_instance_valid(p) and p.is_inside_tree() else Vector2(15, 975); var weg := Strecke.route(von, Vector2(g.ort[0], g.ort[1]))
 		j.start_auftrag({id = g.id, art = "ersatzteil", art_name = "Teil verkaufen", titel = "%s für %s" % [W.teil(g.teil).name, g.wer], text = "Bring das Teil hin. Bezahlt wird bar.", lohn = int(g.preis), km = snappedf(weg.m * .001, .1), zeit = maxf(90.0, weg.sek * 2.4), schwer = 1, halte = 1, kunde = g.wer, wunsch = "", symbol = "zahnrad", platz = 0, sonder = {fach = "markt", id = g.id},
 			stopps = [{typ = "liefern", ort = g.ort, haus = g.haus, name = g.ortsname}]}); return true
 	return _nein("Das Gesuch ist schon erledigt.")

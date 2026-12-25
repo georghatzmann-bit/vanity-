@@ -1,11 +1,16 @@
 extends RefCounted
 ## PAKETE und ihre PRUEFUNG. Alles, was aus dem Netz kommt, geht hier durch: falsche Laenge, falscher Typ oder unmoegliche Werte = weg damit.
 ##   packe(st, extra, zeit_ms) -> 68 Byte (zeit = Physik-Uhr des Absenders, net.gd) · entpacke(b) -> {} oder {id, zeit, st-Felder ...} · fuelle(st, a, b, x) mischt zwei Pakete in einen BikeState
+##   extra.com = Schwerpunkt des Mopeds (bike.com), damit das Tempo zum Ort passt
+##   mit_alten(b, [{vor ms, pos, rot, velocity}]) haengt 1 bis 2 aeltere Stuetzpunkte an (je 19 Byte, gegen Verlust); entpacke liefert sie als alt · gross(n) = gueltige Paketgroesse? · ohne_alte(b)
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 5                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen)
+const PROTO := 7                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen, 6 = Stuetzpunkte, Wiederkommen, Gastgeberwechsel, 7 = zu Fuss, neuer Weg zueinander)
 const T_TEXT := 1
 const T_ZUSTAND := 2
+const T_LEBT := 3                                ## "bin noch da" (2 Byte), bleibt in leitung.gd
 const LANG := 68
+const ALT := 19                                  ## Byte je aelterem Stuetzpunkt
+const MAX_ALT := 2
 const MAX_TEXT := 4096
 const TRICKS := ["", "superman", "nohander", "tabletop"]
 const BODEN := ["asphalt", "cobble", "concrete", "grass", "gravel", "dirt", "forest", "metal"]
@@ -21,19 +26,41 @@ static func packe(st: RefCounted, x: Dictionary, zeit: int) -> PackedByteArray:
 	var b := PackedByteArray(); b.resize(LANG); b.fill(0); b[0] = T_ZUSTAND; b[1] = 0; b.encode_u32(2, zeit & 0xffffffff); var o: Vector3 = st.transform.origin; for i in 3: b.encode_s32(6 + i * 4, clampi(roundi(o[i] * 1000.0), -2000000000, 2000000000) if is_finite(o[i]) else 0)
 	var q: Quaternion = (st.transform.basis as Basis).orthonormalized().get_rotation_quaternion(); if q.w < 0.0: q = -q
 	b.encode_s16(18, _s16(q.x, 1.0)); b.encode_s16(20, _s16(q.y, 1.0)); b.encode_s16(22, _s16(q.z, 1.0))                  # w folgt aus der Laenge 1
-	for i in 3: b.encode_s16(24 + i * 2, _s16(st.velocity[i], 120.0)); b.encode_s16(30 + i * 2, _s16(st.angular[i], 40.0))
+	var v: Vector3 = st.velocity; if x.has("com"): v = am_boden(st, x.com)
+	for i in 3: b.encode_s16(24 + i * 2, _s16(v[i], 120.0)); b.encode_s16(30 + i * 2, _s16(st.angular[i], 40.0))
 	b.encode_s16(36, _s16(st.lean, 3.2)); b.encode_s16(38, _s16(st.pitch, 6.4)); b.encode_s8(40, _s8(st.steer, 1.2)); b[41] = _u(st.throttle); b[42] = _u(st.brake_f); b[43] = _u(st.brake_r); b[44] = _u(st.clutch); b[45] = _u(st.clutch_kick); b.encode_u16(46, clampi(int(st.rpm), 0, 30000)); b.encode_u16(48, clampi(int(st.rpm_max), 1000, 30000)); b.encode_s8(50, clampi(int(st.gear), -1, 8)); b[51] = _u(st.load)
 	b[52] = _u(st.susp_f, .25); b[53] = _u(st.susp_r, .25); b.encode_s8(54, _s8(st.spin_r, 40.0)); b.encode_s8(55, _s8(st.slip_side, 1.6)); b.encode_s8(56, _s8(st.body_x, 1.0)); b.encode_s8(57, _s8(st.body_z, 1.0)); b[58] = _u(st.nitro)
 	b[59] = maxi(0, BODEN.find(str(st.surface_r))) | (maxi(0, TRICKS.find(str(st.trick))) << 3) | (maxi(0, WART.find(str(st.wheelie_art))) << 5)
 	var f := 0; for i in BITS.size(): if st.get(BITS[i]): f |= 1 << i
 	for i in EXTRA.size(): if x.get(EXTRA[i], false): f |= 1 << (12 + i)
 	b.encode_u16(60, f); b[62] = _u(float(x.get("rauch", 0.0))); b[63] = _u(float(x.get("laut", 0.0))); b[64] = _u(float(x.get("licht", 1.0))); b[65] = _u(float(x.get("ruecklicht", 1.0))); b[66] = _u(float(x.get("flackern", 0.0))); b[67] = _summe(b); return b
+## Tempo des Punkts am Boden zwischen den Raedern. st.velocity gilt fuer den Schwerpunkt com: Beim Umlegen von links nach rechts sind das bis zu 2 m/s Unterschied
+static func am_boden(st: RefCounted, com: Vector3) -> Vector3: return (st.velocity as Vector3) - (st.angular as Vector3).cross((st.transform as Transform3D).basis * com)
 static func _summe(b: PackedByteArray) -> int:
 	var s := 7
 	for i in range(2, 67): s = (s * 31 + b[i]) & 0xff
 	return s
+static func gross(n: int) -> bool: return n == LANG or n > LANG and (n - LANG - 1) % ALT == 0 and n <= LANG + 1 + MAX_ALT * ALT
+static func stempel(b: PackedByteArray) -> int: return b.decode_u32(2)
+static func ohne_alte(b: PackedByteArray) -> PackedByteArray: return b if b.size() == LANG else b.slice(0, LANG)
+static func mit_alten(b: PackedByteArray, l: Array) -> PackedByteArray:
+	if l.is_empty(): return b
+	var n := mini(l.size(), MAX_ALT); var o := LANG; b.resize(LANG + 1 + n * ALT); var p := Vector3(b.decode_s32(6), b.decode_s32(10), b.decode_s32(14))
+	for k in n:
+		var x: Dictionary = l[k]; var dp: Vector3 = (x.pos as Vector3) * 1000.0 - p; var q: Quaternion = x.rot; if q.w < 0.0: q = -q
+		b[o] = clampi(int(x.vor), 1, 255) if dp.length() < 32000.0 else 0; b.encode_s16(o + 1, clampi(roundi(dp.x), -32767, 32767)); b.encode_s16(o + 3, clampi(roundi(dp.y), -32767, 32767)); b.encode_s16(o + 5, clampi(roundi(dp.z), -32767, 32767))
+		b.encode_s16(o + 7, _s16(q.x, 1.0)); b.encode_s16(o + 9, _s16(q.y, 1.0)); b.encode_s16(o + 11, _s16(q.z, 1.0)); for i in 3: b.encode_s16(o + 13 + i * 2, _s16(x.velocity[i], 120.0))
+		o += ALT
+	b[o] = _summe2(b); return b
+static func _summe2(b: PackedByteArray) -> int: return hash(b.slice(LANG, b.size() - 1)) & 0xff
+static func _lies_alte(b: PackedByteArray, p: Vector3) -> Array:
+	var l := []; if b[b.size() - 1] != _summe2(b): return l
+	for o in range(LANG, b.size() - ALT, ALT):
+		var q := Vector3(b.decode_s16(o + 7), b.decode_s16(o + 9), b.decode_s16(o + 11)) / 32767.0; var m := q.length_squared(); var v := Vector3(b.decode_s16(o + 13), b.decode_s16(o + 15), b.decode_s16(o + 17)) / 32767.0 * 120.0; if b[o] == 0 or m > 1.002 or v.length() > 130.0: continue
+		l.append({vor = b[o], pos = p + Vector3(b.decode_s16(o + 1), b.decode_s16(o + 3), b.decode_s16(o + 5)) * .001, rot = Quaternion(q.x, q.y, q.z, sqrt(maxf(0.0, 1.0 - m))).normalized(), velocity = v})
+	return l
 static func entpacke(b: PackedByteArray) -> Dictionary:
-	if b.size() != LANG or b[0] != T_ZUSTAND or b[67] != _summe(b): return {}
+	if not gross(b.size()) or b[0] != T_ZUSTAND or b[67] != _summe(b): return {}
 	var p := Vector3(b.decode_s32(6), b.decode_s32(10), b.decode_s32(14)) * .001; if absf(p.x) > 6000.0 or absf(p.z) > 6000.0 or p.y < -300.0 or p.y > 3000.0: return {}
 	var q := Vector3(b.decode_s16(18), b.decode_s16(20), b.decode_s16(22)) / 32767.0; var l := q.length_squared(); if l > 1.002: return {}
 	var gang := b.decode_s8(50); var m := b[59]; var tr := (m >> 3) & 3; var wa := (m >> 5) & 3; if gang < -1 or gang > 8 or wa > 2 or m > 127: return {}
@@ -43,6 +70,7 @@ static func entpacke(b: PackedByteArray) -> Dictionary:
 		susp_f = b[52] / 255.0 * .25, susp_r = b[53] / 255.0 * .25, spin_r = b.decode_s8(54) / 127.0 * 40.0, slip_side = b.decode_s8(55) / 127.0 * 1.6, body_x = b.decode_s8(56) / 127.0, body_z = b.decode_s8(57) / 127.0, nitro = b[58] / 255.0, surface = BODEN[m & 7], trick = TRICKS[tr], wheelie_art = WART[wa], rauch = b[62] / 255.0, laut = b[63] / 255.0, licht = b[64] / 255.0, ruecklicht = b[65] / 255.0, flackern = b[66] / 255.0}
 	var f := b.decode_u16(60); for i in BITS.size(): d[BITS[i]] = (f >> i) & 1 == 1
 	for i in EXTRA.size(): d[EXTRA[i]] = (f >> (12 + i)) & 1 == 1
+	if b.size() > LANG: d.alt = _lies_alte(b, p)
 	return d
 const MISCH := ["lean", "pitch", "steer", "throttle", "brake_f", "brake_r", "clutch", "rpm", "load", "susp_f", "susp_r", "spin_r", "slip_side", "body_x", "body_z", "nitro"]
 static func fuelle(st: RefCounted, a: Dictionary, b: Dictionary, x: float) -> void:

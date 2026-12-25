@@ -84,7 +84,8 @@ func los(sig: Signal, werte := []) -> void:
 	if _schwarz.visible and not _gesperrt and not im_spiel: _hell()                             # nichts passiert? Dann nicht im Dunkeln sitzen lassen
 func _netz(text: String, gut: bool) -> void:
 	if gut: return
-	Events.toast.emit("Mehrspieler", text, "warn"); if _schwarz.visible and not _gesperrt: _hell()
+	if not (oberster() and oberster().has_method("zeigt_netz")): Events.toast.emit("Mehrspieler", text, "warn")          # die Lobby sagt es selbst
+	if _schwarz.visible and not _gesperrt: _hell()
 
 # ------------------------------------------------------------------ Stapel
 func oberster() -> Control: return stapel.back() if not stapel.is_empty() else null
@@ -171,11 +172,12 @@ func _zone_wahl() -> void:
 	zone = ""; zone_daten = {}; for id: String in _zonen: if ZONEN.has(id) or _zonen[id].has("aktion"): zone = id; zone_daten = _zonen[id]
 	hud.zone_neu()
 func zone_text() -> String: return str(zone_daten.get("aktion", ZONEN[zone][1] if ZONEN.has(zone) else "")) if zone != "" else ""
-func zone_frei() -> bool: var p: Node3D = Game.player; return is_instance_valid(p) and p.get("st") != null and absf(p.st.speed) < 4.0 and not p.st.crashed
+func zone_frei() -> bool: var p: Node3D = Game.ich(); return is_instance_valid(p) and not Game.f_belegt() and p.get("st") != null and absf(p.st.speed) < 4.0 and not p.st.crashed
 func _zone_los() -> void:
 	if zone_daten.has("aktion") and zone_daten.get("quelle", "") != "ui": return                 # das Modul reagiert selbst auf die Taste
 	var z: Array = ZONEN[zone]; var n: String = z[0]
 	if n == "ort": open_place(zone)
+	elif n == "garage" and Game.fuss != null and not Game.fuss.mit_moped(): return                # in die Werkstatt nur mit Moped
 	elif n == "garage": open_garage()
 	elif n == "dealer": open_dealer()
 	else: open_rathaus()

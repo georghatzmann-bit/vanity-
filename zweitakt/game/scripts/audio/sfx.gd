@@ -221,7 +221,7 @@ func play(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:
 		var pb := p.get_stream_playback() as AudioStreamPlaybackPolyphonic
 		if pb: var id := pb.play_stream(s, 0.0, db, pi); if is_looped(s): _enden.append([now + int(1000.0 * float(DAUER.get(n, .8))), p, id, db])
 
-func _player_pos() -> Variant: return Game.player.global_position if is_instance_valid(Game.player) else null
+func _player_pos() -> Variant: return Game.ich().global_position if is_instance_valid(Game.player) else null
 
 func _on_crash(impact: float, pos: Vector3) -> void:
 	if impact < 3.0: play("aufprall_leicht", pos, remap(impact, 0.0, 3.0, -10.0, 0.0)); return

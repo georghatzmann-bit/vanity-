@@ -67,6 +67,7 @@ func karte() -> Array:
 # ------------------------------------------------------------------ Starten und Beenden
 func start(id: String) -> bool:
 	if not is_instance_valid(Game.player) or Game.in_menu: return false
+	if Game.fuss and not Game.fuss.mit_moped(): return false
 	_ankommen()
 	if id.begins_with("kap"): return geschichte.beginne(int(id.trim_prefix("kap")))
 	var g := grund(id); if g == "": g = _beschaeftigt()
@@ -187,7 +188,7 @@ func _physics_process(dt: float) -> void:
 	if is_instance_valid(lauf): lauf.takt(dt, p)
 	elif not _an.is_empty(): _an_takt(dt, p)
 	else: geschichte.takt(dt, p); _tipp(dt)
-	_startmarken(dt, p)
+	_startmarken(dt, Game.ich())
 var _rest := 0.0
 ## Neue Fahrt oder anderer Spielstand: einmal alles frisch. Muss VOR dem ersten Missionsstart laufen, sonst wischt der naechste Takt ihn weg.
 func _ankommen() -> void:
@@ -200,7 +201,7 @@ func _marken_weg() -> void:
 	_marken.clear()
 func _zone_aus() -> void: if _zone != "": _zone = ""; Events.zone_left.emit("mission")
 func _startmarken(dt: float, p: Node3D) -> void:
-	var hier := Vector2(p.global_position.x, p.global_position.z); var druck: bool = InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren"); var neu := druck and not _taste; _taste = druck
+	var hier := Vector2(p.global_position.x, p.global_position.z); var druck: bool = InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren") and not Game.f_belegt(); var neu := druck and not _taste; _taste = druck
 	if not current.is_empty() or is_instance_valid(lauf) or im_rennen_netz():
 		_zone_aus(); _marken_weg()
 	else:

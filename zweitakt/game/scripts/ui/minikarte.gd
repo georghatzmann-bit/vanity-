@@ -15,12 +15,13 @@ func aktualisiere(b: Node3D, dt: float) -> void:
 	if _mat.is_empty():
 		if not Bild.fertig(): return
 		_mat = Bild.ebenen(_welt, true, 1.3)
-	_b = b; _t += dt; var v: float = absf(b.st.speed) if b.get("st") != null else 0.0; _zoom = lerpf(_zoom, lerpf(1.55, .72, clampf(v / 26.0, 0, 1)), 1.0 - exp(-dt * 1.4)); var f := -b.global_basis.z; var w := -PI * .5 - atan2(f.z, f.x) if bool(Game.settings.get("karte_dreht", true)) else 0.0
+	_b = b; _t += dt; var v: float = absf(b.st.speed) if b.get("st") != null else 0.0; if b == Game.fuss: v = 0.0
+	_blick = b.st.transform.basis if b == Game.fuss else b.global_basis; _zoom = lerpf(_zoom, lerpf(1.55, .72, clampf(v / 26.0, 0, 1)), 1.0 - exp(-dt * 1.4)); var f := -_blick.z; var w := -PI * .5 - atan2(f.z, f.x) if bool(Game.settings.get("karte_dreht", true)) else 0.0
 	_dreh = lerp_angle(_dreh, w, 1.0 - exp(-dt * 10.0)); var p := Vector2(b.global_position.x, b.global_position.z); _x = Transform2D(_dreh, Vector2(_zoom, _zoom), 0.0, Vector2(r, r + (r * .26 if bool(Game.settings.get("karte_dreht", true)) else 0.0))) * Transform2D(0.0, -p); _welt.transform = _x
 	for m in _mat: m.set_shader_parameter("px", 1.0 / _zoom)
 	_auf.queue_redraw(); _ring.queue_redraw()
 func _am_rand(p: Vector2, rand: float) -> Vector2: var d := p - Vector2(r, r); return Vector2(r, r) + d.limit_length(r - rand)
-var _wichtig: Array[Dictionary] = []; var _orte_t := 0.0
+var _wichtig: Array[Dictionary] = []; var _orte_t := 0.0; var _blick := Basis()
 func _marken() -> void:
 	if _b == null: return
 	if weg.size() > 1: var q := _x * weg; _auf.draw_polyline(q, Color(0, 0, 0, .55), 9.0, true); _auf.draw_polyline(q, ziel_farbe, 5.0, true)
@@ -31,7 +32,7 @@ func _marken() -> void:
 		_punkt(p, str(o.symbol), o.farbe, 11.5)
 	for w in streifen(): var p := _am_rand(_x * Vector2(w.global_position.x, w.global_position.z), 13.0); if (_x * Vector2(w.global_position.x, w.global_position.z)).distance_to(m) < r * 1.35: var an := fmod(_t, .5) < .25 and not Stil.ruhig; _auf.draw_circle(p, 9.5, Color(0, 0, 0, .6), true, -1, true); _auf.draw_circle(p, 7.5, Stil.POLIZEI if not an else Color("#bcd3ff"), true, -1, true); Sym.male(_auf, "polizei", p, 11, Color.WHITE if not an else Stil.POLIZEI)
 	if ziel != Vector2.INF: _punkt(_am_rand(_x * ziel, 17.0), ziel_symbol, ziel_farbe, 14.0, true)
-	var c := _x * Vector2(_b.global_position.x, _b.global_position.z); var f := -_b.global_basis.z; var a := atan2(f.z, f.x) + _dreh; var h := Vector2(cos(a), sin(a)); var n := Vector2(-h.y, h.x)
+	var c := _x * Vector2(_b.global_position.x, _b.global_position.z); var f := -_blick.z; var a := atan2(f.z, f.x) + _dreh; var h := Vector2(cos(a), sin(a)); var n := Vector2(-h.y, h.x)
 	for q: Array in [[4.0, Color(0, 0, 0, .65)], [0.0, Color.WHITE]]: var e: float = q[0]; _auf.draw_colored_polygon(PackedVector2Array([c + h * (15 + e), c - h * (10 + e) + n * (10 + e), c - h * 5, c - h * (10 + e) - n * (10 + e)]), q[1])
 func _punkt(p: Vector2, sym: String, f: Color, g: float, voll := false) -> void:
 	_auf.draw_circle(p, g + 1.5, Color(0, 0, 0, .55), true, -1, true); _auf.draw_circle(p, g, f if voll else Color("#171b22"), true, -1, true)

@@ -19,7 +19,7 @@ func fokus_start() -> Control: return _liste.get_child(0)
 func _punkt(t: String, h: String, tu: Callable, sym: String) -> void: var m := B.MenueZeile.new(t, h, 36, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h); _liste.add_child(m)
 func _wo() -> String:
 	if not is_instance_valid(Game.player): return "Heimsheim"
-	var s := Geo.street_name(Vector2(Game.player.global_position.x, Game.player.global_position.z)); return ("%s, Heimsheim" % s if s != "" else "Irgendwo bei Heimsheim") + " · " + Stil.uhr(float(Game.state.get("hour", 12.0))) + " Uhr"
+	var s := Geo.street_name(Vector2(Game.ich().global_position.x, Game.ich().global_position.z)); return ("%s, Heimsheim" % s if s != "" else "Irgendwo bei Heimsheim") + " · " + Stil.uhr(float(Game.state.get("hour", 12.0))) + " Uhr"
 func _block(t: String) -> Array: var k := B.Glas.new(22); k.size_flags_horizontal = SIZE_EXPAND_FILL; var v := B.spalte(8); k.add_child(v); v.add_child(Stil.label(t, "klein", Stil.AKZENT)); return [k, v]
 func _wertzeile(v: Node, a: String, b: String) -> void: var r := B.reihe(); r.add_child(Stil.label(a, "text", Stil.TEXT2)); r.add_child(B.fuell()); r.add_child(Stil.label(b, "zahl2")); v.add_child(r)
 ## Lautstaerke gleich hier, ohne Umweg ueber die Einstellungen

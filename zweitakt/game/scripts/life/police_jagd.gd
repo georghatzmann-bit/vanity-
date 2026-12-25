@@ -23,6 +23,7 @@ func rolle_von(w: Wagen) -> String: return str((rolle.get(w.nr, {}) as Dictionar
 func strasse() -> String: return d.name_bei(pol.letzte.pos, (pol.letzte.vel as Vector2).normalized())
 func sage(topf: String, w: Wagen, sek := 4.0, ort := "", muss := false) -> void:
 	if pol._t - pol._funk_t < (2.5 if muss else 6.0): return
+	if pol.fuss and Funk.T.has(topf + "_fuss"): topf += "_fuss"
 	pol._funk_t = pol._t; pol.funkton(); var ve: Vector2 = pol.letzte.vel; Events.say.emit("Funk", funk.hole(topf, w.nr if w else 0, ort if ort != "" else strasse(), ve if ve.length() > 1.0 else Vector2(0, -1)), sek)
 
 # ================================================================ Takt
@@ -39,7 +40,7 @@ func takt(b: Node3D, dt: float) -> void:
 func _wegart() -> void:
 	if d.wo.is_empty(): return
 	var a: int = (d.wo.k as Denken.Kante).art
-	if a != _art: _art = a; if a >= 2: sage("feld" if a == 2 else "fussweg", pol._erster, 4.0)
+	if a != _art: _art = a; if a >= 2 and not pol.fuss: sage("feld" if a == 2 else "fussweg", pol._erster, 4.0)
 
 ## Wie viel besser ist das Kraftrad hier dran als ein Wagen (in Metern)? Feldweg: etwas. Fussweg oder Pfad: Da kommt sonst keiner hin
 func krad_vorteil() -> float:
@@ -93,7 +94,7 @@ func _verteilen(b: Node3D) -> void:
 ## Weit abgehaengt und von niemandem zu sehen: Statt hinterherzufahren kommt der naechste Wagen aus der Richtung, in die er flieht (hoechstens alle 16 s einer)
 var _nach_t := -99.0
 func _nachruecken(l: Array[Wagen]) -> void:
-	if _t - _nach_t < 16.0 or not pol.sieht or d.zweige.is_empty(): return
+	if pol.fuss or _t - _nach_t < 16.0 or not pol.sieht or d.zweige.is_empty(): return
 	for w in l:
 		if w == pol._erster or w.steht_quer or float(w.get_meta("abstand")) < 390.0 or pol._sichtbar(w.mitte(), true): continue
 		if entgegen().is_empty(): return

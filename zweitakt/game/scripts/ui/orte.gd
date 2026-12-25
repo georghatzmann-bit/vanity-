@@ -28,6 +28,7 @@ static func liste() -> Array[Dictionary]:
 	return _l
 static func auftraege() -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; if Game.state.is_empty(): return o
+	if Game.zu_fuss(): var m: Vector3 = Game.fuss.moped_ort(); if m != Vector3.INF: o.append({id = "mein_moped", name = "Dein Moped", art = "moped", symbol = "moped", pos = Vector2(m.x, m.z), farbe = FARBE.eigen, wichtig = true, reise = false, zone = ""})
 	var baum := Engine.get_main_loop() as SceneTree; var mi := baum.get_first_node_in_group("missions"); if mi and mi.has_method("karte"): for q: Dictionary in mi.karte(): o.append(q)
 	var j := baum.get_first_node_in_group("jobs"); if j == null or not j.has_method("board"): return o
 	for q: Dictionary in j.board(): if q.get("ort") is Vector2: o.append({id = "job:" + str(q.id), name = str(q.titel), art = "job", symbol = str(q.get("symbol", "paket")), pos = q.ort, farbe = q.get("farbe", FARBE.eigen), wichtig = true, reise = false, zone = "", job = q})
@@ -37,6 +38,7 @@ const ZUR := ["straße", "gasse", "allee", "steige", "brücke", "schule", "halle
 const ZUM := ["weg", "platz", "markt", "ring", "hof", "laden", "imbiss", "bäcker", "händler", "tor", "blitzer", "start", "ziel", "rathaus", "schloss", "mcdonald's", "burger king", "lidl", "edeka", "dm", "schuppen", "kreisel", "brunnen", "lager", "rennen", "schrott", "sportzentrum", "motiv", "friedhof", "pfad", "wertstoffhof", "zieltor", "stadion", "spielplatz", "kindergarten"]
 static func hin(name_: String) -> String:
 	if name_ == "": return "Zum Ziel"
+	if name_ == "deinem Moped": return "Zu deinem Moped"
 	if name_ in ["Toni", "Jessi", "Olaf"]: return "Zu " + name_
 	var k := name_.get_slice(",", 0); for t: String in [" in ", " an ", " am ", " im ", " hinter ", " vor ", " bei "]: k = k.get_slice(t, 0)
 	var w := k.split(" ", false); if w.is_empty(): return "Ziel: " + name_

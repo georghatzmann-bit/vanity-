@@ -1,0 +1,8 @@
+{
+	"v": 1,
+	"treff": [
+		{"art": "peerjs", "url": "wss://0.peerjs.com/peerjs", "schluessel": "peerjs"},
+		{"art": "ntfy", "url": "https://ntfy.sh"}
+	],
+	"stun": ["stun.cloudflare.com:3478", "stun.l.google.com:19302", "stun.nextcloud.com:3478", "stun.sipgate.net:3478"]
+}

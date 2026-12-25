@@ -17,7 +17,7 @@ const DEFAULT := {
 const NAMES := {
 	gas = "Gas", bremse = "Bremse", links = "Links", rechts = "Rechts", gewicht_hinten = "Nach hinten lehnen", gewicht_vorn = "Nach vorn lehnen",
 	vorderbremse = "Nur Vorderbremse", kupplung = "Kupplung (Wheelie, Stoppie)", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro", hupe = "Hupe", licht = "Licht",
-	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
+	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen, ab- und aufsteigen", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
 	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus",
 }
 const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →", 15: "Teilen"}

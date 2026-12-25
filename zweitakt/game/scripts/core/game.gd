@@ -8,6 +8,12 @@ var catalog: Dictionary                    ## data/parts.json (Schema siehe docs
 var state := {}
 var settings := {}
 var player: Node3D = null                  ## aktuelles Bike (scripts/bike/bike.gd)
+var fuss: Node3D = null                    ## scripts/bike/zufuss.gd, solange gefahren wird
+## Steht der Spieler gerade neben dem Moped? player bleibt immer das Moped; ich() ist der Ort des Spielers (zu Fuss die Figur, sonst das Moped) und hat immer .st
+func zu_fuss() -> bool: return fuss != null and is_instance_valid(fuss) and fuss.aktiv
+func ich() -> Node3D: return fuss if zu_fuss() else player
+## Taste F gehoert gerade dem Moped nebenan (Aufsteigen): Laeden, Auftraege und Missionen warten
+func f_belegt() -> bool: return zu_fuss() and (fuss.nahe or fuss.sperre != "")
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
@@ -193,7 +199,7 @@ func _heile(s: Dictionary) -> Dictionary:
 	if s.is_empty() or not catalog.has("bikes"): return s
 	var n := new_state(); for k: String in n: if not s.has(k) or not _passt(s[k], n[k]): s[k] = n[k]
 	for k: String in n.stats: if not _passt(s.stats.get(k), n.stats[k]): s.stats[k] = n.stats[k]
-	_entfallen(s); s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
+	_entfallen(s); (load("res://scripts/law/verwahrung.gd") as GDScript).heilen(s); s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
 	if not (s.pos.size() == 3 and s.pos.all(func(x: Variant) -> bool: return _zahl(x) and absf(float(x)) < 20000.0)): s.pos = []
 	var teile := {}; for p: Dictionary in catalog.get("parts", []): teile[p.id] = p.slot
 	for id: Variant in s.bikes.keys():

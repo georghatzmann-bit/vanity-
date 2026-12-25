@@ -698,6 +698,7 @@ func _spieler_lesen(dt: float) -> void:
 		_rad_lesen(_ich, xf, st.velocity, bool(st.get("crashed")), dt); _ich.ich = true; _ich.knoten = b
 		if spieler.is_empty(): spieler = {spur = -1, s = 0.0, wild = 0.0, reihe = false}
 		spieler.p = _ich.q; spieler.v = _ich.ve; spieler.y = _ich.y; spieler.tempo = _ich.tempo; spieler.wild = _ich.wild
+		if Game.zu_fuss(): var zf: Node3D = Game.fuss; spieler.p = Vector2(zf.global_position.x, zf.global_position.z); spieler.v = Vector2(zf.st.velocity.x, zf.st.velocity.z); spieler.y = zf.global_position.y; spieler.tempo = zf.st.speed; spieler.wild = 0.0
 	elif not spieler.is_empty(): spieler = {}
 	_sp_t -= dt; _hind_t -= dt; var neu := _sp_t <= 0.0
 	if _hind_t > 0.0 and not neu and hindernisse.is_empty() != da: return
@@ -708,6 +709,7 @@ func _spieler_lesen(dt: float) -> void:
 		if not is_instance_valid(m) or not m is Node3D: continue
 		if not m.has_meta("rad"): m.set_meta("rad", Rad.new())
 		var r: Rad = m.get_meta("rad"); r.knoten = m; _rad_lesen(r, m.global_transform, m.get_meta("velocity", Vector3.ZERO), false, dh); raeder.append(r)
+		var mf: Variant = m.get("fuss"); if mf != null and mf.an: var mo: Vector3 = mf.ort; hindernisse.append([Vector2(mo.x, mo.z), Vector2.ZERO, .5, mo.y, 3, false, false])      # Mitspieler zu Fuss (net/mitfuss.gd)
 	for r in raeder:
 		if neu: _einordnen(r)
 		hindernisse.append([r.q, r.ve, .75 if not r.sturz else 1.3, r.y, 0, r.reihe, r.wild > 0.0])
@@ -721,6 +723,10 @@ func _spieler_lesen(dt: float) -> void:
 			elif sp >= 0 and _t - float(x.get_meta("letzte_t", 0.0)) > 6.0: x.set_meta("letzte", -1)
 		for u: float in [-.2, 1.3, 2.8]: hindernisse.append([x.p + h * u, h * float(x.v), 1.0, x.y, art, x.get_meta("reihe", false), false])
 	for f: Array in fuss: hindernisse.append([f[0], f[1], .45, f[2], 3, false, false])
+	if Game.zu_fuss():                                                                             # der Spieler zu Fuss: nur auf oder dicht an der Fahrbahn wird gebremst
+		var zf: Node3D = Game.fuss; var zp := Vector2(zf.global_position.x, zf.global_position.z); _steht_t = _steht_t + dh if float(zf.st.speed) < .35 else 0.0
+		if not netz.naechste_spur(zp, Vector2.ZERO, 2.6, true).is_empty(): hindernisse.append([zp, Vector2(zf.st.velocity.x, zf.st.velocity.z), .5, zf.global_position.y, 3 if _steht_t < 5.0 else 1, false, false])      # bleibt er einfach stehen, fahren sie nach ein paar Sekunden mit Abstand vorbei
+var _steht_t := 0.0
 
 func _rad_lesen(r: Rad, xf: Transform3D, ve: Vector3, sturz: bool, dt: float) -> void:
 	var q := Vector2(xf.origin.x, xf.origin.z); var v2 := Vector2(ve.x, ve.z); var vorn := Vector2(-xf.basis.z.x, -xf.basis.z.z)
@@ -1228,6 +1234,7 @@ func _koerper(dt: float) -> void:
 		for w in wagen:
 			var nah := false
 			for r in raeder: if r.ich and Vector2(w.p.x, w.p.z).distance_squared_to(r.q) < pow(R_KOERPER + (6.0 if w.koerper else 0.0), 2.0): nah = true
+			if not nah and Game.zu_fuss() and not spieler.is_empty() and Vector2(w.p.x, w.p.z).distance_squared_to(spieler.p) < pow(R_KOERPER + (6.0 if w.koerper else 0.0), 2.0): nah = true
 			if nah: _um_mich.append(w)
 			elif w.koerper: _koerper_weg(w)
 	if spieler.is_empty(): return
@@ -1247,7 +1254,7 @@ func _koerper(dt: float) -> void:
 			w.sperre = maxf(w.sperre, 1.5)
 			if w.schock <= 0.0:
 				var no := Vector2(-w.h.y, w.h.x) * signf(quer) if absf(quer) / w.breit > absf(vor) / (w.bug + w.heck) else w.h * signf(vor); var st := -rel.dot(no); var sein := -(spieler.v as Vector2).dot(no)
-				if st > 1.4 and sein > .8: getroffen(w, st, -no)
+				if st > 1.4 and sein > .8 and not Game.zu_fuss(): getroffen(w, st, -no)
 
 # ================================================================ Toene: die vier naechsten Wagen bekommen Motor und Reifen
 func _toene(dt: float) -> void:

@@ -1,0 +1,64 @@
+extends Node
+## KAMERA ZU FUSS. Haengt unter camera_rig.gd und uebernimmt das Auge, solange der Spieler zu Fuss ist (Game.zu_fuss()).
+##   bild(rig, dt) -> bool       true = dieses Bild gehoert der Fusskamera · eingabe(rig, e) -> bool · schnitt()
+## Von aussen: ruhig, naeher als beim Fahren, ueber die rechte Schulter. Taste Kamera (kurz): durch die eigenen Augen und zurueck.
+## Maus und rechter Stick drehen frei. Ohne Maus dreht sie sich beim Laufen langsam von selbst hinter die Figur.
+const ABST := 2.55; const HOCH := 1.46; const SCHULTER := .34
+var ich := false                          ## durch die eigenen Augen
+var _an := false; var _yaw := 0.0; var _nick := .10; var _ziel := Vector3.ZERO; var _ab := ABST; var _hand := 0.0; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_f := 60.0; var _neu := false; var _kopf := Vector3.ZERO; var _taste := -1.0; var _fov := 60.0; var _wipp := 0.0
+var _q := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new()
+func _init() -> void:
+	name = "FussKamera"; add_to_group("kamera_zufuss"); var k := SphereShape3D.new(); k.radius = .18; _q.shape = k; _q.collision_mask = 3; _rq.collision_mask = 3
+func schnitt() -> void: _neu = true; _ueb = 0.0
+func eingabe(rig: Node, e: InputEvent) -> bool:
+	if not _an: return false
+	if e.is_action_pressed("kamera") and not e.is_echo(): _taste = 0.0; get_viewport().set_input_as_handled(); return true
+	if e.is_action_released("kamera"):
+		if _taste >= 0.0: _wechsel(rig)
+		_taste = -1.0; get_viewport().set_input_as_handled(); return true
+	if e is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or e.button_mask & MOUSE_BUTTON_MASK_RIGHT: var w: Vector2 = e.screen_relative * .0030 * rig._empf(); _drehe(-w.x, w.y * (-1.0 if bool(Game.settings.get("kamera_umkehren", false)) else 1.0)); _hand = 1.6
+		return true
+	if e is InputEventKey and e.pressed and e.physical_keycode >= KEY_F1 and e.physical_keycode <= KEY_F7 and not (e.alt_pressed or e.ctrl_pressed):
+		if (e.physical_keycode - KEY_F1 in [4, 5]) != ich: _wechsel(rig)
+		return true
+	return false
+func _wechsel(rig: Node) -> void: ich = not ich; _ueb = 0.0; _kopf_weg(ich); if not ich: _ab = .8
+func _drehe(a: float, h: float) -> void: _yaw = wrapf(_yaw + a, -PI, PI); _nick = clampf(_nick + h, -1.15, 1.25)
+func _kopf_weg(an: bool) -> void: var f := Game.fuss; if is_instance_valid(f) and is_instance_valid(f.r): f.r.first_person(an)
+func _start(rig: Node, f: Node3D) -> void:
+	_an = true; var x: Transform3D = rig.cam.global_transform; ich = rig.mode in ["helm", "lenker"]; _ab = ABST; var d := f.global_position - x.origin; var v := -x.basis.z; if Vector2(v.x, v.z).length() < .1: v = Basis(Vector3.UP, f.gier) * Vector3.FORWARD
+	_yaw = atan2(-v.x, -v.z) if not ich else float(f.gier); _nick = clampf(-asin(clampf(v.y, -1.0, 1.0)), -.1, .35); _ziel = f.global_position; _kopf = f.kopf(); _fov = rig.cam.fov; _hand = 0.0; _neu = false
+	if d.length() < 14.0 and not ich: _ueb = 1.0; _ueb_x = x; _ueb_f = rig.cam.fov
+	else: _ueb = 0.0
+	rig._kopf_weg(false); if ich: _kopf_weg(true)
+func _ende(rig: Node) -> void:
+	_an = false; _taste = -1.0; _kopf_weg(false); if is_instance_valid(rig.bike) and rig.bike.is_inside_tree() and not rig.mode in ["helm", "lenker"] and not _neu and rig.cam.global_position.distance_to(rig.bike.global_position) < 14.0:
+		rig._neu = true; rig._ueb = 1.0; rig._ueb_x = rig._flach(rig.bike.get_global_transform_interpolated()).affine_inverse() * rig.cam.global_transform; rig._ueb_fov = rig.cam.fov
+	else: rig._neu = true
+	rig._pos_alt = rig.bike.get_global_transform_interpolated().origin if is_instance_valid(rig.bike) and rig.bike.is_inside_tree() else rig._pos_alt; rig._kopf_weg(rig.mode == "helm")
+
+func bild(rig: Node, dt: float) -> bool:
+	var f := Game.fuss; var soll: bool = Game.zu_fuss() and rig.bike == Game.player and f.zustand != f.Z.STEIGT_AUF
+	if soll != _an:
+		if soll: _start(rig, f)
+		else: _ende(rig)
+	if not _an: return false
+	rig._zeit(dt); var cam: Camera3D = rig.cam; var s: Vector2 = rig._stick(); if s != Vector2.ZERO: _drehe(-s.x * 2.6 * s.length() * rig._empf() * dt, s.y * 1.7 * s.length() * rig._empf() * dt); _hand = 1.6
+	_hand -= dt; if _taste >= 0.0: _taste += dt; if not Input.is_action_pressed("kamera"): _taste = -1.0
+	var p: Vector3 = f.gang.ort if f.gang.r != null and f.zustand != f.Z.GESTUERZT else f.get_global_transform_interpolated().origin; var v := float(f.st.speed)
+	if _neu or _ziel.distance_to(p) > 5.0: _ziel = p; _ab = ABST; _ueb = 0.0; _yaw = f.gier if _neu else _yaw; _nick = .12; _kopf = f.kopf(); _neu = false
+	if _hand < 0.0 and v > .6 and not ich: var d := wrapf(float(f.gier) - _yaw, -PI, PI); if absf(d) < 2.5: _yaw = wrapf(_yaw + d * (1.0 - exp(-dt * (.55 + .16 * v))), -PI, PI); _nick = lerpf(_nick, .13, 1.0 - exp(-dt * .5))
+	var liegt: bool = f.zustand == f.Z.GESTUERZT; var k: Vector3 = f.kopf(); _kopf = k if _kopf.distance_to(k) > 1.5 else _kopf.lerp(k, 1.0 - exp(-dt * 16.0)); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
+	if ich and not liegt:
+		cam.near = .05; var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); cam.global_transform = Transform3D(q, _kopf + Vector3.UP * .085 + Basis(Vector3.UP, _yaw) * Vector3(0, 0, -.13)); _fov = grund
+	else:
+		_ziel = Vector3(p.x, lerpf(_ziel.y, p.y, 1.0 - exp(-dt * 10.0)), p.z).lerp(_ziel, 0.0); _wipp = lerpf(_wipp, clampf((v - 2.0) / 3.0, 0.0, 1.0), 1.0 - exp(-dt * 2.5)); var q := Basis.from_euler(Vector3(-_nick, _yaw, 0)); var ho := HOCH if not liegt else .75; var mitte := _ziel + Vector3.UP * ho; var auge := mitte + Basis(Vector3.UP, _yaw) * Vector3(SCHULTER, 0, 0); var raum: PhysicsDirectSpaceState3D = rig.bike.get_world_3d().direct_space_state
+		_rq.from = mitte; _rq.to = auge; if not raum.intersect_ray(_rq).is_empty(): auge = mitte
+		var hin := q * Vector3(0, 0, ABST + .55 * _wipp); _q.transform = Transform3D(Basis(), auge); _q.motion = hin; var t := raum.cast_motion(_q); var frei := hin.length() * (float(t[0]) if t.size() == 2 else 1.0); frei = maxf(frei, .45); _ab = frei if frei < _ab else lerpf(_ab, frei, 1.0 - exp(-dt * 4.0))
+		var o := auge + q * Vector3(0, 0, _ab); var b: float = rig._boden(o); if o.y < b + .16 and o.y > b - 3.0: o.y = b + .16
+		cam.near = .06; cam.global_transform = Transform3D(q, o); _fov = grund * lerpf(.80, .86, _wipp)
+	cam.fov = _fov
+	if _ueb > 0.0: _ueb = maxf(0.0, _ueb - dt / .7); var w := smoothstep(0.0, 1.0, 1.0 - _ueb); var z := cam.global_transform; cam.global_transform = Transform3D(Basis(Quaternion(_ueb_x.basis.orthonormalized()).slerp(Quaternion(z.basis.orthonormalized()), w)), _ueb_x.origin.lerp(z.origin, w)); cam.fov = lerpf(_ueb_f, _fov, w)
+	rig._tiefe(0, 0, 0, 0, 0); var po: Node = rig._post(); if po: po.moped = rig.bike; for n in ["nitro", "schock", "tempo", "scharf"]: po.setze(n, 0.0)
+	return true

@@ -22,7 +22,7 @@ func _wahl(hier: Vector3) -> Node3D:
 	return best
 
 func _process(dt: float) -> void:
-	var c := get_viewport().get_camera_3d(); var b: Variant = Game.player
+	var c := get_viewport().get_camera_3d(); var b: Variant = Game.ich()          # zu Fuss zaehlt der Spieler, nicht das abgestellte Moped
 	if Game.in_menu or c == null or not is_instance_valid(b) or not (b as Node3D).is_inside_tree() or str(Game.settings.get("hud", "voll")) == "aus":
 		if _a > 0.0: _a = 0.0; queue_redraw()
 		return

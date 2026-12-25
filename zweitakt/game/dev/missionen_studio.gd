@@ -64,7 +64,7 @@ func b_nacht() -> void:
 	stunde(22.6); var s := los("r_nacht"); while m.lauf.t < .3: await takt(1)
 	await fahre(s.pts, 7, 30, 9.0); voll(); fest(); kam(4.6, 1.9, .5, 9.0); await foto("nacht", 6); m.abort()
 func b_netz() -> void:                                                                             ## zwei Mitspieler ueber echte Pakete (packen, pruefen, entpacken), Chat und Spielertafel
-	var Paket: GDScript = load("res://scripts/net/paket.gd"); var n: Node = load("res://scripts/net/net.gd").new(); n.upnp_an = false; n.lan_an = false; root.add_child(n); stunde(17.6); g.settings.name = "Ben"; n.host(24777); var s: Dictionary = m.Kurse.strecke("panorama"); var k := 22; setze(s.pts[k], (s.pts[k + 1] - s.pts[k]).normalized(), 0.0)
+	var Paket: GDScript = load("res://scripts/net/paket.gd"); var n: Node = load("res://scripts/net/net.gd").new(); n.upnp_an = false; n.lan_an = false; root.add_child(n); stunde(17.6); n.treff_an = false; g.settings.name = "Ben"; await n.host(24777); var s: Dictionary = m.Kurse.strecke("panorama"); var k := 22; setze(s.pts[k], (s.pts[k + 1] - s.pts[k]).normalized(), 0.0)
 	var c2: Dictionary = g.stock_config("schwalbe"); var c3: Dictionary = g.stock_config("sr50"); n._dazu({nr = 2, name = "Kolbenkarl", cfg = c2}, true); n._dazu({nr = 3, name = "Toni", cfg = c3}, true); n.chat_neu.emit(2, "Wer ist zuerst am Schloss?"); n.chat_neu.emit(3, "Ich. Wie immer."); kam(4.2, 1.9, .5, 9.0)
 	for i in 14:
 		for j in 2:

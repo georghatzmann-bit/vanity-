@@ -36,7 +36,8 @@ func _process(dt: float) -> void:
 		if _t <= 0.0:
 			_t = 1.4; var f := FRAGE.to_ascii_buffer(); f.append(Paket.PROTO); var ziele := {"255.255.255.255": 1, "127.0.0.1": 1}
 			for a in IP.get_local_addresses(): if Code.art(a) in ["lan", "vpn"]: ziele[a.get_slice(".", 0) + "." + a.get_slice(".", 1) + "." + a.get_slice(".", 2) + ".255"] = 1
-			for z: String in ziele: for p in range(VON, BIS + 1): if _c.set_dest_address(z, p) == OK: _c.put_packet(f)
+			for z: String in ziele:
+				for p in range(VON, BIS + 1): if _c.set_dest_address(z, p) == OK: _c.put_packet(f)
 		var n := 0
 		while _c.get_available_packet_count() > 0 and n < 60:
 			n += 1; var b := _c.get_packet(); var ip := _c.get_packet_ip(); var d := Paket.lies_text(b); if d.get("t") != "spiel" or _da.size() > 40: continue

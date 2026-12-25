@@ -191,6 +191,9 @@ var visual: Node3D; var rider: Node3D; var audio: Node3D; var fx: Node3D
 var verschleiss: Node3D                          ## Pannen und Verschleiss, nur am eigenen Moped (nie bei remote)
 var drive := {}                                  ## Fernsteuerung (Tests, Vorfuehrung): {gas, bremse, vorn, lenk, hinten, kupplung, hand, nitro}
 var input_enabled := true
+var zufuss: Node3D = null                        ## zufuss.gd, nur am eigenen Moped
+var abgestiegen := false                         ## der Fahrer ist zu Fuss: Tasten gelten nicht dem Moped
+var geparkt := false                             ## steht oder liegt fest an seinem Platz
 var nitro_fill := 1.0                            ## 0..1 Vorrat Nitro/Rakete/Kerosin/Druckluft (Anzeige)
 var boost := 0.0; var abblasen := 0.0; var duese := 0.0; var sprung := 0.0; var flamme := 0.0; var hitze := 0.35; var klemmer := 0.0
 var spruenge := 0                                ## gezuendete Huepfer (Tests, Statistik)
@@ -368,6 +371,7 @@ func add_impulse(v: Vector3) -> void: _dv += v
 
 ## Aufrecht an eine Stelle setzen. pos = Boden, yaw = Drehung um Y (0 = nach -Z/Norden). Ein Sturz ist damit vorbei (Schnellreise, Rennstart im Netz)
 func teleport(pos: Vector3, yaw: float) -> void:
+	if zufuss: zufuss.versetzt()                                                 # Schnellreise, Mission, Werkstatt: wer das Moped versetzt, setzt den Fahrer wieder drauf
 	var lag: bool = st.crashed and not remote; if lag: crash.aufstehen(self)
 	var bas := Basis(Vector3.UP, yaw)
 	if is_inside_tree() and _ready_ok:                                            # Laengsneigung dem Boden anpassen
@@ -407,7 +411,7 @@ func _controls(dt: float) -> void:
 	if not drive.is_empty():
 		gas = drive.get("gas", 0.0); br = drive.get("bremse", 0.0); vb = drive.get("vorn", 0.0); lr = drive.get("lenk", 0.0); gz = drive.get("hinten", 0.0)
 		cl = drive.get("kupplung", 0.0); hb = drive.get("hand", 0.0); ni = drive.get("nitro", false); tr = drive.get("trick", ""); horn = drive.get("hupe", false)
-	elif input_enabled and InputMap.has_action(&"gas"):
+	elif input_enabled and not abgestiegen and InputMap.has_action(&"gas"):
 		gas = Input.get_action_strength(&"gas"); br = Input.get_action_strength(&"bremse"); vb = Input.get_action_strength(&"vorderbremse")
 		lr = Input.get_action_strength(&"rechts") - Input.get_action_strength(&"links"); gz = Input.get_action_strength(&"gewicht_hinten") - Input.get_action_strength(&"gewicht_vorn")
 		cl = Input.get_action_strength(&"kupplung"); hb = Input.get_action_strength(&"handbremse"); ni = Input.is_action_pressed(&"nitro"); horn = Input.is_action_pressed(&"hupe")
@@ -471,7 +475,7 @@ func _surface(wh: Wheel, col: Object, pos: Vector3) -> void:
 # --- Kernschleife -----------------------------------------------------------------------------------------------------
 var messen := false; var mess_us := 0; var mess_n := 0                             ## Rechenzeit messen (dev/test_lenkung.gd)
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	if remote or not _ready_ok: return
+	if remote or not _ready_ok or geparkt: return
 	if not messen: _takt(state); return
 	var t0 := Time.get_ticks_usec(); _takt(state); mess_us += Time.get_ticks_usec() - t0; mess_n += 1
 

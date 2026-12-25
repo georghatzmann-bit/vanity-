@@ -10,7 +10,7 @@ const TIPPS := [
 	["Heimsheim", "Das Schleglerschloss ist ein Wohnturm aus dem Mittelalter. Er steht mitten in der Altstadt."], ["Tipp", "Die Streife reagiert nur auf das, was sie wirklich sieht. Achte auf das Auge oben rechts."],
 	["Technik", "Zweitakter verbrennen ein Gemisch aus Benzin und Öl, 50 zu 1. Daher kommt der blaue Rauch."], ["Tipp", "Stottert der Motor? Anhalten und die Taste zum Benutzen gedrückt halten. Vieles lässt sich am Straßenrand flicken."],
 	["Technik", "Eine S51 hatte ab Werk 3,7 PS und durfte 60 km/h fahren. Mit deinem Moped wird das anders."], ["Tipp", "Klick auf der Karte auf einen Ort. Dann zeigt dir die Minikarte den Weg."],
-	["Heimsheim", "Oben auf der hohen Brücke im Norden fährt die A8."], ["Tipp", "Angemeldet bekommst du bessere Lieferjobs. Ohne Kennzeichen gibt es höhere Einsätze. Beides lohnt sich."],
+	["Heimsheim", "Oben auf der hohen Brücke im Norden fährt die A8."], ["Tipp", "Steh still und drück F, dann steigst du ab und läufst zu Fuß weiter. Beim Moped steigst du mit F wieder auf."],
 	["Technik", "Der Auspuff arbeitet beim Zweitakter mit: Eine Druckwelle schiebt frisches Gemisch zurück in den Zylinder."], ["Tipp", "Eine längere Übersetzung bringt mehr Spitze, eine kürzere mehr Wheelie."],
 	["Technik", "Ein Elektromotor zieht ab dem ersten Meter mit voller Kraft. Einen Leerlauf gibt es nicht."], ["Tipp", "Der Akku der E Ride lädt von selbst: in der Garage, in der Werkstatt, beim Händler und an der Tankstelle."]]
 var logo: Control; var _grund := ColorRect.new(); var _karte := ColorRect.new(); var _brand := ColorRect.new(); var _was: Label; var _pro: Label; var _tk: Label; var _tt: Label; var _unten: Control

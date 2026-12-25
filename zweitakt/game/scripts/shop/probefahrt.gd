@@ -67,6 +67,7 @@ func geht(id: String) -> String:
 	if laeuft() or _wechselt: return "Du fährst doch schon Probe."
 	if _moped() == null: return "Du musst erst auf deinem Moped sitzen."
 	if bool(Game.player.get("st").crashed) if Game.player.get("st") else false: return "Steh erst mal wieder auf."
+	if Game.fuss and not Game.fuss.moped_da(): return "Dein eigenes Moped muss dabei sein. Hol es erst her."
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary and not (j.current as Dictionary).is_empty(): return "Bring erst deinen Auftrag zu Ende."
 	if _gesucht > 0: return "Mit Blaulicht im Rücken gibt es keine Probefahrt."
 	return ""

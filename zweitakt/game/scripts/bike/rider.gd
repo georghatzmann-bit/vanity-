@@ -46,6 +46,7 @@ const GRUND := {fahrer_jacke = [Vector3(1.273, .839, .615), .0445], fahrer_hose 
 const VISIER := {dunkel = Color(.035, .038, .045, .86), klar = Color(.60, .64, .68, .16), gold = Color(.42, .24, .05, .90), blau = Color(.05, .13, .30, .90)}
 
 signal abgestiegen
+var gang: RefCounted = null             ## zufuss_gang.gd: Figur ist zu Fuss unterwegs, Haltung und Ort kommen von dort
 
 static var _mat_lager := {}
 
@@ -312,7 +313,7 @@ func update_state(st: RefCounted, dt: float) -> void:
 	if skel == null: return
 	dt = clampf(dt, 0.0005, 0.05); _t += dt
 	if _puppe: _puppe_lesen(dt); return
-	if _stehend: return
+	if _stehend or gang: return
 	# Fremde Fahrer in der Ferne: ab 45 m 30-mal, ab 140 m 6-mal je Sekunde
 	_fern_dt += dt; var ka := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if ka and _auf >= 1.0:
@@ -561,7 +562,7 @@ func warte(ziel: Node3D = null) -> void:
 	schieben_k = 0.0; _sch_soll = false; _stehend = true; blickziel = ziel; _st_t = 0.0; _sitz = 0.0
 
 func _process(dt: float) -> void:
-	if not _stehend or skel == null or _puppe: return
+	if not _stehend or skel == null or _puppe or gang: return
 	_t += dt; dt = minf(dt, .05); _pose_stehen(dt); _wind = _wind.lerp(Vector3(sin(_t * .31) * 1.4, 0, 1.2 + sin(_t * .23)), dt)
 	if _emo_t > 0.0: _emo_t -= dt
 	else: _emo = "" if _emo_k < .02 else _emo
@@ -598,7 +599,7 @@ func _pose_stehen(dt: float) -> void:
 func _fertig(dt: float) -> void:
 	_finger("l", dt); _finger("r", dt); _schreiben(); _gesicht(dt)
 	# Sitzfalten der Kleidung folgen dem Hueftwinkel
-	if _auf >= 1.0 and not _stehend:
+	if _auf >= 1.0 and not _stehend and gang == null:                                    # zu Fuss gibt zufuss_gang.gd den Wert vor: beim Laufen sitzt niemand
 		var b := (R[bi.pelvis] * Vector3.UP).angle_to(R[bi.thigh_l] * Vector3.UP); var c := (R[bi.pelvis] * Vector3.UP).angle_to(R[bi.thigh_r] * Vector3.UP); _sitz = clampf(maxf(b, c) / 1.35, 0.0, 1.0)
 	if absf(_sitz - _sitz_alt) > .003:
 		_sitz_alt = _sitz

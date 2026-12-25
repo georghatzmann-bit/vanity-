@@ -381,7 +381,7 @@ func _physics_process(dt: float) -> void:
 	if menue: return
 	_pruefe_stand()
 	if not get_viewport().gui_get_focus_owner() is LineEdit:                                       # wer gerade in den Chat tippt, nimmt keinen Auftrag an
-		if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren"): _taste = true
+		if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren") and not Game.f_belegt(): _taste = true
 		if InputMap.has_action("foto") and Input.is_action_just_pressed("foto"): _foto = true
 	_rest += dt          # ohne Auftrag und Wette reichen 30 Takte je Sekunde; Ladung (Stoesse) und Wetten brauchen jeden Schritt
 	if _rest < .032 and not _taste and not _foto and _papier.is_empty() and (z().get("lauf", {}) as Dictionary).is_empty() and not (wetten and wetten.laeuft): return
@@ -396,7 +396,7 @@ func takt(dt: float) -> void:
 		if not is_same(p, _spieler):                         # neues Moped-Objekt (Neustart, Menue): Ladung wieder aufsetzen
 			_spieler = p; _leih_an = false; _last_kg = 0.0; _fracht = null; _v_da = false
 			if z().lauf.get("geladen", false): _laden(z().lauf)
-		for k: String in ["wetten", "sammeln", "markt", "kunden", "tagesauftrag", "sponsoren", "spaet"]: var n: Node = get(k); if n and n.has_method("takt"): n.takt(dt, p)
+		for k: String in ["wetten", "sammeln", "markt", "kunden", "tagesauftrag", "sponsoren", "spaet"]: var n: Node = get(k); if n and n.has_method("takt"): n.takt(dt, Game.ich() if k in ["sammeln", "markt"] else p)
 		if not z().lauf.is_empty() and not _fremd: _auftrag(dt, p)
 	_papier_takt(dt)
 
@@ -417,7 +417,7 @@ func _auftrag(dt: float, p: Node3D) -> void:
 			if zu_klein: fuell = 0.0
 			elif e < RING and v < 1.6 and not st.crashed: _halt_t += dt; fuell = clampf(_halt_t / (1.3 if typ == "abholen" else 0.9), 0, 1)
 			else: _halt_t = maxf(0.0, _halt_t - dt * 3.0)
-			if fuell >= 1.0 or (taste and e < RING and v < 3.0 and not st.crashed and not zu_klein):
+			if fuell >= 1.0 or (taste and e < RING and v < 3.0 and not st.crashed and not zu_klein and not Game.zu_fuss()):
 				if typ == "abholen": _abgeholt(l, d)
 				else: _geliefert(l, d, s)
 				return

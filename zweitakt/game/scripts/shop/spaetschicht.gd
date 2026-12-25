@@ -277,7 +277,8 @@ func hupen() -> void: _hup.append(_uhr)
 func _input(e: InputEvent) -> void:
 	if not InputMap.has_action("hupe"): return
 	if _haelt and not ui_auf and e.is_action_pressed("hupe", false) and not e.is_echo(): hupen(); _ton("hupe_s51")
-	elif zustand == Z.ZU and _zone == "spaet_tor" and e.is_action_pressed("interagieren", false) and not e.is_echo(): _klopfzeichen()
+	elif zustand == Z.ZU and _zone == "spaet_tor" and e.is_action_pressed("interagieren", false) and not e.is_echo() and not Game.f_belegt():
+		if Game.fuss == null or Game.fuss.mit_moped(): _klopfzeichen()
 	elif zustand in [Z.RUNTER, Z.HOCH] and e.is_action_pressed("interagieren", false): _schnell = true
 	elif _kfrei and _kam_an and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: _kwink -= e.relative.x * .004; _khoch = clampf(_khoch + e.relative.y * .003, .05, 1.0)
 ## Unten: Nachtangebote einmal je Nacht von selbst, danach mit einmal Hupen; ab und zu redet jemand
@@ -323,7 +324,7 @@ func _physics_process(dt: float) -> void:
 	if _kab.is_empty(): return
 	_fern_t += dt
 	if _fern and zustand == Z.ZU and not _haelt and _fern_t < .2: return
-	dt = _fern_t; _fern_t = 0.0; _fern = not is_instance_valid(Game.player) or Game.player.global_position.distance_squared_to(MITTE) > 22500.0
+	dt = _fern_t; _fern_t = 0.0; _fern = not is_instance_valid(Game.player) or Game.ich().global_position.distance_squared_to(MITTE) > 22500.0
 	_uhr += dt; _zt += dt; var b: Node3D = Game.player if is_instance_valid(Game.player) and Game.player.get("st") != null else null
 	for k: String in _tore:
 		var t: Tor = _tore[k]; var z := float(t.get_meta("ziel", 0.0)); if is_equal_approx(t.offen, z): continue
@@ -334,7 +335,7 @@ func _physics_process(dt: float) -> void:
 		if b != _b: _wechsel(b)
 		if _b.global_position.distance_to(_soll.origin) > 2.0: _notaus(false); return             # jemand anderes hat das Moped versetzt (Abschleppen, Auftrag): sofort loslassen
 	elif zustand != Z.ZU and zustand != Z.AUF and zustand != Z.RAUS: _notaus(); return
-	_pruef -= dt; if _pruef <= 0.0: _pruef = .25; _umgebung(b)
+	_pruef -= dt; if _pruef <= 0.0: _pruef = .25; _umgebung(b if _haelt else Game.ich())
 	var horn := bool(b.st.horn) if b else false; if horn and not _horn and not _haelt: hupen()
 	_horn = horn
 	match zustand:

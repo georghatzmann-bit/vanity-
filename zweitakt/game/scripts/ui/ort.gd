@@ -29,6 +29,7 @@ func _panne() -> Node: var p: Node3D = Game.player; var v: Variant = p.get("vers
 func _defekte() -> Array: var v := _panne(); return v.defekte().filter(func(d: Dictionary) -> bool: return d.stufe != "geflickt") if v else []
 func _geht_nicht(w: Array) -> String:
 	if int(Game.state.get("money", 0)) < int(w[1]): return "Dafür reicht dein Geld nicht."
+	if w[4] in ["flicken", "nitro"] and Game.fuss and not Game.fuss.moped_da(): return "Dafür muss dein Moped hier stehen."
 	if w[4] == "flicken" and _defekte().is_empty(): return "An deinem Moped ist gerade nichts kaputt."
 	if w[4] == "nitro": var p: Node3D = Game.player; if not is_instance_valid(p) or ui.hud.tacho._extra == "": return "Du hast keine Nitroflasche eingebaut."
 	if w[4] == "nitro" and float(Game.player.nitro_fill) > .97: return "Die Flasche ist noch voll."

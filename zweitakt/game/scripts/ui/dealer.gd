@@ -117,7 +117,7 @@ func _datenblatt(id: String, c: Dictionary, g: Dictionary) -> void:
 	for k: Array in WERTE: var w := T2.Wert.new(k[1]); w.custom_minimum_size.y = 36; _rv.add_child(w); var u := float(y[k[0]]) - float(x[k[0]]); var f := 100.0 if k[2] == "%" else 1.0; w.balken.umgekehrt = k[4] < 0; w.setze(x[k[0]] / k[5], y[k[0]] / k[5], _wt(k, x[k[0]] * f), _wt(k, y[k[0]] * f), 0 if absf(u) < k[6] else int(signf(u)) * k[4])
 	for t: String in b.plus: _rv.add_child(T2.punkt("haken", t, Stil.gut(), "leise"))
 	for t: String in b.minus: _rv.add_child(T2.punkt("minus", t, Stil.TEXT3, "leise"))
-	if hat: _ru.add_child(T2.punkt("haken", "Steht schon in deiner Garage.", Stil.AKZENT)); _knopf(_ru, "Hinfahren und umbauen", "normal", func() -> void: ui.oeffne("garage", {moped = id}), "werkzeug"); return
+	if hat: _ru.add_child(T2.punkt("haken", "Steht schon in deiner Garage.", Stil.AKZENT)); _knopf(_ru, "Hinfahren und umbauen", "normal", func() -> void: if Game.fuss == null or Game.fuss.mit_moped(): ui.oeffne("garage", {moped = id}), "werkzeug"); return
 	_kasse(id, g)
 static func _wt(k: Array, x: float) -> String: return (Stil.komma(x, k[3]) if k[3] > 0 else str(roundi(x))) + " " + k[2]
 func _tauschwert() -> int: return int(jobs.markt.preis_moped(tausch) * .92) if tausch != "" and not Game.ist_original(tausch) and jobs and jobs.get("markt") else 0
@@ -172,8 +172,8 @@ func _verkauf(id: String) -> void:
 	B.leeren(_rv); B.leeren(_ru); moped = id; _stelle_hin(id, Game.state.bikes[id]); _rv.add_child(Stil.label(_name(id), "titel2")); var st := Dyno.stats(Game.state.bikes[id]); _rv.add_child(T2.zeile("Leistung", Stil.komma(st.ps) + " PS")); _rv.add_child(T2.zeile("Spitze", "%d km/h" % roundi(st.vmax))); _rv.add_child(T2.zeile("Eigene Teile", str((Game.state.owned.get(id, {}) as Dictionary).size()))); _rv.add_child(B.trenner()); _rv.add_child(T2.zeile("Der Händler zahlt", Stil.geld(_wert(id)), Stil.AKZENT)); _rv.add_child(Stil.label("Weg ist weg: Teile, Looks und Papiere gehen mit.", "hinweis", null, true))
 	var letzte: bool = Game.state.bikes.size() < 2; var drauf := id == str(Game.state.current); var orig: bool = Game.ist_original(id); var a := _knopf(_ru, "Verkaufen", "gefahr", func() -> void: ui.frage("%s verkaufen?" % _name(id), "Du bekommst %s. Das lässt sich nicht rückgängig machen." % Stil.geld(_wert(id)), [["Verkaufen", "gefahr", func() -> void: _melde("Verkauft." if jobs.markt.sell_bike(id) else "Das ging nicht.", "kasse"); _seite("Verkaufen")], ["Behalten", "normal", Callable()]]), "geld", Stil.geld(_wert(id))); a.disabled = letzte or drauf or orig
 	if orig: _ru.add_child(Stil.label("Original von %s. Davon gibt es nur eins, das kauft kein Händler." % Game.original_von(id), "hinweis", null, true))
-	elif letzte or drauf: _ru.add_child(Stil.label("Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung." if letzte else "Auf dem sitzt du gerade. Nimm in der Werkstatt erst ein anderes.", "hinweis", Stil.WARNUNG, true))
-	_knopf(_ru, "Lieber umbauen", "normal", func() -> void: ui.oeffne("garage", {moped = id}), "werkzeug")
+	elif letzte or drauf: _ru.add_child(Stil.label("Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung." if letzte else "Damit bist du gerade unterwegs. Nimm in der Werkstatt erst ein anderes.", "hinweis", Stil.WARNUNG, true))
+	_knopf(_ru, "Lieber umbauen", "normal", func() -> void: if Game.fuss == null or Game.fuss.mit_moped(): ui.oeffne("garage", {moped = id}), "werkzeug")
 func _s_anmelden() -> void:
 	_titel("Anmelden", "Der Händler hat Schilder da. Kostet so viel wie im Rathaus."); var erst := moped if Game.state.bikes.has(moped) else str(Game.state.current)
 	for id: String in Game.state.bikes: var q := Papiere.kurz(id); var p := _posten("moped", _name(id), q[0]); p.unter_farbe = q[1]; p.schluessel = id; p.focus_entered.connect(_papier.bind(id)); p.pressed.connect(_nach_rechts)

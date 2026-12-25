@@ -50,11 +50,12 @@ func _lauf() -> void:
 		if not arg.has("dichte"): di = PackedStringArray(["0.4", "0.7", "1.0"])
 		_lang(di, float(arg.get("minuten", 30)))
 	elif arg.has("spieler"): _spieler()
+	elif arg.has("zufuss"): _gehen()
 	elif arg.has("prof"): _prof()
 	elif arg.has("fahrer"): await _dauerfahrt(float(arg.get("minuten", 30)), int(arg.get("saat", 1)))
 	else:
 		for i in ORTE.size(): var r := _messen(ORTE[i], [.7, .7, 1.0, .7, 1.0, .7][i], float(arg.get("minuten", 5)), 5 + i); _bericht(r); _urteil(r)
-		_spieler()
+		_spieler(); _gehen()
 	print("VERKEHR: %d ok, %d Fehler" % [gut, fehler]); quit(1 if fehler else 0)
 
 # ---------------------------------------------------------------- Karte
@@ -538,3 +539,23 @@ func _grund(k: String, f: Fahrer) -> String:
 	if k.ends_with("entgegen"): return "Gegenspur" if f.eben("gegen", 4.0) or f.eben("wenden", 5.0) or f.eben("mitte", 3.0) or f.eben("schlenkern", 3.0) else ""
 	if k.ends_with("ramm"): return "gerammt"
 	return "blockiert" if f.steht_t > 7.5 else ""
+
+## Der Spieler zu Fuss (bike/zufuss.gd), sein Moped steht weitab. weg(sek) -> Vector3(Meter auf der Strasse, Meter nach rechts, Tempo quer)
+class Geher extends Node3D:
+	class St:
+		var velocity := Vector3.ZERO
+		var speed := 0.0
+	var st: RefCounted = St.new(); var aktiv := true; var nahe := false
+func _gehen() -> void:
+	print("\nZu Fuss"); var ge := Geher.new(); root.add_child(ge); game.fuss = ge
+	for fall: Array in [["quert die Strasse", func(t: float) -> Vector3: return Vector3(100, maxf(-4.5, 4.5 - t * 1.75), -1.75 if t < 5.2 else 0.0), 40.0], ["rennt vor das Auto", func(t: float) -> Vector3: return Vector3(92, maxf(-4.5, 4.5 - t * 5.0), -5.0 if t < 1.8 else 0.0), 62.0], ["bleibt auf der Fahrbahn stehen", func(_t: float) -> Vector3: return Vector3(120, 0, 0), 50.0], ["steht auf dem Gehweg", func(_t: float) -> Vector3: return Vector3(120, 4.6, 0), 50.0]]:
+		_leer(80); _moped(250, 14.0, 0.0); var w = v.setze("kombi", STRASSE, fall[2]); w.v = 12.0 if fall[0] != "rennt vor das Auto" else 9.0; var nah := 99.0; var vm := 99.0; var da := false; var hupt := 0
+		for f in 60 * 30:
+			var x: Vector3 = fall[1].call(f * DT); var o: Vector3 = netz.ort(STRASSE, x.x); var d: Vector2 = netz.richtung(STRASSE, x.x); var r := Vector3(-d.y, 0, d.x); ge.global_position = o + r * x.y; ge.st.velocity = r * x.z; ge.st.speed = absf(x.z)
+			v.schritt(DT); if not w in v.wagen: da = true; break
+			var q := Vector2(ge.global_position.x - w.p.x, ge.global_position.z - w.p.z); var a: float = maxf(q.dot(w.h) - w.bug, -w.heck - q.dot(w.h)); var b: float = absf(q.dot(Vector2(-w.h.y, w.h.x))) - w.breit * .5; nah = minf(nah, Vector2(maxf(a, 0.0), maxf(b, 0.0)).length() - .25); vm = minf(vm, w.v); da = da or w.teil() != STRASSE or w.s > x.x + 8.0
+			if arg.has("laut") and f % 20 == 0: print("    %s t %.1f auto s %.1f v %.1f a %.1f vers %.2f quer %.1f" % [fall[0], f * DT, w.s, w.v, w.a, w.vers, x.y])
+		hupt = v.statistik.hupen
+		if fall[0] == "steht auf dem Gehweg": _pruef(fall[0] + ": Auto faehrt normal weiter", vm > 7.0 and da and hupt == 0, "langsamstes Tempo %.0f km/h, gehupt %d" % [vm * 3.6, hupt])
+		else: _pruef(fall[0] + ": Auto bremst und faehrt niemanden an", nah > .2 and da, "Abstand %.1f m, langsamstes Tempo %.0f km/h, danach weiter: %s, gehupt %d" % [nah, vm * 3.6, da, hupt])
+	game.fuss = null; ge.queue_free(); _leeren()

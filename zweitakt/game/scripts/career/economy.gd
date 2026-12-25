@@ -170,6 +170,7 @@ func moped_kaufen(id: String, farben := {}, preis_ := -1) -> bool:
 func wechseln(id: String) -> bool:
 	if not hat(id): return _nein("Das Moped hast du nicht.")
 	if str(Game.state.current) == id: return true
+	if (load("res://scripts/law/verwahrung.gd") as GDScript).da(id): return _nein("Das steht noch bei der Polizei. Im Handy kannst du es auslösen.")
 	Game.state.current = id; Game.save(); Events.bike_config_changed.emit(); return true
 func farbe(bereich: String, wert: String, bike := "", kosten := 0) -> bool:
 	bike = _b(bike); if kosten > 0 and int(Game.state.money) < kosten: return _nein("Dir fehlen %d €." % (kosten - int(Game.state.money)))

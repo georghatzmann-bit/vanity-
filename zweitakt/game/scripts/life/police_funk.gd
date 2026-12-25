@@ -1,6 +1,12 @@
 extends RefCounted
 ## FUNKSPRUECHE der Einsatzfahrt: kurz, wie echter Funk. {w} = Rufname, {s} = Strasse, {r} = Himmelsrichtung
 const T := {
+	zu_fuss = ["{w}, er läuft zu Fuß weiter, Richtung {r}.", "{w}, Fahrer ist abgestiegen und rennt. {s}."],
+	dran_fuss = ["{w}, sehe ihn, {s}.", "{w}, er läuft Richtung {r}.", "{w}, bleibe auf seiner Höhe."],
+	weg_fuss = ["{w}, sehe ihn nicht mehr. Zuletzt {s}, zu Fuß.", "{w}, er ist zwischen den Häusern weg."],
+	wieder_fuss = ["{w}, da läuft er. {s}.", "{w}, sehe ihn wieder, Richtung {r}."],
+	moped_da = ["{w}, sein Moped steht hier, {s}. Bitte abholen lassen.", "Leitstelle: Moped {s} wird abgeholt."],
+	moped_ohne = ["{w}, {s} steht ein Moped ohne gültiges Kennzeichen. Bitte abholen lassen.", "Leitstelle: Moped ohne Kennzeichen, {s}. Wird abgeholt."],
 	flucht = ["{w}, Moped flüchtet, {s}, Richtung {r}.", "Hier {w}, Fahrer hält nicht an. {s}, Richtung {r}.", "{w} an alle: Verfolgungsfahrt Richtung {r}."],
 	dran = ["{w}, bin dran. {s}, Richtung {r}.", "{w}, Sichtkontakt, {s}.", "{w}, fährt weiter Richtung {r}.", "{w}, bleibe dahinter."],
 	feld = ["{w}, er fährt ins Feld. Richtung {r}.", "{w}, Feldweg, Richtung {r}. Komme schlecht hinterher."],

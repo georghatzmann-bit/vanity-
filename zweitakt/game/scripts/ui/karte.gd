@@ -7,7 +7,7 @@ const Mini := preload("res://scripts/ui/minikarte.gd")
 const Weg := preload("res://scripts/jobs/strecke.gd")
 const WELT := Rect2(-1536, -2048, 3072, 4096)
 const FILTER := [["mission", "Missionen", "ziel"], ["job", "Aufträge", "paket"], ["eigen", "Händler und Werkstatt", "moped"], ["laden", "Läden", "einkauf"], ["essen", "Essen", "burger"], ["tanken", "Tankstellen", "tanken"], ["amt", "Ämter und Hilfe", "rathaus"], ["wahrzeichen", "Wahrzeichen", "burg"], ["sonst", "Weitere Orte", "pin"]]
-const ART := {job = "Auftrag", mission = "Mission", eigen = "Rund ums Moped", laden = "Laden", essen = "Essen und Trinken", tanken = "Tankstelle", amt = "Amt oder Hilfe", wahrzeichen = "Wahrzeichen", sonst = "Ort", punkt = "Eigener Punkt"}
+const ART := {job = "Auftrag", mission = "Mission", eigen = "Rund ums Moped", laden = "Laden", essen = "Essen und Trinken", tanken = "Tankstelle", amt = "Amt oder Hilfe", wahrzeichen = "Wahrzeichen", sonst = "Ort", punkt = "Eigener Punkt", moped = "Hier hast du es abgestellt"}
 const TEMPO := 11.0                       ## m/s fuer die Fahrzeit-Schaetzung
 var _k: Control; var _welt := Node2D.new(); var _auf := Control.new(); var _mat: Array[ShaderMaterial] = []
 var _mitte := Vector2.ZERO; var _zoom := .6; var _zz := .6; var _zmin := .2; var _anker := Vector2.INF; var _zm := Vector2.INF
@@ -35,7 +35,7 @@ func fokus_start() -> Control: return _k
 func _schalte(a: String, an: bool) -> void:
 	if an: _aus.erase(a)
 	else: _aus[a] = true
-func _ich() -> Vector2: var p: Node3D = Game.player; return Vector2(p.global_position.x, p.global_position.z) if is_instance_valid(p) and p.is_inside_tree() else Vector2.INF
+func _ich() -> Vector2: var p: Node3D = Game.ich(); return Vector2(p.global_position.x, p.global_position.z) if is_instance_valid(p) and p.is_inside_tree() else Vector2.INF
 
 # ------------------------------------------------------------------ Bewegen und Zoomen
 func _grenzen() -> void: if size.y > 10.0: _zmin = minf(size.y / WELT.size.y, size.x / WELT.size.x) * .96; _zz = clampf(_zz, _zmin, 4.5); _mitte = _mitte.clamp(WELT.position, WELT.end)
@@ -158,6 +158,7 @@ func _x() -> void:
 		var mi := get_tree().get_first_node_in_group("missions"); if mi and mi.start(str(_wahl.id)): ui.schliesse_alle()
 		return
 	var g := reise_grund(_wahl); if g != "": Events.toast.emit("Keine Schnellreise", g, "warn"); return
+	if Game.fuss and not Game.fuss.mit_moped(): return                                       # reisen geht nur mit dem Moped
 	var h := Weg.halt(_wahl.pos, 90.0); var p: Node3D = Game.player; var e := get_tree().get_first_node_in_group("economy"); if h.is_empty() or not is_instance_valid(p) or e == null or not e.bezahle(reise_preis(_wahl), "Schnellreise", "fahrt"): return
 	ui.hud.setze_ziel(Vector2.INF); ui.abblende(ui.reise.bind(h.ort, h.dir))
 
@@ -222,7 +223,7 @@ func _linie(w: PackedVector2Array, f: Color, b: float) -> void:
 	_auf.draw_polyline(q, Color(.02, .025, .03, .75), b + 4.5, true); _auf.draw_polyline(q, f, b, true)
 func _du() -> void:
 	var p := _ich(); if p == Vector2.INF: return
-	var c := _zu_bild(p); var v := -Game.player.global_basis.z; var h := Vector2(v.x, v.z).normalized(); var n := Vector2(-h.y, h.x); var pu := fmod(_t, 1.8) / 1.8; if not Stil.ruhig: _auf.draw_circle(c, 16 + pu * 26, Color(1, 1, 1, .35 * (1.0 - pu)), false, 2.0, true)
+	var c := _zu_bild(p); var v: Vector3 = -Game.player.global_basis.z if not Game.zu_fuss() else Game.fuss.st.transform.basis * Vector3.FORWARD; var h := Vector2(v.x, v.z).normalized(); var n := Vector2(-h.y, h.x); var pu := fmod(_t, 1.8) / 1.8; if not Stil.ruhig: _auf.draw_circle(c, 16 + pu * 26, Color(1, 1, 1, .35 * (1.0 - pu)), false, 2.0, true)
 	for q: Array in [[4.5, Color(0, 0, 0, .7)], [0.0, Color.WHITE]]: var e: float = q[0]; _auf.draw_colored_polygon(PackedVector2Array([c + h * (18 + e), c - h * (12 + e) + n * (12 + e), c - h * 6, c - h * (12 + e) - n * (12 + e)]), q[1])
 func _massstab() -> void:
 	var m := 1000.0; for s: float in [1000.0, 500.0, 200.0, 100.0, 50.0]: m = s; if s * _zoom < 190.0: break

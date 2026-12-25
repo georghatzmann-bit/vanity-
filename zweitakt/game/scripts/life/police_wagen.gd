@@ -334,7 +334,7 @@ func _im_verkehr(o: Object) -> bool:
 	if o == null or not is_instance_valid(o): return false
 	return o.get("art") != null if o is RefCounted else o.has_meta("wagen")
 func _ist_fest(o: Object) -> bool: return o is StaticBody3D or o is Kram.Fest
-func _ist_moped(o: Object) -> bool: return o is CollisionObject3D and ((o as CollisionObject3D).collision_layer & 16) != 0
+func _ist_moped(o: Object) -> bool: return o is CollisionObject3D and ((o as CollisionObject3D).collision_layer & 48) != 0
 func _versetzt(wo: float, c: float) -> Vector2: var r := linie.richtung(int(wo)); return linie.punkt(wo) + Vector2(-r.y, r.x) * c
 func _ue_breite(wo: float) -> float: return maxf(_breite(wo), 2.3) if krad else _breite(wo)          # das Kraftrad ueberholt auf Feldwegen auch ueber den Randstreifen (ob dort etwas steht, prueft _bahn_frei)
 func _breite(wo: float) -> float: return linie.breite[clampi(int(wo), 0, linie.n() - 1)]
@@ -354,7 +354,7 @@ func _bahn_frei(von: float, bis: float, c: float, gegen: bool) -> bool:
 
 ## Das Moped faehrt gerade neben ihm (Ueberholen abgebrochen, neuer Auftrag): Seite halten, erst zurueckfallen oder ganz vorbei, nie zu ihm hinueberziehen
 func _neben(vz: float) -> float:
-	var b := Game.player
+	var b := Game.ich()
 	if v < 3.0 or b == null or not is_instance_valid(b) or not b.is_inside_tree() or b.get("st") == null: return vz
 	var q := Vector2(b.global_position.x, b.global_position.z); var rel := q - mitte(); if rel.length_squared() > 30.0: return vz
 	var ve := Vector2(b.st.velocity.x, b.st.velocity.z); var vm := ve.length(); var re := rel.dot(Vector2(-h.y, h.x)); var vor := rel.dot(h)
@@ -465,7 +465,7 @@ func _handbremse() -> bool:
 
 ## Ist das Moped in den naechsten anderthalb Sekunden dort? Dann bleibt der Wagen lieber stehen und laesst es vorbei
 func _moped_kommt(wo: Vector2, ab_tempo := 0.0) -> bool:
-	var b := Game.player; if b == null or not is_instance_valid(b) or b.get("st") == null: return false
+	var b := Game.ich(); if b == null or not is_instance_valid(b) or b.get("st") == null: return false
 	var q := Vector2(b.global_position.x, b.global_position.z); var ve := Vector2(b.st.velocity.x, b.st.velocity.z); if ve.length() < ab_tempo: return false
 	var t := clampf((wo - q).dot(ve) / maxf(ve.length_squared(), 0.5), 0.0, 1.8); return (q + ve * t).distance_to(wo) < 5.0
 
@@ -594,8 +594,14 @@ func _drin(q: Vector2, r: Vector2, dreh: float, weniger := 0.0, autos := 0.0) ->
 
 var _moped_q := Vector2.ZERO
 ## Letzte Sicherung: Der Wagen bewegt sich nie in das Moped oder den Fahrer hinein.
-func _moped_im_weg(pn: Vector2, hn: Vector2) -> bool:
-	var b := Game.player
+func _moped_im_weg(pn: Vector2, hn: Vector2) -> bool: return _im_weg(Game.player, pn, hn) or Game.zu_fuss() and _im_weg(Game.ich(), pn, hn) or not menschen.is_empty() and _mensch_im_weg(pn, hn)
+var menschen: Array[Vector2] = []             ## Mitspieler zu Fuss in der Naehe (police.gd _umfeld)
+func _mensch_im_weg(pn: Vector2, hn: Vector2) -> bool:
+	for q in menschen:
+		var rel := q - pn; var l := rel.dot(hn); if l > BUG + .9 or l < -HECK - .6 or absf(rel.dot(Vector2(-hn.y, hn.x))) > HALB + .35: continue
+		var alt := q - p; if alt.length() > rel.length() or signf(v) * alt.dot(h) > 0.0: _moped_q = q; return true
+	return false
+func _im_weg(b: Node3D, pn: Vector2, hn: Vector2) -> bool:
 	if b == null or not is_instance_valid(b) or not b.is_inside_tree(): return false
 	var q := Vector2(b.global_position.x, b.global_position.z); _moped_q = q
 	if q.distance_squared_to(pn) > 49.0 or absf(b.global_position.y - y) > 3.0: return false

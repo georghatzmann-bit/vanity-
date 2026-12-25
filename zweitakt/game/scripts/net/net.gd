@@ -1,23 +1,33 @@
 extends Node
-## MEHRSPIELER fuer bis zu 8 Leute, ohne fremden Server. Einer ist Gastgeber, die anderen treten mit Code, IP-Adresse oder ueber die LAN-Liste bei.
-##   await host(port := 24555) -> bool · await join(code_oder_ip) -> bool · leave() · my_code() -> String · codes() -> [{name, code, text}] · get_lan_games() -> Array
+## MEHRSPIELER fuer bis zu 8 Leute. Einer ist Gastgeber, die anderen treten mit dem kurzen Code (6 Zeichen), alter Code/IP-Adresse oder ueber die LAN-Liste bei. Wie zwei Rechner ohne Router-Einstellungen zueinander finden: weg.gd
+##   await host(port := 24555, mit_code := "") -> bool · await join(code_oder_ip) -> bool · abbrechen() · vorwaermen(code) · signal schritt(text, anteil) · weg_art() · weg_text() · await runde_da(code) · leave() · my_code() -> String · codes() -> [{name, code, text}] · get_lan_games() -> Array
 ##   players: {nr -> {name, farbe, cfg, ping, ich, gastgeber, knoten}}  (offline leer) · online · gastgeber · ich · spielt() · ping()
 ##   chat(text) · schnell(i) · modi() · starte_modus(art, kurs) -> bool · beende_modus() · status -> letzter Text
 ##   runde {name, max, privat} · setze_runde_(name, wert) · wirf_raus(nr) · rat() -> [Saetze, was zu tun ist, wenn das Verbinden nicht klappt]
 ##   signal player_joined(nr) · player_left(nr) · chat_neu(nr, text) · geaendert · regeln_da(aenderungen)      Meldungen: Events.net_status(text, ok)
-## Aufbau: rohes ENet (kein RPC). Zustand 30-mal je Sekunde als 68-Byte-Paket (paket.gd), alles andere als kurze JSON-Nachricht. Der Gastgeber prueft alles und leitet weiter.
+##   wirt = Nummer des Gastgebers (nicht immer 1, Nummern bleiben beim Gastgeberwechsel) · players[nr].fehlt = Leitung gerade weg · verlust(nr) · signal wieder(nr) · umzug (umzug.gd) = Wiederkommen und Gastgeberwechsel
+## Aufbau: rohes ENet (kein RPC), angenommen und weitergereicht in einem eigenen Faden (leitung.gd). Zustand bis 30-mal je Sekunde als kleines Paket (paket.gd), wer weit weg ist seltener (verteiler.gd), alles andere als kurze JSON-Nachricht. Der Gastgeber prueft alles.
 ## REGELN (regeln.gd): Der Gastgeber bestimmt. Sie kommen mit der Begruessung und bei jeder Aenderung, gelten ueber Game.runden_regeln und sind beim Verlassen wieder weg. Von Mitspielern nimmt niemand Regeln an.
 ## Uhrzeit und Wetter gibt der Gastgeber vor. Die Autos faehrt jeder Rechner fuer sich, gleich ist nur, wie viel. Die Streifenwagen sehen alle gleich (life/police_teilen.gd).
 signal player_joined(nr: int)
 signal player_left(nr: int)
 signal chat_neu(nr: int, text: String)
+signal wieder(nr: int)                      ## war kurz weg und ist zurueck: alles, was er wissen muss, noch einmal schicken
 signal geaendert
 signal polizei_da(nr: int, d: Dictionary)      ## Streifenwagen (life/police_teilen.gd)
 signal regeln_da(aenderungen: Array)          ## [[Titel, Wert], ...]; leer = gerade beigetreten
+signal schritt(text: String, anteil: float)          ## waehrend host() und join(): was gerade passiert, 1.0 = drin
+const Weg := preload("res://scripts/net/weg.gd")
+const Freunde := preload("res://scripts/net/freunde.gd")
+const Teile := preload("res://scripts/ui/lobby_teile.gd")
 const Code := preload("res://scripts/net/code.gd")
+const Fuss := preload("res://scripts/net/mitfuss.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const Mitfahrer := preload("res://scripts/net/mitfahrer.gd")
 const Modus := preload("res://scripts/net/modus.gd")
+const Leitung := preload("res://scripts/net/leitung.gd")
+const Verteiler := preload("res://scripts/net/verteiler.gd")
+const Umzug := preload("res://scripts/net/umzug.gd")
 const Lan := preload("res://scripts/net/lan.gd")
 const Upnp := preload("res://scripts/net/upnp.gd")
 const Regeln := preload("res://scripts/net/regeln.gd")
@@ -25,108 +35,180 @@ const Strecke := preload("res://scripts/jobs/strecke.gd")
 const PORT := 24555
 const MAX := 8
 const GEDULD := 5.0                          ## so lange darf ein Neuer schweigen
-const FLUT_N := 140                          ## Pakete je Sekunde und Spieler
-const FLUT_B := 65536
 const FARBEN := ["#ffb020", "#58b8ff", "#ff6b9d", "#7ddc7a", "#c58bff", "#ff7a3c", "#4fe0d0", "#f2e27a"]
 const SCHNELL := ["Wheelie!", "Warte auf mich!", "Komm mit!", "Rennen?", "Nochmal!", "Haha!", "Polizei!", "Döner?"]
-const PAUSE := "Regeln der Runde"
-const ZU := "Dein Router lässt niemanden von außen herein."
+const PAUSE := "Mitspieler und Code"
 var players := {}
 var online := false
 var gastgeber := false
 var ich := 0
+var wirt := 0                                ## Nummer des Gastgebers
+var umzug: Node
+var wieder_s := 60.0                         ## so lange bleibt der Platz frei, wenn jemandem die Leitung wegbricht
 var status := ""
-var internet := ""                           ## "" = wird geprueft | "ja" | "nein"
-var grund := ""                              ## warum nicht: kein_router | verboten | cgnat (upnp.gd)
+var internet := ""                           ## "" = wird geprueft | "ja" = Freunde kommen von ueberall | "nein"
+var grund := ""                              ## warum nicht: treffpunkt (kein Internet). Beim Aufmachen zaehlt nur, ob der Treffpunkt erreichbar ist
+var treff_an := true                         ## Tests ohne Internet schalten das ab, dann gibt es nur die alten Codes
+var weg: Node
+var freunde: Node                            ## Freundesliste (freunde.gd)
 var runde := {name = "", max = MAX, privat = false}
 var modus: Node
 var anzeige: CanvasLayer
 var upnp_an := true                          ## Tests schalten das ab
 var lan_an := true
-var _peer: ENetMultiplayerPeer; var _port := PORT; var _ip := ""; var _mein_code := ""; var _nr := {}; var _pid := {}; var _da := {}; var _nach: ENetMultiplayerPeer; var _nach_t := 0.0; var _moped: Node3D; var _jung := {}; var jung_s := 25.0; var _warm := 0.0; var _hin_t := 0.0; var _wart := {}; var _raus_ := {}; var _flut := {}; var _bann := {}; var _lan: Node; var _upnp: RefCounted
-var _takt_n := 0; var _ms := 0.0; var _bild := -1; var _wand := 0.0; var _ruhe := 0.0; var _regeln_t := 0.0; var _regeln_raus := {}; var _teile_t := 1.0; var _teile_h := 0; var _serie := false; var _welt_t := 0.0; var _ping_t := 0.0; var _pings := {}; var _antwort := {}; var _lauf := 0; var _cfg_t := 0.0; var _cfg_neu := false; var _pflege := Vector2.ZERO; var _hin := false; var _chat_t := 0.0; var _upnp_t := 0.0; var _wetter := ""
+var _peer: ENetMultiplayerPeer; var _port := PORT; var _ip := ""; var _mein_code := ""; var _nr := {}; var _pid := {}; var _da := {}; var _leitung: RefCounted; var _nachlauf: Array = []; var _orte := {}; var _plan_t := 0.0; var _takt_ms := 33.0; var _verlauf: Array = []; var _moped: Node3D; var jung_s := 25.0; var _warm := 0.0; var _hin_t := 0.0; var _wart := {}; var _raus_ := {}; var _unsinn := {}; var _bann := {}; var _lan: Node; var _upnp: RefCounted
+var _gesendet := 0.0; var _ms := 0.0; var _bild := -1; var _wand := 0.0; var _ruhe := 0.0; var _regeln_t := 0.0; var _regeln_raus := {}; var _teile_t := 1.0; var _teile_h := 0; var _serie := false; var _welt_t := 0.0; var _ping_t := 0.0; var _pings := {}; var _antwort := {}; var _lauf := 0; var _cfg_t := 0.0; var _cfg_neu := false; var _pflege := Vector2.ZERO; var _hin := false; var _chat_t := 0.0; var _upnp_t := 0.0; var _wetter := ""
+var arten := {}                              ## weitere Nachrichtenarten: t -> func(von: int, d: Dictionary). von = Spielernummer des Absenders (beim Gast immer 1). Eintragen statt hier im match anbauen
 var bilanz := {rein = 0, raus = 0, muell = 0, bytes_raus = 0}
 
 func _ready() -> void:
+	weg = Weg.new(); weg.name = "Weg"; weg.net = self; add_child(weg); arten["bruecke"] = weg.vom_netz
+	freunde = Freunde.new(); freunde.name = "Freunde"; freunde.net = self; add_child(freunde); arten["freund"] = freunde.nachricht
+	umzug = Umzug.new(); umzug.name = "Umzug"; umzug.net = self; add_child(umzug)
 	add_to_group("net"); process_mode = Node.PROCESS_MODE_ALWAYS; modus = Modus.new(); modus.name = "Modus"; modus.net = self; add_child(modus); _lan = Lan.new(); _lan.name = "Lan"; add_child(_lan); modus.geaendert.connect(func() -> void: geaendert.emit())
 	if DisplayServer.get_name() != "headless": anzeige = (load("res://scripts/net/anzeige.gd") as GDScript).new(); anzeige.net = self; add_child(anzeige)
 	Events.bike_config_changed.connect(func() -> void: _cfg_neu = true; _moped_pruefen.call_deferred(true)); Game.regeln_neu.connect(_regeln_neu); Events.weather_changed.connect(func(_k: String) -> void: _welt_t = 0.0)
 	_ui_an.call_deferred()
-## Pause bekommt in einer Runde den Punkt "Regeln der Runde" (gleich unter "Weiterfahren")
+## Pause bekommt in einer Runde den Punkt "Mitspieler und Code" (gleich unter "Weiterfahren")
 func _ui_an() -> void: var u := get_tree().get_first_node_in_group("ui") if is_inside_tree() else null; if u and u.has_signal("schirm_gewechselt"): u.schirm_gewechselt.connect(_schirm.bind(u))
 func _schirm(name_schirm: String, u: Node) -> void:
+	if name_schirm == "menue" and not _begruesst: _begruesst = true; _erstes_menue.call_deferred(u)
 	if name_schirm != "pause" or not online: return
 	var s: Control = u.oberster(); var l: Variant = s.get("_liste"); if not l is Container or not s.has_method("_punkt") or l.get_children().any(func(k: Node) -> bool: return k.get("titel") == PAUSE): return
-	s._punkt(PAUSE, "Polizei, Verkehr, Wetter und mehr. Was du änderst, gilt sofort für alle." if gastgeber else "Das hat der Gastgeber eingestellt. Hier findest du auch den Code und die Mitspieler.", func() -> void: u.oeffne("lobby", {reiter = 1}), "leute"); l.move_child(l.get_child(-1), mini(1, l.get_child_count() - 1))
-func _nach_zu() -> void: if _nach: _nach.close(); _nach = null
-func _exit_tree() -> void: leave(); _nach_zu(); if _upnp: _upnp.ende()
+	s._punkt(PAUSE, "Freunde einladen, wer dabei ist, Freund werden" + (", Regeln ändern." if gastgeber else "."), func() -> void: u.oeffne("lobby", {reiter = 0}), "leute"); l.move_child(l.get_child(-1), mini(1, l.get_child_count() - 1))
+## Einmal je Spielstart: Einladungslink oder --beitreten=CODE fuehrt gleich in die Runde, sonst kurz nachsehen, ob ein Freund faehrt
+static var _begruesst := false
+func _erstes_menue(u: Node) -> void:
+	var c: String = Teile.start_code(); if c != "": u.oeffne("lobby", {code = c})
+	else: freunde.erster_blick()
+func _nach_zu() -> void:
+	for l: RefCounted in _nachlauf: l.schluss()
+	_nachlauf.clear()
+func _exit_tree() -> void:
+	leave(); var bis := Time.get_ticks_msec() + 250; while Time.get_ticks_msec() < bis and _nachlauf.any(func(l: RefCounted) -> bool: return not l.fertig()): OS.delay_msec(5)          # der Abschied soll noch hinaus
+	_nach_zu(); if _upnp: _upnp.ende()
 func _melde(text: String, ok: bool) -> void: status = text; Events.net_status.emit(text, ok); geaendert.emit()
 
 # ------------------------------------------------------------------ Aufmachen, Beitreten, Gehen
-func host(port := PORT) -> bool:
-	leave(); _nach_zu(); _lauf += 1; var ok := false
-	for p: int in [port, port + 10, port + 20, port + 30]:                      # ein zweites Spiel auf demselben Rechner nimmt den naechsten Port
-		_peer = ENetMultiplayerPeer.new(); if _frei(p) and _peer.create_server(p, MAX + 3) == OK: _port = p; ok = true; break
-	if not ok: _peer = null; _melde("Das Spiel konnte nicht geöffnet werden. Läuft Zweitakt schon einmal?", false); return false
-	_verbinde_signale(); online = true; gastgeber = true; ich = 1; _hin = false; internet = ""; grund = ""; var g := Regeln.gemerkt(); runde = {name = g.name if g.name != "" else "Runde von %s" % _name(), max = g.max, privat = g.privat}; Game.setze_runde(g.regeln, true); _regeln_raus = Game.runden_regeln.duplicate()
-	players = {1: _spieler(1, _name(), _cfg(), true, true)}; _mein_code = Code.mache(_beste_ip(), _port); _moped_pruefen.call_deferred(); _lan_stand()
+## mit_code = eine bestehende Runde unter ihrem Code weiterfuehren
+func host(port := PORT, mit_code := "") -> bool:
+	leave(); _nach_zu(); _lauf += 1; var l := _lauf; schritt.emit("Mache deine Runde auf", .3); var r: Dictionary = await weg.oeffne(mit_code, port); if l != _lauf: return false
+	if r.peer == null: _melde("Das Spiel konnte nicht geöffnet werden. Läuft Zweitakt schon einmal?", false); return false
+	_peer = r.peer; _port = r.port
+	_verbinde_signale(); online = true; gastgeber = true; ich = 1; wirt = 1; _hin = false; internet = ""; grund = ""; var g := Regeln.gemerkt(); runde = {name = g.name if g.name != "" else "Runde von %s" % _name(), max = g.max, privat = g.privat}; Game.setze_runde(g.regeln, true); _regeln_raus = Game.runden_regeln.duplicate()
+	players = {1: _spieler(1, _name(), _cfg(), true, true)}; _mein_code = Code.zeige(r.code) if r.code != "" else Code.mache(_beste_ip(), _port); umzug.anfang(r.code); umzug._tor = _port; players[1].pz = umzug.pruefzahl(umzug.ausweis); umzug.merke(true); _moped_pruefen.call_deferred(); _lan_stand()
 	if upnp_an: _upnp = Upnp.new(); _upnp.fertig.connect(_upnp_da); _upnp.oeffne(_port); _upnp_t = 7200.0
-	else: internet = "nein"
-	_melde("Die Runde läuft. Code im selben WLAN: %s" % _mein_code, true); player_joined.emit(1); return true
+	if not treff_an: internet = "nein"; grund = "treffpunkt"
+	schritt.emit("Deine Runde läuft", 1.0); _melde("Deine Runde läuft. Code für deine Freunde: %s" % _mein_code, true); player_joined.emit(1); return true
 ## Im eigenen Netz sichtbar? Private Runden findet man nur mit dem Code
 func _lan_stand() -> void:
 	if not lan_an or runde.privat or not gastgeber: _lan.schluss(); return
-	_lan.anbieten(func() -> Dictionary: return {name = _name(), port = _port, n = players.size(), max = runde.max, modus = Modus.NAMEN[modus.art], runde = runde.name, regeln = Regeln.kurz(Game.runden_regeln), netz = Code.mache(_ip, _port) if internet == "ja" else ""})
-func _frei(p: int) -> bool: var u := PacketPeerUDP.new(); var ok := u.bind(p, "0.0.0.0") == OK; u.close(); return ok
-func _upnp_da(ok: bool, ip: String, g: String) -> void:
-	if not online or not gastgeber: return
-	internet = "ja" if ok else "nein"; grund = g
-	if ok: _ip = ip; _mein_code = Code.mache(ip, _port); _melde("Freunde können übers Internet kommen. Code: %s" % _mein_code, true)
-	else: _melde(ZU + " Im selben WLAN geht es trotzdem. Alles andere steht bei der Runde.", false)
-## Was zu tun ist, wenn Freunde uebers Internet nicht hereinkommen. Klare Schritte, kein Fachwort ohne Erklaerung
+	_lan.anbieten(func() -> Dictionary: return {name = _name(), port = _port, n = players.size(), max = runde.max, modus = Modus.NAMEN[modus.art], runde = runde.name, regeln = Regeln.kurz(Game.runden_regeln), netz = _mein_code})
+## Der Router hat von sich aus aufgemacht: schoen, ein sicherer Weg mehr. Wenn nicht, geht es auch ohne
+func _upnp_da(ok: bool, ip: String, _g: String) -> void:
+	if online and gastgeber and ok: _ip = ip; weg.upnp(ip)
+func _internet_da() -> void:
+	if internet == "ja": _melde("Deine Freunde können jetzt mitfahren. Code: %s" % _mein_code, true)
+	else: _melde(warum_nicht(), false)
+## Der Treffpunkt ist nicht erreichbar. Ohne Internet oder nur er? Das zweite ist etwas anderes, und so steht es dann auch da
+func warum_nicht() -> String: return "Dein Code ist noch nicht angemeldet. Ich versuche es weiter, du musst nichts tun." if treff_an and int(weg.mess.get("da", 0)) > 0 else "Gerade kein Internet. Sobald es wieder da ist, gilt dein Code."
+## Ein Freund hat alle Wege versucht und kam nicht herein (weg.gd). Erst dann erfaehrt der Gastgeber etwas, hoechstens einmal in der Minute
+func _kam_nicht(wer: String, r := "") -> void:
+	if Time.get_ticks_msec() < _kam_t: return
+	var rat_ := "Lass %s die Runde aufmachen und fahr dort mit." % wer
+	if r == "zu": rat_ = "Mit dem Hotspot vom Handy klappt es bei %s meistens." % wer
+	elif r == "streng" and weg.mess.get("router") == "streng": rat_ = "Macht ein dritter Freund die Runde auf, klappt es."
+	_kam_t = Time.get_ticks_msec() + 60000; _melde("%s kam gerade nicht herein. %s" % [wer, rat_], false)
+var _kam_t := 0
+## Was jetzt sofort hilft, hoechstens drei Saetze
 func rat() -> Array:
-	var l := ["Seid ihr im selben WLAN? Dann braucht ihr nichts zu tun. Die Runde steht bei deinen Freunden in der Liste."]
-	if grund == "cgnat": l.append("Dein Anbieter gibt dir keine eigene Adresse im Internet. Das kann man am Router nicht ändern. Lass einen Freund die Runde erstellen.")
-	elif grund != "": l.append("Du darfst an den Router? Schalte dort „UPnP“ ein. Bei der Fritzbox heißt es „Selbstständige Portfreigaben“. Dann die Runde neu erstellen.")
-	l.append("Oder ein Freund erstellt die Runde. Bei ihm klappt es vielleicht sofort."); l.append("Klappt es bei keinem: Alle installieren Radmin VPN (kostenlos) und gehen dort in dieselbe Gruppe. Dann steht hier ein Code mit „VPN“."); return l
+	if online and gastgeber:
+		if internet != "nein": return ["Schick deinen Freunden den Code. Einstellen musst du nichts."]
+		return ["Sobald es wieder geht, gilt der Code von allein.", "Im selben WLAN steht die Runde bei deinen Freunden in der Liste."]
+	if status == Weg.SATZ_NETZ: return ["Geht im Browser eine Seite auf? Wenn nicht, warte kurz, bis das Internet wieder da ist.", "Sitzt ihr im selben Haus? Dann steht die Runde in der Liste."]
+	if status == Weg.SATZ_TREFF: return ["Warte ein, zwei Minuten und versuch es dann noch einmal.", "Klemmt es immer noch? Geh mit dem Rechner kurz über den Hotspot vom Handy ins Internet.", "Sitzt ihr im selben Haus? Dann steht die Runde in der Liste."]
+	if status == Weg.SATZ_SPERRE: return ["Geh mit dem Rechner kurz über den Hotspot vom Handy ins Internet.", "In Schulen und Firmen sind Spiele oft gesperrt. Zu Hause klappt es."]
+	if status in [Weg.SATZ_WEG, Weg.SATZ_ENDE]: return ["Lass dir den Code noch einmal schicken. Jede neue Runde hat einen neuen."]
+	if status == Weg.SATZ_STRENG: return ["Sobald ein Dritter dabei ist, geht es: Er macht auf, ihr beide fahrt mit.", "Seid ihr nur zu zweit? Dann geht einer von euch kurz über den Hotspot vom Handy ins Internet."]
+	if status == Weg.SATZ_SPERRE_WIRT: return ["Oder dreht es um: Mach du die Runde auf, und er fährt bei dir mit.", "Fährt noch jemand mit? Dann soll der die Runde aufmachen."]
+	return ["Dreht es um: Mach du die Runde auf und schick deinem Freund den neuen Code.", "Klemmt es dann immer noch, geht einer von euch kurz über den Hotspot vom Handy ins Internet."]
+func abbrechen() -> void: if not online: leave()
+func vorwaermen(c := "") -> void: var z := Code.lies(c); weg.vorwaermen(z.treff if z.ok else "")
+func runde_da(c: String) -> Dictionary: var z := Code.lies(c); return await weg.runde_da(z.treff) if z.ok and z.treff != "" else {}
+func weg_art() -> String: return weg.art if online and not gastgeber else ""
+func weg_text() -> String: return {wlan = "Ihr seid im selben WLAN.", vpn = "Verbunden über euer VPN.", ipv6 = "Direkt verbunden.", direkt = "Direkt verbunden.", bruecke = "Ein Mitspieler leitet weiter."}.get(weg_art(), "")
+## Der Anschluss der Runde ist weg (Netz gewechselt, WLAN kurz aus): alle raus, am selben Port neu auf. Runde, Code und Regeln bleiben
+func _peer_weg() -> void:
+	for p: int in _nr.keys(): _getrennt(p)
+	_leitung_zu()
+func _peer_neu() -> bool:
+	var e := ENetMultiplayerPeer.new(); if e.create_server(_port, MAX + 8) != OK: return false
+	_peer = e; _verbinde_signale(); return true
 ## Warum die Verbindung nicht zustande kam: am Code sieht man, wo der Gastgeber sitzt
 func _warum(ip: String) -> String:
 	var meine: Array = _adressen(); var kopf := ip.get_slice(".", 0) + "." + ip.get_slice(".", 1) + "."
 	match Code.art(ip):
 		"lan": if not meine.any(func(a: String) -> bool: return a.begins_with(kopf)): return "Dieser Code gilt nur im WLAN des Gastgebers. Seid ihr nicht im selben Haus? Dann lass dir den Internet-Code schicken."
 		"vpn": if not meine.any(func(a: String) -> bool: return Code.art(a) == "vpn"): return "Das ist ein VPN-Code. Starte Radmin VPN oder Hamachi und geh in dieselbe Gruppe wie der Gastgeber."
-		"netz": return "Keine Antwort. Läuft die Runde noch? Wenn ja, lässt der Router beim Gastgeber niemanden herein. Lasst jemand anderen die Runde erstellen."
+		"netz": return "Keine Antwort. Läuft die Runde noch? Lasst euch den kurzen Code mit 6 Zeichen geben, der klappt fast immer."
 	return "Keine Antwort. Läuft die Runde noch? Fragt Windows beim Gastgeber nach der Firewall, muss er „Zugriff zulassen“ anklicken."
 func join(ziel: String) -> bool:
 	var z := Code.lies(ziel); if not z.ok: _melde(z.grund, false); return false
-	if Code.art(z.ip) == "netz": for q: Dictionary in _lan.spiele(): if q.netz == Code.mache(z.ip, z.port): z = Code.lies(q.code)          # Internet-Code, aber der Gastgeber sitzt im selben WLAN: der kurze Weg klappt immer
-	leave(); _lauf += 1; var l := _lauf; _peer = ENetMultiplayerPeer.new(); if _peer.create_client(z.ip, z.port) != OK: _peer = null; _melde("Die Verbindung konnte nicht gestartet werden.", false); return false
-	_verbinde_signale(); _antwort = {}; _melde("Verbinde …", true); var bis := Time.get_ticks_msec() + 9000
-	while l == _lauf and _peer and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING and Time.get_ticks_msec() < bis: await get_tree().process_frame
-	if l != _lauf: return false
-	if _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: leave(); _melde(_warum(z.ip), false); return false
-	_warte_lang(1); _an(1, {t = "hallo", v = Paket.PROTO, name = _name(), cfg = Paket.cfg_raus(_cfg())}); bis = Time.get_ticks_msec() + 7000
+	if z.treff == "" and Code.art(z.ip) == "netz": for q: Dictionary in _lan.spiele(): if q.netz == Code.mache(z.ip, z.port): z = Code.lies(q.code)          # Internet-Code, aber der Gastgeber sitzt im selben WLAN: der kurze Weg klappt immer
+	leave(); _lauf += 1; var l := _lauf; _antwort = {}; umzug.anfang(z.treff, z.ip, z.port); _melde("Verbinde …", true); var bis := 0
+	var kurz := ""; if z.treff == "" and treff_an:                                                       # Runde aus der Liste: Kommt der kurze Weg nicht durch (Windows beim Gastgeber fragt noch), geht es ueber den Code
+		for q: Dictionary in _lan.spiele(): if q.ip == z.ip and q.port == z.port: var y := Code.lies(q.netz); kurz = y.treff if y.ok else ""
+	if z.treff == "":
+		schritt.emit("Verbinde", .2); _peer = ENetMultiplayerPeer.new(); if _peer.create_client(z.ip, z.port) != OK: _peer = null; _melde("Die Verbindung konnte nicht gestartet werden.", false); return false
+		_verbinde_signale(); bis = Time.get_ticks_msec() + (2500 if kurz != "" else 9000)
+		while l == _lauf and _peer and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING and Time.get_ticks_msec() < bis: await get_tree().process_frame
+		if l != _lauf: return false
+		if _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+			if kurz == "": leave(); _melde(_warum(z.ip), false); return false
+			_leitung_zu(); z.treff = kurz; umzug.anfang(kurz)
+	if z.treff != "":
+		var r: Dictionary = await weg.verbinde(z.treff); if l != _lauf: return false
+		if r.peer == null: leave(); _melde(r.satz, false); return false
+		_peer = r.peer; _verbinde_signale()
+	schritt.emit("Gleich bist du drin", .9)
+	_an(1, hallo({})); bis = Time.get_ticks_msec() + 7000
 	while l == _lauf and _peer and _antwort.is_empty() and Time.get_ticks_msec() < bis: await get_tree().process_frame
 	if l != _lauf: return false
-	if _antwort.get("t") != "willkommen": var g := Paket.satz(_antwort.get("grund")); leave(); _melde(g if g != "" else "Der Gastgeber antwortet nicht. Versuch es noch einmal.", false); return false
-	_mein_code = Code.mache(z.ip, z.port); await get_tree().process_frame; if l != _lauf or not online: return false
+	if _antwort.get("t") != "willkommen": var g := Paket.satz(_antwort.get("grund")); leave(); _melde(g if g != "" else "Dein Freund antwortet nicht. Versuch es noch einmal.", false); return false
+	_mein_code = Code.zeige(z.treff) if z.treff != "" else (_mein_code if _mein_code != "" else Code.mache(z.ip, z.port)); schritt.emit("Du bist dabei", 1.0); await get_tree().process_frame; if l != _lauf or not online: return false
 	_melde("Du bist dabei. %d Leute auf der Strecke." % players.size(), true); regeln_da.emit([]); return true
 ## Gleich beim Empfang, nicht erst im naechsten Bild: Direkt danach kommen schon die Mitspieler, jeder in einer eigenen Nachricht
 func _aufgenommen(d: Dictionary) -> void:
-	_antwort = d; online = true; gastgeber = false; _hin = true; _hin_t = 0.0; runde = Regeln.runde_pruefe(d.get("runde")); Game.setze_runde(Regeln.pruefe(d.get("regeln"))); _moped_pruefen.call_deferred(); ich = int(Paket.zahl(d, "nr", 2, MAX, 2)); players = {ich: _spieler(ich, _name(), _cfg(), true, false)}; if d.get("welt") is Dictionary: _welt(d.welt)
-	player_joined.emit(ich)
+	_antwort = d; online = true; ich = int(Paket.zahl(d, "nr", 1, MAX, 2)); wirt = int(Paket.zahl(d, "wirt", 1, MAX, 1)); _hin = true; _hin_t = 0.0; players = {ich: _spieler(ich, _name(), _cfg(), true, false)}; players[ich].pz = umzug.pruefzahl(umzug.ausweis); _gast_werden(d); umzug.merke(true); player_joined.emit(ich)
+## Alles, was der Gastgeber vorgibt: beim Beitritt, nach einer Pause und beim neuen Gastgeber
+func _gast_werden(d: Dictionary) -> void:
+	gastgeber = false; for i: int in players: players[i].gastgeber = i == wirt
+	runde = Regeln.runde_pruefe(d.get("runde")); Game.setze_runde(Regeln.pruefe(d.get("regeln"))); _moped_pruefen.call_deferred(); if _lan: _lan.schluss()
+	if _upnp: _upnp.schliesse()
+	internet = ""; grund = ""; var c := Code.lies(Paket.wort(d, "code", 12)); if c.ok and c.treff != "": _mein_code = Code.zeige(c.treff); umzug.ziel = c.treff
+	if d.get("welt") is Dictionary: _welt(d.welt)
+## Die Runde uebernehmen (umzug.gd). r = Ergebnis von weg.oeffne
+func _wirt_werden(r: Dictionary) -> void:
+	_peer = r.peer; _port = r.port; _nr.clear(); _pid.clear(); _da.clear(); _verbinde_signale(); gastgeber = true; wirt = ich; _hin = false; for i: int in players: players[i].gastgeber = i == ich; players[i].ping = 0
+	if r.code != "": _mein_code = Code.zeige(r.code); umzug.ziel = r.code
+	elif umzug.ziel == "": _mein_code = Code.mache(_beste_ip(), _port)
+	umzug._tor = _port; internet = "" if treff_an else "nein"; grund = "" if treff_an else "treffpunkt"; Game.setze_runde(Game.runden_regeln.duplicate(), true); _regeln_raus = Game.runden_regeln.duplicate(); _welt_t = 0.0; _wetter = ""; var sky := _sky(); if sky and sky.has_method("wetter_fest"): sky.wetter_fest("")
+	_lan_stand(); if upnp_an: _upnp = Upnp.new(); _upnp.fertig.connect(_upnp_da); _upnp.oeffne(_port); _upnp_t = 7200.0
+	geaendert.emit()
+func hallo(mehr: Dictionary) -> Dictionary: var d := {t = "hallo", v = Paket.PROTO, name = _name(), cfg = Paket.cfg_raus(_cfg()), ausweis = umzug.ausweis, router = str(weg.mess.router) if int(weg.mess.da) > 0 else "zu"}; d.merge(mehr); return d
+## Runde verlassen. Als Gastgeber: Die anderen fahren unter demselben Code weiter, der mit der besten Leitung uebernimmt
 func leave() -> void:
-	_lauf += 1; if _peer:
-		if online and gastgeber and _nr.size() and is_inside_tree():
-			for p: int in _nr: _an(p, {t = "ende"})
-			_nach_zu(); _nach = _peer; _nach_t = .6; _peer.peer_disconnected.disconnect(_getrennt)                                                   # noch kurz offen lassen, damit die Nachricht ankommt
-		else: _peer.close()
-		_peer = null
+	_lauf += 1; umzug.stopp(); if online and _leitung: 
+		if not gastgeber: _an(1, {t = "tschuess"})
+		elif umzug.abschied() and weg.treff: weg.treff.wirt = false                                      # der Code gilt weiter: am Treffpunkt nicht abmelden
+	if weg: weg.abbruch()
+	if online: umzug.merke(false)
+	_leitung_zu(online)
 	var war := online; online = false; if modus and modus.phase != "aus": modus._aus()
 	for i: int in players.keys(): var k: Variant = players[i].knoten; if is_instance_valid(k): k.queue_free()
-	players.clear(); for d: Dictionary in [_nr, _pid, _da, _jung, _wart, _raus_, _flut, _pings, _antwort]: d.clear()
+	players.clear(); for d: Dictionary in [_nr, _pid, _da, _wart, _raus_, _unsinn, _pings, _antwort, _orte]: d.clear()
 	Game.setze_runde({}); _regeln_t = 0.0; _regeln_raus = {}; if war: _moped_pruefen.call_deferred()
-	gastgeber = false; ich = 0; _wetter = ""; _mein_code = ""; internet = ""; if _lan: _lan.schluss()
+	gastgeber = false; ich = 0; wirt = 0; _wetter = ""; _mein_code = ""; internet = ""; if _lan: _lan.schluss()
 	if _upnp: _upnp.schliesse()
 	if war: var sky := _sky(); if sky and sky.has_method("wetter_fest"): sky.wetter_fest(""); Events.weather_changed.emit(str(Game.state.get("weather", "klar")))
 	if war: geaendert.emit()
@@ -134,7 +216,7 @@ func my_code() -> String: return _mein_code
 func codes() -> Array:
 	var l := []; if not online: return l
 	if not gastgeber: return [{name = "Dieses Spiel", code = _mein_code, text = ""}]
-	if internet == "ja": l.append({name = "Internet", code = Code.mache(_ip, _port), text = "Für alle, egal wo sie sind"})
+	if treff_an: l.append({name = "Für alle", code = _mein_code, text = "Egal, wo deine Freunde sind"}); if internet != "nein": return l
 	for a in _adressen(): l.append({name = "VPN" if Code.art(a) == "vpn" else "WLAN / LAN", code = Code.mache(a, _port), text = "Radmin VPN oder Hamachi" if Code.art(a) == "vpn" else "Für alle im selben Netz"})
 	if l.is_empty(): l.append({name = "Dieser Rechner", code = _mein_code, text = "Kein Netzwerk gefunden"})
 	return l
@@ -145,17 +227,18 @@ func _adressen() -> Array:
 func _rang(a: String) -> int: return 0 if a.begins_with("192.168.") else (1 if a.begins_with("10.") else (2 if Code.art(a) == "lan" else 3))
 func _beste_ip() -> String: var l := _adressen(); return l[0] if l.size() else "127.0.0.1"
 func spielt() -> bool: return online and modus.laeuft()
-func ping() -> int: return 0 if gastgeber or _peer == null or not online else int(_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+func ping() -> int: return 0 if gastgeber or _leitung == null or not online else _leitung.ping(1)
+func verlust(nr: int) -> float: return float(players[nr].get("verlust", 0.0)) if players.has(nr) else 0.0
 func name_von(nr: int) -> String: return players[nr].name if players.has(nr) else "Jemand"
 func ort_von(nr: int) -> Vector3:
-	if nr == ich: return Game.player.global_position if is_instance_valid(Game.player) else Vector3.INF
+	if nr == ich: return Game.ich().global_position if is_instance_valid(Game.player) else Vector3.INF
 	var k: Variant = players[nr].knoten if players.has(nr) else null; return k.ort() if is_instance_valid(k) and k.alter < 3.0 and not k.letzt.is_empty() else Vector3.INF
 func rollen(f: int) -> void: for i: int in players: if is_instance_valid(players[i].knoten): players[i].knoten.zeige_rolle("faenger" if i == f else "")
 
 # ------------------------------------------------------------------ Spielen
 func chat(text: String) -> void:
 	var t := Paket.satz(text); if t == "" or not online or _chat_t > 0.0: return
-	_chat_t = .6; if gastgeber: an_alle({t = "chat", nr = 1, text = t}); chat_neu.emit(1, t)
+	_chat_t = .6; if gastgeber: an_alle({t = "chat", nr = ich, text = t}); chat_neu.emit(ich, t)
 	else: _an(1, {t = "chat", text = t})
 func schnell(i: int) -> void: if i >= 0 and i < SCHNELL.size(): chat(SCHNELL[i])
 func modi() -> Array: return Modus.NAMEN.keys().map(func(k: String) -> Dictionary: return {id = k, name = Modus.NAMEN[k], text = Modus.TEXT.get(k, "")})
@@ -164,88 +247,93 @@ func starte_modus(art: String, kurs := "") -> bool:
 	return modus.starte(art, kurs)
 func beende_modus() -> void: modus.beende()
 func melde_wert(d: Dictionary) -> void:
-	if gastgeber: modus.wert(1, d)
+	if gastgeber: modus.wert(ich, d)
 	else: d.t = "wert"; _an(1, d)
 func zeige_ergebnis(art: String, st: Array, geld: int) -> void: if anzeige: anzeige.ergebnis(art, st, geld)
 
 # ------------------------------------------------------------------ Leitung
-func _verbinde_signale() -> void:
-	_peer.peer_connected.connect(func(p: int) -> void:
-		if not gastgeber: return
-		var ip := _peer.get_peer(p).get_remote_address(); if int(_bann.get(ip, 0)) > Time.get_ticks_msec(): _peer.disconnect_peer(p, true); return
-		_warte_lang(p); _wart[p] = GEDULD; _da[p] = true)
-	_peer.peer_disconnected.connect(_getrennt)
-## Direkt nach dem Beitritt laedt das Spiel Moped und Anzeige und steht kurz: dann noch nicht rauswerfen. Danach faellt ein Abbruch nach 5 bis 10 s auf.
-func _warte_lang(p: int) -> void: _jung[p] = jung_s; _peer.get_peer(p).set_timeout(32, 12000, 25000)
-func _werde_alt(dt: float) -> void:
-	for p: int in _jung.keys():
-		_jung[p] -= dt; if _jung[p] > 0.0: continue
-		_jung.erase(p); var q := _peer.get_peer(p) if p == 1 or _da.has(p) else null
-		if q: q.set_timeout(32, 9000, 18000)          # so lange darf ein Rechner haengen (Fenster ziehen, Nachladen), ohne herauszufliegen
+func _verbinde_signale() -> void: _leitung = Leitung.new(); _leitung.starte(_peer); _leitung.geduld(1, 32, 6000, 12000)
+## sanft = die letzten Nachrichten noch zustellen, das macht der Faden im Hintergrund
+func _leitung_zu(sanft := false) -> void:
+	if _leitung:
+		if sanft: _leitung.nachlauf(.5); _nachlauf.append(_leitung)
+		else: _leitung.schluss()
+	_leitung = null; _peer = null
+func _verbunden(p: int) -> void:
+	if not gastgeber: return
+	if int(_bann.get(_leitung.adresse(p), 0)) > Time.get_ticks_msec(): _leitung.trenne(p, true); return
+	_leitung.geduld(p, 32, 6000, 12000); _wart[p] = GEDULD; _da[p] = true
+## Eine Leitung ist weg. Beim Gastgeber bleibt der Platz frei, ein Gast sucht sich von allein den Weg zurueck (umzug.gd)
 func _getrennt(p: int) -> void:
-	_wart.erase(p); _flut.erase(p); _raus_.erase(p); _da.erase(p); _jung.erase(p)
+	_wart.erase(p); _unsinn.erase(p); _raus_.erase(p); _da.erase(p)
 	if gastgeber:
-		if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _weg(nr); an_alle({t = "weg", nr = nr})
-	elif online: var g := Paket.satz(_antwort.get("grund")); leave.call_deferred(); _melde.call_deferred(g if g != "" else "Der Gastgeber ist weg. Du fährst jetzt allein weiter.", false)
+		if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _verteile(); umzug.weg_mit(nr)
+	elif online and not umzug.laeuft: umzug.los.call_deferred()
+func _hinaus(g: String) -> void: leave.call_deferred(); _melde.call_deferred(g if g != "" else "Der Gastgeber ist weg. Du fährst jetzt allein weiter.", false)
 func _an(p: int, d: Dictionary, sicher := true) -> void: _roh(p, Paket.text(d), sicher)
-func _roh(p: int, b: PackedByteArray, sicher: bool) -> void:
-	if _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
-	var q := _peer.get_peer(p) if p == 1 or _da.has(p) else null; if q == null or q.get_state() != ENetPacketPeer.STATE_CONNECTED: return
-	_peer.set_target_peer(p); _peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if sicher else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED; _peer.put_packet(b); bilanz.raus += 1; bilanz.bytes_raus += b.size()
+func _roh(p: int, b: PackedByteArray, sicher: bool) -> void: if _leitung: _leitung.sende(p, b, sicher)
+## Wer bekommt wen wie oft: nach Entfernung, und so, dass das Hochladen reicht
+func _verteile() -> void:
+	_orte.clear(); for i: int in players: _orte[i] = ort_von(i)
+	if _leitung == null: return
+	if gastgeber: _leitung.setze(_nr, Verteiler.plan(_orte, _nr, ich)); _takt_ms = 33.0
+	elif _orte.has(ich): _takt_ms = Verteiler.takt(_orte[ich], _orte, ich)
 func an_alle(d: Dictionary, sicher := true, ausser := 0) -> void: var b := Paket.text(d); for p: int in _nr: if p != ausser: _roh(p, b, sicher)
 func polizei(d: Dictionary, sicher := false) -> void:
 	if online and gastgeber: an_alle(d, sicher)
 	elif online: _an(1, d, sicher)
 func _raus(p: int, grund: String, sperren := false) -> void:                  ## hoeflich ablehnen, dann trennen
 	if _raus_.has(p): return
-	if sperren: _bann[_peer.get_peer(p).get_remote_address()] = Time.get_ticks_msec() + 60000; bilanz.muell += 1
+	if sperren: _bann[_leitung.adresse(p)] = Time.get_ticks_msec() + 60000; bilanz.muell += 1
 	_an(p, {t = "nein", grund = grund}); _raus_[p] = .5; _wart.erase(p); if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _weg(nr); an_alle({t = "weg", nr = nr})
 func _process(dt: float) -> void:
-	if _nach:
-		_nach_t -= dt; if _nach.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED: _nach.poll()
-		if _nach_t <= 0.0: _nach_zu()
-	if _peer == null: return
-	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED: _werde_alt(minf(dt, .25)); _peer.poll()
-	if _peer == null: return
-	var n := 0; while _peer and _peer.get_available_packet_count() > 0 and n < 900: n += 1; var p := _peer.get_packet_peer(); _paket(p, _peer.get_packet())
-	if _peer == null: return
-	for p: int in _wart.keys(): _wart[p] -= dt; if _wart[p] <= 0.0: _raus(p, "Zu lange nichts gesagt.")
-	for p: int in _raus_.keys(): _raus_[p] -= dt; if _raus_[p] <= 0.0: _raus_.erase(p); if _peer.get_peer(p): _peer.disconnect_peer(p)
-	for f: Dictionary in _flut.values(): f.t += dt; if f.t >= 1.0: f.t = 0.0; f.n = 0; f.b = 0
+	for i in range(_nachlauf.size() - 1, -1, -1): if _nachlauf[i].fertig(): _nachlauf.remove_at(i)
+	if online and not umzug.laeuft: umzug.takt(dt)
+	if _leitung:
+		var ln := _leitung; for x: Array in ln.hole(): _paket(x[0], x[1], x[2]); if _leitung != ln: break
+	if _leitung:
+		for p: int in _wart.keys(): _wart[p] -= dt; if _wart[p] <= 0.0: _raus(p, "Zu lange nichts gesagt.")
+		for p: int in _raus_.keys(): _raus_[p] -= dt; if _raus_[p] <= 0.0: _raus_.erase(p); _leitung.trenne(p)
+		bilanz.raus = _leitung.raus; bilanz.bytes_raus = _leitung.bytes
 	if not online: return
-	_chat_t = maxf(0.0, _chat_t - dt); _senden(dt); modus.takt(dt)
-	if gastgeber: _host_takt(dt)
-func _paket(p: int, b: PackedByteArray) -> void:
-	bilanz.rein += 1; if gastgeber and _raus_.has(p): return
-	if gastgeber:
-		var f: Dictionary = _flut.get_or_add(p, {t = 0.0, n = 0, b = 0, muell = 0}); f.n += 1; f.b += b.size()
-		if f.n > FLUT_N or f.b > FLUT_B or b.size() > 8192: _raus(p, "Zu viele Daten auf einmal.", true); return
-	elif p != 1: return
-	if b.size() == Paket.LANG and b[0] == Paket.T_ZUSTAND:
-		var d := Paket.entpacke(b); if d.is_empty(): _muell(p); return
-		if gastgeber:
-			if not _nr.has(p): _muell(p); return
-			var nr: int = _nr[p]; b[1] = nr; for q: int in _nr: if q != p: _roh(q, b, false)
-			players[nr].knoten.paket(d)
-		elif players.has(int(d.id)) and int(d.id) != ich: players[int(d.id)].knoten.paket(d)
+	_chat_t = maxf(0.0, _chat_t - dt); _plan_t -= dt; if _plan_t <= 0.0: _plan_t = .4; _verteile()
+	_senden(dt); modus.takt(dt)
+	if gastgeber and _leitung: _host_takt(dt)
+## x kommt aus dem Netz-Faden: Dictionary = geprueftes Fahrpaket, Bytes = Nachricht, Zahl = Ereignis
+func _paket(p: int, x: Variant, an: float) -> void:
+	if x is int:
+		match x:
+			Leitung.KOMMT: _verbunden(p)
+			Leitung.GEHT: _getrennt(p)
+			Leitung.FLUT: _raus(p, "Zu viele Daten auf einmal.", true)
+			Leitung.MUELL: _muell(p)
 		return
-	var d := Paket.lies_text(b); if d.is_empty(): _muell(p); return
+	bilanz.rein += 1; if gastgeber and _raus_.has(p) or not gastgeber and p != 1: return
+	if x is Dictionary:
+		if gastgeber and not _nr.has(p): return
+		var nr: int = _nr[p] if gastgeber else int(x.id); if players.has(nr) and nr != ich: players[nr].knoten.paket(x, an)
+		return
+	var d := Paket.lies_text(x); if d.is_empty(): _muell(p); return
 	if gastgeber: _vom_spieler(p, d)
 	else: _vom_gastgeber(d)
 func _muell(p: int) -> void:
 	bilanz.muell += 1; if not gastgeber: return
-	var f: Dictionary = _flut.get_or_add(p, {t = 0.0, n = 0, b = 0, muell = 0}); f.muell += 1; if f.muell >= 6 or not _nr.has(p) and f.muell >= 2: _raus(p, "Deine Daten sind kaputt.", true)
+	var n: int = _unsinn.get(p, 0) + 1; _unsinn[p] = n; if n >= 6 or not _nr.has(p) and n >= 2: _raus(p, "Deine Daten sind kaputt.", true)
 
 func _vom_spieler(p: int, d: Dictionary) -> void:
 	if not _nr.has(p):
 		if d.t != "hallo": _muell(p); return
 		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _raus(p, "Ihr habt verschiedene Spielversionen. Ladet euch beide die neueste."); return
-		var nr := 0; for i in range(2, MAX + 1): if not players.has(i): nr = i; break
-		if nr == 0 or players.size() >= int(runde.max): _raus(p, "Die Runde ist voll. Der Gastgeber lässt %d Leute mitfahren." % runde.max); return
-		_wart.erase(p); _nr[p] = nr; _pid[nr] = p; var x := {nr = nr, name = _eindeutig(Paket.name_(d.get("name"))), cfg = Paket.cfg_raus(_darf(Paket.cfg(d.get("cfg"), Game)))}
-		_an(p, {t = "willkommen", nr = nr, welt = _welt_jetzt(), modus = modus.fuer_neue(), regeln = Game.runden_regeln, runde = {name = runde.name, max = runde.max}})
-		for i: int in players: _an(p, {t = "dabei", alt = true, nr = i, name = players[i].name, cfg = Paket.cfg_raus(players[i].cfg)})
-		x.t = "dabei"; an_alle(x, true, p); _dazu(x, true); return
+		var alt: int = umzug.kenne(p, d); var nr := alt; if alt == 0: for i in range(1, MAX + 1): if not players.has(i): nr = i; break
+		if alt == 0 and (nr == 0 or players.size() >= int(runde.max)): _raus(p, "Die Runde ist voll. Der Gastgeber lässt %d Leute mitfahren." % runde.max); return
+		if alt: umzug.zurueck(nr, p)
+		_wart.erase(p); _nr[p] = nr; _pid[nr] = p; var x := {nr = nr, name = players[nr].name if alt else _eindeutig(Paket.name_(d.get("name"))), cfg = Paket.cfg_raus(_darf(Paket.cfg(d.get("cfg"), Game))), pz = umzug.pruefzahl(Paket.wort(d, "ausweis", 16))}
+		_an(p, {t = "willkommen", nr = nr, wirt = ich, wieder = alt > 0, leute = players.keys() + ([] if alt else [nr]), code = _mein_code if umzug.ziel != "" else "", welt = _welt_jetzt(), modus = modus.fuer_neue(), regeln = Game.runden_regeln, runde = {name = runde.name, max = runde.max, privat = runde.privat}})
+		for i: int in players: if i != nr: _an(p, {t = "dabei", alt = true, nr = i, name = players[i].name, cfg = Paket.cfg_raus(players[i].cfg), pz = players[i].get("pz", ""), fehlt = players[i].get("fehlt", false)})
+		if alt:
+			_cfg_von(nr, Paket.cfg(x.cfg, Game)); an_alle({t = "cfg", nr = nr, cfg = x.cfg}, true, p); if d.get("stand") is Dictionary: modus.nachtrag(nr, d.stand)
+		else: x.t = "dabei"; an_alle(x, true, p); _dazu(x, true)
+		players[nr].router = Paket.wort(d, "router", 10); _verteile(); umzug._erbe_t = .5; return
 	var nr: int = _nr[p]
 	match str(d.t):
 		"chat":
@@ -256,22 +344,39 @@ func _vom_spieler(p: int, d: Dictionary) -> void:
 			players[nr].cfg_t = jetzt; var c := _darf(Paket.cfg(d.get("cfg"), Game)); _cfg_von(nr, c); an_alle({t = "cfg", nr = nr, cfg = Paket.cfg_raus(c)}, true, p)
 		"wert": modus.wert(nr, d)
 		"pol": polizei_da.emit(nr, d)
-		_: _muell(p)
+		"tschuess": _nr.erase(p); _pid.erase(nr); _weg(nr); an_alle({t = "weg", nr = nr}); _raus_[p] = .3
+		"fuss":
+			var fd := Fuss.sauber(d, nr); if fd.is_empty(): _muell(p); return
+			Fuss.an_spieler(players[nr], fd); an_alle(fd, fd.a == 0, p)
+		_:
+			if arten.has(d.t): arten[d.t].call(nr, d)
+			else: _muell(p)
 func _vom_gastgeber(d: Dictionary) -> void:
 	var nr := int(Paket.zahl(d, "nr", 0, MAX, 0))
 	match str(d.t):
-		"willkommen": if not online: _aufgenommen(d)
-		"nein": _antwort = d; if online: _getrennt(1)
-		"ende": if online: _antwort = {grund = "Der Gastgeber hat die Runde beendet. Du fährst allein weiter, mit deinen eigenen Einstellungen."}; _getrennt(1)
-		"dabei": if online and nr > 0 and nr != ich and not players.has(nr): _dazu(d, d.get("alt") != true)
+		"willkommen":
+			if not online: _aufgenommen(d)
+			elif umzug.laeuft: umzug.neu(d)
+		"nein":
+			_antwort = d; if online and not umzug.laeuft: _hinaus(Paket.satz(d.get("grund")))
+		"umzug": if online: umzug.umzug(d)
+		"erbe": if online: umzug.lies_erbe(d)
+		"fehlt": if online and nr != ich: umzug._fehlt(nr, d.get("an") == true)
+		"ende": if online: _hinaus("Der Gastgeber hat die Runde beendet. Du fährst allein weiter, mit deinen eigenen Einstellungen.")
+		"dabei":
+			if not online or nr < 1 or nr == ich: return
+			if players.has(nr): _bekannt(nr, d)
+			else: _dazu(d, d.get("alt") != true)
 		"weg": if online and nr != ich: _weg(nr)
 		"cfg": if online and players.has(nr) and nr != ich: _cfg_von(nr, Paket.cfg(d.get("cfg"), Game))
 		"chat": var t := Paket.satz(d.get("text")); if online and t != "" and players.has(nr): chat_neu.emit(nr, t)
 		"welt": if online: _welt(d)
-		"pings": if online and d.get("p") is Dictionary: for i: int in players: players[i].ping = int(Paket.zahl(d.p, str(i), 0, 9999, 0))
+		"fuss": if online and players.has(nr) and nr != ich: Fuss.an_spieler(players[nr], Fuss.sauber(d, nr))
+		"pings": if online and d.get("p") is Dictionary: for i: int in players: players[i].ping = int(Paket.zahl(d.p, str(i), 0, 9999, 0)); players[i].verlust = Paket.zahl(d.v, str(i), 0.0, 100.0, 0.0) * .01 if d.get("v") is Dictionary else 0.0
 		"modus": if online: modus.an(d)
 		"regeln": if online: _regeln_an(d)
-		"pol": if online: polizei_da.emit(1, d)
+		"pol": if online: polizei_da.emit(wirt, d)
+		_: if online and arten.has(d.t): arten[d.t].call(wirt, d)
 
 # ------------------------------------------------------------------ Spieler
 func _name() -> String: return Paket.name_(Game.settings.get("name", ""))
@@ -279,14 +384,18 @@ func _cfg() -> Dictionary: return _darf(Game.config()) if Game.state.get("bikes"
 func _eindeutig(t: String) -> String:
 	var alle := players.values().map(func(x: Dictionary) -> String: return x.name); var u := t; var k := 2; while alle.has(u): u = t + " %d" % k; k += 1
 	return u
-func _spieler(nr: int, nm: String, c: Dictionary, selbst: bool, gast: bool) -> Dictionary: return {nr = nr, name = nm, farbe = Color(FARBEN[(nr - 1) % FARBEN.size()]), cfg = c, ping = 0, ich = selbst, gastgeber = gast, knoten = null}
+func _spieler(nr: int, nm: String, c: Dictionary, selbst: bool, gast: bool) -> Dictionary: return {nr = nr, name = nm, farbe = Color(FARBEN[(nr - 1) % FARBEN.size()]), cfg = c, ping = 0, verlust = 0.0, fehlt = false, pz = "", ich = selbst, gastgeber = gast, knoten = null}
 func _dazu(x: Dictionary, melden: bool) -> void:
 	var nr := int(Paket.zahl(x, "nr", 0, MAX, 0)); if nr < 1 or nr == ich or players.has(nr): return
-	var s := _spieler(nr, Paket.name_(x.get("name")), Paket.cfg(x.get("cfg"), Game), false, nr == 1); var k := Mitfahrer.new(); k.name = "Mitfahrer%d" % nr; add_child(k); k.setup(nr, s.name, s.farbe, s.cfg); s.knoten = k; players[nr] = s; player_joined.emit(nr); geaendert.emit(); if melden: _melde("%s fährt jetzt mit." % s.name, true)
-func _weg(nr: int) -> void:
+	var s := _spieler(nr, Paket.name_(x.get("name")), Paket.cfg(x.get("cfg"), Game), false, nr == wirt); s.pz = Paket.wort(x, "pz", 20); s.fehlt = x.get("fehlt") == true; var k := Mitfahrer.new(); k.name = "Mitfahrer%d" % nr; add_child(k); k.setup(nr, s.name, s.farbe, s.cfg); s.knoten = k; players[nr] = s; player_joined.emit(nr); geaendert.emit(); if melden: _melde("%s fährt jetzt mit." % s.name, true)
+## Nach einer Pause: Mein Bild von den anderen auffrischen, ohne sie neu hinzustellen
+func _bekannt(nr: int, x: Dictionary) -> void:
+	var s: Dictionary = players[nr]; s.name = Paket.name_(x.get("name")); s.pz = Paket.wort(x, "pz", 20); s.gastgeber = nr == wirt; s.fehlt = x.get("fehlt") == true; var c := Paket.cfg(x.get("cfg"), Game); if c != s.cfg: _cfg_von(nr, c)
+	umzug.zeige(); geaendert.emit()
+func _weg(nr: int, still := false) -> void:
 	if not players.has(nr) or nr == ich: return
 	var s: Dictionary = players[nr]; players.erase(nr); if is_instance_valid(s.knoten): s.knoten.queue_free()
-	player_left.emit(nr); _melde("%s ist weg." % s.name, true)
+	player_left.emit(nr); if not still: _melde("%s ist weg." % s.name, true)
 func _cfg_von(nr: int, c: Dictionary) -> void: players[nr].cfg = c; if is_instance_valid(players[nr].knoten): players[nr].knoten.neu_cfg(c)
 
 # ------------------------------------------------------------------ Regeln der Runde
@@ -296,7 +405,7 @@ func _regeln_neu() -> void:
 	if online and gastgeber and Game.runden_regeln != _regeln_raus: _regeln_t = .35
 	_moped_pruefen.call_deferred()
 func _regeln_senden() -> void:
-	_regeln_raus = Game.runden_regeln.duplicate(); an_alle({t = "regeln", regeln = _regeln_raus, runde = {name = runde.name, max = runde.max}}); _welt_t = 0.0; Regeln.merke(runde, _regeln_raus)
+	_regeln_raus = Game.runden_regeln.duplicate(); an_alle({t = "regeln", regeln = _regeln_raus, runde = {name = runde.name, max = runde.max, privat = runde.privat}}); _welt_t = 0.0; if not umzug.geerbt: Regeln.merke(runde, _regeln_raus)
 	for i: int in players: if i != ich: var c := _darf(players[i].cfg); if c != players[i].cfg: _cfg_von(i, c); an_alle({t = "cfg", nr = i, cfg = Paket.cfg_raus(c)}, true, _pid.get(i, 0))
 func _regeln_an(d: Dictionary) -> void:
 	var alt: Dictionary = Game.runden_regeln.duplicate(); runde = Regeln.runde_pruefe(d.get("runde")); Game.setze_runde(Regeln.pruefe(d.get("regeln"), alt)); var l := Regeln.unterschied(alt, Game.runden_regeln); if l.is_empty(): return
@@ -324,6 +433,7 @@ func extra() -> Dictionary:
 		var f: Dictionary = v.faktor
 		for k: String in ["rauch", "laut", "licht", "ruecklicht", "flackern"]: o[k] = f.get(k, 1.0 if k in ["licht", "ruecklicht"] else 0.0)
 		o.schild_weg = float(f.get("kennzeichen", 1.0)) < .5; o.spiegel_weg = float(f.get("spiegel", 1.0)) < .5; o.blinker_weg = float(f.get("blinker", 1.0)) < .5
+	var p: Variant = Game.player; if is_instance_valid(p) and p.get("com") is Vector3: o.com = p.com
 	return o
 func _senden(dt: float) -> void:
 	var p: Variant = Game.player; if not is_instance_valid(p) or p.get("st") == null or Game.in_menu: return
@@ -332,6 +442,7 @@ func _senden(dt: float) -> void:
 		_zum_gastgeber(p); _hin_t += dt
 		if _hin_t < 2.0: return                                                                     # erst neben den Gastgeber stellen, dann zeigen
 	_warm -= dt; if _warm > 0.0: return
+	Fuss.sende(self, dt)
 	_cfg_t -= dt; _teile_t -= dt
 	if _teile_t <= 0.0: _teile_t = 1.0; var h := hash(_cfg().get("parts")); if h != _teile_h: _teile_h = h; _cfg_neu = true          # abgefallene Teile melden sich nicht von selbst
 	if _teile_t == 1.0: var pf: Variant = _cfg().get("pflege"); if pf is Dictionary: var x := Vector2(Paket.zahl(pf, "alter", 0.0, 1.0, 0.0), Paket.zahl(pf, "schmutz", 0.0, 1.0, 0.0)); if x.distance_to(_pflege) > .06: _pflege = x; _cfg_neu = true          # sichtbar dreckiger oder geputzt
@@ -346,21 +457,25 @@ func _physics_process(dt: float) -> void:
 		var w := Time.get_ticks_usec() * .001; if _bild < 0: _ms = w
 		elif _wand - _ms > 25.0: _ms = _wand
 		_bild = Engine.get_process_frames(); _wand = w
-	_ms += 1000.0 / Engine.physics_ticks_per_second; if not online or _peer == null: return
-	_hilfe_deckel(); var p: Variant = Game.player; if not is_instance_valid(p) or p.get("st") == null or Game.in_menu or p != _moped or _warm > 0.0 or _hin and _hin_t < 2.0: return
-	_takt_n += 1; _ruhe += dt; if _takt_n < roundi(Engine.physics_ticks_per_second / (30.0 if players.size() < 6 else 20.0)): return
-	_takt_n = 0; var st: RefCounted = p.st; if (st.velocity as Vector3).length() < .05 and not st.horn and _ruhe < .15: return      # im Stand reichen 6 Pakete je Sekunde
-	_ruhe = 0.0
-	var alt: Transform3D = st.transform; st.transform = p.global_transform; var b := Paket.packe(st, extra(), int(_ms)); st.transform = alt; b[1] = ich
-	if gastgeber: for q: int in _nr: _roh(q, b, false)
-	else: _roh(1, b, false)
+	_ms += 1000.0 / Engine.physics_ticks_per_second; if not online: return
+	_hilfe_deckel(); var p: Variant = Game.player; if _leitung == null or not is_instance_valid(p) or p.get("st") == null or Game.in_menu or p != _moped or _warm > 0.0 or _hin and _hin_t < 2.0: return
+	_ruhe += dt; var st: RefCounted = p.st; var alle := _takt_ms if (st.velocity as Vector3).length() >= .05 or st.horn else 150.0          # im Stand reichen 6 Pakete je Sekunde
+	var seit := _ms - _gesendet; if seit < alle - 9.0: _halb(p, st, seit, alle); return
+	_gesendet = _ms; var alt: Transform3D = st.transform; st.transform = p.global_transform; var x := extra(); var b := Paket.packe(st, x, int(_ms)); var o: Vector3 = p.global_position; b[1] = ich
+	# Der letzte Zustand faehrt noch einmal mit (19 Byte): Geht ein Paket verloren, fehlt trotzdem nichts. Aus der Ferne ist es die Stelle dazwischen
+	var l := []; for h: Dictionary in _verlauf: var vor := roundi(_ms - h.ms); if l.size() < 1 and vor > 0 and vor < 200 and o.distance_to(h.pos) < 20.0: l.append({vor = vor, pos = h.pos, rot = h.rot, velocity = h.velocity})
+	_merk(st, x); st.transform = alt; _leitung.eigener(ich, Paket.mit_alten(b, l))
+func _merk(st: RefCounted, x: Dictionary) -> void: _verlauf = [{ms = _ms, pos = st.transform.origin, rot = (st.transform.basis as Basis).orthonormalized().get_rotation_quaternion(), velocity = Paket.am_boden(st, x.com) if x.has("com") else st.velocity}]
+func _halb(p: Node3D, st: RefCounted, seit: float, alle: float) -> void:
+	if alle < 60.0 or alle > 120.0 or seit < alle * .5 - 9.0 or _verlauf.size() and _verlauf[0].ms > _gesendet: return
+	var alt: Transform3D = st.transform; st.transform = p.global_transform; _merk(st, {com = p.com} if p.get("com") is Vector3 else {}); st.transform = alt
 ## Regeln "Hilfe hoechstens" (nur nach unten) und "Teile gehen kaputt": gelten am eigenen Moped auch dann, wenn bike.gd noch die eigene Einstellung liest
 func _hilfe_deckel() -> void:
 	var p: Variant = Game.player; if not is_instance_valid(p) or not p.get("assist") is float: return
 	if online and p.get("_pannen") is bool: p._pannen = bool(Game.regel("pannen"))
 	var h := float(Game.regel("assist")); if p.assist > h + .001: p.assist = h; var m: Variant = p.get("motor"); if m is Object and m.get("hilfe") is bool: m.hilfe = h > .15
 func _zum_gastgeber(p: Node3D) -> void:
-	var o := ort_von(1); if o == Vector3.INF: return
+	var o := ort_von(wirt); if o == Vector3.INF: return
 	_hin = false; _warm = .3; var q := Vector2(o.x, o.z); var h: Dictionary = Strecke.halt(q, 30.0); var d: Vector2 = h.get("dir", Vector2(0, -1)); var z: Vector2 = h.get("ort", q); z -= d * (3.0 + 2.2 * ich); var h2: Dictionary = Strecke.halt(z, 30.0); z = h2.get("ort", z); d = h2.get("dir", d)
 	if p.has_method("teleport"): p.teleport(Vector3(z.x, Strecke.hoehe(z), z.y), atan2(-d.x, -d.y))
 func _sky() -> Node: return Game.world.sys.get("sky") if Game.world and Game.world.get("sys") is Dictionary and is_instance_valid(Game.world.sys.get("sky")) else null
@@ -377,7 +492,7 @@ func _host_takt(dt: float) -> void:
 	_welt_t -= dt; if _welt_t <= 0.0: _welt_t = 6.0; var w := _welt_jetzt(); w.t = "welt"; an_alle(w)
 	_ping_t -= dt
 	if _ping_t <= 0.0:
-		_ping_t = 2.0; var l := {"1": 0}
-		for p: int in _nr: var q := _peer.get_peer(p); if q: l[str(_nr[p])] = int(q.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)); players[_nr[p]].ping = l[str(_nr[p])]
-		an_alle({t = "pings", p = l})
+		_ping_t = 2.0; var l := {str(ich): 0}; var v := {}
+		for p: int in _nr: var i: int = _nr[p]; players[i].ping = _leitung.ping(p); players[i].verlust = _leitung.verlust(p); l[str(i)] = players[i].ping; if players[i].verlust > .004: v[str(i)] = roundi(players[i].verlust * 100.0)
+		an_alle({t = "pings", p = l, v = v})
 	if _upnp_t > 0.0 and internet == "ja": _upnp_t -= dt; if _upnp_t <= 0.0: _upnp_t = 7200.0; _upnp.oeffne(_port)

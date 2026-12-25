@@ -33,6 +33,7 @@ const Merken := preload("res://scripts/life/police_merken.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const Kraftrad := preload("res://scripts/life/police_kraftrad.gd")
 const Teilen := preload("res://scripts/life/police_teilen.gd")
+const ZuFuss := preload("res://scripts/life/police_fuss.gd")
 enum Ph {STREIFE, ANHALTEN, VERFOLGUNG, SUCHE, KONTROLLE}
 const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
 
@@ -102,7 +103,7 @@ var _ergebnis := {}
 var _blick := {}                               ## diese Begegnung: routine = halten sie auch ohne Fahrfehler an?
 var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t := 0.0; var _nah_t := 0.0; var _grund := {}; var _unfall := {}; var _hoert := false; var _beinah: Array[Dictionary] = []; var _fi := 0; var _tipp := false; var _einsam := 0.0; var _anz := 0.0
 var _spruch := false; var fuss := false
-var jagd: Jagd; var teilen := Teilen.new(self); var merken := Merken.new(); var reserve: Array[Wagen] = []       ## reserve: fertig gebaute Wagen, die erst bei einer Verfolgung ausruecken
+var zuf := ZuFuss.new(self); var jagd: Jagd; var teilen := Teilen.new(self); var merken := Merken.new(); var reserve: Array[Wagen] = []       ## reserve: fertig gebaute Wagen, die erst bei einer Verfolgung ausruecken
 var us := 0.0                                  ## Rechenzeit des letzten Takts (Mikrosekunden, zum Messen)
 var _um := {}; var _knall := {}; var _lag := false; var _stuerze := 0; var _ruf := 0; var _gier := PackedFloat32Array(); var _ve_alt := Vector2.ZERO; var _zick := 0.0; var _zick_v := 0.0; var _druck := 0.0
 var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
@@ -167,7 +168,7 @@ func _takt(dt: float) -> void:
 	if _t1 >= 1.0:
 		_t1 = 0.0; if teilen.net == null and is_inside_tree(): teilen.verbinde(get_tree().get_first_node_in_group("net"))
 		_einstellung(); _naehe(); _begegnen(b0); _pflegen()
-	var b := b0
+	var b := b0; zuf.takt(dt)
 	if teilen.gast():                                              # ein anderer Rechner lenkt die Wagen, hier wird nur geschaut und gezeigt
 		if phase != Ph.STREIFE: _ende()
 		teilen.takt_gast(dt); if _t10 >= 0.1: _wahrnehmen(b, _t10); _t10 = 0.0
@@ -233,6 +234,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 		if d > 90.0 or s: _gesehen_alt[w.nr] = s
 	# Weit weg oder abseits der Strasse verlieren sie dich schneller
 	if sieht: letzte = {pos = m, vel = ve, y = b.global_position.y}; ausser_sicht = 0.0
+	elif fuss: ausser_sicht += dt
 	else: var eile: float = {locker = 0.25, normal = 0.18, hart = 0.08}.get(haerte, 0.2); ausser_sicht += dt * (1.0 + (eile if hoerbar > 110.0 else 0.0) + (eile if not ctx.get("strasse", true) else 0.0))
 	if ausser_sicht > BLICK_NEU and phase == Ph.STREIFE: _blick.clear(); _nah_t = 0.0
 	if zustand == "verloren" and _zustand_t > 5.0: _zustand("ruhe")
@@ -280,7 +282,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	# Anzeige: Auge auf, solange jemand hinschaut; bei der Suche laeuft der Balken leer
 	var z := verdacht
 	if phase == Ph.STREIFE: z = maxf(verdacht, 0.06) if sieht and naechst < 60.0 else verdacht
-	elif phase == Ph.SUCHE or phase == Ph.VERFOLGUNG: z = clampf(1.0 - ausser_sicht / float(hw.suche), 0.05, 1.0)
+	elif phase == Ph.SUCHE or phase == Ph.VERFOLGUNG: z = clampf(1.0 - ausser_sicht / zuf.suchzeit(), 0.05, 1.0)
 	else: z = 1.0
 	_zeig(z)
 
@@ -442,13 +444,13 @@ func _anhalten(w: Wagen) -> void:
 	_stufe(1); _zustand("haelt_an", {wagen = w, grund = _grund}); Events.say.emit("Streife", Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "%s Fahr bitte rechts ran und halte an." % _grund.satz, "warn")
 
 func _verfolgen() -> void:
-	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; _eng_t = 0.0; ausser_sicht = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _zustand("verfolgung", {wagen = _erster, grund = _grund}); letzte = {pos = _ort(Game.player), vel = Vector2(Game.player.st.velocity.x, Game.player.st.velocity.z), y = Game.player.global_position.y}; jagd.beginn(); _druck = 0.0; _stuerze = 0; _ruf = 0; _stufe(2); _signal(_erster, true, true); _funk_t = -99.0; jagd.sage("flucht", _erster, 5.0)
+	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; _eng_t = 0.0; ausser_sicht = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _zustand("verfolgung", {wagen = _erster, grund = _grund}); var wer := Game.ich(); letzte = {pos = _ort(wer), vel = Vector2(wer.st.velocity.x, wer.st.velocity.z), y = wer.global_position.y}; jagd.beginn(); _druck = 0.0; _stuerze = 0; _ruf = 0; _stufe(2); _signal(_erster, true, true); _funk_t = -99.0; jagd.sage("flucht", _erster, 5.0)
 
 ## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
 func _ende() -> void:
 	var war := phase != Ph.STREIFE; if jagd: jagd.ende()
 	if war: teilen.fertig()
-	_knall = {}; _um = {}; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _beinah.clear(); _stufe(0)
+	zuf.frei(); _knall = {}; _um = {}; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _beinah.clear(); _stufe(0)
 	for w in wagen: _signal(w, false, false); w.folge = {}; w.stil = Wagen.STIL.streife; w.tempo_max = 99.0; w.set_meta("auftrag", "streife"); w.set_meta("vorrat", PackedInt64Array())
 	_erster = null; _ruhe = 12.0 if war else _ruhe
 	if war: _neu(Ph.STREIFE)
@@ -459,7 +461,7 @@ func give_up(gesehen := false) -> void:
 	if phase == Ph.STREIFE: verdacht = 0.0; akte.clear(); return
 	if phase == Ph.KONTROLLE: return
 	if gesehen and sieht: _warten = 14.0; return
-	if phase != Ph.ANHALTEN and Game.player and is_instance_valid(Game.player): merken.merken(Game.player, akte, _grund); _funk_t = -99.0; jagd.sage("verloren", _erster, 5.0)
+	if phase != Ph.ANHALTEN and Game.player and is_instance_valid(Game.player) and not zuf.Verwahrt.da(): merken.merken(Game.player, akte, _grund); zuf.nach = zuf.NACHLAUF if fuss else 0.0; _funk_t = -99.0; jagd.sage("verloren", _erster, 5.0)
 	statistik.verloren += 1; _zustand("verloren", {sekunden = _jagd_t}); _ende()
 
 func _signal(w: Wagen, blau: bool, ton: bool) -> void:
@@ -477,6 +479,7 @@ func _regie(b: Node3D, dt: float) -> void:
 	if bool(st.crashed) != _lag: _lag = bool(st.crashed); _stuerze += int(_lag)
 	match phase:
 		Ph.ANHALTEN:
+			if zuf.reisst_aus(b): _verfolgen(); return
 			if kmh < 26.0 and d < 45.0: _frist -= dt * 0.35           # wird langsamer: Zeit lassen
 			elif kmh >= HALT_KMH: _frist -= dt * (1.6 if d > 70.0 or not sieht else 1.0)
 			if _halt_t >= HALT_S and _da(b): kontrolle_beginnt(b, _grund)
@@ -484,9 +487,10 @@ func _regie(b: Node3D, dt: float) -> void:
 			elif _halt_t > 25.0: give_up()                             # steht brav, aber die Streife kommt nicht hin
 		Ph.VERFOLGUNG, Ph.SUCHE:
 			_jagd_t += dt
-			if _halt_t >= HALT_S * (1.0 if _nah_n > 1 or _jagd_t < 4.0 else float(hw.allein)) and sieht and _da(b): kontrolle_beginnt(b, _grund); return
+			if fuss: _eng_t = 0.0; if zuf.gestellt(b): kontrolle_beginnt(b, _grund); return
+			if not fuss and _halt_t >= HALT_S * (1.0 if _nah_n > 1 or _jagd_t < 4.0 else float(hw.allein)) and sieht and _da(b): kontrolle_beginnt(b, _grund); return
 			var lang := clampf((_jagd_t - 120.0) / 120.0, 0.0, 1.5)          # je laenger es dauert, desto weniger Platz lassen sie ihm
-			_eng_t = _eng_t + dt * (1.0 if _nah_n > 1 else 0.8 / float(hw.allein)) * (1.0 + lang) if sieht and kmh < 18.0 + 3.0 * lang and _dicht(b) < 11.0 else maxf(0.0, _eng_t - dt * (0.5 - 0.2 * lang))          # Sackgasse oder eingekesselt: hin und her rutschen hilft nicht ewig
+			_eng_t = 0.0 if fuss else _eng_t + dt * (1.0 if _nah_n > 1 else 0.8 / float(hw.allein)) * (1.0 + lang) if sieht and kmh < 18.0 + 3.0 * lang and _dicht(b) < 11.0 else maxf(0.0, _eng_t - dt * (0.5 - 0.2 * lang))          # Sackgasse oder eingekesselt: hin und her rutschen hilft nicht ewig
 			if _eng_t > float(hw.eng) and kmh < 10.0 + 2.0 * lang: kontrolle_beginnt(b, _grund); return
 			if sieht:
 				if phase == Ph.SUCHE:
@@ -496,12 +500,12 @@ func _regie(b: Node3D, dt: float) -> void:
 				if _t - _funk_t > 19.0 - 2.5 * stufe: jagd.sage("dran", _erster, 4.0)
 			elif ausser_sicht > 2.2 and phase == Ph.VERFOLGUNG:
 				_neu(Ph.SUCHE); jagd.suche_beginnt(); jagd.sage("weg", _erster, 4.5, "", true)
-				if haerte != "locker" and stufe < (4 if haerte == "hart" else 3) and stufe > _ruf: _ruf = stufe; _druck = maxf(_druck, float(hw.je_stufe) * (float(NAECHSTE[stufe]) - (0.25 if stufe < 3 else 0.6)))          # allein verloren: der Funk holt gleich den Naechsten dazu
+				if not fuss and haerte != "locker" and stufe < (4 if haerte == "hart" else 3) and stufe > _ruf: _ruf = stufe; _druck = maxf(_druck, float(hw.je_stufe) * (float(NAECHSTE[stufe]) - (0.25 if stufe < 3 else 0.6)))          # allein verloren: der Funk holt gleich den Naechsten dazu
 				for w in wagen: w.set_meta("ton", false)
 				if not _tipp: _tipp = true; Events.toast.emit("Polizei", "Sie sehen dich gerade nicht. Bleib aus ihrer Sicht und mach wenig Lärm.", "info")
 			else: _druck += dt * float({locker = 0.6, normal = 0.8, hart = 1.0}.get(haerte, 0.8))                                       # auch beim Suchen kommen Kollegen dazu
-			if stufe < int(hw.max) and _druck > float(hw.je_stufe) * float(NAECHSTE[stufe]): _stufe(stufe + 1); _verstaerkung()
-			if ausser_sicht > float(hw.suche): give_up(); return
+			if not fuss and stufe < int(hw.max) and _druck > float(hw.je_stufe) * float(NAECHSTE[stufe]): _stufe(stufe + 1); _verstaerkung()
+			if ausser_sicht > zuf.suchzeit(): give_up(); return
 			if _warten > 0.0:
 				_warten -= dt
 				if _warten <= 0.0: give_up()
@@ -583,7 +587,7 @@ func _sichtbar(q: Vector2, rundum := false) -> bool:          # rundum: auch, wa
 ## Strenger als _sichtbar, bevor ein Wagen umgesetzt wird: Bug, Mitte und Heck, jetzt und von dort aus, wo der Spieler gleich ist
 func _ungesehen(q: Vector2, r: Vector2) -> bool:
 	if _sichtbar(q, true): return false
-	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var b := Game.player as Node3D
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var b := Game.ich() as Node3D
 	if c == null or b == null or not is_instance_valid(b) or b.get("st") == null: return true
 	var v3: Vector3 = b.st.velocity
 	for t: float in [0.0, 0.8, 1.6]:
@@ -598,15 +602,16 @@ func _ungesehen(q: Vector2, r: Vector2) -> bool:
 func kontrolle_beginnt(b: Node3D, g: Dictionary) -> void:
 	_grund = g if not g.is_empty() else grund(); _grund.geflohen = phase in [Ph.VERFOLGUNG, Ph.SUCHE]; _grund.akte = akte.duplicate()
 	statistik.kontrollen += 1; _neu(Ph.KONTROLLE); _kt = 0.0; _kschritt = 0; _ergebnis = {}; _zustand("kontrolle", {wagen = _erster, grund = _grund}); kontrolle_start.emit(_grund)
+	zuf.beginnt(b)
 	for w in wagen: w.set_meta("ton", false); w.set_meta("kelle", false)
 	if b.has_method("set_input_enabled"): b.set_input_enabled(false)
-	elif b.get("halt") is Array and not (b.halt as Array).has(self): b.halt.append(self)
 	var o := _optik(_erster)
 	if o: o.aussteigen(b)
 
 func _kontrolle_schritt(b: Node3D, dt: float) -> void:
 	_kt += dt; var o := _optik(_erster)
-	if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren") and _kt > 0.6: _kt += 2.5
+	if InputMap.has_action("interagieren") and Input.is_action_just_pressed("interagieren") and _kt > 0.6: if not zuf.steig_ab(b): _kt += 2.5
+	if _kschritt < 2 and zuf.reisst_aus(b): zuf.ausgerissen(); return
 	match _kschritt:
 		0: if _kt > 0.7: _kschritt = 1; Events.say.emit("Streife", "%s %s%s" % [Texte.hole("kontrolle_gruss") if not b.st.crashed else "Alles heil? Gut.", _grund.satz, " Und dann bist du auch noch abgehauen." if _grund.geflohen else ""], 5.5)
 		1:
@@ -624,7 +629,7 @@ func _kontrolle_schritt(b: Node3D, dt: float) -> void:
 ## Nach der Kontrolle klar sagen, wie es weitergeht
 func _was_jetzt(e: Dictionary) -> void:
 	if e.get("sauber", false): return
-	var t := "Du kannst weiterfahren."
+	var t := "Du kannst weitergehen." if fuss else "Du kannst weiterfahren."
 	if int(e.get("offen", 0)) > 0: t += " %d € sind noch offen und gehen von deinen nächsten Einnahmen ab." % int(e.offen)
 	if haerte != "hart" and akte.any(func(x: Dictionary) -> bool: return x.id in PAPIERE): t += " Papiere und Umbauten zählen die nächsten %d Spielstunden nicht noch einmal. Bring sie so lange in Ordnung." % int(Z.SCHONFRIST)
 	Events.toast.emit("Kontrolle vorbei", t, "info")
@@ -638,7 +643,8 @@ func kontrolle_endet(b: Node3D, e: Dictionary) -> void:
 
 func _frei(b: Node3D) -> void:
 	if b and is_instance_valid(b) and b.has_method("set_input_enabled"): b.set_input_enabled(true)
-	var f: Variant = Game.get("fuss"); if f is Object and is_instance_valid(f) and f.get("halt") is Array: (f.halt as Array).erase(self)
+	if not is_same(b, Game.player) and is_instance_valid(Game.player) and Game.player.has_method("set_input_enabled"): Game.player.set_input_enabled(true)          # waehrend der Kontrolle abgestiegen oder aufgestanden
+	zuf.frei()
 
 # ================================================================ Fuehren: Wer faehrt wohin?
 func _fuehren(b: Node3D, w: Wagen) -> void:
@@ -674,7 +680,9 @@ func stil_jagd(w: Wagen) -> Dictionary:
 	return st
 
 func _jagen(w: Wagen, b: Node3D) -> void:
-	w.set_meta("auftrag", "jagd"); w.parken = false; w.halt_bei = Vector2.INF
+	w.set_meta("auftrag", "jagd"); w.parken = false; w.halt_bei = Vector2.INF; var o := _optik(w)
+	if o and not o.im_wagen(): w.folge = {}; w.tempo_max = 0.0; w.set_meta("aussteigen", true); return             # erst muessen beide wieder sitzen
+	if fuss and phase != Ph.ANHALTEN: zuf.jagen(w, b); return
 	# Er liegt da oder steht schon einen Moment: anhalten und aussteigen statt weiter zu rangieren
 	if phase == Ph.VERFOLGUNG and bool(w.get_meta("sieht")) and (_lag or _halt_t > 0.8) and w.mitte().distance_to(_ort(b)) < 22.0: w.folge = {}; w.tempo_max = 0.0; w.set_meta("aussteigen", true); return
 	if bool(w.get_meta("aussteigen", false)): w.set_meta("aussteigen", false); w.tempo_max = 99.0
@@ -885,7 +893,10 @@ class Blech extends RefCounted:
 var _parkgitter := {}; var _bleche := {}; var _leben: Node = null; var _gitter_n := -1
 const GITTER := 32.0
 func _umfeld(w: Wagen, wo := Vector2.INF) -> void:
-	w.umfeld.clear(); if _leben == null: _leben = get_parent()
+	w.umfeld.clear(); w.menschen.clear(); if _leben == null: _leben = get_parent()
+	for n: Node in get_tree().get_nodes_in_group("mitspieler"):       # Mitspieler zu Fuss (net/mitfuss.gd): fuer sie bremst die Streife wie fuer jeden Menschen
+		var mf: Variant = n.get("fuss"); if mf == null or not mf.an or mf.ort.distance_to(w.global_position) > 60.0: continue
+		var o: Blech = n.get_meta("blech") if n.has_meta("blech") else Blech.new(); n.set_meta("blech", o); o.nr = -1; o.p = mf.ort; o.h = Vector2(0, 1); o.bug = .8; o.heck = .8; o.breit = 1.6; w.umfeld.append(o); w.menschen.append(Vector2(o.p.x, o.p.z))          # mit Luft ringsum
 	if _leben == null: return
 	var m := w.mitte() if wo == Vector2.INF else wo; var ve: Object = _leben.get("verkehr"); var pa: Object = _leben.get("parkend")
 	w.wege = ve
@@ -923,7 +934,7 @@ func _frei_bei(w: Wagen, q: Vector2) -> bool: _umfeld(w, q); return w._pruef(q, 
 func _versetzen(w: Wagen) -> void:
 	w.set_meta("versetzt", int(w.get_meta("versetzt", 0)) + 1); var l := w.linie
 	if l: for i in range(int(w.s) + 12, l.n() - 8, 8):
-		if l.p[i].distance_to(_ort(Game.player)) > 110.0 and _ungesehen(l.p[i], l.richtung(i)) and _frei_bei(w, l.p[i]): w.setze(l, float(i)); return
+		if l.p[i].distance_to(_ort(Game.ich())) > 110.0 and _ungesehen(l.p[i], l.richtung(i)) and _frei_bei(w, l.p[i]): w.setze(l, float(i)); return
 	_aufsetzen(w, _fern_ort())
 
 func _umdrehen(w: Wagen) -> void:

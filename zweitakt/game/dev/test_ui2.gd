@@ -194,26 +194,90 @@ func _ablauf_rathaus() -> void:
 	b.g.state.recht = b.g.state.get("recht", {}); b.g.state.recht.offen = 300; s._seite("Bußgeld"); await _seite(s, "Bußgeld offen", true); s.erster(s._platz).pressed.emit(); await b.bilder(3); ok("Bußgeld bezahlt", load("res://scripts/law/bussgeld.gd").offen() == 0)
 
 # ------------------------------------------------------------------ Mehrspieler: erst ohne Netz, dann mit einer Attrappe, dann echt
+class Freundin extends Node:                                                       ## Freundesliste ohne Netz
+	signal geaendert
+	signal neuer_freund(n: String)
+	var unsichtbar := false; var stand := "gut"; var ruf := []; var l := [{id = "a1", name = "Max", da = true, hier = false, code = "K7QM3X", runde = "Runde von Max", leute = 3, zuletzt = 0}, {id = "a2", name = "Ann-Sophie-Marie", da = false, hier = false, code = "", runde = "", leute = 0, zuletzt = int(Time.get_unix_time_from_system()) - 90000}, {id = "a3", name = "Jo", da = false, hier = false, code = "", runde = "", leute = 0, zuletzt = int(Time.get_unix_time_from_system()) - 5}]
+	func _init() -> void: add_to_group("freunde")
+	func liste() -> Array: return l
+	func gibt() -> bool: return l.size() > 0
+	func frage_ab(_e := false) -> void: ruf.append("frage")
+	func lage(nr: int) -> String: return ["", "", "freund", "fragt", "gefragt", "", "", "", ""][nr]
+	func will(nr: int) -> void: ruf.append("will %d" % nr)
+	func nein(nr: int) -> void: ruf.append("nein %d" % nr)
+	func loesche(id: String) -> void: l = l.filter(func(q: Dictionary) -> bool: return q.id != id); geaendert.emit()
+	func setze_unsichtbar(a: bool) -> void: unsichtbar = a
+	var k := {}
+	func karte() -> Dictionary: return k
+	func ist_weg(c: String) -> void: ruf.append("weg " + c)
 class Netz extends Node:
 	signal player_joined(nr: int)
 	signal player_left(nr: int)
 	signal geaendert
+	signal schritt(text: String, anteil: float)
+	signal chat_neu(nr: int, text: String)
 	const SCHNELL := ["Wheelie!", "Warte auf mich!", "Komm mit!", "Rennen?", "Nochmal!", "Haha!", "Polizei!", "Döner?"]
-	var players := {}; var online := false; var gastgeber := false; var internet := "nein"; var ruf := []
-	func _init() -> void: add_to_group("net")
+	var Modus: GDScript = load("res://scripts/net/modus.gd"); var modus := {art = "frei"}
+	func name_von(nr: int) -> String: return players[nr].name if players.has(nr) else "Jemand"
+	var players := {}; var online := false; var gastgeber := false; var internet := "ja"; var grund := ""; var ich := 1; var ruf := []; var runde := {name = "Runde von Du", max = 8, privat = false}; var klappt := true; var haengt := false; var n := 8; var freunde: Node; var _ab := false
+	func _init() -> void: add_to_group("net"); freunde = Freundin.new(); add_child(freunde)
 	func host(_p := 0) -> bool: ruf.append("host"); _auf(true); return true
-	func join(z: String) -> bool: ruf.append("join " + z); _auf(false); return true
-	func _auf(g: bool) -> void: online = true; gastgeber = g; for i in 8: players[i + 1] = {name = ["Du", "Mia", "Kolbenfresser9000", "Jo", "Tom", "Lea", "Ben", "Ann-Sophie-Marie"][i], farbe = Color.from_hsv(i / 8.0, .5, 1), cfg = {}, ping = i * 30, ich = i == 0, gastgeber = i == 0, knoten = null}
+	func join(z: String) -> bool:
+		ruf.append("join " + z); _ab = false; schritt.emit("Suche deinen Freund", .15); await get_tree().process_frame; schritt.emit("Gefunden. Ich suche den besten Weg zu ihm.", .5)
+		while haengt and not _ab: await get_tree().process_frame
+		if _ab: return false
+		if not klappt: get_tree().root.get_node("Events").net_status.emit("Unter diesem Code läuft gerade keine Runde. Stimmt der Code noch?", false); return false
+		_auf(false); return true
+	func abbrechen() -> void: ruf.append("abbrechen"); _ab = true
+	func vorwaermen(_c := "") -> void: ruf.append("warm")
+	func rat() -> Array: return ["Lass dir den Code noch einmal schicken. Jede neue Runde hat einen neuen."]
+	func setze_runde_(k: String, v: Variant) -> void: runde[k] = v
+	func wirf_raus(nr: int) -> void: players.erase(nr)
+	func _auf(g: bool) -> void: online = true; gastgeber = g; ich = 1; for i in n: players[i + 1] = {nr = i + 1, name = ["Du", "Mia", "Kolbenfresser9000", "Jo", "Tom", "Lea", "Ben", "Ann-Sophie-Marie"][i], farbe = Color.from_hsv(i / 8.0, .5, 1), cfg = {bike = ["s51", "schwalbe", "beta"][i % 3]}, ping = i * 40, ich = i == 0, gastgeber = i == (0 if g else 1), knoten = null}
 	func leave() -> void: online = false; players = {}; geaendert.emit()
-	func codes() -> Array: return [{name = "Internet", code = "K7M2-PX4Q-9A3B", text = "Für alle, egal wo sie sind"}, {name = "WLAN / LAN", code = "7TT2-PX4Q-9A3B", text = "Für alle im selben Netz"}, {name = "VPN", code = "9TT2-PX4Q-9A3B", text = "Radmin VPN oder Hamachi"}]
-	func get_lan_games() -> Array: return [{name = "Mias Spiel", ip = "192.168.0.5", port = 24555, code = "K7M2", n = 2, max = 8, modus = "Freie Fahrt", passt = true}, {name = "Altes Spiel", ip = "192.168.0.6", port = 24555, code = "K7M3", n = 8, max = 8, modus = "Rennen", passt = false}]
+	func my_code() -> String: return "K7Q-M3X"
+	func codes() -> Array: return [{name = "Für alle", code = "K7Q-M3X", text = "Egal wo sie sind"}, {name = "VPN", code = "9TT2-PX4Q-9A3B", text = "Radmin VPN oder Hamachi"}]
+	func get_lan_games() -> Array: return [{name = "Mia", runde = "Mias Runde", regeln = "Entspannt", ip = "192.168.0.5", port = 24555, code = "K7M2", n = 2, max = 8, modus = "Freie Fahrt", passt = true}, {name = "Altes Spiel", ip = "192.168.0.6", port = 24555, code = "K7M3", n = 8, max = 8, modus = "Rennen", passt = false}]
 	func modi() -> Array: return [{id = "frei", name = "Freie Fahrt", text = ""}, {id = "rennen", name = "Rennen", text = ""}, {id = "wheelie", name = "Wheelie-Battle", text = "Der längste Wheelie in 3 Minuten gewinnt."}, {id = "fangen", name = "Fangen", text = "Der Fänger muss andere berühren. Wer am kürzesten Fänger war, gewinnt."}]
 	func starte_modus(a: String, k := "") -> bool: ruf.append("modus %s %s" % [a, k]); return true
 	func beende_modus() -> void: ruf.append("ende")
 	func spielt() -> bool: return false
 	func schnell(i: int) -> void: ruf.append("schnell %d" % i)
 func _t_lobby(s: Control, n: String, w: bool) -> void:
-	await _seite(s, n + " ohne Netz", w); b.ui.schliesse_alle(); await b.bilder(3); var x := Netz.new(); root.add_child(x); s = b.ui.oeffne("lobby", {}); await b.bilder(3); await _seite(s, n + " mit Liste", w); await s._host(); await b.bilder(3); await _seite(s, n + " verbunden", w); s._modus = "rennen"; s._baue(); await _seite(s, n + " Rennen", w); x.gastgeber = false; s._baue(); await _seite(s, n + " Mitfahrer", w); b.ui.schliesse_alle(); await b.bilder(2); x.free()
+	await _seite(s, n + " ohne Netz", w); b.ui.schliesse_alle(); await b.bilder(3); var x := Netz.new(); root.add_child(x); s = b.ui.oeffne("lobby", {}); await b.bilder(3); await _seite(s, n + " Anfang", w); s.ablage = func() -> String: return "K7QM3X"; s._fund_suchen(true); await _seite(s, n + " Fund", w); s._fund = ""; s.ablage = func() -> String: return ""
+	for q: String in ["mehr", "verbinden", "fehler"]: s.seite = q; s._warte = false; s._fehler = "Unter diesem Code läuft gerade keine Runde. Stimmt der Code noch?"; s._baue(); await _seite(s, n + " " + q, w)
+	var W: Dictionary = (load("res://scripts/net/weg.gd") as GDScript).get_script_constant_map(); for q: String in W: if q.begins_with("SATZ_"): s.seite = "fehler"; s._ziel_code = "K7QM3X"; s._rat_auf = true; s._fehler = W[q]; s._baue(); await _seite(s, "%s Fehler %s" % [n, q], false)
+	s._rat_auf = false; s.seite = ""; await s._host(); await b.bilder(3); await _seite(s, n + " Runde", w); x.internet = "nein"; s._baue(); await _seite(s, n + " Runde ohne Internet", false); x.internet = ""; s._baue(); await _seite(s, n + " Runde wird angemeldet", false); x.internet = "ja"; s._baue(); s._reiter.setze(1); await b.bilder(2); await _seite(s, n + " Regeln", w); s._mehr_auf = true; s._baue(); await _seite(s, n + " Regeln alle", w); s._reiter.setze(2); s._modus = "rennen"; s._baue(); await _seite(s, n + " Rennen", w); x.gastgeber = false; s._reiter.setze(0, false); s._baue(); await _seite(s, n + " Mitfahrer", w); s._reiter.setze(1, false); s._baue(); await _seite(s, n + " Mitfahrer Regeln", w); b.ui.schliesse_alle(); await b.bilder(2); x.free()
+var Z_: GDScript
 func _ablauf_lobby() -> void:
-	var alt := str(b.g.settings.get("name", "Fahrer")); var x := Netz.new(); root.add_child(x); var s: Control = b.ui.oeffne("lobby", {}); await b.bilder(4); s._name.text = "Testfahrer"; var c: String = load("res://scripts/net/code.gd").mache("192.168.0.5", 24555); s._code.text = c; s._code.text_changed.emit(c); ok("Beitreten frei bei gueltigem Code", not s._beitritt.disabled); s._code.text = "quatsch"; s._code.text_changed.emit("quatsch"); ok("Beitreten gesperrt bei Quatsch", s._beitritt.disabled)
-	await s._join(c); await b.bilder(3); ok("beigetreten", x.ruf == ["join " + c] and s._an(), str(x.ruf)); x.gastgeber = true; s._modus = "rennen"; s._kurs = "nord"; s._baue(); await b.bilder(2); s._starte(); await b.bilder(3); ok("Rennen gestartet", x.ruf.back() == "modus rennen nord", str(x.ruf)); ok("Name gemerkt", b.g.settings.name == "Testfahrer"); b.g.settings.name = alt if alt != "" else "Fahrer"; b.g.save_settings(); x.free()
+	Z_ = load("res://scripts/ui/zeichnen.gd")
+	var L: GDScript = load("res://scripts/ui/lobby_teile.gd"); var satz: String = L.einladung("K7QM3X"); ok("Code aus der Einladung, aus dem Link, aus Klein mit Strich", L.finde_code(satz) == "K7QM3X" and L.finde_code("zweitakt://K7QM3X") == "K7QM3X" and L.finde_code(" k7q-m3x ") == "K7QM3X", str([L.finde_code(satz), L.finde_code("zweitakt://K7QM3X"), L.finde_code(" k7q-m3x ")]))
+	ok("Kein Code in normalem Text", L.finde_code("Hey kommst du heute Abend noch mit, danach Doener?") == "" and L.finde_code("https://example.com/abc234") == "" and L.finde_code("Bis morgen um 8") == "" and L.finde_code("Schule") == "" and L.finde_code("Der Code falsch, sorry") == "", str(L.finde_code("Hey kommst du heute Abend noch mit, danach Doener?")))
+	var alt := str(b.g.settings.get("name", "Fahrer")); var x := Netz.new(); root.add_child(x); b.g.in_menu = false; var s: Control = b.ui.oeffne("lobby", {}); await b.bilder(4); ok("Freunde einmal gefragt, Weg vorgewaermt", x.freunde.ruf == ["frage"] and x.ruf == ["warm"], str([x.freunde.ruf, x.ruf])); x.ruf.clear(); s._name.text = "Testfahrer"
+	# Codefeld: tippen, Klein, falsches Zeichen, Einfuegen eines ganzen Satzes
+	var c: LineEdit = s._code; c.grab_focus(); await b.bilder(3); for z: String in "k7q": await tippe(z)
+	ok("Tippen: gross, springt weiter", c.text == "K7Q" and c.caret_column == 3 and s._beitritt.disabled, "%s %d" % [c.text, c.caret_column]); await tippe("!"); await tippe("0"); ok("Falsches Zeichen aendert nichts", c.text == "K7Q", c.text); for z: String in "m3x": await tippe(z)
+	ok("Sechs Zeichen: Beitreten frei", c.text == "K7QM3X" and not s._beitritt.disabled, c.text); await b.bilder(3); ok("Fokus springt auf Beitreten", root.gui_get_focus_owner() == s._beitritt); c.grab_focus(); c.edit(); c.loeschen(); c.insert_text_at_caret(satz); c.text_changed.emit(c.text); ok("Ganzer Satz eingefuegt: Code steht da", c.text == "K7QM3X", c.text)
+	c.loeschen(); c.insert_text_at_caret("Hallo du"); c.text_changed.emit(c.text); ok("Quatsch: gesperrt", s._beitritt.disabled, c.text)
+	# Gamepad: A, hoch, rechts
+	await b.bilder(3); Z_.gamepad = true; c.loeschen(); c.grab_focus(); await b.bilder(2); await knopf(JOY_BUTTON_A); var war: bool = c.waehlt; await knopf(JOY_BUTTON_DPAD_UP); await knopf(JOY_BUTTON_A); ok("Gamepad waehlt Zeichen", war and c.text.length() == 1 and c.waehlt, c.text); await knopf(JOY_BUTTON_B); await b.bilder(2); ok("B beendet nur die Auswahl", not c.waehlt and b.ui.oberster() == s); Z_.gamepad = false
+	# Zwischenablage, Abbrechen, Fehlschlag, Freund, Runde
+	s.ablage = func() -> String: return satz; s._fund_suchen(true); await b.bilder(2); ok("Fund wird angeboten", s._fund == "K7QM3X" and s.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "Code von deinem Freund gefunden:"))
+	x.haengt = true; s._join("K7QM3X", "Max"); await b.bilder(6); ok("Verbinden zeigt Schritte", s.seite == "verbinden" and s._schritte.i == 1 and s._stext.text.begins_with("Gefunden"), s._stext.text if s._stext else ""); await taste(KEY_ESCAPE); await b.bilder(4); ok("Abbrechen fuehrt zurueck an den Anfang", s.seite == "" and x.ruf.back() == "abbrechen" and b.ui.oberster() == s, "%s %s" % [s.seite, x.ruf])
+	x.haengt = false; x.klappt = false; await s._join("K7QM3X"); await b.bilder(3); ok("Fehlschlag: ein Satz und genau ein grosser Knopf", s.seite == "fehler" and s.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("Unter diesem Code")) and s.find_children("*", "BaseButton", true, false).filter(func(k: Node) -> bool: return k.get("art") == "haupt" and k.is_visible_in_tree()).size() == 1); x.klappt = true
+	# Saetze nach einem Fehlschlag: keine Fachwoerter, keine Schuld am eigenen Netz, und der Knopf hilft weiter
+	var W: Dictionary = (load("res://scripts/net/weg.gd") as GDScript).get_script_constant_map(); var knoepfe := {}
+	for q: String in W:
+		if not q.begins_with("SATZ_"): continue
+		var t: String = W[q]; ok("Satz ohne Fachwoerter: " + q, not ["WLAN", "Router", "Port", "NAT", "Firewall", "UDP", "Netz "].any(func(u: String) -> bool: return u in t) and t.length() < 125, t)
+		s._fehl["K7QM3X"] = 1; s._ziel_code = "K7QM3X"; s._fehler = t; knoepfe[q] = s._hilfe()[0]
+	ok("Knopf passt zum Grund", knoepfe.SATZ_NIX == "Selbst eine Runde aufmachen" and knoepfe.SATZ_STRENG == "Selbst eine Runde aufmachen" or knoepfe.SATZ_STRENG == "Noch einmal versuchen", str(knoepfe)); s._fehl.clear()
+	# Noch kein eigenes Moped: erst aussuchen, dann geht es von allein weiter
+	var st: Variant = b.g.state.get("start"); b.g.state.erase("start"); var war_im: bool = b.ui.im_spiel; b.ui.im_spiel = false; s.seite = ""; s._baue(); x.ruf.clear(); s._host(); await b.bilder(3); var sw: Control = b.ui.oberster(); ok("Ohne eigenes Moped kommt erst die Auswahl", sw.name == "startwahl" and x.ruf.is_empty(), str([sw.name, x.ruf]))
+	b.g.state.start = st if st is Dictionary else {moped = "s51", schild = "klein", alt = false}; var weiter: Callable = sw._danach; b.ui.zurueck(); weiter.call(); await b.bilder(6); ok("Danach geht die Runde von allein auf", b.ui.oberster() == s and x.online and x.gastgeber, str(x.ruf)); b.ui.im_spiel = war_im; x.online = false; x.gastgeber = false; x.players.clear()
+	s.seite = ""; s._baue(); await b.bilder(2); ok("Freund faehrt: ein Klick", s._freunde.get_child(0).get("titel") == "Max" and not s._freunde.get_child(0).disabled and s._freunde.get_child(1).disabled); x.ruf.clear(); s._freunde.get_child(0).pressed.emit(); await b.warte(1.2); ok("mitgefahren", x.ruf.has("join K7QM3X") and x.online, str(x.ruf))
+	s = b.ui.oeffne("lobby", {}); await b.bilder(3); x.gastgeber = true; s._baue(); await b.bilder(2); s._kopiere(L.einladung("K7Q-M3X"), "x"); var kop := str(s.get_meta("kopiert")); ok("Einladung hat Code und Link", "K7Q-M3X" in kop and "ZWEITAKT-Launcher.exe" in kop and kop.length() < 300, kop)
+	s._reiter.setze(1); await b.bilder(2); s._vorlage("hart"); await b.bilder(2); ok("Vorlage gilt", b.g.runden_regeln.get("polizei") == load("res://scripts/net/regeln.gd").VORLAGEN.hart.regeln.polizei or b.g.settings.get("polizei") == load("res://scripts/net/regeln.gd").VORLAGEN.hart.regeln.polizei, str(b.g.runden_regeln)); s._reiter.setze(0); await b.bilder(3)
+	s._modus = "rennen"; s._kurs = "nord"; s._baue(); await b.bilder(2); s._starte(); await b.bilder(3); ok("Rennen gestartet", x.ruf.back() == "modus rennen nord", str(x.ruf)); ok("Name gemerkt", b.g.settings.name == "Testfahrer", str(b.g.settings.name)); b.g.settings.name = alt if alt != "" else "Fahrer"; b.g.save_settings(); x.free()
+func tippe(z: String) -> void: var e := InputEventKey.new(); e.pressed = true; e.unicode = z.unicode_at(0); e.keycode = (z.to_upper().unicode_at(0)) as Key; e.physical_keycode = e.keycode; root.push_input(e); var f := e.duplicate(); f.pressed = false; root.push_input(f); await b.bilder(1)
+func knopf(k: JoyButton) -> void: var e := InputEventJoypadButton.new(); e.button_index = k; e.pressed = true; e.pressure = 1.0; root.push_input(e); var f := e.duplicate(); f.pressed = false; root.push_input(f); await b.bilder(1)

@@ -168,7 +168,7 @@ func _stufe(p: String) -> void:
 func _process(d: float) -> void:
 	_t += d
 	if _t < .2: return
-	_t = 0.0; var pl: Node3D = Game.player
+	_t = 0.0; var pl: Node3D = Game.ich()
 	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree(): return
 	var p := pl.global_position
 	for id in orte:

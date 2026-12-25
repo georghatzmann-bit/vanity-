@@ -129,7 +129,7 @@ func _process(dt: float) -> void:
 	for s in _lichter: s.visible = _da and (_offen or a < 48.0)
 func _abstand() -> float:
 	var m := to_global(_v(daten.halle.m)); var a := INF
-	for n: Node3D in [Game.player, get_viewport().get_camera_3d()]: if is_instance_valid(n) and n.is_inside_tree(): a = minf(a, n.global_position.distance_to(m))
+	for n: Node3D in [Game.ich(), get_viewport().get_camera_3d()]: if is_instance_valid(n) and n.is_inside_tree(): a = minf(a, n.global_position.distance_to(m))
 	return a
 
 func _laden() -> void:
@@ -262,7 +262,7 @@ func _verkaeufer() -> void:
 	verkaeufer = VK.new(); add_child(verkaeufer); var o := _v(daten.achse.o); var x := (_v(daten.achse.x) - o).normalized(); var y := (_v(daten.achse.y) - o).normalized()
 	verkaeufer.transform = Transform3D(Basis(x * -1.0, Vector3.UP, y), o + x * 8.72 + y * 9.42); verkaeufer.beginne(_wer())    # Blick (-Z) über die Theke nach vorn
 func _wer() -> Node3D:
-	return Game.player if is_instance_valid(Game.player) and Game.player.is_inside_tree() else null
+	return Game.ich() if is_instance_valid(Game.player) and Game.player.is_inside_tree() else null
 func _umgebung() -> void:
 	_verkaeufer()
 	var ids: Array = _netze.keys(); if ids.is_empty(): return

@@ -1,10 +1,21 @@
 extends RefCounted
-## BEITRITTSCODE: IP-Adresse und Port als 8 (Standard-Port) oder 11 gut tippbare Zeichen, z. B. "K7QM-3XZP". Kein Server noetig.
-##   mache(ip, port) -> String · lies(text) -> {ok, ip, port, grund}    versteht Codes, "1.2.3.4" und "1.2.3.4:24555"
+## BEITRITTSCODE. Der KURZE CODE hat 6 Zeichen ("K7Q-M3X"), wird beim Aufmachen gewuerfelt und ist nur der Name des Treffpunkts (weg.gd, vermittler.gd). Er verraet keine Adresse.
+##   neu() -> "K7QM3X" · zeige("K7QM3X") -> "K7Q-M3X" · lies(text) -> {ok, treff, ip, port, grund}    treff = kurzer Code oder "" (dann ip und port)
+## Daneben gehen weiter: der alte Code aus Adresse und Port mit 8 (Standard-Port) oder 11 Zeichen, z. B. "K7QM-3XZP" (mache(ip, port)), und reine Adressen "1.2.3.4" und "1.2.3.4:24555".
 ## Die Adresse ist nur verwuerfelt, damit man sie nicht auf den ersten Blick liest. Das ist KEINE Verschluesselung: Wer den Code hat, kennt die Adresse.
 const ABC := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"          ## ohne 0, 1, I, O
 const PORT := 24555
 const K := [0x5a3d, 0x91c7, 0x2be5, 0xd06b]
+
+const KURZ := 6
+## Zwei Buchstaben, die auf keinem Nummernschild stehen duerfen, stehen auch in keinem Code
+const LIEBER_NICHT := ["SS", "SA", "HJ", "KZ", "NS", "AH", "88", "SEX", "FUCK", "FCK", "HEH"]
+static func neu() -> String:
+	while true:
+		var b := Crypto.new().generate_random_bytes(KURZ); var s := ""; for x in b: s += ABC[x & 31]
+		if not LIEBER_NICHT.any(func(q: String) -> bool: return s.contains(q)): return s
+	return ""
+static func zeige(c: String) -> String: return "%s-%s" % [c.left(3), c.substr(3)] if c.length() == KURZ else c
 
 static func _wuerfel(v: int, hin: bool) -> int:
 	var l := (v >> 16) & 0xffff; var r := v & 0xffff
@@ -47,10 +58,11 @@ static func lies(text: String) -> Dictionary:
 		if q.size() > 2 or v < 0 or not _brauchbar(v): return _nein("Diese Adresse stimmt nicht. So sieht sie aus: 192.168.178.20")
 		if q.size() == 2: port = int(q[1]) if q[1].is_valid_int() else 0
 		if port < 1 or port > 65535: return _nein("Der Port hinter dem Doppelpunkt stimmt nicht.")
-		return {ok = true, ip = ip_text(v), port = port, grund = ""}
+		return {ok = true, treff = "", ip = ip_text(v), port = port, grund = ""}
 	t = t.replace("-", "").replace(" ", "").replace("_", "").replace("–", "")
 	for c in t: if not ABC.contains(c): return _nein("Das Zeichen „%s“ kommt in keinem Code vor." % c)
-	if t.length() != 8 and t.length() != 11: return _nein("Ein Code hat 8 oder 11 Zeichen. Deiner hat %d." % t.length())
+	if t.length() == KURZ: return {ok = true, treff = t, ip = "", port = 0, grund = ""}
+	if t.length() != 8 and t.length() != 11: return _nein("Ein Code hat 6 Zeichen. Deiner hat %d." % t.length())
 	var zahl := 0; for c in t: zahl = (zahl << 5) | ABC.find(c)
 	var w: int; var port2 := PORT
 	if t.length() == 8:
@@ -59,5 +71,5 @@ static func lies(text: String) -> Dictionary:
 		var g := zahl >> 6; if (zahl & 63) != g % 61 or (g >> 48) != 1: return _nein("Tippfehler? Der Code stimmt so nicht.")
 		w = (g >> 16) & 0xffffffff; port2 = (g & 0xffff) ^ (w & 0xffff)
 	var ipz := _wuerfel(w, false); if not _brauchbar(ipz) or port2 < 1: return _nein("Tippfehler? Der Code stimmt so nicht.")
-	return {ok = true, ip = ip_text(ipz), port = port2, grund = ""}
-static func _nein(g: String) -> Dictionary: return {ok = false, ip = "", port = 0, grund = g}
+	return {ok = true, treff = "", ip = ip_text(ipz), port = port2, grund = ""}
+static func _nein(g: String) -> Dictionary: return {ok = false, treff = "", ip = "", port = 0, grund = g}

@@ -9,11 +9,12 @@ const Mini := preload("res://scripts/ui/minikarte.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Weg := preload("res://scripts/jobs/weg.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
+const Fuss := preload("res://scripts/ui/fuss_schild.gd")
 const RAND := 40.0
 const DEFEKT := {motor = "motor", zug = "kette", auspuff = "auspuff", antrieb = "ritzel", reifen = "reifen", bremse = "bremsen", fahrwerk = "daempfer", licht = "scheinwerfer", rahmen = "warnung", kennzeichen = "kennzeichen"}
 const Tipps := preload("res://scripts/ui/tipps.gd")
 var ui: Node
-var tacho: Control; var mini: Control; var _z := Control.new(); var tipps := Tipps.new(); var _letzt := {}      ## tipps: Tasten erklaeren, eine nach der anderen (tipps.gd)
+var tacho: Control; var mini: Control; var _z := Control.new(); var tipps := Tipps.new(); var _letzt := {}; var _hilfe: Control      ## tipps: Tasten erklaeren, eine nach der anderen (tipps.gd)
 var auftrag := {}                          ## letzter Stand aus mission_started/updated
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
@@ -41,7 +42,7 @@ func _wirtschaft() -> void:
 func neu_start(neues_spiel: bool) -> void:
 	_geld = float(Game.state.get("money", 0)); _delta_t = 0.0; _stufe = 0; _polizei = 0.0; _wha = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); tipps.neu_start(neues_spiel)
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
-func _ordne() -> void: mini.position = Vector2(RAND, size.y - 264 - RAND); tacho.position = Vector2(size.x - 300 - RAND + 6, size.y - 300 - RAND + 14); mini.pivot_offset = Vector2(0, 264)
+func _ordne() -> void: mini.position = Vector2(RAND, size.y - 264 - RAND); tacho.position = Vector2(size.x - 300 - RAND + 6, size.y - 300 - RAND + 14); mini.pivot_offset = Vector2(0, 264); if _hilfe: _hilfe.position = Vector2(RAND, size.y * .5 - _hilfe.size.y * .5 - 40)
 ## Eigenes Ziel (Karte, Handy): Weg, Zeile oben und der Zielpfeil. Vector2.INF = loeschen
 func setze_ziel(p: Vector2, name_ := "") -> void:
 	if is_instance_valid(_marke): _marke.queue_free()
@@ -49,22 +50,29 @@ func setze_ziel(p: Vector2, name_ := "") -> void:
 	var h: Dictionary = Strecke.halt(p, 60.0, false); if not h.is_empty() and p.distance_to(h.ort) > 7.0: _halt = h.ort
 	if is_instance_valid(Game.world) and Game.world.is_inside_tree() and (DisplayServer.get_name() != "headless" or has_meta("marken")): _marke = (load("res://scripts/jobs/marker.gd") as GDScript).make("ziel", Stil.AKZENT, name_); Game.world.add_child(_marke); _marke.global_position = Vector3(_halt.x, Strecke.hoehe(_halt), _halt.y)
 func zone_neu() -> void: _za = minf(_za, .4)
+## Zu Fuss einmal alle Tasten auf einen Blick (fuss_schild.gd). Beim Fahren macht das tipps.gd, eine Taste nach der anderen
+func hilfe_zeigen(sek := 18.0) -> void:
+	if _hilfe: return
+	var k := B.Flaeche.new(20); _hilfe = k; var v := B.spalte(9); k.add_child(v); v.add_child(Stil.label("ZU FUSS", "klein", Stil.AKZENT)); for h: Array in Fuss.HILFE: v.add_child(B.Taste.new(h[0], h[1], 27))
+	add_child(k); k.size = Vector2.ZERO; _ordne.call_deferred(); Stil.herein(k, Vector2(-30, 0), .6); await get_tree().create_timer(sek).timeout; if is_instance_valid(k) and k == _hilfe: _hilfe = null; Stil.hinaus(k, Vector2(-20, 0), Stil.LANG)
 
 # ------------------------------------------------------------------ Takt
 func _process(dt: float) -> void:
 	if Game.in_menu and ziel != Vector2.INF: setze_ziel(Vector2.INF)
 	if not visible: return
 	var art := str(Game.settings.get("hud", "voll")); if art == "aus": mini.visible = false; tacho.visible = false; _z.queue_redraw(); return
-	dt = minf(dt / maxf(Engine.time_scale, .05), .1); _t += dt; var b: Node3D = Game.player; var da: bool = is_instance_valid(b) and b.is_inside_tree() and b.get("st") != null; mini.visible = da and art == "voll"; tacho.visible = da
+	dt = minf(dt / maxf(Engine.time_scale, .05), .1); _t += dt; var b: Node3D = Game.player; var da: bool = is_instance_valid(b) and b.is_inside_tree() and b.get("st") != null; mini.visible = da and art == "voll"; tacho.visible = da and not Game.zu_fuss()
 	var soll := float(Game.state.get("money", 0)); _geld = lerpf(_geld, soll, 1.0 - exp(-dt * 7.0)) if absf(_geld - soll) > .6 else soll; _delta_t = maxf(0.0, _delta_t - dt)
 	_pol_t = maxf(0.0, _pol_t - dt) if _polizei <= 0.0 else 1.2; _aa = move_toward(_aa, 1.0 if not auftrag.is_empty() else 0.0, dt * 5.0); _ziel_a = move_toward(_ziel_a, 1.0 if ziel_ort() != Vector2.INF else 0.0, dt * 5.0); if _wha < 1.0: _wha = maxf(0.0, _wha - dt * 1.1)
 	_kpuls = move_toward(_kpuls, 0.0, dt * 5.0); _kende_t = maxf(0.0, _kende_t - dt); _sturz = maxf(0.0, _sturz - dt * .16)
 	var e := get_tree().get_first_node_in_group("economy"); var laeuft: bool = e != null and e.kombo.laeuft; _ka = move_toward(_ka, 1.0 if laeuft else 0.0, dt * 6.0); if laeuft: _kp = lerpf(_kp, float(e.kombo.punkte), 1.0 - exp(-dt * 12.0))
 	elif _ka <= 0.0: _kp = 0.0
 	var zt: String = ui.zone_text() if ui else ""; if zt != "": _zt = zt
-	_za = move_toward(_za, 1.0 if zt != "" and ui.zone_frei() and not tipps.gas_zuerst() else 0.0, dt * 6.0)
-	if da: tacho.aktualisiere(b, dt); if mini.visible: mini.aktualisiere(b, dt)
-	if da: _umgebung(b, dt); tipps.takt(dt, b)
+	var zf := Game.zu_fuss(); _za = move_toward(_za, 1.0 if zt != "" and ui.zone_frei() and (zf or not tipps.gas_zuerst()) else 0.0, dt * 6.0)
+	if da: tacho.aktualisiere(b, dt); if mini.visible: mini.aktualisiere(Game.ich(), dt)
+	if da: _umgebung(Game.ich(), dt)
+	if zf: tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
+	elif da: tipps.takt(dt, b)
 	_z.queue_redraw()
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:
@@ -111,11 +119,11 @@ static func tempolimit(r: Dictionary, p: Vector2) -> int:
 var flaechen: Array[Rect2] = []            ## Tafeln des letzten Bildes (fuer dev/test_ui.gd)
 func _tafel(r: Rect2, a := 1.0, f := Color(.050, .057, .071, .80)) -> void: flaechen.append(r); _z.draw_style_box(Stil.box(Color(f.r, f.g, f.b, (f.a if not Stil.kontrast else .97) * snappedf(a, .05)), 10, Color(1, 1, 1, .08 * a)), r)
 func _male() -> void:
-	flaechen.clear(); var art := str(Game.settings.get("hud", "voll")); if art == "aus": _hinweis(); return
+	flaechen.clear(); var art := str(Game.settings.get("hud", "voll")); if art == "aus": _hinweis(); Fuss.male(self, _z); return
 	_oben_rechts(); if _aa > .01: _auftrag()
 	if _ziel_a > .01: _zielzeile()
 	if art == "voll": _strasse_malen()
-	_defekte(); _flicken(); _trick(); _hinweis()
+	_defekte(); _flicken(); _trick(); _hinweis(); Fuss.male(self, _z)
 	if _sturz > .02: _sturz_malen()
 func _oben_rechts() -> void:
 	var x := size.x - RAND; var y := RAND; var t := Stil.geld(roundi(_geld)); var bg := Z.breite(t, Stil.zahl_fett(), 38); var u := Stil.uhr(_stunde); var bu := Z.breite(u, Stil.zahl(), 24); var b := bg + bu + 74.0
@@ -147,7 +155,7 @@ func _auftrag() -> void:
 	for i in bal.size(): var yy := y + 90 + i * 22; Z.schreibe(_z, bal[i][0], Vector2(x + 88, yy + 6), Stil.klein(), 15, Color(Stil.TEXT2, a)); _z.draw_style_box(Stil.box(Color(Stil.FLAECHE3, a), 3), Rect2(x + 150, yy - 2, b - 170, 6)); if bal[i][1] > .02: _z.draw_style_box(Stil.box(Color(bal[i][2], a), 3), Rect2(x + 150, yy - 2, (b - 170) * clampf(bal[i][1], 0, 1), 6))
 ## Oben in der Mitte: Pfeil, "Zum Bäcker", Entfernung auf der Straße. Der Pfeil zeigt den Weg entlang, nicht durch die Häuser
 func _zielzeile() -> void:
-	var a := Stil.sanft(_ziel_a); var z := ziel_ort(); var p: Node3D = Game.player
+	var a := Stil.sanft(_ziel_a); var z := ziel_ort(); var p: Node3D = Game.ich()
 	if z != Vector2.INF and is_instance_valid(p) and p.is_inside_tree():
 		var q := Vector2(p.global_position.x, p.global_position.z); var fw := -p.global_basis.z; var nx := ziel_halt(); if mini.weg.size() > 2 and rest > 25.0: var s := 0.0; for i in range(1, mini.weg.size()): s += mini.weg[i].distance_to(mini.weg[i - 1]); nx = mini.weg[i]; if s > 24.0: break
 		_rot = lerp_angle(_rot, (nx - q).angle() - Vector2(fw.x, fw.z).angle(), .15); _pill = [Orte.hin(ziel_text()) + ",", Stil.strecke(rest), mini.ziel_farbe]
@@ -215,4 +223,4 @@ func _hinweis() -> void:
 func _sturz_malen() -> void:
 	var a := clampf(_sturz, 0, 1); var c := Color(.45, .03, .02, .42 * a); var o := Color(c, 0.0); var h := size.y * .24; var w := size.x * .13
 	for q: Array in [[Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, h), Vector2(0, h)], [Vector2(0, size.y), size, Vector2(size.x, size.y - h), Vector2(0, size.y - h)], [Vector2.ZERO, Vector2(0, size.y), Vector2(w, size.y), Vector2(w, 0)], [Vector2(size.x, 0), size, Vector2(size.x - w, size.y), Vector2(size.x - w, 0)]]: _z.draw_polygon(PackedVector2Array(q), PackedColorArray([c, c, o, o]))
-	var p: Node3D = Game.player; if is_instance_valid(p) and p.get("st") != null and p.st.crashed and _sturz < .85: var t := "Aufstehen"; var kn := Z.taste_name("reset"); var b := Z.kappenbreite(kn, 34) + Z.breite(t, Stil.kopf(), 25) + 48; var r := Rect2(size.x * .5 - b * .5, size.y * .62, b, 54); _tafel(r); var kb := Z.tastenkappe(_z, kn, r.position + Vector2(14, 10), 34); Z.schreibe(_z, t, r.position + Vector2(kb + 28, 36), Stil.kopf(), 25, Stil.TEXT)
+	var p: Node3D = Game.player; if is_instance_valid(p) and p.get("st") != null and p.st.crashed and _sturz < .85 and not (Game.fuss and Game.fuss.zustand != 0): var t := "Aufstehen"; var kn := Z.taste_name("reset"); var b := Z.kappenbreite(kn, 34) + Z.breite(t, Stil.kopf(), 25) + 48; var r := Rect2(size.x * .5 - b * .5, size.y * .62, b, 54); _tafel(r); var kb := Z.tastenkappe(_z, kn, r.position + Vector2(14, 10), 34); Z.schreibe(_z, t, r.position + Vector2(kb + 28, 36), Stil.kopf(), 25, Stil.TEXT)

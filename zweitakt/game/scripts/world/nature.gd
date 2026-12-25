@@ -216,7 +216,7 @@ func _exit_tree() -> void:
 
 func _anker() -> Node3D:
 	if anker and is_instance_valid(anker): return anker
-	var b = Game.get("player"); return b if b is Node3D and is_instance_valid(b) and b.is_inside_tree() else null
+	var b = Game.ich(); return b if b is Node3D and is_instance_valid(b) and b.is_inside_tree() else null
 
 # ---------------------------------------------------------------- Qualität
 func _preset(n: String) -> void:

@@ -44,12 +44,13 @@ func _chef() -> void:
 	for id: String in mod.missions.Katalog.ids(): mod.missions.fach("liste")[id] = {mal = 1, medaille = 1, best = 9999.0}
 	mod.missions.fach("geschichte").kap = 8; ok("Rennen startet", mod.missions.start("r_altstadt")); await bis(2.5); var s: Dictionary = mod.missions.Kurse.strecke("altstadt"); ok("steht am Start", Vector2(bike.global_position.x, bike.global_position.z).distance_to(s.start) < 9.0); taste("gas", true); await bis(6.5); taste("gas", false)
 	ok("Rennen laeuft mit Gegnern", mod.missions.lauf != null and mod.missions.lauf.t > 2.0 and mod.missions.lauf.gegner.size() == 2, "t %.1f s, vorderster Gegner %.0f m" % [mod.missions.lauf.t if mod.missions.lauf else -1.0, mod.missions.lauf.gegner.map(func(q: Node3D) -> float: return q.s).max() if mod.missions.lauf else 0.0]); mod.missions.abort(); await bis(.5)
-	ok("Spiel offen", mod.net.host(PORT)); var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://dev/test_zusammen.gd", "--", "--gast"]); ok("Gast kommt", await bis(50.0, func() -> bool: return mod.net.players.size() == 2)); var weg := [0.0, Vector3.INF, INF]
+	ok("Spiel offen", await mod.net.host(PORT)); var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://dev/test_zusammen.gd", "--", "--gast"]); ok("Gast kommt", await bis(50.0, func() -> bool: return mod.net.players.size() == 2)); var weg := [0.0, Vector3.INF, INF]
 	await bis(14.0, func() -> bool:
 		if not mod.net.players.has(2): print("   Gast ist weg: ", mod.net.status); return true
 		var k: Node3D = mod.net.players[2].knoten; if k.letzt.is_empty(): return false
 		var o: Vector3 = k.ort(); if weg[1] == Vector3.INF: weg[2] = o.distance_to(bike.global_position)
 		if weg[1] != Vector3.INF: weg[0] += minf(o.distance_to(weg[1]), 5.0)
 		weg[1] = o; return false)
-	ok("Gast erscheint beim Gastgeber", weg[2] < 30.0, "%.1f m" % weg[2]); ok("Gast faehrt sichtbar", weg[0] > 15.0, "%.0f m gesehen" % weg[0]); ok("online: Kamera weiss Bescheid", mod.net.online and mod.net.is_in_group("net")); ok("Spieler unversehrt", is_instance_valid(bike) and bike.global_position.y > geo.height(bike.global_position.x, bike.global_position.z) - 2.0)
+	ok("Gast erscheint beim Gastgeber", weg[2] < 40.0,          # net.gd _zum_gastgeber: naechste Strasse (bis 30 m), dort 3 bis 8 m hinter ihm
+		 "%.1f m" % weg[2]); ok("Gast faehrt sichtbar", weg[0] > 15.0, "%.0f m gesehen" % weg[0]); ok("online: Kamera weiss Bescheid", mod.net.online and mod.net.is_in_group("net")); ok("Spieler unversehrt", is_instance_valid(bike) and bike.global_position.y > geo.height(bike.global_position.x, bike.global_position.z) - 2.0)
 	mod.net.leave(); await bis(2.0); if OS.is_process_running(pid): OS.kill(pid)

@@ -71,7 +71,7 @@ func _lauf() -> void:
 	if a.has("echt"):
 		welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings"]); welt.sys.ground.load_all_collision()
 	else: var s := GDScript.new(); s.source_code = Welt; s.reload(); welt = s.new(); root.add_child(welt); game.world = welt
-	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "fussgaenger", "stufen", "aus", "mehrspieler", "versteck", "merken", "aufpassen", "sperre", "davor", "kraftrad", "teilen", "legal", "verkehr"]:
+	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "fussgaenger", "stufen", "aus", "mehrspieler", "versteck", "merken", "aufpassen", "sperre", "davor", "kraftrad", "mitfuss", "teilen", "legal", "verkehr"]:
 		if will(t): print("--- ", t); await call("t_" + t)
 	print("ERGEBNIS: %d ok, %d Fehler" % [ok, fehler]); quit(1 if fehler else 0)
 
@@ -282,6 +282,19 @@ func t_fahrweise() -> void:
 class Boden extends Node:
 	var n: RefCounted
 	func ground_y(x: float, z: float, _y := INF) -> float: return n._y(x, z)
+## Ein Mitspieler steht zu Fuss auf der Fahrbahn (net/mitfuss.gd): Die Streife bremst oder faehrt mit Abstand vorbei
+class Freund extends Node3D:
+	class Lauf:
+		var an := true; var ort := Vector3.ZERO
+	var fuss := Lauf.new()
+func t_mitfuss() -> void:
+	for quer: float in [0.4, 1.4, 2.6]:
+		await neu(); var l := strecke([[15, 975], [0, 804], [-124, 448]]); var w: Node = pol.wagen[0]; for x in pol.wagen: x.set_meta("nie_fern", true)
+		stelle(w, l, 20.0); w.v = 12.0; var h: Vector2 = l.richtung(75); var q: Vector2 = l.p[75] + Vector2(-h.y, h.x) * quer
+		var fr := Freund.new(); root.add_child(fr); fr.add_to_group("mitspieler"); fr.fuss.ort = Vector3(q.x, pol.netz._y(q.x, q.y), q.y); var nah := 99.0
+		for i in 60 * 16:
+			await physics_frame; var e: Vector2 = q - w.mitte(); if absf(w.v) > .2: nah = minf(nah, Vector2(maxf(absf(e.dot(w.h)) - 2.34, 0.0), maxf(absf(e.dot(Vector2(-w.h.y, w.h.x))) - .94, 0.0)).length())
+		pruefe("Mitspieler zu Fuss %.1f m rechts der Mitte" % quer, nah > .25, "naechster Abstand %.2f m, Tempo am Ende %.1f" % [nah, w.v]); fr.queue_free(); await physics_frame
 func t_fussgaenger() -> void:
 	const ORT := [[15, 975], [0, 804], [-124, 448], [-166, 310]]
 	await neu("normal"); pol.queue_free(); pol = null; var traffic: Variant = game.settings.get("traffic"); game.settings.traffic = 0.0

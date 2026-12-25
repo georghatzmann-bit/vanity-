@@ -85,6 +85,9 @@ static func kassieren(summe: int) -> Dictionary:
 	if jetzt > 0: _buchen(-jetzt, "Bußgeld")
 	return {summe = summe, bezahlt = jetzt, offen = int(a.offen), raten = rest > 0, text = Texte.hole("raten", {bezahlt = jetzt, offen = int(a.offen)}) if rest > 0 else ""}
 
+## Betrag ohne Strafe auf die Rechnung setzen (Moped ausgeloest, aber kein Geld da)
+static func anschreiben(n: int) -> void: anschliessen(); var a := _akte(); a.offen = mini(int(a.get("offen", 0)) + maxi(0, n), SCHULD_MAX)
+
 static func abbezahlen() -> int:
 	var a := _akte(); var n := mini(offen(), int(Game.state.get("money", 0)))
 	if n > 0: _tilgen(a, n)

@@ -148,9 +148,9 @@ func _klang(dt: float) -> void:
 # ================================================================ Beamte
 func _beamte(dt: float) -> void:
 	var f: Node3D = beamte[0]; var b: Node3D = beamte[1]; _zt += dt; var kl := bool(w.get_meta("kelle", false)); f.lenkung = clampf(float(w.lenk) * 4.2, -2.6, 2.6)
-	var gesehen: bool = bool(w.get_meta("sieht", false)) and Game.player != null and is_instance_valid(Game.player); f.ziel_blick = Game.player if gesehen and (w.sonder or w.v < 1.0) else null
+	var gesehen: bool = bool(w.get_meta("sieht", false)) and Game.player != null and is_instance_valid(Game.player); var er: Node3D = Game.ich() if gesehen else null; f.ziel_blick = er if gesehen and (w.sonder or w.v < 1.0) else null
 	_tuer = move_toward(_tuer, _tuer_z, dt * 2.3); auto.tuer(_tuer); auto.fenster(b.kelle_raus)
-	if _z == "drin": b.ziel_blick = Game.player if gesehen else null; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
+	if _z == "drin": b.ziel_blick = er; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
 	b.kelle_raus = 0.0; var q: Vector2 = b.ort(); _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v)
 	match _z:
 		"raus":
@@ -176,6 +176,10 @@ func _klapp(zu: float) -> void: Sfx.go("auto_tuer", global_transform * Vector3(.
 
 ## Weg um den Wagen herum zum Lenker: Platz schraeg vor dem Fahrer auf der Seite, auf der die Streife kommt
 func _weg_hin(b: Node3D) -> void:
+	if _moped.get("gier") is float and _moped.has_method("moped_ort"):                                  # er steht zu Fuss da: einfach vor ihn hin
+		var p1 := Vector2(_moped.global_position.x, _moped.global_position.z); var q1: Vector2 = b.ort(); var e := p1 - q1; _naechste = true; var l := PackedVector2Array()
+		if (p1 - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 0.0: l.append(_welt2(Vector2(1.25, -2.5))); l.append(_welt2(Vector2(-1.25, -2.5))); e = p1 - l[1]
+		_ziel = p1 - e.normalized() * 1.35; l.append(_ziel); b.gehe(l, e.normalized()); return
 	var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var q: Vector2 = b.ort(); var best := Vector2.ZERO; var bd := INF
 	for s: float in [1.0, -1.0]:
 		var p := m + h * .55 + r * s * 1.28; var y0: float = w.netz._y(m.x, m.y); var frei: float = absf(w.netz._y(p.x, p.y) - y0) * 6.0
