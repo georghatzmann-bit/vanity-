@@ -1,0 +1,55 @@
+name: ZWEITAKT Netzprobe
+
+# Echter Test ueber das Internet: Zwei getrennte Rechner machen eine Runde auf und treten ihr mit dem kurzen Code bei, ueber dieselben Dienste wie im Spiel.
+# Startet nur, wenn sich zweitakt/tools/netzprobe/ aendert. Veroeffentlicht nichts.
+on:
+  push:
+    branches: ['claude/brave-goldberg-el1cld']
+    paths: ['zweitakt/tools/netzprobe/**', '.github/workflows/zweitakt-netzprobe.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zweitakt-netzprobe
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: ${{ matrix.paar.name }} ${{ matrix.rolle }}
+    runs-on: ${{ matrix.rolle == 'wirt' && matrix.paar.wirt || matrix.paar.gast }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rolle: [wirt, gast]
+        paar:
+          - {name: linux-linux, wirt: ubuntu-latest, gast: ubuntu-latest, nr: '2'}
+          - {name: windows-windows, wirt: windows-latest, gast: windows-latest, nr: '3'}
+          - {name: windows-mac, wirt: windows-latest, gast: macos-latest, nr: '4'}
+    defaults:
+      run:
+        shell: bash
+    env:
+      G: '4.7.2'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            zweitakt/game/data
+            zweitakt/tools/netzprobe
+      - name: Godot holen
+        run: |
+          set -eu
+          b=https://github.com/godotengine/godot-builds/releases/download/$G-stable
+          case "$RUNNER_OS" in
+            Linux) d=Godot_v$G-stable_linux.x86_64;; Windows) d=Godot_v$G-stable_win64.exe;; macOS) d=Godot_v$G-stable_macos.universal;;
+          esac
+          curl -fsSL --retry 4 -o g.zip "$b/$d.zip"; mkdir -p werkzeug; unzip -q g.zip -d werkzeug; rm g.zip
+          case "$RUNNER_OS" in
+            Linux) p=werkzeug/$d;; Windows) p=werkzeug/Godot_v$G-stable_win64_console.exe;; macOS) p=werkzeug/Godot.app/Contents/MacOS/Godot;;
+          esac
+          chmod +x "$p"; echo "GODOT=$PWD/$p" >> "$GITHUB_ENV"
+      - name: ${{ matrix.rolle }}
+        run: bash zweitakt/tools/netzprobe/probe.sh ${{ matrix.rolle }} ${{ matrix.paar.nr }} ${{ github.run_number }}
