@@ -11,8 +11,8 @@ const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik"
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
 const ANSICHTEN := [["verfolger", "Verfolger", "Hinter dir. Beim Wheelie geht sie runter und wird weiter."], ["nah", "Nah dran", "Dicht hinter dir, wirkt schneller."], ["tief", "Tief am Hinterrad", "Knapp über dem Boden: Reifen, Qualm und Funken ganz groß."], ["seite", "Von der Seite", "Fährt neben dir her. So siehst du den Wheelie-Winkel am besten."], ["lenker", "Am Lenker", "Tacho und Vorderrad im Blick."], ["helm", "Helmkamera", "Durch deine eigenen Augen."], ["kino", "Kino", "Kameras am Straßenrand, wie im Film."]]
-## Die ersten fuenf braucht man wirklich, alles andere steht unter "Mehr"
-const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung"]
+## Die ersten sechs braucht man wirklich, alles andere steht unter "Mehr"
+const WICHTIG := ["gas", "bremse", "links", "rechts", "kupplung", "springen"]
 const GRUPPEN := [["Schalten und Tricks", ["hoch", "runter", "schaltmodus", "gewicht_hinten", "gewicht_vorn", "handbremse", "vorderbremse", "nitro", "trick1", "trick2", "trick3"]], ["Sonstiges", ["interagieren", "handy", "karte", "kamera", "musik", "radio", "licht", "hupe", "reset", "foto", "pause"]]]
 var _g_mehr := false; var _reiter: Control; var _rolle: ScrollContainer; var _liste: VBoxContainer; var _rechts: VBoxContainer; var _warte := -1.0; var _wartet: Array = []; var _werte := {}; var _takt := 0.0; var _merken := -1.0; var _ab := -1; var _knopf: Control; var _offen := {}          ## Zugeklapptes: ab welcher Zeile, Knopf, welche Reiter offen sind
 
@@ -186,6 +186,7 @@ func _anleitung(r: Node, t: String, l: Array) -> void:
 	for q: Array in l: v.add_child(B.Taste.new(q[0], q[1], 30) if q[0] != "" else Stil.label(q[1], "text", Stil.TEXT2, true))
 func _steuerung() -> void:
 	var o := B.reihe(12); _liste.add_child(o); _anleitung(o, "So geht ein Wheelie", [["kupplung", "Antippen: Wheelie-Modus an"], ["gas", "Hebt das Vorderrad"], ["bremse", "Antippen, wenn es zu steil wird"], ["", "Oben hältst du es mit Gas und Loslassen im Wechsel. Noch einmal die erste Taste: wieder runter."]] if Game.elektrisch(str(Game.state.get("current", ""))) else [["kupplung", "Halten"], ["gas", "Dazu Vollgas"], ["", "Dann die erste Taste loslassen: Das Vorderrad kommt hoch. Oben hältst du es mit Gas und Loslassen im Wechsel, zu steil hilft ein Tipp auf die Bremse. In Serie reicht die Kraft nur für einen Hopser."]]); _anleitung(o, "So geht ein Stoppie", [["kupplung", "Halten, wenn du rollst"], ["bremse", "Dazu bremsen"], ["", "Das Hinterrad kommt hoch. Loslassen setzt es wieder ab."]])
+	var sp := B.reihe(12); _liste.add_child(sp); _anleitung(sp, "So springst du", [["springen", "Kurz antippen: kleiner Hüpfer, reicht für den Bordstein"], ["springen", "Halten und loslassen: hoher Sprung"], ["", "Leichte Mopeds springen höher als schwere. Zu Fuß springst du mit derselben Taste."]])
 	if "key:Shift" in Game.settings.keys.get("kupplung", Eingabe.DEFAULT.kupplung) + Game.settings.keys.get("gewicht_hinten", Eingabe.DEFAULT.gewicht_hinten):
 		var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 12); _liste.add_child(f); f.add_child(Stil.label("Fragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Shift tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion.", "text", Stil.TEXT2, true))
 	var k := B.reihe(8); k.add_child(B.fuell()); for t: String in ["Taste", "Zweite Taste", "Gamepad"]: var l := Stil.label(t, "klein"); l.custom_minimum_size.x = 150; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.add_child(l)

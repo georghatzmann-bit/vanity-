@@ -152,11 +152,13 @@ func _kap3() -> Array: return [
 func _papier() -> void:
 	var Zu: GDScript = load("res://scripts/law/zulassung.gd") if ResourceLoader.exists("res://scripts/law/zulassung.gd") else null; var id := str(Game.state.get("current", "s51")); var u: Node = m.ui()
 	if Zu == null or u == null or not u.has_method("frage"): _wahl = "egal"; return
-	if Zu.status(id).get("legal", false): _wahl = "legal"; Events.say.emit("Bürgerbüro", "Ihr Moped ist schon angemeldet. Der Nächste bitte!", 3.5); return
-	var preis := int(Zu.kosten(id, "versicherung", "rathaus")); var tu_legal := func() -> void:
-		if Zu.anmelden(id, "versicherung", "rathaus"): _wahl = "legal"; Events.say.emit("Bürgerbüro", "Hier ist Ihr Schild. Bitte gerade anschrauben. Gerade!", 4.0)
+	var zu: Dictionary = Zu.status(id); var schild := "gross" if Zu.gross_ab_werk(id) else "versicherung"
+	if zu.get("legal", false): _wahl = "legal"; Events.say.emit("Bürgerbüro", "Ihr Moped ist schon angemeldet. Der Nächste bitte!", 3.5); return
+	if schild == "gross" and zu.get("art", "") == "gross" and int(zu.get("tage", 0)) > 0: _wahl = "illegal"; Events.say.emit("Bürgerbüro", "Angemeldet ist sie ja. Aber so, wie die klingt, fehlt da was. Der Nächste bitte!", 4.0); return
+	var preis := int(Zu.kosten(id, schild, "rathaus")); var tu_legal := func() -> void:
+		if Zu.anmelden(id, schild, "rathaus"): _wahl = "legal"; Events.say.emit("Bürgerbüro", "Hier ist Ihr Schild. Bitte gerade anschrauben. Gerade!", 4.0)
 		else: _wahl = "spaeter"; Events.toast.emit("Hat nicht geklappt", str(Zu.get("letzter_text")), "warn")
-	u.frage("Moped anmelden?", "Mit Versicherungskennzeichen bekommst du bei Aufträgen mehr Lohn, und die Streife lässt dich meistens in Ruhe.\n\nOhne Schild gibt es für Stunts mehr Geld. Aber wenn sie dich anhalten, wird es teuer.", [["Ohne Schild fahren", "normal", func() -> void: _wahl = "illegal"; Events.say.emit("Bürgerbüro", "Dann eben nicht. Ich habe nichts gesehen. Der Nächste bitte!", 3.6)], ["Anmelden (%s)" % ("gratis" if preis == 0 else "%d €" % preis), "haupt", tu_legal]])
+	u.frage("Moped anmelden?", ("Mit Kennzeichen" if schild == "gross" else "Mit Versicherungskennzeichen") + " bekommst du bei Aufträgen mehr Lohn, und die Streife lässt dich meistens in Ruhe.\n\nOhne Schild gibt es für Stunts mehr Geld. Aber wenn sie dich anhalten, wird es teuer.", [["Ohne Schild fahren", "normal", func() -> void: _wahl = "illegal"; Events.say.emit("Bürgerbüro", "Dann eben nicht. Ich habe nichts gesehen. Der Nächste bitte!", 3.6)], ["Anmelden (%s)" % ("gratis" if preis == 0 else "%d €" % preis), "haupt", tu_legal]])
 func _kap4() -> Array: return [
 	{h = "Fahr zum Edeka", sag = [["Feuerwehr", "Hallo? Hier ist die Feuerwehr. Nein, es brennt nicht. Es ist schlimmer: Die Getränke sind leer!"]], ziel = Vector2(-206, 428), name = "Edeka", symbol = "kiste", r = 9.0},
 	{h = "Kisten werden aufgeladen", min = 3.0, tu = func() -> void: _merk.kisten = 3; m.klang("ui_info"), sag = [["Edeka", "Drei Kisten Apfelschorle. Bitte nicht schütteln. Ich weiß, wer du bist."]]},

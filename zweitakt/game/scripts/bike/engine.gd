@@ -43,6 +43,7 @@ const DEF := {
 	ccm = 50.0, bmep = 6.95, n_port = 5250.0, port_lo = 1.05, port_hi = 0.50, res_n = 5200.0, res_gain = 0.06, res_w = 1600.0, res_loch = 0.0,
 	carb = 16.0, n_zuend = 6900.0, n_welle = 8200.0, nm_welle = 11.0, zuend = 1.0, luft = 1.0, reib = 1.0, leerlauf = 1350.0, schwung = 0.0034,
 	verd = 9.5, hitze = 0.0, kuehl = 1.0, kr_d = 28.0, kr_l = 380.0, kr_heiss = 1.0, kr_konus = 0.0, aus_d = 28.0, aus_kl = 380.0, flammen = 0.0, turbo_x = 0.0, turbo_n = 6500.0, turbo_lag = 0.8,
+	achs = 12.0, i_max = 2.55, i_min = 0.78, vario_n = 7000.0, gew = 6.0, feder = 1.0, n_ein = 3700.0, kup_fest = 1.35, eta_achs = 0.95, eta_riemen = 0.875,      # Roller mit Riemen und Fliehkraftkupplung (vario.gd)
 	# Antrieb
 	kupplung_nm = 13.5, gaenge = [4.4, 2.5, 1.895, 1.545], prim = 3.25, ritzel = 15.0, kranz = 34.0, schaltzeit = 0.24, eta = 0.90, kette_nm = 380.0,
 	# Fahrwerk
@@ -107,6 +108,7 @@ static func params(cfg: Dictionary) -> Dictionary:
 				elif phase == 1 and add: p[k.left(-2)] = float(p.get(k.left(-2), 0.0)) + float(m[k])
 				elif phase == 2 and mul: p[k.left(-2)] = float(p.get(k.left(-2), 1.0)) * float(m[k])
 	if p.antrieb == "elektro": _strecke(p, float((b.get("base", {}) as Dictionary).get("kw", 25.0)))
+	elif p.antrieb == "vario": p.gaenge = [float(p.i_max), minf(float(p.i_min), float(p.i_max))]; p.prim = p.achs; p.ritzel = 1.0; p.kranz = 1.0; p.eta = float(p.eta_achs) * float(p.eta_riemen)      # kürzeste und längste Übersetzung, dazwischen stufenlos
 	_setup(p, cfg.get("setup", {}))
 	_abstimmen(p)
 	return p
@@ -159,7 +161,8 @@ static func hebt(p_: Dictionary, nm: float, i: float, m: float, y: float, z: flo
 	return minf(minf(nm, float(p_.kupplung_nm)) * i, float(p_.kette_nm)) * float(p_.eta) / float(p_.rad_h) * maxf(y, 0.3) / (m * 9.81 * maxf(float(p_.radstand) * 0.5 - z, 0.2)) / hochdrehen(p_, i, m)
 
 ## Beim Anfahren muss der Motor seine eigene Schwungmasse mit hochdrehen: im kurzen Gang schluckt das 10 bis 30 % vom Zug
-static func hochdrehen(p_: Dictionary, i: float, m: float) -> float: return 1.0 + float(p_.schwung) * i * i * float(p_.eta) / (float(p_.rad_h) * float(p_.rad_h) * m)
+## (Roller: Der Riemen hält die Drehzahl fest, da gibt es nichts hochzudrehen)
+static func hochdrehen(p_: Dictionary, i: float, m: float) -> float: return 1.0 if p_.antrieb == "vario" else 1.0 + float(p_.schwung) * i * i * float(p_.eta) / (float(p_.rad_h) * float(p_.rad_h) * m)
 ## Lehnt sich der Fahrer zurueck, wandert sein Schwerpunkt hoechstens KOERPER Meter nach hinten (mehr schafft kein Mensch). Um so viel leichter hebt es dann: bei einer S51 17 %, bei schweren Motorraedern 9 %
 const FAHRER := 75.0
 const KOERPER := 0.15
@@ -273,11 +276,21 @@ static func hinweise(p: Dictionary) -> Array:
 		if t * n > best: best = t * n; np = n
 		n += 250.0
 	if np > float(p.n_max) * 1.02: add.call("warn", "Zündung oder Kurbelwelle bremst: Der Motor könnte noch höher drehen.")
-	if nm > float(p.kupplung_nm) * 0.97: add.call("bad", "Die Kupplung rutscht durch. Du brauchst eine stärkere.")
+	if p.antrieb == "vario": _hinweise_v(p, nm, np, add)
+	elif nm > float(p.kupplung_nm) * 0.97: add.call("bad", "Die Kupplung rutscht durch. Du brauchst eine stärkere.")
 	if nm > float(p.nm_welle) * 1.02: add.call("bad", "Die Kurbelwelle ist zu schwach für so viel Kraft.")
-	if nm * float(p.gaenge[0]) * float(p.end) > float(p.kette_nm) * 1.05: add.call("warn", "Die Kette springt im ersten Gang über. Nimm eine stärkere.")
-	if o.is_empty(): add.call("ok", "Alles passt gut zusammen." if float(p.passung) > 0.8 else "Läuft ordentlich. Mit dem passenden Krümmer geht noch etwas.")
+	if p.antrieb != "vario" and nm * float(p.gaenge[0]) * float(p.end) > float(p.kette_nm) * 1.05: add.call("warn", "Die Kette springt im ersten Gang über. Nimm eine stärkere.")
+	if o.is_empty(): add.call("ok", "Alles passt gut zusammen." if float(p.passung) > 0.8 or p.antrieb == "viertakt" else "Läuft ordentlich. Mit dem passenden Krümmer geht noch etwas.")
 	return o
+
+## Roller: Gewichte und Kupplung müssen zum Motor passen
+static func _hinweise_v(p: Dictionary, nm: float, np: float, add: Callable) -> void:
+	var n := float(p.vario_n) * sqrt(6.0 / float(p.gew) * float(p.feder))
+	if nm > float(p.kupplung_nm) * 1.5: add.call("bad", "Die Kupplung rutscht durch. Du brauchst eine stärkere.")
+	if np > 0.0 and np <= float(p.n_max):
+		if n < np * 0.88: add.call("warn", "Die Gewichte sind zu schwer. Der Motor kommt nicht auf seine beste Drehzahl.")
+		elif n > np * 1.10: add.call("warn", "Die Gewichte sind zu leicht. Der Motor dreht über seine beste Drehzahl hinaus.")
+		if float(p.n_ein) < np * 0.45: add.call("warn", "Die Kupplung greift zu früh für diesen Motor. Er kommt schlecht vom Fleck.")
 
 static func _hinweise_e(p: Dictionary) -> Array:
 	var kmh := float(p.n_max) * 0.10471976 / (float(p.gaenge[0]) * float(p.end)) * float(p.rad_h) * 3.6; var o := []
@@ -288,6 +301,7 @@ static func _hinweise_e(p: Dictionary) -> Array:
 
 ## --- Laufzeit -------------------------------------------------------------------------------------------------------
 var elektro := false                 ## true = elektro.gd
+var vario := false                   ## true = vario.gd (Roller: kein Gang, kein Kupplungshebel)
 var spann := 0.0                     ## elektro: 0..1 aufgebaute Kraft fuer den Schub (Umschalt + W)
 var p := {}
 var tab := PackedFloat32Array()      ## Volllast netto je 100/min

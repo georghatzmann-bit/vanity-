@@ -16,6 +16,7 @@ const REIHE := [
 	["habicht", "Habicht", "Bequem und trotzdem flott in Kurven. Nur selten gebaut.", "Ein echtes Sammlerstück"],
 	["sr50", "SR50", "Roller mit richtiger Schaltung. Kleine Räder, sehr wendig.", "Lenkt am schnellsten"],
 	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt machst du sie schneller.", "Bremst am besten"],
+	["ninja", "Ninja", "Echte 125er mit sechs Gängen, ohne Topf und ohne Blinker. Großes Kennzeichen ist dran.", "Die Lauteste von allen"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
 var raum: Node3D; var id := ""

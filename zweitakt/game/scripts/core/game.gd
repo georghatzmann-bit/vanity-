@@ -74,9 +74,10 @@ func _startmoped(id: String, alt: bool) -> void:
 	if alt: for b: String in state.bikes: recht.daten(b)                                   # wer schon angemeldet ist, bleibt es
 	else: state.bikes = {}; state.owned = {}; state.current = id
 	if not state.bikes.has(id):
-		var c := start_config(id); c.kennzeichen = {text = schild.neu("versicherung"), farbe = "blau"}; state.bikes[id] = c; state.owned[id] = {}
-		c.zulassung = {art = "versicherung", bis_tag = int(recht.tag()) - 1 + int(recht.TAGE.versicherung), eingetragen = [], letztes = c.kennzeichen.text}          # in echt ist es ja auch angemeldet
-	state.bikes[id].original = ""; state.start = {moped = id, schild = "klein", alt = alt}
+		var gross: bool = recht.gross_ab_werk(id); var art := "gross" if gross else "versicherung"          # eine 125er hat ab Werk ein grosses Kennzeichen
+		var c := start_config(id); c.kennzeichen = {text = schild.neu(art), farbe = "schwarz" if gross else "blau"}; state.bikes[id] = c; state.owned[id] = {}
+		c.zulassung = {art = art, bis_tag = int(recht.tag()) - 1 + int(recht.TAGE[art]), eingetragen = [], letztes = c.kennzeichen.text}          # in echt ist es ja auch angemeldet
+	state.bikes[id].original = ""; state.start = {moped = id, schild = "gross" if recht.gross_ab_werk(id) else "klein", alt = alt}
 var fluechtig := false                     ## Selbsttest: nichts auf die Platte schreiben
 func save() -> void:
 	if not has_save() or fluechtig: return

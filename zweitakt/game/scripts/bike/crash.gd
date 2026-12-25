@@ -262,10 +262,12 @@ func _air(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 	var vmax := 5.6 + 28.0 * trav + 2.0 * A
 	var back := int(floorf((_rot_x + 1.1) / TAU)) if _rot_x > 0.0 else 0; var front := int(floorf((-_rot_x + 1.1) / TAU)) if _rot_x < 0.0 else 0; var spin := int(floorf((absf(_rot_y) + 0.9) / TAU))
 	var q := 1.0 - clampf(roll / 0.95, 0.0, 1.0) * 0.45 - clampf(absf(pit) / 1.1, 0.0, 1.0) * 0.3 - clampf(yaw / 1.2, 0.0, 1.0) * 0.3 - clampf((vn - vmax * 0.55) / (vmax * 0.45), 0.0, 1.0) * 0.35
-	last_landing = {quality = q, vn = vn, roll = roll, pitch = pit, yaw = yaw, back = back, front = front, spin = spin, air = _air_t, dist = Vector2(b._x.x - _air_p.x, b._x.z - _air_p.z).length()}
-	b.rumble(clampf(vn * 0.12, 0.1, 1.0)); shake(b, clampf(vn * 0.045, 0.0, 0.6))
-	var kurz: bool = _air_t < 0.6 and vn < 3.5                                          # kleiner Hopser in der Kurve (Kante im Belag): Die Schraeglage gehoert dazu und ist kein Sturz
+	var selbst: bool = float(b.sprung_seit) < 0.95                                      # mit der Taste gesprungen (bike.gd _springen): kein Schlag aufs Moped oder die Pakete, aber auch keine Punkte fuers Huepfen
+	last_landing = {quality = q, vn = vn if not selbst else minf(vn, 2.5), roll = roll, pitch = pit, yaw = yaw, back = back, front = front, spin = spin, air = _air_t, dist = Vector2(b._x.x - _air_p.x, b._x.z - _air_p.z).length()}
+	b.rumble(clampf(vn * 0.12, 0.1, 1.0)); shake(b, clampf(vn * 0.045, 0.0, 0.6) * (0.35 if selbst else 1.0))
+	var kurz: bool = _air_t < 0.6 and vn < 3.5 or selbst                                          # kleiner Hopser in der Kurve (Kante im Belag): Die Schraeglage gehoert dazu und ist kein Sturz
 	if over or roll > (1.15 if kurz else lerpf(0.72, 0.98, A)) or pit < -1.05 or pit > 1.35 or (yaw > lerpf(1.0, 1.35, A) and vh.length() > 5.0) or vn > vmax: fall(b, maxf(vn, 3.0), "landung"); return
+	if selbst: return
 	_stat(b, "air_s", _air_t)
 	var good := 1.25 if q > 0.8 else (1.0 if q > 0.5 else 0.6); var how := " – sauber!" if q > 0.8 else (" – gelandet" if q > 0.5 else " – gerade so")
 	if q < 0.5:                                                                        # schraeg: Schlag ins Moped, Tempo weg

@@ -125,7 +125,8 @@ static func cfg(d: Variant, game: Node) -> Dictionary:
 	if d.get("design") is Dictionary: o.design = {}; for k: String in ["farbe", "farbe2"]: if _farbe(d.design.get(k)): o.design[k] = d.design[k]
 	if d.get("startnummer") is String and (d.startnummer as String).length() <= 3 and (d.startnummer as String).is_valid_int() and int(d.startnummer) > 0: o.startnummer = str(int(d.startnummer))
 	if d.get("kennzeichen") is Dictionary:
-		var kz: Dictionary = d.kennzeichen; var art := "gross" if kz.get("art") is String and kz.art == "gross" else "versicherung"; var t := _rein(kz.text, 10) if kz.get("text") is String else ""; var r := {ok = false}
+		var kz: Dictionary = d.kennzeichen; var t := _rein(kz.text, 10) if kz.get("text") is String else ""; var r := {ok = false}
+		var art := "gross" if kz.get("art") is String and kz.art == "gross" or t.begins_with("PF ") else "versicherung"          # der Spielstand merkt sich nur den Text: PF ... ist immer ein grosses Kennzeichen
 		if t != "" and ResourceLoader.exists("res://scripts/law/kennzeichen.gd"): r = (load("res://scripts/law/kennzeichen.gd") as GDScript).pruefen(t, art)
 		o.kennzeichen = {text = r.text if r.ok else "", farbe = kz.farbe if kz.get("farbe") is String and kz.farbe in ["blau", "gruen", "schwarz"] else "blau"}; if art == "gross": o.kennzeichen.art = "gross"
 	if d.get("pflege") is Dictionary: o.pflege = {alter = snappedf(zahl(d.pflege, "alter", 0.0, 1.0, .22), .01), schmutz = snappedf(zahl(d.pflege, "schmutz", 0.0, 1.0, .16), .01)}          # wie alt und wie dreckig

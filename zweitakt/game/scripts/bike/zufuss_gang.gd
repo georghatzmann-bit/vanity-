@@ -1,33 +1,50 @@
 extends RefCounted
-## HALTUNG ZU FUSS: Stehen, Gehen, Laufen, Drehen, Stufen, Fallen, Aufstehen. Arbeitet auf den Knochenhilfen von rider.gd. Fuer den eigenen Fahrer (zufuss.gd) und fuer Mitspieler (net/mitfahrer.gd).
+## HALTUNG ZU FUSS: Stehen, Gehen, Laufen, Drehen, Stufen, Springen, Fallen, Aufstehen. Arbeitet auf den Knochenhilfen von rider.gd. Fuer den eigenen Fahrer (zufuss.gd) und fuer Mitspieler (net/mitfuss.gd).
 ##   var g := Gang.new(); g.an(rider, ort, gier)        ab jetzt fuehrt g die Figur: rider steht frei in der Welt
 ##   g.ort (Boden unter dem Koerper) · g.gier (0 = Norden, wie das Moped) · g.v (m/s nach vorn) · g.luft (Sekunden ohne Boden) · g.blick (Kopf: rechts +, hoch +)
+##   g.springe(v) Absprung beginnt JETZT (kurz einfedern, dann hebt der Koerper ab) · g.stuetz (Weltort) + g.stuetz_k 0..1: linke Hand liegt auf der Mauerkante
 ##   g.bild(dt)                                          je Bild einmal. Schreibt Ort und Knochen
 ##   g.aus(rider)                                        Figur gehoert wieder dem Moped
-## FUESSE: Jeder Fuss, der aufsetzt, bleibt in der WELT stehen, bis er wieder abhebt. Darum rutscht nichts, auch nicht in Kurven, am Hang und auf Stufen. Die Schrittfolge haengt am Weg, nicht an der Zeit.
+## BEWEGUNG: echte Aufnahmen (assets/models/figuren/gang.bin, gerechnet von tools/gang_daten.py; Quelle ACCAD, Ohio State University, CC BY 3.0). Vier Schleifen (gehen 1,27 und 1,74 m/s, laufen 3,98 und 4,81 m/s)
+##   werden nach dem Tempo gemischt, alle setzen bei Takt 0 den linken und bei .5 den rechten Fuss auf. Der Takt haengt am Weg, nicht an der Zeit.
+## FUESSE: Jeder Fuss, der aufsetzt, bleibt in der WELT stehen, bis er wieder abhebt. Darum rutscht nichts, auch nicht in Kurven, am Hang und auf Stufen.
+const DATEI := "res://assets/models/figuren/gang.bin"
 const S := ["l", "r"]
+const ZAHL := 19                             ## Kanaele je Bild: 0 Beckenort, 1 Becken, 2 Wirbel (3x), 3 Hals, 4 Kopf, 5/6 Schluesselbein, 7/8 Oberarm, 9/10 Unterarm, 11/12 Hand, 13/14 Sohle unterm Ballen (w = Zehen), 15/16 Fuss, 17/18 Knierichtung
+const GEHT := ["gehen1", "gehen2", "laufen1", "laufen2"]
+static var _d := PackedVector4Array(); static var _c := {}; static var _gv := PackedFloat32Array(); static var _gw := PackedFloat32Array(); static var _gs := PackedFloat32Array(); static var _ga := PackedInt32Array()
 var r: Node3D
 var ort := Vector3.ZERO; var gier := 0.0; var v := 0.0; var luft := 0.0; var blick := Vector2.ZERO; var hocke := 0.0      ## hocke 0..1: in die Knie (Aufheben, Landung, Aufstehen)
 var hand := 0.0                              ## 0..1: rechte Hand greift nach vorn unten (Lenker, Aufheben)
+var stuetz := Vector3.ZERO; var stuetz_k := 0.0
 var tritt := Callable()                      ## func(ort: Vector3, laut: float): ein Fuss setzt auf
 var rutsch := 0.0                            ## groesster Weg eines stehenden Fusses in der Welt (m), fuer dev/test_zufuss.gd
-var _v := 0.0; var _ph := 0.0; var _geht := false; var _gk := 0.0; var _lk := 0.0; var _acc := 0.0; var _dreh := 0.0; var _gier_alt := 0.0; var _huefte := 0.0; var _hock := 0.0; var _wipp := Vector2.ZERO
-var _fp: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _fn: Array[Vector3] = [Vector3.UP, Vector3.UP]; var _fg: Array[float] = [0.0, 0.0]; var _von: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _von_g: Array[float] = [0.0, 0.0]
-var _schw: Array[bool] = [false, false]; var _u: Array[float] = [0.0, 0.0]; var _kipp: Array[float] = [0.0, 0.0]; var _arm: Array[float] = [0.0, 0.0]; var _hub: Array[float] = [0.0, 0.0]; var _zn: Array[Vector3] = [Vector3.UP, Vector3.UP]; var _zy: Array[float] = [0.0, 0.0]; var _zt: Array[float] = [0.0, 0.0]
-var _gewicht := 0.0; var _st_w := 1.0; var _st_t := 2.0; var _kopf := Vector2.ZERO; var _bz := 0.0; var _hx := .09; var _lm := .85
+var _o := PackedVector4Array(); var _p := PackedVector4Array()
+var _v := 0.0; var _ph := 0.0; var _geht := false; var _gk := 0.0; var _lk := 0.0; var _acc := 0.0; var _dreh := 0.0; var _gier_alt := 0.0; var _huefte := 0.0; var _hock := 0.0; var _gier_fuss := 0.0
+var _fp: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _fn: Array[Vector3] = [Vector3.UP, Vector3.UP]; var _fg: Array[float] = [0.0, 0.0]; var _ab: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var _ab_g: Array[float] = [0.0, 0.0]; var _ab_y: Array[float] = [0.0, 0.0]; var _fq: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]; var _zeh: Array[float] = [0.0, 0.0]
+var _schw: Array[bool] = [false, false]; var _u: Array[float] = [0.0, 0.0]; var _zn: Array[Vector3] = [Vector3.UP, Vector3.UP]; var _zy: Array[float] = [0.0, 0.0]; var _zt: Array[float] = [0.0, 0.0]; var _setzt: Array[float] = [0.0, 0.0]
+var _kopf := Vector2.ZERO; var _hx := .09; var _lm := .85; var _st := 0.0; var _um := -1.0; var _um_in := 6.0
+var _spr := -1.0; var _spr_v := 0.0; var _spr_k := 0.0; var _spr_dreh := false; var _spr_boden := false; var _flug := 0.0
 var _mz := 0.0; var _md := .3; var _ml: Array[Quaternion] = []; var _mw := Vector3.ZERO; var _q: PhysicsRayQueryParameters3D
 
+static func _laden() -> void:
+	if not _d.is_empty(): return
+	var b := FileAccess.get_file_as_bytes(DATEI); if b.size() < 16: push_error("Bewegungsdaten fehlen: " + DATEI); return
+	var n := b.decode_u32(4); var k: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); _d = b.slice(8 + n).to_vector4_array()
+	for c: Dictionary in k.clips: _c[str(c.name)] = {ab = int(c.ab), n = int(c.n), v = float(c.get("v", 0.0)), weg = float(c.get("weg", 0.0)), stand = float(c.get("stand", 0.0)), fps = float(c.get("fps", 30.0)), absprung = float(c.get("absprung", 0.0)), landung = float(c.get("landung", 0.0))}
+	for s: String in GEHT: _gv.append(_c[s].v); _gw.append(_c[s].weg); _gs.append(_c[s].stand); _ga.append(_c[s].ab)
+
 func an(rider: Node3D, p: Vector3, g: float) -> void:
-	r = rider; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _hock = 0.0
+	r = rider; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _hock = 0.0; _spr = -1.0; _spr_k = 0.0; stuetz_k = 0.0
 	var alt: Transform3D = r.global_transform; merke(alt, .28); r.set("gang", self); r.set("_stehend", false); r.set("_versetzt", false); r.set("_auf", 1.0); r.set("schieben_k", 0.0); r.top_level = true; r.global_transform = lage()
 	_masse(); _hin()
 func _masse() -> void:
-	_bz = r.rh[r.bi.ball_l].z; _hx = absf(r.rh[r.bi.thigh_l].x); var l: Vector2 = r.laenge.thigh_l; _lm = (l.x + l.y) * .992; _huefte = r._hip0.y
+	_laden(); _o.resize(ZAHL); _p.resize(ZAHL); _hx = absf(r.rh[r.bi.thigh_l].x); var l: Vector2 = r.laenge.thigh_l; _lm = (l.x + l.y) * .996; _huefte = r._hip0.y - .01; _um = -1.0; _um_in = randf_range(5.0, 12.0); _st = randf() * 9.0
 	if _q == null: _q = PhysicsRayQueryParameters3D.new(); _q.collision_mask = 3; _q.hit_from_inside = false
 ## Beide Fuesse an den Ruheplatz (nach einem Sprung im Raum)
 func _hin() -> void:
-	for i in 2: _fp[i] = _ruhe(i); _fg[i] = gier; _schw[i] = false; _u[i] = 0.0; _kipp[i] = 0.0; _boden(i, _fp[i]); _fp[i].y = _zy[i]; _fn[i] = _zn[i]
-func setze(p: Vector3, g: float) -> void: ort = p; gier = g; _gier_alt = g; _mz = 0.0; r.global_transform = lage(); _hin()
+	for i in 2: _fp[i] = _ruhe(i); _fg[i] = gier; _schw[i] = false; _u[i] = 0.0; _boden(i, _fp[i]); _fp[i].y = _zy[i]; _fn[i] = _zn[i]; _fq[i] = _steh_fuss(i); _zeh[i] = 0.0
+func setze(p: Vector3, g: float) -> void: ort = p; gier = g; _gier_alt = g; _mz = 0.0; _spr = -1.0; _spr_k = 0.0; r.global_transform = lage(); _hin()
 func aus() -> void:
 	if r == null or not is_instance_valid(r): return
 	r.set("gang", null); r.top_level = false; r.transform = Transform3D.IDENTITY; r = null
@@ -38,119 +55,182 @@ func merke(x: Transform3D, sek: float) -> void:
 ## Aus der Sturzpuppe heraus: vorher Lage merken, dann rider.ragdoll(false)
 func aus_puppe(p: Vector3, g: float, sek := 1.15) -> void:
 	var alt: Transform3D = r.global_transform; var l: Array[Quaternion] = r.L.duplicate(); var rr: Quaternion = r.R[0]; var w: Vector3 = r.wurzel
-	r.ragdoll(false); r.set("gang", self); r.top_level = true; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; r.global_transform = lage(); _masse(); _hin()
+	r.ragdoll(false); r.set("gang", self); r.top_level = true; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _spr = -1.0; _spr_k = 0.0; r.global_transform = lage(); _masse(); _hin()
 	r.L = l; r.R[0] = rr; r.wurzel = w; merke(alt, sek); _hock = 1.0; hocke = 1.0
+## Absprung: ab jetzt federt er ein, nach EINFEDERN Sekunden muss der Koerper steigen (luft > 0). flug = so lange dauert der Sprung etwa
+const EINFEDERN := .09
+func springe(tempo: float, flug := .62) -> void: _spr = 0.0; _spr_v = tempo; _flug = maxf(flug, .2); _spr_boden = false; _spr_dreh = _geht and fposmod(_ph + .5, 1.0) < fposmod(_ph, 1.0)
 
-func _ruhe(i: int) -> Vector3: var sg := -1.0 if i == 0 else 1.0; return lage() * Vector3(sg * .098, 0, _bz)
+func _ruhe(i: int) -> Vector3: var c: Dictionary = _c.stehen; var f := _d[int(c.ab) * ZAHL + 13 + i]; return lage() * Vector3(f.x, 0, f.z)
+func _steh_fuss(i: int) -> Quaternion: var f := _d[int(_c.stehen.ab) * ZAHL + 15 + i]; return Quaternion(f.x, f.y, f.z, f.w)
 func _boden(i: int, p: Vector3) -> void:
 	_zy[i] = ort.y; _zn[i] = Vector3.UP; if not r.is_inside_tree(): return
 	var sp := r.get_world_3d().direct_space_state; if sp == null: return
 	_q.from = Vector3(p.x, ort.y + .62, p.z); _q.to = Vector3(p.x, ort.y - .62, p.z); var t := sp.intersect_ray(_q)
 	if not t.is_empty() and t.normal.y > .55: _zy[i] = t.position.y; _zn[i] = t.normal
 static func _weich(a: float, b: float, dt: float, k: float) -> float: return lerpf(a, b, 1.0 - exp(-dt * k))
-## Schrittlaenge (Fuss zu Fuss) und Anteil, den ein Fuss am Boden ist
-static func schritt(t: float) -> float: return .73 * pow(maxf(t, .12) / 1.7, .60) if t < 1.7 else lerpf(.73, 1.72, clampf((t - 1.7) / 3.4, 0.0, 1.0))
-static func stand(t: float) -> float: return lerpf(.59, .29, smoothstep(1.9, 3.4, t))
+## Zwischen welchen zwei Schleifen liegt dieses Tempo: [erste, Anteil der zweiten]
+static func _paar(t: float) -> Vector2:
+	if t <= _gv[0]: return Vector2(0, 0)
+	for i in 3: if t < _gv[i + 1]: return Vector2(i, (t - _gv[i]) / (_gv[i + 1] - _gv[i]))
+	return Vector2(2, 1)
+## Weg eines Doppelschritts und Anteil, den ein Fuss am Boden ist
+static func weg(t: float) -> float: var q := _paar(t); var w := lerpf(_gw[int(q.x)], _gw[int(q.x) + 1], q.y); return w * pow(maxf(t, .15) / _gv[0], .55) if t < _gv[0] else w * maxf(1.0, t / _gv[3])
+static func schritt(t: float) -> float: _laden(); return weg(t) * .5
+static func stand(t: float) -> float: _laden(); var q := _paar(t); return lerpf(_gs[int(q.x)], _gs[int(q.x) + 1], q.y)
+
+## Haltung aus der Aufnahme dazuzaehlen: Bild t (ab Beginn des Stuecks), Gewicht w
+static func _dazu(z: PackedVector4Array, ab: int, n: int, t: float, w: float, kreis: bool) -> void:
+	var a := int(t); var f := t - a; var b := a + 1; if kreis: a = a % n; b = b % n
+	else: a = mini(a, n - 1); b = mini(b, n - 1)
+	var i := (ab + a) * ZAHL; var j := (ab + b) * ZAHL; var w0 := w * (1.0 - f); var w1 := w * f
+	for k in ZAHL: z[k] += _d[i + k] * w0 + _d[j + k] * w1
+static func _spiegel(z: PackedVector4Array) -> void:
+	for k in 5: var a := z[k]; z[k] = Vector4(-a.x, a.y, a.z, a.w) if k == 0 else Vector4(a.x, -a.y, -a.z, a.w)
+	for k: int in [5, 7, 9, 11, 13, 15, 17]:
+		var a := z[k]; var b := z[k + 1]
+		if k == 13 or k == 17: z[k] = Vector4(-b.x, b.y, b.z, b.w); z[k + 1] = Vector4(-a.x, a.y, a.z, a.w)
+		else: z[k] = Vector4(b.x, -b.y, -b.z, b.w); z[k + 1] = Vector4(a.x, -a.y, -a.z, a.w)
+static func _quat(a: Vector4) -> Quaternion: a = a.normalized(); return Quaternion(a.x, a.y, a.z, a.w)
 
 func bild(dt: float) -> void:
 	if r == null or not is_instance_valid(r) or r.skel == null or r.get("_puppe"): return
 	dt = clampf(dt, .0005, .05); r._t += dt; r.global_transform = lage()
-	var va := maxf(v, 0.0); _acc = _weich(_acc, clampf((va - _v) / dt, -8.0, 8.0), dt, 6.0); _v = va; _dreh = _weich(_dreh, clampf(wrapf(gier - _gier_alt, -PI, PI) / dt, -8.0, 8.0), dt, 9.0); _gier_alt = gier
-	_lk = _weich(_lk, smoothstep(2.0, 3.3, _v), dt, 8.0); _gk = _weich(_gk, smoothstep(.10, .9, _v), dt, 9.0); _hock = _weich(_hock, hocke, dt, 7.0 if hocke < _hock else 11.0)
-	_fuesse(dt); _pose(dt); r._fertig(dt)
+	var va := maxf(v, 0.0); _acc = _weich(_acc, clampf((va - _v) / dt, -8.0, 8.0), dt, 5.0); _v = va; _dreh = _weich(_dreh, clampf(wrapf(gier - _gier_alt, -PI, PI) / dt, -8.0, 8.0), dt, 6.0); _gier_alt = gier
+	_lk = _weich(_lk, smoothstep(2.0, 3.6, _v), dt, 8.0); _gk = _weich(_gk, smoothstep(.08, .8, _v), dt, 7.0); _hock = _weich(_hock, hocke, dt, 7.0 if hocke < _hock else 11.0)
+	_sprung(dt); _aufnahme(dt); _fuesse(dt); _pose(dt); r._fertig(dt)
 
-func _heben(i: int) -> void: _schw[i] = true; _u[i] = 0.0; _von[i] = _fp[i]; _von_g[i] = _fg[i]
+## Sprung: _spr laeuft durch die Aufnahme (einfedern, fliegen, landen), _spr_k mischt sie ein und aus
+func _sprung(dt: float) -> void:
+	if _spr < 0.0 and luft > .10: _spr = _c.sprung_lauf.absprung + .16; _spr_v = _v; _flug = .8; _spr_boden = false; _spr_dreh = false          # ueber eine Kante gelaufen
+	if _spr < 0.0: _spr_k = 0.0; return
+	var c: Dictionary = _c.sprung_lauf; var ab: float = c.absprung; var la: float = c.landung; var rennt := smoothstep(.8, 2.6, _spr_v)
+	if _spr < ab: _spr = minf(ab, _spr + dt * ab / EINFEDERN)
+	elif not _spr_boden:
+		_spr = minf(_spr + dt * (la - ab) / _flug, lerpf(ab, la, .80))
+		if luft <= 0.0 and _spr > ab + .10: _spr_boden = true; _spr = la
+	else: _spr += dt * lerpf(1.0, 1.35, rennt)
+	var weg_ := 0.0; if _spr_boden: weg_ = smoothstep(la, la + lerpf(.52, .20, rennt), _spr)
+	_spr_k = minf(_weich(_spr_k, 1.0, dt, 26.0), 1.0 - weg_)
+	if _spr_boden and weg_ >= 1.0: _spr = -1.0; _spr_k = 0.0
+
+## Mischt die Aufnahmen: _o = Haltung, _p = nur der Gang (Fuesse)
+func _aufnahme(dt: float) -> void:
+	_p.fill(Vector4.ZERO); _o.fill(Vector4.ZERO); var ruhig := 1.0 - _gk
+	if _gk > .001 or _geht:
+		var q := _paar(_v); var i := int(q.x); var t := fposmod(_ph, 1.0) * 64.0; _dazu(_p, _ga[i], 64, t, 1.0 - q.y, true); if q.y > .001: _dazu(_p, _ga[i + 1], 64, t, q.y, true)
+	if ruhig > .001:
+		var c: Dictionary = _c.stehen; _st += dt * c.fps; if _st >= c.n: _st -= c.n
+		_um_in -= dt; if _um_in < 0.0 and _um < 0.0: _um = 0.0
+		var uw := 0.0; if _um >= 0.0: var u: Dictionary = _c.umschauen; _um += dt * u.fps; uw = smoothstep(0.0, 9.0, _um) * (1.0 - smoothstep(u.n - 10.0, u.n - 1.0, _um)); if _um >= u.n - 1.0 or _gk > .5: _um = -1.0; _um_in = randf_range(9.0, 22.0); uw = 0.0
+		else: _dazu(_o, u.ab, u.n, _um, uw * ruhig, false)
+		_dazu(_o, c.ab, c.n, _st, (1.0 - uw) * ruhig, true)
+	if _gk > .001: for k in ZAHL: _o[k] += _p[k] * _gk
+	if _spr_k > .001:
+		var rennt := smoothstep(.8, 2.6, _spr_v); var s := PackedVector4Array(); s.resize(ZAHL); var c: Dictionary = _c.sprung_lauf; _dazu(s, _c.sprung_stand.ab, c.n, _spr * 30.0, 1.0 - rennt, false); if rennt > .001: _dazu(s, c.ab, c.n, _spr * 30.0, rennt, false)
+		if _spr_dreh: _spiegel(s)
+		for k in ZAHL: _o[k] = _o[k].normalized().lerp(s[k].normalized(), _spr_k * (.62 if k >= 5 and k <= 12 else 1.0)) if k != 0 and k != 13 and k != 14 else _o[k].lerp(s[k], _spr_k)
+		_p = _o.duplicate() if not _geht else _p; if _geht: for k in range(13, 19): _p[k] = _p[k].lerp(s[k], _spr_k)
+
 func _setzen(i: int, laut: float) -> void:
-	_schw[i] = false; _u[i] = 0.0; _fn[i] = _zn[i]
+	_schw[i] = false; _u[i] = 0.0; _fn[i] = _zn[i]; _setzt[i] = 0.0
 	if tritt.is_valid(): tritt.call(_fp[i], laut)
 
-func _fuesse(dt: float) -> void:
-	if luft > .10:                                                                       # in der Luft: die Beine haengen unter dem Koerper
-		_geht = false
-		for i in 2: _schw[i] = true; _fp[i] = _fp[i].lerp(_ruhe(i) + Vector3.UP * (.10 + .06 * i) + lage().basis * Vector3(0, 0, -.06 + .16 * i), 1.0 - exp(-dt * 14.0)); _fg[i] = gier; _von[i] = _fp[i]; _von_g[i] = gier; _u[i] = .7; _kipp[i] = _weich(_kipp[i], -.45, dt, 10.0); _hub[i] = 0.0
-		return
-	var vor := Basis(Vector3.UP, gier) * Vector3.FORWARD; var st := stand(_v); var sl := schritt(_v)
-	if not _geht and _v > .30:
-		_geht = true; var a := 0 if (_fp[0] - ort).dot(vor) <= (_fp[1] - ort).dot(vor) else 1      # der hintere Fuss geht zuerst
-		if _schw[0] != _schw[1]: a = 0 if _schw[0] else 1
-		_ph = fposmod(st + .001 - .5 * a, 1.0); if _schw[a]: _ph = fposmod(_ph + _u[a] * (1.0 - st), 1.0)
-	elif _geht and _v < .16: _geht = false
-	if _geht:
-		_ph = fposmod(_ph + _v * dt / (2.0 * sl), 1.0); var nach := 0.0                           # steht ein Fuss weiter hinten, als er zum Takt duerfte (Anfahren, Drehen): Schritt frueher
-		for i in 2: if not _schw[i]: var p := fposmod(_ph + .5 * i, 1.0); if p < st: nach = maxf(nach, minf((st * sl - .07 * _lk - _bz * lerpf(.42, .3, _lk) - (_fp[i] - ort).dot(vor)) / (2.0 * sl), st + .02) - p)
-		if nach > .03: _ph = fposmod(_ph + (nach - .03) * (1.0 - exp(-dt * 14.0)), 1.0)
-	for i in 2:
-		var sg := -1.0 if i == 0 else 1.0; var alt := _fp[i]; var ziel := _ruhe(i); var kz := 0.0
-		if _geht:
-			var p := fposmod(_ph + .5 * i, 1.0); var am := st * sl - .07 * _lk
-			if p < st:
-				if _schw[i]: _fp[i].y = _zy[i]; _setzen(i, lerpf(.45, 1.0, _lk))
-				var q := p / st; kz = lerpf(.27, .06, _lk) * (1.0 - smoothstep(0.0, .22, q)) - lerpf(.95, .95, _lk) * smoothstep(lerpf(.50, .42, _lk), 1.0, q)
-			else:
-				if not _schw[i]: _heben(i)
-				_u[i] = maxf(_u[i], (p - st) / (1.0 - st)); var breit := lerpf(.078, .045, _lk)
-				ziel = ort + vor * ((1.0 - p) * 2.0 * sl + am - _bz * lerpf(.42, .3, _lk)) + lage().basis * Vector3(sg * breit, 0, 0); _schwung(i, ziel, _u[i], lerpf(.055, .15, _lk), dt)
-				kz = lerpf(lerpf(-.95, lerpf(-.80, -1.25, _lk), smoothstep(0.0, .28, _u[i])), lerpf(.27, .06, _lk), smoothstep(.25, .88, _u[i]))
-		elif _schw[i]:
-			_u[i] = minf(1.0, _u[i] + dt / .27); _schwung(i, ziel, _u[i], .045, dt); kz = -.30 * sin(PI * _u[i]); if _u[i] >= 1.0: _fp[i].y = _zy[i]; _setzen(i, .25)
-		else:
-			var d := Vector2(ziel.x - _fp[i].x, ziel.z - _fp[i].z).length(); var w := absf(wrapf(_fg[i] - gier, -PI, PI))
-			if not _schw[1 - i] and (d > .15 or w > .45 or absf(_fp[i].y - ort.y) > .5): _heben(i)
-		_kipp[i] = _weich(_kipp[i], kz, dt, 32.0)
-		if not _schw[i]: rutsch = maxf(rutsch, Vector2(alt.x - _fp[i].x, alt.z - _fp[i].z).length() if _hub[i] == -1.0 else 0.0); _hub[i] = -1.0
-		else: _hub[i] = 0.0
+## Fuss i nach der Aufnahme: Sohle unter dem Ballen im Figurraum, y ueber dem Boden
+func _soll(i: int, skal: float) -> Vector3: var a := _p[13 + i]; return Vector3(a.x, a.y, a.z * skal)
+func _hebt(i: int, soll: Vector3) -> void: _schw[i] = true; _u[i] = 0.0; _ab[i] = _fp[i] - lage() * soll; _ab[i].y = 0.0; _ab_y[i] = _fp[i].y; _ab_g[i] = wrapf(_fg[i] - gier, -PI, PI); _boden(i, _fp[i])
 
-## Fuss in der Luft: Welt-Bogen vom Abheben zum Ziel, hebt sich ueber Kanten
-func _schwung(i: int, ziel: Vector3, u: float, hoch: float, dt: float) -> void:
-	_zt[i] -= dt; if _zt[i] <= 0.0 or u > .8: _zt[i] = .04; _boden(i, ziel)
-	var s := u * u * (3.0 - 2.0 * u); var a := _von[i]; var dy := _zy[i] - a.y; var hy := smoothstep(0.0, .55, u) if dy > 0.0 else smoothstep(.42, 1.0, u)
-	_fp[i] = Vector3(lerpf(a.x, ziel.x, s), a.y + dy * hy + (hoch + (.20 if dy > 0.0 else .35) * absf(dy)) * sin(PI * minf(u * 1.06, 1.0)) * (1.0 + .9 * _lk * (1.0 - u)), lerpf(a.z, ziel.z, s)); _fg[i] = lerp_angle(_von_g[i], gier, smoothstep(.1, .9, u))
+func _fuesse(dt: float) -> void:
+	var x := lage(); var inv := x.affine_inverse(); var fliegt := luft > 0.0 and (_spr_k > .01) or luft > .10
+	if fliegt:                                                                           # in der Luft: Beine wie in der Aufnahme, von da, wo sie abgehoben haben
+		_geht = false
+		for i in 2:
+			var a := _o[13 + i]; var z := x * Vector3(a.x, a.y, a.z); if not _schw[i]: _schw[i] = true; _ab[i] = _fp[i] - z; _ab_g[i] = wrapf(_fg[i] - gier, -PI, PI)
+			_ab[i] *= exp(-dt * 11.0); _ab_g[i] *= exp(-dt * 11.0); _fp[i] = z + _ab[i]; _fg[i] = gier + _ab_g[i]; _fq[i] = _quat(_o[15 + i]); _zeh[i] = _weich(_zeh[i], a.w, dt, 12.0); _u[i] = .5; _ab_y[i] = ort.y; _zy[i] = ort.y; _fn[i] = Vector3.UP; _zn[i] = Vector3.UP
+		_gier_fuss = gier; return
+	var w := weg(_v); var st := stand(_v); var q := _paar(_v); var skal := w / lerpf(_gw[int(q.x)], _gw[int(q.x) + 1], q.y)
+	if not _geht and _v > .28:
+		_geht = true; var a := 0 if (inv * _fp[0]).z >= (inv * _fp[1]).z else 1             # der hintere Fuss geht zuerst
+		if _spr_boden and _spr >= 0.0: a = 1 if _spr_dreh else 0                             # nach dem Sprung: auf dem vorderen Fuss weiter
+		_ph = fposmod(st + .001 - .5 * a, 1.0); _dazu_gang()
+	elif _geht and _v < .14: _geht = false
+	if _geht:
+		_ph = fposmod(_ph + _v * dt / w, 1.0); var nach := 0.0                               # steht ein Fuss weiter hinten, als er zum Takt duerfte (Anfahren, Drehen): Schritt frueher
+		for i in 2: if not _schw[i] and fposmod(_ph + .5 * i, 1.0) < st: nach = maxf(nach, ((inv * _fp[i]).z - _soll(i, skal).z - .05) / w)
+		if nach > 0.0: _ph = fposmod(_ph + minf(nach, .25) * (1.0 - exp(-dt * 12.0)), 1.0)
+	for i in 2:
+		var alt := _fp[i]; var war := _schw[i]
+		if _geht:
+			var p := fposmod(_ph + .5 * i, 1.0); var soll := _soll(i, skal)
+			if p < st:
+				if _schw[i]: _boden(i, _fp[i]); _fp[i].y = _zy[i]; _setzen(i, lerpf(.45, 1.0, _lk))
+			else:
+				if not _schw[i]: _hebt(i, soll)
+				_u[i] = maxf(_u[i], (p - st) / (1.0 - st)); _schwung(i, x * soll, soll.y, _u[i], dt)
+			var d := wrapf(_fg[i] - gier, -PI, PI); _fq[i] = Quaternion(Vector3.UP, d) * _quat(_p[15 + i]); _zeh[i] = _p[13 + i].w
+		elif _schw[i]:
+			_u[i] = minf(1.0, _u[i] + dt / .32); var ru := _ruhe(i); _schwung(i, ru, .055 * sin(PI * minf(_u[i] * 1.05, 1.0)), _u[i], dt); _fq[i] = _fq[i].slerp(Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI)) * _steh_fuss(i) * Quaternion(Vector3.RIGHT, -.42 * sin(PI * _u[i]) * (1.0 - _u[i])), 1.0 - exp(-dt * 22.0)); _zeh[i] = _weich(_zeh[i], 0.0, dt, 14.0)
+			if _u[i] >= 1.0: _fp[i].y = _zy[i]; _setzen(i, .22)
+		else:
+			var z := _ruhe(i); var d := Vector2(z.x - _fp[i].x, z.z - _fp[i].z).length(); var w2 := absf(wrapf(_fg[i] - gier, -PI, PI)); _setzt[i] += dt
+			_fq[i] = _fq[i].slerp(Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI)) * _steh_fuss(i), 1.0 - exp(-dt * 12.0)); _zeh[i] = _weich(_zeh[i], 0.0, dt, 12.0)
+			var j := 1 - i; if not _schw[j] and _setzt[j] > .06 and (d > .13 or w2 > .50 or absf(_fp[i].y - ort.y) > .5):
+				var zj := _ruhe(j); if d + w2 * .3 >= Vector2(zj.x - _fp[j].x, zj.z - _fp[j].z).length() + absf(wrapf(_fg[j] - gier, -PI, PI)) * .3: _hebt(i, inv * z)          # der weiter entfernte zuerst
+		if not _schw[i] and not war: rutsch = maxf(rutsch, Vector2(alt.x - _fp[i].x, alt.z - _fp[i].z).length())
+func _dazu_gang() -> void: if _p[13] == Vector4.ZERO or _gk <= .001: _p.fill(Vector4.ZERO); _dazu(_p, _ga[0], 64, fposmod(_ph, 1.0) * 64.0, 1.0, true)
+
+## Fuss in der Luft: Bahn der Aufnahme, dazu der Rest vom Abheben (klingt ab) und der Boden darunter (hebt sich ueber Kanten)
+func _schwung(i: int, ziel: Vector3, hoch: float, u: float, dt: float) -> void:
+	_zt[i] -= dt; if _zt[i] <= 0.0 or u > .8: _zt[i] = .04; _boden(i, ziel if u > .5 else ziel + Basis(Vector3.UP, gier) * Vector3.FORWARD * _v * .12)
+	var s := 1.0 - smoothstep(0.0, .85, u); var dy := _zy[i] - _ab_y[i]; var hy := smoothstep(0.0, .5, u) if dy > 0.0 else smoothstep(.45, 1.0, u); var o := _ab[i] * s
+	_fp[i] = Vector3(ziel.x + o.x, _ab_y[i] + dy * hy + hoch + (.22 if dy > 0.0 else .30) * absf(dy) * sin(PI * u), ziel.z + o.z); _fg[i] = gier + _ab_g[i] * (1.0 - smoothstep(.05, .85, u))
 
 func _pose(dt: float) -> void:
-	var inv := lage().affine_inverse(); var st := stand(_v); var at := sin(r._t * lerpf(1.45, 3.4, _gk)); var ruhig := 1.0 - _gk
-	_st_t -= dt; if _st_t <= 0.0: _st_w = -signf(_st_w) * randf_range(.45, 1.0); _st_t = randf_range(3.0, 7.0)
-	_gewicht = _weich(_gewicht, _st_w * .8 * ruhig, dt, 1.6)
-	# Fuesse im Figurraum, Beinrichtung vor/zurueck
-	var f: Array[Vector3] = [inv * _fp[0], inv * _fp[1]]; var vorn: Array[float] = [0.0, 0.0]; var spanne := maxf(st * schritt(_v), .18)
-	for i in 2: vorn[i] = clampf((_bz - f[i].z) / spanne, -1.2, 1.2)
-	# Huefte: Gewicht geht ueber den stehenden Fuss, Hoehe so, dass beide Beine reichen
-	var mitte := cos(TAU * (_ph - st * .5)); var doppelt := cos(2.0 * TAU * (_ph - st * .5)); var so := float(r.masse.get("sohle", .027)); var steh: float = r._hip0.y - .022 + so
-	var hx := _gewicht * .032 - mitte * lerpf(.022, .012, _lk) * _gk; var hy := steh - absf(_gewicht) * .006 - .030 * _gk - .040 * _lk + (doppelt * lerpf(.016, -.034, _lk)) * _gk - .40 * _hock; var hz := .012 - .05 * _lk - .06 * _hock
-	var neig := clampf(-_dreh * _v * .035, -.22, .22) * _gk                                                  # legt sich in die Kurve (rechts +)
-	hx += neig * .25
+	var L: Array[Quaternion] = r.L; var R: Array[Quaternion] = r.R; var P: PackedVector3Array = r.P; var rh: PackedVector3Array = r.rh; var bi: Dictionary = r.bi; var inv := lage().affine_inverse(); var ruhig := 1.0 - _gk; var atem := sin(r._t * lerpf(1.5, 3.2, _lk)); var am_boden := 1.0 - _spr_k
+	var f: Array[Vector3] = [inv * _fp[0], inv * _fp[1]]
+	# Becken: Weg und Drehung aus der Aufnahme, dazu Kurvenlage, Anfahren und Bremsen, Hocke
+	var neig := clampf(-_dreh * _v * .034, -.24, .24) * _gk * am_boden; var nick := clampf(_acc, -6.0, 6.0) * .020 * am_boden + .10 * clampf(_spr_v, 0.0, 1.0) * _spr_k; var b := _o[0]
+	var hx := b.x + neig * .62; var hy := b.y - .40 * _hock; var hz := b.z - nick * .35 + .05 * _hock
 	for i in 2:
-		var sg := -1.0 if i == 0 else 1.0; var k := _knoechel(i, f[i]); var w := 1.0; if _schw[i]: w = maxf(smoothstep(.55, 1.0, _u[i]), 1.0 - smoothstep(0.0, .25, _u[i]))
-		if luft > .1: w = 0.0
-		var dx := Vector2(k.x - (hx + sg * _hx), k.z - hz).length(); var g := k.y + sqrt(maxf(_lm * _lm - dx * dx, .09)) + .012; if g < hy: hy = lerpf(hy, g, w)
-	_huefte = _weich(_huefte, maxf(hy, .42), dt, 34.0) if _mz <= 0.0 or _mz < 1.0 else hy
-	var N := -.015 + at * .006 * ruhig + .035 * _gk + .15 * _lk + clampf(_acc, -5.0, 5.0) * .022 + .95 * _hock + .10 * clampf(luft * 3.0, 0.0, 1.0); var yaw := (vorn[1] - vorn[0]) * .5 * lerpf(.13, .22, _lk) * _gk + _kopf.x * .22 * ruhig
-	var roll := -_gewicht * .05 + neig - mitte * .02 * _gk; r._oberkoerper(Vector3(hx, _huefte, hz), N, roll, yaw, lerpf(-.02, -.07, _lk) + .35 * _hock)
-	# Becken dreht mit dem vorderen Bein und sinkt auf der freien Seite
-	r.L[0] = Quaternion(Vector3.UP, (vorn[1] - vorn[0]) * .5 * .14 * _gk) * Quaternion(Vector3.BACK, _gewicht * .055 - mitte * .045 * _gk) * r.L[0]; r._fk()
-	_kopf = _kopf.lerp(Vector2(clampf(blick.x, -1.15, 1.15) * lerpf(1.0, .55, _lk), clampf(blick.y, -.6, .5)), 1.0 - exp(-dt * 6.0))
-	r._kopf(_kopf.x + sin(r._t * .37) * .05 * ruhig, _kopf.y * .8 - .02 - .5 * _hock, neig * .3 + sin(r._t * .33) * .02 * ruhig)
+		var k := _knoechel(i, f[i]); var w := 1.0; if _schw[i]: w = maxf(smoothstep(.6, 1.0, _u[i]), 1.0 - smoothstep(0.0, .3, _u[i]))
+		w *= am_boden; var sg := -1.0 if i == 0 else 1.0; var dx := Vector2(k.x - (hx + sg * _hx), k.z - hz).length(); var g := k.y + sqrt(maxf(_lm * _lm - dx * dx, .09)); if g < hy: hy = lerpf(hy, g, w)
+	_huefte = _weich(_huefte, maxf(hy, .40), dt, 30.0) if absf(hy - _huefte) < .5 else hy; hy = _huefte
+	var bq := Quaternion(Vector3.BACK, -neig * .75) * Quaternion(Vector3.RIGHT, -nick * .5 - .30 * _hock) * _quat(_o[1]); L[0] = bq; R[0] = bq; var hm := Vector3(hx, hy, hz); r.wurzel = hm - bq * (r._hip_off as Vector3) - rh[0]; P[0] = hm - bq * (r._hip_off as Vector3)
+	# Wirbel, Hals, Kopf: Blick obendrauf
+	_kopf = _kopf.lerp(Vector2(clampf(blick.x, -1.0, 1.0) * lerpf(.75, .45, _gk), clampf(blick.y, -.5, .45) * .7), 1.0 - exp(-dt * 4.0))
+	var wi := Quaternion(Vector3.RIGHT, -(nick * .5 + .50 * _hock) / 3.0 + atem * .0035 * (ruhig + _lk)) * Quaternion(Vector3.UP, -_kopf.x * .05) * _quat(_o[2]); L[bi.spine_01] = wi; L[bi.spine_02] = wi; L[bi.spine_03] = wi
+	L[bi.neck_01] = Quaternion(Vector3.UP, -_kopf.x * .34) * Quaternion(Vector3.RIGHT, _kopf.y * .35 + .18 * _hock) * _quat(_o[3]); L[bi.head] = Quaternion(Vector3.UP, -_kopf.x * .51) * Quaternion(Vector3.RIGHT, _kopf.y * .6 + .22 * _hock + nick * .5) * Quaternion(Vector3.BACK, neig * .5) * _quat(_o[4])
+	# Arme
 	for i in 2:
-		var s: String = S[i]; var sg := -1.0 if i == 0 else 1.0; _arm[i] = _weich(_arm[i], vorn[1 - i] * _gk, dt, 16.0); var a := _arm[i]
-		r._schulter(s, .015 + at * .012 * ruhig + .03 * _lk, a * .10 * _gk); var sch: Vector3 = r.P[r.bi["upperarm_" + s]]; var la: Vector2 = r.laenge["upperarm_" + s]
-		var oa := lerpf(.045 + .40 * a, -.42 + .62 * a, _lk) + N * .25 + .55 * _hock; var beug := lerpf(.16 + .16 * maxf(a, 0.0), 1.62 + .18 * a, _lk) + .25 * _hock + .8 * clampf(luft * 2.5, 0.0, 1.0)
-		var auss := sg * lerpf(.13, .20, _lk) + sg * .5 * clampf(luft * 2.5, 0.0, 1.0); var inn := lerpf(-sg * .02, -sg * .34, _lk)
-		var d1 := Vector3(auss, -cos(oa), -sin(oa)).normalized(); var d2 := Vector3(inn, -cos(oa + beug), -sin(oa + beug)).normalized(); var eb := sch + d1 * la.x; var ziel := eb + d2 * (la.y + .08); var q := Vector3(sg * lerpf(.25, .05, _lk), -sin(oa + beug), cos(oa + beug)); var pol := eb - (sch + ziel) * .5; if pol.length() < .02: pol = Vector3(sg * .3, 0, 1)
-		var gr := "locker" if _lk < .5 else "faust"; var vo := d2 + Vector3(0, 0, -.05)
-		if hand > .01 and i == 1: var e := smoothstep(0.0, 1.0, hand); ziel = ziel.lerp(sch + Vector3(.10, -.30 - .18 * _hock, -.40), e); vo = vo.lerp(Vector3(0, -.45, -.9), e); q = q.lerp(Vector3(1, 0, 0), e); pol = pol.lerp(Vector3(.6, -.6, .4), e)
-		elif i == 1 and r._emo_k > .01 and r._emo in ["winken", "jubel", "daumen"]:
-			var e := smoothstep(0.0, 1.0, r._emo_k); var wi: float = sin(r._t * 9.5); var z2 := sch + Vector3(.24 + .06 * wi, .30, -.12); var v2 := Vector3(.10 + .28 * wi, 1.0, -.06); var q2 := Vector3(1.0, 0, .1); ziel = ziel.lerp(z2, e) + Vector3(.16, 0, -.06) * sin(PI * e); vo = vo.slerp(v2.normalized(), e); q = q.lerp(q2, e); pol = pol.lerp(Vector3(.8, -.7, .2), e); if e > .35: gr = "offen"
-		r._fing_ist[s].ziel = gr; r._hand(s, ziel, vo.normalized(), q, pol)
+		var s: String = S[i]; var sg := -1.0 if i == 0 else 1.0; L[bi["clavicle_" + s]] = Quaternion(Vector3.BACK, sg * (atem * .010 * (ruhig + _lk))) * _quat(_o[5 + i]); L[bi["upperarm_" + s]] = Quaternion(Vector3.RIGHT, .62 * _hock) * _quat(_o[7 + i]); L[bi["lowerarm_" + s]] = _quat(_o[9 + i]); L[bi["hand_" + s]] = _quat(_o[11 + i])
+		var fi: Dictionary = r._fing_ist[s]; fi.ziel = "locker" if _lk < .5 else "handy"
+	# Beine: Fuss steht, wo er steht, Knie zeigt wie in der Aufnahme
 	for i in 2:
-		var s: String = S[i]; var sg := -1.0 if i == 0 else 1.0; var ki := _kipp_ganz(i); var gz := -wrapf(_fg[i] - gier, -PI, PI) * sg; var z := f[i]; z.y += .15 * sin(maxf(_kipp[i], 0.0))
-		r._bein_ik(s, z, ki, gz + lerpf(.14, .05, _gk), Vector3(sg * lerpf(.18, .05, _gk) + sg * .25 * _hock, .1, -1.0))
-		r.L[r.bi["ball_" + s]] = Quaternion(Vector3.RIGHT, clampf(-_kipp[i], 0.0, .95) * (1.0 - smoothstep(.05, .45, _u[i]) if _schw[i] else 1.0))      # beim Abrollen bleiben die Zehen am Boden
-	r._emo_t = maxf(r._emo_t - dt, 0.0); r._emo_k = _weich(r._emo_k, 1.0 if r._emo_t > .25 else 0.0, dt, 8.0); r._sitz = _weich(r._sitz, _hock * .6, dt, 6.0); r._wind = r._wind.lerp(Vector3(sin(r._t * .31) * 1.2 * ruhig, 0, 1.0 + _v * 1.3), minf(1.0, dt * 3.0)); r._fk()
-	if _mz > 0.0 and _ml.size() == r.L.size():
-		_mz = maxf(0.0, _mz - dt / _md); var k := smoothstep(0.0, 1.0, 1.0 - _mz); for i in _ml.size(): r.L[i] = _ml[i].slerp(r.L[i], k)
+		var s: String = S[i]; var sg := -1.0 if i == 0 else 1.0; var th: int = bi["thigh_" + s]; var fu: int = bi["foot_" + s]; P[th] = P[0] + bq * (rh[th] - rh[0]); R[th] = bq
+		var fq := _fuss_ganz(i); var ba := rh[bi["ball_" + s]]; ba.y = rh[fu].y - float(r._sohle); var kn := _o[17 + i]; var pol := Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI) * .5) * Vector3(kn.x + sg * .25 * _hock, kn.y, kn.z)
+		r.P = P; r._ik(th, bi["calf_" + s], fu, f[i] - fq * (ba - rh[fu]), pol, r.rn["thigh_" + s], r.laenge["thigh_" + s]); r._setz(fu, fq); P = r.P; L[bi["ball_" + s]] = Quaternion(Vector3.RIGHT, _zeh[i])
+	r._fk(); _haende(dt)
+	r._emo_t = maxf(r._emo_t - dt, 0.0); r._emo_k = _weich(r._emo_k, 1.0 if r._emo_t > .25 else 0.0, dt, 8.0); r._sitz = _weich(r._sitz, _hock * .6, dt, 6.0); r._wind = r._wind.lerp(Vector3(sin(r._t * .31) * 1.2 * ruhig, 0, 1.0 + _v * 1.3), minf(1.0, dt * 3.0))
+	if _mz > 0.0 and _ml.size() == L.size():
+		_mz = maxf(0.0, _mz - dt / _md); var k := smoothstep(0.0, 1.0, 1.0 - _mz); for i in _ml.size(): L[i] = _ml[i].slerp(L[i], k)
 		r.wurzel = _mw.lerp(r.wurzel, k); r._fk()
 
-## Fuss nach vorn/hinten gekippt, dazu die Neigung des Bodens unter ihm
-func _kipp_ganz(i: int) -> float:
-	var n := _fn[i] if not _schw[i] else _fn[i].slerp(_zn[i], clampf(_u[i], 0.0, 1.0)); var fv := Basis(Vector3.UP, _fg[i]) * Vector3.FORWARD; var hang := clampf(-atan2(n.dot(fv), n.y), -.5, .5); return _kipp[i] + hang * (1.0 if _kipp[i] > -.3 else .5)
+## Haende, die etwas tun: aufheben, abstuetzen, winken
+func _haende(_dt: float) -> void:
+	var win: bool = r._emo_k > .01 and r._emo in ["winken", "jubel", "daumen"]
+	if hand > .01 or win:
+		var h: int = r.bi.hand_r; var sch: Vector3 = r.P[r.bi.upperarm_r]; var ax: Basis = r._handachse.r; var la: Vector3 = r.R[h] * ax.x; var qu: Vector3 = r.R[h] * ax.y; var ziel: Vector3 = r.P[h] + la * .082 + (r.R[h] * ax.z) * .030; var pol: Vector3 = r.P[r.bi.lowerarm_r] - (sch + r.P[h]) * .5; if pol.length() < .03: pol = Vector3(.3, 0, 1)
+		if hand > .01: var e := smoothstep(0.0, 1.0, hand); ziel = ziel.lerp(sch + Vector3(.10, -.30 - .18 * _hock, -.40), e); la = la.lerp(Vector3(0, -.45, -.9), e); qu = qu.lerp(Vector3(1, 0, 0), e); pol = pol.lerp(Vector3(.6, -.6, .4), e)
+		else:
+			var e := smoothstep(0.0, 1.0, r._emo_k); var wi: float = sin(r._t * 9.5); ziel = ziel.lerp(sch + Vector3(.24 + .06 * wi, .30, -.12), e) + Vector3(.16, 0, -.06) * sin(PI * e); la = la.slerp(Vector3(.10 + .28 * wi, 1.0, -.06).normalized(), e); qu = qu.lerp(Vector3(1.0, 0, .1), e); pol = pol.lerp(Vector3(.8, -.7, .2), e); if e > .35: r._fing_ist.r.ziel = "offen"
+		r._hand("r", ziel, la.normalized(), qu, pol)
+	if stuetz_k > .01:
+		var e := smoothstep(0.0, 1.0, stuetz_k); var h: int = r.bi.hand_l; var ax: Basis = r._handachse.l; var sch: Vector3 = r.P[r.bi.upperarm_l]; var la: Vector3 = r.R[h] * ax.x; var qu: Vector3 = r.R[h] * ax.y; var ziel: Vector3 = (r.P[h] + la * .082).lerp(lage().affine_inverse() * stuetz, e)
+		r._hand("l", ziel, la.lerp(Vector3(-.25, -.12, -.95), e).normalized(), qu.lerp(Vector3(-.95, 0, .25), e), Vector3(-.7, -.1, .7).lerp(r.P[r.bi.lowerarm_l] - (sch + r.P[h]) * .5, 1.0 - e)); if e > .4: r._fing_ist.l.ziel = "offen"
+
+## Fuss mit der Neigung des Bodens unter ihm
+func _fuss_ganz(i: int) -> Quaternion:
+	var n := _fn[i] if not _schw[i] else _fn[i].slerp(_zn[i], clampf(_u[i], 0.0, 1.0)); if n.y > .9995: return _fq[i]
+	var a := Basis(Vector3.UP, -gier) * n; var q := Quaternion(Vector3.UP, a.normalized()); return q * _fq[i]
 func _knoechel(i: int, z: Vector3) -> Vector3:
-	var s: String = S[i]; var g := Quaternion(Vector3.UP, wrapf(_fg[i] - gier, -PI, PI)) * Quaternion(Vector3.RIGHT, _kipp_ganz(i)); var fu: int = r.bi["foot_" + s]; var ba: Vector3 = r.rh[r.bi["ball_" + s]]; ba.y = r.rh[fu].y - r._sohle; return z - g * (ba - r.rh[fu])
+	var s: String = S[i]; var fu: int = r.bi["foot_" + s]; var ba: Vector3 = r.rh[r.bi["ball_" + s]]; ba.y = r.rh[fu].y - r._sohle; return z - _fuss_ganz(i) * (ba - r.rh[fu])

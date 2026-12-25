@@ -2,6 +2,7 @@ extends RefCounted
 ## TASTEN-TIPPS BEIM FAHREN: immer nur EINE Taste auf einmal, und erst dann, wenn man sie braucht. hud.gd ruft takt().
 ##   Erste Fahrt      Gas, Lenken, Bremse, Kupplung nacheinander, jeder höchstens 8 s. Wer es macht, sieht kurz einen Haken, dann ist die Tafel weg. Wer es von selbst kann, sieht den Tipp gar nicht erst
 ##   Danach           nur bei Bedarf: feststecken -> zuruecksetzen, Auftrag angenommen -> Karte, Nachricht da -> Handy, rueckwaerts -> Blick nach hinten ...
+##   Springen         einmal nach 45 s Fahrt, auch in alten Spielstaenden (neu in 0.2.2)
 ##   Gelerntes        steht in Game.settings.gelernt und kommt nicht wieder. Neues Spiel (neu_start) fragt nur die vier Grundtasten noch einmal ab
 ## Steht schon eine andere Taste im Bild (Werkstatt, Flicken, Aufstehen), wartet der Tipp. Einstellung "Tipps" = Aus: gar keine.
 const Stil := preload("res://scripts/ui/stil.gd")
@@ -14,6 +15,7 @@ const TEXT := {
 	lenken = [["links", "rechts"], "Lenken", "", 8.0, ""],
 	bremse = [["bremse"], "Bremsen", "Im Stand fährst du damit rückwärts.", 8.0, ""],
 	kupplung = [["kupplung"], "Vorderrad hoch", "Halten, Vollgas geben, loslassen.", 8.0, ""],
+	springen = [["springen"], "Springen", "Halten und loslassen: höher.", 8.0, ""],
 	stoppie = [["kupplung", "bremse"], "Hinterrad hoch", "Beim Fahren beide zusammen halten.", 8.0, "+"],
 	reset = [["reset"], "Zurück auf die Straße", "Wenn du feststeckst.", 8.0, ""],
 	karte = [["karte"], "Karte", "Dort siehst du den Weg und alle Orte.", 8.0, ""],
@@ -85,6 +87,7 @@ func _lerne(st: RefCounted, dt: float) -> void:
 	var v: float = absf(st.speed); var g := Input.get_action_strength(&"gas"); var br := Input.get_action_strength(&"bremse"); var ku := Input.get_action_strength(&"kupplung"); if v > 2.0: _fahrt += dt
 	_halte("gas", g > .3 and v > 1.5, .25, dt); _halte("lenken", v > 1.0 and absf(Input.get_axis(&"links", &"rechts")) > .3, .25, dt); _halte("bremse", br > .3 and st.speed > 1.0, .2, dt); _halte("stoppie", st.stoppie and ku > .3, .25, dt)
 	_halte("kupplung", id == "kupplung" and st.wheelie, .1, dt); _halte("kamera", Input.is_action_pressed(&"kamera"), .2, dt); _halte("extra", Input.is_action_pressed(&"nitro") and st.nitro > .1, .1, dt)
+	_halte("springen", Input.is_action_pressed(&"springen") and not st.crashed, .05, dt)
 	if IMMER.has(id) and Input.is_action_just_pressed(id): _geschafft(id)                    # heisst wie die Taste
 	if st.elektro and (Input.is_action_just_pressed(&"hoch") or Input.is_action_just_pressed(&"runter")): _geschafft("fahrstufe")
 	_dauer("reset", _darf and g > .5 and br < .1 and ku < .1 and v < .7 and st.engine_on and not st.airborne and not Input.is_action_pressed(&"handbremse") and not _kaputt(), dt)
@@ -105,6 +108,7 @@ func _brauche(st: RefCounted) -> String:
 	if not gelernt("karte") and float(_seit.get("karte", 0.0)) > 5.0: return "karte"
 	if not gelernt("handy") and (_nachricht or _fahrt > 150.0 and hud.auftrag.is_empty()): return "handy"
 	if not gelernt("extra") and hud.tacho._extra != "" and st.speed > 8.0: return "extra"
+	if not gelernt("springen") and _fahrt > 45.0 and st.speed > 3.0 and st.speed < 15.0 and (hud.auftrag.is_empty() or _fahrt > 200.0): return "springen"
 	if not gelernt("fahrstufe") and st.elektro and _fahrt > 60.0: return "fahrstufe"
 	if not gelernt("stoppie") and _wheelie > 0.0 and _uhr - _wheelie > 12.0 and st.speed > 7.0 and hud.auftrag.is_empty(): return "stoppie"
 	return ""

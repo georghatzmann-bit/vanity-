@@ -6,7 +6,8 @@ const DEFAULT := {
 	gas = ["key:W", "key:Up", "axis:5+"], bremse = ["key:S", "key:Down", "axis:4+"],
 	links = ["key:A", "key:Left", "axis:0-"], rechts = ["key:D", "key:Right", "axis:0+"],
 	gewicht_hinten = ["key:Ctrl", "joy:0", "axis:1+"], gewicht_vorn = ["key:C", "axis:1-"],      ## nur Zugabe, zum Fahren braucht man das nicht
-	vorderbremse = ["key:Space", "joy:1"], kupplung = ["key:Shift", "joy:9"], hoch = ["key:E", "joy:14"], runter = ["key:Q", "joy:13"],
+	springen = ["key:Space", "joy:1"], vorderbremse = [],          ## 0.2.2: Leertaste und B heissen Springen. "Nur Vorderbremse" hat ab Werk keine Taste, laesst sich aber belegen
+	kupplung = ["key:Shift", "joy:9"], hoch = ["key:E", "joy:14"], runter = ["key:Q", "joy:13"],
 	nitro = ["key:N", "joy:10"], hupe = ["key:H", "joy:7"], licht = ["key:L", "joy:15"], kamera = ["key:V", "joy:8"], reset = ["key:R", "joy:12"],
 	interagieren = ["key:F", "joy:3"], trick1 = ["key:1"], trick2 = ["key:2"], trick3 = ["key:3"],
 	karte = ["key:M", "joy:4"], pause = ["key:Escape", "joy:6"], foto = ["key:P"], handbremse = ["key:X", "joy:2"],
@@ -16,7 +17,7 @@ const DEFAULT := {
 }
 const NAMES := {
 	gas = "Gas", bremse = "Bremse", links = "Links", rechts = "Rechts", gewicht_hinten = "Nach hinten lehnen", gewicht_vorn = "Nach vorn lehnen",
-	vorderbremse = "Nur Vorderbremse", kupplung = "Kupplung (Wheelie, Stoppie)", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro", hupe = "Hupe", licht = "Licht",
+	springen = "Springen", vorderbremse = "Nur Vorderbremse", kupplung = "Kupplung (Wheelie, Stoppie)", hoch = "Gang hoch", runter = "Gang runter", nitro = "Nitro", hupe = "Hupe", licht = "Licht",
 	kamera = "Kamera wechseln", reset = "Zurücksetzen", interagieren = "Benutzen, ab- und aufsteigen", trick1 = "Trick 1", trick2 = "Trick 2", trick3 = "Trick 3", karte = "Karte",
 	pause = "Pause", foto = "Foto", handbremse = "Hinterrad blockieren (Drift)", handy = "Handy", radio = "Radio: nächster Sender", musik = "Musik aus / an", schaltmodus = "Automatik an/aus",
 }
@@ -29,8 +30,30 @@ static func name_fuer(a: String) -> String:
 	var g := _game(); var e: bool = g != null and g.state is Dictionary and g.elektrisch(str(g.state.get("current", ""))); return str(NAMES_E[a]) if e and NAMES_E.has(a) else str(NAMES.get(a, a))
 static func _game() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 
+## Alte Spielstaende (vor 0.2.2): Leertaste und B lagen auf "Nur Vorderbremse" und gehoeren jetzt dem Springen, auch wenn dort sonst etwas geaendert war.
+## Hat der Spieler die Leertaste oder B selbst auf etwas anderes gelegt, bleibt das so. Springen bekommt dann eine freie Taste. Laeuft genau einmal (settings.tasten_stand)
+const STAND := 22
+static func umzug(einst: Dictionary) -> void:
+	if int(einst.get("tasten_stand", 0)) >= STAND: return
+	einst.tasten_stand = STAND
+	if not einst.get("keys") is Dictionary: einst.keys = {}
+	var k: Dictionary = einst.keys; if k.has("springen"): return
+	if k.has("vorderbremse"):
+		var rest: Array = (k.vorderbremse as Array).filter(func(q: Variant) -> bool: return not str(q) in DEFAULT.springen)
+		if rest.is_empty(): k.erase("vorderbremse")
+		else: k.vorderbremse = rest
+	var weg := {}
+	for a: String in DEFAULT:
+		if a != "springen": for q: Variant in k.get(a, DEFAULT[a]): weg[str(q)] = true
+	var l: Array = (DEFAULT.springen as Array).filter(func(q: String) -> bool: return not weg.has(q))
+	if not l.any(func(q: String) -> bool: return q.begins_with("key:")):
+		for q: String in ["key:J", "key:U", "key:Z", "key:O"]:
+			if not weg.has(q): l.push_front(q); break
+	if l != DEFAULT.springen: k.springen = l
+
 static func setup() -> void:
-	var g := _game(); var own: Dictionary = g.settings.get("keys", {}) if g else {}
+	var g := _game(); if g: umzug(g.settings)
+	var own: Dictionary = g.settings.get("keys", {}) if g else {}
 	for a in DEFAULT:
 		var dz := 0.18 if a in ["links", "rechts"] else (0.45 if a in ["gewicht_hinten", "gewicht_vorn"] else 0.06)
 		if InputMap.has_action(a): InputMap.action_erase_events(a)

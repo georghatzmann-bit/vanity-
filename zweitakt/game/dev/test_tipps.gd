@@ -9,7 +9,7 @@ func _run() -> void:
 	b = load("res://dev/ui_buehne.gd").new(self); h = b.ui.hud; T = h.tipps; b.ui.show_menu(); await b.bilder(4)
 	await _erste_fahrt(); await _bedarf(); await _echt(); await _meldungen(); b.zurueck(); print("test_tipps: %d gut, %d Fehler" % [gut, schlecht]); quit(1 if schlecht else 0)
 func frisch(gelernt: Array, neu := false) -> void:
-	for x: String in ["gas", "bremse", "links", "rechts", "kupplung", "reset", "kamera", "handbremse"]: Input.action_release(x)
+	for x: String in ["gas", "bremse", "links", "rechts", "kupplung", "reset", "kamera", "handbremse", "springen"]: Input.action_release(x)
 	b.g.settings.gelernt = gelernt; b.g.settings.tipps = "selten"; h.auftrag = {}; h.ziel = Vector2.INF; h._za = 0.0; h._tat = {}; h._defekt = []; h._stunde = 15.0; var st: RefCounted = b.p.st; st.speed = 0.0; st.wheelie = false; st.stoppie = false; st.automatik = true; st.crashed = false; st.headlight = true; st.elektro = false; T.neu_start(neu); gesehen = []
 ## Spielzeit vorspulen und mitschreiben, welche Tipps im Bild standen
 func fahre(s: float) -> void:
@@ -22,10 +22,12 @@ func _erste_fahrt() -> void:
 	await tue(["gas", "links"], .6); await tue(["gas"], 3.0); ok("Danach nur Bremsen", T.id == "bremse" and gesehen.size() == 3, str(gesehen)); await tue(["bremse"], .5); await tue(["gas"], 5.0); ok("Dann Ruhe", T.id == "", T.id); await tue(["gas"], 6.0); ok("Kupplung kommt mit Abstand", T.id == "kupplung", str(gesehen))
 	b.ev.wheelie_live.emit(4.0, 1.0, 30.0); await tue(["gas"], 2.0); ok("Wheelie geschafft", T.gelernt("kupplung") and T.id == ""); await tue(["gas"], 30.0); ok("Stoppie erst nach dem ersten Wheelie", gesehen.back() == "stoppie", str(gesehen))
 	frisch([], true); await tue(["gas"], .4); await tue(["gas", "rechts"], .4); await tue(["bremse"], .35); await tue(["gas"], 3.0); ok("Wer es kann, sieht nichts", gesehen.is_empty(), "%s %s %s" % [gesehen, b.g.settings.gelernt, T._tut]);
-	frisch(["gas", "lenken", "bremse", "kupplung", "stoppie", "karte", "handy", "kamera"]); await tue(["gas"], 400.0); ok("Alles gelernt: nie wieder etwas", gesehen.is_empty(), str(gesehen))
+	frisch(["gas", "lenken", "bremse", "kupplung", "stoppie", "karte", "handy", "kamera", "springen"]); await tue(["gas"], 400.0); ok("Alles gelernt: nie wieder etwas", gesehen.is_empty(), str(gesehen))
 	frisch([]); b.g.settings.tipps = "aus"; await tue([], 60.0); ok("Tipps aus: keiner", gesehen.is_empty(), str(gesehen))
 func _bedarf() -> void:
-	print("== Nur bei Bedarf"); var alle := ["gas", "lenken", "bremse", "kupplung", "stoppie"]
+	print("== Nur bei Bedarf"); var alle := ["gas", "lenken", "bremse", "kupplung", "stoppie", "springen"]
+	frisch(alle.slice(0, 5)); await tue(["gas"], 40.0); ok("Springen draengt sich nicht vor", gesehen.is_empty(), str(gesehen)); await tue(["gas"], 30.0); ok("Alter Spielstand: Springen wird einmal gezeigt", gesehen == ["springen"], str(gesehen)); await tue(["gas"], 60.0); ok("Springen nur einmal", gesehen.count("springen") == 1, str(gesehen))
+	frisch(alle.slice(0, 5)); await tue(["gas", "springen"], .3); await tue(["gas"], 80.0); ok("Schon gesprungen: kein Tipp", not "springen" in gesehen and T.gelernt("springen"), str(gesehen))
 	frisch(alle); await tue(["gas"], 100.0); ok("100 s frei gefahren: nichts", gesehen.is_empty(), str(gesehen)); await tue(["gas"], 60.0); ok("Nach 150 s ohne Auftrag: Handy", gesehen == ["handy"], str(gesehen)); await tue(["gas"], 200.0); ok("Handy nur einmal", gesehen == ["handy"], str(gesehen))
 	frisch(alle); h.auftrag = b.auftrag(); await tue(["gas"], 9.0); ok("Auftrag mit Ziel: Karte", gesehen == ["karte"], str(gesehen)); b.ui.im_spiel = true; b.ui.oeffne("karte"); await b.bilder(2); ok("Karte geoeffnet = gelernt", T.gelernt("karte")); b.ui.schliesse_alle(); b.ui.im_spiel = false; h.visible = false; await b.bilder(2)
 	frisch(alle); b.ev.toast.emit("Nachricht", "Yusuf: Hast du Zeit?", "nachricht"); await tue(["gas"], 5.0); ok("Nachricht: Handy", gesehen == ["handy"], str(gesehen)); b.ui.meldungen.leeren()

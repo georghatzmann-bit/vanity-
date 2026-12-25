@@ -61,7 +61,7 @@ Slots → Varianten (Variante = `visual` im Teil; „—“ = unsichtbar, nur We
 `scripts/camera/camera_rig.gd`: `func follow(bike)`, `var mode` in verfolger|nah|helm|kino|frei, `func shake(a)`.
 
 ## Eingaben (Aktionen legt `scripts/core/input_setup.gd` an – Physik-Modul)
-`gas`(W/↑/RT) `bremse`(S/↓/LT, im Stand rückwärts) `links` `rechts` (A/D/←/→/Stick) `kupplung`(Umschalt/LB: Gas + loslassen = Wheelie, dazu `bremse` = Stoppie) `gewicht_hinten`(Strg/A) `gewicht_vorn`(C) `vorderbremse`(Leertaste/B, normale Vorderbremse, keine Stoppie-Taste) `hoch`(E) `runter`(Q) `nitro`(N/RB) `hupe`(H) `licht`(L) `kamera`(V) `reset`(R) `interagieren`(F/Y) `trick1..3`(1,2,3) `karte`(M) `pause`(Esc) `foto`(P) `handbremse`(X).
+`gas`(W/↑/RT) `bremse`(S/↓/LT, im Stand rückwärts) `links` `rechts` (A/D/←/→/Stick) `kupplung`(Umschalt/LB: Gas + loslassen = Wheelie, dazu `bremse` = Stoppie) `gewicht_hinten`(Strg/A) `gewicht_vorn`(C) `springen`(Leertaste/B, seit 0.2.2: druecken = in die Federn, loslassen = Absprung, `bike.gd _springen`; zu Fuß dieselbe Taste; alte Belegungen zieht `input_setup.gd umzug()` einmal um) `vorderbremse`(ab Werk ohne Taste, normale Vorderbremse, keine Stoppie-Taste) `hoch`(E) `runter`(Q) `nitro`(N/RB) `hupe`(H) `licht`(L) `kamera`(V) `reset`(R) `interagieren`(F/Y) `trick1..3`(1,2,3) `karte`(M) `pause`(Esc) `foto`(P) `handbremse`(X).
 
 ## Zuständigkeiten
 | Modul | Dateien |

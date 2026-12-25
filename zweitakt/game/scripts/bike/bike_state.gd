@@ -41,6 +41,7 @@ var nitro := 0.0                        ## 0..1 aktiv
 var crashed := false
 var body_x := 0.0                       ## Fahrer-Gewicht seitlich -1..1
 var body_z := 0.0                       ## Fahrer-Gewicht laengs, + = nach hinten
+var hocke := 0.0                        ## Springen: 1 = tief in den Federn, -1 = gerade abgedrueckt, ganz gestreckt
 var trick := ""                         ## "", "superman", "nohander", "tabletop" ...
 var elektro := false                    ## E Ride: dann gelten akku, fahrstufe und spann, Drehzahl und Gang sagen nichts
 var akku := 1.0                         ## 0..1

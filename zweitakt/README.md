@@ -23,7 +23,8 @@ Gebraucht wird Windows 10 oder 11 (64 Bit) und eine Grafikkarte mit Vulkan. Ruck
 | Gang hoch / runter | E / Q | Steuerkreuz rechts / links |
 | Automatik oder selbst schalten | G | Steuerkreuz links + rechts |
 | Perspektive wechseln | V, direkt F1 bis F7 | rechten Stick drücken |
-| Nur Vorderbremse | Leertaste | B |
+| Springen (halten und loslassen: höher), auch zu Fuß | Leertaste | B |
+| Nur Vorderbremse | ab Werk ohne Taste, unter Steuerung belegbar | – |
 | Benutzen, einsteigen, schrauben | F | Y |
 | Karte / Pause | M / Esc | Ansicht / Menü |
 

@@ -6,6 +6,7 @@ extends RefCounted
 ##   wheelie_art(cfg)      Satz fuer Werkstatt/Handy, z. B. "Wheelie: kurz, mit Kupplung". wheelie_stufe(cfg) = 0 nur Kupplung, 1 Gas und zurücklehnen, 2 Gas reicht
 ##   vergleich(cfg, teil)  {vorher, nachher, plus: {ps, nm, vmax ...}}  fuer die Vorschau vor dem Kauf
 const Motor := preload("res://scripts/bike/engine.gd")
+const Vario := preload("res://scripts/bike/vario.gd")
 const G := 9.81
 const FAHRER := Motor.FAHRER
 const HAFTET := 0.88                       ## Anteil der Reifenhaftung, den er beim Anfahren wirklich auf die Strasse bringt (gemessen)
@@ -34,6 +35,13 @@ static func force(p: Dictionary, nm: float, i: float) -> float:
 ## Hoechste Geschwindigkeit in m/s aus Leistung, Uebersetzung und Fahrwiderstand
 static func vmax(p: Dictionary, nitro := 0.0) -> float:
 	var m := float(p.masse) + FAHRER; var best := 0.0
+	if p.antrieb == "vario":                                               # stufenlos: bei jedem Tempo die Übersetzung, die der Riemen dort hat
+		var v := 4.0; var los := Vario.n_los(p)
+		while v < 140.0:
+			var z := Vario.lage(p, v, los).z * _nitro(p, nitro) + (float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0)
+			if z > resist(p, v, m): best = v
+			v += 0.1
+		return best
 	for g in p.gaenge:
 		var i := float(g) * float(p.end); var v := 4.0
 		while v < 140.0:
@@ -63,6 +71,12 @@ static func stats(cfg: Dictionary) -> Dictionary:
 	var sp := _schwerpunkt(p, m); var grenz := HAFTET * mu * m * G * minf((1.0 - sp.y / float(p.radstand)) / maxf(1.0 - mu * sp.x / float(p.radstand), 0.3), 1.0)      # beim Beschleunigen wandert das Gewicht aufs Hinterrad: so viel traegt der Reifen
 	if Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, sp.x, float(p.radstand) * 0.5 - sp.y) < Motor.GAS_REICHT: grenz = minf(grenz, 0.94 * m * G * sp.y / sp.x)      # reicht die Kraft nicht fuers Vorderrad, gibt der Fahrer nur so viel weiter, dass es unten bleibt
 	var bis := minf(13.89, v * 0.96)                                       # wer keine 50 schafft (45er Drossel): bis kurz vor Schluss messen und hochrechnen
+	if p.antrieb == "vario":                                               # Roller: der Motor springt auf die Drehzahl, bei der die Kupplung greift, danach hält der Riemen sie fest
+		var los := Vario.n_los(p); t = T_GAS + float(p.schwung) * Motor.FREI_X * (los - float(p.leerlauf)) * 0.10471976 / (Motor.FREI_NM * maxf(nm, 0.1))
+		while u < bis and t < 60.0:
+			var f := minf(Vario.lage(p, u, los).z, grenz) + maxf(150.0 * (1.0 - u / 2.4), 0.0) - resist(p, u, m)
+			if f <= 1.0: t = 60.0; break
+			u += f / m * 0.02; t += 0.02
 	while u < bis and t < 60.0:
 		var i := float(p.gaenge[g]) * float(p.end); var n := u / float(p.rad_h) * i * 9.5492966; var fest := 1.0 if strom else Motor.hochdrehen(p, i, m)
 		if g < p.gaenge.size() - 1 and n > Motor.schaltpunkt(p, n_ps, float(p.gaenge[g + 1]) / float(p.gaenge[g])): 
@@ -81,7 +95,7 @@ static func stats(cfg: Dictionary) -> Dictionary:
 	var weg50 := maxf(5.0 + 0.7 * 96.5 / (G * maxf(zieht, 0.1)), 96.5 / (G * mu * 0.95))      # Bremsweg aus 50, an der gefahrenen Bremsung abgeglichen (dev/pruef_lenken.gd --only=bremsen, auf 0,8 m genau)
 	return {
 		ps = snappedf(ps, 0.1), nm = snappedf(nm, 0.1), n_ps = n_ps, n_nm = n_nm, n_max = float(p.n_max), vmax = roundf(v * 3.6), vmax_extra = roundf(vn * 3.6), gewicht = snappedf(float(p.masse), 0.1),
-		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size() if not strom else 0, elektro = strom, reichweite = roundf(float(p.akku_wh) / 60.0), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(weg50, 0.1), wheelie = snappedf(w, 0.01),
+		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size() if not strom and p.antrieb != "vario" else 0, elektro = strom, stufenlos = p.antrieb == "vario", reichweite = roundf(float(p.akku_wh) / 60.0), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(weg50, 0.1), wheelie = snappedf(w, 0.01),
 		passung = snappedf(float(p.passung), 0.01), hitze = snappedf(Motor.heat(p), 0.01), stil = roundf(float(p.stil)), polizei = snappedf(maxf(0.0, float(p.polizei)), 0.01), laden = int(p.laden), komfort = snappedf(float(p.bequem), 0.01), licht = snappedf(float(p.licht), 0.1), schutz = float(p.schutz),
 		grip_off = snappedf(float(p.grip_off) * (float(p.haft_off_v) * 0.4 + float(p.haft_off_h) * 0.6), 0.01), grip_nass = snappedf(mu * float(p.grip_nass), 0.01), wendig = snappedf(float(p.wendig), 0.01),
 		ps_n = clampf(ps / 56.0, 0.0, 1.0), nm_n = clampf(nm / 36.0, 0.0, 1.0), vmax_n = clampf(v * 3.6 / 200.0, 0.0, 1.0), beschl_n = clampf(1.0 - (t - 2.0) / 11.0, 0.03, 1.0), grip_n = clampf((mu - 0.7) / 0.7, 0.0, 1.0),
@@ -98,18 +112,23 @@ static func _hebt(p: Dictionary) -> Array:                            ## [aufrec
 	var x := Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, s.x, z); return [x, x * Motor.zurueck(p, m, z)]
 static func _schwerpunkt(p: Dictionary, m: float) -> Vector2: return Vector2(float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe), float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m      ## Hoehe, Abstand vor der Hinterachse
 const HOPSER := 0.30                       ## darunter ruehrt sich vorn nichts
+const HOPSER_V := 0.50                     ## Roller: ohne Kupplungshebel fehlt der harte Schlag, darum braucht er mehr eigene Kraft
+const HAELT_V := 0.80
 const HAELT := 0.55                        ## ab hier bleibt es nach dem Kupplungs-Schnalzen oben
 static func wheelie_stufe(cfg: Dictionary) -> int: var x := _hebt(Motor.params(cfg)); return 2 if x[0] >= Motor.GAS_REICHT else (1 if x[1] >= Motor.GAS_REICHT else 0)
 static func wheelie_art(cfg: Dictionary) -> String:
 	var p := Motor.params(cfg)
 	if p.antrieb == "elektro": return "Wheelie: Shift antippen, dann Gas"
 	if float(p.schnalz) <= 0.0: return "Wheelie: gedrosselt geht keiner"
+	if p.antrieb == "vario":
+		var y: Array = _hebt(p); return "Wheelie: geht keiner" if y[0] < HOPSER_V else ("Wheelie: nur ein Hopser" if y[1] < Motor.GAS_REICHT and y[0] < HAELT_V else ("Wheelie: mit Schwung und zurücklehnen" if y[0] < Motor.GAS_REICHT else "Wheelie: Gas reicht"))
 	var x: float = _hebt(p)[0]; return "Wheelie: geht keiner" if x < HOPSER else ("Wheelie: nur ein Hopser mit Kupplung" if x < HAELT else ("Wheelie: hält, mit Kupplung" if x < Motor.GAS_REICHT else "Wheelie: Gas reicht"))
 
 ## Ein kurzer Satz fuer die Werkstatt, warum es vorn (nicht) hochkommt. Rechnet mit denselben Zahlen wie die Fahrphysik: Zug gegen Gewicht und Schwerpunkt
 static func wheelie_grund(cfg: Dictionary) -> String:
 	var p := Motor.params(cfg); if float(p.schnalz) <= 0.0: return "Erst muss die Drossel raus."
 	var x: float = _hebt(p)[0]; if x >= Motor.GAS_REICHT: return "Genug Kraft für das Gewicht."
+	if p.antrieb == "vario": return "Zu schwer für die Kraft." if x < HAELT_V else "Nur mit Gas ist er knapp zu schwer."
 	var ziel: float = HAELT if x < HAELT else Motor.GAS_REICHT; var kurz := x; var c := cfg.duplicate(true); Motor.part("")
 	for id: String in Motor._index:                                    # wie weit kaeme man mit der kuerzesten Uebersetzung, die es dafuer gibt?
 		var t: Dictionary = Motor._index[id]; if not t.slot in ["ritzel", "kettenrad"] or not c.get("bike", "s51") in t.get("fits", []) or not c.get("parts", {}).has(t.slot): continue

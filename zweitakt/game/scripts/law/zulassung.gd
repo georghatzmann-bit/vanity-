@@ -106,6 +106,8 @@ static func tag_pruefen() -> void:
 
 # ================================================================ Daten je Moped (mit Uebernahme alter Spielstaende)
 static func moped_name(id: String) -> String: return str((Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).get("name", id.capitalize()))
+## Eine 125er (Feld gross_kmh im Katalog) hat ab Werk ein großes Kennzeichen; ein kleines gibt es für sie nicht
+static func gross_ab_werk(id: String) -> bool: return (Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).has("gross_kmh")
 static func hat(id: String) -> bool: return Game.state.get("bikes") is Dictionary and Game.state.bikes.get(id) is Dictionary
 
 static func _startmoped(id: String) -> bool:                                             # das Moped, mit dem das Spiel anfing (Game.state.start), ist schon angemeldet
@@ -123,12 +125,12 @@ static func daten(id: String) -> Dictionary:
 		return z
 	var akte := Bussgeld._akte(); var start := _startmoped(id) and not bool(akte.get("start", false)); if start: akte.start = true       # das Geschenk gibt es je Spielstand nur einmal
 	var k: Dictionary = c.kennzeichen if c.get("kennzeichen") is Dictionary else {}
-	var text := str(k.get("text", "")); var n := {art = "versicherung" if start else "keine", bis_tag = tag() - 1 + int(TAGE.versicherung) if start else 0, eingetragen = [], letztes = text}
+	var art := "gross" if gross_ab_werk(id) else "versicherung"; var text := str(k.get("text", "")); var n := {art = art if start else "keine", bis_tag = tag() - 1 + int(TAGE[art]) if start else 0, eingetragen = [], letztes = text}
 	if start:
-		if not bool(Schild.pruefen(text).ok): text = Schild.START
+		if not bool(Schild.pruefen(text, art).ok): text = Schild.neu(art) if art == "gross" else Schild.START
 		n.letztes = text
 	else: text = ""
-	c.kennzeichen = {text = text, farbe = str(k.get("farbe", "blau")) if str(k.get("farbe", "")) in Schild.FARBEN else "blau"}
+	c.kennzeichen = {text = text, farbe = "schwarz" if start and art == "gross" else str(k.get("farbe", "blau")) if str(k.get("farbe", "")) in Schild.FARBEN else "blau"}
 	c.zulassung = n; return n
 
 # ================================================================ Technik: Was ist verbaut, wie stark ist es?
@@ -166,7 +168,7 @@ static func pruefe(cfg: Dictionary, eingetragen: Array = []) -> Dictionary:
 	var bike := str(cfg.get("bike", "s51")); var teile: Dictionary = cfg.get("parts", {}); var h := hash([bike, teile, eingetragen])
 	if _pr.has(h): return _pr[h]
 	var serie: Dictionary = (Game.catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("stock", {})
-	var r := {offen = [], nie = [], laut = false, ohne_schild = false, sirene = false, unterlicht = false, leistung = false, anbau = [], schild_p = 1.0}
+	var r := {offen = [], nie = [], laut = false, ohne_schild = false, sirene = false, unterlicht = false, leistung = false, anbau = [], fehlt = [], schild_p = 1.0}
 	for slot: String in teile:
 		var p: Dictionary = Game.part(str(teile[slot]))
 		if p.is_empty(): continue
@@ -176,7 +178,9 @@ static func pruefe(cfg: Dictionary, eingetragen: Array = []) -> Dictionary:
 				r.ohne_schild = v == "ohne" or str(p.id).ends_with("_ohne"); var q := float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.0))
 				if r.ohne_schild: r.schild_p = q if q > 0.0 else 1.0
 				elif q > 0.0: r.anbau.append({id = "lesbar", text = "Kennzeichen schlecht zu lesen", wort = "", p = q})
-			"blinker", "spiegel", "ruecklicht": if v == "ohne": r.anbau.append({id = slot, text = ANBAU[slot][0], wort = ANBAU[slot][1], p = float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.1))})
+			"blinker", "spiegel", "ruecklicht": if v == "ohne":
+				if slot == "blinker" and gross_ab_werk(bike): r.fehlt.append("Blinker")      # an einer 125er sind sie Pflicht
+				r.anbau.append({id = slot, text = ANBAU[slot][0], wort = ANBAU[slot][1], p = float((p.get("mods", {}) as Dictionary).get("polizei_p", 0.1))})
 			"hupe": r.sirene = v == "sirene" or "sirene" in str(p.id)
 			"unterlicht": r.unterlicht = v != "ohne" and v != "" and not str(p.id).ends_with("_ohne")
 		var g := regel(p, serie)
@@ -209,8 +213,9 @@ static func status(id: String) -> Dictionary:
 		if art == "versicherung" and p.zu_stark: g.append("Zu schnell für das kleine Kennzeichen: %d km/h, erlaubt sind %d." % [roundi(p.vmax), roundi(_klein_kmh(id))] if Game.elektrisch(id) else "Zu stark für das kleine Kennzeichen: %s PS, %s cm³, %d km/h." % [_komma(p.ps), _komma(p.ccm), roundi(p.vmax)])
 		if not offen.is_empty(): g.append("Nicht eingetragen: %s." % _kette(offen))
 		if not nie.is_empty(): g.append("Auf der Straße nie erlaubt: %s." % _kette(nie))
+		if not p.fehlt.is_empty(): g.append("Fehlt und ist Pflicht: %s." % ", ".join(p.fehlt))
 	if p.unterlicht: h.append("Das Unterlicht ist nur im Stand erlaubt.")
-	var ab: Array[String] = []; for x: Dictionary in p.anbau: if x.wort != "": ab.append(x.wort)
+	var ab: Array[String] = []; for x: Dictionary in p.anbau: if x.wort != "" and not (x.id == "blinker" and not p.fehlt.is_empty()): ab.append(x.wort)
 	if not ab.is_empty(): h.append("Abgeschraubt: %s. Die Streife schaut etwas öfter hin." % ", ".join(ab))
 	return {art = art, legal = g.is_empty(), gruende = g, bis_tag = int(z.bis_tag), tage = maxi(0, rest + 1) if art != "keine" else 0, hinweise = h, offen = offen, nie = nie, zu_stark = p.zu_stark, kennzeichen = str((c.get("kennzeichen", {}) as Dictionary).get("text", "")), ps = p.ps, ccm = p.ccm, vmax = p.vmax}
 
@@ -232,18 +237,18 @@ static func kosten(id: String, art: String, wo := "rathaus") -> int:
 static func angebote(id: String, wo := "rathaus") -> Array[Dictionary]:
 	var o: Array[Dictionary] = []
 	if not hat(id): return o
-	var z := daten(id); var p := pruefe(Game.state.bikes[id], z.eingetragen); var geld := int(Game.state.get("money", 0)); var sauber: bool = p.offen.is_empty() and p.nie.is_empty() and not p.ohne_schild
+	var z := daten(id); var p := pruefe(Game.state.bikes[id], z.eingetragen); var geld := int(Game.state.get("money", 0)); var sauber: bool = p.offen.is_empty() and p.nie.is_empty() and p.fehlt.is_empty() and not p.ohne_schild
 	var gilt := int(z.bis_tag) >= tag()
-	for art: String in ["versicherung", "gross"]:
+	for art: String in ["gross"] if gross_ab_werk(id) else ["versicherung", "gross"]:
 		var k := kosten(id, art, wo); var da: bool = z.art == art; var gross := art == "gross"
-		var strom: bool = Game.elektrisch(id); var text := ("Für alles, was schneller ist" if strom else "Für Umbauten und mehr als 50 cm³") + ". Gilt %d Tage. Umbauten müssen eingetragen sein." % TAGE.gross if gross else ("Für E-Mopeds bis %d km/h" % roundi(_klein_kmh(id)) if strom else "Für Serienmopeds bis 50 cm³") + ". Gilt %d Tage. Günstig und einfach." % TAGE.versicherung
+		var strom: bool = Game.elektrisch(id); var text := ("Für alles, was schneller ist" if strom else "Für Leichtkrafträder wie dieses" if gross_ab_werk(id) else "Für Umbauten und mehr als 50 cm³") + ". Gilt %d Tage. Umbauten müssen eingetragen sein." % TAGE.gross if gross else ("Für E-Mopeds bis %d km/h" % roundi(_klein_kmh(id)) if strom else "Für Serienmopeds bis 50 cm³") + ". Gilt %d Tage. Günstig und einfach." % TAGE.versicherung
 		var grund := "" if geld >= k else "Dir fehlen %d €." % (k - geld)
 		if grund == "" and not gross and p.zu_stark: grund = "Dein Moped ist dafür zu %s. Das Schild bekommst du, legal bist du damit nicht." % ("schnell" if strom else "stark")
 		o.append({art = art, titel = NAME[art] + (" verlängern" if da else ""), text = text, kosten = k, aktiv = da and gilt, moeglich = geld >= k, legal_danach = sauber and (gross or not p.zu_stark), grund = grund})
 	if not p.offen.is_empty() or not p.nie.is_empty():
 		var k := kosten(id, "eintragung", wo); var hindernis := "Vorher abbauen: %s." % _kette(_namen(p.nie)) if not p.nie.is_empty() else "Melde dein Moped erst groß an." if z.art == "versicherung" and p.zu_stark else ""
 		o.append({art = "eintragung", titel = "Umbauten eintragen", text = "Prüftermin für %d %s: %s." % [p.offen.size(), "Teil" if p.offen.size() == 1 else "Teile", _kette(_namen(p.offen))] if not p.offen.is_empty() else "Es gibt nichts einzutragen.",
-			kosten = k, aktiv = false, moeglich = hindernis == "" and geld >= k and not p.offen.is_empty(), legal_danach = hindernis == "" and z.art != "keine" and gilt and not p.ohne_schild, grund = hindernis if hindernis != "" else "" if geld >= k else "Dir fehlen %d €." % (k - geld)})
+			kosten = k, aktiv = false, moeglich = hindernis == "" and geld >= k and not p.offen.is_empty(), legal_danach = hindernis == "" and z.art != "keine" and gilt and p.fehlt.is_empty() and not p.ohne_schild, grund = hindernis if hindernis != "" else "" if geld >= k else "Dir fehlen %d €." % (k - geld)})
 	if z.art != "keine": o.append({art = "keine", titel = "Abmelden", text = "Kostet nichts. Danach fährst du ohne Kennzeichen.", kosten = 0, aktiv = false, moeglich = true, legal_danach = false, grund = ""})
 	return o
 
