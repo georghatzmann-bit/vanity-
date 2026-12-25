@@ -23,7 +23,7 @@ void fragment() {
 	// Rillen buendeln das Bild dahinter: helle und dunkle Streifen (nicht leuchtend, nur Glas)
 	float linse = mix(0.0, 0.5 + 0.5 * cos(ph), nah) * st; vec3 glas = mix(vec3(0.50, 0.545, 0.55), vec3(0.74, 0.78, 0.78), linse);
 	ALBEDO = mix(mix(vec3(0.60, 0.60, 0.56), glas, ril), staubfarbe, clamp(staub * 2.0, 0.0, 1.0));
-	ALPHA = clamp(mix(0.015, 0.05 + st * (0.10 + 0.20 * linse) + kn * 0.18 + rand * 0.12, ril) + staub * 0.75 + kratz * 0.12 + f * 0.75, 0.0, 0.94);
+	ALPHA = clamp(mix(0.015, 0.05 + st * (0.10 + 0.20 * linse) + kn * 0.18 + rand * 0.12, ril) + staub * mix(0.25, 0.75, ril) + kratz * 0.12 + f * 0.75, 0.0, 0.94);
 	ROUGHNESS = clamp(0.035 + staub * 0.7 + kratz * 0.15, 0.03, 0.9); SPECULAR = 0.5; METALLIC = 0.0;
 	EMISSION = schein * an * ril * (1.1 + 1.4 * linse) * (1.0 - rand * 0.5);
 }

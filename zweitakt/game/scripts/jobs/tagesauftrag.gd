@@ -9,9 +9,9 @@ const POOL := {
 	km = {g = 0, text = "Fahr %s km durch Heimsheim", n = [5, 12], art = "sum", e = "km", m = 1.6}, sauber = {g = 0, text = "Fahr %s km ohne Sturz", n = [4, 9], art = "sum", e = "km", m = 1.8}, top = {g = 0, text = "Erreiche %s km/h", n = [0, 0], art = "max", e = "km/h", m = 1.6},
 	ort_schloss = {g = 0, text = "Fahr am Schleglerschloss vorbei", n = [1, 1], art = "sum", e = "", m = 1.4, ort = Vector2(-85, 853)}, ort_mc = {g = 0, text = "Schau beim McDonald's vorbei", n = [1, 1], art = "sum", e = "", m = 2.6, ort = Vector2(480, -1200)}, ort_bank = {g = 0, text = "Fahr hoch zur Aussichtsbank über den Reben", n = [1, 1], art = "sum", e = "", m = 2.4, ort = Vector2(354, 1596)}, ort_wald = {g = 0, text = "Besuch den Wanderparkplatz Mittelberg", n = [1, 1], art = "sum", e = "", m = 2.6, ort = Vector2(-130, -720)},
 	wh_max = {g = 1, text = "Mach einen Wheelie über %s m", n = [18, 90], art = "max", e = "m", m = 2.0}, wh_sum = {g = 1, text = "Fahr zusammen %s m auf dem Hinterrad", n = [90, 420], art = "sum", e = "m", m = 2.6}, stoppie = {g = 1, text = "Zeig %s Stoppies", n = [2, 5], art = "sum", e = "", m = 1.8},
-	drift = {g = 1, text = "Drifte oder dreh Donuts, %s-mal", n = [3, 8], art = "sum", e = "", m = 2.0}, luft = {g = 1, text = "Spring %s-mal richtig ab", n = [3, 7], art = "sum", e = "", m = 2.2}, knapp = {g = 1, text = "Fahr %s-mal haarscharf an Autos vorbei", n = [3, 9], art = "sum", e = "", m = 2.2}, flip = {g = 1, text = "Lande %s Flip", n = [1, 3], art = "sum", e = "", m = 3.0, ab = 2},
+	drift = {g = 1, text = "Drifte oder dreh Donuts, %s-mal", n = [3, 8], art = "sum", e = "", m = 2.0}, luft = {g = 1, text = "Spring %s-mal richtig ab", n = [3, 7], art = "sum", e = "", m = 2.2}, knapp = {g = 1, text = "Fahr %s-mal knapp an Autos vorbei", n = [3, 9], art = "sum", e = "", m = 2.2}, flip = {g = 1, text = "Lande %s Flip", n = [1, 3], art = "sum", e = "", m = 3.0, ab = 2},
 	auftrag = {g = 2, text = "Schaff %s Lieferaufträge", n = [2, 4], art = "sum", e = "", m = 1.6}, fuenf = {g = 2, text = "Hol %s-mal fünf Sterne", n = [1, 3], art = "sum", e = "", m = 1.6}, wurf = {g = 2, text = "Triff %s Fußmatten mit der Zeitung", n = [4, 9], art = "sum", e = "", m = 2.2}, foto = {g = 2, text = "Mach %s Fotos mit mindestens 4 Sternen", n = [2, 3], art = "sum", e = "", m = 1.8},
-	schrott = {g = 2, text = "Finde %s Schrottteile", n = [2, 4], art = "sum", e = "", m = 2.0}, kunde = {g = 2, text = "Mach %s Kunden glücklich", n = [1, 2], art = "sum", e = "", m = 1.8}, verkauft = {g = 2, text = "Verkauf %s Teil auf dem Markt", n = [1, 2], art = "sum", e = "", m = 1.2, ab = 2}, wette = {g = 2, text = "Gewinne %s Wette", n = [1, 2], art = "sum", e = "", m = 1.8}}
+	schrott = {g = 2, text = "Finde %s Schrottteile", n = [2, 4], art = "sum", e = "", m = 2.0}, kunde = {g = 2, text = "Mach %s Kundenmopeds fertig", n = [1, 2], art = "sum", e = "", m = 1.8}, verkauft = {g = 2, text = "Verkauf %s Teil auf dem Markt", n = [1, 2], art = "sum", e = "", m = 1.2, ab = 2}, wette = {g = 2, text = "Gewinne %s Wette", n = [1, 2], art = "sum", e = "", m = 1.8}}
 var j: Node
 var serie: int:
 	get: return int(fach().serie) if not Game.state.is_empty() else 0
@@ -29,7 +29,8 @@ func _neu() -> void:
 	if int(f.tag) > 0 and not f.bonus: f.serie = 0                      # gestern nicht alles geschafft
 	f.tag = j.tag; f.bonus = false; f.liste = []; var r := RandomNumberGenerator.new(); r.seed = hash("tages%d" % j.tag)
 	for g in 3:
-		var k := POOL.keys().filter(func(q: String): return POOL[q].g == g and int(POOL[q].get("ab", 1)) <= j.level); var id: String = k[r.randi() % k.size()]; var p: Dictionary = POOL[id]
+		var k := POOL.keys().filter(func(q: String): return POOL[q].g == g and int(POOL[q].get("ab", 1)) <= j.level and (not q.begins_with("wh") or Dyno.hebt(Game.config()) >= 0.6))      # Wheelie-Meter nur, wenn das Moped oben bleiben kann
+		var id: String = k[r.randi() % k.size()]; var p: Dictionary = POOL[id]
 		var n := roundf(lerpf(p.n[0], p.n[1], clampf((j.level - 1) / 4.0 + r.randf_range(-.1, .15), 0, 1)))
 		if id == "top": var v := Dyno.vmax(Dyno.Motor.params(Game.config())) * 3.6; n = maxf(35.0, floorf(v * .93 / 5.0) * 5.0)
 		if id.begins_with("wh"): n = roundf(n / 5.0) * 5.0
@@ -39,7 +40,7 @@ func _neu() -> void:
 func _text(id: String, n: float) -> String:
 	var t: String = POOL[id].text; if not "%s" in t: return t
 	t = t % W.komma(n, 0); if n > 1.0: t = t.replace(" Flip", " Flips").replace(" Teil auf", " Teile auf").replace(" Wette", " Wetten")
-	elif id == "kunde": t = "Mach einen Kunden glücklich"
+	elif id == "kunde": t = "Mach ein Kundenmoped fertig"
 	elif id == "fuenf": t = "Hol dir fünf Sterne bei einem Auftrag"
 	return t
 func liste() -> Array[Dictionary]:
@@ -63,7 +64,7 @@ func _geschafft(q: Dictionary) -> void:
 	q.fertig = true; j.konto.buche(int(q.lohn), "Tagesaufgabe: " + _text(q.id, float(q.ziel)), "tages"); Events.toast.emit("Tagesaufgabe geschafft", "%s: +%s" % [_text(q.id, float(q.ziel)), W.geld(int(q.lohn))], "money"); j.gib_ruf(4)
 	var f := fach()
 	if not f.bonus and (f.liste as Array).all(func(x: Dictionary): return x.fertig):
-		f.bonus = true; f.serie = int(f.serie) + 1; var b := bonus(); j.konto.buche(b, "Alle drei Tagesaufgaben (Serie %d)" % int(f.serie), "tages"); j.gib_ruf(8); Events.toast.emit("Alle drei geschafft!", "Tag %d in Folge: +%s" % [int(f.serie), W.geld(b)], "epic")
+		f.bonus = true; f.serie = int(f.serie) + 1; var b := bonus(); j.konto.buche(b, "Alle drei Tagesaufgaben (Serie %d)" % int(f.serie), "tages"); j.gib_ruf(8); Events.toast.emit("Alle drei geschafft", "Tag %d in Folge: +%s" % [int(f.serie), W.geld(b)], "epic")
 	j.melden()
 
 func _fertig(id: String, _lohn: int, s: int) -> void:

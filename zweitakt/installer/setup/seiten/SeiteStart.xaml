@@ -1,0 +1,45 @@
+<z:Seite x:Class="ZweitaktSetup.Seiten.SeiteStart" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:z="clr-namespace:ZweitaktSetup">
+  <Grid Margin="56,58,28,26"><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel x:Name="Links" Width="560" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,18">
+      <TextBlock x:Name="Kopf" Style="{StaticResource Titel}" FontSize="94" LineHeight="80"/>
+      <TextBlock x:Name="Satz" Style="{StaticResource Fliess}" FontSize="17" LineHeight="25" Margin="0,20,0,0" MaxWidth="410" HorizontalAlignment="Left" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock x:Name="Hilfe" Style="{StaticResource Hinweis}" FontSize="14" LineHeight="21" Margin="0,5,0,0" MaxWidth="400" HorizontalAlignment="Left"/>
+
+      <Grid Margin="0,24,0,0">
+        <StackPanel x:Name="Knoepfe" Orientation="Horizontal">
+          <Button x:Name="Haupt" Style="{StaticResource Haupt}" Margin="6,0,24,0" Click="Haupt_Click"/>
+          <Button x:Name="ErstMal" Style="{StaticResource Neben}" Content="Erst mal spielen" Height="50" VerticalAlignment="Center" Click="ErstMal_Click"/>
+        </StackPanel>
+        <!-- solange geladen wird -->
+        <StackPanel x:Name="Fortschritt" Visibility="Collapsed" HorizontalAlignment="Left" Width="480">
+          <Grid Height="10" Margin="2,0"><Grid.RenderTransform><SkewTransform AngleX="-24"/></Grid.RenderTransform><Border CornerRadius="2" Background="#24FFFFFF"/><Border x:Name="Balken" CornerRadius="2" Background="{StaticResource Akzent}" HorizontalAlignment="Left" Width="0"/></Grid>
+          <DockPanel Margin="0,12,0,0"><TextBlock x:Name="Prozent" Style="{StaticResource Zahl}" FontSize="30" DockPanel.Dock="Left"/><TextBlock x:Name="Laeuft" Style="{StaticResource Hinweis}" FontSize="14" VerticalAlignment="Center" Margin="16,3,0,0"/></DockPanel>
+          <Button Style="{StaticResource Neben}" Content="Zum Download" HorizontalAlignment="Left" Margin="0,14,0,0" Click="Download_Click"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- von selbst aktualisieren: läuft ab, lässt sich aufschieben -->
+      <StackPanel x:Name="Automatik" Orientation="Horizontal" Margin="4,16,0,0" Visibility="Collapsed">
+        <Grid Width="150" Height="6" VerticalAlignment="Center"><Grid.RenderTransform><SkewTransform AngleX="-24"/></Grid.RenderTransform><Border CornerRadius="1" Background="#24FFFFFF"/><Border x:Name="AutoBalken" CornerRadius="1" Background="{StaticResource Akzent}" RenderTransformOrigin="0,0"><Border.RenderTransform><ScaleTransform x:Name="AutoMass"/></Border.RenderTransform></Border></Grid>
+        <TextBlock x:Name="AutoText" Style="{StaticResource Hinweis}" Margin="14,0,16,0" VerticalAlignment="Center"/><Button Style="{StaticResource Link}" Foreground="{DynamicResource Text}" Content="Später" AutomationProperties.Name="Später" Click="Spaeter_Click"/>
+      </StackPanel>
+
+      <StackPanel x:Name="Versionen" Orientation="Horizontal" Margin="0,24,0,0">
+        <StackPanel x:Name="VHat" Margin="0,0,26,0"><TextBlock Text="Installiert" Style="{StaticResource Hinweis}" LineHeight="16" FontSize="12"/><TextBlock x:Name="VHatText" Style="{StaticResource Zahl}" FontSize="21"/></StackPanel>
+        <StackPanel Margin="0,0,30,0"><TextBlock Text="Neueste" Style="{StaticResource Hinweis}" LineHeight="16" FontSize="12"/><TextBlock x:Name="VNeuText" Style="{StaticResource Zahl}" FontSize="21"/></StackPanel>
+        <Button x:Name="Suchen" Style="{StaticResource Neben}" Height="42" Padding="14,0,18,0" FontSize="17" Click="Suchen_Click" AutomationProperties.Name="Nach Updates suchen"><StackPanel Orientation="Horizontal">
+          <Path Width="18" Height="18" Data="M15.5,6.2 A7,7 0 0 0 2.6,6.6 M2.5,11.8 A7,7 0 0 0 15.4,11.4 M15.8,2.4 V6.4 H11.8 M2.2,15.6 V11.6 H6.2" Style="{StaticResource Strich}" RenderTransformOrigin=".5,.5" Margin="0,0,10,0"><Path.RenderTransform><RotateTransform x:Name="SuchDreh"/></Path.RenderTransform></Path><TextBlock Text="Nach Updates suchen" VerticalAlignment="Center"/></StackPanel></Button>
+      </StackPanel>
+      <TextBlock x:Name="SuchText" Style="{StaticResource Hinweis}" MinHeight="19" Margin="0,10,0,0" MaxWidth="400" HorizontalAlignment="Left" AutomationProperties.LiveSetting="Polite"/>
+      <Button x:Name="SchonDa" Style="{StaticResource Link}" Margin="0,12,0,0" Click="SchonDa_Click"/>
+      <StackPanel x:Name="LauncherZeile" Orientation="Horizontal" Margin="0,10,0,0" Visibility="Collapsed"><TextBlock x:Name="LauncherText" Style="{StaticResource Hinweis}" VerticalAlignment="Center" MaxWidth="400" Margin="0,0,14,0"/><Button x:Name="LauncherKnopf" Style="{StaticResource Link}" Click="Launcher_Click"/></StackPanel>
+    </StackPanel>
+
+    <!-- drei kleine Karten -->
+    <Grid x:Name="Karten" Grid.Row="1" Height="124"><Grid.ColumnDefinitions><ColumnDefinition Width="1.25*" MaxWidth="520"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*" MaxWidth="420"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*" MaxWidth="420"/></Grid.ColumnDefinitions>
+      <Button x:Name="KNeu" Style="{StaticResource Karte}" Click="KNeu_Click"><StackPanel><TextBlock x:Name="KNeuKopf" Style="{StaticResource Kopfzeile}" FontSize="20" Margin="0,0,0,5"/><TextBlock x:Name="KNeuText" Style="{StaticResource Hinweis}" MaxHeight="58"/></StackPanel></Button>
+      <Button x:Name="KTipp" Grid.Column="2" Style="{StaticResource Karte}" Click="KTipp_Click" ToolTip="Klick: nächster Tipp"><StackPanel x:Name="KTippInhalt"><StackPanel.RenderTransform><TranslateTransform/></StackPanel.RenderTransform><TextBlock x:Name="KTippKopf" Style="{StaticResource Kopfzeile}" FontSize="20" Margin="0,0,0,5"/><TextBlock x:Name="KTippText" Style="{StaticResource Hinweis}" MaxHeight="58"/></StackPanel></Button>
+      <Button x:Name="KZuletzt" Grid.Column="4" Style="{StaticResource Karte}" Click="KZuletzt_Click"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock x:Name="KZuletztKopf" Style="{StaticResource Kopfzeile}" FontSize="20" Margin="0,0,0,5"/><TextBlock x:Name="KZuletztText" Style="{StaticResource Hinweis}"/></StackPanel><Image x:Name="KZuletztBild" Grid.Column="1" Height="92" Margin="4,-4,-10,-4" VerticalAlignment="Center"/></Grid></Button>
+    </Grid>
+  </Grid>
+</z:Seite>

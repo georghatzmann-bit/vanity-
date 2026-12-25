@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace ZweitaktSetup
@@ -85,18 +86,60 @@ namespace ZweitaktSetup
         }
     }
 
-    /// <summary>Eigene Einstellungen des Launchers: Töne, automatisch aktualisieren. Liegt in %LOCALAPPDATA%\ZWEITAKT-Launcher.</summary>
+    /// <summary>Ein Eintrag im Verlauf: was der Launcher gemacht hat.</summary>
+    public sealed class VerlaufEintrag { public DateTime Zeit; public string Was = "", Von = "", Nach = "", Text = ""; public long Bytes; public int Sekunden; public bool Gut; }
+
+    /// <summary>Eigene Einstellungen des Launchers: Töne, automatisch aktualisieren, Verlauf. Liegt in %LOCALAPPDATA%\ZWEITAKT-Launcher.</summary>
     public sealed class LauncherEinstellungen
     {
-        readonly string datei; public readonly string Ordner; public bool Ton = true, Automatisch; public string Ziel = "";
+        readonly string datei; public readonly string Ordner; public bool Ton = true, Automatisch = true, WenigerBewegung; public string Ziel = "";
+        /// <summary>Die neueste Version, die es schon einmal gab, und wann sie zuletzt zu sehen war.</summary>
+        public string Gesehen = ""; public DateTime GesehenAm;
+        Dictionary<string, object> fremd = new Dictionary<string, object>();
         public LauncherEinstellungen(string ordner)
         {
             Ordner = ordner; datei = Path.Combine(ordner, "launcher.json");
-            try { var o = Json.Lesen(File.ReadAllText(datei, Encoding.UTF8)) as Dictionary<string, object>; if (o != null) { Ton = o.Hole("ton", true); Automatisch = o.Hole("automatisch", false); Ziel = o.Hole("ziel", ""); } } catch (Exception) { }
+            try
+            {
+                var o = Json.Lesen(File.ReadAllText(datei, Encoding.UTF8)) as Dictionary<string, object>; if (o == null) return; fremd = o; Ton = o.Hole("ton", true); Ziel = o.Hole("ziel", ""); WenigerBewegung = o.Hole("weniger_bewegung", false);
+                // Bis 2.0.0 stand "automatisch" immer als false in der Datei, auch wenn es nie jemand ausgeschaltet hat. Darum zählt nur der neue Eintrag
+                Automatisch = o.Hole("automatik", true); Gesehen = o.Hole("gesehen", ""); DateTime d; if (DateTime.TryParse(o.Hole("gesehen_am", ""), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d)) GesehenAm = d;
+            }
+            catch (Exception) { }
         }
-        public void Speichern() { try { Directory.CreateDirectory(Ordner); File.WriteAllText(datei, Json.Schreiben(new Dictionary<string, object> { { "ton", Ton }, { "automatisch", Automatisch }, { "ziel", Ziel } }), new UTF8Encoding(false)); } catch (Exception) { } }
+        public void Speichern()
+        {
+            try
+            {
+                Directory.CreateDirectory(Ordner); fremd["ton"] = Ton; fremd["automatik"] = Automatisch; fremd["automatisch"] = Automatisch; fremd["ziel"] = Ziel; fremd["weniger_bewegung"] = WenigerBewegung; fremd["gesehen"] = Gesehen; fremd["gesehen_am"] = GesehenAm.ToString("o", CultureInfo.InvariantCulture);
+                File.WriteAllText(datei, Json.Schreiben(fremd), new UTF8Encoding(false));
+            }
+            catch (Exception) { }
+        }
+        /// <summary>Eigene kleine Werte der Oberfläche, zum Beispiel Fenstergröße.</summary>
+        public T Wert<T>(string name, T sonst) { return fremd.Hole("o_" + name, sonst); }
+        public void WertSetzen(string name, object wert) { fremd["o_" + name] = wert; Speichern(); }
+
         /// <summary>Die zuletzt gesehene manifest.json: damit steht auch ohne Internet da, was neu ist.</summary>
         public Manifest Gemerkt() { try { return Manifest.Lesen(File.ReadAllText(Path.Combine(Ordner, "manifest.json"), Encoding.UTF8)); } catch (Exception) { return null; } }
         public void Merken(string text) { try { Directory.CreateDirectory(Ordner); File.WriteAllText(Path.Combine(Ordner, "manifest.json"), text, new UTF8Encoding(false)); } catch (Exception) { } }
+
+        // ------------------------------------------------------------ Verlauf
+        string VerlaufDatei { get { return Path.Combine(Ordner, "verlauf.json"); } }
+        public List<VerlaufEintrag> Verlauf()
+        {
+            var l = new List<VerlaufEintrag>();
+            try { foreach (var o in (Json.Lesen(File.ReadAllText(VerlaufDatei, Encoding.UTF8)) as List<object>).OfType<Dictionary<string, object>>()) { DateTime d; DateTime.TryParse(o.Hole("zeit", ""), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d); l.Add(new VerlaufEintrag { Zeit = d, Was = o.Hole("was", ""), Von = o.Hole("von", ""), Nach = o.Hole("nach", ""), Text = o.Hole("text", ""), Bytes = o.Zahl("bytes"), Sekunden = (int)o.Zahl("sekunden"), Gut = o.Hole("gut", false) }); } } catch (Exception) { }
+            return l;
+        }
+        public void VerlaufDazu(VerlaufEintrag e)
+        {
+            try
+            {
+                var l = Verlauf(); l.Insert(0, e); if (l.Count > 50) l.RemoveRange(50, l.Count - 50); Directory.CreateDirectory(Ordner);
+                File.WriteAllText(VerlaufDatei, Json.Schreiben(l.Select(v => (object)new Dictionary<string, object> { { "zeit", v.Zeit.ToString("o", CultureInfo.InvariantCulture) }, { "was", v.Was }, { "von", v.Von }, { "nach", v.Nach }, { "text", v.Text }, { "bytes", v.Bytes }, { "sekunden", v.Sekunden }, { "gut", v.Gut } }).ToList()), new UTF8Encoding(false));
+            }
+            catch (Exception) { }
+        }
     }
 }

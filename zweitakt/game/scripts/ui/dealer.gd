@@ -29,7 +29,7 @@ static func gebrauchte() -> Array:
 	var o := []; var l := sortiment().filter(func(i: String) -> bool: return not Game.state.bikes.has(i)); var r := RandomNumberGenerator.new(); r.seed = hash(["gebraucht", Zul.tag()])
 	while o.size() < 3 and not l.is_empty():
 		var id: String = l.pop_at(r.randi() % l.size()); var z := r.randf_range(.42, .84); var f: Array = FARBEN[r.randi() % FARBEN.size()]
-		o.append({id = id, zustand = z, preis = int(roundf(Wirt.moped_neu(id) * (.34 + z * .42) / 10.0)) * 10, farbe = f[0], farbname = f[1], km = r.randi_range(9, 68) * 1000 + r.randi_range(0, 999), text = ["Stand zehn Jahre in einer Scheune. Die Maus ist ausgezogen.", "Aus erster Hand. Die Hand gehörte dem Opa.", "Läuft. Meistens sogar geradeaus.", "Der Vorbesitzer fährt jetzt Fahrrad. Nicht freiwillig.", "Springt an, wenn man nett fragt."][r.randi() % 5]})
+		o.append({id = id, zustand = z, preis = int(roundf(Wirt.moped_neu(id) * (.34 + z * .42) / 10.0)) * 10, farbe = f[0], farbname = f[1], km = r.randi_range(9, 68) * 1000 + r.randi_range(0, 999), text = ["Stand zehn Jahre in einer Scheune.", "Aus erster Hand, vom Opa.", "Läuft. Zieht etwas nach links.", "Der Vorbesitzer fährt jetzt Fahrrad. Nicht freiwillig.", "Springt an, manchmal erst beim dritten Mal."][r.randi() % 5]})
 	return o
 
 func _init() -> void: super(); vorhang = -1.0
@@ -86,7 +86,7 @@ func _seite(n: String) -> void:
 
 # ------------------------------------------------------------------ Neue Mopeds
 func _s_neu() -> void:
-	_titel("Im Laden", "Alle frisch gemacht und mit Garantie bis zum Ortsschild."); var l := sortiment(); var a := angebot(); var erst := moped if moped in l else ""
+	_titel("Im Laden", "Alle frisch gemacht."); var l := sortiment(); var a := angebot(); var erst := moped if moped in l else ""
 	for id: String in l:
 		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var pr := int(a.preis) if a.get("id", "") == id else int(Wirt.moped_neu(id)); var p := _posten("moped", b.name, "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(pr) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= pr else Stil.TEXT2
 		if hat: p.marke = "Gehört dir"
@@ -148,12 +148,12 @@ func _gekauft(id: String, k: int, w: int, f: Dictionary, t: String, g: Dictionar
 		Game.state.bikes.erase(t); Game.state.owned.erase(t); if Game.state.get("looks") is Dictionary: Game.state.looks.erase(t)
 		if jobs and jobs.get("markt"): for q: String in jobs.markt.fach().zustand.keys(): if q.begins_with(t + "/") or q == "moped/" + t: jobs.markt.fach().zustand.erase(q)
 	else: eco.wechseln(id)
-	Game.save(); tausch = ""; _melde("Glückwunsch! Die %s gehört jetzt dir." % _name(id), "kasse"); moped = id; _reiter.setze(3, false); _seite("Anmelden")
+	Game.save(); tausch = ""; _melde("Die %s gehört jetzt dir." % _name(id), "kasse"); moped = id; _reiter.setze(3, false); _seite("Anmelden")
 
 # ------------------------------------------------------------------ Gebrauchte
 func _s_gebraucht() -> void:
-	_titel("Hinterm Laden", "Günstiger, aber mit Geschichte. Jeden Tag stehen andere hier."); var l := gebrauchte()
-	if l.is_empty(): _ll.add_child(Stil.label("Heute steht hier nichts, was du nicht schon hast. Wracks und Scheunenfunde gibt es im Handy unter Markt.", "text", Stil.TEXT2, true)); _knopf(_ll, "Markt im Handy öffnen", "normal", func() -> void: ui.open_phone("markt"), "handy"); var ich := str(Game.state.current); _stelle_hin(ich, Game.state.bikes[ich]); _rv.add_child(Stil.label("Tipp vom Händler", "titel2")); _rv.add_child(Stil.label("Ein gutes Gebrauchtes ist besser als ein schlechtes Neues. Und ein schlechtes Gebrauchtes ist ein Hobby.", "text", Stil.TEXT2, true)); return
+	_titel("Hinterm Laden", "Günstiger, aber gebraucht. Jeden Tag stehen andere hier."); var l := gebrauchte()
+	if l.is_empty(): _ll.add_child(Stil.label("Heute steht hier nichts, was du nicht schon hast. Wracks und Scheunenfunde gibt es im Handy unter Markt.", "text", Stil.TEXT2, true)); _knopf(_ll, "Markt im Handy öffnen", "normal", func() -> void: ui.open_phone("markt"), "handy"); var ich := str(Game.state.current); _stelle_hin(ich, Game.state.bikes[ich]); _rv.add_child(Stil.label("Tipp vom Händler", "titel2")); _rv.add_child(Stil.label("Schau dir den Zustand an, bevor du kaufst.", "text", Stil.TEXT2, true)); return
 	for g: Dictionary in l: var p := _posten("", _name(g.id), "%s · %s km" % [g.farbname, Stil.tausender(int(g.km))], Stil.geld(int(g.preis))); p.farbe = Color(g.farbe); p.marke = "%d %%" % roundi(g.zustand * 100); p.marke_farbe = Stil.status(g.zustand); p.focus_entered.connect(_gebraucht.bind(g)); p.pressed.connect(_nach_rechts)
 	_gebraucht(l[0])
 func _gebraucht(g: Dictionary) -> void:
@@ -170,7 +170,7 @@ func _s_verkaufen() -> void:
 func _wert(id: String) -> int: return int(jobs.markt.preis_moped(id)) if jobs and jobs.get("markt") else 0
 func _verkauf(id: String) -> void:
 	B.leeren(_rv); B.leeren(_ru); moped = id; _stelle_hin(id, Game.state.bikes[id]); _rv.add_child(Stil.label(_name(id), "titel2")); var st := Dyno.stats(Game.state.bikes[id]); _rv.add_child(T2.zeile("Leistung", Stil.komma(st.ps) + " PS")); _rv.add_child(T2.zeile("Spitze", "%d km/h" % roundi(st.vmax))); _rv.add_child(T2.zeile("Eigene Teile", str((Game.state.owned.get(id, {}) as Dictionary).size()))); _rv.add_child(B.trenner()); _rv.add_child(T2.zeile("Der Händler zahlt", Stil.geld(_wert(id)), Stil.AKZENT)); _rv.add_child(Stil.label("Weg ist weg: Teile, Looks und Papiere gehen mit.", "hinweis", null, true))
-	var letzte: bool = Game.state.bikes.size() < 2; var drauf := id == str(Game.state.current); var orig: bool = Game.ist_original(id); var a := _knopf(_ru, "Verkaufen", "gefahr", func() -> void: ui.frage("%s verkaufen?" % _name(id), "Du bekommst %s. Das lässt sich nicht rückgängig machen." % Stil.geld(_wert(id)), [["Verkaufen", "gefahr", func() -> void: _melde("Verkauft. Mach's gut, altes Haus." if jobs.markt.sell_bike(id) else "Das ging nicht.", "kasse"); _seite("Verkaufen")], ["Behalten", "normal", Callable()]]), "geld", Stil.geld(_wert(id))); a.disabled = letzte or drauf or orig
+	var letzte: bool = Game.state.bikes.size() < 2; var drauf := id == str(Game.state.current); var orig: bool = Game.ist_original(id); var a := _knopf(_ru, "Verkaufen", "gefahr", func() -> void: ui.frage("%s verkaufen?" % _name(id), "Du bekommst %s. Das lässt sich nicht rückgängig machen." % Stil.geld(_wert(id)), [["Verkaufen", "gefahr", func() -> void: _melde("Verkauft." if jobs.markt.sell_bike(id) else "Das ging nicht.", "kasse"); _seite("Verkaufen")], ["Behalten", "normal", Callable()]]), "geld", Stil.geld(_wert(id))); a.disabled = letzte or drauf or orig
 	if orig: _ru.add_child(Stil.label("Original von %s. Davon gibt es nur eins, das kauft kein Händler." % Game.original_von(id), "hinweis", null, true))
 	elif letzte or drauf: _ru.add_child(Stil.label("Das ist dein letztes Moped. Zu Fuß ist auch keine Lösung." if letzte else "Auf dem sitzt du gerade. Nimm in der Werkstatt erst ein anderes.", "hinweis", Stil.WARNUNG, true))
 	_knopf(_ru, "Lieber umbauen", "normal", func() -> void: ui.oeffne("garage", {moped = id}), "werkzeug")

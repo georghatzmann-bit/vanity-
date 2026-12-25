@@ -58,7 +58,6 @@ func b_ziel() -> void:
 	m.lauf.tor_i = s.tore.size() - 1; for x: Node in m.lauf._tore: x.queue_free()
 	m.lauf._tore.clear(); m.lauf._tor_bauen(); var i: int = s.tore[-1].i; m.lauf._i = i - 12; await fahre(s.pts, i - 12, i - 6, 8.0); voll(); m.anzeige.zwischen(83.4, -.42, ""); fest(9.0, 9.0, .6); kam(4.4, 1.7, .4, 9.0); await foto("tor_ziel", 6); m.abort()
 func b_kerze() -> void:
-	stunde(12.0); var o: Vector2 = m.kerzen.orte[3]; setze(o + Vector2(3.2, 2.2), Vector2(-.8, -.55).normalized(), 0.0); await takt(26); kam(2.6, 1.5, .8, 3.0); await foto("kerze", 6)
 func b_ergebnis() -> void:
 	stunde(16.0); frei(); m.anzeige.set_process(false); var s: Dictionary = m.Kurse.strecke("panorama"); setze(s.pts[20], s.dir, 9.0); await takt(6); m.anzeige.ergebnis({ok = true, titel = "Panorama-Runde", text = "Gold: 1:16,67", medaille = 3, geld = 150, rekord = true, best = 76.67, neu = "Heimsheim komplett"}); m.anzeige._b.erg_t = 1.2; m.anzeige._b.queue_redraw(); kam(4.4, 1.7, .4, 9.0); await foto("ergebnis", 12)
 func b_nacht() -> void:

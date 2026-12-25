@@ -10,6 +10,10 @@ void fragment() {
 		// Metallplaettchen: nur aus der Naehe einzeln sichtbar, sonst Farbkipp zum Rand
 		vec3 q = ort * 420.0; vec2 u = abs(wn.y) > 0.6 ? q.xz : (abs(wn.x) > 0.5 ? q.zy : q.xy); float px = length(fwidth(u)); float nah = 1.0 - smoothstep(0.3, 1.5, px); vec3 h = a_h3(floor(u));
 		a *= mix(1.0, 0.66 + 0.58 * ndv, l.w); a *= 1.0 + l.w * nah * (h.z - 0.5) * 0.55; me = l.w * 0.55; r = mix(0.42, 0.33, l.w);
+	} else if (m == 20) {                                  // Fuge: 5 mm schmal. Wird sie duenner als ein Bildpunkt, nimmt sie nur ihren Anteil ein, statt als gestrichelte Linie zu flimmern
+		float px = max(length(dFdx(ort)), length(dFdy(ort))); float deck = clamp(0.0045 / max(px, 0.0001), 0.12, 1.0);
+		if (UV2.y < 0.5) { vec4 l = LACK[clamp(int(dat.x + 0.5), 0, 23)]; a = mix(l.rgb * 0.55, a, deck); r = mix(0.45, r, deck); }
+	} else if (m == 5 || m == 6) { a *= mix(0.80, 0.52, zuf) * (0.65 + 0.35 * ao); r = max(r, 0.30); me *= 0.85;      // Felgen: Bremsstaub, matter als Chrom
 	} else if (m == 18) {
 		float i = floor(dat.y + 0.5); vec2 c = vec2(mod(i, 6.0), floor(i / 6.0)); a = texture(kennz, (c + clamp(UV, 0.004, 0.996)) / vec2(6.0, 15.0)).rgb * 0.86;
 		if (an(1) && ort.z > 0.0) em = a * 0.35;

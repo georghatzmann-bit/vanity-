@@ -37,6 +37,9 @@ func neu(ruf := 0, geld := 150) -> void:
 	j = load("res://scripts/jobs/jobs.gd").new(); j.set_physics_process(false); root.add_child(j); j.z().ruf = ruf; j.build(null); j._pruefe_stand(); toasts.clear()
 	for k in ["wetten"]: if j.get(k): j.get(k).set_physics_process(false)
 
+## Umbau, der auf dem Hinterrad bleiben kann (Serie schafft nur einen Hopser, dann gibt es keine Wheelie-Wette)
+func stark() -> void: g.state.bikes["s51"].parts.merge({zylinder = "zyl_70", ritzel = "rit_13", auspuff = "aus_reso", vergaser = "ver_21"}, true); p.setup(g.config())
+
 # --- Fahren: Puppe entlang einer Linie bewegen, dabei den Takt laufen lassen
 func setze(q: Vector2, d: Vector2, v: float) -> void:
 	p.global_position = Vector3(q.x, geo.height(q.x, q.y), q.y); p.rotation.y = atan2(-d.x, -d.y); p.st.speed = v; p.st.velocity = Vector3(d.x * v, 0, d.y * v); p.st.contact_r = true; p.st.contact_f = true
@@ -200,7 +203,7 @@ func t_ziele() -> void:
 				j.takt(.2); var c: Dictionary = j.current; schritte += 1; if c.ziel == alt and k > 0: schlecht.append("%s Halt %d Ziel springt nicht weiter" % [a, k])
 				alt = c.ziel; if c.ziel_name == "" or c.ziel.distance_to(ziel()) > .5: schlecht.append("%s Halt %d ohne Ziel" % [a, k])
 				if (c.strecke as PackedVector2Array).size() < 2 or not Strecke.route(ort(), c.ziel).ok or (c.strecke as PackedVector2Array)[-1].distance_to(c.ziel) > 1.0: schlecht.append("%s Halt %d ohne Weg" % [a, k])
-				if get_nodes_in_group("weltmarken").size() <= int(vor.marken): schlecht.append("%s Halt %d ohne Lichtsaeule" % [a, k])
+				if get_nodes_in_group("weltmarken").size() <= int(vor.marken): schlecht.append("%s Halt %d ohne Zielpunkt" % [a, k])
 				if k == bis: break
 				var i0 := int(j.z().lauf.i); setze(ziel(), Vector2.RIGHT, 0.0); warte(14.0, func() -> bool: return j.z().lauf.is_empty() or int(j.z().lauf.i) > i0); if not j.z().lauf.is_empty() and int(j.z().lauf.i) == i0: break
 			if j.z().lauf.is_empty(): break
@@ -210,7 +213,7 @@ func t_ziele() -> void:
 	ok("%d Auftragsarten, %d Halte: Ziel, Weg, Lichtsaeule, Abbruch umsonst" % [arten, schritte], schlecht.is_empty(), "" if schlecht.is_empty() else str(schlecht.slice(0, 6)))
 	schlecht = []
 	for id: String in j.wetten.PLAETZE:
-		neu(1600, 3000); var w: Node = j.wetten; setze(w.PLAETZE[id].von + Vector2(12, 0), Vector2.RIGHT, 0.0); j.takt(DT); var los: bool = w.start(id, 1); j.takt(.2); var d: Dictionary = w.hud(); if not los: schlecht.append("%s startet nicht: %s" % [id, str(toasts.slice(-1))]); continue
+		neu(1600, 3000); stark(); var w: Node = j.wetten; setze(w.PLAETZE[id].von + Vector2(12, 0), Vector2.RIGHT, 0.0); j.takt(DT); var los: bool = w.start(id, 1); j.takt(.2); var d: Dictionary = w.hud(); if not los: schlecht.append("%s startet nicht: %s" % [id, str(toasts.slice(-1))]); continue
 		if d.ziel == Vector2.INF or d.ziel_name == "" or not Strecke.route(ort(), d.ziel).ok: schlecht.append(id + " ohne Ziel")
 		setze(w._startplatz(id, 1.0) if w.PLAETZE[id].art == "rennen" else w.PLAETZE[id].von, w._richtung(id), 0.0); warte(8.0); w.abbrechen(); warte(.5); await spuren(); if int(g.state.money) != 3000 or w.laeuft or not w.hud().is_empty() or w.get("_ampel") != null and is_instance_valid(w._ampel): schlecht.append("%s Abbruch: %d €" % [id, int(g.state.money)])
 	ok("Wetten: Ziel da, Abbruch ohne Verlust", schlecht.is_empty(), "" if schlecht.is_empty() else str(schlecht))
@@ -321,11 +324,11 @@ func t_markt() -> void:
 
 func t_wetten() -> void:
 	for id: String in j.wetten.PLAETZE:
-		neu(500, 3000); var w: Node = j.wetten; var o: Dictionary = {}; for q in w.orte(): if q.id == id: o = q
+		neu(500, 3000); stark(); var w: Node = j.wetten; var o: Dictionary = {}; for q in w.orte(): if q.id == id: o = q
 		var pf: PackedVector2Array = w.pfad(id); var s := Strecke.naechste(o.ort, 40.0); ok(id + ": Platz erreichbar", not s.is_empty() and not Strecke.im_haus(o.ort) and (o.art == "donut" or pf.size() * 2.0 > w.PLAETZE[id].laenge), "%s, %s, Einsatz %s, Strecke %d m" % [o.name, o.ziel_text, str(o.einsaetze), pf.size() * 2])
 		setze(o.ort, Vector2.RIGHT, 0.0); j.takt(.5); ok(id + ": Zone", w._zone == id); var v := int(g.state.money); j.aktion(); j.takt(DT); ok(id + ": gestartet", w.laeuft)
 		for lauf in 2:                                           # erst gewinnen, dann verlieren
-			if lauf == 1: neu(500, 3000); w = j.wetten; v = int(g.state.money); setze(o.ort, Vector2.RIGHT, 0.0); w.start(id, 2)
+			if lauf == 1: neu(500, 3000); stark(); w = j.wetten; v = int(g.state.money); setze(o.ort, Vector2.RIGHT, 0.0); w.start(id, 2)
 			match str(o.art):
 				"rennen":
 					var d: Vector2 = w._richtung(id); setze(w._startplatz(id, 1.0), d, 0.0); var t := 0.0; while w.laeuft and w._r.phase != "fahrt" and t < 12.0: j.takt(DT); t += DT
@@ -357,7 +360,9 @@ func t_tages() -> void:
 	for q: Dictionary in l: t.melde(q.id, 1.0 if q.id in ["wurf"] else (4.0 if q.id == "foto" else q.ziel)); if q.id in ["wurf", "foto"]: for i in int(q.ziel): t.melde(q.id, 5.0)
 	ok("alle fertig + Bonus", t.liste().all(func(q: Dictionary): return q.fertig) and t.serie == 1 and int(g.state.money) > 0, "%d €" % int(g.state.money)); j._neuer_tag(); ok("neuer Tag, neue Aufgaben, Serie bleibt", t.serie == 1 and not t.liste()[0].fertig); j._neuer_tag(); ok("verpasst: Serie weg", t.serie == 0)
 	var alle := {}
-	for tag in 200: j.z().tag = 1000 + tag; j.z().ruf = (tag % 5) * 900; t._neu(); for q: Dictionary in t.liste(): alle[q.id] = q.text; if "%" in q.text: ok("Text", false, q.text)
+	for tag in 200:
+		if tag == 100: stark()                                   # Wheelie-Aufgaben gibt es erst, wenn das Moped oben bleiben kann
+		j.z().tag = 1000 + tag; j.z().ruf = (tag % 5) * 900; t._neu(); for q: Dictionary in t.liste(): alle[q.id] = q.text; if "%" in q.text: ok("Text", false, q.text)
 	ok("ganzer Topf wird benutzt", alle.size() == t.POOL.size(), "%d von %d" % [alle.size(), t.POOL.size()])
 
 func t_betrieb() -> void:
@@ -370,7 +375,7 @@ func t_spaet() -> void:
 	neu(200, 300); var s: Node = j.spaet; ok("am Anfang unbekannt", not s.entdeckt() and j.board().all(func(o: Dictionary): return o.crew == "")); ok("Trinkgeld erst, wenn man sich kennt", not s.trinkgeld("toni", 10))
 	var gesagt := []; var ohr := func(w: String, t: String, _s: String): if "Unbekannt" in w: gesagt.append([w, t])
 	ev.toast.connect(ohr)
-	j.konto.buche(480, "Test"); warte(8.0); ok("unter 500 € noch kein Tipp", not s.entdeckt() and gesagt.is_empty()); j.konto.buche(40, "Test"); warte(2.0); setze(ort(), Vector2.RIGHT, 14.0); for i in 300: j.takt(DT)
+	j.konto.buche(180, "Test"); warte(8.0); ok("unter 200 € noch kein Tipp", not s.entdeckt() and gesagt.is_empty()); j.konto.buche(40, "Test"); warte(2.0); setze(ort(), Vector2.RIGHT, 14.0); for i in 300: j.takt(DT)
 	ok("Tipp wartet, bis du langsam bist", gesagt.is_empty()); warte(25.0); ok("Nachricht von Unbekannt, genau einmal", s.entdeckt() and gesagt.size() == 1 and "hup zweimal" in gesagt[0][1] and s.fach().nachricht and not s.nachricht()); ev.toast.disconnect(ohr)
 	g.settings.tipps = "aus"; neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipps aus: keine Nachricht", not s.entdeckt()); g.settings.tipps = "selten"
 	neu(200, 300); s = j.spaet; s.panne({}); warte(25.0); ok("Tipp auch nach der ersten Panne", s.entdeckt()); neu(200, 300); s = j.spaet; s.entdecken(); s.panne({}); warte(25.0); ok("Selbst gefunden: keine Nachricht mehr", not s.fach().get("nachricht", false) and not s.nachricht())
@@ -476,6 +481,7 @@ func t_wirtschaft() -> void:
 ## Annahmen: 60 % der Zeit wird verdient · alle 25 min etwas Kleines, alle 3 h etwas Grosses kaputt, halb selbst, halb in der Werkstatt · Streife "locker": illegal 1,1 Kontrollen je Stunde, legal 0,25 (nur Tempo)
 func _netto(z: Array) -> void:
 	var Z: GDScript = load("res://scripts/law/zulassung.gd"); var B: GDScript = load("res://scripts/law/bussgeld.gd"); var V: GDScript = load("res://scripts/bike/verschleiss.gd") if ResourceLoader.exists("res://scripts/bike/verschleiss.gd") else null
+	var netto := []
 	print("   Je Spielstunde in Euro (legal | illegal): Einnahmen, dann Papiere, Bussgeld, Reparatur und was uebrig bleibt; dazu: so lange arbeitet man fuer ein mittleres Teil dieser Stufe")
 	for lv in 5:
 		var q: Dictionary = z[lv]; neu([10, 150, 700, 2000, 4000][lv], 9000); var c: Dictionary = g.state.bikes.s51; var neue := 0.0; var n := 0
@@ -499,7 +505,14 @@ func _netto(z: Array) -> void:
 		var ein_l: float = 36.0 * (q.Lieferung * .42 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * .06 + q.Schrott * .10 + q.Crew * .16) + q.Tagesaufgaben * 1.25 * .6 + W.rate(lv + 1) * 3.0 * float(lv >= 1); var ein_i: float = 36.0 * (q.Lieferung / 1.15 * .26 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * 1.5 * .16 + q.Schrott * .10 + q.Crew * .22) + q.Tagesaufgaben * 1.25 * .6
 		var nl := ein_l - stunde_papier - bl - rep; var ni := ein_i - bi - rep
 		print("   %d %-20s ein %5.0f | %5.0f   Papiere %4.0f | 0   Bussgeld %4.0f | %4.0f   Reparatur %4.0f   bleibt %5.0f | %5.0f   Teil %5d € = %s h" % [lv + 1, W.STUFEN[lv].name, ein_l, ein_i, stunde_papier, bl, bi, rep, nl, ni, mitte, W.komma(mitte / nl)])
+		netto.append(nl)
 		ok("Stufe %d: legal und illegal lohnen sich beide" % (lv + 1), ni > nl * .72 and ni < nl * 1.2, "illegal bringt %d %% von legal" % roundi(ni / nl * 100.0)); ok("Stufe %d: Kosten fressen den Lohn nicht auf" % (lv + 1), nl > ein_l * .7 and ni > ein_i * .6, "%d %% | %d %% bleiben" % [roundi(nl / ein_l * 100.0), roundi(ni / ein_i * 100.0)])
+	var schnell := []; var zeile := []
+	for id: String in ALT: var s: int = clampi(int(W.teil(id).level), 1, 5) - 1; var h: float = W.teil_neu(id) / netto[s]; var h0: float = ALT[id] / float(ALT_NETTO[s]); zeile.append("%s %s->%s" % [id, W.komma(h0), W.komma(h)]); if h < h0 * 1.05: schnell.append(id)
+	ok("Kein teures Teil ist schneller verdient als in 0.2", schnell.is_empty(), "%s   Stunden 0.2->jetzt: %s" % [schnell, ", ".join(zeile)])
+## Preise der teuersten Teile und was in 0.2 je Spielstunde uebrig blieb (legal, je Ruf-Stufe), gemessen mit genau dieser Pruefung
+const ALT := {zyl_125gp = 9400, ext_turbo2 = 7200, zyl_125 = 5200, ext_nitro2 = 4600, get_6 = 3600, ext_turbo = 3400, zyl_110 = 3300, aus_gp = 2700, ext_nitro = 2400, geh_cnc = 2300, aus_doppel = 1950, get_5r = 1900, aus_titan = 1480, zyl_90 = 1450, gab_usd = 1400, ver_32 = 1290, kup_carbon = 1290, kw_renn = 1250, bre_race = 1150, gab_sgas = 1100, fel_gold = 980, zyl_70r = 860}
+const ALT_NETTO := [1898, 2311, 2854, 3576, 4406]
 
 func _loese(o: Dictionary, l: Dictionary) -> void:
 	j.kunden.fach().liste.map(func(q): if q.id != o.id and q.status == "an": q.status = "offen"); j.kunden.annehmen(o.id)
@@ -508,23 +521,28 @@ func _loese(o: Dictionary, l: Dictionary) -> void:
 		"look": for q: Dictionary in l.ziele: _look(o.id, l, q)
 		"reparatur": j.kunden.pruefen(o.id, l.verdacht[0]); j.kunden.pruefen(o.id, l.defekt); j.kunden.tauschen(o.id, l.defekt)
 
-## Durchschnittsspieler: zu 60 % der Zeit wird Geld verdient, sonst gefahren, gequatscht, geschraubt. Wann ist was bezahlbar?
+## Durchschnittsspieler: zu 60 % der Zeit wird Geld verdient, sonst gefahren, gequatscht, geschraubt, Quatsch gemacht. Wann ist was bezahlbar?
+## Dazu kommen die Trinkgelder fuers Rumfahren (career/economy.gd): Tricks mit 350 Punkten je Minute, 25 km je Stunde, die Meilensteine ueber 15 Stunden verteilt. Ab geht, was Papiere, Strafen und Reparaturen kosten (siehe _netto).
+const START_MIN := 4.0                    ## Minuten am Anfang, in denen man nur fahren lernt
 func _karriere() -> void:
-	neu(0, 150); seed(7); var t := 0.0; var marke := {}; var ausg := 0.0; var teile: Array = W.teile().filter(func(q: Dictionary): return W.passt(q, "s51") and int(q.get("price", 0)) > 0); teile.sort_custom(func(a: Dictionary, b: Dictionary): return int(a.price) < int(b.price))
+	var Eco: GDScript = load("res://scripts/career/economy.gd"); var Pak: GDScript = load("res://dev/umbauten.gd"); var anfang := float(g.new_state().money)
+	neu(0, int(anfang)); seed(7); var t := START_MIN; var marke := {}; var teile: Array = W.teile().filter(func(q: Dictionary): return W.passt(q, "s51") and int(q.get("price", 0)) > 0)
 	var slots := {}; for q: Dictionary in teile: slots[q.slot] = maxi(int(slots.get(q.slot, 0)), int(q.price))
 	var ende := 0; for s in slots: ende += slots[s]
-	var zweites := 99999; for b: String in g.catalog.bikes: if int(g.catalog.bikes[b].price) > 0: zweites = mini(zweites, int(g.catalog.bikes[b].price))
-	var geld := 150.0; var verdient := 0.0; var k := 0; var tages := 0.0
+	var ohne := {}; var umbau := 0; for i: String in Pak.paket("s51", "vollgas"): umbau += int(W.teil(i).price); ohne[W.teil(i).slot] = true
+	for s: String in slots: if not ohne.has(s) and not s in ["extra", "gepaeck", "hupe"]: var l: Array = teile.filter(func(q: Dictionary): return q.slot == s).map(func(q: Dictionary): return int(q.price)); l.sort(); umbau += int(l[l.size() / 2])          # Optik: je Stelle etwas aus der Mitte
+	var mopeds := 0; var zweites := 99999; for b: String in g.catalog.bikes: var p_ := int(g.catalog.bikes[b].price); mopeds += p_; if p_ > 0: zweites = mini(zweites, p_)
+	var ziele := 0.0; for q: Array in Eco.ZIELE.values(): ziele += float(q[4])
+	var geld := anfang; var verdient := 0.0; var k := 0; var tages := 0.0; var nebenbei := 0.0
 	for tag in 6: j.z().tag = tag + 1; j.tagesauftrag._neu(); tages += j.tagesauftrag.liste().reduce(func(a: float, q: Dictionary): return a + q.lohn, 0.0) / 6.0 / W.rate(1)
-	while t < 60.0 * 60.0 and verdient < ende + 12000.0:
+	while t < 60.0 * 90.0 and verdient < maxf(ende, mopeds) + 500.0:
 		k += 1; j.z().tag = 1 + int(t / 48.0); g.state.hour = [10.0, 13.0, 16.0, 20.0][k % 4]; var l: Array = j.board().filter(func(o: Dictionary): return o.dabei); var o: Dictionary = l[(k * 7) % l.size()]; if k <= 2: o = l.reduce(func(a: Dictionary, b: Dictionary): return a if a.km <= b.km else b)      # am Anfang nimmt man den kurzen Weg
-		var q := .45 if randf() < .2 else 1.0; var s: int = 3 if q < 1.0 else (5 if randf() < .55 else 4); var min_ := (float(o.km) * 1000.0 / 10.4 + 52.0 + int(o.halte) * 6.0) / 60.0
-		var lohn := float(o.lohn) * (float([0, .55, .78, .92, 1.0, 1.0][s]) + float(W.TRINK[s]) + .2); t += min_ / .6; lohn += tages * .6 * W.rate(j.level) * min_ / .6 / 48.0 + (float(o.lohn) * .5 if k <= 2 else 0.0)      # dazu 60 % der Tagesaufgaben und der Einstand
+		var q := .45 if randf() < .2 else 1.0; var s: int = 3 if q < 1.0 else (5 if randf() < .55 else 4); var min_ := (float(o.km) * 1000.0 / 10.4 + 52.0 + int(o.halte) * 6.0) / 60.0; var m_ := min_ / .6
+		var lohn := float(o.lohn) * (float([0, .55, .78, .92, 1.0, 1.0][s]) + float(W.TRINK[s]) + .2); t += m_; lohn += tages * .6 * W.rate(j.level) * m_ / 48.0 + (float(o.lohn) * .5 if k <= 2 else 0.0)      # dazu 60 % der Tagesaufgaben und der Einstand
+		var neben: float = minf(Eco.MINUTE_MAX[j.level - 1], 350.0 * Eco.PUNKT_GELD) * m_ * .4 + 25.0 / 60.0 * Eco.KM_GELD * m_ + (ziele / 900.0 * m_ if t < 900.0 else 0.0); nebenbei += neben; lohn = lohn * (.85 if t > 40.0 else 1.0) + neben
 		geld += lohn; verdient += lohn; j.z().ruf = j.ruf + roundi((s - 2) * 8 * (.85 + .15 * int(o.schwer)) * (.8 + .2 * j.level))
-		if not marke.has("teil") and geld >= 150.0 + 90.0: marke.teil = t
-		if not marke.has("sport") and verdient >= 600.0: marke.sport = t
-		if not marke.has("moped") and geld >= zweites + 350.0: marke.moped = t
-		if not marke.has("st%d" % j.level): marke["st%d" % j.level] = t
-		if not marke.has("ende") and verdient >= ende: marke.ende = t
-	print("   Karriere: erstes Teil (90 €) nach %s min · 600 € verdient nach %s min · zweites Moped (%d €) + kleine Teile nach %s min · Ruf 2/3/4/5 nach %s/%s/%s/%s min · S51 komplett Endausbau (%d €) nach %s Std" % [W.komma(marke.get("teil", 0)), W.komma(marke.get("sport", 0)), zweites, W.komma(marke.get("moped", 0)), W.komma(marke.get("st2", 0), 0), W.komma(marke.get("st3", 0), 0), W.komma(marke.get("st4", 0), 0), W.komma(marke.get("st5", 0), 0), ende, W.komma(marke.get("ende", 0.0) / 60.0)])
-	ok("erste Teile nach etwa 5 min", marke.get("teil", 99.0) > 1.5 and marke.get("teil", 99.0) < 8.0); ok("zweites Moped nach 40 bis 60 min", marke.get("moped", 999.0) > 35.0 and marke.get("moped", 999.0) < 65.0); ok("Endausbau nach vielen Stunden", marke.get("ende", 9999.0) > 60.0 * 8.0)
+		for z: Array in [["teil", geld >= 90.0], ["sport", verdient >= 600.0], ["moped", geld >= zweites + 350.0], ["umbau", verdient >= umbau], ["st%d" % j.level, true], ["ende", verdient >= ende], ["alle", verdient >= mopeds]]: if z[1] and not marke.has(z[0]): marke[z[0]] = t
+	print("   Karriere mit %d € Startgeld (Std = Spielstunden, alles bleibt nach Kosten uebrig, davon nebenbei ohne Jobs: %d %%)" % [roundi(anfang), roundi(nebenbei / verdient * 100.0)])
+	print("     erstes Teil (90 €) nach %s min · 600 € verdient nach %s min · zweites Moped (%d €) + kleine Teile nach %s Std · Ruf 2/3/4/5 nach %s/%s/%s/%s min" % [W.komma(marke.get("teil", 0)), W.komma(marke.get("sport", 0)), zweites, W.komma(marke.get("moped", 0) / 60.0), W.komma(marke.get("st2", 0), 0), W.komma(marke.get("st3", 0), 0), W.komma(marke.get("st4", 0), 0), W.komma(marke.get("st5", 0), 0)])
+	print("     voller Umbau einer S51 (%d €) nach %s Std · von jeder Stelle das Teuerste (%d €) nach %s Std · alle Mopeds (%d €) nach %s Std" % [umbau, W.komma(marke.get("umbau", 0) / 60.0), ende, W.komma(marke.get("ende", 0) / 60.0), mopeds, W.komma(marke.get("alle", 0) / 60.0)])
+	ok("erstes Teil nach 10 bis 15 min", marke.get("teil", 99.0) > 9.0 and marke.get("teil", 99.0) < 15.5); ok("voller Umbau der S51 (groesster Motor) nach 8 bis 9,5 Stunden, in 0.2 waren es 7,2", marke.get("umbau", 9999.0) > 60.0 * 7.9 and marke.get("umbau", 9999.0) < 60.0 * 9.5); ok("von jeder Stelle das Teuerste dauert laenger als in 0.2 (13,5)", marke.get("ende", 9999.0) > 60.0 * 13.5); ok("alle Mopeds brauchen viele Abende", marke.get("alle", 9999.0) > 60.0 * 15.0)

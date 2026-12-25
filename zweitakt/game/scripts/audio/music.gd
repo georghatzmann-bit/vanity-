@@ -90,7 +90,7 @@ func _update_track(fast := false) -> void:
 	_a = 1 - _a; var f := "res://assets/audio/musik/%s.ogg" % TRACKS[t].file; var p := _p[_a]
 	if not ResourceLoader.exists(f): return
 	var s := load(f); if s is AudioStreamOggVorbis: s.loop = true
-	p.stream = s; p.play(); _want[_a] = 1.0; _fade[_a] = 0.0
+	p.stream = s; p.volume_db = -66.0; p.play(); _want[_a] = 1.0; _fade[_a] = 0.0
 
 func _process(dt: float) -> void:
 	var ts := maxf(Engine.time_scale, .05); dt = minf(dt / ts, .1)
@@ -102,7 +102,7 @@ func _process(dt: float) -> void:
 		_fade[i] = move_toward(_fade[i], _want[i], dt * _fspeed)
 		if _p[i].playing:
 			if _fade[i] <= .001 and _want[i] == 0.0: _p[i].stop()
-			else: _p[i].volume_db = linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)) + float(TRACKS[current].db if i == _a and TRACKS.has(current) else 0.0)
+			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)) + float(TRACKS[current].db if i == _a and TRACKS.has(current) else 0.0))
 	# Intensitaet: im Stand gedaempft im Hintergrund, bei Tempo, Wheelie und Verfolgung offen
 	var x := 1.0
 	if mode == "fahrt" and current != "werkstatt" and is_instance_valid(Game.player):

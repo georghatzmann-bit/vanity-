@@ -12,7 +12,7 @@ const WERT := 1.12                         ## Minutenloehne-Aufschlag auf alle F
 const DINGE := [
 	["Verrosteter Auspuff", 2.0, "auspuff__stock", 1.0], ["Alter Zylinder", 2.5, "zylinder__stock", 1.0], ["Krummer Lenker", 1.6, "lenker__stock", 1.0], ["Felge mit Moos", 2.3, "felgen__stock__h", 1.0], ["Sitzbank mit Mausnest", 1.6, "sitzbank__stock", 1.0],
 	["Scheinwerfer ohne Glas", 1.8, "scheinwerfer__stock", 1.0], ["Federbein", 1.8, "daempfer__stock", 1.0], ["Alu-Felge, fast rund", 3.0, "felgen__alu__h", 1.0], ["Resonanzauspuff mit Loch", 2.9, "auspuff__resonanz", 1.0], ["Vergaser aus dem Bach", 2.4, "vergaser__21", 1.0], ["Reifen, einer von vieren", 1.4, "reifen__gelaende__h", 1.0], ["Kotflügel mit Beule", 1.6, "kotfluegel__stock__h", 1.0]]
-const SPRUCH := ["Ab in den Rucksack!", "Des isch no gut!", "Einer wirft's weg, einer verdient dran.", "Rost ist auch eine Farbe.", "Das hat mal jemand geliebt."]
+const SPRUCH := ["Eingepackt.", "Des isch no gut!", "Dafür gibt es noch was.", "Rostig, aber ganz.", "Liegt hier wohl schon länger."]
 const TIPP := {track = "am Feldweg", service = "auf einem Hof oder Parkplatz", residential = "in einer Wohnstraße", tertiary = "am Straßenrand", secondary = "an der Hauptstraße", living_street = "in einer Spielstraße"}
 ## Hier wird reihum etwas abgestellt (Mitte der Suchgegend)
 const ECKEN := {"am Schwalbenweg": Vector2(-500, 1250), "im Gewerbegebiet an der Römerstraße": Vector2(600, -1150), "am Mittelberg": Vector2(-150, -650), "bei der Stadthalle": Vector2(-520, 620), "am Weinberg": Vector2(-450, 1650), "rund um den Sportplatz": Vector2(560, 200),
@@ -71,7 +71,7 @@ func _nimm(i: int) -> void:
 		var r := RandomNumberGenerator.new(); r.seed = hash("schatz%d/%d" % [j.tag, i]); var b: String = Game.state.current; var l := W.teile().filter(func(p: Dictionary): return int(p.get("price", 0)) >= 60 and int(p.price) < W.rate(j.level) * 14.0 and int(p.get("level", 1)) <= j.level + 1 and W.passt(p, b) and not Game.state.owned.get(b, {}).has(p.id) and str(p.get("visual", "")) != "")
 		if l.size() > 0:
 			var p: Dictionary = l[r.randi() % l.size()]; var e: Dictionary = Game.state.owned.get(b, {}); e[p.id] = true; Game.state.owned[b] = e; if j.markt: j.markt._setz_zustand(b, p.id, r.randf_range(.22, .4))
-			Events.toast.emit("Schatz gefunden!", "%s! Ganz schön mitgenommen, aber es passt an dein Moped." % p.name, "epic"); Game.save(); j.melden(); return
+			Events.toast.emit("Schatz gefunden!", "%s. Gebraucht, passt aber an dein Moped." % p.name, "epic"); Game.save(); j.melden(); return
 	f.sack.append({name = d[0], wert = w}); Events.toast.emit(d[0], "%s Wert: %s. Verkauf ihn am Wertstoffhof." % [SPRUCH[randi() % SPRUCH.size()], W.geld(w)], "ok"); j.melden()
 
 func takt(dt: float, p: Node3D) -> void:
@@ -88,7 +88,7 @@ func takt(dt: float, p: Node3D) -> void:
 	for i in l.size(): if not l[i].weg and v < 5.5 and not p.st.crashed and hier.distance_to(Vector2(l[i].ort[0], l[i].ort[1])) < 3.4: _nimm(i); break
 	# Wertstoffhof
 	var h := hof_halt(); var e := hier.distance_to(h); var da: bool = e < 5.5 and v < 6.0
-	if e < 160.0 and not is_instance_valid(_hof) and not (fach().sack as Array).is_empty() and DisplayServer.get_name() != "headless": _hof = load("res://scripts/jobs/marker.gd").make("schrott", Color("#8fd0ff"), "Wertstoffhof"); add_child(_hof); _hof.global_position = Vector3(h.x, Strecke.hoehe(h), h.y)
+	if e < 160.0 and not is_instance_valid(_hof) and not (fach().sack as Array).is_empty() and DisplayServer.get_name() != "headless": _hof = load("res://scripts/jobs/marker.gd").make("schrott", Color("#8fd0ff"), "Wertstoffhof"); _hof.ziel = false; add_child(_hof); _hof.global_position = Vector3(h.x, Strecke.hoehe(h), h.y)
 	elif is_instance_valid(_hof) and (e > 200.0 or (fach().sack as Array).is_empty()): _hof.queue_free(); _hof = null
 	if da != _zone:
 		_zone = da; if da: Events.zone_entered.emit("schrottplatz", {name = "Wertstoffhof", titel = "Wertstoffhof", text = "Schrott abgeben: %s" % W.geld(wert()), aktion = "Abgeben", quelle = "jobs"})
@@ -112,7 +112,7 @@ func _hinlegen(q: Dictionary) -> Node3D:
 	var n := Node3D.new(); add_child(n); var o := Vector2(q.ort[0], q.ort[1]); n.global_position = Vector3(o.x, Strecke.hoehe(o), o.y); n.rotation.y = float(q.dreh); var d: Array = DINGE[int(q.id)]
 	var t := modell(str(d[2])); t.position.y += .045; n.add_child(t)
 	var hx := Strecke.hoehe(o + Vector2(.5, 0)) - Strecke.hoehe(o - Vector2(.5, 0)); var hz := Strecke.hoehe(o + Vector2(0, .5)) - Strecke.hoehe(o - Vector2(0, .5)); n.global_basis = Basis(Vector3(0, 0, 1), atan(hx)) * Basis(Vector3(1, 0, 0), -atan(hz)) * n.global_basis
-	var m: Node3D = load("res://scripts/jobs/marker.gd").make("fund", Color("#ffcf5a"), ""); m.radius = .9; m.set("saeule", false); m.kraft = .5; n.add_child(m); return n
+	return n
 
 ## Modellteil flach auf den Boden gelegt, Mitte im Ursprung
 static func modell(knoten: String) -> Node3D:

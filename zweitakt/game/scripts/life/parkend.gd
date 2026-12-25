@@ -15,18 +15,19 @@ var leben: Node = null
 var n := 0
 var ort: PackedVector3Array = []; var gier: PackedFloat32Array = []; var typ: PackedByteArray = []; var platz: PackedByteArray = []; var da: PackedByteArray = []; var bereit: PackedByteArray = []
 var alarm := {}                                ## Nr -> Restzeit
-var _werte: Array[PackedFloat32Array] = []; var _mm: Array = []; var _neu: Array = []; var _i := -1; var _pos := Vector3.ZERO; var _alt := Vector3(1e6, 0, 0); var _nah := {}; var _nahliste: PackedInt32Array = []; var _pool := {}; var _koerper := {}; var _stunde := 15.0; var _mal := 1.0; var _hup := 0.0; var _wackel := {}; var _erst := true
+var _werte: Array[PackedFloat32Array] = []; var _mm: Array = []; var _slot: PackedInt32Array = []; var _stuf: PackedByteArray = []; var _frei: Array = []; var _warte := {}; var _nl_neu: PackedInt32Array = []; var _holen: PackedInt32Array = []; var _i := -1; var _pos := Vector3.ZERO; var _alt := Vector3(1e6, 0, 0); var _nah := {}; var _nahliste: PackedInt32Array = []; var _pool := {}; var _koerper := {}; var _stunde := 15.0; var _mal := 1.0; var _hup := 0.0; var _wackel := {}; var _erst := true
 
 func setup(l: Node) -> void:
 	leben = l; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var pf := "res://baked/leben/parkend.bin"
 	if not FileAccess.file_exists(pf): return
-	var f := FileAccess.get_file_as_bytes(pf).to_float32_array(); n = f.size() / 5; ort.resize(n); gier.resize(n); typ.resize(n); platz.resize(n); da.resize(n); bereit.resize(n); _werte.resize(n)
+	var f := FileAccess.get_file_as_bytes(pf).to_float32_array(); n = f.size() / 5; ort.resize(n); gier.resize(n); typ.resize(n); platz.resize(n); da.resize(n); bereit.resize(n); _werte.resize(n); _slot.resize(n); _slot.fill(-1); _stuf.resize(n)
 	for i in n: ort[i] = Vector3(f[i * 5], 0, f[i * 5 + 1]); gier[i] = f[i * 5 + 2]; typ[i] = int(f[i * 5 + 3]); platz[i] = int(f[i * 5 + 4]); da[i] = 1 if _belegt(i) else 0
+	var viele := {}; for i in n: viele[typ[i]] = int(viele.get(typ[i], 0)) + 1
 	for a: String in ARTEN:
-		var m := Kat.viele(a); var e := []
+		var m := Kat.viele(a); var e := []; _frei.append([PackedInt32Array(), PackedInt32Array()])
 		for k: String in ["k1", "k2"]:
-			if not m.has(k): e.append(null); continue
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m[k]; mm.custom_aabb = AABB(Vector3(-2500, -200, -2500), Vector3(5000, 900, 5000))
+			if not m.has(k) or not leben.bilder: e.append(null); continue
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m[k]; mm.custom_aabb = AABB(Vector3(-2500, -200, -2500), Vector3(5000, 900, 5000)); mm.instance_count = maxi(1, int(viele.get(_mm.size(), 0))); mm.visible_instance_count = 0
 			var q := MultiMeshInstance3D.new(); q.multimesh = mm; q.name = a + "_" + k; q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == "k1" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q); e.append(mm)
 		_mm.append(e)
 
@@ -54,50 +55,74 @@ func _aufstellen(i: int) -> void:
 func lage(i: int) -> Transform3D:
 	var w := _werte[i]; return Transform3D(Basis(Vector3(w[0], w[4], w[8]), Vector3(w[1], w[5], w[9]), Vector3(w[2], w[6], w[10])), ort[i])
 
+## Jeder Wagen behaelt im Sammelbild seinen festen Platz, solange er seine Stufe behaelt (0 weg, 1 mittel, 2 fern, 3 nah = eigener Knoten). Frueher wurde alle 3 m alles neu
+## durchnummeriert: dann hielten FSR und Bewegungsunschaerfe Nachbarn fuer denselben Wagen in Bewegung und verwischten ganze Reihen.
 func stream(cam: Vector3) -> void:
 	if n == 0: return
-	if cam.distance_squared_to(_alt) > 6400.0: _erst = true; _i = -1
+	if not _warte.is_empty(): for i: int in _warte.keys(): _weiter(i)
+	if cam.distance_squared_to(_alt) > 6400.0: _erst = true; _i = -1; _holen.clear()
+	if not _holen.is_empty(): _nah_zeigen(_holen[-1]); _holen.remove_at(_holen.size() - 1)       # neue nahe Wagen einzeln, einer je Bild
 	if _i < 0:
 		if cam.distance_squared_to(_alt) < 9.0: return
-		_i = 0; _pos = cam; _alt = cam; _neu.clear(); _nahliste.clear()
-		for a in ARTEN: _neu.append([PackedFloat32Array(), PackedFloat32Array(), 0, 0])
-	var bis := n if _erst else mini(n, _i + JE_BILD); var stellen := 100000 if _erst else 24; var rf := R_FERN * _mal
+		_i = 0; _pos = cam; _alt = cam; _nl_neu.clear()
+	var bis := n if _erst else mini(n, _i + JE_BILD); var stellen := 100000 if _erst else 24; var rf := R_FERN * _mal; var bild: bool = leben.bilder
 	while _i < bis:
-		var i := _i; _i += 1
-		if da[i] == 0: continue
-		var dx := ort[i].x - _pos.x; var dz := ort[i].z - _pos.z; var d := dx * dx + dz * dz
-		if d > rf * rf: continue
-		if bereit[i] == 0:
-			_aufstellen(i); stellen -= 1
-			if stellen <= 0: bis = _i
-		if d < R_NAH * R_NAH: _nahliste.append(i); continue
-		var e: Array = _neu[typ[i]]; var k := 0 if d < R_MITTE * R_MITTE else 1; e[k].append_array(_werte[i]); e[2 + k] += 1
+		var i := _i; _i += 1; var s := 0
+		if da[i] != 0:
+			var dx := ort[i].x - _pos.x; var dz := ort[i].z - _pos.z; var d := dx * dx + dz * dz; var st := _stuf[i]
+			if d < (rf + (8.0 if st else 0.0)) * (rf + (8.0 if st else 0.0)):
+				if bereit[i] == 0:
+					_aufstellen(i); stellen -= 1
+					if stellen <= 0: bis = _i
+				s = 3 if d < pow(R_NAH + (4.0 if st == 3 else 0.0), 2.0) else (1 if d < pow(R_MITTE + (5.0 if st == 1 else 0.0), 2.0) else 2)
+		if s == 3: _nl_neu.append(i)
+		if s == _stuf[i] or not bild: continue
+		if s == 3:
+			if _erst or _stuf[i] == 0: _nah_zeigen(i)
+			elif not i in _holen: _holen.append(i)
+		else: _stelle(i, s)
 	if _i < n: return
-	var bild: bool = leben.bilder
-	if bild:                                                                                  # neue nahe Wagen einzeln bereitstellen (einer je Bild), erst dann alle zusammen umschalten
-		for i in _nahliste:
-			if _nah.has(i): continue
-			_nah_holen(i)
-			if not _erst: _nah[i].visible = false; return
-		for i in _nahliste: _nah[i].visible = true
-	_i = -1; _erst = false
-	if bild:
-		for a in ARTEN.size(): for k in 2:
-			var mm: MultiMesh = _mm[a][k]
-			if mm == null: continue
-			var z: int = _neu[a][2 + k]
-			if mm.instance_count != z: mm.instance_count = z
-			if z > 0: mm.buffer = _neu[a][k]
-	var soll := {}; for i in _nahliste: soll[i] = true
-	for i: int in _nah.keys():
-		if not soll.has(i): var f: Node3D = _nah[i]; f.visible = false; _pool[f.art].append(f); _nah.erase(i)
+	_i = -1; _erst = false; _nahliste = _nl_neu.duplicate()
+
+func _nah_zeigen(i: int) -> void:
+	if _stuf[i] == 3 or da[i] == 0 or not _erst and ort[i].distance_squared_to(_alt) > 3600.0: return
+	_stelle(i, 3); _nah_holen(i)
+## Wagen i auf Stufe s bringen. Der neue Platz wird zuerst unsichtbar an die richtige Stelle gesetzt, ein Bild spaeter gezeigt, noch ein Bild spaeter wird der alte leer:
+## so gibt es weder eine Luecke noch eine falsche Bewegung im Bild.
+func _stelle(i: int, s: int) -> void:
+	if _warte.has(i): _weiter(i); if _warte.has(i): _weiter(i)
+	var a := int(typ[i]); var st := _stuf[i]
+	if s == 2 and _mm[a][1] == null: s = 1
+	if st == s: return
+	var weg: Array = []
+	if st == 1 or st == 2: weg = [st - 1, _slot[i]]
+	elif st == 3 and _nah.has(i): weg = [2, _nah[i]]; _nah.erase(i)
+	_stuf[i] = s; _slot[i] = -1
+	if s == 1 or s == 2:
+		var mm: MultiMesh = _mm[a][s - 1]
+		if mm:
+			var fr: PackedInt32Array = _frei[a][s - 1]; var k := mm.visible_instance_count
+			if fr.is_empty(): mm.visible_instance_count = k + 1
+			else: k = fr[-1]; fr.remove_at(fr.size() - 1); _frei[a][s - 1] = fr
+			var w := _werte[i]; _slot[i] = k; mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * .001), ort[i])); mm.set_instance_custom_data(k, Color(w[12], w[13], w[14], w[15]))
+	_warte[i] = [0, weg]
+	if _erst: _weiter(i); _weiter(i)
+func _weiter(i: int) -> void:
+	var e: Array = _warte[i]; var a := int(typ[i]); e[0] += 1
+	if e[0] == 1:
+		if _slot[i] >= 0: _mm[a][_stuf[i] - 1].set_instance_transform(_slot[i], lage(i))
+		return
+	_warte.erase(i); var alt: Array = e[1]
+	if alt.is_empty(): return
+	if alt[0] == 2: alt[1].visible = false; _pool[alt[1].art].append(alt[1]); return
+	var mm: MultiMesh = _mm[a][alt[0]]; var nr: int = alt[1]; mm.set_instance_transform(nr, Transform3D(Basis.from_scale(Vector3.ONE * .001), ort[i])); var fr: PackedInt32Array = _frei[a][alt[0]]; fr.append(nr); _frei[a][alt[0]] = fr
 
 func _nah_holen(i: int) -> void:
 	var a: String = ARTEN[typ[i]]; var f: Node3D
 	if not _pool.has(a): _pool[a] = []
 	if _pool[a].is_empty(): f = Fz.new(); f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(f); f.setup(a, 3, 0, .3, false, true); f.bits = 0
 	else: f = _pool[a].pop_back(); f.visible = true
-	var w := _werte[i]; f.transform = lage(i); f.umfaerben(int(w[12]), int(w[13]), w[15]); f.bits = 12 if alarm.has(i) else 0; f.koerper.transform = Transform3D(); f.rollen(0.0, (_zufall(i, 7) - .5) * .5 if platz[i] < 3 else 0.0); _nah[i] = f
+	var w := _werte[i]; f.transform = lage(i); f.umfaerben(int(w[12]), int(w[13]), w[15]); f.bits = 12 if alarm.has(i) else 0; f.koerper.transform = Transform3D(); f.rollen(0.0, (_zufall(i, 7) - .5) * .5 if platz[i] < 3 else 0.0); f.versetzt(); _nah[i] = f
 
 var _gehupt := {}                       ## geparkter Wagen -> so oft hat seine Alarmanlage schon gehupt
 func _process(dt: float) -> void:

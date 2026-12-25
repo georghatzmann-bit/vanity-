@@ -32,10 +32,10 @@ void fragment() {
 	mische(z, vec3(.90, .92, .95), smoothstep(e, -e, g - .0095) * smoothstep(e, -e, abs(r - .765) - .050) * ok);
 	mische(z, vec3(.56, .60, .67), smoothstep(e, -e, kl - .0050) * smoothstep(e, -e, abs(r - .786) - .028) * ok);
 	// Zeiger
-	float a = VON + clamp(tempo, 0., 1.03) * WEIT; vec2 dir = vec2(cos(a), sin(a)), no = vec2(-dir.y, dir.x); float l = dot(p, dir), q = abs(dot(p, no)); float br = mix(.021, .0085, smoothstep(.40, .80, l));
-	mische(z, vec3(0.), smoothstep(.03, -.01, abs(dot(p - vec2(.012, .02), no)) - br) * smoothstep(.40, .42, l) * smoothstep(.80, .78, l) * .5);
-	float ze = smoothstep(e, -e, q - br) * smoothstep(.425 - e, .425 + e, l) * smoothstep(.795 + e, .795 - e, l); mische(z, akzent.rgb * mix(.78, 1.12, smoothstep(.42, .78, l)), ze);
-	z.rgb += akzent.rgb * exp(-q * 30.) * smoothstep(.40, .75, l) * smoothstep(.86, .78, l) * (.10 + .16 * nacht);
+	float a = VON + clamp(tempo, 0., 1.03) * WEIT; vec2 dir = vec2(cos(a), sin(a)), no = vec2(-dir.y, dir.x); float l = dot(p, dir), q = abs(dot(p, no)); float br = mix(.021, .0085, smoothstep(.50, .80, l));
+	mische(z, vec3(0.), smoothstep(.03, -.01, abs(dot(p - vec2(.012, .02), no)) - br) * smoothstep(.55, .57, l) * smoothstep(.80, .78, l) * .5);
+	float ze = smoothstep(e, -e, q - br) * smoothstep(.575 - e, .575 + e, l) * smoothstep(.795 + e, .795 - e, l); mische(z, akzent.rgb * mix(.78, 1.12, smoothstep(.55, .78, l)), ze);
+	z.rgb += akzent.rgb * exp(-q * 30.) * smoothstep(.52, .75, l) * smoothstep(.86, .78, l) * (.10 + .16 * nacht);
 	// Glasrand und Spiegelung
 	mische(z, vec3(1.), smoothstep(e * 1.6, 0., abs(r - .972)) * (.10 + .16 * smoothstep(.4, -1., p.y)));
 	float sp = smoothstep(.60, .59, length(p - vec2(-.18, -.62))) * smoothstep(.97, .95, r) * smoothstep(.1, -.9, p.y); z.rgb += .030 * sp;

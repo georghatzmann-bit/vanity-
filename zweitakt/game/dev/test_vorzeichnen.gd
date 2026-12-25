@@ -25,6 +25,9 @@ func _run() -> void:
 	if _da("_fahrer"):
 		var f: Node3D = load("res://scripts/bike/rider.gd").new(); root.add_child(f); f.setup("fahrer", null); f.global_position = vor + Vector3.DOWN; await _schau("Fahrer")
 	if _da("_auto"): for a: String in ["streife", "bus", "kombi"]: var n: Node3D = load("res://scripts/life/fahrzeug.gd").new(); root.add_child(n); n.setup(a); n.global_position = vor + Vector3.DOWN * 2.0; await _schau("Auto " + a); n.queue_free()
+	if _da("_streife"):                                                       # wie im Spiel: erst ohne, dann mit Blaulicht und Leuchtschrift
+		var po: Node3D = load("res://scripts/core/vorzeichnen.gd").Attrappe.new(); root.add_child(po); po.global_position = vor + Vector3.DOWN; var pa: RefCounted = load("res://scripts/life/police_auto.gd").new(); pa.baue(po); await _schau("Streife faehrt vorbei")
+		pa.sonder(true); pa.leuchten(true, true, true, false, false, false); pa.blaulicht(1.0, .0); await _schau("Blaulicht"); pa.anzeige("STOP"); await _schau("Anhaltesignal STOP"); po.queue_free()
 	if _da("_marker"):
 		var mk: Node3D = load("res://scripts/jobs/marker.gd").make("flagge", Color.ORANGE, "Ziel"); root.add_child(mk); mk.global_position = vor; await _schau("Marker")
 	if _da("_teilchen"):

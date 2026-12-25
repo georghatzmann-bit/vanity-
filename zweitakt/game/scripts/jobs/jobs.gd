@@ -23,7 +23,7 @@ const Weg := preload("res://scripts/jobs/weg.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const TEILE := {konto = "konto", kunden = "kunden", markt = "markt", wetten = "wetten", sponsoren = "sponsoren", tagesauftrag = "tagesauftrag", betrieb = "betrieb", sammeln = "sammeln", spaet = "spaet"}
 ## Alle eigenen Shader gleich beim Laden holen, nicht mitten im Spiel: spart Ruckler. (Beim Entwickeln blieb Godot ein paar Mal beim ersten Bild stehen, vermutlich weil ein neuer Shader und viele Pipelines gleichzeitig dran waren. Nicht sicher geklaert.)
-const SHADER := [preload("res://scripts/jobs/alt.gdshader"), preload("res://scripts/jobs/ding.gdshader"), preload("res://scripts/jobs/marker_licht.gdshader"), preload("res://scripts/jobs/marker_ring.gdshader"), preload("res://scripts/jobs/marker_symbol.gdshader")]
+const SHADER := [preload("res://scripts/jobs/alt.gdshader"), preload("res://scripts/jobs/ding.gdshader")]
 const VERSION := 1
 const TAGESZEIT := [[0.0, "Nacht"], [5.0, "Früh"], [9.0, "Vormittag"], [12.0, "Mittag"], [15.0, "Nachmittag"], [18.0, "Abend"], [22.0, "Spät"]]
 const TAG_SEK := 2880.0                    ## echte Sekunden je Spieltag, falls sonst niemand die Uhr stellt
@@ -510,7 +510,7 @@ func _geliefert(l: Dictionary, d: Dictionary, s: Dictionary) -> void:
 	if w != "" and int(l.i) == l.stopps.size() - 1:
 		var ok := false
 		match w:
-			"wheelie": ok = _w.wh > 6.0
+			"wheelie": ok = _w.wh > 2.5
 			"leise": ok = _w.vmax < 9.2 and not _w.hupe
 			"hupe": ok = _w.hupe
 			"flott": ok = float(l.t) < float(l.zeit) * .66
@@ -580,10 +580,10 @@ func foto_wert(p: Node3D, ort: Vector2, motiv: Vector2) -> Dictionary:
 	if im_bild < .80: return {sterne = 1, tipp = "Das Motiv ist nicht im Bild. Dreh das Moped, bis du es siehst."}
 	var x := 2.6 + clampf((im_bild - .86) / .12, 0, 1) * .9 + (.7 if moped_im_bild else -.6) - clampf((hier.distance_to(ort) - 14.0) / 18.0, 0, 1) * .8; var tipp := "Gutes Bild."
 	var h := stunde
-	if (h > 5.5 and h < 8.5) or (h > 17.5 and h < 21.0): x += .7; tipp = "Goldenes Licht. Traumhaft!"
-	elif h > 22.0 or h < 5.0: x -= .5; tipp = "Ganz schön dunkel, aber stimmungsvoll."
-	if p.st.wheelie: x += 1.1; tipp = "Mit Wheelie! Das kommt aufs Titelblatt!"
-	elif p.st.airborne: x += 1.3; tipp = "In der Luft! Wahnsinn!"
+	if (h > 5.5 and h < 8.5) or (h > 17.5 and h < 21.0): x += .7; tipp = "Gutes Licht."
+	elif h > 22.0 or h < 5.0: x -= .5; tipp = "Ziemlich dunkel."
+	if p.st.wheelie: x += 1.1; tipp = "Mit Wheelie. Das nehmen sie."
+	elif p.st.airborne: x += 1.3; tipp = "In der Luft. Stark."
 	elif absf(p.st.speed) > 6.0: x -= .5; tipp = "Leicht verwackelt. Halt kurz an."
 	if not moped_im_bild: tipp = "Schön, aber wo ist dein Moped?"
 	return {sterne = clampi(roundi(x), 2, 5), tipp = tipp}
@@ -608,7 +608,7 @@ static func _mittel(a: Array) -> float:
 func _ende(ok: bool, grund: String, ruf_minus := 0, freiwillig := false) -> void:
 	var l: Dictionary = z().lauf; var hud := _hud(); z().lauf = {}; _aufraeumen(); _weg.leer(); current = {}
 	if freiwillig:
-		letztes = {}; _klang("ui_zurueck"); Events.toast.emit("Auftrag abgebrochen", "Kein Problem. Es kostet dich nichts.", "info"); _sonder(l, false, 0); hud.abgebrochen = true; Events.mission_ended.emit(hud, false); failed.emit(str(l.id), "Abgebrochen"); Game.save(); melden(); return
+		letztes = {}; _klang("ui_zurueck"); Events.toast.emit("Auftrag abgebrochen", "Es kostet dich nichts.", "info"); _sonder(l, false, 0); hud.abgebrochen = true; Events.mission_ended.emit(hud, false); failed.emit(str(l.id), "Abgebrochen"); Game.save(); melden(); return
 	if not ok:
 		z().serie = 0; z().ruf = maxi(0, ruf + ruf_minus); letztes = {titel = l.titel, sterne = 0, zeilen = [], summe = 0, ruf = ruf_minus, spruch = grund, wer = l.get("kunde", "")}
 		_klang("ui_fehler"); Events.toast.emit("Auftrag geplatzt" if ruf_minus < 0 else "Auftrag abgebrochen", grund, "bad" if ruf_minus < -4 else "info"); _sonder(l, false, 0); if spaet: spaet.auftrag_fertig(l, 0, false)

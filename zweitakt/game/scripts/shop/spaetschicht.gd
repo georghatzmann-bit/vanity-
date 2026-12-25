@@ -23,6 +23,7 @@ signal abgefahren
 signal fertig_gearbeitet(slot: String, wer: String)
 const DIR := "res://assets/models/wahrzeichen/"
 const LM := preload("res://scripts/world/landmarks.gd")
+const Sfx := preload("res://scripts/audio/sfx.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const MITTE := Vector3(517.84, 55.12, -1228.15)      ## Kabinenmitte oben, Höhe des Schuppenbodens
 const TIEFE := 105.12                                 ## Weg nach unten
@@ -446,7 +447,7 @@ func _aufzug(dt: float) -> void:
 	var runter := zustand == Z.RUNTER; var D := 4.5 if has_meta("war_unten") else 6.2; var f := 3.0 if _schnell else 1.0; _fahrt += dt * f; var t := _fahrt; var k := "unten" if (_hin == runter) else "oben"
 	var v := smoothstep(.5, 1.7, t) * (1.0 - smoothstep(D - 1.5, D - .45, t)) * 2.7; set_meta("weg", float(get_meta("weg", 0.0)) + (-v if runter else v) * dt * f)
 	var stoss := exp(-absf(t - .55) * 9.0) + exp(-absf(t - D + .42) * 10.0) * 1.3; _ruettel = clampf(v * .10 + stoss * .55, 0.0, 1.0); _flackern = 1.0 - .75 * (exp(-pow((t - .62) / .07, 2.0)) + exp(-pow((t - 3.3) / .05, 2.0)) + .6 * exp(-pow((t - D + .4) / .06, 2.0)))
-	_k_auf.volume_db = lerpf(-34.0, -5.0, clampf(v / 1.6, 0.0, 1.0)); _k_auf.pitch_scale = .72 + .28 * clampf(v / 2.7, 0.0, 1.0)
+	Sfx.pegel(_k_auf, lerpf(-34.0, -5.0, clampf(v / 1.6, 0.0, 1.0))); _k_auf.pitch_scale = .72 + .28 * clampf(v / 2.7, 0.0, 1.0)
 	if t > D - .45 and not get_meta("halt", false): set_meta("halt", true); _klack(_b.global_position, 2.0, .62)
 	_streifen(v, k); _soll.origin.y = MITTE.y - (TIEFE if (_hin == runter) else 0.0) - .004 * stoss
 	if not _hin and t > 1.9: # der eigentliche Sprung: Kabine ist zu, Kamera steht drin, beide Kabinen sehen gleich aus

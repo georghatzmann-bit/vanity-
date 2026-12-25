@@ -40,6 +40,8 @@ namespace ZweitaktSetup
     {
         public Grund Grund { get; private set; }
         public string Rat { get; private set; }
+        /// <summary>Bei Netzfehlern: was genau los ist.</summary>
+        public Diagnose Diagnose;
         public SetupFehler(Grund grund, string meldung, string rat, Exception innen = null) : base(meldung, innen) { Grund = grund; Rat = rat; }
     }
 
@@ -52,9 +54,24 @@ namespace ZweitaktSetup
         public bool Desktop, Startmenue;
     }
 
+    /// <summary>Ein Ort, an dem ein Spiel liegen könnte. Tief = auch in den Ordnern darin nachsehen.</summary>
+    public sealed class Fundort { public string Ordner, Woher; public bool Tief; public Fundort(string ordner, string woher, bool tief = false) { Ordner = ordner; Woher = woher; Tief = tief; } }
+
     public interface ISystem
     {
+        /// <summary>Alle Orte, an denen Windows etwas über ein ZWEITAKT weiß oder an denen es üblicherweise liegt. Die sichersten zuerst.</summary>
+        IEnumerable<Fundort> Fundorte();
+        /// <summary>Version, die in einer EXE steht ("0.1.1.0"), oder "".</summary>
+        string DateiVersion(string datei);
+        /// <summary>Läuft gerade ein Programm mit diesem Dateinamen? Billig, darf oft gefragt werden.</summary>
+        bool Laeuft(string exe);
+        /// <summary>Darf der Launcher in diesem Ordner schreiben?</summary>
+        bool Beschreibbar(string ordner);
+        /// <summary>Dorthin darf der Launcher immer schreiben.</summary>
+        string StandardOrdner { get; }
         long FreierPlatz(string pfad);
+        long GesamtPlatz(string pfad);
+        string ProtokollDatei { get; }
         /// <summary>Läuft ein Programm aus diesem Ordner? Name oder null.</summary>
         string LaufendesProgramm(string ordner);
         void Eintragen(Eintrag e);
@@ -72,12 +89,16 @@ namespace ZweitaktSetup
         public bool Desktop = true, Startmenue = true;
         /// <summary>Die Launcher-EXE, die gerade läuft, und ihre Version; sie kommt mit in den Zielordner.</summary>
         public string LauncherDatei = "", LauncherVersion = "0.0.0";
+        /// <summary>Das Spiel, das es schon gibt, wenn es woanders liegt oder nur an seinen Dateien erkannt wurde (Kopie, USB-Stick). Gleiche Stücke werden von dort genommen.</summary>
+        public Installation Alt;
     }
 
     public sealed class Installation
     {
         public string Ordner, Spiel, Version, Exe, Kennung;       // Spiel = Ordner mit der Spiel-EXE
         public bool Desktop, Startmenue, Uralt;                   // Uralt = 0.1, dort lag alles direkt im Zielordner
+        public bool Lose;                                         // nur an den Dateien erkannt: der Beleg fehlt (Kopie, USB-Stick, ZIP)
+        public string Woher = "";                                 // wo es gefunden wurde, in einfachen Worten
         public string ExePfad { get { return Path.Combine(Spiel, Exe.Replace('/', Path.DirectorySeparatorChar)); } }
         public List<string> AlteDateien = new List<string>();
     }
@@ -148,13 +169,42 @@ namespace ZweitaktSetup
             catch (Exception) { return null; }
         }
 
-        /// <summary>Kleiner 0: a ist älter als b.</summary>
-        public static int Vergleich(string a, string b)
+        /// <summary>Kleiner 0: a ist älter als b. Verglichen werden Zahlen, nicht Buchstaben: 0.10 ist neuer als 0.9, 0.2 ist gleich 0.2.0, "v0.2.1-beta" zählt als 0.2.1.</summary>
+        public static int Vergleich(string a, string b) { return Zahlen(a).CompareTo(Zahlen(b)); }
+        public static Version Zahlen(string v)
         {
-            Version x, y; if (!Version.TryParse(a, out x)) x = new Version(0, 0); if (!Version.TryParse(b, out y)) y = new Version(0, 0);
-            return Rund(x).CompareTo(Rund(y));
+            var m = System.Text.RegularExpressions.Regex.Match(v ?? "", @"\d+(\.\d+)*"); var z = new int[4]; var t = m.Value.Split('.'); for (int i = 0; i < 4 && i < t.Length; i++) int.TryParse(t[i], out z[i]); return new Version(z[0], z[1], z[2], z[3]);
         }
-        static Version Rund(Version v) { return new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision)); }
+
+        /// <summary>Darf der Launcher hier schreiben? Ein noch nicht vorhandener Ordner zählt, wenn er sich anlegen lässt.</summary>
+        public static bool SchreibProbe(string ordner)
+        {
+            try { bool neu = !Directory.Exists(ordner); if (neu) Directory.CreateDirectory(ordner); var p = Path.Combine(ordner, ".zt" + Guid.NewGuid().ToString("N").Substring(0, 8)); using (File.Create(p)) { } File.Delete(p); if (neu) Directory.Delete(ordner); return true; } catch (Exception) { return false; }
+        }
+
+        /// <summary>Liegt in diesem Ordner nur das Spiel? Sonst (Desktop, Downloads) fasst der Launcher darin nichts an und nimmt einen eigenen Unterordner.</summary>
+        static bool NurUnseres(string ordner)
+        {
+            try { return Path.GetDirectoryName(ordner) != null && Directory.EnumerateFileSystemEntries(ordner).Select(Path.GetFileName).All(n => n.StartsWith("Zweitakt", StringComparison.OrdinalIgnoreCase) || n.StartsWith("spiel", StringComparison.OrdinalIgnoreCase) || n.StartsWith(".") || new[] { "lizenzen", "anleitung.txt", "desktop.ini", "thumbs.db" }.Contains(n.ToLowerInvariant()) || n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)); } catch (Exception) { return false; }
+        }
+
+        /// <summary>Macht aus einem Spiel, das nur an seinen Dateien erkannt wurde, wieder eine richtige Installation: der fehlende Beleg wird geschrieben. Geht das hier nicht, bleibt es, wie es ist.</summary>
+        public Installation Annehmen(Installation i)
+        {
+            if (i == null || !i.Lose || !sys.Beschreibbar(i.Ordner) || i.Uralt && !NurUnseres(i.Ordner)) return i;
+            try
+            {
+                var o = new Dictionary<string, object> { { "format", i.Uralt ? 1 : 2 }, { "name", h.Name }, { "desktop", i.Desktop }, { "startmenue", i.Startmenue } }; var p = Path.Combine(i.Ordner, Beleg);
+                if (i.Uralt) { o["version"] = i.Version; o["exe"] = i.Exe; o["dateien"] = i.AlteDateien.Cast<object>().ToList(); }
+                else
+                {
+                    var kennung = ""; try { var b = File.ReadAllBytes(Path.Combine(i.Spiel, VzDatei)); Verzeichnis.Lesen(b); kennung = Hash.Von(b); } catch (Exception) { }
+                    var f = Path.Combine(i.Spiel, FassungDatei); File.WriteAllText(FreiMachen(f), Json.Schreiben(new Dictionary<string, object> { { "version", i.Version }, { "exe", i.Exe }, { "kennung", kennung } }), new UTF8Encoding(false)); Verstecken(f);
+                }
+                File.WriteAllText(FreiMachen(p), Json.Schreiben(o), new UTF8Encoding(false)); Verstecken(p); var n = Finden(i.Ordner); if (n == null) return i; n.Woher = i.Woher; sys.Protokoll("Kopie angenommen: Version " + n.Version); return n;
+            }
+            catch (Exception e) { sys.Protokoll("Kopie nicht angenommen: " + e.Message); return i; }
+        }
 
         /// <summary>Stellt nach einem Absturz mitten im Tausch das alte Spiel wieder her und räumt auf.</summary>
         public void Heilen(string ziel)
@@ -177,20 +227,33 @@ namespace ZweitaktSetup
 
         public string ManifestText { get; private set; }
 
-        /// <summary>Holt manifest.json. Beim Hochladen einer neuen Version fehlt sie für Sekunden, darum mehrere Versuche.</summary>
+        /// <summary>Die neueste Version, die dieser PC schon gesehen hat. Kommt eine ältere Liste an, stammt sie aus einem Zwischenspeicher, und der nächste Weg ist dran.</summary>
+        public string MindestVersion = "0.0.0";
+
+        /// <summary>Holt manifest.json, auf mehreren Wegen und immer frisch. Beim Hochladen einer neuen Version fehlt sie für Sekunden, darum mehrere Runden.</summary>
         public async Task<Manifest> Nachsehen(CancellationToken ct)
         {
-            Exception letzter = null;
+            Exception letzter = null; Manifest beste = null; string text = null;
+            Func<byte[], Exception> taugt = b =>
+            {
+                try
+                {
+                    var t = Encoding.UTF8.GetString(b); if (t.TrimStart('\uFEFF', ' ', '\r', '\n', '\t').StartsWith("<")) return new NetzFehler(Netzgrund.Gesperrt, "Statt der Liste kam eine Webseite"); ManifestText = t; var m = Manifest.Lesen(t);
+                    if (beste == null || Vergleich(beste.Version, m.Version) < 0) { beste = m; text = t; } return Vergleich(m.Version, MindestVersion) < 0 ? new NetzFehler(Netzgrund.Veraltet, "alte Antwort aus einem Zwischenspeicher, " + m.Version + " statt " + MindestVersion) : null;
+                }
+                catch (Exception e) { return e; }
+            };
             for (int v = 0; v <= 3; v++)
             {
                 if (v > 0) await Task.Delay(Pausen[Math.Min(v - 1, Pausen.Length - 1)], ct).ConfigureAwait(false);
-                try { var b = await quelle.Klein(null, "manifest.json", 1 << 20, ct).ConfigureAwait(false); var t = Encoding.UTF8.GetString(b); ManifestText = t; return Manifest.Lesen(t); }
+                try { await quelle.Frisch("manifest.json", 1 << 20, taugt, ct).ConfigureAwait(false); ManifestText = text; return beste; }
                 catch (NeuereFassung e) { throw new SetupFehler(Grund.LauncherZuAlt, "Dein Launcher ist zu alt für die neue Version.", "Lade den Launcher neu herunter und starte ihn. Dein Spiel und deine Spielstände bleiben. Adresse: " + h.Seite, e); }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception e) { letzter = e; sys.Protokoll("manifest.json: " + e.Message); if (v >= 1 && !(e is Fehlt) && !(e is FormatException)) break; }
+                catch (Exception e) { letzter = e; sys.Protokoll("manifest.json: " + NetzQuelle.Kette(e)); if (beste != null) { ManifestText = text; return beste; } if ((v >= 1 || NetzFehler.Erkennen(e) == Netzgrund.Zeit) && !(e is Fehlt) && !(e is FormatException)) break; }          // hat kein Weg geantwortet, soll das bald dastehen; nach ein paar Sekunden geht es von selbst wieder los
             }
-            throw letzter is Fehlt ? new SetupFehler(Grund.NichtGefunden, "Das Spiel ist gerade nicht erreichbar.", "Vielleicht wird gerade eine neue Version hochgeladen. Versuch es in ein paar Minuten noch einmal.", letzter)
-                : letzter is FormatException ? new SetupFehler(Grund.Beschaedigt, "Die Liste mit den Spieldateien ist beschädigt angekommen.", "Versuch es in ein paar Minuten noch einmal.", letzter) : KeinNetz(letzter);
+            if (letzter is FormatException) throw new SetupFehler(Grund.Beschaedigt, "Die Liste mit den Spieldateien ist beschädigt angekommen.", "Versuch es in ein paar Minuten noch einmal.", letzter);
+            var d = quelle.AusOrdner ? Diagnose.Fuer(NetzFehler.Erkennen(letzter)) : await Diagnose.Stellen(letzter, ct).ConfigureAwait(false); sys.Protokoll("Diagnose: " + d.Grund + (d.UhrFalsch.HasValue ? ", Uhr geht " + d.UhrFalsch.Value.TotalHours.ToString("0") + " Stunden falsch" : ""));
+            throw new SetupFehler(letzter is Fehlt ? Grund.NichtGefunden : Grund.KeinNetz, d.Satz, d.Hilfe, letzter) { Diagnose = d };
         }
 
         SetupFehler KeinNetz(Exception e) { return new SetupFehler(Grund.KeinNetz, "Die Verbindung zum Server klappt gerade nicht.", "Prüfe dein Internet und klicke auf \u201eNochmal\u201c. Es geht dann dort weiter, wo es aufgehört hat.", e); }
@@ -221,23 +284,32 @@ namespace ZweitaktSetup
         /// <summary>Wie viel ein Update wirklich lädt (Byte). Braucht nur das kleine Verzeichnis. -1 = nicht zu ermitteln.</summary>
         public async Task<long> UpdateGroesse(Installation da, Manifest m, CancellationToken ct)
         {
-            try { var alt = LiesVz(da); if (alt == null) return m.Download; var neu = await VerzeichnisHolen(m, ct).ConfigureAwait(false); var hat = new HashSet<string>(alt.Stuecke.Select(s => s.Sha)); return neu.Stuecke.Where(s => !hat.Contains(s.Sha)).Sum(s => (long)s.Gepackt); }
+            try { var alt = LiesVz(da) ?? await AltesVz(da, ct).ConfigureAwait(false); if (alt == null) return m.Download; var neu = await VerzeichnisHolen(m, ct).ConfigureAwait(false); var hat = new HashSet<string>(alt.Stuecke.Select(s => s.Sha)); return neu.Stuecke.Where(s => !hat.Contains(s.Sha)).Sum(s => (long)s.Gepackt); }
             catch (OperationCanceledException) { throw; } catch (Exception e) { sys.Protokoll("Update-Größe: " + e.Message); return -1; }
         }
         async Task<Verzeichnis> VerzeichnisHolen(Manifest m, CancellationToken ct)
         {
             var v = Verzeichnis.Lesen(await Geprueft(m.Ordner, m.VzName, m.VzGroesse, m.VzSha, 32 << 20, ct).ConfigureAwait(false)); if (v.Ordner != m.Ordner || v.Version != m.Version) throw new SetupFehler(Grund.Beschaedigt, "Die Liste der Spieldateien passt nicht zusammen.", "Versuch es in ein paar Minuten noch einmal."); return v;
         }
+        /// <summary>Fehlt die Liste der Stücke (sie ist versteckt und geht beim Kopieren gern verloren), kommt sie noch einmal vom Server. Jedes Stück wird trotzdem nachgerechnet, bevor es übernommen wird.</summary>
+        async Task<Verzeichnis> AltesVz(Installation i, CancellationToken ct)
+        {
+            if (i == null || Vergleich(i.Version, "0.2.0") < 0) return null; Verzeichnis v; lock (alteVz) if (alteVz.TryGetValue(i.Version, out v)) return v;
+            try { v = Verzeichnis.Lesen(await quelle.Klein(h.Fest + "-v" + i.Version, h.Fest + "-" + i.Version + "-verzeichnis.json.gz", 32 << 20, ct).ConfigureAwait(false)); if (v.Version != i.Version) return null; lock (alteVz) alteVz[i.Version] = v; return v; }
+            catch (OperationCanceledException) { throw; } catch (Exception e) { sys.Protokoll("Liste der alten Version: " + e.Message); return null; }
+        }
+        readonly Dictionary<string, Verzeichnis> alteVz = new Dictionary<string, Verzeichnis>();
         static Verzeichnis LiesVz(Installation i) { try { if (i == null || i.Uralt) return null; var b = File.ReadAllBytes(Path.Combine(i.Spiel, VzDatei)); return Hash.Von(b) == i.Kennung ? Verzeichnis.Lesen(b) : null; } catch (Exception) { return null; } }
 
         public async Task<Installation> Installieren(Auftrag a, Manifest m, CancellationToken ct)
         {
-            Melde(Phase.Pruefen, 0, "Alles wird geprüft"); var ziel = ZielBestimmen(a.Ziel); string spiel = Path.Combine(ziel, SpielOrdner), neu = Path.Combine(ziel, NeuOrdner);
+            Melde(Phase.Pruefen, 0, "Alles wird geprüft"); var alt = a.Alt; if (alt != null) { NichtLaufend(alt); alt = Annehmen(alt); } var ziel = ZielBestimmen(a.Ziel); string spiel = Path.Combine(ziel, SpielOrdner), neu = Path.Combine(ziel, NeuOrdner);
             try
             {
                 var bisher = Finden(ziel); NichtLaufend(bisher); Directory.CreateDirectory(ziel); Heilen(ziel); bisher = Finden(ziel); BelegSchreiben(ziel, a);
                 var v = await VerzeichnisHolen(m, ct).ConfigureAwait(false);
-                var vorraete = new List<Vorrat>(); var altVz = LiesVz(bisher); if (altVz != null) vorraete.Add(new Vorrat { Ordner = spiel, V = altVz });
+                var vorraete = new List<Vorrat>(); var altVz = LiesVz(bisher) ?? await AltesVz(bisher, ct).ConfigureAwait(false); if (altVz != null) vorraete.Add(new Vorrat { Ordner = bisher.Spiel, V = altVz });
+                bool woanders = alt != null && !string.Equals(Voll(alt.Ordner), ziel, StringComparison.OrdinalIgnoreCase); if (woanders) { var w = LiesVz(alt) ?? await AltesVz(alt, ct).ConfigureAwait(false); if (w != null) vorraete.Add(new Vorrat { Ordner = alt.Spiel, V = w }); }
                 var fertig = StandLesen(ziel, v, vorraete); Directory.CreateDirectory(neu); Verstecken(neu);
 
                 // Jedes Stück einmal, aber mit allen Stellen, an die es gehört
@@ -270,6 +342,7 @@ namespace ZweitaktSetup
                 NichtLaufend(bisher); File.WriteAllBytes(Path.Combine(neu, VzDatei), v.Gepackt); Verstecken(Path.Combine(neu, VzDatei)); FassungSchreiben(neu, v);
                 Tauschen(ziel, altVz); if (bisher != null && bisher.Uralt) AltesRaeumen(ziel, bisher);
                 foreach (var d in new[] { StandDatei, StandVz, RestStand, RestVz }) Weg(Path.Combine(ziel, d)); Loeschen(Path.Combine(ziel, RestOrdner)); LauncherMitnehmen(a, ziel);
+                if (woanders && alt.Lose && sys.Beschreibbar(alt.Ordner)) AltesRaeumen(alt.Ordner, alt);          // die alte lose Kopie neben dem neuen Ordner, sonst startet jemand aus Versehen wieder die
             }
             catch (IOException e) when (PlatzWeg(e)) { throw KeinPlatz(ziel, 0, 0, e); }
             catch (UnauthorizedAccessException e) { throw new SetupFehler(Grund.KeinZugriff, "In diesen Ordner darf der Launcher nicht schreiben.", "Wähle einen anderen Ordner. Der vorgeschlagene Ordner klappt immer und braucht kein Administrator-Passwort.", e); }
@@ -399,7 +472,7 @@ namespace ZweitaktSetup
         /// <summary>Liest das ganze Spiel und holt nur die Stücke neu, die nicht stimmen. Gibt die Anzahl kaputter Stücke zurück.</summary>
         public async Task<int> Reparieren(Auftrag a, Installation da, Manifest neueste, CancellationToken ct)
         {
-            Melde(Phase.Pruefen, 0, "Deine Dateien werden geprüft"); NichtLaufend(da);
+            Melde(Phase.Pruefen, 0, "Deine Dateien werden geprüft"); NichtLaufend(da); if (da.Lose && (da = Annehmen(da)).Lose) { await Installieren(a, neueste ?? await Nachsehen(ct).ConfigureAwait(false), ct).ConfigureAwait(false); return -1; }
             try
             {
                 var v = LiesVz(da);
@@ -429,9 +502,9 @@ namespace ZweitaktSetup
         /// <summary>Zieht das Spiel in einen anderen Ordner um. Der alte Launcher bleibt liegen, bis der neue ihn wegräumt (AufraeumenAlt).</summary>
         public async Task<Installation> Umziehen(Auftrag a, Installation da, string wunsch, CancellationToken ct)
         {
-            var ziel = ZielBestimmen(wunsch); var von = da.Ordner; Melde(Phase.Pruefen, 0, "Alles wird geprüft"); NichtLaufend(da);
+            var ziel = ZielBestimmen(wunsch); var von = da.Ordner; Melde(Phase.Pruefen, 0, "Alles wird geprüft"); NichtLaufend(da); da = Annehmen(da);
             if (string.Equals(ziel, Voll(von), StringComparison.OrdinalIgnoreCase)) return da; if ((ziel + Path.DirectorySeparatorChar).StartsWith(Voll(von) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new SetupFehler(Grund.Ordner, "Der neue Ordner liegt im alten.", "Wähle einen Ordner außerhalb vom jetzigen Spielordner.");
-            if (da.Uralt) throw new SetupFehler(Grund.Ordner, "Diese alte Version kann noch nicht umziehen.", "Aktualisiere das Spiel zuerst. Danach geht es.");
+            if (da.Uralt || da.Lose) throw new SetupFehler(Grund.Ordner, "Diese alte Version kann noch nicht umziehen.", "Aktualisiere das Spiel zuerst. Danach geht es.");
             if (Finden(ziel) != null) throw new SetupFehler(Grund.Ordner, "In diesem Ordner liegt schon ein ZWEITAKT.", "Wähle einen anderen Ordner."); var nach = Path.Combine(ziel, SpielOrdner);
             try
             {
@@ -513,7 +586,7 @@ namespace ZweitaktSetup
         /// <summary>In 0.1 lag das Spiel direkt im Zielordner: diese Dateien gehen weg, alles andere bleibt.</summary>
         void AltesRaeumen(string ziel, Installation i)
         {
-            foreach (var d in i.AlteDateien.Concat(new[] { AlterName })) Weg(Path.Combine(ziel, Lokal(d)));
+            foreach (var d in i.Lose ? i.AlteDateien : i.AlteDateien.Concat(new[] { AlterName })) Weg(Path.Combine(ziel, Lokal(d)));
             foreach (var o in i.AlteDateien.Select(d => Path.GetDirectoryName(Lokal(d))).Where(o => !string.IsNullOrEmpty(o)).Distinct().OrderByDescending(o => o.Length)) for (var p = o; !string.IsNullOrEmpty(p); p = Path.GetDirectoryName(p)) try { var q = Path.Combine(ziel, p); if (Directory.Exists(q) && !Directory.EnumerateFileSystemEntries(q).Any()) Directory.Delete(q); } catch (Exception) { }
         }
 
@@ -532,7 +605,13 @@ namespace ZweitaktSetup
                 var p = Path.Combine(ordner, Beleg); if (File.Exists(p) && Json.Lesen(File.ReadAllText(p, Encoding.UTF8)) is Dictionary<string, object> o && o.Zahl("format") < 2) { File.Delete(FreiMachen(p)); BelegSchreiben(ordner, a); }
                 if (string.IsNullOrEmpty(a.LauncherDatei) || !File.Exists(a.LauncherDatei)) return; var z = Path.Combine(ordner, LauncherName); if (string.Equals(Path.GetFullPath(a.LauncherDatei), Path.GetFullPath(z), StringComparison.OrdinalIgnoreCase)) return;
                 if (File.Exists(z)) { string da = null; try { da = FileVersionInfo.GetVersionInfo(z).FileVersion; } catch (Exception) { } if (da != null && Vergleich(da, a.LauncherVersion) > 0) return; }
-                Mehrmals(() => File.Copy(a.LauncherDatei, z, true)); try { File.Delete(z + ":Zone.Identifier"); } catch (Exception) { }
+                try { Mehrmals(() => File.Copy(a.LauncherDatei, z, true), 4); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // Dort läuft gerade ein alter Launcher: umbenennen erlaubt Windows, überschreiben nicht
+                    var weg = z + ".alt"; for (int i = 2; File.Exists(weg) && i < 9; i++) { try { File.Delete(weg); } catch (Exception) { weg = z + ".alt" + i; } } File.Move(z, weg); try { File.Copy(a.LauncherDatei, z); } catch (Exception) { File.Move(weg, z); throw; }
+                }
+                try { File.Delete(z + ":Zone.Identifier"); } catch (Exception) { }
             }
             catch (Exception e) { sys.Protokoll("Launcher nicht kopiert: " + e.Message); }
         }
@@ -594,7 +673,7 @@ namespace ZweitaktSetup
         /// <summary>Entfernt nur, was der Launcher selbst angelegt hat. Spielstände (Ordnername) nur, wenn es ausdrücklich gewünscht ist.</summary>
         public void Deinstallieren(string ordner, string spielstand)
         {
-            var i = Finden(ordner); if (i == null && !Angefangen(ordner)) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu entfernen.");
+            var i = Finden(ordner) ?? Annehmen(Suche.Genau(ordner, sys)); if (i == null && !Angefangen(ordner)) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu entfernen.");
             NichtLaufend(i); Melde(Phase.Pruefen, .05, "Das Spiel wird entfernt"); var spiel = Path.Combine(ordner, SpielOrdner); var weg = Path.Combine(ordner, AltOrdner); Loeschen(weg);
             try
             {
@@ -606,7 +685,8 @@ namespace ZweitaktSetup
                     Verschieben(spiel, weg); foreach (var f in fremd) { var z = Path.Combine(spiel, f.Substring(spiel.Length + 1)); Directory.CreateDirectory(Path.GetDirectoryName(z)); File.Move(Path.Combine(weg, f.Substring(spiel.Length + 1)), z); }
                     if (fremd.Count > 0) sys.Protokoll("Eigene Dateien im Spielordner bleiben liegen: " + spiel);
                 }
-                sys.Austragen(); Melde(Phase.Einrichten, .5, "Dateien werden gelöscht"); Loeschen(weg); Loeschen(Path.Combine(ordner, NeuOrdner)); Loeschen(Path.Combine(ordner, RestOrdner)); foreach (var d in Eigenes) Weg(Path.Combine(ordner, d), 20);
+                sys.Austragen(); if (i != null && i.Lose) { Melde(Phase.Fertig, 1, "Entfernt"); return; }          // lag lose zwischen fremden Dateien: nur das Spiel selbst geht weg
+                Melde(Phase.Einrichten, .5, "Dateien werden gelöscht"); Loeschen(weg); Loeschen(Path.Combine(ordner, NeuOrdner)); Loeschen(Path.Combine(ordner, RestOrdner)); foreach (var d in Eigenes) Weg(Path.Combine(ordner, d), 20);
                 try { if (!Directory.EnumerateFileSystemEntries(ordner).Any()) Directory.Delete(ordner); } catch (IOException) { }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { throw new SetupFehler(Grund.KeinZugriff, "Der Spielordner ist gerade in Benutzung.", "Schließe das Spiel und alle Fenster, die den Ordner zeigen. Klicke dann auf \u201eNochmal\u201c.", e); }

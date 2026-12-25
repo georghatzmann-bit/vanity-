@@ -4,7 +4,7 @@ extends Node
 ##   vertrauen(wer) -> int Punkte · stufe(wer) -> 0..4 ("" = Schnitt aller drei) · stufe_name(n) · rabatt(wer = "") -> 0..0.22 auf den Arbeitslohn
 ##   gib(wer, punkte, grund = "")       Vertrauen aendern (Auftraege macht dieses Modul selbst; andere duerfen auch: Spruch erraten, Werkzeug mitgebracht ...)
 ##   trinkgeld(wer, betrag) -> bool     Betraege TRINKGELD, je Person einmal am Spieltag
-##   entdeckt() -> bool · entdecken()   Nach der ersten Panne oder den ersten 500 € kommt eine Handy-Nachricht von "Unbekannt". Nicht, wenn die Tipps in den Einstellungen aus sind oder man den Schuppen schon selbst gefunden hat
+##   entdeckt() -> bool · entdecken()   Nach der ersten Panne oder den ersten 200 € kommt eine Handy-Nachricht von "Unbekannt". Nicht, wenn die Tipps in den Einstellungen aus sind oder man den Schuppen schon selbst gefunden hat
 ##   nachricht() -> bool                diese Nachricht zeigen (einmal je Spielstand). Danach steht sie im Handy unter Nachrichten (fach().nachricht)
 ##   angebote(tageszeit)                Auftraege der Crew. Stehen ganz normal auf jobs.board(), erkennbar an o.crew ("toni"|"jessi"|"olaf") und o.vertrauen (Punkte bei 5 Sternen)
 ## Speicher: Game.state.spaetschicht = {entdeckt, nachricht, vertrauen: {toni, jessi, olaf}, trinkgeld: {wer: tag}} – gemeinsam mit scripts/shop/spaetschicht.gd, dort nur lesen oder gib() rufen.
@@ -18,7 +18,7 @@ const LEUTE := {
 	olaf = {name = "Olaf", rolle = "Fahrwerk und Blech, Leiter der Nachtschicht", frei = {1: "Olaf vertraut dir nachts unauffällige Fuhren an.", 2: "10 % weniger Arbeitslohn bei Olaf.", 3: "Nachtfuhren bringen mehr Geld.", 4: "Olaf grüßt dich zurück. Und 22 % Rabatt."}}}
 const STUFEN := [{name = "Kennt dich nicht", ab = 0, rabatt = 0.0}, {name = "Bekanntes Gesicht", ab = 12, rabatt = .05}, {name = "Kumpel", ab = 45, rabatt = .10}, {name = "Gehört dazu", ab = 110, rabatt = .16}, {name = "Familie", ab = 220, rabatt = .22}]
 const TRINKGELD := {10: 1, 25: 2, 60: 4}
-const TIPP_AB := 500                       ## so viel verdient -> die Nachricht ohne Absender kommt
+const TIPP_AB := 200                       ## so viel verdient -> die Nachricht ohne Absender kommt
 const DANK := {
 	toni = {gut = ["Ha! Schneller als mein letzter Kolbenring!", "Alles heil? Du bist eingestellt. Fast.", "Hör zu: Das wird der stärkste Motor im ganzen Landkreis!", "Stell's zum Zylinder. Nein, zum ANDEREN Zylinder."], mies = ["Das hat auf dem Weg gelitten. Ich auch.", "War da ein Schlagloch? Oder zehn?", "Na ja. Krieg ich wieder gerade geklopft."]},
 	jessi = {gut = ["Pünktlich. Komisch. Gut.", "Nichts verbogen. Dann kann ich ja anfangen.", "Kunde ist zufrieden. Ich auch. Erzähl's keinem.", "Sauber gefahren."], mies = ["Hast du das geschüttelt? Das merkt man.", "Zu spät. Nicht schlimm. Aber zu spät.", "Ich stell es noch mal ein. Danke für nix."]},

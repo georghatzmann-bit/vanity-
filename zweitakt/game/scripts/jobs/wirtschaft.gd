@@ -6,7 +6,7 @@ extends RefCounted
 const STUFEN := [
 	{name = "Neuling", ruf = 0}, {name = "Im Viertel bekannt", ruf = 90}, {name = "Stadtgespräch", ruf = 420},
 	{name = "Heimsheims Beste", ruf = 1300}, {name = "Legende", ruf = 3400}]
-const RATE := [34.0, 42.0, 52.0, 64.0, 78.0]          ## Euro je Minute Aufwand, je Ruf-Stufe
+const RATE := [11.0, 14.5, 18.5, 23.0, 28.0]          ## Euro je Minute Aufwand, je Ruf-Stufe (seit 0.2.1 rund ein Drittel: voller Umbau 6 bis 8 Stunden)
 const MENSCH := 1.12                                    ## echte Fahrer brauchen laenger als die Streckenschaetzung
 const ANFAHRT := 38.0                                   ## Sekunden bis zum ersten Halt, im Schnitt
 const HALT := 6.0                                       ## Sekunden je Stopp (anhalten, einladen, losfahren)
@@ -22,9 +22,9 @@ const S51_NEU := 1500.0                                 ## das Startmoped kostet
 const AUFARBEITEN := 0.30                               ## Kosten je 100 % Zustand, Anteil vom Neupreis
 ## Neuteil-Ersatz (Serie) je Bereich, fuer Reparaturen und Wracks
 const ERSATZ := {
-	zylinder = 85, kolben = 32, kurbelwelle = 95, vergaser = 48, luftfilter = 14, auspuff = 62, kruemmer = 24, zuendung = 52, kupplung = 34, getriebe = 120, ritzel = 12, kette = 18,
-	reifen = 56, felgen = 98, gabel = 88, daempfer = 54, bremsen = 26, lenker = 28, sitzbank = 66, scheinwerfer = 38, spiegel = 16, kotfluegel = 58, kennzeichen = 9, ruecklicht = 22, blinker = 26,
-	gepaeck = 32, griffe = 9, fussrasten = 18, tacho = 44, kopf = 36, gehaeuse = 110, kerze = 6, primaer = 42, membran = 22, hupe = 14}
+	zylinder = 38, kolben = 14, kurbelwelle = 43, vergaser = 22, luftfilter = 6, auspuff = 28, kruemmer = 11, zuendung = 23, kupplung = 15, getriebe = 54, ritzel = 5, kette = 8,
+	reifen = 25, felgen = 44, gabel = 40, daempfer = 24, bremsen = 12, lenker = 13, sitzbank = 30, scheinwerfer = 17, spiegel = 7, kotfluegel = 26, kennzeichen = 4, ruecklicht = 10, blinker = 12,
+	gepaeck = 14, griffe = 4, fussrasten = 8, tacho = 20, kopf = 16, gehaeuse = 50, kerze = 4, primaer = 19, membran = 10, hupe = 6}
 
 static func rate(stufe: int) -> float: return RATE[clampi(stufe, 1, RATE.size()) - 1]
 static func rund(x: float, s := 5) -> int: return maxi(s, roundi(x / s) * s)

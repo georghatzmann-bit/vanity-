@@ -3,6 +3,7 @@ extends Node
 ##   const Sfx := preload("res://scripts/audio/sfx.gd")
 ##   Sfx.go("glas", pos)                         einmal abspielen (pos = null: ohne Ort, z. B. Oberflaeche)
 ##   var p := Sfx.loop("sirene", auto_node)      Schleife an einem Node3D; p.volume_db / p.pitch_scale frei, p.queue_free() beendet
+##   Sfx.pegel(p, db)                            Lautstaerke eines laufenden AudioStreamPlayer (ohne Ort) aendern. NIE p.volume_db je Bild setzen: Absturzgefahr, siehe waechter.gd
 ##   Regler: Sfx.stumm("vol_music"), Sfx.setze_stumm("vol_music", true), Sfx.uebernehmen(), Instanz probe("vol_engine")
 ##   Sfx.stream("auto_diesel")                   nur der Klang (AudioStream), fuer eigene Player
 ## Alternativ ueber die Instanz: get_tree().get_first_node_in_group("sfx").play(name, pos, vol, pitch)
@@ -34,6 +35,7 @@ const ALIAS := {
 }
 ## Schleifen, die mit play()/go() angestossen werden, hoeren nach so vielen Sekunden von selbst auf (sonst liefen sie ewig)
 const DAUER := {auto_hupe = .42, auto_hupe_tief = .5, lkw_hupe = .75, hupe_s51 = .32, hupe_schwalbe = .32, hupe_ente = .8, hupe_mehrklang = 1.5, hupe_sirene = 3.9, sirene = 3.0, reifen_quietschen = .5, tanken = 2.5, menge = 4.0}
+const Waechter := preload("res://scripts/audio/waechter.gd")
 static var inst: Node = null
 static var _lib := {}                      ## Name -> Array[AudioStream]
 var _p3: Array[AudioStreamPlayer3D] = []
@@ -73,6 +75,13 @@ static func stream(n: String) -> AudioStream:
 
 static func def(n: String) -> Array: return DEF.get(resolve(n), [0.0, 6.0, .04, "FX"])
 
+## Laufenden Ton lauter oder leiser: erst ab 0,2 dB Unterschied und hoechstens 20-mal je Sekunde (Grund: waechter.gd). Steht der Ton, gilt der Wert sofort
+static func pegel(p: AudioStreamPlayer, db: float) -> void:
+	if p.playing:
+		var now := Time.get_ticks_msec(); if absf(db - p.volume_db) < .2 or now - int(p.get_meta(&"pegel_ms", -99)) < 50: return
+		p.set_meta(&"pegel_ms", now)
+	p.volume_db = db
+
 static func go(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:
 	if is_instance_valid(inst): inst.play(n, pos, vol, pitch)
 
@@ -91,7 +100,7 @@ func _enter_tree() -> void:
 	inst = self; add_to_group("sfx"); process_mode = Node.PROCESS_MODE_ALWAYS; name = "sfx"
 
 func _ready() -> void:
-	apply_volumes(true)
+	add_child(Waechter.new()); apply_volumes(true)
 	for i in 20:
 		var p := AudioStreamPlayer3D.new(); p.bus = &"FX"; p.attenuation_filter_cutoff_hz = 6500.0; p.attenuation_filter_db = -18.0; add_child(p); _p3.append(p)
 	for b in ["UI", "FX", "Motor", "Umgebung", "Stimmen"]:
@@ -190,7 +199,7 @@ func probe(k: String) -> void:
 func _raum_klar(sek: float) -> void: (load("res://scripts/audio/raum.gd") as GDScript).klar_bis = Time.get_ticks_msec() + int(sek * 1000.0)
 func _probe_lauf() -> void:
 	var rest := (_probe_bis - Time.get_ticks_msec()) * .001; if rest <= -.02: _probe.stop(); _probe_k = ""; return
-	_probe.volume_db = _probe_db + linear_to_db(clampf(rest / .35, .001, 1.0)); if _probe_k in ["vol_engine", "vol_master"] and _probe.pitch_scale > 3.0: _probe.pitch_scale = lerpf(_probe.pitch_scale, (5000.0 + 1500.0 * sin(Time.get_ticks_msec() * .004)) / 750.0, .2)
+	pegel(_probe, _probe_db + linear_to_db(clampf(rest / .35, .001, 1.0))); if _probe_k in ["vol_engine", "vol_master"] and _probe.pitch_scale > 3.0: _probe.pitch_scale = lerpf(_probe.pitch_scale, (5000.0 + 1500.0 * sin(Time.get_ticks_msec() * .004)) / 750.0, .2)
 
 ## Einmal abspielen. pos = Vector3 oder null (ohne Ort). vol in dB, pitch als Faktor.
 func play(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:
@@ -243,6 +252,7 @@ func _hook_all(n: Node) -> void:
 	for c in n.get_children(true): _hook_all(c)
 
 func _hook(n: Node) -> void:
+	if n is AudioStreamPlayer3D: Waechter.neu(n); return
 	if n is Slider: n.drag_ended.connect(func(_c): play("ui_klick", null, -4.0)); return
 	if not n is BaseButton: return
 	var b := n as BaseButton

@@ -116,7 +116,7 @@ func _ton_aus() -> void:
 
 var _dop := 1.0; var _d_alt := -1.0; var _hinter := 0.0; var _strahl := 0.0; var _war_kelle := false; var _war_blau := false; var _funk := 6.0
 func _klang(dt: float) -> void:
-	var v := absf(w.v); var weit := _d > 260.0; _dop = Sfx.doppler(_dop, _d_alt, _d, dt); _d_alt = _d
+	var v := absf(w.v); var weit := _d > (200.0 if _motor.playing else 180.0); _dop = Sfx.doppler(_dop, _d_alt, _d, dt); _d_alt = _d
 	# Haus dazwischen: Horn dumpfer und leiser. Viermal je Sekunde ein Strahl vom Ohr zum Wagen
 	_strahl -= dt
 	if _strahl <= 0.0 and _hv > .01 and _d < 500.0:
@@ -135,7 +135,8 @@ func _klang(dt: float) -> void:
 	var motor_an: bool = not weit and not (w.parken and v < .1 and not w.sonder)
 	if _motor.playing != motor_an: _motor.play(randf()) if motor_an else _motor.stop()
 	_motor.pitch_scale = clampf(_drehz / 1500.0, .5, 2.6) * _dop; _motor.volume_db = -7.0 + 7.0 * w.gas + clampf(_drehz - 900.0, 0.0, 2600.0) / 2600.0 * 3.0
-	if _rollen.playing != (motor_an and v > 1.0): _rollen.play(randf()) if motor_an and v > 1.0 else _rollen.stop()
+	var roll_an := motor_an and v > 1.0 and _d < (100.0 if _rollen.playing else 85.0)
+	if _rollen.playing != roll_an: _rollen.play(randf()) if roll_an else _rollen.stop()
 	_rollen.pitch_scale = clampf(.55 + v / 26.0, .5, 1.8) * _dop; _rollen.volume_db = linear_to_db(clampf(v / 19.0, .01, 1.3)) - 2.0
 	_hv = move_toward(_hv, 1.0 if bool(w.get_meta("ton", false)) else 0.0, dt * 5.0); var horn := _hv > .01 and _d < 700.0
 	if _horn.playing != horn: _horn.play() if horn else _horn.stop()

@@ -8,7 +8,7 @@ namespace ZweitaktSetup
     {
         public bool Still, Uninstall, Reparieren, Test, Spielstaende, Starten, Hilfe, NachUpdate;
         public bool Desktop = true, Startmenue = true;
-        public string Ordner = "", Quelle = "", Bilder = "", Protokoll = "", Aus = "", Umziehen = "", AltWeg = "";
+        public string Ordner = "", Quelle = "", Bilder = "", Protokoll = "", Aus = "", Umziehen = "", AltWeg = "", Weg = "";
         public List<string> Unbekannt = new List<string>();
 
         public static Schalter Lesen(IEnumerable<string> args)
@@ -36,6 +36,7 @@ namespace ZweitaktSetup
                     case "aus": s.Aus = w; break;
                     case "umziehen": s.Umziehen = w; break;
                     case "altweg": s.AltWeg = w; break;
+                    case "weg": s.Weg = w; break;                    // nur diesen einen Weg ins Netz nehmen: Windows, Direkt, ZweiteAdresse, Curl
                     case "nachupdate": s.NachUpdate = true; break;
                     case "hilfe": case "help": case "?": s.Hilfe = true; break;
                     default: s.Unbekannt.Add(roh); break;
@@ -50,7 +51,7 @@ namespace ZweitaktSetup
             var t = new List<string>();
             if (Still) t.Add("/still"); if (Uninstall) t.Add("/uninstall"); if (Reparieren) t.Add("/reparieren"); if (Test) t.Add("/test"); if (Spielstaende) t.Add("/spielstaende"); if (Starten) t.Add("/starten"); if (NachUpdate) t.Add("/nachupdate");
             if (!Desktop) t.Add("/ohnedesktop"); if (!Startmenue) t.Add("/ohnestartmenue");
-            foreach (var p in new[] { new[] { "ordner", Ordner }, new[] { "quelle", Quelle }, new[] { "bilder", Bilder }, new[] { "protokoll", Protokoll }, new[] { "umziehen", Umziehen }, new[] { "altweg", AltWeg }, new[] { "aus", aus } })
+            foreach (var p in new[] { new[] { "ordner", Ordner }, new[] { "quelle", Quelle }, new[] { "bilder", Bilder }, new[] { "protokoll", Protokoll }, new[] { "umziehen", Umziehen }, new[] { "altweg", AltWeg }, new[] { "weg", Weg }, new[] { "aus", aus } })
                 if (!string.IsNullOrEmpty(p[1])) t.Add("\"/" + p[0] + "=" + p[1].TrimEnd('\\') + "\"");
             return string.Join(" ", t);
         }

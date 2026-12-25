@@ -11,7 +11,7 @@ const NAMEN := {frei = "Freie Fahrt", rennen = "Rennen", wheelie = "Wheelie-Batt
 const TEXT := {wheelie = "Der längste Wheelie in 3 Minuten gewinnt.", fangen = "Der Fänger muss andere berühren. Wer am kürzesten Fänger war, gewinnt."}
 const DAUER := {wheelie = 180.0, fangen = 240.0}
 const COUNTDOWN := 6.0
-const PREIS := [100, 60, 40, 20]
+const PREIS := [40, 25, 15, 10]
 var net: Node
 var art := "frei"; var kurs := ""; var phase := "aus"        ## aus | vorlauf | lauf | ende
 var t := 0.0                                                 ## < 0 Countdown
@@ -125,7 +125,7 @@ func _eigen(dt: float) -> void:
 		_hud_t = .15; platz = 0; for k in _tafel.size(): if _tafel[k][0] == net.ich: platz = k + 1
 		if DAUER.has(art) and t >= 0.0: _hud.zeit_rest = maxf(0.0, DAUER[art] - t)
 		var pl := "Platz %d von %d" % [platz, _tafel.size()] if platz > 0 else ""
-		if t >= 0.0: _hud.hinweis = {rennen = pl if pl != "" else "Durch die Lichttore!", wheelie = "Dein bester: %d m" % int(_best) + (" · " + pl if pl != "" else ""), fangen = "Du bist der Fänger. Hol sie dir!" if faenger == net.ich else "%s fängt. Bleib weg!" % net.name_von(faenger)}[art]
+		if t >= 0.0: _hud.hinweis = {rennen = pl if pl != "" else "Immer zwischen den Kegeln durch.", wheelie = "Dein bester: %d m" % int(_best) + (" · " + pl if pl != "" else ""), fangen = "Du bist der Fänger. Hol sie dir!" if faenger == net.ich else "%s fängt. Bleib weg!" % net.name_von(faenger)}[art]
 		Events.mission_updated.emit(_hud)
 func _ergebnis(st: Array) -> void:
 	phase = "ende"; _ende_t = 9.0; _tafel = st; _tore_weg(); net.rollen(0); var pl := 0; for k in st.size(): if st[k][0] == net.ich: pl = k + 1

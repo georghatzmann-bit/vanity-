@@ -6,7 +6,8 @@ const NAME := {eco = "ECO", sport = "SPORT", race = "RACE"}
 const FARBE := {eco = Color("#57c96b"), sport = Color("#ff9f2e"), race = Color("#ff5147")}
 const WH_KM := {eco = 45.0, sport = 60.0, race = 85.0}
 const KRAFT := {eco = 0.45, sport = 0.75, race = 1.0}
-const TEMPO := {eco = 45.0, sport = 80.0, race = 0.0}                       ## km/h, 0 = keine eigene Grenze
+const HEBE := {eco = 0.52, sport = 0.86, race = 1.0}                       ## Zug beim Anfahren: ECO hebt das Vorderrad nicht, SPORT ein Stueck, RACE richtig
+const TEMPO := {eco = 45.0, sport = 80.0, race = 0.0}                       ## km/h, 0 = keine eigene Grenze. Die Drossel (dro_v, dro_kw) gilt fuer ECO und SPORT, RACE ist ab Werk frei
 const HALB := 0.10                          ## darunter halbe Kraft
 const NOT_KMH := 25.0                       ## leer: so schnell kommt sie immer noch heim
 const FREI := ["rennen", "wette", "netz", "zeit", "duell"]                  ## hier kostet Fahren keinen Strom
@@ -23,16 +24,17 @@ static func eintrag(id_: String) -> Dictionary:
 static func prozent(x: float) -> int: return clampi(ceili(x * 100.0 - 0.01), 0, 100)
 
 func setup(b: Node) -> void:
-	id = str(b.cfg.get("bike", "")); _wh = maxf(float(b.p.akku_wh), 100.0); _grenze = float(b.p.v_grenze); eigen = not bool(b.cfg.get("leihe", false)) and not b.remote and not eintrag(id).is_empty()
-	var e := eintrag(id) if eigen else b.cfg as Dictionary; akku = clampf(float(e.get("akku", 1.0)), 0.0, 1.0); stufe = str(e.get("fahrstufe", "sport")); if not stufe in STUFEN: stufe = "sport"
+	id = str(b.cfg.get("bike", "")); _wh = maxf(float(b.p.akku_wh), 100.0); _grenze = float(b.p.dro_v); eigen = not bool(b.cfg.get("leihe", false)) and not b.remote and not eintrag(id).is_empty()
+	var e := eintrag(id) if eigen else b.cfg as Dictionary; akku = clampf(float(e.get("akku", 1.0)), 0.0, 1.0); stufe = str(e.get("fahrstufe", "race")); if not stufe in STUFEN: stufe = "race"
 	_warn = 1.0 if akku > 0.2 else akku; _alt = akku; _setze(b)
 
 ## Kraft und Tempogrenze an den Motor: die kleinste Grenze zaehlt
 func _setze(b: Node) -> void:
-	var t := float(TEMPO[stufe]); if _grenze > 0.0: t = _grenze if t <= 0.0 else minf(t, _grenze)
-	var k := float(KRAFT[stufe]); if akku < HALB: k = minf(k, 0.5)
+	var t := float(TEMPO[stufe]); var k := float(KRAFT[stufe])
+	if stufe != "race" and _grenze > 0.0: t = minf(t, _grenze); k = minf(k, float(b.p.dro_kw) / maxf(float(b.p.kw), 1.0))
+	if akku < HALB: k = minf(k, 0.5)
 	if akku <= 0.0: k = 0.25; t = NOT_KMH
-	b.motor.kraft_x = k; b.motor.tempo = t / 3.6; b.motor.leer = akku <= 0.0; b.st.akku = akku; b.st.fahrstufe = stufe
+	b.motor.kraft_x = k; b.motor.hebe_x = float(HEBE[stufe]) * (1.0 if akku >= HALB else 0.6); b.motor.tempo = t / 3.6; b.motor.leer = akku <= 0.0; b.st.akku = akku; b.st.fahrstufe = stufe
 
 func takt(b: Node, dt: float) -> void:
 	var m: RefCounted = b.motor; var ds: float = maxf(absf(b.st.speed), absf(b.wr.w) * b.wr.R) * dt; var alt := akku
@@ -42,7 +44,6 @@ func takt(b: Node, dt: float) -> void:
 		elif b.wr.contact and m.reku > 0.2: akku += je * (0.45 if b.st.brake_light else 0.15)
 		akku = clampf(akku, 0.0, 1.0)
 	if akku != alt: _setze(b)
-	m.halt += ((clampf((0.056 - b.st.pitch - 0.10 * b._w.dot(b._B.x)) / 0.016, 0.25, 1.0) if m.hilfe and b._wh == 0 else 1.0) - m.halt) * 0.4
 	_merk += dt
 	if _merk > 1.0:
 		_merk = 0.0; if not eigen: return
@@ -62,8 +63,8 @@ func schalten(b: Node, d: int) -> void:
 	stufe = STUFEN[i]; _setze(b); var e := eintrag(id); if eigen and not e.is_empty(): e.fahrstufe = stufe
 	if b.crash.mine(b) and DisplayServer.get_name() != "headless": load("res://scripts/audio/sfx.gd").go("ui_klick", null, -5.0, 0.9 + 0.12 * STUFEN.find(stufe))
 
-## Die ersten zwei Male: wie das Vorderrad hochkommt
+## Die ersten Male: wie der Wheelie-Modus geht
 func lernen(b: Node, dt: float) -> void:
-	if b.st.wheelie: _lern = -1.0e9; return
+	if b.wh_modus and b.st.wheelie: _lern = -1.0e9; return
 	if b._gas > 0.8 and b.st.speed > 3.0: _lern += dt
-	if _lern > 9.0: _lern = -40.0; var k: String = b._taste("kupplung"); b._hinweis("schub", 2, "Vorderrad hoch", "Halte [%s], gib Gas und lass [%s] los." % [k, k])
+	if _lern > 7.0: _lern = -40.0; b._hinweis("wmodus", 3, "Wheelie-Modus", "[%s] antippen, dann [%s] und [%s] im Wechsel." % [b._taste("kupplung"), b._taste("gas"), b._taste("bremse")])

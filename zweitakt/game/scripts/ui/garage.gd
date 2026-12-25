@@ -2,7 +2,7 @@ extends "res://scripts/ui/schirm.gd"
 ## WERKSTATT: Teile mit einem Klick anbauen, reparieren, Pruefstand, Mopeds von Kunden. Buehne: raum3d.gd "spaet" (Spaetschicht-Keller) oder das eigene Studio.
 ##   ui.open_garage()   Daten: {seite = "Umbauen"|"Reparieren"|"Prüfstand"|"Kunden", gruppe = "motor", slot = "vergaser", moped = "schwalbe", kunde = Auftrags-id}      alte Seitennamen aus 0.1 gehen weiter (ALT)
 ## So einfach wie moeglich: links die Gruppe, in der Mitte das Moped, rechts Karten. Jede Karte hat genau EINEN Hauptknopf: Kaufen & anbauen, Anbauen, Abbauen, Ist dran.
-## Gerechnet wird in umbau.gd (Pflichtteile, passende Teile, Pakete). Es gibt keine Schraub-Aufgabe, keinen Arbeitslohn und keine Folgen durch schlechtes Schrauben.
+## Gerechnet wird in umbau.gd (Pflichtteile, passende Teile). Jedes Teil sucht man einzeln aus: fertige Pakete gibt es nicht. Es gibt keine Schraub-Aufgabe, keinen Arbeitslohn und keine Folgen durch schlechtes Schrauben.
 const T2 := preload("res://scripts/ui/teil2.gd")
 const Raum := preload("res://scripts/ui/raum3d.gd")
 const U := preload("res://scripts/ui/umbau.gd")
@@ -11,7 +11,7 @@ const Mot := preload("res://scripts/bike/engine.gd")
 const Zul := preload("res://scripts/law/zulassung.gd")
 const Kz := preload("res://scripts/law/kennzeichen.gd")
 const SEITEN := ["Umbauen", "Reparieren", "Prüfstand", "Kunden"]
-const ALT := {"Einstellen": ["Umbauen", "profi"], "Lack": ["Umbauen", "lack"], "Look": ["Umbauen", "lack"], "Serie": ["Umbauen", "pakete"], "Zustand": ["Reparieren", ""]}
+const ALT := {"Einstellen": ["Umbauen", "profi"], "Lack": ["Umbauen", "lack"], "Look": ["Umbauen", "lack"], "Serie": ["Umbauen", "motor"], "Zustand": ["Reparieren", ""]}
 const WER_NAME := {toni = "Toni", jessi = "Jessi", olaf = "Olaf"}
 const LINKS := 348.0; const RECHTS := 604.0
 ## [Schluessel, Name, Einheit, Nachkommastellen, 1 = mehr ist besser / -1 = weniger, voller Balken, kleinster Unterschied, der zaehlt]
@@ -25,7 +25,7 @@ const BEREICHE := [["lack", "Lack", 40, "tank", "Tank und Seitendeckel"], ["lack
 const FINISH := [["uni", "Glanz"], ["metallic", "Metallic"], ["perl", "Perleffekt"], ["matt", "Matt"]]
 const PREIS_FINISH := 30; const PREIS_DESIGN := 15; const PREIS_NUMMER := 5; const PREIS_SCHILD := 10; const LOOKS := 5
 const LACK_TEILE := [["farbe", "pinsel", "Farbe"], ["muster", "design", "Muster"], ["schild", "kennzeichen", "Kennzeichen"], ["nummer", "flagge", "Startnummer"], ["looks", "stern", "Gemerkte Looks"]]
-var seite := "Umbauen"; var moped := "s51"; var kunde := ""; var gruppe := "pakete"; var offen := ""; var teil := ""; var bereich := "lack"
+var seite := "Umbauen"; var moped := "s51"; var kunde := ""; var gruppe := "motor"; var offen := ""; var teil := ""; var bereich := "lack"
 var raum: Node3D; var eco: Node; var jobs: Node; var frei := false                     ## frei = nur anschauen (Hauptmenue ohne Spielstand)
 var klicks := 0                           ## gezaehlt fuer den Test: vom Oeffnen bis zum angebauten Teil hoechstens 3
 var _reiter: B.Reiter; var _l: B.Glas; var _r: B.Glas; var _lk: VBoxContainer; var _ll: VBoxContainer; var _lu: VBoxContainer; var _rk: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _ru: VBoxContainer; var _text: Label; var _mit: Control; var _lr: ScrollContainer
@@ -183,12 +183,10 @@ func _geaendert() -> void: Game.save(); if moped == str(Game.state.current) and 
 # ------------------------------------------------------------------ UMBAUEN: links die Gruppen
 func _umbauen(merke := "") -> void:
 	_titel_links("Was willst du ändern?"); var bike := _bike(); var kaputt := {}; for d: Dictionary in _defekte(): kaputt[d.slot] = true
-	if kunde == "": _gruppenzeile({id = "pakete", name = "Fertige Pakete", symbol = "stern", text = "Alles auf einmal"}, false)
 	for g: Dictionary in U.gruppen(bike):
 		if g.id == "profi": _ll.add_child(B.trenner())
 		if g.id == "lack" and kunde != "": g.text = "Farbe"
 		_gruppenzeile(g, g.slots.any(func(s: String) -> bool: return kaputt.has(s)))
-	if kunde != "" and gruppe == "pakete": gruppe = "motor"
 	if _finde("g:" + gruppe) == null: gruppe = "motor" if _finde("g:motor") else "aussehen"
 	_markieren(); _rechts(merke)
 func _gruppenzeile(g: Dictionary, defekt: bool) -> void:
@@ -197,7 +195,7 @@ func _gruppenzeile(g: Dictionary, defekt: bool) -> void:
 func _markieren() -> void: for c in _ll.get_children(): if c is T2.Posten: c.an = c.schluessel == "g:" + gruppe; c.queue_redraw()
 func _gruppe_an(id: String) -> void:
 	klicks += 1; gruppe = id; offen = ""; teil = ""; _mischen = false; if not _vor.is_empty(): _vor.clear(); _raum_neu()
-	_zeige_echt(); _markieren(); _rechts(); raum.blick("ganz" if id in ["pakete", "lack", "aussehen", "profi"] else (_slots()[0] if not _slots().is_empty() else "ganz")); if not _maus: _zu_erstem = true
+	_zeige_echt(); _markieren(); _rechts(); raum.blick("ganz" if id in ["lack", "aussehen", "profi"] else (_slots()[0] if not _slots().is_empty() else "ganz")); if not _maus: _zu_erstem = true
 var _zu_erstem := false
 func _slots() -> Array:
 	for g: Dictionary in U.gruppen(_bike()):
@@ -207,8 +205,8 @@ func _slots() -> Array:
 # ------------------------------------------------------------------ UMBAUEN: rechts die Karten
 func _rechts(merke := "", halte := false) -> void:
 	var alt := _rr.scroll_vertical; _rechts_leer(); _will = merke; if halte: _rollt = alt
+	if gruppe == "motor": _nachtangebote()          # nur nachts im Keller, ganz oben im ersten Fach
 	match gruppe:
-		"pakete": _pakete()
 		"lack": _lack()
 		_:
 			var g: Dictionary = {}; for q: Dictionary in U.gruppen(_bike()): if q.id == gruppe: g = q
@@ -218,7 +216,8 @@ func _rechts(merke := "", halte := false) -> void:
 			for s: String in l:
 				if einer: _rv.add_child(Stil.label(U.HILFE.get(s, ""), "leise", Stil.TEXT2, true)); _karten(s); break
 				_abschnitt(s, Sym_von(s), U.slot_name(s), "Dran: " + str(U.teil(_drin(s)).get("name", "nichts")), _karten.bind(s, true))
-	_baue((200000 if gruppe == "pakete" else 45000) if halte else (0 if _neu else 9000))      # nach dem Anbauen alles auf einmal: die Liste bleibt stehen. Beim Oeffnen kommen die Karten erst in den naechsten Bildern
+			if gruppe == "aussehen" and kunde == "" and not U.klein(_cfg()).is_empty(): _abschnitt("klein", "minus", "Kleinteile an oder ab", "Blinker, Spiegel, Kennzeichen", _kleinteile)
+	_baue(45000 if halte else (0 if _neu else 9000))      # nach dem Anbauen alles auf einmal: die Liste bleibt stehen. Beim Oeffnen kommen die Karten erst in den naechsten Bildern
 	if halte and _warte.is_empty(): _rr.set_deferred("scroll_vertical", alt)
 static func Sym_von(s: String) -> String: return s if Sym.gibt(s) else "werkzeug"
 ## Aufklappbare Zeile. Offen ist immer hoechstens eine
@@ -235,7 +234,7 @@ func _karten(s: String, hilfe := false) -> void:
 func _baue(frist := 9000) -> void:
 	var t := Time.get_ticks_usec(); var eins := _neu
 	while not _warte.is_empty() and Time.get_ticks_usec() - t < frist:
-		var w: Variant = _warte.pop_front()          # Kennung eines Teils oder ein fertiger Aufruf (Pakete)
+		var w: Variant = _warte.pop_front()          # Kennung eines Teils oder ein fertiger Aufruf
 		if w is Callable: w.call()
 		else: _karte(w)
 		if eins: return
@@ -264,19 +263,25 @@ func _karte(id: String) -> void:
 	var p := U.teil(id); var s := str(p.slot); var c := _cfg(); var bike := _bike(); var da := U.drin(c, s) == id; var stark := U.ist_leistung(s); var re := U.recht(id, bike); var ohne := U.ohne(s, bike)
 	var k := T2.Teilkarte.new(id, RECHTS - 46.0, not stark); _kiste.add_child(k); k.kopf(p.name, U.satz(id), re.kurz if kunde == "" and (re.stufe != "frei" or stark) else "", _farbe_recht(re.stufe), da); k.gezeigt.connect(_teil_an.bind(id, k))
 	var l: Array = [] if da else U.kette(c, [id], _habe); var rat: Array = U.passt_dazu(c, id, _habe) if stark and kunde == "" else []; var neu := c if da else U.mit(c, l)
-	var allein := not da and not rat.is_empty() and float(_stat(neu).ps) < float(_stat(c).ps) * .95; if allein: l = U.kette(c, [id] + rat, _habe); neu = U.mit(c, l)          # allein macht das Teil langsamer: gleich das ganze Set anbieten
-	var pflicht := l.filter(func(i: String) -> bool: return i != id); if stark: _balken(k, s, c, neu)
-	var preis := _preis(l); var geld := _geld_da(); var arm := preis > geld and not da; var pr := Stil.geld(preis) if preis > 0 else ""
-	if allein: k.hinweis("Allein macht es dein Moped langsamer. Zusammen mit %s geht es richtig ab." % _und(_namen(pflicht)), Stil.WARNUNG, "info")
+	var allein := not da and not rat.is_empty() and float(_stat(neu).ps) < float(_stat(c).ps) * .95; var pflicht := l.filter(func(i: String) -> bool: return i != id); if stark: _balken(k, s, c, neu)
+	var erst: Array = pflicht.filter(func(i: String) -> bool: return not _habe(i)) if kunde == "" else []                    # Pflichtteile, die dir noch fehlen: die suchst du dir selbst aus
+	var preis := _preis([id] if not erst.is_empty() else l); var geld := _geld_da(); var arm := preis > geld and not da; var pr := Stil.geld(preis) if preis > 0 else ""
+	if not erst.is_empty(): k.hinweis("Braucht zuerst: %s." % _und(_namen(erst)), Stil.WARNUNG, "info")
 	elif not pflicht.is_empty(): k.hinweis("Kommt gleich mit dran: %s." % _und(_namen(pflicht)), Stil.TEXT2, "info")
+	if allein: k.hinweis("Allein macht es dein Moped langsamer. Dazu gehört: %s." % _und(_namen(rat)), Stil.WARNUNG, "info")
+	elif not rat.is_empty(): k.hinweis("Dazu passt gut: %s." % _und(_namen(rat)), Stil.TEXT2, "stern")
 	if not da: var weg := U.faellt(c, l); if not weg.is_empty(): k.hinweis("Dafür kommt ab: %s." % _und(_namen(weg)), Stil.WARNUNG, "warnung")
 	if arm: k.hinweis("Dir fehlen %s." % Stil.geld(preis - geld), Stil.WARNUNG)
 	if da and ohne != "" and ohne != id and (kunde == "" or _kann_ab(s, ohne)): k.haupt("Abbauen", "normal", "minus", "", _anbauen.bind([ohne], id))
 	elif da: k.haupt("Ist dran", "leise", "haken").disabled = true
-	else: k.haupt("Passende Teile gleich mit anbauen" if allein else "Kaufen & anbauen" if preis > 0 else "Anbauen", "normal" if arm else "haupt", "", pr, _anbauen.bind([id] + (rat if allein else []), id))
-	if rat.is_empty() or not (allein or pflicht.is_empty()): return
-	if allein: var solo := _preis(U.kette(c, [id], _habe)); k.zusatz("Nur dieses Teil", "", Stil.geld(solo) if solo > 0 else "", _anbauen.bind([id], id)); return
-	var alle: Array = rat if da else [id] + rat; var m := _preis(U.kette(c, alle, _habe)); k.hinweis("Dazu passt gut: %s." % _und(_namen(rat)), Stil.TEXT2, "stern"); k.zusatz("Passende Teile gleich mit anbauen", "", ("" if da else "zusammen ") + Stil.geld(m) if m > 0 else "", _anbauen.bind(alle, id))
+	elif not erst.is_empty(): k.haupt("Zuerst: " + U.slot_name(U.teil(erst[0]).slot), "normal", "", pr, _zum_teil.bind(erst[0]))
+	else: k.haupt("Kaufen & anbauen" if preis > 0 else "Anbauen", "normal" if arm else "haupt", "", pr, _anbauen.bind([id], id))
+	if not rat.is_empty() and erst.is_empty(): k.zusatz("Zeig mir: " + U.slot_name(U.teil(rat[0]).slot), "", "", _zum_teil.bind(rat[0]))
+## Zum passenden Teil springen: Fach auf, Karte im Bild. Gekauft wird dort, wo man es sieht
+func _zum_teil(id: String) -> void:
+	klicks += 1; var s := str(U.teil(id).slot); gruppe = _gruppe_von(s); offen = s; teil = ""; _zeige_echt()
+	if seite != "Umbauen": _reiter.setze(_seiten.find("Umbauen"), false); _seite("Umbauen")
+	_markieren(); raum.blick(s); _rechts("t:" + id)
 ## Drei Balken: vorher (weiss) und was dazukommt (gruen) oder wegfaellt (rot)
 func _balken(k: T2.Teilkarte, s: String, a: Dictionary, n: Dictionary) -> void:
 	var art := str(BALKEN_SLOT.get(s, "motor")); k.balken(BALKEN[art]); var x := _stat(a); var y := _stat(n)
@@ -300,43 +305,29 @@ func _vorschau_zeigen() -> void:
 	raum.moped(_bike(), c); if _mt <= 0.0: _text.text = "Vorschau: %s" % U.teil(k).name if k != "" else ""; _text.modulate.a = 1.0
 
 # ------------------------------------------------------------------ Kaufen und anbauen: ein Klick
-func _anbauen(ids: Array, karte: String, text := "") -> void:
+func _anbauen(ids: Array, karte: String) -> void:
 	klicks += 1; if not _kann(): return
 	if kunde != "": _kunde_anbauen(ids, karte); return
-	var vorher := _stat(_cfg()); var r := U.montiere(eco, moped, ids, text, _rabatt())
+	var vorher := _stat(_cfg()); var r := U.montiere(eco, moped, ids, "", _rabatt())
 	if not r.ok: _melde(r.grund + (" Einen Job findest du im Handy." if int(r.fehlt) > 0 else ""), "ui_fehler"); return
 	if int(r.preis) > 0: Stil.ton("kasse")
 	_nach_einbau(r.teile, karte); var st := _stat(_cfg()); var id: String = r.teile[-1]; var plus := float(st.ps) - float(vorher.ps); var ab := id.ends_with("_ohne")
-	_melde((text + " ist fertig angebaut." if text != "" else "%s ist ab." % U.slot_name(U.teil(id).slot) if ab else "%s ist dran." % U.teil(karte if U.teil(karte).size() > 0 else id).name) + (" %s PS." % (("+" if plus > 0 else "−") + Stil.komma(absf(plus))) if absf(plus) >= .1 else ""))
+	_melde(("%s ist ab." % U.slot_name(U.teil(id).slot) if ab else "%s ist dran." % U.teil(karte if U.teil(karte).size() > 0 else id).name) + (" %s PS." % (("+" if plus > 0 else "−") + Stil.komma(absf(plus))) if absf(plus) >= .1 else ""))
 func _nach_einbau(l: Array, karte: String) -> void:
 	teil = ""; _raum_neu(); var slots := []; for i: String in l: if not i.ends_with("_ohne"): slots.append(str(U.teil(i).slot))
 	slots.reverse(); if slots.is_empty(): raum.blick(U.teil(l[0]).slot); Stil.ton("ratsche")
 	else: raum.einbau(slots, _helfer(slots[0]))
-	_kopfzeile(); if seite == "Umbauen": _rechts("t:" + karte if gruppe != "pakete" else "p:" + karte, true)
+	_kopfzeile(); if seite == "Umbauen": _rechts("t:" + karte, true)
 ## In der Spaetschicht packt jemand mit an und stellt gleich alles fein ein (kostet nichts, bringt 90 km lang etwas mehr Kraft)
 func _helfer(s: String) -> String:
 	if raum == null or not is_instance_valid(raum.spaet) or not raum.spaet.has_method("zustaendig"): return ""
 	var c: Dictionary = _cfg(); if kunde == "" and s in U.LEISTUNG and c.get("pannen") is Dictionary: c.pannen.gut = maxf(float(c.pannen.get("gut", 0.0)), 90.0)
 	return str(raum.spaet.zustaendig(s))
 
-# ------------------------------------------------------------------ FERTIGE PAKETE
-func _pakete() -> void:
-	_nachtangebote(); _titel_rechts("Fertige Pakete", "Alles passt zusammen. Ein Klick, fertig."); if _rabatt() > 0.0: _rk.add_child(Stil.label("Die Spätschicht gibt dir %d %% Rabatt." % roundi(_rabatt() * 100), "hinweis", Stil.AKZENT))
-	_kiste = B.spalte(10); _rv.add_child(_kiste)
-	for q: Dictionary in U.pakete(_bike()): if not (q.teile as Array).is_empty(): _warte.append(_paket.bind(q))
-	_warte.append(_kleinteile)
-func _paket(q: Dictionary) -> void:
-	if _kiste == null: return
-	var c := _cfg(); var geld := _geld_da(); var l := U.kette(c, q.teile, _habe); var da := l.is_empty(); var k := T2.Teilkarte.new("p:" + q.art, RECHTS - 46.0); k.schluessel = "p:" + q.art; _kiste.add_child(k); var st := "frei"; for i: String in q.teile: var r: String = U.recht(i, _bike()).stufe; if r == "nie" or st == "frei": st = r
-	k.kopf(q.name, q.text, {frei = "Erlaubt", pflicht = "Eintragen", nie = "Nur privat"}[st], _farbe_recht(st), da); _balken(k, "zylinder", c, c if da else U.mit(c, l))
-	if q.art != "serie" and not da: var n := _namen(l); k.hinweis("Dabei: %s." % (_und(n) if n.size() < 5 else ", ".join(n.slice(0, 3)) + " und %d weitere Teile" % (n.size() - 3)), Stil.TEXT2)
-	var preis := _preis(l); if preis > geld: k.hinweis("Dir fehlen %s." % Stil.geld(preis - geld), Stil.WARNUNG)
-	if da: k.haupt("Ist dran", "leise", "haken").disabled = true
-	else: k.haupt("Alles auf einmal anbauen", "haupt" if preis <= geld else "normal", "", Stil.geld(preis) if preis > 0 else "", _anbauen.bind(q.teile, q.art, q.name))
-	k.gezeigt.connect(func() -> void: if not _maus: _sichtbar.call_deferred(k))
+# ------------------------------------------------------------------ KLEINTEILE an oder ab, Angebote der Nacht
 func _kleinteile() -> void:
 	var l := U.klein(_cfg()); if l.is_empty(): return
-	_rv.add_child(B.luft(4)); _rv.add_child(Stil.label("Kleinteile", "kopf2")); _rv.add_child(Stil.label("Ohne Kennzeichen und Spiegel meckert die Streife.", "hinweis", null, true)); var r := B.reihe(10); _rv.add_child(r); var ab := l.filter(func(s: String) -> bool: return U.abnehmbar(_cfg(), s))
+	_rv.add_child(Stil.label("Ohne Kennzeichen und Spiegel schaut die Streife genauer hin.", "hinweis", null, true)); var r := B.reihe(10); _rv.add_child(r); var ab := l.filter(func(s: String) -> bool: return U.abnehmbar(_cfg(), s))
 	_knopf(r, "Alles ab", "normal", _klein.bind(l, false), "minus").disabled = ab.is_empty(); _knopf(r, "Alles dran", "normal", _klein.bind(l, true), "plus").disabled = ab.size() == l.size()
 	for s: String in l: var z := B.schalter({blinker = "Blinker", spiegel = "Spiegel", kennzeichen = "Kennzeichen", gepaeck = "Gepäckträger"}[s], "", s in ab, func(an: bool) -> void: _klein([s], an)); z.custom_minimum_size = Vector2(300, 52); z.set_meta("klein", s); _rv.add_child(z)
 func _klein(l: Array, an: bool) -> void:
@@ -455,7 +446,7 @@ func _lackieren() -> void:
 		if k > 0: eco.bezahle(k, "Lackierung", "lack")
 		var c: Dictionary = Game.state.bikes[moped]; var n := _cfg_vor(); for f: String in ["colors", "design", "startnummer"]: if n.has(f): c[f] = n[f]
 		_geaendert()
-	_vor.clear(); _raum_neu(); raum.blick("ganz"); _melde("Frisch lackiert. Nicht anfassen, noch nass.", "spraydose"); B.leeren(_ru); _rechts("b:" + bereich if offen == "farbe" or kunde != "" else "s:" + offen, true)
+	_vor.clear(); _raum_neu(); raum.blick("ganz"); _melde("Frisch lackiert.", "spraydose"); B.leeren(_ru); _rechts("b:" + bereich if offen == "farbe" or kunde != "" else "s:" + offen, true)
 func _zufall() -> void:
 	var h := randf(); var art := randi() % 4; var hell := randf() < .5; var haupt := Color.from_hsv(h, randf_range(.45, .9), randf_range(.28, .85)); if art == 3: haupt = Color(FARBEN.pick_random()[0])
 	var zweit := [Color("#efe9da"), Color("#1a1a1a"), Color.from_hsv(fposmod(h + .5, 1.0), .55, .5), Color("#b9bcc0")][randi() % 4] as Color; var c := {lack = haupt, lack2 = zweit, felge = Color("#d0d0d0") if hell else Color("#1c1d20"), sitz = [Color("#151515"), Color("#4c3426"), Color("#efe9da")][randi() % 3], rahmen = Color("#151515") if randf() < .75 else zweit}
@@ -521,7 +512,7 @@ func _look_an(i: int) -> void:
 	klicks += 1; if not _kann(): return
 	var da: Dictionary = _looks()[i]; var k := _look_preis(da); if k > 0 and not eco.bezahle(k, "Look umlackiert", "lack"): _melde("Dir fehlt Geld.", "ui_fehler"); return
 	var c: Dictionary = Game.state.bikes[moped]; c.colors = da.colors.duplicate(true); c.design = da.get("design", {}).duplicate(true); c.startnummer = da.get("startnummer", ""); if str(da.get("teil", "")) != "" and eco.besitzt(da.teil, moped): c.parts.design = da.teil
-	_vor.clear(); _geaendert(); _raum_neu(); raum.funken("design"); _melde("Neuer Look, gleiches Moped.", "spraydose"); _rechts("s:looks", true)
+	_vor.clear(); _geaendert(); _raum_neu(); raum.funken("design"); _melde("Look übernommen.", "spraydose"); _rechts("s:looks", true)
 
 # ------------------------------------------------------------------ REPARIEREN: ein Knopf fuer alles, darunter die Liste
 ## Was geht, machst du selbst (nur Material). Muss der Motor auseinander, hilft die Spaetschicht. Ein Preis, keine Auswahl
@@ -532,7 +523,7 @@ func _rep_liste() -> Array: return [] if str(_pan().modus()) == "aus" else _pan(
 func _reparaturen() -> void:
 	raum.blick("ganz"); if str(_pan().modus()) == "aus": _titel_rechts("Reparieren", "Dein Moped geht nicht kaputt. Das hast du in den Einstellungen so gewählt."); return
 	var l := _rep_liste(); var tun := l.filter(_rep_noetig); var kaputt := l.filter(func(t: Dictionary) -> bool: return not t.defekt.is_empty()).size(); var preis := 0; for t: Dictionary in tun: preis += _rep_preis(t)
-	_titel_rechts("Reparieren", "Alles in Ordnung. Du musst nichts machen." if tun.is_empty() else "Ein Teil ist kaputt." if kaputt == 1 else "%d Teile sind kaputt." % kaputt if kaputt > 1 else "Nichts ist kaputt. Aber ein paar Teile sind müde.")
+	_titel_rechts("Reparieren", "Alles in Ordnung. Du musst nichts machen." if tun.is_empty() else "Ein Teil ist kaputt." if kaputt == 1 else "%d Teile sind kaputt." % kaputt if kaputt > 1 else "Nichts ist kaputt, aber ein paar Teile sind abgenutzt.")
 	if not tun.is_empty():
 		var arm := _geld_da() < preis; var k := _knopf(_rk, "Alles reparieren", "normal" if arm else "haupt", _reparieren.bind(tun), "werkzeug", Stil.geld(preis) if preis > 0 else ""); k.custom_minimum_size.y = 60; _alles = k; if arm: _rk.add_child(Stil.label("Dir fehlen %s." % Stil.geld(preis - _geld_da()), "hinweis", Stil.WARNUNG))
 	_kiste = B.spalte(8); _rv.add_child(_kiste)
@@ -560,10 +551,9 @@ func _pruefstand() -> void:
 	_ll.add_child(B.trenner()); _ll.add_child(T2.punkt("moped", _wheelie(c), [Stil.TEXT3, Stil.WARNUNG, Stil.gut()][Dyno.wheelie_stufe(c)]))
 	var rat := []; if kunde == "" and not frei: for s: String in ["zylinder", "auspuff"]: if rat.is_empty() and _drin(s) != "": rat = U.passt_dazu(c, _drin(s), _habe)
 	if rat.is_empty(): _ll.add_child(T2.punkt("haken", "Alles passt gut zusammen.", Stil.gut()))
-	else: var m := _preis(U.kette(c, rat, _habe)); _ll.add_child(T2.punkt("stern", "Da geht noch mehr. Es fehlt: %s." % _und(_namen(rat)), Stil.WARNUNG)); _knopf(_ll, "Passend machen", "normal", _passend_machen.bind(rat), "", Stil.geld(m) if m > 0 else "")
+	else: _ll.add_child(T2.punkt("stern", "Da geht noch mehr. Es fehlt: %s." % _und(_namen(rat)), Stil.WARNUNG)); _knopf(_ll, "Zeig mir das Teil", "normal", _zum_teil.bind(rat[0]))
 	_lu.add_child(Stil.label("Vergleichen mit", "hinweis")); var v := B.auswahl("", "", _gegen, [["serie", "Serie"], ["letzter", "Letzter Lauf"]], func(w: String) -> void: _gegen = w; _seite("Prüfstand", "v")); v.custom_minimum_size = Vector2(300, 52); v.accessibility_name = "Vergleichen mit"; _lu.add_child(v); _knopf(_lu, "Prüflauf starten", "haupt", _lauf_an, "kurve")
 	_rr.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; (_rr.get_child(0) as Control).size_flags_vertical = SIZE_EXPAND_FILL; _rv.size_flags_vertical = SIZE_EXPAND_FILL; _kurve = T2.Kurve.new(); _rv.add_child(_kurve); _kurve.setze(Dyno.curve(c), Dyno.curve(alt), "Jetzt", "Serie" if _gegen == "serie" else "Letzter Lauf"); raum.blick("auspuff")
-func _passend_machen(l: Array) -> void: _anbauen(l, l[0]); _seite("Prüfstand")
 func _gegen_cfg() -> Dictionary:
 	var c := _cfg(); var p: Variant = c.get("pruefung"); if _gegen == "letzter" and p is Dictionary and p.has("parts"): return {bike = c.bike, parts = p.parts, setup = p.get("setup", {})}
 	return {bike = c.bike, parts = Game.catalog.bikes[c.bike].stock}
@@ -604,7 +594,7 @@ func _kunde_auf(id: String) -> void:
 	if not _kann(): return
 	for o: Dictionary in jobs.kunden.orders(): if o.id == id and o.status != "an" and not jobs.kunden.annehmen(id): _melde(str(jobs.kunden.get("meldung")), "ui_fehler"); return
 	kunde = id; gruppe = "motor"; offen = ""; _seiten = ["Auftrag", "Umbauen"]; _reiter.namen = _seiten; _reiter.i = 0; _reiter._b = 0.0; _reiter.neu(); _vor.clear(); _stats.clear(); _raum_neu(); raum.blick("ganz"); _seite("Auftrag")
-func _kunde_zu() -> void: var id := kunde; kunde = ""; _seiten = SEITEN; _reiter.namen = _seiten; _reiter.i = SEITEN.find("Kunden"); _reiter._b = 0.0; _reiter.neu(); gruppe = "pakete"; offen = ""; _vor.clear(); _raum_neu(); raum.blick("ganz"); _seite("Kunden", "k:" + id)
+func _kunde_zu() -> void: var id := kunde; kunde = ""; _seiten = SEITEN; _reiter.namen = _seiten; _reiter.i = SEITEN.find("Kunden"); _reiter._b = 0.0; _reiter.neu(); gruppe = "motor"; offen = ""; _vor.clear(); _raum_neu(); raum.blick("ganz"); _seite("Kunden", "k:" + id)
 func _auftrag() -> void:
 	var o := _order(); if o.is_empty(): _kunde_zu.call_deferred(); return
 	_titel_links("Auftrag", o.name); raum.blick("ganz")

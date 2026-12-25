@@ -5,7 +5,8 @@ void fragment() {
 	if (m == 43) {                                         // weicher Schatten unter dem Wagen
 		vec2 q = abs(UV * 2.0 - 1.0); vec2 e = smoothstep(vec2(1.0), vec2(0.55, 0.80), q); ALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = e.x * e.y * 0.82;
 	} else if (m == 40) {
-		bool dunkel = fract(dat.w * 7.3) > 0.55 && ort.z > 0.15; ALBEDO = vec3(0.012, 0.017, 0.016); ALPHA = clamp((dunkel ? 0.80 : 0.34) + f * 1.6, 0.0, 0.97);
+		// Von aussen sind Autoscheiben am Tag dunkel und spiegeln den Himmel; hinten sind viele getoent. Nachts sieht man mehr hinein.
+		bool dunkel = fract(dat.w * 7.3) > 0.55 && ort.z > 0.15; float vorn = smoothstep(0.55, 0.85, -wn.z); float grund = mix(dunkel ? 0.90 : 0.66, 0.50, vorn); ALBEDO = vec3(0.010, 0.015, 0.015); ALPHA = clamp(mix(grund, grund * 0.75, night) + f * 1.7, 0.0, 0.97);
 		float d = smoothstep(0.35, 1.0, a_rausch(ort * 9.0 + dat.w * 20.0)) * 0.10 * dat.w; ALBEDO += d * vec3(0.30, 0.27, 0.22); ALPHA = min(1.0, ALPHA + d);
 	} else if (m == 41) { ALBEDO = vec3(0.05); ALPHA = clamp(0.07 + f * 1.5, 0.0, 0.9); }
 	else { bool l = (bits & 1) != 0; bool b = (bits & 2) != 0; ALBEDO = vec3(0.34, 0.006, 0.005); ALPHA = clamp(0.46 + f * 1.3, 0.0, 0.95); EMISSION = vec3(1.0, 0.02, 0.012) * (b ? 1.3 : (l ? 0.28 : 0.0)); }

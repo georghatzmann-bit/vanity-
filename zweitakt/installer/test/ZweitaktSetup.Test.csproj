@@ -16,6 +16,10 @@
     <Compile Include="..\setup\Einstellungen.cs" Link="Einstellungen.cs" />
     <Compile Include="..\setup\Json.cs" Link="Json.cs" />
     <Compile Include="..\setup\Schalter.cs" Link="Schalter.cs" />
+    <Compile Include="..\setup\Suche.cs" Link="Suche.cs" />
+    <Compile Include="..\setup\Erneuerung.cs" Link="Erneuerung.cs" />
+    <Compile Include="..\setup\Bericht.cs" Link="Bericht.cs" />
+    <Compile Include="..\setup\Zustand.cs" Link="Zustand.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

@@ -5,13 +5,13 @@ extends Node
 ## Das Tageseinkommen gibt es nur anteilig zur wirklich gespielten Zeit. Uhr vorstellen lohnt sich also nicht.
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 const BAU := [
-	{id = "halle", name = "Kleine Halle", text = "Vier Wände, ein Tor und dein Name an der Tür. Ab jetzt ist das ein Betrieb.", preis = 2600, tag = 70, ruf = 2},
-	{id = "buehne", name = "Hebebühne", text = "Nie wieder auf dem kalten Boden liegen. Ein Kunde mehr am Tag.", preis = 1800, tag = 55, ruf = 2, kunden = 1},
-	{id = "druckluft", name = "Kompressor und Schlagschrauber", text = "Rattattatt! Alles geht schneller. 5 % mehr Lohn bei jedem Auftrag.", preis = 1400, tag = 20, ruf = 2, lohn = .05},
-	{id = "schild", name = "Leuchtschild", text = "Man sieht dich jetzt bis zur Autobahn. Deine Gebrauchtteile bringen mehr.", preis = 900, tag = 30, ruf = 3, verkauf = .03},
-	{id = "lack", name = "Lackierkabine", text = "Kein Staub, keine Fliegen im Klarlack.", preis = 3200, tag = 90, ruf = 3},
-	{id = "azubi", name = "Azubi Mo", text = "Fegt, schraubt und redet ohne Pause. Schafft aber was weg.", preis = 2500, tag = 105, ruf = 4, kunden = 1},
-	{id = "pruefstand", name = "Leistungsprüfstand", text = "Kunden lieben Zahlen. 5 % mehr Lohn bei jedem Auftrag.", preis = 4200, tag = 90, ruf = 4, lohn = .05}]
+	{id = "halle", name = "Kleine Halle", text = "Eigene Halle mit Tor. Die brauchst du für alles andere.", preis = 1000, tag = 28, ruf = 2},
+	{id = "buehne", name = "Hebebühne", text = "Ein Kunde mehr am Tag.", preis = 750, tag = 22, ruf = 2, kunden = 1},
+	{id = "druckluft", name = "Kompressor und Schlagschrauber", text = "Alles geht schneller. 5 % mehr Lohn bei jedem Auftrag.", preis = 550, tag = 8, ruf = 2, lohn = .05},
+	{id = "schild", name = "Leuchtschild", text = "Deine Gebrauchtteile bringen mehr.", preis = 350, tag = 12, ruf = 3, verkauf = .03},
+	{id = "lack", name = "Lackierkabine", text = "Kein Staub, keine Fliegen im Klarlack.", preis = 1300, tag = 36, ruf = 3},
+	{id = "azubi", name = "Azubi Mo", text = "Redet viel, schafft aber was weg.", preis = 1000, tag = 42, ruf = 4, kunden = 1},
+	{id = "pruefstand", name = "Leistungsprüfstand", text = "Kunden sehen, was es bringt. 5 % mehr Lohn bei jedem Auftrag.", preis = 1700, tag = 36, ruf = 4, lohn = .05}]
 var j: Node
 var meldung := ""
 

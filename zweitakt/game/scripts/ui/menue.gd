@@ -9,7 +9,7 @@ func bauen() -> void:
 	_platz = B.luft(150, 520); _links.add_child(_platz); _logo = Logo.new(112, false); _platz.add_child(_logo); _links.add_child(B.fuell()); _liste = B.spalte(2); _links.add_child(_liste)
 	var da := Game.has_save(); _war_da = da; var g := 42
 	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], _los.bind("continue_game"), "los", g)
-	_punkt("Neues Spiel", "Fang von vorne an: dein Moped, 150 € und ganz Heimsheim.", _neu, "moped", g)
+	_punkt("Neues Spiel", "Fang von vorne an: dein Moped, 20 € und ganz Heimsheim.", _neu, "moped", g)
 	_punkt("Mehrspieler", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
 	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
 	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Anzeige.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)

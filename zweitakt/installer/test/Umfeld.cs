@@ -11,11 +11,23 @@ using System.Threading.Tasks;
 
 namespace ZweitaktSetup.Test
 {
+    /// <summary>Die Prüfungen fragen nie im Internet nach, ob es Internet gibt.</summary>
+    static class Vorweg { [System.Runtime.CompilerServices.ModuleInitializer] internal static void Setzen() => Diagnose.Probe = ""; }
+
     /// <summary>Ersatz für Windows: merkt sich, was eingetragen wurde.</summary>
     public sealed class TestSystem : ISystem
     {
         public long Frei = -1; public string Laeuft; public Eintrag Eingetragen; public int Ausgetragen; public string AppDaten { get; set; }
         public readonly List<string> Zeilen = new List<string>();
+        public readonly List<Fundort> Orte = new List<Fundort>(); public string Standard = Path.Combine(Path.GetTempPath(), "zt-gibt-es-nicht"), Protokollpfad = ""; public Dictionary<string, string> Versionen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); public bool SpielAn;
+        public IEnumerable<Fundort> Fundorte() => Orte;
+        public string DateiVersion(string datei) => Versionen.TryGetValue(datei, out var v) ? v : "";
+        bool ISystem.Laeuft(string exe) => SpielAn;
+        public string StandardOrdner => Standard;
+        public readonly HashSet<string> Gesperrt = new HashSet<string>();          // schreibgeschützte Ordner
+        public bool Beschreibbar(string o) => !Gesperrt.Contains(o) && Einrichter.SchreibProbe(o);
+        public long GesamtPlatz(string p) => 1L << 40;
+        public string ProtokollDatei => Protokollpfad;
         public long FreierPlatz(string p) => Frei;
         public string LaufendesProgramm(string o) => Laeuft;
         public void Eintragen(Eintrag e) => Eingetragen = e;
@@ -36,6 +48,9 @@ namespace ZweitaktSetup.Test
         public Func<string, int, int> Antwort = (n, k) => 200;
         public Func<int, bool> Abgelaufen = marke => false;             // weitergeleitete Adresse gilt nicht mehr
         public bool Auflegen = false;                                   // Leitung nach jeder Antwort zu. So kommt die nächste Anfrage gleich nach dem letzten Byte, wie beim Webserver von Windows (http.sys). Der von Linux wartet auf Close()
+        public Func<string, bool> Tot = pfad => false;                 // antwortet auf diesen Pfad gar nicht
+        public byte[] Statt; public Func<string, bool> StattFuer = pfad => false;          // schickt etwas anderes als die Datei (Sperrseite, alte Liste)
+        public readonly List<string> Fragen = new List<string>();       // jede Anfrage mit Pfad und Zusatz hinter dem Fragezeichen
         public bool Leitet = true, KannTeile = true; public int PauseMs = 0, Gleichzeitig, Hoechstens; public long Gesendet;
         public readonly List<string> Anfragen = new List<string>(); public readonly HashSet<int> Marken = new HashSet<int>(); readonly Dictionary<string, int> zahl = new Dictionary<string, int>(); int marke;
         public Server()
@@ -48,7 +63,15 @@ namespace ZweitaktSetup.Test
         {
             try
             {
-                var w = c.Request.Url.AbsolutePath.Trim('/').Split('/');
+                lock (Fragen) Fragen.Add(c.Request.RawUrl); var pfad = c.Request.Url.AbsolutePath; if (Tot(pfad)) { await Task.Delay(30000); c.Response.Abort(); return; }
+                if (Statt != null && StattFuer(pfad)) { c.Response.ContentLength64 = Statt.Length; await c.Response.OutputStream.WriteAsync(Statt); c.Response.Close(); return; }
+                var w = pfad.Trim('/').Split('/');
+                if (w[0] == "tags")          // die zweite Adresse: Liste der Dateien einer Marke, wie api.github.com sie nennt
+                {
+                    string d; lock (Ordner) Ordner.TryGetValue(w[1], out d); if (d == null) { c.Response.StatusCode = 404; c.Response.Close(); return; }
+                    var l = Encoding.UTF8.GetBytes(Json.Schreiben(new Dictionary<string, object> { { "assets", Directory.GetFiles(d).Select(f => (object)new Dictionary<string, object> { { "name", Path.GetFileName(f) }, { "url", Adresse + "/dat/" + w[1] + "/" + Path.GetFileName(f) } }).ToList() } })); c.Response.ContentLength64 = l.Length; await c.Response.OutputStream.WriteAsync(l); c.Response.Close(); return;
+                }
+                if (w[0] == "dat") { if (c.Request.Headers["Accept"] != "application/octet-stream") { c.Response.StatusCode = 415; c.Response.Close(); return; } }
                 if (w[0] == "rd" && Leitet) { int m; lock (Marken) Marken.Add(m = ++marke); c.Response.StatusCode = 302; c.Response.RedirectLocation = Adresse + "/a/" + m + "/" + w[1] + "/" + w[2]; c.Response.Close(); return; }
                 if (w[0] == "a") { if (Abgelaufen(int.Parse(w[1]))) { c.Response.StatusCode = 403; c.Response.Close(); return; } w = w.Skip(1).ToArray(); }
                 var name = w[2]; int k; lock (zahl) { zahl.TryGetValue(name, out k); zahl[name] = ++k; Anfragen.Add(name + " " + c.Request.Headers["Range"]); }

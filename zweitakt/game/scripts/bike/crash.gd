@@ -1,9 +1,11 @@
 extends RefCounted
 ## Zusammenstoesse, Stuerze, Zuruecksetzen – und die Stunt-Wertung (Wheelie, Stoppie, Flips, Drift, Beinahe-Unfall).
-## Stellschrauben: SCHLAG = so viel m/s Geschwindigkeitsaenderung wirft den Fahrer ab (+ "schutz" vom Sturzbuegel); LIEGEZEIT = Sekunden bis zum Aufstehen.
+## Stellschrauben: SCHLAG = so viel m/s Geschwindigkeitsaenderung wirft den Fahrer ab (+ "schutz" vom Sturzbuegel); LIEGEZEIT = Sekunden bis zum Aufstehen;
+##   STREIF = so schnell quer zur Wand prallt es nur ab und faehrt weiter (flacher Winkel). Bordstein und Boden am Rahmen kratzen nur.
 const SCHLAG := 5.2
 const LIEGEZEIT := 2.7
 const KIPP := 1.13                          ## 65 Grad: ab hier ist das Moped nicht mehr zu retten
+const STREIF := 4.6                         ## so schnell (m/s quer zur Wand) darf man eine Wand flach streifen und faehrt weiter (+ 1.4 mit voller Fahrhilfe)
 
 var rider_shape := 5
 var t := 0.0                                ## Zeit seit Sturz
@@ -13,6 +15,8 @@ var last_impact := 0.0
 var reason := ""
 var _down := 0.0; var _touch := 0.0; var _scrape := 0.0; var _scrape_pos := Vector3.ZERO; var _scrape_n := Vector3.UP
 var _soft := false; var _vr := []
+# Wand flach getroffen: abprallen (bike.gd uebernimmt neu_v und dreht um "dreh" weg)
+var prallt := false; var neu_v := Vector3.ZERO; var dreh := 0.0; var wand_n := Vector3.ZERO; var wand_t := 9.0
 # Stunts
 var _wh_d := 0.0; var _wh_t := 0.0; var _wh_gap := 0.0; var _wh_a := 0.0; var _wh_live := 0.0; var _wh_max := 0.0
 var _st_d := 0.0; var _st_t := 0.0; var _st_gap := 0.0
@@ -24,8 +28,11 @@ var _sphere: SphereShape3D; var _sq: PhysicsShapeQueryParameters3D
 
 # --- Zusammenstoss ----------------------------------------------------------------------------------------------------
 func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: float) -> void:
-	_touch = maxf(0.0, _touch - dt); _scrape = 0.0
-	var n := s.get_contact_count(); if n == 0: return
+	_touch = maxf(0.0, _touch - dt); _scrape = 0.0; wand_t += dt
+	var n := s.get_contact_count()
+	if n == 0:
+		if b.wf.ob == 1 and b.wf.n1.y < 0.4 and b.wf.contact and wand_t > 0.15 and b._tick >= 20 and not b.st.crashed: _abprallen(b, b.wf.n1, b.wf.gv, b._v_set)      # nur das Vorderrad beruehrt die Wand
+		return
 	_touch = 0.15; var imp := hitv.length(); var head := false; var car: Object = null
 	for i in n:
 		if s.get_contact_local_shape(i) == rider_shape: head = true
@@ -36,15 +43,39 @@ func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: fl
 	if b._tick < 20: return
 	if imp > 0.8: b.rumble(clampf(imp * 0.15, 0.1, 1.0)); shake(b, clampf(imp * 0.08, 0.0, 0.8))
 	if b.st.crashed: return
+	var wn := Vector3.ZERO; var vc := Vector3.ZERO; var steil := 0; var tief := 0; var bo := minf(b.wf.p0.y, b.wr.p0.y) + 0.22
+	for i in n:
+		var q := s.get_contact_local_normal(i); if s.get_contact_collider_position(i).y < bo: tief += 1; continue      # Rahmen kratzt am Boden oder Bordstein
+		if absf(q.y) > 0.55: continue
+		var r: Vector3 = b._x - s.get_contact_collider_position(i); if q.x * r.x + q.z * r.z < 0.0: q = -q
+		if s.get_contact_collider_object(i) is RigidBody3D and not car: continue
+		wn += q; vc += s.get_contact_collider_velocity_at_position(i); steil += 1
+	if steil > 0 and _abprallen(b, wn, vc / steil, b._v_set): return
+	if tief == n and b._B.y.y > 0.45 and (b.st.contact_f or b.st.contact_r) and imp < 4.5:
+		neu_v = b._v_set * 0.995; neu_v.y = maxf(neu_v.y, minf(s.linear_velocity.y, 0.5)); prallt = true; return
 	var A: float = b.assist; var up: float = b._B.y.y
 	if imp > SCHLAG + 2.2 * A + float(b.p.schutz): fall(b, imp, "auto" if car else "wand")
-	elif head and (imp > 1.6 + 1.2 * A or up < 0.35): fall(b, maxf(imp, 2.0), "kopf")
+	elif head and (imp > (2.6 + 1.6 * A if up > 0.6 else 1.6 + 1.2 * A) or up < 0.35): fall(b, maxf(imp, 2.0), "kopf")
+
+## Hauswand, Zaun oder Auto flach getroffen: das Moped prallt ab, dreht sich an der Wand entlang und faehrt weiter. false = zu steil oder zu schnell
+func _abprallen(b: RigidBody3D, n: Vector3, vc: Vector3, v0: Vector3) -> bool:
+	n.y = 0.0; if n.length_squared() < 0.01 or b._B.y.y < 0.35: return false
+	n = n.normalized(); var v := v0 - vc; var vn := -v.dot(n); var vt := v + n * vn; vt.y = 0.0; var t := vt.length()
+	if vn < 0.02: wand_n = n; wand_t = minf(wand_t, 0.2); return vn > -3.0 and t > 1.5      # gleitet schon weg
+	if t < 2.5 or vn > STREIF + 1.4 * b.assist + float(b.p.schutz) or vn > t * 1.05: return false
+	var w := vn / maxf(sqrt(vn * vn + t * t), 0.1)                                     # Sinus des Winkels zur Wand
+	if wand_t > 0.3: b.rumble(clampf(vn * 0.2, 0.1, 0.8)); shake(b, clampf(vn * 0.06, 0.02, 0.3))
+	neu_v = vc + vt * (1.0 - 0.02 - 0.30 * w * w - 0.10 * w) + n * (0.7 + 0.18 * vn); neu_v.y = v0.y; prallt = true; wand_n = n; wand_t = 0.0; _vr.clear()
+	var fl := Vector3.UP.cross(b._B.x); fl.y = 0.0; var ziel := (vt / t + n * 0.07).normalized()
+	dreh = 0.0 if fl.dot(vt) < 0.0 or fl.normalized().dot(n) > 0.07 else -fl.normalized().signed_angle_to(ziel, Vector3.UP)      # + = rechts herum
+	return true
 
 func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	if b.st.crashed: return
 	var v: Vector3 = b._v; b.st.crashed = true; reason = why; t = 0.0; _soft = v.length() < 2.2 and impact < 3.0
 	_cancel(b); b.st.wheelie = false; b.st.stoppie = false
 	var dir := v + Vector3.UP * clampf(impact * 0.22 + 0.6, 0.6, 4.0)
+	if why == "ueberschlag" and b.st.pitch > 0.8: dir = v * 0.55 - Vector3.UP.cross(b._B.x) * 1.6 + Vector3.UP * 0.5      # nach hinten ueber: er rutscht hinten runter, das Moped laeuft ohne ihn weiter
 	if b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(true, dir)
 	var L: float = b.M; b._mass_props(false)
 	# Fahrer springt ab: das leichtere Moped bekommt einen Dreher

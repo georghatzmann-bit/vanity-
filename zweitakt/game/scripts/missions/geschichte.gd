@@ -7,10 +7,10 @@ const Marker := preload("res://scripts/jobs/marker.gd")
 const Weg := preload("res://scripts/jobs/weg.gd")
 const FARBE := Color("#ffc65a")
 const KAP := [
-	{name = "Erste Meter", text = "Anlassen, losrollen, nicht umfallen.", ort = [15, 975], lohn = 30}, {name = "Kupplung knallen lassen", text = "Der Trick, den jeder hier können will.", ort = [15, 975], lohn = 40},
-	{name = "Kohldampf", text = "Dein Magen knurrt. Fahr zum McDonald's.", ort = [15, 975], lohn = 60}, {name = "Papierkram", text = "Am Rathaus entscheidest du: anmelden oder ohne Schild fahren.", ort = [-91, 817], lohn = 50},
-	{name = "Durst bei der Feuerwehr", text = "Die Feuerwehr feiert, und keiner hat Getränke. Edeka hat welche.", ort = [-206, 428], lohn = 90}, {name = "Die Spätschicht", text = "Eine Nachricht ohne Absender. Du bist neugierig.", ort = [489, -1190], lohn = 50},
-	{name = "Das erste Rennen", text = "Benno sagt, dein Moped ist ein Rasenmäher. Das lässt du nicht auf dir sitzen.", ort = [15, 975], lohn = 80}, {name = "Stadtgespräch", text = "Zeig der ganzen Feuerwehr, was du kannst.", ort = [632, 807], lohn = 250},
+	{name = "Erste Meter", text = "Anlassen, losrollen, nicht umfallen.", ort = [15, 975], lohn = 10}, {name = "Kupplung knallen lassen", text = "Der Trick, den jeder hier können will.", ort = [15, 975], lohn = 15},
+	{name = "Kohldampf", text = "Dein Magen knurrt. Fahr zum McDonald's.", ort = [15, 975], lohn = 20}, {name = "Papierkram", text = "Am Rathaus entscheidest du: anmelden oder ohne Schild fahren.", ort = [-91, 817], lohn = 15},
+	{name = "Durst bei der Feuerwehr", text = "Die Feuerwehr feiert, und keiner hat Getränke. Edeka hat welche.", ort = [-206, 428], lohn = 30}, {name = "Die Spätschicht", text = "Eine Nachricht ohne Absender. Du bist neugierig.", ort = [489, -1190], lohn = 15},
+	{name = "Das erste Rennen", text = "Benno sagt, dein Moped ist ein Rasenmäher. Das lässt du nicht auf dir sitzen.", ort = [15, 975], lohn = 30}, {name = "Stadtgespräch", text = "Zeig der ganzen Feuerwehr, was du kannst.", ort = [632, 807], lohn = 80},
 ]
 var m: Node
 var _k := -1; var _i := 0; var _schritte: Array = []; var _t := 0.0; var _gesagt := 0; var _sag_t := 0.0; var _hud := {}; var _hud_t := 0.0; var _marke: Node3D; var _ziel := Vector2.INF; var _weg := Weg.new(); var _p: Node3D
@@ -28,7 +28,7 @@ func liste() -> Array:
 	var l := []; var kap: int = m.kapitel()
 	for i in KAP.size():
 		var q: Dictionary = KAP[i]; if not _halt.has(i): _halt[i] = Strecke.halt(Vector2(q.ort[0], q.ort[1]), 60.0)
-		var h: Dictionary = _halt[i]; var g := "" if i == kap and _bereit(i) else ("Schon erledigt." if i < kap else ("Verdiene erst 500 € oder hab eine Panne." if i == kap else "Erst das Kapitel davor."))
+		var h: Dictionary = _halt[i]; var g := "" if i == kap and _bereit(i) else ("Schon erledigt." if i < kap else ("Verdiene erst 200 € oder hab eine Panne." if i == kap else "Erst das Kapitel davor."))
 		l.append({id = "kap%d" % i, name = q.name, text = _text(i), art = "geschichte", art_name = "Geschichte", symbol = "stern", farbe = FARBE, pos = h.get("ort", Vector2(q.ort[0], q.ort[1])), offen = g == "", grund = g, fertig = i < kap, medaille = 0, best = null, lohn = [q.lohn], ab_ps = 0, mal = int(i < kap)})
 	return l
 func _bereit(i: int) -> bool: return true if i != 5 else _spaet_reif()
@@ -39,7 +39,7 @@ func _ohne_nachricht() -> bool: var s := _spaet(); return s != null and s.has_me
 func _text(i: int) -> String: return "Den weißen Schuppen kennst du schon. Schau nach, was dort nachts los ist." if i == 5 and _ohne_nachricht() else str(KAP[i].text)
 func _spaet_reif() -> bool:
 	var j := _jobs(); var ein := 0; var ko := get_tree().get_first_node_in_group("konto") if is_inside_tree() else null; if ko and ko.has_method("gesamt"): ein = int(ko.gesamt().get("ein", 0))
-	return ein >= 500 or int(Game.state.get("money", 0)) >= 500 or (j and j.has_method("z") and int(j.z().stat.get("pannen", 0)) > 0) or _kaputt()
+	return ein >= 200 or int(Game.state.get("money", 0)) >= 200 or (j and j.has_method("z") and int(j.z().stat.get("pannen", 0)) > 0) or _kaputt()
 func _kaputt() -> bool: var v: Variant = Game.player.get("verschleiss") if is_instance_valid(Game.player) else null; return is_instance_valid(v) and v.has_method("defekte") and v.defekte().any(func(d: Dictionary) -> bool: return d.get("stufe", "") == "defekt")
 
 func beginne(k: int) -> bool:
@@ -103,8 +103,8 @@ func _strom() -> bool: return _st().get("elektro") == true          ## E Ride: n
 func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
 func _kap1() -> Array: return [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
-	{h = "%s halten und dabei %s: Der Ring im Tacho füllt sich" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().get("spann")) > .9, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
-	{h = "Jetzt %s LOSLASSEN und weiter Gas geben" % _t_("kupplung"), bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
+	{h = "%s antippen: Der Wheelie-Modus geht an" % _t_("kupplung"), bis = func() -> bool: return _p.get("wh_modus") == true, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
+	{h = "Jetzt Gas geben: Das Vorderrad kommt hoch" if _strom() else "Jetzt %s LOSLASSEN und weiter Gas geben" % _t_("kupplung"), bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
 	{h = "", live = func() -> String: return ("Stark! Gleich noch einer. Zu steil? Kurz %s antippen" if not _st().wheelie else "Oben bleiben: Gas dosieren. Zu steil? Kurz %s antippen") % _t_("bremse"), bis = func() -> bool: return _merk.get("wh", 0) >= 2 or _zaehl_wheelie() >= 2, max = 75.0},
 ]
 func _zaehl_wheelie() -> int:

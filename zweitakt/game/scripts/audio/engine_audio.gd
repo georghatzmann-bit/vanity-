@@ -27,6 +27,9 @@ const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds m
 const OFF := -80.0
 static var _bank := {}
 static var _jobs := {}                     ## Satz -> Aufgabe im Hintergrund
+const FREMDE := 5                          ## so viele fremde Motoren klingen hoechstens zugleich (die naechsten)
+static var _fremde := {}                   ## fremde Motoren: instance_id -> [Abstand zum Ohr, ms]
+var _dran := true; var _one_t := 0.0       ## fremder Motor: unter den naechsten; Knaller-Kanal: Sekunden bis er schlaeft
 
 var cc := "50"; var kind := "stock"; var kurz := false; var filter_db := 0.0
 var laut := 0.0; var hell := 0.0; var knallt := .06; var extra := "ohne"; var turbo := 0.0; var flammen := false; var geblaese := 0.0; var gerade := false
@@ -111,9 +114,9 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 func _build() -> void:
 	name = "Motorklang"; _noise.seed = get_instance_id() & 0xffff; _noise.frequency = .6
 	var mk := func(pos: Vector3, us: float) -> AudioStreamPlayer3D:
-		var p := AudioStreamPlayer3D.new(); p.position = pos; p.unit_size = us; p.bus = _bus_name(); p.max_db = 3.0; p.attenuation_filter_cutoff_hz = 5200.0; p.attenuation_filter_db = -20.0; p.panning_strength = .6; add_child(p); return p
+		var p := AudioStreamPlayer3D.new(); p.position = pos; p.unit_size = us; p.bus = _bus_name(); p.max_db = 3.0; p.attenuation_filter_cutoff_hz = 5200.0; p.attenuation_filter_db = -20.0; p.panning_strength = .6; p.set_meta(&"schnell", _eigen()); add_child(p); return p
 	_ex = mk.call(Vector3(.18, .32, .72), 6.0); _mo = mk.call(Vector3(0, .42, -.05), 3.2); _one = mk.call(Vector3(.18, .32, .78), 8.0)
-	var ps := AudioStreamPolyphonic.new(); ps.polyphony = 10; _one.stream = ps
+	var ps := AudioStreamPolyphonic.new(); ps.polyphony = 10; _one.stream = ps; _one.remove_meta(&"schnell")
 	roll = Roll.new(); add_child(roll)
 	if _eigen(): krank = Defekt.new(); add_child(krank); krank.setup(self)
 
@@ -150,7 +153,7 @@ func zusatz(n: String, db: float) -> void:
 		if db < -50.0: return
 		_anfordern("zusatz_" + n)
 		if not bereit("zusatz_" + n) or (_bank["zusatz_" + n] as Array).is_empty(): return
-		var b: Array = _bank["zusatz_" + n]; var s := AudioStreamSynchronized.new(); s.stream_count = N; var p := AudioStreamPlayer3D.new(); p.bus = _bus_name(); p.unit_size = 5.0; p.max_db = 3.0; p.panning_strength = .6; p.position = Vector3(.05, .42, -.25) if n == "leck" else Vector3(0, .42, -.05); p.stream = s
+		var b: Array = _bank["zusatz_" + n]; var s := AudioStreamSynchronized.new(); s.stream_count = N; var p := AudioStreamPlayer3D.new(); p.bus = _bus_name(); p.unit_size = 5.0; p.max_db = 3.0; p.panning_strength = .6; p.position = Vector3(.05, .42, -.25) if n == "leck" else Vector3(0, .42, -.05); p.stream = s; p.set_meta(&"schnell", _eigen())
 		for i in N: s.set_sync_stream(i, b[i]); s.set_sync_stream_volume(i, OFF)
 		add_child(p); z = {p = p, s = s, v = PackedFloat32Array(), db = -60.0}; z.v.resize(N); z.v.fill(OFF); _zu[n] = z
 	z.db = move_toward(z.db, maxf(db, -60.0), 6.0); var an: bool = z.db > -55.0 and _gain > .05
@@ -171,7 +174,7 @@ func _set_mo(i: int, db: float) -> void:
 func shot(n: String, vol := 0.0, pitch := 1.0) -> void:
 	var s := Sfx.stream(n)
 	if s == null: return
-	if not _one.playing: _one.play()
+	_one_t = 6.0; if not _one.playing: _one.play()
 	var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic; var d := Sfx.def(n)
 	if pb: pb.play_stream(s, 0.0, float(d[0]) + vol, pitch * (1.0 + randf_range(-1, 1) * float(d[2])))
 
@@ -179,8 +182,9 @@ func update_state(st: RefCounted, dt: float) -> void:
 	if _ex == null or not is_inside_tree() or dt <= 0.0: return
 	_t += dt; var bike := get_parent(); _own = bike == null or not bool(bike.get("remote"))
 	var cam := get_viewport().get_camera_3d(); var d := cam.global_position.distance_to(global_position) if cam else 4.0
-	roll.update_state(st, dt, d, _own)
-	if d > (380.0 if strom == null else 90.0): _halt(); _dist = -1.0; return
+	if not _own: _dran = _unter_den_naechsten(d)
+	roll.update_state(st, dt, d if _dran else 999.0, _own); _one_t -= dt; if _one_t < 0.0 and _one.playing: _one.stop()          # der Knaller-Kanal lief sonst stumm immer mit
+	if not _dran or d > ((380.0 if _own else 260.0) if strom == null else 90.0): _halt(); _dist = -1.0; return
 	# --- Doppler: aus der Abstandsaenderung, bei der eigenen Verfolgerkamera ausgeblendet
 	var vr := (d - _dist) / dt if _dist >= 0.0 else 0.0
 	_dist = d
@@ -197,6 +201,13 @@ func update_state(st: RefCounted, dt: float) -> void:
 	_antrieb(st, dt, bike); _extras(st, dt, bike); _lader(st, dt, bike)
 	if krank: krank.update_state(st, dt, bike)
 
+## In einer vollen Runde klingen nur die naechsten Motoren. Wer schon klingt, bleibt bei gleichem Abstand dran
+func _unter_den_naechsten(d: float) -> bool:
+	var ich := get_instance_id(); var ms := Time.get_ticks_msec(); _fremde[ich] = [d, ms]; var n := 0; var w := d - (6.0 if _dran else 0.0)
+	for k: int in _fremde: if k != ich and _fremde[k][0] < w and ms - _fremde[k][1] < 400: n += 1
+	return n < FREMDE
+func _exit_tree() -> void: _fremde.erase(get_instance_id())
+
 ## Schallquellen an die echte Stelle des verbauten Auspuffs setzen (hochgelegt, kurz, doppelt ...)
 func _orte(bike: Node) -> void:
 	_ort_neu = false; var v: Variant = bike.get("visual") if bike else null
@@ -210,6 +221,7 @@ func _halt() -> void:
 	for n: String in _zu: _zu[n].p.stop()
 	for p: AudioStreamPlayer3D in [_tur, _geb, _pri]: if p and p.playing: p.stop()
 	if _nit and _nit.playing: _nit.stop()
+	if _one.playing: _one.stop()
 
 # --- An, Aus, Kickstarter ------------------------------------------------------------------------------------------------
 func _engine(st: RefCounted, dt: float) -> void:
@@ -332,7 +344,7 @@ func _extras(st: RefCounted, dt: float, bike: Node) -> void:
 	if nit > .02:
 		if _nit == null or _nit_kind != nk:
 			if _nit: _nit.queue_free()
-			_nit = Sfx.loop(nk + "_loop", self, 0.0, false); _nit.position = Vector3(0, .55 if nk != "nitro" else .35, .7); _nit_kind = nk
+			_nit = Sfx.loop(nk + "_loop", self, 0.0, false); _nit.position = Vector3(0, .55 if nk != "nitro" else .35, .7); _nit_kind = nk; _nit.set_meta(&"schnell", _own)
 		if not _nit_was: shot(nk + "_start", 0.0 if _own else -4.0); _nit_was = true
 		if not _nit.playing and _nit.stream: _nit.play(randf() * 1.5)
 		var g := float(Sfx.def(nk + "_loop")[0])
@@ -347,7 +359,7 @@ func _extras(st: RefCounted, dt: float, bike: Node) -> void:
 # --- Turbo, Geblaese, geradverzahnter Primaertrieb -------------------------------------------------------------------------------
 var _tur: AudioStreamPlayer3D; var _geb: AudioStreamPlayer3D; var _pri: AudioStreamPlayer3D
 func _an_aus(p: AudioStreamPlayer3D, n: String, an: bool, pos: Vector3) -> AudioStreamPlayer3D:
-	if p == null and an: p = Sfx.loop(n, self, 0.0, false); p.position = pos; p.bus = _bus_name()
+	if p == null and an: p = Sfx.loop(n, self, 0.0, false); p.position = pos; p.bus = _bus_name(); p.set_meta(&"schnell", _own)
 	if p and p.stream and p.playing != an:
 		if an: p.play(randf())
 		else: p.stop()

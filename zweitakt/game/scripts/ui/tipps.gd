@@ -25,6 +25,8 @@ const TEXT := {
 	fahrstufe = [["runter", "hoch"], "Weniger oder mehr Kraft", "ECO fährt weit, RACE zieht am stärksten.", 8.0, ""],
 	extra = [["nitro"], "Extra zünden", "Kurzer, kräftiger Schub.", 8.0, ""],
 }
+## Bei der E Ride geht der Wheelie anders
+const TEXT_E := {kupplung = [["kupplung"], "Wheelie-Modus", "Antippen, dann Gas und Bremse im Wechsel.", 8.0, ""]}
 ## Diese kommen so oft, wie man sie braucht. Alles andere nur einmal
 const HAKEN := .45                         ## so lange (s) steht der Haken
 const IMMER := {reset = 40.0, licht = 90.0, hoch = 25.0, runter = 25.0}      ## Pause (s) bis zum naechsten Mal
@@ -90,12 +92,14 @@ func _lerne(st: RefCounted, dt: float) -> void:
 	_dauer("licht", _dunkel() and not st.headlight and v > 2.0, dt); _dauer("kamera", st.speed < -.8, dt); _dauer("karte", hud.ziel_ort() != Vector2.INF, dt)
 func _kaputt() -> bool: return hud._defekt.any(func(d: Dictionary) -> bool: return int(d.stufe) >= 2)
 func _dunkel() -> bool: return hud._stunde >= 21.0 or hud._stunde < 5.5
+## Gedrosselte Serie: das Vorderrad kommt nie hoch, also auch keinen Tipp dazu
+func _zu_schwach() -> bool: var p: Variant = Game.player.get("p") if is_instance_valid(Game.player) else null; return p is Dictionary and float(p.get("schnalz", 1.0)) <= 0.0
 func _noetig(k: String) -> bool: return float(_seit.get(k, 0.0)) > 0.0
 ## Was hilft jetzt? Zuerst, was einen aufhaelt, dann die Grundtasten, dann der Rest mit viel Abstand
 func _brauche(st: RefCounted) -> String:
 	for k: String in AB: if float(_seit.get(k, 0.0)) > float(AB[k]) and _uhr > float(_sperre.get(k, -1.0)): return k
 	if _pause > 0.0: return ""
-	for k: String in GRUND: if not gelernt(k) and float(_tut.get(k, 0.0)) <= 0.0: return k if k != "kupplung" or _fahrt > 10.0 and hud.auftrag.is_empty() or _fahrt > 120.0 else ""      # schon angetippt = kennt er
+	for k: String in GRUND: if not gelernt(k) and float(_tut.get(k, 0.0)) <= 0.0 and not (k == "kupplung" and _zu_schwach()): return k if k != "kupplung" or _fahrt > 10.0 and hud.auftrag.is_empty() or _fahrt > 120.0 else ""      # schon angetippt = kennt er
 	if st.wheelie or st.airborne: return ""
 	if not gelernt("kamera") and float(_seit.get("kamera", 0.0)) > 1.4: return "kamera"
 	if not gelernt("karte") and float(_seit.get("karte", 0.0)) > 5.0: return "karte"
@@ -109,7 +113,7 @@ func _brauche(st: RefCounted) -> String:
 ## Links am Rand über der kleinen Karte: dort liegt die Tafel nie auf dem Moped oder der Straße. Geschafft = gruen, die Tafel macht Platz fuer einen Haken
 func _male() -> void:
 	if id == "" or a <= .01: return
-	var q: Array = TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
+	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.elektrisch(str(Game.state.get("current", ""))) else TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
 	for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
 	var mehr := 0.0 if not ok else 40.0 * (1.0 if Stil.ruhig else Stil.sanft((HAKEN - _haken) * 6.0)); var b := maxf(Z.breite(q[1], Stil.kopf(), 28), Z.breite(q[2], Stil.inter(), 17)) + kb - luft + 60.0; var h := 74.0 if q[2] != "" else 64.0
 	var r := Rect2(hud.RAND - (1.0 - e) * 24.0, hud.size.y - hud.RAND - 264.0 - 18.0 - h, b + mehr, h); if hud._aa > .01: r.position.y = maxf(r.position.y, minf(hud.RAND + 142.0, hud.size.y - hud.RAND - 264.0 - h))      # nicht auf die Auftragstafel

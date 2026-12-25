@@ -45,9 +45,9 @@ func _far(n: String, us: float) -> AudioStreamPlayer3D:
 
 func _bed(n: String, v: float, dt: float) -> void:
 	var p: AudioStreamPlayer = _beds[n]; _bv[n] = lerpf(_bv[n], v, 1.0 - exp(-dt * 1.4))
-	if _bv[n] > .003:
+	if _bv[n] > .004:
+		Sfx.pegel(p, linear_to_db(_bv[n]))
 		if not p.playing and p.stream: p.play(randf() * p.stream.get_length())
-		p.volume_db = linear_to_db(_bv[n])
 	elif p.playing: p.stop()
 
 func _process(dt: float) -> void:

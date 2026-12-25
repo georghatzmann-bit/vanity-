@@ -138,7 +138,8 @@ static func fenster(voll: bool) -> void:
 ## Frequenz (G-Sync, FreeSync), bei VSync an einem Bildschirm bis 75 Hz knapp darueber: Der kann das fast nie, 58 Bilder auf 60 Hz waeren dort zwei Ruckler pro Sekunde.
 static var _grenze := 0
 static func bildtakt() -> void:
-	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", -1)), 60.0 if ohne_bild() else _hertz(), bool(s.get("vsync", true))); Engine.max_fps = _grenze; if ohne_bild(): return
+	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", -1)), 60.0 if ohne_bild() else _hertz(), bool(s.get("vsync", true))); if _grenze == 0: _grenze = 400          # "Keine Grenze": ueber 400 sieht niemand etwas, der Tonserver bekaeme zu wenig Luft (audio/waechter.gd)
+	Engine.max_fps = _grenze; if ohne_bild(): return
 	var v := DisplayServer.VSYNC_ADAPTIVE if bool(s.get("vsync", true)) else DisplayServer.VSYNC_DISABLED; if DisplayServer.window_get_vsync_mode() != v: DisplayServer.window_set_vsync_mode(v)
 static func grenze(wunsch: int, hertz: float, vsync := false) -> int: return wunsch if wunsch >= 0 else (roundi(hertz) + 3 if vsync and hertz <= 76.0 else maxi(30, roundi(hertz - maxf(2.0, hertz * hertz / 4200.0))))
 

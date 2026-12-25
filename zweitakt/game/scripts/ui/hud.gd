@@ -42,7 +42,7 @@ func neu_start(neues_spiel: bool) -> void:
 	_geld = float(Game.state.get("money", 0)); _delta_t = 0.0; _stufe = 0; _polizei = 0.0; _wha = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); tipps.neu_start(neues_spiel)
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
 func _ordne() -> void: mini.position = Vector2(RAND, size.y - 264 - RAND); tacho.position = Vector2(size.x - 300 - RAND + 6, size.y - 300 - RAND + 14); mini.pivot_offset = Vector2(0, 264)
-## Eigenes Ziel (Karte, Handy): Weg, Zeile oben und eine Lichtsaeule am Strassenrand. Vector2.INF = loeschen
+## Eigenes Ziel (Karte, Handy): Weg, Zeile oben und der Zielpfeil. Vector2.INF = loeschen
 func setze_ziel(p: Vector2, name_ := "") -> void:
 	if is_instance_valid(_marke): _marke.queue_free()
 	_marke = null; ziel = p; ziel_name = name_ if p != Vector2.INF else ""; _weg_t = 0.0; _halt = p; if p == Vector2.INF: return
@@ -190,12 +190,23 @@ func _trick() -> void:
 		if _kende[0] > 0: _schatten("+" + Stil.tausender(_kende[0]), Vector2(m, y), Stil.gross(), 58, Color(Stil.AKZENT, a))
 		if _kende[1] > 0: _schatten(Stil.plus(_kende[1]), Vector2(m, y + 32), Stil.zahl_fett(), 27, Color(Stil.gut(), a))
 		if _kende[0] <= 0: _schatten("VERLOREN", Vector2(m, y), Stil.gross(), 46, Color(Stil.schlecht(), a))
-	if _wha > .01:
-		var yy := y + 104.0; var a := clampf(_wha * 2.0, 0, 1); var b := 300.0; var r := Rect2(m - b * .5, yy, b, 10); var pl: Node3D = Game.player; var bal := float(pl.get("pitch_bal")) if is_instance_valid(pl) and pl.get("pitch_bal") != null else 0.0; var x := clampf(-bal / .42, -1.0, 1.0); var gut := absf(x) < .28
-		_tafel(Rect2(m - b * .5 - 22, yy - 46, b + 44, 82), a, Color(.05, .057, .071, .66)); Z.schreibe(_z, "WHEELIE", Vector2(m - b * .5, yy - 15), Stil.gross(), 25, Color(Stil.TEXT, a)); Z.schreibe(_z, "%d m" % int(_wh[0]), Vector2(m + b * .5, yy - 14), Stil.zahl_fett(), 30, Color(Stil.AKZENT, a), 2); Z.schreibe(_z, Stil.komma(_wh[1]) + " s", Vector2(m + b * .5 - Z.breite("%d m" % int(_wh[0]), Stil.zahl_fett(), 30) - 14, yy - 15), Stil.zahl(), 21, Color(Stil.TEXT2, a), 2)
-		_z.draw_style_box(Stil.box(Color(Stil.FLAECHE3, snappedf(a, .1)), 5), r); _z.draw_style_box(Stil.box(Color(Stil.gut(), snappedf(.75 * a, .05)), 4), Rect2(m - b * .14, yy, b * .28, 10)); _z.draw_style_box(Stil.box(Color(Stil.schlecht(), snappedf(.6 * a, .05)), 4), Rect2(m + b * .36, yy, b * .14, 10)); _z.draw_circle(Vector2(m + x * b * .5, yy + 5), 9, Color(0, 0, 0, .5 * a), true, -1, true); _z.draw_circle(Vector2(m + x * b * .5, yy + 5), 7.5, Color(Color.WHITE if gut else Stil.AKZENT, a), true, -1, true)
-		Z.schreibe(_z, "%d°" % roundi(rad_to_deg(float(pl.st.pitch)) if is_instance_valid(pl) and pl.get("st") != null else 0.0), Vector2(m + 3, yy + 31), Stil.zahl_fett(), 21, Color(Color.WHITE if gut else Stil.AKZENT, a), 1)
-		Z.schreibe(_z, "flach", Vector2(m - b * .5, yy + 27), Stil.klein(), 14, Color(Stil.TEXT3, a)); Z.schreibe(_z, "kippt", Vector2(m + b * .5, yy + 27), Stil.klein(), 14, Color(Stil.TEXT3, a), 2)
+	if _wha > .01 or _modus_an(): _bogen(Vector2(m, y + 58.0), clampf(_wha * 2.0, 0.0, 1.0))
+## Wheelie-Modus der E Ride ist an, das Vorderrad aber noch unten
+func _modus_an() -> bool: return is_instance_valid(Game.player) and Game.player.get("wh_modus") == true and not Game.player.st.crashed
+## Balancieren: schmaler Bogen, nur waehrend des Wheelies. Oben in der Mitte ist der Kipppunkt, links davon faellt das Vorderrad, rechts kippst du nach hinten. Gruen = hier steht es, gelb = aufpassen, rot = gleich vorbei
+const BOGEN_R := 165.0; const BOGEN_W := .92               ## Radius (px) und halbe Breite (rad)
+func _bogen(o: Vector2, a: float) -> void:
+	var p: Node3D = Game.player; if not is_instance_valid(p) or p.get("st") == null: return
+	var c := o + Vector2(0, BOGEN_R); var auf := a > .01; var k := a if auf else .55; var x := clampf(-float(p.get("pitch_bal")) if auf and p.get("pitch_bal") != null else -1.0, -.62, .34)
+	var wo := func(q: float) -> float: return -PI * .5 + (q / .62 if q < 0.0 else q / .34) * BOGEN_W          # rad hinter dem Kipppunkt -> Stelle auf dem Bogen
+	var gelb := Color("#ffd23f"); _z.draw_arc(c, BOGEN_R, -PI * .5 - BOGEN_W - .02, -PI * .5 + BOGEN_W + .02, 48, Color(0, 0, 0, .42 * k), 13.0, true)
+	for q: Array in [[-.62, -.36, Color(Stil.TEXT3, .8)], [-.355, -.17, gelb], [-.165, .05, Stil.gut()], [.055, .16, gelb], [.165, .34, Stil.schlecht()]]: _z.draw_arc(c, BOGEN_R, wo.call(q[0]), wo.call(q[1]), 20, Color(q[2], .85 * k), 6.0, true)
+	var mitte := c + Vector2(0, -BOGEN_R); _z.draw_line(mitte + Vector2(0, -13), mitte + Vector2(0, 9), Color(0, 0, 0, .5 * k), 6.0, true); _z.draw_line(mitte + Vector2(0, -12), mitte + Vector2(0, 8), Color(1, 1, 1, k), 3.0, true)
+	if not auf: _schatten("Wheelie-Modus an", mitte + Vector2(0, 44), Stil.kopf(), 22, Color(Stil.TEXT, .85)); return
+	var f := Stil.schlecht() if x > .16 else (Stil.gut() if x > -.17 and x < .05 else (gelb if x > -.36 else Stil.TEXT)); var w: float = wo.call(x); var d := Vector2(cos(w), sin(w))
+	_z.draw_circle(c + d * BOGEN_R, 11.0, Color(0, 0, 0, .55 * a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 8.5, Color(f, a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 3.5, Color(1, 1, 1, a), true, -1, true)
+	_schatten("%d°" % roundi(rad_to_deg(float(p.st.pitch))), mitte + Vector2(4, 58), Stil.zahl_fett(), 38, Color(f, a))
+	_schatten(Stil.komma(_wh[1]) + " s   %d m" % int(_wh[0]), mitte + Vector2(0, 88), Stil.zahl_fett(), 23, Color(Stil.TEXT, a))
 func _hinweis() -> void:
 	if _za < .01 or _zt == "": return
 	var a := Stil.sanft(_za); var ta := Z.taste_name("interagieren"); var kb := Z.kappenbreite(ta, 34); var n := str(ui.zone_daten.get("titel", ui.zone_daten.get("name", ""))) if ui else ""; var b := maxf(Z.breite(_zt, Stil.kopf(), 25) + kb + 56, Z.breite(n, Stil.inter(), 15) + kb + 56); var r := Rect2(size.x * .5 - b * .5, size.y * .70 + (1.0 - a) * 14, b, 62 if n != "" else 54); _tafel(r, a, Color(.050, .057, .071, .90)); Z.tastenkappe(_z, ta, r.position + Vector2(16, r.size.y * .5 - 17), 34)

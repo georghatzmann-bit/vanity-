@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +13,8 @@ namespace ZweitaktSetup
     public partial class App : Application
     {
         public static Schalter S; public static Herkunft H; public static WindowsSystem Sys; public static LauncherEinstellungen L; public static Quelle Q; public static string Selbst;
+        /// <summary>Der Kern: Zustand und alles, was der Launcher tun kann. Die Oberfläche spricht nur damit.</summary>
+        public static Zentrale Z;
         static Mutex einmal;
         public static string Version { get { return typeof(App).Assembly.GetName().Version.ToString(3); } }
         /// <summary>Eigene Ablage des Launchers: Einstellungen, letzte manifest.json, Protokoll, gerechnete Hintergrundbilder.</summary>
@@ -32,12 +36,22 @@ namespace ZweitaktSetup
             Sys.Protokoll("---- Launcher " + Version + (S.Still ? " still" : "") + (S.Uninstall ? " entfernen" : "") + (S.Test ? " Testmodus" : "") + ", " + Environment.OSVersion.VersionString);
 
             if (S.Uninstall && AusTempStarten(S.Zeile(Selbst))) { Ende(0); return; }
-            if (S.Hilfe) { WindowsSystem.Konsole(); Console.WriteLine("\nZWEITAKT-Launcher\n  /still  /ordner=PFAD  /quelle=ORDNER-oder-ADRESSE  /reparieren  /umziehen=PFAD  /uninstall  /spielstaende\n  /ohnedesktop  /ohnestartmenue  /starten  /protokoll=DATEI  /test  /bilder=ORDNER"); Ende(0); return; }
-            Q = Quelle.Waehlen(S.Quelle, Path.GetDirectoryName(Original), H);
+            if (S.Hilfe) { WindowsSystem.Konsole(); Console.WriteLine("\nZWEITAKT-Launcher\n  /still  /ordner=PFAD  /quelle=ORDNER-oder-ADRESSE  /reparieren  /umziehen=PFAD  /uninstall  /spielstaende\n  /ohnedesktop  /ohnestartmenue  /starten  /weg=NAME  /protokoll=DATEI  /test  /bilder=ORDNER"); Ende(0); return; }
+            Q = Quelle.Waehlen(S.Quelle, Path.GetDirectoryName(Original), H); var netz = Q as NetzQuelle; Weg einer; if (netz != null) { netz.Notiz = Sys.Protokoll; if (Enum.TryParse(S.Weg, true, out einer) && netz.Wege.Contains(einer)) netz.Wege = new[] { einer }; }
+            if (!S.Still && !S.Uninstall && !S.NachUpdate && S.Bilder.Length == 0 && NeuerenStarten()) { Ende(0); return; }
             if (S.Still) { WindowsSystem.Konsole(); int code = Task.Run(() => Still()).GetAwaiter().GetResult(); Ende(code); return; }
             einmal = new Mutex(false, "ZweitaktHeimsheimLauncher" + (S.Test ? "Test" : "")); bool frei; try { frei = einmal.WaitOne(S.NachUpdate || S.AltWeg.Length > 0 || S.Uninstall ? 4000 : 0); } catch (AbandonedMutexException) { frei = true; }
-            if (!frei && S.Bilder.Length == 0) { Nachvorn(); Ende(0); return; }
-            Task.Run(() => Aufraeumen()); MainWindow = new Fenster(); MainWindow.Show();
+            if (!frei && S.Bilder.Length == 0 && Uebergeben()) { Ende(0); return; }
+            Z = new Zentrale(H, Sys, Q, L, S, Selbst, S.Aus, Version, a => Dispatcher.BeginInvoke(a)) { Freigeben = Freigeben, Beiseite = Beiseite, ResteWeg = LauncherResteWeg, AusTemp = staende => AusTempStarten("/uninstall /still" + (staende ? " /spielstaende" : "") + (S.Test ? " /test" : "")) };
+            var fenster = new Fenster(); MainWindow = fenster; Z.LeisteZuSehen = false; fenster.SStart.IsVisibleChanged += (o, x) => Z.LeisteZuSehen = fenster.SStart.IsVisible;          // von selbst geht es nur los, solange man die Leiste mit "Später" sieht
+            Task.Run(() => Aufraeumen()); fenster.Show();
+        }
+
+        /// <summary>Liegt in der eigenen Ablage schon ein neuerer Launcher, weil der hier sich nicht ersetzen durfte? Dann läuft der.</summary>
+        static bool NeuerenStarten()
+        {
+            var p = new Erneuerung(Selbst, Version, LauncherOrdner, Sys).Bereit(); if (p == null) return false;
+            try { Sys.Protokoll("Der neuere Launcher aus der eigenen Ablage übernimmt"); Process.Start(new ProcessStartInfo(p, S.Zeile(Original)) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }); return true; } catch (Exception x) { Sys.Protokoll("Der neuere Launcher startet nicht: " + x.Message); return false; }
         }
 
         /// <summary>Beenden mit Rückgabewert: 0 gut, 1 Fehler, 2 abgebrochen, 3 Spiel läuft noch.</summary>
@@ -55,9 +69,22 @@ namespace ZweitaktSetup
             var a = new App(); a.InitializeComponent(); a.Run(); return rueckgabe;
         }
 
-        static void Nachvorn()
+        /// <summary>Ein Launcher ist schon offen. Ist er älter, wird er geschlossen und dieser hier macht weiter, sonst kommt sein Fenster nach vorn. true = dieser hier kann gehen.
+        /// Der offene heißt oft anders, "ZWEITAKT-Launcher (1).exe" aus dem Browser zum Beispiel. Ist kein Fenster zu finden, geht dieser hier trotzdem auf: ein Doppelklick ohne Wirkung wäre das Schlimmste.</summary>
+        static bool Uebergeben()
         {
-            try { foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Selbst))) if (p.Id != Process.GetCurrentProcess().Id && p.MainWindowHandle != IntPtr.Zero) { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); } } catch (Exception) { }
+            var andere = new List<Process>(); int ich = Process.GetCurrentProcess().Id; foreach (var p in Process.GetProcesses()) try { if (p.Id != ich && p.MainWindowHandle != IntPtr.Zero && (p.ProcessName.IndexOf("ZWEITAKT", StringComparison.OrdinalIgnoreCase) >= 0 && !p.ProcessName.StartsWith("ZweitaktHeimsheim", StringComparison.OrdinalIgnoreCase) || p.MainWindowTitle.StartsWith("ZWEITAKT", StringComparison.OrdinalIgnoreCase) && (p.MainModule.FileVersionInfo.FileDescription ?? "").EndsWith("Launcher"))) andere.Add(p); } catch (Exception) { }
+            foreach (var p in andere)
+            {
+                string v = ""; try { v = p.MainModule.FileVersionInfo.FileVersion ?? ""; } catch (Exception) { }
+                if (v.Length > 0 && Einrichter.Vergleich(v, Version) < 0)
+                {
+                    Sys.Protokoll("Ein älterer Launcher " + v + " ist offen, dieser hier übernimmt"); try { p.CloseMainWindow(); } catch (Exception) { }
+                    try { if (einmal.WaitOne(6000)) return false; } catch (AbandonedMutexException) { return false; }          // lädt er gerade, fragt er erst nach: dann bleibt er offen und kommt nach vorn
+                }
+                try { ShowWindow(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); return true; } catch (Exception) { }
+            }
+            Sys.Protokoll("Ein anderer Launcher läuft, aber ohne Fenster. Dieser hier geht trotzdem auf"); return false;
         }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int wie);
@@ -65,8 +92,7 @@ namespace ZweitaktSetup
         /// <summary>Reste des vorigen Launchers, alte Hintergrundbilder und ein zu großes Protokoll weg. Ein neuerer Launcher legt sich über den installierten.</summary>
         static void Aufraeumen()
         {
-            for (int i = 0; i < 12 && File.Exists(Selbst + ".alt"); i++) try { File.Delete(Selbst + ".alt"); } catch (Exception) { Thread.Sleep(400); }
-            try { if (S.AltWeg.Length > 0) Arbeiter(null).AufraeumenAlt(S.AltWeg); var da = Vorhanden(); if (da != null && !da.Uralt && S.Bilder.Length == 0) Arbeiter(null).LauncherMitnehmen(NeuerAuftrag(da.Ordner), da.Ordner); } catch (Exception x) { Sys.Protokoll("Aufräumen: " + x.Message); }
+            try { if (S.AltWeg.Length > 0) Arbeiter(null).AufraeumenAlt(S.AltWeg); if (S.Aus.Length > 0 && S.Bilder.Length == 0) new Erneuerung(Selbst, Version, LauncherOrdner, Sys).Nachziehen(S.Aus); } catch (Exception x) { Sys.Protokoll("Aufräumen: " + x.Message); }
             try { foreach (var d in Directory.GetDirectories(LauncherOrdner, "bilder-*")) if (!d.EndsWith("-" + Version)) Directory.Delete(d, true); var p = new FileInfo(Sys.ProtokollDatei); if (p.Exists && p.Length > 1 << 20) p.Delete(); } catch (Exception) { }
         }
 
@@ -100,7 +126,11 @@ namespace ZweitaktSetup
         }
 
         /// <summary>Vorhandene Installation: gewünschter Ordner, sonst der Eintrag in Windows, sonst der übliche Ort.</summary>
-        public static Installation Vorhanden() { return Einrichter.Finden(S.Ordner) ?? (S.Ordner.Length > 0 ? Einrichter.Finden(Path.Combine(S.Ordner, Einrichter.Unterordner)) : Einrichter.Finden(Path.GetDirectoryName(Original)) ?? Einrichter.Finden(Sys.EingetragenerOrdner()) ?? Einrichter.Finden(L.Ziel) ?? Einrichter.Finden(WindowsSystem.StandardOrdner)); }
+        public static Installation Vorhanden()
+        {
+            if (S.Ordner.Length > 0) return Suche.Genau(S.Ordner, Sys) ?? Suche.Genau(Path.Combine(S.Ordner, Einrichter.Unterordner), Sys);
+            return Suche.Genau(Path.GetDirectoryName(Original), Sys) ?? Suche.Genau(Sys.EingetragenerOrdner(), Sys) ?? Suche.Genau(L.Ziel, Sys) ?? Suche.Alle(Sys.Fundorte(), Sys).OrderBy(i => i.Lose ? 1 : 0).FirstOrDefault();
+        }
         public static string Wunschordner { get { return S.Ordner.Length > 0 ? S.Ordner : L.Ziel.Length > 0 && Einrichter.Angefangen(L.Ziel) ? L.Ziel : WindowsSystem.StandardOrdner; } }
 
         public static Auftrag NeuerAuftrag(string ziel) { return new Auftrag { Ziel = ziel, Desktop = S.Desktop, Startmenue = S.Startmenue, LauncherDatei = Selbst, LauncherVersion = Version }; }
@@ -112,13 +142,14 @@ namespace ZweitaktSetup
             var e = Arbeiter(f => { lock (schloss) { int p = (int)(f.Anteil * 10); if (p <= zuletzt) return; zuletzt = p; Console.WriteLine("{0,3} %  {1}", p * 10, f.Text); } });
             try
             {
-                var da = Vorhanden(); var a = NeuerAuftrag(S.Ordner.Length > 0 ? S.Ordner : da != null ? da.Ordner : WindowsSystem.StandardOrdner);
+                var da = Vorhanden(); var a = NeuerAuftrag(S.Ordner.Length > 0 && (da == null || !da.Lose) ? S.Ordner : da != null ? da.Ordner : WindowsSystem.StandardOrdner);
+                if (da != null && !S.Uninstall && S.Umziehen.Length == 0 && (da.Lose || !Sys.Beschreibbar(da.Ordner))) { a.Alt = da; if (!Sys.Beschreibbar(da.Ordner)) a.Ziel = WindowsSystem.StandardOrdner; }          // Kopie oder schreibgeschützt: daraus wird eine richtige Installation
                 if (S.Uninstall) { if (da == null) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu entfernen."); e.Deinstallieren(da.Ordner, S.Spielstaende ? H.Spielstand : null); LauncherResteWeg(); Console.WriteLine("Entfernt: " + da.Ordner); return 0; }
                 if (S.Umziehen.Length > 0) { if (da == null) throw new SetupFehler(Grund.KeineInstallation, "Hier ist kein ZWEITAKT installiert.", "Es gibt nichts zu verschieben."); var alt = da.Ordner; da = await e.Umziehen(a, da, S.Umziehen, CancellationToken.None); if (Beiseite(alt)) e.AufraeumenAlt(alt); Console.WriteLine("Umgezogen: " + da.Ordner); return 0; }
-                if (S.Reparieren && da != null && !da.Uralt) { int n = await e.Reparieren(a, da, null, CancellationToken.None); Console.WriteLine(n < 0 ? "Neu geladen: " + da.Ordner : "Geprüft: " + n + " kaputte Stücke ersetzt in " + da.Ordner); }
+                if (S.Reparieren && da != null && !da.Uralt && a.Alt == null) { int n = await e.Reparieren(a, da, null, CancellationToken.None); Console.WriteLine(n < 0 ? "Neu geladen: " + da.Ordner : "Geprüft: " + n + " kaputte Stücke ersetzt in " + da.Ordner); }
                 else
                 {
-                    var m = await e.Nachsehen(CancellationToken.None); if (da != null && !da.Uralt && Einrichter.Vergleich(da.Version, m.Version) == 0 && string.Equals(da.Ordner, Einrichter.ZielBestimmen(a.Ziel), StringComparison.OrdinalIgnoreCase)) { e.BelegSchreiben(da.Ordner, a); e.LauncherMitnehmen(a, da.Ordner); e.Eintragen(da, a, m.Entpackt); Console.WriteLine("Schon auf dem neuesten Stand: " + da.Version + " in " + da.Ordner); }
+                    var m = await e.Nachsehen(CancellationToken.None); if (da != null && !da.Uralt && a.Alt == null && Einrichter.Vergleich(da.Version, m.Version) == 0 && string.Equals(da.Ordner, Einrichter.ZielBestimmen(a.Ziel), StringComparison.OrdinalIgnoreCase)) { e.BelegSchreiben(da.Ordner, a); e.LauncherMitnehmen(a, da.Ordner); e.Eintragen(da, a, m.Entpackt); Console.WriteLine("Schon auf dem neuesten Stand: " + da.Version + " in " + da.Ordner); }
                     else { da = await e.Installieren(a, m, CancellationToken.None); Console.WriteLine("Installiert: " + da.Version + " in " + da.Ordner); }
                 }
                 if (S.Starten) Process.Start(new ProcessStartInfo(da.ExePfad) { WorkingDirectory = da.Spiel, UseShellExecute = false }); return 0;
@@ -128,6 +159,6 @@ namespace ZweitaktSetup
         }
 
         /// <summary>Nach dem Entfernen: auch die eigenen Einstellungen und Bilder des Launchers gehen weg.</summary>
-        public static void LauncherResteWeg() { try { if (Directory.Exists(LauncherOrdner)) Directory.Delete(LauncherOrdner, true); } catch (Exception) { } }
+        public static void LauncherResteWeg() { try { Beiseite(LauncherOrdner); if (Directory.Exists(LauncherOrdner)) Directory.Delete(LauncherOrdner, true); } catch (Exception) { } }
     }
 }

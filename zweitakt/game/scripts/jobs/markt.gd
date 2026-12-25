@@ -13,9 +13,9 @@ extends Node
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const LEUTE := [["Teile-Toni", "Hab zehn Kisten davon. Wirklich."], ["Flohmarkt-Fritz", "Anfassen kostet nix."], ["Garagen-Gabi", "Mein Ex wollte es nicht abholen."], ["Rost-Rolf", "Das ist kein Rost, das ist Patina."], ["Uschi vom Hof", "Lag im Hühnerstall. Funktioniert aber."], ["Schnäppchen-Schorsch", "Letzter Preis steht dran. Fast."],
-	["Keller-Kalle", "Trocken gelagert, seit 1996."], ["Heidi H.", "Privatverkauf, keine Rückgabe, kein Umtausch."], ["Zweitakt-Zeki", "Nur drei Rennen gefahren. Alle verloren."], ["Dachboden-Dieter", "Weiß nicht, was es ist, sieht aber wichtig aus."]]
-const SCHEUNE := [["Bauer Eugen", "Steht seit der Wende hinterm Heu. Nimm sie mit, die Hühner legen schon Eier rein."], ["Erbin Sabine", "Vom Großonkel. Ich will nur, dass der Schuppen leer wird."], ["Hof-Hanne", "Unter der Plane ist ein Moped. Oder ein sehr dünnes Schwein."], ["Alt-Schultes Karl", "Lief beim letzten Mal. Das war 1991."], ["Schäfer Matz", "Der Bock hat sie umgeworfen. Seither liegt sie da."]]
-const STEHT := [["Bastel-Boris", "Projekt aufgegeben. Meine Frau hat gesagt: sie oder das Moped."], ["Umzugs-Ute", "Muss bis Sonntag weg."], ["Student Till", "Ich brauche Geld für Nudeln."], ["Motoren-Mehmet", "Rahmen gut, Rest ist Ansichtssache."]]
+	["Keller-Kalle", "Trocken gelagert, seit 1996."], ["Heidi H.", "Privatverkauf, keine Rückgabe, kein Umtausch."], ["Zweitakt-Zeki", "Nur drei Rennen gefahren. Alle verloren."], ["Dachboden-Dieter", "Weiß nicht genau, was es ist. War an einer Simson."]]
+const SCHEUNE := [["Bauer Eugen", "Steht seit der Wende hinterm Heu. Abholen musst du selbst."], ["Erbin Sabine", "Vom Großonkel. Ich will nur, dass der Schuppen leer wird."], ["Hof-Hanne", "Steht unter einer Plane. Zustand unbekannt."], ["Alt-Schultes Karl", "Lief beim letzten Mal. Das war 1991."], ["Schäfer Matz", "Der Bock hat sie umgeworfen. Seither liegt sie da."]]
+const STEHT := [["Bastel-Boris", "Projekt aufgegeben. Meine Frau hat gesagt: sie oder das Moped."], ["Umzugs-Ute", "Muss bis Sonntag weg."], ["Student Till", "Brauche das Geld."], ["Motoren-Mehmet", "Rahmen gut, Rest ist Ansichtssache."]]
 const LUECKEN := ["zylinder", "vergaser", "auspuff", "sitzbank", "scheinwerfer", "lenker", "felgen", "reifen", "gabel", "daempfer", "kotfluegel", "luftfilter", "bremsen", "spiegel", "kette", "zuendung", "kolben", "tacho", "kruemmer"]
 var j: Node
 var meldung := ""
@@ -86,7 +86,7 @@ func _wrack(r: RandomNumberGenerator, scheune: bool) -> Dictionary:
 	return {id = "W%d" % int(f.nr), scheune = scheune, bike = bike, z = snappedf(z, .01), fehlt = fehlt, preis = W.rund(preis), ort = [ort.x, ort.y], ortsname = name_, wer = wer[0], text = wer[1], tag = j.tag, farbe = ["#7a1f1c", "#2f5d3a", "#1d4f7a", "#b8a878", "#4a4f55"][r.randi() % 5], geduld = r.randf_range(.3, .95), fest = false, vh = 0, dreh = r.randf() * TAU}
 
 func moped_wert(bike: String, z: float) -> int: return int(W.moped_neu(bike) * W.MOPED_WERT * z)
-func _transport() -> int: return W.rund(20.0 + W.rate(j.level) * .5)
+func _transport() -> int: return W.rund(10.0 + W.rate(j.level) * .5)
 func _wrack_teile(o: Dictionary) -> int:
 	var t := 0; for s: String in o.fehlt: t += W.ersatz(s)
 	return t
@@ -126,7 +126,7 @@ func buy(id: String) -> bool:
 	if eigen.has(o.teil): return _nein("Das Teil hast du schon.")
 	if not j.konto.buche(-int(o.preis), "Gebraucht: " + str(W.teil(o.teil).name), "markt"): return _nein("Dir fehlen %s." % W.geld(int(o.preis) - int(Game.state.money)))
 	f.teile.erase(o); eigen[o.teil] = true; Game.state.owned[o.bike] = eigen; _setz_zustand(o.bike, o.teil, float(o.echt)); j.zaehl("teile_gekauft")
-	var d := roundi((float(o.echt) - float(o.z)) * 100.0); Events.toast.emit("Gekauft: " + str(W.teil(o.teil).name), "Zustand in echt: %d %%%s" % [roundi(float(o.echt) * 100.0), " – besser als gedacht!" if d >= 4 else (" – na ja, er hat etwas geflunkert." if d <= -4 else "")], "ok"); j._klang("kasse"); Game.save(); j.melden(); return true
+	var d := roundi((float(o.echt) - float(o.z)) * 100.0); Events.toast.emit("Gekauft: " + str(W.teil(o.teil).name), "Zustand in echt: %d %%%s" % [roundi(float(o.echt) * 100.0), " – besser als gedacht!" if d >= 4 else (" – schlechter als beschrieben." if d <= -4 else "")], "ok"); j._klang("kasse"); Game.save(); j.melden(); return true
 
 ## Einfaches Risiko: Je frecher das Gebot, desto eher ist der Verkaeufer beleidigt. Hoechstens zwei Versuche, nie mehr als 18 % Rabatt.
 func verhandeln(id: String, gebot: int) -> String:
@@ -138,7 +138,7 @@ func verhandeln(id: String, gebot: int) -> String:
 	var minus := 1.0 - float(gebot) / float(o.start); var grenze := W.HANDELN * float(o.geduld) * (1.0 + (.12 if _vor_ort_o(o) else 0.0)); grenze = minf(grenze, W.HANDELN); var aus := "nein"
 	if minus <= grenze * r.randf_range(.75, 1.0): o.preis = gebot; aus = "ja"; meldung = "Na gut. Weil du es bist."
 	elif minus > W.HANDELN * 2.2 or (minus > grenze * 1.8 and r.randf() < .45):
-		var f := fach(); f.teile.erase(o); f.wracks.erase(o); aus = "weg"; meldung = "Willst du mich veräppeln? Dann behalt ich es."
+		var f := fach(); f.teile.erase(o); f.wracks.erase(o); aus = "weg"; meldung = "Nein. Dann behalt ich es."
 	elif r.randf() < .65: o.preis = mini(int(o.preis), maxi(gebot + 1, int(float(o.start) * (1.0 - grenze * .6)))); aus = "gegen"; meldung = "Sagen wir %s. Letztes Wort." % W.geld(int(o.preis))
 	else: meldung = "Nein. Der Preis ist fair."
 	Events.say.emit(str(o.wer), meldung, 3.0); j.melden(); return aus
@@ -293,4 +293,4 @@ func _aufstellen(o: Dictionary) -> void:
 	if DisplayServer.get_name() == "headless": return
 	_da = load("res://scripts/jobs/fracht.gd").wrack(wrack_config(o.id), float(o.z)); add_child(_da)
 	var q := Vector2(o.ort[0], o.ort[1]); _da.global_position = Vector3(q.x, Strecke.hoehe(q), q.y); _da.rotation.y = float(o.dreh)
-	var m: Node3D = load("res://scripts/jobs/marker.gd").make("scheune", Color("#e8b04a"), "Scheunenfund" if o.scheune else "Zu verkaufen"); m.radius = 2.6; _da.add_child(m); m.position.y = 0.0
+	var m: Node3D = load("res://scripts/jobs/marker.gd").make("scheune", Color("#e8b04a"), "Scheunenfund" if o.scheune else "Zu verkaufen"); m.ziel = false; _da.add_child(m)

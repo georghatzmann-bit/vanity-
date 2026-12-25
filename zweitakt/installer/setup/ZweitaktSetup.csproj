@@ -38,8 +38,10 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\paket.json" LogicalName="paket.json" />
-    <EmbeddedResource Include="..\assets\loop\*" LogicalName="loop/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\assets\fertig.jpg" LogicalName="fertig.jpg" />
+    <EmbeddedResource Include="..\assets\buehne\*" LogicalName="buehne/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\assets\garage\*" LogicalName="garage/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\assets\buehne.ps" LogicalName="buehne.ps" />
+    <EmbeddedResource Include="..\assets\zeichen.png" LogicalName="zeichen.png" />
     <EmbeddedResource Include="..\assets\klang.bin" LogicalName="klang.bin" />
     <Resource Include="..\assets\schrift\*.ttf" Link="schrift\%(Filename).ttf" />
   </ItemGroup>

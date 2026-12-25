@@ -31,8 +31,8 @@ static func _fertig(o: Dictionary) -> void: _satz = o; if _job >= 0: WorkerThrea
 static func vorladen() -> void: if _satz.is_empty() and _job < 0: _job = WorkerThreadPool.add_task(_bauen, false, "E-Klang")
 
 func _init() -> void: name = "Elektroklang"; vorladen()
-func _spiel(k: String, bus: StringName, ort: Vector3, us: float) -> void:
-	var p := AudioStreamPlayer3D.new(); p.stream = _satz[k]; p.bus = bus; p.position = ort; p.unit_size = us; p.max_db = 0.0; p.attenuation_filter_cutoff_hz = 6000.0; p.panning_strength = .6; add_child(p); _p[k] = p; _v[k] = 0.0
+func _spiel(k: String, bus: StringName, ort: Vector3, us: float, eigen: bool) -> void:
+	var p := AudioStreamPlayer3D.new(); p.stream = _satz[k]; p.bus = bus; p.position = ort; p.unit_size = us; p.max_db = 0.0; p.attenuation_filter_cutoff_hz = 6000.0; p.panning_strength = .6; p.set_meta(&"schnell", eigen and k != "kette"); add_child(p); _p[k] = p; _v[k] = 0.0
 func _pegel(k: String, ziel: float, hoehe: float, dt: float, auf := 16.0, ab := 10.0) -> void:
 	var v: float = lerpf(_v[k], ziel, 1.0 - exp(-dt * (auf if ziel > _v[k] else ab))); _v[k] = v; var p: AudioStreamPlayer3D = _p[k]
 	if v < .003 and ziel < .003: if p.playing: p.stop(); return
@@ -44,7 +44,7 @@ func aus() -> void: for k: String in _p: _v[k] = 0.0; if _p[k].playing: _p[k].st
 ## st = Zustand vom Moped, dop = Doppler, eigen = eigenes Moped. Leiser als jeder Zweitakter: voll im Zug hoert man vor allem Reifen, Wind und Kette
 func takt(st: RefCounted, dt: float, dop: float, eigen: bool, bus: StringName) -> void:
 	if _satz.is_empty(): return
-	if _p.is_empty(): _spiel("surren", bus, Vector3(0, .33, .10), 2.6); _spiel("kette", bus, Vector3(.05, .30, .45), 2.2); _spiel("regler", bus, Vector3(0, .62, -.1), 1.2); _spiel("schub", bus, Vector3(0, .33, .10), 2.4)
+	if _p.is_empty(): _spiel("surren", bus, Vector3(0, .33, .10), 2.6, eigen); _spiel("kette", bus, Vector3(.05, .30, .45), 2.2, eigen); _spiel("regler", bus, Vector3(0, .62, -.1), 1.2, eigen); _spiel("schub", bus, Vector3(0, .33, .10), 2.4, eigen)
 	var an := bool(st.engine_on); if an != _an: _an = an; if not _erst and eigen: Sfx.go("ui_auf" if an else "ui_zu", null, -7.0, 1.7 if an else 1.3)
 	_erst = false; var v := absf(float(st.speed)); var last := clampf(float(st.load), 0.0, 1.0) if an else 0.0; _last = lerpf(_last, last, 1.0 - exp(-dt * 12.0)); _n = lerpf(_n, float(st.rpm) if an else 0.0, 1.0 - exp(-dt * 24.0))
 	var roll := smoothstep(.3, 4.0, v); var x := _n / N_REF; var los := smoothstep(120.0, 900.0, _n); var brems := 1.0 if an and float(st.throttle) < .05 and v > 3.0 else 0.0

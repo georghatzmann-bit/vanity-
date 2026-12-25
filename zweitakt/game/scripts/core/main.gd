@@ -60,7 +60,6 @@ func _start() -> void:
 	else: get_viewport().disable_3d = false
 	var we: Variant = mod.jobs.get("wetten") if mod.get("jobs") else null
 	if we is Node and we.has_method("vorbauen"): for id: String in we.PLAETZE: we.vorbauen(id); await get_tree().process_frame
-	(load("res://scripts/jobs/marker.gd") as GDScript).set("sofort", false)
 	if ui and "SCHIRME" in ui: for n: String in ui.SCHIRME.values(): if ResourceLoader.exists(ui.P % n): _schirme.append(load(ui.P % n)); await get_tree().process_frame     # alle Bildschirme jetzt einlesen, sonst steht das Bild beim ersten Oeffnen
 	_to_menu(); get_tree().set_group("startklar", "an", true)
 	if Startklar.selbsttest(): var st: Node = load("res://scripts/core/selbsttest.gd").new(); st.main = self; add_child(st)

@@ -11,7 +11,7 @@ var player: Node3D = null                  ## aktuelles Bike (scripts/bike/bike.
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
-const FASSUNG := 2                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
+const FASSUNG := 3                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -23,18 +23,18 @@ func _enter_tree() -> void:
 	if settings.has("wetter_auto"): _umzug_welt()
 
 func default_settings() -> Dictionary:
-	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = 1.0, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
+	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
 		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "locker", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
 func new_state() -> Dictionary:
-	return {version = 1, money = 150, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
+	return {version = 1, money = 20, bikes = {s51 = stock_config("s51")}, current = "s51", km = 0.0, stats = {wheelie_m = 0.0, wheelie_s = 0.0, flips = 0, top = 0.0, crashes = 0, air_s = 0.0}, missions = {}, found = [], hour = 15.0, weather = "klar", pos = [], owned = {s51 = {}}}
 
 func stock_config(bike: String) -> Dictionary:
 	var c := {bike = bike, parts = {}, colors = {}}
 	if catalog.has("bikes") and catalog.bikes.has(bike): c.parts = catalog.bikes[bike].stock.duplicate(); c.colors = catalog.bikes[bike].colors.duplicate()
-	if elektrisch(bike): c.akku = 1.0; c.fahrstufe = "sport"
+	if elektrisch(bike): c.akku = 1.0; c.fahrstufe = "race"; c.race = true      # race: RACE ist ab Werk frei (vor 0.2.1 war "sport" die Vorgabe)
 	return c
 ## E Ride: Akku statt Tank, Fahrstufe statt Gang
 func elektrisch(bike: String) -> bool: return str((catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("antrieb", "")) == "elektro"
@@ -81,9 +81,13 @@ func save_settings() -> void: if not fluechtig: _store(SETTINGS, settings)
 ## Einstellungen lesen. Dateien aus 0.1 ziehen einmal um: Wer dort nichts verstellt hat, bekommt die neuen Vorgaben, alles Verstellte bleibt.
 func _einstellungen() -> Dictionary:
 	var d := _load(SETTINGS, {}); var n := default_settings(); if d.is_empty(): return n
-	if int(d.get("fassung", 1)) < 2:
+	var alt := int(d.get("fassung", 1))
+	if alt < 2:
 		if absf(float(d.get("vol_music", .55)) - .55) < .001: d.vol_music = n.vol_music          # alte Vorgabe war zu laut neben dem Motor
-		d.vol_umgebung = float(d.get("vol_fx", n.vol_fx)); d.vol_stimmen = float(d.get("vol_ui", n.vol_ui)); d.fassung = FASSUNG
+		d.vol_umgebung = float(d.get("vol_fx", n.vol_fx)); d.vol_stimmen = float(d.get("vol_ui", n.vol_ui))
+	if alt < 3:                                                                                   # Fahrhilfe Leicht, Normal, Echt: Leicht war die Vorgabe und heisst jetzt etwas anderes. Darum Normal, und die drei Karten kommen noch einmal
+		var h: float = float(d.assist) if _zahl(d.get("assist")) else n.assist; d.assist = .6 if h > .35 else .1; d.hilfe_gefragt = false
+	d.fassung = FASSUNG
 	for k: String in n: if not d.has(k) or not _passt(d[k], n[k]): d[k] = n[k]
 	return d
 ## Uhr und Wetter waren in 0.1 zwei Schalter, jetzt sind es zwei Auswahlen
@@ -140,7 +144,7 @@ func setze_regel(k: String, v: Variant) -> bool:
 	regeln_anwenden(); return true
 ## Losfahren: Uhr und Wetter stehen schon richtig im Spielstand, bevor main.gd sie an alle meldet
 func _menue_wechsel(an: bool) -> void:
-	var los := in_menu and not an; in_menu = an; if los and not state.is_empty() and is_inside_tree(): regeln_anwenden()
+	var los := in_menu and not an; in_menu = an; if los and not state.is_empty() and is_inside_tree(): regeln_anwenden(); _erstattung()
 ## Uhr und Wetter stellen, Rest liest von selbst nach
 func regeln_anwenden() -> void:
 	var h := get_tree().get_first_node_in_group("himmel") if is_inside_tree() else null; if h and h.get("zeitraffer") != null: h.zeitraffer = float(regel("zeitraffer"))
@@ -167,12 +171,28 @@ func _lade_stand() -> Dictionary:
 
 static func _zahl(x: Variant) -> bool: return (x is float or x is int) and is_finite(float(x))
 static func _passt(x: Variant, muster: Variant) -> bool: return _zahl(x) if muster is float or muster is int else typeof(x) == typeof(muster)
+## Teile, die es seit 0.2.1 nicht mehr gibt: [Name, Kaufpreis aus 0.2]. Wer sie hatte, bekommt den ganzen Kaufpreis zurueck, am Moped sitzt wieder das Serienteil. Beim Losfahren steht es einmal da (_erstattung)
+const ENTFALLEN := {ext_rakete = ["Rakete", 9000], ext_duese = ["Mini-Strahltriebwerk", 14500], ext_sprung = ["Hüpf-Zylinder", 1600], spo_riesig = ["Riesen-Heckflügel", 320], er_dro_80 = ["Freischaltung 80 km/h", 90], er_dro_offen = ["offene Freischaltung", 250]}
+static func _entfallen(s: Dictionary) -> void:
+	var geld := 0; var was := []
+	for id: Variant in s.bikes:
+		var o: Variant = s.owned.get(id); var c: Variant = s.bikes[id]; var am: Dictionary = c.parts if c is Dictionary and c.get("parts") is Dictionary else {}
+		for t: String in ENTFALLEN:
+			if not (o is Dictionary and o.has(t) or t in am.values()): continue
+			geld += int(ENTFALLEN[t][1]); if not ENTFALLEN[t][0] in was: was.append(ENTFALLEN[t][0])
+			if o is Dictionary: o.erase(t)
+			for k: Variant in am.keys(): if str(am[k]) == t: am.erase(k)                  # _heile setzt dort gleich das Serienteil ein
+	if geld > 0: s.money = float(s.money) + geld; s.erstattet = {geld = geld, was = was}
+func _erstattung() -> void:
+	var e: Variant = state.get("erstattet"); state.erase("erstattet"); if not e is Dictionary or not _zahl(e.get("geld")) or not e.get("was") is Array: return
+	var w: Array = e.was; var namen: String = str(w[0]) if w.size() == 1 else ", ".join(w.slice(0, -1)) + " und " + str(w[-1]) if w.size() > 1 else "Teile"
+	get_tree().create_timer(3.0).timeout.connect(func() -> void: Events.toast.emit("%s zurück" % load("res://scripts/jobs/wirtschaft.gd").geld(int(e.geld)), "Gibt es nicht mehr: %s. Du hast den ganzen Kaufpreis wieder." % namen, "ok"))
 ## Alte oder beschaedigte Spielstaende so herrichten, dass jedes Modul damit rechnen kann. Alles Brauchbare bleibt.
 func _heile(s: Dictionary) -> Dictionary:
 	if s.is_empty() or not catalog.has("bikes"): return s
 	var n := new_state(); for k: String in n: if not s.has(k) or not _passt(s[k], n[k]): s[k] = n[k]
 	for k: String in n.stats: if not _passt(s.stats.get(k), n.stats[k]): s.stats[k] = n.stats[k]
-	s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
+	_entfallen(s); s.money = maxi(0, int(s.money)); s.km = maxf(0.0, float(s.km)); s.hour = fposmod(float(s.hour), 24.0)
 	if not (s.pos.size() == 3 and s.pos.all(func(x: Variant) -> bool: return _zahl(x) and absf(float(x)) < 20000.0)): s.pos = []
 	var teile := {}; for p: Dictionary in catalog.get("parts", []): teile[p.id] = p.slot
 	for id: Variant in s.bikes.keys():
@@ -186,7 +206,7 @@ func _heile(s: Dictionary) -> Dictionary:
 			if not serie.parts.has(k): c.parts.erase(k)
 			elif teile.get(c.parts[k], "") != k: c.parts[k] = serie.parts[k]          # Teil gibt es nicht (mehr): Serienteil
 		for k: String in ["setup", "design", "kennzeichen", "zulassung", "zustand", "pannen"]: if c.has(k) and not c[k] is Dictionary: c.erase(k)
-		if elektrisch(id): c.akku = clampf(float(c.akku), 0.0, 1.0) if _zahl(c.get("akku")) else 1.0; c.fahrstufe = str(c.get("fahrstufe")) if str(c.get("fahrstufe")) in ["eco", "sport", "race"] else "sport"
+		if elektrisch(id): c.akku = clampf(float(c.akku), 0.0, 1.0) if _zahl(c.get("akku")) else 1.0; c.fahrstufe = str(c.get("fahrstufe")) if str(c.get("fahrstufe")) in ["eco", "sport", "race"] and c.get("race") is bool else "race"; c.race = true
 	if s.bikes.is_empty(): s.bikes = n.bikes
 	if not s.bikes.has(s.current): s.current = s.bikes.keys()[0]
 	for id: Variant in s.owned.keys(): if not s.owned[id] is Dictionary: s.owned.erase(id)

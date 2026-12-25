@@ -1,5 +1,5 @@
 extends Node
-## MISSIONEN: Zentrale. Freie Missionen (katalog.gd), Geschichte (geschichte.gd), 30 Zuendkerzen, Chaos-Schalter.
+## MISSIONEN: Zentrale. Freie Missionen (katalog.gd), Geschichte (geschichte.gd), Chaos-Schalter aus alten Spielstaenden.
 ## FREIWILLIG: nichts startet von selbst, nichts sperrt Mopeds, Teile, Orte oder Geld. start(id) = angenommen: Bist du nicht am Startpunkt, kommt erst die Anfahrt (Ziel, Weg, Lichtsaeule, keine Uhr).
 ##   build(world) · list() -> Array · start(id) -> bool · abort(text) -> bool (jederzeit, ohne Strafe, raeumt alles weg) · current -> Dictionary ({} = nichts) · start_story()
 ##   chaos(name, an) -> bool · chaos_liste() -> Array · karte() -> Array fuer die Stadtkarte · offen(id) -> bool · grund(id) -> String · medaillen() -> int
@@ -12,18 +12,16 @@ const Marker := preload("res://scripts/jobs/marker.gd")
 const Weg := preload("res://scripts/jobs/weg.gd")
 const Lauf := preload("res://scripts/missions/lauf.gd")
 const Geschichte := preload("res://scripts/missions/geschichte.gd")
-const Kerzen := preload("res://scripts/missions/kerzen.gd")
 const Chaos := preload("res://scripts/missions/chaos.gd")
 const Anzeige := preload("res://scripts/missions/anzeige.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const SICHT := 420.0
 const NAH := 4.6
 const AM_START := 26.0                       ## m; weiter weg heisst: erst hinfahren
-const CHAOS_ORT := Vector2(-30, 822)
 var world: Node3D
 var current := {}
 var lauf: Node3D
-var geschichte: Node; var kerzen: Node3D; var chaos_: Node; var anzeige: CanvasLayer
+var geschichte: Node; var chaos_: Node; var anzeige: CanvasLayer
 var mit_modellen := false                    ## Tests: auch headless Figuren laden
 var _marken := {}; var _t := 0.0; var _zone := ""; var _taste := true; var _ref: Variant = null; var _start := {}; var _menue := true; var _pause := 0.0
 var _an := {}                                ## Anfahrt: angenommen, aber noch nicht am Start {d, ziel, marke, weg, t}
@@ -33,8 +31,8 @@ func _ready() -> void:
 	add_to_group("missions")
 func build(w: Node3D) -> void:
 	world = w; anzeige = Anzeige.new(); anzeige.name = "Anzeige"; add_child(anzeige); geschichte = Geschichte.new(); geschichte.name = "Geschichte"; geschichte.m = self; add_child(geschichte);
-	kerzen = Kerzen.new(); kerzen.name = "Kerzen"; kerzen.m = self; add_child(kerzen); chaos_ = Chaos.new(); chaos_.name = "Chaos"; chaos_.m = self; add_child(chaos_); anzeige.m = self
-	kerzen.bau(); await get_tree().process_frame
+	chaos_ = Chaos.new(); chaos_.name = "Chaos"; chaos_.m = self; add_child(chaos_); anzeige.m = self
+	await get_tree().process_frame
 	for id: String in Katalog.ids(): _start[id] = Katalog.hol(id); if (Katalog.M[id] as Dictionary).has("kurs"): await get_tree().process_frame      # Strecken sind danach fertig gerechnet
 
 # ------------------------------------------------------------------ Spielstand
@@ -184,7 +182,7 @@ func _physics_process(dt: float) -> void:
 	_ankommen(); chaos_.takt(dt, p)          # Spasskraefte wirken in jedem Schritt; der Rest braucht nur 30 Takte je Sekunde, ausser die Zeit laeuft
 	_rest += dt; if _rest < .032 and not is_instance_valid(lauf): return
 	dt = _rest; _rest = 0.0
-	_pause = maxf(0.0, _pause - dt); kerzen.takt(dt, p)
+	_pause = maxf(0.0, _pause - dt)
 	if is_instance_valid(lauf): lauf.takt(dt, p)
 	elif not _an.is_empty(): _an_takt(dt, p)
 	else: geschichte.takt(dt, p); _tipp(dt)
@@ -195,7 +193,7 @@ func _ankommen() -> void:
 	if _menue or not is_same(_ref, Game.state): _menue = false; _ref = Game.state; _alles_weg()
 func _alles_weg() -> void:
 	if is_instance_valid(lauf): lauf.weg(); lauf = null
-	_an_weg(); current = {}; _marken_weg(); _tipp_t = 0.0; _zone = ""; kerzen.neu(); geschichte.neu(); chaos_.aus(); anzeige.neu()
+	_an_weg(); current = {}; _marken_weg(); _tipp_t = 0.0; _zone = ""; geschichte.neu(); chaos_.aus(); anzeige.neu()
 func _marken_weg() -> void:
 	for k: String in _marken: _marken[k].queue_free()
 	_marken.clear()
@@ -213,19 +211,15 @@ func _startmarken(dt: float, p: Node3D) -> void:
 			for x: Array in l.slice(0, 9):
 				var q: Dictionary = x[1]; var platz: Vector2 = q.pos; da[q.id] = true
 				if not _marken.has(q.id):
-					var mk := Marker.make(q.symbol, q.farbe, q.name); mk.radius = 3.4; add_child(mk); mk.global_position = Vector3(platz.x, Strecke.hoehe(platz), platz.y); mk.kraft = 1.0 if q.art == "geschichte" else (.32 if q.fertig else .62); _marken[q.id] = mk
-			if chaos_.frei("mond") and hier.distance_to(CHAOS_ORT) < SICHT:
-				da["chaos"] = true; if not _marken.has("chaos"): var ck := Marker.make("kerze", Color("#ff7ad1"), "Chaos-Schalter"); ck.radius = 3.0; add_child(ck); ck.global_position = Vector3(CHAOS_ORT.x, Strecke.hoehe(CHAOS_ORT), CHAOS_ORT.y); ck.kraft = .5; _marken["chaos"] = ck
+					var mk := Marker.make(q.symbol, q.farbe, q.name); mk.radius = 3.4; mk.ziel = false; mk.kegel = 1; add_child(mk); mk.global_position = Vector3(platz.x, Strecke.hoehe(platz), platz.y); mk.kraft = 1.0 if q.art == "geschichte" else (.32 if q.fertig else .62); _marken[q.id] = mk
 			for k: String in _marken.keys(): if not da.has(k): _marken[k].queue_free(); _marken.erase(k)
 		var nah := ""; var ne := NAH
 		if absf(float(p.st.speed)) < 5.0 and _pause <= 0.0: for k: String in _marken: var e := hier.distance_to(Vector2(_marken[k].global_position.x, _marken[k].global_position.z)); if e < ne: ne = e; nah = k
 		if nah != _zone:
 			_zone_aus(); _zone = nah
-			if nah == "chaos": Events.zone_entered.emit("mission", {name = "Chaos-Schalter", titel = "Chaos-Schalter", text = "Freigeschaltet mit goldenen Zündkerzen.", aktion = "Chaos-Schalter öffnen", quelle = "missionen"})
-			elif nah != "": var q := _suche(nah); Events.zone_entered.emit("mission", {name = q.name, titel = q.name, text = _kurztext(q), aktion = "Los: " + str(q.name), quelle = "missionen"})
+			if nah != "": var q := _suche(nah); Events.zone_entered.emit("mission", {name = q.name, titel = q.name, text = _kurztext(q), aktion = "Los: " + str(q.name), quelle = "missionen"})
 		if _zone != "" and neu and not ui_offen():
-			if _zone == "chaos": _chaos_frage()
-			else: start(_zone)
+			start(_zone)
 func _suche(id: String) -> Dictionary:
 	for q: Dictionary in list(): if q.id == id: return q
 	return {}
@@ -234,7 +228,3 @@ func _kurztext(q: Dictionary) -> String:
 	if int(q.get("ab_ps", 0)) > 0 and moped_werte().ps < float(q.ab_ps): t += " Tipp: Dafür brauchst du etwa %d PS." % int(q.ab_ps)
 	elif q.art == "tempo" and moped_werte().vmax * 3.6 < float(Katalog.M.get(q.id, {}).get("ziel", 0.0)): t += " Tipp: Dein Moped ist dafür noch zu langsam. In der Werkstatt machst du es schneller."          # Beta und E Ride gedrosselt: 45
 	return t
-func _chaos_frage() -> void:
-	var u := ui(); if u == null or not u.has_method("frage"): return
-	var kn := []; for c: Dictionary in chaos_liste(): if c.frei: kn.append(["%s: %s" % [c.name, "AUS machen" if c.an else "AN machen"], "haupt" if c.an else "normal", func() -> void: chaos(c.id, not c.an); Events.toast.emit(c.name, "Jetzt an. " + str(c.text) if not c.an else "Jetzt aus.", "info")])
-	kn.append(["Fertig", "normal", func() -> void: pass]); u.frage("Chaos-Schalter", "%d von 30 goldenen Zündkerzen gefunden.\nTipp zur nächsten: %s" % [kerzen.gefunden(), kerzen.hinweis()], kn)

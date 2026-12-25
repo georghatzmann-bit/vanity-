@@ -1,7 +1,9 @@
 // Alles, was nur Windows kann: Registry, Verknüpfungen, laufende Programme, freier Platz, Ordnerauswahl, Konsole.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
@@ -28,6 +30,7 @@ namespace ZweitaktSetup
         static extern bool GetDiskFreeSpaceEx(string ordner, out ulong frei, out ulong gesamt, out ulong alles);
 
         public long FreierPlatz(string pfad) { long g; return Platz(pfad, out g); }
+        public long GesamtPlatz(string pfad) { long g; Platz(pfad, out g); return g; }
         public static long Platz(string pfad, out long gesamt)
         {
             gesamt = 0;
@@ -51,6 +54,41 @@ namespace ZweitaktSetup
                     try { var d = p.MainModule.FileName; if (d.StartsWith(o, StringComparison.OrdinalIgnoreCase)) fund = Path.GetFileName(d); } catch (Exception) { /* fremder Benutzer oder Systemprozess */ }
                 }
             return fund;
+        }
+
+        // ------------------------------------------------------------ Wo könnte ein Spiel liegen?
+
+        public bool Beschreibbar(string ordner) { return Einrichter.SchreibProbe(ordner); }
+        string ISystem.StandardOrdner { get { return StandardOrdner; } }
+        public string DateiVersion(string datei) { try { var v = FileVersionInfo.GetVersionInfo(datei); return v.FileVersion ?? v.ProductVersion ?? ""; } catch (Exception) { return ""; } }
+        public bool Laeuft(string exe) { bool ja = false; try { foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe))) using (p) ja = true; } catch (Exception) { } return ja; }
+
+        /// <summary>Einträge in Windows (auch von alten Installern und für alle Benutzer), laufendes Spiel, Symbole auf Desktop, Startmenü und Taskleiste, dann die üblichen Ordner.</summary>
+        public IEnumerable<Fundort> Fundorte()
+        {
+            var l = new List<Fundort>(); Action<string, Action> versuch = (was, tun) => { try { tun(); } catch (Exception e) { Protokoll("Suche " + was + ": " + e.Message); } };
+            foreach (var r in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine }) foreach (var a in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                versuch("Einträge", () =>
+                {
+                    using (var b = RegistryKey.OpenBaseKey(r, a)) using (var k = b.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall")) if (k != null)
+                        foreach (var n in k.GetSubKeyNames().Where(x => x.StartsWith("ZweitaktHeimsheim", StringComparison.OrdinalIgnoreCase) && x.EndsWith("-Test") == test))
+                            using (var e = k.OpenSubKey(n)) if (e != null) { l.Add(new Fundort(e.GetValue("InstallLocation") as string, "aus der Liste der Apps")); var u = e.GetValue("DisplayIcon") as string; if (!string.IsNullOrEmpty(u)) l.Add(new Fundort(Ordner(u.Split(',')[0]), "aus der Liste der Apps")); }
+                });
+            versuch("laufendes Spiel", () => { foreach (var p in Process.GetProcessesByName("ZweitaktHeimsheim")) using (p) try { l.Add(new Fundort(Ordner(p.MainModule.FileName), "es läuft gerade")); } catch (Exception) { } });
+            var tisch = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            foreach (var o in new[] { tisch, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.Programs), Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Path.Combine(AppDaten, @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar") })
+                versuch("Symbole", () => { if (o.Length > 0 && Directory.Exists(o)) foreach (var f in Directory.EnumerateFiles(o, "*.lnk").Where(x => Path.GetFileName(x).IndexOf("zweitakt", StringComparison.OrdinalIgnoreCase) >= 0 && Path.GetFileName(x).Contains("(Test)") == test)) l.Add(new Fundort(Ordner(LinkZiel(f)), "über das Symbol")); });
+            l.Add(new Fundort(StandardOrdner, "am üblichen Platz")); var heim = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); var laden = Path.Combine(heim, "Downloads");
+            versuch("Downloads", () => { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")) { var w = k == null ? null : k.GetValue("{374DE290-123F-4565-9164-39C4925E467B}") as string; if (!string.IsNullOrEmpty(w)) laden = Environment.ExpandEnvironmentVariables(w); } });
+            foreach (var o in new[] { new[] { laden, "in Downloads" }, new[] { tisch, "auf dem Desktop" }, new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "in Dokumente" }, new[] { Path.GetDirectoryName(StandardOrdner), "bei den Programmen" }, new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "bei den Programmen" }, new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "bei den Programmen" }, new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "bei den Programmen" }, new[] { heim, "in deinem Ordner" } }) if (!string.IsNullOrEmpty(o[0])) l.Add(new Fundort(o[0], o[1], true));
+            versuch("Laufwerke", () => { foreach (var d in DriveInfo.GetDrives().Where(d => (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady)) foreach (var u in new[] { "", "Spiele", "Games", "Programme" }) l.Add(new Fundort(Path.Combine(d.RootDirectory.FullName, u), "auf Laufwerk " + d.Name.TrimEnd('\\'), true)); });
+            return l;
+        }
+        static string Ordner(string datei) { try { return string.IsNullOrWhiteSpace(datei) ? null : Path.GetDirectoryName(datei.Trim().Trim('"')); } catch (Exception) { return null; } }
+        /// <summary>Wohin eine Verknüpfung zeigt, oder null.</summary>
+        static string LinkZiel(string lnk)
+        {
+            var l = (IShellLinkW)new ShellLink(); try { ((IPersistFile)l).Load(lnk, 0); var b = new StringBuilder(1024); l.GetPath(b, b.Capacity, IntPtr.Zero, 4); return b.Length > 0 ? b.ToString() : null; } catch (Exception) { return null; } finally { Marshal.FinalReleaseComObject(l); }
         }
 
         public void Eintragen(Eintrag e)
@@ -126,12 +164,12 @@ namespace ZweitaktSetup
         interface IShellItem { void BindToHandler(IntPtr a, [In] ref Guid b, [In] ref Guid c, out IntPtr d); void GetParent(out IShellItem i); void GetDisplayName(uint art, [MarshalAs(UnmanagedType.LPWStr)] out string s); }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string p, IntPtr b, [In] ref Guid g, out IShellItem i);
 
-        public static string OrdnerWaehlen(IntPtr fenster, string start)
+        public static string OrdnerWaehlen(IntPtr fenster, string start, string titel = "Wohin soll ZWEITAKT?")
         {
             var d = (IFileDialog)new FileOpenDialog();
             try
             {
-                uint o; d.GetOptions(out o); d.SetOptions(o | 0x20u | 0x40u | 0x800u); d.SetTitle("Wohin soll ZWEITAKT?"); d.SetOkButtonLabel("Diesen Ordner nehmen");
+                uint o; d.GetOptions(out o); d.SetOptions(o | 0x20u | 0x40u | 0x800u); d.SetTitle(titel); d.SetOkButtonLabel("Diesen Ordner nehmen");
                 var p = start; while (!string.IsNullOrEmpty(p) && !Directory.Exists(p)) p = Path.GetDirectoryName(p);
                 IShellItem i; var g = typeof(IShellItem).GUID; if (!string.IsNullOrEmpty(p) && SHCreateItemFromParsingName(p, IntPtr.Zero, ref g, out i) == 0) d.SetFolder(i);
                 if (d.Show(fenster) != 0) return null;

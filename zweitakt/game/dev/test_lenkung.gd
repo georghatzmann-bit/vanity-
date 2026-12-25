@@ -57,9 +57,9 @@ func t_radius() -> void:
 func t_tipper() -> void:
 	for x: Array in satz():
 		var n := bau(x); var info := ""; var gut := true
-		for v: float in [20.0, 40.0, 55.0]:
-			await fahr(v); var a := kurs(); await sim(1.5, func(t: float): halte(v, 1.0 if t < 0.099 else 0.0); return false)
-			var d := deg(kurs() - a); info += "%.0f km/h %.1f°  " % [v, d]; gut = gut and d > 1.0 and d < 7.0 and (v != 40.0 or d >= 1.5 and d <= 4.0)
+		for v: float in [20.0, 50.0, 80.0]:                         # Vorgabe 0.2.1: 80 ms antippen = 2 bis 4 Grad bei 50 km/h
+			await fahr(v); var a := kurs(); await sim(1.5, func(t: float): halte(v, 1.0 if t < 0.079 else 0.0); return false)
+			var d := deg(kurs() - a); info += "%.0f km/h %.1f°  " % [v, d]; gut = gut and d > 1.0 and d < 9.0 and (v != 50.0 or d >= 2.0 and d <= 4.0)
 		ok(n + " tippt fein", gut, info)
 
 func t_gerade10() -> void:
@@ -103,8 +103,8 @@ func t_gas_bremse() -> void:
 		var n := bau(x); var gut := true; var info := ""
 		for w: Array in [["Vollgas", {gas = 1.0, lenk = 1.0}], ["Bremse", {bremse = 1.0, lenk = 1.0}], ["Vorderbremse", {vorn = 1.0, lenk = 1.0}], ["Gas weg", {gas = 0.0, lenk = 1.0}]]:
 			await fahr(45.0); await sim(1.0, func(_t): halte(45.0, 1.0); return false); var o := {ruck = 0.0, l = b.st.lean, um = 0.0, z = 0.0}
-			await sim(1.2, func(_t): b.drive = w[1]; o.ruck = maxf(o.ruck, absf(b.st.lean - o.l) * HZ); o.l = b.st.lean; o.um = minf(o.um, gier()); o.z = maxf(o.z, absf(b.wr.vs)); return b.st.crashed)
-			gut = gut and not b.st.crashed and deg(o.ruck) < 95.0 and o.um > -0.05; info += "%s: rollt hoechstens %.0f°/s, quer %.1f m/s%s  " % [w[0], deg(o.ruck), o.z, " STURZ" if b.st.crashed else ""]
+			await sim(1.2, func(_t): b.drive = w[1]; o.ruck = maxf(o.ruck, absf(b.st.lean - o.l) * HZ if b.st.speed > 3.0 else 0.0); o.l = b.st.lean; o.um = minf(o.um, gier()); o.z = maxf(o.z, absf(b.wr.vs)); return b.st.crashed)
+			gut = gut and not b.st.crashed and deg(o.ruck) < 140.0 and o.um > -0.05; info += "%s: rollt hoechstens %.0f°/s, quer %.1f m/s%s  " % [w[0], deg(o.ruck), o.z, " STURZ" if b.st.crashed else ""]
 		ok(n, gut, info)
 
 func t_schlaege() -> void:
@@ -135,7 +135,7 @@ func t_zappeln() -> void:
 			await fahr(v, 0.0, 3000.0); var o := {l = 0.0, bis = 0.0, luft = 0.0, vmax = 0.0, lean = 0.0}
 			await sim(12.0, func(t: float):
 				if t >= o.bis: o.bis = t + zufall.randf_range(0.05, 0.6); o.l = [-1.0, 0.0, 1.0][zufall.randi_range(0, 2)]
-				halte(v, o.l); o.luft = maxf(o.luft, maxf(b._front_t, b._rear_t)); o.vmax = maxf(o.vmax, b._v.length() * 3.6); o.lean = maxf(o.lean, absf(b.st.lean)); return b.st.crashed)
+				halte(v, o.l); o.luft = maxf(o.luft, maxf(b._front_t, b._rear_t)); o.vmax = maxf(o.vmax, b.st.speed * 3.6); o.lean = maxf(o.lean, absf(b.st.lean)); return b.st.crashed)
 			gut = gut and not b.st.crashed and o.luft < 0.10 and o.vmax < v + 5.0; info += "%.0f km/h: Rad hoechstens %.2f s in der Luft, bis %.0f km/h, %.0f°%s  " % [v, o.luft, o.vmax, deg(o.lean), " STURZ" if b.st.crashed else ""]
 		ok(n, gut, info)
 

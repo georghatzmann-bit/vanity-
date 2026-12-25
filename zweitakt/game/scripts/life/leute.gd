@@ -1,7 +1,7 @@
 extends RefCounted
 ## Netze, Farben und Bewegungen der Fussgaenger (assets/models/leute, gebaut von blender/passanten.py). Auch fuer Kunden, Zuschauer usw.
 ##   da() · namen() · person(name) -> {m0, m1 (Netze), clips, hoehe, frau} · bringe(name, eltern) -> Figur (Node3D)
-##   Figur: clip("gehen", uebergang) · weiter(dt, tempo) · stoff(Color)
+##   Figur: clip("gehen", uebergang) · weiter(dt, tempo) · stoff(Color) · sieh(Winkel) dreht den Kopf (nur Menschen) · groesse, eile = kleine Unterschiede
 const ORT := "res://assets/models/leute/"
 static var _js := {}                           ## Name -> Angaben (Menschen und Tiere)
 static var _menschen: Array = []
@@ -24,7 +24,9 @@ static func person(n: String) -> Dictionary:
 	_lies()
 	if not _js.has(n): return {}
 	var d: Dictionary = _js[n]; var _bi: PackedByteArray = _bis[int(d.b)]; var o := {hoehe = float(d.hoehe), frau = bool(d.frau), clips = d.clips}
-	var kb: Array = d.bild; var im := Image.create_from_data(int(kb[2]), int(kb[3]), false, Image.FORMAT_RGBAH, _bi.slice(int(kb[0]), int(kb[0]) + int(kb[1]) * 2)); var kt := ImageTexture.create_from_image(im); var tx: Texture2D = load(ORT + n + ".png"); var mat: Array = []
+	var kb: Array = d.bild; var roh := _bi.slice(int(kb[0]), int(kb[0]) + int(kb[1]) * 2)
+	if n in _menschen: o.clips = (d.clips as Dictionary).duplicate(); roh = _sitzen(o.clips, roh, int(kb[2]) * 8)
+	var im := Image.create_from_data(int(kb[2]), roh.size() / (int(kb[2]) * 8), false, Image.FORMAT_RGBAH, roh); var kt := ImageTexture.create_from_image(im); var tx: Texture2D = load(ORT + n + ".png"); var mat: Array = []
 	for s: String in ["leute", "leute_haar"]: var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + s + ".gdshader"); m.set_shader_parameter("knochen", kt); m.set_shader_parameter("farbe", tx); mat.append(m)
 	for k in 2:
 		var s: Dictionary = d.stufen[k]; var p := _bi.slice(int(s.p[0]), int(s.p[0]) + int(s.p[1]) * 4).to_float32_array(); var q := _bi.slice(int(s.n[0]), int(s.n[0]) + int(s.n[1]) * 4).to_float32_array(); var u := _bi.slice(int(s.uv[0]), int(s.uv[0]) + int(s.uv[1]) * 4).to_float32_array(); var z := p.size() / 3; var pv := PackedVector3Array(); var nv := PackedVector3Array(); var uv := PackedVector2Array(); pv.resize(z); nv.resize(z); uv.resize(z)
@@ -35,8 +37,62 @@ static func person(n: String) -> Dictionary:
 			if ix.is_empty(): continue
 			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = pv; a[Mesh.ARRAY_NORMAL] = nv; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_CUSTOM0] = c0; a[Mesh.ARRAY_CUSTOM1] = c1; a[Mesh.ARRAY_INDEX] = ix
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); am.surface_set_material(am.get_surface_count() - 1, mat[j])
+		if k == 0 and n in _menschen: var hals := _hals(pv, c0, c1); for m: ShaderMaterial in mat: m.set_shader_parameter("hals", hals)
 		am.custom_aabb = AABB(Vector3(-1.1, -.4, -1.1), Vector3(2.2, 2.9, 2.2)); o["m%d" % k] = am
 	_fertig[n] = o; return o
+## SITZEN aus den vorhandenen Bewegungen rechnen (sitzen, sitzen_handy, sitzen_reden): Oberkoerper wie im Stehen, Oberschenkel nach vorn, Fuesse am Boden, Haende auf den Beinen
+const LINKS := [14, 15, [15, 16, 17]]; const RECHTS := [18, 19, [19, 20, 21]]
+static func _lage(b: PackedByteArray, o: int) -> Transform3D:
+	var h := func(k: int) -> float: return b.decode_half(o + k * 2)
+	return Transform3D(Vector3(h.call(0), h.call(4), h.call(8)), Vector3(h.call(1), h.call(5), h.call(9)), Vector3(h.call(2), h.call(6), h.call(10)), Vector3(h.call(3), h.call(7), h.call(11)))
+## Wo sitzt das Gelenk zwischen zwei Knochen (Ruhehaltung)? Der Punkt, den beide in jedem Bild gleich bewegen
+static func _gelenk(b: PackedByteArray, zeile: int, bilder: Array, a: int, c: int, nahe: Vector3) -> Vector3:
+	var q := Basis.from_scale(Vector3.ONE * .002); var v := nahe * .002
+	for i: int in bilder:
+		var x := _lage(b, i * zeile + a * 24); var y := _lage(b, i * zeile + c * 24); var d := Basis(x.basis.x - y.basis.x, x.basis.y - y.basis.y, x.basis.z - y.basis.z); var e := y.origin - x.origin; var t := d.transposed(); var tt := t * d
+		q = Basis(q.x + tt.x, q.y + tt.y, q.z + tt.z); v += t * e
+	return q.inverse() * v
+static func _um(p: Vector3, w: float) -> Transform3D: return Transform3D(Basis(), p) * Transform3D(Basis(Vector3.RIGHT, w), Vector3.ZERO) * Transform3D(Basis(), -p)
+## Arm so beugen, dass das Handgelenk am Ziel liegt (Schulter a, Ellbogen e, Gelenk h, pol = wohin der Ellbogen zeigt, dreh = Handflaeche nach unten). Zurueck: Bewegung fuer Oberarm, Unterarm, Hand
+static func _hand_auf(a: Vector3, e: Vector3, h: Vector3, ziel: Vector3, pol: Vector3, dreh: float) -> Array:
+	var l1 := a.distance_to(e); var l2 := e.distance_to(h); var u := (ziel - a).normalized(); var d := clampf(a.distance_to(ziel), absf(l1 - l2) + .01, (l1 + l2) * .995); var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var e2 := a + u * x + (pol - u * pol.dot(u)).normalized() * sqrt(maxf(0.0, l1 * l1 - x * x)); var h2 := a + u * d; var v := (h2 - e2).normalized(); var ob := Basis(Quaternion((e - a).normalized(), (e2 - a).normalized())); var un := Basis(Quaternion((h - e).normalized(), v))
+	return [Transform3D(ob, a - ob * a), Transform3D(Basis(v, dreh * .5) * un, e2 - Basis(v, dreh * .5) * un * e), Transform3D(Basis(v, dreh) * un, h2 - Basis(v, dreh) * un * h)]
+static func _sitzen(clips: Dictionary, b: PackedByteArray, zeile: int) -> PackedByteArray:
+	if zeile != 552 or not clips.has("gehen") or not clips.has("stehen") or not clips.has("handy") or not clips.has("reden"): return b
+	var bi: Array = []; for k: String in ["gehen", "rennen", "schimpfen"]: if clips.has(k): bi.append_array(range(int(clips[k].z), int(clips[k].z) + int(clips[k].n), 4))
+	var hu := [_gelenk(b, zeile, bi, 0, 14, Vector3(0, .95, 0)), _gelenk(b, zeile, bi, 0, 18, Vector3(0, .95, 0))]; var kn := [_gelenk(b, zeile, bi, 14, 15, hu[0]), _gelenk(b, zeile, bi, 18, 19, hu[1])]
+	var sc := [_gelenk(b, zeile, bi, 6, 7, Vector3(0, 1.4, 0)), _gelenk(b, zeile, bi, 10, 11, Vector3(0, 1.4, 0))]; var el := [_gelenk(b, zeile, bi, 7, 8, sc[0]), _gelenk(b, zeile, bi, 11, 12, sc[1])]; var hg := [el[0] * 1.98 - sc[0] * .98, el[1] * 1.98 - sc[1] * .98]; var o := b.duplicate(); var z := b.size() / zeile
+	for k: Array in [["sitzen", "stehen", 12], ["sitzen_handy", "handy", 12], ["sitzen_reden", "reden", 24]]:
+		var c: Dictionary = clips[k[1]]; clips[k[0]] = {z = z, n = k[2], rund = 1, weg = 0.0}; z += int(k[2]) + 1
+		for i in int(k[2]) + 1:
+			var ab := (int(c.z) + int(round(float(i) / k[2] * float(c.n)))) * zeile; var m: Array[Transform3D] = []; for q in 23: m.append(_lage(b, ab + q * 24))
+			var hp := [m[0] * hu[0], m[0] * hu[1]]; var kp := [m[14] * kn[0], m[18] * kn[1]]; var tief := 0.0
+			var neu := m.duplicate(); var kz: Array = []
+			for s in 2: kz.append(_um(hp[s], 1.50) * (kp[s] as Vector3)); tief += (kp[s].y - kz[s].y) * .5                    # so weit sinkt das Becken: Knie bleiben auf ihrer Hoehe, Fuesse am Boden
+			var ganz := Transform3D(Basis(), Vector3(0, tief, .12)); var lehn := ganz * _um((hp[0] + hp[1]) * .5, -.10)
+			for q in 23: if q < 14 or q == 22: neu[q] = lehn * m[q]
+			for s in 2:
+				var g: Array = [LINKS, RECHTS][s]; neu[g[0]] = ganz * _um(hp[s], 1.50) * m[g[0]]; var unten := Transform3D(Basis(), ganz * kz[s] - kp[s]) * _um(kp[s], -.10 + .22 * s)
+				for q: int in g[2]: neu[q] = unten * m[q]
+				if s == 0 or k[1] == "stehen":                       # freie Hand liegt auf dem Oberschenkel
+					var ar := [[7, 8, [9]], [11, 12, [13, 22]]][s] as Array; var sp: Vector3 = lehn * (m[ar[0]] * sc[s]); var ep: Vector3 = lehn * (m[ar[0]] * el[s]); var gp: Vector3 = lehn * (m[ar[1]] * hg[s]); var au := signf(hp[s].x)
+					var arm := _hand_auf(sp, ep, gp, (ganz * (hp[s] as Vector3)).lerp(ganz * (kz[s] as Vector3), .60) + Vector3(-au * .01, .105, 0), Vector3(au * .45, -.6, .6), -au * 1.1)
+					neu[ar[0]] = arm[0] * lehn * m[ar[0]]; neu[ar[1]] = arm[1] * lehn * m[ar[1]]
+					for q: int in ar[2]: neu[q] = arm[2] * lehn * m[q]
+			var r := PackedByteArray(); r.resize(zeile)
+			for q in 23:
+				var t: Transform3D = neu[q]; var e := [t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y, t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z]
+				for u in 12: r.encode_half(q * 24 + u * 2, e[u])
+			o.append_array(r)
+	return o
+
+## Mitte des Halses in Ruhehaltung (Knochen 4): darum dreht sich der Kopf. w = 1 schaltet das Drehen ein
+static func _hals(pv: PackedVector3Array, kn: PackedByteArray, gw: PackedByteArray) -> Vector4:
+	var s := Vector3.ZERO; var g := 0.0
+	for i in pv.size(): if kn[i * 4] == 4 and gw[i * 4] > 150: s += pv[i]; g += 1.0
+	if g < 3.0: return Vector4.ZERO
+	s /= g; return Vector4(s.x, s.y, s.z, 1.0)
 static func bringe(n: String, eltern: Node, nah := 26.0, fern := 190.0) -> Figur:
 	var p := person(n)
 	if p.is_empty(): return null
@@ -44,7 +100,7 @@ static func bringe(n: String, eltern: Node, nah := 26.0, fern := 190.0) -> Figur
 
 class Figur extends Node3D:
 	var art := ""; var p := {}; var c := ""; var t := 0.0; var alt_z := 0.0; var misch := 0.0; var dauer := .25; var zufall := .5; var g0: MeshInstance3D; var g1: MeshInstance3D; var fertig := false      ## fertig = einmaliger Ablauf zu Ende
-	var _alt := Vector4(-1, 0, 0, 0)
+	var _alt := Vector4(-1, 0, 0, 0); var blick := 0.0; var groesse := 1.0; var eile := 1.0
 	func bauen(nah: float, fern: float) -> void:
 		c = "stehen" if p.clips.has("stehen") else p.clips.keys()[-1]
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; zufall = randf(); t = randf()
@@ -56,9 +112,13 @@ class Figur extends Node3D:
 	func zeile() -> float: var k: Dictionary = p.clips[c]; return float(k.z) + clampf(t, 0.0, .9999) * float(k.n)
 	## tempo in m/s fuer gehen/rennen; sonst laeuft die Bewegung mit fester Dauer (30 Bilder je Sekunde mal schnell)
 	func weiter(dt: float, tempo := 0.0, schnell := 1.0) -> void:
-		var k: Dictionary = p.clips[c]; var r: float = tempo / maxf(float(k.weg), .2) if c in ["gehen", "rennen"] else 30.0 / float(k.n) * (.55 if c in ["stehen", "handy"] else (.72 if c == "reden" else schnell)); t += dt * r
+		var k: Dictionary = p.clips[c]; var r: float = tempo / maxf(float(k.weg) * groesse * eile, .2) if c in ["gehen", "rennen"] else 30.0 / float(k.n) * (.55 if c in ["stehen", "handy"] else (.12 if c.begins_with("sitzen") else (.72 if c == "reden" else schnell))) * eile; t += dt * r
 		if k.rund: t = fposmod(t, 1.0)
 		elif t >= 1.0: t = 1.0; fertig = true
 		misch = maxf(0.0, misch - dt / dauer); var x := Vector4(zeile(), alt_z, misch * misch * (3.0 - 2.0 * misch), zufall)
 		if x != _alt: _alt = x; g0.set_instance_shader_parameter("gang", x); g1.set_instance_shader_parameter("gang", x)
 	func stoff(f: Color) -> void: var v := Vector3(f.r, f.g, f.b); g0.set_instance_shader_parameter("stoff", v); g1.set_instance_shader_parameter("stoff", v)
+	## Kopf (und etwas die Schultern) um die Hochachse drehen, Bogenmass, + = links
+	func sieh(w: float) -> void:
+		if absf(w - blick) < .004: return
+		blick = w; g0.set_instance_shader_parameter("schau", w); g1.set_instance_shader_parameter("schau", w)

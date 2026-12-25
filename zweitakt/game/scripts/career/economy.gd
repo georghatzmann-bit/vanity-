@@ -15,19 +15,19 @@ signal meilenstein(m: Dictionary)
 
 const Motor := preload("res://scripts/bike/engine.gd")
 const W := preload("res://scripts/jobs/wirtschaft.gd")
-const PUNKT_GELD := 0.020                 ## Euro je Kombopunkt; dazu Obergrenze je Minute, damit niemand mit Donuts reich wird
-const MINUTE_MAX := [18.0, 26.0, 38.0, 54.0, 75.0]   ## Euro Trickgeld je Minute, je Ruf-Stufe
-const KM_GELD := 1.6                      ## Euro je gefahrenem km (Spritgeld der Fans)
+const PUNKT_GELD := 0.008                 ## Euro je Kombopunkt; dazu Obergrenze je Minute, damit niemand mit Donuts reich wird
+const MINUTE_MAX := [6.0, 8.0, 11.0, 15.0, 20.0]   ## Euro Trickgeld je Minute, je Ruf-Stufe
+const KM_GELD := 1.0                      ## Euro je gefahrenem km (Spritgeld der Fans)
 const KOMBO_ZEIT := 4.2                   ## Sekunden bis die Kombo endet
 const FAKTOR := [1.0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]   ## nach Anzahl verschiedener Tricks in der Kombo
 const NAME := {wheelie = "Wheelie", stoppie = "Stoppie", backflip = "Backflip", frontflip = "Frontflip", whip = "Whip", drift = "Drift", air = "Sprung", nearmiss = "Knapp vorbei", speed = "Vollgas", smash = "Umgenietet"}
 ## Meilensteine: Wert aus dem Spielstand -> [Schwelle, Lohn]
 const ZIELE := {
-	km10 = ["Eingefahren", "Fahr zusammen 10 km", "km", 10, 40], km50 = ["Kilometerfresser", "Fahr zusammen 50 km", "km", 50, 150], km200 = ["Einmal Ostsee, bitte", "Fahr zusammen 200 km", "km", 200, 500],
-	wh100 = ["Vorderrad? Wozu?", "Fahr zusammen 100 m Wheelie", "wheelie_m", 100, 30], wh1000 = ["Einrad-Führerschein", "Fahr zusammen 1 km Wheelie", "wheelie_m", 1000, 150], wh10000 = ["König vom Schlossberg", "Fahr zusammen 10 km Wheelie", "wheelie_m", 10000, 900],
-	flip1 = ["Kopfüber", "Lande deinen ersten Flip", "flips", 1, 60], flip25 = ["Waschmaschine", "Lande 25 Flips", "flips", 25, 400], top80 = ["Achtzig!", "Fahr 80 km/h", "top", 80, 60], top110 = ["Papiere, bitte", "Fahr 110 km/h", "top", 110, 200], top150 = ["Das ist kein Moped mehr", "Fahr 150 km/h", "top", 150, 700],
-	luft60 = ["Flugschein", "Sei zusammen 60 s in der Luft", "air_s", 60, 200], sturz10 = ["Aua", "Stürz zehnmal", "crashes", 10, 25], sturz100 = ["Stammgast in der Apotheke", "Stürz hundertmal", "crashes", 100, 100],
-	teile5 = ["Schrauber", "Kauf 5 Tuningteile", "teile", 5, 60], teile25 = ["Halber Katalog", "Kauf 25 Tuningteile", "teile", 25, 300], moped2 = ["Zweitmoped", "Besitz 2 Mopeds", "mopeds", 2, 150], moped5 = ["Sammler", "Besitz 5 Mopeds", "mopeds", 5, 800], geld5000 = ["Mopedmillionär (fast)", "Hab 5.000 € auf einmal", "geld", 5000, 200]}
+	km10 = ["Eingefahren", "Fahr zusammen 10 km", "km", 10, 15], km50 = ["Kilometerfresser", "Fahr zusammen 50 km", "km", 50, 50], km200 = ["Einmal Ostsee, bitte", "Fahr zusammen 200 km", "km", 200, 160],
+	wh100 = ["Vorderrad? Wozu?", "Fahr zusammen 100 m Wheelie", "wheelie_m", 100, 10], wh1000 = ["Einrad-Führerschein", "Fahr zusammen 1 km Wheelie", "wheelie_m", 1000, 50], wh10000 = ["König vom Schlossberg", "Fahr zusammen 10 km Wheelie", "wheelie_m", 10000, 300],
+	flip1 = ["Kopfüber", "Lande deinen ersten Flip", "flips", 1, 20], flip25 = ["Waschmaschine", "Lande 25 Flips", "flips", 25, 130], top80 = ["Achtzig!", "Fahr 80 km/h", "top", 80, 20], top110 = ["Papiere, bitte", "Fahr 110 km/h", "top", 110, 60], top150 = ["Das ist kein Moped mehr", "Fahr 150 km/h", "top", 150, 230],
+	luft60 = ["Flugschein", "Sei zusammen 60 s in der Luft", "air_s", 60, 60], sturz10 = ["Aua", "Stürz zehnmal", "crashes", 10, 10], sturz100 = ["Stammgast in der Apotheke", "Stürz hundertmal", "crashes", 100, 40],
+	teile5 = ["Schrauber", "Kauf 5 Tuningteile", "teile", 5, 20], teile25 = ["Halber Katalog", "Kauf 25 Tuningteile", "teile", 25, 100], moped2 = ["Zweitmoped", "Besitz 2 Mopeds", "mopeds", 2, 50], moped5 = ["Sammler", "Besitz 5 Mopeds", "mopeds", 5, 250], geld5000 = ["Mopedmillionär (fast)", "Hab 5.000 € auf einmal", "geld", 5000, 60]}
 
 var kombo := {punkte = 0, faktor = 1.0, rest = 0.0, anzahl = 0, text = "", laeuft = false}
 var bonus := {faktor = 1.0, rest = 0.0, name = ""}

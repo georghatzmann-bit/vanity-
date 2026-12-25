@@ -13,15 +13,18 @@ namespace ZweitaktSetup
     /// <summary>paket.json: die einzige Stelle mit der Adresse. Steckt im Launcher.</summary>
     public sealed class Herkunft
     {
-        public string Name = "ZWEITAKT: HEIMSHEIM", Exe = "ZweitaktHeimsheim.exe", Spielstand = "ZWEITAKT- HEIMSHEIM", Basis = "", Fest = "zweitakt", Seite = "", Launcher = "0.0.0";
+        public string Name = "ZWEITAKT: HEIMSHEIM", Exe = "ZweitaktHeimsheim.exe", Spielstand = "ZWEITAKT- HEIMSHEIM", Basis = "", Fest = "zweitakt", Zweite = "", Seite = "", Launcher = "0.0.0";
         public static Herkunft Lesen(string json)
         {
             var o = Json.Lesen(json) as Dictionary<string, object>; if (o == null) throw new FormatException("paket.json ist kein Objekt"); var v = new Herkunft();
-            return new Herkunft { Name = o.Hole("name", v.Name), Exe = o.Hole("exe", v.Exe), Basis = o.Hole("basis", "").TrimEnd('/'), Fest = o.Hole("fest", v.Fest), Seite = o.Hole("seite", ""), Launcher = o.Hole("launcher", v.Launcher) };
+            return new Herkunft { Name = o.Hole("name", v.Name), Exe = o.Hole("exe", v.Exe), Basis = o.Hole("basis", "").TrimEnd('/'), Fest = o.Hole("fest", v.Fest), Zweite = o.Hole("zweite", "").TrimEnd('/'), Seite = o.Hole("seite", ""), Launcher = o.Hole("launcher", v.Launcher) };
         }
     }
 
-    public sealed class Neues { public string Version; public List<string> Punkte = new List<string>(); }
+    /// <summary>Neuigkeiten einer Version. Bild = Name einer Datei aus Manifest.Zusatz oder leer.</summary>
+    public sealed class Neues { public string Version = "", Datum = "", Bild = ""; public List<string> Punkte = new List<string>(); }
+    /// <summary>Eine größere Datei für die Oberfläche (Bild, Film), die der Launcher bei Bedarf nachlädt.</summary>
+    public sealed class Zusatzdatei { public string Name, Sha; public long Groesse; }
 
     /// <summary>manifest.json: welche Version es gibt, was neu ist, Prüfsummen von Verzeichnis und Launcher.</summary>
     public sealed class Manifest
@@ -29,7 +32,7 @@ namespace ZweitaktSetup
         public const int Fassung = 2;
         public string Name, Version, Datum, Exe, Spielstand, Ordner, VzName, VzSha, LauncherName, LauncherVersion, LauncherSha;
         public long VzGroesse, Download, Entpackt, LauncherGroesse;
-        public List<Neues> Neu = new List<Neues>();
+        public List<Neues> Neu = new List<Neues>(); public List<Zusatzdatei> Zusatz = new List<Zusatzdatei>();
 
         public static Manifest Lesen(string json)
         {
@@ -43,7 +46,8 @@ namespace ZweitaktSetup
                 LauncherName = Dateiname(l.Hole("name", "")), LauncherVersion = l.Hole("version", "0.0.0"), LauncherGroesse = l.Zahl("groesse"), LauncherSha = Pruefsumme(l.Hole("sha256", "")),
             };
             if (!Regex.IsMatch(m.Version, @"^\d+(\.\d+){1,3}$")) throw new FormatException("manifest.json: Version fehlt"); if (!Regex.IsMatch(m.Ordner, @"^zweitakt[A-Za-z0-9._-]*$")) throw new FormatException("manifest.json: Ordner fehlt");
-            foreach (var n in o.Hole("neu", new List<object>()).OfType<Dictionary<string, object>>()) m.Neu.Add(new Neues { Version = n.Hole("version", ""), Punkte = n.Hole("punkte", new List<object>()).OfType<string>().ToList() });
+            foreach (var n in o.Hole("neu", new List<object>()).OfType<Dictionary<string, object>>()) m.Neu.Add(new Neues { Version = n.Hole("version", ""), Datum = n.Hole("datum", ""), Bild = n.Hole("bild", ""), Punkte = n.Hole("punkte", new List<object>()).OfType<string>().ToList() });
+            foreach (var z in o.Hole("zusatz", new List<object>()).OfType<Dictionary<string, object>>()) try { m.Zusatz.Add(new Zusatzdatei { Name = Dateiname(z.Hole("name", "")), Groesse = z.Zahl("groesse"), Sha = Pruefsumme(z.Hole("sha256", "")) }); } catch (FormatException) { }
             return m;
         }
 

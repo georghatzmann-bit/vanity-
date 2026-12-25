@@ -51,6 +51,10 @@ func umfaerben(farbe: int, kz: int, zufall: float) -> void:
 	daten.x = farbe; daten.y = kz; daten.w = zufall
 	for t in _teile: if t: t.set_instance_shader_parameter("daten", daten)
 
+## Nach einem Sprung an eine andere Stelle: Bild und Kantenglaettung sollen den Weg dorthin nicht als Bewegung verwischen
+func versetzt() -> void:
+	for t in _teile: if t: RenderingServer.instance_teleport(t.get_instance())
+
 ## Raeder: gefahrene Meter dazu, Lenkwinkel in rad (+ = rechts)
 func rollen(meter: float, lenk: float) -> void:
 	_dreh += meter

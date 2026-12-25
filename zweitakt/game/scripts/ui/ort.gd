@@ -19,7 +19,7 @@ func _neu() -> void:
 		_links.add_child(z)
 	var e := get_tree().get_first_node_in_group("economy"); var k := B.Glas.new(24); _rechts.add_child(k); var v := B.spalte(10); k.add_child(v); v.add_child(Stil.label("Wirkt gerade", "kopf2"))
 	if e and e.bonus.rest > 0.0: v.add_child(Stil.label("%s: %d %% mehr Trickgeld, noch %s" % [e.bonus.name, roundi((e.bonus.faktor - 1.0) * 100.0), Stil.dauer(e.bonus.rest)], "text", Stil.gut(), true))
-	else: v.add_child(Stil.label("Nichts. Dein Magen knurrt.", "text", Stil.TEXT2, true))
+	else: v.add_child(Stil.label("Du hast gerade nichts gegessen.", "text", Stil.TEXT2, true))
 	var p := Vector2.INF; for o in Orte.liste(): if o.zone == _id: p = o.pos
 	var l := Orte.auftraege().filter(func(o: Dictionary) -> bool: return o.pos.distance_to(p) < 260.0)
 	if n >= 0: _links.get_child(mini(n, _links.get_child_count() - 1)).grab_focus.call_deferred()

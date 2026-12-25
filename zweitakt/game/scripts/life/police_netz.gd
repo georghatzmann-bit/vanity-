@@ -7,6 +7,7 @@ extends RefCounted
 const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0, service = 2.4}
 const JAGD := {secondary = 1.0, tertiary = 1.0, residential = 1.1, living_street = 1.2, service = 1.5, track = 2.2, motorway = 1.0, motorway_link = 1.0, busway = 1.6}
 const OEFFENTLICH := {secondary = true, tertiary = true, residential = true, living_street = true, motorway = true, motorway_link = true, busway = true}
+const PFAD := {footway = 1.7, path = 1.9}         ## faehrt nur die Motorradstreife (und nur im Einsatz)
 const RANG := {motorway = 5, motorway_link = 4, secondary = 4, tertiary = 3, residential = 2, living_street = 1, service = 0, busway = 1, track = 0}
 
 class Linie:
@@ -17,6 +18,7 @@ class Linie:
 	var id := PackedInt32Array()               ## Nummer des letzten Knotens (Index in ids)
 	var halt: Array = []                       ## [[Index, "vorfahrt"|"rvl", Knoten], ...] aufsteigend
 	var breite := PackedFloat32Array()         ## halbe Fahrbahnbreite rechts der Linie
+	var vj := PackedFloat32Array()             ## Tempo mit Blaulicht m/s: schmale Gasse, Feldweg, breite Strasse
 	func n() -> int: return p.size()
 	func richtung(i: int) -> Vector2: i = clampi(i, 0, p.size() - 2); return (p[i + 1] - p[i]).normalized()
 	func punkt(s: float) -> Vector2: var i := clampi(int(s), 0, p.size() - 2); return p[i].lerp(p[i + 1], clampf(s - i, 0.0, 1.0))
@@ -50,18 +52,21 @@ static func _wand_bei(p: Vector2) -> Vector2:
 		if d < bd: bd = d; best = q
 	return best
 
-func _init() -> void:
+var pfade := false
+func _init(mit_pfaden := false) -> void:
+	pfade = mit_pfaden
 	if _wand.is_empty(): _waende()
 	for b: Dictionary in Geo.buildings:
 		var c := Vector2i(floori(float(b.c[0]) / 64.0), floori(float(b.c[1]) / 64.0)); _haus[c] = int(_haus.get(c, 0)) + 1
 	for ri in Geo.map.roads.size():
-		var r: Dictionary = Geo.map.roads[ri]; var k := str(r.k); var s := _streife_darf(r); var j := JAGD.has(k) and not (k == "track" and (int(r.get("f", 0)) == 3 or float(r.w) < 2.5)) and str(r.get("sv", "")) != "drive-through"
+		var r: Dictionary = Geo.map.roads[ri]; var k := str(r.k); var s := _streife_darf(r); var j := (JAGD.has(k) and (pfade or not (k == "track" and (int(r.get("f", 0)) == 3 or float(r.w) < 2.5))) or pfade and PFAD.has(k)) and str(r.get("sv", "")) != "drive-through"
 		if not j: continue
+		var wert := float(JAGD.get(k, PFAD.get(k, 2.0)))
 		var o := int(r.get("o", 0)) if r.get("o") != null else 0; var p: Array = r.p
 		for i in p.size(): 
 			var id := int(p[i]); var q := Geo.node_pos(id)
-			if not _a_j.has_point(id): _a_j.add_point(id, q, float(JAGD[k]))
-			else: _a_j.set_point_weight_scale(id, minf(_a_j.get_point_weight_scale(id), float(JAGD[k])))
+			if not _a_j.has_point(id): _a_j.add_point(id, q, wert)
+			else: _a_j.set_point_weight_scale(id, minf(_a_j.get_point_weight_scale(id), wert))
 			if s:
 				if not _a_s.has_point(id): _a_s.add_point(id, q, float(STREIFE[k]))
 				else: _a_s.set_point_weight_scale(id, minf(_a_s.get_point_weight_scale(id), float(STREIFE[k])))
@@ -144,7 +149,7 @@ func lage(p: Vector2, ri: Vector2, jagd := true, weit := 14.0, vorige := -1) -> 
 		var cell: PackedInt32Array = Geo._grid.get(Vector2i(x, z), PackedInt32Array())
 		for i in range(0, cell.size(), 2):
 			var r: Dictionary = Geo.map.roads[cell[i]]; var na := int(r.p[cell[i + 1]]); var nb := int(r.p[cell[i + 1] + 1])
-			if not a.has_point(na) or not a.has_point(nb) or not JAGD.has(str(r.k)): continue
+			if not a.has_point(na) or not a.has_point(nb) or not (JAGD.has(str(r.k)) or pfade and PFAD.has(str(r.k))): continue
 			var pa := Geo.node_pos(na); var ab := Geo.node_pos(nb) - pa; var l := ab.length()
 			if l < 0.05: continue
 			var t := clampf((p - pa).dot(ab) / (l * l), 0.0, 1.0); var d := p.distance_to(pa + ab * t); var dot := ab.dot(ri) / l
@@ -234,11 +239,11 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 	if not jagd: for i in range(1, m - 1):
 		var nb: PackedInt64Array = _grad.get(n[i], PackedInt64Array())
 		if nb.size() < 3: continue
-		var rein := int(RANG.get(str(st[i - 1].k), 1)); var hoch := 0; var quer := false
+		var rein := int(RANG.get(str(st[i - 1].get("k", "")), 1)); var hoch := 0; var quer := false
 		for c in nb:
 			if c == n[i - 1] or c == n[i + 1]: continue
 			var r := strasse(n[i], c); hoch = maxi(hoch, int(RANG.get(str(r.get("k", "")), 0))); quer = quer or (str(r.get("k", "")) in ["residential", "living_street"])
-		var raus := int(RANG.get(str(st[i].k), 1)); hoch = maxi(hoch, raus)
+		var raus := int(RANG.get(str(st[i].get("k", "")), 1)); hoch = maxi(hoch, raus)
 		var art := ""
 		if st[i].get("j") and not st[i - 1].get("j"): art = "vorfahrt"
 		elif not st[i - 1].get("j") and hoch > rein: art = "vorfahrt"
@@ -247,7 +252,25 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 		var am := id.find(i); if am < 0: continue
 		var quer_b := 3.0; for c in nb: if c != n[i - 1]: quer_b = maxf(quer_b, float(strasse(n[i], c).get("w", 5.0)) * 0.5)
 		l.halt.append([maxi(1, am - int(quer_b + 1.5)), art, n[i]])
-	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; return l
+	var tj := PackedFloat32Array(); for i in m - 1: tj.append(jagdtempo(st[i]))
+	var vj := PackedFloat32Array(); vj.resize(z); for i in z: vj[i] = tj[id[i]]
+	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; l.vj = vj; return l
+
+## So schnell faehrt ein Kombi mit Blaulicht hier hoechstens (dazu kommen Kurven und das Hoechsttempo der Haerte)
+static func jagdtempo(r: Dictionary) -> float:
+	var w := float(r.get("w", 5.0))
+	match str(r.get("k", "")):
+		"track": return 10.0 if w >= 3.0 else 8.0
+		"service", "living_street": return 8.5 if w < 3.4 else 11.0
+		"residential": return 9.0 if w < 3.8 else 13.0 if w < 4.8 else 17.0
+		"busway": return 14.0
+		"footway", "path", "steps": return 5.4
+	return 45.0
+## Linie um "m" Meter am Ende kuerzen (vor einer Kreuzung stehen bleiben)
+static func stutze(l: Linie, m: int) -> Linie:
+	var n := l.n() - m
+	if m <= 0 or n < 6: return l
+	l.p = l.p.slice(0, n); l.v = l.v.slice(0, n); l.k = l.k.slice(0, n); l.id = l.id.slice(0, n); l.breite = l.breite.slice(0, n); l.vj = l.vj.slice(0, n); return l
 
 # ================================================================ Was macht das Moped da?
 func _y(x: float, z: float) -> float: return boden.ground_y(x, z) if boden else Geo.height(x, z)

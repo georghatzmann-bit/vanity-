@@ -132,7 +132,7 @@ func t_gross() -> void:
 
 func t_nie() -> void:
 	G.state.money = 9000; Z.anmelden("s51", "gross"); var geld: int = G.state.money
-	for q: Array in [["extra", "rakete"], ["extra", "nitro"], ["reifen", "slick"], ["extra", "duese"], ["auspuff", "flammen"], ["hupe", "sirene"]]:
+	for q: Array in [["extra", "nitro"], ["reifen", "slick"], ["auspuff", "flammen"], ["hupe", "sirene"]]:
 		if teil(q[0], q[1]) == "": print("   -      %s gibt es noch nicht" % q[1]); continue
 		bau(["rei_slick" if q[1] == "slick" else teil(q[0], q[1])]); ok("%s: nicht legal, nicht eintragbar, kostet nichts" % q[1], not Z.status("s51").legal and not Z.eintragen("s51") and G.state.money == geld and "abbauen" in Z.letzter_grund, Z.letzter_text)
 		G.state.bikes.s51.parts[q[0]] = G.catalog.bikes.s51.stock[q[0]]
@@ -232,13 +232,13 @@ func t_sicht() -> void:
 func t_bussgeld() -> void:
 	var vor := 0; var steigt := true
 	for d in range(1, 100): var b: int = B.tempo(d); steigt = steigt and b >= vor; vor = b
-	ok("Tempo-Strafe steigt immer", steigt); ok("Blitzer mit Toleranz", B.blitzer(53.0, 50.0) == 0 and B.blitzer(60.0, 50.0) == 30 and B.blitzer(100.0, 0.0) == 0)
-	var e: Dictionary = B.berechnen([{id = "licht", text = "a", schwere = 1}]); ok("ein Verstoß zählt voll", e.summe == 20 and e.posten.size() == 1); e = B.berechnen([{id = "anmeldung", schwere = 3}, {id = "kennzeichen", schwere = 2}]); ok("der zweite zählt halb", e.summe == 130 + 25, e.summe)
+	ok("Tempo-Strafe steigt immer", steigt); ok("Blitzer mit Toleranz", B.blitzer(53.0, 50.0) == 0 and B.blitzer(60.0, 50.0) == 15 and B.blitzer(100.0, 0.0) == 0)
+	var e: Dictionary = B.berechnen([{id = "licht", text = "a", schwere = 1}]); ok("ein Verstoß zählt voll", e.summe == 10 and e.posten.size() == 1); e = B.berechnen([{id = "anmeldung", schwere = 3}, {id = "kennzeichen", schwere = 2}]); ok("der zweite zählt halb", e.summe == 65 + 12, e.summe)
 	e = B.berechnen([{id = "licht", schwere = 1}, {id = "licht", schwere = 1}, {id = "neuerverstoss"}]); ok("doppelte einmal, unbekannte gehen", e.posten.size() == 2 and e.posten.all(func(p: Dictionary) -> bool: return p.spruch != ""), e.posten)
 	var alles := []; for k: String in B.TABELLE: alles.append({id = k, schwere = 3})
 	alles.append({id = "tempo", schwere = 3, wert = 90}); e = B.berechnen(alles); var sum := 0; for p: Dictionary in e.posten: sum += p.betrag
 	ok("Obergrenze je Kontrolle", e.summe == B.HOECHST and sum == e.summe, e.summe); ok("nichts = nichts", B.berechnen([]).summe == 0)
-	var ak: Array = B.sammeln([{id = "tempo", schwere = 1, wert = 12.0}], [{id = "tempo", schwere = 2, wert = 25.0}, {id = "licht", schwere = 1, wert = 0.0}]); ak = B.sammeln(ak, [{id = "tempo", schwere = 1, wert = 11.0}]); ok("Akte merkt das Schlimmste", ak.size() == 2 and ak[0].wert == 25.0, ak); ok("Flucht wird teurer", B.betrag(B.flucht(1)) < B.betrag(B.flucht(2)) and B.betrag(B.flucht(9)) == 240)
+	var ak: Array = B.sammeln([{id = "tempo", schwere = 1, wert = 12.0}], [{id = "tempo", schwere = 2, wert = 25.0}, {id = "licht", schwere = 1, wert = 0.0}]); ak = B.sammeln(ak, [{id = "tempo", schwere = 1, wert = 11.0}]); ok("Akte merkt das Schlimmste", ak.size() == 2 and ak[0].wert == 25.0, ak); ok("Flucht wird teurer", B.betrag(B.flucht(1)) < B.betrag(B.flucht(2)) and B.betrag(B.flucht(9)) == 120)
 
 func t_raten() -> void:
 	G.state.money = 1000; var r: Dictionary = B.kassieren(100); ok("genug Geld: sofort bezahlt", r.bezahlt == 100 and r.offen == 0 and not r.raten and G.state.money == 900)
@@ -261,10 +261,10 @@ func t_konto() -> void:
 
 func t_kontrolle() -> void:
 	var k: Dictionary = Z.kontrolle([]); ok("legal: alles sauber, kostet nichts", k.sauber and k.summe == 0 and G.state.money == 150 and k.text != "" and k.hallo != "" and k.tschuess != "", k.text)
-	neu(); k = Z.kontrolle([{id = "licht", text = "Nachts ohne Licht", schwere = 1, wert = 0.0}]); ok("erstes Mal, Kleinkram: Verwarnung", k.verwarnung and k.summe == 0 and G.state.money == 150, k.karte); k = Z.kontrolle([{id = "licht", text = "Nachts ohne Licht", schwere = 1, wert = 0.0}]); ok("zweites Mal kostet", k.summe == 20 and G.state.money == 130)
-	neu(400); Z.abmelden("s51"); var st := BikeState.new(); st.speed = 80.0 / 3.6; var akte: Array = B.sammeln([], fahr(st, {limit = 50}, 3.0)); k = Z.kontrolle(akte); ok("ohne Anmeldung und zu schnell", k.posten.size() == 3 and k.summe == 140 + 65 + 25 and k.bezahlt == k.summe, [k.summe, k.posten]); print(k.karte.indent("        "))
+	neu(); k = Z.kontrolle([{id = "licht", text = "Nachts ohne Licht", schwere = 1, wert = 0.0}]); ok("erstes Mal, Kleinkram: Verwarnung", k.verwarnung and k.summe == 0 and G.state.money == 150, k.karte); k = Z.kontrolle([{id = "licht", text = "Nachts ohne Licht", schwere = 1, wert = 0.0}]); ok("zweites Mal kostet", k.summe == 10 and G.state.money == 140)
+	neu(400); Z.abmelden("s51"); var st := BikeState.new(); st.speed = 80.0 / 3.6; var akte: Array = B.sammeln([], fahr(st, {limit = 50}, 3.0)); k = Z.kontrolle(akte); ok("ohne Anmeldung und zu schnell", k.posten.size() == 3 and k.summe == 70 + 32 + 12 and k.bezahlt == k.summe, [k.summe, k.posten]); print(k.karte.indent("        "))
 	st.speed = 10.0; ok("Schonfrist: Papiere zählen gerade nicht", fahr(st, {}, 5.0).is_empty()); ok("bei 'hart' schon", not fahr(st, {schonfrist = false}, 3.0).is_empty()); fahr(st, {}, 5.0); st.speed = 80.0 / 3.6; ok("Fahrfehler zählen trotzdem", ids(fahr(st, {limit = 50}, 3.0)) == ["tempo"]); st.speed = 10.0; fahr(st, {}, 5.0)
-	E.time_changed.emit(17.9); ok("kurz vor Ende noch Schonfrist", fahr(st, {}, 3.0).is_empty()); E.time_changed.emit(18.2); ok("nach 6 Spielstunden vorbei", hat_id(fahr(st, {}, 3.0), "anmeldung")); ok("anmelden, alles gut", Z.anmelden("s51", "versicherung") and fahr(st, {}, 5.0).is_empty()); k = Z.kontrolle([B.flucht(2)]); ok("Flucht steht auf der Karte", k.summe == 160)
+	E.time_changed.emit(17.9); ok("kurz vor Ende noch Schonfrist", fahr(st, {}, 3.0).is_empty()); E.time_changed.emit(18.2); ok("nach 6 Spielstunden vorbei", hat_id(fahr(st, {}, 3.0), "anmeldung")); ok("anmelden, alles gut", Z.anmelden("s51", "versicherung") and fahr(st, {}, 5.0).is_empty()); k = Z.kontrolle([B.flucht(2)]); ok("Flucht steht auf der Karte", k.summe == 80, k.summe)
 
 func t_vorteile() -> void:
 	var v: Dictionary = Z.vorteile("s51"); ok("legal: besserer Lohn und Sponsoren", v.legal and v.lohn > 1.0 and v.sponsoren and v.einsatz == 1.0, v); Z.abmelden("s51"); v = Z.vorteile("s51"); ok("illegal: höherer Einsatz", not v.legal and v.lohn == 1.0 and v.einsatz > 1.0 and not v.sponsoren, v)

@@ -34,7 +34,7 @@ func _neues() -> void:
 		ok("Pfeil rechts blaettert", s.id == ids[i], s.id); await _da(s); ok("Moped steht auf der Buehne", s.raum._id == ids[i], s.raum._id); await taste(KEY_ENTER); await b.warte(.35)
 		if i == 1: ok("Allererstes Spiel: danach die Fahrhilfe", b.ui.offen("fahrhilfe") and neu.is_empty()); await taste(KEY_ESCAPE); await b.warte(.3); ok("Zurueck: wieder die Wahl", b.ui.oberster() == s and not g.has_save()); await taste(KEY_ENTER); await b.warte(.35); await taste(KEY_ENTER)
 		for k in 40: if neu.is_empty(): await b.warte(.05)
-		ok("Signal traegt das Moped", neu == [{moped = ids[i]}], str(neu)); var st: Dictionary = g.state; ok("Genau dieses Moped, 150 €", st.current == ids[i] and st.bikes.keys() == [ids[i]] and st.owned.keys() == [ids[i]] and int(st.money) == 150 and st.start.moped == ids[i] and not st.start.alt and st.bikes[ids[i]].original == "", str(st.bikes.keys()))
+		ok("Signal traegt das Moped", neu == [{moped = ids[i]}], str(neu)); var st: Dictionary = g.state; ok("Genau dieses Moped, 20 €", st.current == ids[i] and st.bikes.keys() == [ids[i]] and st.owned.keys() == [ids[i]] and int(st.money) == 20 and st.start.moped == ids[i] and not st.start.alt and st.bikes[ids[i]].original == "", str(st.bikes.keys()))
 		var z: Dictionary = load("res://scripts/law/zulassung.gd").status(ids[i]); ok(ids[i] + " ist angemeldet und legal", bool(z.get("legal", false)), str(z).left(300))
 		b.p.setup(g.config()); await b.warte(.2)
 		var j: Dictionary = g._heile(JSON.parse_string(JSON.stringify(st))); ok("Speichern und Laden aendert nichts", _gleich(j.start, st.start) and _gleich(j.bikes, st.bikes) and not g.start_fehlt()); b.ui.start_game(); await b.warte(.4)

@@ -14,7 +14,8 @@ const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
 	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
-const DIGITAL := ["eride", "beta"]                                         ## Anzeige statt Zeigertacho: eigenes Bild tex/tacho_<moped>.png, keine Nadel
+const DIGITAL := ["eride", "beta"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
+const Tacho := preload("res://scripts/bike/tacho_moped.gd")
 const E_FOKUS := {akku = [Vector3(0, .62, .02), 1.15, 1], drossel = [Vector3(0, .42, .02), 1.0, 1], kettenrad = [Vector3(.06, .33, .60), .9, 1]}
 ## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer 4 Riefen entlang U), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz | Rostneigung, blanke Kanten, truebe Flecken, Korn (mm)
 const PALETTE := [
@@ -81,8 +82,7 @@ var _ruhe := {}
 var _d := {}                                                               ## Daempfer-Masse je Variante
 var _t := 0.0
 var _phase := 0.0
-var _nadel := 0.0
-var _vmax := 100.0
+var tacho := Tacho.new()                                                   ## Zeiger und Display. tacho.zahl = Tempo, wie es auch im Bild steht
 var _staender := 1.0
 var _staender_ziel := 1.0
 var _kick := 0.0
@@ -107,7 +107,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	if anbau == null and ResourceLoader.exists("res://scripts/bike/bike_anbau.gd"):
 		var s: GDScript = load("res://scripts/bike/bike_anbau.gd"); if s and s.can_instantiate(): anbau = s.new() as Node; if anbau: add_child(anbau)
 	if anbau and anbau.has_method("setup"): anbau.setup(self, cfg)
-	_traeger(); _lagen(); _pflege_lesen(cfg)
+	_traeger(); _lagen(); _pflege_lesen(cfg); tacho.neu(self, cfg)
 
 ## Lachgas und Rakete stehen auf dem Serientraeger: ohne ihn bleibt er stehen, auf Koffer oder Box wandern sie nach oben
 func _traeger() -> void:
@@ -210,9 +210,6 @@ func zeige(slot: String, v: String) -> void:
 			if an:
 				var c: Color = LEUCHT.get(v, Color(.2, .4, 1)); if unterboden: unterboden.light_color = c
 				(mats.unterlicht as StandardMaterial3D).emission = c; (mats.unterlicht as StandardMaterial3D).albedo_color = c * .4
-		"zylinder", "auspuff":
-			_vmax = 160.0 if str(varianten.get("zylinder", "stock")).to_int() >= 70 else 100.0
-			if mats.has("tacho") and not bike in DIGITAL: (mats.tacho as ShaderMaterial).set_shader_parameter("ausschnitt", Vector4(.5, 1, .5 if _vmax > 101.0 else 0.0, 0))
 
 ## Spiegel, Seriengriffe und Lenkerendenblinker wandern mit dem Lenker
 func _lenker_setzen() -> void:
@@ -238,9 +235,7 @@ func _material_bauen() -> void:
 	mats.lack = _shader("lack", {fein = f, dekor = dek, dekor_an = 1.0 if dek else 0.0}); mats.lack2 = _shader("lack", {fein = f, dekor_an = 0.0})
 	mats.licht_vorn = _shader("licht", {fein = f, spiegel = 1.0, schein = Color(1, .92, .78), kraft = 3.2}); mats.licht_hinten = _shader("licht", {fein = f, kraft = 2.3}); mats.blinker = _shader("licht", {fein = f, farbe = Color(1, .46, .04), schein = Color(1, .45, .05), kraft = 3.4, ringe = 1.0})
 	mats.glas = _shader("glas", {fein = f})
-	mats.tacho = _shader("bild", {bild = _res(ORT + ("tex/tacho_hell.png" if bike == "schwalbe" else "tex/tacho.png")), ausschnitt = Vector4(.5, 1, 0, 0), gilb = .55}); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
-	if bike in DIGITAL: mats.tacho = _shader("bild", {bild = _res(ORT + "tex/tacho_%s.png" % bike), ausschnitt = Vector4(1, 1, 0, 0), gilb = 0.0, rauh = .18, an = .55, schein = Color(1, 1, 1)})
-	if bike == "schwalbe": (mats.tacho as ShaderMaterial).set_shader_parameter("schein", Color(.42, .35, .22))   # helles Zifferblatt: Beleuchtung schwaecher, sonst blendet es nachts
+	mats.tacho = Tacho.material(bike, _res); mats.schild = _shader("bild", {bild = _res(ORT + "tex/schild.png"), rauh = .32})
 	mats.carbon = _shader("carbon", {fein = f})
 	var u := StandardMaterial3D.new(); u.emission_enabled = true; u.emission_energy_multiplier = 6.0; mats.unterlicht = u
 
@@ -366,7 +361,7 @@ func _lichter() -> void:
 func _licht_setzen(vorn: float, bremse: float) -> void:
 	if is_equal_approx(vorn, _licht) and is_equal_approx(bremse, _brems): return
 	_licht = vorn; _brems = bremse
-	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); (mats.tacho as ShaderMaterial).set_shader_parameter("an", vorn * .55 if not bike in DIGITAL else .55 + vorn * .25); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
+	(mats.licht_vorn as ShaderMaterial).set_shader_parameter("an", vorn); (mats.glas as ShaderMaterial).set_shader_parameter("an", vorn); tacho.licht(vorn); (mats.teil as ShaderMaterial).set_shader_parameter("nachtlicht", vorn)
 	(mats.licht_hinten as ShaderMaterial).set_shader_parameter("an", vorn * .38 + bremse * 1.4)
 	if lampe: lampe.visible = vorn > .01; lampe.light_energy = vorn * (7.5 if varianten.get("scheinwerfer") == "stock" else 10.5); lampe.light_color = Color(1, .93, .80) if varianten.get("scheinwerfer") == "stock" else Color(.90, .95, 1.0); lampe.shadow_enabled = schatten_scheinwerfer
 	if ruecklicht: ruecklicht.visible = vorn + bremse > .01 and varianten.get("ruecklicht", "stock") != "ohne"; ruecklicht.light_energy = vorn * .10 + bremse * .42
@@ -388,9 +383,7 @@ func update_state(st: Variant, dt: float) -> void:
 	if absf(sf - _susp_alt) > .0004: _susp_alt = sf; (mats.teil as ShaderMaterial).set_shader_parameter("susp", sf)
 	_dreh("wheel_f", Vector3.RIGHT, -float(st.wheel_f)); _dreh("wheel_r", Vector3.RIGHT, -float(st.wheel_r))
 	_dreh("swingarm", Vector3.RIGHT, _schwenk(_r_schwinge, sr)); _daempfer()
-	# Tacho mit traegem Zeiger
-	var z := absf(float(st.speed)) * 3.6; _nadel = lerpf(_nadel, z + (sin(_t * 31.0) * .35 + sin(_t * 17.0) * .3) * clampf(z * .08, 0, 1), 1.0 - exp(-dt * 9.0))
-	_dreh("speedo_nadel", Vector3.UP, deg_to_rad(130.0 - 260.0 * clampf(_nadel / _vmax, 0, 1.035)))
+	tacho.update(st, dt)
 	# Pedale, Kick, Schaltung, Staender, Rasten
 	var lief := bool(st.engine_on); if lief and not _lief and not e: kick()
 	_lief = lief
@@ -459,6 +452,7 @@ func kick() -> void: _kick = 1.0
 func licht(an: bool) -> void: _licht_setzen(1.0 if an else 0.0, 0.0)
 
 func marker(name_: String) -> Node3D:
+	if name_ == "speedo" and is_instance_valid(tacho.blick): return tacho.blick              # Kameraziel, siehe tacho_moped.gd BLICK. Der Tacho selbst: kn.speedo
 	for s: String in ["lenker", "auspuff", "kruemmer", "sitzbank", "kotfluegel"]:
 		var k := name_ + "__" + str(varianten.get(s, "")); if kn.has(k): return kn[k]
 	return kn.get(name_)

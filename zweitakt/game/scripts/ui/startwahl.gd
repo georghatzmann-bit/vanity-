@@ -8,13 +8,13 @@ const Raum := preload("res://scripts/ui/raum3d.gd")
 const GLB := "res://assets/models/mopeds/%s.glb"
 ## Reihenfolge: [Moped, kurzer Name, ein Satz, das Besondere]
 const REIHE := [
-	["s51", "S51", "Das Kult-Moped aus Suhl. Leicht, wendig, und Teile gibt es an jeder Ecke.", "Lässt sich am besten umbauen"],
-	["s50", "S50", "Der Vater der S51. Nur drei Gänge, dafür dreht der Motor richtig gern hoch.", "Weiche, gutmütige Gabel"],
-	["s51e", "Enduro", "Die S51 fürs Gelände: Auspuff hoch, Lenker breit, Federn hart.", "Zu Hause auf Wiese und Waldweg"],
-	["schwalbe", "Schwalbe", "Die Legende im Blechkleid. Weich gefedert und richtig bequem.", "Schluckt jede Bodenwelle"],
-	["star", "Star", "Der Oldtimer aus der Vogelserie. Klein, zäh und mit Gebläse.", "Der Leichteste von allen"],
-	["habicht", "Habicht", "Der seltenste Vogel der Serie. Bequem und trotzdem flott in Kurven.", "Ein echtes Sammlerstück"],
-	["sr50", "SR50", "Der Roller mit echter Schaltung. Kleine Räder, flink wie ein Wiesel.", "Lenkt am schnellsten"],
+	["s51", "S51", "Leicht, wendig und mit den meisten Teilen.", "Lässt sich am besten umbauen"],
+	["s50", "S50", "Vorgänger der S51. Drei Gänge, der Motor dreht gern hoch.", "Weiche, gutmütige Gabel"],
+	["s51e", "Enduro", "Die S51 fürs Gelände: Auspuff hoch, Lenker breit, Federn hart.", "Am besten auf Wiese und Waldweg"],
+	["schwalbe", "Schwalbe", "Weich gefedert und bequem.", "Am weichsten gefedert"],
+	["star", "Star", "Der Älteste. Klein, leicht und mit Gebläse.", "Der Leichteste von allen"],
+	["habicht", "Habicht", "Bequem und trotzdem flott in Kurven. Nur selten gebaut.", "Ein echtes Sammlerstück"],
+	["sr50", "SR50", "Roller mit richtiger Schaltung. Kleine Räder, sehr wendig.", "Lenkt am schnellsten"],
 	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt machst du sie schneller.", "Bremst am besten"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]

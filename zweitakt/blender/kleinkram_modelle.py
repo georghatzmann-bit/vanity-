@@ -189,8 +189,8 @@ def _(m):
     m.box((0,0,.36),(.05,.10,1.0),'galv',GALV,skip='b',bev=.01)
     for z in(.36,.50,.64,.74):m.cyl((-1.25,.02 if z in(.36,.64) else -.02,z),(1.25,.02 if z in(.36,.64) else -.02,z),.0095,'galv','#8a8e90',n=6,caps=(0,0),mi=3)
 # ===================== Zaeune + Mauern (Achse X, 0 = Mitte) =====================
-def netz(m,x0,x1,z0,z1,lage,col='#6f7475',y=0.,kx=1.,kz=1.):
-    P=[(x1,y,z0),(x0,y,z0),(x0,y,z1),(x1,y,z1)];m.face(P,[(p[0]*kx,p[2]*kz) for p in P],lage,col,0,'netz')
+def netz(m,x0,x1,z0,z1,lage,col='#6f7475',y=0.,kx=1.,kz=1.,code=0.):
+    P=[(x1,y,z0),(x0,y,z0),(x0,y,z1),(x1,y,z1)];m.face(P,[(p[0]*kx,p[2]*kz) for p in P],lage,col,code,'netz')   # code 1 = Holz, nimmt den Farbton des Zauns an
 @model('zaun_masche',(28,80,240),[('b',0,0,.6,2.5,.06,1.2)],'knick',brech=9,schatten=0)
 def _(m):
     G='#2e5a40';m.cyl((-1.25,0,-.3),(-1.25,0,1.28),.021,'plastik',G,n=8);netz(m,-1.25,1.25,.03,1.22,0,'#2f5c42')
@@ -205,20 +205,21 @@ def _(m):
             for y in(-.0055,.0055):m.box((0,y,z),(2.5,.006,.006),'lack',G)
         for z in(.12,.6,1.02):m.box((-1.25,.008,z),(.07,.035,.03),'lack','#2a2f31')
     else:netz(m,-1.25,1.25,.02,1.11,1,G,kx=1.,kz=1.)
-@model('zaun_latten',(26,75,240),[('b',0,0,.5,2.,.08,1.)],'knick',brech=6,schatten=40,latte=1)
+# Ab 40 m sind Latten und Staebe schmaler als ein Bildpunkt und flimmern: dort nur noch ein ueberblendetes Netzbild (wie Maschendraht)
+@model('zaun_latten',(26,40,240),[('b',0,0,.5,2.,.08,1.)],'knick',brech=6,schatten=40,latte=1)
 def _(m):
     m.box((-1.,-.045,.40),(.09,.09,1.4),'holz',HOLZ,code=1,bev=.006,grain=True,skip='b')
+    if m.l==2:netz(m,-1.,1.,.03,.98,4,HOLZ,code=1);return
     for z in(.26,.74):m.box((0,-.02,z),(2.,.045,.075),'holz',HOLZ,code=1,grain=True)
     for i in range(16):
         x=-.9375+i*.125;h=.96+m.rng.uniform(-.012,.012);w=.085
-        if m.l<2:m.prism([(x-w/2,.05),(x+w/2,.05),(x+w/2,h-.03),(x+w*.25,h),(x-w*.25,h),(x-w/2,h-.03)] if m.l==0 else [(x-w/2,.05),(x+w/2,.05),(x+w/2,h),(x-w/2,h)],.003,.024,'holz',HOLZ,1)
-        else:
-            for y,o in((.024,1),(.003,-1)):P=[(x+w/2*o,y,.05),(x-w/2*o,y,.05),(x-w/2*o,y,h),(x+w/2*o,y,h)];m.poly(P,'holz',HOLZ,1)
-@model('zaun_jaeger',(26,75,240),[('b',0,0,.45,2.5,.08,.9)],'knick',brech=6,schatten=40,latte=1)
+        m.prism([(x-w/2,.05),(x+w/2,.05),(x+w/2,h-.03),(x+w*.25,h),(x-w*.25,h),(x-w/2,h-.03)] if m.l==0 else [(x-w/2,.05),(x+w/2,.05),(x+w/2,h),(x-w/2,h)],.003,.024,'holz',HOLZ,1)
+@model('zaun_jaeger',(26,40,240),[('b',0,0,.45,2.5,.08,.9)],'knick',brech=6,schatten=40,latte=1)
 def _(m):
     m.cyl((-1.25,-.05,-.3),(-1.25,-.05,.98),.045,'holz',HOLZ,n=9,code=1)
+    if m.l==2:netz(m,-1.25,1.25,.03,.89,5,HOLZ,kx=6.8/7,code=1);return
     for z in(.24,.66):m.cyl((-1.25,-.012,z),(1.25,-.012,z),.028,'holz',HOLZ,n=6,code=1)
-    n=17 if m.l<2 else 11
+    n=17
     for i in range(n):
         x=-1.25+(i+.5)*2.5/n
         for s_,y in((1,.022),(-1,.042)):
@@ -227,11 +228,8 @@ def _(m):
             for p,q in((a,b),(b,a)):
                 if p.x<-1.25:t=(-1.25-p.x)/(q.x-p.x);p.xyz=p.lerp(q,t)
                 if p.x>1.25:t=(1.25-p.x)/(q.x-p.x);p.xyz=p.lerp(q,t)
-            if m.l==2:
-                d=(b-a).normalized();o=V((d.z,0,-d.x))*.018;P=[a-o,a+o,b+o,b-o]
-                for k in(1,-1):m.poly([p+V((0,k*.002,0)) for p in (P if k<0 else P[::-1])],'holz',HOLZ,1)
-            else:m.cyl(a,b,.019,'holz',HOLZ,n=6 if m.l==0 else 8,code=1,caps=(1,1) if m.l==0 else (0,0),mi=4)
-@model('zaun_metall',(24,75,240),[('b',0,0,.5,2.4,.06,1.)],'knick',brech=11,schatten=30)
+            m.cyl(a,b,.019,'holz',HOLZ,n=6 if m.l==0 else 8,code=1,caps=(1,1) if m.l==0 else (0,0),mi=4)
+@model('zaun_metall',(24,40,240),[('b',0,0,.5,2.4,.06,1.)],'knick',brech=11,schatten=30)
 def _(m):
     G='#24282b';m.box((-1.2,0,.36),(.05,.05,1.35),'lack',G,skip='b')
     if m.l==0:m.lathe([(.034,1.03),(.034,1.05),(.012,1.06),(.026,1.09),(.0005,1.115)],'lack',G,8,c=(-1.2,0,0))

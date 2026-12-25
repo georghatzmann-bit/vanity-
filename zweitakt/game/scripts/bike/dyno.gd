@@ -3,7 +3,7 @@ extends RefCounted
 ##   curve(cfg)            [(Drehzahl, PS, Nm)]  mit vollem Turbo-Druck
 ##   stats(cfg)            alle Werte fuer Balken und Karten; *_n = 0..1. Dazu passung, hitze, stil, polizei, laden, komfort
 ##   hinweise(cfg)         [{text, art}] Tipps zur Abstimmung (Kruemmer, Vergaser, Kupplung, Hitze ...) in einfachen Worten
-##   wheelie_art(cfg)      Satz fuer Werkstatt/Handy, z. B. "Wheelie: nur mit Kupplung". wheelie_stufe(cfg) = 0 nur Kupplung, 1 Gas + Gewicht, 2 Gas reicht
+##   wheelie_art(cfg)      Satz fuer Werkstatt/Handy, z. B. "Wheelie: kurz, mit Kupplung". wheelie_stufe(cfg) = 0 nur Kupplung, 1 Gas + Gewicht, 2 Gas reicht
 ##   vergleich(cfg, teil)  {vorher, nachher, plus: {ps, nm, vmax ...}}  fuer die Vorschau vor dem Kauf
 const Motor := preload("res://scripts/bike/engine.gd")
 const G := 9.81
@@ -68,10 +68,11 @@ static func stats(cfg: Dictionary) -> Dictionary:
 	# Wheelie: Kraftueberschuss im letzten Gang gegen das, was zum Hochkommen noetig ist
 	var need := m * G * 0.40 / 0.74; var w := 0.0
 	for k in p.gaenge.size(): w += clampf(pull(p, k) / need, 0.0, 1.0) / p.gaenge.size()
-	var brake := clampf((float(p.bremse_v) / float(p.rad_v) + float(p.bremse_h) / float(p.rad_h) * 0.55) / (m * G), 0.0, mu * 0.92)
+	var zieht := (float(p.bremse_v) / float(p.rad_v) + float(p.bremse_h) / float(p.rad_h) * 0.55) / (m * G); var brake := clampf(zieht, 0.0, mu * 0.92)
+	var weg50 := maxf(5.0 + 0.7 * 96.5 / (G * maxf(zieht, 0.1)), 96.5 / (G * mu * 0.95))      # Bremsweg aus 50, an der gefahrenen Bremsung abgeglichen (dev/pruef_lenken.gd --only=bremsen, auf 0,8 m genau)
 	return {
 		ps = snappedf(ps, 0.1), nm = snappedf(nm, 0.1), n_ps = n_ps, n_nm = n_nm, n_max = float(p.n_max), vmax = roundf(v * 3.6), vmax_extra = roundf(vn * 3.6), gewicht = snappedf(float(p.masse), 0.1),
-		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size() if not strom else 0, elektro = strom, reichweite = roundf(float(p.akku_wh) / 60.0), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(13.89 * 13.89 / (2.0 * G * maxf(brake, 0.1)), 0.1), wheelie = snappedf(w, 0.01),
+		t50 = snappedf(t, 0.1), ccm = float(p.ccm), gaenge = p.gaenge.size() if not strom else 0, elektro = strom, reichweite = roundf(float(p.akku_wh) / 60.0), grip = snappedf(mu, 0.01), bremsweg50 = snappedf(weg50, 0.1), wheelie = snappedf(w, 0.01),
 		passung = snappedf(float(p.passung), 0.01), hitze = snappedf(Motor.heat(p), 0.01), stil = roundf(float(p.stil)), polizei = snappedf(maxf(0.0, float(p.polizei)), 0.01), laden = int(p.laden), komfort = snappedf(float(p.bequem), 0.01), licht = snappedf(float(p.licht), 0.1), schutz = float(p.schutz),
 		grip_off = snappedf(float(p.grip_off) * (float(p.haft_off_v) * 0.4 + float(p.haft_off_h) * 0.6), 0.01), grip_nass = snappedf(mu * float(p.grip_nass), 0.01), wendig = snappedf(float(p.wendig), 0.01),
 		ps_n = clampf(ps / 56.0, 0.0, 1.0), nm_n = clampf(nm / 36.0, 0.0, 1.0), vmax_n = clampf(v * 3.6 / 200.0, 0.0, 1.0), beschl_n = clampf(1.0 - (t - 2.0) / 11.0, 0.03, 1.0), grip_n = clampf((mu - 0.7) / 0.7, 0.0, 1.0),
@@ -87,8 +88,9 @@ static func hebt(cfg: Dictionary) -> float:
 	return Motor.hebt_gefuehlt(p, Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z), y, z)
 static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 1 if Motor.params(cfg).antrieb == "elektro" else 2 if x >= Motor.GAS_REICHT else (1 if x >= Motor.GEWICHT_REICHT else 0)
 static func wheelie_art(cfg: Dictionary) -> String:
-	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Umschalt halten, Gas geben, loslassen"
-	return ["Wheelie: nur mit Kupplung", "Wheelie: Gas und Gewicht nach hinten", "Wheelie: Gas reicht"][wheelie_stufe(cfg)]
+	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Umschalt antippen, dann Gas"
+	if float(Motor.params(cfg).schnalz) <= 0.0: return "Wheelie: gedrosselt geht keiner"
+	var x := hebt(cfg); return "Wheelie: nur ein Hopser mit Kupplung" if x < 0.41 else ("Wheelie: kurz, mit Kupplung" if x < 0.60 else ("Wheelie: hält, mit Kupplung" if x < Motor.GAS_REICHT else "Wheelie: Gas reicht"))
 
 static func hinweise(cfg: Dictionary) -> Array: return Motor.hinweise(Motor.params(cfg))
 

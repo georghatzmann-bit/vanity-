@@ -31,10 +31,14 @@ const SITZ := {
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
-const FOLGE := 5.0                        ## Drehen: so schnell (1/s) holt sie kleine Abweichungen auf ...
-const FOLGE_AB := .050                    ## ... und ab dieser Abweichung (rad) wird sie deutlich schneller
-const VOR_KURVE := .18                     ## Blick in die Kurve hinein: Sekunden voraus
-const MITLEGEN := .25                     ## hoechstens so viel der Schraeglage macht der Horizont mit (Regler auf voll)
+const FOLGE := 6.0                        ## Drehen: so schnell (1/s) holt sie kleine Abweichungen auf ...
+const FOLGE_AB := .09                     ## ... und ab dieser Abweichung (rad) wird sie deutlich schneller. Zusammen folgt sie der Fahrt mit rund 0,15 bis 0,2 s
+const VOR_KURVE := .18                    ## Blick in die Kurve hinein: Sekunden voraus (davon gehen rund .1 fuer das weiche Nachziehen drauf) ...
+const VOR_MAX := .31                      ## ... und hoechstens so weit (rad)
+const KURVE_AY := 14.0                    ## m/s2 bei 45 Grad Schraeglage: daraus weiss die Kamera, wie eng es gleich wird, noch ehe die Nase herumkommt
+const MITLEGEN := .22                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
+const ROLL_MAX := .105                    ## ... aber nie mehr als 6 Grad
+const TEMPO_FOV := 12.0                   ## Grad mehr Sichtfeld bei vollem Tempo (90 km/h)
 const WHEELIE_SEITE := -1.0               ## immer dieselbe Seite: links, da liegt in Deutschland die freie Gegenspur
 const SCHRITT := 1.0 / 240.0
 const NACHLAUF := .78                # m: vom Hinterrad bis zur Mitte des Mopeds (.62), dazu etwas Schlupf der Reifen
@@ -56,6 +60,7 @@ var _blick_y := 0.0                       ## wohin sie schaut
 var _blick_v := 0.0
 var _dreh := 0.0                          ## Drehrate der Fahrtrichtung, zweifach geglaettet (rad/s)
 var _dreh_r := 0.0
+var _leg := 0.0; var _leg_z := 0.0; var _kurve := Vector2.ZERO      ## Drehrate, die zur Schraeglage gehoert (rad/s), und die Kurve fuer den Blick (geglaettet)
 var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
 var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a := 0.0; var _innen_t := 0.0; var _spiel := SPIEL; var _gier_r := 0.0; var _ruhe := 0.0
 var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
@@ -236,14 +241,16 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	if absf(wrapf(fahrt - gier, -PI, PI)) > 1.2: k = 0.0                    # rueckwaerts
 	if st.airborne and float(st.air_time) > .18 and sp > 3.0: k = 1.0
 	if _neu:
-		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _ruhe = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _blick_v = 0.0; _dreh = 0.0; _dreh_r = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); return
+		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _ruhe = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _blick_v = 0.0; _dreh = 0.0; _dreh_r = 0.0; _leg = 0.0; _leg_z = 0.0; _kurve = Vector2.ZERO; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); return
 	# Wer lenkt, faehrt ein Stueck weiter in die Kurve, als die Nase zeigt (das Hinterrad laeuft innen nach). Das folgt aus Drehung und Tempo; nur der Rest (echtes Rutschen) kommt aus der zappelnden Geschwindigkeit
 	_gier_r = lerpf(_gier_r, wrapf(gier - _gier_a, -PI, PI) / maxf(g, .001), 1.0 - exp(-g * 4.0)); _gier_a = gier
 	var innen := clampf(atan(NACHLAUF * _gier_r / maxf(sp, 2.0)), -.22, .22) * smoothstep(1.5, 4.0, sp) * (0.0 if k == 0.0 and sp > 2.5 else 1.0)
 	_schlupf = lerpf(_schlupf, (wrapf(fahrt - gier, -PI, PI) - innen) * k, 1.0 - exp(-g * 2.0)); var z := gier + _schlupf; _innen_t = NACHLAUF / maxf(sp, 2.0) * smoothstep(1.5, 4.0, sp) if innen != 0.0 else 0.0;
 	_spiel = SPIEL * lerpf(1.0, .35, smoothstep(12.0, 16.0, sp))      # bei hohem Tempo zappelt die Nase kaum: schmaleres Band
 	if st.crashed: z = _yaw      # der Nase sofort nach, dem Rutschen gemaechlich: ein Stoss von der Bordsteinkante verreisst das Bild nicht
-	_drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y, g)
+	# Wer das Moped umlegt, will um die Ecke: Der Blick geht mit der Schraeglage los, nicht erst mit der Nase. Kleine Tipper zaehlen nicht
+	_leg = -tan(asin(clampf(-x.basis.x.y, -.8, .8))) * KURVE_AY / maxf(sp, 3.0) * smoothstep(1.0, 3.5, sp) if k > 0.0 or sp < 2.6 else 0.0; if st.crashed or st.airborne and float(st.air_time) > .18: _leg = 0.0
+	_leg *= smoothstep(.25, .75, absf(_leg)); _drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y, g); _leg_z = _leg
 
 func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 	var c: Dictionary = SITZ.get(mode, SITZ.verfolger); var v: Vector3 = st.velocity; var sp := Vector2(v.x, v.z).length(); var p := _ank; var weit: float = ABSTAND.get(str(Game.settings.get("kamera_abstand", "normal")), 1.0) if mode in ["verfolger", "nah", "kino"] else 1.0
@@ -269,8 +276,8 @@ func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 	# 6) Blick: auf den Punkt ueber dem Moped, dazu ein wenig in die Kurve hinein. Horizont bleibt fast gerade
 	var schau := Vector3(p.x, _y + float(c.schau) + (float(cw[3]) * wh + float(cs[3]) * so), p.z).lerp(auge - Vector3.UP * .15, kurz).lerp(auge - Vector3.UP * .30, _hochz.x); var d := schau - pos; if Vector2(d.x, d.z).length() < .05: d = Basis(Vector3.UP, _yaw) * Vector3(0, d.y, -.05)
 	var bas := Basis(Vector3.UP, wrapf(_blick_y - _yaw, -PI, PI) * float(c.vor) * vorn) * Basis.looking_at(d, Vector3.UP)
-	_roll = _zieh(_roll, clampf(float(st.lean), -.9, .9) * MITLEGEN * clampf(float(Game.settings.get("kamera_mitlegen", .5)), 0.0, 1.0) * float(c.roll) if not st.crashed else 0.0, 7.0, g); cam.global_transform = Transform3D(bas * Basis(Vector3.BACK, -_roll.x * cos(fx)), pos)
-	_fov = _weit(false) * float(c.fov) + 8.0 * tw; cam.fov = clampf(_fov + 16.0 * _hochz.x, 30.0, 105.0); _freischneiden(auge, pos, bas, g); _tiefe(0, 0, 0, 0, 0)
+	_roll = _zieh(_roll, clampf(float(st.lean) * MITLEGEN * clampf(float(Game.settings.get("kamera_mitlegen", .5)), 0.0, 1.0) * float(c.roll), -ROLL_MAX, ROLL_MAX) if not st.crashed else 0.0, 7.0, g); cam.global_transform = Transform3D(bas * Basis(Vector3.BACK, -_roll.x * cos(fx)), pos)
+	_fov = _weit(false) * float(c.fov) + TEMPO_FOV * tw; cam.fov = clampf(_fov + 16.0 * _hochz.x, 30.0, 105.0); _freischneiden(auge, pos, bas, g); _tiefe(0, 0, 0, 0, 0)
 
 ## Drehen und Hoehe in kleinen festen Schritten: dieselbe Kurve bei 30 wie bei 144 Bildern je Sekunde
 func _drehen(ziel: float, hoehe: float, g: float) -> void:
@@ -282,9 +289,9 @@ func _drehen(ziel: float, hoehe: float, g: float) -> void:
 		var e0 := _yaw_f - _ruhe; var mit := e0 * (1.0 - exp(-s * 1.4)); if absf(e0 - mit) > _spiel: mit = e0 - signf(e0) * _spiel
 		_ruhe += mit; var vb := mit / s
 		_dreh_r = lerpf(_dreh_r, vb, 1.0 - exp(-s * 9.0)); var vk := _dreh_r if absf(vb) > absf(_dreh_r) else vb; _dreh = lerpf(_dreh, vk if vk * _dreh_r > 0.0 else 0.0, 1.0 - exp(-s * (9.0 if absf(vk) >= absf(_dreh) else 24.0)))      # Blick in die Kurve: kommt ruhig, geht schnell, damit er am Kurvenende nicht ueberschiesst
-		var kurve := signf(_dreh) * maxf(absf(_dreh) - KLEIN, 0.0); var mitte := _ruhe + clampf(kurve / .45, -1.0, 1.0) * _spiel + clampf(atan(_innen_t * kurve), -.22, .22)      # in einer echten Kurve ist das Band einseitig aufgebraucht: wieder herausrechnen
+		var leg := lerpf(_leg_z, _leg, f); _kurve = _zieh(_kurve, leg if absf(leg) > absf(_dreh) or leg * _dreh < 0.0 else signf(_dreh) * maxf(absf(_dreh) - KLEIN, 0.0), 34.0, s); var kurve := _kurve.x; var mitte := _ruhe + clampf(kurve / .45, -1.0, 1.0) * _spiel + clampf(atan(_innen_t * kurve), -.22, .22)      # in einer echten Kurve ist das Band einseitig aufgebraucht: wieder herausrechnen
 		var e := mitte - _yaw; var q := e / FOLGE_AB; _yaw += e * (1.0 - exp(-s * FOLGE * (1.0 + q * q)))      # wo sie steht
-		z = _zieh(Vector2(_blick_y, _blick_v), mitte + clampf(kurve * VOR_KURVE, -.10, .10), 26.0, s); _blick_y = z.x; _blick_v = z.y      # wohin sie schaut
+		z = _zieh(Vector2(_blick_y, _blick_v), mitte + VOR_MAX * tanh(kurve * VOR_KURVE / VOR_MAX), 36.0, s); _blick_y = z.x; _blick_v = z.y      # wohin sie schaut
 		var r := lerpf(y0, hoehe, f) - _y; var q2 := 1.0 + r * r / .0225; _yv += 9.0 * q2 * r * s; _y += (_yv + 6.0 * sqrt(q2) * r) * s                  # folgt Steigungen ohne Rueckstand, glaettet Stufen
 	_yaw_z = ziel; _y_z = hoehe; if absf(hoehe - _y) > .6: _y = hoehe - signf(hoehe - _y) * .6
 	_hang_s = _zieh(_hang_s, _hang, 2.6, g)
@@ -592,10 +599,17 @@ func _fokus() -> float:
 	var a := bike.global_position + Vector3.UP * .75; var l := (a - _f_pos); var d := l.normalized().dot(-cam.global_basis.z); if d > cos(deg_to_rad(_f_fov * .55)): return maxf(l.length(), .3)
 	var w := bike.get_world_3d(); if w == null or w.direct_space_state == null: return _f_fokus
 	_rq.from = _f_pos; _rq.to = _f_pos - cam.global_basis.z * 200.0; var r := w.direct_space_state.intersect_ray(_rq); return _f_pos.distance_to(r.position) if not r.is_empty() else 60.0
+var _f_packt := false                                                       ## ein Foto wird gerade gespeichert
 func _bild_speichern() -> void:
+	if _f_packt: return
+	_f_packt = true
 	var an := _f_ui.visible if _f_ui else false; if _f_ui: _f_ui.visible = false
-	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; DirAccess.make_dir_recursive_absolute("user://fotos"); var z := Time.get_datetime_dict_from_system(); var pf := "user://fotos/heimsheim_%04d%02d%02d_%02d%02d%02d.png" % [z.year, z.month, z.day, z.hour, z.minute, z.second]; var im := get_viewport().get_texture().get_image(); if im: im.save_png(pf)
+	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; DirAccess.make_dir_recursive_absolute("user://fotos"); var z := Time.get_datetime_dict_from_system(); var pf := "user://fotos/heimsheim_%04d%02d%02d_%02d%02d%02d.png" % [z.year, z.month, z.day, z.hour, z.minute, z.second]; var im := get_viewport().get_texture().get_image()
 	if _f_ui: _f_ui.visible = an
+	if im == null: _f_packt = false; return
+	var k := WorkerThreadPool.add_task(im.save_png.bind(pf), false, "Foto")                         # PNG packen dauert, je nach Bildgroesse, eine Viertelsekunde und mehr: im Hintergrund
+	while not WorkerThreadPool.is_task_completed(k): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(k); _f_packt = false
 	foto_gemacht.emit(pf); Events.toast.emit("Foto gespeichert", ProjectSettings.globalize_path(pf), "ok")
 func _ui_bauen() -> void:
 	_f_ui = CanvasLayer.new(); _f_ui.layer = 40; add_child(_f_ui); var pa := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(.055, .06, .07, .82); sb.set_corner_radius_all(14); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 14; sb.content_margin_bottom = 14; sb.border_color = Color(1, 1, 1, .08); sb.set_border_width_all(1); pa.add_theme_stylebox_override("panel", sb)

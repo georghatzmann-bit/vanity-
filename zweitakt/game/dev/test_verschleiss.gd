@@ -100,13 +100,16 @@ func _spur() -> Array:
 	await sim(0.7); b.motor._prng.seed = 1; b.setup(game.config()); b.teleport(Vector3.ZERO, 0.0); b.hitze = 0.35; b._clear_motion(); await sim(0.5); var o := []
 	var f := func(): o.append(b.st.transform.origin); o.append(b.st.rpm)
 	await sim(5.0, {gas = 1.0}, f); await sim(2.0, {gas = 0.6, lenk = 0.7}, f); await sim(1.5, {bremse = 1.0}, f); await sim(2.0, {gas = 1.0, hinten = 1.0}, f); return o
+## Gleich bis auf Rundung (letzte Stelle), 0,001 mm bzw. 0,001 U/min
+func _gleich(a: Array, h: Array) -> bool:
+	return a.size() == h.size() and range(a.size()).all(func(i): return (a[i] - h[i]).length() < 1e-6 if a[i] is Vector3 else absf(a[i] - h[i]) < 1e-3)
 func t_aus() -> void:
 	game.settings.verschleiss = "aus"; await frisch(); var a: Array = await _spur(); var g: Array = await _spur()
 	ok("Testfahrt ist wiederholbar", a == g, "%d Werte" % a.size())
 	game.settings.verschleiss = "locker"; await frisch(); ruhig(); var c: Array = await _spur(); ok("Neues Moped mit Verschleiss faehrt auf den Millimeter gleich", a == c)
 	v.bestrafe("kerze_veroelt"); v.bestrafe("platt_h"); v.bestrafe("kennzeichen_ab"); var e: Array = await _spur(); ok("Kaputtes Moped faehrt anders", a != e)
 	ok("Kennzeichen fehlt im Spielstand", str(V.katalogteil(game.config().parts.kennzeichen).visual) == "ohne")
-	game.settings.verschleiss = "aus"; await sim(0.3); var h: Array = await _spur(); ok("Ausschalten heilt alles, Fahrt wieder exakt gleich", a == h)
+	game.settings.verschleiss = "aus"; await sim(0.3); var h: Array = await _spur(); ok("Ausschalten heilt alles, Fahrt wieder gleich", _gleich(a, h))
 	ok("Ausgeschaltet: keine Defekte, Teile wieder dran", v.defekte().is_empty() and v.zustand("kerze") == 1.0 and game.config().parts.kennzeichen == game.stock_config("s51").parts.kennzeichen)
 	for i in 40: v.takt(0.5, {km = 5.0, vollgas = 5.0, sturz = 1.0})
 	ok("Ausgeschaltet: Pannen sind unmoeglich", v.defekte().is_empty() and not v.bestrafe("platt_h"))

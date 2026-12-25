@@ -23,7 +23,7 @@ func _run() -> void:
 	if args.has("ui"):                                                                                # mit echter Oberflaeche: HUD, Minikarte und Meldungen reagieren mit
 		for f: String in ["res://scripts/career/economy.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x)
 		await process_frame; var u := get_first_node_in_group("ui"); g.in_menu = false; if u: u.start_game()
-	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "entfallen", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -75,8 +75,16 @@ func t_kurse() -> void:
 func t_alt() -> void:
 	var s: Dictionary = g.new_state(); s.passenger = true; s.money = 777; s.missions = {jemand = {laune = .8}, liste = {w_sozia = {mal = 2, medaille = 3, best = 61.0}, x_wild = {mal = 1, medaille = 3, best = 520.0}, w_30 = {mal = 1, medaille = 3, best = 33.0}, x_sanft = {mal = 1, medaille = 2, best = .7}}, geschichte = {kap = 5}, kerzen = {ids = [1, 2]}, chaos = {}}
 	var alt: Dictionary = g._heile(JSON.parse_string(JSON.stringify(s))); ok("Reste sind weg", not alt.has("passenger") and not alt.missions.has("jemand"), str(alt.missions.keys())); g.state = alt; takt(5)
-	ok("Fortschritt bleibt", int(g.state.money) == 777 and m.kapitel() == 5 and m.kerzen.gefunden() == 2 and m.geschafft("w_30") and m.geschafft("x_sanft") and int(m.eintrag("w_sozia").mal) == 2); ok("Medaillen zaehlen nur, was es gibt", m.medaillen() == 2, str(m.medaillen()))
+	ok("Fortschritt bleibt", int(g.state.money) == 777 and m.kapitel() == 5 and m.fach("kerzen").ids.size() == 2 and m.geschafft("w_30") and m.geschafft("x_sanft") and int(m.eintrag("w_sozia").mal) == 2); ok("Medaillen zaehlen nur, was es gibt", m.medaillen() == 2, str(m.medaillen()))
 	ok("gestrichene Missionen starten nicht", not m.start("w_sozia") and not m.start("x_wild") and m.current.is_empty()); ok("Liste und Karte gehen", m.list().size() == K.ids().size() + 8 and m.karte().size() > 12, "%d auf der Karte" % m.karte().size()); ok("naechste Lieferung offen", m.offen("x_pommes")); g.state = alt.duplicate(true); takt(3); ok("Kapitel 6 geht", m.start("kap5")); m.abort()
+
+## Teile, die es seit 0.2.1 nicht mehr gibt: genau der Kaufpreis aus 0.2 kommt zurueck (einmal), das Serienteil sitzt wieder dran, und beim Losfahren steht es da
+func t_entfallen() -> void:
+	var s: Dictionary = g.new_state(); s.money = 1000; s.bikes.eride = g.stock_config("eride"); s.bikes.s51.parts.merge({extra = "ext_duese", spoiler = "spo_riesig"}, true); s.bikes.eride.parts.drossel = "er_dro_offen"
+	s.owned = {s51 = {ext_duese = true, ext_rakete = true, ext_sprung = true, spo_riesig = true, zyl_60 = true}, eride = {er_dro_80 = true, er_dro_offen = true}}; var a: Dictionary = g._heile(JSON.parse_string(JSON.stringify(s)))
+	ok("Kaufpreis ganz zurueck", int(a.money) == 1000 + 14500 + 9000 + 1600 + 320 + 90 + 250, str(a.money)); ok("Serienteile sitzen wieder dran", a.bikes.s51.parts == g.stock_config("s51").parts and a.bikes.eride.parts == g.stock_config("eride").parts); ok("andere Teile bleiben", a.owned.s51.keys() == ["zyl_60"] and a.owned.eride.is_empty())
+	var b: Dictionary = g._heile(JSON.parse_string(JSON.stringify(a))); ok("nur einmal", int(b.money) == int(a.money)); toasts.clear(); g.state = b; g.in_menu = true; g.in_menu = false; await create_timer(3.4).timeout
+	ok("Meldung beim Losfahren", toasts.any(func(q: Array) -> bool: return str(q[0]) == "25.760 € zurück"), str(toasts)); ok("Meldung nur einmal", not g.state.has("erstattet"))
 
 ## Was gerade in der Welt haengt: Knoten, Marken, Signale, Zeitgeber
 func spuren() -> Dictionary:
@@ -99,6 +107,7 @@ func t_ziele() -> void:                                                         
 		takt(300); if m.current.get("typ", "") != "anfahrt": schlecht.append(id + " startet zu frueh")
 		setze(d.start, Vector2(0, -1), 0.0); takt(6); langsam += 1; if m.lauf == null: schlecht.append(id + " startet nicht am Start"); m.abort(); continue
 		takt(10); c = m.current; if str(d.art) in ["ziel_wheelie", "tempo", "torte", "pommes", "versteck", "zeit", "rennen"]: if c.ziel == Vector2.INF or (c.get("strecke", PackedVector2Array()) as PackedVector2Array).size() < 2 or not erreichbar(c.ziel): schlecht.append("%s (%s) unterwegs ohne Weg" % [id, d.art])
+		if c.get("ziel", Vector2.INF) != Vector2.INF and not get_nodes_in_group("weltmarken").any(func(n: Node) -> bool: return bool(n.get("ziel")) and float(n.get("kraft")) >= .9 and not n.is_queued_for_deletion() and n.is_visible_in_tree() and Vector2(n.global_position.x, n.global_position.z).distance_to(c.ziel) < 30.0): schlecht.append("%s (%s) ohne Zielpfeil" % [id, d.art])
 		m.abort()
 	ok("alle Missionen: Ziel, Weg, Start am Start", schlecht.is_empty(), "%d Missionen%s" % [langsam, "" if schlecht.is_empty() else " " + str(schlecht)])
 	schlecht = []; for k in 8:
@@ -205,7 +214,7 @@ func t_scheitern() -> void:
 	neu(); g.settings.polizei = "aus"; ok("Flucht ohne Polizei gesperrt", not m.start("f_ab")); g.settings.polizei = "locker"; neu(); frei_alle(); g.state.hour = 12.0; ok("Nachtrennen nur nachts", not m.start("r_nacht")); neu(0); ok("auch ohne Geschichte frei", m.start("w_30")); m.abort(); neu(); mission("z_altstadt"); ok("nur eine gleichzeitig", not m.start("w_30")); takt(int(160.0 / DT)); ok("Zeitrennen Zeit um", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende if ende.size() else "")
 	# besser werden: nur der Unterschied wird bezahlt
 	neu(); m.fach("liste").z_altstadt = {mal = 1, medaille = 1, best = 200.0}; var geld: int = g.state.money; setze(K.hol("z_altstadt").start, Vector2(0, -1), 0.0); m.start("z_altstadt"); while m.lauf.t < 0.0: takt()
-	fahre(Ku.strecke("altstadt").pts, Ku.strecke("altstadt").m / (Ku.medaillen("altstadt")[2] * .95), Ku.VORLAUF); ok("Gold nach Bronze zahlt Unterschied", g.state.money - geld in [100, 120], str(g.state.money - geld)); neu(); mission("z_altstadt"); for i in 60: setze(m.lauf._s.pts[Ku.VORLAUF + 4], m.lauf._s.dir, 5.0); takt()
+	fahre(Ku.strecke("altstadt").pts, Ku.strecke("altstadt").m / (Ku.medaillen("altstadt")[2] * .95), Ku.VORLAUF); ok("Gold nach Bronze zahlt Unterschied", g.state.money - geld == int(K.hol("z_altstadt").lohn[2]) - int(K.hol("z_altstadt").lohn[0]), str(g.state.money - geld)); neu(); mission("z_altstadt"); for i in 60: setze(m.lauf._s.pts[Ku.VORLAUF + 4], m.lauf._s.dir, 5.0); takt()
 	ok("Fruehstart kostet", m.lauf._strafe == 2.0); m.abort()
 
 func t_geschichte() -> void:
@@ -256,15 +265,12 @@ func t_ui() -> void:                                                            
 		var s: Dictionary = m.lauf._s; var pts: PackedVector2Array = s.pts; var n0 := pts.size(); var i := float(m.Kurse.VORLAUF - 1); var c := 0; var h := get_first_node_in_group("hud"); var linie := 0
 		while i < pts.size() - 1.01 and ende.is_empty(): i += 14.0 * DT / 2.0; var k := mini(int(i), pts.size() - 2); setze(pts[k].lerp(pts[k + 1], i - k), (pts[k + 1] - pts[k]).normalized(), 14.0); takt(); c += 1; linie = maxi(linie, h.mini.weg.size()); if c % 2 == 0: await process_frame
 		ok(id + " mit laufendem HUD", ende.size() == 1 and ende[0][1] and pts.size() == n0 and linie > 100, "Linie %d Punkte, Kurs %d von %d" % [linie, pts.size(), n0])
+## Seit 0.2.1 liegt nichts Schwebendes mehr in der Welt. Wer die Kerzen von frueher hatte, behaelt seine Schalter
 func t_kerzen() -> void:
-	var o: Array = m.kerzen.orte; ok("30 Zuendkerzen", o.size() == 30)
-	for i in 30:
-		var r: Dictionary = Strecke.naechste(o[i], 40.0); ok("Kerze %d erreichbar" % i, not r.is_empty() and (r.pos as Vector2).distance_to(o[i]) < 14.0 and not Strecke.im_haus(o[i], .8), "" if not r.is_empty() and not Strecke.im_haus(o[i], .8) and (r.pos as Vector2).distance_to(o[i]) < 14.0 else str(o[i], r.get("dist", -1), Strecke.im_haus(o[i], .8)))
-		for k in i: if o[k].distance_to(o[i]) < 30.0: ok("Kerzen %d/%d weit genug auseinander" % [k, i], false, str(o[k], o[i]))
-	var geld: int = g.state.money
-	for i in 30: setze(o[i], Vector2(0, -1), 4.0); takt(30)
-	ok("alle eingesammelt", m.kerzen.gefunden() == 30, str(m.kerzen.gefunden())); ok("Geld", g.state.money - geld == 30 * 20 + 500, str(g.state.money - geld)); ok("Chaos frei", m.chaos_liste().all(func(c: Dictionary) -> bool: return c.frei)); takt(60); ok("nicht doppelt", m.kerzen.gefunden() == 30)
+	ok("Nichts zu finden", m.get("kerzen") == null and not ResourceLoader.exists("res://scripts/missions/kerzen.gd")); m.fach("kerzen").ids = range(12); var l: Array = m.chaos_liste(); ok("Alte Funde zaehlen weiter", l.filter(func(c: Dictionary) -> bool: return c.frei).size() == 2, str(l.map(func(c: Dictionary) -> String: return c.id + ("+" if c.frei else "-"))))
+	for d: Dictionary in m.karte(): if "erze" in str(d.name): ok("Keine Kerze auf der Karte", false, d.name)
+	var alles := root.find_children("*", "Label3D", true, false) + root.find_children("*", "GPUParticles3D", true, false); ok("Keine schwebenden Namen", alles.is_empty(), str(alles.size()))
 func t_chaos() -> void:
 	ok("gesperrt ohne Kerzen", not m.chaos("mond", true)); m.fach("chaos").alle = true; ok("geht an", m.chaos("mond", true) and m.chaos("kraft", true)); p.st.throttle = 1.0; p.st.contact_r = true; takt(30); ok("Mond hebt, Kraft schiebt", p.schub.y > 5.0 and Vector2(p.schub.x, p.schub.z).length() > 3.0, str(p.schub)); frei_alle(); p.schub = Vector3.ZERO; mission("w_30"); takt(30); ok("in Missionen aus", p.schub == Vector3.ZERO); m.abort(); ok("unbekannt", not m.chaos("quatsch", true))
 func t_laden() -> void:
-	mission("z_altstadt"); var alt: Dictionary = JSON.parse_string(JSON.stringify(g.state)); g.state = alt; takt(3); ok("Spielstandwechsel bricht ab", m.current.is_empty() and m.lauf == null); m.fach("kerzen").ids = [1.0, 2.0]; ok("Kerzen aus JSON", m.kerzen.hat(2) and not m.kerzen.hat(3)); g.state.missions = "kaputt"; ok("kaputter Stand", m.kapitel() == 0 and m.list().size() > 28); g.in_menu = true; takt(2); g.in_menu = false; takt(2); ok("Menue und zurueck", m.current.is_empty())
+	mission("z_altstadt"); var alt: Dictionary = JSON.parse_string(JSON.stringify(g.state)); g.state = alt; takt(3); ok("Spielstandwechsel bricht ab", m.current.is_empty() and m.lauf == null); g.state.missions = "kaputt"; ok("kaputter Stand", m.kapitel() == 0 and m.list().size() > 28); g.in_menu = true; takt(2); g.in_menu = false; takt(2); ok("Menue und zurueck", m.current.is_empty())

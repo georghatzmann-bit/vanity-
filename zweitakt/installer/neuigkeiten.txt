@@ -1,0 +1,24 @@
+Archiv der Neuigkeiten: Der Launcher zeigt sie auf der Seite "Neuigkeiten". Die neueste Version steht in VERSION.txt, beim Wechsel wandert ihr Abschnitt hierher. Hinter der Version kann ein Datum stehen, unter der Überschrift "Bild: name.jpg" aus installer/zusatz/.
+
+Neu in 0.2 (Beta-Version, 25.12.2026):
+- Zwei neue Bikes: die E Ride Pro SR fährt mit Akku, die Beta RR 50 hat einen Zweitakter.
+- Am Anfang suchst du dir aus neun Bikes dein eigenes Startmoped aus.
+- Neuer kleiner Launcher: Er lädt das Spiel, hält es aktuell und startet es. Bei Updates kommt nur noch das Neue.
+- Lenkung, Fahrgefühl und Kamera sind komplett überarbeitet.
+- Shift ist die Kupplung: mit Vollgas halten und loslassen, dann kommt das Vorderrad hoch. Shift und S zusammen ist der Stoppie.
+- Das Spiel passt die Grafik von selbst an deinen Rechner an, damit es flüssig läuft.
+- Die Straßen sind frei: Bänke, Blumenkübel, Bäume und eng geparkte Autos stehen nicht mehr in der Fahrspur.
+- Musik, Motor und alles andere lassen sich einzeln leiser machen.
+- Die Werkstatt ist ganz einfach: Teil aussuchen, einmal klicken, fertig. Mit fertigen Paketen baust du alles auf einmal um.
+- Aufträge sind freiwillig, und das Ziel steht auf der Karte.
+- Wer eine Runde erstellt, bestimmt die Regeln für alle: Polizei, Verkehr, Wetter, Tuning und mehr.
+- Deine Freunde fahren auch bei schlechtem Internet weich, ohne zu springen.
+- Die Polizei schaut jetzt auch darauf, wie du fährst. Der Verkehr hält Abstand und hupt nur noch mit Grund.
+
+Neu in 0.1.1 (24.12.2026):
+- Beim Zweirad-Händler sind jetzt alle Mopeds vollständig zu sehen.
+- Zurück auf die Straße (R) und Schnellreise setzen dich nicht mehr in eine Schranke oder einen Zaun.
+- Bergab mit vollem Lenkeinschlag kippt das Moped nicht mehr so leicht um.
+
+Neu in 0.1 (24.12.2026):
+- Die erste Testversion von Heimsheim zum Ausprobieren.

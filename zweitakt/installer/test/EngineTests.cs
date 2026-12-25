@@ -88,7 +88,7 @@ namespace ZweitaktSetup.Test
         [Fact]
         public void Manifest_FehltDauerhaft()
         {
-            using var u = new Umfeld(); u.S.Antwort = (n, k) => 404; var e = Assert.IsType<SetupFehler>(Assert.Throws<AggregateException>(() => u.E().Nachsehen(default).Wait()).InnerException); Assert.Equal(Grund.NichtGefunden, e.Grund); Assert.Contains("nicht erreichbar", e.Message);
+            using var u = new Umfeld(); u.S.Antwort = (n, k) => 404; var e = Assert.IsType<SetupFehler>(Assert.Throws<AggregateException>(() => u.E().Nachsehen(default).Wait()).InnerException); Assert.Equal(Grund.NichtGefunden, e.Grund); Assert.Contains("hochgeladen", e.Message); Assert.Contains("von selbst", e.Rat);
         }
 
         [Fact]

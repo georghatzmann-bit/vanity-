@@ -2,7 +2,8 @@ shader_type spatial;
 // Digitaltacho: Drehzahlband, km/h, Gang, Tageskilometer. Alles gerechnet, gestochen scharf
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D glyphen : filter_linear_mipmap_anisotropic, repeat_disable;
-uniform int kmh = 0;
+uniform int kmh = 0;                               // Tempo in der eingestellten Einheit
+uniform bool meilen = false;
 uniform int gang = 0;                              // 0 = N
 uniform float drehzahl = 0.0;                      // 0..1
 uniform float warn = 0.0;                          // Schaltblitz
@@ -29,10 +30,10 @@ void fragment() {
 	vec2 p = (UV - 0.5) * vec2(107.0, -63.0); vec2 gx = dFdx(p), gy = dFdy(p); float px = max(length(gx), length(gy)); vec3 c = vec3(0.0); vec3 matt_ = hell * 0.018;
 	#define M(d, s) clamp(-(d) * (s) / px + 0.5, 0.0, 1.0)
 	// km/h
-	int z = clamp(kmh, 0, 199); int e = z % 10, t = (z / 10) % 10, h = z / 100; const float S = 14.6;
+	int z = clamp(kmh, 0, 399); int e = z % 10, t = (z / 10) % 10, h = z / 100; const float S = 14.6;
 	c += matt_ * (M(ziffer((p - vec2(8.0, -5.0)) / S, 8), S) + M(ziffer((p - vec2(-9.5, -5.0)) / S, 8), S));
 	c += hell * M(ziffer((p - vec2(8.0, -5.0)) / S, e), S) + hell * M(ziffer((p - vec2(-9.5, -5.0)) / S, z >= 10 ? t : 10), S) + hell * M(ziffer((p - vec2(-27.0, -5.0)) / S, h > 0 ? h : 10), S);
-	c += hell * 0.55 * (text_(p - vec2(20.2, -16.2), 20, 4.2, gx, gy) + text_(p - vec2(24.0, -16.2), 22, 4.2, gx, gy) + text_(p - vec2(27.6, -16.2), 17, 4.2, gx, gy));
+	c += hell * 0.55 * (text_(p - vec2(18.5, -16.2), meilen ? 22 : 20, 4.2, gx, gy) + text_(p - vec2(22.1, -16.2), meilen ? 25 : 22, 4.2, gx, gy) + text_(p - vec2(25.6, -16.2), 17, 4.2, gx, gy));
 	// Gang im Kasten
 	vec2 g = p - vec2(39.0, -3.5); vec2 q = abs(g) - vec2(8.4, 11.4); float ka = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 2.0; vec3 gf = gang == 0 ? vec3(0.10, 1.0, 0.25) : vec3(1.0, 0.55, 0.08);
 	c += gf * 0.55 * M(abs(ka) - 0.35, 1.0);

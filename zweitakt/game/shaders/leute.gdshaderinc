@@ -3,6 +3,8 @@ uniform sampler2D knochen : filter_nearest, repeat_disable;
 uniform sampler2D farbe : source_color, filter_linear_mipmap_anisotropic;
 instance uniform vec4 gang = vec4(0.0, 0.0, 0.0, 0.5);
 instance uniform vec3 stoff = vec3(1.0);
+instance uniform float schau = 0.0;      // Kopf drehen (Bogenmass, + = links), hals.w = 0 schaltet es aus (Tiere)
+uniform vec4 hals = vec4(0.0);
 global uniform float wetness;
 varying float nass;
 
@@ -25,4 +27,12 @@ void vertex() {
 	if (gang.z > 0.01) m = m * (1.0 - gang.z) + haltung(b, w, gang.y) * gang.z;
 	vec4 p = vec4(VERTEX, 1.0); VERTEX = vec3(dot(m[0], p), dot(m[1], p), dot(m[2], p));
 	NORMAL = normalize(vec3(dot(m[0].xyz, NORMAL), dot(m[1].xyz, NORMAL), dot(m[2].xyz, NORMAL)));
+	if (abs(schau) > 0.004 && hals.w > 0.5) {
+		float a = 0.0; for (int i = 0; i < 4; i++) a += w[i] * (b[i] == 5 ? 1.0 : (b[i] == 4 ? 0.55 : (b[i] == 3 ? 0.12 : 0.0)));
+		if (a > 0.01) {
+			mat4 h = zeile(4, gang.x); vec4 r = vec4(hals.xyz, 1.0); vec2 o = vec2(dot(h[0], r), dot(h[2], r));
+			if (gang.z > 0.01) { h = zeile(4, gang.y); o = mix(o, vec2(dot(h[0], r), dot(h[2], r)), gang.z); }
+			a *= schau; float c = cos(a), s = sin(a); mat2 d = mat2(vec2(c, -s), vec2(s, c)); VERTEX.xz = o + d * (VERTEX.xz - o); NORMAL.xz = d * NORMAL.xz;
+		}
+	}
 }

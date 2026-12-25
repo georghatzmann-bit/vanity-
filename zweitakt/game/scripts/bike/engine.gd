@@ -37,6 +37,7 @@ extends RefCounted
 const DEF := {
 	# Motor
 	antrieb = "benzin", nm = 0.0, kw = 0.0, kw_dauer = 0.0, akku_wh = 0.0, v_grenze = 0.0,      # elektro (elektro.gd): Moment am Motor, Spitzen- und Dauerleistung, Akku, Tempogrenze in km/h (0 = keine)
+	kw_akku = 999.0, kw_ctrl = 999.0, kw_motor = 999.0, kwd_motor = 999.0, volt = 72.0, lade_x = 1.0,      # elektro: das schwaechste Glied (Akku, Controller, Motor) bestimmt die Leistung
 	ccm = 50.0, bmep = 6.95, n_port = 5250.0, port_lo = 1.05, port_hi = 0.50, res_n = 5200.0, res_gain = 0.06, res_w = 1600.0, res_loch = 0.0,
 	carb = 16.0, n_zuend = 6900.0, n_welle = 8200.0, nm_welle = 11.0, zuend = 1.0, luft = 1.0, reib = 1.0, leerlauf = 1350.0, schwung = 0.0036,
 	verd = 9.5, hitze = 0.0, kuehl = 1.0, kr_d = 28.0, kr_l = 380.0, kr_heiss = 1.0, kr_konus = 0.0, aus_d = 28.0, aus_kl = 380.0, flammen = 0.0, turbo_x = 0.0, turbo_n = 6500.0, turbo_lag = 0.8,
@@ -50,6 +51,7 @@ const DEF := {
 	# Extras
 	nitro_x = 1.0, nitro_s = 0.0, rakete_n = 0.0, rakete_s = 0.0, duese_n = 0.0, duese_s = 0.0, duese_an = 1.5, sprung_v = 0.0, licht = 1.0, spiegel = 1.0,
 	ab_v = 0.0, ab_h = 0.0,                      # Abtriebsflaeche vorn/hinten in m2 (Bugspoiler, Heckfluegel)
+	schnalz = 1.0,                               # so viel vom Schwung kommt beim Kupplung-Schnalzen hinten an (die Werksdrossel der Beta laesst den Motor im Leerlauf nicht hochdrehen: 0)
 	schraeg = 0.0, schutz = 0.0,                 # mehr Schraeglage (rad) durch Rasten, mehr Schlagfestigkeit (m/s) durch Sturzbuegel
 	laden = 1.0, stil = 0.0, polizei = 0.0,      # Lieferungen auf einmal, Stil-Punkte, Auffaelligkeit 0..1+ (fuer Jobs/Polizei)
 }
@@ -61,7 +63,7 @@ const FREI_X := 1.55
 const FREI_NM := 0.95
 const GAS_WEG := 0.15
 const UMKEHR_T := 2.0
-const SETZT := ["nitro_x", "turbo_x"]            ## enden auf _x, sind aber feste Werte
+const SETZT := ["nitro_x", "turbo_x", "lade_x"]            ## enden auf _x, sind aber feste Werte
 ## Regler ohne Eintrag im Katalog fallen auf diese Mitte zurueck
 const SETUP := {duese = [-3.0, 3.0, 0.0], zuendung = [-4.0, 4.0, 0.0], druck_v = [1.0, 2.6, 1.6], druck_h = [1.2, 3.0, 2.0], feder_v = [-5.0, 5.0, 0.0], feder_h = [-5.0, 5.0, 0.0]}
 const ROHR := 7.686e6                            ## mm * 1/min: Abstimmlaenge = 1700 ft/s x 178 Grad Auslass / Drehzahl
@@ -98,9 +100,19 @@ static func params(cfg: Dictionary) -> Dictionary:
 				if phase == 0 and not add and not mul: p[k] = m[k]
 				elif phase == 1 and add: p[k.left(-2)] = float(p.get(k.left(-2), 0.0)) + float(m[k])
 				elif phase == 2 and mul: p[k.left(-2)] = float(p.get(k.left(-2), 1.0)) * float(m[k])
+	if p.antrieb == "elektro": _strecke(p, float((b.get("base", {}) as Dictionary).get("kw", 25.0)))
 	_setup(p, cfg.get("setup", {}))
 	_abstimmen(p)
 	return p
+
+## Elektro: Akku, Controller und Motor haengen hintereinander. Der schwaechste bremst, aber auch jedes Teil allein bringt etwas. Die Drossel gilt nur fuer ECO und SPORT (dro_kw, dro_v), RACE ist ab Werk frei
+const E_MOTOR := 1.32                    ## so viel mehr haelt der Motor ab Werk aus, als Akku und Controller liefern
+static func _strecke(p: Dictionary, werk: float) -> void:
+	p.dro_v = float(p.v_grenze); p.dro_kw = float(p.kw); p.v_grenze = 0.0
+	var a := float(p.kw_akku) if float(p.kw_akku) < 900.0 else werk; var c := float(p.kw_ctrl) if float(p.kw_ctrl) < 900.0 else werk; var m := float(p.kw_motor) if float(p.kw_motor) < 900.0 else werk * E_MOTOR
+	p.kw = sqrt(minf(minf(a, c), m) * werk * pow(a / werk, 0.35) * pow(c / werk, 0.40) * pow(m / (werk * E_MOTOR), 0.25))
+	p.dro_kw = minf(p.dro_kw, p.kw); p.kw_dauer = minf(minf(float(p.kw_dauer), float(p.kwd_motor)), float(p.kw))
+	p.n_zuend = float(p.n_zuend) * float(p.volt) / 72.0; p.n_welle = maxf(float(p.n_welle), float(p.n_zuend))
 
 ## Feineinstellung aus cfg.setup: kostet nichts, wirkt sofort. Unbekanntes und Unsinn wird ignoriert.
 static func _setup(p: Dictionary, s: Variant) -> void:
@@ -145,7 +157,7 @@ static func bauform(p_: Dictionary, y: float, z: float) -> float: return y / max
 ## Dasselbe wie hebt(), so wie es der Fahrer am Lenker merkt: Er gleicht mit dem Koerper die halbe Bauform aus.
 ## Fahrphysik (bike.gd _kz) und Pruefstand (dyno.gd) nehmen beide diese Zahl: ab GEWICHT_REICHT geht es mit Gas + Gewicht, ab GAS_REICHT mit Gas allein, darunter nur mit Kupplung.
 const GAS_REICHT := 1.02
-const GEWICHT_REICHT := 0.58
+const GEWICHT_REICHT := 0.77
 static func hebt_gefuehlt(p_: Dictionary, x: float, y: float, z: float) -> float: return x / sqrt(clampf(bauform(p_, y, z), 0.6, 1.1))
 
 ## Welche Teile fehlen, damit "id" eingebaut werden darf? Ein hoeherwertiges Teil im selben Slot zaehlt auch. Leer = passt.
@@ -263,8 +275,8 @@ static func hinweise(p: Dictionary) -> Array:
 
 static func _hinweise_e(p: Dictionary) -> Array:
 	var kmh := float(p.n_max) * 0.10471976 / (float(p.gaenge[0]) * float(p.end)) * float(p.rad_h) * 3.6; var o := []
-	if float(p.v_grenze) > 0.0 and float(p.kranz) < 55.0: o.append({art = "warn", text = "Das kleine Kettenrad bringt erst etwas, wenn die Drossel offen ist."})
-	if float(p.v_grenze) <= 0.0: o.append({art = "warn", text = "Offen läuft sie rund %d km/h. Auf der Straße ist das nicht erlaubt." % int(kmh)})
+	if minf(float(p.kw_akku), float(p.kw_ctrl)) < float(p.kw_motor) * 0.95 and float(p.kw_motor) < 900.0: o.append({art = "warn", text = "%s bremst: Der Motor könnte mehr." % ("Der Akku" if float(p.kw_akku) < float(p.kw_ctrl) else "Der Controller" if float(p.kw_ctrl) < float(p.kw_akku) else "Akku und Controller")})
+	o.append({art = "ok", text = "In RACE läuft sie rund %d km/h. SPORT fährt höchstens %d." % [int(kmh), int(float(p.dro_v)) if float(p.dro_v) > 0.0 and float(p.dro_v) < 80.0 else 80]})
 	if o.is_empty(): o.append({art = "ok", text = "Alles passt zusammen. Ein voller Akku reicht rund %d Kilometer." % int(float(p.akku_wh) / 60.0)})
 	return o
 
@@ -290,6 +302,7 @@ var boost := 1.0                     ## Nitro
 var lader := 0.0                     ## Ladedruck 0..1 (Turbo), baut sich mit Verzoegerung auf
 var bremst := 0.0                    ## zusaetzliches Reibmoment (Kolbenklemmer)
 var kick := false                    ## Kickdown: Fahrer zieht am Lenker, also runterschalten
+var schleif := 0.0                   ## 1 = Wheelie: der Fahrer laesst die Kupplung schleifen, der Motor bleibt im Drehzahlband
 var echt := false                    ## Einstellung kupplung_echt (nur ohne Automatik): schalten nur mit gezogener Kupplung, Abwuergen moeglich
 var hilfe := true                    ## Fahrhilfe: kurzes Antippen der Kupplung genuegt
 var knall := 0.0                     ## Schlag beim harten Einkuppeln 0..1, klingt in 0,4 s ab
@@ -351,10 +364,13 @@ func setup(cfg: Dictionary, params_ready := {}) -> void:
 		var q := gears[i + 1] / gears[i]; var n := n_peak
 		while n < float(p.n_max) * 0.97 and tab[mini(int(n / 100.0), 199)] > tab[int(n * q / 100.0)] * q: n += 50.0
 		_hoch[i] = n
-	_j = p.schwung; _kup = p.kupplung_nm; _eta = p.eta; _nmax = float(p.n_max) * 0.10471976; _idle = float(p.leerlauf) * 0.10471976
+	_j = p.schwung; _kup = _kup_neu(); _eta = p.eta; _nmax = float(p.n_max) * 0.10471976; _idle = float(p.leerlauf) * 0.10471976
 	_kette = p.kette_nm; _turbo = p.turbo_x; lader = 0.0; bremst = 0.0
 	gut = 1.0; aussetzer = 0.0; springt = 0.0; schalt_x = 1.0; tot = false; ab = false; hebel_da = true      # heil, bis bike.faktoren() etwas anderes sagt
 	gear = mini(gear, gears.size() - 1); w = _idle; ruhe()
+
+## Mit Werksdrossel (schnalz 0) greift die Kupplung weich: kein Schlag, das Vorderrad bleibt unten
+func _kup_neu() -> float: return p.kupplung_nm if float(p.schnalz) > 0.0 else minf(p.kupplung_nm, nm_peak * 1.25)
 
 ## Alles auf Anfang (Umbau, Versetzen, nach einem Sturz)
 func ruhe() -> void:
@@ -364,7 +380,7 @@ func ruhe() -> void:
 ## Was gerade kaputt ist (Schluessel siehe verschleiss.gd NEUTRAL). Heil = genau die Werte aus setup()
 func verschleiss(f: Dictionary) -> void:
 	gut = f.leistung; aussetzer = f.aussetzer; springt = f.springt; schalt_x = f.schaltzeit; tot = f.an < 0.5; ab = f.antrieb < 0.1; hebel_da = f.hebel > 0.5
-	_kup = p.kupplung_nm; if f.kupplung < 1.0: _kup = minf(_kup, nm_peak * 1.6) * float(f.kupplung)      # verschlissen: rutscht unter Volllast, auch wenn der Motor schwach ist
+	_kup = _kup_neu(); if f.kupplung < 1.0: _kup = minf(_kup, nm_peak * 1.6) * float(f.kupplung)      # verschlissen: rutscht unter Volllast, auch wenn der Motor schwach ist
 	_eta = float(p.eta) * (1.0 - float(f.antrieb_verlust))
 	if aussetzer <= 0.0: fehlt = false
 	if springt <= 0.0: ruck = 0.0
@@ -391,6 +407,17 @@ func hinweis() -> float:
 	if auto or aus or gear == 0 or gear >= gears.size() - 1 or shifting > 0.0 or _zug or throttle < 0.2: return 0.0
 	return smoothstep(n_peak * 0.96, minf(n_peak * 1.09, float(p.n_max) * 0.985), rpm())
 func gezogen() -> bool: return _zug      ## Kupplung ist (noch) getrennt
+
+## Vollgas-Zug am Hinterrad (N) in diesem Gang beim jetzigen Tempo. zug_hebt = was davon das Vorderrad hebt (Elektromotor: mehr). Schaltet die Automatik im Wheelie, haelt der Fahrer das Vorderrad mit Schwung oben
+func zug_hebt(wr: float) -> float: return zug_voll(wr) if shifting <= 0.0 or schleif <= 0.0 else _zug_im(maxi(_next, 1), wr) * 0.9
+func zug_voll(wr: float) -> float: return _zug_im(gear, wr) if shifting <= 0.0 else 0.0
+func _zug_im(i_: int, wr: float) -> float:
+	if i_ < 1 or gear < 1 or aus or tot or ab or not running or _zug: return 0.0
+	var g := gears[i_]; var n := maxf(maxf(wr, 0.0) * g * 9.5492966, n_nm * (lerpf(0.62, 0.92, _biss) if schleif <= 0.0 else 0.92))      # im Wheelie haelt er den Motor mit der Kupplung im Drehzahlband
+	if n > float(p.n_max): return 0.0
+	var x := n * 0.01; var i := clampi(int(x), 0, 198); var t := _mit_lader(p, lerpf(tab[i], tab[i + 1], clampf(x - i, 0.0, 1.0)), lader) * gut * boost
+	t = minf(t, _kup) * g; if t > _kette: t = _kette + (t - _kette) * 0.35
+	return t * _eta / float(p.rad_h) * clampf((float(p.n_max) - n) / (float(p.n_max) * 0.03), 0.0, 1.0)
 
 func ratio() -> float: return gears[gear] if shifting <= 0.0 else 0.0
 
@@ -433,11 +460,13 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 		cap *= 1.0 - clampf(hand * 2.0, 0.0, 1.0)
 		if _dump > 0.0: cap *= lerpf(1.0, KNALL_X, _stark)
 		if hart and not (hilfe and (hold_up or seit_knall < 0.45)): _abwuergen(dt, lock_n, cap)      # Vorderrad oben: die Fahrhilfe laesst die Kupplung schleifen wie bei der normalen, sonst reisst der ganze Motor es ueber den Kipppunkt
-		elif lock_n < maxf(_idle * (1.22 if not slip and _was_on else 1.5), n_nm * 0.10471976 * _biss * (0.62 if not slip and _was_on else 0.72) * clampf(gas * 3.0 - 2.0, 0.0, 1.0)):      # Rad zu langsam fuer eingekuppelt
+		elif lock_n < maxf(_idle * (1.22 if not slip and _was_on else 1.5), n_nm * 0.10471976 * maxf(_biss, 0.8 * schleif) * (0.62 if not slip and _was_on else 0.72) * clampf(gas * 3.0 - 2.0, 0.0, 1.0)):      # Rad zu langsam fuer eingekuppelt
 			var bite := lerpf(_idle * 1.12, n_nm * 0.10471976 * lerpf(0.80, 0.97, _biss), gas)
 			var s := clampf((w - bite * 0.80) / (bite * 0.30), 0.0, 1.0)
 			if _dump > 0.0: s = maxf(s, clampf((w / maxf(_idle * 1.25, n_nm * 0.0545) - 1.0) * 6.0, 0.0, 1.0))      # nach dem Knall faengt der Fahrer die Drehzahl mit der Kupplung ab
-			cap *= s * s if gas > 0.02 or _dump > 0.0 else 0.0
+			if _dump <= 0.0 and gas > 0.02 and (_biss > 0.05 or schleif > 0.0):       # starker Motor: gibt genau so viel weiter, wie er leistet. Sonst schnappt die Kupplung zu, wuergt ihn und das Moped hoppelt
+				var i := clampi(int(w * 0.095492966), 0, 199); cap = clampf(tab[i] * gut * boost * gas + _j * (w - bite) / 0.07, 0.0, cap)
+			else: cap *= s * s if gas > 0.02 or _dump > 0.0 else 0.0
 		if tot and absf(lock_n) < _idle * 2.6: cap = 0.0                      # toter Motor: beim Schieben ist ausgekuppelt
 	clutch_cap = cap; _was_on = cap > _kup * 0.6
 	clutch_pos = clampf(maxf(hand, 1.0 - cap / _kup), 0.0, 1.0)

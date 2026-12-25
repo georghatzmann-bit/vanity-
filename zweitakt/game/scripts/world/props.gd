@@ -97,7 +97,7 @@ func build(_world) -> void:
 		for q in range(0, o.zellen.size(), 3): o.nach[o.zellen[q]] = q
 		var sch := float(o.meta.get("schatten", 0))
 		for l in 4:
-			var netz: Mesh = ms.get("%s_%d" % [t, l]) if l < 3 else (o.mesh[2] if o.mesh[2] else o.mesh[1])
+			var netz: Mesh = ms.get("%s_%d" % [t, l]) if l < 3 else (o.mesh[2] if o.mesh[2] and not _durchsichtig(o.mesh[2]) else o.mesh[1])
 			o.mesh.append(netz); var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
 			if netz: RenderingServer.multimesh_set_mesh(rid, netz.get_rid())
 			RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if l == 3 else (RenderingServer.SHADOW_CASTING_SETTING_ON if l == 0 and sch > 0.0 else RenderingServer.SHADOW_CASTING_SETTING_OFF))
@@ -132,6 +132,8 @@ func _bestuecken(m: Mesh) -> Mesh:
 		var n := m.surface_get_material(s).resource_name if m.surface_get_material(s) else "main"
 		m.surface_set_material(s, _mat[{main = "pbr", schild = "schild", namen = "namen", netz = "netz", glas = "glas"}.get(n, "pbr")])
 	return m
+## Ueberblendete Netze werfen keinen Schatten: Dann nimmt der Schatten das Modell eine Stufe naeher
+func _durchsichtig(m: Mesh) -> bool: return range(m.get_surface_count()).any(func(s: int) -> bool: return m.surface_get_material(s) == _mat.netz)
 func _param(n: String, v: Variant) -> void:
 	for k in ["pbr", "schild", "namen"]: _mat[k].set_shader_parameter(n, v)
 
@@ -207,7 +209,7 @@ func _grafik(p: String) -> void:
 		if o.name.begins_with("lamp_"): o.r[2] = maxf(o.r[2], 500.0)
 	_cam_alt = Vector3(1e9, 0, 0); _lichter_bauen()
 	if _vol: _vol.visible = _preset != "niedrig" and _nacht > .01; _vol.material_override.set_shader_parameter("fern", {mittel = 240.0, hoch = 380.0, ultra = 560.0}.get(_preset, 240.0))
-func _wetter(k: String) -> void: _nass = {regen = 1.0, gewitter = 1.0, nebel = .25}.get(k, 0.0); _param("naesse", _nass); _zeit(_hour)
+func _wetter(k: String) -> void: _nass = {regen = 1.0, gewitter = 1.0, nebel = .25}.get(k, 0.0); _param("naesse", _nass); _mat.netz.set_shader_parameter("naesse", _nass); _zeit(_hour)
 func _zeit(h: float) -> void:
 	_hour = fposmod(h, 24.0); var n := maxf(1.0 - smoothstep(5.6, 6.6, _hour), smoothstep(19.4, 20.3, _hour)); _nacht = maxf(n, .75 if _nass >= 1.0 and (_hour < 8.5 or _hour > 17.0) else 0.0); _param("nacht", _nacht)
 	if _glow: _glow.material_override.set_shader_parameter("nacht", _nacht); _vol.material_override.set_shader_parameter("nacht", _nacht); _glow.visible = _nacht > .01; _vol.visible = _nacht > .01 and _preset != "niedrig"

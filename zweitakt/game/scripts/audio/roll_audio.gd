@@ -38,7 +38,7 @@ func lv(n: String, target: float, pitch: float, dt: float, up := 14.0, down := 9
 
 func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	var spd := absf(st.speed); var vel: Vector3 = st.velocity
-	if dist > 140.0:
+	if dist > (140.0 if own else 80.0):
 		for n in _p: if _p[n].playing: _p[n].stop(); _v[n] = 0.0
 		return
 	# --- Rollen je Belag
@@ -77,8 +77,8 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 		var w := clampf((vel.length() - 5.0) / 27.0, 0.0, 1.35); w = w * w * (.80 if Raum.helm > .5 else (.42 if dist > 1.9 else .50)); _wv = lerpf(_wv, w, 1.0 - exp(-dt * 5.0))
 		if _wind == null: _wind = AudioStreamPlayer.new(); _wind.stream = Sfx.stream("fahrtwind"); _wind.bus = &"Umgebung"; add_child(_wind)
 		if _wv > .004:
-			if not _wind.playing and _wind.stream: _wind.play()
-			_wind.volume_db = linear_to_db(_wv) - 4.5; _wind.pitch_scale = .75 + clampf(vel.length() / 40.0, 0.0, 1.0) * .55
+			Sfx.pegel(_wind, linear_to_db(_wv) - 4.5); if not _wind.playing and _wind.stream: _wind.play()
+			_wind.pitch_scale = .75 + clampf(vel.length() / 40.0, 0.0, 1.0) * .55
 		elif _wind.playing: _wind.stop()
 	# --- Landung und harte Kanten
 	_cd -= dt; var df: float = (st.susp_f - _sf) / dt; var dr: float = (st.susp_r - _sr) / dt; _sf = st.susp_f; _sr = st.susp_r

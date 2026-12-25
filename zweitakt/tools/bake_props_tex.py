@@ -2,7 +2,7 @@
 """Kleinkram-Materialien: baut die drei Textur-Felder (Albedo/Normal/ORM, 4x4 Lagen a 1024 px) fuer game/shaders/prop_pbr.gdshader.
 Quellen: polyhaven.com + ambientcg.com (CC0) + eigene prozedurale Lagen. Ergebnis: game/assets/models/kleinkram/prop_{alb,nor,orm}.png
 Albedo ist auf mittlere lineare Helligkeit 0.5 normiert; der Shader rechnet Albedo*2*Farbton -> der Farbton im Modell ist die echte Farbe."""
-import os,io,sys,json,zipfile,urllib.request
+import os,io,sys,json,math,zipfile,urllib.request
 import numpy as np,cv2
 from scipy import ndimage as nd
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=R+'/game/assets/models/kleinkram/'
@@ -118,12 +118,12 @@ slices/vertical=4
         if not os.path.exists(f+'.import'):open(f+'.import','w').write(imp)
     cv2.imwrite(C+'kontakt.jpg',np.concatenate([cv2.resize(D[:,:,::-1],(1024,1024),interpolation=cv2.INTER_AREA) for D in(A,B,O)],1))
 def netz():
-    """4 Lagen 1024 px = 1 m: Maschendraht 50 mm, Doppelstabmatte 50x200, Staebe 120 mm, Ballnetz. R = Deckung, G/B = Normale"""
-    S=2;K=N*S;out=np.zeros((N*2,N*2,3),np.uint8)
+    """6 Lagen 1024 px = 1 m: Maschendraht 50 mm, Doppelstabmatte 50x200, Staebe 120 mm, Ballnetz, Lattenzaun, Jaegerzaun. R = Deckung, G/B = Normale"""
+    S=2;K=N*S;out=np.zeros((N*3,N*2,3),np.uint8)
     yy,xx=np.mgrid[0:K,0:K].astype(np.float32)/K
-    def fertig(d,r,i):
+    def fertig(d,r,i,maske=None):
         # d = Abstand zur Drahtmitte in m, r = Radius
-        cov=np.clip((r-d)*K+.5,0,1);h=np.sqrt(np.clip(r*r-d*d,0,None));gx=(np.roll(h,-1,1)-np.roll(h,1,1))*K*.5;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*K*.5;l=np.sqrt(gx**2+gy**2+1)
+        cov=np.clip((r-d)*K+.5,0,1)*(1 if maske is None else maske);h=np.sqrt(np.clip(r*r-d*d,0,None));gx=(np.roll(h,-1,1)-np.roll(h,1,1))*K*.5;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*K*.5;l=np.sqrt(gx**2+gy**2+1)
         im=np.dstack([cov,-gx/l*.5+.5,gy/l*.5+.5]);im=cv2.resize(im,(N,N),interpolation=cv2.INTER_AREA);y,x=i//2*N,i%2*N;out[y:y+N,x:x+N]=np.clip(im*255+.5,0,255).astype(np.uint8)
     def masche(p,r,i):
         # Zickzackdraehte, die sich verhaken
@@ -132,7 +132,12 @@ def netz():
     v=np.abs((xx*20)%1-.5)/20;h=np.minimum(np.abs((yy*5)%1-.5)/5-.0045,1);h=np.abs(h);fertig(np.minimum(v,h),.0033,1)
     fertig(np.abs((xx*8)%1-.5)/8,.0068,2)
     q=1/9.;a=np.abs((xx*9)%1-.5)/9;b=np.abs((yy*9)%1-.5)/9;fertig(np.minimum(a,b),.0028,3)
+    # Holzzaeune fuer die Ferne: Hoehe z = 1 - yy (Boden unten), Masse wie blender/kleinkram_modelle.py
+    z=1-yy;band=lambda m_,h_:np.abs(z-m_)<h_;x=(xx*8)%1
+    im=np.zeros((K,K,3),np.float32)+.5;im[:,:,0]=((np.abs(x-.5)/8<.0425)&(z>.05)&(z<.96))|(((band(.26,.0375))|(band(.74,.0375))));out[N*2:,:N]=np.clip(cv2.resize(im,(N,N),interpolation=cv2.INTER_AREA)*255+.5,0,255).astype(np.uint8)
+    u=xx*7;q=.8*(z-.46)*6.8;f=2.5/17/math.hypot(1,.8);d=np.minimum(np.abs((u-q+.5)%1-.5),np.abs((u+q+.5)%1-.5))*f;h=np.minimum(np.abs(z-.24),np.abs(z-.66))-.009
+    fertig(np.minimum(np.where((z>.06)&(z<.86),d,1),np.clip(h,0,1)),.019,5)
     f=OUT+'prop_netz.png';cv2.imwrite(f,out[:,:,::-1]);print(f,os.path.getsize(f)//1024,'KB')
-    if not os.path.exists(f+'.import'):open(f+'.import','w').write(open(OUT+'prop_alb.jpg.import').read().replace('prop_alb.jpg','prop_netz.png').replace('horizontal=4','horizontal=2').replace('vertical=4','vertical=2'))
+    if not os.path.exists(f+'.import'):open(f+'.import','w').write(open(OUT+'prop_alb.jpg.import').read().replace('prop_alb.jpg','prop_netz.png').replace('horizontal=4','horizontal=2').replace('vertical=4','vertical=3'))
 if '--netz' not in sys.argv:main()
 netz()

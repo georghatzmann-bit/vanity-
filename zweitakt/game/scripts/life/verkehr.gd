@@ -40,18 +40,35 @@ class Wagen extends RefCounted:
 	var ueber := false; var nass := 1.0; var bild := 0
 	var grund := -1; var grund_art := 0                                                       ## auf wen er wartet (nr; -1 niemand, -2 Moped/Streife/Fussgaenger) und warum: 1 Vordermann, 2 Vorfahrt, 3 kein Platz dahinter, 4 Engstelle
 	var vorgel := 0.0; var laesst := -1; var runde := 0; var weich := 0.0; var bitte_t := -99.0; var bitte_zu := 0.0; var nerv := 0.0; var stand := 0.0                    ## Vortritt bekommen (s) · wen er gerade vorlaesst · wie lange das Moped ihn schon aufhaelt · wie lange er steht
-	var takt := .1; var uhr := 0.0; var faellig := 0.0; var xa := Transform3D(); var ta := 0.0       ## eigener Takt: zuletzt gerechnet, naechstes Mal faellig; das Bild gleitet von xa (Zeit ta) nach xf (Zeit faellig)
+	var takt := .1; var uhr := 0.0; var faellig := 0.0                                        ## eigener Takt: zuletzt gerechnet, naechstes Mal faellig
+	# Bild: die letzten gerechneten Lagen mit ihrer Uhrzeit. Gezeigt wird der Wagen, wo er vor `verzug` Sekunden war; der Verzug aendert sich nur langsam,
+	# so faehrt das Bild auch dann gleichmaessig weiter, wenn der Takt wechselt (sonst ruckt es bei jeder Rechnung und an jeder Taktgrenze).
+	var bt := PackedFloat64Array(); var bx: Array[Transform3D] = []; var ba: Array[Transform3D] = []; var va := .1; var vz := .1; var vt := 0.0
+	var ferne: MeshInstance3D = null; var stufe := -1; var fbits := -1                       ## Bild ab 34 m (ein Knoten je Wagen, zwei Stufen)
 	var zelle := Vector2i(99999, 0); var nahe: Array[Wagen] = []; var nahe_t := -1.0; var tot := false; var mab := 999.0      ## Raster, Nachbarn, Abstand zum Moped
-	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase) · setzt zurueck (m)
+	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var schraeg := 0.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase, schraeg = Winkel dazwischen) · setzt zurueck (m)
 	func teil() -> int: return pfad[pi]
-	func pose(t: float) -> Transform3D: return xa.interpolate_with(xf, clampf((t - ta) / maxf(faellig - ta, .001), 0.0, 1.35))
-	func pose_anh(t: float) -> Transform3D: return anh.xa.interpolate_with(anh.xf, clampf((t - ta) / maxf(faellig - ta, .001), 0.0, 1.35))
+	func verzug(t: float) -> float: return move_toward(va, vz, maxf(t - vt, 0.0) * .15)
+	func _spur(l: Array[Transform3D], t: float) -> Transform3D:
+		var k := bt.size() - 2
+		if k < 0: return l[0]
+		var z := t - verzug(t)
+		while k > 0 and bt[k] > z: k -= 1
+		return l[k].interpolate_with(l[k + 1], clampf((z - bt[k]) / maxf(bt[k + 1] - bt[k], .001), 0.0, 1.35))
+	func pose(t: float) -> Transform3D: return _spur(bx, t)
+	func pose_anh(t: float) -> Transform3D: return _spur(ba, t)
+	## Neue Lage merken; t = Uhrzeit, dtp = Rechenschritt. Danach steht in takt, wann wieder gerechnet wird.
+	func merken(t: float, dtp: float, wunsch: float) -> void:
+		va = verzug(t - dtp); vt = t - dtp; vz = wunsch + dtp * 1.25; takt = clampf(va - dtp * 1.25, .05, wunsch)
+		while bt.size() > 2 and bt[1] < t - va - dtp * 2.0:
+			bt.remove_at(0); bx.pop_front(); if anh: ba.pop_front()
+		bt.append(t); bx.append(xf); if anh: ba.append(anh.xf)
 ## Ein Zweirad, auf das alle aufpassen: der Spieler oder ein Mitspieler
 class Rad extends RefCounted:
 	var knoten: Node3D = null; var q := Vector2.ZERO; var ve := Vector2.ZERO; var h := Vector2(0, -1); var y := 0.0; var tempo := 0.0
 	var sturz := false; var sturz_t := -99.0; var wild := 0.0; var steht := 0.0; var reihe := false; var wege := {}; var spur := -1; var letzte := -1; var letzte_t := -9.0; var s := 0.0; var ab := 0.0; var auf_linie := false; var falsch := 0.0; var dreh := 0.0; var gegen_t := 0.0; var vorfahrt_t := -99.0; var ich := false; var zuletzt := -1.0
 class Anhang extends RefCounted:
-	var art := ""; var info := {}; var vorn := 1.6; var achse := 8.7; var q := Vector2.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var xa := Transform3D(); var nah: Node3D = null; var koerper: AnimatableBody3D = null; var breit := 2.5
+	var art := ""; var info := {}; var vorn := 1.6; var achse := 8.7; var q := Vector2.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var nah: Node3D = null; var ferne: MeshInstance3D = null; var stufe := -1; var fbits := -1; var koerper: AnimatableBody3D = null; var breit := 2.5
 
 var netz: Netz
 var nz := VNetz.new()
@@ -70,7 +87,7 @@ var bilder := true
 signal treffer(w: Wagen, staerke: float)
 const VORRAT := {kompakt = 3, kombi = 3, klein = 2, suv = 2, limo = 2, transporter = 2, oldie = 1, bus = 1, traktor = 1}
 signal vorfall(art: String, w: Wagen)          ## "vorfahrt" | "entgegen" | "blockiert" | "ramm" | "rot" (ohne Wagen): was das Moped einem Wagen angetan hat (die Streife hoert mit)
-var _nr := 0; var _mm := {}; var _pool := {}; var _kpool := {}; var _rng := RandomNumberGenerator.new(); var _gibt := PackedByteArray(); var _zip: Array = []; var _amp_s := PackedFloat32Array(); var _amp_i := PackedInt32Array()
+var _nr := 0; var _fpool: Array[MeshInstance3D] = []; var _pool := {}; var _kpool := {}; var _rng := RandomNumberGenerator.new(); var _gibt := PackedByteArray(); var _zip: Array = []; var _amp_s := PackedFloat32Array(); var _amp_i := PackedInt32Array()
 var _a8: PackedInt32Array = []; var _a8_mitte := PackedVector2Array(); var _t := 0.0; var _nach_t := 0.0; var _sp_t := 0.0; var _erst := true; var _kam := Vector3.ZERO; var _ton: Array = []; var _ton_t := 0.0; var _bild := 0; var _licht_t := 0.0
 var _busse: Array[Wagen] = []; var _gaeste: Array = []; var _bitte := {}; var _loes_t := 0.0; var _gassen := {}; var _lange: Array[Wagen] = []
 var raeder: Array[Rad] = []; var _ich := Rad.new(); var _raster := {}; var _hupe_bis := 0.0; var _um_mich: Array[Wagen] = []; var _um_t := 0.0; var _dtp := 1.0 / 60.0; var _fern_bild := 0; var _ist_bahn := PackedByteArray(); var _hind_t := 0.0; var _andere: Array[Node] = []
@@ -94,16 +111,11 @@ func setup(n: Netz) -> void:
 				elif f[5] == 1.0: _gibt[i] = 1
 			_zip[i] = zi
 	if not bilder: return
-	for art: String in ["klein", "kompakt", "kombi", "suv", "limo", "transporter", "oldie", "zugmaschine", "auflieger", "bus", "traktor", "anhaenger"]:
-		var m := Kat.viele(art)
-		if m.is_empty(): continue
-		var e := {}
-		for k: String in ["k1", "k2"]:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m.get(k); mm.instance_count = HOECHSTENS + 4; mm.visible_instance_count = 0; mm.custom_aabb = AABB(Vector3(-2500, -200, -2500), Vector3(5000, 900, 5000))
-			var q := MultiMeshInstance3D.new(); q.multimesh = mm; q.name = art + "_" + k; q.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if k == "k1" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; add_child(q); e[k] = mm
-		_mm[art] = [e.k1, e.k2, 0, 0]
 	# Nahe Modelle schon beim Laden bauen: im Spiel gaebe jedes neue einen kleinen Ruckler
-	for art: String in VORRAT: var l: Array = []; for i in int(VORRAT[art]): l.append(_pool_holen(art)); for f: Node3D in l: _pool_zurueck(f)
+	for art: String in VORRAT:                   # Achtung, nicht in eine Zeile: die zweite Schleife lief sonst IN der ersten, derselbe Wagen lag mehrfach im Vorrat und zwei Autos teilten sich ein Bild (eins war unsichtbar)
+		var l: Array = []
+		for i in int(VORRAT[art]): l.append(_pool_holen(art))
+		for f: Node3D in l: _pool_zurueck(f)
 
 # ================================================================ Wagen anlegen und entfernen
 func setze(art: String, teil: int, s: float, opt := {}) -> Wagen:
@@ -125,8 +137,9 @@ func setze(art: String, teil: int, s: float, opt := {}) -> Wagen:
 		if not x.info.is_empty():
 			var ac: Array = x.info.achsen; x.vorn = float(i.get("sattel", i.get("haken", 2.0))); x.achse = (float(ac[0]) + float(ac[-1])) * .5; x.breit = x.info.B; w.anh = x; w.hinten = x.vorn + float(x.info.heck)
 	auf[w.teil()].append(w); wagen.append(w); _verlaengern(w); _melden(w); w.v = float(opt.get("v", minf(netz.tempo(w.teil(), s) * w.stil, w.vmax))); w.bits = 256; statistik.gesetzt += 1; w.uhr = _t; w.takt = .1; w.faellig = _t + _rng.randf() * .1
-	_stellen(w, 0.0, true); w.xa = w.xf; w.ta = _t
-	if w.anh: w.anh.xa = w.anh.xf
+	_stellen(w, 0.0, true); w.vz = w.takt + _dtp * 1.25; w.va = w.vz; w.vt = _t
+	w.bt = [_t - .5, _t]; w.bx = [Transform3D(w.xf.basis, w.xf.origin + w.xf.basis.z * w.v * .5), w.xf]            # faehrt vom ersten Bild an
+	if w.anh: w.ba = [Transform3D(w.anh.xf.basis, w.anh.xf.origin + w.anh.xf.basis.z * w.v * .5), w.anh.xf]
 	return w
 
 ## Wagen auf fester Strecke fahren lassen (Missionen, Begleitfahrzeuge). opt: tempo m/s, farbe, kz, ab (Meter), kreis
@@ -230,14 +243,12 @@ func _wagen_schritt(w: Wagen, dt: float) -> void:
 	var qe := w.ausw if w.ausw_t > 0.0 else w.vers_z; if w.mab < 9.0 and w.quer_v != 0.0 and _seite_zu(w): w.quer_v = 0.0; qe = w.vers
 	var qd := w.quer_v * dt; w.vers = qe if absf(qe - w.vers) < absf(qd) and signf(qd) == signf(qe - w.vers) else w.vers + qd
 	w.stand = w.stand + dt if w.v < .3 and w.halt_t <= 0.0 else 0.0
-	# Bild: von da, wo er gerade zu sehen ist, bis zur neuen Stelle gleiten
-	w.xa = w.pose(_t); if w.anh: w.anh.xa = w.pose_anh(_t)
-	w.ta = _t; _stellen(w, dt); var z := Vector2i(floori(w.p.x / ZELLE), floori(w.p.z / ZELLE))
+	_stellen(w, dt); var z := Vector2i(floori(w.p.x / ZELLE), floori(w.p.z / ZELLE))
 	if z != w.zelle:
 		if _raster.has(w.zelle): _raster[w.zelle].erase(w)
 		w.zelle = z; if not _raster.has(z): _raster[z] = []
 		_raster[z].append(w)
-	var ab := minf(w.ab, w.mab); w.takt = .07 if w.mab < 45.0 else (.11 if ab < 90.0 else (.17 if ab < 160.0 else (.28 if ab < 280.0 else .42))); w.faellig = maxf(w.faellig + w.takt, _t + w.takt * .5)
+	var ab := minf(w.ab, w.mab); w.merken(_t, _dtp, .07 if w.mab < 45.0 else (.11 if ab < 90.0 else (.17 if ab < 160.0 else (.28 if ab < 280.0 else .42)))); w.faellig = _t + w.takt - _dtp * .3
 
 ## Wagen in der Naehe (etwa 50 m), aus dem Raster, ein paarmal je Sekunde aufgefrischt
 func _nachbarn(w: Wagen) -> Array[Wagen]:
@@ -869,7 +880,7 @@ func _vorbei(w: Wagen, y: float, quer: float, luft: float, laengs: float, rad: f
 func _wache(w: Wagen, r: Rad, dt: float, look: float) -> float:
 	var p2 := Vector2(w.p.x, w.p.z); var q := r.q - p2; var weit := look + 16.0
 	if q.length_squared() > weit * weit or absf(r.y - w.p.y) > 4.0: return 99.0
-	var fh := w.fh; var re := Vector2(-fh.y, fh.x); var vor := q.dot(fh); var halb := w.breit * .5; var rad := .95 if r.sturz else .42; var lang := .95
+	var fh := w.fh; var re := Vector2(-fh.y, fh.x); var vor := q.dot(fh); var halb := w.breit * .5; var laengs_ := absf(r.h.dot(fh)); var rad := .95 if r.sturz else maxf(.42, .10 + .32 * laengs_ + .95 * sqrt(maxf(0.0, 1.0 - laengs_ * laengs_))); var lang := .95      # steht es quer oder driftet es, ist es so breit wie es lang ist
 	if vor < -w.hinten - 1.5 and not w.ueber: return 99.0                                           # hinter mir
 	var x := vor; var y := q.dot(re) + w.vers; var vl := r.ve.dot(fh); var vq := r.ve.dot(re); var weg_ := false
 	if vor > w.bug - .5:
@@ -1023,8 +1034,10 @@ func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 	var vo := _auf(w, w.rs); var hi := _auf(w, -w.rs); var f := vo - hi
 	if f.length_squared() < .01: f = Vector3(w.h.x, 0, w.h.y)
 	f = f.normalized(); var h2 := Vector2(f.x, f.z).normalized(); var alt := w.h; w.fh = h2
-	if absf(w.vers) > .01:
-		var r2 := Vector3(-h2.y, 0, h2.x); vo += r2 * w.vers; hi += r2 * w.vers; h2 = h2.rotated(clampf(w.quer_v / maxf(w.v, 1.0), -.5, .5)); f = Vector3(h2.x * sqrt(1.0 - f.y * f.y), f.y, h2.y * sqrt(1.0 - f.y * f.y))
+	var sz := clampf(w.quer_v / maxf(w.v, 3.0), -.5, .5) * clampf(w.v - .4, 0.0, 1.0); var sm := w.v * dt * (.32 if w.hinten < 6.0 else .16)          # Seitlich fahren dreht die Nase, aber ruhig und nur, waehrend der Wagen rollt: sonst schlug sie beim Kriechen hin und her
+	w.schraeg += clampf((sz - w.schraeg) * (1.0 - exp(-dt * (10.0 if w.ausw_t > 0.0 else 3.0))), -sm, sm)
+	if absf(w.vers) > .01 or absf(w.schraeg) > .002:
+		var r2 := Vector3(-h2.y, 0, h2.x); vo += r2 * w.vers; hi += r2 * w.vers; h2 = h2.rotated(w.schraeg); f = Vector3(h2.x * sqrt(1.0 - f.y * f.y), f.y, h2.y * sqrt(1.0 - f.y * f.y))
 	w.h = h2; w.p = (vo + hi) * .5; var qn := netz.quer(w.teil(), w.s); var re := Vector3(-h2.y, qn, h2.x).normalized(); var up := re.cross(f).normalized(); w.xf = Transform3D(Basis(f.cross(up), up, -f), w.p); w.ab = w.p.distance_to(kamera)
 	if w.anh:
 		var x := w.anh; var kupp := Vector2(w.p.x, w.p.z) - h2 * x.vorn
@@ -1117,38 +1130,55 @@ func _nachschub() -> void:
 			if w: w.set_meta("runde", r); w.halte = netz.bus.halte; _busse.append(w)
 
 # ================================================================ Darstellung
-func _daten(w: Wagen) -> Color: return Color(w.farbe, w.kz, w.bits, w.zufall)
+## Jeder Wagen hat sein eigenes Bild: nah das volle Modell aus dem Vorrat, weiter weg einen Knoten mit einfacherem Netz. Vorher lagen alle fernen Wagen
+## durchnummeriert in Sammelbildern; rueckte einer auf, hielten FSR und Bewegungsunschaerfe zwei fremde Wagen fuer denselben und verwischten sie.
 func _zeichnen(dt: float) -> void:
-	for e: Array in _mm.values(): e[2] = 0; e[3] = 0
 	var t := _t - _dtp * (1.0 - Engine.get_physics_interpolation_fraction())                       # derselbe Augenblick, in dem auch das Moped gezeichnet wird
 	for w in wagen:
-		var nah := w.ab < R_NAH + (3.0 if w.nah else 0.0)
-		if nah:
-			if w.nah == null: _nah_holen(w)
-			w.nah.transform = w.pose(t); w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(w.v * dt, w.lenk)
+		var x := w.pose(t); var ab := x.origin.distance_to(kamera)
+		if ab < R_NAH + (4.0 if w.nah else 0.0):
+			var neu := w.nah == null
+			if neu: _nah_holen(w)
+			w.nah.transform = x; w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(w.v * dt, w.lenk)
+			if neu: w.nah.versetzt()
+			if w.ferne: w.ferne.visible = false
 		else:
-			if w.nah: _nah_weg(w)
-			if _mm.has(w.art): _reihe(_mm[w.art], w.ab, w.pose(t), _daten(w))
+			if w.nah: _pool_zurueck(w.nah); w.nah = null
+			w.ferne = _fern(w, w, w.art, x, ab)
 		if w.anh:
-			var x := w.anh; var dx := x.xf.origin.distance_to(kamera)
-			if dx < R_NAH + 6.0:
-				if x.nah == null: x.nah = _pool_holen(x.art); x.nah.umfaerben(w.farbe, w.kz, w.zufall)
-				x.nah.transform = w.pose_anh(t); x.nah.bits = w.bits; x.nah.rollen(w.v * dt, 0.0)
+			var y := w.anh; var xy := w.pose_anh(t); var dx := xy.origin.distance_to(kamera)
+			if dx < R_NAH + (8.0 if y.nah else 4.0):
+				var neu := y.nah == null
+				if neu: y.nah = _pool_holen(y.art); y.nah.umfaerben(w.farbe, w.kz, w.zufall)
+				y.nah.transform = xy; y.nah.bits = w.bits; y.nah.rollen(w.v * dt, 0.0)
+				if neu: y.nah.versetzt()
+				if y.ferne: y.ferne.visible = false
 			else:
-				if x.nah: _pool_zurueck(x.nah); x.nah = null
-				if _mm.has(x.art): _reihe(_mm[x.art], dx, w.pose_anh(t), _daten(w))
-	for e: Array in _mm.values():
-		(e[0] as MultiMesh).visible_instance_count = e[2]; (e[1] as MultiMesh).visible_instance_count = e[3]
+				if y.nah: _pool_zurueck(y.nah); y.nah = null
+				y.ferne = _fern(y, w, y.art, xy, dx)
 	if nacht or _licht_t > 0.0:
 		_licht_t -= dt
 		if _licht_t <= 0.0:                                                                  # Scheinwerferlicht nur bei den sechs naechsten
 			_licht_t = .25; var l := wagen.filter(func(x): return x.nah != null); l.sort_custom(func(a, b): return a.ab < b.ab)
 			for i in l.size(): l[i].nah.scheinwerfer(nacht and i < 6)
 			if not nacht: _licht_t = 0.0
-func _reihe(e: Array, ab: float, xf: Transform3D, c: Color) -> void:
-	var k := 0 if ab < R_MITTE else 1; var n: int = e[2 + k]; var mm: MultiMesh = e[k]
-	if n >= mm.instance_count: return
-	mm.set_instance_transform(n, xf); mm.set_instance_custom_data(n, c); e[2 + k] = n + 1
+## Fernes Bild von q (Wagen oder Anhaenger) an x stellen
+func _fern(q: RefCounted, w: Wagen, art: String, x: Transform3D, ab: float) -> MeshInstance3D:
+	var f: MeshInstance3D = q.ferne; var neu := false
+	if f == null:
+		if _fpool.is_empty(): f = MeshInstance3D.new(); f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; f.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; add_child(f)
+		else: f = _fpool.pop_back()
+		q.stufe = -1; q.fbits = -1
+	if not f.visible: f.visible = true; neu = true
+	var k := 0 if ab < R_MITTE + (4.0 if q.stufe == 0 else 0.0) else 1
+	if k != q.stufe:
+		var m := Kat.modell(art); q.stufe = k; f.mesh = m.get("k2" if k else "k1", m.get("k1")); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; neu = true
+	f.transform = x
+	if q.fbits != w.bits: q.fbits = w.bits; f.set_instance_shader_parameter("daten", Vector4(w.farbe, w.kz, w.bits, w.zufall))
+	if neu: RenderingServer.instance_teleport(f.get_instance())                                  # hier neu: nicht als Bewegung verwischen
+	return f
+func _fern_weg(q: RefCounted) -> void:
+	if q.ferne: q.ferne.visible = false; _fpool.append(q.ferne); q.ferne = null
 func _pool_holen(art: String) -> Node3D:
 	var l: Array = _pool.get(art, []); var f: Node3D
 	if l.is_empty(): f = Fz.new(); f.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(f); f.setup(art, 3, 0, .3, true, true)
@@ -1157,6 +1187,7 @@ func _pool_holen(art: String) -> Node3D:
 func _pool_zurueck(f: Node3D) -> void:
 	f.visible = false; f.scheinwerfer(false)
 	if not _pool.has(f.art): _pool[f.art] = []
+	if f in _pool[f.art]: push_error("Wagenbild zweimal im Vorrat: " + str(f.art)); return
 	_pool[f.art].append(f)
 func _nah_holen(w: Wagen) -> void:
 	w.nah = _pool_holen(w.art); w.nah.umfaerben(w.farbe, w.kz, w.zufall); w.nick = 0.0; w.roll = 0.0; w.nick_v = 0.0; w.roll_v = 0.0
@@ -1164,6 +1195,7 @@ func _nah_holen(w: Wagen) -> void:
 func _nah_weg(w: Wagen) -> void:
 	if w.nah: _pool_zurueck(w.nah); w.nah = null
 	if w.anh and w.anh.nah: _pool_zurueck(w.anh.nah); w.anh.nah = null
+	_fern_weg(w); if w.anh: _fern_weg(w.anh)
 
 # ================================================================ Koerper zum Anstossen
 func _kasten(info: Dictionary, art: String) -> AnimatableBody3D:
@@ -1237,8 +1269,12 @@ func _toene(dt: float) -> void:
 	for t: Dictionary in _ton:
 		if t.w == null: continue
 		var w: Wagen = t.w; t.n.position = w.p + Vector3(0, .6, 0); var f := clampf(w.v / 14.0, 0.0, 1.6); var stufe := fposmod(w.v, 7.0) / 7.0
-		if t.m: t.m.pitch_scale = .72 + .22 * f + .34 * stufe * clampf(w.v * .4, 0.0, 1.0); t.m.volume_db = -11.0 + 5.0 * f + (3.0 if w.a_ist > .5 else 0.0)
-		if t.r: t.r.pitch_scale = .7 + .32 * f; t.r.volume_db = -40.0 + 34.0 * clampf(f, 0.0, 1.0) + naesse * 4.0
+		if t.m: _stell(t.m, .72 + .22 * f + .34 * stufe * clampf(w.v * .4, 0.0, 1.0), -11.0 + 5.0 * f + (3.0 if w.a_ist > .5 else 0.0))
+		if t.r: _stell(t.r, .7 + .32 * f, -40.0 + 34.0 * clampf(f, 0.0, 1.0) + naesse * 4.0)
+## Nur nachstellen, was man hoert: jede Aenderung kostet einen Auftrag an den Tonfaden
+func _stell(p: Node, hoehe: float, laut: float) -> void:
+	if absf(p.pitch_scale - hoehe) > .008: p.pitch_scale = hoehe
+	if absf(p.volume_db - laut) >= .2: p.volume_db = laut
 func _still(t: Dictionary) -> void:
 	for k: String in ["m", "r"]: if t[k] and is_instance_valid(t[k]): t[k].queue_free()
 	t.w = null; t.m = null; t.r = null

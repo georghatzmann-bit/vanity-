@@ -5,13 +5,14 @@
   python3 tools/ablage.py --pruefen=dist/ablage [--spiel=dist/app]          liest alles zurueck und vergleicht Pruefsummen
   python3 tools/ablage.py --vergleich=dist/ablage --alt=<aeltere ablage>    wie viel ein Update laedt
 
-Schalter: --alt=ORDNER (aeltere Ablage: gleiche Stuecke werden nicht neu gepackt, am Ende steht die Update-Groesse da)  --neues=VERSION.txt  --kerne=N  --schnell
+Schalter: --alt=ORDNER (aeltere Ablage: gleiche Stuecke werden nicht neu gepackt, am Ende steht die Update-Groesse da)  --neues=VERSION.txt  --archiv=installer/neuigkeiten.txt  --zusatz=installer/zusatz  --kerne=N  --schnell
 
 Ergebnis (Vertrag mit tools/ablegen.sh und installer/setup/Paket.cs):
   <aus>/version/zweitakt-<V>-teilN.bin              Sammeldateien, hoechstens 1900 MB, darin die Stuecke hintereinander; gelesen wird mit HTTP-Range
   <aus>/version/zweitakt-<V>-verzeichnis.json.gz    welche Datei aus welchen Stuecken besteht und wo jedes Stueck liegt
   <aus>/fest/ZWEITAKT-Launcher.exe
-  <aus>/fest/manifest.json                          klein: Version, Neuigkeiten, Pruefsumme des Verzeichnisses und des Launchers
+  <aus>/fest/manifest.json                          klein: Version, Neuigkeiten aller Versionen, Pruefsumme des Verzeichnisses und des Launchers
+  <aus>/fest/*                                      was in installer/zusatz/ liegt: Bilder und Filme, die der Launcher bei Bedarf nachlaedt
 
 Damit ein Update klein bleibt, wird da geschnitten, wo sich Inhalte aendern koennen: in der .pck an den Grenzen der Dateien darin, in grossen Dateien nach Inhalt.
 Gleicher Inhalt gibt so in jeder Version dieselben Stuecke, auch wenn er in der .pck an eine andere Stelle rutscht.
@@ -151,6 +152,9 @@ def pruefen(ordner, spiel=None, kerne=2):
                     if sha(f.read(v["stuecke"][i][0])) != v["stuecke"][i][5]: abbruch("Inhalt anders als im Spiel: " + d["pfad"])
     l = m["launcher"]; p = a.o + "/fest/" + l["name"]
     if os.path.getsize(p) != l["groesse"] or sha_datei(p) != l["sha256"]: abbruch("Launcher passt nicht zur manifest.json")
+    if set(os.listdir(a.o + "/fest")) != {l["name"], "manifest.json"} | {z["name"] for z in m.get("zusatz", [])}: abbruch("In fest/ liegen fremde Dateien oder es fehlt eine")
+    for z in m.get("zusatz", []):
+        if os.path.getsize(a.o + "/fest/" + z["name"]) != z["groesse"] or sha_datei(a.o + "/fest/" + z["name"]) != z["sha256"]: abbruch("Zusatzdatei passt nicht: " + z["name"])
     print("Ablage geprueft: Version %s, %d Dateien, %d Stuecke, alles stimmt (%.0f s)" % (v["version"], len(v["dateien"]), len(v["stuecke"]), time.time() - t))
 
 def vergleich(neu, alt):
@@ -158,16 +162,28 @@ def vergleich(neu, alt):
     print("Update %s -> %s: laedt %.2f MB in %d Stuecken (Spiel ganz: %.1f MB), nimmt %.1f MB vom alten Spiel" % (a.v["version"], n.v["version"], (g + n.m["verzeichnis"]["groesse"]) / 1e6, len(laden), n.m["download"] / 1e6, sum(x[0] for x in n.v["stuecke"] if x[5] in da) / 1e6)); return g
 
 # ---------------------------------------------------------------- Neuigkeiten aus VERSION.txt
-def neuigkeiten(datei, version):
+def abschnitte(datei, version):
+    """Liest "Neu in 0.2.1 (25.12.2026):" mit Punkten "- ..." darunter. Datum und "Bild: name.jpg" (Datei aus installer/zusatz/) sind freiwillig"""
     aus = []; z = open(datei, encoding="utf8").read().splitlines() if os.path.isfile(datei) else []
-    for l in z[1:]:
-        l = l.strip(); k = re.fullmatch(r"Neu in ([0-9.]+[0-9]).*", l)
-        if k: aus.append(dict(version=k.group(1), punkte=[]))
+    for i, l in enumerate(z):
+        l = l.strip(); k = re.fullmatch(r"Neu in ([0-9.]+[0-9])(.*)", l); d = k and re.search(r"(\d{1,2})\.(\d{1,2})\.(20\d\d)", k.group(2)); b = re.fullmatch(r"Bild: *([A-Za-z0-9._-]+)", l)
+        if k: aus.append(dict(version=k.group(1), datum="%s-%02d-%02d" % (d[3], int(d[2]), int(d[1])) if d else "", bild="", punkte=[]))
+        elif b and aus: aus[-1]["bild"] = b.group(1)
         elif l.startswith("- "):
-            if not aus: aus.append(dict(version=version, punkte=[]))
+            if not aus: aus.append(dict(version=version, datum="", bild="", punkte=[]))
             aus[-1]["punkte"].append(l[2:].strip())
         elif l and aus and aus[-1]["punkte"]: aus[-1]["punkte"][-1] += " " + l          # Folgezeile
-    return [x for x in aus if x["punkte"]][:6]
+    return [x for x in aus if x["punkte"]]
+
+def zahl(v): return tuple(int(x) for x in (v.split(".") + ["0", "0", "0"])[:4])
+def neuigkeiten(datei, archiv, version, zusatz):
+    """Alle Versionen, die neueste zuerst: VERSION.txt, dazu das Archiv installer/neuigkeiten.txt. Steht eine Version in beiden, gilt VERSION.txt, Datum und Bild kommen notfalls aus dem Archiv"""
+    alle = {zahl(x["version"]): x for x in abschnitte(archiv, version)}
+    for x in abschnitte(datei, version): y = alle.get(zahl(x["version"]), {}); alle[zahl(x["version"])] = dict(x, datum=x["datum"] or y.get("datum", ""), bild=x["bild"] or y.get("bild", ""))
+    if zahl(version) in alle: x = alle[zahl(version)]; x["datum"] = x["datum"] or time.strftime("%Y-%m-%d", time.gmtime())
+    for x in alle.values():
+        if x["bild"] and x["bild"] not in {z["name"] for z in zusatz}: abbruch("Bild zu den Neuigkeiten fehlt in installer/zusatz: " + x["bild"])
+    return [{k: w for k, w in alle[v].items() if w} for v in sorted(alle, reverse=True)][:40]
 
 def main():
     arg = [a for a in sys.argv[1:] if not a.startswith("--")]; opt = {a[2:].split("=", 1)[0]: (a.split("=", 1) + ["1"])[1] for a in sys.argv[1:] if a.startswith("--")}; kerne = int(opt.get("kerne", os.cpu_count() or 2))
@@ -212,8 +228,13 @@ def main():
     v = dict(format=FORMAT, name=fest["name"], version=version, exe=exe, spielstand=stand, ordner=marke, sammel=sammel, stuecke=stuecke, dateien=liste)
     roh = gzip.compress(json.dumps(v, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0); name = "zweitakt-%s-verzeichnis.json.gz" % version; open(aus + "/version/" + name, "wb").write(roh)
     import shutil; shutil.copyfile(launcher, aus + "/fest/ZWEITAKT-Launcher.exe")
+    zusatz = []; zo = opt.get("zusatz", WURZEL + "/installer/zusatz")          # groessere Bilder und Filme fuer den Launcher, er laedt sie bei Bedarf nach
+    for f in sorted(os.listdir(zo)) if os.path.isdir(zo) else []:
+        if f.startswith("."): continue
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", f) or f in ("manifest.json", "ZWEITAKT-Launcher.exe") or os.path.getsize(zo + "/" + f) > 60 * MB: abbruch("Geht nicht als Zusatzdatei: " + f)
+        shutil.copyfile(zo + "/" + f, aus + "/fest/" + f); zusatz.append(dict(name=f, groesse=os.path.getsize(zo + "/" + f), sha256=sha_datei(zo + "/" + f)))
     m = dict(format=FORMAT, name=fest["name"], version=version, datum=time.strftime("%Y-%m-%d", time.gmtime()), exe=exe, spielstand=stand, ordner=marke, verzeichnis=dict(name=name, groesse=len(roh), sha256=sha(roh)),
-             download=sum(s["groesse"] for s in sammel), entpackt=sum(g for _, g in dateien), launcher=dict(name="ZWEITAKT-Launcher.exe", version=exe_version(launcher) or fest["launcher"], groesse=os.path.getsize(launcher), sha256=sha_datei(launcher)), neu=neuigkeiten(opt.get("neues", WURZEL + "/VERSION.txt"), version))
+             download=sum(s["groesse"] for s in sammel), entpackt=sum(g for _, g in dateien), launcher=dict(name="ZWEITAKT-Launcher.exe", version=exe_version(launcher) or fest["launcher"], groesse=os.path.getsize(launcher), sha256=sha_datei(launcher)), neu=neuigkeiten(opt.get("neues", WURZEL + "/VERSION.txt"), opt.get("archiv", WURZEL + "/installer/neuigkeiten.txt"), version, zusatz), zusatz=zusatz)
     json.dump(m, open(aus + "/fest/manifest.json", "w", encoding="utf8"), ensure_ascii=False, indent=1)
     print("Ablage %s: %.1f MB laden, %.1f MB auf der Platte, %d Stuecke in %d Sammeldateien, Verzeichnis %d KB, %.0f s -> %s" % (version, m["download"] / 1e6, m["entpackt"] / 1e6, len(stuecke), len(sammel), len(roh) // 1000, time.time() - t0, aus))
     pruefen(aus, spiel, kerne)

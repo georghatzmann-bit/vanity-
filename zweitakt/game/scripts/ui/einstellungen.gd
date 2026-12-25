@@ -4,9 +4,9 @@ const Eingabe := preload("res://scripts/core/input_setup.gd")
 ## Werte, die Game.default_settings() noch nicht kennt
 const STANDARD := {fps_grenze = -1, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
-const REITER := ["Grafik", "Ton", "Steuerung", "Spiel", "Anzeige", "Kamera"]
+const REITER := ["Grafik", "Ton", "Steuerung", "Fahren", "Anzeige", "Kamera"]
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
-const HILFEN := [[1.0, "Leicht", "Das Moped hält sich fast von selbst. Du kippst beim Wheelie nicht nach hinten.", "gesicht"], [.6, "Normal", "Das Spiel hilft dir ein bisschen beim Balancieren. Umfallen kannst du trotzdem.", "moped"], [.1, "Profi", "Nichts hilft dir. Mit einem starken Moped und zu viel Gas liegst du hinten drauf.", "pokal"]]
+const HILFEN := [[1.0, "Leicht", "Du kippst beim Wheelie nie nach hinten um. Fehler fängt das Spiel für dich ab.", "gesicht"], [.6, "Normal", "So ist das Spiel gedacht. Du balancierst selbst, und zu viel Gas wirft dich nach hinten.", "moped"], [.1, "Echt", "Nichts hilft dir. Das Vorderrad steigt sofort, und jeder Fehler wirft dich ab.", "pokal"]]
 const TON := [["vol_master", "Gesamt", "Alles zusammen."], ["vol_music", "Musik", "Radio beim Fahren und die Musik im Menü."], ["vol_engine", "Motor", "Dein Moped: Motor, Auspuff und Nitro."], ["vol_umgebung", "Umgebung", "Autos, Wind, Regen, Vögel und Glocken."], ["vol_fx", "Geräusche", "Reifen, Stürze und Funken."], ["vol_stimmen", "Hinweise und Funk", "Töne bei Meldungen, Polizeifunk und Publikum."], ["vol_ui", "Menü", "Klicks in den Menüs."]]
 const GASTGEBER := "Das legt der Gastgeber fest."
 ## Ansichten wie in camera_rig.gd (F1 bis F7)
@@ -57,7 +57,7 @@ static func hilfe_stufe(w: float) -> Array:
 	var b: Array = HILFEN[0]
 	for q: Array in HILFEN: if absf(q[0] - w) < absf(b[0] - w): b = q
 	return b
-## Die drei Karten Leicht, Normal, Profi. In einer Runde darf der Gastgeber die Hilfe begrenzen
+## Die drei Karten Leicht, Normal, Echt. In einer Runde darf der Gastgeber die Hilfe begrenzen
 static func hilfe_karten(tu: Callable) -> Control:
 	var k := B.Karten.new(HILFEN, hilfe_stufe(float(Game.regel("assist")))[0]); k.gewaehlt.connect(tu)
 	for c: Control in k.get_children(): if float(c.wert) > float(Game.regel("assist_max")) + .01: c.sperre(GASTGEBER)
@@ -184,7 +184,7 @@ func _anleitung(r: Node, t: String, l: Array) -> void:
 	var h := B.Glas.new(20); h.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(h); var v := B.spalte(10); h.add_child(v); v.add_child(Stil.label(t, "kopf2"))
 	for q: Array in l: v.add_child(B.Taste.new(q[0], q[1], 30) if q[0] != "" else Stil.label(q[1], "text", Stil.TEXT2, true))
 func _steuerung() -> void:
-	var o := B.reihe(12); _liste.add_child(o); _anleitung(o, "So geht ein Wheelie", [["kupplung", "Halten"], ["gas", "Dazu Vollgas"], ["", "Dann die erste Taste loslassen: Das Vorderrad kommt hoch. Zu weit? Kurz bremsen."]]); _anleitung(o, "So geht ein Stoppie", [["kupplung", "Halten, wenn du rollst"], ["bremse", "Dazu bremsen"], ["", "Das Hinterrad kommt hoch. Loslassen setzt es wieder ab."]])
+	var o := B.reihe(12); _liste.add_child(o); _anleitung(o, "So geht ein Wheelie", [["kupplung", "Antippen: Wheelie-Modus an"], ["gas", "Hebt das Vorderrad"], ["bremse", "Antippen, wenn es zu steil wird"], ["", "Oben hältst du es mit Gas und Loslassen im Wechsel. Noch einmal die erste Taste: wieder runter."]] if Game.elektrisch(str(Game.state.get("current", ""))) else [["kupplung", "Halten"], ["gas", "Dazu Vollgas"], ["", "Dann die erste Taste loslassen: Das Vorderrad kommt hoch. Oben hältst du es mit Gas und Loslassen im Wechsel, zu steil hilft ein Tipp auf die Bremse. In Serie reicht die Kraft nur für einen Hopser."]]); _anleitung(o, "So geht ein Stoppie", [["kupplung", "Halten, wenn du rollst"], ["bremse", "Dazu bremsen"], ["", "Das Hinterrad kommt hoch. Loslassen setzt es wieder ab."]])
 	if "key:Shift" in Game.settings.keys.get("kupplung", Eingabe.DEFAULT.kupplung) + Game.settings.keys.get("gewicht_hinten", Eingabe.DEFAULT.gewicht_hinten):
 		var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 12); _liste.add_child(f); f.add_child(Stil.label("Fragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Umschalt tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion.", "text", Stil.TEXT2, true))
 	var k := B.reihe(8); k.add_child(B.fuell()); for t: String in ["Taste", "Zweite Taste", "Gamepad"]: var l := Stil.label(t, "klein"); l.custom_minimum_size.x = 150; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.add_child(l)

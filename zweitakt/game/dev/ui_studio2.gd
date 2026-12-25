@@ -17,7 +17,7 @@ func _los() -> void:
 	b.ui.meldungen.leeren()
 func _auf(n: String, d := {}) -> Control: await _los(); _grund(n in ["handy", "rathaus", "lobby"]); _s = b.ui.oeffne(n, d); await b.bilder(6); return _s
 func _zu() -> void: b.ui.schliesse_alle(); await b.warte(.4)
-## garage0 Pakete, 1 Motor, 2 Auspuff mit Vorschau, 3 Raeder, 4 Aussehen, 5 Lack, 6 Fuer Profis, 7 Reparieren, 8 Pruefstand, 9 mitten im Einbau
+## garage0 so wie es aufgeht, 1 Motor, 2 Auspuff mit Vorschau, 3 Raeder, 4 Aussehen, 5 Lack, 6 Fuer Profis, 7 Reparieren, 8 Pruefstand, 9 mitten im Einbau
 func _voll(s: Control) -> void:
 	await b.bilder(2); while not s._warte.is_empty(): await process_frame
 	await b.bilder(2)

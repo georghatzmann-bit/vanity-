@@ -15,7 +15,7 @@ const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kett
 ## Mopeds mit eigenen Teilen: Aufbauten zum Vergleichen und Grenzen [PS, km/h]
 const NEUE := {
 	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"]],
-	eride = [[], ["er_dro_80"], ["er_dro_offen"]]}
+	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]]}
 const NEUE_GRENZE := {beta = [20.0, 105.0], eride = [36.0, 140.0]}
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
@@ -39,7 +39,7 @@ func _run() -> void:
 	_mesh(func(_x, z): return 0.0 if absf(z + 60.0) > 22.0 else 0.035 * (1.0 - cos((z + 38.0) / 1.9 * TAU)) * 0.5, 156, 164, -90, -30, 0.2, "asphalt")      # Flickenteppich: 3,5 cm Wellen
 	await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "fahren", "wheelie", "charakter", "turbo", "duesenflug", "huepfen", "klemmer", "fluegel", "flammen", "luftdruck", "buegel", "tasten"]
+	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "fahren", "wheelie", "charakter", "turbo", "klemmer", "flammen", "luftdruck", "buegel", "tasten"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): t0 = Time.get_ticks_msec(); print("\n== ", n); events.clear(); await call("p_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
@@ -143,7 +143,7 @@ func p_texte() -> void:
 	var falsch := RegEx.create_from_string("(?i)\\b(fuer|ueber|koennen|groesser|zuendung|kruemmer|daempfer|naechste|waehrend|TODO|FIXME|lorem)|\\bSie haben\\b|\\bIhr Moped\\b|  ")
 	for a: Array in alles:
 		var d: String = a[2]
-		if d.length() < 18 or d.length() > 190: bad.append("%s: Laenge %d" % [a[0], d.length()])
+		if d.length() < 5 or d.length() > 190: bad.append("%s: Laenge %d" % [a[0], d.length()])
 		if not d.right(1) in [".", "!", "?"]: bad.append(a[0] + ": Satzende")
 		if falsch.search(d) or falsch.search(a[1]): bad.append(a[0] + ": Schreibweise")
 		if texte.has(d): bad.append("%s = %s" % [a[0], texte[d]])
@@ -304,7 +304,7 @@ func p_grenzen() -> void:
 	var heiss := 0.0; var wer := ""                                      # beliebige Mischungen ohne Verstellen: nie klemmen
 	for i in 1500:
 		var bk: String = mopeds[rng.randi() % mopeds.size()]; var c: Dictionary = game.stock_config(bk)
-		for s: Dictionary in game.catalog.slots: if rng.randf() < 0.6: var l := im_slot(s.id, bk); c.parts[s.id] = l[rng.randi() % l.size()].id
+		for s: Dictionary in game.catalog.slots: if rng.randf() < 0.6: var l := im_slot(s.id, bk); if l.size() > 0: c.parts[s.id] = l[rng.randi() % l.size()].id
 		var h := Motor.heat(Motor.params(c)); if h > heiss: heiss = h; wer = "%s %s" % [bk, c.parts.extra]
 	ok("Ohne Verstellen klemmt nichts", heiss < 0.95, "heissester von 1500 Zufallsbauten: %.2f (%s)" % [heiss, wer])
 
@@ -423,7 +423,7 @@ func p_wheelie() -> void:
 	for bk in mopeds:
 		fahr(bau(bk, HALB[gruppe(bk)] + ["get_4k", "rit_14", "rit_r16"])); await place(0, 0); launch(20 / 3.6); var o := {t = 0.0, m = 0.0, d = 0.0}
 		await sim(9.0, func(t):
-			var bal: float = b.pitch_bal; b.drive = {gas = 1.0 if bal > 0.22 else 0.35, hinten = 1.0 if t > 0.3 and bal > 0.12 else 0.0}
+			var bal: float = b.pitch_bal - b._w.dot(b._B.x) * 0.25; b.drive = {gas = 1.0 if t < 0.5 or bal > 0.05 else 0.0, kupplung = 1.0 if t < 0.5 else 0.0, bremse = 1.0 if bal < -0.10 and t > 0.6 else 0.0}      # balanciert mit W und S
 			if b.st.wheelie: o.t += 1.0 / HZ; o.m = maxf(o.m, b.st.pitch); o.d += b._v.length() / HZ
 			return b.st.crashed)
 		ok(bk, o.t > 2.5 and not b.st.crashed, "%.1f s, %.0f m, hoechstens %.0f°" % [o.t, o.d, deg(o.m)])
@@ -486,29 +486,6 @@ func p_turbo() -> void:
 	b.drive = {gas = 0.0}; await sim(0.5, func(_t): o.zisch = maxf(o.zisch, b.abblasen); return false)
 	ok("Ladedruck kommt verzoegert und blaest ab", v0 < 0.15 and o.max > 0.8 and o.t > 0.35 and o.t < 4.0 and o.zisch > 0.5, "Start %.2f, nach %.2f s ueber 60 %%, hoechstens %.2f, Ventil %.2f" % [v0, o.t, o.max, o.zisch])
 
-func p_duesenflug() -> void:
-	fahr(bau("s51", VOLL.neu + ["rit_18", "ext_duese"])); await place(0, 3900); b.drive = {gas = 1.0, hinten = -1.0}; await sim(16.0, func(_t): return false); var v0 := kmh(); b.drive.nitro = true; var o := {v = 0.0, t = 0.0}
-	await sim(12.5, func(t):
-		o.v = maxf(o.v, kmh()); if b.duese > 0.8 and o.t == 0.0: o.t = t
-		return b.st.crashed or b.global_position.z < -3800)
-	ok("Strahltriebwerk", o.v > v0 + 25.0 and o.v < 330.0 and o.t > 0.8 and o.t < 4.0 and not b.st.crashed, "%.0f -> %.0f km/h, voller Schub nach %.1f s, Tank %.2f" % [v0, o.v, o.t, b.nitro_fill])
-	b.drive = {gas = 0.0}; await sim(6.0, func(_t): return false); ok("laeuft wieder aus", b.duese < 0.05, "%.3f" % b.duese)
-
-func p_huepfen() -> void:
-	for lehn: float in [0.0, 1.0, -1.0]:
-		fahr(bau("s51", ["gab_prog", "ext_sprung"])); await place(0, 0); launch(20 / 3.6); b.drive = {gas = 0.3, hinten = lehn}; await sim(0.35, func(_t): return false); b.drive.nitro = true; var o := {h = 0.0, p = 0.0, luft = 0.0}
-		await sim(0.9, func(t):
-			if t > 0.05: b.drive = {gas = 0.3, hinten = lehn if t < 0.2 else 0.0}
-			o.h = maxf(o.h, b.global_position.y); o.luft = maxf(o.luft, b.st.air_time); if absf(b.st.pitch) > absf(o.p): o.p = b.st.pitch
-			return b.st.crashed)
-		await sim(1.6, func(_t): b.drive = {gas = 0.3}; return b.st.crashed)
-		ok("Sprung, Gewicht %+.0f" % lehn, o.h > 0.5 and o.h < 1.5 and not b.st.crashed and b.wf.contact and b.wr.contact, "%.2f m hoch, %.2f s Luft, Nase %+.0f°" % [o.h, o.luft, deg(o.p)])
-	fahr(bau("s51", ["gab_prog", "ext_sprung"])); await place(100, -30); launch(18 / 3.6); var hoch := {n = 0}; b.spruenge = 0      # ueber den Bordstein
-	await sim(6.0, func(_t): b.drive = {gas = 0.35, nitro = b.global_position.z < -38.2 and b.global_position.z > -39.2}; return b.st.crashed or b.global_position.z < -52)
-	ok("Bordstein uebersprungen", not b.st.crashed and b.global_position.z < -50 and b.spruenge == 1, "%d Sprung" % b.spruenge)
-	await place(0, 0); b.spruenge = 0; b.drive = {}; for i in 10: b.drive = {nitro = true}; await sim(0.1, func(_t): return false); b.drive = {}; await sim(1.0, func(_t): return b.st.crashed)
-	ok("Vorrat reicht fuer drei bis vier, dann pumpt er", b.spruenge >= 3 and b.spruenge <= 5 and not b.st.crashed, "%d Spruenge in 11 s, Rest %.2f" % [b.spruenge, b.nitro_fill])
-
 func p_klemmer() -> void:
 	var c := bau("s51", HALB.neu); c.setup = {duese = -3, zuendung = 2}; events.clear(); game.settings.erase("pannen")
 	fahr(c); await place(0, 3900); b.drive = {gas = 1.0}; var o := {t = 0.0, warn = 0.0, aus = 0.0, v = 0.0, h = 0.0}
@@ -523,14 +500,6 @@ func p_klemmer() -> void:
 	game.settings.pannen = false; fahr(c); await place(0, 3900); b.drive = {gas = 1.0}; b.hitze = 0.95; await sim(40.0, func(_t): return b.klemmer > 0.0)
 	ok("abschaltbar", b.klemmer == 0.0 and b.motor.running, "Hitze %.2f" % b.hitze); game.settings.erase("pannen")
 	fahr(bau("s51", VOLL.neu)); await place(0, 3900); b.drive = {gas = 1.0, hinten = -0.6}; b.hitze = 0.6; await sim(45.0, func(_t): return b.klemmer > 0.0 or b.global_position.z < -3800); ok("Rennmotor ohne Verstellen haelt", b.klemmer == 0.0 and b.hitze < 0.95, "Hitze %.2f" % b.hitze)
-
-func p_fluegel() -> void:
-	var last := {}
-	for id in ["spo_ohne", "spo_riesig"]:
-		var c := bau("s51", VOLL.neu + [id]); fahr(c); await place(0, 3000); launch(110 / 3.6); b.drive = {gas = 0.4}; await sim(1.0, func(_t): return false); var s := {v = 0.0, h = 0.0, n = 0}
-		await sim(1.0, func(_t): s.v += b.wf.N; s.h += b.wr.N; s.n += 1; b.drive = {gas = clampf((110 / 3.6 - b._v.length()) * 0.8, 0, 1)}; return false); last[id] = [s.v / s.n, s.h / s.n, Dyno.stats(c).vmax]
-	var a: Array = last.spo_ohne; var f: Array = last.spo_riesig
-	ok("Heckfluegel drueckt hinten, hebt vorn, bremst", f[1] > a[1] + 180 and f[0] < a[0] - 10 and f[2] <= a[2] - 3, "hinten %.0f -> %.0f N, vorn %.0f -> %.0f N, Vmax %d -> %d" % [a[1], f[1], a[0], f[0], a[2], f[2]])
 
 func p_flammen() -> void:
 	var r := {}

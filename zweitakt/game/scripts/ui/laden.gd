@@ -6,11 +6,11 @@ const B := preload("res://scripts/ui/bausteine.gd")
 const Logo := preload("res://scripts/ui/logo.gd")
 const Bild := preload("res://scripts/ui/kartenbild.gd")
 const TIPPS := [
-	["Heimsheim", "Die Stadt ist nach amtlichen Vermessungsdaten gebaut: 3.756 Gebäude, jede Straße, jeder Hügel."], ["Tipp", "Für einen Wheelie nach hinten lehnen und kräftig Gas geben. Kurz bremsen holt das Vorderrad wieder runter."],
+	["Heimsheim", "Die Stadt ist nach amtlichen Vermessungsdaten gebaut: 3.756 Gebäude, jede Straße, jeder Hügel."], ["Tipp", "Beim Wheelie balancierst du mit Gas und Bremse. Kurz vor dem Umkippen hilft nur noch ein Tipp auf die Bremse."],
 	["Heimsheim", "Das Schleglerschloss ist ein Wohnturm aus dem Mittelalter. Er steht mitten in der Altstadt."], ["Tipp", "Die Streife reagiert nur auf das, was sie wirklich sieht. Achte auf das Auge oben rechts."],
 	["Technik", "Zweitakter verbrennen ein Gemisch aus Benzin und Öl, 50 zu 1. Daher kommt der blaue Rauch."], ["Tipp", "Stottert der Motor? Anhalten und die Taste zum Benutzen gedrückt halten. Vieles lässt sich am Straßenrand flicken."],
 	["Technik", "Eine S51 hatte ab Werk 3,7 PS und durfte 60 km/h fahren. Mit deinem Moped wird das anders."], ["Tipp", "Klick auf der Karte auf einen Ort. Dann zeigt dir die Minikarte den Weg."],
-	["Heimsheim", "Unter der hohen Brücke im Norden läuft die Straße durch, oben rauscht die A8."], ["Tipp", "Angemeldet bekommst du bessere Lieferjobs. Ohne Kennzeichen gibt es höhere Einsätze. Beides lohnt sich."],
+	["Heimsheim", "Oben auf der hohen Brücke im Norden fährt die A8."], ["Tipp", "Angemeldet bekommst du bessere Lieferjobs. Ohne Kennzeichen gibt es höhere Einsätze. Beides lohnt sich."],
 	["Technik", "Der Auspuff arbeitet beim Zweitakter mit: Eine Druckwelle schiebt frisches Gemisch zurück in den Zylinder."], ["Tipp", "Eine längere Übersetzung bringt mehr Spitze, eine kürzere mehr Wheelie."],
 	["Technik", "Ein Elektromotor zieht ab dem ersten Meter mit voller Kraft. Einen Leerlauf gibt es nicht."], ["Tipp", "Der Akku der E Ride lädt von selbst: in der Garage, in der Werkstatt, beim Händler und an der Tankstelle."]]
 var logo: Control; var _grund := ColorRect.new(); var _karte := ColorRect.new(); var _brand := ColorRect.new(); var _was: Label; var _pro: Label; var _tk: Label; var _tt: Label; var _unten: Control

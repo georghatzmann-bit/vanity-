@@ -1,0 +1,22 @@
+<UserControl x:Class="ZweitaktSetup.Seiten.Dialoge" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:z="clr-namespace:ZweitaktSetup" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+  <Grid Background="#C206080B" MouseLeftButtonDown="Grund_Down">
+    <Border x:Name="Tafel" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="720" MinWidth="520" Margin="40" CornerRadius="12" Background="#FF141922" BorderBrush="#26FFFFFF" BorderThickness="1" MouseLeftButtonDown="Tafel_Down"><Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+      <Grid><Border x:Name="Strich" Width="6" Height="58" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,36,0,0" Background="{StaticResource Akzent}"><Border.RenderTransform><SkewTransform AngleX="-12"/></Border.RenderTransform></Border>
+        <StackPanel Margin="48,32,36,32">
+          <TextBlock x:Name="Titel" Style="{StaticResource Titel}" FontSize="44" LineHeight="40" TextWrapping="Wrap"/>
+          <TextBlock x:Name="Text" Style="{StaticResource Fliess}" Margin="0,16,0,0"/>
+          <TextBlock x:Name="Rat" Style="{StaticResource Hinweis}" FontSize="14" LineHeight="21" Margin="0,8,0,0"/>
+          <!-- Ordner aussuchen -->
+          <StackPanel x:Name="OrtTeil" Margin="0,18,0,0">
+            <DockPanel><Button x:Name="OrtWahl" DockPanel.Dock="Right" Style="{StaticResource Neben}" Margin="10,0,0,0" Content="Ordner wählen" Click="OrtWahl_Click"/><Border CornerRadius="8" Background="#FF0C1016" BorderBrush="#26FFFFFF" BorderThickness="1" Height="46" Padding="12,0"><TextBox x:Name="Ordner" TextChanged="Ordner_Changed" AutomationProperties.Name="Ordner"/></Border></DockPanel>
+            <Grid Height="6" Margin="2,14,2,0"><Grid.RenderTransform><SkewTransform AngleX="-24"/></Grid.RenderTransform><Border CornerRadius="1" Background="#24FFFFFF"/><Grid x:Name="PlatzReihe"><Grid.ColumnDefinitions><ColumnDefinition x:Name="PBelegt"/><ColumnDefinition x:Name="PSpiel"/><ColumnDefinition x:Name="PFrei"/></Grid.ColumnDefinitions><Border Background="#4DFFFFFF" CornerRadius="1"/><Border x:Name="PlatzFarbe" Grid.Column="1" Background="{StaticResource Akzent}" CornerRadius="1" Margin="2,0"/></Grid></Grid>
+            <TextBlock x:Name="PlatzText" Style="{StaticResource Hinweis}" Margin="0,10,0,0"/>
+            <StackPanel x:Name="Haken" Margin="0,12,0,0"><CheckBox x:Name="Desktop" Content="Symbol auf dem Desktop" IsChecked="True"/><CheckBox x:Name="Startmenue" Content="Eintrag im Startmenü" IsChecked="True"/></StackPanel>
+          </StackPanel>
+          <StackPanel x:Name="Liste" Margin="0,16,0,0"/>
+          <CheckBox x:Name="Frage" Margin="0,16,0,0"/>
+          <WrapPanel x:Name="Knoepfe" Margin="0,24,0,-8"/>
+        </StackPanel></Grid>
+    </Border>
+  </Grid>
+</UserControl>

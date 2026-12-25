@@ -1,5 +1,6 @@
 extends RefCounted
 ## NACHARBEIT am gebackenen Spurnetz, einmal beim Laden (verkehr.gd ruft richten() auf):
+##   - Spitze Ecken in der Fahrlinie zu Boegen runden (rund)
 ##   - Kreisverkehre erkennen (ringe, ring_ein); wer im Kreisel faehrt, hat immer Vorfahrt
 ##   - Fahrlinien von Hauswaenden wegruecken; wo dann nur noch ein Wagen durchpasst, entsteht eine Engstelle (zone)
 ##   - Gabelungen: wie weit zwei Abzweige derselben Spur noch ineinander liegen (gabel)
@@ -26,7 +27,7 @@ func richten(n: Netz) -> void:
 	var z := n.teile.size(); ring_ein.resize(z); ring_ein.fill(-1); ring_von.resize(z); ring_von.fill(-1); gabel.resize(z); hin.resize(z); zone.resize(z)
 	for i in z: zone[i] = []
 	for i in range(n.spuren, z): hin[n.nach[i]].append(i)
-	_waende(n); _ringe(n); _gabeln(n); _buslinie(n); _schwenk(n); _schleifen(n)
+	_knicke(n); _waende(n); _ringe(n); _gabeln(n); _buslinie(n); _schwenk(n); _schleifen(n)
 
 ## Gegenspur zu einer Spur (-1 = keine, z. B. Einbahnstrasse). Wird beim ersten Fragen gesucht und gemerkt.
 var _gegen := {}
@@ -201,6 +202,67 @@ func _schwenk(n: Netz) -> void:
 				var p := n.flach(t, m); for q in weg: if p.distance_squared_to(q) < float(da[c]): frei = (n._n[t] - 1 - m) / n._st[t] + .6; break
 				for q in innen: if p.distance_squared_to(q) < 5.8: frei = maxf(frei, (n._n[t] - 1 - m) / n._st[t] + .6); break
 			if frei > .7: for x in n.nx[t]: n.zurueck[x] = maxf(n.zurueck[x], minf(frei, 8.0))
+
+## Sehr enge Ecken: die innere Fahrlinie lief dort in einer Spitze zusammen, Autos drehten sich fast auf der Stelle.
+## Jetzt faehrt man davor etwas zur Mitte und dann einen Bogen (Halbmesser BOGEN), wie mit einem echten Auto.
+const BOGEN := 4.6
+func _knicke(n: Netz) -> void:
+	for t in n.spuren:
+		var m := n._n[t]
+		if m < 28 or n._autobahn(t): continue
+		var p := PackedVector2Array(); var v := PackedFloat32Array(); var k := 12; var ja := false; var z := m
+		while k < z - 13:
+			if (n.flach(t, k).distance_squared_to(n.flach(t, k + 1)) if p.is_empty() else p[k].distance_squared_to(p[k + 1])) > .3: k += 1; continue
+			if p.is_empty():
+				p = _reihe(n, t)
+				for i in m: v.append(n._f[(n._o[t] + i) * 3 + 2])
+			var e := _bogen(p, v, k)
+			if e < 0: k += 1
+			else: ja = true; k = e; z = p.size()
+		if not ja: continue
+		var lang := 0.0; var o := n._o[t] * 3
+		for i in range(1, p.size()): lang += p[i].distance_to(p[i - 1])
+		for i in range(0, m, 4): _vergiss(n, t, n.flach(t, i))
+		_vergiss(n, t, n.flach(t, m - 1)); var i1 := 0; var a := 0.0; var d := p[0].distance_to(p[1])
+		for i in m:                                                                               # gleich viele Punkte, gleichmaessig verteilt
+			var s := lang * i / (m - 1)
+			while i1 < p.size() - 2 and a + d < s: a += d; i1 += 1; d = p[i1].distance_to(p[i1 + 1])
+			var u := clampf((s - a) / maxf(d, .001), 0.0, 1.0); var q := p[i1].lerp(p[i1 + 1], u); n._f[o + i * 3] = q.x; n._f[o + i * 3 + 1] = q.y; n._f[o + i * 3 + 2] = lerpf(v[i1], v[i1 + 1], u)
+		n.l[t] = lang; n._st[t] = (m - 1) / lang; n._p[t] = PackedVector3Array()
+		for i in range(0, m, 4): n._merke(t, i)
+		n._merke(t, m - 1); rund.append(t)
+var rund := PackedInt32Array()              ## Spuren mit geglaetteter Ecke
+func _vergiss(n: Netz, t: int, p: Vector2) -> void:
+	var c := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0)); var neu := PackedInt32Array(); var alt: PackedInt32Array = n._gitter.get(c, neu)
+	for i in range(0, alt.size(), 2): if alt[i] != t: neu.append(alt[i]); neu.append(alt[i + 1])
+	n._gitter[c] = neu
+## Ersetzt die Spitze bei Punkt k durch einen Bogen; liefert die Nummer des Punktes dahinter oder -1 (keine enge Ecke)
+func _bogen(p: PackedVector2Array, v: PackedFloat32Array, k: int) -> int:
+	var a := k - 7; var b := k + 8; var da := (p[a] - p[a - 3]).normalized(); var db := (p[b + 3] - p[b]).normalized(); var w := da.angle_to(db); var h := absf(w) * .5
+	if h < .4 or h > 1.2: return -1
+	var x: Variant = Geometry2D.line_intersects_line(p[a], da, p[b], db)
+	if x == null or (x as Vector2).distance_to(p[k]) > 6.0: return -1
+	var ecke: Vector2 = x; var aus := (da - db).normalized(); var innen := signf(w); var e := clampf((BOGEN * (1.0 / cos(h) - 1.0) - ecke.distance_to(p[k]) + .25) * cos(h), 0.0, 1.2); ecke += aus * e / cos(h)
+	var tl := BOGEN * tan(h); var a1 := ecke - da * tl; var b1 := ecke + db * tl; var na := Vector2(da.y, -da.x) * innen; var nb := Vector2(db.y, -db.x) * innen; var mi := a1 - na * BOGEN
+	var xa := (a1 - p[a]).dot(da); var xb := (p[b] - b1).dot(db); var neu := PackedVector2Array(); var nv := PackedFloat32Array(); var vk := maxf(v[k], 3.0)
+	for i in a + 1:
+		var u := xa - (p[i] - p[a]).dot(da)
+		if a - i < 9 and u < .3: break
+		neu.append(p[i] + (na * e * smoothstep(minf(8.0, xa + a), 0.0, u) if a - i < 9 else Vector2.ZERO)); nv.append(v[i])
+	var s := 1.0
+	while s < xa - .3: neu.append(p[a] + da * s + na * e * smoothstep(8.0, 0.0, xa - s)); nv.append(minf(v[a], vk + 1.0)); s += 1.0
+	var st := maxi(4, int(BOGEN * absf(w) / .8))
+	for i in st + 1: neu.append(mi + (a1 - mi).rotated(w * i / st)); nv.append(vk)
+	s = floorf(xb)
+	while s >= 1.0:
+		if xb - s > .3: neu.append(p[b] - db * s + nb * e * smoothstep(8.0, 0.0, xb - s)); nv.append(minf(v[b], vk + 1.0))
+		s -= 1.0
+	var ende := neu.size()
+	for i in range(b, p.size()):
+		var u := xb + (p[i] - p[b]).dot(db)
+		if i - b < 9 and u < .3: continue
+		neu.append(p[i] + (nb * e * smoothstep(minf(8.0, xb + p.size() - 1 - b), 0.0, u) if i - b < 9 else Vector2.ZERO)); nv.append(v[i])
+	p.clear(); p.append_array(neu); v.clear(); v.append_array(nv); return ende
 
 # ================================================================ Gabelungen
 func _gabeln(n: Netz) -> void:

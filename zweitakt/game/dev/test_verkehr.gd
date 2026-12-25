@@ -323,11 +323,11 @@ func _parkende() -> void:
 
 # ================================================================ Dauerfahrt: ein Moped, das sich wie ein Spieler benimmt
 ## Faehrt auf dem Strassennetz und macht dabei alles, was Spieler so machen. Je Laune: Gewicht, Dauer in Sekunden.
-const LAUNEN := {normal = [5.0, 12.0], troedel = [2.0, 14.0], vollbremse = [2.0, 5.0], stoppie = [1.5, 4.0], wheelie = [2.0, 7.0], steht = [1.2, 7.0], steht_lang = [.7, 26.0], wenden = [1.0, 9.0], gegen = [1.0, 7.0], rand = [1.0, 12.0], mitte = [1.2, 12.0], sturz = [.7, 7.0], schlenkern = [1.0, 8.0], draengeln = [.8, 10.0]}
+const LAUNEN := {normal = [5.0, 12.0], troedel = [2.0, 14.0], vollbremse = [2.0, 5.0], stoppie = [1.5, 4.0], wheelie = [2.0, 7.0], steht = [1.2, 7.0], steht_lang = [.7, 26.0], wenden = [1.0, 9.0], gegen = [1.0, 7.0], rand = [1.0, 12.0], mitte = [1.2, 12.0], sturz = [.7, 7.0], schlenkern = [1.0, 8.0], draengeln = [.8, 10.0], wheeliebremse = [1.5, 6.0], drift = [1.5, 3.5], quer = [1.0, 9.0]}
 class Fahrer extends RefCounted:
 	var v: Node; var n: RefCounted; var m: Node3D; var st: RefCounted; var rng := RandomNumberGenerator.new()
 	var pfad := PackedInt32Array(); var pi := 0; var s := 0.0; var tempo := 8.0; var quer := .3; var quer_z := .3; var fall := "normal"; var t := 4.0; var frech := false; var frei := false
-	var p := Vector2.ZERO; var h := Vector2(0, -1); var dreh := 0.0; var ziel_spur := -1; var ziel_h := Vector2.ZERO; var faelle := {}; var letzt := {}; var uhr := 0.0; var ignoriert := -99.0; var y := 0.0; var wagt := 0.0
+	var p := Vector2.ZERO; var h := Vector2(0, -1); var dreh := 0.0; var ziel_spur := -1; var ziel_h := Vector2.ZERO; var faelle := {}; var letzt := {}; var uhr := 0.0; var ignoriert := -99.0; var y := 0.0; var wagt := 0.0; var gier := 0.0
 	func start(spur: int, ab: float) -> void:
 		pfad = PackedInt32Array([spur]); pi = 0; s = ab; frei = false; tempo = 6.0; _weiter(); _hin(0.0)
 	func _weiter() -> void:
@@ -399,6 +399,11 @@ class Fahrer extends RefCounted:
 			"vollbremse", "stoppie":
 				if t < LAUNEN[fall][1] * .7: z = 0.0; ab = 9.2 if fall == "vollbremse" else 10.5; nase = -.45 if fall == "stoppie" and tempo > 1.5 else 0.0
 			"wheelie": z = minf(z, 11.0); nase = .7 if tempo > 3.0 else 0.0; quer_z = sin(uhr * 1.7) * .5
+			"wheeliebremse":                                                                          # erst hoch, dann Nase runter und voll in die Eisen
+				if t > 2.6: z = minf(z, 13.0); nase = .8 if tempo > 3.0 else 0.0
+				elif t > .8: z = 0.0; ab = 9.0
+			"drift": z = 1.5; ab = 6.5                                                                # rutscht quer und wird dabei schnell langsamer
+			"quer": z = 0.0; ab = 5.0                                                                 # stellt sich quer auf die Fahrbahn
 			"schlenkern": quer_z = sin(uhr * 2.3) * 1.1; hin = 3.2
 			"steht", "steht_lang": z = 0.0; ab = 3.5
 			"sturz": z = 0.0; ab = 11.0; sturz = true
@@ -415,11 +420,12 @@ class Fahrer extends RefCounted:
 				ziel_spur = v.nz.gegen(n, pfad[pi]); fall = "wenden"; t = 9.0
 				if ziel_spur < 0: _neu_anfangen()
 			steht_t = 0.0 if tempo > 1.0 else steht_t + dt
-			steckt = 0.0 if tempo > 1.5 else steckt + dt * (0.0 if fall in ["steht", "steht_lang", "sturz"] else 1.0)
+			steckt = 0.0 if tempo > 1.5 else steckt + dt * (0.0 if fall in ["steht", "steht_lang", "sturz", "quer"] else 1.0)
 			if steckt > 45.0: _neu_anfangen()
 			_hin(dt)
 			if fall == "wenden" and tempo < 3.2 and ziel_spur >= 0: frei = true; dreh = 0.0; ziel_h = -h
-		var d3 := Vector3(h.x, 0, h.y); st.transform = Transform3D(Basis.looking_at(d3, Vector3.UP) * Basis(Vector3.RIGHT, nase), Vector3(p.x, y, p.y)); st.velocity = d3 * tempo; st.speed = tempo; st.crashed = sturz; st.wheelie = nase > .1; st.stoppie = nase < -.1; st.pitch = nase; st.rpm = 3000.0 + tempo * 250.0; m.global_transform = st.transform
+		gier = move_toward(gier, 1.0 if fall == "drift" and tempo > 2.0 else (1.45 if fall == "quer" and tempo < 4.0 else 0.0), 2.6 * dt)
+		var d3 := Vector3(h.x, 0, h.y); var hg := h.rotated(gier); st.transform = Transform3D(Basis.looking_at(Vector3(hg.x, 0, hg.y), Vector3.UP) * Basis(Vector3.RIGHT, nase), Vector3(p.x, y, p.y)); st.velocity = d3 * tempo; st.speed = tempo; st.crashed = sturz; st.wheelie = nase > .1; st.stoppie = nase < -.1; st.pitch = nase; st.rpm = 3000.0 + tempo * 250.0; m.global_transform = st.transform
 	var steckt := 0.0; var steht_t := 0.0; var versetzt := 0
 	func _neu_anfangen() -> void:
 		steckt = 0.0; versetzt += 1
@@ -437,7 +443,7 @@ class Fahrer extends RefCounted:
 				var q: float = n.flach(ziel_spur, k).distance_squared_to(p)
 				if q < b: b = q; bk = k
 			pfad = PackedInt32Array([ziel_spur]); pi = 0; s = bk / n._st[ziel_spur]; var r: Vector2 = n.richtung(ziel_spur, s); quer = clampf((p - n.flach(ziel_spur, bk)).dot(Vector2(-r.y, r.x)), -3.5, 2.5); quer_z = .3; frei = false; fall = "normal"; t = 6.0; _weiter()
-	func ecken() -> PackedVector2Array: var r := Vector2(-h.y, h.x) * .32; return PackedVector2Array([p + h * .92 + r, p + h * .92 - r, p - h * .92 - r, p - h * .92 + r])
+	func ecken() -> PackedVector2Array: var g := h.rotated(gier); var r := Vector2(-g.y, g.x) * .32; return PackedVector2Array([p + g * .92 + r, p + g * .92 - r, p - g * .92 - r, p - g * .92 + r])
 	func eben(k: String, sek: float) -> bool: return uhr - float(letzt.get(k, -99.0)) < sek
 
 func _dauerfahrt(minuten: float, saat: int) -> void:

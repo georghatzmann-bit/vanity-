@@ -41,7 +41,7 @@ func _ziele() -> Control:
 	var l: Array = e.meilensteine().filter(func(m: Dictionary) -> bool: return not m.fertig); if l.is_empty(): return null
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.stand / a.ziel > b.stand / b.ziel); var q := _block("NÄCHSTE MEILENSTEINE  ·  %d VON %d" % [e.meilensteine().size() - l.size(), e.meilensteine().size()]); for m: Dictionary in l.slice(0, 3): _fortschritt(q[1], m.text, m.stand, m.ziel, m.lohn, false)
 	return q[0]
-## Chaos-Schalter: erscheinen, sobald genug goldene Zuendkerzen gefunden sind
+## Chaos-Schalter: nur bei alten Spielstaenden, die sie schon freigeschaltet hatten (missions/chaos.gd)
 func _chaos(mi: Node) -> Control:
 	if mi == null: return null
 	var frei: Array = mi.chaos_liste().filter(func(q: Dictionary) -> bool: return q.frei); if frei.is_empty(): return null

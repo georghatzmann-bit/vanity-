@@ -9,13 +9,13 @@ const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const PLAETZE := {
-	ampel = {art = "rennen", name = "Ampelrennen", wer = "Vollgas-Vroni", wo = "Pforzheimer Straße", von = Vector2(-803, 354), nach = Vector2(-1080, -60), laenge = 400.0, farbe = "#ff4d3a", text = ["Bei Grün zählt nur eins: mein Rücklicht. Das siehst du gleich.", "Ich hab die Kupplung heute extra warm gestreichelt."]},
-	ampel2 = {art = "rennen", name = "Ampelrennen", wer = "Getunter Günni", wo = "Leonberger Straße", von = Vector2(220, 1019), nach = Vector2(553, 860), laenge = 300.0, farbe = "#ffb02e", text = ["Kurze Strecke, kurzer Prozess.", "Mein Auspuff ist lauter als deine Ausreden."]},
-	wheelie = {art = "wheelie", name = "Wheelie-Wette", wer = "Hinterrad-Hannes", wo = "Jakob-Hornung-Straße", von = Vector2(-76, -73), nach = Vector2(44, -426), laenge = 360.0, farbe = "#6fd6ff", text = ["Vorderräder sind für Leute mit Angst.", "Ich hab letzte Woche einen Reifen vorne gespart."]},
+	ampel = {art = "rennen", name = "Ampelrennen", wer = "Vollgas-Vroni", wo = "Pforzheimer Straße", von = Vector2(-803, 354), nach = Vector2(-1080, -60), laenge = 400.0, farbe = "#ff4d3a", text = ["Mein Rücklicht siehst du gleich von hinten.", "Einmal bis zum Ende. Wer zuerst da ist."]},
+	ampel2 = {art = "rennen", name = "Ampelrennen", wer = "Getunter Günni", wo = "Leonberger Straße", von = Vector2(220, 1019), nach = Vector2(553, 860), laenge = 300.0, farbe = "#ffb02e", text = ["Kurze Strecke. Dauert nicht lang.", "Ausreden zählen nachher nicht."]},
+	wheelie = {art = "wheelie", name = "Wheelie-Wette", wer = "Hinterrad-Hannes", wo = "Jakob-Hornung-Straße", von = Vector2(-76, -73), nach = Vector2(44, -426), laenge = 360.0, farbe = "#6fd6ff", text = ["Vorderrad hoch, sonst zählt es nicht.", "Schaffst du eh nicht."]},
 	tempo = {art = "tempo", name = "Topspeed-Wette", wer = "Tacho-Tina", wo = "Pforzheimer Straße", von = Vector2(-1050, -10), nach = Vector2(-1276, -385), laenge = 430.0, farbe = "#ffd34d", text = ["Mein Messgerät lügt nicht. Dein Tacho schon.", "Zeig mal, was die Kiste kann, bevor der Wald anfängt."]},
-	donut = {art = "donut", name = "Donut-Wette", wer = "Kreisel-Karle", wo = "Lidl-Parkplatz", von = Vector2(-211, 334), nach = Vector2(-211, 334), laenge = 0.0, farbe = "#ff7ad1", text = ["Der Asphalt hier ist noch viel zu sauber.", "Einmal rum ist Parken. Zweimal rum ist Kunst."]}}
-const GEWONNEN := ["Das zählt nicht, ich hatte Gegenwind!", "Okay. Okay! Morgen will ich Revanche.", "Wer hat dir denn DAS Moped gebaut?", "Hier, nimm. Und jetzt fahr, bevor ich weine."]
-const VERLOREN := ["Danke fürs Mittagessen!", "Das üben wir noch mal, gell?", "Schönes Moped. Zum Anschauen.", "Ich schick dir eine Postkarte vom Ziel."]
+	donut = {art = "donut", name = "Donut-Wette", wer = "Kreisel-Karle", wo = "Lidl-Parkplatz", von = Vector2(-211, 334), nach = Vector2(-211, 334), laenge = 0.0, farbe = "#ff7ad1", text = ["Hier passt es. Ist ja nix los.", "Einmal rum kann jeder."]}}
+const GEWONNEN := ["Das zählt nicht, ich hatte Gegenwind!", "Okay. Okay! Morgen will ich Revanche.", "Wer hat dir denn DAS Moped gebaut?", "Hier, nimm."]
+const VERLOREN := ["Danke fürs Mittagessen!", "Das üben wir noch mal, gell?", "Schönes Moped. Zum Anschauen.", "Vielleicht nächstes Mal."]
 const EINSATZ := [1.0, 3.2, 5.4]                 ## Minutenloehne
 const NAH := 7.0
 
@@ -92,6 +92,7 @@ func orte() -> Array[Dictionary]:
 func _grund(id: String) -> String:
 	var f := _heute(); if f.sieg.get(id, false): return "%s hat heute genug verloren. Morgen gibt es Revanche." % PLAETZE[id].wer
 	if int(f.nieder.get(id, 0)) >= 3: return "%s will dir heute nicht noch mehr Geld abnehmen. Komm morgen wieder." % PLAETZE[id].wer
+	if str(PLAETZE[id].art) == "wheelie" and Dyno.hebt(Game.config()) < 0.6: return "Dein Moped hält noch keinen Wheelie. Es braucht mehr Kraft, am meisten bringt ein größerer Zylinder."
 	return ""
 
 func _nein(t: String) -> bool: meldung = t; Events.toast.emit("Geht nicht", t, "warn"); return false
@@ -107,7 +108,7 @@ func start(id: String, stufe := 1) -> bool:
 	_marke_setzen(id); _melde_hud(); Events.mission_started.emit(_daten()); Events.say.emit(q.wer, "Einsatz %s. Abgemacht!" % W.geld(e), 3.0); _aus_zone(); j.melden(); return true
 func abbrechen() -> void:
 	if not laeuft: return
-	var id: String = _r.id; _schluss(false, "Kein Problem. Dein Einsatz bleibt bei dir.", false, true); _ampel_weg()
+	var id: String = _r.id; _schluss(false, "Dein Einsatz bleibt bei dir.", false, true); _ampel_weg()
 	if _g.has(id) and not _g[id].get("aus", false): _g[id].st.engine_on = false; if _g[id].has("m") and is_instance_valid(_g[id].m): _g[id].m.visible = true
 
 # ------------------------------------------------------------------ Rechnung: so schnell waere dieses Moped wirklich
@@ -179,7 +180,7 @@ func _fahrt(dt: float, p: Node3D, hier: Vector2) -> void:
 			_r.still = float(_r.still) + dt if gut else 0.0; if _marke and is_instance_valid(_marke): _marke.fuellung(clampf(_r.still / .8, 0, 1))
 			_r.wartet = float(_r.get("wartet", 0.0)) + dt
 			if float(_r.still) > .8: _r.phase = "rot"; _r.t = -2.6 - randf() * 1.6; _r.von = hier; _lampe(0); _marke_weg(); j._klang("ui_klick"); _gegner_an(id)
-			elif float(_r.wartet) > 60.0: _schluss(false, "%s wird langweilig. Der Einsatz bleibt bei dir." % q.wer, false)
+			elif float(_r.wartet) > 60.0: _schluss(false, "%s wartet nicht mehr. Der Einsatz bleibt bei dir." % q.wer, false)
 		"rot":
 			var alt: float = _r.t; _r.t = alt + dt; if alt < -1.0 and _r.t >= -1.0: _lampe(1); j._klang("ui_klick")
 			if hier.distance_to(_r.von) > .9:
@@ -194,7 +195,7 @@ func _fahrt(dt: float, p: Node3D, hier: Vector2) -> void:
 			if hier.distance_to(pf[i]) > 28.0: _schluss(false, "Du bist von der Strecke abgekommen.", true); return
 			if s >= q.laenge:
 				var t: float = _r.t; var ok: bool = sg < float(q.laenge); _rekord(id, t, true); _schluss(ok, "%s Sekunden. %s" % [W.komma(t, 2), "Vorsprung: %d m" % int(q.laenge - sg) if ok else "%s war %s s schneller." % [q.wer, W.komma(t - float(_r.t_gegner), 2)]], true)
-			elif sg >= q.laenge and float(_r.t) > float(_r.t_gegner) + 6.0: _schluss(false, "%s steht schon im Ziel und winkt." % q.wer, true)
+			elif sg >= q.laenge and float(_r.t) > float(_r.t_gegner) + 6.0: _schluss(false, "%s ist schon im Ziel." % q.wer, true)
 		"bereit": _probe(dt, st, id, hier, v, pf)
 	if q.art == "rennen" and laeuft and _r.phase in ["linie", "rot"]: _gegner_fahren(id, 0.0, dt)
 
@@ -217,7 +218,7 @@ func _probe(dt: float, st: RefCounted, id: String, hier: Vector2, v: float, _pf:
 			_r.wert = _r.best
 	if an or _r.t > 0.0: _r.t = float(_r.t) + dt
 	if float(_r.best) >= float(_r.ziel) - .001:
-		_rekord(id, _r.best, false); _schluss(true, {wheelie = "%d m auf dem Hinterrad!" % int(_r.best), tempo = "%d km/h gemessen!" % int(_r.best), donut = "%s s lang gedreht. Mir ist schlecht." % W.komma(_r.best)}[_r.art], true); return
+		_rekord(id, _r.best, false); _schluss(true, {wheelie = "%d m auf dem Hinterrad!" % int(_r.best), tempo = "%d km/h gemessen!" % int(_r.best), donut = "%s s lang gedreht." % W.komma(_r.best)}[_r.art], true); return
 	if float(_r.t) > L: _schluss(false, "Zeit vorbei. Bester Wert: %s" % {wheelie = "%d m" % int(_r.best), tempo = "%d km/h" % int(_r.best), donut = "%s s" % W.komma(_r.best)}[_r.art], true)
 
 func _rekord(id: String, x: float, klein: bool) -> void:
@@ -280,7 +281,7 @@ func _gegner_da(id: String) -> void:
 	var n := vorbauen(id); n.visible = true; n.process_mode = Node.PROCESS_MODE_INHERIT; var st := Zustand.new(); _g[id] = {n = n, st = st, weg = 0.0, v = 0.0, quer = 0.0}
 	st.engine_on = false; st.headlight = false; _setzen(id, wo, d, 0.0, 0.0); n.global_transform = st.transform; var f: Variant = n.get("rider"); if is_instance_valid(f) and f.has_method("farbe"): f.farbe(Color(str(PLAETZE[id].farbe)).lerp(Color("#2a2c30"), .35))
 	if n.get("visual") and n.visual.has_method("parken"): n.visual.parken(false)
-	if _grund(id) == "": var m: Node3D = load("res://scripts/jobs/marker.gd").make("wette", Color(str(PLAETZE[id].farbe)), PLAETZE[id].wer); m.radius = 0.0; m.hoehe = 2.6; m.kraft = .6; m.set("saeule", false); add_child(m); m.global_position = Vector3(wo.x, Strecke.hoehe(wo), wo.y); _g[id].m = m
+	if _grund(id) == "": var m: Node3D = load("res://scripts/jobs/marker.gd").make("wette", Color(str(PLAETZE[id].farbe)), PLAETZE[id].wer); m.ziel = false; add_child(m); m.global_position = Vector3(wo.x, Strecke.hoehe(wo), wo.y); _g[id].m = m
 func _gegner_weg(id: String) -> void:
 	if not _g.has(id): return
 	if _g[id].has("m") and is_instance_valid(_g[id].m): _g[id].m.queue_free()
@@ -318,7 +319,7 @@ func _physics_process(dt: float) -> void:
 func _marke_setzen(id: String) -> void:
 	_marke_weg(); var rennen: bool = PLAETZE[id].art == "rennen"; var q := _startplatz(id, 1.0) if rennen else (PLAETZE[id].von as Vector2)
 	if DisplayServer.get_name() == "headless": return
-	_marke = load("res://scripts/jobs/marker.gd").make("rennen" if rennen else ("blitz" if PLAETZE[id].art != "donut" else "stern"), Color(str(PLAETZE[id].farbe)), "Startlinie" if rennen else ""); _marke.radius = 1.9 if rennen else 6.0; add_child(_marke); _marke.global_position = Vector3(q.x, Strecke.hoehe(q), q.y)
+	_marke = load("res://scripts/jobs/marker.gd").make("rennen" if rennen else ("blitz" if PLAETZE[id].art != "donut" else "stern"), Color(str(PLAETZE[id].farbe)), "Startlinie" if rennen else ""); _marke.radius = 1.9 if rennen else 6.0; _marke.kegel = 2 if rennen else 0; add_child(_marke); _marke.global_position = Vector3(q.x, Strecke.hoehe(q), q.y)
 func _marke_weg() -> void: if is_instance_valid(_marke): _marke.queue_free()
 
 func _ampel_bauen(id: String) -> void:

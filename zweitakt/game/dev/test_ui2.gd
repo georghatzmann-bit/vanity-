@@ -4,7 +4,7 @@ extends "res://dev/test_ui.gd"
 var nur := []
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); for s in OS.get_cmdline_user_args(): if s.begins_with("--nur="): nur = s.trim_prefix("--nur=").split(",")
-	U = load("res://scripts/ui/umbau.gd"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.0); await b.ui.show_menu(); await b.warte(.3); b.ui.start_game(); await b.warte(.5); b.g.state.money = 6000
+	U = load("res://scripts/ui/umbau.gd"); UB = load("res://dev/umbauten.gd"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.0); await b.ui.show_menu(); await b.warte(.3); b.ui.start_game(); await b.warte(.5); b.g.state.money = 6000
 	for n: String in ["garage", "dealer", "handy", "rathaus", "lobby"]:
 		if not b.ui.gibt(n) or not (nur.is_empty() or n in nur): continue
 		var vor := _knoten(root); for g: Vector2i in GROESSEN if not "--kurz" in OS.get_cmdline_user_args() else [GROESSEN[0], GROESSEN[2]]:
@@ -19,13 +19,13 @@ func _knoten(n: Node) -> int:
 	return x
 func _seite(s: Control, n: String, wege: bool) -> void: await b.bilder(4); _lage(s, n); if wege: _wege(s, n)
 # ------------------------------------------------------------------ Werkstatt
-var U: GDScript                                  ## erst nach dem Start laden: vorher gibt es "Game" noch nicht
+var U: GDScript; var UB: GDScript                ## umbau.gd und die Umbauten der Pruefstaende; erst nach dem Start laden: vorher gibt es "Game" noch nicht
 func _voll(s: Control) -> void:
 	await b.bilder(2); var n := 0; while not s._warte.is_empty() and n < 200: n += 1; await process_frame
 	await b.bilder(3)
 func _t_garage(s: Control, n: String, w: bool) -> void:
 	for i in s.SEITEN.size(): s._reiter.setze(i); await _voll(s); await _seite(s, "%s %s" % [n, s.SEITEN[i]], w)
-	s._reiter.setze(0); var gr: Array = U.gruppen("s51").map(func(g: Dictionary) -> String: return g.id); gr.push_front("pakete")
+	s._reiter.setze(0); var gr: Array = U.gruppen("s51").map(func(g: Dictionary) -> String: return g.id)
 	for g: String in gr:
 		s._gruppe_an(g); await _voll(s); await _seite(s, "%s Gruppe %s" % [n, g], w); if not w: continue
 		var teile: Array = s.LACK_TEILE.map(func(q: Array) -> String: return q[0]) if g == "lack" else (["einstellen"] if g == "profi" else []) + s._slots()
@@ -42,27 +42,33 @@ func _klicke(s: Control, sl: String, id: String) -> int:
 	var n: int = s.klicks; await _voll(s); return n
 func _ablauf_garage() -> void:
 	var g: Node = b.g; var alle: Array = g.catalog.bikes.keys(); g.state.money = 3000; var s: Control = b.ui.oeffne("garage", {}); await _voll(s)
-	ok("Hoechstens fuenf Reiter", s.SEITEN.size() <= 5); ok("Kein Schraub-Spiel mehr", not FileAccess.file_exists("res://scripts/ui/schraube.gd"))
+	ok("Hoechstens fuenf Reiter", s.SEITEN.size() <= 5); ok("Kein Paket mehr, das erste Teile-Fach steht offen", s.gruppe == "motor" and s.offen == s._slots()[0] and s._finde("g:pakete") == null and s._karte_finden(U.karten(s.offen, "s51")[0]) != null, "%s %s" % [s.gruppe, s.offen])
+	for bi: String in alle: _frisch(bi); s.moped = bi; s.offen = ""; s._alles_neu(); await _voll(s); ok("Fach offen: " + bi, s._slots().size() > 0 and s.offen == s._slots()[0] and s._karte_finden(U.karten(s.offen, bi)[0]) != null, s.offen)
+	for bi: String in alle: if bi != "s51": g.state.bikes.erase(bi); g.state.owned.erase(bi)
+	s.moped = "s51"; s.offen = ""; s._alles_neu(); await _voll(s); ok("Kein Schraub-Spiel mehr", not FileAccess.file_exists("res://scripts/ui/schraube.gd"))
 	# --- ein Klick: kaufen und anbauen, Einbau kurz und abbrechbar
-	var n := await _klicke(s, "auspuff", "aus_sport"); ok("Auspuff: hoechstens 3 Klicks", n <= 3, str(n)); ok("Auspuff dran und bezahlt", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 2880 and s.eco.besitzt("aus_sport"), str(g.state.money))
-	n = await _klicke(s, "auspuff", "aus_stock"); ok("Zurueck auf Serie kostet nichts", str(g.state.bikes.s51.parts.auspuff) == "aus_stock" and int(g.state.money) == 2880)
-	n = await _klicke(s, "auspuff", "aus_sport"); ok("Eigenes Teil kostet nichts mehr", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 2880); ok("Karte sagt: Ist dran", s._karte_finden("aus_sport").knopf.titel == "Ist dran", s._karte_finden("aus_sport").knopf.titel)
+	var n := await _klicke(s, "auspuff", "aus_sport"); ok("Auspuff: hoechstens 3 Klicks", n <= 3, str(n)); ok("Auspuff dran und bezahlt", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 3000 - _pr("aus_sport") and s.eco.besitzt("aus_sport"), str(g.state.money))
+	n = await _klicke(s, "auspuff", "aus_stock"); ok("Zurueck auf Serie kostet nichts", str(g.state.bikes.s51.parts.auspuff) == "aus_stock" and int(g.state.money) == 3000 - _pr("aus_sport"))
+	n = await _klicke(s, "auspuff", "aus_sport"); ok("Eigenes Teil kostet nichts mehr", str(g.state.bikes.s51.parts.auspuff) == "aus_sport" and int(g.state.money) == 3000 - _pr("aus_sport")); ok("Karte sagt: Ist dran", s._karte_finden("aus_sport").knopf.titel == "Ist dran", s._karte_finden("aus_sport").knopf.titel)
 	var t := Time.get_ticks_msec(); s._anbauen(["aus_kurz"], "aus_kurz"); print("  Klick bis alles neu dasteht: %d ms, Karten offen: %d" % [Time.get_ticks_msec() - t, s._warte.size()]); ok("Einbau laeuft", s.raum.einbau_laeuft()); ok("Teil zaehlt sofort", str(g.state.bikes.s51.parts.auspuff) == "aus_kurz"); while s.raum.einbau_laeuft() and Time.get_ticks_msec() - t < 4000: await process_frame
 	ok("Einbau dauert hoechstens 0,8 s", s.raum.EINBAU <= .8 and Time.get_ticks_msec() - t < 2000, "%d ms" % (Time.get_ticks_msec() - t)); s._anbauen(["aus_sport"], "aus_sport"); ok("Esc bricht nur das Bild ab", s.zurueck() and not s.raum.einbau_laeuft() and str(g.state.bikes.s51.parts.auspuff) == "aus_sport")
 	var max_k := 0; g.state.money = 900000
 	for gr: Dictionary in U.gruppen("s51"):
 		for sl: String in gr.slots:
 			if sl in ["design", "ritzel"]: continue
-			var l: Array = U.karten(sl, "s51"); var id: String = l[-1] if str(g.state.bikes.s51.parts.get(sl, "")) != l[-1] else l[0]; var k := await _klicke(s, sl, id); max_k = maxi(max_k, k); ok("UI: %s an" % id, U.drin(g.state.bikes.s51, sl) == id, "%s statt %s (%d Klicks)" % [U.drin(g.state.bikes.s51, sl), id, k])
+			var l: Array = U.karten(sl, "s51"); var id: String = l[-1] if str(g.state.bikes.s51.parts.get(sl, "")) != l[-1] else l[0]; var noetig: Array = U.kette(g.state.bikes.s51, [id], s._habe).filter(func(i: String) -> bool: return i != id and not s._habe(i))
+			if not noetig.is_empty(): await _klicke(s, sl, id); ok("%s: erst %s aussuchen" % [id, noetig[0]], s.offen == U.teil(noetig[0]).slot and s._karte_finden(noetig[0]) != null and U.drin(g.state.bikes.s51, sl) != id); U.montiere(s.eco, "s51", noetig); s._alles_neu(); await _voll(s)
+			var k := await _klicke(s, sl, id); max_k = maxi(max_k, k); ok("UI: %s an" % id, U.drin(g.state.bikes.s51, sl) == id, "%s statt %s (%d Klicks)" % [U.drin(g.state.bikes.s51, sl), id, k])
 			if U.abnehmbar(g.state.bikes.s51, sl): ok("Knopf Abbauen: " + id, s._karte_finden(id).knopf.titel == "Abbauen", s._karte_finden(id).knopf.titel); s._karte_finden(id).knopf.pressed.emit(); await _voll(s); ok("UI: %s ab" % id, U.drin(g.state.bikes.s51, sl).ends_with("_ohne"), U.drin(g.state.bikes.s51, sl))
 	ok("Jedes Teil mit hoechstens 3 Klicks", max_k <= 3, str(max_k)); print("  Klicks vom Oeffnen bis angebaut: hoechstens ", max_k)
-	# --- zu wenig Geld, Pflichtteile in einem Klick
+	# --- zu wenig Geld, Pflichtteile einzeln aussuchen
 	_frisch("s51"); s._alles_neu(); g.state.money = 3; n = await _klicke(s, "zylinder", "zyl_70"); ok("Ohne Geld kein Kauf", str(g.state.bikes.s51.parts.zylinder) == "zyl_stock" and int(g.state.money) == 3 and not s.eco.besitzt("zyl_70")); ok("Sagt, wie viel fehlt", "fehlen" in s._text.text, s._text.text)
-	g.state.money = 5000; await _klicke(s, "zylinder", "zyl_90"); ok("Pflichtteil kommt mit", str(g.state.bikes.s51.parts.zylinder) == "zyl_90" and str(g.state.bikes.s51.parts.kurbelwelle) == "kw_verst" and int(g.state.money) == 5000 - 1450 - 340, str(g.state.money))
-	var ka: Control = s._karte_finden("zyl_90"); ok("Passende Teile werden angeboten", ka.zweiter != null); if ka.zweiter: ka.zweiter.pressed.emit(); await _voll(s); ok("Passende Teile dran, nichts mehr zu raten", U.passt_dazu(g.state.bikes.s51, "zyl_90", s._habe).is_empty())
-	_frisch("s51"); g.state.money = 3000; s._alles_neu(); await _klicke(s, "auspuff", "aus_reso"); ok("Renn-Auspuff kommt mit passendem Zylinder", str(g.state.bikes.s51.parts.auspuff) == "aus_reso" and str(g.state.bikes.s51.parts.zylinder) != "zyl_stock" and float(s._stat(g.state.bikes.s51).ps) > 5.0, str(s._stat(g.state.bikes.s51).ps))
-	# --- Pakete und Kleinteile
-	g.state.money = 60000; _frisch("s51"); s._alles_neu(); s._gruppe_an("pakete"); await _voll(s); s.klicks = 0; s._karte_finden("p:schneller").knopf.pressed.emit(); await _voll(s); ok("Paket mit einem Klick", s.klicks == 1 and str(g.state.bikes.s51.parts.zylinder) == "zyl_60" and s._karte_finden("p:schneller").knopf.titel == "Ist dran"); await _seite(s, "Paket dran", true)
+	g.state.money = 5000; await _klicke(s, "zylinder", "zyl_90"); ok("Pflichtteil: nichts heimlich gekauft, das Fach geht auf", str(g.state.bikes.s51.parts.zylinder) == "zyl_stock" and int(g.state.money) == 5000 and s.offen == "kurbelwelle" and s._karte_finden("kw_verst") != null, "%s %s" % [s.offen, g.state.money])
+	s._karte_finden("kw_verst").knopf.pressed.emit(); await _voll(s); ok("Pflichtteil einzeln gekauft", str(g.state.bikes.s51.parts.kurbelwelle) == "kw_verst" and int(g.state.money) == 5000 - _pr("kw_verst"), str(g.state.money)); await _klicke(s, "zylinder", "zyl_90"); ok("Danach geht der Zylinder", str(g.state.bikes.s51.parts.zylinder) == "zyl_90" and int(g.state.money) == 5000 - _pr("kw_verst") - _pr("zyl_90"), str(g.state.money))
+	var ka: Control = s._karte_finden("zyl_90"); ok("Passende Teile werden gezeigt", ka.zweiter != null); if ka.zweiter: var ge0 := int(g.state.money); ka.zweiter.pressed.emit(); await _voll(s); ok("... und nicht einfach mitgekauft", int(g.state.money) == ge0 and s.offen != "zylinder" and s._karte_finden(U.passt_dazu(g.state.bikes.s51, "zyl_90", s._habe)[0]) != null, s.offen)
+	_frisch("s51"); g.state.money = 3000; s._alles_neu(); await _klicke(s, "auspuff", "aus_reso"); ok("Nur der Auspuff, sonst nichts", str(g.state.bikes.s51.parts.auspuff) == "aus_reso" and str(g.state.bikes.s51.parts.zylinder) == "zyl_stock" and int(g.state.money) == 3000 - _pr("aus_reso"), str(g.state.money))
+	# --- Kleinteile
+	g.state.money = 60000; _frisch("s51"); s._alles_neu(); s._gruppe_an("aussehen"); await _voll(s); s._klappe("klein"); await _voll(s); await _seite(s, "Kleinteile", true)
 	for kl: Node in s._rv.find_children("*", "Button", true, false): if kl.get("titel") == "Alles ab": kl.pressed.emit(); break
 	await _voll(s); ok("Alles ab", U.KLEIN.all(func(q: String) -> bool: return U.drin(g.state.bikes.s51, q).ends_with("_ohne"))); s._klein(U.KLEIN, true); await _voll(s); ok("Alles dran", U.KLEIN.all(func(q: String) -> bool: return not U.drin(g.state.bikes.s51, q).ends_with("_ohne")))
 	s._klein(["blinker"], false); await _voll(s); ok("Nur Blinker ab", U.drin(g.state.bikes.s51, "blinker") == "bli_ohne" and U.drin(g.state.bikes.s51, "spiegel") != "spi_ohne")
@@ -83,6 +89,7 @@ func _ablauf_garage() -> void:
 	# --- Pruefstand
 	g.state.money = 3000; s._reiter.setze(2); s._lauf_an(); await b.warte(8.0); ok("Prueflauf fertig", s._lauf < 0.0 and g.state.bikes.s51.has("pruefung"))
 	await _bedienung_garage(); s = b.ui.oeffne("garage", {}); await _voll(s); await _kunden_garage(s); _teile_garage(alle); await _alte_staende(s); b.ui.schliesse_alle(); await b.bilder(3); _frisch("s51"); g.state.current = "s51"; g.state.money = 3000; b.ui.oeffne("garage", {}); await b.bilder(3)
+func _pr(id: String) -> int: return int(U.teil(id).price)
 func _frisch(bike: String) -> void: b.g.state.bikes[bike] = b.g.stock_config(bike); b.g.state.owned[bike] = {}
 ## Mit echten Tasten, echtem Pad und echter Maus: vom Oeffnen bis zum angebauten Teil
 func _maus(p: Vector2, an: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = an; e.button_mask = MOUSE_BUTTON_MASK_LEFT if an else 0; e.position = p; e.global_position = p; root.push_input(e, true)
@@ -115,7 +122,7 @@ func _kunden_garage(s: Control) -> void:
 		ok("Eigene Mopeds unberuehrt", (b.g.state.bikes as Dictionary).hash() == eigen.hash()); if b.j.kunden.check(o.id).ok: var geld := int(b.g.state.money); s._reiter.setze(0); s._abgeben(); await _voll(s); ok("Lohn bekommen", int(b.g.state.money) > geld)
 		if s.kunde != "": s._kunde_zu(); await _voll(s)
 	ok("Kunde verlassen", s.kunde == "")
-## Jedes Moped: jedes Teil an und wieder ab, jedes Paket, zu wenig Geld. Ohne Oberflaeche, darum fuer alle
+## Jedes Moped: jedes Teil an und wieder ab, vier ganze Umbauten, zu wenig Geld. Ohne Oberflaeche, darum fuer alle
 func _teile_garage(alle: Array) -> void:
 	var eco: Node = b.eco; var D: GDScript = load("res://scripts/bike/dyno.gd"); var g: Node = b.g; var zahl := 0
 	for bike: String in alle:
@@ -130,10 +137,10 @@ func _teile_garage(alle: Array) -> void:
 				if id != ab: r = U.montiere(eco, bike, [ab]); ok("%s ab von %s" % [id, bike], r.ok and U.drin(c, sl.id) == ab, str(r)); r = U.montiere(eco, bike, [id]); ok("%s wieder an, kostenlos" % id, r.ok and int(r.preis) == 0 or sl.id == "ritzel", str(r)); U.montiere(eco, bike, [U.serienteil(sl.id, bike)])
 		_frisch(bike); g.state.money = 0; for sl: Dictionary in g.catalog.slots: for id: String in U.karten(sl.id, bike): if not hab.call(id) and int(U.teil(id).price) > 0 and sl.id != "ritzel": var vor: int = g.state.bikes[bike].parts.hash(); var r: Dictionary = U.montiere(eco, bike, [id]); ok("%s ohne Geld" % id, not r.ok and int(r.fehlt) > 0 and g.state.bikes[bike].parts.hash() == vor and not hab.call(id), str(r))
 		var ps := {}; var he := {}; var vm := {}
-		for q: Dictionary in U.pakete(bike):
-			_frisch(bike); g.state.money = 100000; var preis: int = U.kosten(U.kette(g.state.bikes[bike], q.teile, hab), hab); if q.art == "serie": U.montiere(eco, bike, U.paket(bike, "vollgas")); preis = 0; g.state.money = 100000
-			var r: Dictionary = U.montiere(eco, bike, q.teile, q.name); var c: Dictionary = g.state.bikes[bike]; ok("%s Paket %s" % [bike, q.name], r.ok and U.kette(c, q.teile, hab).is_empty() and int(g.state.money) == 100000 - preis, str(r)); ok("%s Paket %s: passt zusammen" % [bike, q.name], D.hinweise(c).all(func(h: Dictionary) -> bool: return h.art != "bad"), str(D.hinweise(c))); var x: Dictionary = D.stats(c); ps[q.art] = x.ps; vm[q.art] = x.vmax; he[q.art] = D.hebt(c)
-		ok(bike + ": Pakete steigern sich", ps.serie == st.ps and ps.schneller > ps.serie * 1.2 and (ps.vollgas > ps.wheelie or g.elektrisch(bike) and vm.vollgas > vm.wheelie + 10) and vm.vollgas > vm.schneller + 10, "%s %s" % [ps, vm]); ok(bike + ": Wheelie-Maschine hebt ab", (he.wheelie > he.schneller * 1.5 or g.elektrisch(bike) and he.wheelie > maxf(he.schneller, he.vollgas)) and he.wheelie >= .95, str(he)); _frisch(bike)          # E Ride: ein Motor, die Pakete unterscheiden sich in Uebersetzung und Freigabe
+		for art: String in UB.ARTEN:
+			var teile: Array = UB.paket(bike, art); _frisch(bike); g.state.money = 200000; var preis: int = U.kosten(U.kette(g.state.bikes[bike], teile, hab), hab); if art == "serie": U.montiere(eco, bike, UB.paket(bike, "vollgas")); preis = 0; g.state.money = 200000
+			var r: Dictionary = U.montiere(eco, bike, teile); var c: Dictionary = g.state.bikes[bike]; ok("%s Umbau %s" % [bike, art], r.ok and U.kette(c, teile, hab).is_empty() and int(g.state.money) == 200000 - preis, str(r)); ok("%s Umbau %s: passt zusammen" % [bike, art], D.hinweise(c).all(func(h: Dictionary) -> bool: return h.art != "bad"), str(D.hinweise(c))); var x: Dictionary = D.stats(c); ps[art] = x.ps; vm[art] = x.vmax; he[art] = D.hebt(c)
+		ok(bike + ": Umbauten steigern sich", ps.serie == st.ps and (ps.schneller > ps.serie * 1.2 or g.elektrisch(bike)) and (ps.vollgas > ps.wheelie or g.elektrisch(bike) and vm.vollgas > vm.wheelie + 10) and vm.vollgas > vm.schneller + 10, "%s %s" % [ps, vm]); ok(bike + ": Wheelie-Maschine hebt ab", (he.wheelie > he.schneller * 1.5 or g.elektrisch(bike) and he.wheelie > maxf(he.schneller, he.vollgas)) and he.wheelie >= .95, str(he)); _frisch(bike)          # E Ride: ein Motor, die Umbauten unterscheiden sich in Uebersetzung und Freigabe
 	print("  Teile an/ab geprueft: ", zahl, " an ", alle.size(), " Mopeds"); for bike: String in alle: if bike != "s51": g.state.bikes.erase(bike); g.state.owned.erase(bike)
 ## Spielstaende aus 0.1: verstellte Regler, abgenutzte Teile, Defekte, unbekannte und fehlende Eintraege
 func _alte_staende(s: Control) -> void:
@@ -142,7 +149,7 @@ func _alte_staende(s: Control) -> void:
 	for i in s.SEITEN.size(): s._reiter.setze(i); await _voll(s); await _seite(s, "Alter Stand %s" % s.SEITEN[i], true)
 	s._reiter.setze(0); for q: Dictionary in U.gruppen("s51"): s._gruppe_an(q.id); await _voll(s); for sl: String in (s._slots() if q.id != "lack" else ["muster", "schild", "nummer", "looks"]): if s.offen != sl: s._klappe(sl); await _voll(s)
 	s._gruppe_an("profi"); s._klappe("einstellen"); await _voll(s); ok("Alter Stand: Regler da", s._rv.get_children().filter(func(x: Node) -> bool: return x.has_meta("profi")).size() == 3); ok("Alter Stand: eigenes Ritzel waehlbar", U.uebersetzungen("s51", g.state.bikes.s51).any(func(x: Array) -> bool: return x[0] == "rit_16"))
-	s._anbauen(["ver_19"], "ver_19"); await _voll(s); ok("Alter Stand: Teil anbauen geht", str(g.state.bikes.s51.parts.vergaser) == "ver_19"); ok("Teile stimmen sich selbst ab", not (g.state.bikes.s51.setup as Dictionary).has("duese")); s._anbauen(U.paket("s51", "serie"), "serie", "Serie"); await _voll(s); ok("Alter Stand: Serie geht", str(g.state.bikes.s51.parts.auspuff) == "aus_stock")
+	s._anbauen(["ver_19"], "ver_19"); await _voll(s); ok("Alter Stand: Teil anbauen geht", str(g.state.bikes.s51.parts.vergaser) == "ver_19"); ok("Teile stimmen sich selbst ab", not (g.state.bikes.s51.setup as Dictionary).has("duese")); U.montiere(s.eco, "s51", UB.paket("s51", "serie")); s._alles_neu(); await _voll(s); ok("Alter Stand: Serie geht", str(g.state.bikes.s51.parts.auspuff) == "aus_stock")
 	for se: String in ["Umbauen", "Einstellen", "Lack", "Look", "Zustand", "Prüfstand", "Serie", "Kunden"]: b.ui.schliesse_alle(); await b.bilder(2); var x: Control = b.ui.oeffne("garage", {seite = se}); await _voll(x); ok("Alter Seitenname " + se, x.seite in x.SEITEN)
 	b.ui.schliesse_alle(); await b.bilder(2); var x: Control = b.ui.oeffne("garage", {slot = "vergaser"}); await _voll(x); ok("Direkt zum Teil", x.gruppe == "vergaser" and x._karte_finden("ver_19") != null)
 

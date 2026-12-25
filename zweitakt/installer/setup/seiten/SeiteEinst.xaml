@@ -1,0 +1,32 @@
+<z:Seite x:Class="ZweitaktSetup.Seiten.SeiteEinst" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:z="clr-namespace:ZweitaktSetup">
+  <DockPanel Margin="56,62,26,20"><TextBlock DockPanel.Dock="Top" Text="EINSTELLUNGEN" Style="{StaticResource Seitentitel}" Margin="-2,0,0,22"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><Grid Margin="0,0,24,10" MaxWidth="1180" HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="64"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+      <StackPanel x:Name="Links">
+        <TextBlock Text="Spiel" Style="{StaticResource Kopfzeile}"/>
+        <TextBlock x:Name="Laeuft" Style="{StaticResource Hinweis}" Foreground="{StaticResource Akzent}" Margin="0,-4,0,10" Text="Das Spiel läuft gerade. Ändere das hier, wenn es zu ist, oder direkt im Spiel."/>
+        <StackPanel x:Name="Kasten">
+          <TextBlock Text="Grafik" Style="{StaticResource Fliess}" FontWeight="SemiBold"/>
+          <Border CornerRadius="9" Background="{StaticResource Flaeche}" BorderBrush="{StaticResource Linie}" BorderThickness="1" Margin="0,8,0,0" Padding="2"><UniformGrid x:Name="Grafik" Rows="1">
+            <RadioButton Style="{StaticResource Wahl}" Content="Automatik" Tag="auto" Click="Grafik_Click"/><RadioButton Style="{StaticResource Wahl}" Content="Niedrig" Tag="niedrig" Click="Grafik_Click"/><RadioButton Style="{StaticResource Wahl}" Content="Mittel" Tag="mittel" Click="Grafik_Click"/><RadioButton Style="{StaticResource Wahl}" Content="Hoch" Tag="hoch" Click="Grafik_Click"/><RadioButton Style="{StaticResource Wahl}" Content="Ultra" Tag="ultra" Click="Grafik_Click"/></UniformGrid></Border>
+          <TextBlock x:Name="GrafikText" Style="{StaticResource Hinweis}" Margin="0,8,0,16" MinHeight="38"/>
+          <CheckBox x:Name="Vollbild" Content="Vollbild" Tag="Aus: Das Spiel läuft im Fenster." Click="Vollbild_Click"/>
+          <DockPanel Margin="0,14,0,0"><TextBlock x:Name="GesamtWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}" Foreground="{StaticResource Text}"/><TextBlock Text="Lautstärke" Style="{StaticResource Fliess}" FontWeight="SemiBold"/></DockPanel><Slider x:Name="Gesamt" Maximum="1" ValueChanged="Regler_Changed" AutomationProperties.Name="Lautstärke"/>
+          <DockPanel Margin="0,10,0,0"><TextBlock x:Name="MusikWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}" Foreground="{StaticResource Text}"/><TextBlock Text="Musik" Style="{StaticResource Fliess}" FontWeight="SemiBold"/></DockPanel><Slider x:Name="Musik" Maximum="1" ValueChanged="Regler_Changed" AutomationProperties.Name="Musik"/>
+          <DockPanel Margin="0,10,0,0"><TextBlock x:Name="SchaerfeWert" DockPanel.Dock="Right" Style="{StaticResource Hinweis}" Foreground="{StaticResource Text}"/><TextBlock Text="Bildschärfe" Style="{StaticResource Fliess}" FontWeight="SemiBold"/></DockPanel><Slider x:Name="Schaerfe" Minimum=".5" Maximum="1" ValueChanged="Regler_Changed" AutomationProperties.Name="Bildschärfe"/>
+          <TextBlock Style="{StaticResource Hinweis}" Text="Ruckelt es, dreh die Schärfe ein Stück zurück. Das bringt am meisten."/>
+        </StackPanel>
+      </StackPanel>
+      <StackPanel x:Name="Rechts" Grid.Column="2">
+        <TextBlock Text="Launcher" Style="{StaticResource Kopfzeile}"/>
+        <CheckBox x:Name="Auto" Content="Automatisch aktualisieren" Tag="Neue Versionen kommen beim Öffnen von selbst." Click="Auto_Click"/>
+        <CheckBox x:Name="Ton" Content="Töne" Tag="Klicks und Motor im Launcher. Taste M." Click="Ton_Click"/>
+        <CheckBox x:Name="Weniger" Content="Weniger Bewegung" Tag="Ruhiges Bild, kein Startfilm. Gut für schwache Rechner." Click="Weniger_Click"/>
+        <TextBlock Text="Hilfe" Style="{StaticResource Kopfzeile}" Margin="0,24,0,8"/>
+        <Button x:Name="Zurueck" Style="{StaticResource Reihe}" Content="Grafik zurücksetzen" Tag="Wenn das Spiel nicht startet oder nur schwarz ist." Click="Zurueck_Click"/>
+        <Button x:Name="Bericht" Style="{StaticResource Reihe}" Content="Bericht kopieren" Tag="Zum Einfügen im Chat, wenn etwas nicht geht." Click="Bericht_Click"/>
+        <Button x:Name="Protokoll" Style="{StaticResource Reihe}" Content="Protokoll öffnen" Tag="Was der Launcher zuletzt gemacht hat." Click="Protokoll_Click"/>
+        <Button x:Name="Weg" Style="{StaticResource Reihe}" Foreground="#FF8A85" Content="Spiel entfernen" Tag="Deine Spielstände bleiben, wenn du willst." AutomationProperties.Name="Entfernen" Click="Weg_Click"/>
+        <TextBlock x:Name="Fuss" Style="{StaticResource Hinweis}" Foreground="{StaticResource Text3}" Margin="0,18,0,0"/>
+      </StackPanel>
+    </Grid></ScrollViewer></DockPanel>
+</z:Seite>

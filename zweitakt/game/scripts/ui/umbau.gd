@@ -7,7 +7,6 @@ extends RefCounted
 ##   passt_dazu(cfg, id, hab)          Teile, die gut dazu passen (gerechnet, nicht Pflicht)
 ##   mit(cfg, ids)                     Umbau durchspielen; was dadurch keine Grundlage mehr hat, geht auf Serie       faellt(cfg, ids)   genau diese Teile
 ##   montiere(eco, bike, ids, text, rabatt) -> {ok, grund, fehlt, preis}   bezahlen und alles auf einmal anbauen
-##   pakete(bike) · paket(bike, art)   fertige Zusammenstellungen: serie, schneller, wheelie, vollgas
 ##   klein_ab(eco, bike) · klein_dran(eco, bike) · klein(cfg)              Blinker, Spiegel, Kennzeichen, Gepaecktraeger
 ##   uebersetze(eco, bike, ritzel)     kostet nichts: die Zahnraeder liegen in jeder Werkstatt
 ##   uebersetzungen(bike, cfg) · abgestimmt(cfg)                           "Fuer Profis"
@@ -29,35 +28,35 @@ const GRUPPEN := [
 ## neue Slots (z. B. vom Elektro-Moped): Katalog-Gruppe -> Gruppe hier
 const SONST := {"Motor": "motor", "Gemisch & Auspuff": "vergaser", "Antrieb": "getriebe", "Fahrwerk": "fahrwerk", "Haltung & Cockpit": "aussehen", "Licht & Hupe": "aussehen", "Anbau & Look": "aussehen", "Wahnsinn": "motor"}
 const HILFE := {
-	zylinder = "Das Herz vom Moped. Größer heißt mehr Kraft.", extra = "Nitro, Turbo, Rakete. Du brauchst es nicht. Es macht nur Spaß.", auspuff = "Macht den Klang und schiebt kräftig mit.", kruemmer = "Das Rohr zwischen Motor und Auspuff.",
-	vergaser = "Mischt Luft und Benzin. Muss zum Zylinder passen.", luftfilter = "Hier holt der Motor Luft.", getriebe = "Wie viele Gänge du hast und wie lang sie sind.", kupplung = "Bringt die Kraft vom Motor ans Rad.",
-	reifen = "Wie gut du an der Straße klebst.", bremsen = "Wie schnell du wieder stehst.", felgen = "Schönere und leichtere Räder.", gabel = "Federung vorn.", daempfer = "Federung hinten.",
-	lenker = "Wie du sitzt und lenkst.", sitzbank = "Bequem oder sportlich.", verkleidung = "Weniger Wind, mehr Rennmaschine.", scheinwerfer = "Damit du nachts etwas siehst.", unterlicht = "Buntes Licht unter dem Moped.", hupe = "Leise ist anders.", kotfluegel = "Über den Rädern.",
-	spiegel = "Einer muss dran sein, sonst meckert die Streife.", blinker = "Dürfen auch ab.", ruecklicht = "Ohne sieht dich hinten keiner.", kennzeichen = "Ohne darfst du nicht auf die Straße.", gepaeck = "Für deine Lieferungen.", spoiler = "Sieht schnell aus.", buegel = "Schützt das Moped beim Umfallen.", deko = "Kleiner Schmuck.", tacho = "Zeigt dir, wie schnell du bist.", griffe = "Für die Hände.", fussrasten = "Für die Füße.", design = "Ein Muster über dem Lack.",
+	zylinder = "Größer heißt mehr Kraft.", extra = "Nitro und Turbo.", auspuff = "Macht den Klang und schiebt kräftig mit.", kruemmer = "Das Rohr zwischen Motor und Auspuff.",
+	vergaser = "Mischt Luft und Benzin. Muss zum Zylinder passen.", luftfilter = "Hier holt der Motor Luft.", getriebe = "Wie viele Gänge du hast und wie lang sie sind.", kupplung = "Zu schwach heißt: Sie rutscht durch.",
+	reifen = "Wie viel Halt du hast.", bremsen = "Wie schnell du wieder stehst.", felgen = "Schönere und leichtere Räder.", gabel = "Federung vorn.", daempfer = "Federung hinten.",
+	lenker = "Wie du sitzt und lenkst.", sitzbank = "Bequem oder sportlich.", verkleidung = "Weniger Wind, mehr Spitze.", scheinwerfer = "Damit du nachts etwas siehst.", unterlicht = "Buntes Licht unter dem Moped.", hupe = "Leise ist anders.", kotfluegel = "Über den Rädern.",
+	spiegel = "Einer muss dran sein, sonst schaut die Streife hin.", blinker = "Dürfen auch ab.", ruecklicht = "Ohne sieht dich hinten keiner.", kennzeichen = "Ohne darfst du nicht auf die Straße.", gepaeck = "Für deine Lieferungen.", spoiler = "Sieht schnell aus.", buegel = "Schützt das Moped beim Umfallen.", deko = "Kleiner Schmuck.", tacho = "Zeigt dir, wie schnell du bist.", griffe = "Für die Hände.", fussrasten = "Für die Füße.", design = "Ein Muster über dem Lack.",
 	drossel = "Bestimmt, wie schnell es fahren darf. Davon hängt auch das Kennzeichen ab.", akku = "Hier steckt der Strom. Größer heißt weiter fahren.", kettenrad = "Das große Zahnrad hinten. Größer: mehr Kraft. Kleiner: mehr Tempo.",
 	zuendung = "Zündet das Benzin. Eine bessere lässt den Motor höher drehen.", kurbelwelle = "Dreht sich im Motor. Dicke Zylinder brauchen eine starke.", kolben = "Geht im Zylinder auf und ab.", kopf = "Sitzt oben auf dem Zylinder.", gehaeuse = "Der Block um den Motor.", membran = "Eine Klappe vor dem Motor. Hilft beim Losfahren.", kerze = "Macht den Funken.", primaer = "Erstes Zahnrad nach dem Motor.", kette = "Zieht das Hinterrad.", ritzel = "Kleines Zahnrad vorn an der Kette.",
 }
 const SATZ := {
-	zyl_stock = "So kam er aus dem Werk. Hält ewig.", zyl_alt = "So kam er aus dem Werk. Hält ewig.", zyl_50s = "Etwas mehr Kraft, dreht freier.", zyl_60 = "Mehr Kraft in jedem Gang.", zyl_63 = "Viel Kraft von unten. Gut am Berg.", zyl_50r = "Unten müde, oben schreit er.", zyl_70 = "Der Klassiker: überall richtig Druck.", zyl_77 = "Schiebt von ganz unten. Gut für Wheelies.", zyl_70r = "Dreht hoch hinaus, viel Spitze.", zyl_90 = "Brutaler Schub, das Vorderrad wird leicht.", zyl_110 = "Kraft ohne Ende, steigt in jedem Gang.", zyl_125 = "Rennmotor. Halt dich gut fest.", zyl_125gp = "Unten brav, oben ein Düsenjäger.",
-	ext_sprung = "Extra-Taste drücken: Das Moped hüpft.", ext_nitro = "Extra-Taste drücken: kurz viel mehr Kraft.", ext_turbo = "Pfeift, wartet kurz, schiebt wie verrückt.", ext_nitro2 = "Doppelt so viel Schub auf Knopfdruck.", ext_turbo2 = "Erst nichts, dann eine Wand aus Kraft.", ext_rakete = "Ein echter Raketenmotor. Völlig verrückt.", ext_duese = "Eine kleine Turbine. Schiebt lange und laut.",
-	aus_stock = "Leise und brav. Ab Werk.", aus_stock_e = "Leise und liegt schön hoch. Ab Werk.", aus_leer = "Sieht brav aus, klingt aber laut.", aus_sport = "Lauter, etwas mehr Kraft überall.", aus_kurz = "Kurz und richtig laut.", aus_hoch = "Liegt hoch, gut für Feldwege.", aus_reso = "Lauter, viel mehr Spitze. Unten etwas müde.", aus_dreh = "Mehr Kraft von unten. Gut für Wheelies.", aus_flammen = "Gas weg, und hinten kommt Feuer raus.", aus_reso2 = "Oben noch mehr Druck. Unten schläft er.", aus_hochreso = "Hochgelegt, kräftig in der Mitte.", aus_titan = "Sehr leicht, sehr laut, sehr schnell.", aus_doppel = "Zwei Töpfe, viel Kraft, viel Lärm.", aus_gp = "Nur für Rennmotoren. Dann aber richtig.",
+	zyl_stock = "So kam er aus dem Werk. Hält ewig.", zyl_alt = "So kam er aus dem Werk. Hält ewig.", zyl_50s = "Etwas mehr Kraft, dreht freier.", zyl_60 = "Mehr Kraft in jedem Gang.", zyl_63 = "Viel Kraft von unten. Gut am Berg.", zyl_50r = "Unten schwach, oben stark.", zyl_70 = "Überall mehr Druck.", zyl_77 = "Schiebt von ganz unten. Gut für Wheelies.", zyl_70r = "Dreht hoch, viel Spitze.", zyl_90 = "Viel Schub, das Vorderrad wird leicht.", zyl_110 = "Sehr viel Kraft, Wheelies in jedem Gang.", zyl_125 = "Rennmotor. Sehr stark.", zyl_125gp = "Unten zahm, oben am stärksten.",
+	ext_nitro = "Extra-Taste drücken: kurz viel mehr Kraft.", ext_turbo = "Pfeift, wartet kurz, schiebt dann stark.", ext_nitro2 = "Doppelt so viel Schub auf Knopfdruck.", ext_turbo2 = "Erst nichts, dann sehr viel auf einmal.",
+	aus_stock = "Leise und brav. Ab Werk.", aus_stock_e = "Leise und liegt schön hoch. Ab Werk.", aus_leer = "Sieht brav aus, klingt aber laut.", aus_sport = "Lauter, etwas mehr Kraft überall.", aus_kurz = "Kurz und richtig laut.", aus_hoch = "Liegt hoch, gut für Feldwege.", aus_reso = "Lauter, viel mehr Spitze. Unten etwas müde.", aus_dreh = "Mehr Kraft von unten. Gut für Wheelies.", aus_flammen = "Gas weg, und hinten kommt Feuer raus.", aus_reso2 = "Oben noch mehr Druck, unten wenig.", aus_hochreso = "Hochgelegt, kräftig in der Mitte.", aus_titan = "Sehr leicht, sehr laut, sehr schnell.", aus_doppel = "Zwei Töpfe, viel Kraft, sehr laut.", aus_gp = "Nur für Rennmotoren.",
 	krm_stock = "Ab Werk. Passt zum kleinen Motor.", krm_28k = "Etwas mehr Spitze für kleine Motoren.", krm_32 = "Mehr Platz fürs Abgas. Gut ab 60 Kubik.", krm_32l = "Mehr Kraft von unten. Gut ab 60 Kubik.", krm_band32 = "Hält das Abgas heiß. Etwas mehr Kraft.", krm_36 = "Mehr Spitze. Gut ab 90 Kubik.", krm_36l = "Mehr Kraft von unten. Gut ab 90 Kubik.", krm_band36 = "Mehr Spitze für große Motoren.", krm_ti34 = "Leicht und bunt. Passt fast immer.", krm_ti40 = "Riesig. Nur für den 125er.",
 	ver_stock = "Sparsam. Passt zum kleinen Motor.", ver_19 = "Etwas mehr Luft. Gut für 60 und 70 Kubik.", ver_21 = "Viel Luft. Gut für 70 und 90 Kubik.", ver_21m = "Reagiert sofort auf dein Gas.", ver_24 = "Für starke Motoren ab 90 Kubik.", ver_26 = "Sehr scharf. Braucht einen großen Motor.", ver_28 = "Für Rennmotoren ab 90 Kubik.", ver_32 = "Der größte. Nur für 110 Kubik und mehr.",
-	luf_stock = "Leise und sauber. Ab Werk.", luf_sport = "Der Motor atmet freier und klingt kerniger.", luf_schaum = "Gut für staubige Feldwege.", luf_race = "Volle Luft und laut. Wird etwas heißer.", luf_box = "Holt kühle Luft. Klingt tief und böse.",
-	get_3 = "Drei Gänge. Ab Werk.", get_4 = "Vier Gänge. Ab Werk.", get_4n = "Ein Gang mehr für den alten Motor.", get_4k = "Kurze Gänge: schneller weg, mehr Wheelie.", get_4l = "Lange Gänge: mehr Spitze, ruhiger Motor.", get_5 = "Ein Gang mehr. Der Motor bleibt immer wach.", get_5w = "Schnell weg und viel Spitze.", get_5r = "Schaltet ohne Kuppeln. Viel Spitze.", get_6 = "Sechs Gänge für Rennmotoren.",
+	luf_stock = "Leise und sauber. Ab Werk.", luf_sport = "Etwas mehr Kraft, etwas lauter.", luf_schaum = "Gut für staubige Feldwege.", luf_race = "Volle Luft und laut. Wird etwas heißer.", luf_box = "Holt kühle Luft. Klingt tief.",
+	get_3 = "Drei Gänge. Ab Werk.", get_4 = "Vier Gänge. Ab Werk.", get_4n = "Ein Gang mehr für den alten Motor.", get_4k = "Kurze Gänge: schneller weg, mehr Wheelie.", get_4l = "Lange Gänge: mehr Spitze, ruhiger Motor.", get_5 = "Ein Gang mehr. Weniger Loch beim Schalten.", get_5w = "Schnell weg und viel Spitze.", get_5r = "Schaltet ohne Kuppeln. Viel Spitze.", get_6 = "Sechs Gänge für Rennmotoren.",
 	kup_3 = "Reicht für den kleinen Motor.", kup_stock = "Leicht zu ziehen. Reicht für kleine Motoren.", kup_4 = "Packt fester zu. Gut bis 70 Kubik.", kup_fein = "Greift sanft und hält trotzdem viel.", kup_5 = "Viel Biss. Gut für starke Motoren und Wheelies.", kup_renn = "Hält jede Leistung.", kup_carbon = "Ganz leicht. Hält sogar Turbo und Nitro.",
-	rei_stock = "Für die Straße. Ab Werk.", rei_werk = "Für Straße und Feldweg. Ab Werk.", rei_strasse = "Für die Straße. Leise und sicher.", rei_drift = "Rutscht schön. Gut zum Driften.", rei_spar = "Rollt leicht. Etwas mehr Spitze.", rei_enduro = "Gut auf Feldwegen und Wiese.", rei_sport = "Klebt richtig. Super in Kurven.", rei_regen = "Bester Halt, wenn es nass ist.", rei_cross = "Für Matsch und Wiese. Auf der Straße wackelig.", rei_semi = "Sehr viel Halt auf trockener Straße.", rei_slick = "Mehr Halt geht nicht. Bei Regen gefährlich.",
-	fel_stock = "Chrom mit Speichen. Ab Werk.", fel_schwarz = "Sieht böse aus. Fährt sich gleich.", fel_alu = "Leichter und moderner.", fel_gold = "Gold und ganz leicht. Der Hingucker.",
+	rei_stock = "Für die Straße. Ab Werk.", rei_werk = "Für Straße und Feldweg. Ab Werk.", rei_strasse = "Für die Straße. Leise und sicher.", rei_drift = "Rutscht schön. Gut zum Driften.", rei_spar = "Rollt leicht. Etwas mehr Spitze.", rei_enduro = "Gut auf Feldwegen und Wiese.", rei_sport = "Viel Halt in Kurven.", rei_regen = "Bester Halt, wenn es nass ist.", rei_cross = "Für Matsch und Wiese. Auf der Straße wackelig.", rei_semi = "Sehr viel Halt auf trockener Straße.", rei_slick = "Mehr Halt geht nicht. Bei Regen gefährlich.",
+	fel_stock = "Chrom mit Speichen. Ab Werk.", fel_schwarz = "Schwarz. Fährt sich gleich.", fel_alu = "Leichter und moderner.", fel_gold = "Gold und ganz leicht.",
 	gab_stock = "Weich und bequem. Ab Werk.", gab_prog = "Schlägt nicht mehr so leicht durch.", gab_tief = "Vorn tiefer. Sieht schnell aus.", gab_sport = "Straffer. Mehr Ruhe in Kurven.", gab_cross = "Viel Federweg für Sprünge.", gab_usd = "Wie an der Rennmaschine. Sehr ruhig.", gab_schwinge = "Weich und bequem. Ab Werk.", gab_sfeder = "Taucht beim Bremsen nicht mehr so ein.", gab_ssport = "Straffer. Mehr Ruhe in Kurven.", gab_sgas = "Das Beste für vorn. Sehr ruhig.",
 	dae_stock = "Weich und bequem. Ab Werk.", dae_tief = "Hinten tiefer. Sieht schnell aus.", dae_sport = "Straffer. Mehr Ruhe in Kurven.", dae_offroad = "Lang und weich. Gut für Sprünge.", dae_luft = "Hinten hoch oder tief, wie du willst.", dae_gas = "Das Beste für hinten. Sehr ruhig.",
 	bre_stock = "Bremst gemütlich. Ab Werk.", bre_renn = "Bremst spürbar besser.", bre_duplex = "Vorn doppelt so kräftig.", bre_scheibe = "Starke Bremse vorn. Gut ab 70 Kubik.", bre_race = "Steht sofort. Für schnelle Mopeds.",
-	kol_stock = "Ab Werk. Reicht für den kleinen Motor.", kol_sport = "Etwas leichter, dreht williger.", kol_teflon = "Schützt den Motor, wenn er heiß wird.", kol_einring = "Weniger Reibung, mehr Spitze.", kol_schmiede = "Hält Hitze aus und holt das Letzte raus.",
-	kw_stock = "Ab Werk. Reicht bis 70 Kubik.", kw_fein = "Läuft ruhiger und dreht höher.", kw_verst = "Hält auch starke Motoren aus.", kw_lang = "Mehr Kraft von unten, weniger Spitze.", kw_voll = "Mehr Spitze für schnelle Motoren.", kw_renn = "Hält alles aus und dreht wie verrückt.",
-	kpf_stock = "Ab Werk. Regt sich nie auf.", kpf_plan = "Billig und etwas mehr Kraft. Wird wärmer.", kpf_kuehl = "Hält den Motor kühl.", kpf_sport = "Mehr Kraft in jedem Gang.", kpf_renn = "Viel Kraft von unten. Wird warm.",
+	kol_stock = "Ab Werk. Reicht für den kleinen Motor.", kol_sport = "Etwas leichter, dreht williger.", kol_teflon = "Schützt den Motor, wenn er heiß wird.", kol_einring = "Weniger Reibung, mehr Spitze.", kol_schmiede = "Hält viel Hitze aus. Mehr Spitze.",
+	kw_stock = "Ab Werk. Reicht bis 70 Kubik.", kw_fein = "Läuft ruhiger und dreht höher.", kw_verst = "Hält auch starke Motoren aus.", kw_lang = "Mehr Kraft von unten, weniger Spitze.", kw_voll = "Mehr Spitze für schnelle Motoren.", kw_renn = "Hält alles aus und dreht sehr hoch.",
+	kpf_stock = "Ab Werk. Hält ewig.", kpf_plan = "Billig und etwas mehr Kraft. Wird wärmer.", kpf_kuehl = "Hält den Motor kühl.", kpf_sport = "Mehr Kraft in jedem Gang.", kpf_renn = "Viel Kraft von unten. Wird warm.",
 	geh_stock = "Ab Werk.", geh_ueber = "Der Motor atmet besser. Mehr Spitze.", geh_weit = "Platz für dicke Zylinder. Viel Spitze.", geh_cnc = "Das Beste, was es für den Motor gibt.",
-	zue_stock = "Ab Werk. Bei hoher Drehzahl ist Schluss.", zue_elek = "Der Motor dreht etwas höher.", zue_vape = "Starker Funke, dreht viel höher. Helles Licht.", zue_licht = "Ganz helles Licht, ruhiger Motor.", zue_race = "Holt aus dem Motor alles raus.",
+	zue_stock = "Ab Werk. Bei hoher Drehzahl ist Schluss.", zue_elek = "Der Motor dreht etwas höher.", zue_vape = "Starker Funke, dreht viel höher. Helles Licht.", zue_licht = "Ganz helles Licht, ruhiger Motor.", zue_race = "Am meisten Leistung.",
 	krz_stock = "Ab Werk.", krz_iridium = "Ein kleines bisschen mehr Kraft.", krz_kalt = "Hilft, wenn der Motor zu heiß wird.", krz_race = "Bleibt kühl und zündet kräftig.",
-	pri_stock = "Ab Werk.", pri_kurz = "Schneller weg, weniger Spitze.", pri_lang = "Mehr Spitze für starke Motoren.", pri_gerade = "Heult wie ein Rennwagen. Mehr Spitze.",
+	pri_stock = "Ab Werk.", pri_kurz = "Schneller weg, weniger Spitze.", pri_lang = "Mehr Spitze für starke Motoren.", pri_gerade = "Laut. Mehr Spitze.",
 	ket_stock = "Ab Werk. Reicht bis 70 Kubik.", ket_verst = "Hält mehr aus.", ket_oring = "Hält sehr viel aus und braucht kein Fett.", ket_race = "Läuft leicht. Etwas mehr Kraft am Rad.",
 	mem_gfk = "Mehr Kraft beim Losfahren.", mem_carbon = "Mehr Kraft in der Mitte.", mem_doppel = "Atmet wie ein Rennpferd. Viel mehr Kraft.",
 }
@@ -65,22 +64,7 @@ const SATZ := {
 const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette", "extra"]
 const FAHREN := ["reifen", "felgen", "gabel", "daempfer", "bremsen"]
 const KLEIN := ["blinker", "spiegel", "kennzeichen", "gepaeck"]
-const PAKETE := {
-	serie = ["Serie", "stern_leer", "Wie ab Werk. Damit darfst du überall fahren."],
-	schneller = ["Schneller", "tempo", "Spürbar mehr Kraft in jedem Gang."],
-	wheelie = ["Wheelie-Maschine", "wheelie", "Viel Kraft von unten. Das Vorderrad kommt hoch."],
-	vollgas = ["Vollgas", "feuerwehr", "Alles rein, was geht. Nur für schnelle Hände."],
-}
-## je Slot der Wunsch, von links nach rechts; genommen wird das erste, das an dieses Moped passt ("" = dann lieber nichts)
-const WUNSCH := {
-	schneller = {zylinder = ["zyl_60"], vergaser = ["ver_19"], kruemmer = ["krm_32"], auspuff = ["aus_sport", "bt_aus_renn"], luftfilter = ["luf_sport"], zuendung = ["zue_elek"], kupplung = ["kup_4"], ritzel = ["rit_16", "rit_r19"], getriebe = ["get_4n", ""], drossel = ["er_dro_80", "bt_dro_offen"], kettenrad = [""], akku = [""]},
-	wheelie = {zylinder = ["zyl_77"], kurbelwelle = ["kw_verst"], vergaser = ["ver_21"], kruemmer = ["krm_32l"], auspuff = ["aus_dreh"], luftfilter = ["luf_sport"], zuendung = ["zue_vape"], kupplung = ["kup_5"], getriebe = ["get_4k"], ritzel = ["rit_14", "rit_r16", "bt_rit_11"], drossel = ["er_dro_offen", "bt_dro_offen"], kettenrad = ["er_kra_62"], akku = [""], kette = ["ket_verst"], kopf = ["kpf_sport"], membran = ["mem_gfk"], bremsen = ["bre_renn"]},
-	vollgas = {zylinder = ["zyl_125", "zyl_90", "zyl_70r"], kurbelwelle = ["kw_renn"], gehaeuse = ["geh_weit"], zuendung = ["zue_race"], vergaser = ["ver_32", "ver_28", "ver_24"], kruemmer = ["krm_ti40", "krm_36"], auspuff = ["aus_gp", "aus_doppel", "aus_titan"], luftfilter = ["luf_box"], kupplung = ["kup_renn"], getriebe = ["get_6", "get_5r"], ritzel = ["rit_18", "rit_r21"], drossel = ["er_dro_offen", "bt_dro_offen"], kettenrad = ["er_kra_48"], kette = ["ket_race"], kolben = ["kol_schmiede"], kopf = ["kpf_kuehl"], kerze = ["krz_race"], bremsen = ["bre_race"], reifen = ["rei_semi"], gabel = ["gab_sport", "gab_ssport"], daempfer = ["dae_sport"]},
-}
-## Mopeds mit eigenen Teilen: Stufe des Teils statt fester Name
-const STUFE := {schneller = 1, wheelie = 3, vollgas = 6}
-
-static var _pass := {}; static var _pak := {}; static var _rat := {}
+static var _pass := {}; static var _rat := {}
 
 static func teil(id: String) -> Dictionary: return Motor.part(id)
 static func bike_daten(bike: String) -> Dictionary: return Game.catalog.get("bikes", {}).get(bike, {})
@@ -211,7 +195,7 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 
 # ------------------------------------------------------------------------------------------------ Anbauen
 static func hat(eco: Node, bike: String) -> Callable: return func(id: String) -> bool: return eco != null and eco.besitzt(id, bike)
-## Bezahlen und alles auf einmal anbauen. ids schon mit kette() ergaenzt oder nicht: Pflichtteile kommen von selbst dazu
+## Bezahlen und anbauen. ids schon mit kette() ergaenzt oder nicht: Pflichtteile kommen von selbst dazu
 static func montiere(eco: Node, bike: String, ids: Array, text := "", rabatt := 0.0) -> Dictionary:
 	var c: Dictionary = Game.state.get("bikes", {}).get(bike, {}); if c.is_empty() or eco == null: return {ok = false, grund = "Das Moped gehört dir nicht.", fehlt = 0, preis = 0}
 	if not c.has("parts"): c.parts = {}
@@ -250,28 +234,6 @@ static func klein_dran(eco: Node, bike: String, slots: Array = KLEIN) -> bool:
 		if alt == "" or not alt in karten(s, bike) or not eco.besitzt(alt, bike): alt = st if st != ohne(s, bike) else ""
 		if alt != "": l.append(alt)
 	return montiere(eco, bike, l).ok
-
-# ------------------------------------------------------------------------------------------------ Pakete
-static func paket(bike: String, art: String) -> Array:
-	var k := bike + "|" + art; if _pak.has(k): return _pak[k]
-	var o := []; var alle := {}
-	for s: Dictionary in Game.catalog.get("slots", []): alle[str(s.id)] = true
-	if art == "serie":
-		for s: String in alle: var st := serienteil(s, bike); if st != "": o.append(st)
-	else:
-		var w: Dictionary = WUNSCH[art]; var c := Game.stock_config(bike)
-		for s: String in alle:
-			var l := karten(s, bike); if l.size() < 2: continue
-			var hit := ""
-			for i: String in w.get(s, []): if i in l or i == "": hit = i if i != "" else "-"; break
-			if hit == "-": continue
-			if hit == "" and (w.has(s) or not GRUPPEN.any(func(g: Dictionary) -> bool: return s in g.slots)):                         # eigener Katalog dieses Mopeds: nach Stufe
-				for i: String in l: if int(teil(i).get("level", 0)) <= int(STUFE[art]) and int(teil(i).get("level", 0)) > int(teil(hit).get("level", 0)): hit = i
-			if hit != "" and hit != serienteil(s, bike): o.append(hit)
-		o = kette(c, o, func(_i: String) -> bool: return false)
-	if not o.is_empty(): _pak[k] = o
-	return o
-static func pakete(bike: String) -> Array: return PAKETE.keys().map(func(a: String) -> Dictionary: return {art = a, name = PAKETE[a][0], symbol = PAKETE[a][1], text = PAKETE[a][2], teile = paket(bike, a)})
 
 # ------------------------------------------------------------------------------------------------ Fuer Profis
 ## Uebersetzung in hoechstens fuenf Stufen: [[id, Text]], kurz -> lang. Das eingebaute Ritzel ist immer dabei

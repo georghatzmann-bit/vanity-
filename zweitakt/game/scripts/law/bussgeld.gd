@@ -8,22 +8,22 @@ extends RefCounted
 ##   kassieren(summe) -> {summe, bezahlt, offen, raten: bool, text}
 ##   offen() -> int · abbezahlen() -> int     Restschuld ansehen / auf einmal zahlen
 ##
-## Spielregel: Strafen tun weh, machen aber nie pleite. Auf einmal gehen hoechstens 60 % des Geldes weg und 20 € bleiben immer uebrig.
-## Der Rest laeuft als Rate: Von jeder Einnahme geht ein Viertel ab. Vorbild fuer die Hoehe ist grob der echte Bussgeldkatalog.
+## Spielregel: Strafen tun weh, machen aber nie pleite. Auf einmal gehen hoechstens 60 % des Geldes weg und 10 € bleiben immer uebrig.
+## Der Rest laeuft als Rate: Von jeder Einnahme geht ein Viertel ab. Vorbild fuer die Abstufung ist der echte Bussgeldkatalog, die Hoehe ist halbiert, weil auch der Lohn im Spiel kleiner ist (0.2.1).
 const Texte := preload("res://scripts/law/texte.gd")
-const TEMPO := [[10, 30], [15, 40], [20, 60], [25, 95], [30, 140], [40, 190], [50, 260], [60, 330], [70, 400]]
-const TEMPO_MAX := 450
+const TEMPO := [[10, 15], [15, 20], [20, 30], [25, 50], [30, 70], [40, 95], [50, 130], [60, 165], [70, 200]]
+const TEMPO_MAX := 225
 ## Betrag je Schwere 1, 2, 3
 const TABELLE := {
-	kennzeichen = [40, 50, 60], anmeldung = [90, 110, 130], ablauf = [30, 40, 60], umbau = [60, 90, 140], licht = [20, 25, 30], wheelie = [40, 60, 90],
-	gehweg = [40, 55, 70], gegenrichtung = [35, 50, 70], sirene = [30, 40, 50], unterlicht = [15, 20, 25], blinker = [10, 15, 20], spiegel = [10, 15, 20], ruecklicht = [15, 20, 25], lesbar = [10, 15, 20], flucht = [90, 160, 240],
-	stoppie = [20, 30, 45], drift = [25, 35, 50], gegenspur = [35, 50, 90], wiese = [15, 25, 35], rot = [60, 90, 120], vorfahrt = [40, 60, 90], laut = [15, 25, 35], gefaehrdet = [40, 60, 90], rempler = [40, 60, 90], unfallflucht = [90, 140, 200]}
-const SONST := [25, 45, 80]
-const HOECHST := 600                 ## mehr kostet eine Kontrolle nie
-const NOTGROSCHEN := 20              ## bleibt immer uebrig
+	kennzeichen = [20, 25, 30], anmeldung = [45, 55, 65], ablauf = [15, 20, 30], umbau = [30, 45, 70], licht = [10, 15, 15], wheelie = [20, 30, 45],
+	gehweg = [20, 30, 35], gegenrichtung = [20, 25, 35], sirene = [15, 20, 25], unterlicht = [10, 10, 15], blinker = [5, 10, 10], spiegel = [5, 10, 10], ruecklicht = [10, 10, 15], lesbar = [5, 10, 10], flucht = [45, 80, 120],
+	stoppie = [10, 15, 25], drift = [15, 20, 25], gegenspur = [20, 25, 45], wiese = [10, 15, 20], rot = [30, 45, 60], vorfahrt = [20, 30, 45], laut = [10, 15, 20], gefaehrdet = [20, 30, 45], rempler = [20, 30, 45], unfallflucht = [45, 70, 100]}
+const SONST := [15, 25, 40]
+const HOECHST := 300                 ## mehr kostet eine Kontrolle nie
+const NOTGROSCHEN := 10              ## bleibt immer uebrig
 const AUF_EINMAL := 0.6              ## hoechstens dieser Anteil des Geldes sofort
 const RATE := 0.25                   ## Anteil jeder Einnahme
-const SCHULD_MAX := 800              ## darueber wird erlassen
+const SCHULD_MAX := 400              ## darueber wird erlassen
 
 static var _dran := false
 

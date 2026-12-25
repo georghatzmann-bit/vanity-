@@ -1,0 +1,14 @@
+<z:Seite x:Class="ZweitaktSetup.Seiten.SeiteNeu" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:z="clr-namespace:ZweitaktSetup">
+  <Grid Margin="56,62,36,30"><Grid.ColumnDefinitions><ColumnDefinition Width="216"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel><TextBlock DockPanel.Dock="Top" Text="NEUIG-&#x0a;KEITEN" Style="{StaticResource Seitentitel}" Margin="-2,0,0,24" AutomationProperties.Name="Neuigkeiten"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,18,0"><StackPanel x:Name="Liste"/></ScrollViewer></DockPanel>
+    <Grid Grid.Column="1" x:Name="Rechts" Margin="14,0,0,0"><Grid.RowDefinitions><RowDefinition Height="1.05*" MaxHeight="420"/><RowDefinition Height="1*"/></Grid.RowDefinitions>
+      <Border x:Name="Rahmen" CornerRadius="10" Background="#FF0A0D12"><Grid>
+        <Border CornerRadius="10"><Border.Background><ImageBrush x:Name="Foto" Stretch="UniformToFill" AlignmentX="Right" AlignmentY="Center"/></Border.Background></Border>
+        <Border CornerRadius="10"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#D90A0D12" Offset="0"/><GradientStop Color="#000A0D12" Offset=".6"/></LinearGradientBrush></Border.Background></Border>
+        <StackPanel VerticalAlignment="Bottom" Margin="30,0,0,22"><TextBlock x:Name="Nummer" Style="{StaticResource Titel}" FontSize="108" LineHeight="90"/><TextBlock x:Name="Datum" Style="{StaticResource Hinweis}" FontSize="15" Margin="2,8,0,0"/></StackPanel></Grid></Border>
+      <ScrollViewer x:Name="Rolle" Grid.Row="1" Margin="0,20,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel x:Name="Punkte" Margin="4,0,24,0"/></ScrollViewer>
+    </Grid>
+    <TextBlock x:Name="Leer" Grid.Column="1" Style="{StaticResource Fliess}" Margin="18,10,0,0" Text="Hier steht, was neu ist, sobald der Launcher einmal Verbindung hatte."/>
+  </Grid>
+</z:Seite>

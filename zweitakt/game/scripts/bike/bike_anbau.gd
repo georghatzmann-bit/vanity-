@@ -48,7 +48,7 @@ var _wuerfel := [[Vector2(.06, 0), Vector2.ZERO], [Vector2(-.05, .04), Vector2.Z
 var _lauf := 0.0; var _lauf_s := 0; var _lauf_n := 0.0; var _faden := [0.0, 0.0]
 var vorschau_blinker := 0                                               ## Werkstatt: -1 links, 1 rechts, 2 beide, 0 = selbst
 var _rad := 0.0; var _rad_w := 0.0; var _tri := 0.0; var _tri_w := 0.0; var _glut := 0.0; var _schub := 0.0
-var _km := 0.0; var _zeiger := 0.0
+var _zeiger := 0.0
 var _flicker: OmniLight3D
 var _zyl := []
 
@@ -419,7 +419,7 @@ func update_state(st: Variant, dt: float) -> void:
 	for k: String in _rute: _rute_schwingen(k, _rute[k], lv, dt, float(st.rpm) if bool(st.engine_on) else 0.0)
 	if _slot.has("deko") and str(v.varianten.get("deko", "")) == "wuerfel": _wuerfel_schwingen(kraft, lv, dt)
 	_blinken(st, fahrt, dt)
-	if _slot.has("tacho"): _tachos(st, fahrt, dt)
+	if _slot.has("tacho"): _tachos(st, dt)
 	if not _zyl.is_empty(): _zyl_stellen()
 	_antrieb(st, r, dt)
 
@@ -486,10 +486,11 @@ func _blinken(st: Variant, fahrt: float, dt: float) -> void:
 		var i := int(mi.get_meta("lauf_i")); var q := ["lauf_l", "lauf_r"][i] as String; var m := _mat(q) as ShaderMaterial
 		m.set_shader_parameter("fuellung", clampf(_lauf / .36, 0.0, 1.0)); m.set_shader_parameter("an", 1.0 if hell and (warn or (_lauf_s > 0) == (i == 1)) else 0.0); m.set_shader_parameter("tag", .5 if v.get("_licht") != null and float(v._licht) > .1 and not aktiv else .10)
 
-func _tachos(st: Variant, fahrt: float, dt: float) -> void:
-	_km += absf(fahrt) * dt * .001; var rel := clampf(float(st.rpm) / maxf(1.0, float(st.rpm_max)), 0.0, 1.1); var heiss := rel > .93 and fmod(_t, .12) < .07; var an := 1.0 if bool(st.engine_on) or bool(st.headlight) else .0
+var _dz_alt := Vector3(-1, -1, -1)
+func _tachos(st: Variant, dt: float) -> void:
+	var rel := clampf(float(st.rpm) / maxf(1.0, float(st.rpm_max)), 0.0, 1.1); var heiss := rel > .93 and fmod(_t, .12) < .07; var an := 1.0 if bool(st.engine_on) or bool(st.headlight) else .0
 	if mats.has("display"):
-		var m := mats.display as ShaderMaterial; m.set_shader_parameter("kmh", roundi(absf(fahrt) * 3.6)); m.set_shader_parameter("gang", int(st.gear)); m.set_shader_parameter("drehzahl", rel * .93); m.set_shader_parameter("warn", 1.0 if heiss else 0.0); m.set_shader_parameter("km", _km); m.set_shader_parameter("an", maxf(an, .55))
+		var m := mats.display as ShaderMaterial; if absf(rel - _dz_alt.x) > .006 or _dz_alt.y != float(heiss) or _dz_alt.z != an: _dz_alt = Vector3(rel, float(heiss), an); m.set_shader_parameter("drehzahl", rel * .93); m.set_shader_parameter("warn", 1.0 if heiss else 0.0); m.set_shader_parameter("an", maxf(an, .55))          # Tempo, Gang und Kilometer setzt tacho_moped.gd
 	if mats.has("zifferblatt"):
 		(mats.zifferblatt as ShaderMaterial).set_shader_parameter("an", .55 if bool(st.headlight) else 0.0)
 		if mats.has("blitz"): (mats.blitz as ShaderMaterial).set_shader_parameter("an", 1.0 if heiss else 0.0)

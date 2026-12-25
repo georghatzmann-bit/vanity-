@@ -30,7 +30,10 @@ func auf(eltern: Node, raum := "studio") -> void:
 	if laden:
 		_modus = laden.process_mode; laden.process_mode = Node.PROCESS_MODE_ALWAYS; laden.open(); kam = Camera3D.new(); kam.top_level = true; kam.near = .05; kam.far = 4000.0; kam.fov = laden.SICHT; add_child(kam); uebersicht(); kam.global_transform = _kz; kam.make_current(); Game.camera = kam; return
 	if spaet:
-		_modus = spaet.process_mode; spaet.process_mode = Node.PROCESS_MODE_ALWAYS; spaet.open(); global_position = Vector3.ZERO; _halter.global_transform = spaet.platz(); if spaet.has_method("drin") and spaet.drin() and is_instance_valid(Game.player) and Game.player is Node3D and Game.player.visible: _weg = Game.player; _weg.visible = false   # das echte Moped steht auf derselben Buehne
+		_modus = spaet.process_mode; spaet.process_mode = Node.PROCESS_MODE_ALWAYS
+		_kommt = _hinten() and spaet.has_method("geladen") and not spaet.geladen(); if _kommt: spaet.ui_auf = true; _dunkel()          # der Keller laedt dann selbst, ein Haeppchen je Bild
+		else: spaet.open()
+		global_position = Vector3.ZERO; _halter.global_transform = spaet.platz(); if spaet.has_method("drin") and spaet.drin() and is_instance_valid(Game.player) and Game.player is Node3D and Game.player.visible: _weg = Game.player; _weg.visible = false   # das echte Moped steht auf derselben Buehne
 	else:
 		var p := Vector3(15, 0, 975); if is_instance_valid(Game.player) and Game.player is Node3D and (Game.player as Node3D).is_inside_tree(): p = Game.player.global_position
 		global_position = Vector3(p.x, minf(-46.0, Geo.height(p.x, p.z) - 45.0), p.z); _studio()
@@ -42,11 +45,39 @@ func uebersicht() -> void:
 	else: blick("ganz")
 func moped(id: String, cfg: Dictionary) -> void:
 	if laden: _id = id; laden.show_bike(id, cfg); _kz = laden.camera_for(id); return
+	_soll = []; var pf := _datei(id); var da := _vorrat.has(pf) or ResourceLoader.has_cached(pf) or not _hinten()
+	if not da or _kommt:                                 # Modell erst im Hintergrund lesen (sonst steht das Bild gut 0,1 s), solange bleibt stehen, was da ist
+		_soll = [id, cfg.duplicate(), pf]; if not da and _holt.get(pf) == null: _holt[pf] = ResourceLoader.load_threaded_request(pf) == OK
+		if visual == null: _dunkel()
+		return
+	_merke(pf)
 	var neu := id != _id; if visual == null: visual = BV.new(); visual.name = "Schaustueck"; _halter.add_child(visual)
 	_id = id; visual.setup(id, cfg); visual.parken(true); visual.licht(false)
 	if schau.ziel == null: schau._versatz = versatz; schau._za = 3.9 * weite; schau.zeige(visual)
+	_hell()
 	if neu: blick("ganz")
+## Die letzten drei Modelle bleiben im Speicher: beim naechsten Oeffnen stehen sie sofort da
+static var _vorrat := {}; static var _holt := {}; static var hinten := false; var _soll := []; var _kommt := false; var _vor: ColorRect          # hinten: auch ohne Bild im Hintergrund lesen (Pruefung) · _kommt: Keller wird noch geladen
+static func _hinten() -> bool: return hinten or DisplayServer.get_name() != "headless"
+## Dunkle Flaeche hinter den Tafeln, bis Raum und Moped stehen
+func _dunkel() -> void:
+	if _vor or not get_parent() is Control: return
+	_vor = ColorRect.new(); _vor.color = Color(.022, .024, .028); _vor.set_anchors_preset(Control.PRESET_FULL_RECT); _vor.mouse_filter = Control.MOUSE_FILTER_IGNORE; get_parent().add_child(_vor); get_parent().move_child(_vor, 0)
+func _hell() -> void:
+	if _vor == null: return
+	var v := _vor; _vor = null; var t := v.create_tween(); t.tween_interval(.05); t.tween_property(v, "modulate:a", 0.0, .2); t.tween_callback(v.queue_free)
+static func _datei(id: String) -> String: var p := BV.ORT + id + ".glb"; return p if ResourceLoader.exists(p) else BV.ORT + "s51.glb"
+static func _merke(pf: String) -> void:
+	var r: Resource = _vorrat.get(pf); if r == null: r = load(pf)
+	_vorrat.erase(pf); _vorrat[pf] = r; while _vorrat.size() > 3: _vorrat.erase(_vorrat.keys()[0])
+func _geholt() -> void:
+	var pf: String = _soll[2]
+	if _holt.has(pf):
+		var st := ResourceLoader.load_threaded_get_status(pf) if _holt[pf] else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE; if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		_holt.erase(pf); _vorrat[pf] = ResourceLoader.load_threaded_get(pf) if st == ResourceLoader.THREAD_LOAD_LOADED else load(pf); return          # aufgebaut wird im naechsten Bild
+	if not _kommt: var s := _soll; moped(s[0], s[1])
 func farben(c: Dictionary) -> void:
+	if not _soll.is_empty(): (_soll[1] as Dictionary).colors = c; return
 	if laden: if _id != "": laden.show_bike(_id, {bike = _id, parts = Game.stock_config(_id).parts, colors = c})
 	if visual: visual.farben(c)
 func blick(n: String) -> void:
@@ -54,6 +85,11 @@ func blick(n: String) -> void:
 	schau.blick(n); schau._za = clampf(schau._za * 1.22 * weite * weite, .9, 4.0) if n != "ganz" else schau._za * weite     # zwischen den Tafeln ist nur die Mitte frei
 func eingabe(an: bool) -> void: if schau: schau.eingabe = an
 func _process(dt: float) -> void:
+	if not _offen: return
+	if _kommt:
+		var bis := Time.get_ticks_msec() + 7; while Time.get_ticks_msec() < bis and is_instance_valid(spaet) and not spaet.geladen(): spaet._raum_laden(); if spaet._raum == null: break
+		if not is_instance_valid(spaet) or spaet.geladen(): _kommt = false; if is_instance_valid(spaet): spaet.open(); _halter.global_transform = spaet.platz()
+	elif not _soll.is_empty(): _geholt()
 	if _offen and laden and kam:
 		if not kam.current: kam.make_current()
 		Game.camera = kam; var k := 1.0 - exp(-minf(dt / maxf(Engine.time_scale, .05), .1) * 3.2); kam.global_transform = Transform3D(Basis(kam.global_basis.get_rotation_quaternion().slerp(_kz.basis.get_rotation_quaternion(), k)), kam.global_position.lerp(_kz.origin, k)); var d := 2.0 * tan(deg_to_rad(kam.fov) * .5) * 4.0; kam.h_offset = lerpf(kam.h_offset, -versatz.x * d * .8, k); return
@@ -65,7 +101,7 @@ func arbeite(slot: String, wer: String, sek: float) -> void: if spaet and spaet.
 
 func zu() -> void:
 	if not _offen: return
-	_offen = false
+	_offen = false; _kommt = false; _soll = []; if is_instance_valid(_vor): _vor.queue_free()
 	if schau: schau.zeige(null); schau.cam.current = false
 	if laden and is_instance_valid(laden): kam.current = false; laden.close(); laden.process_mode = _modus as Node.ProcessMode
 	if is_instance_valid(_weg): _weg.visible = true

@@ -3,12 +3,17 @@
 Aufruf: python3 installer/werkzeug/testserver.py <ablage-ordner> <port> [--mbs=9] [--abriss=14] [--weg=20:8] [--gilt=60]      dann: ZWEITAKT-Launcher.exe /test /quelle=http://127.0.0.1:<port>
   --mbs=N       Tempo aller Verbindungen zusammen in MB/s          --abriss=N    nach N MB alle offenen Verbindungen einmal kappen
   --weg=A:D     A Sekunden nach der ersten grossen Datei D Sekunden lang nicht erreichbar (WLAN weg)          --gilt=N   weitergeleitete Adressen gelten N Sekunden, danach 403
+Fehlerfaelle fuer die feste Adresse (manifest.json, Launcher). FALL gilt fuer die ersten N Anfragen (--fallzahl=N), ohne Zahl immer:
+  --fall=404 | 407 | 403 | 503       antwortet mit diesem Fehler                  --fall=haengt     nimmt die Anfrage an und schweigt
+  --fall=webseite                    schickt eine Sperrseite statt der Liste      --fall=kappt      legt sofort auf
+  --fall=alt --altmanifest=DATEI     gibt eine aeltere manifest.json aus, wie ein Zwischenspeicher
 Sagt an, wie viele Downloads gleichzeitig laufen ("--- gleichzeitig: 6"). Nach einer Pause im Launcher kann die Zahl kurz zu hoch sein.
 <ablage-ordner> kommt aus tools/ablage.py und hat die Ordner fest/ und version/"""
 import http.server, os, re, sys, threading, time, urllib.parse
 frei = [a for a in sys.argv[1:] if not a.startswith("--")]; opt = dict(a[2:].partition("=")[::2] for a in sys.argv[1:] if a.startswith("--"))
 if len(frei) != 2: sys.exit(__doc__)
 ORDNER, PORT = os.path.abspath(frei[0]), int(frei[1]); TEMPO = float(opt.get("mbs", 0)) * 1e6; ABRISS = float(opt.get("abriss", 0)) * 1e6; GILT = float(opt.get("gilt", 0)); AB, DAUER = [float(x) for x in opt.get("weg", "0:0").split(":")]
+FALL = opt.get("fall", ""); FALLZAHL = int(opt.get("fallzahl", 1 << 30)); fall_nr = [0]
 schloss = threading.Lock(); druck = threading.Lock(); stand = {"weg": 0, "kappen": 0, "frei_ab": 0.0, "erste": 0.0, "jetzt": 0, "hoechstens": 0}
 
 def sag(text):          # eine Zeile am Stueck, sonst mischen sich die Zeilen mehrerer Leitungen
@@ -23,9 +28,20 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Length", "0")
         if ziel: self.send_header("Location", ziel)
         self.end_headers()
+    def fall(self):
+        sag("--- Fehlerfall " + FALL)
+        if FALL.isdigit(): self.leer(int(FALL))
+        elif FALL == "haengt": time.sleep(60); self.close_connection = True
+        elif FALL == "kappt": self.close_connection = True; self.connection.close()
+        else:
+            b = b"<!DOCTYPE html><html><body>Diese Seite ist gesperrt</body></html>" if FALL == "webseite" else open(opt["altmanifest"], "rb").read()
+            self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         w = [urllib.parse.unquote(x) for x in self.path.split("?")[0].strip("/").split("/")]; jetzt = time.time()
         if stand["erste"] and AB and AB <= jetzt - stand["erste"] < AB + DAUER: self.connection.close(); self.close_connection = True; return
+        if FALL and w[0] in ("fest", "zweitakt") and w[-1] == "manifest.json":
+            with schloss: fall_nr[0] += 1; dran = fall_nr[0] <= FALLZAHL
+            if dran: self.fall(); return
         if w[0] == "a" and len(w) == 4:
             if GILT and jetzt - float(w[1]) > GILT: self.leer(403); return
             w = w[2:]

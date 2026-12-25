@@ -26,16 +26,16 @@ func start(q: Dictionary, p: Node3D) -> void:
 	if d.has("kurs"): _rennen_start(p); return
 	match str(d.art):
 		"torte", "pommes": _hin(Vector2(d.nachort[0], d.nachort[1]), "Ziel")
-		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Blitzer", false); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 7.0, art = "tor"}
+		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Blitzer"); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 7.0, art = "tor"}
 		"versteck": _hin(Vector2(518, -1219), "Spätschicht")
 		"flucht", "wheelie", "kupplung", "stunt", "mix": hud.ueberall = true                                 # geht, wo du magst: kein fester Punkt
 		"ziel_wheelie":
 			var w: PackedVector2Array = Strecke.route(d.start, Vector2(372, -1178)).pts; var g := Strecke.gleich(w, 2.0); var i := g.size() - 9; _tor = {pos = g[i], dir = (g[i + 3] - g[i - 3]).normalized(), halb = 4.6, art = "ziel"}; _ziel = g[i]
 			var tn := Tor.make(_tor, d.farbe); add_child(tn); _tore = [tn]; hud.ziel = _ziel; hud.ziel_name = "Zieltor"
 	_live = 0.0; m.anzeige.ansage(str(d.name), str(d.art_name)); _schreib(p, true)
-func _hin(q: Vector2, name_: String, marke := true) -> void:
+func _hin(q: Vector2, name_: String) -> void:
 	var h := Strecke.halt(q, 60.0); _ziel = h.get("ort", q); hud.ziel = _ziel; hud.ziel_name = name_
-	if marke: _marke = Marker.make(d.symbol if d.art != "pommes" else "flagge", d.farbe, name_); _marke.radius = 6.0; add_child(_marke); _marke.global_position = Vector3(_ziel.x, Strecke.hoehe(_ziel), _ziel.y)
+	_marke = Marker.make(d.symbol if d.art != "pommes" else "flagge", d.farbe, name_); _marke.radius = 6.0; add_child(_marke); _marke.global_position = Vector3(_ziel.x, Strecke.hoehe(_ziel), _ziel.y)
 
 # ------------------------------------------------------------------ Rennen und Zeitfahren
 func _rennen_start(p: Node3D) -> void:
@@ -149,7 +149,7 @@ func _wheelie(meter: float, s: float, _a: float) -> void:
 		if d.art == "wheelie": wert = maxf(wert, meter)
 		if meter <= 0.0: _live = 0.0
 	elif d.art == "kupplung":
-		if meter > 0.0 and _kupp and _live < 1.0 and s >= 1.0: wert += 1.0; _live = 1.0; m.klang("ui_erfolg"); m.anzeige.zwischen_text("%d von %d" % [int(wert), int(d.ziel)])
+		if meter > 0.0 and _kupp and _live < 1.0 and s >= 0.4: wert += 1.0; _live = 1.0; m.klang("ui_erfolg"); m.anzeige.zwischen_text("%d von %d" % [int(wert), int(d.ziel)])
 func _stunt(art: String, punkte: int, _x: String) -> void:
 	if fertig or not d.art in ["stunt", "mix"]: return
 	if d.art == "mix":

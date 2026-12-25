@@ -1,13 +1,13 @@
 extends Node
-## CHAOS-SCHALTER, freigeschaltet mit goldenen Zuendkerzen. Waehrend einer Mission und bei Rennen im Netz sind sie aus.
-##   setze(name, an) -> bool · an(name) · frei(name) · bei(n) -> Name des Schalters, den die n-te Kerze freischaltet · liste() -> [{id, name, text, ab, frei, an}]
+## CHAOS-SCHALTER. Freigeschaltet haben sie frueher (bis 0.2) goldene Zuendkerzen. Die gibt es nicht mehr: Wer sie schon hatte, behaelt die Schalter im Pausenmenue. Waehrend einer Mission und bei Rennen im Netz sind sie aus.
+##   setze(name, an) -> bool · an(name) · frei(name) · liste() -> [{id, name, text, ab, frei, an}]
 const C := {
 	mond = {ab = 5, name = "Mondschwerkraft", text = "Alles wird leicht. Auch dein Vorderrad."}, riesenrad = {ab = 10, name = "Riesenrad-Wheelie", text = "Je steiler der Wheelie, desto größer das Vorderrad. Und er kippt fast nie."},
 	zeitlupe = {ab = 15, name = "Zeitlupe bei Stunts", text = "Große Tricks laufen in Zeitlupe. Nur allein, nicht im Netz."}, kraft = {ab = 20, name = "Superkraft", text = "Dein Moped hat gefrühstückt. Sehr viel gefrühstückt."},
 }
 var m: Node; var _an := {}; var _rad: Node3D; var _rad_s := 1.0; var _rad_ruhe := Basis(); var _lupe := 0.0
 func _ready() -> void: Events.stunt.connect(func(art: String, _p: int, _x: String) -> void: if wirkt("zeitlupe") and art in ["backflip", "frontflip"]: _slow())
-func frei(n: String) -> bool: return C.has(n) and (m.kerzen.gefunden() >= int(C[n].ab) or bool(m.fach("chaos").get("alle", false)))
+func frei(n: String) -> bool: return C.has(n) and ((m.fach("kerzen").get("ids", []) as Array).size() >= int(C[n].ab) or bool(m.fach("chaos").get("alle", false)))
 func an(n: String) -> bool: return _an.get(n, false)
 func wirkt(n: String) -> bool: return an(n) and (m.current.is_empty() or m.current.get("typ", "") == "geschichte") and not m.im_rennen_netz()
 func setze(n: String, on: bool) -> bool:
@@ -15,9 +15,6 @@ func setze(n: String, on: bool) -> bool:
 	_an[n] = on
 	return true
 func aus() -> void: _an.clear(); _groesse(1.0)
-func bei(n: int) -> String:
-	for k: String in C: if int(C[k].ab) == n: return C[k].name
-	return ""
 func liste() -> Array: return C.keys().map(func(k: String) -> Dictionary: return {id = k, name = C[k].name, text = C[k].text, ab = C[k].ab, frei = frei(k), an = an(k)})
 func _slow() -> void: if _lupe <= 0.0 and Game.camera and Game.camera.has_method("zeitlupe"): _lupe = 4.0; Game.camera.zeitlupe(.35, 1.1)
 func _groesse(z: float) -> void:

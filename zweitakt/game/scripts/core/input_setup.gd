@@ -24,7 +24,7 @@ const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3",
 const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "Stick ↓", "4+": "LT", "5+": "RT", "2-": "R-Stick ←", "2+": "R-Stick →", "3-": "R-Stick ↑", "3+": "R-Stick ↓"}
 
 ## Bei der E Ride heissen drei Tasten anders (sie hat keine Kupplung und keine Gaenge)
-const NAMES_E := {kupplung = "Vorderrad hoch und Stoppie", hoch = "Fahrstufe höher", runter = "Fahrstufe niedriger"}
+const NAMES_E := {kupplung = "Wheelie-Modus, mit Bremse Stoppie", hoch = "Fahrstufe höher", runter = "Fahrstufe niedriger"}
 static func name_fuer(a: String) -> String:
 	var g := _game(); var e: bool = g != null and g.state is Dictionary and g.elektrisch(str(g.state.get("current", ""))); return str(NAMES_E[a]) if e and NAMES_E.has(a) else str(NAMES.get(a, a))
 static func _game() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")

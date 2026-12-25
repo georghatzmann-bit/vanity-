@@ -6,12 +6,12 @@ extends Node
 const W := preload("res://scripts/jobs/wirtschaft.gd")
 ## km/stunt = Anteil von RATE je Minute; pflicht: {punkte = Stuntpunkte pro Tag, km = Kilometer pro Tag, stuerze = hoechstens so viele am Tag}
 const FIRMEN := {
-	kolben = {name = "KOLBEN-KALLE", unter = "Zweiradteile", farbe = "#d8232a", farbe2 = "#ffffff", ruf = 1, km = .075, stunt = .05, tage = 3, pflicht = {km = 3.0}, text = "Einfach fahren, einfach Geld. Kalle zahlt für jeden Kilometer mit seinem Namen am Moped."},
-	brezel = {name = "BREZEL-BLITZ", unter = "backt schneller", farbe = "#f2b84b", farbe2 = "#4a2408", ruf = 1, km = .10, stunt = .0, tage = 2, pflicht = {stuerze = 4}, text = "Unsere Kunden mögen heile Mopeds. Mehr als vier Stürze am Tag, und die Brezel rollt ohne dich."},
-	limo = {name = "HECKENGÄU LIMO", unter = "sprudelt anders", farbe = "#19a05a", farbe2 = "#fff36b", ruf = 2, km = .05, stunt = .12, tage = 3, pflicht = {punkte = 400}, text = "Wir wollen was sehen! Zeig jeden Tag ein paar Tricks, dann läuft die Limo und das Geld."},
-	reifen = {name = "REIFEN RUDI", unter = "Grip seit 1983", farbe = "#1b1d22", farbe2 = "#ffd21f", ruf = 3, km = .12, stunt = .06, tage = 4, pflicht = {km = 6.0}, text = "Rudi zahlt gut, aber nur, wenn du auch fährst. Sechs Kilometer am Tag, sonst schmollt er."},
-	funken = {name = "FUNKENFLUG", unter = "Zündtechnik", farbe = "#2a5bd7", farbe2 = "#e8f3ff", ruf = 4, km = .07, stunt = .16, tage = 4, pflicht = {punkte = 1200}, text = "Für Leute, bei denen es hinten raus knallt. Hohe Pflicht, hoher Lohn."},
-	nacht = {name = "NACHTSCHICHT", unter = "Energy Drink", farbe = "#7a1fd0", farbe2 = "#38ffb0", ruf = 5, km = .10, stunt = .18, tage = 5, pflicht = {punkte = 2000, stuerze = 6}, text = "Der größte Vertrag der Stadt. Dein Moped auf jeder Dose. Fast."}}
+	kolben = {name = "KOLBEN-KALLE", unter = "Zweiradteile", farbe = "#d8232a", farbe2 = "#ffffff", ruf = 1, km = .075, stunt = .05, tage = 3, pflicht = {km = 3.0}, text = "Kalle zahlt für jeden Kilometer mit seinem Namen am Moped."},
+	brezel = {name = "BREZEL-BLITZ", unter = "backt schneller", farbe = "#f2b84b", farbe2 = "#4a2408", ruf = 1, km = .10, stunt = .0, tage = 2, pflicht = {stuerze = 4}, text = "Unsere Kunden mögen heile Mopeds. Mehr als vier Stürze am Tag, und es gibt nichts."},
+	limo = {name = "HECKENGÄU LIMO", unter = "sprudelt anders", farbe = "#19a05a", farbe2 = "#fff36b", ruf = 2, km = .05, stunt = .12, tage = 3, pflicht = {punkte = 400}, text = "Zeig jeden Tag ein paar Tricks, dann gibt es Geld."},
+	reifen = {name = "REIFEN RUDI", unter = "Grip seit 1983", farbe = "#1b1d22", farbe2 = "#ffd21f", ruf = 3, km = .12, stunt = .06, tage = 4, pflicht = {km = 6.0}, text = "Rudi zahlt gut, aber nur, wenn du auch fährst. Sechs Kilometer am Tag."},
+	funken = {name = "FUNKENFLUG", unter = "Zündtechnik", farbe = "#2a5bd7", farbe2 = "#e8f3ff", ruf = 4, km = .07, stunt = .16, tage = 4, pflicht = {punkte = 1200}, text = "Viel Pflicht, viel Geld."},
+	nacht = {name = "NACHTSCHICHT", unter = "Energy Drink", farbe = "#7a1fd0", farbe2 = "#38ffb0", ruf = 5, km = .10, stunt = .18, tage = 5, pflicht = {punkte = 2000, stuerze = 6}, text = "Der größte Vertrag im Ort. Dafür wollen sie jeden Tag viel sehen."}}
 var j: Node
 var meldung := ""
 var _logos := {}

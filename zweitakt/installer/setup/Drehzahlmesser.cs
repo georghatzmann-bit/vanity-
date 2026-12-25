@@ -55,6 +55,8 @@ namespace ZweitaktSetup
                 for (int i = 0; i < 9; i++) d.DrawGeometry(null, Farbe.P(Farbe.Akzent.Mit(.034 + .016 * Leuchten), (14 + i * 4.2) * e), b); d.DrawGeometry(null, Farbe.P(Farbe.Akzent, 11 * e), b); d.DrawGeometry(null, Farbe.P(Farbe.Hell.Mit(.9), 3 * e), Drehzahlmesser.Bogen(m, 171 * e, 0, g));
                 if (w > Drehzahlmesser.Rotanfang) { b = Drehzahlmesser.Bogen(m, 168 * e, Drehzahlmesser.Rotanfang, Math.Min(1, w)); for (int i = 0; i < 8; i++) d.DrawGeometry(null, Farbe.P(Farbe.Rot.Mit(.05), (14 + i * 4) * e), b); d.DrawGeometry(null, Farbe.P(Farbe.Rot, 11 * e), b); }
             }
+            // die Striche, an denen die Nadel vorbei ist, leuchten
+            for (int i = 0; i <= 60 && i / 60.0 <= w && w > .004; i++) { double x0 = i / 60.0; bool gross = i % 5 == 0; var r0 = Drehzahlmesser.Richtung(x0); d.DrawLine(Farbe.P((x0 >= Drehzahlmesser.Rotanfang - 1e-6 ? Farbe.Rot : gross ? Farbe.C("#FFFFE7BE") : Farbe.Akzent).Mit(gross ? 1 : .8), (gross ? 3.6 : 1.6) * e), m + r0 * 154 * e, m + r0 * (gross ? 133 : 146) * e); }
             var v = Drehzahlmesser.Richtung(w); var q = new Vector(-v.Y, v.X); bool imRoten = w >= Drehzahlmesser.Rotanfang; var farbe = imRoten ? Farbe.Rot : Farbe.Akzent;
             Geometry Form(double l, double b0, double b1, double z) { var s = new StreamGeometry(); using (var c = s.Open()) { c.BeginFigure(m - v * z + q * b0 * .62, true, true); c.LineTo(m + q * b0, true, true); c.LineTo(m + v * l + q * b1, true, true); c.LineTo(m + v * l - q * b1, true, true); c.LineTo(m - q * b0, true, true); c.LineTo(m - v * z - q * b0 * .62, true, true); } s.Freeze(); return s; }
             d.PushTransform(new TranslateTransform(3 * e, 5 * e)); d.DrawGeometry(Farbe.B(Color.FromArgb(110, 0, 0, 0)), null, Form(158 * e, 6.5 * e, 2.2 * e, 30 * e)); d.Pop();
@@ -63,7 +65,17 @@ namespace ZweitaktSetup
             d.DrawEllipse(Farbe.B(Farbe.C("#FF14171D")), Farbe.P(Farbe.C("#FF3A414D"), 1.5 * e), m, 21 * e, 21 * e); d.DrawEllipse(Farbe.B(Farbe.C("#FF20252D")), null, m, 12 * e, 12 * e); d.DrawEllipse(Farbe.B(farbe), null, m, 4 * e, 4 * e);
             var z1 = new FormattedText(Mitte, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Farbe.Barlow, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 74 * e, Farbe.B(Farbe.Text), 2.0); z1.SetFontWeight(FontWeights.Bold);
             var z2 = new FormattedText(Einheit, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Farbe.Barlow, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 30 * e, Farbe.B(Farbe.Text2), 2.0);
-            double br = z1.Width + (Einheit.Length > 0 ? 5 * e + z2.Width : 0), x = m.X - br / 2, y = m.Y + 70 * e; d.DrawText(z1, new Point(x, y)); d.DrawText(z2, new Point(x + z1.Width + 5 * e, y + z1.Baseline - z2.Baseline));
+            if (Einheit.Length == 0) z1.SetFontSize(58 * e); double br = z1.Width + (Einheit.Length > 0 ? 5 * e + z2.Width : 0), x = m.X - br / 2, y = m.Y + (Einheit.Length == 0 ? 80 : 70) * e; d.DrawText(z1, new Point(x, y)); d.DrawText(z2, new Point(x + z1.Width + 5 * e, y + z1.Baseline - z2.Baseline));
+        }
+    }
+
+    /// <summary>Glas darüber: eine große weiche Spiegelung oben links und eine schmale Lichtkante.</summary>
+    sealed class Glas : FrameworkElement
+    {
+        protected override void OnRender(DrawingContext d)
+        {
+            double r = ActualWidth / 2; if (r <= 0) return; var m = new Point(r, r); double e = r / 200; var licht = new LinearGradientBrush { StartPoint = new Point(.1, 0), EndPoint = new Point(.62, .72) }; licht.GradientStops.Add(new GradientStop(Farbe.C("#2EFFFFFF"), 0)); licht.GradientStops.Add(new GradientStop(Farbe.C("#0AFFFFFF"), .55)); licht.GradientStops.Add(new GradientStop(Farbe.C("#00FFFFFF"), .8)); licht.Freeze();
+            var form = new CombinedGeometry(GeometryCombineMode.Exclude, new EllipseGeometry(m, 183 * e, 183 * e), new EllipseGeometry(new Point(m.X + 96 * e, m.Y + 150 * e), 262 * e, 236 * e)); form.Freeze(); d.DrawGeometry(licht, null, form); d.DrawGeometry(null, Farbe.P(Color.FromArgb(34, 255, 255, 255), 1.4 * e), Drehzahlmesser.Bogen(m, 182 * e, .12, .52));
         }
     }
 
@@ -77,7 +89,7 @@ namespace ZweitaktSetup
         static readonly double[][] Anspringen = { new[] { 0.0, 0.0 }, new[] { .10, 900.0 }, new[] { .34, 200.0 }, new[] { .62, 150.0 }, new[] { .74, 1400.0 }, new[] { 1.02, 700.0 }, new[] { 1.12, 2600.0 }, new[] { 1.32, 5200.0 }, new[] { 1.57, 3500.0 }, new[] { 1.82, 2900.0 }, new[] { 2.12, 2800.0 }, new[] { 2.36, 9600.0 }, new[] { 2.54, 11700.0 }, new[] { 2.74, 9000.0 }, new[] { 3.17, 4200.0 }, new[] { 3.62, 2700.0 }, new[] { 5.6, 2500.0 } };
 
         static readonly CultureInfo deutsch = CultureInfo.GetCultureInfo("de-DE");
-        public Drehzahlmesser() { Children.Add(blatt); Children.Add(nadel); blatt.CacheMode = new BitmapCache(2); IsHitTestVisible = false; }
+        public Drehzahlmesser() { Children.Add(blatt); Children.Add(nadel); Children.Add(new Glas { CacheMode = new BitmapCache(2) }); blatt.CacheMode = new BitmapCache(2); IsHitTestVisible = false; }
         public static double Winkel(double x) { return (135 + 270 * x) * Math.PI / 180; }
         public static Vector Richtung(double x) { double a = Winkel(x); return new Vector(Math.Cos(a), Math.Sin(a)); }
         public static Geometry Bogen(Point m, double r, double a, double b)
@@ -87,7 +99,9 @@ namespace ZweitaktSetup
 
         /// <summary>Angezeigter Stand der Nadel, 0..1</summary>
         public double Wert { get { return wert; } }
-        public double Ziel { get { return ziel; } set { ziel = Math.Max(0, Math.Min(1, value)); if (ziel < .5) { kurve = null; nadel.Einheit = "%"; } if (kurve == null) nadel.Mitte = ((int)Math.Floor(ziel * 100 + 1e-6)).ToString(); } }
+        public double Ziel { get { return ziel; } set { ziel = Math.Max(0, Math.Min(1, value)); if (ziel < .5) { kurve = null; nadel.Einheit = fest == null ? "%" : ""; } if (kurve == null) nadel.Mitte = fest ?? ((int)Math.Floor(ziel * 100 + 1e-6)).ToString(); } }
+        string fest; /// <summary>Steht der Motor, zeigt die Mitte statt Prozent diesen Text (die Version).</summary>
+        public string Fest { set { fest = value; Ziel = ziel; nadel.InvalidateVisual(); } }
         /// <summary>0 = Motor steht (Nadel ruhig), 1 = läuft</summary>
         public double Leben { get { return leben; } set { leben = value; } }
 

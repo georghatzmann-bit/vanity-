@@ -14,14 +14,14 @@ const VORLAGEN := {
 ## [Regel, Titel, [[Wert, Name, was das heisst], ...]]   Die ersten sechs sieht man immer, der Rest steht unter "Mehr"
 const FELDER := [
 	["polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife verliert euch schnell und gibt bald auf."], ["normal", "Normal", "Die Streife bleibt länger an euch dran."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]]],
-	["assist_max", "Hilfe beim Fahren", [[1.0, "Jeder, wie er will", "Leicht, Normal und Profi sind erlaubt."], [.6, "Höchstens Normal", "Das Moped hält sich nicht mehr fast von selbst."], [.1, "Nur Profi", "Keiner bekommt Hilfe beim Balancieren."]]],
+	["assist_max", "Hilfe beim Fahren", [[1.0, "Jeder, wie er will", "Leicht, Normal und Echt sind erlaubt."], [.6, "Höchstens Normal", "Leicht ist aus. Beim Wheelie kann jeder umkippen."], [.1, "Nur Echt", "Keiner bekommt Hilfe beim Balancieren."]]],
 	["verschleiss", "Teile gehen kaputt", [["aus", "Nie", "Alle Mopeds laufen immer."], ["locker", "Selten", "Ab und zu eine Kleinigkeit, zum Beispiel die Zündkerze."], ["realistisch", "Wie in echt", "Teile nutzen sich ab. Jeder muss sein Moped pflegen."]]],
 	["traffic", "Verkehr", [[0.0, "Keiner", "Ihr habt die Straßen für euch."], [.35, "Wenig", "Ab und zu ein Auto."], [.7, "Normal", "So viel wie im Ort üblich."], [1.0, "Viel", "Es ist immer etwas los."]]],
-	["wetter", "Wetter", [["wechselt", "Wechselt", "Mal Sonne, mal Regen, für alle gleich."], ["klar", "Immer Sonne", "Trockene Straße, die Reifen halten gut."], ["wolkig", "Immer Wolken", "Bedeckt, aber trocken."], ["regen", "Immer Regen", "Nasse Straße. Man rutscht leichter weg."], ["nebel", "Immer Nebel", "Ihr seht nicht weit."], ["gewitter", "Immer Gewitter", "Regen, Blitz und Donner."]]],
+	["wetter", "Wetter", [["wechselt", "Wechselt", "Mal Sonne, mal Regen, für alle gleich."], ["klar", "Immer Sonne", "Trockene Straße, die Reifen halten gut."], ["wolkig", "Immer Wolken", "Bedeckt, aber trocken."], ["regen", "Immer Regen", "Nasse Straße. Man rutscht leichter weg."], ["nebel", "Immer Nebel", "Ihr seht nicht weit."], ["gewitter", "Immer Gewitter", "Gewitter. Nass und dunkel."]]],
 	["tageszeit", "Tageszeit", [["laeuft", "Läuft weiter", "Es wird Abend, Nacht und wieder Morgen. Ein Tag dauert 48 Minuten."], ["morgen", "Immer Morgen", "Die Sonne steht tief, der Ort wacht auf."], ["mittag", "Immer Mittag", "Hell, beste Sicht."], ["abend", "Immer Abend", "Goldenes Licht."], ["nacht", "Immer Nacht", "Dunkel. Macht euer Licht an."]]],
 	["stoss", "Zusammenstöße", [[true, "An", "Fahrt ihr ineinander, kracht es."], [false, "Aus", "Ihr fahrt durcheinander durch."]]],
 	["tuning", "Mopeds", [["alles", "Mit Tuning", "Jeder fährt, was er gebaut hat."], ["serie", "Nur Serie", "Alle fahren mit Serienteilen. Eure Umbauten kommen nach der Runde zurück."]]],
-	["nitro", "Nitro und Raketen", [[true, "Erlaubt", "Nitro, Rakete und Düse dürfen zünden."], [false, "Verboten", "Nitro, Rakete und Düse bleiben zu Hause."]]],
+	["nitro", "Nitro", [[true, "Erlaubt", "Nitro darf zünden."], [false, "Verboten", "Nitro bleibt zu Hause."]]],
 ]
 const IMMER := 6                             ## so viele Zeilen ohne "Mehr"
 

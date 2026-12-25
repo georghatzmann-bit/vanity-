@@ -63,7 +63,7 @@ func _liste() -> Array[Callable]:
 	for k: String in ["fahrer", "beamter", "crew_toni"]: if ResourceLoader.exists("res://assets/models/figuren/%s.glb" % k): l.append(_fahrer.bind(k))
 	var Kat: Script = load("res://scripts/life/auto_katalog.gd"); Kat.info("klein"); for a: String in Kat._info: l.append(_auto.bind(a))
 	var Leute: Script = load("res://scripts/life/leute.gd"); if Leute.da(): for n: String in Leute.namen(): l.append(func() -> Node: return Leute.bringe(n, _kiste))
-	for a: String in ["flagge", "pfeil", "burger"]: l.append(_marker.bind(a))
+	l.append(_streife)
 	l.append(_tor); return l
 
 ## Je Shader-Datei ein kleines Viereck, damit auch das uebersetzt ist, was nur in Laeden, der Werkstatt oder auf dem Handy vorkommt
@@ -90,10 +90,18 @@ func _fahrer(k: String) -> Node:
 	var n: Node3D = load("res://scripts/bike/rider.gd").new(); _kiste.add_child(n); n.setup(k, null); return n
 func _auto(a: String) -> Node:
 	var n: Node3D = load("res://scripts/life/fahrzeug.gd").new(); _kiste.add_child(n); n.setup(a); return n
-func _marker(a: String) -> Node:
-	var n: Node3D = load("res://scripts/jobs/marker.gd").make(a, Color(1, .7, .1), "A"); _kiste.add_child(n); return n
+## Streifenwagen mit Blaulicht: Hauben und Leuchtschrift haben eigene Materialien, die es sonst nirgends gibt. Schrift einmal dunkel und einmal an (zwei Shader)
+class Attrappe extends Node3D: var w := {nr = 0}
+func _streife() -> Node:
+	var n := Attrappe.new(); _kiste.add_child(n); var a: RefCounted = load("res://scripts/life/police_auto.gd").new(); a.baue(n); if not a.da: return n
+	a.sonder(true); a.leuchten(true, true, true, true, true, false); a.blaulicht(1.0, 1.0); a.puppe(true)
+	var tafel := n.get_node_or_null("Anzeige") as MeshInstance3D
+	if tafel: var t2 := tafel.duplicate() as MeshInstance3D; t2.material_override = tafel.material_override.duplicate(); n.add_child(t2)
+	a.anzeige("STOP"); var Beamter: GDScript = load("res://scripts/life/police_beamter.gd")                     # Kelle, Klemmbrett, Stift
+	for k: String in ["kelle", "karte", "gummi", "brett", "metall", "stift", "rot"]: var q := MeshInstance3D.new(); q.mesh = BoxMesh.new(); q.material_override = Beamter._teil_mat(k); n.add_child(q)
+	return n
 func _tor() -> Node:
-	var n: Node3D = load("res://scripts/missions/tor.gd").make({pos = Vector2(15, 975), dir = Vector2(0, 1), halb = 3.0}, Color(1, .7, .1)); _kiste.add_child(n); return n
+	var n: Node3D = load("res://scripts/missions/tor.gd").make({pos = Vector2(15, 975), dir = Vector2(0, 1), halb = 3.0, art = "ziel"}, Color(1, .7, .1)); _kiste.add_child(n); return n
 
 ## Shader eines Teils behalten (ohne seine Bilder: die sollen den Grafikspeicher nicht fuellen)
 func _merke(n: Node) -> void:

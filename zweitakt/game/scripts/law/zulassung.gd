@@ -45,7 +45,7 @@ const WHEELIE_AB := 12.0                                         ## Meter
 const PFLICHT_SLOTS := ["zylinder", "kurbelwelle", "kopf", "gehaeuse", "membran", "primaer", "vergaser", "luftfilter", "auspuff", "kruemmer", "zuendung", "getriebe", "ritzel", "bremsen", "gabel", "daempfer", "felgen", "lenker", "extra"]
 const FREI_SLOTS := ["kolben", "kerze", "kupplung", "kette", "reifen", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "kennzeichen", "ruecklicht", "blinker", "gepaeck", "verkleidung", "spoiler", "griffe", "fussrasten",
 	"buegel", "tacho", "deko", "design", "hupe", "unterlicht", "lack", "lack2"]
-const NIE := {extra = ["nitro", "rakete", "duese"], reifen = ["slick"], auspuff = ["flammen"], hupe = ["sirene"]}      ## gibt es kein Formular fuer
+const NIE := {extra = ["nitro"], reifen = ["slick"], auspuff = ["flammen"], hupe = ["sirene"]}      ## gibt es kein Formular fuer
 const FREI_TEILE := {felgen = ["schwarz"]}                       ## nur Farbe
 const EINZELN := {rei_semi = "frei"}                             ## einzelne Teile, die aus der Reihe fallen (hat gerade noch Profil)
 const LAUT := ["auspuff", "kruemmer", "luftfilter", "extra"]     ## sieht oder hoert man im Vorbeifahren
