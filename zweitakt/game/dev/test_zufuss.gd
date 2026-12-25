@@ -157,7 +157,7 @@ func _spiel() -> void:
 ## Ein Druck auf F tut genau eine Sache: Aufsteigen im Startkreis startet nicht auch noch die Mission, erst der naechste Druck
 func _ein_druck(ui: Node, mi: Node, jo: Node) -> void:
 	print("\n== Ein Druck auf F, eine Sache"); ui.schliesse_alle(); if f.zustand != f.Z.FAHREN: f.aufs_moped()
-	for id: String in ["z_altstadt", "kap2", "w_30"]:
+	for id: String in ["z_altstadt", "kap2", "r_altstadt"]:
 		if arg.has("wette"): break
 		var q: Vector2 = Vector2.INF
 		for m: Dictionary in mi.list(): if m.id == id: q = m.pos

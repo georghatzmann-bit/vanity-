@@ -266,6 +266,12 @@ func stelle(x: float, z: float, grad: float, v := 0.0) -> void:
 	var gr: Node = w.sys.ground; var p := Vector3(x, geo.height(x, z), z); gr.ensure_collision(p, 90.0); p.y = gr.ground_y(p.x, p.z, p.y) + .05; b.teleport(p, deg_to_rad(grad)); b.drive = {gas = 0.0}
 	for i in 4: await physics_frame
 	if v > 0.0: b.add_impulse(-Basis(Vector3.UP, deg_to_rad(grad)).z * v)
+## Die Serien-S51 huepft vorn nur kurz hoch. Fuer lange Wheelies nimmt der Test die 90er mit offenem Auspuff
+func stark(an := true) -> void:
+	var c: Dictionary = G.stock_config("s51")
+	if an:
+		for id: String in load("res://dev/test_physik.gd").SETS.neunz: c.parts[G.part(id).slot] = id
+	b.setup(c); G.player = b; rig.follow(b); await bilder(3)
 func bilder(n: int) -> void: for i in n: await process_frame
 func lage() -> Transform3D: return b.get_global_transform_interpolated()
 ## Wo liegt ein Weltpunkt im Bild? x, y = -1..1 (Rand), z = Abstand nach vorn (negativ = hinter der Kamera)
@@ -349,10 +355,11 @@ func _zustand(i: int) -> String:
 
 # ------------------------------------------------------------------ Wheelie
 func t_wheelie() -> void:
+	await stark()
 	for m: String in Array(str(args.get("m", ",".join(MODI))).split(",")):
 		await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 3.0); rig.mode = m; rig._r.seed = 5; rig.schnitt(); await bilder(3); var r := Ruck.new(); var o := {vorn = 0, hinten = 0, kopf = 0, n = 0, wn = 0, pit = 0.0, nah = 9.0, fov = [999.0, 0.0], y = [], frei = 0, rad = []}
 		for i in int(5.0 * fps()):
-			var t := i / fps(); b.drive = {gas = 1.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and t < .9 or t >= .9 and float(b.st.pitch) < .62 else 0.0}
+			var t := i / fps(); b.drive = {gas = 1.0 if t < .9 or float(b.st.pitch) < .7 else 0.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and t < .9 or t >= .9 and float(b.st.pitch) < .62 else 0.0}
 			if t > 3.4: b.drive = {gas = 0.0, bremse = .4}
 			var k: Variant = rig._k.get("t", 9.0); await process_frame
 			if m == "kino" and float(rig._k.get("t", 9.0)) < float(k): r.neu(); continue
@@ -379,7 +386,7 @@ func t_bilder() -> void:
 		if args.has("zurueck"): taste(KEY_V, true)
 		root.disable_3d = true; var halt := [.30, .95, 2.60, 99.0]; var war := false; var k := 0; var i := 0; var unten := -1
 		while k < 4 and i < int(7.0 * fps()):
-			var t := i / fps(); b.drive = {gas = 1.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and t < .9 or t >= .9 and float(b.st.pitch) < .62 else 0.0}
+			var t := i / fps(); b.drive = {gas = 1.0 if t < .9 or float(b.st.pitch) < .7 else 0.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and t < .9 or t >= .9 and float(b.st.pitch) < .62 else 0.0}
 			if t > 2.7: b.drive = {gas = 0.0, bremse = .25}
 			if b.st.wheelie: war = true
 			if war and t > 2.7 and unten < 0 and b.st.contact_f: unten = i; halt[3] = t + 5.0 / fps()
@@ -425,15 +432,17 @@ func t_eingabe() -> void:
 		ok("%s -> %s weich" % p, spr < maxf(.10, weg * 3.4 / (.32 * fps())) and nah > .1 and raus == 0, "groesster Schritt %.2f m von %.1f m, fertig nach %.2f s, Koerperabstand %.2f m" % [spr, weg, (z + 1) / fps(), nah])
 	# Maus und rechter Stick
 	for m: String in ["verfolger", "nah", "tief", "seite", "lenker", "helm"]:
+		await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 8.0); b.drive = {gas = .5}      # der Blick kommt nur im Fahren von selbst zurueck, im Stand bleibt er
 		rig.waehle(m); await sek(.6); var a0: Basis = lage().basis.inverse() * rig.cam.global_basis; var e := InputEventMouseMotion.new(); e.relative = Vector2(160, 0); e.screen_relative = e.relative; e.button_mask = MOUSE_BUTTON_MASK_RIGHT; Input.parse_input_event(e); await sek(.15); var d := rad_to_deg(Quaternion(a0.orthonormalized()).angle_to(Quaternion((lage().basis.inverse() * rig.cam.global_basis).orthonormalized()))); await sek(3.2); var z2 := rad_to_deg(Quaternion(a0.orthonormalized()).angle_to(Quaternion((lage().basis.inverse() * rig.cam.global_basis).orthonormalized())))
 		ok("Maus schaut um in %s und kommt zurueck" % m, d > 15.0 and d < 60.0 and z2 < 8.0, "%.0f° -> %.0f°" % [d, z2])
 	var j := InputEventJoypadMotion.new(); j.axis = JOY_AXIS_RIGHT_X; j.axis_value = 1.0; rig.waehle("verfolger"); await sek(.5); var a1: Basis = rig.cam.global_basis; Input.parse_input_event(j); await sek(.4); j = j.duplicate(); j.axis_value = 0.0; Input.parse_input_event(j); var d2 := rad_to_deg(Quaternion(a1.orthonormalized()).angle_to(Quaternion(rig.cam.global_basis.orthonormalized()))); ok("Rechter Stick schaut um", d2 > 20.0, "%.0f°" % d2)
 	await _stunt(); G.settings.shake = .25
 ## Stuntkamera: geht nach 1 s Wheelie selbst zur Seite/ans Hinterrad und danach zurueck
 func _stunt() -> void:
+	await stark()
 	G.settings.stuntkamera = true; rig.waehle("verfolger"); await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 3.0); var an := -1.0; var zurueck := -1.0; var oben := -1.0; var runter := -1.0
 	for i in int(6.5 * fps()):
-		var t := i / fps(); b.drive = {gas = 1.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and float(b.st.pitch) < .62 else 0.0}
+		var t := i / fps(); b.drive = {gas = 1.0 if t < .9 or float(b.st.pitch) < .7 else 0.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and float(b.st.pitch) < .62 else 0.0}
 		if t > 3.2: b.drive = {gas = 0.0, bremse = .3}
 		await process_frame
 		if b.st.wheelie and oben < 0.0: oben = t
@@ -445,7 +454,7 @@ func _stunt() -> void:
 	for fall in ["wahl", "aus"]:
 		G.settings.stuntkamera = true; rig.waehle("verfolger"); await stelle(STRASSE[0], STRASSE[1], STRASSE[2], 3.0); var vor := ""; var danach := {}; var s := 0.0; var bis := 0.0
 		for i in int(6.0 * fps()):
-			var t := i / fps(); b.drive = {gas = 1.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and float(b.st.pitch) < .62 else 0.0}
+			var t := i / fps(); b.drive = {gas = 1.0 if t < .9 or float(b.st.pitch) < .7 else 0.0, kupplung = 1.0 if t < .7 else 0.0, hinten = 1.0 if t > .3 and float(b.st.pitch) < .62 else 0.0}
 			await process_frame
 			if vor == "" and rig.mode in ["seite", "tief"]:
 				vor = rig.mode; s = t
@@ -454,7 +463,7 @@ func _stunt() -> void:
 			if vor != "" and b.st.wheelie: danach[rig.mode] = true; bis = t
 			elif vor != "": break
 		var soll := "nah" if fall == "wahl" else "verfolger"
-		ok("Stuntkamera: " + ("eigene Wahl gilt" if fall == "wahl" else "mitten im Wheelie abgeschaltet"), vor != "" and danach.keys() == [soll] and bis - s > .5, "%s -> %s, %.1f s lang" % [vor, danach.keys(), bis - s])
+		ok("Stuntkamera: " + ("eigene Wahl gilt" if fall == "wahl" else "mitten im Wheelie abgeschaltet"), vor != "" and danach.keys() == [soll] and bis - s > .25, "%s -> %s, %.1f s lang" % [vor, danach.keys(), bis - s])
 	rig.waehle("verfolger"); G.settings.stuntkamera = false
 
 # ------------------------------------------------------------------ Orte

@@ -82,7 +82,6 @@ func _rennen(dt: float, p: Node3D, hier: Vector2) -> void:
 	if fertig: return
 	_weg_t = _weg_t + dt if abst > 60.0 else 0.0
 	if _weg_t > 120.0: _aus(false, "Du bist weit weg von der Strecke."); return
-	if d.art == "zeit" and t + _strafe > float(_med[0]) * 2.0 + 60.0: _aus(false, "Die Zeit ist um. Bronze gibt es unter %s." % zeit(_med[0])); return
 	if d.art == "rennen" and gegner.all(func(g: Node3D) -> bool: return g.fertig_t >= 0.0) and t > gegner.map(func(g: Node3D) -> float: return g.fertig_t).max() + 240.0: _aus(false, "Alle anderen sind schon beim Döner.")
 ## Ein Tor zaehlt, wenn man durchfaehrt ODER auf der Strecke daran vorbei ist. Wer abkuerzt (nie naeher als 30 m am Tor), faehrt einfach weiter: 3 Sekunden je Tor
 func _tor_pruefen(hier: Vector2, abst: float) -> void:
@@ -98,9 +97,8 @@ func _tor_durch() -> void:
 	m.klang("ui_info"); m.anzeige.zwischen(z, diff, "Platz %d" % _platz if gegner.size() else ""); _tor_bauen()
 func _ins_ziel(z: float) -> void:
 	if d.art == "zeit":
-		var k := 0; for i in 3: if z <= float(_med[i]): k = i + 1
-		if k == 0: _aus(false, "%s. Bronze gibt es bis %s." % [zeit(z), zeit(_med[0])])
-		else: _aus(true, "%s: %s" % [MEDAILLE[k], zeit(z)], k, z)
+		var k := 1; for i in 3: if z <= float(_med[i]): k = i + 1          # wer ankommt, bekommt mindestens Bronze, egal wie lange es dauert
+		_aus(true, "%s: %s" % [MEDAILLE[k], zeit(z)], k, z)
 	else:
 		var pl := 1; for g: Node3D in gegner: if g.fertig_t >= 0.0 and g.fertig_t < z: pl += 1
 		var k := 3 if pl == 1 else (2 if pl == 2 and gegner.size() >= 2 else 1)          # wer ankommt, bekommt mindestens Bronze
@@ -186,7 +184,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 		var to: Dictionary = _s.tore[mini(tor_i, _s.tore.size() - 1)]; hud.ziel = to.pos; hud.ziel_name = "Ziel" if to.art == "ziel" else "Tor %d" % (tor_i + 1); hud.rest_m = maxf(0.0, (_s.tore[-1].i - _i) * Kurse.SCHRITT)
 		if d.art == "zeit":
 			var z := maxf(0.0, t) + _strafe; var k := 3; while k > 0 and z > float(_med[k - 1]): k -= 1
-			hud.zeit_rest = float(_med[k - 1]) - z if k > 0 else -1.0; hud.hinweis = "%s bis %s" % [MEDAILLE[k], zeit(_med[k - 1])] if k > 0 else "Bronze verpasst. Fahr trotzdem fertig!"
+			hud.zeit_rest = float(_med[k - 1]) - z if k > 1 else -1.0; hud.hinweis = "%s bis %s" % [MEDAILLE[k], zeit(_med[k - 1])] if k > 1 else "Bronze hast du sicher. Fahr einfach ins Ziel"
 		else: hud.zeit_rest = -1.0; hud.hinweis = "Platz %d von %d" % [maxi(1, _platz), gegner.size() + 1]
 		if t < 0.0: hud.hinweis = "Gleich geht es los. Nicht zu früh!"
 		elif _weg_t > 2.0: hud.hinweis = "Zurück zur Strecke!"

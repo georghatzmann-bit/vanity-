@@ -74,8 +74,8 @@ const WUENSCHE := {
 const DANKE := {
 	5: ["Passt. Der Rest ist für dich.", "Ging schnell. Danke.", "Boah, so schnell? Respekt.", "Alles gut. Bis zum nächsten Mal.", "Alles heil, alles da."],
 	4: ["Passt, danke dir!", "Gut gemacht.", "Schönes Moped übrigens.", "Fast alles gut. Danke!"],
-	3: ["Na ja. Geht schon.", "Bissle spät, aber gut.", "Da ist eine Delle drin … egal."],
-	2: ["Das hab ich mir anders vorgestellt.", "Hast du unterwegs Mittag gemacht?", "Oje. Wie sieht das denn aus?"],
+	3: ["Na ja. Geht schon."],
+	2: ["Das hab ich mir anders vorgestellt."],
 	1: ["Das war nix.", "Beim nächsten Mal lauf ich selbst.", "Hat das ein Hund getragen?"]}
 const ABHOLEN := {
 	pizza = ["Ist heiß. Fahr los.", "Guten Appetit an den Kunden!"], doener = ["Mit alles und scharf. Fahr!", "Extra Serviette ist drin."], burger = ["Bestellung 71. Das ist deine.", "Der Shake hat einen Deckel. Meistens."],

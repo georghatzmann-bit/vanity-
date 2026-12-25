@@ -11,6 +11,11 @@ extends RefCounted
 ## Klasse -> [Tempo m/s fuer die Zeitschaetzung, Umwegfaktor der Suche]
 const KLASSE := {secondary = [13.2, 1.0], tertiary = [13.2, 1.0], residential = [9.6, 1.25], living_street = [5.6, 2.0], service = [6.4, 1.9], track = [7.4, 2.1]}
 const MARKT := Vector2(15, 975)
+## Hier steht im Spiel eine Hauswand oder ein Zaun auf dem Weg (ganzes Netz abgetastet). Keine Weglinie fuehrt mehr dort durch, die Zufahrten dahinter sind keine Ziele
+const ZUGEBAUT: Array[Vector2] = [Vector2(598, -1179), Vector2(-57, -1304), Vector2(-98, -1458), Vector2(-504, 413), Vector2(-236, 347), Vector2(-503, 800), Vector2(419, -1236)]
+static func _zu(a: Vector2, b: Vector2) -> bool:
+	for z: Vector2 in ZUGEBAUT: if Geometry2D.get_closest_point_to_segment(z, a, b).distance_to(z) < 1.8: return true
+	return false
 
 static var _a: AStar2D
 static var _kante := {}                 ## (kleiner Knoten << 20 | grosser) -> Strassenindex
@@ -38,7 +43,7 @@ static func netz() -> AStar2D:
 		for i in p.size(): gew[int(p[i])] = minf(gew.get(int(p[i]), 99.0), f)
 		for i in p.size() - 1:
 			var u := int(p[i]); var v := int(p[i + 1])
-			if u == v: continue
+			if u == v or _zu(g.node_pos(u), g.node_pos(v)): continue
 			_kante[(mini(u, v) << 20) | maxi(u, v)] = ri
 			if o >= 0: _an(vor, u, v); _an(rueck, v, u)
 			if o <= 0: _an(vor, v, u); _an(rueck, u, v)

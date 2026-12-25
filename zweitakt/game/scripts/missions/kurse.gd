@@ -11,7 +11,7 @@ const Strecke := preload("res://scripts/jobs/strecke.gd")
 const SCHRITT := 2.0
 const VORLAUF := 7                                ## Punkte vor der Startlinie (Platz fuer die Startaufstellung)
 ## Sekunden mit Serien-S51 (3,7 PS, 62 km/h), Tasten nur an und aus, 0,2 s Reaktion: [ruhig (hoechstens 46 km/h), zuegig (60), alles was geht]
-## Bronze = ruhig + 50 % Luft (ein Sturz und einmal falsch abbiegen ist drin), Silber = zuegig + 15 %, Gold = alles was geht + 3 %
+## Bronze = ankommen, egal wann (die Zeit hier ist ruhig + 50 % und dient nur noch den Rennen), Silber = zuegig + 15 %, Gold = alles was geht + 3 %
 const GEMESSEN := {
 	altstadt = [143.3, 129.3, 123.8], panorama = [130.8, 118.0, 110.0], nord = [195.9, 173.4, 167.1], roemer = [298.7, 265.3, 244.4], a8 = [101.6, 86.9, 79.5], burger = [225.6, 182.2, 172.0],
 	wanne = [163.8, 148.6, 141.8], feld = [155.7, 143.9, 139.0], wald = [270.9, 239.6, 223.4], pforz = [100.7, 84.9, 78.4], finale = [383.2, 337.4, 311.5],

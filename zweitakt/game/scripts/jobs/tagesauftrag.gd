@@ -17,6 +17,7 @@ var serie: int:
 	get: return int(fach().serie) if not Game.state.is_empty() else 0
 var _wh := 0.0
 var _luft := false
+const SPRUNG_V := 5.0                    ## m/s: so schnell muss man beim Abheben mindestens sein
 const LUFT := .22                          ## s in der Luft zaehlt als Sprung (ueber eine Kante oder Kuppe reicht)
 
 func fach() -> Dictionary: return j.fach("tages", {tag = 0, liste = [], serie = 0, bonus = false})
@@ -83,9 +84,13 @@ func _wheelie(m: float, _s: float, _a: float) -> void:
 	if m <= 0.0 and _wh > 3.0: melde("wh_max", _wh); melde("wh_sum", _wh)
 	_wh = m
 func takt(dt: float, p: Node3D) -> void:
-	var v := absf(p.st.speed); if p.st.crashed: return
+	var v := absf(p.st.speed)
+	if p.st.crashed: _luft = false; return
 	var km := v * dt * .001; if km > 0.0 and v < 80.0: melde("km", km); melde("sauber", km)
 	if p.st.contact_r: melde("top", v * 3.6)
-	var luft: bool = float(p.st.air_time) > LUFT; if luft and not _luft: melde("luft")
-	_luft = luft
+	# Ein Sprung zaehlt beim Landen und nur aus der Fahrt heraus. Hinstellen oder Aufheben nach einem Sturz ist keiner
+	if float(p.st.air_time) > LUFT: _luft = _luft or v > SPRUNG_V
+	elif _luft and float(p.st.air_time) <= 0.0:
+		_luft = false
+		if v > SPRUNG_V * .6: melde("luft")
 	for q: Dictionary in fach().liste: if not q.fertig and POOL.has(q.id) and POOL[q.id].has("ort") and j.ort2(p).distance_to(POOL[q.id].ort) < 28.0: melde(q.id)

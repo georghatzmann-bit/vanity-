@@ -605,6 +605,17 @@ func _sterne(l: Dictionary) -> int:
 	if d.has("foto"): s = minf(s, _mittel(l.fotos) + .2)
 	return clampi(roundi(s), 2, 5)
 
+## Warum gab es nur zwei oder drei Sterne? Der groesste Abzug bestimmt den Spruch
+func _grund(l: Dictionary, s: int) -> String:
+	var d := Arten.art(l.art)
+	if d.has("werfen") and _mittel(l.wurf) < .6: return "Die Zeitung lag im Beet. Aber sie ist da."
+	if d.has("foto") and _mittel(l.fotos) < 3.4: return "Bisschen verwackelt. Aber man erkennt was."
+	if d.has("heimlich") and float(l.get("auffall", 0.0)) > .45: return "Leiser ging es nicht, oder?"
+	if d.has("heiss") and float(l.waerme) < .25: return "Schon kalt. Na ja, ich hab eine Mikrowelle."
+	if float(l.zustand) < .75: return "Da ist eine Delle drin … egal."
+	if int(l.sturz) + int(l.get("stoss", 0)) > 0: return "Alles gut bei dir? Du siehst aus, als hättest du dich hingelegt."
+	return "Na ja. Geht schon." if s == 3 else "Das hab ich mir anders vorgestellt."
+
 static func _mittel(a: Array) -> float:
 	var m := 0.0
 	for w: float in a: m += w / a.size()
@@ -615,7 +626,7 @@ func _ende(ok: bool) -> void:
 	var l: Dictionary = z().lauf; var hud := _hud(); z().lauf = {}; _aufraeumen(); _weg.leer(); current = {}
 	if not ok:
 		letztes = {}; _klang("ui_zurueck"); Events.toast.emit("Auftrag abgebrochen", "Es kostet dich nichts.", "info"); _sonder(l, false, 0); hud.abgebrochen = true; Events.mission_ended.emit(hud, false); failed.emit(str(l.id), "Abgebrochen"); Game.save(); melden(); return
-	var s := _sterne(l); var grund_l := int(l.lohn); var anteil: float = [0.0, .55, .78, .92, 1.0, 1.0][s] if Arten.art(l.art).has("werfen") else 1.0; var alt := level; var zeilen := []
+	var s := _sterne(l); var grund_l := int(l.lohn); var anteil: float = [0.0, .55, .78, .92, 1.0, 1.0][clampi(roundi(1.0 + _mittel(l.wurf) * 4.3), 2, 5)] if Arten.art(l.art).has("werfen") else 1.0; var alt := level; var zeilen := []
 	var lohn := roundi(grund_l * anteil); zeilen.append(["Lohn" if anteil >= 1.0 else "Lohn (daneben geworfen)", lohn])
 	var tip := roundi(grund_l * (float(W.TRINK[s]) + (float(l.plus) if s >= 3 else 0.0))); if tip > 0: zeilen.append(["Trinkgeld", tip])
 	z().serie = serie + 1 if s >= 4 else 0
@@ -626,6 +637,7 @@ func _ende(ok: bool) -> void:
 	var summe := lohn + tip + sb + bb + ab + es; var rp := roundi((s - 2) * 8 * (.85 + .15 * int(l.schwer)) * (.8 + .2 * level)); z().ruf = maxi(0, ruf + rp)
 	var spruch: String = Arten.DANKE[s][randi() % Arten.DANKE[s].size()]
 	if spaet and Arten.art(l.art).has("spaet"): spruch = spaet.spruch(str(l.crew), s)
+	elif s == 3 or s == 2: spruch = _grund(l, s)      # der Spruch nennt, was wirklich war
 	if float(l.t) > float(l.zeit): spruch = "Spät, aber da. Danke dir!"
 	if l.wuensche.size() > 0: spruch = Arten.WUENSCHE[l.wunsch].ok if l.wuensche[-1] else Arten.WUENSCHE[l.wunsch].nein
 	letztes = {titel = l.titel, sterne = s, zeilen = zeilen, summe = summe, ruf = rp, spruch = spruch, wer = l.get("kunde", ""), zeit = l.t, zustand = l.zustand}
