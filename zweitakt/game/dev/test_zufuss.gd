@@ -150,8 +150,63 @@ func _spiel() -> void:
 	ok("Moped ist auf der Karte", Orte.auftraege().any(func(o: Dictionary) -> bool: return o.id == "mein_moped")); f._versetze(f.global_position + Vector3(60, 0, 20)); await takte(30); ok("Weg zum Moped wird gezeigt", ui.hud.ziel_name == "deinem Moped", Orte.hin(ui.hud.ziel_name)); meld.clear(); ok("Mission ohne Moped geht nicht", not mi.start("r_altstadt") and meld.any(func(m: String) -> bool: return m.begins_with("Hol erst")), str(meld))
 	var d: Dictionary = Api.tu("moped_holen"); ok("Handy: Moped zurueckholen", d.ok and bike.global_position.distance_to(f.global_position) < 9.0, str(d)); ui.open_phone(); await takte(20); ui.schliesse_alle(); await takte(10); ui.open_map(); await takte(20); ui.schliesse_alle(); await takte(10); f.zum_moped(); await takte(15); await druck("interagieren"); ok("F steigt auf", await bis(300, func() -> bool: return f.zustand == f.Z.FAHREN)); await takte(60); ok("Kamera wieder beim Fahren", not cam._zf._an)
 	ev.zone_entered.emit("rathaus", {name = "Rathaus"}); await takte(40); await druck("interagieren"); await takte(10); ok("auf dem Moped geht der Laden vor", f.zustand == f.Z.FAHREN and ui.offen()); ui.schliesse_alle(); ev.zone_left.emit("rathaus"); await takte(20)
+	await _ein_druck(ui, mi, jo); await _laden(ui, Orte)
 	await _steh(); Input.action_press("gas"); await takte(120); ok("nach allem faehrt es wieder", bike.st.speed > 3.0, "%.0f km/h" % (bike.st.speed * 3.6)); await druck("interagieren"); ok("F im Fahren tut nichts", f.zustand == f.Z.FAHREN); Input.action_release("gas"); for n: Node in [cam, jo, mi, ui]: n.queue_free()
 	await takte(5)
+
+## Ein Druck auf F tut genau eine Sache: Aufsteigen im Startkreis startet nicht auch noch die Mission, erst der naechste Druck
+func _ein_druck(ui: Node, mi: Node, jo: Node) -> void:
+	print("\n== Ein Druck auf F, eine Sache"); ui.schliesse_alle(); if f.zustand != f.Z.FAHREN: f.aufs_moped()
+	for id: String in ["z_altstadt", "kap2", "w_30"]:
+		if arg.has("wette"): break
+		var q: Vector2 = Vector2.INF
+		for m: Dictionary in mi.list(): if m.id == id: q = m.pos
+		for fall: String in ["daneben", "Sturz", "F lang"]:
+			mi.abort(); await _steh(q + Vector2(4.9, 0) if fall == "daneben" else q, 0.0); await takte(150)
+			if fall == "Sturz": bike.crash.fall(bike, 9.0, "Test")
+			else: f.absteigen()
+			await bis(700, func() -> bool: return f.zustand == f.Z.LAUFEN and (fall != "Sturz" or f.abgestellt)); await takte(80)
+			if fall == "daneben": f._versetze(Vector3(q.x + 3.9, bike.global_position.y, q.y))
+			else: f.zum_moped()
+			await takte(30); var kreis: bool = ui.zone == "mission" and f.nahe and mi.current.is_empty(); var wer: String = str(f.hinweis().get("text")); var auch := await _druck_lang(jo, 200 if fall == "F lang" else 6); await bis(400, func() -> bool: return f.zustand == f.Z.FAHREN); await takte(60)
+			ok("%s, %s: F steigt nur auf" % [id, fall], kreis and f.zustand == f.Z.FAHREN and mi.current.is_empty() and not auch, "im Kreis und am Moped: %s, Hinweis '%s', Mission '%s', Auftrag haette F auch bekommen: %s" % [kreis, wer, mi.current.get("titel", ""), auch])
+			if fall != "daneben": await druck("interagieren"); await takte(10); ok("%s: der naechste Druck startet sie" % id, not mi.current.is_empty(), "'%s' Zone '%s'" % [mi.current.get("titel", ""), ui.zone])
+	mi.abort()
+	for i in 30:                                                                            # ein Platz ohne Laden und ohne Mission
+		var o := _ort(); await _steh(o[0], o[1]); await takte(20); if ui.zone == "" and f.geht_ab() == "" and not bike.st.crashed: break
+	await takte(90); var auch2 := await _druck_lang(jo, 6); ok("F zum Absteigen gilt nur dem Absteigen", await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN) and not auch2 and mi.current.is_empty(), "Auftrag haette F auch bekommen: %s" % auch2); f.aufs_moped()
+	for m: Dictionary in mi.list(): if m.id == "z_altstadt": await _steh(m.pos, 0.0)
+	await takte(150); f.kontrolle = "Absteigen"; bike.set_input_enabled(false); await _druck_lang(jo, 6); await takte(30); ok("in der Kontrolle startet F keine Mission", ui.zone == "mission" and mi.current.is_empty(), str(mi.current.get("titel", ""))); f.kontrolle = ""; bike.set_input_enabled(true); mi.abort(); await takte(150)
+	# Das Moped steht am Treffpunkt einer Wette, der Spieler ist woanders: F gilt dort nicht der Wette. Steht er dabei, sitzt er zum Wetten gleich auf
+	var wo: Vector2 = jo.wetten.warteplatz("ampel2"); var ri: Vector2 = jo.wetten._richtung("ampel2"); await _steh(wo - ri * 4.0, atan2(-ri.x, -ri.y)); await takte(60); f.absteigen(); await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN); f._versetze(f.global_position + Vector3(70, 0, 25)); await takte(60); var geld: int = g.state.money; meld.clear(); await _druck_lang(jo, 6); await takte(20)
+	ok("F weit weg vom Moped startet keine Wette", not jo.wetten.laeuft and ui.zone != "wette", "Zone '%s' Wette laeuft: %s %s" % [ui.zone, jo.wetten.laeuft, meld]); if jo.wetten.laeuft: jo.wetten.abbrechen()
+	f.zum_moped(); var weg: Vector3 = f.global_position - bike.global_position; weg.y = 0.0; f._versetze(bike.global_position + weg.normalized() * 3.2); await takte(60); var frei: bool = not f.nahe and ui.zone == "wette"; await _druck_lang(jo, 6); await takte(20); ok("F am Treffpunkt: Wette laeuft, er sitzt auf dem Moped", frei and jo.wetten.laeuft and f.zustand == f.Z.FAHREN, "Zone frei %s, laeuft %s, Zustand %d, fremd %s, Weg %.1f, Zone %s, %s" % [frei, jo.wetten.laeuft, f.zustand, jo._fremd, Vector2(bike.global_position.x, bike.global_position.z).distance_to(wo), jo.wetten._zone, meld]); if jo.wetten.laeuft: jo.wetten.abbrechen()
+	if f.zustand != f.Z.FAHREN: f.aufs_moped()
+	g.state.money = geld; await _zeitung(jo)
+## Zeitung: im Stehen wirft F weiter die Zeitung (und steigt nicht zugleich ab), zu Fuss wirft niemand vom Moped aus
+func _zeitung(jo: Node) -> void:
+	var l: Dictionary = {}
+	for i in 12:
+		if l.is_empty(): l = jo.angebot("zeitung", 2000 + i, "S1")
+	jo.start_auftrag(l)
+	var z: Dictionary = jo.z().lauf; await _steh(Vector2(z.stopps[0].ort[0], z.stopps[0].ort[1])); await bis(400, func() -> bool: return int(z.i) > 0); if int(z.i) < 1 or str(z.stopps[1].typ) != "werfen": ok("Zeitung geladen", false, str(z.i)); jo.cancel(); return
+	var s: Dictionary = z.stopps[1]; var h := Vector2(s.haus[0], s.haus[1]); var o := Vector2(s.ort[0], s.ort[1]); var quer := (h - o).normalized(); await _steh(o, atan2(-quer.y, quer.x)); await takte(120); var n0: int = int(s.get("v", 0)) + int(z.i); await _druck_lang(jo, 6); await takte(60)
+	ok("im Stehen wirft F die Zeitung und steigt nicht ab", f.zustand == f.Z.FAHREN and int(s.get("v", 0)) + int(z.i) > n0, "Zustand %d, Wurf %s" % [f.zustand, z.wurf]); if f.zustand == f.Z.FAHREN: f.absteigen()
+	f.aufs_moped(); s = z.stopps[int(z.i)]; h = Vector2(s.haus[0], s.haus[1]); o = Vector2(s.ort[0], s.ort[1]); quer = (h - o).normalized(); await _steh(o, atan2(-quer.y, quer.x)); f.absteigen(); await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN); f._versetze(f.global_position + Vector3(3, 0, 0)); await takte(40); ok("neben dem Moped, F frei", not g.f_belegt()); n0 = int(s.get("v", 0)) + int(z.i); await _druck_lang(jo, 6); await takte(30); ok("zu Fuss wirft F keine Zeitung", int(s.get("v", 0)) + int(z.i) == n0); f.aufs_moped(); jo.cancel(); await takte(20)
+## F so viele Takte halten. true = die Auftraege haben denselben Druck auch bekommen
+func _druck_lang(jo: Node, n: int) -> bool:
+	var auch := false; var e := InputEventAction.new(); e.action = "interagieren"; e.pressed = true; Input.parse_input_event(e)
+	for i in n: await physics_frame; auch = auch or jo.taste
+	e = InputEventAction.new(); e.action = "interagieren"; e.pressed = false; Input.parse_input_event(e)
+	for i in 6: await physics_frame; auch = auch or jo.taste
+	return auch
+## Zu Fuss im Laden: "Auftraege in der Naehe" zeigt genau die Auftraege, nicht das eigene Moped oder Missionen
+func _laden(ui: Node, Orte: GDScript) -> void:
+	for id: String in ["edeka", "mcdonalds", "tankstelle"]:
+		var p := Vector2.INF
+		for o: Dictionary in Orte.liste(): if o.zone == id: p = o.pos
+		await _steh(p, 0.0); f.absteigen(); await bis(150, func() -> bool: return f.zustand == f.Z.LAUFEN); await takte(20); ui.open_place(id); await takte(20); var nah: Array = Orte.auftraege().filter(func(o: Dictionary) -> bool: return o.pos.distance_to(p) < 260.0); var soll := mini(4, nah.filter(func(o: Dictionary) -> bool: return o.has("job")).size())
+		var s: Control = ui.stapel.back() if not ui.stapel.is_empty() else null; var da: Array = s._rechts.find_children("*", "Button", true, false) if s and s.get("_rechts") else []; ok("%s zu Fuss: Liste stimmt" % id, s != null and da.size() == soll and (soll > 0 or s._rechts.get_child_count() == 1), "%d Knoepfe, %d Auftraege, %d Eintraege in der Naehe" % [da.size(), soll, nah.size()]); ui.schliesse_alle(); await takte(12); if f.zustand != f.Z.FAHREN: f.aufs_moped()
 
 # ================================================================ Polizei zu Fuss und das mitgenommene Moped (life/police_fuss.gd, law/verwahrung.gd)
 var pol: Node3D; var sagt: Array[String] = []; var eng := 99.0

@@ -12,8 +12,8 @@ var fuss: Node3D = null                    ## scripts/bike/zufuss.gd, solange ge
 ## Steht der Spieler gerade neben dem Moped? player bleibt immer das Moped; ich() ist der Ort des Spielers (zu Fuss die Figur, sonst das Moped) und hat immer .st
 func zu_fuss() -> bool: return fuss != null and is_instance_valid(fuss) and fuss.aktiv
 func ich() -> Node3D: return fuss if zu_fuss() else player
-## Taste F gehoert gerade dem Moped nebenan (Aufsteigen): Laeden, Auftraege und Missionen warten
-func f_belegt() -> bool: return zu_fuss() and (fuss.nahe or fuss.sperre != "")
+## Taste F gehoert gerade dem Moped nebenan (Auf- und Absteigen, bis F wieder losgelassen ist) oder der Kontrolle: Laeden, Auftraege und Missionen warten
+func f_belegt() -> bool: return fuss != null and is_instance_valid(fuss) and fuss.f_meins()
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel

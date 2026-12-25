@@ -201,7 +201,7 @@ func _marken_weg() -> void:
 	_marken.clear()
 func _zone_aus() -> void: if _zone != "": _zone = ""; Events.zone_left.emit("mission")
 func _startmarken(dt: float, p: Node3D) -> void:
-	var hier := Vector2(p.global_position.x, p.global_position.z); var druck: bool = InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren") and not Game.f_belegt(); var neu := druck and not _taste; _taste = druck
+	var hier := Vector2(p.global_position.x, p.global_position.z); var druck: bool = InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren"); var neu := druck and not _taste and not Game.f_belegt(); _taste = druck
 	if not current.is_empty() or is_instance_valid(lauf) or im_rennen_netz():
 		_zone_aus(); _marken_weg()
 	else:

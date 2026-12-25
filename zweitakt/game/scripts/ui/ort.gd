@@ -21,7 +21,7 @@ func _neu() -> void:
 	if e and e.bonus.rest > 0.0: v.add_child(Stil.label("%s: %d %% mehr Trickgeld, noch %s" % [e.bonus.name, roundi((e.bonus.faktor - 1.0) * 100.0), Stil.dauer(e.bonus.rest)], "text", Stil.gut(), true))
 	else: v.add_child(Stil.label("Du hast gerade nichts gegessen.", "text", Stil.TEXT2, true))
 	var p := Vector2.INF; for o in Orte.liste(): if o.zone == _id: p = o.pos
-	var l := Orte.auftraege().filter(func(o: Dictionary) -> bool: return o.pos.distance_to(p) < 260.0)
+	var l := Orte.auftraege().filter(func(o: Dictionary) -> bool: return o.has("job") and o.pos.distance_to(p) < 260.0)          # die Liste kennt auch Missionen und das eigene Moped
 	if n >= 0: _links.get_child(mini(n, _links.get_child_count() - 1)).grab_focus.call_deferred()
 	if l.is_empty(): return
 	k = B.Glas.new(24); _rechts.add_child(k); v = B.spalte(8); k.add_child(v); v.add_child(Stil.label("Aufträge in der Nähe", "kopf2")); for o: Dictionary in l.slice(0, 4): var b := B.Knopf.new(o.name, "normal", o.symbol); b.preis = Stil.geld(int(o.job.get("lohn", 0))); b.messen(); b.pressed.connect(_auftrag.bind(o)); v.add_child(b)

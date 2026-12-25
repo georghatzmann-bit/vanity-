@@ -533,7 +533,7 @@ func _werfen(l: Dictionary, s: Dictionary, p: Node3D, _dt: float) -> bool:
 	if hier.distance_to(haus) < 45.0: w = wurf(p, haus)
 	var gut: bool = not w.is_empty() and w.fehler < 1.8 and w.quer < 19.0
 	if _marken.size() > 0 and is_instance_valid(_marken[0]) and _marken[0].has_method("leuchten"): _marken[0].leuchten(1.0 if gut else 0.0)
-	if not taste or w.is_empty() or w.quer > 24.0 or absf(w.laengs) > 34.0 or p.st.crashed: return false
+	if not taste or Game.zu_fuss() or w.is_empty() or w.quer > 24.0 or absf(w.laengs) > 34.0 or p.st.crashed: return false
 	_werf_zeitung(w)
 	var e: float = w.fehler + maxf(0.0, w.quer - 19.0); var pkt := 1.0 if e < 1.8 else (.75 if e < 3.6 else (.4 if e < 7.0 else 0.0))
 	var schnell: bool = absf(p.st.speed) > 8.3
@@ -562,7 +562,7 @@ func _papier_takt(dt: float) -> void:
 
 # --- Foto
 func _foto_takt(l: Dictionary, s: Dictionary, p: Node3D, e: float) -> bool:
-	if not (foto or taste) or e > 32.0: return false
+	if not (foto or taste and not Game.zu_fuss()) or e > 32.0: return false          # zu Fuss gehoert F den Laeden und dem Moped
 	var b := foto_wert(p, Vector2(s.ort[0], s.ort[1]), Vector2(s.haus[0], s.haus[1]))
 	if b.sterne < 2: Events.toast.emit("Das wird nix", b.tipp, "warn"); return false
 	_klang("foto"); l.fotos.append(b.sterne); s.fertig = true; l.i = int(l.i) + 1; Events.toast.emit("Klick! " + "★".repeat(b.sterne) + "☆".repeat(5 - b.sterne), b.tipp, "ok")

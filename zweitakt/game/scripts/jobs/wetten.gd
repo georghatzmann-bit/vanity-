@@ -102,6 +102,7 @@ func start(id: String, stufe := 1) -> bool:
 	if j._fremd: return _nein("Mach erst deine Mission fertig.")
 	var g := _grund(id); if g != "": return _nein(g)
 	var e: int = einsaetze(id)[clampi(stufe, 0, 2)]; if int(Game.state.money) < e: return _nein("Für diesen Einsatz fehlen dir %s." % W.geld(e - int(Game.state.money)))
+	if Game.fuss and not Game.fuss.mit_moped(): return false          # steht es in der Naehe, sitzt er gleich drauf
 	var q: Dictionary = PLAETZE[id]; laeuft = true; _r = {id = id, art = q.art, einsatz = e, phase = "linie", t = 0.0, ziel = ziel(id), wert = 0.0, best = 0.0, i = 0, still = 0.0, frueh = 0, wh = 0.0}; _marke_weg()
 	if q.art == "rennen": _plan_bauen(id); _ampel_bauen(id)
 	else: _r.phase = "bereit"
@@ -151,6 +152,7 @@ func takt(dt: float, p: Node3D) -> void:
 			if e < 170.0 and not _g.has(id) and not (laeuft and _r.id != id): _gegner_da(id)
 			elif e > 230.0 and _g.has(id) and not (laeuft and _r.id == id) and hier.distance_to(_ort_gegner(id)) > 90.0: _gegner_weg(id)
 	if laeuft: _fahrt(dt, p, hier); return
+	p = Game.ich(); hier = j.ort2(p)          # zu Fuss zaehlt, wo der Spieler steht, nicht das abgestellte Moped
 	var nah := ""; for id: String in PLAETZE: if hier.distance_to(warteplatz(id)) < NAH: nah = id
 	if nah != "" and (absf(p.st.speed) > 6.0 or j._fremd or not j.z().lauf.is_empty()): nah = ""
 	if nah != _zone: _aus_zone(); _zone = nah; if nah != "": _in_zone(nah)

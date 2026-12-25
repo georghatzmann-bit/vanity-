@@ -14,7 +14,7 @@ test_shop|300||
 test_jobs|400||--only=arten,orte,geld,speichern,kunden,markt
 test_missionen|400||--only=katalog,kurse
 test_verschleiss|300|--fixed-fps 60|--only=daten,aus
-test_zufuss|400|--fixed-fps 60|--teil=kern,polizei --mal=20
+test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
 test_netz|400||--only=code,paket,serie,puffer,verteiler,abbruch,version,muell,voll|2
 test_freunde|200|||2
 test_ui2|300||--nur=lobby'

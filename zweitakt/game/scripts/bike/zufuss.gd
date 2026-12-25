@@ -73,6 +73,7 @@ func _f_vergeben() -> bool:
 	var v: Variant = b.verschleiss; if is_instance_valid(v) and v.has_method("aktion") and not v.aktion().is_empty(): return true
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary and str(j.current.get("typ", "")) in ["abholen", "liefern"]:
 		var z: Variant = j.current.get("ziel"); if z is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(z) < 6.5: return true
+	elif j and j.get("current") is Dictionary and str(j.current.get("typ", "")) == "werfen": var h: Variant = j.current.get("ziel"); if h is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(h) < 24.0: return true          # im Stehen die Zeitung werfen
 	return false
 func absteigen() -> bool:
 	if geht_ab() != "": return false
@@ -142,7 +143,7 @@ var _id := ""
 # ================================================================ Je Takt
 func _physics_process(dt: float) -> void:
 	if b == null or not is_instance_valid(b) or r == null or not is_instance_valid(r): return
-	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt)
+	_pr -= dt; _anstoss = maxf(0.0, _anstoss - dt); _f_los()
 	if zustand != Z.FAHREN: _moped_takt(dt)
 	match zustand:
 		Z.FAHREN: _still = _still + dt if absf(b.st.speed) < .5 and not b.st.crashed else 0.0; global_position = b.global_position; _alt = global_position
@@ -192,9 +193,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if b == null or not is_instance_valid(b) or Game.in_menu or get_tree().paused or not b.input_enabled or not e.is_pressed() or e.is_echo(): return
 	var u := get_tree().get_first_node_in_group("ui"); if u and (bool(u.offen()) or u.dialog_offen()): return
 	if e.is_action_pressed("interagieren"):
-		if zustand == Z.LAUFEN and nahe and halt.is_empty() and sperre == "": aufsteigen(); get_viewport().set_input_as_handled()
-		elif zustand == Z.FAHREN and _still > .15 and not _f_vergeben() and geht_ab() == "": if absteigen(): get_viewport().set_input_as_handled()
+		if zustand == Z.LAUFEN and nahe and halt.is_empty() and sperre == "": _f_nehmen(); aufsteigen(); get_viewport().set_input_as_handled()
+		elif zustand == Z.FAHREN and _still > .15 and not _f_vergeben() and geht_ab() == "": if absteigen(): _f_nehmen(); get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("reset") and zustand in [Z.LAUFEN, Z.GESTUERZT]: _reset(); get_viewport().set_input_as_handled()
+## Ein Druck auf F tut nur eine Sache: Wer damit auf- oder absteigt, startet nicht zugleich Mission, Wette oder Laden. Erst loslassen, dann neu druecken
+var _f_haelt := false; var _f_takt := 0
+func _f_nehmen() -> void: _f_haelt = true; _f_takt = Engine.get_physics_frames()
+func _f_los() -> void: if _f_haelt and Engine.get_physics_frames() > _f_takt + 3 and not Input.is_action_pressed(&"interagieren"): _f_haelt = false
+func f_meins() -> bool: return _f_haelt or aktiv and (nahe or sperre != "") or kontrolle != "" and zustand == Z.FAHREN and is_instance_valid(b) and not b.input_enabled
 ## R: liegt das Moped in der Naehe, sofort aufrecht auf die Strasse und drauf. Sonst zu Fuss zurueck ans Moped
 func _reset() -> void:
 	if not halt.is_empty(): return
