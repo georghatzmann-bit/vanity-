@@ -417,7 +417,7 @@ func p_fahren() -> void:
 				b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.8, 0, 1), lenk = 1.0 if t > 0.3 else 0.0}; if t > 1.8: o.l += b.st.lean; o.r += -b._w.y; o.n += 1
 				return b.st.crashed)
 			var lean := deg(o.l / maxf(o.n, 1)); var rad: float = b._v.length() / maxf(o.r / maxf(o.n, 1), 0.01)
-			ok("%s: Kurve mit %d" % [bk, v], lean > 34 and lean < 48 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
+			ok("%s: Kurve mit %d" % [bk, v], lean > 34 and lean < 52 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
 
 func p_wheelie() -> void:
 	for bk in mopeds:

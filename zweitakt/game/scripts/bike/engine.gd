@@ -20,7 +20,7 @@ extends RefCounted
 ##   gaenge, prim, ritzel, kranz  Uebersetzung. Gesamt = prim * gang * kranz / ritzel
 ##   KNALL_X/_T       harte Kupplung: so viel mal kupplung_nm greift sie beim Schnalzenlassen, so lange hoechstens (s)
 ##   KETTE_X          so viel mal kette_nm haelt die Kette in diesem kurzen Schlag aus
-##   VORWAHL          Automatik nimmt fuer den Kupplungs-Wheelie den kleinsten Gang, in dem das Rad hoechstens diesen Anteil der Hoechstdrehzahl braucht (gemessen: bis 0,62 ueberall ueber 33 Grad, ab 0,75 kaum noch)
+##   VORWAHL          Automatik nimmt fuer den Kupplungs-Wheelie den kleinsten Gang, in dem das Rad hoechstens diesen Anteil der Hoechstdrehzahl braucht (gemessen: bis 0,66 kommt das Vorderrad ueberall gut hoch). Traegt der naechste Gang das Vorderrad nicht mehr (traegt, kommt von bike.gd), bleibt er bis VORWAHL_Z im kleineren
 ##   GAS_WEG          darunter gilt das Gas als losgelassen: dann schaltet die Automatik nicht hoch (ausser der Motor ueberdreht bergab)
 ##   UMKEHR_T         so lange (s) schaltet sie nach einem Wechsel nicht wieder in die andere Richtung. So pendelt sie nicht, wenn man die Gastaste tippt
 ##   FREI_X           ausgekuppelt dreht der Motor so viel mal traeger hoch (Gas, Vergaser und Schwung brauchen Zeit). Schwache Motoren sammeln darum erst nach etwa 0,4 s genug
@@ -52,13 +52,15 @@ const DEF := {
 	nitro_x = 1.0, nitro_s = 0.0, rakete_n = 0.0, rakete_s = 0.0, duese_n = 0.0, duese_s = 0.0, duese_an = 1.5, sprung_v = 0.0, licht = 1.0, spiegel = 1.0,
 	ab_v = 0.0, ab_h = 0.0,                      # Abtriebsflaeche vorn/hinten in m2 (Bugspoiler, Heckfluegel)
 	schnalz = 1.0,                               # so viel vom Schwung kommt beim Kupplung-Schnalzen hinten an (die Werksdrossel der Beta laesst den Motor im Leerlauf nicht hochdrehen: 0)
+	steigt = 1.0,                                # wie gern sie vorn hochkommt (Eigenart, 1 = S51)
 	schraeg = 0.0, schutz = 0.0,                 # mehr Schraeglage (rad) durch Rasten, mehr Schlagfestigkeit (m/s) durch Sturzbuegel
 	laden = 1.0, stil = 0.0, polizei = 0.0,      # Lieferungen auf einmal, Stil-Punkte, Auffaelligkeit 0..1+ (fuer Jobs/Polizei)
 }
 const KNALL_X := 1.75
 const KNALL_T := 0.42
 const KETTE_X := 1.7
-const VORWAHL := 0.62
+const VORWAHL := 0.66
+const VORWAHL_Z := 0.92
 const FREI_X := 1.55
 const FREI_NM := 0.95
 const GAS_WEG := 0.15
@@ -149,7 +151,7 @@ static func _abstimmen(p: Dictionary) -> void:
 ## Zugkraft bei Vollgas (nm an der Kurbelwelle, Gesamtuebersetzung i) gegen die Kraft, die das Vorderrad ganz ohne Hilfe hebt.
 ## m, y, z = Gesamtmasse und Schwerpunkt (Hoehe, laengs ab Mitte). 1 = hebt allein mit Gas, ~0,6 = mit Gewicht hinten, darunter nur mit Kupplungs-Knall.
 static func hebt(p_: Dictionary, nm: float, i: float, m: float, y: float, z: float) -> float:
-	return minf(minf(nm, float(p_.kupplung_nm)) * i, float(p_.kette_nm)) * float(p_.eta) / float(p_.rad_h) * maxf(y, 0.3) / (m * 9.81 * maxf(float(p_.radstand) * 0.5 - z, 0.2))
+	return float(p_.steigt) * minf(minf(nm, float(p_.kupplung_nm)) * i, float(p_.kette_nm)) * float(p_.eta) / float(p_.rad_h) * maxf(y, 0.3) / (m * 9.81 * maxf(float(p_.radstand) * 0.5 - z, 0.2))
 
 ## Wie leicht das Moped der Bauform nach steigt: Schwerpunkthoehe / Abstand zum Hinterrad, S51 mit Fahrer = 1, Schwalbe 0,86 (sitzt tief)
 const ZUG_GEO := 1.334
@@ -309,6 +311,7 @@ var knall := 0.0                     ## Schlag beim harten Einkuppeln 0..1, klin
 var knall_neu := 0.0                 ## > 0 nur in dem Takt, in dem es knallt
 var seit_knall := 99.0               ## s
 var knall_e := 0.0                   ## Schwung-Energie beim letzten Loslassen (J)
+var traegt := 9                      ## hoechster Gang, der das Vorderrad noch traegt (setzt bike.gd)
 var lim_lang := 0.0                  ## so lange dreht er schon am Anschlag (s)
 var aus := false                     ## abgewuergt
 var kratzt := 0.0                    ## 0..1 Getriebe kracht (Schalten ohne Kupplung), klingt ab
@@ -446,7 +449,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 		_zug = false; _loslassen(wr * gears[gear], gas)
 	if zu and auto and not _gewaehlt and gas > 0.3 and shifting <= 0.0 and gear > 0:      # Automatik legt EINMAL den passenden Gang bereit (auch einen hoeheren, wenn der jetzige schon ausgedreht ist), danach schaltet sie nicht mehr
 		_gewaehlt = true; var k := 1
-		while k < gears.size() - 1 and absf(wr) * gears[k] > _nmax * VORWAHL: k += 1
+		while k < gears.size() - 1 and absf(wr) * gears[k] > _nmax * (VORWAHL if k < traegt else VORWAHL_Z): k += 1
 		gear = k
 	var g := gears[gear]
 	if auto: _automatik(dt, gas, absf(wr), shifting <= 0.0 and not zu and _wait <= 0.0 and gear > 0, hold_up, hold_down)

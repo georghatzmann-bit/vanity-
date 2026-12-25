@@ -2,7 +2,7 @@ extends "res://scripts/ui/schirm.gd"
 ## Einstellungen. Alles wirkt sofort und wird beim Verlassen gespeichert. ergaenzen()/anwenden() ruft ui.gd beim Start.
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 ## Werte, die Game.default_settings() noch nicht kennt
-const STANDARD := {fps_grenze = -1, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
+const STANDARD := {fps_grenze = -1, wheelie_gas = true, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
 const REITER := ["Grafik", "Ton", "Steuerung", "Fahren", "Anzeige", "Kamera"]
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
@@ -101,6 +101,7 @@ func _zeige(i: int) -> void:
 		3:
 			_fremd = Game.fremde_runde(); _titel("Wie viel hilft dir das Spiel beim Fahren?"); _liste.add_child(hilfe_karten(func(v: Variant) -> void: S.assist = float(v); _merken = .6))
 			if not Game.elektrisch(str(Game.state.get("current", ""))): _wahl("schaltung", "Schalten", "", [["auto", "Automatik", "Die Gänge wechseln von selbst."], ["hand", "Von Hand", "Du wechselst die Gänge selbst: %s hoch, %s runter." % [Belegung.name_von("hoch", 0), Belegung.name_von("runter", 0)]], ["echt", "Wie in echt", "Von Hand und mit Kupplung (%s). Ohne Kupplung kratzt es oder der Motor geht aus." % Belegung.name_von("kupplung", 0)]], func(v: Variant) -> void: S.auto_shift = v == "auto"; S.kupplung_echt = v == "echt"; _merken = .6, "auto" if S.auto_shift else ("echt" if S.kupplung_echt else "hand"))
+			_wahl("wheelie_gas", "Wheelie", "", [[true, "Auch nur mit Gas", "Hat dein Moped genug Kraft, kommt es bei Vollgas von allein vorn hoch."], [false, "Nur mit %s" % Belegung.name_von("kupplung", 0), "Vorn bleibt es unten, bis du %s benutzt." % Belegung.name_von("kupplung", 0)]])
 			_titel("Was im Ort los ist")
 			_regel("polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife ermahnt dich erst und gibt bald auf."], ["normal", "Normal", "Die Streife schaut genau hin, bleibt dran und holt Verstärkung."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]])
 			_regel("verschleiss", "Teile gehen kaputt", [["aus", "Nie", "Dein Moped läuft immer."], ["locker", "Selten", "Ab und zu eine Kleinigkeit, zum Beispiel die Zündkerze."], ["realistisch", "Wie in echt", "Teile nutzen sich ab. Du musst dein Moped pflegen."]])

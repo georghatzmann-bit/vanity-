@@ -101,15 +101,29 @@ func _kap0() -> Array: return [
 ])
 func _strom() -> bool: return _st().get("elektro") == true          ## E Ride: nichts zu schalten, der Motor dreht im Stand nicht hoch
 func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
+## Werksdrossel (Beta): Mit der Kupplung kommt das Vorderrad nicht hoch. Dann lernt man in Kapitel 2 den Stoppie
+static func gedrosselt(moped: Variant) -> bool: var w: Variant = moped.get("p") if is_instance_valid(moped) else null; return w is Dictionary and float(w.get("schnalz", 1.0)) <= 0.0
+## Zieht er noch einmal: erst hochdrehen, dann loslassen. Kam nichts hoch, sagt es das auch
+func _loslassen() -> String:
+	var zieht := float(_st().clutch) > .3; _merk.los = 0 if zieht else int(_merk.get("los", 0)) + 1
+	if zieht and float(_st().rpm) < float(_st().rpm_max) * .55: return "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")]
+	return ("Jetzt %s LOSLASSEN und weiter Gas geben" if int(_merk.los) < 9 else "Noch mal: langsam rollen, %s halten, Gas geben, loslassen") % _t_("kupplung")
 func _kap1() -> Array: return [
+	{h = "Dein Moped ist gedrosselt. Das Vorderrad hebt damit nicht", min = 5.0},
+	{h = "Das Hinterrad schon! Fahr erst mal schneller als 25 km/h", bis = func() -> bool: return float(_st().speed) > 7.0, max = 60.0},
+	{h = "", live = func() -> String: return "Jetzt %s und %s zusammen halten" % [_t_("kupplung"), _t_("bremse")] if float(_st().speed) > 6.0 or _st().stoppie else "Mehr Schwung! Dann %s und %s zusammen" % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return bool(_st().stoppie), max = 90.0},
+	{h = "", live = func() -> String: return ("Stark! Gleich noch einer: schnell fahren, dann %s und %s zusammen" if _zaehl("stoppie") > 0 else "Noch mal: schnell fahren, dann %s und %s zusammen") % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return _zaehl("stoppie") >= 2, max = 75.0},
+	{h = "Für Wheelies muss die Drossel raus. Das geht in der Werkstatt", min = 6.0},
+] if gedrosselt(_p) else [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
 	{h = "%s antippen: Der Wheelie-Modus geht an" % _t_("kupplung"), bis = func() -> bool: return _p.get("wh_modus") == true, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
-	{h = "Jetzt Gas geben: Das Vorderrad kommt hoch" if _strom() else "Jetzt %s LOSLASSEN und weiter Gas geben" % _t_("kupplung"), bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
-	{h = "", live = func() -> String: return ("Stark! Gleich noch einer. Zu steil? Kurz %s antippen" if not _st().wheelie else "Oben bleiben: Gas dosieren. Zu steil? Kurz %s antippen") % _t_("bremse"), bis = func() -> bool: return _merk.get("wh", 0) >= 2 or _zaehl_wheelie() >= 2, max = 75.0},
+	{h = "Jetzt Gas geben: Das Vorderrad kommt hoch", bis = func() -> bool: return bool(_st().wheelie), max = 90.0} if _strom() else {h = "", live = _loslassen, bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
+	{h = "", live = func() -> String: return "Oben bleiben: Gas dosieren. Zu steil? Kurz %s antippen" % _t_("bremse") if _st().wheelie else ("Stark! Gleich noch einer. Zu steil? Kurz %s antippen" % _t_("bremse") if _zaehl("wheelie") > 0 else (("Noch mal: %s antippen, dann Gas geben" if _strom() else "Noch mal: %s halten, Gas geben, loslassen") % _t_("kupplung"))), bis = func() -> bool: return _zaehl("wheelie") >= 2, max = 75.0},
 ]
-func _zaehl_wheelie() -> int:
-	var w: bool = _st().wheelie; if w and not _merk.get("wh_an", false): _merk.wh = int(_merk.get("wh", 0)) + 1
-	_merk.wh_an = w; return _merk.get("wh", 0)
+## Wie viele Wheelies oder Stoppies hat er in diesem Kapitel geschafft? Gelobt wird nur, was wirklich hochkam
+func _zaehl(was: String) -> int:
+	var w: bool = _st().get(was); if w and not _merk.get(was + "_an", false): _merk[was] = int(_merk.get(was, 0)) + 1
+	_merk[was + "_an"] = w; return int(_merk.get(was, 0))
 func _kap2() -> Array: return [
 	{h = "Dein Magen knurrt. Fahr zum McDonald's", ziel = Vector2(478, -1175), name = "McDonald's", symbol = "burger", r = 24.0},
 	{h = "Such dir etwas aus", tu = _bestellen, bis = func() -> bool: return _wahl != "", max = 90.0},

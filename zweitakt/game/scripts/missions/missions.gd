@@ -50,6 +50,7 @@ func grund(id: String) -> String:
 	if not Katalog.hat(id): return "Diese Mission gibt es nicht."
 	var d: Dictionary = Katalog.M[id]
 	for v: String in d.get("nach", []): if not geschafft(v): return "Schaffe erst „%s“." % Katalog.M[v].name
+	if str(d.art) in ["wheelie", "ziel_wheelie", "kupplung"] and Geschichte.gedrosselt(Game.player): return "Dein Moped ist gedrosselt, das Vorderrad hebt nicht. Erst muss die Drossel raus."
 	return ""
 func offen(id: String) -> bool: return grund(id) == ""
 func list() -> Array:

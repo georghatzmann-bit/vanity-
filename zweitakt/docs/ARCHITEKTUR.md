@@ -209,6 +209,9 @@ Wörtlich: „man soll zwischen den Perspektiven switchen können, damit sich Wh
 
 ### Wheelie (0.2.1: echtes Balancieren)
 - Umgekehrtes Pendel um das Hinterrad (`bike.gd` `_wheelie`), kein Regler auf einen Winkel. W hebt und hält, loslassen senkt, `bremse` antippen = ein paar Grad runter, halten = schnell runter. Um den Kipppunkt schwebt es, etwa 12–15° dahinter fällt man nach hinten (Sturz "ueberschlag"). Voll einlenken auf einem Rad rutscht nach etwa 2,5 s weg.
+- Hebt auch das Hinterrad ab (`WH_LUFT` 0,16 s, z. B. Rampe), ist der Wheelie vorbei: normaler Flug, Salto nur mit Gewicht nach hinten. Am Berg kommt der Zug dazu, den die Steigung braucht.
+- Sehr starke Mopeds und E Ride werden nach 1 bis 4 s zappeliger (`WH_NERVOES`), sonst hielte sie jeder beliebig lange.
+- Teile-Wert `steigt` (1 = normal): wie gern sie vorn hochkommt. Beta mit Serien-Zylinder 0,72. Mit Werksdrossel (`schnalz` 0) geht gar kein Wheelie; `geschichte.gd` `gedrosselt(moped)` fragt das ab, Kapitel 2 zeigt dann den Stoppie.
 - Benziner: Kupplung halten (Umschalt / LB) + Gas, loslassen = Schlag. Wie hoch und wie lange, kommt nur aus Kraft, Übersetzung und Gewicht: gedrosselte Beta gar nicht, Simson in Serie ein Hopser (11–19°, 0,5–1,1 s), mit Ritzel, Auspuff und Vergaser 1,5–3 s, ab 70er Zylinder hält es, voller Umbau hebt allein mit Gas.
 - E Ride: Umschalt antippen = Wheelie-Modus an/aus (`wh_modus`). Ohne Modus hebt Vollgas in RACE das Rad 20–40°, der Fahrer hält es (`_wh == 2`); ab etwa 60 km/h bleibt es unten.
 - Fahrhilfe `assist`: Leicht 1.0 (kippt nie nach hinten), Normal 0.6 (Standard), Echt 0.1. Im Mehrspieler bestimmt sie der Ersteller (Regel `assist`).
@@ -223,7 +226,7 @@ Wörtlich: „man soll zwischen den Perspektiven switchen können, damit sich Wh
 - `bike.gd` `_controls` glättet den Lenkbefehl, `_lenken` macht daraus Drehrate, Schräglage und Lenkereinschlag, `_takt` führt Rollen und Gieren in 480 Teilschritten je Sekunde nach. Federung, Reifen und Nicken bleiben freie Physik. Ohne Eingabe hält das Moped den Kurs. Stellwerte und ihre Wirkung stehen im Kopf von `bike.gd`.
 - 60 Physikschritte je Sekunde. Nirgends „alle N Schritte“ zählen, immer mit `dt`.
 - Kanten und Wände: Eine steile Fläche ist nie Boden (`_probe`, `ground_n`). Bordsteine bis 12 cm nimmt jedes Moped ab Schritttempo mit höchstens etwa 2,5 g. Gegen die Wand: bis rund 25 km/h stehen bleiben, darüber Sturz; schräg streift man entlang.
-- Eigenart je Moped: `_flink` (aus `wendig`) = wie schnell es sich hinlegt, `_willig` (aus dem Schwerpunkt) = wie gern es vorn steigt.
+- Eigenart je Moped: `_flink` (aus `wendig`) = wie schnell es sich hinlegt, `_willig` (aus dem Schwerpunkt und `steigt`) = wie gern es vorn steigt.
 - Prüfen: `dev/test_lenkung.gd` (Zahlen auf dem Prüfplatz), `dev/test_ort.gd` (Tastatur-Fahrer `dev/fahrer_tastatur.gd` im echten Heimsheim: haupt, kreisel, altstadt, wohnen), `dev/test_wheelie.gd`, `dev/test_physik.gd`. Alle mit `--fixed-fps 60`.
 
 ### Perspektiven (Stand 0.2)

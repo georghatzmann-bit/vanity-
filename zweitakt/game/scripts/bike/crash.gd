@@ -1,7 +1,7 @@
 extends RefCounted
 ## Zusammenstoesse, Stuerze, Zuruecksetzen – und die Stunt-Wertung (Wheelie, Stoppie, Flips, Drift, Beinahe-Unfall).
 ## Stellschrauben: SCHLAG = so viel m/s Geschwindigkeitsaenderung wirft den Fahrer ab (+ "schutz" vom Sturzbuegel); LIEGEZEIT = Sekunden bis zum Aufstehen;
-##   STREIF = so schnell quer zur Wand prallt es nur ab und faehrt weiter (flacher Winkel). Bordstein und Boden am Rahmen kratzen nur.
+##   STREIF = so schnell quer zur Wand prallt es nur ab und faehrt weiter (flacher Winkel). Bordstein und Boden am Rahmen kratzen nur. In den ersten 0,45 s nach der Wand wirft nichts den Fahrer ab, der nur zurueckfedert.
 const SCHLAG := 5.2
 const LIEGEZEIT := 2.7
 const KIPP := 1.13                          ## 65 Grad: ab hier ist das Moped nicht mehr zu retten
@@ -16,7 +16,7 @@ var reason := ""
 var _down := 0.0; var _touch := 0.0; var _scrape := 0.0; var _scrape_pos := Vector3.ZERO; var _scrape_n := Vector3.UP
 var _soft := false; var _vr := []
 # Wand flach getroffen: abprallen (bike.gd uebernimmt neu_v und dreht um "dreh" weg)
-var prallt := false; var neu_v := Vector3.ZERO; var dreh := 0.0; var wand_n := Vector3.ZERO; var wand_t := 9.0
+var prallt := false; var neu_v := Vector3.ZERO; var dreh := 0.0; var wand_n := Vector3.ZERO; var wand_t := 9.0; var wand_v := 0.0; var wand_vy := 0.0      ## wand_v = Tempo vor der Beruehrung: mehr wird es danach nicht
 # Stunts
 var _wh_d := 0.0; var _wh_t := 0.0; var _wh_gap := 0.0; var _wh_a := 0.0; var _wh_live := 0.0; var _wh_max := 0.0
 var _st_d := 0.0; var _st_t := 0.0; var _st_gap := 0.0
@@ -61,8 +61,12 @@ func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: fl
 func _abprallen(b: RigidBody3D, n: Vector3, vc: Vector3, v0: Vector3) -> bool:
 	n.y = 0.0; if n.length_squared() < 0.01 or b._B.y.y < 0.35: return false
 	n = n.normalized(); var v := v0 - vc; var vn := -v.dot(n); var vt := v + n * vn; vt.y = 0.0; var t := vt.length()
+	if wand_t > 0.3: wand_v = Vector2(v0.x, v0.z).length(); wand_vy = v0.y
 	if vn < 0.02: wand_n = n; wand_t = minf(wand_t, 0.2); return vn > -3.0 and t > 1.5      # gleitet schon weg
-	if t < 2.5 or vn > STREIF + 1.4 * b.assist + float(b.p.schutz) or vn > t * 1.05: return false
+	if vn > STREIF + 1.4 * b.assist + float(b.p.schutz): return false
+	if t < 2.5 or vn > t * 1.05:                                                       # steil getroffen: aufrecht regeln das Rad und die Federn, in Schraeglage stuetzt sich der Fahrer langsam ab
+		if absf(b._B.x.y) < 0.2: return false
+		neu_v = vc + vt * 0.6 + n * (0.5 + 0.12 * vn); neu_v.y = v0.y; prallt = true; wand_n = n; wand_t = 0.0; _vr.clear(); dreh = 0.0; return true
 	var w := vn / maxf(sqrt(vn * vn + t * t), 0.1)                                     # Sinus des Winkels zur Wand
 	if wand_t > 0.3: b.rumble(clampf(vn * 0.2, 0.1, 0.8)); shake(b, clampf(vn * 0.06, 0.02, 0.3))
 	neu_v = vc + vt * (1.0 - 0.02 - 0.30 * w * w - 0.10 * w) + n * (0.7 + 0.18 * vn); neu_v.y = v0.y; prallt = true; wand_n = n; wand_t = 0.0; _vr.clear()
@@ -154,7 +158,7 @@ func tick(b: RigidBody3D, dt: float) -> void:
 		if _down > 0.10: fall(b, clampf(b._v.length() * 0.35, 1.5, 8.0), "ueberschlag" if absf(st.pitch) > 1.75 else ("rutscher" if b._v.length() > 2.0 else "umgekippt")); _down = 0.0; return
 	else: _down = 0.0
 	# Highsider: Hinterrad fasst schlagartig, Moped wirft ab
-	if ground and absf(b._w.dot(-b._B.z)) > lerpf(8.5, 12.0, b.assist) and b._v.length() > 6.0: b._dv += Vector3.UP * 2.2; fall(b, 5.0, "highsider"); return
+	if ground and wand_t > 0.45 and absf(b._w.dot(-b._B.z)) > lerpf(8.5, 12.0, b.assist) and b._v.length() > 6.0: b._dv += Vector3.UP * 2.2; fall(b, 5.0, "highsider"); return
 	if _n % 30 == 0 and st.contact_f and st.contact_r and absf(st.lean) < 0.5 and st.surface_r in ["asphalt", "concrete", "cobble"] and st.transform.basis.y.y > 0.9:
 		var f: Vector3 = -st.transform.basis.z; b._hist.append([st.transform.origin, atan2(-f.x, -f.z)]); if b._hist.size() > 7: b._hist.pop_front()
 	_stunts(b, st, dt)

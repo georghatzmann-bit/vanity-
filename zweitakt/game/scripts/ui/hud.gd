@@ -206,7 +206,8 @@ func _bogen(o: Vector2, a: float) -> void:
 	var f := Stil.schlecht() if x > .16 else (Stil.gut() if x > -.17 and x < .05 else (gelb if x > -.36 else Stil.TEXT)); var w: float = wo.call(x); var d := Vector2(cos(w), sin(w))
 	_z.draw_circle(c + d * BOGEN_R, 11.0, Color(0, 0, 0, .55 * a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 8.5, Color(f, a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 3.5, Color(1, 1, 1, a), true, -1, true)
 	_schatten("%d°" % roundi(rad_to_deg(float(p.st.pitch))), mitte + Vector2(4, 58), Stil.zahl_fett(), 38, Color(f, a))
-	_schatten(Stil.komma(_wh[1]) + " s   %d m" % int(_wh[0]), mitte + Vector2(0, 88), Stil.zahl_fett(), 23, Color(Stil.TEXT, a))
+	var zt := Stil.komma(_wh[1]) + " s   %d m" % int(_wh[0]); var zb := roundf(Z.breite(zt, Stil.zahl_fett(), 25) / 12.0) * 12.0 + 26.0; _z.draw_style_box(Stil.box(Color(.05, .057, .071, snappedf(.74 * a, .05)), 15), Rect2(mitte + Vector2(-zb * .5, 67), Vector2(zb, 31)))      # dunkles Schild: auch vor hellem Himmel lesbar
+	_schatten(zt, mitte + Vector2(0, 91), Stil.zahl_fett(), 25, Color(Stil.TEXT, a))
 func _hinweis() -> void:
 	if _za < .01 or _zt == "": return
 	var a := Stil.sanft(_za); var ta := Z.taste_name("interagieren"); var kb := Z.kappenbreite(ta, 34); var n := str(ui.zone_daten.get("titel", ui.zone_daten.get("name", ""))) if ui else ""; var b := maxf(Z.breite(_zt, Stil.kopf(), 25) + kb + 56, Z.breite(n, Stil.inter(), 15) + kb + 56); var r := Rect2(size.x * .5 - b * .5, size.y * .70 + (1.0 - a) * 14, b, 62 if n != "" else 54); _tafel(r, a, Color(.050, .057, .071, .90)); Z.tastenkappe(_z, ta, r.position + Vector2(16, r.size.y * .5 - 17), 34)

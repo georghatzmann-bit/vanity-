@@ -545,7 +545,7 @@ func _reparieren(l: Array) -> void:
 	_melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder in Ordnung.") if gut else "Nicht alles ging. Reicht dein Geld?", "kasse" if preis > 0 else ""); _seite("Reparieren")
 
 # ------------------------------------------------------------------ PRUEFSTAND
-static func _wheelie(c: Dictionary) -> String: return Dyno.wheelie_art(c).replace("Shift", load("res://scripts/core/input_setup.gd").label("kupplung")) + "."
+static func _wheelie(c: Dictionary) -> String: var e: GDScript = load("res://scripts/core/input_setup.gd"); return Dyno.wheelie_art(c).replace("Shift", e.label("kupplung")) + "." + (" Zu steil? %s antippen." % e.label("bremse") if Game.elektrisch(str(c.get("bike", ""))) else "")
 func _pruefstand() -> void:
 	_titel_links("Prüfstand", "So stark ist dein Moped."); _r.custom_minimum_size.x = 780.0 if size.x > 1500 else 660.0; var c := _cfg(); var st := _stat(c); var alt := _gegen_cfg(); var se := _stat(alt)
 	for k: Array in WERTE:
