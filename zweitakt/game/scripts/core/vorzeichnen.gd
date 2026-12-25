@@ -8,20 +8,27 @@ const ORDNER := ["res://shaders/", "res://scripts/jobs/", "res://scripts/mission
 const Startklar := preload("res://scripts/core/startklar.gd")
 static var _halte := {}
 var fertig := false; var nur := PackedStringArray()      ## nur: Namen der Schritte (Prüfstand), leer = alles
-var _kiste: Node3D; var _weg: Array = []; var _himmel: Node3D; var _t := 0; var _welt: Node3D
+var schritt: int: get = _schritt                         ## waechst mit jedem erledigten Teil: Startklar.vorgezeichnet() merkt daran, ob noch etwas vorangeht
+var _n := 0; var _kiste: Node3D; var _weg: Array = []; var _himmel: Node3D; var _t := 0; var _welt: Node3D
 
 func laufen() -> void:
 	_t = Time.get_ticks_msec(); name = "Vorzeichnen"; process_priority = 1000; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var ab := Startklar.shader(); var lang := 0
 	if Startklar.knapp(): var kl: int = await load("res://scripts/core/bilder_klein.gd").halbieren(get_tree()); print("[Grafik] Wenig Grafikspeicher: %d Bilder halb so groß, %d ms" % [kl, Time.get_ticks_msec() - _t])
 	_kiste = Node3D.new(); add_child(_kiste); _welt = Game.world; _himmel = get_tree().get_first_node_in_group("himmel"); await get_tree().process_frame
 	for f: String in _dateien(): _halte[f] = load(f)                     # vor dem Stufenwechsel: sonst wirft Godot den Himmel der einen Stufe weg, sobald die naechste dran ist
-	await _stufen(); await _lichter(); var zahl := 0
+	_n += 1; await _stufen(); _n += 1; await _lichter(); var zahl := 0
 	for a: Callable in _liste().filter(func(x: Callable) -> bool: return nur.is_empty() or str(x.get_method()) in nur):
-		var u := Time.get_ticks_msec(); var n: Variant = a.call(); zahl += 1
+		var u := Time.get_ticks_msec(); var n: Variant = a.call(); zahl += 1; _n += 1
 		if n is Node: _merke(n); _weg.append([n, 3])
 		await get_tree().process_frame; lang = maxi(lang, Time.get_ticks_msec() - u); _raus(false); if Startklar.arg("--laut"): print("   [Vor] %s %d ms, %d Shader" % [a, Time.get_ticks_msec() - u, Startklar.shader()])
 	for i in 3: await get_tree().process_frame; _raus(false)
 	_raus(true); fertig = true; print("[Grafik] Vorgezeichnet: %d Dinge in %d ms (längstes %d ms), %d Shader neu, %d gehalten" % [zahl, Time.get_ticks_msec() - _t, lang, Startklar.shader() - ab, _halte.size()]); queue_free()
+
+func _schritt() -> int: return _n + load("res://scripts/core/bilder_klein.gd").klein.size()
+## Nur wenn etwas haengt: aufraeumen und den Himmel auf seine richtige Stufe zuruecksetzen
+func abbrechen() -> void:
+	_raus(true); if is_instance_valid(_himmel): _himmel.preset = str(Game.settings.preset); _himmel.umstellen()
+	queue_free()
 
 func _process(_d: float) -> void:
 	var c := get_viewport().get_camera_3d(); if c and _kiste: _kiste.global_transform = c.global_transform * Transform3D(Basis().scaled(Vector3.ONE * .0006), Vector3(0, 0, -.4))
@@ -34,7 +41,7 @@ func _stufen() -> void:
 	if _himmel == null or not Startklar.auto(): return
 	var bis := Startklar.Regler.STUFEN.find(str((Game.settings.get("auto_stand", {}) as Dictionary).get("hoechste", "hoch"))); var alt: String = _himmel.preset
 	for i in bis + 1:
-		if Startklar.Regler.STUFEN[i] != alt: _himmel.preset = Startklar.Regler.STUFEN[i]; _himmel.umstellen(); for k in 3: await get_tree().process_frame
+		if Startklar.Regler.STUFEN[i] != alt: _himmel.preset = Startklar.Regler.STUFEN[i]; _himmel.umstellen(); _n += 1; for k in 3: await get_tree().process_frame
 	_himmel.preset = alt; _himmel.umstellen()
 ## Lampen mit und ohne Schatten und ein Spiegelbild: Auch davon haengt ab, welche Fassungen Godot braucht
 func _lichter() -> void:

@@ -140,7 +140,9 @@ static func viewport_anwenden(vp: Viewport, n := "", faktor := 1.0) -> void:
 	var p := werte(n); var s := clampf(Startklar.innen() * faktor, .33, 1.5); var aa: int = p.aa; var cpu := RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU and not (OS.get_cmdline_user_args().has("--voll") or OS.get_cmdline_user_args().has("--voll=1"))
 	if cpu: aa = mini(aa, 2)
 	vp.msaa_3d = Viewport.MSAA_DISABLED; vp.use_taa = aa == 3; vp.screen_space_aa = {1: Viewport.SCREEN_SPACE_AA_FXAA, 2: Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED); vp.use_debanding = true
-	vp.scaling_3d_scale = s; vp.fsr_sharpness = .3 if aa == 4 and s < .9 else .35; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aa == 4 and s <= 1.0 else (Viewport.SCALING_3D_MODE_FSR if s < .99 else Viewport.SCALING_3D_MODE_BILINEAR)
+	# Nachschaerfen von FSR 2 (0 = am staerksten): Unter voller Aufloesung wurden aus duennen Latten und Staeben in der Ferne harte Punkte. Gemessen gegen ein doppelt so feines Vorbild:
+	# .9 statt .3 gibt 11 % ruhigere Kanten bei gleichem Fehler und kostet keine Rechenzeit
+	vp.scaling_3d_scale = s; vp.fsr_sharpness = clampf(remap(s, .8, 1.0, .9, .4), .4, .9) if aa == 4 else .35; vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if aa == 4 and s <= 1.0 else (Viewport.SCALING_3D_MODE_FSR if s < .99 else Viewport.SCALING_3D_MODE_BILINEAR)
 	vp.texture_mipmap_bias = -.5 if cpu and p.aa == 4 else (-.25 if aa == 2 else 0.0)      # ohne FSR2 fehlt dessen Nachschaerfen der Bodentexturen: vorn wirkte alles weich
 	vp.positional_shadow_atlas_size = p.atlas; vp.positional_shadow_atlas_16_bits = true; vp.mesh_lod_threshold = p.lod
 	if not cpu: vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][p.aniso]

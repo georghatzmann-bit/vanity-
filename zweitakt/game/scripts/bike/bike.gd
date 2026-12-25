@@ -19,6 +19,8 @@ extends RigidBody3D
 ##   WH_W/WH_D     wie schnell/gedaempft das Vorderrad auf den Wheelie-Winkel geht · WH_MIN/WH_MAX Winkel (rad) schwach/stark
 ##   WH_ZEIT       so lange (s) haelt ein schwaches Moped ihn ohne Fahrhilfe, mit voller Hilfe WH_ZEIT_A laenger
 ##   WH_FALL       so schnell (rad/s) sinkt er ohne Gas, WH_BREMS mit Bremse
+##   SELBST_H/T/S  sehr starkes Moped (hebt im 1. Gang allein mit Gas, _krass) mit Fahrhilfe: nur W hebt einmal bis H (rad), steht T Sekunden und setzt mit S (rad/s) selbst ab.
+##                 Danach haelt der Fahrer das Vorderrad mit dem Gas knapp unten, bis man stand oder unter SELBST_V (m/s) 2 s vom Gas war. Oben bleiben = Kupplung antippen oder zuruecklehnen
 ##   ST_V          ab diesem Tempo (m/s) geht der Stoppie (Kupplung + Bremse) · ST_MIN/ST_MAX Winkel langsam/schnell · ST_A Verzoegerung dabei (m/s2)
 ##   LEHNEN_H/V    so weit rutscht der Fahrer nach hinten/vorn (m) -> verschiebt den Schwerpunkt
 ##   FLIP_MOMENT   Kraft fuer Flips in der Luft (Nm), FLIP_RATE = Ziel-Drehrate (rad/s)
@@ -72,6 +74,10 @@ const WH_ZEIT := 3.6
 const WH_ZEIT_A := 12.0
 const WH_FALL := 0.95
 const WH_BREMS := 3.6
+const SELBST_H := 0.60
+const SELBST_T := 0.75
+const SELBST_S := 0.50
+const SELBST_V := 8.0
 const ST_V := 5.0
 const ST_MIN := 0.34
 const ST_MAX := 0.74
@@ -168,6 +174,7 @@ var _phi_t := 0.0; var _phi_td := 0.0; var _rz := 0.0; var _rz_alt := 0.0; var _
 var _kurs := 0.0; var _kopf := 0.0; var _frei_t := 0.0; var _kurs_ok := false; var _drift := 0.0; var _einr := 0.0; var _pd_alt := 0.0; var _fuss := 0.55; var _nf_g := 700.0; var _nr_g := 800.0                       ## gehaltene Fahrtrichtung (rad, + = rechts herum)
 var _in_steer_d := 0.0; var _halte := 0.0; var _halte_r := 0.0
 var _wh := 0; var _wh_t := 0.0; var _wh_z := 0.0; var _wh_halt := 0.0; var _wh_zieh := 0.0; var _wh_weg := 0.0; var _gas_voll := 0.0; var _matt := 0.0; var _held_alt := false      ## Wheelie, siehe _wheelie()
+var _krass := false; var _zahm := false; var _wh_selbst := false; var _darf := true; var _gas_weg := 0.0; var _ruhig := 1.0      ## sehr starkes Moped: Wheelie allein mit Gas, siehe SELBST_H
 var _sto := false; var _sto_t := 0.0; var _sto_z := 0.0; var _sto_w := 0.0; var _sto_zu := false      ## Stoppie, siehe _stoppie()
 var _L2 := 0.605; var _ab_v := 0.0; var _ab_h := 0.0; var _env_t := 0.0; var _grund: Object = null
 var _p_lenk := 0.0; var _p_sf := 0.0; var _p_sr := 0.0; var _p_wf := 0.0; var _p_wr := 0.0; var _n_lenk := 0.0; var _n_wf := 0.0; var _n_wr := 0.0      ## voriger/jetziger Takt, fuer weiche Bilder zwischen den Takten
@@ -223,6 +230,7 @@ func setup(c: Dictionary) -> void:
 	_heiss = Motor.heat(p); _heiss0 = _heiss; _heil(); duese = 0.0; boost = 0.0; flamme = 0.0; klemmer = 0.0; _heiss_t = 0.0; _hop = 0.0
 	if new_bike: hitze = 0.35
 	_mass_props(true)
+	_krass = not strom_an and str(cfg.get("bike", "s51")) != "beta" and Motor.hebt_gefuehlt(p, Motor.hebt(p, motor.nm_peak, motor.gears[1], M, com0.y, com0.z), com0.y, com0.z) >= Motor.GAS_REICHT
 	# statische Einfederung mit Fahrer -> Ursprung liegt im Stand genau auf dem Boden
 	var m0 := M; var b := L * 0.5 - com0.z
 	wf.s0 = _static_sag(wf, m0 * G * b / L); wr.s0 = _static_sag(wr, m0 * G * (L - b) / L)
@@ -339,7 +347,7 @@ func _clear_motion() -> void:
 	_v = Vector3.ZERO; _w = Vector3.ZERO; _dv = Vector3.ZERO; _dw = Vector3.ZERO; _v_set = Vector3.ZERO; _w_set = Vector3.ZERO
 	_steer = 0.0; _steer_t = 0.0; _phi_t = 0.0; _phi_td = 0.0; _rz = 0.0; _rz_alt = 0.0; _kurs_ok = false; _drift = 0.0; _rutsch = 0.0; _in_steer = 0.0; _in_steer_d = 0.0; _halte = 0.0; _halte_r = 0.0
 	_wand_t = 9.0; _wh = 0; _wh_t = 0.0; _wh_z = 0.0; _gas_voll = 0.0; _sto = false; _sto_z = 0.0; _schub = 0.0; _lean_z = 0.0; _air_t = 0.0; _up_t = 0.0; _whip = 0.0; _front_t = 0.0; _rear_t = 0.0
-	_einr = 0.0; _pd_alt = 0.0; _fuss = 0.55; _nf_g = 700.0; _nr_g = 800.0; _frei_t = 0.0; _kopf = 0.0; _kurs = 0.0; _fuehrt = 0.0; _wh_halt = 0.0; _wh_zieh = 0.0; _wh_weg = 0.0; _matt = 0.0; _held_alt = false; _held = false
+	_einr = 0.0; _pd_alt = 0.0; _fuss = 0.55; _nf_g = 700.0; _nr_g = 800.0; _frei_t = 0.0; _kopf = 0.0; _kurs = 0.0; _fuehrt = 0.0; _wh_halt = 0.0; _wh_zieh = 0.0; _wh_weg = 0.0; _matt = 0.0; _held_alt = false; _held = false; _wh_selbst = false; _darf = true; _gas_weg = 0.0; _ruhig = 1.0
 	_sto_t = 0.0; _sto_w = 0.0; _sto_zu = false; _gas = 0.0; _brake = 0.0; _fbrake = 0.0; _clutch = 0.0; _hand = 0.0; _stand = 0.0; _air_ref = 0.0; _land_t = 9.0; _land_k = 0.0; _air_ago = 9.0; _gas_alt = 0.0
 	for k in _lose.keys(): if is_instance_valid(k): remove_collision_exception_with(k)
 	if not _lose.is_empty(): _lose.clear(); _q.exclude = [get_rid()]
@@ -365,9 +373,9 @@ func _controls(dt: float) -> void:
 		if Input.is_action_pressed(&"trick1"): tr = "superman"
 		elif Input.is_action_pressed(&"trick2"): tr = "nohander"
 		elif Input.is_action_pressed(&"trick3"): tr = "tabletop"
-		if st.airborne and tr == "":                                             # Gamepad: in der Luft sind LB/B frei
-			if cl > 0.5: tr = "superman"
-			elif vb > 0.5: tr = "nohander"
+		if st.airborne and tr == "":                                             # nur Gamepad: in der Luft sind LB/B frei. Umschalt und Leertaste machen keine Tricks
+			if cl > 0.5 and _vom_pad("kupplung"): tr = "superman"
+			elif vb > 0.5 and _vom_pad("vorderbremse"): tr = "nohander"
 		_modus_t += dt
 		if Input.is_action_just_pressed(&"hoch"): _gangtaste(1)
 		if Input.is_action_just_pressed(&"runter"): _gangtaste(-1)
@@ -395,7 +403,7 @@ func _controls(dt: float) -> void:
 	_held = gz > 0.35
 	var gt := gz
 	if absf(gz) < 0.05:
-		if motor.gezogen() and _gas > 0.5 and st.speed < 14.0 and wf.contact and wr.contact: gt = 0.55        # holt aus
+		if motor.gezogen() and _gas > 0.5 and _brake < 0.5 and st.speed < 14.0 and wf.contact and wr.contact: gt = 0.55        # holt aus
 		elif _wh > 0: gt = 0.75 if _wh_t < 0.6 else 0.35
 		elif _sto: gt = -0.55
 	_lean_z = move_toward(_lean_z, gt, dt * 6.0)
@@ -735,6 +743,7 @@ func _assists(dt: float) -> void:
 	var q := _w.dot(X) - _w.y * X.y                                                # Nickrate ohne den Anteil, den die Kurve selbst macht
 	st.lean = phi; st.pitch = asin(clampf(fwd.dot(ground_n), -1.0, 1.0)); if _B.y.dot(ground_n) < 0.0: st.pitch = signf(st.pitch if st.pitch != 0.0 else 1.0) * PI - st.pitch
 	var gas := _gas * _f_gas if klemmer <= 0.0 else 0.0; var bf := _fbrake; var br := _brake
+	if _clutch > 0.5 and br > 0.5 and gas >= 0.4 and (vf > 0.7 or _sto_zu): gas = 0.0             # Umschalt + S bei gehaltenem W: die Bremse gewinnt
 	# Bremse: S bremst beide Raeder, im Stand schieben die Fuesse rueckwaerts
 	var back := br > 0.3 and gas < 0.1 and vf < 0.6 and not air and _clutch < 0.5
 	if br > 0.3 and vf > 1.0: _stand = -0.45                                      # wer bis zum Stand bremst, bleibt erst einmal stehen
@@ -781,6 +790,7 @@ func _assists(dt: float) -> void:
 	motor.kick = _held and not st.wheelie
 	var oben := _front_t > 0.04 and (_wh > 0 or st.pitch > lerpf(0.16, 0.05, smoothstep(0.95, 1.12, _kz)))                  # Vorderrad oben: die Automatik laesst den Gang drin ...
 	if oben and (motor.lim_lang > 0.45 or _matt > 0.6) and motor.gear < motor.gears.size() - 1 and (motor.gear < 2 or _kz * motor.gears[motor.gear + 1] / motor.gears[motor.gear] > 0.40): oben = false      # ... ausser er dreht schon laenger am Anschlag und der naechste zieht noch
+	if _wh > 0 and _wh_selbst: oben = st.speed / wr.R * motor.gears[motor.gear] * 9.5493 < 0.9 * motor._hoch[motor.gear]      # nur vom Gas hochgekommen: er schaltet ganz normal weiter (nach dem echten Tempo, nicht nach dem durchdrehenden Rad)
 	motor.control(dt, gas, _clutch, wr.w, air or oben, st.wheelie or air)
 	if motor.knall_neu > 0.0: _knall(motor.knall_neu, motor.knall_e, fl)
 	_anlassen(dt); _leerlauf(dt); _lernen(dt)
@@ -813,8 +823,8 @@ func _knall(k: float, e: float, fl: Vector3) -> void:
 
 ## So hoch steht der Wheelie, wenn man das Gas haelt
 func _wh_hoch() -> float: return WH_E if motor.elektro else lerpf(WH_MIN, WH_MAX, smoothstep(0.5, 1.2, _kz))
-func _wh_start(ziel: float) -> void:
-	_wh = 1 if ziel > 0.28 else 2; _wh_t = 0.0; _wh_z = maxf(ziel, st.pitch); _wh_halt = WH_ZEIT + WH_ZEIT_A * assist; _wh_zieh = 0.0
+func _wh_start(ziel: float, selbst := false) -> void:
+	_wh_selbst = selbst; _wh = 1 if ziel > 0.28 else 2; _wh_t = 0.0; _wh_z = maxf(ziel, st.pitch); _wh_halt = WH_ZEIT + WH_ZEIT_A * assist; _wh_zieh = 0.0
 
 ## Vorderrad oben (_wh 1 = Wheelie, 2 = nur ein Huepfer). Der Koerper des Fahrers fuehrt das Moped auf den Winkel _wh_z: Gas haelt, Gas weg sinkt, Bremse runter.
 func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float:
@@ -823,12 +833,20 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 	if rear:
 		var d := (_x - wr.cp).dot(fl); var ht := maxf(_x.y - wr.cp.y, 0.05); pitch_bal = atan2(d, ht); Ic += M * (d * d + ht * ht); ff = M * G * d - _schub * ht
 	var brems := _brake > 0.15 or _fbrake > 0.3 or _hand > 0.4; var vorn := _lean_z < -0.25 and not _sto
+	_zahm = _krass and A > 0.15
+	if _zahm:
+		_gas_weg = _gas_weg + dt if gas < 0.2 else 0.0; _ruhig = _ruhig + dt if absf(_in_steer) < 0.10 else 0.0
+		if _wh > 0: _darf = false; _gas_weg = 0.0
+		elif st.speed < 1.5 or _gas_weg > 2.0 and st.speed < SELBST_V: _darf = true
 	if _wh == 0:
 		_gas_voll = _gas_voll + dt if gas > 0.92 and not brems and not vorn and absf(_in_steer) < 0.35 else 0.0
 		if rear and not brems and not vorn and st.speed > -0.5:
-			if _gas_voll > 0.12 and _kz >= Motor.GAS_REICHT and (_front_t > 0.02 or wf.Nf < 0.14 * M * G): _wh_start(_wh_hoch())            # hebt allein mit Gas
+			if _zahm and not _held:                                                     # sehr stark: Gas halten hebt einmal, kurze Gasstoesse und Kurven nicht
+				if _darf and _gas_voll > lerpf(0.12, 0.30, A) and _ruhig > 0.4 and _kz >= Motor.GAS_REICHT and (_front_t > 0.02 or wf.Nf < 0.22 * M * G): _wh_start(SELBST_H, true)
+			elif _gas_voll > 0.12 and _kz >= Motor.GAS_REICHT and (_front_t > 0.02 or wf.Nf < 0.14 * M * G): _wh_start(_wh_hoch())            # hebt allein mit Gas
 			elif _held and not _held_alt and gas > 0.5 and not motor.gezogen(): _held_alt = true; _wh_start(_wh_hoch() if _kz >= Motor.GEWICHT_REICHT else 0.10 + 0.25 * _kz)      # Zugabe: am Lenker ziehen
 		if not _held: _held_alt = false
+		if _zahm and _wh == 0: gas *= clampf((_nf_g / (M * G) - 0.03) / 0.12, 0.35, 1.0)      # der Fahrer gibt nur so viel Gas, dass das Vorderrad gerade noch lenkt
 		if _front_t <= 0.0: return gas
 		# Vorderrad schwebt ohne Wheelie (Buckel, Landung, starker Motor in der Kurve): ruhig zurueck auf die Strasse
 		if A > 0.15: gas *= clampf((0.16 - th - q * 0.2) / 0.12, 0.12, 1.0)
@@ -836,7 +854,8 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 		if _air_ago < 0.8: _T -= X * (320.0 * A * clampf(0.6 - pitch_bal, 0.0, 0.8))      # nach Spruengen drueckt der Fahrer vorn runter
 		return gas
 	_held_alt = _held_alt and _held or _wh_t < 0.1 and _held; _wh_t += dt
-	_matt = _matt + dt if gas > 0.5 and _schub < 110.0 and motor.w * 9.5493 > 0.82 * float(p.n_max) else 0.0
+	if _wh_selbst and _held: _wh_selbst = false                                    # zurueckgelehnt: jetzt will er oben bleiben
+	_matt = _matt + dt if gas > 0.5 and (_schub < 110.0 or _zahm and motor.w * 9.5493 > 0.96 * float(p.n_max)) and motor.w * 9.5493 > 0.82 * float(p.n_max) else 0.0
 	if not rear and _air_t > 0.45: _wh = 0; return gas
 	var hoch := _wh_hoch() + (0.12 if _held else 0.0); var sinkt := minf(WH_FALL, 0.25 + 3.2 * _wh_z)      # setzt weich auf
 	var traegt := _kz >= Motor.GEWICHT_REICHT or _kz >= 0.42 and motor.gear > 1 and _wh_t > 1.5
@@ -846,6 +865,8 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 		if _wh_weg > 0.08: _wh_z -= dt * sinkt
 	elif _wh == 2:
 		if _wh_t > 0.30: _wh_z -= dt * sinkt
+	elif _wh_selbst:
+		if _wh_t > SELBST_T or motor.gear > 1 or absf(_in_steer) > 0.3: _wh_z -= dt * minf(1.3 if absf(_in_steer) > 0.3 else SELBST_S, sinkt)
 	else:
 		if not traegt: _wh_halt -= dt * (0.5 if _held else 1.0)
 		if _wh_halt <= 0.0 and not traegt: _wh_z -= dt * minf(0.35, sinkt)
@@ -863,11 +884,11 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 
 ## Stoppie: Kupplung + Bremse ab ST_V. Gibt das Bremsmoment vorn zurueck, -1 = kein Stoppie.
 func _stoppie(dt: float, q: float, fl: Vector3, vf: float, phi: float, front: bool, rear: bool) -> float:
-	var will := _clutch > 0.5 and _brake > 0.5 and _gas < 0.4
+	var will := _clutch > 0.5 and _brake > 0.5
 	if not _sto:
 		if not will: _sto_zu = false
 		if not will or _sto_zu or vf < ST_V or not front or not rear or absf(phi) > 0.40 or _wh > 0: return -1.0
-		_sto = true; _sto_zu = true; _sto_t = 0.0; _sto_z = 0.0; _sto_w = lerpf(ST_MIN, ST_MAX, clampf((vf - ST_V) / 11.0, 0.0, 1.0))
+		_sto = true; _sto_zu = true; _darf = false; _gas_weg = 0.0; _sto_t = 0.0; _sto_z = 0.0; _sto_w = lerpf(ST_MIN, ST_MAX, clampf((vf - ST_V) / 11.0, 0.0, 1.0))
 	_sto_t += dt
 	if not front and _front_t > 0.25: _sto = false; return -1.0
 	var ziel := -_sto_w * smoothstep(0.4, 2.8, vf) if will else 0.0

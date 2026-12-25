@@ -32,6 +32,10 @@ var _netze := {}                                     ## id -> {mesh, mats, lack:
 var _extra: Array[Node3D] = []                       ## Hof, Gebraucht, Bühne, Teilewand
 var _vorschau: Node3D
 var _vor_id := ""
+var _vor_soll := {}                                  ## Ausstattung für _vor_id, solange dessen Modell noch im Hintergrund geladen wird
+var _vor_alt := {}                                   ## id -> zuletzt gezeigte Vorschau, versteckt: beim nächsten Mal sofort da (höchstens VOR_MAX)
+var _vor_holt := {}                                  ## Modelldateien, die ein Nebenfaden gerade für die Vorschau liest
+const VOR_MAX := 2
 var _fokus := ""
 var probe: Node                                      ## scripts/shop/probefahrt.gd: showroom.probe.start(id)
 var _dreht := {}
@@ -113,6 +117,7 @@ func _stufe(p: String) -> void: set_meta("stufe", p); if _sonde: _sonde.visible 
 # ---------------------------------------------------------------- Laden und Aufräumen
 func _process(dt: float) -> void:
 	if plaetze.is_empty(): return
+	if not _vor_holt.is_empty(): _vor_geholt()
 	for p in plaetze:
 		if _dreht.get(p.id, false) and p.teller: (p.teller as Node3D).rotation.y += dt * .22
 	_t += dt
@@ -148,7 +153,7 @@ func _exit_tree() -> void:
 	_lauf += 1; _halt[0] = true; for k: int in _backt: Faeden.warte(k)
 	_backt.clear()
 func _raeumen() -> void:
-	_lauf += 1; _laeuft = false; _da = false; _halt[0] = true; _halt = [false]; _vor_weg()
+	_lauf += 1; _laeuft = false; _da = false; _halt[0] = true; _halt = [false]; _vor_weg(); _vor_leeren()
 	for p in plaetze:
 		p.da = false
 		if is_instance_valid(p.mi): (p.mi as Node).queue_free()
@@ -349,12 +354,34 @@ func camera_total() -> Transform3D:
 func show_bike(id: String, cfg := {}) -> void:
 	var p := _platz(id); if p.is_empty(): return
 	if cfg.is_empty() or not _gibt(id): _vor_weg(); return
+	var pf := _vor_datei(id); var q := pf.get_file().get_basename()
 	if _vor_id != id or not is_instance_valid(_vorschau):
-		_vor_weg(); _vorschau = BV.new(); _vor_id = id; (p.teller as Node3D).add_child(_vorschau)
-	_vorschau.setup(id if ResourceLoader.exists(MOPED % id) else probe_ersatz, cfg); if is_instance_valid(p.mi): (p.mi as Node3D).visible = false
+		if _vor_id != id: _vor_weg()
+		_vor_id = id; var alt: Variant = _vor_alt.get(id); _vor_alt.erase(id)
+		if is_instance_valid(alt): _vorschau = alt; _vorschau.visible = true; _vorschau.process_mode = Node.PROCESS_MODE_INHERIT
+		elif not ResourceLoader.has_cached(pf):          # solange steht das Serienmoped auf dem Podest
+			_vor_soll = cfg; if not _vor_holt.has(pf): _vor_holt[pf] = true; ResourceLoader.load_threaded_request(pf)
+			return
+		else: _vorschau = BV.new(); (p.teller as Node3D).add_child(_vorschau)
+	_vorschau.setup(q, cfg); if is_instance_valid(p.mi): (p.mi as Node3D).visible = false
+## Modell der Vorschau ist da (24 bis 36 MB, auf dem Hauptfaden stand dafür das Bild)
+func _vor_geholt() -> void:
+	for pf: String in _vor_holt.keys():
+		if ResourceLoader.load_threaded_get_status(pf) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		var halt := ResourceLoader.load_threaded_get(pf); _vor_holt.erase(pf)
+		if halt and not _vor_soll.is_empty() and _vor_datei(_vor_id) == pf: var c := _vor_soll; var id := _vor_id; _vor_soll = {}; _vor_id = ""; show_bike(id, c)
+		return
+func _vor_datei(id: String) -> String: return MOPED % (id if ResourceLoader.exists(MOPED % id) else probe_ersatz)
+func _vor_leeren() -> void:
+	for v: Variant in _vor_alt.values(): if is_instance_valid(v): (v as Node).queue_free()
+	_vor_alt.clear()
 func _vor_weg() -> void:
-	if is_instance_valid(_vorschau): _vorschau.queue_free()
-	_vorschau = null; var p := _platz(_vor_id); _vor_id = ""
+	if is_instance_valid(_vorschau):                     # behalten statt wegwerfen: sonst wird bei jedem Öffnen alles neu gelesen
+		_vorschau.visible = false; _vorschau.process_mode = Node.PROCESS_MODE_DISABLED; _vor_alt.erase(_vor_id); _vor_alt[_vor_id] = _vorschau
+		while _vor_alt.size() > VOR_MAX:
+			var k: String = _vor_alt.keys()[0]; if is_instance_valid(_vor_alt[k]): (_vor_alt[k] as Node).queue_free()
+			_vor_alt.erase(k)
+	_vorschau = null; _vor_soll = {}; var p := _platz(_vor_id); _vor_id = ""
 	if not p.is_empty() and is_instance_valid(p.mi): (p.mi as Node3D).visible = not bool(p.get("weg", false))
 ## Probefahrt: das Podest ist solange leer
 func verliehen(id: String, weg: bool) -> void:

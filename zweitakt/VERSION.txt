@@ -6,8 +6,10 @@ Neu in 0.2 (Beta-Version):
 - Lenkung, Fahrgefühl und Kamera sind komplett überarbeitet.
 - Shift ist die Kupplung: mit Vollgas halten und loslassen, dann kommt das Vorderrad hoch. Shift und S zusammen ist der Stoppie.
 - Das Spiel passt die Grafik von selbst an deinen Rechner an, damit es flüssig läuft.
+- Die Straßen sind frei: Bänke, Blumenkübel und eng geparkte Autos stehen nicht mehr in der Fahrspur.
 - Musik, Motor und alles andere lassen sich einzeln leiser machen.
 - Die Werkstatt ist ganz einfach: Teil aussuchen, einmal klicken, fertig. Mit fertigen Paketen baust du alles auf einmal um.
 - Aufträge sind freiwillig, und das Ziel steht auf der Karte.
 - Wer eine Runde erstellt, bestimmt die Regeln für alle: Polizei, Verkehr, Wetter, Tuning und mehr.
+- Deine Freunde fahren auch bei schlechtem Internet weich, ohne zu springen.
 - Die Polizei schaut jetzt auch darauf, wie du fährst. Der Verkehr hält Abstand und hupt nur noch mit Grund.

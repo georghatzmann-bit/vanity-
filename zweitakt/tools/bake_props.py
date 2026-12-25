@@ -446,6 +446,14 @@ def autobahn():
             if b is None or d[i]<b[0]:b=(d[i],c,i)
         c=b[1];j,rev=c['seg'][min(b[2],len(c['seg'])-1)];fwd=(RD[j].get('o',1)>=0)!=bool(rev);t=tang(c,b[2]);t=t if fwd else -t;ka=t[0]<0;nn=np.array([-t[1],t[0]]);off=(mid-c['p'][b[2]])@nn;C=c['p'][b[2]];hw=c['w'][b[2]]/2;h0=float(hoehe(*C));g=gid();e0,e1=-hw-1.6,hw+3.2
         while e1<hw+8 and ist(*(C+nn*(e1-.6)),ROAD):e1+=.25
+        # Stiele neben die Fahrbahn; ist der Mittelstreifen zu schmal, spannt die Bruecke ueber beide Richtungen
+        drin=lambda e:SPUR.abstand([Point(C+nn*e).buffer(.45)],1.)[0]<.2
+        for _ in range(100):
+            if not drin(e0):break
+            e0-=.25
+        for _ in range(100):
+            if not drin(e1):break
+            e1+=.25
         yaw=yawf(-t[0],-t[1]);L=e1-e0;k_=int(round(L))
         for e in(e0,e1):q=C+nn*e;put('gantry_stiel',*q,yaw,h=h0-.1,g=g,s=(1,1.05,1))
         for i in range(k_):q=C+nn*(e0+(i+.5)*L/k_);put('gantry_traverse',*q,yaw,y=7.25,s=(L/k_,1,1),h=h0,g=g,basis=tuple(C))
@@ -576,7 +584,8 @@ def zaeune():
             if a=='fence':n['karte']+=modul('zaun_masche' if L>120 or h>1.5 else 'zaun_stab',P,2.5,luecke=lu)
             else:n['karte']+=modul('mauer_stein' if alt or q.random()<.6 else 'mauer_beton',P,2.,luecke=lu)
     # Vorgaerten: Hinterkante Gehweg/Fahrbahn vor Wohnhaeusern
-    base=unary_union([CL,SW]).buffer(.28,join_style=2);bar=unary_union([g for k,g in net['reg'] if k in(15,3,7,8,1,9,4,5)]);bar=bar.difference(unary_union([CL,SW]).buffer(.6)).buffer(.35)
+    base=unary_union([CL.buffer(.68,join_style=2),SW.buffer(.28,join_style=2)])   # ohne Gehweg bleibt ein halber Meter bis zur Fahrbahn
+    bar=unary_union([g for k,g in net['reg'] if k in(15,3,7,8,1,9,4,5)]);bar=bar.difference(unary_union([CL,SW]).buffer(.6)).buffer(.35)
     bd=base.boundary;log('  Grundlinie',round(bd.length));haus=unary_union(BPG).buffer(16);bd=bd.intersection(haus)
     bd=bd.difference(bar).difference(unary_union(net['BU']).buffer(.45));LS=[g for g in getattr(shapely.line_merge(bd) if bd.geom_type!='LineString' else bd,'geoms',[bd]) if g.length>2.2];log('  Randstuecke',len(LS))
     for g in LS:
@@ -763,7 +772,7 @@ def moebel():
         elif b=='lift_gate' or b=='swing_gate':
             k=kette_bei(x,z,None,8)
             if k:
-                tg=tang(CH[k[1]],k[2]);r=np.array([-tg[1],tg[0]]);hw=CH[k[1]]['w'][k[2]]/2;q=CH[k[1]]['p'][k[2]]-r*(hw+.3);put('schranke',*q,math.atan2(-r[1],r[0]),s=(max(.7,min(1.4,hw*2/3.7)),1,1));n['schranke']+=1
+                tg=tang(CH[k[1]],k[2]);r=np.array([-tg[1],tg[0]]);hw=CH[k[1]]['w'][k[2]]/2;q=CH[k[1]]['p'][k[2]]-r*(hw+.7);put('schranke',*q,math.atan2(-tg[1],tg[0]),s=(max(.7,min(1.4,hw*2/3.7)),1,1));n['schranke']+=1   # steht offen, der Baum liegt neben dem Weg
         elif t.get('amenity')=='hunting_stand':put('hochsitz',x,z,rnd.uniform(0,6.28));kasten(x,z,0,2.6,3.6);n['hochsitz']+=1
         elif t.get('amenity')=='recycling':
             q=such(x,z,1.,mx=8) or (x,z);v=zurstr(*q);yw=yawf(*v);u=np.array([math.cos(yw),-math.sin(yw)])
@@ -985,7 +994,61 @@ def garten():
         for e in((0,0),(3,0),(0,3),(-3,0),(0,-3)):
             if frei(x+e[0],z+e[1],.3,ROAD|BLD|PROP|DRV):L=random.Random(int(x)).sample(['i_Schloss_l','i_Marktplatz_r','i_Stadthalle_r','i_Schule_l','i_Sportzentrum_r','i_Friedhof_l'],3);schild(x+e[0],z+e[1],(0,1),L,unten=2.1,doppel=.6);n['innenwegweiser']+=1;break
     log('Garten/Altstadt',dict(n))
-signs();ortstafeln();strassennamen();autobahn();ampeln();leitpfosten();planken();sport();moebel();gewerbe();zaeune();tonnen();feld_wald();garten()
+# ============================================================ 6 FESTE REGEL: nichts Festes in der Fahrspur
+from freiflaechen import Fahrspur
+SPUR=Fahrspur(CH)
+BAU=('absperrung','warnbake','bauzaun','pylon','palette','kiste')                       # Baustellen und Paletten duerfen direkt am Rand stehen
+RANDZEILE=('planke','seilsperre','betonwand','leitpfosten')                             # gehoeren an den Rand
+ZEILE=('zaun','mauer','gabione','gartentor')                                            # Zaunfelder: nur ein wenig ruecken, sonst faellt das Feld weg
+def grundriss(t,a):
+    """Kollisionsflaechen eines Teils von oben (Modelle in kleinkram.json: x, y nach hinten, z hoch)"""
+    o=[]
+    for c in MOD[t]['col']:
+        b=c[0]=='b'
+        if c[3]-(c[6] if b else c[5])/2>1.9:continue                                    # haengt ueber Kopf (Querlatte vom Tor)
+        L=np.array([(c[1]+u*c[4]/2,c[2]+v*c[5]/2) for u,v in((1,1),(-1,1),(-1,-1),(1,-1))] if b else [(c[1]+c[4]*math.cos(w),c[2]+c[4]*math.sin(w)) for w in np.arange(8)*PI/4])
+        o.append(Polygon(np.c_[a[0]*L[:,0]-a[2]*L[:,1]+a[3],a[8]*L[:,0]-a[10]*L[:,1]+a[11]]))
+    return o
+def spur_raeumen():
+    """letzter Schritt vor dem Schreiben: was in der Fahrspur steht (oder naeher als der Randabstand), rueckt als ganze Gruppe zur Seite; ohne Platz faellt es weg"""
+    G=collections.defaultdict(list)
+    for t in INST:
+        for i,a in enumerate(INST[t]):G[a[19]].append((t,i))
+    F={}
+    for g,L in G.items():
+        if any(t.startswith('gantry') for t,_ in L):continue                            # Schilderbruecken: autobahn() stellt die Stiele frei
+        P=[p for t,i in L for p in grundriss(t,INST[t][i])]
+        if not P:P=[Point(INST[t][i][3],INST[t][i][11]).buffer(.05) for t,i in L if MOD[t]['art']!='deko'][:1]
+        if P:F[g]=unary_union(P)
+    K=list(F);A=np.array([F[g] for g in K],object);AT=STRtree(A);D=SPUR.abstand(A);ge=collections.Counter();we=collections.Counter();tot=set();neu=[]
+    RI=[(math.cos(w),math.sin(w)) for w in np.arange(32)*PI/16]
+    for i in np.argsort(D,kind='stable'):
+        g=K[i];t=max((t for t,_ in G[g]),key=lambda q:len(MOD[q]['col']));z=t.startswith(ZEILE);rz=t in RANDZEILE;m=.05 if t in BAU else .15 if rz else .5
+        if D[i]>=m:continue
+        weit=.7 if z or rz else 5.;p=A[i];q=None
+        for d in np.arange(.1,weit,.1 if weit<1 else .15):
+            V=np.array([shapely.transform(p,lambda c,u=u:c+np.array(u)*d) for u in RI],object);ab=SPUR.abstand(V,1.)
+            for j in np.argsort(-ab):
+                if ab[j]<m:break
+                v=V[j];e=shapely.get_coordinates(v.buffer(.1))
+                if any(ist(x,y,BLD|(0 if z or rz else DRV|CAR)) for x,y in e) or not WZF.is_empty and WZF.intersects(v):continue
+                if not(z or rz) and (any(K[n]!=g and K[n] not in tot for n in AT.query(v.buffer(.08),predicate='intersects')) or any(n.distance(v)<.08 for n in neu)):continue
+                q=np.array(RI[j])*d;break
+            if q is not None:break
+        if q is None:
+            if D[i]>(.25 if z else 0.):continue                                         # steht neben der Fahrbahn, nur knapp: bleibt
+            tot.add(g);we[t]+=1;continue
+        neu.append(shapely.transform(p,lambda c:c+q));tot.add(g);ge[t]+=1               # alter Platz ist frei
+        for t_,k in G[g]:
+            a=list(INST[t_][k]);h=float(hoehe(a[16]+q[0],a[17]+q[1]))-float(hoehe(a[16],a[17]));a[3]+=q[0];a[11]+=q[1];a[16]+=q[0];a[17]+=q[1];a[7]+=h;a[18]+=h;INST[t_][k]=tuple(a)
+        G[g]=[]
+    raus={(t,k) for g in tot for t,k in G[g]}
+    for t in list(INST):
+        INST[t]=[a for k,a in enumerate(INST[t]) if (t,k) not in raus]
+        if not INST[t]:del INST[t]
+    log('Fahrspur: zur Seite',sum(ge.values()),dict(ge));log('Fahrspur: weggenommen',sum(we.values()),dict(we))
+    rest=collections.Counter(t for t in INST for a in INST[t] for p in grundriss(t,a) if SPUR.abstand([p],.1)[0]<=0);log('Fahrspur: noch darin',sum(rest.values()),dict(rest))
+signs();ortstafeln();strassennamen();autobahn();ampeln();leitpfosten();planken();sport();moebel();gewerbe();zaeune();tonnen();feld_wald();garten();spur_raeumen()
 # ============================================================ Schreiben
 ty=sorted(INST);bufs=[];cells=[];gids=[];off=0;head={}
 for t in ty:

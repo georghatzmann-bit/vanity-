@@ -512,6 +512,9 @@ print('Gehwege',nW,'km',round(sum(lang(p) for p,_ in WEG)/1000,1),'ohne Anschlus
 G=np.vstack(wb)
 json.dump(dict(spuren=len(SP),teile=js,bus=dict(linie=linie,halte=halte),blitzer=blitz,wege=wl,an=an,fahr=len(F),gang=len(G)),open(OUT+'netz.json','w'),separators=(',',':'),default=lambda o:o.item() if hasattr(o,'item') else str(o))
 open(OUT+'netz.bin','wb').write(F.astype('<f4').tobytes()+G.astype('<f4').tobytes())
+# FESTE REGEL (tools/freiflaechen.py): neben geparkten Autos bleiben auf jeder Fahrbahn 2,2 m am Stueck frei
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));from freiflaechen import Fahrspur
+_n=TYP+['zugmaschine','auflieger','anhaenger','traktor'];eng=Fahrspur().engstellen(np.array([kiste(a[0],a[1],(-math.sin(a[2]),-math.cos(a[2])),MASS[_n[a[3]]][0],MASS[_n[a[3]]][1]) for a in PK],object));print('Parkende Autos zu eng auf der Fahrbahn, weggenommen:',len(eng));PK=[a for i,a in enumerate(PK) if i not in eng]
 Q=np.array(PK,'f4');open(OUT+'parkend.bin','wb').write(Q.astype('<f4').tobytes())
 print({f:os.path.getsize(OUT+f)//1024 for f in('netz.json','netz.bin','parkend.bin')},'KB')
 # ================================================================ Bild

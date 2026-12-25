@@ -13,6 +13,7 @@ const FARBEN := [["#7a1f1c", "Kirschrot"], ["#c75a1c", "Orange"], ["#e2a72c", "R
 const WERTE := [["ps", "Leistung", "PS", 1, 1, 8.0, .05], ["nm", "Drehmoment", "Nm", 1, 1, 9.0, .05], ["vmax", "Spitze", "km/h", 0, 1, 90.0, .5], ["gewicht", "Gewicht", "kg", 1, -1, 110.0, .05], ["wendig", "Wendigkeit", "%", 0, 1, 1.5, .005], ["komfort", "Bequemlichkeit", "%", 0, 1, 1.6, .005]]
 var seite := "Neu"; var moped := ""; var farbe := ""; var tausch := ""; var raum: Node3D; var eco: Node; var jobs: Node
 var _reiter: B.Reiter; var _l: B.Glas; var _r: B.Glas; var _lk: VBoxContainer; var _ll: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _ru: VBoxContainer; var _farben: B.Glas; var _fr: GridContainer; var _fn: Label; var _text: Label; var _mt := 0.0; var _ziel: Control; var _neu := true; var _wagen := {}; var _vt := 0.0
+var _blatt := Callable(); var _bt := 0          ## Datenblatt, das beim Oeffnen erst zwei Bilder spaeter gebaut wird: alles auf einmal hielte das Bild an
 
 static func _da(id: String) -> bool: return ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id)
 ## alle Katalog-Mopeds mit Modell, billigstes zuerst
@@ -59,6 +60,7 @@ func fokus_start() -> Control:
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .05)
 	if _mt > 0.0: _mt -= dt; if _mt <= 0.0: var t := Stil.zug(_text, .3); t.tween_property(_text, "modulate:a", 0.0, .3)
+	if _blatt.is_valid(): _bt -= 1; if _bt <= 0: _blatt.call()
 	if _vt > 0.0 and raum: _vt -= dt; if _vt <= 0.0: raum.moped(_wagen.id, _wagen.cfg)
 	if _ziel != null:
 		if is_instance_valid(_ziel) and _ziel.is_visible_in_tree(): _ziel.grab_focus()
@@ -72,7 +74,7 @@ func _titel(t: String, u: String) -> void: _lk.add_child(Stil.label(t, "kopf"));
 func _nach_rechts() -> void: var f := erster(_ru); if f: f.grab_focus()
 func _stelle_hin(id: String, cfg: Dictionary, sofort := false) -> void: _wagen = {id = id, cfg = cfg}; _vt = .001 if sofort else .16
 func _seite(n: String) -> void:
-	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null; var war := fo == null or is_ancestor_of(fo); seite = n; for v: Node in [_lk, _ll, _rv, _ru]: B.leeren(v)
+	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null; var war := fo == null or is_ancestor_of(fo); seite = n; _blatt = Callable(); for v: Node in [_lk, _ll, _rv, _ru]: B.leeren(v)
 	_farben.visible = n == "Neu"; _rr.scroll_vertical = 0
 	match n:
 		"Neu": _s_neu()
@@ -86,7 +88,7 @@ func _seite(n: String) -> void:
 func _s_neu() -> void:
 	_titel("Im Laden", "Alle frisch gemacht und mit Garantie bis zum Ortsschild."); var l := sortiment(); var a := angebot(); var erst := moped if moped in l else ""
 	for id: String in l:
-		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var p := _posten("moped", b.name, "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(preis(id)) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= preis(id) else Stil.TEXT2
+		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var pr := int(a.preis) if a.get("id", "") == id else int(Wirt.moped_neu(id)); var p := _posten("moped", b.name, "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(pr) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= pr else Stil.TEXT2
 		if hat: p.marke = "Gehört dir"
 		elif a.get("id", "") == id: p.marke = "Heute −%d %%" % a.prozent; p.marke_farbe = Stil.gut(); p.titel = _name(id).trim_prefix("Simson ")          # neben Schild und Preis ist wenig Platz
 		p.focus_entered.connect(_zeige.bind(id)); p.pressed.connect(_nach_rechts)
@@ -97,7 +99,9 @@ func _s_neu() -> void:
 func _zeige(id: String) -> void:
 	if moped == id: return
 	moped = id; farbe = str(Game.catalog.bikes[id].colors.lack); tausch = ""; var c := Game.stock_config(id); if Game.state.bikes.has(id): c = Game.state.bikes[id]; farbe = str(c.colors.get("lack", farbe))
-	_farben.visible = not Game.state.bikes.has(id); _farbe_an(); _stelle_hin(id, c); _datenblatt(id, c, {})
+	_farben.visible = not Game.state.bikes.has(id); _farbe_an(); _stelle_hin(id, c)
+	if _neu: _blatt = _datenblatt.bind(id, c, {}); _bt = 3
+	else: _datenblatt(id, c, {})
 func _farbe_an() -> void:
 	var n := "Serienfarbe"; for k: T2.Farbfeld in _fr.get_children(): k.an = k.farbe.is_equal_approx(Color(farbe)); k.queue_redraw(); if k.an: n = k.titel
 	_fn.text = n
@@ -106,7 +110,7 @@ func _farbe(h: String, n: String) -> void:
 	if raum.laden: raum.moped(moped, c)
 	else: raum.farben(c.colors)
 func _datenblatt(id: String, c: Dictionary, g: Dictionary) -> void:
-	B.leeren(_rv); B.leeren(_ru); _rr.scroll_vertical = 0; var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); _rv.add_child(Stil.label(b.name, "titel2")); _rv.add_child(Stil.label(b.desc if g.is_empty() else "„%s“" % g.text, "text", Stil.TEXT2, true))
+	_blatt = Callable(); B.leeren(_rv); B.leeren(_ru); _rr.scroll_vertical = 0; var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); _rv.add_child(Stil.label(b.name, "titel2")); _rv.add_child(Stil.label(b.desc if g.is_empty() else "„%s“" % g.text, "text", Stil.TEXT2, true))
 	if not g.is_empty(): _rv.add_child(T2.zeile("Kilometer", Stil.tausender(int(g.km)) + " km")); _rv.add_child(T2.zeile("Zustand", "%d %%" % roundi(g.zustand * 100), Stil.status(g.zustand))); _rv.add_child(T2.zeile("Farbe", g.farbname))
 	_rv.add_child(T2.zeile("Gebaut", str(b.daten.bauzeit), null, "leise")); _rv.add_child(T2.zeile("Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1), null, "leise")); _rv.add_child(T2.zeile("Gänge und Reifen", ("%d Gänge" % int(b.daten.gaenge) if int(b.daten.gaenge) > 0 else "Ohne Gänge") + ", " + str(b.daten.reifen), null, "leise")); _rv.add_child(B.trenner())
 	var ich := str(Game.state.current); _rv.add_child(Stil.label("%s im Vergleich" % ("Serie" if ich == id else "Deine " + _name(ich)), "hinweis")); var x := Dyno.stats(Game.state.bikes[ich] if ich != id else Game.stock_config(id)); var y := Dyno.stats(c)

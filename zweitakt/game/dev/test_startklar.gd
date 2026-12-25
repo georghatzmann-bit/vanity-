@@ -5,6 +5,7 @@ const Regler := preload("res://scripts/core/regler.gd")
 const D := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
 const I := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
 const CPU := RenderingDevice.DEVICE_TYPE_CPU
+const STU := Regler.STUFEN
 const FHD := Vector2i(1920, 1080); const QHD := Vector2i(2560, 1440); const UHD := Vector2i(3840, 2160)
 ## Karte, Art, Stufe bei 1920 x 1080 und 60 Hz, bei 2560 x 1440 und 144 Hz
 const KARTEN := [
@@ -64,11 +65,23 @@ func _run() -> void:
 	ok("mindestens 2 s zwischen zwei Schritten", eng >= 2, str(zeiten)); r0 = Regler.new(); r0.ziel = 60.0; r0.nur_bild = true; r0.setze({stufe = "hoch", bild = .8}); for i in 60: r0.takt(1.0, 60.0, 60.0, 30.0)
 	ok("im Menü nur die Auflösung", is_equal_approx(r0.bild, Regler.BILD_MIN) and r0.stufe == 2 and r0.spar == 0 and r0.welt == 0)
 
+	print("Nach einer Störung"); for x: Array in [["1080p60", FHD, 60.0], ["1440p60", QHD, 60.0], ["1440p144", QHD, 144.0], ["4K60", UHD, 60.0]]: for f: float in [2.0, 3.0, 5.0]:
+		q = bau("NVIDIA GeForce RTX 3060 Ti", D, x[1], x[2]); q[1].lauf(q[0], 120); var da: Dictionary = q[0].stand(); q[1].schwer = func(_t: float) -> float: return f
+		q[1].lauf(q[0], 60); q[1].schwer = Callable(); e = q[1].lauf(q[0], 900); ok("%s, 60 s lang x%d" % [x[0], f], STU.find(q[0].stand().stufe) >= STU.find(da.stufe) and q[0].bild >= float(da.bild) - .06 and q[1].ruhig(450) == 0, "%s %d %% -> %s" % [da.stufe, roundi(da.bild * 100), zeile(q[0], e, q[1])])
+	q = bau("NVIDIA GeForce RTX 3060 Ti", D, UHD, 60.0); q[1].schwer = func(t: float) -> float: return 2.6 if fmod(t, 240.0) < 60.0 else 1.0
+	e = q[1].lauf(q[0], 7200); ok("Störung alle 4 min, 2 h lang: Stufe pendelt nicht", q[1].stufen <= 24 and e[1] >= 55.0, zeile(q[0], e, q[1]))
+	r0 = Regler.new(); r0.ziel = 60.0; r0.nur_bild = true; r0.setze({stufe = "hoch", bild = .9}); for i in 5: r0.takt(1.0, 40.0, 40.0, 4.0)
+	var tief := r0.bild; for i in 120: r0.takt(1.0, 16.7, 6.0, 4.0)
+	ok("im Menü nach Überlast wieder schärfer", tief < .8 and r0.bild >= .99, "%d %% -> %d %%" % [roundi(tief * 100), roundi(r0.bild * 100)])
+
 	print("Startklar"); var S: Script = load("res://scripts/core/startklar.gd"); var g := root.get_node("Game")
 	var a1: Dictionary = g.default_settings(); a1.merge({preset = "ultra", stufe_auto = false, render_scale = .8, karte = "NVIDIA GeForce RTX 3060 Ti"}, true); a1.erase("auto_02"); S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("alte Einstellungen aus 0.1: einmal auf Automatik", a1.stufe_auto and a1.auto_02 and a1.preset == "hoch", "%s %d %%" % [a1.preset, roundi(S.bild * 100.0)])
 	a1.stufe_auto = false; a1.preset = "ultra"; S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("danach zählt die Wahl des Spielers", not a1.stufe_auto and a1.preset == "ultra")
 	a1.stufe_auto = true; a1.auto_stand = {stufe = "mittel", hoechste = "hoch", bild = .7, spar = 1, welt = 2, karte = "NVIDIA GeForce RTX 3060 Ti", schirm = "2560x1440"}; S._einrichten(a1, "NVIDIA GeForce RTX 3060 Ti", D, QHD, 144.0); ok("Gelerntes bleibt", a1.preset == "mittel" and S.spar == 1 and is_equal_approx(S.bild, .7) and S.verkehr < .7); S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("neue Karte: neu schätzen", a1.preset == "hoch" and S.spar == 0 and S.verkehr == 1.0)
-	a1 = JSON.parse_string(JSON.stringify(a1)); S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("übersteht Speichern und Laden", a1.preset == "hoch" and S.spar == 0)
+	a1.auto_stand = {stufe = "niedrig", hoechste = "mittel", bild = .55, spar = 1, welt = 0, karte = "NVIDIA GeForce RTX 4090", schirm = "2560x1440"}; S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("Störung vom letzten Mal: Ziel und Deckel wieder oben", a1.auto_stand.heim == "hoch" and a1.auto_stand.hoechste == "hoch" and a1.preset == "niedrig")
+	for x: Array in [[0, -1], [60, 60], [144, 144], [-1, -1]]: var a2 := {fps_grenze = x[0], stufe_auto = false}; S._einrichten(a2, "X", D, QHD, 144.0); ok("alte Bildgrenze %d" % x[0], a2.fps_grenze == x[1]); a2.fps_grenze = 0; S._einrichten(a2, "X", D, QHD, 144.0); ok("   danach zählt die Wahl", a2.fps_grenze == 0)
+	a1.auto_stand = S.neuer_stand("NVIDIA GeForce RTX 4090", D, QHD, 144.0); a1 = JSON.parse_string(JSON.stringify(a1)); S._einrichten(a1, "NVIDIA GeForce RTX 4090", D, QHD, 144.0); ok("übersteht Speichern und Laden", a1.preset == "hoch" and S.spar == 0)
+	for x: Array in [[-1, 60.0, 63], [-1, 59.94, 63], [-1, 75.0, 78], [-1, 144.0, 139], [60, 144.0, 60], [0, 60.0, 0]]: ok("Bildgrenze %d bei %.0f Hz mit VSync" % [x[0], x[1]], S.grenze(x[0], x[1], true) == x[2], str(S.grenze(x[0], x[1], true)))
 	for x: Array in [[-1, 60.0, 58], [-1, 144.0, 139], [-1, 120.0, 117], [-1, 240.0, 226], [0, 144.0, 0], [90, 144.0, 90]]: ok("Bildgrenze %d bei %.0f Hz" % [x[0], x[1]], S.grenze(x[0], x[1]) == x[2], str(S.grenze(x[0], x[1])))
 	var fa := PackedInt32Array(); fa.resize(400); fa[20] = 990; fa[80] = 10; ok("schlechtestes 1 %", is_equal_approx(S.schlechtestes(fa, 1000), 40.25), "%.2f ms" % S.schlechtestes(fa, 1000)); fa[399] = 10; ok("   auch bei sehr langen Bildern", is_equal_approx(S.schlechtestes(fa, 1000, 4000.0), 400.0))
 

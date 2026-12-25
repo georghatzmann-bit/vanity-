@@ -2,7 +2,7 @@ extends "res://scripts/ui/schirm.gd"
 ## Einstellungen. Alles wirkt sofort und wird beim Verlassen gespeichert. ergaenzen()/anwenden() ruft ui.gd beim Start.
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 ## Werte, die Game.default_settings() noch nicht kennt
-const STANDARD := {fps_grenze = 0, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
+const STANDARD := {fps_grenze = -1, auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, fov_innen = 72.0, zeitlupe = true, kamera_umkehren = false, tipps = "selten",
 	hud = "voll", karte_dreht = true, untertitel = true, untertitel_g = "normal", ui_skala = 1.0, farben = "normal", kontrast = false, ruhig = false}
 const REITER := ["Grafik", "Ton", "Steuerung", "Spiel", "Anzeige", "Kamera"]
 ## Fahrhilfe in drei Stufen: Wert fuer Game.settings.assist, Name, was dann passiert, Symbol (auch fahrhilfe.gd)
@@ -85,7 +85,7 @@ func _zeige(i: int) -> void:
 			z_stufe.geaendert.connect(func(v: Variant) -> void: S.preset = v; S.render_scale = load("res://scripts/world/sky.gd").stufe(v).skala; z_auto.wert = false; z_aufl.wert = S.render_scale; if S.stufe_auto: S.stufe_auto = false; tu.call("aus", []); _warte = .35)
 			z_aufl.geaendert.connect(func(v: Variant) -> void: S.render_scale = v; z_auto.wert = false; if S.stufe_auto: S.stufe_auto = false; tu.call("aus", []); _warte = .35)
 			for q: Array in [["fullscreen", "Vollbild", "Aus zeigt das Spiel in einem Fenster. Auch mit F11."], ["vsync", "Bild ruhig halten (VSync)", "Verhindert zerrissene Bilder. Am besten anlassen."]]: var z := B.schalter(q[1], q[2], bool(S.get(q[0], true)), func(v: Variant) -> void: S[q[0]] = v; if q[0] == "fullscreen": St.fenster(v); St.bildtakt()); _liste.add_child(z)
-			_wahl("fps_grenze", "Bilder pro Sekunde begrenzen", "", [[0, "Keine Grenze", "So viele Bilder, wie dein Rechner schafft."], [-1, "Passend zum Bildschirm", "Knapp unter dem, was dein Bildschirm kann. Sehr gleichmäßig."], [30, "30", "Spart viel Strom."], [60, "60", "Gleichmäßig und leise."], [90, "90", "Hält den Lüfter leiser."], [120, "120", "Hält den Lüfter leiser."], [144, "144", "Hält den Lüfter leiser."], [240, "240", "Für sehr schnelle Bildschirme."]], func(v: Variant) -> void: S.fps_grenze = v; St.bildtakt())
+			_wahl("fps_grenze", "Bilder pro Sekunde begrenzen", "", [[0, "Keine Grenze", "So viele Bilder, wie dein Rechner schafft."], [-1, "Passend zum Bildschirm", "So viele Bilder, wie dein Bildschirm zeigen kann. Sehr gleichmäßig."], [30, "30", "Spart viel Strom."], [60, "60", "Gleichmäßig und leise."], [90, "90", "Hält den Lüfter leiser."], [120, "120", "Hält den Lüfter leiser."], [144, "144", "Hält den Lüfter leiser."], [240, "240", "Für sehr schnelle Bildschirme."]], func(v: Variant) -> void: S.fps_grenze = v; St.bildtakt())
 			if not _g_mehr: _liste.add_child(B.aktion("Mehr", "Bewegungsunschärfe und Messwerte.", func() -> void: _g_mehr = true; _zeige(0)))
 			else: _an("motion_blur", "Bewegungsunschärfe", "Verwischt den Rand bei hohem Tempo."); _an("leistung", "Messwerte zeigen", "Zeigt oben im Bild, wie schnell das Spiel läuft. Hilft uns, wenn etwas ruckelt.")
 			_werte_block("Dein Rechner", [["gpu", "Grafikkarte"], ["fenster", "Bildschirm"], ["render", "Berechnet mit"], ["fps", "Bilder pro Sekunde"]])

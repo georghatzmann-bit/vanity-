@@ -40,6 +40,8 @@ const SCHRITT := 1.0 / 240.0
 const NACHLAUF := .78                # m: vom Hinterrad bis zur Mitte des Mopeds (.62), dazu etwas Schlupf der Reifen
 const KLEIN := .05                   # rad/s: so langsam dreht man auch beim Geradeausfahren, das ist noch keine Kurve
 const SPIEL := .042                 # rad: so weit darf die Nase wackeln, ohne dass das Bild mitgeht (2,4 Grad)
+## Baeume mit tiefen Zweigen: ab dieser Hoehe (m) haengt Laub, je halbem Meter Abstand vom Stamm (ab .5 m; aus den Netzen in assets/models/natur gemessen)
+const LAUB := {linde_g = [1.7, 1.7, 1.6, 1.6, 1.9, 2.1, 2.1, 2.6], linde_m = [1.4, 1.7, 2.1, 2.6, 2.7, 2.8, 3.7], ahorn_g = [1.8, 1.8, 2.1, 2.2, 2.0, 2.1, 1.7, 1.8], ahorn_m = [1.4, 1.5, 1.8, 2.2, 2.9, 3.9], buche_r = [1.0, 1.0, 1.1, 1.4, 1.2, 1.3, 1.5, 2.3], eiche_f = [1.6, 1.6, 1.6, 1.8, 1.8, 2.1, 2.1, 2.1], birke_1 = [2.7, 3.0, 3.2, 3.3], birke_2 = [2.2, 2.4, 2.6, 2.8], apfel_1 = [1.2, 1.2, 1.4, 1.4, 1.5, 2.2], apfel_2 = [1.3, 1.3, 1.4, 1.5, 2.3, 3.0], apfel_3 = [1.2, 1.1, 1.3, 1.8, 2.3], kirsche_1 = [1.1, 1.3, 1.5, 1.5, 1.7, 2.5, 3.2], kirsche_2 = [1.2, 1.3, 1.5, 2.0, 2.1], fichte_1 = [2.3, 3.1], fichte_2 = [.8, .6, 1.3, 1.1, 1.3, 1.5, 1.4], fichte_3 = [-.2, -.5, -.2, .1], laerche = [2.6, 2.7], jung = [.9, 1.0, 1.6]}
 const RAD_H := Vector3(0, .31, .62)       ## Achsen im Rahmen des Mopeds
 const RAD_V := Vector3(0, .31, -.62)
 var mode := "verfolger": set = _setze_modus
@@ -59,7 +61,7 @@ var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a 
 var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
 var _fov := 60.0; var _flach_y := 0.0; var _pos_alt := Vector3.ZERO; var _v := Vector3.ZERO; var _vz := Vector3.ZERO; var _acc := Vector3.ZERO; var _blick := Vector2.ZERO
 var _frei := Vector2.ZERO; var _frei_v := Vector2.ZERO; var _frei_t := -1.0; var _stups := 0.0
-var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _kick := 0.0; var _kickv := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _bu: Array[Array] = []; var _bu_p := Vector3.INF; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _rau := 0.0; var _trau := 0.0
+var _taste_t := -1.0; var _rueck := 0.0; var _rueck_an := false; var _ueb := 0.0; var _ueb_x := Transform3D(); var _ueb_fov := 60.0; var _kick := 0.0; var _kickv := 0.0; var _stunt_t := 0.0; var _stunt_zu := false; var _stunt := ""; var _pit := 0.0; var _pitv := 0.0; var _vorn := true; var _hoch_t := 0.0; var _k_erst := false; var _bu: Array[Array] = []; var _lb: Array[Array] = []; var _bu_p := Vector3.INF; var _auge := Vector3.INF; var _skel: Skeleton3D; var _skel_k := -1; var _rau := 0.0; var _trau := 0.0
 var _trauma := 0.0; var _rausch := FastNoiseLite.new(); var _kopf := Vector3.ZERO; var _kopfv := Vector3.ZERO; var _hb := Basis()
 var _zl := 1.0; var _zl_ziel := 1.0; var _zl_t := 0.0; var _zl_an := false; var _zl_gut := false
 var _k := {}; var _kugel := SphereShape3D.new(); var _q := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _akugel := SphereShape3D.new()
@@ -199,9 +201,10 @@ func _gefuehl(st: Variant, g: float, dt: float) -> void:
 	elif _stunt != "" and _stunt_t < -.7: var z := _stunt; _stunt = ""; mode = z
 func _boden(p: Vector3) -> float:
 	var g: Node = Game.world.sys.get("ground") if Game.world and is_instance_valid(Game.world) else null; return g.ground_y(p.x, p.z, p.y) if g and g.has_method("ground_y") else Geo.height(p.x, p.z)
-## Lage ohne Nicken und Rollen (nur Ort und Fahrtrichtung)
+## Lage ohne Nicken und Rollen (nur Ort und Fahrtrichtung). Die Richtung kommt aus der Querachse, nicht aus der Nase: dorthin rollen die Raeder. Die Nase zeigt im Wheelie und Stoppie zur Seite, sobald das Moped schraeg liegt (37 Grad hoch und 40 Grad schraeg: 26 Grad daneben)
 func _flach(x: Transform3D) -> Transform3D:
-	var f := -x.basis.z; var q := Vector3.UP.cross(x.basis.x); f = f.lerp(q, smoothstep(.75, .95, absf(f.y)))      # fast senkrecht (Wheelie am Limit, Salto): die Querachse sagt noch, wo vorn ist
+	var f := -x.basis.z; var q := Vector3.UP.cross(x.basis.x); if q.dot(f if _neu or x.basis.y.y > 0.0 else Basis(Vector3.UP, _flach_y) * Vector3.FORWARD) < 0.0: q = -q      # kopfueber (Salto, Rolle): so herum wie eben noch
+	f = f.lerp(q, smoothstep(.25, .45, q.length()))      # liegt es ganz auf der Seite, sagt nur noch die Nase, wo vorn ist
 	if Vector2(f.x, f.z).length() > .25: _flach_y = atan2(-f.x, -f.z)
 	return Transform3D(Basis(Vector3.UP, _flach_y), x.origin)
 func _weit(innen: bool) -> float: var a := float(Game.settings.get("fov", 72.0)); return float(Game.settings.get("fov_innen", a)) if innen else a
@@ -218,8 +221,8 @@ static func _zieh(z: Vector2, ziel: float, w: float, dt: float) -> Vector2:
 ## Der ruhige Punkt, an dem die Kamera haengt: dort stuende das Moped, wenn beide Raeder am Boden waeren.
 ## Im Wheelie dreht es sich um die Hinterachse, im Stoppie um die Vorderachse, in der Luft und im Sturz um den Schwerpunkt.
 func _anker(x: Transform3D, st: Variant, g: float) -> Vector3:
-	var vor := -x.basis.z; var fl := Basis(Vector3.UP, _flach_y) * Vector3.FORWARD; var welt := atan2(vor.y, vor.dot(fl)); var frei: bool = st.airborne or st.crashed
-	var hang := wrapf(welt - float(st.pitch), -PI, PI)
+	var vor := -x.basis.z; var fl := Basis(Vector3.UP, _flach_y) * Vector3.FORWARD; var vorn := vor.dot(fl); var welt := atan2(vor.y / maxf(Vector2(x.basis.x.x, x.basis.x.z).length(), .5), vorn); var frei: bool = st.airborne or st.crashed      # Drehung um die eigene Querachse, auch in Schraeglage
+	var hang := wrapf(atan2(vor.y, Vector2(vor.x, vor.z).length() * (1.0 if vorn >= 0.0 else -1.0)) - float(st.pitch), -PI, PI)
 	if not frei and absf(hang) < .6: _hang = hang if _neu else lerpf(_hang, hang, 1.0 - exp(-g * 8.0))      # Neigung der Strasse unter dem Moped
 	var rel := wrapf(welt - _hang, -PI, PI); var achse := RAD_H if rel >= 0.0 else RAD_V
 	var p := x * achse - x.basis * (Basis(Vector3.RIGHT, -rel) * achse)
@@ -320,7 +323,7 @@ func _ueber_boden(a: Vector3, b: Vector3, luft: float, g: float) -> Vector3:
 		var q := a.lerp(b, k); var h := (_boden(q) + luft + .04 - q.y) / k; if h > 0.0 and h < 3.0: fest = maxf(fest, h)
 		q += v; h = (_boden(q) + luft + .04 - q.y - steigt) / k; if h > 0.0 and h < 3.0: bald = maxf(bald, h)
 	bald = maxf(bald, fest); _heb = fest if _neu else lerpf(_heb, bald, 1.0 - exp(-g * (7.0 if bald > _heb else 2.4))); _heb = maxf(_heb, fest - .03); return b + Vector3.UP * _heb
-## Wand zwischen Moped und Kamera: rechtzeitig heran (schaut .3 s voraus und ein Stueck zu beiden Seiten), erst nach einer Weile wieder zurueck. Pfosten, Buesche und Autos zaehlen nicht, die schneidet _freischneiden weg
+## Wand zwischen Moped und Kamera: rechtzeitig heran (schaut .3 s voraus und ein Stueck zu beiden Seiten), erst nach einer Weile wieder zurueck. Pfosten, Baumstaemme, Laub und Autos zaehlen nicht, die schneidet _freischneiden weg
 func _frei_stellen(a: Vector3, b: Vector3, g: float) -> Vector3:
 	var w := bike.get_world_3d(); if w == null or w.direct_space_state == null: return b
 	var r3 := w.direct_space_state; _q.exclude = [bike.get_rid()] if bike is CollisionObject3D else []; _pfosten = false; var f := _wurf(r3, a, b); _im_weg = _pfosten; var bald := f; var v := _voraus(r3, a, .3)
@@ -328,9 +331,10 @@ func _frei_stellen(a: Vector3, b: Vector3, g: float) -> Vector3:
 	for s: float in [-.21, .21]: bald = minf(bald, lerpf(1.0, _wurf(r3, a, a + Basis(Vector3.UP, s) * (b - a)), .6))
 	f = clampf(f, .14, 1.0); bald = clampf(minf(bald, f), .14, 1.0)
 	if _neu: _wandz = Vector2(f, 0); _wand_t = 0.0
-	elif bald < _wandz.x - .002: _wandz = _zieh(_wandz, bald, 11.0, g); _wand_t = .45
+	elif bald < _wandz.x - .002: _wandz = _zieh(_wandz, bald, 11.0, g); _wand_t = .45; _wandz = _wandz if _wandz.x > bald else Vector2(bald, 0)      # nie naeher als noetig (kein "if" hier: das "else" darunter wuerde sich daran haengen)
 	else: _wand_t -= g; _wandz = _zieh(_wandz, bald if _wand_t <= 0.0 else _wandz.x, 2.6, g)
 	if _wandz.x > f: _wandz = Vector2(f, minf(_wandz.y, 0.0))
+	if _wandz.x < .14: _wandz = Vector2(.14, 0)
 	_wand = _wandz.x; return a + (b - a) * _wand
 var _pfosten := false; var _im_weg := false
 ## So weit kommt das Moped in t Sekunden, hoechstens bis vor die naechste Wand
@@ -338,14 +342,35 @@ func _voraus(r3: PhysicsDirectSpaceState3D, a: Vector3, t: float) -> Vector3:
 	var v := _v * t; if v.length() < .3: return Vector3.ZERO
 	_rq.collision_mask = 3; _rq.from = a; _rq.to = a + v * 1.15; var r := r3.intersect_ray(_rq); return v if r.is_empty() else v.normalized() * maxf(a.distance_to(r.position) - .5, 0.0)
 func _wurf(r3: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> float:
-	_q.collision_mask = 2; _q.transform = Transform3D(Basis(), a); _q.motion = b - a; var h := r3.cast_motion(_q); var f: float = h[0] if h.size() > 0 else 1.0
+	_q.collision_mask = 2; var f := 1.0
+	for i in 6:
+		_q.transform = Transform3D(Basis(), a); _q.motion = b - a; var h := r3.cast_motion(_q); f = h[0] if h.size() > 0 else 1.0; if f >= .999 or not _duenn(r3, a.lerp(b, h[1]), b): break
+		_pfosten = true; f = 1.0
 	if f < .999 and _schmal(r3, a, b): f = 1.0; _pfosten = true
 	_rq.collision_mask = 1; _rq.from = a; _rq.to = b; var r := r3.intersect_ray(_rq); _rq.collision_mask = 3      # Boden nur, wenn er steil wie eine Mauer ist; Boeschungen erledigt _ueber_boden
 	return f if r.is_empty() or absf((r.normal as Vector3).y) > .35 else minf(f, a.distance_to(r.position) / maxf(a.distance_to(b), .01) - .06)
-## Nur ein Pfosten, Schild oder Baumstamm? Dann ist links und rechts daneben alles frei
+## Baumstaemme und duenne Zaeune (Gitter, Gelaender) sind nie eine Wand, auch nicht zu mehreren: fuer dieses Bild vergessen, _freischneiden nimmt sie aus dem Bild. p Stelle des Stosses, b wo die Kamera stehen will
+var _dq := PhysicsShapeQueryParameters3D.new(); var _dkugel := SphereShape3D.new()      ## etwas dicker als _kugel, damit ein Streifen am Zaun entlang sicher gefunden wird
+func _duenn(r3: PhysicsDirectSpaceState3D, p: Vector3, b: Vector3) -> bool:
+	_dkugel.radius = _kugel.radius + .05; _dq.shape = _dkugel; _dq.collision_mask = 2; _dq.transform = Transform3D(Basis(), p); var weg: Array[RID] = _q.exclude; _dq.exclude = weg; var n := weg.size(); var zaun := false
+	for t: Dictionary in r3.intersect_shape(_dq, 8):
+		if (t.collider as Object).has_meta("baum"): weg.append(t.rid)
+		elif _gitter(t): weg.append(t.rid); zaun = true
+	if weg.size() == n: return false
+	if zaun:      # ein Koerper traegt alles aus Metall in der Gegend: steht am Kameraplatz etwas Dickes, zaehlt er doch
+		_dq.transform = Transform3D(Basis(), b); for t: Dictionary in r3.intersect_shape(_dq, 8): if t.rid in weg and not (t.collider as Object).has_meta("baum") and not _gitter(t): return false
+	_q.exclude = weg; return true
+func _gitter(t: Dictionary) -> bool:
+	if str((t.collider as Object).get_meta("surface", "")) != "metal": return false
+	var f := PhysicsServer3D.body_get_shape(t.rid, t.shape); var d: Variant = PhysicsServer3D.shape_get_data(f)
+	match PhysicsServer3D.shape_get_type(f):
+		PhysicsServer3D.SHAPE_BOX: return minf((d as Vector3).x, (d as Vector3).z) < .09
+		PhysicsServer3D.SHAPE_CYLINDER: return float(d.radius) < .13
+	return false
+## Nur ein Pfosten oder Schild? Dann ist links und rechts daneben alles frei
 func _schmal(r3: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> bool:
 	var q := (b - a).cross(Vector3.UP).normalized() * .55; _rq.collision_mask = 2; var frei := true
-	for s: float in [-1.0, 1.0]: _rq.from = a + q * s * .4; _rq.to = b + q * s; if not r3.intersect_ray(_rq).is_empty(): frei = false; break
+	for s: float in [-1.0, 1.0]: _rq.from = a + q * s * .4; _rq.to = b + q * s; var h := r3.intersect_ray(_rq); if not h.is_empty() and not (h.collider as Object).has_meta("baum"): frei = false; break
 	_rq.collision_mask = 3; return frei
 ## Steht etwas Schmales, ein Busch oder ein Auto zwischen Linse und Moped, faengt das Bild erst dicht vor dem Moped an. Boden und Moped bleiben ganz
 func _freischneiden(a: Vector3, pos: Vector3, bas: Basis, g: float) -> void:
@@ -356,9 +381,15 @@ func _freischneiden(a: Vector3, pos: Vector3, bas: Basis, g: float) -> void:
 		for s: float in ([] if zu else [0.0, -.7, .7]): _rq.from = pos + bas.x * s; _rq.to = a; if not w.direct_space_state.intersect_ray(_rq).is_empty(): zu = true; break
 		_rq.collision_mask = 3; _rq.hit_from_inside = false
 		if not zu: for s: float in [0.0, -.5, .5]: if _busch(a, pos + bas.x * s) < .99 or _im_busch(pos + bas.x * s): zu = true; break
-		if zu: soll = grenze
+		if zu or _im_laub(pos.lerp(a, .3)) or _im_laub(pos.lerp(a, .55)): soll = grenze
+		elif _im_laub(pos): soll = minf(grenze, 1.3)      # nur die Zweige dicht vor der Linse
 	_nah = soll if _neu else lerpf(_nah, soll, 1.0 - exp(-g * (22.0 if soll > _nah else 9.0))); if _nah < .08: _nah = .06
 	cam.near = minf(_nah, maxf(grenze, .06))
+## Haengen hier Zweige? Baumkronen aus LAUB, nur gerechnet: Laub hat keine Kollision
+func _im_laub(p: Vector3) -> bool:
+	for q: Array in _lb:
+		var l: Vector3 = (q[0] as Transform3D) * p; var i := int(Vector2(l.x, l.z).length() * 2.0) - 1; var u: Array = q[1]; if i >= 0 and i < u.size() and l.y > float(u[i]) + .15 and l.y < 9.0: return true
+	return false
 func _im_busch(p: Vector3) -> bool:
 	for q: Array in _bu: if (q[1] as AABB).has_point((q[0] as Transform3D) * p): return true
 	return false
@@ -376,18 +407,19 @@ func _busch(a: Vector3, b: Vector3) -> float:
 		var lb := i * b; var h: Variant = k.intersects_segment(la, lb); if h != null: f = minf(f, la.distance_to(h) / maxf(la.distance_to(lb), .01) - .05)
 	return maxf(f, 0.0)
 func _buesche_lesen(p: Vector3) -> void:
-	_bu_p = p; _bu.clear(); var n: Node = Game.world.sys.get("nature") if Game.world and is_instance_valid(Game.world) and Game.world.get("sys") is Dictionary else null
+	_bu_p = p; _bu.clear(); _lb.clear(); var n: Node = Game.world.sys.get("nature") if Game.world and is_instance_valid(Game.world) and Game.world.get("sys") is Dictionary else null
 	if n == null or n.get("ok") != true or not (n.get("_nah") is PackedFloat32Array and n.get("_idx") is PackedInt32Array and n.get("_start") is PackedInt32Array and n.get("_netz") is Array): return
 	var d: PackedFloat32Array = n._nah; var ix: PackedInt32Array = n._idx; var st: PackedInt32Array = n._start; var weit := 9.5
 	for z in range(clampi(int((p.z - weit + 2048.0) / 32.0), 0, 127), clampi(int((p.z + weit + 2048.0) / 32.0), 0, 127) + 1):
 		for x in range(clampi(int((p.x - weit + 1536.0) / 32.0), 0, 95), clampi(int((p.x + weit + 1536.0) / 32.0), 0, 95) + 1):
 			var c := z * 96 + x
 			for e in range(st[c], st[c + 1]):
-				var art := ix[e * 4 + 1]; var na := str(n._arten[art].name); if not (na.begins_with("hecke") or na.begins_with("busch")): continue
+				var art := ix[e * 4 + 1]; var na := str(n._arten[art].name); var laub := LAUB.has(na); if not laub and not (na.begins_with("hecke") or na.begins_with("busch")): continue
 				var k: AABB = (n._netz[art][0] as Mesh).get_aabb(); k = AABB(k.position + k.size * Vector3(.06, 0, .06), k.size * Vector3(.88, .97, .88))
 				for i in range(ix[e * 4 + 2], ix[e * 4 + 2] + ix[e * 4 + 3]):
 					var o := i * 16; if absf(d[o + 3] - p.x) > weit or absf(d[o + 11] - p.z) > weit: continue
-					var t := Transform3D(Vector3(d[o], d[o + 4], d[o + 8]), Vector3(d[o + 1], d[o + 5], d[o + 9]), Vector3(d[o + 2], d[o + 6], d[o + 10]), Vector3(d[o + 3], d[o + 7], d[o + 11])); _bu.append([t.affine_inverse(), k, t * k.get_center()])
+					var t := Transform3D(Vector3(d[o], d[o + 4], d[o + 8]), Vector3(d[o + 1], d[o + 5], d[o + 9]), Vector3(d[o + 2], d[o + 6], d[o + 10]), Vector3(d[o + 3], d[o + 7], d[o + 11])); if laub: _lb.append([t.affine_inverse(), LAUB[na]])
+					else: _bu.append([t.affine_inverse(), k, t * k.get_center()])
 
 # ---------------------------------------------------------------- Helm
 ## Augenhoehe im Moped: folgt dem Kopf des Fahrers (lehnt sich im Wheelie zurueck, duckt sich bei Tempo), aber traege, damit nichts zittert

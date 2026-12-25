@@ -1,6 +1,6 @@
 extends RefCounted
 ## TASTEN-TIPPS BEIM FAHREN: immer nur EINE Taste auf einmal, und erst dann, wenn man sie braucht. hud.gd ruft takt().
-##   Erste Fahrt      Gas, Lenken, Bremse, Kupplung nacheinander. Wer es macht, sieht einen Haken. Wer es von selbst kann, sieht den Tipp gar nicht erst
+##   Erste Fahrt      Gas, Lenken, Bremse, Kupplung nacheinander, jeder höchstens 8 s. Wer es macht, sieht kurz einen Haken, dann ist die Tafel weg. Wer es von selbst kann, sieht den Tipp gar nicht erst
 ##   Danach           nur bei Bedarf: feststecken -> zuruecksetzen, Auftrag angenommen -> Karte, Nachricht da -> Handy, rueckwaerts -> Blick nach hinten ...
 ##   Gelerntes        steht in Game.settings.gelernt und kommt nicht wieder. Neues Spiel (neu_start) fragt nur die vier Grundtasten noch einmal ab
 ## Steht schon eine andere Taste im Bild (Werkstatt, Flicken, Aufstehen), wartet der Tipp. Einstellung "Tipps" = Aus: gar keine.
@@ -10,23 +10,23 @@ const Sym := preload("res://scripts/ui/symbole.gd")
 const GRUND := ["gas", "lenken", "bremse", "kupplung"]
 ## id -> [Tasten, was sie macht, ein Satz dazu, so lange stehen lassen (s), Zeichen zwischen zwei Tasten]
 const TEXT := {
-	gas = [["gas"], "Gas geben", "", 1e9, ""],
-	lenken = [["links", "rechts"], "Lenken", "", 10.0, ""],
-	bremse = [["bremse"], "Bremsen", "Im Stand fährst du damit rückwärts.", 10.0, ""],
-	kupplung = [["kupplung"], "Vorderrad hoch", "Halten, Vollgas geben, loslassen.", 25.0, ""],
-	stoppie = [["kupplung", "bremse"], "Hinterrad hoch", "Beim Fahren beide zusammen halten.", 12.0, "+"],
+	gas = [["gas"], "Gas geben", "", 8.0, ""],
+	lenken = [["links", "rechts"], "Lenken", "", 8.0, ""],
+	bremse = [["bremse"], "Bremsen", "Im Stand fährst du damit rückwärts.", 8.0, ""],
+	kupplung = [["kupplung"], "Vorderrad hoch", "Halten, Vollgas geben, loslassen.", 8.0, ""],
+	stoppie = [["kupplung", "bremse"], "Hinterrad hoch", "Beim Fahren beide zusammen halten.", 8.0, "+"],
 	reset = [["reset"], "Zurück auf die Straße", "Wenn du feststeckst.", 8.0, ""],
-	karte = [["karte"], "Karte", "Dort siehst du den Weg und alle Orte.", 9.0, ""],
-	handy = [["handy"], "Handy", "Dort findest du Nachrichten, Aufträge und den Markt.", 9.0, ""],
-	kamera = [["kamera"], "Nach hinten schauen", "Taste halten. Kurz drücken wechselt die Ansicht.", 9.0, ""],
+	karte = [["karte"], "Karte", "Dort siehst du den Weg und alle Orte.", 8.0, ""],
+	handy = [["handy"], "Handy", "Dort findest du Nachrichten, Aufträge und den Markt.", 8.0, ""],
+	kamera = [["kamera"], "Nach hinten schauen", "Taste halten. Kurz drücken wechselt die Ansicht.", 8.0, ""],
 	hoch = [["hoch"], "Nächster Gang", "Der Motor dreht schon ganz hoch.", 6.0, ""],
 	runter = [["runter"], "Kleinerer Gang", "Der Motor hat zu wenig Drehzahl.", 6.0, ""],
 	licht = [["licht"], "Licht an", "Es ist dunkel, und die Streife achtet darauf.", 8.0, ""],
-	fahrstufe = [["runter", "hoch"], "Weniger oder mehr Kraft", "ECO fährt weit, RACE zieht am stärksten.", 10.0, ""],
-	extra = [["nitro"], "Extra zünden", "Kurzer, kräftiger Schub.", 9.0, ""],
+	fahrstufe = [["runter", "hoch"], "Weniger oder mehr Kraft", "ECO fährt weit, RACE zieht am stärksten.", 8.0, ""],
+	extra = [["nitro"], "Extra zünden", "Kurzer, kräftiger Schub.", 8.0, ""],
 }
 ## Diese kommen so oft, wie man sie braucht. Alles andere nur einmal
-const HAKEN := .85                         ## so lange (s) steht der Haken
+const HAKEN := .45                         ## so lange (s) steht der Haken
 const IMMER := {reset = 40.0, licht = 90.0, hoch = 25.0, runter = 25.0}      ## Pause (s) bis zum naechsten Mal
 const AB := {reset = 2.5, hoch = 1.2, runter = 2.0, licht = 1.5}             ## so lange (s) muss es gelten
 
@@ -34,7 +34,7 @@ var hud: Control                           ## hud.gd
 var bild := Control.new()                  ## liegt im HUD ueber allem anderen
 var id := ""                               ## Tipp, der gerade im Bild steht ("" = keiner)
 var a := 0.0                               ## Deckkraft 0..1
-var _fertig := false; var _t := 0.0; var _haken := 0.0; var _pause := 1.2; var _uhr := 0.0; var _pruef := 0.0; var _fahrt := 0.0
+var _fertig := false; var _spaeter := false; var _t := 0.0; var _haken := 0.0; var _pause := 1.2; var _uhr := 0.0; var _pruef := 0.0; var _fahrt := 0.0
 var _tut := {}; var _seit := {}; var _sperre := {}; var _nachricht := false; var _wheelie := -1.0; var _darf := true
 
 func verbinden(h: Control) -> void:
@@ -44,7 +44,7 @@ func verbinden(h: Control) -> void:
 	if h.ui: h.ui.schirm_gewechselt.connect(func(n: String) -> void: if n in ["karte", "handy"]: _geschafft(n))
 ## Losfahren. neues_spiel: die vier Grundtasten noch einmal zeigen
 func neu_start(neues_spiel: bool) -> void:
-	id = ""; a = 0.0; bild.modulate.a = 0.0; _pause = 1.2; _fahrt = 0.0; _tut = {}; _seit = {}; _sperre = {}; _nachricht = false; _wheelie = -1.0
+	id = ""; a = 0.0; bild.modulate.a = 0.0; _pause = 1.2; _spaeter = false; _fahrt = 0.0; _tut = {}; _seit = {}; _sperre = {}; _nachricht = false; _wheelie = -1.0
 	if neues_spiel: Game.settings.gelernt = _liste().filter(func(k: Variant) -> bool: return not k in GRUND)
 func gelernt(k: String) -> bool: return k in _liste()
 func _liste() -> Array: var l: Variant = Game.settings.get("gelernt", []); return l if l is Array else []
@@ -64,13 +64,14 @@ func takt(dt: float, b: Node3D) -> void:
 	if id != "":
 		var v: float = absf(st.speed); if platz: _t += dt
 		if _fertig: _haken = maxf(0.0, _haken - dt)
+		elif id == "gas" and _t > float(TEXT[id][3]): _spaeter = true; _fertig = true; _haken = 0.0      # steht noch: kurz weg, dann noch einmal
 		elif _t > float(TEXT[id][3]) or (v > 2.0 if id == "reset" else IMMER.has(id) and not _noetig(id)): _merke(id); _fertig = true; _haken = 0.0
-		if _fertig and _haken <= 0.0 and a <= .01: _pause = .7 if id in GRUND.slice(0, 2) else (9.0 if id == "bremse" else 20.0); id = ""
+		if _fertig and _haken <= 0.0 and a <= .01: _pause = 5.0 if _spaeter and not gelernt("gas") else .7 if id in GRUND.slice(0, 2) else (9.0 if id == "bremse" else 20.0); id = ""
 		return
 	_pause -= dt; _pruef -= dt; if _pruef > 0.0 or not platz and gelernt("gas") or str(Game.settings.get("tipps", "selten")) == "aus": return
-	_pruef = .2; var n := _brauche(st); if n != "": id = n; _t = 0.0; _fertig = false; _haken = 0.0
+	_pruef = .2; var n := _brauche(st); if n != "": id = n; _t = 0.0; _fertig = false; _spaeter = false; _haken = 0.0
 ## Ganz am Anfang geht "Gas geben" vor, auch wenn man gerade vor einer Werkstatt oder Mission steht
-func gas_zuerst() -> bool: return id == "gas" or _fahrt <= 0.0 and _pause > 0.0 and not gelernt("gas") and str(Game.settings.get("tipps", "selten")) != "aus"
+func gas_zuerst() -> bool: return id == "gas" or _fahrt <= 0.0 and _pause > 0.0 and not _spaeter and not gelernt("gas") and str(Game.settings.get("tipps", "selten")) != "aus"
 ## Steht sonst nichts mit einer Taste im Bild?
 func frei(st: RefCounted) -> bool: return hud._za <= .01 and hud._tat.is_empty() and not st.crashed and (hud.ui == null or hud.ui.zone_text() == "" or not hud.ui.zone_frei())
 func _halte(k: String, tut: bool, soll: float, dt: float) -> void:
@@ -81,7 +82,7 @@ func _dauer(k: String, gilt: bool, dt: float) -> void: _seit[k] = float(_seit.ge
 func _lerne(st: RefCounted, dt: float) -> void:
 	var v: float = absf(st.speed); var g := Input.get_action_strength(&"gas"); var br := Input.get_action_strength(&"bremse"); var ku := Input.get_action_strength(&"kupplung"); if v > 2.0: _fahrt += dt
 	_halte("gas", g > .3 and v > 1.5, .25, dt); _halte("lenken", v > 1.0 and absf(Input.get_axis(&"links", &"rechts")) > .3, .25, dt); _halte("bremse", br > .3 and st.speed > 1.0, .2, dt); _halte("stoppie", st.stoppie and ku > .3, .25, dt)
-	_halte("kamera", Input.is_action_pressed(&"kamera"), .2, dt); _halte("extra", Input.is_action_pressed(&"nitro") and st.nitro > .1, .1, dt)
+	_halte("kupplung", id == "kupplung" and st.wheelie, .1, dt); _halte("kamera", Input.is_action_pressed(&"kamera"), .2, dt); _halte("extra", Input.is_action_pressed(&"nitro") and st.nitro > .1, .1, dt)
 	if IMMER.has(id) and Input.is_action_just_pressed(id): _geschafft(id)                    # heisst wie die Taste
 	if st.elektro and (Input.is_action_just_pressed(&"hoch") or Input.is_action_just_pressed(&"runter")): _geschafft("fahrstufe")
 	_dauer("reset", _darf and g > .5 and br < .1 and ku < .1 and v < .7 and st.engine_on and not st.airborne and not Input.is_action_pressed(&"handbremse") and not _kaputt(), dt)
@@ -105,13 +106,14 @@ func _brauche(st: RefCounted) -> String:
 	return ""
 
 # ------------------------------------------------------------------ Zeichnen
-## Gleiche Tafel und gleiche Stelle wie "Werkstatt öffnen": Tasten stehen immer am selben Fleck. Geschafft = gruen, die Tafel macht Platz fuer einen Haken
+## Links am Rand über der kleinen Karte: dort liegt die Tafel nie auf dem Moped oder der Straße. Geschafft = gruen, die Tafel macht Platz fuer einen Haken
 func _male() -> void:
 	if id == "" or a <= .01: return
 	var q: Array = TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
 	for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
 	var mehr := 0.0 if not ok else 40.0 * (1.0 if Stil.ruhig else Stil.sanft((HAKEN - _haken) * 6.0)); var b := maxf(Z.breite(q[1], Stil.kopf(), 28), Z.breite(q[2], Stil.inter(), 17)) + kb - luft + 60.0; var h := 74.0 if q[2] != "" else 64.0
-	var r := Rect2(hud.size.x * .5 - (b + mehr) * .5, hud.size.y * .70 + (1.0 - e) * 14.0, b + mehr, h); hud.flaechen.append(r); bild.draw_style_box(Stil.box(Color(.050, .057, .071, .90 if not Stil.kontrast else .97), 10, Color(1, 1, 1, .08)), r); var x := r.position.x + 17.0; var y := r.position.y + (h - kh) * .5
+	var r := Rect2(hud.RAND - (1.0 - e) * 24.0, hud.size.y - hud.RAND - 264.0 - 18.0 - h, b + mehr, h); if hud._aa > .01: r.position.y = maxf(r.position.y, minf(hud.RAND + 142.0, hud.size.y - hud.RAND - 264.0 - h))      # nicht auf die Auftragstafel
+	hud.flaechen.append(r); bild.draw_style_box(Stil.box(Color(.050, .057, .071, .90 if not Stil.kontrast else .97), 10, Color(1, 1, 1, .08)), r); var x := r.position.x + 17.0; var y := r.position.y + (h - kh) * .5
 	for i in namen.size():
 		if i > 0 and q[4] != "": Z.schreibe(bild, q[4], Vector2(x - luft * .5, y + 29), Stil.kopf(), 25, Stil.TEXT2, 1)
 		if ok: bild.draw_style_box(Stil.box(Color(Stil.gut(), .28), 8), Rect2(x - 4, y - 4, Z.kappenbreite(namen[i], kh) + 8, kh + 8))

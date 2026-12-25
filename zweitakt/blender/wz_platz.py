@@ -105,9 +105,10 @@ def bank(b,x,z,rot):
         for s in(-.72,.72):b.zug(rund([V(s,-.20,0),V(s,-.22,.42),V(s,.20,.43),V(s,.30,.92)],.06,3),.022,'lack',ANT,7);b.rohr((s,.18,.43),(s,.26,0),.022,'lack',ANT,7);b.zug(rund([V(s,-.20,.44),V(s,-.22,.66),V(s,.24,.66)],.05,3),.016,'lack',ANT,6)
     with b.at(T(p[0],p[1],g_,rot)):kol(b,-.95,.95,-.25,.3,0,.8)
 def platz():
+    # nichts in der Fahrspur: mindestens .5 m bis zur Fahrbahn (tools/freiflaechen.py, class Fahrspur)
     o=(-10.,30.,960.);b=Bau(o)
-    brunnen_markt(b,10.09,963.76,20);brunnen_trog(b,14.51,828.79,2.9,10);brunnen_trog(b,-4.44,1039.25,2.4,-20);brunnen_trog(b,41.69,1137.56,2.4,35);brunnen_rund(b,-41.5,997.);bibelgarten(b)
-    for x,z,w in((6.6,962.2,60),(8.2,967.,150),(13.9,961.2,-40),(-38.6,994.6,50),(-44.4,999.4,-120),(17.,826.6,190)):bank(b,x,z,w)
+    brunnen_markt(b,10.09,963.76,20);brunnen_trog(b,14.51,828.79,2.9,-70);brunnen_trog(b,-4.83,1039.33,2.4,-20);brunnen_trog(b,41.69,1137.56,2.4,35);brunnen_rund(b,-41.5,997.);bibelgarten(b)
+    for x,z,w in((6.6,962.2,60),(8.2,967.,150),(8.86,960.64,-40),(-38.6,994.6,50),(-44.4,999.4,-120),(17.,826.6,190)):bank(b,x,z,w)
     # Schaukasten mit Stadtplan
     p=b.W(6.4,969.6)
     with b.at(T(p[0],p[1],b.boden(p[:2]),-140)):

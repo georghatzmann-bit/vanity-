@@ -14,7 +14,7 @@ const REIHE := [
 	["schwalbe", "Schwalbe", "Die Legende im Blechkleid. Weich gefedert und richtig bequem.", "Schluckt jede Bodenwelle"],
 	["star", "Star", "Der Oldtimer aus der Vogelserie. Klein, zäh und mit Gebläse.", "Der Leichteste von allen"],
 	["habicht", "Habicht", "Der seltenste Vogel der Serie. Bequem und trotzdem flott in Kurven.", "Ein echtes Sammlerstück"],
-	["sr50", "SR50", "Der Roller mit echter Schaltung. Kleine Räder, flink wie ein Wiesel.", "Lenkt am schnellsten ein"],
+	["sr50", "SR50", "Der Roller mit echter Schaltung. Kleine Räder, flink wie ein Wiesel.", "Lenkt am schnellsten"],
 	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt machst du sie schneller.", "Bremst am besten"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]

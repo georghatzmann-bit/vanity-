@@ -275,7 +275,10 @@ def baeume_(which):
         q=bo['k']==art
         if q.any():m=cKDTree(np.c_[bo['x'],bo['z']][q]).query(np.c_[u['x'],u['z']])[0]>R;u={a:v[m] for a,v in u.items()}
     L.append(u)
-    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()};schreiben(A,META,K,D)
+    A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()}
+    # FESTE REGEL (tools/freiflaechen.py): kein Stamm in der Fahrspur, .5 m Rand
+    import freiflaechen;r=np.array([META[K[q]['i']]['r'] for q in A['k']],float)*A['sy'].astype(float);fest=(r>.05)&(~A['b']|(A['k']=='stumpf'));ab=freiflaechen.Fahrspur().abstand(shapely.points(A['x'].astype(float),A['z'].astype(float)),1.6)
+    r=np.maximum(r,.07);fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};schreiben(A,META,K,D)
 def hecken(D,K,rng,krone=None):
     b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy()
     if krone is not None:      # niedriges Gartengruen, das in der Buschliste fehlt (0,8-2,6 m hoch, gruen im Luftbild)

@@ -83,7 +83,7 @@ static func anfang() -> void:
 	if not ohne_bild() and hindernis() == "" and not arg("--fenster") and (not selbsttest() or auto()): _einrichten(s, RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_type(), DisplayServer.screen_get_size(DisplayServer.window_get_current_screen()), _hertz())
 	if letztes_ende in ["start", "laden"] and not arg("--fenster"):                              # letztes Mal nicht bis ins Menue gekommen: so sparsam wie moeglich
 		s.preset = "niedrig"; s.render_scale = minf(float(s.get("render_scale", 1.0)), .67); s.fullscreen = false; bild = .67; spar = 0
-		if s.get("auto_stand") is Dictionary: s.auto_stand.merge({stufe = "niedrig", hoechste = "mittel", bild = .67, spar = 0, welt = 0}, true)
+		s.sicher_starts = int(s.get("sicher_starts", 0)) + 1; if s.get("auto_stand") is Dictionary: s.auto_stand.merge({stufe = "niedrig", hoechste = "mittel", bild = .67, spar = 0, welt = 0}, true)
 	if not ohne_bild(): g.save_settings()
 	print("\n".join(rechner())); if letztes_ende != "": print("Letztes Mal nicht sauber beendet (%s)" % letztes_ende)
 	ort("start")
@@ -108,8 +108,12 @@ static func innen() -> float: return bild if auto() else clampf(float(_spiel().s
 ## Wer 0.1 gespielt hat, hat dort fest "hoch" oder eine andere Stufe gespeichert: einmal auf Automatik stellen (Merkmal auto_02).
 static func _einrichten(s: Dictionary, karte: String, art: int, px: Vector2i, hertz: float) -> void:
 	if not s.get("auto_02", false): s.auto_02 = true; s.stufe_auto = true; s.erase("auto_stand"); s.render_scale = 1.0
+	if not s.get("grenze_02", false): s.grenze_02 = true; if int(s.get("fps_grenze", 0)) == 0: s.fps_grenze = -1          # 0 war bis 0.1 die Vorgabe, also keine bewusste Wahl. Jede andere Zahl bleibt
 	if not s.stufe_auto: s.karte = karte; return
 	var d: Variant = s.get("auto_stand"); if not d is Dictionary or str(d.get("karte", "")) != karte or str(d.get("schirm", "")) != "%dx%d" % [px.x, px.y]: s.auto_stand = neuer_stand(karte, art, px, hertz)
+	else:                                                                # war die Karte letztes Mal nur gestoert (Aufnahme, Download), darf das nicht haengen bleiben: Ziel und Deckel kommen immer frisch von der Karte
+		var n := Regler.schaetzen(karte, art, px, hertz); d.mp = n.mp; if Regler.STUFEN.find(str(d.get("heim", ""))) < Regler.STUFEN.find(n.heim): d.heim = n.heim
+		if int(s.get("sicher_starts", 0)) < 2: d.hoechste = n.hoechste          # zweimal beim Laden abgestuerzt: der Deckel vom abgesicherten Start bleibt
 	s.karte = karte; _uebernehme(s)
 static func neuer_stand(karte: String, art: int, px: Vector2i, hertz: float) -> Dictionary:
 	var d := Regler.schaetzen(karte, art, px, hertz); d.karte = karte; d.schirm = "%dx%d" % [px.x, px.y]; d.spar = 0; d.welt = 0; return d
@@ -130,12 +134,13 @@ static func fenster(voll: bool) -> void:
 	var h := minf(platz.size.y * .84, platz.size.x * .84 * 9.0 / 16.0); g = Vector2i(roundi(h * 16.0 / 9.0), roundi(h)); DisplayServer.window_set_size(g); DisplayServer.window_set_position(platz.position + (platz.size - g) / 2)
 
 ## VSync und Bildgrenze. An = "adaptiv": Kommt ein Bild rechtzeitig, wartet es auf den Bildschirm (nichts reisst). Kommt es zu spaet, wird es sofort gezeigt, statt
-## die Bildrate auf die Haelfte fallen zu lassen (60 -> 30). Kann ein Treiber das nicht, nimmt Godot normales VSync. Grenze -1 = knapp unter der Bildschirmfrequenz.
+## die Bildrate auf die Haelfte fallen zu lassen (60 -> 30). Kann ein Treiber das nicht, nimmt Godot normales VSync. Grenze -1 = passend zum Bildschirm: knapp unter seiner
+## Frequenz (G-Sync, FreeSync), bei VSync an einem Bildschirm bis 75 Hz knapp darueber: Der kann das fast nie, 58 Bilder auf 60 Hz waeren dort zwei Ruckler pro Sekunde.
 static var _grenze := 0
 static func bildtakt() -> void:
-	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", 0)), 60.0 if ohne_bild() else _hertz()); Engine.max_fps = _grenze; if ohne_bild(): return
+	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", -1)), 60.0 if ohne_bild() else _hertz(), bool(s.get("vsync", true))); Engine.max_fps = _grenze; if ohne_bild(): return
 	var v := DisplayServer.VSYNC_ADAPTIVE if bool(s.get("vsync", true)) else DisplayServer.VSYNC_DISABLED; if DisplayServer.window_get_vsync_mode() != v: DisplayServer.window_set_vsync_mode(v)
-static func grenze(wunsch: int, hertz: float) -> int: return wunsch if wunsch >= 0 else maxi(30, roundi(hertz - maxf(2.0, hertz * hertz / 4200.0)))
+static func grenze(wunsch: int, hertz: float, vsync := false) -> int: return wunsch if wunsch >= 0 else (roundi(hertz) + 3 if vsync and hertz <= 76.0 else maxi(30, roundi(hertz - maxf(2.0, hertz * hertz / 4200.0))))
 
 func _init() -> void: name = "startklar"; add_to_group("startklar"); process_mode = Node.PROCESS_MODE_ALWAYS
 func _input(e: InputEvent) -> void:
@@ -188,8 +193,16 @@ func _vorzeichnen() -> void: if Game.world and not is_instance_valid(_vor): _vor
 ## Ein anderer Schattenfilter hat alle uebersetzten Shader geloescht (sky.gd): noch einmal vorzeichnen, gleich in den Einstellungen statt spaeter beim Fahren
 static func nochmal() -> void:
 	var n := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("startklar"); if n and n._bereit: n._vorzeichnen.call_deferred()
-## Fuer den Ladeschirm: wartet, bis alles einmal vorgezeichnet ist (core/vorzeichnen.gd)
-static func vorgezeichnet() -> void: while is_instance_valid(_vor): await (Engine.get_main_loop() as SceneTree).process_frame
+## Fuer den Ladeschirm: wartet, bis alles einmal vorgezeichnet ist (core/vorzeichnen.gd), damit im Menue nichts mehr nachkommt. Haengt nie: nach hoechstens sek Sekunden geht es
+## weiter (der Rest laeuft dann im Menue zu Ende), und kommt das Vorzeichnen 20 s lang und 60 Bilder lang keinen Schritt voran, wird es weggeraeumt.
+static func vorgezeichnet(sek := 120.0) -> void:
+	var t := Engine.get_main_loop() as SceneTree; var ab := Time.get_ticks_msec(); var schritt := -1; var seit := ab; var bilder := 0
+	while is_instance_valid(_vor):
+		if _vor.schritt != schritt: schritt = _vor.schritt; seit = Time.get_ticks_msec(); bilder = 0
+		bilder += 1; var jetzt := Time.get_ticks_msec()
+		if jetzt - seit > 20000 and bilder > 60: push_warning("Vorzeichnen steht bei Schritt %d, abgebrochen" % schritt); _vor.abbrechen(); _vor = null; return
+		if jetzt - ab > sek * 1000.0: print("[Grafik] Vorzeichnen dauert länger als %d s, Rest läuft im Menü" % int(sek)); return
+		await t.process_frame
 ## Shader-Fassungen, auf die ein Bild warten musste (die im Hintergrund zaehlen nicht)
 static func uebersetzt() -> int:
 	var n := 0; for m: int in [Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_MESH]: n += int(Performance.get_monitor(m))
@@ -198,6 +211,7 @@ static func uebersetzt() -> int:
 ## Eine Messung auswerten (vom Test auch direkt aufgerufen): mittlere Bild-, Grafik- und Prozessorzeit in ms
 func messen(sek: float, ms: float, gpu: float, cpu: float, hertz := 0.0) -> void:
 	var r := im_menue if _menue else regler; r.ziel = Regler.zielbild(hertz if hertz > 0.0 else _hertz(), Engine.max_fps)
+	if not ohne_bild(): var w := get_tree().root.size; r.mp = maxf(.2, w.x * w.y / 1e6)
 	if not auto(): r.engpass = "" if ms < 1070.0 / r.ziel else ("grafik" if gpu >= cpu else "prozessor"); return
 	var was := r.takt(sek, ms, gpu, cpu); if was != Regler.NICHTS: _umsetzen(was, r)
 func _umsetzen(was: int, r: Regler) -> void:

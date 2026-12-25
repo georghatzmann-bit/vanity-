@@ -12,6 +12,8 @@ const VIEL := 2.2                                            ## so viel mal zu l
 const ANTEIL := .72                                          ## so viel der Grafikzeit haengt an der Zahl der Bildpunkte
 ## Verkehr (Faktor), Schattenweite (Faktor), so viele Stufen tiefer fuer Gras, Baeume, Haeuser und Kleinkram
 const WELT := [[1.0, 1.0, 0], [.8, .8, 0], [.6, .65, 0], [.6, .6, 1], [.45, .5, 2]]
+const WELT_KOSTEN := [1.0, .88, .78, .66, .55]              ## Prozessorzeit je Schritt der Leiter (geschaetzt): daraus folgt, ob der naechste vollere Schritt wieder passt
+const PROZ_REICHT := 1000.0 / 90.0                          ## ab 90 Bildern pro Sekunde bleibt die Stadt voll: 120 statt 90 sind keine leeren Strassen wert
 enum {NICHTS = 0, BILD = 1, SPAR = 2, STUFE = 4, WELTSTUFE = 8}
 ## Rechenkraft der Karte, RTX 3060 Ti = 1. Der laengste passende Name gilt. Laptops: KLEIN
 const KRAFT := {"rtx 2050": .33, "rtx 2060": .62, "rtx 2060 super": .7, "rtx 2070": .75, "rtx 2070 super": .86, "rtx 2080": .92, "rtx 2080 super": .97, "rtx 2080 ti": 1.15, "rtx 3050": .48, "rtx 3060": .76, "rtx 3060 ti": 1.0, "rtx 3070": 1.12, "rtx 3070 ti": 1.2, "rtx 3080": 1.5, "rtx 3080 ti": 1.65, "rtx 3090": 1.7,
@@ -86,16 +88,18 @@ func takt(sek: float, ms: float, gpu: float, cpu: float) -> int:
 	if gpu <= .01: gpu = ms if fehlt and cpu < ms * .75 else minf(ms, b) * .75          # die Karte misst nicht: was der Prozessor nicht erklaert, ist Grafik
 	var g := gpu > b * .95 or fehlt and gpu > b * .78; var c := cpu > b * .95 or fehlt and cpu > b * .78
 	engpass = ("grafik" if gpu >= cpu else "prozessor") if g and c else ("grafik" if g else ("prozessor" if c else ""))
-	_boese_g = _boese_g + 1 if g and (gpu >= cpu or gpu > b * .95) else 0; _boese_c = _boese_c + 1 if c else 0
-	_gut_g = _gut_g + sek if gpu < b * .70 and (not fehlt or c) else 0.0; _gut_c = _gut_c + sek if cpu < b * .52 and not fehlt else 0.0
+	_boese_g = _boese_g + 1 if g and (gpu >= cpu or gpu > b * .95) else 0; var bc := maxf(b, PROZ_REICHT)
+	_boese_c = _boese_c + 1 if c and (cpu > bc * .95 or ms > bc * 1.07 and cpu > bc * .78) else 0
+	_gut_g = _gut_g + sek if gpu < b * .70 and (not fehlt or c) else 0.0; _gut_c = _gut_c + sek if welt > 0 and cpu * WELT_KOSTEN[welt - 1] / WELT_KOSTEN[welt] < bc * .84 and ms <= bc * 1.07 else 0.0
 	_gut_z = _gut_z + sek if gpu < b * .92 and (not fehlt or c) else 0.0; _mittel = gpu if _gut_z <= sek else lerpf(_mittel, gpu, .25)
 	if stufe > heim and _t - _hoch_s > 300.0: heim = stufe
 	if _ruhe > 0.0: return NICHTS
 	if _boese_g >= (1 if gpu > b * 1.6 else 2): return _weniger_grafik(ms, gpu, b)
-	if nur_bild: return _mehr_grafik(gpu, b) if _gut_g >= _geduld_g else NICHTS
+	var luft := _gut_g >= _geduld_g or _gut_z >= _geduld_g * 3.0 + 5.0          # viel Luft: bald hoeher. Ein bisschen Luft: erst nach langer Ruhe
+	if nur_bild: return _mehr_grafik(gpu if _gut_g >= _geduld_g else _mittel, b) if luft else NICHTS
 	if _boese_c >= 3: return _weniger_welt(ms, cpu)
 	if stufe < heim and _gut_z >= 8.0 and _t > _sperre and _zurueck(b): return STUFE | BILD
-	if _gut_g >= _geduld_g: var r := _mehr_grafik(gpu, b); if r != NICHTS: return r
+	if luft: var r := _mehr_grafik(gpu if _gut_g >= _geduld_g else _mittel, b); if r != NICHTS: return r
 	if _gut_c >= _geduld_c and welt > 0:
 		welt -= 1; _hoch_c = _t; grund = "Prozessor hat Luft (%.1f ms)" % cpu; neu(4.0); return WELTSTUFE
 	return NICHTS

@@ -34,6 +34,7 @@ const HUB := .46
 const SICHT := 46.0
 const LADEN := 170.0
 const WEG := 280.0
+var _fern_seit := 0
 enum Z { ZU, AUF, EIN, SCHLUSS, RUNTER, RAUS_U, DRIN, REIN_U, SCHLUSS_U, HOCH, AUF_O, RAUS }
 const CREW := "res://scripts/shop/crew.gd"
 const FIGUR := "res://assets/models/figuren/"
@@ -367,8 +368,10 @@ func _physics_process(dt: float) -> void:
 func _nah(b: Node3D) -> bool: var p := _lok(b.global_position); return b.global_position.y > 0.0 and absf(p.x) < 5.0 and p.z > .9 and p.z < 9.5 and absf(b.st.speed) < 5.0 and not b.st.crashed
 func _umgebung(b: Node3D) -> void:
 	var c := get_viewport().get_camera_3d(); var o := b.global_position if b else (c.global_position if c else Vector3.INF); var d := Vector2(o.x - MITTE.x, o.z - MITTE.z).length() if o.is_finite() else INF
-	if d < LADEN or ui_auf: _raum_laden()
-	elif d > WEG and _raum and not ui_auf: _raum_weg()
+	if d < LADEN or ui_auf: _raum_laden(); _fern_seit = 0
+	elif d > WEG and _raum and not ui_auf:               # erst nach zwei Minuten abbauen: sonst wird er bei jedem Blick in die Werkstatt neu gebaut (Handy, Hauptmenü)
+		if _fern_seit == 0: _fern_seit = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - _fern_seit > 120000: _raum_weg(); _fern_seit = 0
 	(_kab.oben as Node3D).visible = d < 160.0 or c and Vector2(c.global_position.x - MITTE.x, c.global_position.z - MITTE.z).length() < 160.0
 	if zustand == Z.ZU:
 		var sp := _spaet(); var w: bool = b != null and _nah(b) and not Game.in_menu and sp != null and sp.entdeckt(); _zone_setzen("spaet_tor" if w else "")

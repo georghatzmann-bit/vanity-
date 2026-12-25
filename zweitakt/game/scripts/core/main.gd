@@ -44,7 +44,7 @@ func _start() -> void:
 	ui = _mk("ui")
 	if ui:
 		_link("start_new", _on_new); _link("continue_game", _on_continue); _link("start_multiplayer", _on_multi); _link("quit_to_menu", _to_menu)
-	Events.request_pause.connect(func(on: bool): get_tree().paused = on and not _online())
+	Events.request_pause.connect(_anhalten)
 	_menu_cam = Camera3D.new(); _menu_cam.fov = 42; _menu_cam.near = .05; _menu_cam.far = 6000; _menu_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(_menu_cam); _menu_cam.make_current(); Game.camera = _menu_cam
 	var cl := CanvasLayer.new(); cl.layer = -1; add_child(cl); _blende = ColorRect.new(); _blende.color = Color.BLACK; _blende.set_anchors_preset(Control.PRESET_FULL_RECT); _blende.mouse_filter = Control.MOUSE_FILTER_IGNORE; _blende.modulate.a = 0.0; cl.add_child(_blende)
 	world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
@@ -96,6 +96,12 @@ func _link(sig: String, fn: Callable) -> void:
 	if ui.has_signal(sig): ui.connect(sig, fn)
 	else: push_warning("Oberflaeche ohne Signal " + sig)
 
+## Alle 14.000 Knoten der Stadt anzuhalten dauert rund 20 ms. Ein Bild spaeter als der neue Bildschirm: So fallen Aufbau und Anhalten nie ins selbe Bild
+var _halt_soll := false
+func _anhalten(an: bool) -> void:
+	_halt_soll = an; if an: await get_tree().process_frame; await get_tree().process_frame
+	if _halt_soll == an: get_tree().paused = an and not _online()
+
 func _online() -> bool:
 	return mod.get("net") != null and not mod.net.players.is_empty()
 
@@ -112,7 +118,7 @@ func _to_menu() -> void:
 	if cam: cam.queue_free(); cam = null
 	if mod.get("missions") and mod.missions.has_method("abort"): mod.missions.abort()
 	if _online(): mod.net.leave()
-	get_tree().paused = false; Engine.time_scale = 1.0; Game.in_menu = true; Startklar.ort("menue")
+	_halt_soll = false; get_tree().paused = false; Engine.time_scale = 1.0; Game.in_menu = true; Startklar.ort("menue")
 	_show_bike(); _menu_szene(-1); _himmel_sofort()
 	if ui: ui.show_menu()
 	if Startklar.letztes_ende != "":
