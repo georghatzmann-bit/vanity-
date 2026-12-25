@@ -49,7 +49,8 @@ const SATZ := {
 	fel_stock = "Chrom mit Speichen. Ab Werk.", fel_schwarz = "Schwarz. Fährt sich gleich.", fel_alu = "Leichter und moderner.", fel_gold = "Gold und ganz leicht.",
 	gab_stock = "Weich und bequem. Ab Werk.", gab_prog = "Schlägt nicht mehr so leicht durch.", gab_tief = "Vorn tiefer. Sieht schnell aus.", gab_sport = "Straffer. Mehr Ruhe in Kurven.", gab_cross = "Viel Federweg für Sprünge.", gab_usd = "Wie an der Rennmaschine. Sehr ruhig.", gab_schwinge = "Weich und bequem. Ab Werk.", gab_sfeder = "Taucht beim Bremsen nicht mehr so ein.", gab_ssport = "Straffer. Mehr Ruhe in Kurven.", gab_sgas = "Das Beste für vorn. Sehr ruhig.",
 	dae_stock = "Weich und bequem. Ab Werk.", dae_tief = "Hinten tiefer. Sieht schnell aus.", dae_sport = "Straffer. Mehr Ruhe in Kurven.", dae_offroad = "Lang und weich. Gut für Sprünge.", dae_luft = "Hinten hoch oder tief, wie du willst.", dae_gas = "Das Beste für hinten. Sehr ruhig.",
-	bre_stock = "Bremst gemütlich. Ab Werk.", bre_renn = "Bremst spürbar besser.", bre_duplex = "Vorn doppelt so kräftig.", bre_scheibe = "Starke Bremse vorn. Gut ab 70 Kubik.", bre_race = "Steht sofort. Für schnelle Mopeds.",
+	bre_stock = "Bremst gemütlich. Ab Werk.", bre_renn = "Bremst spürbar besser.", bre_duplex = "Vorn doppelt so kräftig.", bre_scheibe = "Starke Bremse vorn. Gut ab 70 Kubik.", bre_race = "Steht sofort. Für schnelle Mopeds.", er_bre_stock = "Zwei Scheiben ab Werk. Packt schon gut zu.", er_bre_260 = "Größere Scheibe vorn. Bremst kürzer.", er_bre_vier = "Die stärkste Bremse für die E Ride.",
+	bt_bre_stock = "Große Scheibe vorn. Ab Werk.", bt_bre_300 = "Größere Scheibe vorn. Bremst spürbar kürzer.", bt_bre_vier = "Zwei Finger reichen. Die stärkste für die Beta.",
 	kol_stock = "Ab Werk. Reicht für den kleinen Motor.", kol_sport = "Etwas leichter, dreht williger.", kol_teflon = "Schützt den Motor, wenn er heiß wird.", kol_einring = "Weniger Reibung, mehr Spitze.", kol_schmiede = "Hält viel Hitze aus. Mehr Spitze.",
 	kw_stock = "Ab Werk. Reicht bis 70 Kubik.", kw_fein = "Läuft ruhiger und dreht höher.", kw_verst = "Hält auch starke Motoren aus.", kw_lang = "Mehr Kraft von unten, weniger Spitze.", kw_voll = "Mehr Spitze für schnelle Motoren.", kw_renn = "Hält alles aus und dreht sehr hoch.",
 	kpf_stock = "Ab Werk. Hält ewig.", kpf_plan = "Billig und etwas mehr Kraft. Wird wärmer.", kpf_kuehl = "Hält den Motor kühl.", kpf_sport = "Mehr Kraft in jedem Gang.", kpf_renn = "Viel Kraft von unten. Wird warm.",
@@ -108,7 +109,9 @@ static func gruppen(bike: String) -> Array:
 	var kette_ := []; for g: Dictionary in o: if g.id == "profi": kette_ = g.slots                                # E Ride: kein Getriebe und nichts einzustellen, nur Kette und Kettenrad
 	o = o.filter(func(g: Dictionary) -> bool: return g.id != "profi")
 	for g: Dictionary in o:
-		if g.id == "motor": g.text = "Tempo, Kraft und Akku"
+		if g.id == "motor":
+			if g.slots == ["akku"]: g.name = "Akku"; g.text = "Wie weit du kommst"; g.symbol = "akku"
+			else: g.text = "Tempo, Kraft und Akku"
 		elif g.id == "getriebe": g.name = "Antrieb"; g.text = "Kettenrad und Kette"; g.slots = g.slots + kette_
 	return o
 static func satz(id: String) -> String:

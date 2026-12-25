@@ -158,7 +158,7 @@ func _kap5() -> Array:
 func _kap6() -> Array: return [
 	{h = "Fahr zum Marktplatz", ziel = Vector2(15, 975), name = "Marktplatz", symbol = "flagge", r = 14.0},
 	{h = "", sag = [["Bremsen-Benno", "Na, Rasenmäher? Eine Runde um die Kirche? Zwei? Oder hast du Angst um die Blumenkübel?"]]},
-	{h = "Im Rennen: durch die Lichttore, der Reihe nach. Erst beim LOS losfahren", min = 6.0},
+	{h = "Im Rennen: immer dem Pfeil nach. Erst beim LOS losfahren", min = 6.0},
 	{h = "Fahr zur Stadtkirche, warm werden", ziel = Vector2(-52, 905), name = "Stadtkirche", symbol = "flagge", r = 14.0, halt = false},
 	{h = "Das Rennen „Rund um die Kirche“ ist jetzt offen", min = 4.0, sag = [["Bremsen-Benno", "Ich steh dann an der Startlinie. Achte auf die Flagge am Altstadtring."]]},
 ]

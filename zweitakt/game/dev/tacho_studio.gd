@@ -66,4 +66,4 @@ func _bild(q: String) -> void:
 	if halter.rider: halter.rider.visible = t[3] != "glas"
 	root.disable_3d = false
 	for i in int(a.get("warte", "14")): await process_frame
-	await RenderingServer.frame_post_draw; root.disable_3d = true; var p := str(a.get("out", "/tmp/")) + "%s_%s_%s_%s%s.png" % [t[0], t[1], t[2], t[3], ("_" + t[4].validate_filename()) if t.size() > 4 else ""]; root.get_texture().get_image().save_png(p); prints(Time.get_ticks_msec() / 1000, "s", p, "  Zahl ", v.tacho.zahl, " Rad ", v.tacho.zahl_rad, " Ende ", v.tacho.ende)
+	await RenderingServer.frame_post_draw; root.disable_3d = true; var p := str(a.get("out", "/tmp/")) + "%s_%s_%s_%s%s.png" % [t[0], t[1], t[2], t[3], ("_" + t[4].validate_filename().left(90)) if t.size() > 4 else ""]; root.get_texture().get_image().save_png(p); prints(Time.get_ticks_msec() / 1000, "s", p, "  Zahl ", v.tacho.zahl, " Rad ", v.tacho.zahl_rad, " Ende ", v.tacho.ende)

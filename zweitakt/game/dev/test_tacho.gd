@@ -45,6 +45,14 @@ func _los() -> void:
 			var c: Dictionary = g.stock_config(id); for p: Dictionary in g.catalog.parts: if id in p.get("fits", []) and p.slot != "extra" and rng.randf() < .12: c.parts[p.slot] = p.id
 			c.parts.extra = "ext_nitro2" if i % 2 else "ext_nitro"; var vn := Dy.vmax(Mo.params(c), 1.0) * 3.6; var s := T.skala(c); knapp = maxf(knapp, vn / s); ok("%s Umbau %d mit Lachgas: Skala reicht" % [id, i], vn <= s, "%.0f auf %.0f" % [vn, s])
 	print("   vollster Zeigerausschlag %.0f %% des Blatts" % (knapp * 100.0))
+	print("== Skala bergab"); knapp = 0.0          # 8 % Gefaelle, 400 m, Vollgas im letzten Gang, Lachgas die ersten 90 m
+	for i in 210:
+		var id: String = ["s51", "s50", "schwalbe", "sr50", "star", "habicht", "s51e"][i % 7]; var c: Dictionary = g.stock_config(id); for p: Dictionary in g.catalog.parts: if id in p.get("fits", []) and rng.randf() < .3: c.parts[p.slot] = p.id
+		var q := Mo.params(c); var ue: float = float(q.gaenge[-1]) * float(q.end); var v := Dy.vmax(q, 1.0); var hoch := v; var weg := 0.0; var ma := float(q.masse) + Dy.FAHRER; if v < 8.0: continue
+		while weg < 400.0:
+			var u := v / float(q.rad_h) * ue * 9.5492966; var zug := Dy.force(q, Mo.full(q, u) * (float(q.nitro_x) if weg < 90.0 else 1.0), ue) if u < float(q.n_max) else 0.0; v += (zug - Dy.resist(q, v, ma) + ma * Dy.G * .08) / ma * .05; weg += v * .05; hoch = maxf(hoch, v)
+		var s := T.skala(c); knapp = maxf(knapp, hoch * 3.6 / s); ok("%s Umbau %d bergab: Skala reicht" % [id, i], hoch * 3.6 <= s * 1.03, "%.0f auf %.0f" % [hoch * 3.6, s])
+	print("   vollster Zeigerausschlag %.0f %% des Blatts" % (knapp * 100.0))
 	print("== Lenkeransicht: Tacho frei"); var Sicht: GDScript = load("res://dev/tacho_sicht.gd"); var cg: Node = load("res://scripts/camera/camera_rig.gd").new(); root.add_child(cg)
 	for id: String in Sicht.mopeds(g):
 		for l: String in Sicht.lenker(g, id): var hh: Node3D = Sicht.halter(root, g, id, {lenker = l}); var e: Dictionary = Sicht.miss(hh, cg, "lenker"); ok("%s mit %s: Tacho frei" % [id, l], e.frei >= 90 and e.unten >= -1.0, str(e)); _koerper(Sicht, hh, cg, id, l); hh.queue_free(); await process_frame

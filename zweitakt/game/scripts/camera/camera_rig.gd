@@ -440,7 +440,7 @@ func _augen(ersatz: Vector3, g: float) -> Vector3:
 	ziel.x *= smoothstep(0.0, 1.0, neben); _auge = ziel if _neu or not _auge.is_finite() else _auge.lerp(ziel, 1.0 - exp(-g * 7.0)); return _auge
 ## So viel muss der Blick tiefer, damit der Tacho unten ins Bild kommt (haengt von Moped, Kopfhoehe und Sichtfeld ab)
 func _tacho_nick(auge: Vector3, g: float) -> float:
-	var m: Node3D = null; if bike.get("visual") and bike.visual.has_method("marker"): m = bike.visual.marker("speedo")
+	var m: Node3D = bike.visual.kn.get("speedo") if bike.get("visual") and bike.visual.get("kn") is Dictionary else null
 	var soll := 0.0; if m: var t: Vector3 = bike.global_transform.affine_inverse() * m.global_position; soll = clampf(atan2(auge.y - t.y, maxf(auge.z - t.z, .05)) - .285 - atan(.86 * tan(deg_to_rad(_fov * .5))), 0.0, .16)
 	_tacho_n = soll if _neu else lerpf(_tacho_n, soll, 1.0 - exp(-g * 2.0)); return _tacho_n
 var _hb_z := Quaternion.IDENTITY
@@ -454,6 +454,8 @@ func _helm(x: Transform3D, st: Variant, g: float, dt: float) -> void:
 	var m: Node3D = null; if bike.get("visual") and bike.visual.has_method("marker"): m = bike.visual.marker("cam_fp")
 	var lo := _augen(bike.global_transform.affine_inverse() * m.global_position + Vector3(0, .13, -.08) if m else Vector3(0, 1.51, .11), g); var a := x.basis.inverse() * _acc; var ziel := Vector3(clampf(-a.x * .0035, -.05, .05), clampf(-a.y * .0030, -.055, .055), clampf(-a.z * .0060, -.08, .08)); if _neu: _kopf = ziel; _kopfv = Vector3.ZERO; _hb = x.basis.orthonormalized(); _fov = _weit(true)
 	for i in 3: var r := _feder(_kopf[i], _kopfv[i], ziel[i], 2.6, .55, g); _kopf[i] = clampf(r.x, -.11, .11); _kopfv[i] = r.y
+	var tm: Node3D = bike.visual.kn.get("speedo") if bike.get("visual") and bike.visual.get("kn") is Dictionary else null      # Tacho zu nah unter den Augen (E Ride, Stummellenker): Kopf etwas zurueck, statt noch tiefer zu schauen
+	if tm: var t: Vector3 = bike.global_transform.affine_inverse() * tm.global_position; lo.z += clampf(t.z + (lo.y - t.y) / tan(.445 + atan(.86 * tan(deg_to_rad(_fov * .5)))) - lo.z, 0.0, .09)
 	# Blick haelt den Horizont halb, schaut in die Kurve
 	var wh := clampf(_whe.x, 0.0, 1.0); var e := x.basis.orthonormalized().get_euler(EULER_ORDER_YXZ); var ruhig := bool(Game.settings.get("ruhiger_horizont", false)); var nick := e.x * (.30 if ruhig else .58) if absf(e.x) < 1.2 else e.x * .9; var roll := e.z * (.08 if ruhig else clampf(float(Game.settings.get("kamera_mitlegen", .5)), 0.0, 1.0) * .8); if bool(st.airborne) and absf(e.x) > .6 or bool(st.crashed): nick = e.x; roll = e.z
 	var sp := absf(float(st.speed)); var kurve := clampf(-float(st.lean) * .34 - float(st.steer) * .5 * clampf(1.0 - sp / 12.0, 0.0, 1.0), -.55, .55); var b := Basis.from_euler(Vector3(nick - .285 - _tacho_nick(lo, g) * (1.0 - wh) + .11 * wh + _kopfv.y * .02, e.y + kurve, roll), EULER_ORDER_YXZ); _nachdrehen(b, 14.0, g)
