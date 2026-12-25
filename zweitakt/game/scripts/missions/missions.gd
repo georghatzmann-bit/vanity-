@@ -67,7 +67,7 @@ var _kann := {}; var _kann_h := 0
 func kann() -> Dictionary:
 	if not Game.state.get("bikes") is Dictionary or not Game.state.bikes.has(Game.state.get("current", "")): return {ps = 3.7, vmax = 60.0, hebt = .4}
 	var c: Dictionary = Game.config(); var h := hash([c.get("bike"), c.get("parts"), c.get("setup")]); if h == _kann_h and not _kann.is_empty(): return _kann
-	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var s: Dictionary = dy.stats(c); _kann_h = h; _kann = {ps = float(s.ps), vmax = float(s.vmax), hebt = float(dy.hebt(c))}; return _kann
+	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var s: Dictionary = dy.stats(c); _kann_h = h; _kann = {ps = float(s.ps), vmax = float(s.vmax), hebt = float(dy.hebt(c)), cfg = c}; return _kann
 func list() -> Array:
 	var l: Array = geschichte.liste()
 	for id: String in Katalog.ids():
@@ -97,7 +97,10 @@ func _los(d: Dictionary) -> void:
 	_an_weg(); chaos_._groesse(1.0); lauf = Lauf.new(); lauf.name = "Lauf"; lauf.m = self; add_child(lauf); lauf.start(d, Game.player)
 
 ## Sofort noch einmal: kostet nichts, keine Anfahrt. Missionen mit festem Start setzen einen dorthin, alle anderen gehen gleich hier weiter
+## Haengt einem gerade eine Streife im Nacken oder wird man kontrolliert? Dann wartet das "Nochmal"
+func _streife_da() -> bool: var po := polizei(); return po != null and po.has_method("aktiv") and bool(po.aktiv())
 func nochmal() -> bool:
+	if _streife_da(): return false
 	if _noch.is_empty() or Game.in_menu or not is_instance_valid(Game.player) or _beschaeftigt() != "": return false
 	if Game.fuss and not Game.fuss.mit_moped(): return false
 	var id: String = _noch.id; if not offen(id): _noch = {}; return false
@@ -105,6 +108,7 @@ func nochmal() -> bool:
 	if not d.has("kurs") and (d.has("nachort") or d.has("mess") or d.art == "ziel_wheelie"):
 		var z := Vector2(d.nachort[0], d.nachort[1]) if d.has("nachort") else (Vector2(d.mess[0], d.mess[1]) if d.has("mess") else Vector2(372, -1178)); var w: PackedVector2Array = Strecke.gleich(Strecke.route(d.start, z).pts, 2.0)
 		setz_moped(d.start, (w[mini(3, w.size() - 1)] - w[0]).normalized() if w.size() > 1 else Vector2(0, -1))
+	if d.art in ["flucht", "versteck"] and polizei() and polizei().has_method("vergessen"): polizei().vergessen()          # frischer Anlauf: Die von eben erkennt einen nicht sofort wieder
 	_los(d); klang("ui_auf"); return true
 
 # --- Anfahrt: zum Startpunkt fahren
@@ -245,9 +249,9 @@ func _startmarken(dt: float, p: Node3D) -> void:
 		var nah := ""; var ne := NAH
 		if absf(float(p.st.speed)) < 5.0 and _pause <= 0.0: for k: String in _marken: var e := hier.distance_to(Vector2(_marken[k].global_position.x, _marken[k].global_position.z)); if e < ne: ne = e; nah = k
 		if not _noch.is_empty():
-			var po := polizei(); if po == null or str(po.get("zustand")) != "kontrolle": _noch.t = float(_noch.t) - dt          # erst nach der Kontrolle laeuft die Zeit
+			if not _streife_da(): _noch.t = float(_noch.t) - dt          # erst nach der Kontrolle laeuft die Zeit
 			if _noch.t <= 0.0: _noch = {}
-			elif absf(float(p.st.speed)) < 5.0 and _pause <= 0.0 and not p.st.crashed and _andere.is_empty(): nah = "nochmal"
+			elif absf(float(p.st.speed)) < 5.0 and _pause <= 0.0 and not p.st.crashed and _andere.is_empty() and not _streife_da(): nah = "nochmal"
 		if nah != _zone:
 			_zone_aus(); _zone = nah
 			if nah == "nochmal": Events.zone_entered.emit("mission", {name = _noch.name, titel = _noch.name, text = "Kostet nichts. Es geht sofort wieder los.", aktion = "Nochmal: " + str(_noch.name), quelle = "missionen"})

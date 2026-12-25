@@ -92,7 +92,7 @@ func _kap0() -> Array: return [
 	{h = "Bremsen mit %s, bis du stehst" % _t_("bremse"), bis = func() -> bool:
 		if absf(float(_st().speed)) > 5.0: _merk.schnell = true
 		return _merk.get("schnell", false) and absf(float(_st().speed)) < .8, max = 60.0},
-	{h = "%s drücken: andere Kamera. Es gibt auch die Sicht vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", _kam()) or Input.is_action_just_pressed("kamera"), max = 25.0},
+	{h = "%s drücken: andere Kamera, auch vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", _kam()) or Input.is_action_just_pressed("kamera"), max = 25.0},
 ] + ([
 	{h = "Dein Moped fährt mit Strom. Schalten musst du nicht", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
 ] if _strom() else [
@@ -111,16 +111,16 @@ func _loslassen() -> String:
 	if zieht and float(_st().rpm) < float(_st().rpm_max) * .55: return "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")]
 	return ("Jetzt %s LOSLASSEN und weiter Gas geben" if int(_merk.los) < 9 else "Noch mal: langsam rollen, %s halten, Gas geben, loslassen") % _t_("kupplung")
 func _kap1() -> Array: return [
-	{h = "Dein Moped ist gedrosselt. Das Vorderrad hebt damit nicht", min = 5.0},
-	{h = "Das Hinterrad schon! Fahr erst mal schneller als 25 km/h", bis = func() -> bool: return float(_st().speed) > 7.0, max = 60.0},
+	{h = "Gedrosselt: Das Vorderrad hebt damit nicht", min = 5.0},
+	{h = "Das Hinterrad schon! Fahr schneller als 25", bis = func() -> bool: return float(_st().speed) > 7.0, max = 60.0},
 	{h = "", live = func() -> String: return "Jetzt %s und %s zusammen halten" % [_t_("kupplung"), _t_("bremse")] if float(_st().speed) > 6.0 or _st().stoppie else "Mehr Schwung! Dann %s und %s zusammen" % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return bool(_st().stoppie), max = 90.0},
-	{h = "", live = func() -> String: return ("Stark! Gleich noch einer: schnell fahren, dann %s und %s zusammen" if _zaehl("stoppie") > 0 else "Noch mal: schnell fahren, dann %s und %s zusammen") % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return _zaehl("stoppie") >= 2, max = 75.0},
-	{h = "Für Wheelies muss die Drossel raus. Das geht in der Werkstatt", min = 6.0},
+	{h = "", live = func() -> String: return ("Stark! Noch einer: schnell, dann %s und %s" if _zaehl("stoppie") > 0 else "Noch mal: schnell, dann %s und %s zusammen") % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return _zaehl("stoppie") >= 2, max = 75.0},
+	{h = "Für Wheelies: Drossel raus in der Werkstatt", min = 6.0},
 ] if gedrosselt(_p) else [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
 	{h = "%s antippen: Der Wheelie-Modus geht an" % _t_("kupplung"), bis = func() -> bool: return _p.get("wh_modus") == true, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
 	{h = "Jetzt Gas geben: Das Vorderrad kommt hoch", bis = func() -> bool: return bool(_st().wheelie), max = 90.0} if _strom() else {h = "", live = _loslassen, bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
-	{h = "", live = func() -> String: return ("Oben bleiben: Gas dosieren. Zu steil? Kurz %s antippen" % _t_("bremse") if not _hopser() else "Ja! Mehr als ein Hopser geht mit Serienkraft nicht") if _st().wheelie else (("Stark! Gleich noch einer. Zu steil? Kurz %s antippen" % _t_("bremse") if not _hopser() else "Ein Hopser! Gleich noch einer. Mit mehr Kraft bleibt es oben") if _zaehl("wheelie") > 0 else (("Noch mal: %s antippen, dann Gas geben" if _strom() else "Noch mal: %s halten, Gas geben, loslassen") % _t_("kupplung"))), bis = func() -> bool: return _zaehl("wheelie") >= 2, max = 75.0},
+	{h = "", live = func() -> String: return ("Wenig Gas hält ihn oben. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ja! Mehr als ein Hopser geht ab Werk nicht") if _st().wheelie else (("Stark! Gleich noch einer. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ein Hopser! Gleich noch einer") if _zaehl("wheelie") > 0 else (("Noch mal: %s antippen, dann Gas geben" if _strom() else "Noch mal: %s halten, Gas geben, loslassen") % _t_("kupplung"))), bis = func() -> bool: return _zaehl("wheelie") >= 2, max = 75.0},
 ]
 ## Wie viele Wheelies oder Stoppies hat er in diesem Kapitel geschafft? Gelobt wird nur, was wirklich hochkam
 func _zaehl(was: String) -> int:
@@ -146,8 +146,8 @@ func _iss(was: String, preis: int, faktor: float, minuten: int) -> void:
 func _kap3() -> Array: return [
 	{h = "Fahr zum Rathaus", ziel = Vector2(-91, 817), name = "Rathaus", symbol = "stern", r = 9.0},
 	{h = "Entscheide dich", tu = _papier, bis = func() -> bool: return _wahl != "", max = 90.0},
-	{h = "", live = func() -> String: return "Angemeldet: mehr Lohn, Ruhe vor der Streife" if _wahl == "legal" else "Ohne Schild: weniger Lohn, dafür zahlen Stunts mehr", min = 5.5},
-	{h = "Du kannst es jederzeit ändern: am Rathaus oder im Handy", min = 5.0},
+	{h = "", live = func() -> String: return "Angemeldet: mehr Lohn, Ruhe vor der Streife" if _wahl == "legal" else "Ohne Schild: weniger Lohn, Stunts zahlen mehr", min = 5.5},
+	{h = "Ändern geht immer: am Rathaus oder im Handy", min = 5.0},
 ]
 func _papier() -> void:
 	var Zu: GDScript = load("res://scripts/law/zulassung.gd") if ResourceLoader.exists("res://scripts/law/zulassung.gd") else null; var id := str(Game.state.get("current", "s51")); var u: Node = m.ui()
@@ -165,16 +165,16 @@ func _kap4() -> Array: return [
 ]
 func _kap5() -> Array:
 	var kennt := _ohne_nachricht(); return [
-	{h = "Fahr zum weißen Schuppen hinter dem McDonald's" if kennt else "Fahr hinter den McDonald's und such den weißen Schuppen", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = Vector2(518, -1219), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 15.0},
+	{h = "Fahr zum weißen Schuppen am McDonald's" if kennt else "Such den weißen Schuppen beim McDonald's", tu = func() -> void: var s := _spaet(); if s and s.has_method("entdecken"): s.nachricht(); s.entdecken(), ziel = Vector2(518, -1219), genau = true, name = "Weißer Schuppen", symbol = "schluessel", r = 15.0},
 	{h = "%s: zweimal kurz hupen" % _t_("hupe"), bis = func() -> bool:
 		var h: bool = _st().horn; if h and not _merk.get("h", false): _merk.n = int(_merk.get("n", 0)) + 1
 		_merk.h = h; return int(_merk.get("n", 0)) >= 2, max = 25.0},
-	{h = "Merk dir den Ort. Hier werden kaputte Teile wieder ganz", sag = [["Spätschicht", "Zweimal kurz. Du %s. Komm rein, aber tritt nicht ins Öl." % ("kennst dich also schon aus" if kennt else "hast die Nachricht also gelesen")]], tu = func() -> void: var s := _spaet(); if s and s.has_method("gib") and s.get("DANK") is Dictionary: s.gib(s.get("DANK").keys()[0], 2, "Du kannst ein Geheimnis behalten")},
+	{h = "Hier werden kaputte Teile wieder ganz", sag = [["Spätschicht", "Zweimal kurz. Du %s. Komm rein, aber tritt nicht ins Öl." % ("kennst dich also schon aus" if kennt else "hast die Nachricht also gelesen")]], tu = func() -> void: var s := _spaet(); if s and s.has_method("gib") and s.get("DANK") is Dictionary: s.gib(s.get("DANK").keys()[0], 2, "Du kannst ein Geheimnis behalten")},
 ]
 func _kap6() -> Array: return [
 	{h = "Fahr zum Marktplatz", ziel = Vector2(15, 975), name = "Marktplatz", symbol = "flagge", r = 14.0},
 	{h = "", sag = [["Bremsen-Benno", "Na, Rasenmäher? Eine Runde um die Kirche? Zwei? Oder hast du Angst um die Blumenkübel?"]]},
-	{h = "Im Rennen: immer dem Pfeil nach. Erst beim LOS losfahren", min = 6.0},
+	{h = "Im Rennen: Erst beim LOS los, dann Pfeil nach", min = 6.0},
 	{h = "Fahr zur Stadtkirche, warm werden", ziel = Vector2(-52, 905), name = "Stadtkirche", symbol = "flagge", r = 14.0, halt = false},
 	{h = "Das Rennen „Rund um die Kirche“ ist jetzt offen", min = 4.0, sag = [["Bremsen-Benno", "Ich steh dann an der Startlinie. Achte auf die Flagge am Altstadtring."]]},
 ]
@@ -184,6 +184,6 @@ func _trick_tipp() -> String: return "Fahr schnell, dann %s und %s zusammen" % [
 func _kap7() -> Array: return [
 	{h = "Fahr zur Feuerwehr", sag = [["Feuerwehr", "Stimmt eigentlich, was man über dich erzählt? Komm vorbei und zeig es uns. Wir stehen alle draußen."]], ziel = Vector2(632, 807), name = "Feuerwehr", symbol = "stern", r = 13.0},
 	{h = "", sag = [["Feuerwehr", "Also du bist das. Dann zeig mal ein paar Tricks, sonst gibst du die nächste Runde Apfelschorle aus."]], tu = func() -> void: _punkte = 0},
-	{h = "", live = func() -> String: return "Zeig Tricks: %d von %d Punkten. %s" % [_punkte, int(SHOW), _trick_tipp()], bis = func() -> bool: return _punkte >= SHOW * (1.0 if _t < 180.0 else .5), max = 420.0},          # nach drei Minuten reicht die Haelfte: Hier bleibt niemand haengen
-	{h = "Applaus! Ganz Heimsheim kennt jetzt dein Moped", min = 7.0, tu = func() -> void: m.klang("ui_erfolg"), sag = [["Feuerwehr", "Tatütata! Das war besser als jede Übung! Du gehörst jetzt zur Stadt wie der Brunnen."]]},
+	{h = "", live = func() -> String: return "Zeig Tricks: %d von %d Punkten" % [_punkte, int(SHOW)] if fmod(_t, 9.0) < 3.0 else _trick_tipp(), bis = func() -> bool: return _punkte >= SHOW * (1.0 if _t < 180.0 else .5), max = 420.0},          # nach drei Minuten reicht die Haelfte: Hier bleibt niemand haengen
+	{h = "Applaus! Heimsheim kennt jetzt dein Moped", min = 7.0, tu = func() -> void: m.klang("ui_erfolg"), sag = [["Feuerwehr", "Tatütata! Das war besser als jede Übung! Du gehörst jetzt zur Stadt wie der Brunnen."]]},
 ]

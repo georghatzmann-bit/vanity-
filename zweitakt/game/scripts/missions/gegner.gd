@@ -27,8 +27,8 @@ func takt(dt: float, spieler_s: float) -> void:
 	_t += dt; var pts: PackedVector2Array = _str.pts; var soll := 0.0
 	if _an and _t > 0.0:
 		var i := mini(int(_x), pts.size() - 2); soll = _pr[i] * _faktor
-		if fertig_t < 0.0:                                                                        # Gummiband zugunsten des Spielers: Wer vorne liegt, wartet (bis 22 % langsamer), wer hinten liegt, holt kaum auf (2 %)
-			var vor := s - spieler_s; soll *= 1.0 - clampf((vor - 10.0) / 500.0, -.02, .22)
+		if fertig_t < 0.0:                                                                        # Gummiband zugunsten des Spielers: Wer weit vorne liegt, wartet (ab 125 m Vorsprung 30 % langsamer), wer hinten liegt, holt nicht auf
+			var vor := s - spieler_s; soll *= 1.0 - clampf((vor - 20.0) / 350.0, 0.0, .30)
 		else: soll = maxf(0.0, minf(soll, 9.0 - (_t - fertig_t) * 2.2))
 		var a := Kurse._a(_w, v) * 1.05; var bi := mini(i + 1 + int(v * .25), pts.size() - 1); soll = minf(soll, _pr[bi] * _faktor * 1.04) if fertig_t < 0.0 else soll
 		v = minf(soll, v + a * dt) if soll > v else maxf(soll, v - float(_w.brems) * dt)

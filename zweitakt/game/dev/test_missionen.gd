@@ -12,7 +12,7 @@ class Puppe extends Node3D:                                       ## Ersatz-Mope
 	func set_input_enabled(_b: bool) -> void: pass
 	func add_impulse(v: Vector3) -> void: schub += v
 var g: Node; var ev: Node; var geo: Node; var m: Node; var p: Puppe; var K: GDScript; var Ku: GDScript
-var args := {}; var fails := 0; var checks := 0; var toasts := []; var gesagt := []; var ende := []; var _save := PackedByteArray(); var _hatte := false
+var args := {}; var fails := 0; var checks := 0; var toasts := []; var gesagt := []; var ende := []; var _save := PackedByteArray(); var _hatte := false; var eng := {}          ## eng: Hinweise, die das HUD abschneiden muesste
 ## Seit 0.2.1 richtet sich das Angebot nach dem Moped (Serie hebt kaum). Die Ablaeufe hier prueft ein starkes Moped, das alles darf; was Serienmopeds angeboten bekommen, prueft t_serie
 const STARK := {ps = 30.0, vmax = 140.0, hebt = 1.3}
 func _initialize() -> void: _run.call_deferred()
@@ -20,12 +20,15 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); ev = root.get_node("Events"); geo = root.get_node("Geo"); _hatte = FileAccess.file_exists(g.SAVE); if _hatte: _save = FileAccess.get_file_as_bytes(g.SAVE)
 	ev.toast.connect(func(a: String, b: String, k: String) -> void: toasts.append([a, b, k])); ev.say.connect(func(a: String, b: String, _s: float) -> void: gesagt.append([a, b])); ev.mission_ended.connect(func(d: Dictionary, o: bool) -> void: ende.append([d, o]))
+	var zei: GDScript = load("res://scripts/ui/zeichnen.gd"); var stil: GDScript = load("res://scripts/ui/stil.gd"); var pruef := func(d: Dictionary) -> void: var h := str(d.get("hinweis", "")); if h != "" and not eng.has(h) and zei.breite(h, stil.inter(), 16) > 364.0: eng[h] = true
+	ev.mission_started.connect(pruef); ev.mission_updated.connect(pruef)
 	(load("res://scripts/core/input_setup.gd") as GDScript).setup(); K = load("res://scripts/missions/katalog.gd"); Ku = load("res://scripts/missions/kurse.gd"); g.in_menu = false
 	m = load("res://scripts/missions/missions.gd").new(); root.add_child(m); m.set_physics_process(false); var t0 := Time.get_ticks_msec(); var w := Node3D.new(); root.add_child(w); await m.build(w); print("build %d ms" % (Time.get_ticks_msec() - t0))
 	if args.has("ui"):                                                                                # mit echter Oberflaeche: HUD, Minikarte und Meldungen reagieren mit
 		for f: String in ["res://scripts/career/economy.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x)
 		await process_frame; var u := get_first_node_in_group("ui"); g.in_menu = false; if u: u.start_game()
-	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "entfallen", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "serie", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "entfallen", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "kontrolle", "geschichte", "serie", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	ok("jeder Hinweis passt in die Tafel (eine Zeile)", eng.is_empty(), str(eng.keys()) if eng.size() else "")
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -185,8 +188,8 @@ func t_aufgaben() -> void:
 			"wheelie": for x in range(0, int(d.ziel) + 5, 3): p.st.wheelie = true; ev.wheelie_live.emit(float(x), x / 10.0, .5); takt(2)
 			"kupplung": for k in 5: p.st.wheelie = true; p.st.wheelie_art = "kupplung"; takt(3); ev.wheelie_live.emit(4.0, .5, .5); ev.wheelie_live.emit(12.0, 1.2, .5); takt(2); p.st.wheelie = false; ev.wheelie_live.emit(0.0, 0.0, 0.0); takt(15)
 			"ziel_wheelie": p.st.wheelie = true; var w: PackedVector2Array = Strecke.gleich(Strecke.route(d.start, Vector2(372, -1178)).pts, 2.0); fahre(w, 12.0, 0, func() -> bool: ev.wheelie_live.emit(90.0, 8.0, .5); return false)
-			"stunt": while not m.current.is_empty(): ev.stunt.emit("wheelie", 200, "x"); takt(10)
-			"mix": for a in ["wheelie", "wheelie", "drift", "stoppie", "nearmiss"]: ev.stunt.emit(a, 50, "x"); takt(10)
+			"stunt": takt(150); ok(id + " sagt, wie die Tricks gehen", "Stoppie" in str(m.current.hinweis) and m.taste("kupplung") in str(m.current.hinweis), str(m.current.hinweis)); while not m.current.is_empty(): ev.stunt.emit("wheelie", 200, "x"); takt(10)
+			"mix": takt(400); ok(id + " sagt, wie die Tricks gehen", "Drift" in str(m.current.hinweis) and m.taste("handbremse") in str(m.current.hinweis), str(m.current.hinweis)); for a in ["wheelie", "wheelie", "drift", "stoppie", "nearmiss"]: ev.stunt.emit(a, 50, "x"); takt(10)
 			"tempo": var z := Vector2(d.mess[0], d.mess[1]); var r := Vector2(d.dir[0], d.dir[1]).normalized(); for x in range(-30, 30): setze(z + r * x, r, (float(d.ziel) + 2.0) / 3.6); takt()
 			"torte", "pommes":
 				ok(id + " Hinweis", str(m.lauf.hud.hinweis) != "", str(m.lauf.hud.hinweis))
@@ -292,6 +295,21 @@ func t_serie() -> void:
 				else: n += JE_MINUTE / 60.0 * DT; if n >= 170.0: ev.stunt.emit("stoppie", 170, "x"); n -= 170.0
 				takt()
 			ok("%s: Kapitel %d mit Serie" % [bk, ka + 1], m.kapitel() == ka + 1, "%d s, laengster Schritt %d s" % [int(t * DT), int(lang)]); st_neu(); p.st.stoppie = false; p.st.elektro = false; if m.current.size(): m.abort()
+	# Der Sperrsatz nennt Teile: Wer genau die einbaut, muss danach auch duerfen (in 0.2.1 stand dort erst eine Sackgasse). Auch, wenn man schon einen Teil davon hat
+	for bk: String in mopeds:
+		if bk == "eride": continue                                                                     # der hebt ab Werk
+		var fehler := []; var satz := ""; for id: String in ["w_30", "w_100", "w_burger", "w_300", "w_1000"]:
+			for schon in [0, 2]:
+				neu(8); frei_alle(); var c: Dictionary = g.stock_config(bk); g.state.current = bk; g.state.bikes[bk] = c; var teile: Array = K.teile_bis(c, K.M[id].kraft); if bk == "beta": c.parts.drossel = "bt_dro_offen"
+				for x: String in teile.slice(0, schon): c.parts[g.part(x).slot] = x
+				koennen(); p.set("p", load("res://scripts/bike/engine.gd").params(c)); var grund: String = m.grund(id); if grund != "": satz = grund
+				for x: String in teile:
+					if not bk in g.part(x).fits: fehler.append("%s: %s passt nicht" % [id, x])
+					if c.parts[g.part(x).slot] == x: continue
+					if not ("" + str(g.part(x).name)) in grund: fehler.append("%s: %s nicht genannt" % [id, x])
+					c.parts[g.part(x).slot] = x
+				koennen(); p.set("p", load("res://scripts/bike/engine.gd").params(c)); if teile.is_empty() or not m.offen(id): fehler.append("%s bleibt zu mit %s (hebt %.2f): %s" % [id, teile, m.kann().hebt, m.grund(id)])
+		ok("%s: mit den genannten Teilen geht jede Wheelie-Mission auf" % bk, fehler.is_empty(), satz if fehler.is_empty() else str(fehler.slice(0, 4)))
 	ok("mit Serie geht der Grossteil: zu sind nur Wheelie und Topspeed", sperre.values().all(func(n: int) -> bool: return n <= 8), str(sperre))
 ## Kapitel 6 mit und ohne die Nachricht von Unbekannt: Wer den Schuppen selbst gefunden hat, darf nichts von einer Nachricht hoeren
 func t_schuppen() -> void:
@@ -303,6 +321,19 @@ func t_schuppen() -> void:
 		while m.geschichte.laeuft() and t < 30 * 90: t += 1; setze(Vector2(518, -1219), Vector2(0, -1), 0.0); p.st.horn = t % 20 < 6; takt()
 		var kam := toasts.any(func(x: Array) -> bool: return "Unbekannt" in str(x[0])); ok(wie + "Texte passen", m.kapitel() == 6 and s.entdeckt() and kam != selbst and gesagt.size() == 1 and ("Nachricht" in str(gesagt[0][1])) != selbst, "%s / %s" % [h, str(gesagt[0][1]) if gesagt.size() else "-"]); st_neu()
 	j.free()
+## Haelt einen die Streife mitten in einer Mission an, steht die Uhr
+class Welt extends Node3D:
+	var sys := {}
+class Streife extends Node:
+	var zustand := "ruhe"
+	func aktiv() -> bool: return zustand != "ruhe"
+func t_kontrolle() -> void:
+	var alt: Node3D = m.world; var w := Welt.new(); var le := Node.new(); var po := Streife.new(); po.name = "Polizei"; le.add_child(po); w.add_child(le); w.sys.life = le; root.add_child(w); po.owner = null; m.world = w; ok("Streife gefunden", m.polizei() == po)
+	for id: String in ["t_58", "x_sanft", "r_altstadt", "z_altstadt"]:
+		neu(); mission(id); while m.lauf.t < .5: takt()
+		po.zustand = "kontrolle"; var t0: float = m.lauf.t; var g0: float = m.lauf.gegner[0].s if m.lauf.gegner.size() else 0.0; takt(300); ok(id + ": in der Kontrolle steht die Uhr", absf(m.lauf.t - t0) < .05 and "Uhr steht" in str(m.current.hinweis) and (m.lauf.gegner.is_empty() or m.lauf.gegner[0].s == g0), "%.2f s, %s" % [m.lauf.t - t0, m.current.hinweis])
+		po.zustand = "ruhe"; takt(60); ok(id + ": danach laeuft sie weiter", m.lauf.t > t0 + 1.5 and not "Uhr steht" in str(m.current.hinweis)); m.abort()
+	m.world = alt; w.free()
 func st_neu() -> void: p.st.horn = false; p.st.wheelie = false; p.st.clutch = 0.0
 
 func t_hud() -> void:                                                                              ## Die Minikarte kuerzt ihre Linie: der Kurs selbst muss heil bleiben

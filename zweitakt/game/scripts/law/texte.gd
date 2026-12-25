@@ -97,7 +97,12 @@ const T := {
 	karte_gefaehrdet = ["Jemand musste zur Seite springen. Das hätte schiefgehen können.", "Zu knapp an Leuten vorbei. Leute brauchen Platz."],
 	karte_rempler = ["Auto angefahren. Das geht auf dich.", "Fremdes Blech berührt. Das macht man nicht."],
 	karte_unfallflucht = ["Nach dem Unfall einfach weitergefahren. Anhalten kostet weniger.", "Erst gerempelt, dann gerannt. Beides steht jetzt hier."],
-	karte_sonst = ["Sonstiges. Steht so auch auf der Karte.", "Kleinigkeit gefunden. Kleinigkeiten kosten auch.", "Mangel ohne eigenen Namen. Kostet trotzdem."],
+	karte_slalom = ["Schlangenlinien gefahren. Die Straße war gerade.", "Hin und her gefahren. Geradeaus wäre kürzer."],
+	karte_umgedreht = ["Vor uns umgedreht. Das macht neugierig.", "Kehrt gemacht, als wir kamen. Wir haben es persönlich genommen."],
+	karte_beleidigung = ["Uns angehupt und Faxen gemacht. Wir haben kurz gelacht.", "Gruß an die Streife. Die Streife grüßt zurück, mit Rechnung."],
+	karte_boeller = ["Hier hat es geknallt. Bitte nur an Silvester.", "Böller gezündet. Die Tauben sind noch unterwegs."],
+	karte_wieder = ["Vorhin abgehauen. Schön, dass du wieder da bist.", "Beim letzten Mal ging es dir zu schnell. Jetzt haben wir Zeit."],
+	karte_sonst = ["Kleinigkeit gefunden. Kleinigkeiten kosten auch.", "So fährt man nicht. Steht jetzt auch auf der Karte."],
 	karte_fuss = [
 		"Bitte beheben und nicht wieder vorführen.", "Diese Karte ersetzt weder Bremsen noch Verstand.", "Zum Aufheben. Oder zum Unterlegen, wenn der Ständer wackelt.",
 		"Du hast ein paar Stunden Zeit, das in Ordnung zu bringen.", "Durchschlag für dich, Original für uns, Sorgen für keinen."],

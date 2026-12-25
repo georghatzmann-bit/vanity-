@@ -11,6 +11,9 @@ const VORLAUF_S := 3.6
 const GEGNER_QUER := 1.7; const GEGNER_BREMS := 1.8          ## so viel (m/s2) trauen sich die Gegner in Kurven und beim Bremsen: gemessen etwas langsamer als ein normaler Mensch an der Tastatur
 const DURCHHALTEN := 60.0                    ## s Flucht, dann geben sie auf
 const MEDAILLE := ["", "Bronze", "Silber", "Gold"]
+const WARTEN_S := 400.0                      ## Flucht: So lange steht die Streife am Strassenrand und wartet, dass man sie anhupt
+const KNAPP := .6                            ## Tricks: Ist die Zeit um, reichen auch so viele der Punkte
+const UMS_TOR := 60.0                        ## Wheelie am Zieltor: So nah am Tor zaehlt er
 var m: Node                                  ## missions.gd
 var d := {}
 var hud := {}
@@ -20,7 +23,7 @@ var gegner: Array = []
 var wert := 0.0                              ## Punkte, Meter, Anzahl ... je nach Art
 var fertig := false
 var _s := {}; var _tore: Array = []; var _i := 0; var _alt := Vector2.INF; var _med: Array = []; var _strafe := 0.0; var _frueh := false; var _zahl := 9; var _zwischen: Array = []; var _hud_t := 0.0; var _weg_t := 0.0; var _platz := 0; var _marke: Node3D; var _ziel := Vector2.INF; var _tor := {}; var _weg := Weg.new()
-var _live := 0.0; var _kupp := false; var _arten := {}; var _fracht := 1.0; var _v := Vector3.ZERO; var _ruck := 0.0; var _luft := 0.0; var _gesucht := 0; var _war_gesucht := false; var _meckern := 0.0; var _torte := ""; var _wh_zu := 0.0; var _wh_letzt := 0.0; var _wh_seit := 99.0; var _stuerze := 0; var _spaet := false; var _tor_nah := INF; var _hupe := 0.0; var _streife := Vector2.INF
+var _live := 0.0; var _kupp := false; var _arten := {}; var _fracht := 1.0; var _v := Vector3.ZERO; var _ruck := 0.0; var _luft := 0.0; var _gesucht := 0; var _war_gesucht := false; var _meckern := 0.0; var _torte := ""; var _wh_zu := 0.0; var _wh_letzt := 0.0; var _wh_seit := 99.0; var _stuerze := 0; var _spaet := false; var _tor_nah := INF; var _hupe := 0.0; var _streife := Vector2.INF; var _steht := false; var _hol_t := 0.0
 
 func start(q: Dictionary, p: Node3D) -> void:
 	d = q; t = 0.0; hud = {id = d.id, titel = d.name, hinweis = "", text = d.get("text", ""), typ = d.art, farbe = d.farbe, symbol = d.symbol, quelle = "missionen", zeit_rest = -1.0, ziel = Vector2.INF, ziel_name = ""}
@@ -59,6 +62,10 @@ static func zeit(x: float) -> String: return ("%d:%05.2f" % [int(x / 60.0), fmod
 func takt(dt: float, p: Node3D) -> void:
 	if fertig: return
 	var hier := Vector2(p.global_position.x, p.global_position.z); if _alt == Vector2.INF: _alt = hier
+	_steht = t > 0.0 and not d.art in ["flucht", "versteck"] and _kontrolle()
+	if _steht:                                                                                      # die Streife haelt einen an: So lange steht die Uhr, und die Gegner warten auch
+		_alt = hier; _hud_t -= dt; if _hud_t <= 0.0: _hud_t = .3; _schreib(p, false)
+		return
 	t += dt; _hud_t -= dt; _meckern -= dt;
 	if d.has("kurs"): _rennen(dt, p, hier)
 	else: _aufgabe(dt, p, hier)
@@ -109,6 +116,7 @@ func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
 	var st: RefCounted = p.st; var v := absf(float(st.speed)); var rest := float(d.zeit) - t; var da := _ziel != Vector2.INF and hier.distance_to(_ziel) < 12.0
 	if rest <= 0.0 and d.art in ["torte", "pommes"]:                                                # zu spaet ist kein Abbruch, nur weniger Trinkgeld
 		if not _spaet: _spaet = true; Events.toast.emit("Etwas spät", "Bring es trotzdem hin. Es gibt nur weniger Trinkgeld.", "info")
+	elif rest <= 0.0 and d.art == "stunt" and wert >= float(d.ziel) * KNAPP: _aus(true, "Zeit um, aber %d Punkte lassen sich sehen." % int(wert), 0, wert); return
 	elif rest <= 0.0 and not (d.art in ["wheelie", "ziel_wheelie", "kupplung"] and _live > 0.0 and st.wheelie): _aus(false, "Die Zeit ist um."); return      # ein laufender Wheelie darf fertig werden
 	if d.art in ["flucht", "versteck"] and str(Game.regel("polizei")) == "aus": _aus(false, "Ohne Polizei keine Flucht. Schalte sie in den Einstellungen wieder an."); return
 	match str(d.art):
@@ -122,44 +130,67 @@ func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
 		"ziel_wheelie":
 			_wh_seit = 0.0 if st.wheelie else _wh_seit + dt
 			if st.wheelie: _wh_letzt = _live
+			if st.wheelie and _live >= float(d.ziel) and hier.distance_to(_tor.pos) < UMS_TOR: _tore[0].durchfahren(); _tore.clear(); _aus(true, "%d Meter auf EINEM Rad. Die Pommes schauen zu." % int(_live), 0, _live); return
 			if Kurse.durchfahren(_tor, _alt, hier):
 				if _wh_seit < 3.0 and _wh_letzt >= float(d.ziel): _tore[0].durchfahren(); _tore.clear(); _aus(true, "%d Meter bis ins Ziel. Auf EINEM Rad." % int(_wh_letzt), 0, _wh_letzt)
-				elif _meckern <= 0.0: _meckern = 4.0; Events.toast.emit("Zu flach", "Durchs Tor zählt nur auf dem Hinterrad, mindestens %d Meter am Stück." % int(d.ziel), "warn")
+				elif _meckern <= 0.0: _meckern = 4.0; Events.toast.emit("Zu flach", "Noch mal beim Tor: Vorderrad hoch, %d Meter am Stück. Kurz davor oder danach zählt auch." % int(d.ziel), "warn")
 		"stunt": if wert >= float(d.ziel): _aus(true, "%d Punkte in %d Sekunden." % [int(wert), int(t)], 0, wert)
 		"mix": if _arten.size() >= int(d.ziel): _aus(true, "%d verschiedene Tricks in %d Sekunden." % [int(d.ziel), int(t)], 0, t)
 		"tempo":
 			if Kurse.durchfahren(_tor, _alt, hier) or Kurse.durchfahren(_tor, hier, _alt):                  # der Blitzer schaut in beide Richtungen
 				var k := v * 3.6
 				if k >= float(d.ziel): _aus(true, "%d km/h auf dem Foto." % int(k), 0, k)
-				else: _meckern = 3.0; Events.toast.emit("Zu langsam fürs Foto", "%d km/h. Du brauchst %d. Dreh um, Zeit ist genug." % [int(k), int(d.ziel)], "info")
+				else: _meckern = 3.0; Events.toast.emit("Zu langsam fürs Foto", "%d km/h. Du brauchst %d. Dreh um, %s" % [int(k), int(d.ziel), "zurück geht es bergab." if _bergauf(_alt, hier) else "nimm mehr Anlauf. Zeit ist genug."], "info")
 		"torte", "pommes": if da and v < 3.0:                                                         # Fahren schadet nie. Nur ein Sturz kostet etwas, und ankommen zaehlt immer
 			var k := maxi(1, 3 - mini(_stuerze, 1) - (1 if _spaet else 0)); var was := "Torte" if d.art == "torte" else "Pommes"
 			_aus(true, "Spät, aber da." if _spaet else ("%s zu %d %% heil." % [was, roundi(_fracht * 100.0)] if _fracht < .995 else ("Torte heil angekommen." if d.art == "torte" else "Noch schön heiß.")), k, _fracht if d.art == "torte" else maxf(0.0, rest))
 		"flucht":
-			if _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben.")
+			if _war_gesucht and _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben.")
 			elif _war_gesucht and _gesucht == 0 and t > 1.0: _aus(true, "Abgehängt. Die suchen jetzt den Brunnen ab.", 0, t)
 			elif _war_gesucht and t > DURCHHALTEN: _aus(true, "Eine Minute durchgehalten. Sie geben auf.", 0, t)
 			elif not _war_gesucht: _streife_suchen(dt, p, hier)
 		"versteck":
-			if _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben."); return
+			if _war_gesucht and _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben."); return
 			if _gesucht == 0: _streife_suchen(dt, p, hier)
 			if hier.distance_to(_ziel) > 18.0: return
 			if _gesucht > 0:
 				_aus(true, "Tor zu, Licht aus. Hier findet dich keiner.", 0, t)
 			elif _meckern <= 0.0: _meckern = 8.0; Events.toast.emit("Zu brav", "Komm mit der Streife im Nacken wieder.", "warn")
+## Ging es auf den letzten 60 Metern hoch? Dann ist der Rueckweg leichter
+static func _bergauf(von: Vector2, nach: Vector2) -> bool: var r := (nach - von).normalized(); return Strecke.hoehe(nach + r * 10.0) - Strecke.hoehe(nach - r * 50.0) > .8
 func _kontrolle() -> bool: var po: Node = m.polizei(); return po != null and str(po.get("zustand")) == "kontrolle"
 ## Wo ist die naechste Streife? Der Pfeil zeigt hin. Hupt man sie aus der Naehe an, halten sie einen an, und die Flucht beginnt
 func _streife_suchen(dt: float, p: Node3D, hier: Vector2) -> void:
 	var po: Node = m.polizei(); _hupe -= dt; _streife = Vector2.INF; if po == null or not po.get("wagen") is Array: return
 	for w: Node3D in po.wagen: var q := Vector2(w.global_position.x, w.global_position.z); if _streife == Vector2.INF or q.distance_to(hier) < _streife.distance_to(hier): _streife = q
+	_hol_t -= dt; if _hol_t <= 0.0: _hol_t = 5.0; _streife_holen(po, hier)
 	if _streife.distance_to(hier) < 45.0 and p.st.horn and _hupe <= 0.0 and po.has_method("melden"): _hupe = 1.0; po.melden("beleidigung", "Angehupt und Faxen gemacht", 3)
 
+## Ist keine Streife in der Naehe, stellt sich eine an den Strassenrand, ein paar Strassen weiter und nie vor deinen Augen. Ihr hinterherfahren muss niemand
+func _streife_holen(po: Node, hier: Vector2) -> void:
+	if not po.has_method("_aufsetzen") or bool(po.aktiv()) or po.teilen.gast(): return
+	var w: Node3D = null
+	for x: Node3D in po.wagen:
+		var e: float = hier.distance_to(x.mitte())
+		if e < 60.0 or e < 330.0 and x.parken: return                                           # ist gleich da oder wartet schon
+		if not x.sonder and not x.krad and not po._sichtbar(x.mitte(), true) and (w == null or e > hier.distance_to(w.mitte())): w = x
+	if w == null: return
+	if w.has_meta("park"): w.remove_meta("park")
+	var platz: Vector2 = po._fern_ort(hier)
+	if d.art == "versteck":                                                                          # auf dem Weg zum Schuppen: anhupen und geradeaus weiter, statt vor ihrer Nase zu wenden
+		var g := Strecke.gleich(Strecke.route(hier, _ziel).pts, 10.0)
+		for i in range(10, g.size() - 8): if g[i].distance_to(hier) > 100.0 and not po._sichtbar(g[i], true): platz = g[i]; break
+	if platz.distance_to(hier) > 420.0: return
+	po._aufsetzen(w, platz); if w.linie == null or w.linie.n() < 30: return
+	w.set_meta("park_t", WARTEN_S); w.parke_bei(w.linie.p[mini(int(w.s) + 14, w.linie.n() - 6)])
 func _wheelie(meter: float, s: float, _a: float) -> void:
 	if fertig: return
 	if d.art in ["wheelie", "ziel_wheelie"]:
 		if meter > 0.0: _live = meter
 		if d.art == "wheelie": wert = maxf(wert, meter)
 		if meter <= 0.0: _live = 0.0
+	elif d.art == "mix":
+		if meter > 0.0 and not _arten.has("wheelie"): _stunt("wheelie", 0, "")                                          # ein kurzer Hopser reicht, sonst haben schwache Mopeds hier nichts zu melden
 	elif d.art == "kupplung":
 		if meter > 0.0 and _kupp and _live < 1.0 and s >= 0.3: wert += 1.0; _live = 1.0; m.klang("ui_erfolg"); m.anzeige.zwischen_text("%d von %d" % [int(wert), int(d.ziel)])
 func _stunt(art: String, punkte: int, _x: String) -> void:
@@ -193,9 +224,9 @@ func _schreib(p: Node3D, neu: bool) -> void:
 		match str(d.art):
 			"wheelie": hud.hinweis = "Bester Wheelie: %d von %d m" % [int(wert), int(d.ziel)]
 			"kupplung": hud.hinweis = "%s halten, Gas geben, loslassen: %d von %d" % [m.taste("kupplung"), int(wert), int(d.ziel)]
-			"ziel_wheelie": hud.hinweis = "Auf dem Hinterrad durchs Zieltor" + (": %d m" % int(_live) if _live > 0.0 else "")
-			"stunt": hud.hinweis = "%d von %d Punkten" % [int(wert), int(d.ziel)]
-			"mix": hud.hinweis = "%d von %d verschiedenen Tricks" % [_arten.size(), int(d.ziel)]
+			"ziel_wheelie": hud.hinweis = "Beim Zieltor %d m auf dem Hinterrad" % int(d.ziel) + (": %d m" % int(_live) if _live > 0.0 else "")
+			"stunt": hud.hinweis = _trick_text("%d von %d Punkten" % [int(wert), int(d.ziel)], p.st)
+			"mix": hud.hinweis = _trick_text("%d von %d verschiedenen Tricks" % [_arten.size(), int(d.ziel)], p.st)
 			"tempo": hud.hinweis = "Mit %d km/h am Blitzer vorbei" % int(d.ziel)
 			"torte": hud.hinweis = _torte if _meckern > 0.0 else ("Bring die Torte zur Feuerwehr" if not _spaet else "Etwas spät, aber fahr ruhig hin"); if _fracht < .995: hud.zustand = _fracht; hud.geladen = 1
 			"pommes": hud.waerme = clampf(rest / float(d.zeit), 0.0, 1.0); hud.hinweis = _torte if _meckern > 0.0 else ("Schön heiß. Ab zum Marktplatz" if hud.waerme > .4 else ("Noch warm. Ab zum Marktplatz" if not _spaet else "Lauwarm. Bring sie trotzdem hin"))
@@ -206,9 +237,17 @@ func _schreib(p: Node3D, neu: bool) -> void:
 			hin = _streife if _gesucht == 0 and _streife != Vector2.INF else _ziel; hud.ziel = hin; hud.ziel_name = "Streife" if hin == _streife else "Spätschicht"; if is_instance_valid(_marke): _marke.ziel = hin == _ziel
 		if hin != Vector2.INF: hud.strecke = _weg.takt(hier, hin, .12); hud.rest_m = _weg.rest
 		elif d.art == "flucht": hud.erase("strecke"); hud.erase("rest_m")
+	if _steht: hud.hinweis = "Kontrolle. Die Uhr steht so lange"
 	m.current = hud; if neu: Events.mission_started.emit(hud)
 	else: Events.mission_updated.emit(hud)
 
+## Wie geht welcher Trick? Wechselt sich mit dem Stand ab (die Tafel hat nur eine Zeile). Bei "Von allem etwas" nur die Tricks, die noch fehlen
+func _trick_text(stand: String, st: RefCounted) -> String:
+	if fmod(t, 9.0) < 3.0: return stand
+	var ku: String = m.taste("kupplung"); var l := [["stoppie", "Stoppie: schnell, dann %s und %s" % [ku, m.taste("bremse")]], ["drift", "Drift: ab 40 km/h %s halten und lenken" % m.taste("handbremse")]]
+	if float(m.kann().hebt) >= .30: l.append(["wheelie", ("Wheelie: %s antippen, dann Gas" if st.get("elektro") == true else "Wheelie: %s halten, Gas, loslassen") % ku])
+	l.append(["nearmiss", "Knapp an einem Auto vorbei zählt auch"]); var offen: Array = l.filter(func(x: Array) -> bool: return d.art == "stunt" or not _arten.has(x[0]))
+	return str(offen[int(t / 9.0) % offen.size()][1]) if offen.size() else stand
 func _such_text() -> String: return "Fahr zur Streife und hup sie an (%s)" % m.taste("hupe")
 func _aus(ok: bool, text: String, medaille := 0, ergebnis := 0.0) -> void:
 	if fertig: return
