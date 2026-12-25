@@ -85,7 +85,8 @@ func _empfang() -> int:
 				continue
 		if g == 2 and b[0] == Paket.T_LEBT: continue
 		if not Paket.gross(g) or b[0] != Paket.T_ZUSTAND: _post.append([p, b, jetzt]); continue
-		var d := Paket.entpacke(b); if d.is_empty() or wirt and not _leute.has(p): _post.append([p, MUELL, jetzt]); continue
+		var d := Paket.entpacke(b); if d.is_empty(): _post.append([p, MUELL, jetzt]); continue
+		if wirt and not _leute.has(p): continue                                                   # sein "hallo" ist noch nicht gelesen (das eigene Spiel haengt gerade): Fahrdaten sind dann kein Muell, nur zu frueh
 		if wirt:
 			var nr: int = _leute[p]; b[1] = nr; d.id = nr; var z := int(d.zeit)
 			for q: int in _leute: if q != p: _reiche(q, nr, b, z)

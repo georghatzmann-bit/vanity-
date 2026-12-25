@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Nachbau der Dienste fuer das Netzlabor: STUN (mehrere Adressen), PeerJS-Vermittler (ws :8001/peerjs), ntfy (http+ws :8002).
-   netz_dienste_nachbau.py ADRESSE1,ADRESSE2,... [--ohne=peerjs|ntfy|beide] [--traege=SEKUNDEN: STUN antwortet jedem erst so spaet, wie bei langsamem Namensdienst]"""
+   netz_dienste_nachbau.py ADRESSE1,ADRESSE2,... [--ohne=peerjs|ntfy|beide] [--spaet=SEKUNDEN: PeerJS stellt so viel spaeter zu als ntfy] [--traege=SEKUNDEN: STUN antwortet jedem erst so spaet, wie bei langsamem Namensdienst]"""
 import asyncio, sys, json, struct, base64, hashlib, time, urllib.parse, random
 ADR = sys.argv[1].split(','); OHNE = next((a.split('=')[1] for a in sys.argv if a.startswith('--ohne=')), '')
 TRAEGE = float(next((a.split('=')[1] for a in sys.argv if a.startswith('--traege=')), 0)); seit = {}
+SPAET = float(next((a.split('=')[1] for a in sys.argv if a.startswith('--spaet=')), 0))
 class Stun(asyncio.DatagramProtocol):
     def connection_made(s, t): s.t = t
     def datagram_received(s, d, von):
@@ -43,7 +44,7 @@ async def peerjs(r, w):
             try: gut = m['type'] == 'CANDIDATE' and isinstance(m['payload']['candidate']['candidate'], str)          # der echte Dienst legt bei jeder anderen Form auf
             except (KeyError, TypeError): gut = False
             if not gut: w.write(rahmen(b'\x03\xe8', 8)); w.close(); break
-            m['src'] = ich; zustellen(m, w)
+            m['src'] = ich; asyncio.get_running_loop().call_later(SPAET, zustellen, m, w)
     except (asyncio.IncompleteReadError, ConnectionError, KeyError): pass
     finally:
         if ich and leute.get(ich, (None,))[0] is w: del leute[ich]

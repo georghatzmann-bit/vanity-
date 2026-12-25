@@ -415,10 +415,12 @@ class Netzkabel:
 	extends Node
 	signal polizei_da(nr: int, d: Dictionary)
 	signal player_left(nr: int)
-	var online := true; var gastgeber := false; var ich := 1; var players := {1: 1, 2: 2}; var gegen: Node; var post: Array = []; var bytes := 0
+	var online := true; var gastgeber := false; var ich := 1; var players := {1: 1, 2: 2}; var gegen: Node; var post: Array = []; var bytes := 0; var ab := false          # ab = Leitung unterbrochen, alles geht verloren
 	var wo := Vector3(1300, 0, 1800)
 	func ort_von(_nr: int) -> Vector3: return wo
-	func polizei(d: Dictionary, _sicher := false) -> void: var x := JSON.stringify(d); bytes += x.length(); gegen.post.append([4 + randi() % 5, x])
+	func polizei(d: Dictionary, _sicher := false) -> void:
+		if ab or gegen.ab: return
+		var x := JSON.stringify(d); bytes += x.length(); gegen.post.append([4 + randi() % 5, x])
 	func _physics_process(_dt: float) -> void:
 		for e in post: e[0] -= 1
 		while not post.is_empty() and post[0][0] <= 0: polizei_da.emit(2 if gastgeber else 1, JSON.parse_string(post.pop_front()[1]))
@@ -431,7 +433,17 @@ func t_teilen() -> void:
 	# Der Gast (Rechner 2) wird erwischt: Rechner 1 soll dabei nichts von seinem Fahrer halten
 	pol.haerte = "aus"; pol.set_meta("fest", true); var w: Node = pol.wagen[0]; puppe.setze(w.mitte() + w.h * 14.0, w.h, 9.0); await warte(1.0); p2.melden("rot", "Rot", 3); await warte(0.2); p2._anhalten(p2.wagen[0]); await warte(1.0)
 	pruefe("Gast bekommt die Leitung", pol.teilen.leitung == 2 and p2.teilen.leitung == 2 and p2.phase == 1, "Leitung %d/%d, Phase %d" % [pol.teilen.leitung, p2.teilen.leitung, p2.phase]); await warte(4.0); pruefe("Gastgeber zeigt mit", pol.wagen[0].sonder and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0, "%.1f m" % pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()))
-	p2._ende(); await warte(1.0); pruefe("danach wieder der Gastgeber", pol.teilen.leitung == 1 and p2.teilen.leitung == 1 and not pol.wagen[0].sonder); await warte(5.0); pruefe("Wagen faehrt beim Gastgeber weiter", pol.wagen[0].linie != null and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0); p2.queue_free(); k1.queue_free(); k2.queue_free()
+	p2._ende(); await warte(1.0); pruefe("danach wieder der Gastgeber", pol.teilen.leitung == 1 and p2.teilen.leitung == 1 and not pol.wagen[0].sonder); await warte(5.0); pruefe("Wagen faehrt beim Gastgeber weiter", pol.wagen[0].linie != null and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0)
+	# Dem Gejagten bricht das Internet weg: Die Streifen duerfen bei niemandem stehen bleiben
+	var jage := func() -> void: w = p2.wagen[0]; puppe.setze(w.mitte() + w.h * 14.0, w.h, 9.0); await warte(1.0); p2.melden("rot", "Rot", 3); await warte(0.2); p2.teilen._will_t = 0.0; p2._anhalten(p2.wagen[0]); await warte(1.0); p2._neu(p2.Ph.VERFOLGUNG); p2.jagd.beginn()
+	var stand := func() -> String: return "Leitung %d/%d, Phase %d, Wagen %.1f m auseinander" % [pol.teilen.leitung, p2.teilen.leitung, p2.phase, pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte())]
+	await jage.call(); var los: bool = pol.teilen.leitung == 2 and p2.teilen.leitung == 2; k1.ab = true; await warte(3.0); var allein: bool = pol.teilen.leitung == 1 and p2.phase == p2.Ph.VERFOLGUNG; var s1: String = stand.call(); k1.ab = false; await warte(1.5)
+	pruefe("Gejagter 3 s ohne Internet: Gastgeber lenkt, danach geht die Jagd weiter", los and allein and pol.teilen.leitung == 2 and p2.teilen.leitung == 2 and p2.phase == p2.Ph.VERFOLGUNG, s1 + ", danach " + stand.call())
+	k1.ab = true; await warte(0.5); p2._ende(); await warte(3.0); k1.ab = false; await warte(2.0); var q0: Vector2 = pol.wagen[0].mitte()
+	var halt := 0.0; for i in 40: if pol.wagen[0].mitte().distance_to(q0) <= 3.0: await warte(.5); halt += .5                    # an einer Kreuzung darf er auch einmal stehen
+	pruefe("Jagd endet in der Pause: Streifen fahren bei beiden weiter", pol.teilen.leitung == 1 and p2.teilen.leitung == 1 and pol.wagen[0].mitte().distance_to(q0) > 3.0 and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0, stand.call() + ", gefahren %.1f m in %.1f s" % [pol.wagen[0].mitte().distance_to(q0), halt])
+	await jage.call(); k1.ab = true; p2._ende(); await warte(0.4); k1.ab = false; await warte(4.0)
+	pruefe("kurze Pause, Abmeldung verloren", pol.teilen.leitung == 1 and p2.teilen.leitung == 1 and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0, stand.call()); p2.queue_free(); k1.queue_free(); k2.queue_free()
 
 # ================================================================ Der harte Test: legal = nie verfolgt
 func t_legal() -> void:

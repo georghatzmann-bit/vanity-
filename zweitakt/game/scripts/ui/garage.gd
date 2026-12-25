@@ -73,7 +73,10 @@ func zurueck() -> bool:
 	if kunde != "": _kunde_zu(); return true
 	return false
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouseButton: if e.pressed: _maus = true; if raum and raum.einbau_laeuft(): raum.einbau_ende()
+	if e is InputEventMouseButton:
+		if e.pressed:
+			_maus = true
+			if raum and raum.einbau_laeuft(): raum.einbau_ende()
 	elif (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed(): _maus = false
 func fokus_start() -> Control: return _erstes_links()
 func _erstes_links() -> Control:

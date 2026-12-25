@@ -592,7 +592,8 @@ func _quere_denken(f: Fuss) -> void:
 		if f.qs < u - b and not mitten and hin / eile > t0 - (1.5 if x[4] == null else 1.0): f.qhalt = f.qhalt or u - b - f.qs < 1.1; continue      # noch davor: stehen bleiben und vorbeilassen, nicht knapp durchhuschen
 		if hin / eile < t0 - .5: continue
 		if hin / 2.2 < t0 - .35: vz = 2.2; continue                                                 # zuegig weiter
-		if f.qs < u - b: if (u - b - f.qs) / eile < t1: f.qhalt = f.qhalt or u - b - f.qs < 1.1            # davor stehen bleiben, bis er vorbei ist
+		if f.qs < u - b:
+			if (u - b - f.qs) / eile < t1: f.qhalt = f.qhalt or u - b - f.qs < 1.1                      # davor stehen bleiben, bis er vorbei ist
 		elif f.qs - (u - b) < hin: f.qzur = true                                                     # ein, zwei Schritte zurueck
 		else: vz = 2.3
 	f.qz[2] = vz

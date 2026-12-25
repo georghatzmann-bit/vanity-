@@ -1,11 +1,11 @@
 extends RefCounted
 ## MITSPIELER ZU FUSS. Der eigene Spieler schickt zehnmal je Sekunde, wo er laeuft (nur solange er zu Fuss ist), bei den anderen laeuft dieselbe Figur mit derselben Haltung (bike/zufuss_gang.gd).
 ##   Nachricht {t = "fuss", nr, s Zaehler, a 1|0 zu Fuss, x, y, z, g Gier, v m/s, l Luft 0|1, u 1 = liegt am Boden, b Kopf}. Das Ende (a = 0) geht sicher hinaus.
-##   sende(net, dt) je Bild · sauber(d, nr) -> {} | geprueft · an_spieler(eintrag, d) · am Mitfahrer: .fuss.an, .fuss.ort, .fuss.bild(dt)
+##   sende(net, dt) je Bild · sauber(d, nr) -> {} | geprueft · an_spieler(eintrag, d) · am Mitfahrer: .fuss.an, .fuss.ort, .fuss.lauf(dt) Stelle, .fuss.bild(dt) Figur
 const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 static var _t := 0.0; static var _war := false; static var _s := 0
-var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0
+var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0; var _alt := Vector3.ZERO
 static func sende(net: Node, dt: float) -> void:
 	_t -= dt; var f: Node3D = Game.fuss; var da: bool = Game.zu_fuss() and f.zustand != f.Z.STEIGT_AB and f.zustand != f.Z.STEIGT_AUF; if not da and not _war or da and _t > 0.0: return
 	_t = .1; _s += 1; var d := {t = "fuss", nr = net.ich, s = _s, a = 1 if da else 0}; _war = da
@@ -27,15 +27,19 @@ func _nachricht(d: Dictionary) -> void:
 	if int(d.s) <= _nr and _nr - int(d.s) < 100000: return
 	_nr = int(d.s); _alter = 0.0
 	if int(d.a) == 0: _ende(); return
-	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; if not an: an = true; ort = _ziel; _vz = 0.0
+	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; if not an: an = true; ort = _ziel; _alt = ort; _vz = 0.0
 func _ende() -> void:
 	an = false; if gang.r != null and is_instance_valid(gang.r) and not gang.r.get("_puppe"): gang.aus()
 	gang.r = null
+## Wo er ist, auch wenn ihn gerade niemand sieht oder das Modell noch laedt (Karte, Spielmodi, Polizei und Autos fragen danach). Ist seine Leitung weg, bleibt er stehen, wo er war
+func lauf(dt: float) -> void:
+	if not an: return
+	_alter += dt; if _alter > 6.0 and not (_m != null and _m.fehlt): _ende(); return
+	_alt = ort; var z := _ziel + Basis(Vector3.UP, _gier) * Vector3.FORWARD * _v * minf(_alter, .22); ort = z if ort.distance_to(z) > 6.0 else ort.lerp(z, 1.0 - exp(-dt * 10.0))
 func bild(dt: float) -> void:
 	if not an or _m == null or not is_instance_valid(_m.n) or not is_instance_valid(_m.n.get("rider")): return
-	_alter += dt; if _alter > 6.0: _ende(); return
 	var r: Node3D = _m.n.rider; if r.get("skel") == null: return
-	var alt := ort; var z := _ziel + Basis(Vector3.UP, _gier) * Vector3.FORWARD * _v * minf(_alter, .22); ort = z if ort.distance_to(z) > 6.0 else ort.lerp(z, 1.0 - exp(-dt * 10.0))
+	var alt := _alt
 	if _liegt:
 		if not r.get("_puppe"): r.ragdoll(true, Basis(Vector3.UP, _gier) * Vector3.FORWARD * 1.5 + Vector3.UP * 1.3)
 		return
@@ -43,4 +47,3 @@ func bild(dt: float) -> void:
 	elif gang.r != r or r.get("gang") != gang: gang.an(r, ort, _gier)
 	gang.gier = lerp_angle(gang.gier, _gier, 1.0 - exp(-dt * 11.0)); var w := ort - alt; w.y = 0.0; _vz = lerpf(_vz, clampf(w.length() / maxf(dt, .001), 0.0, 6.5), 1.0 - exp(-dt * 12.0)); _lt = _lt + dt if _luft else 0.0
 	gang.ort = ort; gang.v = _vz if _vz > .06 else 0.0; gang.luft = _lt + .12 if _luft else 0.0; gang.hocke = 0.0; gang.blick = Vector2(_kopf, 0); gang.bild(dt)
-	var s: Variant = _m.get("_schild"); if is_instance_valid(s): s.global_position = ort + Vector3.UP * 2.05

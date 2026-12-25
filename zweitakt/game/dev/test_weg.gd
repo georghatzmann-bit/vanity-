@@ -23,8 +23,9 @@ func _run() -> void:
 			"warm": n.vorwaermen(d.code); await create_timer(1.5).timeout
 			"mit": e.ok = await n.join(d.code); e.ms = Time.get_ticks_msec() - anf; e.art = n.weg.art; e.proto = n.weg.protokoll.duplicate(); e.ziele = n.weg._ziele; e.eigen = n.weg.kandidaten(1, n.weg.mess); if e.ok: await create_timer(.8).timeout; e.leute = n.players.size(); e.ping = n.ping()
 			"weg": n.leave()
+			"verbraucht": n.weg.Vermittler._heute = {tag = int(Time.get_unix_time_from_system() / 86400.0), n = n.weg.Vermittler.AM_TAG}          # als waeren heute schon alle Nachrichten hinausgegangen
 			"da": e.da = await n.runde_da(d.code)
-			"stand": e.leute = n.players.values().map(func(x: Dictionary) -> String: return x.name); e.online = n.online; e.gastgeber = n.gastgeber; e.wirt = n.wirt; e.da = n.players.values().filter(func(x: Dictionary) -> bool: return not x.fehlt).size(); e.internet = n.internet; e.grund = n.grund; e.ping = n.ping(); e.router = n.weg.mess.router; e.klopfe = n.weg._klopfe.size(); e.bruecken = n.weg._bruecken.size(); e.code = n.my_code(); e.mess = n.weg.mess; e.host = n.weg.protokoll.duplicate()
+			"stand": e.leute = n.players.values().map(func(x: Dictionary) -> String: return x.name); e.online = n.online; e.gastgeber = n.gastgeber; e.wirt = n.wirt; e.da = n.players.values().filter(func(x: Dictionary) -> bool: return not x.fehlt).size(); e.internet = n.internet; e.grund = n.grund; e.ping = n.ping(); e.router = n.weg.mess.router; e.klopfe = n.weg._klopfe.size(); e.bruecken = n.weg._bruecken.size(); e.code = n.my_code(); e.mess = n.weg.mess; e.host = n.weg.protokoll.duplicate(); e.status = n.status; e.umzug = n.umzug.protokoll.map(func(q: Array) -> Array: return [Time.get_ticks_msec() - q[0], q[1]]); e.dienste = n.weg.treff.stand() if n.weg.treff else {}; e.ntfy = n.weg.Vermittler._heute.n
 			"aus": antworte({}, pfad); break
 		e.zeit = Time.get_ticks_msec() - anf; e.meld = meld.duplicate(); e.schritte = schritte.duplicate(); e.rat = n.rat(); antworte(e, pfad)
 	n.leave(); n.free(); quit()

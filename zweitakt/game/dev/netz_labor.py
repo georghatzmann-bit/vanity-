@@ -73,7 +73,7 @@ while True:
 '''
 def dienste():
     p = sp.Popen(['ip', 'netns', 'exec', 'zt_netz', sys.executable, '-c', LEITUNG, ARG.get('laufzeit', '15'), ARG.get('verlust', '0'), ARG.get('schwank', '2')], stdout=sp.PIPE, text=True); p.stdout.readline(); proz.append(p)
-    p = sp.Popen(['ip', 'netns', 'exec', 'zt_dienst', sys.executable, GAME + '/dev/netz_dienste_nachbau.py', '203.0.113.1,203.0.113.2,203.0.113.3' + (',2001:db8:ffff::1' if V6 else '')] + ['--%s=%s' % (x, ARG[x]) for x in ('ohne', 'traege') if x in ARG], stdout=sp.PIPE, text=True); p.stdout.readline(); proz.append(p)
+    p = sp.Popen(['ip', 'netns', 'exec', 'zt_dienst', sys.executable, GAME + '/dev/netz_dienste_nachbau.py', '203.0.113.1,203.0.113.2,203.0.113.3' + (',2001:db8:ffff::1' if V6 else '')] + ['--%s=%s' % (x, ARG[x]) for x in ('ohne', 'traege', 'spaet') if x in ARG], stdout=sp.PIPE, text=True); p.stdout.readline(); proz.append(p)
 class Rechner:
     def __init__(s, n, netz=None, fps=60):
         s.n = n; s.netz = netz or n; d = LAB + '/daten_' + n; u = d + '/godot/app_userdata/ZWEITAKT- HEIMSHEIM'; os.makedirs(u, exist_ok=True)

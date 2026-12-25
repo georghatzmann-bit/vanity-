@@ -20,11 +20,13 @@ const OFFEN_HALTEN := 15.0
 const Upnp := preload("res://scripts/net/upnp.gd")
 const ZEIT := 17000                          ## spaetestens dann gibt es eine Antwort
 const SATZ_WEG := "Unter diesem Code läuft gerade keine Runde. Stimmt der Code noch?"
+const SATZ_STUMM := "Dein Freund antwortet nicht. Läuft die Runde noch?"          ## sein Zettel haengt noch, aber dort ist niemand (abgestuerzt, Rechner aus)
 const SATZ_ENDE := "Diese Runde ist schon zu Ende."
 const SATZ_NETZ := "Dein Rechner ist gerade nicht im Internet. Versuch es gleich noch einmal."
 const SATZ_TREFF := "Der Dienst, über den ihr euch findet, antwortet gerade nicht. Versuch es gleich noch einmal."
 const SATZ_SPERRE := "Von hier aus komme ich gerade nicht zu deinem Freund durch. Mit dem Hotspot vom Handy klappt es meistens."
 const SATZ_SPERRE_WIRT := "Zu deinem Freund komme ich gerade nicht durch. Nimmt er den Hotspot vom Handy, klappt es meistens."
+## auch fuer zwei, die von aussen dieselbe Adresse haben und sich doch nicht erreichen (derselbe Anbieter-Router, Gaeste-WLAN): Tauschen hilft da nicht, ein Dritter schon
 const SATZ_STRENG := "Euch beide bekomme ich gerade nicht zusammen. Macht ein dritter Freund die Runde auf, klappt es."
 const SATZ_NIX := "Der Weg zu deinem Freund ist gerade zu. Lass ihn bei dir mitfahren: Mach du die Runde auf."
 var net: Node
@@ -39,6 +41,7 @@ var _post: Array = []; var _vor := {}; var _anf := 0; var _anteil := 0.0; var _h
 
 func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS
 func _exit_tree() -> void:
+	if net.online and _bruecken.size(): net.leave(); OS.delay_msec(250)          # Spiel wird geschlossen: Der Abschied soll noch ueber die Bruecken hinaus
 	schluss(); _vor_weg(); for v: Vermittler in _alt: v.warte_ende()
 	for b: Bruecke in _bruecken: b.warte_ende()
 	_freigabe_zu(); for f: Upnp in _alt_frei: f.ende()
@@ -95,17 +98,19 @@ func oeffne(c := "", port := 24555) -> Dictionary:
 		return {peer = e, port = p, code = code}
 	return {peer = null, port = 0, code = ""}
 func auf(c: String) -> void:
-	schluss(); code = c; _anf = Time.get_ticks_msec(); _auf_ms = _anf; _lauf = Crypto.new().generate_random_bytes(4).hex_encode(); _upnp = ""; _halten = OFFEN_HALTEN; _frisch = 21600.0; _still_t = 0.0; _miss_n = 0; _tot_t = 0.0; _treff_auf(true); if int(mess.da) == 0: _neu_t = .3; _aushang.call_deferred()
+	schluss(); code = c; _anf = Time.get_ticks_msec(); _auf_ms = _anf; _lauf = Crypto.new().generate_random_bytes(4).hex_encode(); _upnp = ""; _halten = OFFEN_HALTEN; _frisch = 21600.0; _still_t = 0.0; _miss_n = 0; _tot_t = 0.0; _treff_auf(true); _aushang.call_deferred()
+	if int(mess.da) == 0: _neu_t = .3
 func _treff_auf(wirt: bool) -> void:
-	treff = Vermittler.new(); treff.nachricht.connect(_vom_treff.bind(treff)); treff.netz_neu.connect(func() -> void: if _neu_t < 0.0: _neu_t = 1.5); treff.oeffne(code, wirt)
+	treff = Vermittler.new(); treff.nachricht.connect(_vom_treff.bind(treff)); treff.netz_neu.connect(func() -> void: if _neu_t < 0.0: _neu_t = 1.5); if wirt: treff.uebernommen.connect(net.umzug.nachsehen)
+	treff.oeffne(code, wirt)
 func upnp(ip: String) -> void: if ip != _upnp: _upnp = ip; _aushang()
-func _zettel() -> Dictionary: return {a = "wirt", lauf = _lauf, v = Paket.PROTO, name = str(net.runde.name), wer = net._name(), n = net.players.values().filter(func(q: Dictionary) -> bool: return not q.get("fehlt", false)).size(), max = int(net.runde.max), r = mess.router if mess.da > 0 else ("zu" if _miss_n >= 2 else "?"), k = kandidaten(net._port, mess, _upnp)}
+func _zettel() -> Dictionary: var u: Dictionary = net.umzug.ausweis_wirt(_lauf); return {a = "wirt", lauf = _lauf, v = Paket.PROTO, name = str(net.runde.name), wer = net._name(), wnr = u.nr, amt = u.amt, n = u.n, max = int(net.runde.max), r = mess.router if mess.da > 0 else ("zu" if _miss_n >= 2 else "?"), k = kandidaten(net._port, mess, _upnp)}
 func _aushang() -> void:
 	if not treff or not net.online or not net.gastgeber: return
 	treff.sende(_zettel()); for id: String in _klopfe: var q: Dictionary = _klopfe[id]; var z := _zettel(); z.fuer = id; q.bis = maxi(q.bis, Time.get_ticks_msec() + 6000); treff.sende(z, q.von, q.woher)          # wer gerade anklopft, erfaehrt die neue Adresse sofort
 func schluss() -> void:
 	if treff: treff.zu({a = "wirt", zu = true, lauf = _lauf} if treff.wirt else {}); treff.nachricht.disconnect(treff.nachricht.get_connections()[0].callable); _alt.append(treff); treff = null
-	for b: Bruecke in _bruecken: if not b.hilft: b.stopp()          # wer fuer andere weiterleitet, tut das auch noch, wenn er selbst die Runde verlaesst (endet von allein)
+	for b: Bruecke in _bruecken: if not b.hilft: b.stopp(900)          # wer fuer andere weiterleitet, tut das auch noch, wenn er selbst die Runde verlaesst (endet von allein)
 	for q: Dictionary in _klopfe.values(): _viele_zu(q)
 	_klopfe.clear(); _gesehen.clear(); _helfer.clear(); art = ""; _neu_t = -1.0; code = ""
 func _viele_zu(q: Dictionary) -> void: for u: PacketPeerUDP in q.get("viele", []): u.close()
@@ -115,9 +120,13 @@ func _vom_treff(d: Dictionary, woher: int, wer: Vermittler) -> void:
 	if not treff.wirt: _post.append(d); return
 	if not net.online or not d.get("id") is String or not d.a in ["gast", "frage"]: return
 	var id := (d.id as String).left(16); var s := "%s:%d" % [id, int(Paket.zahl(d, "nr", 0, 99, 0))]; if _gesehen.has(s) or _je_min > 60: return
+	if d.get("w") is Dictionary and str(d.w.get("lauf", "")) == _lauf: return                          # meine eigene Frage nach einem zweiten Gastgeber
+	if treff.stumm(woher): return
 	_gesehen[s] = true; _je_min += 1; var z := _zettel(); z.fuer = id; z.nr = int(Paket.zahl(d, "nr", 0, 99, 0)); var von := str(d.get("_von", ""))
-	if d.a == "frage": treff.sende(z, von, woher); return
-	if d.get("will") == "aus": net._kam_nicht(Paket.name_(d.get("name")), str(d.get("r", ""))); _klopfe_weg(id); return
+	if d.a == "frage":
+		treff.sende(z, von, woher); if d.get("w") is Dictionary: net.umzug.zweiter(d.w)
+		return
+	if d.get("will") == "aus": net._kam_nicht(Paket.name_(d.get("name")), "gleich" if d.get("gleich") == true else str(d.get("r", ""))); _klopfe_weg(id); return
 	var k := pruefe_k(d.get("k")); var q: Dictionary = _klopfe.get(id, {}); var neu := q.is_empty(); q.k = k if k.size() or neu else q.k; q.r = str(d.get("r", "")); q.losung = Vermittler.losung(treff.k, id); q.bis = Time.get_ticks_msec() + 9000; q.naechst = 0; q.anf = Time.get_ticks_msec(); q.von = von; q.woher = woher; _klopfe[id] = q
 	match str(d.get("will", "")):
 		"streu": var o := _oeffentlich(k); if o.size(): q.streu = Bruecke.streu_neu(o[1], o[2])                          # der Gast hat viele Anschluesse offen, wir versuchen viele Nummern
@@ -150,7 +159,8 @@ func _process(dt: float) -> void:
 	_tot_t = _tot_t + dt if not da and bool(s.tot) else 0.0
 	if da: net.internet = "ja"; net.grund = ""
 	elif _tot_t > 3.0: net.internet = "nein"; net.grund = "treffpunkt"
-	if net.internet != alt and net.internet != "": net._internet_da()
+	if net.internet != alt and net.internet != "":
+		net._internet_da(); if alt == "nein": net.umzug.nachsehen()          # mein Internet war weg: vielleicht fahren die anderen schon woanders
 ## Der Netz-Faden (leitung.gd) benutzt denselben Anschluss: vorher sperren
 func _sperre() -> Mutex: var l: Variant = net.get("_leitung"); var m: Variant = l.get("sperre") if l is Object else null; return m if m is Mutex else null
 ## [ip, port] der Gegenstelle oder []
@@ -251,6 +261,16 @@ func runde_da(c: String) -> Dictionary:
 		for d: Dictionary in da: if d.get("fuer") == id: e = {name = Paket.wort(d, "name", 24), wer = Paket.name_(d.get("wer")), n = int(Paket.zahl(d, "n", 1, 16, 1)), max = int(Paket.zahl(d, "max", 1, 16, 8)), passt = int(Paket.zahl(d, "v", 0, 99999, 0)) == Paket.PROTO}
 	v.zu(); _alt.append(v); return e
 
+## Fuehrt noch jemand unter demselben Code eine Runde? w = meine Angaben (umzug.gd), der andere erfaehrt sie mit derselben Frage. -> [war ein Dienst da, {nr, amt, n, lauf} oder {}]
+func zweiter(w: Dictionary) -> Array:
+	var ich := _lauf; var v := Vermittler.new(); var da := []; v.nachricht.connect(func(d: Dictionary, _w: int) -> void: da.append(d)); v.oeffne(code, false); var id := Crypto.new().generate_random_bytes(6).hex_encode(); v.sende({a = "frage", id = id, nr = 1, w = w}); var bis := Time.get_ticks_msec() + 4000; var e := {}; var offen := false
+	while Time.get_ticks_msec() < bis and e.is_empty() and is_inside_tree():
+		await get_tree().process_frame; offen = offen or int(v.stand().offen) > 0
+		for d: Dictionary in da: if d.get("fuer") == id and str(d.get("lauf", "")) != ich and d.get("zu") != true: e = {nr = d.get("wnr"), amt = d.get("amt"), n = d.get("n"), lauf = d.get("lauf")}
+	v.zu(); _alt.append(v); return [offen, e]
+
+var meide := ""                              ## Lauf eines Gastgebers, der sich verabschiedet hat: sein Zettel haengt noch, fuehrt aber ins Leere
+var _war_lauf := ""; var _z_lauf := ""; var _lebt := false          ## _lebt = der Gastgeber hat mir selbst geantwortet, nicht nur sein Zettel haengt da
 var _udp: PacketPeerUDP; var _tor := 0; var _id := ""; var _nr := 0; var _ziele := []; var _wirt := {}; var _treffer := {}; var _erst := 0; var _antwort_t := 0; var _frage_t := 0; var _ueber: Variant = null; var _g := 0; var _satz := ""; var _klopf_t := 0; var _spreu := {}; var _ueber_viele := false; var _spaet := false; var _stun_t := 0; var _z_ich := []; var _z_er: Variant = null
 func _ms() -> int: return Time.get_ticks_msec()
 func _vorbei(g: int) -> bool: return g != _g or not is_inside_tree()
@@ -270,15 +290,18 @@ func _udp_auf() -> bool:
 	_tor = _udp.get_local_port(); return true
 func _fertig(g: int, satz: String, peer: ENetMultiplayerPeer = null, a := "") -> Dictionary:
 	if g == _g and (peer == null or _frei == ""): _freigabe_zu()          # kam er ueber die Freigabe herein, bleibt sie, bis die Runde verlassen wird
+	if g == _g and peer: _war_lauf = str(_wirt.get("lauf", ""))
 	if g == _g: _udp_zu(); schluss(); art = a
 	elif peer: peer.close(); peer = null
 	_notiz("drin: " + a if peer else "nein: " + satz); return {peer = peer, art = a, satz = satz}
-func _frag(will := "") -> void: _nr += 1; _frage_t = _ms(); treff.sende({a = "gast", id = _id, nr = _nr, v = Paket.PROTO, r = mess.router if int(mess.da) > 0 else "zu", k = kandidaten(_tor, mess, _frei), will = will, mu = _z_ich, name = net._name()})
+## Von aussen dieselbe Adresse wie der Gastgeber
+func _gleiche_adresse() -> bool: var o := _oeffentlich(_ziele); return (mess.v4 as Array).size() > 0 and o.size() > 0 and o[1] == mess.v4[0]
+func _frag(will := "") -> void: _nr += 1; _frage_t = _ms(); treff.sende({a = "gast", id = _id, nr = _nr, v = Paket.PROTO, r = mess.router if int(mess.da) > 0 else "zu", k = kandidaten(_tor, mess, _frei), will = will, mu = _z_ich, name = net._name(), gleich = will == "aus" and _gleiche_adresse()})
 ## Post vom Treffpunkt. Der Zettel des Gastgebers kommt oft schon vor seiner Antwort: dann wird gleich angeklopft
 func _lies_post() -> void:
 	while _post.size():
 		var d: Dictionary = _post.pop_front(); if d.get("a") != "wirt": continue
-		var fuer := str(d.get("fuer", "")); var live := fuer == _id
+		var fuer := str(d.get("fuer", "")); var live := fuer == _id; var la := str(d.get("lauf", "")); if la != "" and (la == meide or la == _lauf): continue          # der alte Zettel, oder mein eigener von vorhin
 		if d.get("zu") == true:
 			if _antwort_t == 0: _satz = SATZ_ENDE
 			continue
@@ -288,10 +311,11 @@ func _lies_post() -> void:
 		if live and d.has("mu"): _z_er = Stun.pruefe_muster(d.mu)
 		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _satz = "Ihr habt verschiedene Spielversionen. Ladet euch beide die neueste."; continue
 		_satz = ""; if _antwort_t > 0 and not live: continue
+		if not live and la != _z_lauf: _z_lauf = la; if _still and _nr > 0 and _nr < 5 and la != _war_lauf: _frag()          # ein neuer Gastgeber hat gerade aufgemacht: gleich fragen, nicht erst beim naechsten Mal
 		if _wirt.get("r") == "?" and str(d.get("r")) != "?": _spaet = true
 		_wirt = d; var k := pruefe_k(d.get("k")); if k.size(): _ziele = k; _klopf_t = 0
 		if live:
-			if int(Paket.zahl(d, "n", 1, 99, 1)) >= int(Paket.zahl(d, "max", 1, 99, 8)): _satz = "Die Runde ist voll."
+			_lebt = true; if int(Paket.zahl(d, "n", 1, 99, 1)) >= int(Paket.zahl(d, "max", 1, 99, 8)): _satz = "Die Runde ist voll."
 			if _antwort_t == 0: _antwort_t = _ms(); _notiz("Antwort vom Gastgeber"); _schritt("Runde gefunden. Verbinde", .4)
 ## Anklopfen und hoeren, wer antwortet
 func _klopfen(t: int, dt: float) -> void:
@@ -314,7 +338,7 @@ func _spaete_messung(b: PackedByteArray) -> void:
 ## Der beste Weg, der geantwortet hat. Kurz warten, wenn noch ein besserer kommen kann
 func _bester(t: int) -> Array:
 	if _treffer.is_empty(): return []
-	var l: Array = _treffer.values(); l.sort_custom(func(a: Array, b: Array) -> bool: return RANG[a[0]] < RANG[b[0]]); var o := _oeffentlich(_ziele); var haus: bool = (mess.v4 as Array).size() > 0 and o.size() > 0 and o[1] == mess.v4[0]; var sechs: bool = (mess.v6 as Array).size() > 0 and _ziele.any(func(q: Array) -> bool: return q[0] == "ipv6")
+	var l: Array = _treffer.values(); l.sort_custom(func(a: Array, b: Array) -> bool: return RANG[a[0]] < RANG[b[0]]); var haus := _gleiche_adresse(); var sechs: bool = (mess.v6 as Array).size() > 0 and _ziele.any(func(q: Array) -> bool: return q[0] == "ipv6")
 	var w := 0; if l[0][0] != "wlan" and haus: w = 220
 	elif l[0][0] in ["direkt", "vpn"] and (sechs or l[0][0] == "vpn"): w = 200
 	return l[0] if t - _erst >= w else []
@@ -378,7 +402,7 @@ func _zaehl_gast(g: int, o: Array) -> Array:
 	return e
 ## still = ohne Rueckmeldung (Wiederverbinden im Hintergrund). Fasst Runde, Mitspieler und Meldungen nicht an
 func verbinde(c: String, still := false) -> Dictionary:
-	abbruch(); _still = still; var g := _g; code = c; _anf = _ms(); protokoll = []; _anteil = 0.0; _post = []; _ziele = []; _wirt = {}; _treffer = {}; _erst = 0; _antwort_t = 0; _nr = 0; _ueber = null; _ueber_viele = false; _spaet = false; _satz = ""; _spreu = {}; _tor = 0; _z_ich = []; _z_er = null; mess = {v4 = [], v6 = [], router = "", da = 0}; _id = Crypto.new().generate_random_bytes(6).hex_encode(); _schritt("Suche die Runde", .05)
+	abbruch(); _still = still; var g := _g; code = c; _anf = _ms(); protokoll = []; _anteil = 0.0; _post = []; _ziele = []; _wirt = {}; _treffer = {}; _erst = 0; _antwort_t = 0; _nr = 0; _ueber = null; _ueber_viele = false; _spaet = false; _satz = ""; _spreu = {}; _tor = 0; _z_ich = []; _z_er = null; mess = {v4 = [], v6 = [], router = "", da = 0}; _id = Crypto.new().generate_random_bytes(6).hex_encode(); _z_lauf = ""; _lebt = false; _schritt("Suche die Runde", .05); if not still: meide = ""
 	# 1. Eigene Adresse und Treffpunkt gleichzeitig. Vorgewaermtes wird uebernommen
 	var v := _vor; _vor = {}; var gemessen := false
 	if v.size():
@@ -390,18 +414,18 @@ func verbinde(c: String, still := false) -> Dictionary:
 		if _ms() - int(v.mt) < 20000 and int(v.mess.da) > 0: mess = v.mess; gemessen = true
 	if not _udp_auf(): return _fertig(g, "Das Netz an deinem Rechner antwortet nicht. Starte das Spiel neu.")
 	if treff == null: _treff_auf(false)
-	var lan: Node = net._lan; if lan: lan.suche(true)
+	var lan: Node = net._lan; if lan: lan.frisch()
 	if not gemessen: mess = await Stun.messen(_udp, .8)
 	if _vorbei(g): return _fertig(g, "")
 	_notiz("Adresse gemessen (%d Antworten, Router %s%s)" % [mess.da, mess.router if mess.router != "" else "?", ", vorgewaermt" if gemessen else ""]); _frag(); _schritt("Suche die Runde", .15)
 	# 2. Anklopfen, dann der Reihe nach die anderen Wege
-	var alt := Time.get_ticks_usec(); var stufe := 0; var stufe_t := 0; var warte := 0; var tot := {}; var auf_t := 0; var echt := false; var peer: ENetMultiplayerPeer = null; var zweites := false
+	var alt := Time.get_ticks_usec(); var stufe := 0; var stufe_t := 0; var warte := 0; var tot := {}; var auf_t := 0; var peer: ENetMultiplayerPeer = null; var zweites := false
 	while _ms() - _anf < ZEIT:
 		await get_tree().process_frame; if _vorbei(g): return _fertig(g, "")
-		var t := _ms(); var us := Time.get_ticks_usec(); var dt := (us - alt) * 1e-6; alt = us; _lies_post(); echt = echt or _antwort_t > 0
+		var t := _ms(); var us := Time.get_ticks_usec(); var dt := (us - alt) * 1e-6; alt = us; _lies_post()
 		if _satz == SATZ_ENDE and t - _anf < 1500: pass
 		elif _satz != "": return _fertig(g, _satz)
-		_klopfen(t, dt); if lan: for q: Dictionary in lan.spiele(): if q.netz == Code.zeige(c) and q.passt: _treffer["%s|%d" % [q.ip, q.port]] = ["wlan", q.ip, q.port]; _erst = t if _erst == 0 else _erst
+		_klopfen(t, dt); if lan: for q: Dictionary in lan.spiele(): if q.netz == Code.zeige(c) and q.passt and int(q.t) >= _anf: _treffer["%s|%d" % [q.ip, q.port]] = ["wlan", q.ip, q.port]; _erst = t if _erst == 0 else _erst
 		for s: String in tot: _treffer.erase(s)
 		var b := _bester(t)
 		if b.size():
@@ -412,8 +436,10 @@ func verbinde(c: String, still := false) -> Dictionary:
 			var st := treff.stand(); if int(st.offen) == Vermittler.dienste().treff.size() and auf_t == 0: auf_t = t
 			if st.tot and t - _anf > 2500: return _fertig(g, SATZ_TREFF if int(mess.da) > 0 else SATZ_NETZ)
 			if _wirt.is_empty() and (st.leer and t - _anf > 2500 or auf_t > 0 and t - auf_t > 3000 or t - _anf > 9000): return _fertig(g, SATZ_WEG)
-			if t - _frage_t > 2500 and _nr < 3: _frag()
-			if _wirt.size() and t - _anf > 5000: _antwort_t = t                                          # Zettel da, Antwort nicht: trotzdem versuchen
+			if t - _frage_t > 2500 and _nr < (2 if still else 3): _frag()                                # beim Suchen im Hintergrund sparsam: der Dienst erlaubt nur wenige Nachrichten am Tag
+			if _wirt.size() and t - _anf > 5000:
+				if still or st.leer: return _fertig(g, SATZ_STUMM)                                                        # sein Zettel haengt noch, aber am Treffpunkt ist niemand mehr. Beim Wiederkommen lieber gleich neu fragen: Vielleicht macht gerade ein anderer auf
+				_antwort_t = t                                                                              # Zettel da, Antwort nicht: trotzdem versuchen
 			continue
 		var seit := t - maxi(_antwort_t, stufe_t); var ich: bool = mess.router == "streng"; var er: bool = _wirt.get("r") == "streng"; var o := _oeffentlich(_ziele)
 		if _spaet: _spaet = false; if stufe < 2: stufe = 0; stufe_t = t; tot = {}; continue          # der Gastgeber kennt seine Adresse erst jetzt: von vorn
@@ -457,5 +483,5 @@ func verbinde(c: String, still := false) -> Dictionary:
 				zweites = true; _notiz("Zweiter Durchgang"); _schritt("Noch ein Versuch", .75); _udp_zu(); _tor = 0 if _frei == "" else _tor; if not _udp_auf(): break          # die Freigabe gilt nur fuer diesen einen Anschluss
 				var m2: Dictionary = await Stun.messen(_udp, 1.2); if _vorbei(g): return _fertig(g, "")
 				mess = m2; _treffer = {}; tot = {}; _erst = 0; _spreu = {}; _ueber = null; _ueber_viele = false; _klopf_t = 0; _frag(); stufe = 0; stufe_t = _ms(); alt = Time.get_ticks_usec()
-	if not echt: return _fertig(g, "Dein Freund antwortet nicht. Läuft die Runde noch?")
-	_frag("aus"); return _fertig(g, SATZ_SPERRE if int(mess.da) == 0 else (SATZ_SPERRE_WIRT if _wirt.get("r") in ["zu", "?"] else (SATZ_STRENG if mess.router == "streng" and _wirt.get("r") == "streng" else SATZ_NIX)))
+	if not _lebt: return _fertig(g, SATZ_STUMM)
+	_frag("aus"); return _fertig(g, SATZ_SPERRE if int(mess.da) == 0 else (SATZ_SPERRE_WIRT if _wirt.get("r") in ["zu", "?"] else (SATZ_STRENG if mess.router == "streng" and _wirt.get("r") == "streng" or _gleiche_adresse() else SATZ_NIX)))

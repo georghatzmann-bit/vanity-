@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pruefstand fuer den Mehrspieler (ohne Grafik, mehrere Prozesse). Aufruf:
 ##   cd game && godot --headless --path . --script res://dev/test_netz.gd -- [--only=code,paket,fahrt,...] [--dauer=60] [--laut]
-## Teile: code paket serie puffer verteiler fahrt regeln modi abbrecher wieder umzug abbruch version muell voll lan ende      Der Test startet selbst zwei weitere Godot-Prozesse als Mitspieler.
+## Teile: code paket serie puffer verteiler fern fahrt regeln modi abbrecher wieder umzug abbruch version muell zwei eilig voll lan ende      Der Test startet selbst zwei weitere Godot-Prozesse als Mitspieler.
 ## dauer: --only=dauer --minuten=10 [--tor=25575]   langer Lauf zu dritt, alle 8 s eine andere Regel. --tor = Fahrer2 kommt ueber einen anderen Port herein (dort kann eine kuenstlich schlechte Leitung stehen)
 ## puffer: schlechte Leitungen mit gerechneter Uhr (netz_leitung.gd), unabhaengig von der Last des Rechners
 const Code := preload("res://scripts/net/code.gd")
@@ -22,7 +22,7 @@ func _run() -> void:
 	physics_frame.connect(fahre)                                                                   # im Physiktakt, genau wie das echte Moped
 	ordner = args.get("ordner", OS.get_user_data_dir() + "/netztest"); DirAccess.make_dir_recursive_absolute(ordner)
 	if args.has("rolle"): await call("_" + args.rolle); quit(0); return
-	for t: String in (Array(str(args.only).split(",")) if args.has("only") else ["code", "paket", "serie", "puffer", "verteiler", "fahrt", "regeln", "modi", "abbrecher", "abbruch", "wieder", "umzug", "version", "muell", "voll", "lan", "ende"]): var z := Time.get_ticks_msec(); print("\n== ", t); await call("t_" + t); print("   (%d ms)" % (Time.get_ticks_msec() - z))
+	for t: String in (Array(str(args.only).split(",")) if args.has("only") else ["code", "paket", "serie", "puffer", "verteiler", "fern", "fahrt", "regeln", "modi", "abbrecher", "abbruch", "wieder", "umzug", "version", "muell", "zwei", "eilig", "voll", "lan", "ende"]): var z := Time.get_ticks_msec(); print("\n== ", t); await call("t_" + t); print("   (%d ms)" % (Time.get_ticks_msec() - z))
 	n.leave(); for k: int in kinder: if OS.is_process_running(k): OS.kill(k)
 	for f in DirAccess.get_files_at(ordner): DirAccess.remove_absolute(ordner + "/" + f)
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -161,6 +161,14 @@ func t_verteiler() -> void:
 		var pl: Dictionary = V.plan(z[1], leute, 1); var l: float = V.last(pl); var h := {}; for q: int in pl: for nr: int in pl[q]: h[pl[q][nr]] = int(h.get(pl[q][nr], 0)) + 1
 		ok("Gastgeber mit 7 Gaesten, " + z[0], l < 100000.0 and pl.size() == 7 and pl.values().all(func(w: Dictionary) -> bool: return w.size() == 7), "%.0f kbit/s hoch, Abstaende %s" % [l * .008, str(h)])
 	var zwei: Dictionary = V.plan({1: Vector3.ZERO, 2: Vector3(9, 0, 0)}, {5: 2}, 1); ok("zu zweit nebeneinander: jedes Paket", zwei[5][1] == 33 and V.takt(Vector3.ZERO, {1: Vector3.ZERO, 2: Vector3(9, 0, 0)}, 1) == 33.0)
+## Ein Freund steigt ab und geht weit weg von seinem Moped (oder die Polizei nimmt es mit): Er selbst bleibt zu sehen, sein Name und sein Ort gehoeren zu ihm und nicht zum Moped
+func t_fern() -> void:
+	var F: GDScript = load("res://scripts/net/mitfuss.gd"); var m: Node3D = load("res://scripts/net/mitfahrer.gd").new(); root.add_child(m); m.setup(2, "Freund", Color.RED, g.stock_config("s51")); var kam := Camera3D.new(); root.add_child(kam); kam.make_current(); var st: RefCounted = Zustand.new(); var a := Vector3(300, 500, 1000); var e := {knoten = m}; var s := 0
+	for z: Array in [[0.0, 5.0], [145.0, 5.0], [470.0, 5.0], [900.0, 5.0], [900.0, 200.0], [900.0, 600.0]]:                  # Meter vom Moped, Meter von mir
+		var q := a + Vector3(0, 0, -z[0]); kam.global_position = q + Vector3(0, 1.7, -z[1]); st.transform = Transform3D(Basis(), a)
+		for i in 25: s += 1; m.paket(Paket.entpacke(Paket.packe(st, {}, Time.get_ticks_msec()))); F.an_spieler(e, F.sauber({t = "fuss", nr = 2, s = s, a = 1, x = q.x, y = q.y, z = q.z, g = 0.0, v = 0.0, l = 0, u = 0, b = 0.0}, 2)); await create_timer(.04).timeout
+		ok("%d m vom Moped, %d m von mir" % z, m.visible == (z[1] < 450.0) and m._schild.visible == (z[1] < 140.0) and (not m._schild.visible or m._schild.global_position.distance_to(q) < 3.0) and m.ort().distance_to(q) < 1.0, "zu sehen %s, Name %s, Ort %.1f m daneben" % [m.visible, m._schild.visible, m.ort().distance_to(q)])
+	kam.global_position = m.ort() + Vector3(0, 1.7, 5); m.wartet(true); await bis(7.0); ok("Leitung weg: Er bleibt stehen, wo er war", m.fuss.an and m.visible and m.ort().distance_to(a) > 890.0); m.wartet(false); await bis(1.0); ok("ohne Nachricht sitzt er wieder am Moped", not m.fuss.an and m.ort().distance_to(a) < 1.0); m.queue_free(); kam.queue_free()
 func t_fahrt() -> void:
 	ok("Spiel offen", oeffne(), n.my_code()); ok("zu dritt", await zu_dritt(), str(n.players.values().map(func(x: Dictionary) -> String: return x.name))); if n.players.size() < 3: return
 	g.state.hour = 22.5; ev.weather_changed.emit("klar"); g.state.weather = "regen"; n._welt_t = 0.0; ok("Moped von Fahrer2", n.players.values().any(func(x: Dictionary) -> bool: return x.cfg.bike == "schwalbe")); var dauer := float(args.get("dauer", "60")); var b0: int = n.bilanz.bytes_raus; await bis(3.0)
@@ -182,7 +190,7 @@ func t_regeln() -> void:
 	n.setze_runde_("max", 3); await bis(.6); e2 = await roh(func(c: ENetMultiplayerPeer, i: int) -> void: if i == 0: c.put_packet(Paket.text({t = "hallo", v = Paket.PROTO, name = "Vierter"})), 3.0); ok("Runde fuer 3: der vierte bekommt eine Absage", e2.antwort.get("t") == "nein" and "voll" in str(e2.antwort.get("grund")), str(e2.antwort.get("grund"))); n.setze_runde_("max", 8)
 	var nr: int = n.players.keys().filter(func(i: int) -> bool: return n.players[i].name == "Fahrer2")[0]; n.wirf_raus(nr); await bis(6.0, func() -> bool: return lies(2).get("weg", false)); var w := lies(2); ok("Herausgenommen: eigene Einstellungen, Uhr und Wetter sind zurueck", w.get("weg", false) and w.get("leer", false) and w.get("gilt") == "locker" and w.get("set_polizei") == "locker" and absf(float(w.get("hilfe", 0)) - 1.0) < .01 and absf(float(w.get("hour", 0)) - 9.25) < .1 and w.get("weather") == "wolkig", "%s · %s Uhr, %s" % [w.get("ende"), w.get("hour"), w.get("weather")])
 	kind(2, Code.mache("127.0.0.1", n._port)); ok("wieder dabei", await bis(40.0, func() -> bool: return da() == 3));          # "Schlau" von oben ist weg, sein Platz bleibt aber noch frei
-	 for k: String in Regeln.VORLAGEN.normal.regeln: g.setze_regel(k, Regeln.VORLAGEN.normal.regeln[k])
+	for k: String in Regeln.VORLAGEN.normal.regeln: g.setze_regel(k, Regeln.VORLAGEN.normal.regeln[k])
 	await bis(1.0)
 func t_dauer() -> void:
 	if not await zu_dritt(): ok("zu dritt", false); return
@@ -275,6 +283,25 @@ func t_muell() -> void:
 	oeffne(); var vor := da(); _r.seed = 5; var e := await roh(_zufall); ok("Muell fliegt raus", e.getrennt, "nach %d Paketen" % e.n); var b := await roh(_stumm, 2.0); ok("und bleibt eine Minute gesperrt", b.getrennt or not b.da); n._bann.clear()
 	e = await roh(_flut); ok("Flut wird gestoppt", e.getrennt, "nach %d Bildern" % e.n); n._bann.clear(); e = await roh(_riese); ok("Riesenpaket fliegt raus", e.getrennt); n._bann.clear()
 	e = await roh(_schraeg, 5.0); ok("schraege Nachrichten stoeren nicht", e.antwort.size() > 0 and not e.getrennt); ok("alle anderen noch da", da() == vor, "%d Leute, %d mal Muell gezaehlt" % [n.players.size(), n.bilanz.muell])
+## Zwei Gastgeber unter einem Code: Beide rechnen fuer sich, und immer bleibt genau einer
+func t_zwei() -> void:
+	var U: GDScript = load("res://scripts/net/umzug.gd"); var r := RandomNumberGenerator.new(); r.seed = 3; var gut := 0
+	for i in 5000: var a := {n = r.randi_range(1, 3), amt = r.randi_range(0, 2), nr = r.randi_range(1, 3), lauf = "%08x" % r.randi()}; var b := {n = r.randi_range(1, 3), amt = r.randi_range(0, 2), nr = r.randi_range(1, 3), lauf = "%08x" % r.randi()}; gut += 1 if U.bleibt(a, b) != U.bleibt(b, a) else 0
+	ok("5000 Paare: immer bleibt genau einer", gut == 5000, str(gut)); ok("mehr Leute gehen vor", U.bleibt({n = 3, amt = 0, nr = 5, lauf = "b"}, {n = 1, amt = 4, nr = 1, lauf = "a"})); ok("sonst, wer zuletzt uebernommen hat", U.bleibt({n = 2, amt = 1, nr = 5, lauf = "b"}, {n = 2, amt = 0, nr = 1, lauf = "a"}))
+	oeffne(); await bis(.5); n.umzug.zweiter({}); n.umzug.zweiter({nr = "x", amt = NAN, n = [], lauf = 7}); n.umzug.zweiter({nr = 2, amt = 9999, n = 8, lauf = n.weg._lauf}); ok("Unsinn und die eigene Frage aendern nichts", n.online and n.gastgeber and not n.umzug.laeuft)
+## Wer zurueckkommt, faehrt schon. Haengt das Spiel des Gastgebers genau dann einen Moment, liegen Fahrdaten hinter (oder vor) dem "hallo". Das ist kein Muell, und niemand darf dafuer gesperrt werden
+func t_eilig() -> void:
+	oeffne(); n._bann.clear()
+	for z: Array in [["hallo zuerst", true], ["Fahrdaten zuerst", false]]:
+		var c := ENetMultiplayerPeer.new(); c.create_client("127.0.0.1", n._port); await bis(3.0, func() -> bool: c.poll(); return c.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED); c.set_target_peer(1); var a := []; var auf := func() -> bool:
+			if c.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED: return true
+			c.poll(); while c.get_available_packet_count() > 0: var d := Paket.lies_text(c.get_packet()); if d.get("t") in ["willkommen", "nein"]: a.append(d.t)
+			return a.size() > 0
+		await bis(.3, func() -> bool: c.poll(); return false); var hallo := Paket.text({t = "hallo", v = Paket.PROTO, name = "Eilig"}); if z[1]: c.put_packet(hallo)
+		c.transfer_mode = MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
+		for i in 12: c.put_packet(Paket.packe(p.st, {}, Time.get_ticks_msec() + i)); c.poll(); OS.delay_msec(20)                  # der Hauptfaden des Gastgebers steht so lange
+		c.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE; if not z[1]: c.put_packet(hallo); c.poll()
+		await bis(3.0, auf); await bis(.5, func() -> bool: auf.call(); return false); ok("Gastgeber haengt 240 ms, %s: kommt trotzdem herein" % z[0], a == ["willkommen"] and c.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and n._bann.is_empty(), "%s, gesperrt %d" % [a, n._bann.size()]); c.close(); n._bann.clear(); await bis(.5)
 func t_voll() -> void:
 	oeffne(); var l := []; var frei: int = n.MAX - n.players.size(); for i in frei + 1: var c := ENetMultiplayerPeer.new(); c.create_client("127.0.0.1", n._port); l.append({c = c, a = {}, los = false, n = 0})
 	await bis(3.0, func() -> bool:

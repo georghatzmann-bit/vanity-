@@ -1,6 +1,7 @@
 extends Node3D
 ## EIN MITSPIELER: Moped, Fahrer und Namensschild. Bekommt Pakete (paket.gd) und bewegt sich dazwischen weich (wiedergabe.gd).
 ##   setup(id, name, farbe, cfg) · neu_cfg(cfg) · paket(d, Ankunft ms) · ort() · zeige_rolle("" | "faenger") · wartet(an) = Leitung weg, "gleich wieder da" · hinter() -> ms, die er hinter der Gegenwart gezeigt wird
+## Zu Fuss kann er weit weg von seinem Moped sein: Gemessen wird immer dahin, wo ich naeher bin, das Namensschild gehoert zu ihm.
 ## SPAREN: Ab 140 m rechnet er jedes zweite Bild, ab 450 m zehnmal je Sekunde und unsichtbar. Das Modell laedt im Hintergrund, bis dahin faehrt nur das Namensschild. Hoechstens ein neues Moped je Viertelsekunde wird aufgebaut.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Wiedergabe := preload("res://scripts/net/wiedergabe.gd")
@@ -77,7 +78,8 @@ func _process(dt: float) -> void:
 	echt = _echt; _echt = 0.0; _nah(); w.lauf(jetzt, echt); w.fuelle(st, echt)
 	if w.neu_gesetzt or w._rest.length_squared() > 6.0: _frisch = maxf(_frisch, .6)                       # weit daneben: beim Aufholen darf es niemanden rammen
 	st.transform = Transform3D(Basis(w.dreh), w.ort); var v := (st.velocity as Vector3).dot(-st.transform.basis.z); var s := echt * .001; st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * s / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * s / .29, TAU)
-	_frisch = maxf(0.0, _frisch - s); visible = (alter < 8.0 or fehlt) and _stufe < 3 and not Game.in_menu; _verkehr(alter < 8.0 or fehlt); _zeige(s)
+	_frisch = maxf(0.0, _frisch - s); visible = (alter < 8.0 or fehlt) and _stufe < 3 and not Game.in_menu; _verkehr(alter < 8.0 or fehlt); if fuss: fuss.lauf(s)
+	_zeige(s)
 ## Die Autos auf diesem Rechner sehen ihn (life/verkehr.gd liest die Gruppe "mitspieler"): Sie bremsen und fahren nicht durch ihn hindurch
 func _verkehr(da: bool) -> void:
 	if da and not is_in_group("mitspieler"): add_to_group("mitspieler")
@@ -89,9 +91,10 @@ func _nah() -> void:
 	w.nah = z
 
 func _zeige(dt: float) -> void:
-	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; _e = kam.global_position.distance_to(o) if kam else 0.0; var e := _e
-	var neu := 3 if e > 450.0 else (2 if e > 140.0 else 0); if neu != _stufe: _stufe = neu; if n: n.set_process(neu < 3)
-	_schild.visible = visible and e < 140.0; if _schild.visible: _schild.global_position = o + Vector3.UP * (2.05 + clampf(e * .006, 0.0, .5)); _schild.modulate.a = 1.0 - smoothstep(90.0, 140.0, e); _schild.outline_modulate.a = .85 * _schild.modulate.a
+	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0          # bis zum Moped
+	# er = der Mensch, zu Fuss vielleicht ganz woanders
+	var er := ort(); var ek := kam.global_position.distance_to(er) if kam else 0.0; _e = minf(e, ek); var neu := 3 if _e > 450.0 else (2 if _e > 140.0 else 0); if neu != _stufe: _stufe = neu; if n: n.set_process(neu < 3)
+	_schild.visible = visible and ek < 140.0; if _schild.visible: _schild.global_position = er + Vector3.UP * (2.05 + clampf(ek * .006, 0.0, .5)); _schild.modulate.a = 1.0 - smoothstep(90.0, 140.0, ek); _schild.outline_modulate.a = .85 * _schild.modulate.a
 	if n == null: return
 	n.apply_remote(st); n.set("_net_v", Vector3.ZERO); n.global_transform = st.transform          # das Tempo steckt schon in der Stelle, sonst zittert es
 	if _stufe == 3: return

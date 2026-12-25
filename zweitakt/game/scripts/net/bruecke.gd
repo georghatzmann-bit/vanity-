@@ -37,7 +37,11 @@ static func streue(u: PacketPeerUDP, s: Dictionary, dt: float, p: PackedByteArra
 	while s.rest >= 1.0: s.rest -= 1.0; if u.set_dest_address(s.ip, streu_port(s)) == OK: u.put_packet(p)
 func starte(aussen: PacketPeerUDP, innen: PacketPeerUDP, losung: PackedByteArray, ziel_innen: Array, klopf_aussen := [], klopf_innen := [], streu_aussen := {}, streu_innen := {}) -> void:
 	_sa = streu_aussen; _sb = streu_innen; _a = aussen; _b = innen; _losung = losung; _zb = ziel_innen; _ka = klopf_aussen; _kb = klopf_innen; _b_da = klopf_innen.is_empty(); _th = Thread.new(); _th.start(_faden, Thread.PRIORITY_HIGH)
-func stopp() -> void: _aus = true
+## nach = so viele ms noch weiterleiten: Wer die Runde verlaesst, verabschiedet sich auch bei denen, die ueber diese Bruecke kommen
+var _bis := 0
+func stopp(nach := 0) -> void:
+	if nach > 0: _bis = Time.get_ticks_msec() + nach
+	else: _aus = true
 func fertig() -> bool:
 	if _th == null: return true
 	if _th.is_alive(): return false
@@ -75,6 +79,6 @@ func _faden() -> void:
 			if p.size() == 13 and p[0] == 0x0f or _za.is_empty(): continue
 			if a_ziel != _za: a_ziel = _za; _a.set_dest_address(str(_za[0]), int(_za[1]))
 			_a.put_packet(p); lebt = t; steht = true
-		if t - lebt > 20000: break
+		if t - lebt > 20000 or _bis > 0 and t > _bis: break
 		if n == 0: OS.delay_usec(900)
 	_a.close(); _b.close()

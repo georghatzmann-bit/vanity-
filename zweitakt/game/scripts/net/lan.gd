@@ -1,6 +1,6 @@
 extends Node
 ## SPIELE IM HEIMNETZ finden: kleine UDP-Frage an alle, der Gastgeber antwortet. Ports 24556-24559 (mehrere Spiele auf einem Rechner).
-##   anbieten(info: Callable) · suche(an) · spiele() -> [{name, ip, port, code, n, max, modus, runde, regeln, netz, passt}] · schluss()
+##   anbieten(info: Callable) · suche(an) · spiele() -> [{name, ip, port, code, n, max, modus, runde, regeln, netz, passt, t = zuletzt gehoert}] · schluss()
 const Code := preload("res://scripts/net/code.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const VON := 24556
@@ -18,6 +18,7 @@ func suche(an: bool) -> void:
 		_c = PacketPeerUDP.new(); _c.set_broadcast_enabled(true); _da.clear(); _t = 0.0
 		if _c.bind(0, "0.0.0.0", 65536) != OK: _c = null
 	elif not an and _c: _c.close(); _c = null
+func frisch() -> void: suche(true); _t = 0.0          ## sofort noch einmal fragen
 func spiele() -> Array: suche(true); var l := _da.values().map(func(x: Dictionary) -> Dictionary: return x.d); l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.name) < str(b.name)); return l
 func schluss() -> void:
 	if _s: _s.close(); _s = null
@@ -43,6 +44,6 @@ func _process(dt: float) -> void:
 			n += 1; var b := _c.get_packet(); var ip := _c.get_packet_ip(); var d := Paket.lies_text(b); if d.get("t") != "spiel" or _da.size() > 40: continue
 			var po := int(Paket.zahl(d, "port", 0, 65535, 0)); if po < 1 or Code.ip_zahl(ip) < 0: continue
 			var k := Paket.wort(d, "kennung", 12); if k == "": k = "%s:%d" % [ip, po]
-			if _da.has(k) and Code.art(ip) == "selbst": _da[k].t = Time.get_ticks_msec(); continue                      # dasselbe Spiel nicht zweimal zeigen
-			_da[k] = {t = Time.get_ticks_msec(), d = {name = Paket.name_(d.get("name")), ip = ip, port = po, code = Code.mache(ip, po), n = int(Paket.zahl(d, "n", 1, 16, 1)), max = int(Paket.zahl(d, "max", 1, 16, 8)), modus = Paket.wort(d, "modus", 20), runde = Paket.wort(d, "runde", 24), regeln = Paket.wort(d, "regeln", 20), netz = Paket.wort(d, "netz", 14), passt = int(Paket.zahl(d, "v", 0, 9999, 0)) == Paket.PROTO}}
+			if _da.has(k) and Code.art(ip) == "selbst": _da[k].t = Time.get_ticks_msec(); _da[k].d.t = _da[k].t; continue                      # dasselbe Spiel nicht zweimal zeigen
+			_da[k] = {t = Time.get_ticks_msec(), d = {t = Time.get_ticks_msec(), name = Paket.name_(d.get("name")), ip = ip, port = po, code = Code.mache(ip, po), n = int(Paket.zahl(d, "n", 1, 16, 1)), max = int(Paket.zahl(d, "max", 1, 16, 8)), modus = Paket.wort(d, "modus", 20), runde = Paket.wort(d, "runde", 24), regeln = Paket.wort(d, "regeln", 20), netz = Paket.wort(d, "netz", 14), passt = int(Paket.zahl(d, "v", 0, 9999, 0)) == Paket.PROTO}}
 		for k: String in _da.keys(): if Time.get_ticks_msec() - int(_da[k].t) > 5000: _da.erase(k)

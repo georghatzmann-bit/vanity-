@@ -7,6 +7,7 @@ extends RefCounted
 ## Alles laeuft in einem eigenen Faden: Verschluesseln und Wiederverbinden darf im Spiel keinen Ruckler machen.
 signal nachricht(d: Dictionary, woher: int)
 signal netz_neu
+signal uebernommen                           ## ein anderer Rechner fuehrt jetzt unter demselben Code eine Runde
 const DATEI := "res://data/netz_dienste.json"
 const EIGEN := "user://netz_dienste.json"
 const AM_TAG := 100                          ## so viele ntfy-Nachrichten am Tag schicken wir hoechstens (erlaubt sind 250 je Anschluss)
@@ -69,7 +70,7 @@ class Weg:
 var code := ""
 var wirt := false
 var k := {}                                   ## Schluessel, sobald gerechnet
-var _wege: Array[Weg] = []; var _th: Thread; var _m := Mutex.new(); var _raus: Array = []; var _ende := false; var _letzte := {}; var _hat_letzte := false; var _aus := false; var _wach := false
+var _wege: Array[Weg] = []; var _th: Thread; var _m := Mutex.new(); var _raus: Array = []; var _ende := false; var _letzte := {}; var _hat_letzte := false; var _aus := false; var _wach := false; var _hol := false
 var _ich := "zt" + Crypto.new().generate_random_bytes(10).hex_encode()
 var _uhr := 0.0; var _uhr_da := false         ## Unterschied der eigenen Uhr zur Uhr des Dienstes
 
@@ -86,6 +87,10 @@ func fertig() -> bool:
 	_th.wait_to_finish(); _th = null; return true
 ## Alle Leitungen sofort neu aufbauen (die Adresse hat sich geaendert)
 func wecke() -> void: _m.lock(); _wach = true; _m.unlock()
+## Nur den Platz zurueckholen, den ein anderer hatte (PeerJS vergibt ihn einmal). Was steht, bleibt stehen
+func nimm() -> void: _m.lock(); _hol = true; _m.unlock()
+## Ueber diesen Dienst kann ich heute nichts mehr sagen (Tagesgrenze), ueber einen anderen schon: Dann zaehlt eine Frage erst, wenn sie dort ankommt. Der Gast schickt sie immer ueber alle
+func stumm(nr: int) -> bool: var w := _wege[nr]; return w.art == "ntfy" and (_heute.n >= AM_TAG or Time.get_ticks_msec() < w.tot_bis) and _wege.any(func(x: Weg) -> bool: return x != w and x.offen)
 func warte_ende() -> void: if _th: _th.wait_to_finish(); _th = null
 ## offen = Zahl der Dienste, die stehen · tot = alle versucht und keiner geht · leer = ein Dienst sagt: unter diesem Code ist niemand
 func stand() -> Dictionary:
@@ -96,7 +101,8 @@ func stand() -> Dictionary:
 func _faden() -> void:
 	k = schluessel(code); var alt := Time.get_ticks_usec(); var adr := hash(_adr()); var adr_t := 0.0
 	while true:
-		var jetzt := Time.get_ticks_usec(); var dt := (jetzt - alt) * 1e-6; alt = jetzt; _m.lock(); var l := _raus; _raus = []; var e := _ende; var neu := _wach; _wach = false; _m.unlock()
+		var jetzt := Time.get_ticks_usec(); var dt := (jetzt - alt) * 1e-6; alt = jetzt; _m.lock(); var l := _raus; _raus = []; var e := _ende; var neu := _wach; _wach = false; var hol := _hol; _hol = false; _m.unlock()
+		if hol: for w in _wege: if not w.offen and w.ws == null: w.warte = 0.0; w.pause = 1.0
 		if neu: for w in _wege: w.war = false; _ab(w); w.warte = 0.0; w.fehler = 0; if w.http: w.http.close(); w.http = null; w.laeuft = false
 		for q: Array in l: _verteile(q[0], q[1], q[2])
 		if e and not _aus:
@@ -147,7 +153,7 @@ func _lies(w: Weg, t: String) -> void:
 			"OPEN": _auf(w); w.herz = 25.0
 			"CANDIDATE": var q: Variant = d.get("payload"); q = q.get("candidate") if q is Dictionary else null; q = q.get("candidate") if q is Dictionary else null; if q is String: _rein(w, q, str(d.get("src", "")).left(64))
 			"EXPIRE": w.leer = true
-			"ID-TAKEOVER": w.war = false; _ab(w); w.warte = 60.0                                          # ein anderer Rechner fuehrt die Runde jetzt unter demselben Code weiter: nicht darum streiten
+			"ID-TAKEOVER": w.war = false; _ab(w); w.warte = 60.0; uebernommen.emit.call_deferred()                                          # ein anderer Rechner fuehrt die Runde jetzt unter demselben Code weiter: nicht darum streiten
 			"ERROR", "ID-TAKEN": w.pause = maxf(w.pause, 8.0); _ab(w)
 func _rein(w: Weg, t: String, von: String) -> void:
 	var d := lies(k, not wirt, t); if d.is_empty(): return

@@ -117,7 +117,7 @@ func _kam_nicht(wer: String, r := "") -> void:
 	if Time.get_ticks_msec() < _kam_t: return
 	var rat_ := "Lass %s die Runde aufmachen und fahr dort mit." % wer
 	if r == "zu": rat_ = "Mit dem Hotspot vom Handy klappt es bei %s meistens." % wer
-	elif r == "streng" and weg.mess.get("router") == "streng": rat_ = "Macht ein dritter Freund die Runde auf, klappt es."
+	elif r == "gleich" or r == "streng" and weg.mess.get("router") == "streng": rat_ = "Macht ein dritter Freund die Runde auf, klappt es."
 	_kam_t = Time.get_ticks_msec() + 60000; _melde("%s kam gerade nicht herein. %s" % [wer, rat_], false)
 var _kam_t := 0
 ## Was jetzt sofort hilft, hoechstens drei Saetze
@@ -128,6 +128,7 @@ func rat() -> Array:
 	if status == Weg.SATZ_NETZ: return ["Geht im Browser eine Seite auf? Wenn nicht, warte kurz, bis das Internet wieder da ist.", "Sitzt ihr im selben Haus? Dann steht die Runde in der Liste."]
 	if status == Weg.SATZ_TREFF: return ["Warte ein, zwei Minuten und versuch es dann noch einmal.", "Klemmt es immer noch? Geh mit dem Rechner kurz über den Hotspot vom Handy ins Internet.", "Sitzt ihr im selben Haus? Dann steht die Runde in der Liste."]
 	if status == Weg.SATZ_SPERRE: return ["Geh mit dem Rechner kurz über den Hotspot vom Handy ins Internet.", "In Schulen und Firmen sind Spiele oft gesperrt. Zu Hause klappt es."]
+	if status == Weg.SATZ_STUMM: return ["Frag kurz nach, ob dein Freund noch fährt. Hat er neu gestartet, gibt es einen neuen Code.", "Sonst dreht es um: Mach du die Runde auf und schick ihm deinen Code."]
 	if status in [Weg.SATZ_WEG, Weg.SATZ_ENDE]: return ["Lass dir den Code noch einmal schicken. Jede neue Runde hat einen neuen."]
 	if status == Weg.SATZ_STRENG: return ["Sobald ein Dritter dabei ist, geht es: Er macht auf, ihr beide fahrt mit.", "Seid ihr nur zu zweit? Dann geht einer von euch kurz über den Hotspot vom Handy ins Internet."]
 	if status == Weg.SATZ_SPERRE_WIRT: return ["Oder dreht es um: Mach du die Runde auf, und er fährt bei dir mit.", "Fährt noch jemand mit? Dann soll der die Runde aufmachen."]
@@ -179,7 +180,7 @@ func join(ziel: String) -> bool:
 	_melde("Du bist dabei. %d Leute auf der Strecke." % players.size(), true); regeln_da.emit([]); return true
 ## Gleich beim Empfang, nicht erst im naechsten Bild: Direkt danach kommen schon die Mitspieler, jeder in einer eigenen Nachricht
 func _aufgenommen(d: Dictionary) -> void:
-	_antwort = d; online = true; ich = int(Paket.zahl(d, "nr", 1, MAX, 2)); wirt = int(Paket.zahl(d, "wirt", 1, MAX, 1)); _hin = true; _hin_t = 0.0; players = {ich: _spieler(ich, _name(), _cfg(), true, false)}; players[ich].pz = umzug.pruefzahl(umzug.ausweis); _gast_werden(d); umzug.merke(true); player_joined.emit(ich)
+	_antwort = d; online = true; ich = int(Paket.zahl(d, "nr", 1, MAX, 2)); wirt = int(Paket.zahl(d, "wirt", 1, MAX, 1)); _hin = true; _hin_t = 0.0; players = {ich: _spieler(ich, _name(), _cfg(), true, false)}; players[ich].pz = umzug.pruefzahl(umzug.ausweis); umzug.amt = int(Paket.zahl(d, "amt", 0, 9999, 0)); _gast_werden(d); umzug.merke(true); player_joined.emit(ich)
 ## Alles, was der Gastgeber vorgibt: beim Beitritt, nach einer Pause und beim neuen Gastgeber
 func _gast_werden(d: Dictionary) -> void:
 	gastgeber = false; for i: int in players: players[i].gastgeber = i == wirt
@@ -270,7 +271,8 @@ func _getrennt(p: int) -> void:
 		if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _verteile(); umzug.weg_mit(nr)
 	elif online and not umzug.laeuft: umzug.los.call_deferred()
 func _hinaus(g: String) -> void: leave.call_deferred(); _melde.call_deferred(g if g != "" else "Der Gastgeber ist weg. Du fährst jetzt allein weiter.", false)
-func _an(p: int, d: Dictionary, sicher := true) -> void: _roh(p, Paket.text(d), sicher)
+## Solange ich den Weg zurueck suche, geht nur das "hallo" hinaus: Der neue Gastgeber kennt mich noch nicht
+func _an(p: int, d: Dictionary, sicher := true) -> void: if gastgeber or not online or not umzug.laeuft or d.get("t") == "hallo": _roh(p, Paket.text(d), sicher)
 func _roh(p: int, b: PackedByteArray, sicher: bool) -> void: if _leitung: _leitung.sende(p, b, sicher)
 ## Wer bekommt wen wie oft: nach Entfernung, und so, dass das Hochladen reicht
 func _verteile() -> void:
@@ -308,7 +310,7 @@ func _paket(p: int, x: Variant, an: float) -> void:
 			Leitung.FLUT: _raus(p, "Zu viele Daten auf einmal.", true)
 			Leitung.MUELL: _muell(p)
 		return
-	bilanz.rein += 1; if gastgeber and _raus_.has(p) or not gastgeber and p != 1: return
+	bilanz.rein += 1; if gastgeber and (_raus_.has(p) or not _da.has(p)) or not gastgeber and p != 1: return          # nicht in _da = gleich wieder getrennt: Seine Nachrichten gelten nicht mehr
 	if x is Dictionary:
 		if gastgeber and not _nr.has(p): return
 		var nr: int = _nr[p] if gastgeber else int(x.id); if players.has(nr) and nr != ich: players[nr].knoten.paket(x, an)
@@ -328,7 +330,7 @@ func _vom_spieler(p: int, d: Dictionary) -> void:
 		if alt == 0 and (nr == 0 or players.size() >= int(runde.max)): _raus(p, "Die Runde ist voll. Der Gastgeber lässt %d Leute mitfahren." % runde.max); return
 		if alt: umzug.zurueck(nr, p)
 		_wart.erase(p); _nr[p] = nr; _pid[nr] = p; var x := {nr = nr, name = players[nr].name if alt else _eindeutig(Paket.name_(d.get("name"))), cfg = Paket.cfg_raus(_darf(Paket.cfg(d.get("cfg"), Game))), pz = umzug.pruefzahl(Paket.wort(d, "ausweis", 16))}
-		_an(p, {t = "willkommen", nr = nr, wirt = ich, wieder = alt > 0, leute = players.keys() + ([] if alt else [nr]), code = _mein_code if umzug.ziel != "" else "", welt = _welt_jetzt(), modus = modus.fuer_neue(), regeln = Game.runden_regeln, runde = {name = runde.name, max = runde.max, privat = runde.privat}})
+		_an(p, {t = "willkommen", nr = nr, wirt = ich, amt = umzug.amt, wieder = alt > 0, leute = players.keys() + ([] if alt else [nr]), code = _mein_code if umzug.ziel != "" else "", welt = _welt_jetzt(), modus = modus.fuer_neue(), regeln = Game.runden_regeln, runde = {name = runde.name, max = runde.max, privat = runde.privat}})
 		for i: int in players: if i != nr: _an(p, {t = "dabei", alt = true, nr = i, name = players[i].name, cfg = Paket.cfg_raus(players[i].cfg), pz = players[i].get("pz", ""), fehlt = players[i].get("fehlt", false)})
 		if alt:
 			_cfg_von(nr, Paket.cfg(x.cfg, Game)); an_alle({t = "cfg", nr = nr, cfg = x.cfg}, true, p); if d.get("stand") is Dictionary: modus.nachtrag(nr, d.stand)
@@ -436,7 +438,7 @@ func extra() -> Dictionary:
 	var p: Variant = Game.player; if is_instance_valid(p) and p.get("com") is Vector3: o.com = p.com
 	return o
 func _senden(dt: float) -> void:
-	var p: Variant = Game.player; if not is_instance_valid(p) or p.get("st") == null or Game.in_menu: return
+	var p: Variant = Game.player; if umzug.laeuft or not is_instance_valid(p) or p.get("st") == null or Game.in_menu: return
 	if p != _moped: _moped = p; _warm = .3; _serie = false; _moped_pruefen()                         # frisch gebaut: steht im ersten Moment noch am Nullpunkt
 	if _hin:
 		_zum_gastgeber(p); _hin_t += dt
@@ -458,7 +460,7 @@ func _physics_process(dt: float) -> void:
 		elif _wand - _ms > 25.0: _ms = _wand
 		_bild = Engine.get_process_frames(); _wand = w
 	_ms += 1000.0 / Engine.physics_ticks_per_second; if not online: return
-	_hilfe_deckel(); var p: Variant = Game.player; if _leitung == null or not is_instance_valid(p) or p.get("st") == null or Game.in_menu or p != _moped or _warm > 0.0 or _hin and _hin_t < 2.0: return
+	_hilfe_deckel(); var p: Variant = Game.player; if _leitung == null or umzug.laeuft or not is_instance_valid(p) or p.get("st") == null or Game.in_menu or p != _moped or _warm > 0.0 or _hin and _hin_t < 2.0: return
 	_ruhe += dt; var st: RefCounted = p.st; var alle := _takt_ms if (st.velocity as Vector3).length() >= .05 or st.horn else 150.0          # im Stand reichen 6 Pakete je Sekunde
 	var seit := _ms - _gesendet; if seit < alle - 9.0: _halb(p, st, seit, alle); return
 	_gesendet = _ms; var alt: Transform3D = st.transform; st.transform = p.global_transform; var x := extra(); var b := Paket.packe(st, x, int(_ms)); var o: Vector3 = p.global_position; b[1] = ich
