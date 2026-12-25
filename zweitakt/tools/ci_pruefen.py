@@ -68,7 +68,7 @@ def anleitung(ziel):
 SPUREN = [("Entwicklerpfad", r"/tmp/claude|scratchpad/|/home/[a-z][a-z0-9_.-]+/.{0,14}|/root/\.|/Users/[A-Za-z]|[A-Z]:\\+Users\\+[A-Za-z]", r"\\Users\\+Public|/home/runner/(?!work/vanity)"),      # /home/runner: Baurechner der Godot-Macher
           ("Schluessel", r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-(ant|proj)-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----.{0,3}[A-Za-z0-9+/]{20}", None),
           ("Mailadresse", r"[A-Za-z0-9][A-Za-z0-9_.+-]{2,40}@(gmail|gmx|web|outlook|hotmail|yahoo|icloud|t-online|proton|anthropic)[.][a-z]{2,4}", None),
-          ("Name aus dem Konto", r".{0,24}georg" r"hatz" r"mann.{0,24}", r"github\.com/georg" r"hatz" r"mann-bit/vanity-")]
+          ("Name aus dem Konto", r".{0,24}georg" r"hatz" r"mann.{0,24}", r"github\.com/(repos/)?georg" r"hatz" r"mann-bit/vanity-")]
 def spuren(pfade):
     treffer = []; n = 0; menge = 0; stand = re.compile(r"(spielstand|savegame|lauf|settings)\.(json|cfg|save)$|\.(log|pdb|blend1?|env)$|(^|/)(dev|\.git)/", re.I)
     for w in pfade:

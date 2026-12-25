@@ -1,7 +1,7 @@
 0.2.1
 Neu in 0.2.1:
 - Absteigen: Mit F steigst du ab und läufst mit W, A, S, D, mit Shift rennst du. Dein Moped bleibt stehen, wo du es lässt. Auch vor der Polizei kannst du zu Fuß abhauen, dann nimmt sie aber vielleicht dein Moped mit.
-- Zusammen spielen ist jetzt einfach: Einer macht die Runde auf und schickt den kurzen Code, die anderen tippen ihn ein. Am Router musst du nichts einstellen. Alle brauchen dieselbe Version.
+- Zusammen spielen ist jetzt einfach: Einer macht die Runde auf und schickt den kurzen Code, die anderen tippen ihn ein. Am Router musst du nichts einstellen. Alle brauchen dieselbe Version vom Spiel.
 - Lieferungen und Missionen sind viel leichter. Deine Ware geht vom normalen Fahren nicht mehr kaputt, und ein Auftrag platzt nicht mehr, nur weil du zu spät bist.
 - Lenkung, Bremsen und Kamera sind neu gebaut. Du kommst eng um die Ecke und stehst viel schneller.
 - Wheelies musst du jetzt halten, mit Gas und Hinterradbremse. Wer den Kipppunkt überschreitet, fliegt nach hinten.

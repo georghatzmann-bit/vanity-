@@ -38,8 +38,8 @@ func gut(o: Dictionary, h: float) -> bool: return h >= 5.0 and o.sturz and b.cra
 func t_ruhe() -> void:
 	for id: String in mopeds():
 		mount("serie", id); await place(0, 0); var o := {z = 0.0, y0 = 9.0, y1 = -9.0}
-		await sim(3.0, func(t: float):
-			if t > 2.0: o.z = maxf(o.z, maxf(absf(b._v.y), maxf(absf(b.wf.sd), absf(b.wr.sd)))); o.y0 = minf(o.y0, b.global_position.y); o.y1 = maxf(o.y1, b.global_position.y)
+		await sim(6.0, func(t: float):      # nach dem Hinstellen federt sie mit echtem Gewicht rund drei Sekunden aus, danach muss sie still stehen
+			if t > 5.0: o.z = maxf(o.z, maxf(absf(b._v.y), maxf(absf(b.wf.sd), absf(b.wr.sd)))); o.y0 = minf(o.y0, b.global_position.y); o.y1 = maxf(o.y1, b.global_position.y)
 			return false)
 		ok("Ruhe " + id, o.z < 0.01 and o.y1 - o.y0 < 0.002, "Zittern %.4f m/s, Hoehe schwankt %.2f mm, Federweg vorn %.0f %% hinten %.0f %%" % [o.z, (o.y1 - o.y0) * 1000, b.wf.s / b.wf.trav * 100, b.wr.s / b.wr.trav * 100])
 
