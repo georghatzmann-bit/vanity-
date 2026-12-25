@@ -6,16 +6,18 @@ const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 ## art: sum = Summe, max = Bestwert, min.: Aufwand in Minuten (Lohn) · n: [klein, gross] waechst mit dem Ruf
 const POOL := {
-	km = {g = 0, text = "Fahr %s km durch Heimsheim", n = [5, 12], art = "sum", e = "km", m = 1.6}, sauber = {g = 0, text = "Fahr %s km ohne Sturz", n = [4, 9], art = "sum", e = "km", m = 1.8}, top = {g = 0, text = "Erreiche %s km/h", n = [0, 0], art = "max", e = "km/h", m = 1.6},
+	km = {g = 0, text = "Fahr %s km durch Heimsheim", n = [5, 12], art = "sum", e = "km", m = 1.6}, sauber = {g = 0, text = "Fahr %s km ohne Sturz", n = [2, 5], art = "sum", e = "km", m = 1.8}, top = {g = 0, text = "Erreiche %s km/h", n = [0, 0], art = "max", e = "km/h", m = 1.6},
 	ort_schloss = {g = 0, text = "Fahr am Schleglerschloss vorbei", n = [1, 1], art = "sum", e = "", m = 1.4, ort = Vector2(-85, 853)}, ort_mc = {g = 0, text = "Schau beim McDonald's vorbei", n = [1, 1], art = "sum", e = "", m = 2.6, ort = Vector2(480, -1200)}, ort_bank = {g = 0, text = "Fahr hoch zur Aussichtsbank über den Reben", n = [1, 1], art = "sum", e = "", m = 2.4, ort = Vector2(354, 1596)}, ort_wald = {g = 0, text = "Besuch den Wanderparkplatz Mittelberg", n = [1, 1], art = "sum", e = "", m = 2.6, ort = Vector2(-130, -720)},
-	wh_max = {g = 1, text = "Mach einen Wheelie über %s m", n = [18, 90], art = "max", e = "m", m = 2.0}, wh_sum = {g = 1, text = "Fahr zusammen %s m auf dem Hinterrad", n = [90, 420], art = "sum", e = "m", m = 2.6}, stoppie = {g = 1, text = "Zeig %s Stoppies", n = [2, 5], art = "sum", e = "", m = 1.8},
-	drift = {g = 1, text = "Drifte oder dreh Donuts, %s-mal", n = [3, 8], art = "sum", e = "", m = 2.0}, luft = {g = 1, text = "Spring %s-mal richtig ab", n = [3, 7], art = "sum", e = "", m = 2.2}, knapp = {g = 1, text = "Fahr %s-mal knapp an Autos vorbei", n = [3, 9], art = "sum", e = "", m = 2.2}, flip = {g = 1, text = "Lande %s Flip", n = [1, 3], art = "sum", e = "", m = 3.0, ab = 2},
+	wh_max = {g = 1, text = "Mach einen Wheelie über %s m", n = [10, 45], art = "max", e = "m", m = 2.0}, wh_sum = {g = 1, text = "Fahr zusammen %s m auf dem Hinterrad", n = [50, 250], art = "sum", e = "m", m = 2.6}, stoppie = {g = 1, text = "Zeig %s Stoppies", n = [2, 5], art = "sum", e = "", m = 1.8},
+	drift = {g = 1, text = "Drifte oder dreh Donuts, %s-mal", n = [2, 5], art = "sum", e = "", m = 2.0}, luft = {g = 1, text = "Spring %s-mal ab, ein kleiner Hüpfer reicht", n = [2, 4], art = "sum", e = "", m = 2.2}, knapp = {g = 1, text = "Fahr %s-mal knapp an Autos vorbei", n = [2, 5], art = "sum", e = "", m = 2.2}, flip = {g = 1, text = "Lande %s Flip", n = [1, 2], art = "sum", e = "", m = 3.0, ab = 4},
 	auftrag = {g = 2, text = "Schaff %s Lieferaufträge", n = [2, 4], art = "sum", e = "", m = 1.6}, fuenf = {g = 2, text = "Hol %s-mal fünf Sterne", n = [1, 3], art = "sum", e = "", m = 1.6}, wurf = {g = 2, text = "Triff %s Fußmatten mit der Zeitung", n = [4, 9], art = "sum", e = "", m = 2.2}, foto = {g = 2, text = "Mach %s Fotos mit mindestens 4 Sternen", n = [2, 3], art = "sum", e = "", m = 1.8},
 	schrott = {g = 2, text = "Finde %s Schrottteile", n = [2, 4], art = "sum", e = "", m = 2.0}, kunde = {g = 2, text = "Mach %s Kundenmopeds fertig", n = [1, 2], art = "sum", e = "", m = 1.8}, verkauft = {g = 2, text = "Verkauf %s Teil auf dem Markt", n = [1, 2], art = "sum", e = "", m = 1.2, ab = 2}, wette = {g = 2, text = "Gewinne %s Wette", n = [1, 2], art = "sum", e = "", m = 1.8}}
 var j: Node
 var serie: int:
 	get: return int(fach().serie) if not Game.state.is_empty() else 0
 var _wh := 0.0
+var _luft := false
+const LUFT := .22                          ## s in der Luft zaehlt als Sprung (ueber eine Kante oder Kuppe reicht)
 
 func fach() -> Dictionary: return j.fach("tages", {tag = 0, liste = [], serie = 0, bonus = false})
 func _ready() -> void:
@@ -75,7 +77,6 @@ func _stunt(k: String, _p: int, _t: String) -> void:
 	match k:
 		"stoppie": melde("stoppie")
 		"drift": melde("drift")
-		"air": melde("luft")
 		"nearmiss": melde("knapp")
 		"backflip", "frontflip": melde("flip")
 func _wheelie(m: float, _s: float, _a: float) -> void:
@@ -85,4 +86,6 @@ func takt(dt: float, p: Node3D) -> void:
 	var v := absf(p.st.speed); if p.st.crashed: return
 	var km := v * dt * .001; if km > 0.0 and v < 80.0: melde("km", km); melde("sauber", km)
 	if p.st.contact_r: melde("top", v * 3.6)
+	var luft: bool = float(p.st.air_time) > LUFT; if luft and not _luft: melde("luft")
+	_luft = luft
 	for q: Dictionary in fach().liste: if not q.fertig and POOL.has(q.id) and POOL[q.id].has("ort") and j.ort2(p).distance_to(POOL[q.id].ort) < 28.0: melde(q.id)

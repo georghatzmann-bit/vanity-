@@ -61,6 +61,7 @@ func _voll(om: float, v: float) -> float:
 	return maxf(t, 0.0) * gut
 func _an() -> bool: return running and not tot and not aus and not fehlt and not _frei and not ab
 func zug_voll(wr: float) -> float: return zug_hebt(wr)
+func schub(wr: float, m: float) -> float: return zug_hebt(wr) / hochdrehen(p, gears[1], m)
 func zug_hebt(wr: float) -> float: return _voll(absf(wr) * gears[1], wr * float(p.rad_h)) * gears[1] * _eta / float(p.rad_h) if _an() else 0.0
 
 ## Ein Teilschritt: Motor und Rad haengen fest zusammen, es gibt nichts, was rutschen koennte

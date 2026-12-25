@@ -8,6 +8,8 @@ const Gegner := preload("res://scripts/missions/gegner.gd")
 const Marker := preload("res://scripts/jobs/marker.gd")
 const Weg := preload("res://scripts/jobs/weg.gd")
 const VORLAUF_S := 3.6
+const GEGNER_QUER := 1.7; const GEGNER_BREMS := 1.8          ## so viel (m/s2) trauen sich die Gegner in Kurven und beim Bremsen: gemessen etwas langsamer als ein normaler Mensch an der Tastatur
+const DURCHHALTEN := 60.0                    ## s Flucht, dann geben sie auf
 const MEDAILLE := ["", "Bronze", "Silber", "Gold"]
 var m: Node                                  ## missions.gd
 var d := {}
@@ -18,19 +20,19 @@ var gegner: Array = []
 var wert := 0.0                              ## Punkte, Meter, Anzahl ... je nach Art
 var fertig := false
 var _s := {}; var _tore: Array = []; var _i := 0; var _alt := Vector2.INF; var _med: Array = []; var _strafe := 0.0; var _frueh := false; var _zahl := 9; var _zwischen: Array = []; var _hud_t := 0.0; var _weg_t := 0.0; var _platz := 0; var _marke: Node3D; var _ziel := Vector2.INF; var _tor := {}; var _weg := Weg.new()
-var _live := 0.0; var _kupp := false; var _arten := {}; var _fracht := 1.0; var _v := Vector3.ZERO; var _ruck := 0.0; var _luft := 0.0; var _gesucht := 0; var _war_gesucht := false; var _meckern := 0.0; var _torte := ""; var _wh_zu := 0.0
+var _live := 0.0; var _kupp := false; var _arten := {}; var _fracht := 1.0; var _v := Vector3.ZERO; var _ruck := 0.0; var _luft := 0.0; var _gesucht := 0; var _war_gesucht := false; var _meckern := 0.0; var _torte := ""; var _wh_zu := 0.0; var _wh_letzt := 0.0; var _wh_seit := 99.0; var _stuerze := 0; var _spaet := false; var _tor_nah := INF; var _hupe := 0.0; var _streife := Vector2.INF
 
 func start(q: Dictionary, p: Node3D) -> void:
 	d = q; t = 0.0; hud = {id = d.id, titel = d.name, hinweis = "", text = d.get("text", ""), typ = d.art, farbe = d.farbe, symbol = d.symbol, quelle = "missionen", zeit_rest = -1.0, ziel = Vector2.INF, ziel_name = ""}
 	Events.wheelie_live.connect(_wheelie); Events.stunt.connect(_stunt); Events.crash.connect(_sturz); Events.wanted_changed.connect(_fahndung); Events.busted.connect(_erwischt)
 	if d.has("kurs"): _rennen_start(p); return
 	match str(d.art):
-		"torte", "pommes": _hin(Vector2(d.nachort[0], d.nachort[1]), "Ziel")
-		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Blitzer"); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 7.0, art = "tor"}
+		"torte", "pommes": _hin(Vector2(d.nachort[0], d.nachort[1]), "Feuerwehr" if d.art == "torte" else "Marktplatz")
+		"tempo": _hin(Vector2(d.mess[0], d.mess[1]), "Blitzer"); _tor = {pos = Vector2(d.mess[0], d.mess[1]), dir = Vector2(d.dir[0], d.dir[1]).normalized(), halb = 9.0, art = "tor"}
 		"versteck": _hin(Vector2(518, -1219), "Spätschicht")
 		"flucht", "wheelie", "kupplung", "stunt", "mix": hud.ueberall = true                                 # geht, wo du magst: kein fester Punkt
 		"ziel_wheelie":
-			var w: PackedVector2Array = Strecke.route(d.start, Vector2(372, -1178)).pts; var g := Strecke.gleich(w, 2.0); var i := g.size() - 9; _tor = {pos = g[i], dir = (g[i + 3] - g[i - 3]).normalized(), halb = 4.6, art = "ziel"}; _ziel = g[i]
+			var w: PackedVector2Array = Strecke.route(d.start, Vector2(372, -1178)).pts; var g := Strecke.gleich(w, 2.0); var i := g.size() - 9; _tor = {pos = g[i], dir = (g[i + 3] - g[i - 3]).normalized(), halb = 5.0, art = "ziel"}; _ziel = g[i]
 			var tn := Tor.make(_tor, d.farbe); add_child(tn); _tore = [tn]; hud.ziel = _ziel; hud.ziel_name = "Zieltor"
 	_live = 0.0; m.anzeige.ansage(str(d.name), str(d.art_name)); _schreib(p, true)
 func _hin(q: Vector2, name_: String) -> void:
@@ -44,7 +46,7 @@ func _rennen_start(p: Node3D) -> void:
 		var w: Dictionary = m.moped_werte(); var bikes: Array = Game.catalog.get("bikes", {}).keys(); var k := 1
 		for e: Array in d.gegner:
 			var g := Gegner.new(); g.name = "Gegner%d" % k; add_child(g); var b: String = bikes[(k * 3 + hash(d.id)) % bikes.size()] if bikes.size() else "s51"; if b in ["harley", "hd"] or not Game.catalog.bikes.has(b): b = "s51"
-			g.setup(_s, {name = e[0], farbe = e[1], faktor = 1.0, werte = {ps = w.ps * lerpf(.94, 1.0, float(e[2])), vmax = w.vmax, masse = w.masse, quer = w.quer * float(e[2]), brems = w.brems * float(e[2])}, cfg = m.gegner_cfg(b, str(e[1]), k), platz = k, seed = hash(str(d.id) + str(e[0])), modell = m.mit_modellen}); gegner.append(g); k += 1
+			g.setup(_s, {name = e[0], farbe = e[1], faktor = float(e[2]), werte = {ps = w.ps * .92, vmax = w.vmax, masse = w.masse, quer = GEGNER_QUER, brems = GEGNER_BREMS}, cfg = m.gegner_cfg(b, str(e[1]), k), platz = k, seed = hash(str(d.id) + str(e[0])), modell = m.mit_modellen}); gegner.append(g); k += 1
 	_tor_bauen(); hud.schritte = _s.tore.size(); hud.schritt = 0; m.anzeige.ansage(str(d.name), "%s · %s" % [d.art_name, _km(_s.m)]); _schreib(p, true)
 func _tor_bauen() -> void:
 	for k in 2:
@@ -68,40 +70,48 @@ func _rennen(dt: float, p: Node3D, hier: Vector2) -> void:
 	if t < 0.0 and n < _zahl and n <= 3: _zahl = n; m.anzeige.zahl(str(n)); m.klang("ui_klick")
 	if t >= 0.0 and _zahl > 0: _zahl = 0; m.anzeige.zahl("LOS"); m.klang("ui_level"); for g: Node3D in gegner: g.los()
 	var pts: PackedVector2Array = _s.pts; _i = Kurse.naechster(pts, hier, _i); var meter := (_i - Kurse.VORLAUF) * Kurse.SCHRITT; var abst := pts[_i].distance_to(hier)
-	if t < 0.0:
-		if _i > Kurse.VORLAUF and not _frueh: _frueh = true; _strafe += 2.0; Events.toast.emit("Frühstart!", "Das kostet dich 2 Sekunden.", "warn")
+	if t < 0.0 and _i > Kurse.VORLAUF:                                                              # zu frueh los: zurueck an die Linie, ohne Strafe
+		var a := Kurse.aufstellung(_s, 0); m.setz_moped(a[0], a[1]); _i = Kurse.VORLAUF - 1; hier = a[0]; _alt = hier
+		if not _frueh: _frueh = true; Events.toast.emit("Noch nicht!", "Erst beim LOS losfahren.", "info")
 	for g: Node3D in gegner: g.takt(dt, meter)
 	if gegner.size():
 		var pl := 1; for g: Node3D in gegner: if g.fertig_t >= 0.0 or g.s > meter: pl += 1
 		_platz = pl
 	if t < 0.0: return
-	if Kurse.durchfahren(_s.tore[tor_i], _alt, hier): _tor_durch()
+	_tor_pruefen(hier, abst)
 	if fertig: return
-	_weg_t = _weg_t + dt if abst > 45.0 else 0.0
-	if _weg_t > 30.0: _aus(false, "Du bist zu weit von der Strecke weg."); return
-	var grenze: float = _med[0] * 1.25 + 12.0
-	if d.art == "zeit" and t + _strafe > grenze: _aus(false, "Die Zeit ist um. Bronze gibt es unter %s." % zeit(_med[0])); return
-	if d.art == "rennen" and gegner.all(func(g: Node3D) -> bool: return g.fertig_t >= 0.0) and t > gegner.map(func(g: Node3D) -> float: return g.fertig_t).max() + 45.0: _aus(false, "Alle anderen sind schon beim Döner.")
+	_weg_t = _weg_t + dt if abst > 60.0 else 0.0
+	if _weg_t > 120.0: _aus(false, "Du bist weit weg von der Strecke."); return
+	if d.art == "zeit" and t + _strafe > float(_med[0]) * 2.0 + 60.0: _aus(false, "Die Zeit ist um. Bronze gibt es unter %s." % zeit(_med[0])); return
+	if d.art == "rennen" and gegner.all(func(g: Node3D) -> bool: return g.fertig_t >= 0.0) and t > gegner.map(func(g: Node3D) -> float: return g.fertig_t).max() + 240.0: _aus(false, "Alle anderen sind schon beim Döner.")
+## Ein Tor zaehlt, wenn man durchfaehrt ODER auf der Strecke daran vorbei ist. Wer abkuerzt (nie naeher als 30 m am Tor), faehrt einfach weiter: 3 Sekunden je Tor
+func _tor_pruefen(hier: Vector2, abst: float) -> void:
+	var to: Dictionary = _s.tore[tor_i]; var ziel: bool = to.art == "ziel"; _tor_nah = minf(_tor_nah, hier.distance_to(to.pos))
+	if not (Kurse.durchfahren(to, _alt, hier) or _i >= int(to.i) + (3 if ziel else 8) and abst < (15.0 if ziel else 25.0)): return
+	_i = maxi(_i, int(to.i)); if _tor_nah > 30.0: _strafe += 3.0; Events.toast.emit("Abkürzung", "3 Sekunden dazu. Fahr einfach weiter.", "info")
+	_tor_durch()
 func _tor_durch() -> void:
 	var z := t + _strafe; _zwischen.append(snappedf(z, .01)); if _tore.size(): _tore.pop_front().durchfahren()
 	var alt: Array = m.eintrag(d.id).get("zwischen", []); var diff: Variant = z - float(alt[tor_i]) if d.art == "zeit" and alt.size() > tor_i else null
-	tor_i += 1; hud.schritt = tor_i
+	tor_i += 1; _tor_nah = INF; hud.schritt = tor_i
 	if tor_i >= _s.tore.size(): _ins_ziel(z); return
 	m.klang("ui_info"); m.anzeige.zwischen(z, diff, "Platz %d" % _platz if gegner.size() else ""); _tor_bauen()
 func _ins_ziel(z: float) -> void:
 	if d.art == "zeit":
 		var k := 0; for i in 3: if z <= float(_med[i]): k = i + 1
-		if k == 0: _aus(false, "%s. Für Bronze brauchst du %s." % [zeit(z), zeit(_med[0])])
+		if k == 0: _aus(false, "%s. Bronze gibt es bis %s." % [zeit(z), zeit(_med[0])])
 		else: _aus(true, "%s: %s" % [MEDAILLE[k], zeit(z)], k, z)
 	else:
 		var pl := 1; for g: Node3D in gegner: if g.fertig_t >= 0.0 and g.fertig_t < z: pl += 1
-		var k := 3 if pl == 1 else (2 if pl == 2 and gegner.size() >= 2 else (1 if pl == 3 and gegner.size() >= 3 else 0))
-		_aus(k > 0, "Platz %d von %d in %s" % [pl, gegner.size() + 1, zeit(z)], k, z)
+		var k := 3 if pl == 1 else (2 if pl == 2 and gegner.size() >= 2 else 1)          # wer ankommt, bekommt mindestens Bronze
+		_aus(true, "Platz %d von %d in %s" % [pl, gegner.size() + 1, zeit(z)], k, z)
 
 # ------------------------------------------------------------------ Alles andere
 func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
-	var st: RefCounted = p.st; var v := absf(float(st.speed)); var rest := float(d.zeit) - t; var da := _ziel != Vector2.INF and hier.distance_to(_ziel) < 7.0
-	if rest <= 0.0 and not (d.art in ["wheelie", "ziel_wheelie", "kupplung"] and _live > 0.0 and st.wheelie): _aus(false, "Die Zeit ist um."); return      # ein laufender Wheelie darf fertig werden
+	var st: RefCounted = p.st; var v := absf(float(st.speed)); var rest := float(d.zeit) - t; var da := _ziel != Vector2.INF and hier.distance_to(_ziel) < 12.0
+	if rest <= 0.0 and d.art in ["torte", "pommes"]:                                                # zu spaet ist kein Abbruch, nur weniger Trinkgeld
+		if not _spaet: _spaet = true; Events.toast.emit("Etwas spät", "Bring es trotzdem hin. Es gibt nur weniger Trinkgeld.", "info")
+	elif rest <= 0.0 and not (d.art in ["wheelie", "ziel_wheelie", "kupplung"] and _live > 0.0 and st.wheelie): _aus(false, "Die Zeit ist um."); return      # ein laufender Wheelie darf fertig werden
 	if d.art in ["flucht", "versteck"] and str(Game.regel("polizei")) == "aus": _aus(false, "Ohne Polizei keine Flucht. Schalte sie in den Einstellungen wieder an."); return
 	match str(d.art):
 		"wheelie":
@@ -112,35 +122,39 @@ func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
 			if _wh_zu > .25: _kupp = false; _live = 0.0
 			if wert >= float(d.ziel): _aus(true, ("%d Wheelies ohne einen Tropfen Benzin." if st.get("elektro") == true else "%d Kupplungs-Wheelies. Die Kupplung riecht ein bisschen.") % int(wert), 0, t)
 		"ziel_wheelie":
+			_wh_seit = 0.0 if st.wheelie else _wh_seit + dt
+			if st.wheelie: _wh_letzt = _live
 			if Kurse.durchfahren(_tor, _alt, hier):
-				if st.wheelie and _live >= float(d.ziel): _tore[0].durchfahren(); _tore.clear(); _aus(true, "%d Meter bis ins Ziel. Auf EINEM Rad." % int(_live), 0, _live)
+				if _wh_seit < 3.0 and _wh_letzt >= float(d.ziel): _tore[0].durchfahren(); _tore.clear(); _aus(true, "%d Meter bis ins Ziel. Auf EINEM Rad." % int(_wh_letzt), 0, _wh_letzt)
 				elif _meckern <= 0.0: _meckern = 4.0; Events.toast.emit("Zu flach", "Durchs Tor zählt nur auf dem Hinterrad, mindestens %d Meter am Stück." % int(d.ziel), "warn")
 		"stunt": if wert >= float(d.ziel): _aus(true, "%d Punkte in %d Sekunden." % [int(wert), int(t)], 0, wert)
-		"mix": if _arten.size() >= int(d.ziel): _aus(true, "Vier Tricks in %d Sekunden." % int(t), 0, t)
+		"mix": if _arten.size() >= int(d.ziel): _aus(true, "%d verschiedene Tricks in %d Sekunden." % [int(d.ziel), int(t)], 0, t)
 		"tempo":
-			if Kurse.durchfahren(_tor, _alt, hier):
+			if Kurse.durchfahren(_tor, _alt, hier) or Kurse.durchfahren(_tor, hier, _alt):                  # der Blitzer schaut in beide Richtungen
 				var k := v * 3.6
 				if k >= float(d.ziel): _aus(true, "%d km/h auf dem Foto." % int(k), 0, k)
-				else: _meckern = 3.0; Events.toast.emit("Zu langsam fürs Foto", "%d km/h. Du brauchst %d. Dreh um und noch mal." % [int(k), int(d.ziel)], "warn")
-		"torte":
-			var a: float = (Vector3(st.velocity) - _v).length() / maxf(dt, .001) if _v != Vector3.ZERO else 0.0; _ruck = lerpf(_ruck, minf(a, 40.0), 1.0 - exp(-dt * 8.0)); _v = st.velocity; var weg := 0.0; var warum := "Zu ruckig. Fahr weicher"
-			if t > 1.0: weg += maxf(0.0, _ruck - 5.2) * .045 * dt
-			if st.wheelie or st.stoppie: weg += .28 * dt; warum = "%s runter! Die Torte rutscht" % ("Vorderrad" if st.wheelie else "Hinterrad")
-			if st.airborne: _luft += dt
-			else:
-				if _luft > .25: weg += .06 + _luft * .10; warum = "Harte Landung. Die Torte wackelt"
-				_luft = 0.0
-			if weg > .02 * dt * 60.0 and _meckern <= 0.0: _meckern = 2.5; _torte = warum; m.klang("ui_warnung")
-			_fracht = maxf(0.0, _fracht - weg)
-			if _fracht <= 0.0: _aus(false, "Die Torte ist jetzt Pudding."); return
-			if da and v < 1.2: _aus(true, "Torte zu %d %% heil." % int(_fracht * 100.0), 3 if _fracht > .85 else (2 if _fracht > .5 else 1), _fracht)
-		"pommes": if da and v < 1.5: _aus(true, "Noch %d Sekunden heiß." % int(rest), 0, rest)
-		"flucht": if _war_gesucht and _gesucht == 0 and t > 1.0: _aus(true, "Abgehängt. Die suchen jetzt den Brunnen ab.", 0, t)
-		"versteck": if hier.distance_to(_ziel) < 11.0:
+				else: _meckern = 3.0; Events.toast.emit("Zu langsam fürs Foto", "%d km/h. Du brauchst %d. Dreh um, Zeit ist genug." % [int(k), int(d.ziel)], "info")
+		"torte", "pommes": if da and v < 3.0:                                                         # Fahren schadet nie. Nur ein Sturz kostet etwas, und ankommen zaehlt immer
+			var k := maxi(1, 3 - mini(_stuerze, 1) - (1 if _spaet else 0)); var was := "Torte" if d.art == "torte" else "Pommes"
+			_aus(true, "Spät, aber da." if _spaet else ("%s zu %d %% heil." % [was, roundi(_fracht * 100.0)] if _fracht < .995 else ("Torte heil angekommen." if d.art == "torte" else "Noch schön heiß.")), k, _fracht if d.art == "torte" else maxf(0.0, rest))
+		"flucht":
+			if _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben.")
+			elif _war_gesucht and _gesucht == 0 and t > 1.0: _aus(true, "Abgehängt. Die suchen jetzt den Brunnen ab.", 0, t)
+			elif _war_gesucht and t > DURCHHALTEN: _aus(true, "Eine Minute durchgehalten. Sie geben auf.", 0, t)
+			elif not _war_gesucht: _streife_suchen(dt, p, hier)
+		"versteck":
+			if _kontrolle(): _aus(false, "Angehalten. Diesmal nicht stehen bleiben."); return
+			if _gesucht == 0: _streife_suchen(dt, p, hier)
+			if hier.distance_to(_ziel) > 18.0: return
 			if _gesucht > 0:
-				var po: Node = m.polizei(); if po and po.has_method("give_up"): po.give_up()
 				_aus(true, "Tor zu, Licht aus. Hier findet dich keiner.", 0, t)
 			elif _meckern <= 0.0: _meckern = 8.0; Events.toast.emit("Zu brav", "Komm mit der Streife im Nacken wieder.", "warn")
+func _kontrolle() -> bool: var po: Node = m.polizei(); return po != null and str(po.get("zustand")) == "kontrolle"
+## Wo ist die naechste Streife? Der Pfeil zeigt hin. Hupt man sie aus der Naehe an, halten sie einen an, und die Flucht beginnt
+func _streife_suchen(dt: float, p: Node3D, hier: Vector2) -> void:
+	var po: Node = m.polizei(); _hupe -= dt; _streife = Vector2.INF; if po == null or not po.get("wagen") is Array: return
+	for w: Node3D in po.wagen: var q := Vector2(w.global_position.x, w.global_position.z); if _streife == Vector2.INF or q.distance_to(hier) < _streife.distance_to(hier): _streife = q
+	if _streife.distance_to(hier) < 45.0 and p.st.horn and _hupe <= 0.0 and po.has_method("melden"): _hupe = 1.0; po.melden("beleidigung", "Angehupt und Faxen gemacht", 3)
 
 func _wheelie(meter: float, s: float, _a: float) -> void:
 	if fertig: return
@@ -149,7 +163,7 @@ func _wheelie(meter: float, s: float, _a: float) -> void:
 		if d.art == "wheelie": wert = maxf(wert, meter)
 		if meter <= 0.0: _live = 0.0
 	elif d.art == "kupplung":
-		if meter > 0.0 and _kupp and _live < 1.0 and s >= 0.4: wert += 1.0; _live = 1.0; m.klang("ui_erfolg"); m.anzeige.zwischen_text("%d von %d" % [int(wert), int(d.ziel)])
+		if meter > 0.0 and _kupp and _live < 1.0 and s >= 0.3: wert += 1.0; _live = 1.0; m.klang("ui_erfolg"); m.anzeige.zwischen_text("%d von %d" % [int(wert), int(d.ziel)])
 func _stunt(art: String, punkte: int, _x: String) -> void:
 	if fertig or not d.art in ["stunt", "mix"]: return
 	if d.art == "mix":
@@ -158,11 +172,11 @@ func _stunt(art: String, punkte: int, _x: String) -> void:
 	elif art != "smash": wert += punkte
 func _sturz(_i2: float, _p: Vector3) -> void:
 	if fertig: return
-	if d.art == "torte": _fracht = maxf(.0, _fracht - .45); _meckern = 3.0; _torte = "Autsch! Die Torte hat etwas abbekommen"
+	if d.art in ["torte", "pommes"]: _stuerze += 1; _fracht = maxf(.4, _fracht - (.2 if d.art == "torte" else .1)); _meckern = 3.0; _torte = "Autsch! Fahr einfach weiter"
 	if d.art == "wheelie": _live = 0.0
 func _fahndung(n: int) -> void:
 	_gesucht = n
-	if n > 0 and not _war_gesucht and d.art in ["flucht", "versteck"]: _war_gesucht = true; t = 0.0; m.anzeige.ansage("Weg hier!", "Häng sie ab" if d.art == "flucht" else "Ab in den Schuppen")
+	if n > 0 and not _war_gesucht and d.art in ["flucht", "versteck"]: _war_gesucht = true; t = 0.0; m.anzeige.ansage("Weg hier!", "Halt eine Minute durch" if d.art == "flucht" else "Ab in den Schuppen")
 func _erwischt(_f: int) -> void: if not fertig and d.art in ["flucht", "versteck"]: _aus(false, "Erwischt.")
 
 func _schreib(p: Node3D, neu: bool) -> void:
@@ -176,7 +190,6 @@ func _schreib(p: Node3D, neu: bool) -> void:
 		else: hud.zeit_rest = -1.0; hud.hinweis = "Platz %d von %d" % [maxi(1, _platz), gegner.size() + 1]
 		if t < 0.0: hud.hinweis = "Gleich geht es los. Nicht zu früh!"
 		elif _weg_t > 2.0: hud.hinweis = "Zurück zur Strecke!"
-		elif (_i - int(to.i)) > 8: hud.hinweis = "Tor verpasst. Dreh um!"
 	else:
 		hud.zeit_rest = maxf(0.0, rest)
 		match str(d.art):
@@ -186,19 +199,25 @@ func _schreib(p: Node3D, neu: bool) -> void:
 			"stunt": hud.hinweis = "%d von %d Punkten" % [int(wert), int(d.ziel)]
 			"mix": hud.hinweis = "%d von %d verschiedenen Tricks" % [_arten.size(), int(d.ziel)]
 			"tempo": hud.hinweis = "Mit %d km/h am Blitzer vorbei" % int(d.ziel)
-			"torte": hud.hinweis = _torte if _meckern > 0.0 else "Fahr weich zur Feuerwehr"; hud.zustand = _fracht; hud.geladen = 1
-			"pommes": hud.waerme = clampf(rest / float(d.zeit), 0.0, 1.0); hud.hinweis = "Schön heiß. Ab zum Marktplatz" if hud.waerme > .55 else ("Noch warm. Gib Gas" if hud.waerme > .25 else "Beeil dich, sie werden kalt!")
-			"flucht": hud.hinweis = "Häng die Streife ab" if _war_gesucht else "Mach Quatsch vor der Streife"
-			"versteck": hud.hinweis = "Ab in die Spätschicht, bevor sie dich haben" if _gesucht > 0 else ("Du brauchst eine Streife im Nacken" if not _war_gesucht else "Abgehängt. Hol sie dir zurück!")
-		if _ziel != Vector2.INF: hud.strecke = _weg.takt(hier, _ziel, .12); hud.rest_m = _weg.rest
+			"torte": hud.hinweis = _torte if _meckern > 0.0 else ("Bring die Torte zur Feuerwehr" if not _spaet else "Etwas spät, aber fahr ruhig hin"); if _fracht < .995: hud.zustand = _fracht; hud.geladen = 1
+			"pommes": hud.waerme = clampf(rest / float(d.zeit), 0.0, 1.0); hud.hinweis = _torte if _meckern > 0.0 else ("Schön heiß. Ab zum Marktplatz" if hud.waerme > .4 else ("Noch warm. Ab zum Marktplatz" if not _spaet else "Lauwarm. Bring sie trotzdem hin"))
+			"flucht": hud.hinweis = "Nicht anhalten! Noch %d Sekunden" % maxi(0, ceili(DURCHHALTEN - t)) if _war_gesucht else _such_text()
+			"versteck": hud.hinweis = "Ab in die Spätschicht, bevor sie dich haben" if _gesucht > 0 else _such_text()
+		var hin := _ziel
+		if d.art in ["flucht", "versteck"]:
+			hin = _streife if _gesucht == 0 and _streife != Vector2.INF else _ziel; hud.ziel = hin; hud.ziel_name = "Streife" if hin == _streife else "Spätschicht"; if is_instance_valid(_marke): _marke.ziel = hin == _ziel
+		if hin != Vector2.INF: hud.strecke = _weg.takt(hier, hin, .12); hud.rest_m = _weg.rest
+		elif d.art == "flucht": hud.erase("strecke"); hud.erase("rest_m")
 	m.current = hud; if neu: Events.mission_started.emit(hud)
 	else: Events.mission_updated.emit(hud)
 
+func _such_text() -> String: return "Fahr zur Streife und hup sie an (%s)" % m.taste("hupe")
 func _aus(ok: bool, text: String, medaille := 0, ergebnis := 0.0) -> void:
 	if fertig: return
 	fertig = true; m.zu_ende(ok, text, medaille, ergebnis, _zwischen)
 func weg() -> void:
 	fertig = true
-	if d.art in ["flucht", "versteck"] and _gesucht > 0: var po: Node = m.polizei(); if po and po.has_method("give_up"): po.give_up()      # Mission weg = Streife weg
+	if d.art in ["flucht", "versteck"] and _gesucht > 0:
+		var po: Node = m.polizei(); if po and po.has_method("give_up"): po.give_up(); if po.has_method("vergessen"): po.vergessen()      # Mission weg = Streife weg, und sie merken sich nichts
 	for s: Array in [[Events.wheelie_live, _wheelie], [Events.stunt, _stunt], [Events.crash, _sturz], [Events.wanted_changed, _fahndung], [Events.busted, _erwischt]]: if (s[0] as Signal).is_connected(s[1]): (s[0] as Signal).disconnect(s[1])
 	queue_free()

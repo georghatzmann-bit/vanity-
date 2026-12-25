@@ -20,7 +20,7 @@ const STUFEN := [{name = "Kennt dich nicht", ab = 0, rabatt = 0.0}, {name = "Bek
 const TRINKGELD := {10: 1, 25: 2, 60: 4}
 const TIPP_AB := 200                       ## so viel verdient -> die Nachricht ohne Absender kommt
 const DANK := {
-	toni = {gut = ["Ha! Schneller als mein letzter Kolbenring!", "Alles heil? Du bist eingestellt. Fast.", "Hör zu: Das wird der stärkste Motor im ganzen Landkreis!", "Stell's zum Zylinder. Nein, zum ANDEREN Zylinder."], mies = ["Das hat auf dem Weg gelitten. Ich auch.", "War da ein Schlagloch? Oder zehn?", "Na ja. Krieg ich wieder gerade geklopft."]},
+	toni = {gut = ["Ha! Schneller als mein letzter Kolbenring!", "Alles heil? Du bist eingestellt. Fast.", "Hör zu: Das wird der stärkste Motor im ganzen Landkreis!", "Stell's zum Zylinder. Nein, zum ANDEREN Zylinder."], mies = ["Das hat auf dem Weg gelitten. Ich auch.", "Hast du dich unterwegs hingelegt?", "Na ja. Krieg ich wieder gerade geklopft."]},
 	jessi = {gut = ["Pünktlich. Komisch. Gut.", "Nichts verbogen. Dann kann ich ja anfangen.", "Kunde ist zufrieden. Ich auch. Erzähl's keinem.", "Sauber gefahren."], mies = ["Hast du das geschüttelt? Das merkt man.", "Zu spät. Nicht schlimm. Aber zu spät.", "Ich stell es noch mal ein. Danke für nix."]},
 	olaf = {gut = ["Hat dich wer gesehen? Gut. Dann hab ich dich auch nicht gesehen.", "Leise abgestellt, sehr gut.", "Du bist mir ein Rätsel. Ein nützliches.", "Kaffee steht hinten. Du warst nie hier."], mies = ["Musste das ganze Städtle zuschauen?", "Beim nächsten Mal bitte ohne Aufsehen.", "Ich hab Schweiß auf der Stirn. In der Kühlkammer."]}}
 const STUFE_SPRUCH := {
@@ -116,11 +116,8 @@ func umbau(r: RandomNumberGenerator) -> Dictionary:
 	var v: float = j.kunden.wert(c, "vmax"); return {bike = bike, parts = c.parts, vziel = int(clampf(floorf(v * .84 / 5.0) * 5.0, 50.0, 95.0))}
 
 ## jobs.gd ruft das nach jedem Auftrag; auch Burger und Nachschub fuer den McDonald's zaehlen (Olaf arbeitet dort).
-func auftrag_fertig(l: Dictionary, sterne: int, ok: bool) -> void:
+func auftrag_fertig(l: Dictionary, sterne: int) -> void:
 	var d := Arten.art(str(l.get("art", ""))); var wer := str(d.get("crew", "")); if wer == "": return
-	if not ok:
-		if d.has("spaet"): gib(wer, -3, "%s hatte auf dich gezählt." % LEUTE[wer].name)
-		return
 	gib(wer, roundi(float(d.vertrauen) * float([0, 0, .5, .75, .9, 1.0][sterne])), "" if not d.has("spaet") else "%s hat gesehen, wie du fährst." % LEUTE[wer].name)
 func spruch(wer: String, sterne: int) -> String: var l: Array = DANK[wer].gut if sterne >= 4 else DANK[wer].mies; return l[randi() % l.size()]
 

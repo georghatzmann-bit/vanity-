@@ -3,16 +3,19 @@ extends RefCounted
 ##   ids() -> Array[String] · info(id) -> {name, text, rund, runden, farbe}
 ##   strecke(id) -> {id, name, pts: PackedVector2Array (alle 2 m, ganze Fahrt inkl. Runden), m, tore: Array[Dictionary], start: Vector2, dir: Vector2, ziel: Vector2}
 ##       tor = {i: Punkt in pts, pos: Vector2, dir: Vector2, halb: halbe Breite, art: "tor"|"ziel"}
-##   medaillen(id) -> [Bronze, Silber, Gold] in Sekunden (aus Kurven, Steigung-frei gerechnet: Serien-S51 schafft Bronze, etwa 12 PS schaffen Gold)
+##   medaillen(id) -> [Bronze, Silber, Gold] in Sekunden (GEMESSEN mit Serien-S51 und nachgemachtem Tastaturfahrer, siehe GEMESSEN)
 ##   profil(pts, w) -> PackedFloat32Array   fahrbares Tempo je Punkt fuer ein Moped mit Werten w {ps, vmax (m/s), masse, quer, brems}
 ##   durchfahren(tor, alt, neu) -> bool     wurde das Tor zwischen zwei Positionen durchfahren?
 ## Alles wird einmal gerechnet und gemerkt.
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const SCHRITT := 2.0
 const VORLAUF := 7                                ## Punkte vor der Startlinie (Platz fuer die Startaufstellung)
-const SERIE := {ps = 3.7, vmax = 17.4, masse = 165.0, quer = 4.6, brems = 4.6}
-const MITTEL := {ps = 6.6, vmax = 21.0, masse = 163.0, quer = 5.2, brems = 5.0}
-const STARK := {ps = 12.0, vmax = 26.4, masse = 162.0, quer = 5.8, brems = 5.6}
+## Sekunden mit Serien-S51 (3,7 PS, 62 km/h), Tasten nur an und aus, 0,2 s Reaktion: [ruhig (hoechstens 46 km/h), zuegig (60), alles was geht]
+## Bronze = ruhig + 50 % Luft (ein Sturz und einmal falsch abbiegen ist drin), Silber = zuegig + 15 %, Gold = alles was geht + 3 %
+const GEMESSEN := {
+	altstadt = [143.3, 129.3, 123.8], panorama = [130.8, 118.0, 110.0], nord = [195.9, 173.4, 167.1], roemer = [298.7, 265.3, 244.4], a8 = [101.6, 86.9, 79.5], burger = [225.6, 182.2, 172.0],
+	wanne = [163.8, 148.6, 141.8], feld = [155.7, 143.9, 139.0], wald = [270.9, 239.6, 223.4], pforz = [100.7, 84.9, 78.4], finale = [383.2, 337.4, 311.5],
+}
 
 const KURSE := {
 	altstadt = {name = "Altstadtring", text = "Marktplatz, Schloss, Stadtkirche. Eng, holprig, wunderschön.", rund = true, runden = 2, farbe = "#ffb020", via = [[15, 975], [35, 939], [0, 804], [-36, 852], [-77, 869], [-121, 946], [-121, 969]]},
@@ -94,14 +97,12 @@ static func zeiten(pts: PackedVector2Array, w: Dictionary, ab := VORLAUF) -> Pac
 	return o
 static func medaillen(id: String) -> Array:
 	if _m.has(id): return _m[id]
-	var s := strecke(id); var e: int = s.tore[-1].i
-	_m[id] = [ceilf(zeiten(s.pts, SERIE)[e] * 1.12 + 3.0), ceilf(zeiten(s.pts, MITTEL)[e] * 1.09 + 2.0), ceilf(zeiten(s.pts, STARK)[e] * 1.10 + 1.0)]
-	return _m[id]
+	var g: Array = GEMESSEN[id]; _m[id] = [ceilf(g[0] * 1.5), ceilf(g[1] * 1.15), ceilf(g[2] * 1.03)]; return _m[id]
 
 static func durchfahren(t: Dictionary, alt: Vector2, neu: Vector2) -> bool:
 	var d: Vector2 = t.dir; var a := (alt - (t.pos as Vector2)).dot(d); var b := (neu - (t.pos as Vector2)).dot(d)
 	if a > 0.0 or b <= 0.0 or alt.distance_to(neu) > 25.0: return false
-	var q := alt.lerp(neu, a / minf(a - b, -.0001)); return absf((q - (t.pos as Vector2)).dot(Vector2(-d.y, d.x))) < float(t.halb) + 2.6
+	var q := alt.lerp(neu, a / minf(a - b, -.0001)); return absf((q - (t.pos as Vector2)).dot(Vector2(-d.y, d.x))) < float(t.halb) + 5.0          # knapp daneben zaehlt auch
 ## Naechster Punkt auf der Strecke ab i (sucht nur nach vorn und ein kleines Stueck zurueck)
 static func naechster(pts: PackedVector2Array, p: Vector2, i: int, weit := 24) -> int:
 	var b := clampi(i, 0, pts.size() - 1); var bd := pts[b].distance_squared_to(p)

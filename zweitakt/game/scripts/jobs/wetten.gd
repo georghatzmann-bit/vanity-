@@ -58,9 +58,9 @@ func ziel(id: String) -> float:
 func _ziel(id: String) -> float:
 	var r := _zufall(id); var c := Game.config()
 	match str(PLAETZE[id].art):
-		"wheelie": return roundf([14.0, 24.0, 40.0, 65.0, 105.0][j.level - 1] * r.randf_range(.85, 1.15) * lerpf(.75, 1.2, clampf(float(Dyno.stats(c).get("wheelie_n", Dyno.stats(c).get("wheelie", .5))), 0, 1)))
-		"tempo": return maxf(35.0, floorf(_vmax_auf(c, PLAETZE[id].laenge) * r.randf_range(.93, .97)))
-		"donut": return roundf((3.0 + j.level * 1.4) * r.randf_range(.9, 1.15) * 2.0) / 2.0
+		"wheelie": return roundf([10.0, 15.0, 22.0, 32.0, 45.0][j.level - 1] * r.randf_range(.85, 1.15) * lerpf(.75, 1.2, clampf(float(Dyno.stats(c).get("wheelie_n", Dyno.stats(c).get("wheelie", .5))), 0, 1)))
+		"tempo": return maxf(35.0, floorf(_vmax_auf(c, PLAETZE[id].laenge) * r.randf_range(.88, .93)))
+		"donut": return roundf((3.0 + j.level * .8) * r.randf_range(.9, 1.15) * 2.0) / 2.0
 	return 0.0
 func _ziel_text(id: String) -> String:
 	match str(PLAETZE[id].art):
@@ -103,7 +103,7 @@ func start(id: String, stufe := 1) -> bool:
 	var g := _grund(id); if g != "": return _nein(g)
 	var e: int = einsaetze(id)[clampi(stufe, 0, 2)]; if int(Game.state.money) < e: return _nein("Für diesen Einsatz fehlen dir %s." % W.geld(e - int(Game.state.money)))
 	if Game.fuss and not Game.fuss.mit_moped(): return false          # steht es in der Naehe, sitzt er gleich drauf
-	var q: Dictionary = PLAETZE[id]; laeuft = true; _r = {id = id, art = q.art, einsatz = e, phase = "linie", t = 0.0, ziel = ziel(id), wert = 0.0, best = 0.0, i = 0, still = 0.0, frueh = 0, wh = 0.0}; _marke_weg()
+	var q: Dictionary = PLAETZE[id]; laeuft = true; _r = {id = id, art = q.art, einsatz = e, phase = "linie", t = 0.0, ziel = ziel(id), wert = 0.0, best = 0.0, i = 0, still = 0.0, wh = 0.0}; _marke_weg()
 	if q.art == "rennen": _plan_bauen(id); _ampel_bauen(id)
 	else: _r.phase = "bereit"
 	_marke_setzen(id); _melde_hud(); Events.mission_started.emit(_daten()); Events.say.emit(q.wer, "Einsatz %s. Abgemacht!" % W.geld(e), 3.0); _aus_zone(); j.melden(); return true
@@ -136,7 +136,7 @@ static func _vmax_auf(c: Dictionary, laenge: float) -> float:
 
 func _plan_bauen(id: String) -> void:
 	var L: float = PLAETZE[id].laenge; var pl := fahrplan(Game.config(), L); var t := _zeit(pl, L); var r := _zufall(id, int(_heute().nieder.get(id, 0)))
-	_r.plan = pl; _r.t_ideal = t; _r.faktor = lerpf(1.20, 1.07, (j.level - 1) / 4.0) + r.randf_range(-.04, .06); _r.reaktion = r.randf_range(.18, .42); _r.t_gegner = t * _r.faktor + _r.reaktion
+	_r.plan = pl; _r.t_ideal = t; _r.faktor = lerpf(1.22, 1.14, (j.level - 1) / 4.0) + r.randf_range(-.03, .04); _r.reaktion = r.randf_range(.18, .42); _r.t_gegner = t * _r.faktor + _r.reaktion
 func _weg_gegner(t: float) -> float:
 	var x := maxf(0.0, t - float(_r.reaktion)) / float(_r.faktor) * 10.0; var pl: PackedFloat32Array = _r.plan; var i := int(x); if i >= pl.size() - 1: return pl[-1]
 	return lerpf(pl[i], pl[i + 1], x - i)
@@ -178,23 +178,21 @@ func _fahrt(dt: float, p: Node3D, hier: Vector2) -> void:
 	if hier.distance_to(q.von) > maxf(120.0, q.laenge + 160.0): _schluss(false, "Du bist einfach weggefahren.", _r.phase == "fahrt" or _r.t > 0.0); return
 	match str(_r.phase):
 		"linie":                                                        # an die Startlinie rollen
-			var d := _richtung(id); var x := (hier - _startplatz(id, 1.0)); var gut := absf(x.dot(d)) < 2.2 and absf(x.dot(Vector2(-d.y, d.x))) < 1.9 and v < .7 and Vector2(-p.global_transform.basis.z.x, -p.global_transform.basis.z.z).normalized().dot(d) > .86
-			_r.still = float(_r.still) + dt if gut else 0.0; if _marke and is_instance_valid(_marke): _marke.fuellung(clampf(_r.still / .8, 0, 1))
+			var d := _richtung(id); var x := (hier - _startplatz(id, 1.0)); var gut := absf(x.dot(d)) < 3.0 and absf(x.dot(Vector2(-d.y, d.x))) < 3.0 and v < 1.2 and Vector2(-p.global_transform.basis.z.x, -p.global_transform.basis.z.z).normalized().dot(d) > .86
+			_r.still = float(_r.still) + dt if gut else 0.0; if _marke and is_instance_valid(_marke): _marke.fuellung(clampf(_r.still / .5, 0, 1))
 			_r.wartet = float(_r.get("wartet", 0.0)) + dt
-			if float(_r.still) > .8: _r.phase = "rot"; _r.t = -2.6 - randf() * 1.6; _r.von = hier; _lampe(0); _marke_weg(); j._klang("ui_klick"); _gegner_an(id)
+			if float(_r.still) > .5: _r.phase = "rot"; _r.t = -2.6 - randf() * 1.6; _r.von = hier; _lampe(0); _marke_weg(); j._klang("ui_klick"); _gegner_an(id)
 			elif float(_r.wartet) > 60.0: _schluss(false, "%s wartet nicht mehr. Der Einsatz bleibt bei dir." % q.wer, false)
 		"rot":
 			var alt: float = _r.t; _r.t = alt + dt; if alt < -1.0 and _r.t >= -1.0: _lampe(1); j._klang("ui_klick")
-			if hier.distance_to(_r.von) > .9:
-				_r.frueh = int(_r.frueh) + 1
-				if int(_r.frueh) >= 2: _schluss(false, "Zweimal zu früh gestartet. Das zählt als verloren.", true); return
-				_r.phase = "linie"; _r.still = 0.0; _r.t = 0.0; _lampe(-1); _marke_setzen(id); Events.toast.emit("Zu früh!", "Zurück an die Linie. Beim zweiten Mal ist der Einsatz weg.", "warn"); return
+			if hier.distance_to(_r.von) > 1.5:
+				_r.phase = "linie"; _r.still = 0.0; _r.t = 0.0; _lampe(-1); _marke_setzen(id); Events.toast.emit("Zu früh!", "Zurück an die Linie, dann geht es noch mal los.", "warn"); return
 			if _r.t >= 0.0: _r.phase = "fahrt"; _r.t = 0.0; _lampe(2); j._klang("ui_erfolg"); Events.toast.emit("LOS!", "", "epic")
 		"fahrt":
 			_r.t = float(_r.t) + dt; var i := int(_r.i)
 			for k in range(i, mini(i + 14, pf.size())): if hier.distance_squared_to(pf[k]) < hier.distance_squared_to(pf[i]): i = k
 			_r.i = i; var s := i * 2.0 + (hier - pf[i]).dot(_richtung(id, i)); _r.wert = maxf(float(_r.wert), s); var sg := _weg_gegner(_r.t); _gegner_fahren(id, sg, dt)
-			if hier.distance_to(pf[i]) > 28.0: _schluss(false, "Du bist von der Strecke abgekommen.", true); return
+			if hier.distance_to(pf[i]) > 40.0: _schluss(false, "Du bist von der Strecke abgekommen.", true); return
 			if s >= q.laenge:
 				var t: float = _r.t; var ok: bool = sg < float(q.laenge); _rekord(id, t, true); _schluss(ok, "%s Sekunden. %s" % [W.komma(t, 2), "Vorsprung: %d m" % int(q.laenge - sg) if ok else "%s war %s s schneller." % [q.wer, W.komma(t - float(_r.t_gegner), 2)]], true)
 			elif sg >= q.laenge and float(_r.t) > float(_r.t_gegner) + 6.0: _schluss(false, "%s ist schon im Ziel." % q.wer, true)

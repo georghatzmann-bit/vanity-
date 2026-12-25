@@ -144,15 +144,15 @@ func _oben_rechts() -> void:
 func _auftrag() -> void:
 	var a := Stil.sanft(_aa); if not auftrag.is_empty(): _letzt = auftrag
 	var d := _letzt; var f: Color = d.get("farbe", Stil.AKZENT); var x := RAND - (1.0 - a) * 60.0; var y := RAND; var b := 470.0
-	var bal: Array = []; if float(d.get("zustand", -1.0)) >= 0.0 and d.get("geladen", false): bal.append(["Ware", float(d.zustand), Stil.status(float(d.zustand))])
-	if float(d.get("waerme", -1.0)) >= 0.0: bal.append(["Warm", float(d.waerme), Color("#ff7a3d").lerp(Color("#5aa7ff"), 1.0 - float(d.waerme))])
+	var bal: Array = []; var zu := float(d.get("zustand", -1.0)); if zu >= 0.0 and zu < .995 and d.get("geladen", false): bal.append(["Heil %d %%" % roundi(zu * 100.0), zu, Stil.status(zu)])          # nur zeigen, wenn wirklich etwas kaputt ist
+	if float(d.get("waerme", -1.0)) >= 0.0: bal.append(["Eis" if d.get("kalt", false) else "Warm", float(d.waerme), Color("#ff7a3d").lerp(Color("#5aa7ff"), 1.0 - float(d.waerme))])
 	if float(d.get("fuellung", 0.0)) > .01: bal = [["Laden" if d.get("typ", "") == "abholen" else "Abgeben", float(d.fuellung), Stil.AKZENT]]
 	var h := 92.0 + bal.size() * 22.0; _tafel(Rect2(x, y, b, h), a); _z.draw_style_box(Stil.box(Color(f, snappedf(a, .05)), 2), Rect2(x, y + 14, 4, h - 28)); _z.draw_circle(Vector2(x + 48, y + 46), 25, Color(f, .18 * a), true, -1, true); Sym.male(_z, str(d.get("symbol", "ziel")), Vector2(x + 48, y + 46), 30, Color(f, a))
 	var zr := float(d.get("zeit_rest", -1.0)); var bz := 0.0; if zr >= 0.0: var tz := Stil.dauer(zr); bz = Z.breite(tz, Stil.zahl_fett(), 30) + 16; var eng := zr < 15.0; Z.schreibe(_z, tz, Vector2(x + b - 18, y + 38), Stil.zahl_fett(), 30, Color(Stil.schlecht() if eng and (fmod(_t, .6) < .4 or Stil.ruhig) else Stil.TEXT, a), 2)
 	var titel := str(d.get("titel", d.get("name", ""))); if int(d.get("schritte", 1)) > 1: titel += "  %d/%d" % [int(d.get("schritt", 1)), int(d.schritte)]
 	Z.schreibe(_z, titel, Vector2(x + 88, y + 37), Stil.kopf(), 25, Color(Stil.TEXT, a), 0, b - 106 - bz); var tx := x + 88.0
 	Z.schreibe(_z, str(d.get("hinweis", d.get("text", ""))), Vector2(tx, y + 68), Stil.inter(), 16, Color(Stil.TEXT2, a), 0, x + b - 18 - tx)
-	for i in bal.size(): var yy := y + 90 + i * 22; Z.schreibe(_z, bal[i][0], Vector2(x + 88, yy + 6), Stil.klein(), 15, Color(Stil.TEXT2, a)); _z.draw_style_box(Stil.box(Color(Stil.FLAECHE3, a), 3), Rect2(x + 150, yy - 2, b - 170, 6)); if bal[i][1] > .02: _z.draw_style_box(Stil.box(Color(bal[i][2], a), 3), Rect2(x + 150, yy - 2, (b - 170) * clampf(bal[i][1], 0, 1), 6))
+	for i in bal.size(): var yy := y + 90 + i * 22; Z.schreibe(_z, bal[i][0], Vector2(x + 88, yy + 6), Stil.klein(), 15, Color(Stil.TEXT2, a)); _z.draw_style_box(Stil.box(Color(Stil.FLAECHE3, a), 3), Rect2(x + 172, yy - 2, b - 192, 6)); if bal[i][1] > .02: _z.draw_style_box(Stil.box(Color(bal[i][2], a), 3), Rect2(x + 172, yy - 2, (b - 192) * clampf(bal[i][1], 0, 1), 6))
 ## Oben in der Mitte: Pfeil, "Zum Bäcker", Entfernung auf der Straße. Der Pfeil zeigt den Weg entlang, nicht durch die Häuser
 func _zielzeile() -> void:
 	var a := Stil.sanft(_ziel_a); var z := ziel_ort(); var p: Node3D = Game.ich()

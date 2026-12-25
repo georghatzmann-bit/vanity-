@@ -8,6 +8,9 @@ extends RefCounted
 const Motor := preload("res://scripts/bike/engine.gd")
 const G := 9.81
 const FAHRER := Motor.FAHRER
+const HAFTET := 0.88                       ## Anteil der Reifenhaftung, den er beim Anfahren wirklich auf die Strasse bringt (gemessen)
+const T_GAS := 0.10                        ## bis das Gas offen ist (s). Danach dreht der Motor hoch, dann greift die Kupplung
+const T_SCHALT := 0.10                     ## so lange braucht die Kupplung nach dem Gangwechsel, bis wieder voller Zug da ist
 
 ## [Vector3(Drehzahl, PS, Nm), ...] von Leerlauf bis Drehzahlgrenze
 static func curve(cfg: Dictionary) -> Array[Vector3]:
@@ -54,14 +57,20 @@ static func stats(cfg: Dictionary) -> Dictionary:
 		if c.y > ps: ps = c.y; n_ps = c.x
 		if c.z > nm: nm = c.z; n_nm = c.x
 	var m := float(p.masse) + FAHRER; var v := vmax(p); var vn := vmax(p, 1.0)
-	# 0-50 km/h: Zug je Gang aufsummieren, Reifen begrenzt
-	var t := 0.0; var u := 0.0; var g := 0; var mu := float(p.grip) * (float(p.haft_v) * 0.4 + float(p.haft_h) * 0.6)
+	# 0-50 km/h: Zug je Gang aufsummieren, Reifen begrenzt. Gleiche Regeln wie beim Fahren (engine.gd control): Kupplung schleift bis ins kraeftige Drehzahlband, danach dreht der Motor seine Schwungmasse mit hoch, geschaltet wird, wenn der naechste Gang staerker zieht
+	var band := Motor.kraeftig_ab(p, n_nm, nm, Motor.BAND_VOLL) if not strom else 0.0
+	var t := T_GAS + float(p.schwung) * Motor.FREI_X * maxf(n_nm * 0.97 - float(p.leerlauf), 0.0) * 0.10471976 / (Motor.FREI_NM * maxf(nm, 0.1)) if not strom else 0.0; var u := 0.0; var g := 0; var mu := float(p.grip) * (float(p.haft_v) * 0.4 + float(p.haft_h) * 0.6)
+	var sp := _schwerpunkt(p, m); var grenz := HAFTET * mu * m * G * minf((1.0 - sp.y / float(p.radstand)) / maxf(1.0 - mu * sp.x / float(p.radstand), 0.3), 1.0)      # beim Beschleunigen wandert das Gewicht aufs Hinterrad: so viel traegt der Reifen
+	if Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, sp.x, float(p.radstand) * 0.5 - sp.y) < Motor.GAS_REICHT: grenz = minf(grenz, 0.94 * m * G * sp.y / sp.x)      # reicht die Kraft nicht fuers Vorderrad, gibt der Fahrer nur so viel weiter, dass es unten bleibt
 	var bis := minf(13.89, v * 0.96)                                       # wer keine 50 schafft (45er Drossel): bis kurz vor Schluss messen und hochrechnen
 	while u < bis and t < 60.0:
-		var i := float(p.gaenge[g]) * float(p.end); var n := maxf(u / float(p.rad_h) * i * 9.5492966, n_nm * 0.8)
-		if n > minf(n_ps * 1.07, float(p.n_max) * 0.985) and g < p.gaenge.size() - 1: g += 1; t += float(p.schaltzeit); continue
+		var i := float(p.gaenge[g]) * float(p.end); var n := u / float(p.rad_h) * i * 9.5492966; var fest := 1.0 if strom else Motor.hochdrehen(p, i, m)
+		if g < p.gaenge.size() - 1 and n > Motor.schaltpunkt(p, n_ps, float(p.gaenge[g + 1]) / float(p.gaenge[g])): 
+			g += 1; t += float(p.schaltzeit) + T_SCHALT; i = float(p.gaenge[g]) * float(p.end); var n2 := maxf(u / float(p.rad_h) * i * 9.5492966, n_nm * 0.97 if u / float(p.rad_h) * i * 9.5492966 < band else 0.0)
+			u = maxf(u - (resist(p, u, m) / m) * float(p.schaltzeit), 0.0) + 0.8 * float(p.schwung) * maxf(n - n2, 0.0) * 0.10471976 * i * float(p.eta) / float(p.rad_h) / m; continue      # beim Einkuppeln gibt die Schwungmasse zurueck, was sie im kleineren Gang geschluckt hat
+		if n < band: n = maxf(n, n_nm * 0.97); fest = 1.0
 		var nm0 := Motor._mit_lader(p, Motor.net(p, n), Motor.laderate(p, n) * (1.0 - exp(-t / float(p.turbo_lag))))
-		var f := minf(force(p, nm0, i), mu * m * G * 0.62) - resist(p, u, m)
+		var f := minf(force(p, nm0, i) / fest, grenz) + (maxf(150.0 * (1.0 - u / 2.4), 0.0) if not strom else 0.0) - resist(p, u, m)      # in den ersten Metern schieben die Fuesse mit
 		if n > float(p.n_max) or f <= 1.0: t = 60.0; break
 		u += f / m * 0.02; t += 0.02
 	if bis < 13.89 and t < 60.0: t *= 13.89 / maxf(bis, 1.0)
@@ -83,10 +92,11 @@ static func stats(cfg: Dictionary) -> Dictionary:
 ## Wie viel fehlt zum Wheelie? Zugkraft im 1. Gang gegen das, was das Vorderrad ganz ohne Hilfe hebt (1 = Gas reicht). Gleiche Rechnung und gleiche Grenzen wie die Fahrphysik (engine.gd hebt, zurueck).
 static func hebt(cfg: Dictionary) -> float: return _hebt(Motor.params(cfg))[0]
 static func _hebt(p: Dictionary) -> Array:                            ## [aufrecht, zurueckgelehnt]
-	var nm := 0.0; var n := 0.0; var m := float(p.masse) + FAHRER; var h := float(p.radstand) * 0.5
+	var nm := 0.0; var n := 0.0; var m := float(p.masse) + FAHRER
 	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
-	var y := (float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe)) / m; var z := h - (float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m
-	var x := Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z); return [x, x * Motor.zurueck(p, m, z)]
+	var s := _schwerpunkt(p, m); var z := float(p.radstand) * 0.5 - s.y
+	var x := Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, s.x, z); return [x, x * Motor.zurueck(p, m, z)]
+static func _schwerpunkt(p: Dictionary, m: float) -> Vector2: return Vector2(float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe), float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m      ## Hoehe, Abstand vor der Hinterachse
 const HOPSER := 0.30                       ## darunter ruehrt sich vorn nichts
 const HAELT := 0.55                        ## ab hier bleibt es nach dem Kupplungs-Schnalzen oben
 static func wheelie_stufe(cfg: Dictionary) -> int: var x := _hebt(Motor.params(cfg)); return 2 if x[0] >= Motor.GAS_REICHT else (1 if x[1] >= Motor.GAS_REICHT else 0)

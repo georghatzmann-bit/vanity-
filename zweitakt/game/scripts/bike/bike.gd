@@ -941,7 +941,10 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 		_wild = 0.0; _wh_auf = 0.0; _wh_kup = false; _vorn_t = 0.0
 		var will := wh_modus or _held; var frei := will or echt or not motor.auto and _clutch > 0.5
 		if not gas_hebt and not frei and not motor.gezogen() and am > 1.0: gas = minf(gas, (1.0 if echt else 1.4) * maxf(gr, 0.0) / am)      # nur mit Shift: er nimmt so viel Gas weg, dass das Vorderrad gerade unten bleibt
-		var g_ := maxf(_wgas, gas); if (gas_hebt or frei) and g_ > 0.4 and not vorn and not motor.gezogen() and st.speed > -0.5 and wf.cn.y > 0.5 and (am * g_ + (koerper if will else 0.0)) > gr * 1.02 and absf(st.lean) < 0.45:
+		var steil := maxf(float(p.radstand) * 0.5 - com0.z, 0.2); steil /= maxf(steil + com0.y * clampf(ground_n.dot(fl), -0.4, 0.4), 0.05)      # am Berg liegt mehr Gewicht hinten, da hebt es leichter
+		var reicht := wh_modus or echt or kraft * motor.boost * steil * (Motor.zurueck(p, M, com0.z) if will else 1.0) >= Motor.GAS_REICHT      # dieselbe Rechnung und Grenze wie Pruefstand und Werkstatt (dyno.gd wheelie_stufe). Nicht das Wippen der Federn entscheidet
+		if not reicht and wf.contact and gas > 0.4 and not motor.gezogen() and motor.seit_knall > 0.45: gas = minf(gas, 0.94 * maxf(gr, 0.0) * Ic / ht / maxf(motor.schub(wr.w, M), 60.0))      # reicht fast: vorn wird sie ganz leicht, und er gibt genau so viel weiter, dass sie unten bleibt. Sonst huepft die Nase
+		var g_ := maxf(_wgas, gas); if (gas_hebt or frei) and reicht and g_ > 0.4 and not vorn and not motor.gezogen() and st.speed > -0.5 and wf.cn.y > 0.5 and (am * g_ + (koerper if will else 0.0)) > gr * 1.02 and absf(st.lean) < 0.45:
 			_wh = 1 if frei else 2; _wh_t = 0.0; _unruhe = 0.0; _wh_kup = wh_modus
 		else:
 			if _front_t <= 0.0: return gas
@@ -963,7 +966,9 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 	else:
 		var stark := smoothstep(0.75, 1.25, kraft) * smoothstep(1.0, 4.0, _wh_t) * (1.0 - smoothstep(0.05, 0.18, absf(st.lean)))      # sehr viel Kraft: nach dem Hochkommen wird es immer zappeliger (geradeaus, Lenken ist schon schwer genug)
 		var nah := 0.0 if echt else (1.0 - smoothstep(WH_NAH, WH_FERN, absf(x))) * (1.0 - WH_NERVOES * stark); var oben := smoothstep(-0.50, -0.22, x)
-		if wh_modus and _brake > 0.5: _wh_s += dt; if _wh_s > 0.45: wh_modus = false      # S halten: runter, Modus aus
+		if wh_modus and _brake > 0.5:                                    # S halten: runter, Modus aus. Tippen zaehlt nicht zusammen
+			_wh_s += dt
+			if _wh_s > 0.45: wh_modus = false
 		elif _brake < 0.1: _wh_s = 0.0
 		var zieht := koerper * (1.0 - oben) * float(wh_modus or _held or _wh_kup and _wh_t < 0.9)      # zurueckgelehnt: der Koerper wandert hoechstens 15 cm nach hinten (engine.gd KOERPER). Beim Schnalzen kurz von selbst
 		var last := minf(lerpf(WH_LAST, WH_LAST_R, smoothstep(0.50, 0.75, kraft)), WH_AB + 0.6 * am) * oben; var auf := (lerpf(WH_AUF_TIEF, WH_AUF, oben) if not echt else 7.0)

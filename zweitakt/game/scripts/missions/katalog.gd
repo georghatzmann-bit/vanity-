@@ -1,7 +1,9 @@
 extends RefCounted
 ## ALLE FREIEN MISSIONEN. Die Geschichte steht in geschichte.gd, die Rennstrecken in kurse.gd.
 ## art: zeit | rennen | wheelie | kupplung | ziel_wheelie | stunt | mix | tempo | torte | pommes | flucht | versteck
-## kap = so viele Kapitel der Geschichte muessen fertig sein · nach = diese Missionen zuerst · lohn = [Bronze, Silber, Gold] oder [Lohn] · ab_ps = Empfehlung (nur Text)
+## kap = so viele Kapitel der Geschichte muessen fertig sein · nach = diese Missionen zuerst · lohn = [Bronze, Silber, Gold] oder [Lohn] · ab_ps = Empfehlung (nur Text, zurzeit braucht es niemand)
+## kraft = so viel Zug (Dyno.hebt) braucht das Moped, sonst wird sie nicht angeboten · teil / stufen = Ziel richtet sich nach dem eigenen Moped, siehe passend()
+## ALLES mit Serienmopeds und nachgemachtem Tastaturfahrer gemessen: Wer normal faehrt, schafft es in ein, zwei Versuchen
 ## ort = Startmarke [x, z] (bei Rennen kommt sie aus der Strecke)
 const Kurse := preload("res://scripts/missions/kurse.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -21,38 +23,54 @@ const M := {
 	z_feld = {art = "zeit", kurs = "feld", name = "Feldweg-Rallye", nach = ["z_wanne"], lohn = [30, 50, 90]},
 	z_a8 = {art = "zeit", kurs = "a8", name = "Unter der A8", nach = ["z_burger"], lohn = [25, 45, 70]},
 	z_wald = {art = "zeit", kurs = "wald", name = "Mittelberg-Rallye", nach = ["z_feld"], lohn = [40, 70, 120]},
-	z_pforz = {art = "zeit", kurs = "pforz", name = "Pforzheimer Sprint", nach = ["z_nord"], lohn = [25, 50, 90], ab_ps = 8},
+	z_pforz = {art = "zeit", kurs = "pforz", name = "Pforzheimer Sprint", nach = ["z_nord"], lohn = [25, 50, 90]},
 	z_finale = {art = "zeit", kurs = "finale", name = "Heimsheim komplett", nach = ["z_altstadt", "z_nord", "z_panorama"], lohn = [65, 110, 185]},
 	# ---------------------------------------------------------------- Rennen gegen andere
-	r_altstadt = {art = "rennen", kurs = "altstadt", name = "Rund um die Kirche", kap = 4, lohn = [15, 40, 80], gegner = [["Bremsen-Benno", "#58b8ff", .86], ["Kurven-Kira", "#ff7ad1", .93]], text = "Zwei Leute, zwei Runden, ein Brunnen im Weg."},
-	r_nord = {art = "rennen", kurs = "nord", name = "Tangenten-Duell", nach = ["r_altstadt"], lohn = [25, 55, 105], gegner = [["Kurven-Kira", "#ff7ad1", .95], ["Vollgas-Vito", "#ff5a4d", .99], ["Öl-Olli", "#c9a24a", .90]], text = "Drei Gegner, eine Umgehungsstraße. Umgehen musst du sie auch."},
-	r_feld = {art = "rennen", kurs = "feld", name = "Acker-Grand-Prix", nach = ["r_altstadt"], lohn = [25, 55, 105], gegner = [["Matsch-Moni", "#8bd6a4", .96], ["Trecker-Timo", "#d98a3a", .92]], text = "Moni wohnt quasi auf dem Feldweg. Timo ist der Feldweg."},
-	r_roemer = {art = "rennen", kurs = "roemer", name = "Gewerbegebiet-GP", nach = ["r_nord"], lohn = [35, 75, 135], gegner = [["Vollgas-Vito", "#ff5a4d", 1.0], ["Öl-Olli", "#c9a24a", .94], ["Kurven-Kira", "#ff7ad1", .97], ["Bremsen-Benno", "#58b8ff", .90]], text = "Vier Gegner, zwei Runden, null Parkplätze.", ab_ps = 6},
-	r_nacht = {art = "rennen", kurs = "panorama", name = "Mitternachtsrennen", nach = ["r_nord"], lohn = [35, 80, 145], gegner = [["Die Unbekannte", "#e8e4da", 1.04]], text = "Nur nachts, 21 bis 5 Uhr. Niemand weiß, wer sie ist. Sie ist schnell.", nachts = true, ab_ps = 6},
-	r_finale = {art = "rennen", kurs = "finale", name = "Der große Preis von Heimsheim", nach = ["r_roemer", "r_feld", "z_finale"], lohn = [80, 180, 360], gegner = [["Die Unbekannte", "#e8e4da", 1.03], ["Vollgas-Vito", "#ff5a4d", 1.01], ["Kurven-Kira", "#ff7ad1", .99], ["Matsch-Moni", "#8bd6a4", .95]], text = "Alle sind da. Sogar der Bäcker schaut zu.", ab_ps = 8},
+	r_altstadt = {art = "rennen", kurs = "altstadt", name = "Rund um die Kirche", kap = 4, lohn = [15, 40, 80], gegner = [["Bremsen-Benno", "#58b8ff", .88], ["Kurven-Kira", "#ff7ad1", .94]], text = "Zwei Leute, zwei Runden, ein Brunnen im Weg."},
+	r_nord = {art = "rennen", kurs = "nord", name = "Tangenten-Duell", nach = ["r_altstadt"], lohn = [25, 55, 105], gegner = [["Kurven-Kira", "#ff7ad1", .93], ["Vollgas-Vito", "#ff5a4d", .97], ["Öl-Olli", "#c9a24a", .88]], text = "Drei Gegner, eine Umgehungsstraße. Umgehen musst du sie auch."},
+	r_feld = {art = "rennen", kurs = "feld", name = "Acker-Grand-Prix", nach = ["r_altstadt"], lohn = [25, 55, 105], gegner = [["Matsch-Moni", "#8bd6a4", .88], ["Trecker-Timo", "#d98a3a", .82]], text = "Moni wohnt quasi auf dem Feldweg. Timo ist der Feldweg."},
+	r_roemer = {art = "rennen", kurs = "roemer", name = "Gewerbegebiet-GP", nach = ["r_nord"], lohn = [35, 75, 135], gegner = [["Vollgas-Vito", "#ff5a4d", .98], ["Öl-Olli", "#c9a24a", .92], ["Kurven-Kira", "#ff7ad1", .95], ["Bremsen-Benno", "#58b8ff", .88]], text = "Vier Gegner, zwei Runden, null Parkplätze."},
+	r_nacht = {art = "rennen", kurs = "panorama", name = "Mitternachtsrennen", nach = ["r_nord"], lohn = [35, 80, 145], gegner = [["Die Unbekannte", "#e8e4da", 1.0]], text = "Nur nachts, 21 bis 5 Uhr. Niemand weiß, wer sie ist. Sie ist schnell.", nachts = true},
+	r_finale = {art = "rennen", kurs = "finale", name = "Der große Preis von Heimsheim", nach = ["r_roemer", "r_feld", "z_finale"], lohn = [80, 180, 360], gegner = [["Die Unbekannte", "#e8e4da", 1.0], ["Vollgas-Vito", "#ff5a4d", .97], ["Kurven-Kira", "#ff7ad1", .95], ["Matsch-Moni", "#8bd6a4", .92]], text = "Alle sind da. Sogar der Bäcker schaut zu."},
 	# ---------------------------------------------------------------- Wheelies
-	w_30 = {art = "wheelie", ort = [128, -540], ziel = 30.0, zeit = 120.0, name = "Dreißig Meter Himmel", kap = 2, lohn = [25], text = "30 Meter am Stück auf dem Hinterrad. In Serie fehlt die Kraft, mit größerem Zylinder klappt es.", ab_ps = 6},
-	w_kupplung = {art = "kupplung", ort = [-268, 332], ziel = 5.0, zeit = 180.0, name = "Fünfmal ploppen", kap = 2, lohn = [30], text = "Kupplung halten, Gas, loslassen: fünfmal das Vorderrad hochschnalzen. Ein kurzer Hopser zählt."},
-	w_100 = {art = "wheelie", ort = [-1010, 30], ziel = 100.0, zeit = 150.0, name = "Hundert auf einem", nach = ["w_30"], lohn = [55], text = "100 Meter am Stück. Lang genug, um kurz nachzudenken, was du da machst.", ab_ps = 8},
-	w_burger = {art = "ziel_wheelie", ort = [265, -880], ziel = 60.0, zeit = 90.0, name = "Auf einem Rad zum McDonald's", nach = ["w_100"], lohn = [90], text = "Rolle auf dem Hinterrad durchs Zieltor vor dem McDonald's. Mindestens 60 Meter am Stück.", ab_ps = 8},
-	w_300 = {art = "wheelie", ort = [-1130, -190], ziel = 300.0, zeit = 180.0, name = "Dreihundert", nach = ["w_100"], lohn = [130], text = "300 Meter. Der Vorderreifen darf in Urlaub.", ab_ps = 10},
-	w_1000 = {art = "wheelie", ort = [-70, -40], ziel = 1000.0, zeit = 300.0, name = "Der Kilometer", nach = ["w_300"], lohn = [400], text = "Ein ganzer Kilometer auf dem Hinterrad. Danach grüßt dich sogar die Feuerwehr.", ab_ps = 14},
+	w_30 = {art = "wheelie", ort = [128, -540], ziel = 10.0, zeit = 300.0, kraft = .62, name = "Zehn Meter Himmel", kap = 2, lohn = [20], text = "Zehn Meter am Stück auf dem Hinterrad. Du hast fünf Minuten und so viele Versuche, wie du willst."},
+	w_kupplung = {art = "kupplung", ort = [-268, 332], ziel = 5.0, zeit = 300.0, kraft = .30, name = "Fünfmal ploppen", kap = 2, lohn = [30], text = "Kupplung halten, Gas, loslassen: fünfmal das Vorderrad hochschnalzen. Ein kurzer Hopser zählt."},
+	w_100 = {art = "wheelie", ort = [-1010, 30], ziel = 30.0, zeit = 300.0, kraft = .76, name = "Dreißig auf einem", nach = ["w_30"], lohn = [35], text = "30 Meter am Stück. Lang genug, um kurz nachzudenken, was du da machst."},
+	w_burger = {art = "ziel_wheelie", ort = [265, -880], ziel = 15.0, zeit = 420.0, kraft = .76, name = "Auf einem Rad zum McDonald's", nach = ["w_100"], lohn = [60], text = "Rolle auf dem Hinterrad durchs Zieltor vor dem McDonald's. 15 Meter am Stück reichen."},
+	w_300 = {art = "wheelie", ort = [-1130, -190], ziel = 60.0, zeit = 480.0, kraft = .76, name = "Sechzig am Stück", nach = ["w_100"], lohn = [80], text = "60 Meter. Der Vorderreifen darf in Urlaub."},
+	w_1000 = {art = "wheelie", ort = [-70, -40], ziel = 100.0, zeit = 900.0, kraft = .76, name = "Hundert auf einem Rad", nach = ["w_300"], lohn = [150], text = "Hundert Meter auf dem Hinterrad. Danach grüßt dich sogar die Feuerwehr."},
 	# ---------------------------------------------------------------- Stunts
-	p_600 = {art = "stunt", ort = [-196, 300], ziel = 600.0, zeit = 90.0, name = "Lidl-Akrobatik", kap = 2, lohn = [30], text = "600 Punkte in 90 Sekunden. Wheelie, Stoppie, Donut, alles zählt."},
-	p_2000 = {art = "stunt", ort = [560, -1190], ziel = 2000.0, zeit = 120.0, name = "Zirkus Gewerbegebiet", nach = ["p_600"], lohn = [90], text = "2000 Punkte in 2 Minuten. Die Leute vom Gewerbegebiet machen gerade Pause und schauen zu.", ab_ps = 6},
-	p_mix = {art = "mix", ort = [-385, 940], ziel = 4.0, zeit = 150.0, name = "Von allem etwas", nach = ["p_600"], lohn = [80], text = "Vier verschiedene Tricks in 2:30. Wheelie, Stoppie, Drift, Knapp vorbei, Flug …"},
-	p_5000 = {art = "stunt", ort = [700, 270], ziel = 5000.0, zeit = 150.0, name = "Wannen-Show", nach = ["p_2000", "p_mix"], lohn = [240], text = "5000 Punkte in 2:30. Dafür braucht man Kraft, Mut und wenig Verstand.", ab_ps = 12},
+	p_600 = {art = "stunt", ort = [-196, 300], ziel = 600.0, zeit = 180.0, name = "Lidl-Akrobatik", kap = 2, lohn = [30], text = "600 Punkte in drei Minuten. Stoppie, Drift, Wheelie, alles zählt."},
+	p_2000 = {art = "stunt", ort = [560, -1190], ziel = 1500.0, zeit = 360.0, name = "Zirkus Gewerbegebiet", nach = ["p_600"], lohn = [60], text = "1500 Punkte in sechs Minuten. Die Leute vom Gewerbegebiet machen gerade Pause und schauen zu."},
+	p_mix = {art = "mix", ort = [-385, 940], ziel = 3.0, stufen = [2, 3, 3], zeit = 300.0, name = "Von allem etwas", nach = ["p_600"], lohn = [50], text = "%d verschiedene Tricks in fünf Minuten. Stoppie, Drift, Wheelie, knapp vorbei, Flug …"},
+	p_5000 = {art = "stunt", ort = [700, 270], ziel = 2000.0, zeit = 480.0, name = "Wannen-Show", nach = ["p_2000", "p_mix"], lohn = [150], text = "2000 Punkte in acht Minuten. Dafür braucht man Mut und wenig Verstand."},
 	# ---------------------------------------------------------------- Topspeed am Blitzer
-	t_58 = {art = "tempo", ort = [-60, 984], mess = [-249.5, 963.4], dir = [-.996, -.093], ziel = 58.0, zeit = 60.0, name = "Passfoto, bitte", kap = 1, lohn = [20], text = "Mit 58 am Blitzer in der Pforzheimer Straße vorbei. Lächeln."},
-	t_85 = {art = "tempo", ort = [-90, 95], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 85.0, zeit = 90.0, name = "Bewerbungsfoto", nach = ["t_58"], lohn = [65], text = "85 am Blitzer an der Mönsheimer Straße.", ab_ps = 8},
-	t_120 = {art = "tempo", ort = [-96, 120], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 120.0, zeit = 75.0, name = "Beweisfoto", nach = ["t_85"], lohn = [200], text = "120 am Blitzer. Auf dem Bild sieht man nur noch einen Strich.", ab_ps = 18},
+	t_58 = {art = "tempo", ort = [-60, 984], mess = [-249.5, 963.4], dir = [-.996, -.093], ziel = 58.0, teil = .80, zeit = 240.0, name = "Passfoto, bitte", kap = 1, lohn = [20], text = "Mit %d am Blitzer in der Pforzheimer Straße vorbei. Lächeln."},
+	t_85 = {art = "tempo", ort = [-90, 95], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 85.0, zeit = 240.0, name = "Bewerbungsfoto", nach = ["t_58"], lohn = [65], text = "85 am Blitzer an der Mönsheimer Straße."},
+	t_120 = {art = "tempo", ort = [-96, 120], mess = [155.1, -597.9], dir = [.448, -.894], ziel = 120.0, zeit = 240.0, name = "Beweisfoto", nach = ["t_85"], lohn = [200], text = "120 am Blitzer. Auf dem Bild sieht man nur noch einen Strich."},
 	# ---------------------------------------------------------------- Lieferungen
-	x_sanft = {art = "torte", ort = [-150, 512], nachort = [622, 838], zeit = 230.0, name = "Torte an Bord", kap = 3, lohn = [50], text = "Auf deinem Gepäckträger steht eine Torte für die Feuerwehr. Fahr weich: kein Ruck, kein Bordstein, kein Wheelie."},
-	x_pommes = {art = "pommes", ort = [470, -1090], nachort = [15, 985], zeit = 225.0, name = "Heiße Pommes", nach = ["x_sanft"], lohn = [70], text = "Vom McDonald's zum Marktplatz, solange die Pommes knusprig sind."},
+	x_sanft = {art = "torte", ort = [-150, 512], nachort = [622, 838], zeit = 360.0, name = "Torte an Bord", kap = 3, lohn = [50], text = "Auf deinem Gepäckträger steht eine Torte für die Feuerwehr. Fahr, wie du magst. Nur hinfallen mag sie nicht."},
+	x_pommes = {art = "pommes", ort = [470, -1090], nachort = [15, 985], zeit = 480.0, name = "Heiße Pommes", nach = ["x_sanft"], lohn = [70], text = "Vom McDonald's zum Marktplatz, solange die Pommes warm sind."},
 	# ---------------------------------------------------------------- Polizei
-	f_ab = {art = "flucht", ort = [-118, 1012], zeit = 420.0, name = "Fang mich doch", kap = 4, lohn = [105], text = "Lass dich von der Streife erwischen, wie du Quatsch machst. Dann häng sie ab. Gassen und Feldwege helfen."},
-	f_versteck = {art = "versteck", ort = [350, -1010], zeit = 480.0, name = "Unterschlupf", nach = ["f_ab"], kap = 6, lohn = [160], text = "Mit der Streife im Nacken zur Spätschicht. Wer es bis in den Schuppen schafft, ist weg."},
+	f_ab = {art = "flucht", ort = [-118, 1012], zeit = 600.0, name = "Fang mich doch", kap = 4, lohn = [105], text = "Fahr zur Streife und hup sie an. Dann halte eine Minute durch oder häng sie ab. Gassen und Feldwege helfen."},
+	f_versteck = {art = "versteck", ort = [350, -1010], zeit = 720.0, name = "Unterschlupf", nach = ["f_ab"], kap = 6, lohn = [160], text = "Hup die Streife an und fahr zur Spätschicht. Wer es bis zum Schuppen schafft, ist weg."},
 }
+
+## Was fehlt dem aktuellen Moped fuer diese Mission? "" = geht. k = missions.kann() {ps, vmax, hebt}
+static func fehlt(d: Dictionary, k: Dictionary) -> String:
+	if d.has("kraft") and float(k.hebt) < float(d.kraft) and not (float(k.hebt) >= .65 and float(k.ps) >= 11.0):          # lang uebersetzt, aber stark: geht auch (S50 voll ausgebaut: 0,69 und 175 m)
+		return "Dafür brauchst du mehr Kraft: ein größerer Zylinder, dazu Auspuff und Vergaser." if float(d.kraft) < .7 else "Dafür brauchst du noch mehr Kraft: ein 70er Zylinder, dazu Reso-Auspuff und großer Vergaser."
+	if d.art == "tempo" and not d.has("teil") and float(k.vmax) < float(d.ziel) * LUFT_V: return "Dein Moped fährt %d. Hier brauchst du etwa %d km/h. Mehr Tempo gibt es in der Werkstatt." % [int(k.vmax), ceili(float(d.ziel) * LUFT_V)]
+	return ""
+const LUFT_V := 1.08                         ## so viel schneller als das Ziel muss das Moped auf der Geraden koennen
+## Ziel passend zum aktuellen Moped. teil = Anteil der eigenen Spitze (tempo), stufen = [nur Hopser, haelt den Wheelie, Gas reicht] (mix). %d im Text ist das Ziel
+static func passend(d: Dictionary, k: Dictionary) -> Dictionary:
+	if not (d.has("teil") or d.has("stufen")): return d
+	var o := d.duplicate(); if d.has("teil"): o.ziel = minf(float(d.ziel), floorf(float(k.vmax) * float(d.teil)))
+	else: o.ziel = stufe(d.stufen, k)
+	if "%d" in str(d.text): o.text = str(d.text) % int(o.ziel)
+	return o
+static func stufe(p: Array, k: Dictionary) -> float: return float(p[0] if float(k.hebt) < .55 else (p[1] if float(k.hebt) < 1.02 else p[2]))          # Grenzen wie in bike/dyno.gd (HAELT, Motor.GAS_REICHT)
 
 static func ids() -> Array: return M.keys()
 static func hat(id: String) -> bool: return M.has(id)

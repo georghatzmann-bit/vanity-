@@ -29,6 +29,7 @@ class Bild extends Control:
 		var u := []; if int(erg.geld) > 0: u.append("+" + Stil.geld(erg.geld))
 		if erg.rekord: u.append("Neue Bestzeit" if erg.best != null else "Neuer Rekord")
 		elif erg.best != null: u.append("Bestzeit " + (load("res://scripts/missions/lauf.gd") as GDScript).zeit(float(erg.best)))
+		if str(erg.get("nochmal", "")) != "": u.append(str(erg.nochmal))
 		draw_string(f, Vector2(x, p.y + 118), "   ·   ".join(u), HORIZONTAL_ALIGNMENT_LEFT, br - 160, 26, Color(Stil.GUT if erg.ok else Stil.TEXT2, al))
 		if str(erg.neu) != "": draw_line(p + Vector2(24, 146), p + Vector2(br - 24, 146), Color(1, 1, 1, .08 * al)); draw_string(f, p + Vector2(28, 178), "Neu frei: " + str(erg.neu), HORIZONTAL_ALIGNMENT_LEFT, br - 56, 21, Color(Stil.AKZENT_HELL, al))
 func _ready() -> void:

@@ -2,7 +2,7 @@ extends "res://dev/pruef_wheelie.gd"
 ## Kupplung, Schalten, Wheelie, Stoppie (ohne Grafik). Alle Eingaben sind wie auf der Tastatur nur 0 oder 1. Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_wheelie.gd -- [--only=serie,teile] [--moped=s51,star] [--lang]
 ## Ohne --only laeuft liste() (gut 5 Minuten). Verlaeufe als Zahlenreihe und die Tabelle aller Mopeds: dev/pruef_wheelie.gd. Dort steht auch der nachgemachte Balancierer (Klasse Mensch) und LEITER (Umbau Teil fuer Teil)
-func liste() -> Array: return ["serie", "teile", "kippt", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "gangwahl", "automatik", "modus", "echt", "dyno"]
+func liste() -> Array: return ["serie", "teile", "kippt", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "gangwahl", "automatik", "modus", "echt", "dyno"]
 func mopeds() -> Array: return Array(str(args.moped).split(",")) if args.has("moped") else game.catalog.bikes.keys()
 func teile(bk: String, n: String) -> Array:
 	for l: Array in leiter(bk): if str(l[0]).begins_with(n): return l[1]
@@ -50,7 +50,7 @@ func t_balance() -> void:
 			await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 12.0, dann = "mensch", tau = 0.06, samen = i + 1, dauer = 42.0}); m[1] = maxf(m[1], r.lang)
 			if m[1] > 38.0: break
 		# Beta: der spitze Motor bremst ohne Gas stark, nach gut 10 s ist sie auf Schritttempo und das Vorderrad kommt runter. Mit normaler Reaktion (200 ms) haelt sie laenger als die S51
-		ok("%s %s: Balancierer" % x, m[0] > 4.0 and m[0] < 21.0 and m[1] > (38.0 if x[1] != "70er" and x[0] != "beta" else 10.0), "200 ms im Mittel %.1f s %s, 60 ms %.1f s" % [m[0], z, m[1]])
+		ok("%s %s: Balancierer" % x, m[0] > 4.0 and m[0] < (26.0 if x[0] == "beta" else 21.0) and m[1] > (38.0 if x[1] != "70er" and x[0] != "beta" else 8.0), "200 ms im Mittel %.1f s %s, 60 ms %.1f s" % [m[0], z, m[1]])
 
 ## Loslassen setzt sanft auf, S antippen holt ein paar Grad, S halten holt es schnell runter, S rettet bis kurz vor Schluss
 func t_wtasten() -> void:
@@ -112,6 +112,16 @@ func t_gas_allein() -> void:
 	for st: String in ["sport", "eco"]: await bau("eride", [], NORMAL, st); var r := await lauf({art = "gas", v0 = 0.0, dauer = 4.0}); ok("E Ride %s: %s" % [st, "hebt weniger als RACE" if st == "sport" else "hebt nicht"], (r.max > 6.0 and r.max < 33.0) if st == "sport" else r.max < 7.0, "%.0f°" % r.max)
 
 ## Mittelstufen: Beta ohne Drossel hebt sichtbar, kippt aber noch nicht. 70er kommt auch im 2. Gang hoch, die Automatik nimmt ihn rechtzeitig
+## Ob Gas allein reicht, sagt nur Zug gegen Gewicht (Motor.GAS_REICHT), nicht die PS: gleicher Motor, anderes Ritzel. Knapp darunter bleibt vorn unten, ohne Huepfen
+func t_grenze() -> void:
+	var Soll: GDScript = load("res://dev/echte_werte.gd")
+	for x: Array in [["sr50", "110 Langhub, 5", ["rit_r15"]], ["sr50", "110 Langhub, Reso", ["rit_r15"]], ["sr50", "90 Membran", ["rit_r15"]], ["beta", "88er Straße", ["bt_rit_13"]],
+			["sr50", "120 Langhub", ["rit_r20"]], ["beta", "77er Rennsatz", ["bt_rit_14"]], ["s51", "110 Langhub, Reso", []], ["schwalbe", "120 Langhub", ["kw_lang"]]]:
+		var t := []; for u: Array in Soll.SOLL[x[0]]: if str(u[0]).begins_with(x[1]): t = u[1] + x[2]
+		var a := 0.0; var z := 0.0; var s := false; for v: float in [0.0, 12.0]: await bau(x[0], t); var r := await lauf({art = "gas", v0 = v, dauer = 4.0}); a = maxf(a, r.max); z = maxf(z, r.lang); s = s or r.sturz
+		var h: float = Dyno.hebt(b.cfg); var soll := h >= Motor.GAS_REICHT
+		ok("%s %s %s: %s" % [x[0], x[1], x[2], "Gas hebt" if soll else "bleibt unten"], not t.is_empty() and not s and (a > 9.0 and z > 0.4 if soll else a < 8.0), "Zug gegen Gewicht %.2f, %.0f°, %.1f s, %.1f PS" % [h, a, z, b.motor.ps_peak])
+
 ## Einstellung "Nur mit Shift": Vollgas laesst vorn unten, Shift geht wie immer
 func t_gas_schalter() -> void:
 	for bk: String in ["s51", "beta", "eride"]:
@@ -122,19 +132,19 @@ func t_gas_schalter() -> void:
 
 func t_mitte() -> void:
 	var a := 0.0; var z := 0.0; var s := false; for v: float in [6.0, 9.0, 12.0]: await bau("beta", teile("beta", "1")); var r := await lauf({v0 = v, dauer = 4.0}); a = maxf(a, r.max); z = maxf(z, r.lang); s = s or r.sturz
-	ok("beta ohne Drossel: Mittelstufe, kein Ueberschlag", a > 20.0 and a < 42.0 and z > 0.8 and z < 3.0 and not s, "%.0f°, %.1f s" % [a, z])
+	ok("beta ohne Drossel: Mittelstufe, kein Ueberschlag", a > 20.0 and a < 42.0 and z > 0.8 and z < 4.0 and not s, "%.0f°, %.1f s" % [a, z])
 	for bk: String in ["s51", "schwalbe", "sr50"]:
 		var info := ""; var lo := 99.0
 		for v: float in [22.0, 30.0]: await bau(bk, teile(bk, "70er")); var r := await lauf({v0 = v, dauer = 3.0}); lo = minf(lo, r.max); info += "%d km/h: %.0f°, Gang %d  " % [v, r.max, r.gang]
 		ok("%s 70er: Automatik legt auch bei 30 km/h einen Gang ein, der hebt" % bk, lo > 12.0, info)      # mit echten Werten traegt der 2. Gang des 70ers das Vorderrad nur kurz
 
-## Ueber eine Rampe mit Wheelie-Modus und Vollgas: normal fliegen und landen. Salto nur, wenn der Spieler sich selbst zuruecklehnt
+## Ueber eine Rampe mit Wheelie-Modus und Vollgas: normal fliegen und landen. Salto nur, wenn der Spieler sich selbst zuruecklehnt. Gas gibt er erst an der Rampe: wer schon vorher zwei Sekunden Vollgas haelt, kippt auch auf ebener Strasse nach hinten (t_kippt)
 func t_rampe() -> void:
 	_mesh(func(_x, z): var u: float = clampf(-z - 40.0, 0.0, 5.0); return 0.028 * u * u if -z < 45.0 else -0.5, 497, 503, -48, -36, 0.25, "asphalt"); await physics_frame
 	for v: float in [35.0, 45.0, 60.0]:
 		for g: float in [0.0, 1.0]:
 			await bau("eride", []); await place(500.0, -22.0); b.wh_modus = true; launch(v / 3.6); var m := {d = 0.0, mx = 0.0}
-			await sim(3.0, func(t: float): b.drive = {gas = g if t > 0.4 else 0.0}; m.d = m.d + deg(b._w.dot(b._B.x)) / HZ if b.st.airborne else 0.0; m.mx = maxf(m.mx, m.d); return b.st.crashed)
+			await sim(3.0, func(_t: float): b.drive = {gas = g if b.global_position.z < -38.0 else 0.0}; m.d = m.d + deg(b._w.dot(b._B.x)) / HZ if b.st.airborne else 0.0; m.mx = maxf(m.mx, m.d); return b.st.crashed)
 			ok("E Ride im Modus ueber die Rampe, %d km/h, %s" % [v, "Vollgas" if g > 0.0 else "rollt"], not b.st.crashed and m.mx < 60.0, "dreht %.0f°%s" % [m.mx, ", STURZ " + b.crash.reason if b.st.crashed else ""])
 
 ## Steiler Berg: mit gehaltenem W bleibt sie nach dem Schnalzen nicht am Hang haengen

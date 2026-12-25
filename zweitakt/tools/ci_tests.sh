@@ -11,8 +11,8 @@ test_katalog|300|--fixed-fps 120|--only=schema,neue,dominanz
 test_strom|300|--fixed-fps 60|
 test_figuren|300|||3
 test_shop|300||
-test_jobs|400||--only=arten,orte,geld,speichern,kunden,markt
-test_missionen|400||--only=katalog,kurse
+test_jobs|500|--fixed-fps 60|--only=fahren,abbruch,arten,orte,geld,speichern,kunden,markt
+test_missionen|400||--only=katalog,kurse,scheitern,serie
 test_verschleiss|300|--fixed-fps 60|--only=daten,aus
 test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
 test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,muell,zwei,eilig,voll|2

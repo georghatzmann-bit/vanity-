@@ -1,15 +1,21 @@
-0.2.0
-Neu in 0.2 (Beta-Version):
-- Zwei neue Bikes: die E Ride Pro SR fährt mit Akku, die Beta RR 50 hat einen Zweitakter.
-- Am Anfang suchst du dir aus neun Bikes dein eigenes Startmoped aus.
-- Neuer kleiner Launcher: Er lädt das Spiel, hält es aktuell und startet es. Bei Updates kommt nur noch das Neue.
-- Lenkung, Fahrgefühl und Kamera sind komplett überarbeitet.
-- Shift ist die Kupplung: mit Vollgas halten und loslassen, dann kommt das Vorderrad hoch. Shift und S zusammen ist der Stoppie.
-- Das Spiel passt die Grafik von selbst an deinen Rechner an, damit es flüssig läuft.
-- Die Straßen sind frei: Bänke, Blumenkübel, Bäume und eng geparkte Autos stehen nicht mehr in der Fahrspur.
-- Musik, Motor und alles andere lassen sich einzeln leiser machen.
-- Die Werkstatt ist ganz einfach: Teil aussuchen, einmal klicken, fertig. Mit fertigen Paketen baust du alles auf einmal um.
-- Aufträge sind freiwillig, und das Ziel steht auf der Karte.
-- Wer eine Runde erstellt, bestimmt die Regeln für alle: Polizei, Verkehr, Wetter, Tuning und mehr.
-- Deine Freunde fahren auch bei schlechtem Internet weich, ohne zu springen.
-- Die Polizei schaut jetzt auch darauf, wie du fährst. Der Verkehr hält Abstand und hupt nur noch mit Grund.
+0.2.1
+Neu in 0.2.1:
+- Absteigen: Mit F steigst du ab und läufst mit W, A, S, D, mit Shift rennst du. Dein Moped bleibt stehen, wo du es lässt. Auch vor der Polizei kannst du zu Fuß abhauen, dann nimmt sie aber vielleicht dein Moped mit.
+- Zusammen spielen ist jetzt einfach: Einer macht die Runde auf und schickt den kurzen Code, die anderen tippen ihn ein. Am Router musst du nichts einstellen. Alle brauchen dieselbe Version.
+- Lieferungen und Missionen sind viel leichter. Deine Ware geht vom normalen Fahren nicht mehr kaputt, und ein Auftrag platzt nicht mehr, nur weil du zu spät bist.
+- Lenkung, Bremsen und Kamera sind neu gebaut. Du kommst eng um die Ecke und stehst viel schneller.
+- Wheelies musst du jetzt halten, mit Gas und Hinterradbremse. Wer den Kipppunkt überschreitet, fliegt nach hinten.
+- Benziner: Shift ist die Kupplung. Halten, Gas geben, schnalzen lassen. Eine Beta im Serienzustand schafft keinen Wheelie, die S51 nur einen kurzen Hopser.
+- E Ride: Shift schaltet den Wheelie-Modus an und aus. Mit voller Kraft kommt sie auch ohne ihn hoch.
+- Ob ein Moped nur mit Gas vorn hochkommt, hängt jetzt vom Gewicht, vom Schwerpunkt und von der Übersetzung ab, wie in echt. Magst du das nicht, stellst du unter „Fahren“ auf „Nur mit Shift“.
+- Jedes Moped fährt jetzt mit echten Werten: Gewicht, PS, Übersetzung und Tempo wie beim Original.
+- Der Tacho am Moped zeigt dein echtes Tempo, im Bild ist er jetzt größer.
+- Die Beta fährt ab Werk etwa 50. Bei Automatik schaltet nur noch die Automatik.
+- Fertige Tuning-Pakete gibt es nicht mehr. Du baust jedes Teil einzeln an.
+- Geld kommt langsamer rein, dafür hast du länger etwas vom Umbauen.
+- Die Polizei passt viel besser auf, jagt klüger und holt Verstärkung. Zu streng? In den Einstellungen gibt es „Locker“ und „Aus“.
+- Zusammen mit Freunden seht ihr jetzt alle dieselben Streifenwagen.
+- Autos im Ort sind nicht mehr unsichtbar. Fußgänger schauen, bevor sie über die Straße gehen.
+- Leuchtsäulen, schwebende Symbole und Lichttore sind weg. Ein kleiner Pfeil zeigt dir den Weg.
+- Der Absturz beim Ton ist behoben.
+- Der Launcher ist komplett neu. Er findet dein Spiel auch in anderen Ordnern, holt Updates von selbst und sagt klar, wenn etwas klemmt.

@@ -21,6 +21,8 @@ extends RefCounted
 ##   KNALL_X/_T       harte Kupplung: so viel mal kupplung_nm greift sie beim Schnalzenlassen, so lange hoechstens (s)
 ##   KETTE_X          so viel mal kette_nm haelt die Kette in diesem kurzen Schlag aus
 ##   VORWAHL          Automatik nimmt fuer den Kupplungs-Wheelie den kleinsten Gang, in dem das Rad hoechstens diesen Anteil der Hoechstdrehzahl braucht (gemessen: bis 0,66 kommt das Vorderrad ueberall gut hoch). Traegt der naechste Gang das Vorderrad nicht mehr (traegt, kommt von bike.gd), bleibt er bis VORWAHL_Z im kleineren
+##   BAND_*           wie weit der Fahrer beim Anfahren die Kupplung schleifen laesst: bis das Hinterrad so schnell ist, dass der Motor eingekuppelt mindestens diesen Anteil seines groessten Drehmoments hat
+##                    (BAND_VOLL bei Vollgas, BAND_WENIG bei wenig Gas). BAND_HALT = dort haelt er die Drehzahl solange. Kommt nur aus der Drehmomentkurve, nicht aus den PS: ein breiter Serienmotor kuppelt frueh ein, ein spitzer spaet
 ##   GAS_WEG          darunter gilt das Gas als losgelassen: dann schaltet die Automatik nicht hoch (ausser der Motor ueberdreht bergab)
 ##   UMKEHR_T         so lange (s) schaltet sie nach einem Wechsel nicht wieder in die andere Richtung. So pendelt sie nicht, wenn man die Gastaste tippt
 ##   FREI_X           ausgekuppelt dreht der Motor so viel mal traeger hoch (Gas, Vergaser und Schwung brauchen Zeit). Schwache Motoren sammeln darum erst nach etwa 0,4 s genug
@@ -62,6 +64,9 @@ const VORWAHL := 0.66
 const VORWAHL_Z := 0.92
 const FREI_X := 1.55
 const FREI_NM := 0.95
+const BAND_VOLL := 0.85
+const BAND_WENIG := 0.50
+const BAND_HALT := 0.97
 const GAS_WEG := 0.15
 const UMKEHR_T := 2.0
 const SETZT := ["nitro_x", "turbo_x", "lade_x"]            ## enden auf _x, sind aber feste Werte
@@ -325,7 +330,7 @@ var _next := 0
 var _shift_total := 0.24
 var _wait := 0.0
 var _g_auf := 0.0; var _g_ab := 0.0; var _g_lang := 1.0; var _voll_t := 0.0; var _hoch_t := 0.0      ## geglaettetes Gas fuer die Automatik (siehe _automatik)
-var _dir := 0; var _dir_t := 99.0    ## letzter Wechsel der Automatik: Richtung und wie lange her
+var _dir := 0; var _dir_t := 99.0; var _rad_g := 0.0    ## letzter Wechsel der Automatik: Richtung und wie lange her
 var _j := 0.0036
 var _kup := 13.5
 var _eta := 0.9
@@ -345,7 +350,10 @@ var fehlt := false                   ## gerade kein Funke
 var ruck := 0.0                      ## Restzeit, in der die Kette gerade ueberspringt
 var ruecke := 0                      ## Zaehler dazu (Klang, Ruckeln)
 var _prng := RandomNumberGenerator.new(); var _fehl_t := 0.0; var _ruck_t := 0.0
-var _biss := 0.0                     ## 0..1 sehr starker, spitzer Motor: bei Vollgas laesst der Fahrer die Kupplung bis ins Drehzahlband schleifen
+var _band := PackedFloat32Array()    ## rad/s je 10 % Gas: darunter faellt der Motor ins Drehzahlloch, also laesst der Fahrer die Kupplung schleifen (siehe BAND_*)
+var _zieh := 0.0                                 ## Gas, nach dem sich die Kupplung richtet: faellt langsam. Wer das Gas nur kurz lupft, laesst sie nicht gleich zuschnappen
+var _band_oben := 250.0              ## rad/s: dasselbe mit dem Vorderrad oben. Da kuppelt er frueher ganz ein, denn der Schwung des Motors haelt es oben
+var _halt := 480.0                   ## rad/s: dort haelt er den Motor dabei
 
 func setup(cfg: Dictionary, params_ready := {}) -> void:
 	p = params(cfg) if params_ready.is_empty() else params_ready
@@ -358,18 +366,30 @@ func setup(cfg: Dictionary, params_ready := {}) -> void:
 			if t * n > best: best = t * n; n_peak = n
 			if t > nm_peak: nm_peak = t; n_nm = n
 	ps_peak = best * 0.10471976 / 735.5
-	_biss = smoothstep(17.0, 24.0, ps_peak)
+	_baender()
 	gears.resize(p.gaenge.size() + 1); gears[0] = 0.0
 	for i in p.gaenge.size(): gears[i + 1] = float(p.gaenge[i]) * float(p.end)
-	_hoch.resize(gears.size()); _hoch.fill(n_peak * 1.07)                     # Schaltpunkt je Gang bei Vollgas: ab dort zieht der naechste Gang staerker
-	for i in range(1, gears.size() - 1):
-		var q := gears[i + 1] / gears[i]; var n := n_peak
-		while n < float(p.n_max) * 0.97 and tab[mini(int(n / 100.0), 199)] > tab[int(n * q / 100.0)] * q: n += 50.0
-		_hoch[i] = n
+	_hoch.resize(gears.size()); _hoch.fill(n_peak * 1.07)
+	for i in range(1, gears.size() - 1): _hoch[i] = schaltpunkt(p, n_peak, gears[i + 1] / gears[i])
 	_j = p.schwung; _kup = _kup_neu(); _eta = p.eta; _nmax = float(p.n_max) * 0.10471976; _idle = float(p.leerlauf) * 0.10471976
 	_kette = p.kette_nm; _turbo = p.turbo_x; lader = 0.0; bremst = 0.0
 	gut = 1.0; aussetzer = 0.0; springt = 0.0; schalt_x = 1.0; tot = false; ab = false; hebel_da = true      # heil, bis bike.faktoren() etwas anderes sagt
 	gear = mini(gear, gears.size() - 1); w = _idle; ruhe()
+
+## Ab welcher Drehzahl hat der Motor genug Kraft? Vom Gipfel der Drehmomentkurve abwaerts gesucht, damit ein Loch davor nicht mitzaehlt
+func _baender() -> void:
+	_band.resize(11)
+	for i in 11: _band[i] = _ab_n(lerpf(BAND_WENIG, BAND_VOLL, clampf(i * 0.1 / 0.9, 0.0, 1.0))) * smoothstep(0.0, 0.2, i * 0.1)
+	_halt = _ab_n(BAND_HALT); _band_oben = _ab_n(BAND_WENIG)
+func _ab_n(teil: float) -> float: return kraeftig_ab(p, n_nm, nm_peak, teil) * 0.10471976
+static func kraeftig_ab(p_: Dictionary, n: float, nm: float, teil: float) -> float:
+	while n > float(p_.leerlauf) and full(p_, n - 100.0) >= teil * nm: n -= 100.0
+	return n
+## Schaltpunkt bei Vollgas: ab dort zieht der naechste Gang (q = seine Uebersetzung durch die jetzige) staerker
+static func schaltpunkt(p_: Dictionary, n: float, q: float) -> float:
+	while n < float(p_.n_max) * 0.97 and net(p_, n) > net(p_, n * q) * q: n += 50.0
+	return minf(n, float(p_.n_max) * 0.975)
+func _band_bei(gas: float) -> float: var x := clampf(gas, 0.0, 1.0) * 10.0; var i := mini(int(x), 9); return lerpf(_band[i], _band[i + 1], x - i)
 
 ## Mit Werksdrossel (schnalz 0) greift die Kupplung weich: kein Schlag, das Vorderrad bleibt unten
 func _kup_neu() -> float: return p.kupplung_nm if float(p.schnalz) > 0.0 else minf(p.kupplung_nm, nm_peak * 1.25)
@@ -415,11 +435,15 @@ func zug_hebt(wr: float) -> float: return zug_voll(wr) if shifting <= 0.0 or sch
 func zug_voll(wr: float) -> float: return _zug_im(gear, wr) if shifting <= 0.0 else 0.0
 func _zug_im(i_: int, wr: float) -> float:
 	if i_ < 1 or gear < 1 or aus or tot or ab or not running or _zug: return 0.0
-	var g := gears[i_]; var n := maxf(maxf(wr, 0.0) * g * 9.5492966, n_nm * (lerpf(0.62, 1.0, _biss) if schleif <= 0.0 else 1.0))      # im Wheelie haelt er den Motor mit der Kupplung im Drehzahlband
+	var g := gears[i_]; var n := maxf(wr, 0.0) * g * 9.5492966; var ende := clampf((float(p.n_max) - n) / (float(p.n_max) * 0.03), 0.0, 1.0)      # am Drehzahlbegrenzer ist Schluss
+	n = maxf(n, n_nm * (1.0 if schleif > 0.0 or _dump <= 0.0 and n < _band[10] * 9.5492966 else 0.62))      # da schleift die Kupplung, der Motor bleibt im Drehzahlband. Nur beim Schnalzen reisst sie ihn kurz herunter
 	if n > float(p.n_max): return 0.0
 	var x := n * 0.01; var i := clampi(int(x), 0, 198); var t := _mit_lader(p, lerpf(tab[i], tab[i + 1], clampf(x - i, 0.0, 1.0)), lader) * gut * boost
 	t = minf(t, _kup) * g; if t > _kette: t = _kette + (t - _kette) * 0.35
-	return t * _eta / float(p.rad_h) * clampf((float(p.n_max) - n) / (float(p.n_max) * 0.03), 0.0, 1.0)
+	return t * _eta / float(p.rad_h) * ende
+
+## Was davon wirklich schiebt: schleift die Kupplung, dreht der Motor gleichmaessig und alles kommt an. Eingekuppelt muss er seine Schwungmasse mit hochdrehen
+func schub(wr: float, m: float) -> float: return zug_voll(wr) / (1.0 if wr * gears[gear] < _band[10] else hochdrehen(p, gears[gear], m))
 
 func ratio() -> float: return gears[gear] if shifting <= 0.0 else 0.0
 
@@ -455,6 +479,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 	throttle = gas * (0.0 if shifting > 0.0 and _next > gear else 1.0)
 	if shifting > 0.0 and _next < gear: throttle = maxf(throttle, 0.55)      # Zwischengas
 	_dump = maxf(0.0, _dump - dt)
+	_zieh = gas if schleif > 0.0 else maxf(gas, _zieh - dt * 3.0)
 	var cap := _kup
 	var lock_n := wr * g
 	if gear == 0 or shifting > 0.0 or zu: cap = 0.0
@@ -462,12 +487,14 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 		cap *= 1.0 - clampf(hand * 2.0, 0.0, 1.0)
 		if _dump > 0.0: cap *= lerpf(1.0, KNALL_X, _stark)
 		if hart and not (hilfe and (hold_up or seit_knall < 0.45)): _abwuergen(dt, lock_n, cap)      # Vorderrad oben: die Fahrhilfe laesst die Kupplung schleifen wie bei der normalen, sonst reisst der ganze Motor es ueber den Kipppunkt
-		elif lock_n < maxf(_idle * (1.22 if not slip and _was_on else 1.5), n_nm * 0.10471976 * maxf(_biss, 0.8 * schleif) * (0.62 if not slip and _was_on else 0.72) * clampf(gas * 3.0 - 2.0, 0.0, 1.0)):      # Rad zu langsam fuer eingekuppelt
-			var bite := lerpf(_idle * 1.12, n_nm * 0.10471976 * lerpf(0.80, 0.97, maxf(_biss, schleif)), maxf(gas, schleif * float(gas > 0.05)))      # Vorderrad oben: er haelt den Motor mit der Kupplung bei der Drehzahl, wo er am meisten zieht (spitze Motoren verhungern sonst)
+		elif lock_n < maxf(_idle * (1.22 if not slip and _was_on else 1.5), (_band_bei(_zieh) if schleif <= 0.0 else _band_oben * clampf(gas * 3.0 - 2.0, 0.0, 1.0)) * (0.86 if not slip and _was_on else 1.0)):      # Rad zu langsam fuer eingekuppelt: der Motor fiele ins Drehzahlloch
+			var fest := maxf(_idle * 1.5, _band_bei(_zieh))
+			var bite := maxf(lerpf(_idle * 1.12, _halt, maxf(gas, schleif * float(gas > 0.05))), minf(_band_bei(_zieh) * 1.1, _halt))      # Drehzahl, die er dabei haelt. Vorderrad oben: immer da, wo der Motor am meisten zieht
+			if bite > fest and schleif <= 0.0: bite = lerpf(bite, fest, smoothstep(0.8, 1.0, lock_n / fest))      # zum Schluss sanft zusammenkommen lassen, sonst gibt es einen Ruck
 			var s := clampf((w - bite * 0.80) / (bite * 0.30), 0.0, 1.0)
 			if _dump > 0.0: s = maxf(s, clampf((w / maxf(_idle * 1.25, n_nm * 0.0545) - 1.0) * 6.0, 0.0, 1.0))      # nach dem Knall faengt der Fahrer die Drehzahl mit der Kupplung ab
-			if _dump <= 0.0 and gas > 0.02 and (_biss > 0.05 or schleif > 0.0):       # starker Motor: gibt genau so viel weiter, wie er leistet. Sonst schnappt die Kupplung zu, wuergt ihn und das Moped hoppelt
-				var i := clampi(int(w * 0.095492966), 0, 199); cap = clampf(tab[i] * gut * boost * gas + _j * (w - bite) / 0.07, 0.0, cap)
+			if _dump <= 0.0 and gas > 0.02:       # gibt genau so viel weiter, wie der Motor leistet. Sonst schnappt die Kupplung zu, wuergt ihn und das Moped hoppelt
+				var i := clampi(int(w * 0.095492966), 0, 199); cap = clampf(_mit_lader(p, tab[i], lader) * gut * boost * gas - fri[i] * 1.25 * (1.0 - gas) + _j * (w - bite) / 0.07, 0.0, cap)
 			else: cap *= s * s if gas > 0.02 or _dump > 0.0 else 0.0
 		if tot and absf(lock_n) < _idle * 2.6: cap = 0.0                      # toter Motor: beim Schieben ist ausgekuppelt
 	clutch_cap = cap; _was_on = cap > _kup * 0.6
@@ -485,13 +512,15 @@ func _automatik(dt: float, gas: float, wr: float, darf: bool, hold_up: bool, hol
 	var n := wr * gears[gear] * 9.5492966
 	_dir_t += dt; _voll_t = _voll_t + dt if gas > 0.8 else 0.0
 	_g_auf += (gas - _g_auf) * (1.0 - exp(-dt / (0.10 if gas > _g_auf else 1.6)))
-	_g_ab += (gas - _g_ab) * (1.0 - exp(-dt / (0.9 if gas > _g_ab else 0.45)))
+	_g_ab += (gas - _g_ab) * (1.0 - exp(-dt / ((0.9 if wr > _rad_g * 0.99 else 0.3) if gas > _g_ab else 0.45)))
 	_g_lang += (gas - _g_lang) * (1.0 - exp(-dt / (0.2 if _voll_t > 1.5 else 3.5)))
 	if n < _idle * 14.0: _g_lang = maxf(_g_lang, gas)                          # Anfahren
 	if not darf: return
 	var voll := minf(_hoch[gear], float(p.n_max) * 0.975)
 	var up := minf(lerpf(n_peak * 0.66, voll, clampf(minf(_g_auf, _g_lang * 1.6), 0.0, 1.0)), voll)
-	_hoch_t = _hoch_t + dt if n > up and gas > GAS_WEG else 0.0                # erst sehen, wie viel Gas er wirklich gibt (die Taste laeuft in 0,14 s hoch)
+	if gear < gears.size() - 1: up = maxf(up, minf(voll, minf(n_nm * 0.70, lerpf(3400.0, 5000.0, clampf(_g_auf, 0.0, 1.0))) * gears[gear] / gears[gear + 1]))      # der naechste Gang muss dort auch ziehen: vom kurzen ersten in den zweiten ist der Sprung gross, sonst kriecht er in langsamen Kurven im zweiten
+	_rad_g += (wr - _rad_g) * (1.0 - exp(-dt / 0.35))                          # wird er gerade langsamer (enge Kurve, Berg), schaltet sie nicht hoch
+	_hoch_t = _hoch_t + dt if n > up and gas > GAS_WEG and wr > _rad_g * 0.99 else 0.0                # erst sehen, wie viel Gas er wirklich gibt (die Taste laeuft in 0,14 s hoch)
 	if gear < gears.size() - 1 and not hold_up and (n > voll or _hoch_t > 0.35 and (_dir >= 0 or _dir_t > UMKEHR_T)): _dir = 1; _dir_t = 0.0; _hoch_t = 0.0; shift(1)
 	elif gear > 1 and not hold_down:
 		var n_dn := wr * gears[gear - 1] * 9.5492966
@@ -533,7 +562,7 @@ func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 	var g := gears[gear] if shifting <= 0.0 else 0.0
 	if g <= 0.0 or clutch_cap <= 0.0 or ab or ruck > 0.0:
 		if schleif > 0.0 and thr > 0.05 and w < n_nm * 0.10471976: te = maxf(te, FREI_NM * nm_peak)      # Vorderrad oben, Kupplung schleift: er dreht erst hoch und gibt dann weiter
-		if thr > 0.3 and w < _nmax * 0.9: te = maxf(te, thr * FREI_NM * nm_peak)      # ohne Last kommt er auch von ganz unten zuegig
+		if thr > 0.3 and w < _nmax * 0.9 or thr > 0.08 and w < _band_bei(thr) * 1.1: te = maxf(te, thr * FREI_NM * nm_peak)      # ohne Last kommt er auch von ganz unten zuegig, mit wenig Gas wenigstens bis dahin, wo er Kraft hat
 		w = maxf(0.0, w + te / (_j * FREI_X) * h); slip = false; return 0.0
 	# Moment, das beide Seiten in diesem Schritt gleich schnell machen wuerde
 	var t_lock := ((w - wr * g) / h + te / _j - g * t_ext / jr) / (1.0 / _j + g * g * _eta / jr)

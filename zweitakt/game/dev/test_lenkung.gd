@@ -12,7 +12,8 @@ func satz() -> Array:
 	return o
 func bau(x: Array) -> String: mount(x[1], x[0]); return x[0] if x[1] == "serie" else "%s %s" % x
 func fahr(v: float, x := 0.0, z := 0.0, yaw := 0.0, y := 0.0) -> void:
-	await place(x, z, yaw, y); launch(v / 3.6); halte(v); await sim(0.7, func(_t): halte(v); return false)
+	await place(x, z, yaw, y); launch(v / 3.6); if v < 16.0 and b.motor.gears.size() > 1: b.motor.gear = 1; b.motor.w = v / 3.6 / b.wr.R * b.motor.gears[1]
+	halte(v); await sim(0.7, func(_t): halte(v); return false)
 func halte(v: float, lenk := 0.0) -> void: b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.9 + 0.25, 0.0, 1.0), lenk = lenk}
 func gier() -> float: var X: Vector3 = b._B.x; return -b._w.dot(X.cross(Vector3.UP.cross(X).normalized())) / maxf(cos(b.st.lean), 0.3)      ## so schnell dreht sich die Fahrtrichtung, rad/s, + = rechts herum
 func kurs() -> float: return atan2(b._v.x, -b._v.z)
@@ -21,7 +22,7 @@ func t_antwort() -> void:
 	for x: Array in satz():
 		var n := bau(x)
 		for v: float in [15.0, 30.0, 50.0, 80.0] if x[1] != "serie" else [15.0, 30.0, 50.0]:
-			b.motor.auto = v > 15.0; await fahr(v); var r := PackedFloat32Array()      # bei 15 km/h bleibt der 1. Gang drin: mit der echten (kuerzeren) Uebersetzung schaltet die Automatik genau dort, hier geht es um die Lenkung
+			b.motor.auto = v > 15.0; await fahr(v); var r := PackedFloat32Array()      # bei 15 km/h bleibt der 1. Gang drin: hier geht es um die Lenkung, nicht um das Schalten
 			await sim(1.6, func(_t): halte(v, 1.0); r.append(gier()); return b.st.crashed)
 			var end := 0.0; for i in range(int(HZ * 0.9), int(HZ * 1.3)): end += r[i] / (int(HZ * 1.3) - int(HZ * 0.9))
 			var t60 := 9.0; var t90 := 9.0; var hoch := 0.0; var falsch := 0.0
@@ -39,7 +40,7 @@ func t_antwort() -> void:
 			tl = o.t
 			# Wechsel links -> rechts
 			await sim(1.0, func(_t): halte(v, -1.0); return false); var tw := await sim(1.5, func(_t): halte(v, 1.0); return gier() > end * 0.9)
-			ok("%s %.0f km/h" % [n, v], t60 <= 0.22 and t90 <= 0.45 and hoch <= (0.13 if v < 20.0 and str(x[0]) == "sr50" else 0.08) and falsch > -0.03 and tl <= 0.40 and o.um < end * 0.08 and tw <= 0.65 and not b.st.crashed,
+			ok("%s %.0f km/h" % [n, v], t60 <= 0.22 and t90 <= 0.45 and hoch <= (0.09 if v < 20.0 else 0.08) and falsch > -0.03 and tl <= 0.40 and o.um < end * 0.08 and tw <= 0.65 and not b.st.crashed,
 				"60 %% nach %.2f s, 90 %% nach %.2f s, Ueberschwingen %.1f %%, gerade nach %.2f s (Rest %.1f %%, %.1f°), Wechsel %.2f s, %.0f°/s, Schraeglage %.0f°" % [t60, t90, hoch * 100, tl, o.um / end * 100, deg(o.lean), tw, deg(end), deg(b.st.lean)])
 
 func t_radius() -> void:
@@ -128,7 +129,7 @@ func t_kisten() -> void:
 		ok(n, gut and deg(nick) < 8.0 and kurz > 2.0 and lang < 0.6, "27 Kisten: kippt hoechstens %.0f°, Kiste fliegt mindestens %.0f m, Moped weicht %.2f m ab" % [deg(nick), kurz, lang])
 
 ## Wild links-rechts druecken (0,05 bis 0,6 s je Taste): das Moped folgt, hebt nicht ab, wird nicht schneller, faellt nicht
-func t_zappeln() -> void:
+func t_zappeln() -> void:      ## Der 90er hebt im 1. Gang schon mit Gas allein: da darf das Vorderrad einen Moment laenger oben sein
 	for x: Array in satz():
 		var n := bau(x); var gut := true; var info := ""; var zufall := RandomNumberGenerator.new(); zufall.seed = 7
 		for v: float in [15.0, 30.0, 45.0, 60.0]:
@@ -136,7 +137,7 @@ func t_zappeln() -> void:
 			await sim(12.0, func(t: float):
 				if t >= o.bis: o.bis = t + zufall.randf_range(0.05, 0.6); o.l = [-1.0, 0.0, 1.0][zufall.randi_range(0, 2)]
 				halte(v, o.l); o.luft = maxf(o.luft, maxf(b._front_t, b._rear_t)); o.vmax = maxf(o.vmax, b.st.speed * 3.6); o.lean = maxf(o.lean, absf(b.st.lean)); return b.st.crashed)
-			gut = gut and not b.st.crashed and o.luft < 0.10 and o.vmax < v + 5.0; info += "%.0f km/h: Rad hoechstens %.2f s in der Luft, bis %.0f km/h, %.0f°%s  " % [v, o.luft, o.vmax, deg(o.lean), " STURZ" if b.st.crashed else ""]
+			gut = gut and not b.st.crashed and o.luft < (0.15 if str(x[1]) != "serie" and v < 20.0 else 0.10) and o.vmax < v + 5.0; info += "%.0f km/h: Rad hoechstens %.2f s in der Luft, bis %.0f km/h, %.0f°%s  " % [v, o.luft, o.vmax, deg(o.lean), " STURZ" if b.st.crashed else ""]
 		ok(n, gut, info)
 
 ## Rechenzeit des Mopeds je Physik-Takt (nur bike.gd + engine.gd + crash.gd), kleinster von fuenf Bloecken

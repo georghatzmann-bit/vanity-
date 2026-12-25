@@ -6,13 +6,15 @@ const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const DT := 1.0 / 30.0
 class Puppe extends Node3D:                                       ## Ersatz-Moped
-	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var crash: Object = null; var _dw := Vector3.ZERO; var schub := Vector3.ZERO; var auto_input := true
+	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var crash: Object = null; var _dw := Vector3.ZERO; var schub := Vector3.ZERO; var auto_input := true; var p := {}
 	func setup(c: Dictionary) -> void: cfg = c
 	func teleport(p: Vector3, y: float) -> void: global_position = p; rotation.y = y; st.speed = 0.0
 	func set_input_enabled(_b: bool) -> void: pass
 	func add_impulse(v: Vector3) -> void: schub += v
 var g: Node; var ev: Node; var geo: Node; var m: Node; var p: Puppe; var K: GDScript; var Ku: GDScript
 var args := {}; var fails := 0; var checks := 0; var toasts := []; var gesagt := []; var ende := []; var _save := PackedByteArray(); var _hatte := false
+## Seit 0.2.1 richtet sich das Angebot nach dem Moped (Serie hebt kaum). Die Ablaeufe hier prueft ein starkes Moped, das alles darf; was Serienmopeds angeboten bekommen, prueft t_serie
+const STARK := {ps = 30.0, vmax = 140.0, hebt = 1.3}
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -23,7 +25,7 @@ func _run() -> void:
 	if args.has("ui"):                                                                                # mit echter Oberflaeche: HUD, Minikarte und Meldungen reagieren mit
 		for f: String in ["res://scripts/career/economy.gd", "res://scripts/ui/ui.gd"]: var x: Node = load(f).new(); root.add_child(x)
 		await process_frame; var u := get_first_node_in_group("ui"); g.in_menu = false; if u: u.start_game()
-	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "entfallen", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
+	for n in (Array(str(args.only).split(",")) if args.has("only") else ["katalog", "kurse", "alt", "entfallen", "ziele", "abbruch", "zufall", "tipps", "handy", "aufgaben", "rennen", "scheitern", "geschichte", "serie", "schuppen", "neues_spiel", "hud", "ui", "kerzen", "chaos", "laden"]): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
@@ -32,7 +34,8 @@ func ok(name: String, cond: bool, info := "") -> void:
 	if not cond or args.has("laut") or info != "": print("   %s %s  %s" % ["OK    " if cond else "FEHLER", name, info])
 func neu(kap := 8) -> void:
 	if is_instance_valid(p): p.free()
-	g.state = g.new_state(); p = Puppe.new(); root.add_child(p); g.player = p; setze(Vector2(200, 1000), Vector2(0, -1), 0.0); m.fach("geschichte").kap = kap; takt(); toasts.clear(); gesagt.clear(); ende.clear()
+	g.state = g.new_state(); p = Puppe.new(); root.add_child(p); g.player = p; koennen(STARK); setze(Vector2(200, 1000), Vector2(0, -1), 0.0); m.fach("geschichte").kap = kap; takt(); toasts.clear(); gesagt.clear(); ende.clear()
+func koennen(k := {}) -> void: m._kann_h = 0; m.kann(); if not k.is_empty(): m._kann = k.duplicate()          ## {} = echt gerechnet
 func takt(n := 1) -> void: for i in n: m._physics_process(DT)
 func setze(q: Vector2, d: Vector2, v: float) -> void:
 	p.global_position = Vector3(q.x, geo.height(q.x, q.y), q.y); p.rotation.y = atan2(-d.x, -d.y); p.st.speed = v; p.st.velocity = Vector3(d.x * v, 0, d.y * v); p.st.contact_r = true; p.st.contact_f = true
@@ -208,14 +211,33 @@ func t_rennen() -> void:
 		if zeiten.size() == l2.gegner.size(): break
 	ok("Gegner kommen an", zeiten.size() == l2.gegner.size(), "%s, Medaillen %s, neben der Linie max %.1f m" % [str(zeiten), str(Ku.medaillen("nord")), maxab]); m.abort(); ok("Abbruch raeumt auf", m.current.is_empty() and m.lauf == null)
 
+## Seit 0.2.1 leichter: Zeit um beendet Lieferungen nicht mehr, die Torte geht nie kaputt, ein verpatzter Versuch kostet nichts und geht sofort noch mal
 func t_scheitern() -> void:
-	neu(); mission("w_30"); takt(int(125.0 / DT)); ok("Zeit um", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende); neu(); mission("x_sanft"); takt(8); ok("Torte: ruhig fahren", "Fahr weich" in str(m.current.hinweis), str(m.current.hinweis)); ev.crash.emit(6.0, Vector3.ZERO); takt(8); ok("Torte: Hinweis nach Sturz", "abbekommen" in str(m.current.hinweis), str(m.current.hinweis)); for i in 2: ev.crash.emit(6.0, Vector3.ZERO)
-	takt(3); ok("Torte kaputt", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende if ende.size() else ""); neu(); mission("f_ab"); ev.wanted_changed.emit(1); takt(5); ev.busted.emit(35); ok("erwischt", ende.size() == 1 and not ende[0][1])
-	neu(); g.settings.polizei = "aus"; ok("Flucht ohne Polizei gesperrt", not m.start("f_ab")); g.settings.polizei = "locker"; neu(); frei_alle(); g.state.hour = 12.0; ok("Nachtrennen nur nachts", not m.start("r_nacht")); neu(0); ok("auch ohne Geschichte frei", m.start("w_30")); m.abort(); neu(); mission("z_altstadt"); ok("nur eine gleichzeitig", not m.start("w_30")); takt(int(160.0 / DT)); ok("Zeitrennen Zeit um", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende if ende.size() else "")
+	neu(); mission("w_30"); takt(int((float(K.hol("w_30").zeit) + 5.0) / DT)); ok("Zeit um", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende)
+	m._pause = 0.0; setze(ort() + Vector2(30, 0), Vector2(0, -1), 0.0); takt(20); ok("Nochmal liegt bereit", m._zone == "nochmal", m._zone); ok("Nochmal startet sofort, auch weit weg vom Start", m.nochmal() and m.lauf != null and m.current.id == "w_30"); m.abort()
+	neu(); mission("x_sanft"); takt(8); ok("Torte: kein Warnton, keine Prozente", not m.current.has("zustand") and "Feuerwehr" in str(m.current.hinweis), str(m.current.hinweis)); p.st.wheelie = true; p.st.contact_r = false; for v: float in [16.0, 2.0, 16.0, 0.0]: setze(ort(), Vector2(0, -1), v); takt(5)
+	ok("Fahren schadet der Torte nie", m.lauf._fracht == 1.0); p.st.wheelie = false; ev.crash.emit(6.0, Vector3.ZERO); takt(8); ok("ein Sturz kostet 20 %", is_equal_approx(m.lauf._fracht, .8) and is_equal_approx(m.current.zustand, .8), str(m.current.get("zustand"))); for i in 9: ev.crash.emit(6.0, Vector3.ZERO)
+	takt(3); ok("nie unter 40 %, nie vorbei", ende.is_empty() and is_equal_approx(m.lauf._fracht, .4)); takt(int(400.0 / DT)); ok("Zeit um ist kein Abbruch", ende.is_empty() and m.lauf != null); var geld0: int = g.state.money; setze(m.lauf._ziel, Vector2(0, -1), 1.0); takt(20); ok("spaet, aber da: weniger Geld", ende.size() == 1 and ende[0][1] and g.state.money > geld0 and g.state.money - geld0 < int(K.hol("x_sanft").lohn[0]), "%s +%d" % [ende[0][0].text_ende, g.state.money - geld0] if ende.size() else "-")
+	neu(); mission("f_ab"); ev.wanted_changed.emit(1); takt(5); geld0 = g.state.money; ev.busted.emit(35); ok("erwischt, kostet aber nichts", ende.size() == 1 and not ende[0][1] and g.state.money == geld0 + 35)
+	neu(); mission("f_ab"); ev.wanted_changed.emit(2); takt(int(62.0 / DT)); ok("eine Minute durchhalten reicht", ende.size() == 1 and ende[0][1], ende[0][0].text_ende if ende.size() else "-"); ev.wanted_changed.emit(0)
+	# Tore: knapp daneben zaehlt, abkuerzen kostet nur Sekunden, zu frueh losfahren kostet nichts
+	neu(); mission("z_wanne"); while m.lauf.t < 0.0: takt()
+	var s: Dictionary = m.lauf._s; var q: Vector2 = Vector2(-s.tore[0].dir.y, s.tore[0].dir.x) * (float(s.tore[0].halb) + 4.0); for x in range(-8, 9): setze(s.tore[0].pos + s.tore[0].dir * x + q, s.tore[0].dir, 10.0); takt()
+	ok("4 m neben dem Tor zaehlt", m.lauf.tor_i == 1, str(m.lauf.tor_i)); for x in range(-8, 9): setze(s.tore[2].pos + s.tore[2].dir * x, s.tore[2].dir, 10.0); takt()
+	ok("ausgelassenes Tor: weiter, 3 Sekunden dazu", m.lauf.tor_i == 3 and m.lauf._strafe == 3.0, "%d / %s" % [m.lauf.tor_i, m.lauf._strafe]); m.abort()
+	neu(); mission("r_altstadt"); while m.lauf.t < 0.0: takt()
+	for x: Node3D in m.lauf.gegner: x._x = float(x._ende) + 1.0
+	fahre(Ku.strecke("altstadt").pts, 9.0, Ku.VORLAUF); ok("Rennen: ankommen ist mindestens Bronze", ende.size() == 1 and ende[0][1] and int(ende[0][0].medaille) == 1, str(ende[0][0].text_ende) if ende.size() else "-")
+	neu(); mission("t_58"); var tm: Dictionary = K.hol("t_58"); var tz := Vector2(tm.mess[0], tm.mess[1]); var tr := Vector2(tm.dir[0], tm.dir[1]).normalized()
+	for x in range(-30, 30): setze(tz + tr * x, tr, 5.0); takt()
+	ok("Blitzer: zu langsam beendet nichts", ende.is_empty() and m.lauf != null)
+	for x in range(-30, 30): setze(tz - tr * x, -tr, float(tm.ziel) / 3.6); takt()
+	ok("Blitzer: umdrehen und zurück zählt auch", ende.size() == 1 and ende[0][1])
+	neu(); g.settings.polizei = "aus"; ok("Flucht ohne Polizei gesperrt", not m.start("f_ab")); g.settings.polizei = "locker"; neu(); frei_alle(); g.state.hour = 12.0; ok("Nachtrennen nur nachts", not m.start("r_nacht")); neu(0); ok("auch ohne Geschichte frei", m.start("w_30")); m.abort(); neu(); mission("z_altstadt"); ok("nur eine gleichzeitig", not m.start("w_30")); takt(int((Ku.medaillen("altstadt")[0] * 2.0 + 70.0) / DT)); ok("Zeitrennen Zeit um", ende.size() == 1 and not ende[0][1], ende[0][0].text_ende if ende.size() else "")
 	# besser werden: nur der Unterschied wird bezahlt
 	neu(); m.fach("liste").z_altstadt = {mal = 1, medaille = 1, best = 200.0}; var geld: int = g.state.money; setze(K.hol("z_altstadt").start, Vector2(0, -1), 0.0); m.start("z_altstadt"); while m.lauf.t < 0.0: takt()
 	fahre(Ku.strecke("altstadt").pts, Ku.strecke("altstadt").m / (Ku.medaillen("altstadt")[2] * .95), Ku.VORLAUF); ok("Gold nach Bronze zahlt Unterschied", g.state.money - geld == int(K.hol("z_altstadt").lohn[2]) - int(K.hol("z_altstadt").lohn[0]), str(g.state.money - geld)); neu(); mission("z_altstadt"); for i in 60: setze(m.lauf._s.pts[Ku.VORLAUF + 4], m.lauf._s.dir, 5.0); takt()
-	ok("Fruehstart kostet", m.lauf._strafe == 2.0); m.abort()
+	ok("Fruehstart: zurueck an die Linie, keine Strafe", m.lauf == null or m.lauf._strafe == 0.0); m.abort()
 
 func t_geschichte() -> void:
 	neu(0); setze(Vector2(15, 975), Vector2(0, -1), 0.0); m.start_story(); takt(300); ok("Neues Spiel ist freie Fahrt", not m.geschichte.laeuft() and m.current.is_empty()); ok("annehmen", m.start("kap0")); ok("Auftraege gesperrt", m._beschaeftigt() != ""); var leer := []
@@ -233,12 +255,43 @@ func t_geschichte() -> void:
 				else: p.st.speed = 0.0
 			elif k == 0: setze(ort() + Vector2(0, -8.0 * DT) if int(t / 60.0) % 3 < 2 else ort(), Vector2(0, -1), 8.0 if int(t / 60.0) % 3 < 2 else 0.0); st.throttle = .5
 			elif k == 1: p.st.speed = 5.0; st.clutch = 1.0 if t % 200 < 100 else 0.0; st.throttle = 1.0; st.rpm = 7000.0; st.wheelie = t % 200 > 110
-			elif k == 7: if t % 60 == 0: ev.stunt.emit("wheelie", 150, "x")
+			elif k == 7: if t % 60 == 0: ev.stunt.emit("wheelie", 150, "x")          # starkes Moped; mit Serie: t_serie
 			if k == 5: st.horn = t % 20 < 6
 			takt()
 		ok("Kapitel %d geschafft" % k, m.kapitel() == k + 1, "%d s  Schritte %s" % [int(t * DT), str(schritt)]); st_neu(); if m.kapitel() != k + 1: m.fach("geschichte").kap = k + 1; m.geschichte.neu(); m.current = {}
 	ok("jeder Schritt sagt, was zu tun ist", leer.is_empty(), str(leer)); var wer := {}; for x: Array in gesagt: wer[x[0]] = int(wer.get(x[0], 0)) + 1
 	ok("Dialoge", gesagt.size() >= 9 and wer.keys().all(func(n: String) -> bool: return n in ["Drive-in", "Bürgerbüro", "Edeka", "Feuerwehr", "Spätschicht", "Bremsen-Benno"]), str(wer)); var lang := gesagt.filter(func(x: Array) -> bool: return str(x[1]).length() > 130); ok("Sprechtexte kurz genug", lang.is_empty(), "" if lang.is_empty() else str(lang[0])); neu(1); m.start("kap1"); m.abort(); ok("Abbruch laesst Kapitel offen", m.kapitel() == 1 and m.current.is_empty())
+## Kein Schritt der Geschichte und keine angebotene Mission darf mit einem Serienmoped unmoeglich sein. Serie heisst: Simson ein Hopser, Beta gar kein Wheelie.
+## Gespielt wird mit dem, was gemessen ist: Stoppies geben mit Tasten je 170 bis 180 Punkte, auf freier Strecke 685 (Beta) bis 1065 (S50) je Minute. Gerechnet wird mit der Haelfte vom schlechtesten
+const JE_MINUTE := 340.0
+func t_serie() -> void:
+	var mopeds: Array = (g.catalog.bikes as Dictionary).keys().filter(func(x: String) -> bool: return bool(g.catalog.bikes[x].get("fahrbar", true))); var sperre := {}
+	for bk: String in mopeds:
+		neu(8); g.state.current = bk; g.state.bikes[bk] = g.stock_config(bk); koennen(); p.setup(g.state.bikes[bk]); p.set("p", load("res://scripts/bike/engine.gd").params(g.state.bikes[bk])); g.state.hour = 23.0; frei_alle(); var k: Dictionary = m.kann(); var zu := []; var schlecht := []
+		for q: Dictionary in m.list():
+			if q.art == "geschichte": continue
+			if not q.offen: zu.append(q.id); if not ("Werkstatt" in q.grund or "Kraft" in q.grund or "Drossel" in q.grund): schlecht.append(q.id + " sagt nicht, was fehlt: " + q.grund)
+			if not q.offen: continue
+			var d: Dictionary = K.passend(K.hol(q.id), k)
+			match str(d.art):
+				"tempo": if float(d.ziel) > float(k.vmax) * .93: schlecht.append("%s: %d km/h mit %d" % [q.id, d.ziel, k.vmax])
+				"wheelie", "ziel_wheelie", "kupplung": if float(k.hebt) < float(d.kraft) or float(d.kraft) < (.30 if d.art == "kupplung" else .55): schlecht.append(q.id + " ohne Kraft angeboten")
+				"mix": if float(d.ziel) > (2.0 if float(k.hebt) < .55 else 3.0): schlecht.append(q.id + " zu viele Tricks")          # Stoppie und Drift gehen mit jedem Moped
+				"stunt": if float(d.ziel) > JE_MINUTE * float(d.zeit) / 60.0 * .9: schlecht.append("%s: %d Punkte" % [q.id, d.ziel])
+			if "%d" in str(q.text): schlecht.append(q.id + " Text ohne Zahl")
+		sperre[bk] = zu.size(); ok("%s: alles Angebotene ist zu schaffen, alles andere sagt warum" % bk, schlecht.is_empty(), "%.1f PS, %d km/h, hebt %.2f, gesperrt %s %s" % [k.ps, k.vmax, k.hebt, zu, schlecht if schlecht.size() else ""])
+		# Geschichte: Kapitel 2 und 8 haengen am Koennen des Mopeds, alle anderen am Hinfahren (t_geschichte)
+		for ka: int in [1, 7]:
+			neu(ka); g.state.current = bk; g.state.bikes[bk] = g.stock_config(bk); koennen(); p.set("p", load("res://scripts/bike/engine.gd").params(g.state.bikes[bk])); p.st.elektro = float(k.ps) > 25.0; m._pause = 0.0; m.start("kap%d" % ka); var t := 0; var n := 0.0; var lang := 0.0; var ge: Node = m.geschichte; var seit := 0.0; var alt := -1
+			while m.geschichte.laeuft() and t < 30 * 600:
+				t += 1; seit += DT; if ge._i != alt: alt = ge._i; seit = 0.0
+				lang = maxf(lang, seit)
+				if ge._ziel != Vector2.INF: setze(ge._ziel, Vector2(0, -1), 0.0)
+				elif ka == 1: p.st.speed = 9.0; p.st.clutch = 1.0 if t % 240 < 120 else 0.0; p.st.throttle = 1.0; p.st.rpm = 7000.0; p.st.stoppie = t % 240 > 200 and float(p.p.get("schnalz", 1.0)) <= 0.0; p.st.wheelie = t % 240 in range(122, 140) and float(k.hebt) >= .30 and float(p.p.get("schnalz", 1.0)) > 0.0
+				else: n += JE_MINUTE / 60.0 * DT; if n >= 170.0: ev.stunt.emit("stoppie", 170, "x"); n -= 170.0
+				takt()
+			ok("%s: Kapitel %d mit Serie" % [bk, ka + 1], m.kapitel() == ka + 1, "%d s, laengster Schritt %d s" % [int(t * DT), int(lang)]); st_neu(); p.st.stoppie = false; p.st.elektro = false; if m.current.size(): m.abort()
+	ok("mit Serie geht der Grossteil: zu sind nur Wheelie und Topspeed", sperre.values().all(func(n: int) -> bool: return n <= 8), str(sperre))
 ## Kapitel 6 mit und ohne die Nachricht von Unbekannt: Wer den Schuppen selbst gefunden hat, darf nichts von einer Nachricht hoeren
 func t_schuppen() -> void:
 	var j: Node = load("res://scripts/jobs/jobs.gd").new(); j.set_physics_process(false); root.add_child(j); j.build(null)

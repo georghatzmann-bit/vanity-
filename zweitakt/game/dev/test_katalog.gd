@@ -39,7 +39,7 @@ func _run() -> void:
 	_mesh(func(_x, z): return 0.0 if absf(z + 60.0) > 22.0 else 0.035 * (1.0 - cos((z + 38.0) / 1.9 * TAU)) * 0.5, 156, 164, -90, -30, 0.2, "asphalt")      # Flickenteppich: 3,5 cm Wellen
 	await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "echt", "ninja", "fahren", "wheelie", "charakter", "turbo", "klemmer", "flammen", "luftdruck", "buegel", "tasten"]
+	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "echt", "ninja", "antritt", "teilgas", "fahren", "wheelie", "charakter", "turbo", "klemmer", "flammen", "luftdruck", "buegel", "tasten"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): t0 = Time.get_ticks_msec(); print("\n== ", n); events.clear(); await call("p_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
@@ -428,6 +428,25 @@ func p_ninja() -> void:
 		var o := [0.0, 0.0]; await sim(4.0, func(t): b.drive = {gas = 1.0 if t > 0.2 else 0.0}; o[0] = maxf(o[0], 0.0 if b.st.contact_f else deg(b.st.pitch)); o[1] += 0.0 if b.st.contact_f else 1.0 / HZ; return b.st.crashed); w.append(snappedf(o[0], 0.1)); luft = maxf(luft, o[1])
 	bike.base = alt[0]; bike.stock = alt[1]; ok("125er mit 144 kg: hebt mit Gas nie", w.max() < 6.0 and luft < 0.15 and not b.st.crashed, "%s Grad, laengstens %.2f s in der Luft" % [w, luft])
 
+## Gefahren wie angezeigt: 0 auf 50 aus dem Stand mit Vollgas, vom Serienmoped bis 20 PS
+func p_antritt() -> void:
+	for bk: String in (mopeds if args.has("moped") else ["s51", "beta"]):
+		var bad := []; var info := []
+		for u: Array in Soll.SOLL[bk]:
+			var s := Dyno.stats(bau(bk, u[1])); if s.vmax < 58 or s.ps > 24.0: continue                       # knapp ueber 50 ist die Zeit bis 50 nur noch Zufall, ganz starke haben das Vorderrad in der Luft
+			fahr(bau(bk, u[1])); await place(0, 3900); b.drive = {gas = 1.0}; var t := await sim(26.0, func(_t): return kmh() >= 50.0 or b.st.crashed)
+			info.append("%.1f/%.1f" % [t, s.t50]); if absf(t - s.t50) > maxf(0.6, s.t50 * 0.1): bad.append("%s: gefahren %.1f s, angezeigt %.1f s" % [u[0], t, s.t50])
+		ok(bk + ": 0 auf 50 gefahren wie angezeigt", bad.is_empty() and not info.is_empty(), " ".join(info) if bad.is_empty() else ", ".join(bad))
+
+## Wenig Gas (Gamepad) oder W im Takt: jeder Umbau kommt vom Fleck, und ein starker nicht schlechter als ein schwacher
+func p_teilgas() -> void:
+	for art: Array in [["40 % Gas", 0.4, 0.4, 12.0], ["50 % Gas", 0.5, 0.5, 20.0], ["W im Takt", 1.0, 0.0, 18.0]]:
+		var v := []
+		for i: int in [0, 4, 8, 11]:
+			fahr(bau("s51", Soll.SOLL.s51[i][1])); await place(0, 3900); var m := [0.0]
+			await sim(12.0, func(t): b.drive = {gas = art[1] if fmod(t, 0.5) < 0.25 else art[2]}; m[0] = maxf(m[0], kmh()); return b.st.crashed); v.append(snappedf(m[0], 1.0))
+		ok("s51 mit %s" % art[0], v[0] >= art[3] and v[1] > v[0] and v[2] > v[1] * 0.9 and v[3] > v[1] * 0.9, "nach 12 s: Serie %d, 70 Sport %d, 90 Alu %d, 110 Reso %d km/h" % v)
+
 func p_fahren() -> void:
 	for bk in mopeds:
 		var s := Dyno.stats(game.stock_config(bk)); var d := await _vmax(game.stock_config(bk), 62.0)
@@ -487,13 +506,13 @@ func p_charakter() -> void:
 		wiese[bk] = -10.0 - b.global_position.z
 	print("      Wiese, Strecke in 20 s aus dem Stand: ", ", ".join(wiese.keys().map(func(k): return "%s %.0f m" % [k, wiese[k]])))
 	if mopeds.size() == 7:
-		ok("Enduro ist auf der Wiese die Schnellste", wiese.keys().all(func(k): return k == "s51e" or wiese[k] < wiese.s51e - 1.0), "%.0f m" % wiese.s51e)
+		ok("Enduro ist auf der Wiese vorn (gleicher Motor wie die S51, 4 kg schwerer)", wiese.keys().all(func(k): return k == "s51e" or wiese[k] < wiese.s51e + 1.0), "%.0f m" % wiese.s51e)
 		ok("SR50 schlaegt mit kleinen Raedern haerter an Kanten an", kante.values().all(func(v): return v < 5.0) and kante.sr50 > kante.s51 * 1.08, "%.2f gegen %.2f g" % [kante.sr50, kante.s51])
 		ok("SR50 lenkt schneller ein als die Schwalbe", l.sr50 < l.schwalbe * 0.9, "%.2f gegen %.2f s" % [l.sr50, l.schwalbe])
-		# Mit halbem Ausbau reicht Gas allein bei keiner von beiden (echte Werte). Mit Schwung kommen beide hoch, die schwerere und tiefere Schwalbe braucht mehr Kraft dafuer
+		# Gleicher Motor, gleiche Uebersetzung, 2 kg und 1 cm Radstand Unterschied: nach den echten Werten steigen beide gleich gut
 		var willig := {}
 		for bk: String in ["s51", "schwalbe"]: willig[bk] = Dyno.hebt(bau(bk, HALB[gruppe(bk)]))
-		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe < willig.s51 * 0.97, "Zug gegen Gewicht %.2f gegen %.2f" % [willig.schwalbe, willig.s51])
+		ok("Schwalbe und S51 steigen fast gleich", absf(willig.schwalbe / willig.s51 - 1.0) < 0.05, "Zug gegen Gewicht %.2f gegen %.2f" % [willig.schwalbe, willig.s51])
 		ok("Star ist unten der Schwaechste", br.star > br.s51 * 1.2, "%.1f gegen %.1f s" % [br.star, br.s51])
 		ok("Schwalbe federt weicher als die Enduro", w.schwalbe < w.s51e * 0.75 and w.habicht < w.s51, "%.2f gegen %.2f g" % [w.schwalbe, w.s51e])
 
