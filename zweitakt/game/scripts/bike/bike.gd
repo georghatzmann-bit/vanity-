@@ -1094,6 +1094,9 @@ func _lenken(dt: float, X: Vector3, fl: Vector3, vf: float, phi: float, front: b
 		var vc := wf.vel; var bw := atan2(vc.dot(fn.cross(ground_n)), maxf(absf(vc.dot(fn)), 1.0)) * signf(vf)
 		var dyn := (bw + clampf(ky, -0.9, 0.9) * ALPHA_Q) * cos(phi) * 1.05
 		_steer_t = lerpf(dyn, clampf(kin, -0.72, 0.72), low)
+		if vf > 0.8 and v < 8.0 and not drift:                                         # Langsam und eng: genau rechnen, wie weit der Lenker am schraegen Lenkkopf stehen muss. Nur geschaetzt stand das Rad 2 bis 3 Grad zu weit, grub sich quer ein und bremste ein schwaches Moped beim Lenken fest
+			var wi := lerpf(kin, bw, 0.9 * smoothstep(1.0, 2.4, v)) + clampf(ky, -0.9, 0.9) * ALPHA_Q; var zi := fn * cos(wi) + fn.cross(ground_n) * sin(wi); var kx := (_B * wf.ax).cross(X)
+			_steer_t = lerpf(_steer_t, atan(X.dot(zi) / maxf(absf(kx.dot(zi)), 0.2)), smoothstep(0.8, 1.6, v) * (1.0 - smoothstep(5.0, 8.0, v)))
 	else: _steer_t = lerpf(_steer_t, s * 0.12, 1.0 - exp(-dt * 8.0))
 	if wf.eiert > 0.0 and front and v > 2.0: _steer_t += wf.eiert * FLATTERN * sin(wf.angle + 0.7) * smoothstep(2.0, 6.0, v)
 	_steer_t = clampf(_steer_t, -0.78, 0.78)

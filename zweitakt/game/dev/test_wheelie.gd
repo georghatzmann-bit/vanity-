@@ -94,10 +94,10 @@ func t_modus_e() -> void:
 func t_wlenken() -> void:
 	for x: Array in [["s51", "voll"], ["eride", "serie"]]:
 		var gut := 0; var gier := 0.0
-		for i in 6:
+		for i in 12:
 			await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 14.0, dann = "mensch", tau = 0.06, samen = i + 1, dauer = 8.0, schlange = 3.5}); gut += int(not r.sturz and r.lang > 5.0)
 		await bau(x[0], teile(x[0], x[1])); var w := await lauf({v0 = 25.0, dann = "mensch", tau = 0.06, dauer = 8.0, lenk = 1.0, lenk_ab = 1.0})      # unter 15 km/h darf er langsam im Kreis drehen
-		ok("%s %s: Schlangenlinien gehen" % x, gut >= 4, "%d/6" % gut); ok("%s %s: zu wild rutscht weg" % x, w.sturz and w.nach > 2.0, kurz_(w))
+		ok("%s %s: Schlangenlinien gehen" % x, gut >= 6, "%d/12" % gut); ok("%s %s: zu wild rutscht weg" % x, w.sturz and w.nach > 2.0, kurz_(w))
 
 ## Sehr starke Mopeds heben mit Gas allein (Normal: gefangen, nie ueber den Kipppunkt), auch in der Kurve. Halbes Gas und nach vorn gelehnt bleibt unten
 func t_gas_allein() -> void:

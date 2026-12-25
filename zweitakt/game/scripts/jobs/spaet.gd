@@ -21,7 +21,7 @@ const TRINKGELD := {10: 1, 25: 2, 60: 4}
 const TIPP_AB := 200                       ## so viel verdient -> die Nachricht ohne Absender kommt
 const DANK := {
 	toni = {gut = ["Ha! Schneller als mein letzter Kolbenring!", "Alles heil? Du bist eingestellt. Fast.", "Hör zu: Das wird der stärkste Motor im ganzen Landkreis!", "Stell's zum Zylinder. Nein, zum ANDEREN Zylinder."], mies = ["Das hat auf dem Weg gelitten. Ich auch.", "Hast du dich unterwegs hingelegt?", "Na ja. Krieg ich wieder gerade geklopft."]},
-	jessi = {gut = ["Pünktlich. Komisch. Gut.", "Nichts verbogen. Dann kann ich ja anfangen.", "Kunde ist zufrieden. Ich auch. Erzähl's keinem.", "Sauber gefahren."], mies = ["Hast du das geschüttelt? Das merkt man.", "Zu spät. Nicht schlimm. Aber zu spät.", "Ich stell es noch mal ein. Danke für nix."]},
+	jessi = {gut = ["Pünktlich. Komisch. Gut.", "Nichts verbogen. Dann kann ich ja anfangen.", "Kunde ist zufrieden. Ich auch. Erzähl's keinem.", "Sauber gefahren."], mies = ["Hast du das geschüttelt? Das merkt man.", "Geht so. Beim nächsten Mal bitte ruhiger.", "Ich stell es noch mal ein. Danke für nix."]},
 	olaf = {gut = ["Hat dich wer gesehen? Gut. Dann hab ich dich auch nicht gesehen.", "Leise abgestellt, sehr gut.", "Du bist mir ein Rätsel. Ein nützliches.", "Kaffee steht hinten. Du warst nie hier."], mies = ["Musste das ganze Städtle zuschauen?", "Beim nächsten Mal bitte ohne Aufsehen.", "Ich hab Schweiß auf der Stirn. In der Kühlkammer."]}}
 const STUFE_SPRUCH := {
 	toni = ["", "Dich kenn ich! Komm rum, ich hab was zum Einfahren.", "Für dich leg ich mich sogar unter den Auspuff.", "Du kriegst ab jetzt die wilden Sachen. Sag's nicht Olaf.", "Ich hab einen Kolben nach dir benannt. Kein Witz!"],
