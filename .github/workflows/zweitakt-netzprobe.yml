@@ -21,17 +21,23 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      max-parallel: 14
       matrix:
         rolle: [wirt, gast]
         paar:
-          - {name: linux-linux, wirt: ubuntu-latest, gast: ubuntu-latest, nr: '2'}
           - {name: windows-windows, wirt: windows-latest, gast: windows-latest, nr: '3'}
           - {name: windows-mac, wirt: windows-latest, gast: macos-latest, nr: '4'}
+          - {name: windows-strenger-router, wirt: windows-latest, gast: ubuntu-latest, nr: '5', nat_g: streng}
+          - {name: beide-strenger-router, wirt: ubuntu-latest, gast: ubuntu-latest, nr: '6', nat_g: streng, nat_w: streng}
+          - {name: nur-dienst-1, wirt: ubuntu-latest, gast: windows-latest, nr: '7', extra: '--ohne=ntfy'}
+          - {name: nur-dienst-2, wirt: windows-latest, gast: ubuntu-latest, nr: '8', extra: '--ohne=peerjs'}
     defaults:
       run:
         shell: bash
     env:
       G: '4.7.2'
+      EXTRA: ${{ matrix.paar.extra }}
+      NAT: ${{ matrix.rolle == 'wirt' && matrix.paar.nat_w || matrix.rolle == 'gast' && matrix.paar.nat_g || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,7 +52,7 @@ jobs:
           case "$RUNNER_OS" in
             Linux) d=Godot_v$G-stable_linux.x86_64;; Windows) d=Godot_v$G-stable_win64.exe;; macOS) d=Godot_v$G-stable_macos.universal;;
           esac
-          curl -fsSL --retry 4 -o g.zip "$b/$d.zip"; mkdir -p werkzeug; unzip -q g.zip -d werkzeug; rm g.zip
+          curl -fsSL --retry 4 -o g.zip "$b/$d.zip"; mkdir -p werkzeug; if [ "$RUNNER_OS" = Windows ]; then 7z x -y -owerkzeug g.zip >/dev/null; else unzip -q g.zip -d werkzeug; fi; rm g.zip
           case "$RUNNER_OS" in
             Linux) p=werkzeug/$d;; Windows) p=werkzeug/Godot_v$G-stable_win64_console.exe;; macOS) p=werkzeug/Godot.app/Contents/MacOS/Godot;;
           esac
