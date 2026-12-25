@@ -60,6 +60,9 @@ func _jagd(n: int, koennen: String, moped: String) -> void:
 			Input.action_release(&"reset")
 		await physics_frame; t += 1.0 / 60.0; schritt += 1; var m := Vector2(b.global_position.x, b.global_position.z); z.weg += m.distance_to(letzt) if m.distance_to(letzt) < 3.0 else 0.0; letzt = m
 		if pol.get("us") != null: messung.append(pol.us)
+		if a.has("rein") and pol.stufe >= 5 and messung.size() % 600 == 0:                       # reine Rechenzeit ohne den Rest des Spiels dazwischen: 60 Takte am Stueck
+			var r0 := _cpu(); for x in 90: pol.takt(1.0 / 60.0)
+			print("     REIN St %d: %.0f us je Bild (%d Streifen im Einsatz)" % [pol.stufe, (_cpu() - r0) / 90.0, pol.wagen.filter(func(w: Node) -> bool: return w.sonder and not w.fern).size()])
 		if los < 0.0 and pol.phase == 2: los = t
 		if pol.stufe > z.stufe: z.stufe = pol.stufe; z.stufen.append(int(t - maxf(los, 0.0)))
 		if a.get("laut") == "2" and los < 0.0 and schritt % 60 == 0: print("     %5.1f s vor  %s %.0f km/h  " % [t, m.round(), b.linear_velocity.length() * 3.6], f.info(), "  ids ", f.ids.slice(0, 5).map(func(i): return geo.node_pos(i).round()))
@@ -146,3 +149,6 @@ func _tabelle() -> void:
 		var e := l.filter(func(z): return z.ende == "entkommen"); var c := l.filter(func(z): return z.ende == "kontrolle"); var su := _mittel
 		var da := l.map(func(z): return z.dauer); da.sort()
 		print("%-9s %2d  %3d (%2.0f %%)  %3d       %3d   | %4.0f s (%4.0f) %4.0f / %4.0f | %.1f | %3.0f m | %.1f s | %d %d %d | %.0f" % [k, l.size(), e.size(), 100.0 * e.size() / l.size(), c.size(), l.size() - e.size() - c.size(), su.call(l, "dauer"), da[da.size() / 2], su.call(e, "dauer"), su.call(c, "dauer"), su.call(l, "stufe"), su.call(l, "abstand"), su.call(l, "haengt"), int(su.call(l, "haus") * l.size()), int(su.call(l, "auto") * l.size()), int(su.call(l, "sprung") * l.size()), su.call(l, "us")])
+
+## Echte Rechenzeit dieses Prozesses in us (ohne die Zeit, in der andere Programme dran waren). Nur Linux
+func _cpu() -> float: var f := FileAccess.open("/proc/self/schedstat", FileAccess.READ); return float(f.get_line().split(" ")[0]) / 1000.0 if f else float(Time.get_ticks_usec())

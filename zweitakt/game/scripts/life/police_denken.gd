@@ -135,14 +135,15 @@ func _kommt_von(z: Zweig, n: int) -> bool:
 
 # ================================================================ Wo abfangen?
 ## Fahrzeit eines Wagens zu einer Kreuzung (s). 999 = kein Weg
+var sperrt := true                                ## solange sie ihn sehen; bei der Suche faehrt man gerade dorthin, wo er zuletzt war
 func fahrzeit(w: Node, n: int, vmax: float) -> float:
 	var nz: Netz = w.netz
 	weg_ = PackedInt64Array(); var m: Vector2 = w.mitte(); var lw: Dictionary = nz.lage(m, w.h, true, 16.0); var a := int(lw.get("a", -1)); var b := int(lw.get("b", nz.knoten(m, true))); var o := PackedInt64Array([b])
 	# Am Moped vorbei kommt er nicht: Das Stueck, auf dem es gerade faehrt, gilt als zu. Wer dahinter ist, muss aussen herum
 	var ast := nz._a_j; var ma := int(wo.get("a", -1)); var mb := int(wo.get("b", -1)); var hin := false; var her := false
-	if ma >= 0 and ast.has_point(ma) and ast.has_point(mb): hin = ast.are_points_connected(ma, mb, false); her = ast.are_points_connected(mb, ma, false)
+	if sperrt and ma >= 0 and ast.has_point(ma) and ast.has_point(mb): hin = ast.are_points_connected(ma, mb, false); her = ast.are_points_connected(mb, ma, false)
 	if hin or her: ast.disconnect_points(ma, mb)
-	if a == ma and b == mb and float(lw.get("t", 0.0)) < float(wo.t): b = a; a = mb; o[0] = b                # selbes Stueck, hinter ihm: erst umdrehen
+	if sperrt and a == ma and b == mb and float(lw.get("t", 0.0)) < float(wo.t): b = a; a = mb; o[0] = b                # selbes Stueck, hinter ihm: erst umdrehen
 	if n != b: o = ast.get_id_path(b, n)
 	if hin: ast.connect_points(ma, mb, false)
 	if her: ast.connect_points(mb, ma, false)
@@ -173,10 +174,10 @@ func abfangen(w: Node, z: Dictionary, vf: float, vmax: float, belegt: Array, von
 
 # ================================================================ Suchen
 ## Wo ist er jetzt wahrscheinlich? t = Sekunden seit dem letzten Blick. Gibt die beste noch nicht abgesuchte Kreuzung fuer diesen Wagen
-func suchziel(w: Node, t: float, vf: float, belegt: Array) -> Zweig:
+func suchziel(w: Node, t: float, vf: float, belegt: Array, nie := {}) -> Zweig:
 	var best: Zweig = null; var bg := 0.0; var weit := 12.0 + vf * t; var breit := 60.0 + weit * 0.55; var m: Vector2 = w.mitte()
 	for x in zweige:
-		if not x.auto and not (w.krad and w.netz._a_j.has_point(x.n)): continue
+		if nie.has(x.n) or not x.auto and not (w.krad and w.netz._a_j.has_point(x.n)): continue
 		var e := (x.d - weit) / breit; var g := (2.0 if not x.auto else 1.0) * x.p * (exp(-e * e) + 0.30 * exp(-x.d / 160.0)) * (1.0 - x.such) / (1.0 + m.distance_to(x.ort) * 0.006)
 		for o: Vector2 in belegt: if o.distance_to(x.ort) < 90.0: g *= 0.15
 		if g > bg: bg = g; best = x

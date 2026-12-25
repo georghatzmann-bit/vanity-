@@ -86,17 +86,11 @@ static func hebt(cfg: Dictionary) -> float:
 	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
 	var y := (float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe)) / m; var z := h - (float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m
 	return Motor.hebt_gefuehlt(p, Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z), y, z)
-## Ab rund 14 PS kommt sie bei Vollgas schon ein Stueck hoch, auch wenn die Kraft allein nicht ganz reicht (bike.gd _ruck)
-static func hebt_etwas(cfg: Dictionary, x: float) -> bool:
-	if x < 0.68: return false
-	var p := Motor.params(cfg); var ps := 0.0; var n := 0.0
-	while n <= float(p.n_max): ps = maxf(ps, Motor.full(p, n) * n / 7023.5); n += 100.0
-	return ps >= 14.5
-static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 1 if Motor.params(cfg).antrieb == "elektro" else 2 if x >= Motor.GAS_REICHT or hebt_etwas(cfg, x) else (1 if x >= Motor.GEWICHT_REICHT else 0)
+static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 1 if Motor.params(cfg).antrieb == "elektro" else 2 if x >= Motor.GAS_REICHT else (1 if x >= Motor.GEWICHT_REICHT else 0)
 static func wheelie_art(cfg: Dictionary) -> String:
 	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Shift antippen, dann Gas"
 	if float(Motor.params(cfg).schnalz) <= 0.0: return "Wheelie: gedrosselt geht keiner"
-	var x := hebt(cfg); return "Wheelie: nur ein Hopser mit Kupplung" if x < 0.41 else ("Wheelie: kurz, mit Kupplung" if x < 0.60 else ("Wheelie: Gas reicht" if x >= Motor.GAS_REICHT else ("Wheelie: mit Vollgas etwas, mit Kupplung ganz" if hebt_etwas(cfg, x) else "Wheelie: hält, mit Kupplung")))
+	var x := hebt(cfg); return "Wheelie: nur ein Hopser mit Kupplung" if x < 0.41 else ("Wheelie: kurz, mit Kupplung" if x < 0.60 else ("Wheelie: hält, mit Kupplung" if x < Motor.GAS_REICHT else "Wheelie: Gas reicht"))
 
 static func hinweise(cfg: Dictionary) -> Array: return Motor.hinweise(Motor.params(cfg))
 

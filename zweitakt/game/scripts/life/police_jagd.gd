@@ -29,6 +29,7 @@ func sage(topf: String, w: Wagen, sek := 4.0, ort := "", muss := false) -> void:
 func takt(b: Node3D, dt: float) -> void:
 	_t += dt; _t_vor -= dt; _t_rolle -= dt; _t_such -= dt; _t_hoer -= dt; var suche: bool = pol.phase == pol.Ph.SUCHE
 	if pol.sieht: vf = lerpf(vf, maxf(7.0, (pol.letzte.vel as Vector2).length()), dt * 0.3)
+	d.sperrt = not suche
 	if not d.fertig: d.schritt(9)
 	elif pol.sieht and _t_vor <= 0.0: _t_vor = 0.6; d.voraus(pol.letzte.pos, pol.letzte.vel); _wegart()
 	if _t_rolle <= 0.0: _t_rolle = 0.8; _verteilen(b); _vorlassen(0.8)
@@ -39,6 +40,11 @@ func _wegart() -> void:
 	if d.wo.is_empty(): return
 	var a: int = (d.wo.k as Denken.Kante).art
 	if a != _art: _art = a; if a >= 2: sage("feld" if a == 2 else "fussweg", pol._erster, 4.0)
+
+## Wie viel besser ist das Kraftrad hier dran als ein Wagen (in Metern)? Feldweg: etwas. Fussweg oder Pfad: Da kommt sonst keiner hin
+func krad_vorteil() -> float:
+	if d.wo.is_empty(): return 0.0
+	var k: Denken.Kante = d.wo.k; return 200.0 if not k.auto else 24.0 if k.art == 2 else 0.0
 
 func suche_beginnt() -> void: d.neu_suchen(); d.voraus(pol.letzte.pos, pol.letzte.vel); for n in rolle: rolle[n].erase("n")
 func gefunden() -> void: for n in rolle: if rolle[n].r == "suche": rolle[n].erase("n")
@@ -133,9 +139,11 @@ func fuehren(w: Wagen, b: Node3D) -> bool:
 func _zu(w: Wagen, ro: Dictionary, vor: int, anhang := PackedInt64Array()) -> void:
 	var nz: Netz = w.netz
 	if ro.get("lin") == w.linie and w.linie != null and (bool(ro.ganz) or w.rest() > 90.0): return
-	if d.fahrzeit(w, ro.n, 30.0) > 900.0: ro.erase("n"); return
+	if d.fahrzeit(w, ro.n, 30.0) > 900.0:                         # kein Weg dorthin: nicht noch einmal aussuchen
+		if not ro.has("nie"): ro.nie = {}
+		ro.nie[ro.n] = true; ro.erase("n"); return
 	var ids := d.weg_; if ids.size() < 2: ids.append_array(nz.geradeaus(w.linie.ids[0] if w.linie else ids[0], ids[0], 20.0, true)); if ids.size() < 2: ro.erase("n"); return
-	var kurz := PackedInt64Array([ids[0]]); var m := 0.0; ro.ganz = true
+	var kurz := PackedInt64Array([ids[0]]); var m := -minf(Geo.node_pos(ids[0]).distance_to(Geo.node_pos(ids[1])), Geo.node_pos(ids[0]).distance_to(w.mitte())); ro.ganz = true
 	for i in range(1, ids.size()):
 		m += Geo.node_pos(ids[i - 1]).distance_to(Geo.node_pos(ids[i])); kurz.append(ids[i])
 		if m > 230.0 and i < ids.size() - 1: ro.ganz = false; break
@@ -185,9 +193,9 @@ func _vorn(w: Wagen, b: Node3D, ro: Dictionary) -> bool:
 ## Faehrt eine Streife ohnehin schon vor ihm her, bleibt sie davor und wird langsamer. Hinten haengt die naechste dran: So sitzt er fest, wenn er nicht ausweicht
 func _davor(w: Wagen, m: Vector2) -> bool:
 	var ve: Vector2 = pol.letzte.vel; var sp := ve.length(); var rel := w.mitte() - m
-	if w.krad or not pol.sieht or pol._jagd_t < float(pol.hw.davor) or w.wendet != 0 or w.steht_quer or not w.quer.is_empty() or w.ueber in [1, 2] or sp < 1.5 and w.ueber != 3: return false
+	if not pol.sieht or pol._jagd_t < float(pol.hw.davor) or w.wendet != 0 or w.steht_quer or not w.quer.is_empty() or w.ueber in [1, 2] or sp < 1.5 and w.ueber != 3: return false
 	if w.ueber == 0:
-		var weg := rel.length(); if w._ue_pause > 0.0 or weg < 6.0 or weg > 50.0 or rel.dot(w.h) < 0.75 * weg or rel.dot(ve) < 0.75 * weg * sp or ve.dot(w.h) < 0.6 * sp or w._breite(w.s) < 2.45: return false          # auch in einer Kurve
+		var weg := rel.length(); if w._ue_pause > 0.0 or weg < 6.0 or weg > 50.0 or rel.dot(w.h) < 0.75 * weg or rel.dot(ve) < 0.75 * weg * sp or ve.dot(w.h) < 0.6 * sp or w._ue_breite(w.s) < w.UE_BREIT: return false          # auch in einer Kurve
 		for x: Wagen in pol.wagen:
 			if x == w or x.ueber == 0: continue
 			if x.ueber > 1 or (x.mitte() - m).dot(ve) > -3.0 * sp: return false
@@ -232,7 +240,8 @@ func _sperrplatz(w: Wagen, ro: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- Suchen
 func _suche(w: Wagen, ro: Dictionary) -> bool:
-	w.folge = {}; w.stil = pol.stil_jagd(w) if pol.ausser_sicht < 9.0 else Wagen.STIL.suche; w.tempo_max = 99.0; if w.steht_quer: loesen(w)
+	w.folge = {}; w.stil = pol.stil_jagd(w) if pol.ausser_sicht < 9.0 or ro.has("n") and w.mitte().distance_to(ro.ort) > 120.0 else Wagen.STIL.suche;          # schnell hin, dort langsam schauen
+	w.tempo_max = 99.0; if w.steht_quer: loesen(w)
 	if ro.has("steht_bis"):
 		if _t < float(ro.steht_bis): w.set_meta("wartet", true); w.tempo_max = 0.0; return true
 		ro.erase("steht_bis"); w.set_meta("wartet", false); ro.erase("n")
@@ -242,7 +251,7 @@ func _suche(w: Wagen, ro: Dictionary) -> bool:
 		ro.erase("n")
 	if not ro.has("n"):
 		if not d.fertig: return w.rest() > 25.0
-		var x := d.suchziel(w, pol.ausser_sicht, 3.0 if w == pol._erster else 8.5, _belegt(w))          # die erste bleibt in der Naehe, wo er verschwunden ist, die anderen suchen weiter aussen
-		if x == null: d.neu_suchen(); return false
+		var x := d.suchziel(w, pol.ausser_sicht, 3.0 if w == pol._erster else 8.5, _belegt(w), ro.get("nie", {}))          # die erste bleibt in der Naehe, wo er verschwunden ist, die anderen suchen weiter aussen
+		if x == null: d.neu_suchen(); ro.erase("nie"); return false
 		ro.n = x.n; ro.ort = x.ort; ro.erase("lin"); if randf() < 0.4: sage("suche", w, 3.5, d.strassenname(x.n))
 	_zu(w, ro, 0, PackedInt64Array()); return ro.has("n")

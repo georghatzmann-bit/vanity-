@@ -473,19 +473,19 @@ func t_verkehr() -> void:
 		# ab 20 cm: hier stehen Rechtecke gegeneinander, die echten Wagenecken sind rund
 		for x in w.umfeld:
 			if x.get("nr") != null and x.get("art") == null and not w.parken:
-				var t := _tief(m, w.h, 2.40, .92, Vector2(x.p.x, x.p.z) + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5); nahpark += 1
+				var t := _tief(w.p + w.h * ((w.BUG - w.HECK) * .5), w.h, (w.BUG + w.HECK) * .5, w.HALB, Vector2(x.p.x, x.p.z) + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5); nahpark += 1
 				if t > .20 and t > stossp.get(x.nr, [0.0])[0]: stossp[x.nr] = [snappedf(t, .01), m.round(), snappedf(w.v, .1), snappedf(w.versatz, .1), "wendet" if w.wendet != 0 else ""]
 		for x in ve.wagen:
 			var q := Vector2(x.p.x, x.p.z); var d := q.distance_to(m)
 			if d < 40.0: nah += 1; if x.v < .3 and x.warte > stau: stau = x.warte; wer = "%s bei %s" % [x.art, q.round()]
 			if a.has("spur") and d < 14.0 and i % 12 == 0: print("   SPUR t %.1f %s %d: vor %.1f rechts %.1f winkel %.0f v %.1f a %.1f grund %d teil %d | Streife %s v %.1f luft %.1f versatz %.1f wendet %d" % [i / 60.0, x.art, x.nr, (q - m).dot(w.h), (q - m).dot(Vector2(-w.h.y, w.h.x)), rad_to_deg(w.h.angle_to(x.h)), x.v, x.a, x.grund, x.teil(), m.round(), w.v, w.luft, w.versatz, w.wendet])
 			if a.has("genau") and d < 12.0:
-				var tt := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				var tt := _tief(w.p + w.h * ((w.BUG - w.HECK) * .5), w.h, (w.BUG + w.HECK) * .5, w.HALB, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
 				if tt > .06 and not letzt.get(x.nr, [0, 0, 0, false])[3]: var o: Array = letzt.get(x.nr, [Vector2.INF, Vector2.INF, 0.0, false]); print("   ERSTE BERUEHRUNG %s t %.0f: Streife %s->%s (v %.1f, versetzt %s, luft %.1f, hind %s) Auto %s->%s v %.1f a %.1f vers %.1f, vor %.1f rechts %.1f winkel %.0f tief %.2f" % [x.art, i / 60.0, o[0], m, w.v, w.get_meta("versetzt", 0), w.luft, w.hindernis.get("nr") == x.nr if w.hindernis else "-", o[1], q, x.v, x.a, x.vers, (q - m).dot(w.h), (q - m).dot(Vector2(-w.h.y, w.h.x)), rad_to_deg(w.h.angle_to(x.h)), tt])
 				letzt[x.nr] = [m, q, d, tt > .06]
 			else: letzt.erase(x.nr)
 			if d < 9.0 and absf(x.p.y - w.y) < 3.0:
-				var t := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				var t := _tief(w.p + w.h * ((w.BUG - w.HECK) * .5), w.h, (w.BUG + w.HECK) * .5, w.HALB, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
 				if t > .06 and t > stoss.get(x.nr, [0.0])[0]: stoss[x.nr] = [snappedf(t, .01), x.art, m.round(), snappedf(w.v, .1), snappedf(x.v, .1), "wendet %d rueck %.1f vz %.1f versatz %.1f stau %.0f vor %.1f rechts %.1f" % [w.wendet, w.rueck, w._vz, w.versatz, w._stau_t, (q - m).dot(w.h), (q - m).dot(Vector2(-w.h.y, w.h.x))]]
 	print("  parkende Autos in der Karte: %d" % (leben.parkend.ort.size() if leben.parkend else 0))
 	print("  %.0f min, %.0f m gefahren, bis %d Autos, %d Begegnungen (Takte unter 40 m), ausweichen %s" % [min_, weg, zahl, nah, str(w.zaehler)])
@@ -493,7 +493,10 @@ func t_verkehr() -> void:
 	var us0 := Time.get_ticks_usec(); for i in 600: pol.takt(1.0 / 60)
 	print("  Rechenzeit der Polizei allein im Verkehr: %.0f us je Takt (2 Wagen, %d Autos im Umfeld)" % [(Time.get_ticks_usec() - us0) / 600.0, w.umfeld.size()])
 	# Einsatzfahrt durch den Verkehr
-	stoss.clear(); var l := strecke([[-376, 752], [-310, 889], [-121, 969], [15, 975], [35, 939], [0, 804], [-93, 509], [-124, 448]]); load("res://scripts/law/zulassung.gd").abmelden("s51"); puppe.linie = l; puppe.s = 70.0; puppe.v = 14.0; puppe.ziel = 16.5; puppe.kurve = 4.0; stelle(w, l, 45.0); w.v = 14.0; for i in 4: await physics_frame
+	stoss.clear(); var l := strecke([[-376, 752], [-310, 889], [-121, 969], [15, 975], [35, 939], [0, 804], [-93, 509], [-124, 448]]); load("res://scripts/law/zulassung.gd").abmelden("s51"); puppe.linie = l; var s0 := 45.0
+	while s0 < 140.0 and ve.wagen.any(func(x): return Vector2(x.p.x, x.p.z).distance_to(l.punkt(s0)) < 16.0): s0 += 3.0          # nicht mitten in ein fahrendes Auto setzen
+	if s0 > 45.0: print("  Startplatz bei 45 m war besetzt, stattdessen %.0f m" % s0)
+	puppe.s = s0 + 25.0; puppe.v = 14.0; puppe.ziel = 16.5; puppe.kurve = 4.0; stelle(w, l, s0); w.v = 14.0; for i in 4: await physics_frame
 	pol._erster = w; pol.phase = 1; pol._verfolgen(); var platz := 0; var fern := 0.0; var dauer := 0.0
 	for i in 60 * 70:
 		var m: Vector2 = w.mitte(); auge.global_position = Vector3(m.x, w.y + 3.0, m.y); ve.kamera = auge.global_position; await physics_frame
@@ -503,6 +506,6 @@ func t_verkehr() -> void:
 		for x in ve.wagen:
 			var q := Vector2(x.p.x, x.p.z); var d := q.distance_to(m); if d < 45.0 and absf(x.vers) > .5: platz += 1
 			if d < 9.0:
-				var t := _tief(m, w.h, 2.40, .92, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
+				var t := _tief(w.p + w.h * ((w.BUG - w.HECK) * .5), w.h, (w.BUG + w.HECK) * .5, w.HALB, q + x.h * (x.bug - x.heck) * .5, x.h, (x.bug + x.heck) * .5, x.breit * .5)
 				if t > .06 and t > stoss.get(x.nr, [0.0])[0]: stoss[x.nr] = [snappedf(t, .01), x.art, m.round(), snappedf(w.v, .1), snappedf(x.v, .1), snappedf(x.vers, .1)]
 	pruefe("Einsatzfahrt laeuft wirklich", dauer > 20.0 and fern > 5.0, "%.0f s, Phase %d" % [dauer, pol.phase]); pruefe("Einsatzfahrt ohne Blechschaden", stoss.is_empty(), "%s, Autos machten Platz (Takte) %d, groesster Abstand zum Moped %.0f m" % [str(stoss.values()), platz, fern]); ve.streife = null; pol._leben = null; leben.queue_free(); auge.queue_free(); await physics_frame

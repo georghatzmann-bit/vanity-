@@ -18,7 +18,7 @@ extends RigidBody3D
 ##   TIPP          so viel der Schraeglage zeigt ein kurzer Tipper; ab TIPP_T0 bis TIPP_T1 Sekunden gehaltener Taste kommt der Rest. Die Kurve selbst haengt davon nicht ab
 ##   KURVE_ZUG     Vollgas in der Kurve: staerker zieht es dabei nicht (m/s2), sonst traegt es starke Mopeds hinaus. Nicht bei "Echt", nicht im Wheelie
 ##   KANTE_NICK    Bordstein: schneller nickt das Moped dabei nicht · WAND_T/WAND_ROLL = nach einer gestreiften Wand richtet es sich so lange (s) nur so schnell (rad/s) auf und wird nie schneller als davor
-##   HECK          so viel Last (Anteil) bleibt beim Bremsen auf dem Hinterrad: kein ungewollter Stoppie · STUFE_G = so hart stoesst ein Bordstein hoechstens (m/s2)
+##   HECK          so viel Last (Anteil) bleibt beim Bremsen auf dem Hinterrad: kein ungewollter Stoppie · STUFE_G = so hart stoesst ein Bordstein hoechstens (m/s2), kleine Raeder (SR50) bis 1,25 mal so hart
 ##   KURS_K        wie fest ohne Eingabe der Kurs gehalten wird (1/s) · FUEHR = wie steif Gieren/Rollen gefuehrt werden (1/s, weniger = mehr Schuetteln)
 ##   DREH_STAND    so schnell dreht man das Moped im Stand auf der Stelle (rad/s)
 ##   WHEELIE = umgekehrtes Pendel um das Hinterrad (_wheelie), KEIN Zielwinkel: Zug hebt, Schwerkraft zieht vor dem Kipppunkt nach vorn und dahinter nach hinten. Alle Werte in rad/s2 (Drehbeschleunigung), sonst steht es dabei
@@ -33,7 +33,6 @@ extends RigidBody3D
 ##   WH_WEG        so weit (rad) hinter dem Kipppunkt ist es vorbei: Ueberschlag nach hinten · WH_LUFT = hebt auch das Hinterrad so lange (s) ab, ist der Wheelie vorbei und sie fliegt normal (kein Salto ueber Rampen)
 ##   POPP          Kupplung schnalzen: so viel vom Schwung der Kurbelwelle dreht das Vorderrad hoch · POPP_K0/K1 = zu schwacher/genug starker Motor (kraft)
 ##   FANG_*        Vorderrad kommt nur vom Gas hoch, ohne Kupplung (sehr stark, E Ride): bei Leicht und Normal liegt der Fahrer vorn drauf. Ab FANG_AB (rad) drueckt er mit FANG_K je rad dagegen (um 15 PS nur mit dem Anteil FANG_W, damit das Rad auch dort sichtbar kommt) · FANG_V = ueber 60 km/h drueckt er es ganz runter
-##   WH_GAS_PS     zwischen diesen PS lernt ein Moped, auch nur mit Gas vorn hochzukommen (Ruck am Gasgriff). WH_GAS = so viel mehr als noetig zieht es dann mindestens (knapp / satt). Darunter braucht es Shift, darueber zaehlt nur noch die eigene Kraft
 ##   WH_WILD       so lange (s) voll einlenken auf einem Rad, dann liegt man
 ##   ST_V          ab diesem Tempo (m/s) geht der Stoppie (Kupplung + Bremse) · ST_MIN/ST_MAX Winkel langsam/schnell · ST_A Verzoegerung dabei (m/s2)
 ##   LEHNEN_H/V    so weit rutscht der Fahrer nach hinten/vorn (m) -> verschiebt den Schwerpunkt
@@ -109,8 +108,6 @@ const WH_LUFT := 0.16
 const WH_SCHUB := 520.0                          ## so viel Zug (N) kommt im Wheelie hoechstens auf die Strasse: man balanciert, statt nur schneller zu werden
 const WH_ZIEHT := 2.6                            ## Zurueckgelehnt oder im Wheelie-Modus zieht der Fahrer am Lenker mit
 const WH_WILD := 1.3
-const WH_GAS_PS := Vector2(12.5, 14.5)
-const WH_GAS := Vector2(1.10, 1.28)
 const TRAEGT := 0.42                             ## so viel Kraft (_kz) braucht ein Gang, damit das Vorderrad oben bleiben kann. Danach waehlt die Automatik vor
 const POPP := 2.2
 const POPP_K0 := 0.0
@@ -170,7 +167,7 @@ class Wheel:
 	var s0 := 0.03
 	var tb := 0.0                                ## Bremsmoment
 	var contact := false; var cp := Vector3.ZERO; var cn := Vector3.UP; var pen := 0.0
-	var hit := false; var p0 := Vector3.ZERO; var n0 := Vector3.UP
+	var hit := false; var p0 := Vector3.ZERO; var n0 := Vector3.UP; var steil := 0.0      ## steil: wie weit die Kante unter dem Rad schon geht (m), siehe _probe
 	var ob := 0; var p1 := Vector3.ZERO; var n1 := Vector3.UP
 	var N := 0.0; var Nf := 600.0; var Fx := 0.0; var Fy := 0.0; var ux := 0.0; var uy := 0.0
 	var vl := 0.0; var vs := 0.0; var slip := 0.0
@@ -445,7 +442,7 @@ func _controls(dt: float) -> void:
 	# Wie lange wird schon gelenkt? Ein Tipper dreht das Moped nur ein paar Grad, dafuer legt es sich nicht gleich um (Schraeglage kommt erst mit dem Halten, siehe TIPP)
 	if absf(u) > 0.05:
 		if u * _druck_s < 0.0 and _druck_d < 0.15: _druck *= 0.4                      # schnelles Links-Rechts-Tippen zaehlt nicht als Halten
-		_druck_d = 0.0 if u * _druck_s <= 0.0 else _druck_d + dt; _druck_s = signf(u); _druck = minf(_druck + dt, TIPP_T1)
+		_druck_d = 0.0 if u * _druck_s <= 0.0 else _druck_d + dt; _druck_s = signf(u); _druck = minf(_druck + dt * (1.0 if _druck < TIPP_T0 else 2.0 * _flink - 1.0), TIPP_T1)      # ab hier zaehlt die Eigenart: SR50 legt sich schneller um als die Schwalbe
 	elif absf(_in_steer) < 0.04: _druck = move_toward(_druck, 0.0, dt * 2.0); _druck_s = 0.0
 	# Gewicht: Koerper geht beim Wheelie und Stoppie von selbst mit, die Lehn-Tasten sind nur Zugabe
 	_held = gz > 0.35
@@ -606,6 +603,9 @@ func _probe(wh: Wheel, hub: Vector3, axle: Vector3, first: bool, dt: float) -> v
 		var hoch := (pos - wh.p0).dot(wh.n0)
 		if not alt or absf(hoch) > 0.012: wh.nah = maxi(wh.nah, 4)
 		if alt and hoch > 0.012 and hoch < 0.26 and n.y > 0.95 and n.dot(wh.n0) > 0.985: wh.stufe_t = 0.10      # Absatz im Belag: genauso weich nehmen wie einen Bordstein
+		# Haarriss im Strassennetz: ein paar mm hohe, steile Kante. Sie schleuderte das Moped mitten auf der Strasse hoch. Erst wenn es ueber 6 cm steil bleibt, ist es wirklich eine Schraege
+		if alt and n.dot(wh.n0) < 0.9 and absf(hoch) < 0.025 and wh.steil < 0.06 and not col is RigidBody3D: wh.steil += (pos - wh.p0).length(); n = wh.n0
+		else: wh.steil = 0.0
 		wh.p0 = pos; wh.n0 = n
 		if col is RigidBody3D and n.y < 0.7: wh.rb = col; wh.rbf0 = clampf(wh.rb.mass / 90.0, 0.03, 1.0)
 		if first:
@@ -725,7 +725,7 @@ func _wheel(wh: Wheel, axle: Vector3, h: float) -> void:
 	var Fc := Vector3.ZERO; var tx := 0.0; var fxx := 0.0; var N := 0.0
 	wh.contact = sum > 0.0; wh.pen = pen_max
 	if sum > 0.0:
-		N = Nv.length(); var n := Nv / maxf(N, 0.001); var mehr := M * STUFE_G if wh.stufe_t > 0.0 else (N_MAX if wh.ob > 0 else N_MAX * 5.0)
+		N = Nv.length(); var n := Nv / maxf(N, 0.001); var mehr := M * STUFE_G * clampf(0.292 / wh.R, 1.0, 1.25) if wh.stufe_t > 0.0 else (N_MAX if wh.ob > 0 else N_MAX * 5.0)
 		if N > mehr: Nv *= mehr / N
 		N = minf(N, minf(N_MAX, mehr)); var cp := cpw / sum; var rc := cp - _x
 		wh.cp = cp; wh.cn = n
@@ -926,11 +926,6 @@ func modus_schalten(an: bool) -> void:
 	if an: motor.spann_t = 0.9
 	elif _wh == 1: _wh_auf = -1.0                                                  # runter, ohne S
 
-## Nur mit Gas: Ab rund 14 PS reicht der Ruck am Gasgriff, damit es im kurzen Gang vorn ein Stueck hochkommt. Gibt das zurueck, was dem Motor dafuer fehlt
-func _ruck(am: float, gr: float, frei: bool) -> float:
-	if frei or gr <= 0.1 or motor.elektro: return 0.0
-	var k := am / gr; return gr * maxf(lerpf(WH_GAS.x, WH_GAS.y, smoothstep(0.7, 1.0, k)) - k, 0.0) * smoothstep(WH_GAS_PS.x, WH_GAS_PS.y, motor.ps_peak) * smoothstep(0.55, 0.68, k)
-
 ## Vorderrad oben. Umgekehrtes Pendel um das Hinterrad: Zug hebt, Schwerkraft zieht vor dem Kipppunkt nach vorn und dahinter nach hinten. Es gibt keinen Winkel, auf den etwas regelt.
 ## _wh 1 = frei: der Spieler balanciert mit W und S. _wh 2 = nur vom Gas hochgekommen, der Fahrer liegt vorn drauf und faengt es (bei "Echt" nie). Gibt das Gas fuer den Motor zurueck.
 func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float:
@@ -944,7 +939,7 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 		_wild = 0.0; _wh_auf = 0.0; _wh_kup = false; _vorn_t = 0.0
 		var will := wh_modus or _held; var frei := will or echt or not motor.auto and _clutch > 0.5
 		if not gas_hebt and not frei and not motor.gezogen() and am > 1.0: gas = minf(gas, (1.0 if echt else 1.4) * maxf(gr, 0.0) / am)      # nur mit Shift: er nimmt so viel Gas weg, dass das Vorderrad gerade unten bleibt
-		var g_ := maxf(_wgas, gas); if (gas_hebt or frei) and g_ > 0.4 and not vorn and not motor.gezogen() and st.speed > -0.5 and wf.cn.y > 0.5 and (am + _ruck(am, gr, frei) + (WH_ZIEHT * minf(am / gr, 1.0) * (1.0 if wh_modus else smoothstep(0.36, 0.60, _kz)) if will else 0.0)) * g_ > gr * 1.03 and absf(st.lean) < 0.45:
+		var g_ := maxf(_wgas, gas); if (gas_hebt or frei) and g_ > 0.4 and not vorn and not motor.gezogen() and st.speed > -0.5 and wf.cn.y > 0.5 and (am + (WH_ZIEHT * minf(am / gr, 1.0) * (1.0 if wh_modus else smoothstep(0.36, 0.60, _kz)) if will else 0.0)) * g_ > gr * 1.03 and absf(st.lean) < 0.45:
 			_wh = 1 if frei else 2; _wh_t = 0.0; _unruhe = 0.0; _wh_kup = wh_modus
 		else:
 			if _front_t <= 0.0: return gas
@@ -959,10 +954,10 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 	if _wh == 2:
 		var ls := smoothstep(0.1, 0.5, absf(_in_steer)); var lenkt := 1.0 - 0.75 * ls      # in der Kurve lehnt er sich ganz nach vorn: das Rad kommt zuegig herunter
 		var D := FANG_D * (lerpf(0.4, 1.0, smoothstep(0.15, 0.42, th)) if q > 0.0 else 1.0)      # hoch geht es flott, oben wird es ruhig
-		zug = (am + _ruck(am, gr, false)) * _wgas * lenkt; a = zug - gr - WH_BREMS * _wbr - D * q - (WH_AB * (1.0 - _wgas) if not vorn else 4.0)
+		zug = am * _wgas * lenkt; a = zug - gr - WH_BREMS * _wbr - D * q - (WH_AB * (1.0 - _wgas) if not vorn else 4.0)
 		if th > FANG_AB: a -= FANG_K * lerpf(FANG_W, 1.0, smoothstep(1.0, 1.8, _kz)) * (th - FANG_AB) * (1.25 if leicht else 1.0)      # je staerker, desto mehr stemmt er sich dagegen
 		a -= FANG_V * maxf(smoothstep(12.0, 18.0, st.speed), ls)                       # ueber etwa 60 km/h und beim Lenken legt er sich ganz nach vorn: das Rad bleibt unten, sie laesst sich lenken
-		if (wf.contact and a <= 0.0 and _wh_t > 0.35 or _vorn_t > 0.45) and (am + _ruck(am, gr, false)) * _wgas < gr or not gas_hebt and wf.contact: _wh = 0; return gas
+		if (wf.contact and a <= 0.0 and _wh_t > 0.35 or _vorn_t > 0.45) and am * _wgas < gr or not gas_hebt and wf.contact: _wh = 0; return gas
 	else:
 		var stark := smoothstep(0.75, 1.25, _kz) * smoothstep(1.0, 4.0, _wh_t) * (1.0 - smoothstep(0.05, 0.18, absf(st.lean)))      # sehr viel Kraft: nach dem Hochkommen wird es immer zappeliger (geradeaus, Lenken ist schon schwer genug)
 		var nah := 0.0 if echt else (1.0 - smoothstep(WH_NAH, WH_FERN, absf(x))) * (1.0 - WH_NERVOES * stark); var oben := smoothstep(-0.50, -0.22, x)

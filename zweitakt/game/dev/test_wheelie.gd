@@ -111,12 +111,8 @@ func t_gas_allein() -> void:
 	for st: String in ["sport", "eco"]: await bau("eride", [], NORMAL, st); var r := await lauf({art = "gas", v0 = 0.0, dauer = 4.0}); ok("E Ride %s: %s" % [st, "hebt weniger als RACE" if st == "sport" else "hebt nicht"], (r.max > 6.0 and r.max < 33.0) if st == "sport" else r.max < 7.0, "%.0f°" % r.max)
 
 ## Mittelstufen: Beta ohne Drossel hebt sichtbar, kippt aber noch nicht. 70er kommt auch im 2. Gang hoch, die Automatik nimmt ihn rechtzeitig
-## Um 16 bis 20 PS: mit Vollgas ein Stueck hoch, nie drueber. Einstellung "Nur mit Shift": Vollgas laesst vorn unten, Shift geht wie immer
+## Einstellung "Nur mit Shift": Vollgas laesst vorn unten, Shift geht wie immer
 func t_gas_schalter() -> void:
-	var mittel := {s51 = ["rit_17", "aus_reso2", "ver_28", "zyl_110", "kup_5", "kw_verst", "geh_ueber", "krm_36", "zue_vape", "luf_race", "mem_gfk", "get_5"], s50 = ["rit_17", "aus_reso2", "ver_21m", "zyl_90", "kup_5", "kw_verst", "krm_36", "zue_vape", "luf_race", "mem_gfk", "get_5"]}
-	for bk: String in mittel:
-		var a := 0.0; var s := false; for v: float in [0.0, 12.0]: await bau(bk, mittel[bk]); var r := await lauf({art = "gas", v0 = v, dauer = 4.0}); a = maxf(a, r.max); s = s or r.sturz
-		ok("%s %.0f PS: Vollgas hebt ein Stueck" % [bk, b.motor.ps_peak], a > 8.0 and a < 35.0 and not s, "%.0f°, %s" % [a, Dyno.wheelie_art(b.cfg)])
 	for bk: String in ["s51", "beta", "eride"]:
 		var a := 0.0; for v: float in [0.0, 12.0, 25.0]: await bau(bk, teile(bk, "voll")); b.gas_hebt = false; var r := await lauf({art = "gas", v0 = v, dauer = 4.0}); a = maxf(a, r.max)
 		await bau(bk, teile(bk, "voll")); b.gas_hebt = false; b.drive = {gas = 1.0}; var t := await sim(6.0, func(_t): return kmh() >= 50.0)
