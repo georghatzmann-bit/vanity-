@@ -35,7 +35,7 @@ func _streuen() -> void:
 		if int(ro.get("pr", 0)) == 1 or int(ro.get("b", 0)) != 0 or int(ro.get("t", 0)) != 0: continue
 		var s: int = r.randi() % (ro.p.size() - 1); if not Strecke.im_netz(ri, s): continue
 		var a: Vector2 = Geo.node_pos(int(ro.p[s])); var b: Vector2 = Geo.node_pos(int(ro.p[s + 1])); if a.distance_to(b) < 6.0: continue
-		var m := a.lerp(b, r.randf_range(.2, .8)); var d := (b - a).normalized(); var q := m + Vector2(-d.y, d.x) * (float(ro.get("w", 4.0)) * .5 + r.randf_range(.8, 2.4)) * (1.0 if r.randf() < .5 else -1.0)
+		var l := Strecke.gleich(Strecke.teil(ri, s), 1.0); var k := clampi(int(l.size() * r.randf_range(.2, .8)), 0, l.size() - 2); var m := l[k]; var d := (l[k + 1] - m).normalized(); var q := m + Vector2(-d.y, d.x) * (float(ro.get("w", 4.0)) * .5 + r.randf_range(.8, 2.4)) * (1.0 if r.randf() < .5 else -1.0)
 		if q.distance_to(mitte) > 380.0 + v * .12: continue                                                        # jeden Tag eine andere Ecke, dort liegt alles nah beieinander
 		if not j.im_rand(q) or Strecke.im_haus(q, 1.0) or (f.liste as Array).any(func(o: Dictionary): return Vector2(o.ort[0], o.ort[1]).distance_to(q) < 75.0): continue
 		var n: Dictionary = Geo.road_near(q, 12.0); if not n.is_empty() and n.road != ri and n.pos.distance_to(q) < float(roads[n.road].get("w", 5.0)) * .5 + .5: continue     # liegt auf einer anderen Strasse

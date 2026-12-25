@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pruefstand fuer das Geld-Modul (ohne Grafik). Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_jobs.gd -- [--only=arten,orte,...] [--n=300]
-## Teile: fahren (echtes Moped, Tastatur: normales Fahren kostet nichts) arten orte geld speichern abbruch ziele zufall wechsel uhr kunden markt wetten sammeln sponsor tages betrieb spaet recht handy wirtschaft
+## Teile: fahren (echtes Moped, Tastatur: normales Fahren kostet nichts) unfall (Stuerze, zu Fuss) linie (kein Zaun auf der Weglinie) texte (passen in die Tafel) arten orte geld speichern abbruch ziele zufall wechsel uhr kunden markt wetten sammeln sponsor tages betrieb spaet recht handy wirtschaft
 ## Jede Pruefung druckt OK/FEHLER; Rueckgabewert = Zahl der Fehler. Der echte Spielstand wird gesichert und danach zurueckgelegt.
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
@@ -9,9 +9,14 @@ const W := preload("res://scripts/jobs/wirtschaft.gd")
 const Arten := preload("res://scripts/jobs/arten.gd")
 var DT := 1.0 / 30.0
 class Puppe extends Node3D:                                       ## Ersatz-Moped: laesst sich setzen, kennt BikeState
-	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false
+	var st: RefCounted = Zustand.new(); var visual: Node3D = null; var cfg := {}; var remote := false; var crash: RefCounted = null
 	func setup(c: Dictionary) -> void: cfg = c
 	func teleport(p: Vector3, y: float) -> void: global_position = p; rotation.y = y
+class Landung extends RefCounted: var last_landing := {}
+class FussPuppe extends Node3D:                                   ## Ersatz fuer zufuss.gd: der Spieler ist abgestiegen
+	var st: RefCounted = Zustand.new(); var aktiv := true; var da := true
+	func moped_da() -> bool: return da
+	func f_meins() -> bool: return false
 var g: Node; var ev: Node; var geo: Node; var j: Node; var p: Puppe
 var args := {}; var fails := 0; var checks := 0; var toasts := []; var _save := PackedByteArray(); var _hatte := false
 
@@ -20,7 +25,7 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); ev = root.get_node("Events"); geo = root.get_node("Geo"); _hatte = FileAccess.file_exists(g.SAVE); if _hatte: _save = FileAccess.get_file_as_bytes(g.SAVE)
 	ev.toast.connect(func(a: String, b: String, k: String): toasts.append([a, b, k])); g.in_menu = false
-	var all := ["fahren", "arten", "orte", "geld", "speichern", "abbruch", "ziele", "zufall", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "spaet", "recht", "handy", "wirtschaft"]
+	var all := ["fahren", "unfall", "linie", "texte", "arten", "orte", "geld", "speichern", "abbruch", "ziele", "zufall", "wechsel", "uhr", "kunden", "markt", "wetten", "sammeln", "sponsor", "tages", "betrieb", "spaet", "recht", "handy", "wirtschaft"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t := Time.get_ticks_msec(); print("\n== ", n); neu(); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t))
 	if _hatte: var f := FileAccess.open(g.SAVE, FileAccess.WRITE); f.store_buffer(_save); f.close()
 	elif FileAccess.file_exists(g.SAVE): DirAccess.remove_absolute(ProjectSettings.globalize_path(g.SAVE))
@@ -142,6 +147,79 @@ func _los(b: RigidBody3D, kam: Camera3D, o: Vector2, kmh: float) -> void:
 	b.motor.gear = gang; b.motor.w = v / b.wr.R * b.motor.gears[gang]; b.drive = {gas = 1.0}; await physics_frame
 	if not j.z().lauf.is_empty(): j.z().lauf.zustand = 1.0; j.z().lauf.sturz = 0; j.set("_ruhe", 0.0)
 
+## Ein Unfall kostet einmal, auch wenn man liegen bleibt oder beim Losfahren gleich wieder umkippt. Und zu Fuss kommt man auch ans Ziel
+func t_unfall() -> void:
+	neu(1600); j.spaet.fach().entdeckt = true
+	for a: String in ["paket", "spaet_kunde", "pizza", "torte"]:
+		_geladen(a); var h0: float = j.z().lauf.zustand; ev.crash.emit(20.0, p.global_position); var ab: float = h0 - float(j.z().lauf.zustand)
+		ok(a + ": ein harter Sturz kostet %s" % ("hoechstens 25 %" if a == "torte" else "10 bis 15 %"), ab >= .099 and ab <= (.251 if a == "torte" else .151), "%d %%" % roundi(ab * 100.0))
+	_geladen("paket"); ev.crash.emit(8.0, p.global_position); var h: float = j.z().lauf.zustand; p.st.crashed = true; warte(9.0); p.st.crashed = false; warte(2.0); ev.crash.emit(8.0, p.global_position)
+	ok("9 s liegen, aufstehen, gleich wieder umkippen: kostet einmal", j.z().lauf.zustand == h and int(j.z().lauf.sturz) == 1, "%d %% heil" % roundi(float(j.z().lauf.zustand) * 100.0))
+	warte(7.0); ev.crash.emit(8.0, p.global_position); ok("spaeter ein neuer Sturz: kostet wieder", int(j.z().lauf.sturz) == 2 and float(j.z().lauf.zustand) < h)
+	_geladen("paket"); var c := Landung.new(); p.crash = c; c.last_landing = {vn = 1.0}; warte(.5); ev.crash.emit(8.0, p.global_position); h = j.z().lauf.zustand; c.last_landing = {vn = 9.0}; warte(.5); ok("harte Landung direkt nach dem Sturz zaehlt nicht extra", j.z().lauf.zustand == h)
+	warte(7.0); c.last_landing = {vn = 9.0}; warte(.5); ok("harte Landung fuer sich kostet etwas", float(j.z().lauf.zustand) < h and int(j.z().lauf.stoss) == 1); p.crash = null
+	# zu Fuss: Moped 14 m weg abgestellt
+	var f := FussPuppe.new(); root.add_child(f); var vor: Variant = g.fuss; g.fuss = f
+	for a: String in ["paket", "leihmoped"]:
+		f.aktiv = false; _geladen(a); var z := ziel(); setze(z + Vector2(14, 0), Vector2.RIGHT, 0.0); f.global_position = Vector3(z.x, p.global_position.y, z.y); var i := int(j.z().lauf.i); warte(1.5); var still: bool = int(j.z().lauf.i) == i; f.aktiv = true; warte(1.5); var weiter: bool = j.z().lauf.is_empty() or int(j.z().lauf.i) > i
+		ok(a + (": zu Fuss an der Tuer abgegeben" if a == "paket" else ": das Leihmoped selbst muss hin"), still and weiter == (a == "paket"), "" if weiter else str(j.current.hinweis))
+	f.aktiv = false; _geladen("paket"); var z2 := ziel(); var i2 := int(j.z().lauf.i); setze(z2 + Vector2(90, 0), Vector2.RIGHT, 0.0); f.global_position = Vector3(z2.x, p.global_position.y, z2.y); f.aktiv = true; f.da = false; warte(1.5)
+	ok("Moped zu weit weg: Hinweis sagt es", int(j.z().lauf.i) == i2 and "Hol dein Moped" in str(j.current.hinweis), str(j.current.hinweis)); g.fuss = vor; f.free(); j.cancel()
+	# Zeitung: alle Treffer sitzen, aber zu spaet und zweimal hingefallen: voller Lohn, kein "daneben"
+	neu(200); var o := {}; for s in 20: o = j.angebot("zeitung", 10 + s, "U%d" % s); if not o.is_empty(): break
+	j.start_auftrag(o); setze(ziel(), Vector2.RIGHT, 0.0); warte(1.0); for k in 2: ev.crash.emit(6.0, p.global_position); warte(7.0)
+	j.z().lauf.t = float(o.zeit) * 1.2; erledige(o); ok("Zeitung zu spaet, 2 Stuerze: voller Lohn", str(j.letztes.zeilen[0][0]) == "Lohn" and int(j.letztes.zeilen[0][1]) == int(o.lohn), "%s, %d Sterne, %s" % [str(j.letztes.zeilen), j.letztes.sterne, j.letztes.spruch])
+
+## Die Fahrbahn ist in Kurven rund gebaut. Bis 0.2.1 lief die Weglinie dort gerade durch Zaeune und Mauern (56 Teile naeher als 0,5 m) und an fuenf Stellen durch ein Haus
+func t_linie() -> void:
+	ok("Boegen geladen", Strecke.netz() != null and Strecke._bogen.size() > 1000, "%d" % Strecke._bogen.size())
+	if not FileAccess.file_exists("res://baked/props.json"): print("   (ohne gebackene Stadt nicht pruefbar)"); return
+	var k: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/props.json")); var mod: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/kleinkram/kleinkram.json")); var b := FileAccess.get_file_as_bytes("res://baked/props.bin").to_float32_array(); var n := 0; var schlecht := []
+	for t: String in k.types:
+		if not (t.begins_with("zaun") or t.begins_with("mauer") or t == "gartentor") or not mod.has(t): continue
+		for c: Array in mod[t].col:
+			if c[0] != "b": continue
+			for i in range(int(k.types[t].o), int(k.types[t].o) + int(k.types[t].n)):
+				n += 1; var o := i * 16
+				for u: float in [-.5, 0.0, .5]:
+					var lx: float = float(c[1]) + u * float(c[4]); var lz: float = float(c[2]); var q := Vector2(b[o] * lx - b[o + 2] * lz + b[o + 3], b[o + 8] * lx - b[o + 10] * lz + b[o + 11]); var r := Strecke.naechste(q, .5)              # so viel Platz braucht ein Moped zur Seite
+					if not r.is_empty(): schlecht.append("%s %s %.1f m" % [t, q.round(), r.dist]); break
+	ok("kein Zaun und keine Mauer auf der Weglinie", schlecht.is_empty() and n > 5000, "%d Teile, %d zu nah%s" % [n, schlecht.size(), "" if schlecht.is_empty() else " " + str(schlecht.slice(0, 5))])
+	var a := Strecke.netz(); var hs := []; var nh := 0
+	for h: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings_meta.json")):
+		if int(h.get("f", 0)) in [1610, 1800] or int(h.i) == 959 or absf(h.c[0]) > 1500.0 or absf(h.c[1]) > 2000.0: continue               # Dach und Bruecke: da kommt man durch. 959 steht im Spiel nicht auf dem Weg (im Spiel abgetastet)
+		nh += 1; var getroffen := false
+		for i in h.p.size():
+			var v := Vector2(h.p[i][0], h.p[i][1]); var w := Vector2(h.p[(i + 1) % h.p.size()][0], h.p[(i + 1) % h.p.size()][1]); var m := ceili(v.distance_to(w))
+			for k2 in m:
+				if getroffen: break
+				var r := Strecke.naechste(v.lerp(w, float(k2) / m), .5); if r.is_empty(): continue
+				var pp: Array = geo.map.roads[r.road].p; var u1 := int(pp[r.seg]); var u2 := int(pp[r.seg + 1])
+				if a.are_points_connected(u1, u2, false) or a.are_points_connected(u2, u1, false): getroffen = true; hs.append("%s %s" % [r.name, (r.pos as Vector2).round()])
+	ok("kein Haus auf der Weglinie", hs.is_empty() and nh > 3000, "%d Haeuser, %d im Weg %s" % [nh, hs.size(), str(hs)])
+	var sued := Vector2(-814, 756); var nord := Vector2(-805, 727); var um := Strecke.route(sued, nord); var rueck := Strecke.route(nord, sued); var nah: float = 99.0; for q: Vector2 in um.pts: nah = minf(nah, q.distance_to(Vector2(-809.8, 742)))
+	ok("Steinkauzweg ist zugebaut: der Weg geht aussen herum", um.ok and rueck.ok and um.m > 250.0 and um.m < 420.0 and absf(um.m - rueck.m) < 5.0 and nah > 8.0, "%.0f m, zurueck %.0f m" % [um.m, rueck.m])
+	var zu := 0; for z: Vector2 in Strecke.ZUGEBAUT: var n2 := Strecke.naechste(z, 1.5); if not n2.is_empty() and Strecke._seite(n2) == 0: zu += 1; print("     nicht gesperrt: ", z, " ", n2)
+	ok("zugebaute Stellen sind gesperrt", zu == 0 and Strecke._sperre.size() >= 14, "%d" % (Strecke._sperre.size() / 2))
+
+## Hinweise muessen in die Auftragstafel passen (hud.gd: 364 px, Schrift 16), sonst fehlt am Ende der Ort
+func t_texte() -> void:
+	var f: Font = load("res://scripts/ui/stil.gd").inter(); var Z: GDScript = load("res://scripts/ui/zeichnen.gd"); var zu := []; var n := 0; var orte := {}; neu(1600); j.spaet.fach().entdeckt = true
+	for q: Array in geo.map.addr: orte[str(q[0])] = true
+	for a: String in Arten.ARTEN:
+		for w: String in Arten.ARTEN[a].get("nach", []): if w != "": orte[j._poi_text(w)] = true
+	for a: String in ["pizza", "blumen", "zeitung", "paket", "spaet_kunde", "spaet_probe", "spaet_teile", "leihmoped", "foto"]:
+		if not j.z().lauf.is_empty(): j.cancel()
+		var o := {}; for s in 14: o = j.angebot(a, 10 + s, "F%d" % s); if not o.is_empty(): break
+		j.start_auftrag(o); var l: Dictionary = j.z().lauf; var texte := []
+		for i in l.stopps.size():
+			l.i = i; l.laeuft = i > 0; l.t = 0.0; j._aktuell(); texte.append(j.current.hinweis)
+			for x: String in (orte if str(l.stopps[i].typ) == "liefern" and not Arten.ARTEN[a].has("nach") else (Arten.ARTEN[a].get("durch", []) if l.stopps[i].typ == "durch" else (Arten.ARTEN.foto.nach if a == "foto" else [l.stopps[i].name]))):
+				l.stopps[i].name = j._poi_text(x)
+				for t: float in ([0.0, 9e9] if l.stopps[i].typ != "abholen" else [0.0]): l.t = t; l.laeuft = l.laeuft or t > 0.0; j._aktuell(); texte.append(j.current.hinweis)
+		for t: String in texte: n += 1; if Z.breite(t, f, 16) > 364.0 and not t in zu: zu.append(t)
+	j.cancel(); ok("Hinweise passen in die Tafel", zu.is_empty() and n > 300, "%d Texte%s" % [n, "" if zu.is_empty() else " | zu lang: " + str(zu)])
+
 func t_arten() -> void:
 	for a: String in Arten.ARTEN:
 		neu(1400); if int(Arten.ARTEN[a].stufe) > 90: continue
@@ -240,12 +318,12 @@ func t_abbruch() -> void:
 	j.start_auftrag(o2); fahre(Strecke.route(ort(), ziel()).pts, 12.0); warte(3.0); var stand := []; toasts.clear()
 	for k in 5: ev.crash.emit(9.0, p.global_position); ev.crash.emit(4.0, p.global_position); stand.append(snappedf(j.z().lauf.zustand, .01)); warte(7.0)
 	ok("Torte: Sturz kostet einmal hoechstens 25 %, nie unter 40 %, platzt nie", stand[0] >= .75 and stand[0] < .9 and stand[-1] == .4 and int(j.z().lauf.sturz) == 5 and toasts.size() == 5, str(stand))
-	for stuerze in [0, 1, 2]:
+	for stuerze in [0, 1, 2, 3, 4]:
 		neu(200); for s in 9: o2 = j.angebot("pizza", 10 + s, "A1"); if not o2.is_empty(): break
 		o2.wunsch = ""; j.start_auftrag(o2); setze(ziel(), Vector2.RIGHT, 0.0); warte(1.0); for k in stuerze: ev.crash.emit(6.0, p.global_position); warte(7.0)
 		var heil := float(j.z().lauf.zustand); var n2 := 0
 		while not j.z().lauf.is_empty() and n2 < 9: n2 += 1; setze(ziel(), Vector2.RIGHT, 0.0); warte(1.5)
-		ok("%d Stuerze = %d Sterne, Lohn bleibt ganz" % [stuerze, 5 - stuerze], j.letztes.sterne == 5 - stuerze and int(j.letztes.zeilen[0][1]) == int(o2.lohn) and heil >= 1.0 - .15 * stuerze - .001 and heil <= 1.0 - .10 * stuerze + .001, "%d %% heil, %s" % [roundi(heil * 100.0), str(j.letztes.zeilen)])
+		ok("%d Stuerze = %d Sterne, Lohn bleibt ganz" % [stuerze, maxi(3, 5 - stuerze)], j.letztes.sterne == maxi(3, 5 - stuerze) and (stuerze == 0 or int(j.letztes.summe) > int(o2.lohn)) and int(j.letztes.zeilen[0][1]) == int(o2.lohn) and heil >= 1.0 - .15 * stuerze - .001 and heil <= 1.0 - .10 * stuerze + .001, "%d %% heil, %s" % [roundi(heil * 100.0), str(j.letztes.zeilen)])
 
 ## Was nach einem Auftrag noch in der Welt haengt
 func spuren() -> Dictionary:
@@ -408,7 +486,10 @@ func t_sammeln() -> void:
 	neu(200); var s: Node = j.sammeln; var n := 0; var gut := 0; var mx := 0.0
 	for tag in 30:
 		j.z().tag = tag + 1; s._streuen()
-		for q: Dictionary in s.fach().liste: n += 1; var o := Vector2(q.ort[0], q.ort[1]); var r := Strecke.naechste(o, 20.0); var e: float = 99.0 if r.is_empty() else r.pos.distance_to(o); mx = maxf(mx, e); if e < 9.0 and not Strecke.im_haus(o, .5) and j.im_rand(o): gut += 1
+		for q: Dictionary in s.fach().liste:
+			n += 1; var o := Vector2(q.ort[0], q.ort[1]); var r := Strecke.naechste(o, 20.0); var e: float = 99.0 if r.is_empty() else r.pos.distance_to(o); mx = maxf(mx, e)
+			if e < 9.0 and not Strecke.im_haus(o, .5) and j.im_rand(o): gut += 1
+			else: print("     nicht erreichbar: ", o)
 	ok("Funde erreichbar", gut == n and n >= 230, "%d/%d, weitester %s m neben dem Weg" % [gut, n, W.komma(mx)]); print("     ", s.tipps()[0].text); print("     ", s.tipps()[3].text)
 	var v := int(g.state.money)
 	for q: Dictionary in s.fach().liste.duplicate(): setze(Vector2(q.ort[0], q.ort[1]), Vector2.RIGHT, 1.0); j.takt(.5)

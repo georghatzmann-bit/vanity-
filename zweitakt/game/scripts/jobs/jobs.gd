@@ -43,7 +43,7 @@ const PLATZ_NAME := {2: "Gepäckträger", 3: "Koffer oder Lieferbox", 4: "Liefer
 ## st.velocity ist der Schwerpunkt, und der sackt beim Einlenken mit A/D mit 4 bis 5 g ab (die Raeder: unter 1 g). Bis 0.2.0 ging davon jede Ware kaputt.
 const HART := 6.5                          ## m/s senkrecht beim Aufsetzen: 1 m Sprung = 4,4, hier sind es gut 2 m
 const BODEN := .40                         ## weniger heil wird die Ware nie
-const RUHE := 6.0                          ## s: was so kurz nacheinander passiert, ist ein Unfall und kostet nur einmal
+const RUHE := 6.0                          ## s ab dem Weiterfahren: was so kurz nacheinander passiert, ist ein Unfall und kostet nur einmal
 const WARM := 1.75                         ## so viele Zeitlimits, bis alles kalt ist. Bis zum Ende der Zeit bleibt es warm genug fuer 5 Sterne
 
 var current: Dictionary = {}
@@ -310,7 +310,7 @@ func _stopps(a: String, d: Dictionary, r: RandomNumberGenerator) -> Array:
 	return out if out.size() >= (1 if d.has("foto") else 2) else []
 
 func _poi_text(w: String) -> String:
-	return {"haendler": "Zweirad-Händler, Finkenweg", "spaet": "Weißer Schuppen hinter dem McDonald's", "McDonald's": "McDonald's an der A8", "Sportzentrum Wanne": "Sportzentrum Wanne", "Krämer": "Reitsporthaus-Parkplatz", "Schlegler Schloß": "Schleglerschloss", "Evangelische Stadtkirche": "Stadtkirche", "Graevenitz": "Graevenitz'sches Schloss", "Justizvollzugsanstalt": "Mauer der JVA", "Hangsofa": "Aussichtsbank über den Reben", "Feuerwehr Heimsheim": "Feuerwehr", "Vereinsgaststätte": "Vereinsheim", "Tuna Automobile": "Autowerkstatt, Römerstraße", "Völter": "Autohaus, Jakob-Hornung-Straße", "Esso": "Tankstelle an der A8", "tankpool24": "Lkw-Tankstelle", "Reitturniergelände": "Reitturnierplatz", "Kindergarten Lailberg": "Kindergarten Lailberg"}.get(w, w)
+	return {"haendler": "Zweirad-Händler, Finkenweg", "spaet": "Schuppen am McDonald's", "McDonald's": "McDonald's an der A8", "Sportzentrum Wanne": "Sportzentrum Wanne", "Krämer": "Reitsporthaus-Parkplatz", "Schlegler Schloß": "Schleglerschloss", "Evangelische Stadtkirche": "Stadtkirche", "Graevenitz": "Graevenitz'sches Schloss", "Justizvollzugsanstalt": "Mauer der JVA", "Hangsofa": "Bank über den Reben", "Feuerwehr Heimsheim": "Feuerwehr", "Vereinsgaststätte": "Vereinsheim", "Tuna Automobile": "Autowerkstatt, Römerstraße", "Völter": "Autohaus, Jakob-Hornung-Straße", "Esso": "Tankstelle an der A8", "tankpool24": "Lkw-Tankstelle", "Reitturniergelände": "Reitturnierplatz", "Kindergarten Lailberg": "Kindergarten Lailberg"}.get(w, w)
 
 func _haus(r: RandomNumberGenerator, um: Vector2, dmin: float, dmax: float) -> Dictionary:
 	var l: Array = Geo.map.addr
@@ -427,7 +427,7 @@ func _auftrag(dt: float, p: Node3D) -> void:
 	match typ:
 		"abholen", "liefern":
 			if zu_klein: fuell = 0.0
-			elif e < RING and v < HALT_V and not st.crashed: _halt_t += dt; fuell = clampf(_halt_t / HALT_S, 0, 1)
+			elif _an_der_tuer(d, ziel, e) < RING and v < HALT_V and not st.crashed: _halt_t += dt; fuell = clampf(_halt_t / HALT_S, 0, 1)
 			else: _halt_t = maxf(0.0, _halt_t - dt * 3.0)
 			if fuell >= 1.0 or (taste and e < RING_F and v < HALT_V and not st.crashed and not zu_klein and not Game.zu_fuss()):
 				if typ == "abholen": _abgeholt(l, d)
@@ -441,12 +441,15 @@ func _auftrag(dt: float, p: Node3D) -> void:
 		_aktuell(fuell, e, zu_klein, _hud_t); _hud_t = 0.0; Events.mission_updated.emit(_hud())
 		for m in _marken: if is_instance_valid(m) and m.has_method("fuellung"): m.fuellung(fuell if m == _marken[0] else 0.0)
 
+## Abstand zum Halt. Zu Fuss zaehlt auch der Spieler selbst: Moped in der Naehe abstellen und die Ware zur Tuer tragen. Nur ein Leihmoped muss selbst hin
+func _an_der_tuer(d: Dictionary, ziel: Vector2, e: float) -> float: return minf(e, ort2(Game.fuss).distance_to(ziel)) if Game.zu_fuss() and not d.has("leih") and Game.fuss.moped_da() else e
+
 func _ware(l: Dictionary, d: Dictionary, p: Node3D, dt: float) -> void:
-	_ruhe = maxf(0.0, _ruhe - dt)
+	if not p.st.crashed and not Game.zu_fuss(): _ruhe = maxf(0.0, _ruhe - dt)      # laeuft erst, wenn man wieder faehrt: wer beim Losfahren gleich noch mal umkippt, zahlt nicht doppelt
 	if d.has("heiss"): l.waerme = maxf(0.0, float(l.waerme) - dt / (float(l.zeit) * WARM) * (0.5 if gepaeck() == "lieferbox" else 1.0) * (1.35 if str(Game.state.get("weather", "")) in ["regen", "gewitter"] else 1.0))
 	var c: Variant = p.get("crash"); if c == null: return                     # crash.gd legt je Landung ein neues Woerterbuch an
 	var la: Dictionary = c.last_landing; var neu := _landung != null and not is_same(la, _landung); _landung = la
-	if neu and float(la.get("vn", 0.0)) > HART and not p.st.crashed: l.stoss = int(l.get("stoss", 0)) + 1; _schaden(l, clampf((float(la.vn) - HART) * .03 + .05, .05, .10), "Harte Landung")
+	if neu and float(la.get("vn", 0.0)) > HART and not p.st.crashed and _ruhe <= 0.0: l.stoss = int(l.get("stoss", 0)) + 1; _schaden(l, clampf((float(la.vn) - HART) * .03 + .05, .05, .10), "Harte Landung")
 
 ## Heimliche Fuhre: was die Streife sieht, zieht den Lohn runter
 func _heimlich(l: Dictionary) -> void:
@@ -594,12 +597,12 @@ func foto_wert(p: Node3D, ort: Vector2, motiv: Vector2) -> Dictionary:
 	return {sterne = clampi(roundi(x), 2, 5), tipp = tipp}
 
 # ------------------------------------------------------------------ Abrechnung
-## Sauber und in der Zeit = 5 Sterne. Ein Sturz = 4. Zu spaet = 4, viel zu spaet = 3. Unter 2 geht es nie.
+## Sauber und in der Zeit = 5 Sterne. Ein Sturz = 4, mehr Stuerze = 3. Zu spaet = 4, viel zu spaet = 3. Unter 2 geht es nie.
 func _sterne(l: Dictionary) -> int:
 	var d := Arten.art(l.art); var s := 5.0; var q := float(l.t) / maxf(1.0, float(l.zeit))
 	var spaet_ab := .8 + clampf((q - 1.0) / .4, 0, 1) if q > 1.0 else 0.0; var kalt_ab := clampf((.40 - float(l.waerme)) / .40, 0, 1) * 1.8 if d.has("heiss") else 0.0
 	s -= maxf(spaet_ab, kalt_ab)                                                # wer spaet kommt, bringt es auch kalt: das zaehlt nur einmal
-	s -= minf(2.0, (int(l.sturz) + int(l.get("stoss", 0))) * .8) + clampf((.8 - float(l.zustand)) / .4, 0, 1)
+	s -= minf(2.0, (int(l.sturz) + int(l.get("stoss", 0))) * .8 + clampf((.8 - float(l.zustand)) / .4, 0, 1))      # Stuerze allein: nie unter 3
 	if d.has("heimlich"): s -= clampf((float(l.get("auffall", 0.0)) - .25) / .75, 0, 1) * 1.9
 	if d.has("werfen"): s = minf(s, 1.0 + _mittel(l.wurf) * 4.3)
 	if d.has("foto"): s = minf(s, _mittel(l.fotos) + .2)
@@ -674,13 +677,14 @@ func _aktuell(fuell := 0.0, e := -1.0, blockiert := false, dt := 0.0) -> void:
 	if is_instance_valid(p) and p.is_inside_tree(): strecke = _weg.takt(ort2(p), ziel, dt); rest = _weg.rest; if e < 0.0: e = ort2(p).distance_to(ziel)
 	var hin := ""; var spaet_dran: bool = l.laeuft and float(l.t) > float(l.zeit)
 	match str(s.typ):
-		"abholen": hin = ("Hol Tonis Umbau ab: %s" if d.has("umbau") else "Hol das Leihmoped ab: %s" if d.has("leih") else "Hol die Ware ab: %s") % (str(s.name) if not d.has("leih") or d.has("umbau") else Strecke.halt(Vector2(s.haus[0], s.haus[1]), 130.0).get("name", ""))
+		"abholen": hin = ("Hol Tonis Umbau ab: %s" if d.has("umbau") else "Hol das Leihmoped ab: %s" if d.has("leih") else "Hol es ab: %s") % (str(s.name) if not d.has("leih") or d.has("umbau") else Strecke.halt(Vector2(s.haus[0], s.haus[1]), 130.0).get("name", ""))
 		"liefern": hin = "Bring es hin: %s" % s.name
 		"werfen": hin = "Wirf die Zeitung im Vorbeifahren [%s]" % Eingabe.label("interagieren")
 		"durch": hin = "Fahr durch: %s" % s.name
 		"foto": hin = "Fotografiere: %s [%s]" % [s.name, Eingabe.label("foto")]
 	if e >= 0.0 and e < RING and str(s.typ) in ["abholen", "liefern"] and fuell < .01: hin = "Halt hier an"
-	elif spaet_dran: hin = "Spät dran. " + hin
+	elif Game.zu_fuss() and str(s.typ) in ["abholen", "liefern"] and ort2(Game.fuss).distance_to(ziel) < 40.0 and (d.has("leih") or not Game.fuss.moped_da()): hin = ("Das Moped muss mit. Steig wieder auf." if l.geladen else "Komm mit deinem Moped her") if d.has("leih") else ("Hol dein Moped, die Ware ist noch drauf" if l.geladen else "Hol dein Moped, die Ware muss drauf")
+	elif spaet_dran: hin = "Spät dran: %s%s" % [s.name, " [%s]" % Eingabe.label("foto") if s.typ == "foto" else ""] if str(s.typ) in ["liefern", "foto"] else "Spät dran. " + hin      # kurz, sonst passt der Ort nicht in die Tafel
 	if blockiert: hin = "Häng erst die Streife ab" if gesucht > 0 and d.has("spaet") else "Die Ware passt nicht auf dieses Moped"
 	current = {id = l.id, art = l.art, art_name = l.get("art_name", ""), titel = l.titel, name = l.titel, text = l.text, symbol = d.symbol, farbe = Color(str(d.farbe)), lohn = int(l.lohn), km = l.km, ort = ziel, ziel = ziel, ziel_name = s.name, schritt = i + 1, schritte = l.stopps.size(), typ = s.typ, hinweis = hin,
 		zeit_rest = float(l.zeit) - float(l.t) if l.laeuft and not spaet_dran else -1.0, zeit = float(l.zeit), zustand = float(l.zustand), waerme = float(l.waerme) if d.has("heiss") and l.geladen else -1.0, rest_m = rest, strecke = strecke, kunde = l.get("kunde", ""), sterne = _sterne(l) if l.laeuft and not d.has("foto") and not d.has("werfen") else 5,
