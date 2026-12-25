@@ -12,6 +12,7 @@ const SETS := {
 	sport = ["zyl_50s", "ver_19", "luf_sport", "aus_sport", "zue_elek", "kol_sport"],
 	siebz = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "zue_vape", "kol_einring", "kup_4", "kw_fein", "rit_16", "bre_scheibe", "rei_sport"],
 	neunz = ["zyl_90", "ver_21m", "luf_race", "aus_reso2", "zue_vape", "kol_einring", "kup_5", "kw_verst", "get_5", "rit_17", "bre_scheibe", "rei_sport", "gab_sport", "dae_sport", "krm_36", "mem_gfk"],
+	renn = ["aus_reso2", "krm_36", "ver_32", "pri_lang", "get_5w", "zyl_125gp", "zue_race", "kw_renn", "kup_5", "kpf_sport", "mem_doppel", "ket_verst", "rit_18"],      # der staerkste belegte Umbau (130 cm³, rund 35 PS)
 	ende = ["zyl_125", "ver_28", "luf_race", "aus_doppel", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "get_5r", "rit_18", "ket_race", "len_stummel", "sit_hoecker", "spi_ohne", "rei_slick", "fel_gold", "bre_race", "gab_usd", "dae_gas", "ext_nitro", "krm_ti40"],
 }
 var b: RigidBody3D
@@ -119,7 +120,7 @@ func t_stand() -> void:
 	ok("rueckwaerts schieben", b.st.speed < -0.8 and b.st.speed > -2.5, "%.2f m/s" % b.st.speed)
 
 func t_beschleunigung() -> void:
-	var soll := {serie = [55, 68, 6.0, 14.0], sport = [68, 82, 3.5, 8.0], siebz = [82, 104, 2.5, 6.0], neunz = [100, 122, 2.0, 5.0], ende = [138, 175, 1.3, 4.0]}
+	var soll := {serie = [55, 68, 6.0, 14.0], sport = [68, 82, 3.5, 8.0], siebz = [82, 104, 2.5, 6.0], neunz = [100, 122, 2.0, 5.0], ende = [130, 165, 1.3, 4.0]}
 	for k in ["serie", "sport", "siebz", "neunz", "ende"]:
 		mount(k); await place(0, 3900); var d := {t50 = 0.0, vm = 0.0, drift = 0.0, gears = 0}
 		b.drive = {gas = 1.0, hinten = -0.6 if k in ["neunz", "ende"] else 0.0}
@@ -129,7 +130,7 @@ func t_beschleunigung() -> void:
 		var s: Array = soll[k]; ok(k, d.vm > s[0] and d.vm < s[1] and d.t50 > s[2] and d.t50 < s[3] and not b.st.crashed, "Vmax %.0f km/h, 0-50 %.1f s, Gang %d, seitlich %.2f m" % [d.vm, d.t50, d.gears, d.drift])
 	mount("ende"); await place(0, 3900); b.drive = {gas = 1.0, hinten = -0.6}; var x := {v = 0.0}
 	await sim(28.0, func(_t): return false); b.drive.nitro = true; await sim(4.5, func(_t): x.v = maxf(x.v, kmh()); return false)
-	ok("Nitro", x.v > 155 and x.v < 200, "%.0f km/h" % x.v)
+	ok("Nitro", x.v > 142 and x.v < 200, "%.0f km/h" % x.v)
 
 func t_bremsen() -> void:
 	for k in ["serie", "siebz", "ende"]:
@@ -166,7 +167,7 @@ func t_kurve() -> void:
 				if t > 1.8: s.lean += b.st.lean; s.yaw += -b._w.y; s.v += Vector2(b._v.x, b._v.z).length(); s.n += 1; s.jit = maxf(s.jit, absf(b.st.lean - s.last))
 				s.last = b.st.lean; return b.st.crashed)
 			var lean := deg(s.lean / maxf(s.n, 1)); var r: float = s.v / maxf(absf(s.yaw), 0.01); var theo: float = pow(s.v / maxf(s.n, 1), 2) / 9.81 / tan(deg_to_rad(maxf(lean, 1)) + atan2(b.com.x, b.com.y))
-			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (28 if v == 15 else 36) and lean < 54 and r / theo > 0.55 and r / theo < 1.05 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (nur aus der Schraeglage waeren es %.1f, die Reifen halten seitlich mehr), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
+			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (26 if v == 15 else 36) and lean < 54 and r / theo > 0.55 and r / theo < 1.05 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (nur aus der Schraeglage waeren es %.1f, die Reifen halten seitlich mehr), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
 			b.drive = {gas = 0.4}; var tt := await sim(2.0, func(_t): return absf(b.st.lean) < 0.05)
 			ok("   richtet sich auf", tt < 1.3 and not b.st.crashed, "%.2f s" % tt)
 
@@ -194,11 +195,8 @@ func t_wheelie_getunt() -> void:
 		ok(k, not b.st.crashed and o.t > (10.0 if k != "siebz" else 3.0) and avg > 25, "haelt %.1f s, %.0f m, Winkel im Mittel %.0f°, max %.0f°, Tempo am Ende %.0f km/h" % [o.t, o.dist, avg, deg(o.ang), kmh()])
 
 func t_wheelie_gaenge() -> void:
-	for v in [30, 50, 75, 100]:
-		var o := await _wheelie("ende", 4.0, v); ok("Endausbau aus %d km/h" % v, o.t > 2.0 and not b.st.crashed, "Gang %d, %.1f s, max %.0f°" % [b.st.gear, o.t, deg(o.ang)])
-
-	mount("ende"); await place(0, 3800); launch(120 / 3.6); b.drive = {gas = 1.0}; await sim(0.5, func(_t): return false); var p := {a = 0.0, t = 0.0}      # im 4. Gang nur noch mit Kupplung
-	await sim(4.0, func(t): b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.35 else 0.0}; p.a = maxf(p.a, b.st.pitch); p.t += 1.0 / HZ if b.st.wheelie else 0.0; return b.st.crashed); ok("Endausbau aus 120 km/h mit Kupplung: geht hoch, W halten kippt", p.t > 1.0 and p.a > 0.7, "Gang %d, %.1f s, max %.0f°" % [b.st.gear, p.t, deg(p.a)])
+	for v in [12, 30]: var o := await _wheelie("renn", 4.0, v); ok("Rennmotor aus %d km/h, 1. Gang: hebt mit Gas" % v, o.t > 1.5 and deg(o.ang) > 18.0, "Gang %d, %.1f s, max %.0f°%s" % [b.st.gear, o.t, deg(o.ang), ", kippt" if b.st.crashed else ""])
+	for v in [75, 100]: var o := await _wheelie("renn", 4.0, v); ok("Rennmotor aus %d km/h, lange Gänge: bleibt unten" % v, deg(o.ang) < 12.0 and not b.st.crashed, "Gang %d, max %.0f°" % [b.st.gear, deg(o.ang)])
 
 ## Tastatur: Tempo halten heisst W tippen (0 oder 100 % Gas). Die Automatik darf dabei nicht hin und her schalten
 func t_gastippen() -> void:

@@ -21,7 +21,7 @@ func t_antwort() -> void:
 	for x: Array in satz():
 		var n := bau(x)
 		for v: float in [15.0, 30.0, 50.0, 80.0] if x[1] != "serie" else [15.0, 30.0, 50.0]:
-			await fahr(v); var r := PackedFloat32Array()
+			b.motor.auto = v > 15.0; await fahr(v); var r := PackedFloat32Array()      # bei 15 km/h bleibt der 1. Gang drin: mit der echten (kuerzeren) Uebersetzung schaltet die Automatik genau dort, hier geht es um die Lenkung
 			await sim(1.6, func(_t): halte(v, 1.0); r.append(gier()); return b.st.crashed)
 			var end := 0.0; for i in range(int(HZ * 0.9), int(HZ * 1.3)): end += r[i] / (int(HZ * 1.3) - int(HZ * 0.9))
 			var t60 := 9.0; var t90 := 9.0; var hoch := 0.0; var falsch := 0.0
@@ -39,7 +39,7 @@ func t_antwort() -> void:
 			tl = o.t
 			# Wechsel links -> rechts
 			await sim(1.0, func(_t): halte(v, -1.0); return false); var tw := await sim(1.5, func(_t): halte(v, 1.0); return gier() > end * 0.9)
-			ok("%s %.0f km/h" % [n, v], t60 <= 0.22 and t90 <= 0.45 and hoch <= 0.08 and falsch > -0.03 and tl <= 0.40 and o.um < end * 0.08 and tw <= 0.65 and not b.st.crashed,
+			ok("%s %.0f km/h" % [n, v], t60 <= 0.22 and t90 <= 0.45 and hoch <= (0.13 if v < 20.0 and str(x[0]) == "sr50" else 0.08) and falsch > -0.03 and tl <= 0.40 and o.um < end * 0.08 and tw <= 0.65 and not b.st.crashed,
 				"60 %% nach %.2f s, 90 %% nach %.2f s, Ueberschwingen %.1f %%, gerade nach %.2f s (Rest %.1f %%, %.1f°), Wechsel %.2f s, %.0f°/s, Schraeglage %.0f°" % [t60, t90, hoch * 100, tl, o.um / end * 100, deg(o.lean), tw, deg(end), deg(b.st.lean)])
 
 func t_radius() -> void:

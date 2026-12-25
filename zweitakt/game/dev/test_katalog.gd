@@ -8,22 +8,22 @@ const LOOK := ["design", "deko", "unterlicht", "hupe"]                 ## hier z
 ## Echte Eckdaten der Serie: [PS, Drehzahl, Nm]  (Werksangaben, siehe "daten" im Katalog)
 const SERIE := {s51 = [3.7, 5500], s51e = [3.7, 5500], sr50 = [3.7, 5500], schwalbe = [3.7, 5500], s50 = [3.6, 5500], star = [3.4, 6500], habicht = [3.4, 5750]}
 ## Hoechstens so viel ist glaubwuerdig: [PS ohne Turbo, PS mit Turbo, km/h ohne Extra]
-const GRENZE := {s51 = [62, 90, 205], s51e = [62, 90, 200], sr50 = [62, 90, 205], schwalbe = [62, 90, 200], s50 = [37, 60, 165], habicht = [37, 60, 165], star = [30, 45, 145]}
+const GRENZE := {s51 = [62, 90, 205], s51e = [62, 90, 200], sr50 = [62, 90, 205], schwalbe = [62, 90, 200], s50 = [24, 36, 130], habicht = [24, 36, 140], star = [24, 36, 140]}      # der alte Motor geht nur bis 75 cm³
 ## Je Eigenschaft: +1 mehr ist besser, -1 weniger ist besser. Alles andere ist Geschmack und wird nicht verglichen.
 const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kette_nm = 1, schaltzeit = -1, grip = 1, grip_off = 1, grip_nass = 1, rollwid = -1, bremse_v = 1, bremse_h = 1, masse = -1, cda = -1, wendig = 1, bequem = 1, rad_traeg = -1,
 	fw_v = 1, fw_h = 1, licht = 1, spiegel = 1, laden = 1, stil = 1, polizei = -1, schutz = 1, schraeg = 1, ab_h = 1, ab_v = 1, flammen = 1, kuehl = 1, hitze = -1, sprung_v = 1, nitro_x = 1, nitro_s = 1, rakete_n = 1, duese_n = 1, turbo_x = 1, zug_v = 1, zug_h = 1, prog = 1}
 ## Mopeds mit eigenen Teilen: Aufbauten zum Vergleichen und Grenzen [PS, km/h]
 const NEUE := {
-	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"]],
+	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88r", "bt_ver_28", "bt_aus_88", "bt_zue_innen", "bt_mem_carbon", "bt_kup_verst", "bt_rit_13"]],
 	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]]}
-const NEUE_GRENZE := {beta = [20.0, 105.0], eride = [36.0, 140.0]}
+const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0]}
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
-	alt = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
+	alt = ["zyl_75", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
 const VOLL := {
 	neu = ["zyl_125", "ver_32", "luf_box", "aus_doppel", "krm_ti40", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"],
-	alt = ["zyl_90", "ver_26", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"],
-	star = ["zyl_70r", "ver_24", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"]}
+	alt = ["zyl_75", "ver_26", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"],
+	star = ["zyl_75", "ver_24", "luf_box", "aus_titan", "krm_ti34", "zue_race", "kol_schmiede", "kup_renn", "kw_renn", "geh_weit", "mem_doppel", "kpf_sport", "krz_race", "get_5r", "ket_race", "bre_race", "rei_slick", "fel_gold"]}
 var teile := []
 var nach_id := {}
 var mopeds := []
@@ -39,7 +39,7 @@ func _run() -> void:
 	_mesh(func(_x, z): return 0.0 if absf(z + 60.0) > 22.0 else 0.035 * (1.0 - cos((z + 38.0) / 1.9 * TAU)) * 0.5, 156, 164, -90, -30, 0.2, "asphalt")      # Flickenteppich: 3,5 cm Wellen
 	await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "fahren", "wheelie", "charakter", "turbo", "klemmer", "flammen", "luftdruck", "buegel", "tasten"]
+	var all := ["schema", "texte", "voraussetzung", "serie", "nutzen", "dominanz", "kaufreihenfolge", "grenzen", "kombinationen", "kruemmer", "regler", "klang", "modelle", "neue", "echt", "ninja", "fahren", "wheelie", "charakter", "turbo", "klemmer", "flammen", "luftdruck", "buegel", "tasten"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): t0 = Time.get_ticks_msec(); print("\n== ", n); events.clear(); await call("p_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
@@ -273,7 +273,7 @@ func p_kaufreihenfolge() -> void:
 					if t.slot in ["kurbelwelle", "zuendung", "kupplung", "gehaeuse", "zylinder", "kruemmer"] and passt(t, bk) and int(t.level) > int(nach_id[c.parts[t.slot]].level) and (Motor.missing(c, t.id) as Array).is_empty() and _ps(mit(c, t.id)) > ps * 0.82: best = t; best_ps = _ps(mit(c, t.id)); break
 			if best.is_empty(): break
 			c = mit(c, best.id); geld += float(best.price); klein = minf(klein, best_ps - ps); ps = best_ps; weg.append("%s %.1f" % [best.id, ps])
-		var ziel: float = {neu = 26.0, alt = 17.0}[gruppe(bk)] * (0.75 if bk == "star" else 1.0)
+		var ziel: float = {neu = 26.0, alt = 14.0}[gruppe(bk)] * (0.9 if bk == "star" else 1.0)
 		ok("Karriere " + bk, ps > ziel and geld < 40000 and weg.size() >= 12, "%d Kaeufe fuer %d € -> %.1f PS" % [weg.size(), geld, ps])
 		if args.has("liste"): print("      ", " > ".join(weg))
 func _ps(c: Dictionary) -> float:
@@ -359,7 +359,7 @@ func p_regler() -> void:
 	var w := func(bk: String, ids: Array, s: Dictionary) -> Dictionary: var c := bau(bk, ids); c.setup = s; return Dyno.stats(c)
 	var a: Dictionary = w.call("s51", HALB.neu, {}); var mager: Dictionary = w.call("s51", HALB.neu, {duese = -2}); var fett: Dictionary = w.call("s51", HALB.neu, {duese = 3}); var zu: Dictionary = w.call("s51", HALB.neu, {duese = -3})
 	ok("mager bringt Leistung und Hitze", mager.ps > a.ps * 1.02 and mager.ps < a.ps * 1.08 and mager.hitze > a.hitze + 0.2 and mager.hitze < 1.0 and zu.hitze > 1.0 and fett.hitze < a.hitze and fett.ps < a.ps, "fett %.1f PS/%.2f · normal %.1f/%.2f · mager %.1f/%.2f · zu mager %.1f/%.2f" % [fett.ps, fett.hitze, a.ps, a.hitze, mager.ps, mager.hitze, zu.ps, zu.hitze])
-	var serie: Dictionary = w.call("s51", [], {duese = -3}); var ernst: Dictionary = w.call("s51", VOLL.neu, {duese = -2, zuendung = 3}); ok("zahmer Motor verzeiht mehr", serie.hitze < 1.0 and ernst.hitze > 1.0, "Serie ganz mager %.2f, Rennmotor mager + frueh %.2f" % [serie.hitze, ernst.hitze])
+	var serie: Dictionary = w.call("s51", [], {duese = -3}); var ernst: Dictionary = w.call("s51", VOLL.neu, {duese = -3, zuendung = 3}); ok("zahmer Motor verzeiht mehr", serie.hitze < 1.0 and ernst.hitze > 1.0, "Serie ganz mager %.2f, Rennmotor mager + frueh %.2f" % [serie.hitze, ernst.hitze])
 	var fr := bau("s51", HALB.neu); fr.setup = {zuendung = 4}; var sp := bau("s51", HALB.neu); sp.setup = {zuendung = -4}; var mf := merkmale(fr); var ms := merkmale(sp)
 	ok("Zuendzeitpunkt: frueh = unten, spaet = oben", mf["=unten"] > ms["=unten"] * 1.05 and Motor.net(Motor.params(sp), 9500) > Motor.net(Motor.params(fr), 9500), "unten %.1f gegen %.1f Nm-Summe" % [mf["=unten"], ms["=unten"]])
 	var weich := bau("s51", []); weich.setup = {druck_v = 1.2, druck_h = 1.5}; var hart := bau("s51", []); hart.setup = {druck_v = 2.4, druck_h = 2.8}; var pw := Motor.params(weich); var ph := Motor.params(hart)
@@ -402,6 +402,31 @@ func _vmax(c: Dictionary, sek := 60.0, lehn := 0.0) -> Dictionary:
 		var v := kmh(); if v > 50.0 and d.t50 == 0.0: d.t50 = t
 		d.vm = maxf(d.vm, v); d.x = maxf(d.x, absf(b.global_position.x)); return b.global_position.z < -3800 or b.st.crashed)
 	return d
+
+## Echte Werte: alle ueblichen Umbauten gegen die belegten Sollwerte (dev/echte_werte.gd). Zug gegen Gewicht im 1. Gang entscheidet, was vorn hochkommt
+const Soll := preload("res://dev/echte_werte.gd")
+func p_echt() -> void:
+	for bk: String in (mopeds if args.has("moped") else Soll.SOLL.keys()):
+		var bad := []; var zug := []; var letzter := 0.0
+		for u: Array in Soll.SOLL[bk]:
+			var c := bau(bk, u[1]); var s := Dyno.stats(c); var x: float = Dyno.hebt(c); letzter = x
+			if absf(s.ps / u[2] - 1.0) > u[6] + 0.005: bad.append("%s: %.1f PS statt %.1f" % [u[0], s.ps, u[2]])
+			if absf(s.nm / u[3] - 1.0) > 0.13: bad.append("%s: %.1f Nm statt %.1f" % [u[0], s.nm, u[3]])
+			if (u[4][0] > 0 and s.vmax < u[4][0] * 0.92) or (u[4][1] > 0 and s.vmax > u[4][1] * 1.08): bad.append("%s: %d km/h statt %d bis %d" % [u[0], s.vmax, u[4][0], u[4][1]])
+			if absf(x - u[5]) > 0.03: zug.append("%s: %.2f statt %.2f" % [u[0], x, u[5]])
+		ok(bk + ": PS, Nm und Tempo wie in echt", bad.is_empty(), "%d Umbauten" % Soll.SOLL[bk].size() if bad.is_empty() else ", ".join(bad))
+		ok(bk + ": Zug gegen Gewicht wie in der Tabelle", zug.is_empty(), "staerkster %.2f" % letzter if zug.is_empty() else ", ".join(zug))
+		var d: Dictionary = game.catalog.bikes[bk].daten; var se := Dyno.stats(game.stock_config(bk)); ok(bk + ": Haendler zeigt dasselbe wie der Pruefstand", absf(se.gewicht - d.gewicht) < 0.6 and absf(se.ps / d.ps - 1.0) < 0.08 and absf(se.nm / d.nm - 1.0) < 0.08 and absf(se.vmax - d.vmax) < 5.0, "%.1f kg, %.1f PS, %.1f Nm, %d km/h" % [se.gewicht, se.ps, se.nm, se.vmax])
+## Probe aufs Gewicht: ein Fahrzeug mit den Werten einer 125er mit 144 kg und 15 PS, nur hier im Test. Doppelt so viel PS wie ein 60er, trotzdem hebt Gas sie nie
+const SCHWER := {ccm = 125, verd = 11.7, prim = 2.966, gaenge = [2.833, 1.875, 1.444, 1.208, 1.056, 0.962], ritzel = 16, kranz = 56, eta = 0.89, n_zuend = 10800, n_welle = 11200, kupplung_nm = 24, nm_welle = 24, kette_nm = 1500, carb = 28, kr_d = 32, aus_d = 32, res_gain = 0.0, schwung = 0.005, masse = 144, radstand = 1.33, rad_v = 0.293, rad_h = 0.3, sp_hoehe = 0.49, sp_hinten = 0.665, fahrer_hoehe = 1.0, fahrer_hinten = 0.565, cda = 0.45, lenkkopf = 23.8, bmep = 11.96, n_port = 12550, port_lo = 0.55, port_hi = 0.23}
+func p_ninja() -> void:
+	var bike: Dictionary = game.catalog.bikes.s51; var alt := [bike.base, bike.stock]; bike.base = SCHWER; bike.stock = {}; var c := {bike = "s51", parts = {}}; var s := Dyno.stats(c); var x: Array = Dyno._hebt(Motor.params(c))
+	ok("125er mit 144 kg: Werte", absf(s.ps - 15.0) < 1.2 and absf(s.nm - 11.7) < 1.0 and absf(s.vmax - 111.0) < 9.0, "%.1f PS, %.1f Nm, %d km/h" % [s.ps, s.nm, s.vmax]); ok("Zug reicht nicht fuer das Gewicht", x[0] > 0.42 and x[0] < 0.51 and x[1] < 0.8 and Dyno.wheelie_stufe(c) == 0, "%.2f, zurueckgelehnt %.2f" % x)
+	var w := []; var luft := 0.0                                         # beim Einkuppeln wird das Vorderrad kurz ganz leicht, das ist noch kein Wheelie
+	for v in [0, 12, 25, 40]:
+		fahr(c); await place(0, 0); if v > 0: launch(v / 3.6)
+		var o := [0.0, 0.0]; await sim(4.0, func(t): b.drive = {gas = 1.0 if t > 0.2 else 0.0}; o[0] = maxf(o[0], 0.0 if b.st.contact_f else deg(b.st.pitch)); o[1] += 0.0 if b.st.contact_f else 1.0 / HZ; return b.st.crashed); w.append(snappedf(o[0], 0.1)); luft = maxf(luft, o[1])
+	bike.base = alt[0]; bike.stock = alt[1]; ok("125er mit 144 kg: hebt mit Gas nie", w.max() < 6.0 and luft < 0.15 and not b.st.crashed, "%s Grad, laengstens %.2f s in der Luft" % [w, luft])
 
 func p_fahren() -> void:
 	for bk in mopeds:
@@ -465,13 +490,10 @@ func p_charakter() -> void:
 		ok("Enduro ist auf der Wiese die Schnellste", wiese.keys().all(func(k): return k == "s51e" or wiese[k] < wiese.s51e - 1.0), "%.0f m" % wiese.s51e)
 		ok("SR50 schlaegt mit kleinen Raedern haerter an Kanten an", kante.values().all(func(v): return v < 5.0) and kante.sr50 > kante.s51 * 1.08, "%.2f gegen %.2f g" % [kante.sr50, kante.s51])
 		ok("SR50 lenkt schneller ein als die Schwalbe", l.sr50 < l.schwalbe * 0.9, "%.2f gegen %.2f s" % [l.sr50, l.schwalbe])
-		# Beide kommen mit dem halben Ausbau hoch (so steht es auf dem Pruefstand), die Schwalbe braucht laenger. Der Winkel taugt nicht als Mass: tiefer Schwerpunkt heisst Kipppunkt weiter hinten
-		var willig := {s51 = 0.0, schwalbe = 0.0}
-		for bk: String in willig:
-			for v in [0, 8, 15, 22]:
-				fahr(bau(bk, HALB[gruppe(bk)])); await place(0, 0); if v > 0: launch(v / 3.6)
-				willig[bk] += await sim(3.0, func(t): b.drive = {gas = 1.0, hinten = 1.0 if t > 0.25 else 0.0}; return b.st.crashed or deg(b.st.pitch) > 25.0)
-		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe > willig.s51 * 1.08 and willig.schwalbe < 11.0, "bis 25° im Mittel %.2f gegen %.2f s" % [willig.schwalbe / 4.0, willig.s51 / 4.0])
+		# Mit halbem Ausbau reicht Gas allein bei keiner von beiden (echte Werte). Mit Schwung kommen beide hoch, die schwerere und tiefere Schwalbe braucht mehr Kraft dafuer
+		var willig := {}
+		for bk: String in ["s51", "schwalbe"]: willig[bk] = Dyno.hebt(bau(bk, HALB[gruppe(bk)]))
+		ok("Schwalbe steigt weniger willig als die S51", willig.schwalbe < willig.s51 * 0.97, "Zug gegen Gewicht %.2f gegen %.2f" % [willig.schwalbe, willig.s51])
 		ok("Star ist unten der Schwaechste", br.star > br.s51 * 1.2, "%.1f gegen %.1f s" % [br.star, br.s51])
 		ok("Schwalbe federt weicher als die Enduro", w.schwalbe < w.s51e * 0.75 and w.habicht < w.s51, "%.2f gegen %.2f g" % [w.schwalbe, w.s51e])
 

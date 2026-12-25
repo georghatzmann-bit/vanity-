@@ -1,11 +1,10 @@
 extends "res://scripts/bike/engine.gd"
 ## ELEKTROANTRIEB (E Ride). Gleiche Schnittstelle wie der Zweitakter in engine.gd, bike.gd tauscht nur den Motor aus.
 ## Der Motor sitzt fest auf der Kette: Drehzahl = Hinterrad x Uebersetzung. Es gibt nur "gear 1".
-##   W                    Kraft ist sofort da (0,08 s). SCHUB_X = dieser Anteil des Moments schiebt, das ganze Moment hebt das Vorderrad (zug_hebt): so bleibt sie fahrbar und steigt trotzdem
+##   W                    Kraft ist sofort da (0,08 s). Das ganze Moment schiebt und hebt, so wie der Pruefstand es zeigt
 ##   Gas weg              Motorbremse REKU_N, laedt ein wenig zurueck. Unter Schritttempo weich aus
 ##   Umschalt             antippen = Wheelie-Modus an/aus (bike.gd _modus). Mit S = Stoppie, dann ist der Motor frei
 ## strom.gd setzt je Takt kraft_x (Leistung) und hebe_x (Zug) nach Fahrstufe und Akku, dazu tempo (Grenze in m/s, 0 = keine).
-const SCHUB_X := 0.62
 const REKU_N := 250.0
 var kraft_x := 1.0
 var hebe_x := 1.0
@@ -61,18 +60,18 @@ func _voll(om: float, v: float) -> float:
 	if tempo > 0.0: t *= clampf((tempo * 1.035 - v) / (tempo * 0.07), 0.0, 1.0)
 	return maxf(t, 0.0) * gut
 func _an() -> bool: return running and not tot and not aus and not fehlt and not _frei and not ab
-func zug_voll(wr: float) -> float: return minf(_voll(absf(wr) * gears[1], wr * float(p.rad_h)), float(p.nm) * SCHUB_X) * gears[1] * _eta / float(p.rad_h) if _an() else 0.0
+func zug_voll(wr: float) -> float: return zug_hebt(wr)
 func zug_hebt(wr: float) -> float: return _voll(absf(wr) * gears[1], wr * float(p.rad_h)) * gears[1] * _eta / float(p.rad_h) if _an() else 0.0
 
 ## Ein Teilschritt: Motor und Rad haengen fest zusammen, es gibt nichts, was rutschen koennte
 func step(h: float, wr: float, _t_ext: float, _jr: float) -> float:
 	var g := gears[1]; w = absf(wr) * g; slip = false; var soll := 0.0
 	if _an():
-		if throttle > 0.0: soll = minf(_voll(w, wr * float(p.rad_h)), float(p.nm) * SCHUB_X) * throttle
+		if throttle > 0.0: soll = _voll(w, wr * float(p.rad_h)) * throttle
 		elif reku > 0.0: soll = -REKU_N * float(p.rad_h) / g * reku
 	_m = move_toward(_m, soll, float(p.nm) / 0.08 * h) if not _frei else 0.0
 	if ab or ruck > 0.0: load_f = 0.0; return 0.0
-	load_f = clampf(absf(_m) / (float(p.nm) * SCHUB_X), 0.0, 1.5)
+	load_f = clampf(absf(_m) / float(p.nm), 0.0, 1.5)
 	var t := _m * g; if t > _kette: t = _kette + (t - _kette) * 0.35
 	return t * (_eta if t > 0.0 else 1.0)
 

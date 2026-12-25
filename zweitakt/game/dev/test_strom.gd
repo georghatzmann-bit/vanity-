@@ -20,7 +20,7 @@ func t_katalog_neu() -> void:
 ## W allein: 33 PS heben das Vorderrad 20 bis 40 Grad, der Fahrer faengt es. Nie ein Sturz
 func t_gas() -> void:
 	for h in [[1.0, "Leicht"], [0.6, "Normal"]]:
-		for teile in [{}, {kettenrad = "er_kra_62"}]:
+		for teile in [{}, {kettenrad = "er_kra_54"}]:
 			var m := 0.0; var sack := 0.0
 			for v in [0, 15, 30, 45]:
 				await aufbau("eride", teile, h[0]); if v > 0: launch(v / 3.6)
@@ -84,8 +84,8 @@ func t_texte() -> void:
 	for st in bk.start: var c: Dictionary = game.stock_config("eride"); c.parts.merge(bk.start[st].parts, true); for q in Dyno.hinweise(c): if wort.search(q.text): fund.append(q.text)
 	ok("E Ride: kein Gang, keine Kupplung in Texten", fund.is_empty(), str(fund))
 
-const BETA := [["Drossel", {}, 3.4, 50], ["offen", {drossel = "bt_dro_offen"}, 4.2, 57], ["Rennauspuff", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn"}, 5.5, 57], ["+ 13/53", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", ritzel = "bt_rit_13"}, 5.5, 64],
-	["+ 19er, 14/53", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", ritzel = "bt_rit_14", vergaser = "bt_ver_19"}, 6.2, 69], ["70er, 21er, 14/53", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", ritzel = "bt_rit_14", vergaser = "bt_ver_21", zylinder = "bt_zyl_70"}, 11.8, 80]]
+const BETA := [["Drossel", {}, 2.7, 49], ["offen", {drossel = "bt_dro_offen"}, 8.4, 66], ["offen, 13/53", {drossel = "bt_dro_offen", ritzel = "bt_rit_13"}, 8.4, 80], ["21er, Rennauspuff", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", vergaser = "bt_ver_21"}, 9.7, 69],
+	["+ 13/53", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", vergaser = "bt_ver_21", ritzel = "bt_rit_13"}, 9.7, 85], ["70er, 21er", {drossel = "bt_dro_offen", auspuff = "bt_aus_renn", zuendung = "bt_zue_offen", vergaser = "bt_ver_21", zylinder = "bt_zyl_70"}, 12.0, 72]]
 func t_beta() -> void:
 	for z in BETA:
 		var c: Dictionary = game.stock_config("beta"); c.parts.merge(z[1], true); var s := Dyno.stats(c)

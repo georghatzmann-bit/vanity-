@@ -15,7 +15,7 @@ const ALT := {"Einstellen": ["Umbauen", "profi"], "Lack": ["Umbauen", "lack"], "
 const WER_NAME := {toni = "Toni", jessi = "Jessi", olaf = "Olaf"}
 const LINKS := 348.0; const RECHTS := 604.0
 ## [Schluessel, Name, Einheit, Nachkommastellen, 1 = mehr ist besser / -1 = weniger, voller Balken, kleinster Unterschied, der zaehlt]
-const WERTE := [["ps", "Kraft", "PS", 1, 1, 24.0, .05], ["vmax", "Spitze", "km/h", 0, 1, 150.0, .5], ["t50", "0 auf 50 km/h", "s", 1, -1, 16.0, .05], ["bremsweg50", "Bremsweg aus 50", "m", 1, -1, 24.0, .05], ["gewicht", "Gewicht", "kg", 1, -1, 110.0, .05]]
+const WERTE := [["ps", "Kraft", "PS", 1, 1, 24.0, .05], ["nm", "Drehmoment", "Nm", 1, 1, 18.0, .05], ["vmax", "Spitze", "km/h", 0, 1, 150.0, .5], ["t50", "0 auf 50 km/h", "s", 1, -1, 16.0, .05], ["bremsweg50", "Bremsweg aus 50", "m", 1, -1, 24.0, .05], ["gewicht", "Gewicht, fahrfertig", "kg", 1, -1, 110.0, .05]]
 const BALKEN := {motor = ["Kraft", "Spitze", "Wheelie"], raeder = ["Halt", "Bremsweg", "Wiese"], fahrwerk = ["Ruhe", "Wiese", "Wheelie"]}
 const BALKEN_SLOT := {reifen = "raeder", felgen = "raeder", bremsen = "raeder", gabel = "fahrwerk", daempfer = "fahrwerk"}
 ## Serienfarben aus der Simson-Zeit und passende dazu
@@ -545,7 +545,7 @@ func _reparieren(l: Array) -> void:
 	_melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder in Ordnung.") if gut else "Nicht alles ging. Reicht dein Geld?", "kasse" if preis > 0 else ""); _seite("Reparieren")
 
 # ------------------------------------------------------------------ PRUEFSTAND
-static func _wheelie(c: Dictionary) -> String: var e: GDScript = load("res://scripts/core/input_setup.gd"); return Dyno.wheelie_art(c).replace("Shift", e.label("kupplung")) + "." + (" Zu steil? %s antippen." % e.label("bremse") if Game.elektrisch(str(c.get("bike", ""))) else "")
+static func _wheelie(c: Dictionary) -> String: var e: GDScript = load("res://scripts/core/input_setup.gd"); return Dyno.wheelie_art(c).replace("Shift", e.label("kupplung")) + "." + (" Zu steil? %s antippen." % e.label("bremse") if Game.elektrisch(str(c.get("bike", ""))) else " " + Dyno.wheelie_grund(c))
 func _pruefstand() -> void:
 	_titel_links("Prüfstand", "So stark ist dein Moped."); _r.custom_minimum_size.x = 780.0 if size.x > 1500 else 660.0; var c := _cfg(); var st := _stat(c); var alt := _gegen_cfg(); var se := _stat(alt)
 	for k: Array in WERTE:

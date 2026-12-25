@@ -92,7 +92,7 @@ func orte() -> Array[Dictionary]:
 func _grund(id: String) -> String:
 	var f := _heute(); if f.sieg.get(id, false): return "%s hat heute genug verloren. Morgen gibt es Revanche." % PLAETZE[id].wer
 	if int(f.nieder.get(id, 0)) >= 3: return "%s will dir heute nicht noch mehr Geld abnehmen. Komm morgen wieder." % PLAETZE[id].wer
-	if str(PLAETZE[id].art) == "wheelie" and Dyno.hebt(Game.config()) < 0.6: return "Dein Moped hält noch keinen Wheelie. Es braucht mehr Kraft, am meisten bringt ein größerer Zylinder."
+	if str(PLAETZE[id].art) == "wheelie" and Dyno.hebt(Game.config()) < Dyno.HAELT: return "Dein Moped hält noch keinen Wheelie. Es braucht mehr Kraft, am meisten bringt ein größerer Zylinder."
 	return ""
 
 func _nein(t: String) -> bool: meldung = t; Events.toast.emit("Geht nicht", t, "warn"); return false

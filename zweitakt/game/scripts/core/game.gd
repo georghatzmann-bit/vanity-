@@ -180,6 +180,14 @@ static func _zahl(x: Variant) -> bool: return (x is float or x is int) and is_fi
 static func _passt(x: Variant, muster: Variant) -> bool: return _zahl(x) if muster is float or muster is int else typeof(x) == typeof(muster)
 ## Teile, die es seit 0.2.1 nicht mehr gibt: [Name, Kaufpreis aus 0.2]. Wer sie hatte, bekommt den ganzen Kaufpreis zurueck, am Moped sitzt wieder das Serienteil. Beim Losfahren steht es einmal da (_erstattung)
 const ENTFALLEN := {ext_rakete = ["Rakete", 9000], ext_duese = ["Mini-Strahltriebwerk", 14500], ext_sprung = ["Hüpf-Zylinder", 1600], spo_riesig = ["Riesen-Heckflügel", 320], er_dro_80 = ["Freischaltung 80 km/h", 90], er_dro_offen = ["offene Freischaltung", 250]}
+## Mit den echten Werten (Dezember) bekam der alte Motor eigene Zylinder, Ritzel und Getriebe. Was dort nicht mehr passt, wird zum Nachfolger, im Regal und am Moped: {Moped: {alt: neu}}. Kostet nichts
+const _ALTER_MOTOR := {zyl_60 = "zyl_63", zyl_70 = "zyl_75", zyl_77 = "zyl_75", zyl_70r = "zyl_75", zyl_90 = "zyl_75", rit_14 = "rit_a14", rit_15 = "rit_a14", ver_28 = "ver_24", aus_doppel = "aus_titan"}
+const NACHFOLGER := {s50 = _ALTER_MOTOR, star = _ALTER_MOTOR, habicht = {zyl_60 = "zyl_63", zyl_70 = "zyl_75", zyl_77 = "zyl_75", zyl_70r = "zyl_75", zyl_90 = "zyl_75", rit_13 = "rit_h13", rit_15 = "rit_h13", get_4 = "get_4h", ver_28 = "ver_24", aus_doppel = "aus_titan"},
+	s51 = {zyl_63 = "zyl_60p"}, s51e = {zyl_63 = "zyl_60p"}, schwalbe = {zyl_63 = "zyl_60p"}, sr50 = {zyl_63 = "zyl_60p"}}
+static func _nachfolger(id: String, teile: Dictionary, regal: Variant) -> void:
+	var n: Dictionary = NACHFOLGER.get(id, {})
+	for k: Variant in teile: if n.has(teile[k]): teile[k] = n[teile[k]]
+	if regal is Dictionary: for t: String in n: if regal.has(t): regal[n[t]] = regal[t]; regal.erase(t)
 static func _entfallen(s: Dictionary) -> void:
 	var geld := 0; var was := []
 	for id: Variant in s.bikes:
@@ -209,9 +217,10 @@ func _heile(s: Dictionary) -> Dictionary:
 			if not c.get(f) is Dictionary: c[f] = serie[f]
 			for k: Variant in c[f].keys(): if not c[f][k] is String: c[f].erase(k)
 			for k: String in serie[f]: if not c[f].has(k): c[f][k] = serie[f][k]
+		_nachfolger(id, c.parts, s.owned.get(id))
 		for k: Variant in c.parts.keys():
 			if not serie.parts.has(k): c.parts.erase(k)
-			elif teile.get(c.parts[k], "") != k: c.parts[k] = serie.parts[k]          # Teil gibt es nicht (mehr): Serienteil
+			elif teile.get(c.parts[k], "") != k or not id in (part(c.parts[k]).get("fits", [id]) as Array): c.parts[k] = serie.parts[k]          # Teil gibt es nicht (mehr): Serienteil
 		for k: String in ["setup", "design", "kennzeichen", "zulassung", "zustand", "pannen"]: if c.has(k) and not c[k] is Dictionary: c.erase(k)
 		if elektrisch(id): c.akku = clampf(float(c.akku), 0.0, 1.0) if _zahl(c.get("akku")) else 1.0; c.fahrstufe = str(c.get("fahrstufe")) if str(c.get("fahrstufe")) in ["eco", "sport", "race"] and c.get("race") is bool else "race"; c.race = true
 	if s.bikes.is_empty(): s.bikes = n.bikes
