@@ -15,7 +15,7 @@ const HOECHST := 80                             ## so viele Kreuzungen je Vorher
 class Kante:
 	var a := 0; var b := 0; var ids := PackedInt64Array(); var l := 0.0; var art := 0; var auto := true; var w := 5.0; var name := ""; var stumpf := false      ## stumpf: an einem Ende geht es nicht weiter
 class Zweig:
-	var n := 0; var d := 0.0; var p := 0.0; var k: Kante; var vor := -1; var ri := Vector2.ZERO; var kinder := 0; var such := 0.0; var auto := false; var ort := Vector2.ZERO
+	var n := 0; var d := 0.0; var p := 0.0; var k: Kante; var vor := -1; var ri := Vector2.ZERO; var kinder := 0; var such := 0.0; var auto := false; var voraus := true; var ort := Vector2.ZERO          ## voraus: er kommt hier vorbei, ohne umzudrehen
 var netz: Netz
 var an := {}                                    ## Kreuzung -> [Kante, ...]
 var kanten: Array[Kante] = []
@@ -80,7 +80,7 @@ func lage(p: Vector2, ri: Vector2, weit := 16.0) -> Dictionary:
 			if w < bw: bw = w; var vor := dot >= 0.0; best = {a = na if vor else nb, b = nb if vor else na, t = t if vor else 1.0 - t, l = l}
 	if best.is_empty(): return best
 	var s: Array = _seg[(int(best.a) << 24) | int(best.b)]; var k: Kante = s[0]; var rest := maxf(0.0, k.l - float(s[1]) - float(best.t) * float(best.l))
-	return {k = k, ri = s[2], rest = rest, start = k.a if s[2] == 1 else k.b, ziel = k.b if s[2] == 1 else k.a}
+	return {k = k, ri = s[2], rest = rest, a = int(best.a), b = int(best.b), t = float(best.t), start = k.a if s[2] == 1 else k.b, ziel = k.b if s[2] == 1 else k.a}
 
 func vergessen() -> void: zweige.clear(); _neu.clear(); _offen.clear(); _bei.clear(); _alt_such.clear(); wo = {}; fertig = true; sackgasse = false
 func neuer_mensch() -> void: vergessen(); neigung = PackedFloat32Array(NEIGUNG)
@@ -98,12 +98,12 @@ func voraus(p: Vector2, ve: Vector2) -> void:
 				neigung[k.art] = clampf(neigung[k.art] * (1.45 if k == l.k else 0.9) + (0.08 if k == l.k else 0.0), 0.03, 2.5)
 	var faehrt := ve.length() > 2.0
 	wo = l; _neu = []; _offen = []; _bei = {}; fertig = false
-	_dazu(l.ziel, float(l.rest), 0.92 if faehrt else 0.6, l.k, -1); _dazu(l.start, (l.k as Kante).l - float(l.rest), 0.08 if faehrt else 0.4, l.k, -1)
+	_dazu(l.ziel, float(l.rest), 0.92 if faehrt else 0.6, l.k, -1, true); _dazu(l.start, (l.k as Kante).l - float(l.rest), 0.08 if faehrt else 0.4, l.k, -1, not faehrt)
 
-func _dazu(n: int, d: float, p: float, k: Kante, vor: int) -> void:
+func _dazu(n: int, d: float, p: float, k: Kante, vor: int, voraus_ := true) -> void:
 	if _bei.has(n):
-		var y: Zweig = _neu[_bei[n]]; y.p += p; y.d = minf(y.d, d); return
-	var z := Zweig.new(); z.n = n; z.d = d; z.p = p; z.k = k; z.vor = vor; z.ri = -ab_richtung(k, n); z.ort = Geo.node_pos(n); z.auto = netz._a_j.has_point(n); _bei[n] = _neu.size(); _neu.append(z)
+		var y: Zweig = _neu[_bei[n]]; y.p += p; y.d = minf(y.d, d); y.voraus = y.voraus or voraus_; return
+	var z := Zweig.new(); z.voraus = voraus_; z.n = n; z.d = d; z.p = p; z.k = k; z.vor = vor; z.ri = -ab_richtung(k, n); z.ort = Geo.node_pos(n); z.auto = netz._a_j.has_point(n); _bei[n] = _neu.size(); _neu.append(z)
 	if d < WEIT and p > 0.012: _offen.append(_neu.size() - 1)
 
 func schritt(n := 12) -> void:
@@ -119,7 +119,7 @@ func schritt(n := 12) -> void:
 			gew.append(g); sum += g
 		if sum <= 0.0: continue
 		for j in l.size():
-			if gew[j] > 0.0: var k: Kante = l[j]; z.kinder += 1; _dazu(andere(k, z.n), z.d + k.l, z.p * gew[j] / sum, k, zi)
+			if gew[j] > 0.0: var k: Kante = l[j]; z.kinder += 1; _dazu(andere(k, z.n), z.d + k.l, z.p * gew[j] / sum, k, zi, z.voraus)
 
 func _fertig() -> void:
 	fertig = true
@@ -138,7 +138,14 @@ func _kommt_von(z: Zweig, n: int) -> bool:
 func fahrzeit(w: Node, n: int, vmax: float) -> float:
 	var nz: Netz = w.netz
 	weg_ = PackedInt64Array(); var m: Vector2 = w.mitte(); var lw: Dictionary = nz.lage(m, w.h, true, 16.0); var a := int(lw.get("a", -1)); var b := int(lw.get("b", nz.knoten(m, true))); var o := PackedInt64Array([b])
-	if n != b: o = nz._a_j.get_id_path(b, n)
+	# Am Moped vorbei kommt er nicht: Das Stueck, auf dem es gerade faehrt, gilt als zu. Wer dahinter ist, muss aussen herum
+	var ast := nz._a_j; var ma := int(wo.get("a", -1)); var mb := int(wo.get("b", -1)); var hin := false; var her := false
+	if ma >= 0 and ast.has_point(ma) and ast.has_point(mb): hin = ast.are_points_connected(ma, mb, false); her = ast.are_points_connected(mb, ma, false)
+	if hin or her: ast.disconnect_points(ma, mb)
+	if a == ma and b == mb and float(lw.get("t", 0.0)) < float(wo.t): b = a; a = mb; o[0] = b                # selbes Stueck, hinter ihm: erst umdrehen
+	if n != b: o = ast.get_id_path(b, n)
+	if hin: ast.connect_points(ma, mb, false)
+	if her: ast.connect_points(mb, ma, false)
 	if o.is_empty(): return 999.0
 	var t := 0.0 if o.size() < 2 or o[1] != a else 5.0; var vor := m
 	for i in o.size():
@@ -154,7 +161,7 @@ func abfangen(w: Node, z: Dictionary, vf: float, vmax: float, belegt: Array, von
 	if not z.has("liste"):
 		var l: Array = []
 		for x in zweige:
-			if not x.auto and not (w.krad and w.netz._a_j.has_point(x.n)) or x.d < von_d or x.d > bis_d or x.p < 0.05: continue
+			if not x.voraus or not x.auto and not (w.krad and w.netz._a_j.has_point(x.n)) or x.d < von_d or x.d > bis_d or x.p < 0.05: continue
 			var g := x.p / (1.0 + absf(x.d - von_d) * 0.0012); for o: Vector2 in belegt: if o.distance_to(x.ort) < 70.0: g *= 0.12
 			l.append([g, x])
 		l.sort_custom(func(p: Array, q: Array) -> bool: return p[0] > q[0]); z.liste = l.slice(0, 8); z.i = 0; z.wert = 0.0; z.best = null

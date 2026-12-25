@@ -13,7 +13,7 @@ const VORLAGEN := {
 }
 ## [Regel, Titel, [[Wert, Name, was das heisst], ...]]   Die ersten sechs sieht man immer, der Rest steht unter "Mehr"
 const FELDER := [
-	["polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife verliert euch schnell und gibt bald auf."], ["normal", "Normal", "Die Streife bleibt länger an euch dran."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]]],
+	["polizei", "Polizei", [["aus", "Aus", "Es gibt keine Streife."], ["locker", "Locker", "Die Streife verliert euch schnell und gibt bald auf."], ["normal", "Normal", "Die Streife schaut genau hin, bleibt dran und holt Verstärkung."], ["hart", "Hart", "Die Streife lässt kaum locker. Es kommen immer mehr Autos."]]],
 	["assist_max", "Hilfe beim Fahren", [[1.0, "Jeder, wie er will", "Leicht, Normal und Echt sind erlaubt."], [.6, "Höchstens Normal", "Leicht ist aus. Beim Wheelie kann jeder umkippen."], [.1, "Nur Echt", "Keiner bekommt Hilfe beim Balancieren."]]],
 	["verschleiss", "Teile gehen kaputt", [["aus", "Nie", "Alle Mopeds laufen immer."], ["locker", "Selten", "Ab und zu eine Kleinigkeit, zum Beispiel die Zündkerze."], ["realistisch", "Wie in echt", "Teile nutzen sich ab. Jeder muss sein Moped pflegen."]]],
 	["traffic", "Verkehr", [[0.0, "Keiner", "Ihr habt die Straßen für euch."], [.35, "Wenig", "Ab und zu ein Auto."], [.7, "Normal", "So viel wie im Ort üblich."], [1.0, "Viel", "Es ist immer etwas los."]]],

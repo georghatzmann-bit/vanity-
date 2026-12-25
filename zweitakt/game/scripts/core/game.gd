@@ -11,7 +11,7 @@ var player: Node3D = null                  ## aktuelles Bike (scripts/bike/bike.
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
-const FASSUNG := 3                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
+const FASSUNG := 4                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -24,7 +24,7 @@ func _enter_tree() -> void:
 
 func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
-		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "locker", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
+		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
@@ -87,6 +87,7 @@ func _einstellungen() -> Dictionary:
 		d.vol_umgebung = float(d.get("vol_fx", n.vol_fx)); d.vol_stimmen = float(d.get("vol_ui", n.vol_ui))
 	if alt < 3:                                                                                   # Fahrhilfe Leicht, Normal, Echt: Leicht war die Vorgabe und heisst jetzt etwas anderes. Darum Normal, und die drei Karten kommen noch einmal
 		var h: float = float(d.assist) if _zahl(d.get("assist")) else n.assist; d.assist = .6 if h > .35 else .1; d.hilfe_gefragt = false
+	if alt < 4 and d.get("polizei") == "locker": d.polizei = n.polizei                             # Locker war die Vorgabe bis 0.2.0. Wer sie wieder will, stellt sie in den Einstellungen ein
 	d.fassung = FASSUNG
 	for k: String in n: if not d.has(k) or not _passt(d[k], n[k]): d[k] = n[k]
 	return d
@@ -106,7 +107,7 @@ func _umzug_welt() -> void:
 ##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
 ## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
 signal regeln_neu
-const REGELN := {polizei = "locker", verschleiss = "locker", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
+const REGELN := {polizei = "normal", verschleiss = "locker", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
 const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
 const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
 var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen

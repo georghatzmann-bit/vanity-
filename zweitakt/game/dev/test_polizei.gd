@@ -71,7 +71,7 @@ func _lauf() -> void:
 	if a.has("echt"):
 		welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings"]); welt.sys.ground.load_all_collision()
 	else: var s := GDScript.new(); s.source_code = Welt; s.reload(); welt = s.new(); root.add_child(welt); game.world = welt
-	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "fussgaenger", "stufen", "aus", "mehrspieler", "versteck", "merken", "aufpassen", "sperre", "kraftrad", "teilen", "legal", "verkehr"]:
+	for t: String in ["netz", "kontext", "streife", "sicht", "verdacht", "anhalten", "flucht", "feldweg", "abschuetteln", "fahrweise", "fussgaenger", "stufen", "aus", "mehrspieler", "versteck", "merken", "aufpassen", "sperre", "davor", "kraftrad", "teilen", "legal", "verkehr"]:
 		if will(t): print("--- ", t); await call("t_" + t)
 	print("ERGEBNIS: %d ok, %d Fehler" % [ok, fehler]); quit(1 if fehler else 0)
 
@@ -371,6 +371,17 @@ func t_sperre() -> void:
 	pruefe("Sperrplaetze gefunden", n >= 6, "%d" % n); pruefe("Luecke fuer einen Lenker (0,75 m) mit Luft", schmal >= 1.9, "schmalste %.2f m, breiteste %.2f m" % [schmal, breit]); pruefe("Wagen rutscht quer hinein", quer >= n - 1, "%d von %d" % [quer, n])
 
 ## Die Motorradstreife kommt auch ueber Fusswege hinterher, der Kombi nicht
+## Faehrt eine Streife vor ihm her, bremst sie ihn aus; hinten haengt die andere: Er steht und wird kontrolliert
+func t_davor() -> void:
+	await neu("normal"); _illegal(); await _szene(LANG, 11.0, 14.0); var t := 0.0
+	while pol.phase != 2 and t < 60.0: await physics_frame; t += 1.0 / 60; puppe.ziel = 11.0 if pol.phase == 0 else 13.0
+	pol._stufe(3); pol._verstaerkung(); await warte(0.5); var w: Node = pol.wagen.filter(func(x: Node) -> bool: return x != pol._erster and x.sonder)[0]
+	pol._jagd_t = 100.0; var l := strecke(LANG); stelle(w, l, auf(l, Vector2(puppe.global_position.x, puppe.global_position.z)) + 24.0); w.v = 13.0; var drei := false; var nah := 99.0; t = 0.0
+	while pol.phase == 2 and t < 45.0:
+		await physics_frame; t += 1.0 / 60; drei = drei or w.ueber == 3; if absf(w.v) > 0.5: nah = minf(nah, _luecke(w))
+		var rel: Vector2 = w.mitte() - Vector2(puppe.global_position.x, puppe.global_position.z); puppe.ziel = clampf(w.v + (rel.length() - 8.0) * 0.5, 0.0, 13.0) if rel.length() < 22.0 and rel.dot(w.h) > 0.0 else 13.0
+		if a.has("laut") and int(t * 60) % 30 == 0: print("   %.1f s ueber %d v %.1f moped %.1f abstand %.1f %s wunsch %.1f ue_v %.1f luft %.1f k %.3f rest %.0f wendet %d" % [t, w.ueber, w.v, puppe.v, rel.length(), w.get_meta("rolle", ""), w._wunsch, w._ue_v, w.luft, w.linie.k[int(w.s) + 4], w.rest(), w.wendet])
+	pruefe("vor ihm: bleibt davor und bremst aus", drei, "nach %.0f s" % t); pruefe("steht und wird kontrolliert", pol.phase == 4, "Phase %d, Moped %.1f m/s" % [pol.phase, puppe.v]); pruefe("ohne Beruehrung", nah > 0.45, "%.2f m" % nah)
 func t_kraftrad() -> void:
 	await neu("hart"); var t0 := Time.get_ticks_msec(); load("res://scripts/life/police_netz.gd").new(true); print("  zweites Wegenetz bauen: ", Time.get_ticks_msec() - t0, " ms"); var n := 0; var dran := 0; var weg := []
 	for r: Dictionary in geo.map.roads:

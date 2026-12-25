@@ -126,7 +126,7 @@ func _oben_rechts() -> void:
 	if pa <= 0.01: return
 	var px := x - b - 16.0; var blink := fmod(_t, .7) < .35 and not Stil.ruhig
 	if _stufe > 0:
-		var n := 5 if str(Game.regel("polizei")) == "hart" else 2; var bb := 40.0 + n * 34 + 44; _tafel(Rect2(px - bb, y, bb, 58), 1.0, Color(.05, .09, .19, .90) if blink else Color(.17, .05, .06, .90)); Sym.male(_z, "polizei", Vector2(px - bb + 32, y + 29), 30, Color("#a9c8ff") if blink else Color("#ffb1a9"))
+		var n := 3 if str(Game.regel("polizei")) == "locker" else 5; var bb := 40.0 + n * 34 + 44; _tafel(Rect2(px - bb, y, bb, 58), 1.0, Color(.05, .09, .19, .90) if blink else Color(.17, .05, .06, .90)); Sym.male(_z, "polizei", Vector2(px - bb + 32, y + 29), 30, Color("#a9c8ff") if blink else Color("#ffb1a9"))
 		for i in n: Sym.male(_z, "stern", Vector2(px - bb + 74 + i * 34, y + 29), 27, Stil.AKZENT if i < _stufe else Color(1, 1, 1, .16))
 		if _polizei < .97: _z.draw_rect(Rect2(px - bb + 14, y + 51, (bb - 28) * clampf(_polizei, 0.0, 1.0), 3), Stil.AKZENT)      # sie sehen dich nicht mehr: laeuft leer, dann geben sie auf
 	else:

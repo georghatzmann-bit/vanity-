@@ -7,6 +7,7 @@ const T := {
 	fussweg = ["{w}, er nimmt den Fußweg. Ich komme da nicht durch.", "{w}, Fußweg Richtung {r}. Fangt ihn am anderen Ende ab."],
 	zweite = ["{w}, verstanden, fahre zu.", "{w}, bin unterwegs. Komme über {s}.", "Leitstelle: {w} fährt zu."],
 	abfangen = ["{w}, schneide ihm den Weg ab, {s}.", "{w}, fahre vor zur {s}.", "{w}, bin gleich vor ihm."],
+	davor = ["{w}, bin vor ihm. Werde langsamer.", "{w}, setze mich davor.", "{w}, bremse ihn aus. Bleibt hinten dran."],
 	sperre = ["{w}, stehe quer, {s}.", "{w}, Sperre steht.", "{w}, {s} ist dicht."],
 	kraftrad = ["Leitstelle: Kraftrad fährt zu.", "{w}, Kraftrad kommt dazu."],
 	aussen = ["{w}, übernehme den Ortsausgang, {s}.", "{w}, warte außen."],

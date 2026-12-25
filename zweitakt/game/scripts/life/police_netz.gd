@@ -4,6 +4,7 @@ extends RefCounted
 ##   linie(knoten, jagd) -> Linie                        1-m-Punkte mit Tempolimit, Kruemmung und Haltestellen (Vorfahrt, rechts vor links, Ampel)
 ##   lage(p, richtung, jagd) -> {a, b, t, d, road, ...}  auf welchem Strassenstueck und in welche Richtung
 ##   kontext(p, richtung, tempo) -> Dictionary           fuer zulassung.verstoss(): strasse, gehweg, gegenrichtung, limit
+const Kram := preload("res://scripts/life/police_kram.gd")
 const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0, service = 2.4}
 const JAGD := {secondary = 1.0, tertiary = 1.0, residential = 1.1, living_street = 1.2, service = 1.5, track = 2.2, motorway = 1.0, motorway_link = 1.0, busway = 1.6}
 const OEFFENTLICH := {secondary = true, tertiary = true, residential = true, living_street = true, motorway = true, motorway_link = true, busway = true}
@@ -50,7 +51,7 @@ static func _wand_bei(p: Vector2) -> Vector2:
 	for i in range(0, l.size(), 4):
 		var q := Geometry2D.get_closest_point_to_segment(p, Vector2(l[i], l[i + 1]), Vector2(l[i + 2], l[i + 3])); var d := q.distance_squared_to(p)
 		if d < bd: bd = d; best = q
-	return best
+	var kl := Kram.naechst(p, minf(bd, 2.1)); return kl if kl != Vector2.INF else best
 
 var pfade := false
 func _init(mit_pfaden := false) -> void:
@@ -73,7 +74,7 @@ func _init(mit_pfaden := false) -> void:
 		var autobahn := k.begins_with("motorway")
 		for i in p.size() - 1:
 			var a := int(p[i]); var b := int(p[i + 1])
-			if a == b: continue
+			if a == b or k in ["service", "track", "footway", "path"] and _durchs_haus(Geo.node_pos(a), Geo.node_pos(b)): continue
 			_kante[(a << 24) | b] = ri; _kante[(b << 24) | a] = ri
 			if o == 0:
 				_a_j.connect_points(a, b, true)
@@ -88,6 +89,26 @@ func _init(mit_pfaden := false) -> void:
 				for q: Array in [[a, b], [b, a]]:
 					if not _grad.has(q[0]): _grad[q[0]] = PackedInt64Array()
 					if not q[1] in _grad[q[0]]: _grad[q[0]].append(q[1])
+
+## Hier kommt keiner durch (Mauer, Poller, Haus): fuer den Rest des Spiels aus dem Netz nehmen
+var _zu_n := {}
+func dicht(a: int, b: int) -> void:
+	var ra := int(RANG.get(str(strasse(a, b).get("k", "")), 0)); var ks := (mini(a, b) << 24) | maxi(a, b); _zu_n[ks] = int(_zu_n.get(ks, 0)) + 1
+	if ra >= 3 or ra == 2 and _zu_n[ks] < 2: return                       # richtige Strassen sind nie zu, da stand er nur ungeschickt. Wohnstrassen erst beim zweiten Mal
+	for n: AStar2D in [_a_j, _a_s]: if n.has_point(a) and n.has_point(b): n.disconnect_points(a, b)
+	if _grad.has(a): _grad[a] = _ohne(_grad[a], b)
+	if _grad.has(b): _grad[b] = _ohne(_grad[b], a)
+static func _ohne(l: PackedInt64Array, x: int) -> PackedInt64Array:
+	var i := l.find(x); if i >= 0: l.remove_at(i)
+	return l
+## Fuehrt das Stueck durch eine Hauswand? (Hausdurchfahrt, Gang, Parkdeck: zu eng fuer den Kombi)
+static func _durchs_haus(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 6.0)); var alt := Vector2i(1 << 20, 0)
+	for i in n + 1:
+		var c := Vector2i((a.lerp(b, float(i) / n) / 8.0).floor()); if c == alt or not _wand.has(c): continue
+		alt = c; var l: PackedFloat32Array = _wand[c]
+		for j in range(0, l.size(), 4): if Geometry2D.segment_intersects_segment(a, b, Vector2(l[j], l[j + 1]), Vector2(l[j + 2], l[j + 3])) != null: return true
+	return false
 
 func _streife_darf(r: Dictionary) -> bool:
 	if not STREIFE.has(str(r.k)) or r.get("pr"): return false

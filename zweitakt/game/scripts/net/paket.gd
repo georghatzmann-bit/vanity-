@@ -2,7 +2,7 @@ extends RefCounted
 ## PAKETE und ihre PRUEFUNG. Alles, was aus dem Netz kommt, geht hier durch: falsche Laenge, falscher Typ oder unmoegliche Werte = weg damit.
 ##   packe(st, extra, zeit_ms) -> 68 Byte (zeit = Physik-Uhr des Absenders, net.gd) · entpacke(b) -> {} oder {id, zeit, st-Felder ...} · fuelle(st, a, b, x) mischt zwei Pakete in einen BikeState
 ##   text(d) -> Bytes · lies_text(b) -> {} oder Dictionary · name_(t) · satz(t) · cfg(d) -> gueltige Moped-Konfiguration (unbekannte Teile = Serie)
-const PROTO := 4                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde)
+const PROTO := 5                                 ## hochzaehlen, sobald sich hier etwas aendert (4 = Regeln der Runde, 5 = gemeinsame Streifenwagen)
 const T_TEXT := 1
 const T_ZUSTAND := 2
 const LANG := 68

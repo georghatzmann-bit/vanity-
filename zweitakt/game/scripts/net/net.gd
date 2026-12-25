@@ -7,11 +7,12 @@ extends Node
 ##   signal player_joined(nr) · player_left(nr) · chat_neu(nr, text) · geaendert · regeln_da(aenderungen)      Meldungen: Events.net_status(text, ok)
 ## Aufbau: rohes ENet (kein RPC). Zustand 30-mal je Sekunde als 68-Byte-Paket (paket.gd), alles andere als kurze JSON-Nachricht. Der Gastgeber prueft alles und leitet weiter.
 ## REGELN (regeln.gd): Der Gastgeber bestimmt. Sie kommen mit der Begruessung und bei jeder Aenderung, gelten ueber Game.runden_regeln und sind beim Verlassen wieder weg. Von Mitspielern nimmt niemand Regeln an.
-## Uhrzeit und Wetter gibt der Gastgeber vor. Die Autos und die Streife selbst faehrt jeder Rechner fuer sich, gleich ist nur, wie viel und wie streng.
+## Uhrzeit und Wetter gibt der Gastgeber vor. Die Autos faehrt jeder Rechner fuer sich, gleich ist nur, wie viel. Die Streifenwagen sehen alle gleich (life/police_teilen.gd).
 signal player_joined(nr: int)
 signal player_left(nr: int)
 signal chat_neu(nr: int, text: String)
 signal geaendert
+signal polizei_da(nr: int, d: Dictionary)      ## Streifenwagen (life/police_teilen.gd)
 signal regeln_da(aenderungen: Array)          ## [[Titel, Wert], ...]; leer = gerade beigetreten
 const Code := preload("res://scripts/net/code.gd")
 const Paket := preload("res://scripts/net/paket.gd")
@@ -192,6 +193,9 @@ func _roh(p: int, b: PackedByteArray, sicher: bool) -> void:
 	var q := _peer.get_peer(p) if p == 1 or _da.has(p) else null; if q == null or q.get_state() != ENetPacketPeer.STATE_CONNECTED: return
 	_peer.set_target_peer(p); _peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if sicher else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED; _peer.put_packet(b); bilanz.raus += 1; bilanz.bytes_raus += b.size()
 func an_alle(d: Dictionary, sicher := true, ausser := 0) -> void: var b := Paket.text(d); for p: int in _nr: if p != ausser: _roh(p, b, sicher)
+func polizei(d: Dictionary, sicher := false) -> void:
+	if online and gastgeber: an_alle(d, sicher)
+	elif online: _an(1, d, sicher)
 func _raus(p: int, grund: String, sperren := false) -> void:                  ## hoeflich ablehnen, dann trennen
 	if _raus_.has(p): return
 	if sperren: _bann[_peer.get_peer(p).get_remote_address()] = Time.get_ticks_msec() + 60000; bilanz.muell += 1
@@ -251,6 +255,7 @@ func _vom_spieler(p: int, d: Dictionary) -> void:
 			var jetzt := Time.get_ticks_msec(); if jetzt - int(players[nr].get("cfg_t", -9999)) < 900: return
 			players[nr].cfg_t = jetzt; var c := _darf(Paket.cfg(d.get("cfg"), Game)); _cfg_von(nr, c); an_alle({t = "cfg", nr = nr, cfg = Paket.cfg_raus(c)}, true, p)
 		"wert": modus.wert(nr, d)
+		"pol": polizei_da.emit(nr, d)
 		_: _muell(p)
 func _vom_gastgeber(d: Dictionary) -> void:
 	var nr := int(Paket.zahl(d, "nr", 0, MAX, 0))
@@ -266,6 +271,7 @@ func _vom_gastgeber(d: Dictionary) -> void:
 		"pings": if online and d.get("p") is Dictionary: for i: int in players: players[i].ping = int(Paket.zahl(d.p, str(i), 0, 9999, 0))
 		"modus": if online: modus.an(d)
 		"regeln": if online: _regeln_an(d)
+		"pol": if online: polizei_da.emit(1, d)
 
 # ------------------------------------------------------------------ Spieler
 func _name() -> String: return Paket.name_(Game.settings.get("name", ""))

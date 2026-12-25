@@ -70,17 +70,17 @@ func _jagd(n: int, koennen: String, moped: String) -> void:
 			if pol.sieht: ges += 1
 			if schritt % 12 == 0: _pruefe(z, m, still, alt, t)
 			z.sicht_max = maxf(z.sicht_max, pol.ausser_sicht)
-			if a.has("spur") and schritt % 30 == 0:
+			if a.has("spur") and schritt % int(a.get("spurtakt", 30)) == 0 and t > float(a.get("von", 0.0)) and t < float(a.get("bis", 9999.0)):
 				for w: Node in pol.wagen:
-					if w.nr != int(a.spur) or not w.sonder: continue
+					if not str(w.nr) in str(a.spur).split(",") or not w.sonder: continue
 					var ro: Dictionary = pol.jagd.rolle.get(w.nr, {}) if pol.get("jagd") else {}
-					print("       #%d %.1f s %s %s v %.1f soll %.1f s %.0f rest %.0f wendet %d(%.1f) rueck %.1f fest %.1f luft %.1f %s tmax %.0f ueber %d vz %.1f/%.1f sicht %s ziel %s %s %s" % [w.nr, t, ro.get("r", "?"), w.mitte().round(), w.v, w._wunsch, w.s, w.rest(), w.wendet, w._w_t, w.rueck, w.fest, w.luft, w.hindernis.name if w.hindernis is Node else ("Auto" if w.hindernis else "-"), w.tempo_max, w.ueber, w.versatz, w._vz, w.get_meta("sieht"), "%.0f m" % w.mitte().distance_to(ro.ort) if ro.has("n") else "-", "ganz" if ro.get("ganz", false) else "", "quer" if w.steht_quer else ""])
+					print("       #%d %.1f s %s %s v %.1f soll %.1f s %.0f rest %.0f wendet %d(%.1f) rueck %.1f fest %.1f luft %.1f %s tmax %.0f ueber %d vz %.1f/%.1f sicht %s ziel %s %s %s  Moped %.0f km/h vor %.1f re %.1f folge %s pause %.1f breite %.1f" % [w.nr, t, ro.get("r", "?"), w.mitte().round(), w.v, w._wunsch, w.s, w.rest(), w.wendet, w._w_t, w.rueck, w.fest, w.luft, w.hindernis.name if w.hindernis is Node else ("Auto" if w.hindernis else "-"), w.tempo_max, w.ueber, w.versatz, w._vz, w.get_meta("sieht"), "%.0f m" % w.mitte().distance_to(ro.ort) if ro.has("n") else "-", "ganz" if ro.get("ganz", false) else "", "quer" if w.steht_quer else "", b.linear_velocity.length() * 3.6, (m - w.mitte()).dot(w.h), (m - w.mitte()).dot(Vector2(-w.h.y, w.h.x)), ("vorbei" if w.folge.get("vorbei", false) else "ja") if not w.folge.is_empty() else "-", w._ue_pause, w._breite(w.s) if w.linie else 0.0])
 			if a.has("laut") and schritt % 120 == 0: print("     %5.0f s  St %d %s  %s %.0f km/h  aussen %.0f  Mensch hinter %.0f ruhig %.0f %s | %s" % [t, pol.stufe, pol.zustand, m.round(), b.linear_velocity.length() * 3.6, pol.ausser_sicht, f.hinter, f.ruhig, "Versteck" if f.versteckt > 0 else "", ", ".join(pol.wagen.filter(func(w): return w.sonder).map(func(w): return "%d %s %.0f m %.0f km/h%s" % [w.nr, str(w.get_meta("rolle", "")), m.distance_to(w.mitte()), w.v * 3.6, " fest%.0f" % w.fest if w.fest > 1.0 else ""]))]); if a.laut == "2": print("            ", f.info())
 		if pol.phase == 4: z.ende = "kontrolle"; break
 		if pol.phase == 0: z.ende = "entkommen" if los >= 0.0 else "abgebrochen"; break
 	f.loslassen(); z.dauer = t - maxf(los, 0.0); z.abstand /= maxi(ab_n, 1); z.gesehen = 100.0 * ges / maxi(ab_n, 1); z.wende = f.gewendet; z.klemmt = f.klemmt; z.versteckt = 1 if f.versteckt != 0.0 else 0; z.kmh = z.weg / maxf(t, 1.0) * 3.6; _zeiten(z); z.wo = str(letzt.round())
 	zeilen.append(z)
-	if a.has("laut") and pol.get("jagd"): print("     ZAHL ", pol.jagd.get("zahl"), " ", pol.wagen.map(func(w: Node) -> String: return "%d: %s %s" % [w.nr, str(w.zaehler), str(w.get("gruende"))]))
+	if a.has("laut") and pol.get("jagd"): print("     ZAHL ", pol.jagd.get("zahl"), " ", pol.wagen.map(func(w: Node) -> String: return "%d: %s" % [w.nr, str(w.zaehler)]))
 	print("  %3d %-9s %-10s %-10s %4.0f s  St %d %s  Abstand %3.0f m  gesehen %3.0f %%  max. ausser Sicht %2.0f s  %2.0f km/h  Stuerze %d Wenden %d eng %d klemmt %d | haengt %.0f s Haus %d Auto %d Sprung %d | %3.0f us (99 %% unter %.1f ms) %s %s%s" % [n, koennen, moped, z.ende, z.dauer, z.stufe, z.stufen, z.abstand, z.gesehen, z.sicht_max, z.kmh, z.stuerze, z.wende, f.enge, f.klemmt, z.haengt, z.haus, z.auto, z.sprung, z.us, z.us_max / 1000.0, z.wo, z.hw if z.haus else "", z.aw if z.auto else ""])
 	if a.has("aus"): var fo := FileAccess.open(str(a.aus), FileAccess.READ_WRITE if FileAccess.file_exists(str(a.aus)) else FileAccess.WRITE); fo.seek_end(); z.erase("hw"); z.erase("aw"); fo.store_line(JSON.stringify(z)); fo.close()
 	if pol.phase == 4: b.set_input_enabled(true)
@@ -95,16 +95,37 @@ func _pruefe(z: Dictionary, m: Vector2, still: Dictionary, alt: Dictionary, _t: 
 		if w.fern or not w.sonder: alt.erase(w.nr); still.erase(w.nr); continue
 		if alt.has(w.nr) and q.distance_to(alt[w.nr]) > maxf(absf(w.v), 3.0) * 0.2 * 2.2 + 1.5 and (q.distance_to(m) < 160.0 or alt[w.nr].distance_to(m) < 160.0) and (pol._sichtbar(q) or pol._sichtbar(alt[w.nr])): z.sprung += 1; if a.has("laut"): print("     SPRUNG ", w.nr, " ", alt[w.nr].round(), " -> ", q.round())
 		alt[w.nr] = q; var soll: bool = bool(w.get_meta("wartet", false)) or q.distance_to(m) < 14.0
-		if absf(w.v) < 0.4 and not soll: still[w.nr] = float(still.get(w.nr, 0.0)) + 0.2; if float(still[w.nr]) > 6.0: z.haengt += 0.2; if a.has("laut") and int(float(still[w.nr]) * 5) % 25 == 0: print("     HAENGT %d bei %s %s luft %.1f hindernis %s wunsch %.1f rest %.0f wendet %d rueck %.1f" % [w.nr, q.round(), str(w.get_meta("rolle", "")), w.luft, w.hindernis, w._wunsch, w.rest(), w.wendet, w.rueck])
+		if absf(w.v) < 0.4 and not soll: still[w.nr] = float(still.get(w.nr, 0.0)) + 0.2; _steht(w, _t, m, float(still[w.nr])); if float(still[w.nr]) > 6.0: z.haengt += 0.2; if (a.has("laut") or a.has("fall")) and int(float(still[w.nr]) * 5) % 25 == 0: print("     HAENGT %d bei %s %s luft %.1f hindernis %s wunsch %.1f rest %.0f wendet %d rueck %.1f" % [w.nr, q.round(), str(w.get_meta("rolle", "")), w.luft, w.hindernis, w._wunsch, w.rest(), w.wendet, w.rueck])
 		else: still.erase(w.nr)
 		var krad: bool = w.get("krad") == true; (kasten.shape as BoxShape3D).size = Vector3(.40, .9, 1.7) if krad else Vector3(1.45, .9, 4.2)          # die Motorradstreife ist schmal
 		kasten.transform = w.global_transform * Transform3D(Basis(), Vector3(0, 1.0, 0)); kasten.exclude = [w.get_rid()]
+		if a.has("fall"): _merk(w)
 		var tr: Array = root.get_world_3d().direct_space_state.intersect_shape(kasten, 2)
+		if not tr.is_empty() and a.has("fall"): _fall(w, tr[0], _t)
 		if not tr.is_empty(): z.haus += 1; var na := "%s nr %d %s v %d drin %s quer %s %s" % [str((q / 3.0).round() * 3.0), w.nr, str(w.get_meta("rolle", "")), roundi(w.v / 2.0) * 2, str(w._drin(w.p, w.h, w.schwimm)) if w.has_method("_drin") and w.get("_kasten") else "-", str(w.steht_quer), str(tr[0].collider.get_path()).right(40)]; z.hw[na] = int(z.hw.get(na, 0)) + 1
 		var ho: Vector2 = Vector2(-w.global_transform.basis.z.x, -w.global_transform.basis.z.z).normalized()
 		for x: RefCounted in w.umfeld:
 			var c: Vector2 = Vector2(x.p.x, x.p.z) + x.h * (float(x.bug) - float(x.heck)) * 0.5
 			if c.distance_to(q) < 4.5 + (float(x.bug) + float(x.heck)) * 0.5 and absf(x.p.y - w.y) < 2.5 and w._nah(q, ho, 0.85 if krad else 2.1, 0.20 if krad else 0.72, c, x.h, (float(x.bug) + float(x.heck)) * 0.5 - 0.1, float(x.breit) * 0.5 - 0.1): z.auto += 1; var na2 := "%s nr %d %s v %d weit %s quer %s vers %.1f %s v %.1f" % [str((q / 3.0).round() * 3.0), w.nr, str(w.get_meta("rolle", "")), roundi(w.v / 2.0) * 2, str(w.get("_weit")), str(w.steht_quer), w.versatz, str(x.get("art")), float(x.v) if x.get("v") != null else 0.0]; z.aw[na2] = int(z.aw.get(na2, 0)) + 1; break
+
+## --fall: die letzten Sekunden eines Wagens zeigen, bevor er irgendwo anstoesst
+var _film := {}; var _film_t := {}
+func _merk(w: Node3D) -> void:
+	if not _film.has(w.nr): _film[w.nr] = []
+	var o: Array = _film[w.nr]; var d: float = absf(w._breite(w.s)) if w.linie else 0.0
+	o.append("%s h %s v %.1f soll %.1f s %.0f/%d wendet %d(%.1f) rueck %.1f fest %.1f ueber %d vers %.2f/%.2f breite %.1f krumm %.2f luft %.1f lenk %.2f %s%s%s" % [w.mitte().snappedf(0.1), Vector2(w.h).snappedf(0.01), w.v, w._wunsch, w.s, w.linie.n() if w.linie else 0, w.wendet, w._w_t, w.rueck, w.fest, w.ueber, w.versatz, w._vz, d, w.linie.k[clampi(int(w.s), 0, w.linie.n() - 1)] if w.linie else 0.0, w.luft, w.lenk, str(w.get_meta("rolle", "")), " quer" if not w.quer.is_empty() else "", " steht_quer" if w.steht_quer else ""])
+	if o.size() > 14: o.pop_front()
+func _steht(w: Node3D, t: float, m: Vector2, seit: float) -> void:
+	if not a.has("fall") or absf(seit - 5.0) > 0.05: return
+	var hi: Object = w.hindernis; var was := "-" if hi == null else str((hi as Node).get_path()).right(40) if hi is Node else "Auto v %.1f art %s" % [hi.v, hi.get("art")]; var ro: Dictionary = pol.jagd.rolle.get(w.nr, {})
+	print("     STEHT #%d t %.0f  Phase %d Moped %.0f m weg %s folge %s  tempo_max %.0f  Hindernis %s  Ziel %s ganz %s bis %s steckt %s" % [w.nr, t, pol.phase, m.distance_to(w.mitte()), "kehrt " + str(snappedf(float(ro.kehrt) - pol.jagd._t, 0.1)) if ro.has("kehrt") else "", str(w.folge.keys()), w.tempo_max, was, ro.get("ort", "-"), ro.get("ganz", "-"), ro.get("bis", "-"), w._steckt()])
+	for z: String in _film.get(w.nr, []): print("          ", z)
+func _fall(w: Node3D, tr: Dictionary, t: float) -> void:
+	if t - float(_film_t.get(w.nr, -99.0)) < 3.0: _film_t[w.nr] = t; return
+	_film_t[w.nr] = t; var rid: RID = tr.rid; var sh := PhysicsServer3D.body_get_shape(rid, tr.shape); var ty := PhysicsServer3D.shape_get_type(sh); var x: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM) * PhysicsServer3D.body_get_shape_transform(rid, tr.shape)
+	print("     FALL #%d t %.0f  an %s Form %d %s bei %s hoch %.2f (Wagen y %.2f)" % [w.nr, t, str(tr.collider.get_path()).right(46), ty, str(PhysicsServer3D.shape_get_data(sh)).left(60) if ty != 7 and ty != 8 else "Netz", Vector2(x.origin.x, x.origin.z).snappedf(0.1), x.origin.y - w.y, w.y])
+	for z: String in _film[w.nr]: print("          ", z)
+	if w.linie: print("          Linie ", range(maxi(0, int(w.s) - 6), mini(w.linie.n(), int(w.s) + 14), 2).map(func(i): return Vector2(w.linie.p[i]).snappedf(0.1)))
 
 ## Rechenzeit je Bild: Auf dem vollen Messrechner nimmt das Betriebssystem den Prozess mitten im Takt weg (Pausen ab 3 ms). Die zaehlen nicht mit, stehen aber als Anteil dabei
 var messung := PackedFloat32Array()
