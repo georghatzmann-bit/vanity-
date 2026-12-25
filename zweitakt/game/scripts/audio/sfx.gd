@@ -178,8 +178,10 @@ func probe(k: String) -> void:
 	if _probe_k == k and _probe.playing: return
 	var s: AudioStream = null; var db := 0.0; var ton := 1.0
 	if n == "motor":                                                         # der eigene Auspuff bei etwa 5000 Umdrehungen
-		var satz: Array = _motor._bank.get(_motor._namen(Game.config())[0], []) if not Game.state.is_empty() else []
-		if satz.size() > 5: s = satz[4]; ton = 5000.0 / 750.0; db = -5.0
+		var na: Array = _motor._namen(Game.config()) if not Game.state.is_empty() else []; var satz: Array = _motor._bank.get(na[0], []) if not na.is_empty() else []
+		if na.is_empty() and not Game.state.is_empty():                       # E Ride: das Surren statt eines Auspuffs
+			var e: GDScript = load("res://scripts/audio/elektro_audio.gd"); s = (e._satz as Dictionary).get("surren"); ton = 2.0; db = -8.0; if s == null: e.vorladen(); play("kick"); return
+		elif satz.size() > 5: s = satz[4]; ton = 5000.0 / 750.0; db = -5.0
 		else: _motor.vorladen(Game.config()); play("kick"); return
 	else: s = stream(n); db = float(def(n)[0]) - 2.0; if k == "vol_umgebung": play("amsel", null, -8.0)
 	if s == null: return
@@ -188,7 +190,7 @@ func probe(k: String) -> void:
 func _raum_klar(sek: float) -> void: (load("res://scripts/audio/raum.gd") as GDScript).klar_bis = Time.get_ticks_msec() + int(sek * 1000.0)
 func _probe_lauf() -> void:
 	var rest := (_probe_bis - Time.get_ticks_msec()) * .001; if rest <= -.02: _probe.stop(); _probe_k = ""; return
-	_probe.volume_db = _probe_db + linear_to_db(clampf(rest / .35, .001, 1.0)); if _probe_k in ["vol_engine", "vol_master"]: _probe.pitch_scale = lerpf(_probe.pitch_scale, (5000.0 + 1500.0 * sin(Time.get_ticks_msec() * .004)) / 750.0, .2)
+	_probe.volume_db = _probe_db + linear_to_db(clampf(rest / .35, .001, 1.0)); if _probe_k in ["vol_engine", "vol_master"] and _probe.pitch_scale > 3.0: _probe.pitch_scale = lerpf(_probe.pitch_scale, (5000.0 + 1500.0 * sin(Time.get_ticks_msec() * .004)) / 750.0, .2)
 
 ## Einmal abspielen. pos = Vector3 oder null (ohne Ort). vol in dB, pitch als Faktor.
 func play(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:

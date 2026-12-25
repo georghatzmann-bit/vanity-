@@ -154,6 +154,7 @@ func _planen(dt: float) -> void:
 	vz = minf(vz, _querverkehr(i, ab))
 	_t_seh -= dt
 	if _t_seh <= 0.0: _t_seh = 0.066; _schauen(i, maxf(weit + 4.0, 9.0), frei)
+	if not is_instance_valid(hindernis): hindernis = null                      # Moped oder Auto kann seit dem letzten Hinsehen geloescht sein
 	if luft < 90.0:
 		var hv := _tempo_von(hindernis)
 		vz = minf(vz, sqrt(maxf(0.0, hv * absf(hv) + 2.0 * ab * 0.75 * maxf(0.0, luft - 2.2 - maxf(0.0, hv) * 0.5))))

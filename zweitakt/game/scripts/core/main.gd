@@ -207,6 +207,7 @@ func _begin(fresh: bool) -> void:
 	_km_from = Vector3.ZERO; Events.time_changed.emit(float(Game.state.hour)); Events.weather_changed.emit(str(Game.state.weather)); Events.money_changed.emit(int(Game.state.money), 0)
 	_himmel_sofort()
 	if ui: ui.start_game()
+	if cam: cam.cam.make_current(); Game.camera = cam.cam; if cam.has_method("schnitt"): cam.schnitt()          # die Startwahl gibt beim Schliessen die Kamera vom Menuefilm zurueck
 	if fresh and mod.get("missions") and mod.missions.has_method("start_story"): mod.missions.start_story()
 	Game.save(); _busy = false
 

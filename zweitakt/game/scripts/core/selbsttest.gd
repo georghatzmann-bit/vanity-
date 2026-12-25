@@ -41,6 +41,7 @@ func _los() -> void:
 	_pruefe("Neues Spiel startet", await _bis(func() -> bool: return ui.im_spiel and is_instance_valid(Game.player), 60.0)); await _warte(2.0); await _bild("1_start")
 	if main.mod.get("missions"): main.mod.missions.abort()                    # freie Fahrt
 	await _warte(1.0); if mo != "": _pruefe("Es ist das gewaehlte", Game.state.current == mo and Game.state.start.moped == mo and str(Game.player.cfg.bike) == mo, str(Game.state.current))
+	var ka := get_viewport().get_camera_3d(); _pruefe("Kamera ist beim Moped", ka != null and main.cam != null and ka == main.cam.cam and Game.camera == ka and ka.global_position.distance_to(Game.player.global_position) < 15.0, "%s, %.1f m" % [ka.get_path() if ka else NodePath(), ka.global_position.distance_to(Game.player.global_position) if ka else -1.0])
 	_pruefe("Moped steht", is_instance_valid(Game.player) and not Game.player.st.crashed); _alt = Game.player.global_position; _faehrt = true; _weiter()
 	var ende := Time.get_ticks_msec() + int(sek * 1000.0); var t := 0
 	while Time.get_ticks_msec() < ende:

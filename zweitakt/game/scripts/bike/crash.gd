@@ -100,7 +100,7 @@ func _platz_frei(b: RigidBody3D, pos: Vector3, yaw: float) -> bool:
 func shake(b: Node, a: float) -> void:
 	if not mine(b): return
 	var c: Variant = b._game("camera")
-	if c is Node and is_instance_valid(c):
+	if is_instance_valid(c) and c is Node:
 		for n in [c, c.get_parent()]: if n and n.has_method("shake"): n.shake(a); return
 
 # --- je Physik-Takt -----------------------------------------------------------------------------------------------------
