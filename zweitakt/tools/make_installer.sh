@@ -26,5 +26,5 @@ P() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi
 "$DOTNET" build "$(P "$WURZEL/installer/setup/ZweitaktSetup.csproj")" -c Release --no-incremental -v q -clp:NoSummary "-p:Version=$VERSION"
 mkdir -p "$(dirname "$AUS")"; cp -f "$WURZEL/installer/setup/bin/Release/net48/ZWEITAKT-Launcher.exe" "$AUS"
 "$PY" -c 'import sys; b=[open(p,"rb").read() for p in sys.argv[1:]]; sys.exit(b[0] not in b[1])' "$ANGABEN" "$AUS" || { echo "FEHLER: Die Angaben aus paket.json stecken nicht im Launcher." >&2; exit 1; }
-G=$(wc -c < "$AUS"); [ "$G" -le 4000000 ] || { echo "FEHLER: Der Launcher ist mit $((G / 1000)) KB zu gross (hoechstens 3000 KB)." >&2; exit 1; }
+G=$(wc -c < "$AUS"); [ "$G" -le 3000000 ] || { echo "FEHLER: Der Launcher ist mit $((G / 1000)) KB zu gross (hoechstens 3000 KB)." >&2; exit 1; }
 echo "fertig: $AUS, Version $VERSION, $((G / 1000)) KB"
