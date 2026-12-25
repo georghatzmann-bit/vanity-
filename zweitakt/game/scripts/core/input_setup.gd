@@ -89,6 +89,6 @@ static func belegt(action: String, joypad := false) -> String:
 		elif s.begins_with("key:"):
 			var k := OS.find_keycode_from_string(v); var d := k
 			if DisplayServer.get_name() != "headless": d = DisplayServer.keyboard_get_keycode_from_physical(k)
-			return {"Shift": "Umschalt", "Ctrl": "Strg", "Space": "Leertaste", "Escape": "Esc", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(v, OS.get_keycode_string(d if d != KEY_NONE else k))
+			return {"Ctrl": "Strg", "Space": "Leertaste", "Escape": "Esc", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(v, OS.get_keycode_string(d if d != KEY_NONE else k))
 		elif s.begins_with("mouse:"): return "Maus " + v
 	return "–"

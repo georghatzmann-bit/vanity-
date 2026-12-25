@@ -256,7 +256,7 @@ func t_echt() -> void:
 	taste("gas", true); await warte(1.6); taste("gas", false); ok("Gas im Leerlauf: Hinweis, Moped steht", rufe().size() == 1 and str(rufe()[0][1]) == "Leerlauf" and kmh() < 1.5, "%s %.1f km/h" % [rufe(), kmh()]); game.settings.kupplung_echt = false
 	# Kupplung nur am Pad belegt: im Hinweis steht der Pad-Knopf, nie ein Strich
 	var Eingabe: GDScript = load("res://scripts/core/input_setup.gd"); game.settings.keys = {kupplung = ["joy:9"]}; Eingabe.setup(); var n: String = Eingabe.label("kupplung"); var leer: String = Eingabe.belegt("kupplung"); game.settings.keys = {}; Eingabe.setup()
-	ok("Hinweis nennt immer eine Taste", n == "LB" and leer == "–" and Eingabe.label("kupplung") == "Umschalt" and Eingabe.label("gewicht_hinten") == "Strg" and Eingabe.label("gewicht_vorn") == "C", "%s / %s" % [n, leer])
+	ok("Hinweis nennt immer eine Taste", n == "LB" and leer == "–" and Eingabe.label("kupplung") == "Shift" and Eingabe.label("gewicht_hinten") == "Strg" and Eingabe.label("gewicht_vorn") == "C", "%s / %s" % [n, leer])
 func crash_frei() -> void: b.drive = {gas = 0.0}; game.player = b
 
 ## Dyno sagt dasselbe wie die Fahrphysik: 0 nur Kupplung, 1 Gas + Gewicht, 2 Gas allein

@@ -141,7 +141,7 @@ class Kurve extends Control:
 		if k.is_empty(): return
 		var g: Vector3 = k[0]; for q: Vector3 in k: if q[1 + f] > g[1 + f]: g = q
 		var p := Vector2(r.position.x + r.size.x * g.x / _dmax, r.end.y - r.size.y * g[1 + f] / mx)
-		if vorn: draw_circle(p, 6.5, Stil.GRUND, true, -1, true); draw_circle(p, 4.5, Stil.AKZENT, true, -1, true); var t := "%s %s" % [Stil.komma(g[1 + f]), "PS" if f == 0 else "Nm"]; var tb := Z.breite(t, Stil.zahl_fett(), 21); Z.schreibe(self, t, Vector2(clampf(p.x, r.position.x + tb * .5 + 40, r.end.x - tb * .5), maxf(p.y - 13, r.position.y + 14)), Stil.zahl_fett(), 21, Stil.TEXT, 1)
+		if vorn: draw_circle(p, 6.5, Stil.GRUND, true, -1, true); draw_circle(p, 4.5, Stil.AKZENT, true, -1, true); var t := "%s %s" % [Stil.komma(g[1 + f]), "PS" if f == 0 else "Nm"]; var tb := Z.breite(t, Stil.zahl_fett(), 21); Z.schreibe(self, t, Vector2(clampf(p.x, r.position.x + tb * .5 + 28 + Z.breite("Kraft (PS)" if f == 0 else "Zug (Nm)", Stil.kopf(), 20), r.end.x - tb * .5), maxf(p.y - 13, r.position.y + 14)), Stil.zahl_fett(), 21, Stil.TEXT, 1)
 
 # ------------------------------------------------------------------ Kleinteile
 class Farbfeld extends "res://scripts/ui/bausteine.gd".Druck:
@@ -212,7 +212,7 @@ class Teilkarte extends PanelContainer:
 	func _init(id_: String, breite_: float, eng := false) -> void:
 		id = id_; schluessel = "t:" + id_; breite = breite_ - 36.0; kompakt = eng; mouse_filter = Control.MOUSE_FILTER_PASS; size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_theme_stylebox_override("panel", Stil.leer(18, 13, 18, 14))
 		_v = B.spalte(8); _v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if eng: var r := B.reihe(14); add_child(r); r.add_child(_v); _v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _rechts = B.spalte(0); _rechts.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(_rechts); breite -= 236.0
+		if eng: var r := B.reihe(14); add_child(r); r.add_child(_v); _v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _rechts = B.spalte(0); _rechts.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(_rechts); breite -= 256.0
 		else: add_child(_v)
 		mouse_entered.connect(func() -> void: gezeigt.emit()); resized.connect(queue_redraw)
 	func kopf(name_: String, satz: String, marke := "", farbe := Color.WHITE, dran_ := false) -> void:
@@ -225,7 +225,7 @@ class Teilkarte extends PanelContainer:
 		if symbol == "": var l := Stil.label(text, "hinweis", farbe, true); l.custom_minimum_size.x = breite; _v.add_child(l); return
 		var p := B.reihe(10); var s := Sym.rect(symbol, 20, farbe); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; p.add_child(s); var t := Stil.label(text, "leise", farbe, true); t.custom_minimum_size.x = breite - 32.0; p.add_child(t); _v.add_child(p)
 	func _knopf(t: String, art: String, sym: String, preis: String, tu: Callable) -> B.Knopf:
-		var k := B.Knopf.new(t, art, sym); k.preis = preis; k.hoehe = 48.0; k.messen(); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if kompakt: k.custom_minimum_size.x = 236.0
+		var k := B.Knopf.new(t, art, sym); k.preis = preis; k.hoehe = 48.0; k.messen(); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if kompakt: k.custom_minimum_size.x = 256.0
 		k.set_meta("teil", id)
 		if tu.is_valid(): k.pressed.connect(tu)
 		k.focus_entered.connect(func() -> void: _hell = true; queue_redraw(); gezeigt.emit()); k.focus_exited.connect(func() -> void: _hell = false; queue_redraw()); (_rechts if kompakt else _v).add_child(k); return k

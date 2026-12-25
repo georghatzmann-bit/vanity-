@@ -88,7 +88,7 @@ static func hebt(cfg: Dictionary) -> float:
 	return Motor.hebt_gefuehlt(p, Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, y, z), y, z)
 static func wheelie_stufe(cfg: Dictionary) -> int: var x := hebt(cfg); return 1 if Motor.params(cfg).antrieb == "elektro" else 2 if x >= Motor.GAS_REICHT else (1 if x >= Motor.GEWICHT_REICHT else 0)
 static func wheelie_art(cfg: Dictionary) -> String:
-	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Umschalt antippen, dann Gas"
+	if Motor.params(cfg).antrieb == "elektro": return "Wheelie: Shift antippen, dann Gas"
 	if float(Motor.params(cfg).schnalz) <= 0.0: return "Wheelie: gedrosselt geht keiner"
 	var x := hebt(cfg); return "Wheelie: nur ein Hopser mit Kupplung" if x < 0.41 else ("Wheelie: kurz, mit Kupplung" if x < 0.60 else ("Wheelie: hält, mit Kupplung" if x < Motor.GAS_REICHT else "Wheelie: Gas reicht"))
 

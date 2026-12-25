@@ -16,7 +16,7 @@ const WER_NAME := {toni = "Toni", jessi = "Jessi", olaf = "Olaf"}
 const LINKS := 348.0; const RECHTS := 604.0
 ## [Schluessel, Name, Einheit, Nachkommastellen, 1 = mehr ist besser / -1 = weniger, voller Balken, kleinster Unterschied, der zaehlt]
 const WERTE := [["ps", "Kraft", "PS", 1, 1, 24.0, .05], ["vmax", "Spitze", "km/h", 0, 1, 150.0, .5], ["t50", "0 auf 50 km/h", "s", 1, -1, 16.0, .05], ["bremsweg50", "Bremsweg aus 50", "m", 1, -1, 24.0, .05], ["gewicht", "Gewicht", "kg", 1, -1, 110.0, .05]]
-const BALKEN := {motor = ["Kraft", "Spitze", "Wheelie"], raeder = ["Halt", "Bremse", "Wiese"], fahrwerk = ["Ruhe", "Wiese", "Wheelie"]}
+const BALKEN := {motor = ["Kraft", "Spitze", "Wheelie"], raeder = ["Halt", "Bremsweg", "Wiese"], fahrwerk = ["Ruhe", "Wiese", "Wheelie"]}
 const BALKEN_SLOT := {reifen = "raeder", felgen = "raeder", bremsen = "raeder", gabel = "fahrwerk", daempfer = "fahrwerk"}
 ## Serienfarben aus der Simson-Zeit und passende dazu
 const FARBEN := [["#7a1f1c", "Kirschrot"], ["#b3231c", "Flammrot"], ["#c75a1c", "Orange"], ["#e2a72c", "Rapsgelb"], ["#efe9da", "Pastellweiß"], ["#f4f5f6", "Reinweiß"], ["#2f6b3c", "Billardgrün"], ["#1d4a33", "Tannengrün"], ["#5d6b3a", "Olivgrün"], ["#9fb98a", "Lindgrün"], ["#2f8f86", "Türkis"], ["#8fb7c9", "Pastellblau"],
@@ -140,8 +140,9 @@ func _process(dt: float) -> void:
 func _melde(t: String, ton := "") -> void: _text.text = t; _text.modulate.a = 1.0; _mt = 5.0; if ton != "": Stil.ton(ton)
 func _wechsel(i: int) -> void: klicks += 1; teil = ""; _vor.clear(); _lauf_ende(); _zeige_echt(); _seite(_seiten[i])
 func _alles_neu() -> void: _stats.clear(); _zeige_echt(); _seite(seite)
-func _zeige_echt() -> void: if raum and _vorschau != "": _vorschau = ""; raum.moped(_bike(), _cfg_vor())
-func _raum_neu() -> void: _vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor())
+func _zeige_echt() -> void: if raum and _vorschau != "": _vorschau_text_weg(); _vorschau = ""; raum.moped(_bike(), _cfg_vor())
+func _vorschau_text_weg() -> void: if _text.text.begins_with("Vorschau: "): _text.text = ""
+func _raum_neu() -> void: _vorschau_text_weg(); _vorschau = ""; if raum: raum.moped(_bike(), _cfg_vor())
 func _versatz() -> Vector2: return Vector2(-.30, .02) if seite == "Prüfstand" else Vector2(-.30, .02) if seite == "Reparieren" else Vector2(-.148, .02)
 func _seite(n: String, merke := "") -> void:
 	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null; var war := fo == null or is_ancestor_of(fo) or not fo.is_inside_tree(); seite = n; _kurve = null; if raum and raum._id == "": _raum_neu()
@@ -291,8 +292,9 @@ static func _balkenwert(n: String, s: Dictionary) -> Array:
 	match n:
 		"Kraft": return [sqrt(float(s.ps) / 50.0), Stil.komma(s.ps) + " PS"]
 		"Spitze": return [float(s.vmax) / 170.0, "%d km/h" % roundi(s.vmax)]
+		"Bremsweg": return [clampf((21.0 - float(s.bremsweg50)) / 13.0, .04, 1.0), Stil.komma(s.bremsweg50) + " m"]      # aus 50. Prozent zeigten nur den Reifen: jede Bremse der E Ride sah gleich aus
 		"Wheelie": var w := clampf(float(s.hebt) / Mot.GAS_REICHT, 0.0, 1.0); return [w, "%d %%" % floori(w * 100.0)]
-	var q := clampf(float({Halt = s.grip_n, Bremse = s.bremse_n, Wiese = s.gelaende_n, Ruhe = s.fahrwerk_n}.get(n, 0.0)), 0.0, 1.0); return [q, "%d %%" % roundi(q * 100.0)]
+	var q := clampf(float({Halt = s.grip_n, Wiese = s.gelaende_n, Ruhe = s.fahrwerk_n}.get(n, 0.0)), 0.0, 1.0); return [q, "%d %%" % roundi(q * 100.0)]
 func _teil_an(id: String, k: Control = null) -> void:
 	if k and not _maus: _sichtbar.call_deferred(k)
 	if teil == id: return
@@ -543,7 +545,7 @@ func _reparieren(l: Array) -> void:
 	_melde(("%s ist wieder in Ordnung." % l[0].name if l.size() == 1 else "Alles wieder in Ordnung.") if gut else "Nicht alles ging. Reicht dein Geld?", "kasse" if preis > 0 else ""); _seite("Reparieren")
 
 # ------------------------------------------------------------------ PRUEFSTAND
-static func _wheelie(c: Dictionary) -> String: return Dyno.wheelie_art(c).replace("Umschalt", load("res://scripts/core/input_setup.gd").label("kupplung")) + "."
+static func _wheelie(c: Dictionary) -> String: return Dyno.wheelie_art(c).replace("Shift", load("res://scripts/core/input_setup.gd").label("kupplung")) + "."
 func _pruefstand() -> void:
 	_titel_links("Prüfstand", "So stark ist dein Moped."); _r.custom_minimum_size.x = 780.0 if size.x > 1500 else 660.0; var c := _cfg(); var st := _stat(c); var alt := _gegen_cfg(); var se := _stat(alt)
 	for k: Array in WERTE:

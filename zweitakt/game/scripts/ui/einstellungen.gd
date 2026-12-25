@@ -175,7 +175,7 @@ class Belegung extends B.Druck:
 		var q: String = t[i]; var v := q.get_slice(":", 1); if q.begins_with("joy"): return str(Eingabe.JOY.get(int(v), "Knopf " + v))
 		if q.begins_with("axis"): return str(Eingabe.AXIS.get(v, "Achse " + v))
 		if q.begins_with("mouse"): return "Maus " + v
-		return {"Shift": "Umschalt", "Ctrl": "Strg", "Space": "Leertaste", "Escape": "Esc", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(v, OS.get_keycode_string(_lage(OS.find_keycode_from_string(v))))
+		return {"Ctrl": "Strg", "Space": "Leertaste", "Escape": "Esc", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(v, OS.get_keycode_string(_lage(OS.find_keycode_from_string(v))))
 	static func _lage(k: Key) -> Key: var d := DisplayServer.keyboard_get_keycode_from_physical(k) if DisplayServer.get_name() != "headless" else k; return d if d != KEY_NONE else k
 	func _draw() -> void:
 		var e := weich(); draw_style_box(Stil.box(Stil.AKZENT if wartet else Color(0, 0, 0, .28).lerp(Color(1, 1, 1, .14), e), 7, Color(1, 1, 1, .09)), Rect2(Vector2.ZERO, size)); if e > .01 and not wartet: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, e), 7, 2), Rect2(Vector2.ZERO, size))
@@ -186,7 +186,7 @@ func _anleitung(r: Node, t: String, l: Array) -> void:
 func _steuerung() -> void:
 	var o := B.reihe(12); _liste.add_child(o); _anleitung(o, "So geht ein Wheelie", [["kupplung", "Antippen: Wheelie-Modus an"], ["gas", "Hebt das Vorderrad"], ["bremse", "Antippen, wenn es zu steil wird"], ["", "Oben hältst du es mit Gas und Loslassen im Wechsel. Noch einmal die erste Taste: wieder runter."]] if Game.elektrisch(str(Game.state.get("current", ""))) else [["kupplung", "Halten"], ["gas", "Dazu Vollgas"], ["", "Dann die erste Taste loslassen: Das Vorderrad kommt hoch. Oben hältst du es mit Gas und Loslassen im Wechsel, zu steil hilft ein Tipp auf die Bremse. In Serie reicht die Kraft nur für einen Hopser."]]); _anleitung(o, "So geht ein Stoppie", [["kupplung", "Halten, wenn du rollst"], ["bremse", "Dazu bremsen"], ["", "Das Hinterrad kommt hoch. Loslassen setzt es wieder ab."]])
 	if "key:Shift" in Game.settings.keys.get("kupplung", Eingabe.DEFAULT.kupplung) + Game.settings.keys.get("gewicht_hinten", Eingabe.DEFAULT.gewicht_hinten):
-		var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 12); _liste.add_child(f); f.add_child(Stil.label("Fragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Umschalt tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion.", "text", Stil.TEXT2, true))
+		var f := B.Flaeche.new(0, Color(1, 1, 1, .035)); f.linie = Color(0, 0, 0, 0); f.innen_rand(18, 12); _liste.add_child(f); f.add_child(Stil.label("Fragt Windows nach der Einrastfunktion? Das kommt, wenn du oft schnell Shift tippst. Klick auf Nein. Ganz abschalten: Windows-Einstellungen, Barrierefreiheit, Tastatur, Einrastfunktion.", "text", Stil.TEXT2, true))
 	var k := B.reihe(8); k.add_child(B.fuell()); for t: String in ["Taste", "Zweite Taste", "Gamepad"]: var l := Stil.label(t, "klein"); l.custom_minimum_size.x = 150; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; k.add_child(l)
 	_liste.add_child(k)
 	var rest: Array = Eingabe.DEFAULT.keys().filter(func(a: String) -> bool: return not a in WICHTIG and not GRUPPEN.any(func(g: Array) -> bool: return a in g[1]))
