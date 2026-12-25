@@ -115,6 +115,9 @@ func abbrechen() -> void:
 # ------------------------------------------------------------------ Rechnung: so schnell waere dieses Moped wirklich
 static func _kraft(p: Dictionary) -> PackedFloat32Array:                       ## Zugkraft minus Widerstand je 0,5 m/s
 	var o := PackedFloat32Array(); var m := float(p.masse) + 75.0
+	if p.antrieb == "vario":                                                      # Roller: ein Riemen statt Gänge
+		for k in 160: var v := k * .5; o.append((minf(Dyno.Vario.lage(p, v).z, m * 9.81 * .60) - Dyno.resist(p, v, m)) / (m * 1.06))
+		return o
 	for k in 160:
 		var v := k * .5; var f := 0.0
 		for g in p.gaenge:

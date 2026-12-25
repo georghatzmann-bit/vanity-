@@ -1,7 +1,7 @@
 {
   "name": "ZWEITAKT: HEIMSHEIM",
   "exe": "ZweitaktHeimsheim.exe",
-  "launcher": "2.1.0",
+  "launcher": "2.2.0",
   "basis": "https://github.com/georghatzmann-bit/vanity-/releases/download",
   "fest": "zweitakt",
   "zweite": "https://api.github.com/repos/georghatzmann-bit/vanity-/releases/tags",

@@ -161,6 +161,7 @@ func _melde(bike: String) -> void: Game.save(); if bike == str(Game.state.curren
 func moped_kaufen(id: String, farben := {}, preis_ := -1) -> bool:
 	var m: Dictionary = Game.catalog.get("bikes", {}).get(id, {}); if m.is_empty(): return _nein("Das Moped gibt es nicht.")
 	if hat(id): return _nein("Das Moped hast du schon.")
+	if not Game.kaufbar(id): return _nein("Das gibt es nur, wenn du alleine spielst.")
 	var k := preis_ if preis_ >= 0 else int(W.moped_neu(id)); if int(Game.state.money) < k: return _nein("Dir fehlen %d €." % (k - int(Game.state.money)))
 	if k > 0: _buche(-k, str(m.name), "moped")
 	var c: Dictionary = Game.stock_config(id); (c.colors as Dictionary).merge(farben, true); Game.state.bikes[id] = c; if not Game.state.has("owned"): Game.state.owned = {}

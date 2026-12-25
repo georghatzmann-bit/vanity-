@@ -1,5 +1,5 @@
 extends Control
-## Rundinstrument: Zeiger = Tempo, Band aussen = Drehzahl, Mitte = Tempo gross, darueber klein das Hoechsttempo der Fahrt, unten Gang, blauer Bogen = Nitro/Rakete/Duese. aktualisiere(bike, dt)
+## Rundinstrument: Zeiger = Tempo, Band aussen = Drehzahl, Mitte = Tempo gross, darueber klein das Hoechsttempo der Fahrt, unten Gang (Roller: Automatik), blauer Bogen = Nitro/Rakete/Duese. aktualisiere(bike, dt)
 ## Die Zahl kommt von bike/tacho_moped.gd: dieselbe wie am Moped selbst.
 const Stil := preload("res://scripts/ui/stil.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
@@ -7,14 +7,14 @@ const Sym := preload("res://scripts/ui/symbole.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
 const Am_Moped := preload("res://scripts/bike/tacho_moped.gd")
 const PAUSE := 60.0                       ## so lange stehen, dann beginnt eine neue Fahrt (Hoechsttempo faengt neu an)
-var _e := false; var _st: RefCounted              ## E Ride: Prozent und Fahrstufe statt Drehzahl und Gang, Ring = Kraft und Vorspannung
+var _e := false; var _rol := false; var _st: RefCounted              ## E Ride: Prozent und Fahrstufe statt Drehzahl und Gang, Ring = Kraft und Vorspannung
 var skala := 100.0; var kmh := 0.0; var gang := 0; var _dreh := 0.0; var _tempo := 0.0; var _m := ShaderMaterial.new(); var _t := Control.new(); var _rot := .82; var _blink := 0.0; var _cfg := -1; var _extra := ""; var _druck := -1.0; var _automat := true; var _kupp := 0.0; var _hoch := 0.0
 var zahl := 0; var top := 0.0; var _steht := 0.0; var _wer := ""; var _mph := false
 func _init(g := 300.0) -> void:
 	custom_minimum_size = Vector2(g, g); size = custom_minimum_size; mouse_filter = MOUSE_FILTER_IGNORE; var c := ColorRect.new(); c.set_anchors_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE; _m.shader = load("res://shaders/ui_tacho.gdshader"); c.material = _m; add_child(c)
 	_t.set_anchors_preset(PRESET_FULL_RECT); _t.mouse_filter = MOUSE_FILTER_IGNORE; _t.draw.connect(_text); add_child(_t); Events.bike_config_changed.connect(func() -> void: _cfg = -1)
 func _neu(b: Node) -> void:
-	_cfg = 1; _e = bool(b.st.elektro); var c: Dictionary = b.get("cfg") if b.get("cfg") is Dictionary and not b.cfg.is_empty() else Game.config(); _mph = not metrisch(); var wer := str(c.get("bike", "")) + str(_mph); if wer != _wer: _wer = wer; top = 0.0
+	_cfg = 1; _e = bool(b.st.elektro); _rol = bool(b.st.stufenlos); var c: Dictionary = b.get("cfg") if b.get("cfg") is Dictionary and not b.cfg.is_empty() else Game.config(); _mph = not metrisch(); var wer := str(c.get("bike", "")) + str(_mph); if wer != _wer: _wer = wer; top = 0.0
 	skala = Am_Moped.skala(c, 60.0 if _mph else 100.0)          # gleiche Skala wie der Zeigertacho am Moped
 	_m.set_shader_parameter("teile", skala / 20.0); _m.set_shader_parameter("unter", 4.0 if skala <= 160.0 else 2.0); var p := str(c.get("parts", {}).get("extra", "")); _extra = ""
 	for q: Dictionary in Game.catalog.get("parts", []): if q.id == p: _extra = "" if q.get("visual", "ohne") in ["ohne", "stock", "turbo"] else str(q.visual)
@@ -26,7 +26,7 @@ func _lesen(b: Node3D, dt: float) -> void:
 	_steht = _steht + dt if kmh < 1.0 else 0.0; if _steht > PAUSE: top = 0.0
 	if not bool(st.crashed) and not bool(st.airborne): top = maxf(top, float(zahl))
 func aktualisiere(b: Node3D, dt: float) -> void:
-	if _cfg < 0 or _e != bool(b.st.elektro) or _mph == metrisch(): _neu(b)
+	if _cfg < 0 or _e != bool(b.st.elektro) or _rol != bool(b.st.stufenlos) or _mph == metrisch(): _neu(b)
 	_lesen(b, dt)
 	if _e: _elektrisch(b, dt); return
 	var st: Variant = b.st; var k := 1.0 - exp(-dt * 18.0); _tempo = lerpf(_tempo, kmh / skala, k); var mx := maxf(float(st.rpm_max) * 1.04, 1000.0); _dreh = lerpf(_dreh, clampf(float(st.rpm) / mx, 0.0, 1.0), 1.0 - exp(-dt * 26.0)); gang = st.gear; _blink += dt; _automat = bool(st.automatik); _kupp = lerpf(_kupp, clampf(float(st.clutch), 0.0, 1.0), 1.0 - exp(-dt * 30.0)); _hoch = float(st.shift_hint)
@@ -44,6 +44,10 @@ func _akku_text(m: Vector2, s: float) -> void:
 	Z.schreibe(_t, "%d %%" % p, m + Vector2(0, 93 * s), Stil.gross(), int(30 * s), f, 1)
 	if _st.laedt: Z.schreibe(_t, "LÄDT", m + Vector2(0, 110 * s), Stil.klein(), int(17 * s), Color(Strom.FARBE.eco, 1.0 if Stil.ruhig else .7 + .3 * sin(_blink * 4.0)), 1)
 	else: Z.schreibe(_t, Strom.NAME.get(_st.fahrstufe, ""), m + Vector2(0, 110 * s), Stil.klein(), int(17 * s), Strom.FARBE.get(_st.fahrstufe, Stil.AKZENT), 1)
+## Roller: er hat keinen Gang. Unten steht nur, dass die Automatik arbeitet, und wie weit der Riemen gewandert ist (links = kurz, rechts = lang)
+func _roller_text(m: Vector2, s: float) -> void:
+	Z.schreibe(_t, "AUTOMATIK", m + Vector2(0, 88 * s), Stil.klein(), int(18 * s), Stil.TEXT, 1)
+	if _druck >= 0.0: Sym.male(_t, "extra", m + Vector2(0, 116 * s), 17 * s, Color("#5ca8ff") if _druck > .05 else Stil.TEXT3)
 func _text() -> void:
 	var m := size * .5; var r := size.x * .5 / 1.06; var n := int(skala / 20.0); var g := int(size.x * .062); var f := Stil.zahl()
 	for i in n + 1: var a := 2.3562 + 4.7124 * i / n; Z.schreibe(_t, str(i * 20), m + Vector2(cos(a), sin(a)) * r * .635 + Vector2(-cos(a) * g * .22 if i > 4 else 0.0, g * .36), f, g, Color(Stil.TEXT, .86), 1)
@@ -51,6 +55,7 @@ func _text() -> void:
 	Z.schreibe(_t, "mph" if _mph else "km/h", m + Vector2(0, 49 * s), Stil.klein(), int(23 * s), Stil.TEXT, 1)
 	if top >= 5.0: Z.schreibe(_t, "MAX %d" % roundi(top), m + Vector2(0, -55 * s), Stil.klein(), int(15 * s), Stil.TEXT2, 1)
 	if _e: _akku_text(m, s); return
+	if _rol: _roller_text(m, s); return
 	# Hochschalten: der Gang leuchtet auf (blinkt, ausser bei "Weniger Bewegung")
 	var blitz := _hoch > .35 and (Stil.ruhig or fmod(_blink, .20) < .13); if blitz: _t.draw_style_box(Stil.box(Stil.AKZENT, 9), Rect2(m + Vector2(-21, 60) * s, Vector2(42, 41) * s))
 	var rot := _dreh > _rot; var fa := Stil.schlecht() if rot and fmod(_blink, .16) < .1 else (Stil.TEXT if rot else Stil.AKZENT); Z.schreibe(_t, "N" if gang == 0 else ("R" if gang < 0 else str(gang)), m + Vector2(0, 96 * s), Stil.gross(), int(46 * s), Stil.AUF_AKZENT if blitz else fa, 1)

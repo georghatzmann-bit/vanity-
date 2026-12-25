@@ -85,8 +85,8 @@ namespace ZweitaktSetup
         readonly Zifferblatt blatt = new Zifferblatt(); readonly Nadel nadel = new Nadel(); readonly Random zufall = new Random(7);
         double ziel, wert, tempo, zittern, letzter = -1, kurveSeit = -1, leben = 1; double[][] kurve; bool laeuft; Action kurveFertig;
 
-        // Drehzahl beim Anspringen, gleiche Zeiten wie in kunst/klang.py (Sekunden, U/min)
-        static readonly double[][] Anspringen = { new[] { 0.0, 0.0 }, new[] { .10, 900.0 }, new[] { .34, 200.0 }, new[] { .62, 150.0 }, new[] { .74, 1400.0 }, new[] { 1.02, 700.0 }, new[] { 1.12, 2600.0 }, new[] { 1.32, 5200.0 }, new[] { 1.57, 3500.0 }, new[] { 1.82, 2900.0 }, new[] { 2.12, 2800.0 }, new[] { 2.36, 9600.0 }, new[] { 2.54, 11700.0 }, new[] { 2.74, 9000.0 }, new[] { 3.17, 4200.0 }, new[] { 3.62, 2700.0 }, new[] { 5.6, 2500.0 } };
+        // Drehzahl beim Anspringen, an der Aufnahme gemessen, gleiche Zeiten wie in kunst/klang.py (Sekunden, U/min)
+        static readonly double[][] Anspringen = { new[] { 0.0, 0.0 }, new[] { .06, 0.0 }, new[] { .20, 1500.0 }, new[] { .50, 900.0 }, new[] { .80, 100.0 }, new[] { .90, 0.0 }, new[] { 1.02, 1600.0 }, new[] { 1.40, 1900.0 }, new[] { 1.60, 2000.0 }, new[] { 1.78, 2900.0 }, new[] { 1.92, 4300.0 }, new[] { 2.12, 4300.0 }, new[] { 2.65, 3950.0 }, new[] { 3.10, 3680.0 }, new[] { 3.30, 4050.0 }, new[] { 3.60, 4450.0 }, new[] { 3.85, 4240.0 }, new[] { 4.15, 3800.0 }, new[] { 4.45, 3420.0 }, new[] { 4.90, 3060.0 }, new[] { 5.6, 2800.0 }, new[] { 7.2, 2550.0 } };
 
         static readonly CultureInfo deutsch = CultureInfo.GetCultureInfo("de-DE");
         public Drehzahlmesser() { Children.Add(blatt); Children.Add(nadel); Children.Add(new Glas { CacheMode = new BitmapCache(2) }); blatt.CacheMode = new BitmapCache(2); IsHitTestVisible = false; }

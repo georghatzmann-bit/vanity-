@@ -12,7 +12,7 @@ extends Node
 ##
 ## GRUNDSAETZE der Ansichten von aussen (0.2, nach der Rueckmeldung zu 0.1)
 ## - Die Kamera haengt fest am Anker: dem Punkt, an dem das Moped mit beiden Raedern stehen wuerde. Wheelie, Stoppie, Salto und Federung bewegen den Anker nicht.
-## - Drehen: kleine Abweichungen werden sanft geholt, grosse schnell. Kein Nachschwingen (Filter ohne Feder). Der Blick geht ein wenig vor in die Kurve, aber nur so weit, wie das Moped wirklich dreht: Ein Tipper schwenkt das Bild nie weiter als das Moped (hoechstens 1,3-mal), und nach der Kurve schwenkt nichts zurueck. (Bis 0.2.1 kam er aus der Schraeglage, das schaukelte.)
+## - Drehen (0.2.2, einfach und ruhig): Die Kamera zieht der Fahrtrichtung weich nach, der Blick etwas frueher als der Platz, an dem sie steht. Beides sind Filter ohne Feder: Das Bild dreht nie schneller als das Moped, eilt nie voraus und schwenkt nach der Kurve nie zurueck. (Bis 0.2.1 schaute sie in die Kurve voraus und liess kleine Bewegungen erst stehen: beides riss das Bild mit.)
 ## - Hoehe: folgt Steigungen ohne Rueckstand, laesst Bordsteine und Schlagloecher aus.
 ## - Kein Eigenleben: Seite, Abstand und Blick aendern sich nur, wenn der Spieler etwas tut (Wheelie, Stoppie, Tempo) oder eine Wand im Weg ist.
 ## - Buesche, Schilder, Pfosten und Autos schieben die Kamera nicht weg: Was zu nah vor der Linse steht, wird weggeschnitten (cam.near).
@@ -31,18 +31,14 @@ const SITZ := {
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
-const FOLGE := 6.0                        ## Drehen: so schnell (1/s) holt sie kleine Abweichungen auf ...
-const FOLGE_AB := .09                     ## ... und ab dieser Abweichung (rad) wird sie deutlich schneller. Zusammen folgt sie der Fahrt mit rund 0,15 bis 0,2 s
-const VOR_KURVE := .20                    ## Blick in die Kurve hinein: Sekunden voraus. Davon gehen rund .1 fuer das weiche Nachziehen drauf, und nach dem Loslassen dreht das Moped selbst noch rund .1 s nach: So hat das Bild am Ende nichts zurueckzuschwenken
-const VOR_MAX := .33                      ## ... und hoechstens so weit (rad)
-const MITLEGEN := .22                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
-const ROLL_MAX := .105                    ## ... aber nie mehr als 6 Grad
+const FOLGE := 13.0                       ## Drehen: so schnell (1/s) zieht der Platz der Kamera nach. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
+const FOLGE_BLICK := 18.0                 ## ... und so schnell der Blick (Verzug 1 / FOLGE_BLICK). Mehr Verzug waere noch ruhiger, aber dann sieht man zu wenig von der Kurve
+const MITLEGEN := .15                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
+const ROLL_MAX := .08                     ## ... aber nie mehr als 4,6 Grad
 const TEMPO_FOV := 12.0                   ## Grad mehr Sichtfeld bei vollem Tempo (90 km/h)
 const WHEELIE_SEITE := -1.0               ## immer dieselbe Seite: links, da liegt in Deutschland die freie Gegenspur
 const SCHRITT := 1.0 / 240.0
 const NACHLAUF := .78                # m: vom Hinterrad bis zur Mitte des Mopeds (.62), dazu etwas Schlupf der Reifen
-const KLEIN := .05                   # rad/s: so langsam dreht man auch beim Geradeausfahren, das ist noch keine Kurve
-const SPIEL := .042                 # rad: so weit darf die Nase wackeln, ohne dass das Bild mitgeht (2,4 Grad)
 ## Baeume mit tiefen Zweigen: ab dieser Hoehe (m) haengt Laub, je halbem Meter Abstand vom Stamm (ab .5 m; aus den Netzen in assets/models/natur gemessen)
 const LAUB := {linde_g = [1.7, 1.7, 1.6, 1.6, 1.9, 2.1, 2.1, 2.6], linde_m = [1.4, 1.7, 2.1, 2.6, 2.7, 2.8, 3.7], ahorn_g = [1.8, 1.8, 2.1, 2.2, 2.0, 2.1, 1.7, 1.8], ahorn_m = [1.4, 1.5, 1.8, 2.2, 2.9, 3.9], buche_r = [1.0, 1.0, 1.1, 1.4, 1.2, 1.3, 1.5, 2.3], eiche_f = [1.6, 1.6, 1.6, 1.8, 1.8, 2.1, 2.1, 2.1], birke_1 = [2.7, 3.0, 3.2, 3.3], birke_2 = [2.2, 2.4, 2.6, 2.8], apfel_1 = [1.2, 1.2, 1.4, 1.4, 1.5, 2.2], apfel_2 = [1.3, 1.3, 1.4, 1.5, 2.3, 3.0], apfel_3 = [1.2, 1.1, 1.3, 1.8, 2.3], kirsche_1 = [1.1, 1.3, 1.5, 1.5, 1.7, 2.5, 3.2], kirsche_2 = [1.2, 1.3, 1.5, 2.0, 2.1], fichte_1 = [2.3, 3.1], fichte_2 = [.8, .6, 1.3, 1.1, 1.3, 1.5, 1.4], fichte_3 = [-.2, -.5, -.2, .1], laerche = [2.6, 2.7], jung = [.9, 1.0, 1.6]}
 const RAD_H := Vector3(0, .31, .62)       ## Achsen im Rahmen des Mopeds
@@ -56,11 +52,8 @@ var _yaw_f := 0.0                         ## Fahrtrichtung, leicht geglaettet
 var _yaw_z := 0.0                         ## Fahrtrichtung beim letzten Bild
 var _yaw_v := 0.0; var _ank := Vector3.INF
 var _blick_y := 0.0                       ## wohin sie schaut
-var _blick_v := 0.0
-var _dreh := 0.0                          ## Drehrate der Fahrtrichtung, geglaettet (rad/s)
-var _vor := 0.0                           ## so weit schaut sie gerade in die Kurve voraus (rad)
 var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
-var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a := 0.0; var _spiel := SPIEL; var _gier_r := 0.0; var _ruhe := 0.0
+var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a := 0.0; var _gier_r := 0.0; var _platz_v := 0.0
 var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
 var _fov := 60.0; var _flach_y := 0.0; var _pos_alt := Vector3.ZERO; var _v := Vector3.ZERO; var _vz := Vector3.ZERO; var _acc := Vector3.ZERO; var _blick := Vector2.ZERO
 var _frei := Vector2.ZERO; var _frei_v := Vector2.ZERO; var _frei_t := -1.0; var _stups := 0.0
@@ -242,12 +235,11 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	if absf(wrapf(fahrt - gier, -PI, PI)) > 1.2: k = 0.0                    # rueckwaerts
 	if st.airborne and float(st.air_time) > .18 and sp > 3.0: k = 1.0
 	if _neu:
-		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _ruhe = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _blick_v = 0.0; _dreh = 0.0; _vor = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); return
+		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); return
 	# Wer lenkt, faehrt ein Stueck weiter in die Kurve, als die Nase zeigt (das Hinterrad laeuft innen nach). Das folgt aus Drehung und Tempo; nur der Rest (echtes Rutschen) kommt aus der zappelnden Geschwindigkeit
 	_gier_r = lerpf(_gier_r, wrapf(gier - _gier_a, -PI, PI) / maxf(g, .001), 1.0 - exp(-g * 4.0)); _gier_a = gier
 	var innen := clampf(atan(NACHLAUF * _gier_r / maxf(sp, 2.0)), -.22, .22) * smoothstep(1.5, 4.0, sp) * (0.0 if k == 0.0 and sp > 2.5 else 1.0)
 	_schlupf = lerpf(_schlupf, (wrapf(fahrt - gier, -PI, PI) - innen) * k, 1.0 - exp(-g * 2.0)); var z := gier + _schlupf;
-	_spiel = SPIEL * lerpf(1.0, .35, smoothstep(12.0, 16.0, sp))      # bei hohem Tempo zappelt die Nase kaum: schmaleres Band
 	if st.crashed: z = _yaw      # der Nase sofort nach, dem Rutschen gemaechlich: ein Stoss von der Bordsteinkante verreisst das Bild nicht
 	_drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y, g)
 
@@ -288,16 +280,8 @@ func _drehen(ziel: float, hoehe: float, g: float) -> void:
 	for i in n:
 		var f := float(i + 1) / n; var a := lerpf(a0, ziel, f)
 		var z := _zieh(Vector2(_yaw_f, _yaw_v), a, 60.0, s); _yaw_f = z.x; _yaw_v = z.y
-		# Spiel: Wer in kleinen Tippern lenkt, wackelt mit der Nase ein, zwei Grad hin und her. Solange sie in diesem Band bleibt, steht das Bild still. In einer echten Kurve gibt es kein Band, sonst fehlten am Ende zwei Grad und das Bild rutschte nach
-		var band := _spiel * (1.0 - smoothstep(.12, .5, absf(_yaw_v))); var e0 := _yaw_f - _ruhe; var mit := e0 * (1.0 - exp(-s * 1.4)); if absf(e0 - mit) > band: mit = e0 - signf(e0) * band
-		_ruhe += mit; var vb := mit / s
-		_dreh = lerpf(_dreh, vb, 1.0 - exp(-s * (12.0 if absf(vb) > absf(_dreh) else 24.0)))      # wie eng die Kurve ist
-		# Blick in die Kurve: Er kommt ruhig (ein Tipper zaehlt nicht) und geht nur so weit zurueck, wie das Moped selbst noch weiterdreht. So steht das Bild am Kurvenende einfach still und schwenkt nicht zurueck
-		var voraus := VOR_MAX * tanh(signf(_dreh) * maxf(absf(_dreh) - KLEIN, 0.0) * VOR_KURVE / VOR_MAX); var weg := (voraus - _vor) * (1.0 - exp(-s * 13.0))
-		if weg * _vor < 0.0: var hoch := absf(mit) + s * (.04 + .35 * absf(_vor)); weg = clampf(weg, -hoch, hoch)
-		_vor += weg
-		var e := _ruhe - _yaw; var q := e / FOLGE_AB; _yaw += e * (1.0 - exp(-s * FOLGE * (1.0 + q * q)))      # wo sie steht
-		z = _zieh(Vector2(_blick_y, _blick_v), _ruhe + _vor, 44.0, s); _blick_y = z.x; _blick_v = z.y      # wohin sie schaut
+		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE, s); _yaw = z.x; _platz_v = z.y                  # wo sie steht
+		_blick_y += (_yaw_f - _blick_y) * (1.0 - exp(-s * FOLGE_BLICK))                                    # wohin sie schaut
 		var r := lerpf(y0, hoehe, f) - _y; var q2 := 1.0 + r * r / .0225; _yv += 9.0 * q2 * r * s; _y += (_yv + 6.0 * sqrt(q2) * r) * s                  # folgt Steigungen ohne Rueckstand, glaettet Stufen
 	_yaw_z = ziel; _y_z = hoehe; if absf(hoehe - _y) > .6: _y = hoehe - signf(hoehe - _y) * .6
 	_hang_s = _zieh(_hang_s, _hang, 2.6, g)
@@ -555,7 +539,7 @@ func _tiefe(fern: float, fern_weich: float, nah: float, nah_weich: float, staerk
 # ---------------------------------------------------------------- Fotomodus
 func foto(an: bool) -> void:
 	if an == _foto or bike == null: return
-	_foto = an; var p := _post(); var s := _sky()
+	_foto = an; bike.set_meta(&"foto", an); var p := _post(); var s := _sky()
 	if an:
 		_f_pause = get_tree().paused; if not _online(): get_tree().paused = true
 		_f_maus = Input.mouse_mode; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _kopf_weg(false); _f_pos = cam.global_position; _f_dreh = cam.global_basis.get_euler(EULER_ORDER_YXZ); _f_fov = clampf(cam.fov, 14.0, 80.0); _f_v = Vector3.ZERO; _f_blende = .35; _f_auto = true; _f_weg = 6.0; if p: p.setze("scharf", 1.0)

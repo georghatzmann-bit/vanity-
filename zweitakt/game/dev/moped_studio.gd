@@ -52,13 +52,16 @@ func _foto(p: String) -> void:
 ## Vertragspruefung: Pflichtknoten, Marker, Ruhelagen, jede Katalog-Variante einmal eingebaut und bewegt.  godot --headless --path game --script res://dev/moped_studio.gd -- --pruefen --bike=s51
 const PFLICHT := ["frame", "steer", "fork_lower", "wheel_f", "swingarm", "wheel_r", "kickstand", "kickstarter", "gear_lever", "brake_pedal", "auslass", "flansch", "ik_seat", "ik_hand_l", "ik_hand_r", "ik_foot_l", "ik_foot_r", "ik_pass_seat", "ik_pass_foot_l", "ik_pass_foot_r", "ik_pass_hand_l", "ik_pass_hand_r", "fx_exhaust", "light_head", "light_tail", "cam_fp", "speedo",
 	"anb_kennzeichen", "anb_kennzeichen_seite", "anb_ruecklicht", "anb_blinker_vl", "anb_blinker_vr", "anb_blinker_hl", "anb_blinker_hr", "anb_gepaeck", "anb_verkleidung", "anb_verkleidung_rahmen", "anb_bug", "anb_spoiler", "anb_griff_l", "anb_griff_r", "anb_raste_l", "anb_raste_r", "anb_buegel", "anb_tacho", "anb_deko", "anb_extra"]
+## Was ein Fahrzeug von Bauart her nicht hat. Jetforce: zwei Handbremsen und Automatik, also keine Fusshebel; Licht fest in der Front, nicht am Lenker; Motor hinter der Verkleidung
+const BAUART := {jet = {knoten = ["gear_lever", "brake_pedal", "light_head"], verdeckt = ["zylinder", "vergaser", "scheinwerfer"]}}
 func _pruefen(id: String) -> int:
 	await process_frame
 	var f: Array[String] = []; var v: Node3D = load("res://scripts/bike/bike_visual.gd").new(); root.add_child(v); v.setup(id, {}); var kn: Dictionary = v.kn; var st: RefCounted = load("res://scripts/bike/bike_state.gd").new(); st.rpm = 5000.0; st.speed = 9.0
 	if not ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id): print("FEHLER: %s.glb fehlt" % id); return 1
-	for k: String in PFLICHT: if not kn.has(k): f.append("Knoten fehlt: " + k)
+	var bau: Dictionary = BAUART.get(id, {})
+	for k: String in PFLICHT: if not kn.has(k) and not k in bau.get("knoten", []): f.append("Knoten fehlt: " + k)
 	for k: String in ["griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kruemmer", "auspuff"]: if not kn.keys().any(func(x: String) -> bool: return x.begins_with(k + "__stock")): f.append("Serienteil fehlt: %s__stock" % k)
-	for q: Array in [["steer", ["ik_hand_l", "ik_hand_r", "light_head", "fork_lower"]], ["wheel_f", []], ["wheel_r", []]]: for k: String in q[1]: if kn.has(k) and not (k == "light_head" and kn.has("swing_f")) and not (kn[q[0]] as Node).is_ancestor_of(kn[k]): f.append("%s muss unter %s haengen" % [k, q[0]])
+	for q: Array in [["steer", ["ik_hand_l", "ik_hand_r", "light_head", "fork_lower"]], ["wheel_f", []], ["wheel_r", []]]: for k: String in q[1]: if kn.has(k) and not k in bau.get("knoten", []) and not (k == "light_head" and kn.has("swing_f")) and not (kn[q[0]] as Node).is_ancestor_of(kn[k]): f.append("%s muss unter %s haengen" % [k, q[0]])
 	for k: String in ["wheel_f", "wheel_r"]:
 		if kn.has(k): var o: Vector3 = v._im_modell(kn[k]).origin; if absf(o.x) > .002 or o.y < .15 or o.y > .35: f.append("%s sitzt falsch: %s" % [k, o])
 	var g: Node = root.get_node_or_null("Game"); var n := 0
@@ -70,7 +73,7 @@ func _pruefen(id: String) -> int:
 			if v.varianten.get(t.slot, "") != vi: f.append("%s: Variante %s:%s fehlt (zeigt %s)" % [t.id, t.slot, vi, v.varianten.get(t.slot, "")])
 			var netze := 0; for k: String in kn: if k.begins_with(str(t.slot) + "__") and (kn[k] as Node3D).is_visible_in_tree(): netze += 1
 			if v.anbau and v.anbau.has_method("teile"): netze += v.anbau.teile(t.slot).size()
-			if vi != "ohne" and netze == 0: f.append("%s: nichts zu sehen (%s:%s)" % [t.id, t.slot, vi])
+			if vi != "ohne" and netze == 0 and not t.slot in bau.get("verdeckt", []): f.append("%s: nichts zu sehen (%s:%s)" % [t.id, t.slot, vi])
 			if t.slot == "auspuff" and v.marker("fx_exhaust") == kn.get("fx_exhaust") and vi != "stock": f.append("fx_exhaust__%s fehlt" % vi)
 	if kn.has("flansch"):
 		for k: String in kn:

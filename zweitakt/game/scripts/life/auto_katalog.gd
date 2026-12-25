@@ -15,10 +15,10 @@ const ANZEIGE := 64
 const BLITZ := 128
 const MOTOR := 256
 const FARBEN := 24
-## Farbverteilung wie auf deutschen Strassen (Index in LACK, siehe auto_basis.gdshaderinc)
-const FARBE_PKW := [0, 0, 0, 0, 8, 8, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 7, 7, 6, 6, 9, 10, 11, 12, 13, 14]
+## Farbverteilung wie auf deutschen Strassen (Kraftfahrt-Bundesamt, Bestand: Grau/Silber rund 30 %, Schwarz 25 %, Weiss 23 %, Blau 11 %, Rot 6 %, alles andere selten). Index in LACK, siehe auto_basis.gdshaderinc
+const FARBE_PKW := [0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 7, 7, 7, 6, 6, 14, 9]
 const FARBE_OLDIE := [16, 16, 17, 17, 12, 22, 23]
-const FARBE_TRANSPORTER := [0, 0, 0, 0, 0, 3, 21, 15, 2, 6]
+const FARBE_TRANSPORTER := [0, 0, 0, 0, 0, 0, 0, 3, 3, 2, 1, 5]
 const FARBE_LKW := [0, 0, 19, 5, 21, 1, 11, 2]
 const POLIZEI_SILBER := 18
 static var _info := {}

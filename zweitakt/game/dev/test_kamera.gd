@@ -4,6 +4,7 @@ extends SceneTree
 ##    und danach fuer jede Kamera gleich abgespielt, mit 30, 60, 144 und stark schwankenden Bildern je Sekunde.
 ##      cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_kamera.gd -- --nur=fahrten [--rig=/pfad/camera_rig.gd] [--fahrten=/pfad/x.bin] [--neu] [--m=verfolger] [--f=slalom,kreisel] [--zeilen]
 ##      --neu nimmt neu auf (nach einer Aenderung an der Lenkung) · --zeilen druckt den Verlauf
+##      --nur=verlauf: Tasten druecken wie ein Spieler (halten, tippen, links-rechts) und Bild gegen Moped vergleichen (seit 0.2.2)
 ##      Bilder: tools/run.sh 960x540 --fixed-fps 60 --script res://dev/test_kamera.gd -- --nur=folge --f=kreisel --out=/pfad/a_ [--rig=...] [--von=2 --bis=9 --anzahl=8]
 ## B) LIVE in der Stadt: --nur=ruck,wheelie,eingabe,orte,enge  ruck: Runde fahren · wheelie: was ist im Bild · eingabe: Tasten, Pad, Maus · orte: zufaellige Stellen, steckt die Kamera wo drin? · enge: dicht an Hauswaenden
 ## Rueckgabewert = Zahl der Fehler
@@ -171,6 +172,7 @@ func auswerten(l: Array) -> Dictionary:
 		q.transform = Transform3D(Basis(), c.origin); if raum and not raum.intersect_shape(q, 1).is_empty(): e.wand += 1
 		e.boden = minf(e.boden, c.origin.y - float(w.sys.ground.ground_y(c.origin.x, c.origin.z))); vor = {p = p}; y0 = yc; m0 = ym; dalt = a
 	var sek: float = l[-1].t; var d: float = l[1].d; e.pendel = maxf(0.0, umkehr(gc, .5) - umkehr(gm, .5)) / sek; e.pend_k = umkehr(gc, .5) / sek; e.pend_m = umkehr(gn, .5) / sek; e.pendel_x = umkehr(e.quer, .5) / sek; e.huepf = umkehr(hc, .012) / sek; e.huepf_m = umkehr(hm, .012) / sek; e.ruck_g = rms3(gc, d); e.ruck_h = rms3(hc, d); e.sek = sek; e.roll = e.rollen / maxf(e.lean, .05) if float(e.lean) > .15 else 0.0; return e
+## Vorgabe 0.2.2: ruhig dahinter, zieht weich nach. Darum darf der Blick in ganz engen Kurven (Radius 3 bis 5 m) bis 24 Grad hinter dem gefahrenen Weg bleiben (rund 10 davon laeuft allein das Hinterrad innen nach); in 0.2.1 waren 14 verlangt, das ging nur mit Vorausschauen, und genau das riss das Bild mit. Dafuer jetzt streng: Ruck beim Drehen, Pendeln, Verschiebung, Horizont
 const RUHIG := ["slalom", "kreisel", "kurve", "bordstein", "landstrasse", "huegel", "gasse", "stand", "pfosten", "volllenken"]
 func t_fahrten() -> void:
 	G.settings.zeitlupe = false; var ms: Array = Array(str(args.get("m", "verfolger")).split(",")); var fs: Array = Array(str(args.f).split(",")) if args.has("f") else IDEAL.keys().map(func(q: String) -> String: return q + "_ideal") + Buehne.NAMEN; var arten := ["30", "144", "wild"]; if args.has("shake"): G.settings.shake = float(args.shake)
@@ -181,7 +183,7 @@ func t_fahrten() -> void:
 			var l := spiele(n, m, "60"); var e := auswerten(l); var bl := 0.0; for q: float in e.blick: bl += q / maxi(e.blick.size(), 1)
 			var ab: Array = e.ab; var smax: float = (e.schub as Array).max(); var u99 := quant(e.unten, .98); var text := "Nachlauf %4.1f/%4.1f Mittel %5.1f | Schub %.2f/%.2f | Rad %.2f..%.2f Kopf %.2f | quer %.1f..%.1f | Ruck %5.0f %4.0f | Umkehr %.1f %.1f %.1f(%.1f) | Abst %.2f..%.2f Fov %.0f..%.0f Rollen %.0f%%%s%s" % [e.nach, e.ort, bl, smax, quant(e.schub, .99), (e.unten as Array).min(), u99, (e.oben as Array).max(), (e.quer as Array).min(), (e.quer as Array).max(), e.ruck_g, e.ruck_h, e.pendel, e.pendel_x, e.huepf, e.huepf_m, ab.min(), ab.max(), e.fov[0], e.fov[1], e.roll * 100.0, "  IN DER WAND %d" % e.wand if e.wand else "", "  freigeschnitten %d" % e.near if e.near else ""]
 			var gut: bool = (innen_m or smax <= 12.0) and (e.wand == 0 or n.begins_with("pfosten")) and e.boden > .08
-			var ri := n.trim_suffix("_ideal"); if m == "verfolger" and ri in RUHIG: gut = gut and e.nach <= (16.0 if ri == "gasse" else 28.0 if ri == "volllenken" else 14.0) and (ri != "volllenken" or bl > -5.0) and smax <= (3.4 if ri == "volllenken" else 1.6) and e.pendel <= (.5 if ri == "gasse" else .35) and e.roll <= .26 and float(e.unten.min()) > (-1.2 if ri == "gasse" else -1.0) and u99 < -.30 and float(e.oben.max()) < .55
+			var ri := n.trim_suffix("_ideal"); if m == "verfolger" and ri in RUHIG: gut = gut and e.nach <= (24.0 if ri in ["kreisel", "kurve", "gasse", "pfosten", "volllenken"] else 14.0) and smax <= 1.6 and e.pendel <= .2 and e.ruck_g < 2600.0 and e.roll <= .18 and float(e.unten.min()) > (-1.2 if ri == "gasse" else -1.0) and u99 < -.30 and float(e.oben.max()) < .55
 			elif m in ["verfolger", "nah", "tief", "seite"]: gut = gut and smax <= (12.0 if n == "sturz" else 6.0 if ri == "gasse" else 3.0) and e.pendel <= .6
 			if innen_m: text = text.get_slice("|", 0) + "| Ruck %5.0f %4.0f | Umkehr %.1f Hoehe %.1f(%.1f) | Fov %.0f..%.0f Rollen %.0f%%" % [e.ruck_g, e.ruck_h, e.pendel, e.huepf, e.huepf_m, e.fov[0], e.fov[1], e.roll * 100.0]
 			ok("%-17s" % n, gut, text)
@@ -189,8 +191,10 @@ func t_fahrten() -> void:
 				var gr := quant((e.blick as Array).map(func(q: float) -> float: return -q), .95); print("        groesster Nachlauf bei %s, 95 %% %.1f" % [e.get("wo"), gr])
 				for z: Array in e.reihe: if e.has("wo") and absf(z[0] - e.wo[0]) < 1.0 and int(roundf(z[0] * 60.0)) % 6 == 0: print("        t %.2f Nachlauf %5.1f | Weg %.1f Nase %.1f Blick %.1f | dreht %.0f Grad/s, %.1f m/s" % [z[0], z[1], rad_to_deg(z[2]), rad_to_deg(z[3]), rad_to_deg(z[4]), rad_to_deg(z[5]), z[6]])
 			var weit := []; for a: String in arten:
-				var l2 := spiele(n, m, a); var dp := 0.0; var dw := 0.0; var j := 0; var wann := 0.0
+				var l2 := spiele(n, m, a); var cut := -9.0; var war := Vector3.INF; var dp := 0.0; var dw := 0.0; var j := 0; var wann := 0.0
 				for s: Dictionary in l:
+					var wo_: Vector3 = (s.x as Transform3D).origin; if war != Vector3.INF and war.distance_to(wo_) > 1.0: cut = s.t      # nach dem Sturz zurueckgesetzt: Zwischen zwei Aufnahmebildern liegt dann bei anderer Bildrate ein erfundener Ort mitten auf dem Weg. Den gibt es im Spiel nicht, darum hier kurz nicht vergleichen
+					war = wo_; if s.t - cut < 1.2 or innen_m and s.t < .9: continue      # am Lenker setzt sich die Figur am Anfang erst hin
 					if absf(s.t * 6.0 - roundf(s.t * 6.0)) > .002: continue
 					while j < l2.size() - 1 and float(l2[j].t) < float(s.t) - .0005: j += 1
 					if absf(float(l2[j].t) - float(s.t)) < .001: var dd := (l2[j].c as Transform3D).origin.distance_to((s.c as Transform3D).origin); wann = s.t if dd > dp else wann; dp = maxf(dp, dd); dw = maxf(dw, rad_to_deg(Quaternion((s.c as Transform3D).basis.orthonormalized()).angle_to(Quaternion((l2[j].c as Transform3D).basis.orthonormalized()))))
@@ -204,7 +208,7 @@ func modell() -> void:
 	if _modell: return
 	_modell = load("res://scripts/bike/bike.gd").new(); root.add_child(_modell); _modell.setup(G.stock_config(str(args.get("moped", "s51")))); _modell.set_remote(true); _modell.set_process(false); _modell.collision_layer = 0
 func modell_setzen(pu: Node3D, d: float) -> void:
-	_modell.global_transform = pu.global_transform; pu.st.transform = pu.global_transform; pu.st.steer = lerpf(pu.st.steer, clampf(-pu.st.lean * .12, -.3, .3), .2); pu.st.wheel_f -= pu.st.speed / .31 * d; pu.st.wheel_r = pu.st.wheel_f
+	_modell.global_transform = pu.global_transform; pu.st.transform = pu.global_transform; pu.st.steer = lerpf(pu.st.steer, clampf(-pu.st.lean * .12, -.3, .3), 1.0 - exp(-d * 13.4)); pu.st.wheel_f -= pu.st.speed / .31 * d; pu.st.wheel_r = pu.st.wheel_f
 	for n: Variant in [_modell.visual, _modell.rider]: if n: n.update_state(pu.st, d)
 ## Fuer die Bilderfolge reichen schlichte Farben: ohne Grafikkarte dauert das Vorbereiten der echten Lack-Shader sonst viele Minuten (--echt laesst alles, wie es ist)
 var _schlicht := {}
@@ -301,6 +305,36 @@ class Ruck:
 		if dp > max_p: max_p = dp; wo_p = i
 		if r > max_r: max_r = r; wo_r = i
 	func text() -> String: alle_p.sort(); alle_r.sort(); var n := alle_p.size(); return "Ort max %.1f cm (Bild %d, 99%% %.1f, Moped selbst %.1f), Drehung max %.2f° (Bild %d, 99%% %.2f)" % [max_p * 100, wo_p, alle_p[int(n * .99)] * 100 if n else 0.0, pm * 100, max_r, wo_r, alle_r[int(n * .99)] if n else 0.0]
+
+# ------------------------------------------------------------------ Verlauf beim Lenken mit der Tastatur (Vorgabe 0.2.2: ruhig dahinter, zieht weich nach)
+## Taste an, halten, los · Tipper · Links-Rechts: Das Bild dreht nie schneller als das Moped, eilt beim Tippen nicht voraus, pendelt nicht nach, und der Horizont legt sich nur ganz leicht mit. --m=verfolger,nah --zeilen zeigt den Verlauf
+func t_verlauf() -> void:
+	b = load("res://scripts/bike/bike.gd").new(); root.add_child(b); b.setup(G.stock_config("s51")); b.assist = .6; b.motor.auto = true; G.player = b; rig.set_process(true); G.settings.zeitlupe = false; var x0: float = Buehne.ort("volllenken")
+	var faelle := {halten = [[1.6, 1.0], [1.6, 0.0]], tipp_100 = [[.1, 1.0], [1.5, 0.0]], tipp_200 = [[.2, 1.0], [1.5, 0.0]], links_rechts = [[.9, 1.0], [1.2, -1.0], [1.2, 1.0], [1.4, 0.0]], zickzack = [[.25, 1.0], [.25, -1.0], [.25, 1.0], [.25, -1.0], [.25, 1.0], [.25, -1.0], [1.2, 0.0]]}
+	for m: String in str(args.get("m", "verfolger")).split(","):
+		for v: float in [20.0, 40.0, 60.0]:
+			for f: String in faelle:
+				if args.has("f") and not f in str(args.f).split(","): continue
+				if b.st.crashed: b.reset_upright(); for i in 5: await physics_frame
+				b.drive = {}; b.teleport(Vector3(x0, .03, 20.0), 0.0); for i in 30: await physics_frame
+				b.add_impulse(-b.global_basis.z * v / 3.6); rig.follow(b); rig.mode = m; rig.schnitt(); var na := PackedFloat32Array(); var bl := PackedFloat32Array(); var ro := 0.0; var t := 0.0; var plan := [[1.2, 0.0]] + (faelle[f] as Array)
+				for s: Array in plan:
+					var bis: float = t + s[0]
+					while t < bis - .001:
+						b.drive = {gas = clampf((v / 3.6 - b._v.length()) * .9 + .25, 0.0, 1.0), lenk = s[1]}; await process_frame; t += 1.0 / 60.0; var c: Transform3D = rig.cam.global_transform
+						na.append(rad_to_deg(wrapf(gier(-b.global_basis.z), -PI, PI))); bl.append(rad_to_deg(wrapf(gier(-c.basis.z), -PI, PI))); ro = maxf(ro, absf(rad_to_deg(asin(clampf(c.basis.x.y, -1.0, 1.0)))))
+				for r: PackedFloat32Array in [na, bl]: for i in range(1, r.size()): r[i] = r[i - 1] + wrapf(r[i] - r[i - 1], -180.0, 180.0)
+				var rn := 0.0; var rb := 0.0; var vor := 0.0; var spur := 0.0; var i0 := 72; for i in range(i0, na.size() - 3): rn = maxf(rn, absf(na[i + 3] - na[i]) * 20.0); rb = maxf(rb, absf(bl[i + 3] - bl[i]) * 20.0)
+				var ende := na[-1] - na[i0]; var ri := signf(ende); var spitze := 0.0; var zur := 0.0; var nachl := 0.0
+				for i in range(i0, na.size()): spitze = maxf(spitze, (bl[i] - bl[i0]) * ri); zur = maxf(zur, spitze - (bl[i] - bl[i0]) * ri); vor = maxf(vor, ((bl[i] - bl[i0]) - (na[i] - na[i0])) * ri); nachl = maxf(nachl, absf(na[i] - na[i0] - bl[i] + bl[i0]))
+				var tipp := f.begins_with("tipp"); var gut: bool = not b.st.crashed and rb <= rn * 1.03 + .5 and ro <= 3.6 and nachl < 13.0
+				if tipp: gut = gut and vor <= .35 and spitze <= absf(ende) + .3 and zur <= .25
+				elif f == "halten": gut = gut and zur <= .4 and vor <= 1.5
+				ok("%s %2.0f km/h %-12s" % [m, v, f], gut, "Moped dreht %.1f Grad, hoechstens %.0f/s · Bild hoechstens %.0f/s, eilt %.1f voraus, bleibt %.1f zurueck, schwenkt %.2f zurueck, Horizont %.1f Grad" % [ende, rn, rb, vor, nachl, zur, ro])
+				if args.has("zeilen"):
+					var a1 := ""; var a2 := ""; for i in range(i0, na.size(), 6): a1 += "%6.1f" % (na[i] - na[i0]); a2 += "%6.1f" % (bl[i] - bl[i0])
+					print("        Nase ", a1); print("        Bild ", a2)
+	rig.set_process(false); rig.bike = null; G.player = null; b.queue_free(); b = null
 
 # ------------------------------------------------------------------ Echte Strecken durch Heimsheim mit dem Tastatur-Fahrer (dev/fahrer_tastatur.gd)
 ## --strecke=haupt,kreisel,altstadt,wohnen --m=verfolger

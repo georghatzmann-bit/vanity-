@@ -44,6 +44,7 @@ var body_z := 0.0                       ## Fahrer-Gewicht laengs, + = nach hinte
 var hocke := 0.0                        ## Springen: 1 = tief in den Federn, -1 = gerade abgedrueckt, ganz gestreckt
 var trick := ""                         ## "", "superman", "nohander", "tabletop" ...
 var elektro := false                    ## E Ride: dann gelten akku, fahrstufe und spann, Drehzahl und Gang sagen nichts
+var stufenlos := false                  ## Roller mit Riemen (vario.gd): kein Gang, keine Kupplung, die Drehzahl zaehlt wie sonst
 var akku := 1.0                         ## 0..1
 var fahrstufe := "sport"                ## eco | sport | race
 var spann := 0.0                        ## 0..1 Ring im Tacho: Kraft fuer den Schub (Umschalt + W)

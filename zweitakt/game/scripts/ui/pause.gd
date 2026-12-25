@@ -47,7 +47,10 @@ func _chaos(mi: Node) -> Control:
 	var frei: Array = mi.chaos_liste().filter(func(q: Dictionary) -> bool: return q.frei); if frei.is_empty(): return null
 	var q := _block("CHAOS"); for c: Dictionary in frei: (q[1] as Node).add_child(B.schalter(c.name, c.text, c.an, func(an: bool) -> void: mi.chaos(c.id, an)))
 	return q[0]
-func _reset() -> void: ui.zurueck(); if is_instance_valid(Game.player) and Game.player.has_method("reset_upright"): Game.player.reset_upright()
+func _reset() -> void:
+	ui.zurueck(); var f: Node3D = Game.fuss
+	if f != null and is_instance_valid(f) and f.mit_freunden() and f.zustand != f.Z.FAHREN: f.auf_strasse(); return          # mit Freunden nie von selbst zurueck aufs Moped
+	if is_instance_valid(Game.player) and Game.player.has_method("reset_upright"): Game.player.reset_upright()
 func _foto() -> void:
 	ui.zurueck(); await get_tree().process_frame; var c := get_tree().root.find_child("cam", true, false)
 	if c and c.has_method("foto"): c.foto(true)

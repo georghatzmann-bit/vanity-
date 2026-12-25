@@ -92,13 +92,15 @@ func _kap0() -> Array: return [
 	{h = "Bremsen mit %s, bis du stehst" % _t_("bremse"), bis = func() -> bool:
 		if absf(float(_st().speed)) > 5.0: _merk.schnell = true
 		return _merk.get("schnell", false) and absf(float(_st().speed)) < .8, max = 60.0},
+	{h = "%s halten und loslassen: springen" % _t_("springen"), tu = func() -> void: _merk.sp = _sprung(), bis = func() -> bool: return _sprung() > int(_merk.get("sp", 0)), max = 25.0},
 	{h = "%s drücken: andere Kamera, auch vom Lenker" % _t_("kamera"), tu = func() -> void: _merk.kam = _kam(), bis = func() -> bool: return _kam() != _merk.get("kam", _kam()) or Input.is_action_just_pressed("kamera"), max = 25.0},
 ] + ([
-	{h = "Dein Moped fährt mit Strom. Schalten musst du nicht", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
-] if _strom() else [
+	{h = "Dein Moped fährt mit Strom. Schalten musst du nicht" if _strom() else "Dein Roller hat Automatik. Schalten musst du nicht", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
+] if _strom() or _st().get("stufenlos") == true else [
 	{h = "%s drücken: Automatik oder selbst schalten" % _t_("schaltmodus"), tu = func() -> void: _merk.auto = bool(Game.settings.get("auto_shift", true)), bis = func() -> bool: return bool(Game.settings.get("auto_shift", true)) != _merk.get("auto", true) or Input.is_action_just_pressed("schaltmodus"), max = 25.0},
 	{h = "", live = func() -> String: return "Du schaltest selbst: %s hoch, %s runter" % [_t_("hoch"), _t_("runter")] if not bool(Game.settings.get("auto_shift", true)) else "Automatik an. Das Moped schaltet für dich", min = 5.0, bis = func() -> bool: return _weit(80.0), max = 40.0},
 ])
+func _sprung() -> int: var n: Variant = _p.get("spruenge"); return int(n) if n != null else 0          ## Sprünge mit der Taste (bike.gd)
 func _strom() -> bool: return _st().get("elektro") == true          ## E Ride: nichts zu schalten, der Motor dreht im Stand nicht hoch
 func _kam() -> String: var r: Node = Game.camera.get_parent() if is_instance_valid(Game.camera) else null; return str(r.get("mode")) if r else ""          ## die Ansicht steht am Kamera-Gestell (camera_rig.gd), nicht an der Kamera
 ## Werksdrossel (Beta): Mit der Kupplung kommt das Vorderrad nicht hoch. Dann lernt man in Kapitel 2 den Stoppie

@@ -32,9 +32,11 @@ func runter() -> void:
 	for i in 30: await physics_frame
 func an(p: Vector3, gi := 0.0) -> void: await runter(); f.gier = gi; f._auf_die_fuesse(p); f.gang.setze(p, gi); for i in 5: await physics_frame
 func los(d: Vector2, renn := false, takte := 60) -> void: f.fern = {weg = d, rennen = renn}; for i in takte: await physics_frame
-func t_gehen() -> void: await an(Vector3(6, 0, 12)); await los(Vector2(0, -1)); await reihe("gehen_seite", 6, 5, Vector3(5.2, .9, 0)); await reihe("gehen_vorn", 4, 7, Vector3(1.2, 1.3, -5)); f.fern = {}
-func t_laufen() -> void: await an(Vector3(6, 0, 16)); await los(Vector2(0, -1), true, 70); await reihe("laufen_seite", 6, 3, Vector3(5.2, .9, 0)); await reihe("laufen_vorn", 4, 4, Vector3(1.5, 1.2, -5)); await reihe("laufen_hinten", 4, 4, Vector3(-1.2, 1.6, 5)); f.fern = {}
-func t_stehen() -> void: await an(Vector3(6, 0, 3)); await reihe("stehen", 4, 50, Vector3(1.8, 1.2, -4.6)); await los(Vector2(0, -1), true, 60); f.fern = {}; await reihe("anhalten", 6, 6, Vector3(5.2, .9, 0))
+## Ein Doppelschritt in 10 Bildern (reihe braucht 4 Takte je Foto selbst), schmale Bilder
+func t_gehen() -> void: B = 260; await an(Vector3(6, 0, 16)); await los(Vector2(0, -1), false, 90); await reihe("gehen_seite", 10, 2, Vector3(5.2, .9, 0)); await reihe("gehen_vorn", 10, 2, Vector3(.6, 1.2, -5)); await reihe("gehen_hinten", 10, 2, Vector3(-1.3, 1.6, 5)); f.fern = {}; B = 480
+func t_laufen() -> void: B = 330; await an(Vector3(6, 0, 24)); await los(Vector2(0, -1), true, 110); await reihe("laufen_seite", 10, 0, Vector3(5.2, .9, 0)); await reihe("laufen_vorn", 10, 0, Vector3(.6, 1.2, -5)); await reihe("laufen_hinten", 10, 0, Vector3(-1.3, 1.6, 5)); f.fern = {}; B = 480
+func t_stehen() -> void: B = 260; await an(Vector3(6, 0, 3)); await reihe("stehen", 10, 55, Vector3(1.2, 1.2, -4.8)); B = 480
+func t_anlaufen() -> void: B = 330; await an(Vector3(6, 0, 12)); for i in 30: await physics_frame; f.fern = {weg = Vector2(0, -1), rennen = true}; await reihe("anlaufen", 12, 2, Vector3(5.2, .9, 0)); await los(Vector2(0, -1), true, 50); f.fern = {}; await reihe("anhalten", 12, 2, Vector3(5.2, .9, 0)); await an(Vector3(6, 0, 12)); f.fern = {weg = Vector2(0, -1)}; await reihe("losgehen", 12, 3, Vector3(5.2, .9, 0)); await los(Vector2(0, -1), false, 50); f.fern = {}; await reihe("stehenbleiben", 12, 3, Vector3(5.2, .9, 0)); B = 480
 func t_wenden() -> void: await an(Vector3(6, 0, 3)); f.fern = {weg = Vector2(.35, 1)}; await reihe("wenden", 6, 7, Vector3(3.6, 1.2, 3.6), .95, Vector3(6, 0, 3)); f.fern = {}
 func t_kreis() -> void:
 	await an(Vector3(6, 0, 3)); var w := 0.0

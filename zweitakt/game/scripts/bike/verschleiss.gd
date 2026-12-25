@@ -84,10 +84,14 @@ static func def(id: String) -> Dictionary: daten(); return _def_id.get(id, {})
 ## Hat dieses Moped so ein Teil? Die E Ride hat keinen Zylinder und keine Zuendkerze: nichts davon geht kaputt oder steht in einer Liste
 static func hat_slot(bike: String, slot: String) -> bool:
 	var g := _spiel(); var s: Variant = g.catalog.get("bikes", {}).get(bike, {}).get("stock") if g else null; return not s is Dictionary or s.is_empty() or s.has(slot)
+const NICHT_AM_ROLLER := ["kupplung_zug", "speichen_lose"]      ## Fliehkraftkupplung ohne Hebel, Gussräder ohne Speichen
+const NICHT_VIERTAKT := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator", "kerze_veroelt", "kerze_bruecke", "ziehkeil", "speichen_lose"]      ## Ninja: Viertakter verölt keine Kerze, richtiges Getriebe, Gussräder, Scheibenbremsen
 const ALTE_TECHNIK := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator"]      ## Seilzug-Bremsen und Unterbrecher: haben E Ride und Beta nicht
 static func _passt(x: Dictionary, bike: String) -> bool:
 	if not hat_slot(bike, x.slot): return false
 	var g := _spiel(); if g == null: return true
+	if x.id in NICHT_AM_ROLLER and g.stufenlos(bike): return false
+	if x.id in NICHT_VIERTAKT and str(g.catalog.get("bikes", {}).get(bike, {}).get("antrieb", "")) == "viertakt": return false
 	return not (x.id in ALTE_TECHNIK and g.catalog.get("bikes", {}).get(bike, {}).has("klein_kmh")) and not (x.id == "gaszug" and g.elektrisch(bike))
 static func _spiel() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 static func katalogteil(id: String) -> Dictionary:

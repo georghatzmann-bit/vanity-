@@ -49,6 +49,9 @@ func ruhe() -> void:
 
 func verschleiss(f: Dictionary) -> void: super.verschleiss(f); hebel_da = true      # es gibt keinen Kupplungshebel, der reißen könnte
 func hinweis() -> float: return 0.0
+## Rollt schon (Tests, Wetten, ausgeliehen): Riemen und Motor passend zur Raddrehzahl stellen
+func rollt(rad: float) -> void:
+	_i = clampf(n_halt(p) * WENIG / maxf(rad * 9.5492966 * float(p.achs), 1.0), float(p.i_min), float(p.i_max)); _ziel = _i; gears[1] = _i * float(p.achs); w = maxf(rad * gears[1], _idle)
 func shift(_d: int) -> void: pass
 func ratio() -> float: return gears[1]
 
@@ -71,7 +74,7 @@ func control(dt: float, gas: float, hand: float, rad: float, _hoch_halten: bool,
 	# Fliehkraftkupplung: hängt nur an der Drehzahl des Motors
 	var cap := _trag()
 	if _zug or tot and lock < ein: cap = 0.0
-	_zu = cap > 0.0; clutch_cap = cap; _was_on = cap > _kup * 0.6
+	_zu = cap > 0.0 and not slip; clutch_cap = cap; _was_on = cap > _kup * 0.6
 	if _turbo > 0.0:
 		var z := laderate(p, rpm()) * throttle if running else 0.0
 		lader += (z - lader) * (1.0 - exp(-dt / (float(p.turbo_lag) * lerpf(1.35, 0.7, lader) if z > lader else 0.22)))
@@ -83,7 +86,7 @@ func _trag() -> float: return traegt_nm(p, rpm(), _i, float(p.n_ein) * (LOS if _
 ## Der Riemen wandert in jedem Teilschritt ein kleines Stück, sonst gäbe es Rucke
 func step(h: float, rad: float, t_ext: float, jr: float) -> float:
 	_i = move_toward(_i, lerpf(_i, _ziel, 1.0 - exp(-h / 0.06)), WEG * h); gears[1] = _i * float(p.achs)
-	if not _zug and not tot: clutch_cap = _trag(); _zu = clutch_cap > 0.0      # die Backen greifen mit der Drehzahl
+	if not _zug and not tot: clutch_cap = _trag(); _zu = clutch_cap > 0.0 and not slip      # die Backen greifen mit der Drehzahl. Solange sie rutschen, halten sie weniger als im festen Zustand
 	var t := super.step(h, rad, t_ext, jr)
 	if _zug: w = minf(w, float(p.n_ein) * FREI * 0.10471976)      # höher geht es nicht, ohne dass die Backen packen
 	return t

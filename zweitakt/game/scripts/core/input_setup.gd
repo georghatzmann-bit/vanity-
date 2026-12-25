@@ -24,10 +24,12 @@ const NAMES := {
 const JOY := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Ansicht", 6: "Menü", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "Kreuz ↑", 12: "Kreuz ↓", 13: "Kreuz ←", 14: "Kreuz →", 15: "Teilen"}
 const AXIS := {"0-": "Stick ←", "0+": "Stick →", "1-": "Stick ↑", "1+": "Stick ↓", "4+": "LT", "5+": "RT", "2-": "R-Stick ←", "2+": "R-Stick →", "3-": "R-Stick ↑", "3+": "R-Stick ↓"}
 
-## Bei der E Ride heissen drei Tasten anders (sie hat keine Kupplung und keine Gaenge)
+## Bei der E Ride heissen drei Tasten anders (sie hat keine Kupplung und keine Gaenge), beim Roller auch: er faehrt immer mit Automatik
 const NAMES_E := {kupplung = "Wheelie-Modus, mit Bremse Stoppie", hoch = "Fahrstufe höher", runter = "Fahrstufe niedriger"}
+const NAMES_R := {kupplung = "Wheelie-Modus, mit Bremse Stoppie", hoch = "Höher schalten (nicht beim Roller)", runter = "Runter schalten (nicht beim Roller)"}
 static func name_fuer(a: String) -> String:
-	var g := _game(); var e: bool = g != null and g.state is Dictionary and g.elektrisch(str(g.state.get("current", ""))); return str(NAMES_E[a]) if e and NAMES_E.has(a) else str(NAMES.get(a, a))
+	var g := _game(); var da: String = str(g.state.get("current", "")) if g != null and g.state is Dictionary else ""
+	var n: Dictionary = {} if da == "" else (NAMES_E if g.elektrisch(da) else (NAMES_R if g.stufenlos(da) else {})); return str(n[a]) if n.has(a) else str(NAMES.get(a, a))
 static func _game() -> Node: return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 
 ## Alte Spielstaende (vor 0.2.2): Leertaste und B lagen auf "Nur Vorderbremse" und gehoeren jetzt dem Springen, auch wenn dort sonst etwas geaendert war.

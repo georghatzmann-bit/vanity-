@@ -16,9 +16,9 @@ var _reiter: B.Reiter; var _l: B.Glas; var _r: B.Glas; var _lk: VBoxContainer; v
 var _blatt := Callable(); var _bt := 0          ## Datenblatt, das beim Oeffnen erst zwei Bilder spaeter gebaut wird: alles auf einmal hielte das Bild an
 
 static func _da(id: String) -> bool: return ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % id)
-## alle Katalog-Mopeds mit Modell, billigstes zuerst
+## alle Katalog-Mopeds mit Modell, billigstes zuerst. Im Mehrspieler fehlen die, die es nur alleine gibt (Game.kaufbar)
 static func sortiment() -> Array:
-	var l: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys().filter(_da); l.sort_custom(func(x: String, y: String) -> bool: return Wirt.moped_neu(x) < Wirt.moped_neu(y)); return l
+	var l: Array = (Game.catalog.get("bikes", {}) as Dictionary).keys().filter(func(i: String) -> bool: return _da(i) and (Game.kaufbar(i) or Game.state.bikes.has(i))); l.sort_custom(func(x: String, y: String) -> bool: return Wirt.moped_neu(x) < Wirt.moped_neu(y)); return l
 ## Angebot des Tages: {id, preis, prozent} oder {}
 static func angebot() -> Dictionary:
 	var l := sortiment().filter(func(i: String) -> bool: return not Game.state.bikes.has(i)); if l.is_empty(): return {}
@@ -112,7 +112,7 @@ func _farbe(h: String, n: String) -> void:
 func _datenblatt(id: String, c: Dictionary, g: Dictionary) -> void:
 	_blatt = Callable(); B.leeren(_rv); B.leeren(_ru); _rr.scroll_vertical = 0; var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); _rv.add_child(Stil.label(b.name, "titel2")); _rv.add_child(Stil.label(b.desc if g.is_empty() else "„%s“" % g.text, "text", Stil.TEXT2, true))
 	if not g.is_empty(): _rv.add_child(T2.zeile("Kilometer", Stil.tausender(int(g.km)) + " km")); _rv.add_child(T2.zeile("Zustand", "%d %%" % roundi(g.zustand * 100), Stil.status(g.zustand))); _rv.add_child(T2.zeile("Farbe", g.farbname))
-	_rv.add_child(T2.zeile("Gebaut", str(b.daten.bauzeit), null, "leise")); _rv.add_child(T2.zeile("Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1), null, "leise")); _rv.add_child(T2.zeile("Gänge und Reifen", ("%d Gänge" % int(b.daten.gaenge) if int(b.daten.gaenge) > 0 else "Ohne Gänge") + ", " + str(b.daten.reifen), null, "leise")); _rv.add_child(B.trenner())
+	_rv.add_child(T2.zeile("Gebaut", str(b.daten.bauzeit), null, "leise")); _rv.add_child(T2.zeile("Motor", str(b.daten.motor).get_slice(",", 0) + "," + str(b.daten.motor).get_slice(",", 1), null, "leise")); _rv.add_child(T2.zeile("Gänge und Reifen", ("%d Gänge" % int(b.daten.gaenge) if int(b.daten.gaenge) > 0 else ("Automatik" if Game.stufenlos(id) else "Ohne Gänge")) + ", " + str(b.daten.reifen), null, "leise")); _rv.add_child(B.trenner())
 	var ich := str(Game.state.current); _rv.add_child(Stil.label("%s im Vergleich" % ("Serie" if ich == id else "Deine " + _name(ich)), "hinweis")); var x := Dyno.stats(Game.state.bikes[ich] if ich != id else Game.stock_config(id)); var y := Dyno.stats(c)
 	for k: Array in WERTE: var w := T2.Wert.new(k[1]); w.custom_minimum_size.y = 36; _rv.add_child(w); var u := float(y[k[0]]) - float(x[k[0]]); var f := 100.0 if k[2] == "%" else 1.0; w.balken.umgekehrt = k[4] < 0; w.setze(x[k[0]] / k[5], y[k[0]] / k[5], _wt(k, x[k[0]] * f), _wt(k, y[k[0]] * f), 0 if absf(u) < k[6] else int(signf(u)) * k[4])
 	for t: String in b.plus: _rv.add_child(T2.punkt("haken", t, Stil.gut(), "leise"))

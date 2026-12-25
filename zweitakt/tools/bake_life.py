@@ -9,6 +9,18 @@ from shapely.affinity import rotate,translate
 from shapely.ops import unary_union
 R_=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/game/';OUT=R_+'baked/leben/';os.makedirs(OUT,exist_ok=True)
 MAP=json.load(open(R_+'data/map.json'));N=np.array(MAP['nodes'],float);RD=MAP['roads'];BM=json.load(open(R_+'data/buildings_meta.json'));rng=np.random.default_rng(71296)
+# DIE GEBAUTE FAHRBAHN: der Bodenbauer rundet Kurven (ground_net.smooth), die Rohpunkte der Karte liegen dort bis 8 m daneben. Spuren, Gehwege und Parker laufen darum
+# auf derselben Linie wie die gebaute Strasse. Vorher fuhren Autos und Streife in Kurven neben der Fahrbahn durch Zaeune (Adlerweg, Falkenweg, Uhuweg, Am Klaffstein ...).
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import bake_linie
+bake_linie.FAHRBAR=('motorway','motorway_link','secondary','tertiary','residential','living_street','unclassified','service','busway','rest_area','track');BOGEN=bake_linie.linie(MAP)
+def gebaut(kn):
+    """Knotenliste -> Punkte auf der gebauten Fahrbahn und zu jedem Teilstueck die Nummer der Kante"""
+    p=[N[kn[0]]];e=[]
+    for i,(a,b) in enumerate(zip(kn,kn[1:])):
+        z=np.array(BOGEN.get('%d,%d'%(min(a,b),max(a,b)),[])).reshape(-1,2);z=z if a<b else z[::-1]
+        for q in [*z,N[b]]:p.append(np.asarray(q,float));e.append(i)
+    return np.array(p),np.array(e,int)
+GB=lambda r:gebaut(r['p'])[0]
 hyp=lambda v:float(np.hypot(*v))
 rechts=lambda d:np.stack([-d[...,1],d[...,0]],-1)
 RANG=dict(motorway=8,motorway_link=4,secondary=5,tertiary=4,residential=2,living_street=1,busway=1,service=0)
@@ -86,11 +98,11 @@ def kuerzen(n,m,p_ab,laenge):
         if r.get('j'):t=min(t,4.5)
     return min(t,laenge*(.40 if r['k']!='motorway' else .30))
 for z in ZUEGE:
-    P=N[z];keep=np.r_[True,np.hypot(*np.diff(P,axis=0).T)>.05];P=P[keep]
+    P,kn_=gebaut(z);keep=np.r_[True,np.hypot(*np.diff(P,axis=0).T)>.05];P=P[keep];kn_=kn_[keep[1:]]
     if len(P)<2:continue
     L=lang(P);p,u,s=raster(P,1.);p=glatt(p,6 if L>12 else 2)
     if len(p)<2:continue
-    seg=np.clip(np.searchsorted(s,u,'right')-1,0,len(P)-2);zi=np.nonzero(keep)[0];segr=[nb[z[zi[i]]][z[zi[i]+1]][0] for i in range(len(P)-1)]
+    seg=np.clip(np.searchsorted(s,u,'right')-1,0,len(P)-2);segr=[nb[z[i]][z[i+1]][0] for i in kn_]
     d0=richt(p,0);d1=-richt(p,1)
     for vor in (1,-1):
         a,b=(z[0],z[1]) if vor==1 else (z[-1],z[-2])
@@ -302,8 +314,8 @@ for v in VB:js.append(dict(o=v.o,n=len(v.p),l=round(v.l,2),a=v.a.id,b=v.b.id,w=r
 F=np.vstack(buf)
 # ================================================================ Parkende Autos
 SWATH=unary_union([LineString(x.p).buffer(1.12,cap_style='flat') for x in alle if len(x.p)>1 and x.l>.3 and not(hasattr(x,'k') and x.k.startswith('motorway'))]);shapely.prepare(SWATH)
-FB=unary_union([LineString(N[r['p']]).buffer(r['w']/2-.12) for r in RD if r['k'] in('secondary','tertiary','residential','motorway_link','busway') and not r.get('pr')]);shapely.prepare(FB)
-AB=unary_union([LineString(N[r['p']]).buffer(r['w']/2+3) for r in RD if r['k'].startswith('motorway')]);shapely.prepare(AB)
+FB=unary_union([LineString(GB(r)).buffer(r['w']/2-.12) for r in RD if r['k'] in('secondary','tertiary','residential','motorway_link','busway') and not r.get('pr')]);shapely.prepare(FB)
+AB=unary_union([LineString(GB(r)).buffer(r['w']/2+3) for r in RD if r['k'].startswith('motorway')]);shapely.prepare(AB)
 A_=collections.defaultdict(list)
 for k,p in MAP['areas']:
     if len(p)>3:A_[k.split(':')[0]].append(Polygon(p).buffer(0))
@@ -315,7 +327,8 @@ SG=[];SGr=[]
 for ri,r in enumerate(RD):
     if r['k'] in RANG or r['k']=='track' and r['w']>=2.5:
         for a,b in zip(r['p'],r['p'][1:]):
-            if hyp(N[a]-N[b])>.3:SG.append(LineString([N[a],N[b]]));SGr.append(ri)
+            for x,y in zip(*(lambda q:(q[:-1],q[1:]))(gebaut([a,b])[0])):
+                if hyp(x-y)>.3:SG.append(LineString([x,y]));SGr.append(ri)
 ST=STRtree(SG)
 AU=json.load(open(R_+'assets/models/autos/autos.json'));TYP=['klein','kompakt','kombi','suv','limo','transporter','oldie'];MASS={t:(AU[t]['L'],AU[t]['B'],AU[t]['bug'],AU[t]['heck']) for t in TYP+['zugmaschine','auflieger','anhaenger','traktor']}
 def kiste(x,z,h,l,b):
@@ -350,11 +363,11 @@ for g in PA:
     for u,v,s in rows:
         for i in range(n):BU.append((co[0]+e*(a*(i+.5)/n)+f*(u+v)/2,f*(s if s else 1),g))
 # Fahrgassen grosser Parkplaetze: beidseitig Senkrechtparker
-GAS=unary_union([LineString(N[r['p']]).buffer(max(2.6,r['w']/2),cap_style='flat') for r in RD if r['k']=='service' and len(r['p'])>1]);shapely.prepare(GAS)
+GAS=unary_union([LineString(GB(r)).buffer(max(2.6,r['w']/2),cap_style='flat') for r in RD if r['k']=='service' and len(r['p'])>1]);shapely.prepare(GAS)
 ng=0
 for r in RD:
     if r.get('sv')!='parking_aisle' or r.get('pr'):continue
-    p,u,_=raster(N[r['p']],.5)
+    p,u,_=raster(GB(r),.5)
     if len(p)<8:continue
     for sd in(1,-1):
         i=3
@@ -480,7 +493,7 @@ def weg_rein(p,art,knoten):
             if len(m)>=5:x=glatt(np.array(m),3);WEG.append((x,art))
             m=[]
 for r in RD:
-    k=r['k'];P=N[r['p']]
+    k=r['k'];P=GB(r)
     if r.get('pr') or k not in('residential','secondary','tertiary','living_street','footway','steps','path'):continue
     if k in('footway','path','living_street') or r['w']<4.2 and k=='residential':ofs=[(0,1,1 if k!='living_street' else 2)] if k in('footway','path') else [(.8,1,2),(-.8,1,2)]
     elif k=='steps':continue

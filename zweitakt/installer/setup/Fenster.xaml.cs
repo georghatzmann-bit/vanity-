@@ -169,7 +169,7 @@ namespace ZweitaktSetup
         {
             if (startet || App.Z.Jetzt.Arbeit != Taetigkeit.Keine) return; SEinst.Schreiben(); Process p; try { p = App.Z.Spielen(); } catch (Exception x) { Fehler(x); return; }
             // Antreten, bis das Spielfenster da ist. Der Launcher blendet aus und passt noch eine Minute auf
-            startet = true; if (aktuell != SStart) Gehe(SStart); Klang.Spiele("anspringen", .85f); kulisse.Losfahren(true); foreach (var k in new[] { 100, 740, 1120, 2360 }) { double s = k > 1000 ? 2.4 : 1.5; Task.Delay(k).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => kulisse.Ruck(s)))).GetAwaiter(); }
+            startet = true; if (aktuell != SStart) Gehe(SStart); Klang.Spiele("anspringen", .85f); kulisse.Losfahren(true); foreach (var k in new[] { 100, 920, 1880, 3450 }) { double s = k > 1000 ? 2.4 : 1.5; Task.Delay(k).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => kulisse.Ruck(s)))).GetAwaiter(); }
             var weg = Task.Run(() => { try { return p.WaitForExit(60000); } catch (Exception) { return false; } }); await Task.WhenAny(weg, Task.Delay(Beweg.Ruhig ? 1200 : 4300)); if (!weg.IsCompleted) { Beweg.Los(Wurzel, OpacityProperty, null, 0, 420); await Task.Delay(460); Hide(); Bild.Anhalten(); App.Freigeben(); }
             bool aus = await weg; int c = 0; if (aus) try { c = p.ExitCode; } catch (Exception) { } if (!aus || c == 0) { schliesst = true; Klang.Schluss(); Merken(); Close(); App.Ende(0); return; }
             App.Z.SpielEnde(c); startet = false; kulisse.Losfahren(false); Show(); Beweg.Los(Wurzel, OpacityProperty, null, 1, 250); Bildlauf(); Activate(); Klang.Spiele("fehler", .8f);
@@ -208,7 +208,7 @@ namespace ZweitaktSetup
         void Merken() { if (probe || App.S.Bilder.Length > 0 || entfernt) return; App.L.WertSetzen("gross", WindowState == WindowState.Maximized && !voll); var r = RestoreBounds; if (!r.IsEmpty && r.Width > 400) { App.L.WertSetzen("breite", Math.Round(r.Width)); App.L.WertSetzen("hoehe", Math.Round(r.Height)); } }
         void Schliessen()
         {
-            if (schliesst) return; SEinst.Schreiben(); Merken(); schliesst = true; Klang.Motor(1200, 0); Beweg.Los(Wurzel, OpacityProperty, null, 0, 170, 0, Beweg.Aus, () => { Bild.Anhalten(); Klang.Schluss(); Close(); if (entfernt) App.LauncherResteWeg(); App.Ende(code); });
+            if (schliesst) return; SEinst.Schreiben(); Merken(); schliesst = true; Klang.Motor(2300, 0); Beweg.Los(Wurzel, OpacityProperty, null, 0, 170, 0, Beweg.Aus, () => { Bild.Anhalten(); Klang.Schluss(); Close(); if (entfernt) App.LauncherResteWeg(); App.Ende(code); });
         }
     }
 }

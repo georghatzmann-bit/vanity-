@@ -3,6 +3,7 @@ extends "res://scripts/ui/schirm.gd"
 ##   ui.oeffne("startwahl", {weiter = "start_new"})        neues Spiel: menue.gd, danach Fahrhilfe-Karten und los
 ##   ui.oeffne("startwahl", {weiter = "continue_game"})    Spielstand aus 0.1: genau einmal, das Moped kommt geschenkt dazu (Game.start_dazu)
 ##   ui.oeffne("startwahl", {danach = Callable})           Mehrspieler: lobby.gd macht danach selbst weiter
+##   dazu angebot = true                                   erster Start von 0.2.2 mit altem Spielstand: nur die neuen Mopeds, genau eins geschenkt oder keins (Game.angebot_nehmen)
 ## Erst der letzte Knopf aendert den Spielstand, vorher geht Zurueck ohne Folgen. Welche Mopeds es gibt, sagt der Katalog (mit Modell).
 const Raum := preload("res://scripts/ui/raum3d.gd")
 const GLB := "res://assets/models/mopeds/%s.glb"
@@ -14,13 +15,14 @@ const REIHE := [
 	["schwalbe", "Schwalbe", "Weich gefedert und bequem.", "Am weichsten gefedert"],
 	["star", "Star", "Der Älteste. Klein, leicht und mit Gebläse.", "Der Leichteste von allen"],
 	["habicht", "Habicht", "Bequem und trotzdem flott in Kurven. Nur selten gebaut.", "Ein echtes Sammlerstück"],
+	["jet", "Jetforce", "Roller mit 70 cm³ und 15 PS, ganz ohne Schalten. Auf der Straße ist das nicht erlaubt.", "Automatik mit richtig Druck"],
 	["sr50", "SR50", "Roller mit richtiger Schaltung. Kleine Räder, sehr wendig.", "Lenkt am schnellsten"],
 	["beta", "Beta", "Kleine Supermoto mit sechs Gängen. In der Werkstatt machst du sie schneller.", "Bremst am besten"],
 	["ninja", "Ninja", "Echte 125er mit sechs Gängen, ohne Topf und ohne Blinker. Großes Kennzeichen ist dran.", "Die Lauteste von allen"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
 var raum: Node3D; var id := ""
-var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false
+var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _neue := false; var _nichts := false; var _keins: B.Knopf; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false
 var _glas: Control; var _hoch := 0.0; var _reiter: B.Reiter; var _name: Label; var _satz: Label; var _ps: Label; var _kmh: Label; var _bes: Label; var _ja: B.Knopf; var _laedt: Label
 
 func _init() -> void: super(); vorhang = -1.0
@@ -36,7 +38,8 @@ func bauen() -> void:
 	var g := B.Glas.new(28); g.size_flags_horizontal = SIZE_SHRINK_CENTER; m.add_child(g); _glas = g; var u := B.reihe(40); g.add_child(u)
 	var v := B.spalte(4); v.custom_minimum_size.x = 440; v.size_flags_vertical = SIZE_SHRINK_CENTER; u.add_child(v); _name = Stil.label("", "titel2"); v.add_child(_name); _satz = Stil.label("", "text", Stil.TEXT2, true); _satz.custom_minimum_size = Vector2(440, 54); v.add_child(_satz)
 	_ps = _wert(u, "LEISTUNG", 112, "zahl"); _kmh = _wert(u, "TEMPO", 112, "zahl"); _bes = _wert(u, "DAS BESONDERE", 212, "text"); _bes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _bes.custom_minimum_size.x = 212
-	_ja = B.Knopf.new("Das ist meins", "haupt", "haken"); _ja.hoehe = 64.0; _ja.messen(); _ja.size_flags_vertical = SIZE_SHRINK_CENTER; _ja.pressed.connect(_nimm); u.add_child(_ja)
+	_ja = B.Knopf.new("Das ist meins", "haupt", "haken"); _ja.hoehe = 64.0; _ja.messen(); _ja.size_flags_vertical = SIZE_SHRINK_CENTER; _ja.pressed.connect(_nimm)
+	var kn := B.spalte(8); kn.size_flags_vertical = SIZE_SHRINK_CENTER; u.add_child(kn); kn.add_child(_ja); _keins = B.Knopf.new("Keins davon", "normal"); _keins.visible = false; _keins.pressed.connect(_nimm.bind(true)); kn.add_child(_keins)
 ## Unten sanft dunkler, damit die Tastenhinweise ueber dem hellen Ring der Buehne lesbar bleiben
 func _draw() -> void:
 	var h := size.y * .16; var o := size.y - h; var k := Color(.02, .025, .03, .0); var d := Color(k, .85)
@@ -48,12 +51,17 @@ func _pfeil(d: int) -> Control:
 
 func auf(d: Dictionary) -> void:
 	_weiter = str(d.get("weiter", "")); _danach = d.get("danach", Callable()); _alt = Game.has_save() and _weiter != "start_new"
-	if _alt: _unter("Alter Spielstand, neue Frage: Fehlt dir dein Moped noch, steht es danach geschenkt in deiner Garage. Alles andere bleibt.")
+	_neue = bool(d.get("angebot", false))
+	if _neue:                                                                      # nur die neuen zur Wahl, und man darf auch Nein sagen
+		_l = _l.filter(func(q: Array) -> bool: return q[0] in Game.angebot()); _reiter.namen = _l.map(func(q: Array) -> String: return q[1]); _reiter.neu(); _keins.visible = true
+		_unter("Zwei neue Mopeds sind da. Gehört dir eins davon in echt? Dann bekommst du es jetzt geschenkt. Die Frage kommt nur einmal.", "Gehört dir eins davon?")
+	elif _alt: _unter("Alter Spielstand, neue Frage: Fehlt dir dein Moped noch, steht es danach geschenkt in deiner Garage. Alles andere bleibt.")
 	raum = Raum.new(); raum.auf(self); raum.versatz = Vector2(0, .155); raum.weite = 1.1; resized.connect(_einpassen)
 	var jetzt := str(Game.state.get("current", "s51")) if _alt else "s51"; for i in _l.size(): if _l[i][0] == jetzt: _i = i
 	_reiter.setze(_i, false); _zeige(_i); Stil.staffel(inhalt, Vector2(0, 14), .04)
-func _unter(t: String) -> void:
-	var v: Node = aussen.get_child(0).get_child(0).get_child(1); if v.get_child_count() > 1 and v.get_child(1) is Label: (v.get_child(1) as Label).text = t
+func _unter(t: String, titel := "") -> void:
+	var v: Node = aussen.get_child(0).get_child(0).get_child(1); if titel != "" and v.get_child(0) is Label: (v.get_child(0) as Label).text = titel.to_upper()
+	if v.get_child_count() > 1 and v.get_child(1) is Label: (v.get_child(1) as Label).text = t
 func zu() -> void:
 	for a: String in _da: if _da[a] == null and ResourceLoader.load_threaded_get_status(GLB % a) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(GLB % a)
 	_da.clear(); if raum: raum.zu()
@@ -74,7 +82,7 @@ func taste(e: InputEvent) -> bool:
 
 # ------------------------------------------------------------------ Zeigen
 func _zeige(i: int) -> void:
-	_i = i; var q: Array = _l[i]; id = q[0]; var k: Dictionary = Game.catalog.bikes[id]; var w: Dictionary = k.get("daten", {})
+	_i = i; var q: Array = _l[i]; id = q[0]; var k: Dictionary = Game.catalog.bikes[id]; var w: Dictionary = k.get("daten", {}).duplicate(); w.merge(k.get("start", {}).get("daten", {}), true)          # die Jetforce steht umgebaut da: dann zaehlen ihre Startwerte
 	_name.text = str(k.name); _satz.text = q[2]; _ps.text = Stil.komma(float(w.get("ps", 0.0))) + " PS"; _kmh.text = "%d km/h" % roundi(float(w.get("vmax", 0.0))); _bes.text = q[3]; _t = 0.0
 	for c: Control in [_name, _satz, _bes]: Stil.herein(c, Vector2(10, 0), 0.0)
 	# dieses Moped und die beiden daneben im Hintergrund laden, dann blaettert es ohne Ruckeln; den Rest wieder freigeben
@@ -105,8 +113,9 @@ func _process(dt: float) -> void:
 	_laedt.modulate.a = move_toward(_laedt.modulate.a, 1.0 if warten and _t > .4 else 0.0, dt * 5.0)
 
 # ------------------------------------------------------------------ Das ist meins
-func _nimm() -> void:
+func _nimm(keins := false) -> void:
 	if _fertig: return
+	_nichts = keins
 	if _danach.is_valid(): _fertig = true; _merke(); var w := _danach; ui.zurueck(); w.call(); return
 	if _weiter == "start_new": _los([{moped = id}])
 	else: _los([])
@@ -116,6 +125,9 @@ func _los(werte: Array) -> void:
 ## In den Spielstand schreiben. Neues Spiel aus dem Menue: das macht main.gd mit Game.start_new(wahl)
 func _merke() -> void:
 	if _weiter == "start_new": return
+	if _neue:
+		if Game.angebot_nehmen("" if _nichts else id): _gruss(ui, str(Game.catalog.bikes[id].name))
+		return
 	if not Game.has_save(): Game.start_new({moped = id}); return
 	var neu: bool = not Game.state.bikes.has(id); if Game.start_dazu(id) and neu: _gruss(ui, str(Game.catalog.bikes[id].name))
 static func _gruss(u: Node, n: String) -> void:

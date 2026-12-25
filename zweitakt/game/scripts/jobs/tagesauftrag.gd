@@ -18,7 +18,7 @@ var serie: int:
 var _wh := 0.0
 var _luft := false
 const SPRUNG_V := 5.0                    ## m/s: so schnell muss man beim Abheben mindestens sein
-const LUFT := .22                          ## s in der Luft zaehlt als Sprung (ueber eine Kante oder Kuppe reicht)
+const LUFT := .22                          ## s in der Luft zaehlt als Sprung (ueber eine Kante oder Kuppe reicht, mit der Taste springen auch)
 
 func fach() -> Dictionary: return j.fach("tages", {tag = 0, liste = [], serie = 0, bonus = false})
 func _ready() -> void:

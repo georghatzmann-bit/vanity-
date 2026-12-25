@@ -105,4 +105,9 @@ const SOLL := {
 		["52er Kettenrad", ["er_kra_52"], 34.0, 70, [125, 0], 1.5, 0.08],
 		["48er Kettenrad", ["er_kra_48"], 34.0, 70, [135, 0], 1.38, 0.08],
 	],
+	ninja = [      # 125er Viertakter mit 15 PS und 148 kg: hebt nie allein mit Gas (belegt: Datenblatt, Tests 109 bis 113 km/h)
+		["serie", [], 15.0, 11.7, [109, 113], 0.43, 0.08],
+		["ohne Endtopf, ohne Blinker", ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], 14.5, 11.8, [107, 114], 0.42, 0.08],
+		["Ritzel 14", ["ni_rit_14"], 15.0, 11.7, [104, 112], 0.46, 0.08],
+	],
 }

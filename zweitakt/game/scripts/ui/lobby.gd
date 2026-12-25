@@ -186,10 +186,11 @@ func _b_mehr() -> void:
 func _loesche_freund(q: Dictionary) -> void: ui.frage("%s löschen?" % q.name, "Ihr seht euch dann beide nicht mehr in der Liste. Zusammen fahren könnt ihr weiter, mit Code.", [["Löschen", "gefahr", func() -> void: fr.loesche(q.id); _baue()], ["Behalten", "normal", Callable()]])
 
 # ------------------------------------------------------------------ Aufmachen und Beitreten
-## Noch kein eigenes Moped? Erst aussuchen (ui/startwahl.gd), dann hierher zurueck und weiter
+## Noch kein eigenes Moped, oder das Angebot aus 0.2.2 noch offen? Erst aussuchen (ui/startwahl.gd), dann hierher zurueck und weiter
 func _erst(weiter: Callable) -> bool:
-	if ui.im_spiel or not Game.start_fehlt() or not ui.gibt("startwahl"): return false
-	return ui.oeffne("startwahl", {danach = _hierher.bind(weiter)}) != null
+	var neu: bool = not Game.angebot().is_empty()
+	if ui.im_spiel or not (neu or Game.start_fehlt()) or not ui.gibt("startwahl"): return false
+	return ui.oeffne("startwahl", {danach = _hierher.bind(weiter), angebot = neu}) != null
 func _hierher(weiter: Callable) -> void:
 	while ui.oberster() and ui.oberster() != self: ui._weg(ui.oberster())
 	visible = true; modulate.a = 1.0; ui._zustand(); weiter.call()

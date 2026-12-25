@@ -85,6 +85,7 @@ func launch(v: float) -> void:                                                  
 	var f: Vector3 = -b.global_basis.z; b._dv += f * v; for wh in [b.wf, b.wr]: wh.w = v / wh.R
 	var g := 1; while g < b.motor.gears.size() - 1 and v / b.wr.R * b.motor.gears[g] * 9.55 > b.motor.n_peak * 0.85: g += 1
 	b.motor.gear = g; b.motor.w = v / b.wr.R * b.motor.gears[g]
+	if b.motor.vario: b.motor.rollt(v / b.wr.R)                                                   # Roller: der Riemen steht schon richtig
 
 func sim(sec: float, f: Callable) -> float:                                                       ## f(t) -> true beendet
 	var n := int(sec * HZ)
@@ -335,6 +336,12 @@ func t_huepfer() -> void:
 		if args.has("verlauf8") and t > 1.5: print("     %.2f nick %.0f° hinten %.0f cm wh %d" % [t, deg(b.st.pitch), _frei(b.wr) * 100, b._wh])
 		return b.st.crashed)
 	ok("Huepfer im Wheelie", not b.st.crashed and b.spruenge - w.n == 1 and w.h > 0.05 and w.h < 0.22 and w.oben > 0.6, "Hinterrad %.0f cm, %.2f s Luft, danach %.1f s weiter oben" % [w.h * 100, w.luft, w.oben])
+	# 9. Mauern: ueber 35 cm kommt sie mit Schwung hinueber, 70 cm bleiben ein Hindernis. Nie haengen bleiben: danach faehrt sie wieder an
+	for m: Array in [[0.35, true], [0.70, false]]:
+		for v: int in [25, 45]:
+			var wand := _box(Vector3(6, m[0], 0.25), Vector3(-100, m[0] * 0.5, -40)); mount("serie"); await place(-100, -20); launch(v / 3.6); var o := {tipp = false}; var v0 := v / 3.6
+			await sim(4.0, func(_t): var weg: float = b.global_position.z - b.p.radstand * 0.5 + 40.0; b.drive = {gas = clampf((v0 - b._v.length()) * 0.8, 0, 1), sprung = weg < v0 * 0.62 + 0.3 and weg > v0 * 0.20 + 0.1}; return b.st.crashed or b.global_position.z < -46)
+			var druber: bool = b.global_position.z < -40.8; ok("Mauer %.0f cm mit %d km/h" % [m[0] * 100, v], druber == m[1] and (not m[1] or not b.st.crashed), "bei z %.1f, %s" % [b.global_position.z, "Sturz: " + str(b.crash.reason) if b.st.crashed else "faehrt"]); wand.queue_free(); await physics_frame
 	# 7. Rampe: etwas mehr Hoehe, kein Flug ins All
 	var hh := []
 	for s: int in [0, 1]:

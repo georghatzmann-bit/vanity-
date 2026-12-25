@@ -69,6 +69,7 @@ const BAND_VOLL := 0.85
 const BAND_WENIG := 0.50
 const BAND_HALT := 0.97
 const GAS_WEG := 0.15
+const SANFT_T := 0.15
 const UMKEHR_T := 2.0
 const SETZT := ["nitro_x", "turbo_x", "lade_x"]            ## enden auf _x, sind aber feste Werte
 ## Regler ohne Eintrag im Katalog fallen auf diese Mitte zurueck
@@ -324,6 +325,7 @@ var bremst := 0.0                    ## zusaetzliches Reibmoment (Kolbenklemmer)
 var kick := false                    ## Kickdown: Fahrer zieht am Lenker, also runterschalten
 var schleif := 0.0                   ## 1 = Wheelie: der Fahrer laesst die Kupplung schleifen, der Motor bleibt im Drehzahlband
 var echt := false                    ## Einstellung kupplung_echt (nur ohne Automatik): schalten nur mit gezogener Kupplung, Abwuergen moeglich
+var sanft := false                   ## der Spieler zieht die Kupplung selbst: in den ersten SANFT_T s dreht der Motor noch nicht hoch (es koennte nur ein Antippen sein), danach holt er es auf
 var hilfe := true                    ## Fahrhilfe: kurzes Antippen der Kupplung genuegt
 var knall := 0.0                     ## Schlag beim harten Einkuppeln 0..1, klingt in 0,4 s ab
 var knall_neu := 0.0                 ## > 0 nur in dem Takt, in dem es knallt
@@ -485,9 +487,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 	elif _zug:
 		_zug = false; _loslassen(wr * gears[gear], gas)
 	if zu and auto and not _gewaehlt and gas > 0.3 and shifting <= 0.0 and gear > 0:      # Automatik legt EINMAL den passenden Gang bereit (auch einen hoeheren, wenn der jetzige schon ausgedreht ist), danach schaltet sie nicht mehr
-		_gewaehlt = true; var k := 1
-		while k < gears.size() - 1 and absf(wr) * gears[k] > _nmax * (VORWAHL if k < traegt else VORWAHL_Z): k += 1
-		gear = k
+		_gewaehlt = true; gear = gang_dafuer(wr)
 	var g := gears[gear]
 	if auto: _automatik(dt, gas, absf(wr), shifting <= 0.0 and not zu and _wait <= 0.0 and gear > 0, hold_up, hold_down)
 	throttle = gas * (0.0 if shifting > 0.0 and _next > gear else 1.0)
@@ -518,6 +518,12 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 		lader += (z - lader) * (1.0 - exp(-dt / (float(p.turbo_lag) * lerpf(1.35, 0.7, lader) if z > lader else 0.22)))
 	limiter = _lim_t > 0.0; lim_lang = lim_lang + dt if limiter and gas > 0.5 else 0.0
 	_lim_t = maxf(0.0, _lim_t - dt)
+
+## Gang, den die Automatik fuers Schnalzenlassen nimmt
+func gang_dafuer(wr: float) -> int:
+	var k := 1
+	while k < gears.size() - 1 and absf(wr) * gears[k] > _nmax * (VORWAHL if k < traegt else VORWAHL_Z): k += 1
+	return k
 
 ## Automatik. Auf der Tastatur gibt es nur 0 oder 100 % Gas, Tempo halten heisst also tippen. Damit sie dabei nicht hin und her schaltet:
 ##   hoch erst, wenn das Gas ansteht und die Drehzahl zum staerksten Gas der letzten Sekunden passt (_g_auf; wer lange nur tippt, bekommt den Gang etwas frueher: _g_lang)
@@ -577,6 +583,7 @@ func step(h: float, wr: float, t_ext: float, jr: float) -> float:
 	if g <= 0.0 or clutch_cap <= 0.0 or ab or ruck > 0.0:
 		if schleif > 0.0 and thr > 0.05 and w < n_nm * 0.10471976: te = maxf(te, FREI_NM * nm_peak)      # Vorderrad oben, Kupplung schleift: er dreht erst hoch und gibt dann weiter
 		if thr > 0.3 and w < _nmax * 0.9 or thr > 0.08 and w < _band_bei(thr) * 1.1: te = maxf(te, thr * FREI_NM * nm_peak)      # ohne Last kommt er auch von ganz unten zuegig, mit wenig Gas wenigstens bis dahin, wo er Kraft hat
+		if te > 0.0 and sanft and _zug: te *= 0.0 if _zug_t < SANFT_T else (1.75 if _zug_t < SANFT_T * 2.3 else 1.0)      # nur angetippt: kein Aufheulen
 		w = maxf(0.0, w + te / (_j * FREI_X) * h); slip = false; return 0.0
 	# Moment, das beide Seiten in diesem Schritt gleich schnell machen wuerde
 	var t_lock := ((w - wr * g) / h + te / _j - g * t_ext / jr) / (1.0 / _j + g * g * _eta / jr)

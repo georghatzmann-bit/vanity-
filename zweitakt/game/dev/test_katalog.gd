@@ -15,8 +15,9 @@ const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kett
 ## Mopeds mit eigenen Teilen: Aufbauten zum Vergleichen und Grenzen [PS, km/h]
 const NEUE := {
 	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88r", "bt_ver_28", "bt_aus_88", "bt_zue_innen", "bt_mem_carbon", "bt_kup_verst", "bt_rit_13"]],
-	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]]}
-const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0]}
+	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]],
+	ninja = [[], ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], ["ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer", "ni_krm_sport", "ni_rit_15"]]}
+const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0], ninja = [18.0, 122.0]}
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
 	alt = ["zyl_75", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}

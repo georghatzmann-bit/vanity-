@@ -34,16 +34,16 @@ namespace ZweitaktSetup.Seiten
             if (an)
             {
                 Tacho.Fest = null; Tacho.Ziel = f.Anteil; Tacho.Leben = z.Pause || ohneNetz ? 0 : 1; if (Beweg.Ruhig || !sichtbar) Tacho.Stellen(f.Anteil); bool laedt = f.Phase == Phase.Laden; Tempo.Text = laedt && !z.Pause && !ohneNetz ? Tempotext(f.Tempo) : "\u2013"; Menge.Text = f.Gesamt > 0 ? Menge_(f.Geladen) : "\u2013"; MengeVon.Text = f.Gesamt > 0 ? "von " + Menge_(f.Gesamt) : "geladen"; var r = laedt && !z.Pause && !ohneNetz ? Dauer(f.Rest) : ""; Rest.Text = r.Length > 0 ? r : "\u2013"; RestText.Text = r == "gleich" ? "fertig" : "noch";
-                TempoKurve.Setzen(z.TempoKurve); Pause.Content = z.Pause ? "Weiter" : "Pause"; Pause.IsEnabled = z.KannPause; Halt.IsEnabled = z.KannAnhalten; Klang.Motor(z.Pause || ohneNetz ? 1000 : 1500 + 4200 * f.Anteil, z.Pause || ohneNetz ? .05 : sichtbar ? .16 : .07);
+                TempoKurve.Setzen(z.TempoKurve); Pause.Content = z.Pause ? "Weiter" : "Pause"; Pause.IsEnabled = z.KannPause; Halt.IsEnabled = z.KannAnhalten; Klang.Motor(z.Pause || ohneNetz ? 2300 : 2700 + 3300 * f.Anteil, z.Pause || ohneNetz ? .05 : sichtbar ? .16 : .07);
             }
-            else if (arbeitete) { Klang.Motor(1200, 0); VerlaufZeigen(); }
+            else if (arbeitete) { Klang.Motor(2300, 0); VerlaufZeigen(); }
             if (!an && !Springt) { Tacho.Leben = 0; Tacho.Fest = z.Installiert.Length > 0 ? z.Installiert : "aus"; Tacho.Ziel = 0; if (Beweg.Ruhig || !sichtbar) Tacho.Stellen(0); }
             arbeitete = an; Ort.Text = z.IstInstalliert ? "Version " + (z.Installiert.Length > 0 ? z.Installiert : "unbekannt") + " in " + z.Ordner : "Noch nichts installiert."; Heil.IsEnabled = Umzug.IsEnabled = Auf.IsEnabled = z.IstInstalliert && !z.SpielLaeuft; Auf.IsEnabled = z.IstInstalliert; bool los = z.Knopf == Knopf.Installieren || z.Knopf == Knopf.Weiterladen || z.Knopf == Knopf.Aktualisieren; Los.Sicht(los); Los.IsEnabled = z.KnopfAn; Los.Content = z.KnopfText + (z.Knopf == Knopf.Aktualisieren && z.UpdateGroesse > 0 ? " (" + Einrichter.Groesse(z.UpdateGroesse) + ")" : ""); AutomationProperties.SetName(Los, z.KnopfText);
         }
         /// <summary>Der Motor springt an, die Nadel fährt die Drehzahlkurve ab, die man hört.</summary>
         public async Task Anspringen()
         {
-            Springt = true; Tacho.Fest = null; Tacho.Ziel = 1; Satz.Text = "Noch einmal kräftig antreten."; Kopf.Text = "FERTIG"; if (!Beweg.Ruhig && sichtbar) { for (int i = 0; i < 30 && Tacho.Wert < .95; i++) await Task.Delay(50); Klang.Spiele("anspringen", .95f); Tacho.Leben = 1; Tacho.MotorStarten(null); await Task.Delay(2650); } else Klang.Spiele("anspringen", .8f); Springt = false;
+            Springt = true; Tacho.Fest = null; Tacho.Ziel = 1; Satz.Text = "Noch einmal kräftig antreten."; Kopf.Text = "FERTIG"; if (!Beweg.Ruhig && sichtbar) { for (int i = 0; i < 30 && Tacho.Wert < .95; i++) await Task.Delay(50); Klang.Spiele("anspringen", .95f); Tacho.Leben = 1; Tacho.MotorStarten(null); await Task.Delay(3300); } else Klang.Spiele("anspringen", .8f); Springt = false;
         }
 
         public void VerlaufZeigen()

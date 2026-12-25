@@ -1,5 +1,6 @@
 extends Node3D
-## FAHRENDER VERKEHR. Hoechstens 60 Wagen rund um die Kamera, dazu die Buslinie. Jeder Wagen faehrt auf dem Spurnetz (netz.gd) und
+## FAHRENDER VERKEHR. So viel, wie in einer kleinen Stadt wirklich faehrt: Regler auf Vorgabe (0,7) hoechstens 13 Wagen im Umkreis von 460 m, fast alle auf den Hauptstrassen,
+## in Wohnstrassen alle paar Minuten einer, nachts so gut wie keiner. Nur die Autobahn ist voll (eigene Zahl, nur in ihrer Naehe). Rechnung: _bedarf(). Dazu die Buslinie. Jeder Wagen faehrt auf dem Spurnetz (netz.gd) und
 ## haelt Abstand (IDM), beachtet Vorfahrt, rechts vor links, Ampeln und Kreisel. Das Moped sieht er immer (_rad): 1,7 s Abstand, bremst rechtzeitig, weicht im Notfall aus,
 ## wartet hinter einem Stehenden ein paar Sekunden und faehrt dann langsam vorbei. Beruehrt er es doch, bleibt er stehen. Gehupt wird nur mit Grund (_hupen).
 ## RECHENZEIT: Jeder Wagen denkt und faehrt in seinem eigenen Takt (takt: 15-mal je Sekunde am Moped, 3-mal in der Ferne), dazwischen gleitet nur das Bild (pose).
@@ -10,10 +11,17 @@ const Fz := preload("res://scripts/life/fahrzeug.gd")
 const Netz := preload("res://scripts/life/netz.gd")
 const VNetz := preload("res://scripts/life/verkehr_netz.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
-const HOECHSTENS := 60
+const HOECHSTENS := 62                         ## alles zusammen, mit Autobahn
+const ORT_VORGABE := 13                        ## Wagen im Ort bei Vorgabe (Regler 0,7) im Umkreis R_WEG, auch zum Feierabend nie mehr
+const JE_KM := {secondary = 2.5, tertiary = 1.5, motorway_link = 1.5, residential = .27, living_street = .05, service = .05}      ## Wagen je km Fahrspur bei Vorgabe zum Feierabend
+## Uhrzeit -> Anteil im Ort (Feierabend = 1). Autobahn: _tag_a8()
+const TAG := [[0.0, .04], [4.5, .04], [5.5, .22], [6.5, .62], [7.5, .90], [9.0, .72], [12.0, .74], [14.5, .78], [16.0, 1.0], [18.0, 1.0], [19.5, .60], [21.0, .30], [22.5, .12], [24.0, .04]]
+const REGLER := [[0.0, 0.0], [.35, .4], [.7, 1.0], [1.0, 2.4]]      ## Reglerstellung -> Vielfaches der Vorgabe (ganz oben rund 31 Wagen: gut die Haelfte von frueher)
 const R_NAH := 34.0
 const R_MITTE := 125.0
 const R_WEG := 460.0
+const R_WEG_SICHT := 820.0                     ## wen man noch sieht, der bleibt bis hierhin
+const R_SETZ := 90.0                           ## naeher wird nie ein Wagen eingesetzt oder weggenommen
 const R_WEG_A8 := 950.0
 const R_KOERPER := 46.0
 const G := 9.81
@@ -110,6 +118,7 @@ func setup(n: Netz) -> void:
 				if bahn and netz.nach[int(f[0])] == netz.nach[i]: zi.append(int(f[0])); zi.append(int(f[1])); zi.append(int(f[3]))             # Autobahn: Reissverschluss statt anhalten
 				elif f[5] == 1.0: _gibt[i] = 1
 			_zip[i] = zi
+	_stuecke()
 	if not bilder: return
 	# Nahe Modelle schon beim Laden bauen: im Spiel gaebe jedes neue einen kleinen Ruckler
 	for art: String in VORRAT:                   # Achtung, nicht in eine Zeile: die zweite Schleife lief sonst IN der ersten, derselbe Wagen lag mehrfach im Vorrat und zwei Autos teilten sich ein Bild (eins war unsichtbar)
@@ -219,7 +228,8 @@ func _wagen_schritt(w: Wagen, dt: float) -> void:
 	w.uhr = _t; w.mab = 999.0; for r in raeder: w.mab = minf(w.mab, Vector2(w.p.x, w.p.z).distance_to(r.q))
 	w.sperre = maxf(0.0, w.sperre - dt); w.schock = maxf(0.0, w.schock - dt); w.alarm = maxf(0.0, w.alarm - dt); w.vorgel = maxf(0.0, w.vorgel - dt); w.ausw_t = maxf(0.0, w.ausw_t - dt)
 	_denken(w, dt)
-	w.a_ist += (w.a - w.a_ist) * (1.0 - exp(-dt * (14.0 if w.a < w.a_ist else 6.0))); var v1 := w.v + w.a_ist * dt
+	var ruhig := w.mab > 30.0 and w.a > -3.0 and w.a_ist > -3.2                                   # sanft in die Bremse und wieder heraus, solange nichts eilig ist; vor dem Moped und in der Not sofort
+	w.a_ist += (w.a - w.a_ist) * (1.0 - exp(-dt * ((4.5 if ruhig else 14.0) if w.a < w.a_ist else (2.6 if ruhig else 6.0)))); var v1 := w.v + w.a_ist * dt
 	if v1 <= 0.0 or v1 < .04 and w.a <= 0.0: w.s += minf(w.v * dt, w.v * w.v / maxf(-2.0 * w.a_ist, 1.0)); w.v = 0.0
 	else:
 		var ds := (w.v + v1) * .5 * dt; w.v = v1
@@ -657,7 +667,7 @@ func _verklemmt() -> void:
 		var w: Wagen = steht[nr]; var lim := 40.0 if w.grund != -2 else 120.0
 		if w.stand < lim or w.fest and not w in _busse or w.halt_t > 0.0: continue
 		var rot: bool = w.teil() < netz.spuren and _amp_i[w.teil()] >= 0 and w.stand < 90.0
-		if rot or w.ab < 70.0 or _sichtbar(w.p): continue
+		if rot or w.ab < R_SETZ or _sichtbar(w.p): continue
 		statistik.haenger += 1; weg(w); return                                                    # hoechstens einer je Sekunde, dann laeuft es meist wieder
 
 func _haltestelle(w: Wagen, look: float, dt: float) -> float:
@@ -1056,23 +1066,50 @@ func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 		w.lenk = lerpf(w.lenk, clampf(h2.angle_to(netz.richtung(w.teil(), minf(w.s + w.rs, netz.l[w.teil()]))) * 1.7 + w.gier * w.rs * 1.2 / maxf(w.v, 2.0), -.6, .6), minf(1.0, dt * 8.0))
 
 # ================================================================ Nachschub
-func _tagfaktor() -> float:
+static func _kurve(k: Array, x: float) -> float:
+	for i in range(1, k.size()): if x <= float(k[i][0]): return lerpf(k[i - 1][1], k[i][1], clampf((x - float(k[i - 1][0])) / (float(k[i][0]) - float(k[i - 1][0])), 0.0, 1.0))
+	return k[-1][1]
+func _tag_a8() -> float:
 	if stunde < 5.0 or stunde > 23.0: return .30
 	if stunde > 6.0 and stunde < 9.0 or stunde > 15.0 and stunde < 19.0: return 1.0
 	return .55 if stunde > 21.0 or stunde < 6.0 else .85
+## Alle befahrbaren Strassen (ohne Autobahn) in Stuecken von rund 40 m: [Spur, s] mit Ort, Wagen je km und ob Hauptstrasse
+var _st_teil := PackedInt32Array(); var _st_s := PackedFloat32Array(); var _st_ort := PackedVector2Array(); var _st_zahl := PackedFloat32Array(); var _st_haupt := PackedByteArray()
+func _stuecke() -> void:
+	for t in netz.spuren:
+		var k := str(netz.teile[t].k); if not netz.gut[t] or k == "motorway" or netz.teile[t].j or not JE_KM.has(k): continue
+		var n := maxi(1, int(netz.l[t] / 40.0)); var z: float = JE_KM[k] * netz.l[t] / n / 1000.0 * (.3 if netz.teile[t].schmal else 1.0); var gross := 1 if k in ["secondary", "tertiary", "motorway_link"] else 0
+		for i in n: var s: float = netz.l[t] * (i + .5) / n; _st_teil.append(t); _st_s.append(s); _st_ort.append(netz.flach(t, int(s * netz._st[t]))); _st_zahl.append(z); _st_haupt.append(gross)
+## Wie viele Wagen gehoeren jetzt hierher? Einmal je Sekunde: Strassenkilometer im Umkreis mal Wagen je km, mal Uhrzeit, mal Regler, dazu ein langsames Auf und Ab (mal kommt eine Weile keiner)
+var soll_haupt := 0; var soll_wohn := 0; var _bed_t := 0.0; var _welle := 1.0; var _welle_z := 1.0; var _welle_t := 0.0; var _nah_haupt := PackedInt32Array(); var _nah_wohn := PackedInt32Array(); var _rest_h := .5; var _rest_w := .5
+func _bedarf() -> void:
+	_welle_t -= 1.0
+	if _welle_t <= 0.0: _welle_t = _rng.randf_range(25.0, 70.0); _welle_z = _rng.randf_range(.55, 1.2); _rest_h = _rng.randf(); _rest_w = _rng.randf()
+	_welle = move_toward(_welle, _welle_z, .03); var k2 := Vector2(kamera.x, kamera.z); var h := 0.0; var w := 0.0; _nah_haupt.clear(); _nah_wohn.clear()
+	for i in _st_ort.size():
+		var d := _st_ort[i].distance_squared_to(k2)
+		if d > R_WEG * R_WEG: continue
+		var gross := _st_haupt[i] == 1; h += _st_zahl[i] if gross else 0.0; w += 0.0 if gross else _st_zahl[i]
+		if d > 2500.0: (_nah_haupt if gross else _nah_wohn).append(i)
+	var m := _kurve(REGLER, clampf(dichte, 0.0, 1.0)); var f := m * _kurve(TAG, stunde) * _welle; var grenze := int(round(ORT_VORGABE * m))
+	soll_wohn = int(w * f + _rest_w) if dichte > .01 else 0; soll_haupt = clampi(int(h * f + _rest_h) if dichte > .01 else 0, 0, maxi(0, grenze - soll_wohn))      # Bruchteile werden ausgewuerfelt: 0,3 Wagen heisst, meistens keiner
 func _art_wuerfeln(k: String, li: int) -> String:
 	var z := _rng.randf()
 	if k == "motorway":
 		if li == 0 and z < .42: return "zugmaschine"
 		z = _rng.randf()
 	elif k in ["secondary", "tertiary"]:
-		if z < .045 and wagen.filter(func(x): return x.art == "zugmaschine" and not netz.art(x.teil()).begins_with("motorway")).size() < 2: return "zugmaschine"
-		if z < .075 and stunde > 6.5 and stunde < 21.0 and not wagen.any(func(x): return x.art == "traktor"): return "traktor"
+		if z < .035 and not wagen.any(func(x): return x.art == "zugmaschine" and not netz._autobahn(x.teil())): return "zugmaschine"
+		if z < .060 and stunde > 6.5 and stunde < 21.0 and not wagen.any(func(x): return x.art == "traktor"): return "traktor"
 	z = _rng.randf()
 	return "klein" if z < .19 else ("kompakt" if z < .43 else ("kombi" if z < .64 else ("suv" if z < .80 else ("limo" if z < .90 else ("transporter" if z < .985 else "oldie")))))
 
-func _sichtbar(q: Vector3) -> bool:
-	var d := q - kamera; var l := d.length(); return l < 290.0 and d.dot(blick) / maxf(l, .1) > .25
+## Kann man diese Stelle gerade sehen? Blickfeld grosszuegig (75 Grad nach jeder Seite), Haeuser und Huegel verdecken. Was naeher als R_SETZ ist, gilt immer als gesehen.
+func _sichtbar(q: Vector3, weit := R_WEG_SICHT) -> bool:
+	var d := q - kamera; var l := d.length()
+	if l < R_SETZ: return true
+	if l > weit or d.dot(blick) / l < .22: return false
+	return not nz.verdeckt(kamera, q + Vector3(0, 1.4, 0))
 ## Freie Stelle? Kein Wagen quer in der Naehe, in derselben Richtung genug Weg zum Bremsen (Sattelzuege sind lang)
 func _platz(t: int, s: float, lang: float) -> bool:
 	var q := netz.ort(t, s); var ri := netz.richtung(t, s); var weit := lang + 26.0 if not _erst else lang + 8.0
@@ -1093,47 +1130,63 @@ func _anlauf(t: int, s: float) -> float:
 	return v
 
 func _nachschub() -> void:
-	var soll := int(round(clampf(dichte, 0.0, 1.0) * HOECHSTENS * _tagfaktor())); var a8 := 0; var ort := 0
+	_bed_t -= .12
+	if _bed_t <= 0.0 or _erst: _bed_t = 1.0; if _erst: _welle = _rng.randf_range(.7, 1.1); _welle_z = _welle
+	if _bed_t == 1.0: _bedarf()
+	var a8 := 0; var haupt := 0; var wohn := 0; var ueberzahl: Wagen = null
 	for i in range(wagen.size() - 1, -1, -1):
-		var w := wagen[i]; var bahn := netz._autobahn(w.teil())
+		var w := wagen[i]
 		if w.fest: continue
-		if w.ab > (R_WEG_A8 if bahn else R_WEG): weg(w); continue
-		if bahn: a8 += 1
-		else: ort += 1
+		var t := w.teil(); var bahn := netz._autobahn(t) and netz.art(t) == "motorway"
+		if w.ab > (R_WEG_A8 if bahn else R_WEG) and (_erst or w.ab > (R_WEG_A8 if bahn else R_WEG_SICHT) or not _sichtbar(w.p)): weg(w); continue
+		if bahn: a8 += 1; continue
+		if netz.art(t) in ["residential", "living_street", "service"]: wohn += 1
+		else: haupt += 1
+		if ueberzahl == null or w.ab > ueberzahl.ab: ueberzahl = w
+	# Regler herunter, Abend, kleinere Strasse: wer zu viel ist, faellt weg, aber nur, wenn ihn keiner sieht
+	if haupt + wohn > soll_haupt + soll_wohn + 1 and ueberzahl and ueberzahl.ab > 130.0 and _rng.randf() < .2 and not _sichtbar(ueberzahl.p):
+		haupt -= 1; weg(ueberzahl)
 	var nah8 := 9999.0; var k2 := Vector2(kamera.x, kamera.z)
 	for m in _a8_mitte: nah8 = minf(nah8, m.distance_to(k2))
-	var soll8 := 0 if nah8 > 800.0 else int(soll * (.80 if nah8 < 300.0 else (.55 if nah8 < 500.0 else .28))); var n := 60 if _erst else 2
+	var soll8 := 0 if nah8 > 800.0 else int(round(clampf(dichte, 0.0, 1.0) * 60.0 * _tag_a8()) * (.80 if nah8 < 300.0 else (.55 if nah8 < 500.0 else .28))); var n := 60 if _erst else 2
 	for _v in n:
-		if a8 < soll8 and a8 + ort < HOECHSTENS and (_erst or _rng.randf() < .6):
+		if a8 < soll8 and wagen.size() < HOECHSTENS and (_erst or _rng.randf() < .6):
 			var t := _a8[_rng.randi() % _a8.size()]; var s := _rng.randf() * netz.l[t]
 			if not _erst and netz.teile[t].ein and _rng.randf() < .7: s = 8.0
-			var q := netz.ort(t, s)
-			if (_erst or q.distance_to(kamera) > 330.0 or not _sichtbar(q) and q.distance_to(kamera) > 80.0) and q.distance_to(kamera) < R_WEG_A8 - 80.0:
+			var q := netz.ort(t, s); var d8 := q.distance_to(kamera)
+			if (_erst or d8 > 620.0 or d8 > R_SETZ and not _sichtbar(q)) and d8 < R_WEG_A8 - 80.0:
 				var art := _art_wuerfeln("motorway", int(netz.teile[t].li))
-				if _platz(t, s, 34.0): var w := setze(art, t, s, {stil = _rng.randf_range(.80, .92) + .11 * int(netz.teile[t].li)}); a8 += 1; w.ab = q.distance_to(kamera)
-		if ort < soll - soll8 / 2 and a8 + ort < HOECHSTENS:
-			var r := (45.0 if _erst else 85.0) + (330.0 if _erst else 290.0) * pow(_rng.randf(), 1.35); var m := k2 + Vector2.from_angle(_rng.randf() * TAU) * r; var u := netz.umkreis(m, 20.0)
-			if u.is_empty(): continue
-			var j := (_rng.randi() % (u.size() / 2)) * 2; var t := u[j]; var tt: Dictionary = netz.teile[t]; var k := str(tt.k)
-			if not netz.gut[t] or k == "motorway" or tt.j or tt.schmal or netz.l[t] < 14.0: continue
-			if _rng.randf() > ({secondary = 1.0, tertiary = .8, residential = .38, motorway_link = .5}.get(k, .05) as float): continue
-			var s := clampf(u[j + 1] / netz._st[t], 5.0, netz.l[t] - 5.0); var q := netz.ort(t, s); var d := q.distance_to(kamera)
-			if not _erst and (d < 75.0 or _sichtbar(q)): continue
-			var v0 := _anlauf(t, s)
-			if v0 > 3.5 and _platz(t, s, 22.0):
-				var art_ := _art_wuerfeln(k, 0); var hier := netz.ort(t, s)
-				if art_ in ["zugmaschine", "traktor"] and (s < 20.0 or wagen.any(func(x): return x.bug + x.hinten > 9.0 and x.p.distance_squared_to(hier) < 3600.0)): art_ = "kombi"      # Gespanne nur auf gestreckter Bahn und nicht neben einem anderen langen Wagen
-				setze(art_, t, s, {v = v0}); ort += 1
+				if _platz(t, s, 34.0): var w := setze(art, t, s, {stil = _rng.randf_range(.80, .92) + .11 * int(netz.teile[t].li)}); a8 += 1; w.ab = d8
+		if haupt + wohn < soll_haupt + soll_wohn and wagen.size() < HOECHSTENS:
+			var h := haupt < soll_haupt and (wohn >= soll_wohn or _rng.randf() < .6)
+			if not h and wohn >= soll_wohn: continue
+			if _setzen(_nah_haupt if h else _nah_wohn):
+				if h: haupt += 1
+				else: wohn += 1
 	_erst = false
-	# Buslinie: ein Wagen, bei viel Verkehr zwei; er faehrt immer, auch weit weg
+	# Buslinie: ein Wagen (nur bei ganz viel Verkehr zwei), abends spaet und nachts keiner. Nach einer guten Runde macht er ausser Sicht Pause.
+	_bus_pause -= .12
+	for w: Wagen in _busse.duplicate(): if (_t - float(w.get_meta("seit", _t)) > 600.0 or stunde > 22.5 or stunde < 5.0 or dichte <= .05) and w.ab > 200.0 and not _sichtbar(w.p): weg(w); _bus_pause = _rng.randf_range(150.0, 280.0)
 	var lin := nz.bus
-	if lin.size() > 4 and dichte > .05 and _busse.size() < (2 if dichte > .55 else 1) and Kat.da("bus") and stunde > 5.0 and stunde < 23.8:
-		var ab := 0 if _busse.is_empty() else lin.size() / 2; ab -= ab % 2 if int(lin[0]) < netz.spuren else 0
+	if lin.size() > 4 and dichte > .05 and _busse.size() < (2 if dichte > .9 else 1) and _bus_pause <= 0.0 and Kat.da("bus") and stunde > 5.5 and stunde < 22.0:
+		var ab := _rng.randi() % lin.size(); ab -= ab % 2 if int(lin[0]) < netz.spuren else 0
 		while ab < lin.size() - 1 and int(lin[ab]) >= netz.spuren: ab += 1
 		var r := PackedInt32Array(); for i in lin.size(): r.append(int(lin[(ab + i) % lin.size()]))
-		if _platz(r[0], netz.l[r[0]] * .5, 20.0) and not _sichtbar(netz.ort(r[0], 0.0)):
+		if r[0] < netz.spuren and netz.l[r[0]] > 30.0 and _platz(r[0], netz.l[r[0]] * .5, 20.0) and not _sichtbar(netz.ort(r[0], netz.l[r[0]] * .5)) and _busse.all(func(x): return x.p.distance_to(netz.ort(r[0], 0.0)) > 500.0):
 			var w := setze("bus", r[0], netz.l[r[0]] * .5, {teile = r, kreis = true, farbe = 19})
-			if w: w.set_meta("runde", r); w.halte = netz.bus.halte; _busse.append(w)
+			if w: w.set_meta("runde", r); w.set_meta("seit", _t); w.halte = netz.bus.halte; _busse.append(w)
+var _bus_pause := 0.0
+## Einen Wagen auf eins dieser Strassenstuecke setzen, wo ihn gerade niemand sieht
+func _setzen(l: PackedInt32Array) -> bool:
+	if l.is_empty(): return false
+	var i := l[_rng.randi() % l.size()]; var t := _st_teil[i]
+	if netz.l[t] < 14.0: return false
+	var s := clampf(_st_s[i] + _rng.randf_range(-20.0, 20.0), 5.0, netz.l[t] - 5.0); var q := netz.ort(t, s); var v0 := _anlauf(t, s)
+	if v0 < 3.5 or q.distance_to(kamera) < (45.0 if _erst else R_SETZ) or not _platz(t, s, 22.0) or not _erst and (_sichtbar(q) or _sichtbar(netz.ort(t, minf(s + 14.0, netz.l[t])))): return false      # auch die Stelle, an der er gleich ist: sonst springt er hinter einer Hausecke hervor
+	var art_ := _art_wuerfeln(str(netz.teile[t].k), 0)
+	if art_ in ["zugmaschine", "traktor"] and (s < 20.0 or wagen.any(func(x): return x.bug + x.hinten > 9.0 and x.p.distance_squared_to(q) < 3600.0)): art_ = "kombi"      # Gespanne nur auf gestreckter Bahn und nicht neben einem anderen langen Wagen
+	var w := setze(art_, t, s, {v = v0}); if w: w.ab = q.distance_to(kamera)
+	return w != null
 
 # ================================================================ Darstellung
 ## Jeder Wagen hat sein eigenes Bild: nah das volle Modell aus dem Vorrat, weiter weg einen Knoten mit einfacherem Netz. Vorher lagen alle fernen Wagen

@@ -1,0 +1,11 @@
+Aufnahmen, aus denen kunst/klang.py die Klaenge des Launchers schneidet
+schwalbe_antreten.ogg  "Mofa - Schwalbe, Motor ein- und ausschalten, aufbocken.wav" von BockelSound, 2019, CC BY 4.0, https://freesound.org/people/BockelSound/sounds/488696/ (geschnitten, gefiltert, Lautheit angeglichen)
+schwalbe_laeuft.ogg    "Mofa - Schwalbe, Motorenlaufen.wav" von BockelSound, 2019, CC BY 4.0, https://freesound.org/people/BockelSound/sounds/488695/ (geschnitten, gefiltert, Lautheit angeglichen)
+schalter_1.wav, schalter_2.wav, taste.wav  "51 UI sound effects (buttons, switches and clicks)" von Kenney, 2012, CC0, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+schluessel.ogg         "100 CC0 SFX" von rubberduck, 2018, CC0, https://opengameart.org/content/100-cc0-sfx
+Lizenz CC BY 4.0: https://creativecommons.org/licenses/by/4.0/deed.de   CC0: https://creativecommons.org/publicdomain/zero/1.0/deed.de
+
+Weitere Aufnahmen fuer die Menue-Geraeusche des Spiels (tools/klang_ui.py)
+klingel_1.ogg, klingel_2.ogg, blech.ogg, schalter_3.ogg   "100 CC0 SFX" von rubberduck, 2018, CC0, https://opengameart.org/content/100-cc0-sfx
+schloss_auf.ogg, tock.ogg                                "100 CC0 metal and wood SFX" von rubberduck, 2018, CC0, https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+riegel.ogg                                               "100 CC0 SFX #2" von rubberduck, 2018, CC0, https://opengameart.org/content/100-cc0-sfx-2

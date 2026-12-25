@@ -1,6 +1,8 @@
 extends AnimatableBody3D
 ## Ein Streifenwagen: Fahrer-Kopf (Linie halten, bremsen, ausweichen, wenden) und Fahrphysik (Einspurmodell mit Reifengrenze, Federung).
 ## Die Regie (police.gd) gibt nur vor: linie, stil, folge, tempo_max. Der Wagen bleibt immer auf dem Strassennetz und faehrt nie in das Moped.
+## RAEDER AUF DER FAHRBAHN (0.2.2): _daneben() misst jedes Rad gegen die Strassendaten (police_netz.gd rand()). Wenden, Ausweichen, Ueberholen und Sperren rechnen damit,
+## und _fahren() laesst als letzte Sicherung nie ein Rad weiter von der Strasse herunter.
 const Netz := preload("res://scripts/life/police_netz.gd")
 const Kram := preload("res://scripts/life/police_kram.gd")
 # Masse des Kombis. Das Kraftrad (police_kraftrad.gd) setzt eigene, sonst aendert sie niemand
@@ -209,16 +211,33 @@ func _planen(dt: float) -> void:
 		fest = 0.0; _versuche = 0; zu = true
 	if v > 4.0: _versuche = 0; _quer_n = 0
 	# Lenken: Zielpunkt auf der Linie voraus, seitlich versetzt
-	var ld := clampf(2.7 + v * 0.48, 3.3, 15.0); var zi := mini(n - 1, i + int(ld + RADSTAND * 0.5)); var r := linie.richtung(zi); var ziel := linie.p[zi] + Vector2(-r.y, r.x) * versatz; var rel := ziel - p; var w := h.angle_to(rel)
-	_lenken_auf(atan(2.0 * RADSTAND * sin(w) / maxf(rel.length(), 2.0)), dt)
+	# Lenken: Die Wagenmitte bleibt auf der Linie. Kruemmung ein Stueck voraus (die Lenkung braucht einen Moment), dazu Richtung und Ablage. Ein Zielpunkt weit voraus wuerde jede Ecke schneiden
+	var u := linie.punkt(minf(s + 2.5, n - 1.0)) - linie.punkt(maxf(0.0, s - 1.5)); var r := u.normalized() if u.length_squared() > 0.2 else linie.richtung(i); var q0 := linie.punkt(s) + Vector2(-r.y, r.x) * versatz; var ab_l := (mitte() - q0).dot(Vector2(-r.y, r.x))
+	var kr := _kruemmung(s + 0.8 + v * 0.22); var w := h.angle_to(r); var kv := versatz - _versatz_alt; _versatz_alt = versatz; var schraeg := clampf(atan2(kv / maxf(dt, 0.001), maxf(v, 2.0)), -0.35, 0.35)
+	_lenken_auf(atan(RADSTAND * kr) + 1.25 * (w + schraeg - _kruemmung(s) * RADSTAND * 0.5) - clampf(atan(2.1 * ab_l / (absf(v) + 2.2)), -0.75, 0.75), dt)
 	if absf(w) > 1.9 and v < 3.0 and i < n - 4: _wenden_an(linie.richtung(mini(n - 2, i + 4)))
 	_blinken(i)
+
+## Kruemmung der Linie mit Vorzeichen (+ = rechts), ueber drei Meter gemittelt
+var _versatz_alt := 0.0
+func _kruemmung(wo: float) -> float:
+	var i := clampi(int(wo), 2, maxi(2, linie.n() - 3)); if linie.n() < 6: return 0.0
+	var a0 := linie.p[i] - linie.p[i - 2]; var b0 := linie.p[mini(i + 2, linie.n() - 1)] - linie.p[i]; var l := (a0.length() + b0.length()) * 0.5
+	return a0.angle_to(b0) / l if l > 0.5 else 0.0
+
+## Wie weit steht das schlimmste Rad neben der Fahrbahn (m, <= 0 = alle drauf)? _hin zeigt danach zurueck auf die Strasse
+var _hin := Vector2.ZERO; var _raus := 0.0
+func _daneben(pn: Vector2, hn: Vector2) -> float:
+	var qn := Vector2(-hn.y, hn.x) * (SPUR + 0.06); var schlimm := -9.0
+	for ax: Vector2 in [pn, pn + hn * RADSTAND]: for x: Vector2 in [ax + qn, ax - qn]:
+		var e := netz.rand(x); if e > schlimm: schlimm = e; if e > 0.0: _hin = (netz.hin - x).normalized()
+	return schlimm
 
 func _grip() -> float:
 	var nass := float(get_meta("nass", 0.0)); return 1.0 - 0.28 * nass
 
 func _lenken_auf(z: float, dt: float) -> void:
-	var tempo := lerpf(1.9, 0.8, clampf(v / 22.0, 0.0, 1.0)); lenk = move_toward(lenk, clampf(z, -LENK_MAX, LENK_MAX), tempo * dt)
+	var tempo := lerpf(2.6, 1.0, clampf(v / 22.0, 0.0, 1.0)); lenk = move_toward(lenk, clampf(z, -LENK_MAX, LENK_MAX), tempo * dt)
 
 func _blinken(i: int) -> void:
 	blinker = 0
@@ -320,9 +339,9 @@ func _schauen(i: int, weit: float, frei: float) -> void:
 	if schlange and v < 0.6: _stau_t += 0.066
 	elif v > 2.0: _stau_t = 0.0
 	if hindernis and not schlange and (_vel(hindernis).length() < 0.6 or (sonder and _tempo_von(hindernis) < frei - 4.0)) and not _ist_moped(hindernis) and luft < 26.0:
-		var wo := s + luft + start; var o0 := _rechts_jetzt(wo); var links := o0 + _breite(wo) - HALB - 0.12; var rechts := maxf(0.0, _breite(wo) - o0 - HALB - 0.06)
+		var wo := s + luft + start; var o0 := _rechts_jetzt(wo); var links := o0 + _breite(wo) - HALB - 0.02; var rechts := maxf(0.0, _breite(wo) - o0 - HALB + 0.02)          # die Raeder bleiben auf der Fahrbahn
 		for c: float in [-0.5, -0.9, 0.5, -1.4, -2.0, -2.7, -3.4]:
-			if -c > links + (0.5 if sonder else 0.0) or c > rechts + 0.35: continue
+			if -c > links or c > rechts: continue
 			if _bahn_frei(wo - 5.0, wo + 11.0, c, c < -0.8): _vz = c; _frei_t = 0.0; zaehler.ausweichen += 1; break
 	elif _vz != 0.0 and _frei_t > 0.7:
 		_frei_t = 0.35
@@ -359,7 +378,7 @@ func _neben(vz: float) -> float:
 	var q := Vector2(b.global_position.x, b.global_position.z); var rel := q - mitte(); if rel.length_squared() > 30.0: return vz
 	var ve := Vector2(b.st.velocity.x, b.st.velocity.z); var vm := ve.length(); var re := rel.dot(Vector2(-h.y, h.x)); var vor := rel.dot(h)
 	if vm < 2.0 or ve.dot(h) < 0.6 * vm or absf(vor) > (BUG + HECK) * 0.5 + 2.2 or absf(re) < HALB * 0.7 or absf(re) > DANEBEN + 0.8: return vz
-	var r := linie.richtung(int(s)); var c := (q - linie.punkt(s)).dot(Vector2(-r.y, r.x)); var hin := -signf(re); var z := c + hin * DANEBEN
+	var r := linie.richtung(int(s)); var c := (q - linie.punkt(s)).dot(Vector2(-r.y, r.x)); var hin := -signf(re); var o0 := _rechts_jetzt(s); var z := clampf(c + hin * DANEBEN, minf(0.0, -(o0 + _breite(s)) + UE_RAND), maxf(0.0, _breite(s) - o0 - UE_RAND))
 	if hin > 0.0: versatz = maxf(versatz, z); _vz = maxf(_vz, z)
 	else: versatz = minf(versatz, z); _vz = minf(_vz, z)
 	_frei_t = -1.0; return vz if vor < -1.0 and vz > vm + 1.5 else minf(vz, maxf(0.0, vm - 3.5))
@@ -429,9 +448,17 @@ func _davor(dt: float) -> float:
 func quer_an(m1: Vector2, h1: Vector2) -> bool:
 	for x: float in [-1.45, 0.0, 1.45]:
 		var o := _pruef(m1 + h1 * x, 0.92); if o and not _ist_moped(o): return false
-	if _drin(m1 - h1 * RADSTAND * 0.5, h1, 0.0): return false
+	if _drin(m1 - h1 * RADSTAND * 0.5, h1, 0.0) or _daneben(m1 - h1 * RADSTAND * 0.5, h1) > 0.02: return false
 	var m := mitte(); var d := m.distance_to(m1); if absf(h.angle_to(h1)) > PI * 0.5 and absf(h.angle_to(-h1)) < PI * 0.5: h1 = -h1
-	quer = {m0 = m, mc = m + h * minf(d * 0.6, 9.0), m1 = m1, w = h.angle_to(h1), h0 = h, t = 0.0, T = clampf(2.0 * d / maxf(v, 3.5), 0.9, 2.6)}; ueber = 0; versatz = 0.0; _vz = 0.0; wendet = 0; rueck = 0.0; return true
+	var bahn := {m0 = m, mc = m + h * minf(d * 0.6, 9.0), m1 = m1, w = h.angle_to(h1), h0 = h, t = 0.0, T = clampf(2.0 * d / maxf(v, 3.5), 0.9, 2.6)}; if not _bahn_ok(bahn): return false
+	quer = bahn; ueber = 0; versatz = 0.0; _vz = 0.0; wendet = 0; rueck = 0.0; return true
+## Lage auf der Handbremsbahn bei u = 0..1: [Mitte, Richtung]
+static func _bahn(b: Dictionary, u: float) -> Array:
+	var e := 1.0 - (1.0 - u) * (1.0 - u); return [(b.m0 as Vector2).lerp(b.mc, e).lerp((b.mc as Vector2).lerp(b.m1, e), e), (b.h0 as Vector2).rotated(float(b.w) * smoothstep(0.08, 0.92, u))]
+## Bleiben dabei alle Raeder auf der Fahrbahn?
+func _bahn_ok(b: Dictionary) -> bool:
+	for i in range(1, 11): var l := _bahn(b, i * 0.1); if _daneben((l[0] as Vector2) - (l[1] as Vector2) * RADSTAND * 0.5, l[1]) > 0.02: return false
+	return true
 func _quer_takt(dt: float) -> void:
 	var u0 := float(quer.t) / float(quer.T); var u := minf(1.0, u0 + dt / float(quer.T)); var e := 1.0 - (1.0 - u) * (1.0 - u); var m: Vector2 = (quer.m0 as Vector2).lerp(quer.mc, e).lerp((quer.mc as Vector2).lerp(quer.m1, e), e); var hn: Vector2 = (quer.h0 as Vector2).rotated(float(quer.w) * smoothstep(0.08, 0.92, u)); var pn := m - hn * (RADSTAND * 0.5)
 	if _moped_im_weg(pn, hn): v = 0.0; schlupf = 0.0; return                    # erst durchlassen
@@ -461,7 +488,8 @@ func _handbremse() -> bool:
 	var mi := (o + ziel) * 0.5
 	if _pruef(mi, 2.25) or _pruef(ziel, 1.2) or _moped_kommt(mi): return false
 	var w := h.angle_to(r); if absf(w) > 2.6: w = absf(w) * (1.0 if h.cross(ziel - m) >= 0.0 else -1.0)
-	quer = {m0 = m, mc = o, m1 = ziel, w = w, h0 = h, h1 = r, t = 0.0, T = clampf(1.0 + d * 0.16, 1.25, 2.0), wende = true}; ueber = 0; versatz = 0.0; _vz = 0.0; wendet = 0; rueck = 0.0; zaehler.handbremse = int(zaehler.get("handbremse", 0)) + 1; return true
+	var bahn := {m0 = m, mc = o, m1 = ziel, w = w, h0 = h, h1 = r, t = 0.0, T = clampf(1.0 + d * 0.16, 1.25, 2.0), wende = true}; if not _bahn_ok(bahn): return false
+	quer = bahn; ueber = 0; versatz = 0.0; _vz = 0.0; wendet = 0; rueck = 0.0; zaehler.handbremse = int(zaehler.get("handbremse", 0)) + 1; return true
 
 ## Ist das Moped in den naechsten anderthalb Sekunden dort? Dann bleibt der Wagen lieber stehen und laesst es vorbei
 func _moped_kommt(wo: Vector2, ab_tempo := 0.0) -> bool:
@@ -471,20 +499,17 @@ func _moped_kommt(wo: Vector2, ab_tempo := 0.0) -> bool:
 
 func _wenden(dt: float) -> void:
 	_w_t += dt; s = _naechster(mitte(), 0, mini(linie.n() - 1, int(s) + 25)); var r := linie.richtung(int(s) + 3); var w := h.angle_to(r)
-	if absf(w) < (0.75 if sonder else 0.42) and wendet == 1 or _w_t > 26.0: wendet = 0; return
+	if absf(w) < (0.75 if sonder else 0.42) and wendet == 1 or _w_t > 40.0: wendet = 0; return
 	if sonder and _moped_kommt(mitte() + h * minf(absf(v) * 0.5 + 2.0, 7.0), 2.5): _wunsch = 0.0; lenk = move_toward(lenk, 0.0 if absf(v) > 4.5 else lenk, 3.2 * dt); return          # erst vorbeilassen, dann drehen
 	if _w_t < 20.0:                                                               # rollt gerade ein Auto heran, wartet er, bis es steht oder vorbei ist
 		for o: RefCounted in umfeld:
 			if float(o.v) > 0.6 and absf(o.p.y - y) < 3.0 and (Vector2(o.p.x, o.p.z) + o.h * (float(o.bug) + float(o.v) * 0.6)).distance_to(mitte()) < 4.2 and absf(v) < 3.0: _wunsch = 0.0; return
-	# Ecken gegen den Fahrbahnrand, dazu echte Hindernisse
-	var dir := float(wendet); var vorn := p + h * (BUG if wendet == 1 else -HECK); var qn := Vector2(-h.y, h.x) * HALB; var zu := 0.0; var fahrt := h * dir; var stopp := false
-	for e: Vector2 in [vorn + qn, vorn - qn]:
-		var l := (e - _w_basis).dot(_w_n); var vor_l := fahrt.dot(_w_n)
-		if absf(l) > _w_b + (1.2 if _w_leer > 2 else 0.0) and signf(l) == signf(vor_l): stopp = true
-		zu = maxf(zu, absf(l))
+	# Dreizuegewende: Kein Rad verlaesst die Fahrbahn. Vorausgerechnet wird bis dorthin, wo er steht, wenn er jetzt bremst. Dazu echte Hindernisse
+	var dir := float(wendet); var vorn := p + h * (BUG if wendet == 1 else -HECK); var fahrt := h * dir; var stopp := false
+	var br := 0.10 + v * v / 8.0 + absf(v) * 0.05; var h2 := h.rotated(dir * br * tan(lenk) / RADSTAND); var p2 := p + (h + h2) * 0.5 * dir * br; var e2 := _daneben(p2, h2); if e2 > 0.0 and e2 > _daneben(p, h) + 0.01: stopp = true
 	if not stopp and (_drin(p + fahrt * (0.5 if _klemm_t < 4.5 else 0.25), h, 0.0, _luft_weg()) if _w_leer > 2 or _klemm_t > 4.5 else _pruef(vorn + fahrt * (0.75 + maxf(0.0, absf(v) - 1.6) * 0.42), 0.8) != null): stopp = true          # klemmt er zwischen zwei Sachen, zaehlt das Blech genau
 	_w_weg += absf(v) * dt
-	if wendet == -1 and (_w_weg > 4.6 or absf(w) < 0.95 and _w_weg > 1.6): stopp = true                      # beim Zuruecksetzen reicht ein kurzes Stueck
+	if wendet == -1 and (_w_weg > 5.6 or absf(w) < 0.95 and _w_weg > 1.6): stopp = true                      # beim Zuruecksetzen reicht ein kurzes Stueck
 	var z := _w_seite * LENK_MAX * dir
 	if absf(w) < 1.4 and wendet == 1: z = clampf(w * 1.3, -LENK_MAX, LENK_MAX)
 	lenk = move_toward(lenk, z, (3.2 if sonder else 1.7) * dt)
@@ -533,6 +558,16 @@ func _fahren(dt: float) -> void:
 	if absf(qa) > gr: schlupf = clampf(absf(qa) / gr - 1.0, 0.0, 1.0); g *= gr / absf(qa)
 	gier = lerpf(gier, g, 1.0 - exp(-dt * 13.0)); aq = v * gier
 	var hn := h.rotated(gier * dt).normalized(); var pn := p + hn * v * dt
+	if v != 0.0:                                                    # letzte Sicherung: kein Rad weiter von der Strasse herunter
+		var e := _daneben(pn, hn)
+		if e > 0.0:
+			var vorher := maxf(0.0, _daneben(p, h)); e = _daneben(pn, hn)
+			if e > vorher - 0.4 * dt:
+				var schub := minf(e + 0.02, (0.8 + 0.22 * absf(v)) * dt); var p3 := pn + _hin * schub; var e3 := _daneben(p3, hn)
+				if e3 < e: pn = p3; v = move_toward(v, 0.0, 5.0 * dt); e = e3
+				if e > vorher and e > 0.05 and absf(v) < 3.5: pn = p; hn = h; v = 0.0; a = 0.0; gier = 0.0; zaehler.rand = int(zaehler.get("rand", 0)) + 1; if wendet != 0: _w_wechsel = 1
+				elif e > vorher: v = move_toward(v, 0.0, 6.0 * dt)
+		_raus = e
 	if v != 0.0 and _moped_im_weg(pn, hn):
 		var seit := (_moped_q - pn).cross(hn) * -1.0; var laengs := (_moped_q - pn).dot(hn)      # seit > 0: Moped rechts
 		if absf(seit) > HALB + 0.12 and laengs < BUG + 0.3 and laengs > -HECK - 0.4 and v > 1.0:

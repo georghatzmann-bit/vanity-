@@ -41,6 +41,7 @@ func _neu() -> void:
 ## Neues Spiel oder Spielstand aus 0.1: erst "Welches Moped faehrst du in echt?". Vor der allerersten Fahrt einmal fragen, wie viel das Spiel helfen soll. Danach nie wieder
 func _los(sig: String) -> void:
 	if sig == "start_new" or Game.start_fehlt(): ui.oeffne("startwahl", {weiter = sig})
+	elif not Game.angebot().is_empty(): ui.oeffne("startwahl", {weiter = sig, angebot = true})          # erster Start von 0.2.2: Gehört dir ein neues in echt?
 	elif Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
 	else: ui.oeffne("fahrhilfe", {weiter = sig})
 func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])

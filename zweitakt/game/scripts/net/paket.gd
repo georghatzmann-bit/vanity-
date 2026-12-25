@@ -17,7 +17,7 @@ const BODEN := ["asphalt", "cobble", "concrete", "grass", "gravel", "dirt", "for
 const WART := ["", "gas", "kupplung"]
 ## Schalter in dieser Reihenfolge, je ein Bit
 const BITS := ["engine_on", "limiter", "airborne", "wheelie", "stoppie", "crashed", "headlight", "brake_light", "horn", "contact_f", "contact_r", "automatik"]
-const EXTRA := ["frei", "schild_weg", "spiegel_weg", "blinker_weg"]          ## Bits 12..15 ("frei" ist noch zu haben)
+const EXTRA := ["hocke", "schild_weg", "spiegel_weg", "blinker_weg"]          ## Bits 12..15 (hocke = Fahrer geht vor dem Springen in die Knie, kommt aus st.hocke. Alte Fassungen uebergehen das Bit)
 
 static func _u(x: float, m := 1.0) -> int: return clampi(roundi(x / m * 255.0), 0, 255) if is_finite(x) else 0
 static func _s8(x: float, m: float) -> int: return clampi(roundi(x / m * 127.0), -127, 127) if is_finite(x) else 0
@@ -32,6 +32,7 @@ static func packe(st: RefCounted, x: Dictionary, zeit: int) -> PackedByteArray:
 	b[52] = _u(st.susp_f, .25); b[53] = _u(st.susp_r, .25); b.encode_s8(54, _s8(st.spin_r, 40.0)); b.encode_s8(55, _s8(st.slip_side, 1.6)); b.encode_s8(56, _s8(st.body_x, 1.0)); b.encode_s8(57, _s8(st.body_z, 1.0)); b[58] = _u(st.nitro)
 	b[59] = maxi(0, BODEN.find(str(st.surface_r))) | (maxi(0, TRICKS.find(str(st.trick))) << 3) | (maxi(0, WART.find(str(st.wheelie_art))) << 5)
 	var f := 0; for i in BITS.size(): if st.get(BITS[i]): f |= 1 << i
+	if float(st.hocke) > .25: f |= 1 << 12
 	for i in EXTRA.size(): if x.get(EXTRA[i], false): f |= 1 << (12 + i)
 	b.encode_u16(60, f); b[62] = _u(float(x.get("rauch", 0.0))); b[63] = _u(float(x.get("laut", 0.0))); b[64] = _u(float(x.get("licht", 1.0))); b[65] = _u(float(x.get("ruecklicht", 1.0))); b[66] = _u(float(x.get("flackern", 0.0))); b[67] = _summe(b); return b
 ## Tempo des Punkts am Boden zwischen den Raedern. st.velocity gilt fuer den Schwerpunkt com: Beim Umlegen von links nach rechts sind das bis zu 2 m/s Unterschied

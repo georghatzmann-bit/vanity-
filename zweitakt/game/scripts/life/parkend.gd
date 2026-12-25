@@ -146,6 +146,17 @@ func _physics_process(dt: float) -> void:
 	var p: Vector2 = sp.p; _kt -= dt
 	if _kt <= 0.0: _kt = .1; _koerper_pflegen(p)
 	_rempeln(sp, p)
+## Ein Schuss aus dem offenen Rohr (Ninja) gleich daneben: Bei einem geparkten Auto geht die Alarmanlage an, hoechstens alle 12 s eine
+var _schreck := 0
+func erschrecken(wo: Vector3, staerke: float) -> void:
+	if Time.get_ticks_msec() < _schreck or alarm.size() > 1: return
+	var best := -1; var bd := 9.0 * staerke
+	for i: int in _nahliste:
+		if alarm.has(i) or bereit[i] == 0 or da[i] == 0: continue
+		var d := ort[i].distance_to(wo); if d < bd: bd = d; best = i
+	if best < 0: return
+	_schreck = Time.get_ticks_msec() + 12000; alarm[best] = 6.0; _hup = 0.0
+	if _nah.has(best): _nah[best].bits = 12
 func _koerper_pflegen(p: Vector2) -> void:
 	for i: int in _koerper.keys():
 		if Vector2(ort[i].x, ort[i].z).distance_to(p) > R_KOERPER + 5.0 or da[i] == 0: var b: Node = _koerper[i]; leben.verkehr.kasten_zurueck(ARTEN[typ[i]], b); _koerper.erase(i)

@@ -5,10 +5,17 @@ extends RefCounted
 ##   lage(p, richtung, jagd) -> {a, b, t, d, road, ...}  auf welchem Strassenstueck und in welche Richtung
 ##   kontext(p, richtung, tempo) -> Dictionary           fuer zulassung.verstoss(): strasse, gehweg, gegenrichtung, limit
 const Kram := preload("res://scripts/life/police_kram.gd")
-const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0, service = 2.4}
+## STRASSE BLEIBT STRASSE (0.2.2): Kombis fahren nur auf richtigen Strassen, auch in der Jagd. Feldwege, Hofzufahrten, Parkplaetze und Gassen gehoeren nicht ins Netz: Dort standen sie im Zaun.
+## Nur die Motorradstreife nimmt im Einsatz auch befestigte Feldwege ab 2,5 m Breite, keine Fusswege und Pfade.
+const STREIFE := {secondary = 1.0, tertiary = 1.0, residential = 1.3, living_street = 2.0}
+const STREIFE_AB := 5.0                          ## m Fahrbahn: so breit muss es auf Streife sein (zwei Autos kommen aneinander vorbei, und jede Ecke geht ohne Bordstein)
 const JAGD := {secondary = 1.0, tertiary = 1.0, residential = 1.1, living_street = 1.2, service = 1.5, track = 2.2, motorway = 1.0, motorway_link = 1.0, busway = 1.6}
 const OEFFENTLICH := {secondary = true, tertiary = true, residential = true, living_street = true, motorway = true, motorway_link = true, busway = true}
-const PFAD := {footway = 1.7, path = 1.9}         ## faehrt nur die Motorradstreife (und nur im Einsatz)
+static func befahrbar(r: Dictionary, krad := false) -> bool:
+	var k := str(r.k); var w := float(r.get("w", 5.0))
+	if k == "service": return r.has("n") and w >= 4.0 and not r.has("sv") and not r.get("pr")
+	if k == "track": return krad and w >= 2.5 and int(r.get("f", 0)) != 3
+	return JAGD.has(k)
 const RANG := {motorway = 5, motorway_link = 4, secondary = 4, tertiary = 3, residential = 2, living_street = 1, service = 0, busway = 1, track = 0}
 
 class Linie:
@@ -60,9 +67,9 @@ func _init(mit_pfaden := false) -> void:
 	for b: Dictionary in Geo.buildings:
 		var c := Vector2i(floori(float(b.c[0]) / 64.0), floori(float(b.c[1]) / 64.0)); _haus[c] = int(_haus.get(c, 0)) + 1
 	for ri in Geo.map.roads.size():
-		var r: Dictionary = Geo.map.roads[ri]; var k := str(r.k); var s := _streife_darf(r); var j := (JAGD.has(k) and (pfade or not (k == "track" and (int(r.get("f", 0)) == 3 or float(r.w) < 2.5))) or pfade and PFAD.has(k)) and str(r.get("sv", "")) != "drive-through"
-		if not j: continue
-		var wert := float(JAGD.get(k, PFAD.get(k, 2.0)))
+		var r: Dictionary = Geo.map.roads[ri]; var k := str(r.k); var s := _streife_darf(r)
+		if not befahrbar(r, pfade): continue
+		var wert := float(JAGD.get(k, 2.0)); _flaeche(r)
 		var o := int(r.get("o", 0)) if r.get("o") != null else 0; var p: Array = r.p
 		for i in p.size(): 
 			var id := int(p[i]); var q := Geo.node_pos(id)
@@ -74,7 +81,7 @@ func _init(mit_pfaden := false) -> void:
 		var autobahn := k.begins_with("motorway")
 		for i in p.size() - 1:
 			var a := int(p[i]); var b := int(p[i + 1])
-			if a == b or k in ["service", "track", "footway", "path"] and _durchs_haus(Geo.node_pos(a), Geo.node_pos(b)): continue
+			if a == b or k in ["service", "track"] and _durchs_haus(Geo.node_pos(a), Geo.node_pos(b)): continue
 			_kante[(a << 24) | b] = ri; _kante[(b << 24) | a] = ri
 			if o == 0:
 				_a_j.connect_points(a, b, true)
@@ -111,9 +118,40 @@ static func _durchs_haus(a: Vector2, b: Vector2) -> bool:
 	return false
 
 func _streife_darf(r: Dictionary) -> bool:
-	if not STREIFE.has(str(r.k)) or r.get("pr"): return false
-	if str(r.k) == "service": return r.has("n") and float(r.w) >= 3.5 and not r.has("sv")
-	return true
+	return STREIFE.has(str(r.k)) and not r.get("pr") and float(r.w) >= STREIFE_AB
+
+# ================================================================ Fahrbahn: Steht ein Rad drauf?
+var _fb := {}                                  ## 16-m-Zelle -> Strassenstuecke [ax, az, dx, dz, 1 / Laenge^2, halbe Breite, ...]
+const FB := 16.0
+func _flaeche(r: Dictionary) -> void:
+	var hb := float(r.get("w", 5.0)) * 0.5; var p: Array = r.p; var rz := Vector2(hb + 3.5, hb + 3.5)
+	for i in p.size() - 1:
+		var a := Geo.node_pos(int(p[i])); var e := Geo.node_pos(int(p[i + 1])); var d := e - a
+		if d.length_squared() < 0.003: continue
+		var c0 := ((a.min(e) - rz) / FB).floor(); var c1 := ((a.max(e) + rz) / FB).floor(); var t := PackedFloat32Array([a.x, a.y, d.x, d.y, 1.0 / d.length_squared(), hb])
+		for z in range(int(c0.y), int(c1.y) + 1): for x in range(int(c0.x), int(c1.x) + 1):
+			var c := Vector2i(x, z); var m := Vector2(x + 0.5, z + 0.5) * FB
+			if Geometry2D.get_closest_point_to_segment(m, a, e).distance_to(m) > hb + 3.5 + FB * 0.71: continue
+			if not _fb.has(c): _fb[c] = PackedFloat32Array()
+			_fb[c].append_array(t)
+var hin := Vector2.ZERO                        ## von dort nach drueben: naechster Punkt auf der Strassenmitte (nach rand())
+## Meter neben der Fahrbahn (negativ = drauf). 9 = weit und breit keine Strasse. An Einmuendungen ist die Ecke rund ausgebaut: Asphalt ohne Bordstein zaehlt dort mit
+func rand(q: Vector2) -> float:
+	var l: PackedFloat32Array = _fb.get(Vector2i((q / FB).floor()), PackedFloat32Array()); var best := 9.0; hin = q
+	for i in range(0, l.size(), 6):
+		var a := Vector2(l[i], l[i + 1]); var d := Vector2(l[i + 2], l[i + 3]); var c := a + d * clampf((q - a).dot(d) * l[i + 4], 0.0, 1.0); var x := c.distance_to(q) - l[i + 5]
+		if x < best: best = x; hin = c
+	if best > 0.0 and best < 3.0 and boden and _ecke(q):
+		var innen := q + (hin - q).normalized() * (best + 0.3)
+		if boden.surface(q.x, q.y) in ["asphalt", "cobble"] and boden.ground_y(q.x, q.y) - boden.ground_y(innen.x, innen.y) < 0.06 + best * 0.08: return 0.0
+	return best
+var _ecken := {}
+func _ecke(q: Vector2) -> bool:
+	if _ecken.is_empty():
+		for k: int in _grad: if (_grad[k] as PackedInt64Array).size() > 2: var p := Geo.node_pos(k); (_ecken.get_or_add(Vector2i((p / 16.0).floor()), []) as Array).append(p)
+	var c := Vector2i((q / 16.0).floor())
+	for y in range(-1, 2): for x in range(-1, 2): for p: Vector2 in _ecken.get(c + Vector2i(x, y), []): if p.distance_squared_to(q) < 144.0: return true
+	return false
 
 func strasse(a: int, b: int) -> Dictionary: var i := int(_kante.get((a << 24) | b, -1)); return Geo.map.roads[i] if i >= 0 else {}
 func innerorts(p: Vector2) -> bool:
@@ -170,7 +208,7 @@ func lage(p: Vector2, ri: Vector2, jagd := true, weit := 14.0, vorige := -1) -> 
 		var cell: PackedInt32Array = Geo._grid.get(Vector2i(x, z), PackedInt32Array())
 		for i in range(0, cell.size(), 2):
 			var r: Dictionary = Geo.map.roads[cell[i]]; var na := int(r.p[cell[i + 1]]); var nb := int(r.p[cell[i + 1] + 1])
-			if not a.has_point(na) or not a.has_point(nb) or not (JAGD.has(str(r.k)) or pfade and PFAD.has(str(r.k))): continue
+			if na == nb or int(_kante.get((na << 24) | nb, -1)) != cell[i] or not a.has_point(na) or not a.has_point(nb) or not (a.are_points_connected(na, nb, false) or a.are_points_connected(nb, na, false)): continue
 			var pa := Geo.node_pos(na); var ab := Geo.node_pos(nb) - pa; var l := ab.length()
 			if l < 0.05: continue
 			var t := clampf((p - pa).dot(ab) / (l * l), 0.0, 1.0); var d := p.distance_to(pa + ab * t); var dot := ab.dot(ri) / l

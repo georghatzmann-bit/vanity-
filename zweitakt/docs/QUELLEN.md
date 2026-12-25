@@ -8,6 +8,7 @@
 - NATUR, Bäume, Sträucher, Halme, Blüten, Felder: eigene Arbeit (blender/baeume.py, tools/bake_nature.py)
 - FIGUREN, Körperform, Hautbilder, Zähne, Wimpern, Gelenkgewichte: MakeHuman/MPFB2 Grunddaten und „makehuman_system_assets“, „skins01/02“, „eyebrows01“ und „eyelashes01“ (Mindfront), Gesichtsformen „faceunits01“ (M. Suominen), https://static.makehumancommunity.org (alle CC0)
 - FIGUREN, Gewebestruktur: Poly Haven denim_fabric, brown_leather, https://polyhaven.com (CC0)
+- FIGUREN, Bewegung zu Fuß (Gehen, Laufen, Stehen, Umschauen, Springen): Bewegungsaufnahmen „Open Motion Project“ (Male 1 und Male 2), Advanced Computing Center for the Arts and Design (ACCAD), The Ohio State University, https://accad.osu.edu/research/motion-lab/mocap-system-and-data, Creative Commons Namensnennung 3.0 (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), bearbeitet: auf die Spielfigur übertragen, Schleifen geschlossen, geglättet (tools/gang_daten.py)
 - FIGUREN, Kleidung (Schnittmuster und Stoffsimulation), Helme, Schuhe, Handschuhe, Haare, Texturen, Aufdrucke: eigene Arbeit (blender/figuren*.py); Personen frei erfunden
 - Boden: Poly Haven (CC0) – leafy_grass, dry_decay_leaves, brown_mud_leaves_01, farm_soil, brown_mud_02, gravel_ground_01, gravel_floor_02, concrete_pavers_02, brick_pavement_02, cobblestone_floor_08, concrete_floor_worn_001
 - Boden: ambientCG (CC0) – Grass001, Ground037, Asphalt020L, Asphalt031, Asphalt026C

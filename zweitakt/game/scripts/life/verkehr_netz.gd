@@ -287,6 +287,7 @@ func _trennung(a: PackedVector2Array, b: PackedVector2Array) -> float:
 # ================================================================ Hauswaende
 var _laenge := PackedFloat32Array()
 var _haus := {}                             ## 16-m-Zelle -> [PackedVector2Array, ...]
+var _dach := {}                             ## 16-m-Zelle -> Dachhoehen (m ueber Grund), gleiche Reihenfolge wie _haus
 func _haeuser() -> void:
 	for b: Dictionary in Geo.buildings:
 		if int(b.get("f", 0)) == 1800 or float(b.get("h", 5.0)) < 1.7: continue      # Bruecken und Mauern stehen auch in der Liste
@@ -296,8 +297,8 @@ func _haeuser() -> void:
 		for q in p: lo = lo.min(q); hi = hi.max(q)
 		lo = ((lo - Vector2(2.8, 2.8)) / 16.0).floor(); hi = ((hi + Vector2(2.8, 2.8)) / 16.0).floor()
 		for z in range(int(lo.y), int(hi.y) + 1): for x in range(int(lo.x), int(hi.x) + 1):
-			var c := Vector2i(x, z); if not _haus.has(c): _haus[c] = []
-			_haus[c].append(p)
+			var c := Vector2i(x, z); if not _haus.has(c): _haus[c] = []; _dach[c] = PackedFloat32Array()
+			_haus[c].append(p); _dach[c].append(float(b.get("h", 5.0)))
 ## Wie weit muss der Punkt nach rechts (+) oder links (-), damit beidseits Luft zur Wand bleibt?
 func _seite(p: Vector2, re: Vector2) -> float:
 	var li_d := 9.0; var re_d := 9.0
@@ -461,6 +462,16 @@ func _sperren(n: Netz, schub: Dictionary) -> void:
 	for c in range(n.spuren, n.teile.size()): n.gut[c] = 1 if n.gut[n.von[c]] and n.gut[n.nach[c]] else 0
 func _drin(p: Vector2) -> bool:
 	for h: PackedVector2Array in _haus.get(Vector2i((p / 16.0).floor()), []): if Geometry2D.is_point_in_polygon(p, h) and Geometry2D.is_point_in_polygon(p + Vector2(.013, .007), h): return true
+	return false
+## Verdecken Haeuser oder ein Huegel die Sicht von a nach b? Tastet die Linie alle 3 m ab
+func verdeckt(a: Vector3, b: Vector3) -> bool:
+	var weit := Vector2(b.x - a.x, b.z - a.z).length(); var n := int(weit / 3.0); var d := (b - a) / float(maxi(n, 1)); var q := a
+	for i in range(1, n):
+		q += d; var p := Vector2(q.x, q.z); var c := Vector2i(floori(p.x / 16.0), floori(p.y / 16.0))
+		if i % 6 == 0 and Geo.height(q.x, q.z) > q.y + .8: return true
+		if not _haus.has(c): continue
+		var l: Array = _haus[c]
+		for k in l.size(): if Geometry2D.is_point_in_polygon(p, l[k]) and Geo.height(q.x, q.z) + _dach[c][k] > q.y: return true
 	return false
 ## Wo sich Gegenspuren auf unter 2 m naehern, passt nur ein Wagen durch: Abschnitt fuer beide Richtungen merken
 func _engstelle(n: Netz, t: int) -> void:

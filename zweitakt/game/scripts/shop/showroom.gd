@@ -323,10 +323,11 @@ func _karte(id: String) -> Control:
 		var l := Label.new(); var fo := schriftart(fett); while g > 12 and fo.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, g).x > w: g -= 1
 		l.text = t; l.position = Vector2(x, y); l.size = Vector2(w, g * 1.3); l.clip_text = false; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if rechts else HORIZONTAL_ALIGNMENT_LEFT; l.add_theme_font_override("font", fo); l.add_theme_font_size_override("font_size", g); l.add_theme_color_override("font_color", Color(fa)); c.add_child(l); return l
 	f.call(str(B.name), 26, 22, 360, 44, "#ffffff", 800); f.call(str(int(B.get("year", 0))), 386, 34, 100, 30, "#ffb27a", 700, true)
-	f.call("%s PS   ·   %s   ·   %s kg" % [str(D.get("ps", "")).replace(".", ","), "%d Gänge" % int(D.get("gaenge", 0)) if int(D.get("gaenge", 0)) > 0 else "Elektro", str(D.get("gewicht", "")).replace(".", ",")], 26, 132, 460, 25, "#3a3f45", 600)
+	f.call("%s PS   ·   %s   ·   %s kg" % [str(D.get("ps", "")).replace(".", ","), "%d Gänge" % int(D.get("gaenge", 0)) if int(D.get("gaenge", 0)) > 0 else ("Automatik" if Game.stufenlos(id) else "Elektro"), str(D.get("gewicht", "")).replace(".", ",")], 26, 132, 460, 25, "#3a3f45", 600)
 	var plus: Array = B.get("plus", []); if not plus.is_empty(): f.call(str(plus[0]), 26, 170, 460, 23, "#6a6f75", 500)
 	if not da: f.call("Demnächst", 26, 228, 460, 72, "#ff6a1a", 800); return c
 	if mein: f.call("Gehört dir", 26, 232, 460, 66, "#2f7d4a", 800); return c
+	if not Game.kaufbar(id): f.call("Nur alleine zu kaufen", 26, 236, 460, 46, "#6a6f75", 800); return c
 	if an: f.call("ANGEBOT DES TAGES", 26, 212, 300, 22, "#d3261c", 800); var alt: Label = f.call("statt " + euro(preis), 300, 210, 186, 26, "#6a6f75", 600, true); alt.name = "alt"; preis = int(_angebot[id])
 	f.call(euro(preis) if preis > 0 else "Dein erstes Moped", 26, 240, 460, 82, "#d3261c" if an else "#17191c", 800)
 	return c

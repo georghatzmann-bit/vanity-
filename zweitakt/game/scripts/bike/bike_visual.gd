@@ -14,8 +14,12 @@ const SH := "res://shaders/moped_"
 const SLOTS := ["zylinder", "vergaser", "luftfilter", "kruemmer", "auspuff", "reifen", "felgen", "gabel", "daempfer", "bremsen", "lenker", "sitzbank", "scheinwerfer", "spiegel", "kotfluegel", "extra", "unterlicht",
 	"griffe", "fussrasten", "tacho", "ruecklicht", "blinker", "gepaeck", "kennzeichen", "verkleidung", "spoiler", "buegel", "deko"]   ## fehlt ein Slot im Modell, passiert nichts
 const GRUND := {extra = "ohne", unterlicht = "ohne", reifen = "strasse"}
-const DIGITAL := ["eride", "beta"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
+const DIGITAL := ["eride", "beta", "ninja"]                                         ## Display statt Zeigertacho, keine Nadel (Shader und Werte: tacho_moped.gd)
 const Tacho := preload("res://scripts/bike/tacho_moped.gd")
+## Ninja: vollverkleidet, Motor und Auspuff sitzen anders als an der Simson
+const N_FOKUS := {zylinder = [Vector3(0, .45, -.05), 1.0, 1], zuendung = [Vector3(0, .45, -.05), 1.0, 1], luftfilter = [Vector3(0, .80, -.05), 1.2, 1], kruemmer = [Vector3(.03, .28, -.10), .95, 1], auspuff = [Vector3(.17, .36, .48), 1.25, 1], kupplung = [Vector3(.14, .42, .02), .7, 1], getriebe = [Vector3(-.12, .40, .02), .8, -1], ritzel = [Vector3(-.09, .40, .07), .8, -1], kette = [Vector3(-.09, .35, .40), 1.0, -1],
+	reifen = [Vector3(0, .29, -.665), 1.1, 1], felgen = [Vector3(0, .29, -.665), 1.1, 1], bremsen = [Vector3(.06, .29, -.665), .75, 1], gabel = [Vector3(0, .55, -.55), 1.15, 1], daempfer = [Vector3(0, .50, .23), .9, 1], lenker = [Vector3(0, .95, -.35), 1.05, 1], griffe = [Vector3(-.26, .87, -.30), .62, -1], fussrasten = [Vector3(.18, .36, .24), .6, 1], sitzbank = [Vector3(0, .84, .45), 1.25, 1],
+	tacho = [Vector3(0, .96, -.50), .55, 1], spiegel = [Vector3(.20, .98, -.62), .8, 1], scheinwerfer = [Vector3(0, .80, -.72), .95, 1], verkleidung = [Vector3(0, .70, -.35), 1.7, 1], kotfluegel = [Vector3(0, .50, -.62), 1.2, 1], ruecklicht = [Vector3(0, .92, .80), .8, 1], blinker = [Vector3(.08, .82, .69), 1.0, 1], kennzeichen = [Vector3(0, .75, .60), .9, 1], buegel = [Vector3(.20, .57, -.10), 1.0, 1], lack = [Vector3(0, .75, -.10), 1.8, 1], lack2 = [Vector3(0, .70, -.45), 1.6, 1], design = [Vector3(0, .72, -.05), 1.7, 1], gepaeck = [Vector3(0, .95, .64), 1.1, 1], deko = [Vector3(0, .95, .56), 1.6, 1]}
 const E_FOKUS := {akku = [Vector3(0, .62, .02), 1.15, 1], drossel = [Vector3(0, .42, .02), 1.0, 1], kettenrad = [Vector3(.06, .33, .60), .9, 1]}
 ## Reihenfolge wie PAL in blender/moped_kit.py: Farbe (sRGB), Metall | Rauheit, Lage (0 Guss 1 Leder 2 Gummi 3 Kratzer 4 Riefen entlang U), Staerke, Massstab | Streuung, Kratzer, Schmutz, Glanz | Rostneigung, blanke Kanten, truebe Flecken, Korn (mm)
 const PALETTE := [
@@ -283,7 +287,7 @@ func _felge_faerben() -> void:
 ## Lackgestaltung ueber UV2: tex/design_<moped>_<variante>.png, sonst tex/design_<variante>.png (R = Farbe 1, G = Farbe 2, B = rau)
 func _design(v: String, f: Variant) -> void:
 	if not mats.has("lack"): return
-	if bike == "beta": (mats.lack as ShaderMaterial).set_shader_parameter("dekor_an", 1.0 if v == "eigen" else 0.0)   # Dekor des Besitzers nur am Startmoped
+	if bike in ["beta", "ninja"]: (mats.lack as ShaderMaterial).set_shader_parameter("dekor_an", 1.0 if v == "eigen" else 0.0)   # Dekor des Besitzers nur am Startmoped
 	var m := mats.lack as ShaderMaterial; var t: Resource = null; if v != "ohne" and v != "stock": t = _res(ORT + "tex/design_%s_%s.png" % [bike, v]); if t == null: t = _res(ORT + "tex/design_%s.png" % v)
 	m.set_shader_parameter("design", t); m.set_shader_parameter("design_an", 1.0 if t else 0.0); var d: Dictionary = f if f is Dictionary else {}
 	m.set_shader_parameter("design_f1", _col(d.get("farbe", "#f0f0ec"), "#f0f0ec")); m.set_shader_parameter("design_f2", _col(d.get("farbe2", "#141414"), "#141414"))
@@ -458,4 +462,4 @@ func marker(name_: String) -> Node3D:
 	return kn.get(name_)
 
 func fokus(slot: String) -> Dictionary:
-	var f: Array = FOKUS.get(slot, E_FOKUS.get(slot, [Vector3(0, .55, 0), 2.4, 1])); return {pos = f[0], dist = f[1], seite = f[2]}
+	var f: Array = N_FOKUS[slot] if bike == "ninja" and N_FOKUS.has(slot) else FOKUS.get(slot, E_FOKUS.get(slot, [Vector3(0, .55, 0), 2.4, 1])); return {pos = f[0], dist = f[1], seite = f[2]}

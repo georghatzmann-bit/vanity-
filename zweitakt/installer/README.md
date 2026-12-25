@@ -101,7 +101,7 @@ Ohne Grafikkarte, mit der Einstellung „Weniger Bewegung“ oder wenn Windows A
 
 Neues Moped: `python3 kunst/buehne.py ID --garage=1 --arbeit=ORDNER`, dann `python3 kunst/buehne_packen.py ORDNER` und `python3 kunst/garage_daten.py`. Mopeds ohne Bild zeigt die Garage nicht.
 
-Die Klänge packt ein eigener kleiner Kompressor (`kunst/klang.py`, `Klangdatei.cs`), die Schriften enthalten nur die Zeichen, die vorkommen (`kunst/schrift.py`: bei neuen Sonderzeichen neu laufen lassen).
+Die Klänge sind echte Aufnahmen (`kunst/aufnahmen/`, Quellen und Lizenzen dort in `QUELLEN.txt`): eine Schwalbe wird angetreten, dazu Schalter und ein Schlüssel. `kunst/klang.py` schneidet sie; die Zeiten von „anspringen“ stehen dort und in `Auftakt.cs`, `Drehzahlmesser.cs`, `Fenster.xaml.cs`. Es packt sie ein eigener kleiner Kompressor (`kunst/klang.py`, `Klangdatei.cs`), die Schriften enthalten nur die Zeichen, die vorkommen (`kunst/schrift.py`: bei neuen Sonderzeichen neu laufen lassen).
 
 GitHub: `.github/workflows/zweitakt-installer.yml` baut und prüft bei jeder Änderung am Launcher und legt EXE und Bilder als Artefakt ab.
 

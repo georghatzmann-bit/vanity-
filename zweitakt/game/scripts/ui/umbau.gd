@@ -33,6 +33,7 @@ const HILFE := {
 	reifen = "Wie viel Halt du hast.", bremsen = "Wie schnell du wieder stehst.", felgen = "Schönere und leichtere Räder.", gabel = "Federung vorn.", daempfer = "Federung hinten.",
 	lenker = "Wie du sitzt und lenkst.", sitzbank = "Bequem oder sportlich.", verkleidung = "Weniger Wind, mehr Spitze.", scheinwerfer = "Damit du nachts etwas siehst.", unterlicht = "Buntes Licht unter dem Moped.", hupe = "Leise ist anders.", kotfluegel = "Über den Rädern.",
 	spiegel = "Einer muss dran sein, sonst schaut die Streife hin.", blinker = "Dürfen auch ab.", ruecklicht = "Ohne sieht dich hinten keiner.", kennzeichen = "Ohne darfst du nicht auf die Straße.", gepaeck = "Für deine Lieferungen.", spoiler = "Sieht schnell aus.", buegel = "Schützt das Moped beim Umfallen.", deko = "Kleiner Schmuck.", tacho = "Zeigt dir, wie schnell du bist.", griffe = "Für die Hände.", fussrasten = "Für die Füße.", design = "Ein Muster über dem Lack.",
+	variomatik = "Schaltet stufenlos für dich. Einen Gang gibt es nicht.", gewichte = "Leichter heißt: Der Motor dreht höher und zieht besser. Schwerer heißt: ruhiger.", gegenfeder = "Härter heißt: Am Berg dreht der Motor schneller wieder hoch.", riemen = "Treibt das Hinterrad an, statt einer Kette.",
 	drossel = "Bestimmt, wie schnell es fahren darf. Davon hängt auch das Kennzeichen ab.", akku = "Hier steckt der Strom. Größer heißt weiter fahren.", kettenrad = "Das große Zahnrad hinten. Größer: mehr Kraft. Kleiner: mehr Tempo.",
 	zuendung = "Zündet das Benzin. Eine bessere lässt den Motor höher drehen.", kurbelwelle = "Dreht sich im Motor. Dicke Zylinder brauchen eine starke.", kolben = "Geht im Zylinder auf und ab.", kopf = "Sitzt oben auf dem Zylinder.", gehaeuse = "Der Block um den Motor.", membran = "Eine Klappe vor dem Motor. Hilft beim Losfahren.", kerze = "Macht den Funken.", primaer = "Erstes Zahnrad nach dem Motor.", kette = "Zieht das Hinterrad.", ritzel = "Kleines Zahnrad vorn an der Kette.",
 }
@@ -105,6 +106,8 @@ static func gruppen(bike: String) -> Array:
 		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
 		if "drossel" in l: l.erase("drossel"); l.push_front("drossel")                                                 # der erste und billigste Schritt
 		if not l.is_empty() or g.id == "lack": var q := g.duplicate(); q.slots = l; o.append(q)
+	if Game.stufenlos(bike):                                                        # Roller: Riemen statt Gänge
+		for g: Dictionary in o: if g.id == "getriebe": g.name = "Antrieb"; g.text = "Variomatik und Kupplung"
 	if not Game.elektrisch(bike): return o
 	var kette_ := []; for g: Dictionary in o: if g.id == "profi": kette_ = g.slots                                # E Ride: kein Getriebe und nichts einzustellen, nur Kette und Kettenrad
 	o = o.filter(func(g: Dictionary) -> bool: return g.id != "profi")
@@ -189,7 +192,7 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 		if best != "": o.append(best); c.parts[s] = best; ps = maxf(_ps(c), .1)
 	var m := Motor.params(c); var nm := 0.0
 	for x: Vector3 in Dyno.curve(c): nm = maxf(nm, x.z)
-	for h: Array in [["kupplung", func(q: Dictionary) -> bool: return nm <= float(q.kupplung_nm) * .97], ["kurbelwelle", func(q: Dictionary) -> bool: return nm <= float(q.nm_welle) * 1.02], ["kette", func(q: Dictionary) -> bool: return nm * float(q.gaenge[0]) * float(q.end) <= float(q.kette_nm) * 1.05]]:
+	for h: Array in [["kupplung", func(q: Dictionary) -> bool: return nm <= float(q.kupplung_nm) * .97], ["kurbelwelle", func(q: Dictionary) -> bool: return nm <= float(q.nm_welle) * 1.02], ["kette", func(q: Dictionary) -> bool: return q.antrieb == "vario" or nm * float(q.gaenge[0]) * float(q.end) <= float(q.kette_nm) * 1.05]]:
 		if h[1].call(m): continue
 		var wahl := karten(h[0], bike); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
 		for i: String in wahl: if _fehlt(c, i).is_empty(): var d := c.duplicate(true); d.parts[h[0]] = i; if h[1].call(Motor.params(d)): o.append(i); c = d; break

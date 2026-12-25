@@ -17,7 +17,7 @@ func f_belegt() -> bool: return fuss != null and is_instance_valid(fuss) and fus
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
-const FASSUNG := 4                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
+const FASSUNG := 5                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -31,7 +31,7 @@ func _enter_tree() -> void:
 func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
 		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
-		auto_shift = true, wheelie_gas = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
+		auto_shift = true, lenkung = "normal", wheelie_gas = true, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
 func new_state() -> Dictionary:
@@ -42,6 +42,8 @@ func stock_config(bike: String) -> Dictionary:
 	if catalog.has("bikes") and catalog.bikes.has(bike): c.parts = catalog.bikes[bike].stock.duplicate(); c.colors = catalog.bikes[bike].colors.duplicate()
 	if elektrisch(bike): c.akku = 1.0; c.fahrstufe = "race"; c.race = true      # race: RACE ist ab Werk frei (vor 0.2.1 war "sport" die Vorgabe)
 	return c
+## Roller mit Riemen: keine Gaenge, keine Kupplung
+func stufenlos(bike: String) -> bool: return str((catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("base", {}).get("antrieb", "")) == "vario"
 ## E Ride: Akku statt Tank, Fahrstufe statt Gang
 func elektrisch(bike: String) -> bool: return str((catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("antrieb", "")) == "elektro"
 
@@ -53,13 +55,25 @@ func config() -> Dictionary: return state.bikes[state.current]
 func start_new(wahl := {}) -> void:
 	state = new_state(); if not wahl.is_empty(): _startmoped(str(wahl.get("moped", "s51")), false)
 	else: state.start = {moped = "s51", schild = "klein", alt = false}; state.bikes.s51.original = ""
-	save()
+	state.angebot_022 = true; save()                                                      # wer neu anfaengt, hat die neuen schon zur Auswahl
 ## Spielstand ohne Startmoped (aus 0.1): Es wurde noch nicht gefragt. Ohne Spielstand auch nicht
 func start_fehlt() -> bool: return not has_save() or not state.get("start") is Dictionary
 ## Alter Spielstand: das gewaehlte Moped kommt geschenkt dazu (schon da: nur merken). Geht genau einmal, alles andere bleibt, wie es war
 func start_dazu(bike: String) -> bool:
 	if not has_save() or not start_fehlt() or not catalog.get("bikes", {}).has(bike): return false
-	_startmoped(bike, true); save(); return true
+	_startmoped(bike, true); state.angebot_022 = true; save(); return true
+## Update 0.2.2: Alte Spielstaende werden beim ersten Start genau einmal gefragt, ob ihnen eins der neuen Mopeds in echt gehoert (ui/startwahl.gd). Leer = nichts zu fragen
+const ANGEBOT := ["jet", "ninja"]
+func angebot_liste() -> Array: return ANGEBOT.filter(func(b: String) -> bool: return catalog.get("bikes", {}).has(b) and ResourceLoader.exists("res://assets/models/mopeds/%s.glb" % b))
+func angebot() -> Array:
+	if not has_save() or start_fehlt() or state.get("angebot_022") == true: return []
+	return angebot_liste().filter(func(b: String) -> bool: return not state.bikes.has(b))
+## Antwort: genau eins kommt geschenkt dazu, "" = keins davon. Danach fragt das Spiel nie wieder, alles andere bleibt
+func angebot_nehmen(bike := "") -> bool:
+	var ja := bike in angebot(); if ja: _dazustellen(bike)
+	state.angebot_022 = true; save(); return ja
+## Manche Mopeds gibt es beim Haendler nur, wenn man alleine spielt (Katalog: nur_allein)
+func kaufbar(bike: String) -> bool: return runden_regeln.is_empty() or not (catalog.get("bikes", {}).get(bike, {}) as Dictionary).get("nur_allein", false)
 ## So steht das Startmoped da: Serie, dazu die Startteile aus dem Katalog (bikes.x.start.klein)
 func start_config(bike: String) -> Dictionary:
 	var c := stock_config(bike); var t: Variant = catalog.get("bikes", {}).get(bike, {}).get("start", {}); t = t.get("klein", {}).get("parts", {}) if t is Dictionary else {}
@@ -70,14 +84,17 @@ func ist_original(bike: String) -> bool: var c: Variant = state.get("bikes", {})
 func original_von(bike: String) -> String: return "" if not ist_original(bike) else str(state.bikes[bike].original) if str(state.bikes[bike].original) != "" else str(settings.get("name", "Fahrer"))
 func _startmoped(id: String, alt: bool) -> void:
 	if not catalog.get("bikes", {}).has(id): id = "s51"
+	if not alt: state.bikes = {}; state.owned = {}; state.current = id
+	_dazustellen(id); state.start = {moped = id, schild = "gross" if load("res://scripts/law/zulassung.gd").gross_ab_werk(id) else "klein", alt = alt}
+## Ein Moped, das dem Spieler in echt gehoert, steht angemeldet in der Garage
+func _dazustellen(id: String) -> void:
 	var recht: Script = load("res://scripts/law/zulassung.gd"); var schild: Script = load("res://scripts/law/kennzeichen.gd")
-	if alt: for b: String in state.bikes: recht.daten(b)                                   # wer schon angemeldet ist, bleibt es
-	else: state.bikes = {}; state.owned = {}; state.current = id
+	for b: String in state.bikes: recht.daten(b)                                           # wer schon angemeldet ist, bleibt es
 	if not state.bikes.has(id):
 		var gross: bool = recht.gross_ab_werk(id); var art := "gross" if gross else "versicherung"          # eine 125er hat ab Werk ein grosses Kennzeichen
 		var c := start_config(id); c.kennzeichen = {text = schild.neu(art), farbe = "schwarz" if gross else "blau"}; state.bikes[id] = c; state.owned[id] = {}
 		c.zulassung = {art = art, bis_tag = int(recht.tag()) - 1 + int(recht.TAGE[art]), eingetragen = [], letztes = c.kennzeichen.text}          # in echt ist es ja auch angemeldet
-	state.bikes[id].original = ""; state.start = {moped = id, schild = "gross" if recht.gross_ab_werk(id) else "klein", alt = alt}
+	state.bikes[id].original = ""
 var fluechtig := false                     ## Selbsttest: nichts auf die Platte schreiben
 func save() -> void:
 	if not has_save() or fluechtig: return
@@ -95,6 +112,7 @@ func _einstellungen() -> Dictionary:
 	if alt < 3:                                                                                   # Fahrhilfe Leicht, Normal, Echt: Leicht war die Vorgabe und heisst jetzt etwas anderes. Darum Normal, und die drei Karten kommen noch einmal
 		var h: float = float(d.assist) if _zahl(d.get("assist")) else n.assist; d.assist = .6 if h > .35 else .1; d.hilfe_gefragt = false
 	if alt < 4 and d.get("polizei") == "locker": d.polizei = n.polizei                             # Locker war die Vorgabe bis 0.2.0. Wer sie wieder will, stellt sie in den Einstellungen ein
+	if alt < 5 and _zahl(d.get("traffic")): d.traffic = minf(float(d.traffic), n.traffic)        # 0.2.2: viel weniger Autos. Wer "Viel" oder die Vorgabe hatte, bekommt einmal die neue Vorgabe, wer weniger wollte, behaelt es
 	d.fassung = FASSUNG
 	for k: String in n: if not d.has(k) or not _passt(d[k], n[k]): d[k] = n[k]
 	return d

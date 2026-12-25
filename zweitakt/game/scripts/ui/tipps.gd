@@ -91,7 +91,7 @@ func _lerne(st: RefCounted, dt: float) -> void:
 	if IMMER.has(id) and Input.is_action_just_pressed(id): _geschafft(id)                    # heisst wie die Taste
 	if st.elektro and (Input.is_action_just_pressed(&"hoch") or Input.is_action_just_pressed(&"runter")): _geschafft("fahrstufe")
 	_dauer("reset", _darf and g > .5 and br < .1 and ku < .1 and v < .7 and st.engine_on and not st.airborne and not Input.is_action_pressed(&"handbremse") and not _kaputt(), dt)
-	_dauer("hoch", not st.automatik and not st.elektro and st.shift_hint > .55, dt); _dauer("runter", not st.automatik and not st.elektro and st.gear > 1 and g > .5 and ku < .1 and st.rpm < st.rpm_max * .3, dt)
+	_dauer("hoch", not st.automatik and not st.elektro and not st.stufenlos and st.shift_hint > .55, dt); _dauer("runter", not st.automatik and not st.elektro and not st.stufenlos and st.gear > 1 and g > .5 and ku < .1 and st.rpm < st.rpm_max * .3, dt)
 	_dauer("licht", _dunkel() and not st.headlight and v > 2.0, dt); _dauer("kamera", st.speed < -.8, dt); _dauer("karte", hud.ziel_ort() != Vector2.INF, dt)
 func _kaputt() -> bool: return hud._defekt.any(func(d: Dictionary) -> bool: return int(d.stufe) >= 2)
 func _dunkel() -> bool: return hud._stunde >= 21.0 or hud._stunde < 5.5

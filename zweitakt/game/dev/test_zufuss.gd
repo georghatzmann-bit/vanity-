@@ -1,8 +1,10 @@
 extends SceneTree
 ## ZU FUSS (scripts/bike/zufuss.gd) ohne Bild: echtes Moped, Haeuser, Zaeune, Laternen.
-##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_zufuss.gd -- [--teil=kern|spiel|weg|polizei|alles] [--mal=200] [--min=30] [--saat=1] [--sys=ground,buildings,props]
+##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_zufuss.gd -- [--teil=kern|springen|spiel|weg|polizei|alles] [--mal=200] [--min=30] [--saat=1] [--sys=ground,buildings,props]
 ## kern: so oft auf- und absteigen an zufaelligen Orten, Stufe, Sturz, Auto, Umkippen, Speichern und Laden, Zurueckholen. weg: so viele Minuten Zufallslauf ohne Steckenbleiben und ohne Durchfallen.
 ## polizei: Kontrolle, Jagd zu Fuss, Moped mitgenommen und ausgeloest [--nur=kontrolle,stehen,jagd,moped,schild,geld,speichern] [--bilder]
+## freunde: mit Mitspielern springt niemand zurueck aufs Moped (R, Pausemenue, Feststecken)
+## springen: aus dem Stand und Lauf, ueber Zaun, Bank, Mauer, hinauf auf eine Rampe, was zu hoch oder zu gefaehrlich ist, geht nicht
 ## netz: --teil=netz (ohne --fixed-fps!) startet einen zweiten Prozess als Mitspieler
 var g: Node; var bike: Node3D; var f: Node3D; var w: Node3D; var fails := 0; var checks := 0; var arg := {}; var rng := RandomNumberGenerator.new(); var net: Node; var meld: Array[String] = []
 func _initialize() -> void: _run.call_deferred()
@@ -22,7 +24,9 @@ func _run() -> void:
 	var eco: Node = load("res://scripts/career/economy.gd").new(); root.add_child(eco); w = load("res://scripts/world/world.gd").new(); root.add_child(w); await w.build(Array(str(arg.get("sys", "ground" if arg.get("teil") == "netz" else "ground,buildings,props")).split(","))); g.world = w
 	g.in_menu = false; await _neu(Vector2(15, 975), -.6); print("Welt steht nach %.1f s" % ((Time.get_ticks_msec() - t0) * .001)); var teil := str(arg.get("teil", "alles")).split(",")
 	if "netz" in teil or arg.has("gast"): await _netz()
+	if "freunde" in teil or "alles" in teil: await _freunde()
 	if "kern" in teil or "alles" in teil: await _kern()
+	if "springen" in teil or "alles" in teil: await _springen()
 	if "spiel" in teil or "alles" in teil: await _spiel()
 	if "polizei" in teil or "alles" in teil: await _polizei()
 	if "weg" in teil or "alles" in teil: await _weg()
@@ -72,8 +76,62 @@ func _kern() -> void:
 func _steh(p := Vector2(15, 975), yaw := -.6) -> void:
 	if f.zustand != f.Z.FAHREN: f.aufs_moped()
 	bike.teleport(Vector3(p.x, w.sys.ground.ground_y(p.x, p.y) + .05, p.y), yaw); await takte(50)
+class Verbunden extends Node:
+	var online := true
+## Mit Freunden: kein Zurueckspringen aufs Moped, weder mit R noch ueber das Pausemenue noch beim Feststecken
+func _freunde() -> void:
+	var v := Verbunden.new(); root.add_child(v); var n0: Node = get_first_node_in_group("net"); if n0 != null: n0.remove_from_group("net")
+	v.add_to_group("net"); ok("gilt als verbunden", f.mit_freunden()); var pause: Object = load("res://scripts/ui/pause.gd").new(); var ui := Attrappe.new(); root.add_child(ui); pause.ui = ui
+	await _steh(); bike.crash.fall(bike, 9.0, "Test"); await bis(500, func() -> bool: return f.zustand == f.Z.LAUFEN); await bis(700, func() -> bool: return f.abgestellt)
+	var m0 := bike.global_position; var p0: Vector3 = f.global_position; meld.clear(); f._reset(); await takte(40)
+	ok("R nach dem Sturz: bleibt zu Fuss", f.zustand == f.Z.LAUFEN and f.global_position.distance_to(p0) < .3, "%.2f m" % f.global_position.distance_to(p0)); ok("Moped bleibt liegen", bike.global_position.distance_to(m0) < .05 and f.moped_liegt); ok("es wird erklaert", meld.size() > 0 and str(meld[-1]).contains("hinlaufen"), str(meld))
+	f._versetze(f.global_position + Vector3(12, 0, 8)); await takte(20); p0 = f.global_position; f._reset(); await takte(40); ok("R aus 14 m: bleibt, wo er ist", f.global_position.distance_to(p0) < .3 and f.zustand == f.Z.LAUFEN)
+	ok("Werkstatt aus 14 m: sitzt nicht ploetzlich drauf", not f.mit_moped() and f.zustand == f.Z.LAUFEN)
+	pause._reset(); await takte(40); ok("Pausemenue setzt nur an die Strasse", f.zustand == f.Z.LAUFEN and bike.global_position.distance_to(m0) < .05 and f.global_position.distance_to(p0) < 60.0, "%.1f m" % f.global_position.distance_to(p0))
+	f._versetze(m0 + Vector3(30, 0, 25)); await takte(20); p0 = f.global_position; f._fest_t = 3.0; ok("Feststecken: Hinweis nennt die Strasse", f.hinweis().get("text", "") == "Zur Straße", str(f.hinweis())); f._reset(); await takte(30); ok("Feststecken: an die Strasse, nicht ans Moped", f.global_position.distance_to(m0) > 5.0 and f.zustand == f.Z.LAUFEN and f.global_position.y > y(f.global_position) - .3, "%.1f m vom Moped" % f.global_position.distance_to(m0))
+	f._heraus(); await takte(30); ok("Freikommen von selbst: ebenso", f.global_position.distance_to(m0) > 5.0 and f.zustand == f.Z.LAUFEN)
+	f._versetze(m0 + Vector3(1.4, 0, 0)); await takte(20); f.aufsteigen(); ok("hingehen, aufheben, aufsteigen geht", await bis(700, func() -> bool: return f.zustand == f.Z.FAHREN) and not bike.st.crashed)
+	pause.free(); ui.queue_free(); v.remove_from_group("net"); v.queue_free(); if n0 != null: n0.add_to_group("net")
+	ok("allein gilt wieder das Alte", not f.mit_freunden()); await _steh()
+class Attrappe extends Node:
+	func zurueck() -> void: pass
 func _kasten(p: Vector3, gr: Vector3, lage := 2, dreh := Basis()) -> StaticBody3D:
 	var k := AnimatableBody3D.new(); k.sync_to_physics = false; k.collision_layer = lage; var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = gr; c.shape = b; k.add_child(c); root.add_child(k); k.global_transform = Transform3D(dreh, p); return k
+## Ein Anlauf auf ein Hindernis, das 6 m vor ihm steht. Druck auf die Taste ab Abstand ab (m). -> {vor, hoch (hoechster Punkt), y (am Ende), ruck, takte in der Luft}
+func _satz(o: Vector3, b: Basis, start: float, v: int, ab: float, quer := 0.0, gr := Vector2.ZERO) -> Dictionary:
+	var vor := b * Vector3.FORWARD; var p := o + vor * start; f._auf_die_fuesse(p); f.gier = b.get_euler().y; f.gang.setze(p, f.gier); await takte(12)
+	var ri := vor.rotated(Vector3.UP, quer); f.fern = {weg = Vector2(ri.x, ri.z) if v > 0 else Vector2.ZERO, rennen = v > 1}; var weg := false; var e := {hoch = 0.0, ruck = 0.0, luft = 0, bahn = false, fuss = 9.0, wo = ""}; var alt: Vector3 = f.global_position; var nach := 0
+	for i in 420:
+		if not weg and (6.0 - (f.global_position - o).dot(vor) <= ab or v == 0): f.fern.springen = true; weg = true
+		await physics_frame; f._process(1.0 / 60.0); e.hoch = maxf(e.hoch, f.global_position.y - o.y); e.ruck = maxf(e.ruck, f.global_position.distance_to(alt)); alt = f.global_position; e.bahn = e.bahn or f._satz_t >= 0.0
+		if f._luft > 0.0: e.luft += 1
+		if gr.x > 0.0:                                                                         # Sohle ueber der Kante? (Ferse und Ballen, solange sie ueber dem Hindernis sind)
+			for s in ["foot_l", "ball_l", "foot_r", "ball_r"]:
+				var q: Vector3 = f.r.global_transform * (f.r.P[f.r.bi[s]] as Vector3) - o; var x := q.dot(vor) - 6.0; if x < 0.0 or x > gr.y: continue
+				var u: float = q.y - gr.x - (f.r._sohle if s.begins_with("foot") else .035); if u < e.fuss: e.fuss = u; e.wo = "%s %.2f" % [s, f._satz_t]
+		if weg: nach += 1
+		if weg and nach > 20 and f._luft == 0.0 and f._feder < 0.0: f.fern.weg = Vector2.ZERO
+		if nach > 100: break
+	f.fern = {}; e.vor = (f.global_position - o).dot(vor); e.y = f.global_position.y - o.y; e.frei = f._frei(f.global_position + Vector3.UP * .05); return e
+func _springen() -> void:
+	print("\n== Springen zu Fuss"); await _steh(); f.absteigen(); await bis(120, func() -> bool: return f.zustand == f.Z.LAUFEN); await takte(30)
+	var unten: Vector3 = f.global_position; var o := unten + Vector3.UP * 30.0; var b := Basis(Vector3.UP, .4); var vor := b * Vector3.FORWARD; var boden := _kasten(o - Vector3.UP * .5, Vector3(40, 1, 40), 1); await takte(2)
+	# Taste: aus dem Stand
+	f._auf_die_fuesse(o); f.gier = .4; f.gang.setze(o, .4); await takte(20); var hoch := 0.0; var n := 0; var ev := InputEventAction.new(); ev.action = "springen"; ev.pressed = true; Input.parse_input_event(ev); await takte(2); ev = InputEventAction.new(); ev.action = "springen"; Input.parse_input_event(ev)
+	for i in 90: await physics_frame; f._process(1.0 / 60.0); hoch = maxf(hoch, f.global_position.y - o.y); n += 1 if f._luft > 0.0 else 0
+	ok("Taste springt aus dem Stand", hoch > .48 and hoch < .64, "%.2f m hoch, %.2f s in der Luft" % [hoch, n / 60.0]); ok("landet, wo er stand", Vector2(f.global_position.x - o.x, f.global_position.z - o.z).length() < .05 and absf(f.global_position.y - o.y) < .05)
+	var e: Dictionary = await _satz(o, b, -8.0, 2, 9.0); ok("Sprung aus dem Lauf", e.hoch > .48 and e.hoch < .64 and e.ruck < .16, "%.2f m hoch, %.2f s, weitester Schritt je Takt %.2f m" % [e.hoch, e.luft / 60.0, e.ruck])
+	# Hindernisse: Name, Hoehe, Tiefe, Anlauf (0 Stand, 1 gehen, 2 laufen), Absprung davor, schraeg, soll hinueber | hinauf | davor
+	for h: Array in [["Zaeunchen im Lauf", .5, .06, 2, 1.3, 0.0, "hin"], ["Zaeunchen im Gehen", .5, .06, 1, .8, 0.0, "hin"], ["Bank im Gehen", .48, .5, 1, .8, 0.0, "hin"], ["Bank im Lauf", .48, .5, 2, 1.4, 0.0, "hin"], ["Mauer 80 im Lauf", .8, .24, 2, 1.4, 0.0, "hin"], ["Mauer 80 im Gehen", .8, .24, 1, .7, 0.0, "hin"], ["Mauer 80 aus dem Stand", .8, .24, 0, 0.0, 0.0, "hin"], ["Mauer 100 im Lauf", 1.0, .3, 2, 1.2, 0.0, "hin"], ["Mauer 100 schraeg", 1.0, .24, 2, 1.3, .5, "hin"], ["Zaun 95 im Gehen", .95, .05, 1, .8, 0.0, "hin"], ["Rampe 100 hinauf", 1.0, 4.0, 2, 1.2, 0.0, "auf"], ["Rampe 60 aus dem Stand", .6, 4.0, 0, 0.0, 0.0, "auf"], ["Mauer 140 geht nicht", 1.4, .24, 2, 1.2, 0.0, "davor"], ["Hauswand", 4.0, .3, 2, 1.0, 0.0, "davor"]]:
+		var k := _kasten(o + vor * (6.0 + h[2] * .5) + Vector3.UP * h[1] * .5, Vector3(8, h[1], h[2]), 2, b); await takte(3); e = await _satz(o, b, 5.25 if h[3] == 0 else .5, h[3], h[4], h[5], Vector2(h[1], h[2]) if h[6] == "hin" else Vector2.ZERO); var gut: bool = e.frei and e.ruck < .30 and f.zustand == f.Z.LAUFEN
+		match h[6]:
+			"hin": gut = gut and e.vor > 6.0 + h[2] + .2 and absf(e.y) < .05 and e.hoch < h[1] + .35 and e.fuss > -.03
+			"auf": gut = gut and e.vor > 6.0 and absf(e.y - h[1]) < .05
+			"davor": gut = gut and e.vor < 6.0 and absf(e.y) < .05
+		ok(h[0], gut, "bis %.2f m, hoechstens %.2f m, am Ende %.2f m hoch, %.2f s in der Luft, groesster Schritt %.2f m, Sohle %.2f m ueber der Kante (%s)" % [e.vor - 6.0, e.hoch, e.y, e.luft / 60.0, e.ruck, e.fuss, e.wo]); k.queue_free(); await takte(2)
+	# Gelaender mit Abgrund dahinter: er springt, aber nicht hinueber
+	boden.queue_free(); boden = _kasten(o + vor * -4.0 - Vector3.UP * .5, Vector3(20, 1, 20.3), 1, b); var ge := _kasten(o + vor * 6.05 + Vector3.UP * .5, Vector3(8, 1.0, .06), 2, b); await takte(3); e = await _satz(o, b, 1.0, 2, 1.2); ok("Gelaender an der Bruecke: nicht hinunter", e.vor < 6.1 and absf(e.y) < .05, "bis %.2f m" % (e.vor - 6.0)); ge.queue_free(); boden.queue_free()
+	f._auf_die_fuesse(unten); f.gang.setze(unten, .4); await takte(20); ok("danach geht alles weiter", f.zustand == f.Z.LAUFEN and not f.is_queued_for_deletion()); f.aufs_moped(); await takte(20)
 func _einzeln() -> void:
 	print("\n== Einzelne Dinge"); var fahrt: Array[Vector3] = []
 	for i in 6:                                                                             # faehrt sich nach dem Absteigen genau wie vorher: gerade Laeufe steigen ab und auf, ungerade warten gleich lange

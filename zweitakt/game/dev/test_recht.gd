@@ -156,8 +156,8 @@ func t_katalog() -> void:
 	# Jedes Moped und jedes Teil im echten Katalog: kein Absturz, Serie immer legal
 	var n := 0; var schlecht := []; var arten := {frei = 0, pflicht = 0, nie = 0}
 	for b: String in G.catalog.bikes:
-		neu(100000); G.state.bikes[b] = G.stock_config(b); Z.anmelden(b, "versicherung"); if not Z.status(b).legal: schlecht.append([b, Z.status(b).gruende])
-	ok("alle %d Mopeds sind in Serie mit kleinem Kennzeichen legal" % G.catalog.bikes.size(), schlecht.is_empty(), schlecht); schlecht.clear()
+		neu(100000); G.state.bikes[b] = G.stock_config(b); Z.anmelden(b, "gross" if Z.gross_ab_werk(b) else "versicherung"); if not Z.status(b).legal: schlecht.append([b, Z.status(b).gruende])
+	ok("alle %d Mopeds sind in Serie mit ihrem Kennzeichen legal (125er: das große)" % G.catalog.bikes.size(), schlecht.is_empty(), schlecht); schlecht.clear()
 	for p: Dictionary in G.catalog.parts:
 		neu(100000); var b := str((p.get("fits", ["s51"]) as Array)[0]) if p.get("fits", ["s51"]) is Array and not (p.get("fits", ["s51"]) as Array).is_empty() else "s51"; if not G.catalog.bikes.has(b): b = "s51"
 		G.state.bikes[b] = G.stock_config(b); Z.anmelden(b, "gross"); G.state.bikes[b].parts[p.slot] = p.id; var r: String = Z.regel(p, G.catalog.bikes[b].stock); arten[r] += 1; n += 1

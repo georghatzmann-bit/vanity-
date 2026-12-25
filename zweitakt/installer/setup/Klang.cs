@@ -13,13 +13,13 @@ namespace ZweitaktSetup
         const int Rate = 44100, Laenge = 1024, Anzahl = 5;
 
         sealed class Schleife { public double Rpm; public int JeUmdrehung, Umdrehungen, Ab; }
-        // Lage der Schleifen in leerlauf.wav, siehe kunst/klang.py
-        static readonly Schleife[] motor = { new Schleife { Rpm = 1500, JeUmdrehung = 640, Umdrehungen = 52, Ab = 0 }, new Schleife { Rpm = 3300, JeUmdrehung = 640, Umdrehungen = 78, Ab = 33280 }, new Schleife { Rpm = 5800, JeUmdrehung = 320, Umdrehungen = 130, Ab = 83200 } };
+        // Lage der Schleifen in leerlauf.wav (eine echte Schwalbe), siehe kunst/klang.py
+        static readonly Schleife[] motor = { new Schleife { Rpm = 2639, JeUmdrehung = 512, Umdrehungen = 80, Ab = 0 }, new Schleife { Rpm = 3638, JeUmdrehung = 512, Umdrehungen = 240, Ab = 40960 }, new Schleife { Rpm = 6491, JeUmdrehung = 320, Umdrehungen = 240, Ab = 163840 } };
 
         static readonly object schloss = new object();
         static Dictionary<string, Stimme> vorrat = new Dictionary<string, Stimme>();
         static readonly List<Stimme> stimmen = new List<Stimme>();
-        static short[] leerlauf; static double umdrehung, rpm = 1300, rpmZiel = 1300; static float laut, lautZiel, gesamt = 1, gesamtZiel = 1;
+        static short[] leerlauf; static double umdrehung, rpm = 2400, rpmZiel = 2400; static float laut, lautZiel, gesamt = 1, gesamtZiel = 1;
         static IntPtr geraet; static Thread faden; static volatile bool ende; static bool stumm;
 
         public static bool Stumm { get { return stumm; } set { stumm = value; gesamtZiel = value ? 0 : 1; } }
@@ -47,7 +47,7 @@ namespace ZweitaktSetup
         }
 
         /// <summary>Motor im Hintergrund: Drehzahl und Lautstärke (0 = aus) gleiten zum neuen Wert.</summary>
-        public static void Motor(double drehzahl, double lautstaerke) { rpmZiel = Math.Max(900, Math.Min(7000, drehzahl)); lautZiel = (float)lautstaerke; }
+        public static void Motor(double drehzahl, double lautstaerke) { rpmZiel = Math.Max(2000, Math.Min(7000, drehzahl)); lautZiel = (float)lautstaerke; }
 
         static void Lauf(AutoResetEvent ereignis)
         {
@@ -81,7 +81,7 @@ namespace ZweitaktSetup
                 gesamt += (gesamtZiel - gesamt) * .0012f; laut += (lautZiel - laut) * .00005f;
                 if (laut > .0005f)
                 {
-                    rpm += (rpmZiel - rpm) * .00006; umdrehung += rpm / 60 / Rate; if (umdrehung > 780000) umdrehung -= 780000;     // 780 = kgV aus 52, 78, 130
+                    rpm += (rpmZiel - rpm) * .00006; umdrehung += rpm / 60 / Rate; if (umdrehung > 480000) umdrehung -= 480000;     // geht durch 80 und 240
                     float x = 0; double l = Math.Log(Math.Max(motor[0].Rpm, Math.Min(motor[2].Rpm, rpm)));
                     int a = rpm < motor[1].Rpm ? 0 : 1; double f = (l - Math.Log(motor[a].Rpm)) / (Math.Log(motor[a + 1].Rpm) - Math.Log(motor[a].Rpm));
                     x += Wert(motor[a]) * (float)Math.Sqrt(1 - f) + Wert(motor[a + 1]) * (float)Math.Sqrt(Math.Max(0, f));
