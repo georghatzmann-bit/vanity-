@@ -21,7 +21,8 @@
         <s:SeiteWeg x:Name="SWeg" Visibility="Collapsed"/>
       </Grid>
 
-      <!-- Leiste: 72 breit, geht beim Überfahren auf 220 auf -->
+      <!-- Leiste: 72 breit, geht beim Überfahren auf 220 auf. Der Schatten daneben lässt die Seite weich dahinter verschwinden -->
+      <Rectangle x:Name="LeisteSchatten" Width="220" Margin="220,0,0,0" HorizontalAlignment="Left" Opacity="0" IsHitTestVisible="False"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#F20C1016" Offset="0"/><GradientStop Color="#B30C1016" Offset=".38"/><GradientStop Color="#000C1016" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Grid x:Name="Leiste" Width="72" HorizontalAlignment="Left" ClipToBounds="True" KeyboardNavigation.DirectionalNavigation="Contained" MouseEnter="Leiste_Enter" MouseLeave="Leiste_Leave" IsKeyboardFocusWithinChanged="Leiste_Fokus">
         <Border Width="220" HorizontalAlignment="Left" Background="#E60B0E13"/><Rectangle x:Name="LeisteDicht" Fill="#FF0C1016" Opacity="0"/><Rectangle Width="1" HorizontalAlignment="Right" Fill="{StaticResource Linie}"/>
         <DockPanel LastChildFill="False" Width="220" HorizontalAlignment="Left">

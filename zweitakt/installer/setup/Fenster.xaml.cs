@@ -107,7 +107,7 @@ namespace ZweitaktSetup
         void Leiste_Enter(object s, MouseEventArgs e) { if (auf == null) { auf = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(130) }; auf.Tick += (a, b) => { auf.Stop(); Breit(true); }; } auf.Start(); }
         void Leiste_Leave(object s, MouseEventArgs e) { if (auf != null) auf.Stop(); Breit(false); }
         void Leiste_Fokus(object s, DependencyPropertyChangedEventArgs e) { if (InputManager.Current.MostRecentInputDevice is KeyboardDevice) Breit(Leiste.IsKeyboardFocusWithin); }
-        void Breit(bool an) { Beweg.Los(Leiste, WidthProperty, null, an ? 220 : 72, 190, 0, Beweg.Hart); Beweg.Los(LeisteDicht, OpacityProperty, null, an ? 1 : 0, 160); }
+        void Breit(bool an) { Beweg.Los(Leiste, WidthProperty, null, an ? 220 : 72, 190, 0, Beweg.Hart); Beweg.Los(LeisteDicht, OpacityProperty, null, an ? 1 : 0, 160); Beweg.Los(LeisteSchatten, OpacityProperty, null, an ? 1 : 0, 190); }
 
         // ------------------------------------------------------------ Zustand malen
 
@@ -202,7 +202,7 @@ namespace ZweitaktSetup
         void Taste(object s, KeyEventArgs e)
         {
             if (filmLaeuft || e.OriginalSource is TextBox && e.Key != Key.Escape) return; bool strg = (Keyboard.Modifiers & ModifierKeys.Control) != 0; e.Handled = true;
-            if (e.Key == Key.F11) Vollbild(); else if (e.Key == Key.Escape && Dialog.Offen) Dialog.Wegklicken(); else if (Dialog.Offen) e.Handled = false; else if (e.Key == Key.Escape) { if (voll) Vollbild(); else if (aktuell != SStart && aktuell != SWeg) { Klang.Spiele("zurueck", .6f); Gehe(SStart); } else Zu_Click(null, null); }
+            if (e.Key == Key.F11) Vollbild(); else if (e.Key == Key.Escape && Dialog.Offen) Dialog.Wegklicken(); else if (Dialog.Offen) e.Handled = false; else if (e.Key == Key.Escape) { if (voll) Vollbild(); else if (aktuell != SStart && aktuell != SWeg) { Klang.Spiele("zurueck", .6f); Gehe(SStart); } else if (aktuell == SWeg) Zu_Click(null, null); }
             else if (e.Key == Key.F5) { var egal = App.Z.Suchen(); } else if (strg && e.Key >= Key.D1 && e.Key <= Key.D5) wege.Keys.ElementAt(e.Key - Key.D1).IsChecked = true; else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None) Ton_Click(null, null); else if (aktuell != null && !(e.OriginalSource is Slider) && !Leiste.IsKeyboardFocusWithin && aktuell.Taste(e.Key)) { } else e.Handled = false;
         }
         void Merken() { if (probe || App.S.Bilder.Length > 0 || entfernt) return; App.L.WertSetzen("gross", WindowState == WindowState.Maximized && !voll); var r = RestoreBounds; if (!r.IsEmpty && r.Width > 400) { App.L.WertSetzen("breite", Math.Round(r.Width)); App.L.WertSetzen("hoehe", Math.Round(r.Height)); } }
