@@ -5,8 +5,9 @@ extends SceneTree
 ## Autos pro Minute an diesem Punkt, wie viele im ganzen Umkreis fahren, und ob eins im Blickfeld auftaucht oder verschwindet.
 const DT := 1.0 / 20.0
 ## Name, Ort, Art: haupt | wohn | rand | a8
-const ORTE := [["Pforzheimer Strasse", Vector2(-155, 315), "haupt"], ["Leonberger Strasse", Vector2(0, 0), "haupt"], ["Moensheimer Strasse", Vector2(0, 0), "haupt"], ["Ortsmitte Marktplatz", Vector2(6, 822), "haupt"], ["Panoramastrasse", Vector2(0, 0), "wohn"], ["Jakob-Hornung-Strasse", Vector2(0, 0), "wohn"], ["Autobahn A 8", Vector2(480, -1720), "a8"]]
-const STR := {"Pforzheimer Strasse": "Pforzheimer Straße", "Leonberger Strasse": "Leonberger Straße", "Moensheimer Strasse": "Mönsheimer Straße", "Panoramastrasse": "Panoramastraße", "Jakob-Hornung-Strasse": "Jakob-Hornung-Straße"}
+const ORTE := [["Pforzheimer Strasse", Vector2(-155, 315), "haupt"], ["Leonberger Strasse", Vector2(0, 0), "haupt"], ["Moensheimer Strasse", Vector2(0, 0), "haupt"], ["Ortsmitte Marktplatz", Vector2(6, 822), "haupt"], ["Panoramastrasse", Vector2(0, 0), "wohn"], ["Parkstrasse", Vector2(0, 0), "wohn"], ["Autobahn A 8", Vector2(480, -1720), "a8"]]
+## (Jakob-Hornung-Strasse taugt nicht als Wohnstrasse: sie liegt 10 m neben der Moensheimer Strasse, gezaehlt wurde deren Verkehr mit)
+const STR := {"Pforzheimer Strasse": "Pforzheimer Straße", "Leonberger Strasse": "Leonberger Straße", "Moensheimer Strasse": "Mönsheimer Straße", "Panoramastrasse": "Panoramastraße", "Parkstrasse": "Parkstraße"}
 class Ampel extends Node:
 	var a: Array; var t := 0.0
 	func signal_state(i: int, _d = null) -> int:
@@ -46,7 +47,8 @@ func _messen(ort: Array, stunde: float, dichte: float, minuten: float) -> void:
 		var b := 0.0
 		for i in netz.spuren:
 			var m: Vector2 = netz.flach(i, netz._n[i] / 2)
-			if netz.gut[i] and str(netz.teile[i].nm) == STR[ort[0]] and netz.l[i] > b and absf(m.x) < 700.0 and m.y > -100.0 and m.y < 1300.0: b = netz.l[i]; sp = i
+			if netz.gut[i] and str(netz.teile[i].nm) == STR[ort[0]] and netz.l[i] > b and absf(m.x) < 900.0 and m.y > -400.0 and m.y < 1300.0: b = netz.l[i]; sp = i
+		if sp < 0: _pruef("%s gefunden" % ort[0], false, "keine Spur mit diesem Namen"); return
 		p = netz.flach(sp, netz._n[sp] / 2)
 	else: sp = netz.naechste_spur(p, Vector2.ZERO, 60.0, true).id
 	var q0: Dictionary = netz.naechste_spur(p, Vector2.ZERO, 60.0, true); var ri: Vector2 = q0.dir; var o3: Vector3 = netz.ort(q0.id, q0.s); p = q0.pos

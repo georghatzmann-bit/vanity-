@@ -28,8 +28,8 @@ vec3 in_sicht(vec3 d) { return d.x * zr + d.y * zh + d.z * cross(zh, zr); }
 struct Zwei { vec4 t; vec3 n; };                          // Wert und Neigung (Moped-Achsen) einer Lage, von zwei Seiten aufgetragen
 Zwei zwei(float l, vec3 p, vec3 dx, vec3 dy, vec3 n, float m) {
 	vec3 a = abs(n); int ma = a.x > a.y ? (a.x > a.z ? 0 : 2) : (a.y > a.z ? 1 : 2); int mi = a.x < a.y ? (a.x < a.z ? 0 : 2) : (a.y < a.z ? 1 : 2); if (mi == ma) { mi = (ma + 1) % 3; } int me = 3 - ma - mi;
-	vec4 x = textureGrad(fein, vec3(ebene(p, ma) * m, l), ebene(dx, ma) * m, ebene(dy, ma) * m);
-	vec4 y = textureGrad(fein, vec3(ebene(p, me) * m + 0.37, l), ebene(dx, me) * m, ebene(dy, me) * m);
+	vec4 x = textureGrad(fein, vec3(ebene(p, ma) * m + 0.37 * float(ma), l), ebene(dx, ma) * m, ebene(dy, ma) * m);
+	vec4 y = textureGrad(fein, vec3(ebene(p, me) * m + 0.37 * float(me), l), ebene(dx, me) * m, ebene(dy, me) * m);
 	vec2 w = clamp((vec2(a[ma], a[me]) - 0.5773) / 0.4227, vec2(0.0), vec2(1.0)); w /= max(w.x + w.y, 1e-4); if (a[ma] < 0.578) { w = vec2(0.5); }   // breiter Uebergang: keine sichtbare Naht auf runden Flaechen
 	Zwei z; z.t = x * w.x + y * w.y; z.n = hebe(neigung(x.rg), ma) * w.x + hebe(neigung(y.rg), me) * w.y; return z;
 }

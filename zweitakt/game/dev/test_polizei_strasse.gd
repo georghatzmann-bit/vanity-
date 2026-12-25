@@ -52,16 +52,28 @@ func warte(sek: float) -> void: for i in int(sek * 60.0): await physics_frame
 # ================================================================ Messen
 ## Abstand eines Rades zum Fahrbahnrand: negativ = drauf. An Einmuendungen ist die gebaute Ecke rund: dort zaehlt Asphalt oder Pflaster mit
 func rand(q: Vector2) -> float:
-	var best := 99.0; var innen := q; var c0 := Vector2i(((q - Vector2(9, 9)) / 32.0).floor()); var c1 := Vector2i(((q + Vector2(9, 9)) / 32.0).floor())
-	for y in range(c0.y, c1.y + 1): for x in range(c0.x, c1.x + 1):
-		var cell: PackedInt32Array = geo._grid.get(Vector2i(x, y), PackedInt32Array())
-		for i in range(0, cell.size(), 2):
-			var r: Dictionary = geo.map.roads[cell[i]]
-			if not RICHTIG.has(str(r.k)) and not (str(r.k) == "service" and r.has("n") and float(r.w) >= 3.5 and not r.has("sv")): continue
-			var c := Geometry2D.get_closest_point_to_segment(q, geo.node_pos(int(r.p[cell[i + 1]])), geo.node_pos(int(r.p[cell[i + 1] + 1]))); var d := c.distance_to(q) - float(r.w) * 0.5
-			if d < best: best = d; innen = q + (c - q).normalized() * (d + 0.3)
+	if flaeche.is_empty(): _bahnen()
+	var best := 99.0; var innen := q; var l: PackedFloat32Array = flaeche.get(Vector2i((q / 16.0).floor()), PackedFloat32Array())
+	for i in range(0, l.size(), 5):
+		var c := Geometry2D.get_closest_point_to_segment(q, Vector2(l[i], l[i + 1]), Vector2(l[i + 2], l[i + 3])); var d := c.distance_to(q) - l[i + 4]
+		if d < best: best = d; innen = q + (c - q).normalized() * (d + 0.3)
 	if best > 0.0 and best < 3.0 and _ecke(q) and welt.sys.ground.surface(q.x, q.y) in ["asphalt", "cobble"] and welt.sys.ground.ground_y(q.x, q.y) - welt.sys.ground.ground_y(innen.x, innen.y) < 0.065 + best * 0.09: return 0.0          # kein Bordstein dazwischen
 	return best
+## GEBAUTE Fahrbahn: Kurven sind rund gebaut (data/strassen_linie.json), die Rohpunkte der Karte liegen dort bis 8 m daneben
+var flaeche := {}
+func _bahnen() -> void:
+	var bogen: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/strassen_linie.json"))
+	for r: Dictionary in geo.map.roads:
+		if not RICHTIG.has(str(r.k)) and not (str(r.k) == "service" and r.has("n") and float(r.w) >= 3.5 and not r.has("sv")): continue
+		for i in (r.p as Array).size() - 1:
+			var u := int(r.p[i]); var v := int(r.p[i + 1]); var l := PackedVector2Array([geo.node_pos(mini(u, v))]); var z: Array = bogen.get("%d,%d" % [mini(u, v), maxi(u, v)], [])
+			for j in range(0, z.size() - 1, 2): l.append(Vector2(z[j], z[j + 1]))
+			l.append(geo.node_pos(maxi(u, v)))
+			for j in l.size() - 1:
+				var c0 := ((l[j].min(l[j + 1]) - Vector2(9, 9)) / 16.0).floor(); var c1 := ((l[j].max(l[j + 1]) + Vector2(9, 9)) / 16.0).floor()
+				for y in range(int(c0.y), int(c1.y) + 1): for x in range(int(c0.x), int(c1.x) + 1):
+					var c := Vector2i(x, y); if not flaeche.has(c): flaeche[c] = PackedFloat32Array()
+					flaeche[c].append_array(PackedFloat32Array([l[j].x, l[j].y, l[j + 1].x, l[j + 1].y, float(r.w) * 0.5]))
 var ecken := {}
 func _ecke(q: Vector2) -> bool:
 	if ecken.is_empty():
@@ -122,7 +134,7 @@ func _strasse(von: Vector2, meter: float) -> Array:                 ## Weg auf S
 		var ziel: Vector2 = von + Vector2.from_angle(randf() * TAU) * randf_range(200.0, 500.0); var x: PackedInt64Array = n.weg(ids[-1], n.knoten(ziel), false, davor)
 		if x.size() < 2: davor = -1; m += 5.0; continue
 		m += n.laenge(x); ids.append_array(x.slice(1)); davor = ids[-2]
-	var l: RefCounted = n.linie(ids); return [l]
+	var l: RefCounted = n.linie(ids); return [l] if l.n() > 80 else _strasse(von + Vector2(40, 30), meter)
 func _weg(l: RefCounted, ab: int, bis: int, v: float) -> void:
 	for i in range(ab, mini(bis, l.n()), 2): puppe.weg.append(l.p[i]); puppe.tempo.append(minf(v, sqrt(3.4 / maxf(l.k[i], 0.0004))))
 

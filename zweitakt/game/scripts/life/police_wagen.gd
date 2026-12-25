@@ -226,7 +226,7 @@ func _kruemmung(wo: float) -> float:
 	return a0.angle_to(b0) / l if l > 0.5 else 0.0
 
 ## Wie weit steht das schlimmste Rad neben der Fahrbahn (m, <= 0 = alle drauf)? _hin zeigt danach zurueck auf die Strasse
-var _hin := Vector2.ZERO; var _raus := 0.0
+var _hin := Vector2.ZERO
 func _daneben(pn: Vector2, hn: Vector2) -> float:
 	var qn := Vector2(-hn.y, hn.x) * (SPUR + 0.06); var schlimm := -9.0
 	for ax: Vector2 in [pn, pn + hn * RADSTAND]: for x: Vector2 in [ax + qn, ax - qn]:
@@ -504,6 +504,9 @@ func _wenden(dt: float) -> void:
 	if _w_t < 20.0:                                                               # rollt gerade ein Auto heran, wartet er, bis es steht oder vorbei ist
 		for o: RefCounted in umfeld:
 			if float(o.v) > 0.6 and absf(o.p.y - y) < 3.0 and (Vector2(o.p.x, o.p.z) + o.h * (float(o.bug) + float(o.v) * 0.6)).distance_to(mitte()) < 4.2 and absf(v) < 3.0: _wunsch = 0.0; return
+	if wendet == 1 and v > 3.2 and absf(w) > 1.2:                                # noch zu schnell: erst auf der eigenen Spur bremsen, dann einschlagen
+		var i := int(s); var li := linie.richtung(i); var rr := -li; var nn := Vector2(-rr.y, rr.x); var spur := linie.punkt(s) + nn * (2.0 * _rechts_jetzt(s)); var ab_s := (mitte() - spur).dot(nn)
+		_wunsch = 1.5; _lenken_auf(atan(-RADSTAND * _kruemmung(s)) + 1.25 * h.angle_to(rr) - clampf(atan(2.1 * ab_s / (v + 2.2)), -0.6, 0.6), dt); return
 	# Dreizuegewende: Kein Rad verlaesst die Fahrbahn. Vorausgerechnet wird bis dorthin, wo er steht, wenn er jetzt bremst. Dazu echte Hindernisse
 	var dir := float(wendet); var vorn := p + h * (BUG if wendet == 1 else -HECK); var fahrt := h * dir; var stopp := false
 	var br := 0.10 + v * v / 8.0 + absf(v) * 0.05; var h2 := h.rotated(dir * br * tan(lenk) / RADSTAND); var p2 := p + (h + h2) * 0.5 * dir * br; var e2 := _daneben(p2, h2); if e2 > 0.0 and e2 > _daneben(p, h) + 0.01: stopp = true
@@ -562,12 +565,20 @@ func _fahren(dt: float) -> void:
 		var e := _daneben(pn, hn)
 		if e > 0.0:
 			var vorher := maxf(0.0, _daneben(p, h)); e = _daneben(pn, hn)
-			if e > vorher - 0.4 * dt:
-				var schub := minf(e + 0.02, (0.8 + 0.22 * absf(v)) * dt); var p3 := pn + _hin * schub; var e3 := _daneben(p3, hn)
-				if e3 < e: pn = p3; v = move_toward(v, 0.0, 5.0 * dt); e = e3
-				if e > vorher and e > 0.05 and absf(v) < 3.5: pn = p; hn = h; v = 0.0; a = 0.0; gier = 0.0; zaehler.rand = int(zaehler.get("rand", 0)) + 1; if wendet != 0: _w_wechsel = 1
-				elif e > vorher: v = move_toward(v, 0.0, 6.0 * dt)
-		_raus = e
+			if e > vorher - 0.4 * dt:                                # am Bordstein entlang: nur der Teil der Fahrt, der hinausfuehrt, faellt weg
+				var rest_s := (0.8 + 1.1 * absf(v)) * dt
+				for _i in 3:
+					var schub := minf(e + 0.01, rest_s); if schub <= 0.0005: break
+					var p3 := pn + _hin * schub; var e3 := _daneben(p3, hn); if e3 >= e: break
+					pn = p3; e = e3; rest_s -= schub
+					if e <= 0.0: break
+				v = move_toward(v, 0.0, 4.0 * dt)
+				if e > vorher + 0.002 and e > 0.03:
+					if absf(v) > 4.5: hn = h; v = move_toward(v, 0.0, 14.0 * dt)
+					else:
+						pn = p; hn = h; v = 0.0; a = 0.0; gier = 0.0; zaehler.rand = int(zaehler.get("rand", 0)) + 1
+						if wendet != 0: _w_wechsel = 1
+						else: _eck_t = 0.6; fest += 0.5
 	if v != 0.0 and _moped_im_weg(pn, hn):
 		var seit := (_moped_q - pn).cross(hn) * -1.0; var laengs := (_moped_q - pn).dot(hn)      # seit > 0: Moped rechts
 		if absf(seit) > HALB + 0.12 and laengs < BUG + 0.3 and laengs > -HECK - 0.4 and v > 1.0:

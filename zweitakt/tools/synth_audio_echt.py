@@ -31,8 +31,11 @@ Q = {
  "cs":    dict(nr=675214, ber=[(.3,25,16,200)], weg=[(.3,6.3),(16.2,17.3),(24.4,25)], hp=60),
  "trac":  dict(nr=78651, ber=[(0,39.5,8,40)], leer=[(0,39.5)], hp=40),
 }
+def spruenge(y, w):
+    """groesster Pegelunterschied zwischen Teilstuecken eines Fensters (dB, nur ueber 1,2 kHz)"""
+    h = np.diff(y, n=2); t = max(1, w // 3); e = np.array([np.std(q) for q in np.array_split(h, 4)]) + 1e-7; return float(20 * np.log10(e.max() / e.min()))
 def _in(t, L): return any(a <= t <= b for a, b in L)
-_Q = {}
+_Q = {}; FW = np.geomspace(120, 9000, 12)
 class Quelle:
     def __init__(s, n):
         q = Q[n]; x, g, ph = spur(q["nr"], q["ber"]); s.n = n; x = but(x, q["hp"], "high", 3); s.x = signal.resample_poly(x, 2, 1).astype(np.float32); s.fenster = []; s.seg = []
@@ -44,10 +47,14 @@ class Quelle:
             while r < P[-1] - 4:
                 j = np.searchsorted(P, r); fr = g[i0 + min(j, len(P) - 1)]; w = max(5, round(.14 * fr)); k = np.searchsorted(P, r + w)
                 if k >= len(P): break
-                tm = a + (200 + (j + k) / 2) / SR; m = min(len(sl) - 1, (j + k) // 882); fm = w / ((k - j) / SR); y = x[i0 + j:i0 + k]; e = 20 * np.log10(np.std(y) + 1e-6); clip = np.mean(np.abs(y) > .97)
+                tm = a + (200 + (j + k) / 2) / SR; m = min(len(sl) - 1, (j + k) // 882); fm = w / ((k - j) / SR); y = x[i0 + j:i0 + k]; e = 20 * np.log10(np.std(y) + 1e-6); bs = band(y * np.hanning(len(y)), SR, FW); clip = np.mean(np.abs(y) > .97)
                 c = "leer" if _in(tm, q.get("leer", [])) else "zug" if _in(tm, q.get("voll", [])) or sl[m] > .16 else "schub" if sl[m] < -.12 else "teil"
-                if not _in(tm, q.get("weg", [])) and abs(np.log(fm / fr)) < .25: s.fenster.append((len(s.seg) - 1, r, w, fm * 60, c, e, abs(sl[m]), clip))
+                if not _in(tm, q.get("weg", [])) and abs(np.log(fm / fr)) < .25: s.fenster.append((len(s.seg) - 1, r, w, fm * 60, c, e, abs(sl[m]), clip, bs, spruenge(y, w)))
                 r += w
+        # unruhig: Schlag oder Schaltvorgang im Fenster oder gleich daneben -> Aufschlag beim Auswaehlen
+        F = s.fenster; s.unruhe = {}
+        for k, f in enumerate(F):
+            H = f[8][6:].mean(); d = max([abs(H - F[q][8][6:].mean()) for q in (k - 1, k + 1) if 0 <= q < len(F) and F[q][0] == f[0] and abs(F[q][1] - f[1]) < 2.5 * f[2]] or [0]); s.unruhe[id(f)] = min(.35, .03 * max(0, d - 3.5)) + min(.3, .03 * max(0, f[9] - 4))
     def hole(s, seg, r0, n, M):
         """n Werte ab Kurbelphase r0 mit M Werten je Umdrehung"""
         i0, P = s.seg[seg]; r = np.minimum(r0 + np.arange(n) / M, P[-1]); j = np.interp(r, P[::16], np.arange(0, len(P), 16)); pos = (i0 + j) * 2; a = max(0, int(pos[0]) - 8); b = int(pos[-1]) + 9
@@ -67,8 +74,26 @@ def waehle(namen, rpm, cls, form, need):
             d = abs(np.log(f[3] / ziel)); c = f[4]
             if idle and cls != "zug": p = 0. if c == "leer" else .5 if c == "schub" else .9; d *= .35 if c == "leer" else 1.
             else: p = .7 if c == "leer" else 0. if c == cls else NEBEN[(cls, c)]
-            K.append((d + p + .11 * k + min(.12, f[6] * .02) + 2 * f[7], n) + f)
-    K.sort(key=lambda z: z[0]); out = []; tot = 0
+            K.append((d + p + .11 * k + min(.12, f[6] * .02) + 2 * f[7] + (0. if idle and cls != "zug" else quelle(n).unruhe[id(f)]), n) + f)
+    K.sort(key=lambda z: z[0])
+    if not (idle and cls != "zug"):                                                # nur Fenster mit einheitlichem Klang: Schalten, Gas zu mitten im Zug und Fremdgeraeusche fallen heraus
+        t = 0; V = []
+        for z in K:
+            V.append(z); t += z[4]
+            if t > need * 2.5: break
+        B = np.array([z[10] for z in V]); hell = B[:, 6:].mean(1)
+        if cls == "zug" and len(V) > 5: B = B[hell >= np.percentile(hell, 45)]
+        if cls == "schub" and len(V) > 5: B = B[hell <= np.percentile(hell, 70)]
+        soll = np.median(B, 0); K = [(z[0] + min(.6, max(0., np.sqrt(np.mean((z[10] - soll) ** 2)) - 2.) * .035),) + z[1:] for z in K]; K.sort(key=lambda z: z[0])
+    # jede Schleife kommt aus EINER Aufnahme: die mit den besten Fenstern gewinnt
+    note = {}
+    for n in {z[1] for z in K}:
+        m = c = 0.
+        for z in K:
+            if z[1] == n: v = min(z[4], need - m); c += v * z[0]; m += v
+            if m >= need: break
+        note[n] = c / m + .5 * max(0., 1 - m / (.7 * need))
+    best = min(note, key=note.get); K = [z for z in K if z[1] == best]; out = []; tot = 0
     for z in K:
         if tot >= need * 1.25 and z[0] > K[0][0] + .06 or tot >= need * 2.2: break
         if tot >= need * .35 and z[0] > K[0][0] + (.45 if idle else .22): break
@@ -78,14 +103,14 @@ def waehle(namen, rpm, cls, form, need):
     for z in out:
         if L and L[-1][0] == z[1] and L[-1][1] == z[2] and abs(L[-1][2] + L[-1][3] - z[3]) < .01: L[-1][3] += z[4]; L[-1][4].append(z[5])
         else: L.append([z[1], z[2], z[3], z[4], [z[5]]])
-    return L, K[0][0], np.average([z[5] for z in out], weights=[z[4] for z in out]), tot
+    return L, note[best], np.average([z[5] for z in out], weights=[z[4] for z in out]), tot
 def _passt(a, b, M):
     """Versatz (Werte), bei dem b am besten an a anschliesst; a: c Umdrehungen, b: c + 1 Umdrehungen"""
     n = len(a); sm = max(1, M // 24); k = np.hanning(2 * sm + 1); k /= k.sum(); a = np.convolve(a, k, "same"); b = np.convolve(b, k, "same"); c = signal.fftconvolve(b, a[::-1], "valid"); e = np.sqrt(np.maximum(1e-9, np.convolve(b * b, np.ones(n), "valid"))); c = c / (e * (np.linalg.norm(a) + 1e-9)); j = int(c.argmax()); return j, float(c[j])
 def _blende(a, b, rho): n = len(a); w = .5 - .5 * np.cos(np.pi * (np.arange(n) + .5) / n); g = 1 / np.sqrt(np.maximum(.35, w * w + (1 - w) ** 2 + 2 * max(0., rho) * w * (1 - w))); return (a * (1 - w) + b * w) * g
 def schleife(namen, ri, cls, sek, form=1., saat=0):
     rpm = RPM[ri]; S = SPR[ri]; rev = max(8, round(sek * rpm / 60)); m = 2; M = S * m; idle = ri <= 1; rng = np.random.default_rng(zlib.crc32(("%s%d%s%d" % (namen, ri, cls, saat)).encode()))
-    c = 1 if idle else max(2, round(.035 * rpm / 60)); L, gut, quell, menge = waehle(namen, rpm, cls, form, rev + 2 * c); y = None
+    c = 1 if idle else max(2, round(.06 * rpm / 60)); L, gut, quell, menge = waehle(namen, rpm, cls, form, rev + 2 * c); y = None
     kap = max(1., quell * form / rpm / 1.12) if idle and cls != "zug" else 1.                     # Standgas: echte Motoren zuenden da nur jede 2. bis 4. Umdrehung. Die Aufnahme laeuft fast in ihrem Tempo, statt sie auf halbe Hoehe herunterzuziehen
     if kap > 1: L, gut, quell, menge = waehle(namen, rpm, cls, form, (rev + 2 * c) * kap)
     stueck = max(6, round(.55 * rpm / 60)); vorrat = []; ziel_n = (rev + 2 * c + 2) * M; letzt = None
@@ -105,8 +130,14 @@ def schleife(namen, ri, cls, sek, form=1., saat=0):
     pos = np.arange(n + cc) * (ende / n); y = map_coordinates(y, [np.minimum(pos, len(y) - 1)], order=3, mode="nearest"); y = np.concatenate([_blende(y[n:n + cc], y[:cc], rho), y[cc:n]])
     # langsame Lautstaerkeschwankung der Aufnahme glaetten, Schwankung von Zuendung zu Zuendung bleibt
     w = max(3, round((.9 if idle else .10) * rpm / 60)); e = (y.reshape(rev, M) ** 2).mean(1); k = np.hanning(2 * w + 3)[1:-1]; k = k[:rev] if len(k) > rev else k; E = np.real(np.fft.ifft(np.fft.fft(e) * np.fft.fft(np.roll(np.pad(k / k.sum(), (0, rev - len(k))), -(len(k) // 2))))); g = np.maximum(E, 1e-9) ** (-.5 * (.6 if idle else .85)); g3 = np.concatenate([g, g, g]); y = y * np.interp(np.arange(n) / M + rev, np.arange(3 * rev) + .5, g3)
-    X = np.fft.rfft(y); o = np.arange(len(X)) / rev; X *= 1 / np.sqrt(1 + ((.22 if idle else .40) / np.maximum(o, 1e-3)) ** 8); X[0] = 0
-    return X, rev, S, dict(gut=round(gut, 2), quell=int(quell), menge=round(menge / rev, 1), rho=round(rho, 2))
+    X = np.fft.rfft(y); o = np.arange(len(X)) / rev
+    if not idle:                                                                  # Klangfarbe laeuft ruhig durch: vier Baender einzeln, langsamer als 0,1 s
+        fq = o * rpm / 60; EC = [0, 420, 1300, 3600, 1e9]; Y = 0
+        for a, b in zip(EC[:-1], EC[1:]):
+            W = (1 / (1 + (a / np.maximum(fq, 1e-3)) ** 6) if a else 1.) - (1 / (1 + (b / np.maximum(fq, 1e-3)) ** 6) if b < 1e8 else 0.); q = np.fft.irfft(X * W, n); e = (q.reshape(rev, M) ** 2).mean(1); E = np.real(np.fft.ifft(np.fft.fft(e) * np.fft.fft(np.roll(np.pad(k / k.sum(), (0, rev - len(k))), -(len(k) // 2))))); g = (np.maximum(E, 1e-9) / (E.mean() + 1e-9)) ** -.4; g3 = np.clip(np.concatenate([g, g, g]), .4, 2.5); Y = Y + q * np.interp(np.arange(n) / M + rev, np.arange(3 * rev) + .5, g3)
+        X = np.fft.rfft(Y)
+    X *= 1 / np.sqrt(1 + ((.22 if idle else .40) / np.maximum(o, 1e-3)) ** 8); X[0] = 0
+    return X, rev, S, dict(aus=L[0][0], gut=round(gut, 2), quell=int(quell), menge=round(menge / rev, 1), rho=round(rho, 2))
 def fertig(X, rev, S, H=None):
     """Spektrum (2 x ueberabgetastet) -> Spielschleife mit S Werten je Umdrehung"""
     n = S * rev; f = np.arange(len(X)) / rev; Y = X[:n // 2 + 1].copy(); fr = np.linspace(0, 1, len(Y)); Y *= np.clip((1 - fr) / .05, 0, 1)
@@ -155,6 +186,7 @@ SATZ = {
  "80_roller":    (["sr50", "gpr", "cr85", "end50:leer"], .97, "roller"),
 }
 MOTOR = {"50": (["sims", "schw2", "sims2"], ["px", "sr50", "cr85"], 1.0), "50k": (["schw2", "sims2", "sims"], ["px", "end50", "cr85"], 1.05), "80": (["sims2", "sr50", "dtr"], ["sr50", "px", "cr85"], .97), "125": (["dtr", "px", "crm"], ["cr85", "px", "crm"], .95)}
+KURZ = {n: .78 for n in ("50_doppel", "125_doppel", "50_titan", "80_titan", "125_titan", "125_sport")}      # seltene Saetze etwas kuerzer: der Ordner bleibt unter 90 MB
 def reihe(namen, form, sek, plan, saat=0, doppel=False):
     R = []
     for cls, ri, s in plan:
@@ -164,7 +196,7 @@ def reihe(namen, form, sek, plan, saat=0, doppel=False):
         R.append([cls, ri, X, rev, S, inf])
     return R
 def baue_auspuff(n):
-    namen, form, kind = SATZ[n]; sek = SEK_STOCK if kind == "stock" else SEK
+    namen, form, kind = SATZ[n]; sek = SEK_STOCK if kind == "stock" else SEK; sek = {k: [v * KURZ.get(n, 1.) for v in w] for k, w in sek.items()}
     plan = [("zug", i, sek["zug"][i]) for i in range(11)] + [("schub", i, sek["schub"][i]) for i in range(11)] + [("teil", i, sek["teil"][k]) for k, i in enumerate(TEIL)]
     R = reihe(namen, form, sek, plan, 0, kind == "doppel"); B = {}
     # Klangfarbe benachbarter Drehzahlen angleichen (Quellenwechsel darf man nicht hoeren): Terzpegel ueber die Baender geglaettet
@@ -197,14 +229,19 @@ def baue_zusatz(n):
         y = np.fft.irfft(np.fft.rfft(y) * H, len(y)); w = max(2, int(.0012 * fs)); e = np.sqrt(np.maximum(1e-9, np.real(np.fft.ifft(np.fft.fft(y * y) * np.fft.fft(np.pad(np.ones(w) / w, (0, len(y) - w))))))); y = y * (e / e.mean()) ** {"leck": .8, "klingeln": 1.1, "lager": .2}[n]; out.append(norm(y, fs))
     return out, R
 def eins(n):
-    art, _, x = n.partition("_"); out, R = {"auspuff": baue_auspuff, "motor": baue_motor, "zusatz": baue_zusatz}[art](x); ziel = os.environ.get("TONZIEL", os.path.join(OUT, "motor")); os.makedirs(ziel, exist_ok=True)
+    art, _, x = n.partition("_"); out, R = {"auspuff": baue_auspuff, "motor": baue_motor, "zusatz": baue_zusatz}[art](x); ziel = os.environ["TONZIEL"]; os.makedirs(ziel, exist_ok=True)
     y = np.concatenate(out); p = os.path.join(ziel, n + ".wav"); t = p + ".neu.wav"; write_wav(t, y, 44100, import_mode=0); os.replace(t, p)
     if os.path.exists(t + ".import"): os.replace(t + ".import", p + ".import") if not os.path.exists(p + ".import") else os.remove(t + ".import")
-    return n, [r[3] for r in R], [(r[0][0] + str(RPM[r[1]]), r[5]["quell"], r[5]["gut"], r[5]["menge"]) for r in R], len(y) * 2
+    return n, [r[3] for r in R], [(r[0][0] + str(RPM[r[1]]), r[5]["aus"], r[5]["quell"], r[5]["gut"], r[5]["menge"]) for r in R], len(y) * 2
 ALLE = ["auspuff_" + n for n in SATZ] + ["motor_" + n for n in MOTOR] + ["zusatz_" + n for n in ("leck", "klingeln", "lager")]
+def tabelle():
+    """Laengen (Umdrehungen je Schleife) nach engine_table.gd schreiben"""
+    import re; tab = json.load(open(os.path.join(os.environ["TONZIEL"], "laengen.json"))); p = os.path.join(ROOT, "game/scripts/audio/engine_table.gd"); t = open(p).read()
+    zeilen = "const LAEN := {\n" + "".join('\t"%s": %s,\n' % (n, json.dumps(tab[n])) for n in ALLE if n in tab) + "}\n"; t = re.sub(r"const LAEN := \{.*?\n\}\n", "", t, flags=re.S); open(p + ".neu", "w").write(t.rstrip("\n") + "\n" + zeilen); os.replace(p + ".neu", p)
 if __name__ == "__main__":
+    if sys.argv[1:] == ["tabelle"]: tabelle(); sys.exit()
     from multiprocessing import Pool
-    ziel = os.environ.get("TONZIEL", os.path.join(OUT, "motor")); os.makedirs(ziel, exist_ok=True); tf = os.path.join(ziel, "laengen.json"); tab = json.load(open(tf)) if os.path.exists(tf) else {}
+    ziel = os.environ["TONZIEL"]; os.makedirs(ziel, exist_ok=True); tf = os.path.join(ziel, "laengen.json"); tab = json.load(open(tf)) if os.path.exists(tf) else {}
     with Pool(int(os.environ.get("KERNE", "2")), maxtasksperchild=6) as p:
         for n, rev, inf, by in p.imap_unordered(eins, sys.argv[1:] or ALLE):
-            tab[n] = rev; json.dump(tab, open(tf, "w")); print(n, "%.2f MB" % (by / 1e6)); print("   " + "  ".join("%s<-%d(%.2f,x%.1f)" % i for i in inf), flush=True)
+            tab[n] = rev; json.dump(tab, open(tf, "w")); print(n, "%.2f MB" % (by / 1e6)); print("   " + "  ".join("%s<-%s:%d(%.2f,x%.1f)" % i for i in inf), flush=True)

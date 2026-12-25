@@ -725,15 +725,18 @@ func _route(w: Wagen, ziel: Vector2, ve: Vector2, im_einsatz: bool) -> void:
 	if lw.is_empty(): lw = {a = nz.knoten(w.p, true), b = nz.knoten(w.bug() + w.h * 12.0, true), t = 0.5}
 	if lw.a == lw.b: return
 	var ids := PackedInt64Array(); var L := Geo.node_pos(lw.a).distance_to(Geo.node_pos(lw.b)); var vor := (1.0 - float(lw.t)) * L; var zur := float(lw.t) * L + (35.0 if im_einsatz else 60.0) + absf(w.v) * 3.0
+	var eng: bool = not w.krad and nz.eng(lw.a, lw.b) and not nz.geradeaus(lw.a, lw.b, 5.0).is_empty(); if eng: zur += 500.0          # in einer Gasse dreht kein Kombi um: weiterfahren und aussen herum
 	if lm.is_empty():                                             # Moped abseits aller Wege: so nah heran, wie es geht
 		var k := nz.knoten(ziel, true); var p1 := nz.weg(lw.b, k, true, lw.a); var p2 := nz.weg(lw.a, k, true, lw.b)
 		ids = _kette(lw, p1, p2, vor, zur)
 	elif lm.a == lw.a and lm.b == lw.b: 
 		if float(lm.t) * L > float(lw.t) * L - 4.0: ids.append_array([lw.a, lw.b]); ids.append_array(nz.geradeaus(lw.a, lw.b, 110.0, im_einsatz))
+		elif eng: ids.append_array([lw.a, lw.b]); ids.append_array(nz.geradeaus(lw.a, lw.b, 110.0, im_einsatz))
 		else: ids.append_array([lw.b, lw.a]); ids.append_array(nz.geradeaus(lw.b, lw.a, 110.0, im_einsatz))
 	elif lm.a == lw.b and lm.b == lw.a:                           # gleiches Stueck, faehrt andersherum
 		var tm := 1.0 - float(lm.t)
 		if tm * L > float(lw.t) * L + 5.0: ids.append_array([lw.a, lw.b]); ids.append_array(nz.geradeaus(lw.a, lw.b, 60.0, im_einsatz))
+		elif eng: ids.append_array([lw.a, lw.b]); ids.append_array(nz.geradeaus(lw.a, lw.b, 110.0, im_einsatz))
 		else: ids.append_array([lw.b, lw.a]); ids.append_array(nz.geradeaus(lw.b, lw.a, 110.0, im_einsatz))
 	else:
 		var p1 := nz.weg(lw.b, lm.a, true, lw.a); var p2 := nz.weg(lw.a, lm.a, true, lw.b); ids = _kette(lw, p1, p2, vor, zur)

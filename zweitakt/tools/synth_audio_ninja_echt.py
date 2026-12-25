@@ -1,10 +1,10 @@
 """Klangfamilie "ninja" aus ECHTEN AUFNAHMEN (Kawasaki Ninja 125, Rohr ohne Endtopf; eigene Aufnahme des Auftraggebers, von ihm fuer das Spiel freigegeben).
 
-Die Aufnahmen selbst gehoeren NICHT ins Projekt. Ordner mit v3.wav, v4.wav, v5.wav (44,1 kHz) in NINJA_QUELLE angeben:
+Die Aufnahmen selbst gehoeren NICHT ins Projekt. Ordner mit v3.wav, v4.wav, v5.wav, start.wav (44,1 kHz) in NINJA_QUELLE angeben:
     NINJA_QUELLE=/pfad python3 tools/synth_audio_ninja_echt.py [bank] [motor] [knall]     NINJA_ZIEL = anderer Ausgabeordner zum Probieren
 Weg: Zuendungen finden -> Abschnitte mit reinem Motor (AB, von Hand gelesen, mit Spracherkennung geprueft) -> Arbeitsspiele zuendungsgenau neu reihen, dabei auf die feste
 Drehzahl der Schleife ziehen (hoechstens 20 %; was darueber hinaus fehlt, kommt aus laengerem oder kuerzerem Ausklingen, nicht aus der Tonhoehe) -> Tiefen ergaenzen, die ein
-Handy nicht hoert -> gleiche Lautheit. Aufbau und Namen wie beim gerechneten Satz (synth_audio_ninja.py), aus dem hier nur noch Haeuserhall, Topfdaempfung und Anlasser kommen."""
+Handy nicht hoert -> gleiche Lautheit. Aufbau und Namen wie beim gerechneten Satz (synth_audio_ninja.py), aus dem hier nur noch der Haeuserhall kommt."""
 import os, sys
 import numpy as np
 from scipy.io import wavfile
@@ -165,7 +165,7 @@ def alle_rohen():
     for l in LAST:
         E = np.array([terzen(Y[(l, i)], SPR[i] * RPM[i] / 60.) for i in range(N)]); E -= np.array([np.log10(np.mean(10 ** (e / 10))) * 10 for e in E])[:, None]; Z = E.copy(); Z[1:-1] = .25 * E[:-2] + .5 * E[1:-1] + .25 * E[2:]; Z[0] = .7 * E[0] + .3 * E[1]; Z[-1] = .7 * E[-1] + .3 * E[-2]
         if l == "zug": Z[3:5] = np.array([[.75], [.65]]) * Z[3:5] + np.array([[.25], [.35]]) * E[5]                                             # 3500 und 4700 stammen aus groesserer Entfernung: Haerte vom nahen Mikrofon
-        for i in range(N): Y[(l, i)] = drehen(Y[(l, i)], SPR[i] * RPM[i] / 60., np.clip(uniform_filter1d(Z[i] - E[i], 3), -5, 5) * np.interp(TZ, [2500, 5000], [1., .4]))
+        for i in range(N): Y[(l, i)] = drehen(Y[(l, i)], SPR[i] * RPM[i] / 60., np.clip(uniform_filter1d(Z[i] - E[i], 3), -5, 5) * np.interp(TZ, [2500, 5000], [1., 1. if l == "teil" and i in (4, 5) else .4]))      # Teillast 4700 (fern) gegen 6300 (nah): auch oben angleichen
     return Y
 def haus():
     import synth_audio_ninja as A; return A
@@ -226,13 +226,18 @@ def abstellen():
         i = int(at * fs); m = min(n - i, L); y[i:i + m] += z[:m] * [1., .9, .75, .62, .5, .42, .34, .3][j]; A.append(at); at += dt; dt *= 1.19
     t = np.arange(n) / fs; v = np.interp(t, A + [at], .048 / np.append(np.diff(A + [at]), dt)); q = lies(b, 1.6 + np.cumsum(v) / fs); q = signal.sosfiltfilt(signal.butter(2, (900, 7000), "band", fs=fs, output="sos"), q); e = np.sqrt(uniform_filter1d(q * q, int(.012 * fs)) + 1e-9)
     y += q * (e / e.mean()) ** -.7 * 1.3 * v ** 1.3 * np.clip((at - t) / .12, 0, 1); y[-int(.12 * fs):] *= np.linspace(1, 0, int(.12 * fs)); y = np.tanh(y / np.abs(y).max() * 1.3); return y / np.abs(y).max()
+def anlasser():
+    """Elektrischer Anlasser: kommt in den Videos nicht vor. Echte Aufnahme einer Honda CB400 (freesound.org 362940, AlexanderChe, CC0, 2016), start.wav; ein Verdichtungstakt mehr, bis der erste Schlag sitzt (0,8 s)"""
+    fs, x = wavfile.read(os.path.join(Q, "start.wav")); x = x.astype(float) / 32768.; g = lambda a, b, r=1.: zieh(x[int(a * fs):int(b * fs)], r); L = [g(7.186, 7.558), g(7.545, 7.655, .985), g(7.545, 7.655, 1.015), g(7.642, 7.775, .99)]; o = int(.012 * fs); w = np.linspace(0, 1, o); y = L[0]
+    for z in L[1:]: z = z.copy(); y[-o:] = y[-o:] * np.sqrt(1 - w) + z[:o] * np.sqrt(w); y = np.concatenate([y, z[o:]])
+    f = np.fft.rfftfreq(len(y), 1 / fs); y = np.fft.irfft(np.fft.rfft(y) * hp(f, 110, 2) * bell(f, 1400, -2, 1.) * bell(f, 380, 4, 1.), len(y)); y[-int(.03 * fs):] *= np.linspace(1, 0, int(.03 * fs)); y[:60] *= np.linspace(0, 1, 60); return y / np.abs(y).max()
 def knall():
     A = haus(); D = ZIEL or os.path.join(OUT, "fx"); w = lambda n, x, fs=SR: (schreib(os.path.join(D, n + ".wav"), x, fs, 2), print(n, "%.2f s Spitze %.2f %.1f LUFS" % (len(x) / fs, np.abs(x).max(), lufs(x, fs, False)), flush=True))
     S = [schuss(k, s, k) for k, s in ((0, 1.), (1, .92), (4, .84), (2, .76))]
     for i, x in enumerate(S): w("ninja_schuss_%d" % (i + 1), x * .87)
     for i, (k, s) in enumerate(((3, .34), (5, .28), (6, .40), (7, .24), (8, .30), (9, .45))): w("ninja_patsch_%d" % (i + 1), schuss(k, s, 20 + k) * .80)
     for i in range(2): w("ninja_fern_%d" % (i + 1), A.fern(S[i], i) * .80, SR // 2)
-    w("ninja_ab", abstellen() * .72)
+    w("ninja_ab", abstellen() * .72); w("ninja_anlasser", np.tanh(anlasser() * 1.3) / np.tanh(1.3) * .72)
 
 if __name__ == "__main__":
     A = sys.argv[1:] or ["motor", "knall"]

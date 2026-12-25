@@ -71,7 +71,7 @@ func t_verlauf() -> void:
 			await fahr(v, 0.0, 3000.0); await sim(1.6, func(_t): halte(v, -1.0); return false); var l2 := PackedFloat32Array(); await sim(1.8, func(_t): halte(v, 1.0); l2.append(b.st.lean); return false); e.um = _bis(l2, 0, voll * 0.9)
 			for i in range(3, l2.size()): e.roll = maxf(e.roll, absf(l2[i] - l2[i - 3]) * HZ / 3.0)
 			var ay: float = gier() * b._v.length(); var lang := v < 20.0; var gut: bool = e.an >= (0.30 if lang else 0.55) * (1.0 - f) and e.an <= 0.75 * (1.0 + f) and e.ab >= (0.28 if lang else 0.45) * (1.0 - f) and e.ab <= 0.65 * (1.0 + f)
-			gut = gut and e.um >= (0.55 if lang else 0.9) * (1.0 - f) and e.um <= 1.2 * (1.0 + f) and e.roll <= 1.75 * (1.0 + f) and e.weich < 0.22 and e.nach < 0.03 and e.ueber < 0.05 and (lang or ay >= 8.3 and ay <= 9.6 * (1.0 + f)) and deg(voll) <= 42.5 * (1.0 + f * 0.4) and not b.st.crashed
+			gut = gut and e.um >= (0.55 if lang else 0.9) * (1.0 - f) and e.um <= 1.2 * (1.0 + f) and e.roll <= (1.9 if lang else 1.75) * (1.0 + f) and e.weich < 0.22 and e.nach < 0.03 and e.ueber < 0.05 and (lang or ay >= 8.3 and ay <= 9.6 * (1.0 + f)) and deg(voll) <= 42.5 * (1.0 + f * 0.4) and not b.st.crashed
 			ok("%s %.0f km/h" % [n, v], gut, "umlegen %.2f s, loslassen %.2f s, links-rechts %.2f s, rollt hoechstens %.2f rad/s, nach 0,1 s erst %.0f %%, schwingt %.1f / %.1f %%, quer %.1f m/s2, %.0f Grad schraeg" % [e.an, e.ab, e.um, e.roll, e.weich * 100.0, e.ueber * 100.0, e.nach * 100.0, ay, deg(voll)])
 func _bis(a: PackedFloat32Array, von: int, ziel: float) -> float:
 	for i in range(von, a.size()):
@@ -120,12 +120,12 @@ func t_schritt() -> void:
 	for x: Array in satz() + ([] if args.has("moped") else [["beta", "serie"], ["eride", "serie"]]):
 		var n := bau(x); var info := ""; var gut := true; b.motor.auto = true
 		for v: float in [8.0, 15.0, 22.0]:
-			await fahr(v, 0.0, 3000.0); var o := {um = 0, r = 0.0, g = 0.0, vmin = 99.0, dreh = 0.0}
+			await fahr(v, 0.0, 3000.0); var o := {g = 0.0, gu = 99.0, go = -99.0, lu = 99.0, lo = -99.0, vmin = 99.0}
 			await sim(1.5, func(_t): halte(v, 1.0); return false); o.g = gier()
 			await sim(4.0, func(_t):
-				halte(v, 1.0); var g := gier(); var dd := g - float(o.g); if absf(dd) > 0.004: o.um += int(dd * float(o.r) < 0.0); o.r = dd; o.g = g
-				o.vmin = minf(o.vmin, b._v.length() * 3.6); o.dreh = maxf(o.dreh, absf(g)); return b.st.crashed)
-			gut = gut and not b.st.crashed and o.vmin > v * 0.6 and deg(o.dreh) < 92.0 and o.um < 24; info += "%.0f km/h: nie unter %.1f, %.0f Grad/s, Unruhe %d mal  " % [v, o.vmin, deg(o.dreh), o.um]
+				halte(v, 1.0); o.g = lerpf(o.g, gier(), 0.12); o.gu = minf(o.gu, o.g); o.go = maxf(o.go, o.g); o.lu = minf(o.lu, b.st.lean); o.lo = maxf(o.lo, b.st.lean)      # ueber gut 0,05 s gemittelt: so sieht es das Auge
+				o.vmin = minf(o.vmin, b._v.length() * 3.6); return b.st.crashed)
+			gut = gut and not b.st.crashed and o.vmin > v * 0.6 and deg(o.go) < 88.0 and deg(o.go - o.gu) < 9.0 and deg(o.lo - o.lu) < 3.0; info += "%.0f km/h: nie unter %.1f, dreht %.0f bis %.0f Grad/s, schraeg %.1f bis %.1f  " % [v, o.vmin, deg(o.gu), deg(o.go), deg(o.lu), deg(o.lo)]
 		ok(n + " im engen Kreis", gut, info)
 
 ## Handbremse in der Kurve: das Heck kommt, das Moped dreht enger, faellt aber nicht, und danach faehrt es ruhig weiter

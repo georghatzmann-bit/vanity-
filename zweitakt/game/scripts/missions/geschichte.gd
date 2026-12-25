@@ -108,9 +108,10 @@ static func gedrosselt(moped: Variant) -> bool: var w: Variant = moped.get("p") 
 ## Zu wenig Kraft zum Obenbleiben (Serien-Simson): Dann lobt man schon den Hopser
 func _hopser() -> bool: return float(m.kann().hebt) < .55
 ## Zieht er noch einmal: erst hochdrehen, dann loslassen. Kam nichts hoch, sagt es das auch
+func _hoch() -> float: return .78 if _hopser() else .55                    ## so hoch (Anteil der Höchstdrehzahl) muss er drehen: Wenig Leistung braucht viel Schwung
 func _loslassen() -> String:
 	var zieht := float(_st().clutch) > .3; _merk.los = 0 if zieht else int(_merk.get("los", 0)) + 1
-	if zieht and float(_st().rpm) < float(_st().rpm_max) * .55: return "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")]
+	if zieht and float(_st().rpm) < float(_st().rpm_max) * _hoch(): return "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")]
 	return ("Jetzt %s LOSLASSEN und weiter Gas geben" if int(_merk.los) < 9 else "Noch mal: langsam rollen, %s halten, Gas geben, loslassen") % _t_("kupplung")
 func _kap1() -> Array: return [
 	{h = "Gedrosselt: Das Vorderrad hebt damit nicht", min = 5.0},
@@ -120,9 +121,9 @@ func _kap1() -> Array: return [
 	{h = "Für Wheelies: Drossel raus in der Werkstatt", min = 6.0},
 ] if gedrosselt(_p) else [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},
-	{h = "%s antippen: Der Wheelie-Modus geht an" % _t_("kupplung"), bis = func() -> bool: return _p.get("wh_modus") == true, max = 60.0} if _strom() and _st().get("spann") != null else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * .55, max = 60.0},
-	{h = "Jetzt Gas geben: Das Vorderrad kommt hoch", bis = func() -> bool: return bool(_st().wheelie), max = 90.0} if _strom() else {h = "", live = _loslassen, bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
-	{h = "", live = func() -> String: return ("Wenig Gas hält ihn oben. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ja! Mehr als ein Hopser geht ab Werk nicht") if _st().wheelie else (("Stark! Gleich noch einer. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ein Hopser! Gleich noch einer") if _zaehl("wheelie") > 0 else (("Noch mal: %s antippen, dann Gas geben" if _strom() else "Noch mal: %s halten, Gas geben, loslassen") % _t_("kupplung"))), bis = func() -> bool: return _zaehl("wheelie") >= 2, max = 75.0},
+	{h = "%s antippen: Wheelie-Modus an" % _t_("kupplung"), bis = func() -> bool: return _p.get("wh_modus") == true or bool(_st().wheelie), max = 60.0} if Game.wheelie_antippen() else {h = "%s halten und dabei %s: Der Motor dreht hoch" % [_t_("kupplung"), _t_("gas")], bis = func() -> bool: return float(_st().clutch) > .7 and float(_st().throttle) > .6 and float(_st().rpm) > float(_st().rpm_max) * _hoch(), max = 60.0},
+	{h = "", live = func() -> String: return "Jetzt Gas geben: Das Vorderrad kommt hoch" if _p.get("wh_modus") != false else "%s noch einmal antippen, dann Gas" % _t_("kupplung"), bis = func() -> bool: return bool(_st().wheelie), max = 90.0} if Game.wheelie_antippen() else {h = "", live = _loslassen, bis = func() -> bool: return bool(_st().wheelie), max = 90.0},
+	{h = "", live = func() -> String: return ("Wenig Gas hält ihn oben. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ja! Mehr als ein Hopser geht ab Werk nicht") if _st().wheelie else (("Stark! Gleich noch einer. Zu steil? Kurz %s" % _t_("bremse") if not _hopser() else "Ein Hopser! Gleich noch einer") if _zaehl("wheelie") > 0 else (("Noch mal: %s antippen, dann Gas geben" if Game.wheelie_antippen() else "Noch mal: %s halten, Gas geben, loslassen") % _t_("kupplung"))), bis = func() -> bool: return _zaehl("wheelie") >= 2, max = 75.0},
 ]
 ## Wie viele Wheelies oder Stoppies hat er in diesem Kapitel geschafft? Gelobt wird nur, was wirklich hochkam
 func _zaehl(was: String) -> int:

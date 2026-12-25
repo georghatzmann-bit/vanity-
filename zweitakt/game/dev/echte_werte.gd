@@ -105,6 +105,13 @@ const SOLL := {
 		["52er Kettenrad", ["er_kra_52"], 34.0, 70, [125, 0], 1.5, 0.08],
 		["48er Kettenrad", ["er_kra_48"], 34.0, 70, [135, 0], 1.38, 0.08],
 	],
+	jet = [      # Automatikroller, 113 kg. Ab Werk belegt (4,9 PS, 4,8 Nm, 45 km/h); mit 70 cm³ sind 15 PS die Angabe des Besitzers, dazu passt der 125er mit derselben Verkleidung und 105 km/h (Maßblatt jet_soll.md)
+		["serie", [], 4.9, 4.8, [43, 47], 0.35, 0.08],
+		["Entdrosselt", ["jt_dro_offen"], 6.3, 5.8, [75, 81], 0.42, 0.08],
+		["Sportauspuff und 17,5er", ["jt_dro_offen", "jt_aus_street", "jt_ver_17", "jt_gew_4"], 9.3, 8.0, [86, 94], 0.59, 0.08],
+		["70er aus Guss", ["jt_dro_offen", "jt_aus_street", "jt_ver_17", "jt_zyl_guss", "jt_kup_delta", "jt_gew_4"], 9.8, 8.4, [86, 96], 0.62, 0.08],
+		["70 cm³, 15 PS wie das Original", ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], 15.0, 10.5, [103, 111], 0.79, 0.08],
+	],
 	ninja = [      # 125er Viertakter mit 15 PS und 148 kg: hebt nie allein mit Gas (belegt: Datenblatt, Tests 109 bis 113 km/h)
 		["serie", [], 15.0, 11.7, [109, 113], 0.43, 0.08],
 		["ohne Endtopf, ohne Blinker", ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], 14.5, 11.8, [107, 114], 0.42, 0.08],

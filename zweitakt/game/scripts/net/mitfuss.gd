@@ -9,7 +9,7 @@ var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D
 static func sende(net: Node, dt: float) -> void:
 	_t -= dt; var f: Node3D = Game.fuss; if is_instance_valid(f) and f.sprung_nr != _j: _j = f.sprung_nr; _t = 0.0          # Absprung, Abheben und Landen sofort melden
 	if is_instance_valid(f) and int(f.gang.luft > 0.0) != _l: _l = 1 - _l; _t = 0.0
-	 var da: bool = Game.zu_fuss() and f.zustand != f.Z.STEIGT_AB and f.zustand != f.Z.STEIGT_AUF; if not da and not _war or da and _t > 0.0: return
+	var da: bool = Game.zu_fuss() and f.zustand != f.Z.STEIGT_AB and f.zustand != f.Z.STEIGT_AUF; if not da and not _war or da and _t > 0.0: return
 	_t = .1; _s += 1; var d := {t = "fuss", nr = net.ich, s = _s, a = 1 if da else 0}; _war = da
 	if da: var p: Vector3 = f.global_position; d.merge({x = snappedf(p.x, .01), y = snappedf(p.y, .01), z = snappedf(p.z, .01), g = snappedf(f.gier, .01), v = snappedf(f.gang.v, .01), l = 1 if f.gang.luft > 0.0 else 0, u = 1 if f.zustand == f.Z.GESTUERZT else 0, b = snappedf(f.gang.blick.x, .05), j = f.sprung_nr, h = snappedf(clampf(f.velocity.y, -30.0, 9.0) if f.gang.luft > 0.0 else 0.0, .01)})
 	if net.gastgeber: net.an_alle(d, not da)

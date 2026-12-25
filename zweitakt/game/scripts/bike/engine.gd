@@ -168,6 +168,7 @@ static func hochdrehen(p_: Dictionary, i: float, m: float) -> float: return 1.0 
 const FAHRER := 75.0
 const KOERPER := 0.15
 const GAS_REICHT := 1.02
+const GAS_ALLEIN := 1.20                ## Benziner: erst mit so viel (Zug gegen das, was zum Heben noetig ist) kommt das Vorderrad im ersten Gang ganz ohne Kupplung hoch. Darunter braucht es einen Schnalzer
 static func zurueck(p_: Dictionary, m: float, z: float) -> float: var d := maxf(float(p_.radstand) * 0.5 - z, 0.2); return d / maxf(d - FAHRER * KOERPER / m, 0.05)
 
 ## Welche Teile fehlen, damit "id" eingebaut werden darf? Ein hoeherwertiges Teil im selben Slot zaehlt auch. Leer = passt.
@@ -330,6 +331,8 @@ var hilfe := true                    ## Fahrhilfe: kurzes Antippen der Kupplung 
 var knall := 0.0                     ## Schlag beim harten Einkuppeln 0..1, klingt in 0,4 s ab
 var knall_neu := 0.0                 ## > 0 nur in dem Takt, in dem es knallt
 var seit_knall := 99.0               ## s
+var knall_n := 0.0                   ## Drehzahl dabei, 1 = Hoechstdrehzahl
+var rutscht := 0.0                   ## 0..1 Kupplung ist zu heiss (zu oft hintereinander geschnalzt, bike.gd _knall): sie haelt dann weniger, als der Motor hergibt
 var knall_e := 0.0                   ## Schwung-Energie beim letzten Loslassen (J)
 var traegt := 9                      ## hoechster Gang, der das Vorderrad noch traegt (setzt bike.gd)
 var lim_lang := 0.0                  ## so lange dreht er schon am Anschlag (s)
@@ -455,10 +458,11 @@ func _zug_im(i_: int, wr: float) -> float:
 	n = maxf(n, n_nm * (1.0 if schleif > 0.0 or _dump <= 0.0 and n < _band[10] * 9.5492966 else 0.62))      # da schleift die Kupplung, der Motor bleibt im Drehzahlband. Nur beim Schnalzen reisst sie ihn kurz herunter
 	if n > float(p.n_max): return 0.0
 	var x := n * 0.01; var i := clampi(int(x), 0, 198); var t := _mit_lader(p, lerpf(tab[i], tab[i + 1], clampf(x - i, 0.0, 1.0)), lader) * gut * boost
-	t = minf(t, _kup) * g; if t > _kette: t = _kette + (t - _kette) * 0.35
+	t = minf(t, _haelt()) * g; if t > _kette: t = _kette + (t - _kette) * 0.35
 	return t * _eta / float(p.rad_h) * ende
 
 ## Was davon wirklich schiebt: schleift die Kupplung, dreht der Motor gleichmaessig und alles kommt an. Eingekuppelt muss er seine Schwungmasse mit hochdrehen
+func _haelt() -> float: return _kup if rutscht <= 0.0 else lerpf(_kup, minf(_kup, nm_peak * gut * 0.45), rutscht)
 func schub(wr: float, m: float) -> float: return zug_voll(wr) / (1.0 if wr * gears[gear] < _band[10] else hochdrehen(p, gears[gear], m))
 
 func ratio() -> float: return gears[gear] if shifting <= 0.0 else 0.0
@@ -494,7 +498,7 @@ func control(dt: float, gas: float, hand: float, wr: float, hold_up: bool, hold_
 	if shifting > 0.0 and _next < gear: throttle = maxf(throttle, 0.55)      # Zwischengas
 	_dump = maxf(0.0, _dump - dt)
 	_zieh = gas if schleif > 0.0 else maxf(gas, _zieh - dt * 3.0)
-	var cap := _kup
+	var cap := _haelt()
 	var lock_n := wr * g
 	if gear == 0 or shifting > 0.0 or zu: cap = 0.0
 	else:
@@ -550,11 +554,11 @@ func _automatik(dt: float, gas: float, wr: float, darf: bool, hold_up: bool, hol
 
 ## Kupplung packt zu: Die Drehzahl ueber dem, was das Hinterrad braucht, steckt als Energie in der Schwungmasse (J). Sie bestimmt die Staerke, zusammen mit dem Gas
 func _loslassen(rad: float, gas: float) -> void:
-	_dump = KNALL_T; _stark = 0.0; knall_e = 0.0
+	_dump = KNALL_T; _stark = 0.0; knall_e = 0.0; knall_n = w / _nmax
 	if aus or tot or ab or not running or gear == 0 or shifting > 0.0 or w <= rad: return
 	knall_e = 0.5 * _j * FREI_X * (w * w - rad * rad) * clampf(gas * 1.6 - 0.2, 0.0, 1.0)
 	_stark = clampf((knall_e - 120.0) / 600.0, 0.0, 1.0)
-	if _stark > 0.12: knall = _stark; knall_neu = _stark; seit_knall = 0.0; _wait = maxf(_wait, 0.7)
+	if _stark > 0.12: knall = _stark * (1.0 - 0.6 * rutscht); knall_neu = _stark; seit_knall = 0.0; _wait = maxf(_wait, 0.7)
 
 ## Echte Kupplung: faellt die Drehzahl im eingekuppelten Zustand zu tief, geht der Motor aus
 func _abwuergen(dt: float, lock_n: float, cap: float) -> void:

@@ -16,7 +16,7 @@ const TEXT := {
 	bremse = [["bremse"], "Bremsen", "Im Stand fährst du damit rückwärts.", 8.0, ""],
 	kupplung = [["kupplung"], "Vorderrad hoch", "Halten, Vollgas geben, loslassen.", 8.0, ""],
 	springen = [["springen"], "Springen", "Halten und loslassen: höher.", 8.0, ""],
-	stoppie = [["kupplung", "bremse"], "Hinterrad hoch", "Beim Fahren beide zusammen halten.", 8.0, "+"],
+	stoppie = [["kupplung", "bremse"], "Hinterrad hoch", "Beim Fahren beide halten. Oben kurz loslassen.", 8.0, "+"],
 	reset = [["reset"], "Zurück auf die Straße", "Wenn du feststeckst.", 8.0, ""],
 	karte = [["karte"], "Karte", "Dort siehst du den Weg und alle Orte.", 8.0, ""],
 	handy = [["handy"], "Handy", "Dort findest du Nachrichten, Aufträge und den Markt.", 8.0, ""],
@@ -28,7 +28,7 @@ const TEXT := {
 	extra = [["nitro"], "Extra zünden", "Kurzer, kräftiger Schub.", 8.0, ""],
 }
 ## Bei der E Ride geht der Wheelie anders
-const TEXT_E := {kupplung = [["kupplung"], "Wheelie-Modus", "Antippen, dann Gas und Bremse im Wechsel.", 8.0, ""]}
+const TEXT_E := {kupplung = [["kupplung"], "Wheelie-Modus", "Antippen, dann Gas und Bremse im Wechsel.", 8.0, ""]}      ## E Ride, Roller und wer den Fahrer kuppeln laesst (Game.wheelie_antippen)
 ## Diese kommen so oft, wie man sie braucht. Alles andere nur einmal
 const HAKEN := .45                         ## so lange (s) steht der Haken
 const IMMER := {reset = 40.0, licht = 90.0, hoch = 25.0, runter = 25.0}      ## Pause (s) bis zum naechsten Mal
@@ -117,7 +117,7 @@ func _brauche(st: RefCounted) -> String:
 ## Links am Rand über der kleinen Karte: dort liegt die Tafel nie auf dem Moped oder der Straße. Geschafft = gruen, die Tafel macht Platz fuer einen Haken
 func _male() -> void:
 	if id == "" or a <= .01: return
-	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.elektrisch(str(Game.state.get("current", ""))) else TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
+	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.wheelie_antippen() else TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
 	for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
 	var mehr := 0.0 if not ok else 40.0 * (1.0 if Stil.ruhig else Stil.sanft((HAKEN - _haken) * 6.0)); var b := maxf(Z.breite(q[1], Stil.kopf(), 28), Z.breite(q[2], Stil.inter(), 17)) + kb - luft + 60.0; var h := 74.0 if q[2] != "" else 64.0
 	var r := Rect2(hud.RAND - (1.0 - e) * 24.0, hud.size.y - hud.RAND - 264.0 - 18.0 - h, b + mehr, h); if hud._aa > .01: r.position.y = maxf(r.position.y, minf(hud.RAND + 142.0, hud.size.y - hud.RAND - 264.0 - h))      # nicht auf die Auftragstafel

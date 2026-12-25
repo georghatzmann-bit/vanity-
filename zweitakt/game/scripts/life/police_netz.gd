@@ -64,6 +64,7 @@ var pfade := false
 func _init(mit_pfaden := false) -> void:
 	pfade = mit_pfaden
 	if _wand.is_empty(): _waende()
+	if _bogen.is_empty(): _boegen()
 	for b: Dictionary in Geo.buildings:
 		var c := Vector2i(floori(float(b.c[0]) / 64.0), floori(float(b.c[1]) / 64.0)); _haus[c] = int(_haus.get(c, 0)) + 1
 	for ri in Geo.map.roads.size():
@@ -126,14 +127,40 @@ const FB := 16.0
 func _flaeche(r: Dictionary) -> void:
 	var hb := float(r.get("w", 5.0)) * 0.5; var p: Array = r.p; var rz := Vector2(hb + 3.5, hb + 3.5)
 	for i in p.size() - 1:
-		var a := Geo.node_pos(int(p[i])); var e := Geo.node_pos(int(p[i + 1])); var d := e - a
-		if d.length_squared() < 0.003: continue
-		var c0 := ((a.min(e) - rz) / FB).floor(); var c1 := ((a.max(e) + rz) / FB).floor(); var t := PackedFloat32Array([a.x, a.y, d.x, d.y, 1.0 / d.length_squared(), hb])
-		for z in range(int(c0.y), int(c1.y) + 1): for x in range(int(c0.x), int(c1.x) + 1):
-			var c := Vector2i(x, z); var m := Vector2(x + 0.5, z + 0.5) * FB
-			if Geometry2D.get_closest_point_to_segment(m, a, e).distance_to(m) > hb + 3.5 + FB * 0.71: continue
-			if not _fb.has(c): _fb[c] = PackedFloat32Array()
-			_fb[c].append_array(t)
+		var st := stueck(int(p[i]), int(p[i + 1]))
+		for j in st.size() - 1:
+			var a := st[j]; var e := st[j + 1]; var d := e - a
+			if d.length_squared() < 0.003: continue
+			var c0 := ((a.min(e) - rz) / FB).floor(); var c1 := ((a.max(e) + rz) / FB).floor(); var t := PackedFloat32Array([a.x, a.y, d.x, d.y, 1.0 / d.length_squared(), hb])
+			for z in range(int(c0.y), int(c1.y) + 1):
+				for x in range(int(c0.x), int(c1.x) + 1):
+					var c := Vector2i(x, z); var m := Vector2(x + 0.5, z + 0.5) * FB
+					if Geometry2D.get_closest_point_to_segment(m, a, e).distance_to(m) > hb + 3.5 + FB * 0.71: continue
+					if not _fb.has(c): _fb[c] = PackedFloat32Array()
+					_fb[c].append_array(t)
+## GEBAUTE MITTE: Die Fahrbahn ist in Kurven rund gebaut, die Rohpunkte der Karte liegen dort bis 8 m daneben (data/strassen_linie.json aus tools/bake_linie.py). Ohne sie fuhr die Streife im Adlerweg, Uhuweg, Falkenweg ... durch die Zaeune
+static var _bogen := {}                        ## (kleiner Knoten << 24) | grosser -> Punkte dazwischen
+static func _boegen() -> void:
+	var roh: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/strassen_linie.json")) if FileAccess.file_exists("res://data/strassen_linie.json") else {}
+	for k: String in roh if roh is Dictionary else {}:
+		var z: Array = roh[k]; var l := PackedVector2Array(); for i in range(0, z.size() - 1, 2): l.append(Vector2(z[i], z[i + 1]))
+		_bogen[(int(k.get_slice(",", 0)) << 24) | int(k.get_slice(",", 1))] = l
+## Strassenstueck von Knoten a nach b, beide Enden dabei
+static func stueck(a: int, b: int) -> PackedVector2Array:
+	var o := PackedVector2Array([Geo.node_pos(a)]); var z: PackedVector2Array = _bogen.get((mini(a, b) << 24) | maxi(a, b), PackedVector2Array())
+	if a > b and not z.is_empty(): z = z.duplicate(); z.reverse()
+	o.append_array(z); o.append(Geo.node_pos(b)); return o
+## Naechster Punkt auf dem Stueck a -> b: [Punkt, Richtung (nicht normiert), Anteil 0..1]
+static func _auf(a: int, b: int, p: Vector2) -> Array:
+	var pa := Geo.node_pos(a); var pb := Geo.node_pos(b)
+	if not _bogen.has((mini(a, b) << 24) | maxi(a, b)):
+		var d := pb - pa; var t := clampf((p - pa).dot(d) / maxf(d.length_squared(), 0.0001), 0.0, 1.0); return [pa + d * t, d, t]
+	var l := stueck(a, b); var best := INF; var o := [pa, pb - pa, 0.0]; var weg_ := 0.0; var ganz := 0.0; var wo := 0.0
+	for i in l.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, l[i], l[i + 1]); var e := q.distance_squared_to(p); var s := l[i].distance_to(l[i + 1])
+		if e < best: best = e; o[0] = q; o[1] = l[i + 1] - l[i]; wo = ganz + l[i].distance_to(q)
+		ganz += s
+	o[2] = wo / maxf(ganz, 0.01); return o
 var hin := Vector2.ZERO                        ## von dort nach drueben: naechster Punkt auf der Strassenmitte (nach rand())
 ## Meter neben der Fahrbahn (negativ = drauf). 9 = weit und breit keine Strasse. An Einmuendungen ist die Ecke rund ausgebaut: Asphalt ohne Bordstein zaehlt dort mit
 func rand(q: Vector2) -> float:
@@ -153,6 +180,9 @@ func _ecke(q: Vector2) -> bool:
 	for y in range(-1, 2): for x in range(-1, 2): for p: Vector2 in _ecken.get(c + Vector2i(x, y), []): if p.distance_squared_to(q) < 144.0: return true
 	return false
 
+## Zu schmal zum Wenden?
+const WENDEN_AB := 4.8
+func eng(a: int, b: int) -> bool: return float(strasse(a, b).get("w", 5.0)) < WENDEN_AB
 func strasse(a: int, b: int) -> Dictionary: var i := int(_kante.get((a << 24) | b, -1)); return Geo.map.roads[i] if i >= 0 else {}
 func innerorts(p: Vector2) -> bool:
 	var c := Vector2i((p / 64.0).floor()); var n := 0
@@ -209,14 +239,14 @@ func lage(p: Vector2, ri: Vector2, jagd := true, weit := 14.0, vorige := -1) -> 
 		for i in range(0, cell.size(), 2):
 			var r: Dictionary = Geo.map.roads[cell[i]]; var na := int(r.p[cell[i + 1]]); var nb := int(r.p[cell[i + 1] + 1])
 			if na == nb or int(_kante.get((na << 24) | nb, -1)) != cell[i] or not a.has_point(na) or not a.has_point(nb) or not (a.are_points_connected(na, nb, false) or a.are_points_connected(nb, na, false)): continue
-			var pa := Geo.node_pos(na); var ab := Geo.node_pos(nb) - pa; var l := ab.length()
+			var lo := _auf(na, nb, p); var ab: Vector2 = lo[1]; var l := ab.length()
 			if l < 0.05: continue
-			var t := clampf((p - pa).dot(ab) / (l * l), 0.0, 1.0); var d := p.distance_to(pa + ab * t); var dot := ab.dot(ri) / l
+			var t: float = lo[2]; var d := p.distance_to(lo[0]); var dot := ab.dot(ri) / l
 			if d > weit: continue
 			var w := maxf(0.0, d - float(r.w) * 0.5) + d * 0.12 + (1.0 - absf(dot)) * 1.6 - (1.2 if cell[i] == vorige else 0.0)
 			var vor := dot >= 0.0
 			if not a.are_points_connected(na if vor else nb, nb if vor else na, false): vor = not vor; w += 1.5
-			if w < bw: bw = w; best = {a = na if vor else nb, b = nb if vor else na, t = t if vor else 1.0 - t, d = d, road = cell[i], pos = pa + ab * t, dir = (ab if vor else -ab) / l, w = float(r.w)}
+			if w < bw: bw = w; best = {a = na if vor else nb, b = nb if vor else na, t = t if vor else 1.0 - t, d = d, road = cell[i], pos = lo[0], dir = (ab if vor else -ab) / l, w = float(r.w)}
 	return best
 
 # ================================================================ Fahrlinie
@@ -226,17 +256,20 @@ static func _rechts(r: Dictionary) -> float:
 	return maxf(0.0, minf(w * 0.25 if w < 9.0 else w * 0.5 - 1.9, w * 0.5 - 1.12))
 
 func linie(ids: PackedInt64Array, jagd := false) -> Linie:
-	var l := Linie.new(); var q: Array[Vector2] = []; var n: Array[int] = []        # Ortsfolge ohne Doppelpunkte
+	var l := Linie.new(); var kn: Array[Vector2] = []; var n: Array[int] = []        # Ortsfolge ohne Doppelpunkte
 	for i in ids.size():
 		var p := Geo.node_pos(ids[i])
-		if q.size() and q[-1].distance_to(p) < 0.12: continue
-		q.append(p); n.append(ids[i])
-	if q.size() < 2: return l
-	var m := q.size(); var d: Array[Vector2] = []; var o: Array[float] = []; var st: Array[Dictionary] = []
-	for i in m - 1:
-		d.append((q[i + 1] - q[i]).normalized()); var r := strasse(n[i], n[i + 1])
+		if kn.size() and kn[-1].distance_to(p) < 0.12: continue
+		kn.append(p); n.append(ids[i])
+	if kn.size() < 2: return l
+	var mk := kn.size(); var st: Array[Dictionary] = []; var q: Array[Vector2] = [kn[0]]; var von := PackedInt32Array()      # q = gebaute Mitte mit allen Bogenpunkten, von = zu welchem Stueck (Knotenpaar) sie gehoert
+	for i in mk - 1:
+		var r := strasse(n[i], n[i + 1])
 		if r.is_empty() and i > 0: r = st[i - 1]
-		st.append(r); o.append(_rechts(r))
+		st.append(r); var x := stueck(n[i], n[i + 1])
+		for j in range(1, x.size()): if x[j].distance_to(q[-1]) > 0.3 or j == x.size() - 1 and x[j].distance_to(q[-1]) > 0.02: q.append(x[j]); von.append(i)
+	var m := q.size(); var d: Array[Vector2] = []; var o: Array[float] = []
+	for i in m - 1: d.append((q[i + 1] - q[i]).normalized()); o.append(_rechts(st[von[i]]))
 	# versetzte Eckpunkte (Schnitt der versetzten Geraden)
 	var e: Array[Vector2] = []
 	for i in m:
@@ -249,9 +282,9 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 	var p := PackedVector2Array(); var id := PackedInt32Array(); var rest := 0.0
 	for i in m - 1:
 		var s := e[i].distance_to(e[i + 1]); var t := rest
-		while t < s: p.append(e[i].lerp(e[i + 1], t / s)); id.append(i); t += 1.0
+		while t < s: p.append(e[i].lerp(e[i + 1], t / s)); id.append(von[i]); t += 1.0
 		rest = t - s
-	p.append(e[m - 1]); id.append(m - 2)
+	p.append(e[m - 1]); id.append(mk - 2)
 	if p.size() < 4: return l
 	# Ecken runden (1 2 1), Enden bleiben fest; enge Ecken bekommen mehr, bis ein Auto herumkommt
 	var z := p.size()
@@ -288,14 +321,15 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 		for _r in 2:
 			var vor := p[0]
 			for i in range(1, z - 1): var x := p[i]; p[i] = (vor + x * 2.0 + p[i + 1]) * 0.25; vor = x
+	_auf_fahrbahn(p, nah)
 	var v := PackedFloat32Array(); var k := PackedFloat32Array(); var br := PackedFloat32Array(); v.resize(z); k.resize(z); br.resize(z)
-	var lim := PackedFloat32Array(); for i in m - 1: lim.append(limit(st[i], q[i]) if not st[i].is_empty() else 30.0)
+	var lim := PackedFloat32Array(); for i in mk - 1: lim.append(limit(st[i], kn[i]) if not st[i].is_empty() else 30.0)
 	for i in z:
 		var li := lim[id[i]]; v[i] = (li if li > 0.0 else 120.0) / 3.6; br[i] = float(st[id[i]].get("w", 5.0)) * 0.5
 		var a := p[maxi(0, i - 3)]; var b := p[mini(z - 1, i + 3)]; var u := p[i] - a; var w := b - p[i]
 		k[i] = absf(u.angle_to(w)) / maxf(1.0, (u.length() + w.length()) * 0.5) if u.length_squared() > 0.01 and w.length_squared() > 0.01 else 0.0
 	# Haltepunkte an Kreuzungen
-	if not jagd: for i in range(1, m - 1):
+	if not jagd: for i in range(1, mk - 1):
 		var nb: PackedInt64Array = _grad.get(n[i], PackedInt64Array())
 		if nb.size() < 3: continue
 		var rein := int(RANG.get(str(st[i - 1].get("k", "")), 1)); var hoch := 0; var quer := false
@@ -311,9 +345,28 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 		var am := id.find(i); if am < 0: continue
 		var quer_b := 3.0; for c in nb: if c != n[i - 1]: quer_b = maxf(quer_b, float(strasse(n[i], c).get("w", 5.0)) * 0.5)
 		l.halt.append([maxi(1, am - int(quer_b + 1.5)), art, n[i]])
-	var tj := PackedFloat32Array(); for i in m - 1: tj.append(jagdtempo(st[i]))
+	var tj := PackedFloat32Array(); for i in mk - 1: tj.append(jagdtempo(st[i]))
 	var vj := PackedFloat32Array(); vj.resize(z); for i in z: vj[i] = tj[id[i]]
 	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; l.vj = vj; return l
+
+## Beim Runden und an Engstellen rutscht die Linie leicht ueber den Bordstein: dorthin zurueck, wo alle vier Raeder Fahrbahn haben
+func _auf_fahrbahn(p: PackedVector2Array, alle: bool) -> void:
+	var z := p.size(); var wo := PackedInt32Array()
+	for i in range(3, z - 3):
+		if alle or absf((p[i] - p[i - 3]).angle_to(p[i + 3] - p[i])) > 0.06:
+			for x in range(maxi(2, i - 3), mini(z - 2, i + 4)): if wo.is_empty() or wo[-1] < x: wo.append(x)
+	for _r in 3:
+		var schub := PackedVector2Array(); schub.resize(z); var da := false
+		for i in wo:
+			var r := (p[mini(z - 1, i + 2)] - p[maxi(0, i - 2)]).normalized(); var n := Vector2(-r.y, r.x) * 0.95; var su := Vector2.ZERO
+			for x: Vector2 in [r * 1.4 + n, r * 1.4 - n, r * -1.4 + n, r * -1.4 - n]:
+				var e := rand(p[i] + x); if e > 0.0 and e < 6.0 and e > su.length(): su = (hin - p[i] - x).normalized() * (e + 0.06)
+			if su != Vector2.ZERO: schub[i] = su; da = true
+		if not da: return
+		for _q in 3:
+			var vor := schub[0]
+			for i in range(1, z - 1): var x := schub[i]; schub[i] = (vor + x * 2.0 + schub[i + 1]) * .25 if x.length_squared() < .0004 else x * .84 + (vor + schub[i + 1]) * .08; vor = x
+		for i in range(1, z - 1): p[i] += schub[i]
 
 ## So schnell faehrt ein Kombi mit Blaulicht hier hoechstens (dazu kommen Kurven und das Hoechsttempo der Haerte)
 static func jagdtempo(r: Dictionary) -> float:
@@ -342,9 +395,9 @@ func kontext(p: Vector2, ri: Vector2) -> Dictionary:
 	for z in range(c0.y, c1.y + 1): for x in range(c0.x, c1.x + 1):
 		var cell: PackedInt32Array = Geo._grid.get(Vector2i(x, z), PackedInt32Array())
 		for i in range(0, cell.size(), 2):
-			var r: Dictionary = Geo.map.roads[cell[i]]; var a := Geo.node_pos(int(r.p[cell[i + 1]])); var b := Geo.node_pos(int(r.p[cell[i + 1] + 1])); var ab := b - a; var l2 := ab.length_squared()
-			if l2 < 0.003: continue
-			var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0); var q := a + ab * t; var d := p.distance_to(q); var k := str(r.k); var ex := d - float(r.w) * 0.5
+			var r: Dictionary = Geo.map.roads[cell[i]]; var lo := _auf(int(r.p[cell[i + 1]]), int(r.p[cell[i + 1] + 1]), p); var ab: Vector2 = lo[1]
+			if ab.length_squared() < 0.003: continue
+			var q: Vector2 = lo[0]; var a := q - ab * 0.5; var b := q + ab * 0.5; var d := p.distance_to(q); var k := str(r.k); var ex := d - float(r.w) * 0.5
 			if k in ["footway", "path"]:
 				if k == "footway": fuss = minf(fuss, ex)
 				continue

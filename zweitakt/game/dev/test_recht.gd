@@ -164,6 +164,12 @@ func t_katalog() -> void:
 		var ohne := str(p.slot) == "kennzeichen" and str(p.get("visual", "")) == "ohne"; var kann: bool = Z.eintragen(b)
 		if kann != (r != "nie") or Z.status(b).legal != (r != "nie" and not ohne): schlecht.append([p.id, r, Z.status(b).gruende])
 	ok("alle %d Teile einzeln geprüft" % n, schlecht.is_empty(), schlecht if not schlecht.is_empty() else arten)
+	# Die Ninja als Startmoped: großes Schild ab Werk. Ohne Endtopf und ohne Blinker ist sie nicht erlaubt, aber nie wegen "mehr als 50 cm³" oder "zu schnell"
+	neu(500); G._startmoped("ninja", false); var nj: Dictionary = Z.status("ninja"); var gr := " ".join(nj.gruende)
+	ok("Ninja am Start: großes Kennzeichen, angemeldet", nj.art == "gross" and nj.kennzeichen != "" and nj.tage > 0, nj.kennzeichen)
+	ok("Ninja ohne Topf und Blinker: nicht erlaubt", not nj.legal and "Ohne Endtopf" in gr and "Blinker" in gr, nj.gruende); ok("Ninja: nie wegen 50 cm³ oder Tempo", not "cm³" in gr and not "km/h" in gr and not "Zu s" in gr, nj.gruende)
+	for q: Array in [["auspuff", "ni_aus_stock"], ["blinker", "bli_stock"], ["spiegel", "ni_spi_stock"]]: G.state.bikes.ninja.parts[q[0]] = q[1]
+	ok("Ninja mit Originalteilen: erlaubt", Z.status("ninja").legal, Z.status("ninja").gruende)
 
 func t_abmelden() -> void:
 	Z.abmelden("s51"); var s: Dictionary = Z.status("s51"); ok("abgemeldet", s.art == "keine" and not s.legal and G.config().kennzeichen.text == "" and G.state.money == 150); Z.abmelden("s51"); Z.abmelden("gibtsnicht")

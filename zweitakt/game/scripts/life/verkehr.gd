@@ -183,6 +183,7 @@ func _verlaengern(w: Wagen) -> void:
 			var z := netz.nach[c]
 			if not netz.gut[z]: continue
 			var k := str(netz.teile[z].k); var g: float = {motorway = 1.0, motorway_link = .22, secondary = 1.0, tertiary = .7, residential = .34, living_street = .05, service = .12}.get(k, .1); var x := absf(netz.winkel[c])
+			if k == "residential" and vonk in ["secondary", "tertiary"]: g = .26                      # von der Hauptstrasse biegt nur selten einer ins Wohngebiet ab
 			if vonk == "motorway" and k == "motorway_link": g = .6
 			if vonk == "motorway" and k == "motorway" and int(netz.teile[z].ns) > int(netz.teile[t].ns) and int(netz.teile[z].li) == 0: g *= .07      # Ausfaedelspur nur, wer abfahren will
 			if vonk != "motorway" and k == "motorway_link": g = .5
@@ -1180,6 +1181,7 @@ var _bus_pause := 0.0
 func _setzen(l: PackedInt32Array) -> bool:
 	if l.is_empty(): return false
 	var i := l[_rng.randi() % l.size()]; var t := _st_teil[i]
+	var i2 := l[_rng.randi() % l.size()]; if _st_zahl[i2] > _st_zahl[i] and _rng.randf() > _st_zahl[i] / _st_zahl[i2]: i = i2; t = _st_teil[i]      # wo mehr faehrt, kommt auch eher einer dazu (Hofzufahrten und Gassen fast nie)
 	if netz.l[t] < 14.0: return false
 	var s := clampf(_st_s[i] + _rng.randf_range(-20.0, 20.0), 5.0, netz.l[t] - 5.0); var q := netz.ort(t, s); var v0 := _anlauf(t, s)
 	if v0 < 3.5 or q.distance_to(kamera) < (45.0 if _erst else R_SETZ) or not _platz(t, s, 22.0) or not _erst and (_sichtbar(q) or _sichtbar(netz.ort(t, minf(s + 14.0, netz.l[t])))): return false      # auch die Stelle, an der er gleich ist: sonst springt er hinter einer Hausecke hervor

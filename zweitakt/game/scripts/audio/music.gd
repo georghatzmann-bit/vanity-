@@ -1,26 +1,36 @@
 extends Node
-## Musik und Radio. Vier eigene Stuecke (tools/synth_audio_musik.py). Laeuft von selbst: Menue -> Fahrt -> Werkstatt.
+## Musik und Radio. Echte Stuecke von echten Musikern (CC BY, Liste in docs/QUELLEN.md, gebaut mit tools/klang_musik.py). Laeuft von selbst: Menue -> Fahrt -> Werkstatt, bei einer Verfolgung Spannung.
+##   Jeder Sender hat mehrere Stuecke, am Ende eines Stuecks kommt das naechste. Nach der Verfolgung laeuft das Radio dort weiter, wo es war
 ##   set_mode("menue"|"fahrt"|"werkstatt"|"aus"), next_station(), station_name(), duck(db, sekunden), set_intensity(0..1) (ohne Aufruf: aus dem Fahrzustand)
 ##   Taste "musik" (K) schaltet stumm, ueberall: Ladeschirm, Menue, Fahrt, Pause. Taste "radio" (B) wechselt den Sender. radio(false) = Radio aus
 signal station_changed(name: String)
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const TRACKS := {
-	menue = {file = "menue", title = "Nachtschicht am Schlossberg", db = 0.0}, phonk = {file = "phonk", title = "Achtnullacht am Kreisel", db = 0.0},
-	hardtek = {file = "hardtek", title = "Resonanzbereich", db = -0.5}, werkstatt = {file = "werkstatt", title = "Öl an den Fingern", db = 0.5},
+	gitarre_1 = {file = "gitarre_1", title = "Green Daze", von = "Audionautix"}, gitarre_2 = {file = "gitarre_2", title = "Periscope", von = "Audionautix"}, gitarre_3 = {file = "gitarre_3", title = "What's It To Ya Punk", von = "Audionautix"},
+	beats_1 = {file = "beats_1", title = "Night Owl", von = "Broke For Free"}, beats_2 = {file = "beats_2", title = "Day Bird", von = "Broke For Free"},
+	elektro_1 = {file = "elektro_1", title = "Blueshift", von = "Airglow"}, elektro_2 = {file = "elektro_2", title = "Memory Bank", von = "Airglow"},
+	werkstatt_1 = {file = "werkstatt_1", title = "Funky Junky", von = "Jason Shaw"}, werkstatt_2 = {file = "werkstatt_2", title = "Acoustic Blues", von = "Jason Shaw"},
+	menue_1 = {file = "menue_1", title = "Running Waters", von = "Jason Shaw"}, menue_2 = {file = "menue_2", title = "Autumn Sunset", von = "Jason Shaw"},
+	jagd_1 = {file = "jagd_1", title = "Fight Scene", von = "Audionautix"}, jagd_2 = {file = "jagd_2", title = "Line Of Fire", von = "Audionautix"},
 }
-const STATIONS := [["Automatik", []], ["Kessel-Phonk FM", ["phonk"]], ["Radio Reso 150", ["hardtek"]], ["Nachtfahrt", ["menue"]], ["Werkstattradio", ["werkstatt"]], ["Radio aus", ["-"]]]
+const MENUE := ["menue_1", "menue_2"]; const WERKSTATT := ["werkstatt_1", "werkstatt_2"]; const JAGD := ["jagd_1", "jagd_2"]
+const FAHRT := ["gitarre_1", "beats_1", "elektro_1", "gitarre_2", "beats_2", "gitarre_3", "elektro_2"]                    ## Automatik beim Fahren: alles gemischt
+const STATIONS := [["Automatik", []], ["Radio Vollgas", ["gitarre_1", "gitarre_2", "gitarre_3"]], ["Kreisel Beats", ["beats_1", "beats_2"]], ["Reso Elektro", ["elektro_1", "elektro_2"]], ["Werkstattradio", WERKSTATT], ["Radio aus", ["-"]]]
 const AUS := 5                             ## Index von "Radio aus"
+const ENDE := 1.1                          ## so viele Sekunden vor dem Ende eines Stuecks kommt das naechste
+const JAGD_NACH := 7.0                     ## so lange klingt die Spannung nach, wenn die Polizei weg ist
 const FAHRT_DB := -2.0                     ## beim Fahren noch etwas zurueck: der Motor fuehrt
 var mode := "menue"; var station := 0; var current := ""
 var intensity := 0.0
 var _p: Array[AudioStreamPlayer] = []; var _a := 0; var _fade := [0.0, 0.0]; var _want := [0.0, 0.0]; var _fspeed := 1.2
-var _manual := -1.0; var _duck := 0.0; var _duck_t := 0.0; var _duck_db := 0.0; var _bus := -1; var _cut := 20500.0; var _drive_i := 0; var _played := 0.0; var _crash_t := 0.0; var _garage := false
+var _manual := -1.0; var _duck := 0.0; var _duck_t := 0.0; var _duck_db := 0.0; var _bus := -1; var _cut := 20500.0; var _played := 0.0; var _crash_t := 0.0; var _garage := false
+var _dran := {}; var _stelle := {}; var _stufe := 0; var _jagd_t := 0.0      ## Liste -> Nummer des Stuecks; Stueck -> Sekunde, an der es unterbrochen wurde; Fahndungsstufe
 var _klar := 0; var _schild: CanvasLayer; var _schild_t := 0.0                ## Hoerprobe bis (ms); kleine Anzeige "Musik aus"
 
 func _ready() -> void:
-	name = "music"; process_mode = Node.PROCESS_MODE_ALWAYS; add_to_group("music"); _bus = AudioServer.get_bus_index("Musik"); station = clampi(int(Game.settings.get("radio", 0)), 0, STATIONS.size() - 1); _drive_i = randi() % 2
+	name = "music"; process_mode = Node.PROCESS_MODE_ALWAYS; add_to_group("music"); _bus = AudioServer.get_bus_index("Musik"); station = clampi(int(Game.settings.get("radio", 0)), 0, STATIONS.size() - 1);
 	for i in 2: var p := AudioStreamPlayer.new(); p.bus = &"Musik" if _bus >= 0 else &"Master"; p.volume_db = -80.0; add_child(p); _p.append(p)
-	Events.say.connect(func(_w, _t, s): duck(-7.0, float(s) + .3)); Events.crash.connect(func(i, _p): _crash_t = clampf(float(i) * .12, .3, 1.6))
+	Events.say.connect(func(_w, _t, s): duck(-7.0, float(s) + .3)); Events.crash.connect(func(i, _p): _crash_t = clampf(float(i) * .12, .3, 1.6)); Events.wanted_changed.connect(func(n: int): _stufe = n)
 	Events.toast.connect(func(_a1, _b, k): if k == "epic": duck(-5.0, 1.6)); Events.mission_ended.connect(func(_d, _ok): duck(-6.0, 2.0))
 	Events.zone_entered.connect(func(id: String, _d): _garage = _garage or "werkstatt" in id or "garage" in id); Events.zone_left.connect(func(id: String): if "werkstatt" in id or "garage" in id: _garage = false)
 
@@ -29,12 +39,15 @@ func set_mode(m: String) -> void: mode = m
 func set_garage(on: bool) -> void: _garage = on
 func station_name() -> String: return STATIONS[station][0]
 func title() -> String: return TRACKS[current].title if TRACKS.has(current) else ""
+func von() -> String: return TRACKS[current].von if TRACKS.has(current) else ""
+## Eine Polizeijagd laeuft (Stufe 1 ist nur das Anhalten)
+func verfolgt() -> bool: return _jagd_t > 0.0
 func set_intensity(x: float) -> void: _manual = x                          ## -1 = wieder automatisch
 func duck(db: float, secs: float) -> void: _duck_db = minf(db, _duck_db) if _duck_t > 0.0 else db; _duck_t = maxf(_duck_t, secs)
 
 func next_station(d := 1) -> String:
 	station = posmod(station + d, STATIONS.size()); waehle(station); var n := station_name()
-	Events.toast.emit(n, title() if title() != "" else "Stille. Nur dein Zweitakter.", "info"); return n
+	Events.toast.emit(n, "%s von %s" % [title(), von()] if title() != "" else "Stille. Nur dein Zweitakter.", "info"); return n
 
 func radio_an() -> bool: return station != AUS
 ## Radio an oder aus. Merkt sich den Sender, der vorher lief
@@ -74,38 +87,51 @@ func _schild_lauf(dt: float) -> void:
 	if not laedt: _schild_t -= dt
 	(_schild.get_child(0) as Control).modulate.a = clampf(_schild_t / .3, 0.0, .6 if laedt and _schild_t < .5 else 1.0); if _schild_t <= 0.0: _schild.queue_free(); _schild = null
 
-func _pick() -> String:
-	if mode == "aus": return "-"
-	if Game.in_menu or mode == "menue" and Game.player == null: return "menue"
+## Die Stuecke, die gerade passen. ["-"] = Stille
+func _liste() -> Array:
+	if mode == "aus": return ["-"]
+	if Game.in_menu or mode == "menue" and Game.player == null: return MENUE
+	if not radio_an(): return ["-"]
+	if verfolgt(): return JAGD
 	var l: Array = STATIONS[station][1]
-	if not l.is_empty(): return l[0]
-	if _garage or mode == "werkstatt": return "werkstatt"
-	return ["phonk", "hardtek"][_drive_i % 2]
+	if not l.is_empty(): return l
+	return WERKSTATT if _garage or mode == "werkstatt" else FAHRT
+## Sekunden, bis das laufende Stueck zu Ende ist
+func _rest() -> float:
+	var p := _p[_a]
+	if p.stream == null or not TRACKS.has(current): return 99.0
+	if p.playing: return p.stream.get_length() - p.get_playback_position()
+	return 0.0 if _played > .5 else 99.0
 
 func _update_track(fast := false) -> void:
-	var t := _pick()
-	if t == current: return
-	current = t; _played = 0.0; _fspeed = 2.5 if fast else .8; _want[_a] = 0.0
+	var l := _liste(); var weiter := l.has(current) and _rest() < ENDE
+	if l.has(current) and not weiter: return
+	var k := str(l[0]); if not _dran.has(k): _dran[k] = randi() % l.size()                                         # nicht jedes Mal dasselbe Stueck zuerst
+	if weiter: _dran[k] = l.find(current) + 1; _stelle.erase(current)
+	elif current in JAGD: _dran[str(JAGD[0])] = JAGD.find(current) + 1                                              # die naechste Verfolgung faengt mit dem anderen Stueck an
+	elif _p[_a].playing and TRACKS.has(current) and _rest() > 20.0: _stelle[current] = _p[_a].get_playback_position()        # unterbrochen: spaeter hier weiter
+	var t := str(l[int(_dran[k]) % l.size()]); current = t; _played = 0.0; _fspeed = 2.5 if fast or t in JAGD else .8; _want[_a] = 0.0
 	if t == "-": return
 	_a = 1 - _a; var f := "res://assets/audio/musik/%s.ogg" % TRACKS[t].file; var p := _p[_a]
-	if not ResourceLoader.exists(f): return
-	var s := load(f); if s is AudioStreamOggVorbis: s.loop = true
-	p.stream = s; p.volume_db = -66.0; p.play(); _want[_a] = 1.0; _fade[_a] = 0.0
+	if not ResourceLoader.exists(f): p.stop(); p.stream = null; return
+	var s := load(f); if s is AudioStreamOggVorbis: s.loop = false
+	p.stream = s; p.volume_db = -66.0; p.play(float(_stelle.get(t, 0.0))); _stelle.erase(t); _want[_a] = 1.0; _fade[_a] = 0.0
 
 func _process(dt: float) -> void:
 	var ts := maxf(Engine.time_scale, .05); dt = minf(dt / ts, .1)
 	if mode == "menue" and not Game.in_menu and is_instance_valid(Game.player): mode = "fahrt"
 	elif Game.in_menu and mode != "aus": mode = "menue"; _garage = false
+	if Game.in_menu: _stufe = 0; _jagd_t = 0.0
+	else: _jagd_t = JAGD_NACH if _stufe >= 2 else maxf(_jagd_t - dt, 0.0)
 	_update_track(); _played += dt; _schild_lauf(dt); var klar := Time.get_ticks_msec() < _klar
-	if station == 0 and mode == "fahrt" and _played > 250.0 and intensity < .5: _drive_i += 1         # nach zwei Durchlaeufen das andere Stueck
 	for i in 2:
 		_fade[i] = move_toward(_fade[i], _want[i], dt * _fspeed)
 		if _p[i].playing:
 			if _fade[i] <= .001 and _want[i] == 0.0: _p[i].stop()
-			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)) + float(TRACKS[current].db if i == _a and TRACKS.has(current) else 0.0))
+			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)))
 	# Intensitaet: im Stand gedaempft im Hintergrund, bei Tempo, Wheelie und Verfolgung offen
 	var x := 1.0
-	if mode == "fahrt" and current != "werkstatt" and is_instance_valid(Game.player):
+	if mode == "fahrt" and not current in WERKSTATT and not current in JAGD and is_instance_valid(Game.player):
 		var st: Variant = Game.player.get("st")
 		x = _manual if _manual >= 0.0 else 1.0
 		if _manual < 0.0 and st: x = clampf(.12 + absf(st.speed) / 17.0 + float(st.load) * .25 + (.5 if st.wheelie or st.airborne else 0.0), 0.0, 1.0)

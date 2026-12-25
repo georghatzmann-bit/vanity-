@@ -126,7 +126,7 @@ func _aufgabe(dt: float, p: Node3D, hier: Vector2) -> void:
 			if st.wheelie and str(st.get("wheelie_art")) == "kupplung": _kupp = true
 			_wh_zu = 0.0 if st.wheelie else _wh_zu + dt
 			if _wh_zu > .25: _kupp = false; _live = 0.0
-			if wert >= float(d.ziel): _aus(true, ("%d Wheelies ohne einen Tropfen Benzin." if st.get("elektro") == true else "%d Kupplungs-Wheelies. Die Kupplung riecht ein bisschen.") % int(wert), 0, t)
+			if wert >= float(d.ziel): _aus(true, ("%d Wheelies ohne einen Tropfen Benzin." if st.get("elektro") == true else "%d Wheelies am Stück. Die Kupplung riecht ein bisschen.") % int(wert), 0, t)
 		"ziel_wheelie":
 			_wh_seit = 0.0 if st.wheelie else _wh_seit + dt
 			if st.wheelie: _wh_letzt = _live
@@ -223,7 +223,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 		hud.zeit_rest = maxf(0.0, rest)
 		match str(d.art):
 			"wheelie": hud.hinweis = "Bester Wheelie: %d von %d m" % [int(wert), int(d.ziel)]
-			"kupplung": hud.hinweis = "%s halten, Gas geben, loslassen: %d von %d" % [m.taste("kupplung"), int(wert), int(d.ziel)]
+			"kupplung": hud.hinweis = ("%s antippen, dann Gas halten: %d von %d" if Game.wheelie_antippen() else "%s halten, Gas geben, loslassen: %d von %d") % [m.taste("kupplung"), int(wert), int(d.ziel)]
 			"ziel_wheelie": hud.hinweis = "Beim Zieltor %d m auf dem Hinterrad" % int(d.ziel) + (": %d m" % int(_live) if _live > 0.0 else "")
 			"stunt": hud.hinweis = _trick_text("%d von %d Punkten" % [int(wert), int(d.ziel)], p.st)
 			"mix": hud.hinweis = _trick_text("%d von %d verschiedenen Tricks" % [_arten.size(), int(d.ziel)], p.st)
@@ -245,7 +245,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 func _trick_text(stand: String, st: RefCounted) -> String:
 	if fmod(t, 9.0) < 3.0: return stand
 	var ku: String = m.taste("kupplung"); var l := [["stoppie", "Stoppie: schnell, dann %s und %s" % [ku, m.taste("bremse")]], ["drift", "Drift: ab 40 km/h %s halten und lenken" % m.taste("handbremse")]]
-	if float(m.kann().hebt) >= .30: l.append(["wheelie", ("Wheelie: %s antippen, dann Gas" if st.get("elektro") == true else "Wheelie: %s halten, Gas, loslassen") % ku])
+	if float(m.kann().hebt) >= .30: l.append(["wheelie", ("Wheelie: %s antippen, dann Gas" if Game.wheelie_antippen() else "Wheelie: %s halten, Gas, loslassen") % ku])
 	l.append(["nearmiss", "Knapp an einem Auto vorbei zählt auch"]); var offen: Array = l.filter(func(x: Array) -> bool: return d.art == "stunt" or not _arten.has(x[0]))
 	return str(offen[int(t / 9.0) % offen.size()][1]) if offen.size() else stand
 func _such_text() -> String: return "Fahr zur Streife und hup sie an (%s)" % m.taste("hupe")

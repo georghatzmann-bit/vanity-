@@ -232,7 +232,7 @@ class RadioZeile extends Zeile:
 	func _enter_tree() -> void: add_to_group("zt_ton"); ton_neu()
 	func ton_neu() -> void:
 		var m := get_tree().get_first_node_in_group("music"); if m == null: return
-		wert = m.radio_an(); hilfe = "Läuft: " + m.station_name() + (", „%s“" % m.title() if m.title() != "" and not Game.in_menu else "") if wert else "Aus. Du hörst nur deinen Motor und den Ort."; queue_redraw()
+		wert = m.radio_an(); hilfe = "Läuft: " + m.station_name() + (", „%s“ von %s" % [m.title(), m.von()] if m.title() != "" and not Game.in_menu else "") if wert else "Aus. Du hörst nur deinen Motor und den Ort."; queue_redraw()
 
 ## Eine von mehreren grossen Karten waehlen (Fahrhilfe). Titel, ein Satz, Haken bei der gewaehlten. gesperrt: Werte, die gerade nicht gehen
 class Karte extends Druck:
