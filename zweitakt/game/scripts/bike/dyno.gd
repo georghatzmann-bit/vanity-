@@ -105,15 +105,19 @@ static func stats(cfg: Dictionary) -> Dictionary:
 
 ## Wie viel fehlt zum Wheelie? Zugkraft im 1. Gang gegen das, was das Vorderrad ganz ohne Hilfe hebt (1 = Gas reicht). Gleiche Rechnung und gleiche Grenzen wie die Fahrphysik (engine.gd hebt, zurueck).
 static func hebt(cfg: Dictionary) -> float: return _hebt(Motor.params(cfg))[0]
+## Dasselbe fuer Missionen, Wetten und Auftraege: Der Roller hat keine Kupplung zum Schnalzen, mit "fast genug" macht er nur einen Hopser
+static func wh_kraft(cfg: Dictionary) -> float:
+	var p := Motor.params(cfg); var y := _hebt(p); return y[0] if p.antrieb != "vario" else (maxf(y[0], 0.8) if y[1] >= HAELT_V else minf(y[0], HAELT - 0.01))
 static func _hebt(p: Dictionary) -> Array:                            ## [aufrecht, zurueckgelehnt]
 	var nm := 0.0; var n := 0.0; var m := float(p.masse) + FAHRER
 	while n <= float(p.n_max): nm = maxf(nm, Motor.full(p, n)); n += 100.0
+	if p.antrieb == "vario": nm = Vario.nm_los(p)                  # die Gewichte halten die Drehzahl: nur was dort anliegt, zieht
 	var s := _schwerpunkt(p, m); var z := float(p.radstand) * 0.5 - s.y
 	var x := Motor.hebt(p, nm, float(p.gaenge[0]) * float(p.end), m, s.x, z); return [x, x * Motor.zurueck(p, m, z)]
 static func _schwerpunkt(p: Dictionary, m: float) -> Vector2: return Vector2(float(p.masse) * float(p.sp_hoehe) + FAHRER * float(p.fahrer_hoehe), float(p.masse) * float(p.sp_hinten) + FAHRER * float(p.fahrer_hinten)) / m      ## Hoehe, Abstand vor der Hinterachse
 const HOPSER := 0.30                       ## darunter ruehrt sich vorn nichts
 const HOPSER_V := 0.50                     ## Roller: ohne Kupplungshebel fehlt der harte Schlag, darum braucht er mehr eigene Kraft
-const HAELT_V := 0.80
+const HAELT_V := 1.10                      ## Roller, zurueckgelehnt gerechnet: ab hier kommt er aus jedem Tempo hoch und bleibt oben (gemessen: 1,07 nur ein Hopser, 1,12 geht immer)
 const HAELT := 0.55                        ## ab hier bleibt es nach dem Kupplungs-Schnalzen oben
 static func _allein(p: Dictionary) -> float: return Motor.GAS_REICHT if p.antrieb == "elektro" else Motor.GAS_ALLEIN      ## ab hier kommt es nur mit Gas hoch
 static func wheelie_stufe(cfg: Dictionary) -> int: var p := Motor.params(cfg); var x := _hebt(p); return 2 if x[0] >= _allein(p) else (1 if x[1] >= Motor.GAS_REICHT else 0)
@@ -122,14 +126,14 @@ static func wheelie_art(cfg: Dictionary) -> String:
 	if p.antrieb == "elektro": return "Wheelie: Shift antippen, dann Gas"
 	if float(p.schnalz) <= 0.0: return "Wheelie: gedrosselt geht keiner"
 	if p.antrieb == "vario":
-		var y: Array = _hebt(p); return "Wheelie: geht keiner" if y[0] < HOPSER_V else ("Wheelie: nur ein Hopser" if y[1] < Motor.GAS_REICHT and y[0] < HAELT_V else ("Wheelie: Shift antippen, dann Gas" if y[0] < Motor.GAS_ALLEIN else "Wheelie: Gas reicht"))
+		var y: Array = _hebt(p); return "Wheelie: geht keiner" if y[0] < HOPSER_V else ("Wheelie: nur ein Hopser" if y[1] < Motor.GAS_REICHT else ("Wheelie: Shift antippen, dann Gas" if y[0] < Motor.GAS_ALLEIN else "Wheelie: Gas reicht"))
 	var x: float = _hebt(p)[0]; return "Wheelie: geht keiner" if x < HOPSER else ("Wheelie: nur ein Hopser mit Kupplung" if x < HAELT else ("Wheelie: hält, mit Kupplung" if x < Motor.GAS_ALLEIN else "Wheelie: Gas reicht"))
 
 ## Ein kurzer Satz fuer die Werkstatt, warum es vorn (nicht) hochkommt. Rechnet mit denselben Zahlen wie die Fahrphysik: Zug gegen Gewicht und Schwerpunkt
 static func wheelie_grund(cfg: Dictionary) -> String:
 	var p := Motor.params(cfg); if float(p.schnalz) <= 0.0: return "Erst muss die Drossel raus."
 	var x: float = _hebt(p)[0]; if x >= Motor.GAS_ALLEIN: return "Genug Kraft für das Gewicht."
-	if p.antrieb == "vario": return "Zu schwer für die Kraft." if x < HAELT_V else "Nur mit Gas ist er knapp zu schwer."
+	if p.antrieb == "vario": return "Zu schwer für die Kraft." if _hebt(p)[1] < Motor.GAS_REICHT else "Nur mit Gas ist er knapp zu schwer."
 	var ziel: float = HAELT if x < HAELT else Motor.GAS_ALLEIN; var kurz := x; var c := cfg.duplicate(true); Motor.part("")
 	for id: String in Motor._index:                                    # wie weit kaeme man mit der kuerzesten Uebersetzung, die es dafuer gibt?
 		var t: Dictionary = Motor._index[id]; if not t.slot in ["ritzel", "kettenrad"] or not c.get("bike", "s51") in t.get("fits", []) or not c.get("parts", {}).has(t.slot): continue

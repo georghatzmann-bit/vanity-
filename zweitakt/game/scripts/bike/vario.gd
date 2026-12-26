@@ -16,6 +16,7 @@ var _gas_z := 0.0                    ## geglättetes Gas für den Riemen
 var _i := 2.5                        ## Riemenübersetzung jetzt
 var _ziel := 2.5
 var _n_los := 5000.0                 ## 1/min: hier steht der Motor beim Anfahren mit Vollgas (Kupplung = Motormoment)
+var _nm_los := 5.0                   ## Nm, siehe nm_los()
 var _zu := false                     ## Kupplung hat gepackt
 
 func _init() -> void: vario = true
@@ -31,6 +32,11 @@ static func n_los(q: Dictionary) -> float:
 	var n := float(q.n_ein)
 	while n < float(q.n_ein) * float(q.kup_fest) + 400.0 and traegt_nm(q, n, float(q.i_max), float(q.n_ein)) < full(q, n): n += 25.0
 	return n
+## Staerkstes Moment, das beim Losfahren wirklich anliegt: Der Motor steht zwischen Greifen der Kupplung und Haltedrehzahl. Mit zu schweren Gewichten kommt er nie an seine Kraft, dann hebt auch ein getunter nicht
+static func nm_los(q: Dictionary) -> float:
+	var n := minf(n_los(q), n_halt(q)); var bis := maxf(n_halt(q), n); var o := 0.0
+	while n <= bis: o = maxf(o, full(q, n)); n += 50.0
+	return o
 ## Vollgas bei Tempo v (m/s), eingeschwungen: Vector3(Drehzahl, Riemenübersetzung, Zug am Hinterrad in N). Für Prüfstand und Wetten
 static func lage(q: Dictionary, v: float, los := 0.0) -> Vector3:
 	var rad := v / float(q.rad_h) * 9.5492966 * float(q.achs); var i := clampf(n_halt(q) / maxf(rad, 1.0), float(q.i_min), float(q.i_max)); var n := rad * i
@@ -40,7 +46,7 @@ static func lage(q: Dictionary, v: float, los := 0.0) -> Vector3:
 
 func setup(cfg: Dictionary, params_ready := {}) -> void:
 	super.setup(cfg, params_ready)
-	gears = PackedFloat32Array([0.0, float(p.i_max) * float(p.achs)]); gear = 1; _kup = float(p.kupplung_nm); _n_los = n_los(p); ruhe()
+	gears = PackedFloat32Array([0.0, float(p.i_max) * float(p.achs)]); gear = 1; _kup = float(p.kupplung_nm); _n_los = n_los(p); _nm_los = nm_los(p); ruhe()
 
 func ruhe() -> void:
 	super.ruhe(); _gas_z = 0.0; _zu = false; gear = 1
@@ -48,6 +54,7 @@ func ruhe() -> void:
 	if gears.size() > 1: gears[1] = _i * float(p.get("achs", 12.0))
 
 func verschleiss(f: Dictionary) -> void: super.verschleiss(f); hebel_da = true      # es gibt keinen Kupplungshebel, der reißen könnte
+func nm_hebt() -> float: return _nm_los
 func hinweis() -> float: return 0.0
 ## Rollt schon (Tests, Wetten, ausgeliehen): Riemen und Motor passend zur Raddrehzahl stellen
 func rollt(rad: float) -> void:

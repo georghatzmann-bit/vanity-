@@ -41,7 +41,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless": Z.vorwaermen(Stil.wort(), 108, "WheliScrapStoDftBunkgHs"); Z.vorwaermen(Stil.liste(), 62, "0123456789,ms €")
 func _geld_neu(v: int, d: int) -> void:
 	if d == 0: _geld = v; _geld_z = 1.0; return
-	_delta = _delta + d if _delta_t > 0.0 else d; _delta_t = 1.9; _geld_t = 2.9; _geld_von = _geld; _geld_z = 0.0
+	_delta = _delta + d if _delta_t > 0.0 else d; _delta_t = 1.9; _geld_t = 2.9 if _geld_t <= 0.0 else maxf(_geld_t, 2.83); _geld_von = _geld; _geld_z = 0.0
 func neu_start(neues_spiel: bool) -> void:
 	_geld = float(Game.state.get("money", 0)); _geld_z = 1.0; _geld_t = 0.0; _delta_t = 0.0; _stufe = 0; _polizei = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); _tr_weg(); _def_seit = {}; _strasse = ""; _str_t = 0.0; tipps.neu_start(neues_spiel)
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
@@ -54,9 +54,13 @@ func setze_ziel(p: Vector2, name_ := "") -> void:
 	if is_instance_valid(Game.world) and Game.world.is_inside_tree() and (DisplayServer.get_name() != "headless" or has_meta("marken")): _marke = (load("res://scripts/jobs/marker.gd") as GDScript).make("ziel", Stil.SCHILD, name_); Game.world.add_child(_marke); _marke.global_position = Vector3(_halt.x, Strecke.hoehe(_halt), _halt.y)
 func zone_neu() -> void: _za = minf(_za, .4)
 ## Zu Fuss einmal alle Tasten auf einen Blick (fuss_schild.gd). Beim Fahren macht das tipps.gd, eine Taste nach der anderen
-func hilfe_zeigen(sek := 18.0) -> void:
+## Sie steht ueber Karte und Auftrag. Reicht eine Meldung oder ein Zettel bis dorthin, ist sie so lange weg
+var hilfe_weg := false                   ## setzt net/anzeige.gd: dort steht gerade etwas anderes
+func _hilfe_takt() -> void:
+	var h := Fuss.HILFE.size() * Fuss.Hilfe.ZEILE; _hilfe.oben = minf(size.y * .40, links_oben() - h - 14.0); _hilfe.visible = not hilfe_weg and (ui == null or ui.meldungen == null or ui.meldungen.unterkante() < _hilfe.oben - 10.0)
+func hilfe_zeigen(sek := 8.0) -> void:
 	if _hilfe: return
-	var k := Fuss.Hilfe.new(); _hilfe = k; add_child(k); Stil.herein(k, Vector2(-30, 0), .4); await get_tree().create_timer(sek).timeout; if is_instance_valid(k) and k == _hilfe: _hilfe = null; Stil.hinaus(k, Vector2(-20, 0), Stil.LANG)
+	var k := Fuss.Hilfe.new(); _hilfe = k; add_child(k); _hilfe_takt(); Stil.herein(k, Vector2(-30, 0), .4); await get_tree().create_timer(sek).timeout; if is_instance_valid(k) and k == _hilfe: _hilfe = null; Stil.hinaus(k, Vector2(-20, 0), Stil.LANG)
 
 # ------------------------------------------------------------------ Takt
 func _process(dt: float) -> void:
@@ -73,6 +77,7 @@ func _process(dt: float) -> void:
 		mini.streif = _ziel_a if Stil.ruhig else Stil.sanft(_ziel_a); if mini.visible: mini.aktualisiere(Game.ich(), dt)
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
 	elif da: tipps.takt(dt, b)
+	if is_instance_valid(_hilfe): _hilfe_takt()
 	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _tr_auf >= 0.0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or _str_a > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); if lebt or _malt: _malt = lebt; _z.queue_redraw()          # meistens ist hier nichts zu malen
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:
@@ -158,6 +163,9 @@ func _male() -> void:
 ## Geld nur, wenn es sich aendert: Summe, darunter das Schildchen mit dem Unterschied
 func _geld_malen(y: float) -> void:
 	if _geld_t <= 0.0: return
+	if _stufe > 0:                          # auf der Flucht nur das Schildchen: rechts steht dann schon genug
+		if _delta_t > 0.0 and _delta != 0: var bs := Z.schild(_z, Stil.plus(_delta).replace("-", "−"), Vector2(size.x - RAND - 11.0, y + 4.0), 48.0, Stil.SCHILD if _delta > 0 else Stil.verlust(), 2, clampf(_delta_t / .12, 0, 1)); flaechen.append(Rect2(size.x - RAND - 11.0 - bs, y + 4.0, bs, 48))
+		return
 	var a := minf(clampf(_geld_t / .15, 0, 1), clampf((2.9 - _geld_t) / .07, 0, 1)); var t := Stil.geld(roundi(_geld)); var b := Z.auf_bild(_z, t, Vector2(size.x - RAND, y + 46), Stil.liste(), 62, Color(Stil.PAPIER, a), 2)
 	if _delta_t > 0.0 and _delta != 0: Z.schild(_z, Stil.plus(_delta).replace("-", "−"), Vector2(size.x - RAND - 6.0, y + 66), 54.0, Stil.SCHILD if _delta > 0 else Stil.verlust(), 2, clampf(_delta_t / .12, 0, 1))
 	flaechen.append(Rect2(size.x - RAND - b, y, b, 122))
@@ -203,7 +211,7 @@ func _defekte() -> void:
 	if _defekt.is_empty() or not tacho.visible: return
 	var x := size.x - RAND; var y := _rechts_y; var n := 0; var l: Array = _defekt.duplicate(); l.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return int(p.stufe) > int(q.stufe))
 	for d: Dictionary in l:
-		if n >= 2: break
+		if n >= (1 if _stufe > 0 else 2): break          # auf der Flucht nur das Schlimmste
 		var seit: float = _t - float(_def_seit.get(str(d.name) + str(d.stufe), _t)); var b := 0.0
 		if int(d.stufe) >= 2: b = Z.schild(_z, str(d.name), Vector2(x - 10.0, y - 48), 48.0, Stil.verlust(), 2); flaechen.append(Rect2(x - b, y - 48, b, 48)); y -= 62.0; n += 1
 		elif seit < 6.0: b = Z.auf_bild(_z, str(d.name), Vector2(x, y - 10), Stil.satz(), 32, Color(Stil.PAPIER, clampf((6.0 - seit) / .2, 0, 1)), 2); flaechen.append(Rect2(x - b, y - 40, b, 40)); y -= 46.0; n += 1
@@ -241,7 +249,8 @@ func _trick() -> void:
 	if _tr_auf < 0.0 or _tr.is_empty():
 		if _modus_an(): Z.auf_bild(_z, "Wheelie an", Vector2(m, 112), Stil.satz(), 34, Stil.PAPIER, 1)
 		return
-	var a := clampf(_tr_ende / .15, 0, 1) if _tr_ende >= 0.0 else clampf(_tr_auf / .05, 0, 1); var w: String = _tr.wort; var g := Z.passend(w, Stil.wort(), int(_tr.g), size.x - 2.0 * 620.0, 56); var k := 1.0 if Stil.ruhig else lerpf(1.12, 1.0, clampf(_tr_pop / .08, 0, 1)); var y := 138.0
+	var a := clampf(_tr_ende / .15, 0, 1) if _tr_ende >= 0.0 else clampf(_tr_auf / .05, 0, 1); var w: String = _tr.wort; var g := Z.passend(w, Stil.wort(), int(_tr.g), size.x - 2.0 * 620.0, 56); if ui and ui.meldungen: m = maxf(m, ui.meldungen.rechtskante() + Z.breite(w, Stil.wort(), g) * .5 + 24.0)
+	var k := 1.0 if Stil.ruhig else lerpf(1.12, 1.0, clampf(_tr_pop / .08, 0, 1)); var y := 138.0
 	_z.draw_set_transform(Vector2(m, y - g * .33), 0.0, Vector2(k, k)); var b := Z.auf_bild(_z, w, Vector2(0, g * .33), Stil.wort(), g, Color(Stil.PAPIER, a), 1); _z.draw_set_transform(Vector2.ZERO)
 	var l: Array[String] = []; if float(_tr.m) >= 1.0: l.append("%d m" % int(_tr.m))
 	if float(_tr.s) >= .1: l.append(Stil.komma(_tr.s, 1) + " s")

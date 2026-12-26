@@ -101,7 +101,7 @@ func _ziele() -> void:
 	for id: String in ZIELE:
 		if id in Game.state.ziele: continue
 		var z: Array = ZIELE[id]; if _wert(z[2]) < float(z[3]): continue
-		Game.state.ziele.append(id); _buche(int(z[4]), "Meilenstein: " + z[0], "ziel"); Events.toast.emit(z[0], "%s: geschafft! +%d €" % [z[1], z[4]], "epic"); meilenstein.emit({id = id, titel = z[0], text = z[1], lohn = z[4]}); return
+		Game.state.ziele.append(id); _buche(int(z[4]), "Meilenstein: " + z[0], "ziel"); Events.toast.emit(z[0], "%s. Das bringt %d €." % [z[1], z[4]], "epic"); meilenstein.emit({id = id, titel = z[0], text = z[1], lohn = z[4]}); return
 
 # ------------------------------------------------------------------ Teile
 func teil(id: String) -> Dictionary:

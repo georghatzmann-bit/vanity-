@@ -447,6 +447,7 @@ func rpm() -> float: return w * 9.5492966
 func hinweis() -> float:
 	if auto or aus or gear == 0 or gear >= gears.size() - 1 or shifting > 0.0 or _zug or throttle < 0.2: return 0.0
 	return smoothstep(n_peak * 0.96, minf(n_peak * 1.09, float(p.n_max) * 0.985), rpm())
+func nm_hebt() -> float: return nm_peak      ## Moment, das beim Hochziehen anliegt
 func gezogen() -> bool: return _zug      ## Kupplung ist (noch) getrennt
 
 ## Vollgas-Zug am Hinterrad (N) in diesem Gang beim jetzigen Tempo. zug_hebt = was davon das Vorderrad hebt (Elektromotor: mehr). Schaltet die Automatik im Wheelie, haelt der Fahrer das Vorderrad mit Schwung oben

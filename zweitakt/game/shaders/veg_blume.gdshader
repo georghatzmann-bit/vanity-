@@ -13,7 +13,7 @@ void vertex() {
 	if (art == 1) { if (s0 < 0.5) H = 0.07 + 0.05 * h1; else if (s0 < 1.5) H = 0.055 + 0.03 * h1; else if (s0 < 2.5) { H = 0.06; gr = 0.75; } else H = 0.0; }
 	else if (art == 2 || art == 11) { float hh = art == 2 ? mix(0.13, 0.50, k.a * 0.65 + 0.17) : 0.55; H = s0 < 0.5 ? 0.12 + 0.12 * h1 : (s0 < 1.5 ? 0.0 : hh * (0.85 + 0.45 * h1)); if (s0 > 5.5) H = art == 11 ? 0.62 + 0.25 * h1 : 0.0; }
 	else if (art == 4 || art == 5 || art == 10) { H = s0 > 5.5 && rm < 3.9 ? (0.88 + 0.12 * h1) : 0.0; da *= 0.8; }
-	da *= k.b; if (rm < 0.06 || h1 > da || d > weit.y || H <= 0.0) { VERTEX = vec3(root.x, -900.0, root.y); }
+	da *= k.b; if (rm < 0.06 || h1 > da || d > mix(weit.y, weit.x, 0.05) || H <= 0.0) { VERTEX = vec3(root.x, -900.0, root.y); }
 	else {
 		float sc = 1.0 - smoothstep(weit.x, weit.y, d); vec2 wv = wind.xz; float g = veg_gust(root); vec3 dk = druck(root); vec2 b = wv * (0.10 + 0.35 * g) * H + vec2(sin(TIME * 2.7 + h1 * 30.0), cos(TIME * 2.3 + h1 * 20.0)) * 0.025 * H + (vec2(veg_hash(root), h1) - 0.5) * 0.25 * H; b = mix(b, dk.xy * H * 0.9, dk.z);
 		float kopf = COLOR.a, y = kopf > 0.5 ? 1.0 : v.y; vec3 p = vec3(root.x, boden(root) - 0.01, root.y) + vec3(b.x * y * y, H * y * sc * (1.0 - 0.7 * dk.z), b.y * y * y);
@@ -22,5 +22,6 @@ void vertex() {
 	}
 	col = COLOR;
 }
-void fragment() { if (!FRONT_FACING) NORMAL = -NORMAL; ALBEDO = col.rgb; ROUGHNESS = 0.6; SPECULAR = 0.15; BACKLIGHT = max(col.rgb * 0.7, vec3(0.002)); }
+void fragment() { if (!(dot(abs(col), vec4(1.0)) + dot(abs(NORMAL), vec3(1.0)) < 100.0)) discard;      // Splitter ohne Flaeche geben sonst NaN aus, siehe veg_gras.gdshader
+	if (!FRONT_FACING) NORMAL = -NORMAL; ALBEDO = col.rgb; ROUGHNESS = 0.6; SPECULAR = 0.15; BACKLIGHT = max(col.rgb * 0.7, vec3(0.002)); }
 #include "res://shaders/veg_lichtfn.gdshaderinc"

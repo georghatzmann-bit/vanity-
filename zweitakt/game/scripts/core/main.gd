@@ -1,5 +1,6 @@
 extends Node
 ## Spielablauf: Start -> Laden -> Menue ueber laufender Stadt -> Fahrt. Verbindet die Module, enthaelt selbst keine Spielregeln.
+const Schluss := preload("res://scripts/core/schluss.gd")          # gleich mitladen: beim Schliessen zaehlt jede Zehntelsekunde
 const WORLD := preload("res://scripts/world/world.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
 const Zeitlinie := preload("res://scripts/core/zeitlinie.gd")
@@ -50,7 +51,7 @@ func _ready() -> void:
 
 func _start() -> void:
 	# Zuerst das Ladebild, dann alles andere, mit Bildern dazwischen: Das Fenster ist von Anfang an ansprechbar (core/zeitlinie.gd)
-	await get_tree().process_frame; await Zeitlinie.lies(self, "ui"); ui = _mk("ui")
+	Zeitlinie.laedt = true; await get_tree().process_frame; await Zeitlinie.lies(self, "ui"); ui = _mk("ui")
 	if ui:
 		ui.fokus = _fokus
 		_link("start_new", _on_new); _link("continue_game", _on_continue); _link("start_multiplayer", _on_multi); _link("quit_to_menu", _to_menu)
@@ -98,7 +99,7 @@ func _aufwaermen() -> void:
 		notiz.call(b[0])
 	world.melde("Dein Moped", .74 + .26 * i / n); await _boden_vor(START); _show_bike(); _menu_szene(-1); _himmel_sofort()
 	for k in 5: await get_tree().process_frame
-	notiz.call("Moped"); await Startklar.vorgezeichnet(); world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
+	notiz.call("Moped"); await Startklar.vorgezeichnet(); world.melde("Fertig", 1.0); Zeitlinie.laedt = false; print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
 
 ## Bodenkacheln holen, bevor die Kamera hinspringt: sonst wartet das Bild auf die Platte
 func _boden_vor(p: Vector2) -> void:
@@ -247,4 +248,4 @@ func _begin(fresh: bool) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _zweites:
-		(load("res://scripts/core/schluss.gd") as GDScript).los(self)          # sichern, Fenster weg, Tschuess, Ende: unter 1,5 s, egal was gerade laeuft
+		Schluss.los(self)          # sichern, Fenster weg, Tschuess, Ende: unter 1,5 s, egal was gerade laeuft

@@ -300,7 +300,7 @@ func t_serie() -> void:
 		if bk == "eride": continue                                                                     # der hebt ab Werk
 		var fehler := []; var satz := ""; for id: String in ["w_30", "w_100", "w_burger", "w_300", "w_1000"]:
 			for schon in [0, 2]:
-				neu(8); frei_alle(); var c: Dictionary = g.stock_config(bk); g.state.current = bk; g.state.bikes[bk] = c; var teile: Array = K.teile_bis(c, K.M[id].kraft); if bk == "beta": c.parts.drossel = "bt_dro_offen"
+				neu(8); frei_alle(); var c: Dictionary = g.stock_config(bk); g.state.current = bk; g.state.bikes[bk] = c; var teile: Array = K.teile_bis(c, K.M[id].kraft); if bk in ["beta", "jet"]: c.parts.drossel = {beta = "bt_dro_offen", jet = "jt_dro_offen"}[bk]          # gedrosselt sagt die Mission zuerst nur: Drossel raus
 				for x: String in teile.slice(0, schon): c.parts[g.part(x).slot] = x
 				koennen(); p.set("p", load("res://scripts/bike/engine.gd").params(c)); var grund: String = m.grund(id); if grund != "": satz = grund
 				for x: String in teile:

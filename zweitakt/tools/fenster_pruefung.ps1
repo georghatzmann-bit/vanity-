@@ -61,6 +61,7 @@ function Starte([string]$name, [string]$schalter) {
     return $s
 }
 # Spiel nach vorn und in die Fahrt. Holt sich das Fenster den Fokus beim Start nicht selbst (Windows verbietet das manchmal), hilft die Probe nach
+function Vorne($s) { foreach ($i in 1..5) { if ([W]::GetForegroundWindow() -eq $s.hwnd) { return $true }; $null = [W]::Vorn($s.hwnd); Start-Sleep -Milliseconds 300 }; return [W]::GetForegroundWindow() -eq $s.hwnd }
 function InFahrt($s) {
     if ([W]::GetForegroundWindow() -ne $s.hwnd) { $null = [W]::Vorn($s.hwnd); Start-Sleep -Milliseconds 700 }
     if ((Stand $s).schirm -ne 'keiner') { Tipp $ESC; Start-Sleep -Milliseconds 700 }
@@ -69,6 +70,8 @@ function InFahrt($s) {
 }
 # Zeit bis Fenster weg und Prozess weg. $wie: x = Schliessen-Knopf, altf4
 function Schliesse($s, [string]$wie) {
+    # Alt+F4 nur, wenn das Spiel wirklich vorn ist: sonst macht es das Fenster zu, in dem diese Pruefung laeuft
+    if ($wie -eq 'altf4' -and -not (Vorne $s)) { Hinweis "$($s.name): Spiel nicht vorn, Schliessen-Knopf statt Alt+F4"; $wie = 'x' }
     $u = [Diagnostics.Stopwatch]::StartNew(); if ($wie -eq 'altf4') { $null = [W]::Taste($ALT, $true); $null = [W]::Taste($F4, $true); $null = [W]::Taste($F4, $false); $null = [W]::Taste($ALT, $false) } else { $null = [W]::PostMessage($s.hwnd, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
     $f = -1; while ($u.ElapsedMilliseconds -lt 15000) { if ($f -lt 0 -and (-not [W]::IsWindow($s.hwnd) -or -not [W]::IsWindowVisible($s.hwnd) -or [W]::IsIconic($s.hwnd))) { $f = [int]$u.ElapsedMilliseconds }; if ($s.p.HasExited) { break }; Start-Sleep -Milliseconds 2 }
     $p = [int]$u.ElapsedMilliseconds; if ($f -lt 0) { $f = $p }; $ende = $s.p.HasExited; if (-not $ende) { $s.p.Kill() }
@@ -102,8 +105,8 @@ foreach ($modus in 'voll', 'fenster', 'exklusiv') { foreach ($lage in 'allein', 
     if ($anderes -and -not $anderes.HasExited) { $anderes.Kill() } elseif ($weg -eq 'Windows-Taste') { Tipp $ESC; Start-Sleep -Milliseconds 500 }
     $null = [W]::Vorn($s.hwnd); $null = Warte { (Stand $s).vorn -eq '1' }; Start-Sleep -Milliseconds 600; $t = Stand $s; Pruefe "$n`: zurueck im Spiel, die Maus wird nicht von selbst gefangen" ($t.vorn -eq '1' -and $t.maus -eq 'frei') "vorn $($t.vorn), Maus $($t.maus)"
     if ($lage -eq 'freunde') {
-        $x = [int](($r.L + $r.Re) / 2); $y = [int](($r.T + $r.U) / 2); Klick $x $y; $null = Warte { (Stand $s).maus -eq 'gefangen' } 2000; $t = Stand $s; Pruefe "$n`: Klick ins Bild faengt sie wieder" ($t.maus -eq 'gefangen'); Pruefe "$n`: der Klick loest sonst nichts aus" ($t.hupe -eq '0') "hupe $($t.hupe)"
-        Start-Sleep -Milliseconds 400; Klick $x $y; Start-Sleep -Milliseconds 300; Pruefe "$n`: Gegenprobe, der naechste Klick zaehlt" ((Stand $s).hupe -eq '1') "hupe $((Stand $s).hupe)"
+        $x = [int](($r.L + $r.Re) / 2); $y = [int](($r.T + $r.U) / 2); $h0 = [int](Stand $s).hupe; Klick $x $y; $null = Warte { (Stand $s).maus -eq 'gefangen' } 2000; $t = Stand $s; Pruefe "$n`: Klick ins Bild faengt sie wieder" ($t.maus -eq 'gefangen'); Pruefe "$n`: der Klick loest sonst nichts aus" ([int]$t.hupe -eq $h0) "hupe $h0, dann $($t.hupe)"
+        Start-Sleep -Milliseconds 400; Klick $x $y; Start-Sleep -Milliseconds 300; Pruefe "$n`: Gegenprobe, der naechste Klick zaehlt" ([int](Stand $s).hupe -eq $h0 + 1) "hupe $((Stand $s).hupe)"
     } else { Tipp $ESC; $null = Warte { (Stand $s).maus -eq 'gefangen' } 2000; $t = Stand $s; Pruefe "$n`: Weiterfahren faengt sie wieder" ($t.maus -eq 'gefangen' -and $t.schirm -eq 'keiner') "Maus $($t.maus), $($t.schirm)" }
     # Alt+Tab
     $null = [W]::Taste($ALT, $true); Tipp $TAB; $null = [W]::Taste($ALT, $false); $u = Warte { [W]::GetForegroundWindow() -ne $s.hwnd } 2500; if ($u -ge 0) { $f = Warte { (Stand $s).maus -eq 'frei' } 2000; Pruefe "$n`: Alt+Tab laesst die Maus los" ($f -ge 0 -and (Frei)) "nach $f ms"; $null = [W]::Vorn($s.hwnd); Start-Sleep -Milliseconds 500 } else { Hinweis "${n}: Alt+Tab wechselt hier nicht (kein zweites Fenster offen)" }

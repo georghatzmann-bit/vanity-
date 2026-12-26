@@ -941,7 +941,7 @@ func _assists(dt: float) -> void:
 		if ls > 0.0: gas = minf(gas, lerpf(1.0, lerpf(minf(KURVE_ZUG * M / maxf(motor.zug_voll(wr.w), 60.0), 1.0), 1.0, _kz_auf), ls))
 	_kz_v = vf
 	# Wheelie / Stoppie
-	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_peak * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z)
+	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_hebt() * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z)
 	if strom: strom.takt(self, dt)
 	_modus(dt)
 	var sb := _stoppie(dt, q, fl, vf, phi, front, rear)
@@ -1463,7 +1463,7 @@ func _waerme(dt: float) -> void:
 	var an: bool = motor.running and not motor.aus and not motor.tot; var lf := clampf(motor.load_f, 0.0, 1.2); waerme.heat = _heiss
 	var bo: bool = _bo_an and wr.slip > 1.0 and an                                                                       # Burnout: so viel Hitze, dass es bei jedem Moped rund eine Minute reicht
 	if e: waerme.takt(dt, waerme.BURNOUT[4] if bo else lf, absf(motor.watt()) / maxf(float(p.kw) * 1000.0, 1.0), st.speed, an, wet)
-	else: waerme.takt(dt, float(waerme.BURNOUT[waerme.art]) if bo else lf * clampf(motor.w * 9.5492966 / maxf(motor.n_peak, 1.0), 0.0, 1.15) * (1.0 + 0.35 * _nitro_f * float(p.nitro_x > 1.0)), clampf(motor.w * 9.5492966 / maxf(float(p.n_max), 1.0), 0.0, 1.0), st.speed, an, wet)
+	else: waerme.takt(dt, waerme.bo_last if bo else lf * clampf(motor.w * 9.5492966 / maxf(motor.n_peak, 1.0), 0.0, 1.15) * (1.0 + 0.35 * _nitro_f * float(p.nitro_x > 1.0)), clampf(motor.w * 9.5492966 / maxf(float(p.n_max), 1.0), 0.0, 1.0), st.speed, an, wet)
 	var s := waerme.stufe()
 	if s > 0 and not _pannen: waerme.anteil = 0.86; s = 0                                                              # Online-Runde ohne Schaeden (und Pruefstaende): wird nie zu heiss
 	if s >= 3 and (st.crashed or verschleiss == null or verschleiss.sperre): waerme.anteil = 0.985; s = 2                # Tutorial und Vorfuehrung: heiss ja, klemmen nein

@@ -59,7 +59,7 @@ const M := {
 ## Womit ein Moped zu genug Kraft kommt: der Reihe nach, was am meisten bringt. Genannt wird nur, was wirklich fehlt, und mit genau diesen Teilen geht die Mission auf (test_missionen: serie)
 const REZEPT := {s51 = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], schwalbe = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], s51e = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_13"], sr50 = ["zyl_70", "aus_reso", "ver_21", "krm_32", "rit_r15"],
 	s50 = ["zyl_75", "aus_reso", "ver_21", "krm_32", "rit_13"], star = ["zyl_75", "aus_reso", "ver_21", "krm_32", "rit_13"], habicht = ["zyl_75", "aus_reso", "ver_21", "krm_32"], beta = ["bt_dro_offen", "bt_aus_renn", "bt_ver_21", "bt_zyl_70"],
-	jet = ["jt_dro_offen", "jt_aus_renn", "jt_ver_21", "jt_kup_sport", "jt_zyl_70", "jt_gew_29"], ninja = ["ni_rit_14", "ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer"]}
+	jet = ["jt_dro_offen", "jt_zyl_70", "jt_gew_29", "jt_aus_renn", "jt_ver_24", "jt_kup_sport", "jt_pri_kurz", "jt_luf_offen", "jt_mem_v"], ninja = ["ni_rit_14", "ni_kra_60", "ni_zyl_183", "ni_aus_sport"]}
 ## Teile, die cfg bis zu so viel Zug (Dyno.hebt) noch braucht, als [id]. Leer = mit dem Rezept nicht zu schaffen
 static func teile_bis(cfg: Dictionary, kraft: float) -> Array:
 	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var mo: GDScript = load("res://scripts/bike/engine.gd"); var c := cfg.duplicate(true); var o := []
@@ -68,15 +68,17 @@ static func teile_bis(cfg: Dictionary, kraft: float) -> Array:
 		if t.slot != "ritzel" and int(mo.part(str(c.parts.get(t.slot, ""))).get("level", 0)) >= int(t.get("level", 0)): continue          # hat schon etwas Gleichwertiges oder Besseres
 		for q: Dictionary in mo.missing(c, id): c.parts[q.slot] = q.id; o.append(q.id)          # der 75er braucht die verstaerkte Kurbelwelle
 		c.parts[t.slot] = id; o.append(id)
-		if float(dy.hebt(c)) >= kraft: return o
+		if reicht(float(dy.wh_kraft(c)), float(dy.stats(c).ps), kraft): return o
 	return []
 static func teile_text(l: Array) -> String:
 	if l.is_empty(): return "Dafür brauchst du mehr Kraft. Ein größerer Zylinder und ein kleineres Ritzel helfen am meisten."
 	var n := l.map(func(id: String) -> String: var t: Dictionary = (load("res://scripts/bike/engine.gd") as GDScript).part(id); return ("Krümmer " if t.slot == "kruemmer" else "") + str(t.name)); var letzter: String = n.pop_back()
 	return "Dafür brauchst du mehr Kraft. Das reicht: %s." % (letzter if n.is_empty() else ", ".join(n) + " und " + letzter)
+## Lang uebersetzt, aber stark: geht auch (S50 voll ausgebaut: 0,69 und 175 m)
+static func reicht(hebt: float, ps: float, kraft: float) -> bool: return hebt >= kraft or hebt >= .65 and ps >= 11.0
 ## Was fehlt dem aktuellen Moped fuer diese Mission? "" = geht. k = missions.kann() {ps, vmax, hebt, cfg, teile}
 static func fehlt(d: Dictionary, k: Dictionary) -> String:
-	if d.has("kraft") and float(k.hebt) < float(d.kraft) and not (float(k.hebt) >= .65 and float(k.ps) >= 11.0):          # lang uebersetzt, aber stark: geht auch (S50 voll ausgebaut: 0,69 und 175 m)
+	if d.has("kraft") and not reicht(float(k.hebt), float(k.ps), float(d.kraft)):
 		if not k.has("cfg"): return teile_text([])
 		var merk: Dictionary = k.get_or_add("teile", {})          # einmal je Umbau rechnen
 		if not merk.has(d.kraft): merk[d.kraft] = teile_text(teile_bis(k.cfg, float(d.kraft)))

@@ -7,11 +7,12 @@ class Netz extends Node:                    # ein Router, der sich nie meldet
 	func abschied() -> void: pass
 	func abschied_fertig() -> bool: return false
 class Haupt extends Node:
+	const Schluss := preload("res://scripts/core/schluss.gd")
 	var ui: Node; var cam: Node; var mod := {}; var freunde := false; var bike: Node3D; var zahl := 0
 	func _online() -> bool: return freunde
 	func _remember() -> void: pass
 	func _notification(w: int) -> void:
-		if w == NOTIFICATION_WM_CLOSE_REQUEST: get_node("/root/Game").state.probe = zahl; print("[Ende] ab %d" % int(Time.get_unix_time_from_system() * 1000.0)); (load("res://scripts/core/schluss.gd") as GDScript).los(self)
+		if w == NOTIFICATION_WM_CLOSE_REQUEST: get_node("/root/Game").state.probe = zahl; print("[Ende] ab %d" % int(Time.get_unix_time_from_system() * 1000.0)); Schluss.los(self)
 var h: Haupt; var S: GDScript; var g: Node; var _alt := ""; var _hupe := 0
 func _init() -> void: _los.call_deferred()
 func _w(n: String, def := "") -> String:

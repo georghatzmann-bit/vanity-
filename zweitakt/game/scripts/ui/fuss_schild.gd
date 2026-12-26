@@ -19,10 +19,13 @@ static func _hilfe(hud: Control, zf: bool) -> void:
 	_war = zf; var alt: Variant = hud.get("_hilfe"); if is_instance_valid(alt): alt.queue_free(); hud.set("_hilfe", null)
 	if zf and int(Game.settings.get("zufuss_gelernt", 0)) <= 1: hud.hilfe_zeigen(12.0)
 class Hilfe extends Control:
+	const ZEILE := 58.0
+	var oben := 0.0: set = _o
+	func _o(y: float) -> void: if absf(y - oben) > .5: oben = y; queue_redraw()
 	func _init() -> void: set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var y := size.y * .40; var kb := 0.0; for h: Array in HILFE: kb = maxf(kb, Z.kappenbreite(Z.taste_name(h[0]), 44.0))
-		for h: Array in HILFE: Z.taste(self, Z.taste_name(h[0]), Vector2(64, y), 44.0); Z.auf_bild(self, h[1], Vector2(64 + kb + 20, y + 32), Stil.satz(), 30, Stil.PAPIER); y += 58.0
+		var y := oben; var kb := 0.0; for h: Array in HILFE: kb = maxf(kb, Z.kappenbreite(Z.taste_name(h[0]), 44.0))
+		for h: Array in HILFE: Z.taste(self, Z.taste_name(h[0]), Vector2(64, y), 44.0); Z.auf_bild(self, h[1], Vector2(64 + kb + 20, y + 32), Stil.satz(), 30, Stil.PAPIER); y += ZEILE
 
 # ------------------------------------------------------------------ Hinweis neben dem Moped
 static func _bild(hud: Control, cam: Camera3D, o: Vector3) -> Vector2: return cam.unproject_position(o) * hud.size / hud.get_viewport().get_visible_rect().size
@@ -49,6 +52,7 @@ static func am_moped(hud: Control, z: Control, k: Node3D, text: String, aktion: 
 			if x >= ganz.position.x and x + b <= ganz.end.x: wahl = [s, x]; break
 		if wahl.is_empty(): p = Vector2(clampf(u.get_center().x - b * .5, ganz.position.x, ganz.end.x - b), clampf(u.position.y - h - 26.0, ganz.position.y, ganz.end.y - h))
 		else: _seite = wahl[0]; links = _seite < 0.0; p = Vector2(wahl[1], y)
+	var mi: Control = hud.mini; if mi.visible and Rect2(p, Vector2(b, h)).intersects(mi.get_rect().grow(16.0)): p.y = mi.position.y - 52.0 - h          # nicht auf die Karte (und ihren Streifen)
 	var id := k.get_instance_id(); var dt := minf(_b, .1); _b = 0.0
 	if _p == Vector2.INF or id != _wer or _p.distance_to(p) > 260.0: _p = p
 	else: _p = _p.lerp(p, 1.0 - exp(-dt * 20.0))

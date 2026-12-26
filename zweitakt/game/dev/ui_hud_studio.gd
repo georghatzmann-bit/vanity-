@@ -9,7 +9,8 @@ func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	out = a.get("out", "/tmp/"); b = load("res://dev/ui_buehne.gd").new(self); var l := CanvasLayer.new(); l.layer = 1; root.add_child(l); r = TextureRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; l.add_child(r)
 	if a.has("kontrast"): b.g.settings.kontrast = true; b.ui.Einst.anwenden(self, false)
-	st = b.p.st; b.ui.start_game(); await b.bilder(3); var alle: Array = get_method_list().map(func(m: Dictionary) -> String: return m.name).filter(func(n: String) -> bool: return n.begins_with("s_")).map(func(n: String) -> String: return n.substr(2))
+	root.disable_3d = true; st = b.p.st; b.ui.start_game(); await b.bilder(3); var alle: Array = get_method_list().map(func(m: Dictionary) -> String: return m.name).filter(func(n: String) -> bool: return n.begins_with("s_")).map(func(n: String) -> String: return n.substr(2))
+	alle.erase("folge")
 	for n: String in (Array(str(a.nur).split(",")) if a.has("nur") else alle):
 		_leer(); var p: String = str(a.get("grund", "")) + str(HG.get(n, "fahren")) + ".png"; r.texture = ImageTexture.create_from_image(Image.load_from_file(p if FileAccess.file_exists(p) else "res://dev/ui/hintergrund.png")); await b.bilder(2); await call("s_" + n)
 	b.zurueck(); quit()
@@ -80,3 +81,11 @@ func s_pfeil() -> void:
 	await knips("pfeil", 1.0); m.global_position = p.global_position + Vector3(60, 0, 40); await knips("pfeil_seite", 1.0); m.global_position = p.global_position + Vector3(0, 0, -2.5); m.fuell = .6; await knips("pfeil_da", 1.0); m.free(); c.free()
 func s_foto() -> void:
 	b.ui.hud.visible = false; var f: CanvasLayer = load("res://scripts/ui/foto_tafel.gd").new(); root.add_child(f); f.werte = "Zoom 40°   Unschärfe 35 %   Schärfe 3,9 m"; await knips("foto", .3); f.free(); b.ui.hud.visible = true
+## Bildfolgen, jedes Bild ein Foto. Nur mit --fixed-fps 60 vor --script: Meldung kommt und geht, Trickwort, Ziel gesetzt, Geld, Hinweis
+func _folge(n: String, z: int, je := 1) -> void:
+	for i in z:
+		for k in je: await process_frame
+		await RenderingServer.frame_post_draw; bild("%s_%02d" % [n, i])
+func s_folge() -> void:
+	b.ev.toast.emit("Angekommen", "Hier ist der Edeka.", "ok"); await _folge("a_rein", 10); for k: Node in b.ui.meldungen._liste.get_children(): k.zeit = minf(k.zeit, .03)          # Standzeit abkuerzen
+	await _folge("b_raus", 10); ziel(); await _folge("c_ziel", 10); st.wheelie = true; kunst("wheelie", 12.0, 1.1); await _folge("d_wort", 8); st.kunst = ""; st.wheelie = false; b.g.state.money = 1264; b.ev.money_changed.emit(1264, 24); await _folge("e_geld", 10, 3)

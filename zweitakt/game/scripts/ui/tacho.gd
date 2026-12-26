@@ -50,16 +50,16 @@ func aktualisiere(b: Node3D, dt: float) -> void:
 func _blitz() -> bool: return _hoch > .35 and (Stil.ruhig or fmod(_blink, .24) < .16)
 func _text() -> void:
 	var x := size.x; var y := size.y; var t := str(zahl); var eng := zahl >= 100
-	Z.auf_bild(_t, t, Vector2(x + 2.0, y - 17.0), Stil.any(74, 800) if eng else Stil.liste(), G_ZAHL, Stil.PAPIER, 2)
-	Z.auf_bild(_t, "mph" if _mph else "km/h", Vector2(0, y + 2.0), Stil.satz(), 34, Stil.PAPIER)
+	Z.auf_bild(_t, t, Vector2(x + 2.0, y - 41.0), Stil.any(74, 800) if eng else Stil.liste(), G_ZAHL, Stil.PAPIER, 2)
+	Z.auf_bild(_t, "mph" if _mph else "km/h", Vector2(x - 6.0, y + 2.0), Stil.satz(), 32, Stil.PAPIER, 2)          # jede Zahl hat ihr Wort direkt unter sich
 	if _druck >= 0.0:                       # Nitro, Rakete, Duese: ein Balken unter der Drehzahl
 		var r := Rect2(0, 74, BREIT, 7); Z.schraege(_t, r, Color(Stil.PAPIER, .30)); if _druck > .01: Z.schraege(_t, Rect2(r.position, Vector2(BREIT * clampf(_druck, 0.0, 1.0), 7)), Stil.PAPIER)
 	if _e: _akku(y); return
 	if _rol: return
-	var g := "N" if gang == 0 else ("R" if gang < 0 else str(gang)); var p := Vector2(0, y - 60.0)
+	var g := "N" if gang == 0 else ("R" if gang < 0 else str(gang)); var p := Vector2(0, y - 41.0); Z.auf_bild(_t, "Gang", Vector2(0, y + 2.0), Stil.satz(), 32, Stil.PAPIER)
 	if _blitz(): var b := Z.breite(g, Stil.liste(), G_GANG); Z.schraege(_t, Rect2(-14, p.y - 102, b + 14, 116), Stil.PAPIER); Z.schreibe(_t, g, p, Stil.liste(), G_GANG, Stil.RUSS)
 	else: Z.auf_bild(_t, g, p, Stil.liste(), G_GANG, Color(Stil.PAPIER, lerpf(1.0, .42, _kupp)))
 ## E Ride: was noch im Akku ist und welche Fahrstufe laeuft
 func _akku(y: float) -> void:
-	var p := Strom.prozent(float(_st.akku)); var f := Stil.schlecht() if p < 15 else Stil.PAPIER; Z.auf_bild(_t, "%d %%" % p, Vector2(0, y - 60.0), Stil.schmal(), 62, f)
-	Z.auf_bild(_t, "Lädt" if _st.laedt else str(Strom.NAME.get(_st.fahrstufe, "")).capitalize(), Vector2(0, y - 126.0), Stil.satz(), 34, Stil.PAPIER)
+	var p := Strom.prozent(float(_st.akku)); var f := Stil.schlecht() if p < 15 else Stil.PAPIER; Z.auf_bild(_t, "%d %%" % p, Vector2(0, y - 41.0), Stil.schmal(), 62, f); Z.auf_bild(_t, "Akku", Vector2(0, y + 2.0), Stil.satz(), 32, Stil.PAPIER)
+	Z.auf_bild(_t, "Lädt" if _st.laedt else str(Strom.NAME.get(_st.fahrstufe, "")).capitalize(), Vector2(0, y - 110.0), Stil.satz(), 32, Stil.PAPIER)

@@ -258,7 +258,7 @@ func angebot(a: String, saat: int, id: String, kurz := false, halb := {}) -> Dic
 		if d.has("wuensche"): wunsch = str(d.wuensche[r.randi() % (d.wuensche as Array).size()])
 		elif not d.has("spaet") and not d.has("werfen") and not d.has("foto") and not d.has("leih") and r.randf() < .45:
 			var wl: Array = ["leise", "hupe"] if float(d.get("vorsicht", 0)) > .5 or a in ["broetchen", "blumen"] else (["wheelie", "leise", "hupe", "flott"] if level > 1 else ["leise", "hupe", "flott", "wheelie"])
-			wunsch = wl[r.randi() % wl.size()]; if wunsch == "wheelie" and Dyno.hebt(Game.config()) < Dyno.HAELT: wunsch = "hupe"      # nur, was das eigene Moped auch kann
+			wunsch = wl[r.randi() % wl.size()]; if wunsch == "wheelie" and Dyno.wh_kraft(Game.config()) < Dyno.HAELT: wunsch = "hupe"      # nur, was das eigene Moped auch kann
 		var leih := ""; var um := {}
 		if d.has("umbau") and spaet: um = spaet.umbau(r); leih = um.bike
 		elif d.has("leih"):

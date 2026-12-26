@@ -49,7 +49,7 @@ func _setze(k: ToastKarte) -> void:
 	elif _im_kopf: var b := minf(_platz.size.x - 20.0, 760.0); k.form(1, b); k.position = Vector2(_platz.get_center().x - k.size.x * .5, clampf(_platz.get_center().y - k.size.y * .5, 6.0, maxf(6.0, size.y - k.size.y - 6.0)))
 	else: k.form(1, 620.0); k.position = Vector2(size.x - 64.0 - k.size.x, OBEN)
 ## Nicht breiter, als dass oben in der Mitte noch Platz fuer Wheelie, Meter und Sekunden ist
-func _breit() -> float: return clampf(size.x * .5 - 240.0, 480.0, 610.0)
+func _breit() -> float: return clampf(size.x * .5 - 214.0, 480.0, 640.0)
 func _ordne() -> void: _stelle(); _sagt.size = Vector2(minf(1040, size.x - 2.0 * 540.0), 200); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 200 - 124)
 func leeren() -> void: B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _halt.clear(); _menue = false; _letzt = ""; _ordne()
 
@@ -60,6 +60,10 @@ func toast(titel: String, text: String, art: String, rest := 0.0) -> void:
 	if not _besetzt(): _toast_neu(titel, text, art, rest); return
 	for w: Array in _warte: if w[0] == titel and w[1] == text: return
 	_warte.append([titel, text, art, rest]); if _warte.size() > 6: _warte.erase(_naechste(true))
+## Rechte Kante davon, damit Wheelie und Meter oben in der Mitte nicht darauf liegen
+func rechtskante() -> float:
+	var x := 0.0; for c: Control in _liste.get_children() + _mitte.get_children(): if c.visible and c.position.x < 200.0: x = maxf(x, c.position.x + c.size.x)
+	return x
 ## Bis wohin reicht, was gerade oben links steht? 0 = nichts da (net/anzeige.gd legt seine Freundeskarte darunter)
 func unterkante() -> float:
 	var y := 0.0; for c: Control in _liste.get_children() + _mitte.get_children(): if c.visible and c.position.x < 200.0: y = maxf(y, c.position.y + c.size.y)
@@ -89,7 +93,7 @@ class ToastKarte extends Control:
 	func form(wie: int, mb: float) -> void:
 		am_rand = wie == 0
 		if am_rand:
-			_g = Z.passend(titel, Stil.titel(), 72, mb - 64.0 - 90.0, 40); _z = Z.zeilen(text, Stil.satz(), 32, mb - 64.0 - 90.0, 3); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 32))
+			_g = Z.passend(titel, Stil.titel(), 72, mb - 64.0 - 60.0, 40); _z = Z.zeilen(text, Stil.satz(), 32, mb - 64.0 - 60.0, 3); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 32))
 			var h := 34.0 + _g * .72 + 26.0 + (_z.size() * 42.0 + 6.0 if not _z.is_empty() else 0.0); size = Vector2(minf(maxf(b + 64.0 + 44.0 + h * Stil.SCHRAEGE, 430.0), mb), h)
 		else:
 			_g = Z.passend(titel, Stil.titel(), 34, mb - 60.0, 24); _z = Z.zeilen(text, Stil.satz(), 24, mb - 60.0, 1); var b := Z.breite(titel, Stil.titel(), _g); for s in _z: b = maxf(b, Z.breite(s, Stil.satz(), 24))
@@ -154,7 +158,7 @@ func abrechnung(l: Dictionary) -> void:
 func zeige(q: Control, sek := 6.0) -> void: _vor(); _zeige_mitte(q, sek)
 ## Heller Zettel vom linken Rand. d: titel, vor (Saetze ueber der Liste), sterne 0..5, zeilen [{l, r, rot, ich}], saetze (darunter), schilder [[Text, Farbe]], neben (klein rechts unten)
 class Zettel extends Control:
-	var d := {}; var br := 610.0; var vor := []; var nach := []; const X := 64.0; var am_rand := true; var titel := ""
+	var d := {}; var br := 640.0; var vor := []; var nach := []; const X := 64.0; var am_rand := true; var titel := ""
 	func _init(was: Dictionary) -> void:
 		d = was; titel = str(d.get("titel", "")); mouse_filter = Control.MOUSE_FILTER_IGNORE; for s: String in d.get("vor", []): vor.append_array(Z.zeilen(s, Stil.satz(), 32, 470.0, 3))
 		for s: String in d.get("saetze", []): nach.append_array(Z.zeilen(s, Stil.satz(), 28, 460.0, 2))

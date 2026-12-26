@@ -1,3 +1,4 @@
 # Aendert sich diese Datei, prueft .github/workflows/zweitakt-fenster.yml auf echtem Windows Maus, Windows-Taste, Fenster und Beenden (tools/fenster_pruefung.ps1). Veroeffentlicht nichts.
 1  0.2.2: erste Pruefung
 2  Pruefskript: Name fuer die Alt-Taste war doppelt vergeben
+3  Klick ins Bild und Alt+F4 berichtigt

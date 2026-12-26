@@ -119,7 +119,7 @@ func _plaetze() -> void:
 	if hud is Control: hud._z.modulate.a = 1.0 - _an          # Tafel offen: Strasse, Geld und Hinweise machen Platz
 	if hud is Control and hud.visible:
 		unten = hud.links_oben() - 14.0; for r: Rect2 in hud.flaechen: if r.position.x < 160.0 and r.position.y > h * .35: unten = minf(unten, r.position.y - 14.0)
-		if is_instance_valid(hud.get("_hilfe")): chat_oben = h * .40 + 280.0
+		if is_instance_valid(hud.get("_hilfe")): hud.hilfe_weg = tafel or _feld.visible or _fk_an > .01; if hud._hilfe.visible: chat_oben = hud._hilfe.oben + 250.0          # die Lauf-Tasten machen Platz
 	var u := _ui(); oben = 64.0; if u and u.get("meldungen") != null: oben = maxf(oben, u.meldungen.unterkante() + 18.0)
 	if _feld.visible: _feld.position = Vector2(0, unten - 54.0 - 14.0 - 34.0 * 2.0 - 10.0 - 8.0)
 func _process(dt: float) -> void:

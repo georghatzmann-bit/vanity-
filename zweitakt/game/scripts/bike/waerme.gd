@@ -23,6 +23,7 @@ const W := [
 const E := {Motor = [2300.0, 5600.0, 9.0, 26.0, 115.0, 135.0], Regler = [720.0, 900.0, 3.8, 9.0, 85.0, 100.0], Akku = [1100.0, 13500.0, 5.0, 20.0, 55.0, 65.0]}
 ## So viel Last zaehlt beim Burnout (W und S im Stand), je Art der Kuehlung: Das Rad dreht frei, der Motor hat wenig Moment, aber keinen Wind. Serie wird nach rund einer Minute heiss, getunt frueher
 const BURNOUT := [0.46, 0.46, 0.43, 0.75, 0.85]
+var bo_last := 0.46                                            ## BURNOUT fuer dieses Moped. Schwache mit Wasser (Beta Serie) quaelen sich dabei mehr, sonst wuerden sie erst nach ueber zwei Minuten heiss
 const LUFT_C := 20.0
 const TROMMEL := 520.0                                         ## Waermespeicher einer Bremse J/K
 const BREMSE_AB := 230.0                                       ## Trommel: ab hier riecht es und sie laesst nach, 150 Grad spaeter greift nur noch gut die Haelfte
@@ -42,6 +43,7 @@ func setup(bike: String, p: Dictionary, ps: float) -> void:
 	teil = "Motor"; _an = false
 	art = STROM if p.antrieb == "elektro" else VIERTAKT if p.antrieb == "viertakt" else {"luft": LUFT, "geblaese": GEBLAESE, "wasser": WASSER}.get(str(p.get("kuehlung", "")), VON_ID.get(bike, LUFT))
 	_w = W[art]; _q = 2300.0 * pow(maxf(ps, 2.0) / 3.7, 0.42); _c = float(_w.c) * (pow(maxf(float(p.ccm), 40.0) / 50.0, 0.35) if art < VIERTAKT else 1.0); _ln = float(_w.je_ps) * log(maxf(ps, 2.5) / 3.7)
+	bo_last = float(BURNOUT[art]) * (lerpf(1.33, 1.0, smoothstep(2.5, 8.0, ps)) if art == WASSER else 1.0)
 	_v = clampf(pow(maxf(ps, 2.0) * 735.5 * 0.85 / (0.6 * maxf(float(p.cda), 0.3)), 1.0 / 3.0), 12.0, 40.0)      # so schnell waere er mit der Leistung: dort gilt die volle Kuehlung
 ## Anderes Moped oder neu im Spiel: handwarm
 func kalt() -> void: _an = false; T = 45.0 if art < WASSER else 40.0; _e = {Motor = 30.0, Regler = 30.0, Akku = 25.0}; bremse_v = LUFT_C; bremse_h = LUFT_C; _e_max()

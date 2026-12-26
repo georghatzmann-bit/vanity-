@@ -29,7 +29,20 @@ func _pruefe() -> void:
 	var v := DisplayServer.window_is_focused()
 	if v: _vorn = true; rein()
 	elif _vorn: raus()
+## Wartet das Spiel auf den Klick ins Bild, sind Maustasten, die der Spieler belegt hat (Hupe auf der linken), so lange stumm: Godot merkt sich einen Druck auch dann als "gerade gedrueckt", wenn ihn hier jemand verschluckt
+var _stumm := []; var _ist_stumm := false
+func _knoepfe(aus: bool) -> void:
+	if aus == _ist_stumm: return
+	_ist_stumm = aus
+	if aus:
+		for a in InputMap.get_actions():
+			for e in InputMap.action_get_events(a): if e is InputEventMouseButton: _stumm.append([a, e]); InputMap.action_erase_event(a, e)
+		return
+	for q: Array in _stumm: if InputMap.has_action(q[0]) and not InputMap.action_has_event(q[0], q[1]): InputMap.action_add_event(q[0], q[1])
+	_stumm.clear()
+func _exit_tree() -> void: _knoepfe(false)
 func _process(_d: float) -> void:
+	_knoepfe(_schluck >= 0 or _will())
 	if not weg:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Startklar.ohne_bild() and not DisplayServer.window_is_focused(): _pruefe()
 		return

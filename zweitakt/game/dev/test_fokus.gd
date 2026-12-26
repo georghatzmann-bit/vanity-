@@ -27,7 +27,7 @@ func _bis(c: Callable) -> void:
 	while not c.call() and Time.get_ticks_msec() < e: await process_frame
 func _los() -> void:
 	kopf = DisplayServer.get_name() == "headless"; F = load("res://scripts/core/fokus.gd"); S = load("res://scripts/core/startklar.gd"); g = root.get_node("Game"); g.fluechtig = true; g.leer(); g.settings = g.default_settings(); g.settings.hilfe_gefragt = true; g.settings.fps_grenze = 120; g.start_new()
-	load("res://scripts/core/input_setup.gd").setup(); h = Haupt.new(); root.add_child(h); fk = F.new(); fk.main = h; h.add_child(fk); var sfx: Node = load("res://scripts/audio/sfx.gd").new(); h.add_child(sfx); h.mod.sfx = sfx; ui = load("res://scripts/ui/ui.gd").new(); ui.fokus = fk; h.ui = ui; h.add_child(ui); S.bildtakt(); await b(10)
+	load("res://scripts/core/input_setup.gd").setup(); InputMap.action_add_event("hupe", _mausknopf()); h = Haupt.new(); root.add_child(h); fk = F.new(); fk.main = h; h.add_child(fk); var sfx: Node = load("res://scripts/audio/sfx.gd").new(); h.add_child(sfx); h.mod.sfx = sfx; ui = load("res://scripts/ui/ui.gd").new(); ui.fokus = fk; h.ui = ui; h.add_child(ui); S.bildtakt(); await b(10)
 	ui.start_game(); await create_timer(.6, true, false, true).timeout; if not kopf: await hin(); ok("Fahren faengt die Maus", gefangen()); x(["setze", "1450", "700"]); await b(4); ok("solange kommt sie nicht aus dem Fenster", x(["maus"]) != "1450 700", x(["maus"]))
 	var laut := AudioServer.get_bus_volume_db(0)
 	# allein: Alt+Tab
@@ -43,8 +43,8 @@ func _los() -> void:
 	await create_timer(.4, true, false, true).timeout; maus(true, mitte); await b(); maus(false, mitte); await b(4); ok("der naechste Klick schon", not ui.offen("pause"), str(mitte)); ui.schliesse_alle(); await b(4)
 	# online: keine Pause, Klick faengt wieder ein
 	h.mit_freunden = true; taste(KEY_W, true); await b(); await weg(); ok("online: keine Pause", ui.stapel.is_empty()); ok("online: Gas los, Moped rollt aus", not Input.is_action_pressed("gas")); ok("online: Maus frei", not gefangen()); taste(KEY_W, false)
-	await hin(); await create_timer(.4, true, false, true).timeout; ok("online zurueck: Maus noch frei", not gefangen()); InputMap.action_add_event("hupe", _mausknopf()); var gehupt := [false]; var hoer := func() -> void: if Input.is_action_pressed("hupe"): gehupt[0] = true
-	process_frame.connect(hoer); maus(true, Vector2(300, 300)); await b(); maus(false, Vector2(300, 300)); await b(4); process_frame.disconnect(hoer); ok("Klick ins Bild faengt sie", gefangen() or kopf and not F.frei); ok("und loest nichts aus", not gehupt[0] or kopf)
+	await hin(); await create_timer(.4, true, false, true).timeout; ok("online zurueck: Maus noch frei", not gefangen()); var gehupt := [false]; var hoer := func() -> void: if Input.is_action_pressed("hupe") or Input.is_action_just_pressed("hupe"): gehupt[0] = true
+	process_frame.connect(hoer); maus(true, Vector2(300, 300)); await b(); maus(false, Vector2(300, 300)); await b(4); ok("Klick ins Bild faengt sie", gefangen() or kopf and not F.frei); ok("und loest nichts aus", not gehupt[0] or kopf); maus(true, Vector2(300, 300)); await b(); maus(false, Vector2(300, 300)); await b(4); process_frame.disconnect(hoer); ok("der naechste Klick zaehlt wieder", gehupt[0])
 	await weg(); await hin(); await create_timer(.3, true, false, true).timeout; taste(KEY_W, true); await b(4); ok("oder eine Fahrtaste", gefangen() or kopf and not F.frei); taste(KEY_W, false); await b()
 	ok("Gamepad im Hintergrund still", Input.is_ignoring_joypad_on_unfocused_application())
 	# Bildschirmwahl

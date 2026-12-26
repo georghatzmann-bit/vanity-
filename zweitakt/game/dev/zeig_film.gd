@@ -19,10 +19,10 @@ const SZENEN := {
 	burnout_beta = {moped = "beta", teile = ["bt_dro_offen", "bt_aus_renn", "bt_ver_21", "bt_zyl_70", "bt_kup_verst"], strasse = [Vector2(242, 800), Vector2(326, 954)], ab = 20.0, vor = 2.0, dauer = 9.0, kam = [[0.0, "seite"], [4.6, "spiel"]]},
 	stoppie_eride = {moped = "eride", teile = [], strasse = [Vector2(395, 824), Vector2(621, 784)], ab = 10.0, vor = 5.0, dauer = 7.0, kam = [[0.0, "seite"]]},
 	sturz_ueberschlag = {moped = "s51", teile = ["rit_14", "aus_reso", "ver_21", "zyl_70", "kup_4", "krm_32", "zue_vape", "kw_verst"], strasse = [Vector2(67, 469), Vector2(216, 563)], ab = 8.0, vor = 3.4, dauer = 10.0, kam = [[0.0, "spiel"]]},
-	sturz_bordstein = {moped = "s51", teile = ["rit_14", "aus_sport", "zyl_60", "zue_vape"], strasse = [Vector2(604, 783), Vector2(378, 823)], ab = 10.0, vor = 5.0, dauer = 10.0, kam = [[0.0, "spiel"]]},
-	laufen = {moped = "s51", teile = [], strasse = [Vector2(9, 821), Vector2(-38, 637)], ab = 40.0, vor = 14.0, dauer = 10.0, kam = [[0.0, "spiel"]]},
+	sturz_vorn = {moped = "s51", teile = ["rit_14", "aus_sport", "zyl_60", "zue_vape"], strasse = [Vector2(604, 783), Vector2(378, 823)], ab = 10.0, vor = 6.0, dauer = 10.0, kam = [[0.0, "seite"], [1.7, "spiel"]]},
+	laufen = {moped = "s51", teile = [], strasse = [Vector2(9, 821), Vector2(-38, 637)], ab = 40.0, vor = 14.0, dauer = 11.0, kam = [[0.0, "spiel"]]},
 	jet_fahrt = {moped = "jet", teile = ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], strasse = [Vector2(30, -356), Vector2(197, -686)], ab = 6.0, vor = 2.0, dauer = 10.0, kam = [[0.0, "spiel"]]},
-	ninja_fahrt = {moped = "ninja", teile = ["ni_aus_ohne"], strasse = [Vector2(-1166, -239), Vector2(-954, 169)], ab = 6.0, vor = 2.0, dauer = 12.0, kam = [[0.0, "spiel"]]},
+	ninja_fahrt = {moped = "ninja", teile = ["ni_aus_ohne"], strasse = [Vector2(-1166, -239), Vector2(-954, 169)], ab = 6.0, vor = 2.0, dauer = 14.0, kam = [[0.0, "spiel"]]},
 }
 
 ## Ruhige Hand am Lenker: drueckt erst, wenn die Nase sichtbar daneben zeigt, und haelt dann, bis es passt
@@ -171,7 +171,7 @@ func faehrt(tempo: float) -> Array:                                      ## auf 
 	elif kmh() > tempo + 8.0: o.append("S")
 	return o
 func haelt(ziel: float, breit := 7.0) -> Array:                              ## auf dem Hinterrad balancieren: zu tief W, zu hoch loslassen, viel zu hoch S antippen
-	hand.auf = .30; hand.zu = .10; hand.kurz = .10; var o := lenkt(hand.tick(1.0 / 60.0, b)); hand.zu = .015; var k := kommt()          # auf dem Hinterrad nur lenken, wenn es noetig ist
+	hand.auf = .07; hand.kurz = .10; var o := lenkt(hand.tick(1.0 / 60.0, b)); var k := kommt()
 	if k < ziel: o.append("W")
 	elif k > ziel + breit: o.append("S")
 	return o
@@ -179,15 +179,15 @@ func s_wheelie_s51() -> Array:
 	if t < .5: return faehrt(16.0)
 	if t < 1.05: return ["Shift", "W"]                                         # Kupplung ziehen, Gas
 	if t < 7.6: return haelt(float(S.get("winkel", 45.0))) if t > 1.5 else ["W"]
-	return lenkt(hand.tick(1.0 / 60.0, b))                                      # Gas weg, Vorderrad kommt runter
+	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b))                                      # Gas weg, Vorderrad kommt runter
 func s_wheelie_eride() -> Array:
 	if t < .4: return faehrt(16.0)
 	if t < .5: return ["Shift", "W"]                                           # Wheelie-Modus antippen
 	if not m.has("ab ueber 90 Grad") and t < 5.0: hand.tick(1.0 / 60.0, b); return ["W"]
 	if not m.has("bis"): m.bis = t + 2.6
 	if t < m.bis: return haelt(97.0, 16.0)
-	if t < 8.6: return haelt(35.0, 14.0)                                         # herunterholen und noch ein Stueck normal
-	return lenkt(hand.tick(1.0 / 60.0, b))
+	if t < 8.4: return haelt(35.0, 14.0)                                         # herunterholen und noch ein Stueck normal
+	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b))
 func s_burnout_beta() -> Array:
 	if t < .7: return []
 	if t < 5.6: return ["W", "S"] + (["A"] if t > 2.0 and t < 3.6 else (["D"] if t > 3.8 and t < 5.2 else []))
@@ -202,9 +202,9 @@ func s_sturz_ueberschlag() -> Array:
 	if t < .5: return faehrt(16.0)
 	if t < 1.05: return ["Shift", "W"]
 	return ["W"] if not b.st.crashed and not m.has("ab Sturz") else []                 # einfach Vollgas halten: zu viel des Guten
-func s_sturz_bordstein() -> Array:
+func s_sturz_vorn() -> Array:                                               ## viel zu lange vorn gebremst: ueber den Lenker. (Am Bordstein allein faellt man seit 0.2.2 nicht mehr)
 	if m.has("ab Sturz"): return []
-	return faehrt(42.0)
+	return faehrt(48.0) if t < .8 else ["Shift", "S"]
 func s_laufen() -> Array:
 	var z := b.global_position
 	if t < -13.5: return []
@@ -228,9 +228,9 @@ func s_jet_fahrt() -> Array:
 	if t < 1.2: return []
 	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b)) + (["W"] if t < 8.8 else [])
 func s_ninja_fahrt() -> Array:
-	if t < 1.0: return []
-	if t < 3.6: return ["Shift"] + (["W"] if (t > 1.2 and t < 1.38) or (t > 1.8 and t < 2.0) or (t > 2.4 and t < 2.75) else [])          # Kupplung gezogen, drei Gasstoesse
-	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b)) + (["W"] if t < 10.6 else [])
+	if t < .8: return []
+	if t < 3.6: return ["Shift"] + (["W"] if (t > .9 and t < 1.25) or (t > 1.7 and t < 2.05) or (t > 2.5 and t < 3.1) else [])          # Kupplung gezogen, drei Gasstoesse
+	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b)) + (["W"] if t < 12.4 else [])
 
 ## Was die Szene zeigen muss: [Beschreibung, erreicht]
 func ziele() -> Array:
@@ -241,10 +241,10 @@ func ziele() -> Array:
 		"burnout_beta": return [["Rad dreht durch (ueber 6 m/s)", x.dreh > 6.0], ["bleibt dabei fast stehen", _tempo(1.5, 5.0) < 16.0], ["faehrt danach los", _tempo(8.0, 9.0) > 18.0], ["kein Sturz", not x.has("ab Sturz")]]
 		"stoppie_eride": return [["Heck ueber 25 Grad hoch", x.min < -25.0], ["kein Sturz", not x.has("ab Sturz")]]
 		"sturz_ueberschlag": return [["ueber 90 Grad", x.max > 90.0], ["Sturz im Film, frueh genug", nach.call("Sturz") > 1.0 and nach.call("Sturz") < 7.0], ["steht wieder", f.zustand == f.Z.LAUFEN]]
-		"sturz_bordstein": return [["Sturz im Film, frueh genug", nach.call("Sturz") > .5 and nach.call("Sturz") < 5.0], ["steht wieder", f.zustand == f.Z.LAUFEN]]
+		"sturz_vorn": return [["ueber den Lenker", b.crash.reason == "lenker"], ["Sturz im Film, frueh genug", nach.call("Sturz") > .5 and nach.call("Sturz") < 5.0], ["steht wieder", f.zustand == f.Z.LAUFEN]]
 		"laufen": return [["gerannt (ueber 4 m/s)", x.get("lauf", 0.0) > 4.0], ["gesprungen", x.has("sprung")], ["sitzt wieder auf dem Moped", not f.aktiv]]
 		"jet_fahrt": return [["ueber 60 km/h", x.v > 60.0], ["kein Sturz", not x.has("ab Sturz")]]
-		"ninja_fahrt": return [["ueber 85 km/h", x.v > 85.0], ["mindestens 3 Gaenge", spur.map(func(q: Array) -> int: return q[8]).max() >= 3], ["kein Sturz", not x.has("ab Sturz")]]
+		"ninja_fahrt": return [["ueber 68 km/h", x.v > 68.0], ["Gasstoss ueber 8000 U/min", spur.any(func(q: Array) -> bool: return q[0] > .8 and q[0] < 3.6 and q[7] > 8000)], ["mindestens 3 Gaenge", spur.map(func(q: Array) -> int: return q[8]).max() >= 3], ["kein Sturz", not x.has("ab Sturz")]]
 	return []
 func _lang(w: float) -> float:
 	var l := 0.0; var n := 0.0

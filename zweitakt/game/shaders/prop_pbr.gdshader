@@ -26,7 +26,7 @@ void vertex() {
 	v_inst = INSTANCE_CUSTOM + einzel;
 	v_kenn = UV2;
 	v_h = VERTEX.y;
-	if (weit > 0.0) { VERTEX *= 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); }
+	if (weit > 0.0) { float wf = 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); VERTEX *= wf * step(0.03, wf); }
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {

@@ -13,7 +13,7 @@ varying flat vec4 v_inst;
 varying vec3 v_w;
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float rausch(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { v_inst = INSTANCE_CUSTOM + einzel; if (weit > 0.0) { VERTEX *= 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); } v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { v_inst = INSTANCE_CUSTOM + einzel; if (weit > 0.0) { float wf = 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); VERTEX *= wf * step(0.03, wf); } v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float art = floor(UV2.x + 0.5);
 	vec2 q = vec2(v_w.x + v_w.z, v_w.y);

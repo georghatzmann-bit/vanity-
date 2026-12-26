@@ -60,11 +60,11 @@ func _bild() -> void:
 	print("== Bildschirm"); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); var u: Node = b.ui; u.im_spiel = false; u.show_menu(); await b.warte(.3); F.neueste = ""
 	var n: Node = F.new(); root.add_child(n); await b.warte(.5); ok("ohne neue Version: Menue bleibt", u.oberster().name == "menue"); F.neueste = "9.9.9"; n.ergebnis = "neu"; await b.warte(.6); var s: Control = u.oberster(); ok("Hinweis kommt im Hauptmenue", s.name == "neuversion", s.name); if s.name != "neuversion": return
 	var t := _text
-	ok("Text", "Neue Version da." in t.call() and "Bitte im Launcher aktualisieren." in t.call() and "9.9.9" in t.call(), t.call())
+	ok("Text", "Neue Version da" in t.call() and "Bitte im Launcher aktualisieren." in t.call() and "9.9.9" in t.call(), t.call())
 	var kn := _knoepfe
 	ok("Knoepfe", kn.call() == ["Launcher öffnen", "Trotzdem allein spielen"], str(kn.call())); ok("Launcher ist ausgewaehlt", root.gui_get_focus_owner() == s._los)
 	for g: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(3440, 1440)]: root.size = g; await b.bilder(3); var bild := Rect2(Vector2.ZERO, s.size); ok("passt auf %s" % g, s.find_children("*", "Button", true, false).all(func(k: Button) -> bool: return bild.encloses(k.get_global_rect())) and s.find_children("*", "Label", true, false).all(func(k: Label) -> bool: return bild.encloses(k.get_global_rect())))
 	u.zurueck(); await b.warte(.5); ok("allein spielen: zurueck im Menue, kommt nicht wieder", u.oberster().name == "menue", u.oberster().name); u.open_lobby(); await b.warte(.3); s = u.oberster(); ok("Online: erst aktualisieren", s.name == "neuversion", s.name); ok("ohne Trotzdem", kn.call() == ["Launcher öffnen", "Zurück"], str(kn.call())); ok("sagt, warum", "Online geht es nur" in t.call(), t.call())
-	u.zurueck(); await b.warte(.4); F.neueste = ""; u.open_lobby(); await b.warte(.3); s = u.oberster(); ok("Mit der neuesten Version geht die Lobby auf", s.name == "lobby"); ok("Sie heisst Online", "ONLINE" in t.call(), str(t.call()).left(120))
+	u.zurueck(); await b.warte(.4); F.neueste = ""; u.open_lobby(); await b.warte(.3); s = u.oberster(); ok("Mit der neuesten Version geht die Lobby auf", s.name == "lobby"); ok("Sie heisst Online", "online" in str(t.call()).to_lower() and not "mehrspieler" in str(t.call()).to_lower(), str(t.call()).left(120))
 	for q: Array in [[F.NEU, "Launcher öffnen"], [F.ALT, "Noch einmal versuchen"]]: s._fehler = q[0]; s._ziel_code = "K7QM3X"; s.seite = "fehler"; s._baue(); await b.bilder(3); ok("Andere Version beim Beitreten: %s" % q[1], q[0] in t.call() and q[1] in kn.call(), str(kn.call()))
 	n.queue_free(); u.schliesse_alle(); b.zurueck()

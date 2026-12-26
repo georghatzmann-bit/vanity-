@@ -64,7 +64,7 @@ func _geschafft(k: String) -> void:
 func takt(dt: float, b: Node3D) -> void:
 	_uhr += dt; var st: RefCounted = b.st; _darf = b.get("input_enabled") != false; _lerne(st, dt)
 	var platz := frei(st) or id == "gas"; var an := id != "" and platz and not (_fertig and _haken <= 0.0)
-	a = move_toward(a, 1.0 if an else 0.0, dt * (4.0 if an else 8.0)); if a > 0.0 or bild.modulate.a > 0.0: bild.modulate.a = Stil.sanft(a); bild.queue_redraw()
+	a = move_toward(a, 1.0 if an else 0.0, dt * (7.0 if an else 9.0)); if a > 0.0 or bild.modulate.a > 0.0: bild.modulate.a = Stil.sanft(a); bild.queue_redraw()
 	if id != "":
 		var v: float = absf(st.speed); if platz: _t += dt
 		if _fertig: _haken = maxf(0.0, _haken - dt)

@@ -13,7 +13,7 @@ class Puppe extends Node3D:
 	func teleport(p: Vector3, y: float) -> void: global_position = p; rotation.y = y; geholt += 1
 	func set_input_enabled(_b: bool) -> void: pass
 var g: Node; var ev: Node; var geo: Node; var n: Node; var p: Puppe; var args := {}; var fails := 0; var checks := 0; var meld := []; var ordner := ""; var kinder := {}; var chat_ := []; var toast_ := []
-const PORT := 24755
+var PORT := int(OS.get_environment("ZT_PORT")) if OS.has_environment("ZT_PORT") else 24755          ## ZT_PORT=24900: zwei Prüfstände zugleich, ohne dass einer beim anderen mitspielt
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); args[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -125,7 +125,7 @@ func t_code() -> void:
 func t_paket() -> void:
 	var s := Zustand.new(); s.transform = Transform3D(Basis(Vector3(.3, .8, -.2).normalized(), 2.1), Vector3(-1234.567, 512.25, 1777.891)); s.velocity = Vector3(12.3, -4.5, 25.0); s.lean = -.62; s.pitch = .81; s.clutch = .5; s.clutch_kick = 1.0; s.wheelie_art = "kupplung"; s.gear = 4; s.rpm = 8765; s.rpm_max = 11000; s.trick = "superman"; s.surface_r = "gravel"; s.wheelie = true; s.horn = true
 	var b := Paket.packe(s, {rauch = .7, schild_weg = true, blinker_weg = true}, 123456); var d := Paket.entpacke(b); ok("Groesse", b.size() == Paket.LANG, "%d Byte, %.1f kB/s je Spieler" % [b.size(), b.size() * 25 / 1024.0]); ok("Lage", d.pos.distance_to(s.transform.origin) < .002 and Basis(d.rot).x.distance_to(s.transform.basis.x) < .001); ok("Werte", absf(d.lean - s.lean) < .001 and absf(d.pitch - s.pitch) < .001 and absf(d.velocity.z - 25.0) < .01 and d.gear == 4 and d.wheelie and d.horn and not d.crashed and d.schild_weg and d.blinker_weg and not d.spiegel_weg and d.wheelie_art == "kupplung" and d.clutch_kick == 1.0 and d.trick == "superman" and d.surface == "gravel" and absf(d.rauch - .7) < .01)
-	var dp := Paket.entpacke(Paket.packe(s, {panne = true, rauch = .55}, 7)); ok("Panne und Qualm kommen an, ohne ein Byte mehr", dp.panne == true and absf(dp.rauch - .55) < .01 and d.panne == false and dp.surface_r == s.surface_r and dp.trick == s.trick and dp.wheelie_art == s.wheelie_art)
+	var dp := Paket.entpacke(Paket.packe(s, {panne = true, rauch = .55}, 7)); ok("Panne und Qualm kommen an, ohne ein Byte mehr", dp.panne == true and absf(dp.rauch - .55) < .01 and d.panne == false and dp.surface == s.surface_r and dp.trick == s.trick and dp.wheelie_art == s.wheelie_art)
 	s.hocke = .8; var d1 := Paket.entpacke(Paket.packe(s, {}, 5)); s.hocke = 0.0; var d2 := Paket.entpacke(Paket.packe(s, {}, 6)); ok("Hocke vor dem Sprung kommt an", d1.hocke == true and d2.hocke == false and d1.wheelie and not d1.schild_weg)
 	s.velocity = Vector3(NAN, INF, 0); s.lean = NAN; s.transform.origin.x = 1.0; d = Paket.entpacke(Paket.packe(s, {}, 1)); ok("NaN bleibt draussen", d.is_empty() or is_finite(d.lean) and is_finite(d.velocity.x)); var r := RandomNumberGenerator.new(); r.seed = 3; var durch := 0; var t0 := Time.get_ticks_usec()
 	for i in 6000:

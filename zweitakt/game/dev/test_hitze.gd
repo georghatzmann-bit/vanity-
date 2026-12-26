@@ -5,7 +5,7 @@ const Bike := preload("res://scripts/bike/bike.gd")
 const V := preload("res://scripts/bike/verschleiss.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const VOLL := {s51 = ["zyl_90", "kol_schmiede", "kw_renn", "ver_28", "luf_race", "aus_reso2", "krm_36", "kup_renn", "get_5r", "zue_race", "ket_race", "rei_semi"],
-	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], jet = ["jt_dro_offen", "jt_zyl_95", "jt_aus_95", "jt_ver_21", "jt_kw_renn", "jt_zue_innen", "jt_kup_renn", "jt_var_gross", "jt_rie_breit", "jt_kue_gross"], ninja = ["ni_zyl_450", "ni_kup_renn", "ni_ecu_race", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_luf_dauer"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_75", "kw_verst"], habicht = []}
+	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst", "bt_zue_innen", "bt_ver_28", "bt_aus_88"], jet = ["jt_dro_offen", "jt_zyl_95", "jt_aus_95", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_kw_renn", "jt_zue_prog", "jt_kup_renn", "jt_gew_24", "jt_var_giga", "jt_rie_breit", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"], ninja = ["ni_zyl_450", "ni_kup_renn", "ni_ecu_race", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_luf_dauer"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_75", "kw_verst"], habicht = []}
 var TICK := 1.0 / Engine.physics_ticks_per_second
 var args := {}; var checks := 0; var fails := 0; var game: Node; var ev: Node; var world: Node3D; var b: RigidBody3D; var v: Node3D; var rufe := []; var brueche := []
 
@@ -33,9 +33,9 @@ func frisch(bike := "s51", teile := [], setup := {}) -> void:
 func mopeds() -> Array: return Array(str(args.get("bike", "s51,sr50,star,beta,eride,ninja,jet")).split(","))
 func stufen() -> Array: return Array(str(args.get("stufe", "serie,voll")).split(","))
 
-## Burnout wie im Spiel: W und S halten. Schwache Mopeds bekommen das Rad mit kurz gezogener Kupplung los
+## Burnout wie im Spiel: W und S halten. Schwache Mopeds bekommen das Rad mit kurz gezogener Kupplung los (Roller: nur W und S)
 func brenn(sek: float, neu := false) -> void:
-	if neu: await sim(0.7, {gas = 1.0, bremse = 1.0, kupplung = 1.0}); sek -= 0.7
+	if neu and not b.motor.vario: await sim(0.7, {gas = 1.0, bremse = 1.0, kupplung = 1.0}); sek -= 0.7
 	await sim(maxf(sek, 0.1), {gas = 1.0, bremse = 1.0})
 ## Burnout im Stand bis heiss, bis zum Klemmer und wieder von vorn bis zum Fresser
 func t_burnout() -> void:

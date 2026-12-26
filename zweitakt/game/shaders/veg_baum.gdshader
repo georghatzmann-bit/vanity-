@@ -51,11 +51,18 @@ void fragment() {
 			al = (al - 0.5) / max(fwidth(al), 0.0001) + 0.5;
 			float gz = abs(dot(gn, VIEW)); if (al < 0.5 || dn * 0.24 > gz) discard;   // Karten von der Kante ausblenden
 		}
+		// Kern der Hecke (lay.y = 2): kein schwarzer Kasten, sondern Laub im Schatten. Muster aus Blattbuescheln (12 cm und 4 cm), an den Kanten ausgefranst, Helligkeit wie im Inneren einer echten Hecke
+		float kern = step(1.5, lay.y), kl = 0.5;
+		if (kern > 0.5) {
+			kl = veg_noise(vec2(wpos.x + wpos.z, wpos.y * 1.2 + wpos.x * 0.35) * 8.5) * 0.55 + veg_noise(vec2(wpos.z - wpos.x * 0.8, wpos.y + wpos.z * 0.4) * 25.0) * 0.45;
+			if (kl < max(0.25, 0.66 * smoothstep(0.55, 0.10, abs(dot(gn, VIEW))))) discard;      // kleine Luecken: dahinter leuchtet das besonnte Laub der anderen Seite
+			fk = 0.10 + 0.80 * smoothstep(0.22, 0.80, kl); fn += (vec2(kl, veg_noise(wpos.xy * 25.0 + wpos.z * 17.0)) * 2.0 - 1.0) * 0.8;
+		}
 		vec3 n = texture(leaf_n, vec3(UV, lay.x)).rgb; vec2 nxy = n.xy * 2.0 - 1.0;
 		vec3 T = veg_nz(TANGENT), B = veg_nz(BINORMAL); if (!FRONT_FACING) N = -N;   // Godot dreht die Normale auf Rueckseiten um; Blaetter behalten die Kronennormale (wie im Fernbild)
 		NORMAL = veg_nz(N * (1.0 - 0.45 * dot(nxy, nxy)) + (T * nxy.x + B * nxy.y) * (0.80 - 0.35 * far_mix) + (T * fn.x + B * fn.y) * 0.85);
 		float zw = mix(0.34, 1.12, smoothstep(0.10, 0.92, n.b)); zw = mix(zw, 0.86, fm);      // Tiefe im Zweig selbst: Blaetter hinten/unten im Zweig liegen dunkler (sonst wirken grosse Karten flach)
-		float ao = min(vc.r * zw, 1.0) * mix(1.0, inst.w, 0.35) * (lay.y > 1.5 ? 0.55 : 1.0); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
+		float ao = min(vc.r * zw, 1.0) * mix(1.0, inst.w, 0.35) ; ao = mix(ao, min((0.46 + 0.80 * vc.r) * (0.50 + 1.1 * kl), 1.0), kern); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
 		vec3 al3 = c.rgb * v * (0.72 + 0.56 * inst.y); al3 *= mix(vec3(1.0), vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45), 1.0);
 		ALBEDO = al3 * mix(0.55, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.20, wetness); METALLIC = 0.0;
 		BACKLIGHT = al3 * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);

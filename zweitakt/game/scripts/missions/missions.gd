@@ -67,7 +67,7 @@ var _kann := {}; var _kann_h := 0
 func kann() -> Dictionary:
 	if not Game.state.get("bikes") is Dictionary or not Game.state.bikes.has(Game.state.get("current", "")): return {ps = 3.7, vmax = 60.0, hebt = .4}
 	var c: Dictionary = Game.config(); var h := hash([c.get("bike"), c.get("parts"), c.get("setup")]); if h == _kann_h and not _kann.is_empty(): return _kann
-	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var s: Dictionary = dy.stats(c); _kann_h = h; _kann = {ps = float(s.ps), vmax = float(s.vmax), hebt = float(dy.hebt(c)), cfg = c}; return _kann
+	var dy: GDScript = load("res://scripts/bike/dyno.gd"); var s: Dictionary = dy.stats(c); _kann_h = h; _kann = {ps = float(s.ps), vmax = float(s.vmax), hebt = float(dy.wh_kraft(c)), cfg = c}; return _kann
 func list() -> Array:
 	var l: Array = geschichte.liste()
 	for id: String in Katalog.ids():

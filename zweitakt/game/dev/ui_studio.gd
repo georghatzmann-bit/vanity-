@@ -19,6 +19,9 @@ func b_zuendung(n: String) -> void:
 	if b.ui._laden == null: await b_laden("laden")
 	get_meta("w").progress.emit("Fertig", 1.0); await b.bilder(4); b.ui.show_menu(); for i in 14: await b.warte(.12); await RenderingServer.frame_post_draw; if i > 5 or n == "zuendung": root.get_texture().get_image().save_png(out + n + "%02d" % i + ".png")
 	await b.warte(2.5)
+func b_neuversion(n: String) -> void:          # nur auf Wunsch: --nur=neuversion,neuversion2 (2 = jemand will online spielen)
+	if b.ui.oberster() == null: b.ui.show_menu()
+	load("res://scripts/net/fassung.gd").neueste = "0.2.3"; b.ui.oeffne("neuversion", {online = n.ends_with("2")}); await knips(n, 1.4); b.ui.zurueck(); await b.warte(.4)
 func b_fahrhilfe(n: String) -> void:
 	if b.ui.oberster() == null: b.ui.show_menu()
 	b.ui.oeffne("fahrhilfe", {weiter = "start_new"}); await knips(n, 1.4); b.ui.zurueck(); await b.warte(.4)

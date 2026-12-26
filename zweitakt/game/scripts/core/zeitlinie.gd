@@ -9,7 +9,17 @@ static var anzahl := 0
 static var _spur: Array = [[0, "Start"]]   ## [ab ms, was] in diesem Bild
 static var _t := 0
 var _n := 0
-static func notiz(t: String) -> void: if _spur.size() < 200: _spur.append([Time.get_ticks_msec(), t])
+## Bleibt doch einmal etwas stehen, steht wenigstens im Protokoll, wo: ein Nebenfaden schaut, ob noch Bilder kommen, und beim Laden, ob es noch neue Schritte gibt
+const STEHT := 10000
+const STOCKT := 25000
+static var laedt := false                  ## main.gd: zwischen Ladebild und "geladen"
+static var _zuletzt := "Start"; static var _schritt := 0; static var _aus := false
+var _faden: Thread
+static func _wache() -> void:
+	var schon := -1
+	while not _aus:
+		OS.delay_msec(100); var j := Time.get_ticks_msec(); if _t > 0 and j - _t > STEHT and schon != _t: schon = _t; print("[Bild] STEHT seit %d s, zuletzt: %s" % [STEHT / 1000, _zuletzt])
+static func notiz(t: String) -> void: _zuletzt = t; _schritt = Time.get_ticks_msec(); if _spur.size() < 200: _spur.append([Time.get_ticks_msec(), t])
 static func luft(ms := 60) -> bool: return _t > 0 and Time.get_ticks_msec() - _t > ms          # ohne den Knoten (Pruefstaende) nie
 ## Laeuft der Hauptfaden schon zu lange am Stueck, kommt hier erst ein Bild: das Ladebild bewegt sich weiter, und das Fenster bleibt ansprechbar.   await Zeitlinie.atmen(self)
 static func atmen(n: Node, ms := 40) -> void: if luft(ms) and n.is_inside_tree(): await n.get_tree().process_frame
@@ -39,9 +49,11 @@ static func wovon(spur: Array, bis: int) -> String:
 	for i in spur.size(): var ms: int = (spur[i + 1][0] if i + 1 < spur.size() else bis) - spur[i][0]; if ms >= 40 or spur.size() == 1: l.append("%s %d" % [spur[i][1], ms])
 	return ", ".join(l)
 func _init() -> void: name = "zeitlinie"; process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = -1000
-func _ready() -> void: print("[Bild] Programm da nach %.1f s" % (Time.get_ticks_msec() * .001)); _t = Time.get_ticks_msec()
+func _ready() -> void: print("[Bild] Programm da nach %.1f s" % (Time.get_ticks_msec() * .001)); _t = Time.get_ticks_msec(); _aus = false; _faden = Thread.new(); _faden.start(_wache, Thread.PRIORITY_LOW)
+func _exit_tree() -> void: _aus = true; if _faden: _faden.wait_to_finish(); _faden = null
 func _process(_d: float) -> void:
 	var j := Time.get_ticks_msec(); var ms := j - _t; laengstes = maxi(laengstes, ms)
 	if ms >= GRENZE:
 		_spur[0][0] = maxi(_spur[0][0], _t); anzahl += 1; _n += 1; if _n <= ZEILEN: print("[Bild] %d ms bei %.1f s: %s" % [ms, j * .001, wovon(_spur, j)])
 	_t = j; _spur = [[j, _spur.back()[1]]]
+	if laedt and j - _schritt > STOCKT: _schritt = j; print("[Bild] Laden stockt seit %d s, zuletzt: %s" % [STOCKT / 1000, _zuletzt])

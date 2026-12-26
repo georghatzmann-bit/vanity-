@@ -1,11 +1,12 @@
 extends SceneTree
 ## Pruefstand: MEHRERE LEUTE IN DER WERKSTATT (shop/spaetschicht.gd + shop/spaet_netz.gd) mit 2 bis 4 echten Prozessen ueber ENet auf diesem Rechner.
 ##   cd game && XDG_DATA_HOME=/tmp/x godot --headless --path . --script res://dev/test_garage_netz.gd -- [--only=rein,umbau,tausch,raus,abbruch,wirtweg,dazu] [--leute=3] [--laut]
+## Mit Bild (nur der Gastgeber, ohne Stadt):  tools/run.sh 960x540 --script res://dev/test_garage_netz.gd -- --only=rein,umbau --aus=/ordner/
 ## Dieser Prozess ist der Gastgeber und fuehrt Regie. Die Mitspieler starten von selbst, bekommen ihre Aufgaben ueber befehl_<nr>.json und schreiben fuenfmal je Sekunde nach stand_<nr>.json, was sie sehen.
 ## Jeder Prozess hat die echte Werkstatt, ein echtes Moped mit Physik und die echten Moped-Modelle der anderen (Mitfahrer.auch_ohne_bild), nur keine Stadt.
 const Code := preload("res://scripts/net/code.gd")
 const DIR := "res://assets/models/wahrzeichen/"
-const PORT := 24871
+var PORT := int(OS.get_environment("ZT_PORT")) if OS.has_environment("ZT_PORT") else 24871          ## ZT_PORT=24900: zwei Prüfstände zugleich, ohne dass einer beim anderen mitspielt
 class Welt extends Node3D: var sys := {}
 ## Oberflaeche fuer heimreise.gd: blendet nicht ab, macht es gleich
 class Hud extends Node: 
@@ -46,6 +47,10 @@ func _run() -> void:
 	for k in kinder.values(): sag(k, "ende")
 	await warte(1.0); n.leave(); await warte(.5); for p: int in kinder: if OS.is_process_running(p): OS.kill(p)
 	print("\n%d Prüfungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
+func knips(name: String) -> void:
+	if not args.has("aus") or DisplayServer.get_name() == "headless": return
+	for i in 6: await process_frame
+	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(str(args.aus) + name + ".png")
 func ok(name: String, gut: bool, info := "") -> void:
 	checks += 1; if not gut: fails += 1
 	print("   %s %s  %s" % ["OK    " if gut else "FEHLER", name, info])
@@ -141,7 +146,7 @@ func t_rein() -> void:
 	for k: int in oben:          # wer schon unten ist, bleibt da
 		sag(k, "rein"); var da := await bis(func() -> bool: return stand(k).haelt, 22.0); ok("%d kommt in den Schuppen" % k, da, stand(k).z); if not da: zeig(l)
 		await bis(func() -> bool: return stand(k).z in ["RUNTER", "RAUS_U", "DRIN"], 8.0)
-	ok("alle unten", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.z == "DRIN"), 40.0)); await warte(3.0); zeig(l)
+	ok("alle unten", await bis(func() -> bool: return wer(l, func(d: Dictionary) -> bool: return d.z == "DRIN"), 40.0)); await warte(3.0); zeig(l); await knips("rein")
 	for k: int in l:
 		var d := stand(k); ok("%d: niemand steckt in meinem Moped" % k, d.mess.nah > .9, "%.2f m, %s" % [d.mess.nah, d.mess.wo]); ok("%d: Kamera steckt in keinem Moped" % k, d.mess.kam > .55, "%.2f m" % d.mess.kam); ok("%d: niemand hat mich geschubst" % k, d.mess.schub < 1.5, "%.1f m/s" % d.mess.schub); ok("%d: ich sehe alle anderen" % k, d.leute.size() == l.size() - 1 and d.leute.values().all(func(q: Dictionary) -> bool: return q.sicht and q.da), str(d.leute.values().map(func(q: Dictionary) -> bool: return q.sicht)))
 		ok("%d: die anderen stehen auf freien Plätzen" % k, abstand(d) > 1.0, "%.2f m" % abstand(d)); ok("%d: Tore zu" % k, d.tor < .02, "%.2f" % d.tor)
@@ -165,7 +170,7 @@ func t_umbau() -> void:
 	var l := [0] + alle(); await unten(l); for k: int in l: sag(k, "werkstatt")
 	await warte(2.0); for k: int in l: sag(k, "merke")
 	await warte(1.0); var teil := ""; for q: Dictionary in g.catalog.parts: if q.slot == "auspuff" and q.level > 0 and (q.get("fits", []) as Array).has("s51"): teil = q.id
-	sag(1, "teil", {slot = "auspuff", id = teil}); var i1 := num(1); ok("Umbau kommt bei allen an (%s)" % teil, await bis(func() -> bool: return wer(l.filter(func(k: int) -> bool: return k != 1), func(d: Dictionary) -> bool: return d.leute.has(i1) and d.leute[i1].teile.auspuff == teil), 8.0)); await warte(2.0); zeig(l)
+	sag(1, "teil", {slot = "auspuff", id = teil}); var i1 := num(1); ok("Umbau kommt bei allen an (%s)" % teil, await bis(func() -> bool: return wer(l.filter(func(k: int) -> bool: return k != 1), func(d: Dictionary) -> bool: return d.leute.has(i1) and d.leute[i1].teile.auspuff == teil), 8.0)); await warte(2.0); zeig(l); await knips("umbau")
 	for k: int in l: var d := stand(k); ok("%d: am Moped auf der Bühne steckt kein anderes" % k, d.mess.buehne > 1.3, "%.2f m" % d.mess.buehne); ok("%d: Zeit läuft weiter" % k, not d.pause); ok("%d: kein fremdes Moped vor der Kamera" % k, d.mess.kam > .9, "%.2f m" % d.mess.kam)
 	for k: int in l: sag(k, "werkstatt_zu")
 	await warte(1.0); for k: int in l: ok("%d: nach der Werkstatt wieder die Kamera im Keller" % k, stand(k).kam_werk and stand(k).z == "DRIN")
