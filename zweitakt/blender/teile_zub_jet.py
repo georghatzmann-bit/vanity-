@@ -134,21 +134,24 @@ def _(B):
     o=auslass(p,a,d,L,M,13.5,24,'edelstahl');halter(p,None,'edelstahl');klemme(p,D,.30,(140,-512,300));z=topfhalter(p,a,d,M,R,L*.42);p.add(tube([z,(120,-566,361)],6,12),'edelstahl');p+=bolt(8,typ='hex').xf(aim((1,0,0)),(122,-566,361))
     B.an('swingarm',p);B.mk('fx_exhaust','swingarm',o,d)
 # ---------------------------------------------------------------- 5 voellig uebertrieben: Titan-Segmente mit Anlassfarben, langer Carbon-Topf mit Titankappe
-@teil('auspuff','jt_aus_titan','jet')
-def _(B):
-    a,e=V3([187,-764,442]),V3([198,-452,306]);D=Birne(weg(AW[:-2],a,e),[(q,r*(1.10 if .15<q<.68 else 1.03)) for q,r in PROF]);p=P();S=tuple(np.round(np.r_[.02,np.linspace(.055,.97,25)],4))
+def rennbirne(B,m='titan',dick=(1.10,1.03),R=38.,text='TITAN',wo=(187,-764,442),kappe='titan'):
+    """von Hand geschweisste Birne aus vielen Segmenten mit Naehten; dick = (Bauch, Rest)"""
+    a,e=V3(wo,float),V3([198,-452,306]);D=Birne(weg(AW[:-2],a,e),[(q,r*(dick[0] if .15<q<.68 else dick[1])) for q,r in PROF]);p=P();S=tuple(np.round(np.r_[.02,np.linspace(.055,.97,25)],4))
     def hitze(x0,x1):
         def f(V):
             x=D.b.weg(V);u=(x-D.s0)/(D.L-D.s0);k=np.min(np.abs(x[:,None]-V3([D.x(q) for q in S])[None]),1);return np.clip(.18+.62*np.clip(1-u*1.7,0,1)+.40*np.exp(-(k/5.5)**2),0,1)
         return dict(b=f,oel=0.)
-    D.koerper(p,S,'titan',hitze,'titan',1.0,.95,26);D.flansch(p,'titan')
-    R=38.
-    M,d,L=achse(a,e);kx=lambda k,z:np.stack([k*(38+2.5*np.cos(3*t))*np.cos(t) for t in[np.linspace(0,2*math.pi,73)[:-1]]]+[k*(38+2.5*np.cos(3*t))*np.sin(t) for t in[np.linspace(0,2*math.pi,73)[:-1]]]+[np.full(72,z)],1)   # leicht dreikantig
+    D.koerper(p,S,m,hitze,m,1.0,.95,26);D.flansch(p,m);z_=R/38.
+    M,d,L=achse(a,e);kx=lambda k,z:np.stack([k*z_*(38+2.5*np.cos(3*t))*np.cos(t) for t in[np.linspace(0,2*math.pi,73)[:-1]]]+[k*z_*(38+2.5*np.cos(3*t))*np.sin(t) for t in[np.linspace(0,2*math.pi,73)[:-1]]]+[np.full(72,z)],1)   # leicht dreikantig
     kz=lambda q:mantel(kx,q,M,a)
-    p.add(kz([(1,24)]+[(1,z) for z in np.linspace(50,L-60,6)]+[(1,L-40)]),'carbon');p.add(kz([(.02,0),(.40,0),(.72,3),(.94,9),(1.035,14),(1.035,26),(.99,26.4)]),'titan',.35);p.add(kz([(.99,L-42.4),(1.035,L-42),(1.035,L-22),(.98,L-10),(.80,L-2),(.52,L),(.40,L)]),'titan',.55)
-    for z in(20,L-34):nietring(p,a,M,38.6,z,18,'titan',2.4)
-    o=auslass(p,a,d,L,M,15,10,'titan',70);wort(p,a,d,41.,96,'TITAN',19,'dekorw',oben=.30)
-    halter(p,None,'titan');klemme(p,D,.30,(140,-512,300),'titan');z=topfhalter(p,a,d,M,39.6,L*.46,'carbon');p.add(tube([z,(120,-566,361)],6,12),'titan');p+=bolt(8,typ='inbus').xf(aim((1,0,0)),(122,-566,361))
+    p.add(kz([(1,24)]+[(1,z) for z in np.linspace(50,L-60,6)]+[(1,L-40)]),'carbon');p.add(kz([(.02,0),(.40,0),(.72,3),(.94,9),(1.035,14),(1.035,26),(.99,26.4)]),kappe,.35);p.add(kz([(.99,L-42.4),(1.035,L-42),(1.035,L-22),(.98,L-10),(.80,L-2),(.52,L),(.40,L)]),kappe,.55)
+    for z in(20,L-34):nietring(p,a,M,38.6*z_,z,18,kappe,2.4)
+    o=auslass(p,a,d,L,M,15*z_,10,kappe,70);wort(p,a,d,R+3.,96,text,19,'dekorw',oben=.30)
+    halter(p,None,m);klemme(p,D,.30,(140,-512,300),m);z=topfhalter(p,a,d,M,R+1.6,L*.46,'carbon');p.add(tube([z,(120,-566,361)],6,12),m);p+=bolt(8,typ='inbus').xf(aim((1,0,0)),(122,-566,361))
     B.an('swingarm',p);B.mk('fx_exhaust','swingarm',o,d)
+@teil('auspuff','jt_aus_evo','jet')
+def _(B):rennbirne(B)
+@teil('auspuff','jt_aus_95','jet')
+def _(B):rennbirne(B,'stahl',(1.30,1.10),44.,'95 RACE',(196,-770,452),'gefraest')
 
 import teile_zub_jet2

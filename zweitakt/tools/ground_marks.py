@@ -184,4 +184,9 @@ def build(c):
         if 7.5<=b<13:ln(co[0]+f*b/2,co[0]+f*b/2+e*a)
     for q in gn.BELEGT['parkplatz']['liste']:                                        # belegte Parkplaetze: Trennstriche der Stellplaetze
         for a_,b_,c_,d_ in q['striche']:m.band([[a_,b_],[c_,d_]],.12,'B',.4)
+    # ---- einzeln belegte Markierungen (Strassenfotos)
+    for x,z,dx,dz in gn.BELEGT['marken']['zahl30']:m.stamp([x,z],[dx,dz],4.6,1.9,4,'A',.35)
+    for a_,b_,w_ in gn.BELEGT['marken']['furt']:
+        a_,b_=np.array(a_,float),np.array(b_,float);r_=(b_-a_)/np.hypot(*(b_-a_));r_=np.array([-r_[1],r_[0]])*w_/2
+        for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'B',.3,(.5,.35))
     c.bg.log('Markierungen',m.nq,'Zebrastreifen',nz,'Parkflaechen',np_);return m.o

@@ -16,7 +16,7 @@ func _run() -> void:
 	b.zurueck(); quit()
 func _leer() -> void:
 	var h: Control = b.ui.hud; b.g.settings.gelernt = h.tipps.TEXT.keys(); h.neu_start(false); b.ui.meldungen.leeren(); h.auftrag = {}; h._aa = 0.0; b.ev.zone_left.emit("haendler"); b.ev.wanted_changed.emit(0); b.ev.police_seen.emit(0.0); h._pol_t = 0.0; b.p.verschleiss.l = []; b.p.verschleiss.tat = {}; h._sturz = 0.0
-	st.kunst = ""; st.kunst_rekord = false; st.crashed = false; st.wheelie = false; st.limiter = false; st.shift_hint = 0.0; st.clutch = 0.0; st.elektro = false; st.stufenlos = false; st.rpm_max = 7200.0; b.p.nitro_fill = .7; b.stelle(-104, 690); fahr(13.4, 5400, 3)
+	st.kunst = ""; st.kunst_rekord = false; st.crashed = false; st.wheelie = false; st.limiter = false; st.shift_hint = 0.0; st.clutch = 0.0; st.elektro = false; st.stufenlos = false; st.rpm_max = 7200.0; b.p.nitro_fill = .7; st.tank = .64; st.reserve = false; b.stelle(-104, 690); fahr(13.4, 5400, 3)
 func fahr(v: float, n: float, gang: int) -> void: st.speed = v; st.rpm = n; st.gear = gang; st.throttle = .6
 func kunst(k: String, m: float, s: float) -> void: st.kunst = k; st.kunst_m = m; st.kunst_s = s
 func knips(n: String, s := .6) -> void:
@@ -34,10 +34,10 @@ func s_fahren() -> void: ziel(); await knips("fahren", 1.0)
 func s_frei() -> void: fahr(9.0, 3600, 2); await b.warte(5.0); await knips("frei", .2)
 func s_schnell() -> void: ziel(); fahr(29.2, 7100, 5); st.limiter = true; await knips("schnell")
 func s_schalten() -> void: st.automatik = false; st.shift_hint = 1.0; fahr(16.0, 6900, 3); var h: Control = b.ui.hud; await knips("schalten"); st.shift_hint = 0.0; st.clutch = 1.0; fahr(16.0, 4200, 4); h.tacho._extra = "nitro"; await knips("kupplung"); h.tacho._extra = ""; st.automatik = true
-func s_strom() -> void: st.elektro = true; st.akku = .72; st.fahrstufe = "sport"; st.load = .55; fahr(15.0, 0, 0); await knips("strom"); st.akku = .11; st.fahrstufe = "race"; st.load = .9; await knips("strom2")
+func s_strom() -> void: st.elektro = true; st.tank = -1.0; st.akku = .72; st.fahrstufe = "sport"; st.load = .55; fahr(15.0, 0, 0); await knips("strom"); st.akku = .11; st.fahrstufe = "race"; st.load = .9; await knips("strom2")
 func s_auftrag() -> void: b.ev.mission_started.emit(b.auftrag()); await knips("auftrag", .9)
 func s_wheelie() -> void: ziel(); fahr(14.4, 6300, 3); st.wheelie = true; kunst("wheelie", 48.0, 3.2); await knips("wheelie")
-func s_rekord() -> void: ziel(); fahr(15.5, 5600, 4); kunst("wheelie", 86.0, 5.4); st.kunst_rekord = true; await b.warte(.3); st.kunst = ""; await knips("rekord", .5)
+func s_rekord() -> void: ziel(); fahr(15.5, 5600, 4); st.kunst_rekord = true; kunst("wheelie", 86.0, 5.4); await b.warte(.3); st.kunst = ""; await knips("rekord", .5)
 func s_trick2() -> void: kunst("sprung", 12.4, 1.1); await b.warte(.3); b.ev.stunt.emit("backflip", 300, "Doppelter Backflip – sauber!"); st.kunst = ""; await knips("salto", .3); await b.warte(1.4); b.ev.stunt.emit("nearmiss", 40, "Haarscharf vorbei!"); await knips("knapp", .3); await b.warte(1.4); b.ev.stunt.emit("speed", 60, "Neuer Rekord: über 62 km/h"); await knips("tempo", .3)
 func s_stoppie() -> void: fahr(8.0, 3000, 2); kunst("stoppie", 9.0, 1.4); await knips("stoppie")
 func s_geld() -> void: b.g.state.money = 1220; b.ev.money_changed.emit(1220, -20); await knips("geld_weg"); await b.warte(3.0); b.g.state.money = 1244; b.ev.money_changed.emit(1244, 24); await knips("geld_dazu")
@@ -92,7 +92,7 @@ func s_folge() -> void:
 ## Mopeds ohne normalen Gang, Nitro-Balken, Kontrast, und das Namensschild ueber Mitspielern (Label3D in echter Entfernung)
 func s_nitro() -> void: fahr(31.0, 8300, 5); await b.bilder(3); b.ui.hud.tacho._extra = "nitro"; await knips("nitro2", .4); b.ui.hud.tacho._extra = ""
 func s_arten() -> void:
-	st.elektro = true; st.akku = .62; st.fahrstufe = "sport"; st.spann = .7; fahr(20.0, 5000, 1); await knips("eride", .6); st.akku = .08; await knips("eride_leer", .4); st.elektro = false; st.stufenlos = true; fahr(22.0, 7200, 1); await knips("roller", .6); st.stufenlos = false
+	st.elektro = true; st.tank = -1.0; st.akku = .62; st.fahrstufe = "sport"; st.spann = .7; fahr(20.0, 5000, 1); await knips("eride", .6); st.akku = .08; await knips("eride_leer", .4); st.elektro = false; st.tank = .5; st.stufenlos = true; fahr(22.0, 7200, 1); await knips("roller", .6); st.stufenlos = false
 	fahr(31.0, 8300, 5); await b.bilder(3); b.ui.hud.tacho._extra = "nitro"; await knips("nitro", .4); b.ui.hud.tacho._extra = ""; b.g.settings.kontrast = true; b.ui.Einst.anwenden(self, false); ziel(); await knips("kontrast", .5); b.g.settings.kontrast = false; b.ui.Einst.anwenden(self, false)
 func s_name() -> void:
 	var aus: Array = root.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer and n.visible); for n: Node in aus: n.visible = false

@@ -17,7 +17,8 @@ test_verschleiss|300|--fixed-fps 60|--only=daten,aus
 test_zufuss|400|--fixed-fps 60|--teil=kern,spiel,polizei --mal=20
 test_netz|400||--only=code,paket,serie,puffer,verteiler,fern,abbruch,version,muell,zwei,eilig,voll|2
 test_freunde|200|||2
-test_ui2|300||--nur=lobby'
+test_ui2|300||--nur=lobby
+test_anzeige|120||'
 while IFS='|' read -r n sek gs ts mal <&3; do
   [ $# -gt 0 ] && [[ " $* " != *" $n "* ]] && continue
   t0=$SECONDS

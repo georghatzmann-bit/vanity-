@@ -23,7 +23,7 @@ func _run() -> void:
 	if v == null: print("FEHLER kein Verschleiss-Knoten am Moped"); quit(1); return
 	v.immer = true
 	horche()
-	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "sturz", "klemmer", "uebertreiben", "pflege", "kaufen", "teiletausch", "sprueche", "messung", "tempo", "balance"]
+	var all := ["daten", "aus", "defekte", "flicken", "reparieren", "speichern", "wechsel", "alt", "leihe", "knallen", "festsitzen", "bremsen", "auftrag", "tank", "mopeds", "sturz", "klemmer", "uebertreiben", "pflege", "kaufen", "teiletausch", "sprueche", "messung", "tempo", "balance"]
 	for n in (Array(str(args.only).split(",")) if args.has("only") else all): var t0 := Time.get_ticks_msec(); print("\n== ", n); await call("t_" + n); print("   (%d ms)" % (Time.get_ticks_msec() - t0))
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 
@@ -272,6 +272,47 @@ func t_auftrag() -> void:
 	for i in 200: v.takt(0.5, {fahrt = 5.0, km = 1.0, vollgas = 1.0})
 	ok("sperre haelt alles auf", v.defekte().is_empty()); v.sperre = false
 
+## Benzin und Pannen melden nie gleichzeitig (0.2.2, Kollege tanken): auf Reserve und leer faengt nichts Neues an, danach geht es normal weiter
+func _benzin(x: float, res := false) -> void:
+	if b.tank: b.tank.inhalt = x; b.tank.reserve = res; b.tank._warn = res
+	b.st.tank = x; b.st.reserve = res
+func t_tank() -> void:
+	await frisch(); v._f.zeit = 9999.0; v._f.ruhe = 0.0; var u := {fahrt = 0.5, km = 0.006, vollgas = 0.5, begrenzer = 0.5, hitze = 0.4, burnout = 0.5, bremse_v = 2.0, bremse_h = 2.0}
+	_benzin(0.14, true); v.bestrafe("kerze_bruecke", 1); v.bestrafe("kette_riss", 2); v.notreparatur("kette_riss"); ok("Panne gemeldet: der Tank wartet", v.redet()); signale.clear(); rufe.clear()
+	for i in 2400: v.takt(0.5, u)
+	ok("20 min Quaelen auf Reserve: keine neue Panne, nichts geht wieder auf", signale.is_empty() and rufe.is_empty() and v.defekte().size() == 2, "%s %s" % [signale.map(func(s): return s[1]), rufe.map(func(s): return s[0])])
+	await frisch(); ruhig(); v.bestrafe("auspuff_halter", 2); await sim(1.0); ok("Schaden, Tank voll: F flickt", v.aktion().get("id", "") == "auspuff_halter"); _benzin(0.0, true); await sim(1.0); ok("Tank leer: die Taste gehoert dem Benzin", v.aktion().is_empty() and not v.liegen())
+	v.bestrafe("kette_riss", 2); await sim(1.0); ok("Tank leer und Kette gerissen: erst flicken", v.aktion().get("id", "") == "kette_riss" and v.liegen())
+	await frisch(); v._f.zeit = 9999.0; v._f.ruhe = 0.0; signale.clear(); _benzin(1.0)
+	for i in 2400: v.takt(0.5, u)
+	ok("Vollgetankt: es geht normal weiter", not signale.is_empty()); await frisch(); await sim(13.0); ok("Nach 12 s darf der Tank reden", not v.redet()); v.bestrafe("kette_riss", 2); await sim(13.0); ok("Liegt mit gerissener Kette: der Tank wartet weiter", v.redet() and v.liegen())
+	if b.tank:                                                          # Ende zu Ende: beim Fahren kommt die Reserve kurz nach einer Panne. Beide Meldungen muessen nacheinander kommen
+		await frisch(); b.teleport(Vector3.ZERO, 0.0); await sim(2.0, {gas = 0.5}); _benzin(0.1502); rufe.clear(); v.bestrafe("auspuff_halter", 2); var wann := [-1.0, 0.0]
+		await sim(30.0, {gas = 0.5}, func() -> void:
+			wann[1] += TICK
+			if wann[0] < 0.0 and rufe.any(func(q): return q[0] == "Reserve"): wann[0] = wann[1])
+		ok("Reserve wartet, bis die Panne gelesen ist", rufe.any(func(q): return q[0] == "Reserve") and wann[0] >= 11.0, "nach %.1f s %s" % [wann[0], rufe.map(func(q): return q[0])])
+	_benzin(1.0)
+
+## Kurzer Durchlauf je Moped: jede Panne, die es haben kann, wird angekuendigt, verstaendlich gemeldet, laesst sich flicken oder abschleppen und mit einem neuen Teil heilen
+func t_mopeds() -> void:
+	for bk: String in game.catalog.bikes:
+		await frisch(bk); if v.moped != bk: ok(bk, false, "nicht gebunden"); continue
+		var schlecht := []; var n := 0; var teuer := 0; var teuer_id := ""; var schlepp := 0
+		for x: Dictionary in v._meine.duplicate():
+			v._f.liste = []; v._f.weg = {}; v._f.ersatz = {}; v._conf.zustand = {}; v._rechne(); rufe.clear(); game.state.money = 5000; game.state.anschreiben = 0; n += 1
+			if x.get("art", "") == "sturz": continue
+			if not v.bestrafe(x.id, 1): schlecht.append(x.id + " geht nicht"); continue
+			v._breche(v._f.liste.back()); var d: Dictionary = v.defekte().filter(func(q): return q.id == x.id)[0]
+			if rufe.size() < 2 or rufe.any(func(q): return str(q[0]).length() < 4 or str(q[1]).length() < 12 or str(q[1]).length() > 190): schlecht.append("%s Text %s" % [x.id, rufe.map(func(q): return str(q[0]).length() * 1000 + str(q[1]).length())])
+			if args.has("texte") and (args.texte == "alle" or bk == args.texte): print("      %s | %s | %s" % [x.id, " / ".join(rufe.map(func(q): return "%s: %s" % [q[0], q[1]])), d.flicken if d.geht else "(abschleppen)"])
+			if not d.geht: schlepp += 1
+			elif not v.notreparatur(x.id) or v.liegen(): schlecht.append(x.id + " liegt trotz Flicken")
+			var wer := "selbst" if v.selbst_moeglich(x.slot) else "werkstatt"; var k: int = v.kosten(x.slot, wer); if k > teuer: teuer = k; teuer_id = x.id      # Kurbelwelle, Getriebe und Akkuzellen macht nur die Werkstatt
+			if v.angebote(x.slot).size() < 2 and v.braucht_teil(x.slot): schlecht.append(x.id + " kein Teil im Laden")
+			if not v.reparieren(x.slot, wer) or v.defekte().any(func(q): return q.id == x.id) or v.liegen(): schlecht.append(x.id + " heilt nicht")
+		ok(bk, schlecht.is_empty(), "%d Schaeden, %d nur mit Abschleppen, teuerster %s %d Euro %s" % [n, schlepp, teuer_id, teuer, schlecht])
+
 func t_sturz() -> void:
 	# Stuerze sind keine Pannen mehr: Kleinkram, alles faehrt weiter. Nur ein harter Einschlag trifft EIN groesseres Teil, danach ist Schonzeit
 	await frisch(); var kl := {}
@@ -404,7 +445,7 @@ func _fahre(modus: String, stil: String, stufe: String, std: int) -> void:
 		jetzt[0] += dt; var u := {fahrt = dt}; var wild := r.randf_range(0.3, 1.7)
 		for k: String in s: if not k in ["sturz", "stuerze", "last", "landung", "holper", "klemmer"]: u[k] = float(s[k]) * dt / 3600.0 * wild
 		if r.randf() < float(s.stuerze) * dt / 3600.0: w.sturz(r.randf_range(1.5, 9.0) if r.randf() < 0.9 else 16.0)
-		if _pflegt_er: for q: Dictionary in w.pflege(): if q.anteil > 0.95: game.state.mittel = {}; for mi_: String in V.daten().mittel: game.state.mittel[mi_] = 9; w.pflegen(q.id)
+		if _pflegt_er and i % 30 == 0: for q: Dictionary in w.pflege(): if q.anteil > 0.95: game.state.mittel = {}; for mi_: String in V.daten().mittel: game.state.mittel[mi_] = 9; w.pflegen(q.id)
 		if r.randf() < float(s.get("klemmer", 0.0)) * dt / 3600.0 and w.fahrbereit(): w._klemmer_vorbei()
 		if float(s.landung) > 0.0 and r.randf() < float(s.landung) * 2.5 * dt / 3600.0: u.landung = 0.4 * r.randf_range(0.3, 1.7)
 		if r.randf() < float(s.holper) * dt / 3600.0: u.holper = r.randf_range(0.5, 1.5)
@@ -412,7 +453,7 @@ func _fahre(modus: String, stil: String, stufe: String, std: int) -> void:
 		
 		w._pruef = 1.0; w.takt(dt, u)
 		# Verhalten des Spielers: Liegenbleiber sofort flicken, sonst nach ein paar Minuten zur Werkstatt oder selbst machen
-		for d: Dictionary in w.defekte():
+		for d: Dictionary in (w.defekte() if not w._f.liste.is_empty() else []):
 			if d.art == "sturz" and r.randf() > dt / 3600.0: continue
 			if d.liegenbleiber:
 				if not d.geht: ausgaben += w.kosten(d.slot, "werkstatt") + 60; w.reparieren(d.slot, "werkstatt")      # abschleppen lassen

@@ -134,7 +134,7 @@ func _umzug_welt() -> void:
 ##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
 ## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
 signal regeln_neu
-const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
+const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true, tanken = true}
 const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "normal", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
 const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
 var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen

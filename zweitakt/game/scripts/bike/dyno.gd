@@ -32,6 +32,7 @@ static func force(p: Dictionary, nm: float, i: float) -> float:
 	if t > float(p.kette_nm): t = float(p.kette_nm) + (t - float(p.kette_nm)) * 0.35
 	return t * float(p.eta) / float(p.rad_h)
 
+static var _stufen := PackedFloat64Array()
 ## Hoechste Geschwindigkeit in m/s aus Leistung, Uebersetzung und Fahrwiderstand
 static func vmax(p: Dictionary, nitro := 0.0) -> float:
 	var m := float(p.masse) + FAHRER; var best := 0.0
@@ -42,14 +43,16 @@ static func vmax(p: Dictionary, nitro := 0.0) -> float:
 			if z > resist(p, v, m): best = v
 			v += 0.1
 		return best
+	# Von oben nach unten: das erste Tempo, bei dem noch Kraft uebrig ist, ist die Spitze dieses Gangs. Gleiche Stufen und gleiches Ergebnis wie von unten, aber rund zehnmal schneller (die Werkstatt rechnet das fuer jedes Teil)
+	if _stufen.is_empty(): var w := 4.0; while w < 140.0: _stufen.append(w); w += 0.1
+	var schub := float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0; var mal := _nitro(p, nitro); var n_max := float(p.n_max); var rad := float(p.rad_h); var unten := -1
 	for g in p.gaenge:
-		var i := float(g) * float(p.end); var v := 4.0
-		while v < 140.0:
-			var n := v / float(p.rad_h) * i * 9.5492966
-			if n > float(p.n_max): break
-			var f := force(p, Motor.full(p, n) * _nitro(p, nitro), i) + (float(p.rakete_n) + float(p.duese_n) if nitro > 0.0 else 0.0)
-			if f > resist(p, v, m): best = maxf(best, v)
-			v += 0.1
+		var i := float(g) * float(p.end); var k := mini(_stufen.bsearch(n_max * rad / maxf(i * 9.5492966, 0.001), false), _stufen.size() - 1)
+		while k >= 0 and _stufen[k] / rad * i * 9.5492966 > n_max: k -= 1
+		while k > unten:
+			var v := _stufen[k]
+			if force(p, Motor.full(p, v / rad * i * 9.5492966) * mal, i) + schub > resist(p, v, m): unten = k; best = v; break
+			k -= 1
 	return best
 
 ## Kraft am Hinterrad im besten Punkt des Gangs (N)
@@ -64,7 +67,7 @@ static func stats(cfg: Dictionary) -> Dictionary:
 	for c in curve(cfg):
 		if c.y > ps: ps = c.y; n_ps = c.x
 		if c.z > nm: nm = c.z; n_nm = c.x
-	var m := float(p.masse) + FAHRER; var v := vmax(p); var vn := vmax(p, 1.0)
+	var m := float(p.masse) + FAHRER; var v := vmax(p); var vn := vmax(p, 1.0) if float(p.nitro_x) > 1.0 or float(p.rakete_n) + float(p.duese_n) > 0.0 else v
 	# 0-50 km/h: Zug je Gang aufsummieren, Reifen begrenzt. Gleiche Regeln wie beim Fahren (engine.gd control): Kupplung schleift bis ins kraeftige Drehzahlband, danach dreht der Motor seine Schwungmasse mit hoch, geschaltet wird, wenn der naechste Gang staerker zieht
 	var band := Motor.kraeftig_ab(p, n_nm, nm, Motor.BAND_VOLL) if not strom else 0.0
 	var t := T_GAS + float(p.schwung) * Motor.FREI_X * maxf(n_nm * 0.97 - float(p.leerlauf), 0.0) * 0.10471976 / (Motor.FREI_NM * maxf(nm, 0.1)) if not strom else 0.0; var u := 0.0; var g := 0; var mu := float(p.grip) * (float(p.haft_v) * 0.4 + float(p.haft_h) * 0.6)
@@ -77,9 +80,11 @@ static func stats(cfg: Dictionary) -> Dictionary:
 			var f := minf(Vario.lage(p, u, los).z, grenz) + maxf(150.0 * (1.0 - u / 2.4), 0.0) - resist(p, u, m)
 			if f <= 1.0: t = 60.0; break
 			u += f / m * 0.02; t += 0.02
+	var g_alt := -1; var fest0 := 1.0; var hoch := INF
 	while u < bis and t < 60.0:
-		var i := float(p.gaenge[g]) * float(p.end); var n := u / float(p.rad_h) * i * 9.5492966; var fest := 1.0 if strom else Motor.hochdrehen(p, i, m)
-		if g < p.gaenge.size() - 1 and n > Motor.schaltpunkt(p, n_ps, float(p.gaenge[g + 1]) / float(p.gaenge[g])): 
+		if g != g_alt: g_alt = g; fest0 = 1.0 if strom else Motor.hochdrehen(p, float(p.gaenge[g]) * float(p.end), m); hoch = Motor.schaltpunkt(p, n_ps, float(p.gaenge[g + 1]) / float(p.gaenge[g])) if g < p.gaenge.size() - 1 else INF      # haengt nur am Gang: einmal rechnen statt in jedem Schritt
+		var i := float(p.gaenge[g]) * float(p.end); var n := u / float(p.rad_h) * i * 9.5492966; var fest := fest0
+		if g < p.gaenge.size() - 1 and n > hoch:
 			g += 1; t += float(p.schaltzeit) + T_SCHALT; i = float(p.gaenge[g]) * float(p.end); var n2 := maxf(u / float(p.rad_h) * i * 9.5492966, n_nm * 0.97 if u / float(p.rad_h) * i * 9.5492966 < band else 0.0)
 			u = maxf(u - (resist(p, u, m) / m) * float(p.schaltzeit), 0.0) + 0.8 * float(p.schwung) * maxf(n - n2, 0.0) * 0.10471976 * i * float(p.eta) / float(p.rad_h) / m; continue      # beim Einkuppeln gibt die Schwungmasse zurueck, was sie im kleineren Gang geschluckt hat
 		if n < band: n = maxf(n, n_nm * 0.97); fest = 1.0

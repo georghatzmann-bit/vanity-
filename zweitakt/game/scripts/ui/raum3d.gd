@@ -52,10 +52,16 @@ func moped(id: String, cfg: Dictionary) -> void:
 		return
 	_merke(pf)
 	var neu := id != _id; if visual == null: visual = BV.new(); visual.name = "Schaustueck"; _halter.add_child(visual)
-	_id = id; visual.setup(id, cfg); visual.parken(true); visual.licht(false)
+	var bild := _bild(id, cfg); if not neu and bild == _gezeigt: return                  # sieht genauso aus (Kolben, Getriebe, dasselbe Teil nach der Vorschau): nichts neu bauen
+	_id = id; visual.setup(id, cfg); _gezeigt = _bild(id, cfg); visual.parken(true); visual.licht(false)
 	if schau.ziel == null: schau._versatz = versatz; schau._za = 3.9 * weite; schau.zeige(visual)
 	_hell()
 	if neu: blick("ganz")
+## Alles, was man am Moped sieht, als eine Zahl
+var _gezeigt := 0
+func _bild(id: String, cfg: Dictionary) -> int:
+	var l := [id, cfg.get("colors"), cfg.get("design"), cfg.get("kennzeichen"), cfg.get("startnummer"), cfg.get("pflege")]; var p: Dictionary = cfg.get("parts", {}); for s: String in p: l.append(visual._variante(s, p[s]) if visual.bike == id else p[s])
+	return hash(l)
 ## Die letzten drei Modelle bleiben im Speicher: beim naechsten Oeffnen stehen sie sofort da
 static var _vorrat := {}; static var _holt := {}; static var hinten := false; var _soll := []; var _kommt := false; var _vor: ColorRect          # hinten: auch ohne Bild im Hintergrund lesen (Pruefung) · _kommt: Keller wird noch geladen
 static func _hinten() -> bool: return hinten or DisplayServer.get_name() != "headless"
@@ -76,10 +82,27 @@ func _geholt() -> void:
 		var st := ResourceLoader.load_threaded_get_status(pf) if _holt[pf] else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE; if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		_holt.erase(pf); _vorrat[pf] = ResourceLoader.load_threaded_get(pf) if st == ResourceLoader.THREAD_LOAD_LOADED else load(pf); return          # aufgebaut wird im naechsten Bild
 	if not _kommt: var s := _soll; moped(s[0], s[1])
+## Sind Modell und Bilder dieses Teils schon im Speicher? Wenn nicht, holt sie ein Nebenfaden. true = jetzt umbauen, es ruckelt nicht (frueher bis 390 ms, weil im Hauptfaden geladen wurde)
+static var _teile_da := {}
+func bereit(id: String, slot: String, teil: String) -> bool:
+	var gut := true
+	for p: String in _dateien(id, slot, teil):
+		if _teile_da.has(p): continue
+		if not _hinten(): _teile_da[p] = load(p); continue
+		match ResourceLoader.load_threaded_get_status(p):
+			ResourceLoader.THREAD_LOAD_LOADED: _teile_da[p] = ResourceLoader.load_threaded_get(p)
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS: gut = false
+			ResourceLoader.THREAD_LOAD_FAILED: _teile_da[p] = null
+			_: gut = false; if ResourceLoader.load_threaded_request(p) != OK: _teile_da[p] = null
+	return gut
+static func _dateien(id: String, slot: String, teil: String) -> Array:
+	var o := []; var e: Dictionary = BV.Zub.eintrag(id, slot, teil); if e.has("netz"): o.append(BV.Zub.ORT + BV.Zub.netz(id, e) + ".glb")
+	if slot == "design": var v := str(Game.part(teil).get("visual", "")); for p: String in [BV.ORT + "tex/design_%s_%s.png" % [id, v], BV.ORT + "tex/design_%s.png" % v]: if ResourceLoader.exists(p): o.append(p); break
+	return o.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
 func farben(c: Dictionary) -> void:
 	if not _soll.is_empty(): (_soll[1] as Dictionary).colors = c; return
 	if laden: if _id != "": laden.show_bike(_id, {bike = _id, parts = Game.stock_config(_id).parts, colors = c})
-	if visual: visual.farben(c)
+	if visual: visual.farben(c); _gezeigt = 0
 func blick(n: String) -> void:
 	if schau == null or schau.ziel == null: return
 	schau.blick(n); schau._za = clampf(schau._za * 1.22 * weite * weite, .9, 4.0) if n != "ganz" else schau._za * weite     # zwischen den Tafeln ist nur die Mitte frei

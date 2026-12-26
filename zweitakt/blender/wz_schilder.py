@@ -106,12 +106,14 @@ def preismast(n,kopf,zeilen,fk,bgk):
         w,h=im.size;d.rectangle((0,0,w,h),fill='#101216');k=h/len(zeilen);z7=min(k*.56,h*.115)
         for i,(s,p) in enumerate(zeilen):
             y=i*k;d.rectangle((4,y+4,w*.44,y+k-4),fill=bgk);txt(d,(w*.22,y+k*.5),s,'x',int(z7*.46),fk,maxw=w*.37);seg(d,w*.475,y+k*.5-z7*.5,p[:-1],z7);seg(d,w*.885,y+k*.5-z7*.5,p[-1],z7*.6)
-preismast('esso_preise','Esso',[('Diesel','1,679'),('Super E10','1,729'),('Super E5','1,789'),('Super Plus','1,889'),('LPG','0,989')],'#ffffff',EB)
+SPRIT=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../game/data/sprit.json')))['preise']
+def _sprit(k):return f'{SPRIT[k]:.3f}'.replace('.',',')      # derselbe Preis wie beim Tanken (bike/tank.gd)
+preismast('esso_preise','Esso',[(n,_sprit(k)) for n,k in(('Diesel','diesel'),('Super E10','e10'),('Super E5','e5'),('Super Plus','plus'),('Gemisch 1:50','gemisch'))],'#ffffff',EB)
 preismast('tp_preise','tankpool24',[('Diesel','1,629'),('AdBlue','0,799')],'#ffffff','#1d7a3c')
 @schild('esso_saeule',220,300)
 def _(im,d):
     w,h=im.size;d.rectangle((0,0,w,h),fill='#e9ebee');d.rectangle((0,0,w,h*.13),fill=EB);txt(d,(w*.5,h*.066),'Esso','k',int(h*.09));d.rounded_rectangle((w*.08,h*.17,w*.92,h*.60),8,fill='#12161a')
-    for i,(a,b) in enumerate((('Betrag €','42,18'),('Liter','23,58'),('€ / l','1,789'))):txt(d,(w*.14,h*(.235+.135*i)),a,'m',int(h*.042),'#9fb0bb','lm');seg(d,w*.52,h*(.20+.135*i),b,h*.080,'#e8f2f7','#1b2126')
+    for i,(a,b) in enumerate((('Betrag €',f'{23.58*SPRIT["e5"]:.2f}'.replace('.',',')),('Liter','23,58'),('€ / l',_sprit('e5')))):txt(d,(w*.14,h*(.235+.135*i)),a,'m',int(h*.042),'#9fb0bb','lm');seg(d,w*.52,h*(.20+.135*i),b,h*.080,'#e8f2f7','#1b2126')
     for i,(a,c) in enumerate((('Super E10','#2f8f46'),('Super E5','#0f6bb5'),('Diesel','#1c1c1c'))):d.rounded_rectangle((w*(.06+.31*i),h*.68,w*(.33+.31*i),h*.84),6,fill=c);txt(d,(w*(.195+.31*i),h*.76),a,'b',int(h*.045),maxw=w*.25)
     txt(d,(w*.5,h*.92),'Rauchen verboten – Motor aus','m',int(h*.038),'#333')
 tafel('esso_shop',560,96,EB,'Shop  ·  Bistro  ·  Backwaren',px=.42);tafel('esso_luft',220,96,EB,['Luft &','Wasser'],px=.6);tafel('esso_blau',64,64,EB,'');tafel('esso_waesche',420,96,EB,'Auto-Wäsche',px=.55,pf='r');tafel('tp_logo',640,120,'#1d7a3c','tankpool24',px=.66,st='x');tafel('tp_lkw',360,96,'#1d7a3c','Diesel für LKW',px=.44)

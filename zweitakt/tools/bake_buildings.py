@@ -303,7 +303,9 @@ def stil(b,m,F,D):
     """Aussehen eines Hauses nach Klasse. Fachwerk, Klapplaeden, Sprossen, Sandstein nur mit Beleg (daten/haus_klassen.json)"""
     i=b['i'];s=Welt();s.r=R(i);s.i=i;h=W.hz.get(i,i);fo=dict(W.foto.get(h,{}));fo=fo if h==i else {k:v for k,v in fo.items() if k in('putz','tor')};s.fo=fo;s.k=fo.get('art') or art(b,m);c=np.array(m['c']);s.c=c;s.poi=m.get('poi',[]);k=s.kl=W.kl[i];r=R(200000+W.gr[h])
     s.gew=c[1]<-1050 and c[0]>300 and s.k in('halle','zweck','haus','silo','technik');s.ort=min(np.hypot(*(c-MARKT)),np.hypot(*(c-SCHLEG)))<230;s.laeden=False
-    s.putz=hx(fo.get('putz') or r.w(PUTZ_K[k]));j=r(.97,1.02);s.putz=tuple(int(min(238,x*j)) for x in s.putz);s.seed=r.i(0,256)
+    s.putz=hx(fo.get('putz') or r.w(PUTZ_K[k]));m_=sum(s.putz)/3
+    if m_>198:s.putz=tuple((m_+(x-m_)*1.22)*.925 for x in s.putz)      # Fassadenweiss ist draussen nie reinweiss: sonst laufen Wand, Rahmen und Rollladen in der Sonne zu einer weissen Flaeche zusammen
+    j=r(.965,1.02);s.putz=tuple(int(min(238,x*j)) for x in s.putz);s.seed=r.i(0,256)
     if s.k in('halle','zweck'):g=sum(s.putz)/3;s.putz=tuple(int(.28*x+.72*min(230,g*1.03+d)) for x,d in zip(s.putz,(2,0,-4)))      # Maerkte, Schulen, Hallen: gebrochenes Weiss oder Grau
     steil=any(f['ty']==2 and f['tan']>.6 for f in D);s.steil=steil
     q=r();s.rahmen=[0 if q<.85 else 1,0 if q<.84 else 1,0 if q<.52 else 1,0 if q<.87 else 1 if q<.95 else 2,2 if q<.65 else 0][k];s.rahmen=fo.get('rahmen',s.rahmen)
@@ -1372,7 +1374,7 @@ def main():
         with mp.get_context('fork').Pool(np_) as p:G=[q for L in p.imap(arbeit,ch) for q in L]
     else:G=arbeit(ids)
     print(f'{len(G)} Gebaeude in {time.time()-t0:.0f} s; Fachwerk {sum(q["fach"] for q in G)}; Gauben/Kamine/Dachfenster/Solar',np.sum([q['stat'] for q in G],0))
-    if '--nur' not in sys.argv:json.dump({str(q['i']):q['tor'] for q in sorted(G,key=lambda q:q['i']) if q['tor']},open(DATA+'tore.json','w'),separators=(',',':'))
+    if '--nur' not in sys.argv:open(DATA+'tore.json.neu','w').write(json.dumps({str(q['i']):q['tor'] for q in sorted(G,key=lambda q:q['i']) if q['tor']},separators=(',',':')));os.replace(DATA+'tore.json.neu',DATA+'tore.json')
     # Atlas
     im={q['i']:q['atlas'] for q in G if q['atlas'] is not None};B=4096;pos,hh=packen(im,B);Hh=1
     Hh=(hh+255)//256*256

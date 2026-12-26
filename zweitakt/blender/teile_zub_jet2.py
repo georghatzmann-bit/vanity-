@@ -9,7 +9,7 @@ HV=lambda r:np.interp(r,[0,60,75,112,150,170],[38.,38.,37.,36.5,39.,40.2]);HH=la
 def rad_bauen(B,n,bett,stern,vent=60):
     for seite_,o,f,H,name in(('v',JF,45.,HV,'wheel_f'),('h',JR,47.,HH,'wheel_r')):
         p=P((felgenbett(f),bett,None));stern(p,H,seite_);p+=ventil(vent if seite_=='v' else 200,152);B.an(name,ans_rad(p,o),'__'+seite_)
-@teil('felgen','jt_fel_stern','jet')
+@teil('felgen','jt_fel_schmiede','jet')
 def _(B):
     """Schmiederad: fuenf schlanke Doppelspeichen, Flanken schwarz, Stirnflaechen und Horn glanzgedreht"""
     def paar(i):
@@ -45,7 +45,7 @@ def _(B):
 def satz(B,Rv,Rh,kv,m,mv,wort_,scheiben,sattel_h=True,win=186.):
     scheiben(B);B.an('fork_lower',ans_rad(zange(Rv,win,m,kv,-1,None,wort_=None),JF+[XV,0,0]),'__v')
     B.an('swingarm',ans_rad(zange(Rh,152,m,1,-1,58.,innen=16.,spalt=9.,radial=False,wort_=None),JR+[XH,0,0]),'__h')
-@teil('bremsen','jt_bre_sport','jet',farbe=['#c79a3c',.85,.30],farben=dict(jt_bre_sport_rot=['#a80f12',.55,.30],jt_bre_sport_schwarz=['#121214',.4,.38]))
+@teil('bremsen','jt_bre_vier','jet',farbe=['#c79a3c',.85,.30],farben=dict(jt_bre_vier_rot=['#a80f12',.55,.30],jt_bre_vier_schwarz=['#121214',.4,.38]))
 def _(B):
     """Sportanlage: schwimmende Wellenscheibe 240 mm mit schwarzem Stern, radialer Vierkolbensattel, hinten Wellenscheibe und kleiner Sattel"""
     def s(B):
@@ -60,11 +60,11 @@ def _(B):
         q=scheibe(104.,0,14,4.5,[(97,28,2.5,0.),(89,28,2.5,6.4)],4.4,ring=76.,m='edelstahl',stern=(7,28,11,6.),nr=77.,mast='gefraest');B.an('wheel_r',ans_rad(q,JR+[XH,0,0]),'__rh')
     satz(B,116.,90.,3,'rot','rot','6 KOLBEN',s,win=187.)
 # ---------------------------------------------------------------- Federbeine
-@teil('daempfer','jt_dae_sport','jet',farbe=['#e0600a',.35,.35],farben=dict(jt_dae_sport_rot=['#b01216',.35,.35],jt_dae_sport_blau=['#1445b8',.35,.35]))
+@teil('daempfer','jt_dae_gas','jet',farbe=['#e0600a',.35,.35],farben=dict(jt_dae_gas_rot=['#b01216',.35,.35],jt_dae_gas_blau=['#1445b8',.35,.35]))
 def _(B):
     """Sport-Federbein: mattschwarzer Koerper, orange Federteller und Einstellring, schwarze Feder"""
     federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=14.5,kopf=60.,gew=70.),'schwarz','rot','schwarz',augen=(12.5,20.),n=5.5,draht=7.,Rf=20.5)
-@teil('daempfer','jt_dae_gas','jet',farbe=['#c79a3c',.85,.28],farben=dict(jt_dae_gas_rot=['#b01216',.8,.28]))
+@teil('daempfer','jt_dae_renn','jet',farbe=['#c79a3c',.85,.28],farben=dict(jt_dae_renn_rot=['#b01216',.8,.28]))
 def _(B):
     """voellig uebertrieben: Gasdruck-Federbein mit Ausgleichsbehaelter, goldener Koerper, weisse Feder"""
     federbein(B,'frame','swingarm',None,None,None,dict(unten=36.,rk=15.5,kopf=64.,gew=70.),'gefraest','rot','dekorw',behaelter=(78.,(0,44.,14.),15.5),augen=(12.5,20.),n=6.5,draht=6.4,Rf=21.)

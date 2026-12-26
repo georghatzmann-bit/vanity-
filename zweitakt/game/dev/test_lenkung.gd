@@ -8,7 +8,7 @@ extends "res://dev/test_physik.gd"
 const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e", "beta", "eride", "jet", "ninja"]
 var hang_y := {}
 
-func liste() -> Array: return ["verlauf", "tipper", "ecken", "lenkart", "antwort", "radius", "schritt", "drift", "gerade10", "rangieren", "hang15", "gas_bremse", "schlaege", "kisten", "zappeln", "kosten"]
+func liste() -> Array: return ["verlauf", "nachtippen", "tipper", "ecken", "lenkart", "antwort", "radius", "schritt", "drift", "gerade10", "rangieren", "hang15", "gas_bremse", "schlaege", "kisten", "zappeln", "kosten"]
 func satz() -> Array:
 	var o := []; for id: String in (str(args.moped).split(",") if args.has("moped") else BIKES): o.append([id, "serie"])
 	if not args.has("moped"): o.append(["s51", "neunz"])
@@ -65,7 +65,8 @@ func t_verlauf() -> void:
 			for i in h: e.ueber = maxf(e.ueber, l[i] / voll - 1.0)
 			await fahr(v, 0.0, 3000.0); await sim(2.0, func(_t): halte(v, -1.0); return false); var l2 := PackedFloat32Array(); await sim(2.4, func(_t): halte(v, 1.0); l2.append(b.st.lean); return false); e.um = _bis(l2, 0, voll * 0.9)
 			for i in range(3, l2.size()): e.roll = maxf(e.roll, absf(l2[i] - l2[i - 3]) * HZ / 3.0)
-			var lang := v < 20.0; var gut: bool = e.an >= 1.0 * (1.0 - f) and e.an <= 1.75 * (1.0 + f) and e.ab >= 0.50 * (1.0 - f) and e.ab <= 0.95 * (1.0 + f) and e.um >= 1.2 * (1.0 - f) and e.um <= 1.95 * (1.0 + f)
+			var lang := v < 20.0; var gut: bool = e.an >= 1.0 * (1.0 - f) and e.an <= 1.75 * (1.0 + f) and e.ab >= 0.50 * (1.0 - f) and e.ab <= 1.08 * (1.0 + f)      # bis 26.12. abends 0,95: seitdem richtet sie sich nach dem Loslassen erst zoegernd auf, damit Nachtippen nicht zappelt (t_nachtippen). Echte Fahrer brauchen fuer 20 Grad geschaetzt 0,6 bis 1 s (lenk_recherche.md, Schaetzung, keine Messung)
+			gut = gut and e.um >= 1.2 * (1.0 - f) and e.um <= 1.95 * (1.0 + f)
 			gut = gut and e.mitte >= 10.0 and e.mitte <= 26.0 * (1.0 + f * 0.5) and e.roll <= (1.25 if lang else 1.10) * (1.0 + f) and e.weich < 0.05 and e.nach < 0.03 and e.ueber < 0.05 and (lang or ay >= 6.0 and ay <= 7.6 * (1.0 + f)) and deg(voll) <= 38.0 * (1.0 + f * 0.4) and not b.st.crashed
 			ok("%s %.0f km/h" % [n, v], gut, "nach 0,8 s %.0f Grad, voll %.0f Grad nach %.2f s, loslassen %.2f s, links-rechts %.2f s, rollt hoechstens %.0f Grad/s, nach 0,1 s erst %.0f %%, schwingt %.1f / %.1f %%, quer %.1f m/s2" % [e.mitte, deg(voll), e.an, e.ab, e.um, deg(e.roll), e.weich * 100.0, e.ueber * 100.0, e.nach * 100.0, ay])
 
@@ -73,6 +74,33 @@ func _bis(a: PackedFloat32Array, von: int, ziel: float) -> float:
 	for i in range(von, a.size()):
 		if (ziel >= a[von] and a[i] >= ziel) or (ziel < a[von] and a[i] <= ziel): return (i - von + 1) / HZ
 	return 9.0
+
+## Einfacher Mensch in der Linkskurve (Fund der Leitung, 26.12.): haelt A, laesst los, tippt kurz nach oder kurz dagegen und haelt weiter. Das Moped darf dabei nicht jedes Mal aufspringen und sich wieder hinlegen.
+## Gemessen vorher bei 25 km/h: 27 -> 3 -> 29 Grad in einer Sekunde, 57 Grad/s. Echte Fahrer legen 20 Grad in 0,6 bis 1 s um (lenk_recherche.md Teil 2). --spur zeigt den Verlauf (Lage je 0,1 s)
+const HAENDE := {luecke = [[1.2, 1], [0.25, 0], [1.0, 1]], gegen = [[1.2, 1], [0.15, 0], [0.30, -1], [0.10, 0], [1.2, 1]], stottert = [[0.8, 1], [0.15, 0], [0.3, 1], [0.15, 0], [0.3, 1], [0.15, 0], [0.3, 1], [0.15, 0], [0.8, 1]], los = [[1.2, 1], [1.4, 0]]}
+func t_nachtippen() -> void:
+	for x: Array in satz():
+		var n := bau(x)
+		for v: float in [18.0, 25.0, 40.0]:
+			var info := ""; var gut := true
+			for hand: String in HAENDE:
+				b.motor.auto = v > 15.0; await fahr(v, 0.0, 3000.0); var l := PackedFloat32Array(); var k := PackedFloat32Array(); var a := kurs(); var von := 0; var bis := 0; var i := 0
+				for q: Array in HAENDE[hand]:
+					await sim(q[0], func(_t): halte(v, -q[1]); l.append(-deg(b.st.lean)); k.append(-deg(wrapf(kurs() - a, -PI, PI))); return b.st.crashed)
+					if i == 0: von = l.size()
+					i += 1
+					if i == HAENDE[hand].size() - 1: bis = l.size()
+				var o := {tief = 99.0, roll = 0.0, spitze = l[von - 1]}
+				for j in range(3, l.size()): o.roll = maxf(o.roll, absf(l[j] - l[j - 3]) * HZ / 3.0)
+				for j in range(von, mini(bis + int(HZ * 0.4), l.size())): o.tief = minf(o.tief, l[j])
+				gut = gut and o.roll <= 58.0 * (1.15 if x[0] == "s51" and x[1] == "serie" else 1.3) and not b.st.crashed and (hand != "luecke" or o.tief > o.spitze * 0.55) and (hand != "gegen" or o.tief > o.spitze * 0.25) and (hand != "los" or k[-1] - k[von - 1] < 14.0 and absf(l[-1]) < 1.5)
+				info += "%s: %.0f auf %.0f Grad, %.0f Grad/s, dreht %.0f Grad nach  " % [hand, o.spitze, o.tief, o.roll, k[-1] - k[von - 1]] if hand == "los" else "%s: %.0f auf %.0f Grad, %.0f Grad/s  " % [hand, o.spitze, o.tief, o.roll]
+				if args.has("spur"): print("   %s %.0f km/h %s: " % [n, v, hand], _reihe(l), " | Kurs ", _reihe(k))
+			ok("%s %.0f km/h" % [n, v], gut, info)
+func _reihe(l: PackedFloat32Array) -> String:
+	var z := ""; var j := 0
+	while j < l.size(): z += "%d " % roundi(l[j]); j += int(HZ * 0.1)
+	return z
 
 ## Kurz antippen aendert die Richtung nur wenig, und zwar genau nach der Seite, die man drueckt. Vorgabe 0.2.2 (zweite Fassung) bei 40 km/h: 0,1 s = 0,1 bis 0,8 Grad, 0,2 s = 0,6 bis 2,5 Grad (erste Fassung 0,5 und 3, 0.2.1: 5 und 11 Grad)
 func t_tipper() -> void:

@@ -18,6 +18,9 @@ var ort := Vector3.ZERO; var gier := 0.0; var v := 0.0; var luft := 0.0; var bli
 var hand := 0.0                              ## 0..1: rechte Hand greift nach vorn unten (Lenker, Aufheben)
 var faellt := 9.0                            ## Sekunden bis zum Boden, wenn der Koerper gerade faellt (zufuss.gd weiss es): Beine strecken sich zur Landung
 var stuetz := Vector3.ZERO; var stuetz_k := 0.0
+var beuge := 0.0                             ## Bogenmass: Oberkoerper beugt sich vor (Tanken, Arbeiten am Moped)
+## Haende an echten Dingen: {l|r: {x Weltlage: Ursprung = Handmitte am Griff, basis.x = Handgelenk -> Finger, basis.y = Zeige- -> kleiner Finger, k 0..1, f Fingerhaltung (rider.gd GRIFF), pol Ellenbogen im Figurraum}}. bild_vor(dt) laeuft vor, bild_nach() nach jedem Bild (tank_bild.gd)
+var greif := {}; var bild_vor := Callable(); var bild_nach := Callable()
 var huerde := false; var hu_ort := Vector3.ZERO; var hu_vor := Vector3.FORWARD; var hu_tief := 0.0          ## Kante, ueber die er gerade springt: die Fuesse ziehen sich darueber (vordere Oberkante, Richtung, Tiefe)
 var tritt := Callable()                      ## func(ort: Vector3, laut: float): ein Fuss setzt auf
 var rutsch := 0.0                            ## groesster Weg eines stehenden Fusses in der Welt (m), fuer dev/test_zufuss.gd
@@ -166,10 +169,12 @@ func bild(dt: float) -> void:
 	if r == null or not is_instance_valid(r) or r.skel == null or r.get("_puppe"): return
 	dt = clampf(dt, .0005, .05); r._t += dt
 	if _auf >= 0: _auf_bild(dt); r._fertig(dt); return
+	if bild_vor.is_valid(): bild_vor.call(dt)
 	r.global_transform = lage()
 	var va := maxf(v, 0.0); _acc = _weich(_acc, clampf((va - _v) / dt, -8.0, 8.0), dt, 5.0); _v = va; _dreh = _weich(_dreh, clampf(wrapf(gier - _gier_alt, -PI, PI) / dt, -8.0, 8.0), dt, 6.0); _gier_alt = gier
 	_lk = _weich(_lk, smoothstep(2.0, 3.6, _v), dt, 8.0); _gk = _weich(_gk, smoothstep(.08, .8, _v), dt, 7.0); _hock = _weich(_hock, hocke, dt, 7.0 if hocke < _hock else 11.0)
 	_sprung(dt); _aufnahme(dt); _fuesse(dt); _pose(dt); r._fertig(dt)
+	if bild_nach.is_valid(): bild_nach.call()
 
 ## Sprung: _spr laeuft durch die Aufnahme (einfedern, fliegen, landen), _spr_k mischt sie ein und aus
 func _sprung(dt: float) -> void:
@@ -283,7 +288,7 @@ func _pose(dt: float) -> void:
 	var bq := Quaternion(Vector3.BACK, -neig * .75) * Quaternion(Vector3.RIGHT, -nick * .5 - .30 * _hock) * _quat(_o[1]); L[0] = bq; R[0] = bq; var hm := Vector3(hx, hy, hz); r.wurzel = hm - bq * (r._hip_off as Vector3) - rh[0]; P[0] = hm - bq * (r._hip_off as Vector3)
 	# Wirbel, Hals, Kopf: Blick obendrauf
 	_kopf = _kopf.lerp(Vector2(clampf(blick.x, -1.0, 1.0) * lerpf(.75, .45, _gk), clampf(blick.y, -.5, .45) * .7), 1.0 - exp(-dt * 4.0))
-	var wi := Quaternion(Vector3.RIGHT, -(nick * .5 + .50 * _hock) / 3.0 + atem * .0035 * (ruhig + _lk)) * Quaternion(Vector3.UP, -_kopf.x * .05) * _quat(_o[2]); L[bi.spine_01] = wi; L[bi.spine_02] = wi; L[bi.spine_03] = wi
+	var wi := Quaternion(Vector3.RIGHT, -(nick * .5 + .50 * _hock + beuge) / 3.0 + atem * .0035 * (ruhig + _lk)) * Quaternion(Vector3.UP, -_kopf.x * .05) * _quat(_o[2]); L[bi.spine_01] = wi; L[bi.spine_02] = wi; L[bi.spine_03] = wi
 	L[bi.neck_01] = Quaternion(Vector3.UP, -_kopf.x * .34) * Quaternion(Vector3.RIGHT, _kopf.y * .35 + .18 * _hock) * _quat(_o[3]); L[bi.head] = Quaternion(Vector3.UP, -_kopf.x * .51) * Quaternion(Vector3.RIGHT, _kopf.y * .6 + .22 * _hock + nick * .5) * Quaternion(Vector3.BACK, neig * .5) * _quat(_o[4])
 	# Arme
 	for i in 2:
@@ -300,8 +305,18 @@ func _pose(dt: float) -> void:
 		_mz = maxf(0.0, _mz - dt / _md); var k := smoothstep(0.0, 1.0, 1.0 - _mz); for i in _ml.size(): L[i] = _ml[i].slerp(L[i], k)
 		r.wurzel = _mw.lerp(r.wurzel, k); r._fk()
 
+## Hand, wie sie gerade wirklich steht (Welt), Achsen wie in greif.x
+func hand_welt(s: String) -> Transform3D:
+	var h: int = r.bi["hand_" + s]; var ax: Basis = r._handachse[s]; var la: Vector3 = r.R[h] * ax.x; var qu: Vector3 = r.R[h] * ax.y; return lage() * Transform3D(Basis(la, qu, la.cross(qu)), (r.P[h] as Vector3) + la * .082 + (r.R[h] * ax.z) * .030)
+func _greifen(s: String, q: Dictionary) -> void:
+	if q.get("f", "") != "": r._fing_ist[s].ziel = q.f
+	var e := float(q.k); if e < .002: return
+	var h: int = r.bi["hand_" + s]; var ax: Basis = r._handachse[s]; var la: Vector3 = r.R[h] * ax.x; var qu: Vector3 = r.R[h] * ax.y; var von := Basis(la, qu, la.cross(qu)).orthonormalized(); var sch: Vector3 = r.P[r.bi["upperarm_" + s]]; var z: Transform3D = lage().affine_inverse() * (q.x as Transform3D)
+	var b := Basis(von.get_rotation_quaternion().slerp(z.basis.orthonormalized().get_rotation_quaternion(), e)); var p0: Vector3 = (r.P[h] as Vector3) + la * .082 + (r.R[h] * ax.z) * .030; var pol: Vector3 = (r.P[r.bi["lowerarm_" + s]] as Vector3) - (sch + (r.P[h] as Vector3)) * .5; if pol.length() < .03: pol = Vector3(0, 0, 1)
+	r._hand(s, p0.lerp(z.origin, e), b.x, b.y, pol.normalized().lerp((q.get("pol", Vector3(0, -.6, .6)) as Vector3).normalized(), e))
 ## Haende, die etwas tun: aufheben, abstuetzen, winken
 func _haende(_dt: float) -> void:
+	for s: String in greif: _greifen(s, greif[s])
 	var win: bool = r._emo_k > .01 and r._emo in ["winken", "jubel", "daumen"]
 	if hand > .01 or win:
 		var h: int = r.bi.hand_r; var sch: Vector3 = r.P[r.bi.upperarm_r]; var ax: Basis = r._handachse.r; var la: Vector3 = r.R[h] * ax.x; var qu: Vector3 = r.R[h] * ax.y; var ziel: Vector3 = r.P[h] + la * .082 + (r.R[h] * ax.z) * .030; var pol: Vector3 = r.P[r.bi.lowerarm_r] - (sch + r.P[h]) * .5; if pol.length() < .03: pol = Vector3(.3, 0, 1)

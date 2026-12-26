@@ -166,7 +166,11 @@ func _start() -> void:
 	_l.add_child(B.luft(14)); if not Api.da(): _heute(); return
 	var c := Api.laeuft(); var br: Array = Api.jobs().brett.filter(func(o: Dictionary) -> bool: return o.dabei); br.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.lohn) > int(y.lohn)); var w: Dictionary = c if not c.is_empty() else (br[0] if not br.is_empty() else {})
 	if not w.is_empty(): _wort("Läuft gerade" if not c.is_empty() else "Bestes Angebot"); var p := Zeile.new(str(w.get("symbol", "ziel")), str(w.get("titel", "")), str(w.get("hinweis", "")) if not c.is_empty() else "%s · %s km" % [w.art_name, Stil.komma(w.km)], Stil.geld(int(w.lohn)) if int(w.get("lohn", 0)) > 0 else "", 72); p.farbe = w.get("farbe", Stil.AKZENT); p.rechts_farbe = Stil.AKZENT; p.pressed.connect(func() -> void: _tab.jobs = 0; _zeige("missionen" if c.get("von", "") == "mission" else "jobs"); _ziel = _finde("aktuell" if not c.is_empty() else "j:" + str(w.id))); _l.add_child(p)
-	for x: Dictionary in Api.mopeds(): if x.aktiv: _wort("Dein Moped"); var q := Zeile.new("moped", x.name, x.papiere.text if (x.defekte as Array).is_empty() else "%d Sachen sind kaputt" % (x.defekte as Array).size(), "", 72); q.balken = x.zustand; q.unter_farbe = Stil.gut() if x.papiere.legal and (x.defekte as Array).is_empty() else Stil.WARNUNG; q.pressed.connect(_zeige.bind("mopeds")); _l.add_child(q)
+	for x: Dictionary in Api.mopeds():
+		if not x.aktiv: continue
+		var satz: String = x.papiere.text if (x.defekte as Array).is_empty() else "%d Sachen sind kaputt" % (x.defekte as Array).size(); var gut: bool = x.papiere.legal and (x.defekte as Array).is_empty()
+		if Tank.hat(x.id) and not Tank.aus() and Tank.stand(x.id) <= .15: gut = false; satz = "Fast kein Benzin mehr" if Tank.stand(x.id) > 0.0 else "Tank leer. Lass dir einen Kanister bringen."
+		_wort("Dein Moped"); var q := Zeile.new("moped", x.name, satz, "", 72); q.balken = x.zustand; q.unter_farbe = Stil.gut() if gut else Stil.WARNUNG; q.pressed.connect(_zeige.bind("mopeds")); _l.add_child(q)
 	_heute()
 ## Rechte Seite der Startseite: Ruf, laufender Auftrag, Tagesziele
 func _heute() -> void:
@@ -207,7 +211,7 @@ func _mposten(q: Dictionary) -> void:
 func _mission(q: Dictionary) -> void:
 	_titel(q.name, q.text); var k := T2.Kartchen.new(230); _dv.add_child(k); k.zeige([{ort = q.pos, farbe = q.farbe, symbol = q.symbol}] + _ich()); var geld := 0; for x: Variant in (q.lohn if q.lohn is Array else [q.lohn]): geld = maxi(geld, int(x))
 	if geld > 0: _dv.add_child(T2.zeile("Belohnung", ("bis " if q.lohn is Array and q.lohn.size() > 1 else "") + Stil.geld(geld), Stil.AKZENT))
-	if int(q.ab_ps) > 0: _dv.add_child(T2.punkt("info", "Geht am besten ab %d PS." % int(q.ab_ps), Stil.TEXT2))
+	_tankt_reicht(300.0, 0.0); if int(q.ab_ps) > 0: _dv.add_child(T2.punkt("info", "Geht am besten ab %d PS." % int(q.ab_ps), Stil.TEXT2))
 	_dv.add_child(T2.punkt("haken", "Du musst das nicht machen und kannst jederzeit abbrechen.", Stil.TEXT2)); var belegt := not Api.laeuft().is_empty(); var a := _knopf("Nochmal fahren" if q.fertig else "Annehmen", "haupt", _nimm.bind("mission", q.id, q.name), "haken"); a.disabled = belegt or not q.offen
 	if not q.offen: _du.add_child(Stil.label(q.grund, "hinweis", Stil.WARNUNG, true))
 	elif belegt: _du.add_child(Stil.label("Mach erst fertig, was gerade läuft. Oder brich es ab.", "hinweis", Stil.WARNUNG, true))
@@ -219,7 +223,7 @@ func _job(o: Dictionary, belegt: bool) -> void:
 	if str(o.get("kunde", "")) != "": _dv.add_child(T2.zeile("Kunde", o.kunde, null, "text"))
 	if str(o.get("wunsch", "")) != "": _dv.add_child(T2.punkt("info", "Extra-Wunsch: " + Arten.setze(str(Arten.WUENSCHE.get(o.wunsch, {text = o.wunsch}).text), {v = int(o.get("vziel", 50))}), Stil.AKZENT))
 	if int(o.get("vertrauen", 0)) > 0: _dv.add_child(T2.punkt("leute", "Bringt bis zu %d Vertrauen bei der Spätschicht." % int(o.vertrauen), Stil.gut()))
-	var a := _knopf("Annehmen", "haupt", _nimm.bind("annehmen", o.id, o.titel), "haken", Stil.geld(o.lohn)); a.disabled = belegt or not o.dabei
+	_tankt_reicht(float(o.zeit), float(o.km)); var a := _knopf("Annehmen", "haupt", _nimm.bind("annehmen", o.id, o.titel), "haken", Stil.geld(o.lohn)); a.disabled = belegt or not o.dabei
 	if belegt: _du.add_child(Stil.label("Mach erst fertig, was gerade läuft. Oder brich es ab.", "hinweis", Stil.WARNUNG, true))
 	elif not o.dabei: _du.add_child(Stil.label("Dafür brauchst du: %s" % str(o.get("braucht", "mehr Platz")), "hinweis", Stil.WARNUNG, true))
 func _kunde(q: Dictionary) -> void:
@@ -323,6 +327,18 @@ func _bilanz(k: Dictionary) -> void:
 func _a_mopeds() -> void:
 	for x: Dictionary in Api.mopeds(): var p := _posten("x:" + str(x.id), "moped", x.name, x.papiere.text, "", null, _moped.bind(x), 74); p.an = x.aktiv; p.balken = x.zustand; p.unter_farbe = Stil.gut() if x.papiere.legal else Stil.WARNUNG; if x.aktiv or Verwahrt.da(x.id): p.marke = "Bei der Polizei" if Verwahrt.da(x.id) else ("Steht draußen" if Game.zu_fuss() else "Fährst du")
 const Verwahrt := preload("res://scripts/law/verwahrung.gd")
+## Benzin (bike/tank.gd, bike/tanken.gd): Warnung vor Auftraegen, Stand je Moped, Kanister bringen lassen
+const Tank := preload("res://scripts/bike/tank.gd")
+func _tankt_reicht(sek: float, km: float) -> void: var w := Tank.warnung(sek, km); if w != "": _dv.add_child(T2.punkt("warnung", w, Stil.WARNUNG))
+func _benzin(x: Dictionary) -> void:
+	if not Tank.hat(x.id) or Tank.aus(): return
+	var s := Tank.stand(x.id); _dv.add_child(T2.zeile("Benzin", "leer" if s <= 0.0 else "%s von %s l" % [Stil.komma(s * Tank.liter(x.id)), Stil.komma(Tank.liter(x.id))], Stil.status(s))); _dv.add_child(_balken(s)); var t: Node = Game.fuss.tanken if x.aktiv and is_instance_valid(Game.fuss) else null
+	if t == null or s > .3 and t.kanister.is_empty(): return
+	var k := _knopf("Kanister bringen lassen", "haupt" if s <= .15 else "normal", _kanister, "tanken", Stil.geld(t.kanister_preis())); var g: String = t.kanister_geht(); k.disabled = g != ""
+	_dv.add_child(Stil.label(g if g != "" else "2 Liter, in gut einer Minute da. Was dir fehlt, geht von deinen nächsten Einnahmen ab.", "hinweis", null, true))
+func _kanister() -> void:
+	var g: String = Game.fuss.tanken.kanister_rufen(); if g == "": ui.schliesse_alle()
+	else: _melde(g, false)
 func _bringen(x: Dictionary) -> void: if _tu("moped_holen", x.id, null, "Dein Moped steht jetzt neben dir."): ui.schliesse_alle()
 ## Bei der Polizei: abholen oder herbringen lassen. Was fehlt, wird angeschrieben
 func _verwahrt(x: Dictionary) -> void:
@@ -333,6 +349,7 @@ func _moped(x: Dictionary) -> void:
 	Papiere.oben(_dv, x.id, false); _dv.add_child(B.trenner()); _dv.add_child(T2.zeile("Zustand", "%d %%" % roundi(x.zustand * 100), Stil.status(x.zustand))); _dv.add_child(_balken(x.zustand))
 	for q: Dictionary in x.defekte: _dv.add_child(T2.punkt("warnung", "%s: %s" % [q.name, q.text], Stil.WARNUNG if q.stufe == "warnung" else Stil.schlecht()))
 	if (x.defekte as Array).is_empty(): _dv.add_child(T2.punkt("haken", "Nichts ist kaputt.", Stil.gut()))
+	_benzin(x)
 	if Verwahrt.da(x.id): _verwahrt(x)
 	elif x.aktiv and Game.zu_fuss(): var w := Game.fuss.global_position.distance_to(Game.fuss.moped_ort()) as float; _dv.add_child(T2.zeile("Steht", "gleich hier" if w < 15.0 else "%s weit weg" % Stil.strecke(w))); _knopf("Moped herbringen lassen", "haupt", _bringen.bind(x), "moped", Stil.geld(int(Game.fuss.holen_preis())))
 	elif Game.zu_fuss(): _knopf("Herbringen lassen", "haupt", _bringen.bind(x), "moped", Stil.geld(int(Game.fuss.BRINGEN)))

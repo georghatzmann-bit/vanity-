@@ -13,6 +13,7 @@ extends Node3D
 ##              Nur ein harter Einschlag (STUFE.hart) trifft EIN groesseres Teil (Felge, Gabel, Reifen, Kuehler), danach ist Schonzeit. Kolben und Motor gehen vom Stuerzen nie kaputt.
 ## ABLAUF je Defekt: Ursachen sammeln sich an -> WARNUNG (Teil faengt an zu spinnen, sanft fahren zoegert es hinaus) -> DEFEKT -> GEFLICKT am Strassenrand (Notlauf, haelt bis nach Hause) -> repariert
 ## HITZE: bike.gd klemmt den Kolben, wenn waerme.gd "Schluss" meldet. Jeder Klemmer kostet etwas Kraft, der letzte (STUFE.klemmer) ist ein Kolbenfresser: dann hilft nur Abschleppen. E Ride: der Regler schaltet ab und brennt irgendwann durch.
+## BENZIN (bike/tank.gd): auf Reserve und mit leerem Tank faengt nichts Neues an und keine Flickstelle geht auf (_tank()), damit nie zwei Sorgen auf einmal kommen. Umgekehrt wartet tank.gd mit seiner Meldung, solange redet() stimmt, und gibt die Taste her, solange aktion() nicht leer ist.
 ## Im Auftrag und in den ersten SCHON_S Sekunden mit einem neuen Moped faengt nichts Neues an. Nur wer den Motor ueberhitzt, ist selbst schuld.
 ##
 ## LESEN    zustand(slot) 0..1 · defekte() [{id, slot, name, text, schwere 1-3, symptom, erklaerung, stufe "warnung"|"defekt"|"geflickt", rest (s bzw. km), flicken (Text), flicken_s, geht (am Rand zu flicken), selbst, wieder (Flicken hat aufgegeben)}]
@@ -39,12 +40,12 @@ signal geaendert
 
 const SFX := "res://scripts/audio/sfx.gd"                      ## erst bei Bedarf laden (braucht die Autoloads)
 const DATEI := "res://data/defekte.json"
-## tempo = wie schnell Teile altern · quaal = Faktor auf Schaden durch Uebertreiben · pflege = wie schnell Pflege faellig wird · klein/gross = Mindestabstand in s Fahrzeit · warn = Vorwarnzeit-Faktor · gleichzeitig = offene Defekte
+## tempo = wie schnell Teile altern · quaal = Faktor auf Schaden durch Uebertreiben · pflege = wie schnell Pflege faellig wird · klein/gross = Mindestabstand in s Fahrzeit · ruhe = wer nicht uebertreibt, hat so viel mal laenger Ruhe · warn = Vorwarnzeit-Faktor · gleichzeitig = offene Defekte
 ## hart = Aufprall in m/s, ab dem ein groesseres Teil etwas abbekommt, schon = Schonzeit danach in s · klemm_s = so lange kuehlt er nach einem Klemmer ab · klemmer = beim wievielten Klemmer ist es ein Kolbenfresser
 const STUFE := {
-	locker = {tempo = 0.5, quaal = 4.0, pflege = 0.7, klein = 1200.0, gross = 9000.0, warn = 1.6, gleichzeitig = 1, hart = 15.0, schon = 2400.0, klemm_s = 20.0, klemmer = 5},
-	normal = {tempo = 1.0, quaal = 9.0, pflege = 1.0, klein = 600.0, gross = 5400.0, warn = 1.25, gleichzeitig = 2, hart = 13.0, schon = 1200.0, klemm_s = 26.0, klemmer = 4},
-	realistisch = {tempo = 2.0, quaal = 14.0, pflege = 1.3, klein = 600.0, gross = 2700.0, warn = 1.0, gleichzeitig = 3, hart = 11.0, schon = 600.0, klemm_s = 34.0, klemmer = 3}}
+	locker = {tempo = 0.5, quaal = 4.0, pflege = 0.7, klein = 1200.0, ruhe = 3.5, gross = 9000.0, warn = 1.6, gleichzeitig = 1, hart = 15.0, schon = 2400.0, klemm_s = 20.0, klemmer = 5},
+	normal = {tempo = 1.0, quaal = 9.0, pflege = 1.0, klein = 600.0, ruhe = 3.5, gross = 5400.0, warn = 1.25, gleichzeitig = 2, hart = 13.0, schon = 1200.0, klemm_s = 26.0, klemmer = 4},
+	realistisch = {tempo = 2.0, quaal = 14.0, pflege = 1.3, klein = 600.0, ruhe = 2.0, gross = 2700.0, warn = 1.0, gleichzeitig = 3, hart = 11.0, schon = 600.0, klemm_s = 34.0, klemmer = 3}}
 ## UEBERTREIBEN in Punkten je Einheit (Einheiten siehe defekte.json "_hilfe", meist Minuten). ABKLINGEN Punkte je Minute gehen von selbst weg. Bis GEDULD passiert nichts, erst darueber zaehlt der Schaden. Eine Minute Burnout am Stueck = 1 Punkt
 const MUTWILLE := {burnout = 1.0, hitze = 1.6, begrenzer = 1.2, drehzahl = 0.4, mager = 0.4, schleifen = 0.5, drift = 0.12, kratzen = 0.10, knallen = 0.04, landung = 0.10, kante = 0.25, schalt_hart = 0.2, leer = 0.3, heck = 0.4}
 const HALB := {vollgas = 0.25, last_welle = 0.3, last_motor = 0.3, last_kupplung = 0.3, last_kette = 0.3, wheelie = 0.1, holper = 0.3}      ## zaehlt immer ein bisschen, voll erst beim Uebertreiben
@@ -114,13 +115,20 @@ static func daten() -> Dictionary:
 			x.nr = nr; x.r = r
 	return _d
 static func def(id: String) -> Dictionary: daten(); return _def_id.get(id, {})
+## Derselbe Schaden mit den Saetzen fuer dieses Moped (JSON "anders"): Scheibenbremse, Roller-Kupplung und Einspritzung flickt man anders als bei der Simson. Nur zum Anzeigen, gerechnet wird mit def()
+static func fuer(x: Dictionary, bike: String) -> Dictionary:
+	if not x.has("anders"): return x
+	var k := "%s/%s" % [x.id, bike]; if _fuer.has(k): return _fuer[k]
+	var y := x; for ks: String in x.anders: if bike in ks.split(","): y = x.duplicate(true); y.merge(x.anders[ks], true); y.notreparatur.text = x.anders[ks].get("flicken", y.notreparatur.text); y.vorwarnung.text = x.anders[ks].get("warnung", y.vorwarnung.text)
+	_fuer[k] = y; return y
+static var _fuer := {}
 ## Hat dieses Moped so ein Teil? Die E Ride hat keinen Zylinder und keine Zuendkerze: nichts davon geht kaputt oder steht in einer Liste
 static func hat_slot(bike: String, slot: String) -> bool:
 	var g := _spiel(); var s: Variant = g.catalog.get("bikes", {}).get(bike, {}).get("stock") if g else null; if not s is Dictionary or s.is_empty(): return true
 	if s.has(slot): return true
 	var e: Dictionary = daten().eigen.get(slot, {}); return not e.is_empty() and (bike in e.mopeds or "*" in e.mopeds) and not s.has(e.get("statt", "-"))
 const NICHT_AM_ROLLER := ["kupplung_zug", "speichen_lose"]      ## Fliehkraftkupplung ohne Hebel, Gussräder ohne Speichen
-const NICHT_VIERTAKT := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator", "kerze_veroelt", "kerze_bruecke", "ziehkeil", "speichen_lose"]      ## Ninja: Viertakter verölt keine Kerze, richtiges Getriebe, Gussräder, Scheibenbremsen
+const NICHT_VIERTAKT := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator", "kerze_veroelt", "kerze_bruecke", "ziehkeil", "speichen_lose", "schwimmer"]      ## Ninja: Viertakter verölt keine Kerze, richtiges Getriebe, Gussräder, Scheibenbremsen, Einspritzung statt Vergaser
 const ALTE_TECHNIK := ["bremszug_v", "bremse_h_los", "unterbrecher", "kondensator"]      ## Seilzug-Bremsen und Unterbrecher: haben E Ride und Beta nicht
 static func _passt(x: Dictionary, bike: String) -> bool:
 	if x.has("mopeds") and not bike in x.mopeds or x.has("nicht") and bike in x.nicht: return false
@@ -252,7 +260,7 @@ func _physics_process(dt: float) -> void:
 	if not is_same(c, _conf) or not _an_war: _an_war = true; _binde(c)
 	elif c.parts != _f.teile: _teile_pruefen(); _rechne()
 	_wirke(z); takt(z, _messen(z))
-	_flicken(z); _licht(z); _liegen(z); _sagt_t -= z
+	_flicken(z); _licht(z); _liegen(z); _sagt_t -= z; _rede_t -= z
 
 ## Pause (Menue, Leihmoped, Vorfuehrung): faehrt heil, der Spielstand bleibt, wie er ist
 func _ruhe() -> void:
@@ -325,7 +333,7 @@ func takt(dt: float, u: Dictionary) -> void:
 	if u.has("landung") and _f.liste.any(func(e: Dictionary) -> bool: return int(e.stufe) == 3): _flick_ruck(float(u.landung))
 	_pruef += dt; if _pruef < 0.5: return
 	var zeit := _pruef; _pruef = 0.0; var fahrt := float(_summe.get("fahrt", 0.0)); var km := float(_summe.get("km", 0.0)); var st := _stufe()
-	_f.km = float(_f.km) + km; _f.zeit = float(_f.zeit) + fahrt; var ruhig: bool = _f.zeit < SCHON_S or _mission or sperre; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
+	_f.km = float(_f.km) + km; _f.zeit = float(_f.zeit) + fahrt; var ruhig: bool = _f.zeit < SCHON_S or _mission or sperre or _tank() > 0; _f.gut = maxf(0.0, float(_f.gut) - km); if _f.gut <= 0.0 and faktor.leistung > 1.0: _rechne()
 	for k: String in ["ruhe", "gross", "sturz"]: _f[k] = maxf(0.0, float(_f[k]) - fahrt)
 	_laufende(fahrt, km); _pflege_takt(fahrt)
 	# Uebertreibt er? Punkte sammeln sich und klingen von selbst ab
@@ -370,18 +378,18 @@ func _laufende(fahrt: float, km: float) -> void:
 	for e: Dictionary in (_f.liste as Array).duplicate():
 		var x := def(e.id); if x.get("art", "") == "sturz" or not _geht(x) and int(e.stufe) != 1: continue
 		if int(e.stufe) == 1:
-			if _mission or _gesucht > 0 or sperre: continue                                                              # nicht mitten im Auftrag und nicht auf der Flucht
+			if _mission or _gesucht > 0 or sperre or _tank() > 0: continue                                                              # nicht mitten im Auftrag und nicht auf der Flucht
 			e.rest = float(e.rest) - fahrt * (1.15 if quaelt else SANFT)
 			if e.rest <= 0.0:
 				if _bremse_waere_weg(x): e.rest = 20.0; continue
 				_f.ruhe = maxf(float(_f.ruhe), _abstand()); _breche(e)                                                          # die Ruhe danach zaehlt ab der Panne
 		elif int(e.stufe) == 3:
-			var alt := float(e.rest); e.rest = maxf(alt - km, 0.4) if _mission or _gesucht > 0 else alt - km
+			var alt := float(e.rest); e.rest = maxf(alt - km, minf(alt, 0.4)) if _mission or _gesucht > 0 or _tank() > 0 else alt - km
 			var grenze := minf(1.5, float(e.start) * 0.2)
-			if alt > grenze and e.rest <= grenze: _melde("Geflickt hält nicht ewig", "%s: noch etwa %s km. Bitte bald richtig reparieren." % [x.name, String.num(maxf(e.rest, 0.1), 1).replace(".", ",")], "warn")
+			if alt > grenze and e.rest <= grenze: _melde("Geflickt hält nicht ewig", "%s: noch etwa %s km. Bitte bald richtig reparieren." % [fuer(x, moped).name, String.num(maxf(e.rest, 0.1), 1).replace(".", ",")], "warn")
 			if e.rest <= 0.0:
 				if _bremse_waere_weg(x): e.rest = 0.3; continue
-				e.stufe = 2; e.rest = 0.0; _verliere(x); _rechne(); _melde(x.name, "Die Flickstelle ist wieder auf. " + _wie(x), "bad"); _sprich("flicken_vorbei"); defekt.emit(_info(e))
+				e.stufe = 2; e.rest = 0.0; _verliere(x); _rechne(); _melde(fuer(x, moped).name, "Die Flickstelle ist wieder auf. " + _wie(fuer(x, moped)), "bad"); _sprich("flicken_vorbei"); defekt.emit(_info(e))
 static func _geht(x: Dictionary) -> bool: return bool((x.notreparatur as Dictionary).get("geht", true))
 func _flick_ruck(h: float) -> void: for e: Dictionary in _f.liste: if int(e.stufe) == 3: e.rest = maxf(0.2, float(e.rest) - h * 0.8)
 ## Es faellt immer nur EINE Bremse aus
@@ -393,9 +401,9 @@ func _warne(x: Dictionary) -> void:
 	_rng.seed = hash([_f.saat, x.id, "ruhe", int(_f.n.get(x.id, 0))]); _f.ruhe = _abstand() * _rng.randf_range(1.0, 1.3) * (1.4 if int(x.schwere) == 3 else 1.0)
 	if int(x.schwere) == 3: _f.gross = st.gross
 	var e := {id = x.id, stufe = 1, rest = t, start = t, flick = 0}; _f.liste.append(e); _rechne()
-	_melde(x.vorwarnung.text, _tipp(x), "warn"); _klang("ui_warnung"); warnung.emit(_info(e))
-## So lange ist nach einer Panne Ruhe: wer nicht uebertreibt, sondern nur die Pflege vergisst, hat mindestens 25 min
-func _abstand() -> float: return float(_stufe().klein) * (1.0 if _quaal > GEDULD else 2.5)
+	_melde(fuer(x, moped).vorwarnung.text, _tipp(x), "warn"); _klang("ui_warnung"); warnung.emit(_info(e))
+## So lange ist nach einer Panne Ruhe: wer nicht uebertreibt, sondern nur die Pflege vergisst, hat bei Normal mindestens 35 min
+func _abstand() -> float: return float(_stufe().klein) * (1.0 if _quaal > GEDULD else float(_stufe().ruhe))
 func _tipp(x: Dictionary) -> String: return str(x.get("tipp", _d.tipp.get(x.gruppe, "")))
 
 # ------------------------------------------------------------------------------------------------ Pflege
@@ -461,7 +469,7 @@ func mittel_kaufen(id: String) -> bool:
 func _breche(e: Dictionary) -> void:
 	var x := def(e.id); e.stufe = 2; e.rest = 0.0; _f.n[x.id] = int(_f.n.get(x.id, 0)) + 1; _f.last[x.id] = float(_f.schwelle.get(x.id, 1.0))
 	_conf.zustand[x.slot] = snappedf(minf(zustand(x.slot), float(x.get("restzustand", 0.32))), 0.001); _verliere(x); _rechne()
-	_melde(x.name, x.text + " " + _wie(x), "bad"); _sprich(x.gruppe); _zerbrich(x); defekt.emit(_info(e))
+	var y := fuer(x, moped); _melde(y.name, y.text + " " + _wie(y), "bad"); _sprich(x.gruppe); _zerbrich(x); defekt.emit(_info(e))
 
 func _wie(x: Dictionary) -> String:
 	if not _geht(x): return str(x.notreparatur.text)
@@ -602,12 +610,12 @@ func _fach_von(m: String) -> Dictionary:
 	var g := _spiel(); return g.state.get("bikes", {}).get(m, {}) if g else {}
 func zustand(slot: String, m := "") -> float:
 	var c := _fach_von(m); return clampf(float(c.get("zustand", {}).get(slot, 1.0)), 0.0, 1.0)
-func _info(e: Dictionary) -> Dictionary:
-	var x := def(e.id); var s := int(e.stufe)
+func _info(e: Dictionary, m := "") -> Dictionary:
+	var x := fuer(def(e.id), m if m != "" else moped); var s := int(e.stufe)
 	return {id = x.id, art_id = x.get("art_id", x.id), slot = x.slot, slot_name = slot_name(x.slot), name = x.name, text = x.vorwarnung.text if s == 1 else x.text, schwere = int(x.schwere), symptom = x.symptom, erklaerung = x.erklaerung, gruppe = HUD.get(x.gruppe, "motor"),
 		stufe = ["", "warnung", "defekt", "geflickt"][s], rest = float(e.rest), flicken = x.notreparatur.text, flicken_s = float(x.notreparatur.sekunden), geht = _geht(x), art = x.get("art", ""), neu = float(x.reparatur.teil) > 0.0, selbst = bool(x.reparatur.selbst), liegenbleiber = x.get("liegenbleiber", false) and s == 2, wieder = s == 2 and int(e.get("flick", 0)) > 0}
 func defekte(m := "") -> Array[Dictionary]:
-	var o: Array[Dictionary] = []; for e: Dictionary in _fach_von(m).get("pannen", {}).get("liste", []): if not def(e.get("id", "")).is_empty(): o.append(_info(e))
+	var o: Array[Dictionary] = []; for e: Dictionary in _fach_von(m).get("pannen", {}).get("liste", []): if not def(e.get("id", "")).is_empty(): o.append(_info(e, m))
 	return o
 ## Kleine Symbole fuers HUD: je Baugruppe das Schlimmste
 func anzeige() -> Array[Dictionary]:
@@ -809,8 +817,8 @@ func _naechster() -> Dictionary:                                                
 ## fuers HUD: {} oder {id, name, text, taste, fortschritt 0..1, sekunden}
 func aktion() -> Dictionary:
 	if b == null or b.get("abgestiegen") == true and not _schraub.an() or _f.is_empty() or absf(b.st.speed) > 0.8 or b.st.crashed or b.st.airborne or not _zonen.is_empty(): return {}      # in einer Zone gehoert die Taste dem Laden
-	var e := _naechster(); if e.is_empty(): return {}
-	var x := def(e.id); return {id = x.id, name = x.name, text = x.notreparatur.text, taste = _taste(), fortschritt = fortschritt, sekunden = float(x.notreparatur.sekunden)}
+	var e := _naechster(); if e.is_empty() or _tank() == 2 and not liegen(): return {}                                       # Tank leer und sonst faehrt er noch: erst das Benzin, dann die Schrauberei
+	var x := fuer(def(e.id), moped); return {id = x.id, name = x.name, text = x.notreparatur.text, taste = _taste(), fortschritt = fortschritt, sekunden = float(x.notreparatur.sekunden)}
 func _flicken(dt: float) -> void:
 	var a := aktion(); var drueckt: bool = b.input_enabled and InputMap.has_action("interagieren") and Input.is_action_pressed("interagieren")
 	if immer and (b.drive as Dictionary).has("flicken"): drueckt = bool(b.drive.flicken)
@@ -834,7 +842,7 @@ func notreparatur(id: String) -> bool:
 		if int(e.stufe) == 1: _f.n[id] = int(_f.n.get(id, 0)) + 1
 		e.flick = n + 1; e.stufe = 3; e.rest = km; e.start = km
 		if x.get("weg", false): _wieder_dran(x.slot)
-		_rechne(); _klang("teil_einbau"); _melde("Notdürftig geflickt", "%s. Hält ungefähr %d km." % [x.name, roundi(km)], "ok"); _sprich("geflickt"); geflickt.emit(_info(e)); return true
+		_rechne(); _klang("teil_einbau"); _melde("Notdürftig geflickt", "%s. Hält ungefähr %d km." % [fuer(x, moped).name, roundi(km)], "ok"); _sprich("geflickt"); geflickt.emit(_info(e)); return true
 	return false
 
 ## Schaden von aussen: menge 0..1 vom Teil, grund = Ursache aus defekte.json ("sturz", "vollgas" ...) oder freier Text
@@ -911,7 +919,12 @@ func _liegen(dt: float) -> void:
 
 func _melde(titel: String, text: String, art: String) -> void:
 	if stumm or not is_inside_tree(): return
-	var ev := get_node_or_null("/root/Events"); if ev: ev.toast.emit(titel, text, art)
+	_rede_t = 12.0; var ev := get_node_or_null("/root/Events"); if ev: ev.toast.emit(titel, text, art)
+## Benzin im Tank: 0 genug (oder gar kein Tank), 1 auf Reserve, 2 leer
+func _tank() -> int: return 0 if b == null or float(b.st.tank) < 0.0 else 2 if float(b.st.tank) <= 0.0 else int(b.st.reserve)
+## Fuer tank.gd: gerade steht eine Panne im Bild, der Kolben klemmt oder das Moped liegt mit einem Schaden. Dann mit Reserve und "Tank leer" noch warten
+func redet() -> bool: return _rede_t > 0.0 or b != null and not _f.is_empty() and (liegen() or float(b.klemmer) > 0.0)
+var _rede_t := 0.0
 ## Spruch zur Lage. Saetze ohne Sprecher kommen immer, die Crew redet erst mit, wenn man sie kennt. Nichts wiederholt sich so schnell.
 func _sprich(gruppe: String) -> void:
 	if stumm or _sagt_t > 0.0 or not is_inside_tree(): return

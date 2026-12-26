@@ -1,12 +1,12 @@
 extends "res://dev/ui_studio.gd"
 ## Bilder von Werkstatt, Haendler, Handy, Rathaus und Lobby. Aufruf wie ui_studio.gd:
 ## tools/run.sh 1920x1080 --script res://dev/ui_studio2.gd -- --out=/pfad/ --nur=garage0,garage1,... (garage0-9, dealer0-3, handy0-7, rathaus0-1, lobby0-9, netz0-2)
-## Dazu: --skala=1.3 (grosse Schrift), --schnell (halbe 3D-Aufloesung, ohne SSR: Aufbau pruefen), --hoch (Endbild)
+## Dazu: --skala=1.3 (grosse Schrift), --schnell (halbe 3D-Aufloesung, ohne SSR: Aufbau pruefen), --hoch (Endbild), --flach (ohne 3D, fuer Lobby, Handy, Rathaus: in Sekunden fertig)
 var _s: Control
 ## Wartet Bilder statt Sekunden: mit Software-Grafik dauert ein 3D-Bild mehrere Sekunden
 func knips(n: String, s := 1.1) -> void:
 	if b.ui.oberster() and b.ui.oberster().get("raum"): var ra: Node3D = b.ui.oberster().raum; if ra.schau: ra.schau._setze(1.0); ra.schau._versatz = ra.versatz
-	await b.warte(minf(s, .8)); await b.bilder(3); root.disable_3d = false; await b.bilder(3 if a.has("schnell") else 8); await RenderingServer.frame_post_draw; var t := Time.get_ticks_msec(); await b.bilder(1); print("%s  %d ms/Bild" % [n, Time.get_ticks_msec() - t]); root.get_texture().get_image().save_png(out + n + ".png"); root.disable_3d = true
+	await b.warte(minf(s, .8)); await b.bilder(3); root.disable_3d = a.has("flach"); await b.bilder(3 if a.has("schnell") or a.has("flach") else 8); await RenderingServer.frame_post_draw; var t := Time.get_ticks_msec(); await b.bilder(1); print("%s  %d ms/Bild" % [n, Time.get_ticks_msec() - t]); root.get_texture().get_image().save_png(out + n + ".png"); root.disable_3d = true
 func _grund(an: bool) -> void: for c in root.get_children(): if c is CanvasLayer and c.layer == 1: c.visible = an
 func _los() -> void:
 	root.disable_3d = true
@@ -17,22 +17,30 @@ func _los() -> void:
 	b.ui.meldungen.leeren()
 func _auf(n: String, d := {}) -> Control: await _los(); _grund(n in ["handy", "rathaus", "lobby"]); _s = b.ui.oeffne(n, d); await b.bilder(6); return _s
 func _zu() -> void: b.ui.schliesse_alle(); await b.warte(.4)
-## garage0 so wie es aufgeht, 1 Motor, 2 Auspuff mit Vorschau, 3 Raeder, 4 Aussehen, 5 Lack, 6 Fuer Profis, 7 Reparieren, 8 Pruefstand, 9 mitten im Einbau
 func _voll(s: Control) -> void:
 	await b.bilder(2); while not s._warte.is_empty(): await process_frame
 	await b.bilder(2)
-func b_garage(n: String) -> void:
-	var c: Dictionary = b.g.state.bikes.s51; b.g.state.money = 1240; c.zustand = {kette = .31, reifen = .62, bremsen = .74}; var s := await _auf("garage"); var i := int(n.right(1))
-	if i in [1, 2, 3, 4, 5, 6, 9]: s._gruppe_an(["", "motor", "auspuff", "raeder", "aussehen", "lack", "profi", "", "", "motor"][i]); await _voll(s)
+## Werkstatt und Laden (0.2.2). garage0-9 mit der S51, garagee0-9 mit dem E Ride, garagej0-9 mit der Jetforce:
+## 0 Werkstatt Anfang, 1 Laden: Teil mit "braucht zuerst" oder "bringt nichts", 2 Werkstatt: Teil aus dem Regal, 3 Laden Anfang, 4 Suche, 5 Lack, 6 Feineinstellung, 7 Pflege, 8 Pruefstand, 9 Laden: Teil, das sich lohnt
+const GARAGE := {s51 = ["zyl_70", "auspuff", "aus_reso", "auspuff", "aus_sport"], eride = ["er_kra_44", "raeder", "", "akku", ""], jet = ["jt_zyl_70", "auspuff", "jt_aus_street", "getriebe", "jt_var_sport"]}
+func b_garagee(n: String) -> void: await b_garage(n, "eride")
+func b_garagej(n: String) -> void: await b_garage(n, "jet")
+func b_garage(n: String, m := "s51") -> void:
+	var g: Node = b.g; if not g.state.bikes.has(m): g.state.bikes[m] = g.stock_config(m); g.state.owned[m] = {}
+	var i := int(n.right(1)); var q: Array = GARAGE[m]; g.state.money = 740; g.state.current = m; var c: Dictionary = g.state.bikes[m]; if q[2] != "": g.state.owned[m][q[2]] = true
+	if i == 7: c.zustand = {kette = .31, reifen = .62, bremsen = .74, riemen = .4}
+	var s := await _auf("garage", {moped = m, seite = {1: "Laden", 3: "Laden", 4: "Laden", 7: "Pflege", 8: "Prüfstand", 9: "Laden"}.get(i, "Werkstatt")}); var U: GDScript = load("res://scripts/ui/umbau.gd")
 	match i:
-		1: s._karte_finden("zyl_70").knopf.grab_focus()
-		2: s._karte_finden("aus_reso").knopf.grab_focus()
-		4: s._klappe("verkleidung"); await _voll(s); s._karte_finden("vkl_cockpit").knopf.grab_focus()
-		5: s._probier("colors", "lack", "#1f4f9c"); s._probier("colors", "finish", "metallic"); s._lack_kasse()
-		6: s._klappe("einstellen"); await _voll(s)
-		7, 8: s._reiter.setze(i - 6)
-		9: s._karte_finden("zyl_70").knopf.pressed.emit(); await b.bilder(2)
-	await knips(n, 2.6); await _zu()
+		1: s._zum_teil(q[0])
+		2: s._gruppe_an(q[1]); if q[2] != "": s._platz_an(U.teil(q[2]).slot); await _voll(s); s._waehle(q[2])
+		4: s._such.text = {s51 = "auspuff", eride = "kette", jet = "vario"}[m]; s._suche(s._such.text)
+		5: s._gruppe_an("lack"); s._platz_an("farbe"); await _voll(s); s._bereich_an("lack"); s._probier("colors", "lack", "#1f4f9c"); s._probier("colors", "finish", "metallic")
+		6: s._gruppe_an("profi")
+		9: s._gruppe_an(q[3]); await _voll(s); if s.offen == "" and not s._ware(s._slots()[0]).is_empty(): s._platz_an(s._slots()[0]); await _voll(s)
+	if i == 9: var l: Array = s._ware(s.offen); if not l.is_empty(): s._waehle(q[4] if q[4] in l else l[0])
+	await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 9000: await process_frame
+	if s._rtask >= 0: while s._rtask >= 0: await process_frame
+	await knips(n, 1.6); await _zu(); g.state.current = "s51"
 
 func b_dealer(n: String) -> void:
 	b.g.state.money = 3300; var i := int(n.right(1)); if i in [2, 3] and not b.g.state.bikes.has("schwalbe"): b.eco.moped_kaufen("schwalbe", {}, 0)
@@ -49,7 +57,7 @@ func _zettel() -> String: return "K7Q-M3X"
 func b_lobby(n: String) -> void:
 	var x: Node = load("res://dev/test_ui2.gd").Netz.new(); root.add_child(x); var i := int(n.right(1)); if i == 8: x.freunde.l = []; x.set_meta("leer", 1)
 	if i == 1: x.n = 3
-	await _los(); _grund(true); b.ui.im_spiel = i in [7, 9]; var s: Control = b.ui.oeffne("lobby", {}); _s = s; await b.bilder(6); s._name.text = "Schorsch"
+	await _los(); _grund(true); b.g.state.angebot_022 = true; b.ui.im_spiel = i in [7, 9]; var s: Control = b.ui.oeffne("lobby", {}); _s = s; await b.bilder(6); s._name.text = "Schorsch"
 	match i:
 		0: s.ablage = _zettel; s._fund_suchen(true)
 		1, 2, 3, 7: await s._host(); s._mehr_auf = i == 3; s._modus = "rennen"; s._reiter.setze({1: 0, 2: 1, 3: 1, 7: 2}[i]); s._baue()

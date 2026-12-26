@@ -51,6 +51,8 @@ var trick := ""                         ## "", "superman", "nohander", "tabletop
 var elektro := false                    ## E Ride: dann gelten akku, fahrstufe und spann, Drehzahl und Gang sagen nichts
 var stufenlos := false                  ## Roller mit Riemen (vario.gd): kein Gang, keine Kupplung, die Drehzahl zaehlt wie sonst
 var akku := 1.0                         ## 0..1
+var tank := -1.0                        ## 0..1 Benzin im Tank, -1 = kein Tank (E Ride). Schreibt nur tank.gd
+var reserve := false                    ## faehrt auf Reserve: Hahn umgelegt (Simson, Beta) oder die Lampe leuchtet (Jetforce, Ninja)
 var fahrstufe := "sport"                ## eco | sport | race
 var spann := 0.0                        ## 0..1 Ring im Tacho: Kraft fuer den Schub (Umschalt + W)
 var laedt := false                      ## haengt am Strom

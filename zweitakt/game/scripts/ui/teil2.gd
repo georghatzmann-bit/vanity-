@@ -1,6 +1,6 @@
 extends RefCounted
 ## BAUSTEINE TEIL 2: was Werkstatt, Haendler, Handy, Rathaus und Lobby zusaetzlich zu bausteine.gd brauchen.
-##   T2.Posten.new(symbol, titel, unter, rechts)   Listenkarte (waehlbar); Felder: marke, marke_farbe, balken 0..1, an, gesperrt, farbe (Farbkreis statt Symbol), einzug, kopfzeile
+##   T2.Posten.new(symbol, titel, unter, rechts)   Listenzeile mit zweiter Zeile (waehlbar, gewaehlt = Papierbalken); Felder: marke, marke_farbe, balken 0..1, an, gesperrt, farbe (Farbstrich), einzug, kopfzeile
 ##   T2.Wert.new(name)  setze(alt, neu, alt_text, neu_text, besser)      Zahl vorher -> nachher mit Balken
 ##   T2.Kurve.new()     setze(neu, alt, name_neu, name_alt)              Pruefstand: PS oben, Nm unten, gemeinsame Drehzahl; lauf 0..1 zeichnet sie nach und nach
 ##   T2.Farbfeld.new(farbe, name) · T2.Schild.new(text, farbe, gross) · T2.Kachel.new(symbol, name, farbe, zahl) · T2.Marke.new(text, farbe)
@@ -20,15 +20,16 @@ static func absatz(titel: String, text: String, farbe: Variant = null) -> VBoxCo
 	if text != "": v.add_child(Stil.label(text, "text", farbe if farbe != null else Stil.TEXT2, true))
 	return v
 static func zeile(links: String, rechts: String, farbe: Variant = null, art := "zahl2") -> HBoxContainer:
-	var r := B.reihe(12); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var l := Stil.label(links, "leise"); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); r.add_child(B.fuell()); r.add_child(Stil.label(rechts, art, farbe)); return r
+	var r := B.reihe(12); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var l := Stil.label(links, "text", Stil.TEXT2); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; r.add_child(l); r.add_child(B.fuell()); r.add_child(Stil.label(rechts, art, farbe)); return r
 static func kasten(titel := "", innen := 22) -> Array:
-	var k := B.Glas.new(innen); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var v := B.spalte(10); k.add_child(v); if titel != "": v.add_child(Stil.label(titel.to_upper(), "klein", Stil.AKZENT))
+	var k := B.Glas.new(innen); k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var v := B.spalte(10); k.add_child(v); if titel != "": v.add_child(Stil.label(titel, "kopf2"))
 	return [k, v]
 ## Zeile mit Haken/Kreuz/Warnung davor
 static func punkt(symbol: String, text: String, farbe: Color, art := "text") -> HBoxContainer:
 	var r := B.reihe(12); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var s := Sym.rect(symbol, 22, farbe); s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; r.add_child(s); r.add_child(Stil.label(text, art, null, true)); return r
 static func feld(titel: String, wert: String, platz: String, laenge: int, hilfe := "") -> Array:
-	var v := B.spalte(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(Stil.label(titel, "leise", Stil.TEXT)); var e := LineEdit.new(); e.text = wert; e.placeholder_text = platz; e.max_length = laenge; e.custom_minimum_size.y = 50; e.accessibility_name = titel; e.select_all_on_focus = true
+	var v := B.spalte(6); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if titel != "": v.add_child(Stil.label(titel, "kopf2"))
+	var e := LineEdit.new(); e.text = wert; e.placeholder_text = platz; e.max_length = laenge; e.custom_minimum_size.y = 50; e.accessibility_name = titel; e.select_all_on_focus = true
 	e.add_theme_font_override("font", Stil.kopf()); e.add_theme_font_size_override("font_size", 24); e.context_menu_enabled = false; v.add_child(e); if hilfe != "": v.add_child(Stil.label(hilfe, "hinweis", null, true))
 	return [v, e]
 
@@ -38,50 +39,47 @@ class Saum extends Control:
 	func _draw() -> void:
 		var v := size.y * .11; var o := size.y * .27; var u := size.y * .16; var a := Color(.02, .024, .03, .80); var n := Color(a, 0.0); draw_rect(Rect2(0, 0, size.x, v), a); draw_polygon(PackedVector2Array([Vector2(0, v), Vector2(size.x, v), Vector2(size.x, o), Vector2(0, o)]), PackedColorArray([a, a, n, n])); draw_polygon(PackedVector2Array([Vector2(0, size.y - u), Vector2(size.x, size.y - u), size, Vector2(0, size.y)]), PackedColorArray([n, n, a, a]))
 
-# ------------------------------------------------------------------ Listenkarte
+# ------------------------------------------------------------------ Listenzeile mit zweiter Zeile
 class Posten extends "res://scripts/ui/bausteine.gd".Druck:
 	var titel := ""; var symbol := ""; var unter := ""; var rechts := ""; var rechts_farbe := Stil.TEXT; var unter_farbe := Stil.TEXT2; var marke := ""; var marke_farbe := Stil.TEXT2
-	var balken := -1.0; var an := false; var gesperrt := false; var farbe := Color(0, 0, 0, 0); var einzug := 0; var kopfzeile := false; var offen := false; var pfeil := false; var schluessel: Variant = ""
+	var balken := -1.0; var an := false; var gesperrt := false; var farbe := Color(0, 0, 0, 0); var einzug := 0; var kopfzeile := false; var offen := false; var pfeil := false; var schluessel: Variant = ""; var x_links := 0.0; var spalte: Spalte = null          ## x_links: so weit beginnt der Balken links vor der Zeile. spalte: er endet an ihrer schraegen Kante
 	func _init(sym := "", t := "", u := "", re := "", hoch := 66.0) -> void: super(); symbol = sym; titel = t; unter = u; rechts = re; accessibility_name = t; accessibility_description = u; custom_minimum_size = Vector2(300, hoch); size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	## Schrift auf dem Papierbalken wird dunkel. Farben (Warnung, gut) bleiben als Farbe erkennbar, nur eben dunkler
+	static func _tinte(f: Color, e: float) -> Color: return f if e < .45 else (Stil.RUSS if f.s < .25 else f.darkened(.5))
 	func _draw() -> void:
-		var e := weich(); var m := size.y * .5; var x := 14.0 + einzug; var r := Rect2(einzug * .5, 0, size.x - einzug * .5, size.y); var g := 1.0 if not gesperrt else .5
-		if kopfzeile: draw_style_box(Stil.box(Color(1, 1, 1, lerpf(.075, .15, e)), 8), r)
-		else: draw_style_box(Stil.box(Color(1, 1, 1, lerpf(.03 if not an else .075, .12, e)), 8), r)
-		if an and e < .99: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, .55), 8, 1), r)
-		if e > .01: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, e * .95), 8, 2), r)
-		if farbe.a > 0.0 and symbol != "": draw_style_box(Stil.box(Color(farbe, g), 8), Rect2(x - 1, m - 17, 34, 34)); Sym.male(self, symbol, Vector2(x + 16, m), 23, Stil.AUF_AKZENT if farbe.get_luminance() > .3 else Color.WHITE); x += 48
-		elif farbe.a > 0.0: draw_circle(Vector2(x + 15, m), 14, farbe, true, -1, true); draw_arc(Vector2(x + 15, m), 14, 0, TAU, 32, Color(1, 1, 1, .35), 1.5, true); x += 46
-		elif symbol != "": Sym.male(self, symbol, Vector2(x + 14, m), 28 if size.y > 58 else 24, Color(Stil.AKZENT if an else Stil.TEXT2.lerp(Stil.AKZENT, e), g)); x += 44
-		var re := size.x - 14.0; if kopfzeile or pfeil: Sym.male(self, ("pfeil_o" if offen else "pfeil_u") if kopfzeile else "pfeil_r", Vector2(re - 8, m), 18, Stil.TEXT3.lerp(Stil.AKZENT, e)); re -= 28
-		if rechts != "": re -= Z.schreibe(self, rechts, Vector2(re, m + 8), Stil.zahl_fett(), 22, Color(rechts_farbe, g), 2) + 12
-		if marke != "":
-			var b := Z.breite(marke, Stil.klein(), 16) + 16; draw_style_box(Stil.box(Color(marke_farbe, .18), 5), Rect2(re - b, m - 12, b, 24)); Z.schreibe(self, marke, Vector2(re - b + 8, m + 6), Stil.klein(), 16, marke_farbe.lerp(Color.WHITE, .25)); re -= b + 12
-		var hat := unter != "" or balken >= 0.0
-		Z.schreibe(self, titel, Vector2(x, m - 4 if hat else m + 7), Stil.kopf() if kopfzeile else Stil.inter(600), 23 if kopfzeile else 18, Color(Stil.TEXT, lerpf(.55, 1.0, g * 2.0 - 1.0)), 0, re - x)
-		if balken >= 0.0 and unter == "":
-			var br := Rect2(x, m + 10, re - x, 5); draw_style_box(Stil.box(Stil.FLAECHE3, 2), br); if balken > .01: draw_style_box(Stil.box(Stil.status(balken), 2), Rect2(br.position, Vector2(br.size.x * balken, 5)))
-		if balken >= 0.0 and unter != "" and size.y >= 62.0: var br := Rect2(x, size.y - 9, re - x, 3); draw_style_box(Stil.box(Stil.FLAECHE3, 1), br); if balken > .01: draw_style_box(Stil.box(Stil.status(balken), 1), Rect2(br.position, Vector2(br.size.x * balken, 3)))
-		if unter != "": Z.schreibe(self, unter, Vector2(x, m + 18), Stil.inter(), 15, Color(unter_farbe, lerpf(.6, 1.0, g * 2.0 - 1.0)), 0, re - x)
+		var wb: float = spalte.bis(self) if spalte else size.x
+		var e := weich(); var hell := e > .45; var m := size.y * .5; var s := size.y * Stil.SCHRAEGE; var x := (18.0 if x_links <= 0.0 else 0.0) + einzug; var blass := gesperrt or disabled; var ti := Stil.RUSS if hell else (Stil.TEXT3 if blass else Stil.TEXT); var hat := unter != "" or balken >= 0.0
+		if an and not hell: Z.balken(self, Rect2(einzug, 0, size.x - einzug, size.y), Stil.FLAECHE3)
+		if an: Z.schraege(self, Rect2(einzug - 2.0, 0, 5, size.y), Stil.PAPIER if not hell else Stil.RUSS, 0.0)
+		if e > .003: Z.balken(self, Rect2(einzug - x_links, 0, wb - einzug + x_links, size.y), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
+		if farbe.a > 0.0: Z.schraege(self, Rect2(x, m - 17, 20, 34), farbe); x += 46
+		elif symbol != "" and kopfzeile: Sym.male(self, symbol, Vector2(x + 12, m), 24, ti); x += 42
+		var re := wb - 16.0 - s; if kopfzeile or pfeil: Sym.male(self, ("pfeil_o" if offen else "pfeil_u") if kopfzeile else "pfeil_r", Vector2(re - 6, m), 18, ti); re -= 28
+		var g := 26 if size.y >= 60.0 else 24; var y := m - 3.0 if hat else m + g * .345
+		if rechts != "": re -= Z.schreibe(self, rechts, Vector2(re, m + g * .345), Stil.schmal(), g, _tinte(rechts_farbe if not blass else Stil.TEXT3, e), 2) + 16.0
+		if marke != "": re -= Z.schreibe(self, marke, Vector2(re, m + 8.0), Stil.satz(), 22, _tinte(marke_farbe if not blass else Stil.TEXT3, e), 2) + 16.0
+		Z.schreibe(self, titel, Vector2(x, y), Stil.titel() if hell else Stil.liste(), Z.passend(titel, Stil.titel(), g, re - x, 21), ti, 0, re - x)
+		if unter != "": Z.schreibe(self, unter, Vector2(x, m + 22.0), Stil.satz(), 21, _tinte(unter_farbe if not blass else Stil.TEXT3, e), 0, re - x)
+		if balken >= 0.0: var br := Rect2(x, m + 11 if unter == "" else size.y - 7, re - x, 6 if unter == "" else 4); draw_rect(br, Stil.FLAECHE3 if not hell else Color(Stil.RUSS, .25)); if balken > .01: draw_rect(Rect2(br.position, Vector2(br.size.x * balken, br.size.y)), _tinte(Stil.status(balken), e))
 
 # ------------------------------------------------------------------ Vorher -> Nachher
 ## Balken wie B.Balken; umgekehrt = weniger ist besser (Gewicht, Bremsweg): mehr wird dann rot, weniger gruen
 class Strich extends "res://scripts/ui/bausteine.gd".Balken:
-	var umgekehrt := false
 	func _init(h := 8.0) -> void: super(h)
 	func _draw() -> void:
-		var r := int(size.y * .5); draw_style_box(Stil.box(Stil.FLAECHE3, r), Rect2(Vector2.ZERO, size)); var a := size.x * _a; var n := size.x * _n; var mi := size.y; var gu := Stil.gut() if not umgekehrt else Stil.schlecht(); var sl := Stil.schlecht() if not umgekehrt else Stil.gut()
-		if n > a + .5: draw_style_box(Stil.box(gu, r), Rect2(0, 0, maxf(n, mi), size.y))
-		if n < a - .5: draw_style_box(Stil.box(sl, r), Rect2(0, 0, maxf(a, mi), size.y))
-		if minf(a, n) > .5: draw_style_box(Stil.box(Stil.TEXT, r), Rect2(0, 0, maxf(minf(a, n), mi), size.y))
+		draw_rect(Rect2(Vector2.ZERO, size), Stil.FLAECHE3); var a := size.x * _a; var n := size.x * _n; var gu := Stil.gut() if not umgekehrt else Stil.schlecht(); var sl := Stil.schlecht() if not umgekehrt else Stil.gut()
+		if n > a + .5: draw_rect(Rect2(0, 0, n, size.y), gu)
+		if n < a - .5: draw_rect(Rect2(0, 0, a, size.y), sl)
+		if minf(a, n) > .5: draw_rect(Rect2(0, 0, minf(a, n), size.y), Stil.TEXT)
 class Wert extends Control:
 	var name_ := ""; var at := ""; var nt := ""; var gut := 0; var balken: Control
 	func _init(n := "") -> void: name_ = n; custom_minimum_size = Vector2(240, 40); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; balken = Strich.new(6); balken.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); balken.offset_top = -10; balken.offset_bottom = -4; add_child(balken)
 	## besser: 1 = Verbesserung (gruen), -1 = Verschlechterung (rot), 0 = gleich
 	func setze(a: float, n: float, alt_text: String, neu_text: String, besser := 0, sofort := false) -> void: at = alt_text; nt = neu_text; gut = besser; balken.setze(a, n, sofort); queue_redraw()
 	func _draw() -> void:
-		var y := 21.0; Z.schreibe(self, name_, Vector2(0, y), Stil.inter(), 17, Stil.TEXT2); var x := size.x; var gleich := at == nt or gut == 0
-		x -= Z.schreibe(self, nt, Vector2(x, y), Stil.zahl_fett(), 22, Stil.TEXT if gleich else (Stil.gut() if gut > 0 else Stil.schlecht()), 2) + 8
-		if at != nt: Sym.male(self, "pfeil_r", Vector2(x - 8, y - 7), 14, Stil.TEXT3); x -= 22; Z.schreibe(self, at, Vector2(x, y), Stil.zahl(), 20, Stil.TEXT2, 2)
+		var y := 23.0; Z.schreibe(self, name_, Vector2(0, y), Stil.satz(), 22, Stil.TEXT2); var x := size.x; var gleich := at == nt or gut == 0
+		x -= Z.schreibe(self, nt, Vector2(x, y), Stil.schmal(), 24, Stil.TEXT if gleich else (Stil.gut() if gut > 0 else Stil.schlecht()), 2) + 8
+		if at != nt: Sym.male(self, "pfeil_r", Vector2(x - 8, y - 8), 14, Stil.TEXT3); x -= 22; Z.schreibe(self, at, Vector2(x, y), Stil.schmal(), 22, Stil.TEXT2, 2)
 
 # ------------------------------------------------------------------ Pruefstandskurve. Zwei Felder uebereinander, gemeinsame Drehzahl: nie zwei Massstaebe in einem Feld.
 class Kurve extends Control:
@@ -148,10 +146,10 @@ class Farbfeld extends "res://scripts/ui/bausteine.gd".Druck:
 	var farbe := Color.WHITE; var an := false; var titel := ""
 	func _init(f := Color.WHITE, n := "", g := 54.0) -> void: super(); farbe = f; titel = n; tooltip_text = n; accessibility_name = n; custom_minimum_size = Vector2(g, g)
 	func _draw() -> void:
-		var e := weich(); var r := Rect2(Vector2(4, 4), size - Vector2(8, 8)).grow(2.0 * e); draw_style_box(Stil.box(farbe, 8, Color(1, 1, 1, .22)), r)
-		draw_style_box(Stil.box(Color(1, 1, 1, .10), 6), Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, r.size.y * .36)))
-		if an: Sym.male(self, "haken", size * .5, 24, Color.BLACK if farbe.get_luminance() > .45 else Color.WHITE)
-		if e > .01: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, e), 10, 2), r.grow(3))
+		var e := weich(); var r := Rect2(3, 2.0 - 2.0 * e, size.x - 12, size.y - 12); if farbe.get_luminance() < .02 or e > .45: Z.schraege(self, r.grow(2), Stil.FLAECHE3 if e < .45 else Stil.PAPIER)
+		Z.schraege(self, r, farbe)
+		if an or e > .01: Z.schraege(self, Rect2(1, size.y - 6, size.x - 8, 5), Color(Stil.PAPIER, 1.0 if an else e))
+		if an: Sym.male(self, "haken", r.get_center() + Vector2(3, 0), minf(22.0, r.size.x * .7), Color.BLACK if farbe.get_luminance() > .45 else Color.WHITE)
 
 ## Echtes Kennzeichen im Kleinen: Versicherungskennzeichen (Ziffern oben, Buchstaben unten) oder zweizeiliges Motorradschild
 class Schild extends Control:
@@ -161,8 +159,7 @@ class Schild extends Control:
 	func setze(t: String, f: String, g: bool) -> void: text = t; farbe = f; gross = g; custom_minimum_size.x = custom_minimum_size.y * (1.4 if g else .78); queue_redraw()
 	func _draw() -> void:
 		var h := custom_minimum_size.y; var r := Rect2(Vector2.ZERO, Vector2(custom_minimum_size.x, h)); r.position = (size - r.size) * .5; var c: Color = FARBE.get(farbe, FARBE.blau); var leer := text.strip_edges() == ""
-		draw_style_box(Stil.box(Color(0, 0, 0, .35), 8), Rect2(r.position + Vector2(0, 4), r.size))
-		if leer: draw_style_box(Stil.box(Color(1, 1, 1, .05), 8, Color(1, 1, 1, .25), 2), r); Sym.male(self, "zu", r.get_center() - Vector2(0, h * .08), h * .3, Stil.TEXT3); Z.schreibe(self, "ohne", Vector2(r.get_center().x, r.end.y - h * .14), Stil.kopf(), int(h * .16), Stil.TEXT3, 1); return
+		if leer: draw_rect(r, Stil.FLAECHE3); Sym.male(self, "zu", r.get_center() - Vector2(0, h * .08), h * .3, Stil.TEXT3); Z.schreibe(self, "ohne", Vector2(r.get_center().x, r.end.y - h * .14), Stil.kopf(), int(h * .16), Stil.TEXT3, 1); return
 		draw_style_box(Stil.box(Color("#f3f2ec"), int(h * .07)), r); draw_style_box(Stil.rahmen(c if not gross else Color("#15171a"), int(h * .055), maxi(2, int(h * .022))), r.grow(-h * .025)); var t := text.split(" ", false); var f := Stil.kopf()
 		if gross:
 			var oben := t[0] if t.size() > 0 else ""; var unten := " ".join(t.slice(1)); draw_style_box(Stil.box(Color("#1d4ea3"), 3), Rect2(r.position + Vector2(h * .06, h * .08), Vector2(h * .15, h * .38))); Z.schreibe(self, "D", r.position + Vector2(h * .135, h * .40), f, int(h * .14), Color.WHITE, 1)
@@ -173,22 +170,23 @@ class Schild extends Control:
 		while g > 8 and Z.breite(t, f, g) > b: g -= 1
 		Z.schreibe(self, t, p, f, g, c, 1)
 
-## Handy-Symbol
+## App auf dem Handy: Flaeche in einer Farbe mit Zeichen, darunter der Name. Gewaehlt = Papier
 class Kachel extends "res://scripts/ui/bausteine.gd".Druck:
 	var symbol := ""; var titel := ""; var farbe := Stil.AKZENT; var zahl := 0
 	func _init(s := "", t := "", f := Stil.AKZENT, z := 0) -> void: super(); symbol = s; titel = t; farbe = f; zahl = z; accessibility_name = t; custom_minimum_size = Vector2(118, 128)
 	func _draw() -> void:
-		var e := weich(); var g := 82.0 + 5.0 * e - 4.0 * gedr; var c := Vector2(size.x * .5, 50); var r := Rect2(c - Vector2(g, g) * .5, Vector2(g, g)); draw_style_box(Stil.box(farbe.darkened(.42), 20), r); draw_style_box(Stil.box(Color(farbe, .55), 20), Rect2(r.position, Vector2(g, g * .52))); draw_style_box(Stil.rahmen(Color(1, 1, 1, .16), 20, 1), r)
-		if e > .01: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, e), 24, 3), r.grow(5))
-		Sym.male(self, symbol, c, 42, Color.WHITE); Z.schreibe(self, titel, Vector2(size.x * .5, 118), Stil.inter(560), 16, Stil.TEXT, 1)
-		if zahl > 0: var p := r.position + Vector2(g - 4, 4); draw_circle(p, 14, Stil.GRUND, true, -1, true); draw_circle(p, 12, Stil.schlecht(), true, -1, true); Z.schreibe(self, str(mini(zahl, 99)), p + Vector2(0, 6), Stil.kopf(), 17, Color.WHITE, 1)
+		var e := weich(); var g := 84.0 - 4.0 * gedr; var c := Vector2(size.x * .5, 48); var r := Rect2(c - Vector2(g, g) * .5, Vector2(g, g)); draw_rect(r, farbe.darkened(.35).lerp(Stil.PAPIER, minf(1.0, e * 1.6)))
+		Sym.male(self, symbol, c, 44, Stil.RUSS if e > .45 else Color.WHITE); Z.schreibe(self, titel, Vector2(size.x * .5, 118), Stil.satz(), 21, Stil.TEXT, 1, size.x)
+		if zahl > 0: var t := str(mini(zahl, 99)); var b := maxf(28.0, Z.breite(t, Stil.schmal(), 20) + 14.0); draw_rect(Rect2(r.end.x - b + 6, r.position.y - 6, b, 28), Stil.SCHILD); Z.schreibe(self, t, Vector2(r.end.x - b * .5 + 6, r.position.y + 15), Stil.schmal(), 20, Stil.RUSS, 1)
 
-## Farbige Plakette: LEGAL, ANGEBOT ...
+## Ein Wort in Farbe, das den Zustand sagt: Legal, Angebot. voll = auf Farbflaeche
 class Marke extends Control:
 	var text := ""; var farbe := Stil.AKZENT; var g := 20; var voll := false
-	func _init(t := "", f := Stil.AKZENT, gr := 20, v := false) -> void: g = gr; farbe = f; voll = v; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; size_flags_vertical = Control.SIZE_SHRINK_CENTER; setze(t, f)
-	func setze(t: String, f: Color) -> void: text = t; farbe = f; custom_minimum_size = Vector2(Z.breite(t, Stil.kopf(), g) + g * 1.3, g * 1.65); queue_redraw()
-	func _draw() -> void: draw_style_box(Stil.box(farbe if voll else Color(farbe, .17), 6, Color(farbe, .0 if voll else .55)), Rect2(Vector2.ZERO, custom_minimum_size)); Z.schreibe(self, text, Vector2(custom_minimum_size.x * .5, custom_minimum_size.y * .5 + g * .36), Stil.kopf(), g, Stil.AUF_AKZENT if voll else farbe.lerp(Color.WHITE, .3), 1)
+	func _init(t := "", f := Stil.AKZENT, gr := 20, v := false) -> void: g = maxi(20, gr); farbe = f; voll = v; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; size_flags_vertical = Control.SIZE_SHRINK_CENTER; setze(t, f)
+	func setze(t: String, f: Color) -> void: text = t; farbe = f; custom_minimum_size = Vector2(Z.breite(t, Stil.liste(), g) + (g * 1.2 if voll else 2.0), g * 1.5); queue_redraw()
+	func _draw() -> void:
+		if voll: Z.schraege(self, Rect2(0, 0, custom_minimum_size.x - g * .3, custom_minimum_size.y), farbe)
+		Z.schreibe(self, text, Vector2(g * .6 if voll else 0.0, custom_minimum_size.y * .5 + g * .345), Stil.liste(), g, (Stil.RUSS if farbe.get_luminance() > .3 else Stil.PAPIER) if voll else farbe)
 
 # ------------------------------------------------------------------ Werkstatt: eine Karte je Teil, genau ein Hauptknopf
 class Dreier extends Control:
@@ -201,9 +199,9 @@ class Dreier extends Control:
 		var luft := 22.0; var b := (size.x - luft * (n.size() - 1)) / n.size()
 		for i in n.size():
 			var x := i * (b + luft); var q: Array = w[i]; var f: Color = Stil.TEXT if q[3] == 0 else (Stil.gut() if q[3] > 0 else Stil.schlecht()); Z.schreibe(self, n[i], Vector2(x, 20), Stil.inter(), 16, Stil.TEXT2); Z.schreibe(self, q[2], Vector2(x + b, 21), Stil.zahl_fett(), 21, f, 2)
-			var y := 31.0; var a: float = q[0]; var e: float = lerpf(a, q[1], Stil.sanft(_t)); draw_style_box(Stil.box(Stil.FLAECHE3, 4), Rect2(x, y, b, 8)); var mi := maxf(minf(a, e) * b, 8.0)
-			if absf(e - a) * b > .8: draw_style_box(Stil.box(f, 4), Rect2(x, y, maxf(maxf(a, e) * b, 8.0), 8))
-			draw_style_box(Stil.box(Stil.TEXT, 4), Rect2(x, y, mi, 8))
+			var y := 31.0; var a: float = q[0]; var e: float = lerpf(a, q[1], Stil.sanft(_t)); draw_rect(Rect2(x, y, b, 8), Stil.FLAECHE3); var mi := maxf(minf(a, e) * b, 2.0)
+			if absf(e - a) * b > .8: draw_rect(Rect2(x, y, maxf(a, e) * b, 8), f)
+			draw_rect(Rect2(x, y, mi, 8), Stil.TEXT)
 
 class Teilkarte extends PanelContainer:
 	signal gezeigt

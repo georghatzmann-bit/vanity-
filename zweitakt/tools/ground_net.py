@@ -170,6 +170,26 @@ def enger(ch,RD,bld):
         for a in range(len(w)-2,-1,-1):w[a]=min(w[a],w[a+1]+.3*(c['s'][a+1]-c['s'][a]))
         n+=bool((w<c['w']-.05).any());c['w']=w
     log('schmaler an Hauswaenden:',n,'Zuege')
+def glaetten(g,fest=None,sig=2.2,mx=.2):
+    """Kleine Stufen aus dem Fahrbahnrand nehmen: Die Baender aus Stuecken mit fester Breite stossen mit 5 bis 30 cm Versatz aneinander, im Spiel zittert dann der Bordstein (B9).
+    Tiefpass ueber rund 2 m, der Boegen nicht schrumpft (2G-G*G); Ecken und alles, was sich mehr als mx Meter bewegen wuerde, bleiben stehen. fest = Flaeche, an der nichts wandern darf (Autobahn)"""
+    from scipy.ndimage import gaussian_filter1d as gf,maximum_filter1d as mf
+    if fest is not None:shapely.prepare(fest)
+    def ring(r):
+        if r.length<30:return r
+        a=shapely.get_coordinates(shapely.segmentize(r.simplify(.004),1.))[:-1];u=np.r_[0,np.cumsum(np.hypot(*np.diff(np.r_[a,a[:1]],axis=0).T))];n=max(24,int(round(u[-1])));q=np.arange(n)*u[-1]/n
+        A=np.c_[[np.interp(q,u,np.r_[a[:,k],a[0,k]]) for k in(0,1)]].T;h=sig*n/u[-1];G=gf(A,h,axis=0,mode='wrap');Z=2*G-gf(G,h,axis=0,mode='wrap');d=np.hypot(*(Z-A).T)
+        w=1-np.clip(gf(mf((d>mx).astype(float),7,mode='wrap'),1.5,mode='wrap')*1.6,0,1)
+        if fest is not None:w=w*(1-np.clip(gf(mf(shapely.dwithin(shapely.points(A),fest,1.).astype(float),5,mode='wrap'),1.,mode='wrap')*1.6,0,1))
+        # Punkte, die stehen bleiben, kommen aus dem alten Ring (Ecken bleiben scharf)
+        V=(Z-A)*w[:,None];V*=np.minimum(1,mx/np.maximum(np.hypot(*V.T),1e-9))[:,None];kk=np.interp(u[:-1],q,w,period=u[-1])<=.05;k=w>.05
+        if kk.any():k&=np.abs((q[:,None]-u[:-1][kk][None]+u[-1]/2)%u[-1]-u[-1]/2).min(1)>.45
+        o=[(x,tuple(p)) for x,p in zip(q[k],(A+V)[k])];o+=[(x,tuple(p)) for x,p in zip(u[:-1][kk],a[kk])];o.sort();o=[p for _,p in o]
+        return shapely.LinearRing(o) if len(o)>3 else r
+    out=[]
+    for p in polys(g):
+        z=Polygon(ring(p.exterior),[ring(i) for i in p.interiors]);z=(z if z.is_valid else z.buffer(0)).simplify(.008);out.append(z if abs(z.area-p.area)<.01*p.area+3 else p)
+    return U(out)
 def normals(p):
     t=np.gradient(p,axis=0) if len(p)>2 else np.repeat(np.diff(p,axis=0),2,0)
     t/=np.maximum(np.hypot(*t.T),1e-9)[:,None];return np.c_[t[:,1],-t[:,0]]      # links (dz,-dx)
@@ -275,7 +295,10 @@ def build(m,bld,S,cache,hof=None):
             o+=[x for x in polys(q,.05) if x.area<amax]
         return U(o)
     allv=U([P1,HW]);F1=fillet(allv,5.5,15,75);F2=fillet(U([P1,HW,F1,P2,L.get((GRAV,False),Polygon())]),3.2,9,25).difference(U([P1,F1,HW]))
-    P1=U([P1,F1.difference(HW)]).buffer(.02).buffer(-.02);P2=U([P2,F2.difference(U([L.get((GRAV,False)),L.get((DIRT,False))]))])
+    P1=glaetten(U([P1,F1.difference(HW)]).buffer(.02).buffer(-.02),HW);P2=U([P2,F2.difference(U([L.get((GRAV,False)),L.get((DIRT,False))]))])
+    # Ausrundungen schnitten an Ecken durch Haeuser: die Wand bleibt 25 cm frei (Durchfahrten unter einem Haus, also grosse Ueberlappungen, bleiben)
+    HA=[BP[i].buffer(.25,join_style=2) for i in shapely.STRtree(BP).query(P1,predicate='intersects') if bld[i].get('f') not in(1610,1800) and BP[i].intersection(P1).area<8]
+    if HA:P1=P1.difference(U(HA));log('Haeuser an der Fahrbahnkante freigestellt',len(HA))
     # ---- Parkplaetze
     ps=[];pf=[];pp=[];pg=[]
     for q,kind,sf in osm['park']:
@@ -287,6 +310,8 @@ def build(m,bld,S,cache,hof=None):
     # Luecke zwischen Laengsparkern und Fahrbahn schliessen
     SS=U([SSA,SSP]);gap=U([SS,P1]).buffer(1.1).buffer(-1.1).difference(U([SS,P1])).intersection(SS.buffer(1.6)) if not SS.is_empty else SS
     SSA=U([SSA,gap]);CL=U([P1,SSA,SSP])                                      # alles auf Fahrbahnniveau
+    # Kerben, die enger sind als ein Bordstein breit ist, zufuellen: dort faltete sich der Stein und stand als Spitze in der Luft (B5, Esso)
+    KB=CL.buffer(.22,quad_segs=4).buffer(-.22,quad_segs=4).difference(CL);P1=U([P1,KB.difference(HW)]);CL=U([CL,KB]);log('Kerben im Randstein m2',round(KB.area,1))
     # ---- Verkehrsinseln
     isl=[Polygon(p).buffer(0) for p in osm['island']];isl=[p for p in isl if p.area>1.5];hatch=[Polygon(p).buffer(0) for p in osm['hatch']]
     ISG=[];ISP=[]
@@ -430,6 +455,14 @@ def build(m,bld,S,cache,hof=None):
         # Punkt auf Bordsteinkante
         ray=LineString([mid,mid+n*18]);x=BB.query(ray,predicate='intersects')
         if len(x):x=min((ray.intersection(BS[j]).centroid for j in x),key=lambda g:g.distance(Point(mid)));low.append((x.x,x.y,min(l/2,4.5)))
+    # Wo ein Gehweg an der Fahrbahn aufhoert, laeuft sein Randstein auf rund 1,4 m aus (Absenkstein) statt als Rampe in der Luft zu enden
+    n_=0;lt=shapely.STRtree([Point(q[:2]) for q in low])
+    for l in geoms(shapely.line_merge(SW.boundary.intersection(CL.buffer(.06)))):
+        if l.geom_type!='LineString' or l.length<1.2 or l.is_ring:continue
+        for e in(l.coords[0],l.coords[-1]):
+            j=lt.nearest(Point(e[:2]))
+            if np.hypot(low[j][0]-e[0],low[j][1]-e[1])>low[j][2]+.4:low.append((e[0],e[1],.3));n_+=1
+    log('Gehwegenden abgesenkt',n_)
     DR=U(DR);log('Einfahrten m2',round(DR.area),'Absenkungen',len(low))
     # ---- Prioritaeten -> disjunkte Flaechen
     TR=L.get((GRAV,False),Polygon());TD=L.get((DIRT,False),Polygon());order=[   # (Klasse, Flaeche, gehoert zur Fahrbahn = liegt unter Bordsteinniveau)
@@ -449,6 +482,9 @@ def build(m,bld,S,cache,hof=None):
         g=U([p for p in polys(g) if p.area>(1.2 if k not in(ISLP,) else .5)]).simplify(.015)
         if k not in(ISLP,ISLG):g=g.difference(done)
         R_.append((k,g,bool(cf)));done=U([done,g]).buffer(.004,join_style=2).buffer(-.004,join_style=2)
+    # Uebrig gebliebene Ecken in der Fahrbahn (gerundete Parkbuchten, Splitter unter 1,2 m2): zu Asphalt. Sonst schaut dort das Gelaende durch, und der Randstein laeuft um die Luecke herum
+    RE=U([p for p in polys(CL.intersection(BOX).difference(done)) if p.area>3e-4])
+    if not RE.is_empty:R_.append((ASPH,RE,True));log('Luecken in der Fahrbahn zu',len(polys(RE)),'m2',round(RE.area,1))
     out={}
     for k,g,_ in R_:out.setdefault(k,[]).append(g)
     return dict(ch=ch,reg=R_,CL=CL,SW=SW,HW=HW,low=np.array(low),isl=ISL,ring=RING,disc=ISG,hatch=hatch,osm=osm,jn=[(n,tuple(p),deg[n]) for n,p in jn],ndx=ndx,cor=dict(COR=COR,CORD=CORD,DECK=DECK,A8=A8,line=cu['p'],s=cu['s'],s0=s0,s1=s1,hw=hwU),park=[(g,'') for g in pf+pp+pg]+[(g,'ss') for g,_ in ps],P2=P2,hof=HOF,hofg=HOFG,pflaster=PF)

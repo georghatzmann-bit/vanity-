@@ -68,6 +68,7 @@ const Motor := preload("res://scripts/bike/engine.gd")
 const Elektro := preload("res://scripts/bike/elektro.gd")
 const Vario := preload("res://scripts/bike/vario.gd")
 const Strom := preload("res://scripts/bike/strom.gd")
+const Tank := preload("res://scripts/bike/tank.gd")
 const BikeState := preload("res://scripts/bike/bike_state.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const Crash := preload("res://scripts/bike/crash.gd")
@@ -125,6 +126,7 @@ const SC_K := 9.0                                ## Heck auf dem Asphalt: so zue
 const SC_K_S := 14.0
 const SC_REIB := 0.15                            ## so viel vom Gewicht (mal G) bremst das kratzende Heck auf Asphalt
 const SC_QUER := [0.46, 9.0, 0.30]               ## rad Schraeglage im Kratzen: mehr geht nicht lange gut. Normal, Leicht (nie), Echt
+const SC_LUFT := 0.55                            ## s: hebt sie im Kratzen kurz ab (Bordstein, Kante), bleibt es so lange ein Wheelie, statt als Sprung zu enden und als Landung hochkant zu zaehlen
 const UE_KIPPT := [0.70, 0.50, 1.05]              ## rad/s: schneller kippt sie hinter dem Kipppunkt nicht nach hinten (Normal, Leicht, Echt), UE_BREMS = so fest haelt er dagegen (1/s)
 const UE_BREMS := 20.0
 const UE_WEG := [118.0, 106.0, 109.0]            ## Grad: erst hier faellt man nach hinten. Leicht bleibt dort haengen und faellt nie
@@ -236,6 +238,7 @@ var st := BikeState.new()
 var remote := false
 var cfg := {}
 var p := {}                                      ## Fahrzeugwerte aus dem Katalog
+var tank: Tank = null                   ## alle ausser der E Ride: Benzin, Reserve, leer (tank.gd)
 var strom: Strom = null                 ## nur E Ride: Akku, Fahrstufe, Verbrauch (strom.gd)
 var motor := Motor.new()
 var crash := Crash.new()
@@ -335,6 +338,7 @@ func setup(c: Dictionary) -> void:
 	if p.antrieb == "viertakt" and float(Motor.klang(cfg).laut) >= 2.0: set_meta("laut", 1.6)                       # Ninja ohne Topf: die Streife hoert sie von weitem (life/police.gd lautstaerke)
 	elif has_meta("laut"): remove_meta("laut")
 	strom = (strom if strom else Strom.new()) if strom_an else null; motor.setup(cfg, p); st.elektro = strom_an; st.stufenlos = riemen; if strom: strom.setup(self)
+	tank = null if strom_an or not Tank.hat(str(cfg.get("bike", "s51"))) else tank if tank else Tank.new(); st.tank = -1.0; st.reserve = false; if tank: tank.setup(self)
 	var L: float = p.radstand; var rake := deg_to_rad(p.lenkkopf)
 	wf.ax = Vector3(0, cos(rake), sin(rake)); wr.ax = Vector3(0, 0.985, 0.17).normalized()
 	_setup_wheel(wf, p.rad_v, p.fw_v, p.k_v, p.vor_v, p.zug_v, p.druck_v, p.rad_traeg)
@@ -521,7 +525,7 @@ func _controls(dt: float) -> void:
 		var weg := signf(_B.x.dot(crash.wand_n)); if u * weg < 0.3: u = weg * 0.3
 	_flott = _flink * lerpf(1.0, 0.88, smoothstep(20.0, 29.0, tv)) * (1.6 if crash.wand_t < 0.35 else 1.0)
 	lenk.taste(dt, u, _flott * (1.0 + S_LANGSAM * (1.0 - smoothstep(3.0, 7.0, tv))) * lerpf(1.0, 0.70, _einr)); _druck = lenk.druck; _in_steer = lenk.anteil
-	lenk.stark = smoothstep(0.9, 1.3, kraft)
+	lenk.stark = smoothstep(0.9, 1.3, kraft); lenk.eilig = maxf(1.0 if crash.wand_t < WAND_T or st.airborne else _einr, smoothstep(0.3, 0.8, _brake))
 	if lenk.gas < 1.0 and assist > 0.2: _gas = minf(_gas, lenk.gas)
 	# Gewicht: Koerper geht beim Wheelie und Stoppie von selbst mit, die Lehn-Tasten sind nur Zugabe
 	_held = gz > 0.35
@@ -684,7 +688,8 @@ func _probe(wh: Wheel, hub: Vector3, axle: Vector3, first: bool, dt: float) -> v
 		if n.dot(dn) > 0.0: n = -n
 		var hoch := (pos - wh.p0).dot(wh.n0)
 		if not alt or absf(hoch) > 0.012: wh.nah = maxi(wh.nah, 4)
-		if alt and hoch > 0.012 and hoch < 0.26 and n.y > 0.95 and n.dot(wh.n0) > 0.985: wh.stufe_t = 0.10      # Absatz im Belag: genauso weich nehmen wie einen Bordstein
+		if alt and hoch > 0.012 and hoch < 0.26 and n.y > 0.95 and n.dot(wh.n0) > 0.985:
+			wh.heb = maxf(0.0, wh.heb - hoch); wh.stufe_t = 0.10      # Im Kratzen gibt das Heck am Bordstein nach und steigt danach weich hinauf (heb), sonst knallt es hoch. Absatz im Belag: genauso weich nehmen wie einen Bordstein
 		# Haarriss im Strassennetz: ein paar mm hohe, steile Kante. Sie schleuderte das Moped mitten auf der Strasse hoch. Erst wenn es ueber 6 cm steil bleibt, ist es wirklich eine Schraege
 		if alt and n.dot(wh.n0) < 0.9 and absf(hoch) < 0.025 and wh.steil < 0.06 and not col is RigidBody3D: wh.steil += (pos - wh.p0).length(); n = wh.n0
 		else: wh.steil = 0.0
@@ -943,13 +948,14 @@ func _assists(dt: float) -> void:
 	# Wheelie / Stoppie
 	pitch_bal = 1.0; kraft = Motor.hebt(p, motor.nm_hebt() * motor.gut, motor.gears[motor.gear], M, com0.y, com0.z)
 	if strom: strom.takt(self, dt)
+	if tank: tank.takt(self, dt)
 	_modus(dt)
 	var sb := _stoppie(dt, q, fl, vf, phi, front, rear)
 	if sb >= 0.0: tb_f = sb * _fb_v; tb_r = 0.0; gas = minf(gas, 0.0 if not rear else 1.0)
 	elif (not air or _wh > 0) and not _bo_an and not (_wh == 0 and _burn > 0.0 and wr.slip > 0.8 and st.pitch < 0.12): gas = _wheelie(dt, q, fl, gas, rear)
 	if st.crashed: return
 	if _wh > 0 and not front: tb_f = 0.0; tb_r = minf(tb_r, float(p.bremse_h) * 0.5) * _wbr
-	if _wh != 1 or _rear_t > 0.15: scrape = false; _sc_voll = 0.0; wr.heb = move_toward(wr.heb, 0.0, dt * 1.2)
+	if _wh != 1 or _rear_t > (SC_LUFT if scrape else 0.15): scrape = false; _sc_voll = 0.0; wr.heb = move_toward(wr.heb, 0.0, dt * 1.2)
 	if front and not rear and not _sto and _wh == 0:                                 # Heck ist ungewollt oben: sofort weich zurueck
 		if _wand_t < 0.5 and A > 0.15 and st.pitch < 0.0:                               # gegen die Wand gefahren: der Fahrer stuetzt sich ab, das Heck kommt nur kurz hoch
 			_T += X * ((I.x + M * 0.55) * clampf(-64.0 * st.pitch - 13.0 * q, -10.0, 60.0) * minf(A * 1.7, 1.0))
@@ -986,7 +992,7 @@ func _assists(dt: float) -> void:
 	_anlassen(dt); _leerlauf(dt); _lernen(dt)
 	st.throttle = _gas; st.brake_f = clampf(tb_f / maxf(1.0, float(p.bremse_v)), 0.0, 1.0); st.brake_r = clampf(tb_r / maxf(1.0, float(p.bremse_h)), 0.0, 1.0)
 	st.brake_light = _brake > 0.05 or _fbrake > 0.05
-	if air and (_air_t > 0.12 or _up_t < 0.2 or huepfer):                                      # kleine Huepfer (Kante, Schlagloch, Pflaster) faehrt er durch, als waere nichts
+	if air and (_air_t > 0.12 or _up_t < 0.2 or huepfer) and not (scrape and _wh == 1):                                      # kleine Huepfer (Kante, Schlagloch, Pflaster) faehrt er durch, als waere nichts
 		_rz = _w.dot(Vector3.DOWN); _rz_alt = _rz; _fuehrt = 0.0
 		_air(dt, X, fl, phi, phid, q); return
 	_whip = 0.0; _air_ref = atan2(-fl.x, -fl.z)
@@ -1108,7 +1114,7 @@ func _wheelie(dt: float, q: float, fl: Vector3, gas: float, rear: bool) -> float
 	var X := _B.x; var A := assist; var th := st.pitch; var echt := A < 0.15; var leicht := A > 0.85; var art := 1 if leicht else (2 if echt else 0)
 	var brems := maxf(_brake, _hand); _wbr = move_toward(_wbr, brems, dt * (1.0 / WH_BREMS_T if brems > _wbr else 9.0)); _wgas = move_toward(_wgas, gas if brems < 0.3 else 0.0, dt / WH_GAS_T)
 	var vorn := _lean_z < -0.25 and _wh != 2 and not _sto
-	if not rear and (_wh == 0 or _air_t > (WH_LUFT if not huepfer else 0.5)): _wh = 0; return gas              # abgehoben: Wheelie vorbei, _air() richtet zur Landung aus
+	if not rear and (_wh == 0 or _air_t > (SC_LUFT if scrape else 0.5 if huepfer else WH_LUFT)): _wh = 0; return gas              # abgehoben: Wheelie vorbei, _air() richtet zur Landung aus
 	var r := _x - (wr.cp if rear else _x + _B * (wr.hub + wr.ax * wr.s - com) - Vector3.UP * wr.R); r -= X * X.dot(r); var d := r.dot(fl); var ht := maxf(r.y, 0.05); pitch_bal = atan2(d, ht); var Ic := I.x + M * (d * d + ht * ht)
 	var gr := M * G * d / Ic; var Fs: float = motor.zug_hebt(wr.w) / Motor.hochdrehen(p, motor.gears[motor.gear], M); var am := Fs * ht / Ic; var koerper := Motor.FAHRER * Motor.KOERPER * G / Ic * (1.0 - clampf(_lean_z, 0.0, 1.0))                # Schwerkraft (+ = zieht nach vorn runter) und voller Zug, beides als Drehbeschleunigung
 	if _wh == 0:
@@ -1607,7 +1613,7 @@ func _write_state(dt: float, xf: Transform3D) -> void:
 	wf.angle = fposmod(wf.angle + wf.w * dt, TAU); wr.angle = fposmod(wr.angle + wr.w * dt, TAU); _n_wf = wf.w * dt; _n_wr = wr.w * dt; st.wheel_f = wf.angle; st.wheel_r = wr.angle
 	st.spin_r = wr.slip if wr.contact else 0.0; st.slip_side = wr.vs if wr.contact else 0.0
 	st.contact_f = wf.contact; st.contact_r = wr.contact; st.pos_f = wf.cp; st.pos_r = wr.cp; st.surface_f = wf.surf; st.surface_r = wr.surf
-	st.airborne = _air_t > 0.08; st.air_time = _air_t
+	st.airborne = _air_t > (SC_LUFT if scrape else 0.08); st.air_time = _air_t
 	var on := wr.contact or _rear_t < 0.12
 	# Anfang ab 0,7 m/s. Steht er danach kurz fast still (Kupplungs-Wheelie aus dem Stand), ist es immer noch derselbe Wheelie
 	_wh_steht = _wh_steht + dt if _v.length() < 0.15 else 0.0

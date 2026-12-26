@@ -11,6 +11,12 @@ const WUNSCH := {
 }
 ## Mopeds mit eigenen Teilen: Stufe des Teils statt fester Name
 const STUFE := {schneller = 1, wheelie = 3, vollgas = 6}
+## Ninja: ihre Stufen (level) sind nur nach Preis geordnet, zusammen gab das Unsinn (Vollgas-Kruemmer am 150er). Darum hier feste Listen, gemessen mit Dyno:
+## 150er 18 PS/118 km/h, 250er mit kurzem Ritzel 39 PS/136 km/h und hebt mit Gas, 450er 62 PS/184 km/h
+const FEST := {ninja = {
+	schneller = ["ni_zyl_150", "ni_ecu_kit", "ni_luf_race", "ni_krm_sport", "ni_aus_sport", "ni_kpf_port", "ni_kol_schmiede", "ni_kup_verst"],
+	wheelie = ["ni_zyl_250", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kup_anti", "ni_kue_gross", "ni_rit_15", "ni_ket_verst", "ni_bre_wave"],
+	vollgas = ["ni_zyl_450", "ni_ecu_race", "ni_ver_46", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_rit_17", "ni_ket_renn", "ni_schw_alu", "ni_kue_gross", "ni_bre_doppel", "ni_fel_carbon"]}}
 static var _pak := {}
 
 static func paket(bike: String, art: String) -> Array:
@@ -19,6 +25,7 @@ static func paket(bike: String, art: String) -> Array:
 	for s: Dictionary in Game.catalog.get("slots", []): alle[str(s.id)] = true
 	if art == "serie":
 		for s: String in alle: var st := U.serienteil(s, bike); if st != "": o.append(st)
+	elif FEST.has(bike): o = U.kette(Game.stock_config(bike), FEST[bike][art], func(_i: String) -> bool: return false)
 	else:
 		var w: Dictionary = WUNSCH[art]; var c := Game.stock_config(bike)
 		for s: String in alle:
@@ -26,7 +33,7 @@ static func paket(bike: String, art: String) -> Array:
 			var hit := ""
 			for i: String in w.get(s, []): if i in l or i == "": hit = i if i != "" else "-"; break
 			if hit == "-": continue
-			if hit == "" and (w.has(s) or not U.GRUPPEN.any(func(g: Dictionary) -> bool: return s in g.slots)):                         # eigener Katalog dieses Mopeds: nach Stufe
+			if hit == "" and (w.has(s) or not (s in U.LEISTUNG or s in U.FAHREN or s in U.OHNE_WERTE.slice(0, 19))):                         # eigener Katalog dieses Mopeds: nach Stufe
 				for i: String in l: if int(U.teil(i).get("level", 0)) <= int(STUFE[art]) and int(U.teil(i).get("level", 0)) > int(U.teil(hit).get("level", 0)): hit = i
 			if hit != "" and hit != U.serienteil(s, bike): o.append(hit)
 		o = U.kette(c, o, func(_i: String) -> bool: return false)

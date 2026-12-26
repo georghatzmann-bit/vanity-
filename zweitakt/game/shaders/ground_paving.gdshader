@@ -18,7 +18,7 @@ void fragment() {
 	}
 	vec4 A = textureGrad(tex_a, vec3(uv, float(L)), dx, dy), N = textureGrad(tex_n, vec3(uv, float(L)), dx, dy); vec4 c1 = texture(crack_tex, p / 12.0), lo = texture(crack_tex, p / 57.0);
 	vec3 ratio = A.rgb / max(layer_mean[L].rgb, vec3(.01)); float joint = L == 15 ? 0.0 : 1.0 - smoothstep(.18, .42, A.a);
-	vec3 tg = ty == 0 ? vec3(.172, .150, .138) : ty == 1 ? vec3(.165, .128, .112) : ty == 2 ? vec3(.165, .160, .152) : ock ? vec3(.225, .165, .095) : ty == 3 ? vec3(.24, .235, .22) : fa == 1 ? vec3(.098, .098, .100) : fa == 2 ? vec3(.170, .108, .084) : fa == 3 ? vec3(.225, .208, .180) : vec3(.158, .154, .146);
+	vec3 tg = ty == 0 ? vec3(.172, .150, .138) : ty == 1 ? vec3(.165, .128, .112) : ty == 2 ? vec3(.165, .160, .152) : ock ? vec3(.200, .166, .118) : ty == 3 ? vec3(.24, .235, .22) : fa == 1 ? vec3(.098, .098, .100) : fa == 2 ? vec3(.170, .108, .084) : fa == 3 ? vec3(.225, .208, .180) : vec3(.158, .154, .146);
 	float lum = dot(tint, vec3(.3, .6, .1)); tg *= mix(1.0, clamp(lum / .17, .7, 1.35), .25);
 	vec3 alb = ratio * tg; if (ty == 1) alb = mix(alb, ratio.ggg * tg, .3);
 	alb *= .86 + .28 * (lo.b * .5 + c1.b * .5); float ro = N.b, ao = N.a, sp = .38; vec2 dn = N.rg * 2.0 - 1.0; dn = transpose(rot) * vec2(dn.x, -dn.y); dn.y = -dn.y;

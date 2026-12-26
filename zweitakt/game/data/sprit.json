@@ -1,0 +1,258 @@
+{
+ "_": "Preise (Euro je Liter) und Tanks. Liest scripts/bike/tank.gd und blender/wz_schilder.py (Preistafel am Mast), damit ueberall dieselbe Zahl steht. Quellen: docs/QUELLEN.md, Abschnitt TANKEN",
+ "preise": {
+  "diesel": 2.069,
+  "e10": 1.829,
+  "e5": 1.889,
+  "plus": 1.989,
+  "gemisch": 2.069
+ },
+ "namen": {
+  "e5": "Super E5",
+  "gemisch": "Gemisch 1:50"
+ },
+ "mopeds": {
+  "s51": {
+   "liter": 8.7,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.045,
+    0.6,
+    -0.115
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.864,
+     -0.085
+    ],
+    "n": [
+     0,
+     0.997,
+     0.075
+    ],
+    "r": 0.035,
+    "h": 0.028,
+    "art": "deckel"
+   }
+  },
+  "s51e": {
+   "liter": 8.7,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.045,
+    0.6,
+    -0.115
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.864,
+     -0.085
+    ],
+    "n": [
+     0,
+     0.997,
+     0.075
+    ],
+    "r": 0.035,
+    "h": 0.028,
+    "art": "deckel"
+   }
+  },
+  "s50": {
+   "liter": 9.5,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.045,
+    0.6,
+    -0.115
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.889,
+     -0.08
+    ],
+    "n": [
+     0,
+     0.997,
+     0.075
+    ],
+    "r": 0.035,
+    "h": 0.028,
+    "art": "deckel"
+   }
+  },
+  "schwalbe": {
+   "liter": 6.8,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.13,
+    0.6,
+    0.1
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.74,
+     0.36
+    ],
+    "n": [
+     0,
+     1,
+     0
+    ],
+    "r": 0.033,
+    "h": 0.026,
+    "art": "deckel",
+    "bank": [
+     0.755,
+     0.085,
+     0.52
+    ]
+   }
+  },
+  "star": {
+   "liter": 8.5,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.045,
+    0.6,
+    -0.118
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.844,
+     -0.16
+    ],
+    "n": [
+     0,
+     1,
+     0
+    ],
+    "r": 0.034,
+    "h": 0.026,
+    "art": "deckel"
+   }
+  },
+  "habicht": {
+   "liter": 9.5,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.045,
+    0.58,
+    -0.112
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.862,
+     -0.122
+    ],
+    "n": [
+     0,
+     1,
+     0
+    ],
+    "r": 0.035,
+    "h": 0.028,
+    "art": "deckel"
+   }
+  },
+  "sr50": {
+   "liter": 6.3,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.13,
+    0.52,
+    0.12
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.662,
+     0.24
+    ],
+    "n": [
+     0,
+     0.985,
+     0.17
+    ],
+    "r": 0.033,
+    "h": 0.026,
+    "art": "deckel",
+    "bank": [
+     0.66,
+     0.1,
+     0.52
+    ]
+   }
+  },
+  "beta": {
+   "liter": 6.5,
+   "sorte": "gemisch",
+   "hahn": [
+    -0.06,
+    0.66,
+    -0.02
+   ],
+   "stutzen": {
+    "o": [
+     0,
+     0.952,
+     -0.158
+    ],
+    "n": [
+     0,
+     0.995,
+     0.1
+    ],
+    "r": 0.035,
+    "h": 0.03,
+    "art": "deckel"
+   }
+  },
+  "jet": {
+   "liter": 7.2,
+   "sorte": "gemisch",
+   "stutzen": {
+    "o": [
+     0,
+     0.8,
+     -0.18
+    ],
+    "n": [
+     0,
+     0.5,
+     0.866
+    ],
+    "r": 0.04,
+    "h": 0.01,
+    "art": "klappe",
+    "gelenk": -1
+   }
+  },
+  "ninja": {
+   "liter": 11.0,
+   "sorte": "e5",
+   "stutzen": {
+    "o": [
+     0,
+     0.982,
+     -0.1
+    ],
+    "n": [
+     0,
+     1,
+     0
+    ],
+    "r": 0.05,
+    "h": 0.006,
+    "art": "klappe",
+    "gelenk": -1
+   }
+  }
+ }
+}

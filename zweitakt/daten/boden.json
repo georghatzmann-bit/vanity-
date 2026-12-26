@@ -141,5 +141,6 @@
     ]
    }
   ]
- }
+ },
+ "marken": {"_": "Einzelne Markierungen nach Strassenfotos 2020: zahl30 = grosse 30 [x, z, Leserichtung x, z], furt = gestrichelte Radfurt [Mitte Anfang, Mitte Ende, Abstand der Linien]", "zahl30": [[-119.3, 938.9, 0.242, -0.97]], "furt": [[[-128.9, 456.6], [-131.6, 450.6], 2.0]]}
 }

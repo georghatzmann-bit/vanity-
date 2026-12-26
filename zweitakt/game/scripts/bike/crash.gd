@@ -27,6 +27,9 @@ var _dr_d := 0.0; var _dr_t := 0.0; var _dr_gap := 0.0; var _dr_a := 0.0
 var _bo_t := 0.0; var _bo_yaw := 0.0
 var _in_air := false; var _air_t := 0.0; var _rot_x := 0.0; var _rot_y := 0.0; var _air_v := Vector3.ZERO; var _air_p := Vector3.ZERO; var _whip := 0.0; var _tricks := {}
 var _near := {}; var _near_cd := 0.0; var _n := 0; var _mile := 0.0
+var _front := Vector3.ZERO; var _front_v := 0.0      ## frontal gegen Wand oder Auto: Fahrtrichtung davor und so schnell prallt es zurueck (m/s), siehe _prallen()
+const DREHT := 8.0; const DREHT_Y := 4.0                ## rad/s: schneller dreht sich das Moped im Sturz nicht lange (ueberhaupt / um die Hochachse)
+const PRALL := 0.13; const NASE := 0.95              ## Anteil vom Tempo, der zurueckkommt · rad, so hoch darf das Heck dabei steigen
 var _sphere: SphereShape3D; var _sq: PhysicsShapeQueryParameters3D
 
 # --- Zusammenstoss ----------------------------------------------------------------------------------------------------
@@ -86,6 +89,10 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	# Fahrer springt ab: das leichtere Moped bekommt einen Dreher
 	b._dw += Vector3(b._rng.randf_range(-1, 1), b._rng.randf_range(-1.4, 1.4), b._rng.randf_range(-1, 1)) * clampf(impact * 0.25, 0.2, 2.2) * (L / b.M) * 0.6
 	b.physics_material_override.friction = REIB_MOPED; b.physics_material_override.bounce = 0.03; b._dw += b._w.limit_length(6.5) - b._w; if why == "lenker": b._dv -= Vector3(v.x, 0, v.z) * 0.22      # das Vorderrad blockiert, der Fahrer fliegt voraus
+	_front = Vector3.ZERO
+	if why in ["wand", "auto"]:                                                     # frontal gegen Wand oder Auto: Gabel und Rad geben nach, das Moped prallt ein Stueck zurueck und bleibt tief. Vorher stieg es 1,2 m hoch, stand eine Sekunde auf der Nase und fiel durch den Fahrer
+		var vh := _vorher(v, why); vh.y = 0.0; var fl := Vector3.UP.cross(b._B.x); fl.y = 0.0
+		if vh.length() > 7.0 and fl.length() > 0.5 and fl.normalized().dot(vh.normalized()) > 0.8: _front = vh.normalized(); _front_v = clampf(PRALL * vh.length(), 0.6, 2.4); _heb = minf(_heb, 0.8 + 0.065 * vh.length())
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", true)
 	b._emit("crash", [impact, b.global_position]); shake(b, clampf(0.35 + impact * 0.06, 0.0, 1.0)); b.rumble(1.0)
 	var s: Variant = b._game("state"); if s is Dictionary and s.has("stats") and mine(b): s.stats.crashes = int(s.stats.get("crashes", 0)) + 1
@@ -181,7 +188,9 @@ func tick(b: RigidBody3D, dt: float) -> void:
 	_spark(b)
 	if st.crashed:
 		t += dt; b._dw -= b._w * minf(1.0, dt * (1.6 if _touch > 0.0 else 0.25))      # Blech, Lenker und Rasten nehmen den Schwung aus dem Ueberschlag
+		_kreiseln(b, dt)
 		if _touch > 0.0 and b._v.y > _heb: b._dv.y -= (b._v.y - _heb) * 0.5          # auch bei 80 km/h gegen die Wand fliegt es nicht in den Himmel
+		if _front != Vector3.ZERO and t < 0.9: _prallen(b, dt)
 		_umfallen(b, dt)
 		if b.zufuss and b.zufuss.sturz(): return          # der Spieler steht selbst wieder auf (zufuss.gd)
 		var slow: bool = b._v.length() < 0.6
@@ -203,6 +212,22 @@ func tick(b: RigidBody3D, dt: float) -> void:
 	if _n % 30 == 0 and st.contact_f and st.contact_r and absf(st.lean) < 0.5 and st.surface_r in ["asphalt", "concrete", "cobble"] and st.transform.basis.y.y > 0.9:
 		var f: Vector3 = -st.transform.basis.z; b._hist.append([st.transform.origin, atan2(-f.x, -f.z)]); if b._hist.size() > 7: b._hist.pop_front()
 	_stunts(b, st, dt)
+
+## Kein Kreisel: 100 kg Blech drehen sich beim Rutschen ein- oder zweimal herum, nicht fuenfmal (gemessen 1900 Grad mit bis zu 1300 Grad/s). Was schneller dreht, wird rasch langsamer, am Boden auch das Drehen um die Hochachse
+func _kreiseln(b: RigidBody3D, dt: float) -> void:
+	var w: Vector3 = b._w; var l := w.length(); if l > DREHT: w *= 1.0 - (l - DREHT) / l * minf(1.0, dt * 14.0)
+	var zu := absf(w.y) - DREHT_Y; if zu > 0.0: w.y -= signf(w.y) * zu * minf(1.0, dt * 9.0)
+	if _touch > 0.0 or b.st.contact_f or b.st.contact_r: w.y *= 1.0 - minf(1.0, dt * 1.4 * smoothstep(0.3, 0.9, t))
+	b._dw += w - b._w
+
+## Nach dem frontalen Aufprall: rueckwaerts weg von der Wand (dahinter faellt der Fahrer herunter), das Heck steigt hoechstens rund 50 Grad und kommt wieder herunter
+func _prallen(b: RigidBody3D, dt: float) -> void:
+	var weg: float = -b._v.dot(_front)
+	if t < 0.30 and weg < _front_v: b._dv -= _front * minf(_front_v - weg, 40.0 * dt)
+	if b._v.y > _heb: b._dv.y -= (b._v.y - _heb) * minf(1.0, dt * 40.0)
+	var nase: float = asin(clampf(b._B.z.y, -1.0, 1.0)); var X: Vector3 = b._B.x; var w: float = -b._w.dot(X)      # + = Nase tief, Heck hoch
+	var darf := maxf(NASE - nase, 0.0) * 6.0 - maxf(nase - NASE, 0.0) * 3.0; if w > darf: b._dw += X * ((w - darf) * minf(1.0, dt * 25.0))
+	b._dw.y -= b._w.y * minf(1.0, dt * 3.0)                                          # und es kreiselt nicht
 
 ## Auf Lenker und Sitzbank oder hochkant an der Wand bleibt kein Moped stehen: es kippt zur Seite, moeglichst weg vom Fahrer
 func _umfallen(b: RigidBody3D, dt: float) -> void:
@@ -309,7 +334,7 @@ func _air(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 		return
 	if not _in_air: return
 	_in_air = false
-	if _air_t < 0.28: return
+	if _air_t < 0.28 or b.scrape and b._wh == 1 and _air_t < 0.7 and _air_v.y > -4.0: return      # das kratzende Heck ist kurz abgehoben und wieder unten: der Wheelie laeuft weiter
 	# Landung bewerten: Neigung gegen den Boden, Richtung gegen Flugrichtung, Aufprall
 	var n: Vector3 = b.wr.cn if st.contact_r else b.wf.cn; if n.y < 0.2: n = Vector3.UP
 	var roll := absf(asin(clampf(b._B.x.dot(n), -1.0, 1.0))); var pit: float = asin(clampf((-b._B.z).dot(n), -1.0, 1.0)); var over: bool = b._B.y.dot(n) < 0.05
@@ -322,7 +347,7 @@ func _air(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 	last_landing = {quality = q, vn = vn if not selbst else minf(vn, 2.5), roll = roll, pitch = pit, yaw = yaw, back = back, front = front, spin = spin, air = _air_t, dist = Vector2(b._x.x - _air_p.x, b._x.z - _air_p.z).length()}
 	b.rumble(clampf(vn * 0.12, 0.1, 1.0)); shake(b, clampf(vn * 0.045, 0.0, 0.6) * (0.35 if selbst else 1.0))
 	var kurz: bool = _air_t < 0.6 and vn < 3.5 or selbst                                          # kleiner Hopser in der Kurve (Kante im Belag): Die Schraeglage gehoert dazu und ist kein Sturz
-	if over or roll > (1.15 if kurz else lerpf(0.72, 0.98, A)) or pit < -1.05 or pit > 1.35 or (yaw > lerpf(1.0, 1.35, A) and vh.length() > 5.0) or vn > vmax: fall(b, maxf(vn, 3.0), "landung"); return
+	if over or roll > (1.15 if kurz else lerpf(0.72, 0.98, A)) or pit < -1.05 or pit > (1.75 if kurz else 1.35) or (yaw > lerpf(1.0, 1.35, A) and vh.length() > 5.0) or vn > vmax: fall(b, maxf(vn, 3.0), "landung"); return
 	if selbst: return
 	_stat(b, "air_s", _air_t)
 	var good := 1.25 if q > 0.8 else (1.0 if q > 0.5 else 0.6); var how := " – sauber!" if q > 0.8 else (" – gelandet" if q > 0.5 else " – gerade so")

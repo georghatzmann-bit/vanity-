@@ -7,6 +7,8 @@ extends RefCounted
 ##   passt_dazu(cfg, id, hab)          Teile, die gut dazu passen (gerechnet, nicht Pflicht)
 ##   mit(cfg, ids)                     Umbau durchspielen; was dadurch keine Grundlage mehr hat, geht auf Serie       faellt(cfg, ids)   genau diese Teile
 ##   montiere(eco, bike, ids, text, rabatt) -> {ok, grund, fehlt, preis}   bezahlen und alles auf einmal anbauen
+##   lager(id) · lager_wann(id) · kaufe(eco, bike, id, rabatt)              Laden: was heute da ist, nur kaufen (kommt ins Regal)
+##   lohnt_nicht(cfg, id, a, b, rat) · gewinn_satz(a, b) · vorschlag(...)   "Bringt dir jetzt nichts, weil ..." und "Als Naechstes sinnvoll"
 ##   klein_ab(eco, bike) · klein_dran(eco, bike) · klein(cfg)              Blinker, Spiegel, Kennzeichen, Gepaecktraeger
 ##   uebersetze(eco, bike, ritzel)     kostet nichts: die Zahnraeder liegen in jeder Werkstatt
 ##   uebersetzungen(bike, cfg) · abgestimmt(cfg)                           "Fuer Profis"
@@ -14,20 +16,25 @@ const Motor := preload("res://scripts/bike/engine.gd")
 const Dyno := preload("res://scripts/bike/dyno.gd")
 const Zul := preload("res://scripts/law/zulassung.gd")
 
+## Baugruppen, wie man sie am Moped sieht (Vorgabe 0.2.2: jemand ohne Ahnung findet sich zurecht). Reihenfolge der Plaetze = was am meisten bringt, zuerst
 const GRUPPEN := [
-	{id = "motor", name = "Motor", symbol = "motor", text = "Mehr Kraft, mehr Tempo", slots = ["zylinder", "extra"]},
+	{id = "akku", name = "Akku", symbol = "akku", text = "Wie weit du kommst", slots = ["akku"]},
+	{id = "controller", name = "Controller", symbol = "regler", text = "Wie viel Strom der Motor bekommt", slots = ["controller"]},
+	{id = "motor", name = "Motor", symbol = "motor", text = "Mehr Kraft, mehr Tempo", slots = ["drossel", "zylinder", "vergaser", "luftfilter", "zuendung", "kopf", "kolben", "kurbelwelle", "membran", "gehaeuse", "kerze", "kuehlung", "motordeckel", "extra"]},
 	{id = "auspuff", name = "Auspuff", symbol = "auspuff", text = "Klang und Schub", slots = ["auspuff", "kruemmer"]},
-	{id = "vergaser", name = "Vergaser", symbol = "vergaser", text = "Mehr Luft und Benzin", slots = ["vergaser", "luftfilter"]},
-	{id = "getriebe", name = "Getriebe", symbol = "getriebe", text = "Gänge und Kupplung", slots = ["getriebe", "kupplung"]},
-	{id = "raeder", name = "Räder & Bremsen", symbol = "reifen", text = "Halt und Bremsen", slots = ["reifen", "bremsen", "felgen"]},
-	{id = "fahrwerk", name = "Fahrwerk", symbol = "daempfer", text = "Federung vorn und hinten", slots = ["gabel", "daempfer"]},
-	{id = "aussehen", name = "Aussehen", symbol = "lenker", text = "Lenker, Sitz, Licht, Hupe", slots = ["lenker", "sitzbank", "verkleidung", "scheinwerfer", "unterlicht", "hupe", "kotfluegel", "spiegel", "blinker", "ruecklicht", "kennzeichen", "gepaeck", "spoiler", "buegel", "deko", "tacho", "griffe", "fussrasten"]},
+	{id = "getriebe", name = "Antrieb", symbol = "getriebe", text = "Bringt die Kraft ans Rad", slots = ["getriebe", "variomatik", "kupplung", "gewichte", "gegenfeder", "riemen", "primaer", "kettenrad", "kette"]},
+	{id = "raeder", name = "Räder und Reifen", symbol = "reifen", text = "Halt auf der Straße", slots = ["reifen", "felgen"]},
+	{id = "bremsen", name = "Bremsen", symbol = "bremsen", text = "Schneller stehen", slots = ["bremsen"]},
+	{id = "fahrwerk", name = "Federung", symbol = "daempfer", text = "Vorn und hinten", slots = ["gabel", "daempfer", "schwinge", "faltenbalg"]},
+	{id = "haltung", name = "Lenker und Sitz", symbol = "lenker", text = "Wie du sitzt und lenkst", slots = ["lenker", "sitzbank", "griffe", "armaturen", "fussrasten", "tacho", "spiegel"]},
+	{id = "aussehen", name = "Licht und Anbauteile", symbol = "scheinwerfer", text = "Licht, Blinker, Gepäck, Schmuck", slots = ["scheinwerfer", "ruecklicht", "blinker", "unterlicht", "hupe", "kennzeichen", "verkleidung", "kotfluegel", "gepaeck", "buegel", "staender", "tankdeckel", "spoiler", "deko"]},
 	{id = "lack", name = "Lack", symbol = "pinsel", text = "Farbe, Muster, Schild", slots = ["design"]},
-	{id = "profi", name = "Für Profis", symbol = "regler", text = "Musst du nicht anfassen", slots = ["zuendung", "kurbelwelle", "kolben", "kopf", "gehaeuse", "membran", "kerze", "primaer", "kette", "ritzel"]},
+	{id = "profi", name = "Feineinstellung", symbol = "regler", text = "Musst du nicht anfassen", slots = ["ritzel"]},
 ]
 ## neue Slots (z. B. vom Elektro-Moped): Katalog-Gruppe -> Gruppe hier
-const SONST := {"Motor": "motor", "Gemisch & Auspuff": "vergaser", "Antrieb": "getriebe", "Fahrwerk": "fahrwerk", "Haltung & Cockpit": "aussehen", "Licht & Hupe": "aussehen", "Anbau & Look": "aussehen", "Wahnsinn": "motor"}
+const SONST := {"Motor": "motor", "Gemisch & Auspuff": "motor", "Antrieb": "getriebe", "Fahrwerk": "fahrwerk", "Haltung & Cockpit": "haltung", "Licht & Hupe": "aussehen", "Anbau & Look": "aussehen", "Wahnsinn": "motor"}
 const HILFE := {
+	controller = "Bestimmt, wie viel Strom der Motor bekommt.", kuehlung = "Hält den Motor kühl, wenn du viel Gas gibst.", motordeckel = "Der Deckel an der Seite vom Motor.", schwinge = "Hält das Hinterrad.", faltenbalg = "Schützt die Gabel vor Dreck.", armaturen = "Bremse und Kupplung am Lenker.", staender = "Damit es nicht umfällt.", tankdeckel = "Macht den Tank zu.",
 	zylinder = "Größer heißt mehr Kraft.", extra = "Nitro und Turbo.", auspuff = "Macht den Klang und schiebt kräftig mit.", kruemmer = "Das Rohr zwischen Motor und Auspuff.",
 	vergaser = "Mischt Luft und Benzin. Muss zum Zylinder passen.", luftfilter = "Hier holt der Motor Luft.", getriebe = "Wie viele Gänge du hast und wie lang sie sind.", kupplung = "Zu schwach heißt: Sie rutscht durch.",
 	reifen = "Wie viel Halt du hast.", bremsen = "Wie schnell du wieder stehst.", felgen = "Schönere und leichtere Räder.", gabel = "Federung vorn.", daempfer = "Federung hinten.",
@@ -64,9 +71,20 @@ const SATZ := {
 }
 ## Aendern den Motor: danach stimmt er sich selbst neu ab
 const LEISTUNG := ["zylinder", "kolben", "kurbelwelle", "kopf", "gehaeuse", "zuendung", "kerze", "vergaser", "membran", "luftfilter", "kruemmer", "auspuff", "kupplung", "primaer", "getriebe", "ritzel", "kette", "extra"]
+## Plaetze, die nur Aussehen, Klang oder Platz bringen: ohne Balken
+const OHNE_WERTE := ["lenker", "sitzbank", "verkleidung", "scheinwerfer", "unterlicht", "hupe", "kotfluegel", "spiegel", "blinker", "ruecklicht", "kennzeichen", "gepaeck", "spoiler", "buegel", "deko", "tacho", "griffe", "fussrasten", "design", "motordeckel", "faltenbalg", "armaturen", "staender", "tankdeckel"]
 const FAHREN := ["reifen", "felgen", "gabel", "daempfer", "bremsen"]
 const KLEIN := ["blinker", "spiegel", "kennzeichen", "gepaeck"]
-static var _pass := {}; static var _rat := {}
+static var _pass := {}; static var _rat := {}; static var _rat_schloss := Mutex.new()
+static var _nach_platz := {}; static var _katalog_n := 0
+static func _ordne() -> void:
+	_nach_platz = {}; _katalog_n = (Game.catalog.get("parts", []) as Array).size()
+	for p: Dictionary in Game.catalog.get("parts", []):
+		if not _nach_platz.has(p.slot): _nach_platz[p.slot] = []
+		_nach_platz[p.slot].append(p)
+## Alles nachschlagen, bevor im Nebenfaden gerechnet wird: danach liest dort jeder nur noch
+static func bereit(bike: String) -> void:
+	for s: Dictionary in Game.catalog.get("slots", []): passende(s.id, bike)
 
 static func teil(id: String) -> Dictionary: return Motor.part(id)
 static func bike_daten(bike: String) -> Dictionary: return Game.catalog.get("bikes", {}).get(bike, {})
@@ -79,10 +97,9 @@ static func slot_name(slot: String) -> String:
 ## Alles, was an dieses Moped passt: Serie zuerst, dann nach Preis
 static func passende(slot: String, bike: String) -> Array:
 	var k := slot + "|" + bike; if _pass.has(k): return _pass[k]
+	if _nach_platz.is_empty() or _katalog_n != (Game.catalog.get("parts", []) as Array).size(): _ordne()
 	var s := serienteil(slot, bike); var l := []
-	for p: Dictionary in Game.catalog.get("parts", []):
-		if p.slot != slot: continue
-		var f: Array = p.get("fits", []); if (f.is_empty() or bike in f) or p.id == s: l.append(p)
+	for p: Dictionary in _nach_platz.get(slot, []): var f: Array = p.get("fits", []); if (f.is_empty() or bike in f) or p.id == s: l.append(p)
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a.id == s) != (b.id == s): return a.id == s
 		return float(a.price) < float(b.price) if a.price != b.price else str(a.id) < str(b.id))
@@ -97,26 +114,19 @@ static func abnehmbar(cfg: Dictionary, slot: String) -> bool: var o := ohne(slot
 static func ist_leistung(slot: String) -> bool:
 	if slot == "akku": return false                                                                            # macht nicht schneller, nur weiter
 	if slot in LEISTUNG or slot in FAHREN: return true
-	return not GRUPPEN.any(func(g: Dictionary) -> bool: return slot in g.slots)                                    # unbekannte Slots zeigen immer Balken
+	return not slot in OHNE_WERTE                                                                              # was wir nicht kennen, zeigt lieber Balken
 static func gruppen(bike: String) -> Array:
 	var o := []; var bekannt := {}
 	for g: Dictionary in GRUPPEN: for s: String in g.slots: bekannt[s] = true
 	for g: Dictionary in GRUPPEN:
 		var l: Array = (g.slots as Array).duplicate(); for s: Dictionary in Game.catalog.get("slots", []): if not bekannt.has(s.id) and SONST.get(str(s.get("group", "")), "aussehen") == g.id: l.append(str(s.id))
 		l = l.filter(func(s: String) -> bool: return karten(s, bike).size() > 1 or (ohne(s, bike) != "" and not karten(s, bike).is_empty()))
-		if "drossel" in l: l.erase("drossel"); l.push_front("drossel")                                                 # der erste und billigste Schritt
 		if not l.is_empty() or g.id == "lack": var q := g.duplicate(); q.slots = l; o.append(q)
-	if Game.stufenlos(bike):                                                        # Roller: Riemen statt Gänge
-		for g: Dictionary in o: if g.id == "getriebe": g.name = "Antrieb"; g.text = "Variomatik und Kupplung"
-	if not Game.elektrisch(bike): return o
-	var kette_ := []; for g: Dictionary in o: if g.id == "profi": kette_ = g.slots                                # E Ride: kein Getriebe und nichts einzustellen, nur Kette und Kettenrad
-	o = o.filter(func(g: Dictionary) -> bool: return g.id != "profi")
+	if not Game.elektrisch(bike): return o.filter(func(g: Dictionary) -> bool: return not (g.id == "akku" or g.id == "controller"))
 	for g: Dictionary in o:
-		if g.id == "motor":
-			if g.slots == ["akku"]: g.name = "Akku"; g.text = "Wie weit du kommst"; g.symbol = "akku"
-			else: g.text = "Tempo, Kraft und Akku"
-		elif g.id == "getriebe": g.name = "Antrieb"; g.text = "Kettenrad und Kette"; g.slots = g.slots + kette_
-	return o
+		if g.id == "motor": g.text = "Tempo und Kraft"
+		elif g.id == "getriebe": g.text = "Kettenrad und Kette"
+	return o.filter(func(g: Dictionary) -> bool: return g.id != "profi")                                           # E Ride: kein Vergaser, keine Zuendung, nichts einzustellen
 static func satz(id: String) -> String:
 	if SATZ.has(id): return SATZ[id]
 	var t := str(teil(id).get("desc", ""))
@@ -170,7 +180,7 @@ static func _ps(c: Dictionary) -> float:
 ## Gut dazu (nicht Pflicht): rechnet Vergaser, Kruemmer und Zuendung durch und schaut, ob Kupplung, Welle und Kette die Kraft aushalten
 static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 	var p := teil(id); if not str(p.get("slot", "")) in LEISTUNG or str(p.slot) in ["extra", "ritzel", "kette", "kupplung", "primaer", "getriebe", "kerze"] or id == serienteil(str(p.slot), str(cfg.bike)): return []
-	var g: Dictionary = (cfg.get("parts", {}) as Dictionary).duplicate(); g[p.slot] = id; var k := hash([cfg.bike, g, karten("zylinder", str(cfg.bike)).filter(hab).size()]); if _rat.has(k): return _rat[k].filter(func(i: String) -> bool: return drin(cfg, teil(i).slot) != i)
+	var g: Dictionary = (cfg.get("parts", {}) as Dictionary).duplicate(); g[p.slot] = id; var k := hash([cfg.bike, g, karten("zylinder", str(cfg.bike)).filter(hab).size()]); _rat_schloss.lock(); var da_: Variant = _rat.get(k); _rat_schloss.unlock(); if da_ != null: return (da_ as Array).filter(func(i: String) -> bool: return drin(cfg, teil(i).slot) != i)
 	var o := []; var c := mit(cfg, kette(cfg, [id], hab)); c.setup = {}; var bike := str(cfg.bike); var ps := maxf(_ps(c), .1); var basis := maxf(float(p.price), 60.0)
 	if p.slot != "zylinder":                                                     # Rennteil am Serienmotor macht langsamer: den kleinsten Zylinder suchen, mit dem es etwas bringt
 		var ohne_ := c.duplicate(true); ohne_.parts[p.slot] = drin(cfg, p.slot) if drin(cfg, p.slot) != id else serienteil(p.slot, bike); var ps0 := _ps(ohne_)
@@ -196,8 +206,86 @@ static func passt_dazu(cfg: Dictionary, id: String, hab: Callable) -> Array:
 		if h[1].call(m): continue
 		var wahl := karten(h[0], bike); wahl.sort_custom(func(a: String, b: String) -> bool: return (0.0 if hab.call(a) else float(teil(a).price)) < (0.0 if hab.call(b) else float(teil(b).price)))
 		for i: String in wahl: if _fehlt(c, i).is_empty(): var d := c.duplicate(true); d.parts[h[0]] = i; if h[1].call(Motor.params(d)): o.append(i); c = d; break
-	_rat[k] = o; if _rat.size() > 400: _rat.clear()
-	return o
+	_rat_schloss.lock(); if _rat.size() > 400: _rat.clear()
+	_rat[k] = o; _rat_schloss.unlock(); return o
+
+# ------------------------------------------------------------------------------------------------ Lager: gekauft wird nur im Laden und nur, was heute da ist
+## So viele Stueck stehen heute im Regal. 0 = nicht auf Lager. Haengt nur an Teil und Spieltag: In einer gemeinsamen Welt sieht jeder denselben Laden. Billiges ist immer da, Teures seltener
+static func lager(id: String, tag := -1) -> int:
+	var t := tag if tag >= 0 else Zul.tag(); var pr := float(teil(id).get("price", 0)); var r := absi(hash([id, t, "lager"])); var weg := 0
+	var v: Variant = Game.state.get("lager"); if v is Dictionary and int(v.get("tag", -1)) == t: weg = int((v.get("weg", {}) as Dictionary).get(id, 0))
+	if pr <= 60.0: return maxi(1, 3 + r % 6 - weg)
+	return maxi(0, 1 + r / 100 % (4 if pr < 250.0 else 2) - weg) if r % 100 < (82 if pr < 250.0 else 68 if pr < 700.0 else 55) else 0
+## "Morgen wieder da" oder "Wieder da in 3 Tagen"
+static func lager_wann(id: String) -> String:
+	for i in range(1, 15): if lager(id, Zul.tag() + i) > 0: return "Morgen wieder da" if i == 1 else "In %d Tagen wieder da" % i
+	return "Gerade nicht zu bekommen"
+## Aendert sich, sobald heute etwas gekauft wurde (fuer gemerkte Rechnungen)
+static func lager_stand() -> int: return hash(Game.state.get("lager", {}))
+static func _entnommen(id: String) -> void:
+	if not Game.state.get("lager") is Dictionary or int(Game.state.lager.get("tag", -1)) != Zul.tag(): Game.state.lager = {tag = Zul.tag(), weg = {}}
+	Game.state.lager.weg[id] = int(Game.state.lager.weg.get(id, 0)) + 1
+## Nur kaufen: bezahlen und ins Regal legen. Eingebaut wird in der Werkstatt. -> {ok, grund, fehlt, preis}
+static func kaufe(eco: Node, bike: String, id: String, rabatt := 0.0) -> Dictionary:
+	var p := teil(id); if eco == null or not Game.state.get("bikes", {}).has(bike) or p.is_empty() or not id in passende(str(p.slot), bike): return {ok = false, grund = "Das passt nicht an dein Moped.", fehlt = 0, preis = 0}
+	if eco.besitzt(id, bike): return {ok = false, grund = "Das gehört dir schon.", fehlt = 0, preis = 0}
+	if lager(id) <= 0: return {ok = false, grund = "Nicht auf Lager. %s." % lager_wann(id), fehlt = 0, preis = 0}
+	var k := kosten([id], func(_i: String) -> bool: return false, rabatt); var geld := int(Game.state.money)
+	if geld < k: return {ok = false, grund = "Dir fehlen %d €." % (k - geld), fehlt = k - geld, preis = k}
+	if k > 0 and not eco.bezahle(k, str(p.name), "teile"): return {ok = false, grund = "Dir fehlt Geld.", fehlt = 1, preis = k}
+	if not Game.state.get("owned") is Dictionary: Game.state.owned = {}
+	if not Game.state.owned.has(bike): Game.state.owned[bike] = {}
+	Game.state.owned[bike][id] = true; _entnommen(id); Game.save(); return {ok = true, grund = "", fehlt = 0, preis = k}
+
+# ------------------------------------------------------------------------------------------------ Lohnt es sich?
+## Pflichtteile, die dir noch fehlen (die musst du erst selbst kaufen)
+static func braucht(cfg: Dictionary, id: String, hab: Callable) -> Array: return kette(cfg, [id], hab).filter(func(i: String) -> bool: return i != id and not hab.call(i) and str(teil(i).slot) != "ritzel")
+static func und(l: Array) -> String: return "" if l.is_empty() else str(l[0]) if l.size() == 1 else ", ".join(l.slice(0, -1)) + " und " + str(l[-1])
+static func name_von(id: String) -> String: return str(teil(id).get("name", id))
+static func gedrosselt(cfg: Dictionary) -> bool: var d := drin(cfg, "drossel"); return d != "" and not Game.elektrisch(str(cfg.bike)) and int(teil(d).get("level", 0)) == 0 and karten("drossel", str(cfg.bike)).size() > 1
+## Ein Satz, wenn der Kauf jetzt nichts bringt: {satz, teil}. teil = was stattdessen zuerst dran ist. Leer = lohnt sich. a, b = Werte jetzt und nachher (Dyno.stats), rat = passt_dazu
+static func lohnt_nicht(cfg: Dictionary, id: String, a: Dictionary, b: Dictionary, rat: Array) -> Dictionary:
+	var s := str(teil(id).get("slot", "")); if not ist_leistung(s) or drin(cfg, s) == id or s == "drossel": return {}
+	var schneller := float(b.vmax) - float(a.vmax); var flotter := float(a.t50) - float(b.t50); var kuerzer := float(a.bremsweg50) - float(b.bremsweg50)
+	if s in LEISTUNG and gedrosselt(cfg):
+		var dr := karten("drossel", str(cfg.bike)).filter(func(i: String) -> bool: return int(teil(i).get("level", 0)) > 0)
+		if not dr.is_empty(): return {satz = "Bringt dir jetzt nichts: Dein Moped ist noch gedrosselt.", teil = dr[0]}
+	if s in LEISTUNG and schneller < -1.5 and flotter < .15 and not s in ["getriebe", "primaer"]:
+		return {satz = "Bringt dir jetzt nichts: Allein macht es dein Moped langsamer. Dazu fehlt: %s." % und(rat.map(name_von)) if not rat.is_empty() else "Bringt dir jetzt nichts: Für deinen Motor ist es zu groß.", teil = rat[0] if not rat.is_empty() else ""}
+	if s in ["kupplung", "kurbelwelle", "kette", "kolben", "riemen"] and absf(schneller) < 1.0 and absf(flotter) < .1: return {satz = "Merkst du jetzt noch nicht: Dein Motor ist dafür zu schwach. Erst mit mehr Kraft wichtig.", teil = ""}
+	if s in LEISTUNG and s != "extra" and absf(schneller) < 1.0 and absf(flotter) < .1: return {satz = "Merkst du beim Fahren kaum. Spar dein Geld lieber.", teil = ""}
+	if s == "bremsen" and kuerzer < -.2: return {satz = "Bringt dir nichts: Deine jetzige Bremse ist besser.", teil = ""}
+	return {}
+## Der groesste Gewinn in einem Satz. Leer = nichts, was man merkt
+static func gewinn_satz(a: Dictionary, b: Dictionary) -> String:
+	var v := roundi(float(b.vmax) - float(a.vmax)); var t := snappedf(float(a.t50) - float(b.t50), .1); var w := snappedf(float(a.bremsweg50) - float(b.bremsweg50), .1)
+	var k := func(x: float) -> String: return ("%.1f" % x).replace(".", ",")
+	if v >= 3 and t >= .5 and float(a.t50) < 59.0: return "Damit fährst du %d km/h schneller und bist %s Sekunden früher auf 50." % [v, k.call(t)]
+	if v >= 2: return "Damit fährst du %d km/h schneller." % v
+	if t >= .3 and float(a.t50) < 59.0: return "Damit bist du %s Sekunden früher auf 50." % k.call(t)
+	if w >= .5: return "Damit stehst du aus 50 km/h %s m früher." % k.call(w)
+	return ""
+const RAT_PLAETZE := ["drossel", "zylinder", "auspuff", "vergaser", "kruemmer", "luftfilter", "bremsen", "reifen", "kettenrad", "variomatik", "gewichte", "gegenfeder", "zuendung"]
+## "Als Naechstes sinnvoll": {teil, satz, art = "einbauen"|"kaufen"|"sparen"} oder {}. Reine Rechnung ohne Knoten, laeuft im Nebenfaden (garage.gd): besitz = {id: true}, da = {id: Stueck}
+static func vorschlag(cfg: Dictionary, besitz: Dictionary, da: Dictionary, geld: int, rabatt := 0.0, stopp := {}) -> Dictionary:
+	var hab := func(i: String) -> bool: return besitz.has(i)
+	var bike := str(cfg.bike); var a := Dyno.stats(cfg); var best := {}; var wert := 0.0; var spar := {}; var swert := 0.0; var eng := gedrosselt(cfg)
+	for s: String in RAT_PLAETZE:
+		if eng and s in LEISTUNG and s != "drossel": continue
+		for id: String in karten(s, bike):
+			if stopp.get("aus", false): return {}
+			if drin(cfg, s) == id or (id == serienteil(s, bike)) or not braucht(cfg, id, hab).is_empty(): continue
+			var eigen: bool = besitz.has(id); var pr := roundi(float(teil(id).get("price", 0)) * (1.0 - rabatt)); if not eigen and int(da.get(id, 0)) <= 0: continue
+			if not eigen and pr > geld * 3 + 200: continue
+			var b := Dyno.stats(mit(cfg, kette(cfg, [id], hab))); var satz_ := gewinn_satz(a, b); if satz_ == "": continue
+			# wie viel man merkt: 10 km/h = 1 s von 0 auf 50 = 2 m Bremsweg. Wer dabei woanders verliert, zaehlt weniger
+			var g := (float(b.vmax) - float(a.vmax)) / 10.0 + clampf(float(a.t50) - float(b.t50), -4.0, 4.0) + clampf((float(a.bremsweg50) - float(b.bremsweg50)) / 2.0, -2.0, 2.0); if g <= .2: continue
+			if recht(id, bike).stufe == "nie": g *= .55
+			var w := g / (60.0 + (0.0 if eigen else float(pr)))
+			if eigen or pr <= geld:
+				if w > wert: wert = w; best = {teil = id, satz = satz_, art = "einbauen" if eigen else "kaufen"}
+			elif w > swert: swert = w; spar = {teil = id, satz = "%s Dafür fehlen dir noch %d €." % [satz_, pr - geld], art = "sparen"}
+	return best if not best.is_empty() else spar
 
 # ------------------------------------------------------------------------------------------------ Anbauen
 static func hat(eco: Node, bike: String) -> Callable: return func(id: String) -> bool: return eco != null and eco.besitzt(id, bike)

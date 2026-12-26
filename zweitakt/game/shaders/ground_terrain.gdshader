@@ -19,16 +19,18 @@ void fragment() {
 		float at = abs(road_uv.y), hw = road_q.x; float sumr = road_p.r + road_p.g + road_p.b; float edge = (mid.b - .5) * .7 + (lowf.a - .5) * .5;
 		float trk = sumr > .01 && at < 40.0 ? smoothstep(hw + .28, hw - .30, at + edge) * min(sumr, 1.0) : 0.0;
 		c *= 1.0 - trk;
-		if (c.r > .04) {   // Gras: saftig <-> mager/erdig
-			float m = smoothstep(.45, .58, mac + (mid.b - .5) * .3); vec3 tg = mix(vec3(.050, .084, .022), tint, .60);
-			if (m < .94) { Lay l = lay_d(p, 0, 1.25, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 0, tg), l, c.r * (1.0 - m)); }
-			if (m > .06) { Lay l = lay_d(p, 1, 1.3, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 1, mix(tg, vec3(.098, .092, .042), .35)), l, c.r * m); }
+		if (c.r > .02) {   // Gras: saftig <-> mager/erdig
+			// Magere, erdige Stellen nur draussen in der Flur und nur als kleine Flecken; am Fahrbahnrand waechst Gras bis an die Kante
+			float m = smoothstep(.52, .72, mac + (mid.b - .5) * .3) * .55; vec3 tg = mix(vec3(.046, .082, .020), tint, .52); float bunt = (tg.g - min(tg.r, tg.b)) / max(tg.g, .001); tg = mix(tg, vec3(.050, .082, .023) * clamp(dot(tg, vec3(.3, .6, .1)) / .067, .8, 1.35), (1.0 - smoothstep(.40, .66, bunt)) * .75);      // im Luftbild graue Raender sind trockener Rasen, kein Kies
+			tg *= mix(1.0, .74, (1.0 - smoothstep(6.0, 26.0, dist)) * c.r);      // zwischen den Halmen liegt Schatten
+			if (m < .98) { Lay l = lay_d(p, 0, 1.25, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 0, tg), l, c.r * (1.0 - m)); }
+			if (m > .02) { Lay l = lay_d(p, 1, 1.3, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 1, mix(tg, vec3(.070, .068, .030), .45)), l, c.r * m); }
 		}
-		if (c.g > .04) { Lay l = lay_d(p, 5, 1.6, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 5, mix(vec3(.105, .070, .042), tint * .72, .7)), l, c.g); }
-		if (c.b > .04) {   // Betriebshoefe und Reste: alter Asphalt (Hoefe an Wohnhaeusern sind eigene Flaechen, tools/ground_hof.py)
+		if (c.g > .02) { Lay l = lay_d(p, 5, 1.6, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 5, mix(vec3(.105, .070, .042), tint * .72, .7)), l, c.g); }
+		if (c.b > .02) {   // Betriebshoefe und Reste: alter Asphalt (Hoefe an Wohnhaeusern sind eigene Flaechen, tools/ground_hof.py)
 			Lay l = lay_g(p, 10, 1.4, px, py); mixin(A, N, R, O, W, HH, recolor(l, 10, mix(vec3(.125, .120, .110), tint * .8, .5) * (.85 + .3 * mid.b)), l, c.b);
 		}
-		if (c.a > .04) {   // Wald: Laub und Moos
+		if (c.a > .02) {   // Wald: Laub und Moos
 			float m = smoothstep(.42, .62, mac); vec3 tw = vec3(.082, .056, .034);
 			if (m < .98) { Lay l = lay_d(p, 3, 1.0, dist, px, py); mixin(A, N, R, O, W, HH, recolor(l, 3, tw * (.75 + .5 * mid.b)), l, c.a * (1.0 - m)); }
 			if (m > .02) { Lay l = lay_g(p, 4, 1.6, px, py); mixin(A, N, R, O, W, HH, recolor(l, 4, vec3(.062, .058, .026)), l, c.a * m); }
@@ -43,8 +45,8 @@ void fragment() {
 		}
 		hart = clamp(c.b + trk + c.g * .35, 0.0, 1.0) * (1.0 - far); W = max(W, 1e-4); alb = A / W; dn = N / W; ro = R / W; ao = O / W; hh = HH / W;
 		// Makro-Variation, Bodenkontakt-Schmutz am Fahrbahnrand (grob, kiesig)
-		alb *= .82 + .36 * mac; float verge = (1.0 - smoothstep(.05, .75, road_q.y + (mid.b - .5) * .8)) * (1.0 - c.b) * step(road_q.y, 6.0) * (1.0 - trk);
-		if (verge > .02) { Lay l = lay_g(p, 8, 1.1, px, py); vec3 g = recolor(l, 8, vec3(.17, .145, .11)); float w = smoothstep(.35, .75, verge + l.h * .5 - .2); alb = mix(alb, g, w * .8); dn = mix(dn, l.n, w); }
+		alb *= .82 + .36 * mac; float kante = (1.0 - smoothstep(.02, .22, road_q.y + (mid.b - .5) * .22)) * (1.0 - c.b) * step(road_q.y, 6.0) * (1.0 - trk);
+		if (kante > .02) { Lay l = lay_g(p, 6, 1.1, px, py); alb = mix(alb, recolor(l, 6, vec3(.060, .050, .032)), kante * .7); dn = mix(dn, l.n, kante * .6); }      // schmaler Erdstreifen direkt an der Kante, darueber haengen die Halme
 	}
 	vec3 o = far > .001 ? grade(ortho_raw(p)) : alb;
 	alb = mix(alb, o, far); vec3 n = world_n(base_n, dn * (1.0 - far) * 1.15); ro = mix(ro, .96, far); ao = mix(ao, 1.0, far); float sp = .28;

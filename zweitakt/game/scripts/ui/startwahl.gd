@@ -1,8 +1,8 @@
 extends "res://scripts/ui/schirm.gd"
-## "WELCHES MOPED FÄHRST DU IN ECHT?" Ein Moped gross auf der Buehne (raum3d.gd), Pfeile blaettern, Maus oder rechter Stick drehen, ein Knopf: Das ist meins.
+## "WELCHES MOPED FÄHRST DU IN ECHT?" Ein Moped gross auf der Buehne (raum3d.gd), unten stehen alle nebeneinander (Reihe), links Name und Werte. Pfeile, Stick, Maus oder Mausrad blaettern, Maus ziehen oder rechter Stick drehen, ein Knopf: Das ist meins.
 ##   ui.oeffne("startwahl", {weiter = "start_new"})        neues Spiel: menue.gd, danach Fahrhilfe-Karten und los
 ##   ui.oeffne("startwahl", {weiter = "continue_game"})    Spielstand aus 0.1: genau einmal, das Moped kommt geschenkt dazu (Game.start_dazu)
-##   ui.oeffne("startwahl", {danach = Callable})           Mehrspieler: lobby.gd macht danach selbst weiter
+##   ui.oeffne("startwahl", {danach = Callable})           Online: lobby.gd macht danach selbst weiter
 ##   dazu angebot = true                                   erster Start von 0.2.2 mit altem Spielstand: nur die neuen Mopeds, genau eins geschenkt oder keins (Game.angebot_nehmen)
 ## Erst der letzte Knopf aendert den Spielstand, vorher geht Zurueck ohne Folgen. Welche Mopeds es gibt, sagt der Katalog (mit Modell).
 const Raum := preload("res://scripts/ui/raum3d.gd")
@@ -22,46 +22,41 @@ const REIHE := [
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
 var raum: Node3D; var id := ""
-var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _neue := false; var _nichts := false; var _keins: B.Knopf; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false
-var _glas: Control; var _hoch := 0.0; var _reiter: B.Reiter; var _name: Label; var _satz: Label; var _ps: Label; var _kmh: Label; var _bes: Label; var _ja: B.Knopf; var _laedt: Label
+var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _neue := false; var _nichts := false; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false; var _dreh := 0
+var _titel: Label; var _unter: Label; var _tafel: VBoxContainer; var _hoch := 0.0; var _reiter: Reihe; var _name: Label; var _ganz: Label; var _satz: Label; var _w: Array = []; var _ja: B.MenueZeile; var _keins: B.MenueZeile; var _laedt: Label
 
 func _init() -> void: super(); vorhang = -1.0
-func hinweise() -> Array: return [["links_rechts", "Blättern"], ["ui_accept", "Das ist meins"], ["ui_cancel", "Zurück"]]
+func hinweise() -> Array: return [["links_rechts", "Blättern"], ["ui_accept", "Nehmen"], ["ui_cancel", "Zurück"]]
 static func mopeds() -> Array: return REIHE.filter(func(q: Array) -> bool: return Game.catalog.get("bikes", {}).has(q[0]) and ResourceLoader.exists(GLB % q[0]))
 
+## Oben die Frage, links Name, Werte und "Das ist meins", rechts gross das Moped, unten stehen alle nebeneinander
 func bauen() -> void:
-	_l = mopeds(); _alt = Game.has_save()
-	kopf("Welches Moped fährst du in echt?", "Such es dir aus. Mit der Maus kannst du es drehen."); var m := inhalt
-	_reiter = B.Reiter.new(_l.map(func(q: Array) -> String: return q[1])); _reiter.gewechselt.connect(_zeige); m.add_child(_reiter)
-	var r := B.reihe(); r.size_flags_vertical = SIZE_EXPAND_FILL; m.add_child(r); r.add_child(_pfeil(-1)); r.add_child(B.fuell()); r.add_child(_pfeil(1))
-	_laedt = Stil.label("Moped wird geholt", "hinweis"); _laedt.size_flags_horizontal = SIZE_SHRINK_CENTER; _laedt.modulate.a = 0.0; m.add_child(_laedt)
-	var g := B.Glas.new(28); g.size_flags_horizontal = SIZE_SHRINK_CENTER; m.add_child(g); _glas = g; var u := B.reihe(40); g.add_child(u)
-	var v := B.spalte(4); v.custom_minimum_size.x = 440; v.size_flags_vertical = SIZE_SHRINK_CENTER; u.add_child(v); _name = Stil.label("", "titel2"); v.add_child(_name); _satz = Stil.label("", "text", Stil.TEXT2, true); _satz.custom_minimum_size = Vector2(440, 54); v.add_child(_satz)
-	_ps = _wert(u, "LEISTUNG", 112, "zahl"); _kmh = _wert(u, "TEMPO", 112, "zahl"); _bes = _wert(u, "DAS BESONDERE", 212, "text"); _bes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _bes.custom_minimum_size.x = 212
-	_ja = B.Knopf.new("Das ist meins", "haupt", "haken"); _ja.hoehe = 64.0; _ja.messen(); _ja.size_flags_vertical = SIZE_SHRINK_CENTER; _ja.pressed.connect(_nimm)
-	var kn := B.spalte(8); kn.size_flags_vertical = SIZE_SHRINK_CENTER; u.add_child(kn); kn.add_child(_ja); _keins = B.Knopf.new("Keins davon", "normal"); _keins.visible = false; _keins.pressed.connect(_nimm.bind(true)); kn.add_child(_keins)
-## Unten sanft dunkler, damit die Tastenhinweise ueber dem hellen Ring der Buehne lesbar bleiben
-func _draw() -> void:
-	var h := size.y * .16; var o := size.y - h; var k := Color(.02, .025, .03, .0); var d := Color(k, .85)
-	draw_polygon(PackedVector2Array([Vector2(0, o), Vector2(size.x, o), size, Vector2(0, size.y)]), PackedColorArray([k, k, d, d]))
-func _wert(z: Node, t: String, b: float, art: String) -> Label:
-	var v := B.spalte(6); v.custom_minimum_size.x = b; v.size_flags_vertical = SIZE_SHRINK_CENTER; z.add_child(v); v.add_child(Stil.label(t, "klein", Stil.AKZENT)); var l := Stil.label("", art, Stil.TEXT); l.custom_minimum_size.y = 54; l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; v.add_child(l); return l
-func _pfeil(d: int) -> Control:
-	var k := Pfeil.new(d); k.size_flags_vertical = SIZE_SHRINK_CENTER; k.pressed.connect(func() -> void: _reiter.blaettern(d)); return k
+	_l = mopeds(); _alt = Game.has_save(); grundriss(); breite_max = 9999.0; inhalt.add_theme_constant_override("separation", 0)
+	_titel = Stil.label("Welches Moped fährst du in echt?", "titel"); inhalt.add_child(_titel); _unter = Stil.label("", "satz", null, true); _unter.custom_minimum_size.x = 900; _unter.size_flags_horizontal = SIZE_SHRINK_BEGIN; _unter.visible = false; inhalt.add_child(_unter); inhalt.add_child(B.fuell())
+	var v := B.spalte(4); v.custom_minimum_size.x = 600; v.size_flags_horizontal = SIZE_SHRINK_BEGIN; inhalt.add_child(v); _tafel = v
+	_ganz = Stil.label("", "satz_leise"); v.add_child(_ganz); _name = Stil.label("", "wort"); v.add_child(_name); _satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size = Vector2(560, 74); v.add_child(_satz); v.add_child(B.luft(6))
+	for t: String in ["Leistung", "Spitze", "Gewicht"]: var w := B.Vergleich.new(t, 26); w.custom_minimum_size.x = 440; w.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(w); _w.append(w)
+	v.add_child(B.luft(14)); _ja = _knopf("Das ist meins", 58); _ja.pressed.connect(_nimm); v.add_child(_ja); _keins = _knopf("Keins davon", 40); _keins.visible = false; _keins.pressed.connect(_nimm.bind(true)); v.add_child(_keins)
+	inhalt.add_child(B.luft(20)); _reiter = Reihe.new(_l); _reiter.gewechselt.connect(_zeige); inhalt.add_child(_reiter); inhalt.add_child(B.luft(16))
+	_fuss = B.reihe(32); _fuss.alignment = BoxContainer.ALIGNMENT_END; _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); _fuss_bild = true; fuss_neu()
+	_laedt = Stil.label("Wird geholt", "satz_leise"); _laedt.modulate.a = 0.0; add_child(_laedt)
+func _knopf(t: String, g: int) -> B.MenueZeile: var m := B.MenueZeile.new(t, "", g); m.auf_bild = true; m.size_flags_horizontal = SIZE_SHRINK_BEGIN; return m
+func _passe() -> void:
+	super(); if _name == null: return
+	var eng := size.y < 950.0; _name.add_theme_font_size_override("font_size", 72 if eng else 104); _name.add_theme_constant_override("line_spacing", 0); _name.custom_minimum_size.y = 84 if eng else 116; _reiter.hoehe(96.0 if eng else 128.0); if _ja.gross != (48 if eng else 58): _ja.groesse(48 if eng else 58)
+	_einpassen.call_deferred()
 
 func auf(d: Dictionary) -> void:
 	_weiter = str(d.get("weiter", "")); _danach = d.get("danach", Callable()); _alt = Game.has_save() and _weiter != "start_new"
 	_neue = bool(d.get("angebot", false))
 	if _neue:                                                                      # nur die neuen zur Wahl, und man darf auch Nein sagen
-		_l = _l.filter(func(q: Array) -> bool: return q[0] in Game.angebot()); _reiter.namen = _l.map(func(q: Array) -> String: return q[1]); _reiter.neu(); _keins.visible = true
-		_unter("Zwei neue Mopeds sind da. Gehört dir eins davon in echt? Dann bekommst du es jetzt geschenkt. Die Frage kommt nur einmal.", "Gehört dir eins davon?")
-	elif _alt: _unter("Alter Spielstand, neue Frage: Fehlt dir dein Moped noch, steht es danach geschenkt in deiner Garage. Alles andere bleibt.")
-	raum = Raum.new(); raum.auf(self); raum.versatz = Vector2(0, .155); raum.weite = 1.1; resized.connect(_einpassen)
+		_l = _l.filter(func(q: Array) -> bool: return q[0] in Game.angebot()); _reiter.setze_liste(_l); _keins.visible = true
+		_text("Fährst du eins davon in echt, bekommst du es geschenkt. Die Frage kommt nur einmal.", "Neu da: Gehört dir eins davon?")
+	elif _alt: _text("Fehlt dir dein Moped noch, bekommst du es geschenkt. Alles andere bleibt.")
+	raum = Raum.new(); raum.auf(self); raum.versatz = Vector2(.24, .10)
 	var jetzt := str(Game.state.get("current", "s51")) if _alt else "s51"; for i in _l.size(): if _l[i][0] == jetzt: _i = i
-	_reiter.setze(_i, false); _zeige(_i); Stil.staffel(inhalt, Vector2(0, 14), .04)
-func _unter(t: String, titel := "") -> void:
-	var v: Node = aussen.get_child(0).get_child(0).get_child(1); if titel != "" and v.get_child(0) is Label: (v.get_child(0) as Label).text = titel.to_upper()
-	if v.get_child_count() > 1 and v.get_child(1) is Label: (v.get_child(1) as Label).text = t
+	_reiter.setze(_i, false); _zeige(_i); Stil.herein(_tafel, Vector2(-40, 0)); Stil.herein(_reiter, Vector2(0, 40))
+func _text(t: String, titel := "") -> void: _unter.text = t; _unter.visible = true; if titel != "": _titel.text = titel
 func zu() -> void:
 	for a: String in _da: if _da[a] == null and ResourceLoader.load_threaded_get_status(GLB % a) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(GLB % a)
 	_da.clear(); if raum: raum.zu()
@@ -82,9 +77,11 @@ func taste(e: InputEvent) -> bool:
 
 # ------------------------------------------------------------------ Zeigen
 func _zeige(i: int) -> void:
+	if not _l.is_empty() and _steht != "": _dreh = 1 if posmod(i - _i, _l.size()) * 2 <= _l.size() else -1
 	_i = i; var q: Array = _l[i]; id = q[0]; var k: Dictionary = Game.catalog.bikes[id]; var w: Dictionary = k.get("daten", {}).duplicate(); w.merge(k.get("start", {}).get("daten", {}), true)          # die Jetforce steht umgebaut da: dann zaehlen ihre Startwerte
-	_name.text = str(k.name); _satz.text = q[2]; _ps.text = Stil.komma(float(w.get("ps", 0.0))) + " PS"; _kmh.text = "%d km/h" % roundi(float(w.get("vmax", 0.0))); _bes.text = q[3]; _t = 0.0
-	for c: Control in [_name, _satz, _bes]: Stil.herein(c, Vector2(10, 0), 0.0)
+	_name.text = q[1]; _ganz.text = "%s, %s" % [k.name, str(w.get("bauzeit", ""))] if str(w.get("bauzeit", "")) != "" else str(k.name); _satz.text = q[2]; _t = 0.0
+	for z: Array in [[0, "ps", 34.0, Stil.komma(float(w.get("ps", 0.0))) + " PS"], [1, "vmax", 115.0, "%d km/h" % roundi(float(w.get("vmax", 0.0)))], [2, "gewicht", 160.0, "%d kg" % roundi(float(w.get("gewicht", 0.0)))]]: var f := float(w.get(z[1], 0.0)) / float(z[2]); (_w[z[0]] as B.Vergleich).setze(f, f, z[3])
+	for c: Control in [_name, _ganz, _satz]: Stil.herein(c, Vector2(24 * (_dreh if _dreh != 0 else 1), 0), 0.0)
 	# dieses Moped und die beiden daneben im Hintergrund laden, dann blaettert es ohne Ruckeln; den Rest wieder freigeben
 	var nah := [id, _l[posmod(i + 1, _l.size())][0], _l[posmod(i - 1, _l.size())][0]]
 	for a: String in _da.keys(): if not a in nah and _da[a] != null: _da.erase(a)
@@ -93,12 +90,12 @@ func _zeige(i: int) -> void:
 func _cfg() -> Dictionary: return Game.state.bikes[id] if _alt and Game.state.bikes.has(id) else Game.start_config(id)
 func _stelle_hin() -> void:
 	if raum == null or _steht == id or _da.get(id) == null: return
-	_steht = id; raum.moped(id, _cfg()); if raum.visual: raum.visual.visible = true; _hoch = _hoehe(raum.visual); _einpassen()
-## So weit weg, dass auch ein hohes Moped zwischen die Namen oben und die Tafel unten passt, und genau dazwischen
+	_steht = id; raum.moped(id, _cfg()); if raum.visual: raum.visual.visible = true; _hoch = _hoehe(raum.visual); _einpassen(); if _dreh != 0 and not Stil.ruhig: raum.schau._gier = raum.schau._zg - .6 * _dreh
+## So nah, dass das Moped den Platz rechts neben dem Text und ueber der Reihe fuellt, und genau in dessen Mitte
 func _einpassen() -> void:
 	if raum == null or raum.schau == null or _hoch <= 0.0 or size.y < 10.0: return
-	var o := _reiter.get_global_rect().end.y / size.y; var u := _glas.get_global_rect().position.y / size.y; if u - o < .2: return
-	var ab := clampf(_hoch * 1.08 / (tan(deg_to_rad(15.0)) * 2.0 * (u - o) * .96), 3.9, 6.0); raum.weite = ab / 3.9; raum.versatz = Vector2(0, 1.0 - (o + u) + .085 - (_hoch * .5 - .56) / (tan(deg_to_rad(15.0)) * ab)); raum.blick("ganz")
+	var t := tan(deg_to_rad(15.0)); var asp := size.x / size.y; var o := (_titel.get_global_rect().end.y - global_position.y) / size.y + .01; var u := (_reiter.get_global_rect().position.y - global_position.y) / size.y - .02; var li := clampf(520.0 / size.x, .2, .4); if u - o < .2: return
+	var ab := clampf(maxf(_hoch * 1.10 / (t * 2.0 * (u - o)), 1.92 / (t * 2.0 * asp * (1.0 - li) * .94)), 3.0, 6.5); raum.weite = ab / 3.9; raum.versatz = Vector2(li, 1.0 - (o + u) - (_hoch * .5 - .56) / (t * ab)); raum.blick("ganz"); _laedt.position = Vector2(size.x * (li + (1.0 - li) * .5) - _laedt.size.x * .5, size.y * (o + u) * .5)
 static func _hoehe(v: Node3D) -> float:
 	var h := 0.0; var zu_v := v.global_transform.affine_inverse()
 	for m: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false): if m.mesh and m.is_visible_in_tree(): h = maxf(h, (zu_v * m.global_transform * m.get_aabb()).end.y)
@@ -135,10 +132,35 @@ static func _gruss(u: Node, n: String) -> void:
 		await u.get_tree().create_timer(.5, true, false, true).timeout
 		if u.im_spiel: Events.toast.emit("%s gehört dir" % n, "Steht in deiner Garage. Umsteigen kannst du in der Werkstatt mit „Damit fahren“.", "ok"); return
 
-## Grosser Pfeil am Rand (nur Maus, die Tasten blaettern sowieso)
-class Pfeil extends B.Druck:
-	var d := 1
-	func _init(r: int) -> void: super(); d = r; focus_mode = Control.FOCUS_NONE; custom_minimum_size = Vector2(76, 116); accessibility_name = "Weiter" if d > 0 else "Zurück"
+## Alle Mopeds nebeneinander auf einer Linie. Das gewaehlte steht vorn auf dem hellen Balken, die anderen bleiben im Dunkeln. Bilder: dev/moped_klein.gd. Aufrufe wie bei B.Reiter
+class Reihe extends Control:
+	signal gewechselt(i: int)
+	const BILD := "res://assets/ui/mopeds/%s.png"
+	var namen: Array = []; var i := 0; var _l: Array = []; var _b: Array = []; var _h: PackedFloat32Array = []; var _maus := -1; var _hoch := 128.0
+	func _init(l: Array) -> void: mouse_filter = Control.MOUSE_FILTER_STOP; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; setze_liste(l); mouse_exited.connect(func() -> void: _maus = -1; set_process(true)); resized.connect(queue_redraw)
+	func setze_liste(l: Array) -> void:
+		_l = l; namen = l.map(func(q: Array) -> String: return q[1]); i = clampi(i, 0, maxi(0, l.size() - 1)); _b = l.map(func(q: Array) -> Texture2D: return load(BILD % q[0]) if ResourceLoader.exists(BILD % q[0]) else null); _h.resize(l.size()); _h.fill(0.0); hoehe(_hoch); set_process(true)
+	func neu() -> void: queue_redraw()
+	func hoehe(h: float) -> void: _hoch = h; custom_minimum_size = Vector2(0, h); queue_redraw()
+	func breit() -> float: return minf(size.x / maxf(1.0, _l.size()), _hoch * 1.45)
+	func setze(n: int, melden := true) -> void:
+		if namen.is_empty(): return
+		n = posmod(n, namen.size()); if n == i: return
+		i = n; set_process(true); if melden: gewechselt.emit(i)
+	func blaettern(d: int) -> void: setze(i + d); Stil.ton("ui_klick")
+	func _process(dt: float) -> void:
+		var ruht := true; for k in _h.size(): var z := 1.0 if k == i else (.45 if k == _maus else 0.0); _h[k] = move_toward(_h[k], z, minf(dt, .05) / .13); if _h[k] != z: ruht = false
+		queue_redraw(); if ruht: set_process(false)
+	func _gui_input(e: InputEvent) -> void:
+		if not e is InputEventMouse: return
+		var t := int(e.position.x / breit()); if t < 0 or t >= _l.size(): t = -1
+		if t != _maus: _maus = t; set_process(true)
+		if e is InputEventMouseButton and e.pressed:
+			if e.button_index == MOUSE_BUTTON_LEFT and t >= 0: setze(t); Stil.ton("ui_klick"); accept_event()
+			elif e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: blaettern(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1); accept_event()
 	func _draw() -> void:
-		var e := weich(); Z.schraege(self, Rect2(Vector2(0, 0), size).grow(-2.0 * gedr - 2.0), Color(Stil.AKZENT, 1.0).lerp(Color(1, 1, 1, .08), 1.0 - e))
-		Sym.male(self, "pfeil_r" if d > 0 else "pfeil_l", size * .5, 44, Stil.TEXT.lerp(Stil.AUF_AKZENT, e))
+		var b := breit(); var bh := minf(34.0, _hoch * .30); var y := _hoch - bh; var g := 24 if b > 128.0 else 20
+		for k in _l.size():
+			var e := Stil.sanft(_h[k]); var x := k * b; var s := bh * Stil.SCHRAEGE; if k == i: Z.schraege(self, Rect2(x, y, b - s - 2.0, bh), Color(Stil.PAPIER, minf(1.0, _h[k] * 2.0)))
+			var t: Texture2D = _b[k]; if t: var w := b * lerpf(.86, 1.0, e); var h := w * t.get_height() / t.get_width(); draw_texture_rect(t, Rect2(x + (b - w) * .5, y - h - 2.0, w, h), false, Color(1, 1, 1).lerp(Color(.42, .42, .42), 1.0 - e))
+			Z.schreibe(self, namen[k], Vector2(x + b * .5, y + bh * .5 + g * .345), Stil.schmal(), g, Stil.RUSS if k == i and _h[k] > .4 else Stil.TEXT2.lerp(Stil.TEXT, e), 1, b - 14.0)

@@ -134,6 +134,7 @@ func _sturz(art: String, nr: int) -> void:
 			v = float(art.right(2)) / 3.6; x = 300.0 if not art.begins_with("auto") else 0.0; var yaw := 0.0; var zv := 0.0
 			if art.begins_with("auto"): auto.position = Vector3(0, 0, -24); auto.rotation.y = PI * .5
 			else: zv = -6.0
+			x += float(a.get("seit", "0"))                                      # --seit=1.8: nicht mittig, sondern an der Ecke vom Auto
 			if art == "schraeg45": yaw = -.9; x = 293.0
 			await gi.call(Vector3(x, 0, zv), yaw); var vor := -b.global_basis.z; _tempo(vor * v); await _bis_sturz(4.0, v)
 		"bordstein": await gi.call(Vector3(197.2, 0, 0), 0.0); await _lage(0.0, -.9, Vector3(3.2, 0, -11.0), Vector3(0, -.6, -.8)); b.crash.fall(b, 4.0, "rutscher")
@@ -181,6 +182,7 @@ func _verfolge(was: Dictionary) -> void:
 		if vorher.size():
 			for j in gp.size(): var d := gp[j].distance_to(vorher[j]); if d > sprung and i > 1: sprung = d; ruck_wo = "%s@%.2f" % [KN[j], t]
 		vorher = gp; _rig_mess(t); if mit: _netz_mess(t)
+		_dw_alt = _moped_mess(t, ks, _dw_alt)
 		if ks.size() == 13 and is_instance_valid(ks[0]):
 			var c := Vector3.ZERO; var m := 0.0
 			for q: RigidBody3D in ks: c += q.global_position * q.mass; m += q.mass
@@ -220,11 +222,30 @@ func _verfolge(was: Dictionary) -> void:
 	_rig_aus(str(was.name)); _netz_aus(str(was.name))
 	if zeilen.size() == 1: print("%-24s %-10s %5s %6s %5s %6s %5s %5s %5s %5s %5s %5s %5s %6s %5s %5s %5s %5s" % ["Sturz", "Grund", "v0", "weit", "a", "Moped", "hoch", "Mhoch", "vmax", "Ruhe", "Mruh", "auf", "spin", "tief", "Gel", "Knick", "Zit", "Sprng"])
 	print("%-24s %-10s %5.1f %6.1f %5.1f %6.1f %5.2f %5.2f %5.1f %5.2f %5.2f %5.2f %5.1f %6.2f %5.2f %5.2f %5.2f %5.2f %s %s" % [z.name, z.grund, z.v, z.weite, z.a, z.moped, z.hoch, z.mhoch, z.vmax, z.ruhe, z.mruhe, z.auf, z.spin, z.tief, z.gelenk, z.knick, z.zit, z.sprung, z.wo, " ".join(fe)])
+	print("   Moped dreht sich %.0f Grad im Kreis, hoechstens %.0f Grad/s, bis %.1f s. Fahrer steckt %.2f s im Moped, hoechstens %.0f cm %s" % [rad_to_deg(_mm.gier), rad_to_deg(_mm.wm), _mm.dreht, _mm.drin, _mm.tief * 100.0, "(%s bei %.2f s)" % [_mm.wer, _mm.drin_t] if _mm.tief > .05 else ""])
 	if a.has("spur"): var fa := FileAccess.open(str(a.spur).path_join(str(was.name).replace("/", "_").replace(" ", "_") + ".json"), FileAccess.WRITE); fa.store_string(JSON.stringify(spur)); fa.close()
 	if bilder.size():
 		var iw := bilder[0].get_width(); var ih := bilder[0].get_height(); var sp := 4; var bogen := Image.create(iw * sp, ih * ceili(bilder.size() / float(sp)), false, Image.FORMAT_RGB8)
 		for i in bilder.size(): bogen.blit_rect(bilder[i], Rect2i(0, 0, iw, ih), Vector2i(i % sp * iw, i / sp * ih))
 		bogen.save_png(str(a.out).replace("%", str(was.name)))
+## Moped: wie weit es sich nach dem Sturz noch im Kreis dreht (Grad um die Hochachse), wie lange es dreht, und wie lange Rumpf oder Kopf des Fahrers mitten im Moped stecken (Sekunden, tiefste Stelle in m). --takt = je 0,1 s eine Zeile
+var _dw_alt := {}; var _mm := {}
+func _moped_mess(t: float, ks: Array, alt: Dictionary) -> Dictionary:
+	if t < .01: _mm = {gier = 0.0, dreht = 0.0, drin = 0.0, tief = 0.0, drin_t = 0.0, wm = 0.0}; alt = {}
+	var w := b.angular_velocity; _mm.gier += absf(w.y) / 60.0; _mm.wm = maxf(_mm.wm, absf(w.y)); if absf(w.y) > .8: _mm.dreht = t
+	var tief := 0.0; var wer := ""
+	if ks.size() == 13 and is_instance_valid(ks[0]) and t > .35:
+		for i: int in [0, 1, 2]:
+			var k: RigidBody3D = ks[i]; var c: Vector3 = k.global_transform * (k.get_child(0) as Node3D).position; var rk: float = load("res://scripts/bike/puppe.gd").GLIEDER[i][2]
+			for j in 5:
+				var sh: CollisionShape3D = b._shapes[j]; var q: Vector3 = sh.global_transform.affine_inverse() * c; var d := 9.0
+				if sh.shape is SphereShape3D: d = q.length() - sh.shape.radius
+				elif sh.shape is CapsuleShape3D: var h: float = sh.shape.height * .5 - sh.shape.radius; d = Vector3(q.x, q.y - clampf(q.y, -h, h), q.z).length() - sh.shape.radius
+				else: var e: Vector3 = q.abs() - (sh.shape as BoxShape3D).size * .5; d = e.max(Vector3.ZERO).length() + minf(maxf(e.x, maxf(e.y, e.z)), 0.0)
+				if rk - d > tief: tief = rk - d; wer = "%s in Form %d" % [["Becken", "Brust", "Kopf"][i], j]
+	if tief > .05: _mm.drin += 1.0 / 60.0; if tief > _mm.tief: _mm.tief = tief; _mm.drin_t = t; _mm.wer = wer
+	if a.has("takt") and t < 4.0 and roundi(t * 60.0) % 6 == 0: print("   %.1f s Moped v %.1f gier %.1f w %.1f Nase %.0f Vorderrad %.2f Hinterrad %.2f liegt %.2f (%.1f, %.1f) %s | Fahrer drin %.2f %s %s" % [t, b.linear_velocity.length(), w.y, w.length(), rad_to_deg(asin(clampf(b.global_basis.z.y, -1, 1))), b._shapes[1].global_position.y - .43, b._shapes[2].global_position.y - .40, absf(b.global_basis.x.y), b.global_position.x, b.global_position.z, "beruehrt" if b.crash._touch > 0.0 else "", tief, wer, (ks[1] as RigidBody3D).global_position.snappedf(.1) if ks.size() == 13 and is_instance_valid(ks[1]) else ""])
+	return alt
 ## Was man wirklich sieht: schnellste Drehung zwischen zwei Gliedern im Bild (rad/s) und wie tief Kopf, Haende oder Fuesse im Boden stecken
 var _bd := {}
 func _bild_dreh(r: Node3D) -> float:

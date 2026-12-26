@@ -124,8 +124,11 @@ func _werte() -> void:
 		var s: Control = u.oeffne("einstellungen", {reiter = i}); s.mehr(true); await b.bilder(2); var z: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("typ") != null)
 		for c: Control in z:
 			if not is_instance_valid(c) or not c.is_inside_tree(): continue
-			c.grab_focus(); var vor: Variant = c.wert; await taste(KEY_RIGHT); if c.wert == vor: await taste(KEY_LEFT)
-			ok("Zeile reagiert: %s" % c.titel, c.wert != vor or c.typ == "aktion", str(vor))
+			c.grab_focus(); var vor: Variant = c.wert; var t: String = c.titel; await taste(KEY_RIGHT)
+			# 0.2.2: Manche Zeilen (Grafik, Voreinstellung) bauen die Seite danach neu auf. Dann zaehlt die neue Zeile mit demselben Namen
+			if not is_instance_valid(c): var n: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("titel") == t); ok("Zeile nach dem Umbau wieder da: %s" % t, n.size() == 1 and n[0].wert != vor, str(vor)); continue
+			if c.wert == vor: await taste(KEY_LEFT)
+			ok("Zeile reagiert: %s" % t, not is_instance_valid(c) or c.wert != vor or c.typ == "aktion", str(vor))
 		u.schliesse_alle(); await b.warte(.3)
 	b.g.settings = b.g.default_settings(); u.Einst.ergaenzen(); u.Einst.anwenden(self, false)
 func _reise() -> void:

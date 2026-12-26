@@ -6,10 +6,10 @@ extends RefCounted
 const Paket := preload("res://scripts/net/paket.gd")
 const MAX := 8
 const VORLAGEN := {
-	entspannt = {name = "Entspannt", text = "Sonne, wenig Verkehr, nichts geht kaputt.", sym = "gesicht", regeln = {polizei = "locker", verschleiss = "aus", traffic = .35, wetter = "klar", tageszeit = "mittag", assist_max = 1.0, stoss = false, tuning = "alles", nitro = true}},
-	normal = {name = "Normal", text = "So, wie das Spiel gedacht ist.", sym = "moped", regeln = {polizei = "normal", verschleiss = "normal", traffic = .7, wetter = "wechselt", tageszeit = "laeuft", assist_max = 1.0, stoss = true, tuning = "alles", nitro = true}},
-	hart = {name = "Hart", text = "Harte Polizei, viel Verkehr, kaum Hilfe.", sym = "polizei", regeln = {polizei = "hart", verschleiss = "realistisch", traffic = 1.0, wetter = "wechselt", tageszeit = "laeuft", assist_max = .6, stoss = true, tuning = "alles", nitro = false}},
-	stunts = {name = "Nur Stunts", text = "Leere Straßen, keine Polizei, nichts geht kaputt.", sym = "blitz", regeln = {polizei = "aus", verschleiss = "aus", traffic = 0.0, wetter = "klar", tageszeit = "mittag", assist_max = 1.0, stoss = false, tuning = "alles", nitro = true}},
+	entspannt = {name = "Entspannt", text = "Sonne, wenig Verkehr, nichts geht kaputt.", sym = "gesicht", regeln = {polizei = "locker", verschleiss = "aus", traffic = .35, wetter = "klar", tageszeit = "mittag", assist_max = 1.0, stoss = false, tuning = "alles", nitro = true, tanken = false}},
+	normal = {name = "Normal", text = "So, wie das Spiel gedacht ist.", sym = "moped", regeln = {polizei = "normal", verschleiss = "normal", traffic = .7, wetter = "wechselt", tageszeit = "laeuft", assist_max = 1.0, stoss = true, tuning = "alles", nitro = true, tanken = true}},
+	hart = {name = "Hart", text = "Harte Polizei, viel Verkehr, kaum Hilfe.", sym = "polizei", regeln = {polizei = "hart", verschleiss = "realistisch", traffic = 1.0, wetter = "wechselt", tageszeit = "laeuft", assist_max = .6, stoss = true, tuning = "alles", nitro = false, tanken = true}},
+	stunts = {name = "Nur Stunts", text = "Leere Straßen, keine Polizei, nichts geht kaputt.", sym = "blitz", regeln = {polizei = "aus", verschleiss = "aus", traffic = 0.0, wetter = "klar", tageszeit = "mittag", assist_max = 1.0, stoss = false, tuning = "alles", nitro = true, tanken = false}},
 }
 ## [Regel, Titel, [[Wert, Name, was das heisst], ...]]   Die ersten sechs sieht man immer, der Rest steht unter "Mehr"
 const FELDER := [
@@ -22,6 +22,7 @@ const FELDER := [
 	["stoss", "Zusammenstöße", [[true, "An", "Fahrt ihr ineinander, kracht es."], [false, "Aus", "Ihr fahrt durcheinander durch."]]],
 	["tuning", "Mopeds", [["alles", "Mit Tuning", "Jeder fährt, was er gebaut hat."], ["serie", "Nur Serie", "Alle fahren mit Serienteilen. Eure Umbauten kommen nach der Runde zurück."]]],
 	["nitro", "Nitro", [[true, "Erlaubt", "Nitro darf zünden."], [false, "Verboten", "Nitro bleibt zu Hause."]]],
+	["tanken", "Tanken", [[true, "An", "Der Tank wird leer. Getankt wird an der Esso."], [false, "Aus", "Der Tank ist immer voll."]]],
 ]
 const IMMER := 6                             ## so viele Zeilen ohne "Mehr"
 

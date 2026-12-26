@@ -99,6 +99,7 @@ def bild(x,out,sicht,w=1000,h=720,ss=2,rays=10,v={},allein=False,farbe=None):
     if farbe:pv.MAT['rot']=pv.MAT['elox']=(farbe,.75,.26,0)
     base=[] if allein else serie(x.M,(x.t['slot'],)+tuple(x.t['k'].get('ohne',())),v);aus=tuple(x.t['k'].get('aus',()))
     base=[n for n in base if not(aus and n.name.startswith(aus))]
+    base+=[] if allein else [n for n in serie(x.M,(),v) if n.name.startswith(tuple(x.t['k'].get('mit',())) or ('?',)) and n not in base]   # Serienstuecke, die dazu sichtbar bleiben
     if rays:verschatten(x,rays)
     for k,(c,l,f) in sicht.items():pv.quick(base+x.N,out+k+'.png',c,l,f,w,h,ss)
 def loecher(x):

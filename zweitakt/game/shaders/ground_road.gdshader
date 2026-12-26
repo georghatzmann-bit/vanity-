@@ -32,14 +32,17 @@ void fragment() {
 	float wh = exp(-pow((lc - .74) / .30, 2.0)) * lane, oil = exp(-pow(lc / .34, 2.0)) * lane;
 	alb *= 1.0 - .13 * wh * (.6 + .8 * c1.b) - .10 * oil; ro = mix(ro, ro * .80, wh * .8); dn *= 1.0 - .38 * wh;
 	// ---- Flicken und Leitungsgraeben (nur auf durchgehenden Strecken)
-	float pm = 0.0, seam = 0.0, pnew = 0.0; float wob = (c1.b - .5) * .10; float cb = floor(age * 977.0);
+	float pm = 0.0, seam = 0.0, pnew = 0.0; float wob = (c1.b - .5) * .10; float cb = floor(age * 255.0 + .5);
+	// Wo ein Dreieck Ecken zweier Strassen hat, laufen Laenge s und Alter quer hindurch: die Flicken zerfielen dort in Hoehenlinien. s muss je Meter um rund 1 wachsen, sonst keine Flicken und Fugen
+	float jd = px.x * py.y - px.y * py.x; vec2 gs = vec2(sx.x * py.y - sy.x * px.y, sy.x * px.x - sx.x * py.x) / (abs(jd) > 1e-12 ? jd : 1.0); float ganz = step(abs(length(gs) - 1.0), .45) * step(fwidth(age), fw * .004);
 	if (geh > .5) {                                                                       // Gehweg: Hausanschluesse quer, Leitungsgraben laengs, ganze Abschnitte erneuert
 		float ts = abs(t) - hw; vec2 q = vec2(s + wob, ts + wob * .5); float side = step(0.0, t) * 31.0 + cb; vec2 ab = hash22(vec2(floor(s / 37.0), side + 3.0));
 		if (ab.x < .30) { pm = 1.0; pnew = .55 + ab.y * .5; float r = abs(fract(s / 37.0) - .5) * 37.0; seam = smoothstep(18.45 - fw, 18.47, r); }
 		vec2 hc = vec2(floor(s / 13.0), side); vec2 h = hash22(hc); if (h.x < .42) flick(abs(q.x - (hc.x + .2 + .6 * h.y) * 13.0) - (.30 + .35 * hash12(hc + 7.0)), h.y * .8, fw, pm, seam, pnew);
 		vec2 g = hash22(vec2(floor(s / 88.0), side + 9.0)); if (g.x < .34) flick(abs(q.y - .55 - g.y * .4) - .19, .25 + g.y * .4, fw, pm, seam, pnew);
+		pm *= ganz; seam *= ganz;
 	} else {
-		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6);
+		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6) * ganz;
 		if (on > .01) {
 			vec2 q = vec2(s + wob, t + wob); vec2 cid = vec2(floor(s / 9.0), cb); vec2 h = hash22(cid), g = hash22(cid + 71.3);
 			if (h.x < mix(.03, .13, old)) { vec2 hs = vec2(.35 + 2.3 * g.x * g.x, min(.30 + .75 * g.y, hw * .45)); vec2 ce = vec2((cid.x + .5) * 9.0 + (h.y - .5) * 2.2, (g.x * 2.0 - 1.0) * max(hw - hs.y - .15, 0.0)); flick(box2(q - ce, hs), g.y, fw, pm, seam, pnew); }
@@ -60,14 +63,14 @@ void fragment() {
 	float st = smoothstep(.78, .92, max(c1.b, c2.b)) * step(typ, .85); alb = mix(alb, alb * .62, st * .8); ro = mix(ro, ro * .75, st);
 	// ---- Rand: Granitrinne (3 Reihen, im Ortskern 60 cm), Tiefbord hinter dem Gehweg, Schmutz und Moos in der Ecke
 	float gb = mix(.42, .62, rot); float gut = gran * (1.0 - smoothstep(.02, .3, jf)) * (1.0 - smoothstep(gb, gb + .012 + fw, de));
-	if (gut > .01) { Lay k = lay_1(vec2(s, de + .02), 14, .46, vec2(sx.x, dFdx(de)), vec2(sy.x, dFdy(de))); float j = 1.0 - smoothstep(.16, .40, k.h); vec3 gc = mix(recolor(k, 14, vec3(.215, .212, .205)).ggg, recolor(k, 14, vec3(.215, .212, .205)), .4) * (1.0 - .45 * j); gc = mix(gc, vec3(.050, .062, .022), j * smoothstep(.45, .75, c1.b + (.2 - de) * .5) * .8); alb = mix(alb, gc, gut); dn = mix(dn, k.n * 1.2, gut); ro = mix(ro, k.r, gut); ao = mix(ao, k.o * (1.0 - .3 * j), gut); }
-	float bk = geh * (1.0 - smoothstep(.075, .08 + fw, town * 2.0)); if (bk > .01) { float j = 1.0 - smoothstep(.004, .012 + fw, abs(fract(s) - .5)); vec3 kc = vec3(.215, .208, .195) * (.75 + .5 * c2.b) * (1.0 - .5 * j); alb = mix(alb, kc, bk); dn *= 1.0 - .6 * bk; }
+	if (gut > .01) { Lay k = lay_1(mix(p, vec2(s, de + .02), ganz), 14, .46, mix(px, vec2(sx.x, dFdx(de)), ganz), mix(py, vec2(sy.x, dFdy(de)), ganz)); float j = 1.0 - smoothstep(.16, .40, k.h); vec3 gc = mix(recolor(k, 14, vec3(.215, .212, .205)).ggg, recolor(k, 14, vec3(.215, .212, .205)), .4) * (1.0 - .45 * j); gc = mix(gc, vec3(.050, .062, .022), j * smoothstep(.45, .75, c1.b + (.2 - de) * .5) * .8); alb = mix(alb, gc, gut); dn = mix(dn, k.n * 1.2, gut); ro = mix(ro, k.r, gut); ao = mix(ao, k.o * (1.0 - .3 * j), gut); }
+	float bk = geh * (1.0 - smoothstep(.075, .08 + fw, town * 2.0)); if (bk > .01) { float j = (1.0 - smoothstep(.004, .012 + fw, abs(fract(s) - .5))) * ganz; vec3 kc = vec3(.215, .208, .195) * (.75 + .5 * c2.b) * (1.0 - .5 * j); alb = mix(alb, kc, bk); dn *= 1.0 - .6 * bk; }
 	float rand_ = geh > .5 ? min(town * 2.0, de + .12) : de; float dirt = (1.0 - smoothstep(.0, .34, rand_ + (c1.b - .5) * .5)) * (1.0 - hwy * .5) * step(typ, .95); alb = mix(alb, vec3(.078, .069, .055) * (.7 + .6 * hh), dirt * .5); ro = mix(ro, .97, dirt * .7);
 	float moos = geh * (1.0 - smoothstep(.0, .16, abs(town * 2.0 - .10) + (c2.b - .42) * .3)); alb = mix(alb, vec3(.048, .060, .022), moos * .6);
 	float dust = (1.0 - wh) * smoothstep(.45, .8, c2.b * .6 + lo.b * .5) * .16 * (1.0 - hwy) * (1.0 - wetness); alb = mix(alb, vec3(.165, .150, .130), dust);
-	// ---- ohne Bordstein: Kante bricht aus, Bankett greift ein
-	float ob = (1.0 - town) * step(typ, .82) * (1.0 - smoothstep(.02, .30, de + (c1.b - .42) * .55 + (c2.b - .5) * .2)); ob = max(ob, step(.96, typ) * (1.0 - smoothstep(.02, .16, de + (c1.b - .42) * .3)));
-	if (ob > .02) { Lay k = lay_g(p, 8, 1.1, px, py); float w = smoothstep(.3, .7, ob + (k.h - .5) * .7); alb = mix(alb, recolor(k, 8, mix(vec3(.165, .14, .105), tint * .6, .3)), w); dn = mix(dn, k.n, w); ro = mix(ro, .97, w); }
+	// ---- ohne Bordstein: Kante bricht leicht aus, Erde und Gras wachsen bis an den Asphalt (kein heller Kiesstreifen: B3)
+	float ob = (1.0 - town) * step(typ, .82) * (1.0 - smoothstep(.01, .13, de + (c1.b - .42) * .26 + (c2.b - .5) * .12)); ob = max(ob, step(.96, typ) * (1.0 - smoothstep(.02, .16, de + (c1.b - .42) * .3)));
+	if (ob > .02) { Lay k = lay_g(p, 8, 1.1, px, py); float w = smoothstep(.3, .7, ob + (k.h - .5) * .7); alb = mix(alb, recolor(k, 8, mix(vec3(.070, .062, .040), tint * .5, .35)), w); dn = mix(dn, k.n, w); ro = mix(ro, .97, w); }
 	if (far > .001) { vec3 o = grade(ortho_raw(p)); alb = mix(alb, mix(o, alb, .45), far); }
 	vec3 n = world_n(bn, dn * mix(1.0, .25, smoothstep(20.0, 120.0, len)) * .95);
 	float pool = c1.a * .50 + lo.a * .50 + (1.0 - smoothstep(.1, 1.3, de)) * .20 * step(typ, .5) + wh * .07 + cr * .1 - hh * .10;

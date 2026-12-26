@@ -11,7 +11,9 @@ def zapfsaeule(b,x,y,nr):
                 for s in(-1,1):
                     for k in range(2):
                         cx=s*(.46+.0*k);cz=.62+k*.42;c=[srgb('#1c1c1c'),srgb('#2f8f46'),srgb('#0f6bb5')][(k+(s>0))%3]
-                        b.box(cx-.06,cx+.06,-.36,-.28,cz-.09,cz+.13,'lack',ANT2,bev=.01);b.box(cx-.035,cx+.035,-.43,-.35,cz-.04,cz+.16,'kunststoff',c,bev=.012);b.rohr((cx,-.40,cz-.03),(cx,-.36,cz-.17),.012,'metall');
+                        b.box(cx-.06,cx+.06,-.36,-.28,cz-.09,cz+.13,'lack',ANT2,bev=.01)
+                        if s>0 and k:continue      # diese Pistole ist echt: world/zapfsaeule.gd
+                        b.box(cx-.035,cx+.035,-.43,-.35,cz-.04,cz+.16,'kunststoff',c,bev=.012);b.rohr((cx,-.40,cz-.03),(cx,-.36,cz-.17),.012,'metall');
                         zx=s*(.60);b.zug([V(cx,-.38,cz-.14),V(cx+s*.05,-.42,cz-.36),V(cx+s*.12,-.40,.30),V(zx+s*.06,-.28,.22),V(zx+s*.075,-.1,.6),V(zx+s*.06,-.02,1.7)],.014,'gummi',None,6)
                 b.box(-.10,.10,-.33,-.29,.55,.72,'lack',ANT2,bev=.006)
     for s in(-1,1):

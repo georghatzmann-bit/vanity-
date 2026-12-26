@@ -19,6 +19,7 @@ var T1 := 0.58; var T2 := 1.00           ## s halten bis STUFE / von dort bis vo
 var T_LOS := 0.11; var GEGEN := 1.7      ## s: so schnell laesst der Wunsch nach / so viel schneller mit der Gegentaste
 var W_NASE := 14.5                       ## 1/s: so schnell folgt die Nase
 var RUCK := 280.0                        ## Grad/s2: so weich kommt das Umlegen in Gang
+var AUF := 0.25; var AUF_T := Vector2(0.10, 0.70); var AUF_NEU := 0.45      ## Loslassen richtet das Moped erst zoegernd auf (AUF = Anteil von ROLL, volles Tempo zwischen diesen Sekunden). So bleibt es liegen, wenn man nur kurz loslaesst, nachtippt oder kurz dagegen tippt, statt auf- und wieder umzuklappen (gemessen 25 km/h: 23 -> 2 -> 23 Grad). AUF_NEU s nach dem Wiederdruecken bleibt es so. Die Fahrlinie aendert das nicht, nur die Schraeglage
 var W_KOERPER := 8.0                     ## 1/s: so schnell geht der Koerper mit
 var HILFE := 4.0; var HILFE_AY := 0.6    ## so viel dreht der Blick hoechstens mit: Grad/s, und nie mehr Kurve als so viel m/s2 (0,7 = 4 Grad Schraeglage, das sieht keiner)
 var AUSROLL := 14.0; var AUSROLL_AY := 1.9      ## dasselbe gleich nach dem Loslassen: da gehoert es zur Kurve
@@ -31,6 +32,7 @@ var RAST_F := 0.20; var RAST_D := 0.35   ## so viel dreht die Taste in der Raste
 var ZAPPEL := 0.45; var ZAPPEL_T := 0.5  ## wer auf gerader Strasse immer schneller links, rechts, links tippt, schaukelt sich selbst auf: dann wirken kurze Tipper nur noch so viel, bis es wieder ruhig ist (1/s, so schnell vergeht das). Halten wirkt wie immer
 var ZU_SCHNELL := 0.40                   ## s halten, dann nimmt der Fahrer Gas weg, wenn die Kurve es braucht
 var BREMST := 2.0                        ## m/s2: so sanft wird sie dabei langsamer
+var eilig := 0.0                         ## 0..1, setzt bike.gd: Wand gestreift oder harte Bremse, da richtet es sich ohne Zoegern auf
 var stark := 0.0                         ## 0..1, setzt bike.gd: der Motor reisst das Vorderrad allein hoch (E Ride, grosse Umbauten). Da ist man in einer Sekunde viel zu schnell fuer die Ecke, darum hilft er frueher und kraeftiger (gemessen: E Ride kommt damit nicht mehr von der Strasse ab)
 
 var art: Dictionary = ARTEN.normal
@@ -43,10 +45,10 @@ var koerper := 0.0; var koerper_d := 0.0
 var bremst := 0.0                        ## m/s2: so viel soll sie gerade langsamer werden
 var gas := 1.0                           ## so viel Gas laesst der Fahrer noch zu
 var blick := 0.0                         ## rad/s, die der Blick gerade dreht (Pruefstand)
-var _u := 0.0; var halt := 0.0; var _los := 9.0; var _h := 0.0; var _nach := 0.0; var _kn := 0.5; var _war := 0.0; var _ra := 0.0; var _rf := 0.0; var _zu := false; var _heim := false; var zappel := 0.0; var _seite := 0.0; var _gerade := false
+var _u := 0.0; var halt := 0.0; var _los := 9.0; var _h := 0.0; var _nach := 0.0; var _kn := 0.5; var _war := 0.0; var _ra := 0.0; var _rf := 0.0; var _zu := false; var _heim := false; var zappel := 0.0; var _seite := 0.0; var _gerade := false; var _auf := 9.0
 
 func neu() -> void:
-	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false
+	druck = 0.0; hand = 0.0; anteil = 0.0; gier = 0.0; gier_d = 0.0; lage = 0.0; lage_d = 0.0; koerper = 0.0; koerper_d = 0.0; bremst = 0.0; gas = 1.0; blick = 0.0; halt = 0.0; _los = 9.0; _h = 0.0; _nach = 0.0; _war = 0.0; _ra = 0.0; _rf = 0.0; _zu = false; _heim = false; zappel = 0.0; _gerade = false; _auf = 9.0
 ## Kritisch gedaempfte Feder, genau gerechnet: x folgt z, ohne je darueber hinaus zu schwingen
 static func feder(x: float, v: float, z: float, w: float, dt: float) -> Vector2: var e := x - z; var t := v + w * e; var f := exp(-w * dt); return Vector2(z + (e + t * dt) * f, (v - w * t * dt) * f)
 static func kurve(v: float, ay: float, r0: float) -> float: var a := r0 * r0; var b := v * v / ay; return 1.0 / sqrt(sqrt(a * a + b * b * b * b))
@@ -105,7 +107,13 @@ func _rollt(v: float) -> float: return minf(deg_to_rad(AUSROLL), AUSROLL_AY / ma
 
 ## Die Masse: Schraeglage folgt der Kurve. frei = ohne Rollgrenze (Drift)
 func masse(dt: float, ziel: float, flott: float, einrad: float, wild: float) -> void:
-	var w := float(art.M) * flott * lerpf(1.0, 0.6, einrad) * lerpf(1.0, 1.4, wild); var q := feder(lage, lage_d, ziel, w, dt); var c := deg_to_rad(float(art.ROLL)) * (1.0 + 0.3 * smoothstep(0.10, 0.35, (absf(lage) - absf(ziel)) * (1.0 if lage * ziel >= 0.0 else 0.0))) * flott * lerpf(1.0, 0.7, einrad) * lerpf(1.0, 2.2, wild)
+	var w := float(art.M) * flott * lerpf(1.0, 0.6, einrad) * lerpf(1.0, 1.4, wild); var q := feder(lage, lage_d, ziel, w, dt)
+	var c := deg_to_rad(float(art.ROLL)) * _zoegert(dt, ziel) * (1.0 + 0.3 * smoothstep(0.10, 0.35, (absf(lage) - absf(ziel)) * (1.0 if lage * ziel >= 0.0 else 0.0))) * flott * lerpf(1.0, 0.7, einrad) * lerpf(1.0, 2.2, wild)
 	var a := deg_to_rad(RUCK) * flott * flott * lerpf(1.0, 2.5, wild) * dt * (float(art.ROLL) / 44.0); var nd := clampf(clampf(q.y, -c, c), lage_d - a, lage_d + a)
 	lage += nd * dt; lage_d = nd
+## 0..1: so viel von der hoechsten Rollrate ist beim Aufrichten gerade erlaubt
+func _zoegert(dt: float, ziel: float) -> float:
+	var rein := _u * lage > 0.0; _auf = 0.0 if rein else _auf + dt
+	if absf(ziel) >= absf(lage) and ziel * lage > 0.0 or rein and halt > AUF_NEU: return 1.0
+	return lerpf(AUF, 1.0, maxf(smoothstep(AUF_T.x, AUF_T.y, _auf), eilig))
 func leib(dt: float, v: float, rmax: float) -> void: var q := feder(koerper, koerper_d, atan(v * anteil * rmax / G) + 0.10 * clampf(druck / STUFE, -1.0, 1.0), W_KOERPER, dt); koerper = q.x; koerper_d = q.y

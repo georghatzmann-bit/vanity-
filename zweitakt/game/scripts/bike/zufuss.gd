@@ -17,6 +17,7 @@ signal aufgestanden(vom_moped: bool)
 const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Zustand := preload("res://scripts/bike/bike_state.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
+const Tanken := preload("res://scripts/bike/tanken.gd")
 const Verwahrt := preload("res://scripts/law/verwahrung.gd")          ## Moped steht bei der Polizei (Game.state.verwahrt)
 const BRINGEN := 15                                       ## ein anderes eigenes Moped aus der Garage herbringen lassen (Euro)
 enum Z {FAHREN, STEIGT_AB, LAUFEN, HIN, AUFRICHTEN, STEIGT_AUF, GESTUERZT}
@@ -32,6 +33,7 @@ var b: RigidBody3D; var r: Node3D; var gang := Gang.new(); var st := Zustand.new
 var zustand := Z.FAHREN; var aktiv := false; var nahe := false; var moped_liegt := false; var abgestellt := false
 var fern := {}                                            ## Fernsteuerung (Tests): {weg: Vector2 (x, z), rennen: bool, springen: bool}
 var halt: Array = []
+var tanken: Node = null                                    ## Zapfsaeule und Kanister (tanken.gd)
 var sperre := ""                                           ## F gehoert gerade der Kontrolle zu Fuss (Text fuer die Taste), police.gd setzt das
 var kontrolle := ""                                        ## Kontrolle auf dem Moped: dieser Text steht bei F (Absteigen), police_fuss.gd setzt das
 var gier := 0.0; var tempo := 0.0
@@ -53,6 +55,7 @@ func _exit_tree() -> void:
 ## Einmal nach dem Anlegen des Mopeds
 func verbinde(moped: RigidBody3D) -> void:
 	b = moped; b.zufuss = self; r = b.rider; Game.fuss = self; _id = str(Game.state.get("current", "")); global_position = b.global_position; _alt = global_position
+	if tanken == null: tanken = Tanken.new(); tanken.z = self; add_child(tanken)
 	if r and not r.abgestiegen.is_connected(_unten): r.abgestiegen.connect(_unten)
 	_staender(false)                                                                       # beim Fahren ist er eingeklappt
 
@@ -73,7 +76,7 @@ func _im_rennen() -> bool:
 ## F gehoert gerade jemand anderem (Laden, Auftrag, Flicken, Kontrolle)
 func _f_vergeben() -> bool:
 	if not b.input_enabled or not halt.is_empty(): return true
-	var u := get_tree().get_first_node_in_group("ui"); if u and (u.has_method("offen") and bool(u.offen()) or str(u.get("zone")) != "" and u.zone_text() != ""): return true
+	var u := get_tree().get_first_node_in_group("ui"); if u and (u.has_method("offen") and bool(u.offen()) or str(u.get("zone")) != "" and u.zone_text() != "" and not tanken.gilt()): return true
 	var v: Variant = b.verschleiss; if is_instance_valid(v) and v.has_method("aktion") and not v.aktion().is_empty(): return true
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary and str(j.current.get("typ", "")) in ["abholen", "liefern"]:
 		var z: Variant = j.current.get("ziel"); if z is Vector2 and Vector2(b.global_position.x, b.global_position.z).distance_to(z) < 6.5: return true
@@ -197,7 +200,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if b == null or not is_instance_valid(b) or Game.in_menu or get_tree().paused or not b.input_enabled or not e.is_pressed() or e.is_echo(): return
 	var u := get_tree().get_first_node_in_group("ui"); if u and (bool(u.offen()) or u.dialog_offen()): return
 	if e.is_action_pressed("interagieren"):
-		if zustand == Z.LAUFEN and nahe and halt.is_empty() and sperre == "": _f_nehmen(); aufsteigen(); get_viewport().set_input_as_handled()
+		if zustand == Z.LAUFEN and nahe and halt.is_empty() and sperre == "":
+			if not tanken.druck(): _f_nehmen(); aufsteigen()
+			get_viewport().set_input_as_handled()
 		elif zustand == Z.FAHREN and _still > .15 and not _f_vergeben() and geht_ab() == "": if absteigen(): _f_nehmen(); get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("reset") and zustand in [Z.LAUFEN, Z.GESTUERZT]: _reset(); get_viewport().set_input_as_handled()
 	elif zustand == Z.LAUFEN and InputMap.has_action(&"springen") and e.is_action_pressed("springen"): if halt.is_empty(): springen(); get_viewport().set_input_as_handled()
@@ -205,7 +210,7 @@ func _unhandled_input(e: InputEvent) -> void:
 var _f_haelt := false; var _f_takt := 0
 func _f_nehmen() -> void: _f_haelt = true; _f_takt = Engine.get_physics_frames()
 func _f_los() -> void: if _f_haelt and Engine.get_physics_frames() > _f_takt + 3 and not Input.is_action_pressed(&"interagieren"): _f_haelt = false
-func f_meins() -> bool: return _f_haelt or aktiv and (nahe or sperre != "") or kontrolle != "" and zustand == Z.FAHREN and is_instance_valid(b) and not b.input_enabled
+func f_meins() -> bool: return _f_haelt or aktiv and (nahe or sperre != "" or tanken.an()) or zustand == Z.FAHREN and _still > .15 and tanken.gilt() or kontrolle != "" and zustand == Z.FAHREN and is_instance_valid(b) and not b.input_enabled
 ## R: liegt das Moped in der Naehe, sofort aufrecht auf die Strasse und drauf. Sonst zu Fuss zurueck ans Moped
 ## Mit Freunden gibt es das nicht: aufstehen, hinlaufen, aufheben, aufsteigen. R hilft dort nur, wenn man feststeckt (an die naechste Strasse)
 func _reset() -> void:
@@ -534,10 +539,12 @@ func hinweis() -> Dictionary:
 	if b == null or not is_instance_valid(b): return {}
 	if zustand == Z.LAUFEN:
 		if sperre != "": return {taste = "interagieren", text = sperre}
+		if tanken.an() or nahe: var ta: Dictionary = tanken.hinweis(); if tanken.an() or not ta.is_empty(): return ta
 		if nahe: return {taste = "interagieren", text = "Auslösen für %d €" % Verwahrt.gebuehr() if Verwahrt.da() else "Aufheben und aufsteigen" if moped_liegt else "Aufsteigen"}
 		return {taste = "reset", text = "Zur Straße" if mit_freunden() else "Zurück zum Moped"} if _fest_t > 2.0 and _gesucht == 0 else {}
 	if kontrolle != "" and zustand == Z.FAHREN: return {taste = "interagieren", text = kontrolle} if geht_ab() == "" else {}
 	if zustand == Z.GESTUERZT and _vom_moped and _lieg_t > .6 and not mit_freunden(): return {taste = "reset", text = "Zurück auf die Straße"}
+	if zustand == Z.FAHREN and _still > .15 and tanken.gilt() and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen und tanken" if tanken.angebot().art == "saeule" else "Absteigen, Kanister einfüllen"}
 	if zustand == Z.FAHREN and _still > 1.4 and int(Game.settings.get("zufuss_gelernt", 0)) < 4 and not _f_vergeben() and geht_ab() == "": return {taste = "interagieren", text = "Absteigen"}
 	return {}
 func _gelernt() -> void: var n := int(Game.settings.get("zufuss_gelernt", 0)); if n < 4: Game.settings["zufuss_gelernt"] = n + 1; Game.save_settings()

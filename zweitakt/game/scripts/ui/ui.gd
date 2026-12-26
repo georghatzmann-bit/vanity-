@@ -192,13 +192,13 @@ func _zone_los() -> void:
 # ------------------------------------------------------------------ Rueckfrage und Schwarzblende
 func frage(titel: String, text: String, knoepfe: Array) -> void:
 	if _dialog: _dialog_weg()
-	_dialog_fokus = get_viewport().gui_get_focus_owner(); _dialog = Control.new(); _dialog.set_anchors_preset(Control.PRESET_FULL_RECT); _dialog.mouse_filter = Control.MOUSE_FILTER_STOP; _oben.add_child(_dialog); var dk := ColorRect.new(); dk.color = Color(.01, .012, .016, .62); dk.set_anchors_preset(Control.PRESET_FULL_RECT); _dialog.add_child(dk)
-	var m := CenterContainer.new(); m.set_anchors_preset(Control.PRESET_FULL_RECT); _dialog.add_child(m); var g := B.Glas.new(36); g.custom_minimum_size.x = 620; m.add_child(g); var v := B.spalte(14); g.add_child(v); v.add_child(Stil.label(titel, "titel2")); if text != "": v.add_child(Stil.label(text, "text", Stil.TEXT2, true))
-	v.add_child(B.luft(8)); var r := B.reihe(12); v.add_child(r); r.add_child(B.fuell()); var erster: Button = null
+	_dialog_fokus = get_viewport().gui_get_focus_owner(); _dialog = Control.new(); _dialog.set_anchors_preset(Control.PRESET_FULL_RECT); _dialog.mouse_filter = Control.MOUSE_FILTER_STOP; _oben.add_child(_dialog); var dk := ColorRect.new(); dk.color = Color(Stil.RUSS, .62); dk.set_anchors_preset(Control.PRESET_FULL_RECT); _dialog.add_child(dk)
+	var m := VBoxContainer.new(); m.alignment = BoxContainer.ALIGNMENT_CENTER; m.set_anchors_preset(Control.PRESET_FULL_RECT); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; _dialog.add_child(m); var g := B.Glas.new(48); m.add_child(g); var ce := CenterContainer.new(); ce.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.add_child(ce); var v := B.spalte(14); v.custom_minimum_size.x = 980; ce.add_child(v); var ti := Stil.label(titel, "titel", null, true); ti.custom_minimum_size.x = 980; v.add_child(ti); if text != "": var te := Stil.label(text, "satz", null, true); te.custom_minimum_size.x = 980; v.add_child(te)
+	v.add_child(B.luft(10)); var r := B.reihe(14); v.add_child(r); var erster: Button = null
 	for k: Array in knoepfe:
-		var b := B.Knopf.new(k[0], k[1]); r.add_child(b); b.pressed.connect(func() -> void: _dialog_weg(); if (k[2] as Callable).is_valid(): k[2].call()); if erster == null: erster = b
+		var b := B.Knopf.new(k[0], k[1]); b.hoehe = 62.0; b.messen(); r.add_child(b); b.pressed.connect(func() -> void: _dialog_weg(); if (k[2] as Callable).is_valid(): k[2].call()); if erster == null: erster = b
 		_dialog.set_meta("letzter", b)
-	Stil.herein(g, Vector2(0, 18)); Stil.ton("ui_auf"); (_dialog.get_meta("letzter") as Button).grab_focus.call_deferred(); _maus()
+	Stil.herein(v, Vector2(-40, 0)); Stil.ton("ui_auf"); (_dialog.get_meta("letzter") as Button).grab_focus.call_deferred(); _maus()
 func _dialog_weg() -> void:
 	if _dialog == null: return
 	_dialog.queue_free(); _dialog = null; if is_instance_valid(_dialog_fokus) and _dialog_fokus.is_visible_in_tree(): _dialog_fokus.grab_focus.call_deferred()

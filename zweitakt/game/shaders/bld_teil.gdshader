@@ -46,7 +46,8 @@ vec4 innen(vec3 d, float s, bool laden, vec2 sz, out float vorhang) {
 }
 void glas(inout vec3 alb, inout vec3 em, inout float ro, inout float sp, inout vec3 nm, vec2 sz, float s, bool laden) {
 	float vo; vec3 d = normalize(vd); vec3 c = innen(d, s, laden, sz, vo).rgb; float pane = h21(floor(vec2(lp.x / max(sz.x, .1) * 2. + 5., s * 97.)));
-	alb = c * mix(laden ? .34 : .20, .62, vo); ro = .035; sp = .95; vec2 w = vec2(sin(lp.y * 3.1 + s * 40.) + .5 * sin(lp.x * 5.3 + lp.y * 2.), sin(lp.x * 3.7 + s * 23.) + .5 * sin(lp.y * 6.1)) * .0035 + (vec2(pane, fract(pane * 7.7)) - .5) * .018; nm = vec3(w * .5 + .5, 1.);
+	alb = c * mix(laden ? .34 : .20, .30, vo);   // Vorhaenge liegen hinter Glas im Halbschatten: tags sind Fenster dunkler als die Wand
+	 ro = .035; sp = .95; vec2 w = vec2(sin(lp.y * 3.1 + s * 40.) + .5 * sin(lp.x * 5.3 + lp.y * 2.), sin(lp.x * 3.7 + s * 23.) + .5 * sin(lp.y * 6.1)) * .0035 + (vec2(pane, fract(pane * 7.7)) - .5) * .018; nm = vec3(w * .5 + .5, 1.);
 	float on = licht_an(s, laden); vec3 wa = warm(h11(s * 5.1)); em = c * wa * on * (laden ? 3.0 : mix(2.4, 1.35, vo)) * licht_kraft(s) + (1. - on) * night * c * vec3(.006, .008, .012);
 	em += (laden ? .05 : .022) * c * (1. - night);
 }

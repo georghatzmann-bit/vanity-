@@ -54,6 +54,8 @@ class Spalte extends Control:
 	func _draw() -> void: Z.balken(self, Rect2(-2, -2, breit + 2, size.y + 4), Stil.RUSS)
 	## rechte Kante auf dieser Hoehe
 	func kante(y: float) -> float: return breit - y * Stil.SCHRAEGE
+	## so breit darf ein Element sein, damit es genau an der Kante endet
+	func bis(c: Control) -> float: var t := c.get_global_transform(); var o := t.origin / maxf(.01, t.get_scale().x); return kante(o.y - get_global_transform().origin.y) - o.x
 
 # ------------------------------------------------------------------ Knoepfe
 ## Gemeinsame Grundlage: weicher Uebergang h (0..1) fuer Fokus/Hover, Maus holt den Fokus (nur EIN Element leuchtet)
@@ -128,17 +130,17 @@ class MenueZeile extends Druck:
 class Listenzeile extends Druck:
 	var titel := "": set = _t
 	var rechts := "": set = _r
-	var marke := ""; var gesperrt := ""; var g := 30; var rand := 20.0; var x_links := 0.0      ## marke: Wort vor dem Wert ("Drin"). x_links: so weit beginnt der Balken links vor der Zeile
+	var marke := ""; var gesperrt := ""; var g := 30; var rand := 20.0; var x_links := 0.0; var spalte: Spalte = null      ## marke: Wort vor dem Wert ("Drin"). x_links: so weit beginnt der Balken links vor der Zeile. spalte: Balken und Wert enden an ihrer schraegen Kante
 	func _init(t := "", re := "", gr := 30) -> void: super(); g = gr; titel = t; rechts = re; size_flags_horizontal = Control.SIZE_EXPAND_FILL; custom_minimum_size = Vector2(260, roundf(gr * 1.6))
 	func _t(t: String) -> void: titel = t; accessibility_name = t; queue_redraw()
 	func _r(t: String) -> void: rechts = t; accessibility_description = t; queue_redraw()
 	func sperre(grund: String) -> void: gesperrt = grund; disabled = grund != ""; focus_mode = Control.FOCUS_NONE if disabled else Control.FOCUS_ALL; queue_redraw()
 	func _draw() -> void:
-		var e := weich(); var an := e > .45; var y := size.y * .5 + g * .345; var fa := Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT); var s := size.y * Stil.SCHRAEGE
-		if e > .003: Z.balken(self, Rect2(-x_links, 0, size.x + x_links, size.y), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
-		var br := Z.schreibe(self, rechts, Vector2(size.x - rand - s, y), Stil.schmal(), g - 2, fa, 2); if br > 0.0: br += 18.0
-		if marke != "": br += Z.schreibe(self, marke, Vector2(size.x - rand - s - br, y), Stil.satz(), g - 5, Color(fa, .72), 2) + 18.0
-		Z.schreibe(self, titel, Vector2(rand if x_links <= 0.0 else 0.0, y), Stil.titel() if an else Stil.liste(), g, fa, 0, size.x - rand * 2.0 - s - br)
+		var e := weich(); var an := e > .45; var y := size.y * .5 + g * .345; var fa := Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT); var s := size.y * Stil.SCHRAEGE; var w := spalte.bis(self) if spalte else size.x
+		if e > .003: Z.balken(self, Rect2(-x_links, 0, w + x_links, size.y), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
+		var br := Z.schreibe(self, rechts, Vector2(w - rand - s, y), Stil.schmal(), g - 2, fa, 2); if br > 0.0: br += 18.0
+		if marke != "": br += Z.schreibe(self, marke, Vector2(w - rand - s - br, y), Stil.satz(), g - 5, Color(fa, .72), 2) + 18.0
+		var f := Stil.titel() if an else Stil.liste(); var platz := w - rand * 2.0 - s - br; Z.schreibe(self, titel, Vector2(rand if x_links <= 0.0 else 0.0, y), f, Z.passend(titel, Stil.titel(), g, platz, 22), fa, 0, platz)          # lange Namen werden kleiner statt abgeschnitten
 
 ## Was man jetzt tun kann: Wort und Taste, gehoert unten rechts hin. Auch mit der Maus zu druecken
 class Tun extends Druck:
@@ -170,6 +172,7 @@ class Zeile extends Druck:
 	var von := 0.0; var bis := 1.0; var schritt := .05; var optionen: Array = []; var form := Callable(); var symbol := ""; var rechts := ""; var gesperrt := ""
 	var _zieht := false; var _lauf := 0.0; var _da := -1.0
 	var mit_ton := false; var stumm := false: set = _s                          ## Lautstaerkeregler: Lautsprecher links vom Regler schaltet stumm
+	var bund := false                                                          ## Schrift beginnt genau an der linken Kante, der Balken 18 davor
 	var flach := false; var _rad_ms := -9999; static var _rolle_ms := -9999
 	var still := false                                                         ## ohne Satz unter dem Namen: den zeigt der Bildschirm an einer Stelle (satz() der Zeile, die gerade dran ist)
 	func satz() -> String: return gesperrt if gesperrt != "" else _satz()
@@ -233,13 +236,13 @@ class Zeile extends Druck:
 		if n != wert: wert = n; geaendert.emit(n)
 	func _schiene() -> Rect2: var f := _feld(); var l := 48.0 if mit_ton else 4.0; return Rect2(f.position.x + l, size.y * .5 - 4, f.size.x - 108 - l, 8)
 	func _draw() -> void:
-		var e := weich(); var an := e > .45; var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 20.0; var vf := Stil.RUSS if an else Stil.TEXT; var vf2 := Color(Stil.RUSS, .72) if an else Stil.TEXT2
-		if e > .003: Z.balken(self, Rect2(Vector2.ZERO, size), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
+		var e := weich(); var an := e > .45; var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 0.0 if bund else 20.0; var vf := Stil.RUSS if an else Stil.TEXT; var vf2 := Color(Stil.RUSS, .72) if an else Stil.TEXT2
+		if e > .003: Z.balken(self, Rect2(-18.0 if bund else 0.0, 0, size.x + (18.0 if bund else 0.0), size.y), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
 		var schiene := Color(Stil.RUSS, .26) if an else Stil.FLAECHE3; var tf := vf if not zu else Color(vf, .45); var ende := size.x - 20.0 - size.y * Stil.SCHRAEGE * .5
 		if still: _male_still(e, an, f, m, zu, schiene, tf, ende, x0); return
 		var hilfe := _satz(); var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 20; var hi := gesperrt if gesperrt != "" else hilfe
-		Z.schreibe(self, titel, Vector2(x0, m - 3 if hi != "" else m + 8), Stil.satz(), 24, tf, 0, bt)
-		if hi != "": Z.schreibe(self, hi, Vector2(x0, m + 22), Stil.satz(), 18, (Stil.ROT if an else Stil.WARNUNG) if gesperrt != "" else vf2, 0, bt)
+		Z.schreibe(self, titel, Vector2(x0, m - 4 if hi != "" else m + 8), Stil.satz(), 25, tf, 0, bt)
+		if hi != "": Z.schreibe(self, hi, Vector2(x0, m + 23), Stil.satz(), 21, (Stil.ROT if an else Stil.WARNUNG) if gesperrt != "" else vf2, 0, bt)
 		match typ:
 			"schalter":
 				var r := Rect2(ende - 58, m - 11, 52, 22); Z.schraege(self, r, schiene); Z.schraege(self, Rect2(lerpf(r.position.x, r.end.x - 24, _da), r.position.y - 3, 24, 28), Color(tf, tf.a * lerpf(.55, 1.0, _da)))
@@ -314,7 +317,7 @@ class Karte extends Druck:
 	func _draw() -> void:
 		var e := weich(); var r := Rect2(Vector2(0, 2.0 * gedr), size - Vector2(0, 2.0 * gedr)); var f := Stil.TEXT3 if zu != "" else (Stil.RUSS if an else Stil.TEXT)
 		draw_rect(r, Stil.PAPIER if an else Stil.FLAECHE2.lerp(Stil.FLAECHE3, e)); if e > .01: draw_rect(Rect2(0, size.y + 6, size.x * e, 6), Stil.PAPIER)
-		Z.schreibe(self, titel, Vector2(24, 52), Stil.titel(), 32, f, 0, size.x - 44)
+		Z.schreibe(self, titel, Vector2(24, 52), Stil.titel(), Z.passend(titel, Stil.titel(), 32, size.x - 40, 22), f, 0, size.x - 40)
 class Karten extends HBoxContainer:
 	signal gewaehlt(wert: Variant)
 	var wert: Variant
@@ -345,12 +348,12 @@ class Lautsprecher extends Control:
 	func _draw() -> void: male(self, size * .5, 24, aus, Stil.WARNUNG if aus else Stil.TEXT)
 class Reiter extends Control:
 	signal gewechselt(i: int)
-	var namen: Array = []; var i := 0; var _x := 0.0; var _b := 0.0; var _r: Array = []; var g := 24; var _maus := -1
+	var namen: Array = []; var i := 0; var _x := 0.0; var _b := 0.0; var _r: Array = []; var g := 24; var _maus := -1; var tasten := true          ## tasten: Kappen links und rechts daneben (sonst stehen sie in der Fusszeile)
 	func _init(n: Array = [], gr := 24) -> void: namen = n; g = gr; custom_minimum_size = Vector2(0, g * 2.1); mouse_filter = Control.MOUSE_FILTER_STOP; mouse_exited.connect(func() -> void: _maus = -1; queue_redraw()); _messen(); set_process(false)
 	func _messen() -> void:
-		_r.clear(); var x := Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 0), 26) + 22.0
+		_r.clear(); var x := Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 0), 26) + 22.0 if tasten else 21.0
 		for n: String in namen: var b := Z.breite(n, Stil.liste(), g); _r.append(Rect2(x, 0, b, custom_minimum_size.y)); x += b + g * 1.83
-		custom_minimum_size.x = x + Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 2), 26) - 14; if i < _r.size() and _b == 0.0: _x = _r[i].position.x; _b = _r[i].size.x
+		custom_minimum_size.x = x + (Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 2), 26) - 14 if tasten else -g * 1.83 + 21.0); if i < _r.size() and _b == 0.0: _x = _r[i].position.x; _b = _r[i].size.x
 		queue_redraw()
 	func setze(n: int, melden := true) -> void:
 		if namen.is_empty(): return
@@ -368,10 +371,12 @@ class Reiter extends Control:
 		if t != _maus: _maus = t; queue_redraw()
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			if t >= 0: setze(t); Stil.ton("ui_klick")
+			elif not tasten: pass
 			elif e.position.x < 40: blaettern(-1)
 			elif e.position.x > custom_minimum_size.x - 40: blaettern(1)
 	func _draw() -> void:
-		var t := Z.taste_name("blaettern"); var m := size.y * .5; var h := roundf(g * 1.62); Z.taste(self, t.get_slice(" ", 0), Vector2(0, m - 13), 26); Z.taste(self, t.get_slice(" ", 2), Vector2(custom_minimum_size.x - Z.kappenbreite(t.get_slice(" ", 2), 26), m - 13), 26)
+		var t := Z.taste_name("blaettern"); var m := size.y * .5; var h := roundf(g * 1.62)
+		if tasten: Z.taste(self, t.get_slice(" ", 0), Vector2(0, m - 13), 26); Z.taste(self, t.get_slice(" ", 2), Vector2(custom_minimum_size.x - Z.kappenbreite(t.get_slice(" ", 2), 26), m - 13), 26)
 		if not _r.is_empty(): var s := h * Stil.SCHRAEGE; Z.schraege(self, Rect2(_x - 17 - s * .5, m - h * .5, _b + 34, h), Stil.PAPIER)
 		for k in _r.size(): Z.schreibe(self, namen[k], Vector2(_r[k].position.x, m + g * .345), Stil.liste(), g, Stil.RUSS if k == i else (Stil.TEXT if k == _maus else Stil.TEXT2))
 
@@ -393,19 +398,19 @@ class Vergleich extends Control:
 	func _init(t := "", gr := 26) -> void: titel = t; g = gr; custom_minimum_size = Vector2(300, gr * 1.25 + 18.0); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; balken = Balken.new(12); add_child(balken); resized.connect(_ordne)
 	func _ordne() -> void: balken.position = Vector2(0, size.y - 14.0); balken.size = Vector2(size.x, 12)
 	## alt, neu: 0..1 fuer den Balken. text_alt "63", text_neu "76 km/h" (oder leer = wie vorher)
-	func setze(alt: float, neu: float, text_alt: String, text_neu := "", sofort := false) -> void: ta = text_alt; tn = text_neu; besser = int(signf(snappedf(neu - alt, .002))); balken.setze(alt, neu, sofort); queue_redraw()
+	func setze(alt: float, neu: float, text_alt: String, text_neu := "", sofort := false) -> void: ta = text_alt; tn = text_neu; besser = int(signf(snappedf(neu - alt, .002))) * (-1 if balken.umgekehrt else 1); balken.setze(alt, neu, sofort); queue_redraw()
 	func _draw() -> void:
 		var y := g * .95; Z.schreibe(self, titel, Vector2(0, y), Stil.satz(), g, Stil.TEXT); var x := size.x
 		if tn != "" and tn != ta: x -= Z.schreibe(self, tn, Vector2(x, y), Stil.schmal(), g, Stil.gewinn() if besser > 0 else (Stil.schlecht() if besser < 0 else Stil.TEXT), 2) + 10.0; x -= Z.schreibe(self, "→", Vector2(x, y), Stil.satz(), g - 2, Stil.TEXT2, 2) + 10.0
 		Z.schreibe(self, ta, Vector2(x, y), Stil.schmal(), g, Stil.TEXT2 if tn != "" and tn != ta else Stil.TEXT, 2)
 
 class Balken extends Control:
-	var alt := 0.0; var neu := 0.0; var _a := 0.0; var _n := 0.0
+	var alt := 0.0; var neu := 0.0; var _a := 0.0; var _n := 0.0; var umgekehrt := false          ## umgekehrt: weniger ist besser (Gewicht)
 	func _init(h := 8.0) -> void: custom_minimum_size = Vector2(80, h); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; set_process(false)
 	func setze(a: float, n: float, sofort := false) -> void: alt = clampf(a, 0, 1); neu = clampf(n, 0, 1); set_process(true); if sofort: _a = alt; _n = neu; queue_redraw()
 	func _process(dt: float) -> void:
 		var k := 1.0 - exp(-minf(dt, .05) * 14.0); _a = lerpf(_a, alt, k); _n = lerpf(_n, neu, k); queue_redraw(); if absf(_a - alt) + absf(_n - neu) < .002: _a = alt; _n = neu; set_process(false)
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Stil.FLAECHE3); var a := size.x * _a; var n := size.x * _n; var k := minf(a, n); if k > .5: draw_rect(Rect2(0, 0, k, size.y), Stil.PAPIER)
-		if n > a + .5: draw_rect(Rect2(a, 0, n - a, size.y), Stil.gewinn())
-		if n < a - .5: draw_rect(Rect2(n, 0, a - n, size.y), Stil.verlust())
+		if n > a + .5: draw_rect(Rect2(a, 0, n - a, size.y), Stil.verlust() if umgekehrt else Stil.gewinn())
+		if n < a - .5: draw_rect(Rect2(n, 0, a - n, size.y), Stil.gewinn() if umgekehrt else Stil.verlust())

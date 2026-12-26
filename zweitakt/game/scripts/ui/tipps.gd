@@ -4,7 +4,7 @@ extends RefCounted
 ##   Danach           nur bei Bedarf: feststecken -> zuruecksetzen, Auftrag angenommen -> Karte, Nachricht da -> Handy, rueckwaerts -> Blick nach hinten ...
 ##   Springen         einmal nach 45 s Fahrt, auch in alten Spielstaenden (neu in 0.2.2)
 ##   Gelerntes        steht in Game.settings.gelernt und kommt nicht wieder. Neues Spiel (neu_start) fragt nur die vier Grundtasten noch einmal ab
-## Steht schon eine andere Taste im Bild (Werkstatt, Flicken, Aufstehen), wartet der Tipp. Einstellung "Tipps" = Aus: gar keine.
+## Steht schon eine andere Taste im Bild (Werkstatt, Flicken, Aufstehen) oder laeuft ein Kunststueck, ist der Tipp weg und kommt danach wieder. Einstellung "Tipps" = Aus: gar keine.
 const Stil := preload("res://scripts/ui/stil.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
@@ -77,7 +77,7 @@ func takt(dt: float, b: Node3D) -> void:
 ## Ganz am Anfang geht "Gas geben" vor, auch wenn man gerade vor einer Werkstatt oder Mission steht
 func gas_zuerst() -> bool: return id == "gas" or _fahrt <= 0.0 and _pause > 0.0 and not _spaeter and not gelernt("gas") and str(Game.settings.get("tipps", "selten")) != "aus"
 ## Steht sonst nichts mit einer Taste im Bild?
-func frei(st: RefCounted) -> bool: return hud._za <= .01 and hud._tat.is_empty() and not st.crashed and (hud.ui == null or hud.ui.zone_text() == "" or not hud.ui.zone_frei())
+func frei(st: RefCounted) -> bool: return not hud.kunst.da() and hud._za <= .01 and hud._tat.is_empty() and not st.crashed and (hud.ui == null or hud.ui.zone_text() == "" or not hud.ui.zone_frei())
 func _halte(k: String, tut: bool, soll: float, dt: float) -> void:
 	if gelernt(k) and k != id: return
 	if tut: _tut[k] = float(_tut.get(k, 0.0)) + dt; if _tut[k] >= soll: _tut[k] = 0.0; _geschafft(k)

@@ -120,6 +120,7 @@ func _setzen(m: Dictionary) -> void:
 		_teile.append([mi, art, float(m.nah), float(m.innen)])
 		if art == "zeiger": _uhr(mi, D)
 	_kollision(s, D, n); _licht(s, D)
+	if n == "3616": add_child((load("res://scripts/world/zapfsaeule.gd") as GDScript).new())          # Pistolen, Schlaeuche und Anzeigen der Esso
 	for id in D.get("spots", {}):
 		var q: Dictionary = D.spots[id]; _spot(id, Vector3(q.x, q.y if q.has("y") else Geo.height(q.x, q.z), q.z), Vector3(q.dx, 0, q.dz))
 	if D.has("sonde"):

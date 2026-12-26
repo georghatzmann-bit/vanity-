@@ -5,7 +5,7 @@ extends Control
 ##   daneben        Strasse und Tempolimit, nur beim Wechsel der Strasse oder wenn man zu schnell ist
 ##   unten rechts   Tempo, Gang, Drehzahl (tacho.gd). Steht man und kann etwas tun, macht es Platz fuer das EINE Wort mit Taste
 ##   am Moped       zu Fuss steht "Aufsteigen" direkt neben dem Moped (fuss_schild.gd)
-##   oben Mitte     Wheelie, Scrape, Stoppie, Drift, Burnout, Sprung: Wort, Meter, Sekunden (bike_state.gd kunst_*). Keine Gradzahl, kein Bogen
+##   oben Mitte     Wheelie, Scrape, Stoppie, Drift, Burnout, Sprung: Wort, Meter, Sekunden (kunst_schild.gd). So lange sind alle Hinweise mit Taste weg
 ##   oben rechts    Polizei, und das Geld nur, wenn es sich aendert
 ##   oben links     Meldungen (meldungen.gd)
 const Stil := preload("res://scripts/ui/stil.gd")
@@ -19,9 +19,10 @@ const Weg := preload("res://scripts/jobs/weg.gd")
 const Orte := preload("res://scripts/ui/orte.gd")
 const Fuss := preload("res://scripts/ui/fuss_schild.gd")
 const Tipps := preload("res://scripts/ui/tipps.gd")
+const Kunst := preload("res://scripts/ui/kunst_schild.gd")
 const RAND := 64.0; const UNTEN := 56.0
 var ui: Node
-var tacho: Control; var mini: Control; var _z := Control.new(); var tipps := Tipps.new(); var _hilfe: Control      ## tipps: Tasten erklaeren, eine nach der anderen (tipps.gd)
+var tacho: Control; var mini: Control; var kunst := Kunst.new(); var _z := Control.new(); var tipps := Tipps.new(); var _hilfe: Control      ## tipps: Tasten erklaeren, eine nach der anderen (tipps.gd)
 var auftrag := {}                          ## letzter Stand aus mission_started/updated
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
@@ -31,19 +32,19 @@ var _aa := 0.0; var _letzt := {}; var _auf_t := 0.0; var _auf_k := ""        ## 
 var _geld := 0.0; var _geld_von := 0.0; var _geld_z := 1.0; var _geld_t := 0.0; var _delta := 0; var _delta_t := 0.0
 var _za := 0.0; var _tu := {}; var _ta := 1.0; var _malt := true               ## _tu = der eine Hinweis mit Taste, _za seine Deckkraft, _ta Deckkraft von Tempo und Gang
 func _init() -> void:
-	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_to_group("hud"); mini = Mini.new(); tacho = Tacho.new(); _z.set_anchors_preset(PRESET_FULL_RECT); _z.mouse_filter = MOUSE_FILTER_IGNORE; _z.draw.connect(_male); add_child(mini); add_child(tacho); add_child(_z); resized.connect(_ordne)
+	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_to_group("hud"); mini = Mini.new(); tacho = Tacho.new(); _z.set_anchors_preset(PRESET_FULL_RECT); _z.mouse_filter = MOUSE_FILTER_IGNORE; _z.draw.connect(_male); add_child(mini); add_child(tacho); add_child(kunst); add_child(_z); resized.connect(_ordne)
 func _ready() -> void:
 	Events.money_changed.connect(_geld_neu); Events.stunt.connect(_stunt)
 	Events.mission_started.connect(func(d: Dictionary) -> void: setze_ziel(Vector2.INF); auftrag = d); Events.mission_updated.connect(func(d: Dictionary) -> void: auftrag = d); Events.mission_ended.connect(func(_d: Dictionary, _o: bool) -> void: auftrag = {}; _weg_t = 0.0)
 	Events.police_seen.connect(func(a: float) -> void: _polizei = a; if a > 0.0: _pol_t = 1.2); Events.wanted_changed.connect(func(n: int) -> void: _stufe = n)
 	Events.crash.connect(func(i: float, _p: Vector3) -> void: if i > 3.0: _sturz = 1.0); Events.respawned.connect(func() -> void: _sturz = 0.0); Events.time_changed.connect(func(h: float) -> void: _stunde = h)
 	Events.bike_config_changed.connect(func() -> void: _def_t = 0.0); tipps.verbinden(self); _ordne()
-	if DisplayServer.get_name() != "headless": Z.vorwaermen(Stil.wort(), 108, "WheliScrapStoDftBunkgHs"); Z.vorwaermen(Stil.liste(), 62, "0123456789,ms €")
+	if DisplayServer.get_name() != "headless": Z.vorwaermen(Stil.liste(), 62, "0123456789,ms €")
 func _geld_neu(v: int, d: int) -> void:
 	if d == 0: _geld = v; _geld_z = 1.0; return
 	_delta = _delta + d if _delta_t > 0.0 else d; _delta_t = 1.9; _geld_t = 2.9 if _geld_t <= 0.0 else maxf(_geld_t, 2.83); _geld_von = _geld; _geld_z = 0.0
 func neu_start(neues_spiel: bool) -> void:
-	_geld = float(Game.state.get("money", 0)); _geld_z = 1.0; _geld_t = 0.0; _delta_t = 0.0; _stufe = 0; _polizei = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); _tr_weg(); _def_seit = {}; _strasse = ""; _str_t = 0.0; tipps.neu_start(neues_spiel)
+	_geld = float(Game.state.get("money", 0)); _geld_z = 1.0; _geld_t = 0.0; _delta_t = 0.0; _stufe = 0; _polizei = 0.0; auftrag = {}; setze_ziel(Vector2.INF); _stunde = float(Game.state.get("hour", 15.0)); kunst.weg(); _def_seit = {}; _strasse = ""; _str_t = 0.0; tipps.neu_start(neues_spiel)
 	var j := get_tree().get_first_node_in_group("jobs"); if j and j.get("current") is Dictionary: auftrag = j.current
 func _ordne() -> void: mini.position = Vector2(0, size.y - Mini.G.y); tacho.position = Vector2(size.x - RAND - Tacho.BREIT, size.y - UNTEN - Tacho.HOCH); _malt = true
 ## Eigenes Ziel (Karte, Handy): Weg, gelber Streifen und der Zielpfeil. Vector2.INF = loeschen
@@ -68,7 +69,7 @@ func _process(dt: float) -> void:
 	if not visible: return
 	dt = minf(dt / maxf(Engine.time_scale, .05), .1); _t += dt; var art := str(Game.settings.get("hud", "voll")); var b: Node3D = Game.player; var da: bool = is_instance_valid(b) and b.is_inside_tree() and b.get("st") != null; var zf := Game.zu_fuss(); var st: RefCounted = b.st if da else null
 	mini.visible = da and art == "voll"; tacho.visible = da and not zf and art != "aus"; _sturz = maxf(0.0, _sturz - dt * .16)
-	_hinweis_takt(dt, st, zf); var fl := Fuss.takt(self, dt); if da: _umgebung(Game.ich(), dt); _trick_takt(dt, st)
+	_hinweis_takt(dt, st, zf); var fl := Fuss.takt(self, dt); if da: _umgebung(Game.ich(), dt); _kunst_takt(dt, st)
 	var soll := float(Game.state.get("money", 0)); _geld_z = minf(1.0, _geld_z + dt / .4); _geld = lerpf(_geld_von, soll, Stil.sanft(_geld_z)) if _geld_z < 1.0 else soll; _geld_t = maxf(0.0, _geld_t - dt); _delta_t = maxf(0.0, _delta_t - dt)
 	_pol_t = maxf(0.0, _pol_t - dt) if _polizei <= 0.0 else 1.2; _aa = move_toward(_aa, 1.0 if not auftrag.is_empty() else 0.0, dt * 7.0); _ziel_a = move_toward(_ziel_a, 1.0 if ziel_ort() != Vector2.INF else 0.0, dt / Stil.MITTEL)
 	if da and art != "aus":
@@ -78,7 +79,7 @@ func _process(dt: float) -> void:
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
 	elif da: tipps.takt(dt, b)
 	if is_instance_valid(_hilfe): _hilfe_takt()
-	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _tr_auf >= 0.0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); var sn := hash([_str_a, _strasse, _limit, zu_schnell(), mini.visible, Stil.kontrast]); if lebt or _malt or sn != _str_n: _malt = lebt; _str_n = sn; _z.queue_redraw()          # meistens ist hier nichts zu malen; der Strassenname steht still und wird nur neu gemalt, wenn er sich aendert
+	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); var sn := hash([_str_a, _strasse, _limit, zu_schnell(), mini.visible, Stil.kontrast]); if lebt or _malt or sn != _str_n: _malt = lebt; _str_n = sn; _z.queue_redraw()          # meistens ist hier nichts zu malen; der Strassenname steht still und wird nur neu gemalt, wenn er sich aendert
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:
 	if ziel != Vector2.INF: return ziel
@@ -129,6 +130,7 @@ static func tempolimit(r: Dictionary, p: Vector2) -> int:
 func _was_geht(st: RefCounted, zf: bool) -> Dictionary:
 	var f: Node3D = Game.fuss if is_instance_valid(Game.fuss) else null
 	if st and st.crashed and _sturz < .85 and not (f and f.zustand != 0): return {text = "Aufstehen", taste = "reset"}
+	if kunst.da() and not (st and st.crashed): return {}          # mitten im Kunststueck erklaert man keine Tasten
 	if not _tat.is_empty() and not (st and st.crashed):
 		var fo := clampf(float(_tat.get("fortschritt", 0.0)), 0.0, 1.0); return {text = str(_tat.get("text", _tat.get("name", "Flicken"))), taste = "interagieren", satz = "Taste halten", fort = fo}
 	var h: Dictionary = f.hinweis() if f else {}; var zt: String = ui.zone_text() if ui else ""; var zone: bool = zt != "" and ui.zone_frei() and (zf or not tipps.gas_zuerst())
@@ -217,53 +219,18 @@ func _defekte() -> void:
 		elif seit < 6.0: b = Z.auf_bild(_z, str(d.name), Vector2(x, y - 10), Stil.satz(), 32, Color(Stil.PAPIER, clampf((6.0 - seit) / .2, 0, 1)), 2); flaechen.append(Rect2(x - b, y - 40, b, 40)); y -= 46.0; n += 1
 
 # ------------------------------------------------------------------ Kunststuecke: Wort, Meter, Sekunden
-const KUNST := {wheelie = "Wheelie", scrape = "Scrape", stoppie = "Stoppie", drift = "Drift", burnout = "Burnout", sprung = "Sprung"}
-const AB_S := 1.0; const AB_M := 5.0        ## erst ab so viel Sekunden oder Metern steht es da
-var _tr := {}; var _tr_auf := -1.0; var _tr_ende := -1.0; var _tr_pop := 9.0; var _tr_k := ""; var _tr_neben := 9.0          ## _tr {wort, m, s, rek, g}, _tr_auf = steht seit (s, -1 = nichts da), _tr_ende = bleibt noch (s), _tr_k = laufendes Kunststueck
-func _tr_weg() -> void: _tr = {}; _tr_auf = -1.0; _tr_ende = -1.0; _tr_k = ""
-func _wort(w: String) -> void: if _tr.get("wort", "") != w or _tr_auf < 0.0: _tr_pop = 0.0
-func _trick_takt(dt: float, st: RefCounted) -> void:
-	_tr_pop += dt; _tr_neben += dt; var k: String = st.kunst if not st.crashed and not Game.zu_fuss() else ""; if _tr_auf >= 0.0: _tr_auf += dt
-	if st.crashed and _tr_auf >= 0.0 and _tr_ende < 0.0: _tr_ende = .15; _tr_k = ""
-	if k != "":
-		if _tr_auf >= 0.0 and _tr_ende < 0.0 or st.kunst_s >= AB_S or st.kunst_m >= AB_M:
-			var w: String = KUNST.get(k, k.capitalize()); _wort(w); if _tr_auf < 0.0: _tr_auf = 0.0
-			_tr = {wort = w, m = st.kunst_m, s = st.kunst_s, rek = false, g = 108}; _tr_ende = -1.0; _tr_k = k
-	elif _tr_k != "":
-		if _tr_neben < .3: _tr.m = st.kunst_m; _tr.s = st.kunst_s          # Salto und Sprung zugleich: das bessere Wort bleibt
-		else: _tr.m = st.kunst_m; _tr.s = st.kunst_s; _tr.rek = st.kunst_rekord; _tr_ende = 2.0 if _tr.rek else 1.2
-		_tr_k = ""
-	if _tr_ende >= 0.0: _tr_ende -= dt; if _tr_ende < 0.0: _tr_weg()
-## Was keine Meter hat: Salto, knapp vorbei, neues Hoechsttempo. Wheelie, Stoppie und so weiter zaehlt schon _trick_takt
+func _kunst_takt(dt: float, st: RefCounted) -> void:
+	kunst.visible = str(Game.settings.get("hud", "voll")) != "aus"; kunst.links_frei = 48.0; if ui and ui.meldungen and ui.meldungen.rechtskante() > 0.0: kunst.links_frei = ui.meldungen.rechtskante() + 40.0
+	kunst.rechts_frei = RAND + 330.0 if _stufe > 0 or _pol_t > 0.0 else RAND + 260.0 if _geld_t > 0.0 else 48.0; kunst.takt(dt, st)
+## Was keine Meter hat: Salto, knapp vorbei, neues Hoechsttempo. Wheelie, Stoppie und so weiter zaehlt schon kunst_schild.gd
 func _stunt(art: String, _p: int, text: String) -> void:
-	if art in ["wheelie", "scrape", "stoppie"] or text.ends_with("Flug") or art == "drift" and text != "Donut" or _tr_k in ["wheelie", "scrape", "stoppie"]: return
-	var w := text.get_slice(" – ", 0).trim_suffix("!"); var rek := false; var g := 84
-	if art == "speed": w = w.get_slice(": ", 1).capitalize().replace("Km/h", "km/h"); rek = true
+	if art in ["wheelie", "scrape", "stoppie"] or text.ends_with("Flug") or art == "drift" and text != "Donut" or kunst.laeuft in ["wheelie", "scrape", "stoppie"]: return
+	var w := text.get_slice(" – ", 0).trim_suffix("!")
+	if art == "speed": w = w.get_slice(": ", 1).capitalize().replace("Km/h", "km/h")
 	elif art == "nearmiss": w = "Haarscharf"
-	elif art in ["backflip", "frontflip", "whip", "air"]: g = 108
-	if w == "": return
-	var sp: bool = _tr_k == "sprung" or _tr.get("wort", "") == "Sprung"; _wort(w); _tr = {wort = w, m = _tr.get("m", 0.0) if sp else 0.0, s = _tr.get("s", 0.0) if sp else 0.0, rek = rek, g = g}; if _tr_auf < 0.0: _tr_auf = 0.0
-	_tr_ende = 2.0 if rek else 1.2; _tr_neben = 0.0; if not sp: _tr_k = ""
+	if w != "": kunst.melde(w, art == "speed")
 func _trick() -> void:
-	var m := size.x * .5
-	if _tr_auf < 0.0 or _tr.is_empty():
-		if _modus_an(): Z.auf_bild(_z, "Wheelie an", Vector2(m, 112), Stil.satz(), 34, Stil.PAPIER, 1)
-		return
-	var a := clampf(_tr_ende / .15, 0, 1) if _tr_ende >= 0.0 else clampf(_tr_auf / .05, 0, 1); var w: String = _tr.wort; var g := Z.passend(w, Stil.wort(), int(_tr.g), size.x - 2.0 * 620.0, 56); if ui and ui.meldungen: m = maxf(m, ui.meldungen.rechtskante() + Z.breite(w, Stil.wort(), g) * .5 + 24.0)
-	var k := 1.0 if Stil.ruhig else lerpf(1.12, 1.0, clampf(_tr_pop / .08, 0, 1)); var y := 138.0
-	_z.draw_set_transform(Vector2(m, y - g * .33), 0.0, Vector2(k, k)); var b := Z.auf_bild(_z, w, Vector2(0, g * .33), Stil.wort(), g, Color(Stil.PAPIER, a), 1); _z.draw_set_transform(Vector2.ZERO)
-	var l: Array[String] = []; if float(_tr.m) >= 1.0: l.append("%d m" % int(_tr.m))
-	if float(_tr.s) >= .1: l.append(Stil.komma(_tr.s, 1) + " s")
-	var unten := y + 12.0
-	if not l.is_empty():
-		var f := Stil.liste(); var luft := 30.0; var b0 := Z.breite(_leer_ziffern(l[0]), f, 62); var b1 := Z.breite(_leer_ziffern(l[1]), f, 62) if l.size() > 1 else 0.0; var ges := b0 + (luft + b1 if l.size() > 1 else 0.0); var x := m - ges * .5; unten = y + 84.0          # Breite nach Stellen, nicht nach Ziffern: so wackelt nichts
-		Z.auf_bild(_z, l[0], Vector2(x, unten), f, 62, Color(Stil.PAPIER, a)); if l.size() > 1: Z.auf_bild(_z, l[1], Vector2(x + b0 + luft, unten), f, 62, Color(Stil.PAPIER, a))
-		b = maxf(b, ges)
-	if _tr.rek and _tr_ende >= 0.0: Z.schild(_z, "Rekord", Vector2(m - 6.0, unten + 28.0), 60.0, Stil.SCHILD, 1, a); unten += 88.0
-	flaechen.append(Rect2(m - b * .5, y - g * .76, b, unten - y + g * .76))
-static func _leer_ziffern(t: String) -> String:
-	var o := ""
-	for c in t: o += "0" if c >= "0" and c <= "9" else c
-	return o
+	if kunst.visible and kunst.da(): flaechen.append(kunst.flaeche())
+	elif _modus_an(): Z.auf_bild(_z, "Wheelie an", Vector2(size.x * .5, 112), Stil.satz(), 34, Stil.PAPIER, 1)
 ## Wheelie-Modus (E Ride, Roller) ist an, das Vorderrad aber noch unten
 func _modus_an() -> bool: return is_instance_valid(Game.player) and Game.player.get("wh_modus") == true and not Game.player.st.crashed and not Game.player.st.wheelie
