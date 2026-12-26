@@ -39,7 +39,7 @@ var _form: CollisionShape3D; var _kaps := CapsuleShape3D.new(); var _pq := Physi
 var _t := 0.0; var _steh := Transform3D(); var _ziel := Transform3D(); var _von := Transform3D(); var _neig := 0.0; var _neig_k := 1.0; var _weg: Array[Vector3] = []; var _ab_platz := Vector3.ZERO
 var _vom_moped := false; var _lieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
 var _krumen: Array[Vector3] = []; var _fest_t := 0.0; var _fest_o := Vector3.ZERO; var _fest_r: Array[float] = []; var _fest_n := 0; var _fest_h := 0.0; var _schild := {}; var _alt := Vector3.ZERO; var _echt := 0.0; var _ruhe_t := 0.0; var _anstoss := 0.0
-static var _winkel := {}; static var _toene := {}
+static var _winkel := {}; const Sfx := preload("res://scripts/audio/sfx.gd")
 
 func _init() -> void:
 	name = "ZuFuss"; process_mode = Node.PROCESS_MODE_PAUSABLE; collision_layer = 0; collision_mask = 1 | 2 | 4 | 8 | 16; floor_snap_length = .32; floor_max_angle = deg_to_rad(50.0); floor_block_on_wall = true; safe_margin = .02; max_slides = 5; platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING; platform_floor_layers = 0; platform_wall_layers = 0
@@ -263,7 +263,10 @@ func _bewege(dt: float, w: Vector2, vmax: float) -> void:
 		if _luft > .12 or _sprung:
 			gang.luft = 0.0
 			if _fall < -8.5: stolpern(velocity * .5)
-			else: _tritt(global_position, clampf(-_fall * .2, .3, 1.0)); _duck = clampf((-_fall - (4.6 if _sprung else 1.5)) * .10, 0.0, .55)
+			else:
+				if _sprung: _ton("fuss_sprung_auf", global_position)
+				else: _tritt(global_position, clampf(-_fall * .2, .3, 1.0))
+				 _duck = clampf((-_fall - (4.6 if _sprung else 1.5)) * .10, 0.0, .55)
 		_luft = 0.0; _fall = 0.0; _sprung = false
 	else: _luft += dt; gang.faellt = _bis_boden() if velocity.y < 0.0 else 9.0
 	if _duck > 0.0: _duck = maxf(0.0, _duck - dt * 1.6); gang.hocke = _duck if _steif <= 0.0 else gang.hocke
@@ -282,7 +285,7 @@ func _satz(dt: float) -> bool:
 	if _feder >= 0.0:
 		_feder -= dt; if _feder >= 0.0: return false
 		_feder = -1.0; _bahn = _hindernis()
-		if _bahn.is_empty(): _sprung = true; _hoch = sqrt(2.0 * FALL * SPRUNG); return false
+		if _bahn.is_empty(): _sprung = true; _hoch = sqrt(2.0 * FALL * SPRUNG); _ton("fuss_sprung_ab", global_position); return false
 		_satz_t = 0.0; gang.flug(_bahn.T); gang.huerde = true; gang.hu_ort = _bahn.rand; gang.hu_vor = _bahn.vor; gang.hu_tief = _bahn.tief
 	if _satz_t < 0.0: return false
 	_satz_t += dt; var s := minf(_satz_t / float(_bahn.T), 1.0); var p: Vector3 = _bahn.von; p += (_bahn.vor as Vector3) * float(_bahn.D) * s; p.y += float(_bahn.a) * s * s + float(_bahn.b) * s
@@ -582,15 +585,11 @@ func _freier_platz(p: Vector3) -> Vector3:
 func _ton(n: String, p: Vector3) -> void: var s := get_tree().get_first_node_in_group("sfx") if is_inside_tree() else null; if s and s.has_method("play"): s.play(n, p)
 func _tritt(p: Vector3, laut: float) -> void:
 	if DisplayServer.get_name() == "headless" or not is_inside_tree(): return
-	var spieler := _sprecher(); spieler.global_position = p; var weich := _untergrund(p) in ["grass", "dirt", "forest", "gravel"]; spieler.stream = _klang(weich, randi() % 4); spieler.volume_db = lerpf(-19.0, -8.0, clampf(laut, 0.0, 1.0)); spieler.pitch_scale = randf_range(.92, 1.08); spieler.play()
+	var spieler := _sprecher(); spieler.global_position = p; spieler.stream = Sfx.stream(str(BODENKLANG.get(_untergrund(p), "schritt_hart"))); spieler.volume_db = lerpf(-13.0, -2.0, clampf(laut, 0.0, 1.0)) + randf_range(-1.5, 1.0); spieler.pitch_scale = randf_range(.92, 1.08); spieler.play()
+	if laut > .55 and randf() < .3: Sfx.go("kleidung", p, -5.0)
+const BODENKLANG := {grass = "schritt_gras", dirt = "schritt_gras", forest = "schritt_gras", gravel = "schritt_kies"}      ## echte Schritte je Untergrund (assets/audio/fx/schritt_*)
 var _sprech: Array[AudioStreamPlayer3D] = []; var _sprech_i := 0
 func _sprecher() -> AudioStreamPlayer3D:
 	if _sprech.is_empty(): for i in 3: var a := AudioStreamPlayer3D.new(); a.top_level = true; a.unit_size = 4.0; a.max_distance = 30.0; a.bus = "FX" if AudioServer.get_bus_index("FX") >= 0 else "Master"; add_child(a); _sprech.append(a)
 	_sprech_i = (_sprech_i + 1) % 3; return _sprech[_sprech_i]
 func _untergrund(p: Vector3) -> String: _rq.from = p + Vector3.UP * .3; _rq.to = p - Vector3.UP * .4; var t := get_world_3d().direct_space_state.intersect_ray(_rq); return str((t.collider as Object).get_meta("surface", "asphalt")) if not t.is_empty() else "asphalt"
-## Schritt aus dem Nichts gerechnet: dumpfer Ballen, darauf Sohle (hart) oder Gras und Kies (weich)
-static func _klang(weich: bool, nr: int) -> AudioStreamWAV:
-	var k := "%s%d" % [weich, nr]; if _toene.has(k): return _toene[k]
-	var rng := RandomNumberGenerator.new(); rng.seed = hash(k); var n := int(22050 * (.17 if weich else .11)); var d := PackedByteArray(); d.resize(n * 2); var t1 := 0.0; var t2 := 0.0
-	for i in n: var t := i / 22050.0; var x := rng.randf_range(-1.0, 1.0); t1 += (x - t1) * (.32 if weich else .22); t2 += (t1 - t2) * .5; var a := sin(TAU * (95.0 - 240.0 * t) * t) * exp(-t * 60.0) * .55; var c := (t2 if not weich else x * .35 + t1) * (exp(-t * 55.0) if not weich else exp(-t * 26.0) * (.5 + .5 * absf(sin(t * 190.0 + nr)))) * .8; d.encode_s16(i * 2, int(clampf((a + c) * minf(t * 900.0, 1.0), -1.0, 1.0) * 24000.0))
-	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = d; _toene[k] = w; return w

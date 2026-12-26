@@ -27,6 +27,7 @@ class Linie:
 	var halt: Array = []                       ## [[Index, "vorfahrt"|"rvl", Knoten], ...] aufsteigend
 	var breite := PackedFloat32Array()         ## halbe Fahrbahnbreite rechts der Linie
 	var vj := PackedFloat32Array()             ## Tempo mit Blaulicht m/s: schmale Gasse, Feldweg, breite Strasse
+	var knapp := PackedByteArray()             ## 1 = Haus oder Zaun dicht neben der Fahrbahn: in der Kurve langsamer, damit er nicht hinausgetragen wird
 	func n() -> int: return p.size()
 	func richtung(i: int) -> Vector2: i = clampi(i, 0, p.size() - 2); return (p[i + 1] - p[i]).normalized()
 	func punkt(s: float) -> Vector2: var i := clampi(int(s), 0, p.size() - 2); return p[i].lerp(p[i + 1], clampf(s - i, 0.0, 1.0))
@@ -200,7 +201,8 @@ func rand(q: Vector2) -> float:
 	for i in range(0, l.size(), 6):
 		var a := Vector2(l[i], l[i + 1]); var d := Vector2(l[i + 2], l[i + 3]); var c := a + d * clampf((q - a).dot(d) * l[i + 4], 0.0, 1.0); var x := c.distance_to(q) - l[i + 5]
 		if x < best: best = x; hin = c
-	if best > 0.0 and best < 2.0 and boden and _ecke(q):
+	if best > 0.0 and best < 2.0 and _ecke(q):
+		if boden == null: return 0.0 if best < 1.0 else best          # Pruefstand ohne gebauten Boden: Ecken wie im Spiel rund
 		var innen := q + (hin - q).normalized() * (best + 0.3)
 		if boden.surface(q.x, q.y) in ["asphalt", "cobble"] and boden.ground_y(q.x, q.y) - boden.ground_y(innen.x, innen.y) < 0.05 + best * 0.06: return 0.0
 	return best
@@ -334,13 +336,14 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 			var alt := p.duplicate()
 			for x in eng: p[x] = (alt[x - 1] + alt[x] * 2.0 + alt[x + 1]) * 0.25
 	# Engstellen: Abstand zur Hauswand halten, in Kurven innen mehr (das Heck laeuft nach innen)
-	var nah := false
+	var nah := false; var knapp := PackedByteArray(); knapp.resize(z)
 	for _r in 3:
 		var schub := PackedVector2Array(); schub.resize(z); var da := false
 		for i in range(2, z - 2):
 			var w := _wand_bei(p[i])
 			if w == Vector2.INF: continue
-			var weg_ := p[i] - w; var dd := weg_.length(); var u := p[i] - p[maxi(0, i - 3)]; var u2 := p[mini(z - 1, i + 3)] - p[i]; var kr := u.angle_to(u2) / 3.0; var innen := signf(u2.cross(w - p[i])) == signf(kr)
+			var weg_ := p[i] - w; var dd := weg_.length(); if dd < 2.0: knapp[i] = 1
+			var u := p[i] - p[maxi(0, i - 3)]; var u2 := p[mini(z - 1, i + 3)] - p[i]; var kr := u.angle_to(u2) / 3.0; var innen := signf(u2.cross(w - p[i])) == signf(kr)
 			var soll := 1.42 + (minf(1.0, absf(kr) * 4.2) if innen else 0.0)
 			if dd < soll and dd > 0.05: schub[i] = weg_ / dd * (soll - dd); da = true
 		if not da: break
@@ -379,7 +382,7 @@ func linie(ids: PackedInt64Array, jagd := false) -> Linie:
 		l.halt.append([maxi(1, am - int(quer_b + 1.5)), art, n[i]])
 	var tj := PackedFloat32Array(); for i in mk - 1: tj.append(jagdtempo(st[i]))
 	var vj := PackedFloat32Array(); vj.resize(z); for i in z: vj[i] = tj[id[i]]
-	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; l.vj = vj; return l
+	l.ids = PackedInt64Array(n); l.p = p; l.v = v; l.k = k; l.id = id; l.breite = br; l.vj = vj; l.knapp = knapp; return l
 
 ## Beim Runden und an Engstellen rutscht die Linie leicht ueber den Bordstein: dorthin zurueck, wo alle vier Raeder Fahrbahn haben
 func _auf_fahrbahn(p: PackedVector2Array, alle: bool) -> void:

@@ -1452,7 +1452,7 @@ func _springen(dt: float, X: Vector3, phi: float, q: float, front: bool, rear: b
 		var hoch := lerpf(SP_H.x, SP_H.y, clampf((float(p.masse) - 85.0) / 63.0, 0.0, 1.0)); var h := lerpf(maxf(hoch * SP_TIPP, SP_KLEIN), hoch, voll) * clampf(1.0 - (absf(phi) - 0.30) * 1.0, 0.55, 1.0)
 		if _wh == 1: h = minf(h, 0.13)
 		_sp_steigt = maxf(_v.y - SP_RAMPE, 0.0); _sp_n = (ground_n + Vector3.UP).normalized(); _sp_v = (_v - ground_n * _v.dot(ground_n)).dot(_sp_n); _sp_h = h; _sp_weg = (wf.s + wr.s) * -0.5 if _wh != 1 else -wr.s
-		_sp = 2; _sp_t = 0.0; _sp_phi = phi; spruenge += 1; huepfer = true; sprung_seit = 0.0; rumble(0.35); _ton("gabel_schlag", -9.0 + 4.0 * voll, 1.25)
+		_sp = 2; _sp_t = 0.0; _sp_phi = phi; spruenge += 1; huepfer = true; sprung_seit = 0.0; rumble(0.35); _ton("sprung_ab", -6.0 + 5.0 * voll, 1.0)
 	else:
 		_sp_t += dt; st.hocke = -1.0
 		var v := _v.dot(_sp_n) - _sp_v; _sp_weg += v * dt                                  # so hoch waeren die Raeder schon, wenn die Federn ganz ausgezogen sind

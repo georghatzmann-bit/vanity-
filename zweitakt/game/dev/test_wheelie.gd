@@ -114,14 +114,14 @@ func t_gas_allein() -> void:
 	for st: String in ["sport", "eco"]: await bau("eride", [], NORMAL, st); var r := await lauf({art = "gas", v0 = 0.0, dauer = 4.0}); ok("E Ride %s: %s" % [st, "hebt weniger als RACE" if st == "sport" else "hebt nicht"], (r.max > 6.0 and r.max < 33.0) if st == "sport" else r.max < 7.0, "%.0f°" % r.max)
 
 ## Mittelstufen: Beta ohne Drossel hebt sichtbar, kippt aber noch nicht. 70er kommt auch im 2. Gang hoch, die Automatik nimmt ihn rechtzeitig
-## Ob Gas allein reicht, sagt nur Zug gegen Gewicht (Motor.GAS_REICHT), nicht die PS: gleicher Motor, anderes Ritzel. Knapp darunter bleibt vorn unten, ohne Huepfen
+## Ob Gas allein reicht, sagt nur Zug gegen Gewicht (Motor.GAS_ALLEIN), nicht die PS: gleicher Motor, anderes Ritzel. Knapp darunter bleibt vorn unten, ohne Huepfen
 func t_grenze() -> void:
 	var Soll: GDScript = load("res://dev/echte_werte.gd")
 	for x: Array in [["sr50", "110 Langhub, 5", ["rit_r15"]], ["sr50", "110 Langhub, Reso", ["rit_r15"]], ["sr50", "90 Membran", ["rit_r15"]], ["beta", "88er Straße", ["bt_rit_13"]],
 			["sr50", "120 Langhub", ["rit_r20"]], ["beta", "77er Rennsatz", ["bt_rit_14"]], ["s51", "110 Langhub, Reso", []], ["schwalbe", "120 Langhub", ["kw_lang"]]]:
 		var t := []; for u: Array in Soll.SOLL[x[0]]: if str(u[0]).begins_with(x[1]): t = u[1] + x[2]
 		var a := 0.0; var z := 0.0; var s := false; for v: float in [0.0, 12.0]: await bau(x[0], t); var r := await lauf({art = "gas", v0 = v, dauer = 4.0}); a = maxf(a, r.max); z = maxf(z, r.lang); s = s or r.sturz
-		var h: float = Dyno.hebt(b.cfg); var soll := h >= Motor.GAS_REICHT
+		var h: float = Dyno.hebt(b.cfg); var soll := h >= Motor.GAS_ALLEIN      # 0.2.2 Teil F: Benziner heben ohne Kupplung erst ab 1,20 (engine.gd), vorher ab 1,0. Dass es darueber geht, prueft gas_allein (Beta voll)
 		ok("%s %s %s: %s" % [x[0], x[1], x[2], "Gas hebt" if soll else "bleibt unten"], not t.is_empty() and not s and (a > 9.0 and z > 0.4 if soll else a < 8.0), "Zug gegen Gewicht %.2f, %.0f°, %.1f s, %.1f PS" % [h, a, z, b.motor.ps_peak])
 
 ## Einstellung "Nur mit Shift": Vollgas laesst vorn unten, Shift geht wie immer
@@ -336,6 +336,9 @@ func t_scrape() -> void:
 			await bau(x[0], teile(x[0], x[1])); await warte(0.4); var r := await ein_scrape(0.25, i + 1); gut += int(r.sc >= 2.0 and r.sturz == ""); wieder += int(r.wieder); z.append("%.1f%s" % [r.sc, "x" if r.sturz != "" else ""])
 		ok("%s %s: kratzt 2 s und kommt heil herunter" % x, gut >= 6, "%d/10 %s" % [gut, " ".join(z)]); ok("%s %s: S holt sie zurueck in den Wheelie" % x, wieder >= 6, "%d/10" % wieder)
 		await bau(x[0], teile(x[0], x[1])); await warte(0.4); var v := await ein_scrape(0.25, 1, false, true); ok("%s %s: nur Vollgas fliegt nach hinten" % x, v.sturz == "ueberschlag" and v.sc < 1.6, "%.1f s gekratzt" % v.sc)
+	var arten := []; var horch := func(k: String, p: int, txt: String) -> void: arten.append([k, p, txt])
+	root.get_node("Events").stunt.connect(horch); await bau("s51", teile("s51", "voll")); await warte(0.4); await ein_scrape(0.25, 2); b.drive = {gas = 0.2}; await warte(2.5); root.get_node("Events").stunt.disconnect(horch)
+	ok("Scrape zaehlt als eigener Trick", arten.any(func(q: Array) -> bool: return q[0] == "scrape" and q[1] > 100 and str(q[2]).begins_with("Scrape ")), str(arten))
 	await bau("s51", teile("s51", "voll"), 1.0); await warte(0.4); var l := await ein_scrape(0.25, 1, false, true); ok("Leicht: Kratzen geht, Ueberschlag nie", l.sturz == "" and l.sc > 3.0, "%.1f s" % l.sc)
 	for bk: String in game.catalog.bikes: await bau(bk, []); await warte(0.4); ok("%s: Heck gemessen" % bk, b.heck.fertig and b.heck.teil != "" and b.heck.th > b.heck._kipp + 0.05 and b.heck.th < 1.7, "%.0f° mit %s" % [deg(b.heck.th), b.heck.teil])
 

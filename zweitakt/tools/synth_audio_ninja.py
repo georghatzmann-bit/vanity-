@@ -1,5 +1,8 @@
 """Klangfamilie "ninja": 125er Einzylinder-VIERTAKTER mit offenem Rohr (Endtopf fehlt). Alles gerechnet, keine Aufnahme im Projekt.
 
+ACHTUNG, seit 0.2.2 NICHT mehr der Satz im Spiel: der kommt aus echten Aufnahmen (synth_audio_ninja_echt.py, 8 statt 7 Drehzahlen). Von hier stammen nur noch der Haeuserhall, die Antwort
+der Haeuser und das Muster des Begrenzers. Ein Aufruf ohne NINJA_GERECHNET=1 schreibt darum nichts.
+
 Weg eines Schlags: Gasrechnung (synth_audio_ninja.c: Zylinder, Ventile, Rohr mit Kat-Einsatz) -> Schalldruck an der Muendung -> Knack am Ventil und
 Strahlrauschen -> Klingeln von Rohr und Verkleidung (gedaempfte Eigentoene) -> Klangfarbe. Eigentoene, Klangfarbe und Rauschanteile sind Zahlen,
 die gegen das Klangbild echter Fahrten abgestimmt wurden (KL). Ein Schlag je zwei Umdrehungen: alle Schleifen haben gerade Umdrehungszahlen.
@@ -196,6 +199,7 @@ def knall():
     w("ninja_anlasser", anlasser() * .72); w("ninja_ab", abstellen() * .72)
 
 if __name__ == "__main__":
+    if os.environ.get("NINJA_GERECHNET") != "1": sys.exit("Der gerechnete Satz ist abgeloest, siehe synth_audio_ninja_echt.py. Trotzdem schreiben: NINJA_GERECHNET=1 (N in ninja_audio.gd wieder auf 7)")
     A = sys.argv[1:] or ["motor", "knall"]
     if A[0] == "vor":                                                                            # nur rechnen, in Haeppchen: vor <von> <bis>
         import time

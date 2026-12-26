@@ -151,7 +151,7 @@ func _zu(w: Wagen, ro: Dictionary, vor: int, anhang := PackedInt64Array()) -> vo
 	if ro.ganz: kurz.append_array(anhang)
 	var l := nz.linie(kurz, true); if ro.ganz and vor > 0: l = Netz.stutze(l, vor)
 	if l.n() < 4: ro.lin = w.linie; return
-	w.neue_linie(l); ro.lin = w.linie
+	ro.lin = w.linie if w.neue_linie(l) else null
 
 # ---------------------------------------------------------------- Abschneiden und Sperren
 func _vorn(w: Wagen, b: Node3D, ro: Dictionary) -> bool:
@@ -232,8 +232,10 @@ func _sperrplatz(w: Wagen, ro: Dictionary) -> Dictionary:
 			while phi > 0.15 and 4.68 * sin(phi) + 1.88 * cos(phi) > P: phi -= 0.06
 			var seite := 1.0 if (int(q.x) + int(q.y)) % 2 == 0 else -1.0; var P2 := 4.68 * sin(phi) + 1.88 * cos(phi); var mitte := 0.0
 			var wand: float = frei[0] if seite > 0.0 else frei[1]                                          # auf dieser Seite steht er dicht am Rand, gegenueber ist die Luecke
-			mitte = seite * (minf(wand - 0.3, ho + 0.9) - P2 * 0.5); var ort := q + nn * mitte; var g := P2 / F - absf(F - P2 - lu) * 0.08 - naechst * 0.004
-			if g > bw: bw = g; best = {ort = ort, h = r.rotated(phi * seite), ids = ids.slice(1, i + 4), luecke = F - P2}
+			var rad := w.RADSTAND * 0.5 * sin(phi) + (w.SPUR + 0.06) * cos(phi) + 0.12; if rad > ho: continue          # auch quer stehen alle Raeder auf der Fahrbahn, nur Schnauze und Heck ragen darueber
+			var m0 := minf(minf(wand - 0.3, ho + 0.9) - P2 * 0.5, ho - rad); mitte = seite * m0; var ort := q + nn * mitte; var g := P2 / F - absf(F - P2 - lu) * 0.08 - naechst * 0.004
+			var lue := (F - wand) + m0 - P2 * 0.5; if lue < 1.9: continue                        # auf der offenen Seite kommt ein Lenker noch durch
+			if g > bw: bw = g; best = {ort = ort, h = r.rotated(phi * seite), ids = ids.slice(1, i + 4), luecke = lue}
 		s += l
 	if best.is_empty(): return {}
 	pol._umfeld(w, best.ort)

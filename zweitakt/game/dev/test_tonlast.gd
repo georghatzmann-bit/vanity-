@@ -69,5 +69,6 @@ func _motor() -> void:
 	var b: Node3D = g.player; if b.audio == null: b.audio = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(b.audio); b.audio.set_meta("sofort", true); b.audio.setup(str(b.cfg.bike), b.cfg)
 ## Streife hinter das Moped stellen und losjagen
 func _hole(po: Node) -> void:
+	if po.wagen.is_empty(): return                                                       # seit 0.2.2 ist nicht immer eine Streife da
 	var b: Node3D = g.player; for i in po.wagen.size(): po._aufsetzen(po.wagen[i], Vector2(b.global_position.x + 25.0 * (i + 1), b.global_position.z + 10.0))
 	po._erster = po.wagen[0]; po.akte.assign([{id = "tempo", text = "zu schnell", schwere = 3, wert = 40.0, limit = 50.0, kmh = 93.0}]); po._grund = po.grund(); po._verfolgen()

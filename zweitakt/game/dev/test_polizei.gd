@@ -124,9 +124,11 @@ func t_streife() -> void:
 		for k in 2:
 			var w: Node = pol.wagen[k]; var d: float = w.p.distance_to(alt[k]); weg[k] += d; alt[k] = w.p; if w.parken: park[k] += 1.0 / 60
 			if d > 1.0: sprung = maxf(sprung, d)
+			if a.has("genau") and k == 0 and i % 300 == 0: print("   S%d t %.0f %s v %.1f wunsch %.1f auftrag %s s %.0f/%d luft %.1f hind %s fest %.1f wend %d rueck %.1f steht %.1f fern %s vorrat %d" % [k, i / 60.0, w.mitte().round(), w.v, w._wunsch, w.get_meta("auftrag"), w.s, w.linie.n() if w.linie else 0, w.luft, w.hindernis, w.fest, w.wendet, w.rueck, w.steht_bis, w.fern, w.get_meta("vorrat").size()])
 			if w.wendet != 0: gew[k] = i
 			if i % 6 == 0 and w.linie and w.wendet == 0:
 				zu_schnell = maxf(zu_schnell, (w.v - w.linie.v[int(w.s)]) * 3.6); aq = maxf(aq, absf(w.aq)); ab = minf(ab, w.a); fest = maxf(fest, w.fest)
+				if a.has("genau") and absf(w.aq) > 3.2: print("   QUER S%d %s v %.1f wunsch %.1f aq %.1f k %.2f/%.2f versatz %.2f s %.1f/%d lenk %.2f gier %.2f" % [k, w.mitte().snapped(Vector2(0.1, 0.1)), w.v, w._wunsch, w.aq, w.linie.k[int(w.s)], w.linie.k[mini(int(w.s) + 3, w.linie.n() - 1)], w.versatz, w.s, w.linie.n(), w.lenk, w.gier])
 				var r: Dictionary = geo.road_near(w.mitte(), 12.0, func(q): return not q.k in ["footway", "path", "steps", "track"]); var x: float = 9.0 if r.is_empty() else r.dist + 0.93 - float(geo.map.roads[r.road].w) * .5
 				if x > raus and not w.parken and w._halt_s < 0 and i - gew[k] > 300: raus = x; if x > 2.2 and a.has("genau"): print("     raus %.2f ort %s linie %s versatz %.2f v %.1f ids %s" % [x, w.mitte().round(), w.linie.p[int(w.s)].round(), w.versatz, w.v, Array(w.linie.ids.slice(maxi(0, w.linie.id[int(w.s)] - 2), w.linie.id[int(w.s)] + 4)).map(func(q): return geo.node_pos(q).round())]); wo = str(w.mitte().round())
 			if i % 30 == 0: spur[k].append(w.mitte())
@@ -378,7 +380,12 @@ func t_sperre() -> void:
 		for q: int in J.d.an: var dd: float = geo.node_pos(q).distance_to(geo.node_pos(kn)); if dd < bd and pol.netz._a_j.has_point(q): bd = dd; kk = q
 		for k: RefCounted in J.d.an.get(kk, []):
 			var x: Dictionary = J._sperrplatz(w, {k = k, n = kk, ort = geo.node_pos(kk), ri = -J.d.ab_richtung(k, kk)}); if x.is_empty(): continue
-			n += 1; schmal = minf(schmal, x.luecke); breit = maxf(breit, x.luecke); w.setze(pol.netz.linie(PackedInt64Array([k.ids[0], k.ids[1]]), true), 0.0); if w.quer_an(x.ort, x.h): for i in 200: w._quer_takt(1.0 / 60.0); if w.steht_quer: break
+			n += 1; schmal = minf(schmal, x.luecke); breit = maxf(breit, x.luecke); var ids: PackedInt64Array = k.ids.duplicate(); if ids[0] != kk: ids.reverse()
+			var li: RefCounted = pol.netz.linie(ids, true); w.setze(li, maxf(0.0, auf(li, x.ort) - 8.0)); w.v = 6.0          # wie im Spiel (police_jagd.gd): erst 5 bis 13 m davor. Seit 0.2.2 muss die ganze Rutschbahn auf der Fahrbahn liegen, von der Kreuzung aus quer ueber die Kurve geht es nicht mehr
+			if w.quer_an(x.ort, x.h):
+				for i in 200:
+					w._quer_takt(1.0 / 60.0)
+					if w.steht_quer: break
 			if w.steht_quer: quer += 1
 			w.loesen(); await physics_frame
 	pruefe("Sperrplaetze gefunden", n >= 6, "%d" % n); pruefe("Luecke fuer einen Lenker (0,75 m) mit Luft", schmal >= 1.9, "schmalste %.2f m, breiteste %.2f m" % [schmal, breit]); pruefe("Wagen rutscht quer hinein", quer >= n - 1, "%d von %d" % [quer, n])
@@ -395,20 +402,32 @@ func t_davor() -> void:
 		var rel: Vector2 = w.mitte() - Vector2(puppe.global_position.x, puppe.global_position.z); puppe.ziel = clampf(w.v + (rel.length() - 8.0) * 0.5, 0.0, 13.0) if rel.length() < 22.0 and rel.dot(w.h) > 0.0 else 13.0
 		if a.has("laut") and int(t * 60) % 30 == 0: print("   %.1f s ueber %d v %.1f moped %.1f abstand %.1f %s wunsch %.1f ue_v %.1f luft %.1f k %.3f rest %.0f wendet %d" % [t, w.ueber, w.v, puppe.v, rel.length(), w.get_meta("rolle", ""), w._wunsch, w._ue_v, w.luft, w.linie.k[int(w.s) + 4], w.rest(), w.wendet])
 	pruefe("vor ihm: bleibt davor und bremst aus", drei, "nach %.0f s" % t); pruefe("steht und wird kontrolliert", pol.phase == 4, "Phase %d, Moped %.1f m/s" % [pol.phase, puppe.v]); pruefe("ohne Beruehrung", nah > 0.45, "%.2f m" % nah)
+## Seit 0.2.2 faehrt auch das Kraftrad nicht mehr ueber Fusswege und Pfade (Vorgabe: hoechstens befahrbare, wirklich breite Wege ohne Hindernis).
+## Frueher verlangte diese Pruefung die Fahrt auf dem Fussweg; jetzt folgt es auf befestigten Feldwegen ab 2,5 m, und Fusswege duerfen gar nicht im Netz sein.
 func t_kraftrad() -> void:
-	await neu("hart"); var t0 := Time.get_ticks_msec(); load("res://scripts/life/police_netz.gd").new(true); print("  zweites Wegenetz bauen: ", Time.get_ticks_msec() - t0, " ms"); var n := 0; var dran := 0; var weg := []
+	await neu("hart"); var fuss := 0; var t0 := Time.get_ticks_msec(); load("res://scripts/life/police_netz.gd").new(true); print("  zweites Wegenetz bauen: ", Time.get_ticks_msec() - t0, " ms"); var n := 0; var dran := 0; var weg := []
 	for r: Dictionary in geo.map.roads:
-		if not str(r.k) in ["path", "footway"] or r.p.size() < 4 or n >= 5: continue
+		if str(r.k) in ["path", "footway", "steps", "cycleway"]:
+			for i in r.p.size() - 1:
+				if int(pol.netz_krad._kante.get((int(r.p[i]) << 24) | int(r.p[i + 1]), -1)) >= 0 and str(geo.map.roads[int(pol.netz_krad._kante[(int(r.p[i]) << 24) | int(r.p[i + 1])])].k) == str(r.k): fuss += 1
+		if str(r.k) != "track" or not pol.netz_krad.befahrbar(r, true) or r.p.size() < 4 or n >= 5 or pol.netz_krad._a_j.is_point_disabled(int(r.p[0])): continue
 		var ids := PackedInt64Array(); for x in r.p: ids.append(int(x))
 		var lang := 0.0; for i in ids.size() - 1: lang += geo.node_pos(ids[i]).distance_to(geo.node_pos(ids[i + 1]))
 		if lang < 140.0 or absf(geo.node_pos(ids[0]).x) > 900.0 or absf(geo.node_pos(ids[0]).y - 500.0) > 900.0: continue
 		var l: RefCounted = pol.netz_krad.linie(ids, true); if l.n() < 130: continue
 		n += 1; await neu("hart"); _illegal(); l = pol.netz_krad.linie(ids, true); puppe.linie = l; puppe.s = 34.0; puppe.v = 6.5; puppe.ziel = 6.5; puppe.quer = 0.0
 		pol._ruhe = 0.0; pol._anhalten(pol.wagen[0]); pol.stufe = 4; pol._neu(pol.Ph.VERFOLGUNG); pol._verstaerkung(); var k: Node = null
+		for z: Dictionary in pol.dienst._kommt: z.t = 0.0          # seit 0.2.2 kommt Verstaerkung erst nach 15 bis 40 s an (police_dienst.gd). Hier zaehlt nur, wie das Kraftrad faehrt
+		pol.dienst.anfahrt(0.1)
 		for w: Node in pol.wagen: if w.krad: k = w
 		if k == null: pruefe("Kraftrad rueckt aus", false); return
-		k.setze(l, 6.0); k.fern = false; k.collision_layer = 8; k.v = 6.0; pol._erster = k; await warte(12.0); var d: float = k.mitte().distance_to(Vector2(puppe.global_position.x, puppe.global_position.z)); weg.append(roundi(d)); if d < 45.0: dran += 1
-	pruefe("Kraftrad folgt auf dem Fussweg", n >= 3 and dran >= n - 1, "%d von %d, Abstaende %s m" % [dran, n, weg])
+		k.setze(l, 6.0); k.fern = false; k.collision_layer = 8; k.v = 6.0; pol._erster = k
+		if a.has("genau"): print("   K gesetzt ", k.mitte().round(), " versetzt ", k.get_meta("versetzt", 0)); await warte(0.1); print("   K 0,1 s ", k.mitte().round(), " fern ", k.fern, " versetzt ", k.get_meta("versetzt", 0), " netz krad ", k.netz == pol.netz_krad)
+		for _x in 12:
+			await warte(1.0)
+			if a.has("genau"): print("   K %s v %.1f wunsch %.1f rolle %s s %.0f/%d wend %d fest %.1f klemm %.1f daneben %.2f phase %d moped %s" % [k.mitte().round(), k.v, k._wunsch, k.get_meta("rolle", ""), k.s, k.linie.n() if k.linie else 0, k.wendet, k.fest, k._klemm_t, k._daneben(k.p, k.h), pol.phase, Vector2(puppe.global_position.x, puppe.global_position.z).round()])
+		var d: float = k.mitte().distance_to(Vector2(puppe.global_position.x, puppe.global_position.z)); weg.append(roundi(d)); if d < 45.0: dran += 1
+	pruefe("Kraftrad folgt auf dem Feldweg", n >= 3 and dran >= n - 1, "%d von %d, Abstaende %s m" % [dran, n, weg]); pruefe("keine Fusswege im Netz des Kraftrads", fuss == 0, "%d Stuecke" % fuss)
 
 ## Zwei Rechner, ein Netz: Beide zeigen dieselben Wagen, und wer erwischt wird, bekommt fuer die Verfolgung die Leitung
 class Netzkabel:
@@ -435,7 +454,11 @@ func t_teilen() -> void:
 	pruefe("Gast bekommt die Leitung", pol.teilen.leitung == 2 and p2.teilen.leitung == 2 and p2.phase == 1, "Leitung %d/%d, Phase %d" % [pol.teilen.leitung, p2.teilen.leitung, p2.phase]); await warte(4.0); pruefe("Gastgeber zeigt mit", pol.wagen[0].sonder and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0, "%.1f m" % pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()))
 	p2._ende(); await warte(1.0); pruefe("danach wieder der Gastgeber", pol.teilen.leitung == 1 and p2.teilen.leitung == 1 and not pol.wagen[0].sonder); await warte(5.0); pruefe("Wagen faehrt beim Gastgeber weiter", pol.wagen[0].linie != null and pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte()) < 7.0)
 	# Dem Gejagten bricht das Internet weg: Die Streifen duerfen bei niemandem stehen bleiben
-	var jage := func() -> void: w = p2.wagen[0]; puppe.setze(w.mitte() + w.h * 14.0, w.h, 9.0); await warte(1.0); p2.melden("rot", "Rot", 3); await warte(0.2); p2.teilen._will_t = 0.0; p2._anhalten(p2.wagen[0]); await warte(1.0); p2._neu(p2.Ph.VERFOLGUNG); p2.jagd.beginn()
+	# Ohne Linie bewegt sich die Puppe nicht. Seit 0.2.2 fahren die Streifen andere Runden, hier war sie dadurch laenger als 2,2 s ausser Sicht (Phase Suche). Geprueft wird aber die Leitung, darum faehrt sie jetzt auf der Strasse vor dem Wagen her.
+	var jage := func() -> void:
+		w = p2.wagen[0]; puppe.setze(w.mitte() + w.h * 14.0, w.h, 9.0); var li: RefCounted = pol.wagen[0].linie
+		if li and li.n() > int(pol.wagen[0].s) + 90: puppe.linie = li; puppe.s = pol.wagen[0].s + 16.0; puppe.v = 9.0; puppe.ziel = 9.0; puppe.quer = 0.0
+		await warte(1.0); p2.melden("rot", "Rot", 3); await warte(0.2); p2.teilen._will_t = 0.0; p2._anhalten(p2.wagen[0]); await warte(1.0); p2._neu(p2.Ph.VERFOLGUNG); p2.jagd.beginn()
 	var stand := func() -> String: return "Leitung %d/%d, Phase %d, Wagen %.1f m auseinander" % [pol.teilen.leitung, p2.teilen.leitung, p2.phase, pol.wagen[0].mitte().distance_to(p2.wagen[0].mitte())]
 	await jage.call(); var los: bool = pol.teilen.leitung == 2 and p2.teilen.leitung == 2; k1.ab = true; await warte(3.0); var allein: bool = pol.teilen.leitung == 1 and p2.phase == p2.Ph.VERFOLGUNG; var s1: String = stand.call(); k1.ab = false; await warte(1.5)
 	pruefe("Gejagter 3 s ohne Internet: Gastgeber lenkt, danach geht die Jagd weiter", los and allein and pol.teilen.leitung == 2 and p2.teilen.leitung == 2 and p2.phase == p2.Ph.VERFOLGUNG, s1 + ", danach " + stand.call())

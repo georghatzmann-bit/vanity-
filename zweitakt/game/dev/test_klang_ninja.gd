@@ -1,6 +1,6 @@
 extends SceneTree
 ## Klangtest der Ninja 125 ohne Bild. Ohne Angaben: Pruefung (Dateien, Naht, Lautstaerke gegen die Beta, Wegdruecken, Aufraeumen).
-##   godot --headless --path game --audio-driver Dummy --script res://dev/test_klang_ninja.gd -- [--fall=probe|fahrt|stufe] [--bike=ninja|beta|...] [--n=7000] [--last=1] [--gang=3] [--abstand=100] [--motor=.5] [--fremd] [--kurve=datei.json] [--out=/tmp/x.f32]
+##   godot --headless --path game --audio-driver Dummy --script res://dev/test_klang_ninja.gd -- [--fall=probe|echt|fahrt|stufe|zug] [--bike=ninja|beta|...] [--n=7000] [--last=1] [--gang=3] [--abstand=100] [--motor=.5] [--fremd] [--kurve=datei.json] [--out=/tmp/x.f32]
 ## Auf einem vollen Rechner ruckelt die Tonhoehe. Gleichmaessig: xvfb-run godot --rendering-driver opengl3 --resolution 64x64 --write-movie x.png --fixed-fps 60 ... -- --film ...
 ## Laeuft auch, solange die Ninja noch nicht im Katalog steht (dann haengt ninja_audio.gd direkt am Pruefmoped).
 const BState := preload("res://scripts/bike/bike_state.gd")
@@ -9,6 +9,9 @@ const T := preload("res://scripts/audio/ninja_table.gd")
 class Fake extends Node3D:
 	var remote := false
 	var st: RefCounted
+## [s, Drehzahl, Last, Gas, Gang, 1 = von der vorigen Zeile hierher ziehen (0 = Sprung), m/s]
+const ECHT := [[0, 1500, .03, 0, 0, 1, 0], [2.6, 1500, 1, 1, 0, 1, 0], [2.95, 5400, 0, 0, 0, 1, 0], [3.9, 1550, .03, 0, 0, 1, 0], [4.3, 1500, 1, 1, 0, 1, 0], [4.8, 8600, 0, 0, 0, 1, 0], [6.1, 1550, .03, 0, 0, 1, 0], [6.6, 1500, .6, .5, 1, 1, 0], [6.9, 4200, .7, .7, 1, 1, .5], [7.6, 4800, 1, 1, 1, 1, 3], [8.8, 10900, 0, 0, 1, 1, 9],
+	[8.92, 7400, 1, 1, 2, 0, 9], [10.6, 10900, 0, 0, 2, 1, 14], [10.72, 8400, 1, 1, 3, 0, 14], [12.9, 10900, 0, 0, 3, 1, 18], [13.02, 9100, 1, 1, 4, 0, 18], [15.2, 10600, 0, 0, 4, 1, 22], [18.6, 4300, 0, 0, 4, 1, 8], [19.4, 1600, .03, 0, 0, 1, 0], [21.5, 1500, .03, 0, 0, 1, 0]]
 var a := {}; var _kurve: Array = []; var fehler := 0; var game: Node; var cam: Camera3D; var cap: AudioEffectCapture
 func _initialize() -> void: _run.call_deferred()
 func ok(gut: bool, was: String) -> void: print(("ok      " if gut else "FEHLER  ") + was); if not gut: fehler += 1
@@ -19,6 +22,10 @@ func plan(fall: String, t: float, oben: float, leer: float) -> Array:
 		var i := 0; while i < _kurve.size() - 2 and t >= float(_kurve[i + 1][0]): i += 1
 		var p: Array = _kurve[i]; var n: Array = _kurve[i + 1]; return [lerpf(p[1], n[1], clampf((t - float(p[0])) / maxf(.001, float(n[0]) - float(p[0])), 0.0, 1.0)), p[2], p[3], int(p[4]), false, true, 14.0]
 	match fall:
+		"echt":                                                                                  # Hoerprobe 21 s: Leerlauf, Gasstoesse, anfahren, vier Gaenge, Gas weg mit Schuessen, auskuppeln
+			var w: Array = ECHT[0]; for i in ECHT.size() - 1: if t >= float(ECHT[i][0]): w = ECHT[i]; var n: Array = ECHT[i + 1]; w = [w[0], lerpf(w[1], n[1] if n[5] == 1 else w[1], pow(clampf((t - float(w[0])) / (float(n[0]) - float(w[0])), 0.0, 1.0), .85)), w[2], w[3], w[4], w[5], w[6]]
+			return [w[1], w[2], w[3], int(w[4]), false, true, w[6]]
+		"zug": return [lerpf(leer, oben, clampf(t / 8.0, 0.0, 1.0)) if t < 8.0 else lerpf(oben, leer, clampf((t - 8.0) / 6.0, 0.0, 1.0)), 1.0 if t < 8.0 else 0.0, 1.0 if t < 8.0 else 0.0, 4, false, true, 14.0]      # langsam hoch unter Last, dann ohne Gas hinunter: hier hoert man Stufen und Uebergaenge
 		"stufe": return [float(a.get("n", 7000)), float(a.get("last", 1)), float(a.get("last", 1)), int(a.get("gang", 3)), false, true, 14.0]
 		"fahrt":                                                                                 # 3 s Leerlauf, 4 Gaenge voll, 4 s rollen, 3 s Schub
 			if t < 3.0: return [leer, .03, 0.0, 0, false, true, 0.0]
@@ -105,7 +112,7 @@ func _run() -> void:
 	if a.has("kurve"): _kurve = JSON.parse_string(FileAccess.get_file_as_string(str(a.kurve)))
 	if a.has("fall"):
 		var fall := str(a.fall); var teile := {}; for p in str(a.get("teile", "")).split(",", false): teile[game.part(p).slot] = p
-		var r := await fahren(bike, fall, float(a.get("dur", {probe = 15.0, fahrt = 20.0, stufe = 3.0}.get(fall, 15.0))), oben, leer, teile); print("%s %s: Spitze %.1f dBFS, %.1f LUFS, lauteste 3 s %.1f, Schuesse %d, %.3f ms je Bild, %d Bilder, verworfen %d" % [bike, fall, r.spitze, r.lufs, r.kurz, r.schuss, r.kost, r.bilder, r.weg])
+		var r := await fahren(bike, fall, float(a.get("dur", {probe = 15.0, echt = 21.0, zug = 14.0, fahrt = 20.0, stufe = 3.0}.get(fall, 15.0))), oben, leer, teile); print("%s %s: Spitze %.1f dBFS, %.1f LUFS, lauteste 3 s %.1f, Schuesse %d, %.3f ms je Bild, %d Bilder, verworfen %d" % [bike, fall, r.spitze, r.lufs, r.kurz, r.schuss, r.kost, r.bilder, r.weg])
 		if a.has("out"): var f := FileAccess.open(str(a.out), FileAccess.WRITE); f.store_buffer(r.roh); f.close()
 		quit(); return
 	var druck := [0.0]; var ub := AudioServer.get_bus_index("Umgebung"); var regler := AudioServer.get_bus_volume_db(ub)

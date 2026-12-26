@@ -1,34 +1,15 @@
 extends Node3D
 ## KLANG DER E RIDE. engine_audio.gd legt es statt der Zweitakt-Saetze an und ruft takt() je Bild. Im Stand still, beim Einschalten ein kurzer Ton.
-## Eigene Klangtabelle: vier Schleifen (je 1 s, werden beim ersten Mal im Hintergrund gerechnet, keine Dateien), Tonhoehe laeuft mit der Drehzahl mit.
-##   surren  Motorwicklung und Drehmomentpuls · kette  Kettensingen, rund 400 Hz bei 50 km/h · regler  feiner hoher Ton der Steuerung unter Last · schub  Vorspannen bei gehaltenem Umschalt
+## Vier Schleifen aus echten Aufnahmen (Radnabenmotor eines Elektrorollers und eine Kette, assets/audio/fx/e_*.wav), Tonhoehe laeuft mit der Drehzahl mit.
+##   surren  Motor · kette  Kettenlauf · regler  feines Singen der Steuerung unter Last · schub  Vorspannen bei gehaltenem Umschalt
 const Sfx := preload("res://scripts/audio/sfx.gd")
-const RATE := 22050
-## je Schleife: [Teiltoene [Hz, Staerke], Rauschen 0..1, Rauschband Hz]. Alle Frequenzen ganzzahlig, damit die Schleife nahtlos ist
-const TABELLE := {
-	surren = [[[66, .22], [132, .10], [330, .42], [660, .20], [990, .16], [1980, .07], [2310, .04]], .05, 900],
-	kette = [[[400, .34], [401, .18], [397, .14], [800, .20], [803, .09], [1200, .10], [1600, .05]], .22, 1500],
-	regler = [[[6800, .22], [6806, .12], [7400, .05]], .0, 0],
-	schub = [[[220, .20], [440, .30], [446, .16], [880, .20], [1320, .12]], .04, 1200]}
+const NAMEN := ["surren", "kette", "regler", "schub"]
+const VOLL := {surren = 2.0, kette = 1.9, regler = 2.6, schub = 2.0}      ## Ausgleich: die Aufnahmen sind leiser ausgesteuert als frueher die gerechneten Toene
 const N_REF := 4000.0; const V_REF := 50.0 / 3.6
-static var _satz := {}; static var _job := -1
+static var _satz := {}
 var _p := {}; var _v := {}; var _an := false; var _erst := true; var _last := 0.0; var _n := 0.0
 
-static func _bauen() -> void:
-	var out := {}
-	for k: String in TABELLE:
-		var t: Array = TABELLE[k]; var y := PackedFloat32Array(); y.resize(RATE); var r := RandomNumberGenerator.new(); r.seed = hash(k)
-		for q: Array in t[0]:
-			var ph := r.randf() * TAU; var w := TAU * float(q[0]) / RATE; for i in RATE: y[i] += sin(w * i + ph) * float(q[1])
-		if float(t[1]) > 0.0:                                                                 # Rauschen als viele leise Teiltoene: bleibt nahtlos
-			for j in 40:
-				var f := roundi(float(t[2]) * r.randf_range(.5, 1.7)); var ph := r.randf() * TAU; var w := TAU * f / RATE; var a := float(t[1]) * .16; for i in RATE: y[i] += sin(w * i + ph) * a
-		var g := 0.0; for x in y: g = maxf(g, absf(x))
-		var d := PackedByteArray(); d.resize(RATE * 2 + 16); for i in RATE + 8: d.encode_s16(i * 2, int(y[i % RATE] / g * 26000.0))
-		var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = RATE; s.data = d; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = RATE; out[k] = s
-	_fertig.call_deferred(out)
-static func _fertig(o: Dictionary) -> void: _satz = o; if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-static func vorladen() -> void: if _satz.is_empty() and _job < 0: _job = WorkerThreadPool.add_task(_bauen, false, "E-Klang")
+static func vorladen() -> void: if _satz.is_empty(): for k: String in NAMEN: _satz[k] = Sfx.stream("e_" + k)
 
 func _init() -> void: name = "Elektroklang"; vorladen()
 func _spiel(k: String, bus: StringName, ort: Vector3, us: float, eigen: bool) -> void:
@@ -36,8 +17,8 @@ func _spiel(k: String, bus: StringName, ort: Vector3, us: float, eigen: bool) ->
 func _pegel(k: String, ziel: float, hoehe: float, dt: float, auf := 16.0, ab := 10.0) -> void:
 	var v: float = lerpf(_v[k], ziel, 1.0 - exp(-dt * (auf if ziel > _v[k] else ab))); _v[k] = v; var p: AudioStreamPlayer3D = _p[k]
 	if v < .003 and ziel < .003: if p.playing: p.stop(); return
-	if not p.playing: p.play(randf() * .9)
-	p.volume_db = linear_to_db(maxf(v, .0001)); p.pitch_scale = clampf(hoehe, .05, 3.2)
+	if not p.playing: p.play(randf() * p.stream.get_length() * .9)
+	p.volume_db = linear_to_db(maxf(v * float(VOLL[k]), .0001)); p.pitch_scale = clampf(hoehe, .05, 3.2)
 
 func aus() -> void: for k: String in _p: _v[k] = 0.0; if _p[k].playing: _p[k].stop()
 

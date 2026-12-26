@@ -90,13 +90,25 @@ func setze(l: Netz.Linie, ab := 0.0) -> void:
 	linie = l; s = clampf(ab, 0.0, maxf(0.0, l.n() - 2.0)); h = l.richtung(int(s)); p = l.punkt(s) - h * 1.4; v = 0.0; a = 0.0; lenk = 0.0; gier = 0.0; versatz = 0.0; _vz = 0.0; wendet = 0; fest = 0.0; rueck = 0.0; _halt_ok = -1; _halt_i = -1; _versuche = 0; ueber = 0; quer = {}; steht_quer = false; schwimm = 0.0
 	var m := mitte(); y = netz._y(m.x, m.y); _hub = y; _hubv = 0.0; _stellen(0.0); reset_physics_interpolation()
 
-func neue_linie(l: Netz.Linie) -> void:
-	if l == null or l.n() < 4: return
-	linie = l; s = _aufspringen(); _halt_i = -1; _halt_ok = -1; _halt_suchen()
-	if not quer.is_empty() or steht_quer: return
+## false = nimmt er (noch) nicht
+func neue_linie(l: Netz.Linie) -> bool:
+	if l == null or l.n() < 4: return false
+	var alt := linie; var alt_s := s; linie = l; s = _aufspringen()
+	if v > 4.0 and not fern and alt != null and alt.n() > 4 and wendet == 0 and ueber == 0:      # Spitzkehre dicht vor der Nase, die er nicht mehr schafft: auf der alten Linie bleiben, gleich wird neu geplant
+		if not _schaffbar(linie, s) and alt.n() - alt_s > 20.0 and _schaffbar(alt, alt_s): linie = alt; s = alt_s; return false
+	_halt_i = -1; _halt_ok = -1; _halt_suchen()
+	if not quer.is_empty() or steht_quer: return true
 	var r := l.richtung(int(s) + 3)
 	if h.dot(r) < -0.25 and not fern: _wenden_an(r)
 	elif wendet != 0 and h.dot(r) > 0.75: wendet = 0
+	return true
+
+## Bekommt er den Wagen vor der naechsten engen Kurve noch langsam genug?
+func _schaffbar(l: Netz.Linie, ab_s: float) -> bool:
+	var ab: float = stil.ab; var i := int(ab_s)
+	for j in range(0, mini(int(v * v / (2.0 * ab)) + 3, l.n() - 1 - i)):
+		var k := l.k[i + j]; if k > 0.12 and v * v > float(stil.aq) / k * 1.25 + 2.0 * ab * maxf(0.0, j - 1.0): return false
+	return true
 
 ## Naechster Punkt der neuen Linie in Fahrtrichtung (Linien koennen sich kreuzen oder zurueckfuehren)
 func _aufspringen() -> float:
@@ -171,6 +183,7 @@ func _planen(dt: float) -> void:
 		var q := i + int(j); var z := sqrt(float(stil.aq) * grip / maxf(linie.k[q], 0.0004))
 		if lf > 0.0: z = minf(z, linie.v[q] * lf)
 		else: z = minf(z, linie.vj[q] * ENG)
+		if linie.k[q] > 0.04 and linie.knapp[q]: z *= 0.72                          # Zaun oder Hausecke dicht an der Kurve: Bei 30 km/h traegt es ihn 60 cm hinaus
 		if linie.k[q] > 0.09 and (not sonder or linie.breite[q] < 3.1):                                                             # enge Altstadtecke: in Ruhe herum, sonst traegt es ihn weit hinaus
 			var kn := clampf((linie.k[q] - 0.09) / 0.10, 0.0, 1.0); z = minf(z, lerpf(3.4, 2.3, kn) if not sonder else lerpf(5.6, 4.0, kn) * ENG)
 		vz = minf(vz, sqrt(z * z + 2.0 * ab * 0.8 * maxf(0.0, j - 1.5))); j += 1.0 + v * 0.06
@@ -207,7 +220,7 @@ func _planen(dt: float) -> void:
 	_eck_t = maxf(0.0, _eck_t - dt)
 	if _im_verkehr(hindernis) and luft < 12.0 and _stau_t < 40.0: fest = maxf(0.0, fest - dt)              # steht nur in der Schlange
 	elif frei > 1.5 and _wunsch < 0.4 and v < 0.3 and steht_bis <= 0.0 and (folge.is_empty() or _ist_fest(hindernis) and luft < 3.0): fest += dt
-	elif _wunsch > 1.0 and v < 0.25: fest += dt
+	elif _wunsch > 1.0 and v < 0.45: fest += dt                                       # auch wer nur am Bordstein entlangkriecht, haengt fest
 	elif v > 1.0: fest = maxf(0.0, fest - dt * 2.0)
 	if fest > (0.9 if sonder else 3.0) and _eck_t > 0.0 and _quer_n < 3 and i < n - 4 and absf(h.angle_to(linie.richtung(i))) > 0.6 and not _im_verkehr(hindernis): _quer_n += 1; fest = 0.0; _wenden_an(linie.richtung(mini(n - 2, i + 4))); return          # steht quer mit der Nase an der Wand: rangieren, nicht druecken
 	if fest > (1.6 if sonder else 5.0) and _versuche < 3 and not _im_verkehr(hindernis) and _platz_hinten(): fest = 0.4 if sonder else 2.0; _versuche += 1; rueck = 2.4; zaehler.zurueck += 1
@@ -242,6 +255,7 @@ func _grip() -> float:
 	var nass := float(get_meta("nass", 0.0)); return 1.0 - 0.28 * nass
 
 func _lenken_auf(z: float, dt: float) -> void:
+	if float(stil.limit) > 0.0 and v > 6.0: var zg := atan(float(stil.aq) * 1.42 * RADSTAND / (v * v)); z = clampf(z, -zg, zg)          # ohne Blaulicht kein Ruck am Lenkrad, wenn die Linie ein Stueck weiter neu gelegt wird
 	var tempo := lerpf(2.6, 1.0, clampf(v / 22.0, 0.0, 1.0)); lenk = move_toward(lenk, clampf(z, -LENK_MAX, LENK_MAX), tempo * dt)
 
 func _blinken(i: int) -> void:
@@ -515,7 +529,7 @@ func _wenden(dt: float) -> void:
 	# Dreizuegewende: Kein Rad verlaesst die Fahrbahn. Vorausgerechnet wird bis dorthin, wo er steht, wenn er jetzt bremst. Dazu echte Hindernisse
 	var dir := float(wendet); var vorn := p + h * (BUG if wendet == 1 else -HECK); var fahrt := h * dir; var stopp := false
 	var br := 0.10 + v * v / 8.0 + absf(v) * 0.05; var h2 := h.rotated(dir * br * tan(lenk) / RADSTAND); var p2 := p + (h + h2) * 0.5 * dir * br; var e2 := _daneben(p2, h2); if e2 > 0.0 and e2 > _daneben(p, h) + 0.01: stopp = true
-	if not stopp and (_drin(p + fahrt * (0.5 if _klemm_t < 4.5 else 0.25), h, 0.0, _luft_weg()) if _w_leer > 2 or _klemm_t > 4.5 else _pruef(vorn + fahrt * (0.75 + maxf(0.0, absf(v) - 1.6) * 0.42), 0.8) != null): stopp = true          # klemmt er zwischen zwei Sachen, zaehlt das Blech genau
+	if not stopp and (_drin(p + fahrt * (0.5 if _klemm_t < 4.5 else 0.25), h, 0.0, _luft_weg()) if _w_leer > 2 or _klemm_t > 4.5 else _pruef(vorn + fahrt * (0.75 + maxf(0.0, absf(v) - 1.6) * 0.42), 0.8) != null or _drin(p2 + h2 * dir * 0.3, h2, 0.0)): stopp = true          # auch die Ecken bleiben 30 cm weg. Klemmt er zwischen zwei Sachen, zaehlt das Blech genau
 	_w_weg += absf(v) * dt
 	if wendet == -1 and (_w_weg > 5.6 or absf(w) < 0.95 and _w_weg > 1.6): stopp = true                      # beim Zuruecksetzen reicht ein kurzes Stueck
 	var z := _w_seite * LENK_MAX * dir
@@ -577,7 +591,7 @@ func _fahren(dt: float) -> void:
 					var p3 := pn + _hin * schub; var e3 := _daneben(p3, hn); if e3 >= e: break
 					pn = p3; e = e3; rest_s -= schub
 					if e <= 0.0: break
-				v = move_toward(v, 0.0, 4.0 * dt)
+				v = move_toward(v, 0.0, 4.0 * dt); if absf(v) < 0.6: _eck_t = 0.6
 				if e > vorher + 0.002 and e > 0.03:
 					if absf(v) > 4.5: hn = h; v = move_toward(v, 0.0, 14.0 * dt)
 					else:

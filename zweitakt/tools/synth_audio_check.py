@@ -34,17 +34,17 @@ def check():
         x, _ = read_wav(os.path.join(D, "motor_%s.wav" % cc)); o = 0; n_ = []                       # Triebwerk
         for j, i in enumerate(list(range(11)) * 2): L = SPR[i] * LAEN["motor_" + cc][j]; n_.append(naht(x[o:o + L])); o += L
         ok = max(n_) < 1 and o == len(x); bad += not ok; print("%-4s Triebwerk %-3s Naht max %.2f %%" % ("ok" if ok else "SCHLECHT", cc, max(n_)), "" if ok else [round(float(v), 2) for v in n_])
+    # seit 0.2.2 ein echtes Martinshorn: die Toene schwanken im Freien um einige Hz, darum 10 statt 6 Hz
     F = os.path.join(OUT, "fx"); x, fs = read_wav(os.path.join(F, "sirene.wav")) if os.path.exists(os.path.join(F, "sirene.wav")) else (None, 0)
     if x is not None:
         x = x if x.ndim == 1 else x.mean(1); got = []
         for a in np.arange(.1, len(x) / fs - .4, .2): s = x[int(a * fs):int((a + .3) * fs)]; X = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 17)); f = np.fft.rfftfreq(1 << 17, 1 / fs); m = (f > 380) & (f < 680); got.append(f[m][X[m].argmax()])
-        t = sorted({min((440, 585), key=lambda q: abs(q - g)) for g in got}); dv = max(min(abs(g - 440), abs(g - 585)) for g in got); ok = t == [440, 585] and dv < 6; bad += not ok; print("%-4s Martinshorn a1/d2: Toene %s Hz, Abweichung max %.1f Hz" % ("ok" if ok else "SCHLECHT", t, dv))
-    from synth_audio_sfx import SFX as SND
+        t = sorted({min((440, 585), key=lambda q: abs(q - g)) for g in got}); dv = max(min(abs(g - 440), abs(g - 585)) for g in got); ok = t == [440, 585] and dv < 10; bad += not ok; print("%-4s Martinshorn a1/d2: Toene %s Hz, Abweichung max %.1f Hz" % ("ok" if ok else "SCHLECHT", t, dv))
     for d in ("fx", "umgebung"):
         w = []; c = 0
         for q in sorted(os.listdir(os.path.join(OUT, d))):
             if not q.endswith((".wav", ".ogg")): continue
-            y = read_wav(os.path.join(OUT, d, q))[0] if q.endswith(".wav") else ogg(os.path.join(OUT, d, q)); c += 1; b = q.rsplit(".", 1)[0]; b0 = b if b in SND else b.rsplit("_", 1)[0]; lp_ = bool(SND.get(b0, {}).get("loop")) if isinstance(SND.get(b0), dict) else False
+            y = read_wav(os.path.join(OUT, d, q))[0] if q.endswith(".wav") else ogg(os.path.join(OUT, d, q)); c += 1; f_ = os.path.join(OUT, d, q); lp_ = b"smpl" in open(f_, "rb").read() if q.endswith(".wav") else "loop=true" in open(f_ + ".import").read()      # Schleife oder nicht steht in der Datei
             if np.abs(y).max() > .999 or np.abs(y).max() < .02 or not np.isfinite(y).all(): w.append(q + " Spitze %.3f" % np.abs(y).max())
             if lp_: v = max(naht(y[:, k]) for k in range(y.shape[1])) if y.ndim == 2 else naht(y); (v > 1.) and w.append(q + " Naht %.1f" % v)
             elif np.abs(y[-20:]).max() > .02: w.append(q + " endet hart")

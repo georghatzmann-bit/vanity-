@@ -32,7 +32,7 @@ func _ready() -> void:
 			for q in a[1]: var v := Vector2(q[0], q[1]); pg.append(v); lo = lo.min(v); hi = hi.max(v)
 			_forest.append([Rect2(lo, hi - lo).grow(40.0), pg, 1.0 if a[0] == "F" else .55])
 	for b in Geo.buildings: var c := Vector2i(int(floorf(b.c[0] / 64.0)), int(floorf(b.c[1] / 64.0))); _cells[c] = int(_cells.get(c, 0)) + 1
-	for n in ["wind_baeume", "wind_offen", "grillen", "regen"]:
+	for n in ["wind_baeume", "wind_offen", "grillen", "regen", "stadt_tag", "stadt_nacht"]:
 		var p := AudioStreamPlayer.new(); p.stream = Sfx.stream(n); p.bus = &"Umgebung"; add_child(p); _beds[n] = p; _bv[n] = 0.0
 	_a8 = _far("autobahn", 60.0); _brunnen = _far("brunnen", 5.0); _bach = _far("bach", 5.0); _luft = _far("lueftung", 4.0); _luft.volume_db = -6.0
 	for n in ["glocke_viertel1", "glocke_viertel2", "glocke_stunde"]: var p := _far(n, 70.0); p.max_distance = 3500.0; p.max_polyphony = 4; p.volume_db = -4.0; p.position = Vector3(CHURCH.x, Geo.height(CHURCH.x, CHURCH.y) + 27.0, CHURCH.y); _bell[n] = p
@@ -58,6 +58,7 @@ func _process(dt: float) -> void:
 	var night := 1.0 if hour < 5.0 or hour > 21.5 else (clampf(6.5 - hour, 0.0, 1.0) if hour < 7.0 else clampf(hour - 20.5, 0.0, 1.0)); var rain := weather == "regen" or weather == "gewitter"
 	var storm := 1.9 if weather == "gewitter" else (1.35 if rain else 1.0); var inside: float = 1.0 - float(raum.tunnel) * .8
 	_bed("wind_baeume", clampf(.20 + _wald * .75, 0.0, 1.0) * storm * .8 * inside, dt); _bed("wind_offen", clampf(.25 * _offen + clampf(up / 60.0, 0.0, 1.0) * .8, 0.0, 1.0) * storm * .8 * inside, dt)
+	_bed("stadt_tag", _ort * (1.0 - night) * .8 * inside, dt); _bed("stadt_nacht", (.35 + .65 * _ort) * night * .8 * inside, dt)      # im Ort: ferner Verkehr und Betrieb, nachts nur das dumpfe Rauschen der Autobahn
 	_bed("grillen", night * (1.0 - _ort * .55) * (0.0 if rain or weather == "nebel" else 1.0) * .9, dt); _bed("regen", (1.0 if weather == "gewitter" else .8) * (1.0 - float(raum.tunnel) * .6) if rain else 0.0, dt)
 	# Einzelstimmen
 	_bird -= dt

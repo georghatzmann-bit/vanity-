@@ -1,21 +1,21 @@
 extends Node3D
 ## KLANG DER NINJA 125: Einzylinder-Viertakter mit offenem Rohr. engine_audio.gd legt es statt der Zweitakt-Saetze an (wie elektro_audio.gd)
-## und ruft takt() je Bild. Alle Klaenge sind gerechnet (tools/synth_audio_ninja.py), Lage der Schleifen steht in ninja_table.gd.
+## und ruft takt() je Bild. Schleifen, Schuesse und Patschen sind ECHTE Arbeitsspiele aus Aufnahmen einer Ninja ohne Endtopf (tools/synth_audio_ninja_echt.py), Lage in ninja_table.gd.
 ##
 ## Laut wirkt sie durch Dichte, tiefe Schlaege und dadurch, dass sie Musik, Umgebung und Effekte kurz wegdrueckt (_druecken) - nicht durch Uebersteuern:
 ## Dauerpegel hoechstens 6 dB ueber der Beta, die Regler in den Einstellungen gelten unveraendert (alles sitzt VOR den Reglern). Stimmen und UI bleiben frei.
-##   Rohr      Leerlauf + 6 Drehzahlen x Zug/Teillast/Schub, dazu der Begrenzer (Zuendung setzt gruppenweise aus)
+##   Rohr      8 Drehzahlen x Zug/Teillast/Schub, dazu der Begrenzer (Zuendung setzt gruppenweise aus)
 ##   Block     Mechanik und Ansaugen · Ort  Haeuserhall, aus der Ferne traegt er den Klang
 ##   Schlaege  ninja_schuss (Gas weg, Begrenzer), ninja_patsch (Schub), ninja_fern (Antwort der Haeuser), ninja_anlasser, ninja_ab
 const T := preload("res://scripts/audio/ninja_table.gd")
 signal backfire(strength: float)           ## Schuss aus dem Rohr 0..1 - fuer Flammen (bike_fx)
-const N := 7
+const N := 8
 const WEITE := 420.0                       ## bis hier ist sie zu hoeren (m)
 const OFF := -80.0
 const LAUT := {offen = 5.0, topf = -3.0}   ## dB am Rohr
-const DATEI := {ninja_offen = [3, 1, true], ninja_topf = [2, 2, false], ninja_motor = [2, 1, false], ninja_hall = [1, 4, true]}      ## Name -> [Reihen zu je 7, Teiler der Rate, Begrenzer am Ende]
+const DATEI := {ninja_offen = [3, 1, true], ninja_topf = [2, 2, false], ninja_motor = [2, 1, false], ninja_hall = [1, 4, true]}      ## Name -> [Reihen zu je N, Teiler der Rate, Begrenzer am Ende]
 const SCHLAEGE := {ninja_schuss = 4, ninja_patsch = 6, ninja_fern = 2, ninja_anlasser = 0, ninja_ab = 0}
-const LAUTER := 4.8                        ## dB auf die fertige Welt bei vollem Laerm (mehr als 6 dB ueber der Beta darf es nicht werden)
+const LAUTER := 1.8                        ## dB auf die fertige Welt bei vollem Laerm (mehr als 6 dB ueber der Beta darf es nicht werden)
 const DECKEL := -1.5                       ## dBFS, hoechste Spitze der Welt
 const DRUECK := {Umgebung = -5.5, FX = -4.0}                                 ## dB bei vollem Laerm (Martinshorn muss noch durchkommen)
 static var _satz := {}                     ## Name -> Array[AudioStreamWAV]
@@ -130,8 +130,8 @@ func _lauf(st: RefCounted, dt: float) -> void:
 	elif not will and _on: _on = false; _seq = -1.0; _folge.clear(); schlag("ninja_ab", -9.0)
 	if _seq >= 0.0:
 		_seq += dt
-		if _seq < .80 and not (st.throttle > .5 and _seq > .5): return
-		_seq = maxf(_seq, .80); var q := (_seq - .80) / 1.25; _gain = minf(1.0, _gain + dt * 14.0)                                   # der erste Schlag sitzt, dann dreht sie hoch und faellt in den Leerlauf
+		if _seq < .64 and not (st.throttle > .5 and _seq > .5): return
+		_seq = maxf(_seq, .64); var q := (_seq - .64) / 1.25; _gain = minf(1.0, _gain + dt * 14.0)                                   # der erste Schlag sitzt, dann dreht sie hoch und faellt in den Leerlauf
 		var ziel := lerpf(float(st.rpm), 4300.0, clampf(sin(clampf(q * 1.25, 0.0, 1.0) * PI), 0.0, 1.0)); rpm = lerpf(rpm, maxf(ziel, float(st.rpm) if st.throttle > .3 else 0.0), 1.0 - exp(-dt * 11.0)); _load = maxf(_load, .8 * sin(clampf(q * 2.2, 0.0, 1.0) * PI))
 		if q >= 1.0: _seq = -1.0
 		return
@@ -154,7 +154,7 @@ func _mischen(st: RefCounted, dt: float, dop: float) -> void:
 		var w := pow(1.0 - f, .7) if i == k else (pow(f, .7) if i == k + 1 else 0.0)
 		var sr := s * (1.0 - _stand) if i > 0 else s; var mr := m + s - sr
 		if offen:
-			_setz(_ex, i, w * sqrt(z) * frei, laut + _kurve(T.LEVEL[i])); _setz(_ex, N + i, w * sqrt(mr) * frei, laut + _kurve(T.LEVEL[N + i])); _setz(_ex, 2 * N + i, w * sqrt(sr) * frei, laut + _kurve(T.LEVEL[2 * N + i]) - 3.0)
+			_setz(_ex, i, w * sqrt(z) * frei, laut + _kurve(T.LEVEL[i])); _setz(_ex, N + i, w * sqrt(mr) * frei, laut + _kurve(T.LEVEL[N + i])); _setz(_ex, 2 * N + i, w * sqrt(sr) * frei, laut + _kurve(T.LEVEL[2 * N + i]) - 3.0 - 5.0 * minf(1.0, i / 3.0))      # Gas weg: in den Aufnahmen faellt sie um 8 dB, erst dadurch stehen die Schuesse frei
 		else: _setz(_ex, i, w * sqrt(z + m * .5), laut + _kurve(T.LEVEL[i])); _setz(_ex, N + i, w * sqrt(s + m * .5), laut + _kurve(T.LEVEL[2 * N + i]) - 3.0)
 		_setz(_mo, i, w, g0 - 15.0 + hoch * 8.0 + _load * 2.0); _setz(_mo, N + i, w * clampf(_load * 1.2, 0.0, 1.0), g0 - 12.0 + hoch * 8.0); _setz(_ha, i, w * frei, g0 - 3.0 + hoch * 3.0)
 	if offen: _setz(_ex, 3 * N, sqrt(_lim_x), laut + _kurve(T.LEVEL[3 * N]))
@@ -184,7 +184,7 @@ func _schuesse(st: RefCounted, dt: float) -> void:
 	while not _folge.is_empty() and _folge[0][0] <= _t: knall(_folge.pop_front()[1])
 
 # --- Laerm: lauter als alle anderen und alles andere weg ------------------------------------------------------------------------------------------
-## Die Kompressoren auf Motor und Welt halten jeden Motor auf derselben Lautstaerke. Darum hebt die Ninja die fertige Welt an ("NinjaLaut" am Ende von Welt:
+## Die Kompressoren auf Motor und Welt halten jeden Motor auf derselben Lautstaerke. Darum hebt die Ninja die fertige Welt an ("NinjaHub", dahinter der Begrenzer "NinjaLaut" am Ende von Welt:
 ## bis LAUTER dB, Spitzen bleiben unter DECKEL) und drueckt Umgebung, Effekte und Musik zurueck ("NinjaDruck" je Bus). Beides sitzt VOR den Reglern der Busse,
 ## die gelten also weiter; ist keine Ninja in der Naehe, sind beide aus. Mehrere Ninjas: die lauteste zaehlt.
 func _druecken(d: float, dt: float) -> void:
@@ -197,7 +197,8 @@ func _druecken(d: float, dt: float) -> void:
 static func _anwenden() -> void:
 	var x := 0.0; for v: float in _laerm.values(): x = maxf(x, v)
 	var mb := AudioServer.get_bus_index("Motor"); if mb >= 0: x *= 0.0 if AudioServer.is_bus_mute(mb) else smoothstep(-26.0, -8.0, AudioServer.get_bus_volume_db(mb))      # Motorregler unten: dann auch nichts anheben und nichts wegdruecken
-	var l := _effekt("Welt", "NinjaLaut", x) as AudioEffectHardLimiter; if l: l.pre_gain_db = LAUTER * x
+	var h := _effekt("Welt", "NinjaHub", x) as AudioEffectAmplify; if h: h.volume_db = LAUTER * x      # Anheben getrennt vom Begrenzer dahinter
+	_effekt("Welt", "NinjaLaut", x)
 	for n: String in DRUECK: var e := _effekt(n, "NinjaDruck", x) as AudioEffectAmplify; if e: e.volume_db = float(DRUECK[n]) * x
 ## Eigener Effekt am Ende eines Busses: wird beim ersten Laerm angelegt, danach nur noch an- und ausgeschaltet
 static func _effekt(bus: String, was: String, x: float) -> AudioEffect:
@@ -208,6 +209,6 @@ static func _effekt(bus: String, was: String, x: float) -> AudioEffect:
 		if AudioServer.is_bus_effect_enabled(b, i) != (x > 0.0): AudioServer.set_bus_effect_enabled(b, i, x > 0.0)
 		return e
 	if x <= 0.0: return null
-	var neu: AudioEffect = AudioEffectAmplify.new() if was == "NinjaDruck" else AudioEffectHardLimiter.new(); if neu is AudioEffectHardLimiter: neu.ceiling_db = DECKEL; neu.release = .08
+	var neu: AudioEffect = AudioEffectAmplify.new() if was != "NinjaLaut" else AudioEffectHardLimiter.new(); if neu is AudioEffectHardLimiter: neu.ceiling_db = DECKEL; neu.release = .08
 	neu.resource_name = was; AudioServer.add_bus_effect(b, neu); return neu
 func _loslassen() -> void: _druck = 0.0; _stoss = 0.0; if _laerm.erase(get_instance_id()): _anwenden()

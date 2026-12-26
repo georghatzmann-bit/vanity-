@@ -24,6 +24,7 @@ func setup(bike_id: String, _cfg: Dictionary, hupe := "stock") -> void:
 	if alt != horn and _p.has(alt): _p[alt].queue_free(); _p.erase(alt); _v.erase(alt)
 
 ## weich ein- und ausblenden; startet und stoppt den Player nach Bedarf
+static func _gibt(n: String) -> bool: return ["", "_1"].any(func(k: String) -> bool: return ResourceLoader.exists("res://assets/audio/fx/%s%s.wav" % [n, k]) or ResourceLoader.exists("res://assets/audio/fx/%s%s.ogg" % [n, k]))
 static var _kratzt := ""; static var _setzt_auf := ""      ## Aufnahmen fuer den Scrape, solange es sie noch nicht gibt die alten
 func lv(n: String, target: float, pitch: float, dt: float, up := 14.0, down := 9.0, pos := Vector3(0, .1, .3)) -> void:
 	var v: float = _v.get(n, 0.0)
@@ -65,7 +66,7 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	if kk > _kick + .08 and on_r and st.surface_r in HARD: Sfx.go("reifen_chirp", st.pos_r if own else global_position, lerpf(-15.0, 0.0, sqrt(kk)) - (0.0 if own else 6.0), lerpf(1.12, .94, kk))
 	_kick = kk
 	# --- Steiler Wheelie: Kotfluegel und Halter setzen auf (gleicher Wert wie bei den Funken in bike_fx.gd). Tiefe Kurve: Raste kratzt
-	if _kratzt == "": _kratzt = "scrape" if not Sfx.streams("scrape").is_empty() else "heck_schleift"; _setzt_auf = "scrape_an" if not Sfx.streams("scrape_an").is_empty() else "heck_aufsetzen"
+	if _kratzt == "": _kratzt = "scrape" if _gibt("scrape") else "heck_schleift"; _setzt_auf = "scrape_an" if _gibt("scrape_an") else "heck_aufsetzen"
 	var steil: float = st.scrape if on_r and not st.crashed else 0.0; var hs := steil * clampf(spd / 7.0, 0.0, 1.0)      # Scrape: bike.gd _kratzen()
 	if steil > .15 and _schleif <= 0.0: Sfx.go(_setzt_auf, st.pos_r if own else global_position, -5.0 + 5.0 * clampf(spd / 10.0, 0.0, 1.0), 1.0); _schleif = .7
 	_schleif = maxf(.25, _schleif - dt) if steil > .05 else maxf(0.0, _schleif - dt)
@@ -88,7 +89,8 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	elif _air > 0.0:
 		if _air > .14 and not st.crashed and _cd <= 0.0:
 			var hit := clampf(-_vy, 0.0, 14.0); _cd = .25
-			Sfx.go("landung", global_position, clampf(remap(hit, 1.0, 9.0, -14.0, 3.0), -16.0, 4.0) - (0.0 if own else 5.0), clampf(1.12 - hit * .02, .85, 1.12))
+			if hit < 3.0: Sfx.go("sprung_auf", global_position, remap(hit, 0.0, 3.0, -9.0, 0.0) - (0.0 if own else 5.0))      # kleiner Hopser: Reifen und Federn, kein Schlag
+			else: Sfx.go("landung", global_position, clampf(remap(hit, 1.0, 9.0, -14.0, 3.0), -16.0, 4.0) - (0.0 if own else 5.0), clampf(1.12 - hit * .02, .85, 1.12))
 			if hit > 5.0: Sfx.go("gabel_schlag", global_position, remap(hit, 5.0, 11.0, -6.0, 3.0))
 		_air = 0.0; _vy = 0.0
 	elif _cd <= 0.0 and spd > 2.0 and maxf(df, dr) > 1.1 and not st.crashed:

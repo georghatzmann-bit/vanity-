@@ -10,21 +10,24 @@ extends Node
 const DIRS := ["res://assets/audio/fx/", "res://assets/audio/umgebung/"]
 ## Grundwerte: [Lautstaerke dB, Bezugsabstand m, Tonhoehen-Streuung, Bus]
 const DEF := {
-	aufprall_leicht = [2.0, 5.0, .08, "FX"], aufprall_mittel = [3.0, 7.0, .07, "FX"], aufprall_schwer = [4.0, 10.0, .05, "FX"], koerper = [2.0, 5.0, .08, "FX"], glas = [2.0, 7.0, .08, "FX"], muelltonne = [2.0, 7.0, .08, "FX"],
+	aufprall_leicht = [2.0, 5.0, .08, "FX"], aufprall_mittel = [3.0, 7.0, .07, "FX"], aufprall_schwer = [6.0, 10.0, .05, "FX"], koerper = [2.0, 5.0, .08, "FX"], glas = [2.0, 7.0, .08, "FX"], muelltonne = [2.0, 7.0, .08, "FX"],
 	bordstein = [0.0, 5.0, .07, "FX"], landung = [1.0, 6.0, .06, "FX"], gabel_schlag = [-2.0, 4.0, .06, "FX"], kratzen_metall = [0.0, 7.0, 0.0, "FX"],
 	turbo_pfeifen = [-2.0, 4.0, 0.0, "Motor"], turbo_abblasen = [-4.0, 6.0, .05, "Motor"], duese_start = [2.0, 12.0, .02, "Motor"], duese_loop = [1.0, 13.0, 0.0, "Motor"], nitro_ende = [-4.0, 5.0, .05, "Motor"], sprung_zisch = [0.0, 7.0, .04, "Motor"], geblaese = [-7.0, 4.0, 0.0, "Motor"], primaer_gerade = [-9.0, 4.0, 0.0, "Motor"],
-	kupplung_knall = [-1.0, 5.0, .05, "Motor"], kupplung_hebel = [-6.0, 2.0, .05, "Motor"], getriebe_kratzt = [-3.0, 4.0, .05, "Motor"], reifen_chirp = [-2.0, 7.0, .05, "FX"], kette_riss = [1.0, 6.0, .02, "Motor"], kette_rasselt = [-4.0, 4.0, 0.0, "Motor"], kette_sprung = [0.0, 5.0, .06, "Motor"], kolben_klemmt = [0.0, 7.0, .02, "Motor"], kolben_fresser = [2.0, 8.0, .02, "Motor"],
+	kupplung_knall = [-1.0, 5.0, .05, "Motor"], kupplung_hebel = [-6.0, 2.0, .05, "Motor"], getriebe_kratzt = [-3.0, 4.0, .05, "Motor"], reifen_chirp = [-2.0, 7.0, .05, "FX"], kette_riss = [1.0, 6.0, .02, "Motor"], kette_rasselt = [-1.0, 4.0, 0.0, "Motor"], kette_sprung = [0.0, 5.0, .06, "Motor"], kolben_klemmt = [0.0, 7.0, .02, "Motor"], kolben_fresser = [2.0, 8.0, .02, "Motor"],
+	scrape = [0.0, 8.0, 0.0, "FX"], scrape_an = [1.0, 7.0, .06, "FX"], sprung_ab = [0.0, 5.0, .06, "FX"], sprung_auf = [0.0, 5.0, .06, "FX"],
+	schritt_hart = [0.0, 4.0, .07, "FX"], schritt_kies = [0.0, 4.0, .07, "FX"], schritt_gras = [0.0, 4.0, .07, "FX"], fuss_sprung_ab = [0.0, 4.0, .05, "FX"], fuss_sprung_auf = [0.0, 4.0, .05, "FX"], kleidung = [-1.0, 3.0, .08, "FX"],
+	e_surren = [0.0, 3.0, 0.0, "Motor"], e_kette = [0.0, 3.0, 0.0, "Motor"], e_regler = [0.0, 2.0, 0.0, "Motor"], e_schub = [0.0, 3.0, 0.0, "Motor"], stadt_tag = [0.0, 10.0, 0.0, "Umgebung"], stadt_nacht = [0.0, 10.0, 0.0, "Umgebung"],
 	heck_schleift = [-2.0, 7.0, 0.0, "FX"], heck_aufsetzen = [0.0, 6.0, .06, "FX"], raste_schleift = [-4.0, 6.0, 0.0, "FX"],
 	bremse_quietscht = [-8.0, 6.0, 0.0, "FX"], bremse_schleift = [-5.0, 5.0, 0.0, "FX"], rad_eiert = [-3.0, 4.0, 0.0, "FX"], platt_walkt = [-1.0, 5.0, 0.0, "FX"], radlager = [-7.0, 4.0, 0.0, "FX"], falschluft = [-7.0, 4.0, 0.0, "Motor"], blech_scheppert = [2.0, 5.0, 0.0, "Motor"], schieben = [-3.0, 3.0, 0.0, "FX"],
 	funk = [0.0, 4.0, .03, "Stimmen"], anhaltesignal = [-1.5, 16.0, 0.0, "Umgebung"], kelle = [-1.5, 4.0, .04, "Umgebung"], hupe_mehrklang = [0.0, 10.0, 0.0, "FX"], hupe_ente = [0.0, 9.0, 0.0, "FX"], hupe_sirene = [1.0, 14.0, 0.0, "FX"],
 	tuerglocke = [0.0, 6.0, .01, "UI"], einkaufswagen = [0.0, 7.0, .05, "Umgebung"], schiebetuer = [0.0, 5.0, .03, "Umgebung"], lueftung = [0.0, 5.0, 0.0, "Umgebung"],
-	rollen_asphalt = [0.0, 6.0, 0.0, "FX"], rollen_pflaster = [0.0, 6.0, 0.0, "FX"], rollen_schotter = [0.0, 6.0, 0.0, "FX"], rollen_gras = [0.0, 6.0, 0.0, "FX"], taube = [0.0, 8.0, .05, "Umgebung"], kraehe = [0.0, 12.0, .05, "Umgebung"], kraehe_1 = [0.0, 12.0, .05, "Umgebung"], kraehe_2 = [0.0, 12.0, .05, "Umgebung"],
+	rollen_asphalt = [0.0, 6.0, 0.0, "FX"], rollen_pflaster = [0.0, 6.0, 0.0, "FX"], rollen_schotter = [3.0, 6.0, 0.0, "FX"], rollen_gras = [0.0, 6.0, 0.0, "FX"], taube = [0.0, 8.0, .05, "Umgebung"], kraehe = [0.0, 12.0, .05, "Umgebung"], kraehe_1 = [0.0, 12.0, .05, "Umgebung"], kraehe_2 = [0.0, 12.0, .05, "Umgebung"],
 	knall = [3.0, 9.0, .10, "Motor"], nitro_start = [0.0, 6.0, .03, "Motor"], nitro_loop = [-4.0, 6.0, 0.0, "Motor"], rakete_start = [3.0, 14.0, .03, "Motor"], rakete_loop = [2.0, 14.0, 0.0, "Motor"],
 	kick = [0.0, 4.0, .04, "Motor"], abstellen = [-2.0, 4.0, .02, "Motor"], schalt_klack = [-5.0, 3.0, .05, "Motor"], staender = [-2.0, 4.0, .03, "FX"], hupe_s51 = [0.0, 9.0, 0.0, "FX"], hupe_schwalbe = [0.0, 9.0, 0.0, "FX"],
 	reifen_quietschen = [-2.0, 7.0, 0.0, "FX"], rutschen_schotter = [-1.0, 6.0, 0.0, "FX"], kette = [-6.0, 3.0, 0.0, "Motor"], fahrtwind = [-1.5, 5.0, 0.0, "Umgebung"],
-	ratsche = [-2.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"],
+	ratsche = [1.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"],
 	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
-	blitzer = [0.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
+	blitzer = [4.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
 	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [-1.0, 5.0, .03, "Stimmen"],
 }
 ## Andere Schreibweisen, damit niemand den genauen Namen kennen muss
@@ -70,8 +73,10 @@ static func doppler(vorher: float, alt: float, d: float, dt: float) -> float:
 	return lerpf(vorher, 343.0 / (343.0 + vr), 1.0 - exp(-dt * 8.0))
 
 static func stream(n: String) -> AudioStream:
-	var a := streams(n)
-	return a[randi() % a.size()] if not a.is_empty() else null
+	var a := streams(n); if a.size() < 2: return a[0] if a.size() == 1 else null
+	var i := randi() % a.size(); if i == int(_zuletzt.get(n, -1)): i = (i + 1 + randi() % (a.size() - 1)) % a.size()      # nie zweimal hintereinander dieselbe Aufnahme
+	_zuletzt[n] = i; return a[i]
+static var _zuletzt := {}
 
 static func def(n: String) -> Array: return DEF.get(resolve(n), [0.0, 6.0, .04, "FX"])
 
