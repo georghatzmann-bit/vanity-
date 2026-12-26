@@ -363,7 +363,7 @@ namespace ZweitaktSetup
         public Process Spielen()
         {
             Installation i; lock (schloss) { i = da; angefasst = true; automatikBis = null; if (m != null && NeuesDa) spaeterFuer = m.Version; } Melden(); if (i == null) throw new SetupFehler(Grund.KeineInstallation, "Das Spiel ist noch nicht installiert.", "Klicke auf \u201eInstallieren\u201c.");
-            try { var p = Starter(i.ExePfad, "", i.Spiel); l.WertSetzen("gespielt", Uhr().ToString("o", System.Globalization.CultureInfo.InvariantCulture)); lock (schloss) { spielLaeuft = true; spielGeprueft = Uhr(); } Melden(); return p; }
+            try { var p = Starter(i.ExePfad, Einrichter.SpielZeile(i.Ordner, selbst), i.Spiel); l.WertSetzen("gespielt", Uhr().ToString("o", System.Globalization.CultureInfo.InvariantCulture)); lock (schloss) { spielLaeuft = true; spielGeprueft = Uhr(); } Melden(); return p; }
             catch (Exception x) { sys.Protokoll("Spielstart: " + x.Message); throw new SetupFehler(Grund.Allgemein, "Das Spiel ließ sich nicht starten.", "Klicke unter \u201eDownloads\u201c auf \u201ePrüfen und reparieren\u201c. Hilft das nicht, schau im Virenschutz nach, ob er das Spiel gesperrt hat. Meldung: " + x.Message, x); }
         }
         /// <summary>Das Spiel ist zu. code != 0 heißt, es ging nicht gut aus.</summary>

@@ -60,6 +60,7 @@ var welt: Node3D
 var rahmen := Transform3D(Basis(Vector3(.6194, 0, .785).normalized(), Vector3.UP, Vector3(-.785, 0, .6194).normalized()), MITTE)
 var zustand: int = Z.ZU
 var crew := {}                                        ## id -> crew.gd
+var netz: RefCounted = preload("res://scripts/shop/spaet_netz.gd").new(self)          ## die anderen Spieler in der Werkstatt
 var handel: RefCounted                                ## Preise, Nachtangebote
 var texte: GDScript
 var ui_auf := false; var _plausch := 40.0
@@ -103,7 +104,7 @@ func _wav(n: String, schleife: bool) -> AudioStream:
 	return a
 func _klang(n: String, weit: float, schleife: bool) -> AudioStreamPlayer3D: var p := AudioStreamPlayer3D.new(); p.stream = _wav(n, schleife); p.unit_size = weit; p.bus = "FX"; add_child(p); return p
 func _klack(p: Vector3, vol := 0.0, ton := 1.0) -> void:
-	var a := AudioStreamPlayer3D.new(); a.stream = _wav("klack", false); a.unit_size = 5.0; a.volume_db = vol; a.pitch_scale = ton; a.bus = "FX"; add_child(a); a.global_position = p; a.finished.connect(a.queue_free); a.play(); get_tree().create_timer(3.0).timeout.connect(func() -> void: if is_instance_valid(a): a.queue_free())
+	var a := AudioStreamPlayer3D.new(); a.stream = _wav("klack", false); a.unit_size = 5.0; a.volume_db = vol; a.pitch_scale = ton; a.bus = "FX"; add_child(a); a.global_position = p; a.finished.connect(a.queue_free); a.play(); get_tree().create_timer(3.0).timeout.connect(a.queue_free)
 ## Punkt im Rahmen der Kabine (x rechts, y hoch, -z in den Raum) -> Welt
 func _welt(p: Vector3, b := Basis(), unten := false) -> Transform3D: return Transform3D(b, rahmen * p - Vector3(0, TIEFE if unten else 0.0, 0))
 func _lok(p: Vector3) -> Vector3: return rahmen.affine_inverse() * (p + Vector3(0, TIEFE if p.y < 0.0 else 0.0, 0))
@@ -314,10 +315,22 @@ func _neu(z: int) -> void:
 		Z.AUF_O: _tor_an("obena", true)
 		Z.RAUS: _raus_oben()
 func _tor_an(k: String, auf: bool) -> void:
-	var t: Tor = _tore[k]; t.set_meta("ziel", 1.0 if auf else 0.0); _k_tor.global_position = t.global_position; _k_tor.pitch_scale = randf_range(.95, 1.05) * (1.0 if auf else .93); _k_tor.play()
+	var t: Tor = _tore[k]; t.set_meta("ziel", 1.0 if auf else 0.0); t.set_meta("klemm", 0.0); _tor_ton(t, auf)
+func _tor_ton(t: Tor, auf: bool) -> void:
+	_k_tor.global_position = t.global_position; _k_tor.pitch_scale = randf_range(.95, 1.05) * (1.0 if auf else .93); _k_tor.play()
 func _frei_im_tor(k: String) -> bool:                    # steht etwas unter dem Tor? (Autos, lose Teile, fremde Mopeds, das eigene nur, wenn es nicht geführt wird)
 	var q := PhysicsShapeQueryParameters3D.new(); var x := BoxShape3D.new(); x.size = Vector3(2.5, 1.6, .5); q.shape = x; q.collision_mask = 4 | 8 | 16 | 32; q.transform = _tore[k].global_transform * Transform3D(Basis(), Vector3(0, 1.0, 0)); q.exclude = [_b.get_rid()] if _haelt and _b is CollisionObject3D else []
-	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	for h: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 12): if h.collider.get("remote") != true: return false          # Mopeds der anderen klemmen nicht: bei ihnen ist ihr eigenes Tor offen
+	return true
+## Wohin das Tor soll: meins nach meinem Zustand; solange ich nicht selbst fahre, richtet es sich nach den anderen (spaet_netz.gd). Klemmt es, geht es kurz auf und versucht es dann wieder
+func _tor_ziel(k: String, t: Tor, dt: float) -> float:
+	var z := float(t.get_meta("ziel", 0.0)); var kl := float(t.get_meta("klemm", 0.0)); if kl > 0.0: t.set_meta("klemm", kl - dt); return 1.0
+	var f := -1
+	if k == "obena" and not _haelt: f = netz.oben()
+	elif k == "untenb" and (zustand == Z.DRIN or zustand == Z.REIN_U and int(get_meta("phase", 0)) == 0): f = netz.unten()
+	if f >= 0: z = float(f)
+	if float(t.get_meta("war", z)) != z and not is_equal_approx(t.offen, z) and f >= 0: _tor_ton(t, z > .5)
+	t.set_meta("war", z); return z
 
 var _fern := false; var _fern_t := 0.0          ## weit weg und alles zu: nur 5-mal je Sekunde nachsehen
 func _physics_process(dt: float) -> void:
@@ -325,10 +338,10 @@ func _physics_process(dt: float) -> void:
 	_fern_t += dt
 	if _fern and zustand == Z.ZU and not _haelt and _fern_t < .2: return
 	dt = _fern_t; _fern_t = 0.0; _fern = not is_instance_valid(Game.player) or Game.ich().global_position.distance_squared_to(MITTE) > 22500.0
-	_uhr += dt; _zt += dt; var b: Node3D = Game.player if is_instance_valid(Game.player) and Game.player.get("st") != null else null
+	_uhr += dt; _zt += dt; netz.takt(dt); var b: Node3D = Game.player if is_instance_valid(Game.player) and Game.player.get("st") != null else null
 	for k: String in _tore:
-		var t: Tor = _tore[k]; var z := float(t.get_meta("ziel", 0.0)); if is_equal_approx(t.offen, z): continue
-		if z < .5 and t.offen < .95 and t.offen > .05 and not _frei_im_tor(k): t.set_meta("ziel", 1.0); _tor_an(k, true); _klemmt(k); continue
+		var t: Tor = _tore[k]; var z := _tor_ziel(k, t, dt); if is_equal_approx(t.offen, z): continue
+		if z < .5 and t.offen < .95 and t.offen > .05 and not _frei_im_tor(k): t.set_meta("klemm", 2.6); _tor_ton(t, true); _klemmt(k); continue
 		t.setze(move_toward(t.offen, z, dt / 1.9), 1.0); if is_equal_approx(t.offen, z): t.setze(z); _k_tor.stop(); _klack(t.global_position, -4.0 if z > .5 else 0.0)
 	if _haelt:
 		if b == null or Game.in_menu: _notaus(); return
@@ -341,6 +354,7 @@ func _physics_process(dt: float) -> void:
 	match zustand:
 		Z.ZU:
 			if b and _nah(b) and _zweimal(): _neu(Z.AUF)
+			elif b and netz.oben() == 1 and _faehrt_ein(b): _neu(Z.EIN)          # einer hat aufgemacht: gleich hinterher
 		Z.AUF: _warte_auf_einfahrt(b)
 		Z.EIN:
 			if _gleite(dt) and _kt >= _kd: _neu(Z.SCHLUSS)
@@ -391,10 +405,12 @@ func _zone_setzen(z: String) -> void:
 static func _gier(b: Basis) -> float: return atan2(b.z.x, b.z.z)
 func _zurueck() -> bool: return Input.is_action_pressed("bremse") if InputMap.has_action("bremse") and _b.drive.is_empty() else float(_b.drive.get("bremse", 0.0)) > .5
 
+func _faehrt_ein(b: Node3D) -> bool:
+	var p := _lok(b.global_position); var vorn := (-b.global_transform.basis.z).dot(-rahmen.basis.z)
+	return _tore.obena.offen > .88 and absf(p.x) < 1.15 and p.z < 3.05 and p.z > -1.2 and not b.st.crashed and absf(b.st.speed) < 7.0 and (vorn > .45 or p.z < 1.0) and b.global_position.y > 0.0
 func _warte_auf_einfahrt(b: Node3D) -> void:
 	if b == null: _tor_an("obena", false); _neu(Z.ZU); return
-	var p := _lok(b.global_position); var vorn := (-b.global_transform.basis.z).dot(-rahmen.basis.z)
-	if _tore.obena.offen > .88 and absf(p.x) < 1.15 and p.z < 3.05 and p.z > -1.2 and not b.st.crashed and absf(b.st.speed) < 7.0 and (vorn > .45 or p.z < 1.0) and b.global_position.y > 0.0: _neu(Z.EIN); return
+	var p := _lok(b.global_position); if _faehrt_ein(b): _neu(Z.EIN); return
 	if _zt > 4.0 and (p.length() > 15.0 or _zt > 40.0 and p.z > 2.2): _tor_an("obena", false); _neu(Z.ZU)
 
 # ---------------------------------------------------------------- Moped führen
@@ -501,7 +517,7 @@ func _rein_unten(dt: float) -> void:
 		1:                                                 # Drehteller
 			_dreh = PI * smoothstep(.1, 2.3, _zt); _buehne_stellen(); _soll = platz(); if _zt > 2.35: _k_hub.stop(); set_meta("phase", 2); _b.st.engine_on = true; _ton("kick"); _fahre(_welt(Vector3.ZERO, rahmen.basis * Basis(Vector3.UP, PI), true), 3.4); _kamera_kabine(-1.0, true, 3.4)
 		2: if _gleite(dt) and _kt >= _kd: _neu(Z.SCHLUSS_U); for c: Node3D in crew.values(): c.platz_machen(false)
-func _raus_oben() -> void: _k_raum.stop(); var x := _welt(Vector3(0, 0, 4.7), rahmen.basis * Basis(Vector3.UP, PI)); x.origin.y = _boden(x.origin) + .01; _fahre(x, 2.7); _kamera_heim(2.6)
+func _raus_oben() -> void: _k_raum.stop(); var x := _welt(netz.ausfahrt(), rahmen.basis * Basis(Vector3.UP, PI)); x.origin.y = _boden(x.origin) + .01; _fahre(x, 2.7); _kamera_heim(2.6)
 ## Fahrer absteigen lassen oder wieder draufsetzen
 func _aufsitzen(auf: bool) -> void:
 	if _b == null or auf == not _abgesessen: return

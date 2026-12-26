@@ -37,7 +37,7 @@ static func _laden() -> void:
 	for s: String in GEHT: _gv.append(_c[s].v); _gw.append(_c[s].weg); _gs.append(_c[s].stand); _ga.append(_c[s].ab)
 
 func an(rider: Node3D, p: Vector3, g: float) -> void:
-	r = rider; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _hock = 0.0; _spr = -1.0; _spr_k = 0.0; stuetz_k = 0.0; huerde = false
+	_auf = -1; r = rider; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _hock = 0.0; _spr = -1.0; _spr_k = 0.0; stuetz_k = 0.0; huerde = false
 	var alt: Transform3D = r.global_transform; merke(alt, .28); r.set("gang", self); r.set("_stehend", false); r.set("_versetzt", false); r.set("_auf", 1.0); r.set("schieben_k", 0.0); r.top_level = true; r.global_transform = lage()
 	_masse(); _hin()
 func _masse() -> void:
@@ -46,19 +46,73 @@ func _masse() -> void:
 ## Beide Fuesse an den Ruheplatz (nach einem Sprung im Raum)
 func _hin() -> void:
 	for i in 2: _fp[i] = _ruhe(i); _fg[i] = gier; _schw[i] = false; _u[i] = 0.0; _boden(i, _fp[i]); _fp[i].y = _zy[i]; _fy[i] = _zy[i]; _fn[i] = _zn[i]; _fq[i] = _steh_fuss(i); _zeh[i] = 0.0; _yr[i] = 0.0
-func setze(p: Vector3, g: float) -> void: ort = p; gier = g; _gier_alt = g; _mz = 0.0; _spr = -1.0; _spr_k = 0.0; r.global_transform = lage(); _hin()
+func setze(p: Vector3, g: float) -> void: _auf = -1; ort = p; gier = g; _gier_alt = g; _mz = 0.0; _spr = -1.0; _spr_k = 0.0; r.global_transform = lage(); _hin()
 func aus() -> void:
-	if r == null or not is_instance_valid(r): return
+	_auf = -1; if r == null or not is_instance_valid(r): return
 	r.set("gang", null); r.top_level = false; r.transform = Transform3D.IDENTITY; r = null
 func lage() -> Transform3D: return Transform3D(Basis(Vector3.UP, gier), ort)
 ## Jetzige Haltung festhalten und in sek weich in die neue uebergehen. x = Lage der Figur, in der die jetzige Haltung gilt
 func merke(x: Transform3D, sek: float) -> void:
 	_ml = r.L.duplicate(); var d := lage().affine_inverse() * x; var q := d.basis.orthonormalized().get_rotation_quaternion(); var pe: Vector3 = d * (r.rh[0] + r.wurzel); _ml[0] = q * (r.R[0] as Quaternion); _mw = pe - r.rh[0]; _mz = 1.0; _md = maxf(sek, .05)
-## Aus der Sturzpuppe heraus: vorher Lage merken, dann rider.ragdoll(false)
-func aus_puppe(p: Vector3, g: float, sek := 1.15) -> void:
-	var alt: Transform3D = r.global_transform; var l: Array[Quaternion] = r.L.duplicate(); var rr: Quaternion = r.R[0]; var w: Vector3 = r.wurzel
-	r.ragdoll(false); r.set("gang", self); r.top_level = true; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _spr = -1.0; _spr_k = 0.0; r.global_transform = lage(); _masse(); _hin()
-	r.L = l; r.R[0] = rr; r.wurzel = w; merke(alt, sek); _hock = 1.0; hocke = 1.0
+# ================================================================ Aufstehen nach einem Sturz
+## Echte Aufnahmen (assets/models/figuren/aufstehen.bin aus tools/aufsteh_daten.py; Quelle CMU Graphics Lab Motion Capture Database): vom Ruecken, vom Bauch, von der Seite, dazu jede gespiegelt.
+## Genommen wird das Bild, das am besten zu der Lage passt, in der er gerade liegt oder sitzt. Er steht also genau so auf, wie er liegt, und die Fuesse stehen am Ende dort, wo ihn die Aufnahme hinstellt.
+const AUF_DATEI := "res://assets/models/figuren/aufstehen.bin"
+static var _auf_d: Array[Dictionary] = []    ## {ab, n, start, merk = je Bild [oben im Rumpf, Hoehe des Beckens]}
+var _auf := -1; var _auf_t := 0.0; var _auf_sp := false; var _auf_x := Transform3D.IDENTITY; var _auf_kipp := Quaternion.IDENTITY; var _auf_w := Transform3D.IDENTITY; var _auf_l: Array[Quaternion] = []; var _auf_u := 1.0; var auf_eilt := false
+static func _auf_laden() -> void:
+	if not _auf_d.is_empty(): return
+	_laden(); var b := FileAccess.get_file_as_bytes(AUF_DATEI); if b.size() < 16: push_error("Bewegungsdaten fehlen: " + AUF_DATEI); return
+	var n := b.decode_u32(4); var k: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); var o := _d.size(); _d.append_array(b.slice(8 + n).to_vector4_array())
+	for c: Dictionary in k.clips:
+		var e := {ab = int(c.ab) + o / ZAHL, n = int(c.n), merk = []}
+		for i in e.n: var f: int = (e.ab + i) * ZAHL; var w := _quat(_d[f + 2]); e.merk.append([(_quat(_d[f + 1]) * w * w).inverse() * Vector3.UP, _d[f].y])
+		_auf_d.append(e)
+## Welche Aufnahme ab welchem Bild? q = Drehung der Brust in der Welt, h = Hoehe des Beckens ueber dem Boden. -> [Aufnahme, Bild, gespiegelt]
+static func _auf_wahl(q: Quaternion, h: float) -> Array:
+	_auf_laden(); var o := q.inverse() * Vector3.UP; var best := [0, 0, false]; var bk := INF
+	for c in _auf_d.size():
+		for i in int(_auf_d[c].n * .5):
+			var m: Array = _auf_d[c].merk[i]; var u: Vector3 = m[0]; var g := absf(float(m[1]) - h) * 1.2 + i * .006
+			for sp: bool in [false, true]: var kk := (Vector3(-u.x if sp else u.x, u.y, u.z) - o).length() + g; if kk < bk: bk = kk; best = [c, i, sp]
+	return best
+func _auf_bilder(c: int, t: float, sp: bool) -> PackedVector4Array: var z := PackedVector4Array(); z.resize(ZAHL); _dazu(z, _auf_d[c].ab, _auf_d[c].n, t, 1.0, false); if sp: _spiegel(z)
+	return z
+## Liegt als Puppe: wo steht er, wenn er von selbst aufsteht? {p = Ort der Fuesse, g = Blick, x = Lage der Figur am Anfang, wahl}. boden = Hoehe des Bodens unter dem Becken
+func auf_ort(rider: Node3D, boden: float) -> Dictionary:
+	var x: Transform3D = rider.global_transform; var q := x.basis.orthonormalized().get_rotation_quaternion(); var be: Vector3 = x * (rider.P[0] as Vector3); var br: Quaternion = q * (rider.R[rider.bi.spine_02] as Quaternion); var wa := _auf_wahl(br, be.y - boden); var z := _auf_bilder(wa[0], wa[1], wa[2])
+	var w := _quat(z[2]); var d := br * (_quat(z[1]) * w * w).inverse(); var g := 2.0 * atan2(d.y, d.w); var b := _quat(z[1]); var bp: Vector3 = Vector3(z[0].x, z[0].y, z[0].z) - b * (rider._hip_off as Vector3); var p := be - Basis(Vector3.UP, g) * Vector3(bp.x, 0, bp.z); p.y = boden
+	return {p = p, g = wrapf(g, -PI, PI), x = Transform3D(Basis(Vector3.UP, g), p), wahl = wa}
+func auf_dauer() -> float: return 0.0 if _auf < 0 else (_auf_d[_auf].n - 1 - _auf_t) / 30.0
+func steht_auf() -> bool: return _auf >= 0
+## Aus der Sturzpuppe heraus aufstehen, am Ende steht er bei p und schaut nach g. plan = Ergebnis von auf_ort() (fehlt es, wird es hier gerechnet: Mitspieler)
+func aus_puppe(p: Vector3, g: float, _sek := 1.15, plan := {}) -> void:
+	if plan.is_empty(): plan = auf_ort(r, p.y)
+	var alt: Transform3D = r.global_transform; _auf_l = r.L.duplicate(); _auf_w = Transform3D(Basis(alt.basis.orthonormalized().get_rotation_quaternion() * (r.R[0] as Quaternion)), alt * (r.P[0] as Vector3))
+	r.ragdoll(false); r.set("gang", self); r.top_level = true; ort = p; gier = g; _gier_alt = g; v = 0.0; _v = 0.0; _geht = false; _gk = 0.0; _lk = 0.0; luft = 0.0; _spr = -1.0; _spr_k = 0.0; _hock = 0.0; hocke = 0.0; _mz = 0.0; _masse(); _hin()
+	_auf = plan.wahl[0]; _auf_t = plan.wahl[1]; _auf_sp = plan.wahl[2]; _auf_x = plan.x; _auf_u = 0.0; auf_eilt = false; _auf_kipp = Quaternion.IDENTITY; _q.from = _auf_x.origin + Vector3.UP * .6; _q.to = _auf_x.origin + Vector3.DOWN * .6; var t := r.get_world_3d().direct_space_state.intersect_ray(_q) if r.is_inside_tree() else {}
+	if not t.is_empty() and t.normal.y > .7: _auf_kipp = Quaternion(Vector3.UP, t.normal); _auf_x.origin.y = t.position.y
+	_auf_bild(0.0)
+func _auf_bild(dt: float) -> void:
+	var n: int = _auf_d[_auf].n - 1; _auf_t += dt * 30.0 * (1.3 if auf_eilt else 1.0); _auf_u = minf(1.0, _auf_u + dt / .42); var u := clampf(_auf_t / n, 0.0, 1.0); var z := _auf_bilder(_auf, minf(_auf_t, n), _auf_sp)
+	var k := smoothstep(.12, .85, u); var x := Transform3D(Basis(_auf_kipp.slerp(Quaternion.IDENTITY, smoothstep(.15, .75, u)) * Quaternion(Vector3.UP, lerp_angle(_auf_x.basis.get_euler().y, gier, k))), _auf_x.origin.lerp(ort, k)); r.global_transform = x
+	var L: Array[Quaternion] = r.L; var bi: Dictionary = r.bi; var rh: PackedVector3Array = r.rh; for i in L.size(): L[i] = Quaternion.IDENTITY
+	var bq := _quat(z[1]); var hm := Vector3(z[0].x, z[0].y, z[0].z); L[0] = bq; r.R[0] = bq; r.wurzel = hm - bq * (r._hip_off as Vector3) - rh[0]; var wi := _quat(z[2]); L[bi.spine_01] = wi; L[bi.spine_02] = wi; L[bi.spine_03] = wi; L[bi.neck_01] = _quat(z[3]); L[bi.head] = _quat(z[4])
+	for i in 2: var s: String = S[i]; L[bi["clavicle_" + s]] = _quat(z[5 + i]); L[bi["upperarm_" + s]] = _quat(z[7 + i]); L[bi["lowerarm_" + s]] = _quat(z[9 + i]); L[bi["hand_" + s]] = _quat(z[11 + i]); r._fing_ist[s].ziel = "offen" if u < .6 else "locker"
+	r._fk()
+	for i in 2:
+		var s: String = S[i]; var fu: int = bi["foot_" + s]; var fq := _quat(z[15 + i]); var ba: Vector3 = rh[bi["ball_" + s]]; var zi := Vector3(z[13 + i].x, z[13 + i].y + ba.y + r._sohle, z[13 + i].z) - fq * (ba - rh[fu]); r._ik(bi["thigh_" + s], bi["calf_" + s], fu, zi, Vector3(z[17 + i].x, z[17 + i].y, z[17 + i].z), r.rn["thigh_" + s], r.laenge["thigh_" + s]); r._setz(fu, fq)
+	r._fk(); if _auf_u < 1.0:                                                    # aus der Lage der Puppe weich hinein
+		var e := smoothstep(0.0, 1.0, _auf_u); var inv := x.affine_inverse(); var w0 := inv * _auf_w; var q0 := w0.basis.orthonormalized().get_rotation_quaternion(); var p0: Vector3 = r.P[0]
+		for i in range(1, L.size()): L[i] = _auf_l[i].slerp(L[i], e)
+		L[0] = q0.slerp(bq, e); r.R[0] = L[0]; r.wurzel = w0.origin.lerp(p0, e) - rh[0]; r._fk()
+	for s: String in S:                                                          # Haende stuetzen sich auf den Boden, sie stecken nie darin
+		var h: int = bi["hand_" + s]; var fi: Vector3 = r.P[h] + (r.R[h] as Quaternion) * (rh[bi["middle_01_" + s]] - rh[h]) * 1.75; var t := minf(fi.y - .012, r.P[h].y - .035)
+		if t < 0.0: var q: Quaternion = r.R[h]; var o: Vector3 = r.P[bi["upperarm_" + s]]; r._ik(bi["upperarm_" + s], bi["lowerarm_" + s], h, r.P[h] - Vector3(0, t, 0), r.P[bi["lowerarm_" + s]] - (o + r.P[h]) * .5 + Vector3(0, .02, 0), r.rn["upperarm_" + s], r.laenge["upperarm_" + s]); r._setz(h, q)
+	r._fk(); r._emo_t = maxf(r._emo_t - dt, 0.0); r._emo_k = _weich(r._emo_k, 0.0, dt, 8.0); r._wind = r._wind.lerp(Vector3.ZERO, minf(1.0, dt * 3.0))
+	if _auf_t >= n:                                                              # steht: ab hier wieder die normale Haltung, die Fuesse bleiben, wo sie sind
+		_auf = -1; for i in 2: _fp[i] = x * Vector3(z[13 + i].x, 0, z[13 + i].z); _fg[i] = gier; _schw[i] = false; _u[i] = 0.0; _boden(i, _fp[i]); _fp[i].y = _zy[i]; _fy[i] = _zy[i]; _fn[i] = _zn[i]; _fq[i] = _quat(z[15 + i]); _zeh[i] = 0.0; _yr[i] = 0.0; _setzt[i] = 0.0
+		_gier_alt = gier; _huefte = r.P[0].y; merke(x, .45)
 ## Absprung: ab jetzt federt er ein, nach EINFEDERN Sekunden muss der Koerper steigen (luft > 0). dauer = so lange ist er etwa in der Luft (flug() stellt nach)
 const EINFEDERN := .11
 func flug(t: float) -> void: _flug = maxf(t, .2)
@@ -98,7 +152,9 @@ static func _quat(a: Vector4) -> Quaternion: a = a.normalized(); return Quaterni
 
 func bild(dt: float) -> void:
 	if r == null or not is_instance_valid(r) or r.skel == null or r.get("_puppe"): return
-	dt = clampf(dt, .0005, .05); r._t += dt; r.global_transform = lage()
+	dt = clampf(dt, .0005, .05); r._t += dt
+	if _auf >= 0: _auf_bild(dt); r._fertig(dt); return
+	r.global_transform = lage()
 	var va := maxf(v, 0.0); _acc = _weich(_acc, clampf((va - _v) / dt, -8.0, 8.0), dt, 5.0); _v = va; _dreh = _weich(_dreh, clampf(wrapf(gier - _gier_alt, -PI, PI) / dt, -8.0, 8.0), dt, 6.0); _gier_alt = gier
 	_lk = _weich(_lk, smoothstep(2.0, 3.6, _v), dt, 8.0); _gk = _weich(_gk, smoothstep(.08, .8, _v), dt, 7.0); _hock = _weich(_hock, hocke, dt, 7.0 if hocke < _hock else 11.0)
 	_sprung(dt); _aufnahme(dt); _fuesse(dt); _pose(dt); r._fertig(dt)

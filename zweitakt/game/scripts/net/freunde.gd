@@ -51,7 +51,7 @@ func erster_blick() -> void:
 	if _leute.is_empty(): return
 	frage_ab(); var bis := _uhr + 10.0; while stand == "laedt" and _uhr < bis: await get_tree().process_frame
 	var l := faehrt(); if l.is_empty() or not Game.in_menu or net.online: return
-	Events.toast.emit("%s fährt gerade" % l[0].name if l.size() == 1 else "%s und %d weitere fahren gerade" % [l[0].name, l.size() - 1], "Unter „Mehrspieler“ bist du mit einem Klick dabei.", "info")
+	Events.toast.emit("%s fährt gerade" % l[0].name if l.size() == 1 else "%s und %d weitere fahren gerade" % [l[0].name, l.size() - 1], "Unter „Online“ bist du mit einem Klick dabei.", "info")
 func gibt() -> bool: return not _leute.is_empty()
 func faehrt() -> Array: return liste().filter(func(f: Dictionary) -> bool: return f.da and not f.hier)
 func freund_von(nr: int) -> Dictionary: return _finde(str(_nr.get(nr, "")))

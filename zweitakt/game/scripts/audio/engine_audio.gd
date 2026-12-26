@@ -24,11 +24,12 @@ const N := 11
 ## Auspuff-Bauart (visual im Katalog) -> eigener Schleifensatz. Was hier fehlt, nimmt "basis" aus dem Katalog.
 const BAUART := {kurz = "offen", flammen = "offen", titan = "titan"}
 const SAETZE := ["stock", "sport", "resonanz", "doppel", "offen", "titan"]
-## Mopeds, die ab Werk anders klingen als eine Simson: eigener Satz statt "stock"/"sport" [Satz, lauter dB, heller]. Beta = echte 50er Enduro, mit Rennauspuff eine echte 50er mit Rennsatz; Roller = echter 50er Roller
-const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["80_roller", 0.0, -.25], sport = ["80_roller", .5, .05], resonanz = ["80_roller", .5, .2]}}
+## Mopeds, die ab Werk anders klingen als eine Simson: eigener Satz statt "stock"/"sport" [Satz, lauter dB, heller]. Beta = echte 50er Enduro, mit Rennauspuff eine echte 50er mit Rennsatz; Jetforce = das echte Moped des Auftraggebers (tools/synth_audio_jet.py), jet_renn genau wie aufgenommen
+const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["jet_stock", -1.5, -.05], sport = ["jet_sport", 0.0, -.08], resonanz = ["jet_renn", 0.0, -.25], doppel = ["jet_renn", 0.0, -.2], offen = ["jet_renn", 0.0, -.1], titan = ["jet_renn", 0.0, 0.0]}}
 const NENN := {"50": 50.0, "80": 77.0, "125": 122.0}                 ## Hubraum, fuer den der Satz gerechnet ist
 const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds mit Kuehlgeblaese (im Katalog ueberschreibbar: bikes.<id>.geblaese)
 const OFF := -80.0
+const ANLASSER_DB := -6.0
 static var _bank := {}
 static var _jobs := {}                     ## Satz -> Aufgabe im Hintergrund
 const FREMDE := 5                          ## so viele fremde Motoren klingen hoechstens zugleich (die naechsten)
@@ -42,6 +43,9 @@ var aussetzer := 0.0                       ## dB, die der Motor gerade durch ein
 var _will := []; var _habe := []; var _ort_neu := true; var _k := 0; var _f := 0.0; var _ps := 1.0; var _zu := {}
 var _lad := 0.0; var _gas := 0.0; var _kk := 0.0; var _kratzt := 0.0; var _hebel := false; var _klemm := 0.0; var _fehl := false; var _flam := 0.0; var _flam_t := 0.0; var _ruecke := 0
 var klemm_stumm := 0.0
+var roller := false                       ## Riemen und E-Starter statt Kickstarter (Jetforce)
+var _start := -1                           ## laufender Anlasser-Klang
+var _start_db := 0.0
 var rpm := 0.0                             ## hoerbare Drehzahl
 var roll: Node3D
 var _ex: AudioStreamPlayer3D; var _mo: AudioStreamPlayer3D; var _one: AudioStreamPlayer3D
@@ -119,7 +123,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	var x := log(float(w.ccm) / float(NENN[w.cc])) / log(10.0)                               # kleiner als der Satz: leiser und heller, groesser: lauter und dunkler
 	var l := float(k.laut); laut = (l if l < 3.0 else 3.0 + (l - 3.0) * .5) + 10.0 * x; hell = clampf(float(k.hell) - 1.3 * x, -1.0, 1.0); knallt = clampf(float(k.knall), 0.0, 1.0)
 	extra = str(k.extra); turbo = float(p.turbo_x); flammen = float(p.flammen) > 0.0; gerade = str(m.get("primaer", "")) == "pri_gerade"; geblaese = float(bikes.get(bike_id, {}).get("geblaese", GEBLAESE.get(bike_id, 0.0)))
-	filter_db = clampf(float(Motor.part(str(m.get("luftfilter", ""))).get("klang", {}).get("laut", 0.0)) * 3.2, 0.0, 9.0); cc = w.cc; kind = w.kind; kurz = w.kurz; _ort_neu = true
+	filter_db = clampf(float(Motor.part(str(m.get("luftfilter", ""))).get("klang", {}).get("laut", 0.0)) * 3.2, 0.0, 9.0); cc = w.cc; kind = w.kind; kurz = w.kurz; _ort_neu = true; roller = str(p.antrieb) == "vario"
 	var ei: Array = (EIGEN.get(str(c.get("bike", bike_id)), {}) as Dictionary).get(kind, []); if not ei.is_empty(): laut += float(ei[1]); hell = clampf(hell + float(ei[2]), -1.0, 1.0)
 	if _ex == null: _build()
 	var will := _namen(c)
@@ -189,12 +193,12 @@ func _set_ex(i: int, db: float) -> void:
 func _set_mo(i: int, db: float) -> void:
 	if absf(_mv[i] - db) > .04: _mv[i] = db; _mos.set_sync_stream_volume(i, db)
 
-func shot(n: String, vol := 0.0, pitch := 1.0) -> void:
+func shot(n: String, vol := 0.0, pitch := 1.0) -> int:
 	var s := Sfx.stream(n)
-	if s == null: return
+	if s == null: return -1
 	_one_t = 6.0; if not _one.playing: _one.play()
 	var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic; var d := Sfx.def(n)
-	if pb: pb.play_stream(s, 0.0, float(d[0]) + vol, pitch * (1.0 + randf_range(-1, 1) * float(d[2])))
+	return pb.play_stream(s, 0.0, float(d[0]) + vol, pitch * (1.0 + randf_range(-1, 1) * float(d[2]))) if pb else -1
 
 func update_state(st: RefCounted, dt: float) -> void:
 	if _ex == null or not is_inside_tree() or dt <= 0.0: return
@@ -252,7 +256,8 @@ func _engine(st: RefCounted, dt: float) -> void:
 		if absf(st.speed) > 2.5: _seq = -1.0; _gain = 0.0; rpm = st.rpm                       # im Rollen angesprungen: kein Kickstarter
 		else: _seq = 0.0; _seq_n = 0; _gain = 0.0; rpm = 250.0
 	elif not want and _on:
-		_on = false; _seq = -1.0; shot("abstellen", -7.0)
+		_on = false; _seq = -1.0; _start = -1; shot("abstellen", -7.0 if not roller else -11.0, 1.0 if not roller else 1.12)
+	if _seq >= 0.0 and roller: _seq += dt; _anlassen(st, dt); return
 	if _seq >= 0.0:
 		_seq += dt
 		if _seq_n == 0: shot("kick", -7.0); _seq_n = 1
@@ -269,6 +274,21 @@ func _engine(st: RefCounted, dt: float) -> void:
 	else:
 		rpm = maxf(0.0, rpm - dt * (900.0 + rpm * 1.9))                                      # auslaufen
 		_gain = clampf((rpm - 160.0) / 700.0, 0.0, 1.0) if rpm > 160.0 else 0.0
+
+## E-Starter: echte Aufnahme (anziehen, durchziehen, erste Zuendungen ab .82 s, laeuft hoch bis 1,6 s). Darunter blendet der laufende Motor ein.
+## Wer vorher Gas gibt, dem springt er sofort an: der Anlasser wird weich weggenommen.
+func _anlassen(st: RefCounted, dt: float) -> void:
+	if _seq_n == 0: _start = shot("jet_anlasser", ANLASSER_DB - (3.0 if kind == "stock" else 0.0) - (0.0 if _own else 4.0)); _seq_n = 1
+	if _seq_n == 1:
+		var gas: bool = st.throttle > .4 and _seq > .45
+		if not gas and _seq < 1.28: return
+		_seq_n = 2; rpm = 1500.0 if gas else 4700.0; _seq = maxf(_seq, 1.28); _start_db = 0.0
+	_gain = minf(1.0, _gain + dt * (6.0 if st.throttle > .4 else 2.6)); var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic if _one.playing else null
+	if st.throttle > .4 and _start >= 0 and pb:
+		_start_db += dt * 150.0; pb.set_stream_volume(_start, float(Sfx.def("jet_anlasser")[0]) + ANLASSER_DB - _start_db)
+		if _start_db > 45.0: pb.stop_stream(_start); _start = -1
+	rpm = lerpf(rpm, maxf(st.rpm, 900.0), 1.0 - exp(-dt * (30.0 if st.throttle > .15 else 3.4)))
+	if _seq > 2.6 or st.throttle > .4 and _start < 0: _seq = -1.0; _start = -1
 
 # --- Mischung -------------------------------------------------------------------------------------------------------------
 func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
@@ -312,6 +332,9 @@ func _curve(l: float) -> float: return clampf((l - _ref) * .45, -11.5, 0.0)
 
 # --- Knaller, Schalten, Kupplung -----------------------------------------------------------------------------------------------
 func _pop(a: float, melden := true) -> void:
+	if roller and not flammen:                                                                # kleine echte Patscher eines 50er Rollers statt grosser Knaller
+		shot("jet_patsch", -10.0 + a * 8.0 + (0.0 if kind != "stock" else -7.0), lerpf(1.12, .9, a)); if melden: backfire.emit(clampf(a * knallt + .1, 0.0, 1.0))
+		return
 	shot("knall", -18.0 + a * 11.0 + (0.0 if kind != "stock" else -6.0) + clampf(laut * .4, 0.0, 3.0), lerpf(1.25, .85, a) * ({"50": 1.15, "80": 1.0, "125": .88}[cc] as float))
 	if melden: backfire.emit(clampf(a * knallt + .15, 0.0, 1.0))
 

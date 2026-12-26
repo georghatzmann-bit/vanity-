@@ -23,6 +23,11 @@ class Art:
 	var mesh: Array[Mesh] = []
 	var mm: Array[RID] = []
 	var inst: Array[RID] = []
+	var mm2: Array[RID] = []             ## Stufe 0..2 noch einmal, verdeckt: wird neu gefuellt und zwei Bilder spaeter gegen das sichtbare Netz getauscht
+	var inst2: Array[RID] = []
+	var cap2: Array[int] = [0, 0, 0]
+	var tausch := -1                     ## ab diesem Bild tauschen, -1 = nichts
+	var voll: Array[bool] = [false, false, false]
 	var cap: Array[int] = [0, 0, 0, 0]  ## 3 = nur Schatten: grobes Netz, und nur so weit, wie ein Schatten ueberhaupt zu sehen ist
 	var r := [0.0, 0.0, 0.0, 0.0]
 	var bei := Vector3.INF                 ## Kameraort beim letzten Fuellen
@@ -98,11 +103,14 @@ func build(_world) -> void:
 		var sch := float(o.meta.get("schatten", 0))
 		for l in 4:
 			var netz: Mesh = ms.get("%s_%d" % [t, l]) if l < 3 else (o.mesh[2] if o.mesh[2] and not _durchsichtig(o.mesh[2]) else o.mesh[1])
-			o.mesh.append(netz); var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
-			if netz: RenderingServer.multimesh_set_mesh(rid, netz.get_rid())
-			RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if l == 3 else (RenderingServer.SHADOW_CASTING_SETTING_ON if l == 0 and sch > 0.0 else RenderingServer.SHADOW_CASTING_SETTING_OFF))
-			if o.name.begins_with("lamp_"): RenderingServer.instance_set_layer_mask(ins, LAMPEN_EBENE)   # wirft im Laternenlicht selbst keinen Schatten
-			o.mm.append(rid); o.inst.append(ins)
+			o.mesh.append(netz)
+			for zwei in (2 if l < 3 else 1):
+				var rid := RenderingServer.multimesh_create(); var ins := RenderingServer.instance_create2(rid, get_world_3d().scenario)
+				if netz: RenderingServer.multimesh_set_mesh(rid, netz.get_rid())
+				RenderingServer.instance_set_visible(ins, false); RenderingServer.instance_geometry_set_cast_shadows_setting(ins, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if l == 3 else (RenderingServer.SHADOW_CASTING_SETTING_ON if l == 0 and sch > 0.0 else RenderingServer.SHADOW_CASTING_SETTING_OFF))
+				if o.name.begins_with("lamp_"): RenderingServer.instance_set_layer_mask(ins, LAMPEN_EBENE)   # wirft im Laternenlicht selbst keinen Schatten
+				if zwei: o.mm2.append(rid); o.inst2.append(ins)
+				else: o.mm.append(rid); o.inst.append(ins)
 		if o.knick:
 			for q in k:
 				var id := int(o.ref[q * 4 + 3])
@@ -116,8 +124,8 @@ func build(_world) -> void:
 
 func _exit_tree() -> void:
 	for o in arten:
-		for x in o.inst: RenderingServer.free_rid(x)
-		for x in o.mm: RenderingServer.free_rid(x)
+		for x in o.inst + o.inst2: RenderingServer.free_rid(x)
+		for x in o.mm + o.mm2: RenderingServer.free_rid(x)
 	for x in _formen.values(): PhysicsServer3D.free_rid(x)
 	arten.clear(); _formen.clear()
 
@@ -144,20 +152,24 @@ func stream(cam: Vector3) -> void:
 	if _ground == null and Game.world and Game.world.get("sys") is Dictionary: _ground = Game.world.sys.get("ground"); _boden_ok = _ground != null and _ground.has_method("ground_y")
 	if cam.distance_to(_cam_alt) > 25.0: _sprung = true
 	if cam.distance_to(_cam_alt) > 60.0:
-		for o in arten: _fuellen(o)                                      # Start, Teleport
+		for o in arten: _fuellen(o, true)                                # Start, Teleport
 		_cam_alt = cam; _physik_zellen(99)
 	else:
 		_cam_alt = cam
-		for k: int in _dirty: _fuellen(arten[k])
+		for i in range(_wartet.size() - 1, -1, -1): if _tauschen(_wartet[i]): _wartet.remove_at(i)
+		for k: int in _dirty: _fuellen(arten[k], true)
 		for k in 2:                                                       # reihum zwei Arten je Bild; steht die Kamera, gibt es nichts zu tun
 			_next = (_next + 1) % arten.size(); var o := arten[_next]
-			if o.bei.distance_squared_to(cam) > .6: _fuellen(o)
+			if o.tausch < 0 and o.bei.distance_squared_to(cam) > .6: _fuellen(o)
 	_bewegte()
 	_dirty.clear(); _wrack_schritt(dt); _licht_schritt(dt); _ampel_schritt(dt); _scheinwerfer()
 	_pt -= dt
 	if _pt <= 0.0: _pt = .12; if _pz_offen or _mitte().distance_squared_to(_pz_bei) > 1.0: _physik_zellen(1)
 
-func _fuellen(o: Art) -> void:
+## gleich = true: sofort zeigen (Start, Sprung, ein Teil wurde umgefahren). Sonst wird ein verdecktes Netz gefuellt und zwei Bilder spaeter gezeigt: Auf Platz i steht nach dem
+## Fuellen ein anderes Teil, das hielten Kantenglaettung (FSR) und Bewegungsunschaerfe fuer eine Bewegung quer durchs Bild und verwischten stehende Zaeune und Schilder.
+var _wartet: Array[Art] = []
+func _fuellen(o: Art, gleich := false) -> void:
 	o.bei = _cam
 	var b0 := PackedFloat32Array(); var b1 := PackedFloat32Array(); var b2 := PackedFloat32Array(); var bs := PackedFloat32Array(); var rs: float = o.r[3]; var r0: float = o.r[0]; var r1: float = o.r[1]; var r2: float = o.r[2]; var cx := _cam.x + _nx * _cell * .5; var cz := _cam.z + _nz * _cell * .5
 	for q in range(0, o.zellen.size(), 3):
@@ -178,14 +190,27 @@ func _fuellen(o: Art) -> void:
 				if a2 < r0 * r0: b0.append_array(o.buf.slice(p, p + 16))
 				elif a2 < r1 * r1: b1.append_array(o.buf.slice(p, p + 16))
 				else: b2.append_array(o.buf.slice(p, p + 16))
-	_setzen(o, 0, b0); _setzen(o, 1, b1); _setzen(o, 2, b2); _setzen(o, 3, bs)
-func _setzen(o: Art, l: int, b: PackedFloat32Array) -> void:
+	_setzen(o, 3, bs); var b := [b0, b1, b2]
+	if gleich:
+		o.tausch = -1; for l in 3: _setzen(o, l, b[l])
+		return
+	for l in 3: _drehen(o, l); _setzen(o, l, b[l], false); _drehen(o, l)
+	o.tausch = Engine.get_frames_drawn() + 2; _wartet.append(o)
+func _drehen(o: Art, l: int) -> void:
+	var m := o.mm[l]; o.mm[l] = o.mm2[l]; o.mm2[l] = m; var i := o.inst[l]; o.inst[l] = o.inst2[l]; o.inst2[l] = i; var c := o.cap[l]; o.cap[l] = o.cap2[l]; o.cap2[l] = c
+func _tauschen(o: Art) -> bool:
+	if o.tausch < 0: return true                                          # inzwischen sofort gefuellt
+	if Engine.get_frames_drawn() < o.tausch: return false
+	for l in 3: _drehen(o, l); RenderingServer.instance_set_visible(o.inst[l], o.voll[l]); RenderingServer.instance_set_visible(o.inst2[l], false)
+	o.tausch = -1; return true
+func _setzen(o: Art, l: int, b: PackedFloat32Array, zeigen := true) -> void:
 	var n := b.size() / 16
+	if l < 3: o.voll[l] = n > 0 and o.mesh[l] != null
 	if n == 0 or o.mesh[l] == null: RenderingServer.instance_set_visible(o.inst[l], false); return
 	if n > o.cap[l]:
 		o.cap[l] = maxi(8, n + n / 3); RenderingServer.multimesh_allocate_data(o.mm[l], o.cap[l], RenderingServer.MULTIMESH_TRANSFORM_3D, false, true); RenderingServer.multimesh_set_mesh(o.mm[l], o.mesh[l].get_rid())
 	b.resize(o.cap[l] * 16); RenderingServer.multimesh_set_buffer(o.mm[l], b); RenderingServer.multimesh_set_visible_instances(o.mm[l], n)
-	var r := float(o.r[l]) + 60.0; RenderingServer.multimesh_set_custom_aabb(o.mm[l], AABB(Vector3(_cam.x - r, -60, _cam.z - r), Vector3(r * 2, 260, r * 2))); RenderingServer.instance_set_visible(o.inst[l], true)
+	var r := float(o.r[l]) + 60.0; RenderingServer.multimesh_set_custom_aabb(o.mm[l], AABB(Vector3(_cam.x - r, -60, _cam.z - r), Vector3(r * 2, 260, r * 2))); RenderingServer.instance_set_visible(o.inst[l], zeigen)
 func _boden(o: Art, q: int) -> void:
 	o.gerade[o.zellen[q]] = true
 	for t in range(o.zellen[q + 1], o.zellen[q + 1] + o.zellen[q + 2]):
@@ -231,7 +256,7 @@ func _lampen_bauen() -> void:
 		var hh := 26.0 if L[3] == "flut" else (15.0 if L[3] == "spot" else 9.5); _mm_vol.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(r * 1.7, hh, r * 1.7)), L[0] + Vector3(0, .5 - hh * .5, 0))); _mm_vol.set_instance_custom_data(i, Color(fa.r, fa.g, fa.b, r))
 	_glow = MultiMeshInstance3D.new(); _glow.multimesh = _mm_glow; _vol = MultiMeshInstance3D.new(); _vol.multimesh = _mm_vol
 	for a in [[_glow, "glow"], [_vol, "licht"]]:
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/prop_%s.gdshader" % a[1]); a[0].material_override = m; a[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(a[0])
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/prop_%s.gdshader" % a[1]); a[0].material_override = m; a[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; a[0].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(a[0])
 	_vol.material_override.render_priority = -10
 func _farbe(typ: String, ai: int) -> Color:
 	if arten[ai].name.contains("altstadt") or arten[ai].name.contains("wand"): return Color(1.0, .72, .42)
@@ -241,7 +266,7 @@ func _lichter_bauen() -> void:
 	_sprung = true; _licht.clear(); _licht_l.clear(); _licht_e.clear(); var n: int = PRESET[_preset][1]
 	for i in n:
 		var s := SpotLight3D.new(); s.rotation.x = -PI / 2; s.spot_range = 18; s.spot_angle = 74; s.spot_angle_attenuation = 7.0; s.spot_attenuation = .25; s.light_energy = 0; s.light_specular = .6; s.light_size = .12; s.shadow_enabled = false; s.shadow_caster_mask = 0xFFFFFFFF & ~LAMPEN_EBENE; s.shadow_bias = .06; s.visible = false; s.light_volumetric_fog_energy = 1.4
-		add_child(s); _licht.append(s); _licht_l.append(-1); _licht_e.append(0.0)
+		s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(s); _licht.append(s); _licht_l.append(-1); _licht_e.append(0.0)      # ohne Zwischenbilder, sonst fliegt das Licht beim Umsetzen von Laterne zu Laterne
 func _licht_schritt(dt: float) -> void:
 	if _licht.is_empty(): return
 	if _nacht > .01 and _nacht_alt <= .01: _sprung = true
@@ -481,7 +506,7 @@ func _umfahren(o: Art, t: int, pos: Vector3, vel: Vector3) -> float:
 		for j in range(2, b.size()): PhysicsServer3D.body_set_shape_disabled(b[0], b[j], true)
 	if o.meta.has("latte"): _latten_werfen(o, t, x, pos, vel); _verstecken(o, t); _melden(o, fuss, sp); return .05 + .10 * fest
 	# ganze Gruppe als kippendes Wrack
-	var w := Node3D.new(); w.position = fuss; add_child(w); var hor := Vector3(vel.x, 0, vel.z).normalized(); var zaun := o.name.begins_with("zaun") or o.name == "gartentor"
+	var w := Node3D.new(); w.position = fuss; w.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(w); var hor := Vector3(vel.x, 0, vel.z).normalized(); var zaun := o.name.begins_with("zaun") or o.name == "gartentor"
 	for i in range(0, teile.size(), 2):
 		var a := arten[teile[i]]; var q := teile[i + 1]; var y := _xf(a.buf, q); var h := Node3D.new(); h.transform = Transform3D(Basis(), y.origin - fuss); w.add_child(h); var mi := _bild(h, a, q); mi.transform = Transform3D(y.basis, Vector3.ZERO)
 		if a.name.begins_with("lamp_"): mi.set_instance_shader_parameter("einzel", Vector4(0, 0, 0, 1)); _lampe_aus(a.i, q)
@@ -521,5 +546,5 @@ func _latten_werfen(o: Art, t: int, x: Transform3D, pos: Vector3, vel: Vector3) 
 		if _latten.size() < 72:
 			b = RigidBody3D.new(); b.mass = .8; b.collision_layer = 4; b.collision_mask = 1 | 2; var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3(.085, .93, .022); cs.shape = sh; cs.position.y = .48; b.add_child(cs); var mi := MeshInstance3D.new(); mi.mesh = _latte_mesh; b.add_child(mi); b.set_meta("bild", mi); add_child(b); _latten.append(b)
 		else: b = _latten[_latte_i % 72]; _latte_i += 1
-		(b.get_meta("bild") as MeshInstance3D).set_instance_shader_parameter("einzel", fa); var u := -br + (i + .5) * br * 2.0 / 9.0; b.global_transform = Transform3D(x.basis.orthonormalized(), x * Vector3(u, .03, 0)); b.sleeping = false; var nah := 1.0 / (1.0 + (b.global_position - pos).length_squared())
+		(b.get_meta("bild") as MeshInstance3D).set_instance_shader_parameter("einzel", fa); var u := -br + (i + .5) * br * 2.0 / 9.0; b.global_transform = Transform3D(x.basis.orthonormalized(), x * Vector3(u, .03, 0)); b.reset_physics_interpolation(); b.sleeping = false; var nah := 1.0 / (1.0 + (b.global_position - pos).length_squared())
 		b.linear_velocity = vel * randf_range(.25, .8) * (.35 + nah) + Vector3(randf_range(-1, 1), randf_range(1.0, 4.5), randf_range(-1, 1)); b.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))

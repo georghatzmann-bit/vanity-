@@ -309,7 +309,7 @@ func _lies_post() -> void:
 			if _ueber == null: _ueber = pruefe_k(d.ueber); _ueber_viele = d.get("viele") == true
 			continue
 		if live and d.has("mu"): _z_er = Stun.pruefe_muster(d.mu)
-		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _satz = "Ihr habt verschiedene Spielversionen. Ladet euch beide die neueste."; continue
+		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _satz = net.Fassung.streit(int(Paket.zahl(d, "v", 0, 99999, 0))); continue
 		_satz = ""; if _antwort_t > 0 and not live: continue
 		if not live and la != _z_lauf: _z_lauf = la; if _still and _nr > 0 and _nr < 5 and la != _war_lauf: _frag()          # ein neuer Gastgeber hat gerade aufgemacht: gleich fragen, nicht erst beim naechsten Mal
 		if _wirt.get("r") == "?" and str(d.get("r")) != "?": _spaet = true

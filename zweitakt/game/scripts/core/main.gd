@@ -33,7 +33,7 @@ var _km_from := Vector3.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().auto_accept_quit = false; Startklar.anfang(); add_child(Startklar.new())
+	get_tree().auto_accept_quit = false; Startklar.anfang(); add_child(Startklar.new()); add_child(load("res://scripts/net/fassung.gd").new())          # gibt es eine neue Version? Fragt im Hintergrund
 	if ResourceLoader.exists(P.input): load(P.input).setup()
 	_apply_window(); var grund := Startklar.hindernis()
 	if grund != "": Startklar.meldung(self, grund, _start if grund == "ohne_karte" else Callable())
@@ -193,7 +193,7 @@ func _on_continue() -> void:
 func _on_multi(mode: String, code: String, player_name: String) -> void:
 	if not Game.has_save(): Game.start_new()
 	if player_name.strip_edges() != "": Game.settings.name = player_name.strip_edges().left(20); Game.save_settings()
-	if mod.get("net") == null: Events.net_status.emit("Mehrspieler ist nicht verfügbar.", false); return
+	if mod.get("net") == null: Events.net_status.emit("Online geht gerade nicht.", false); return
 	var ok: bool = mod.net.online or (await mod.net.host() if mode == "host" else await mod.net.join(code))          # die Lobby hat meistens schon verbunden
 	if ok: await _begin(false)
 

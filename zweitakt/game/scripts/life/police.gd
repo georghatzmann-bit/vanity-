@@ -518,11 +518,11 @@ func _regie(b: Node3D, dt: float) -> void:
 				if _warten <= 0.0: give_up()
 		Ph.KONTROLLE: _kontrolle_schritt(b, dt)
 
-## Ist die Streife so nah dran, dass die Kontrolle losgehen kann?
+## Ist die Streife so nah dran, dass die Kontrolle losgehen kann? Steht er schon eine Weile abseits der Strasse, laufen sie die laengere Strecke hin (der Wagen faehrt nicht ins Gelaende)
 func _da(b: Node3D) -> bool:
 	for w: Wagen in ([_erster] if _erster and not _erster.krad else []) + wagen.filter(func(x: Wagen) -> bool: return not x.krad) + wagen:      # Kontrolle macht die Besatzung im Kombi, das Kraftrad nur, wenn keiner da ist
 		var d := _ort(b).distance_to(w.mitte())
-		if w.sonder and absf(w.v) < 0.6 and d < (36.0 if stelle.spieler and w == stelle.w else 26.0) and bool(w.get_meta("sieht")): _erster = w; return true
+		if w.sonder and absf(w.v) < 0.6 and d < (55.0 if _halt_t > 6.0 and not fuss else 36.0 if stelle.spieler and w == stelle.w else 26.0) and bool(w.get_meta("sieht")): _erster = w; return true
 	return false
 
 ## Irgendwo in der Umgebung aufsetzen, wo das Blech nicht in einer Mauer oder einem parkenden Auto steckt

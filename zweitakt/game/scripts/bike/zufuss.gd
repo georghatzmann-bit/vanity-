@@ -37,7 +37,7 @@ var kontrolle := ""                                        ## Kontrolle auf dem 
 var gier := 0.0; var tempo := 0.0
 var _form: CollisionShape3D; var _kaps := CapsuleShape3D.new(); var _pq := PhysicsShapeQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new()
 var _t := 0.0; var _steh := Transform3D(); var _ziel := Transform3D(); var _von := Transform3D(); var _neig := 0.0; var _neig_k := 1.0; var _weg: Array[Vector3] = []; var _ab_platz := Vector3.ZERO
-var _vom_moped := false; var _lieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
+var _vom_moped := false; var _lieg_t := 0.0; var _mlieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
 var _krumen: Array[Vector3] = []; var _fest_t := 0.0; var _fest_o := Vector3.ZERO; var _fest_r: Array[float] = []; var _fest_n := 0; var _fest_h := 0.0; var _schild := {}; var _alt := Vector3.ZERO; var _echt := 0.0; var _ruhe_t := 0.0; var _anstoss := 0.0
 static var _winkel := {}; const Sfx := preload("res://scripts/audio/sfx.gd")
 
@@ -167,8 +167,8 @@ func _moped_takt(dt: float) -> void:
 		if not moped_liegt and _neig_k < 1.0 and zustand in [Z.LAUFEN, Z.HIN, Z.GESTUERZT]: _neig_k = minf(1.0, _neig_k + dt / .40); _setze_moped(_schraeg(_steh, _neig * smoothstep(0.0, 1.0, _neig_k)))
 		if not moped_liegt and zustand == Z.LAUFEN and Engine.get_physics_frames() % 6 == 0: _angefahren()
 	elif zustand != Z.FAHREN and b.st.crashed:                                          # faellt oder rutscht noch
-		_ruhe_t = _ruhe_t + dt if b.linear_velocity.length() < .12 and b.angular_velocity.length() < .25 else 0.0; _lieg_t += dt
-		if _ruhe_t > .8 or _lieg_t > 9.0: _parken(true)
+		_ruhe_t = _ruhe_t + dt if b.linear_velocity.length() < .12 and b.angular_velocity.length() < .25 else 0.0; _mlieg_t += dt
+		if _ruhe_t > .8 or _mlieg_t > 11.0: _parken(true)
 func _angefahren() -> void:
 	if not b.is_inside_tree(): return
 	var k := BoxShape3D.new(); k.size = Vector3(.5, .8, 1.7); var q := PhysicsShapeQueryParameters3D.new(); q.shape = k; q.collision_mask = 8; q.exclude = [b.get_rid()]; q.transform = Transform3D(b.global_basis, b.global_position + Vector3.UP * .55)
@@ -177,7 +177,7 @@ func _angefahren() -> void:
 ## Moped kippt um und bleibt liegen (angefahren, geschubst)
 func umwerfen(v: Vector3) -> void:
 	if zustand == Z.FAHREN or not abgestellt or moped_liegt: return
-	abgestellt = false; _lieg_t = 0.0; _ruhe_t = 0.0; _staender(false); b.crash.t = 0.0; b.st.crashed = true; b._mass_props(false); b.physics_material_override.friction = .52; b.physics_material_override.bounce = .1; b.geparkt = false; b.freeze = false; b._tele = false; b._dv = v.limit_length(7.0) + Vector3.UP * .4; b._dw = b.global_basis.z * (1.6 if v.dot(b.global_basis.x) < 0.0 else -1.6); b.sleeping = false; _ton("aufprall_leicht", b.global_position)
+	abgestellt = false; _mlieg_t = 0.0; _ruhe_t = 0.0; _staender(false); b.crash.t = 0.0; b.st.crashed = true; b._mass_props(false); b.physics_material_override.friction = .52; b.physics_material_override.bounce = .1; b.geparkt = false; b.freeze = false; b._tele = false; b._dv = v.limit_length(7.0) + Vector3.UP * .4; b._dw = b.global_basis.z * (1.6 if v.dot(b.global_basis.x) < 0.0 else -1.6); b.sleeping = false; _ton("aufprall_leicht", b.global_position)
 static func _tempo_von(o: Object) -> Vector3:
 	if o == null: return Vector3.ZERO
 	if o.has_meta("velocity"): return o.get_meta("velocity")
@@ -266,7 +266,7 @@ func _bewege(dt: float, w: Vector2, vmax: float) -> void:
 			else:
 				if _sprung: _ton("fuss_sprung_auf", global_position)
 				else: _tritt(global_position, clampf(-_fall * .2, .3, 1.0))
-				 _duck = clampf((-_fall - (4.6 if _sprung else 1.5)) * .10, 0.0, .55)
+				_duck = clampf((-_fall - (4.6 if _sprung else 1.5)) * .10, 0.0, .55)
 		_luft = 0.0; _fall = 0.0; _sprung = false
 	else: _luft += dt; gang.faellt = _bis_boden() if velocity.y < 0.0 else 9.0
 	if _duck > 0.0: _duck = maxf(0.0, _duck - dt * 1.6); gang.hocke = _duck if _steif <= 0.0 else gang.hocke
@@ -422,22 +422,20 @@ func versetzt() -> void: if not _selbst: aufs_moped()
 func sturz() -> bool:
 	if zustand != Z.FAHREN: return true
 	if not b.drive.is_empty() or r == null or not r.get("_puppe") or _im_rennen() or b.cfg.get("leihe") == true or Game.in_menu or Game.player != b: return false
-	zustand = Z.GESTUERZT; _vom_moped = true; _lieg_t = 0.0; _ruhig = 0.0; abgestellt = false; moped_liegt = true; _licht = b.st.headlight; b.abgestiegen = true; return true
+	zustand = Z.GESTUERZT; _vom_moped = true; _lieg_t = 0.0; _mlieg_t = 0.0; _ruhig = 0.0; abgestellt = false; moped_liegt = true; _licht = b.st.headlight; b.abgestiegen = true; return true
 func stolpern(v: Vector3) -> void:
 	if not zustand in [Z.LAUFEN, Z.HIN]: return
 	_satz_weg(); zustand = Z.GESTUERZT; _vom_moped = false; _lieg_t = 0.0; _ruhig = 0.0; nahe = false; collision_layer = 0; _form.set_deferred("disabled", true); velocity = Vector3.ZERO; tempo = 0.0; gang.hand = 0.0; r.ragdoll(true, v.limit_length(5.0) + Vector3.UP * 1.3); _ton("aufprall_leicht", global_position); gestolpert.emit()
 func _liegen(dt: float) -> void:
 	_lieg_t += dt; var ks: Array = r.puppe_koerper() if r.get("_puppe") else []; if ks.is_empty() or not is_instance_valid(ks[0]): _aufstehen(global_position, gier); return
 	var k: RigidBody3D = ks[0]; var p := k.global_position; global_position = p; _ruhig = _ruhig + dt if k.linear_velocity.length() < .45 else 0.0; var y := _karte_y(p)
-	if (_ruhig > .30 and _lieg_t > (1.35 if _vom_moped else .8)) or _lieg_t > (4.5 if _vom_moped else 3.0) or y != -INF and p.y < y - 1.5:
-		var o: Node3D = ks[1] if ks.size() > 1 else k; var auf := o.global_basis.y; var g := gier; if Vector2(auf.x, auf.z).length() > .25: if o.global_basis.z.y < 0.0: auf = -auf          # Bauchlage: Kopf voraus, Rueckenlage: Fuesse voraus
-		if Vector2(auf.x, auf.z).length() > .25: g = atan2(-auf.x, -auf.z)
-		_aufstehen(p, g)
+	if (_ruhig > .75 and _lieg_t > (1.35 if _vom_moped else .8)) or _lieg_t > (11.0 if _vom_moped else 5.0) or y != -INF and p.y < y - 1.5:
+		_aufstehen(p, gier)
 func _aufstehen(p: Vector3, g: float) -> void:
-	p = _freier_platz(p); gier = g; if gang.r == null: gang.r = r
-	if r.get("_puppe"): gang.aus_puppe(p, g, 1.15)
-	else: gang.an(r, p, g)
-	_auf_die_fuesse(p); zustand = Z.LAUFEN; aktiv = true; _steif = 1.05; _duck = 0.0; _anstoss = 1.6; _krumen.clear(); _still_s = 0.0; var vm := _vom_moped; _vom_moped = false; if vm: _lieg_t = 0.0
+	if gang.r == null: gang.r = r
+	if r.get("_puppe"): var bo := _boden(p, .7); var pl: Dictionary = gang.auf_ort(r, bo if absf(bo - p.y) < 1.2 else p.y - .15); p = _freier_platz(pl.p); gier = pl.g; gang.aus_puppe(p, gier, 1.15, pl)
+	else: p = _freier_platz(p); gier = g; gang.an(r, p, g)
+	_auf_die_fuesse(p); zustand = Z.LAUFEN; aktiv = true; _steif = maxf(.3, gang.auf_dauer() - .12); _duck = 0.0; _anstoss = 1.6; _krumen.clear(); _still_s = 0.0; var vm := _vom_moped; _vom_moped = false
 	aufgestanden.emit(vm); merken()
 
 # ================================================================ Zurueck zum Moped, Moped holen

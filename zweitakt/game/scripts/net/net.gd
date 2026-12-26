@@ -18,6 +18,7 @@ signal polizei_da(nr: int, d: Dictionary)      ## Streifenwagen (life/police_tei
 signal regeln_da(aenderungen: Array)          ## [[Titel, Wert], ...]; leer = gerade beigetreten
 signal schritt(text: String, anteil: float)          ## waehrend host() und join(): was gerade passiert, 1.0 = drin
 const Weg := preload("res://scripts/net/weg.gd")
+const Fassung := preload("res://scripts/net/fassung.gd")
 const Freunde := preload("res://scripts/net/freunde.gd")
 const Teile := preload("res://scripts/ui/lobby_teile.gd")
 const Code := preload("res://scripts/net/code.gd")
@@ -79,7 +80,8 @@ func _schirm(name_schirm: String, u: Node) -> void:
 ## Einmal je Spielstart: Einladungslink oder --beitreten=CODE fuehrt gleich in die Runde, sonst kurz nachsehen, ob ein Freund faehrt
 static var _begruesst := false
 func _erstes_menue(u: Node) -> void:
-	var c: String = Teile.start_code(); if c != "": u.oeffne("lobby", {code = c})
+	var c: String = Teile.start_code(); if c != "" and Fassung.veraltet(): u.oeffne("neuversion", {online = true})
+	elif c != "": u.oeffne("lobby", {code = c})
 	else: freunde.erster_blick()
 func _nach_zu() -> void:
 	for l: RefCounted in _nachlauf: l.schluss()
@@ -175,7 +177,9 @@ func join(ziel: String) -> bool:
 	_an(1, hallo({})); bis = Time.get_ticks_msec() + 7000
 	while l == _lauf and _peer and _antwort.is_empty() and Time.get_ticks_msec() < bis: await get_tree().process_frame
 	if l != _lauf: return false
-	if _antwort.get("t") != "willkommen": var g := Paket.satz(_antwort.get("grund")); leave(); _melde(g if g != "" else "Dein Freund antwortet nicht. Versuch es noch einmal.", false); return false
+	if _antwort.get("t") != "willkommen":
+		var g := Paket.satz(_antwort.get("grund")); if "version" in g.to_lower() and not _antwort.has("v"): g = Fassung.ALT          # so antwortet nur eine Runde mit 0.2.1 oder aelter
+		leave(); _melde(g if g != "" else "Dein Freund antwortet nicht. Versuch es noch einmal.", false); return false
 	_mein_code = Code.zeige(z.treff) if z.treff != "" else (_mein_code if _mein_code != "" else Code.mache(z.ip, z.port)); schritt.emit("Du bist dabei", 1.0); await get_tree().process_frame; if l != _lauf or not online: return false
 	_melde("Du bist dabei. %d Leute auf der Strecke." % players.size(), true); regeln_da.emit([]); return true
 ## Gleich beim Empfang, nicht erst im naechsten Bild: Direkt danach kommen schon die Mitspieler, jeder in einer eigenen Nachricht
@@ -287,7 +291,7 @@ func polizei(d: Dictionary, sicher := false) -> void:
 func _raus(p: int, grund: String, sperren := false) -> void:                  ## hoeflich ablehnen, dann trennen
 	if _raus_.has(p): return
 	if sperren: _bann[_leitung.adresse(p)] = Time.get_ticks_msec() + 60000; bilanz.muell += 1
-	_an(p, {t = "nein", grund = grund}); _raus_[p] = .5; _wart.erase(p); if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _weg(nr); an_alle({t = "weg", nr = nr})
+	_an(p, {t = "nein", grund = grund, v = Paket.PROTO}); _raus_[p] = .5; _wart.erase(p); if _nr.has(p): var nr: int = _nr[p]; _nr.erase(p); _pid.erase(nr); _weg(nr); an_alle({t = "weg", nr = nr})
 func _process(dt: float) -> void:
 	for i in range(_nachlauf.size() - 1, -1, -1): if _nachlauf[i].fertig(): _nachlauf.remove_at(i)
 	if online and not umzug.laeuft: umzug.takt(dt)
@@ -322,10 +326,16 @@ func _muell(p: int) -> void:
 	bilanz.muell += 1; if not gastgeber: return
 	var n: int = _unsinn.get(p, 0) + 1; _unsinn[p] = n; if n >= 6 or not _nr.has(p) and n >= 2: _raus(p, "Deine Daten sind kaputt.", true)
 
+## Jemand mit anderer Version will dazu: Beide Seiten sagen, wer aktualisieren muss
+var _streit_t := -99999
+func _andere_fassung(p: int, d: Dictionary) -> void:
+	var v := int(Paket.zahl(d, "v", 0, 99999, 0)); _raus(p, Fassung.NEU if v < Paket.PROTO else Fassung.ALT)
+	if Time.get_ticks_msec() - _streit_t < 15000: return
+	_streit_t = Time.get_ticks_msec(); var wer := Paket.name_(d.get("name")); _melde("%s wollte mitfahren, hat aber eine ältere Version. Sie wird im Launcher aktualisiert." % wer if v < Paket.PROTO else "%s hat eine neuere Version. Aktualisiere dein Spiel im Launcher." % wer, false)
 func _vom_spieler(p: int, d: Dictionary) -> void:
 	if not _nr.has(p):
 		if d.t != "hallo": _muell(p); return
-		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _raus(p, "Ihr habt verschiedene Spielversionen. Ladet euch beide die neueste."); return
+		if int(Paket.zahl(d, "v", 0, 99999, 0)) != Paket.PROTO: _andere_fassung(p, d); return
 		var alt: int = umzug.kenne(p, d); var nr := alt; if alt == 0: for i in range(1, MAX + 1): if not players.has(i): nr = i; break
 		if alt == 0 and (nr == 0 or players.size() >= int(runde.max)): _raus(p, "Die Runde ist voll. Der Gastgeber lässt %d Leute mitfahren." % runde.max); return
 		if alt: umzug.zurueck(nr, p)

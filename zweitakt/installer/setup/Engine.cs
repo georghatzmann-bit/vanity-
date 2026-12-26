@@ -120,6 +120,8 @@ namespace ZweitaktSetup
     {
         public const string Beleg = ".zweitakt.json", LauncherName = "ZWEITAKT-Launcher.exe", Unterordner = "ZweitaktHeimsheim", SpielOrdner = "spiel";
         const string AlterName = "ZWEITAKT-Setup.exe", NeuOrdner = "spiel.neu", AltOrdner = "spiel.alt", RestOrdner = "spiel.rest", FassungDatei = ".fassung.json", VzDatei = ".verzeichnis.gz", StandDatei = ".laden.json", StandVz = ".laden.gz", RestStand = ".rest.json", RestVz = ".rest.gz";
+        /// <summary>Was das Spiel beim Start mitbekommt: Es kommt vom Launcher (dann sagt es nicht noch einmal „Neue Version da“), und wo der liegt. Damit kann es ihn später selbst öffnen, wenn jemand die EXE direkt startet.</summary>
+        public static string SpielZeile(string ordner, string selbst) { var p = Path.Combine(ordner ?? "", LauncherName); if (!File.Exists(p)) p = selbst; return string.IsNullOrEmpty(p) ? "-- --launcher" : "-- \"--launcher=" + p + "\""; }
         const long Reserve = 200L << 20;
         static readonly string[] Eigenes = { Beleg, LauncherName, AlterName, StandDatei, StandVz, RestStand, RestVz, StandDatei + ".neu", LauncherName + ".neu", LauncherName + ".alt" };
 

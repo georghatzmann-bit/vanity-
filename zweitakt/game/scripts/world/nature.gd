@@ -30,7 +30,9 @@ var _netz := []                        ## [Art][Stufe] -> ArrayMesh
 var _nah: PackedFloat32Array
 var _start: PackedInt32Array
 var _idx: PackedInt32Array
-var _mm := {}                          ## "stufe_art" -> MultiMeshInstance3D
+var _mm := {}                          ## "stufe_art" -> MultiMeshInstance3D (gerade zu sehen)
+var _mm2 := {}                         ## dasselbe noch einmal, verdeckt: wird neu gefuellt und zwei Bilder spaeter gegen das sichtbare getauscht
+var _tausch := {}                      ## "stufe_art" -> ab diesem Bild tauschen
 var _mats := {}                        ## Stufenname -> ShaderMaterial
 var _fern: Array[MultiMeshInstance3D] = []
 var _fern_mat: ShaderMaterial
@@ -108,6 +110,8 @@ func _materialien() -> void:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _netz[a][{"0": 0, "1": 1, "2": 2, "s0": 1, "s1": 2}[k]]; mm.custom_aabb = AABB(Vector3(-1e5, -1e3, -1e5), Vector3(2e5, 2e3, 2e5))
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _mats[k + ("b" if _busch[a] else "")]; n.visible = false; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if k.begins_with("s") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); _mm[k + "_" + str(a)] = n
+			if k.begins_with("s"): continue
+			var m2: MultiMesh = mm.duplicate(); var n2: MultiMeshInstance3D = n.duplicate(); n2.multimesh = m2; add_child(n2); _mm2[k + "_" + str(a)] = n2
 
 func _fernfeld() -> void:
 	_hat_fern = ResourceLoader.exists(ART + "fern_farbe.res") and FileAccess.file_exists(ART + "fern.json")
@@ -165,16 +169,24 @@ func _sammeln(p: Vector3) -> void:
 	_erg = out
 
 ## Fertige Puffer an die Grafikkarte geben. budget = Mikrosekunden je Bild (Rest folgt im naechsten Bild, die Reserve RAND deckt das ab)
+## Gefuellt wird immer das verdeckte Netz. Auf Platz i steht danach ein anderer Baum als vorher; im selben Bild gezeigt, halten Kantenglaettung (FSR) und
+## Bewegungsunschaerfe das fuer eine Bewegung quer durchs Bild und verwischen stehende Baeume. Zwei Bilder spaeter weiss die Grafik, dass alles steht.
 func _uebernehmen(budget := 1000000) -> void:
 	var t0 := Time.get_ticks_usec()
 	for k in _erg.keys():
-		var n: MultiMeshInstance3D = _mm[k]; var b = _erg[k]; _erg.erase(k)
-		if b == null or b.is_empty(): n.visible = false; continue
+		var n: MultiMeshInstance3D = _mm2.get(k, _mm[k]); var b = _erg[k]; _erg.erase(k)
+		if b == null or b.is_empty(): (_mm[k] as MultiMeshInstance3D).visible = false; continue
 		var m := n.multimesh; var c: int = b.size() / 16
 		if c > m.instance_count or c * 4 < m.instance_count: m.instance_count = int(c * 1.35) + 4
-		b.resize(m.instance_count * 16); m.buffer = b; m.visible_instance_count = c; n.visible = true
+		b.resize(m.instance_count * 16); m.buffer = b; m.visible_instance_count = c
+		if n == _mm[k]: n.visible = true
+		else: _tausch[k] = Engine.get_frames_drawn() + 2
 		if Time.get_ticks_usec() - t0 > budget: break
 	if _erg.is_empty(): _pos = _soll
+func _tauschen(alle := false) -> void:
+	for k: String in _tausch.keys():
+		if not alle and Engine.get_frames_drawn() < _tausch[k]: continue
+		var n: MultiMeshInstance3D = _mm2[k]; n.visible = true; (_mm[k] as MultiMeshInstance3D).visible = false; _mm2[k] = _mm[k]; _mm[k] = n; _tausch.erase(k)
 
 ## Wind, wie ihn die Shader sehen (m/s * 0,28); ohne Himmel der Grundwert aus dem Projekt
 func _windvektor() -> Vector3:
@@ -185,9 +197,10 @@ func _windvektor() -> Vector3:
 func sofort() -> void:
 	if not ok: return
 	if _auftrag >= 0: WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
-	if not _erg.is_empty(): _uebernehmen()
+	_tauschen(true)
+	if not _erg.is_empty(): _uebernehmen(); _tauschen(true)
 	var c := get_viewport().get_camera_3d()
-	if c and c.global_position.distance_to(_pos) > 0.5: _soll = c.global_position; _sammeln(_soll); _uebernehmen()
+	if c and c.global_position.distance_to(_pos) > 0.5: _soll = c.global_position; _sammeln(_soll); _uebernehmen(); _tauschen(true)
 
 var _wind := Vector3(1.0, 0.0, 0.35)
 var _wind_t := 99.0
@@ -200,12 +213,13 @@ func stream(cam: Vector3) -> void:
 		_boe += Vector2(_wind.x, _wind.z) * 0.16 * minf(_boe_t, 0.1); _boe_t = 0.0
 		if _boe.length_squared() > 4.0e6: _boe = Vector2.ZERO
 		for m in _alle_mats: m.set_shader_parameter(&"boe_weg", _boe)
+	if not _tausch.is_empty(): _tauschen()
 	if cam.distance_squared_to(_mat_cam) > .0025: _mat_cam = cam; for m in _alle_mats: m.set_shader_parameter(&"cam_pos", cam)
 	if _auftrag >= 0 and WorkerThreadPool.is_task_completed(_auftrag): WorkerThreadPool.wait_for_task_completion(_auftrag); _auftrag = -1
 	if _auftrag == -1 and not _erg.is_empty(): _uebernehmen(900)
 	var j := Vector2(cam.x - _pos.x, cam.z - _pos.z).length() if _pos.is_finite() else 1e9
 	if j > 60.0: sofort()                 # Sprung: ohne Verzoegerung
-	elif j > 3.5 and _auftrag == -1 and _erg.is_empty(): _soll = cam; _auftrag = WorkerThreadPool.add_task(_sammeln.bind(cam), true, "Natur")
+	elif j > 3.5 and _auftrag == -1 and _erg.is_empty() and _tausch.is_empty(): _soll = cam; _auftrag = WorkerThreadPool.add_task(_sammeln.bind(cam), true, "Natur")
 	_gras(cam)
 	if takt: _spuren(cam)
 	var a := _anker(); var q := a.global_position if a else cam

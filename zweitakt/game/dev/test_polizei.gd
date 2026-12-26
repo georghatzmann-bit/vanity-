@@ -229,7 +229,8 @@ func _jagd(orte: Array, tempo: float, sek: float, haerte := "locker", ag := 1.6)
 		if puppe.s > puppe.linie.n() - 30: puppe.ziel = tempo; break
 	return o
 func _luecke(w: Node) -> float:                    ## Blech zu Moped
-	var q: Vector2 = Vector2(puppe.global_position.x, puppe.global_position.z) - w.mitte(); var l := absf(q.dot(w.h)) - 2.34; var c := absf(q.dot(Vector2(-w.h.y, w.h.x))) - 0.94; return Vector2(maxf(l, 0), maxf(c, 0)).length()
+	var q: Vector2 = Vector2(puppe.global_position.x, puppe.global_position.z) - w.mitte(); var l: float = absf(q.dot(w.h)) - (w.BUG + w.HECK) * 0.5; var c: float = absf(q.dot(Vector2(-w.h.y, w.h.x))) - w.HALB;          # das Kraftrad ist schmaler und kuerzer als ein Kombi
+	return Vector2(maxf(l, 0), maxf(c, 0)).length()
 
 const LANG := [[17, 1092], [15, 975], [0, 804], [-124, 448], [-166, 310], [-266, 325], [-566, 245], [-656, 333], [-637, 484], [-458, 610], [-310, 889], [-121, 969], [15, 975], [17, 1092], [59, 1127], [241, 1004], [575, 853], [984, 811]]
 func t_flucht() -> void:
@@ -247,8 +248,23 @@ func t_feldweg() -> void:
 	# quer ueber die Wiese davon (kein Weg fuer Autos)
 	var q := Vector2(puppe.global_position.x, puppe.global_position.z); var h := Vector2(1, 0.12).normalized(); t = 0.0; puppe.linie = null
 	while pol.phase != 0 and t < 90.0: await physics_frame; t += 1.0 / 60; q += h * 9.0 / 60.0; puppe.v = 9.0; puppe._lege(q, h, .016)
-	pruefe("ueber Wiese und Gassen abgehaengt", pol.phase == 0, "nach %.0f s" % t); pruefe("Funk meldet Verlust", log_.say.any(func(x): return x.begins_with("Funk")), str(log_.say.slice(-2))); pruefe("Stufe wieder 0", log_.wanted[-1] == 0, str(log_.wanted)); await warte(40.0)
-	var w: Node = pol.wagen[0]; pruefe("Streife faehrt wieder normal", not w.sonder and (w.v > 1.0 or w.parken or w.fern), "v %.1f fest %.1f fern %s" % [w.v, w.fest, w.fern])
+	pruefe("ueber Wiese und Gassen abgehaengt", pol.phase == 0, "nach %.0f s" % t); pruefe("Funk meldet Verlust", log_.say.any(func(x): return x.begins_with("Funk")), str(log_.say.slice(-2))); pruefe("Stufe wieder 0", log_.wanted[-1] == 0, str(log_.wanted))
+	puppe.setze(Vector2(1300, 1800), Vector2(0, 1)); await warte(40.0)          # weit weg damit: die Puppe blieb sonst mit 9 m/s auf dem Tacho am Feldrand stehen, wurde wiedergefunden und die Jagd ging von vorn los
+	var w: Node = pol.wagen[0]; var ab: Vector2 = w.mitte(); var weg := 0.0          # ueber 15 s statt eines einzigen Blicks: an einer Haltlinie darf er gerade stehen
+	for i in 15:
+		await warte(1.0); weg = maxf(weg, w.mitte().distance_to(ab))
+		if a.has("genau"): print("   W %s v %.1f wunsch %.1f s %.0f/%d wend %d rueck %.1f fest %.1f klemm %.1f steht %.1f halt %d luft %.1f hind %s daneben %.2f k %.2f auftrag %s phase %d sonder %s parken %s wer %s" % [w.mitte().snapped(Vector2(0.1, 0.1)), w.v, w._wunsch, w.s, w.linie.n(), w.wendet, w.rueck, w.fest, w._klemm_t, w.steht_bis, w._halt_i, w.luft, w.hindernis, w._daneben(w.p, w.h), w.linie.k[int(w.s)], w.get_meta("auftrag"), pol.phase, w.sonder, w.parken, str(log_.say.slice(-3))])
+	pruefe("Streife faehrt wieder normal", not w.sonder and (weg > 8.0 or w.parken or w.fern), "in 15 s %.0f m weit, v %.1f fest %.1f fern %s" % [weg, w.v, w.fest, w.fern])
+	# Er bleibt 30 bis 50 m abseits der Strasse einfach stehen: Der Wagen bleibt auf der Strasse, die Beamten laufen hin
+	stelle(w, strecke([[15, 975], [0, 804], [-124, 448], [-166, 310]], false), 30.0); await warte(1.0); var platz := Vector2.INF
+	for r in [44.0, 36.0, 30.0]:
+		for i in 24:
+			var z: Vector2 = w.mitte() + Vector2.RIGHT.rotated(TAU * i / 24.0) * r; var st := PhysicsRayQueryParameters3D.create(Vector3(w.mitte().x, pol.netz._y(w.mitte().x, w.mitte().y) + 1.5, w.mitte().y), Vector3(z.x, pol.netz._y(z.x, z.y) + 1.2, z.y), 2)
+			if platz == Vector2.INF and pol.netz.lage(z, Vector2.RIGHT, true, 12.0).is_empty() and pol.get_world_3d().direct_space_state.intersect_ray(st).is_empty(): platz = z
+	if platz == Vector2.INF: print("   kein freier Platz abseits gefunden"); return
+	_illegal(); puppe.setze(platz, Vector2(0, 1), 0.0); pol._ruhe = 0.0; pol._anhalten(w); pol._neu(pol.Ph.VERFOLGUNG); pol.jagd.beginn(); t = 0.0; var neben := 0.0
+	while pol.phase != 4 and t < 60.0: await physics_frame; t += 1.0 / 60; neben = maxf(neben, w._daneben(w.p, w.h))
+	pruefe("steht abseits: sie laufen hin", pol.phase == 4 and neben < 0.05, "nach %.0f s, Phase %d, Wagen %.0f m weg, Raeder %.2f m neben der Strasse" % [t, pol.phase, platz.distance_to(pol._erster.mitte()) if pol._erster else -1.0, maxf(0.0, neben)])
 
 func t_stufen() -> void:
 	var o := await _jagd(LANG + LANG, 16.5, 260.0); pruefe("locker: nie ueber 3", o.stufe <= 3 and o.stufe >= 2, str(o)); o = await _jagd(LANG + LANG, 16.5, 150.0, "normal"); pruefe("normal: steigert sich", o.stufe >= 3, str(o)); o = await _jagd(LANG + LANG, 16.5, 200.0, "hart"); pruefe("hart: bis 5", o.stufe >= 4, str(o)); pruefe("hart: rammt trotzdem nie", o.nah > 0.45, "%.2f m" % o.nah)

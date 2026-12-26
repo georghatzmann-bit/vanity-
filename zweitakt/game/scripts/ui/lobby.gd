@@ -9,6 +9,7 @@ const T2 := preload("res://scripts/ui/teil2.gd")
 const L := preload("res://scripts/ui/lobby_teile.gd")
 const Code := preload("res://scripts/net/code.gd")
 const Regeln := preload("res://scripts/net/regeln.gd")
+const Fassung := preload("res://scripts/net/fassung.gd")
 const Kurse := preload("res://scripts/missions/kurse.gd")
 const REITER := ["Runde", "Regeln", "Rennen und Spiele"]
 const GROSS := ["entspannt", "normal", "hart"]          ## die drei grossen Vorlagen, der Rest steht unter "Mehr"
@@ -37,7 +38,7 @@ func hinweise() -> Array: return [["ui_accept", "Wählen"], ["ui_cancel", "Abbre
 func bauen() -> void:
 	_name = LineEdit.new(); _name.max_length = 16; _name.custom_minimum_size = Vector2(260, 48); _name.placeholder_text = "Dein Spitzname"; _name.accessibility_name = "Dein Name"; _name.select_all_on_focus = true; _name.context_menu_enabled = false; _name.add_theme_font_override("font", Stil.kopf()); _name.add_theme_font_size_override("font_size", 24)
 	_name.focus_entered.connect(func() -> void: if not Z.gamepad: _name.edit.call_deferred()); _name.text_submitted.connect(func(_t2: String) -> void: _ziel = fokus_start()); var r := B.reihe(14); var nl := Stil.label("So heißt du", "text", Stil.TEXT2); nl.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(nl); r.add_child(_name); _mehr = B.Knopf.new("Mehr", "leise", "zahnrad"); _mehr.pressed.connect(func() -> void: seite = "" if seite == "mehr" else "mehr"; _baue()); r.add_child(_mehr); _name_f = r
-	kopf("Mehrspieler", "Bis zu 8 Leute auf derselben Karte", false, _name_f); _reiter = B.Reiter.new(REITER, 26); _reiter.visible = false; inhalt.add_child(_reiter); _reiter.gewechselt.connect(func(_i: int) -> void: _baue())
+	kopf("Online", "Bis zu 8 Leute auf derselben Karte", false, _name_f); _reiter = B.Reiter.new(REITER, 26); _reiter.visible = false; inhalt.add_child(_reiter); _reiter.gewechselt.connect(func(_i: int) -> void: _baue())
 	_platz = B.spalte(20); _platz.size_flags_vertical = SIZE_EXPAND_FILL; inhalt.add_child(_platz); var f := B.Flaeche.new(12, Color(1, 1, 1, .05)); f.innen_rand(18, 10); f.visible = false; inhalt.add_child(f); _leiste = f; var sp := B.reihe(12); f.add_child(sp); _punkt = Kreis.new(); sp.add_child(_punkt); _status = Stil.label("", "text"); _status.size_flags_horizontal = SIZE_EXPAND_FILL; _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _status.custom_minimum_size.x = 600; sp.add_child(_status)
 func auf(d: Dictionary) -> void:
 	net = get_tree().get_first_node_in_group("net"); if net and not net.has_method("host"): net = null
@@ -126,7 +127,7 @@ func _b_start() -> void:
 	_code.focus_entered.connect(func() -> void: _hinweis.text = _code_satz()); if net and net.has_method("vorwaermen"): _code.focus_entered.connect(net.vorwaermen)
 	var u := _reihe(_platz, true); var fs := _spalte(u, "Deine Freunde", 0.0, _freunde_kopf()); _freunde = B.spalte(8); fs.add_child(_freunde); _zeige_freunde(); var ls := _spalte(u, "In deinem WLAN"); _lan = B.spalte(8); ls.add_child(_lan); _zeige_lan()
 	_nachbarn(); _start = _platz.get_child(0).get_meta("start") if _fund != "" else _host_k
-	if net == null: _sage("Mehrspieler ist gerade nicht verfügbar.", Stil.WARNUNG)
+	if net == null: _sage("Online geht gerade nicht.", Stil.WARNUNG)
 ## Pfeile und Gamepad: Das Codefeld ist ein Eingabefeld und findet seine Nachbarn nicht von selbst
 func _nachbarn() -> void:
 	var weg := func(a: Control, seite_: Side, z: Control) -> void: a.set_focus_neighbor(seite_, a.get_path_to(z))
@@ -163,7 +164,7 @@ func _zeige_lan() -> void:
 	_lan_key = k; var fok := _fokus_wer(_lan); B.leeren(_lan)
 	for q: Dictionary in l:
 		var voll := int(q.get("n", 1)) >= int(q.get("max", 8)); var ok: bool = q.get("passt", true) and not voll; var regeln := str(q.get("regeln", "")); var info := str(q.get("modus", "Freie Fahrt")) + (" · Regeln: " + regeln if regeln != "" else ""); var ziel := str(q.get("code", q.get("ip", "")))
-		var p := T2.Posten.new("leute", str(q.get("runde", "")) if str(q.get("runde", "")) != "" else str(q.get("name", "Spiel")), "Andere Spielversion. Ladet euch beide die neueste." if not q.get("passt", true) else ("Voll" if voll else info), "%d/%d" % [int(q.get("n", 1)), int(q.get("max", 8))], 66); p.set_meta("wer", ziel); p.gesperrt = not ok; p.disabled = not ok; p.pressed.connect(_join.bind(ziel, str(q.get("name", "")))); _lan.add_child(p)
+		var p := T2.Posten.new("leute", str(q.get("runde", "")) if str(q.get("runde", "")) != "" else str(q.get("name", "Spiel")), "Andere Version. Bitte im Launcher aktualisieren." if not q.get("passt", true) else ("Voll" if voll else info), "%d/%d" % [int(q.get("n", 1)), int(q.get("max", 8))], 66); p.set_meta("wer", ziel); p.gesperrt = not ok; p.disabled = not ok; p.pressed.connect(_join.bind(ziel, str(q.get("name", "")))); _lan.add_child(p)
 	if l.is_empty(): _lan.add_child(T2.punkt("suche", "Gerade keine Runde. Macht jemand bei dir zu Hause eine auf, steht sie von allein hier.", Stil.TEXT2, "text"))
 	_fokus_da(_lan, fok)
 func _fokus_wer(z: Node) -> String: var f := get_viewport().gui_get_focus_owner(); return str(f.get_meta("wer", "?")) if f and z.is_ancestor_of(f) else ""
@@ -237,7 +238,7 @@ func _b_fehler() -> void:
 	var mk := B.Knopf.new("Mehr dazu", "leise", "info"); mk.pressed.connect(func() -> void: _rat_auf = not _rat_auf; kasten.visible = _rat_auf); u.add_child(mk); v.add_child(kasten)
 func _hilfe() -> Array:
 	var f := _fehler.to_lower(); var oft: int = _fehl.get(_ziel_code, 0); var selbst := ["Selbst eine Runde aufmachen", func() -> void: seite = ""; _baue(); _host(), "leute"]
-	if "version" in f: return ["Neueste Version holen", func() -> void: OS.shell_open(L.LAUNCHER), "laden" if Sym.gibt("laden") else "los"]
+	if "version" in f and not "dein freund hat" in f: return ["Launcher öffnen", func() -> void: if Fassung.oeffne_launcher(get_tree()) == "seite": _sage("Der Launcher war nicht zu finden. Im Browser ist die Seite zum Laden offen.", Stil.WARNUNG), "laden" if Sym.gibt("laden") else "los"]
 	if "die runde auf" in f or "hotspot" in f and oft > 1: return selbst                       # umgedreht klappt es oft: Dann kommt der andere zu mir
 	if _ziel_code != "" and _vorbei(): return selbst if _wer != "" else ["Code noch einmal eingeben", func() -> void: seite = ""; _baue(); if _code: _code.loeschen(); _ziel = _code, "stift" if Sym.gibt("stift") else "neu"]
 	return ["Noch einmal versuchen", func() -> void:

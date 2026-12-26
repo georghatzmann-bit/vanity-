@@ -7,9 +7,19 @@ uniform float naesse = 0.0;
 instance uniform vec4 einzel = vec4(0.0);
 varying flat vec4 v_inst;
 varying float v_h;
+// Maschen je Kachel (quer, hoch) der sechs Lagen. Werden die Maschen kleiner als rund zehn Bildpunkte, reiben sie sich am Bildraster und der Zaun zeigt grosse
+// gebogene Streifen, die beim Fahren wandern. Dann wird ueber ganze Maschen gemittelt: aus dem Gitter wird ein gleichmaessiger Schleier, wie in echt.
+const vec2 MASCHEN[6] = { vec2(10.0, 10.0), vec2(20.0, 5.0), vec2(8.0, 0.0), vec2(9.0, 9.0), vec2(8.0, 0.0), vec2(7.0, 0.0) };
 void vertex() { v_inst = INSTANCE_CUSTOM + einzel; v_h = VERTEX.y; }
 void fragment() {
-	vec3 t = texture(tex_netz, vec3(UV, floor(UV2.x + 0.5))).rgb;
+	float lage = floor(UV2.x + 0.5); vec2 m = MASCHEN[clamp(int(lage), 0, 5)]; vec2 gx = dFdx(UV), gy = dFdy(UV);
+	vec2 je = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); vec2 grob = smoothstep(vec2(0.09), vec2(0.22), je * m);      // Maschen je Bildpunkt, quer und hoch
+	vec3 t = texture(tex_netz, vec3(UV, lage)).rgb;
+	if (max(grob.x, grob.y) > 0.0) {
+		vec2 s = vec2(grob.x > 0.0 ? 1.0 / m.x : je.x, grob.y > 0.0 ? 1.0 / m.y : je.y); vec3 g = vec3(0.0);
+		for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)) * 0.5 - 0.25; g += textureGrad(tex_netz, vec3(UV + o * s, lage), vec2(s.x * 0.5, 0.0), vec2(0.0, s.y * 0.5)).rgb; }
+		t = mix(t, g * 0.25, max(grob.x, grob.y));
+	}
 	NORMAL = normalize(NORMAL);
 	float holz = clamp(UV2.y, 0.0, 1.0);
 	vec3 a = mix(COLOR.rgb, v_inst.rgb, holz * step(0.0005, v_inst.r + v_inst.g + v_inst.b));

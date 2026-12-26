@@ -152,7 +152,7 @@ namespace ZweitaktSetup
                     var m = await e.Nachsehen(CancellationToken.None); if (da != null && !da.Uralt && a.Alt == null && Einrichter.Vergleich(da.Version, m.Version) == 0 && string.Equals(da.Ordner, Einrichter.ZielBestimmen(a.Ziel), StringComparison.OrdinalIgnoreCase)) { e.BelegSchreiben(da.Ordner, a); e.LauncherMitnehmen(a, da.Ordner); e.Eintragen(da, a, m.Entpackt); Console.WriteLine("Schon auf dem neuesten Stand: " + da.Version + " in " + da.Ordner); }
                     else { da = await e.Installieren(a, m, CancellationToken.None); Console.WriteLine("Installiert: " + da.Version + " in " + da.Ordner); }
                 }
-                if (S.Starten) Process.Start(new ProcessStartInfo(da.ExePfad) { WorkingDirectory = da.Spiel, UseShellExecute = false }); return 0;
+                if (S.Starten) Process.Start(new ProcessStartInfo(da.ExePfad, Einrichter.SpielZeile(da.Ordner, Selbst)) { WorkingDirectory = da.Spiel, UseShellExecute = false }); return 0;
             }
             catch (SetupFehler x) { Sys.Protokoll(x.Grund + ": " + x.Message + " " + x.InnerException); Console.WriteLine("FEHLER: " + x.Message + "\n" + x.Rat); return x.Grund == Grund.SpielLaeuft ? 3 : 1; }
             catch (Exception x) { Sys.Protokoll(x.ToString()); Console.WriteLine("FEHLER: " + x.Message + "\nProtokoll: " + Sys.ProtokollDatei); return 1; }

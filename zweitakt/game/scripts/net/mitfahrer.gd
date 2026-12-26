@@ -16,8 +16,11 @@ var letzt := {}                              ## letztes gueltiges Paket
 var fuss: RefCounted = null                  ## mitfuss.gd, sobald er einmal abgestiegen ist
 var fehlt := false                           ## seine Leitung (oder meine) ist gerade weg
 var probe_ms := -1.0                         ## Tests: gerechnete Uhr
+var halle := 0                               ## Werkstatt (shop/spaet_netz.gd): 0 normal, 1 nicht zu sehen, 2 steht auf "lage", 3 zu sehen, aber durchlaessig
+var lage := Transform3D(); var lage_v := Vector3.ZERO; var unten := false          ## unten = im Keller: die Autos auf der Strasse sehen ihn nicht
+static var auch_ohne_bild := false          ## Pruefstand: Modelle auch ohne Bild aufbauen (dev/test_garage_netz.gd)
 static var _lager := {}; static var _bau_ms := 0          ## fertig geladene Modelle bleiben da
-var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0
+var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; var _schild: Label3D; var _rolle := ""; var _rauch_t := 0.0; var _teile := ""; var _laedt: Array = []; var _echt := 0.0; var _e := 0.0; var _stufe := 0; var _geist := false; var _stehend_war: Node3D = null
 
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false; w.boden = _boden
@@ -68,7 +71,7 @@ func _boden(p: Vector3) -> float:
 	if not is_inside_tree() or get_world_3d() == null: return -INF
 	var f := PhysicsRayQueryParameters3D.create(p + Vector3.UP * .7, p - Vector3.UP * .5, 3); var h := get_world_3d().direct_space_state.intersect_ray(f); return h.position.y if h.size() else -INF
 func _process(dt: float) -> void:
-	alter += dt; if (n == null or _laedt.size()) and Game.world and DisplayServer.get_name() != "headless":          # die Runde gibt es schon im Menue, die Welt erst spaeter
+	alter += dt; if (n == null or _laedt.size()) and Game.world and (auch_ohne_bild or DisplayServer.get_name() != "headless"):          # die Runde gibt es schon im Menue, die Welt erst spaeter
 		if _laedt.is_empty(): _bestelle()
 		_lade_weiter()
 	# dt ist geglaettet (die Uhr des Rechners zittert je Bild), laesst aber bei Rucklern und wenig Bildern Zeit aus: die kommt hier dazu
@@ -77,8 +80,9 @@ func _process(dt: float) -> void:
 	_echt += echt; if _stufe == 2 and Engine.get_process_frames() % 2 == id % 2 or _stufe == 3 and _echt < 100.0: return
 	echt = _echt; _echt = 0.0; _nah(); w.lauf(jetzt, echt); w.fuelle(st, echt)
 	if w.neu_gesetzt or w._rest.length_squared() > 6.0: _frisch = maxf(_frisch, .6)                       # weit daneben: beim Aufholen darf es niemanden rammen
-	st.transform = Transform3D(Basis(w.dreh), w.ort); var v := (st.velocity as Vector3).dot(-st.transform.basis.z); var s := echt * .001; st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * s / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * s / .29, TAU)
-	_frisch = maxf(0.0, _frisch - s); visible = (alter < 8.0 or fehlt) and _stufe < 3 and not Game.in_menu; _verkehr(alter < 8.0 or fehlt); if fuss: fuss.lauf(s)
+	st.transform = Transform3D(Basis(w.dreh), w.ort); if halle == 2: st.transform = lage; st.velocity = lage_v; st.airborne = false; st.crashed = false
+	var v := (st.velocity as Vector3).dot(-st.transform.basis.z); var s := echt * .001; st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * s / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * s / .29, TAU)
+	_frisch = maxf(0.0, _frisch - s); visible = (alter < 8.0 or fehlt) and _stufe < 3 and not Game.in_menu and halle != 1; _verkehr((alter < 8.0 or fehlt) and not unten); if fuss: fuss.lauf(s)
 	_zeige(s)
 ## Die Autos auf diesem Rechner sehen ihn (life/verkehr.gd liest die Gruppe "mitspieler"): Sie bremsen und fahren nicht durch ihn hindurch
 func _verkehr(da: bool) -> void:
@@ -89,6 +93,17 @@ func _verkehr(da: bool) -> void:
 func _nah() -> void:
 	var p: Variant = Game.player; var z := 0.0; if is_instance_valid(p) and p is Node3D: var e: float = (p as Node3D).global_position.distance_to(w.ort); if e < 18.0: var u: Variant = p.get("st"); z = (1.0 - smoothstep(9.0, 18.0, e)) * (1.0 - smoothstep(6.0, 14.0, (u.velocity as Vector3).distance_to(w.tempo)) if u else 1.0)
 	w.nah = z
+
+## Abgestiegen neben dem Moped stehen (in der Werkstatt) oder wieder aufsitzen
+func steht(an: bool) -> void:
+	var r: Variant = n.get("rider") if is_instance_valid(n) else null; if not is_instance_valid(r) or not r.has_method("absteigen") or r.get("gang") or r.get("_puppe"): return
+	if an and not r._stehend and not r._ab: r.absteigen(1.3 if _stehend_war == null else .1); _stehend_war = r          # nach einem Umbau ist der Fahrer neu: gleich wieder daneben
+	elif not an and _stehend_war != null: _stehend_war = null; if r._stehend or r._ab: r.aufsteigen(1.0)
+## Eben noch gefuehrt oder ineinander: erst wieder fest, wenn mein Moped und seins auseinander sind. Sonst schleudert es beide weg
+func _durchlaessig() -> bool:
+	if halle != 0: _geist = true
+	elif _geist: var p: Variant = Game.player; _geist = is_instance_valid(p) and p is Node3D and (p as Node3D).global_position.distance_to(st.transform.origin) < 2.6
+	return _geist
 
 func _zeige(dt: float) -> void:
 	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0          # bis zum Moped
@@ -103,7 +118,9 @@ func _zeige(dt: float) -> void:
 	if st.crashed != _lag:                                                                              # Sturz: der Fahrer fliegt auch hier herunter
 		_lag = st.crashed; var f: Variant = n.get("rider"); if is_instance_valid(f) and not (fuss and fuss.an) and f.has_method("ragdoll"): f.ragdoll(_lag, st.velocity + Vector3.UP * 1.6)
 		if not _lag: _frisch = 1.5
-	var eb := 8 if bool(Game.regel("stoss")) and not _lag and _frisch <= 0.0 and alter < .6 and not fehlt else 0; if n.collision_layer != eb: n.collision_layer = eb          # Regel "Zusammenstoesse"; frisch gesetzt oder geraten erst einmal durchlaessig
+	var eb := 8 if bool(Game.regel("stoss")) and not _lag and _frisch <= 0.0 and alter < .6 and not fehlt and not _durchlaessig() else 0
+	if halle != 0: _geist = true
+	if n.collision_layer != eb: n.collision_layer = eb          # Regel "Zusammenstoesse"; frisch gesetzt oder geraten erst einmal durchlaessig
 	if e > 140.0: return
 	var ab := "%s%s%s" % [l.schild_weg, l.spiegel_weg, l.blinker_weg]
 	if ab != _teile and n.get("visual") and n.visual.has_method("zeige"):                                # abgefallene Teile fehlen auch bei den anderen

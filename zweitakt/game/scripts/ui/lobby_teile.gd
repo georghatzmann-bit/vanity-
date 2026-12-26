@@ -36,7 +36,7 @@ static func _echt(t: String, link := false) -> bool:
 static func start_code() -> String:
 	for a: String in OS.get_cmdline_args() + OS.get_cmdline_user_args(): if a.begins_with("--beitreten=") or a.to_lower().begins_with("zweitakt:"): return finde_code("zweitakt:" + a.get_slice("=", 1) if a.begins_with("--") else a.trim_suffix("/"))
 	return ""
-static func einladung(c: String) -> String: return "Fahr mit mir Moped in ZWEITAKT: HEIMSHEIM!\nCode: %s (im Spiel auf „Mehrspieler“ klicken)\nSpiel noch nicht da? Hier laden: %s" % [zeige(c), LAUNCHER]
+static func einladung(c: String) -> String: return "Fahr mit mir Moped in ZWEITAKT: HEIMSHEIM!\nCode: %s (im Spiel auf „Online“ klicken)\nSpiel noch nicht da? Hier laden: %s" % [zeige(c), LAUNCHER]
 
 class Codefeld extends LineEdit:
 	signal neu(code: String)

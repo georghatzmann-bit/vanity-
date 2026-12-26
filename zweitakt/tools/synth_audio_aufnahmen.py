@@ -3,6 +3,8 @@ Aufruf: TONROH=<Ordner mit <Nummer>.wav und pakl/> TONZIEL=<Ordner> python3 synt
   ein(name, [Fassung, ...])   Einzelklang; Fassung = Liste von Schichten (Quelle, von, bis, dB, Verzug s, Tonhoehe, Filter)
   rausch(name, sek, Stellen)  Schleife aus Geraeusch: lange Koerner aus der Aufnahme, zufaellig gereiht, ringfoermig ueberblendet: keine Naht, keine erkennbare Wiederholung
   klang(name, sek, Stelle)    Schleife aus einem Ton: Stuecke werden phasenrichtig aneinandergesetzt
+Aufnahmen holen (Nummer = freesound-Nummer): fast alle liegen als <Nummer>.wav im Datensatz FSD50K (huggingface.co/datasets/Fhrozen/FSD50k, clips/dev oder clips/eval). Nur auf freesound.org selbst:
+  104351 104361 152809 349398 378351 422431 422437 440588 465700 488696 697379. pakl/ = Pakete von rubberduck (opengameart.org, 100 CC0 SFX, SFX #2, metal and wood), Dateien ohne Endung, #2 mit Vorsatz v2_
 Lautheit: jeder Klang bekommt die Lautheit der alten Fassung (synth_audio_aufnahmen.json), Spitze hoechstens -1 dBFS. Stille am Anfang ist weggeschnitten."""
 import sys, os, json, subprocess, zlib
 import numpy as np

@@ -458,9 +458,13 @@ func _davor(dt: float) -> float:
 	if hinten > 60.0 or -rel.dot(h) < 0.5 * hinten or vm > 2.0 and ve.dot(h) < 0.3 * vm or _ue_t > (45.0 if krad else 24.0): ueber = 0; _ue_pause = 1.5 if krad else 4.0; _vz = 0.0; return -1.0
 	var spalt := hinten - 3.35; if spalt > 21.0: _ue_v = maxf(vm + 0.5, 2.0)
 	if spalt > 13.0: return maxf(2.0, vm - minf(4.5, (spalt - 11.0) * 0.4))
+	var zu_ := maxf(0.0, vm - v)                                                  # so schnell kommt er von hinten naeher
+	var kv := 99.0; for j in range(int(s), mini(linie.n() - 1, int(s) + 22), 3): kv = minf(kv, sqrt(float(stil.aq) / maxf(linie.k[j], 0.0004)))
+	if spalt < 1.0 + zu_ * 0.9 and zu_ > 0.6 or kv < vm - 1.0 and spalt < 12.0:          # er bremst nicht, oder vor einer Kurve muss der Wagen selbst langsamer werden: Bahn frei machen, nie auffahren lassen
+		var oa := _rechts_jetzt(s); var ha := _ue_breite(s); var li := -(oa + ha) + UE_RAND; var re := ha - oa - UE_RAND; _vz = move_toward(_vz, re if absf(re - c) >= absf(li - c) else li, 3.4 * dt); return vm + 3.0
 	if absf(linie.k[clampi(int(s) + 4, 0, linie.n() - 1)]) < 0.03 and absf(rel.dot(nn)) < 3.5: var o0 := _rechts_jetzt(s); var hb := _ue_breite(s); _vz = move_toward(_vz, clampf(c * (1.0 if krad else 0.85), -(o0 + hb) + UE_RAND, hb - o0 - UE_RAND), (2.2 if krad else 1.1) * dt)
 	_ue_v = maxf(0.0, _ue_v - minf(1.3, float(stil.get("druck", 1.9))) * dt)
-	return maxf(_ue_v, vm + 0.8) if spalt < 1.8 + vm * 0.25 else minf(_ue_v, vm + 2.5)
+	return maxf(_ue_v, vm + 0.8 + minf(2.0, zu_)) if spalt < 1.8 + vm * 0.25 + zu_ * 0.6 + zu_ * zu_ * 0.16 else minf(_ue_v, vm + 2.5)
 
 # ---------------------------------------------------------------- Quer stellen (Sperre)
 ## Mit der Handbremse in die Sperre rutschen: von hier nach m1, am Ende zeigt er nach h1. false = dort ist kein Platz

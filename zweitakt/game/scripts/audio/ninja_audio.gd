@@ -73,11 +73,15 @@ func _einlegen() -> void:
 		var a: Array = _satz[q[1]]; if a.is_empty(): _da = ""; return
 		var y := AudioStreamSynchronized.new(); y.stream_count = a.size(); var v := PackedFloat32Array(); v.resize(a.size()); v.fill(OFF)
 		for i in a.size(): y.set_sync_stream(i, a[i]); y.set_sync_stream_volume(i, OFF)
-		(q[0] as AudioStreamPlayer3D).stream = y; _s[q[0]] = [y, v]
+		(q[0] as AudioStreamPlayer3D).stream = y; _s[q[0]] = [y, v, _nullen(a.size())]
 	if lief: _ex.play(); _mo.play(); _ha.play()
+static func _nullen(n: int) -> PackedFloat32Array: var u := PackedFloat32Array(); u.resize(n); return u
 func _stopp() -> void: for p: AudioStreamPlayer3D in [_ex, _mo, _ha]: if p.playing: p.stop()
+## Neue Pegel springen mitten in der Welle. Darum ziehen die Anteile (w) weich nach (_zieh je Bild), Tonhoehe und Gesamtpegel (dazu) folgen sofort
+var _zieh := 1.0
 func _setz(p: AudioStreamPlayer3D, i: int, w: float, dazu: float) -> void:
-	var g := linear_to_db(w) + dazu if w > .003 else OFF; var q: Array = _s[p]; var v: PackedFloat32Array = q[1]
+	var q: Array = _s[p]; var v: PackedFloat32Array = q[1]; var u: PackedFloat32Array = q[2]; w = lerpf(u[i], w, _zieh); u[i] = w; q[2] = u
+	var g := linear_to_db(w) + dazu if w > .003 else OFF
 	if absf(v[i] - g) > .04: v[i] = g; q[1] = v; (q[0] as AudioStreamSynchronized).set_sync_stream_volume(i, g)
 
 func aus() -> void:
@@ -142,6 +146,7 @@ func _lauf(st: RefCounted, dt: float) -> void:
 func _kurve(l: float) -> float: return clampf((l - 22.0) * .32, -10.5, 0.0)          ## Umfang gestaucht: auch im Leerlauf laut
 func _mischen(st: RefCounted, dt: float, dop: float) -> void:
 	var l: float = st.load if _on else 0.0; if st.limiter: _lim = .14
+	_zieh = 1.0 if _gain < .02 else 1.0 - exp(-dt * 15.0)
 	_lim -= dt; _lim_x = move_toward(_lim_x, 1.0 if _lim > 0.0 and offen else 0.0, dt * 14.0); if _lim > 0.0: l = maxf(l, .9)
 	if _seq < 0.0: _load = lerpf(_load, l, 1.0 - exp(-dt * (46.0 if l > _load else 24.0)))
 	var jit := 1.0 + _noise.get_noise_1d(_t * 11.0) * lerpf(.030, .009, clampf(rpm / 6000.0, 0.0, 1.0)); var ps := maxf(.05, rpm / (60.0 * T.REF) * dop * jit)

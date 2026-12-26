@@ -10,7 +10,7 @@ func bauen() -> void:
 	var da := Game.has_save(); _war_da = da; var g := 42
 	if da: _punkt("Weiterspielen", "%s · %s · %s km gefahren" % [_moped(), Stil.geld(int(Game.state.get("money", 0))), Stil.komma(float(Game.state.get("km", 0.0)))], _los.bind("continue_game"), "los", g)
 	_punkt("Neues Spiel", "Fang von vorne an: dein Moped, 20 € und ganz Heimsheim.", _neu, "moped", g)
-	_punkt("Mehrspieler", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
+	_punkt("Online", "Fahr mit Freunden durch den Ort. Spiel aufmachen oder mit Code beitreten.", func() -> void: ui.open_lobby(), "leute", g); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
 	if ui.gibt("garage"): _punkt("Werkstatt", "Schau dir dein Moped an und bau es um.", func() -> void: ui.open_garage(), "werkzeug", g)
 	_punkt("Einstellungen", "Grafik, Ton, Steuerung, Spielregeln und Anzeige.", func() -> void: ui.open_settings(), "zahnrad", g); _punkt("Mitwirkende", "Woher Karten, Bilder und Klänge kommen.", func() -> void: ui.open_credits(), "buch", g); _punkt("Beenden", "Zurück zu Windows. Dein Stand ist gespeichert.", _ende, "tuer", g)
 	_links.add_child(B.luft(14)); _erkl = Stil.label("", "text", Stil.TEXT2, true); _erkl.custom_minimum_size = Vector2(600, 54); _links.add_child(_erkl); _links.add_child(B.fuell()); (_links.get_child(-1) as Control).size_flags_stretch_ratio = .5
@@ -18,7 +18,7 @@ func bauen() -> void:
 	_fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; inhalt.add_child(_fuss); fuss_neu(); _fuss.add_child(B.fuell()); _fuss.add_child(Stil.label("Version " + str(ProjectSettings.get_setting("application/config/version_anzeige", ProjectSettings.get_setting("application/config/version", "1.0"))), "hinweis", Stil.TEXT2))
 func _passe() -> void: super(); if _platz: var eng := size.y < 960.0; _logo.scale = Vector2.ONE * (.8 if eng else 1.0); _platz.custom_minimum_size.y = 118.0 if eng else 150.0
 func _punkt(t: String, h: String, tu: Callable, sym: String, g: int) -> void:
-	var m := B.MenueZeile.new(t, h, g, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h if not m.disabled else "Kommt mit dem Mehrspieler-Teil."); _liste.add_child(m)
+	var m := B.MenueZeile.new(t, h, g, sym); m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); m.focus_entered.connect(func() -> void: _erkl.text = h if not m.disabled else "Geht gerade nicht."); _liste.add_child(m)
 func auf(d: Dictionary) -> void:
 	if not d.get("erst", false): _staffel(); return
 	for c: Control in [_logo, _liste, _erkl, _fuss, _karte]: if c: c.modulate.a = 0.0

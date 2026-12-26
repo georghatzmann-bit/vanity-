@@ -13,6 +13,7 @@ var sparks: GPUParticles3D
 var last_landing := {}                      ## {quality, vn, roll, pitch, yaw, flips, air} fuer HUD/Tests
 var last_impact := 0.0
 var reason := ""
+var _vh: Array[Vector3] = []                ## Tempo der letzten 0,15 s, so wie es ohne Zusammenstoss war
 var _down := 0.0; var _touch := 0.0; var _scrape := 0.0; var _scrape_pos := Vector3.ZERO; var _scrape_n := Vector3.UP
 var _soft := false; var _vr := []
 # Wand flach getroffen: abprallen (bike.gd uebernimmt neu_v und dreht um "dreh" weg)
@@ -29,7 +30,7 @@ var _sphere: SphereShape3D; var _sq: PhysicsShapeQueryParameters3D
 
 # --- Zusammenstoss ----------------------------------------------------------------------------------------------------
 func contacts(b: RigidBody3D, s: PhysicsDirectBodyState3D, hitv: Vector3, dt: float) -> void:
-	_touch = maxf(0.0, _touch - dt); _scrape = 0.0; wand_t += dt
+	_touch = maxf(0.0, _touch - dt); _scrape = 0.0; wand_t += dt; _vh.append(b._v_set); if _vh.size() > 9: _vh.pop_front()
 	var n := s.get_contact_count()
 	if n == 0:
 		if b.wf.ob == 1 and b.wf.n1.y < 0.4 and b.wf.contact and wand_t > 0.15 and b._tick >= 20 and not b.st.crashed: _abprallen(b, b.wf.n1, b.wf.gv, b._v_set)      # nur das Vorderrad beruehrt die Wand
@@ -79,9 +80,7 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	if b.st.crashed: return
 	var v: Vector3 = b._v; b.st.crashed = true; reason = why; t = 0.0; _soft = v.length() < 2.2 and impact < 3.0
 	_cancel(b); b.st.wheelie = false; b.st.stoppie = false
-	var dir := v + Vector3.UP * clampf(impact * 0.22 + 0.6, 0.6, 4.0)
-	if why == "ueberschlag" and b.st.pitch > 0.8: dir = v * 0.55 - Vector3.UP.cross(b._B.x) * 1.6 + Vector3.UP * 0.5      # nach hinten ueber: er rutscht hinten runter, das Moped laeuft ohne ihn weiter
-	if b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(true, dir)
+	if b.rider and b.rider.has_method("ragdoll"): var ab := abwurf(why, impact, v, b._w, _vorher(v, why), b._B, b._B * (Vector3(0, 1.0, 0.2) - b.center_of_mass)); b.rider.ragdoll(true, ab.v, {w = ab.w, art = why, moped = b})
 	var L: float = b.M; b._mass_props(false)
 	# Fahrer springt ab: das leichtere Moped bekommt einen Dreher
 	b._dw += Vector3(b._rng.randf_range(-1, 1), b._rng.randf_range(-1.4, 1.4), b._rng.randf_range(-1, 1)) * clampf(impact * 0.25, 0.2, 2.2) * (L / b.M) * 0.6
@@ -90,11 +89,33 @@ func fall(b: RigidBody3D, impact: float, why: String) -> void:
 	b._emit("crash", [impact, b.global_position]); shake(b, clampf(0.35 + impact * 0.06, 0.0, 1.0)); b.rumble(1.0)
 	var s: Variant = b._game("state"); if s is Dictionary and s.has("stats") and mine(b): s.stats.crashes = int(s.stats.get("crashes", 0)) + 1
 
+## Tempo kurz vor dem Schlag: Das Moped steht schon an der Wand, der Fahrer fliegt mit dem weiter, was er vorher hatte
+func _vorher(v: Vector3, why: String) -> Vector3:
+	if not why in ["wand", "auto", "kopf", "lenker"]: return v
+	var o := v
+	for x: Vector3 in _vh: if x.length() > o.length(): o = x
+	return o
+## ABWURF: mit welchem Schwung verlaesst der Fahrer den Sitz? Grundlage ist immer, was sein Platz auf dem Moped gerade wirklich macht (Tempo plus Drehung), dazu kommt die Eigenheit der Sturzart.
+##   v, w = Tempo und Drehung des Mopeds · vor = Tempo vor dem Schlag · B = Lage des Mopeds · sitz = vom Schwerpunkt zum Fahrer. Rueckgabe {v, w}. Auch fuer Mitspieler (net/mitfahrer.gd)
+static func abwurf(why: String, impact: float, v: Vector3, w: Vector3, vor: Vector3, B: Basis, sitz: Vector3) -> Dictionary:
+	var X := B.x; var fl := Vector3.UP.cross(X); fl = fl.normalized() if fl.length() > 0.1 else Vector3.FORWARD; var tv := v + w.limit_length(4.5).cross(sitz); var tw := w.limit_length(4.0); var sp := vor.length(); var zuf := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1))
+	match why:
+		"highsider":                                                                  # das Moped schnellt aus der Schraeglage hoch und schleudert ihn wie ein Katapult nach oben und aussen
+			var r := signf(w.dot(fl)); tv.y = clampf(2.5 + 0.09 * sp, 2.6, 4.4); tw = fl * r * randf_range(2.2, 4.2) - X * randf_range(0.6, 2.2) + zuf * 0.8
+		"rutscher", "umgekippt": tv.y = clampf(tv.y, -2.2, 0.4); tv -= fl * minf(sp * 0.03, 0.6); tw = w.limit_length(2.4) + zuf * 0.3      # er rutscht hinter dem Moped her
+		"ueberschlag": tv = v * 0.88 + w.limit_length(3.0).cross(sitz) * 0.6 - fl * 0.9; tv.y = clampf(tv.y, -2.0, 1.0); tw = w.limit_length(2.6) + zuf * 0.3      # rutscht hinten runter und faellt auf den Ruecken, das Moped laeuft ohne ihn weiter
+		"lenker": tv = vor * 0.96; tv.y = clampf(0.7 + 0.12 * sp, 0.8, 2.6); tw = -X * clampf(2.4 + 0.13 * sp, 2.4, 5.0) + zuf * 0.4
+		"wand", "auto", "kopf":                                                       # das Moped steht, er nicht: Tank und Lenker heben ihn an, die Beine bleiben haengen, der Oberkoerper dreht nach vorn
+			if B.y.y > 0.35: tv = Vector3(vor.x, 0, vor.z) * 0.86; tv.y = clampf(0.5 + 0.13 * sp, 0.6, 3.2); tw = -X * clampf(0.8 + 0.17 * sp, 1.0, 4.8) + zuf * 0.5
+		"landung": tv.y *= 0.7; tw = w.limit_length(5.0) + zuf * 0.4
+		_: tv.y += clampf(impact * 0.12 + 0.4, 0.4, 2.0); tw += zuf
+	return {v = tv, w = tw}
+
 func mine(b: Node) -> bool: return is_same(b._game("player"), b)
 
 ## Sturz beenden, ohne das Moped zu bewegen: Fahrer sitzt wieder, Gewicht und Reibung wie beim Fahren
 func aufstehen(b: RigidBody3D, fahrer := true) -> void:
-	var was: bool = b.st.crashed; b.st.crashed = false; t = 0.0; _down = 0.0; _cancel(b); _in_air = false
+	var was: bool = b.st.crashed; b.st.crashed = false; t = 0.0; _down = 0.0; _vh.clear(); _cancel(b); _in_air = false
 	if fahrer and was and b.rider and b.rider.has_method("ragdoll"): b.rider.ragdoll(false, Vector3.ZERO)
 	b._mass_props(true); b.physics_material_override.friction = 0.18; b.physics_material_override.bounce = 0.0
 	if b._shapes.size() > rider_shape: b._shapes[rider_shape].set_deferred("disabled", false)

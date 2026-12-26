@@ -88,7 +88,7 @@ var _wind := Vector3.ZERO; var _sitz := 1.0; var _blick := Vector2.ZERO; var _bl
 var _stehend := false; var _st_t := 0.0; var _st_w := 1.0; var _gewicht := 0.0; var _st_yaw := 0.0
 # Sturz
 var schieben_k := 0.0; var _sch_soll := false; var _sch_t := 0.0; var _sch_ph := 0.0; var _sch_v := 0.0; var _sch_kraft := 0.0; var _sch_lang := .45; var _sch_y := 0.0
-var _puppe := false; var _koerper: Array[RigidBody3D] = []; var _kn := PackedInt32Array(); var _kx: Array[Transform3D] = []; var _gelenke: Array[Joint3D] = []; var _nach := 1.0; var _L_alt: Array[Quaternion] = []
+var _puppe := false; var _koerper: Array[RigidBody3D] = []; var _nach := 1.0
 
 # ================================================================ Aufbau
 func setup(k: String, vis: Node3D) -> void:
@@ -647,52 +647,20 @@ func emote(n: String) -> void:
 	_emo = n; _emo_t = EMOTE_ZEIT[n]
 
 # ================================================================ Sturz-Puppe
-## [Knochen, bis Knochen, Radius, Masse, Eltern-Nr, Gelenk]
-const GLIEDER := [
-	["pelvis", "spine_02", .125, 14.0, -1, ""], ["spine_02", "neck_01", .135, 23.0, 0, "rumpf"], ["head", "", .135, 6.0, 1, "hals"],
-	["upperarm_l", "lowerarm_l", .050, 2.4, 1, "schulter"], ["lowerarm_l", "middle_01_l", .042, 1.9, 3, "knick"], ["upperarm_r", "lowerarm_r", .050, 2.4, 1, "schulter"], ["lowerarm_r", "middle_01_r", .042, 1.9, 5, "knick"],
-	["thigh_l", "calf_l", .072, 8.5, 0, "huefte"], ["calf_l", "foot_l", .055, 3.6, 7, "knie"], ["thigh_r", "calf_r", .072, 8.5, 0, "huefte"], ["calf_r", "foot_r", .055, 3.6, 9, "knie"],
-	["foot_l", "ball_l", .045, 1.3, 8, "fuss"], ["foot_r", "ball_r", .045, 1.3, 10, "fuss"]]
-
-func ragdoll(an: bool, tempo := Vector3.ZERO) -> void:
+## Koerper, Gelenke, Muskeln und Phasen: puppe.gd. Hier nur: Haltung uebergeben, Haltung der Koerper zurueck in die Knochen
+const Puppe := preload("res://scripts/bike/puppe.gd")
+var puppe: Node3D = null
+## plan (alles freiwillig): {w = Drehung in der Welt rad/s, art = Sturzart, moped}
+func ragdoll(an: bool, tempo := Vector3.ZERO, plan := {}) -> void:
 	if skel == null or an == _puppe: return
-	if an: _puppe_bauen(tempo)
+	if an: _puppe_bauen(tempo, plan)
 	else: _puppe_weg()
 
-func _puppe_bauen(tempo: Vector3) -> void:
+func _puppe_bauen(tempo: Vector3, plan := {}) -> void:
 	if not is_inside_tree(): return
-	schieben_k = 0.0; _sch_soll = false; _sch_t = 0.0; _puppe = true; _emo = "angst"; _emo_k = 1.0; _emo_t = 1.5; _stehend = false; _auf = 1.0; var T := global_transform; var bq := T.basis.orthonormalized().get_rotation_quaternion(); var ziel_R: Array[Quaternion] = []; var ziel_P := P.duplicate(); var zl: Array[Quaternion] = L.duplicate(); var zw := wurzel
-	_fk(); for i in R.size(): ziel_R.append(R[i])
-	ziel_P = P.duplicate(); var welt: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root; var pm := PhysicsMaterial.new(); pm.friction = .62; pm.bounce = .08
-	# Mittelstellung: daran haengen die Gelenkgrenzen
-	for i in L.size(): L[i] = Quaternion.IDENTITY
-	wurzel = Vector3.ZERO; for s: String in ["l", "r"]: L[bi["thigh_" + s]] = Quaternion(Vector3.RIGHT, .70); L[bi["calf_" + s]] = Quaternion(Vector3.RIGHT, -.9); L[bi["upperarm_" + s]] = Quaternion(Vector3.UP, (-.55 if s == "l" else .55))
-	_fk(); _koerper.clear(); _gelenke.clear(); _kn.clear(); var halt := Node3D.new(); halt.name = "Sturzpuppe"; welt.add_child(halt); halt.global_transform = Transform3D.IDENTITY; halt.set_meta("besitzer", get_instance_id()); _hand_x["halt"] = halt; var ko: Array = masse.get("kopf", [0, 0, 1.6])
-	for g: Array in GLIEDER:
-		var i: int = bi[g[0]]; var k := RigidBody3D.new(); k.mass = g[3]; k.collision_layer = 32; k.collision_mask = 1 | 2 | 8 | 4; k.physics_material_override = pm; k.continuous_cd = true; k.linear_damp = .04; k.angular_damp = 1.1; k.can_sleep = true; var c := CollisionShape3D.new()
-		if g[1] == "": var sp := SphereShape3D.new(); sp.radius = g[2]; c.shape = sp; c.position = Vector3(ko[0], ko[2], -float(ko[1])) - rh[i]
-		else:
-			var d := rh[bi[g[1]]] - rh[i]; var cp := CapsuleShape3D.new(); cp.radius = g[2]; cp.height = maxf(d.length() + g[2] * .9, g[2] * 2.05); c.shape = cp; c.position = d * .5 + (Vector3(0, -.035, 0) if str(g[0]).begins_with("foot") else Vector3.ZERO); var y := d.normalized(); var x := y.cross(Vector3.BACK if absf(y.z) < .9 else Vector3.RIGHT).normalized(); c.basis = Basis(x, y, x.cross(y))
-		k.add_child(c); k.set_meta("surface", "stoff"); halt.add_child(k); k.global_transform = Transform3D(Basis(R[i]), P[i] + Vector3(0, 500, 0)); _koerper.append(k); _kn.append(i)
-	for n in GLIEDER.size():
-		var g: Array = GLIEDER[n]; if g[4] < 0: continue
-		var i: int = bi[g[0]]; var j: Joint3D; var art: String = g[5]
-		if art in ["knick", "knie", "fuss"]:
-			var h := HingeJoint3D.new(); var s := str(g[0]).right(1); var ax := Vector3.RIGHT if art != "knick" else R[bi["upperarm_" + s]] * (rn["upperarm_" + s] as Vector3) * 1.0; var z := ax.normalized(); var x := z.cross(Vector3.UP if absf(z.y) < .9 else Vector3.BACK).normalized(); h.basis = Basis(x, z.cross(x), z); h.set_flag(HingeJoint3D.FLAG_USE_LIMIT, true)
-			var gr := {knie = Vector2(-.85, 1.30), knick = Vector2(-.12, 2.05), fuss = Vector2(-.5, .4)}[art] as Vector2; h.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, gr.x); h.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, gr.y); j = h
-		else:
-			var k := ConeTwistJoint3D.new(); var d := Vector3.UP
-			match art: 
-				"schulter", "huefte": d = (P[bi[g[1]]] - P[i]).normalized()
-			var z := d.cross(Vector3.BACK if absf(d.z) < .8 else Vector3.RIGHT).normalized(); k.basis = Basis(d, z.cross(d), z); var gw := {rumpf = Vector2(.42, .35), hals = Vector2(.60, .7), schulter = Vector2(1.25, .8), huefte = Vector2(.85, .35)}[art] as Vector2; k.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, gw.x); k.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, gw.y); j = k
-		j.position = P[i] + Vector3(0, 500, 0); j.exclude_nodes_from_collision = true; halt.add_child(j); j.node_a = j.get_path_to(_koerper[g[4]]); j.node_b = j.get_path_to(_koerper[n]); _gelenke.append(j)
-	# benachbarte Glieder (Oberschenkel/Rumpf, Arme/Rumpf) duerfen sich ueberlappen
-	for a in _koerper.size(): for b in range(a + 1, _koerper.size()): _koerper[a].add_collision_exception_with(_koerper[b])
-	# in die echte Haltung setzen und loswerfen
-	L = zl; wurzel = zw; var pb := get_parent() as RigidBody3D; var w := Vector3.ZERO; if pb: w = pb.angular_velocity.limit_length(7.0)
-	var mitte := T * ziel_P[bi.spine_02]; var dreh := w * .8 + Vector3(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5)) + (Vector3.UP.cross(tempo) * .16).limit_length(4.0)
-	for n in _koerper.size(): var i := _kn[n]; var k := _koerper[n]; k.global_transform = Transform3D(Basis(bq * ziel_R[i]), T * ziel_P[i]); k.linear_velocity = tempo + dreh.cross(k.global_position - mitte); k.angular_velocity = dreh; k.reset_physics_interpolation()
-	top_level = true; _nach = 0.0; _puppe_lesen(.016)
+	schieben_k = 0.0; _sch_soll = false; _sch_t = 0.0; _puppe = true; _emo = "angst"; _emo_k = 1.0; _emo_t = 1.5; _stehend = false; _auf = 1.0
+	var welt: Node = get_tree().current_scene if get_tree().current_scene else get_tree().root; puppe = Puppe.new(); welt.add_child(puppe); puppe.global_transform = Transform3D.IDENTITY; puppe.set_meta("besitzer", get_instance_id())
+	puppe.los(self, tempo, plan); _koerper = puppe.koerper; top_level = true; _nach = 0.0; _puppe_lesen(.016)
 
 func _puppe_lesen(dt: float) -> void:
 	if _koerper.is_empty() or not is_instance_valid(_koerper[0]): return
@@ -706,8 +674,8 @@ func _puppe_lesen(dt: float) -> void:
 	_fk(); _wind = -_koerper[1].linear_velocity * .5; _emo_t = maxf(_emo_t - dt, .3 if _koerper[1].linear_velocity.length() > 2.0 else 0.0); _emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 5.0); _fertig(dt)
 
 func _puppe_weg() -> void:
-	_puppe = false; var h: Variant = _hand_x.get("halt"); if h is Node and is_instance_valid(h): h.queue_free()
-	_koerper.clear(); _gelenke.clear(); top_level = false; transform = Transform3D.IDENTITY; _n = Vector3.ZERO; _nv = Vector3.ZERO; _acc = Vector3.ZERO; _v_alt = Vector3.ZERO; _emo = ""; _emo_k = 0.0; _emo_t = 0.0; _fuss = {l = 0.0, r = 0.0}; _lang = 0.0
+	_puppe = false; if is_instance_valid(puppe): puppe.queue_free()
+	puppe = null; _koerper = []; top_level = false; transform = Transform3D.IDENTITY; _n = Vector3.ZERO; _nv = Vector3.ZERO; _acc = Vector3.ZERO; _v_alt = Vector3.ZERO; _emo = ""; _emo_k = 0.0; _emo_t = 0.0; _fuss = {l = 0.0, r = 0.0}; _lang = 0.0
 	for i in L.size(): L[i] = Quaternion.IDENTITY
 
 func puppe_koerper() -> Array[RigidBody3D]: return _koerper

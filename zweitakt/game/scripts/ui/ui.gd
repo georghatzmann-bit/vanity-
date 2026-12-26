@@ -21,8 +21,9 @@ const B := preload("res://scripts/ui/bausteine.gd")
 const Bild := preload("res://scripts/ui/kartenbild.gd")
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const Einst := preload("res://scripts/ui/einstellungen.gd")
+const Fassung := preload("res://scripts/net/fassung.gd")
 const P := "res://scripts/ui/%s.gd"
-const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby", startwahl = "startwahl"}
+const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby", startwahl = "startwahl", neuversion = "neuversion"}
 ## Zone -> [Bildschirm, Text auf der Taste]
 const ZONEN := {werkstatt = ["garage", "Werkstatt öffnen"], haendler = ["dealer", "Zum Händler"], rathaus = ["rathaus", "Zur Zulassung"], edeka = ["ort", "Einkaufen"], mcdonalds = ["ort", "Bestellen"], tankstelle = ["ort", "Zur Kasse"]}
 var im_spiel := false
@@ -69,7 +70,9 @@ func open_garage() -> void: _teil2("garage", "Die Werkstatt ist gerade zu.")
 func open_dealer() -> void: _teil2("dealer", "Der Händler hat gerade zu.")
 func open_phone(app := "") -> void: _teil2("handy", "Dein Akku ist leer.", {app = app})
 func open_rathaus() -> void: _teil2("rathaus", "Die Zulassung hat gerade zu.")
-func open_lobby() -> void: _teil2("lobby", "Der Mehrspieler ist nicht verfügbar.")
+func open_lobby() -> void:
+	var n := get_tree().get_first_node_in_group("net"); if Fassung.veraltet() and not (n and n.online): oeffne("neuversion", {online = true})          # alte Version: online erst nach dem Update
+	else: _teil2("lobby", "Online geht gerade nicht.")
 func open_settings(reiter := 0) -> void: oeffne("einstellungen", {reiter = reiter})
 func open_credits() -> void: oeffne("quellen")
 func open_place(id: String) -> void: oeffne("ort", {id = id})
@@ -84,7 +87,7 @@ func los(sig: Signal, werte := []) -> void:
 	if _schwarz.visible and not _gesperrt and not im_spiel: _hell()                             # nichts passiert? Dann nicht im Dunkeln sitzen lassen
 func _netz(text: String, gut: bool) -> void:
 	if gut: return
-	if not (oberster() and oberster().has_method("zeigt_netz")): Events.toast.emit("Mehrspieler", text, "warn")          # die Lobby sagt es selbst
+	if not (oberster() and oberster().has_method("zeigt_netz")): Events.toast.emit("Online", text, "warn")          # die Lobby sagt es selbst
 	if _schwarz.visible and not _gesperrt: _hell()
 
 # ------------------------------------------------------------------ Stapel

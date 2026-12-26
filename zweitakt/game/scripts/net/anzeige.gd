@@ -80,7 +80,7 @@ func _ready() -> void:
 		elif _seit > 1.5: Events.toast.emit("%s ist da" % net.name_von(nr), "fährt jetzt mit", "ok"))          # wer beim Beitreten schon da war, wird nicht einzeln gemeldet
 	net.player_left.connect(func(nr: int) -> void: _g.erase(nr); if net.online and nr != net.ich: Events.toast.emit("%s ist weg" % _namen.get(nr, "Mitfahrer"), "", "info"))
 	Events.net_status.connect(func(t: String, gut: bool) -> void: if gut and net.online and _seit > 4.0 and not Game.in_menu and not t.begins_with("Deine ") and not t.begins_with("Verbinde"): Events.toast.emit(t.get_slice(". ", 0).trim_suffix("."), t.substr(t.find(". ") + 2) if ". " in t else "", "ok"))          # "Max ist jetzt Gastgeber", "Max ist wieder da"
-	if freunde(): freunde().neuer_freund.connect(func(n: String) -> void: Events.toast.emit("Du und %s seid jetzt Freunde" % n, "Ihr findet euch ab jetzt ohne Code, unter „Mehrspieler“.", "epic"))
+	if freunde(): freunde().neuer_freund.connect(func(n: String) -> void: Events.toast.emit("Du und %s seid jetzt Freunde" % n, "Ihr findet euch ab jetzt ohne Code, unter „Online“.", "epic"))
 ## Freundesliste (freunde.gd), falls es sie gibt
 func freunde() -> Node: var x: Variant = net.get("freunde"); return x if x is Node else null
 ## 0 schlecht | 1 mittel | 2 gut | -1 unbekannt. Springt nicht hin und her: schlechter sofort, besser erst mit etwas Luft
