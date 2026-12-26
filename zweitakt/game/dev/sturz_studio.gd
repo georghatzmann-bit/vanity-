@@ -131,7 +131,7 @@ func _zufall(nr: int) -> String:
 
 ## Ab dem Sturz jeden Takt mitschreiben, bis er wieder steht (oder --sek)
 func _verfolge(was: Dictionary) -> void:
-	var r: Node3D = b.rider; var sek := float(a.get("sek", "9")); var n := int(sek * 60); var spur: Array = []; var p0 := Vector3.INF; var m0 := b.global_position; var hoch := 0.0; var vmax := 0.0; var ruhe := -1.0; var mruhe := -1.0; var gelenk := 0.0; var tief := 0.0; var zit := 0.0; var zit_n := 0; var auf := -1.0; var pv := {}; var mhoch := 0.0; var knick := 0.0; var vorher: PackedVector3Array = []; var sprung := 0.0; var pe := Vector3.ZERO; var spin := 0.0; var mende := m0; var liegt := 0; var v1 := Vector3.ZERO; var alt_v := {}; var bilder: Array[Image] = []; var zeiten: Array = []; var ruck_wo := ""; var spin_n := 0; var gel_n := 0; var alt_w := {}; var um := 0; var bspin := 0.0; var btief := 0.0; var btief_n := 0; _bd.clear()
+	var r: Node3D = b.rider; var sek := float(a.get("sek", "9")); var n := int(sek * 60); var spur: Array = []; var p0 := Vector3.INF; var m0 := b.global_position; var hoch := 0.0; var vmax := 0.0; var ruhe := -1.0; var mruhe := -1.0; var gelenk := 0.0; var tief := 0.0; var zit := 0.0; var zit_n := 0; var auf := -1.0; var pv := {}; var mhoch := 0.0; var knick := 0.0; var vorher: PackedVector3Array = []; var sprung := 0.0; var pe := Vector3.ZERO; var spin := 0.0; var mende := m0; var liegt := 0; var v1 := Vector3.ZERO; var alt_v := {}; var bilder: Array[Image] = []; var zeiten: Array = []; var ruck_wo := ""; var spin_n := 0; var gel_n := 0; var alt_w := {}; var um := 0; var bspin := 0.0; var btief := 0.0; var btief_n := 0; var bspin_n := 0; _bd.clear()
 	for z in str(a.get("zeiten", "0,.12,.25,.4,.55,.75,1.0,1.3,1.7,2.2,2.8,3.4,3.9,4.3,4.7,5.2")).split(","): zeiten.append(float(z))
 	var k := 0; if bild: RenderingServer.render_loop_enabled = false
 	for i in n:
@@ -150,7 +150,7 @@ func _verfolge(was: Dictionary) -> void:
 			vmax = maxf(vmax, vm)
 			for q: RigidBody3D in ks: tief = minf(tief, _unter(q))
 			for j: Joint3D in r.puppe.gelenke: var ka: Node3D = j.get_node(j.node_a); var kb: Node3D = j.get_node(j.node_b); gelenk = maxf(gelenk, (ka.global_transform * (j.get_meta("la", Vector3.ZERO) as Vector3)).distance_to(kb.global_transform * (j.get_meta("lb", Vector3.ZERO) as Vector3)) if j.has_meta("la") else 0.0)
-			gel_n += 1 if gelenk > .05 and _gel_jetzt(r) > .05 else 0; knick = maxf(knick, _verdreht(r)); bspin = maxf(bspin, _bild_dreh(r)); var bt := _bild_tief(r); btief = minf(btief, bt); btief_n += 1 if bt < -.08 else 0; var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
+			gel_n += 1 if gelenk > .05 and _gel_jetzt(r) > .05 else 0; knick = maxf(knick, _verdreht(r)); var bd := _bild_dreh(r); bspin = maxf(bspin, bd); bspin_n += 1 if bd > 30.0 else 0; var bt := _bild_tief(r); btief = minf(btief, bt); btief_n += 1 if bt < -.08 else 0; var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
 			if lang < .45: liegt += 1
 			else: liegt = 0; ruhe = -1.0
 			if liegt == 12: ruhe = t - .2
@@ -168,13 +168,13 @@ func _verfolge(was: Dictionary) -> void:
 			for q in gp: e.append_array([snappedf(q.x, .001), snappedf(q.y, .001), snappedf(q.z, .001)])
 			for q in [o.basis.x, o.basis.y, o.basis.z, o.origin]: bm.append_array([snappedf(q.x, .001), snappedf(q.y, .001), snappedf(q.z, .001)])
 			spur.append({p = e, b = bm, z = f.zustand})
-		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was) if rig == null else rig.cam.make_current(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1
+		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was) if rig == null else rig.cam.make_current(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1; if a.has("einzeln"): im.save_png(str(a.out).replace("%", "%s_%02d" % [str(was.name), k])); print("   Bild %d bei %.2f s (%d s)" % [k, t, Time.get_ticks_msec() / 1000])
 		if bild and k >= zeiten.size(): break
 		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + .3: break
 		await physics_frame
 	if p0 == Vector3.INF: print("%-12s kein Fahrer" % was.name); return
 	var wf_ := Vector2(pe.x - p0.x, pe.z - p0.z).length(); var wm := Vector2(mende.x - m0.x, mende.z - m0.z).length(); var vv := Vector2(v1.x, v1.z).length(); zahl += 1
-	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
+	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f/%d f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, bspin_n, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n, bspin_n = bspin_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
 	if fe.size(): ausreisser += 1
 	_rig_aus(str(was.name))
 	if zeilen.size() == 1: print("%-24s %-10s %5s %6s %5s %6s %5s %5s %5s %5s %5s %5s %5s %6s %5s %5s %5s %5s" % ["Sturz", "Grund", "v0", "weit", "a", "Moped", "hoch", "Mhoch", "vmax", "Ruhe", "Mruh", "auf", "spin", "tief", "Gel", "Knick", "Zit", "Sprng"])
@@ -220,7 +220,7 @@ func _fehl(z: Dictionary) -> Array[String]:
 	if z.btief < -.30 or z.btief_n > 12: o.append("FUSS IM BODEN")          # Bild: Kopf, Haende oder Fuesse
 	if z.tief < -.12: o.append("IM BODEN")
 	if z.gelenk > .30 or z.gel_n > 24: o.append("GELENK")           # nur im Rechner: das Bild haengt an den Drehungen, da klafft nichts (puppe.gezeigt). Mehr als 0,4 s waere trotzdem ein kaputtes Gelenk
-	if z.bspin > 49.0 or z.spin_n > 30: o.append("GUMMI")          # im Bild dreht kein Glied schneller als puppe.TEMPO_BILD (24 rad/s, zwei gegeneinander 48). spin_n = Takte ueber 26 rad/s im Rechner: gegen ein Auto mit 100 km/h schlagen Beine kurz so schnell wie beim Crashtest-Dummy
+	if z.bspin_n > 12 or z.spin_n > 30: o.append("GUMMI")          # im Bild ueber 30 rad/s zwischen zwei Gliedern laenger als 0,2 s (kein Glied dreht im Bild schneller als puppe.TEMPO_BILD = 24). spin_n = Takte ueber 26 rad/s im Rechner: gegen ein Auto mit 100 km/h schlagen Beine kurz so schnell wie beim Crashtest-Dummy
 	if z.knick > .30: o.append("VERDREHT")
 	if z.zit > 5: o.append("ZITTERT")
 	if z.sprung > maxf(z.vmax / 60.0 * 1.4, .12): o.append("SPRUNG")

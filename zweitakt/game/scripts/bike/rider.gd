@@ -672,7 +672,7 @@ func _puppe_lesen(dt: float) -> void:
 	for s: String in ["l", "r"]:
 		var o := 3 if s == "l" else 5; L[bi["clavicle_" + s]] = Quaternion.IDENTITY; L[bi["upperarm_" + s]] = br.inverse() * G[o]; L[bi["lowerarm_" + s]] = G[o].inverse() * G[o + 1]; L[bi["hand_" + s]] = L[bi["hand_" + s]].slerp(Quaternion.IDENTITY, minf(1.0, dt * 6.0)); _fing_ist[s].ziel = "locker"
 		var u := 7 if s == "l" else 9; var f := 11 if s == "l" else 12; L[bi["thigh_" + s]] = be.inverse() * G[u]; L[bi["calf_" + s]] = G[u].inverse() * G[u + 1]; L[bi["foot_" + s]] = G[u + 1].inverse() * G[f]
-	_fk(); puppe.auflegen(); _wind = -_koerper[1].linear_velocity * .5; _emo_t = maxf(_emo_t - dt, .3 if _koerper[1].linear_velocity.length() > 2.0 else 0.0); _emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 5.0); _fertig(dt)
+	_fk(); puppe.auflegen(dt); _wind = -_koerper[1].linear_velocity * .5; _emo_t = maxf(_emo_t - dt, .3 if _koerper[1].linear_velocity.length() > 2.0 else 0.0); _emo_k = _weich(_emo_k, 1.0 if _emo_t > .25 else 0.0, dt, 5.0); _fertig(dt)
 
 func _puppe_weg() -> void:
 	_puppe = false; if is_instance_valid(puppe): puppe.queue_free()

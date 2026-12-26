@@ -220,14 +220,15 @@ func gezeigt(n: int, eltern: Quaternion, welt: Quaternion, dt: float) -> Quatern
 
 ## Haende, Fuesse und Kopf stecken im Bild nie im Asphalt: Der Arm (das Bein) hebt sich um Schulter oder Huefte, bis die Hand aufliegt
 const ENDEN := [["upperarm_l", "middle_01_l", .035], ["upperarm_r", "middle_01_r", .035], ["thigh_l", "foot_l", .075], ["thigh_r", "foot_r", .075], ["thigh_l", "ball_l", .03], ["thigh_r", "ball_r", .03], ["neck_01", "head", .02]]
-func auflegen() -> void:
+var _heb: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+func auflegen(dt: float) -> void:
 	if not is_inside_tree() or koerper.is_empty(): return
 	var sp := get_world_3d().direct_space_state; var o := r.global_position; var bi: Dictionary = r.bi; _sq.collision_mask = 3
-	for e: Array in ENDEN:
-		var i: int = bi[e[0]]; var p: Vector3 = o + r.P[bi[e[1]]]; _sq.from = p + Vector3.UP * .45; _sq.to = p - Vector3.UP * float(e[2]); var t := sp.intersect_ray(_sq); if t.is_empty() or t.normal.y < .6: continue
-		var d: float = t.position.y + float(e[2]) - p.y; var v: Vector3 = p - o - r.P[i]; if d < .004 or v.length_squared() < .01: continue
-		var l := v.length(); var h := Vector3(v.x, 0, v.z); var an := asin(clampf((v.y + d) / l, -1.0, 1.0)) - asin(clampf(v.y / l, -1.0, 1.0)); an = minf(an, .7) * smoothstep(.15, .45, h.length() / l); if an < .002: continue          # steht das Bein senkrecht, hilft Drehen nicht
-		var q := Quaternion(h.normalized().cross(Vector3.UP).normalized(), an); var el: int = r.pa[i]; r.L[i] = (r.R[el] as Quaternion).inverse() * (q * (r.R[i] as Quaternion)); r._fk()
+	for n in ENDEN.size():
+		var e: Array = ENDEN[n]; var i: int = bi[e[0]]; var p: Vector3 = o + r.P[bi[e[1]]]; _sq.from = p + Vector3.UP * .45; _sq.to = p - Vector3.UP * float(e[2]); var t := sp.intersect_ray(_sq); var v: Vector3 = p - o - r.P[i]; var l := v.length(); var h := Vector3(v.x, 0, v.z); var soll := 0.0
+		if not t.is_empty() and t.normal.y > .6 and l > .1: soll = asin(clampf((v.y + maxf(t.position.y + float(e[2]) - p.y, 0.0)) / l, -1.0, 1.0)) - asin(clampf(v.y / l, -1.0, 1.0)); soll = minf(soll, .7) * smoothstep(.15, .45, h.length() / l)          # steht das Bein senkrecht, hilft Drehen nicht
+		_heb[n] = move_toward(_heb[n], soll, 7.0 * dt); if _heb[n] < .002 or h.length_squared() < .001: continue
+		var q := Quaternion(h.normalized().cross(Vector3.UP).normalized(), _heb[n]); var el: int = r.pa[i]; r.L[i] = (r.R[el] as Quaternion).inverse() * (q * (r.R[i] as Quaternion)); r._fk()
 
 # ================================================================ Waechter
 ## Startet ein Glied schon in einer Wand (Arm am Lenker, Lenker an der Mauer), wird es an seine Schulter/Huefte zurueckgeholt
