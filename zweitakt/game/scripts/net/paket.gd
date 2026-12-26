@@ -30,7 +30,7 @@ static func packe(st: RefCounted, x: Dictionary, zeit: int) -> PackedByteArray:
 	for i in 3: b.encode_s16(24 + i * 2, _s16(v[i], 120.0)); b.encode_s16(30 + i * 2, _s16(st.angular[i], 40.0))
 	b.encode_s16(36, _s16(st.lean, 3.2)); b.encode_s16(38, _s16(st.pitch, 6.4)); b.encode_s8(40, _s8(st.steer, 1.2)); b[41] = _u(st.throttle); b[42] = _u(st.brake_f); b[43] = _u(st.brake_r); b[44] = _u(st.clutch); b[45] = _u(st.clutch_kick); b.encode_u16(46, clampi(int(st.rpm), 0, 30000)); b.encode_u16(48, clampi(int(st.rpm_max), 1000, 30000)); b.encode_s8(50, clampi(int(st.gear), -1, 8)); b[51] = _u(st.load)
 	b[52] = _u(st.susp_f, .25); b[53] = _u(st.susp_r, .25); b.encode_s8(54, _s8(st.spin_r, 40.0)); b.encode_s8(55, _s8(st.slip_side, 1.6)); b.encode_s8(56, _s8(st.body_x, 1.0)); b.encode_s8(57, _s8(st.body_z, 1.0)); b[58] = _u(st.nitro)
-	b[59] = maxi(0, BODEN.find(str(st.surface_r))) | (maxi(0, TRICKS.find(str(st.trick))) << 3) | (maxi(0, WART.find(str(st.wheelie_art))) << 5)
+	b[59] = maxi(0, BODEN.find(str(st.surface_r))) | (maxi(0, TRICKS.find(str(st.trick))) << 3) | (maxi(0, WART.find(str(st.wheelie_art))) << 5) | (int(bool(x.get("panne", false))) << 7)      # hoechstes Bit: liegt mit Panne
 	var f := 0; for i in BITS.size(): if st.get(BITS[i]): f |= 1 << i
 	if float(st.hocke) > .25: f |= 1 << 12
 	for i in EXTRA.size(): if x.get(EXTRA[i], false): f |= 1 << (12 + i)
@@ -64,11 +64,11 @@ static func entpacke(b: PackedByteArray) -> Dictionary:
 	if not gross(b.size()) or b[0] != T_ZUSTAND or b[67] != _summe(b): return {}
 	var p := Vector3(b.decode_s32(6), b.decode_s32(10), b.decode_s32(14)) * .001; if absf(p.x) > 6000.0 or absf(p.z) > 6000.0 or p.y < -300.0 or p.y > 3000.0: return {}
 	var q := Vector3(b.decode_s16(18), b.decode_s16(20), b.decode_s16(22)) / 32767.0; var l := q.length_squared(); if l > 1.002: return {}
-	var gang := b.decode_s8(50); var m := b[59]; var tr := (m >> 3) & 3; var wa := (m >> 5) & 3; if gang < -1 or gang > 8 or wa > 2 or m > 127: return {}
+	var gang := b.decode_s8(50); var m := b[59]; var pan := m > 127; m &= 127; var tr := (m >> 3) & 3; var wa := (m >> 5) & 3; if gang < -1 or gang > 8 or wa > 2: return {}
 	var v := Vector3(b.decode_s16(24), b.decode_s16(26), b.decode_s16(28)) / 32767.0 * 120.0; var w := Vector3(b.decode_s16(30), b.decode_s16(32), b.decode_s16(34)) / 32767.0 * 40.0; if v.length() > 130.0: return {}
 	var rmax := b.decode_u16(48); var rpm := b.decode_u16(46); if rmax < 1000 or rmax > 30000 or rpm > 30000: return {}
 	var d := {id = b[1], zeit = b.decode_u32(2), pos = p, rot = Quaternion(q.x, q.y, q.z, sqrt(maxf(0.0, 1.0 - l))).normalized(), velocity = v, angular = w, lean = b.decode_s16(36) / 32767.0 * 3.2, pitch = b.decode_s16(38) / 32767.0 * 6.4, steer = b.decode_s8(40) / 127.0 * 1.2, throttle = b[41] / 255.0, brake_f = b[42] / 255.0, brake_r = b[43] / 255.0, clutch = b[44] / 255.0, clutch_kick = b[45] / 255.0, rpm = float(rpm), rpm_max = float(rmax), gear = gang, load = b[51] / 255.0,
-		susp_f = b[52] / 255.0 * .25, susp_r = b[53] / 255.0 * .25, spin_r = b.decode_s8(54) / 127.0 * 40.0, slip_side = b.decode_s8(55) / 127.0 * 1.6, body_x = b.decode_s8(56) / 127.0, body_z = b.decode_s8(57) / 127.0, nitro = b[58] / 255.0, surface = BODEN[m & 7], trick = TRICKS[tr], wheelie_art = WART[wa], rauch = b[62] / 255.0, laut = b[63] / 255.0, licht = b[64] / 255.0, ruecklicht = b[65] / 255.0, flackern = b[66] / 255.0}
+		susp_f = b[52] / 255.0 * .25, susp_r = b[53] / 255.0 * .25, spin_r = b.decode_s8(54) / 127.0 * 40.0, slip_side = b.decode_s8(55) / 127.0 * 1.6, body_x = b.decode_s8(56) / 127.0, body_z = b.decode_s8(57) / 127.0, nitro = b[58] / 255.0, surface = BODEN[m & 7], trick = TRICKS[tr], wheelie_art = WART[wa], panne = pan, rauch = b[62] / 255.0, laut = b[63] / 255.0, licht = b[64] / 255.0, ruecklicht = b[65] / 255.0, flackern = b[66] / 255.0}
 	var f := b.decode_u16(60); for i in BITS.size(): d[BITS[i]] = (f >> i) & 1 == 1
 	for i in EXTRA.size(): d[EXTRA[i]] = (f >> (12 + i)) & 1 == 1
 	if b.size() > LANG: d.alt = _lies_alte(b, p)

@@ -104,7 +104,8 @@ var _bu := PackedFloat32Array(); var _bp := PackedVector2Array(); var _br := Pac
 var _z := 0.0; var _zmin := -4.1; var _zmax := .9; var _dran := false; var _haelt := false; var _folge := false
 
 func setup(n: Netz) -> void:
-	netz = n; nz.richten(n); physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
+	netz = n; if not gerichtet: nz.richten(n)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _rng.randomize()
 	var z := netz.teile.size(); _ist_bahn.resize(z); _bu.resize(48); _bp.resize(48); _br.resize(48); auf.resize(z); kommt.resize(z); _gibt.resize(z); _zip.resize(z); _amp_s.resize(z); _amp_i.resize(z)
 	for i in z:
 		auf[i] = []; kommt[i] = []; _amp_i[i] = -1; _ist_bahn[i] = 1 if netz.art(i).begins_with("motorway") else 0
@@ -119,12 +120,13 @@ func setup(n: Netz) -> void:
 				elif f[5] == 1.0: _gibt[i] = 1
 			_zip[i] = zi
 	_stuecke()
-	if not bilder: return
-	# Nahe Modelle schon beim Laden bauen: im Spiel gaebe jedes neue einen kleinen Ruckler
-	for art: String in VORRAT:                   # Achtung, nicht in eine Zeile: die zweite Schleife lief sonst IN der ersten, derselbe Wagen lag mehrfach im Vorrat und zwei Autos teilten sich ein Bild (eins war unsichtbar)
-		var l: Array = []
-		for i in int(VORRAT[art]): l.append(_pool_holen(art))
-		for f: Node3D in l: _pool_zurueck(f)
+	if bilder and not vorrat_spaeter: for art: String in VORRAT: vorrat(art)
+## Nahe Modelle schon beim Laden bauen: im Spiel gaebe jedes neue einen kleinen Ruckler. life.gd macht das Art fuer Art, damit das Ladebild nicht steht
+var vorrat_spaeter := false; var gerichtet := false
+func vorrat(art: String) -> void:
+	var l: Array = []                          # erst alle holen, dann alle zurueck: sonst laege derselbe Wagen mehrfach im Vorrat, und zwei Autos teilten sich ein Bild
+	for i in int(VORRAT[art]): l.append(_pool_holen(art))
+	for f: Node3D in l: _pool_zurueck(f)
 
 # ================================================================ Wagen anlegen und entfernen
 func setze(art: String, teil: int, s: float, opt := {}) -> Wagen:

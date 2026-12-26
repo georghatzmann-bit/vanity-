@@ -2,6 +2,7 @@ extends Node
 ## Spielablauf: Start -> Laden -> Menue ueber laufender Stadt -> Fahrt. Verbindet die Module, enthaelt selbst keine Spielregeln.
 const WORLD := preload("res://scripts/world/world.gd")
 const Startklar := preload("res://scripts/core/startklar.gd")
+const Zeitlinie := preload("res://scripts/core/zeitlinie.gd")
 const P := {
 	input = "res://scripts/core/input_setup.gd", ui = "res://scripts/ui/ui.gd", bike = "res://scripts/bike/bike.gd", visual = "res://scripts/bike/bike_visual.gd",
 	cam = "res://scripts/camera/camera_rig.gd", sfx = "res://scripts/audio/sfx.gd", music = "res://scripts/audio/music.gd", ambience = "res://scripts/audio/ambience.gd",
@@ -28,12 +29,18 @@ var _show: Node3D
 var _schau: Node3D
 var _blende: ColorRect                    ## kurzes Abdunkeln zwischen zwei Menue-Szenen
 var _busy := false
+var _zweites := false                      ## es laeuft schon eins (core/einmal.gd): dieses hier geht gleich wieder zu
+var _fokus: Node                           ## Fensterwechsel (core/fokus.gd)
 var _autosave := 0.0
 var _km_from := Vector3.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().auto_accept_quit = false; Startklar.anfang(); add_child(Startklar.new()); add_child(load("res://scripts/net/fassung.gd").new())          # gibt es eine neue Version? Fragt im Hintergrund
+	get_tree().auto_accept_quit = false
+	if Startklar.arg("--einmal") or not (Startklar.ohne_bild() or Startklar.arg("--fenster") or Startklar.selbsttest() or Startklar.wert("--endeprobe") != ""):          # Pruefungen duerfen mehrere nebeneinander starten
+		var E := load("res://scripts/core/einmal.gd") as GDScript; if not E.erster(): _zweites = true; get_tree().quit(); return
+		add_child(E.new())
+	Startklar.anfang(); add_child(Zeitlinie.new()); add_child(Startklar.new()); _fokus = load("res://scripts/core/fokus.gd").new(); _fokus.main = self; add_child(_fokus); add_child(load("res://scripts/net/fassung.gd").new())          # gibt es eine neue Version? Fragt im Hintergrund
 	if ResourceLoader.exists(P.input): load(P.input).setup()
 	_apply_window(); var grund := Startklar.hindernis()
 	if grund != "": Startklar.meldung(self, grund, _start if grund == "ohne_karte" else Callable())
@@ -42,22 +49,27 @@ func _ready() -> void:
 		_start()
 
 func _start() -> void:
-	for k in ["sfx", "music", "ambience", "economy"]: _mk(k)
-	ui = _mk("ui")
+	# Zuerst das Ladebild, dann alles andere, mit Bildern dazwischen: Das Fenster ist von Anfang an ansprechbar (core/zeitlinie.gd)
+	await get_tree().process_frame; await Zeitlinie.lies(self, "ui"); ui = _mk("ui")
 	if ui:
+		ui.fokus = _fokus
 		_link("start_new", _on_new); _link("continue_game", _on_continue); _link("start_multiplayer", _on_multi); _link("quit_to_menu", _to_menu)
 	Events.request_pause.connect(_anhalten)
 	_menu_cam = Camera3D.new(); _menu_cam.fov = 42; _menu_cam.near = .05; _menu_cam.far = 6000; _menu_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(_menu_cam); _menu_cam.make_current(); Game.camera = _menu_cam
-	var cl := CanvasLayer.new(); cl.layer = -1; add_child(cl); _blende = ColorRect.new(); _blende.color = Color.BLACK; _blende.set_anchors_preset(Control.PRESET_FULL_RECT); _blende.mouse_filter = Control.MOUSE_FILTER_IGNORE; _blende.modulate.a = 0.0; cl.add_child(_blende)
-	world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
-	if ui and ui.has_method("show_loading"): ui.show_loading(world)
+	var cl := CanvasLayer.new(); cl.layer = -1; add_child(cl); move_child(cl, ui.get_index() if ui else -1); _blende = ColorRect.new(); _blende.color = Color.BLACK; _blende.set_anchors_preset(Control.PRESET_FULL_RECT); _blende.mouse_filter = Control.MOUSE_FILTER_IGNORE; _blende.modulate.a = 0.0; cl.add_child(_blende)
+	Zeitlinie.notiz("Welt anlegen"); world = WORLD.new(); world.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(world)
+	world.progress.connect(func(t: String, _f: float) -> void: Zeitlinie.notiz(t)); if ui and ui.has_method("show_loading"): ui.show_loading(world)
 	get_viewport().disable_3d = true                          # hinter dem Ladeschirm sieht man die Stadt nicht: laedt viel schneller
-	Startklar.ort("laden"); world.anteil = .72; await world.build()
-	for k in ["missions", "jobs"]:
-		var n := _mk(k, true)
+	Startklar.ort("laden"); await get_tree().process_frame; await get_tree().process_frame
+	for k: String in ["sfx", "music", "ambience", "economy"]:
+		await Zeitlinie.lies(self, k); var m := _mk(k); if m and ui: move_child(m, ui.get_index())          # im Baum vor der Oberflaeche: die bekommt Tasten zuerst
+		await Zeitlinie.atmen(self)
+	world.anteil = .72; await world.build()
+	for k: String in ["missions", "jobs"]:
+		world.melde("Aufträge", .72); await Zeitlinie.lies(self, k); var n := _mk(k, true); await Zeitlinie.atmen(self)
 		if n and n.has_method("build"): await n.build(world)
-	mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
-	_mk("laden")                         # laden: Strom fuer die E Ride
+	await Zeitlinie.lies(self, "net"); await get_tree().process_frame; mod.net = _mk("net"); if mod.net: mod.net.geaendert.connect(_online_neu)
+	_mk("laden"); await get_tree().process_frame; await Zeitlinie.lies(self, "fahrt")          # laden: Strom fuer die E Ride. fahrt: sonst steht das Bild beim Losfahren
 	Events.graphics_changed.emit(Game.settings.preset)
 	if not Startklar.arg("--ohne-vorbereiten"): await _aufwaermen()          # Schalter nur fuer Pruefungen mit Software-Grafik (Speicher)
 	else: get_viewport().disable_3d = false
@@ -75,24 +87,30 @@ func _aufwaermen() -> void:
 	var notiz := func(was: String) -> void: print("[Grafik] %s %d ms, Videospeicher %d MB (Bilder %d, Netze %d), Shader %d" % [was, Time.get_ticks_msec() - u[0], Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Startklar.shader()]); u[0] = Time.get_ticks_msec()          # sofort ins Protokoll: nach einem Absturz sieht man, wobei es passiert ist
 	notiz.call("vorher")
 	for s: Node3D in teile: s.visible = false
+	await _boden_vor(Vector2(BLICKE[0][1].x, BLICKE[0][1].z))
 	_menu_cam.look_at_from_position(BLICKE[0][1] + Vector3.UP * Geo.height(BLICKE[0][1].x, BLICKE[0][1].z), BLICKE[0][2] + Vector3.UP * Geo.height(BLICKE[0][2].x, BLICKE[0][2].z)); get_viewport().disable_3d = false; _himmel_sofort()
 	for s: Node3D in teile:
 		world.melde("Grafik wird vorbereitet (beim ersten Mal dauert das)", .74 + .26 * i / n); await get_tree().process_frame; s.visible = true; await get_tree().process_frame; await get_tree().process_frame; i += 1; notiz.call(s.name)
 	for b: Array in BLICKE:
-		world.melde("Blick auf: " + b[0], .74 + .26 * i / n); _menu_cam.look_at_from_position(b[1] + Vector3.UP * Geo.height(b[1].x, b[1].z), b[2] + Vector3.UP * Geo.height(b[2].x, b[2].z)); i += 1
+		world.melde("Blick auf: " + b[0], .74 + .26 * i / n); if b != BLICKE[0]: await _boden_vor(Vector2(b[1].x, b[1].z))
+		_menu_cam.look_at_from_position(b[1] + Vector3.UP * Geo.height(b[1].x, b[1].z), b[2] + Vector3.UP * Geo.height(b[2].x, b[2].z)); i += 1
 		for k in 3: await get_tree().process_frame
 		notiz.call(b[0])
-	world.melde("Dein Moped", .74 + .26 * i / n); _show_bike(); _menu_szene(-1); _himmel_sofort()
+	world.melde("Dein Moped", .74 + .26 * i / n); await _boden_vor(START); _show_bike(); _menu_szene(-1); _himmel_sofort()
 	for k in 5: await get_tree().process_frame
 	notiz.call("Moped"); await Startklar.vorgezeichnet(); world.melde("Fertig", 1.0); print("[Start] Grafik vorbereitet in %d ms, geladen nach %.1f s" % [Time.get_ticks_msec() - t, Time.get_ticks_msec() * .001])
 
+## Bodenkacheln holen, bevor die Kamera hinspringt: sonst wartet das Bild auf die Platte
+func _boden_vor(p: Vector2) -> void:
+	var g: Node = world.sys.get("ground") if world else null; if g and g.has_method("vorladen"): await g.vorladen(p)
+
 func _mk(k: String, pausable := false) -> Node:
 	if not ResourceLoader.exists(P[k]): push_warning("Modul fehlt: " + k); return null
-	var skript: Script = load(P[k])
+	Zeitlinie.notiz(k + " lesen"); var skript: Script = load(P[k])
 	if skript == null or not skript.can_instantiate(): push_error("Modul defekt: " + k); return null
 	var n: Node = skript.new(); n.name = k
 	if pausable: n.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(n); mod[k] = n; return n
+	Zeitlinie.notiz(k + " anlegen"); add_child(n); mod[k] = n; Zeitlinie.notiz("nach " + k); return n
 
 func _link(sig: String, fn: Callable) -> void:
 	if ui.has_signal(sig): ui.connect(sig, fn)
@@ -112,7 +130,7 @@ func _online() -> bool:
 
 func _apply_window() -> void:
 	if DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().has("--fenster"): return
-	Startklar.fenster(Game.settings.fullscreen)
+	Startklar.schirm(); Startklar.fenster(Game.settings.fullscreen)
 	Startklar.bildtakt()
 
 var _schirme: Array = []                   ## haelt die Skripte der Bildschirme fest, damit sie im Speicher bleiben
@@ -212,6 +230,7 @@ func _begin(fresh: bool) -> void:
 	if mod.get("jobs") and mod.jobs.has_method("_pruefe_stand"): mod.jobs._pruefe_stand()          # neues Spiel: der alte Auftrag muss weg sein, bevor Anzeige und Geschichte starten
 	var at := START; var yaw := -.6; var pos: Array = Game.state.get("pos", [])
 	if not fresh and pos.size() == 3: at = Vector2(pos[0], pos[1]); yaw = pos[2]
+	await _boden_vor(at)
 	bike = load(P.bike).new(); bike.name = "Moped"; bike.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(bike); bike.setup(Game.config()); Game.player = bike
 	bike.teleport(Vector3(at.x, ground_y(at.x, at.y) + .05, at.y), yaw)
 	_zu_fuss_an(fresh)
@@ -227,5 +246,5 @@ func _begin(fresh: bool) -> void:
 	Game.save(); _busy = false
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _zweites:
 		(load("res://scripts/core/schluss.gd") as GDScript).los(self)          # sichern, Fenster weg, Tschuess, Ende: unter 1,5 s, egal was gerade laeuft

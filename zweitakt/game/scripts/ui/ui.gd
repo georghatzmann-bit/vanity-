@@ -26,6 +26,8 @@ const P := "res://scripts/ui/%s.gd"
 const SCHIRME := {menue = "menue", pause = "pause", einstellungen = "einstellungen", quellen = "quellen", karte = "karte", ort = "ort", garage = "garage", dealer = "dealer", handy = "handy", rathaus = "rathaus", lobby = "lobby", startwahl = "startwahl", neuversion = "neuversion"}
 ## Zone -> [Bildschirm, Text auf der Taste]
 const ZONEN := {werkstatt = ["garage", "Werkstatt öffnen"], haendler = ["dealer", "Zum Händler"], rathaus = ["rathaus", "Zur Zulassung"], edeka = ["ort", "Einkaufen"], mcdonalds = ["ort", "Bestellen"], tankstelle = ["ort", "Zur Kasse"]}
+const Fokus := preload("res://scripts/core/fokus.gd")
+var fokus: Node                            ## core/fokus.gd, setzt main.gd
 var im_spiel := false
 var stapel: Array[Control] = []
 var hud: Control
@@ -128,7 +130,8 @@ func _zustand() -> void:
 	_maus()
 func _maus() -> void:
 	if DisplayServer.get_name() == "headless": return
-	var frei := not im_spiel or not stapel.is_empty() or _dialog != null; Input.mouse_mode = (Input.MOUSE_MODE_HIDDEN if Z.gamepad else Input.MOUSE_MODE_VISIBLE) if frei else Input.MOUSE_MODE_CAPTURED
+	var frei := not im_spiel or not stapel.is_empty() or _dialog != null; if frei: Fokus.frei = false          # Menue offen: Maus frei, sie darf auch auf den zweiten Bildschirm (core/fokus.gd)
+	Input.mouse_mode = (Input.MOUSE_MODE_HIDDEN if Z.gamepad else Input.MOUSE_MODE_VISIBLE) if frei or not Fokus.darf_fangen() else Input.MOUSE_MODE_CAPTURED
 func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .05); var a: float = _mv.get_meta("a", 0.0); var v: float = _mv.get_meta("v", _vv); var n := move_toward(a, _va, dt / Stil.LANG)
 	if a < .01: v = _vv
@@ -144,6 +147,7 @@ func _geraet(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed or e is InputEventMouseButton or e is InputEventMouseMotion and e.relative.length() > 3.0: g = false
 	if g != Z.gamepad: Z.gamepad = g; get_tree().call_group("zt_tasten", "neu"); hud.queue_redraw(); _maus(); eingabe_gewechselt.emit(g)
 func _input(e: InputEvent) -> void:
+	if fokus and fokus.klick(e): get_viewport().set_input_as_handled(); return          # der Klick, der das Spiel wieder nach vorn holt
 	_geraet(e); if _laden or _gesperrt: return
 	if _dialog:
 		if e.is_action_pressed("ui_cancel"): (_dialog.get_meta("letzter") as Button).pressed.emit(); get_viewport().set_input_as_handled()

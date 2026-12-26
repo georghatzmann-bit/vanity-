@@ -114,17 +114,15 @@ func _brauche(st: RefCounted) -> String:
 	return ""
 
 # ------------------------------------------------------------------ Zeichnen
-## Links am Rand über der kleinen Karte: dort liegt die Tafel nie auf dem Moped oder der Straße. Geschafft = gruen, die Tafel macht Platz fuer einen Haken
+## Links ueber der kleinen Karte (laeuft ein Auftrag, darueber): dort steht der Tipp nie auf dem Moped oder der Strasse. Taste, Wort, ein Satz. Geschafft = Haken hinter dem Wort
 func _male() -> void:
 	if id == "" or a <= .01: return
-	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.wheelie_antippen() else TEXT[id]; var ok := _fertig and _haken > 0.0; var e := Stil.sanft(a); var kh := 40.0; var kb := 0.0; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 30.0 if q[4] != "" else 8.0
-	for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
-	var mehr := 0.0 if not ok else 40.0 * (1.0 if Stil.ruhig else Stil.sanft((HAKEN - _haken) * 6.0)); var b := maxf(Z.breite(q[1], Stil.kopf(), 28), Z.breite(q[2], Stil.inter(), 17)) + kb - luft + 60.0; var h := 74.0 if q[2] != "" else 64.0
-	var r := Rect2(hud.RAND - (1.0 - e) * 24.0, hud.size.y - hud.RAND - 264.0 - 18.0 - h, b + mehr, h); if hud._aa > .01: r.position.y = maxf(r.position.y, minf(hud.RAND + 142.0, hud.size.y - hud.RAND - 264.0 - h))      # nicht auf die Auftragstafel
-	hud.flaechen.append(r); bild.draw_style_box(Stil.box(Color(.050, .057, .071, .90 if not Stil.kontrast else .97), 10, Color(1, 1, 1, .08)), r); var x := r.position.x + 17.0; var y := r.position.y + (h - kh) * .5
+	var q: Array = TEXT_E[id] if TEXT_E.has(id) and Game.wheelie_antippen() else TEXT[id]; var ok := _fertig and _haken > 0.0; var kh := 50.0; var g := 46; var namen: Array = (q[0] as Array).map(func(t: String) -> String: return Z.taste_name(t)); var luft := 36.0 if q[4] != "" else 10.0
+	var kb := -luft; for n: String in namen: kb += Z.kappenbreite(n, kh) + luft
+	var bt := Z.breite(q[1], Stil.liste(), g); var h := kh + (42.0 if q[2] != "" else 0.0); var b := maxf(kb + 20.0 + bt + 46.0, Z.breite(q[2], Stil.satz(), 28)); var x: float = hud.RAND - 32.0 - (0.0 if Stil.ruhig else (1.0 - Stil.sanft(a)) * 24.0); var y: float = hud.links_oben() - 30.0 - h; hud.flaechen.append(Rect2(x, y, b, h)); var x0 := x
 	for i in namen.size():
-		if i > 0 and q[4] != "": Z.schreibe(bild, q[4], Vector2(x - luft * .5, y + 29), Stil.kopf(), 25, Stil.TEXT2, 1)
-		if ok: bild.draw_style_box(Stil.box(Color(Stil.gut(), .28), 8), Rect2(x - 4, y - 4, Z.kappenbreite(namen[i], kh) + 8, kh + 8))
-		x += Z.tastenkappe(bild, namen[i], Vector2(x, y), kh) + luft
-	x += 16.0 - luft; Z.schreibe(bild, q[1], Vector2(x, r.position.y + (35 if q[2] != "" else 42)), Stil.kopf(), 28, Stil.gut() if ok else Stil.TEXT); if q[2] != "": Z.schreibe(bild, q[2], Vector2(x, r.position.y + 58), Stil.inter(), 17, Stil.TEXT2)
-	if ok: Sym.male(bild, "haken", Vector2(r.end.x - 38.0, r.get_center().y), 28.0 * clampf(mehr / 40.0, .3, 1.0), Stil.gut())
+		if i > 0 and q[4] != "": Z.auf_bild(bild, q[4], Vector2(x - luft * .5, y + 37), Stil.liste(), 36, Stil.PAPIER, 1)
+		var w := Z.kappenbreite(namen[i], kh); if not (Z.gamepad and str(namen[i]).length() <= 1): bild.draw_rect(Rect2(x, y, w, kh).grow(2.0), Color(.047, .043, .031, .35))
+		x += Z.taste(bild, namen[i], Vector2(x, y), kh) + luft
+	x += 20.0 - luft; Z.auf_bild(bild, q[1], Vector2(x, y + 41), Stil.liste(), g, Stil.PAPIER); if q[2] != "": Z.auf_bild(bild, q[2], Vector2(x0, y + 86), Stil.satz(), 28, Stil.PAPIER)
+	if ok: Sym.male(bild, "haken", Vector2(x + bt + 34.0, y + 26.0), 34.0 * (1.0 if Stil.ruhig else clampf((HAKEN - _haken) / .08, .4, 1.0)), Stil.PAPIER)

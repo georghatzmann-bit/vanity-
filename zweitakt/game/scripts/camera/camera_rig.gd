@@ -25,15 +25,17 @@ const NAMEN := {verfolger = "Verfolger", nah = "Nah dran", tief = "Tief am Hinte
 ## vor Blick in die Kurve (0..1) · roll Anteil am Mitlegen · luft Mindesthoehe ueber dem Boden · tempo Abstand dazu bei vollem Tempo
 ## w = Wheelie: [Abstand dazu, Hoehe dazu, Schwenk zur Seite (rad), Blickpunkt dazu] · s = Stoppie, gleich aufgebaut
 const SITZ := {
-	verfolger = {abst = 3.55, hoehe = 1.62, ziel = .95, schau = 1.28, fov = .78, gier = 0.0, vor = 1.0, roll = 1.0, luft = .30, tempo = .45, w = [.10, -.52, .42, -.18], s = [.15, .10, .30, .05]},
+	verfolger = {abst = 3.95, hoehe = 1.70, ziel = .95, schau = 1.28, fov = .78, gier = 0.0, vor = 1.0, roll = 1.0, luft = .30, tempo = .45, w = [.10, -.52, .42, -.18], s = [.15, .10, .30, .05]},
 	nah = {abst = 2.55, hoehe = 1.34, ziel = .85, schau = 1.12, fov = .88, gier = 0.0, vor = .9, roll = 1.0, luft = .30, tempo = .30, w = [.35, -.36, .46, -.12], s = [.35, .10, .32, .05]},
 	tief = {abst = 2.45, hoehe = .36, ziel = .58, schau = .66, fov = .86, gier = .62, vor = .35, roll = 1.0, luft = .16, tempo = .30, w = [.20, -.06, .10, .26], s = [.40, .05, .0, .20]},
 	seite = {abst = 3.35, hoehe = .90, ziel = .74, schau = .74, fov = .66, gier = -1.42, vor = 0.0, roll = 0.0, luft = .24, tempo = .30, w = [.45, -.10, .0, .20], s = [.45, .0, .0, .20]}}
 const ABSTAND := {nah = .84, normal = 1.0, weit = 1.26}
 const WEICH := .32                        ## Sekunden fuer den Uebergang zwischen zwei Ansichten
-const FOLGE := 13.0                       ## Drehen: so schnell (1/s) zieht der Platz der Kamera nach. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
-const FOLGE_BLICK := 18.0                 ## ... und so schnell der Blick (Verzug 1 / FOLGE_BLICK). Mehr Verzug waere noch ruhiger, aber dann sieht man zu wenig von der Kurve
-const MITLEGEN := .15                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
+const FOLGE := 7.0                        ## Drehen: so schnell (1/s) zieht die Kamera nach, weich und ohne Nachpendeln. Verzug in Sekunden = 2 / FOLGE. Weniger = traeger
+const FOLGE_WEIT := Vector2(.20, .40)     ## rad: steht die Nase weiter als das vor der Kamera, zieht sie zuegiger mit (bis 1,5-mal), sonst saehe man in engen Ecken die Ausfahrt nicht
+const KURVE_BLICK := .07                  ## rad: so weit schaut sie hoechstens in die Kurve hinein, erst nach KURVE_AB Sekunden Halten und ganz langsam
+const KURVE_AB := .6
+const MITLEGEN := .05                     ## so viel der Schraeglage macht der Horizont mit (Regler auf voll) ...
 const ROLL_MAX := .08                     ## ... aber nie mehr als 4,6 Grad
 const TEMPO_FOV := 12.0                   ## Grad mehr Sichtfeld bei vollem Tempo (90 km/h)
 const WHEELIE_SEITE := -1.0               ## immer dieselbe Seite: links, da liegt in Deutschland die freie Gegenspur
@@ -52,6 +54,7 @@ var _yaw_f := 0.0                         ## Fahrtrichtung, leicht geglaettet
 var _yaw_z := 0.0                         ## Fahrtrichtung beim letzten Bild
 var _yaw_v := 0.0; var _ank := Vector3.INF
 var _blick_y := 0.0                       ## wohin sie schaut
+var _kurve := Vector2.ZERO                ## Blick in die Kurve (rad)
 var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
 const HUEPF := .60                        ## Springt der Fahrer selbst (Taste springen), geht das Bild nur den Rest mit: So sieht man den Sprung, und das Bild bleibt ruhig
 var _hub := 0.0; var _hub_y := 0.0; var _hub_an := false
@@ -103,7 +106,7 @@ func _kopf_weg(an: bool) -> void:
 	if bike and bike.get("rider") and bike.rider.has_method("first_person"): bike.rider.first_person(an)
 func _exit_tree() -> void:
 	if _zl_an: Engine.time_scale = 1.0
-	_kopf_weg(false); if _foto: get_tree().paused = false; Input.mouse_mode = _f_maus
+	_kopf_weg(false); if _foto: get_tree().paused = false; _maus_foto(false)
 	var s := _sky(); if s and s.has_method("attribute"): _tiefe(0, 0, 0, 0, 0)
 	var p := _post(); if p: p.moped = null; for k in ["nitro", "schock", "tempo", "tropfen", "scharf"]: p.setze(k, 0.0)
 
@@ -237,7 +240,7 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	if absf(wrapf(fahrt - gier, -PI, PI)) > 1.2: k = 0.0                    # rueckwaerts
 	if st.airborne and float(st.air_time) > .18 and sp > 3.0: k = 1.0
 	if _neu:
-		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); _hub = 0.0; _hub_an = false; return
+		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _kurve = Vector2.ZERO; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); _hub = 0.0; _hub_an = false; return
 	# Wer lenkt, faehrt ein Stueck weiter in die Kurve, als die Nase zeigt (das Hinterrad laeuft innen nach). Das folgt aus Drehung und Tempo; nur der Rest (echtes Rutschen) kommt aus der zappelnden Geschwindigkeit
 	_gier_r = lerpf(_gier_r, wrapf(gier - _gier_a, -PI, PI) / maxf(g, .001), 1.0 - exp(-g * 4.0)); _gier_a = gier
 	var innen := clampf(atan(NACHLAUF * _gier_r / maxf(sp, 2.0)), -.22, .22) * smoothstep(1.5, 4.0, sp) * (0.0 if k == 0.0 and sp > 2.5 else 1.0)
@@ -289,12 +292,13 @@ func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:
 
 ## Drehen und Hoehe in kleinen festen Schritten: dieselbe Kurve bei 30 wie bei 144 Bildern je Sekunde
 func _drehen(ziel: float, hoehe: float, g: float) -> void:
-	var n := maxi(1, ceili(g / SCHRITT)); var s := g / n; var y0 := _y_z; var a0 := _yaw_z
+	var n := maxi(1, ceili(g / SCHRITT)); var s := g / n; var y0 := _y_z; var a0 := _yaw_z; var le: Variant = bike.get("lenk"); var kz := 0.0
+	if le != null and not _st.crashed and not _st.airborne: kz = clampf(-float(le.gier) * .16, -KURVE_BLICK, KURVE_BLICK) * smoothstep(KURVE_AB, KURVE_AB + .4, float(le.halt))
 	for i in n:
 		var f := float(i + 1) / n; var a := lerpf(a0, ziel, f)
 		var z := _zieh(Vector2(_yaw_f, _yaw_v), a, 60.0, s); _yaw_f = z.x; _yaw_v = z.y
-		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE, s); _yaw = z.x; _platz_v = z.y                  # wo sie steht
-		_blick_y += (_yaw_f - _blick_y) * (1.0 - exp(-s * FOLGE_BLICK))                                    # wohin sie schaut
+		z = _zieh(Vector2(_yaw, _platz_v), _yaw_f, FOLGE * (1.0 + .5 * smoothstep(FOLGE_WEIT.x, FOLGE_WEIT.y, absf(_yaw_f - _yaw))), s); _yaw = z.x; _platz_v = z.y      # wo sie steht
+		_kurve = _zieh(_kurve, kz, 2.5, s); _blick_y = _yaw + _kurve.x                                     # wohin sie schaut: aufs Moped, in langen Kurven ein wenig hinein
 		var r := lerpf(y0, hoehe, f) - _y; var q2 := 1.0 + r * r / .0225; _yv += 9.0 * q2 * r * s; _y += (_yv + 6.0 * sqrt(q2) * r) * s                  # folgt Steigungen ohne Rueckstand, glaettet Stufen
 	_yaw_z = ziel; _y_z = hoehe; if absf(hoehe - _y) > .6: _y = hoehe - signf(hoehe - _y) * .6
 	_hang_s = _zieh(_hang_s, _hang, 2.6, g)
@@ -555,16 +559,20 @@ func foto(an: bool) -> void:
 	_foto = an; bike.set_meta(&"foto", an); var p := _post(); var s := _sky()
 	if an:
 		_f_pause = get_tree().paused; if not _online(): get_tree().paused = true
-		_f_maus = Input.mouse_mode; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _kopf_weg(false); _f_pos = cam.global_position; _f_dreh = cam.global_basis.get_euler(EULER_ORDER_YXZ); _f_fov = clampf(cam.fov, 14.0, 80.0); _f_v = Vector3.ZERO; _f_blende = .35; _f_auto = true; _f_weg = 6.0; if p: p.setze("scharf", 1.0)
+		_maus_foto(true); _kopf_weg(false); _f_pos = cam.global_position; _f_dreh = cam.global_basis.get_euler(EULER_ORDER_YXZ); _f_fov = clampf(cam.fov, 14.0, 80.0); _f_v = Vector3.ZERO; _f_blende = .35; _f_auto = true; _f_weg = 6.0; if p: p.setze("scharf", 1.0)
 		if s: RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_HIGH, true); RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(RenderingServer.DOF_BOKEH_CIRCLE)
 		_f_hud = []; for n in get_tree().get_nodes_in_group("hud"): if n.get("visible") == true: n.visible = false; _f_hud.append(n)
 		_ui_bauen()
 	else:
 		if not _online(): get_tree().paused = _f_pause
-		Input.mouse_mode = _f_maus; _kopf_weg(mode == "helm"); _neu = true; if p: p.setze("scharf", 0.0)
+		_maus_foto(false); _kopf_weg(mode == "helm"); _neu = true; if p: p.setze("scharf", 0.0)
 		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_MEDIUM, false); if _f_ui: _f_ui.queue_free(); _f_ui = null
 		for n in _f_hud: if is_instance_valid(n): n.visible = true
 	foto_modus.emit(an)
+## Wer gerade in einem anderen Fenster ist, behaelt seine Maus (core/fokus.gd)
+func _maus_foto(an: bool) -> void:
+	var F := load("res://scripts/core/fokus.gd") as GDScript; if an: _f_maus = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if F.weg or F.frei else (Input.MOUSE_MODE_CAPTURED if an else _f_maus)
 func _foto_eingabe(e: InputEvent) -> void:
 	var e2 := false
 	if e is InputEventMouseMotion: _f_dreh.y -= e.relative.x * .0022 * _f_fov / 55.0; _f_dreh.x = clampf(_f_dreh.x - e.relative.y * .0022 * _f_fov / 55.0, -1.5, 1.5); e2 = true

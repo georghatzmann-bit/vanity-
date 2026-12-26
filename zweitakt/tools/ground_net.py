@@ -112,27 +112,61 @@ def chains(m,town):
         if len(nd)<2:continue
         out.append(smooth(N[nd],sg,RD,nd))
     return out
-def smooth(P,sg,RD,nd,ds=2.4):
+def smooth(P,sg,RD,nd,ds=2.4,ab=.45):
+    """Strassenzug runden, ohne die kartierte Mitte zu verlassen (hoechstens rund 0,7 m daneben). Bis 0.2.1 schwang die Kurve auf langen Stuecken bis 8 m aus und lief durch Haeuser (Uhuweg, Steinkauzweg,
+    Falkenweg, Adlerweg, Schmale Strasse): lange Stuecke bekommen darum Stuetzpunkte, gerundet wird nur nahe am Knick. ab = Meter, um die ein Bogenstueck von der Geraden abweichen darf"""
     n=len(P);closed=n>3 and nd[0]==nd[-1];D=np.diff(P,axis=0);L=np.hypot(*D.T);d=D/L[:,None]
     T=np.zeros_like(P);T[0]=d[0];T[-1]=d[-1]
     for i in range(1,n-1):
-        t=d[i-1]*L[i-1]+d[i]*L[i];q=np.hypot(*t);T[i]=t/q if q>1e-6 else d[i]
-    if closed:
-        t=d[-1]*L[-1]+d[0]*L[0];T[0]=T[-1]=t/np.hypot(*t)
+        t=d[i-1]+d[i] if d[i-1]@d[i]>-.9 else d[i];T[i]=t/max(np.hypot(*t),1e-6)          # Winkelhalbierende
+    if closed:t=d[-1]+d[0];T[0]=T[-1]=t/max(np.hypot(*t),1e-6)
     pts=[P[0]];ri=[];nodes=[(nd[0],0)]
-    for i in range(n-1):
-        c0=float(np.clip(T[i]@d[i],-1,1));c1=float(np.clip(T[i+1]@d[i],-1,1))
+    def bogen(A,B,Ta,Tb):
+        l=float(np.hypot(*(B-A)));e=(B-A)/l;c0=float(np.clip(Ta@e,-1,1));c1=float(np.clip(Tb@e,-1,1))
         # bei scharfen Knicken Tangente abschwaechen -> kein Ueberschwingen
-        m0=T[i]*L[i]*(1 if c0>.8 else max(.0,c0)*.6);m1=T[i+1]*L[i]*(1 if c1>.8 else max(.0,c1)*.6)
-        k=max(1,int(math.ceil(L[i]/ds)));t=np.arange(1,k+1)[:,None]/k
-        q=(2*t**3-3*t**2+1)*P[i]+(t**3-2*t**2+t)*m0+(-2*t**3+3*t**2)*P[i+1]+(t**3-t**2)*m1
-        pts+=list(q);ri+=[sg[i]]*k;nodes.append((nd[i+1],len(pts)-1))
+        m0=Ta*l*(1 if c0>.8 else max(.0,c0)*.6);m1=Tb*l*(1 if c1>.8 else max(.0,c1)*.6)
+        k=max(1,int(math.ceil(l/ds)));t=np.arange(1,k+1)[:,None]/k
+        return list((2*t**3-3*t**2+1)*A+(t**3-2*t**2+t)*m0+(-2*t**3+3*t**2)*B+(t**3-t**2)*m1)
+    for i in range(n-1):
+        # so lang darf der Bogen an jedem Ende werden (groesste Abweichung eines Hermite-Bogens: 4/27 Laenge mal Sinus)
+        w=[min(L[i],max(6.,ab*6.75/max(abs(q[0]*d[i][1]-q[1]*d[i][0]),1e-4))) for q in(T[i],T[i+1])];A,E=P[i],P[i+1]
+        if w[0]+w[1]<L[i]-2.:S=[(A,T[i]),(A+d[i]*w[0],d[i]),(E-d[i]*w[1],d[i]),(E,T[i+1])]
+        elif L[i]>5. and min(w)<L[i]*.98:S=[(A,T[i]),(A+d[i]*L[i]*w[0]/(w[0]+w[1]),d[i]),(E,T[i+1])]
+        else:S=[(A,T[i]),(E,T[i+1])]
+        for (a,ta),(b,tb) in zip(S,S[1:]):q=bogen(a,b,ta,tb);pts+=q;ri+=[sg[i]]*len(q)
+        nodes.append((nd[i+1],len(pts)-1))
     pts=np.array(pts);s=np.r_[0,np.cumsum(np.hypot(*np.diff(pts,axis=0).T))]
     w=np.array([RD[j]['w'] for j,_ in ri],float);wp=np.r_[w[:1],(w[1:]+w[:-1])/2,w[-1:]]
     if len(set(w))>1:
         u=np.arange(0,s[-1]+1,1.);v=np.interp(u,s,wp);k=15;v=np.convolve(np.pad(v,k//2,mode='edge'),np.ones(k)/k,'valid');wp=np.interp(s,u,v[:len(u)])
     j0=max((RANK[RD[j]['k']],j) for j,_ in ri)[1]
     return dict(p=pts,s=s,w=wp,seg=ri,k=RD[j0]['k'],closed=closed,nodes=nodes,ids=sorted(set(j for j,_ in ri)))
+def stuecke(g,gross=256):
+    """grosse Flaeche in handliche Stuecke schneiden (Viertelteilung, bis ein Stueck unter 200 Punkte hat)"""
+    o=[]
+    def teil(g,x0,z0,k):
+        g=shapely.clip_by_rect(g,x0,z0,x0+k,z0+k)
+        if g.is_empty:return
+        if k<=16 or shapely.get_num_coordinates(g)<200:o.extend(p for p in geoms(g) if p.geom_type=='Polygon' and p.area>0);return
+        for a in(0,1):
+            for b in(0,1):teil(g,x0+a*k/2,z0+b*k/2,k/2)
+    x0,z0,x1,z1=g.bounds
+    for z in np.arange(math.floor(z0/gross)*gross,z1,gross):
+        h=shapely.clip_by_rect(g,x0-1,z,x1+1,z+gross)
+        for x in np.arange(math.floor(x0/gross)*gross,x1,gross):teil(h,float(x),float(z),gross)
+    return o
+def enger(ch,RD,bld):
+    """Die Breite kommt aus der Strassenklasse. Wo eine Hauswand naeher steht, ist die Strasse dort schmaler (Altstadt, Hofzufahrten): 30 cm Abstand zur Wand, nie unter 2,6 m, sanfter Uebergang"""
+    P=[Polygon(b['p']).buffer(0) for b in bld if len(b['p'])>2 and b.get('f') not in(1610,1800)];T=shapely.STRtree(P);n=0      # 1610 offenes Dach, 1800 Bruecke
+    for c in ch:
+        if c['k'] not in VEH or c['k'] in('motorway','motorway_link'):continue
+        q=shapely.points(c['p']);i,k=T.query(q,predicate='dwithin',distance=float(c['w'].max())/2+.3)
+        if not len(i):continue
+        d=np.full(len(q),99.);np.minimum.at(d,i,shapely.distance(q[i],np.array(P,object)[k]));w=np.where(d>.6,np.minimum(c['w'],np.maximum(2.6,2*(d-.3))),c['w'])
+        for a in range(1,len(w)):w[a]=min(w[a],w[a-1]+.3*(c['s'][a]-c['s'][a-1]))
+        for a in range(len(w)-2,-1,-1):w[a]=min(w[a],w[a+1]+.3*(c['s'][a+1]-c['s'][a]))
+        n+=bool((w<c['w']-.05).any());c['w']=w
+    log('schmaler an Hauswaenden:',n,'Zuege')
 def normals(p):
     t=np.gradient(p,axis=0) if len(p)>2 else np.repeat(np.diff(p,axis=0),2,0)
     t/=np.maximum(np.hypot(*t.T),1e-9)[:,None];return np.c_[t[:,1],-t[:,0]]      # links (dz,-dx)
@@ -160,7 +194,7 @@ def build(m,bld,S,cache):
     bc=np.array([b['c'] for b in bld]);bt=cKDTree(bc);BP=[Polygon(b['p']) for b in bld];BP=[b if b.is_valid else b.buffer(0) for b in BP]
     BT=shapely.STRtree(BP)
     town=lambda p:np.array([len(q) for q in bt.query_ball_point(p,48)])>=4
-    ch=chains(m,town);log('Ketten',len(ch))
+    ch=chains(m,town);log('Ketten',len(ch));enger(ch,RD,bld)
     fi=lambda r:1 if (r.get('n') in PAVER_ROADS and r['k']!='secondary') else r['f']
     # ---- Klassen je Kettensegment
     G={}  # klasse -> Liste Flaechen
@@ -211,13 +245,19 @@ def build(m,bld,S,cache):
         if (HWY,q) in L:L[HWY,q]=L[HWY,q].difference(CORD)
     # ---- Hauptfahrbahn (mit Bordstein) + Ausrundungen an Einmuendungen
     P1=U([L.get((k,True)) for k in(ASPH,PAVE)]);HW=U([L.get((HWY,q)) for q in(True,False)]).difference(L.get((ASPH,True)).buffer(.01));P2=U([L.get((k,False)) for k in(ASPH,PAVE)])
-    jn=[(n,N[n]) for n,d in deg.items() if d>2];jd=shapely.STRtree([Point(p) for _,p in jn])
+    jn=[(n,N[n]) for n,d in deg.items() if d>2]
+    # Auch in scharfen Kurven ohne Einmuendung wird die Innenecke ausgerundet (sonst steht dort ein rechter Winkel aus Randstein, z. B. im Uhuweg)
+    kn=[]
+    for r in RD:
+        if r['k'] not in VEH or r['k'] in('motorway','motorway_link'):continue
+        q=N[r['p']];v=np.diff(q,axis=0);v/=np.maximum(np.hypot(*v.T),1e-6)[:,None];kn+=[(n,N[n]) for n,c_ in zip(r['p'][1:-1],(v[1:]*v[:-1]).sum(1)) if c_<.82 and deg.get(n,0)<=2]
+    jd=jn+kn;jq=[p for _,p in jd];jd=shapely.STRtree([Point(p) for p in jq])
     def fillet(A,r,R,amax):
         f=A.buffer(r,quad_segs=10).buffer(-r,quad_segs=10).difference(A);o=[]
         for p in polys(f,.05):
             i=jd.query(p,predicate='dwithin',distance=R*.6)
             if not len(i):continue
-            q=p.intersection(U([Point(jn[k][1]).buffer(R) for k in i]))
+            q=p.intersection(U([Point(jq[k]).buffer(R) for k in i]))
             o+=[x for x in polys(q,.05) if x.area<amax]
         return U(o)
     allv=U([P1,HW]);F1=fillet(allv,5.5,15,75);F2=fillet(U([P1,HW,F1,P2,L.get((GRAV,False),Polygon())]),3.2,9,25).difference(U([P1,F1,HW]))
@@ -351,18 +391,19 @@ def build(m,bld,S,cache):
                     for sg_ in(1,-1):
                         z=q+nn*sg_*(c['w'][k]/2);low.append((z[0],z[1],1.0))
     # Garagen: Einfahrt pflastern + Bordstein absenken
-    DR=[];SWCL=U([CL,SW]);tgt=U([CL,SW,P2]);tg=shapely.prepare(tgt)
+    # Ein Strahl gegen das ganze Strassennetz dauert 20 ms, bei 1500 Garagen Minuten: darum in kleine Stuecke geschnitten und nur die am Haus gefragt
+    DR=[];TG=stuecke(U([CL,SW,P2]));TT=shapely.STRtree(TG);BS=np.array([LineString(q) for g in geoms(CB) for q in zip(g.coords,g.coords[1:])],object);BB=shapely.STRtree(BS);TGA=np.array(TG,object)
     for bi,b in enumerate(bld):
         if b['f'] not in(2463,2461,2465) or not 10<b['a']<90:continue
         P=BP[bi]
-        if P.geom_type!='Polygon' or P.distance(tgt)>13:continue
+        if P.geom_type!='Polygon' or not len(TT.query(P,predicate='dwithin',distance=13.)):continue
         co=np.array(P.exterior.coords);best=None;area2=np.sum(co[:-1,0]*co[1:,1]-co[1:,0]*co[:-1,1])
         for a,e in zip(co[:-1],co[1:]):
             l=np.hypot(*(e-a))
             if l<2.2 or l>14:continue
-            t=(e-a)/l;n=np.array([t[1],-t[0]])*(1 if area2>0 else -1);mid=(a+e)/2;ray=LineString([mid+n*.05,mid+n*14]);x=ray.intersection(tgt)
-            if x.is_empty:continue
-            d=Point(mid).distance(x)
+            t=(e-a)/l;n=np.array([t[1],-t[0]])*(1 if area2>0 else -1);mid=(a+e)/2;ray=LineString([mid+n*.05,mid+n*14]);x=TT.query(ray,predicate='intersects')
+            if not len(x):continue
+            d=float(shapely.distance(Point(mid),shapely.intersection(ray,TGA[x])).min())
             if best is None or d<best[0]:best=(d,a,e,n,l,mid)
         if best is None:continue
         d,a,e,n,l,mid=best;ins=min(.25,l*.05);t=(e-a)/l
@@ -371,9 +412,8 @@ def build(m,bld,S,cache):
         q=Polygon([a+t*ins,e-t*ins,e-t*ins+n*(d+1.5),a+t*ins+n*(d+1.5)]);DR.append(q)
         z=mid+n*(d+.0);
         # Punkt auf Bordsteinkante
-        x=LineString([mid,mid+n*18]).intersection(CB)
-        if not x.is_empty:
-            x=min(geoms(x),key=lambda g:g.distance(Point(mid))).centroid;low.append((x.x,x.y,min(l/2,4.5)))
+        ray=LineString([mid,mid+n*18]);x=BB.query(ray,predicate='intersects')
+        if len(x):x=min((ray.intersection(BS[j]).centroid for j in x),key=lambda g:g.distance(Point(mid)));low.append((x.x,x.y,min(l/2,4.5)))
     DR=U(DR);log('Einfahrten m2',round(DR.area),'Absenkungen',len(low))
     # ---- Prioritaeten -> disjunkte Flaechen
     TR=L.get((GRAV,False),Polygon());TD=L.get((DIRT,False),Polygon());order=[   # (Klasse, Flaeche, gehoert zur Fahrbahn = liegt unter Bordsteinniveau)

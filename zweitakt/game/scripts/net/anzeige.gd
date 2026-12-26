@@ -7,72 +7,63 @@ const Z := preload("res://scripts/ui/zeichnen.gd")
 const Symbole := preload("res://scripts/ui/symbole.gd")
 const Regeln := preload("res://scripts/net/regeln.gd")
 const L := preload("res://scripts/ui/lobby_teile.gd")
-var net: Node; var _b: Bild; var _feld: LineEdit; var zeilen := []; var tafel := false; var _an := 0.0; var erg := {}; var erg_t := 99.0; var hilfe_t := 0.0; var karte_t := 99.0; var links := 40.0          ## linker Rand des Chats; weicht der Tastenhilfe des HUD aus
+var net: Node; var _b: Bild; var _bt: Bild; var _lt := CanvasLayer.new();          ## _bt = Tafel (Tab), eigene Ebene ueber der Fahranzeige
+var _feld: LineEdit; var zeilen := []; var tafel := false; var _an := 0.0; var erg := {}; var erg_t := 99.0; var hilfe_t := 0.0; var karte_t := 99.0; var unten := 800.0; var oben := 64.0; var chat_oben := 0.0          ## unten = Unterkante des Chats (ueber Karte, Auftrag und Tipp), oben = freie Stelle unter einer Meldung, chat_oben = nicht hoeher als hier
 var _seit := 0.0; var _namen := {}; var _g := {}; var _schwach := 0.0; var schwach_an := 0.0; var _fk := {}; var _fk_an := 0.0          ## _g = gemerkte Guete je Spieler, _fk = Freundeskarte, die gerade zu sehen ist
 const SCHWACH_AB := 4.0                      ## so lange muss die Leitung schlecht sein, bevor etwas da steht (und so lange gut, bis es verschwindet)
 const KARTE := 11.0                          ## so lange stehen die Regeln nach dem Beitritt da
 class Bild extends Control:
 	var a: CanvasLayer
 	func _draw() -> void:
-		var f: Font = Stil.kopf(); var h := size.y; var w := size.x; var y: float = h - (352.0 if a.links < 100.0 else 176.0)
-		for i in range(a.zeilen.size() - 1, -1, -1):                                               # Chat waechst nach oben, links ueber der Minikarte
-			var z: Dictionary = a.zeilen[i]; var al: float = 1.0 if a._feld.visible else 1.0 - smoothstep(7.0, 8.0, z.alter); if al <= .01 or y < h - 580.0: continue
-			var nb := Z.breite(z.name, f, 21); var tb := Z.breite(z.text, f, 21); draw_style_box(Stil.box(Color(Stil.FLAECHE, .74 * al), 8), Rect2(a.links, y - 24, minf(nb + tb + 34, 560), 32)); draw_string(f, Vector2(a.links + 12, y), z.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(z.farbe, al)); draw_string(f, Vector2(a.links + 20 + nb, y), z.text, HORIZONTAL_ALIGNMENT_LEFT, 480 - nb, 21, Color(Stil.TEXT, al)); y -= 37.0
-		if a._an > .01: _tafel(f, w, h, a._an)
-		if a._fk_an > .01: _freund(f, w, h, a._fk_an * (1.0 - a._an))
-		if a.schwach_an > .01: _leitung(f, w, h, a.schwach_an * (1.0 - a._an))
-		if a.karte_t < KARTE: _regeln(f, w, h, smoothstep(0.0, .3, a.karte_t) * (1.0 - smoothstep(KARTE - .6, KARTE, a.karte_t)) * (1.0 - a._an))
-		if a._feld.visible: _sprueche(f, h)
-		if a.erg_t < 8.0: _ergebnis(f, w, h, smoothstep(0.0, .2, a.erg_t) * (1.0 - smoothstep(7.5, 8.0, a.erg_t)))
-	## Nach dem Beitritt: Welche Regeln gelten hier? Oben in der Mitte, damit die Strasse frei bleibt
-	func _regeln(f: Font, w: float, h: float, al: float) -> void:
-		if al <= .01: return
-		var l: Array = Regeln.liste(Game.runden_regeln); var br := 860.0; var ho := 246.0; var p := Vector2(w * .5 - br * .5, h * .085 - (1.0 - al) * 12.0 * float(not Stil.ruhig)); draw_style_box(Stil.box(Color(Stil.FLAECHE, .92 * al), 16, Color(1, 1, 1, .08 * al)), Rect2(p, Vector2(br, ho)))
-		draw_string(f, p + Vector2(28, 46), a.net.runde.name if a.net.runde.name != "" else "Deine Runde", HORIZONTAL_ALIGNMENT_LEFT, 520, 32, Color(Stil.TEXT, al)); draw_string(f, p + Vector2(28, 45), "Regeln: " + Regeln.kurz(Game.runden_regeln), HORIZONTAL_ALIGNMENT_RIGHT, br - 56, 22, Color(Stil.AKZENT, al))
-		for i in l.size(): var q := p + Vector2(28 + (i % 3) * 274, 84 + (i / 3) * 46); draw_string(f, q, l[i][0], HORIZONTAL_ALIGNMENT_LEFT, 250, 16, Color(Stil.TEXT3, al)); draw_string(f, q + Vector2(0, 21), l[i][1], HORIZONTAL_ALIGNMENT_LEFT, 250, 21, Color(Stil.TEXT, al))
-		draw_string(f, p + Vector2(28, ho - 14), "Die Regeln macht der Gastgeber. Du findest sie in der Pause.", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Stil.TEXT2, al))
-	func _sprueche(f: Font, h: float) -> void:
-		var x: float = a.links; var y: float = h + a._feld.offset_bottom + 10.0
+		if self == a._bt: if a._an > .01: _tafel(size.y, a._an)
+		if self == a._bt: return
+		var h := size.y; var w := size.x; var x := 32.0; var y: float = a.unten - 12.0; if a._feld.visible: _sprueche(x); y = a._feld.position.y - 18.0
+		var oben: float = maxf(h * .3, a.chat_oben)
+		for i in range(a.zeilen.size() - 1, -1, -1):                                               # Chat waechst nach oben, links ueber der Karte, direkt auf dem Bild
+			var z: Dictionary = a.zeilen[i]; var al: float = 1.0 if a._feld.visible else 1.0 - smoothstep(7.0, 8.0, z.alter); if al <= .01 or y < oben: continue
+			var nb := Z.auf_bild(self, z.name, Vector2(x, y), Stil.liste(), 28, Color((z.farbe as Color).lerp(Stil.PAPIER, .35), al)); Z.auf_bild(self, z.text, Vector2(x + nb + 14.0, y), Stil.satz(), 30, Color(Stil.PAPIER, al), 0, 760.0 - nb); y -= 40.0
+		if a._fk_an > .01: _freund(a._fk_an * (1.0 - a._an))
+		if a.schwach_an > .01: _leitung(w, a.schwach_an * (1.0 - a._an))
+	## Beim Schreiben: Zahl druecken statt tippen. Zwei Reihen unter dem Feld
+	func _sprueche(x0: float) -> void:
+		var x := x0; var y: float = a._feld.position.y + a._feld.size.y + 14.0
 		for i in a.net.SCHNELL.size():
-			var t: String = a.net.SCHNELL[i]; var b := Z.breite(t, f, 18) + 52.0; if x + b > a.links + 600.0: x = a.links; y += 34.0
-			draw_style_box(Stil.box(Color(Stil.FLAECHE, .86), 7), Rect2(x, y, b, 29)); draw_string(f, Vector2(x + 10, y + 21), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Stil.AKZENT); draw_string(f, Vector2(x + 30, y + 21), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Stil.TEXT); x += b + 6.0
-	func _tafel(f: Font, w: float, h: float, al: float) -> void:
-		var n: Node = a.net; var ids: Array = n.players.keys(); ids.sort(); var br := 760.0; var ho := 262.0 + ids.size() * 50.0; var p := Vector2(w * .5 - br * .5, h * .5 - ho * .5 + (1.0 - al) * 14.0 * float(not Stil.ruhig)); draw_style_box(Stil.box(Color(Stil.FLAECHE, .95 * al), 16, Color(1, 1, 1, .08 * al)), Rect2(p, Vector2(br, ho)))
-		draw_string(f, p + Vector2(28, 50), n.runde.name if n.runde.name != "" else "Auf der Strecke", HORIZONTAL_ALIGNMENT_LEFT, 430, 32, Color(Stil.TEXT, al)); var mo := str(n.Modus.NAMEN[n.modus.art]); draw_string(f, p + Vector2(28, 50), mo + "   %d von %d" % [ids.size(), n.runde.max], HORIZONTAL_ALIGNMENT_RIGHT, br - 56, 22, Color(Stil.TEXT2, al)); var y := p.y + 76.0; var fr: Node = a.freunde()
+			var t: String = a.net.SCHNELL[i]; if i == 4: x = x0; y += 44.0
+			x += Z.taste(self, str(i + 1), Vector2(x, y), 34.0) + 10.0; x += Z.auf_bild(self, t, Vector2(x, y + 26.0), Stil.satz(), 28, Stil.PAPIER) + 26.0
+	## Tab: feste Spalte links wie im Menue. Wer ist da, womit, wie gut ist die Leitung; darunter der Code
+	func _tafel(h: float, al: float) -> void:
+		var n: Node = a.net; var ids: Array = n.players.keys(); ids.sort(); var br := 800.0; var weg := 0.0 if Stil.ruhig else (1.0 - Stil.sanft(al)) * (br + 20.0); var s := h * Stil.SCHRAEGE; draw_set_transform(Vector2(-weg, 0)); Z.balken(self, Rect2(-2, 0, br + 2, h), Color(Stil.RUSS, al if Stil.ruhig else 1.0))
+		var kante := func(y: float) -> float: return br - s * (y / h) - 44.0          # rechter Rand fuer Text auf dieser Hoehe
+		var ti := str(n.runde.name) if n.runde.name != "" else "Online"; Z.schreibe(self, ti, Vector2(64, 104), Stil.titel(), Z.passend(ti, Stil.titel(), 60, 600.0, 32), Stil.PAPIER, 0, 620.0); Z.schreibe(self, "%s, %d von %d" % [n.Modus.NAMEN[n.modus.art], ids.size(), n.runde.max], Vector2(64, 146), Stil.satz(), 30, Stil.TEXT2)
+		var unten := h - 64.0; var y0 := 176.0; var hz := clampf((unten - 270.0 - y0) / maxf(1.0, ids.size()), 34.0, 60.0); var g := int(minf(38.0, hz * .66)); var y := y0; var fr: Node = a.freunde()
 		for i: int in ids:
-			var s: Dictionary = n.players[i]; draw_style_box(Stil.box(Color(Stil.FLAECHE2, al * (1.0 if s.ich else .55)), 9), Rect2(p.x + 20, y, br - 40, 44)); draw_circle(Vector2(p.x + 44, y + 22), 7.0, Color(s.farbe, al), true, -1, true); draw_string(f, Vector2(p.x + 64, y + 30), s.name, HORIZONTAL_ALIGNMENT_LEFT, 280, 24, Color(Stil.TEXT, al))
-			if fr and str(fr.lage(i)) == "freund": Symbole.male(self, "herz", Vector2(p.x + 82 + minf(280.0, Z.breite(s.name, f, 24)), y + 22), 18, Color(Stil.AKZENT, al))
-			var bk: Dictionary = Game.catalog.get("bikes", {}).get(s.cfg.get("bike", "s51"), {}); var fehlt: bool = s.get("fehlt", false); draw_string(f, Vector2(p.x + 390, y + 29), str(bk.get("name", "")) if not fehlt else "gleich wieder da", HORIZONTAL_ALIGNMENT_LEFT, 180, 19, Color(Stil.TEXT2 if not fehlt else Stil.WARNUNG, al))
-			if s.ich and s.gastgeber or s.ich and n.gastgeber: draw_string(f, Vector2(p.x + 20, y + 29), "Du, Gastgeber", HORIZONTAL_ALIGNMENT_RIGHT, br - 56, 19, Color(Stil.TEXT2, al))
-			else:
-				var g: int = a.guete(i); if s.gastgeber or s.ich: draw_string(f, Vector2(p.x + 20, y + 29), "Gastgeber" if s.gastgeber else "Du", HORIZONTAL_ALIGNMENT_RIGHT, br - 110, 19, Color(Stil.TEXT2, al))
-				L.male_leitung(self, Vector2(p.x + br - 66, y + 11), g, al)
-			y += 50.0
-		y += 20.0; draw_string(f, Vector2(p.x + 28, y + 20), "Code für Freunde", HORIZONTAL_ALIGNMENT_LEFT, 200, 20, Color(Stil.TEXT2, al)); draw_string(Stil.zahl_fett(), Vector2(p.x + 220, y + 25), n.my_code(), HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color(Stil.AKZENT, al)); draw_string(f, Vector2(p.x + 28, y + 20), "Einladung kopieren: in der Pause", HORIZONTAL_ALIGNMENT_RIGHT, br - 56, 18, Color(Stil.TEXT3, al)); y += 48.0
-		draw_string(f, Vector2(p.x + 28, y + 16), "Regeln", HORIZONTAL_ALIGNMENT_LEFT, 170, 20, Color(Stil.TEXT2, al)); draw_string(f, Vector2(p.x + 220, y + 16), Regeln.kurz(Game.runden_regeln) + ("" if n.gastgeber else " (vom Gastgeber)"), HORIZONTAL_ALIGNMENT_LEFT, br - 248, 20, Color(Stil.TEXT, al))
-		var x := p.x + 28.0; y = p.y + ho - 48.0
-		for k: Array in [["Enter", "Schreiben und zurufen"], ["Esc", "Freunde, Regeln, Rennen" if n.gastgeber else "Freunde und Regeln"], ["Tab", "Zu"]]: x += Z.tastenkappe(self, k[0], Vector2(x, y), 26.0) + 9.0; draw_string(f, Vector2(x, y + 20), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(Stil.TEXT2, al)); x += Z.breite(k[1], f, 19) + 26.0
-	## "Mit Max befreundet sein?" Geht von allein wieder weg, der Strich unten zeigt wann
-	func _freund(f: Font, w: float, h: float, al: float) -> void:
+			var q: Dictionary = n.players[i]; var yy := y + hz * .68; var re: float = kante.call(y + hz); var fehlt: bool = q.get("fehlt", false); draw_circle(Vector2(74, yy - g * .32), 8.0, q.farbe, true, -1, true)
+			var nb := Z.schreibe(self, "Du" if q.ich else str(q.name), Vector2(100, yy), Stil.liste(), g, Stil.PAPIER, 0, 260.0); if fr and str(fr.lage(i)) == "freund": Symbole.male(self, "herz", Vector2(100 + nb + 26, yy - g * .33), g * .6, Stil.PAPIER); nb += 40.0
+			var bk: Dictionary = Game.catalog.get("bikes", {}).get(q.cfg.get("bike", "s51"), {}); var u := "gleich wieder da" if fehlt else str(bk.get("name", "")); if q.gastgeber: u += ", Gastgeber"
+			var platz := re - 48.0 - 100.0 - nb - 24.0; Z.schreibe(self, u, Vector2(re - 48.0, yy - 1.0), Stil.satz(), 27, Stil.TEXT2, 2, platz); if not (q.ich and n.gastgeber): L.male_leitung(self, Vector2(re - 32.0, yy - 21.0), a.guete(i), al)
+			y += hz
+		y = maxf(y + 34.0, unten - 232.0); Z.schreibe(self, "Code für Freunde", Vector2(64, y), Stil.satz(), 27, Stil.TEXT2); var c := str(n.my_code()); if c.length() == 6: c = c.left(3) + "-" + c.right(3)
+		Z.schreibe(self, c, Vector2(62, y + 68), Stil.titel(), 74, Stil.PAPIER); Z.schreibe(self, "Kopieren geht in der Pause.   Regeln: " + Regeln.kurz(Game.runden_regeln), Vector2(64, y + 112), Stil.satz(), 27, Stil.TEXT2, 0, float(kante.call(y + 112)) - 64.0)
+		var x := 64.0; for k: Array in [["Enter", "Schreiben"], ["Tab", "Zu"]]: x += Z.taste(self, k[0], Vector2(x, unten - 36), 38.0) + 12.0; x += Z.schreibe(self, k[1], Vector2(x, unten - 7), Stil.satz(), 30, Stil.PAPIER) + 34.0
+		draw_set_transform(Vector2.ZERO)
+	## "Mit Max befreundet sein?" Heller Balken vom linken Rand, unter einer Meldung. Geht von allein wieder weg, der Strich unten zeigt wann
+	func _freund(al: float) -> void:
 		if al <= .01: return
-		var k: Dictionary = a._fk; var t := ("%s möchte mit dir befreundet sein" if k.fragt else "Mit %s befreundet sein?") % k.name; var u := "Dann seht ihr immer, ob der andere fährt, und braucht keinen Code mehr."; var pad: bool = Z.gamepad; var ja := "Pause, dann „Mitspieler und Code“" if pad else "Ja"; var br := maxf(maxf(Z.breite(t, f, 28), Z.breite(u, f, 19)) + 100.0 + (0.0 if pad else 110.0), 560.0); var ho := 118.0 if pad else 92.0
-		var p := Vector2(w * .5 - br * .5, h * .085 - (1.0 - al) * 14.0 * float(not Stil.ruhig)); draw_style_box(Stil.box(Color(Stil.FLAECHE, .94 * al), 16, Color(Stil.AKZENT, .5 * al), 2), Rect2(p, Vector2(br, ho))); Symbole.male(self, "herz", p + Vector2(40, 46), 34, Color(k.farbe, al)); draw_string(f, p + Vector2(74, 42), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(Stil.TEXT, al)); draw_string(f, p + Vector2(74, 70), u, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(Stil.TEXT2, al))
-		if pad: draw_string(f, p + Vector2(74, 98), ja, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(Stil.AKZENT, al))
-		else: var x := Z.tastenkappe(self, "J", p + Vector2(br - 98, 26), 36.0); draw_string(f, p + Vector2(br - 98 + x + 10, 54), ja, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(Stil.AKZENT, al))
-		var rest := clampf(float(k.t) / maxf(1.0, float(k.voll)), 0.0, 1.0); draw_style_box(Stil.box(Color(Stil.AKZENT, .8 * al), 2), Rect2(p.x + 16, p.y + ho - 7, (br - 32) * rest, 3))
-	## Eigene Leitung schwach: ein ruhiger Satz, keine Zahlen
-	func _leitung(f: Font, w: float, _h: float, al: float) -> void:
+		var k: Dictionary = a._fk; var t := ("%s will mit dir befreundet sein" if k.fragt else "Mit %s befreundet sein?") % k.name; var u := "Dann findet ihr euch ohne Code."; var pad: bool = Z.gamepad; var g := Z.passend(t, Stil.titel(), 46, 620.0, 28); var br := maxf(Z.breite(t, Stil.titel(), g), 470.0) + 64.0 + 80.0; var ho := 168.0; var weg := 0.0 if Stil.ruhig else (1.0 - Stil.sanft(al)) * br; var y: float = a.oben
+		draw_set_transform(Vector2(-weg, y)); Z.balken(self, Rect2(-2, 0, br + 2, ho), Color(Stil.PAPIER, al if Stil.ruhig else 1.0)); Z.schreibe(self, t, Vector2(64, 62), Stil.titel(), g, Stil.RUSS); Z.schreibe(self, u, Vector2(64, 100), Stil.satz(), 28, Stil.RUSS)
+		if pad: Z.schreibe(self, "Pause, dann „Online“", Vector2(64, 142), Stil.liste(), 30, Stil.RUSS)
+		else: var b := Z.taste(self, "J", Vector2(64, 113), 38.0, true); Z.schreibe(self, "Ja", Vector2(64 + b + 12, 143), Stil.liste(), 32, Stil.RUSS)
+		draw_rect(Rect2(0, ho - 5, (br - ho * Stil.SCHRAEGE) * clampf(float(k.t) / maxf(1.0, float(k.voll)), 0.0, 1.0), 5), Stil.RUSS); draw_set_transform(Vector2.ZERO)
+	## Eigene Leitung schwach: ein ruhiger Satz ganz oben, keine Zahlen
+	func _leitung(w: float, al: float) -> void:
 		if al <= .01: return
-		var t := "Verbindung kurz weg. Fahr einfach weiter, du bist gleich wieder drin." if a.sucht() else "Deine Leitung ist gerade schwach. Die anderen können ruckeln."; var br := Z.breite(t, f, 20) + 74.0; var p := Vector2(w * .5 - br * .5, 22.0 - (1.0 - al) * 10.0 * float(not Stil.ruhig)); draw_style_box(Stil.box(Color(Stil.FLAECHE, .86 * al), 10), Rect2(p, Vector2(br, 40))); L.male_leitung(self, p + Vector2(16, 9), 0, al); draw_string(f, p + Vector2(58, 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(Stil.TEXT, al))
-	func _ergebnis(f: Font, w: float, h: float, al: float) -> void:
-		var st: Array = a.erg.stand; var br := 560.0; var ho := 98.0 + st.size() * 44.0; var p := Vector2(w * .5 - br * .5, h * .20); draw_style_box(Stil.box(Color(Stil.FLAECHE, .94 * al), 16, Color(1, 1, 1, .08 * al)), Rect2(p, Vector2(br, ho))); draw_string(f, p + Vector2(28, 48), a.erg.titel, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Stil.TEXT, al)); if a.erg.geld > 0: draw_string(f, p + Vector2(28, 48), "+" + Stil.geld(a.erg.geld), HORIZONTAL_ALIGNMENT_RIGHT, br - 56, 30, Color(Stil.GUT, al))
-		for i in st.size():
-			var y := p.y + 72.0 + i * 44.0; var ich: bool = st[i][0]; if ich: draw_style_box(Stil.box(Color(Stil.FLAECHE2, al), 8), Rect2(p.x + 16, y - 2, br - 32, 40))
-			var y2 := p.y + 72.0 + i * 44.0; draw_string(f, Vector2(p.x + 30, y2 + 26), "%d." % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color([Color("#ffca4a"), Color("#cfd6e2"), Color("#d08a52")][i] if i < 3 else Stil.TEXT2, al)); draw_string(f, Vector2(p.x + 72, y2 + 26), st[i][1], HORIZONTAL_ALIGNMENT_LEFT, 300, 24, Color(Stil.TEXT, al)); draw_string(f, Vector2(p.x + 30, y2 + 26), st[i][2], HORIZONTAL_ALIGNMENT_RIGHT, br - 60, 24, Color(Stil.TEXT, al))
+		var t := "Verbindung kurz weg. Fahr einfach weiter." if a.sucht() else "Deine Leitung ist gerade schwach."; var b := Z.breite(t, Stil.satz(), 28); L.male_leitung(self, Vector2(w * .5 - b * .5 - 46.0, 20), 0, al); Z.auf_bild(self, t, Vector2(w * .5, 44), Stil.satz(), 28, Color(Stil.PAPIER, al), 1)
 func _ready() -> void:
 	layer = 18; process_mode = Node.PROCESS_MODE_ALWAYS; _b = Bild.new(); _b.a = self; _b.set_anchors_preset(Control.PRESET_FULL_RECT); _b.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_b)
-	_feld = LineEdit.new(); _feld.placeholder_text = "Schreib etwas …"; _feld.max_length = 120; _feld.visible = false; _feld.add_theme_font_override("font", Stil.kopf()); _feld.add_theme_font_size_override("font_size", 22); for s: String in ["normal", "focus"]: var bx := Stil.box(Color(Stil.FLAECHE, .95), 8, Stil.AKZENT, 1); bx.content_margin_left = 14; bx.content_margin_right = 14; bx.content_margin_top = 6; bx.content_margin_bottom = 6; _feld.add_theme_stylebox_override(s, bx)
-	_feld.anchor_top = 1.0; _feld.anchor_bottom = 1.0; _feld.offset_left = 40; _feld.offset_right = 600; _feld.offset_top = -340; _feld.offset_bottom = -300; add_child(_feld); _feld.text_submitted.connect(func(t: String) -> void: net.chat(t); _schreiben(false))
+	_lt.layer = 21; add_child(_lt); _bt = Bild.new(); _bt.a = self; _bt.set_anchors_preset(Control.PRESET_FULL_RECT); _bt.mouse_filter = Control.MOUSE_FILTER_IGNORE; _lt.add_child(_bt)
+	_feld = LineEdit.new(); _feld.placeholder_text = "Schreib etwas"; _feld.max_length = 120; _feld.visible = false; _feld.add_theme_font_override("font", Stil.satz()); _feld.add_theme_font_size_override("font_size", 30); for s: String in ["normal", "focus"]: var bx := Stil.box(Stil.PAPIER); bx.content_margin_left = 32; bx.content_margin_right = 20; bx.content_margin_top = 6; bx.content_margin_bottom = 6; _feld.add_theme_stylebox_override(s, bx)
+	for q: Array in [["font_color", Stil.RUSS], ["caret_color", Stil.RUSS], ["font_placeholder_color", Color(Stil.RUSS, .55)], ["selection_color", Color(Stil.RUSS, .25)], ["font_selected_color", Stil.RUSS]]: _feld.add_theme_color_override(q[0], q[1])
+	add_child(_feld); _feld.size = Vector2(620, 54); _feld.text_submitted.connect(func(t: String) -> void: net.chat(t); _schreiben(false))
 	net.chat_neu.connect(func(nr: int, t: String) -> void: zeilen.append({name = net.name_von(nr), text = t, farbe = net.players[nr].farbe if net.players.has(nr) else Color.WHITE, alter = 0.0}); if zeilen.size() > 8: zeilen.pop_front())
 	net.player_joined.connect(func(nr: int) -> void:
 		if nr == net.ich:
@@ -116,10 +107,24 @@ func _input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 func ergebnis(art: String, st: Array, geld: int) -> void:
 	var l := []; for q: Array in st: l.append([q[0] == net.ich, net.name_von(q[0]), {rennen = ("%d:%05.2f" % [int(q[1] / 60.0), fmod(q[1], 60.0)]).replace(".", ",") if q[2] else "nicht im Ziel", wheelie = "%d m" % int(q[1]), fangen = "%d s Fänger" % int(q[1])}[art]])
-	erg = {titel = net.Modus.NAMEN[art], stand = l, geld = geld}; erg_t = 0.0
+	erg = {titel = net.Modus.NAMEN[art], stand = l, geld = geld}; erg_t = 0.0; var z := []; for i in l.size(): z.append({l = "%d.  %s" % [i + 1, "Du" if l[i][0] else l[i][1]], r = l[i][2], ich = l[i][0]})
+	_zettel({titel = erg.titel, zeilen = z, schilder = [["+" + Stil.geld(geld), Stil.SCHILD]] if geld > 0 else []}, 8.0)
+## Heller Zettel oben links (ui/meldungen.gd)
+func _zettel(d: Dictionary, sek: float) -> void: var u := _ui(); if u and u.get("meldungen") != null: u.meldungen.zeige(u.meldungen.Zettel.new(d), sek)
+## Nach dem Beitritt: Welche Regeln gelten hier?
+func _regeln_zeigen() -> void: var un: Array = Regeln.unterschied(Game.REGELN, Game.runden_regeln); _zettel({titel = str(net.runde.name) if net.runde.name != "" else "Online", vor = ["Hier gelten die normalen Regeln."] if un.is_empty() else ["Hier ist etwas anders:"], zeilen = un.map(func(q: Array) -> Dictionary: return {l = str(q[0]), r = str(q[1])}), saetze = ["Alle Regeln: Pause, dann „Online“."]}, KARTE - 2.0)
+## Wo ist Platz? Chat ueber allem, was die Fahranzeige links unten hat; Freundeskarte unter der Meldung oben links
+func _plaetze() -> void:
+	var hud := get_tree().get_first_node_in_group("hud"); var h := _b.size.y; unten = h - 72.0; chat_oben = 0.0
+	if hud is Control and hud.visible:
+		unten = hud.links_oben() - 14.0; for r: Rect2 in hud.flaechen: if r.position.x < 160.0 and r.position.y > h * .35: unten = minf(unten, r.position.y - 14.0)
+		if is_instance_valid(hud.get("_hilfe")): chat_oben = h * .40 + 280.0
+	var u := _ui(); oben = 64.0; if u and u.get("meldungen") != null: oben = maxf(oben, u.meldungen.unterkante() + 18.0)
+	if _feld.visible: _feld.position = Vector2(0, unten - 54.0 - 14.0 - 34.0 * 2.0 - 10.0 - 8.0)
 func _process(dt: float) -> void:
 	_seit += dt; for i: int in net.players: _namen[i] = str(net.players[i].name)
-	visible = net.online and not Game.in_menu; if not visible: tafel = false; if _feld.visible: _schreiben(false)
+	visible = net.online and not Game.in_menu; _lt.visible = visible; var o := _ui(); if o and o.has_method("offen") and o.offen(): tafel = false; _an = 0.0; _bt.queue_redraw()
+	if not visible: tafel = false; if _feld.visible: _schreiben(false)
 	if not visible: return
 	if hilfe_t > 0.0: hilfe_t -= dt; if hilfe_t <= 0.0: zeilen.append({name = "Tipp", text = "Tab: Spieler, Code, Regeln. Enter: schreiben.", farbe = Stil.AKZENT, alter = 0.0})
 	for z: Dictionary in zeilen: z.alter += dt
@@ -127,5 +132,6 @@ func _process(dt: float) -> void:
 	if ka.size(): var vo: float = _fk.voll if _fk.get("nr", 0) == ka.nr and _fk.get("fragt") == ka.fragt else maxf(ka.t, 1.0); _fk = ka.duplicate(); _fk.voll = vo
 	_fk_an = move_toward(_fk_an, 1.0 if ka.size() else 0.0, dt * 5.0); if _fk_an <= 0.0: _fk = {}
 	_schwach = clampf(_schwach + (dt if eigene() == 0 and _seit > 8.0 else -dt), 0.0, SCHWACH_AB * 1.5); var zeigen := sucht() or _schwach >= SCHWACH_AB or schwach_an > 0.5 and _schwach > SCHWACH_AB * .25; schwach_an = move_toward(schwach_an, 1.0 if zeigen else 0.0, dt * 3.0)
-	var hud := get_tree().get_first_node_in_group("hud"); links = 446.0 if hud and hud.get("_hilfe") != null else 40.0; _feld.offset_left = links; _feld.offset_right = links + 560.0; _feld.offset_top = -340.0 if links < 100.0 else -164.0; _feld.offset_bottom = _feld.offset_top + 40.0
-	var war := _an > .01 or _fk_an > .0 or schwach_an > .0 or erg_t < 8.1 or karte_t < KARTE + .1; _an = move_toward(_an, 1.0 if tafel else 0.0, dt * 7.0); erg_t += dt; karte_t += dt; if war or tafel or zeilen.any(func(z: Dictionary) -> bool: return z.alter < 8.2) or _feld.visible: _b.queue_redraw()
+	_plaetze()
+	var war := _an > .01 or _fk_an > .0 or schwach_an > .0 or erg_t < 8.1 or karte_t < KARTE + .1; _an = move_toward(_an, 1.0 if tafel else 0.0, dt * 7.0); erg_t += dt; var kt := karte_t; karte_t += dt; if kt < 0.0 and karte_t >= 0.0: _regeln_zeigen()
+	if war or tafel or zeilen.any(func(z: Dictionary) -> bool: return z.alter < 8.2) or _feld.visible: _b.queue_redraw(); _bt.queue_redraw()

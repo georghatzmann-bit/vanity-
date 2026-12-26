@@ -8,7 +8,7 @@ extends Node
 ##   kein Vulkan   hindernis() sagt warum, meldung() zeigt eine verstaendliche Seite statt eines leeren Fensters
 ##   Protokoll     user://logs/godot.log (Godot schreibt es selbst, die letzten 5 bleiben): Kopf mit Rechnerdaten, danach alle Fehler. ordner() zeigt es im Explorer
 ##   Absturzmerker user://lauf.json lebt nur, solange das Spiel laeuft. Liegt es beim Start noch da, war das letzte Ende keins. Ging schon das Laden schief: abgesicherter Start
-##   Fenster       fenster(voll) passt die Groesse an den Bildschirm an, F11 oder Alt+Eingabe schaltet um
+##   Fenster       fenster(voll) passt die Groesse an den Bildschirm an, F11 oder Alt+Eingabe schaltet um; schirm() holt es auf den Bildschirm vom letzten Mal
 const MERKER := "user://lauf.json"
 const NAMEN := {niedrig = "Niedrig", mittel = "Mittel", hoch = "Hoch", ultra = "Ultra"}
 const Regler := preload("res://scripts/core/regler.gd")
@@ -122,11 +122,28 @@ static func _uebernehme(s: Dictionary) -> void:
 static func _stadtwerte(w: int) -> void: var q: Array = Regler.WELT[clampi(w, 0, Regler.WELT.size() - 1)]; verkehr = q[0]; schatten = q[1]
 
 # ------------------------------------------------------------------ Fenster
+## VOLLBILD ist ein randloses Fenster (WINDOW_MODE_FULLSCREEN). Godot 4.7 macht es unter Windows zwei Punkte groesser als den Schirm und beschneidet es: So schaltet der Grafiktreiber
+## nie in seinen exklusiven Betrieb. Startmenue, Overlay und der zweite Bildschirm liegen einfach darueber oder daneben, nichts wird schwarz, nichts minimiert sich. Windows 10 und 11
+## reichen das Bild trotzdem ohne Umweg durch, und G-Sync laeuft mit der Einstellung "Fenster und Vollbild" weiter. EXCLUSIVE_FULLSCREEN ist genau so gross wie der Schirm: NVIDIA
+## schaltet dann um, und jeder Fensterwechsel flackert. Das gibt es nur noch auf Wunsch (settings.vollbild_exklusiv, Einstellungen, Grafik, Mehr).
+## Bildschirm: der, auf dem das Fenster zuletzt war (settings.schirm = Lage und Groesse, denn die Nummern wechseln). Gibt es ihn nicht mehr, der Hauptbildschirm.
+static func schirm_merken() -> void:
+	if ohne_bild() or selbsttest() or arg("--fenster"): return
+	var i := DisplayServer.window_get_current_screen(); var p := DisplayServer.screen_get_position(i); var g := DisplayServer.screen_get_size(i); if g.x > 200: _spiel().settings.schirm = [p.x, p.y, g.x, g.y]
+static func schirm_wahl(merk: Variant, schirme: Array, haupt: int) -> int:
+	if not merk is Array or merk.size() != 4: return haupt
+	for i in schirme.size(): if schirme[i] == Rect2i(int(merk[0]), int(merk[1]), int(merk[2]), int(merk[3])): return i
+	for i in schirme.size(): if schirme[i].position == Vector2i(int(merk[0]), int(merk[1])): return i          # gleicher Platz, andere Aufloesung
+	return haupt
+static func schirm() -> void:
+	if ohne_bild(): return
+	var i := schirm_wahl(_spiel().settings.get("schirm"), range(DisplayServer.get_screen_count()).map(func(k: int) -> Rect2i: return Rect2i(DisplayServer.screen_get_position(k), DisplayServer.screen_get_size(k))), DisplayServer.get_primary_screen())
+	if i != DisplayServer.window_get_current_screen(): DisplayServer.window_set_current_screen(i)
 static func fenster(voll: bool) -> void:
 	if ohne_bild(): return
 	var m := DisplayServer.window_get_mode(); var war := m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if voll:
-		if m != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)          # "exklusiv" heisst hier nur: Windows reicht das Bild ohne Umweg durch (weniger Verzoegerung, G-Sync und FreeSync gehen)
+		var w := DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if bool(_spiel().settings.get("vollbild_exklusiv", false)) else DisplayServer.WINDOW_MODE_FULLSCREEN; if m != w: DisplayServer.window_set_mode(w)
 		return
 	if war: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	var platz := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen()); var g := DisplayServer.window_get_size()
@@ -137,10 +154,15 @@ static func fenster(voll: bool) -> void:
 ## die Bildrate auf die Haelfte fallen zu lassen (60 -> 30). Kann ein Treiber das nicht, nimmt Godot normales VSync. Grenze -1 = passend zum Bildschirm: knapp unter seiner
 ## Frequenz (G-Sync, FreeSync), bei VSync an einem Bildschirm bis 75 Hz knapp darueber: Der kann das fast nie, 58 Bilder auf 60 Hz waeren dort zwei Ruckler pro Sekunde.
 static var _grenze := 0
+static var hinten := false                 ## das Spiel ist gerade nicht vorn (core/fokus.gd)
 static func bildtakt() -> void:
 	var s: Dictionary = _spiel().settings; _grenze = grenze(int(s.get("fps_grenze", -1)), 60.0 if ohne_bild() else _hertz(), bool(s.get("vsync", true))); if _grenze == 0: _grenze = 400          # "Keine Grenze": ueber 400 sieht niemand etwas, der Tonserver bekaeme zu wenig Luft (audio/waechter.gd)
-	Engine.max_fps = _grenze; if ohne_bild(): return
+	Engine.max_fps = _grenze; if hinten: bildtakt_weg(false)
+	if ohne_bild(): return
 	var v := DisplayServer.VSYNC_ADAPTIVE if bool(s.get("vsync", true)) else DisplayServer.VSYNC_DISABLED; if DisplayServer.window_get_vsync_mode() != v: DisplayServer.window_set_vsync_mode(v)
+## Im Hintergrund reichen 30 Bilder. Beim Laden nicht: das geht bildweise voran und soll auch dann schnell fertig sein, wenn man solange im Browser ist
+static func bildtakt_weg(laedt: bool) -> void:
+	var n := (_grenze if _grenze > 0 else 60) if laedt else mini(30, _grenze if _grenze > 0 else 30); if Engine.max_fps != n: Engine.max_fps = n
 static func grenze(wunsch: int, hertz: float, vsync := false) -> int: return wunsch if wunsch >= 0 else (roundi(hertz) + 3 if vsync and hertz <= 76.0 else maxi(30, roundi(hertz - maxf(2.0, hertz * hertz / 4200.0))))
 
 func _init() -> void: name = "startklar"; add_to_group("startklar"); process_mode = Node.PROCESS_MODE_ALWAYS

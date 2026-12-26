@@ -536,14 +536,14 @@ func p_turbo() -> void:
 
 func p_klemmer() -> void:
 	var c := bau("s51", HALB.neu); c.setup = {duese = -3, zuendung = 2}; events.clear(); game.settings.erase("pannen")
-	fahr(c); await place(0, 3900); b.drive = {gas = 1.0}; var o := {t = 0.0, warn = 0.0, aus = 0.0, v = 0.0, h = 0.0}
-	await sim(75.0, func(t):
+	fahr(c); await place(0, 3900); b.hitze = 0.6; b.drive = {gas = 1.0}; var o := {t = 0.0, warn = 0.0, aus = 0.0, v = 0.0, h = 0.0}
+	await sim(300.0, func(t):                          # 0.2.2: echte Temperaturen (waerme.gd), warm gefahren, Klemmer nach gut einer Minute Vollgas statt nach 16 s
 		o.h = maxf(o.h, b.hitze); if o.warn == 0.0 and events.any(func(e): return e[0] == "toast" and e[3] == "warn"): o.warn = t
 		if b.klemmer > 0.0 and o.t == 0.0: o.t = t; o.v = kmh()
 		if b.klemmer > 0.0: o.aus += 1.0 / HZ
 		return o.t > 0.0 and b.klemmer <= 0.0 or b.st.crashed or b.global_position.z < -3800)
 	ok("zu mager: Vorwarnung, dann Klemmer", o.t > 10.0 and o.warn > 0.0 and o.warn < o.t - 1.5 and not b.st.crashed, "gewarnt nach %.0f s, geklemmt nach %.0f s bei %.0f km/h, Hitze %.2f" % [o.warn, o.t, o.v, o.h])
-	ok("kurze Panne, danach laeuft er wieder", o.aus > 2.5 and o.aus < 4.5 and b.motor.running and kmh() > 5.0, "%.1f s aus, noch %.0f km/h" % [o.aus, kmh()])
+	ok("kuehlt ab, danach laeuft er wieder", o.aus > 15.0 and o.aus < 40.0 and b.motor.running, "%.1f s aus, noch %.0f km/h" % [o.aus, kmh()])
 	await sim(5.0, func(_t): return b.st.crashed); ok("zieht wieder an", kmh() > 30.0 and not b.st.crashed, "%.0f km/h" % kmh())
 	game.settings.pannen = false; fahr(c); await place(0, 3900); b.drive = {gas = 1.0}; b.hitze = 0.95; await sim(40.0, func(_t): return b.klemmer > 0.0)
 	ok("abschaltbar", b.klemmer == 0.0 and b.motor.running, "Hitze %.2f" % b.hitze); game.settings.erase("pannen")

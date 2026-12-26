@@ -75,7 +75,7 @@ var _sohle := 0.10
 # Dynamik
 var _v_alt := Vector3.ZERO; var _acc := Vector3.ZERO; var _n := Vector3.ZERO; var _nv := Vector3.ZERO      ## x = vor/zurueck, y = Stauchung, z = seitlich
 var _tief := 0.0          ## Springen: 1 = tief in die Federn gedrueckt, -1 = abgedrueckt und gestreckt (folgt st.hocke)
-var _schau := 0.0; var _steh := 0.0; var _whe := 0.0; var _sto := 0.0; var _tuck := 0.0; var _rueck := 0.0; var _gas := 0.0
+var _schau := 0.0; var _steh := 0.0; var _whe := 0.0; var _haeng := 0.0; var _sto := 0.0; var _tuck := 0.0; var _rueck := 0.0; var _gas := 0.0
 var _fuss := {l = 0.0, r = 0.0}; var _fuss_t := {l = Vector3.ZERO, r = Vector3.ZERO}
 var _gang := 0; var _schalt := 0.0; var _schalt_r := 1.0; var _kup := 0.0; var _br := 0.0; var _bh := 0.0
 var _trick := {superman = 0.0, nohander = 0.0, tabletop = 0.0, heelclicker = 0.0}
@@ -339,7 +339,7 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	var knall: Variant = st.get("clutch_kick"); if knall != null: F.x -= float(knall) * .16; F.y += float(knall) * .03   # Kupplung knallt: Kopf und Oberkoerper reissen nach hinten
 	_nv += ((F - _n) * Vector3(FEDER_K, 210.0, FEDER_K) - _nv * Vector3(FEDER_D, 15.0, FEDER_D)) * dt; _n += _nv * dt; _n = _n.clamp(Vector3(-.55, -.10, -.35), Vector3(.45, .13, .35))
 	var tempo: float = absf(st.speed); var wh: bool = st.wheelie; var gel: bool = str(st.surface_r) in ["gravel", "dirt", "grass", "forest"]
-	_whe = _weich(_whe, clampf(st.pitch / .75, 0.0, 1.0) if wh else 0.0, dt, 9.0); _sto = _weich(_sto, 1.0 if st.stoppie else 0.0, dt, 10.0); _air = _weich(_air, 1.0 if flug else 0.0, dt, 12.0 if flug else 7.0)
+	_whe = _weich(_whe, clampf(st.pitch / .75, 0.0, 1.0) if wh else 0.0, dt, 9.0); _haeng = _weich(_haeng, smoothstep(1.30, 1.90, st.pitch) if wh else 0.0, dt, 7.0); _sto = _weich(_sto, 1.0 if st.stoppie else 0.0, dt, 10.0); _air = _weich(_air, 1.0 if flug else 0.0, dt, 12.0 if flug else 7.0)
 	var hk: float = st.hocke; _tief = _weich(_tief, hk if hk != 0.0 or not flug else .35, dt, 26.0 if hk < 0.0 else 12.0)      # im Flug zieht er die Beine etwas an, das Moped kommt ihm entgegen
 	_steh = _weich(_steh, 1.0 if (flug or hk != 0.0 or (gel and tempo > 5.5 and not wh)) and st.trick == "" else 0.0, dt, 14.0 if hk != 0.0 else (7.0 if flug else 4.5))
 	_tuck = _weich(_tuck, clampf((tempo - 12.0) / 10.0, 0.0, 1.0) * clampf(st.throttle * 1.3, 0.0, 1.0) * (1.0 if st.body_z < -.25 else .45), dt, 3.0)
@@ -367,12 +367,13 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	# --- Becken
 	var h0 := sitz + Vector3(0, .095, 0); var ra := (fl + fr) * .5
 	var h := h0 + Vector3(bx * .045, maxf(-_n.y, -.012) * (1.0 - _steh), clampf(bz, -1.0, 1.0) * .10 + _whe * .10 - _tuck * .0 + _tuck * .04 - _sto * .05)
+	h += Vector3(0, .05, .12) * _haeng                                                 # ueber der Senkrechten haengt er gestreckt am Lenker und rutscht nach hinten von der Bank
 	var auf := Vector3(bx * .05, ra.y + .76 - _n.y * 1.6 - .05 * _air * clampf(st.velocity.y * -.1, -.6, .6) - .15 * maxf(_tief, 0.0) + .07 * maxf(-_tief, 0.0), ra.z + .26 + bz * .12 + .05 * maxf(_tief, 0.0)); h = h.lerp(auf, _steh * (1.0 - _whe * .7))
 	var griff := (gl.origin + gr.origin) * .5
 	h = h.lerp(griff + Vector3(0, .30, .98), su); h = h.lerp(h0 + Vector3(0, .10, -.02), nh * (1.0 - su)); h = h.lerp(h0 + Vector3(.16, .20, .02), ta); h = h.lerp(griff + Vector3(0, .10, .42), hc)
 	# --- Oberkoerper: Vorneigung so, dass die Arme passend gestreckt sind
-	var stre := lerpf(lerpf(lerpf(.90, .83, _tuck), .86, _steh), .985, _whe); stre = lerpf(stre, .80, _sto); stre = lerpf(stre, .84 if _tief > 0.0 else .93, absf(_tief)); stre = lerpf(stre, .97, su); var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
-	var roll := -float(st.lean) * .20 + bx * .10 + _n.z + ta * .35; var yaw := _schau * .28 - _rueck * .55; var bn := .17 - .35 * maxf(0.0, _lang) - su * 1.1; var N := _lang if _lang != 0.0 else .3
+	var stre := lerpf(lerpf(lerpf(.90, .83, _tuck), .86, _steh), .985, _whe); stre = lerpf(stre, .80, _sto); stre = lerpf(stre, .99, _haeng); stre = lerpf(stre, .84 if _tief > 0.0 else .93, absf(_tief)); stre = lerpf(stre, .97, su); var ar: Vector2 = laenge.upperarm_l; var al := ar.x + ar.y
+	var roll := -float(st.lean) * .20 + bx * .10 + _n.z + ta * .35; var yaw := _schau * .28 - _rueck * .55; var bn := .17 - .14 * _haeng - .35 * maxf(0.0, _lang) - su * 1.1; var N := _lang if _lang != 0.0 else .3
 	var wl := gl.origin + Vector3(0, .045, .075); var wr_ := gr.origin + Vector3(0, .045, .075); var alt := N; var fa := 0.0
 	for i in 4:
 		_oberkoerper(h, N, roll, yaw, bn); var f := (P[bi.upperarm_l].distance_to(wl) + P[bi.upperarm_r].distance_to(wr_)) * .5 - stre * al
@@ -389,7 +390,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	_streck = _weich(_streck, N - N0, dt, 30.0)
 	if absf(N0 + _streck - N) > 1e-4: N = N0 + _streck; _oberkoerper(h, N, roll, yaw, bn)
 	# --- Kopf: Blick in die Kurve, bleibt gegen den Horizont aufrecht
-	var kn: float = -float(st.pitch) * .55 + .03 + _tuck * .10 + sin(_t * .9) * .008; var ky := _schau * .85 - _rueck * 1.65; var kr: float = -float(st.lean) * KOPF_AUFRECHT + sin(_t * .7) * .01
+	var kn: float = -minf(float(st.pitch), 1.75) * .55 + .03 + _tuck * .10 + sin(_t * .9) * .008; var ky := _schau * .85 - _rueck * 1.65; var kr: float = -float(st.lean) * KOPF_AUFRECHT + sin(_t * .7) * .01
 	if tempo < .5: ky += sin(_t * .43) * .22 * (1.0 if sin(_t * .19) > .2 else .15)
 	_kopf(lerpf(ky, 0.0, su), lerpf(kn, .35, su), kr)
 	# --- Arme

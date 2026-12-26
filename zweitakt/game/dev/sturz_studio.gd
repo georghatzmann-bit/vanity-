@@ -41,7 +41,7 @@ func _los() -> void:
 func _licht() -> void:
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(.60, .68, .76); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(.8, .85, .95); env.ambient_light_energy = .7; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = env; w.add_child(we); var so := DirectionalLight3D.new(); so.rotation = Vector3(-.95, -.7, 0); so.light_energy = 1.3; so.shadow_enabled = true; so.directional_shadow_max_distance = 26.0; w.add_child(so)
-	kam = Camera3D.new(); kam.fov = 34.0; w.add_child(kam); kam.make_current()
+	kam = Camera3D.new(); kam.fov = 34.0; kam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; w.add_child(kam); kam.make_current()
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var bm := BoxMesh.new(); bm.size = Vector3(.10, .006, 1.0); mm.mesh = bm; mm.instance_count = 400
 	for i in 400: mm.set_instance_transform(i, Transform3D(Basis(), Vector3([1.4, 198.6, 301.4, 401.4, 501.4][i / 80] if i / 80 < 5 else 0.0, .004, 20.0 - (i % 80) * 1.0)))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; w.add_child(mi)
@@ -110,7 +110,7 @@ func _netz_mess(t: float) -> void:
 	if x.is_empty(): x.merge({an = -1.0, art = "", ab = 0.0, abmax = 0.0, lieg = -1.0, sp = 0.0, spt = 0.0, auf = -1.0, bytes = lt.bytes, tief = 0.0})
 	if r._puppe and x.an < 0.0: x.an = t; x.art = r.puppe.art
 	if x.an >= 0.0 and x.auf < 0.0 and not r._puppe: x.auf = t
-	var ab := Vector2(p.x - o.x, p.z - o.z).length(); if x.an >= 0.0: x.abmax = maxf(x.abmax, ab); x.ab = ab
+	var ab := Vector2(p.x - o.x, p.z - o.z).length(); if x.an >= 0.0: x.ab = ab; if ab > x.abmax: x.abmax = ab; x.abt = t
 	if e._puppe and e.puppe.liegt() and x.lieg < 0.0: x.lieg = ab
 	var alle: PackedVector3Array = []; for q: String in KN: alle.append(r.global_transform * (r.P[r.bi[q]] as Vector3))
 	if x.has("alt") and x.an >= 0.0: for i in alle.size(): var s := alle[i].distance_to(x.alt[i]); if s > x.sp: x.sp = s; x.spt = t; x.spw = KN[i]
@@ -118,7 +118,7 @@ func _netz_mess(t: float) -> void:
 	x.alt = alle; if x.an >= 0.0: for q in alle: x.tief = minf(x.tief, q.y)
 func _netz_aus(name_: String) -> void:
 	if _nl.is_empty(): return
-	print("   MITSPIELER %-12s sieht den Sturz nach %.2f s als \"%s\", Abstand zum echten Ort hoechstens %.1f m, beim Liegen %.1f m, am Ende %.2f m, steht auf nach %.2f s, groesster Schritt je Bild %.2f m (%s bei %.2f s), tiefster Punkt %.2f m, dafuer %d Byte" % [name_, _nl.an, _nl.art, _nl.abmax, _nl.lieg, _nl.ab, _nl.auf, _nl.sp, _nl.get("spw", ""), _nl.spt, _nl.tief, lt.bytes - int(_nl.bytes)]); _nl.clear()
+	print("   MITSPIELER %-12s sieht den Sturz nach %.2f s als \"%s\", Abstand zum echten Ort hoechstens %.1f m (bei %.2f s), beim Liegen %.1f m, am Ende %.2f m, steht auf nach %.2f s, groesster Schritt je Bild %.2f m (%s bei %.2f s), tiefster Punkt %.2f m, dafuer %d Byte" % [name_, _nl.an, _nl.art, _nl.abmax, _nl.get("abt", 0.0), _nl.lieg, _nl.ab, _nl.auf, _nl.sp, _nl.get("spw", ""), _nl.spt, _nl.tief, lt.bytes - int(_nl.bytes)]); _nl.clear()
 func _sturz(art: String, nr: int) -> void:
 	if a.has("netz"): _netz_an()
 	auto.position = Vector3(0, -50, 0); auto.rotation = Vector3.ZERO; if f.zustand != f.Z.FAHREN: f.aufs_moped()
@@ -190,7 +190,8 @@ func _verfolge(was: Dictionary) -> void:
 			vmax = maxf(vmax, vm)
 			for q: RigidBody3D in ks: tief = minf(tief, _unter(q))
 			for j: Joint3D in r.puppe.gelenke: var ka: Node3D = j.get_node(j.node_a); var kb: Node3D = j.get_node(j.node_b); gelenk = maxf(gelenk, (ka.global_transform * (j.get_meta("la", Vector3.ZERO) as Vector3)).distance_to(kb.global_transform * (j.get_meta("lb", Vector3.ZERO) as Vector3)) if j.has_meta("la") else 0.0)
-			gel_n += 1 if gelenk > .05 and _gel_jetzt(r) > .05 else 0; knick = maxf(knick, _verdreht(r)); var bd := _bild_dreh(r); bspin = maxf(bspin, bd); bspin_n += 1 if bd > 30.0 else 0; var bt := _bild_tief(r); btief = minf(btief, bt); btief_n += 1 if bt < -.08 else 0; var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
+			gel_n += 1 if gelenk > .05 and _gel_jetzt(r) > .05 else 0; var kn_ := _verdreht(r); if kn_ > knick: knick = kn_; if a.has("knick") and kn_ > .2: print("   Knick %.2f bei %.2f s: Arme/Beine %.2f, Hals %.0f Grad, Rumpf %.0f Grad" % [kn_, t, _kn_arm, rad_to_deg(_kn_hals), rad_to_deg(_kn_rumpf)])
+			var bd := _bild_dreh(r); bspin = maxf(bspin, bd); bspin_n += 1 if bd > 30.0 else 0; var bt := _bild_tief(r); btief = minf(btief, bt); btief_n += 1 if bt < -.08 else 0; var lang: float = (ks[0] as RigidBody3D).linear_velocity.length()
 			if lang < .45: liegt += 1
 			else: liegt = 0; ruhe = -1.0
 			if liegt == 12: ruhe = t - .2
@@ -214,7 +215,7 @@ func _verfolge(was: Dictionary) -> void:
 		await physics_frame
 	if p0 == Vector3.INF: print("%-12s kein Fahrer" % was.name); return
 	var wf_ := Vector2(pe.x - p0.x, pe.z - p0.z).length(); var wm := Vector2(mende.x - m0.x, mende.z - m0.z).length(); var vv := Vector2(v1.x, v1.z).length(); zahl += 1
-	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f/%d f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, bspin_n, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n, bspin_n = bspin_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
+	var z := {name = was.name, grund = was.art, mseite = absf(b.global_basis.x.y), v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f/%d f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, bspin_n, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n, bspin_n = bspin_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
 	if fe.size(): ausreisser += 1
 	_rig_aus(str(was.name)); _netz_aus(str(was.name))
 	if zeilen.size() == 1: print("%-24s %-10s %5s %6s %5s %6s %5s %5s %5s %5s %5s %5s %5s %6s %5s %5s %5s %5s" % ["Sturz", "Grund", "v0", "weit", "a", "Moped", "hoch", "Mhoch", "vmax", "Ruhe", "Mruh", "auf", "spin", "tief", "Gel", "Knick", "Zit", "Sprng"])
@@ -251,7 +252,8 @@ func _verdreht(r: Node3D) -> float:
 		var q: Quaternion = R_[bi["thigh_" + l]].inverse() * R_[bi["calf_" + l]]; var e := q.get_axis() * q.get_angle() if q.get_angle() < PI else q.get_axis() * (q.get_angle() - TAU); s = maxf(s, maxf(e.x - .12, Vector2(e.y, e.z).length() - .22))          # Knie beugt um -x
 		var ax: Vector3 = r.rn["upperarm_" + l]; q = R_[bi["upperarm_" + l]].inverse() * R_[bi["lowerarm_" + l]]; e = q.get_axis() * q.get_angle() if q.get_angle() < PI else q.get_axis() * (q.get_angle() - TAU); var kno: Vector3 = ((r.rh[bi["hand_" + l]] as Vector3) - r.rh[bi["lowerarm_" + l]]).normalized(); s = maxf(s, e.dot(ax) - .95); var se: Vector3 = e - ax * e.dot(ax); se -= kno * se.dot(kno); s = maxf(s, se.length() - .75)
 		var o := (P[bi["calf_" + l]] - P[bi["thigh_" + l]]).normalized(); var be: Quaternion = R_[0]; s = maxf(s, (be * Vector3.BACK).dot(o) - .55)          # Oberschenkel weit nach hinten
-	var hb: Vector3 = R_[bi.spine_02] * Vector3.UP; var ho: Vector3 = R_[bi.head] * Vector3.UP; s = maxf(s, hb.angle_to(ho) - 1.15); s = maxf(s, (R_[0] * Vector3.UP).angle_to(hb) - 1.0); return s
+	var hb: Vector3 = R_[bi.spine_02] * Vector3.UP; var ho: Vector3 = R_[bi.head] * Vector3.UP; _kn_arm = s; _kn_hals = hb.angle_to(ho); _kn_rumpf = (R_[0] * Vector3.UP).angle_to(hb); s = maxf(s, _kn_hals - 1.15); s = maxf(s, _kn_rumpf - 1.0); return s
+var _kn_arm := 0.0; var _kn_hals := 0.0; var _kn_rumpf := 0.0
 func _fehl(z: Dictionary) -> Array[String]:
 	var o: Array[String] = []
 	if z.hoch > 4.0: o.append("ZU HOCH")
@@ -262,6 +264,7 @@ func _fehl(z: Dictionary) -> Array[String]:
 	if z.gelenk > .30 or z.gel_n > 24: o.append("GELENK")           # nur im Rechner: das Bild haengt an den Drehungen, da klafft nichts (puppe.gezeigt). Mehr als 0,4 s waere trotzdem ein kaputtes Gelenk
 	if z.bspin_n > 12 or z.spin_n > 30: o.append("GUMMI")          # im Bild ueber 30 rad/s zwischen zwei Gliedern laenger als 0,2 s (kein Glied dreht im Bild schneller als puppe.TEMPO_BILD = 24). spin_n = Takte ueber 26 rad/s im Rechner: gegen ein Auto mit 100 km/h schlagen Beine kurz so schnell wie beim Crashtest-Dummy
 	if z.knick > .30: o.append("VERDREHT")
+	if z.mruhe >= 0.0 and z.grund != "stolpern" and z.mseite < .6: o.append("MOPED STEHT")      # liegt nicht auf der Seite: Kopfstand, hochkant an der Wand
 	if z.zit > 5: o.append("ZITTERT")
 	if z.sprung > maxf(z.vmax / 60.0 * 1.4, .12): o.append("SPRUNG")
 	if z.auf < 0.0 and not bild and float(a.get("sek", "9")) >= 9.0: o.append("STEHT NICHT AUF")
@@ -270,7 +273,7 @@ func _auswertung() -> void:
 	if zeilen.size() < 5: return
 	for q: String in ["a", "hoch", "vmax", "ruhe", "mruhe", "auf", "spin", "tief", "gelenk", "knick", "zit"]: var l := zeilen.map(func(z: Dictionary) -> float: return z[q]); l.sort(); print("   %-7s kleinster %.2f  Mitte %.2f  95%% %.2f  groesster %.2f" % [q, l[0], l[l.size() / 2], l[int(l.size() * .95)], l[-1]])
 func _kamera(fa: Vector3, mo: Vector3, _was: Dictionary) -> void:
-	var m := fa.lerp(mo, .35 if fa.distance_to(mo) < 9.0 else 0.0); var e := clampf(fa.distance_to(mo), 0.0, 9.0); m.y = maxf(m.y * .5, .5)
+	var nah := fa.distance_to(mo) < 6.0; var m := fa.lerp(mo, .30 if nah else 0.0); var e := fa.distance_to(mo) if nah else .6; m.y = maxf(m.y * .5, .5)
 	if str(a.get("kam", "seite")) == "vorn": kam.global_position = m + Vector3(1.5, 1.6, -5.0 - e * .7)
 	else: kam.global_position = m + Vector3(4.4 + e * .75, 1.5 + e * .12, 1.2)
 	kam.look_at(m)

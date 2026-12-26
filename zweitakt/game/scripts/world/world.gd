@@ -11,6 +11,7 @@ const SYSTEMS := {
 ## Stehen still oder werden je Bild gesetzt: ohne Zwischenbilder der Physik. Sonst blendet Godot beim Nachladen zwischen dem alten und dem neuen Baum auf demselben Platz,
 ## und Baeume, Buesche und Gras fliegen bei mehr als 60 Bildern je Sekunde alle paar Meter quer durchs Bild (dev/test_zittern.gd). props und life haben bewegte Koerper und regeln das selbst.
 const STILL := ["sky", "ground", "buildings", "nature", "landmarks", "showroom"]
+const ZL := preload("res://scripts/core/zeitlinie.gd")
 var sys := {}
 var _strom: Array[Node3D] = []            ## Teilsysteme mit stream(), in Baureihenfolge
 var anteil := 1.0                         ## so viel vom Ladebalken gehoert build(); den Rest meldet main.gd (Shader vorbereiten)
@@ -19,8 +20,8 @@ func build(which: Array = SYSTEMS.keys()) -> void:
 	for k in which:
 		progress.emit(SYSTEMS[k][1], anteil * i / which.size()); await get_tree().process_frame
 		if ResourceLoader.exists(SYSTEMS[k][0]):
-			var n: Node3D = load(SYSTEMS[k][0]).new(); n.name = k; if k in STILL: n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			add_child(n); sys[k] = n; var t := Time.get_ticks_msec()
+			await ZL.lies(self, k); ZL.notiz(k + " lesen"); var n: Node3D = load(SYSTEMS[k][0]).new(); n.name = k; if k in STILL: n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(n); sys[k] = n; var t := Time.get_ticks_msec(); ZL.notiz(k + " bauen")
 			await n.build(self); if n.has_method("stream"): _strom.append(n)
 			print("[Welt] %s %d ms" % [k, Time.get_ticks_msec() - t])
 		i += 1
@@ -29,4 +30,5 @@ func melde(text: String, f: float) -> void: progress.emit(text, f)
 func _process(_d: float) -> void:
 	var c := get_viewport().get_camera_3d()
 	if c == null: return
-	var p := c.global_position; for n in _strom: n.stream(p)
+	var p := c.global_position; for n in _strom: ZL.notiz(n.name); n.stream(p)
+	ZL.notiz("Spiel")

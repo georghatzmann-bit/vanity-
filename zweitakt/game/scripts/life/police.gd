@@ -113,17 +113,19 @@ var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
 
 func _init() -> void: name = "Polizei"
 
-func build(world: Node) -> void: setup(world); dienst.start()          # im Spiel: Dienstplan. setup() allein (Pruefstaende): zwei Wagen dauernd auf Streife
+func build(world: Node) -> void:
+	var m := process_mode; process_mode = Node.PROCESS_MODE_DISABLED; await setup(world); process_mode = m; dienst.start()          # setup() macht zwischendurch Pausen fuers Ladebild (nur im Spiel): solange laeuft hier noch nichts
+##          # im Spiel: Dienstplan. setup() allein (Pruefstaende): zwei Wagen dauernd auf Streife
 func setup(welt: Node) -> void:
-	_welt = welt; Netz.Kram.setup(welt.sys.get("props") if welt and welt.get("sys") is Dictionary else null); netz = Netz.new(); var b: Node = welt.sys.get("ground") if welt and welt.get("sys") is Dictionary else null
-	netz.boden = b if b and b.has_method("ground_y") else null; netz_krad = Netz.new(true); netz_krad.boden = netz.boden
+	const ZL := preload("res://scripts/core/zeitlinie.gd"); _welt = welt; Netz.Kram.setup(welt.sys.get("props") if welt and welt.get("sys") is Dictionary else null); netz = Netz.new(); var b: Node = welt.sys.get("ground") if welt and welt.get("sys") is Dictionary else null
+	netz.boden = b if b and b.has_method("ground_y") else null; await ZL.atmen(self); netz_krad = Netz.new(true); netz_krad.boden = netz.boden
 	Events.time_changed.connect(_zeit); Events.weather_changed.connect(func(k: String) -> void: _wetter = {regen = .8, gewitter = .7, nebel = .5}.get(k, 1.0); for w in wagen: w.set_meta("nass", 1.0 if k in ["regen", "gewitter"] else 0.0))
 	Events.speed_camera.connect(func(kmh: float, limit: float, _f: int) -> void: melden("tempo", "%d km/h zu schnell" % roundi(kmh - 3.0 - limit), 3 if kmh - limit > 43.0 else 2, kmh - 3.0 - limit, {limit = limit, kmh = kmh}))
-	_einstellung(); _zeit(float(Game.state.get("hour", 15.0)))
+	await ZL.atmen(self); ZL.notiz("Polizei Wagen"); _einstellung(); _zeit(float(Game.state.get("hour", 15.0)))
 	_wagen_neu(0, Vector2(-77, 975), 2); _wagen_neu(1, Vector2(0, 804), 0)
 	wagen[1].set_meta("park", Vector2(PLAETZE[0][1], PLAETZE[0][2])); wagen[1].set_meta("park_t", 45.0)                       # einer haelt am Anfang oben an der Hauptstrasse
 	jagd = Jagd.new(self)
-	for n in range(2, 4): var w := _wagen_neu(n, Vector2(0, 804), 0, n == 3); wagen.erase(w); reserve.append(w); w.fern = true; w.parken = true; w.collision_layer = 0; w.visible = false       # beim Laden bauen, damit es mitten in der Jagd nicht ruckelt
+	for n in range(2, 4): await ZL.atmen(self); ZL.notiz("Polizei Reserve %d" % n); var w := _wagen_neu(n, Vector2(0, 804), 0, n == 3); wagen.erase(w); reserve.append(w); w.fern = true; w.parken = true; w.collision_layer = 0; w.visible = false       # beim Laden bauen, damit es mitten in der Jagd nicht ruckelt
 
 func _wagen_neu(n: int, ort: Vector2, runde: int, kraftrad := false) -> Wagen:
 	var w: Wagen = Kraftrad.new() if kraftrad else Wagen.new(); w.netz = netz_krad if kraftrad else netz; w.nr = n; w.name = "Streife%d" % (n + 1); add_child(w); wagen.append(w)

@@ -91,7 +91,9 @@ func step(h: float, rad: float, t_ext: float, jr: float) -> float:
 	if _zug: w = minf(w, float(p.n_ein) * FREI * 0.10471976)      # höher geht es nicht, ohne dass die Backen packen
 	return t
 
-func zug_hebt(rad: float) -> float: return zug_voll(rad)
+## Was mit Vollgas ginge: Im Wheelie gibt der Fahrer nur so viel Gas, wie er braucht, dabei laeuft der Riemen lang. Dreht er auf, ist er sofort wieder im Drehzahlband
+func zug_hebt(rad: float) -> float:
+	var z := zug_voll(rad); return z if z <= 0.0 else maxf(z, lage(p, maxf(rad, 0.0) * float(p.rad_h), _n_los).z * gut * boost)
 func zug_voll(rad: float) -> float:
 	if aus or tot or ab or not running or _zug: return 0.0
 	var g := gears[1]; var n := maxf(maxf(rad, 0.0) * g * 9.5492966, _n_los); var ende := clampf((float(p.n_max) - n) / (float(p.n_max) * 0.03), 0.0, 1.0)

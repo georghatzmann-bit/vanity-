@@ -120,12 +120,27 @@ func _update(p: Vector2) -> void:
 	for r in NR:
 		for c in NC:
 			var k := Vector2i(c, r); var d := _dist(p, c, r, TS); var far: bool = fv[(r >> 2) * 6 + (c >> 2)] == 1; var near: bool = d < _p.near
+			if near and _vorrat.has(k): _place(k, _vorrat[k]); _vorrat.erase(k)
 			if near and not _near.has(k) and not _want.has(k): _want[k] = DIR + "t_%d_%d.res" % [c, r]; ResourceLoader.load_threaded_request(_want[k], "", false, ResourceLoader.CACHE_MODE_IGNORE)
 			var have := _near.has(k)
 			if have:
 				if d > _p.near + 140.0: _near[k].queue_free(); _near.erase(k); have = false
 				else: _near[k].visible = near
 			_mid[r * NC + c].visible = not far and not (near and have)
+
+## Kacheln um p schon holen, ohne ein Bild anzuhalten (Ladebild, Losfahren, Schnellreise): Springt die Kamera danach dorthin, liegt alles bereit.   await ground.vorladen(p)
+var _vorrat := {}
+func vorladen(p: Vector2) -> void:
+	if not _ok: return
+	var will := {}; _vorrat.clear()
+	for r in NR:
+		for c in NC:
+			var k := Vector2i(c, r); if _dist(p, c, r, TS) >= _p.near or _near.has(k) or _want.has(k): continue
+			var f := DIR + "t_%d_%d.res" % [c, r]; if ResourceLoader.load_threaded_request(f, "", false, ResourceLoader.CACHE_MODE_IGNORE) == OK: will[k] = f
+	for k: Vector2i in will:
+		while ResourceLoader.load_threaded_get_status(will[k]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS and is_inside_tree(): await get_tree().process_frame
+		var m := ResourceLoader.load_threaded_get(will[k]) as ArrayMesh; if m: _vorrat[k] = m
+	_last = Vector2(INF, INF)
 
 func _finish(n: int) -> void:
 	for k: Vector2i in _want.keys():

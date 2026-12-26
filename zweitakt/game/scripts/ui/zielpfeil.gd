@@ -4,7 +4,7 @@ extends Control
 ## Haengt sich selbst in die Fahranzeige (Gruppe "hud"), sobald der erste Zielpunkt da ist. Liest die Gruppe "weltmarken" (jobs/marker.gd, missions/tor.gd): kraft, ziel, radius, hoehe, fuell, gut
 const Stil := preload("res://scripts/ui/stil.gd")
 const Z := preload("res://scripts/ui/zeichnen.gd")
-const RAND := 74.0; const GR := 25
+const RAND := 84.0; const GR := 36
 var _p := Vector2.ZERO; var _w := 0.0; var _a := 0.0; var _t := ""; var _f := 0.0; var _gut := 0.0; var _da: Node3D; var _innen := false
 
 static func sicher(baum: SceneTree) -> void:
@@ -43,12 +43,13 @@ func _process(dt: float) -> void:
 	if neu or absf(p.x - _p.x) > size.x * .5: _p = p; _w = dreh; if neu: _a = 0.0
 	var k := 1.0 - exp(-dt * 16.0); _p = _p.lerp(p, k); _w = lerp_angle(_w, dreh, 1.0 - exp(-dt * 12.0)); queue_redraw()
 
+## Gelb wie der Weg auf der Karte. Pfeil mit dunklem Rand, daneben die Entfernung; ganz nah: ein Ring, der beim Anhalten voll laeuft
 func _draw() -> void:
 	if _a <= .01 or _da == null and _a < .05: return
-	var hell := Color.WHITE.lerp(Stil.gut(), _gut); var dkl := Color(.03, .035, .045, .55 * _a); hell.a = _a
+	var gelb := Color(Stil.SCHILD, _a); var dkl := Color(.047, .043, .031, .55 * _a)
 	if _innen:
-		draw_arc(_p, 15.0, 0.0, TAU, 40, dkl, 7.0, true); draw_arc(_p, 15.0, 0.0, TAU, 40, Color(1, 1, 1, .28 * _a), 3.5, true); draw_arc(_p, 15.0, -PI * .5, -PI * .5 + TAU * clampf(_f, 0.0, 1.0), 40, hell, 3.5, true); return
-	var l := PackedVector2Array(); for q: Vector2 in [Vector2(-9, -13), Vector2(0, -8.5), Vector2(9, -13), Vector2(0, 3)]: l.append(_p + q.rotated(_w))
-	var rand := l.duplicate(); rand.append(l[0]); draw_polyline(rand, dkl, 5.0, true); draw_colored_polygon(l, hell); draw_polyline(rand, hell, 1.0, true)
-	var f := Stil.zahl_fett(); var y := _p.y - 20.0 if absf(_w) < .5 else _p.y + 34.0
-	draw_string_outline(f, Vector2(_p.x - Z.breite(_t, f, GR) * .5, y), _t, HORIZONTAL_ALIGNMENT_LEFT, -1, GR, 7, dkl); Z.schreibe(self, _t, Vector2(_p.x, y), f, GR, Color(1, 1, 1, _a), 1)
+		draw_arc(_p, 20.0, 0.0, TAU, 40, dkl, 11.0, true); draw_arc(_p, 20.0, 0.0, TAU, 40, Color(Stil.PAPIER, .34 * _a), 6.0, true); if _f > .01: draw_arc(_p, 20.0, -PI * .5, -PI * .5 + TAU * clampf(_f, 0.0, 1.0), 40, gelb, 6.0, true)
+		return
+	var l := PackedVector2Array(); for q: Vector2 in [Vector2(-16, -22), Vector2(0, -15), Vector2(16, -22), Vector2(0, 6)]: l.append(_p + q.rotated(_w))
+	var rand := l.duplicate(); rand.append(l[0]); draw_polyline(rand, dkl, 9.0, true); draw_colored_polygon(l, gelb); draw_polyline(rand, gelb, 1.0, true)
+	Z.auf_bild(self, _t, Vector2(_p.x, _p.y - 34.0 if absf(_w) < .5 else _p.y + 48.0), Stil.liste(), GR, Color(Stil.PAPIER, _a), 1)

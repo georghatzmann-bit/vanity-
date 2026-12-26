@@ -1,8 +1,9 @@
 extends "res://dev/test_physik.gd"
 ## Lenkung auf dem Pruefstand (ohne Grafik). Eingaben wie auf der Tastatur: nur -1 / 0 / 1. Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_lenkung.gd -- [--only=antwort,radius] [--moped=s51,star]
-## VORGABE 0.2.2 (uebergabe/fahren_022.md): "Die Lenkung ist viel zu hektisch und schnell, ich will eine normale." Bis 0.2.1 verlangte dieser Test das Gegenteil (90 % nach 0,45 s,
-## Links-Rechts in 0,65 s, sehr enge Kreise). Jetzt gilt: Umlegen dauert 0,55 bis 0,75 s, Links-Rechts 0,9 bis 1,2 s, hoechstens 1,7 rad/s, weicher Anfang, weiches Ende, feine Tipper. Nach oben UND nach unten begrenzt.
+## VORGABE 0.2.2, zweite Fassung (uebergabe/nacht_soll.md, 26.12.): "Ich finde die Lenkung immer noch bisschen zu hektisch." Die erste Fassung verlangte hier noch 95 Grad/s und volle Kurve nach 0,6 s.
+## Jetzt gilt (scripts/bike/lenkung.gd): eine Taste rund 0,6 s halten = normales Abbiegen (12 bis 25 Grad schraeg, 2,5 bis 4,8 m/s2), weiter halten = nach rund 1,5 s alles (32 bis 38 Grad), umlegen hoechstens rund 60 Grad/s,
+## das Drehen beginnt trotzdem sofort, nach dem Loslassen dreht sie kaum nach, und jede enge Ecke geht mit gehaltener Taste. Nach oben UND nach unten begrenzt: zu hektisch faellt durch, zu traege auch.
 ## Die Fahrt durch den echten Ort steht in dev/test_ort.gd (Fahrer: dev/fahrer_tastatur.gd).
 const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e", "beta", "eride", "jet", "ninja"]
 var hang_y := {}
@@ -20,33 +21,27 @@ func halte(v: float, lenk := 0.0) -> void: b.drive = {gas = clampf((v / 3.6 - b.
 func gier() -> float: var X: Vector3 = b._B.x; return -b._w.dot(X.cross(Vector3.UP.cross(X).normalized())) / maxf(cos(b.st.lean), 0.3)      ## so schnell dreht sich die Fahrtrichtung, rad/s, + = rechts herum
 func kurs() -> float: return atan2(b._v.x, -b._v.z)
 
+## Reagiert sofort, dreht nicht nach: Taste an -> sichtbares Drehen (2 Grad/s), 1 s halten, loslassen, dann Gegentaste. Vorgabe aus uebergabe/lenk_recherche.md Teil 4 (vorher stand hier: 90 % der vollen Kurve nach 0,9 s, das war die hektische Fassung)
 func t_antwort() -> void:
 	for x: Array in satz():
 		var n := bau(x)
-		for v: float in [15.0, 30.0, 50.0, 80.0] if x[1] != "serie" else [15.0, 30.0, 50.0]:
-			b.motor.auto = v > 15.0; await fahr(v); var r := PackedFloat32Array()      # bei 15 km/h bleibt der 1. Gang drin: hier geht es um die Lenkung, nicht um das Schalten
-			await sim(1.6, func(_t): halte(v, 1.0); r.append(gier()); return b.st.crashed)
-			var end := 0.0; for i in range(int(HZ * 0.9), int(HZ * 1.3)): end += r[i] / (int(HZ * 1.3) - int(HZ * 0.9))
-			var t60 := 9.0; var t90 := 9.0; var hoch := 0.0; var falsch := 0.0
+		for v: float in [15.0, 25.0, 50.0, 80.0] if x[1] != "serie" else [15.0, 25.0, 50.0]:
+			b.motor.auto = v > 15.0; await fahr(v); var r := PackedFloat32Array(); var falsch := 0.0; var an := 9.0
+			await sim(1.0, func(_t): halte(v, 1.0); r.append(gier()); return b.st.crashed)
 			for i in r.size():
-				if t60 > 8.0 and r[i] >= end * 0.6: t60 = (i + 1) / HZ
-				if t90 > 8.0 and r[i] >= end * 0.9: t90 = (i + 1) / HZ
-				hoch = maxf(hoch, r[i] / end - 1.0); falsch = minf(falsch, r[i])
-			# loslassen
-			var tl := 0.0; var o := {t = 9.0, um = 0.0, lean = 0.0}
-			await sim(1.4, func(t: float):
-				halte(v, 0.0); var g := gier(); if absf(g) > end * 0.08 or absf(b.st.lean) > 0.06: o.t = 9.0
+				falsch = minf(falsch, r[i]); if an > 8.0 and r[i] > 0.035: an = (i + 1) / HZ
+			var k0 := kurs(); var o := {t = 9.0, um = 0.0}
+			await sim(1.6, func(t: float):
+				halte(v, 0.0); var g := gier(); o.um = minf(o.um, g)
+				if absf(g) > 0.05 or absf(b.st.lean) > 0.06: o.t = 9.0
 				elif o.t > 8.0: o.t = t + 1.0 / HZ
-				if t > 0.6: o.um = maxf(o.um, absf(g)); o.lean = maxf(o.lean, absf(b.st.lean))
 				return b.st.crashed)
-			tl = o.t
-			# Wechsel links -> rechts
-			await sim(1.0, func(_t): halte(v, -1.0); return false); var tw := await sim(1.5, func(_t): halte(v, 1.0); return gier() > end * 0.9)
-			ok("%s %.0f km/h" % [n, v], t60 >= 0.20 and t60 <= 0.60 and t90 >= 0.35 and t90 <= 0.90 and hoch <= (0.09 if v < 20.0 else 0.08) and falsch > -0.03 and tl <= 0.85 and o.um < end * 0.35 and tw >= 0.55 and tw <= 1.30 and not b.st.crashed,
-				"60 %% nach %.2f s, 90 %% nach %.2f s, Ueberschwingen %.1f %%, gerade nach %.2f s (Rest %.1f %%, %.1f°), Wechsel %.2f s, %.0f°/s, Schraeglage %.0f°" % [t60, t90, hoch * 100, tl, o.um / end * 100, deg(o.lean), tw, deg(end), deg(b.st.lean)])
+			var nach := deg(wrapf(kurs() - k0, -PI, PI)); await fahr(v); await sim(1.0, func(_t): halte(v, -1.0); return false); var tw := await sim(1.5, func(_t): halte(v, 1.0); return gier() > 0.02)
+			ok("%s %.0f km/h" % [n, v], an >= 0.06 and an <= 0.25 and falsch > -0.03 and o.t <= 1.15 and o.um > -0.03 and nach >= 1.0 and nach <= (17.0 if v < 20.0 else (16.0 if v < 30.0 else 11.0)) and tw <= 0.55 and not b.st.crashed,
+				"dreht nach %.2f s, nach 1 s %.0f°/s, losgelassen: gerade nach %.2f s, dreht %.1f° nach, schwingt %.1f°/s zurueck, Gegentaste wirkt nach %.2f s" % [an, deg(r[-1]), o.t, nach, absf(deg(o.um)), tw])
 
 func t_radius() -> void:
-	var soll := {10: 3.8, 20: 5.5, 30: 9.5, 45: 20.0, 60: 34.0, 80: 66.0}      # 8,5 bis 9,5 m/s2 quer, mit 5 bis 10 % Luft
+	var soll := {10: 3.8, 20: 5.5, 30: 9.5, 45: 25.0, 60: 44.0, 80: 88.0}      # voll gehalten rund 7 m/s2 quer (vorher 9: das legte sie im Ort auf 40 Grad), im Schritttempo so eng wie immer
 	for x: Array in satz():
 		var n := bau(x); var info := ""; var gut := true; var vor := 0.0
 		for v: int in soll:
@@ -62,31 +57,32 @@ func t_verlauf() -> void:
 		var n := bau(x); var f := 0.0 if x[0] == "s51" and x[1] == "serie" else 0.15
 		for v: float in [15.0, 30.0, 40.0, 50.0]:
 			b.motor.auto = v > 15.0; await fahr(v, 0.0, 3000.0); var l := PackedFloat32Array(); var nimm := func() -> void: l.append(b.st.lean)
-			await sim(1.8, func(_t): halte(v, 1.0); nimm.call(); return false); var h := l.size(); var voll := l[h - 1]
-			await sim(1.3, func(_t): halte(v); nimm.call(); return false); var e := {an = _bis(l, 0, voll * 0.9), ab = _bis(l, h, voll * 0.1), um = 9.0, roll = 0.0, weich = 0.0, nach = 0.0, ueber = 0.0}
+			await sim(2.4, func(_t): halte(v, 1.0); nimm.call(); return false); var h := l.size(); var voll := l[h - 1]; var ay: float = gier() * b._v.length()
+			await sim(1.6, func(_t): halte(v); nimm.call(); return false); var e := {an = _bis(l, 0, voll * 0.9), ab = _bis(l, h, voll * 0.1), um = 9.0, roll = 0.0, weich = 0.0, nach = 0.0, ueber = 0.0, mitte = deg(l[int(HZ * 0.8)])}
 			for i in range(3, l.size()): e.roll = maxf(e.roll, absf(l[i] - l[i - 3]) * HZ / 3.0)
 			for i in range(int(HZ * 0.1)): e.weich = maxf(e.weich, l[i] / voll)            # nach 0,1 s darf erst ein kleines Stueck da sein: weicher Anfang
 			for i in range(h, l.size()): e.nach = maxf(e.nach, -l[i] / voll)
 			for i in h: e.ueber = maxf(e.ueber, l[i] / voll - 1.0)
-			await fahr(v, 0.0, 3000.0); await sim(1.6, func(_t): halte(v, -1.0); return false); var l2 := PackedFloat32Array(); await sim(1.8, func(_t): halte(v, 1.0); l2.append(b.st.lean); return false); e.um = _bis(l2, 0, voll * 0.9)
+			await fahr(v, 0.0, 3000.0); await sim(2.0, func(_t): halte(v, -1.0); return false); var l2 := PackedFloat32Array(); await sim(2.4, func(_t): halte(v, 1.0); l2.append(b.st.lean); return false); e.um = _bis(l2, 0, voll * 0.9)
 			for i in range(3, l2.size()): e.roll = maxf(e.roll, absf(l2[i] - l2[i - 3]) * HZ / 3.0)
-			var ay: float = gier() * b._v.length(); var lang := v < 20.0; var gut: bool = e.an >= (0.30 if lang else 0.55) * (1.0 - f) and e.an <= 0.75 * (1.0 + f) and e.ab >= (0.28 if lang else 0.45) * (1.0 - f) and e.ab <= 0.65 * (1.0 + f)
-			gut = gut and e.um >= (0.55 if lang else 0.9) * (1.0 - f) and e.um <= 1.2 * (1.0 + f) and e.roll <= (1.9 if lang else 1.75) * (1.0 + f) and e.weich < 0.22 and e.nach < 0.03 and e.ueber < 0.05 and (lang or ay >= 8.3 and ay <= 9.6 * (1.0 + f)) and deg(voll) <= 42.5 * (1.0 + f * 0.4) and not b.st.crashed
-			ok("%s %.0f km/h" % [n, v], gut, "umlegen %.2f s, loslassen %.2f s, links-rechts %.2f s, rollt hoechstens %.2f rad/s, nach 0,1 s erst %.0f %%, schwingt %.1f / %.1f %%, quer %.1f m/s2, %.0f Grad schraeg" % [e.an, e.ab, e.um, e.roll, e.weich * 100.0, e.ueber * 100.0, e.nach * 100.0, ay, deg(voll)])
+			var lang := v < 20.0; var gut: bool = e.an >= 1.0 * (1.0 - f) and e.an <= 1.75 * (1.0 + f) and e.ab >= 0.50 * (1.0 - f) and e.ab <= 0.95 * (1.0 + f) and e.um >= 1.2 * (1.0 - f) and e.um <= 1.95 * (1.0 + f)
+			gut = gut and e.mitte >= 10.0 and e.mitte <= 26.0 * (1.0 + f * 0.5) and e.roll <= (1.25 if lang else 1.10) * (1.0 + f) and e.weich < 0.05 and e.nach < 0.03 and e.ueber < 0.05 and (lang or ay >= 6.0 and ay <= 7.6 * (1.0 + f)) and deg(voll) <= 38.0 * (1.0 + f * 0.4) and not b.st.crashed
+			ok("%s %.0f km/h" % [n, v], gut, "nach 0,8 s %.0f Grad, voll %.0f Grad nach %.2f s, loslassen %.2f s, links-rechts %.2f s, rollt hoechstens %.0f Grad/s, nach 0,1 s erst %.0f %%, schwingt %.1f / %.1f %%, quer %.1f m/s2" % [e.mitte, deg(voll), e.an, e.ab, e.um, deg(e.roll), e.weich * 100.0, e.ueber * 100.0, e.nach * 100.0, ay])
+
 func _bis(a: PackedFloat32Array, von: int, ziel: float) -> float:
 	for i in range(von, a.size()):
 		if (ziel >= a[von] and a[i] >= ziel) or (ziel < a[von] and a[i] <= ziel): return (i - von + 1) / HZ
 	return 9.0
 
-## Kurz antippen aendert die Richtung nur wenig, und zwar genau nach der Seite, die man drueckt. Vorgabe 0.2.2 bei 40 km/h: 0,1 s = 0,5 bis 1,5 Grad, 0,2 s = 2 bis 4 Grad (0.2.1: 5 und 11 Grad)
+## Kurz antippen aendert die Richtung nur wenig, und zwar genau nach der Seite, die man drueckt. Vorgabe 0.2.2 (zweite Fassung) bei 40 km/h: 0,1 s = 0,1 bis 0,8 Grad, 0,2 s = 0,6 bis 2,5 Grad (erste Fassung 0,5 und 3, 0.2.1: 5 und 11 Grad)
 func t_tipper() -> void:
 	for x: Array in satz():
 		var n := bau(x); var info := ""; var gut := true; var f := 0.0 if x[0] == "s51" and x[1] == "serie" else 0.2
 		for v: float in [20.0, 40.0, 60.0]:
 			var d := []
 			for dauer: float in [0.1, 0.2]: await fahr(v); var a := kurs(); await sim(1.8, func(t: float): halte(v, 1.0 if t < dauer - 0.001 else 0.0); return false); d.append(deg(wrapf(kurs() - a, -PI, PI)))
-			info += "%.0f km/h: %.1f / %.1f Grad  " % [v, d[0], d[1]]; gut = gut and d[0] > 0.2 and d[0] < 3.0 and d[1] > d[0] * 2.0 and d[1] < 9.0
-			if v == 40.0: gut = gut and d[0] >= 0.45 * (1.0 - f) and d[0] <= 1.5 * (1.0 + f) and d[1] >= 2.0 * (1.0 - f) and d[1] <= 4.0 * (1.0 + f)
+			info += "%.0f km/h: %.1f / %.1f Grad  " % [v, d[0], d[1]]; gut = gut and d[0] > 0.05 and d[0] < 2.0 and d[1] > d[0] * 1.8 and d[1] < 6.0
+			if v == 40.0: gut = gut and d[0] >= 0.1 * (1.0 - f) and d[0] <= 0.8 * (1.0 + f) and d[1] >= 0.6 * (1.0 - f) and d[1] <= 2.5 * (1.0 + f)
 		ok(n + " tippt fein", gut, info)
 
 ## Echte Ecken: 90 Grad an der Kreuzung ohne Bremse mit 28 km/h (von rechts nach rechts, die Spur ist 3 m breit und der Bogen darf bis zur Mitte der neuen Strasse gehen), Gasse mit 17, Kreisel (12 m Radius) mit 28.
@@ -104,16 +100,16 @@ func t_ecken() -> void:
 		await fahr(28.0); await sim(1.2, func(_t): halte(28.0, 1.0); return false); var s := [0.0, 0.0]; await sim(1.0, func(_t): halte(28.0, 1.0); s[0] += b._v.length() / HZ; s[1] += gier() / HZ; return b.st.crashed)
 		var rk: float = s[0] / maxf(s[1], 0.001); gut = gut and rk < 9.5; ok(n + " schafft die Ecken", gut, info + "Kreisel 28 km/h: bis %.1f m Radius" % rk)
 
-## Einstellung "Lenkung": Ruhig rund ein Viertel langsamer und weiter, Direkt hoechstens rund 35 % schneller. Sie gilt sofort, ohne neu zu laden
+## Einstellung "Lenkung": Ruhig rund ein Viertel langsamer und weiter, Direkt deutlich flotter (ungefaehr die erste 0.2.2-Fassung). Sie gilt sofort, ohne neu zu laden
 func t_lenkart() -> void:
 	var alt: Variant = game.settings.get("lenkung"); bau(["s51", "serie"]); var w := {}
 	for art: String in ["normal", "ruhig", "direkt"]:
-		game.settings.lenkung = art; await fahr(40.0, 0.0, 3000.0); var l := PackedFloat32Array(); await sim(2.2, func(_t): halte(40.0, 1.0); l.append(b.st.lean); return false)
+		game.settings.lenkung = art; await fahr(40.0, 0.0, 3000.0); var l := PackedFloat32Array(); await sim(3.0, func(_t): halte(40.0, 1.0); l.append(b.st.lean); return false)
 		w[art] = [_bis(l, 0, l[-1] * 0.9), gier() * b._v.length(), deg(l[-1])]
 	if alt == null: game.settings.erase("lenkung")
 	else: game.settings.lenkung = alt
 	var a: float = w.ruhig[0] / w.normal[0]; var d: float = w.normal[0] / w.direkt[0]
-	ok("s51 Ruhig / Normal / Direkt", a >= 1.15 and a <= 1.45 and d >= 1.12 and d <= 1.36 and w.ruhig[1] < w.normal[1] and w.direkt[1] > w.normal[1], "umlegen %.2f / %.2f / %.2f s, quer %.1f / %.1f / %.1f m/s2, schraeg %.0f / %.0f / %.0f Grad" % [w.ruhig[0], w.normal[0], w.direkt[0], w.ruhig[1], w.normal[1], w.direkt[1], w.ruhig[2], w.normal[2], w.direkt[2]])
+	ok("s51 Ruhig / Normal / Direkt", a >= 1.12 and a <= 1.45 and d >= 1.25 and d <= 1.75 and w.ruhig[1] < w.normal[1] and w.direkt[1] > w.normal[1], "umlegen %.2f / %.2f / %.2f s, quer %.1f / %.1f / %.1f m/s2, schraeg %.0f / %.0f / %.0f Grad" % [w.ruhig[0], w.normal[0], w.direkt[0], w.ruhig[1], w.normal[1], w.direkt[1], w.ruhig[2], w.normal[2], w.direkt[2]])
 
 ## Schritt-Tempo im engen Kreis: nichts zittert, und das Moped bleibt dabei nicht haengen (die Beta tat das in 0.2.0 unter 25 km/h). Gas wie auf der Tastatur: gedrueckt oder nicht
 func t_schritt() -> void:
@@ -121,7 +117,7 @@ func t_schritt() -> void:
 		var n := bau(x); var info := ""; var gut := true; b.motor.auto = true
 		for v: float in [8.0, 15.0, 22.0]:
 			await fahr(v, 0.0, 3000.0); var o := {g = 0.0, gu = 99.0, go = -99.0, lu = 99.0, lo = -99.0, vmin = 99.0}
-			await sim(1.5, func(_t): halte(v, 1.0); return false); o.g = gier()
+			await sim(2.2, func(_t): halte(v, 1.0); return false); o.g = gier()      # erst wenn die ganze Kurve da ist (volle Kraft kommt seit 26.12. nach rund 1,6 s)
 			await sim(4.0, func(_t):
 				halte(v, 1.0); o.g = lerpf(o.g, gier(), 0.12); o.gu = minf(o.gu, o.g); o.go = maxf(o.go, o.g); o.lu = minf(o.lu, b.st.lean); o.lo = maxf(o.lo, b.st.lean)      # ueber gut 0,05 s gemittelt: so sieht es das Auge
 				o.vmin = minf(o.vmin, b._v.length() * 3.6); return b.st.crashed)
@@ -155,7 +151,8 @@ func t_rangieren() -> void:
 		await sim(2.0, func(_t): b.drive = {lenk = 1.0}; g[0] += gier() / HZ; return false); var weg := a.distance_to(b.global_position)
 		await place(0, 0); var s := [0.0, 0.0]; await sim(2.5, func(t: float): b.drive = {gas = 1.0 if t < 0.35 or b._v.length() < 1.6 else 0.0, lenk = -1.0}; s[0] += gier() / HZ; s[1] = maxf(s[1], absf(b.st.lean)); return false)
 		await place(0, 0); var r := [0.0]; await sim(2.5, func(_t): b.drive = {bremse = 1.0, lenk = 1.0}; r[0] += gier() / HZ; return false)
-		ok(n + " rangiert leicht", deg(g[0]) > 60.0 and weg < 1.0 and deg(s[0]) < -80.0 and not b.st.crashed and deg(r[0]) < -15.0, "im Stand %.0f° in 2 s (Versatz %.2f m), mit etwas Gas %.0f° in 2,5 s (Neigung %.0f°), rueckwaerts %.0f°" % [deg(g[0]), weg, deg(s[0]), deg(s[1]), deg(r[0])])
+		# Vorgabe 26.12.: "Wenn man steht und dann einfach nur Lenken drueckt, dann bewegt man sich trotzdem, das ist auch scheisse." Bis dahin verlangte dieser Test 60 Grad Drehen im Stand
+		ok(n + " rangiert leicht", absf(deg(g[0])) < 1.0 and weg < 0.05 and deg(s[0]) < -45.0 and not b.st.crashed and deg(r[0]) < -30.0, "im Stand %.0f° in 2 s (Versatz %.2f m), mit etwas Gas %.0f° in 2,5 s (Neigung %.0f°), rueckwaerts %.0f°" % [deg(g[0]), weg, deg(s[0]), deg(s[1]), deg(r[0])])
 
 ## 15 % bergab, bergauf, quer: voller Einschlag, Bremse, Gas. Nie umfallen, nie Kurs verlieren
 func t_hang15() -> void:
@@ -168,12 +165,13 @@ func t_hang15() -> void:
 				await fahr(v, 2600.0, f[2], f[1], hy.call(f[2]))
 				await sim(2.2, func(_t): halte(v, 1.0); return b.st.crashed); g = g and not b.st.crashed
 				await sim(1.6, func(_t): b.drive = {lenk = -1.0, bremse = 1.0}; return b.st.crashed); g = g and not b.st.crashed
-				await fahr(v, 2600.0, f[2], f[1], hy.call(f[2])); var p0 := Vector2(b._x.x, b._x.z); var dir := Vector2(b._v.x, b._v.z).normalized()
+				await fahr(v, 2600.0, f[2], f[1], hy.call(f[2])); await sim(0.8, func(_t): halte(v); return b.st.crashed); var p0 := Vector2(b._x.x, b._x.z); var dir := Vector2(b._v.x, b._v.z).normalized()
 				await sim(4.0, func(_t): halte(v); return b.st.crashed); sch = maxf(sch, absf((Vector2(b._x.x, b._x.z) - p0).cross(dir)))
 			gut = gut and g and sch < 0.35; info += "%s %s, geradeaus %.2f m  " % [f[0], "ok" if g else ("STURZ " + str(b.crash.reason)), sch]
 		ok(n + " am Hang 15 %", gut, info)
 	platte.queue_free()
 
+## Geradeaus am Hang wird erst gemessen, wenn es nach dem Hinstellen ausgefedert ist: vorher zaehlte die um 0,25 Grad schiefe Startrichtung mit (die Nase selbst steht auf 0,01 Grad fest)
 ## Vollgas, Bremse und Schalten mitten in der Kurve: Radius und Schraeglage aendern sich ruhig, kein Sturz
 func t_gas_bremse() -> void:
 	for x: Array in satz():

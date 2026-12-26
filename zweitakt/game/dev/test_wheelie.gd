@@ -31,7 +31,7 @@ func t_teile() -> void:
 		ok("%s: Serie < 1 < 2 < 3 Teile" % bk, (h[1] > h[0] or bk == "habicht") and h[2] > h[1] and h[3] > h[2] and l[1] > l[0] * 0.9 and l[2] > l[0] * 1.15 and l[3] > l[0] * 1.4 and l[3] > l[1] * 0.7, "%.1f  %.1f  %.1f  %.1f s" % l + ", hebt %.2f  %.2f  %.2f  %.2f" % h)
 		var w := 0.0; var g := 1
 		for i in 6:                                              # der beste von hoechstens sechs Versuchen
-			await bau(bk, teile(bk, "70er")); var r := await lauf({v0 = 8.0 + (i % 3) * 4.0, dann = "mensch", dauer = 20.0, samen = i + 1}); w = maxf(w, r.lang); g = maxi(g, r.gang)
+			await bau(bk, teile(bk, "70er" if bk != "ninja" else "250")); var r := await lauf({v0 = 8.0 + (i % 3) * 4.0, dann = "mensch", dauer = 20.0, samen = i + 1}); w = maxf(w, r.lang); g = maxi(g, r.gang)
 			if w > 5.0: break
 		ok("%s 70er: haelt mit Gefuehl" % bk, w > 5.0, "%.1f s, bis Gang %d" % [w, g])
 
@@ -46,7 +46,7 @@ func t_kippt() -> void:
 
 ## Ueber die Senkrechte hinaus und heil wieder herunter (Klasse Weit: Tasten, 250 ms Verzug, zielt auf 100 Grad), und wer mal nicht aufpasst (0,4 bis 0,9 s zu lange W), faellt bei Normal nicht
 func t_ueber90() -> void:
-	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"]]:
+	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"], ["eride", "krass"], ["ninja", "voll"], ["jet", "voll"]]:      # krass = 60 kW, Ninja mit 450er, Jetforce mit 95er: auch das Verrueckteste bleibt fahrbar
 		var gut := 0; var s := 0; var mx := 0.0
 		for i in 4: await bau(x[0], teile(x[0], x[1])); await sim(0.3, func(_t): return false); var r := await ein_ueber(0.25, i + 1); gut += int(r.ueber90 >= 2.0 and r.unten); s += int(r.sturz != ""); mx = maxf(mx, r.max)
 		ok("%s %s: ueber 90 Grad halten und wieder herunter" % x, gut >= 3 and s == 0 and mx > 95.0, "%d/4, %d Stuerze, bis %.0f°" % [gut, s, mx])
@@ -115,7 +115,8 @@ func t_gas_allein() -> void:
 		if game.elektrisch(bk): continue
 		var a := 0.0; var s := false; for v: float in [0.0, 12.0, 25.0]: await bau(bk, teile(bk, "voll")); var r := await lauf({art = "gas", v0 = v, dauer = 6.0}); a = maxf(a, r.max); s = s or r.sturz
 		var h: float = Dyno.hebt(b.cfg)                          # im 1. Gang
-		ok("%s voll: Gas allein %s" % [bk, "hebt, kippt nicht" if h > 1.02 else "reicht nicht (zu schwer für die Kraft)"], (a > (18.0 if h > 1.2 else 5.0) if h > 1.02 else a < 9.0) and a < 42.0 and not s, "%.0f°, hebt %.2f" % [a, h])
+		var allein: bool = h >= Motor.GAS_ALLEIN                 # 0.2.2 Teil F: ohne Kupplung erst ab 1,20 (engine.gd), darunter braucht es einen Schnalzer (Ninja mit 450er: 1,14). Der Roller hebt nur kurz im Drehzahlband
+		ok("%s voll: Gas allein %s" % [bk, "hebt, kippt nicht" if allein else "reicht nicht, dafür braucht es die Kupplung"], (a > (10.0 if game.stufenlos(bk) else 18.0) if allein else a < 9.0) and a < 42.0 and not s, "%.0f°, hebt %.2f" % [a, h])
 	await bau("s51", teile("s51", "voll")); var k := await lauf({art = "gas", v0 = 20.0, dauer = 6.0, lenk = 0.6}); ok("Vollgas in der Kurve: kein Sturz", not k.sturz, kurz_(k))
 	await bau("s51", teile("s51", "voll")); b.drive = {gas = 0.45}; var f := {p = 0.0}; await sim(6.0, func(_t): f.p = maxf(f.p, b.st.pitch); return false); ok("halbes Gas ist harmlos", deg(f.p) < 14.0, "%.0f°" % deg(f.p))
 	await bau("s51", teile("s51", "voll")); b.drive = {gas = 1.0, hinten = -0.6}; f.p = 0.0; await sim(4.0, func(_t): f.p = maxf(f.p, b.st.pitch); return false); ok("nach vorn gelehnt bleibt er unten", deg(f.p) < 14.0, "%.0f°" % deg(f.p))

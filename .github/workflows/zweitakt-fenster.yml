@@ -1,0 +1,59 @@
+name: ZWEITAKT Fenster
+
+# Prueft auf echtem Windows, was sich nur dort pruefen laesst: Windows-Taste, Alt+Tab, Maus aus dem Fenster heraus, Klick zurueck ins Bild, zweimal gestartet, und wie schnell Fenster und Prozess beim Beenden weg sind.
+# Startet nur, wenn sich zweitakt/tools/fenster_auftrag.txt aendert. Veroeffentlicht nichts: Ergebnis und Fotos liegen danach als Ablage am Lauf.
+on:
+  push:
+    branches: ['claude/brave-goldberg-el1cld']
+    paths: ['zweitakt/tools/fenster_auftrag.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zweitakt-fenster
+  cancel-in-progress: true
+
+jobs:
+  fenster:
+    name: Maus, Fenster, Beenden
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      G: '4.7.2'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /zweitakt/game/project.godot
+            /zweitakt/game/default_bus_layout.tres
+            /zweitakt/game/scripts/
+            /zweitakt/game/data/
+            /zweitakt/game/shaders/
+            /zweitakt/game/assets/ui/
+            /zweitakt/game/dev/fenster_probe.gd
+            /zweitakt/tools/fenster_pruefung.ps1
+      - name: Godot holen
+        run: |
+          $d = "Godot_v$env:G-stable_win64.exe"
+          curl.exe -fsSL --retry 4 -o g.zip "https://github.com/godotengine/godot-builds/releases/download/$env:G-stable/$d.zip"; if ($LASTEXITCODE) { throw 'Godot liess sich nicht laden' }
+          Expand-Archive g.zip werkzeug; "GODOT=$PWD\werkzeug\$d" >> $env:GITHUB_ENV
+      - name: Pruefprojekt vorbereiten
+        run: |
+          # ohne Startbild der Stadt: nur Oberflaeche und Fensterlogik
+          $p = 'zweitakt/game/project.godot'; (Get-Content $p -Encoding utf8) -notmatch '^run/main_scene' | Set-Content $p -Encoding utf8
+          $i = Start-Process $env:GODOT '--headless --path zweitakt/game --import' -PassThru -Wait; "Import: Rueckgabe $($i.ExitCode)"
+      - name: Pruefen
+        run: ./zweitakt/tools/fenster_pruefung.ps1 -Godot $env:GODOT -Projekt zweitakt/game -Ergebnis fenster-ergebnis
+      - name: Ergebnis ablegen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fenster
+          path: fenster-ergebnis
+          retention-days: 7

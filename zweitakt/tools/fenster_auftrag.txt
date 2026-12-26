@@ -1,0 +1,2 @@
+# Aendert sich diese Datei, prueft .github/workflows/zweitakt-fenster.yml auf echtem Windows Maus, Windows-Taste, Fenster und Beenden (tools/fenster_pruefung.ps1). Veroeffentlicht nichts.
+1  0.2.2: erste Pruefung

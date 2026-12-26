@@ -11,7 +11,7 @@ extends SceneTree
 const MODI := ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"]
 const SEITEN := 1.7778
 const STRASSE := [-95.5, 625.0, -166.76]       ## gerade, frei, fast eben
-const TAKT := 120.0
+const TAKT := 60.0                              ## muss zu physics/common/physics_ticks_per_second passen. Stand bis 26.12. auf 120, da war das Spiel laengst bei 60: alle Aufnahmen liefen hier doppelt so schnell ab
 const Buehne := preload("res://dev/kamera_buehne.gd")
 var args := {}; var fails := 0; var checks := 0; var G: Node; var ev: Node; var geo: Node; var w: Node3D; var b: RigidBody3D; var rig: Node; var alt := {}
 
@@ -172,7 +172,7 @@ func auswerten(l: Array) -> Dictionary:
 		q.transform = Transform3D(Basis(), c.origin); if raum and not raum.intersect_shape(q, 1).is_empty(): e.wand += 1
 		e.boden = minf(e.boden, c.origin.y - float(w.sys.ground.ground_y(c.origin.x, c.origin.z))); vor = {p = p}; y0 = yc; m0 = ym; dalt = a
 	var sek: float = l[-1].t; var d: float = l[1].d; e.pendel = maxf(0.0, umkehr(gc, .5) - umkehr(gm, .5)) / sek; e.pend_k = umkehr(gc, .5) / sek; e.pend_m = umkehr(gn, .5) / sek; e.pendel_x = umkehr(e.quer, .5) / sek; e.huepf = umkehr(hc, .012) / sek; e.huepf_m = umkehr(hm, .012) / sek; e.ruck_g = rms3(gc, d); e.ruck_h = rms3(hc, d); e.sek = sek; e.roll = e.rollen / maxf(e.lean, .05) if float(e.lean) > .15 else 0.0; return e
-## Vorgabe 0.2.2: ruhig dahinter, zieht weich nach. Darum darf der Blick in ganz engen Kurven (Radius 3 bis 5 m) bis 24 Grad hinter dem gefahrenen Weg bleiben (rund 10 davon laeuft allein das Hinterrad innen nach); in 0.2.1 waren 14 verlangt, das ging nur mit Vorausschauen, und genau das riss das Bild mit. Dafuer jetzt streng: Ruck beim Drehen, Pendeln, Verschiebung, Horizont
+## Vorgabe 0.2.2: ruhig dahinter, zieht weich nach. Darum darf der Blick in ganz engen Kurven (Radius 3 bis 5 m) bis 28 Grad hinter dem gefahrenen Weg bleiben (rund 10 davon laeuft allein das Hinterrad innen nach); in 0.2.1 waren 14 verlangt, das ging nur mit Vorausschauen, und genau das riss das Bild mit. Dafuer jetzt streng: Ruck beim Drehen, Pendeln, Verschiebung, Horizont
 const RUHIG := ["slalom", "kreisel", "kurve", "bordstein", "landstrasse", "huegel", "gasse", "stand", "pfosten", "volllenken"]
 func t_fahrten() -> void:
 	G.settings.zeitlupe = false; var ms: Array = Array(str(args.get("m", "verfolger")).split(",")); var fs: Array = Array(str(args.f).split(",")) if args.has("f") else IDEAL.keys().map(func(q: String) -> String: return q + "_ideal") + Buehne.NAMEN; var arten := ["30", "144", "wild"]; if args.has("shake"): G.settings.shake = float(args.shake)
@@ -183,7 +183,7 @@ func t_fahrten() -> void:
 			var l := spiele(n, m, "60"); var e := auswerten(l); var bl := 0.0; for q: float in e.blick: bl += q / maxi(e.blick.size(), 1)
 			var ab: Array = e.ab; var smax: float = (e.schub as Array).max(); var u99 := quant(e.unten, .98); var text := "Nachlauf %4.1f/%4.1f Mittel %5.1f | Schub %.2f/%.2f | Rad %.2f..%.2f Kopf %.2f | quer %.1f..%.1f | Ruck %5.0f %4.0f | Umkehr %.1f %.1f %.1f(%.1f) | Abst %.2f..%.2f Fov %.0f..%.0f Rollen %.0f%%%s%s" % [e.nach, e.ort, bl, smax, quant(e.schub, .99), (e.unten as Array).min(), u99, (e.oben as Array).max(), (e.quer as Array).min(), (e.quer as Array).max(), e.ruck_g, e.ruck_h, e.pendel, e.pendel_x, e.huepf, e.huepf_m, ab.min(), ab.max(), e.fov[0], e.fov[1], e.roll * 100.0, "  IN DER WAND %d" % e.wand if e.wand else "", "  freigeschnitten %d" % e.near if e.near else ""]
 			var gut: bool = (innen_m or smax <= 12.0) and (e.wand == 0 or n.begins_with("pfosten")) and e.boden > .08
-			var ri := n.trim_suffix("_ideal"); if m == "verfolger" and ri in RUHIG: gut = gut and e.nach <= (24.0 if ri in ["kreisel", "kurve", "gasse", "pfosten", "volllenken"] else 14.0) and smax <= 1.6 and e.pendel <= .2 and e.ruck_g < 2600.0 and e.roll <= .18 and float(e.unten.min()) > (-1.2 if ri == "gasse" else -1.0) and u99 < -.30 and float(e.oben.max()) < .55
+			var ri := n.trim_suffix("_ideal"); if m == "verfolger" and ri in RUHIG: gut = gut and e.nach <= (28.0 if ri in ["slalom", "kreisel", "kurve", "gasse", "pfosten", "volllenken"] else 14.0) and smax <= .9 and e.pendel <= .2 and e.ruck_g < 1300.0 and e.roll <= .18 and float(e.unten.min()) > (-1.2 if ri == "gasse" else -1.0) and u99 < -.30 and float(e.oben.max()) < .55
 			elif m in ["verfolger", "nah", "tief", "seite"]: gut = gut and smax <= (12.0 if n == "sturz" else 6.0 if ri == "gasse" else 3.0) and e.pendel <= .6
 			if innen_m: text = text.get_slice("|", 0) + "| Ruck %5.0f %4.0f | Umkehr %.1f Hoehe %.1f(%.1f) | Fov %.0f..%.0f Rollen %.0f%%" % [e.ruck_g, e.ruck_h, e.pendel, e.huepf, e.huepf_m, e.fov[0], e.fov[1], e.roll * 100.0]
 			ok("%-17s" % n, gut, text)
@@ -327,7 +327,7 @@ func t_verlauf() -> void:
 				var rn := 0.0; var rb := 0.0; var vor := 0.0; var spur := 0.0; var i0 := 72; for i in range(i0, na.size() - 3): rn = maxf(rn, absf(na[i + 3] - na[i]) * 20.0); rb = maxf(rb, absf(bl[i + 3] - bl[i]) * 20.0)
 				var ende := na[-1] - na[i0]; var ri := signf(ende); var spitze := 0.0; var zur := 0.0; var nachl := 0.0
 				for i in range(i0, na.size()): spitze = maxf(spitze, (bl[i] - bl[i0]) * ri); zur = maxf(zur, spitze - (bl[i] - bl[i0]) * ri); vor = maxf(vor, ((bl[i] - bl[i0]) - (na[i] - na[i0])) * ri); nachl = maxf(nachl, absf(na[i] - na[i0] - bl[i] + bl[i0]))
-				var tipp := f.begins_with("tipp"); var gut: bool = not b.st.crashed and rb <= rn * 1.03 + .5 and ro <= 3.6 and nachl < 13.0
+				var tipp := f.begins_with("tipp"); var gut: bool = not b.st.crashed and rb <= rn * 1.03 + .5 and ro <= 3.6 and nachl < 22.0      # 26.12.: Kamera noch ruhiger (FOLGE 7), beim Wenden auf der Stelle (75 Grad/s) bleibt sie bis 20 Grad zurueck, im normalen Abbiegen um 10
 				if tipp: gut = gut and vor <= .35 and spitze <= absf(ende) + .3 and zur <= .25
 				elif f == "halten": gut = gut and zur <= .4 and vor <= 1.5
 				ok("%s %2.0f km/h %-12s" % [m, v, f], gut, "Moped dreht %.1f Grad, hoechstens %.0f/s · Bild hoechstens %.0f/s, eilt %.1f voraus, bleibt %.1f zurueck, schwenkt %.2f zurueck, Horizont %.1f Grad" % [ende, rn, rb, vor, nachl, zur, ro])

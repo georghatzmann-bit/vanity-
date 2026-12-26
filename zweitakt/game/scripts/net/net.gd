@@ -451,6 +451,7 @@ func extra() -> Dictionary:
 	if is_instance_valid(v) and v.get("faktor") is Dictionary:
 		var f: Dictionary = v.faktor
 		for k: String in ["rauch", "laut", "licht", "ruecklicht", "flackern"]: o[k] = f.get(k, 1.0 if k in ["licht", "ruecklicht"] else 0.0)
+		if v.has_method("zeichen"): var z: int = v.zeichen(); o.panne = z & 2 != 0; o.rauch = maxf(float(o.rauch), .55 if z & 2 and z & 1 else .34 if z & 1 else .20 if z & 4 else 0.0)      # heiss, geklemmt oder Notlauf: das sehen auch die anderen
 		o.schild_weg = float(f.get("kennzeichen", 1.0)) < .5; o.spiegel_weg = float(f.get("spiegel", 1.0)) < .5; o.blinker_weg = float(f.get("blinker", 1.0)) < .5
 	var p: Variant = Game.player; if is_instance_valid(p) and p.get("com") is Vector3: o.com = p.com
 	return o

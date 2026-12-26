@@ -13,7 +13,7 @@ extends RefCounted
 const KLASSE := {secondary = [13.2, 1.0], tertiary = [13.2, 1.0], residential = [9.6, 1.25], living_street = [5.6, 2.0], service = [6.4, 1.9], track = [7.4, 2.1]}
 const MARKT := Vector2(15, 975)
 ## Hier steht im Spiel eine Hauswand oder ein Zaun auf dem Weg (ganzes Netz abgetastet). Keine Weglinie fuehrt dort durch: Ziele davor und dahinter gehen nur von ihrer Seite
-const ZUGEBAUT: Array[Vector2] = [Vector2(598, -1179), Vector2(-57, -1304), Vector2(-98, -1458), Vector2(-504, 413), Vector2(-236, 347), Vector2(-503, 800), Vector2(419, -1236), Vector2(-809.8, 742)]
+const ZUGEBAUT: Array[Vector2] = [Vector2(598, -1179), Vector2(-57, -1304), Vector2(-98, -1458), Vector2(-504, 413), Vector2(-236, 347), Vector2(-503, 800), Vector2(419, -1236)]
 static func _zu(u: int, v: int) -> bool:
 	var l := kante(u, v); var a := l[0]; var b := l[-1]
 	for z: Vector2 in ZUGEBAUT:

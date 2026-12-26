@@ -98,8 +98,9 @@ func _ready() -> void:
 	Events.mission_ended.connect(func(d: Dictionary, _ok: bool): if d.get("quelle", "") != "jobs": _fremd = false; _marken_sichtbar(true))
 
 func build(w: Node3D = null) -> void:
-	world = w; Strecke.netz()
-	for k: String in TEILE: var n: Node = get(k); if n and n.has_method("build"): n.build(w)
+	const ZL := preload("res://scripts/core/zeitlinie.gd"); world = w; ZL.notiz("jobs Strecken"); Strecke.netz(); await ZL.atmen(self)
+	for k: String in TEILE:
+		var n: Node = get(k); if n and n.has_method("build"): ZL.notiz("jobs " + k); n.build(w); await ZL.atmen(self)          # in Pruefstaenden wartet hier nichts
 	_pruefe_stand()
 
 ## Unser Teil des Spielstands (immer JSON-sauber: nur Zahlen, Texte, Listen, Woerterbuecher)

@@ -90,5 +90,6 @@ func biegen(b: Node3D, w: float) -> void:
 	for h: Array in _hat:
 		var mi: Variant = h[3]; if not is_instance_valid(mi) or not _weich(str(h[2])): continue
 		var d := clampf(_bieg - float(h[0]), 0.0, 0.6); var e: Node3D = (mi as Node3D).get_parent(); if e == null: continue
-		if d <= 0.0: if mi.transform != h[4]: mi.transform = h[4]
+		if d <= 0.0:
+			if mi.transform != h[4]: mi.transform = h[4]
 		else: var zu := e.global_transform.affine_inverse() * b.global_transform; mi.transform = zu * Transform3D(Basis(), _nabe) * Transform3D(Basis(Vector3.RIGHT, -d), Vector3.ZERO) * Transform3D(Basis(), -_nabe) * zu.affine_inverse() * h[4]

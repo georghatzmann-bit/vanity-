@@ -25,13 +25,14 @@ var _jetzt := 0.0; var _luecke := 0.0; var _lag := false; var _frisch := 1.5; va
 
 func setup(id_: int, nm: String, f: Color, c: Dictionary) -> void:
 	id = id_; name_ = nm; farbe = f; cfg = c; process_mode = Node.PROCESS_MODE_ALWAYS; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; visible = false; w.boden = _boden
-	_schild = Label3D.new(); _schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _schild.fixed_size = true; _schild.pixel_size = .00072; _schild.font_size = 52; _schild.outline_size = 18; _schild.outline_modulate = Color(.04, .05, .07, .85); _schild.no_depth_test = false; _schild.render_priority = 5; _schild.outline_render_priority = 4
-	if ResourceLoader.exists("res://scripts/ui/stil.gd") and DisplayServer.get_name() != "headless": _schild.font = (load("res://scripts/ui/stil.gd") as GDScript).kopf()
+	_schild = Label3D.new(); _schild.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _schild.fixed_size = true; _schild.pixel_size = .00072; _schild.font_size = 56; _schild.outline_size = 12; _schild.outline_modulate = Color(.047, .043, .031, .85); _schild.line_spacing = -6.0; _schild.no_depth_test = false; _schild.render_priority = 5; _schild.outline_render_priority = 4
+	if ResourceLoader.exists("res://scripts/ui/stil.gd") and DisplayServer.get_name() != "headless": _schild.font = (load("res://scripts/ui/stil.gd") as GDScript).liste()
 	add_child(_schild); _schild.top_level = true; _beschrifte()
 func _beschrifte() -> void:
-	_schild.text = ("FÄNGER\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else ""); _schild.modulate = Color(.72, .75, .8) if fehlt else (Color("#ff5a55") if _rolle == "faenger" else farbe.lerp(Color.WHITE, .5))
+	_schild.text = ("Fänger\n" if _rolle == "faenger" else "") + name_ + ("\ngleich wieder da" if fehlt else "\nPanne" if _panne else ""); _schild.modulate = Color("#c0bcae") if fehlt else (Color("#ff5a41") if _rolle == "faenger" else farbe.lerp(Color("#f6f3ea"), .6))
 func zeige_rolle(r: String) -> void: if r != _rolle: _rolle = r; _beschrifte()
 func wartet(an: bool) -> void: if an != fehlt: fehlt = an; _beschrifte()
+var _panne := false                                    ## liegt mit einer Panne: steht unter dem Namen
 func ort() -> Vector3: return fuss.ort if fuss and fuss.an else st.transform.origin
 func hinter() -> float: return (_uhr() - w.versatz - w.t) if is_finite(w.t) and is_finite(w.versatz) else 0.0
 func _uhr() -> float: return probe_ms if probe_ms >= 0.0 else Time.get_ticks_usec() * .001
@@ -125,7 +126,7 @@ func _zeige(dt: float) -> void:
 	n.apply_remote(st); n.set("_net_v", Vector3.ZERO); n.global_transform = st.transform          # das Tempo steckt schon in der Stelle, sonst zittert es
 	if _stufe == 3: return
 	if fuss: fuss.bild(dt)
-	var l := letzt
+	var l := letzt; if bool(l.get("panne", false)) != _panne: _panne = not _panne; _beschrifte()
 	if not st.crashed: _tv.append(st.velocity); if _tv.size() > 18: _tv.pop_front()                    # das Tempo kurz vor einem Sturz
 	if st.crashed != _lag:                                                                              # Sturz: der Fahrer fliegt auch hier herunter
 		_lag = st.crashed; var f: Variant = n.get("rider"); if is_instance_valid(f) and (not (fuss and fuss.an) or fuss._liegt) and f.has_method("ragdoll"): _sturz(f)
@@ -139,6 +140,6 @@ func _zeige(dt: float) -> void:
 		var war := _teile; _teile = ab; if war != "" and ab.count("true") < war.count("true"): _modell(); _teile = ab
 		for z: Array in [[l.schild_weg, "kennzeichen"], [l.spiegel_weg, "spiegel"], [l.blinker_weg, "blinker"]]: if z[0]: n.visual.zeige(z[1], "ohne")
 	_rauch_t -= dt
-	if float(l.rauch) > .08 and _rauch_t <= 0.0 and e < 110.0 and st.engine_on:                          # kaputter Motor qualmt sichtbar
+	if float(l.rauch) > .08 and _rauch_t <= 0.0 and e < 110.0 and (st.engine_on or _panne):                          # kaputter Motor qualmt sichtbar
 		_rauch_t = lerpf(.16, .045, l.rauch); var fx: Variant = Game.world.sys.get("fx") if Game.world and Game.world.get("sys") is Dictionary else null
 		if is_instance_valid(fx) and fx.has_method("rauch"): var m: Node3D = n.visual.marker("fx_exhaust") if n.get("visual") and n.visual.has_method("marker") else null; var g := lerpf(.62, .30, l.rauch); fx.rauch(m.global_position if m else o + Vector3.UP * .35, st.velocity * .25 + st.transform.basis.z * 1.1 + Vector3.UP * .35, .16 + .22 * float(l.rauch), Color(g, g, g * 1.04, .22 + .34 * float(l.rauch)), 1.7, 3.4)

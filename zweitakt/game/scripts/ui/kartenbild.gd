@@ -1,9 +1,9 @@
 extends RefCounted
 ## Zeichendaten fuer Minikarte, grosse Karte und Ladeschirm: Gelaende-Textur, Flaechen, Haeuser und Strassen als fertige 2D-Netze (einmal gebaut, danach nur noch Transform).
 ## Koordinaten wie im Spiel: x = Ost, y = Sued (Meter). vorbereiten() baut im Hintergrund, holen() liefert die Netze (wartet, wenn noetig).
-const FLAECHE := {F = Color("#17241f"), A = Color("#1b1f20"), M = Color("#1a2420"), O = Color("#1b2634"), P = Color("#232832"), W = Color("#1d3a57"), Y = Color("#26302b"), J = Color("#2a2226"), C = Color("#1c2923"), S = Color("#1d3329")}
+const FLAECHE := {F = Color("#2f4236"), A = Color("#3a3f36"), M = Color("#434f3a"), O = Color("#4c5939"), P = Color("#4d4f4d"), W = Color("#3f6a80"), Y = Color("#4d4f4d"), J = Color("#4f4c42"), C = Color("#45543e"), S = Color("#48634a")}
 ## Farbe je Strassenklasse; alpha < .7 = Nebenweg (verschwindet, wenn man weit herauszoomt)
-const STRASSE := {motorway = Color("#7f92b5"), motorway_link = Color("#7083a6"), secondary = Color("#c9d0de"), tertiary = Color("#c9d0de"), residential = Color("#8b94a6"), living_street = Color("#8b94a6"), busway = Color("#717a8b"), service = Color("#596173", .6), track = Color("#565748", .6), footway = Color("#474f5e", .5), path = Color("#474c4a", .5), steps = Color("#5a6373", .5)}
+const STRASSE := {motorway = Color("#f5f3ec"), motorway_link = Color("#d9d6cb"), secondary = Color("#f5f3ec"), tertiary = Color("#f5f3ec"), residential = Color("#c9c6ba"), living_street = Color("#c9c6ba"), busway = Color("#9d9b90"), service = Color("#8d8b80", .6), track = Color("#6f7361", .6), footway = Color("#76766b", .5), path = Color("#6f7361", .5), steps = Color("#76766b", .5)}
 const RANG := ["steps", "path", "footway", "track", "service", "busway", "living_street", "residential", "tertiary", "secondary", "motorway_link", "motorway"]
 static var _hoehe: ImageTexture
 static var _netze := {}
@@ -31,8 +31,8 @@ static func _bauen() -> void:
 	for a: Array in fl: _vieleck(f, a[1], FLAECHE.get(str(a[0]).left(1), FLAECHE.M))
 	n.flaechen = _felder(f); f = [PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
 	for g: Dictionary in Geo.buildings:
-		var fk := int(g.get("f", 0)); var c := Color("#39404d"); if g.get("poi", null) and str(g.poi) != "": c = Color("#4d5667")
-		elif fk in [2463, 2723, 2721]: c = Color("#2c323c")
+		var fk := int(g.get("f", 0)); var c := Color("#5f5f57"); if g.get("poi", null) and str(g.poi) != "": c = Color("#8a8779")
+		elif fk in [2463, 2723, 2721]: c = Color("#54544c")
 		_vieleck(f, g.p, c)
 	n.haeuser = _felder(f)
 	var v := PackedVector3Array(); var uv := PackedVector2Array(); var co := PackedColorArray(); var cu := PackedFloat32Array(); var ix := PackedInt32Array(); var r: Array = range(Geo.map.roads.size()); r.sort_custom(func(a: int, b: int) -> bool: return RANG.find(Geo.map.roads[a].k) < RANG.find(Geo.map.roads[b].k))
@@ -60,7 +60,7 @@ static func _vieleck(f: Array, pts: Array, c: Color) -> void:
 static func ebenen(eltern: Node2D, mit_grund := true, mindest := .9) -> Array[ShaderMaterial]:
 	var n := holen(); var o: Array[ShaderMaterial] = []
 	if mit_grund: var g := Polygon2D.new(); g.polygon = PackedVector2Array([Vector2(-1536, -2048), Vector2(1536, -2048), Vector2(1536, 2048), Vector2(-1536, 2048)]); g.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); g.texture = _weiss(); g.material = grund_material(); eltern.add_child(g)
-	for q: Array in [["flaechen", null, .72 if mit_grund else 1.0], ["haeuser", null, 1.0], ["strassen", strassen_material(1.6, Color("#0b0d11"), mindest), 1.0], ["strassen", strassen_material(0.0, Color(0, 0, 0, 0), mindest), 1.0]]:
+	for q: Array in [["flaechen", null, .72 if mit_grund else 1.0], ["haeuser", null, 1.0], ["strassen", strassen_material(1.6, Color("#1d2420"), mindest), 1.0], ["strassen", strassen_material(0.0, Color(0, 0, 0, 0), mindest), 1.0]]:
 		var m := MeshInstance2D.new(); m.mesh = n[q[0]]; m.modulate.a = q[2]; m.name = q[0]; if q[1]: m.material = q[1]; o.append(q[1])
 		eltern.add_child(m)
 	return o

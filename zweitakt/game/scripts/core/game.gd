@@ -17,7 +17,7 @@ func f_belegt() -> bool: return fuss != null and is_instance_valid(fuss) and fus
 var world: Node3D = null
 var camera: Camera3D = null
 var in_menu := true: set = _menue_wechsel
-const FASSUNG := 5                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
+const FASSUNG := 6                         ## Stand der Einstellungsdatei; aeltere ziehen in _einstellungen() um
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -30,7 +30,7 @@ func _enter_tree() -> void:
 
 func default_settings() -> Dictionary:
 	return {preset = "hoch", stufe_auto = false, vsync = true, fov = 72.0, render_scale = 1.0, fullscreen = true, camera = "verfolger", assist = .6, shake = .25, motion_blur = true, name = "Fahrer", metric = true, keys = {}, traffic = .7,
-		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "locker", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
+		fassung = FASSUNG, vol_master = .9, vol_music = .45, vol_engine = .9, vol_umgebung = .9, vol_fx = .9, vol_stimmen = .8, vol_ui = .8, stumm = {}, radio = 0, polizei = "normal", verschleiss = "normal", pannen = true, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt",
 		auto_shift = true, lenkung = "normal", wheelie_gas = true, wheelie_selbst = false, kupplung_echt = false, stuntkamera = false, ruhiger_horizont = false, kamera_ansichten = ["verfolger", "nah", "tief", "seite", "lenker", "helm", "kino"],
 		kamera_abstand = "normal", kamera_mitlegen = .5, kamera_empf = 1.0, kamera_fassung = 1, gelernt = []}                    ## gelernt: Tasten, die das Spiel schon erklaert hat (ui/tipps.gd)
 
@@ -114,6 +114,7 @@ func _einstellungen() -> Dictionary:
 		var h: float = float(d.assist) if _zahl(d.get("assist")) else n.assist; d.assist = .6 if h > .35 else .1; d.hilfe_gefragt = false
 	if alt < 4 and d.get("polizei") == "locker": d.polizei = n.polizei                             # Locker war die Vorgabe bis 0.2.0. Wer sie wieder will, stellt sie in den Einstellungen ein
 	if alt < 5 and _zahl(d.get("traffic")): d.traffic = minf(float(d.traffic), n.traffic)        # 0.2.2: viel weniger Autos. Wer "Viel" oder die Vorgabe hatte, bekommt einmal die neue Vorgabe, wer weniger wollte, behaelt es
+	if alt < 6: d.verschleiss = {"aus": "locker", "realistisch": "realistisch"}.get(d.get("verschleiss"), n.verschleiss); d.pannen = true      # 0.2.2: "Nie" gibt es allein nicht mehr, "Selten" war die Vorgabe und heisst jetzt Normal
 	d.fassung = FASSUNG
 	for k: String in n: if not d.has(k) or not _passt(d[k], n[k]): d[k] = n[k]
 	return d
@@ -128,13 +129,13 @@ func _umzug_welt() -> void:
 ##   allein                      die eigenen Einstellungen
 ##   Gastgeber einer Runde       runden_regeln, die er selbst aendern darf (runde_eigen). Seine eigenen Einstellungen bleiben unberuehrt.
 ##   Gast in einer Runde         runden_regeln (Werte des Gastgebers). Was darin fehlt, gilt wie die Vorgabe des Spiels.
-## Namen: polizei aus|locker|normal|hart · verschleiss aus|locker|realistisch · pannen bool · traffic 0..1 · tageszeit laeuft|morgen|mittag|abend|nacht ·
+## Namen: polizei aus|locker|normal|hart · verschleiss aus (nur als Regel einer Online-Runde)|locker|normal|realistisch · pannen bool (nur fuer Pruefstaende) · traffic 0..1 · tageszeit laeuft|morgen|mittag|abend|nacht ·
 ##   zeitraffer Spielsekunden je Sekunde (0 = steht; folgt aus tageszeit) · wetter wechselt|klar|wolkig|regen|nebel|gewitter · assist_max 0..1 (so viel Hilfe ist hoechstens erlaubt) · assist = eigene Hilfe, gedeckelt
 ##   nur in Runden: tuning alles|serie · nitro bool (Nitro, Rakete, Duese) · stoss bool (Mitspieler stossen zusammen); setzt net/net.gd durch
 ## Lobby: beim Gastgeber setze_runde(regeln, true), beim Gast setze_runde(regeln), beim Verlassen setze_runde({}). Uhr und Wetter von vorher kommen dann zurueck. Signal regeln_neu meldet jede Aenderung.
 signal regeln_neu
-const REGELN := {polizei = "normal", verschleiss = "locker", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
-const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
+const REGELN := {polizei = "normal", verschleiss = "normal", pannen = true, traffic = .7, tageszeit = "laeuft", zeitraffer = 30.0, wetter = "wechselt", assist_max = 1.0, tuning = "alles", nitro = true, stoss = true}
+const WERTE := {polizei = ["aus", "locker", "normal", "hart"], verschleiss = ["aus", "locker", "normal", "realistisch"], tageszeit = ["laeuft", "morgen", "mittag", "abend", "nacht"], wetter = ["wechselt", "klar", "wolkig", "regen", "nebel", "gewitter"], tuning = ["alles", "serie"]}
 const UHRZEIT := {morgen = 7.6, mittag = 13.0, abend = 19.4, nacht = 23.0}          ## feste Tageszeiten
 var runden_regeln := {}                    ## leer = eigene Regeln. Nur ueber setze_runde() fuellen
 var runde_eigen := false                   ## true = eigene Runde: runden_regeln gelten, aber ich darf sie aendern
@@ -146,6 +147,7 @@ func regel(n: String) -> Variant:
 	var q := settings if runden_regeln.is_empty() else runden_regeln; var v: Variant = q.get(n, REGELN.get(n))
 	if REGELN.has(n) and (not _passt(v, REGELN[n]) or WERTE.has(n) and not v in WERTE[n]): v = REGELN[n]
 	match n:
+		"verschleiss": return "locker" if v == "aus" and runden_regeln.is_empty() else v                      # allein geht immer etwas kaputt, "Aus" kann nur der Ersteller einer Online-Runde waehlen
 		"zeitraffer": return 0.0 if regel("tageszeit") != "laeuft" else clampf(float(v), 0.0, 600.0)
 		"traffic", "assist_max": return clampf(float(v), 0.0, 1.0)
 		"pannen": return bool(v) and regel("verschleiss") != "aus"

@@ -24,6 +24,8 @@ const SCHLAFF := {rumpf = 9.0, hals = 2.6, schulter = 2.6, ellbogen = 1.5, hueft
 const STOSSEN := [[4, 0], [4, 1], [4, 2], [4, 7], [4, 9], [4, 6], [6, 0], [6, 1], [6, 2], [6, 7], [6, 9], [7, 9], [8, 10], [8, 9], [10, 7], [11, 12], [11, 10], [12, 8]]
 var r: Node3D; var koerper: Array[RigidBody3D] = []; var gelenke: Array[Generic6DOFJoint3D] = []; var art := ""; var ziel := Vector3.INF; var ziel_v := Vector3.ZERO; var moped: RigidBody3D
 var alter := 0.0; var spannung := .5; var getroffen := false; var aufprall := 0.0                  ## aufprall: Tempo des ersten Aufschlags am Boden (m/s), 0 = noch in der Luft
+const GLEITEN := {rutscher = 6.0, umgekippt = 5.0, ueberschlag = 4.0, stolpern = 3.0}          ## 1/s: so schnell hoert das Ueberrollen beim Rutschen auf (uebrige Arten 1.2: sie ueberschlagen sich)
+var _falt_t := 0.0; var _blech := false; var _kopfstand := false; var _haengt := false; var _haeng_t := 0.0; var _weg := Vector3.ZERO; var _vorn := Vector3.ZERO
 signal schlag(ort: Vector3, wucht: float)
 var _ja: Array[Quaternion] = []; var _jb: Array[Quaternion] = []; var _rel0: Array[Quaternion] = []          ## Gelenkachsen im Eltern- und im Kindkoerper; Anfangshaltung
 var _am_moped: Array[RigidBody3D] = []          ## Glieder, die sich noch nicht vom Moped geloest haben (er sitzt ja mitten drin): so lange kein Zusammenstoss mit ihm
@@ -43,7 +45,7 @@ func los(rider: Node3D, tempo: Vector3, plan := {}) -> void:
 	c /= m; var w: Vector3 = plan.get("w", (Vector3.UP.cross(tempo) * .10).limit_length(2.5) + Vector3(randf_range(-.8, .8), randf_range(-.8, .8), randf_range(-.8, .8))); w = w.limit_length(11.0)
 	for k in koerper: k.linear_velocity = tempo + w.cross(k.global_position - c); k.angular_velocity = w; k.reset_physics_interpolation(); _p_alt.append(k.global_position)
 	for i in 13: _rel0.append(Quaternion.IDENTITY if i == 0 else koerper[GLIEDER[i][4]].global_basis.get_rotation_quaternion().inverse() * koerper[i].global_basis.get_rotation_quaternion())
-	_weiten(); _ist = _rel0.duplicate(); _v_alt = koerper[1].linear_velocity; _v0 = tempo.length(); _y0 = c.y; _phase = randf() * TAU; _sq = PhysicsRayQueryParameters3D.new(); _sq.collision_mask = 3; _sq.hit_from_inside = false; _frei_machen()
+	_weiten(); _ist = _rel0.duplicate(); _v_alt = koerper[1].linear_velocity; _v0 = tempo.length(); _vorn = plan.get("vor", tempo); _y0 = c.y; _phase = randf() * TAU; _sq = PhysicsRayQueryParameters3D.new(); _sq.collision_mask = 3; _sq.hit_from_inside = false; _frei_machen()
 	if moped: for k in koerper: k.add_collision_exception_with(moped); _am_moped.append(k)
 
 # ================================================================ Bau
@@ -141,6 +143,8 @@ static func _misch(a: Array[Quaternion], b: Array[Quaternion], k: float) -> Arra
 func liegt() -> bool: return _still > .25
 ## Liegt er eher auf dem Bauch?
 func bauch() -> bool: return koerper[1].global_basis.z.y > 0.0
+## Wie heftig? Tempo beim Abwurf (m/s)
+func wucht() -> float: return maxf(_v0, _vorn.length())
 func tempo() -> Vector3: return koerper[0].linear_velocity.lerp(koerper[1].linear_velocity, .6)
 func _physics_process(dt: float) -> void:
 	if koerper.size() < 13 or not is_instance_valid(koerper[0]): return
@@ -157,8 +161,12 @@ func _physics_process(dt: float) -> void:
 	if kontakt and sp > 2.5: _reib_t -= dt; if _reib_t <= 0.0: _reib_t = randf_range(.16, .34); _klang("kleidung", clampf(sp - 14.0, -11.0, -1.0))          # Jacke auf Asphalt
 	if kontakt and not getroffen: getroffen = true; aufprall = maxf(stoss, .1)
 	_still = _still + dt if sp < .32 and dreh < .9 and kontakt else 0.0
-	var gf := lerpf(REIB_GLIED, .36, smoothstep(5.0, 16.0, sp)); if absf(gf - _glatt.friction) > .04: _glatt.friction = gf          # schnell: Stoff und Leder gleiten, sonst wirbelt der Asphalt Haende und Fuesse herum
-	if _ruhig: if _still <= 0.0: _ruhig = false
+	if kontakt and sp > 1.5 and not _ruhig: var br_ := exp(-dt * (float(GLEITEN.get(art, 1.2)) * smoothstep(1.5, 4.0, sp))); for i: int in SCHWER: var k := koerper[i]; var aw := k.angular_velocity; k.angular_velocity = Vector3(aw.x * br_, aw.y, aw.z * br_)          # Arme und Beine ausgestellt: er rutscht, statt wie ein Fass zu rollen
+	if _blech != (art == "auto" and alter < .7): _blech = not _blech; koerper[0].physics_material_override.friction = .22 if _blech else REIB          # ueber Blech und Glas rutscht man
+	_haengen(dt, sp, v)
+	var gf := lerpf(REIB_GLIED, .36, smoothstep(5.0, 16.0, sp)); if absf(gf - _glatt.friction) > .04 and not _haengt: _glatt.friction = gf          # schnell: Stoff und Leder gleiten, sonst wirbelt der Asphalt Haende und Fuesse herum
+	if _ruhig:
+		if _still <= 0.0: _wecken()
 	else:
 		var h: Dictionary = _posen[r.kind]; var soll: Array[Quaternion]; var s := .3; var hand := 0.0
 		_boden_nah(be.global_position, v)
@@ -167,9 +175,12 @@ func _physics_process(dt: float) -> void:
 			for q: Array in [[7, 0.0], [9, PI]]: var p := _phase + _takt * TAU * 1.5 + float(q[1]); tritt[q[0]] = tritt[q[0]] * Quaternion(Vector3.RIGHT, sin(p) * .42); tritt[int(q[0]) + 1] = tritt[int(q[0]) + 1] * Quaternion(Vector3.RIGHT, sin(p + 1.2) * .40)
 			for q: Array in [[3, 0.0], [5, PI]]: tritt[q[0]] = Quaternion(Vector3.RIGHT, sin(_phase + _takt * TAU * 1.2 + float(q[1])) * .35) * tritt[q[0]]
 			soll = _misch(tritt, h.schutz, 1.0 - smoothstep(.14, .42, _tg)); s = .42; hand = 1.0 - smoothstep(.03, .14, alter) if not getroffen else 0.0
+		elif _kopfstand: soll = h.klein; s = .05
+		elif _haengt: soll = _misch(h.locker, h.klein, .55); s = .22          # laesst sich herunterrutschen
 		elif dreh > 3.2 and sp > 1.0: soll = _misch(h.schutz, h.klein, smoothstep(3.5, 8.0, dreh)); s = .30
 		elif sp > 1.1: var auf := br.global_basis.z.y; soll = _misch(h.ruecken, h.bauch, smoothstep(-.35, .35, auf)); s = lerpf(.10, .24, smoothstep(1.0, 5.0, sp))
-		else: soll = h.locker; s = .04
+		else:                                                                     # liegt gleich. Klappmesser (Gesicht an den Schienbeinen) haelt keiner aus: er streckt sich noch einmal und faellt um
+			soll = h.locker; s = .04; var falt := maxf(_ist[7].angle_to(soll[7]), _ist[9].angle_to(soll[9])); if falt > .95 and _falt_t < 1.1: _falt_t += dt; _still = 0.0; s = lerpf(.10, .55, smoothstep(.95, 1.4, falt)); spannung = maxf(spannung, s * .7)
 		if hand > 0.0: soll = _misch(soll, _rel0, hand)                          # die Haende lassen erst los
 		spannung = move_toward(spannung, s, dt * (.9 if s > spannung else .55)); _muskeln(soll, spannung)
 		if _still > .45: _ausruhen()
@@ -188,6 +199,27 @@ func _ausruhen() -> void:
 	for n in range(1, 13):
 		var j := gelenke[n - 1]; for x: String in ["x", "y", "z"]: j.set("angular_motor_%s/target_velocity" % x, 0.0); j.set("angular_motor_%s/force_limit" % x, float(SCHLAFF[GLIEDER[n][5]]) * 1.5)
 	for k in koerper: k.angular_damp = 3.0; k.linear_damp = 1.0
+## Liegt das Becken vor dem Auto (true: er rutscht zurueck) oder schon drauf und drueber (weiter nach vorn hinunter)?
+func _vor_ihm(o: Vector3) -> bool:
+	var p := koerper[0].global_position; _sq.from = p; _sq.to = p + Vector3.DOWN * .7; _sq.collision_mask = 8; var t := get_world_3d().direct_space_state.intersect_ray(_sq); _sq.collision_mask = 3; return t.is_empty() and o != Vector3.ZERO
+## Er haengt ueber einer Motorhaube, einem Dach oder dem Moped: Die Knie geben nach, er rutscht herunter. Aufgestanden wird erst vom Boden
+func _haengen(dt: float, sp: float, _v: Vector3) -> void:
+	if art == "" or not getroffen: return
+	# steht er auf dem Kopf, traegt ihn der Hals nicht: Das Becken kippt in Fahrtrichtung weiter, aus dem Kopfstand wird eine Rolle
+	_kopfstand = _luft < .1 and sp < 3.5 and koerper[1].global_basis.y.y < -.55 and koerper[0].global_position.y > koerper[2].global_position.y + .35
+	if _kopfstand:
+		var o := Vector3(_v.x, 0, _v.z); o = o.normalized() if o.length() > .8 else Vector3(_vorn.x, 0, _vorn.z).normalized(); spannung = minf(spannung, .06); for i: int in [0, 7, 8, 9, 10]: koerper[i].linear_velocity += o * 11.0 * dt
+	if not _haengt:
+		_haeng_t = _haeng_t + dt if sp < .9 and _hoch > .32 and _luft < .1 else 0.0
+		if _haeng_t < .28: return
+		_haengt = true; _haeng_t = 0.0; _still = 0.0; if _ruhig: _wecken()
+		var pm := koerper[0].physics_material_override; pm.friction = .10; _glatt.friction = .10; var o := Vector3(_vorn.x, 0, _vorn.z); _weg = o.normalized() * (-1.0 if _vor_ihm(o.normalized()) else 1.0) if o.length() > .3 else Vector3(randf() - .5, 0, randf() - .5).normalized()
+	_haeng_t += dt; _still = 0.0
+	if _hoch < .14 or _haeng_t > 3.0: _haengt = false; _haeng_t = -99.0 if _hoch >= .14 else 0.0; koerper[0].physics_material_override.friction = REIB; _glatt.friction = REIB_GLIED; return
+	var schub := _weg * 4.5 * dt * (1.0 if koerper[1].linear_velocity.dot(_weg) < 1.3 else 0.0); for i: int in [0, 1, 7, 9]: koerper[i].linear_velocity += schub
+## Etwas stoesst ihn noch einmal an: Daempfung wie vorher
+func _wecken() -> void:
+	_ruhig = false; for k in koerper: k.angular_damp = .12; k.linear_damp = .02
 var _reib_t := 0.0
 func _klang(n: String, laut: float) -> void:
 	if DisplayServer.get_name() == "headless": return

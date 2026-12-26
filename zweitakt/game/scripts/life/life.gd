@@ -18,30 +18,41 @@ var tiere: Node = null
 var radar: Node = null
 var police: Node = null
 var nur: Array = []                            ## Test: nur diese Teile bauen (leer = alle)
-var bilder := DisplayServer.get_name() != "headless"
-var _welt: Node = null
+var bilder := DisplayServer.get_name() != "headless" or OS.get_cmdline_user_args().has("--wie-bild")          # --wie-bild: Zeitlinie ohne Fenster messen, aber mit allem, was sonst nur mit Bild geladen wird
+const ZL := preload("res://scripts/core/zeitlinie.gd")
+var _welt: Node = null; var _halt: Array = []
 
 func build(world: Node) -> void:
 	_welt = world
-	if not netz.laden(): push_warning("Leben: game/baked/leben fehlt (tools/bake_life.py)"); return
+	ZL.notiz("Strassennetz"); if not netz.laden(): push_warning("Leben: game/baked/leben fehlt (tools/bake_life.py)"); return
 	var sys: Dictionary = world.sys if world and world.get("sys") is Dictionary else {}; netz.boden = sys.get("ground")
-	verkehr = Verkehr.new(); verkehr.name = "Verkehr"; verkehr.boden = netz.boden; verkehr.props = sys.get("props"); verkehr.bilder = bilder; add_child(verkehr); verkehr.setup(netz)
+	ZL.notiz("Verkehr"); verkehr = Verkehr.new(); verkehr.name = "Verkehr"; verkehr.boden = netz.boden; verkehr.props = sys.get("props"); verkehr.bilder = bilder; verkehr.vorrat_spaeter = true
+	if bilder:                                                                 # Vorfahrt, Kreisel und Buslinie ausrechnen: reine Rechnerei, im Hintergrund, solange fasst das Netz niemand an
+		var r := WorkerThreadPool.add_task(verkehr.nz.richten.bind(netz), true, "Verkehrsnetz")
+		while not WorkerThreadPool.is_task_completed(r): await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(r); verkehr.gerichtet = true
+	add_child(verkehr); verkehr.setup(netz)
+	if bilder:                                                                 # Modelle im Hintergrund einlesen, dann Art fuer Art aufstellen
+		_halt = await ZL.hole(self, Verkehr.VORRAT.keys().map(func(a: String) -> String: return Verkehr.Kat.ORT + a + ".glb") + ["polizei/streife", "polizei/teile", "mopeds/beta", "mopeds/teile"].map(func(a: String) -> String: return "res://assets/models/" + a + ".glb"))
+		for a: String in Verkehr.VORRAT: verkehr.vorrat(a); await ZL.atmen(self)
 	Events.time_changed.connect(_zeit); Events.weather_changed.connect(_wetter); Events.graphics_changed.connect(_grafik)
 	for t: Array in [["parkend", "parkend.gd"], ["passanten", "passanten.gd"], ["tiere", "tiere.gd"], ["radar", "radar.gd"]]:
 		var pf: String = "res://scripts/life/" + str(t[1])
 		if not nur.is_empty() and not t[0] in nur or not ResourceLoader.exists(pf): continue
-		var n: Node = load(pf).new(); n.name = str(t[0]).capitalize(); set(t[0], n); add_child(n); await n.setup(self)
+		ZL.notiz("Leben " + str(t[0])); var n: Node = load(pf).new(); n.name = str(t[0]).capitalize(); set(t[0], n); add_child(n); await n.setup(self)
 		if is_inside_tree(): await get_tree().process_frame
-	if parkend: _strasse_raeumen()
+	ZL.notiz("Leben raeumen und Polizei"); if parkend: await _strasse_raeumen()
+	await ZL.atmen(self); ZL.notiz("Polizei")
 	if ResourceLoader.exists("res://scripts/life/police.gd") and (nur.is_empty() or "police" in nur):
 		var s: Script = load("res://scripts/life/police.gd")
-		if s and s.can_instantiate(): police = s.new(); add_child(police); police.build(world); verkehr.streife = police
+		if s and s.can_instantiate(): police = s.new(); add_child(police); await police.build(world); verkehr.streife = police; await ZL.atmen(self)
 	verkehr.dichte = float(Game.regel("traffic")) * Startklar.verkehr; _zeit(verkehr.stunde)
 
 ## Parkende Autos, die in eine befahrene Spur ragen, kommen weg (die Stellen stammen aus dem Luftbild, manche liegen auf der Fahrbahn)
 var geraeumt := 0
 func _strasse_raeumen() -> void:
 	for i in parkend.n:
+		if i % 8 == 0: await ZL.atmen(self)
 		var o: Vector3 = parkend.ort[i]; var p := Vector2(o.x, o.z); var f: Dictionary = parkend.Kat.info(parkend.ARTEN[parkend.typ[i]])
 		if f.is_empty(): continue
 		var h := Vector2(-sin(parkend.gier[i]), -cos(parkend.gier[i])); var re := Vector2(-h.y, h.x); var bu := float(f.bug); var he := float(f.heck); var br := float(f.B) * .5; var u := netz.umkreis(p, 14.0); var teile := {}; var weg_ := false

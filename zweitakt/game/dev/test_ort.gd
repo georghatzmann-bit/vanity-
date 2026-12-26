@@ -11,7 +11,7 @@ const STRECKEN := {
 	markt = [Vector2(-30, 1000), Vector2(-258, 495)],                                      # Brunnenstrasse, Im Doerfle, dann wie oben (nur auf Wunsch)
 	wohnen = [Vector2(413, 604), Vector2(14, 975)] }                                       # Rosenstrasse, Gartenstrasse, Heerstrasse, Grabenstrasse, Moensheimer Strasse
 ## Grenzen seit 0.2.2: Der Fahrer zappelt nicht mehr (10 bis 20 Tasten je 100 m statt 25 bis 67), dafuer laesst er sich bis 0,5 m neben der Spurmitte treiben, wie ein Mensch. Bis 0.2.1 galt: Mittel 0,5 m, hoechstens 1,2 m, Tasten egal.
-## Eine Spur ist 2,5 bis 3 m breit: mit 1,8 m Abweichung bleibt er auf der Fahrbahn. Neu dazu: hoechstens 26 Tasten je 100 m, sonst ist die Lenkung wieder hektisch
+## Eine Spur ist 2,5 bis 3 m breit: mit 1,8 m Abweichung bleibt er auf der Fahrbahn. Seit 26.12. (Lenkung "Masse mit Blick") hoechstens 8 Tasten je 100 m statt 26: man haelt die Taste durch die Kurve, statt zu tippen. Schafft er das nicht mehr, ist die Lenkung wieder hektisch. Dafuer 2,1 m statt 1,8 m in den zwei engsten Ecken (Altstadt), im Mittel ist er jetzt naeher dran als vorher (0,2 bis 0,45 m)
 var arg := {}; var welt: Node3D; var netz: RefCounted; var b: RigidBody3D; var kam: Camera3D; var fehler := 0; var geo: Node; var game: Node
 
 const AUSBAU := preload("res://dev/test_physik.gd").SETS
@@ -19,7 +19,7 @@ func _initialize() -> void: _lauf.call_deferred()
 func _lauf() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); arg[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	game = root.get_node("Game"); geo = root.get_node("Geo"); game.settings = game.default_settings(); game.settings.pannen = false; game.settings.verschleiss = "aus"; game.state = game.new_state()
-	netz = load("res://scripts/life/netz.gd").new(); netz.laden()
+	netz = load("res://scripts/life/netz.gd").new(); netz.laden(); if not arg.has("ohneblick"): load("res://scripts/bike/strassenblick.gd").quelle = netz      # im Spiel holt sich die Lenkung das Netz selbst
 	if arg.has("orte"): _orte(); quit(); return
 	welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings", "landmarks", "props"]); if welt.sys.has("ground"): netz.boden = welt.sys.ground
 	kam = Camera3D.new(); root.add_child(kam); kam.current = true
@@ -85,6 +85,6 @@ func _strecke(n: String, moped: String) -> void:
 		war = b.st.crashed
 		if arg.has("genau") and absf(f.zeit - float(arg.genau)) < 0.5: print("   %.3f %s v%s ab%.2f lean%.0f p%.0f wf[%s ob%d s%.3f n%s N%.0f] wr[%s ob%d s%.3f N%.0f] trifft %s" % [f.zeit, b.global_position, b._v.snappedf(0.1), f.werte[-1], rad_to_deg(b.st.lean), rad_to_deg(b.st.pitch), b.wf.contact, b.wf.ob, b.wf.s, b.wf.cn.snappedf(0.01), b.wf.Nf, b.wr.contact, b.wr.ob, b.wr.s, b.wr.Nf, b.get_colliding_bodies().map(func(q): return str(q.get_path()).right(60))])
 		if arg.has("laut") and int(f.zeit * 60.0) % int(arg.get("je", "30")) == 0: print("   %.2f s  %s  %.0f km/h  neben %.2f m  Lean %.0f  k %d Taste %d gier %.2f soll %.2f ft%.2f rt%.2f %s wh%d" % [f.zeit, b.global_position.round(), b._v.length() * 3.6, f.werte[-1], rad_to_deg(b.st.lean), f.k, f._lenk, -b._w.y, b._rz, b._front_t, b._rear_t, b.st.surface_r, b._wh])
-	var ok := f.fertig and stuerze == 0 and f.mittel() <= 0.65 and f.groesste <= (1.8 if teil.size() < 2 and teil[0] not in ["eride", "ninja", "jet"] else 2.7) and f.anschlaege / f.weg * 100.0 <= 26.0 and f.weg >= 600.0; if not ok: fehler += 1
+	var ok := f.fertig and stuerze == 0 and f.mittel() <= 0.65 and f.groesste <= (2.1 if teil.size() < 2 and teil[0] not in ["eride", "ninja", "jet"] else 2.7) and f.anschlaege / f.weg * 100.0 <= 8.0 and f.weg >= 600.0; if not ok: fehler += 1
 	var gut := 0; for w in f.werte: if absf(w) < 0.5: gut += 1
 	print("  %s %s, %s: %.0f m in %.0f s (%.0f km/h), neben der Spur im Mittel %.2f m, hoechstens %.2f m bei %s, %d %% unter 0,5 m, %.1f Lenk-Tasten je 100 m, Stuerze %d %s" % ["OK    " if ok else "FEHLER", n, moped, f.weg, f.zeit, f.weg / f.zeit * 3.6, f.mittel(), f.groesste, f.wo.round(), gut * 100 / maxi(f.werte.size(), 1), f.anschlaege / f.weg * 100.0, stuerze, " | ".join(PackedStringArray(spur))])

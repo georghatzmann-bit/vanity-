@@ -56,7 +56,8 @@ func update_state(st: Variant, dt: float) -> void:
 		for ri in _rohr.size():
 			var m := _rohr[ri]; var p := m.global_position; var a := _weg("r%d" % ri, p); var aus := _raus(m, hin); var n := _n("r%d" % ri, rate / _rohr.size(), dt)
 			for i in n: var k := (i + _r.randf()) / n; var c := farbe.lerp(Color(.80, .82, .84), .35 * u + _r.randf() * .2); c.a = clampf(d * _r.randf_range(.6, 1.25) * (1.0 - .22 * clampf(sp / 22.0, 0.0, 1.0)), .03, .78); fx.rauch(a.lerp(p, k) + aus * .02, v * .22 + aus * (1.6 + 6.5 * u) + _streu(.22), _r.randf_range(.10, .17) * (1.0 + .5 * clampf(sp / 16.0, 0.0, 1.0)), c, _r.randf_range(1.0, 2.3) * (1.0 + .5 * d), 5.0 + 3.0 * minf(_puff, 1.0), x.origin.y)
-		if ich and bike.get("klemmer") != null and float(bike.klemmer) > .2: for i in _n("kl", 14.0, dt): fx.rauch(x * Vector3(_r.randf_range(-.1, .1), .45, -.12), v * .6 + Vector3.UP * .7 + _streu(.15), .09, Color(.86, .87, .88, .34), 1.7, 5.0)
+		var dampf := 0.0; if ich and bike.get("waerme") != null and not bike.motor.elektro: dampf = 14.0 if float(bike.klemmer) > .2 else smoothstep(.89, 1.0, float(bike.hitze)) * 7.0      # heiss: duenne Fahne am Zylinder, geklemmt: er qualmt
+		if dampf > .5: for i in _n("kl", dampf, dt): fx.rauch(x * Vector3(_r.randf_range(-.1, .1), .45, -.12), v * .6 + Vector3.UP * .7 + _streu(.15), .09, Color(.86, .87, .88, .34), 1.7, 5.0)
 	# --- Turbo-Ventil: ein kurzer weisser Stoss seitlich aus dem Motor
 	var abl: float = float(bike.get("abblasen")) if bike.get("abblasen") != null else 0.0
 	if abl > .35 and _abl < .2: for i in 7: fx.rauch(x * Vector3(-.16, .46, -.06) + _streu(.02), v * .8 - x.basis.x * (2.6 + 2.0 * abl) + _streu(.35) + Vector3.UP * .3, .035, Color(.93, .95, .98, .30 * abl), _r.randf_range(.35, .7), 7.0, x.origin.y)

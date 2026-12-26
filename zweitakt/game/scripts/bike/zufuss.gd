@@ -37,7 +37,7 @@ var kontrolle := ""                                        ## Kontrolle auf dem 
 var gier := 0.0; var tempo := 0.0
 var _form: CollisionShape3D; var _kaps := CapsuleShape3D.new(); var _pq := PhysicsShapeQueryParameters3D.new(); var _aq := PhysicsShapeQueryParameters3D.new(); var _rq := PhysicsRayQueryParameters3D.new()
 var _t := 0.0; var _steh := Transform3D(); var _ziel := Transform3D(); var _von := Transform3D(); var _neig := 0.0; var _neig_k := 1.0; var _weg: Array[Vector3] = []; var _ab_platz := Vector3.ZERO
-var _vom_moped := false; var _lieg_t := 0.0; var _mlieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
+var _vom_moped := false; var _wucht := 0.0; var _lieg_t := 0.0; var _mlieg_t := 0.0; var _ruhig := 0.0; var _steif := 0.0; var _luft := 0.0; var _fall := 0.0; var _y := 0.0; var _licht := true; var _pr := 0.0; var _still := 0.0; var _gesucht := 0; var _merk := 0.0; var _eigenes_ziel := false; var _selbst := false
 var _krumen: Array[Vector3] = []; var _fest_t := 0.0; var _fest_o := Vector3.ZERO; var _fest_r: Array[float] = []; var _fest_n := 0; var _fest_h := 0.0; var _schild := {}; var _alt := Vector3.ZERO; var _echt := 0.0; var _ruhe_t := 0.0; var _anstoss := 0.0
 static var _winkel := {}; const Sfx := preload("res://scripts/audio/sfx.gd")
 
@@ -398,10 +398,14 @@ func _hin(dt: float) -> void:
 	if e.length() < (.10 if _weg.size() == 1 else .32): _weg.pop_front()
 	if _weg.is_empty() or _t > 3.2: _weg.clear(); zustand = Z.AUFRICHTEN; _t = 0.0; _von = b.global_transform; _alt = global_position; _form.set_deferred("disabled", true); velocity = Vector3.ZERO; return
 	_bewege(dt, e.normalized() * clampf(e.length() * 3.0, .4, 1.0), 2.4)
+var _biegt := 0.0
 func _aufrichten(dt: float) -> void:
+	var bi: float = b.verschleiss.krumm() if moped_liegt and is_instance_valid(b.verschleiss) else 0.0; if _t <= 0.0: _biegt = .75 if bi > .15 else 0.0
 	_t += dt; var da := .95 if moped_liegt else .38; var k := smoothstep(0.0, 1.0, _t / da); var s := _ziel * SEITEN[0]; s.y = _boden(s, 1.0); global_position = global_position.lerp(s, 1.0 - exp(-dt * 11.0)); tempo = 0.0; _echt = _echt * exp(-dt * 12.0)
 	var g := _ziel.basis.get_euler().y - .55; gier = lerp_angle(gier, g, 1.0 - exp(-dt * 11.0)); gang.hand = smoothstep(0.0, .5, _t / da) * (1.0 - smoothstep(.72, 1.0, _t / da)); gang.hocke = sin(PI * clampf(_t / da, 0.0, 1.0)) * .85 if moped_liegt else 0.0
 	_setze_moped(_von.interpolate_with(_ziel, k)); if _t < da: return
+	if _biegt > 0.0 and _t < da + _biegt:                                                 # Lenker und Hebel mit zwei Rucken grob geradebiegen
+		var q := (_t - da) / _biegt; gang.hand = .55 + .30 * absf(sin(q * TAU)); gang.hocke = .22 * absf(sin(q * TAU)); b.verschleiss.biegen(smoothstep(0.0, .42, q) * .6 + smoothstep(.55, .92, q) * .4); return
 	if moped_liegt: _ton("staender", b.global_position)
 	_setze_moped(_ziel); b.crash.aufgehoben(b); _parken(false); _steh = _ziel; gang.hand = 0.0; gang.hocke = 0.0; gang.aus(); zustand = Z.STEIGT_AUF; _t = 0.0; r.aufsteigen(.85)
 func _drauf() -> void: var y := _ziel.basis.get_euler().y; var o := _ziel.origin; aufs_moped(); b.teleport(o - Vector3.UP * .01, y); drauf.emit()
@@ -422,18 +426,19 @@ func versetzt() -> void: if not _selbst: aufs_moped()
 func sturz() -> bool:
 	if zustand != Z.FAHREN: return true
 	if not b.drive.is_empty() or r == null or not r.get("_puppe") or _im_rennen() or b.cfg.get("leihe") == true or Game.in_menu or Game.player != b: return false
-	zustand = Z.GESTUERZT; _vom_moped = true; _lieg_t = 0.0; _mlieg_t = 0.0; _ruhig = 0.0; abgestellt = false; moped_liegt = true; _licht = b.st.headlight; b.abgestiegen = true; return true
+	zustand = Z.GESTUERZT; _vom_moped = true; _wucht = r.puppe.wucht() if r.get("puppe") else 0.0; _lieg_t = 0.0; _mlieg_t = 0.0; _ruhig = 0.0; abgestellt = false; moped_liegt = true; _licht = b.st.headlight; b.abgestiegen = true; return true
 func stolpern(v: Vector3) -> void:
 	if not zustand in [Z.LAUFEN, Z.HIN]: return
 	_satz_weg(); zustand = Z.GESTUERZT; _vom_moped = false; _lieg_t = 0.0; _ruhig = 0.0; nahe = false; collision_layer = 0; _form.set_deferred("disabled", true); velocity = Vector3.ZERO; tempo = 0.0; gang.hand = 0.0; r.ragdoll(true, v.limit_length(5.0) + Vector3.UP * 1.3); _ton("aufprall_leicht", global_position); gestolpert.emit()
 func _liegen(dt: float) -> void:
 	_lieg_t += dt; var ks: Array = r.puppe_koerper() if r.get("_puppe") else []; if ks.is_empty() or not is_instance_valid(ks[0]): _aufstehen(global_position, gier); return
 	var k: RigidBody3D = ks[0]; var p := k.global_position; global_position = p; _ruhig = _ruhig + dt if k.linear_velocity.length() < .45 else 0.0; var y := _karte_y(p)
-	if (_ruhig > .75 and _lieg_t > (1.35 if _vom_moped else .8)) or _lieg_t > (11.0 if _vom_moped else 5.0) or y != -INF and p.y < y - 1.5:
+	var liegen := .75 if not _vom_moped else lerpf(.7, 1.7, clampf((_wucht - 3.0) / 17.0, 0.0, 1.0))          # je heftiger der Sturz, desto laenger bleibt er liegen (R holt ihn jederzeit sofort zurueck)
+	if (_ruhig > liegen and _lieg_t > (1.35 if _vom_moped else .8)) or _lieg_t > (11.0 if _vom_moped else 5.0) or y != -INF and p.y < y - 1.5:
 		_aufstehen(p, gier)
 func _aufstehen(p: Vector3, g: float) -> void:
 	if gang.r == null: gang.r = r
-	if r.get("_puppe"): var bo := _boden(p, .7); var pl: Dictionary = gang.auf_ort(r, bo if absf(bo - p.y) < 1.2 else p.y - .15); p = _freier_platz(pl.p); gier = pl.g; gang.aus_puppe(p, gier, 1.15, pl)
+	if r.get("_puppe"): var bo := _boden(p, .7); var pl: Dictionary = gang.auf_ort(r, bo if absf(bo - p.y) < 1.2 else p.y - .15); p = _freier_platz(pl.p, true); gier = pl.g; gang.aus_puppe(p, gier, 1.15, pl)
 	else: p = _freier_platz(p); gier = g; gang.an(r, p, g)
 	_auf_die_fuesse(p); zustand = Z.LAUFEN; aktiv = true; _steif = maxf(.3, gang.auf_dauer() - .12); _duck = 0.0; _anstoss = 1.6; _krumen.clear(); _still_s = 0.0; var vm := _vom_moped; _vom_moped = false
 	aufgestanden.emit(vm); merken()
@@ -569,16 +574,16 @@ func kopf() -> Vector3:
 func _boden(p: Vector3, spiel: float) -> float:
 	if is_inside_tree(): _rq.from = p + Vector3.UP * spiel; _rq.to = p - Vector3.UP * (spiel + 1.5); var t := get_world_3d().direct_space_state.intersect_ray(_rq); if not t.is_empty(): return t.position.y
 	var y := _karte_y(p); return y if y != -INF else p.y
-func _frei(p: Vector3) -> bool:
-	_pq.collision_mask = 2 | 8 | 16; _pq.exclude = [get_rid()]; if is_instance_valid(b): _pq.exclude = [get_rid(), b.get_rid()]
+func _frei(p: Vector3, neben_moped := false) -> bool:
+	_pq.collision_mask = 2 | 8 | 16; _pq.exclude = [get_rid()]; if is_instance_valid(b) and not neben_moped: _pq.exclude = [get_rid(), b.get_rid()]
 	_pq.transform = Transform3D(Basis(), p + Vector3.UP * (H * .5 + .10)); return get_world_3d().direct_space_state.intersect_shape(_pq, 1).is_empty()
 func _sicht(a: Vector3, c: Vector3) -> bool: _rq.from = a; _rq.to = c; return get_world_3d().direct_space_state.intersect_ray(_rq).is_empty()
 ## Naechster Platz, an dem man stehen kann, ohne durch eine Wand zu muessen
-func _freier_platz(p: Vector3) -> Vector3:
-	var y := _boden(p, .7); var o := Vector3(p.x, y, p.z); if _frei(o): return o
+func _freier_platz(p: Vector3, neben_moped := false) -> Vector3:
+	var y := _boden(p, .7); var o := Vector3(p.x, y, p.z); if _frei(o, neben_moped): return o
 	for ohne_sicht in [false, true]:
 		for d: float in [.35, .7, 1.1, 1.6, 2.3, 3.2, 4.5]:
-			for i in 10: var a := TAU * i / 10.0 + d; var q := o + Vector3(sin(a), 0, cos(a)) * d; q.y = _boden(q, 1.0); if absf(q.y - y) < 1.1 and _frei(q) and (ohne_sicht or _sicht(o + Vector3.UP * .8, q + Vector3.UP * .8)): return q
+			for i in 10: var a := TAU * i / 10.0 + d; var q := o + Vector3(sin(a), 0, cos(a)) * d; q.y = _boden(q, 1.0); if absf(q.y - y) < 1.1 and _frei(q, neben_moped) and (ohne_sicht or _sicht(o + Vector3.UP * .8, q + Vector3.UP * .8)): return q
 	return o
 func _ton(n: String, p: Vector3) -> void: var s := get_tree().get_first_node_in_group("sfx") if is_inside_tree() else null; if s and s.has_method("play"): s.play(n, p)
 func _tritt(p: Vector3, laut: float) -> void:

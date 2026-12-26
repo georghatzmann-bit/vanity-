@@ -47,4 +47,8 @@ func _los() -> void:
 	_zu()
 func _zu() -> void:
 	if _fertig: return
-	_fertig = true; Game.state.probe = int(Startklar.wert("--zahl", "0")); print("[Ende] ab %d" % int(Time.get_unix_time_from_system() * 1000.0)); get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	_fertig = true; Game.state.probe = int(Startklar.wert("--zahl", "0")); print("[Ende] ab %d" % int(Time.get_unix_time_from_system() * 1000.0))
+	if Startklar.arg("--gegen"):                                         # so ging es bis 0.2.1: speichern, dann baut Godot die ganze Stadt ab. Nur zum Vergleichen
+		if main.bike: main._remember()
+		Game.save(); Game.sichern_fertig(); Startklar.ort(""); print("[Ende] zeiten alter Weg"); get_tree().quit(); return
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)

@@ -15,10 +15,11 @@ static var _waechter: Thread
 
 static func los(main: Node) -> void:
 	if laeuft: return
-	laeuft = true; _ab = Time.get_ticks_msec(); _waechter = Thread.new(); _waechter.start(_wache, Thread.PRIORITY_HIGH)
+	laeuft = true; (load("res://scripts/core/einmal.gd") as GDScript).zu(); _ab = Time.get_ticks_msec(); _waechter = Thread.new(); _waechter.start(_wache, Thread.PRIORITY_HIGH)
 	var S := load("res://scripts/core/startklar.gd") as GDScript; var g: Node = main.get_node("/root/Game"); var z := PackedInt32Array()
-	if main.bike: main._remember(); g.save()
-	g.save_settings()
+	if main.bike: main._remember()
+	g.save()                                                            # auch ohne Moped (Laden, Menue): vorher hing das am if darueber und wurde dort uebersprungen
+	S.schirm_merken(); g.save_settings()
 	# Schreiben im Nebenfaden: Laesst sich die Platte Zeit (Virenscanner), geht das Fenster trotzdem gleich zu
 	var th := Thread.new(); th.start(g.sichern_fertig); while th.is_alive() and _ms() < 150: OS.delay_msec(1)
 	if th.is_alive(): _fenster_weg()

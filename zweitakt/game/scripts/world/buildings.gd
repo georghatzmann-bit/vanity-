@@ -27,20 +27,23 @@ func build(_world: Node3D) -> void:
 	if not ProjectSettings.has_setting("shader_globals/night"): RenderingServer.global_shader_parameter_add("night", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	_skip = ersetzt()
 	for n in ["nah0", "nah1", "nah2", "nah3", "fern", "lage", "teile", "tex_alb", "tex_nor", "tex_orm", "dachatlas"]: ResourceLoader.load_threaded_request(B + n + ".res", "", false)
-	_t = Time.get_ticks_msec(); await get_tree().process_frame
-	var L: Resource = hol("lage"); zeit("lage"); material_bauen(L); tueren = L.get_meta("tueren"); zeit("material")
+	_t = Time.get_ticks_msec(); await get_tree().process_frame; const ZL := preload("res://scripts/core/zeitlinie.gd")
+	for n: String in ["lage", "fern", "nah0", "nah1", "nah2", "nah3", "teile", "tex_alb", "tex_nor", "tex_orm", "dachatlas"]:          # warten, ohne das Ladebild anzuhalten: hol() blockiert sonst, bis die Datei da ist
+		while ResourceLoader.load_threaded_get_status(B + n + ".res") == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+	var L: Resource = hol("lage"); zeit("lage"); material_bauen(L); tueren = L.get_meta("tueren"); zeit("material"); await ZL.atmen(self)
 	# Fernstufe zuerst: sie ist Sichtbarkeits-Elternteil der Nahzellen
 	for z in hol("fern").get_meta("zellen"):
 		if _skip.has(str(z.i)): continue
 		var mi := MeshInstance3D.new(); mi.mesh = z.netz; z.netz.surface_set_material(0, m_fern); mi.position = z.o; mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC; var ab: AABB = z.netz.get_aabb(); var e := ab.position.abs().max(ab.end.abs()); mi.custom_aabb = AABB(-e, e * 2.0); add_child(mi); _fern[schluessel(z.i, z.j)] = mi; merken(z.i, mi)
 	zeit("fern")
 	for q in 4:
+		await ZL.atmen(self)
 		for z in hol("nah%d" % q).get_meta("zellen"):
 			if _skip.has(str(z.i)): continue
 			var mi := MeshInstance3D.new(); var me: ArrayMesh = z.netz; mi.mesh = me; mi.position = z.o
 			for s in z.flaechen.size(): me.surface_set_material(s, m_dach if z.flaechen[s] == "dach" else m_wand)
 			eltern(mi, z.i, z.j, 2); _nah.append(mi)
-	zeit("nah"); teile_setzen(L); zeit("teile"); kollision(L); zeit("kollision")
+	zeit("nah"); await ZL.atmen(self); ZL.notiz("Hausteile"); teile_setzen(L); zeit("teile"); await ZL.atmen(self); ZL.notiz("Hauswaende"); kollision(L); zeit("kollision"); await ZL.atmen(self)
 	Events.graphics_changed.connect(qualitaet); qualitaet(str(Game.settings.get("preset", "hoch")))
 
 ## Gebaeude, die ein Wahrzeichen-Modell ersetzt: {"S<index>": true}. Ein Haus faellt nur weg, wenn das Modell wirklich da ist.

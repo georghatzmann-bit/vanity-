@@ -172,7 +172,7 @@ func t_unfall() -> void:
 
 ## Die Fahrbahn ist in Kurven rund gebaut. Bis 0.2.1 lief die Weglinie dort gerade durch Zaeune und Mauern (56 Teile naeher als 0,5 m) und an fuenf Stellen durch ein Haus
 func t_linie() -> void:
-	ok("Boegen geladen", Strecke.netz() != null and Strecke._bogen.size() > 1000, "%d" % Strecke._bogen.size())
+	ok("Boegen geladen", Strecke.netz() != null and Strecke._bogen.size() > 500, "%d" % Strecke._bogen.size())
 	if not FileAccess.file_exists("res://baked/props.json"): print("   (ohne gebackene Stadt nicht pruefbar)"); return
 	var k: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://baked/props.json")); var mod: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/kleinkram/kleinkram.json")); var b := FileAccess.get_file_as_bytes("res://baked/props.bin").to_float32_array(); var n := 0; var schlecht := []
 	for t: String in k.types:
@@ -184,7 +184,7 @@ func t_linie() -> void:
 				for u: float in [-.5, 0.0, .5]:
 					var lx: float = float(c[1]) + u * float(c[4]); var lz: float = float(c[2]); var q := Vector2(b[o] * lx - b[o + 2] * lz + b[o + 3], b[o + 8] * lx - b[o + 10] * lz + b[o + 11]); var r := Strecke.naechste(q, .5)              # so viel Platz braucht ein Moped zur Seite
 					if not r.is_empty(): schlecht.append("%s %s %.1f m" % [t, q.round(), r.dist]); break
-	ok("kein Zaun und keine Mauer auf der Weglinie", schlecht.is_empty() and n > 5000, "%d Teile, %d zu nah%s" % [n, schlecht.size(), "" if schlecht.is_empty() else " " + str(schlecht.slice(0, 5))])
+	ok("kein Zaun und keine Mauer auf der Weglinie", schlecht.is_empty() and n > 2000, "%d Teile, %d zu nah%s" % [n, schlecht.size(), "" if schlecht.is_empty() else " " + str(schlecht.slice(0, 5))])
 	var a := Strecke.netz(); var hs := []; var nh := 0
 	for h: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/buildings_meta.json")):
 		if int(h.get("f", 0)) in [1610, 1800] or int(h.i) == 959 or absf(h.c[0]) > 1500.0 or absf(h.c[1]) > 2000.0: continue               # Dach und Bruecke: da kommt man durch. 959 steht im Spiel nicht auf dem Weg (im Spiel abgetastet)
@@ -198,9 +198,10 @@ func t_linie() -> void:
 				if a.are_points_connected(u1, u2, false) or a.are_points_connected(u2, u1, false): getroffen = true; hs.append("%s %s" % [r.name, (r.pos as Vector2).round()])
 	ok("kein Haus auf der Weglinie", hs.is_empty() and nh > 3000, "%d Haeuser, %d im Weg %s" % [nh, hs.size(), str(hs)])
 	var sued := Vector2(-814, 756); var nord := Vector2(-805, 727); var um := Strecke.route(sued, nord); var rueck := Strecke.route(nord, sued); var nah: float = 99.0; for q: Vector2 in um.pts: nah = minf(nah, q.distance_to(Vector2(-809.8, 742)))
-	ok("Steinkauzweg ist zugebaut: der Weg geht aussen herum", um.ok and rueck.ok and um.m > 250.0 and um.m < 420.0 and absf(um.m - rueck.m) < 5.0 and nah > 8.0, "%.0f m, zurueck %.0f m" % [um.m, rueck.m])
+	# Bis 0.2.1 lief die gebaute Fahrbahn hier durch ein Haus, der Weg musste 300 m aussen herum. Seit 0.2.2 liegt sie auf der echten Strasse (ground_net.py smooth): Der Steinkauzweg ist frei, und es gibt weniger Boegen, weil sie enger an der Karte bleiben. Weniger Zaeune (n), weil die geratenen weg sind.
+	ok("Steinkauzweg ist frei: der Weg geht gerade durch", um.ok and rueck.ok and um.m < 60.0 and absf(um.m - rueck.m) < 5.0 and nah < 10.0, "%.0f m, zurueck %.0f m" % [um.m, rueck.m])
 	var zu := 0; for z: Vector2 in Strecke.ZUGEBAUT: var n2 := Strecke.naechste(z, 1.5); if not n2.is_empty() and Strecke._seite(n2) == 0: zu += 1; print("     nicht gesperrt: ", z, " ", n2)
-	ok("zugebaute Stellen sind gesperrt", zu == 0 and Strecke._sperre.size() >= 14, "%d" % (Strecke._sperre.size() / 2))
+	ok("zugebaute Stellen sind gesperrt", zu == 0 and Strecke._sperre.size() >= 12, "%d" % (Strecke._sperre.size() / 2))
 
 ## Hinweise muessen in die Auftragstafel passen (hud.gd: 364 px, Schrift 16), sonst fehlt am Ende der Ort
 func t_texte() -> void:
@@ -624,7 +625,7 @@ func t_wirtschaft() -> void:
 	for lv in 5: var q: Dictionary = z[lv]; print("   %d %-20s %7.0f %8.0f %7.0f %7.0f %8.0f %5.0f | %20.0f %18.0f" % [lv + 1, W.STUFEN[lv].name, q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott, q.Crew, q.Tagesaufgaben, q.Werkstatt]); var w := [q.Lieferung, q.Kunden, q.Wracks, q.Wetten, q.Schrott, q.Crew]; ok("Stufe %d: kein Weg mehr als das Doppelte eines anderen" % (lv + 1), w.max() <= w.min() * 2.0, "%s-fach" % W.komma(w.max() / maxf(.1, w.min())))
 	DT = 1.0 / 30.0; _netto(z); _karriere()
 
-## Was bleibt je Spielstunde uebrig? Legal gegen illegal, mit Papieren, Bussgeld (scripts/law) und Reparaturen (verschleiss.gd, "locker").
+## Was bleibt je Spielstunde uebrig? Legal gegen illegal, mit Papieren, Bussgeld (scripts/law) und Reparaturen (verschleiss.gd, "normal", seit 0.2.2 seltener als hier angenommen).
 ## Annahmen: 60 % der Zeit wird verdient · alle 25 min etwas Kleines, alle 3 h etwas Grosses kaputt, halb selbst, halb in der Werkstatt · Streife "locker": illegal 1,1 Kontrollen je Stunde, legal 0,25 (nur Tempo)
 func _netto(z: Array) -> void:
 	var Z: GDScript = load("res://scripts/law/zulassung.gd"); var B: GDScript = load("res://scripts/law/bussgeld.gd"); var V: GDScript = load("res://scripts/bike/verschleiss.gd") if ResourceLoader.exists("res://scripts/bike/verschleiss.gd") else null

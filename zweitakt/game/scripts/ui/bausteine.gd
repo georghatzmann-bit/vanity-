@@ -1,15 +1,19 @@
 extends RefCounted
-## BAUSTEINE der Oberflaeche. Jeder Bildschirm (auch Garage, Haendler, Handy) wird nur hieraus gebaut, dann sieht alles gleich aus.
+## BAUSTEINE der Oberflaeche. Jeder Bildschirm wird nur hieraus gebaut, dann sieht alles gleich aus. Aussehen: stil.gd (vier Farben, eine Schraege).
 ##   const B := preload("res://scripts/ui/bausteine.gd")
-##   B.Knopf.new("Kaufen", "haupt", "geld")           Knopf; Arten: haupt | normal | leise | gefahr. Signal pressed
-##   B.MenueZeile.new("Weiterspielen", "Erklaerung")   grosse schraege Menuezeile
-##   B.schalter / regler / auswahl / aktion(...)       Einstellungs-Zeile mit Erklaerung, Signal geaendert(wert); links/rechts aendert, Maus auch
-##       auswahl: Optionen [wert, "Name"] oder [wert, "Name", "Satz, was dann passiert"] · zeile.gesperrt = "Grund" sperrt mit Schloss · B.TonZeile.new("vol_music", "Musik", "Satz") Lautstaerke mit Stumm-Symbol und Hoerprobe, B.RadioZeile.new()
-##   B.Karten.new([[wert, "Leicht", "Satz", "symbol"], ...], wert)      grosse Karten nebeneinander, Signal gewaehlt(wert)
-##   B.Glas.new(24)                                    Milchglas-Tafel (PanelContainer) · B.Flaeche.new(16) ohne Unschaerfe (HUD, Karten auf Glas)
+##   B.MenueZeile.new("Weiter")                        Zeile im Menue: Wort; gewaehlt = Papierbalken vom linken Bildrand. Hoechstens 9 untereinander, B.spalte(0)
+##   B.Listenzeile.new("Rennauspuff", "320 €")         Liste mit Wert rechts (Teile, Spielstaende, Leute). .gesperrt = "Grund" -> blass und nicht waehlbar, .marke = "Drin"
+##   B.Tun.new("Kaufen", "interagieren")               was man jetzt tun kann, unten rechts: Wort und Taste, auch anklickbar. Signal pressed
+##   B.Knopf.new("Kaufen", "haupt", "geld")            Knopf in Rueckfragen und Reihen; Arten: haupt | normal | leise | gefahr. Signal pressed
+##   B.schalter / regler / auswahl / aktion(...)       Einstellungs-Zeile mit einem Satz, Signal geaendert(wert); links/rechts aendert, Maus auch
+##       auswahl: Optionen [wert, "Name"] oder [wert, "Name", "Satz, was dann passiert"] · zeile.gesperrt = "Grund" · B.TonZeile.new("vol_music", "Musik", "Satz") Lautstaerke, B.RadioZeile.new()
+##   B.Vergleich.new("Spitze")                         Wert vorher -> nachher mit Balken: setze(alt 0..1, neu 0..1, "63", "76 km/h") · B.Balken.new() nur der Balken
+##   B.Spalte.new(560)                                 feste russschwarze Menuespalte links, rechte Kante schraeg (liegt hinter dem Inhalt)
+##   B.Schild.new("Rekord")                            gelbes Schildchen (oder Stil.ROT)
 ##   B.Reiter.new(["Motor", ...])                      Reiter oben, Signal gewechselt(i), blaettern(+1/-1) kommt von ui.gd (Q/E, LB/RB)
-##   B.Taste.new("interagieren")                       Tastenkappe, wechselt von selbst zwischen Tastatur und Gamepad
-##   B.Balken.new()                                    Vorher/Nachher-Balken: setze(alt, neu) 0..1
+##   B.Taste.new("interagieren", "Kaufen", 34)         Taste mit Wort dahinter, wechselt von selbst zwischen Tastatur und Gamepad
+##   B.Karten.new([[wert, "Leicht", "Satz"], ...], w)  eins von wenigen waehlen, Signal gewaehlt(wert)
+##   B.Glas.new(24) / B.Flaeche.new(16)                feste Tafel (Glas = Rueckfrage, faengt die Maus; Flaeche nicht)
 ##   B.spalte(8) / B.reihe(8) / B.luft(h) / B.rolle()  Behaelter
 const Stil := preload("res://scripts/ui/stil.gd")
 const Sym := preload("res://scripts/ui/symbole.gd")
@@ -25,26 +29,31 @@ static func rand(l := 0, o := -1, r := -1, u := -1) -> MarginContainer:
 	var m := MarginContainer.new(); m.add_theme_constant_override("margin_left", l); m.add_theme_constant_override("margin_top", o if o >= 0 else l); m.add_theme_constant_override("margin_right", r if r >= 0 else l); m.add_theme_constant_override("margin_bottom", u if u >= 0 else (o if o >= 0 else l)); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; return m
 static func rolle() -> ScrollContainer:
 	var s := ScrollContainer.new(); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.follow_focus = true; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.size_flags_vertical = Control.SIZE_EXPAND_FILL; s.scroll_deadzone = 8; return s
-static func trenner(a := .08) -> ColorRect: var c := ColorRect.new(); c.color = Color(1, 1, 1, a); c.custom_minimum_size = Vector2(0, 1); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
+static func trenner(a := .16) -> ColorRect: var c := ColorRect.new(); c.color = Color(Stil.PAPIER, a); c.custom_minimum_size = Vector2(0, 1); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; return c
 static func leeren(n: Node) -> void: for c in n.get_children(): n.remove_child(c); c.queue_free()
 
+## Feste Tafel. Frueher Milchglas (hat das ganze Bild dahinter noch einmal gerechnet), jetzt einfach Russ
 class Glas extends PanelContainer:
-	const SH := preload("res://shaders/ui_glas.gdshader")
-	func _init(innen := 24, radius := 10.0) -> void:
-		var m := ShaderMaterial.new(); m.shader = SH; m.set_shader_parameter("radius", radius); material = m; innen_rand(innen); resized.connect(_neu); mouse_filter = Control.MOUSE_FILTER_STOP
-		if Stil.kontrast: m.set_shader_parameter("ton", Color(.03, .035, .045, .95))
+	func _init(innen := 24, _radius := 0.0) -> void: innen_rand(innen); resized.connect(queue_redraw); mouse_filter = Control.MOUSE_FILTER_STOP
 	func innen_rand(l: int, o := -1) -> void: add_theme_stylebox_override("panel", Stil.leer(l, o if o >= 0 else l, l, o if o >= 0 else l))
-	func _neu() -> void: (material as ShaderMaterial).set_shader_parameter("groesse", size); queue_redraw()
-	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Stil.RUSS)
 
 class Flaeche extends PanelContainer:
-	var farbe := Color(.058, .066, .082, .80): set = _f
-	var linie := Color(1, 1, 1, .08)
-	var radius := 8
-	func _init(innen := 16, f := Color(.058, .066, .082, .80), r := 8) -> void: radius = r; farbe = f; add_theme_stylebox_override("panel", Stil.leer(innen, innen, innen, innen)); mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
+	var farbe := Stil.RUSS: set = _f
+	var linie := Color(0, 0, 0, 0)                 ## alter Name, ohne Wirkung
+	var radius := 0
+	func _init(innen := 16, f := Stil.RUSS, _r := 0) -> void: farbe = f; add_theme_stylebox_override("panel", Stil.leer(innen, innen, innen, innen)); mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
 	func _f(c: Color) -> void: farbe = c; queue_redraw()
 	func innen_rand(l: int, o: int) -> void: add_theme_stylebox_override("panel", Stil.leer(l, o, l, o))
-	func _draw() -> void: draw_style_box(Stil.box(farbe if not Stil.kontrast else Color(farbe.r * .6, farbe.g * .6, farbe.b * .6, .96), radius, linie), Rect2(Vector2.ZERO, size))
+	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), farbe if not Stil.kontrast or farbe.a < .3 else Color(farbe, 1.0))
+
+## Feste Menuespalte am linken Bildrand. breite = oben, nach unten wird sie schmaler (11 Grad). Hinter den Inhalt legen
+class Spalte extends Control:
+	var breit := 560.0
+	func _init(b := 560.0) -> void: breit = b; set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
+	func _draw() -> void: Z.balken(self, Rect2(-2, -2, breit + 2, size.y + 4), Stil.RUSS)
+	## rechte Kante auf dieser Hoehe
+	func kante(y: float) -> float: return breit - y * Stil.SCHRAEGE
 
 # ------------------------------------------------------------------ Knoepfe
 ## Gemeinsame Grundlage: weicher Uebergang h (0..1) fuer Fokus/Hover, Maus holt den Fokus (nur EIN Element leuchtet)
@@ -66,48 +75,86 @@ class Druck extends Button:
 	func weich() -> float: return Stil.sanft(h)
 
 class Knopf extends Druck:
+	const G := 26
 	var titel := "": set = _t
 	var art := "normal": set = _a
-	var symbol := ""; var aktion := ""; var hoehe := 52.0; var preis := ""
+	var symbol := ""; var aktion := ""; var hoehe := 54.0; var preis := ""      ## symbol: alter Name, wird nicht mehr gezeichnet (nur ohne Titel)
 	func _init(t := "", a := "normal", sym := "", akt := "") -> void: super(); symbol = sym; aktion = akt; art = a; titel = t
 	func _t(t: String) -> void: titel = t; accessibility_name = t; messen()
 	func _a(a: String) -> void: art = a; queue_redraw()
 	func messen() -> void:
-		var b := B_breite(titel) + 48.0; if symbol != "": b += 32.0
-		if aktion != "": b += Z.kappenbreite(Z.taste_name(aktion), 26.0) + 14.0
-		if preis != "": b += B_breite(preis) + 24.0
+		var b := B_breite(titel) + 46.0 + hoehe * Stil.SCHRAEGE
+		if aktion != "": b += Z.kappenbreite(Z.taste_name(aktion), 28.0) + 14.0
+		if preis != "": b += B_breite(preis) + 18.0
 		custom_minimum_size = Vector2(maxf(b, 120.0 if titel != "" else hoehe), hoehe); queue_redraw()
-	static func B_breite(t: String) -> float: return Z.breite(t, Stil.kopf(), 22)
+	static func B_breite(t: String) -> float: return Z.breite(t, Stil.schmal(), G)
 	func _draw() -> void:
-		var e := weich(); var r := Rect2(Vector2.ZERO, size); r = r.grow(-1.5 * gedr); var fl: Color; var tx := Stil.TEXT; var ra := Color(1, 1, 1, .10)
+		var e := weich(); var fl := Stil.FLAECHE2; var tx := Stil.TEXT.lerp(Stil.RUSS, e); var an := Stil.PAPIER
 		match art:
-			"haupt": fl = Stil.AKZENT.lerp(Stil.AKZENT_HELL, e); tx = Stil.AUF_AKZENT; ra = Color(1, 1, 1, .35 * e)
-			"gefahr": fl = Color(Stil.schlecht(), lerpf(.16, .92, e)); tx = Stil.schlecht().lerp(Color.WHITE, .35).lerp(Color("#1a0706"), e); ra = Color(Stil.schlecht(), .5)
-			"leise": fl = Color(1, 1, 1, .10 * e); ra = Color(1, 1, 1, .0)
-			_: fl = Color(1, 1, 1, .07).lerp(Color(1, 1, 1, .17), e)
-		if disabled: fl = Color(1, 1, 1, .04); tx = Stil.TEXT3; ra = Color(1, 1, 1, .05)
-		draw_style_box(Stil.box(fl, 8, ra), r)
-		if e > .01 and art != "haupt": draw_style_box(Stil.rahmen(Color(Stil.AKZENT if art != "gefahr" else Color.WHITE, e * .95), 8, 2), r)
-		elif e > .01: draw_style_box(Stil.rahmen(Color(1, 1, 1, e * .85), 11, 2), r.grow(3.0))
-		var ges := B_breite(titel); if symbol != "": ges += 24.0 + (10.0 if titel != "" else 0.0)
-		var kap := Z.taste_name(aktion) if aktion != "" else ""; if kap != "": ges += Z.kappenbreite(kap, 26.0) + 12.0
-		if preis != "": ges += B_breite(preis) + 14.0
-		var x := (size.x - ges) * .5 if alignment == HORIZONTAL_ALIGNMENT_CENTER else 20.0; var y := size.y * .5 + 7.5
-		if symbol != "": Sym.male(self, symbol, Vector2(x + 12, size.y * .5), 24, tx); x += 34
-		x += Z.schreibe(self, titel, Vector2(x, y), Stil.kopf(), 22, tx, 0, size.x - x - (B_breite(preis) + 20.0 if preis != "" else 8.0))
-		if preis != "": x += 14.0 + Z.schreibe(self, preis, Vector2(x + 14, y), Stil.zahl_fett(), 22, tx if art == "haupt" or disabled else Stil.AKZENT)
-		if kap != "": Z.tastenkappe(self, kap, Vector2(x + 12, size.y * .5 - 13), 26, art == "haupt" and not disabled)
+			"haupt": fl = Stil.FLAECHE3
+			"gefahr": an = Stil.verlust(); tx = Stil.schlecht().lerp(Stil.PAPIER, e)
+			"leise": fl = Color(Stil.PAPIER, 0.0)
+		if disabled: fl = Color(Stil.PAPIER, .05); tx = Stil.TEXT3; e = 0.0
+		var s := size.y * Stil.SCHRAEGE; Z.schraege(self, Rect2(0, 2.0 * gedr, size.x - s, size.y - 2.0 * gedr), fl.lerp(an, e))
+		if titel == "" and symbol != "": Sym.male(self, symbol, size * .5, 26, tx); return
+		var ges := B_breite(titel); var kap := Z.taste_name(aktion) if aktion != "" else ""; if kap != "": ges += Z.kappenbreite(kap, 28.0) + 14.0
+		if preis != "": ges += B_breite(preis) + 18.0
+		var x := (size.x - ges) * .5 if alignment == HORIZONTAL_ALIGNMENT_CENTER else 22.0; var y := size.y * .5 + G * .345 + 2.0 * gedr
+		x += Z.schreibe(self, titel, Vector2(x, y), Stil.schmal(), G, tx, 0, size.x - x - (B_breite(preis) + 20.0 if preis != "" else 8.0))
+		if preis != "": x += 18.0 + Z.schreibe(self, preis, Vector2(x + 18, y), Stil.schmal(), G, tx)
+		if kap != "": Z.taste(self, kap, Vector2(x + 14, size.y * .5 - 14), 28, e > .5)
 
-## Hauptmenue/Pause: grosse schraege Schrift, Akzentbalken schiebt sich beim Anwaehlen dahinter
+## Menue: ein Wort je Zeile. Gewaehlt = fester Papierbalken, der am linken Bildrand beginnt und kurz hinter dem Wort endet (oder bei breit_bis, z. B. an der Kante der Menuespalte)
 class MenueZeile extends Druck:
-	var titel := ""; var hilfe := ""; var gross := 40; var symbol := ""
-	func _init(t := "", hi := "", g := 40, sym := "") -> void: super(); titel = t; hilfe = hi; gross = g; symbol = sym; accessibility_name = t; custom_minimum_size = Vector2(maxf(420, Z.breite(t.to_upper(), Stil.gross(), g) + 90), g * 1.34)
+	var titel := "": set = _t
+	var hilfe := ""; var gross := 40; var symbol := ""; var breit_bis := 0.0; var bis_rand := true      ## hilfe, symbol: alte Namen, werden nicht mehr gezeichnet
+	func _init(t := "", hi := "", g := 40, sym := "") -> void: super(); hilfe = hi; gross = g; symbol = sym; titel = t; accessibility_description = hi
+	func _t(t: String) -> void: titel = t; accessibility_name = t; custom_minimum_size = Vector2(maxf(300, Z.breite(t, Stil.titel(), gross) + 60), roundf(gross * 1.5)); queue_redraw()
 	func _draw() -> void:
-		var e := weich(); var f := Stil.gross(); var t := titel.to_upper(); var b := Z.breite(t, f, gross); var y := size.y * .5 + gross * .355; var x := 6.0 + 20.0 * e
-		if e > .003: Z.schraege(self, Rect2(0, 3, (b + 46.0 + (34.0 if symbol != "" else 0.0)) * e, size.y - 6), Color(Stil.AKZENT, minf(1.0, e * 2.0)))
-		if e < .6 and not disabled: Z.schreibe(self, t, Vector2(x + 1.5, y + 2), f, gross, Color(0, 0, 0, .35))
-		Z.schreibe(self, t, Vector2(x, y), f, gross, Stil.TEXT3 if disabled else Stil.TEXT.lerp(Stil.AUF_AKZENT, smoothstep(.15, .7, e)))
-		if symbol != "" and e > .3: Sym.male(self, symbol, Vector2(x + b + 26, size.y * .5), 26, Color(Stil.AUF_AKZENT, (e - .3) / .7))
+		var e := weich(); var an := e > .45; var f := Stil.titel() if an else Stil.liste(); var y := size.y * .5 + gross * .345
+		if e > .003:
+			var x0 := -get_global_transform().origin.x / maxf(.01, get_global_transform().get_scale().x) if bis_rand else -18.0; var ende := breit_bis if breit_bis > 0.0 else Z.breite(titel, Stil.titel(), gross) + 30.0 + size.y * Stil.SCHRAEGE
+			Z.balken(self, Rect2(x0, 0, lerpf(0.0, ende - x0, e), size.y), Color(Stil.PAPIER, minf(1.0, e * 3.0)))
+		Z.schreibe(self, titel, Vector2(0, y), f, gross, Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT))
+
+## Liste mit Wert rechts: Teile mit Preis, Spielstaende, Leute. Gewaehlt = Papierbalken ueber die ganze Breite
+class Listenzeile extends Druck:
+	var titel := "": set = _t
+	var rechts := "": set = _r
+	var marke := ""; var gesperrt := ""; var g := 30; var rand := 20.0; var x_links := 0.0      ## marke: Wort vor dem Wert ("Drin"). x_links: so weit beginnt der Balken links vor der Zeile
+	func _init(t := "", re := "", gr := 30) -> void: super(); g = gr; titel = t; rechts = re; size_flags_horizontal = Control.SIZE_EXPAND_FILL; custom_minimum_size = Vector2(260, roundf(gr * 1.6))
+	func _t(t: String) -> void: titel = t; accessibility_name = t; queue_redraw()
+	func _r(t: String) -> void: rechts = t; accessibility_description = t; queue_redraw()
+	func sperre(grund: String) -> void: gesperrt = grund; disabled = grund != ""; focus_mode = Control.FOCUS_NONE if disabled else Control.FOCUS_ALL; queue_redraw()
+	func _draw() -> void:
+		var e := weich(); var an := e > .45; var y := size.y * .5 + g * .345; var fa := Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT); var s := size.y * Stil.SCHRAEGE
+		if e > .003: Z.balken(self, Rect2(-x_links, 0, size.x + x_links, size.y), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
+		var br := Z.schreibe(self, rechts, Vector2(size.x - rand - s, y), Stil.schmal(), g - 2, fa, 2); if br > 0.0: br += 18.0
+		if marke != "": br += Z.schreibe(self, marke, Vector2(size.x - rand - s - br, y), Stil.satz(), g - 5, Color(fa, .72), 2) + 18.0
+		Z.schreibe(self, titel, Vector2(rand if x_links <= 0.0 else 0.0, y), Stil.titel() if an else Stil.liste(), g, fa, 0, size.x - rand * 2.0 - s - br)
+
+## Was man jetzt tun kann: Wort und Taste, gehoert unten rechts hin. Auch mit der Maus zu druecken
+class Tun extends Druck:
+	var titel := "": set = _t
+	var aktion := ""; var g := 48; var fest := false                       ## fest = liegt auf einer festen Flaeche (ohne Schatten)
+	func _init(t := "", akt := "interagieren", gr := 48, auf_flaeche := false) -> void: super(); aktion = akt; g = gr; fest = auf_flaeche; focus_mode = Control.FOCUS_NONE; folgt_maus = false; titel = t
+	func _enter_tree() -> void: add_to_group("zt_tasten")
+	func neu() -> void: _t(titel)
+	func _t(t: String) -> void: titel = t; accessibility_name = t; custom_minimum_size = Vector2(Z.breite(t, Stil.liste(), g) + g * .36 + Z.kappenbreite(Z.taste_name(aktion), roundf(g * .97)) + 28.0, roundf(g * 1.36)); queue_redraw()
+	func _draw() -> void:
+		var h := roundf(g * .97); var n := Z.taste_name(aktion); var kb := Z.kappenbreite(n, h); var y := size.y * .5 + g * .345; var e := weich() if not disabled else 0.0; var xk := size.x - kb - 14.0; var xw := xk - g * .36 - Z.breite(titel, Stil.liste(), g); var a := Stil.AUS if disabled else 1.0
+		if e > .01: Z.schraege(self, Rect2(0, 0, size.x - size.y * Stil.SCHRAEGE, size.y), Color(Stil.PAPIER, e))
+		if fest or e > .3: Z.schreibe(self, titel, Vector2(xw, y), Stil.liste(), g, Color(Stil.TEXT.lerp(Stil.RUSS, 1.0 if e > .3 else 0.0), a))
+		else: Z.auf_bild(self, titel, Vector2(xw, y), Stil.liste(), g, Color(Stil.TEXT, a))
+		Z.taste(self, n, Vector2(xk, (size.y - h) * .5), h, e > .3, a)
+
+## Gelbes Schildchen (Ortsname, Rekord) oder rotes (Stil.ROT)
+class Schild extends Control:
+	var text := "": set = _t
+	var farbe := Stil.SCHILD; var hoch := 48.0
+	func _init(t := "", h := 48.0, f := Stil.SCHILD) -> void: hoch = h; farbe = f; text = t; mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	func _t(t: String) -> void: text = t; custom_minimum_size = Vector2(Z.schildbreite(t, hoch), hoch); queue_redraw()
+	func _draw() -> void: Z.schild(self, text, Vector2.ZERO, hoch, farbe)
 
 ## Eine Einstellung: links Name + graue Erklaerung, rechts das Bedienelement. Bau ueber B.schalter / regler / auswahl / aktion / kopfzeile
 class Zeile extends Druck:
@@ -175,36 +222,30 @@ class Zeile extends Druck:
 		if gesperrt != "": return
 		var f := _schiene(); var n := snappedf(lerpf(von, bis, clampf((x - f.position.x) / f.size.x, 0, 1)), schritt); if mit_ton and stumm: stumm = false; stumm_neu.emit(false)
 		if n != wert: wert = n; geaendert.emit(n)
-	func _schiene() -> Rect2: var f := _feld(); var l := 48.0 if mit_ton else 4.0; return Rect2(f.position.x + l, size.y * .5 - 3, f.size.x - 88 - l, 6)
+	func _schiene() -> Rect2: var f := _feld(); var l := 48.0 if mit_ton else 4.0; return Rect2(f.position.x + l, size.y * .5 - 4, f.size.x - 108 - l, 8)
 	func _draw() -> void:
-		var e := weich(); var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 20.0
-		draw_style_box(Stil.box(Color(1, 1, 1, lerpf(.035, .095, e)), 8), Rect2(Vector2.ZERO, size))
-		if e > .01: draw_style_box(Stil.box(Color(Stil.AKZENT, e), 2), Rect2(0, 12, 4, size.y - 24))
-		if symbol != "": Sym.male(self, symbol, Vector2(x0 + 13, m), 26, Stil.TEXT2.lerp(Stil.AKZENT, e)); x0 += 42
+		var e := weich(); var an := e > .45; var f := _feld(); var m := size.y * .5; var zu := gesperrt != "" or disabled; var x0 := 20.0; var vf := Stil.RUSS if an else Stil.TEXT; var vf2 := Color(Stil.RUSS, .72) if an else Stil.TEXT2
+		if e > .003: Z.balken(self, Rect2(Vector2.ZERO, size), Color(Stil.PAPIER, minf(1.0, e * 1.6)))
+		var schiene := Color(Stil.RUSS, .26) if an else Stil.FLAECHE3; var tf := vf if not zu else Color(vf, .45); var ende := size.x - 20.0 - size.y * Stil.SCHRAEGE * .5
 		var hilfe := _satz(); var bt := (f.position.x if typ != "aktion" or rechts != "" else size.x - 40) - x0 - 20; var hi := gesperrt if gesperrt != "" else hilfe
-		Z.schreibe(self, titel, Vector2(x0, m - 5 if hi != "" else m + 7), Stil.inter(600), 18, Stil.TEXT if not zu else Stil.TEXT3, 0, bt)
-		if gesperrt != "": Sym.male(self, "schloss_zu", Vector2(x0 + 8, m + 13.5), 17, Stil.WARNUNG); Z.schreibe(self, hi, Vector2(x0 + 24, m + 19), Stil.inter(), 15, Stil.WARNUNG, 0, bt - 24)
-		elif hi != "": Z.schreibe(self, hi, Vector2(x0, m + 19), Stil.inter(), 15, Stil.TEXT2, 0, bt)
-		var tf := Stil.TEXT if not zu else Stil.TEXT3
+		Z.schreibe(self, titel, Vector2(x0, m - 3 if hi != "" else m + 8), Stil.satz(), 24, tf, 0, bt)
+		if hi != "": Z.schreibe(self, hi, Vector2(x0, m + 22), Stil.satz(), 18, (Stil.ROT if an else Stil.WARNUNG) if gesperrt != "" else vf2, 0, bt)
 		match typ:
 			"schalter":
-				var r := Rect2(size.x - 20 - 52, m - 14, 52, 28); draw_style_box(Stil.box(Stil.FLAECHE3.lerp(Stil.AKZENT if not zu else Stil.FLAECHE3, _da), 14, Color(1, 1, 1, .10)), r)
-				draw_circle(Vector2(lerpf(r.position.x + 14, r.end.x - 14, _da), m), 10, Color.WHITE if _da < .5 else Stil.AUF_AKZENT, true, -1, true)
-				Z.schreibe(self, "An" if wert else "Aus", Vector2(r.position.x - 14, m + 6.5), Stil.kopf(), 20, Stil.TEXT2, 2)
+				var r := Rect2(ende - 58, m - 11, 52, 22); Z.schraege(self, r, schiene); Z.schraege(self, Rect2(lerpf(r.position.x, r.end.x - 24, _da), r.position.y - 3, 24, 28), Color(tf, tf.a * lerpf(.55, 1.0, _da)))
+				Z.schreibe(self, "An" if wert else "Aus", Vector2(r.position.x - 16, m + 8), Stil.schmal(), 22, tf, 2)
 			"regler":
-				if mit_ton: zu = zu or stumm; tf = Stil.TEXT3 if zu else tf; Lautsprecher.male(self, _tonfeld().get_center(), 24, stumm or float(wert) < .005, Stil.WARNUNG if stumm else Stil.TEXT2.lerp(Stil.TEXT, e))
-				var r := _schiene(); draw_style_box(Stil.box(Stil.FLAECHE3, 3), r); var x := r.position.x + r.size.x * _da
-				if _da > .01: draw_style_box(Stil.box(Stil.AKZENT if not zu else Stil.TEXT3, 3), Rect2(r.position, Vector2(r.size.x * _da, 6)))
-				draw_circle(Vector2(x, m), 9 + 2 * e, Color.WHITE, true, -1, true)
-				Z.schreibe(self, "stumm" if mit_ton and stumm else form.call(wert) if form.is_valid() else "%d %%" % roundi(float(wert) * 100), Vector2(f.end.x, m + 7), Stil.zahl_fett(), 21, tf, 2)
+				if mit_ton: zu = zu or stumm; tf = Color(vf, .45) if zu else tf; Lautsprecher.male(self, _tonfeld().get_center(), 24, stumm or float(wert) < .005, tf)
+				var r := _schiene(); draw_rect(r, schiene); var x := r.position.x + r.size.x * _da
+				if _da > .01: draw_rect(Rect2(r.position, Vector2(r.size.x * _da, r.size.y)), tf)
+				Z.schraege(self, Rect2(x - 7, m - 14, 9, 28), tf)
+				Z.schreibe(self, "Stumm" if mit_ton and stumm else form.call(wert) if form.is_valid() else "%d %%" % roundi(float(wert) * 100), Vector2(ende, m + 8), Stil.schmal(), 22, tf, 2)
 			"auswahl":
-				draw_style_box(Stil.box(Color(0, 0, 0, .28), 8, Color(1, 1, 1, .07)), Rect2(f.position.x, m - 21, f.size.x, 42)); var c := f.get_center().x
-				Sym.male(self, "pfeil_l", Vector2(f.position.x + 20, m), 20, Stil.TEXT2.lerp(Stil.AKZENT, e)); Sym.male(self, "pfeil_r", Vector2(f.end.x - 20, m), 20, Stil.TEXT2.lerp(Stil.AKZENT, e))
-				Z.schreibe(self, str(optionen[index()][1]) if not optionen.is_empty() else "–", Vector2(c, m + 3), Stil.kopf(), 20, tf, 1, f.size.x - 76)
-				var n := optionen.size(); var w := minf(16.0, (f.size.x - 90) / maxf(n, 1)); for i in n: draw_rect(Rect2(c - w * n * .5 + i * w + 1.5, m + 13, w - 3, 2), Stil.AKZENT if i == index() else Color(1, 1, 1, .18))
+				Sym.male(self, "pfeil_l", Vector2(f.position.x + 14, m), 20, Color(tf, tf.a * .8)); Sym.male(self, "pfeil_r", Vector2(ende - 8, m), 20, Color(tf, tf.a * .8))
+				Z.schreibe(self, str(optionen[index()][1]) if not optionen.is_empty() else "–", Vector2((f.position.x + ende) * .5, m + 8), Stil.schmal(), 22, tf, 1, ende - f.position.x - 60)
 			_:
-				if rechts != "": Z.schreibe(self, rechts, Vector2(size.x - 46, m + 7), Stil.kopf(), 20, tf, 2, f.size.x - 26)
-				Sym.male(self, "pfeil_r" if gesperrt == "" else "schloss_zu", Vector2(size.x - 28, m), 20, Stil.TEXT3.lerp(Stil.AKZENT, e))
+				if rechts != "": Z.schreibe(self, rechts, Vector2(ende - 24, m + 8), Stil.schmal(), 22, tf, 2, f.size.x - 26)
+				if gesperrt == "": Sym.male(self, "pfeil_r", Vector2(ende - 6, m), 20, Color(tf, tf.a * .7))
 
 static func _zeile(typ: String, titel: String, hilfe: String) -> Zeile: var z := Zeile.new(); z.typ = typ; z.titel = titel; z.hilfe = hilfe; z.accessibility_name = titel; z.accessibility_description = hilfe; z.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return z
 static func _an(s: Signal, tu: Callable, z: Zeile) -> Zeile:
@@ -239,16 +280,14 @@ class Karte extends Druck:
 	var wert: Variant; var titel := ""; var satz := ""; var symbol := ""; var an := false: set = _an_; var zu := ""; var _l: Label
 	func _init(w: Variant, t: String, s: String, sym := "") -> void:
 		super(); wert = w; titel = t; satz = s; symbol = sym; accessibility_name = t + ". " + s; size_flags_horizontal = Control.SIZE_EXPAND_FILL; custom_minimum_size = Vector2(240, 188)
-		_l = Stil.label(s, "text", Stil.TEXT2, true); _l.mouse_filter = Control.MOUSE_FILTER_IGNORE; _l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _l.offset_left = 22; _l.offset_right = -18; _l.offset_top = 82; _l.offset_bottom = -12; add_child(_l)
-	func _an_(b: bool) -> void: an = b; queue_redraw()
-	func sperre(grund: String) -> void: zu = grund; _l.text = grund if grund != "" else satz; _l.add_theme_color_override("font_color", Stil.WARNUNG if grund != "" else Stil.TEXT2); queue_redraw()
+		_l = Stil.label(s, "text", Stil.TEXT2, true); _l.mouse_filter = Control.MOUSE_FILTER_IGNORE; _l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _l.offset_left = 24; _l.offset_right = -20; _l.offset_top = 72; _l.offset_bottom = -12; add_child(_l)
+	func _an_(b: bool) -> void: an = b; _farbe()
+	func sperre(grund: String) -> void: zu = grund; _l.text = grund if grund != "" else satz; _farbe()
+	func _farbe() -> void: _l.add_theme_color_override("font_color", (Color(Stil.RUSS, .8) if an else Stil.TEXT2) if zu == "" else Stil.WARNUNG); queue_redraw()
 	func _draw() -> void:
-		var e := weich(); var r := Rect2(Vector2.ZERO, size).grow(-1.5 * gedr); var f := Stil.TEXT3 if zu != "" else (Stil.AKZENT if an else Stil.TEXT)
-		draw_style_box(Stil.box(Color(Stil.AKZENT, .13 + .05 * e) if an else Color(1, 1, 1, lerpf(.045, .11, e)), 10, Color(1, 1, 1, .08)), r)
-		if an or e > .01: draw_style_box(Stil.rahmen(Color(Stil.AKZENT, 1.0 if an else e * .8), 10, 2), r)
-		if symbol != "": Sym.male(self, "schloss_zu" if zu != "" else symbol, Vector2(36, 45), 30, f)
-		Z.schreibe(self, titel, Vector2(62 if symbol != "" else 22, 54), Stil.kopf(), 30, f, 0, size.x - 110)
-		var c := Vector2(size.x - 34, 44); draw_arc(c, 11, 0, TAU, 32, Stil.AKZENT if an else Color(1, 1, 1, .25), 2.0, true); if an: draw_circle(c, 6, Stil.AKZENT, true, -1, true)
+		var e := weich(); var r := Rect2(Vector2(0, 2.0 * gedr), size - Vector2(0, 2.0 * gedr)); var f := Stil.TEXT3 if zu != "" else (Stil.RUSS if an else Stil.TEXT)
+		draw_rect(r, Stil.PAPIER if an else Stil.FLAECHE2.lerp(Stil.FLAECHE3, e)); if e > .01: draw_rect(Rect2(0, size.y + 6, size.x * e, 6), Stil.PAPIER)
+		Z.schreibe(self, titel, Vector2(24, 52), Stil.titel(), 32, f, 0, size.x - 44)
 class Karten extends HBoxContainer:
 	signal gewaehlt(wert: Variant)
 	var wert: Variant
@@ -275,7 +314,7 @@ class Lautsprecher extends Control:
 	func _init(a := false) -> void: aus = a; custom_minimum_size = Vector2(26, 26); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _aus(a: bool) -> void: aus = a; queue_redraw()
 	static func male(ci: CanvasItem, mitte: Vector2, g: float, durch: bool, farbe: Color) -> void:
-		Sym.male(ci, "ton", mitte, g, farbe if not durch else Color(farbe, .7)); if durch: var h := g * .42; ci.draw_line(mitte + Vector2(-h, h), mitte + Vector2(h, -h), farbe, 2.4, true)
+		Sym.male(ci, "ton", mitte, g, farbe if not durch else Color(farbe, farbe.a * .7)); if durch: var h := g * .42; ci.draw_line(mitte + Vector2(-h, h), mitte + Vector2(h, -h), farbe, 2.4, true)
 	func _draw() -> void: male(self, size * .5, 24, aus, Stil.WARNUNG if aus else Stil.TEXT)
 class Reiter extends Control:
 	signal gewechselt(i: int)
@@ -283,7 +322,7 @@ class Reiter extends Control:
 	func _init(n: Array = [], gr := 24) -> void: namen = n; g = gr; custom_minimum_size = Vector2(0, g * 2.1); mouse_filter = Control.MOUSE_FILTER_STOP; mouse_exited.connect(func() -> void: _maus = -1; queue_redraw()); _messen(); set_process(false)
 	func _messen() -> void:
 		_r.clear(); var x := Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 0), 26) + 22.0
-		for n: String in namen: var b := Z.breite(n, Stil.kopf(), g); _r.append(Rect2(x, 0, b, custom_minimum_size.y)); x += b + 36
+		for n: String in namen: var b := Z.breite(n, Stil.liste(), g); _r.append(Rect2(x, 0, b, custom_minimum_size.y)); x += b + 44
 		custom_minimum_size.x = x + Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 2), 26) - 14; if i < _r.size() and _b == 0.0: _x = _r[i].position.x; _b = _r[i].size.x
 		queue_redraw()
 	func setze(n: int, melden := true) -> void:
@@ -305,17 +344,30 @@ class Reiter extends Control:
 			elif e.position.x < 40: blaettern(-1)
 			elif e.position.x > custom_minimum_size.x - 40: blaettern(1)
 	func _draw() -> void:
-		var t := Z.taste_name("blaettern"); var m := size.y * .5; Z.tastenkappe(self, t.get_slice(" ", 0), Vector2(0, m - 13), 26); Z.tastenkappe(self, t.get_slice(" ", 2), Vector2(custom_minimum_size.x - Z.kappenbreite(t.get_slice(" ", 2), 26), m - 13), 26)
-		for k in _r.size(): Z.schreibe(self, namen[k], Vector2(_r[k].position.x, m + g * .34), Stil.kopf(), g, Stil.TEXT if k == i else (Stil.TEXT2.lerp(Stil.TEXT, .7) if k == _maus else Stil.TEXT2))
-		if not _r.is_empty(): Z.schraege(self, Rect2(_x - 2, size.y - 5, _b, 4), Stil.AKZENT, .6)
+		var t := Z.taste_name("blaettern"); var m := size.y * .5; var h := roundf(g * 1.62); Z.taste(self, t.get_slice(" ", 0), Vector2(0, m - 13), 26); Z.taste(self, t.get_slice(" ", 2), Vector2(custom_minimum_size.x - Z.kappenbreite(t.get_slice(" ", 2), 26), m - 13), 26)
+		if not _r.is_empty(): var s := h * Stil.SCHRAEGE; Z.schraege(self, Rect2(_x - 17 - s * .5, m - h * .5, _b + 34, h), Stil.PAPIER)
+		for k in _r.size(): Z.schreibe(self, namen[k], Vector2(_r[k].position.x, m + g * .345), Stil.liste(), g, Stil.RUSS if k == i else (Stil.TEXT if k == _maus else Stil.TEXT2))
 
 class Taste extends Control:
-	var aktion := ""; var text := ""; var hoehe := 28.0; var farbe := Stil.TEXT2
+	var aktion := ""; var text := ""; var hoehe := 28.0; var farbe := Stil.TEXT
 	func _init(a := "", t := "", hoch := 28.0) -> void: aktion = a; text = t; hoehe = hoch; mouse_filter = Control.MOUSE_FILTER_IGNORE; neu()
 	func _enter_tree() -> void: add_to_group("zt_tasten")
-	func neu() -> void: custom_minimum_size = Vector2(Z.kappenbreite(Z.taste_name(aktion), hoehe) + (Z.breite(text, Stil.inter(), int(hoehe * .6)) + 10 if text != "" else 0.0), hoehe); queue_redraw()
+	func _g() -> int: return maxi(20, int(hoehe * .78))
+	func neu() -> void: custom_minimum_size = Vector2(Z.kappenbreite(Z.taste_name(aktion), hoehe) + (Z.breite(text, Stil.satz(), _g()) + hoehe * .38 if text != "" else 0.0), hoehe); queue_redraw()
 	func _draw() -> void:
-		var b := Z.tastenkappe(self, Z.taste_name(aktion), Vector2(0, (size.y - hoehe) * .5), hoehe); if text != "": Z.schreibe(self, text, Vector2(b + 10, size.y * .5 + hoehe * .215), Stil.inter(), int(hoehe * .6), farbe)
+		var b := Z.taste(self, Z.taste_name(aktion), Vector2(0, (size.y - hoehe) * .5), hoehe); if text != "": Z.schreibe(self, text, Vector2(b + hoehe * .38, size.y * .5 + _g() * .31), Stil.satz(), _g(), farbe)
+
+## Wert vorher -> nachher in echten Zahlen, darunter der Balken. Kein Unterschied: nur ein Wert
+class Vergleich extends Control:
+	var titel := ""; var ta := ""; var tn := ""; var g := 26; var balken: Balken; var besser := 0
+	func _init(t := "", gr := 26) -> void: titel = t; g = gr; custom_minimum_size = Vector2(300, gr * 1.25 + 18.0); size_flags_horizontal = Control.SIZE_EXPAND_FILL; mouse_filter = Control.MOUSE_FILTER_IGNORE; balken = Balken.new(12); add_child(balken); resized.connect(_ordne)
+	func _ordne() -> void: balken.position = Vector2(0, size.y - 14.0); balken.size = Vector2(size.x, 12)
+	## alt, neu: 0..1 fuer den Balken. text_alt "63", text_neu "76 km/h" (oder leer = wie vorher)
+	func setze(alt: float, neu: float, text_alt: String, text_neu := "", sofort := false) -> void: ta = text_alt; tn = text_neu; besser = int(signf(snappedf(neu - alt, .002))); balken.setze(alt, neu, sofort); queue_redraw()
+	func _draw() -> void:
+		var y := g * .95; Z.schreibe(self, titel, Vector2(0, y), Stil.satz(), g, Stil.TEXT); var x := size.x
+		if tn != "" and tn != ta: x -= Z.schreibe(self, tn, Vector2(x, y), Stil.schmal(), g, Stil.gewinn() if besser > 0 else (Stil.schlecht() if besser < 0 else Stil.TEXT), 2) + 10.0; x -= Z.schreibe(self, "→", Vector2(x, y), Stil.satz(), g - 2, Stil.TEXT2, 2) + 10.0
+		Z.schreibe(self, ta, Vector2(x, y), Stil.schmal(), g, Stil.TEXT2 if tn != "" and tn != ta else Stil.TEXT, 2)
 
 class Balken extends Control:
 	var alt := 0.0; var neu := 0.0; var _a := 0.0; var _n := 0.0
@@ -324,7 +376,6 @@ class Balken extends Control:
 	func _process(dt: float) -> void:
 		var k := 1.0 - exp(-minf(dt, .05) * 14.0); _a = lerpf(_a, alt, k); _n = lerpf(_n, neu, k); queue_redraw(); if absf(_a - alt) + absf(_n - neu) < .002: _a = alt; _n = neu; set_process(false)
 	func _draw() -> void:
-		var r := int(size.y * .5); draw_style_box(Stil.box(Stil.FLAECHE3, r), Rect2(Vector2.ZERO, size)); var a := size.x * _a; var n := size.x * _n; var mi := size.y
-		if n > a + .5: draw_style_box(Stil.box(Stil.gut(), r), Rect2(0, 0, maxf(n, mi), size.y))
-		if n < a - .5: draw_style_box(Stil.box(Stil.schlecht(), r), Rect2(0, 0, maxf(a, mi), size.y))
-		if minf(a, n) > .5: draw_style_box(Stil.box(Stil.TEXT, r), Rect2(0, 0, maxf(minf(a, n), mi), size.y))
+		draw_rect(Rect2(Vector2.ZERO, size), Stil.FLAECHE3); var a := size.x * _a; var n := size.x * _n; var k := minf(a, n); if k > .5: draw_rect(Rect2(0, 0, k, size.y), Stil.PAPIER)
+		if n > a + .5: draw_rect(Rect2(a, 0, n - a, size.y), Stil.gewinn())
+		if n < a - .5: draw_rect(Rect2(n, 0, a - n, size.y), Stil.verlust())

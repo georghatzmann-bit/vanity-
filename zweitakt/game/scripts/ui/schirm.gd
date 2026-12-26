@@ -44,13 +44,13 @@ func _passe() -> void:
 	if aussen == null: return
 	var r := maxi(RAND if size.x > 1500 else 56, int((size.x - breite_max) * .5)); aussen.add_theme_constant_override("margin_left", r); aussen.add_theme_constant_override("margin_right", r)
 	aussen.add_theme_constant_override("margin_top", 56 if size.y > 950 else 36); aussen.add_theme_constant_override("margin_bottom", 40 if size.y > 950 else 26)
-## Kopfzeile (schraeger Titel, rechts Geld) + Inhalt + Fusszeile mit Tasten. rechts: Zusatz-Element in der Kopfzeile
+## Kopfzeile (Titel, rechts Geld) + Inhalt + Fusszeile mit Tasten. rechts: Zusatz-Element in der Kopfzeile
 func kopf(titel: String, unter := "", mit_geld := false, rechts: Control = null) -> VBoxContainer:
-	var g := grundriss(); var k := B.reihe(20); g.add_child(k); var strich := TitelStrich.new(); k.add_child(strich); var v := B.spalte(-4); v.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(v)
-	v.add_child(Stil.label(titel.to_upper(), "titel")); if unter != "": v.add_child(Stil.label(unter, "hinweis"))
+	var g := grundriss(); var k := B.reihe(20); g.add_child(k); var v := B.spalte(-4); v.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(v)
+	v.add_child(Stil.label(titel, "titel")); if unter != "": v.add_child(Stil.label(unter, "hinweis"))
 	kopf_frei = B.fuell(); k.add_child(kopf_frei); if rechts: rechts.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(rechts)
 	if mit_geld and not Game.state.is_empty():
-		var f := B.Flaeche.new(14, Color(1, 1, 1, .06)); f.innen_rand(18, 8); f.size_flags_vertical = SIZE_SHRINK_CENTER; _geld = Stil.label(Stil.geld(int(Game.state.money)), "zahl", Stil.AKZENT); f.add_child(_geld); k.add_child(f)
+		_geld = Stil.label(Stil.geld(int(Game.state.money)), "titel2"); _geld.size_flags_vertical = SIZE_SHRINK_CENTER; k.add_child(_geld)
 		Events.money_changed.connect(_geld_neu)
 	var m := B.spalte(16); m.size_flags_vertical = SIZE_EXPAND_FILL; g.add_child(m); inhalt = m; _fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; g.add_child(_fuss); fuss_neu(); return m
 func _geld_neu(w: int, _d: int) -> void: if is_instance_valid(_geld): _geld.text = Stil.geld(w)
@@ -63,7 +63,3 @@ func erster(n: Node = self) -> Control:
 		if c is Control and c.focus_mode == FOCUS_ALL and not (c is BaseButton and c.disabled): return c
 		var r := erster(c); if r: return r
 	return null
-
-class TitelStrich extends Control:
-	func _init() -> void: custom_minimum_size = Vector2(26, 54); size_flags_vertical = Control.SIZE_SHRINK_CENTER; mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void: Z.schraege(self, Rect2(0, 5, 9, 44), Stil.AKZENT, .21); Z.schraege(self, Rect2(14, 5, 4, 44), Color(Stil.AKZENT, .45), .21)

@@ -168,7 +168,8 @@ func t_kurve() -> void:
 				if t > 1.8: s.lean += b.st.lean; s.yaw += -b._w.y; s.v += Vector2(b._v.x, b._v.z).length(); s.n += 1; s.jit = maxf(s.jit, absf(b.st.lean - s.last))
 				s.last = b.st.lean; return b.st.crashed)
 			var lean := deg(s.lean / maxf(s.n, 1)); var r: float = s.v / maxf(absf(s.yaw), 0.01); var theo: float = pow(s.v / maxf(s.n, 1), 2) / 9.81 / tan(deg_to_rad(maxf(lean, 1)) + atan2(b.com.x, b.com.y))
-			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (26 if v == 15 else 36) and lean < 54 and r / theo > 0.55 and r / theo < 1.05 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (nur aus der Schraeglage waeren es %.1f, die Reifen halten seitlich mehr), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
+			# 26.12.: voll gehalten sind es bei "Normal" rund 34 Grad statt 40 ("immer noch bisschen zu hektisch")
+			ok("%s %d km/h" % [k, v], not b.st.crashed and lean > (24 if v == 15 else 32) and lean < 54 and r / theo > 0.55 and r / theo < 1.05 and deg(s.jit) < 0.7, "Schraeglage %.1f° (max %.1f°), Radius %.1f m (nur aus der Schraeglage waeren es %.1f, die Reifen halten seitlich mehr), Gegenlenken %.1f°, nach %.2f s bei 34°" % [lean, deg(s.max), r, theo, deg(s.counter), s.t45])
 			b.drive = {gas = 0.4}; var tt := await sim(2.0, func(_t): return absf(b.st.lean) < 0.05)
 			ok("   richtet sich auf", tt < 1.3 and not b.st.crashed, "%.2f s" % tt)
 
