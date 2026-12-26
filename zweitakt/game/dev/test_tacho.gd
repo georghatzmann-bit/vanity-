@@ -27,13 +27,13 @@ func _los() -> void:
 			for kmh: float in [0.0, 5.0, 37.0, 50.0, 64.0, 88.0]:
 				fahre(m, kmh); for i in 90: h.aktualisiere(m, 1.0 / 60.0)
 				var soll := kmh / 3.6 * e; ok("%s %d: Zahl am Moped" % [id, kmh], absf(m.visual.tacho.zahl - soll) <= .58, "%d statt %.1f" % [m.visual.tacho.zahl, soll]); ok("%s %d: Bild = Moped" % [id, kmh], h.zahl == m.visual.tacho.zahl, "%d / %d" % [h.zahl, m.visual.tacho.zahl])
-				ok("%s %d: Zeiger im Bild" % [id, kmh], absf(h._tempo * h.skala - soll) < .3, "%.1f statt %.1f" % [h._tempo * h.skala, soll])
+				ok("%s %d: Tempo im Bild" % [id, kmh], absf(h.kmh - soll) < .3, "%.1f statt %.1f" % [h.kmh, soll])          # seit 0.2.2 steht im Bild nur die Zahl, kein Zeiger mehr (Entwurf A): geprueft wird der Wert dahinter, gleiche Toleranz
 				if T.DISPLAY.has(id): ok("%s %d: Display" % [id, kmh], int(wert(m, "zahl")) == m.visual.tacho.zahl and bool(wert(m, "meilen")) == not metrisch)
 				elif m.visual.kn.has("speedo_nadel"): var a := zeiger(m); ok("%s %d: Zeigerwinkel" % [id, kmh], absf(a - minf(soll, float(wert(m, "skala")) * 1.03)) < .9, "%.2f statt %.2f, Ende %s" % [a, soll, wert(m, "skala")])
 			fahre(m, 40.0, .45); ok(id + ": Wheelie flach zeigt Fahrtempo", m.visual.tacho.zahl == roundi(40.0 / 3.6 * e), str(m.visual.tacho.zahl)); fahre(m, 40.0, 1.2); ok(id + ": Wheelie steil", m.visual.tacho.zahl == roundi(40.0 / 3.6 * e), str(m.visual.tacho.zahl))
 			m.st.speed = 40.0 / 3.6 * cos(1.2); for i in 60: m.visual.update_state(m.st, 1.0 / 60.0)          # so kommt es vom Mitspieler an
 			ok(id + ": Mitspieler im Wheelie", m.visual.tacho.zahl == roundi(40.0 / 3.6 * e), str(m.visual.tacho.zahl))
-			fahre(m, 20.0, 0.0, 10.0); ok(id + ": durchdrehendes Rad, Zahl im Bild bleibt Fahrtempo", m.visual.tacho.zahl == roundi(20.0 / 3.6 * e)); ok(id + ": durchdrehendes Rad am Moped", m.visual.tacho.zahl_rad == (roundi(20.0 / 3.6 * e) if id == "beta" else roundi((20.0 / 3.6 + 10.0) * e)), str(m.visual.tacho.zahl_rad))
+			fahre(m, 20.0, 0.0, 10.0); ok(id + ": durchdrehendes Rad, Zahl im Bild bleibt Fahrtempo", m.visual.tacho.zahl == roundi(20.0 / 3.6 * e)); ok(id + ": durchdrehendes Rad am Moped", m.visual.tacho.zahl_rad == (roundi(20.0 / 3.6 * e) if id in ["beta", "ninja"] else roundi((20.0 / 3.6 + 10.0) * e)), str(m.visual.tacho.zahl_rad))          # Beta und Ninja messen vorn (tacho_moped.gd)
 			fahre(m, 40.0, 0.0, .6); ok(id + ": normaler Schlupf zaehlt nicht", m.visual.tacho.zahl_rad == m.visual.tacho.zahl); m.queue_free(); h.queue_free(); await process_frame
 	g.settings.metric = true; print("== Skala nach Umbau"); var zyl := {}; for p: Dictionary in g.catalog.parts: if p.slot in ["zylinder", "auspuff", "ritzel", "motor", "extra"]: zyl.get_or_add(p.slot, []).append(p.id)
 	for id: String in ["s51", "s50", "schwalbe", "sr50", "star", "habicht", "s51e"]:

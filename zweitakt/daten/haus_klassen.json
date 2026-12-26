@@ -1,0 +1,233 @@
+{
+ "_": "Baualter je Gebaeude (Stelle = Nummer in game/data/buildings_meta.json): 0 alter Kern, 1 bis 1968, 2 1969-1990, 3 1991-2010, 4 ab 2011, - unbekannt. sicher: h hoch, m mittel, g gering, - keine. Quelle: alte Luftbilder 1953-2020, Zensus-Zellen, Denkmalliste, Bebauungsplaene (siehe daten/QUELLEN). fachwerk = einzige Gebaeude mit belegtem Fachwerk. foto = auf Fotos gesehene Farben, Laeden, Sprossen, Holz (Farbnummern: AKZENT/RAHMEN_P in tools/bake_buildings.py)",
+ "klasse": "333322---114111---21-23-22-42-1-----2121-1-11-2-422-2-141-11-14--111-113-11432142-114241224242144442214411-1342414-42441342-314442323132131111111101111111111-11111111111111111111111111111111111111111411-101011112111-11111411101-1111211111111114111111111111111111111-41111111111111101141100011021111-111111111123-12-1111113313111111010100000000103111311-11-2-211122122333323312223131333131331133113331441231231121-33-23242442332132422222222242122212222322223322222322222222222212222222222222222222222222223233222242222324324222222322-12222242414212224124212222222221111-221221322222222222222222221122333313133231131111111111111113112142212112211-21111112-211121-12211111111111221111221121111111113144211-4-1111111111-1111111111111111111142223333222222222222222222222222222222222222232244222-222222222244242222222223222342232331113133333331333331141331433311333333331331311232133213223342333333133123133333443344144414413143433344344434443444344444343423142413-43233333443132223214441433334434444044444444444444444444444433444144-414444444444444444144-44444444444444444314444-41112141113111332-34444144144144441-4442444414444431123312222113111-112211111-31111111221111111131121111111211-121211122122113111331111123211311213312111213312322211222121141112212121111122212122333133333323233333333333333333333333333341433333133331333333333131331333333333333333333113331333343334333333333111133333333113133132133311333141311333113311331123132233312442313134113132332222222222222222232321-2111223113-133113212211322311122-1111111111114-11122332-21113322222221232222222222232222-33321-222231333444443332343444244444313432444443133444433334334442244343432111-4-24322322443341213132212212111223322222222222222223114222222222222222222222222212222222211111113121111122413131412112-1222221112111311-13222-2321114112232114142111211141212121111211111121-11111111111111111113111313321132-21111114111011121111111333121133333313333311133333433133232114421341111-1111131-1111111111111111111121--131121-11-1-112-1--1112111133113333324332241331133111111111111111111111111-11111111112112112111111111122223222122222214313322111211111214124222412112122-1222112122222221121411212143131121212142441111213121212---411111211123312221223331213121411--331421444412112121111133-31-224214444444444444444444444444444444444444444444444441444444444444444444444444444444444444444444444444444444444444444444444414444444444444444444444444444444444444244414-4444444444444444444444444444444444442234444-434212411442414242444444444444444444444444444444444444444444444444444444444444444441421141111111111121-323323323422243-311122432331223334312-22221313333333113414434343334444443444443141-23343344233422233233334333343333111111412111121111-1124232222222222211211211321213111111211121111111111132-11211221112211211114111111211111121322121311111111121211111421222111211424111211111111221111211241111211212111122212212122111222222222122242212342333121322242313212222212232122212-2222224222222422222322222242222442223232214322223-3211312121112-142111121121111131111111121111111112122311-11211121111111111114433333333313323333333333131313233332332--323-322322232121112122222212122-222322333332222222222222222-322222242223222322222-22222223332242-222232222242222222222222222222222222332223222423232222222-22-222222222222222222222222222222222222222222222-42444344442242422222242244444444442422222222224424242242422222244242422424244444444444442222224222222222222232222242223223422242222232222222223242242222222222333222222222224222123321221323433-33323344324443--142-2324433112114423-3443434444-42444443-2-24412422224244242243443414413131333333334444-344344443433333344441444444244222324-243333433343334333444431144434-443444444-44441443443443-4444414144444444444434444233322322444333332323-41444434444224444444444444444444444444",
+ "sicher": "gggghh---hgmmgh---gg-gg-mm-gh-h-----hghm-h-hg-h-hgh-h-gmh-mg-mg--ggm-hhg-ggmhmmgg-hgmgmhhgmmghgmmmhmggmghm-gghmmgg-mmghhggh-mhhhhhhhhhmhhmhhhhhhhhhhhhhmhhhhh-hhmhhhhhhhhhhhhhhhmhhhhhghhhhhhhhhghhhhmhghh-hhhhhhhhmhmh-hmhmhhgmhhh-hhmmmhhhhhhhhhhmhhhmhhhhmmhhmmhhhhhhm-gmhhhmhhmhmmhhhhhhghhhhhhmhmhhhh-hhhhmhhmmhhm-hg-mhhhhhmmhghhmmhhhhhmhhhhhhhhhhmhghhhh-hh-h-hhhmmhhmhghghmghhgmhmhmhmmmhmhmmhhhmhhmmhhgghmmhhghmgg-hm-hmhhmgmhgghhghghhhhhhhhhhhmhhhhgghhghhhgmmhhhhhhhhhhhmhhmhhmghhhhhhhhmhmhhhhhhhhhhhmhhhmgmgghhghghhmhghggggmmhghgghh-hmhhhhghhggmhghhmgmmhhhhhhhmgghmhgh-hhhmmgghmhhhhhhhhhhhhhhhmhhghhghhmhhhhhmhgggmhghhhhhhmhhhhhghhgmmgmhghhmmhh-mhhhhhhh-hhhggh-hhmmmhhhhhmhhhmhmhmhghhgmhmhhhghhhgmmhmhh-g-hhhhhhhhhm-hhhmmhhhhhhhhhhhhhhhghhhggmghhhhhghgmhhhhhhhhhhhhhhhhhhhmhhhhhhhhgghhmhmh-hhhhhhhhhhmhhmhhhhgmmghmhmgghhhmhmmhhhmhhmghmmhhhhhhhhhghhmhghghhhmhmmmghmhmghmhhhghhmmhhmhhmgghgmhhmghhghhhhhhhmmgghhghhggghhmhmhgggmmggghggmgggggmggmgmggghmhghmhmmggg-hmghmmghhmmhhmgggmmmmhhhgggmgghgggghhggmmhhmmhhhhhhhhhhhhhhhgmhhhmhh-hhhghhghhhghhhhghhhhh-hhhhmhghhhghhhhghgghhgh-hhmmghghhhhhmmgmh-mhhghmhhhhhhmhhhh-hhgmhhhhghhhhhhhmhghhgggmhgmhmh-hmghgmmmm-gghhhhmhgghhghhhgmghhmgmhhhghmmm-hmmghghggggghhhhhhhhmhghhghhhhmmghhgghmghmhgggmggmhhhhhgghmhhghhhghhmhhhhmhhmgghghhhhhghhghhhmgmgmhmmhmhmhmmhhhhhhhhhhhhhmmgghmmhmmhhmmmhhmmmhhmmhhhmhmhhmmmhhmmmhhhmmhhhhmhmmggmmmmhghhhghhmhhmhhmhhhhhhghhmmmhhghhmhmhhmhmhhmghhhhmhhhmmhhgmhhghhhhhhhhmhhhhhmmhmhmhmhhhmhhgmhhhhhhhhhhhhhhhhhhmhhhh-gmghhhgmmm-hgmhgmhmghhhghhmhhhmm-hhhhmhhmhhhgg-hghmgmmg-ggmmhhhhhhmghgmghmmhhmhhhhgghhhm-hhhhg-mhhhhhhmmhhhmghgmmhgmmhgghggmgmmhhgghghggghhmgmggggmghhhmggggmggmmhmmgmm-h-hmghghmhhhmghmmhghgmmhmmhhmhhhhgghhghhhhhhhhhhggmmhhmhhghhhhhhhhhhhhhhhhhhhhhhhmhhghhhhmhhhhhhhgghhghghhgmghghmhghhh-hhhhmghhgmhhhhhh-hhmhg-mghghhhghhhmhhhgghmmhhmhgmmhmmghghmmmhmhhhhhgm-hmhmhmhhhhhghhhhhmhghmhhgghgmhgm-mgmhmhhgmhhhhgmgmhhhghgghhgghghhghghhmmhhmhghhghhhgmmhmhggghhggghmghmhh-mhhmhgh-hhhhhhhhhhhhhhmhhhghgh--hmhmgh-mm-h-hhg-h--hhhghmhhgghhgggggggggggghggghggmhhhhhhhmhhhmhhhghhhhhhh-hmhhhmhhhhghhmggghhhhhhhhhhhhhhmmghhhhhhhhmgmhmggmhhhmmhhmhhhghgghgmhhhhmhghg-hmmhhhmhhhhhhhhhhghmhhmhmhgggghhghhmmhmghghghhhhgmhhmhh---mhhhhhhgmhhgghhmmgggggghhhgggmmgm--mgmggmggmmmmhggmggmhmhmh-gh-ggggmhhhhhhhghhhhghhhhghhhhhhghhhhhhhhhhhhhhhhhhhhgghhhghhhhhghhhhhghghghhhhghhhhhhghhhghhhhhhhgghhhhhhhhhhhhhhhhhhhghhhhhhhgggghhhhhhhhhhhhhhhhhhhhhghhgghgghhghhghhghh-hhhhhhhhhhhghghhhhhhhhhhhhhhhhhhhhhhhhghhhh-hmhmghhhhghghhhghghhhhhhhghhhhhhhhhhhhhhhhghhghhhhghhhhhhhhhhhhhhhhhhhhmghghhhhhhhhhhghhhhhhhhhhmhhmmh-hhghggghgghgggh-ghhhhhgmmggghmggggggm-mmmmmhmhhmgggghmgghmmhgggggghhhmhgmggghhmhhm-gmmghmhmhgghhmhhhhhhhhghhhmghhhhghmhhmghmghhmghhmh-hmhhhghhmhmhhghhmhhhhhmhhggghmhmhhhhmgghmgmhhghhhhmhhmg-hhmhhhhhgghmhghmhmhhmmmgmmmghhhhhghgmhhhmhmmhhhmhmhgggghgmhggghhmhhggmgggghgggghmggmmhhhhhgmhmhmhmhgmgmgmhhhmghhmhhmhhgmhhhhmhmmhhhmhghhhmmgmhmghhggghghhgghmgghghmhmmhmhhghhhhmhgg-mhghhhhhhgghhmhgghhghhhhhhghghmgmmhhmmghhmhghhhhm-hmhhghhhhhmmh-gghhhghghhgmhgmhghhhghhhgmhhhmhhghhhmghghg-mhghhgghhhmhmmhhmhhgghhgggmmhhhmghghhhhhmmmhhhhhhhhhhhhhhmh--hhh-hhhhhhmhmhhhhhhhgmhhhhghhmh-hmmhghhhmhhhhhhhhhhhhmhhhhh-ghhhhhmmhhhghhhghhghh-hhhhhghhhmhhmh-hhhghhhhhhghhhhghhhhhmhhhhhhhhhhhhhhhhhhhhhhhghhhhhhhhhhh-hh-mghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh-mhmgmgggmghhmhghhhhhhmhhhhghghggggggghhghhhhhhmhhghghhghmhmmhghmhhhhhhhhhhghhhhhhhhhmhhhhhhhhgmmhmmmmmhhhghhghmghhghhhhhhhmhhghhhghhghhhhhhhhgghghhmhhhhmhgmhhhhhhhhhhhhhhhhmhhhhhgghhhmhhmhghg-mmhmghgggmgggg--mgm-hggmggghhmghhggh-mghhggghhh-hghhhghm-g-mgmhggmhhhhhmhhmggmghgghhhhhhhghhhhhhhhhgmgg-hgmmggmgmgmmhmghgggmhhhghggmmgggmghm-hgghghmhhgghhmghhhgggghhhggggg-ggggmghmg-ghmghhmghhgmhg-hhgghhhhhhhhhhhhhhmhghhhhgmhgmgmmhmmhmhmhgmgmg-gmhhmmgmgmgggmhhhhhhhhhhhhhhhhhhhhhhhh",
+ "fachwerk": {
+  "1986": [
+   "E6E2D8",
+   "3B2A20"
+  ],
+  "690": [
+   "D9BE82",
+   "4A3223"
+  ],
+  "701": [
+   "DED6C4",
+   "6E3B28"
+  ],
+  "1810": [
+   "DDD8CC",
+   "3B2A20"
+  ],
+  "1817": [
+   "DDD8CC",
+   "3B2A20"
+  ],
+  "1804": [
+   "DDD8CC",
+   "3B2A20"
+  ]
+ },
+ "foto": {
+  "336": {
+   "putz": "E2BF66",
+   "laden": 2,
+   "sprossen": 1,
+   "ecken": "B98A66",
+   "sockel": "B08C6C",
+   "rahmen": 0,
+   "ohne_laden": 1,
+   "tor_vorn": [
+    0.13,
+    3.0,
+    2.9,
+    "scheunentor",
+    10
+   ]
+  },
+  "338": {
+   "putz": "E2BF66",
+   "laden": 2,
+   "sprossen": 1,
+   "ecken": "B98A66",
+   "sockel": "B08C6C",
+   "rahmen": 0,
+   "ohne_laden": 1
+  },
+  "331": {
+   "putz": "E2BF66",
+   "laden": 2,
+   "sprossen": 1,
+   "ecken": "B98A66",
+   "sockel": "B08C6C",
+   "rahmen": 0,
+   "ohne_laden": 1
+  },
+  "333": {
+   "putz": "E2BF66",
+   "laden": 2,
+   "sprossen": 1,
+   "ecken": "B98A66",
+   "sockel": "B08C6C",
+   "rahmen": 0,
+   "ohne_laden": 1
+  },
+  "618": {
+   "putz": "E2DAC6",
+   "laden": 1,
+   "rahmen": 0
+  },
+  "625": {
+   "putz": "E4D5CA",
+   "laden": 1,
+   "rahmen": 0,
+   "ohne_laden": 1,
+   "gaube": [
+    "BRETT_S",
+    "5B3D2A"
+   ]
+  },
+  "620": {
+   "putz": "E8E7E2",
+   "rahmen": 0
+  },
+  "390": {
+   "putz": "B9A57C",
+   "og": [
+    "SCHINDEL",
+    "8E9496"
+   ],
+   "tor": 7
+  },
+  "391": {
+   "art": "scheune",
+   "putz": "E0DED6",
+   "tor": 14
+  },
+  "384": {
+   "art": "scheune",
+   "putz": "CFCBBE",
+   "tor": 7
+  },
+  "381": {
+   "art": "scheune",
+   "putz": "DBDAD2",
+   "tor": 8
+  },
+  "136": {
+   "putz": "D2D5D9",
+   "rahmen": 0
+  },
+  "152": {
+   "putz": "D2D5D9",
+   "rahmen": 0,
+   "sockel": "A9AEB2",
+   "tor_vorn": [
+    0.42,
+    3.2,
+    3.4,
+    "scheunentor",
+    7
+   ]
+  },
+  "826": {
+   "putz": "E6DEC6"
+  },
+  "646": {
+   "putz": "E8E3CC",
+   "rahmen": 0
+  },
+  "727": {
+   "putz": "E8E7E3",
+   "rahmen": 0
+  },
+  "721": {
+   "putz": "DCDFDF",
+   "og": [
+    "BRETT_S",
+    "93A3A6"
+   ],
+   "rahmen": 0
+  },
+  "142": {
+   "putz": "EBE1CB",
+   "rahmen": 0
+  },
+  "149": {
+   "putz": "E8E7E2",
+   "tor": 1,
+   "gaube": [
+    "BRETT_S",
+    "5B3D2A"
+   ]
+  },
+  "150": {
+   "putz": "E8E7E2",
+   "tor": 1,
+   "gaube": [
+    "BRETT_S",
+    "5B3D2A"
+   ]
+  },
+  "154": {
+   "putz": "E8E3D3",
+   "sockel": "74797D",
+   "rahmen": 0
+  },
+  "168": {
+   "putz": "E6D5CC",
+   "laden": 1,
+   "balkon": 3,
+   "tor": 12
+  },
+  "161": {
+   "putz": "E8DAB4",
+   "laden": 0,
+   "rahmen": 0
+  },
+  "179": {
+   "putz": "C6B68F"
+  },
+  "874": {
+   "putz": "E8E7E2",
+   "rahmen": 0
+  },
+  "871": {
+   "putz": "CDB88C",
+   "og": [
+    "BRETT_S",
+    "4B3426"
+   ],
+   "rahmen": 1
+  },
+  "906": {
+   "putz": "E8E8E4",
+   "rahmen": 0
+  },
+  "234": {
+   "putz": "E6E2D6",
+   "rahmen": 0
+  },
+  "1803": {
+   "halle": [
+    "E9E9E6",
+    "9A9FA1",
+    2.9
+   ]
+  },
+  "2229": {
+   "halle": [
+    "EDEDEA",
+    "EDEDEA",
+    2.9
+   ]
+  },
+  "1769": {
+   "halle": [
+    "E9E9E6",
+    "A3A7A8",
+    3.4
+   ]
+  }
+ }
+}

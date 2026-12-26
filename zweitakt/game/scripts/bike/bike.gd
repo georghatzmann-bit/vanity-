@@ -1012,7 +1012,9 @@ func _burnout(dt: float, vf: float, air: bool, front: bool, rear: bool) -> void:
 ## So viel Halt hat das Hinterrad dabei. Zug gegen Gewicht im ersten Gang: Serie um 0,35, mit etwas Tuning ab 0,55, E Ride ueber 1. Schwache bekommen das Rad nur mit der Kupplung los, dann bleibt es aber los
 func _bo_haft() -> float:
 	var g: float = motor.gears[1] if not motor.vario else float(motor.p.i_max) * float(motor.p.achs)      # Roller: der Riemen wird lang, sobald das Rad dreht. Mit der Uebersetzung von jetzt haette es wieder Halt und wuerde zucken
-	var z := motor.nm_peak * motor.gut * g * motor._eta / (wr.R * M * G); return lerpf(1.0 if not _bo_kup else BO_HAFT * 0.85, lerpf(BO_HAFT, BO_HAFT * 0.72, smoothstep(0.9, 1.8, z)), smoothstep(0.41, 0.47, z))
+	var z := motor.nm_peak * motor.gut * g * motor._eta / (wr.R * M * G); var h := lerpf(BO_HAFT, BO_HAFT * 0.72, smoothstep(0.9, 1.8, z))
+	if motor.vario: h = minf(h, 0.80 * float(motor.zug_stand) * motor.gut / (0.6 * M * G))      # aus dem Stand zieht der Roller schwaecher. Sonst bliebe das Rad manchmal einfach stehen (Gleichgewicht aus Kupplung und Reifen)
+	return lerpf(1.0 if not _bo_kup else BO_HAFT * 0.85, h, smoothstep(0.41, 0.47, z))
 
 ## Liegengeblieben: absteigen und schieben (Gas halten). Kommt jeden Berg hoch, nur langsam.
 var _schritt := 0.0; var _schub_t := 0.0

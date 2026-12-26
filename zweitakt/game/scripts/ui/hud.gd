@@ -26,7 +26,7 @@ var auftrag := {}                          ## letzter Stand aus mission_started/
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
 var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a := 0.0; var _weg_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _stunde := 15.0; var _sturz := 0.0
-var _strasse := ""; var _limit := 0; var _str_t := 0.0; var _str_a := 0.0; var _defekt: Array = []; var _def_t := 0.0; var _def_seit := {}; var _tat := {}; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0
+var _strasse := ""; var _str_n := 0; var _limit := 0; var _str_t := 0.0; var _str_a := 0.0; var _defekt: Array = []; var _def_t := 0.0; var _def_seit := {}; var _tat := {}; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0
 var _aa := 0.0; var _letzt := {}; var _auf_t := 0.0; var _auf_k := ""        ## Auftrag: Deckkraft, letzter Stand, seit wann, welcher Schritt
 var _geld := 0.0; var _geld_von := 0.0; var _geld_z := 1.0; var _geld_t := 0.0; var _delta := 0; var _delta_t := 0.0
 var _za := 0.0; var _tu := {}; var _ta := 1.0; var _malt := true               ## _tu = der eine Hinweis mit Taste, _za seine Deckkraft, _ta Deckkraft von Tempo und Gang
@@ -78,7 +78,7 @@ func _process(dt: float) -> void:
 	if zf or art == "aus": tipps.bild.modulate.a = 0.0          # die Tipps gehoeren zum Fahren
 	elif da: tipps.takt(dt, b)
 	if is_instance_valid(_hilfe): _hilfe_takt()
-	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _tr_auf >= 0.0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or _str_a > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); if lebt or _malt: _malt = lebt; _z.queue_redraw()          # meistens ist hier nichts zu malen
+	var lebt := _za > .0 or fl or art != "aus" and (_aa > .0 or _tr_auf >= 0.0 or _geld_t > 0.0 or _stufe > 0 or _pol_t > 0.0 or not _defekt.is_empty() or _modus_an() or art == "wenig" and _ziel_a > 0.0); var sn := hash([_str_a, _strasse, _limit, zu_schnell(), mini.visible, Stil.kontrast]); if lebt or _malt or sn != _str_n: _malt = lebt; _str_n = sn; _z.queue_redraw()          # meistens ist hier nichts zu malen; der Strassenname steht still und wird nur neu gemalt, wenn er sich aendert
 ## Wohin es gerade geht (Vector2.INF = nirgends), wie der Punkt heisst und wo er an der Strasse liegt
 func ziel_ort() -> Vector2:
 	if ziel != Vector2.INF: return ziel

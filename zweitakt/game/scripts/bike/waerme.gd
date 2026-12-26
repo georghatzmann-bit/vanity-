@@ -1,9 +1,9 @@
 extends RefCounted
-## WAERME. Echte Temperaturen in Grad C fuer jedes Moped, 0.2.2. bike.gd _waerme() ruft takt() je Physikschritt, verschleiss.gd bremse() mit 10 Hz. Laeuft auch ohne Moped (dev/test_waerme.gd, Simulation).
+## WAERME. Echte Temperaturen in Grad C fuer jedes Moped, 0.2.2. bike.gd _waerme() ruft takt() je Physikschritt, verschleiss.gd bremse() mit 10 Hz. Laeuft auch ohne Moped (dev/test_verschleiss.gd balance).
 ##
 ## RECHNUNG: Ein Klotz Metall. Rein kommt Waerme je nach Last und Drehzahl, raus geht sie mit dem Fahrtwind (Luft), dem Geblaese (Star, Habicht) oder dem Kuehler (Beta, Jetforce, Ninja).
 ##   Motor.heat(p) bestimmt, wie heiss er bei Dauervollgas mit Fahrtwind wird: 0,6 normal, ab 0,9 wird es eng, ab 1,0 klemmt er auch in voller Fahrt nach rund drei Minuten Vollgas (mager, viel Fruehzuendung). Im Stand fehlt der Wind, darum macht ein Burnout JEDEN Motor heiss, normales Fahren keinen.
-##   Gemessen (dev/test_hitze.gd burnout, W und S im Stand, ab Stadttemperatur): S51 Serie nach rund 70 s heiss, nach 150 s klemmt er. Voll getunt 55 und 120 s. E Ride 90 s, nach 145 s schaltet er ab.
+##   Gemessen (dev/test_hitze.gd burnout, W und S im Stand, ab Stadttemperatur): S51 Serie nach rund 70 s heiss, nach 150 s klemmt er. Voll getunt 55 und 120 s. E Ride 90 s, nach 145 s schaltet er ab. Jetforce 70er 66 und 147 s, 95er 56 und 126 s, Ninja Serie 87 und 233 s, Beta Serie rund 90 s. Star und Habicht haben ein Geblaese und werden nicht heiss, die Serien-Jetforce schafft gar keinen Burnout.
 ## Quellen: Zweitakter luftgekuehlt, Kopf an der Kerze: Bummeln 140-165, normal 175-200, ab 205-230 zu heiss, 260 kurz vor Schluss (yamaha-enduros.com 20005, modernvespa.com 194822).
 ##   Wasser: 90-95 normal, Warnlampe 110 (motor-talk.de 5984003). E-Antrieb: Regler nimmt ab 85 Grad linear Strom weg, bei 100 ist Schluss (VESC-Standard).
 ##

@@ -354,3 +354,8 @@ Aufträge können jederzeit mittendrin abbrechen. Darum gilt für jedes Modul:
 - **Laden** (`core/zeitlinie.gd`): `ZL.notiz("Name")` vor schwere Schritte, `await ZL.atmen(self)` dazwischen, Modelle mit `await ZL.hole(...)`. Jedes Bild über 250 ms steht als `[Bild]` mit Ursache im Protokoll. Vor einem Sprung der Kamera `await ground.vorladen(p)`.
 - **Zweimal gestartet** (`core/einmal.gd`): das zweite holt das erste nach vorn und geht zu.
 - Prüfen: `dev/test_ende.gd` (Lagen, `--hundert=N`), `dev/test_fokus.gd` (Xvfb), auf echtem Windows `tools/fenster_pruefung.ps1` (startet durch `tools/fenster_auftrag.txt`).
+
+### Kurze Filme mit Ton (Szenen)
+- `game/dev/zeig_film.gd` fährt neun Szenen in der echten Stadt nur mit Tasten: wheelie_s51, wheelie_eride, burnout_beta, stoppie_eride, sturz_vorn, sturz_ueberschlag, laufen, jet_fahrt, ninja_fahrt. Neue Szene: Eintrag in `SZENEN`, Drehbuch `s_<name>()`, Ziele in `ziele()`.
+- Aufnehmen auf GitHub: Zeile `zeig_<szene>|1280x720|||--preset=mittel --skala=0.67` in `tools/film_auftrag.txt`. Jeder Rechner fährt die ganze Szene und zeichnet ein Drittel. Ton und Bild kommen aus einem Lauf (Godots Filmschreiber, `tools/film_ton.py`), Versatz unter 30 ms.
+- Damit alle drei Rechner dieselbe Fahrt fahren, beginnen die Zufallszahlen fest. Vorher prüfen ohne Bild: `godot --headless --path game --fixed-fps 60 --script res://dev/zeig_film.gd -- --pruef --szene=wheelie_s51`.

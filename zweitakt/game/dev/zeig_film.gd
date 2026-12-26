@@ -94,7 +94,15 @@ func _lauf() -> void:
 	var n := roundi(float(S.dauer) * 30.0); var teil := int(a.get("teil", "0")); var teile := int(a.get("teile", "1")); von = n * teil / teile; bis = n * (teil + 1) / teile
 	if a.has("nur_bilder"): bis = mini(bis, von + int(a.nur_bilder))
 	print("SZENE %s, %d Bilder, davon hier %d bis %d, Aufbau %d s" % [szene, n, von, bis - 1, (Time.get_ticks_msec() - _t0) / 1000]); if not pruef: RenderingServer.render_loop_enabled = false
+	_wuerfel(b, 2); _wuerfel(f, 1); _wuerfel(kam, 0); for kn: Node in b.find_children("*", "", true, false): _wuerfel(kn, 1)
 	_erstes = Engine.get_process_frames() + roundi(float(S.vor) * 60.0); physics_frame.connect(_takt)
+## Die drei Rechner muessen genau dieselbe Fahrt fahren, sonst springt das Bild an den Nahtstellen: der Zufall im Spiel (Unruhe im Wheelie, Sturz, Klang) bleibt, faengt aber ueberall mit derselben Zahl an
+func _wuerfel(o: Object, tief: int) -> void:
+	for q: Dictionary in o.get_property_list():
+		if q.type != TYPE_OBJECT or not (int(q.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE): continue
+		var v: Variant = o.get(q.name)
+		if v is RandomNumberGenerator: v.seed = hash(q.name) + 11
+		elif tief > 0 and v is RefCounted and v.get_script() != null: _wuerfel(v, tief - 1)
 func _stadt() -> PackedVector3Array:
 	var netz: RefCounted = load("res://scripts/life/netz.gd").new(); netz.laden(); welt = load("res://scripts/world/world.gd").new(); root.add_child(welt)
 	var ck := Camera3D.new(); root.add_child(ck); ck.make_current(); var p0: Vector2 = S.strasse[0]; ck.global_position = Vector3(p0.x, geo.height(p0.x, p0.y) + 3.0, p0.y)
@@ -106,7 +114,6 @@ func _platte() -> void:
 	var kiste := func(gr: Vector3, p: Vector3, farbe: Color, eb := 1, stoff := "asphalt") -> void:
 		var s := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = gr; cs.shape = x; s.add_child(cs); s.position = p; s.collision_layer = eb; s.set_meta("surface", stoff); var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = gr; mi.mesh = bm; var ma := StandardMaterial3D.new(); ma.albedo_color = farbe; ma.roughness = .9; mi.material_override = ma; s.add_child(mi); welt.add_child(s)
 	kiste.call(Vector3(60, 2, 1400), Vector3(0, -1, -600), Color(.3, .3, .31)); for i in 120: kiste.call(Vector3(.12, .01, 3), Vector3(1.8, .003, 20 - i * 6.0), Color(.85, .85, .82), 0)
-	kiste.call(Vector3(20, .12, 4), Vector3(0, .06, -82), Color(.55, .55, .53), 1, "concrete"); kiste.call(Vector3(20, 3, .4), Vector3(0, 1.5, -83), Color(.7, .66, .58), 2, "brick")
 	if pruef or not bild: return
 	var fx: Node3D = load("res://scripts/fx/fx.gd").new(); welt.add_child(fx); welt.sys.fx = fx; fx.build(welt)
 	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(.62, .70, .78); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.8, .85, .95); e.ambient_light_energy = .7; we.environment = e; root.add_child(we)
@@ -117,7 +124,7 @@ func _takt() -> void:
 	var fertig := takt + 1 >= roundi((float(S.vor) + float(S.dauer)) * 60.0)
 	if takt >= 0: _merken(); if bild: _zeichnen()                       # der letzte Durchlauf ist fertig gerechnet und noch nicht veraendert: genau der gehoert zu seinem Ton
 	if fertig: physics_frame.disconnect(_takt); _ende(); return
-	takt += 1; t = takt / 60.0 - float(S.vor); _kamera(); _p_alt.append(grad()); var soll: Array = call("s_" + szene); tasten(soll)
+	takt += 1; seed(hash(takt)); t = takt / 60.0 - float(S.vor); _kamera(); _p_alt.append(grad()); var soll: Array = call("s_" + szene); tasten(soll)
 	if a.has("klappe"): _klappe()
 	if not pruef and t > -1.0:                                           # nicht schneller als echt: manche Klaenge zaehlen echte Millisekunden
 		var u := Time.get_ticks_usec(); if u - _uhr < 16000: OS.delay_usec(16000 - (u - _uhr))
@@ -148,9 +155,9 @@ func _zeichnen() -> void:
 	var nr := t * 30.0; if absf(nr - roundf(nr)) > .01: return                                 # jeder zweite Takt ist ein Bild
 	var i := roundi(nr); if i < von - 120 or i >= bis: return
 	if i < von - 15:                                                                        # vier Sekunden davor klein und grob: Rauch, Funken und Licht sollen schon da sein
-		if _stufe == 0: _stufe = 1; root.disable_3d = false; (load("res://scripts/world/sky.gd") as GDScript).viewport_anwenden(root); root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = .1
+		if _stufe == 0: _stufe = 1; root.disable_3d = a.has("klappe"); (load("res://scripts/world/sky.gd") as GDScript).viewport_anwenden(root); root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = .1
 	elif _stufe != 2:
-		_stufe = 2; root.disable_3d = false; (load("res://scripts/world/sky.gd") as GDScript).viewport_anwenden(root); root.scaling_3d_scale = float(a.get("skala", "1.0")); root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if root.scaling_3d_scale < .99 else Viewport.SCALING_3D_MODE_BILINEAR; _t0 = Time.get_ticks_msec(); print("BILD AB t=%.2f" % t)
+		_stufe = 2; root.disable_3d = a.has("klappe"); (load("res://scripts/world/sky.gd") as GDScript).viewport_anwenden(root); root.scaling_3d_scale = float(a.get("skala", "1.0")); root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if root.scaling_3d_scale < .99 else Viewport.SCALING_3D_MODE_BILINEAR; _t0 = Time.get_ticks_msec(); print("BILD AB t=%.2f" % t)
 	RenderingServer.force_draw(true, 1.0 / 30.0); if i < von: return
 	var im := root.get_texture().get_image(); im.save_jpg("%s/%05d.jpg" % [a.ziel, i], .93); _gemacht += 1
 	if _gemacht <= 3 or _gemacht % 20 == 0: print("Bild %d (Nr. %d) nach %.0f s, %s" % [_gemacht, i, (Time.get_ticks_msec() - _t0) * .001, im.get_size()])
@@ -179,7 +186,7 @@ func s_wheelie_s51() -> Array:
 	if t < .5: return faehrt(16.0)
 	if t < 1.05: return ["Shift", "W"]                                         # Kupplung ziehen, Gas
 	if t < 7.6: return haelt(float(S.get("winkel", 45.0))) if t > 1.5 else ["W"]
-	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b))                                      # Gas weg, Vorderrad kommt runter
+	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b)) + (["S"] if grad() > 12.0 else [])                # Fuss auf die Hinterradbremse, Vorderrad kommt runter
 func s_wheelie_eride() -> Array:
 	if t < .4: return faehrt(16.0)
 	if t < .5: return ["Shift", "W"]                                           # Wheelie-Modus antippen

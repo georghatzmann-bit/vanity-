@@ -155,10 +155,10 @@ func stream(cam: Vector3) -> void:
 		for o in arten: _fuellen(o, true)                                # Start, Teleport
 		_cam_alt = cam; _physik_zellen(99)
 	else:
-		_cam_alt = cam
+		var weg := cam.distance_to(_cam_alt); _cam_alt = cam
 		for i in range(_wartet.size() - 1, -1, -1): if _tauschen(_wartet[i]): _wartet.remove_at(i)
 		for k: int in _dirty: _fuellen(arten[k], true)
-		for k in 2:                                                       # reihum zwei Arten je Bild; steht die Kamera, gibt es nichts zu tun
+		for k in clampi(ceili(arten.size() * weg / 11.0), 2, 8):          # reihum: nach 11 m Fahrt ist jede Art wieder neu gefuellt, auch bei 100 km/h und 30 Bildern (sonst ploppen Zaeune halb gewachsen auf). Steht die Kamera, gibt es nichts zu tun
 			_next = (_next + 1) % arten.size(); var o := arten[_next]
 			if o.tausch < 0 and o.bei.distance_squared_to(cam) > .6: _fuellen(o)
 	_bewegte()

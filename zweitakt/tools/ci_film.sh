@@ -29,7 +29,7 @@ zeig() {   # name groesse schalter: ganze Szene fahren, eigenes Drittel zeichnen
   for v in 1 2; do
     echo "== $1 Teil $teil von $teile, Versuch $v"; rm -f "$o/ton_$teil.avi" "$o/bilder"/*.jpg
     # shellcheck disable=SC2086
-    xvfb-run -a -s "-screen 0 ${2}x24" timeout -k 10 2400 stdbuf -oL godot --path . --rendering-driver vulkan --audio-driver Dummy --resolution "$2" --fixed-fps 60 --write-movie "$o/ton_$teil.avi" --script res://dev/zeig_film.gd -- --bild --ziel="$o/bilder" --spur="$o" --szene="${1#zeig_}" --teil="$teil" --teile="$teile" $3 </dev/null 2>&1 | tee "$o/protokoll_$teil.txt" | grep -E '^(SZENE|BILD|Bild|FERTIG|FEHLER)|^  (ok|FEHLT)|^ +-?[0-9.]+ s  |SCRIPT ERROR|Vulkan ' | head -200 || echo "Abbruch, siehe Protokoll"
+    xvfb-run -a -s "-screen 0 ${2}x24" timeout -k 10 2400 stdbuf -oL godot --path . --rendering-driver vulkan --audio-driver Dummy --resolution "$2" --fixed-fps 60 --write-movie "$o/ton_$teil.avi" --script res://dev/zeig_film.gd -- --bild --ziel="$o/bilder" --spur="$o" --szene="${1#zeig_}" --teil="$teil" --teile="$teile" $3 </dev/null 2>&1 | tee "$o/protokoll_$teil.txt" | grep -E '^(SZENE|BILD|Bild|FERTIG|FEHLER)|^  (ok|FEHLT)|^ +-?[0-9.]+ s  |SCRIPT ERROR|Vulkan ' | awk 'NR <= 200' || echo "Abbruch, siehe Protokoll"
     grep -q '^FERTIG' "$o/protokoll_$teil.txt" && break
   done
   python3 -I ../tools/film_ton.py "$o/ton_$teil.avi" "$o/spur_$teil.json" "$o/ton_$teil.wav" || echo "FEHLER: kein Ton fuer $1"

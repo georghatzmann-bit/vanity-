@@ -81,7 +81,8 @@ func _fahrt(strecke: String, wer: String, moped: String) -> void:
 		elif d < 1.0: in15 = false
 		if d > 3.0 and not in3: in3 = true; u3 += 1
 		elif d < 1.5: in3 = false
-		if b.crash.wand_t < .05 and wt > .5: ber += 1
+		if b.crash.wand_t < .05 and wt > .5:
+			ber += 1; if a.has("laut"): print("   streift bei ", Vector2(b.global_position.x, b.global_position.z).snappedf(.1), " %.0f km/h neben %.1f" % [b._v.length() * 3.6, f.werte[-1]])
 		wt = b.crash.wand_t; steht = steht + 1.0 / 60.0 if b._v.length() < .8 else 0.0
 		if csv: csv.store_line("%.3f,%.1f,%d,%.2f,%.2f,%.2f,%.2f,%d,%d,%.3f,%.2f,%.2f,%.2f,%.2f" % [f.zeit, b._v.length() * 3.6, f._h, lage[-1], kopf[-1], kk[-1], f.werte[-1], b.drive.gas, b.drive.bremse, b._druck, rad_to_deg(b.lenk.blick) if b.get("lenk") else 0.0, rad_to_deg(b.st.steer), b.global_position.x, b.global_position.z])
 		if b.st.crashed or steht > 4.0 or d > 9.0:

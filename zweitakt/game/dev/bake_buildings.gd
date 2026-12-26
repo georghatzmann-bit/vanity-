@@ -1,19 +1,19 @@
 extends SceneTree
 ## Macht aus game/baked/bld_raw/* (tools/bake_buildings.py, blender/fenster.py) die Laufzeitdateien game/baked/buildings_*.res
-## Aufruf: godot --headless --path game --script res://dev/bake_buildings.gd [-- nur=tex|netze|teile]
+## Aufruf: godot --headless --path game --script res://dev/bake_buildings.gd [-- nur=tex|atlas|netze|teile]
 const RAW := "res://baked/bld_raw/"
 const OUT := "res://baked/buildings_"
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var nur := a[0].get_slice("=", 1) if a.size() else ""
-	if nur == "" or nur == "tex": texturen()
+	if nur == "" or nur == "tex" or nur == "atlas": texturen(nur == "atlas")
 	if nur == "" or nur == "teile": teile()
 	if nur == "" or nur == "netze": netze()
 	quit()
 func ladbild(f: String) -> Image:
 	return Image.load_from_file(ProjectSettings.globalize_path(RAW + f))
-func texturen() -> void:
+func texturen(nur_atlas := false) -> void:
 	var t := Time.get_ticks_msec()
-	for art in ["alb", "nor", "orm"]:
+	for art in [] if nur_atlas else ["alb", "nor", "orm"]:
 		var L: Array[Image] = []
 		for i in 16:
 			var im := ladbild("tex/%02d_%s.png" % [i, art]); im.convert(Image.FORMAT_RGB8)
@@ -21,7 +21,7 @@ func texturen() -> void:
 			else: im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_SRGB if art == "alb" else Image.COMPRESS_SOURCE_GENERIC)
 			L.append(im)
 		var arr := Resource.new(); arr.set_meta("bilder", L); ResourceSaver.save(arr, OUT + "tex_%s.res" % art, ResourceSaver.FLAG_COMPRESS); print("Textur-Feld ", art, " ", L[0].get_format(), " ", L[0].get_size())
-	for n in ["dachatlas", "raeume", "schilder"]:
+	for n in ["dachatlas", "schilder"] if nur_atlas else ["dachatlas", "raeume", "schilder"]:
 		if not FileAccess.file_exists(RAW + n + ".png"): continue
 		var im := ladbild(n + ".png")
 		if n == "schilder": im.convert(Image.FORMAT_L8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC)

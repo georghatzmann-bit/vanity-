@@ -377,6 +377,7 @@ func _physics_process(dt: float) -> void:
 		Z.RAUS:
 			if _haelt:
 				if _gleite(dt) and _kt >= _kd: _freigeben()
+			elif b and _faehrt_ein(b): _neu(Z.EIN)                                                      # gleich umgedreht und wieder hinein, solange das Tor noch offen ist
 			elif _zt > 1.0 and (b == null or _lok(b.global_position).z > 5.6 or absf(_lok(b.global_position).x) > 3.0 or _zt > 9.0 and _lok(b.global_position).z > 2.4): _tor_an("obena", false); _neu(Z.ZU)
 	if _haelt: _fuehre(dt)
 	_buehne(dt)

@@ -15,7 +15,7 @@ func _run() -> void:
 	game = root.get_node("Game"); ev = root.get_node("Events"); game.state = game.new_state(); game.settings.verschleiss = str(args.get("modus", "normal")); root.get_node("Geo").free(); ev.toast.connect(func(a: String, t: String, k: String) -> void: rufe.append([a, t, k]))
 	Eingabe.setup(); world = Node3D.new(); root.add_child(world); _box(Vector3(6000, 2, 40000), Vector3(0, -1, 0)); _box(Vector3(20, 4, 1), Vector3(300, 2, -60)); await physics_frame
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b; b.setup(game.config()); v = b.verschleiss; v.immer = true; v.defekt.connect(func(d: Dictionary) -> void: brueche.append(d.id))
-	for n in Array(str(args.get("only", "burnout,fahrt,klemmer,gasweg,sturz,aus")).split(",")): print("\n== ", n); await call("t_" + n)
+	for n in Array(str(args.get("only", "burnout,fahrt,klemmer,gasweg,fahne,sturz,aus")).split(",")): print("\n== ", n); await call("t_" + n)
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 func ok(n: String, c: bool, info := "") -> void: checks += 1; fails += int(not c); print("   %s %s  %s" % ["OK    " if c else "FEHLER", n, info])
 func _box(size: Vector3, pos: Vector3) -> void:
@@ -78,9 +78,31 @@ func t_klemmer() -> void:
 ## Bei der Warnung Gas weg: nichts passiert
 func t_gasweg() -> void:
 	for bk: String in ["s51", "beta", "jet", "eride"]:
-		await frisch(bk); var t := 0.0; while b.waerme.stufe() < 1 and t < 300.0: await brenn(1.0, t == 0.0); t += 1.0
+		await frisch(bk, ["start"]); var t := 0.0; while b.waerme.stufe() < 1 and t < 300.0: await brenn(1.0, t == 0.0); t += 1.0
 		var h0: float = b.waerme.grad(); var kalt := 0.0; while b.waerme.stufe() > 0 and kalt < 60.0: await sim(0.5, {gas = 0.35}); kalt += 0.5
-		ok("%s: Gas weg reicht" % bk, brueche.is_empty() and v.defekte().is_empty() and b.klemmer <= 0.0 and kalt < 40.0, "heiss nach %.0f s mit %.0f Grad, wieder normal nach %.0f s, Meldung %s" % [t, h0, kalt, rufe.map(func(q: Array) -> String: return q[0])])
+		ok("%s: Gas weg reicht" % bk, brueche.is_empty() and v.defekte().is_empty() and b.klemmer <= 0.0 and t < 300.0 and kalt < 40.0, "heiss nach %.0f s mit %.0f Grad, wieder normal nach %.0f s, Meldung %s" % [t, h0, kalt, rufe.map(func(q: Array) -> String: return q[0])])
+## Sieht man es? Zaehlt die Schwaden, die bike_fx.gd am Zylinder losschickt (Farbe mit Alpha 0,34): normal keine, heiss eine duenne Fahne, geklemmt qualmt er, obwohl der Motor steht
+class Zaehler extends Node3D:
+	var n := 0; var menge := 1.0
+	func rauch(_p: Vector3, _v: Vector3, _g: float, c: Color, _l := 1.6, _w := 3.0, _b := -1e6) -> void: n += int(absf(c.a - .34) < .0005 and absf(c.b - .88) < .001)
+	func funken(_p: Vector3, _d: Vector3, _n: int, _t := 6.0) -> void: pass
+	func staub(_p: Vector3, _v: Vector3, _b: String, _m: float) -> void: pass
+	func wasser(_p: Vector3, _v: Vector3, _n: int, _x := .3) -> void: pass
+	func scherben(_p: Vector3, _v: Vector3, _n: int) -> void: pass
+	func spur(_k: Variant, _p: Vector3, _no: Vector3, _d: Vector3, _b: float, _s: float, _e := false, _f := Color()) -> void: pass
+	func spur_ende(_k: Variant, _a := true) -> void: pass
+class Welt extends Node3D:
+	var sys := {}
+func t_fahne() -> void:
+	await frisch("s51"); var welt := Welt.new(); world.add_child(welt); var z := Zaehler.new(); welt.add_child(z); welt.sys.fx = z; var war: Variant = game.world; game.world = welt
+	var f: Node3D = load("res://scripts/fx/bike_fx.gd").new(); b.add_child(f); f.setup("s51", game.config()); var r := []
+	for h: float in [.6, .97, -1.0]:
+		z.n = 0; if h < 0.0: b.klemmen(20.0)
+		for i in int(2.0 / TICK):
+			if h > 0.0: b.waerme.anteil = h
+			b.drive = {gas = 0.0}; await physics_frame; f.update_state(b.st, TICK)
+		r.append(z.n / 2.0)
+	ok("Fahne am Zylinder: normal nichts, heiss duenn, geklemmt dick", r[0] == 0.0 and r[1] > 2.0 and r[2] > r[1] * 1.5 and not b.motor.running, "Schwaden je s %s" % str(r)); b.klemmer = 0.0; b.waerme.kalt(); f.queue_free(); game.world = war; welt.queue_free()
 ## 15 Stuerze in 15 Minuten, danach nach Hause
 func t_sturz() -> void:
 	for bk: String in mopeds():

@@ -46,7 +46,7 @@ static func lage(q: Dictionary, v: float, los := 0.0) -> Vector3:
 
 func setup(cfg: Dictionary, params_ready := {}) -> void:
 	super.setup(cfg, params_ready)
-	gears = PackedFloat32Array([0.0, float(p.i_max) * float(p.achs)]); gear = 1; _kup = float(p.kupplung_nm); _n_los = n_los(p); _nm_los = nm_los(p); ruhe()
+	gears = PackedFloat32Array([0.0, float(p.i_max) * float(p.achs)]); gear = 1; _kup = float(p.kupplung_nm); _n_los = n_los(p); _nm_los = nm_los(p); zug_stand = maxf(full(p, _n_los), 0.0) * gears[1] * float(p.eta) / float(p.rad_h); ruhe()
 
 func ruhe() -> void:
 	super.ruhe(); _gas_z = 0.0; _zu = false; gear = 1
@@ -55,6 +55,7 @@ func ruhe() -> void:
 
 func verschleiss(f: Dictionary) -> void: super.verschleiss(f); hebel_da = true      # es gibt keinen Kupplungshebel, der reißen könnte
 func nm_hebt() -> float: return _nm_los
+var zug_stand := 0.0                 ## N am Hinterrad bei Vollgas, solange es steht (die Kupplung schleift, der Motor kommt noch nicht an seine Kraft)
 func hinweis() -> float: return 0.0
 ## Rollt schon (Tests, Wetten, ausgeliehen): Riemen und Motor passend zur Raddrehzahl stellen
 func rollt(rad: float) -> void:

@@ -43,6 +43,17 @@ func z_schrauben() -> void:
 		await _warte(.1); t += .1
 		if t >= naechst: naechst += 1.0 if t < 4.0 else 4.0; print("      %4.1f s  %3d %%  Fahrer %s  zu Fuss %s  Hocke %.2f  Eingabe %s" % [t, roundi(v.fortschritt * 100.0), f.Z.keys()[f.zustand], b.get("abgestiegen"), f.gang.hocke, b.input_enabled]); await _klick(Vector3(0, .6, .1), Vector3(-3.4, .9, 1.7))
 	Input.action_release("interagieren"); print("      fertig nach %.1f s, liegt noch: %s" % [t, v.liegen()]); await _warte(2.5); await _klick(Vector3(0, .8, .1), Vector3(-3.4, .9, 1.7)); print("      Fahrer %s, zu Fuss %s, faehrt %s" % [f.Z.keys()[f.zustand], b.get("abgestiegen"), v.fahrbereit()]); v.reparieren(v.defekte()[0].slot if not v.defekte().is_empty() else "kette", "selbst")
+class Welt extends Node3D:
+	var sys := {}
+## Normal, heiss, geklemmt. Der Rauch braucht das Effekt-System und durchgehend gezeichnete Bilder
 func z_heiss() -> void:
-	for h: float in [.6, .95]: b.waerme.anteil = h; b.drive = {gas = .5, kupplung = 1.0}; await _warte(1.5); b.waerme.anteil = h; await _klick(Vector3(0, .5, 0), Vector3(-2.6, .5, .6))
-	b.klemmen(20.0); await _warte(1.5); await _klick(Vector3(0, .5, 0), Vector3(-2.6, .5, .6)); b.klemmer = 0.0; b.waerme.kalt()
+	var welt := Welt.new(); w.add_child(welt); var fx: Node3D = load("res://scripts/fx/fx.gd").new(); welt.add_child(fx); welt.sys.fx = fx; fx.build(welt); g.world = welt; kam_auf(Vector3(0, .6, 0), Vector3(-2.6, .5, .6))
+	for h: float in [.6, .97]: b.waerme.anteil = h; b.drive = {gas = .3, kupplung = 1.0}; await _dampf(h); await _klick(Vector3(0, .6, 0), Vector3(-2.6, .5, .6))
+	b.drive = {gas = 0.0}; b.klemmen(20.0); await _dampf(-1.0); await _klick(Vector3(0, .6, 0), Vector3(-2.6, .5, .6)); print("      Motor an: ", b.motor.running, "  Schwaden je s in bike_fx: ", 14.0 if b.klemmer > .2 else 0.0); b.klemmer = 0.0; b.waerme.kalt(); g.world = null; welt.queue_free()
+func kam_auf(ziel: Vector3, von: Vector3) -> void: if kam: kam.global_position = b.global_transform * (ziel + von); kam.look_at(b.global_transform * ziel); kam.make_current()
+func _dampf(h: float) -> void:
+	await _warte(.5); if bild: RenderingServer.render_loop_enabled = true
+	for i in 100:                                          # mit --fixed-fps 15 sind das 25 gezeichnete Bilder
+		await physics_frame
+		if h > 0.0: b.waerme.anteil = h
+	RenderingServer.render_loop_enabled = not bild

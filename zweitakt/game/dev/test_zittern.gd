@@ -6,6 +6,8 @@ extends SceneTree
 ##   --nur=vektor    Kamera steht, die Welt laedt nach: Die Bewegungsvektoren (FSR, Unschaerfe) muessen Null bleiben, sonst flimmern und verschmieren stehende Baeume.
 ##   --nur=zaun      Nur Bilder: an einem Zaun entlang, wie die Kamera im Spiel (--was=zaun_masche --nr=0 --abstand=4 --skala=.67 --bilder=Ordner --anzahl=12). Zeigt das Streifenmuster im Maschendraht.
 ##   --nur=sonne     Schatten zucken: Im Stand darf sich das Sonnenlicht 40 s lang nicht drehen, beim Fahren nur in kleinen Schritten und ohne Rueckstand (--teile=sky, geht ohne Bild).
+##   --nur=luft      Kleinkram (Zaeune, Schilder) waechst am Rand der Sicht weich heran. Das geht nur, wenn jede Art spaetestens nach 12 m Fahrt neu gefuellt ist, auch schnell und mit 30 Bildern.
+##                   Ohne Bild: godot --headless --path . --script res://dev/test_zittern.gd -- --nur=luft --teile=props
 ##   --nur=zeit      Nur messen: Rechenzeit von nature.stream und props.stream je Bild auf der Strecke (geht ohne Bild).
 ##   --nur=figur     Ohne Bild (godot --headless --fixed-fps 144 --path . --script res://dev/test_zittern.gd -- --nur=figur [--f=gerade,slalom,bremsen,wheelie] [--art=s51] [--schwank=12]):
 ##                   Moped, Fahrer, Raeder und Kamera je gezeichnetem Bild. Alles muss glatt laufen, bei 60, 75, 144, 165 und 240 Bildern gleich. Gemessen wird, was von einer glatten Kurve
@@ -30,10 +32,26 @@ func _lauf() -> void:
 		for i in 6: await process_frame
 	if "zaun" in nur: await _zaun(); quit(); return
 	if "zeit" in nur: await _rechenzeit(); quit(); return
+	if "luft" in nur: await _luft()
 	if "sonne" in nur: await _sonne()
 	if "welt" in nur: await _welt()
 	if "vektor" in nur: await _vektor()
 	print("FEHLER: %d" % fehler if fehler else "ALLES GUT"); quit(1 if fehler else 0)
+func _luft() -> void:
+	print("== LUFT: wie weit faehrt man, bis jede Art Kleinkram wieder neu gefuellt ist? (hoechstens 12 m)")
+	var p: Node3D = welt.sys.props; welt.set_process(false); var kopflos := DisplayServer.get_name() == "headless"
+	for f: Array in [[50.0, 60.0], [100.0, 60.0], [100.0, 30.0], [140.0, 60.0]]:
+		var c := Vector3(-150, 30, 300); p.stream(c); var gross := 0.0; var seit := {}
+		for k in 420:
+			if k >= 60: c += Vector3(.7, 0, .714) * (f[0] / 3.6 / f[1]) * (1.0 if k < 240 else -1.0)
+			p.stream(c)
+			for o in p.arten:
+				if kopflos and o.tausch > 0:                                  # ohne Bild zaehlt Godot keine gezeichneten Bilder: den Tausch zwei Bilder spaeter nachstellen
+					seit[o.i] = seit.get(o.i, 0) + 1
+					if seit[o.i] > 2: o.tausch = 0; seit[o.i] = 0
+				if k > 180 and o.r[2] - o.r[1] > 60.0: gross = maxf(gross, o.bei.distance_to(c))
+			if not kopflos or k % 60 == 0: await process_frame
+		gut(gross < 12.0, "%d km/h bei %d Bildern je Sekunde: hoechstens %.1f m" % [f[0], f[1], gross])
 # Strecke: gerade durch ein Wohngebiet
 var von := Vector2(290, 640); var nach := Vector2(120, 860)
 func _stelle(weg: float) -> void:

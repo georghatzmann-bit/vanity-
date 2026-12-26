@@ -10,11 +10,11 @@ extends RefCounted
 const Strecke := preload("res://scripts/jobs/strecke.gd")
 const SCHRITT := 2.0
 const VORLAUF := 7                                ## Punkte vor der Startlinie (Platz fuer die Startaufstellung)
-## Sekunden mit Serien-S51 (3,7 PS, 62 km/h), Tasten nur an und aus, 0,2 s Reaktion: [ruhig (hoechstens 46 km/h), zuegig (60), alles was geht]
+## Sekunden mit Serien-S51 (3,7 PS, 62 km/h), Tasten nur an und aus, 0,2 s Reaktion, am 26.12. mit der ruhigen Lenkung und der neuen Karte gefahren: [ruhig (hoechstens 46 km/h), zuegig (60), alles was geht]
 ## Bronze = ankommen, egal wann (die Zeit hier ist ruhig + 50 % und dient nur noch den Rennen), Silber = zuegig + 15 %, Gold = alles was geht + 3 %
 const GEMESSEN := {
-	altstadt = [143.3, 129.3, 123.8], panorama = [130.8, 118.0, 110.0], nord = [195.9, 173.4, 167.1], roemer = [298.7, 265.3, 244.4], a8 = [101.6, 86.9, 79.5], burger = [225.6, 182.2, 172.0],
-	wanne = [163.8, 148.6, 141.8], feld = [155.7, 143.9, 139.0], wald = [270.9, 239.6, 223.4], pforz = [100.7, 84.9, 78.4], finale = [383.2, 337.4, 311.5],
+	altstadt = [137.2, 127.1, 122.2], panorama = [123.4, 112.1, 107.3], nord = [187.2, 170.0, 164.2], roemer = [288.8, 263.2, 250.9], a8 = [99.6, 87.2, 82.6], burger = [223.3, 185.2, 174.4],
+	wanne = [157.8, 148.5, 143.6], feld = [151.2, 143.3, 138.3], wald = [268.2, 248.7, 239.0], pforz = [100.3, 84.3, 79.0], finale = [378.7, 340.2, 319.4],
 }
 
 const KURSE := {

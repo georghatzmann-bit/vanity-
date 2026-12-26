@@ -89,3 +89,14 @@ func _folge(n: String, z: int, je := 1) -> void:
 func s_folge() -> void:
 	b.ev.toast.emit("Angekommen", "Hier ist der Edeka.", "ok"); await _folge("a_rein", 10); for k: Node in b.ui.meldungen._liste.get_children(): k.zeit = minf(k.zeit, .03)          # Standzeit abkuerzen
 	await _folge("b_raus", 10); ziel(); await _folge("c_ziel", 10); st.wheelie = true; kunst("wheelie", 12.0, 1.1); await _folge("d_wort", 8); st.kunst = ""; st.wheelie = false; b.g.state.money = 1264; b.ev.money_changed.emit(1264, 24); await _folge("e_geld", 10, 3)
+## Mopeds ohne normalen Gang, Nitro-Balken, Kontrast, und das Namensschild ueber Mitspielern (Label3D in echter Entfernung)
+func s_arten() -> void:
+	st.elektro = true; st.akku = .62; st.fahrstufe = "sport"; st.spann = .7; fahr(20.0, 5000, 1); await knips("eride", .6); st.akku = .08; await knips("eride_leer", .4); st.elektro = false; st.stufenlos = true; fahr(22.0, 7200, 1); await knips("roller", .6); st.stufenlos = false
+	b.ui.hud.tacho._extra = "nitro"; fahr(31.0, 8300, 5); await knips("nitro", .4); b.ui.hud.tacho._extra = ""; b.g.settings.kontrast = true; b.ui.Einst.anwenden(self, false); ziel(); await knips("kontrast", .5); b.g.settings.kontrast = false; b.ui.Einst.anwenden(self, false)
+func s_name() -> void:
+	var aus: Array = root.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer and n.visible); for n: Node in aus: n.visible = false
+	root.disable_3d = false; var w := Node3D.new(); root.add_child(w); var c := Camera3D.new(); c.fov = 60.0; w.add_child(c); c.make_current(); var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("#8fa3b5"); w.add_child(e)
+	var i := 0
+	for q: Array in [["Mia", 6.0, Color("#ffd166")], ["Jo", 14.0, Color("#7bdf8b")], ["Tom", 30.0, Color("#6ad7e5")]]:
+		var m: Node3D = load("res://scripts/net/mitfahrer.gd").new(); m.setup(i + 2, str(q[0]), q[2], b.g.config()); var l: Label3D = m._schild; m.remove_child(l); m.free(); w.add_child(l); l.visible = true; l.position = Vector3((i - 1) * q[1] * .45, .4, -float(q[1])); i += 1
+	await knips("name", .3); w.free(); root.disable_3d = true; for n: Node in aus: n.visible = true

@@ -26,11 +26,12 @@ void fragment() {
 	if (lay <= 1 || lay == 7 || lay == 10) {
 		// Spritzwasser am Sockel, Regenfahnen unter der Traufe, Vergrauung
 		float sp = smoothstep(.75, .0, h - .35 * vn(vec2(UV.x * 3.1, UV.y * 2.) + cu.g * 40.));
-		float st = vn(vec2(UV.x * 5.5 + cu.g * 60., UV.y * .22)) * vn(vec2(UV.x * 17., UV.y * .5 + cu.g * 9.));
-		float fa = smoothstep(.30, .62, st) * (.20 + .8 * exp(-max(e, 0.) * .55)) * step(e, 19.);
+		// Laufspuren: selten, breit und weich, nur dicht unter der Traufe - feine senkrechte Streifen sahen aus wie eine Tapete
+		float st = vn(vec2(UV.x * .9 + cu.g * 60., UV.y * .16)) * .7 + vn(vec2(UV.x * 3.1, UV.y * .4 + cu.g * 9.)) * .3;
+		float fa = smoothstep(.60, .92, st) * exp(-max(e, 0.) * .7) * step(e, 19.);
 		float alg = smoothstep(.55, .9, fbm(UV * .8 + cu.g * 33.)) * smoothstep(3.5, .2, h);
 		alb *= mix(vec3(1.), vec3(.60, .53, .43), sp * .55);
-		alb *= mix(vec3(1.), vec3(.66, .64, .60), fa * .42);
+		alb *= mix(vec3(1.), vec3(.66, .64, .60), fa * .30);
 		alb = mix(alb, alb * vec3(.80, .84, .70), alg * .22);
 		ro = mix(ro, .97, .3 * sp);
 	}

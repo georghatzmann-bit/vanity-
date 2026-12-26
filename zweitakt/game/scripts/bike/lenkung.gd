@@ -7,7 +7,7 @@ extends RefCounted
 ## BLICK: Ohne Lenktaste laeuft das Moped parallel zur Strasse aus (strassenblick.gd). Gleich nach dem Loslassen darf es dafuer hoechstens AUSROLL drehen, das ist einfach das Ende der Kurve; danach nur noch HILFE: das merkt man nicht.
 ## RASTE: Man haelt die Taste, bis die Nase wieder mit der Strasse zeigt, und laesst (weil jeder Mensch spaet reagiert) ein bisschen zu spaet los. Genau dort dreht das Moped RASTE Sekunden lang nur noch mit der Strasse mit, statt ueber das Ziel hinaus.
 ##   Wer weiter haelt, dreht danach weiter. Von der Strasse weg (abbiegen, ausweichen) gibt es keine Raste. Das ist der Grund, warum man nicht mehr staendig gegentippen muss.
-##   Es geht nur um die Richtung, nie zur Mitte: wer links faehrt, bleibt links. Zeigt die Nase mehr als FERN neben die Strasse, will er abbiegen: dann passiert nichts. Bei "Echt" ist der Blick aus.
+##   Es geht nur um die Richtung, nie zur Mitte: wer links faehrt, bleibt links (26.12. gemessen: ein leichter Zug weg vom Bordstein spart keine einzige Taste, also gibt es keinen). Zeigt die Nase mehr als FERN neben die Strasse, will er abbiegen: dann passiert nichts. Bei "Echt" ist der Blick aus.
 const G := 9.81
 ## Je Einstellung "Lenkung": T = Faktor auf die Zeiten, N/V = Querbeschleunigung (m/s2) normal / voll, R = kleinster Kreis im Schritttempo (m), ROLL = hoechste Rollrate (Grad/s), M = wie flink die Masse folgt (1/s)
 const ARTEN := {
