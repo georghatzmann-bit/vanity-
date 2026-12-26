@@ -148,6 +148,43 @@ for n in KN:
             if p is None:continue
             v=S();v.p=p;v.a,v.b=a,b;v.w=float(np.degrees(np.arctan2(da[0]*db[1]-da[1]*db[0],w)));v.id=len(SP)+len(VB);v.konf=[];v.n=n;VB.append(v)   # w > 0: nach rechts (z nach Sueden)
 print('Verbindungen',len(VB))
+def entspannen():
+    """Fahrlinien ueber die Knoten hinweg ausrunden: Die Karte knickt an Knoten und Inseln um 5 bis 30 Grad hin und wieder zurueck, ein Fahrer faehrt dort glatt durch.
+    Zusammenhaengende Spuren (geradeaus) werden als eine Linie geglaettet, seitlich hoechstens 0,3 bis 0,5 m neben der alten. Alle anderen Verbindungen werden neu gezogen."""
+    gerad=[v for v in VB if abs(v.w)<38 and 'motorway' not in (v.a.k,v.b.k) and not v.a.j and not v.b.j]
+    note=lambda v:abs(v.w)+(0 if v.a.name==v.b.name else 25)+12*abs(RANG[v.a.k]-RANG[v.b.k])
+    vor={};nach={}
+    for v in gerad:
+        if v.a.id not in nach or note(v)<note(nach[v.a.id]):nach[v.a.id]=v
+        if v.b.id not in vor or note(v)<note(vor[v.b.id]):vor[v.b.id]=v
+    paar={i:v for i,v in nach.items() if vor.get(v.b.id) is v};hinten={v.b.id for v in paar.values()};fest=set();groesste=0.;n=0
+    ringe=[];offen=[a for a in SP if a.id in paar and a.id not in hinten];gesehen=set()
+    for a in offen+[a for a in SP if a.id in paar]:
+        if a.id in gesehen:continue
+        k=[a];gesehen.add(a.id)
+        while k[-1].id in paar and paar[k[-1].id].b.id not in gesehen:v=paar[k[-1].id];k+=[v,v.b];gesehen.add(v.b.id)
+        if len(k)>1:ringe.append(k)
+    for k in ringe:
+        O=np.vstack([k[0].p]+[x.p[1:] for x in k[1:]]);u=np.r_[0,np.cumsum(np.hypot(*np.diff(O,axis=0).T))]
+        if u[-1]<12:continue
+        m=int(u[-1]/.5)+1;t=np.linspace(0,u[-1],m);R=np.stack([np.interp(t,u,O[:,0]),np.interp(t,u,O[:,1])],1)
+        w=np.concatenate([np.full(len(x.p)-(i>0),min(x.a.w,x.b.w) if hasattr(x,'a') else x.w) for i,x in enumerate(k)]);g=np.interp(t,u,np.clip((w-4.6)*.18,.12,.5))
+        g=np.minimum(g,np.minimum(t,u[-1]-t)*.08);kern=np.exp(-.5*(np.arange(-24,25)*.5/4.)**2);kern/=kern.sum();X=R.copy()
+        for _ in range(40):
+            Y=np.pad(X,((24,24),(0,0)),'reflect',reflect_type='odd') if m>25 else np.pad(X,((24,24),(0,0)),'edge');Y=np.stack([np.convolve(Y[:,i],kern,'valid') for i in(0,1)],1)
+            D=Y-R;l=np.hypot(*D.T);X=R+D*np.minimum(1.,g/np.maximum(l,1e-9))[:,None]
+        for _ in range(12):X[1:-1]=(X[:-2]+2*X[1:-1]+X[2:])/4
+        groesste=max(groesste,float(np.hypot(*(X-R).T).max()));P=np.stack([np.interp(u,t,X[:,0]),np.interp(u,t,X[:,1])],1);i=0
+        for x in k:x.p=P[i:i+len(x.p)].copy();i+=len(x.p)-1;n+=1
+        fest|={id(x) for x in k if hasattr(x,'a')}
+    for v in VB:
+        if id(v) in fest:continue
+        q=bogen(v.a,v.b)
+        if q is not None:v.p=q
+    for x in SP+VB:                                                # Punkte wieder in gleichem Abstand: innen und aussen in Kurven lagen sie enger oder weiter, die Wagen wurden dort scheinbar ploetzlich 6 % schneller
+        u=np.r_[0,np.cumsum(np.hypot(*np.diff(x.p,axis=0).T))];t=np.linspace(0,u[-1],len(x.p));x.p=np.stack([np.interp(t,u,x.p[:,0]),np.interp(t,u,x.p[:,1])],1)
+    print('Entspannt',len(ringe),'Zuege aus',n,'Teilen, seitlich hoechstens',round(groesste,2),'m')
+entspannen()
 # ================================================================ Vorfahrt
 neg=[(q[0],np.array(q[1:3],float)) for q in MAP['pts'] if q[0] in('give_way','stop','sign:205')]
 for a in SP:a.rang=10 if a.j else RANG[a.r1['k']];a.neben=False

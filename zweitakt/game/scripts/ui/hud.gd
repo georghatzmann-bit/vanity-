@@ -19,7 +19,7 @@ var auftrag := {}                          ## letzter Stand aus mission_started/
 var ziel := Vector2.INF; var ziel_name := ""  ## eigenes Ziel von der Karte (setze_ziel); geht vor, bis du da bist oder etwas Neues annimmst
 var rest := 0.0                            ## Meter bis zum Ziel auf der Strasse
 var _halt := Vector2.INF; var _marke: Node3D; var _weg := Weg.new(); var _ziel_a := 0.0; var _pill := []
-var _aa := 0.0; var _geld := 0.0; var _delta := 0; var _delta_t := 0.0; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0; var _wh := [0.0, 0.0, 0.0]; var _wha := 0.0; var _wh_best := 0.0
+var _aa := 0.0; var _geld := 0.0; var _delta := 0; var _delta_t := 0.0; var _polizei := 0.0; var _pol_t := 0.0; var _stufe := 0; var _wh := [0.0, 0.0, 0.0]; var _wha := 0.0; var _sta := 0.0; var _stw := [0.0, 0.0, 0.0]; var _wh_best := 0.0
 var _ka := 0.0; var _kp := 0.0; var _kpuls := 0.0; var _kende := []; var _kende_t := 0.0; var _t := 0.0; var _st_t := 0.0; var _strasse := ""; var _limit := 0; var _defekt: Array = []; var _def_t := 0.0; var _za := 0.0; var _zt := ""; var _weg_t := 0.0; var _sturz := 0.0; var _stunde := 15.0; var _rot := 0.0; var _strasse_a := 0.0; var _tat := {}
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_to_group("hud"); mini = Mini.new(132.0); tacho = Tacho.new(300.0); _z.set_anchors_preset(PRESET_FULL_RECT); _z.mouse_filter = MOUSE_FILTER_IGNORE; _z.draw.connect(_male); add_child(mini); add_child(tacho); add_child(_z); resized.connect(_ordne)
@@ -64,6 +64,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt / maxf(Engine.time_scale, .05), .1); _t += dt; var b: Node3D = Game.player; var da: bool = is_instance_valid(b) and b.is_inside_tree() and b.get("st") != null; mini.visible = da and art == "voll"; tacho.visible = da and not Game.zu_fuss()
 	var soll := float(Game.state.get("money", 0)); _geld = lerpf(_geld, soll, 1.0 - exp(-dt * 7.0)) if absf(_geld - soll) > .6 else soll; _delta_t = maxf(0.0, _delta_t - dt)
 	_pol_t = maxf(0.0, _pol_t - dt) if _polizei <= 0.0 else 1.2; _aa = move_toward(_aa, 1.0 if not auftrag.is_empty() else 0.0, dt * 5.0); _ziel_a = move_toward(_ziel_a, 1.0 if ziel_ort() != Vector2.INF else 0.0, dt * 5.0); if _wha < 1.0: _wha = maxf(0.0, _wha - dt * 1.1)
+	var spst: Variant = Game.player.get("st") if is_instance_valid(Game.player) else null; _sta = 1.0 if spst and spst.stoppie else maxf(0.0, _sta - dt * 1.6)
+	if spst and spst.stoppie and Game.player.get("sto_bal") != null: _stw = [Game.player.crash._st_d, Game.player.crash._st_t, -rad_to_deg(spst.pitch)]
 	_kpuls = move_toward(_kpuls, 0.0, dt * 5.0); _kende_t = maxf(0.0, _kende_t - dt); _sturz = maxf(0.0, _sturz - dt * .16)
 	var e := get_tree().get_first_node_in_group("economy"); var laeuft: bool = e != null and e.kombo.laeuft; _ka = move_toward(_ka, 1.0 if laeuft else 0.0, dt * 6.0); if laeuft: _kp = lerpf(_kp, float(e.kombo.punkte), 1.0 - exp(-dt * 12.0))
 	elif _ka <= 0.0: _kp = 0.0
@@ -198,23 +200,39 @@ func _trick() -> void:
 		if _kende[0] > 0: _schatten("+" + Stil.tausender(_kende[0]), Vector2(m, y), Stil.gross(), 58, Color(Stil.AKZENT, a))
 		if _kende[1] > 0: _schatten(Stil.plus(_kende[1]), Vector2(m, y + 32), Stil.zahl_fett(), 27, Color(Stil.gut(), a))
 		if _kende[0] <= 0: _schatten("VERLOREN", Vector2(m, y), Stil.gross(), 46, Color(Stil.schlecht(), a))
-	if _wha > .01 or _modus_an(): _bogen(Vector2(m, y + 58.0), clampf(_wha * 2.0, 0.0, 1.0))
+	if _sta > .01: _bogen_stoppie(Vector2(m, y + 58.0), clampf(_sta * 2.0, 0.0, 1.0))
+	elif _wha > .01 or _modus_an(): _bogen(Vector2(m, y + 58.0), clampf(_wha * 2.0, 0.0, 1.0))
 ## Wheelie-Modus der E Ride ist an, das Vorderrad aber noch unten
 func _modus_an() -> bool: return is_instance_valid(Game.player) and Game.player.get("wh_modus") == true and not Game.player.st.crashed
-## Balancieren: schmaler Bogen, nur waehrend des Wheelies. Oben in der Mitte ist der Kipppunkt, links davon faellt das Vorderrad, rechts kippst du nach hinten. Gruen = hier steht es, gelb = aufpassen, rot = gleich vorbei
+## Balancieren: schmaler Bogen, nur waehrend Wheelie und Stoppie. Oben in der Mitte ist der Kipppunkt. Wheelie: links faellt das Vorderrad, rechts sinkst du aufs Heck, ganz rechts kratzt es (Scrape). Stoppie: rechts geht es ueber den Lenker.
+## Gruen = hier steht es, gelb = aufpassen, rot = gleich vorbei
 const BOGEN_R := 165.0; const BOGEN_W := .92               ## Radius (px) und halbe Breite (rad)
 func _bogen(o: Vector2, a: float) -> void:
-	var p: Node3D = Game.player; if not is_instance_valid(p) or p.get("st") == null: return
-	var c := o + Vector2(0, BOGEN_R); var auf := a > .01; var k := a if auf else .55; var x := clampf(-float(p.get("pitch_bal")) if auf and p.get("pitch_bal") != null else -1.0, -.62, .34)
-	var wo := func(q: float) -> float: return -PI * .5 + (q / .62 if q < 0.0 else q / .34) * BOGEN_W          # rad hinter dem Kipppunkt -> Stelle auf dem Bogen
-	var gelb := Color("#ffd23f"); _z.draw_arc(c, BOGEN_R, -PI * .5 - BOGEN_W - .02, -PI * .5 + BOGEN_W + .02, 48, Color(0, 0, 0, .42 * k), 13.0, true)
-	for q: Array in [[-.62, -.36, Color(Stil.TEXT3, .8)], [-.355, -.17, gelb], [-.165, .05, Stil.gut()], [.055, .16, gelb], [.165, .34, Stil.schlecht()]]: _z.draw_arc(c, BOGEN_R, wo.call(q[0]), wo.call(q[1]), 20, Color(q[2], .85 * k), 6.0, true)
-	var mitte := c + Vector2(0, -BOGEN_R); _z.draw_line(mitte + Vector2(0, -13), mitte + Vector2(0, 9), Color(0, 0, 0, .5 * k), 6.0, true); _z.draw_line(mitte + Vector2(0, -12), mitte + Vector2(0, 8), Color(1, 1, 1, k), 3.0, true)
+	var p: Node3D = Game.player; if not is_instance_valid(p) or p.get("heck") == null: return
+	var auf := a > .01; var xs := clampf(float(p.heck.x_auf), .05, 1.2); var x := -float(p.pitch_bal) if auf else -1.0; var kr: bool = auf and p.scrape
+	var orange := Color("#ff8a1f"); var gelb := Color("#ffd23f"); var knapp := kr and float(p._sc_voll) > .55
+	var c := _bogen_band(o, a if auf else .55, xs, [[-.62, -.36, Color(Stil.TEXT3, .8)], [-.355, -.17, gelb], [-.165, xs * .22, Stil.gut()], [xs * .25, xs * .76, gelb], [xs * .80, xs, orange]])
+	var mitte := c + Vector2(0, -BOGEN_R); var ew := -PI * .5 + BOGEN_W; _schatten("Scrape", c + Vector2(cos(ew), sin(ew)) * BOGEN_R + Vector2(30, 26), Stil.kopf(), 17, Color(orange, .9 * (a if auf else .55)))
 	if not auf: _schatten("Wheelie-Modus an", mitte + Vector2(0, 44), Stil.kopf(), 22, Color(Stil.TEXT, .85)); return
-	var f := Stil.schlecht() if x > .16 else (Stil.gut() if x > -.17 and x < .05 else (gelb if x > -.36 else Stil.TEXT)); var w: float = wo.call(x); var d := Vector2(cos(w), sin(w))
-	_z.draw_circle(c + d * BOGEN_R, 11.0, Color(0, 0, 0, .55 * a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 8.5, Color(f, a), true, -1, true); _z.draw_circle(c + d * BOGEN_R, 3.5, Color(1, 1, 1, a), true, -1, true)
-	_schatten("%d°" % roundi(rad_to_deg(float(p.st.pitch))), mitte + Vector2(4, 58), Stil.zahl_fett(), 38, Color(f, a))
-	var zt := Stil.komma(_wh[1]) + " s   %d m" % int(_wh[0]); var zb := roundf(Z.breite(zt, Stil.zahl_fett(), 25) / 12.0) * 12.0 + 26.0; _z.draw_style_box(Stil.box(Color(.05, .057, .071, snappedf(.74 * a, .05)), 15), Rect2(mitte + Vector2(-zb * .5, 67), Vector2(zb, 31)))      # dunkles Schild: auch vor hellem Himmel lesbar
+	var f := (Stil.schlecht() if knapp else orange) if kr else (Stil.gut() if x > -.17 and x < xs * .22 else (gelb if x > -.36 else Stil.TEXT))
+	_bogen_punkt(c, x if not kr else xs, xs, f, a); var cr: Variant = p.crash; var sk: bool = float(cr._sk_t) > .15
+	_bogen_zahl(mitte, "%d°" % roundi(rad_to_deg(float(p.st.pitch))), (("Scrape  %s s   %d m" % [Stil.komma(float(cr._sk_t)), int(cr._sk_d)]) if sk else Stil.komma(_wh[1]) + " s   %d m" % int(_wh[0])), f, a)
+func _bogen_stoppie(o: Vector2, a: float) -> void:
+	var p: Node3D = Game.player; if not is_instance_valid(p) or p.get("sto_bal") == null: return
+	var xs := .44; var x: float = -float(p.sto_bal) if p.st.stoppie else -1.0; var gelb := Color("#ffd23f")
+	var c := _bogen_band(o, a, xs, [[-.62, -.36, Color(Stil.TEXT3, .8)], [-.355, -.26, gelb], [-.255, .10, Stil.gut()], [.105, .20, gelb], [.205, xs, Stil.schlecht()]])
+	var f := Stil.schlecht() if x > .20 else (Stil.gut() if x > -.26 and x < .10 else (gelb if x > -.36 else Stil.TEXT)); _bogen_punkt(c, x, xs, f, a)
+	_bogen_zahl(c + Vector2(0, -BOGEN_R), "%d°" % roundi(_stw[2]), "Stoppie  %s s   %d m" % [Stil.komma(_stw[1]), int(_stw[0])], f, a)
+func _bogen_wo(q: float, xs: float) -> float: return -PI * .5 + (clampf(q, -.62, 0.0) / .62 if q < 0.0 else clampf(q, 0.0, xs) / xs) * BOGEN_W      # rad hinter dem Kipppunkt -> Stelle auf dem Bogen
+func _bogen_band(o: Vector2, k: float, xs: float, teile: Array) -> Vector2:
+	var c := o + Vector2(0, BOGEN_R); _z.draw_arc(c, BOGEN_R, -PI * .5 - BOGEN_W - .02, -PI * .5 + BOGEN_W + .02, 48, Color(0, 0, 0, .42 * k), 13.0, true)
+	for q: Array in teile: _z.draw_arc(c, BOGEN_R, _bogen_wo(q[0], xs), _bogen_wo(q[1], xs), 20, Color(q[2], .85 * k), 6.0, true)
+	var mitte := c + Vector2(0, -BOGEN_R); _z.draw_line(mitte + Vector2(0, -13), mitte + Vector2(0, 9), Color(0, 0, 0, .5 * k), 6.0, true); _z.draw_line(mitte + Vector2(0, -12), mitte + Vector2(0, 8), Color(1, 1, 1, k), 3.0, true); return c
+func _bogen_punkt(c: Vector2, x: float, xs: float, f: Color, a: float) -> void:
+	var w := _bogen_wo(x, xs); var d := c + Vector2(cos(w), sin(w)) * BOGEN_R; _z.draw_circle(d, 11.0, Color(0, 0, 0, .55 * a), true, -1, true); _z.draw_circle(d, 8.5, Color(f, a), true, -1, true); _z.draw_circle(d, 3.5, Color(1, 1, 1, a), true, -1, true)
+func _bogen_zahl(mitte: Vector2, grad: String, zt: String, f: Color, a: float) -> void:
+	_schatten(grad, mitte + Vector2(4, 58), Stil.zahl_fett(), 38, Color(f, a))
+	var zb := roundf(Z.breite(zt, Stil.zahl_fett(), 25) / 12.0) * 12.0 + 26.0; _z.draw_style_box(Stil.box(Color(.05, .057, .071, snappedf(.74 * a, .05)), 15), Rect2(mitte + Vector2(-zb * .5, 67), Vector2(zb, 31)))      # dunkles Schild: auch vor hellem Himmel lesbar
 	_schatten(zt, mitte + Vector2(0, 91), Stil.zahl_fett(), 25, Color(Stil.TEXT, a))
 func _hinweis() -> void:
 	if _za < .01 or _zt == "": return

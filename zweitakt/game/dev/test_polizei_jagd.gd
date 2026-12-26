@@ -17,6 +17,7 @@ func _lauf() -> void:
 	welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(["ground", "buildings", "landmarks", "props"]); welt.sys.ground.load_all_collision()
 	kam = Camera3D.new(); kam.fov = 70.0; root.add_child(kam); kam.current = true; kam.global_position = Vector3(0, 60, 900)
 	leben = load("res://scripts/life/life.gd").new(); leben.name = "life"; leben.nur = ["parkend", "police"]; leben.bilder = false; welt.add_child(leben); await leben.build(welt); welt.sys.life = leben; pol = leben.police
+	if pol.get("dienst"): pol.dienst.dauernd()          # seit 0.2.2 faehrt im Spiel nur ab und zu eine Streife (police_dienst.gd). Hier zaehlen die Jagden, also zwei Wagen dauernd unterwegs
 	ev.time_changed.emit(float(game.state.hour)); ev.say.connect(func(w: String, t: String, _s: float) -> void: funk.append(w + ": " + t); if a.has("laut"): print("        ", w, ": ", t))
 	if a.has("laut"): ev.toast.connect(func(t: String, x: String, _k: String) -> void: print("        [", t, "] ", x))
 	var bo := BoxShape3D.new(); bo.size = Vector3(1.70, .9, 4.4); kasten.shape = bo; kasten.collision_mask = 2

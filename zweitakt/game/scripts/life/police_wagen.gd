@@ -108,6 +108,10 @@ func _aufspringen() -> float:
 	return float(bi)
 
 func parke_bei(q: Vector2) -> void: halt_bei = q; _halt_suchen()
+## Sofort geparkt rechts am Rand aufstellen (nur, wo gerade keiner hinsieht). false = da steht schon etwas
+func parke_sofort(l: Netz.Linie, wo: float) -> bool:
+	setze(l, wo); var c := clampf(_breite(s) - _rechts_jetzt(s) - 0.85, 0.0, 2.6); p += Vector2(-h.y, h.x) * c; versatz = c; _vz = c; halt_bei = Vector2.INF; _halt_s = -1.0; parken = true; _stellen(0.0); reset_physics_interpolation()
+	return not _steckt() and _daneben(p, h) < 0.02
 func _halt_suchen() -> void:
 	_halt_s = -1.0
 	if halt_bei == Vector2.INF or linie == null: return
@@ -147,6 +151,7 @@ func takt(dt: float) -> void:
 ## Unsichtbar weit weg: auf der Linie mitlaufen, ohne Kollision und Federung
 func _fern(dt: float) -> void:
 	if linie == null or linie.n() < 4: return
+	if parken: v = 0.0; a = 0.0; return                                             # bleibt genau da stehen, auch am Rand
 	var i := int(s); var z := minf(linie.v[mini(i, linie.n() - 1)] * maxf(0.9, float(stil.limit)), float(stil.vmax)) if not parken else 0.0
 	z = minf(z, minf(sqrt(2.2 / maxf(linie.k[mini(i, linie.n() - 1)], 0.0005)), tempo_max)); v = move_toward(v, z if rest() > 2.0 else 0.0, 2.5 * dt); s = minf(s + v * dt, linie.n() - 1.5)
 	h = linie.richtung(int(s)); p = linie.punkt(s) - h * 1.4; versatz = 0.0; _vz = 0.0; var m := mitte(); y = netz._y(m.x, m.y); _hub = y; _hubv = 0.0; lenk = 0.0; aq = 0.0; a = 0.0; _stellen(dt)
@@ -601,14 +606,14 @@ func _fahren(dt: float) -> void:
 	_nickv += ((a * 0.0068 - _nick) * 80.0 - _nickv * 8.0) * dt; _nick += _nickv * dt
 
 ## Steckt das Blech an dieser Stelle in einer Mauer oder einem Auto? Streift es jetzt schon irgendwo (steht zu dicht), zaehlt nur noch ein kleinerer Kern: So kommt er wieder frei, faehrt aber nie hindurch.
-## Billig gemacht: ist es drei Takte weiter vorn frei, ist es bis dahin auch frei.
-const RINGE := [0.05, 0.1, 0.15, 0.22, 0.32, 0.45]
+## Billig gemacht: ist es drei Takte weiter vorn frei, ist es bis dahin auch frei. Beim Rangieren nicht: Da faehrt er in drei Takten viel weiter, als er zu Beginn dachte (rutschte 3 cm in die Mauer).
+const RINGE := [0.02, 0.05, 0.1, 0.15, 0.22, 0.32, 0.45]
 var _kasten: BoxShape3D; var _innen := {}; var _neig := 0.0; var _kq := PhysicsShapeQueryParameters3D.new(); var _frei_jetzt := true; var _wn := 0; var _frei_bis := 0
 func _wand(pn: Vector2, hn: Vector2, dreh := schwimm) -> bool:
 	_wn += 1
 	if _wn < _frei_bis: return false
 	var g := _luft_weg()
-	if not _drin(pn + hn * (v * 0.06), hn.rotated(clampf(gier, -3.5, 3.5) * 0.06), dreh, g, 0.0) and not _drin(pn, hn, dreh, g, 0.0): _frei_bis = _wn + 3; _frei_jetzt = true; _ring = 0.0; return false
+	if not _drin(pn + hn * (v * 0.06), hn.rotated(clampf(gier, -3.5, 3.5) * 0.06), dreh, g, 0.0) and not _drin(pn, hn, dreh, g, 0.0): _frei_bis = _wn + (3 if absf(v) > 2.5 else 1); _frei_jetzt = true; _ring = 0.0; return false
 	if not _drin(p, h, dreh, g, 0.0): _ring = 0.0; return _drin(pn, hn, dreh, g, 0.0)
 	for k: float in RINGE:                                        # streift schon: tiefer hinein geht es nicht, heraus immer
 		if _ring > 0.0 and k > _ring + 0.001: break               # tiefer als beim ersten Streifen. Ohne diese Grenze rutscht er beim Druecken Ring um Ring in die Wand
@@ -616,9 +621,9 @@ func _wand(pn: Vector2, hn: Vector2, dreh := schwimm) -> bool:
 	if _ring <= 0.0 or pn == p: return false
 	return _drin(p + (pn - p).normalized() * 0.4, h.rotated(clampf(h.angle_to(hn) * 10.0, -0.3, 0.3)), dreh, _ring, maxf(0.0, _ring - g))          # nur in die Richtung, in der es wieder frei wird
 var _ring := 0.0; var _quer_n := 0
-## Will er weg und kommt nicht vom Fleck (zwischen zwei Zaeunen verkeilt), rangiert er nach 4,5 s auf 10 cm genau statt mit Sicherheitsrand
+## Will er weg und kommt nicht vom Fleck (zwischen zwei Zaeunen verkeilt), rangiert er nach 4,5 s auf den Zentimeter genau statt mit Sicherheitsrand. Das Blech bleibt dabei draussen (bis 0.2.1 durfte es 10 cm in den Zaun). Geht es gar nicht, holt ihn police.gd _pflegen weg, sobald keiner hinsieht
 var _klemm_t := 0.0; var _klemm_p := Vector2.ZERO
-func _luft_weg() -> float: return 0.1 if _klemm_t > 4.5 else 0.0
+func _luft_weg() -> float: return 0.0
 func _klemmt(dt: float) -> void:
 	if p.distance_squared_to(_klemm_p) > (6.0 if _klemm_t > 4.5 else 0.8): _klemm_p = p; _klemm_t = 0.0
 	elif sonder and (wendet != 0 or rueck > 0.0 or _wunsch > 1.0): _klemm_t += dt

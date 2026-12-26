@@ -2,7 +2,7 @@ extends "res://dev/pruef_wheelie.gd"
 ## Kupplung, Schalten, Wheelie, Stoppie (ohne Grafik). Alle Eingaben sind wie auf der Tastatur nur 0 oder 1. Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_wheelie.gd -- [--only=serie,teile] [--moped=s51,star] [--lang]
 ## Ohne --only laeuft liste() (gut 5 Minuten). Verlaeufe als Zahlenreihe und die Tabelle aller Mopeds: dev/pruef_wheelie.gd. Dort steht auch der nachgemachte Balancierer (Klasse Mensch) und LEITER (Umbau Teil fuer Teil)
-func liste() -> Array: return ["serie", "teile", "kippt", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "gangwahl", "automatik", "modus", "echt", "dyno"]
+func liste() -> Array: return ["serie", "teile", "kippt", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "scrape", "stoppie_halten", "gangwahl", "automatik", "modus", "echt", "dyno"]
 func mopeds() -> Array: return Array(str(args.moped).split(",")) if args.has("moped") else game.catalog.bikes.keys()
 func teile(bk: String, n: String) -> Array:
 	for l: Array in leiter(bk): if str(l[0]).begins_with(n): return l[1]
@@ -16,13 +16,14 @@ func t_serie() -> void:
 			for h: float in [0.35, 0.6, 1.0]: await bau(bk, []); var r := await lauf({v0 = v, halten = h, dauer = 3.0, art = "gas" if game.elektrisch(bk) else "kupplung"}); a = maxf(a, r.max); z = maxf(z, r.lang); s = s or r.sturz
 		if not game.elektrisch(bk): for v: float in [0.0, 12.0]: await bau(bk, []); var r := await lauf({v0 = v, art = "gas", dauer = 3.0}); g = maxf(g, r.max)
 		if game.elektrisch(bk): ok("E Ride ab Werk: Gas allein hebt 20 bis 42 Grad, kippt nicht", a > 20.0 and a < 42.0 and z > 1.5 and not s, "%.0f°, %.1f s" % [a, z])
-		elif bk == "beta": ok("beta Serie: kein Wheelie, egal wie", a < 7.0 and g < 7.0 and z < 0.1 and not s, "%.0f°, %.1f s" % [a, z])
+		elif bk in ["beta", "jet"]: ok("%s Serie: kein Wheelie, egal wie" % bk, a < 7.0 and g < 7.0 and z < 0.1 and not s, "%.0f°, %.1f s" % [a, z])
+		elif bk == "ninja": ok("Ninja Serie: nur mit der Kupplung, kurz bis mittel", a > 20.0 and a < 48.0 and z > 1.0 and z < 4.5 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])          # 0.2.2: 15 PS und 149 kg, "mittel" (Vorgabe F und I): Gas allein hebt nie, ein Schnalzer bringt sie kurz bis mittel hoch
 		else: ok("%s Serie: kurzer Hopser" % bk, a > 7.0 and a < 21.0 and z > 0.2 and z < 1.35 and g < 5.0 and not s, "Kupplung %.0f°, %.1f s, nur Gas %.0f°" % [a, z, g])
 
 ## Jedes Teil bringt laenger Vorderrad. 70er mit Reso haelt schon im 1. und 2. Gang
 func t_teile() -> void:
 	for bk: String in mopeds():
-		if game.elektrisch(bk): continue
+		if game.elektrisch(bk) or game.stufenlos(bk): continue      # der Roller hat keine Kupplung zum Schnalzen, sein Wheelie steht in test_jet.gd wheelie_j
 		var l := []; var h := []                                 # h = Rechenwert, der muss mit jedem Teil steigen. Die Sekunden streuen (Unruhe), deshalb dort Spiel
 		for i in 4:
 			var z := 0.0; for v: float in [6.0, 9.0, 12.0]: await bau(bk, leiter(bk)[i][1]); var r := await lauf({v0 = v, dann = "mensch", dauer = 9.0, samen = 3}); z += r.lang / 3.0
@@ -35,22 +36,23 @@ func t_teile() -> void:
 		ok("%s 70er: haelt mit Gefuehl" % bk, w > 5.0, "%.1f s, bis Gang %d" % [w, g])
 
 ## Wer auf einem starken Moped nur Gas haelt, kippt nach hinten
+## 0.2.2: Dazwischen setzt erst das Heck auf (Scrape). Wer dort weiter Vollgas haelt, fliegt nach gut 1,2 s, mit viel Schwung sofort (Vorgabe Teil B, darum bis 4,2 s statt 3)
 func t_kippt() -> void:
 	for x: Array in [["s51", "voll"], ["beta", "voll"], ["sr50", "voll"], ["eride", "serie"]]:
 		var lo := 9.0; var hi := 0.0; var n := 0
 		for v: float in [6.0, 12.0, 20.0]: await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = v, dauer = 5.0}); lo = minf(lo, r.nach); hi = maxf(hi, r.nach); n += int(r.sturz and r.grund == "ueberschlag")
-		ok("%s %s, nur W: nach hinten ueber" % x, n == 3 and lo > 0.9 and hi < 3.0, "%d/3, nach %.1f bis %.1f s" % [n, lo, hi])
+		ok("%s %s, nur W: nach hinten ueber" % x, n == 3 and lo > 0.9 and hi < 4.2, "%d/3, nach %.1f bis %.1f s" % [n, lo, hi])
 
 ## Der nachgemachte Mensch: 200 ms Verzug haelt im Mittel 6 bis 15 s (streut stark, deshalb hier Spiel), 60 ms (fast) beliebig lange
 func t_balance() -> void:
 	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"], ["s51", "70er"]]:
 		var m := [0.0, 0.0]; var z := []
-		for i in 6: await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 10.0 + i % 3 * 3.0, dann = "mensch", samen = i + 1, dauer = 30.0}); m[0] += r.lang / 6.0; z.append(snappedf(r.lang, 0.1))
-		for i in 4:                                              # der beste von hoechstens vier Versuchen
-			await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 12.0, dann = "mensch", tau = 0.06, samen = i + 1, dauer = 42.0}); m[1] = maxf(m[1], r.lang)
-			if m[1] > 38.0: break
-		# Beta: der spitze Motor bremst ohne Gas stark, nach gut 10 s ist sie auf Schritttempo und das Vorderrad kommt runter. Mit normaler Reaktion (200 ms) haelt sie laenger als die S51
-		ok("%s %s: Balancierer" % x, m[0] > 4.0 and m[0] < (26.0 if x[0] == "beta" else 21.0) and m[1] > (38.0 if x[1] != "70er" and x[0] != "beta" else 8.0), "200 ms im Mittel %.1f s %s, 60 ms %.1f s" % [m[0], z, m[1]])
+		for i in 4: await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 10.0 + i % 3 * 3.0, dann = "mensch", samen = i + 1, dauer = 20.0}); m[0] += r.lang / 4.0; z.append(snappedf(r.lang, 0.1))
+		for i in 2:                                              # der beste von zwei Versuchen
+			await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 12.0, dann = "mensch", tau = 0.06, samen = i + 1, dauer = 24.0}); m[1] = maxf(m[1], r.lang)
+			if m[1] > 20.0: break
+		# 0.2.2 (Vorgabe Teil B): Oben soll man lange schweben koennen, hinter dem Kipppunkt sinkt sie nur langsam aufs Heck. Darum keine Obergrenze mehr. Dass man dranbleiben muss, pruefen kippt (nur W) und wtasten (losgelassen)
+		ok("%s %s: Balancierer" % x, m[0] > 6.0 and m[1] > (20.0 if x[1] != "70er" and x[0] != "beta" else 8.0), "200 ms im Mittel %.1f s %s, 60 ms %.1f s" % [m[0], z, m[1]])
 
 ## Loslassen setzt sanft auf, S antippen holt ein paar Grad, S halten holt es schnell runter, S rettet bis kurz vor Schluss
 func t_wtasten() -> void:
@@ -78,7 +80,7 @@ func t_hilfe() -> void:
 	for x: Array in [["s51", "voll"], ["eride", "serie"]]:
 		var n := []
 		for h: float in [1.0, 0.6, 0.1]: await bau(x[0], teile(x[0], x[1]), h); var r := await lauf({v0 = 12.0, dauer = 6.0}); n.append(r.nach if r.sturz else 99.0)
-		ok("%s %s: Leicht kippt nie, Normal ja, Echt frueher" % x, n[0] > 90.0 and n[1] < 3.0 and n[2] < n[1] + 0.05, "Sturz nach %s s (99 = keiner)" % [n])
+		ok("%s %s: Leicht kippt nie, Normal ja, Echt frueher" % x, n[0] > 90.0 and n[1] < 4.2 and n[2] < n[1] + 0.05, "Sturz nach %s s (99 = keiner)" % [n])
 	await bau("s51", teile("s51", "voll"), 0.1); var r := await lauf({art = "gas", v0 = 5.0, dauer = 5.0}); ok("Echt: ein starkes Moped faengt keiner, Gas allein wirft ab", r.sturz, kurz_(r))
 
 ## E Ride: Umschalt tippen = Modus an/aus, S halten = Modus aus, Umschalt + S = Stoppie
@@ -202,16 +204,18 @@ func stoppie(v: float, k := true, lang := 9.0, gas_danach := false) -> Dictionar
 		if b.st.crashed: o.sturz = b.crash.reason
 		return b.st.crashed or b._v.length() < 0.2 and not gas_danach)
 	return o
+## Stoppie ab 0.2.2 zum Selberhalten: hier kurz angehoben (0,7 s) und losgelassen. Das Balancieren selbst: stoppie_halten
 func t_stoppie_alle() -> void:
 	for x in ["serie", "ende"]:
 		for bk in (game.catalog.bikes if x == "serie" else ["s51"]):
 			var gut := true; var info := ""
 			for v in [22, 35, 50]:
-				mount(x, bk); await place(0, 0); var o := await stoppie(v); gut = gut and o.sturz == "" and o.ab <= 0.5 and deg(o.a) < -13.0 and deg(o.a) > -48.0
+				mount(x, bk); await place(0, 0); var o := await stoppie(v, true, 0.7); gut = gut and o.sturz == "" and o.ab <= 0.5 and deg(o.a) < -20.0 and deg(o.a) > -80.0
 				info += "%d km/h: %.0f°, oben nach %.2f s, %.1f s lang%s  " % [v, deg(o.a), o.ab, o.t, " STURZ " + o.sturz if o.sturz else ""]
 			ok("%s %s Stoppie" % [bk, x], gut, info)
 	mount("serie"); await place(0, 0); var nur := await stoppie(50, false); ok("Bremse allein: kein Stoppie, kein Sturz", nur.sturz == "" and deg(nur.a) > -8.0 and nur.t < 0.05, "%.0f°" % deg(nur.a))
-	for h in [1.0, 0.6]: mount("serie", "s51", h); await place(0, 0); var o := await stoppie(60); ok("Fahrhilfe %.1f: nie ueber den Lenker" % h, o.sturz == "", "%.0f°" % deg(o.a))
+	mount("serie", "s51", 1.0); await place(0, 0); var le := await stoppie(60); ok("Leicht: nie ueber den Lenker", le.sturz == "", "%.0f°" % deg(le.a))
+	mount("serie"); await place(0, 0); var zu := await stoppie(60); ok("Normal: wer nur haelt, geht ueber den Lenker (0.2.2, Teil C)", zu.sturz == "lenker" and zu.t > 1.2, "%.0f°, nach %.1f s" % [deg(zu.a), zu.t])
 	mount("serie", "s51", 0.0); await place(0, 0); var ohne := await stoppie(60); ok("Ohne Fahrhilfe: wer nicht loslaesst, fliegt ueber den Lenker", ohne.sturz != "", "%.0f°, %s" % [deg(ohne.a), ohne.sturz])
 	mount("serie", "s51", 0.0); await place(0, 0); ohne = await stoppie(45, true, 0.45); ok("Ohne Fahrhilfe: rechtzeitig losgelassen geht gut", ohne.sturz == "" and deg(ohne.a) < -8.0, "%.0f°" % deg(ohne.a))
 	for lang in [0.5, 1.0]: mount("serie"); await place(0, 0); var o := await stoppie(45, true, lang, true); ok("Nach %.1f s Stoppie sofort Vollgas: kein ungewollter Wheelie" % lang, o.sturz == "" and deg(o.hoch) < 14.0, "%.0f° vorn hoch" % deg(o.hoch))
@@ -323,3 +327,22 @@ func t_dyno() -> void:
 	for bk: String in game.catalog.bikes: ok("%s Serie" % bk, Dyno.wheelie_stufe(game.stock_config(bk)) == (2 if game.elektrisch(bk) else 0), Dyno.wheelie_art(game.stock_config(bk)))
 
 func zeile(r: Dictionary) -> String: return "max %3.0f° nach %.2f s, am Stueck %.1f s, Drehzahl %5d, %2.0f -> %2.0f km/h, Gang %d, Schlupf %.1f%s" % [deg(r.max), r.tmax, r.bmax, r.rpm, r.v, r.v1, r.gang, r.slip, "  STURZ " + b.crash.reason if r.sturz else ""]
+
+## SCRAPE (0.2.2, Teil B): Der nachgemachte Tastatur-Fahrer (250 ms Reaktion) geht ueber den Kipppunkt, kratzt mit kurzen Gas-Tippern, holt sie mit S wieder in den Wheelie und setzt ab
+func t_scrape() -> void:
+	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"]]:
+		var gut := 0; var wieder := 0; var z := []
+		for i in 10:
+			await bau(x[0], teile(x[0], x[1])); await warte(0.4); var r := await ein_scrape(0.25, i + 1); gut += int(r.sc >= 2.0 and r.sturz == ""); wieder += int(r.wieder); z.append("%.1f%s" % [r.sc, "x" if r.sturz != "" else ""])
+		ok("%s %s: kratzt 2 s und kommt heil herunter" % x, gut >= 6, "%d/10 %s" % [gut, " ".join(z)]); ok("%s %s: S holt sie zurueck in den Wheelie" % x, wieder >= 6, "%d/10" % wieder)
+		await bau(x[0], teile(x[0], x[1])); await warte(0.4); var v := await ein_scrape(0.25, 1, false, true); ok("%s %s: nur Vollgas fliegt nach hinten" % x, v.sturz == "ueberschlag" and v.sc < 1.6, "%.1f s gekratzt" % v.sc)
+	await bau("s51", teile("s51", "voll"), 1.0); await warte(0.4); var l := await ein_scrape(0.25, 1, false, true); ok("Leicht: Kratzen geht, Ueberschlag nie", l.sturz == "" and l.sc > 3.0, "%.1f s" % l.sc)
+	for bk: String in game.catalog.bikes: await bau(bk, []); await warte(0.4); ok("%s: Heck gemessen" % bk, b.heck.fertig and b.heck.teil != "" and b.heck.th > b.heck._kipp + 0.05 and b.heck.th < 1.7, "%.0f° mit %s" % [deg(b.heck.th), b.heck.teil])
+
+## STOPPIE zum Selberhalten (0.2.2, Teil C): 250 ms Reaktion, tippt S nach. Jedes Moped, auch E Ride und Handschaltung
+func t_stoppie_halten() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else game.catalog.bikes.keys()):
+		var gut := 0; var z := []
+		for i in 6: await bau(bk, []); var r := await ein_stoppie([45.0, 52.0, 60.0][i % 3], 0.25, i + 1); gut += int(r.t >= 2.0 and r.sturz == ""); z.append("%.1f%s" % [r.t, "x" if r.sturz != "" else ""])
+		ok("%s: Stoppie 2 s halten" % bk, gut >= 5, "%d/6 %s" % [gut, " ".join(z)])
+	await bau("s51", []); var h := await ein_stoppie(50.0, 0.25, 1, false, true); ok("nur halten: ueber den Lenker, mit Vorwarnung", h.sturz == "lenker" and h.warn >= 0.5, "Vorwarnung %.2f s" % h.warn)

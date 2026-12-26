@@ -360,17 +360,17 @@ func _netz() -> void:
 	net = load("res://scripts/net/net.gd").new(); root.add_child(net); net.upnp_an = false; Engine.max_fps = 60
 	if arg.has("gast"):
 		g.settings.name = "Gast"; if not await net.join("127.0.0.1:24789"): quit(1); return
-		await takte(150); f.absteigen(); await takte(90); var o0 := f.global_position; f.fern = {weg = Vector2(-1, .3), rennen = false}; await takte(240); f.fern = {}; print("   Gast: Zustand %d, gelaufen %.1f m, Moped %s" % [f.zustand, f.global_position.distance_to(o0), bike.global_position]); await takte(200); f.zum_moped(); await takte(30); f.aufsteigen(); await takte(400); net.leave(); quit(0); return
+		await takte(150); f.absteigen(); await takte(90); var o0 := f.global_position; f.fern = {weg = Vector2(-1, .3), rennen = false}; await takte(240); f.fern = {}; await takte(30); f.springen(); await takte(90); print("   Gast: Zustand %d, gelaufen %.1f m, Moped %s" % [f.zustand, f.global_position.distance_to(o0), bike.global_position]); await takte(200); f.zum_moped(); await takte(30); f.aufsteigen(); await takte(400); net.leave(); quit(0); return
 	g.settings.name = "Chef"; ok("Spiel offen", await net.host(24789)); var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://dev/test_zufuss.gd", "--", "--teil=netz", "--gast"])
 	ok("Gast kommt", await bis(60 * 60, func() -> bool: return net.players.size() > 1)); if net.players.size() < 2: OS.kill(pid); return
-	var nr: int = net.players.keys().filter(func(k: int) -> bool: return k != net.ich)[0]; var k: Node3D = null; var sah := false; var weg := 0.0; var alt := Vector3.INF; var steh := Vector3.INF; var mweg := 0.0; var wieder := false; var rutsch := 0.0
-	for i in 60 * 25:
+	var nr: int = net.players.keys().filter(func(k: int) -> bool: return k != net.ich)[0]; var k: Node3D = null; var sah := false; var weg := 0.0; var alt := Vector3.INF; var steh := Vector3.INF; var mweg := 0.0; var wieder := false; var hoch := 0.0
+	for i in 60 * 27:
 		await physics_frame; if not net.players.has(nr): break
 		k = net.players[nr].knoten; if not is_instance_valid(k): continue
 		if not is_instance_valid(k.n): k._modell(); continue          # ohne Bild baut er sich kein Moped
 		if k.get("fuss") != null and k.fuss.an:
 			var p: Vector3 = k.n.rider.global_position; if alt != Vector3.INF: weg += p.distance_to(alt)
-			alt = p; if not sah: steh = k.n.global_position
+			hoch = maxf(hoch, p.y - y(p)); alt = p; if not sah: steh = k.n.global_position
 			sah = true; mweg = maxf(mweg, k.n.global_position.distance_to(steh))
 		elif sah: wieder = true
-	ok("Gast laeuft sichtbar", sah and weg > 5.0, "%.1f m" % weg); ok("sein Moped bleibt stehen", sah and mweg < .25, "%.2f m" % mweg); ok("er sitzt wieder drauf", wieder); net.leave(); await takte(30); if OS.is_process_running(pid): OS.kill(pid)
+	ok("Gast laeuft sichtbar", sah and weg > 5.0, "%.1f m" % weg); ok("sein Sprung ist zu sehen", hoch > .35 and hoch < .8, "%.2f m hoch" % hoch); ok("sein Moped bleibt stehen", sah and mweg < .25, "%.2f m" % mweg); ok("er sitzt wieder drauf", wieder); net.leave(); await takte(30); if OS.is_process_running(pid): OS.kill(pid)

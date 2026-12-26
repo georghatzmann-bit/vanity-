@@ -299,7 +299,7 @@ func t_fussgaenger() -> void:
 	const ORT := [[15, 975], [0, 804], [-124, 448], [-166, 310]]
 	await neu("normal"); pol.queue_free(); pol = null; var traffic: Variant = game.settings.get("traffic"); game.settings.traffic = 0.0
 	var l: Node3D = load("res://scripts/life/life.gd").new(); l.nur = ["passanten"]; l.bilder = false; welt.add_child(l); await l.build(welt)
-	pol = load(str(a.get("pol", "res://scripts/life/police.gd"))).new(); pol.bilder = false; l.add_child(pol); pol.build(welt); l.police = pol; l.verkehr.streife = pol; var bo := Boden.new(); bo.n = pol.netz; root.add_child(bo); l.netz.boden = bo
+	pol = load(str(a.get("pol", "res://scripts/life/police.gd"))).new(); pol.bilder = false; l.add_child(pol); pol.setup(welt); l.police = pol; l.verkehr.streife = pol; var bo := Boden.new(); bo.n = pol.netz; root.add_child(bo); l.netz.boden = bo
 	var pa: Node = l.passanten; pa.bilder = false; pa.dichte = 0.0; var f: RefCounted = pa._neu(0, 5.0, 1); var freund := Node3D.new(); root.add_child(freund)
 	var hin := func(q: Vector2) -> void:
 		if not f in pa.leute: pa.leute.append(f)

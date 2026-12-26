@@ -1,5 +1,5 @@
 extends Node3D
-## POLIZEI. Ein bis zwei Streifenwagen fahren normal durchs Dorf und reagieren nur auf das, was sie wirklich sehen: vor allem darauf, WIE du faehrst.
+## POLIZEI. Ab und zu ist eine Streife im Ort (hoechstens ein Wagen, Dienstplan: police_dienst.gd, Kontrollstelle am Rand: police_stelle.gd). Sie reagiert nur auf das, was sie wirklich sieht: vor allem darauf, WIE du faehrst.
 ##   Aufmerksamkeit (verdacht 0..1) steigt mit jedem Fahrfehler vor ihren Augen und sinkt, wenn du sauber faehrst.
 ##   Zustand (zustand, Signal zustand_neu(name, daten)):
 ##     ruhe -> guckt (Funkgeraet, sie schauen) -> ermahnt (Lichthupe, ein Satz; danach ein paar Sekunden Zeit zum Bessermachen)
@@ -10,7 +10,7 @@ extends Node3D
 ##   Eine Verfolgung endet nie von selbst: nur, wenn sie dich lange genug nicht mehr sehen (hw.suche), oder mit der Kontrolle. Wie sie fahren: police_jagd.gd, vorausdenken: police_denken.gd.
 ##   Danach suchen sie dich noch zehn Minuten nach Aussehen (police_merken.gd).
 ## Fuer andere Module:
-##   phase, zustand, stufe (0..5), verdacht (0..1), wagen (Array der Streifenwagen), aktiv() -> bool, grund() -> Dictionary (Hauptgrund, siehe grund_von)
+##   phase, zustand, stufe (0..5), verdacht (0..1), wagen (Array der Streifenwagen im Dienst, oft leer), aktiv() -> bool, grund() -> Dictionary (Hauptgrund, siehe grund_von)
 ##   kontrolle_beginnt(b, grund)    die EINE Stelle, an der jede Kontrolle anfaengt (Signal kontrolle_start(grund))
 ##   kontrolle_endet(b, ergebnis)   die EINE Stelle, an der sie aufhoert (Signal kontrolle_fertig(ergebnis))
 ##   give_up(gesehen := false)      Versteck (Spaetschicht): sofort aufgeben; gesehen = true: sie warten noch kurz davor
@@ -34,6 +34,8 @@ const Sfx := preload("res://scripts/audio/sfx.gd")
 const Kraftrad := preload("res://scripts/life/police_kraftrad.gd")
 const Teilen := preload("res://scripts/life/police_teilen.gd")
 const ZuFuss := preload("res://scripts/life/police_fuss.gd")
+const Dienst := preload("res://scripts/life/police_dienst.gd")
+const Stelle := preload("res://scripts/life/police_stelle.gd")
 enum Ph {STREIFE, ANHALTEN, VERFOLGUNG, SUCHE, KONTROLLE}
 const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
 
@@ -42,9 +44,9 @@ const PH_NAME := ["streife", "anhalten", "verfolgung", "suche", "kontrolle"]
 ## davor = nach so vielen Sekunden Jagd fangen sie an, zu ueberholen und dich auszubremsen · allein = so viel laenger darfst du stehen, wenn erst eine Streife bei dir ist
 ## gewinn = Aufmerksamkeit steigt schneller · mahnen = so oft gibt es erst eine Lichthupe · routine = Kontrolle ganz ohne Grund je Begegnung · je_stufe = Sekunden je Stufe · wagen = so viele hoechstens
 const HAERTE := {
-	locker = {max = 3, ort = 16.6, land = 21.0, suche = 28.0, gewinn = 0.8, sicht = 45.0, fern = 1.4, je_stufe = 45.0, wagen = 2, davor = 100.0, allein = 2.2, frist = 10.0, mahnen = 2, eng = 7.0, routine = 0.0},
-	normal = {max = 5, ort = 22.0, land = 31.0, suche = 74.0, gewinn = 1.15, sicht = 54.0, fern = 1.9, je_stufe = 24.0, wagen = 4, davor = 85.0, allein = 1.9, frist = 7.0, mahnen = 1, eng = 5.5, routine = 0.0},
-	hart = {max = 5, ort = 27.0, land = 40.0, suche = 110.0, gewinn = 1.5, sicht = 58.0, fern = 2.4, je_stufe = 16.0, wagen = 4, davor = 35.0, allein = 1.3, frist = 5.0, mahnen = 1, eng = 5.5, routine = 0.02}}
+	locker = {max = 3, ort = 16.6, land = 21.0, suche = 28.0, gewinn = 0.8, sicht = 45.0, fern = 1.4, je_stufe = 52.0, wagen = 2, davor = 100.0, allein = 2.2, frist = 10.0, mahnen = 2, eng = 7.0, routine = 0.0},
+	normal = {max = 5, ort = 22.0, land = 31.0, suche = 74.0, gewinn = 1.15, sicht = 54.0, fern = 1.9, je_stufe = 32.0, wagen = 4, davor = 85.0, allein = 1.9, frist = 7.0, mahnen = 1, eng = 5.5, routine = 0.0},
+	hart = {max = 5, ort = 27.0, land = 40.0, suche = 110.0, gewinn = 1.5, sicht = 58.0, fern = 2.4, je_stufe = 21.0, wagen = 4, davor = 35.0, allein = 1.3, frist = 5.0, mahnen = 1, eng = 5.5, routine = 0.02}}
 const KEGEL_JAGD := 100.0                      ## im Einsatz schauen beide Beamte, auch zur Seite
 const SPIEGEL := 18.0                          ## so weit hinter sich sehen sie im Spiegel
 ## Papiere und Bauzustand: Chance je Begegnung, dass sie deshalb anhalten (abgeschraubte Teile: ein Viertel der Chance am Teil)
@@ -101,16 +103,17 @@ var _extern: Array[Dictionary] = []
 var _warten := 0.0                             ## vor dem Versteck warten
 var _ergebnis := {}
 var _blick := {}                               ## diese Begegnung: routine = halten sie auch ohne Fahrfehler an?
-var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t := 0.0; var _nah_t := 0.0; var _grund := {}; var _unfall := {}; var _hoert := false; var _beinah: Array[Dictionary] = []; var _fi := 0; var _tipp := false; var _einsam := 0.0; var _anz := 0.0
-var _spruch := false; var fuss := false
-var zuf := ZuFuss.new(self); var jagd: Jagd; var teilen := Teilen.new(self); var merken := Merken.new(); var reserve: Array[Wagen] = []       ## reserve: fertig gebaute Wagen, die erst bei einer Verfolgung ausruecken
+var zustand := "ruhe"; var _zustand_t := 0.0; var _mahnungen := 0; var _mahn_t := 0.0; var _nah_t := 0.0; var _grund := {}; var _unfall := {}; var _hoert := false; var _beinah: Array[Dictionary] = []; var _fi := 0; var _tipp := false; var _anz := 0.0
+var _spruch := false; var fuss := false; var _papier: Array[Dictionary] = []          ## Maengel an Papieren und Bauzustand, die man gerade sehen koennte
+var zuf := ZuFuss.new(self); var jagd: Jagd; var teilen := Teilen.new(self); var merken := Merken.new(); var reserve: Array[Wagen] = []       ## reserve: fertig gebaute Wagen auf der Wache
+var dienst := Dienst.new(self); var stelle := Stelle.new(self)
 var us := 0.0                                  ## Rechenzeit des letzten Takts (Mikrosekunden, zum Messen)
 var _um := {}; var _knall := {}; var _lag := false; var _stuerze := 0; var _ruf := 0; var _gier := PackedFloat32Array(); var _ve_alt := Vector2.ZERO; var _zick := 0.0; var _zick_v := 0.0; var _druck := 0.0
 var _platz_an := {}                            ## Runde -> Parkplaetze am Weg
 
 func _init() -> void: name = "Polizei"
 
-func build(world: Node) -> void: setup(world)
+func build(world: Node) -> void: setup(world); dienst.start()          # im Spiel: Dienstplan. setup() allein (Pruefstaende): zwei Wagen dauernd auf Streife
 func setup(welt: Node) -> void:
 	_welt = welt; Netz.Kram.setup(welt.sys.get("props") if welt and welt.get("sys") is Dictionary else null); netz = Netz.new(); var b: Node = welt.sys.get("ground") if welt and welt.get("sys") is Dictionary else null
 	netz.boden = b if b and b.has_method("ground_y") else null; netz_krad = Netz.new(true); netz_krad.boden = netz.boden
@@ -135,6 +138,7 @@ static func _optik(w: Wagen) -> Node: return w.get_meta("optik") if w and w.has_
 
 ## Wagen auf die Strasse nahe "ort" stellen und losschicken
 func _aufsetzen(w: Wagen, ort: Vector2) -> void:
+	if stelle.w == w: stelle.weg(); if _optik(w): _optik(w).sofort_rein()          # eine Mission holt ihn sich
 	var a := netz.knoten(ort); w.linie = null; w.set_meta("vorrat", PackedInt64Array()); w.set_meta("start", a); w.set_meta("i", 0); w.parken = false; w.halt_bei = Vector2.INF; _tour(w, true)
 
 func _zeit(st: float) -> void: _stunde = fposmod(st, 24.0); _nacht = _stunde < 6.3 or _stunde > 20.0
@@ -167,7 +171,7 @@ func _takt(dt: float) -> void:
 	_t += dt; _t10 += dt; _t5 += dt; _t1 += dt; statistik.sekunden += dt; var b0 := _moped()
 	if _t1 >= 1.0:
 		_t1 = 0.0; if teilen.net == null and is_inside_tree(): teilen.verbinde(get_tree().get_first_node_in_group("net"))
-		_einstellung(); _naehe(); _begegnen(b0); _pflegen()
+		_einstellung(); _naehe(); _pflegen(); if not teilen.gast(): dienst.takt(b0)
 	var b := b0; zuf.takt(dt)
 	if teilen.gast():                                              # ein anderer Rechner lenkt die Wagen, hier wird nur geschaut und gezeigt
 		if phase != Ph.STREIFE: _ende()
@@ -177,7 +181,9 @@ func _takt(dt: float) -> void:
 	if b == null and phase != Ph.STREIFE: _ende()
 	_regie(b, dt)
 	if phase == Ph.VERFOLGUNG or phase == Ph.SUCHE: jagd.takt(b, dt)
-	if _t5 >= 0.2 / wagen.size():                                  # reihum, damit nie zwei Wege im selben Schritt gesucht werden
+	if phase == Ph.VERFOLGUNG or phase == Ph.SUCHE: dienst.anfahrt(dt)
+	stelle.takt(b, dt)
+	if not wagen.is_empty() and _t5 >= 0.2 / wagen.size():                                  # reihum, damit nie zwei Wege im selben Schritt gesucht werden
 		_t5 = 0.0; _fi = (_fi + 1) % wagen.size(); _fuehren(b, wagen[_fi])
 		if not wagen[_fi].fern: _umfeld(wagen[_fi])
 	for w in wagen: w.takt(dt)
@@ -197,7 +203,7 @@ func sieht_es(w: Wagen, b: Node3D) -> bool:
 	var m := _ort(b); var rel := m - w.mitte(); var d := rel.length()
 	if d > sichtweite(b, w) or absf(b.global_position.y - w.y) > 14.0: return false
 	var winkel := absf(w.h.angle_to(rel))
-	if d > NAH and winkel > deg_to_rad(KEGEL if phase == Ph.STREIFE else KEGEL_JAGD) and not (d < SPIEGEL and winkel > 2.62): return false          # dazu der Blick in den Spiegel
+	if d > NAH and not (stelle.w == w and stelle.steht()) and winkel > deg_to_rad(KEGEL if phase == Ph.STREIFE else KEGEL_JAGD) and not (d < SPIEGEL and winkel > 2.62): return false          # dazu der Blick in den Spiegel
 	var raum := get_world_3d().direct_space_state; _strahl.collision_mask = 1 | 2 | 8; var aus: Array[RID] = [w.get_rid()]
 	if b is CollisionObject3D: aus.append((b as CollisionObject3D).get_rid())
 	_strahl.exclude = aus; _strahl.from = w.auge()
@@ -249,6 +255,7 @@ func _wahrnehmen(b: Node3D, dt: float) -> void:
 	var c := {limit = maxf(ctx.limit, _limit_alt[0]) if ctx.limit > 0.0 else 0.0, nacht = _nacht, strasse = ctx.strasse, gehweg = ctx.gehweg, gegenrichtung = ctx.gegenrichtung, gegenspur = ctx.gegenspur, wiese = ctx.wiese, wheelie_meter = _wm, dt = dt, schonfrist = haerte != "hart"}
 	var liste: Array = Z.verstoss(st, c)
 	if phase == Ph.KONTROLLE: return
+	_papier.assign(liste.filter(func(x: Dictionary) -> bool: return x.id in PAPIERE and float(x.sicht) >= 15.0))
 	var schwer := 0; var sprung := 0.0; var neu: Array[Dictionary] = []; var papier: Array[Dictionary] = []
 	for x: Dictionary in liste:
 		if x.id in PAPIERE: papier.append(x)
@@ -307,16 +314,16 @@ func _auffaellig(b: Node3D, wer: Wagen, m: Vector2, ve: Vector2, naechst: float,
 	if absf(g) > 0.4 and signf(g) != signf(_zick_v): _zick_v = g; _zick += 1.0
 	if _zick >= 4.0 and sieht and naechst < 70.0 and v > 6.0: _zick = 1.5; melden("slalom", "Schlangenlinien", 1 if haerte == "locker" else 2); if not _extern.is_empty(): _extern[-1].t = 2.6
 	# Lauter Auspuff: sie hoeren dich, bevor sie dich sehen, und schauen nach
-	if not sieht and _ruhe <= 0.0 and ohr and hoerbar < 90.0 and v > 3.0:
+	if not sieht and _ruhe <= 0.0 and ohr and hoerbar < 70.0 and v > 3.0:
 		var laut := lautstaerke(b)
-		if laut > 0.72 and hoerbar < 80.0 * laut: verdacht = minf(maxf(verdacht, NEUGIER + 0.05), verdacht + 0.10 * dt * float(hw.gewinn)); _ohne = 0.0; if verdacht > NEUGIER: _erster = ohr; letzte = {pos = m + Vector2.from_angle(randf() * TAU) * hoerbar * 0.2, vel = ve, y = b.global_position.y}
+		if laut > 0.72 and hoerbar < 62.0 * laut: verdacht = minf(maxf(verdacht, NEUGIER + 0.05), verdacht + 0.10 * dt * float(hw.gewinn)); _ohne = 0.0; if verdacht > NEUGIER: _erster = ohr; letzte = {pos = m + Vector2.from_angle(randf() * TAU) * hoerbar * 0.2, vel = ve, y = b.global_position.y}
 	if not _knall.is_empty() and v >= 0.0 and sieht and float(_knall.t) < 25.0 and m.distance_to(_knall.ort) < 26.0 and _ruhe <= 0.0: melden("boeller", "Böller gezündet", 1 if haerte == "locker" else 2); _knall = {}
 
 ## Boeller oder Fehlzuendung: die naechste freie Streife faehrt hin und sieht nach
 func knall(ort: Vector3, laut := 1.0) -> void:
 	if haerte == "aus" or phase != Ph.STREIFE: return
-	var q := Vector2(ort.x, ort.z); var best: Wagen = null; var bd := 330.0 * laut
-	for w in wagen: var d := w.mitte().distance_to(q); if not w.fern and d < bd: bd = d; best = w
+	var q := Vector2(ort.x, ort.z); var best: Wagen = null; var bd := 210.0 * laut          # nur wer wirklich in der Naehe ist, hoert es
+	for w in wagen: var d := w.mitte().distance_to(q); if not w.fern and w != stelle.w and d < bd: bd = d; best = w
 	if best: _knall = {ort = q, w = best, t = 0.0, da = 0.0}; best.parken = false; best.halt_bei = Vector2.INF; jagd.sage("knall", best, 4.0, jagd.d.name_bei(q, Vector2.RIGHT), true)
 func geste(_art := "") -> void: melden("beleidigung", "Beleidigende Geste", 1)
 
@@ -438,17 +445,17 @@ func _funk(topf: String, sek := 4.0) -> void:
 	if _t - _funk_t < 5.0 and topf != "funk_verloren": return
 	_funk_t = _t; Events.say.emit("Funk", Texte.hole(topf), sek)
 
-func _anhalten(w: Wagen) -> void:
+func _anhalten(w: Wagen, satz := "") -> void:
 	if teilen.gast(): teilen.will(w); return
 	_erster = w; verdacht = 1.0; _halt_t = 0.0; _frist = float(hw.frist); _jagd_t = 0.0; _tipp = false; statistik.anhalten += 1; _grund = grund(); _blick.routine = false; _neu(Ph.ANHALTEN); _signal(w, true, true)
-	_stufe(1); _zustand("haelt_an", {wagen = w, grund = _grund}); Events.say.emit("Streife", Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "%s Fahr bitte rechts ran und halte an." % _grund.satz, "warn")
+	_stufe(1); _zustand("haelt_an", {wagen = w, grund = _grund}); Events.say.emit("Streife", satz if satz != "" else Texte.hole("anhalten"), 4.0); Events.toast.emit("Polizei", "%s Fahr bitte rechts ran und halte an." % _grund.satz, "warn")
 
 func _verfolgen() -> void:
 	statistik.verfolgungen += 1; _jagd_t = 0.0; _halt_t = 0.0; _eng_t = 0.0; ausser_sicht = 0.0; akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(1)]); _neu(Ph.VERFOLGUNG); _zustand("verfolgung", {wagen = _erster, grund = _grund}); var wer := Game.ich(); letzte = {pos = _ort(wer), vel = Vector2(wer.st.velocity.x, wer.st.velocity.z), y = wer.global_position.y}; jagd.beginn(); _druck = 0.0; _stuerze = 0; _ruf = 0; _stufe(2); _signal(_erster, true, true); _funk_t = -99.0; jagd.sage("flucht", _erster, 5.0)
 
 ## Alles auf Anfang: Blaulicht aus, zurueck auf Streife
 func _ende() -> void:
-	var war := phase != Ph.STREIFE; if jagd: jagd.ende()
+	var war := phase != Ph.STREIFE; dienst.abblasen(); if jagd: jagd.ende()
 	if war: teilen.fertig()
 	zuf.frei(); _knall = {}; _um = {}; verdacht = 0.0; akte.clear(); _spruch = false; _halt_t = 0.0; _warten = 0.0; _kschritt = 0; _mahnungen = 0; _mahn_t = 0.0; _extern.clear(); _unfall = {}; _beinah.clear(); _stufe(0)
 	for w in wagen: _signal(w, false, false); w.folge = {}; w.stil = Wagen.STIL.streife; w.tempo_max = 99.0; w.set_meta("auftrag", "streife"); w.set_meta("vorrat", PackedInt64Array())
@@ -515,7 +522,7 @@ func _regie(b: Node3D, dt: float) -> void:
 func _da(b: Node3D) -> bool:
 	for w: Wagen in ([_erster] if _erster and not _erster.krad else []) + wagen.filter(func(x: Wagen) -> bool: return not x.krad) + wagen:      # Kontrolle macht die Besatzung im Kombi, das Kraftrad nur, wenn keiner da ist
 		var d := _ort(b).distance_to(w.mitte())
-		if w.sonder and absf(w.v) < 0.6 and d < 26.0 and bool(w.get_meta("sieht")): _erster = w; return true
+		if w.sonder and absf(w.v) < 0.6 and d < (36.0 if stelle.spieler and w == stelle.w else 26.0) and bool(w.get_meta("sieht")): _erster = w; return true
 	return false
 
 ## Irgendwo in der Umgebung aufsetzen, wo das Blech nicht in einer Mauer oder einem parkenden Auto steckt
@@ -550,11 +557,11 @@ func _verstaerkung() -> void:
 	akte = Bussgeld.sammeln(akte, [Bussgeld.flucht(clampi(stufe - 1, 1, 3))]); var soll := mini([0, 1, 1, 2, 3, 4][stufe], int(hw.wagen)); var da := 0
 	for w in wagen: if w.sonder: da += 1
 	if stufe == 5: jagd.sage("alle", _erster, 5.0, "", true)
+	da += dienst.unterwegs()
 	while da < soll:
 		da += 1; var best: Wagen = null
 		for w in wagen: if not w.sonder and (best == null or float(w.get_meta("abstand")) < float(best.get_meta("abstand"))): best = w
-		if best == null and not reserve.is_empty(): best = reserve.pop_back(); wagen.append(best); best.visible = true; best.fern = true; best.set_meta("abstand", 999.0); best.set_meta("reserve", true)
-		if best == null: return
+		if best == null: dienst.rufen(); continue                   # von der Wache: Das dauert
 		best.parken = false; best.halt_bei = Vector2.INF
 		if best.fern or float(best.get_meta("abstand")) > 420.0 and not _sichtbar(best.mitte(), true): _frei_aufsetzen(best); best.fern = false; best.collision_layer = 8        # kommt aus der Umgebung dazu, nie vor deinen Augen
 		_signal(best, true, phase != Ph.SUCHE); jagd.sage("kraftrad" if best.krad else "zweite", best, 4.0)
@@ -648,6 +655,7 @@ func _frei(b: Node3D) -> void:
 
 # ================================================================ Fuehren: Wer faehrt wohin?
 func _fuehren(b: Node3D, w: Wagen) -> void:
+	if stelle.w == w and (stelle.spieler and phase == Ph.ANHALTEN and int(w.get_meta("posten", 0)) > 0 or phase == Ph.STREIFE and w.parken): w.folge = {}; w.tempo_max = 0.0; return          # Kontrollstelle: stehen bleiben
 	if b and phase in [Ph.ANHALTEN, Ph.VERFOLGUNG, Ph.SUCHE]: _uebernehmen(b)
 	if w.fern and phase == Ph.STREIFE:
 		if _knall.get("w") == w: _knall = {}
@@ -875,21 +883,6 @@ func _naehe() -> void:
 			w.fern = soll
 			w.collision_layer = 0 if soll else 8
 
-## Wer lange keine Streife getroffen hat, dem kommt wieder eine entgegen: ein ferner, unsichtbarer Wagen faehrt seine Runde in der Naehe weiter
-func _begegnen(b: Node3D) -> void:
-	if b == null or phase != Ph.STREIFE or haerte == "aus" or not netz.innerorts(_ort(b)): return
-	var m := _ort(b); var frei: Wagen = null
-	for w in wagen:
-		if w.mitte().distance_to(m) < 260.0: _einsam = 0.0; return
-		if w.fern and not w.sonder and (frei == null or w.mitte().distance_to(m) > frei.mitte().distance_to(m)): frei = w
-	_einsam += 1.0
-	if frei == null or _einsam < float({locker = 80.0, normal = 60.0, hart = 40.0}.get(haerte, 80.0)): return
-	_einsam = 0.0; var best := 0; var bi := 0; var bd := 1.0e9
-	for r in RUNDEN.size(): for i in (RUNDEN[r].p as Array).size():
-		var d := m.distance_to(Vector2(RUNDEN[r].p[i][0], RUNDEN[r].p[i][1])); if d < bd: bd = d; best = r; bi = i
-	frei.set_meta("runde", best); if frei.has_meta("park"): frei.remove_meta("park")
-	var q := _fern_ort(m); frei.linie = null; frei.parken = false; frei.halt_bei = Vector2.INF; frei.set_meta("vorrat", PackedInt64Array()); frei.set_meta("start", netz.knoten(q)); frei.set_meta("i", bi); _tour(frei, true)
-
 ## Parkendes oder fahrendes Auto als Rechteck am Boden, auch wenn es gerade keinen Koerper hat
 class Blech extends RefCounted:
 	var p := Vector3.ZERO; var h := Vector2(0, -1); var v := 0.0; var bug := 2.0; var heck := 2.0; var breit := 1.8; var nr := -1
@@ -921,13 +914,16 @@ func _umfeld(w: Wagen, wo := Vector2.INF) -> void:
 			var f: Dictionary = AutoKat.info(pa.ARTEN[pa.typ[i]]); o = Blech.new(); o.nr = i; o.h = Vector2(-sin(pa.gier[i]), -cos(pa.gier[i])); o.bug = float(f.get("bug", 2.1)); o.heck = float(f.get("heck", 2.2)); o.breit = float(f.get("B", 1.8)); o.p = pa.ort[i]; o.p.y = netz._y(o.p.x, o.p.z); _bleche[i] = o
 		w.umfeld.append(o)
 
-func _einruecken(w: Wagen) -> void: wagen.erase(w); w.remove_meta("reserve"); w.fern = true; w.parken = true; w.sonder = false; w.visible = false; w.collision_layer = 0; reserve.append(w)
+func _einruecken(w: Wagen) -> void:
+	if stelle.w == w: stelle.weg()
+	wagen.erase(w); w.remove_meta("reserve"); w.set_meta("posten", 0); var o := _optik(w); if o: o.sofort_rein()
+	w.fern = true; w.parken = true; w.sonder = false; w.visible = false; w.collision_layer = 0; reserve.append(w)
 func _pflegen() -> void:
 	if teilen.gast(): return
 	for i in range(wagen.size() - 1, -1, -1):                       # Verstaerkung rueckt wieder ein, sobald sie keiner mehr sieht
 		var w := wagen[i]; if w.has_meta("reserve") and not w.sonder and w != _erster and (w.fern or float(w.get_meta("abstand")) > 160.0 and not _sichtbar(w.mitte(), true)): _einruecken(w)
 	for w in wagen:
-		if w.fern: w.fest = 0.0; continue
+		if w.fern or w == stelle.w: w.fest = 0.0; continue
 		if (w.fest > (4.0 if w.sonder else 9.0) or w._klemm_t > 8.0) and (_ungesehen(w.mitte(), w.h) if w.sonder else not _sichtbar(w.mitte())): _versetzen(w)
 		elif w.fest > 16.0: w.fest = 6.0; w._versuche = 0; _umdrehen(w)
 		elif w.linie and w.netz.lage(w.mitte(), w.h, true, 9.0).is_empty() and _ungesehen(w.mitte(), w.h): _versetzen(w)

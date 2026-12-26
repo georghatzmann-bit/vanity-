@@ -4,7 +4,7 @@ extends "res://dev/test_physik.gd"
 ## VORGABE 0.2.2 (uebergabe/fahren_022.md): "Die Lenkung ist viel zu hektisch und schnell, ich will eine normale." Bis 0.2.1 verlangte dieser Test das Gegenteil (90 % nach 0,45 s,
 ## Links-Rechts in 0,65 s, sehr enge Kreise). Jetzt gilt: Umlegen dauert 0,55 bis 0,75 s, Links-Rechts 0,9 bis 1,2 s, hoechstens 1,7 rad/s, weicher Anfang, weiches Ende, feine Tipper. Nach oben UND nach unten begrenzt.
 ## Die Fahrt durch den echten Ort steht in dev/test_ort.gd (Fahrer: dev/fahrer_tastatur.gd).
-const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e"]
+const BIKES := ["s51", "schwalbe", "star", "habicht", "sr50", "s50", "s51e", "beta", "eride", "jet", "ninja"]
 var hang_y := {}
 
 func liste() -> Array: return ["verlauf", "tipper", "ecken", "lenkart", "antwort", "radius", "schritt", "drift", "gerade10", "rangieren", "hang15", "gas_bremse", "schlaege", "kisten", "zappeln", "kosten"]

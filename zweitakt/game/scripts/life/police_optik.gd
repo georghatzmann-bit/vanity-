@@ -1,7 +1,8 @@
 extends Node3D
 ## Alles, was man vom Streifenwagen sieht und hoert: Karosserie, Raeder, Leuchten, Blaulicht mit Schein auf den Haeusern, Martinshorn, Motor, zwei Beamte, Kelle.
 ## Haengt unter dem Wagen (police_wagen.gd, Ursprung = Mitte zwischen den Achsen am Boden, Blick -Z). Regie ruft:
-##   setup(wagen) · aussteigen(moped) · am_moped() -> bool · zeigen() · einsteigen() · im_wagen() -> bool
+##   setup(wagen) · aussteigen(moped) · am_moped() -> bool · zeigen() · einsteigen() · im_wagen() -> bool · sofort_rein()
+## Kontrollstelle (police_stelle.gd): Merkmal "posten" am Wagen > 0 = beide Beamte stehen rechts neben dem Wagen (2 = Kelle hoch, 3 = der Fahrer prueft das Auto bei "posten_auto"), 0 = sie steigen wieder ein
 const Sfx := preload("res://scripts/audio/sfx.gd")
 const Beamter := preload("res://scripts/life/police_beamter.gd")
 const Auto := preload("res://scripts/life/police_auto.gd")
@@ -15,6 +16,7 @@ const BLITZE := [[0.0, .055], [.095, .055], [.185, .045]]
 const SITZ := {lenken = Vector3(-.375, .44, .02), beifahrer = Vector3(.375, .44, .02)}
 const TUER := Vector2(1.34, -.10)                 ## neben der Beifahrertuer (x rechts, z)
 const FIGUR_WEIT := 42.0
+const POSTEN_WEIT := 95.0                        ## an der Kontrollstelle sieht man sie von weitem
 const FIGUR_VOR := 140.0                         ## ab hier werden die Beamten vorbereitet
 const FIGUR := "res://assets/models/figuren/beamter.glb"
 const LICHT_WEIT := 170.0
@@ -27,7 +29,8 @@ var blau := [0.0, 0.0]                             ## Helligkeit rechts, links (
 var _spar := 0.0; var _licht: Array[Light3D] = []; var _wand: Array[SpotLight3D] = []; var _blend: Array[MeshInstance3D] = []; var _lampen: Array[MeshInstance3D] = []; var _schein: SpotLight3D; var _rueck: OmniLight3D
 var _horn: AudioStreamPlayer3D; var _motor: AudioStreamPlayer3D; var _rollen: AudioStreamPlayer3D; var _quietsch: AudioStreamPlayer3D
 var _t := 0.0; var _bl_t := 0.0; var _drehz := 800.0; var _gang := 1; var _nacht := 0.0; var _hv := 0.0; var _d := 999.0; var _bremst := false
-var _z := "drin"                                   ## drin | raus | hin | da | zeigt | zurueck | rein
+var _z := "drin"                                   ## Beifahrer: drin | raus | hin | da | zeigt | zurueck | rein | posten
+var _fz := "drin"; var _fa := 0; var _koll2: AnimatableBody3D       ## Fahrer: drin | draussen | zurueck · woran er an der Kontrollstelle gerade ist
 var _zt := 0.0; var _moped: Node3D = null; var _ziel := Vector2.ZERO; var _koll: AnimatableBody3D; var _naechste := false; var _tuer := 0.0; var _tuer_z := 0.0
 
 func setup(wagen: AnimatableBody3D) -> void:
@@ -48,7 +51,7 @@ func setup(wagen: AnimatableBody3D) -> void:
 	_rueck = OmniLight3D.new(); _rueck.position = Vector3(0, .85, 2.45); _rueck.light_color = Color(1, .05, .02); _rueck.omni_range = 3.4; _rueck.light_specular = .1; _rueck.visible = false; add_child(_rueck)
 	_motor = Sfx.loop("auto_diesel", self); _rollen = Sfx.loop("auto_rollen", self); _horn = Sfx.loop("sirene", self, 0.0, false); _horn.position = Vector3(0, .6, -2.0); _quietsch = Sfx.loop("reifen_quietschen", self, -80.0, false)
 	for p: AudioStreamPlayer3D in [_motor, _rollen, _horn]: p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED      # eigener Doppler in _klang: die Kamera meldet kein Tempo
-	_koll = AnimatableBody3D.new(); _koll.collision_layer = 0; _koll.collision_mask = 0; _koll.sync_to_physics = false; _koll.top_level = true; _koll.set_meta("surface", "stoff"); _koll.set_meta("velocity", Vector3.ZERO); var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = .24; k.height = 1.78; c.shape = k; c.position.y = .92; _koll.add_child(c); add_child(_koll)
+	_koll = AnimatableBody3D.new(); _koll.collision_layer = 0; _koll.collision_mask = 0; _koll.sync_to_physics = false; _koll.top_level = true; _koll.set_meta("surface", "stoff"); _koll.set_meta("velocity", Vector3.ZERO); var c := CollisionShape3D.new(); var k := CapsuleShape3D.new(); k.radius = .24; k.height = 1.78; c.shape = k; c.position.y = .92; _koll.add_child(c); add_child(_koll); _koll2 = _koll.duplicate(); _koll2.set_meta("surface", "stoff"); _koll2.set_meta("velocity", Vector3.ZERO); add_child(_koll2)
 
 ## Beamte bauen. alle = false: hoechstens einer je Bild (vorbeikommende Streife), alle = true: sofort beide (jetzt steigt einer aus)
 func _figuren(alle := true) -> void:
@@ -76,8 +79,8 @@ func _process(dt: float) -> void:
 	if _d > 60.0 and not w.sonder and _spar < .06 and _z == "drin" and (beamte.is_empty() or _d > FIGUR_WEIT): return                    # weiter weg und ohne Blaulicht reicht jedes vierte Bild
 	dt = _spar; _spar = 0.0; _t += dt; _nacht = _global_nacht(); _blaulicht(dt); _leuchten(dt); _klang(dt); auto.stelle(w, dt, _d)
 	_vorbereiten(dt)
-	for f: Node3D in beamte: f.visible = _d < FIGUR_WEIT or not f.angekommen()
-	auto.puppe(beamte.size() < 2 or not beamte[0].visible)
+	for f: Node3D in beamte: f.visible = _d < (FIGUR_WEIT if _fz == "drin" else POSTEN_WEIT) or not f.angekommen()
+	auto.puppe(int(w.get_meta("posten", 0)) == 0 and _fz == "drin" and (beamte.size() < 2 or not beamte[0].visible))
 	if beamte.size() == 2: _beamte(dt)
 
 func _global_nacht() -> float:
@@ -150,6 +153,7 @@ func _beamte(dt: float) -> void:
 	var f: Node3D = beamte[0]; var b: Node3D = beamte[1]; _zt += dt; var kl := bool(w.get_meta("kelle", false)); f.lenkung = clampf(float(w.lenk) * 4.2, -2.6, 2.6)
 	var gesehen: bool = bool(w.get_meta("sieht", false)) and Game.player != null and is_instance_valid(Game.player); var er: Node3D = Game.ich() if gesehen else null; f.ziel_blick = er if gesehen and (w.sonder or w.v < 1.0) else null
 	_tuer = move_toward(_tuer, _tuer_z, dt * 2.3); auto.tuer(_tuer); auto.fenster(b.kelle_raus)
+	if _posten(f, b): return
 	if _z == "drin": b.ziel_blick = er; b.kelle_raus = move_toward(b.kelle_raus, 1.0 if kl else 0.0, dt * 1.8); return
 	b.kelle_raus = 0.0; var q: Vector2 = b.ort(); _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v)
 	match _z:
@@ -207,4 +211,31 @@ func einsteigen() -> void:
 	if is_instance_valid(_moped): var m := Vector2(_moped.global_position.x, _moped.global_position.z); var bv := -_moped.global_transform.basis.z; var h := Vector2(bv.x, bv.z).normalized(); var r := Vector2(-h.y, h.x); var s := signf((q - m).dot(r)); if (_welt2(TUER) - m).dot(h) < -1.2: weg.append(m - h * 1.35 + r * s * 1.15)
 	if (q - w.mitte()).dot(Vector2(-w.h.y, w.h.x)) < 1.0: weg.append(_welt2(Vector2(1.25, -2.5)))
 	weg.append(_welt2(TUER)); b.gehe(weg, _w2(Vector2(-1, -.4)))
-func im_wagen() -> bool: return beamte.size() < 2 or _z == "drin"
+func im_wagen() -> bool: return beamte.size() < 2 or _z == "drin" and _fz == "drin"
+## Beide sitzen sofort wieder (nur wenn keiner hinsieht: der Wagen wird umgesetzt)
+func sofort_rein() -> void:
+	_tuer_z = 0.0; _koll.collision_layer = 0; _koll2.collision_layer = 0; if beamte.size() < 2 or _z == "drin" and _fz == "drin": return
+	for i in 2: var ro: String = ["lenken", "beifahrer"][i]; beamte[i].sitze(ro); beamte[i].transform = Transform3D(Basis(), auto.punkte.get("sitz_" + ro, SITZ[ro]))
+	_z = "drin"; _fz = "drin"; _fa = 0
+
+# ---------------------------------------------------------------- Kontrollstelle
+## Plaetze neben dem Wagen (rechts, hinten): der Beifahrer winkt hinter dem Heck, der Fahrer steht daneben. true = der Beifahrer ist hier beschaeftigt
+const P_WINK := Vector2(1.50, 3.30); const P_NEBEN := Vector2(1.75, .80)
+func _posten(f: Node3D, b: Node3D) -> bool:
+	var po := int(w.get_meta("posten", 0))
+	if po > 0 and _fz == "drin" and _z == "drin":                                                      # aufgebaut wird ungesehen, sie stehen gleich richtig
+		_z = "posten"; _fz = "draussen"; _fa = 0; b.stelle(_welt2(P_WINK), _w2(Vector2(-.25, 1))); f.stelle(_welt2(P_NEBEN), _w2(Vector2(-1, .35))); b.tu("stehen"); f.tu("stehen")
+	if _fz != "drin":
+		f.ziel_blick = null; _koll2.collision_layer = 8; _koll2.global_transform = Transform3D(Basis(), f.global_position); _koll2.set_meta("velocity", Vector3(f.h2.x, 0, f.h2.y) * f.v)
+		if po == 0 and _fz == "draussen": _fz = "zurueck"; f.gehe(PackedVector2Array([_welt2(Vector2(1.35, -2.95)), _welt2(Vector2(-1.30, -2.95)), _welt2(Vector2(-1.34, -.10))]), _w2(Vector2(1, -.4)))
+		elif _fz == "zurueck":
+			if f.angekommen(): _fz = "drin"; _koll2.collision_layer = 0; f.sitze("lenken"); f.transform = Transform3D(Basis(), auto.punkte.get("sitz_lenken", SITZ.lenken)); _klapp(1.0)
+		elif po == 3 and _fa == 0 and w.has_meta("posten_auto"):
+			_fa = 1; var m: Vector2 = w.get_meta("posten_auto"); var r := Vector2(-w.h.y, w.h.x); f.gehe(PackedVector2Array([_welt2(Vector2(2.15, 3.2)), m + r * 1.75 + w.h * .1]), (-r + w.h * .15).normalized())
+		elif po == 3 and _fa == 1 and f.angekommen(): _fa = 2; f.tu("schreiben")
+		elif po != 3 and _fa > 0: _fa = 0; f.gehe(PackedVector2Array([_welt2(Vector2(2.15, 3.2)), _welt2(P_NEBEN)]), _w2(Vector2(-1, .35)))
+	if _z != "posten": return false
+	_koll.collision_layer = 8; _koll.global_transform = Transform3D(Basis(), b.global_position); _koll.set_meta("velocity", Vector3(b.h2.x, 0, b.h2.y) * b.v); b.kelle_raus = 0.0
+	if po == 0: b.ziel_blick = null; b.schau_punkt = Vector3.INF; _moped = null; _z = "zurueck"; _zt = 0.0; b.gehe(PackedVector2Array([_welt2(TUER)]), _w2(Vector2(-1, -.4))); return true
+	var er: Node3D = Game.ich(); b.ziel_blick = er if er and is_instance_valid(er) and er.global_position.distance_to(b.global_position) < 26.0 else null
+	b.tu("kelle" if po == 2 else "stehen"); return true

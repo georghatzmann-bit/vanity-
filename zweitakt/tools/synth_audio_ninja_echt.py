@@ -23,7 +23,7 @@ AB = {
  ("zug", 0): [(4, 1.25, 1.97)], ("zug", 1): [(4, 1.25, 1.97)], ("zug", 2): [(4, 1.25, 1.97), (4, 2.30, 2.62)],
  ("zug", 3): [(4, 1.42, 1.97), (4, 2.12, 2.74), (5, .36, .74)], ("zug", 4): [(4, 2.12, 2.78), (4, 2.82, 3.33), (5, .09, .98)],
  ("zug", 5): [(5, .72, 1.22), (5, 2.015, 2.19), (4, 3.20, 3.34)], ("zug", 6): [(5, 1.09, 1.40), (5, 2.09, 2.48)], ("zug", 7): [(5, 2.20, 2.595)],
- ("teil", 0): [(3, .20, 4.45)], ("teil", 1): [(3, .20, 4.45)], ("teil", 2): [(3, .20, 4.45), (4, .08, 1.18)],
+ ("teil", 0): [(3, .20, 4.45)], ("teil", 1): [(3, .20, 4.45)], ("teil", 2): [(3, .20, 4.45)],
  ("teil", 3): [(4, 1.42, 1.93), (4, 4.05, 4.55), (4, 2.75, 3.20)], ("teil", 4): [(4, 2.72, 3.20), (4, 3.40, 3.95), (5, .40, .84)],
  ("teil", 5): [(5, .95, 1.15), (5, 1.62, 1.94), (5, 1.96, 2.12)], ("teil", 6): [(5, 1.22, 1.62), (5, 2.08, 2.25)], ("teil", 7): [(5, 2.50, 2.80)],
  ("schub", 0): [(3, .20, 4.45)], ("schub", 1): [(4, 5.10, 6.30), (5, 5.60, 6.60)], ("schub", 2): [(4, 4.65, 5.75), (5, 5.00, 6.10)],
@@ -66,26 +66,45 @@ def saeubern(x, tief):
     """Handyrauschen und Umgebung mindern: Grundrauschen je Frequenz aus den ruhigsten Zeiten zwischen den Schlaegen, Absenkung hoechstens 9 dB und zeitlich geglaettet (blubbert nicht)"""
     n = 768; h = 96; f, t, Z = signal.stft(x, FQ, "hann", n, n - h); P = np.abs(Z) ** 2; Ps = uniform_filter1d(uniform_filter1d(P, 7, 1), 3, 0); W = int(.9 * FQ / h); boden = np.array([[np.percentile(Ps[k, max(0, i - W):i + W], 8) for i in range(0, P.shape[1], W // 3)] for k in range(P.shape[0])]); b = np.array([np.interp(np.arange(P.shape[1]), np.arange(0, P.shape[1], W // 3), z) for z in boden]) * 1.5
     g = np.maximum(1 - b / np.maximum(Ps, 1e-14), 0) ** .5; g = np.maximum(g, np.interp(f, [700, 3000], [.45, .22])[:, None]); g = uniform_filter1d(g, 5, 0); g = uniform_filter1d(g, 5, 1); g = np.where((f < 350)[:, None], 1., g) * (lp(f, tief, 5))[:, None]; return signal.istft(Z * g, FQ, "hann", n, n - h)[1][:len(x)]
+def fein(y, q):
+    """Zuendungen auf Bruchteile einer Millisekunde nachziehen: jedes Arbeitsspiel gegen das Mittel seiner Nachbarn schieben, bis es am besten passt. Nur so bleiben beim Neureihen
+    auch die oberen Toene des Motors stehen und verwischen nicht zu Rauschen"""
+    z = bp(y, 180, 2600); t = np.arange(len(y)) / FQ; M = 512; ph = np.arange(M) / M; q0 = q.copy(); w = np.hanning(M + 1)[:M] ** .3; L = int(.05 * M)
+    for lauf in range(6):
+        d = np.append(np.diff(q), q[-1] - q[-2]); C = np.array([np.interp(a + ph * b, t, z) for a, b in zip(q, d)]); C /= np.linalg.norm(C, axis=1)[:, None] + 1e-9; F = np.fft.rfft(C); m = np.zeros(len(q))
+        for j in range(len(q)):
+            k = np.arange(max(0, j - 5), min(len(q), j + 6)); g = np.exp(-((k - j) / 2.5) ** 2) * (k != j); R = np.fft.irfft(np.conj((F[k] * g[:, None]).sum(0)) * F[j], M); R = np.roll(R, L)[:2 * L + 1]; i = int(R.argmax()); m[j] = (i - L) / M
+        q = q + .7 * m * d; e = q - q0; q = q0 + e - uniform_filter1d(e, 41); q = np.where(np.diff(np.append(q, q[-1] + d[-1])) > .5 * d, q, q0)
+    return np.maximum(q, q[0].clip(0))
 class Quelle: pass
 _B = {}
 def bank(i):
     if i in _B: return _B[i]
     b = Quelle(); fs, x = wavfile.read(os.path.join(Q, "v%d.wav" % i)); assert fs == FQ; x = x.astype(float); x = x.mean(1) if x.ndim > 1 else x; p = os.path.join(Q, "zuend%d.npz" % i)
     if not os.path.exists(p): P, s = zuendungen(x); np.savez(p, P=P, s=s)
-    b.P = np.load(p)["P"]; b.q = signal.savgol_filter(np.pad(b.P, 8, mode="reflect", reflect_type="odd"), 9, 2)[8:-8]; b.rpm = 120 / np.gradient(b.q); y = saeubern(x, 10800 if i < 5 else 15500); y = signal.sosfiltfilt(signal.butter(2, 32, "high", fs=FQ, output="sos"), y)
+    b.P = np.load(p)["P"]; b.q = signal.savgol_filter(np.pad(b.P, 8, mode="reflect", reflect_type="odd"), 9, 2)[8:-8]; b.rpm = 120 / np.gradient(b.q); y = saeubern(x, 10800 if i < 5 else 15500); y = signal.sosfiltfilt(signal.butter(2, 32, "high", fs=FQ, output="sos"), y); b.q = fein(y, b.q)
     # Pegelregelung des Handys heraus: gleitender Pegel ueber 7 Arbeitsspiele auf 1, die Schwankung von Schlag zu Schlag bleibt
-    e = np.array([np.mean(y[int(a * FQ):int(c * FQ) + 1] ** 2) for a, c in zip(b.q[:-1], b.q[1:])]); e = np.append(e, e[-1]); b.e = np.sqrt(e / uniform_filter1d(e, 7)); L = np.sqrt(uniform_filter1d(e, 7)); y = y / np.interp(np.arange(len(y)) / FQ, b.q, L); b.x = signal.resample_poly(y, UP, 1); b.n = len(b.q)
+    e = np.array([np.mean(y[int(a * FQ):int(c * FQ) + 1] ** 2) for a, c in zip(b.q[:-1], b.q[1:])]); e = np.append(e, e[-1]); b.e = np.sqrt(e / uniform_filter1d(e, 7)); L = np.sqrt(uniform_filter1d(e, 7)); y = y / np.interp(np.arange(len(y)) / FQ, b.q, L); b.y = y; b.mitte = bp(y, 180, 2600); b.x = signal.resample_poly(y, UP, 1); b.n = len(b.q)
     z = bp(y, 900, 6000); b.hell = np.array([np.sqrt(np.mean(z[int(max(0, a - .001) * FQ):int((a + .35 * (c - a)) * FQ)] ** 2)) for a, c in zip(b.q[:-1], b.q[1:])] + [0.])        # Haerte des Schlags
     ph = np.linspace(0, 1, 96, endpoint=False); lo = bp(y, 60, 900); b.form = np.array([np.interp(a + ph * (c - a), np.arange(len(y)) / FQ, lo) for a, c in zip(b.q[:-1], b.q[1:])] + [np.zeros(96)]); _B[i] = b; return b
-def lies(b, t):
-    """Werte der Aufnahme zu den Zeiten t (kubisch auf 4facher Rate)"""
+def farbe(v, name, g):
+    """Dieselbe Aufnahme mit anderer Klangfarbe (dB je Terz)"""
+    if name in _B: return name
+    a = bank(v); b = Quelle(); b.__dict__.update(a.__dict__); y = drehen(a.y, FQ, g)[:len(a.y)]; b.y = y = np.pad(y, (0, len(a.y) - len(y))); b.mitte = bp(y, 180, 2600); b.x = signal.resample_poly(y, UP, 1); _B[name] = b; return name
+def lies(b, t, mitte=False):
+    """Werte der Aufnahme zu den Zeiten t (kubisch auf 4facher Rate). mitte: nur 180-2600 Hz, zum Vergleichen"""
+    if mitte: return np.interp(t * FQ, np.arange(len(b.mitte)), b.mitte)
     u = np.clip(t * FQ * UP, 1, len(b.x) - 3); i = u.astype(int); f = u - i; y0, y1, y2, y3 = b.x[i - 1], b.x[i], b.x[i + 1], b.x[i + 2]; return y1 + .5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0)))
 
 # --- Schleife aus Arbeitsspielen ------------------------------------------------------------------------------------------------------------
 def auswahl(last, i):
     """Brauchbare Arbeitsspiele: [(Aufnahme, Nummer)]. Schub ohne die lauten Schuesse (die spielt das Spiel einzeln), Teillast ohne die haertesten Schlaege"""
-    C = []
-    for v, a, c in AB[(last, i)]:
+    C = []; TE = {}
+    if len(AB[(last, i)]) > 1:                                                                              # mehrere Abschnitte: jeden fest auf dieselbe Klangfarbe drehen (nahes und fernes Mikrofon), sonst flackert die Schleife
+        for z, (v, a, c) in enumerate(AB[(last, i)]): y = bank(v).y[int(a * FQ):int(c * FQ)]; TE[z] = terzen(y * np.hanning(len(y)), FQ); TE[z] = TE[z] - 10 * np.log10(np.mean(10 ** (TE[z] / 10)))
+        nah = [TE[z] for z, q in enumerate(AB[(last, i)]) if q[0] == 5] if last == "zug" else []; soll = np.mean(nah or list(TE.values()), 0)
+    for z, (v, a, c) in enumerate(AB[(last, i)]):
+        if TE: v = farbe(v, (last, i, z), uniform_filter1d(np.clip(soll - TE[z], -8, np.interp(TZ, [3000, 6000], [8., 4.])), 3))
         b = bank(v); k = np.nonzero((b.q >= a) & (np.append(b.q[1:], 9e9) <= c))[0]; h = b.hell[k]; m = np.median(h)
         if last == "schub" and i >= 3: k = k[h < 1.9 * m]
         if last == "teil" and i >= 3: k = k[h < np.percentile(h, 80)]
@@ -114,12 +133,20 @@ def legen(S, i, rng, streu=.0):
         k = j + 1
         while k < len(S) and S[k][0] == S[k - 1][0] and S[k][1] == S[k - 1][1] + 1: k += 1
         ST.append((j, k)); j = k
-    out = np.zeros(n); teile = []
+    out = np.zeros(n); teile = []; vor = None; ab = 0.; pp = np.arange(256) / 256.
+    def passt(b, k0, alt):
+        """Um wie viel (in Arbeitsspielen) das neue Stueck verschoben werden muss, damit seine Schwingungen an die des vorigen anschliessen"""
+        def form(c, u): ix = np.arange(max(0, int(u.min()) - 2), min(c.n, int(u.max()) + 4)); return lies(c, np.interp(u, ix, c.q[ix]), True)
+        if alt is None or alt[1] + 1.2 >= alt[0].n or alt[1] < 1: return 0.
+        A = form(alt[0], alt[1] + pp); best = (-9., 0.)
+        for d in np.arange(-.06, .0601, .004): B = form(b, np.maximum(k0 + pp + d, 0)); best = max(best, (float(np.dot(A, B) / (np.linalg.norm(A) * np.linalg.norm(B) + 1e-12)) - 2. * abs(ab + d), d))
+        return best[1]
     for j, k in ST:
         b = bank(S[j][0]); q = b.q; g = db(rng.normal(0, .35)); a0 = S[j][1]; r = RPM[i] / b.rpm[a0:a0 + k - j]
         if r.min() > .80 and r.max() < 1.22:                                                            # im Rahmen: durchgehend ziehen
-            u = np.arange(-pre - xf, (k - j) * T - pre + xf) / T; ix = np.arange(a0 - 1, a0 + k - j + 2); t = np.interp(u + a0, ix, q[np.clip(ix, 0, b.n - 1)]); teile.append((j * T - pre - xf, lies(b, t) * g))
+            ab = float(np.clip(ab + passt(b, a0, vor), -.10, .10)); vor = (b, a0 + k - j + ab); u = np.arange(-pre - xf, (k - j) * T - pre + xf) / T + ab; ix = np.arange(a0 - 1, a0 + k - j + 2); t = np.interp(u + a0, ix, q[np.clip(ix, 0, b.n - 1)]); teile.append((j * T - pre - xf, lies(b, t) * g))
         else:
+            vor = None; ab = 0.
             for m in range(j, k): teile.append((m * T - pre - xf, einzeln(b, S[m][1], i, T, pre, xf, fs, rng) * g))
     # Teile aneinanderfuegen (Kreis)
     w = .5 - .5 * np.cos(np.pi * (np.arange(2 * xf) + .5) / (2 * xf))
@@ -136,7 +163,7 @@ def einzeln(b, k, i, T, pre, xf, fs, rng):
         for d in range(0, int(.35 * stk), max(1, int(.0004 * fs))):
             z = lies(b, s0 + (d + np.arange(o)) / fs * al); c = np.dot(z, ref) / (np.linalg.norm(z) * np.linalg.norm(ref) + 1e-12)
             if best is None or c > best[0]: best = (c, d)
-        d = best[1]; z = lies(b, s0 + (d + np.arange(stk - d)) / fs * al); g = np.clip(np.std(ref) / (np.std(z[:o]) + 1e-9), .4, 1.3) * .93; z = z * g * np.exp(-np.arange(len(z)) / fs / .09); e = min(L, na - o + len(z)); z = z[:e - na + o]; y[na - o:na] = ref * (1 - w) + z[:o] * w; y[na:e] = z[o:]; na = e
+        d = best[1]; z = lies(b, s0 + (d + np.arange(stk - d)) / fs * al); g = np.clip(np.std(ref) / (np.std(z[:o]) + 1e-9), .4, 1.3) * .93; z = z * g * np.exp(-np.arange(len(z)) / fs / .045); e = min(L, na - o + len(z)); z = z[:e - na + o]; y[na - o:na] = ref * (1 - w) + z[:o] * w; y[na:e] = z[o:]; na = e
     return y
 
 # --- Klang -------------------------------------------------------------------------------------------------------------------------
@@ -154,7 +181,7 @@ def dichter(y, fs, kraft, ziel):
     """Laut durch Dichte: Ausklingen zwischen den Schlaegen etwas anheben, Spitzen weich fassen. Nur wenig, das Handy hat schon verdichtet"""
     f = np.fft.rfftfreq(len(y), 1 / fs); e = np.fft.irfft(np.fft.rfft(y * y) * np.exp(-(f / 60.) ** 2), len(y)); e = np.sqrt(np.maximum(e, 0) + .02 * np.mean(y * y)); return norm(y * (e / e.mean()) ** -kraft, fs, ziel)
 def dampf(f): return lp(f, 950, 1) * lp(f, 3200, 2) * bell(f, 160, 5, .8) * bell(f, 480, -5, 1.4) * bell(f, 1100, 3, 1.5) * hp(f, 45)
-LANG = [(2, 5), (2, 5), (3, 7), (3, 7), (3, 7), (4, 9), (4, 10), (5, 12)]
+LANG = [(2, 5), (3, 6), (4, 9), (5, 11), (6, 13), (7, 16), (8, 18), (9, 20)]      # Laenge der zusammenhaengenden Stuecke in Arbeitsspielen
 def roh(last, i, seed=0):
     rng = np.random.default_rng(1000 * LAST.index(last) + 10 * i + seed); C = auswahl(last, i); return legen(reihe(C, REV[i] // 2, rng, LANG[i]), i, rng), len(C)
 def alle_rohen():

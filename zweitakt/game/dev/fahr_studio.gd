@@ -18,7 +18,7 @@ func _los() -> void:
 	for i in 130: var m := MeshInstance3D.new(); var q := BoxMesh.new(); q.size = Vector3(.12, .012, 1.4); m.mesh = q; m.position = Vector3(-1.3, .003, 30 - i * 3.0); w.add_child(m)
 	var b: RigidBody3D = load("res://scripts/bike/bike.gd").new(); w.add_child(b); g.player = b; b.setup(c); var v := float(a.get("kmh", "45")) / 3.6
 	b.teleport(Vector3(0, .05, 0), 0.0); b.drive = {gas = 0.0}; RenderingServer.render_loop_enabled = false; for i in 40: await physics_frame
-	var bilder: PackedStringArray = str(a.get("bilder", "vorn34,seite,lenker")).split(","); var rig: Node3D = null; var cam := Camera3D.new(); cam.near = .03; w.add_child(cam)
+	var bilder: PackedStringArray = str(a.get("bilder", "vorn34,seite,lenker")).split(","); var rig: Node = null; var cam := Camera3D.new(); cam.near = .03; w.add_child(cam)
 	for art: String in bilder:
 		var stand := art == "stand"; b.teleport(Vector3(0, .05, 0), 0.0)
 		if not stand:

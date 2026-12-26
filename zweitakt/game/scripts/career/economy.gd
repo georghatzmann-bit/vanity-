@@ -20,7 +20,7 @@ const MINUTE_MAX := [6.0, 8.0, 11.0, 15.0, 20.0]   ## Euro Trickgeld je Minute, 
 const KM_GELD := 1.0                      ## Euro je gefahrenem km (Spritgeld der Fans)
 const KOMBO_ZEIT := 4.2                   ## Sekunden bis die Kombo endet
 const FAKTOR := [1.0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]   ## nach Anzahl verschiedener Tricks in der Kombo
-const NAME := {wheelie = "Wheelie", stoppie = "Stoppie", backflip = "Backflip", frontflip = "Frontflip", whip = "Whip", drift = "Drift", air = "Sprung", nearmiss = "Knapp vorbei", speed = "Vollgas", smash = "Umgenietet"}
+const NAME := {wheelie = "Wheelie", stoppie = "Stoppie", scrape = "Scrape", backflip = "Backflip", frontflip = "Frontflip", whip = "Whip", drift = "Drift", air = "Sprung", nearmiss = "Knapp vorbei", speed = "Vollgas", smash = "Umgenietet"}
 ## Meilensteine: Wert aus dem Spielstand -> [Schwelle, Lohn]
 const ZIELE := {
 	km10 = ["Eingefahren", "Fahr zusammen 10 km", "km", 10, 15], km50 = ["Kilometerfresser", "Fahr zusammen 50 km", "km", 50, 50], km200 = ["Einmal Ostsee, bitte", "Fahr zusammen 200 km", "km", 200, 160],

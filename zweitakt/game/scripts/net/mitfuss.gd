@@ -5,7 +5,7 @@ extends RefCounted
 const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 static var _t := 0.0; static var _war := false; static var _s := 0; static var _j := 0; static var _l := 0
-var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _h := 0.0; var _sprung := -1; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0; var _alt := Vector3.ZERO
+var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _h := 0.0; var _sprung := -1; var _hop := false; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0; var _alt := Vector3.ZERO
 static func sende(net: Node, dt: float) -> void:
 	_t -= dt; var f: Node3D = Game.fuss; if is_instance_valid(f) and f.sprung_nr != _j: _j = f.sprung_nr; _t = 0.0          # Absprung, Abheben und Landen sofort melden
 	if is_instance_valid(f) and int(f.gang.luft > 0.0) != _l: _l = 1 - _l; _t = 0.0
@@ -30,7 +30,7 @@ func _nachricht(d: Dictionary) -> void:
 	if int(d.s) <= _nr and _nr - int(d.s) < 100000: return
 	_nr = int(d.s); _alter = 0.0
 	if int(d.a) == 0: _ende(); return
-	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; _h = d.get("h", 0.0) if _luft else 0.0; var j := int(d.get("j", -1)); if j >= 0 and _sprung >= 0 and j != _sprung and gang.r != null: gang.springe(_v)
+	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; _h = d.get("h", 0.0) if _luft else 0.0; var j := int(d.get("j", -1)); if j >= 0 and _sprung >= 0 and j != _sprung and gang.r != null: gang.springe(_v); _hop = true
 	_sprung = j; if not an: an = true; ort = _ziel; _alt = ort; _vz = 0.0
 func _ende() -> void:
 	an = false; if gang.r != null and is_instance_valid(gang.r) and not gang.r.get("_puppe"): gang.aus()
@@ -51,4 +51,4 @@ func bild(dt: float) -> void:
 	if r.get("_puppe"): gang.r = r; gang.aus_puppe(_ziel, _gier, 1.0); ort = _ziel; alt = ort
 	elif gang.r != r or r.get("gang") != gang: gang.an(r, ort, _gier)
 	gang.gier = lerp_angle(gang.gier, _gier, 1.0 - exp(-dt * 11.0)); var w := ort - alt; w.y = 0.0; _vz = lerpf(_vz, clampf(w.length() / maxf(dt, .001), 0.0, 6.5), 1.0 - exp(-dt * 12.0)); _lt = _lt + dt if _luft else 0.0
-	gang.ort = ort; gang.v = _vz if _vz > .06 else 0.0; gang.luft = _lt + .12 if _luft else 0.0; gang.hocke = 0.0; gang.blick = Vector2(_kopf, 0); gang.bild(dt)
+	gang.ort = ort; gang.v = _vz if _vz > .06 else 0.0; gang.luft = _lt + .12 if _luft else 0.0; gang.faellt = maxf(.60 - _lt, .02) if _luft and _hop else 9.0; _hop = _hop and (_luft or gang._spr >= 0.0); gang.hocke = 0.0; gang.blick = Vector2(_kopf, 0); gang.bild(dt)

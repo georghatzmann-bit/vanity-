@@ -33,6 +33,7 @@ var airborne := false
 var air_time := 0.0
 var wheelie := false
 var stoppie := false
+var scrape := 0.0                       ## 0..1 das Heck kratzt auf der Strasse (Wheelie ueber den Kipppunkt). Wird nicht uebertragen: bei anderen Spielern aus Winkel und Moped errechnet (bike.gd _process)
 var wheelie_art := ""                   ## womit das Vorderrad hochkam: "gas" | "kupplung" | "" (kein Wheelie)
 var clutch_kick := 0.0                  ## 0..1 Kupplung ist gerade geschnalzt (Schlag im Antrieb), klingt in 0,4 s ab. Fuer Kamera, Ton, Rauch, Verschleiss
 var shift_hint := 0.0                   ## 0..1 Handschaltung: Zeit zum Hochschalten (Drehzahl-Blitz); bei Automatik immer 0

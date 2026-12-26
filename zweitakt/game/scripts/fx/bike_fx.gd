@@ -96,7 +96,9 @@ func update_state(st: Variant, dt: float) -> void:
 	_luft = bool(st.airborne)
 	# --- Funken: Heck schleift beim steilen Wheelie, Raste in tiefer Schraeglage, Schrammen beim Sturz
 	if hart_r and sp > 3.0:
-		if bool(st.wheelie) and float(st.pitch) > .98: for i in _n("fw", 9.0 * clampf((float(st.pitch) - .98) * 6.0, .2, 1.0), dt): fx.funken(x * Vector3(0, .0, 1.02) + Vector3.UP * .03, hin * .9 + Vector3.UP * .22 + v.normalized() * .1, 5, 2.5 + sp * .42)
+		if float(st.scrape) > .3 and not bool(st.crashed):                                    # Scrape: Funken genau da, wo das Heck aufsitzt (heck.gd)
+			var hp := x * (bike.heck.p as Vector3); hp.y = minf(hp.y, (st.pos_r as Vector3).y + .10); hp.y = maxf(hp.y, (st.pos_r as Vector3).y + .015)
+			for i in _n("fw", 26.0 * clampf(sp / 11.0, .25, 1.2), dt): fx.funken(hp + x.basis.x * _r.randf_range(-.06, .06), hin * .95 + Vector3.UP * _r.randf_range(.10, .34) + x.basis.x * _r.randf_range(-.25, .25), 5, 2.5 + sp * .45)
 		var l := float(st.lean); if absf(l) > .80 and not bool(st.crashed) and sp > 5.0: for i in _n("fr", 10.0 * clampf((absf(l) - .80) * 7.0, .1, 1.0), dt): fx.funken(x * Vector3(signf(l) * .30, .10, .06), hin + Vector3.UP * .18, 3, 2.0 + sp * .34)
 	var cr: Variant = bike.get("crash")
 	if cr:

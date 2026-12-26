@@ -20,6 +20,7 @@ var prallt := false; var neu_v := Vector3.ZERO; var dreh := 0.0; var wand_n := V
 # Stunts
 var _wh_d := 0.0; var _wh_t := 0.0; var _wh_gap := 0.0; var _wh_a := 0.0; var _wh_live := 0.0; var _wh_max := 0.0
 var _st_d := 0.0; var _st_t := 0.0; var _st_gap := 0.0
+var _sk_d := 0.0; var _sk_t := 0.0; var _sk_gap := 0.0                      ## Scrape: Meter und Sekunden, die das Heck gekratzt hat (Anzeige: hud.gd)
 var _dr_d := 0.0; var _dr_t := 0.0; var _dr_gap := 0.0; var _dr_a := 0.0
 var _bo_t := 0.0; var _bo_yaw := 0.0
 var _in_air := false; var _air_t := 0.0; var _rot_x := 0.0; var _rot_y := 0.0; var _air_v := Vector3.ZERO; var _air_p := Vector3.ZERO; var _whip := 0.0; var _tricks := {}
@@ -157,7 +158,7 @@ func tick(b: RigidBody3D, dt: float) -> void:
 		if dv > SCHLAG + 1.6 * b.assist + float(b.p.schutz) and _vr.size() == 6: fall(b, dv, "wand"); return
 	var ground: bool = st.contact_f or st.contact_r
 	# umgekippt / ueberschlagen
-	if (ground or _touch > 0.0) and (absf(st.lean) > KIPP or absf(st.pitch) > 1.75):
+	if (ground or _touch > 0.0) and (absf(st.lean) > KIPP or absf(st.pitch) > (1.75 if not b.scrape else 2.2)):
 		_down += dt
 		if _down > 0.10: fall(b, clampf(b._v.length() * 0.35, 1.5, 8.0), "ueberschlag" if absf(st.pitch) > 1.75 else ("rutscher" if b._v.length() > 2.0 else "umgekippt")); _down = 0.0; return
 	else: _down = 0.0
@@ -189,7 +190,7 @@ func _spark(b: RigidBody3D) -> void:
 # --- Stunts ---------------------------------------------------------------------------------------------------------------
 func _cancel(b: Node) -> void:
 	if _wh_t > 0.0: b._emit("wheelie_live", [0.0, 0.0, 0.0])
-	_vr.clear(); _wh_t = 0.0; _wh_d = 0.0; _wh_max = 0.0; _st_t = 0.0; _st_d = 0.0; _dr_t = 0.0; _dr_d = 0.0; _bo_t = 0.0; _bo_yaw = 0.0; _tricks.clear(); _in_air = false; _near.clear()
+	_vr.clear(); _wh_t = 0.0; _wh_d = 0.0; _wh_max = 0.0; _st_t = 0.0; _st_d = 0.0; _sk_t = 0.0; _sk_d = 0.0; _dr_t = 0.0; _dr_d = 0.0; _bo_t = 0.0; _bo_yaw = 0.0; _tricks.clear(); _in_air = false; _near.clear()
 
 func _stat(b: Node, key: String, v: float, best := true) -> void:
 	if not mine(b): return
@@ -212,6 +213,13 @@ func _stunts(b: RigidBody3D, st: RefCounted, dt: float) -> void:
 				var avg := rad_to_deg(_wh_a / _wh_t); _stat(b, "wheelie_m", _wh_d); _stat(b, "wheelie_s", _wh_t)
 				_score(b, "wheelie", _wh_d * 1.6 + _wh_t * 12.0 * (1.0 + avg / 45.0), "Wheelie %d m" % roundi(_wh_d) if _wh_d < 150.0 else "Monster-Wheelie %d m" % roundi(_wh_d))
 			_wh_t = 0.0; _wh_d = 0.0; _wh_a = 0.0; _wh_max = 0.0
+	# Scrape: das Heck kratzt. Wer absetzt und gleich wieder aufsetzt, sammelt weiter
+	if b.scrape: _sk_gap = 0.0; _sk_t += dt; _sk_d += v * dt
+	elif _sk_t > 0.0:
+		_sk_gap += dt
+		if _sk_gap > 1.2:
+			if _sk_t > 0.3 and _sk_d > 1.0: _stat(b, "scrape_m", _sk_d); _stat(b, "scrape_s", _sk_t); _score(b, "scrape", 30.0 + _sk_d * 6.0 + _sk_t * 45.0, "Scrape %d m" % maxi(1, roundi(_sk_d)))
+			_sk_t = 0.0; _sk_d = 0.0
 	# Stoppie
 	if st.stoppie: _st_gap = 0.0; _st_t += dt; _st_d += v * dt
 	elif _st_t > 0.0:

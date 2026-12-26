@@ -17,12 +17,12 @@ const RESERVE := 1.2                                                        ## s
 ## Moped__Lenker: so weit liegt das Kameraziel neben der Tachomitte (Meter, x rechts, y hoch, z nach hinten). camera_rig.gd setzt das Auge in festem Abstand dahinter, ein tieferes Ziel laesst es steiler von oben schauen.
 ## Zwei Gruende: Querstrebe des Enduro-Lenkers vor dem Blatt (S51 Enduro, S51) oder das Auge steckt in der Jacke, sobald der Fahrer sich nach vorn legt (alle anderen). Nachmessen mit dev/tacho_sicht.gd --lenker=alle --haltung=alle
 const BLICK := {s51e__stock = Vector3(0, -.08, -.06), s51__enduro = Vector3(0, -.08, -.09), eride__stock = Vector3(0, -.04, -.11), beta__stock = Vector3(0, -.06, -.07), ninja__stock = Vector3(0, -.03, -.05), s51__stummel = Vector3(0, 0, -.07), s51e__stummel = Vector3(0, 0, -.07), s50__stummel = Vector3(0, 0, -.06),
-	sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08)}
+	jet__stock = Vector3(0, -.045, -.115), sr50__stock = Vector3(0, -.06, -.02), sr50__enduro = Vector3(0, -.06, -.02), sr50__stummel = Vector3(0, -.05, -.08)}
 const TAKT := 1.0 / 15.0                                                    ## so oft wechselt eine Ziffer hoechstens
 static var _merk := {}                                                      ## Hoechsttempo je Aufbau (die Rechnung dauert)
 
 var v: Node3D; var art := ""; var zahl := 0                                 ## zahl = Fahrtempo in der eingestellten Einheit, genau so steht es auch im Bild
-var zahl_rad := 0; var ende := 100.0; var km := 0.0; var _km0 := 0.0; var _cfg := {}; var _mph := false; var _gesetzt := {}; var _t := 0.0; var _seit := 9.0; var _zeiger := 0.0; var _kraft := 0.0; var _merker := 0.0; var _eigen: Variant = null; var blick: Node3D
+var zahl_rad := 0; var ende := 100.0; var km := 0.0; var _km0 := 0.0; var _cfg := {}; var _mph := false; var _gesetzt := {}; var _t := 0.0; var _seit := 9.0; var _zeiger := 0.0; var _kraft := 0.0; var _merker := 0.0; var _eigen: Variant = null; var blick: Node3D; var _n_deckel: MeshInstance3D
 
 # ---------------------------------------------------------------- Rechnung (auch fuer die Anzeige im Bild)
 static func _spiel() -> Node: var l := Engine.get_main_loop(); return (l as SceneTree).root.get_node_or_null("Game") if l is SceneTree else null
@@ -103,6 +103,14 @@ func _lcd(m: ShaderMaterial, st: Variant, std: float, e: float, dunkel: bool) ->
 func _lcdn(m: ShaderMaterial, st: Variant, std: float, e: float) -> void:
 	var lauf := bool(st.engine_on); _setz(m, "zahl", zahl); _setz(m, "an", 1.0 if lauf or bool(st.headlight) else 0.0); _setz(m, "licht", 1.0 if bool(st.headlight) else 0.0); _setz(m, "drehzahl", snappedf((float(st.rpm) if lauf else 0.0) / 12000.0, 1.0 / 48.0)); _setz(m, "minute", int(std * 60.0))
 	_setz(m, "rot_ab", snappedf(float(st.rpm_max) / 12000.0, .01)); _setz(m, "blitz", 1.0 if bool(st.limiter) and fmod(_t, .16) < .08 else 0.0); _setz(m, "odo", int(km * e) % 1000000)
+	_n_lampe(lauf and int(st.gear) == 0)
+## Leerlauf-Lampe der Ninja: Das gruene N steht fest im Modell, mit eingelegtem Gang liegt ein dunkles Plaettchen darueber (Mass aus dem Modell)
+func _n_lampe(an: bool) -> void:
+	if not is_instance_valid(_n_deckel):
+		var t := v.find_child("tacho__stock", true, false) as Node3D; if t == null: return
+		var f := StandardMaterial3D.new(); f.albedo_color = Color(.055, .055, .06, .95); f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; f.roughness = .8
+		var q := PlaneMesh.new(); q.size = Vector2(.0072, .0086); q.material = f; _n_deckel = MeshInstance3D.new(); _n_deckel.name = "n_deckel"; _n_deckel.mesh = q; _n_deckel.position = Vector3(-.0723, -.0002, .00245); _n_deckel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _n_deckel.visibility_range_end = 6.0; t.add_child(_n_deckel)
+	_n_deckel.visible = not an
 ## Digitaltacho aus dem Tuningteile-Regal: dieselbe Zahl, dieselbe Einheit
 func _tuning(st: Variant, e: float) -> void:
 	var m: Variant = v.anbau.mats.get("display") if v.anbau and v.anbau.get("mats") is Dictionary else null; if m is ShaderMaterial: _setz(m, "kmh", zahl_rad); _setz(m, "gang", maxi(0, int(st.gear))); _setz(m, "meilen", _mph); _setz(m, "km", snappedf((km - _km0) * e, .1))

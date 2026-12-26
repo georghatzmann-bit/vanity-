@@ -1,6 +1,6 @@
 extends SceneTree
 ## ZU FUSS ansehen, ohne Stadt: tools/run.sh 960x540 --fixed-fps 60 --script res://dev/zufuss_studio.gd -- <teile,mit,komma> <zielordner/>
-## gehen laufen kreis wenden stehen treppe hang ab auf aufheben sturz kreis sprung folge hud polizei   (jede Reihe ein Bild mit mehreren Augenblicken nebeneinander)
+## gehen laufen kreis wenden stehen treppe hang ab auf aufheben sturz kreis sprung springen folge hud polizei   (jede Reihe ein Bild mit mehreren Augenblicken nebeneinander)
 ## Boden, Stufen und Hang sind Kisten in der Ebene 1/2, das Moped ist echt (bike.gd), damit alles laeuft wie im Spiel
 var g: Node; var bike: Node3D; var f: Node3D; var cam: Camera3D; var out := ""; var B := 480; var Hh := 540
 class Boden extends Node3D:
@@ -59,6 +59,10 @@ func t_aufheben() -> void:
 	print("   faehrt wieder: ", f.zustand == 0)
 func t_sturz() -> void: await an(Vector3(6, 0, 3)); await los(Vector2(0, -1), false, 50); f.stolpern(Vector3(-3, 0, -2)); f.fern = {}; await reihe("stolpern", 8, 22, Vector3(3.6, 1.8, 3.6), .5, INF * Vector3.ONE, 30.0)
 func t_sprung() -> void: await an(Vector3(6, 0, 3)); await los(Vector2(0, -1), true, 60); f.global_position.y += .8; f._alt = f.global_position; await reihe("fallen", 6, 6, Vector3(5.2, .9, 0)); f.fern = {}
+func t_springen() -> void:
+	B = 330; await an(Vector3(6, 0, 3)); f.springen(); await reihe("sprung_stand", 9, 5, Vector3(5.6, .9, 0), 1.2); await an(Vector3(6, 0, 12)); await los(Vector2(0, -1), true, 70); f.springen(); await reihe("sprung_lauf", 9, 4, Vector3(5.6, .9, 0), 1.2); f.fern = {}
+	var m := kiste(Vector3(30, .4, 0), Vector3(3, .8, .24), Basis(), 2, Color(.45, .44, .42)); await an(Vector3(30, 0, 7)); f.fern = {weg = Vector2(0, -1), rennen = true}; for i in 200: await physics_frame; if f.global_position.z < 1.5: break
+	f.springen(); await reihe("sprung_mauer", 10, 3, Vector3(-5.6, .9, 0), 1.2); f.fern = {}; m.queue_free(); B = 480
 func t_folge() -> void:
 	var rig: Node = load("res://scripts/camera/camera_rig.gd").new(); root.add_child(rig); rig.follow(bike); f.aufs_moped(); bike.teleport(Vector3(0, .05, 0), 0.0); for i in 60: await physics_frame
 	f.absteigen(); for k: Array in [["kamera_ab", 40], ["kamera_steht", 90]]: await foto(k[0], k[1])

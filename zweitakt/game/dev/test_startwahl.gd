@@ -75,7 +75,8 @@ func _angebot() -> void:
 			await _da(s); ok("Es steht so da, wie man es bekommt (%s)" % fall, s.raum._id == fall and s._cfg().parts == g.start_config(fall).parts); await taste(KEY_ENTER)
 		for k in 40: if weiter.is_empty(): await b.warte(.05)
 		var soll: Array = ["s50"] if fall == "keins" else ["s50", fall]; ok("Genau das kam dazu (%s)" % fall, weiter.size() == 1 and g.state.bikes.keys() == soll, str(g.state.bikes.keys()))
-		ok("Alles andere bleibt (%s)" % fall, int(g.state.money) == 777 and g.state.current == "s50" and g.state.bikes.s50.parts == vor.bikes.s50.parts and g.state.owned.s50 == vor.owned.s50 and g.state.start == vor.start, str(g.state.start))
+		# 827: Zwei Mopeds sind der Meilenstein "Zweitmoped", dafuer gibt es wie bei jedem anderen zweiten Moped 50 Euro
+		ok("Alles andere bleibt (%s)" % fall, int(g.state.money) in ([777] if fall == "keins" else [777, 827]) and g.state.current == "s50" and g.state.bikes.s50.parts == vor.bikes.s50.parts and g.state.owned.s50 == vor.owned.s50 and g.state.start == vor.start, "Geld %s, jetzt %s, Teile gleich %s, Lager %s statt %s, Start %s statt %s" % [g.state.money, g.state.current, g.state.bikes.s50.parts == vor.bikes.s50.parts, g.state.owned.s50, vor.owned.s50, g.state.start, vor.start])
 		if fall != "keins": ok("Es ist meins und angemeldet (%s)" % fall, g.ist_original(fall) and g.original_von(fall) != "" and int(load("res://scripts/law/zulassung.gd").status(fall).tage) > 0 and not b.j.markt.sell_bike(fall))
 		g._heile(g.state); ok("Danach nie wieder (%s)" % fall, g.angebot().is_empty() and not g.angebot_nehmen("jet") and g.state.bikes.keys() == soll)
 		b.ui.start_game(); await b.warte(.4); m = await _menue(); weiter.clear(); m._los("continue_game"); for k in 40: if weiter.is_empty(): await b.warte(.05)

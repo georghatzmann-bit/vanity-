@@ -1,8 +1,9 @@
 extends Node3D
 ## Zweitakt-Klang eines Mopeds: setup(bike_id, cfg), dann je Bild update_state(st, dt). Laeuft genauso fuer andere Spieler.
 ##
-## Alle Schleifen (11 Drehzahlen x Zug/Schub/Teillast) kommen aus der Gasdynamik-Simulation (tools/synth_audio_motor.py) und laufen
-## phasenstarr in EINEM AudioStreamSynchronized: pitch_scale = Drehzahl / 750. Ueberblenden klingt darum wie ein Motor, nicht wie zwei.
+## Alle Schleifen (11 Drehzahlen x Zug/Schub/Teillast) sind ab 0.2.2 echte Aufnahmen von Zweitaktern, zuendungsgenau geschnitten (tools/synth_audio_echt.py,
+## Quellen in docs/QUELLEN.md): viele verschiedene echte Umdrehungen je Schleife. Sie laufen phasenstarr in EINEM AudioStreamSynchronized:
+## pitch_scale = Drehzahl / 750. Ueberblenden klingt darum wie ein Motor, nicht wie zwei.
 ## Auspuff und Triebwerk (Mechanik + Ansaugen) sind zwei Schallquellen an ihrer echten Stelle.
 ##
 ## Welche Teile was tun: engine.gd klang(cfg) sagt laut/hell/knall/basis aller Teile zusammen, dazu Auspuff-Bauart (BAUART), Hubraum, Turbo,
@@ -23,6 +24,8 @@ const N := 11
 ## Auspuff-Bauart (visual im Katalog) -> eigener Schleifensatz. Was hier fehlt, nimmt "basis" aus dem Katalog.
 const BAUART := {kurz = "offen", flammen = "offen", titan = "titan"}
 const SAETZE := ["stock", "sport", "resonanz", "doppel", "offen", "titan"]
+## Mopeds, die ab Werk anders klingen als eine Simson: eigener Satz statt "stock"/"sport" [Satz, lauter dB, heller]. Beta = echte 50er Enduro, mit Rennauspuff eine echte 50er mit Rennsatz; Roller = echter 50er Roller
+const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["80_roller", 0.0, -.25], sport = ["80_roller", .5, .05], resonanz = ["80_roller", .5, .2]}}
 const NENN := {"50": 50.0, "80": 77.0, "125": 122.0}                 ## Hubraum, fuer den der Satz gerechnet ist
 const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds mit Kuehlgeblaese (im Katalog ueberschreibbar: bikes.<id>.geblaese)
 const OFF := -80.0
@@ -65,7 +68,9 @@ static func vorladen(cfg: Dictionary) -> void:
 	for n: String in _namen(cfg): _anfordern(n)
 static func _namen(cfg: Dictionary) -> Array:
 	if elektrisch(cfg) or viertakt(cfg): return []
-	var c := _wahl(cfg); var g: String = "50k" if c.kurz else str(c.cc)
+	var c := _wahl(cfg); var e: Array = (EIGEN.get(str(cfg.get("bike", "s51")), {}) as Dictionary).get(c.kind, [])
+	if not e.is_empty(): return ["auspuff_" + str(e[0]), "motor_" + str(c.cc)]
+	var g: String = "50k" if c.kurz else str(c.cc)
 	return ["auspuff_%s_%s" % [g if c.kind == "stock" else c.cc, c.kind], "motor_" + g]
 ## Zylinderklasse und Auspuffsatz aus der Konfiguration
 static func _wahl(cfg: Dictionary) -> Dictionary:
@@ -84,9 +89,9 @@ static func _bauen(n: String) -> void:
 		if n.begins_with("auspuff"): idx = range(N) + range(N) + Array(T.TEIL)
 		elif n.begins_with("zusatz"): idx = range(N)
 		else: idx = range(N) + range(N)
-		var d := w.data; var o := 0
+		var d := w.data; var o := 0; var nr := 0; var laen: Array = T.LAEN.get(n, []); if laen.size() != idx.size(): idx = []; push_warning("Schleifenlaengen fehlen: " + n)
 		for i: int in idx:
-			var len_ := T.SPR[i] * T.REV[i]; var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = int(T.SPR[i] * T.REF)
+			var len_: int = T.SPR[i] * int(laen[nr]); nr += 1; var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = int(T.SPR[i] * T.REF)
 			var b := d.slice(o * 2, (o + len_) * 2); b.append_array(b.slice(0, 16))            # Anfang angehaengt: Interpolation ueber die Naht stimmt
 			s.data = b; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = len_; out.append(s); o += len_
 	_fertig.call_deferred(n, out)
@@ -115,6 +120,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	var l := float(k.laut); laut = (l if l < 3.0 else 3.0 + (l - 3.0) * .5) + 10.0 * x; hell = clampf(float(k.hell) - 1.3 * x, -1.0, 1.0); knallt = clampf(float(k.knall), 0.0, 1.0)
 	extra = str(k.extra); turbo = float(p.turbo_x); flammen = float(p.flammen) > 0.0; gerade = str(m.get("primaer", "")) == "pri_gerade"; geblaese = float(bikes.get(bike_id, {}).get("geblaese", GEBLAESE.get(bike_id, 0.0)))
 	filter_db = clampf(float(Motor.part(str(m.get("luftfilter", ""))).get("klang", {}).get("laut", 0.0)) * 3.2, 0.0, 9.0); cc = w.cc; kind = w.kind; kurz = w.kurz; _ort_neu = true
+	var ei: Array = (EIGEN.get(str(c.get("bike", bike_id)), {}) as Dictionary).get(kind, []); if not ei.is_empty(): laut += float(ei[1]); hell = clampf(hell + float(ei[2]), -1.0, 1.0)
 	if _ex == null: _build()
 	var will := _namen(c)
 	if will != _will: _will = will; for n: String in will: _anfordern(n)
@@ -276,10 +282,10 @@ func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 	_load = lerpf(_load, L, 1.0 - exp(-dt * (48.0 if L > _load else (60.0 if _lim > 0.0 else 26.0))))
 	var jit := 1.0 + _noise.get_noise_1d(_t * 9.0) * lerpf(.022, .004, clampf(rpm / 6000.0, 0.0, 1.0))
 	var ps := maxf(.05, rpm / (60.0 * T.REF) * _dop * jit); _ex.pitch_scale = ps; _mo.pitch_scale = ps; _ps = ps
-	# Nachbar-Drehzahlen
-	var k := 0
-	while k < N - 2 and rpm >= T.RPM[k + 1]: k += 1
-	var f := clampf(log(maxf(rpm, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); f = f * f * (3.0 - 2.0 * f); _k = k; _f = f
+	# Nachbar-Drehzahlen. Bei Dauertempo wandert die Mischung langsam zwischen den Aufnahmen hin und her (die Tonhoehe nicht): so hoert man nie eine Schleife
+	var k := 0; var rw := rpm * (1.0 + _noise.get_noise_1d(_t * 1.6 + 700.0) * .14 * smoothstep(2500.0, 5000.0, rpm))
+	while k < N - 2 and rw >= T.RPM[k + 1]: k += 1
+	var f := clampf(log(maxf(rw, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); f = f * f * (3.0 - 2.0 * f); _k = k; _f = f
 	var z := smoothstep(.34, .86, _load); var s := 1.0 - smoothstep(.03, .30, _load); var m := maxf(0.0, 1.0 - z - s)
 	var base := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer
 	for i in N:
@@ -312,7 +318,9 @@ func _pop(a: float, melden := true) -> void:
 ## Alles, was hart im Antrieb schlaegt: Schalten, Kupplung ziehen und schnalzen, Gang ohne Kupplung, ueberspringende Kette, Kolbenklemmer
 func _antrieb(st: RefCounted, dt: float, bike: Node) -> void:
 	var mo: Variant = bike.get("motor") if _own and bike else null; var kk: float = st.clutch_kick
-	if kk > _kk + .08: shot("kupplung_knall", lerpf(-13.0, 0.0, sqrt(kk)) - (0.0 if _own else 5.0), lerpf(1.12, .92, kk)); _load = 1.0
+	if kk > _kk + .08:                                                                       # schwach = kurz und hell, stark = tiefer Ruck. Heisse Kupplung (motor.rutscht): matt
+		var matt := float(mo.rutscht) if mo is RefCounted else 0.0
+		shot("kupplung_knall", lerpf(-13.0, 0.0, sqrt(kk)) - (0.0 if _own else 5.0) - 7.0 * matt, lerpf(1.18, .90, kk) * lerpf(1.0, .86, matt) * ({"50": 1.08, "80": 1.0, "125": .9}[cc] as float)); _load = 1.0
 	_kk = kk; klemm_stumm -= dt
 	if not mo is RefCounted: return
 	var kr: float = mo.kratzt; if kr > .5 and _kratzt <= .5: shot("getriebe_kratzt", 0.0, randf_range(.95, 1.06))

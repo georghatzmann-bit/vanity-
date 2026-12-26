@@ -53,6 +53,8 @@ var _yaw_z := 0.0                         ## Fahrtrichtung beim letzten Bild
 var _yaw_v := 0.0; var _ank := Vector3.INF
 var _blick_y := 0.0                       ## wohin sie schaut
 var _y := 0.0; var _yv := 0.0; var _y_z := 0.0
+const HUEPF := .60                        ## Springt der Fahrer selbst (Taste springen), geht das Bild nur den Rest mit: So sieht man den Sprung, und das Bild bleibt ruhig
+var _hub := 0.0; var _hub_y := 0.0; var _hub_an := false
 var _hang := 0.0; var _hang_s := Vector2.ZERO; var _schlupf := 0.0; var _gier_a := 0.0; var _gier_r := 0.0; var _platz_v := 0.0
 var _roll := Vector2.ZERO; var _weitw := Vector2.ZERO; var _whe := Vector2.ZERO; var _sto := Vector2.ZERO; var _luftz := Vector2.ZERO; var _wandz := Vector2(1, 0); var _wand_t := 0.0; var _schw_s := WHEELIE_SEITE; var _schw_f := Vector2(1, 0); var _schw_t := 0.0; var _whe_t := 0.0; var _eng := Vector2.ZERO; var _eng_t := 0.0; var _seit := 1.0; var _nah := .06; var _hochz := Vector2.ZERO; var _heb := 0.0; var _wand := 1.0
 var _fov := 60.0; var _flach_y := 0.0; var _pos_alt := Vector3.ZERO; var _v := Vector3.ZERO; var _vz := Vector3.ZERO; var _acc := Vector3.ZERO; var _blick := Vector2.ZERO
@@ -235,13 +237,15 @@ func _grund(x: Transform3D, st: Variant, g: float) -> void:
 	if absf(wrapf(fahrt - gier, -PI, PI)) > 1.2: k = 0.0                    # rueckwaerts
 	if st.airborne and float(st.air_time) > .18 and sp > 3.0: k = 1.0
 	if _neu:
-		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); return
+		_schlupf = wrapf(fahrt - gier, -PI, PI) * k; var ziel := gier + _schlupf; _yaw = ziel; _yaw_f = ziel; _yaw_z = ziel; _blick_y = ziel; _gier_a = gier; _gier_r = 0.0; _yaw_v = 0.0; _platz_v = 0.0; _y = _ank.y; _yv = 0.0; _y_z = _ank.y; _hang_s = Vector2(_hang, 0); _hub = 0.0; _hub_an = false; return
 	# Wer lenkt, faehrt ein Stueck weiter in die Kurve, als die Nase zeigt (das Hinterrad laeuft innen nach). Das folgt aus Drehung und Tempo; nur der Rest (echtes Rutschen) kommt aus der zappelnden Geschwindigkeit
 	_gier_r = lerpf(_gier_r, wrapf(gier - _gier_a, -PI, PI) / maxf(g, .001), 1.0 - exp(-g * 4.0)); _gier_a = gier
 	var innen := clampf(atan(NACHLAUF * _gier_r / maxf(sp, 2.0)), -.22, .22) * smoothstep(1.5, 4.0, sp) * (0.0 if k == 0.0 and sp > 2.5 else 1.0)
 	_schlupf = lerpf(_schlupf, (wrapf(fahrt - gier, -PI, PI) - innen) * k, 1.0 - exp(-g * 2.0)); var z := gier + _schlupf;
 	if st.crashed: z = _yaw      # der Nase sofort nach, dem Rutschen gemaechlich: ein Stoss von der Bordsteinkante verreisst das Bild nicht
-	_drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y, g)
+	var hu: bool = bike.get("huepfer") == true; if hu and not _hub_an: _hub_y = _ank.y
+	_hub_an = hu; _hub = HUEPF * clampf(_ank.y - _hub_y, 0.0, .6) if hu else _hub * exp(-g * 10.0)
+	_drehen(_yaw_z + wrapf(z - _yaw_z, -PI, PI), _ank.y - _hub, g)
 
 var _sturz_m := Vector3.ZERO              ## im Sturz: vom Moped zur Mitte zwischen Moped und Fahrer
 func _verfolger(x: Transform3D, st: Variant, g: float, _dt: float) -> void:

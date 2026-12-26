@@ -128,6 +128,7 @@ func _laden(id: String) -> void:
 	var p := ORT + id + ".glb"
 	if not ResourceLoader.exists(p): p = ORT + "s51.glb"
 	model = (load(p) as PackedScene).instantiate() if ResourceLoader.exists(p) else Node3D.new()
+	if id == "jet": _spiegel_bauen()
 	model.name = "Modell"; add_child(model); _material_bauen()
 	for n: Node in model.find_children("*", "Node3D", true, false): kn[String(n.name)] = n; _ruhe[String(n.name)] = (n as Node3D).transform
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
@@ -148,6 +149,25 @@ func _laden(id: String) -> void:
 			if o and u and f: _dv[q] = {L = u.position.length(), f = f.get_aabb().size.y, unten = sw.transform.affine_inverse() * (o.transform * u.position)}
 	if kn.has("wheel_r"): _r_schwinge = (kn.wheel_r as Node3D).position
 	_lichter()
+
+## Jetforce: Das Modell ist wie sein Vorbild ohne Spiegel gebaut. Ab Werk gehoeren zwei dran, die entstehen hier an den Haltepunkten der Lenkerhaube
+func _spiegel_bauen() -> void:
+	var st := model.find_child("steer", true, false) as Node3D; if st == null: return
+	var schwarz := StandardMaterial3D.new(); schwarz.albedo_color = Color(.022, .023, .026); schwarz.roughness = .40
+	var glas := StandardMaterial3D.new(); glas.albedo_color = Color(.86, .89, .92); glas.metallic = 1.0; glas.roughness = .04
+	var arm := CylinderMesh.new(); arm.top_radius = .0065; arm.bottom_radius = .0095; arm.height = 1.0; arm.radial_segments = 12; arm.rings = 1
+	var kopf := SphereMesh.new(); kopf.is_hemisphere = true; kopf.radius = .5; kopf.height = .5; kopf.radial_segments = 28; kopf.rings = 10
+	var platte := CylinderMesh.new(); platte.top_radius = .5; platte.bottom_radius = .5; platte.height = 1.0; platte.radial_segments = 28; platte.rings = 1
+	for q: String in ["l", "r"]:
+		var m := model.find_child("anb_spiegel_" + q, true, false) as Node3D; if m == null: continue
+		var sg := -1.0 if q == "l" else 1.0; var u := Vector3(0, -.012, 0); var o := Vector3(sg * .088, .112, -.022); var c := Vector3(sg * .128, .138, -.004)
+		var hin := (o - u).normalized(); var quer := hin.cross(Vector3.BACK).normalized(); var dreh := Basis(Vector3.UP, -sg * .16) * Basis(Vector3.RIGHT, .10)      # leicht zum Fahrer
+		var t := SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES); t.append_from(arm, 0, Transform3D(Basis(quer, hin * (o - u).length(), quer.cross(hin)), (u + o) * .5))
+		var vor := dreh * Basis(Vector3.RIGHT, -PI / 2.0)                                                    # y des Koerpers zeigt nach vorn
+		t.append_from(kopf, 0, Transform3D(vor * Basis.from_scale(Vector3(.152, .070, .094)), c)); t.append_from(platte, 0, Transform3D(vor * Basis.from_scale(Vector3(.152, .004, .094)), c)); var netz := t.commit()
+		t = SurfaceTool.new(); t.begin(Mesh.PRIMITIVE_TRIANGLES); t.append_from(platte, 0, Transform3D(vor * Basis.from_scale(Vector3(.140, .002, .082)), c + dreh * Vector3(0, 0, .0022))); t.commit(netz)
+		netz.surface_set_material(0, schwarz); netz.surface_set_material(1, glas)
+		var mi := MeshInstance3D.new(); mi.name = "spiegel__stock" + ("" if q == "l" else "__r"); mi.mesh = netz; mi.position = m.position; mi.visible = false; st.add_child(mi)
 
 ## Ruhelage jedes Netzes an die Shader geben (Staub, Orangenhaut, Lackdesign rechnen in Moped-Koordinaten); Raeder: cos = sin = 0
 func _lagen() -> void:

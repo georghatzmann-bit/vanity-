@@ -40,20 +40,22 @@ func schub(v: float, halten: float, dauer := 2.0) -> Dictionary:
 		return false)
 	return r
 ## Wheelie-Modus (Umschalt antippen) und W halten: Leicht bleibt vor dem Kipppunkt stehen, Normal und Echt kippen nach hinten. Balancieren prueft test_wheelie.gd
+## 0.2.2: Angetippt heisst unter 0,22 s (bike.gd TIPP_T), laenger gehalten schaltet den Modus nicht. Leicht kratzt hinten mit dem Heck, statt vor dem Kipppunkt zu stehen, Normal kratzt erst und fliegt dann
 func t_schub() -> void:
 	for h in [[1.0, "Leicht"], [0.6, "Normal"], [0.0, "Echt"]]:
 		var w := []; var hoch := 0; var sturz := 0
 		for v in [15, 30, 45]:
-			for k in [0.12, 0.5]: await aufbau("eride", {}, h[0]); var r := await schub(v, k, 3.5); w.append(roundi(r.max)); hoch += int(r.max >= 35.0); sturz += int(r.sturz)
+			for k in [0.12, 0.18]: await aufbau("eride", {}, h[0]); var r := await schub(v, k, 4.5); w.append(roundi(r.max)); hoch += int(r.max >= 35.0); sturz += int(r.sturz)
 		ok("E Ride %s: Wheelie-Modus, W halten" % h[1], hoch == 6 and (sturz == 0 if h[0] > 0.9 else sturz >= 5), "Stuerze %d von 6, %s Grad" % [sturz, w])
 
+## Stoppie zum Selberhalten (0.2.2): Leicht haelt S durch und faellt nie, Normal zieht 0,7 s und laesst los
 func t_stoppie_e() -> void: await _stoppie_probe("eride")
 func t_beta_stoppie() -> void: await _stoppie_probe("beta")
 func _stoppie_probe(bk: String) -> void:
 	for h in [[1.0, "Leicht"], [0.6, "Normal"]]:
 		for v in [30, 42]:
 			await aufbau(bk, {}, h[0]); launch(v / 3.6); await sim(0.2, func(_t): return false); var r := [0.0, false]
-			await sim(3.0, func(t: float): b.drive = {bremse = 1.0, kupplung = 1.0}; r[0] = minf(r[0], deg(b.st.pitch)); r[1] = b.st.crashed; return b.st.crashed)
+			await sim(3.0, func(t: float): b.drive = {bremse = 1.0 if t < 0.7 or h[0] > 0.9 else 0.0, kupplung = 1.0}; r[0] = minf(r[0], deg(b.st.pitch)); r[1] = b.st.crashed; return b.st.crashed)
 			ok("%s %s Stoppie bei %d km/h" % [bk, h[1], v], r[0] < -10.0 and not r[1], "%.0f Grad" % r[0])
 
 func t_leer() -> void:

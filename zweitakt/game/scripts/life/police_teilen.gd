@@ -49,7 +49,7 @@ func takt(dt: float) -> void:
 	_t = 0.1; var l: Array = []
 	for w: Wagen in pol.wagen:
 		var f := 0
-		for x: Array in [[1, w.sonder], [2, w.get_meta("ton", false)], [4, w.get_meta("kelle", false)], [8, w.fern], [16, w.parken], [32, w.steht_quer], [64, w.v < 0.0]]: if x[1]: f |= int(x[0])
+		for x: Array in [[1, w.sonder], [2, w.get_meta("ton", false)], [4, w.get_meta("kelle", false)], [8, w.fern], [16, w.parken], [32, w.steht_quer], [64, w.v < 0.0], [128, int(w.get_meta("posten", 0)) > 0]]: if x[1]: f |= int(x[0])
 		l.append([w.nr, roundi(w.p.x * 100.0), roundi(w.p.y * 100.0), roundi(w.h.angle() * 1000.0), roundi(w.v * 50.0), roundi(w.lenk * 100.0), roundi(w.bremse * 9.0), roundi(clampf(w.schlupf, 0.0, 1.0) * 9.0), f])
 	var d := {t = "pol", a = "w", z = roundi(_uhr * 1000.0), w = l}; if net.gastgeber: _k = maxi(_k, 0); d.l = leitung; d.k = _k
 	net.polizei(d)
@@ -110,11 +110,10 @@ func takt_gast(dt: float) -> void:
 	for i in range(pol.wagen.size() - 1, -1, -1):
 		var w: Wagen = pol.wagen[i]
 		if not b.l.has(w.nr):
-			if w.has_meta("reserve"): pol._einruecken(w)
-			continue
+			pol._einruecken(w); continue                          # hat beim Lenker keinen Dienst mehr
 		var e: Dictionary = b.l[w.nr]; var o: Dictionary = a.l.get(w.nr, e); var f := int(e.f); var neu: bool = (o.p as Vector2).distance_to(e.p) > 12.0
 		w.h = Vector2.from_angle(lerp_angle(o.h, e.h, minf(x, 1.6)) if not neu else e.h); w.p = (o.p as Vector2).lerp(e.p, x) if not neu else e.p; w.v = e.v; w.lenk = lerpf(o.lenk, e.lenk, minf(x, 1.0)); w.bremse = e.bremse; w.schlupf = e.schlupf
-		w.sonder = f & 1; w.set_meta("ton", f & 2 != 0); w.set_meta("kelle", f & 4 != 0); w.parken = f & 16 != 0; w.gas = 0.4 if absf(w.v) > 1.0 else 0.0
+		w.sonder = f & 1; w.set_meta("ton", f & 2 != 0); w.set_meta("kelle", f & 4 != 0); w.parken = f & 16 != 0; w.set_meta("posten", 1 if f & 128 else 0); w.gas = 0.4 if absf(w.v) > 1.0 else 0.0
 		var weit := bool(f & 8) or float(w.get_meta("abstand", 0.0)) > 420.0; w.fern = weit; w.collision_layer = 0 if weit or w._moped_im_weg(w.p, w.h) else 8; w._stellen(dt if not neu else 0.0)          # steht das Moped schon drin, schiebt ihn niemand weg
 
 ## Leitung uebernehmen: Wagen stehen schon richtig, sie brauchen nur einen Weg

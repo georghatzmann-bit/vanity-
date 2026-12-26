@@ -34,6 +34,9 @@ Q = {
 def spruenge(y, w):
     """groesster Pegelunterschied zwischen Teilstuecken eines Fensters (dB, nur ueber 1,2 kHz)"""
     h = np.diff(y, n=2); t = max(1, w // 3); e = np.array([np.std(q) for q in np.array_split(h, 4)]) + 1e-7; return float(20 * np.log10(e.max() / e.min()))
+def delle(y, w):
+    """tiefster Einbruch gegen die Mitte des Fensters (dB): Zuendaussetzer im Ueberdrehen. Im Dauertempo hoerte man daran die Schleife"""
+    e = 10 * np.log10(gaussian_filter1d(np.array([np.mean(q * q) for q in np.array_split(y, w)]), 1.) + 1e-12); return float(np.median(e) - e.min())
 def _in(t, L): return any(a <= t <= b for a, b in L)
 _Q = {}; FW = np.geomspace(120, 9000, 12)
 class Quelle:
@@ -49,12 +52,12 @@ class Quelle:
                 if k >= len(P): break
                 tm = a + (200 + (j + k) / 2) / SR; m = min(len(sl) - 1, (j + k) // 882); fm = w / ((k - j) / SR); y = x[i0 + j:i0 + k]; e = 20 * np.log10(np.std(y) + 1e-6); bs = band(y * np.hanning(len(y)), SR, FW); clip = np.mean(np.abs(y) > .97)
                 c = "leer" if _in(tm, q.get("leer", [])) else "zug" if _in(tm, q.get("voll", [])) or sl[m] > .16 else "schub" if sl[m] < -.12 else "teil"
-                if not _in(tm, q.get("weg", [])) and abs(np.log(fm / fr)) < .25: s.fenster.append((len(s.seg) - 1, r, w, fm * 60, c, e, abs(sl[m]), clip, bs, spruenge(y, w)))
+                if not _in(tm, q.get("weg", [])) and abs(np.log(fm / fr)) < .25: s.fenster.append((len(s.seg) - 1, r, w, fm * 60, c, e, abs(sl[m]), clip, bs, spruenge(y, w), delle(y, w)))
                 r += w
         # unruhig: Schlag oder Schaltvorgang im Fenster oder gleich daneben -> Aufschlag beim Auswaehlen
         F = s.fenster; s.unruhe = {}
         for k, f in enumerate(F):
-            H = f[8][6:].mean(); d = max([abs(H - F[q][8][6:].mean()) for q in (k - 1, k + 1) if 0 <= q < len(F) and F[q][0] == f[0] and abs(F[q][1] - f[1]) < 2.5 * f[2]] or [0]); s.unruhe[id(f)] = min(.35, .03 * max(0, d - 3.5)) + min(.3, .03 * max(0, f[9] - 4))
+            H = f[8][6:].mean(); d = max([abs(H - F[q][8][6:].mean()) for q in (k - 1, k + 1) if 0 <= q < len(F) and F[q][0] == f[0] and abs(F[q][1] - f[1]) < 2.5 * f[2]] or [0]); s.unruhe[id(f)] = min(.35, .03 * max(0, d - 3.5)) + min(.3, .03 * max(0, f[9] - 4)) + min(.5, .06 * max(0, f[10] - 2.5))
     def hole(s, seg, r0, n, M):
         """n Werte ab Kurbelphase r0 mit M Werten je Umdrehung"""
         i0, P = s.seg[seg]; r = np.minimum(r0 + np.arange(n) / M, P[-1]); j = np.interp(r, P[::16], np.arange(0, len(P), 16)); pos = (i0 + j) * 2; a = max(0, int(pos[0]) - 8); b = int(pos[-1]) + 9
@@ -130,6 +133,8 @@ def schleife(namen, ri, cls, sek, form=1., saat=0):
     pos = np.arange(n + cc) * (ende / n); y = map_coordinates(y, [np.minimum(pos, len(y) - 1)], order=3, mode="nearest"); y = np.concatenate([_blende(y[n:n + cc], y[:cc], rho), y[cc:n]])
     # langsame Lautstaerkeschwankung der Aufnahme glaetten, Schwankung von Zuendung zu Zuendung bleibt
     w = max(3, round((.9 if idle else .10) * rpm / 60)); e = (y.reshape(rev, M) ** 2).mean(1); k = np.hanning(2 * w + 3)[1:-1]; k = k[:rev] if len(k) > rev else k; E = np.real(np.fft.ifft(np.fft.fft(e) * np.fft.fft(np.roll(np.pad(k / k.sum(), (0, rev - len(k))), -(len(k) // 2))))); g = np.maximum(E, 1e-9) ** (-.5 * (.6 if idle else .85)); g3 = np.concatenate([g, g, g]); y = y * np.interp(np.arange(n) / M + rev, np.arange(3 * rev) + .5, g3)
+    if not idle:                                                                  # was an Aussetzern bleibt, hoechstens 3 dB tief stehen lassen
+        e = 10 * np.log10(gaussian_filter1d((y.reshape(rev, M) ** 2).mean(1), 1., mode="wrap") + 1e-12); a = np.clip(np.median(e) - e - 2., 0, 9) * .85; a = np.concatenate([a, a, a]); y = y * db(np.interp(np.arange(n) / M + rev, np.arange(3 * rev) + .5, a))
     X = np.fft.rfft(y); o = np.arange(len(X)) / rev
     if not idle:                                                                  # Klangfarbe laeuft ruhig durch: vier Baender einzeln, langsamer als 0,1 s
         fq = o * rpm / 60; EC = [0, 420, 1300, 3600, 1e9]; Y = 0

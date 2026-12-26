@@ -24,6 +24,7 @@ class Welt extends Node: signal progress(text: String, frac: float)
 
 func _start() -> void:
 	print("== Start"); var w := Welt.new(); root.add_child(w); b.ui.show_loading(w); await b.bilder(3); ok("Ladeschirm", b.ui._laden != null); w.progress.emit("Test", .5); await b.warte(.3); w.progress.emit("Fertig", 1.0); await b.ui.show_menu(); await b.warte(.4); ok("Menue nach dem Laden", b.ui.offen("menue") and b.ui._laden == null); ok("Fokus im Menue", root.gui_get_focus_owner() != null)
+	root.get_node("Game").state.angebot_022 = true      # 0.2.2 fragt beim ersten Mal nach einem der neuen Mopeds (prueft test_jet), hier ist das schon beantwortet
 	var neu := [0]; b.ui.continue_game.connect(func() -> void: neu[0] += 1); await taste(KEY_ENTER); await b.warte(.8); ok("Weiterspielen sendet continue_game", neu[0] == 1, str(neu[0])); b.ui.start_game(); await b.warte(.7); ok("Spiel laeuft, HUD an", b.ui.im_spiel and b.ui.hud.visible and not b.ui.offen())
 func _schirme() -> Array:
 	var l := [["pause", {}], ["karte", {}], ["quellen", {}], ["ort", {id = "edeka"}], ["ort", {id = "mcdonalds"}], ["ort", {id = "tankstelle"}]]; for i in 6: l.append(["einstellungen", {reiter = i}])

@@ -253,7 +253,7 @@ func _bewege(dt: float, w: Vector2, vmax: float) -> void:
 	var vor := Basis(Vector3.UP, gier) * Vector3.FORWARD; velocity.x = vor.x * tempo; velocity.z = vor.z * tempo
 	floor_snap_length = 0.0 if steigt or _sprung else .32
 	if _sprung: velocity.y = _hoch if _hoch > 0.0 else velocity.y - FALL * dt; _hoch = 0.0; _steig = 0.0
-	elif steigt: velocity.y = 0.0; _steig_t -= dt; _steig = 0.0 if _steig_t <= 0.0 or tempo < .2 else _steig - tempo * dt
+	elif steigt: velocity.y = 0.0; _steig_t -= dt; _steig = 0.0 if _steig_t <= 0.0 or tempo < .2 else _steig - tempo * dt; _stufe(Vector3(velocity.x, 0, velocity.z) * dt)          # Treppe: die naechste Stufe kommt schon
 	elif am_boden: velocity.y = minf(velocity.y, 0.0); _stufe(Vector3(velocity.x, 0, velocity.z) * dt)
 	else: velocity.y = maxf(velocity.y - FALL * dt, -30.0)
 	_fall = velocity.y if not am_boden or _sprung else _fall; move_and_slide(); _boden_wache()
@@ -397,7 +397,7 @@ func _hin(dt: float) -> void:
 	_bewege(dt, e.normalized() * clampf(e.length() * 3.0, .4, 1.0), 2.4)
 func _aufrichten(dt: float) -> void:
 	_t += dt; var da := .95 if moped_liegt else .38; var k := smoothstep(0.0, 1.0, _t / da); var s := _ziel * SEITEN[0]; s.y = _boden(s, 1.0); global_position = global_position.lerp(s, 1.0 - exp(-dt * 11.0)); tempo = 0.0; _echt = _echt * exp(-dt * 12.0)
-	var g := _ziel.basis.get_euler().y - .55; gier = lerp_angle(gier, g, 1.0 - exp(-dt * 11.0)); gang.hand = smoothstep(0.0, .5, _t / da); gang.hocke = sin(PI * clampf(_t / da, 0.0, 1.0)) * .85 if moped_liegt else 0.0
+	var g := _ziel.basis.get_euler().y - .55; gier = lerp_angle(gier, g, 1.0 - exp(-dt * 11.0)); gang.hand = smoothstep(0.0, .5, _t / da) * (1.0 - smoothstep(.72, 1.0, _t / da)); gang.hocke = sin(PI * clampf(_t / da, 0.0, 1.0)) * .85 if moped_liegt else 0.0
 	_setze_moped(_von.interpolate_with(_ziel, k)); if _t < da: return
 	if moped_liegt: _ton("staender", b.global_position)
 	_setze_moped(_ziel); b.crash.aufgehoben(b); _parken(false); _steh = _ziel; gang.hand = 0.0; gang.hocke = 0.0; gang.aus(); zustand = Z.STEIGT_AUF; _t = 0.0; r.aufsteigen(.85)

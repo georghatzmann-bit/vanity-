@@ -244,7 +244,7 @@ func _schreib(p: Node3D, neu: bool) -> void:
 ## Wie geht welcher Trick? Wechselt sich mit dem Stand ab (die Tafel hat nur eine Zeile). Bei "Von allem etwas" nur die Tricks, die noch fehlen
 func _trick_text(stand: String, st: RefCounted) -> String:
 	if fmod(t, 9.0) < 3.0: return stand
-	var ku: String = m.taste("kupplung"); var l := [["stoppie", "Stoppie: schnell, dann %s und %s" % [ku, m.taste("bremse")]], ["drift", "Drift: ab 40 km/h %s halten und lenken" % m.taste("handbremse")]]
+	var ku: String = m.taste("kupplung"); var l := [["stoppie", "Stoppie: schnell, %s und %s, oben loslassen" % [ku, m.taste("bremse")]], ["drift", "Drift: ab 40 km/h %s halten und lenken" % m.taste("handbremse")]]
 	if float(m.kann().hebt) >= .30: l.append(["wheelie", ("Wheelie: %s antippen, dann Gas" if Game.wheelie_antippen() else "Wheelie: %s halten, Gas, loslassen") % ku])
 	l.append(["nearmiss", "Knapp an einem Auto vorbei zählt auch"]); var offen: Array = l.filter(func(x: Array) -> bool: return d.art == "stunt" or not _arten.has(x[0]))
 	return str(offen[int(t / 9.0) % offen.size()][1]) if offen.size() else stand

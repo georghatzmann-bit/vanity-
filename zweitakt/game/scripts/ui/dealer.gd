@@ -68,6 +68,7 @@ func _process(dt: float) -> void:
 func _melde(t: String, ton := "") -> void: _text.text = t; _text.modulate.a = 1.0; _mt = 6.0; if ton != "": Stil.ton(ton)
 func _geld_da() -> int: return int(Game.state.get("money", 0))
 func _name(id: String) -> String: return str(Game.catalog.bikes[id].name)
+func _kurz(id: String) -> String: return _name(id).trim_prefix("Simson ").trim_prefix("Peugeot ").trim_prefix("Kawasaki ")      # ohne Marke, wenn der Platz knapp ist
 func _knopf(ziel: Node, t: String, art: String, tu: Callable, sym := "", pr := "") -> B.Knopf: var k := B.Knopf.new(t, art, sym); k.preis = pr; k.messen(); k.size_flags_horizontal = SIZE_EXPAND_FILL; k.pressed.connect(tu); ziel.add_child(k); return k
 func _posten(sym: String, t: String, u := "", re := "") -> T2.Posten: var p := T2.Posten.new(sym, t, u, re, 68); _ll.add_child(p); return p
 func _titel(t: String, u: String) -> void: _lk.add_child(Stil.label(t, "kopf")); var h := Stil.label(u, "hinweis", null, true); h.custom_minimum_size.x = 414; _lk.add_child(h)
@@ -88,9 +89,9 @@ func _seite(n: String) -> void:
 func _s_neu() -> void:
 	_titel("Im Laden", "Alle frisch gemacht."); var l := sortiment(); var a := angebot(); var erst := moped if moped in l else ""
 	for id: String in l:
-		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var pr := int(a.preis) if a.get("id", "") == id else int(Wirt.moped_neu(id)); var p := _posten("moped", b.name, "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(pr) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= pr else Stil.TEXT2
+		var b: Dictionary = Game.catalog.bikes[id]; var hat: bool = Game.state.bikes.has(id); var pr := int(a.preis) if a.get("id", "") == id else int(Wirt.moped_neu(id)); var p := _posten("moped", b.name if str(b.name).length() < 21 else _kurz(id), "%s PS · %d km/h" % [Stil.komma(float(b.daten.ps)), int(b.daten.vmax)], Stil.geld(pr) if not hat else ""); p.schluessel = id; p.an = hat; p.rechts_farbe = Stil.AKZENT if _geld_da() >= pr else Stil.TEXT2
 		if hat: p.marke = "Gehört dir"
-		elif a.get("id", "") == id: p.marke = "Heute −%d %%" % a.prozent; p.marke_farbe = Stil.gut(); p.titel = _name(id).trim_prefix("Simson ")          # neben Schild und Preis ist wenig Platz
+		elif a.get("id", "") == id: p.marke = "Heute −%d %%" % a.prozent; p.marke_farbe = Stil.gut(); p.titel = _kurz(id)          # neben Schild und Preis ist wenig Platz
 		p.focus_entered.connect(_zeige.bind(id)); p.pressed.connect(_nach_rechts)
 		if erst == "" and not hat: erst = id
 	if erst == "" and not l.is_empty(): erst = l[0]

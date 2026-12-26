@@ -117,7 +117,7 @@ func _kap1() -> Array: return [
 	{h = "Gedrosselt: Das Vorderrad hebt damit nicht", min = 5.0},
 	{h = "Das Hinterrad schon! Fahr schneller als 25", bis = func() -> bool: return float(_st().speed) > 7.0, max = 60.0},
 	{h = "", live = func() -> String: return "Jetzt %s und %s zusammen halten" % [_t_("kupplung"), _t_("bremse")] if float(_st().speed) > 6.0 or _st().stoppie else "Mehr Schwung! Dann %s und %s zusammen" % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return bool(_st().stoppie), max = 90.0},
-	{h = "", live = func() -> String: return ("Stark! Noch einer: schnell, dann %s und %s" if _zaehl("stoppie") > 0 else "Noch mal: schnell, dann %s und %s zusammen") % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return _zaehl("stoppie") >= 2, max = 75.0},
+	{h = "", live = func() -> String: return "Oben %s kurz loslassen, dann wieder antippen" % _t_("bremse") if _st().stoppie else ("Stark! Noch einer: schnell, dann %s und %s" if _zaehl("stoppie") > 0 else "Noch mal: schnell, dann %s und %s zusammen") % [_t_("kupplung"), _t_("bremse")], bis = func() -> bool: return _zaehl("stoppie") >= 2, max = 75.0},
 	{h = "Für Wheelies: Drossel raus in der Werkstatt", min = 6.0},
 ] if gedrosselt(_p) else [
 	{h = "Such dir ein gerades Stück und roll langsam", bis = func() -> bool: return absf(float(_st().speed)) > 2.0, max = 30.0},

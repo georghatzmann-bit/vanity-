@@ -35,6 +35,13 @@ const FAELLE := {
 	klopfen70 = {teile = ["zyl_70", "ver_21", "aus_sport"], dauer = 12.0, heiss = .95, defekte = [["kolben_klemmer", 1]], plan = [[0, {gas = 0.0}], [1.5, {gas = 1.0}], [11.0, {gas = 0.0}]]},
 	gasse = {teile = [], dauer = 14.0, gasse = true, plan = [[0, {gas = 0.0}], [1.5, {gas = 1.0}], [10.0, {gas = 0.0, bremse = .5}]]},
 	schieben = {teile = [], dauer = 9.0, aus = true, plan = [[0, {gas = 0.0}], [1.0, {gas = 1.0}], [7.0, {gas = 0.0}]]},
+	# Hoerproben (0.2.2): ankicken, Stand, anfahren, schalten, Vollgas, Gas weg. kick = mit Kickstarter statt schon laufend
+	probe_s51 = {kick = true, teile = [], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [14.5, {gas = 0.0}], [16.0, {gas = 0.0, bremse = .5}]]},
+	probe_getunt = {kick = true, teile = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "zue_vape", "kol_einring", "kup_4", "rit_16"], dauer = 18.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0, hinten = -.6}], [13.0, {gas = 0.0}], [14.0, {gas = 1.0, hinten = -.6}], [15.5, {gas = 0.0, bremse = .4}]]},
+	probe_beta = {bike = "beta", kick = true, teile = [], dauer = 16.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0, bremse = .3}]]},
+	probe_jet = {bike = "jet", kick = true, teile = ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], dauer = 16.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [12.5, {gas = 0.0}], [13.5, {gas = 0.0, bremse = .5}]]},
+	probe_jet_serie = {bike = "jet", teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [2.0, {gas = 1.0}], [11.0, {gas = 0.0}]]},
+	probe_ninja = {bike = "ninja", kick = true, teile = ["ni_aus_ohne"], dauer = 17.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0}], [14.5, {gas = 0.0, bremse = .5}]]},
 	umbau = {teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [1.5, {gas = .7}], [11.5, {gas = 0.0}]], umbau = [[4.0, ["zyl_70", "aus_reso"]], [8.0, ["zyl_125", "aus_titan"]]]},
 }
 func _run() -> void:
@@ -46,11 +53,11 @@ func _run() -> void:
 	if args.has("musik"): root.add_child(load("res://scripts/audio/music.gd").new())
 	var rig := Rig.new(); rig.mode = args.get("ansicht", "verfolger"); root.add_child(rig); var cam := Camera3D.new(); rig.add_child(cam); cam.make_current(); game.camera = cam
 	b = Bike.new(); b.set_meta("no_rider", true); root.add_child(b); game.player = b
-	var ea: Node3D = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(ea); var uhr := Uhr.new(); uhr.ea = ea; b.add_child(uhr); b.audio = uhr; ea.set_meta("sofort", true); var pops := [0]; ea.backfire.connect(func(_s: float) -> void: pops[0] += 1)
+	var ea: Node3D = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(ea); var uhr := Uhr.new(); uhr.ea = ea; b.add_child(uhr); b.audio = uhr; ea.set_meta("sofort", not F.has("kick")); var pops := [0]; ea.backfire.connect(func(_s: float) -> void: pops[0] += 1)
 	var c: Dictionary = game.stock_config(F.get("bike", "s51")); for id: String in F.teile: c.parts[game.part(id).slot] = id
 	game.settings.assist = .6; game.settings.auto_shift = true; game.settings.kupplung_echt = false; game.state.bikes[c.bike] = c; game.state.bike = c.bike; var u0 := Time.get_ticks_usec(); b.setup(c); print("setup %.1f ms, Satz %s" % [(Time.get_ticks_usec() - u0) / 1000.0, ea._will]); b.assist = .6; b.motor.auto = true
 	await place(0, 3800); var warten := 0
-	while not (ea.bereit(ea._will[0]) and ea.bereit(ea._will[1])) and warten < 600: warten += 1; await process_frame
+	while ea.strom == null and not (ea.bereit(ea._will[0]) and ea.bereit(ea._will[1])) and warten < 600: warten += 1; await process_frame
 	print("Satz bereit nach %d Bildern, laeuft: %s" % [warten, ea._ready_ok])
 	if F.has("defekte"):
 		b.verschleiss.immer = true; for i in 30: await physics_frame

@@ -87,5 +87,10 @@ func _szene() -> void:
 			"tuer":
 				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); _wagen_auf(w, l, 88.0, 0.0); w.parken = true; w.set_meta("park_t", 999.0); w.sonder = true; w.set_meta("kelle", true); await _zeit(1.0); var o: Node = pol._optik(w); o._tuer_z = 1.0; await _zeit(1.5)
 				_blick(w, Vector3(3.3, 1.45, 1.9), Vector3(.7, .75, -.3), 42.0); await _foto(n, 4); _blick(w, Vector3(3.4, 1.5, -2.6), Vector3(.8, .8, .1), 42.0); await _foto(n + "_v", 3); _blick(w, Vector3(1.0, 1.75, 4.6), Vector3(.1, 1.45, 0), 38.0); await _foto(n + "_h", 3)
+			"stelle":                                                # Kontrollstelle am Strassenrand: winken, dann ein Auto pruefen
+				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); cam.global_position = Vector3(1200, 60, 1500); await _zeit(.3); w.set_meta("nie_fern", true); seed(int(a.get("saat", 1)))
+				print("   aufgebaut ", pol.stelle.aufbauen(w, Vector2(1200, 1500)), " bei ", w.mitte().round()); pol.stelle.rest = 9999.0; _blick(w, Vector3(5.5, 1.7, -9.0), Vector3(1.0, 1.0, 0), 44.0); await _zeit(4.0); _blick(w, Vector3(-3.6, 1.65, -11.5), Vector3(1.0, 1.0, 0), 40.0); w.set_meta("posten", 2); await _zeit(2.0); await _foto(n, 4)
+				_blick(w, Vector3(6.4, 1.8, 5.0), Vector3(.8, 1.0, -1.5), 50.0); await _foto(n + "_v", 4); var re := Vector2(-w.h.y, w.h.x); w.set_meta("posten_auto", w.mitte() - w.h * 8.6 + re * .3); w.set_meta("posten", 3); await _zeit(8.0); _blick(w, Vector3(-4.6, 1.7, -13.5), Vector3(1.2, 1.0, -5.0), 46.0); await _foto(n + "_auto", 4)
+				w.set_meta("posten", 0); await _zeit(1.6); _blick(w, Vector3(-4.2, 1.7, 7.0), Vector3(.2, .9, 0), 46.0); await _foto(n + "_rein", 4); await _zeit(9.0); print("   wieder im Wagen ", pol._optik(w).im_wagen())
 			"posten":
 				puppe.linie = null; puppe.setze(Vector2(1200, 1500), Vector2(0, 1)); cam.fov = 58.0; var geo: Node = root.get_node("Geo"); cam.look_at_from_position(Vector3(-52, geo.height(-52, 986) + 1.8, 986), Vector3(-60, geo.height(-60, 969) + 2.6, 969)); await _zeit(.5); await _foto(n)

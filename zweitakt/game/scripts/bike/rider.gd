@@ -343,7 +343,7 @@ func _dynamik(st: RefCounted, dt: float) -> void:
 	var hk: float = st.hocke; _tief = _weich(_tief, hk if hk != 0.0 or not flug else .35, dt, 26.0 if hk < 0.0 else 12.0)      # im Flug zieht er die Beine etwas an, das Moped kommt ihm entgegen
 	_steh = _weich(_steh, 1.0 if (flug or hk != 0.0 or (gel and tempo > 5.5 and not wh)) and st.trick == "" else 0.0, dt, 14.0 if hk != 0.0 else (7.0 if flug else 4.5))
 	_tuck = _weich(_tuck, clampf((tempo - 12.0) / 10.0, 0.0, 1.0) * clampf(st.throttle * 1.3, 0.0, 1.0) * (1.0 if st.body_z < -.25 else .45), dt, 3.0)
-	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
+	_rueck = _weich(_rueck, 1.0 if st.speed < -.25 else 0.0, dt, 6.0); _gas = _weich(_gas, st.throttle, dt, 14.0); _kup = _weich(_kup, st.brake_r if st.stufenlos else st.clutch, dt, 22.0); _br = _weich(_br, st.brake_f, dt, 18.0); _bh = _weich(_bh, st.brake_r, dt, 14.0)
 	var ku: float = clampf(st.steer * 1.0 + st.lean * .55, -.95, .95); _schau = _weich(_schau, ku, dt, 6.0)
 	for k: String in _trick: _trick_v[k] = _weich(_trick_v[k], 1.0 if st.trick == k else 0.0, dt, 14.0); _trick[k] = _weich(_trick[k], _trick_v[k], dt, 14.0)   # zwei Stufen: laeuft weich an; bei 17 riss es den Kopf beim Wechsel aus dem Superman
 	if st.gear != _gang: _schalt_r = 1.0 if st.gear > _gang else -1.0; _gang = st.gear; _schalt = 1.0
@@ -418,7 +418,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	for s: String in ["l", "r"]:
 		var sg := -1.0 if s == "l" else 1.0; var ra_ := fl if s == "l" else fr; var ziel := ra_ + Vector3(0, 0, -.01); var kipp := -.04 - .22 * _steh * clampf(_n.y * 6.0, -1.0, 1.0); var gier := .16 + .10 * _steh; var pol := Vector3(sg * (.30 - .16 * _steh), .45, -1.0)
 		var aus := _platz(s, ziel, kipp, gier, pol); ziel += Vector3(sg * aus.x, 0, -aus.y); pol.x += sg * aus.z
-		if s == "r": kipp -= _bh * .20; ziel.y -= _bh * .012; ziel.z -= .03 * _bh
+		if s == "r": var t_ := 0.0 if st.stufenlos else _bh; kipp -= t_ * .20; ziel.y -= t_ * .012; ziel.z -= .03 * t_      # Roller: hinten bremst die linke Hand, die Fuesse stehen still
 		elif _schalt > 0.0: var k := sin(PI * (1.0 - _schalt)); kipp += k * (.34 if _schalt_r > 0.0 else -.34); ziel += Vector3(.012, .018 * _schalt_r, -.045) * k
 		# Fuss runter: im Stand links, beim Rueckwaertsschieben abwechselnd, im Rutschen innen
 		var innen: bool = (st.lean < 0.0) == (s == "l"); var stand: bool = st.contact_r and not st.airborne and tempo < 1.1; var soll := 0.0; var bo := Vector3.ZERO; var bk := 0.0
@@ -548,7 +548,7 @@ func absteigen(sek := 1.4) -> void:
 
 ## Steht jetzt links neben dem Moped (Platz SEITE, leicht zum Moped gedreht) und wartet
 func _abgestiegen() -> void:
-	_ab = false; _auf = 1.0; _versetzt = true; transform = transform * Transform3D(Basis(Vector3.UP, -.55), SEITE); warte(blickziel); abgestiegen.emit()
+	_ab = false; _auf = 1.0; _versetzt = true; transform = transform * Transform3D(Basis(Vector3.UP, -.55), SEITE); warte(blickziel); _pose_stehen(0.0); abgestiegen.emit()          # erst die Haltung am neuen Platz, dann melden: zufuss_gang uebernimmt sie ohne Sprung
 
 func _aufsteig_mischung(dt: float) -> void:
 	if _ab:

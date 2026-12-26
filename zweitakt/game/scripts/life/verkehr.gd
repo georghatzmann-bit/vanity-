@@ -40,7 +40,7 @@ class Wagen extends RefCounted:
 	var bits := 256; var denk := 0.0; var warte := 0.0; var block := 0.0; var frei := -1; var frei2 := -1
 	var schock := 0.0; var halt_t := 0.0; var hupe_t := 0.0; var alarm := 0.0
 	var p := Vector3.ZERO; var h := Vector2(0, -1); var xf := Transform3D(); var ab := 999.0    ## ab = Abstand zur Kamera
-	var nick := 0.0; var nick_v := 0.0; var roll := 0.0; var roll_v := 0.0; var lenk := 0.0; var a_ist := 0.0; var gier := 0.0
+	var nick := 0.0; var nick_v := 0.0; var roll := 0.0; var roll_v := 0.0; var lenk := 0.0; var lenk_b := 0.0; var fs := Vector3(0, 0, 1); var a_ist := 0.0; var gier := 0.0
 	var nah: Node3D = null; var koerper: AnimatableBody3D = null
 	var fest := false; var kreis := false; var halte: Array = []; var halt_i := -1             ## feste Strecke / Rundkurs / Haltestellen
 	var melde := PackedInt32Array()
@@ -54,9 +54,9 @@ class Wagen extends RefCounted:
 	var bt := PackedFloat64Array(); var bx: Array[Transform3D] = []; var ba: Array[Transform3D] = []; var va := .1; var vz := .1; var vt := 0.0
 	var ferne: MeshInstance3D = null; var stufe := -1; var fbits := -1                       ## Bild ab 34 m (ein Knoten je Wagen, zwei Stufen)
 	var zelle := Vector2i(99999, 0); var nahe: Array[Wagen] = []; var nahe_t := -1.0; var tot := false; var mab := 999.0      ## Raster, Nachbarn, Abstand zum Moped
-	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var schraeg := 0.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase, schraeg = Winkel dazwischen) · setzt zurueck (m)
+	var ueber_s := -1.0; var folgt := 0.0; var ausw := 0.0; var ausw_t := 0.0; var sperre := 0.0; var br_t := 0.0; var hupe_bis := 0.0; var quer_v := 0.0; var fh := Vector2(0, -1); var kl := Vector2(9, 9); var kl_t := -1.0; var schraeg := 0.0; var rueck := 0.0; var rammt := 0.0      ## Seite beim Vorbeifahren · wie lange schon dahinter · Notausweichen · steht nach Beruehrung · Seitentempo · Richtung der Fahrlinie (h ist die Nase, schraeg = Winkel dazwischen) · setzt zurueck (m)
 	func teil() -> int: return pfad[pi]
-	func verzug(t: float) -> float: return move_toward(va, vz, maxf(t - vt, 0.0) * .15)
+	func verzug(t: float) -> float: return move_toward(va, vz, maxf(t - vt, 0.0) * .03)
 	func _spur(l: Array[Transform3D], t: float) -> Transform3D:
 		var k := bt.size() - 2
 		if k < 0: return l[0]
@@ -249,8 +249,9 @@ func _wagen_schritt(w: Wagen, dt: float) -> void:
 		_verlaengern(w)
 		_melden(w)
 		if w.frei == w.teil() or w.frei2 == w.teil(): w.frei = w.frei2 if w.frei2 != w.teil() else -1; w.frei2 = -1
-	var qz := signf(w.ausw - w.vers) * minf(4.4, w.v * .55) if w.ausw_t > 0.0 else clampf((w.vers_z - w.vers) * 2.6, -2.6, 2.6)      # Seitentempo: hoechstens so schraeg, wie die Raeder einschlagen
-	var qm := w.v * (.55 if w.ueber or w.ausw_t > 0.0 else .20); w.quer_v = move_toward(w.quer_v, clampf(qz, -qm, qm), dt * (30.0 if w.ausw_t > 0.0 else 7.0)); w.quer_v = clampf(w.quer_v, -qm, qm)
+	var sanft := w.mab > 28.0 and not w.ueber and w.ausw_t <= 0.0 and w.v > 4.0                    # niemand in der Naehe: ruhig hinueberziehen statt zucken
+	var qz := signf(w.ausw - w.vers) * minf(4.4, w.v * .55) if w.ausw_t > 0.0 else clampf((w.vers_z - w.vers) * (1.5 if sanft else 2.6), -2.6, 2.6)      # Seitentempo: hoechstens so schraeg, wie die Raeder einschlagen
+	var qm := w.v * (.55 if w.ueber or w.ausw_t > 0.0 else .20); w.quer_v = move_toward(w.quer_v, clampf(qz, -qm, qm), dt * (30.0 if w.ausw_t > 0.0 else (2.2 if sanft else 7.0))); w.quer_v = clampf(w.quer_v, -qm, qm)
 	var qe := w.ausw if w.ausw_t > 0.0 else w.vers_z; if w.mab < 9.0 and w.quer_v != 0.0 and _seite_zu(w): w.quer_v = 0.0; qe = w.vers
 	var qd := w.quer_v * dt; w.vers = qe if absf(qe - w.vers) < absf(qd) and signf(qd) == signf(qe - w.vers) else w.vers + qd
 	w.stand = w.stand + dt if w.v < .3 and w.halt_t <= 0.0 else 0.0
@@ -259,7 +260,7 @@ func _wagen_schritt(w: Wagen, dt: float) -> void:
 		if _raster.has(w.zelle): _raster[w.zelle].erase(w)
 		w.zelle = z; if not _raster.has(z): _raster[z] = []
 		_raster[z].append(w)
-	var ab := minf(w.ab, w.mab); w.merken(_t, _dtp, .07 if w.mab < 45.0 else (.11 if ab < 90.0 else (.17 if ab < 160.0 else (.28 if ab < 280.0 else .42)))); w.faellig = _t + w.takt - _dtp * .3
+	var ab := minf(w.ab, w.mab); w.merken(_t, _dtp, .05 if w.mab < 60.0 else (.07 if ab < 100.0 else (.10 if ab < 170.0 else (.17 if ab < 280.0 else .30)))); w.faellig = _t + w.takt - _dtp * .3
 
 ## Wagen in der Naehe (etwa 50 m), aus dem Raster, ein paarmal je Sekunde aufgefrischt
 func _nachbarn(w: Wagen) -> Array[Wagen]:
@@ -414,11 +415,17 @@ func _denken(w: Wagen, dt: float) -> void:
 	# --- Lichter
 	var b := 256
 	if nacht: b |= Kat.LICHT
-	if acc < -.9 and w.v > .3 or w.v < .3: b |= Kat.BREMSE
+	if acc < -1.15 or w.v < .3: w.br_t = .9                                                        # wer nur vom Gas geht, zeigt kein Bremslicht; einmal an, bleibt es an, bis er wirklich wieder rollt
+	elif acc > -.45: w.br_t = maxf(0.0, w.br_t - dt)
+	if w.br_t > 0.0: b |= Kat.BREMSE
+	if w.rueck > 0.0: b |= Kat.RUECK
 	if w.schock > 0.0 or w.alarm > 0.0: b |= Kat.BLINK_L | Kat.BLINK_R
 	elif w.halt_t > 0.0: b |= Kat.BLINK_R
 	else:
 		var c := w.teil() if cur >= sp else (w.pfad[w.pi + 1] if w.pi + 1 < n and netz.l[cur] - w.s < 16.0 + w.v * 2.4 else -1)
+		if c >= sp and absf(netz.winkel[c]) <= 38.0 and w.pi + 3 < n:                              # hier geradeaus, aber kurz dahinter biegt er ab: jetzt schon blinken
+			var j := w.pi + (1 if cur >= sp else 2); var c2 := w.pfad[j + 1] if j + 1 < n and w.pfad[j] < sp else -1
+			if c2 >= sp and absf(netz.winkel[c2]) > 38.0 and netz.l[w.pfad[j]] < 25.0 and netz.l[cur] - w.s + netz.l[w.pfad[j]] + (netz.l[c] if cur < sp else 0.0) < 16.0 + w.v * 2.4: c = c2
 		if c >= sp:
 			var x := netz.winkel[c]; var raus: bool = netz.teile[netz.von[c]].j and not netz.teile[netz.nach[c]].j
 			if raus or x > 38.0 and not netz.teile[netz.nach[c]].j: b |= Kat.BLINK_R
@@ -1049,6 +1056,8 @@ func _auf(w: Wagen, ds: float) -> Vector3:
 
 func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 	var vo := _auf(w, w.rs); var hi := _auf(w, -w.rs); var f := vo - hi
+	if w.ab < 190.0:                                                                              # Fahrlinie ueber fuenf Stellen gemittelt, je schneller desto weiter: an den Stoessen zwischen zwei Fahrspuren zuckte die Nase sonst um ein paar Grad. In engen Kurven faehrt er langsam, da macht es nur Zentimeter aus
+		var g := .8 + w.v * .06; var r1 := w.rs; vo = (vo * 4.0 + (_auf(w, r1 + g) + _auf(w, r1 - g)) * 3.0 + _auf(w, r1 + g * 2.0) + _auf(w, r1 - g * 2.0)) / 12.0; hi = (hi * 4.0 + (_auf(w, g - r1) + _auf(w, -g - r1)) * 3.0 + _auf(w, g * 2.0 - r1) + _auf(w, -g * 2.0 - r1)) / 12.0; f = vo - hi
 	if f.length_squared() < .01: f = Vector3(w.h.x, 0, w.h.y)
 	f = f.normalized(); var h2 := Vector2(f.x, f.z).normalized(); var alt := w.h; w.fh = h2
 	var sz := clampf(w.quer_v / maxf(w.v, 3.0), -.5, .5) * clampf(w.v - .4, 0.0, 1.0); var sm := w.v * dt * (.32 if w.hinten < 6.0 else .16)          # Seitlich fahren dreht die Nase, aber ruhig und nur, waehrend der Wagen rollt: sonst schlug sie beim Kriechen hin und her
@@ -1061,10 +1070,14 @@ func _stellen(w: Wagen, dt: float, sofort := false) -> void:
 		if sofort or x.q == Vector2.ZERO or x.q.distance_to(kupp) > x.achse * 1.6: var e := _auf(w, -x.vorn - x.achse); x.q = Vector2(e.x, e.z)
 		x.h = (kupp - x.q).normalized(); x.q = kupp - x.h * x.achse; var yk := w.p.y - f.y * x.vorn; var ya := _auf(w, -x.vorn - x.achse).y; var ff := Vector3(x.h.x, (yk - ya) / x.achse, x.h.y).normalized(); var rr := Vector3(-x.h.y, 0, x.h.x); x.xf = Transform3D(Basis(rr, rr.cross(ff).normalized(), -ff).orthonormalized(), Vector3(kupp.x, yk, kupp.y))
 	if w.nah and dt > 0.0:
-		# Federung: nicken beim Bremsen, neigen in Kurven, nachschwingen nach einem Stoss
-		var gier := alt.angle_to(h2) / dt; w.gier += (gier - w.gier) * minf(1.0, dt * 8.0); var sn := -w.a_ist * .0085 * (1.0 if w.v > .1 else .3); var sr := clampf(w.gier * w.v * .0075, -.06, .06); var schw := .75 if w.art in ["zugmaschine", "bus"] else 1.0
-		w.nick_v += ((sn - w.nick) * 62.0 - w.nick_v * 8.5) * dt * schw; w.nick += w.nick_v * dt; w.roll_v += ((sr - w.roll) * 55.0 - w.roll_v * 7.0) * dt * schw; w.roll += w.roll_v * dt
-		w.lenk = lerpf(w.lenk, clampf(h2.angle_to(netz.richtung(w.teil(), minf(w.s + w.rs, netz.l[w.teil()]))) * 1.7 + w.gier * w.rs * 1.2 / maxf(w.v, 2.0), -.6, .6), minf(1.0, dt * 8.0))
+		# Federung: nicken beim Bremsen (Nase nach unten = minus; bis 0.2.1 war es verkehrt herum), neigen in Kurven, nachschwingen nach einem Stoss
+		var gier := alt.angle_to(h2) / dt; w.gier += (gier - w.gier) * minf(1.0, dt * 8.0); var sn := w.a_ist * .0085 * (1.0 if w.v > .1 else .3); var sr := clampf(w.gier * w.v * .0075, -.06, .06); var schw := .75 if w.art in ["zugmaschine", "bus"] else 1.0
+		w.fs = Vector3(sn, sr, schw); w.lenk = lerpf(w.lenk, clampf(h2.angle_to(netz.richtung(w.teil(), minf(w.s + w.rs, netz.l[w.teil()]))) * 1.7 + w.gier * w.rs * 1.2 / maxf(w.v, 2.0), -.6, .6), minf(1.0, dt * 8.0))
+## Federung und Lenkung in jedem gezeichneten Bild (vorher nur im Takt des Wagens: das sah man als kleine Rucke)
+func _federn(w: Wagen, dt: float) -> void:
+	var z := w.fs
+	w.nick_v += ((z.x - w.nick) * 62.0 - w.nick_v * 8.5) * dt * z.z; w.nick += w.nick_v * dt; w.roll_v += ((z.y - w.roll) * 55.0 - w.roll_v * 7.0) * dt * z.z; w.roll += w.roll_v * dt
+	w.lenk_b += (w.lenk - w.lenk_b) * (1.0 - exp(-dt * 9.0))
 
 # ================================================================ Nachschub
 static func _kurve(k: Array, x: float) -> float:
@@ -1200,7 +1213,8 @@ func _zeichnen(dt: float) -> void:
 		if ab < R_NAH + (4.0 if w.nah else 0.0):
 			var neu := w.nah == null
 			if neu: _nah_holen(w)
-			w.nah.transform = x; w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(w.v * dt, w.lenk)
+			var gerollt := 0.0 if neu else (x.origin - w.nah.position).dot(-x.basis.z)                  # so weit, wie das Bild wirklich weiterrueckt: die Raeder rutschen nie
+			_federn(w, dt); w.nah.transform = x; w.nah.bits = w.bits; w.nah.koerper.transform = Transform3D(Basis(Vector3.RIGHT, w.nick) * Basis(Vector3.BACK, w.roll), Vector3.ZERO); w.nah.rollen(gerollt if absf(gerollt) < 4.0 else 0.0, w.lenk_b)
 			if neu: w.nah.versetzt()
 			if w.ferne: w.ferne.visible = false
 		else:
@@ -1251,7 +1265,7 @@ func _pool_zurueck(f: Node3D) -> void:
 	if f in _pool[f.art]: push_error("Wagenbild zweimal im Vorrat: " + str(f.art)); return
 	_pool[f.art].append(f)
 func _nah_holen(w: Wagen) -> void:
-	w.nah = _pool_holen(w.art); w.nah.umfaerben(w.farbe, w.kz, w.zufall); w.nick = 0.0; w.roll = 0.0; w.nick_v = 0.0; w.roll_v = 0.0
+	w.nah = _pool_holen(w.art); w.nah.umfaerben(w.farbe, w.kz, w.zufall); w.nick = w.fs.x; w.roll = w.fs.y; w.nick_v = 0.0; w.roll_v = 0.0; w.lenk_b = w.lenk
 	if nacht: _licht_t = minf(_licht_t, .05)
 func _nah_weg(w: Wagen) -> void:
 	if w.nah: _pool_zurueck(w.nah); w.nah = null

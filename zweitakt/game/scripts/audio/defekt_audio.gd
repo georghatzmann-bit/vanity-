@@ -61,7 +61,8 @@ func update_state(st: RefCounted, dt: float, bike: Node) -> void:
 	if kn > .1 and an and rpm > 2400.0:
 		_patsch -= dt * (.4 + last)
 		if _patsch <= 0.0: _patsch = randf_range(.5, 3.2) / kn; _ea._pop(randf_range(.25, .5 + .5 * kn))
-	var rutscht := _hol("heulen", dt) * last * clampf((rpm - 3000.0) / 4000.0, 0.0, 1.0); r.lv("radlager", maxf(rutscht * .8, _lager * clampf(v / 9.0, 0.0, 1.0) * .7 * float(rollt)), clampf(.7 + rpm / 9000.0, .6, 1.8) if rutscht > .05 else clampf(v / 10.0, .3, 2.2), dt, 6.0, 6.0)
+	var mo: Variant = bike.get("motor") if bike else null; var kup_heiss := float(mo.rutscht) * float(st.engine_on) if mo is RefCounted else 0.0      # zu oft geschnalzt: sie schabt trocken, bis sie abgekuehlt ist
+	var rutscht := maxf(_hol("heulen", dt), kup_heiss * .8) * last * clampf((rpm - 3000.0) / 4000.0, 0.0, 1.0); r.lv("radlager", maxf(rutscht * .8, _lager * clampf(v / 9.0, 0.0, 1.0) * .7 * float(rollt)), clampf(.7 + rpm / 9000.0, .6, 1.8) if rutscht > .05 else clampf(v / 10.0, .3, 2.2), dt, 6.0, 6.0)
 	# --- Antrieb und Raeder. Alle Radgeraeusche laufen mit der echten Raddrehung (Bezug 6 m/s)
 	r.lv("kette_rasselt", _hol("kette", dt) * clampf(v / 7.0, .25, 1.2) * (1.15 - .55 * last) if rollt and st.contact_r else 0.0, clampf(.45 + v / 14.0, .5, 2.0), dt, 9.0, 9.0, Vector3(0, .3, .35))
 	var dreh := clampf(v / 6.0, .2, 3.2)

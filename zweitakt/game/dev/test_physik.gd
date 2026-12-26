@@ -219,11 +219,12 @@ func t_ueberschlag() -> void:
 	var o := await _wheelie("ende", 6.0, 0.0, 0.6, false); ok("Ueberziehen kippt nach hinten", b.st.crashed and b.crash.reason in ["ueberschlag", "kopf"], "max %.0f°, Grund %s" % [deg(o.ang), b.crash.reason])
 	await sim(3.2, func(_t): return not b.st.crashed); ok("steht wieder auf", not b.st.crashed and b.global_basis.y.y > 0.9, "")
 
+## 0.2.2: Der Stoppie wird selbst gehalten, wer S nur festhaelt, geht ueber den Lenker (Vorgabe Teil C). Darum hier 0,7 s ziehen und loslassen. Halten und Ueberziehen prueft test_wheelie (stoppie_halten)
 func t_stoppie() -> void:
 	for k in ["serie", "siebz", "ende"]:
 		mount(k); await place(0, 0); launch(50 / 3.6); b.drive = {gas = 0.3}; await sim(0.4, func(_t): return false); var o := {a = 0.0, t = 0.0}
-		await sim(4.0, func(t): b.drive = {bremse = 1.0, kupplung = 1.0}; o.a = minf(o.a, b.st.pitch); o.t += 1.0 / HZ if b.st.stoppie else 0.0; return b.st.crashed or b._v.length() < 0.4)
-		ok("%s: Stoppie" % k, deg(o.a) < -10 and deg(o.a) > -62 and not b.st.crashed and o.t > 0.35, "%.0f°, %.2f s" % [deg(o.a), o.t])
+		await sim(4.0, func(t): b.drive = {bremse = 1.0 if t < 0.7 else 0.0, kupplung = 1.0}; o.a = minf(o.a, b.st.pitch); o.t += 1.0 / HZ if b.st.stoppie else 0.0; return b.st.crashed or b._v.length() < 0.4)
+		ok("%s: Stoppie" % k, deg(o.a) < -10 and deg(o.a) > -80 and not b.st.crashed and o.t > 0.35, "%.0f°, %.2f s" % [deg(o.a), o.t])
 
 func t_burnout() -> void:
 	mount("neunz"); await place(0, 0); var o := {s = 0.0, y = 0.0, d = 0.0}; b.drive = {gas = 1.0, hand = 1.0}
@@ -298,6 +299,10 @@ func _frei(wh: Object) -> float:
 
 func t_huepfer() -> void:
 	if args.has("verlauf"): mount(args.get("satz", "serie"), args.get("moped", "s51"), float(args.get("hilfe", "0.6"))); await place(0, 0); launch(float(args.get("v", "30")) / 3.6); var z := await _huepf(float(args.get("halten", "0.5")), 0.4, float(args.get("lenk", "0")), float(args.get("dauer", "1.9"))); z.erase("x"); print("       ", z); return
+	# 0. Alte gespeicherte Belegungen: Wer die Leertaste nie selbst belegt hat, bekommt Springen. Eigenes bleibt, und das Ganze laeuft genau einmal
+	for u: Array in [["nichts belegt", {}, ["key:Space", "joy:1"], []], ["alte Vorgabe gespeichert", {vorderbremse = ["key:Space", "joy:1"]}, ["key:Space", "joy:1"], []], ["Vorderbremse auf V dazu", {vorderbremse = ["key:Space", "key:V"]}, ["key:Space", "joy:1"], ["key:V"]], ["Leertaste ist Hupe", {hupe = ["key:Space"]}, ["key:J", "joy:1"], []]]:
+		var e := {keys = (u[1] as Dictionary).duplicate(true)}; var hupe: Variant = e.keys.get("hupe"); Eingabe.umzug(e); var sp: Array = e.keys.get("springen", Eingabe.DEFAULT.springen); var vb: Array = e.keys.get("vorderbremse", Eingabe.DEFAULT.vorderbremse)
+		var s1 := str(e); Eingabe.umzug(e); ok("Umzug: " + u[0], sp == u[2] and vb == u[3] and e.keys.get("hupe") == hupe and str(e) == s1, "Springen %s, Vorderbremse %s" % [sp, vb])
 	# 1. Hoehe je Moped: kurz angetippt und voll gedrueckt, 30 km/h
 	for m: String in game.catalog.bikes:
 		mount("serie", m); var kg: float = b.p.masse; await place(0, 0); launch(30 / 3.6); var k := await _huepf(0.05); await place(0, 0); launch(30 / 3.6); var l := await _huepf(0.5)

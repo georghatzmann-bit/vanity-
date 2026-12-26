@@ -75,6 +75,20 @@ func _initialize() -> void:
 	if not s._last.has("tuerglocke"): _f("Tuerglocke beim Oeffnen des Ladens fehlt")
 	laden.queue_free()
 	s.queue_free()
+	# Musik: jedes Stueck hat eine Datei, einen Titel und einen Kuenstler (Namensnennung!), keins ist eine Schleife, jede Liste kennt nur echte Stuecke, jeder Sender hat mindestens zwei
+	var mu: GDScript = load("res://scripts/audio/music.gd"); var listen: Array = [mu.MENUE, mu.WERKSTATT, mu.JAGD, mu.FAHRT]; var dran := {}
+	for st: Array in mu.STATIONS.slice(1, mu.AUS): listen.append(st[1])
+	for l: Array in listen:
+		if l.size() < 2: _f("Musik: nur ein Stueck in " + str(l))
+		for k: String in l:
+			dran[k] = true; if not mu.TRACKS.has(k): _f("Musik unbekannt: " + k)
+	var quellen := FileAccess.get_file_as_string("res://../docs/QUELLEN.md")
+	for k: String in mu.TRACKS:
+		var f := "res://assets/audio/musik/%s.ogg" % mu.TRACKS[k].file; var au: AudioStreamOggVorbis = load(f) if ResourceLoader.exists(f) else null
+		if au == null: _f("Musikstueck fehlt: " + f)
+		elif au.loop or au.get_length() < 60.0: _f("Musikstueck %s: Schleife %s, %.0f s" % [k, au.loop, au.get_length()])
+		if not dran.has(k): _f("Musikstueck laeuft nirgends: " + k)
+		if quellen != "" and not (mu.TRACKS[k].title as String) in quellen: _f("Musikstueck ohne Quelle in docs/QUELLEN.md: " + mu.TRACKS[k].title)
 	# 6. Nicht gebraucht: nur Hinweis
 	var leer: Array = []
 	for n: String in def: if not gebraucht.has(n): leer.append(n)

@@ -51,6 +51,26 @@ static func _waende() -> void:
 				var c := Vector2i(x, z)
 				if not _wand.has(c): _wand[c] = PackedFloat32Array()
 				_wand[c].append_array(PackedFloat32Array([a.x, a.y, e.x, e.y]))
+	for i in range(0, ENGSTELLEN.size(), 2):
+		var q := Vector2(ENGSTELLEN[i], ENGSTELLEN[i + 1]); var lo := ((q - Vector2(2.4, 2.4)) / 8.0).floor(); var hi := ((q + Vector2(2.4, 2.4)) / 8.0).floor()
+		for z in range(int(lo.y), int(hi.y) + 1):
+			for x in range(int(lo.x), int(hi.x) + 1):
+				var c := Vector2i(x, z)
+				if not _wand.has(c): _wand[c] = PackedFloat32Array()
+				_wand[c].append_array(PackedFloat32Array([q.x, q.y, q.x, q.y]))
+
+## GEBAUTE ENGSTELLEN: Hier steht im Spiel eine Hausecke, Treppe oder ein Vordach auf der Fahrbahn, die Karte weiss davon nichts (gemessen alle 50 cm auf 28 km Strasse mit dev/polizei_engstellen.gd). Die Linie weicht ihnen aus wie einer Wand [x, z, x, z, ...]
+const ENGSTELLEN := [-812, 719, -811.5, 719, -811.5, 726.5, -811.5, 727, -811.5, 728, -811, 719, -811, 721, -811, 721.5, -811, 722, -801.5, 514, -801, 514, -800.5, 514, -800, 514, -800, 514.5, -799.5, 517.5, -799.5, 518, -799.5, 518.5, -799, 521.5, -799, 522, -691, 706, -691, 706.5, -688.5, 707, -688, 707, -685, 707.5, -684.5, 707.5, -684, 707.5, -683, 706.5, -683, 707, -681.5, 496, -680.5, 496.5, -679.5, 497, -678.5, 497.5, -677.5, 498, -664, 504.5, -594.5, 795, -594.5, 795.5, -594.5, 796, -594, 791, -594, 791.5, -593.5, 791, -592.5, 775.5, -592.5, 776, -592.5, 776.5, -592, 771.5, -592, 772, -592, 772.5, -591.5, 768, -591, 768, -590.5, 768, -589, 754, -589, 754.5, -588.5, 751, -588.5, 751.5, -588, 748, -588, 748.5, -547, 620.5, -534.5, 625, -461.5, 823, -459.5, 823.5, -459, 823.5, -356.5, 1172, -300.5, 889, -300, 889.5, -299.5, 889.5, -299, 889.5, -295.5, 890, -295, 890, -294.5, 890, -293, 889, -293, 889.5, -291.5, 890.5, -291, 890.5, -290.5, 890.5, -287, 891, -286.5, 891, -286, 891, -262.5, 693, -262, 693, -258.5, 693.5, -258, 693.5, -257.5, 693.5, -254.5, 694, -254, 694, -253.5, 694, -250, 694.5, -249.5, 694.5, -249, 694.5, -246, 695, -245.5, 695, -188, 946.5, -188, 947, -187.5, 943.5, -187.5, 944, -142, 1043.5, -141.5, 1044, -141, 1044.5, -140.5, 1045, -140, 1045.5, -139.5, 1046, -139, 1046.5, -138.5, 1039.5, -138.5, 1047, -138, 1040, -138, 1047.5, -137.5, 1048, -137, 1048.5, -135, 1044, -134.5, 1044.5, -134, 1045, -129.5, 554.5, -129, 556, -128.5, 557.5, -128.5, 558, -128, 559.5, -127.5, 561, -127, 562.5, -126.5, 564, -119, 581, -118.5, 1039.5, -112, 998, -111.5, 996, -111, 994, -109.5, 987, -106.5, 996, -92.5, 1008.5, -92, 1008.5, -91.5, 1008.5, -91, 1008.5, -90.5, 1008.5, -90, 1008.5, -89.5, 1008.5, -89, 1008.5, -88.5, 1008.5, -88, 1008.5, -86, 1008.5, -65, 808, -65, 808.5, -65, 809, -65, 809.5, -61, 1012.5, -60.5, 1012.5, -58, 1012, -57.5, 1012, -55.5, 1011.5, -55, 1011.5, -52.5, 1011, -52, 1011, -51.5, 1065, -51, 1065, -50, 1010.5, -49.5, 1010.5, -47, 1010, -47, 1064.5, -46.5, 1064.5, -44.5, 1009.5, -44, 981.5, -44, 1009.5, -43.5, 981.5, -42, 1009, -41.5, 1009, -39, 1008.5, -38.5, 1008.5, -36.5, 1008, -36, 1008, -33.5, 856.5, -33.5, 857.5, -33.5, 858, -33.5, 1007.5, -33, 859.5, -33, 1007.5, -30, 1309, -29, 1308.5, -18.5, 909, -18, 927.5, -18, 928, -18, 928.5, 51, 572, 52.5, 574, 60, 584, 61.5, 586, 62, 586.5, 64, 589, 65.5, 591, 66, 591.5, 67.5, 592, 68, 594, 84.5, 1234, 85, 1233.5, 86.5, 1234.5, 87, 1235, 117.5, 654.5, 118, 655, 118.5, 655.5, 119, 656, 121, 657.5, 122, 658.5, 122.5, 656.5, 122.5, 658.5, 123, 657, 123, 658, 217.5, 1157.5, 218.5, 1157, 219.5, 1156.5, 220.5, 1156, 221.5, 1155.5, 424, 955.5, 425, 955.5, 426.5, 955, 427.5, 954.5, 430, 953.5, 431.5, 952, 431.5, 952.5, 431.5, 953, 432.5, 952.5, 434, 952, 435, 951.5, 436.5, 951, 437.5, 950.5, 439, 950, 440, 949.5, 441.5, 949, 442.5, 948.5, 443.5, 946.5, 444, 947, 444, 947.5, 444, 948, 445, 947.5, 446.5, 947, 447.5, 946.5, 449, 946, 450, 945.5, 451.5, 943.5, 451.5, 945, 452, 944.5, 824.5, 644]
+## VERBAUT: Hier ist neben Haus oder Zaun kein Platz mehr fuer einen Kombi (gemessen mit dev/polizei_engstellen.gd). Diese Stuecke nimmt die Polizei nie, sie faehrt aussen herum
+const VERBAUT := [Vector2(121.5, 657), Vector2(69.5, 596.5), Vector2(-284, 891), Vector2(-292, 890), Vector2(-300, 889.5), Vector2(-64, 815), Vector2(154, 1218), Vector2(-596, 793), Vector2(-592, 780), Vector2(-591, 767), Vector2(-590, 755), Vector2(-588, 747), Vector2(-808.5, 741), Vector2(453, 943.5), Vector2(446, 947), Vector2(438.5, 950.5)]
+static func _verbaut(a: int, b: int) -> bool:
+	var m := (Geo.node_pos(a) + Geo.node_pos(b)) * 0.5; var weit := Geo.node_pos(a).distance_to(m) + 12.0
+	for q: Vector2 in VERBAUT:
+		if absf(q.x - m.x) > weit or absf(q.y - m.y) > weit: continue
+		var l := stueck(a, b)
+		for i in l.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(q, l[i], l[i + 1]).distance_to(q) < 2.6: return true
+	return false
 
 ## Naechster Punkt einer Hauswand (hoechstens etwa 2,4 m weit), sonst INF
 static func _wand_bei(p: Vector2) -> Vector2:
@@ -82,7 +102,7 @@ func _init(mit_pfaden := false) -> void:
 		var autobahn := k.begins_with("motorway")
 		for i in p.size() - 1:
 			var a := int(p[i]); var b := int(p[i + 1])
-			if a == b or k in ["service", "track"] and _durchs_haus(Geo.node_pos(a), Geo.node_pos(b)): continue
+			if a == b or k in ["service", "track"] and _durchs_haus(Geo.node_pos(a), Geo.node_pos(b)) or _verbaut(a, b): continue
 			_kante[(a << 24) | b] = ri; _kante[(b << 24) | a] = ri
 			if o == 0:
 				_a_j.connect_points(a, b, true)
@@ -97,6 +117,18 @@ func _init(mit_pfaden := false) -> void:
 				for q: Array in [[a, b], [b, a]]:
 					if not _grad.has(q[0]): _grad[q[0]] = PackedInt64Array()
 					if not q[1] in _grad[q[0]]: _grad[q[0]].append(q[1])
+	for n: AStar2D in [_a_j, _a_s]: _inseln(n)
+
+## Ecken, zu denen kein Weg fuehrt (hinter einem verbauten Stueck, abgeschnittene Karte), sind kein Ziel: Die Streife faehrt so nah heran, wie es geht
+func _inseln(n: AStar2D) -> void:
+	if n.get_point_count() == 0: return
+	var st := PackedInt64Array([n.get_closest_point(Vector2(15, 975))]); var da := {st[0]: true}
+	while st.size():
+		var x := st[-1]; st.resize(st.size() - 1)
+		for y in n.get_point_connections(x):
+			if not da.has(y): da[y] = true; st.append(y)
+	for x in n.get_point_ids():
+		if not da.has(x): n.set_point_disabled(x)
 
 ## Hier kommt keiner durch (Mauer, Poller, Haus): fuer den Rest des Spiels aus dem Netz nehmen
 var _zu_n := {}
@@ -168,16 +200,16 @@ func rand(q: Vector2) -> float:
 	for i in range(0, l.size(), 6):
 		var a := Vector2(l[i], l[i + 1]); var d := Vector2(l[i + 2], l[i + 3]); var c := a + d * clampf((q - a).dot(d) * l[i + 4], 0.0, 1.0); var x := c.distance_to(q) - l[i + 5]
 		if x < best: best = x; hin = c
-	if best > 0.0 and best < 3.0 and boden and _ecke(q):
+	if best > 0.0 and best < 2.0 and boden and _ecke(q):
 		var innen := q + (hin - q).normalized() * (best + 0.3)
-		if boden.surface(q.x, q.y) in ["asphalt", "cobble"] and boden.ground_y(q.x, q.y) - boden.ground_y(innen.x, innen.y) < 0.06 + best * 0.08: return 0.0
+		if boden.surface(q.x, q.y) in ["asphalt", "cobble"] and boden.ground_y(q.x, q.y) - boden.ground_y(innen.x, innen.y) < 0.05 + best * 0.06: return 0.0
 	return best
 var _ecken := {}
 func _ecke(q: Vector2) -> bool:
 	if _ecken.is_empty():
 		for k: int in _grad: if (_grad[k] as PackedInt64Array).size() > 2: var p := Geo.node_pos(k); (_ecken.get_or_add(Vector2i((p / 16.0).floor()), []) as Array).append(p)
 	var c := Vector2i((q / 16.0).floor())
-	for y in range(-1, 2): for x in range(-1, 2): for p: Vector2 in _ecken.get(c + Vector2i(x, y), []): if p.distance_squared_to(q) < 144.0: return true
+	for y in range(-1, 2): for x in range(-1, 2): for p: Vector2 in _ecken.get(c + Vector2i(x, y), []): if p.distance_squared_to(q) < 100.0: return true
 	return false
 
 ## Zu schmal zum Wenden?

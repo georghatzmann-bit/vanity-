@@ -24,6 +24,7 @@ func setup(bike_id: String, _cfg: Dictionary, hupe := "stock") -> void:
 	if alt != horn and _p.has(alt): _p[alt].queue_free(); _p.erase(alt); _v.erase(alt)
 
 ## weich ein- und ausblenden; startet und stoppt den Player nach Bedarf
+static var _kratzt := ""; static var _setzt_auf := ""      ## Aufnahmen fuer den Scrape, solange es sie noch nicht gibt die alten
 func lv(n: String, target: float, pitch: float, dt: float, up := 14.0, down := 9.0, pos := Vector3(0, .1, .3)) -> void:
 	var v: float = _v.get(n, 0.0)
 	if v < .002 and target < .002:
@@ -63,11 +64,12 @@ func update_state(st: RefCounted, dt: float, dist: float, own: bool) -> void:
 	var kk: float = st.clutch_kick
 	if kk > _kick + .08 and on_r and st.surface_r in HARD: Sfx.go("reifen_chirp", st.pos_r if own else global_position, lerpf(-15.0, 0.0, sqrt(kk)) - (0.0 if own else 6.0), lerpf(1.12, .94, kk))
 	_kick = kk
-	# --- Steiler Wheelie: Kotfluegel und Halter setzen auf (gleiche Schwelle wie die Funken in bike_fx.gd). Tiefe Kurve: Raste kratzt
-	var steil := clampf((float(st.pitch) - .96) * 9.0, 0.0, 1.0) if st.wheelie and on_r and not st.crashed else 0.0; var hs := steil * clampf(spd / 7.0, 0.0, 1.0)
-	if steil > .15 and _schleif <= 0.0: Sfx.go("heck_aufsetzen", st.pos_r if own else global_position, -5.0 + 5.0 * clampf(spd / 10.0, 0.0, 1.0), 1.0); _schleif = .7
+	# --- Steiler Wheelie: Kotfluegel und Halter setzen auf (gleicher Wert wie bei den Funken in bike_fx.gd). Tiefe Kurve: Raste kratzt
+	if _kratzt == "": _kratzt = "scrape" if not Sfx.streams("scrape").is_empty() else "heck_schleift"; _setzt_auf = "scrape_an" if not Sfx.streams("scrape_an").is_empty() else "heck_aufsetzen"
+	var steil: float = st.scrape if on_r and not st.crashed else 0.0; var hs := steil * clampf(spd / 7.0, 0.0, 1.0)      # Scrape: bike.gd _kratzen()
+	if steil > .15 and _schleif <= 0.0: Sfx.go(_setzt_auf, st.pos_r if own else global_position, -5.0 + 5.0 * clampf(spd / 10.0, 0.0, 1.0), 1.0); _schleif = .7
 	_schleif = maxf(.25, _schleif - dt) if steil > .05 else maxf(0.0, _schleif - dt)
-	lv("heck_schleift", hs if st.surface_r in HARD else hs * .35, .84 + clampf(spd * .012, 0.0, .3), dt, 30.0, 14.0, Vector3(0, .1, 1.0))
+	lv(_kratzt, hs if st.surface_r in HARD else hs * .35, .84 + clampf(spd * .012, 0.0, .3), dt, 30.0, 14.0, Vector3(0, .1, 1.0))
 	var ra := clampf((absf(st.lean) - .79) * 7.0, 0.0, 1.0) * clampf(spd / 9.0, 0.0, 1.0) if not st.crashed and on_r else 0.0; _raste = lerpf(_raste, ra, 1.0 - exp(-dt * 20.0))
 	lv("raste_schleift", maxf(_raste, schleift) if st.surface_r in HARD else 0.0, .9 + clampf(spd * .01, 0.0, .3), dt, 30.0, 14.0, Vector3(signf(st.lean) * .3, .1, .05))
 	# --- Motor aus und langsam: geschoben oder ausgerollt

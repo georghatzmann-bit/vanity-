@@ -42,7 +42,7 @@ func plan(fall: String, t: float, oben: float, leer: float) -> Array:
 func fahren(bike: String, fall: String, dauer: float, oben: float, leer: float, teile := {}, bild := Callable()) -> Dictionary:
 	var b := Fake.new(); var st := BState.new(); b.st = st; root.add_child(b); game.player = b; var ea: Node3D; var direkt: bool = bike == "ninja" and (teile.has("topf") or not game.catalog.bikes.has("ninja")); var schuss := [0]
 	if direkt: ea = Ninja.new(); b.add_child(ea); ea.setup(teile.has("topf"))
-	else: ea = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(ea); var cfg: Dictionary = game.stock_config(bike); cfg.parts.merge(teile, true); ea.setup(bike, cfg)
+	else: ea = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(ea); var cfg: Dictionary = game.start_config(bike) if bike == "ninja" else game.stock_config(bike); cfg.parts.merge(teile, true); ea.setup(bike, cfg)          # seit sie im Katalog steht: so, wie man sie bekommt, also ohne Topf
 	if fall != "probe": ea.set_meta("sofort", true); b.set_meta("sofort", true)
 	ea.backfire.connect(func(_x: float) -> void: schuss[0] += 1); var w := 0; b.remote = a.has("fremd"); cam.position = Vector3(0, 1.7, float(a.get("abstand", 4.2))); cam.look_at(Vector3(0, .8, 0))
 	while w < 900 and not (Ninja.bereit(teile.has("topf")) if bike == "ninja" else ea._will.is_empty() or (ea.bereit(ea._will[0]) and ea.bereit(ea._will[1]))): w += 1; await process_frame

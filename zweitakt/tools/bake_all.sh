@@ -63,7 +63,8 @@ schritt moped_teile     mopeds      modell "10 s"   "teile.glb: Anbauteile fuer 
 # ---- 10 Klang
 schritt klang_motor     klang       modell "20 min" "Motorklang je Auspuff und Drehzahl"                                                           "python3 tools/synth_audio.py motor zusatz"
 schritt klang_sfx       klang       modell "1 min"  "Geraeusche"                                                                                   "python3 tools/synth_audio.py sfx"
-schritt klang_musik     klang       modell "10 min" "Musik, braucht bis 3 GB"                                                                      "python3 tools/synth_audio.py musik"
+schritt klang_musik     klang       modell "10 min" "Musik: echte Stuecke laden, schneiden, angleichen (braucht Internet)"                         'python3 tools/klang_musik.py "$(mktemp -d)"'
+schritt klang_ui        klang       modell "10 s"   "Menue-Geraeusche aus echten Aufnahmen"                                                        "python3 tools/klang_ui.py"
 # ---- 11 Zum Schluss
 schritt import          schluss     baked  "5 min"  "Neue Dateien in Godot importieren"                                                            "tools/import.sh"
 schritt klang_pruefen   schluss     modell "1 min"  "Klaenge nach dem Import pruefen"                                                              "python3 tools/synth_audio.py pruefen"

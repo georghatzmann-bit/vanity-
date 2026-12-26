@@ -49,7 +49,7 @@ func bild(rig: Node, dt: float) -> bool:
 	_hand -= dt; if _taste >= 0.0: _taste += dt; if not Input.is_action_pressed("kamera"): _taste = -1.0
 	var p: Vector3 = f.gang.ort if f.gang.r != null and f.zustand != f.Z.GESTUERZT else f.get_global_transform_interpolated().origin; var v := float(f.st.speed)
 	if _neu or _ziel.distance_to(p) > 5.0: _ziel = p; _ab = ABST; _ueb = 0.0; _yaw = f.gier if _neu else _yaw; _nick = .12; _kopf = f.kopf(); _neu = false; _zv = Vector3.ZERO; _dw = 0.0
-	if _hand < 0.0 and v > .6 and not ich: var d := wrapf(float(f.gier) - _yaw, -PI, PI); _dw = lerpf(_dw, d * (.55 + .16 * v) if absf(d) < 2.5 else 0.0, 1.0 - exp(-dt * 3.5)); _yaw = wrapf(_yaw + _dw * dt, -PI, PI); _nick = lerpf(_nick, .13, 1.0 - exp(-dt * .5))
+	if _hand < 0.0 and v > .6 and not ich: var d := wrapf(float(f.gier) - _yaw, -PI, PI); _dw = lerpf(_dw, clampf(d * (.55 + .16 * v), -1.5, 1.5) if absf(d) < 2.5 else 0.0, 1.0 - exp(-dt * 3.5)); _yaw = wrapf(_yaw + _dw * dt, -PI, PI); _nick = lerpf(_nick, .13, 1.0 - exp(-dt * .5))
 	else: _dw = lerpf(_dw, 0.0, 1.0 - exp(-dt * 6.0))
 	var liegt: bool = f.zustand == f.Z.GESTUERZT; var k: Vector3 = f.kopf(); _kopf = k if _kopf.distance_to(k) > 1.5 else Vector3(lerpf(_kopf.x, k.x, 1.0 - exp(-dt * 16.0)), lerpf(_kopf.y, k.y, 1.0 - exp(-dt * (8.0 if absf(_kopf.y - k.y) < .07 else 16.0))), lerpf(_kopf.z, k.z, 1.0 - exp(-dt * 16.0))); var grund: float = clampf(rig._weit(ich), 50.0, 95.0)
 	if ich and not liegt:

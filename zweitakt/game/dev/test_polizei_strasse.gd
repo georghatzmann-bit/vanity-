@@ -87,7 +87,7 @@ func beruehrt(w: Node3D) -> String:
 	var ho := Vector2(-w.global_transform.basis.z.x, -w.global_transform.basis.z.z).normalized(); var m: Vector2 = w.mitte() + ho * (w.BUG - w.HECK - w.RADSTAND) * 0.5; var l: float = (w.BUG + w.HECK) * 0.5; var b: float = w.HALB; var krad: bool = w.krad
 	if Kram.blech(m, ho, l - 0.04, b - 0.04): return "zaun"
 	(kasten.shape as BoxShape3D).size = Vector3(b * 2.0 - 0.12, .8, l * 2.0 - 0.12); kasten.transform = Transform3D(Basis(w.global_transform.basis.x.normalized(), w.global_transform.basis.y.normalized(), w.global_transform.basis.z.normalized()), Vector3(m.x, w._hub + 1.0, m.y)); kasten.exclude = [w.get_rid()]
-	var tr: Array = root.get_world_3d().direct_space_state.intersect_shape(kasten, 1); if not tr.is_empty(): return "haus"
+	var tr: Array = root.get_world_3d().direct_space_state.intersect_shape(kasten, 1); if not tr.is_empty(): return "haus (%s)" % tr[0].collider.name
 	var k0 := Vector2i((m / 16.0).floor())
 	for y in range(-1, 2): for x in range(-1, 2): for i: int in st_z.get(k0 + Vector2i(x, y), []):
 		var e := Vector2(staemme[i * 4], staemme[i * 4 + 2]) - m; var r := staemme[i * 4 + 3]; if absf(e.dot(ho)) < l + r and absf(e.cross(ho)) < b + r: return "baum"
@@ -99,13 +99,17 @@ func beruehrt(w: Node3D) -> String:
 	return ""
 
 ## 5-mal je Sekunde fuer jeden sichtbaren Wagen
-var _war := {}
+var _war := {}; var _letzte := {}; var _arg := {}
 func miss(dt: float) -> void:
 	for w: Node3D in pol.wagen:
 		if w.fern: _war.erase(w.nr); continue
 		z.zeit += dt; var m: Vector2 = w.mitte(); var r := Vector2(-w.h.y, w.h.x); var schlimm := -9.0
 		for v: float in [-0.5, 0.5]: for s: float in [-1.0, 1.0]: schlimm = maxf(schlimm, rand(m + w.h * w.RADSTAND * v + r * w.SPUR * s))
 		if absf(w.v) > 0.3: z.fahrt += dt
+		if a.has("spur"):                                         # letzte 3 s vor einem Fehler zeigen
+			var sp: Array = _letzte.get_or_add(w.nr, []); sp.append("%s v %.1f h %s wend %d rueck %.1f neben %.2f s %.0f/%d linie %.2f id %d %s %s" % [w.mitte().snapped(Vector2(.1, .1)), w.v, w.h.snapped(Vector2(.01, .01)), w.wendet, w.rueck, schlimm, w.s, w.linie.n() if w.linie else 0, w.mitte().distance_to(w.linie.punkt(w.s)) if w.linie else 0.0, (w.linie.get_instance_id() % 10000) if w.linie else 0, _art(w), w.get_meta("rolle", "")]); if sp.size() > 16: sp.pop_front()
+			var arg := schlimm > 0.25 or beruehrt(w) != ""; if arg and not _arg.get(w.nr, false): print("   SPUR ", w.nr, "\n      ", "\n      ".join(PackedStringArray(sp)))
+			_arg[w.nr] = arg
 		if schlimm > 0.12:
 			z.neben += dt; z.max = maxf(z.max, schlimm); if schlimm > 0.6: z.weit += dt
 			_wo("neben %s" % ("krad" if w.krad else "fahrt" if absf(w.v) > 0.3 else "steht"), w, schlimm)
@@ -113,7 +117,7 @@ func miss(dt: float) -> void:
 			z.blech += dt; if _war.get(w.nr, "") != b: z.stoss += 1; _wo("STOSS " + b, w, schlimm)
 		_war[w.nr] = b
 func _wo(was: String, w: Node3D, d: float) -> void:
-	var q: Vector2 = (w.mitte() / 5.0).round() * 5.0; var k := "%s %s" % [was, q]; if not orte.has(k): orte[k] = [0, 0.0, "auftrag %s rolle %s v %.1f wendet %d rueck %.1f vers %.2f quer %s halt %.0f steht %s weg %s" % [w.get_meta("auftrag"), w.get_meta("rolle", ""), w.v, w.wendet, w.rueck, w.versatz, str(not w.quer.is_empty()), w._halt_s, str(w.steht_quer), _art(w)]]
+	var q: Vector2 = (w.mitte() / 5.0).round() * 5.0; var k := "%s %s" % [was, q]; if not orte.has(k): orte[k] = [0, 0.0, "auftrag %s rolle %s v %.1f wendet %d rueck %.1f vers %.2f quer %s halt %.0f steht %s weg %s · drin %s y %.2f nick %.3f schwimm %.2f ring %.2f" % [w.get_meta("auftrag"), w.get_meta("rolle", ""), w.v, w.wendet, w.rueck, w.versatz, str(not w.quer.is_empty()), w._halt_s, str(w.steht_quer), _art(w), str(w._drin(w.p, w.h, w.schwimm)), w.y - w._hub, w._nick, w.schwimm, w._ring]]
 	orte[k][0] += 1; orte[k][1] = maxf(orte[k][1], d)
 func _art(w: Node3D) -> String:
 	if w.linie == null or w.linie.n() < 2: return "-"
@@ -144,6 +148,9 @@ func _stelle(i: int) -> Vector2:
 
 func _messe(art: String) -> void:
 	z = {zeit = 0.0, fahrt = 0.0, neben = 0.0, weit = 0.0, max = 0.0, stoss = 0, blech = 0.0}; orte = {}; var minuten := float(a.get("minuten", 4.0)); var t0 := Time.get_ticks_msec()
+	if pol.get("dienst"):                                          # alles ausser "uhr": zwei Wagen dauernd auf Streife, sonst waere meist keiner da
+		if art == "uhr" and not pol.dienst.an: pol.dienst.start()
+		if art != "uhr" and pol.dienst.an: pol.dienst.dauernd()
 	if art == "uhr": await _uhr(minuten); return
 	var teil := 0; var rest := minuten * 60.0
 	while rest > 0.0: var d := minf(rest, 60.0); await call("_f_" + ("jagd" if art in ["jagd", "feld", "hof", "fuss", "suche"] else art), art, _stelle(teil), d); rest -= d; teil += 1

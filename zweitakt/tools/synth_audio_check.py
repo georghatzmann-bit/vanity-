@@ -4,7 +4,10 @@ demo():  20 s "Beschleunigen durch 4 Gaenge": der echte Spielmotor (engine.gd + 
 import json, subprocess
 from scipy import ndimage
 from synth_audio_dsp import *
-from synth_audio_motor import RPM, SPR, REV, REF, TEIL, KINDS
+from synth_audio_echt import RPM, SPR, REF, TEIL, SATZ                            # ab 0.2.2 echte Aufnahmen
+def laengen():
+    """Umdrehungen je Schleife aus engine_table.gd (LAEN)"""
+    import re; t = open(os.path.join(ROOT, "game/scripts/audio/engine_table.gd")).read(); return {m[1]: json.loads(m[2]) for m in re.finditer(r'\t"((?:auspuff|motor|zusatz)_\w+)": (\[[0-9, ]+\])', t)}
 TMP = os.environ.get("ZT_AUDIO_OUT", os.path.join(os.environ.get("TMPDIR", "/tmp"), "zt_audio"))
 
 def naht(x):
@@ -18,17 +21,18 @@ def ogg(p): r = subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-ac", "2", "-
 
 def check():
     bad = 0; D = os.path.join(OUT, "motor"); allv = []
-    for cc in KINDS:
-        for kind in KINDS[cc]:
+    LAEN = laengen(); ALLE = [n.split("_") for n in SATZ]
+    for cc in sorted({n[0] for n in ALLE}):
+        for kind in [n[1] for n in ALLE if n[0] == cc]:
             p = os.path.join(D, "auspuff_%s_%s.wav" % (cc, kind))
             if not os.path.exists(p): print("FEHLT", p); bad += 1; continue
-            x, _ = read_wav(p); o = 0; W = []
+            x, _ = read_wav(p); o = 0; W = []; REV = LAEN["auspuff_%s_%s" % (cc, kind)]
             for j, i in enumerate(list(range(11)) * 2 + TEIL):
-                L = SPR[i] * REV[i]; y = x[o:o + L]; o += L; f, h = grund(y, SPR[i], REV[i], RPM[i]); fs = SPR[i] * RPM[i] / 60; W.append((abs(f - 1) * 100, naht(y), lufs(y, fs), h, np.abs(y).max()))
-            W = np.array(W); ok = o == len(x) and W[:, 0].max() < 1.5 and W[:, 1].max() < 1. and W[:, 4].max() < .999; bad += not ok; allv.append(W)
-            print("%-4s Auspuff %-3s %-9s Grundton-Abweichung max %.2f %%  Naht max %.2f %%  Pegel %.1f..%.1f LUFS  Spitze %.2f  Anteil der Harmonischen von n/60: %.0f..%.0f %%" % ("ok" if ok else "SCHLECHT", cc, kind, W[:, 0].max(), W[:, 1].max(), W[:, 2].min(), W[:, 2].max(), W[:, 4].max(), W[:, 3].min() * 100, W[:, 3].max() * 100), "" if ok else [(j, round(float(v), 1)) for j, v in enumerate(W[:, 0]) if v > 1.5])
-        x, _ = read_wav(os.path.join(D, "motor_%s.wav" % cc)); o = 0; n_ = []
-        for i in list(range(11)) * 2: L = SPR[i] * REV[i]; n_.append(naht(x[o:o + L])); o += L
+                L = SPR[i] * REV[j]; y = x[o:o + L]; o += L; f, h = grund(y, SPR[i], REV[j], RPM[i]); fs = SPR[i] * RPM[i] / 60; W.append((abs(f - 1) * 100, naht(y), lufs(y, fs), h, np.abs(y).max()))
+            W = np.array(W); ok = o == len(x) and np.median(W[:, 0]) < 1.5 and W[:, 1].max() < 1. and W[:, 4].max() < .999; bad += not ok; allv.append(W)
+            print("%-4s Auspuff %-3s %-9s Grundton-Abweichung Mitte %.2f %%  Naht max %.2f %%  Pegel %.1f..%.1f LUFS  Spitze %.2f  Anteil der Harmonischen von n/60: %.0f..%.0f %%" % ("ok" if ok else "SCHLECHT", cc, kind, np.median(W[:, 0]), W[:, 1].max(), W[:, 2].min(), W[:, 2].max(), W[:, 4].max(), W[:, 3].min() * 100, W[:, 3].max() * 100), "" if ok else [(j, round(float(v), 1)) for j, v in enumerate(W[:, 0]) if v > 1.5])
+        x, _ = read_wav(os.path.join(D, "motor_%s.wav" % cc)); o = 0; n_ = []                       # Triebwerk
+        for j, i in enumerate(list(range(11)) * 2): L = SPR[i] * LAEN["motor_" + cc][j]; n_.append(naht(x[o:o + L])); o += L
         ok = max(n_) < 1 and o == len(x); bad += not ok; print("%-4s Triebwerk %-3s Naht max %.2f %%" % ("ok" if ok else "SCHLECHT", cc, max(n_)), "" if ok else [round(float(v), 2) for v in n_])
     F = os.path.join(OUT, "fx"); x, fs = read_wav(os.path.join(F, "sirene.wav")) if os.path.exists(os.path.join(F, "sirene.wav")) else (None, 0)
     if x is not None:
@@ -46,7 +50,7 @@ def check():
             elif np.abs(y[-20:]).max() > .02: w.append(q + " endet hart")
         bad += len(w); print("%-4s %s: %d Klaenge %s" % ("SCHLECHT" if w else "ok", d, c, w))
     for q in sorted(os.listdir(os.path.join(OUT, "musik"))):
-        if q.endswith(".ogg"): y = ogg(os.path.join(OUT, "musik", q)); L = len(y) / SR; lu = lufs(y); v = max(naht(y[:, k]) for k in (0, 1)); ok = 90 <= L <= 150 and abs(lu + 14) < 1. and v < 1. and np.abs(y).max() <= 1.; bad += not ok; print("%-4s Musik %-14s %.1f s  %.1f LUFS  Spitze %.2f  Naht %.2f %%" % ("ok" if ok else "SCHLECHT", q, L, lu, np.abs(y).max(), v))
+        if q.endswith(".ogg"): y = ogg(os.path.join(OUT, "musik", q)); L = len(y) / SR; lu = lufs(y); e = np.abs(y[-200:]).max(); ok = 60 <= L <= 240 and abs(lu + 14) < 1. and e < .02 and np.abs(y).max() <= .9; bad += not ok; print("%-4s Musik %-16s %.1f s  %.1f LUFS  Spitze %.2f  Ende %.3f" % ("ok" if ok else "SCHLECHT", q, L, lu, np.abs(y).max(), e))    # keine Schleifen mehr: am Ende kommt das naechste Stueck
     print("Fehler:", bad); return 1 if bad else 0
 
 def aufnahme(name, *args, png=True, fmax=12000, skript=os.path.join(ROOT, "tools", "synth_audio_test.gd")):

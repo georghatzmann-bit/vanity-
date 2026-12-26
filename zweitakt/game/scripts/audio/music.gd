@@ -25,6 +25,7 @@ var intensity := 0.0
 var _p: Array[AudioStreamPlayer] = []; var _a := 0; var _fade := [0.0, 0.0]; var _want := [0.0, 0.0]; var _fspeed := 1.2
 var _manual := -1.0; var _duck := 0.0; var _duck_t := 0.0; var _duck_db := 0.0; var _bus := -1; var _cut := 20500.0; var _played := 0.0; var _crash_t := 0.0; var _garage := false
 var _dran := {}; var _stelle := {}; var _stufe := 0; var _jagd_t := 0.0      ## Liste -> Nummer des Stuecks; Stueck -> Sekunde, an der es unterbrochen wurde; Fahndungsstufe
+var _laedt := ""; var _ab := 0.0                                           ## Datei, die gerade im Hintergrund geladen wird (sonst ruckelt es beim Fahren); Sekunde, an der sie anfaengt
 var _klar := 0; var _schild: CanvasLayer; var _schild_t := 0.0                ## Hoerprobe bis (ms); kleine Anzeige "Musik aus"
 
 func _ready() -> void:
@@ -109,13 +110,17 @@ func _update_track(fast := false) -> void:
 	var k := str(l[0]); if not _dran.has(k): _dran[k] = randi() % l.size()                                         # nicht jedes Mal dasselbe Stueck zuerst
 	if weiter: _dran[k] = l.find(current) + 1; _stelle.erase(current)
 	elif current in JAGD: _dran[str(JAGD[0])] = JAGD.find(current) + 1                                              # die naechste Verfolgung faengt mit dem anderen Stueck an
+	elif _laedt != "": _stelle[current] = _ab
 	elif _p[_a].playing and TRACKS.has(current) and _rest() > 20.0: _stelle[current] = _p[_a].get_playback_position()        # unterbrochen: spaeter hier weiter
-	var t := str(l[int(_dran[k]) % l.size()]); current = t; _played = 0.0; _fspeed = 2.5 if fast or t in JAGD else .8; _want[_a] = 0.0
+	_laedt = ""; var t := str(l[int(_dran[k]) % l.size()]); current = t; _played = 0.0; _fspeed = 2.5 if fast or t in JAGD else .8; _want[_a] = 0.0
 	if t == "-": return
 	_a = 1 - _a; var f := "res://assets/audio/musik/%s.ogg" % TRACKS[t].file; var p := _p[_a]
-	if not ResourceLoader.exists(f): p.stop(); p.stream = null; return
-	var s := load(f); if s is AudioStreamOggVorbis: s.loop = false
-	p.stream = s; p.volume_db = -66.0; p.play(float(_stelle.get(t, 0.0))); _stelle.erase(t); _want[_a] = 1.0; _fade[_a] = 0.0
+	p.stop(); p.stream = null; if not ResourceLoader.exists(f): return
+	_laedt = f; _ab = float(_stelle.get(t, 0.0)); _stelle.erase(t); _want[_a] = 1.0; _fade[_a] = 0.0; ResourceLoader.load_threaded_request(f)
+## Das Stueck ist geladen: losspielen
+func _anspielen() -> void:
+	var s := ResourceLoader.load_threaded_get(_laedt) as AudioStreamOggVorbis; _laedt = ""; if s == null: return
+	s.loop = false; var p := _p[_a]; p.stream = s; p.volume_db = -66.0; p.play(_ab)
 
 func _process(dt: float) -> void:
 	var ts := maxf(Engine.time_scale, .05); dt = minf(dt / ts, .1)
@@ -123,9 +128,10 @@ func _process(dt: float) -> void:
 	elif Game.in_menu and mode != "aus": mode = "menue"; _garage = false
 	if Game.in_menu: _stufe = 0; _jagd_t = 0.0
 	else: _jagd_t = JAGD_NACH if _stufe >= 2 else maxf(_jagd_t - dt, 0.0)
+	if _laedt != "" and ResourceLoader.load_threaded_get_status(_laedt) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: _anspielen()
 	_update_track(); _played += dt; _schild_lauf(dt); var klar := Time.get_ticks_msec() < _klar
 	for i in 2:
-		_fade[i] = move_toward(_fade[i], _want[i], dt * _fspeed)
+		if i != _a or _laedt == "": _fade[i] = move_toward(_fade[i], _want[i], dt * _fspeed)
 		if _p[i].playing:
 			if _fade[i] <= .001 and _want[i] == 0.0: _p[i].stop()
 			else: Sfx.pegel(_p[i], linear_to_db(maxf(sin(_fade[i] * PI * .5), .0005)))

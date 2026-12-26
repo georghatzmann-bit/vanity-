@@ -117,3 +117,73 @@ func t_tempo() -> void:
 				if b.st.wheelie: z.bis = v; z.p = maxf(z.p, deg(b.st.pitch))
 				z.v = maxf(z.v, v); return b.st.crashed)
 			print("   %s %s %s: 0-50 %.2f s, 0-80 %.2f s, Spitze %.1f km/h, Vorderrad bis %.0f°, oben bis %.0f km/h%s" % [x[0], x[1], st, z.a, z.b, z.v, z.p, z.bis, " STURZ" if b.st.crashed else ""])
+
+## SCRAPE und STOPPIE mit nachgemachtem Tastatur-Fahrer (reagiert nach tau s auf den Winkel, den er sieht). --only=scrape [--moped=eride] [--bau=serie] [--zeig] [--n=10] [--tau=250] [--stoss] · --only=stoppie [--v=50] [--halten]
+class Kratzer extends Mensch:                      # hoch, W antippen bis das Heck kratzt, dort mit kurzen Tippern Tempo halten, nach dauer S antippen und als Wheelie weiter
+	var soll := 3.0; var sc := 0.0; var phase := 0; var ph_t := 0.0; var hs := []
+	func fahr(t: float, x: float, kratzt: bool, hz: float) -> Dictionary:
+		hs.append(kratzt); var k := kratzt if hs.size() < int(tau * hz) + 1 else bool(hs[hs.size() - 1 - int(tau * hz)]); if kratzt: sc += 1.0 / hz
+		ph_t += 1.0 / hz
+		match phase:
+			0:
+				if k: phase = 1; ph_t = 0.0
+				if x < -4.0: return tasten(t, x, hz)
+				return {gas = 1.0 if fmod(t, 0.35) < 0.14 else 0.0, bremse = 0.0}
+			1:
+				if sc >= soll: phase = 2; ph_t = 0.0
+				return {gas = 1.0 if fmod(t, 0.42) < 0.20 else 0.0, bremse = 0.0}
+			2:
+				if ph_t < 0.18: return {gas = 0.0, bremse = 1.0}
+				if ph_t > 0.35 + tau: phase = 3
+				return {gas = 0.0, bremse = 0.0}
+		return tasten(t, x, hz)
+func _umbau(bk: String) -> Array:
+	for l: Array in leiter(bk): if str(l[0]).begins_with(args.get("bau", "serie" if bk == "eride" else "voll")): return l[1]
+	return []
+func ein_scrape(tau: float, samen: int, zeig := false, voll := false) -> Dictionary:
+	launch((12.0 + samen % 3 * 4.0) / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
+	var m := Kratzer.new(tau, samen); var r := {sc = 0.0, block = 0.0, sturz = "", wieder = false, runter = false, max = 0.0, v = 0.0, t = 0.0}; var h := 0.12 if b.antippen else 0.6; var i := [0, 0.0]
+	r.t = await sim(14.0, func(t: float):
+		var x := -deg(b.pitch_bal) if b._front_t > 0.05 else -30.0; var d := {gas = 0.0 if b.antippen and t < h else 1.0, kupplung = 1.0 if t < h else 0.0}
+		if t > h and not voll and b._front_t > 0.08: d.merge(m.fahr(t, x, b.scrape, HZ), true)
+		if m.phase == 3 and t > 0.0 and b.st.wheelie and m.ph_t > 1.0: r.wieder = true
+		b.drive = d; r.max = maxf(r.max, deg(b.st.pitch)); if b.scrape: r.sc += 1.0 / HZ; r.block += 1.0 / HZ; r.v = kmh()
+		if zeig and i[0] % maxi(1, roundi(HZ * 0.05)) == 0: print("  %5.2f  %6.1f°  %6.1f°/s  x %6.1f  %5.1f km/h %s%s %s voll %.2f" % [t, deg(b.st.pitch), deg(b._w.dot(b._B.x)), x, kmh(), "W" if d.gas > 0.5 else ".", "S" if d.get("bremse", 0.0) > 0.5 else ".", "KRATZT" if b.scrape else "      ", b._sc_voll])
+		i[0] += 1; if b.st.crashed: r.sturz = b.crash.reason; return true
+		if m.phase == 3 and m.ph_t > 2.5: i[1] = 1.0
+		if i[1] > 0.0: b.drive = {gas = 0.0}; if not b.st.wheelie and b.wf.contact: r.runter = true; return true
+		return false)
+	return r
+func t_scrape() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride"]):
+		var tau := float(args.get("tau", "250")) * 0.001; var z := []; var gut := 0; var heil := 0; var n := int(args.get("n", "10"))
+		for i in n:
+			await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.4, func(_t): return false); if i == 0: print("   %s: Kipppunkt %.1f°, Heck setzt auf bei %.1f° (%s, %s)" % [bk, deg(b.heck._kipp), deg(b.heck.th), b.heck.teil, b.heck.p.snappedf(0.01)])
+			var r := await ein_scrape(tau, i + 1, args.has("zeig"), args.has("stoss")); gut += int(r.sc >= 2.0 and r.sturz == ""); heil += int(r.sturz == ""); z.append("%.1f%s%s" % [r.sc, "w" if r.wieder else "", ("x" + r.sturz.left(3)) if r.sturz != "" else ("r" if r.runter else "")]); if n < 3: print("   max %.0f°, %s" % [r.max, r])
+		print("   %s: >= 2 s gekratzt ohne Sturz %d/%d, heil %d/%d  [%s]" % [bk, gut, n, heil, n, " ".join(z)])
+## Der Fahrer sieht, wie hoch das Heck ist: S, bis es kurz vor dem Kipppunkt ist, loslassen, nachtippen, wenn es sinkt
+func ein_stoppie(v: float, tau: float, samen: int, zeig := false, halten := false) -> Dictionary:
+	b.motor.auto = true; launch(v / 3.6); b.drive = {gas = 0.3}; await sim(0.5, func(_t): return false)
+	var rg := RandomNumberGenerator.new(); rg.seed = samen; var h := []; var r := {t = 0.0, lang = 0.0, sturz = "", v0 = kmh(), v1 = 0.0, tief = 0.0, warn = 0.0, weg = 0.0}; var i := [0, true, rg.randf_range(-0.22, -0.08), 0.0]
+	await sim(9.0, func(t: float):
+		h.append(-b.sto_bal if b._sto else -1.0); var k := maxi(0, h.size() - 1 - roundi((tau + rg.randfn(0.0, tau * 0.15)) * HZ)); var x: float = h[k]
+		if x > i[2] + 0.08: i[1] = false
+		elif x < i[2] - 0.12: i[1] = true
+		var s: bool = halten or i[1]; if t > 5.0 and not halten: s = false
+		b.drive = {gas = 0.0, bremse = 1.0 if s else 0.0, kupplung = 1.0 if s else 0.0}; r.tief = minf(r.tief, deg(b.st.pitch)); if b.st.stoppie: r.t += 1.0 / HZ; r.weg += kmh() / 3.6 / HZ; r.v1 = kmh()
+		if b._sto and -b.sto_bal > 0.12: r.warn += 1.0 / HZ
+		if zeig and i[0] % maxi(1, roundi(HZ * 0.05)) == 0: print("  %5.2f  %6.1f°  %6.1f°/s  bis Kipp %6.1f°  %5.1f km/h %s" % [t, deg(b.st.pitch), deg(b._w.dot(b._B.x)), deg(b.sto_bal), kmh(), "S" if s else "."])
+		i[0] += 1; if b.st.crashed: r.sturz = b.crash.reason; return true
+		return t > 0.8 and not b._sto and b.wr.contact)
+	return r
+func t_stoppie() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "beta", "eride"]):
+		for v: float in (Array(str(args.v).split(",")).map(func(x): return float(x)) if args.has("v") else [45.0, 52.0, 60.0]):
+			var z := []; var gut := 0; var n := int(args.get("n", "4")); var letzt := {}
+			for i in n:
+				await bau(bk, [], float(args.get("hilfe", "0.6"))); letzt = await ein_stoppie(v, float(args.get("tau", "250")) * 0.001, i + 1, args.has("zeig"), args.has("halten")); gut += int(letzt.t >= 2.0 and letzt.sturz == ""); z.append("%.1f%s" % [letzt.t, "x" if letzt.sturz != "" else ""])
+			print("   %s %d km/h: >= 2 s %d/%d [%s]  zuletzt %.0f°, %.0f -> %.0f km/h, %.0f m, Vorwarnung %.2f s %s" % [bk, v, gut, n, " ".join(z), letzt.tief, letzt.v0, letzt.v1, letzt.weg, letzt.warn, letzt.sturz])
+## Wo setzt das Heck welches Mopeds auf? --only=heck
+func t_heck() -> void:
+	for bk: String in game.catalog.bikes:
+		await bau(bk, []); await sim(0.6, func(_t): return false); print("   %-9s Kipppunkt %.1f°, setzt auf bei %.1f° mit %s %s   streift vorher: %s" % [bk, deg(b.heck._kipp), deg(b.heck.th), b.heck.teil, b.heck.p.snappedf(0.01), " ".join(b.heck._hat.filter(func(h): return h[0] < b.heck.th - 0.02).map(func(h): return "%s %.0f°" % [h[2], deg(h[0])]))])

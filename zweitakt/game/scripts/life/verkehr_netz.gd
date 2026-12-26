@@ -331,6 +331,32 @@ func wand_beide(p: Vector2, re: Vector2) -> Vector2:
 			elif d < b and c.dot(re) < 0.0: b = d
 	return Vector2(sqrt(a), sqrt(b))
 
+## Zaeune, Lampen und Pfosten, die naeher als 1 m an einer Fahrlinie stehen (Gabionen Adlerweg, Lampen Uhuweg und Marktstrasse, Blumenkasten, Tonne). Die Spur weicht aus, bis z Meter Luft sind (Uhuweg nur 1,0: gegenueber steht eine Hauswand)
+const STOERER: Array[Vector3] = [Vector3(-795.65, 514.12, 1.3), Vector3(-795.75, 513.42, 1.3), Vector3(-795.89, 512.34, 1.3), Vector3(-796.02, 511.33, 1.3), Vector3(-796.13, 510.26, 1.3), Vector3(-796.32, 508.16, 1.3), Vector3(-796.48, 506.07, 1.3), Vector3(-591.31, 755.05, 1.0), Vector3(-60.77, 951.19, 1.3), Vector3(-62.54, 951.54, 1.3), Vector3(-787.98, 645.11, 1.3)]
+func _stoert(p: Vector2, re: Vector2) -> float:
+	var x := 0.0
+	for s in STOERER:
+		var d := Vector2(s.x, s.y) - p; var q := d.dot(re)
+		if absf(d.cross(re)) < 3.0 and absf(q) < s.z and absf(q - s.z * signf(q)) > absf(x): x = q - s.z * signf(q)
+	return x
+
+## Erst wenn alles andere verschoben ist: sonst schiebt die Gegenspur den Wagen wieder in den Zaun
+func _stoerer_weg(n: Netz, schub: Dictionary) -> void:
+	for s in STOERER:
+		var u := n.umkreis(Vector2(s.x, s.y), 5.0); var dran := {}
+		for i in range(0, u.size(), 2): dran[u[i]] = true
+		for t: int in dran:
+			if n._autobahn(t) or n._n[t] < 4: continue
+			var weg: PackedFloat32Array = schub.get(t, PackedFloat32Array()); weg.resize(n._n[t]); var bis := {}
+			for k in weg.size():
+				var r := (n.flach(t, k + 1) - n.flach(t, k - 1)).normalized(); var re := Vector2(-r.y, r.x); var x := _stoert(n.flach(t, k) + re * weg[k], re)
+				if x != 0.0: bis[k] = weg[k] + x
+			if bis.is_empty(): continue
+			for k: int in bis:
+				var li: bool = bis[k] < weg[k]
+				for j in range(1, weg.size() - 1): var g: float = absf(j - k) / n._st[t] * .12; weg[j] = minf(weg[j], bis[k] + g) if li else maxf(weg[j], bis[k] - g)
+			schub[t] = weg
+
 func _waende(n: Netz) -> void:
 	_laenge = n.l; _haeuser(); var schub := {}; var pruef: Array[int] = []
 	for t in n.spuren: if n.gut[t] and float(n.teile[t].w) < 4.3 and not n.teile[t].j: pruef.append(t)
@@ -339,8 +365,9 @@ func _waende(n: Netz) -> void:
 		var o := n._o[t] * 3; var m := n._n[t]; var weg := PackedFloat32Array(); weg.resize(m); var noetig := false
 		for k in m:
 			var p := n.flach(t, k)
+			var a := n.flach(t, k - 1); var b := n.flach(t, k + 1)
 			if not _haus.has(Vector2i((p / 16.0).floor())): continue
-			var a := n.flach(t, k - 1); var b := n.flach(t, k + 1); weg[k] = clampf(_seite(p, Vector2(-(b.y - a.y), b.x - a.x).normalized()), -2.6, 2.6); noetig = noetig or weg[k] != 0.0
+			weg[k] = clampf(_seite(p, Vector2(-(b.y - a.y), b.x - a.x).normalized()), -2.6, 2.6); noetig = noetig or weg[k] != 0.0
 		if t < n.spuren and n.gut[t] and not n.teile[t].j: noetig = _kurven(n, t, weg) or noetig
 		if noetig: schub[t] = weg
 	# Ist eine Spur wegen einer Wand zur Mitte gerueckt, macht die Gegenspur Platz (bis zu ihrer eigenen Wand)
@@ -370,8 +397,13 @@ func _waende(n: Netz) -> void:
 				for y: Array in [[x[0], x[1]], [c, not x[1]]]:
 					if not schub.has(y[0]): var q := PackedFloat32Array(); q.resize(n._n[y[0]]); schub[y[0]] = q
 					schub[y[0]][-1 if y[1] else 0] = g
+	_stoerer_weg(n, schub)
 	for t: int in schub:
-		var weg: PackedFloat32Array = schub[t]; var o := n._o[t] * 3; var neu := PackedVector2Array(); var hoch := 0.0
+		var weg: PackedFloat32Array = schub[t]
+		for _r in 5:                                                                               # Ecken im Versatz ausrunden, sonst wackelt die Nase an jeder davon
+			var v := weg[0]
+			for k in range(1, weg.size() - 1): var y := weg[k]; weg[k] = (v + y * 2.0 + weg[k + 1]) * .25; v = y
+		var o := n._o[t] * 3; var neu := PackedVector2Array(); var hoch := 0.0
 		for k in weg.size(): var a := n.flach(t, k - 1); var b := n.flach(t, k + 1); neu.append(n.flach(t, k) + Vector2(-(b.y - a.y), b.x - a.x).normalized() * weg[k]); hoch = maxf(hoch, absf(weg[k]))
 		for k in weg.size(): n._f[o + k * 3] = neu[k].x; n._f[o + k * 3 + 1] = neu[k].y
 		if hoch > .02: versetzt += 1
@@ -443,8 +475,13 @@ func scharf(t: int, s: float, weit: float) -> bool:
 	return false
 func haus_nah(p: Vector2) -> bool: return _haus.has(Vector2i((p / 16.0).floor()))
 ## Steht ein Haus so weit in der Strasse, dass auch nach dem Versetzen kein Auto vorbeikommt, faehrt dort kein Verkehr (samt Spuren, die dann ins Leere fuehren)
+## Hier steht eine Baustellen-Absperrung quer auf der Spur (Steinkauzweg): kein Durchgangsverkehr
+const ZU: Array[Vector2] = [Vector2(-810.4, 729.4)]
 func _sperren(n: Netz, schub: Dictionary) -> void:
 	var zu := false
+	for s in ZU:
+		var u := n.umkreis(s, 3.0)
+		for x in range(0, u.size(), 2): if u[x] < n.spuren and n.gut[u[x]]: n.gut[u[x]] = 0; gesperrt.append(u[x]); zu = true
 	for t: int in schub:
 		var i := t if t < n.spuren else n.von[t]
 		if not n.gut[i]: continue

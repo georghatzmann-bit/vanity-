@@ -13,7 +13,7 @@ func _los() -> void:
 	var b: RigidBody3D = load("res://scripts/bike/bike.gd").new(); w.add_child(b); g.player = b; b.setup(g.stock_config(str(a.get("bike", "s51")))); var cam := Camera3D.new(); cam.fov = 30.0; w.add_child(cam); cam.make_current()
 	var v := float(a.get("kmh", "30")) / 3.6; b.teleport(Vector3.ZERO, 0.0); b.drive = {gas = 0.0}; RenderingServer.render_loop_enabled = false; for i in 30: await physics_frame
 	b._dv += -b.global_basis.z * v; for wh in [b.wf, b.wr]: wh.w = v / wh.R
-	b.motor.gear = 2; b.motor.w = v / b.wr.R * b.motor.gears[2]
+	var ga := mini(2, b.motor.gears.size() - 1); b.motor.gear = ga; b.motor.w = v / b.wr.R * b.motor.gears[ga]
 	var bilder: Array[Image] = []; var halten := float(a.get("halten", "0.5")); var zeiten: Array = [-.1, .08, .2, .4, halten + .03, halten + .08, halten + .14, halten + .24, halten + .38, halten + .52, halten + .66, halten + .74, halten + .80, halten + .88, halten + 1.0, halten + 1.3]; zeiten.sort(); var t := -.4; var k := 0
 	while k < zeiten.size():
 		b.drive = {gas = clampf((v - b._v.length()) * .8, 0.0, 1.0), sprung = t > 0.0 and t < halten}; await physics_frame; t += 1.0 / Engine.physics_ticks_per_second
