@@ -17,6 +17,12 @@ class Hand extends "res://dev/fahrer_tastatur.gd":
 		if nun != _h: _h = nun; _hs = 0.0; if nun != 0: druecke += 1
 		d.lenk = float(_h); return d
 	var _h := 0; var _hs := 9.0; var druecke := 0
+## Der Fahrer von heute: haelt die Taste durch die Kurve (Regel steht in fahrer_tastatur.gd). Hand darueber ist die alte Regel vor der neuen Lenkung, nur noch mit --alte_hand zum Vergleichen
+class Neu extends "res://dev/fahrer_tastatur.gd":
+	var _h: int:
+		get: return _lenk
+	var druecke: int:
+		get: return anschlaege
 class Tasten extends Control:
 	var film; const F := preload("res://scripts/ui/stil.gd")
 	func _draw() -> void:
@@ -32,13 +38,24 @@ var _t0 := 0; var _nr := 0
 func _knips() -> void:
 	var im := root.get_texture().get_image(); im.save_jpg("%s/%05d.jpg" % [a.ziel, _nr], .93); _nr += 1
 	if _nr <= 5 or _nr % 25 == 0: print("Bild %d nach %.0f s, %s" % [_nr, (Time.get_ticks_msec() - _t0) * .001, im.get_size()])
+## Das Strassennetz hat Ecken, ein Mensch faehrt einen Bogen: --rund=6 mittelt die Linie zweimal ueber 6 m nach jeder Seite
+func _rund(q: PackedVector3Array, n: int) -> PackedVector3Array:
+	for mal in 2:
+		var neu := q.duplicate()
+		for i in range(1, q.size() - 1):
+			var w := mini(n, mini(i, q.size() - 1 - i)); var m := Vector3.ZERO
+			for j in range(i - w, i + w + 1): m += q[j]
+			neu[i] = m / float(2 * w + 1)
+		q = neu
+	return q
 func _initialize() -> void: _lauf.call_deferred()
 func _lauf() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	g = root.get_node("Game"); geo = root.get_node("Geo"); g.settings = g.default_settings(); g.settings.pannen = false; g.settings.verschleiss = "aus"; g.settings.stufe_auto = false; g.settings.preset = str(a.get("preset", "mittel")); g.settings.render_scale = float(a.get("skala", "1.0")); g.state = g.new_state(); g.state.hour = float(a.get("uhr", "15.5")); g.state.weather = "klar"
 	load("res://scripts/core/input_setup.gd").setup(); g.in_menu = false; var bild := a.has("bild"); root.disable_3d = true
 	netz = load("res://scripts/life/netz.gd").new(); netz.laden(); welt = load("res://scripts/world/world.gd").new(); root.add_child(welt); await welt.build(Array(str(a.get("teile", "ground,buildings,landmarks,props")).split(","))); netz.boden = welt.sys.ground; load("res://scripts/bike/strassenblick.gd").quelle = netz      # im Spiel kommt das Netz vom Verkehr
-	var li: PackedVector3Array = netz.linie(netz.route(Orte[a.strecke][0], Orte[a.strecke][1]), 2.0, 1.0); li = li.slice(int(float(a.get("ab", "0")))); var f := Hand.new(); f.tempo = float(a.get("tempo", "44")); f.kurvenlust = float(a.get("lust", "4.6")); f.linie(li)
+	var li: PackedVector3Array = netz.linie(netz.route(Orte[a.strecke][0], Orte[a.strecke][1]), 2.0, 1.0); li = li.slice(int(float(a.get("ab", "0")))); if a.has("rund"): li = _rund(li, int(float(a.rund)))
+	var f = Hand.new() if a.has("alte_hand") else Neu.new(); f.tempo = float(a.get("tempo", "44")); f.kurvenlust = float(a.get("lust", "4.6")); f.linie(li)
 	b = load("res://scripts/bike/bike.gd").new(); root.add_child(b); var c: Dictionary = g.stock_config(str(a.get("moped", "s51"))); b.setup(c); b.assist = float(g.settings.get("assist", .6)); b.motor.auto = true; g.player = b
 	var s0 := f.start(); var r := f.richtung(); var ck := Camera3D.new(); if not bild: root.add_child(ck); ck.current = true; ck.global_position = Vector3(s0.x, li[0].y + 6, s0.y)
 	else: kam = load("res://scripts/camera/camera_rig.gd").new(); root.add_child(kam); kam.follow(b)
@@ -50,6 +67,6 @@ func _lauf() -> void:
 		if bild and not auf and f.zeit >= von - .5: auf = true; root.disable_3d = false; print("auf"); (load("res://scripts/world/sky.gd") as GDScript).viewport_anwenden(root); root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; root.scaling_3d_scale = float(a.get("skala", "1.0")); RenderingServer.frame_post_draw.connect(_knips); _t0 = Time.get_ticks_msec(); print("BILD AB t=%.2f " % f.zeit); print("BILD AB takt %d" % Engine.get_frames_drawn()); set_meta("ab", Engine.get_frames_drawn())
 		f.druecken(f.tick(1.0 / 60.0, b)); if not bild: ck.global_position = b.global_position + Vector3(0, 5, 0)
 		await physics_frame; n += 1
-		if n % 60 == 0 and not bild: print("%4.0f s (%6.0f,%6.0f) %3.0f km/h Lage %4.0f  neben %5.2f  Taste %2d  gedrueckt %d %s" % [f.zeit, b.global_position.x, b.global_position.z, b._v.length() * 3.6, rad_to_deg(b.st.lean), f.werte[-1], f._h, f.druecke, "STURZ" if b.st.crashed else ""])
+		if n % int(a.get("zeile", "60")) == 0 and not bild: print("%4.0f s (%6.0f,%6.0f) %3.0f km/h Lage %4.0f  neben %5.2f  Taste %2d  gedrueckt %d %s" % [f.zeit, b.global_position.x, b.global_position.z, b._v.length() * 3.6, rad_to_deg(b.st.lean), f.werte[-1], f._h, f.druecke, "STURZ" if b.st.crashed else ""])
 		if b.st.crashed: ende_t += 1.0 / 60.0; if ende_t > 2.0: print("STURZ ", b.crash.reason); break
 	f.loslassen(); print("%s: %.0f m, %.0f s, Mittel %.2f m, hoechstens %.2f m bei %s, %.1f Lenk-Tasten je 100 m, Bilder %d" % [a.strecke, f.weg, f.zeit, f.mittel(), f.groesste, f.wo.round(), f.druecke / maxf(f.weg, 1) * 100.0, Engine.get_frames_drawn()]); quit()
