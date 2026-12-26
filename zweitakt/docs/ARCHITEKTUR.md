@@ -345,6 +345,8 @@ Grundsatz: Die Kamera ist ruhig und vorhersehbar. Sie wechselt nie von selbst di
 - Geld ist ganzzahlig, der Rest unter einem Euro steht in `state.tank_cent`; Kanister ohne Geld: `state.tank_schuld`, wird von den nächsten Einnahmen abgezogen.
 - Neues Moped: Eintrag in `sprit.json` mit gemessenem Stutzen, dann `dev/test_tanken.gd --teil=ablauf --moped=<id>` und Bilder mit `dev/tanken_studio.gd`.
 
+sprit.json je Moped: `lauf` (Abgleich der Reichweite, Standard 1), `stutzen.quer` (Grad, Richtung des Griffs vom Heck zum Fahrer, Standard -20; so bleibt das Handgelenk gerade), `stutzen.abstand` (so weit steht er weg). Bilder ansehen: `dev/tanken_studio.gd -- s51 <ordner>/ nah 1 leer`.
+
 ## RECHENZEIT (Stand 0.2, gilt für alles, was pro Bild oder pro Physikschritt läuft)
 - 60 Physikschritte je Sekunde (nicht mehr 120), höchstens 4 je Bild: Ist der Rechner zu langsam, läuft das Spiel kurz in Zeitlupe, statt zu hängen.
 - Nie „alle N Schritte“ zählen, sondern `dt` sammeln. Was weit weg ist, rechnet seltener (10–30 Hz) oder schläft. Im Hauptmenü ruht alles, was man nicht sieht.

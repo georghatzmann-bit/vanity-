@@ -54,6 +54,7 @@ func _trage() -> Transform3D:
 func _am_griff(x: Transform3D, roll: float) -> Transform3D: return x * _rel(roll)
 func _rel(roll: float) -> Transform3D:
 	var g := 1.0 if hand_p() == "r" else -1.0; var la := Vector3(g * cos(roll), -sin(roll), 0.0); var qu := Vector3.BACK; return Transform3D(Basis(la, qu, la.cross(qu)), ding.get("griff", Vector3(0, -.012, .012)))
+func _halt() -> float: return float(ding.get("halt", .62))          # so liegt die Hand beim Tragen am Griff
 ## Hand flach auf dem Deckel, um seine Achse gedreht
 func _am_deckel(o: Vector3, n: Vector3, dreh: float) -> Transform3D:
 	var g := 1.0 if _hand_d() == "r" else -1.0; var la := -_quer(); la = (la - n * la.dot(n)).normalized().rotated(n, dreh); var qu := g * la.cross(n); return Transform3D(Basis(la, qu, la.cross(qu)), o - la * .012 + n * .004)
@@ -66,7 +67,7 @@ func vor(dt: float) -> void:
 	if phase == P.AUS or not is_instance_valid(moped): return
 	t += dt; _zeit += dt; var g := {}; var hp := hand_p(); var hd := _hand_d(); var am := phase in [P.AUF, P.STECKT, P.TANKT, P.RAUS, P.ZU]; var o := stutzen(); var hoch: float = o.y - float(gang.ort.y)
 	var bs := clampf(1.32 - hoch, .22, .62) if am else 0.0; var hs := clampf((.84 - hoch) * 1.5, 0.0, .5) if am else 0.0
-	if am and float(ding.get("hoch", 0.0)) > 0.0 and phase != P.AUF and phase != P.ZU: bs *= .35; hs *= .3
+	if am and float(ding.get("hoch", 0.0)) > 0.0 and phase != P.AUF and phase != P.ZU: bs *= 1.0 - .65 * float(ding.hoch); hs *= .3
 	if phase == P.NIMMT or phase == P.HAENGT:
 		bs = float(ding.get("beuge", .12))
 		if ding.has("hocke"): var u := _nimmt_u(); var h := _s(0.0, .24, u) * (1.0 - (_s(.62, 1.15, u) if phase == P.NIMMT else _s(.95, 1.25, u))); hs = float(ding.hocke) * h; bs *= h          # der Kanister steht am Boden: in die Knie, greifen, aufstehen
@@ -78,14 +79,14 @@ func vor(dt: float) -> void:
 		P.ZU: _auf(maxf(dauer(P.ZU) - t, 0.0), g)
 		P.NIMMT, P.HAENGT:
 			var u := _nimmt_u(); var e := _s(.55, D_NIMMT, u); var x: Transform3D = (ding.halter as Transform3D).interpolate_with(_trage(), e); x.origin += (ding.weg as Vector3) * sin(PI * e)
-			g[hp] = {x = _am_griff(x, lerpf(ding.roll, .62, e)), k = _s(0.0, .46, u), f = "offen" if u < .36 else "lenker", pol = _pol(hp)}; _r = {x = x, fest = u < .55, roll = lerpf(ding.roll, .62, e)}
-		P.MOPED, P.ZURUECK: var x := _trage(); g[hp] = {x = _am_griff(x, .62), k = 1.0, f = "lenker", pol = _pol(hp)}; _r = {x = x, fest = false, roll = .62}
+			g[hp] = {x = _am_griff(x, lerpf(ding.roll, _halt(), e)), k = _s(0.0, .46, u), f = "offen" if u < .36 else "lenker", pol = _pol(hp)}; _r = {x = x, fest = u < .55, roll = lerpf(ding.roll, _halt(), e)}
+		P.MOPED, P.ZURUECK: var x := _trage(); g[hp] = {x = _am_griff(x, _halt()), k = 1.0, f = "lenker", pol = _pol(hp)}; _r = {x = x, fest = false, roll = _halt()}
 		P.STECKT, P.RAUS:
 			var u := t if phase == P.STECKT else maxf(D_STECKT - t, 0.0); var e := _s(0.0, .75, u); var x := _trage().interpolate_with(fuell(.115), e); if u > .70: x = fuell(.115 * (1.0 - _s(.70, 1.12, u)))
 			x.origin.y += .05 * sin(PI * e); if phase == P.RAUS and u < 1.0 and u > .55: x.origin.y += .006 * sin(t * 40.0) * _s(.55, .7, u) * (1.0 - _s(.85, 1.0, u))          # abtropfen
-			g[hp] = {x = _am_griff(x, .62), k = 1.0, f = "lenker", pol = _pol(hp)}; _r = {x = x, fest = false, roll = .62}
+			g[hp] = {x = _am_griff(x, _halt()), k = 1.0, f = "lenker", pol = _pol(hp)}; _r = {x = x, fest = false, roll = _halt()}
 		P.TANKT:
-			_druck = move_toward(_druck, 1.0 if fliesst else 0.0, dt * 6.0); var x := fuell(.0); x.origin += Vector3(sin(_zeit * 61.0), sin(_zeit * 53.0), sin(_zeit * 47.0)) * .0005 * _druck; g[hp] = {x = _am_griff(x, .62), k = 1.0, f = "faust" if fliesst else "lenker", pol = _pol(hp)}; _r = {x = x, fest = true, roll = .62}
+			_druck = move_toward(_druck, 1.0 if fliesst else 0.0, dt * 6.0); var x := fuell(.0); x.origin += Vector3(sin(_zeit * 61.0), sin(_zeit * 53.0), sin(_zeit * 47.0)) * .0005 * _druck; g[hp] = {x = _am_griff(x, _halt()), k = 1.0, f = "faust" if fliesst else "lenker", pol = _pol(hp)}; _r = {x = x, fest = true, roll = _halt()}
 		_: _r = {}
 	gang.greif = g
 func _auf(u: float, g: Dictionary) -> void:

@@ -10,12 +10,12 @@
    "beleg": "Foto Strasse an der Kirche, Bewuchshoehe 2020"
   },
   {
-   "x": -68.3,
-   "z": 821.6,
+   "x": -70.0,
+   "z": 820.6,
    "h": 11.6,
    "r": 5.4,
    "art": "linde_g",
-   "beleg": "Foto Schlosshof, Bewuchshoehe 2020, Luftbild 2026"
+   "beleg": "Foto Schlosshof, Bewuchshoehe 2020, Luftbild 2026 (Krone gemessen bei -68.3, 821.6; Stamm 2 m neben die Fahrspur gerueckt)"
   },
   {
    "x": -59.2,
@@ -28,8 +28,8 @@
   {
    "x": -130.7,
    "z": 288.9,
-   "h": 16.5,
-   "r": 3.6,
+   "h": 14.0,
+   "r": 4.6,
    "art": "fichte_2",
    "beleg": "Foto Kreisel an der Nordtangente, Bewuchshoehe 2020 (schmale, spitze Krone)"
   }

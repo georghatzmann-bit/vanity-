@@ -1,11 +1,11 @@
 extends "res://scripts/ui/schirm.gd"
 ## HAUPTMENUE. Dein Moped steht als Buehne rechts im Bild (main.gd, mopedschau.gd), links nur Schriftzug und wenige grosse Worte direkt auf dem Bild.
 const Logo := preload("res://scripts/ui/logo.gd")
-var _logo: Control; var _liste: VBoxContainer; var _platz: Control; var _info: Control; var _klein: B.MenueZeile; var _war_da := false
+var _logo: Control; var _liste: VBoxContainer; var _platz: Control; var _info: Control; var _klein: B.MenueZeile; var _war_da := false; var _dunkel: Dunkel
 func _init() -> void: super(); vorhang = -1.0
 func hinweise() -> Array: return []
 func bauen() -> void:
-	_war_da = Game.has_save(); _logo = Logo.new(); add_child(_logo); grundriss(); breite_max = 9999.0; _platz = B.luft(280); inhalt.add_child(_platz); inhalt.add_child(B.fuell()); _liste = B.spalte(0); inhalt.add_child(_liste); inhalt.add_theme_constant_override("separation", 0)
+	_war_da = Game.has_save(); _dunkel = Dunkel.new(); add_child(_dunkel); _logo = Logo.new(); add_child(_logo); grundriss(); breite_max = 9999.0; _platz = B.luft(280); inhalt.add_child(_platz); inhalt.add_child(B.fuell()); _liste = B.spalte(0); inhalt.add_child(_liste); inhalt.add_theme_constant_override("separation", 0)
 	if _war_da: _punkt("Weiter", _los.bind("continue_game"))
 	_punkt("Online", func() -> void: ui.open_lobby()); if not ui.gibt("lobby"): (_liste.get_child(-1) as Button).disabled = true
 	if ui.gibt("garage"): _punkt("Werkstatt", func() -> void: ui.open_garage())
@@ -20,10 +20,10 @@ func _passe() -> void:
 	for m: B.MenueZeile in _liste.get_children(): if m.gross != g: m.groesse(g)
 func auf(d: Dictionary) -> void:
 	if not d.get("erst", false): _staffel(); return
-	for c: Control in [_logo, _liste, _info, _klein]: c.modulate.a = 0.0
+	for c: Control in [_logo, _liste, _info, _klein, _dunkel]: c.modulate.a = 0.0
 func logo_ort() -> Rect2: return Rect2(_logo.global_position, Vector2(_logo.weite, _logo.g) * _logo.scale.x)
 func logo_da() -> void: _logo.modulate.a = 1.0; _liste.modulate.a = 1.0; _staffel()
-func _staffel() -> void: Stil.staffel(_liste, Vector2(-60, 0), .03); for c: Control in [_info, _klein]: Stil.herein(c, Vector2.ZERO, .2)
+func _staffel() -> void: Stil.staffel(_liste, Vector2(-60, 0), .03); for c: Control in [_dunkel, _info, _klein]: Stil.herein(c, Vector2.ZERO, .0 if c == _dunkel else .2)
 func wieder() -> void:
 	if Game.has_save() != _war_da: ui.show_menu.call_deferred(); return          # online gerade ein Moped gewaehlt: jetzt gibt es "Weiter"
 	_staffel()
@@ -42,6 +42,12 @@ func _los(sig: String) -> void:
 	elif Game.settings.get("hilfe_gefragt", false): ui.los(ui.get(sig))
 	else: ui.oeffne("fahrhilfe", {weiter = sig})
 func _ende() -> void: ui.frage("Spiel beenden?", "", [["Beenden", "haupt", func() -> void: get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)], ["Bleiben", "normal", Callable()]])
+
+## Tags liegen die Worte auf heller Markise, weisser Wand und Pflaster: dort wird das Bild weich dunkler, ohne sichtbaren Rand (Mitte links ausserhalb des Bilds)
+class Dunkel extends Control:
+	func _init() -> void: mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT); resized.connect(queue_redraw)
+	func _draw() -> void:
+		var h := size.y; Z.schein(self, Rect2(-h * .72, -h * .02, h * 1.52, h * 1.42), .74); Z.schein(self, Rect2(size.x - h * .62, h * .56, h * .98, h * .72), .62)
 
 ## Unten rechts: welches Moped da steht. Darunter ganz klein die Version
 class Info extends Control:

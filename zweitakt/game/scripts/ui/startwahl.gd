@@ -6,6 +6,7 @@ extends "res://scripts/ui/schirm.gd"
 ##   dazu angebot = true                                   erster Start von 0.2.2 mit altem Spielstand: nur die neuen Mopeds, genau eins geschenkt oder keins (Game.angebot_nehmen)
 ## Erst der letzte Knopf aendert den Spielstand, vorher geht Zurueck ohne Folgen. Welche Mopeds es gibt, sagt der Katalog (mit Modell).
 const Raum := preload("res://scripts/ui/raum3d.gd")
+const Dyno := preload("res://scripts/bike/dyno.gd")
 const GLB := "res://assets/models/mopeds/%s.glb"
 ## Reihenfolge: [Moped, kurzer Name, ein Satz, das Besondere]
 const REIHE := [
@@ -21,7 +22,7 @@ const REIHE := [
 	["ninja", "Ninja", "Echte 125er mit sechs Gängen, ohne Topf und ohne Blinker. Großes Kennzeichen ist dran.", "Die Lauteste von allen"],
 	["eride", "E Ride", "Fährt mit Strom, ganz ohne Schalten. In der Werkstatt machst du sie schneller.", "Volle Kraft ab dem ersten Meter"],
 ]
-var raum: Node3D; var id := ""
+var raum: Node3D; var id := ""; var _gerechnet := {}
 var _l: Array = []; var _weiter := ""; var _danach := Callable(); var _alt := false; var _neue := false; var _nichts := false; var _i := 0; var _stick := 0; var _da := {}; var _steht := ""; var _t := 0.0; var _fertig := false; var _dreh := 0
 var _titel: Label; var _unter: Label; var _tafel: VBoxContainer; var _hoch := 0.0; var _reiter: Reihe; var _name: Label; var _ganz: Label; var _satz: Label; var _w: Array = []; var _ja: B.MenueZeile; var _keins: B.MenueZeile; var _laedt: Label
 
@@ -78,7 +79,7 @@ func taste(e: InputEvent) -> bool:
 # ------------------------------------------------------------------ Zeigen
 func _zeige(i: int) -> void:
 	if not _l.is_empty() and _steht != "": _dreh = 1 if posmod(i - _i, _l.size()) * 2 <= _l.size() else -1
-	_i = i; var q: Array = _l[i]; id = q[0]; var k: Dictionary = Game.catalog.bikes[id]; var w: Dictionary = k.get("daten", {}).duplicate(); w.merge(k.get("start", {}).get("daten", {}), true)          # die Jetforce steht umgebaut da: dann zaehlen ihre Startwerte
+	_i = i; var q: Array = _l[i]; id = q[0]; var k: Dictionary = Game.catalog.bikes[id]; var w: Dictionary = k.get("daten", {}).duplicate(); w.merge(k.get("start", {}).get("daten", {}), true); w.merge(_werte(), true)          # Kraft, Spitze, Gewicht rechnet dyno.gd aus dem Moped, das da steht: dieselben Zahlen wie im Hauptmenue, beim Haendler und in der Werkstatt
 	_name.text = q[1]; _ganz.text = "%s, %s" % [k.name, str(w.get("bauzeit", ""))] if str(w.get("bauzeit", "")) != "" else str(k.name); _satz.text = q[2]; _t = 0.0
 	for z: Array in [[0, "ps", 34.0, Stil.komma(float(w.get("ps", 0.0))) + " PS"], [1, "vmax", 115.0, "%d km/h" % roundi(float(w.get("vmax", 0.0)))], [2, "gewicht", 160.0, "%d kg" % roundi(float(w.get("gewicht", 0.0)))]]: var f := float(w.get(z[1], 0.0)) / float(z[2]); (_w[z[0]] as B.Vergleich).setze(f, f, z[3])
 	for c: Control in [_name, _ganz, _satz]: Stil.herein(c, Vector2(24 * (_dreh if _dreh != 0 else 1), 0), 0.0)
@@ -88,6 +89,10 @@ func _zeige(i: int) -> void:
 	for a: String in nah: if not _da.has(a): _da[a] = null; ResourceLoader.load_threaded_request(GLB % a)
 	_stelle_hin()
 func _cfg() -> Dictionary: return Game.state.bikes[id] if _alt and Game.state.bikes.has(id) else Game.start_config(id)
+## Je Moped einmal rechnen, dann blaettert es ohne Ruckeln
+func _werte() -> Dictionary:
+	if not _gerechnet.has(id): var s: Dictionary = Dyno.stats(_cfg()); _gerechnet[id] = {ps = s.ps, vmax = s.vmax, gewicht = s.gewicht}
+	return _gerechnet[id]
 func _stelle_hin() -> void:
 	if raum == null or _steht == id or _da.get(id) == null: return
 	_steht = id; raum.moped(id, _cfg()); if raum.visual: raum.visual.visible = true; _hoch = _hoehe(raum.visual); _einpassen(); if _dreh != 0 and not Stil.ruhig: raum.schau._gier = raum.schau._zg - .6 * _dreh

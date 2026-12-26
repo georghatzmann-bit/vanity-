@@ -43,10 +43,10 @@ class Seil extends MeshInstance3D:
 			for i in N - 1:
 				var d := p[i + 1] - p[i]; var w := d.length(); if w < 1e-5: continue
 				d *= (w - l) / w * .5; p[i] += d; p[i + 1] -= d
-			for i in N - 3:          # Gummi knickt nicht: engster Bogen rund 15 cm Halbmesser
-				var d := p[i + 3] - p[i]; var w := d.length(); if w > l * 2.62 or w < 1e-5: continue
-				d *= (l * 2.62 - w) / w * .25; p[i] -= d; p[i + 3] += d; var m := (p[i] + p[i + 3]) * .5; var z := (p[i + 1] + p[i + 2]) * .5; var r := (m - z) * .06; p[i + 1] += r; p[i + 2] += r
 			for i in range(2, N - 3): var m := (p[i - 1] + p[i + 1]) * .5; p[i] = p[i].lerp(m, .10)
+			for i in N - 4:          # Gummi knickt nicht: enge Boegen werden rund
+				var d := p[i + 4] - p[i]; var w := d.length(); if w > l * 2.9 or w < 1e-5: continue
+				d *= (l * 2.9 - w) / w * .12; p[i] -= d; p[i + 4] += d
 			if k % 3 == 2: _hindernis()
 		p[0] = a; p[N - 1] = e
 	func _hindernis() -> void:
@@ -60,8 +60,21 @@ class Seil extends MeshInstance3D:
 			if hat_moped and i < N - 4:
 				var m := inv * q; if absf(m.x) < .22 and absf(m.z) < .9 and m.y < .80 and m.y > -.2: m.x = signf(m.x) * .22 if m.y < .62 else m.x; m.y = maxf(m.y, .80) if absf(m.x) < .22 else m.y; q = moped * m
 			p[i] = q
+	func glatt() -> PackedVector3Array:          ## fuer das Bild: Zacken der Rechnung weg, die Enden bleiben genau
+		var a1 := p.duplicate()
+		for k in 6:
+			var b := a1.duplicate()
+			for i in range(1, N - 1): b[i] = a1[i] * .5 + (a1[i - 1] + a1[i + 1]) * .25
+			a1 = b
+		return a1
+	func knick() -> float:          ## Pruefstand: groesster Winkel zwischen zwei Stuecken, Grad
+		var g := glatt(); var m := 0.0
+		for i in range(1, N - 1): m = maxf(m, rad_to_deg((g[i] - g[i - 1]).angle_to(g[i + 1] - g[i])))
+		return m
 	func male() -> void:
-		var q := PackedVector3Array(); for i in N - 1: for k in 2: var t := k * .5; q.append(p[i].cubic_interpolate(p[i + 1], p[maxi(i - 1, 0)], p[mini(i + 2, N - 1)], t))
+		var p := glatt(); var q := PackedVector3Array()
+		for i in N - 1:
+			for k in 2: var t := k * .5; q.append(p[i].cubic_interpolate(p[i + 1], p[maxi(i - 1, 0)], p[mini(i + 2, N - 1)], t))
 		q.append(p[N - 1]); var v := PackedVector3Array(); var no := PackedVector3Array(); var ix := PackedInt32Array(); var u := Vector3.RIGHT; var inv := global_transform.affine_inverse()
 		for i in q.size():
 			var d := (q[mini(i + 1, q.size() - 1)] - q[maxi(i - 1, 0)]).normalized(); u = (u - d * u.dot(d)).normalized() if absf(u.dot(d)) < .98 else d.cross(Vector3.FORWARD).normalized(); var w := d.cross(u)

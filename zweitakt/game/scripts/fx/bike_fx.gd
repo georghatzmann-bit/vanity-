@@ -10,12 +10,13 @@ var bike: Node; var fx: Node; var qualm := 1.0; var farbe := Color(.66, .72, .82
 var _id := ""; var _rohr: Array[Node3D] = []; var _rak: Node3D; var _flam: Array[MeshInstance3D] = []; var _fl := Color(0, 0, 0); var _licht: OmniLight3D; var _kopf: MeshInstance3D; var _heck: MeshInstance3D
 var _r := RandomNumberGenerator.new(); var _z := {}; var _alt := {}; var _puff := 0.0; var _gas := 0.0; var _bf := 0.0; var _bf_z := 0.0; var _luft := false; var _luft_v := 0.0; var _crash := false; var _t := 0.0; var _ton := false; var _nitro := 0.0; var _na := false; var _abl := 0.0; var _duese_da := false; var v_licht: OmniLight3D
 
+var _klein := 1.0                          ## Groesse der Fehlzuendungsflamme. Viertakter mit offenem Rohr: nur ein kurzes Zuengeln, dafuer oefter (ninja_audio.gd)
 func setup(id: String, cfg: Dictionary) -> void:
-	bike = get_parent(); _id = id; _r.seed = hash(id) + int(get_instance_id() % 997); _rohr.clear(); var tl: Dictionary = cfg.get("parts", cfg.get("tuning", {}))
+	bike = get_parent(); _id = id; _klein = 1.0; _r.seed = hash(id) + int(get_instance_id() % 997); _rohr.clear(); var tl: Dictionary = cfg.get("parts", cfg.get("tuning", {}))
 	# groesserer Vergaser, Resonanzbirne, wenig Verschleiss -> andere Fahne
 	var va := func(slot: String) -> String: var t: Dictionary = Game.part(str(tl.get(slot, ""))); return str(t.get("visual", "stock"))
 	qualm = 1.0 + float({"19": .12, "21": .22, "28": .4}.get(va.call("vergaser"), 0.0)) + float({"70": .12, "90": .25, "125": .35}.get(va.call("zylinder"), 0.0))
-	if str((Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).get("antrieb", "")) == "viertakt": qualm = 0.0       # Viertakter verbrennt kein Öl: keine Fahne. Flammen aus dem offenen Rohr gibt es (fehlzuendung)
+	if str((Game.catalog.get("bikes", {}).get(id, {}) as Dictionary).get("antrieb", "")) == "viertakt": qualm = 0.0; _klein = .5       # Viertakter verbrennt kein Öl: keine Fahne. Flammen aus dem offenen Rohr gibt es (fehlzuendung)
 	if id == "eride": qualm = 0.0                                            # Elektromotor: kein Auspuff, kein Rauch, keine Fehlzuendung
 	var v: Node = bike.get("visual"); if v and v.has_method("marker"):
 		for n: String in ["fx_exhaust", "fx_exhaust_l"]: var m: Node3D = v.marker(n); if m and (n == "fx_exhaust" or str(v.get("varianten").get("auspuff", "")) == "doppel"): _rohr.append(m)
@@ -127,13 +128,13 @@ func _feuer(st: Variant, dt: float, x: Transform3D, an: bool) -> void:
 		if i == 0 and (rak or jet) and _nitro > .02: m = _rak if _rak else _rohr[0]; art = 2 if rak else 3; st_ = _nitro; la = 1.5 if rak else 1.05; di = .17 if rak else .13
 		elif (i == 0 or _rohr.size() > 1) and not (i == 1 and (rak or jet)):
 			m = _rohr[i % _rohr.size()]; if _nitro > .05 and not rak and not jet: art = 1; st_ = _nitro; la = .62; di = .062
-			elif s > .02: st_ = minf(s * 1.15, 1.2); la = .36 + .44 * s; di = .085 + .06 * s
+			elif s > .02: st_ = minf(s * 1.15, 1.2); la = (.36 + .44 * s) * _klein; di = (.085 + .06 * s) * (.25 + .75 * _klein)
 		q.visible = an and m != null and st_ > .02; if not q.visible: continue
 		if art == 3 and _duese_da: q.visible = false
 		var d := _raus(m, hin); q.global_transform = Transform3D(Basis.looking_at(-d, Vector3.UP if absf(d.y) < .95 else Vector3.RIGHT), m.global_position); var fl := _r.randf_range(.86, 1.12)
 		var mt: ShaderMaterial = q.material_override; if not mt.has_meta("n"): var sky: Node = Game.world.sys.get("sky") if Game.world else null; if sky: mt.set_shader_parameter("rauschen", sky.textur("wolken")); mt.set_meta("n", 1)
 		mt.set_shader_parameter("art", art); mt.set_shader_parameter("staerke", st_ * fl); mt.set_shader_parameter("laenge", la * fl); mt.set_shader_parameter("dicke", di); mt.set_shader_parameter("zufall", _bf_z if art == 0 else i * 3.1)
-		var c: Color = [Color(1, .52, .20), Color(.22, .42, 1), Color(1, .66, .34), Color(.75, .60, .85)][art]; var e: float = [2.6, 2.4, 7.5, 2.8][art] * st_ * fl; L += c * e; g = maxf(g, [3.6, 3.8, 9.0, 5.5][art]); ort = m.global_position + d * la * .45
+		var c: Color = [Color(1, .52, .20), Color(.22, .42, 1), Color(1, .66, .34), Color(.75, .60, .85)][art]; var e: float = [2.6, 2.4, 7.5, 2.8][art] * st_ * fl; L += c * e * (_klein if art == 0 else 1.0); g = maxf(g, [3.6, 3.8, 9.0, 5.5][art]); ort = m.global_position + d * la * .45
 		if art == 2 and fx: for k in _n("rk", 60.0, dt): var gr := _r.randf_range(.62, .86); fx.rauch(m.global_position + d * _r.randf_range(.9, 1.6), (st.velocity as Vector3) * .3 + d * 9.0 + _streu(.8), .24, Color(gr, gr * .97, gr * .93, .5), _r.randf_range(1.4, 3.4), 6.5, x.origin.y)
 		if art == 0 and s > .55 and fx: for k in _n("bfs", 60.0 * s, dt): fx.funken(m.global_position + d * .05, d + Vector3.UP * .1, 1, 5.0)
 	var e2 := maxf(L.r, maxf(L.g, L.b)); _licht.visible = e2 > .03 and an

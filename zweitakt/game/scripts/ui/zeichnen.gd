@@ -37,6 +37,14 @@ static func auf_bild(ci: CanvasItem, t: String, p: Vector2, f: Font, g: int, far
 	for q: Array in [[w * 1.5, .10, w * .30], [w * .8, .17, w * .22], [w * .32, .50, 1.5]]: ci.draw_string_outline(f, o + Vector2(0, q[2]), t, HORIZONTAL_ALIGNMENT_LEFT, -1, s, int(q[0]), Color(.047, .043, .031, minf(1.0, q[1] * stark) * a))
 	ci.draw_string(f, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, s, farbe); return b
 
+## Weicher dunkler Schein hinter Schrift auf hellem Bild (Markise, Pflaster, weisse Wand). Laeuft nach allen Seiten auf null aus, darum sieht man keinen Rand. a = Kraft in der Mitte
+static var _schein: GradientTexture2D
+static func schein(ci: CanvasItem, r: Rect2, a := .5) -> void:
+	if _schein == null:
+		var g := Gradient.new(); g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC; g.offsets = PackedFloat32Array([0.0, .5, 1.0]); g.colors = PackedColorArray([Color(.047, .043, .031, 1), Color(.047, .043, .031, .66), Color(.047, .043, .031, 0)])
+		_schein = GradientTexture2D.new(); _schein.gradient = g; _schein.fill = GradientTexture2D.FILL_RADIAL; _schein.fill_from = Vector2(.5, .5); _schein.fill_to = Vector2(1, .5); _schein.width = 128; _schein.height = 128
+	ci.draw_texture_rect(_schein, r, false, Color(1, 1, 1, minf(1.0, a * (1.3 if Stil.kontrast else 1.0))))
+
 ## Grosse Ziffern und Woerter schon beim Laden in den Zwischenspeicher, damit das Spiel beim ersten "7" nicht stockt
 static func vorwaermen(f: Font, g: int, zeichen: String, bild := true) -> void:
 	var s := gr(f, g); var ts := TextServerManager.get_primary_interface(); var w := clampf(s * .11, 5.0, 16.0); var gross: Array[int] = [0]; if bild: gross.append_array([int(w * 1.5), int(w * .8), int(w * .32)] as Array[int])

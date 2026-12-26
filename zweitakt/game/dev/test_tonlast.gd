@@ -1,6 +1,6 @@
 extends SceneTree
 ## TON-LAST: ganzes Spiel ohne Bild, viel Verkehr, Verfolgungsjagd. Zaehlt, wie oft der Tonserver neue Lautstaerken bekommt, und wie viele Toene laufen.
-##   XDG_DATA_HOME=$(mktemp -d) godot --headless --path game --script res://dev/test_tonlast.gd -- [--sek=60] [--grenze=0 (Bilder/s, 0 = ohne)] [--wer]
+##   XDG_DATA_HOME=$(mktemp -d) godot --headless --path game --script res://dev/test_tonlast.gd -- [--sek=60] [--grenze=0 (Bilder/s, 0 = ohne)] [--wer] [--klang=ninja (Motorklang der Ninja am Startmoped)]
 ## Warum: Godot 4.7 legt bei JEDER neuen Lautstaerke einen Speicherblock an und loescht den alten zwei Bilder spaeter. Liest der Tonfaden gerade darin, stuerzt das Spiel ab.
 ## Ein AudioStreamPlayer macht das je Zuweisung, ein laufender AudioStreamPlayer3D von selbst je Physiktakt. Je Sekunde soll die Zahl darum klein bleiben.
 var g: Node; var main: Node; var sek := 60.0; var _z2 := 0; var _alle := 0; var _z3 := 0; var _t0 := 0; var _b := 0; var _max3 := 0; var _name := ""; var _l2: Array[AudioStreamPlayer] = []; var _l3: Array[AudioStreamPlayer3D] = []; var _alt := {}; var _wer := {}; var gas := false
@@ -66,7 +66,7 @@ func _verkehrston() -> void:
 	var c := root.get_camera_3d(); if _vk and c and not _vk.bilder: _vk.kamera = c.global_position; _vk._toene(root.get_process_delta_time())
 ## Ohne Bild legt bike.gd keinen Motorklang an, hier soll er aber mitzaehlen
 func _motor() -> void:
-	var b: Node3D = g.player; if b.audio == null: b.audio = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(b.audio); b.audio.set_meta("sofort", true); b.audio.setup(str(b.cfg.bike), b.cfg)
+	var b: Node3D = g.player; if b.audio == null: b.audio = load("res://scripts/audio/engine_audio.gd").new(); b.add_child(b.audio); b.audio.set_meta("sofort", true); var k := _wert("--klang", str(b.cfg.bike)); b.audio.setup(k, g.start_config(k) if k == "ninja" else b.cfg)
 ## Streife hinter das Moped stellen und losjagen
 func _hole(po: Node) -> void:
 	if po.wagen.is_empty(): return                                                       # seit 0.2.2 ist nicht immer eine Streife da

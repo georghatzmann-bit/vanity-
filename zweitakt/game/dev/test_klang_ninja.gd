@@ -1,6 +1,6 @@
 extends SceneTree
 ## Klangtest der Ninja 125 ohne Bild. Ohne Angaben: Pruefung (Dateien, Naht, Lautstaerke gegen die Beta, Wegdruecken, Aufraeumen).
-##   godot --headless --path game --audio-driver Dummy --script res://dev/test_klang_ninja.gd -- [--fall=probe|echt|fahrt|stufe|zug] [--bike=ninja|beta|...] [--n=7000] [--last=1] [--gang=3] [--abstand=100] [--motor=.5] [--fremd] [--kurve=datei.json] [--out=/tmp/x.f32]
+##   godot --headless --path game --audio-driver Dummy --script res://dev/test_klang_ninja.gd -- [--fall=probe|echt|fahrt|stufe|zug] [--bike=ninja|beta|...] [--n=7000] [--last=1] [--gang=3] [--abstand=100] [--motor=.5] [--fremd] [--kurve=datei.json] [--vorbei=22] [--haeuser=7] [--out=/tmp/x.f32]
 ## Auf einem vollen Rechner ruckelt die Tonhoehe. Gleichmaessig: xvfb-run godot --rendering-driver opengl3 --resolution 64x64 --write-movie x.png --fixed-fps 60 ... -- --film ...
 ## Laeuft auch, solange die Ninja noch nicht im Katalog steht (dann haengt ninja_audio.gd direkt am Pruefmoped).
 const BState := preload("res://scripts/bike/bike_state.gd")
@@ -18,9 +18,9 @@ func ok(gut: bool, was: String) -> void: print(("ok      " if gut else "FEHLER  
 
 ## Zustand zur Zeit t: [Drehzahl, Last, Gas, Gang, Begrenzer, Motor an, m/s]. oben = Hoechstdrehzahl, leer = Leerlauf
 func plan(fall: String, t: float, oben: float, leer: float) -> Array:
-	if not _kurve.is_empty():                                                                    # eigene Kurve aus einer Datei: [[s, Drehzahl, Last, Gas, Gang], ...]
+	if not _kurve.is_empty():                                                                    # eigene Kurve aus einer Datei: [[s, Drehzahl, Last, Gas, Gang, m/s, Begrenzer], ...], die letzten beiden duerfen fehlen
 		var i := 0; while i < _kurve.size() - 2 and t >= float(_kurve[i + 1][0]): i += 1
-		var p: Array = _kurve[i]; var n: Array = _kurve[i + 1]; return [lerpf(p[1], n[1], clampf((t - float(p[0])) / maxf(.001, float(n[0]) - float(p[0])), 0.0, 1.0)), p[2], p[3], int(p[4]), false, true, 14.0]
+		var p: Array = _kurve[i]; var n: Array = _kurve[i + 1]; return [lerpf(p[1], n[1], clampf((t - float(p[0])) / maxf(.001, float(n[0]) - float(p[0])), 0.0, 1.0)), p[2], p[3], int(p[4]), p.size() > 6 and p[6] > 0, true, float(p[5]) if p.size() > 5 else 14.0]
 	match fall:
 		"echt":                                                                                  # Hoerprobe 21 s: Leerlauf, Gasstoesse, anfahren, vier Gaenge, Gas weg mit Schuessen, auskuppeln
 			var w: Array = ECHT[0]; for i in ECHT.size() - 1: if t >= float(ECHT[i][0]): w = ECHT[i]; var n: Array = ECHT[i + 1]; w = [w[0], lerpf(w[1], n[1] if n[5] == 1 else w[1], pow(clampf((t - float(w[0])) / (float(n[0]) - float(w[0])), 0.0, 1.0), .85)), w[2], w[3], w[4], w[5], w[6]]
@@ -65,6 +65,7 @@ func fahren(bike: String, fall: String, dauer: float, oben: float, leer: float, 
 		else: ea.update_state(st, dt)
 		kost += Time.get_ticks_usec() - c
 		if bild.is_valid(): bild.call(t)
+		if a.has("vorbei"): var v := float(a.vorbei); b.position = Vector3(5, 0, -v * (dauer * .55 - t))      # faehrt an der Kamera vorbei, m/s
 		var da := cap.get_frames_available(); if da > 0: roh.append_array(cap.get_buffer(da).to_byte_array())
 	var weg := cap.get_discarded_frames() - vorher; if direkt: ea.aus()
 	b.queue_free(); await process_frame; await process_frame
@@ -92,6 +93,22 @@ func messen(x: PackedFloat32Array) -> Dictionary:
 		return l.call(s / maxi(c, 1))
 	return {spitze = linear_to_db(maxf(sp, 1e-9)), lufs = m.call(m.call(-70.0) - 10.0), kurz = kurz}
 
+## Pops und Bangs: im Schub knallt es unregelmaessig, nie zweimal kurz hintereinander dieselbe Aufnahme, in der Gasse antworten die Haeuser lauter, mit Topf keine Flamme
+func knallen() -> void:
+	var n := Ninja.new(); root.add_child(n); n.setup(); n._bauen_spieler(&"Motor"); var st := BState.new(); st.engine_on = true; var am := []; n.backfire.connect(func(x: float) -> void: am.append([n._t, x])); var folgen := []; var je := []
+	for lauf in 12:
+		for i in 60: st.rpm = 10500.0; st.load = 1.0; st.throttle = 1.0; st.gear = 3; st.speed = 18.0; n.rpm = st.rpm; n._on = true; n._t += 1.0 / 60.0; n._schuesse(st, 1.0 / 60.0)
+		am.clear()
+		for i in 150: st.rpm = 10500.0 - i * 45.0; st.load = 0.0; st.throttle = 0.0; n.rpm = st.rpm; n._t += 1.0 / 60.0; n._schuesse(st, 1.0 / 60.0)
+		je.append(am.size()); if am.size() > 3: folgen.append(snappedf(float(am[1][0]) - float(am[0][0]), .001)); folgen.append(snappedf(float(am[2][0]) - float(am[1][0]), .001))
+	var viele := je.filter(func(x: int) -> bool: return x >= 6).size(); ok(viele >= 7, "im Schub aus voller Fahrt knallt es meist kraeftig, nicht jedes Mal gleich: %s" % [je]); var u := {}; for f: float in folgen: u[f] = 1
+	ok(u.size() > folgen.size() / 3, "Abstaende unregelmaessig (%d verschiedene von %d)" % [u.size(), folgen.size()])
+	for k: String in ["ninja_patsch", "ninja_knall", "ninja_schuss"]:
+		var doppelt := 0; var vor := -1
+		for i in 60: n.schlag(k); var z: Array = n._zuletzt[k]; doppelt += int(z.back() == vor); vor = z.back()
+		ok(doppelt == 0, "%s: nie zweimal hintereinander dieselbe Aufnahme (%d Stueck)" % [k, (Ninja._schlag[k] as Array).size()])
+	am.clear(); n.offen = false; n.knall(.9); ok(am.is_empty(), "mit Serientopf keine Flamme"); n.aus(); n.queue_free(); await process_frame
+
 func naht() -> void:
 	for n: String in ["ninja_offen", "ninja_topf", "ninja_motor", "ninja_hall"]:
 		var s: Array = Ninja._satz.get(n, []); var soll: int = int(Ninja.DATEI[n][0]) * Ninja.N + int(Ninja.DATEI[n][2]); ok(s.size() == soll, "%s: %d Schleifen" % [n, s.size()]); var schlecht := 0
@@ -104,8 +121,12 @@ func naht() -> void:
 
 func _run() -> void:
 	for s in OS.get_cmdline_user_args(): var kv := s.trim_prefix("--").split("=", true, 1); a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if a.has("film"): root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED; root.min_size = Vector2i.ZERO; root.mode = Window.MODE_WINDOWED; root.size = Vector2i(64, 64)      # winziges Bild: der Film selbst wird weggeworfen
 	game = root.get_node("Game"); game.in_menu = false; cam = Camera3D.new(); root.add_child(cam); cam.make_current(); cap = AudioEffectCapture.new(); cap.buffer_length = 4.0; AudioServer.add_bus_effect(0, cap)
 	var sfx: Node = load("res://scripts/audio/sfx.gd").new(); root.add_child(sfx); if a.has("motor"): game.settings["vol_engine"] = float(a.motor)      # Regler wie im Spiel
+	if a.has("haeuser"):                                                                        # enge Strasse: zwei Hauswaende und raum.gd
+		root.add_child(load("res://scripts/audio/raum.gd").new())
+		for sx: float in [-6.0, 6.0]: var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1, 14, 400); cs.shape = bx; sb.add_child(cs); sb.position = Vector3(sx * float(a.haeuser) / 6.0, 5, 0); root.add_child(sb)
 	for i in 3: await process_frame
 	sfx.apply_volumes(true); print("Regler: ", ", ".join(range(AudioServer.bus_count).map(func(i: int) -> String: return "%s %.1f" % [AudioServer.get_bus_name(i), AudioServer.get_bus_volume_db(i)])))
 	var bike := str(a.get("bike", "ninja")); var oben := 11000.0 if bike == "ninja" else float(a.get("oben", 9000)); var leer := 1500.0 if bike == "ninja" else 1400.0
@@ -119,11 +140,12 @@ func _run() -> void:
 	var nj := await fahren("ninja", "fahrt", 20.0, 11000.0, 1500.0, {}, func(_t: float) -> void:
 		for i in AudioServer.get_bus_effect_count(ub): var e := AudioServer.get_bus_effect(ub, i); if e.resource_name == "NinjaDruck" and AudioServer.is_bus_effect_enabled(ub, i): druck[0] = minf(druck[0], e.volume_db))
 	print("Ninja: Spitze %.1f dBFS, %.1f LUFS, lauteste 3 s %.1f, Schuesse %d, %.3f ms je Bild" % [nj.spitze, nj.lufs, nj.kurz, nj.schuss, nj.kost])
-	ok(nj.spitze <= -.95, "Spitze hoechstens -1 dBFS"); ok(nj.schuss >= 2, "schiesst beim Gaswegnehmen"); ok(druck[0] < -3.0, "Umgebung wird weggedrueckt (%.1f dB)" % druck[0]); ok(is_equal_approx(AudioServer.get_bus_volume_db(ub), regler), "Regler unveraendert")
+	ok(nj.spitze <= -.95, "Spitze hoechstens -1 dBFS"); ok(nj.schuss >= 2, "schiesst beim Gaswegnehmen"); ok(druck[0] < -9.0, "Umgebung wird weggedrueckt (%.1f dB)" % druck[0]); ok(is_equal_approx(AudioServer.get_bus_volume_db(ub), regler), "Regler unveraendert")
 	var an := false; for i in AudioServer.get_bus_effect_count(ub): if AudioServer.get_bus_effect(ub, i).resource_name == "NinjaDruck" and AudioServer.is_bus_effect_enabled(ub, i): an = true
 	ub = AudioServer.get_bus_index("Welt"); for i in AudioServer.get_bus_effect_count(ub): if AudioServer.get_bus_effect(ub, i).resource_name == "NinjaLaut" and AudioServer.is_bus_effect_enabled(ub, i): an = true
 	ok(not an, "Wegdruecken nach dem Absteigen wieder aus")
 	var to := await fahren("ninja", "fahrt", 20.0, 11000.0, 1500.0, {topf = true}); naht(); print("Mit Serientopf: Spitze %.1f dBFS, %.1f LUFS" % [to.spitze, to.lufs]); ok(to.lufs < nj.lufs - 4.0, "Serientopf ist deutlich leiser")
 	if game.catalog.bikes.has("beta"):
-		var be := await fahren("beta", "fahrt", 20.0, 9000.0, 1400.0); print("Beta:  Spitze %.1f dBFS, %.1f LUFS, lauteste 3 s %.1f" % [be.spitze, be.lufs, be.kurz]); ok(nj.lufs - be.lufs <= 6.0 and nj.lufs > be.lufs + 2.0, "Dauerpegel %.1f dB ueber der Beta (erlaubt 6)" % (nj.lufs - be.lufs)); ok(nj.kurz - be.kurz <= 6.0, "lauteste 3 s: %.1f dB ueber der Beta" % (nj.kurz - be.kurz))
-	print("Ergebnis: %d Fehler" % fehler); quit(mini(fehler, 1))
+		var be := await fahren("beta", "fahrt", 20.0, 9000.0, 1400.0); print("Beta:  Spitze %.1f dBFS, %.1f LUFS, lauteste 3 s %.1f" % [be.spitze, be.lufs, be.kurz]); ok(nj.lufs > be.lufs + 5.0, "Dauerpegel %.1f dB ueber der Beta" % (nj.lufs - be.lufs))
+		ok(nj.kurz - be.kurz >= 6.0 and nj.kurz <= -7.0, "lauteste 3 s: %.1f dB ueber der Beta (mindestens 6), %.1f LUFS (nicht plattgedrueckt)" % [nj.kurz - be.kurz, nj.kurz])      # frueher hoechstens 6: Der Auftraggeber will sie "ohrenbetaeubend", die Grenze ist jetzt die Spitze am Master
+	await knallen(); print("Ergebnis: %d Fehler" % fehler); quit(mini(fehler, 1))

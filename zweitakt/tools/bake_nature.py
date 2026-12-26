@@ -318,7 +318,10 @@ def baeume_(which):
     for st in(.4,.8,1.2,1.6):
         if not len(i):break
         a,b_=bil(gx,A['x'][i],A['z'][i]),bil(gz,A['x'][i],A['z'][i]);l=np.hypot(a,b_)+1e-6;xn,zn=A['x'][i]+a/l*st,A['z'][i]+b_/l*st;d=FS.abstand(shapely.points(xn,zn),1.6);g=(d>=r[i]+.5)&(bil(D['haus'],xn,zn)>.9);A['x'][i[g]],A['z'][i[g]],ab[i[g]]=xn[g],zn[g],d[g];i=i[~g]
-    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=kronen_frei(A,K,D);schreiben(A,META,K,D)
+    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=kronen_frei(A,K,D)
+    for q in Fb:      # Bekannte Ortsbaeume duerfen nicht still verschwinden
+        if np.hypot(A['x'].astype(float)-q['x'],A['z'].astype(float)-q['z']).min()>1.7:print('ACHTUNG: Ortsbaum fehlt (Fahrspur oder Freiflaeche):',q['x'],q['z'],q['art'])
+    schreiben(A,META,K,D)
 def fahrbahn_frei(A,K,D):
     """FESTE REGEL: Hecken und Buesche stehen nie auf der Fahrbahn (die belegten Linien sind bis 1,5 m ungenau, die Strassenbreite kommt aus der Klasse): bis 1,8 m neben den Rand ruecken, sonst weglassen"""
     CL=pickle.load(open(S+'/boden/net.pkl','rb'))['CL'];x,z=A['x'].astype(float),A['z'].astype(float);he=np.array(['hecke' in q for q in A['k']]);w=np.where(he,.45,.38*np.array([K[q]['w'] for q in A['k']]))*A['sx'].astype(float);P=shapely.points(x,z)

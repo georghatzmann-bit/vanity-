@@ -15,6 +15,12 @@ func pegel(bus: String, s := .5) -> float:
 	var i := AudioServer.get_bus_index(bus); var m := -99.0; var t := Time.get_ticks_msec() + int(s * 1000.0); await process_frame; await process_frame
 	while Time.get_ticks_msec() < t: await process_frame; m = maxf(m, maxf(AudioServer.get_bus_peak_volume_left_db(i, 0), AudioServer.get_bus_peak_volume_right_db(i, 0)))
 	return m
+## Der Menueklick ist seit 0.2.2 echt und nur 0,1 s kurz. Ruckelt der Rechner, liegt er ganz zwischen zwei gelesenen Bildern: darum bis zu vier Klicks
+func klick_pegel(z: Control, p: float) -> float:
+	for i in 4:
+		if p > -45.0: break
+		await b.warte(.2); z.aendere(1 if i % 2 == 0 else -1); p = maxf(p, await pegel("UI", .4))
+	return p
 func punkt(z: Control, f: float) -> Vector2: var r: Rect2 = z._schiene(); return root.get_final_transform() * (z.global_position + Vector2(r.position.x + r.size.x * f, z.size.y * .5) * z.get_global_transform().get_scale())
 func maus(p: Vector2, knopf := 0, an := false, halten := false) -> void:
 	if knopf > 0: var e := InputEventMouseButton.new(); e.button_index = knopf as MouseButton; e.pressed = an; e.position = p; e.global_position = p; e.button_mask = MOUSE_BUTTON_MASK_LEFT if an and knopf == 1 else 0; Input.parse_input_event(e)
@@ -58,10 +64,10 @@ func _run() -> void:
 		var f: Vector2 = root.get_final_transform() * (z.global_position + (z._tonfeld() as Rect2).get_center() * z.get_global_transform().get_scale()); await maus(f); await maus(f, 1, true); await maus(f, 1, false); var st2: bool = sfx.stumm(k); await maus(f, 1, true); await maus(f, 1, false)
 		ok(z.titel, absf(kl - .9) < .03 and absf(zi - .2) < .03 and absf(ra - .3) < .03 and absf(ta - .25) < .03 and st and still and st2 and not sfx.stumm(k), "Klick %.2f  Ziehen %.2f  Rad %.2f  Pfeil %.2f  Enter stumm %s  Symbol stumm %s" % [kl, zi, ra, ta, st, st2]); g.settings[k] = g.default_settings()[k]; z.ton_neu(); sfx.apply_volumes()
 	print("== Hoerprobe, waehrend das Spiel steht"); load("res://scripts/audio/engine_audio.gd").vorladen(g.config()); await b.warte(3.0); g.settings.stumm = {"vol_music": true}; sfx.apply_volumes()
-	for k: String in ["vol_engine", "vol_master", "vol_umgebung", "vol_fx", "vol_stimmen", "vol_ui"]: await b.warte(1.5); var z := zeile(s, k); z.aendere(-1); var p := await pegel(BUSSE[k], .6); ok("Probe " + z.titel, p > -45.0, "%.1f dB" % p)
+	for k: String in ["vol_engine", "vol_master", "vol_umgebung", "vol_fx", "vol_stimmen", "vol_ui"]: await b.warte(1.5); var z := zeile(s, k); z.aendere(-1); var p := await pegel(BUSSE[k], .6); p = (await klick_pegel(z, p)) if k == "vol_ui" else p; ok("Probe " + z.titel, p > -45.0, "%.1f dB" % p)
 	g.settings.stumm = {}; sfx.apply_volumes(); await b.warte(1.2)
 	print("== Musik im Reiter Ton klar, Weiterfahren aendert nichts mehr"); var m1 := await pegel("Musik", 5.0); var c1: float = mus._cut; b.ui.schliesse_alle(); mus.set_intensity(1.0); await b.warte(.5); mus.set_intensity(1.0); var m2 := await pegel("Musik", 5.0); ok("gleich laut, kein dumpfer Filter", absf(m1 - m2) < 5.0 and c1 > 15000.0, "Einstellungen %.1f dB, Fahrt bei Vollgas %.1f dB" % [m1, m2])
-	print("== Taste Musik aus"); await taste(KEY_K); await b.warte(.15); var aus := await pegel("Musik", .4); ok("K beim Fahren", sfx.stumm("vol_music") and aus < -90.0, "%.1f dB" % aus); b.ui.pause(); await b.bilder(6); var pz := zeile(b.ui.oberster(), "vol_music"); ok("Pause zeigt stumm", pz != null and pz.stumm); await taste(KEY_K); await b.bilder(4); ok("K in der Pause wieder an", not sfx.stumm("vol_music") and not pz.stumm)
+	print("== Taste Musik aus"); await taste(KEY_K); await b.warte(.15); var aus := await pegel("Musik", .4); ok("K beim Fahren", sfx.stumm("vol_music") and aus < -90.0, "%.1f dB" % aus); b.ui.pause(); await b.bilder(6); ok("Pause laesst die Musik stumm", sfx.stumm("vol_music")); await taste(KEY_K); await b.bilder(4); ok("K in der Pause wieder an", not sfx.stumm("vol_music"))      # die neue Pause (0.2.2) hat keinen Musikregler mehr, nur den Tastenhinweis: geprueft wird der Zustand selbst
 	mus.radio(false); ok("Radio aus", not mus.radio_an() and mus.station == mus.AUS); mus.radio(true); ok("Radio an, alter Sender", mus.station == 0); await taste(KEY_B); ok("B wechselt den Sender in der Pause", mus.station == 1, mus.station_name()); b.ui.schliesse_alle(); await b.bilder(3); await taste(KEY_B); ok("und beim Fahren", mus.station == 2, mus.station_name())
 	print("== Bleibt nach Neustart"); g.settings.vol_music = .15; sfx.setze_stumm("vol_fx", true); await b.warte(1.0); var neu: Dictionary = g._einstellungen(); ok("Datei hat die Werte ohne Verlassen des Menues", absf(neu.vol_music - .15) < .001 and neu.stumm.get("vol_fx", false) and neu.radio == 2, str(neu.vol_music))
 	g._store(g.SETTINGS, {vol_music = .55, vol_fx = .3, vol_ui = .2, assist = .6, traffic = .4}); neu = g._einstellungen(); ok("Datei aus 0.1 zieht um", is_equal_approx(neu.vol_music, .45) and is_equal_approx(neu.vol_umgebung, .3) and is_equal_approx(neu.vol_stimmen, .2) and neu.assist == .6 and neu.fassung == g.FASSUNG)

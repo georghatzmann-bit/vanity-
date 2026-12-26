@@ -55,7 +55,9 @@ def messen(f):
 def dichter(x, h):
     """Schlaege aus Aufnahmen haben sehr hohe Spitzen: der Nachklang wird etwas angehoben (Verhaeltnis 1/(1-h)), damit der Schlag nicht abgeschnitten werden muss"""
     e = np.abs(x) if x.ndim == 1 else np.abs(x).max(1); e = ndimage.maximum_filter1d(e, int(.006 * SR)); e = ndimage.gaussian_filter1d(e, .002 * SR); g = np.maximum(e / e.max(), .02) ** -h; return x * (g if x.ndim == 1 else g[:, None])
+ERSETZT = "stadt_tag stadt_nacht wind_baeume wind_offen grillen regen brunnen bach autobahn glocke_viertel1 glocke_viertel2 glocke_stunde glocke_gross sirene kasse stunt funk anhaltesignal auto_benzin auto_diesel auto_lkw auto_rollen auto_sport".split()      # zweiter Durchgang: baut jetzt tools/klang_welt.py
 def raus(name, x, ziel, schleife, ordner="fx", ogg=False, sr=SR):
+    if __name__ == "__main__" and (name in ERSETZT or name.rsplit("_", 1)[0] in ERSETZT): return
     if not schleife: x = x - x.mean(0) * 0
     if not schleife:
         for _ in range(3):                                                                       # hoechstens 4 dB begrenzen, vorher sanft verdichten

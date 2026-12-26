@@ -1,10 +1,11 @@
 extends Node3D
 ## Zweitakt-Klang eines Mopeds: setup(bike_id, cfg), dann je Bild update_state(st, dt). Laeuft genauso fuer andere Spieler.
 ##
-## Alle Schleifen (11 Drehzahlen x Zug/Schub/Teillast) sind ab 0.2.2 echte Aufnahmen von Zweitaktern, zuendungsgenau geschnitten (tools/synth_audio_echt.py,
-## Quellen in docs/QUELLEN.md): viele verschiedene echte Umdrehungen je Schleife. Sie laufen phasenstarr in EINEM AudioStreamSynchronized:
-## pitch_scale = Drehzahl / 750. Ueberblenden klingt darum wie ein Motor, nicht wie zwei.
-## Auspuff und Triebwerk (Mechanik + Ansaugen) sind zwei Schallquellen an ihrer echten Stelle.
+## Zwei Bauweisen (Quellen in docs/QUELLEN.md):
+## 1. BAENDER (alle Simson und die Beta, 0.2.2 zweiter Durchgang): motor_stimmen.gd spielt immer nur EINE echte Aufnahme, huepft an Naehten und blendet Stufen- und
+##    Lastwechsel kurz und auf den Wert genau ueber. Saetze: motor_table.gd, gebaut mit tools/synth_audio_band.py. Ansaugen steckt in der Aufnahme, ein offener Filter hebt es an.
+## 2. SCHLEIFEN (nur noch Jetforce, dort aus der eigenen Aufnahme): 11 Drehzahlen x Zug/Schub/Teillast in einem AudioStreamSynchronized (tools/synth_audio_jet.py),
+##    dazu leise das Triebwerk als zweite Schallquelle. pitch_scale = Drehzahl / 750.
 ##
 ## Welche Teile was tun: engine.gd klang(cfg) sagt laut/hell/knall/basis aller Teile zusammen, dazu Auspuff-Bauart (BAUART), Hubraum, Turbo,
 ## Triebwerk, Rakete, Nitro, Huepf-Zylinder, Kuehlgeblaese und geradverzahnter Primaertrieb. "hell" und "dumpf" macht der Klangregler auf dem Bus MotorIch
@@ -15,6 +16,7 @@ const Sfx := preload("res://scripts/audio/sfx.gd")
 const Roll := preload("res://scripts/audio/roll_audio.gd")
 const Defekt := preload("res://scripts/audio/defekt_audio.gd")
 const Raum := preload("res://scripts/audio/raum.gd")
+const Stimmen := preload("res://scripts/audio/motor_stimmen.gd")
 const Motor := preload("res://scripts/bike/engine.gd")
 const Elektro := preload("res://scripts/audio/elektro_audio.gd")      ## E Ride: eigener, leiser Klang statt der Zweitakt-Saetze
 const Ninja := preload("res://scripts/audio/ninja_audio.gd")         ## Kawasaki: Viertakt, offenes Rohr
@@ -26,6 +28,9 @@ const BAUART := {kurz = "offen", flammen = "offen", titan = "titan"}
 const SAETZE := ["stock", "sport", "resonanz", "doppel", "offen", "titan"]
 ## Mopeds, die ab Werk anders klingen als eine Simson: eigener Satz statt "stock"/"sport" [Satz, lauter dB, heller]. Beta = echte 50er Enduro, mit Rennauspuff eine echte 50er mit Rennsatz; Jetforce = das echte Moped des Auftraggebers (tools/synth_audio_jet.py), jet_renn genau wie aufgenommen
 const EIGEN := {beta = {stock = ["50_sport", -1.0, -.25], resonanz = ["50_resonanz", 0.0, 0.0]}, jet = {stock = ["jet_stock", -1.6, -.05], sport = ["jet_sport", 0.0, -.08], resonanz = ["jet_renn", 1.0, -.25], doppel = ["jet_renn", 1.0, -.2], offen = ["jet_renn", 1.0, -.1], titan = ["jet_renn", 1.0, 0.0]}}
+## Baender: welcher Satz ab Werk und bei der Beta gilt, Rest <Hubraum>_<Bauart>. Dahinter der Eintrag in T.LEVEL fuer die Lautstaerke ueber der Drehzahl
+const WERK := {schwalbe = "schwalbe", star = "schwalbe", habicht = "schwalbe"}
+const BETA := {stock = ["beta_stock", "50_sport"], sonst = ["beta_renn", "50_resonanz"]}
 const NENN := {"50": 50.0, "80": 77.0, "125": 122.0}                 ## Hubraum, fuer den der Satz gerechnet ist
 const GEBLAESE := {star = 1.0, habicht = 1.0, sr50 = .8}             ## Mopeds mit Kuehlgeblaese (im Katalog ueberschreibbar: bikes.<id>.geblaese)
 const OFF := -80.0
@@ -57,6 +62,7 @@ var _on := false; var _seq := -1.0; var _seq_n := 0; var _first := true; var _ni
 var _pops: Array[float] = []; var _pop_k := 0.6
 var _own := true; var _ready_ok := false
 var _noise := FastNoiseLite.new()
+var _st: Stimmen; var _band := ""; var _saug := 0.0; var _saug_ist := 0.0      ## Baender: Abspieler, laufender Satz, Ansaugen in dB
 
 ## Laedt alles, was dieses Moped braucht, im Hintergrund. Aufrufen, sobald feststeht, womit gefahren wird (Ladeschirm, Werkstatt, Haendler).
 static func elektrisch(cfg: Dictionary) -> bool: return str((Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}) as Dictionary).get("antrieb", "")) == "elektro"
@@ -72,10 +78,17 @@ static func vorladen(cfg: Dictionary) -> void:
 	for n: String in _namen(cfg): _anfordern(n)
 static func _namen(cfg: Dictionary) -> Array:
 	if elektrisch(cfg) or viertakt(cfg): return []
-	var c := _wahl(cfg); var e: Array = (EIGEN.get(str(cfg.get("bike", "s51")), {}) as Dictionary).get(c.kind, [])
+	var c := _wahl(cfg); var bd := _band_satz(str(cfg.get("bike", "s51")), c); if bd != "": return ["band_" + bd, "band_" + bd]
+	var e: Array = (EIGEN.get(str(cfg.get("bike", "s51")), {}) as Dictionary).get(c.kind, [])
 	if not e.is_empty(): return ["auspuff_" + str(e[0]), "motor_" + str(c.cc)]
 	var g: String = "50k" if c.kurz else str(c.cc)
 	return ["auspuff_%s_%s" % [g if c.kind == "stock" else c.cc, c.kind], "motor_" + g]
+static func _band_satz(bike: String, c: Dictionary) -> String:
+	if bike == "jet": return ""
+	var n: String = "%s_%s" % [c.cc, c.kind]
+	if bike == "beta": n = (BETA.stock if c.kind == "stock" else BETA.sonst)[0]
+	elif c.kind == "stock" and c.cc == "50": n = WERK.get(bike, "s51")
+	return n if Stimmen.gibt(n) and ResourceLoader.exists("res://assets/audio/motor/band_%s.res" % n) else ""
 ## Zylinderklasse und Auspuffsatz aus der Konfiguration
 static func _wahl(cfg: Dictionary) -> Dictionary:
 	var k: Dictionary = Motor.klang(cfg); var p: Dictionary = Motor.params(cfg); var m: Dictionary = (Motor._catalog().bikes.get(cfg.get("bike", "s51"), {}).get("stock", {}) as Dictionary).duplicate(); m.merge(cfg.get("parts", {}), true)
@@ -87,8 +100,9 @@ static func _anfordern(n: String) -> void:
 static func bereit(n: String) -> bool: return _bank.has(n)
 ## Laeuft im Hintergrund: Datei holen und in Schleifen schneiden
 static func _bauen(n: String) -> void:
-	var out := []; var p := "res://assets/audio/motor/%s.wav" % n; var w: AudioStreamWAV = load(p) if ResourceLoader.exists(p) else null
-	if w:
+	var out := []; var p := "res://assets/audio/motor/%s.%s" % [n, "res" if n.begins_with("band_") else "wav"]; var w: AudioStreamWAV = load(p) if ResourceLoader.exists(p) else null
+	if w and n.begins_with("band_"): out = [w]
+	elif w:
 		var idx := []
 		if n.begins_with("auspuff"): idx = range(N) + range(N) + Array(T.TEIL)
 		elif n.begins_with("zusatz"): idx = range(N)
@@ -124,7 +138,7 @@ func setup(bike_id: String, cfg: Dictionary) -> void:
 	var l := float(k.laut); laut = (l if l < 3.0 else 3.0 + (l - 3.0) * .5) + 10.0 * x; hell = clampf(float(k.hell) - 1.3 * x, -1.0, 1.0); knallt = clampf(float(k.knall), 0.0, 1.0)
 	extra = str(k.extra); turbo = float(p.turbo_x); flammen = float(p.flammen) > 0.0; gerade = str(m.get("primaer", "")) == "pri_gerade"; geblaese = float(bikes.get(bike_id, {}).get("geblaese", GEBLAESE.get(bike_id, 0.0)))
 	filter_db = clampf(float(Motor.part(str(m.get("luftfilter", ""))).get("klang", {}).get("laut", 0.0)) * 3.2, 0.0, 9.0); cc = w.cc; kind = w.kind; kurz = w.kurz; _ort_neu = true; roller = str(p.antrieb) == "vario"
-	var ei: Array = (EIGEN.get(str(c.get("bike", bike_id)), {}) as Dictionary).get(kind, []); if not ei.is_empty(): laut += float(ei[1]); hell = clampf(hell + float(ei[2]), -1.0, 1.0)
+	var ei: Array = (EIGEN.get(str(c.get("bike", bike_id)), {}) as Dictionary).get(kind, []); if not ei.is_empty() and _band_satz(str(c.get("bike", bike_id)), w) == "": laut += float(ei[1]); hell = clampf(hell + float(ei[2]), -1.0, 1.0)
 	if _ex == null: _build()
 	var will := _namen(c)
 	if will != _will: _will = will; for n: String in will: _anfordern(n)
@@ -149,6 +163,8 @@ func _bus_name() -> StringName: return &"MotorIch" if _eigen() and AudioServer.g
 func _load_bank() -> void:
 	var a: Array = _bank.get(_will[0], []); var b: Array = _bank.get(_will[1], []); _habe = _will; _ready_ok = false
 	if a.is_empty() or b.is_empty(): return
+	if str(_will[0]).begins_with("band_"): _baender(a[0]); return
+	_band = ""; if _st: _st.queue_free(); _st = null
 	_exs = AudioStreamSynchronized.new(); _exs.stream_count = a.size(); _mos = AudioStreamSynchronized.new(); _mos.stream_count = b.size()
 	_ev.resize(a.size()); _mv.resize(b.size()); _ev.fill(OFF); _mv.fill(OFF)
 	for i in a.size(): _exs.set_sync_stream(i, a[i]); _exs.set_sync_stream_volume(i, OFF)
@@ -161,12 +177,21 @@ func _load_bank() -> void:
 	if run: _ex.play(); _mo.play()
 	if _eigen(): _farbe()
 
+func _baender(w: AudioStreamWAV) -> void:
+	_band = str(_will[0]).trim_prefix("band_"); _ex.stop(); _mo.stop(); _exs = null; _mos = null
+	if _st == null: _st = Stimmen.new(); _st.position = _ex.position; add_child(_st)
+	var eigen := _eigen(); _st.setup(_band, w, 4 if eigen else 2, _bus_name(), 6.0, eigen)
+	var l := "50_stock" if _band == "s51" else ("50k_stock" if _band == "schwalbe" else (str(BETA.stock[1]) if _band == BETA.stock[0] else (str(BETA.sonst[1]) if _band == BETA.sonst[0] else _band)))
+	_lev = PackedFloat32Array(T.LEVEL.get(l, T.LEVEL["50_stock"])); _ref = -99.0
+	for i in N: _ref = maxf(_ref, _lev[i])
+	_ready_ok = true; _saug = 0.0; _saug_ist = 0.0; if eigen: _farbe()
+
 ## Klangregler: hell > 0 hebt Hoehen und Praesenz, hell < 0 macht dumpf und rund
 func _farbe() -> void:
 	var b := AudioServer.get_bus_index("MotorIch")
 	if b < 0 or AudioServer.get_bus_effect_count(b) == 0: return
-	var e := AudioServer.get_bus_effect(b, 0) as AudioEffectEQ; AudioServer.set_bus_effect_enabled(b, 0, absf(hell) > .03)
-	for i in 6: e.set_band_gain_db(i, hell * ([-1.0, -2.0, -1.5, 1.0, 5.0, 6.5] as Array)[i])
+	var e := AudioServer.get_bus_effect(b, 0) as AudioEffectEQ; AudioServer.set_bus_effect_enabled(b, 0, absf(hell) > .03 or _saug_ist > .2)
+	for i in 6: e.set_band_gain_db(i, hell * ([-1.0, -2.0, -1.5, 1.0, 5.0, 6.5] as Array)[i] + _saug_ist * ([0.0, .35, .9, .7, .1, 0.0] as Array)[i])
 
 ## Zusatzschleife im Takt des Motors (leck, klingeln, lager): je Bild aufrufen, db < -50 = aus. Laeuft mit derselben Drehzahl wie der Motor.
 func zusatz(n: String, db: float) -> void:
@@ -216,7 +241,10 @@ func update_state(st: RefCounted, dt: float) -> void:
 	if _will != _habe and bereit(_will[0]) and bereit(_will[1]): _load_bank()
 	if _ort_neu: _orte(bike)
 	_engine(st, dt)
-	if _gain > .001 and _ready_ok:
+	if _band != "":
+		if _gain > .001 and _ready_ok: _mix_band(st, dt, cam, d)
+		elif _st.laeuft: _st.halt()
+	elif _gain > .001 and _ready_ok:
 		if not _ex.playing: _ex.play(); _mo.play()
 		_mix(st, dt, cam, d)
 	elif _ex.playing: _ex.stop(); _mo.stop()
@@ -236,9 +264,11 @@ func _orte(bike: Node) -> void:
 	if v is Node3D and v.has_method("marker"):
 		var m: Variant = v.marker("fx_exhaust")
 		if m is Node3D and m.is_inside_tree(): var q := to_local((m as Node3D).global_position); if q.length() < 2.0: _ex.position = q; _one.position = q + Vector3(0, 0, .05)
+	if _st: _st.position = _ex.position
 
 func _halt() -> void:
 	if _ex.playing: _ex.stop(); _mo.stop()
+	if _st: _st.halt()
 	if strom: strom.aus()
 	for n: String in _zu: _zu[n].p.stop()
 	for p: AudioStreamPlayer3D in [_tur, _geb, _pri]: if p and p.playing: p.stop()
@@ -291,7 +321,23 @@ func _anlassen(st: RefCounted, dt: float) -> void:
 	if _seq > 3.1 or st.throttle > .4 and _start < 0: _seq = -1.0; _start = -1
 
 # --- Mischung -------------------------------------------------------------------------------------------------------------
-func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
+func _mix_band(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
+	_lastgang(st, dt); var still := _st._kl == 3 and rpm < 2000.0                          # Standgas ist am Stueck: es bringt sein Zittern selbst mit
+	_ps = maxf(.05, rpm / (60.0 * T.REF) * _dop * (1.0 + _noise.get_noise_1d(_t * 9.0) * (.006 if still else lerpf(.016, .004, clampf(rpm / 6000.0, 0.0, 1.0)))))
+	var k := 0
+	while k < N - 2 and rpm >= T.RPM[k + 1]: k += 1
+	var f := clampf(log(maxf(rpm, 1.0) / T.RPM[k]) / log(T.RPM[k + 1] / T.RPM[k]), 0.0, 1.0); _k = k; _f = f
+	var front := 0.0; var helm := Raum.helm if _own else 0.0                                 # von hinten hoert man mehr Auspuff, im Helm weniger davon
+	if cam and d > 1.5: front = clampf(-global_basis.z.dot((cam.global_position - global_position).normalized()), 0.0, 1.0)
+	var g := linear_to_db(maxf(_gain, .0001)) + laut + (1.5 if st.nitro > .1 and extra == "nitro" else 0.0) - aussetzer - front * 2.5 - helm * 3.0
+	var zug := _curve(lerpf(_lev[k], _lev[k + 1], f)); var ab := _curve(lerpf(_lev[N + k], _lev[N + k + 1], f))
+	_st.takt(rpm, _ps, _load, dt, PackedFloat32Array([g + zug, g + zug - 3.0, g + minf(ab - 5.5, zug - 7.0), g - 14.5]))
+	if _own and (filter_db > .3 or _saug_ist > .2):                                          # offener Filter: das Ansaugen drueckt unter Last durch
+		_saug = filter_db * smoothstep(.1, .8, _load) * smoothstep(1500.0, 4500.0, rpm)
+		if absf(_saug - _saug_ist) > .5 or _saug < .05 and _saug_ist > 0.0: _saug_ist = move_toward(_saug_ist, _saug, 1.5); _farbe()
+
+## Last, wie man sie hoert, samt Begrenzer: dort setzt die Zuendung hoerbar aus
+func _lastgang(st: RefCounted, dt: float) -> void:
 	var L: float = st.load if _on else 0.0
 	if st.limiter:                                                                           # Begrenzer: Zuendung setzt hoerbar aus
 		_lim = .16
@@ -300,6 +346,9 @@ func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
 		_cut += dt * 15.0; L = 1.0 if fposmod(_cut, 1.0) < .52 else 0.0
 		if knallt > .2 and not (flammen and _own) and randf() < dt * 7.0: _pop(.55)
 	_load = lerpf(_load, L, 1.0 - exp(-dt * (48.0 if L > _load else (60.0 if _lim > 0.0 else 26.0))))
+
+func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:
+	_lastgang(st, dt)
 	var jit := 1.0 + _noise.get_noise_1d(_t * 9.0) * lerpf(.022, .004, clampf(rpm / 6000.0, 0.0, 1.0))
 	var ps := maxf(.05, rpm / (60.0 * T.REF) * _dop * jit); _ex.pitch_scale = ps; _mo.pitch_scale = ps; _ps = ps
 	# Nachbar-Drehzahlen. Bei Dauertempo wandert die Mischung langsam zwischen den Aufnahmen hin und her (die Tonhoehe nicht): so hoert man nie eine Schleife

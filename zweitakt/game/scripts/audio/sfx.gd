@@ -17,16 +17,18 @@ const DEF := {
 	scrape = [0.0, 8.0, 0.0, "FX"], scrape_an = [1.0, 7.0, .06, "FX"], sprung_ab = [0.0, 5.0, .06, "FX"], sprung_auf = [0.0, 5.0, .06, "FX"],
 	schritt_hart = [0.0, 4.0, .07, "FX"], schritt_kies = [0.0, 4.0, .07, "FX"], schritt_gras = [0.0, 4.0, .07, "FX"], fuss_sprung_ab = [0.0, 4.0, .05, "FX"], fuss_sprung_auf = [0.0, 4.0, .05, "FX"], kleidung = [-1.0, 3.0, .08, "FX"],
 	e_surren = [0.0, 3.0, 0.0, "Motor"], e_kette = [0.0, 3.0, 0.0, "Motor"], e_regler = [0.0, 2.0, 0.0, "Motor"], e_schub = [0.0, 3.0, 0.0, "Motor"], stadt_tag = [0.0, 10.0, 0.0, "Umgebung"], stadt_nacht = [0.0, 10.0, 0.0, "Umgebung"],
+	rollen_tempo = [0.0, 6.0, 0.0, "FX"], rollen_nass = [0.0, 6.0, 0.0, "FX"], bremse_reibt = [-6.0, 5.0, 0.0, "FX"], bremse_scheibe = [-6.0, 5.0, 0.0, "FX"], bremse_piept = [-4.0, 6.0, .04, "FX"], reifen_burnout = [-1.0, 8.0, 0.0, "FX"],
+	kette_schnell = [-6.0, 3.0, 0.0, "Motor"], kette_schlag = [-2.0, 4.0, .06, "Motor"], moped_klappert = [0.0, 5.0, .05, "FX"], fahrtwind_schnell = [-1.5, 5.0, 0.0, "Umgebung"], helm_schlag = [0.0, 5.0, .05, "FX"], plastik_bruch = [-1.0, 6.0, .06, "FX"], hupe_50er = [0.0, 9.0, 0.0, "FX"],
 	heck_schleift = [-2.0, 7.0, 0.0, "FX"], heck_aufsetzen = [0.0, 6.0, .06, "FX"], raste_schleift = [-4.0, 6.0, 0.0, "FX"],
 	bremse_quietscht = [-8.0, 6.0, 0.0, "FX"], bremse_schleift = [-5.0, 5.0, 0.0, "FX"], rad_eiert = [-3.0, 4.0, 0.0, "FX"], platt_walkt = [-1.0, 5.0, 0.0, "FX"], radlager = [-7.0, 4.0, 0.0, "FX"], falschluft = [-7.0, 4.0, 0.0, "Motor"], blech_scheppert = [2.0, 5.0, 0.0, "Motor"], schieben = [-3.0, 3.0, 0.0, "FX"],
-	funk = [0.0, 4.0, .03, "Stimmen"], anhaltesignal = [-1.5, 16.0, 0.0, "Umgebung"], kelle = [-1.5, 4.0, .04, "Umgebung"], hupe_mehrklang = [0.0, 10.0, 0.0, "FX"], hupe_ente = [0.0, 9.0, 0.0, "FX"], hupe_sirene = [1.0, 14.0, 0.0, "FX"],
+	funk = [0.0, 4.0, .03, "Stimmen"], durchsage = [2.0, 13.0, .02, "Stimmen"], anhaltesignal = [-1.5, 16.0, 0.0, "Umgebung"], kelle = [-1.5, 4.0, .04, "Umgebung"], hupe_mehrklang = [0.0, 10.0, 0.0, "FX"], hupe_ente = [0.0, 9.0, 0.0, "FX"], hupe_sirene = [1.0, 14.0, 0.0, "FX"],
 	tuerglocke = [0.0, 6.0, .01, "UI"], einkaufswagen = [0.0, 7.0, .05, "Umgebung"], schiebetuer = [0.0, 5.0, .03, "Umgebung"], lueftung = [0.0, 5.0, 0.0, "Umgebung"],
 	rollen_asphalt = [0.0, 6.0, 0.0, "FX"], rollen_pflaster = [0.0, 6.0, 0.0, "FX"], rollen_schotter = [3.0, 6.0, 0.0, "FX"], rollen_gras = [0.0, 6.0, 0.0, "FX"], taube = [0.0, 8.0, .05, "Umgebung"], kraehe = [0.0, 12.0, .05, "Umgebung"], kraehe_1 = [0.0, 12.0, .05, "Umgebung"], kraehe_2 = [0.0, 12.0, .05, "Umgebung"],
 	knall = [3.0, 9.0, .10, "Motor"], nitro_start = [0.0, 6.0, .03, "Motor"], nitro_loop = [-4.0, 6.0, 0.0, "Motor"], rakete_start = [3.0, 14.0, .03, "Motor"], rakete_loop = [2.0, 14.0, 0.0, "Motor"],
 	kick = [0.0, 4.0, .04, "Motor"], jet_anlasser = [0.0, 4.5, .02, "Motor"], jet_patsch = [0.0, 6.0, .08, "Motor"], abstellen = [-2.0, 4.0, .02, "Motor"], schalt_klack = [-5.0, 3.0, .05, "Motor"], staender = [-2.0, 4.0, .03, "FX"], hupe_s51 = [0.0, 9.0, 0.0, "FX"], hupe_schwalbe = [0.0, 9.0, 0.0, "FX"],
 	reifen_quietschen = [-2.0, 7.0, 0.0, "FX"], rutschen_schotter = [-1.0, 6.0, 0.0, "FX"], kette = [-6.0, 3.0, 0.0, "Motor"], fahrtwind = [-1.5, 5.0, 0.0, "Umgebung"],
 	ratsche = [1.0, 4.0, .04, "UI"], schlagschrauber = [-3.0, 5.0, .03, "UI"], teil_einbau = [-1.0, 4.0, .05, "UI"], spraydose = [-3.0, 4.0, .02, "UI"], kasse = [-1.0, 5.0, .02, "Stimmen"], geld_aus = [-1.0, 5.0, .03, "Stimmen"], tanken = [-3.0, 4.0, 0.0, "FX"], tank_pumpe = [-2.0, 4.0, 0.0, "FX"], tank_rauscht = [-2.0, 2.5, 0.0, "FX"], tank_haengt = [0.0, 4.0, .04, "FX"], tank_klack = [1.0, 4.0, .03, "FX"], tank_steckt = [-2.0, 3.0, .05, "FX"], tank_greif = [-2.0, 3.0, .05, "FX"], tank_deckel = [-2.0, 3.0, .06, "FX"],
-	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
+	sirene = [3.5, 24.0, 0.0, "Umgebung"], auto_hupe = [1.5, 14.0, .02, "Umgebung"], auto_hupe_tief = [1.5, 14.0, .02, "Umgebung"], lkw_hupe = [3.5, 20.0, .02, "Umgebung"], auto_benzin = [-6.5, 5.0, 0.0, "Umgebung"], auto_diesel = [-4.5, 6.0, 0.0, "Umgebung"], auto_lkw = [-1.5, 8.0, 0.0, "Umgebung"], auto_sport = [-2.5, 7.0, 0.0, "Umgebung"], auto_rollen = [-3.5, 7.0, 0.0, "Umgebung"], auto_rollen_lkw = [-2.0, 8.0, 0.0, "Umgebung"], auto_nass = [-3.0, 7.0, 0.0, "Umgebung"], bus_tuer = [-1.0, 6.0, .02, "Umgebung"], auto_bremsen = [-1.5, 9.0, .06, "Umgebung"], auto_tuer = [-2.5, 5.0, .05, "Umgebung"], vorbei = [0.0, 6.0, .10, "FX"],
 	blitzer = [4.0, 9.0, 0.0, "FX"], foto = [0.0, 5.0, 0.0, "UI"], menge = [0.0, 12.0, 0.0, "Stimmen"], jubel = [1.0, 14.0, .03, "Stimmen"], donner = [0.0, 60.0, .06, "Umgebung"], regen = [0.0, 10.0, 0.0, "Umgebung"],
 	amsel = [0.0, 9.0, .04, "Umgebung"], ui_hover = [0.0, 5.0, .02, "UI"], ui_klick = [0.0, 5.0, .02, "UI"], ui_zurueck = [0.0, 5.0, 0.0, "UI"], ui_auf = [0.0, 5.0, 0.0, "UI"], ui_zu = [0.0, 5.0, 0.0, "UI"], ui_erfolg = [0.0, 5.0, 0.0, "Stimmen"], ui_fehler = [0.0, 5.0, 0.0, "Stimmen"], ui_info = [0.0, 5.0, 0.0, "Stimmen"], ui_warnung = [0.0, 5.0, 0.0, "Stimmen"], ui_level = [0.0, 5.0, 0.0, "Stimmen"], stunt = [-1.0, 5.0, .03, "Stimmen"],
 }
@@ -37,7 +39,10 @@ const ALIAS := {
 	ui_ok = "ui_klick", hupe_stock = "hupe_s51", hupe_lkw = "lkw_hupe", duese = "duese_loop", rakete = "rakete_loop", nitro = "nitro_loop", turbo = "turbo_pfeifen", abblasen = "turbo_abblasen", sprung = "sprung_zisch", tuer = "tuerglocke", kettenriss = "kette_riss",
 }
 ## Schleifen, die mit play()/go() angestossen werden, hoeren nach so vielen Sekunden von selbst auf (sonst liefen sie ewig)
-const DAUER := {auto_hupe = .42, auto_hupe_tief = .5, lkw_hupe = .75, hupe_s51 = .32, hupe_schwalbe = .32, hupe_ente = .8, hupe_mehrklang = 1.5, hupe_sirene = 3.9, sirene = 3.0, reifen_quietschen = .5, tanken = 2.5, menge = 4.0}
+const DAUER := {auto_hupe = .42, auto_hupe_tief = .5, lkw_hupe = .75, hupe_s51 = .32, hupe_schwalbe = .32, hupe_50er = .32, hupe_ente = .8, hupe_mehrklang = 1.5, hupe_sirene = 3.9, sirene = 2.9, reifen_quietschen = .5, tanken = 2.5, menge = 4.0}
+## Fahrklaenge am eigenen Moped: ohne eigene Obergrenze schneidet Godot sie in der Naehe alle bei +3 dB ab, leiser Stoss und harter Stoss waren dann gleich laut
+const FEIN := {bordstein = 1, landung = 1, gabel_schlag = 1, sprung_auf = 1, kette_schlag = 1, moped_klappert = 1, bremse_piept = 1, reifen_chirp = 1, helm_schlag = 1, plastik_bruch = 1, aufprall_leicht = 1, scrape_an = 1, heck_aufsetzen = 1}
+const VERKLEIDET := ["jet", "ninja", "r125", "sr50"]      ## Plastik ringsum: bricht beim Sturz
 const Waechter := preload("res://scripts/audio/waechter.gd")
 static var inst: Node = null
 static var _lib := {}                      ## Name -> Array[AudioStream]
@@ -219,7 +224,7 @@ func play(n: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:
 		if p == null: p = _p3[0]; _p3.append(_p3.pop_front())
 		if not _enden.is_empty(): _enden = _enden.filter(func(e: Array) -> bool: return e[1] != p)
 		if is_looped(s): _enden.append([now + int(1000.0 * float(DAUER.get(n, .8))), p, -1, db])
-		p.stop(); p.stream = s; p.global_position = pos; p.volume_db = db; p.pitch_scale = pi; p.unit_size = d[1]; p.max_distance = float(d[1]) * 40.0; p.bus = d[3]; p.play()
+		p.stop(); p.stream = s; p.global_position = pos; p.volume_db = db; p.max_db = clampf(db + 3.0, -24.0, 6.0) if FEIN.has(n) else 3.0; p.pitch_scale = pi; p.unit_size = d[1]; p.max_distance = float(d[1]) * 40.0; p.bus = d[3]; p.play()
 	else:
 		var p: AudioStreamPlayer = _p2.get(d[3], _p2.FX)
 		if not p.playing: p.play()
@@ -233,6 +238,8 @@ func _on_crash(impact: float, pos: Vector3) -> void:
 	play("aufprall_mittel" if impact < 8.0 else "aufprall_schwer", pos, clampf(remap(impact, 3.0, 16.0, -4.0, 3.0), -4.0, 4.0), clampf(1.12 - impact * .008, .88, 1.1))
 	if impact > 4.0: get_tree().create_timer(.09, true, false, true).timeout.connect(play.bind("koerper", pos, clampf(impact * .4 - 5.0, -5.0, 2.0)))
 	if impact > 11.0 and randf() < .5: get_tree().create_timer(.14).timeout.connect(play.bind("glas", pos, -5.0))
+	if impact > 5.0: get_tree().create_timer(randf_range(.13, .24), true, false, true).timeout.connect(play.bind("helm_schlag", pos + Vector3.UP * .2, clampf(impact * .6 - 12.0, -9.0, 0.0)))      # der Helm schlaegt nach dem Koerper auf
+	if impact > 4.0 and str(Game.state.get("bike", "")) in VERKLEIDET: get_tree().create_timer(.03, true, false, true).timeout.connect(play.bind("plastik_bruch", pos, clampf(impact * .6 - 9.0, -7.0, 1.0)))
 
 func _on_toast(_a: String, _b: String, kind: String) -> void:
 	match kind:
@@ -249,7 +256,7 @@ func _on_money(_v: int, d: int) -> void:
 
 func _on_stunt(kind: String, points: int, _t: String) -> void:
 	if kind == "nearmiss": play("vorbei"); return
-	play("stunt", null, clampf(points * .01 - 3.0, -3.0, 2.0), clampf(1.0 + points * .00012, 1.0, 1.25))
+	play("stunt", null, clampf(points * .01 - 3.0, -3.0, 2.0), clampf(1.0 + points * .00006, 1.0, 1.10))
 
 # --- Knoepfe klingen von selbst. Abschalten: node.set_meta("kein_ton", true). Eigener Ton: set_meta("ton", "ui_auf") -------------------------
 func _hook_all(n: Node) -> void:

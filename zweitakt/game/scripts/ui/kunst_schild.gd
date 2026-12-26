@@ -1,7 +1,7 @@
 extends Control
 ## KUNSTSTUECKE im Bild, wie der Drift in Forza Horizon: das Wort, Meter, Sekunden, oben in der Mitte. Keine Gradzahl, keine Punkte, kein Faktor. hud.gd ruft takt() einmal je Bild.
 ##   laeuft       Zahlen rollen weich hoch. Mit der Laenge wird alles stufenlos groesser (KLEIN bis 1), hoechstens bis UNTEN_MAX: darunter ist der Fahrer. Volle 25, 50, 100, 200 m = ein Ruck
-##   Rekord       sobald es weiter ist als je zuvor, wird die Zahl gelb
+##   Rekord       sobald es weiter ist als je zuvor, wird die Zahl gelb. Kein Wort dazu: er will nur Meter und Sekunden
 ##   Wechsel      Wheelie <-> Scrape: nur das Wort wechselt, Meter und Sekunden laufen weiter (bike/kunst.gd zaehlt beide zusammen)
 ##   gelandet     rastet ein, steht STEHT Sekunden (Rekord etwas laenger), weg
 ##   gestuerzt    die Buchstaben kippen und fallen aus dem Bild (FALL Sekunden)
@@ -106,7 +106,6 @@ func _male() -> void:
 	var f := Stil.liste(); var x := -_zeile() * .5; y += 126.0; var gelb := Stil.gewinn()
 	if _tm != "": _text(_tm, Vector2(x, y), f, G_M, gelb if _rek and not _auf_s else Stil.PAPIER); x += Z.breite(_nullen(_tm), f, G_M) + LUFT
 	if _ts != "": _text(_ts, Vector2(x, y), f, G_S, gelb if _rek and _auf_s else Stil.PAPIER)
-	if _rek and _rest >= 0.0: Z.schild(_k, "Rekord", Vector2(-8.0, y + 19.0), 56.0, Stil.gewinn(), 1)
 
 # ------------------------------------------------------------------ Sturz: es zerfaellt
 ## Jeder Buchstabe bekommt einen Stoss, kippt und faellt. Von links nach rechts reisst es, darum faellt nicht alles auf einmal

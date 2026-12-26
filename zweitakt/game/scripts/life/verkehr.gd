@@ -11,6 +11,7 @@ const Fz := preload("res://scripts/life/fahrzeug.gd")
 const Netz := preload("res://scripts/life/netz.gd")
 const VNetz := preload("res://scripts/life/verkehr_netz.gd")
 const Sfx := preload("res://scripts/audio/sfx.gd")
+const Fahrton := preload("res://scripts/audio/vorbeifahrt.gd")
 const HOECHSTENS := 62                         ## alles zusammen, mit Autobahn
 const ORT_VORGABE := 13                        ## Wagen im Ort bei Vorgabe (Regler 0,7) im Umkreis R_WEG, auch zum Feierabend nie mehr
 const JE_KM := {secondary = 2.5, tertiary = 1.5, motorway_link = 1.5, residential = .27, living_street = .05, service = .05}      ## Wagen je km Fahrspur bei Vorgabe zum Feierabend
@@ -96,7 +97,7 @@ signal treffer(w: Wagen, staerke: float)
 const VORRAT := {kompakt = 3, kombi = 3, klein = 2, suv = 2, limo = 2, transporter = 2, oldie = 1, bus = 1, traktor = 1}
 signal vorfall(art: String, w: Wagen)          ## "vorfahrt" | "entgegen" | "blockiert" | "ramm" | "rot" (ohne Wagen): was das Moped einem Wagen angetan hat (die Streife hoert mit)
 var _nr := 0; var _fpool: Array[MeshInstance3D] = []; var _pool := {}; var _kpool := {}; var _rng := RandomNumberGenerator.new(); var _gibt := PackedByteArray(); var _zip: Array = []; var _amp_s := PackedFloat32Array(); var _amp_i := PackedInt32Array()
-var _a8: PackedInt32Array = []; var _a8_mitte := PackedVector2Array(); var _t := 0.0; var _nach_t := 0.0; var _sp_t := 0.0; var _erst := true; var _kam := Vector3.ZERO; var _ton: Array = []; var _ton_t := 0.0; var _bild := 0; var _licht_t := 0.0
+var _a8: PackedInt32Array = []; var _a8_mitte := PackedVector2Array(); var _t := 0.0; var _nach_t := 0.0; var _sp_t := 0.0; var _erst := true; var _kam := Vector3.ZERO; var _fahrton: Fahrton = null; var _ton_t := 0.0; var _bild := 0; var _licht_t := 0.0
 var _busse: Array[Wagen] = []; var _gaeste: Array = []; var _bitte := {}; var _loes_t := 0.0; var _gassen := {}; var _lange: Array[Wagen] = []
 var raeder: Array[Rad] = []; var _ich := Rad.new(); var _raster := {}; var _hupe_bis := 0.0; var _um_mich: Array[Wagen] = []; var _um_t := 0.0; var _dtp := 1.0 / 60.0; var _fern_bild := 0; var _ist_bahn := PackedByteArray(); var _hind_t := 0.0; var _andere: Array[Node] = []
 # Fahrweg des gerade denkenden Wagens (wiederverwendet, damit nichts neu angelegt wird)
@@ -1327,32 +1328,15 @@ func _koerper(dt: float) -> void:
 				var no := Vector2(-w.h.y, w.h.x) * signf(quer) if absf(quer) / w.breit > absf(vor) / (w.bug + w.heck) else w.h * signf(vor); var st := -rel.dot(no); var sein := -(spieler.v as Vector2).dot(no)
 				if st > 1.4 and sein > .8 and not Game.zu_fuss(): getroffen(w, st, -no)
 
-# ================================================================ Toene: die vier naechsten Wagen bekommen Motor und Reifen
+# ================================================================ Toene: echte Vorbeifahrten, Anfahren, Leerlauf (scripts/audio/vorbeifahrt.gd)
 func _toene(dt: float) -> void:
-	_ton_t -= dt
+	if _fahrton == null:
+		if Sfx.inst == null: return
+		_fahrton = Fahrton.new(); add_child(_fahrton)
+	_fahrton.takt(dt, wagen, kamera, naesse); _ton_t -= dt
 	if _ton_t > 0.0: return
-	_ton_t = .08
-	if _ton.is_empty():
-		if Sfx.inst == null: _ton_t = 1.0; return
-		for i in 4:
-			var h := Node3D.new(); add_child(h); _ton.append({n = h, w = null, m = null, r = null, art = ""})
-	var l := wagen.filter(func(x): return x.ab < 75.0); l.sort_custom(func(a, b): return a.ab < b.ab); l = l.slice(0, 4)
-	for t: Dictionary in _ton: if t.w and not t.w in l: _still(t)
-	for w: Wagen in l:
+	_ton_t = .1
+	for w: Wagen in wagen:
+		if w.ab > 60.0: continue
 		if w.a_ist < -4.5 and w.v > 3.0 and not w.get_meta("quietscht", false): w.set_meta("quietscht", true); Sfx.go("auto_bremsen", w.p, -4.0, .94 + .12 * w.zufall)
 		elif w.a_ist > -1.0 and w.get_meta("quietscht", false): w.set_meta("quietscht", false)
-		var da := false
-		for t: Dictionary in _ton: if t.w == w: da = true
-		if not da: for t: Dictionary in _ton: if t.w == null: t.w = w; var kl := "auto_lkw" if w.art in ["zugmaschine", "bus", "traktor"] else ("auto_diesel" if w.nr % 3 == 0 or w.art == "transporter" else "auto_benzin"); t.m = Sfx.loop(kl, t.n); t.r = Sfx.loop("auto_rollen", t.n); break
-	for t: Dictionary in _ton:
-		if t.w == null: continue
-		var w: Wagen = t.w; t.n.position = w.p + Vector3(0, .6, 0); var f := clampf(w.v / 14.0, 0.0, 1.6); var stufe := fposmod(w.v, 7.0) / 7.0
-		if t.m: _stell(t.m, .72 + .22 * f + .34 * stufe * clampf(w.v * .4, 0.0, 1.0), -11.0 + 5.0 * f + (3.0 if w.a_ist > .5 else 0.0))
-		if t.r: _stell(t.r, .7 + .32 * f, -40.0 + 34.0 * clampf(f, 0.0, 1.0) + naesse * 4.0)
-## Nur nachstellen, was man hoert: jede Aenderung kostet einen Auftrag an den Tonfaden
-func _stell(p: Node, hoehe: float, laut: float) -> void:
-	if absf(p.pitch_scale - hoehe) > .008: p.pitch_scale = hoehe
-	if absf(p.volume_db - laut) >= .2: p.volume_db = laut
-func _still(t: Dictionary) -> void:
-	for k: String in ["m", "r"]: if t[k] and is_instance_valid(t[k]): t[k].queue_free()
-	t.w = null; t.m = null; t.r = null

@@ -60,7 +60,7 @@ func los(a: Dictionary) -> bool:
 static func ding_saeule(st: RefCounted, seite: float) -> Dictionary:
 	var dir := Vector3(0, -sin(Saeule.KNICK), -cos(Saeule.KNICK)); return {art = "pistole", knoten = st.pistole, halter = st.halter, weg = st.x.basis.z * .09 + Vector3.UP * .03, knick = Saeule.KNICK, neigung = .40, punkt = Saeule.SPITZE - dir * Saeule.TIEF, roll = 1.30, trage = [Vector3(.16, 1.04, -.36), Vector3(.93, -.20, .28)], anzeige = st.x * Vector3(0, 1.3, .3)}
 static func ding_kanister(k: Node3D, _m: Node3D) -> Dictionary:
-	var w := .30; var dir := Vector3(0, sin(w), -cos(w)); return {art = "kanister", knoten = k, halter = k.global_transform, weg = Vector3.UP * .06, knick = -w, neigung = .72, punkt = Vector3(0, -.005, -.285) - dir * .04, griff = Vector3(0, -.004, 0), roll = 1.45, trage = [Vector3(.27, .86, -.06), Vector3(.10, .0, 1.0)], beuge = .70, quer = 36.0, hocke = .80, zeit = 1.9, hoch = 1.0}
+	var w := .30; var dir := Vector3(0, sin(w), -cos(w)); return {art = "kanister", knoten = k, halter = k.global_transform, weg = Vector3.UP * .06, knick = -w, neigung = .72, punkt = Vector3(0, -.005, -.285) - dir * .04, griff = Vector3(0, -.004, 0), roll = 1.45, trage = [Vector3(.27, .86, -.06), Vector3(.10, .0, 1.0)], beuge = .70, quer = -20.0, halt = .8, hocke = .80, zeit = 1.9, hoch = .4}
 
 # ================================================================ Ablauf
 func _physics_process(dt: float) -> void:

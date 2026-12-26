@@ -54,4 +54,4 @@ func _process(dt: float) -> void:
 	if an: (_punkt.material_override as ShaderMaterial).set_shader_parameter("staerke", lerpf(1.6, 3.4, nacht))
 	_dop = Sfx.doppler(_dop, _d_alt, _d, dt); _d_alt = _d; _hv = move_toward(_hv, 1.0 if bool(w.get_meta("ton", false)) else 0.0, dt * 5.0); var horn := _hv > .01 and _d < 600.0
 	if _horn.playing != horn: _horn.play(randf() * 2.0) if horn else _horn.stop()
-	_horn.volume_db = 2.0 + linear_to_db(maxf(_hv, .001)); _horn.pitch_scale = 1.06 * _dop
+	_horn.volume_db = 2.0 + linear_to_db(maxf(_hv, .001)); _horn.pitch_scale = _dop
