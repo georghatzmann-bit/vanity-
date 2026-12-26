@@ -78,11 +78,12 @@ func _materials() -> void:
 		else: _mats.append(m)
 	_mats[4].render_priority = 1; _apply_preset()
 
-## Software-Vulkan (Testrechner ohne Grafikkarte): BC7 dort extrem langsam -> halbe Groesse, unkomprimiert, ohne anisotrope Filterung
+## Software-Vulkan (Testrechner ohne Grafikkarte): BC7 dort extrem langsam -> halbe Groesse, unkomprimiert, ohne anisotrope Filterung. --voll (Fotostrecke): volle Groesse wie beim Spieler
 func _soft() -> void:
-	get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
+	var voll := OS.get_cmdline_user_args().has("--voll")
+	if not voll: get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED
 	var half := func(im: Image) -> Image:
-		var o := im.get_mipmap_offset(1); var h := Image.create_from_data(im.get_width() / 2, im.get_height() / 2, true, im.get_format(), im.get_data().slice(o)); h.decompress(); h.convert(Image.FORMAT_RGBA8); return h
+		var o := 0 if voll else im.get_mipmap_offset(1); var k := 1 if voll else 2; var h := Image.create_from_data(im.get_width() / k, im.get_height() / k, true, im.get_format(), im.get_data().slice(o)); h.decompress(); h.convert(Image.FORMAT_RGBA8); return h
 	for k in ["layers_a", "layers_n"]:
 		var l: Array[Image] = []
 		for i in 16: l.append(half.call((_tex[k] as Texture2DArray).get_layer_data(i)))

@@ -1,6 +1,6 @@
 name: ZWEITAKT Film
 
-# Nimmt kurze Fahrvideos aus dem Spiel auf (Bild fuer Bild, ohne Ton). Startet nur, wenn sich zweitakt/tools/film_auftrag.txt aendert. Veroeffentlicht nichts:
+# Nimmt kurze Fahrvideos (Bild fuer Bild, ohne Ton) und einzelne Bilder der Karte (Zeile foto|..., Orte in tools/foto_orte.json) aus dem Spiel auf. Startet nur, wenn sich zweitakt/tools/film_auftrag.txt aendert. Veroeffentlicht nichts:
 # die Bilder liegen danach als Ablage am Lauf. Drei Rechner nehmen je ein Drittel auf.
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
   film:
     name: Aufnahme (Teil ${{ matrix.teil }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170      # Boden und Haeuser neu rechnen dauert bis zu einer Stunde, wenn sich an der Karte etwas geaendert hat
     strategy:
       fail-fast: false
       matrix:

@@ -1,2 +1,4 @@
 # name|Breite x Hoehe|von (s)|bis (s)|Schalter fuer game/dev/lenk_film.gd
-lenkung_022|1280x720|3.5|21.5|--strecke=wohnen --ab=135 --teile=sky,ground,buildings,nature,landmarks,props --preset=mittel --skala=0.67
+# foto...|Breite x Hoehe|alle oder ort,ort|Minuten je Rechner|Schalter fuer game/dev/karten_foto.gd        (Orte: tools/foto_orte.json; --glatt=fsr2 = Kantenglaettung wie im Spiel, dauert laenger)
+foto|1600x900|alle|45|--preset=hoch --glatt=smaa --voll
+#lenkung_022|1280x720|3.5|21.5|--strecke=wohnen --ab=135 --teile=sky,ground,buildings,nature,landmarks,props --preset=mittel --skala=0.67
