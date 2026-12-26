@@ -89,6 +89,13 @@ func _nach_zu() -> void:
 func _exit_tree() -> void:
 	leave(); var bis := Time.get_ticks_msec() + 250; while Time.get_ticks_msec() < bis and _nachlauf.any(func(l: RefCounted) -> bool: return not l.fertig()): OS.delay_msec(5)          # der Abschied soll noch hinaus
 	_nach_zu(); if _upnp: _upnp.ende()
+## Das Spiel geht zu (core/schluss.gd): Abschied losschicken, ohne zu warten. abschied_fertig() sagt, ob alles draussen ist
+func abschied() -> void:
+	if freunde: freunde.abschied()
+	if online: leave()
+	elif _upnp: _upnp.schliesse()
+	for q: RefCounted in weg._bruecken: if q.hilft: q.stopp(300)
+func abschied_fertig() -> bool: return _nachlauf.all(func(l: RefCounted) -> bool: return l.fertig()) and (_upnp == null or _upnp.ruht()) and (freunde == null or freunde.abschied_fertig()) and weg.abschied_fertig()
 func _melde(text: String, ok: bool) -> void: status = text; Events.net_status.emit(text, ok); geaendert.emit()
 
 # ------------------------------------------------------------------ Aufmachen, Beitreten, Gehen

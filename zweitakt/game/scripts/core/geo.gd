@@ -8,7 +8,6 @@ var heights: PackedFloat32Array
 var map: Dictionary
 var buildings: Array            ## data/buildings_meta.json
 var _grid := {}                 ## Vector2i(32-m-Zelle) -> PackedInt32Array [road, seg, ...]
-var _addr := {}
 
 func _enter_tree() -> void:
 	heights = FileAccess.get_file_as_bytes("res://data/height.r32").to_float32_array()
@@ -24,7 +23,6 @@ func _enter_tree() -> void:
 				last = c
 				if not _grid.has(c): _grid[c] = PackedInt32Array()
 				_grid[c].append(ri); _grid[c].append(s)
-	for a in map.addr: _addr[(str(a[0]) + " " + str(a[1])).to_lower()] = Vector2(a[2], a[3])
 
 func node_pos(i: int) -> Vector2:
 	var n: Array = map.nodes[i]
@@ -62,7 +60,6 @@ func road_near(p: Vector2, max_d := 40.0, filter := Callable()) -> Dictionary:
 func street_name(p: Vector2) -> String:
 	return road_near(p, 30.0, func(r): return r.has("n")).get("name", "")
 
-func address(s: String) -> Vector2: return _addr.get(s.to_lower(), Vector2.INF)
 
 func poi(part: String) -> Vector2:
 	for q in map.pois: if part.to_lower() in str(q[0]).to_lower(): return Vector2(q[2], q[3])

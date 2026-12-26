@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""KLEINKRAM-Platzierung: Laternen, Schilder, Zaeune, Tonnen ... -> game/baked/props.bin + props.json
+"""KLEINKRAM-Platzierung: Laternen, Schilder, Zaeune, Moebel ... -> game/baked/props.bin + props.json
 Braucht game/data/*, das Strassennetz des Boden-Moduls (tools/ground_net.py) und die Rohdaten ($ZT_RAW).
-Aufruf: python3 tools/bake_props.py"""
+Aufruf: python3 tools/bake_props.py      (Probe daneben: ZT_PROPS_NACH=<ordner> python3 tools/bake_props.py)
+Grundsatz: nichts wuerfeln, was es dort nicht gibt. Zaeune, Mauern, Becken, Spielgeraete kommen nur aus daten/ausstattung.json"""
 import os,sys,json,math,pickle,random,collections,time
 import numpy as np,cv2,shapely
 from shapely import LineString,Polygon,Point,box,STRtree
@@ -18,7 +19,7 @@ def netz():
     if os.path.exists(f):return pickle.load(open(f,'rb'))
     c={};n=gn.build(m,BM,S,c);n['BU']=c['BU'];return n
 net=netz();net['reg']=[(r[0],r[1]) for r in net['reg']];CH=net['ch'];CL=net['CL'];SW=net['SW'];HW=net['HW'];log('Netz',len(CH))
-ATL=json.load(open(AS+'schilder.json'));Z,NAM=ATL['zeichen'],ATL['namen'];MOD=json.load(open(AS+'kleinkram.json'))
+ATL=json.load(open(AS+'schilder.json'));Z,NAM=ATL['zeichen'],ATL['namen'];MOD=json.load(open(AS+'kleinkram.json'));AUS=json.load(open(R+'/daten/ausstattung.json'))   # nur Belegtes: Zaeune, Mauern, Becken, Spielgeraete, Leuchtentypen
 f=S+'/boden/fields.npz'
 if os.path.exists(f):TT=np.load(f)['T'];_s,_o=1.,.5
 else:TT=np.fromfile(G+'/data/height.r32',np.float32).reshape(2049,1537);_s,_o=2.,0.
@@ -64,7 +65,25 @@ for k,g in net['reg']:
 grp[ROAD]+=[CL,HW,net['P2']]
 for b,g in grp.items():
     for x in g:paint(x,b)
+# Fahrgassen: jede befahrbare Strasse in voller Breite, auch ueber Hof- und Parkflaechen. Dort steht nie ein Pfosten
+KERN=np.zeros((H*Q,W*Q),np.uint8)
+for r in RD:
+    if r['k'] in('secondary','tertiary','residential','unclassified','living_street','service','motorway_link','motorway','busway','track') and len(r['p'])>1:cv2.polylines(KERN,[ring(N[r['p']])],False,1,max(1,int(round(r['w']*Q))-1),cv2.LINE_8,4)
+OCC|=KERN*np.uint8(ROAD)
+def im_kern(M,r=.8):
+    a,b,k=int((M[0]+W/2)*Q),int((M[1]+H/2)*Q),int(r*Q);return bool(cv2.erode(KERN[max(b-k,0):b+k+1,max(a-k,0):a+k+1],np.ones((2*k+1,2*k+1),np.uint8),borderValue=0)[min(k,b),min(k,a)])
 paint(net['BU'],BLD)
+# Laufweg der Fussgaenger (gleiche Linien wie tools/bake_life.py: 0,85 m neben der Fahrbahn, Mitte der Fusswege): Masten weichen ihm aus, wo daneben Platz ist
+LAUF=np.zeros((H*Q,W*Q),np.uint8)
+for r in RD:
+    if len(r['p'])<2 or r.get('pr') or r['k'] not in('residential','secondary','tertiary','living_street','footway','path'):continue
+    s_=r.get('s');s_=3 if s_ is None else s_;o_=r['w']/2+.85
+    for o in([0.] if r['k'] in('footway','path') else [.8,-.8] if r['k']=='living_street' or r['w']<4.2 else [o_]*(s_&2>0)+[-o_]*(s_&1)):
+        g=LineString(N[r['p']]);g=g.offset_curve(o) if o else g
+        for q in getattr(g,'geoms',[g]):
+            if len(q.coords)>1:cv2.polylines(LAUF,[ring(q.coords)],False,1,1,cv2.LINE_8,4)
+def im_lauf(x,z,r=.33):
+    a,b,k=int((x+W/2)*Q),int((z+H/2)*Q),int(math.ceil(r*Q));t=LAUF[max(b-k,0):b+k+1,max(a-k,0):a+k+1];j,i=np.nonzero(t);return bool(len(j) and (np.hypot((i+max(a-k,0)+.5)/Q-W/2-x,(j+max(b-k,0)+.5)/Q-H/2-z)<r).any())
 def kasten(x,z,yaw,w,d,b=PROP):
     c,s=math.cos(yaw),math.sin(yaw);P=[(x+a*c+e*s,z-a*s+e*c) for a,e in((w/2,d/2),(-w/2,d/2),(-w/2,-d/2),(w/2,-d/2))];p=ring(np.array(P));mn=(p.min(0)[0]>>4)-1;mx=(p.max(0)[0]>>4)+2
     a,b0=max(mn[0],0),max(mn[1],0);w_=OCC[b0:mx[1]+1,a:mx[0]+1]
@@ -79,10 +98,6 @@ def ist(x,z,mask):
     a,b=int((x+W/2)*Q),int((z+H/2)*Q);return 0<=a<W*Q and 0<=b<H*Q and bool(OCC[b,a]&mask)
 def linie_frei(a,b,mask,r=.12):
     n=max(2,int(math.dist(a,b)/.3));return all(frei(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r,mask) for i in range(n+1))
-EXG=np.load(S+'/out/exg.npy') if os.path.exists(S+'/out/exg.npy') else None;CHM=np.load(S+'/out/chm.npy') if os.path.exists(S+'/out/chm.npy') else None
-def gruen(x,z):
-    if EXG is None:return 1.
-    a,b=int(x+W/2),int(z+H/2);return float(EXG[max(b-1,0):b+2,max(a-1,0):a+2].mean()) if 0<=a<W and 0<=b<H else 0.
 log('Raster');rnd=random.Random(71206)
 # ------------------------------------------------------------ Ausgabe
 INST=collections.defaultdict(list);GID=[0];LICHT=[];AMP=[]
@@ -122,6 +137,12 @@ def rand_weg(x,z,h,ab=.45,start=0.,maxi=14.,mask=ROAD|DRV):
         if frei(x+r[0]*d,z+r[1]*d,.12,ROAD|BLD):break
         d+=.2
     else:return None
+    if ab<=.8 and ist(x+r[0]*(d+.3),z+r[1]*(d+.3),WALK):          # schmaler Gehweg: Pfosten an die Hinterkante statt in die Mitte
+        e=d
+        while e<d+3 and ist(x+r[0]*e,z+r[1]*e,WALK):e+=.1
+        for u in(.22,-.05):
+            if e-d<2.6 and frei(x+r[0]*(e+u),z+r[1]*(e+u),.1,ROAD|BLD|DRV|PROP|PARK):return x+r[0]*(e+u),z+r[1]*(e+u)
+    if ab<=.8:ab=next((a for a in(ab,.3,.95,1.2) if not im_lauf(x+r[0]*(d+a),z+r[1]*(d+a)) and (a==ab or frei(x+r[0]*(d+a),z+r[1]*(d+a),.15,ROAD|BLD|DRV|PROP|PARK))),ab)
     d+=ab;return x+r[0]*d,z+r[1]*d
 def schild(x,z,face,namen,unten=2.05,skal=1.,g=None,kopf=.12,doppel=None,rueck=None):
     """face = Richtung, in die das Schild zeigt. namen von oben nach unten. doppel = Pfostenabstand fuer 2 Pfosten. rueck = Liste Rueckseite"""
@@ -161,7 +182,7 @@ def beleuchtet(p,k,town):
     d,i=LT.query(p)
     if d<3.5:return bool(LV[i])
     return bool(town) and k in('secondary','tertiary','residential','living_street','unclassified')
-LAMP=[]
+LAMP=[];KUGEL=[Polygon(p) for p in AUS['leuchten']['kugel']]      # Markt und Schlosshof: Doppelkugeln
 def lampe_ok(x,z,mind):
     return all((x-a)**2+(z-b)**2>mind*mind for a,b in LAMP[-400:]) and (len(LAMP)<400 or cKDTree(np.array(LAMP)).query((x,z))[0]>mind)
 def laterne(t,x,z,yaw,g=None):
@@ -175,14 +196,16 @@ def baumstaemme():
         if abs(x)<W/2-2 and abs(z)<H/2-2:kasten(x,z,0,2*max(r,.15),2*max(r,.15))
     log('Baumstaemme',len(B))
 baumstaemme()
+for _a,_h,_P in AUS['linien']:                               # belegte Zaeune, Mauern und Hecken freihalten: kein Mast darin
+    for u in np.arange(0,LineString(_P).length,.8):_q=LineString(_P).interpolate(u);kasten(_q.x,_q.y,0,.5,.5)
 def laternen():
     order=sorted(range(len(CH)),key=lambda i:-gn.RANK[CH[i]['k']]);n=collections.Counter()
     for ci in order:
         c=CH[ci];k=c['k'];p,s=c['p'],c['s']
         if k in('motorway','motorway_link','track') or s[-1]<16:continue
         fuss=k in('footway','path','steps','service','busway');nm=[RD[j].get('n') for j,_ in c['seg']]
-        alt=ALT.contains(Point(p[len(p)//2]));typ='lamp_altstadt' if alt else('lamp_peitsche' if k=='secondary' or (k in('tertiary','unclassified') and c['w'].mean()>5.4) else 'lamp_led');step=dict(lamp_altstadt=21,lamp_peitsche=34,lamp_led=30)[typ]
-        q=random.Random(ci);side=q.choice((1,-1));best=None
+        typ='lamp_glocke' if any(a in AUS['leuchten']['glocke'] for a in nm) else 'lamp_peitsche' if k=='secondary' or (k in('tertiary','unclassified') and c['w'].mean()>5.4) else 'lamp_led';step=dict(lamp_glocke=28,lamp_peitsche=34,lamp_led=30)[typ]
+        q=random.Random(ci);side=1;best=None      # ohne Gehweg: rechte Seite
         for sd in(1,-1):
             w=0
             for u in np.arange(4,s[-1],8):
@@ -203,10 +226,10 @@ def laternen():
                     while d<hw+4 and ist(*(p[i]+nn*d),ROAD|PARK):d+=.15
                     d0=d
                     while d<d0+2.6 and ist(*(p[i]+nn*d),WALK):d+=.15
-                    d=d-.28 if d>d0+.4 else d0+.45
-                    x,z=p[i]+nn*d
-                    if frei(x,z,.22,ROAD|BLD|DRV|CAR|PROP|PARK) and lampe_ok(x,z,step*.62):
-                        laterne(typ,round(x,2),round(z,2),yawf(-nn[0],-nn[1]));n[typ]+=1;ok=True;break
+                    A_=(d0+.45-d,) if d>d0+2.55 else (.20,-.05,-.28) if d>d0+.4 else (.45,);B_=(d0+.25-d,d0+1.5-d,.2) if d>d0+2.55 else (.4,.6) if d>d0+.4 else (.3,.6)      # Hinterkante des Gehwegs, moeglichst neben der Lauflinie
+                    x,z=next((q for w,l in((A_+B_,1),(A_,0)) for q in(p[i]+nn*(d+a) for a in w) if frei(*q,.2,ROAD|BLD|DRV|CAR|PROP|PARK) and not(l and im_lauf(*q))),(None,None))
+                    if x is not None and lampe_ok(x,z,step*.62):
+                        ty_='lamp_kugel2' if any(g.contains(Point(x,z)) for g in KUGEL) else typ;laterne(ty_,round(x,2),round(z,2),yawf(-nn[0],-nn[1]));n[ty_]+=1;ok=True;break
                 if ok:break
             u+=step*(1 if ok else .35);alt_+=1
     # Parkplaetze
@@ -293,12 +316,6 @@ def signs():
             if not SCHON or st().query((x,z))[0]>22:
                 q=weg(ri,i,di,w+2.6);(px,pz),h=q;e=rand_weg(px,pz,-h,.4)
                 if e and frei(*e,.2,ROAD|BLD|PROP):schild(*e,tuple(h),['205']);n['205']+=1
-        if RD[gr[0][0]].get('v')in(50,None) and hash((nd,3))%2==0:
-            for ri,i,di in gr:
-                q=weg(ri,i,di,26.)
-                if q is None:continue
-                (px,pz),h=q;e=rand_weg(px,pz,-h,.45)
-                if e and frei(*e,.2):schild(*e,tuple(h),['306']);n['306']+=1
         SCHON.append((x,z))
     # Tempowechsel auf durchgehenden Strassen
     for nd,I in inc.items():
@@ -313,13 +330,20 @@ def signs():
         SCHON.append(tuple(N[nd]))
     # Zebrastreifen
     for x,z,t in OSM['p']:
-        if t.get('highway')=='crossing' and (t.get('crossing')=='zebra' or t.get('crossing:markings')=='zebra' or t.get('crossing_ref')=='zebra'):
+        if t.get('highway')=='crossing' and (t.get('crossing') in('zebra','marked','uncontrolled') or t.get('crossing:markings')=='zebra' or t.get('crossing_ref')=='zebra'):
             b=kette_bei(x,z,KFZ,6)
             if b is None:continue
             h=tang(CH[b[1]],b[2])
             for sg in(1,-1):
-                e=rand_weg(x-h[0]*sg*2.2,z-h[1]*sg*2.2,h*sg,.4)
-                if e and frei(*e,.2):schild(*e,tuple(-h*sg),['350'],rueck=['350']);n['zebra']+=1
+                for du in(2.2,3.2,1.4,4.2,5.2):
+                    e=next((q for q in(rand_weg(x-h[0]*sg*du,z-h[1]*sg*du,h*sg,ab) for ab in(.4,.25,.8,1.3)) if q and frei(*q,.12,ROAD|BLD|PROP)),None)
+                    if e:schild(*e,tuple(-h*sg),['350'],rueck=['350']);n['zebra']+=1;break
+                else:print('      Zebra ohne Platz',x,z,sg)
+                if sg<0 or not e or not any(math.dist((x,z),a)<4 for a in AUS['zebra_ausleger']):continue
+                q=next((q for q in(rand_weg(x-h[0]*du,z-h[1]*du,h,.7) for du in(3.2,4.,5.,6.,1.)) if q and frei(*q,.2,ROAD|BLD|DRV|PROP)),None)      # Schild haengt am Ausleger ueber der Fahrbahn
+                if q is None:print('      Ausleger ohne Platz',x,z);continue
+                g=gid();yaw=yawf(-h[0],-h[1]);rx,rz=math.cos(yaw),-math.sin(yaw);a=Z['350'];put('ampelausleger',*q,yaw,g=g,s=(.9,.9,.9));kasten(*q,0,.6,.6);n['ausleger']+=1
+                for f in(1,-1):put('schild_'+a[6],q[0]-rx*3.8-h[0]*.07*f,q[1]-rz*3.8-h[1]*.07*f,yaw if f>0 else yaw+PI,y=4.88,s=(a[4]*1.2,a[5]*1.2,1),cu=a[:4],g=g,basis=q)
     # Kreisel: 205+215 an jeder Zufahrt, Richtungstafel auf der Insel
     for (cx,cz),ra in net['disc']:
         for u in range(4):
@@ -461,7 +485,13 @@ def autobahn():
         for nm,o in(('b_'+k,-hw*.36),('b_ab_'+k,hw*.62)):a_=Z[nm];q=C+nn*o-t*.52;put('schild_rect',*q,yaw,y=7.25,s=(a_[4],a_[5],1.6),cu=a_[:4],g=g,basis=tuple(C),h=h0)
         n['bruecke']+=1
     # Kilometertafeln, Notrufsaeulen
-    for x,z,km in((1523.2,-1238,'225,0'),(1527.8,-1252.4,'225,0'),(1085.9,-1448.5,'225,5'),(1080.2,-1434,'225,5'),(632.4,-1648,'226,0'),(626.1,-1633.6,'226,0'),(106.4,-1869.1,'226,5'),(114.2,-1882.7,'226,5')):schild(x,z,(.4,.9) if hash((x,z))%2 else(-.4,-.9),['km'+km],unten=1.1)
+    for x,z,km in((1523.2,-1238,'225,0'),(1527.8,-1252.4,'225,0'),(1085.9,-1448.5,'225,5'),(1080.2,-1434,'225,5'),(632.4,-1648,'226,0'),(626.1,-1633.6,'226,0'),(106.4,-1869.1,'226,5'),(114.2,-1882.7,'226,5')):
+        b=kette_bei(x,z,('motorway',),60)
+        if b is None:continue
+        C=CH[b[1]]['p'][b[2]];v=np.array([x,z])-C;v/=np.hypot(*v);d=CH[b[1]]['w'][b[2]]/2
+        while d<30 and not frei(*(C+v*d),.3,ROAD):d+=.25
+        if im_kern(C+v*(d+.5),0.):continue
+        schild(*(C+v*(d+.5)),(.4,.9) if hash((x,z))%2 else(-.4,-.9),['km'+km],unten=1.1)
     for x,z in((618.2,-1625),(646.1,-1653.9)):b=kette_bei(x,z,('motorway',),40);v=CH[b[1]]['p'][b[2]]-[x,z];put('notruf',x,z,yawf(*v))
     # Wegweiser auf den Zubringern
     def tafel_an(x,z,face,nm,un=1.6,ab=2.2,pf=2):
@@ -485,17 +515,18 @@ def autobahn():
     log('Autobahn/Wegweiser',dict(n))
 def ampeln():
     P=[(p[1],p[2]) for p in m['pts'] if p[0]=='traffic_signals'];OD={(round(x,1),round(z,1)):t for x,z,t in OSM['p'] if t.get('highway')=='traffic_signals'}
-    for i,(x,z) in enumerate(P):
-        b=kette_bei(x,z,KFZ,8)
+    for x,z in P:
+        i=len(AMP);b=kette_bei(x,z,KFZ,8)                       # i = Platz in der Liste: Lampenkopf, Verkehr und signal_state() zaehlen gleich
         if b is None:AMP.append(dict(i=i,p=[x,z],d=[0,-1],g=0));continue
         c=CH[b[1]];t=tang(c,b[2]);j,rev=c['seg'][min(b[2],len(c['seg'])-1)];o=RD[j].get('o',0);tg=OD.get((round(x,1),round(z,1)),{});d=tg.get('traffic_signals:direction') or tg.get('direction') or 'forward';f=1 if d!='backward' else -1
         if rev:f=-f
         if o:f=(1 if o>0 else -1)*(-1 if rev else 1)
         h=t*f;q=None
-        for du in(0,-1.2,1.2,-2.5,2.5,-4):
-            q=rand_weg(x+h[0]*du,z+h[1]*du,h,.6)
-            if q and frei(*q,.3,ROAD|BLD|DRV|PROP):break
-        if q is None:continue
+        for du in(0,-1.2,1.2,-2.5,2.5,-4,-6,4,-8,6,-10,-13,-16):
+            q=rand_weg(x+h[0]*du,z+h[1]*du,h,.6 if du>-9 else .35)
+            if q and frei(*q,.3 if du>-9 else .15,ROAD|BLD|DRV|PROP):break
+            q=None
+        if q is None:print('      Ampel ohne Platz',x,z);continue
         gross=RD[j]['k'] in('secondary','tertiary');g=gid();f_=(-h[0],-h[1]);yaw=yawf(*f_);rx_,rz_=math.cos(yaw),-math.sin(yaw)
         # Gruppe: Hauptrichtung 0, Rampe 1 (je Kreuzung), Zuflussregelung 2
         grp=2 if RD[j]['k']=='motorway' or z<-1950 else(0 if gross else 1);kz=0 if z>-1700 else 1;AMP.append(dict(i=i,p=[round(float(x),2),round(float(z),2)],d=[round(float(h[0]),3),round(float(h[1]),3)],g=grp,k=kz))
@@ -503,6 +534,22 @@ def ampeln():
         kopf=[(0,2.72,.16)]+([(-4.3 if 1 else 0,5.55,.14)] if gross else [])
         for ox,yy,vo in kopf:put('ampelkopf',q[0]+rx_*ox+f_[0]*vo,q[1]+rz_*ox+f_[1]*vo,yaw,y=yy,cu=(1,i,0,0),g=g,basis=q)
         kasten(*q,0,.6,.6)
+    # Fussgaengerampeln (OSM crossing=traffic_signals im Ort): je Fahrtrichtung ein Eintrag mit Haltelinie, Gruppe 3
+    for x,z,t in OSM['p']:
+        if t.get('highway')!='crossing' or t.get('crossing')!='traffic_signals' or z<-1000:continue
+        b=kette_bei(x,z,('secondary','tertiary','residential'),8);c=CH[b[1]];tg=tang(c,b[2]);k_=round((x*7+z)%62/21.,2)
+        for sg in(1,-1):
+            h=tg*sg;i=len(AMP);r=np.array([-h[1],h[0]]);q=None
+            for du in(3.2,2.4,4.,5.,1.6,6.):
+                for ab in(.45,.3,.8,1.2):
+                    q=rand_weg(x-h[0]*du,z-h[1]*du,h,ab)
+                    if q and frei(*q,.15,ROAD|BLD|DRV|PROP):break
+                    q=None
+                if q:break
+            if q is None:print('      Fussgaengerampel ohne Platz',x,z,sg);continue
+            st=c['p'][b[2]]-h*4.6+r*c['w'][b[2]]/4;AMP.append(dict(i=i,p=[round(float(v),2) for v in st],d=[round(float(v),3) for v in h],g=3,k=k_))
+            g=gid();yaw=yawf(-h[0],-h[1]);put('ampelmast',*q,yaw,g=g);put('ampelkopf',q[0]-h[0]*.16,q[1]-h[1]*.16,yaw,y=2.72,cu=(1,i,0,0),g=g,basis=q)
+            put('fussampel',q[0]-r[0]*.13,q[1]-r[1]*.13,yawf(*(-r)),y=2.45,cu=(4,i,0,0),g=g,basis=q);kasten(*q,0,.6,.6)      # zeigt quer ueber die Strasse
     log('Ampeln',len(AMP))
 # ============================================================ 4 Leitpfosten, Planken, Zaeune
 def leitpfosten():
@@ -518,7 +565,7 @@ def leitpfosten():
                 nn=np.array([-t[1],t[0]])*sd;x,z=p[i]+nn*(c['w'][i]/2+.6)
                 if frei(x,z,.15,ROAD|BLD|DRV|PATH|WALK|PROP|PARK):put('leitpfosten',x,z,yawf(*(-t*sd)));n+=1
     log('Leitpfosten',n)
-def modul(t,P,L,face=None,cu=(0,0,0,0),ende=None,luecke=None,y=0.,maxs=1.12,letzter=None,anfang=True,strang=None):
+def modul(t,P,L,face=None,cu=(0,0,0,0),ende=None,luecke=None,y=0.,maxs=1.12,letzter=None,anfang=True,strang=None,hoch=1.):
     """Zaun-/Plankenmodule entlang Linie P (Liste xz); L Modullaenge; face: Punktfunktion -> Richtung nach vorne; Hangneigung per Scherung"""
     P=np.asarray(P,float);l=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))];n=0
     # an Ecken trennen
@@ -538,14 +585,14 @@ def modul(t,P,L,face=None,cu=(0,0,0,0),ende=None,luecke=None,y=0.,maxs=1.12,letz
             if luecke and luecke(M,A,B):continue
             d/=q;f=np.array([d[1],-d[0]])            # lokale -Z bei X=d
             if face is not None and f@face(M)<0:d=-d;A,B=B,A;f=-f
-            yw=math.atan2(-d[1],d[0]);ha,hb=hoehe(*A),hoehe(*B);put(t,*M,yw,y=y,s=(q/L,1,1),cu=cu,shear=float((hb-ha)/q),h=float((ha+hb)/2));n+=1
+            yw=math.atan2(-d[1],d[0]);ha,hb=hoehe(*A),hoehe(*B);put(t,*M,yw,y=y,s=(q/L,hoch,1),cu=cu,shear=float((hb-ha)/q),h=float((ha+hb)/2));n+=1
     return n
 def planken():
     n=0;zur=lambda M:(lambda b:CH[b[1]]['p'][b[2]]-M if b else np.array([0,1.]))(kette_bei(*M,('motorway','motorway_link','secondary','tertiary'),60))
     for a,h,P in m['lines']:
-        if a=='guard_rail':n+=modul('planke',P,4.,zur)
+        if a=='guard_rail':n+=modul('planke',P,4.,zur,luecke=lambda M,A,B:im_kern(M) or im_kern(A) or im_kern(B))
         if a=='cable_barrier':n+=modul('seilsperre',P,2.5)
-        if a=='jersey_barrier':n+=modul('betonwand',P,4.)
+        if a=='jersey_barrier':n+=modul('betonwand',P,4.,luecke=lambda M,A,B:im_kern(M))
     # Mittelstreifen und Aussenrand der A8, soweit nicht kartiert
     GR=[LineString(P) for a,h,P in m['lines'] if a in('guard_rail','cable_barrier','jersey_barrier')];GRU=unary_union(GR).buffer(3.5) if GR else Polygon();lk=unary_union([LineString(c['p']) for c in CH if c['k']=='motorway_link']).buffer(9)
     for c in CH:
@@ -562,169 +609,28 @@ def planken():
             for e in getattr(g,'geoms',[g]):
                 if e.length>16:n+=modul('planke',np.array(e.coords),4.,zur,luecke=lambda M,A,B:ist(*A,ROAD) or ist(*B,ROAD))
     log('Schutzplanken-Module',n)
-WOHN=(1010,1122,1123,1131,1222,1022,1312,1313);WB=[i for i,b in enumerate(BM) if b['f'] in WOHN and b['a']>45];BPG=[Polygon(BM[i]['p']).buffer(0) for i in WB];BT=STRtree(BPG);ALLP=[Polygon(b['p']).buffer(0) for b in BM];ALLT=STRtree(ALLP)
-HOLZ=['#8a7258','#a58b66','#75614c','#8f897c','#b3a285','#665042'];LACK=['#2b2f31','#3b4a3c','#e6e4dc','#5a2f22']
-STIL=[('zaun_stab',2.5,16),('zaun_latten',2.,15),('zaun_jaeger',2.5,8),('zaun_metall',2.4,13),('zaun_masche',2.5,14),('mauer_putz',2.,7),('mauer_stein',2.,7),('mauer_sockel',2.,8),('sockel+metall',2.4,6),('gabione',2.,2),('nix',1.,17)]
-ZAUN=[]
-def zaun_zeichnen(t,P,L,q,face=None,luecke=None):
-    cu=(0,0,0,0)
-    if t in('zaun_latten','zaun_jaeger','zaun_sicht'):cu=(*lin(q.choice(HOLZ)),0)
-    if t=='mauer_putz':cu=(*lin(q.choice(['#d8d2c2','#e4dfd2','#c9b79a','#b8b6ae','#dcc9a4'])),0)
-    if t=='sockel+metall':a=modul('mauer_sockel',P,2.,face,luecke=luecke);return a+modul('zaun_metall',P,2.4,face,y=.30,luecke=luecke)
-    return modul(t,P,L,face,cu,luecke=luecke)
+# Belegliste (daten/ausstattung.json) -> Bauteil, Modullaenge, Farbe. 'hecke' und 'strauchreihe' setzt tools/bake_nature.py
+BAUT=dict(zaun_masche=('zaun_masche',2.5),zaun_draht=('zaun_masche',2.5),zaun_draht_niedrig=('zaun_masche',2.5),zaun_metall=('zaun_metall',2.4),gelaender_metall=('zaun_metall',2.4),zaun_jaeger=('zaun_jaeger',2.5,'#8a7258'),zaun_latten=('zaun_latten',2.,'#8f897c'),zaun_bretter=('zaun_sicht',1.8,'#94785a'),
+    mauer_naturstein=('mauer_stein',2.),mauer_bruchstein=('mauer_stein',2.),mauer_formstein=('mauer_beton',2.),mauer_beton=('mauer_beton',2.),mauer_putz=('mauer_putz',2.,'#d8d2c2'),mauer_sockel=('mauer_beton',2.))
 def zaeune():
-    n=collections.Counter()
-    # kartierte Zaeune und Mauern
-    for a,h,P in m['lines']:
-        if len(P)<2:continue
-        L=LineString(P).length
-        if a in('fence','wall','retaining_wall'):
-            q=random.Random(int(L*10));alt=ALT.buffer(120).contains(Point(P[0]))
-            lu=lambda M,A,B:ist(*M,ROAD|BLD) or ist(*A,ROAD) or ist(*B,ROAD)
-            if a=='fence':n['karte']+=modul('zaun_masche' if L>120 or h>1.5 else 'zaun_stab',P,2.5,luecke=lu)
-            else:n['karte']+=modul('mauer_stein' if alt or q.random()<.6 else 'mauer_beton',P,2.,luecke=lu)
-    # Vorgaerten: Hinterkante Gehweg/Fahrbahn vor Wohnhaeusern
-    base=unary_union([CL.buffer(.68,join_style=2),SW.buffer(.28,join_style=2)])   # ohne Gehweg bleibt ein halber Meter bis zur Fahrbahn
-    bar=unary_union([g for k,g in net['reg'] if k in(15,3,7,8,1,9,4,5)]);bar=bar.difference(unary_union([CL,SW]).buffer(.6)).buffer(.35)
-    bd=base.boundary;log('  Grundlinie',round(bd.length));haus=unary_union(BPG).buffer(16);bd=bd.intersection(haus)
-    bd=bd.difference(bar).difference(unary_union(net['BU']).buffer(.45));LS=[g for g in getattr(shapely.line_merge(bd) if bd.geom_type!='LineString' else bd,'geoms',[bd]) if g.length>2.2];log('  Randstuecke',len(LS))
-    for g in LS:
-        k=max(2,int(g.length/.7)+1);u=np.linspace(0,g.length,k);P=np.array([g.interpolate(v).coords[0] for v in u]);d=np.gradient(P,axis=0);d/=np.maximum(np.hypot(*d.T),1e-6)[:,None];nn=np.c_[-d[:,1],d[:,0]]
-        # Innenseite (Garten) bestimmen
-        i=k//2;sg=1 if not ist(*(P[i]+nn[i]*1.0),ROAD|WALK) else -1;nn=nn*sg
-        own=[];ok=[]
-        for x,v in zip(P,nn):
-            e=int(BT.nearest(Point(x+v*4)));own.append(e);gr=max(gruen(*(x+v*1.6)),gruen(*(x+v*2.8)),gruen(*(x+v*4.)));ok.append(BPG[e].distance(Point(x))<17 and gr>(.012 if WB[e]%5 else .05) and frei(*x,.1,BLD|DRV|PROP|CAR) and not ist(*(x+v*.8),ROAD|PARK|PATH) and not ALT.contains(Point(x)))
-        a=0
-        while a<k:
-            if not ok[a]:a+=1;continue
-            b=a
-            while b+1<k and ok[b+1] and own[b+1]==own[a]:b+=1
-            L=u[b]-u[a];e=own[a]
-            if L>2.:
-                q=random.Random(WB[e]*7+3);st=q.choices(STIL,[s[2] for s in STIL])[0];Px=P[a:b+1];hc=np.array(BM[WB[e]]['c'][:2] if len(BM[WB[e]]['c'])>1 else BPG[e].centroid.coords[0]);ins=nn[(a+b)//2]
-                # Eingang: naechster Punkt zur Hausmitte
-                tu_=TUER.get(WB[e]);hc=np.array([tu_[0]+tu_[3]*2.5,tu_[2]+tu_[4]*2.5]) if tu_ else hc
-                ti=int(np.hypot(*(Px-hc).T).argmin());tor=None
-                if L>5 and .9<ti*.7<L-.9 and q.random()<.8 and e not in TOR:tor=Px[ti];TOR.add(e)
-                if st[0]!='nix':
-                    lu=(lambda M,A,B,t=tor:t is not None and np.hypot(*(M-t))<1.3+0) if tor is not None else None
-                    Pz=Px+ins*.10
-                    if tor is not None and st[1]>1:
-                        # Linie am Tor teilen, damit die Oeffnung exakt 1,2 m breit ist
-                        dl=np.r_[0,np.cumsum(np.hypot(*np.diff(Pz,axis=0).T))];tu=dl[ti];w=.62
-                        for x0,x1 in((0,tu-w),(tu+w,dl[-1])):
-                            if x1-x0>.6:
-                                uu=np.r_[x0,dl[(dl>x0)&(dl<x1)],x1];n[st[0]]+=zaun_zeichnen(st[0],np.c_[np.interp(uu,dl,Pz[:,0]),np.interp(uu,dl,Pz[:,1])],st[1],random.Random(WB[e]),lambda M,f=-ins:f)
-                        yw=yawf(*-ins)
-                        if st[0] not in('zaun_latten','zaun_jaeger') or 1:put('gartentor',*Pz[ti],yw);n['tor']+=1
-                    else:n[st[0]]+=zaun_zeichnen(st[0],Pz,st[1],random.Random(WB[e]),lambda M,f=-ins:f)
-                    for x in Pz[::2]:kasten(*x,0,.5,.5)
-            a=b+1
-    grenzen(n);log('Zaeune',dict(n))
-WBI={i:k for k,i in enumerate(WB)};TOR=set();GRENZ=set();_tf=BK+'/bld_raw/netze.json';TUER={int(k):v for k,v in json.load(open(_tf)).get('tueren',{}).items() if v} if os.path.exists(_tf) else {}
-def grenzen(n):
-    """Grundstuecksgrenzen: Mittellinie zwischen Nachbarhaeusern (Garagen gehoeren zum naechsten Haus)"""
-    from scipy.spatial import Voronoi
-    P=[];O=[]
-    for i,g in enumerate(ALLP):
-        if g.is_empty or g.geom_type!='Polygon':continue
-        f_=BM[i]['f'];c=g.centroid
-        if i in WBI:o=WBI[i]
-        elif f_ in(2463,2461,2465,2513,2523,1313,2723,1610) and g.area<90:
-            o=int(BT.nearest(g))
-            if BPG[o].distance(g)>14:o=-1-i
-        else:o=-1-i
-        e=g.exterior;k=max(4,int(e.length/2.2))
-        for u in np.arange(k)/k*e.length:q=e.interpolate(u);P.append((q.x,q.y));O.append(o)
-    P=np.array(P);O=np.array(O);V=Voronoi(P);R_=collections.defaultdict(list)
-    for (a,b),(i,j) in zip(V.ridge_points,V.ridge_vertices):
-        if i<0 or j<0 or O[a]==O[b] or O[a]<0 and O[b]<0:continue
-        A,B=V.vertices[i],V.vertices[j];d=max(np.hypot(*(A-P[a])),np.hypot(*(B-P[a])))
-        if d>19 or d<.9 or np.hypot(*(A-B))>25:continue
-        R_[(min(O[a],O[b]),max(O[a],O[b]))].append(LineString([A,B]))
-    for (a,b),L in sorted(R_.items()):
-        q=random.Random(int(a*31+b*7))
-        if q.random()<.22:continue
-        g=shapely.line_merge(unary_union(L)).simplify(.7);st=q.choices([('zaun_masche',2.5),('zaun_stab',2.5),('zaun_latten',2.),('mauer_sockel',2.),('zaun_sicht',1.8),('zaun_jaeger',2.5)],[34,27,14,6,8,7])[0]
-        for e in getattr(g,'geoms',[g]):
-            if e.length<4:continue
-            # nur freie Stuecke
-            k=int(e.length/.5)+1;X=[e.interpolate(u).coords[0] for u in np.linspace(0,e.length,k)];ok=[frei(*x,.28,ROAD|BLD|DRV|WALK|PATH|PARK|CAR|PROP) and gruen(*x)>.0 for x in X]
-            # laeuft die Grenze laenger dicht neben einem schon gesetzten Zaun her, faellt das Stueck weg (kein Doppelzaun)
-            nb=[not frei(*x,1.5,PROP) for x in X];i=0
-            while i<k:
-                j=i
-                while j<k and nb[j]:j+=1
-                if j-i>5:
-                    for h_ in range(i,j):ok[h_]=False
-                i=max(j,i+1)
-            i=0
-            while i<k:
-                if not ok[i]:i+=1;continue
-                j=i
-                while j+1<k and ok[j+1]:j+=1
-                if j-i>7:
-                    Q_=np.array(LineString(X[i:j+1]).simplify(.3).coords);s_=st
-                    if st[0]=='zaun_sicht' and (j-i)*.5>9:zaun_zeichnen('zaun_masche',Q_,2.5,q);w=min(j,i+12);m_=np.array([X[i+3],X[w]]);s_=None;n['zaun_sicht']+=1
-                    if s_:n[s_[0]]+=zaun_zeichnen(s_[0],Q_,s_[1],q)
-                    for x in X[i:j+1:2]:kasten(*x,0,.45,.45)
-                i=j+1
-# ============================================================ 5 Tonnen, Kaesten, Moebel
-TON=dict(schwarz='#2b2d2f',braun='#5a3b25',gruen='#2c5c3a',blau='#1d4b86');LOSE=collections.Counter()
-def tonnen():
-    n=0
-    for i,t in TUER.items():
-        for e in np.arange(.2,4.,.5):kasten(t[0]+t[3]*e,t[2]+t[4]*e,0,1.3,1.3)
-    SCL=shapely.prepare(CL)
-    for k,i in enumerate(WB):
-        b=BM[i];q=random.Random(i*13+5);co=np.array(b['p'],float);P=BPG[k]
-        if P.distance(Point(co[0]))>1 or CL.distance(P)>26 or q.random()<.22:continue
-        e=[]
-        for a,c in zip(co,np.roll(co,-1,0)):
-            l=np.hypot(*(c-a))
-            if l<2.6:continue
-            t=(c-a)/l;nn=np.array([t[1],-t[0]]);mid=(a+c)/2
-            if P.contains(Point(mid+nn*.3)):nn=-nn
-            d=CL.distance(Point(mid+nn*2));e.append((d+q.uniform(0,3),a,t,nn,l))
-        e.sort(key=lambda a:a[0]);ar=['schwarz','braun','gruen','blau'];q.shuffle(ar);ar=ar[:q.choice((2,3,3,4))];fertig=False
-        for d,a,t,nn,l in e[:4]:
-            for u0 in(.55,l-.55-.72*(len(ar)-1),l*.5):
-                if u0<.4 or u0+.72*(len(ar)-1)>l-.3:continue
-                pos=[a+t*(u0+.72*j)+nn*.52 for j in range(len(ar))]
-                if all(frei(*p,.3,ROAD|BLD*0|DRV|WALK|PROP|CAR) and not ist(*p,BLD) for p in pos):
-                    for p,f in zip(pos,ar):put('tonne_120' if q.random()<.7 else 'tonne_240',*p,yawf(*nn)+q.uniform(-.09,.09),cu=(*lin(TON[f]),0));kasten(*p,0,.6,.6);n+=1
-                    fertig=True;break
-            if fertig:break
-    # Abfuhrtag: einzelne Strassen haben die Tonnen am Gehwegrand stehen
-    m_=0
-    for ci,c in enumerate(CH):
-        if c['k'] not in('residential','living_street') or random.Random(ci*3+1).random()>.30:continue
-        q=random.Random(ci);f=q.choice(('schwarz','blau','gruen','braun'))
-        for u in np.arange(9,c['s'][-1]-8,15.):
-            i=min(int(np.searchsorted(c['s'],u+q.uniform(-4,4))),len(c['p'])-1);t=tang(c,i)
-            if not c['town'][i]:continue
-            sd=q.choice((1,-1));nn=np.array([-t[1],t[0]])*sd;d=c['w'][i]/2
-            while d<c['w'][i]/2+3 and ist(*(c['p'][i]+nn*d),ROAD|PARK):d+=.15
-            for j in range(q.choice((1,1,2))):
-                x=c['p'][i]+nn*(d+.42)+t*.7*j
-                if frei(*x,.3,ROAD|BLD|DRV|PROP|CAR):put('tonne_120' if q.random()<.75 else 'tonne_240',*x,yawf(*-nn)+q.uniform(-.25,.25),cu=(*lin(TON[f]),0));kasten(*x,0,.6,.6);m_+=1
-    log('Tonnen',n,'am Strassenrand',m_)
-def an_wand(i,b_,off,q,breite=1.):
-    """freier Platz an einer Aussenwand von Gebaeude i"""
-    co=np.array(BM[i]['p'],float);P=ALLP[i];o=[]
-    for a,c in zip(co,np.roll(co,-1,0)):
-        l=np.hypot(*(c-a))
-        if l<b_+1:continue
-        t=(c-a)/l;nn=np.array([t[1],-t[0]])
-        if P.contains(Point((a+c)/2+nn*.3)):nn=-nn
-        o.append((a,t,nn,l))
-    q.shuffle(o)
-    for a,t,nn,l in o:
-        for _ in range(3):
-            u=q.uniform(b_/2+.3,l-b_/2-.3);x=a+t*u+nn*off
-            if frei(*x,b_/2*breite,ROAD|PROP|CAR|WALK) and not ist(*x,BLD):return x,nn,t
-    return None
+    """nur Abschnitte mit Beleg, genau auf ihrer Lage und in ihrer Hoehe; nichts wird gewuerfelt"""
+    n=collections.Counter();lu=lambda M,A,B:ist(*M,ROAD|BLD) or ist(*A,ROAD) or ist(*B,ROAD)
+    def setze(b,P,h,y=0.):
+        t=b[0];v=modul(t,P,b[1],cu=(*lin(b[2]),0) if len(b)>2 else (0,0,0,0),luecke=lu,y=y,hoch=max(.3,min(7.,h/MOD[t]['aabb'][4])));n[t]+=v
+    for art,h,P in AUS['linien']:
+        T=[t for t in art.split('+') if t not in('hecke','strauchreihe')];l=LineString(P).length
+        if not T:continue
+        if art=='zaun':setze(('zaun_masche',2.5) if l>60 or (h or 0)>1.5 else ('zaun_stab',2.5),P,h or 1.4)
+        elif art=='mauer':setze(('mauer_stein',2.) if ALT.buffer(120).contains(Point(P[0])) and (h or 1)<3 else ('mauer_beton',2.),P,h or 1.)
+        elif len(T)==2:s=.45*h;setze(BAUT[T[0]],P,s);setze(BAUT[T[1]],P,h-s,s)      # Mauer mit Zaun darauf
+        else:setze(BAUT[T[0]],P,h*(.5 if '+hecke' in art and T[0][:5]=='mauer' else 1.))
+    log('Zaeune, Mauern mit Beleg',dict(n))
+def becken():
+    """Schwimmbecken aus dem Luftbild: Rand steht auf dem hoechsten Punkt des Gelaendes, Schuerze reicht darunter"""
+    for x,z,l,b,w,rund in AUS['becken']:
+        c,s=math.cos(math.radians(w)),math.sin(math.radians(w));h=max(float(hoehe(x+c*a*l-s*e*b,z+s*a*l+c*e*b)) for a in np.linspace(-.56,.56,13) for e in np.linspace(-.56,.56,9));put('becken_rund' if rund else 'becken',x,z,math.atan2(-s,c),s=(l,1,b),y=h+.17-float(hoehe(x,z)));kasten(x,z,math.atan2(-s,c),l+.4,b+.4)      # Wasser liegt ueber dem hoechsten Punkt (als y, weil props.gd die Bezugshoehe an den Boden angleicht)
+    log('Schwimmbecken',len(AUS['becken']))
+# ============================================================ 5 Moebel, Sport
 def moebel():
     n=collections.Counter();Pt=collections.defaultdict(list)
     for p in m['pts']:Pt[p[0]].append(p)
@@ -759,13 +665,11 @@ def moebel():
     for a,t in(('bench','bank'),('waste_basket','papierkorb'),('post_box','briefkasten'),('bollard','poller')):
         for p in Pt[a]:
             x,z=p[1],p[2]
+            if a=='bollard' and KERN[int((z+H/2)*Q),int((x+W/2)*Q)]:continue      # Poller mitten auf einer befahrenen Gasse des Verkehrsnetzes
             if ist(x,z,ROAD) and a!='bollard':q=such(x,z,.35)
-            else:q=such(x,z,.3,ROAD|BLD|PROP,3) if a!='bollard' else (x,z)
+            else:q=(such(x,z,.3,ROAD|BLD|PROP|WALK|PATH,2.6) or such(x,z,.3,ROAD|BLD|PROP,3)) if a!='bollard' else (x,z)
             if q is None:continue
             put(t,*q,yawf(*zurstr(*q)),cu=(0,0,0,0));kasten(*q,0,1.2 if t=='bank' else .5,.6);n[t]+=1
-            if t=='bank' and rnd.random()<.5:
-                v=such(q[0]+1.4,q[1],.25)
-                if v and math.dist(v,q)<3:put('papierkorb',*v,yawf(*zurstr(*v)));n['papierkorb']+=1
     for x,z,t in OSM['p']:
         b=t.get('barrier')
         if b=='block':put('steinblock',x,z,rnd.uniform(0,6.28),s=rnd.uniform(.75,1.15));n['block']+=1
@@ -796,28 +700,6 @@ def moebel():
                     e=np.array(q)+u*(j-1.5)*.95
                     if frei(*e,.25,ROAD|BLD|PROP):put('fahrradbuegel',*e,yw+PI/2);n['radbuegel']+=1
         elif t.get('man_made') in('street_cabinet',):q=such(x,z,.5);q and put('stromkasten',*q,yawf(*zurstr(*q)));n['kasten']+=1
-    # Stromverteiler, Telekom, Hydrantenschilder entlang der Ortsstrassen
-    for ci,c in enumerate(CH):
-        if c['k'] not in('residential','secondary','tertiary','living_street','unclassified') or c['s'][-1]<40:continue
-        q=random.Random(ci*5+2);u=q.uniform(10,60)
-        while u<c['s'][-1]-6:
-            i=min(int(np.searchsorted(c['s'],u)),len(c['p'])-1);t=tang(c,i);ok=False
-            if c['town'][i]:
-                for sd in q.sample((1,-1),2):
-                    nn=np.array([-t[1],t[0]])*sd;d=c['w'][i]/2
-                    while d<c['w'][i]/2+6 and ist(*(c['p'][i]+nn*d),ROAD|PARK|WALK):d+=.15
-                    typ=q.choices(('stromkasten','telekomkasten','hydrant'),(3,2,6))[0];r=dict(stromkasten=.6,telekomkasten=.45,hydrant=.15)[typ]
-                    for e in(.32,.6):
-                        x=c['p'][i]+nn*(d+e)
-                        if frei(*x,r,ROAD|WALK*0|BLD|DRV|PROP):
-                            yw=yawf(*-nn)
-                            if typ=='hydrant':
-                                g=gid();put('hydrantpfosten',*x,yw,s=(1,1.0,1),g=g);a=Z['hydrant'];put('schild_rect',x[0]-nn[0]*.03,x[1]-nn[1]*.03,yw,y=.86,s=(a[4],a[5],1),cu=a[:4],g=g,basis=tuple(x))
-                                a=Z['gelb'];put('schild_rect',x[0]-nn[0]*.03,x[1]-nn[1]*.03,yw,y=.66,s=(a[4]*.5,a[5],1),cu=a[:4],g=g,basis=tuple(x)) if q.random()<.3 else None
-                            else:put(typ,*x,yw);kasten(*x,yw,1.3,.6)
-                            n[typ]+=1;ok=True;break
-                    if ok:break
-            u+=q.uniform(45,95) if ok else 14
     log('Moebel',dict(n))
 def sport():
     n=collections.Counter()
@@ -836,14 +718,9 @@ def sport():
                     for sg in(1,-1):
                         q=c+u*a*l+v*sg*(w/2+3.5)
                         if frei(*q,.4,ROAD|BLD|PROP) and lampe_ok(*q,30):laterne('lamp_flut',*q,yawf(*(-v*sg)));n['flut']+=1
-        if k=='S:tennis':
-            c,u,l,w=rect(P);put('tennisnetz',*c,yawf(*u));n['tennisnetz']+=1;e=LineString(Polygon(P).buffer(1.5,join_style=2).exterior.coords);n['zaun']+=modul('zaun_masche',np.array(e.coords),2.5,luecke=lambda M,A,B:ist(*M,BLD|ROAD|PROP))
-        if k=='Y':
-            g=Polygon(P).buffer(0);q=random.Random(int(g.area));I=g.buffer(-2.2);I=I if not I.is_empty else g;x0,y0,x1,y1=I.bounds;da=[]
-            for t,r in(('spielturm',2.9),('schaukel',2.7),('sandkasten',2.),('wippe',1.9),('federtier',1.2),('federtier',1.2),('bank',1.),('bank',1.),('picknick',1.3),('papierkorb',.6)):
-                for _ in range(160):
-                    x=(q.uniform(x0,x1),q.uniform(y0,y1))
-                    if I.contains(Point(x)) and all(math.dist(x,a)>r+s for a,s in da) and frei(*x,.8,ROAD|BLD|PROP):v=np.array(I.centroid.coords[0])-x;put(t,*x,yawf(*v) if t in('bank','papierkorb') else q.uniform(0,6.28));da.append((x,r));n[t]+=1;break
+        if k=='S:tennis':c,u,l,w=rect(P);put('tennisnetz',*c,yawf(*u));n['tennisnetz']+=1
+    for g in geoms(unary_union([Polygon(P).buffer(1.5,join_style=2) for k,P in m['areas'] if k=='S:tennis'])):n['zaun']+=modul('zaun_masche',np.array(g.simplify(.3).exterior.coords),2.5,luecke=lambda M,A,B:ist(*M,BLD|ROAD|PROP))   # je Block ein Zaun aussen (Luftbild)
+    for t,x,z,w in AUS['spiel']:put(t,x,z,-math.radians(w));kasten(x,z,0,2.,2.);n[t]+=1
     # Solarpark an der A8: Zaunlinie aus OSM umschliesst ihn
     SP=None
     for a,h,P in m['lines']:
@@ -856,144 +733,10 @@ def sport():
         for x in np.arange(x0+3,x1,6.16):
             if I.contains(box(x-3,z-1.6,x+3,z+1.6)) and not 70<x-x0<75:put('solartisch',x,z,PI);n['solar']+=1   # Front nach Sueden
     log('Sport/Spiel/Solar',dict(n))
-def feld_wald():
-    n=collections.Counter();q=random.Random(9);RDG=unary_union([LineString(c['p']) for c in CH if c['k'] in('secondary','tertiary','residential','track','unclassified')])
-    A=[Polygon(P).buffer(0) for k,P in m['areas'] if k in('A','M')];A=sorted([g for g in A if g.area>6000],key=lambda g:g.distance(Point(0,600)));cnt=0
-    for i,g in enumerate(A):
-        if q.random()>.34 or cnt>17:continue
-        for p in geoms(g):
-            if p.area<6000:continue
-            r=np.array(p.minimum_rotated_rectangle.exterior.coords)[:4];a,b=r[1]-r[0],r[2]-r[1]
-            if np.hypot(*a)<np.hypot(*b):a,b=b,a
-            u,v=a/np.hypot(*a),b/np.hypot(*b);c=np.array(p.centroid.coords[0]);I=p.buffer(-7);sil=q.random()<.3;k=0;yw=math.atan2(-u[1],u[0])
-            for e in np.arange(-q.choice((2,3))*21,64,21.):
-                for d in np.arange(-150,150,q.uniform(24,34)):
-                    x=c+u*(d+q.uniform(-4,4))+v*(e+q.uniform(-1.5,1.5))
-                    if k<26 and I.contains(Point(x)) and frei(*x,.9,255) and (CHM is None or CHM[int(x[1]+H/2),int(x[0]+W/2)]<.8):put('siloballen' if sil else 'strohballen',*x,yw+PI/2+q.uniform(-.3,.3),cu=(*lin('#dfe6dc' if q.random()<.7 else '#b6cfb0'),0) if sil else(0,0,0,0));k+=1;n['ballen']+=1
-            cnt+=k>3
-    F=[Polygon(P).buffer(0) for k,P in m['areas'] if k=='F'];FU=unary_union(F)
-    for ci,c in enumerate(CH):
-        if c['k']!='track' or c['s'][-1]<80:continue
-        for u in np.arange(25,c['s'][-1]-15,70.):
-            i=min(int(np.searchsorted(c['s'],u)),len(c['p'])-1);x=c['p'][i]
-            if not FU.contains(Point(x)) or q.random()>.16:continue
-            t=tang(c,i);sd=q.choice((1,-1));nn=np.array([-t[1],t[0]])*sd;p=x+nn*(c['w'][i]/2+1.6)
-            if all(frei(*(p+t*a),.6,ROAD|PATH|BLD|PROP) for a in(-1.8,0,1.8)):
-                for j in range(q.choice((1,2,2,3))):
-                    e=p+t*j*4.3
-                    if frei(*e,.8,ROAD|PATH|BLD|PROP):put('holzstapel',*e,yawf(*-nn));kasten(*e,yawf(*-nn),4.4,1.2);n['holz']+=1
-    # Brennholz an Haeusern
-    for k,i in enumerate(WB):
-        if q.random()<.10:
-            w=an_wand(i,2.6,.62,q)
-            if w:put('holzstapel',*w[0],yawf(*w[1]),s=(.55,.8,.7));kasten(*w[0],yawf(*w[1]),2.4,.9);n['brennholz']+=1
-    log('Feld/Wald',dict(n))
-def gewerbe():
-    n=collections.Counter();q=random.Random(5)
-    for i,b in enumerate(BM):
-        if b['f'] in(2112,2111,2140,2120,2723,2721,2050,2130) and b['a']>150:
-            for _ in range(q.choice((1,2,3)) if b['f'] not in(2723,2721) else q.choice((0,1))):
-                w=an_wand(i,1.6,.95,q)
-                if not w:continue
-                x,nn,t=w;a=q.random()
-                if a<.4:
-                    for j in range(q.randint(2,7)):put('palette',x[0]+q.uniform(-.03,.03),x[1]+q.uniform(-.03,.03),yawf(*nn)+q.uniform(-.05,.05),y=j*.146);n['palette']+=1
-                elif a<.7:
-                    for j in range(q.randint(3,8)):put('kiste',*(x+t*((j%3)-1)*.44),yawf(*nn)+q.uniform(-.08,.08),y=(j//3)*.285,cu=(*lin(q.choice(['#b3201f','#1e4f8f','#d8a01c','#2f6b3f'])),0));n['kiste']+=1
-                else:put('container_1100',*(x+nn*.1),yawf(*nn),cu=(*lin(q.choice(['#2b2d2f','#2b2d2f','#1d4b86','#5a3b25'])),0));n['container']+=1
-                kasten(*x,yawf(*nn),1.6,1.4)
-    # Supermaerkte
-    for x,z,cl in((-222.5,363.4,'#1f57a6'),(-205.5,428.1,'#d8a01c'),(-155.3,499.1,'#b3201f')):
-        i=min(range(len(BM)),key=lambda k:ALLP[k].distance(Point(x,z)));w=None
-        for _ in range(12):
-            w=an_wand(i,3.4,3.2,q,.9)
-            if w and ist(*(w[0]+w[1]*4),PARK|ROAD):break
-        if not w:continue
-        p,nn,t=w;yw=yawf(*nn);put('wagenbox',*p,yw);kasten(*p,yw,3.2,5.);n['wagenbox']+=1
-        for o in(-.62,.05,.7):put('wagenreihe',*(p+t*o*1.),yw,cu=(*lin(cl),0));n['wagenreihe']+=1
-        PK=[(a,e) for a in np.arange(p[0]-38,p[0]+38,2.) for e in np.arange(p[1]-38,p[1]+38,2.) if ist(a,e,PARK) and frei(a,e,.4,BLD|PROP|CAR)]
-        for a,e in q.sample(PK,min(9,len(PK))):put('einkaufswagen',a+q.uniform(-.5,.5),e+q.uniform(-.5,.5),q.uniform(0,6.28),cu=(*lin(cl),0));n['einkaufswagen']+=1
-    # Slalom auf dem Mitfahrerparkplatz + Baustelle im Gewerbegebiet
-    P=[Polygon(P).buffer(0) for k,P in m['areas'] if k=='P'];g=max((p for p in P if p.distance(Point(410,-1650))<40),key=lambda p:p.area,default=None)
-    big=sorted(P,key=lambda p:-p.area)[:14]
-    for p in big:
-        c=np.array(p.representative_point().coords[0]);r=np.array(p.minimum_rotated_rectangle.exterior.coords)[:4];a,b=r[1]-r[0],r[2]-r[1]
-        if np.hypot(*a)<np.hypot(*b):a,b=b,a
-        u=a/np.hypot(*a);best=[]
-        for off in np.arange(-24,25,3.):
-            v=np.array([-u[1],u[0]]);L=[]
-            for d in np.arange(-32,32,4.5):
-                x=c+v*off+u*d
-                if p.buffer(-1.5).contains(Point(x)) and frei(*x,1.6,BLD|PROP|CAR|DRV):L.append(x)
-                elif len(L)>len(best):best=L;L=[]
-                else:L=[]
-            if len(L)>len(best):best=L
-        if len(best)>=6 and n['slalom']<5:
-            for x in best[:10]:put('pylon',*x,q.uniform(0,6.28));n['pylon']+=1
-            n['slalom']+=1
-    # kleine Baustellen am Fahrbahnrand (Gehwegseite)
-    bs=0
-    for ci in q.sample(range(len(CH)),len(CH)):
-        c=CH[ci]
-        if c['k'] not in('residential','secondary') or c['s'][-1]<70 or bs>=7:continue
-        i=len(c['p'])//2;t=tang(c,i)
-        if not c['town'][i]:continue
-        for sd in(1,-1):
-            nn=np.array([-t[1],t[0]])*sd;d=c['w'][i]/2+.1
-            while d<c['w'][i]/2+4 and ist(*(c['p'][i]+nn*d),ROAD|PARK):d+=.15
-            C=c['p'][i]+nn*(d+.75)
-            if all(frei(*(C+t*a),.55,ROAD|BLD|DRV|PROP) for a in(-7,-4.5,-2,0,2,4.5,7)):
-                for a in(-7,7):put('absperrung',*(C+t*a),yawf(*(t*np.sign(a))));n['absperrung']+=1
-                for a in(-5,-1.5,2.,5.5):put('bauzaun',*(C+t*a*.95+nn*.55),yawf(*-nn));n['bauzaun']+=1
-                for a in(-5.5,-2.7,0,2.7,5.5):put('warnbake',*(C+t*a-nn*.45),yawf(*-(t*1.)));n['warnbake']+=1
-                for a in(-3.6,3.4):put('pylon',*(C+t*a),q.uniform(0,6.28));n['pylon']+=1
-                put('palette',*(C+t*.8),yawf(*nn)+.2);put('palette',*(C+t*.8),yawf(*nn)+.26,y=.146);kasten(*C,yawf(*nn),15.6,2.5);bs+=1;break
-    log('Gewerbe/Baustellen',dict(n),'Baustellen',bs)
-def garten():
+def grosses():
     n=collections.Counter()
-    for k,i in enumerate(WB):
-        q=random.Random(i*17+1)
-        if q.random()>.42:continue
-        P=BPG[k];c=np.array(P.centroid.coords[0]);b=kette_bei(*c,('residential','secondary','tertiary','living_street','unclassified'),45)
-        if b is None:continue
-        v=c-CH[b[1]]['p'][b[2]];v/=max(np.hypot(*v),1e-6);R0=math.sqrt(P.area)*.5
-        for _ in range(14):
-            a=q.uniform(-1.3,1.3);d=np.array([v[0]*math.cos(a)-v[1]*math.sin(a),v[0]*math.sin(a)+v[1]*math.cos(a)]);x=c+d*(R0+q.uniform(3,6.5))
-            if frei(*x,1.7,255) and gruen(*x)>.03 and (CHM is None or CHM[int(x[1]+H/2),int(x[0]+W/2)]<1.):
-                cl=q.choice(['#e9e7df','#3f5f45','#6e6a63','#7a2a22','#d9d4c4']);put('gartentisch',*x,q.uniform(0,6.28),cu=(*lin(cl),0));n['tisch']+=1
-                for j in range(q.choice((2,3,4))):
-                    f=j*PI/2+q.uniform(-.25,.25);e=x+np.array([math.cos(f),math.sin(f)])*q.uniform(.75,1.05);put('gartenstuhl',*e,yawf(*(x-e))+q.uniform(-.3,.3),cu=(*lin(cl),0));n['stuhl']+=1
-                if q.random()<.45:e=x+np.array([.75,-.5]);put('sonnenschirm',*e,q.uniform(0,6.28),cu=(*lin(q.choice(['#b3282d','#2f6b45','#1d4b86','#d98c1c','#e6dfcc'])),0));n['schirm']+=1
-                kasten(*x,0,3,3);break
-    # Altstadt: Kuebel, Poller, Sitzbaenke rund um die Plaetze
-    pl=[Polygon(p) for p in gn.PLAZAS]
-    for g in pl:
-        e=g.buffer(-1.4)
-        if e.is_empty or e.geom_type!='Polygon':continue
-        L=e.exterior;q=random.Random(int(g.area))
-        for u in np.arange(2,L.length,6.5):
-            x=L.interpolate(u);x=(x.x,x.y)
-            if frei(*x,.55,BLD|PROP|CAR):
-                r=q.random()
-                if r<.55:put('blumenkuebel',*x,q.uniform(0,6.28),s=q.uniform(.85,1.1));kasten(*x,0,1,1);n['kuebel']+=1
-                elif r<.75:v=np.array(g.centroid.coords[0])-x;put('bank',*x,yawf(*v));kasten(*x,0,1.8,1.);n['bank']+=1
-    AR=ALT.buffer(10)
-    for ci,c in enumerate(CH):
-        if c['k'] not in('residential','living_street','secondary','footway'):continue
-        q=random.Random(ci)
-        for u in np.arange(5,c['s'][-1]-4,11.):
-            i=min(int(np.searchsorted(c['s'],u)),len(c['p'])-1)
-            if not AR.contains(Point(c['p'][i])) or q.random()>.55:continue
-            t=tang(c,i);sd=q.choice((1,-1));nn=np.array([-t[1],t[0]])*sd;d=c['w'][i]/2+.3
-            while d<c['w'][i]/2+3 and ist(*(c['p'][i]+nn*d),ROAD):d+=.15
-            x=c['p'][i]+nn*(d+.55);ty=q.choice(('blumenkuebel','blumenkasten','poller_alt','poller_alt','blumenkuebel'))
-            if frei(*x,.5,ROAD|BLD|DRV|PROP|CAR):put(ty,*x,yawf(*-nn),s=.8 if ty=='blumenkuebel' else 1.);kasten(*x,0,1,1);n[ty]+=1
-    # Grosses
     put('werbemast',432.6,-1454.2,.35);put('funkmast',613.8,410.9,.4);put('funkmast',-162.9,-1541.1,1.2);n['gross']=3
-    for x,z in((-96,846),(-71,868),(-18,942),(6,868)):
-        for e in((0,0),(3,0),(0,3),(-3,0),(0,-3)):
-            if frei(x+e[0],z+e[1],.3,ROAD|BLD|PROP|DRV):L=random.Random(int(x)).sample(['i_Schloss_l','i_Marktplatz_r','i_Stadthalle_r','i_Schule_l','i_Sportzentrum_r','i_Friedhof_l'],3);schild(x+e[0],z+e[1],(0,1),L,unten=2.1,doppel=.6);n['innenwegweiser']+=1;break
-    log('Garten/Altstadt',dict(n))
+    log('Grosses',dict(n))
 # ============================================================ 6 FESTE REGEL: nichts Festes in der Fahrspur
 from freiflaechen import Fahrspur
 SPUR=Fahrspur(CH)
@@ -1048,14 +791,15 @@ def spur_raeumen():
         if not INST[t]:del INST[t]
     log('Fahrspur: zur Seite',sum(ge.values()),dict(ge));log('Fahrspur: weggenommen',sum(we.values()),dict(we))
     rest=collections.Counter(t for t in INST for a in INST[t] for p in grundriss(t,a) if SPUR.abstand([p],.1)[0]<=0);log('Fahrspur: noch darin',sum(rest.values()),dict(rest))
-signs();ortstafeln();strassennamen();autobahn();ampeln();leitpfosten();planken();sport();moebel();gewerbe();zaeune();tonnen();feld_wald();garten();spur_raeumen()
+signs();ortstafeln();strassennamen();autobahn();ampeln();zaeune();becken();leitpfosten();planken();sport();moebel();grosses();spur_raeumen()
 # ============================================================ Schreiben
 ty=sorted(INST);bufs=[];cells=[];gids=[];off=0;head={}
 for t in ty:
     a=np.array(INST[t],np.float64);cx=np.floor((a[:,16]+W/2)/CELL).astype(int);cz=np.floor((a[:,17]+H/2)/CELL).astype(int);k=cz*(W//CELL)+cx;o=np.argsort(k,kind='stable');a,k=a[o],k[o];u,st,cn=np.unique(k,return_index=True,return_counts=True)
     head[t]=dict(n=len(a),o=off,c=len(cells));cells+=[(int(x),int(s),int(c)) for x,s,c in zip(u,st,cn)];head[t]['cn']=len(cells)-head[t]['c']
     bufs.append(a[:,:16].astype(np.float32));gids.append(np.c_[a[:,18],a[:,19]]);bs=a[:,[16,17]].astype(np.float32);bufs[-1]=bufs[-1];gids[-1]=np.c_[a[:,16],a[:,17],a[:,18],a[:,19]].astype(np.float32);off+=len(a)
-os.makedirs(BK,exist_ok=True);A=np.vstack(bufs);Gd=np.vstack(gids);C=np.array(cells,np.int32)
-with open(BK+'/props.bin','wb') as f:f.write(A.tobytes());f.write(Gd.tobytes());f.write(C.tobytes())
-json.dump(dict(cell=CELL,nx=W//CELL,nz=H//CELL,n=len(A),cells=len(C),types=head,ampeln=AMP,ort=[[round(float(v),2) if not isinstance(v,str) else v for v in o] for o in ORT]),open(BK+'/props.json','w'),ensure_ascii=False,separators=(',',':'))
-tris=sum(head[t]['n']*MOD[t]['tris'][2] for t in ty);log('auf Wahrzeichen-Grundstuecken weggelassen:',dict(NWZ));log('fertig:',len(A),'Teile,',len(ty),'Arten,',os.path.getsize(BK+'/props.bin')//1024,'KB, alles in LOD2:',tris,'Dreiecke');print({t:head[t]['n'] for t in ty})
+BZ=os.environ.get('ZT_PROPS_NACH',BK);os.makedirs(BZ,exist_ok=True);A=np.vstack(bufs);Gd=np.vstack(gids);C=np.array(cells,np.int32)
+with open(BZ+'/props.bin.neu','wb') as f:f.write(A.tobytes());f.write(Gd.tobytes());f.write(C.tobytes())
+json.dump(dict(cell=CELL,nx=W//CELL,nz=H//CELL,n=len(A),cells=len(C),types=head,ampeln=AMP,ort=[[round(float(v),2) if not isinstance(v,str) else v for v in o] for o in ORT]),open(BZ+'/props.json.neu','w'),ensure_ascii=False,separators=(',',':'))
+for f in('props.bin','props.json'):os.replace(f'{BZ}/{f}.neu',f'{BZ}/{f}')
+tris=sum(head[t]['n']*MOD[t]['tris'][2] for t in ty);log('auf Wahrzeichen-Grundstuecken weggelassen:',dict(NWZ));log('fertig:',len(A),'Teile,',len(ty),'Arten,',os.path.getsize(BZ+'/props.bin')//1024,'KB, alles in LOD2:',tris,'Dreiecke');print({t:head[t]['n'] for t in ty})

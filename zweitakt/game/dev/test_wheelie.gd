@@ -2,7 +2,7 @@ extends "res://dev/pruef_wheelie.gd"
 ## Kupplung, Schalten, Wheelie, Stoppie (ohne Grafik). Alle Eingaben sind wie auf der Tastatur nur 0 oder 1. Aufruf:
 ##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_wheelie.gd -- [--only=serie,teile] [--moped=s51,star] [--lang]
 ## Ohne --only laeuft liste() (gut 5 Minuten). Verlaeufe als Zahlenreihe und die Tabelle aller Mopeds: dev/pruef_wheelie.gd. Dort steht auch der nachgemachte Balancierer (Klasse Mensch) und LEITER (Umbau Teil fuer Teil)
-func liste() -> Array: return ["serie", "teile", "kippt", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "scrape", "stoppie_halten", "gangwahl", "automatik", "modus", "echt", "dyno"]
+func liste() -> Array: return ["serie", "teile", "kippt", "ueber90", "balance", "wtasten", "hilfe", "modus_e", "wlenken", "gas_allein", "grenze", "gas_schalter", "mitte", "rampe", "hang", "gedrosselt", "stoppie_alle", "scrape", "stoppie_halten", "gangwahl", "automatik", "modus", "echt", "dyno"]
 func mopeds() -> Array: return Array(str(args.moped).split(",")) if args.has("moped") else game.catalog.bikes.keys()
 func teile(bk: String, n: String) -> Array:
 	for l: Array in leiter(bk): if str(l[0]).begins_with(n): return l[1]
@@ -37,11 +37,19 @@ func t_teile() -> void:
 
 ## Wer auf einem starken Moped nur Gas haelt, kippt nach hinten
 ## 0.2.2: Dazwischen setzt erst das Heck auf (Scrape). Wer dort weiter Vollgas haelt, fliegt nach gut 1,2 s, mit viel Schwung sofort (Vorgabe Teil B, darum bis 4,2 s statt 3)
+## Nacht-Vorgabe 2a: ueber 90 Grad stuetzt das Heck, erst bei rund 118 Grad liegt er. Das dauert laenger und man sieht es kommen, darum bis 6 s
 func t_kippt() -> void:
 	for x: Array in [["s51", "voll"], ["beta", "voll"], ["sr50", "voll"], ["eride", "serie"]]:
 		var lo := 9.0; var hi := 0.0; var n := 0
-		for v: float in [6.0, 12.0, 20.0]: await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = v, dauer = 5.0}); lo = minf(lo, r.nach); hi = maxf(hi, r.nach); n += int(r.sturz and r.grund == "ueberschlag")
-		ok("%s %s, nur W: nach hinten ueber" % x, n == 3 and lo > 0.9 and hi < 4.2, "%d/3, nach %.1f bis %.1f s" % [n, lo, hi])
+		for v: float in [6.0, 12.0, 20.0]: await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = v, dauer = 7.0}); lo = minf(lo, r.nach); hi = maxf(hi, r.nach); n += int(r.sturz and r.grund == "ueberschlag")
+		ok("%s %s, nur W: nach hinten ueber" % x, n == 3 and lo > 1.8 and hi < 6.0, "%d/3, nach %.1f bis %.1f s" % [n, lo, hi])
+
+## Ueber die Senkrechte hinaus und heil wieder herunter (Klasse Weit: Tasten, 250 ms Verzug, zielt auf 100 Grad), und wer mal nicht aufpasst (0,4 bis 0,9 s zu lange W), faellt bei Normal nicht
+func t_ueber90() -> void:
+	for x: Array in [["s51", "voll"], ["beta", "voll"], ["eride", "serie"]]:
+		var gut := 0; var s := 0; var mx := 0.0
+		for i in 4: await bau(x[0], teile(x[0], x[1])); await sim(0.3, func(_t): return false); var r := await ein_ueber(0.25, i + 1); gut += int(r.ueber90 >= 2.0 and r.unten); s += int(r.sturz != ""); mx = maxf(mx, r.max)
+		ok("%s %s: ueber 90 Grad halten und wieder herunter" % x, gut >= 3 and s == 0 and mx > 95.0, "%d/4, %d Stuerze, bis %.0f°" % [gut, s, mx])
 
 ## Der nachgemachte Mensch: 200 ms Verzug haelt im Mittel 6 bis 15 s (streut stark, deshalb hier Spiel), 60 ms (fast) beliebig lange
 func t_balance() -> void:
@@ -79,8 +87,8 @@ func t_wtasten() -> void:
 func t_hilfe() -> void:
 	for x: Array in [["s51", "voll"], ["eride", "serie"]]:
 		var n := []
-		for h: float in [1.0, 0.6, 0.1]: await bau(x[0], teile(x[0], x[1]), h); var r := await lauf({v0 = 12.0, dauer = 6.0}); n.append(r.nach if r.sturz else 99.0)
-		ok("%s %s: Leicht kippt nie, Normal ja, Echt frueher" % x, n[0] > 90.0 and n[1] < 4.2 and n[2] < n[1] + 0.05, "Sturz nach %s s (99 = keiner)" % [n])
+		for h: float in [1.0, 0.6, 0.1]: await bau(x[0], teile(x[0], x[1]), h); var r := await lauf({v0 = 12.0, dauer = 8.0}); n.append(r.nach if r.sturz else 99.0)
+		ok("%s %s: Leicht kippt nie, Normal ja, Echt frueher" % x, n[0] > 90.0 and n[1] < 6.0 and n[2] < n[1] + 0.05, "Sturz nach %s s (99 = keiner)" % [n])
 	await bau("s51", teile("s51", "voll"), 0.1); var r := await lauf({art = "gas", v0 = 5.0, dauer = 5.0}); ok("Echt: ein starkes Moped faengt keiner, Gas allein wirft ab", r.sturz, kurz_(r))
 
 ## E Ride: Umschalt tippen = Modus an/aus, S halten = Modus aus, Umschalt + S = Stoppie
@@ -99,7 +107,7 @@ func t_wlenken() -> void:
 		for i in 12:
 			await bau(x[0], teile(x[0], x[1])); var r := await lauf({v0 = 14.0, dann = "mensch", tau = 0.06, samen = i + 1, dauer = 8.0, schlange = 3.5}); gut += int(not r.sturz and r.lang > 5.0)
 		await bau(x[0], teile(x[0], x[1])); var w := await lauf({v0 = 25.0, dann = "mensch", tau = 0.06, dauer = 8.0, lenk = 1.0, lenk_ab = 1.0})      # unter 15 km/h darf er langsam im Kreis drehen
-		ok("%s %s: Schlangenlinien gehen" % x, gut >= 6, "%d/12" % gut); ok("%s %s: zu wild rutscht weg" % x, w.sturz and w.nach > 2.0, kurz_(w))
+		ok("%s %s: Schlangenlinien gehen" % x, gut >= 6, "%d/12" % gut); ok("%s %s: D gehalten, ruhiger Bogen, kein Sturz" % x, not w.sturz and w.lang > 5.0, kurz_(w))      # frueher: nach 2 s "rutscher". Der Spieler verstand nicht, warum er liegt (Vorgabe Nacht: kein Zufalls-Sturz, Kurven wie in echt), also lehnt sie jetzt nur sanft
 
 ## Sehr starke Mopeds heben mit Gas allein (Normal: gefangen, nie ueber den Kipppunkt), auch in der Kurve. Halbes Gas und nach vorn gelehnt bleibt unten
 func t_gas_allein() -> void:

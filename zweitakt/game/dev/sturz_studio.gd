@@ -23,6 +23,7 @@ func _los() -> void:
 	_box(Vector3(2400, 2, 2400), Vector3(0, -1, 0), Color(.30, .30, .32))
 	_box(Vector3(8, .12, 200), Vector3(204, .06, 0), Color(.6, .58, .55), Vector3.ZERO, "concrete")                      # Gehweg, Kante bei x = 200
 	_box(Vector3(24, 5, 1), Vector3(300, 2.5, -30.5), Color(.72, .68, .60), Vector3.ZERO, "brick", 2)                    # Hauswand, Vorderseite bei z = -30
+	if a.has("netz"): _box(Vector3(12, 5, 1), Vector3(340, 2.5, -30.5), Color(.72, .68, .60), Vector3.ZERO, "brick", 2)
 	_box(Vector3(60, 1, 160), Vector3(500, 0, -60), Color(.28, .36, .20), Vector3(deg_to_rad(-9), 0, 0), "grass")
 	for i in 8: _box(Vector3(6, .17, .32 + .001 * i), Vector3(400, 1.36 - .085 - i * .17, -30 - i * .32), Color(.6, .6, .6), Vector3.ZERO, "concrete", 2)      # Treppe hinunter, oben Podest
 	_box(Vector3(6, 1.36, 60), Vector3(400, .68, .16), Color(.5, .5, .5), Vector3.ZERO, "concrete", 2)
@@ -80,7 +81,46 @@ func _rig_aus(name_: String) -> void:
 		if _rl[i][3] > weg: weg = _rl[i][3]; wt = _rl[i][0]
 		nah = minf(nah, _rl[i][4]); fern = maxf(fern, _rl[i][4])
 	print("   KAMERA %-12s dreht hoechstens %.0f Grad/s (bei %.2f s), Ruck %.2f m/s je Bild (bei %.2f s), Zittern %d Bilder, Fahrer hoechstens %.0f Grad neben der Mitte (bei %.2f s), Abstand %.1f..%.1f m" % [name_, rad_to_deg(dreh), dt_, ruck, rt, zitt, rad_to_deg(weg), wt, nah, fern])
+## --netz: ein Mitspieler schaut zu (40 m daneben, 90 ms Leitung mit 40 ms Schwanken). Gleicher Weg wie im Spiel: Paket, Wiedergabe, mitfahrer.gd, mitfuss.gd
+class Leitung extends Node:
+	var ich := 1; var gastgeber := true; var post: Array = []; var jetzt := 0.0; var bytes := 0
+	func an_alle(d: Dictionary, _sicher := false) -> void: bytes += var_to_bytes(d).size(); post.append([jetzt + 90.0 + randf() * 40.0, d])
+	func _an(_wer: int, d: Dictionary, s := false) -> void: an_alle(d, s)
+const NEBEN := Vector3(40, 0, 0)
+var mit: Node3D; var lt: Leitung; var _np := 0.0; var _nl := {}
+func _netz_an() -> void:
+	if mit: return
+	if g.world == null: var we := Welt.new(); we.sys.ground = Grund.new(); root.add_child(we); we.add_child(we.sys.ground); g.world = we
+	var M: GDScript = load("res://scripts/net/mitfahrer.gd"); M.auch_ohne_bild = true; mit = M.new(); mit.probe_ms = 0.0; root.add_child(mit); mit.setup(2, "Freund", Color.RED, g.stock_config(str(a.get("bike", "s51")))); lt = Leitung.new(); root.add_child(lt); g.fuss = f; physics_frame.connect(_netz_takt)
+func _netz_takt() -> void:
+	var P: GDScript = load("res://scripts/net/paket.gd"); var F: GDScript = load("res://scripts/net/mitfuss.gd"); lt.jetzt += 1000.0 / 60.0; mit.probe_ms = lt.jetzt; _np -= 1.0 / 60.0
+	if _np <= 0.0: _np += .04; lt.post.append([lt.jetzt + 90.0 + randf() * 40.0, P.packe(b.st, {}, int(lt.jetzt))])
+	F.sende(lt, 1.0 / 60.0)
+	var rest: Array = []
+	for x: Array in lt.post:
+		if x[0] > lt.jetzt: rest.append(x); continue
+		if x[1] is PackedByteArray: var d: Dictionary = P.entpacke(x[1]); d.pos += NEBEN; mit.paket(d, lt.jetzt)
+		else:
+			var d: Dictionary = (x[1] as Dictionary).duplicate(); if d.has("x"): d.x += NEBEN.x
+			F.an_spieler({knoten = mit}, F.sauber(d, 2))
+	lt.post = rest
+func _netz_mess(t: float) -> void:
+	if mit == null or not is_instance_valid(mit.n) or mit.n.get("rider") == null: return
+	var r: Node3D = mit.n.rider; var e: Node3D = b.rider; var p: Vector3 = r.global_transform * (r.P[0] as Vector3) - NEBEN; var o: Vector3 = e.global_transform * (e.P[0] as Vector3); var x := _nl
+	if x.is_empty(): x.merge({an = -1.0, art = "", ab = 0.0, abmax = 0.0, lieg = -1.0, sp = 0.0, spt = 0.0, auf = -1.0, bytes = lt.bytes, tief = 0.0})
+	if r._puppe and x.an < 0.0: x.an = t; x.art = r.puppe.art
+	if x.an >= 0.0 and x.auf < 0.0 and not r._puppe: x.auf = t
+	var ab := Vector2(p.x - o.x, p.z - o.z).length(); if x.an >= 0.0: x.abmax = maxf(x.abmax, ab); x.ab = ab
+	if e._puppe and e.puppe.liegt() and x.lieg < 0.0: x.lieg = ab
+	var alle: PackedVector3Array = []; for q: String in KN: alle.append(r.global_transform * (r.P[r.bi[q]] as Vector3))
+	if x.has("alt") and x.an >= 0.0: for i in alle.size(): var s := alle[i].distance_to(x.alt[i]); if s > x.sp: x.sp = s; x.spt = t; x.spw = KN[i]
+	if a.has("zeig") and t < .5: print("%.3f puppe %s Becken %s Hand %s Moped %s crash %s echt %s" % [t, r._puppe, alle[0] - NEBEN, alle[12] - NEBEN, mit.st.transform.origin - NEBEN, mit.st.crashed, o])
+	x.alt = alle; if x.an >= 0.0: for q in alle: x.tief = minf(x.tief, q.y)
+func _netz_aus(name_: String) -> void:
+	if _nl.is_empty(): return
+	print("   MITSPIELER %-12s sieht den Sturz nach %.2f s als \"%s\", Abstand zum echten Ort hoechstens %.1f m, beim Liegen %.1f m, am Ende %.2f m, steht auf nach %.2f s, groesster Schritt je Bild %.2f m (%s bei %.2f s), tiefster Punkt %.2f m, dafuer %d Byte" % [name_, _nl.an, _nl.art, _nl.abmax, _nl.lieg, _nl.ab, _nl.auf, _nl.sp, _nl.get("spw", ""), _nl.spt, _nl.tief, lt.bytes - int(_nl.bytes)]); _nl.clear()
 func _sturz(art: String, nr: int) -> void:
+	if a.has("netz"): _netz_an()
 	auto.position = Vector3(0, -50, 0); auto.rotation = Vector3.ZERO; if f.zustand != f.Z.FAHREN: f.aufs_moped()
 	b.drive = {}; b.crash.aufstehen(b); g.in_menu = false; var v := 12.5; var x := 0.0; var was := {}; f.fern = {weg = Vector2.ZERO}
 	var gi := func(p: Vector3, yaw: float) -> void: b.teleport(p, yaw); b.set_input_enabled(true); for i in 25: await physics_frame
@@ -104,7 +144,7 @@ func _sturz(art: String, nr: int) -> void:
 		"stolpern": await gi.call(Vector3(0, 0, 0), 0.0); await _runter(); f.stolpern(Vector3(1.0, 0, -4.0))
 		"zufall": name_ = await _zufall(nr)
 	if not b.st.crashed and art != "stolpern": print("%-12s KEIN Sturz" % name_); return
-	_rig_an(); was = {name = name_, v0 = (b._v if art != "stolpern" else Vector3(1, 0, -4)), art = str(b.crash.reason)}; await _verfolge(was)
+	_rig_an(); _nl.clear(); was = {name = name_, v0 = (b._v if art != "stolpern" else Vector3(1, 0, -4)), art = str(b.crash.reason)}; await _verfolge(was)
 func _runter() -> void: f.absteigen(); for i in 90: await physics_frame
 func _bis_sturz(sek: float, v: float) -> bool:
 	for i in int(sek * 60): b.drive = {gas = clampf((v - b._v.length()) * .8, 0.0, 1.0)}; _v_vor = b._v; await physics_frame; if b.st.crashed: b.drive = {}; return true
@@ -140,7 +180,7 @@ func _verfolge(was: Dictionary) -> void:
 		for s: String in KN: gp.append(r.global_transform * (r.P[r.bi[s]] as Vector3))
 		if vorher.size():
 			for j in gp.size(): var d := gp[j].distance_to(vorher[j]); if d > sprung and i > 1: sprung = d; ruck_wo = "%s@%.2f" % [KN[j], t]
-		vorher = gp; _rig_mess(t)
+		vorher = gp; _rig_mess(t); if mit: _netz_mess(t)
 		if ks.size() == 13 and is_instance_valid(ks[0]):
 			var c := Vector3.ZERO; var m := 0.0
 			for q: RigidBody3D in ks: c += q.global_position * q.mass; m += q.mass
@@ -170,13 +210,13 @@ func _verfolge(was: Dictionary) -> void:
 			spur.append({p = e, b = bm, z = f.zustand})
 		if bild and k < zeiten.size() and t >= float(zeiten[k]) - .001: _kamera(gp[0], o.origin, was) if rig == null else rig.cam.make_current(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; RenderingServer.render_loop_enabled = false; var im := root.get_texture().get_image(); im.convert(Image.FORMAT_RGB8); bilder.append(im); k += 1; if a.has("einzeln"): im.save_png(str(a.out).replace("%", "%s_%02d" % [str(was.name), k])); print("   Bild %d bei %.2f s (%d s)" % [k, t, Time.get_ticks_msec() / 1000])
 		if bild and k >= zeiten.size(): break
-		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + .3: break
+		if not bild and not a.has("spur") and auf >= 0.0 and mruhe >= 0.0 and t > auf + (.3 if mit == null else 1.4): break
 		await physics_frame
 	if p0 == Vector3.INF: print("%-12s kein Fahrer" % was.name); return
 	var wf_ := Vector2(pe.x - p0.x, pe.z - p0.z).length(); var wm := Vector2(mende.x - m0.x, mende.z - m0.z).length(); var vv := Vector2(v1.x, v1.z).length(); zahl += 1
 	var z := {name = was.name, grund = was.art, v = vv, weite = wf_, a = vv * vv / maxf(2.0 * wf_, .01), moped = wm, hoch = hoch, mhoch = mhoch, vmax = vmax, ruhe = ruhe, mruhe = mruhe, auf = auf, spin = spin, tief = tief, gelenk = gelenk, knick = knick, zit = zit, sprung = sprung, wo = "%s spin%d gel%d b%.0f/%d f%.2f/%d" % [ruck_wo, spin_n, gel_n, bspin, bspin_n, btief, btief_n], gel_n = gel_n, spin_n = spin_n, bspin = bspin, btief = btief, btief_n = btief_n, bspin_n = bspin_n}; zeilen.append(z); var fe: Array[String] = _fehl(z)
 	if fe.size(): ausreisser += 1
-	_rig_aus(str(was.name))
+	_rig_aus(str(was.name)); _netz_aus(str(was.name))
 	if zeilen.size() == 1: print("%-24s %-10s %5s %6s %5s %6s %5s %5s %5s %5s %5s %5s %5s %6s %5s %5s %5s %5s" % ["Sturz", "Grund", "v0", "weit", "a", "Moped", "hoch", "Mhoch", "vmax", "Ruhe", "Mruh", "auf", "spin", "tief", "Gel", "Knick", "Zit", "Sprng"])
 	print("%-24s %-10s %5.1f %6.1f %5.1f %6.1f %5.2f %5.2f %5.1f %5.2f %5.2f %5.2f %5.1f %6.2f %5.2f %5.2f %5.2f %5.2f %s %s" % [z.name, z.grund, z.v, z.weite, z.a, z.moped, z.hoch, z.mhoch, z.vmax, z.ruhe, z.mruhe, z.auf, z.spin, z.tief, z.gelenk, z.knick, z.zit, z.sprung, z.wo, " ".join(fe)])
 	if a.has("spur"): var fa := FileAccess.open(str(a.spur).path_join(str(was.name).replace("/", "_").replace(" ", "_") + ".json"), FileAccess.WRITE); fa.store_string(JSON.stringify(spur)); fa.close()

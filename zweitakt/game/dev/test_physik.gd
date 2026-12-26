@@ -38,7 +38,7 @@ func _run() -> void:
 	print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(fails)
 
 ## Reihenfolge ohne --only (test_wheelie.gd erbt alles und hat eine eigene Liste)
-func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_gaenge", "ueberschlag", "gastippen", "stoppie", "burnout", "drift", "bordstein", "kante", "buckel", "sprung", "huepfer", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "hang", "schwalbe", "zufall"]
+func liste() -> Array: return ["katalog", "eingaben", "stand", "beschleunigung", "bremsen", "gerade", "kurve", "wheelie_serie", "wheelie_getunt", "wheelie_gaenge", "ueberschlag", "gastippen", "stoppie", "burnout", "burnout_tasten", "kunst", "lenken_stand", "huepf_stelle", "drift", "bordstein", "kante", "buckel", "sprung", "huepfer", "backflip", "whip", "gelaende", "nass", "wand", "sturz", "verkehr", "hang", "schwalbe", "zufall"]
 
 func ok(name: String, cond: bool, info := "") -> void:
 	checks += 1; if not cond: fails += 1
@@ -232,6 +232,36 @@ func t_burnout() -> void:
 	ok("Burnout", o.s > 6 and o.d < 6 and not b.st.crashed, "Schlupf %.1f m/s, gewandert %.1f m" % [o.s, o.d])
 	b.drive = {gas = 1.0, hand = 1.0, lenk = 1.0}; await sim(5.0, func(_t): o.y += -b._w.y / HZ; return b.st.crashed)
 	ok("Donut", o.y > 6.3 and not b.st.crashed, "%.1f Umdrehungen, Meldungen %s" % [o.y / TAU, events.map(func(e): return e[3])])
+
+## W und S im Stand (Nacht-Vorgabe 2d): Reihenfolge egal, kein Zucken, A/D schwenkt, S los = losfahren. Die Serien-S51 schafft es nur mit der Kupplung, in Fahrt bremst S wie immer
+func t_burnout_tasten() -> void:
+	for x: Array in [["neunz", "s51"], ["serie", "eride"], ["serie", "ninja"]]:
+		for erst: String in ["gas", "bremse"]:
+			mount(x[0], x[1]); b.motor.auto = true; await place(0, 0); var o := {t = 0.0, d = 0.0, y = 0.0, los = 0.0}
+			b.drive = {erst: 1.0}; await sim(0.1, func(_t): return false); b.drive = {gas = 1.0, bremse = 1.0}; await sim(3.0, func(_t): o.t += 1.0 / HZ if b.st.spin_r > 3.0 else 0.0; o.d = maxf(o.d, b.global_position.length()); return false)
+			b.drive = {gas = 1.0, bremse = 1.0, lenk = 1.0}; await sim(3.0, func(_t): o.y += -b._w.y / HZ; return b.st.crashed)
+			b.drive = {gas = 1.0}; await sim(1.5, func(_t): o.los += 1.0 / HZ if b.st.spin_r > 1.0 else 0.0; return b.st.crashed)
+			ok("%s %s, erst %s" % [x[1], x[0], erst], o.t > 1.5 and o.d < 1.2 and o.y > 1.2 and o.y < 3.4 and kmh() > 8.0 and not b.st.crashed, "dreht %.1f s durch, wandert %.2f m, schwenkt %.0f°, faehrt los mit %.0f km/h (%.1f s durchgedreht)" % [o.t, o.d, deg(o.y), kmh(), o.los])
+	for kup: bool in [false, true]:
+		mount("serie"); b.motor.auto = true; await place(0, 0); var o := {t = 0.0, d = 0.0}
+		await sim(3.0, func(t: float): b.drive = {gas = 1.0, bremse = 1.0, kupplung = 1.0 if kup and t < 0.7 else 0.0}; o.t += 1.0 / HZ if b.st.spin_r > 3.0 else 0.0; return false); o.d = b.global_position.length()
+		ok("s51 Serie%s" % (" mit Kupplung" if kup else ": quietscht nur kurz"), (o.t > 1.2 if kup else o.t < 0.9) and o.d < 1.0 and not b.st.crashed, "%.1f s, wandert %.2f m" % [o.t, o.d])
+	mount("neunz"); await place(0, 0); launch(12.0); b.drive = {gas = 1.0, bremse = 1.0}; var w := await sim(4.0, func(_t): return b.st.speed < 1.0); ok("in Fahrt bremst W und S", w < 3.0 and not b.st.crashed, "aus 43 km/h in %.1f s" % w)
+
+## Im Stand dreht A/D nur den Lenker (Nacht-Vorgabe Teil 1, Stand und Luft)
+func t_lenken_stand() -> void:
+	for bk: String in ["s51", "eride", "ninja", "jet"]:
+		mount("serie", bk); await place(0, 0); await sim(0.8, func(_t): return false); var p0 := b.global_position; var y0 := b.global_rotation.y; var o := {w = 0.0, d = 0.0, l = 0.0}
+		await sim(3.0, func(t: float): b.drive = {lenk = 1.0 if t < 1.5 else -1.0}; o.w = maxf(o.w, absf(wrapf(b.global_rotation.y - y0, -PI, PI))); o.d = maxf(o.d, (b.global_position - p0).length()); o.l = maxf(o.l, absf(b.st.steer)); return false)
+		ok(bk, deg(o.w) < 0.5 and o.d < 0.04 and deg(o.l) > 20.0, "dreht sich %.2f°, wandert %.1f cm, Lenker bis %.0f°" % [deg(o.w), o.d * 100.0, deg(o.l)])
+
+## Huepfen auf der Stelle bringt weder vorwaerts noch herum, auch nicht mit Gas in der Luft
+func t_huepf_stelle() -> void:
+	for bk: String in ["s51", "eride", "ninja"]:
+		for f: Array in [["nur Leertaste", false, 0.0], ["mit D", false, 1.0], ["mit W in der Luft", true, 0.0]]:
+			mount("serie", bk); await place(0, 0); await sim(0.4, func(_t): return false); var p0 := b.global_position; var y0 := b.global_rotation.y
+			await sim(4.0, func(t: float): b.drive = {sprung = fmod(t, 0.8) < 0.3, lenk = f[2], gas = 1.0 if f[1] and b._air_t > 0.0 else 0.0}; return false)
+			var y := absf(wrapf(b.global_rotation.y - y0, -PI, PI)); ok("%s %s" % [bk, f[0]], (b.global_position - p0).length() < 1.2 and deg(y) < 4.0, "%.2f m weit, %.1f° gedreht in 4 s" % [(b.global_position - p0).length(), deg(y)])
 
 func t_drift() -> void:
 	mount("neunz"); await place(0, 0); launch(45 / 3.6); b.drive = {gas = 0.3}; await sim(0.3, func(_t): return false); var o := {s = 0.0, t = 0.0}
@@ -461,3 +491,15 @@ func t_spur() -> void:                                                          
 		i[0] += 1
 		if i[0] % int(args.get("n", "12")) == 1: print("%5.2f v%6.2f lean%6.1f pitch%6.1f steer%6.1f rpm%6d g%d cl%.2f Nv%5d Nh%5d Fx%6d Fy%5d/%5d slip%5.2f quer%5.2f sf%3d sr%3d y%6.3f yaw%5.2f bal%5.1f gas%.2f p(%.2f %.2f)" % [t, b.st.speed, deg(b.st.lean), deg(b.st.pitch), deg(b.st.steer), b.st.rpm, b.st.gear, b.st.clutch, b.wf.N, b.wr.N, b.wr.Fx, b.wf.Fy, b.wr.Fy, b.wr.slip, b.wr.vs, b.wf.s * 1000, b.wr.s * 1000, b.global_position.y, -b._w.y, deg(b.pitch_bal), b.motor.throttle, b.global_position.x, b.global_position.z])
 		return b.st.crashed)
+
+## Laufende Anzeige (kunst.gd): Art, Meter, Sekunden, Rekord
+func t_kunst() -> void:
+	var o := {}; var s: Dictionary = game.state.stats; s.erase("burnout_s"); s.erase("sprung_m"); s.wheelie_m = 0.0
+	var merk := func() -> void:
+		if b.st.kunst != "": o[b.st.kunst] = [b.st.kunst_m, b.st.kunst_s, b.st.kunst_rekord]
+	mount("neunz"); await place(0, 0); await sim(7.0, func(_t): b.drive = {gas = 1.0, bremse = 1.0}; merk.call(); return false); b.drive = {}; await sim(1.0, func(_t): return false)
+	ok("Burnout", o.has("burnout") and o.burnout[1] > 5.0 and o.burnout[1] < 7.2 and o.burnout[2] and float(s.get("burnout_s", 0.0)) > 5.0 and b.st.kunst == "", "%s, gemerkt %.1f s" % [o.get("burnout"), float(s.get("burnout_s", 0.0))])
+	mount("neunz"); await place(0, 3000); launch(6.0); await sim(4.0, func(t: float): b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.5 else 0.0}; merk.call(); return b.st.crashed or b.st.kunst == "wheelie" and b.st.kunst_m > 8.0)
+	ok("Wheelie", o.has("wheelie") and o.wheelie[0] > 7.0 and o.wheelie[0] < 10.0 and not o.wheelie[2], "%s" % [o.get("wheelie")])
+	mount("serie"); await place(0, 0); await sim(3.0, func(t: float): b.drive = {sprung = fmod(t, 1.0) < 0.3}; merk.call(); return false); ok("eigener Huepfer ist kein Sprung", not o.has("sprung"), "%s" % [o.get("sprung")])
+	mount("serie"); await place(0, 0); b.drive = {}; var still := [true]; await sim(2.0, func(_t): still[0] = still[0] and b.st.kunst == ""; return false); ok("im Stand nichts", still[0])

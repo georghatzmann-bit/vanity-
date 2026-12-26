@@ -48,8 +48,8 @@ schritt natur_modelle   natur       modell "40 min" "Baeume, Buesche, Hecken: Vo
 schritt natur_karte     natur       baked  "2 min"  "Gras- und Feldkarten, Feldhauben"                                                             "python3 tools/bake_nature.py karte"
 schritt natur_baeume    natur       baked  "30 s"   "Standorte: 63 000 Baeume, Hecken, Waldrand, Farn, Staemme fuer die Kollision"                 "python3 tools/bake_nature.py baeume"
 # ---- 6 Kleinkram: braucht Boden, Gebaeude (bld_raw), Natur und freiflaechen.json
-schritt props_modelle   kleinkram   modell "15 min" "Texturen, Schilder und Strassennamen, 98 Kleinmodelle"                                        "python3 tools/bake_props_tex.py && python3 tools/bake_props_signs.py && python3 blender/kleinkram.py"
-schritt props           kleinkram   baked  "35 s"   "Laternen, Schilder, Zaeune, Tonnen, Moebel an ihren Platz stellen"                            "python3 tools/bake_props.py"
+schritt props_modelle   kleinkram   modell "15 min" "Texturen, Schilder und Strassennamen, 77 Kleinmodelle"                                        "python3 tools/bake_props_tex.py && python3 tools/bake_props_signs.py && python3 blender/kleinkram.py"
+schritt props           kleinkram   baked  "35 s"   "Laternen, Schilder, belegte Zaeune und Mauern (daten/ausstattung.json) an ihren Platz stellen"                            "python3 tools/bake_props.py"
 # ---- 7 Leben: braucht props.json (Ampeln)
 schritt leben_modelle   leben       modell "15 min" "Autos, 12 Passanten, Tiere, Streifenwagen und Ausruestung (Autos vor Streifenwagen)"          "python3 blender/autos.py && python3 blender/passanten.py && python3 blender/tiere.py && python3 blender/polizei_teile.py && python3 blender/polizei_auto.py"
 schritt leben           leben       baked  "40 s"   "Fahrspuren, Kreuzungen, Gehwege, parkende Autos"                                              "python3 tools/bake_life.py"

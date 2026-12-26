@@ -47,6 +47,7 @@ func _exit_tree() -> void:
 	_freigabe_zu(); for f: Upnp in _alt_frei: f.ende()
 	Stun.schluss()
 	_alt.clear(); _bruecken.clear(); _alt_frei.clear()
+func abschied_fertig() -> bool: return _alt.all(func(v: Vermittler) -> bool: return v.fertig()) and _bruecken.all(func(b: Bruecke) -> bool: return b.fertig()) and _alt_frei.all(func(f: Upnp) -> bool: return f.ruht())
 func _notiz(t: String) -> void: protokoll.append([Time.get_ticks_msec() - _anf, t]); if protokoll.size() > 200: protokoll.pop_front()
 func _schritt(t: String, a: float) -> void: _anteil = maxf(_anteil, a); if not _still: net.schritt.emit(t, _anteil)
 var _still := false

@@ -294,3 +294,31 @@ func t_huepf() -> void:
 				d.sprung = fmod(t, 0.8) < 0.3 and not f[1].has("ohne"); b.drive = d; o.y += -b._w.y / HZ; o.v = maxf(o.v, kmh()); o.l = maxf(o.l, absf(b._w.y)); if b.st.airborne and not war[0]: o.n += 1
 				war[0] = b.st.airborne; return b.st.crashed)
 			print("   %-6s %-22s %d Huepfer in 4 s: %.1f m weit, %.0f km/h, gedreht %.0f°, schnellste Drehung %.0f°/s%s" % [bk, f[0], o.n, (b.global_position - p0).length(), o.v, deg(o.y), deg(o.l), " STURZ " + b.crash.reason if b.st.crashed else ""])
+## KURVE IM WHEELIE (--only=wkurve [--moped=] [--hilfe=] [--zeig]): erst gerade, dann D halten, loslassen, A halten, loslassen, dann schnell links/rechts. Ruhig heisst: Neigung laeuft in einem Zug hin und zurueck
+func t_wkurve() -> void:
+	for bk: String in (str(args.moped).split(",") if args.has("moped") else ["s51", "schwalbe", "beta", "eride"]):
+		for v0: float in ([18.0, 32.0] if not args.has("v0") else [float(args.v0)]):
+			var n := int(args.get("n", "4")); var o := {lean = 0.0, rate = 0.0, gier = 0.0, ruck = 0.0, um = 0, s = 0, zeit = 0.0, r = 0.0, w = 0.0, ze = 0.0, dreh = 0.0}; var gr := {}
+			for i in n:
+				await bau(bk, _umbau(bk), float(args.get("hilfe", "0.6"))); await sim(0.3, func(_t): return false); launch(v0 / 3.6); b.drive = {gas = 0.25}; await sim(0.35, func(_t): return false)
+				var m := Mensch.new(0.2, i + 1); var h := 0.12 if b.antippen else 0.6; var al := [0.0, 0.0, 0.0, 0, 0.0]
+				await sim(h + 14.0, func(t: float):
+					var x: float = -deg(b.pitch_bal) if b._front_t > 0.05 else -30.0; var d := {gas = 0.0 if b.antippen and t < h else 1.0, kupplung = 1.0 if t < h else 0.0}; var z: float = t - h - 2.0
+					if t > h and b._front_t > 0.08: d.merge(m.tasten(t, x, HZ), true)
+					d.lenk = 0.0 if z < 0.0 else 1.0 if z < 2.5 else 0.0 if z < 4.0 else -1.0 if z < 6.5 else 0.0 if z < 8.0 else (1.0 if fmod(z, 1.0) < 0.5 else -1.0) if z < 11.0 else 0.0
+					b.drive = d
+					if z > 0.0 and b.st.wheelie:
+						var l: float = deg(b.st.lean); var lr: float = (l - float(al[0])) * HZ if al[2] > 0.0 else 0.0; var gy := _gierx()
+						if al[2] > 0.0: o.rate = maxf(o.rate, absf(lr)); o.ruck = maxf(o.ruck, absf(lr - al[1]) * HZ)
+						if z < 8.0 and al[2] > 0.0:
+							if lr * al[4] < 0.0 and absf(lr) > 3.0: o.um += 1; al[4] = lr
+							elif absf(lr) > 3.0: al[4] = lr
+						o.lean = maxf(o.lean, absf(l)); o.gier = maxf(o.gier, absf(gy)); o.zeit += 1.0 / HZ; al[0] = l; al[1] = lr; al[2] = 1.0
+						if z > 1.5 and z < 2.5: o.w += absf(gy); o.r += b.st.speed / maxf(absf(b._w.y), 0.05); o.ze += 1.0; o.dreh = maxf(o.dreh, l)
+					else: al[2] = 0.0
+					if args.has("zeig") and (args.get("nr", "") == "alle" or i == int(args.get("nr", "0"))) and al[3] % int(args.get("je", "8")) == 0: print("  %5.2f %s v %4.1f km/h Winkel %5.1f  Lage %6.1f  gier %6.1f  lenk %5.2f einr %.2f wh %d scr %s Nf %4d Nv %4d heb %.2f" % [z, "D" if d.lenk > 0 else "A" if d.lenk < 0 else ".", kmh(), deg(b.st.pitch), deg(b.st.lean), _gierx(), b._in_steer, b._einr, b._wh, b.scrape, int(b.wr.Nf), int(b.wf.Nf), b.wr.heb])
+					al[3] += 1; return b.st.crashed)
+				if b.st.crashed: o.s += 1; gr[b.crash.reason] = gr.get(b.crash.reason, 0) + 1
+			print("   %-9s %2.0f km/h: Lage hoechstens %.0f°, Rollen bis %.0f°/s, Ruck %.0f°/s², Bogen %.0f°/s (Halbmesser %.0f m), Hin-und-her %.1f je Fahrt (gewollt 3), %.1f s oben, Stuerze %d/%d %s" % [bk, v0, o.lean, o.rate, o.ruck, o.w / maxf(o.ze, 1.0), o.r / maxf(o.ze, 1.0), float(o.um) / n, o.zeit / n, o.s, n, gr if o.s else ""])
+## So schnell dreht sich die Fahrtrichtung (Grad/s, + = rechts herum), das Hoch und Runter der Nase zaehlt nicht mit
+func _gierx() -> float: var X: Vector3 = b._B.x; return deg(-b._w.dot(X.cross(Vector3.UP.cross(X).normalized())) / maxf(cos(b.st.lean), 0.3))

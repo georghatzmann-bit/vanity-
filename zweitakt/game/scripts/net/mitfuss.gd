@@ -5,7 +5,7 @@ extends RefCounted
 const Gang := preload("res://scripts/bike/zufuss_gang.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 static var _t := 0.0; static var _war := false; static var _s := 0; static var _j := 0; static var _l := 0
-var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _h := 0.0; var _sprung := -1; var _hop := false; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0; var _alt := Vector3.ZERO
+var an := false; var ort := Vector3.ZERO; var gang := Gang.new(); var _m: Node3D; var _ziel := Vector3.ZERO; var _gier := 0.0; var _v := 0.0; var _luft := false; var _h := 0.0; var _sprung := -1; var _hop := false; var _liegt := false; var _kopf := 0.0; var _alter := 0.0; var _nr := -1; var _lt := 0.0; var _vz := 0.0; var _alt := Vector3.ZERO; var _zv := Vector3.ZERO
 static func sende(net: Node, dt: float) -> void:
 	_t -= dt; var f: Node3D = Game.fuss; if is_instance_valid(f) and f.sprung_nr != _j: _j = f.sprung_nr; _t = 0.0          # Absprung, Abheben und Landen sofort melden
 	if is_instance_valid(f) and int(f.gang.luft > 0.0) != _l: _l = 1 - _l; _t = 0.0
@@ -13,6 +13,7 @@ static func sende(net: Node, dt: float) -> void:
 	if is_instance_valid(f) and not da and f.zustand == f.Z.GESTUERZT and f._vom_moped and f._lieg_t > .3: da = true          # vom Moped gefallen: wo er liegt, damit er bei allen am selben Fleck aufsteht
 	if not da and not _war or da and _t > 0.0: return
 	_t = .1; _s += 1; var d := {t = "fuss", nr = net.ich, s = _s, a = 1 if da else 0}; _war = da
+	if da and f.zustand == f.Z.GESTUERZT and f._ruhig > .1: _t = .4                                    # liegt still: selten reicht
 	if da: var p: Vector3 = f.global_position; d.merge({x = snappedf(p.x, .01), y = snappedf(p.y, .01), z = snappedf(p.z, .01), g = snappedf(f.gier, .01), v = 0.0 if f.zustand == f.Z.GESTUERZT else snappedf(f.gang.v, .01), l = 1 if f.gang.luft > 0.0 else 0, u = 1 if f.zustand == f.Z.GESTUERZT else 0, b = snappedf(f.gang.blick.x, .05), j = f.sprung_nr, h = snappedf(clampf(f.velocity.y, -30.0, 9.0) if f.gang.luft > 0.0 else 0.0, .01)})
 	if net.gastgeber: net.an_alle(d, not da)
 	else: net._an(1, d, not da)
@@ -30,6 +31,7 @@ static func an_spieler(e: Dictionary, d: Dictionary) -> void:
 	k.fuss._nachricht(d)
 func _nachricht(d: Dictionary) -> void:
 	if int(d.s) <= _nr and _nr - int(d.s) < 100000: return
+	_zv = ((Vector3(d.x, d.y, d.z) - _ziel) / clampf(_alter, .05, .6)).limit_length(40.0) if an and _liegt and d.has("x") and float(d.u) > .5 else Vector3.ZERO          # wie schnell er gerade rutscht
 	_nr = int(d.s); _alter = 0.0
 	if int(d.a) == 0: _ende(); return
 	_ziel = Vector3(d.x, d.y, d.z); _gier = d.g; _v = d.v; _luft = d.l > .5; _liegt = d.u > .5; _kopf = d.b; _h = d.get("h", 0.0) if _luft else 0.0; var j := int(d.get("j", -1)); if j >= 0 and _sprung >= 0 and j != _sprung and gang.r != null: gang.springe(_v); _hop = true
@@ -49,7 +51,7 @@ func bild(dt: float) -> void:
 	var alt := _alt
 	if _liegt:
 		if r.get("_puppe"):
-			if is_instance_valid(r.puppe): r.puppe.ziel = _ziel
+			if is_instance_valid(r.puppe): r.puppe.ziel = _ziel + _zv * minf(_alter, .25); r.puppe.ziel_v = _zv
 		elif (_m.letzt as Dictionary).get("crashed", false) and not _m._lag: pass          # der Sturz vom Moped kommt gleich (mitfahrer.gd), das Bild ist einen Augenblick hinterher
 		else: r.ragdoll(true, Basis(Vector3.UP, _gier) * Vector3.FORWARD * 1.5 + Vector3.UP * 1.3)
 		return

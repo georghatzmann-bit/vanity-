@@ -8,6 +8,8 @@ def utm(lat,lon,z=32):
     N=a/math.sqrt(1-e2*math.sin(p)**2);T=math.tan(p)**2;C=ep*math.cos(p)**2;A=math.cos(p)*l
     M=a*((1-e2/4-3*e2**2/64-5*e2**3/256)*p-(3*e2/8+3*e2**2/32+45*e2**3/1024)*math.sin(2*p)+(15*e2**2/256+45*e2**3/1024)*math.sin(4*p)-(35*e2**3/3072)*math.sin(6*p))
     return 5e5+k*N*(A+(1-T+C)*A**3/6), k*(M+N*math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24))
+# Wohnstrassen ohne Tempoangabe in der Karte: laut Tempoplan im Fussverkehrskonzept der Stadt in der Tempo-30-Zone
+ZONE30='Alemannenstraße,Frankenstraße,Habichtweg,Keltenstraße,Sperberweg,Untere Dickenbergstraße,Schmale Straße,Eulenstraße,Birkenstraße,Panoramastraße,Förichstraße,Rapunzelweg,Seitenstraße,Kirchstraße,Falkenweg,Bachstraße,Drosselweg,Grabenstraße'.split(',')
 E=json.load(open('osm/osm.json'));N={x['id']:x for x in E if x['type']=='node'};Wy={x['id']:x for x in E if x['type']=='way'}
 def xz(n):
     e,no=utm(n['lat'],n['lon']);return (round(e-X0-W/2,2),round(-(no-Y0-H/2),2))
@@ -39,6 +41,7 @@ for w in Wy.values():
         if ln:r['l']=int(ln)
         ms=num(t.get('maxspeed',''),None)
         if ms:r['v']=int(ms)
+        elif hw=='residential' and t.get('name') in ZONE30:r['v']=30
         if t.get('bridge')=='yes':r['b']=1
         if t.get('tunnel')=='yes':r['t']=1
         if t.get('junction')=='roundabout':r['j']=1
@@ -66,7 +69,7 @@ for x in E:
         c=(round(sum(a for a,b in q)/len(q),1),round(sum(b for a,b in q)/len(q),1))
     else:continue
     if not ins(c):continue
-    if 'addr:housenumber' in t and 'addr:street' in t:addr.append([t['addr:street'],t['addr:housenumber'],c[0],c[1]])
+    if 'addr:housenumber' in t and 'addr:street' in t:addr.append([t['addr:street'],'',c[0],c[1]])      # Hausnummern kommen nicht ins Spiel
     if t.get('name') and KEEP&set(t) and t.get('leisure')!='nature_reserve' and t.get('tourism')!='information' or t.get('amenity') in('fire_station','police'):
         k=t.get('amenity') or t.get('shop') or t.get('tourism') or t.get('historic') or t.get('leisure') or t.get('healthcare')
         pois.append([t.get('name') or {'fire_station':'Feuerwehr Heimsheim','police':'Polizei'}[k],k,c[0],c[1]])

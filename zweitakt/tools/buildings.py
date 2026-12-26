@@ -114,3 +114,4 @@ for bi,b in enumerate(blds):
 pickle.dump([dict(fp=b['fp'],fn=b['fn'],gz=m[4],h=m[5]) for b,m in zip(blds,meta)],open('out/blds.pkl','wb'))
 open('out/buildings.bin','wb').write(out);print('tris',nt,'bytes',len(out))
 import collections;print(collections.Counter(m[1] for m in meta).most_common(40))
+# Danach out/buildings.bin nach game/data/ legen und tools/gebaeude_korrektur.py laufen lassen: bringt den Stand von heute hinein (daten/gebaeude_korrektur.json) und wirft die Hausnummern raus

@@ -53,6 +53,8 @@ def laden():
         L.append(dict(i=i,o=np.array([ox/100,gz/100-380,oz/100]),f=f,rt=r,h=h/100,e=e/100,s=S_))
     W.B=L;W.M=json.load(open(DATA+'buildings_meta.json'));W.map=json.load(open(DATA+'map.json'));W.hgt=np.fromfile(DATA+'height.r32',np.float32).reshape(2049,1537).astype(np.float64)
     W.dom=np.load(ROH+'/out/dom.npy',mmap_mode='r');W.exg=np.load(ROH+'/out/exg.npy',mmap_mode='r')
+    k=ROOT+'/daten/gebaeude_korrektur.json';W.korr={int(i):g for i,g in json.load(open(k))['gebaeude'].items()} if os.path.exists(k) else {}      # nach Luftbild und Hoehenmodell 2025 neu geformte Haeuser
+    W.solar={int(i):g for i,g in json.load(open(ROOT+'/daten/dach_solar.json'))['felder'].items()}      # Solarfelder, am Luftbild abgelesen
     W.fp=[Polygon(m['p']).buffer(0) for m in W.M];W.fpt=STRtree(W.fp);W.fpp=[shapely.prepare(p) for p in W.fp]
     nd=W.map['nodes'];seg=[];inf=[]
     for r in W.map['roads']:
@@ -249,6 +251,7 @@ LADEN_POI={'supermarket','chemist','pharmacy','butcher','bakery','hairdresser','
 def art(b,m):
     f=b['f'];a=m['a'];h=b['h'];k='haus'
     if f==1800:return 'nix'
+    if W.korr.get(b['i'],{}).get('form')=='fahrsilo':return 'fahrsilo'
     if f in(1610,):return 'dach'
     if f==2463:k='garage'
     elif f in(2721,2723,2724,2726,2729):k='scheune' if a>38 and h>4 else 'schuppen'
@@ -317,7 +320,7 @@ def verdeckt(b,F):
 EINGANG={234:(-61.75,970.52)}                                     # Haus -> Punkt (x,z) der Haustuer; 234 = Polizeiposten (Schild und Vordach: wz_edeka.py polizei)
 def geschosse(b,m,s,F,D):
     """z0 (Fussboden EG), fh, n; Strassen- und Gartenseite, Tuer"""
-    name=' '.join(m.get('adr','').split(' ')[:-1]) if m.get('adr') else '';r=s.r;best=None
+    name=m.get('str','');r=s.r;best=None
     for f in F:
         f.zu=verdeckt(b,f);f.g0,f.g1=f.gnd(f.u0),f.gnd(f.u1);f.gm=(f.g0+f.g1)/2;uu=(f.u0+f.u1)/2;pm=np.array(f.xz(uu,.5));d,q=strasse(pm,name);f.str=d;f.rolle='seite'
         f.breit=max((x[1]-x[0] for x in schnitt(f.P,max(f.gm,f.v0)+1.2)),default=0);f.uq=uu
@@ -833,9 +836,42 @@ def groesstes_rechteck(M):
                 if q>best[0]:best=(q,a,y-hh+1,x,y+1)
             st.append((a,H_[x]))
     return best
-def solar_und_fenster(b,D,s,out,px,lage):
-    """Solarfelder und Dachfenster auf Schraegdaechern im Luftbild finden, als Teile setzen und im Atlas uebermalen"""
-    s.gefunden=[];im=s.im
+def solar_vom_blatt(b,D,s,lage):
+    """Solarfelder aus daten/dach_solar.json (am Luftbild abgelesen, Anteile im Umrissrechteck) auf die passende Dachflaeche legen, nichts wird geraten"""
+    s.gefunden=[];P=np.asarray(W.M[b['i']]['p'],float)
+    if b['i'] not in W.solar or len(P)<3:return
+    e=np.asarray(Polygon(P).minimum_rotated_rectangle.exterior.coords);d=np.diff(e,axis=0);l=np.hypot(*d.T);k=0 if l[0]>=l[1] else 1;u=d[k]/l[k];u=u*np.sign(u[0] if abs(u[0])>=abs(u[1]) else u[1]);v=np.array([-u[1],u[0]]);a,c=P@u,P@v;dv=np.array(s.dv)/4.
+    for k,(x0,x1,y0,y1) in enumerate(W.solar[b['i']]):
+        R0=Polygon([u*(a.min()+i*np.ptp(a))+v*(c.min()+j*np.ptp(c))-dv for i,j in((x0,y0),(x1,y0),(x1,y1),(x0,y1))]);ganz=R0.area
+        for f in sorted((f for f in D if f['tan']<2.2),key=lambda f:-f['V'][:,1].max()):
+            X=R0.intersection(f['pl']);R0=R0.difference(f['pl'])
+            if X.area<max(2.5,.2*ganz):continue
+            flach=f['tan']<.03;T,S=(u,-v) if flach else (f['t'][[0,2]],f['s'][[0,2]]);t,bb=(np.array([u[0],0,u[1]]),np.array([-v[0],0,-v[1]])) if flach else (f['t'],f['b']);c_=1/math.sqrt(1+f['tan']**2)
+            e=np.vstack([np.asarray(g.exterior.coords) for g in getattr(X,'geoms',[X]) if g.geom_type=='Polygon']);xt,xs=e@T,e@S;w,h=np.ptp(xt),np.ptp(xs)/c_;q=T*(xt.min()+w/2)+S*(xs.min()+h*c_/2);K=[]
+            for qr,pw,ph in((0,1.02,1.70),(1,1.70,1.02)):      # ganze Module hochkant oder quer, notfalls etwas kleiner oder verschoben
+                nx,ny=max(1,round(w/pw)),max(1,round(h/ph));K+=[(abs(i*pw*j*ph-X.area/c_)+abs(i*pw-w)*h+abs(j*ph-h)*w+.3*(abs(dx)+abs(dy)),qr,i*pw,j*ph,dx,dy) for i in range(nx,nx//3,-max(1,nx//9)) for j in range(ny,ny//3,-max(1,ny//9)) for dx in(0,-.3,.3,-.6,.6,-1.,1.) for dy in(0,-.3,.3,-.6,.6,-1.,1.)]
+            pl=f['pl'].buffer(-.02)
+            N=[];eck=lambda o,W_,H_:Polygon([o-T*W_/2,o+T*W_/2,o+T*W_/2+S*H_*c_,o-T*W_/2+S*H_*c_])
+            for _,qr,W_,H_,dx,dy in sorted(K):
+                o=q+T*dx+S*(dy-H_/2)*c_;R=eck(o,W_,H_)
+                if pl.contains(R) and not any(g.intersection(R).area>.05 for g in s.gefunden):N=[(o,W_,H_,qr,R)];break
+            if not N or N[0][4].area<.65*X.area:      # verwinkelte Dachflaeche: in bis zu drei groesste Rechtecke zerlegen
+                Y=X.intersection(pl);N=[]
+                for g in s.gefunden:Y=Y.difference(g)
+                n0,m0=int(w/.2)+1,int(h/.2)+1;A,C=np.meshgrid((np.arange(n0)+.5)*.2,(np.arange(m0)+.5)*.2);G=xt.min()*T+xs.min()*S+A[...,None]*T+C[...,None]*c_*S;M=shapely.contains_xy(Y,G[...,0],G[...,1]).astype(np.uint8)
+                for _ in range(3):
+                    ar_,xa,ya,xb,yb=groesstes_rechteck(M.tolist())
+                    if ar_*.04<3.2:break
+                    M[ya:yb,xa:xb]=0;w1,h1=(xb-xa)*.2+.15,(yb-ya)*.2+.15;qr,W_,H_=max(((r_,int(w1/pw)*pw,int(h1/ph)*ph) for r_,pw,ph in((0,1.02,1.70),(1,1.70,1.02))),key=lambda k:k[1]*k[2])
+                    if W_*H_>3.:o=T*(xt.min()+(xa+xb)*.1)+S*(xs.min()+((ya+yb)*.1-H_/2)*c_);N.append((o,W_,H_,qr,eck(o,W_,H_)))
+            for o,W_,H_,qr,R in N:
+                x,y=((o+S*H_*c_/2+dv-s.o0)*4).astype(int);m=s.im[max(0,y-4):y+5,max(0,x-4):x+5].reshape(-1,3).mean(0);n=max(1,round(W_/16.));z=round(W_/(1.70 if qr else 1.02));i=0
+                for j in range(n):      # lange Felder in Stuecke bis 16 m teilen
+                    g=(z*(j+1)//n-z*j//n)*(1.70 if qr else 1.02);p=o+T*(i+g/2-W_/2);i+=g;lage.add('solar',np.array([p[0],f['y'](*p),p[1]])+f['n']*(.14 if flach else 0),t,bb,f['n'],g,H_,bits=bit(1) if qr else 0,seed=((b['i']*37+k*53+j*11)%97)/97.,col=(34,44,70) if m[2]-m[0]>12 else (30,34,44))
+                s.gefunden.append(R);f.setdefault('uebermalen',[]).append([np.array([p[0],0,p[1]]) for p in R.exterior.coords[:4]])
+def dachfenster_suchen(D,s):
+    """Dachfenster auf Schraegdaechern im Luftbild finden und im Atlas uebermalen"""
+    im=s.im
     for f in D:
         if f['ty']!=2 or f['ar']<16 or f['tan']>2.2 or 'alb' not in f:continue
         T,S=f['t'][[0,2]],f['s'][[0,2]];V=f['V'][:,[0,2]];u=V@T;v=V@S;c_=1/math.sqrt(1+f['tan']**2);u0,v0=u.min(),v.min();st=.2;w=int((u.max()-u0)/st)+1;h=int((v.max()-v0)/c_/st)+1
@@ -845,32 +881,11 @@ def solar_und_fenster(b,D,s,out,px,lage):
         for t in f['T']:cv2.fillPoly(mk,[np.round(np.c_[(u[t]-u0)/st,(v[t]-v0)/c_/st]*16).astype(np.int32)],1,shift=4)
         mk=cv2.erode(mk,np.ones((5,5),np.uint8))
         if mk.sum()<60:continue
-        g=cv2.GaussianBlur(r_,(0,0),.9);br=g[...,0]-g[...,2];L=g.mean(2);mb,mL=np.median(br[mk>0]),np.median(L[mk>0]);sl=1.4826*np.median(np.abs(L[mk>0]-mL))+3
-        f['r_']=(r_,mk,br,L,u0,v0,w,h,c_,st);f['br']=float(np.median(br[mk>0]))
-    for f in D:
-        if 'r_' not in f:continue
-        r_,mk,br,L,u0,v0,w,h,c_,st=f.pop('r_');T,S=f['t'][[0,2]],f['s'][[0,2]];mL=np.median(L[mk>0]);sl=1.4826*np.median(np.abs(L[mk>0]-mL))+3
-        base=min(np.percentile(br[mk>0],15),min(g['br'] for g in D if 'br' in g));b2=cv2.GaussianBlur(br,(0,0),1.7);sw=max(base+12,10.5) if base>-15 else max(base+19,-5);M=((b2>sw)&(cv2.GaussianBlur(L,(0,0),1.7)<185)&(mk>0)).astype(np.uint8)
-        M=cv2.morphologyEx(cv2.morphologyEx(M,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8)),cv2.MORPH_OPEN,np.ones((5,5),np.uint8))&mk
+        L=cv2.GaussianBlur(r_,(0,0),.9).mean(2);mL=np.median(L[mk>0]);sl=1.4826*np.median(np.abs(L[mk>0]-mL))+3
         def welt(x,y):q=T*(u0+x*st)+S*(v0+y*st*c_);return np.array([q[0],f['y'](*q),q[1]])
         belegt=np.zeros((h,w),np.uint8)
-        for _ in range(4):
-            if M.sum()*st*st<4.5:break
-            ar_,xa,ya,xb,yb=groesstes_rechteck(M.tolist())
-            if ar_*st*st<4.2 or min(xb-xa,yb-ya)*st<1.25:break
-            if os.environ.get('ZT_SOLAR'):print(s.i,D.index(f) if 0 else '',np.round(welt((xa+xb)/2,(ya+yb)/2)),'dbr',round(float(br[ya:yb,xa:xb].mean()-base),1),'br',round(float(br[ya:yb,xa:xb].mean()),1),'L',round(float(L[ya:yb,xa:xb].mean())),'mL',round(float(mL)),'gross',round((xb-xa)*st,1),round((yb-ya)*st,1))
-            q=slice(ya,yb),slice(xa,xb);bm=br[q].mean();echt=bm>5.5 and (bm-base>20 or (base>-15 and bm-base>13.5)) and L[q].mean()>94
-            M[ya:yb,xa:xb]=0;M=cv2.morphologyEx(M,cv2.MORPH_OPEN,np.ones((5,5),np.uint8));Wm,Hm=(xb-xa)*st+.25,(yb-ya)*st+.25;P=None
-            if not echt:continue
-            for qr in((0,1) if abs(round(Hm/1.70)*1.70-Hm)<abs(round(Hm/1.02)*1.02-Hm)+.12 else (1,0)):
-                pw,ph=(1.70,1.02) if qr else (1.02,1.70);nx,ny=max(1,round(Wm/pw)),max(1,round(Hm/ph))
-                for a_,b__ in((0,0),(1,0),(0,1),(1,1)):
-                    if nx-a_<1 or ny-b__<1:continue
-                    Wn,Hn=(nx-a_)*pw,(ny-b__)*ph;xm=(xa+xb)/2;y0_=(ya+yb)/2-Hn/2/st;Q=[welt(xm+i*Wn/2/st,y0_+j*Hn/st) for i,j in((-1,0),(1,0),(1,1),(-1,1))]
-                    if f['pl'].buffer(-.02).contains(Polygon([p[[0,2]] for p in Q])):P=Q;break
-                if P:break
-            if not P or Wn*Hn<3. or any(g.intersection(Polygon([p[[0,2]] for p in P])).area>.05 for g in s.gefunden):continue
-            lage.add('solar',welt(xm,y0_),f['t'],f['b'],f['n'],Wn,Hn,bits=bit(1) if qr else 0,seed=s.r(),col=(30,34,44) if L[ya:yb,xa:xb].mean()<82 else (34,44,70));s.gefunden.append(Polygon([p[[0,2]] for p in P]));belegt[max(0,ya-4):yb+4,max(0,xa-4):xb+4]=1;f.setdefault('uebermalen',[]).append(P)
+        for P in f.get('uebermalen',[]):cv2.fillPoly(belegt,[np.round([((p[[0,2]]@T-u0)/st,(p[[0,2]]@S-v0)/c_/st) for p in P]).astype(np.int32)],1)
+        belegt=cv2.dilate(belegt,np.ones((9,9),np.uint8))
         if s.k in('haus','zweck') and f['tan']>.3:
             # Dachfenster: kleine, klar abgesetzte helle oder dunkle Rechtecke
             g2=cv2.GaussianBlur(r_,(0,0),.7).mean(2);loc=cv2.medianBlur(np.clip(g2,0,255).astype(np.uint8),15).astype(np.float32);df=g2-loc;K=0
@@ -882,6 +897,16 @@ def solar_und_fenster(b,D,s,out,px,lage):
                     w_=.94 if Wm<1.15 else 1.14;h_=1.18 if Hm<1.35 else 1.40;o=welt(x+ww/2,y+hh/2-h_/2/st);C_=welt(x+ww/2,y+hh/2)[[0,2]];Q=Polygon([welt(x+ww/2+i_*w_/2/st,y+hh/2+j_*h_/2/st)[[0,2]] for i_,j_ in((-1,-1),(1,-1),(1,1),(-1,1))]).buffer(.3)
                     if not f['pl'].contains(Q) or any(Q.intersects(g_) for g_ in s.gefunden):continue
                     s.gefunden.append(Q);f.setdefault('df',[]).append((o,w_,h_,Q));f.setdefault('uebermalen',[]).append([np.array([p[0],0,p[1]]) for p in Q.exterior.coords[:4]]);K+=1
+def solar_fest(b,D,s,lage):
+    """Solardaecher ueber Stellplaetzen und auf Flachdaechern: Felder stehen im Korrekturblatt (Anteile laengs, quer), nichts wird geraten"""
+    q=W.korr.get(b['i'],{}).get('solar')
+    if not q:return
+    for f in sorted((f for f in D if f['ty']==1),key=lambda f:-f['ar'])[:1]:
+        e=np.asarray(f['pl'].minimum_rotated_rectangle.exterior.coords);L=np.hypot(*(e[1]-e[0])),np.hypot(*(e[2]-e[1]));i=int(L[1]>L[0]);u=(e[i+1]-e[i])/L[i];u=u*(np.sign(u[1]) if abs(u[1])>abs(u[0]) else np.sign(u[0]));v=np.array([-u[1],u[0]]);c=(e[0]+e[2])/2;l,w=L[i],L[1-i];a0,a1,b0,b1=q if isinstance(q,list) else (.35/l,1-.35/l,.35/w,1-.35/w)
+        y=lambda p:np.array([p[0],f['y'](*p),p[1]]);t=y(c+u)-y(c);t/=np.linalg.norm(t);n=f['n'];bb=np.cross(n,t);bb=bb if bb[[0,2]]@v>0 else -bb;t=np.cross(bb,n);k=max(1,round((a1-a0)*l/16.));ln=(a1-a0)*l/k;sg=np.sign(t[[0,2]]@u)
+        for j in range(k):
+            p=c+u*((a0-.5)*l+ln*(j+.5))+v*((b0-.5)*w);W_=max(1,math.floor((ln-.15)/1.02))*1.02;H_=max(1,math.floor((b1-b0)*w/1.7))*1.7
+            lage.add('solar',y(p)+n*.14,t,bb,n,W_,H_,bits=0,seed=s.r(),col=(30,34,44));s.gefunden.append(Polygon([p+u*W_/2,p-u*W_/2,p-u*W_/2+v*H_,p+u*W_/2+v*H_]))
 def dom_aufbauten(b,D,s):
     """Gauben und Kamine aus dem amtlichen Oberflaechenmodell (1 m)"""
     s.kamine=[];s.gauben=[]
@@ -892,7 +917,9 @@ def dom_aufbauten(b,D,s):
         if i0<0 or j0<0 or i1>3071 or j1>4095:continue
         dm=np.asarray(W.dom[j0:j1,i0:i1],float)-380;ex=np.asarray(W.exg[j0:j1,i0:i1]);X,Z=np.meshgrid(np.arange(i0,i1)-1535.5,np.arange(j0,j1)-2047.5);inn=shapely.contains_xy(f['pl'].buffer(-.45),X,Z)
         if inn.sum()<8:continue
-        res=np.where(inn,dm-f['y'](X,Z),0);res=res-np.median(res[inn])*(abs(np.median(res[inn]))<.5);M=((res>.48)&(res<3.6)&(ex<.075)).astype(np.uint8);n,lab,sta,cen=cv2.connectedComponentsWithStats(M,connectivity=8);T,S=f['t'][[0,2]],f['s'][[0,2]];V=f['V'][:,[0,2]];sv=V@S;su=V@T
+        res=np.where(inn,dm-f['y'](X,Z),0)
+        if b['i'] in W.korr and abs(np.median(res[inn]))>.6:continue          # Hoehenmodell aelter als das Haus
+        res=res-np.median(res[inn])*(abs(np.median(res[inn]))<.5);M=((res>.48)&(res<3.6)&(ex<.075)).astype(np.uint8);n,lab,sta,cen=cv2.connectedComponentsWithStats(M,connectivity=8);T,S=f['t'][[0,2]],f['s'][[0,2]];V=f['V'][:,[0,2]];sv=V@S;su=V@T
         for i in range(1,n):
             q=lab==i;a=int(q.sum());mx=float(res[q].max());U=X[q]*T[0]+Z[q]*T[1];Sv=X[q]*S[0]+Z[q]*S[1]
             wu,ws=np.ptp(U)+1,np.ptp(Sv)+1
@@ -1048,7 +1075,7 @@ def dachnetz(b,m,s,F,D,nah,dach,fern,lage,uv2,koll):
         P0=q.p(u,y,dst+.07);P1=q.p(u,y-.10,dst+.05);P2=q.p(u,y-.10-max(.12,dst*.8),.075);P3=q.p(u,yb+.02,.075);rohr(nah,[P0,P1,P2,P3],.044,7,(*s.blechrohr,FARBE),(245,s.seed,0,200))
         for h_ in np.arange(yb+1.0,P2[1]-.3,1.9):nah.box(q.p(u,h_,.05),q.T,UP,q.n,.055,.012,.05,(*s.blechrohr,FARBE),(230,s.seed,0,200),skip='Z')
     # Flachdach: Attika / Randblende
-    fl=[f for f in D if f['ty']==1]
+    fl=[f for f in D if f['ty']==1 and s.k!='fahrsilo']
     if fl:
         ys=[]
         for f in fl:
@@ -1114,26 +1141,33 @@ def haus(bi):
         else:s.wmat,s.wcol=(KRATZ,s.putz) if r.p(.7) else (GLATT,s.putz)
         s.eckcol=tuple(int(x*.62) for x in s.wcol) if r.p(.6) else hx('4F6F92') if r.p(.4) else hx('5E6466');s.attika=s.eckcol;s.laden_=False;plane_halle(b,m,s,F,D)
     elif s.k=='kirche':s.wmat=GLATT;s.sockelart=QUADER;s.sockel2=(170,150,120);plane_kirche(b,m,s,F,D)
+    elif s.k=='fahrsilo':s.wmat,s.wcol=BETON,hx('A9A69E')
     elif s.k=='silo':s.wmat,s.wcol=(TRAPEZ,hx('C9CCCB')) if r.p(.5) else (BETON,hx('A9A69E'))
     elif s.k=='technik':
         s.wmat,s.wcol=(KRATZ,s.putz) if r.p(.6) else (BETON,hx('A9A69E'));f=bestes_tor(F,s,1.4)
         if f is not None:
             u=(f.u0+f.u1)/2;g=f.gnd(u)+.05
             if frei(f,u,g,1.1,2.0,gnd=None,seit=.05,oben=.05,mg=1):oeffne(f,'nebentuer',u,g,1.1,2.0,b=0,a1=2,a2=r.c([7,4,0]),st=0)
+    tor=None          # Torseite fuer Spielergaragen: Mitte des Tors und Blickrichtung nach aussen (Drehung um die Hochachse, 0 = Sueden)
+    if s.k=='garage' or b['f'] in(1010,1020,1122,1123,1131):
+        q=next(((f,e['u']) for f in F for e in f.op if e['t']=='garagentor'),None)
+        if q is None:f=bestes_tor([f for f in F if not W.fp[b['i']].contains(Point(f.xz((f.u0+f.u1)/2,.6)))],s,2.);q=None if f is None else (f,sum(max(schnitt(f.P,max(f.gm,f.v0)+1.),key=lambda x:x[1]-x[0],default=(f.u0,f.u1)))/2)
+        if q:p=q[0].xz(q[1],0.);tor=[round(float(p[0]),2),round(float(p[1]),2),round(math.atan2(q[0].n[0],q[0].n[2]),3)]
     kanten(b,D,s);ez=s.zt if hasattr(s,'zt') else b['o'][1]+b['e']
     # Dachmaterial
     bild=dachbild(b,m,D,s) if s.k!='silo' or True else None
     for f in D:
         a=f.get('alb');a=albedo(np.array(f['col'],float)[::-1],f['n']) if a is None else a;f['alb']=a;f['bild']=bild is not None;grau=(a.max()-a.min())/(a.max()+1e-3)<.30
-        if f['ty']==1:f['lay']=KIES if (m['a']>60 and r.p(.6)) and a.mean()<.45 else FOLIE
+        if s.k=='fahrsilo':f['lay']=FOLIE;f['alb']=albedo(np.array([158.,166.,169.]),f['n'])
+        elif f['ty']==1:f['lay']=KIES if (m['a']>60 and r.p(.6)) and a.mean()<.45 else FOLIE
         elif s.k in('halle','silo','dach') or (f['tan']<.20):f['lay']=TRAPEZ
         elif grau and a.mean()>.33:f['lay']=TRAPEZ
         elif s.k=='zweck' and f['tan']<.3:f['lay']=TRAPEZ
         else:f['lay']=s.ziegel if hasattr(s,'ziegel') else (BIBER if s.alt and r.p(.62) else PFANNE if r.p(.55) else FALZ);s.ziegel=f['lay']
     s.dachcol=lambda f:tuple(int(x) for x in np.clip(srgb(f['alb'])*255,8,240))
     if bild is not None:
-        out,px=bild;solar_und_fenster(b,D,s,out,px,lage)
-        dom_aufbauten(b,D,s)
+        out,px=bild;solar_vom_blatt(b,D,s,lage);dachfenster_suchen(D,s)
+        dom_aufbauten(b,D,s);solar_fest(b,D,s,lage)
     else:s.gauben=[];s.kamine=[];s.gefunden=[]
     PX=(lambda V:np.asarray(px(np.atleast_2d(V)[:,[0,2]]),np.float64)) if bild is not None else (lambda V:np.zeros((len(np.atleast_2d(V)),2)))
     # Gauben
@@ -1148,7 +1182,7 @@ def haus(bi):
         p=f['t']*u+f['s']*v
         if kam>=2 or any(Point(p[0],p[2]).distance(g)<.5 for g in s.gefunden):continue
         yr=f['y'](p[0],p[2]);fy=max(g['V'][:,1].max() for g in D);h=min(max(top+.35,min(fy+.55,yr+2.2)),yr+3.2)-(yr-.45);p[1]=yr-.45;lage.add('kamin',p,f['t'],UP,np.cross(f['t'],UP),r(.55,.85),h,bits=bit(1) if r.p(.45) else 0,seed=r(),col=s.putz if r.p(.6) else hx('8A5A46'),a2=r.c([4,1,7]));kam+=1;s.gefunden.append(Point(p[0],p[2]).buffer(.6));f['df']=[q for q in f.get('df',[]) if not q[3].buffer(.3).contains(Point(p[0],p[2]))]
-    if kam==0 and s.k=='haus' and m['a']>65 and r.p(.45):
+    if kam==0 and s.k=='haus' and m['a']>65 and b['i'] not in W.korr and r.p(.45):
         fs=[(f,e) for f in D for e in f['E'] if e[2]=='first' and np.linalg.norm(e[1]-e[0])>3]
         if fs:
             f,e=fs[0];p=e[0]+(e[1]-e[0])*r(.22,.78)-e[4]*r(.3,.9);yr=f['y'](p[0],p[2]);h=e[0][1]+.75-(yr-.45);p=np.array([p[0],yr-.45,p[2]])
@@ -1186,12 +1220,12 @@ def haus(bi):
             if frei(f,u,v,.7,.6,seit=.2,oben=.1):lage.fac('schuessel',f,u,v,1,1,seed=r(),col=(205,205,202))
     # Verdeckungskoerper
     occ=None
-    if m['a']>45 and s.k!='dach':
+    if m['a']>45 and s.k not in('dach','fahrsilo'):
         q=W.fp[bi].buffer(-.35,join_style=2).simplify(.4);q=max(polys(q),key=lambda e:e.area,default=None)
         if q is not None and q.area>25:occ=(np.asarray(shapely.geometry.polygon.orient(q,-1).exterior.coords)[:-1],b['o'][1]-1.,b['o'][1]+max(b['e'],1.5)-.35)
     al=None
     if bild is not None:al=(np.clip(srgb(np.clip(out,0,1))*255+.5,0,255)).astype(np.uint8)
-    tp=getattr(s,'tuerpos',None);return dict(i=bi,nah=nah.out(),dach=dach.out(),fern=fern.out(),lage={k:np.array(v,np.float32) for k,v in lage.D.items()},koll=np.concatenate(koll).astype(np.float32) if koll else None,occ=occ,atlas=al,k=s.k,tuer=None if tp is None else [round(float(x),2) for x in (*tp[0],tp[1][0],tp[1][2])],fach=s.fach,stat=(len(s.gauben),kam,sum(len(f.get('df',[])) for f in D),len(lage.D.get(TI['solar'],[]))))
+    tp=getattr(s,'tuerpos',None);return dict(i=bi,nah=nah.out(),dach=dach.out(),fern=fern.out(),lage={k:np.array(v,np.float32) for k,v in lage.D.items()},koll=np.concatenate(koll).astype(np.float32) if koll else None,occ=occ,atlas=al,k=s.k,tuer=None if tp is None else [round(float(x),2) for x in (*tp[0],tp[1][0],tp[1][2])],fach=s.fach,tor=tor,stat=(len(s.gauben),kam,sum(len(f.get('df',[])) for f in D),len(lage.D.get(TI['solar'],[]))))
 # Ladenschilder: echte Namen bekannter Ketten und Wirtshaeuser, sonst schlicht die Art des Ladens. Nichts Erfundenes, NIE Namen echter Leute aus der Karte
 SCHILD_OK=['Lidl','dm','Edeka','Sparkasse','Volksbank','Polizei','Stadtbücherei','Gasthaus Lamm','Restaurant Hirsch','Waldhorn','Adler',"McDonald's"]
 SCHILD_ART=dict(doctors=['Arztpraxis'],dentist=['Zahnarzt'],physiotherapist=['Physiotherapie'],veterinary=['Tierarzt'],alternative=['Naturheilpraxis'],pharmacy=['Apotheke'],bakery=['Bäckerei'],butcher=['Metzgerei'],hairdresser=['Friseur'],florist=['Blumen'],convenience=['Lebensmittel'],
@@ -1231,6 +1265,7 @@ def main():
         with mp.get_context('fork').Pool(np_) as p:G=[q for L in p.imap(arbeit,ch) for q in L]
     else:G=arbeit(ids)
     print(f'{len(G)} Gebaeude in {time.time()-t0:.0f} s; Fachwerk {sum(q["fach"] for q in G)}; Gauben/Kamine/Dachfenster/Solar',np.sum([q['stat'] for q in G],0))
+    if '--nur' not in sys.argv:json.dump({str(q['i']):q['tor'] for q in sorted(G,key=lambda q:q['i']) if q['tor']},open(DATA+'tore.json','w'),separators=(',',':'))
     # Atlas
     im={q['i']:q['atlas'] for q in G if q['atlas'] is not None};B=4096;pos,hh=packen(im,B);Hh=1
     Hh=(hh+255)//256*256

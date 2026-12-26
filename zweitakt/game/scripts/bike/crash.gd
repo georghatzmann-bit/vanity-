@@ -117,8 +117,8 @@ static func art_fern(v: Vector3, w: Vector3, vor: Vector3, B: Basis) -> String:
 	var fl := Vector3.UP.cross(B.x); fl = fl.normalized() if fl.length() > 0.1 else Vector3.FORWARD; var nick := -B.z.y; var roll := w.dot(fl)
 	if nick > 0.75: return "ueberschlag"
 	if nick < -0.5: return "lenker"
-	if vor.length() - v.length() > maxf(3.0, vor.length() * 0.35): return "wand"
 	if absf(roll) > 2.5 and roll * B.x.y > 0.0 and absf(B.x.y) < 0.75: return "highsider"      # war geneigt und schnellt hoch
+	if vor.length() - v.length() > maxf(3.0, vor.length() * 0.35): return "wand"
 	return "rutscher" if absf(B.x.y) > 0.3 else "umgekippt"
 
 func mine(b: Node) -> bool: return is_same(b._game("player"), b)

@@ -28,6 +28,26 @@ def _(m):
         for i in range(3):a=i*2.094+.5;c,s_=math.cos(a),math.sin(a);m.tube([(c*.05,s_*.05,4.26),(c*.17,s_*.17,4.36),(c*.20,s_*.20,4.52)],.007,'lack',ANTH,6)
     m.lathe([(.05,4.50),(.255,4.515),(.262,4.535)],'plastik',LED,24,code=2,caps=(1,0),mi=8)
     m.lathe([(.262,4.535),(.285,4.53),(.298,4.548),(.290,4.575),(.215,4.612),(.09,4.632),(.0005,4.635)] if m.l<2 else [(.262,4.535),(.298,4.548),(.0005,4.635)],'lack',ANTH,24,mi=8)
+# Drei Leuchten nach den Strassenfotos von Heimsheim: Doppelkugel (Markt, Schlosshof), Glocke am Bogen (Park- und Pforzheimer Strasse), dazu lamp_led und lamp_peitsche
+@model('lamp_kugel2',(30,90,600),[('c',0,0,1.7,.06,3.4)],'knick',brech=13,licht=[0,0,3.05,'omni'],schatten=100)
+def _(m):
+    m.box((0,0,1.66),(.095,.095,3.32),'lack',ANTH,bev=.010);m.box((0,0,3.325),(.075,.075,.02),'lack',ANTH)
+    if m.l==0:m.box((0,-.05,.90),(.07,.012,.34),'lack','#24282a');m.box((0,0,.012),(.20,.20,.024),'lack',ANTH,bev=.006)
+    m.box((0,0,2.72),(.56,.045,.045),'lack',ANTH)
+    for x in(-.27,.27):
+        m.lathe([(.030,2.66),(.034,2.70),(.034,2.84),(.075,2.86),(.080,2.885)] if m.l<2 else [(.034,2.68),(.075,2.88)],'lack',ANTH,12,c=(x,0,0))
+        k=8 if m.l==0 else 5 if m.l==1 else 3;m.lathe([(max(.0005,.20*math.sin(PI*(.12+.88*i/k))),3.06-.20*math.cos(PI*(.12+.88*i/k))) for i in range(k+1)],'plastik',(1.,.90,.74),20,code=2,c=(x,0,0),mi=6)
+@model('lamp_glocke',(35,110,700),[('c',0,0,2.45,.06,4.9)],'knick',brech=13,licht=[0,.69,4.48,'omni'],schatten=120)
+def _(m):
+    f='#5b2a30';m.lathe([(.070,0),(.070,.55),(.050,.60),(.044,2.6),(.036,4.93),(.0005,4.96)] if m.l<2 else [(.070,0),(.036,4.95)],'lack',f,12)
+    if m.l==0:m.box((0,-.068,.95),(.065,.012,.32),'lack','#4c2228',bev=.004);m.cyl((0,0,0),(0,0,.02),.12,'lack',f,n=14)
+    k=9 if m.l==0 else 5 if m.l==1 else 3;B=[(0,.40-.29*math.cos(PI*i/k),4.98+.29*math.sin(PI*i/k)) for i in range(k+1)];m.tube([(0,.11,4.22)]+B+[(0,.69,4.88)],.024,'lack',f,8)
+    if m.l<2:
+        for z in(4.36,4.78):m.cyl((0,0,z),(0,.11,z),.012,'lack',f,n=6)
+    # Glocke mit flachem Teller, unten kleine klare Birne
+    m.lathe([(.024,4.93),(.075,4.90),(.115,4.84),(.120,4.76),(.108,4.68),(.150,4.615),(.310,4.570),(.312,4.555)][::-1] if m.l<2 else [(.312,4.56),(.13,4.64),(.11,4.86),(.024,4.93)],'lack',f,20,c=(0,.69,0),caps=(0,1),mi=8)
+    m.lathe([(.105,4.60),(.310,4.553)][::-1],'lack','#cfc9c4',20,c=(0,.69,0),caps=(0,0),mi=8) if m.l<2 else None
+    m.lathe([(.0005,4.485),(.055,4.500),(.085,4.545),(.105,4.605)] if m.l<2 else [(.0005,4.485),(.12,4.58)],'plastik',(1.,.92,.78),14,code=2,c=(0,.69,0),mi=6)
 def kandelaber(m,z0,gr=1.):
     """vierseitige Altstadtlaterne, Unterkante z0"""
     g=lambda w,z:[(w*sx,w*sy,z0+z) for sx,sy in((1,1),(-1,1),(-1,-1),(1,-1))]
@@ -593,6 +613,12 @@ def _(m):
             A=[];B=[]
             for i in range(13 if m.l==0 else 7):a=math.radians(-25+230*i/(12 if m.l==0 else 6));A.append((math.cos(a)*.112,.10,z+math.sin(a)*.112));B.append((math.cos(a)*.108,.27-.10*(1-max(0,math.sin(a)))**1.5*.8,z+math.sin(a)*.108))
             for i in range(len(A)-1):P=[A[i],B[i],B[i+1],A[i+1]];m.poly(P,'plastik','#101213');m.poly([p for p in P[::-1]],'plastik','#101213')
+@model('fussampel',(35,90,300),(),'knick',brech=12,ampel=1,schatten=40)
+def _(m): # Fussgaenger: oben rot, unten gruen
+    m.box((0,0,0),(.27,.17,.56),'plastik','#16191a',bev=.02)
+    for z,c,k in((.13,(1.,.05,.03),4),(-.13,(.03,1.,.42),6)):
+        n=m.seg(18,8);m.poly([(math.cos(-2*PI*i/n)*.095,.090,z+math.sin(-2*PI*i/n)*.095) for i in range(n)],'plastik',c,k)
+        if m.l<2:m.box((0,.125,z+.112),(.22,.08,.012),'plastik','#101213')
 @model('ampelmast',(40,120,600),[('c',0,0,1.7,.07,3.4)],'knick',brech=14,schatten=70)
 def _(m):
     m.lathe([(.085,0),(.085,.03),(.070,.05),(.066,3.35),(.0005,3.40)],'lack','#5c6265',12);m.box((0,-.075,.95),(.09,.02,.32),'lack','#54595c',bev=.005) if m.l==0 else None
@@ -691,3 +717,13 @@ def _(m):
     for z,a,c in((2.2,20,'#e6c21c'),(2.02,-70,'#e6c21c'),(1.84,130,'#ecebe4')):
         M=Matrix.Rotation(math.radians(a),4,'Z');m.T=M;m.prism([(.05,z-.06),(.60,z-.06),(.68,z),(.60,z+.06),(.05,z+.06)],.06,.075,'lack',c)
     m.T=Matrix()
+# ===================== Schwimmbecken (1 x 1, wird gestreckt) =====================
+@model('becken',(30,90,320),(),'deko',schatten=0)
+def _(m):
+    g=lambda w,z:[(w*x,w*y,z) for x,y in((-1,-1),(1,-1),(1,1),(-1,1))]
+    m.grid([g(.545,-1.3),g(.545,0),g(.5,0),g(.5,-.10)],'beton','#d9d6cd',caps=(0,0));m.poly(g(.5,-.07),'lack','#3fa9cc')
+@model('becken_rund',(30,90,320),(),'deko',schatten=0)
+def _(m):
+    m.lathe([(.53,-1.3),(.53,0),(.5,0),(.5,-.10)],'beton','#d9d6cd',24,caps=(0,0),mi=10);n=m.seg(24,10);m.poly([(math.cos(2*PI*i/n)*.5,math.sin(2*PI*i/n)*.5,-.07) for i in range(n)],'lack','#3fa9cc')
+# Nicht mehr im Spiel (war gewuerfelt, dafuer gibt es in Heimsheim keinen Beleg): Beschreibung bleibt, das Netz wird nicht mehr gebaut und nicht mehr geladen
+for _n in 'absperrung bauzaun blumenkasten blumenkuebel container_1100 einkaufswagen gabione gartenstuhl gartentisch gartentor holzstapel hydrantpfosten kiste lamp_altstadt lamp_wand mauer_sockel palette poller_alt pylon siloballen sonnenschirm strohballen telekomkasten tonne_120 tonne_240 warnbake'.split():MODELS.pop(_n,None)

@@ -42,6 +42,7 @@ const FAELLE := {
 	probe_jet = {bike = "jet", kick = true, teile = ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], dauer = 16.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [12.5, {gas = 0.0}], [13.5, {gas = 0.0, bremse = .5}]]},
 	probe_jet_serie = {bike = "jet", teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [2.0, {gas = 1.0}], [11.0, {gas = 0.0}]]},
 	probe_jet_sport = {bike = "jet", kick = true, teile = ["jt_aus_street"], dauer = 14.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [11.0, {gas = 0.0}], [12.0, {gas = 0.0, bremse = .5}]]},
+	jet_frueh = {bike = "jet", kick = true, teile = ["jt_aus_renn"], dauer = 5.0, plan = [[0, {gas = 0.0}], [.7, {gas = 1.0}]]},                     # Gas, bevor der Anlasser fertig ist
 	hoer_jet = {bike = "jet", kick = true, teile = ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], dauer = 20.5, plan = [[0, {gas = 0.0}], [4.4, {gas = .7}], [4.62, {gas = 0.0}], [5.3, {gas = .8}], [5.58, {gas = 0.0}], [6.3, {gas = 1.0}], [6.66, {gas = 0.0}], [8.6, {gas = 1.0}], [16.4, {gas = 0.0}], [18.0, {gas = 0.0, bremse = .45}]]},
 	probe_ninja = {bike = "ninja", kick = true, teile = ["ni_aus_ohne"], dauer = 17.0, plan = [[0, {gas = 0.0}], [4.0, {gas = 1.0}], [13.0, {gas = 0.0}], [14.5, {gas = 0.0, bremse = .5}]]},
 	umbau = {teile = [], dauer = 14.0, plan = [[0, {gas = 0.0}], [1.5, {gas = .7}], [11.5, {gas = 0.0}]], umbau = [[4.0, ["zyl_70", "aus_reso"]], [8.0, ["zyl_125", "aus_titan"]]]},

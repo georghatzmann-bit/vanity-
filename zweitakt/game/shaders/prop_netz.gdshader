@@ -14,7 +14,7 @@ const vec2 MASCHEN[6] = { vec2(10.0, 10.0), vec2(20.0, 5.0), vec2(8.0, 0.0), vec
 void vertex() { v_inst = INSTANCE_CUSTOM + einzel; v_h = VERTEX.y; if (weit > 0.0) { VERTEX *= 1.0 - smoothstep(weit - min(30.0, weit * 0.2), weit, distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz)); } }
 void fragment() {
 	float lage = floor(UV2.x + 0.5); vec2 m = MASCHEN[clamp(int(lage), 0, 5)]; vec2 gx = dFdx(UV), gy = dFdy(UV);
-	vec2 je = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); vec2 grob = smoothstep(vec2(0.09), vec2(0.22), je * m);      // Maschen je Bildpunkt, quer und hoch
+	vec2 je = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); vec2 grob = smoothstep(vec2(0.07), vec2(0.16), je * m);      // Maschen je Bildpunkt, quer und hoch
 	vec3 t = texture(tex_netz, vec3(UV, lage)).rgb;
 	if (max(grob.x, grob.y) > 0.0) {
 		vec2 s = vec2(grob.x > 0.0 ? 1.0 / m.x : je.x, grob.y > 0.0 ? 1.0 / m.y : je.y); vec3 g = vec3(0.0);

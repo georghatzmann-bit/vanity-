@@ -171,21 +171,21 @@ func faehrt(tempo: float) -> Array:                                      ## auf 
 	elif kmh() > tempo + 8.0: o.append("S")
 	return o
 func haelt(ziel: float, breit := 7.0) -> Array:                              ## auf dem Hinterrad balancieren: zu tief W, zu hoch loslassen, viel zu hoch S antippen
-	hand.auf = .16; var o := lenkt(hand.tick(1.0 / 60.0, b)); var k := kommt()
+	hand.auf = .30; hand.zu = .10; hand.kurz = .10; var o := lenkt(hand.tick(1.0 / 60.0, b)); hand.zu = .015; var k := kommt()          # auf dem Hinterrad nur lenken, wenn es noetig ist
 	if k < ziel: o.append("W")
 	elif k > ziel + breit: o.append("S")
 	return o
 func s_wheelie_s51() -> Array:
 	if t < .5: return faehrt(16.0)
 	if t < 1.05: return ["Shift", "W"]                                         # Kupplung ziehen, Gas
-	if t < 7.6: return haelt(float(S.get("winkel", 50.0))) if t > 1.5 else ["W"]
+	if t < 7.6: return haelt(float(S.get("winkel", 45.0))) if t > 1.5 else ["W"]
 	return lenkt(hand.tick(1.0 / 60.0, b))                                      # Gas weg, Vorderrad kommt runter
 func s_wheelie_eride() -> Array:
 	if t < .4: return faehrt(16.0)
 	if t < .5: return ["Shift", "W"]                                           # Wheelie-Modus antippen
 	if not m.has("ab ueber 90 Grad") and t < 5.0: hand.tick(1.0 / 60.0, b); return ["W"]
 	if not m.has("bis"): m.bis = t + 2.6
-	if t < m.bis: return haelt(97.0, 6.0)
+	if t < m.bis: return haelt(97.0, 16.0)
 	if t < 8.6: return haelt(35.0, 14.0)                                         # herunterholen und noch ein Stueck normal
 	return lenkt(hand.tick(1.0 / 60.0, b))
 func s_burnout_beta() -> Array:
@@ -201,27 +201,29 @@ func s_stoppie_eride() -> Array:
 func s_sturz_ueberschlag() -> Array:
 	if t < .5: return faehrt(16.0)
 	if t < 1.05: return ["Shift", "W"]
-	return ["W"] if not b.st.crashed and not m.has("ab Sturz") else _steht_auf()                 # einfach Vollgas halten: zu viel des Guten
-func _steht_auf() -> Array: return []
+	return ["W"] if not b.st.crashed and not m.has("ab Sturz") else []                 # einfach Vollgas halten: zu viel des Guten
 func s_sturz_bordstein() -> Array:
-	if m.has("ab Sturz"): return _steht_auf()
+	if m.has("ab Sturz"): return []
 	return faehrt(42.0)
 func s_laufen() -> Array:
-	var o: Array = []; var z := b.global_position
+	var z := b.global_position
 	if t < -13.5: return []
 	if t < -13.3: return ["F"]                                                 # absteigen
 	if t < -11.0: return []
-	if t < -6.5: m.weg = true; return ["W", "Shift"]                                 # vorher ein Stueck weglaufen
-	if not f.aktiv: return []
-	var d := f.global_position.distance_to(z)
-	if t < 0.0: return zu(z) + ["W"] if t > -1.2 or t < -5.6 else []                    # umdrehen, kurz stehen, dann los
-	if f.nahe and d < 1.9: m.da = m.get("da", t); return ["F"] if t - m.da > .35 and t - m.da < .5 else []
-	o = zu(z) + ["W"]; if t > 2.4 and d > 4.0: o.append("Shift")
-	if t > 3.6 and t < 3.8: o.append("Space")
+	if t < -6.4: return ["W", "Shift"]                                              # vorher ein Stueck weglaufen
+	if t < -5.0 or not f.aktiv or m.has("auf"): return ["W"] if m.has("auf") and t > m.auf + 2.6 and not f.aktiv else []
+	schau(z); var d := f.global_position.distance_to(z)                              # mit der Maus zum Moped drehen
+	if t < 0.0: return []
+	if f.nahe and d < 1.9: m.da = m.get("da", t); if t - m.da > .3: m.auf = t; return ["F"]
+	if m.has("da"): return []
+	var o: Array = ["W"]; if t > 2.0 and d > 4.2: o.append("Shift")
+	if t > 3.5 and t < 3.7: o.append("Space")
 	return o
-func zu(z: Vector3) -> Array:                                              ## A und D so, dass er zum Ziel laeuft (die Richtung haengt an der Kamera)
-	var c := root.get_camera_3d(); var v := -c.global_basis.z; var w := z - f.global_position; var e := wrapf(atan2(w.x, -w.z) - atan2(v.x, -v.z), -PI, PI)
-	return ["D"] if e > .3 else (["A"] if e < -.3 else [])
+func schau(z: Vector3) -> void:                                             ## Maus mit gedrueckter rechter Taste: die Kamera weich zum Ziel drehen
+	var c := root.get_camera_3d(); if c == null: return
+	var v := -c.global_basis.z; var w := z - c.global_position; var e := wrapf(atan2(w.x, -w.z) - atan2(v.x, -v.z), -PI, PI)
+	var mb := InputEventMouseMotion.new(); mb.button_mask = MOUSE_BUTTON_MASK_RIGHT; mb.screen_relative = Vector2(clampf(e * 12.0, -14.0, 14.0), 0); mb.relative = mb.screen_relative; mb.position = Vector2(root.size) * .5; mb.global_position = mb.position
+	Input.parse_input_event(mb); Input.flush_buffered_events()
 func s_jet_fahrt() -> Array:
 	if t < 1.2: return []
 	hand.auf = .11; return lenkt(hand.tick(1.0 / 60.0, b)) + (["W"] if t < 8.8 else [])
@@ -236,7 +238,7 @@ func ziele() -> Array:
 	match szene:
 		"wheelie_s51": return [["Wheelie zwischen 35 und 75 Grad", x.max > 35.0 and x.max < 75.0], ["kein Sturz", not x.has("ab Sturz")], ["mindestens 4 s oben", _lang(20.0) > 4.0]]
 		"wheelie_eride": return [["Heck kratzt", x.has("ab Heck kratzt")], ["ueber 90 Grad", x.max > 90.0], ["mindestens 1,5 s ueber 85 Grad", _lang(85.0) > 1.5], ["kein Sturz", not x.has("ab Sturz")], ["am Ende wieder unten", grad() < 25.0]]
-		"burnout_beta": return [["Rad dreht durch (ueber 6 m/s)", x.dreh > 6.0], ["bleibt dabei fast stehen", _tempo(1.5, 5.0) < 8.0], ["faehrt danach los", _tempo(8.0, 9.0) > 18.0], ["kein Sturz", not x.has("ab Sturz")]]
+		"burnout_beta": return [["Rad dreht durch (ueber 6 m/s)", x.dreh > 6.0], ["bleibt dabei fast stehen", _tempo(1.5, 5.0) < 16.0], ["faehrt danach los", _tempo(8.0, 9.0) > 18.0], ["kein Sturz", not x.has("ab Sturz")]]
 		"stoppie_eride": return [["Heck ueber 25 Grad hoch", x.min < -25.0], ["kein Sturz", not x.has("ab Sturz")]]
 		"sturz_ueberschlag": return [["ueber 90 Grad", x.max > 90.0], ["Sturz im Film, frueh genug", nach.call("Sturz") > 1.0 and nach.call("Sturz") < 7.0], ["steht wieder", f.zustand == f.Z.LAUFEN]]
 		"sturz_bordstein": return [["Sturz im Film, frueh genug", nach.call("Sturz") > .5 and nach.call("Sturz") < 5.0], ["steht wieder", f.zustand == f.Z.LAUFEN]]

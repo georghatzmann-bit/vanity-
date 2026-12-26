@@ -31,7 +31,7 @@ func neu(geld := 150) -> void:
 
 func teil(slot: String, visual: String) -> String:                                     # billigstes Teil dieser Variante
 	var best := {}
-	for p: Dictionary in G.catalog.parts: if p.slot == slot and str(p.get("visual", "")) == visual and float(p.get("price", 0)) > 0.0 and (best.is_empty() or p.price < best.price): best = p
+	for p: Dictionary in G.catalog.parts: if p.slot == slot and "s51" in p.fits and str(p.get("visual", "")) == visual and float(p.get("price", 0)) > 0.0 and (best.is_empty() or p.price < best.price): best = p
 	return str(best.get("id", ""))
 func bau(ids: Array, bike := "s51") -> void:
 	for id: String in ids: G.state.bikes[bike].parts[G.part(id).slot] = id

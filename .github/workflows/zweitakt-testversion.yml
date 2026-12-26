@@ -75,7 +75,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           lookup-only: true
-          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
+          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/daten/gebaeude_korrektur.json', 'zweitakt/daten/dach_solar.json', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
           path: |
             zweitakt/game/baked/buildings_*
             zweitakt/game/baked/bld_raw/.gdignore
@@ -267,7 +267,7 @@ jobs:
         id: gebaeude
         uses: actions/cache/restore@v6
         with:
-          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
+          key: zweitakt-gebaeude-${{ hashFiles('zweitakt/tools/bake_buildings*.py', 'zweitakt/daten/gebaeude_korrektur.json', 'zweitakt/daten/dach_solar.json', 'zweitakt/blender/fenster.py', 'zweitakt/game/dev/bake_buildings.gd', 'zweitakt/game/data/buildings*', 'zweitakt/game/data/map.json', 'zweitakt/game/assets/models/wahrzeichen/*.json', 'zweitakt/daten/roh/roh.json') }}
           path: |
             zweitakt/game/baked/buildings_*
             zweitakt/game/baked/bld_raw/.gdignore

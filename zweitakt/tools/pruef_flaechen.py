@@ -5,8 +5,9 @@ import sys, json, collections
 import numpy as np
 o = sys.argv[1]; GAP = float(sys.argv[2]) / 1000 if len(sys.argv) > 2 else .0002
 nam = json.load(open(o + '/namen.json')); T = np.fromfile(o + '/dreiecke.bin', np.float32).reshape(-1, 3, 3).astype(np.float64)
+import os; FA = np.fromfile(o + '/farben.bin', np.uint32) if os.path.exists(o + '/farben.bin') else np.zeros(len(T), np.uint32)
 src = np.repeat(np.arange(len(nam)), [n for _, n in nam]); NAME = [n for n, _ in nam]
-n = np.cross(T[:, 2] - T[:, 0], T[:, 1] - T[:, 0]); L = np.linalg.norm(n, axis=1); ok = L > 1e-6; T, src, n, L = T[ok], src[ok], n[ok], L[ok]; n /= L[:, None]; fl = L / 2
+n = np.cross(T[:, 2] - T[:, 0], T[:, 1] - T[:, 0]); L = np.linalg.norm(n, axis=1); ok = L > 1e-6; T, src, n, L, FA = T[ok], src[ok], n[ok], L[ok], FA[ok]; n /= L[:, None]; fl = L / 2
 
 def raster(P, st):
     """Rasterpunkte (ungerade versetzt) in 2D-Dreieck P"""
@@ -47,6 +48,6 @@ for ver in (0, .5):
             for x, y in zip(r[0], r[1]):
                 if (x, y) in da and da[(x, y)] != i:
                     a = da[(x, y)]; e = (min(a, i), max(a, i), x, y)
-                    if e not in gesehen: gesehen.add(e); p = T[i].mean(0); paare.append((NAME[src[a]], NAME[src[i]], p))
+                    if FA[a] != FA[i] and abs((T[i].mean(0) - T[a].mean(0)) @ n[i]) < GAP and e not in gesehen: gesehen.add(e); p = T[i].mean(0); paare.append((NAME[src[a]], NAME[src[i]], p))
                 da[(x, y)] = i
-bericht('Waende (gleiche Ebene auf 3 mm, gleiche Blickrichtung)', paare, st * st)
+bericht('Waende (gleiche Ebene, gleiche Blickrichtung, andere Farbe oder Schicht)', paare, st * st)

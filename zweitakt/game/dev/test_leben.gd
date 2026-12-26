@@ -119,6 +119,7 @@ class Ampel extends Node:
 	func signal_state(i: int, _d = null) -> int:      # 0 Rot, 1 Rot-Gelb, 2 Gruen, 3 Gelb (wie props.gd)
 		var g := int(a[i].g); var u := fposmod(t + float(a[i].get("k", 0)) * 21.0, 62.0)
 		if g == 2: u = fposmod(t, 11.0); return 2 if u < 5.0 else (3 if u < 6.5 else 0)
+		if g == 3: return 2 if u < 45.0 else (3 if u < 48.0 else 0)
 		if g == 0: return 2 if u < 31.0 else (3 if u < 34.0 else 0)
 		return 0 if u < 37.0 else (2 if u < 55.0 else (3 if u < 58.0 else 0))
 func _ueber(x, y) -> bool:                       # zwei Rechtecke, Trennachsen; 12 cm Nachsicht

@@ -10,6 +10,7 @@ extends Node
 ## NETZ: Nachrichtenart "freund" {an, nr, a, ...}: gruss (wer kennt wen, ohne Namen), will, nein, paar, fertig, neu. Der Gastgeber prueft und reicht weiter.
 signal geaendert
 signal neuer_freund(name: String)
+const Holen := preload("res://scripts/net/holen.gd")
 const Paket := preload("res://scripts/net/paket.gd")
 const Vermittler := preload("res://scripts/net/vermittler.gd")
 const DATEI := "user://freunde.json"
@@ -25,7 +26,7 @@ var dienst := "https://ntfy.sh"              ## derselbe Nachrichtendienst wie d
 var unsichtbar := false
 var stand := ""
 var _id := ""; var _k := ""; var _k_alt := ""; var _leute: Array = []; var _da := {}; var _nr := {}; var _will := {}; var _wollen := {}; var _nein := {}; var _zeit := {}; var _karte := {}; var _gefragt := {}; var _rate := {}; var _paar := {}
-var _rsa: CryptoKey; var _oeff := ""; var _th: Thread; var _krypto := Crypto.new(); var _lesen_t := -99.0; var _uhr := 0.0; var _raus_t := -1.0; var _liegt := false; var _war := false; var _code := ""; var _liest: HTTPRequest; var _schreibt: HTTPRequest; var _nochmal_t := 0.0; var _warte: Array = []
+var _rsa: CryptoKey; var _oeff := ""; var _th: Thread; var _krypto := Crypto.new(); var _lesen_t := -99.0; var _uhr := 0.0; var _raus_t := -1.0; var _liegt := false; var _war := false; var _code := ""; var _liest: Holen; var _schreibt: Holen; var _nochmal_t := 0.0; var _warte: Array = []
 var bilanz := {lesen = 0, schreiben = 0}
 
 func _ready() -> void:
@@ -34,10 +35,14 @@ func _ready() -> void:
 	_laden(); _liest = _http(); _liest.request_completed.connect(_gelesen); _schreibt = _http(); _schreibt.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray) -> void: _naechste())
 	if net == null: return
 	net.player_joined.connect(_kommt); net.player_left.connect(_geht)
-func _http() -> HTTPRequest: var h := HTTPRequest.new(); h.use_threads = DisplayServer.get_name() != "headless"; h.timeout = 8.0; h.body_size_limit = 400000; h.max_redirects = 2; add_child(h); return h
+func _http() -> Holen: var h := Holen.new(); h.frist = 8.0; h.grenze = 400000; h.umwege = 2; add_child(h); return h          ## nicht HTTPRequest: ein haengender Dienst hielt damit das ganze Spiel an (holen.gd)
 func _exit_tree() -> void:
 	if _th and _th.is_started(): _th.wait_to_finish()
 	if _liegt: _tschuess()
+## Beim Beenden im eigenen Faden, damit niemand auf den Dienst wartet
+var _ab_th: Thread
+func abschied() -> void: if _liegt and _ab_th == null: _ab_th = Thread.new(); _ab_th.start(_tschuess)
+func abschied_fertig() -> bool: return _ab_th == null or not _ab_th.is_alive()
 
 # ------------------------------------------------------------------ Liste
 func liste() -> Array:

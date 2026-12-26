@@ -1,12 +1,12 @@
 extends Node
 ## NEUE VERSION DA? Beim Start fragt das Spiel einmal im Hintergrund dieselbe Datei wie der Launcher (manifest.json auf GitHub) und liest daraus nur die Versionsnummer.
-## main.gd legt den Knoten beim Start an. Das Laden wartet nie darauf: eigener Faden, nach FRIST Sekunden ist Schluss, ohne Internet passiert nichts. Geschickt wird nichts ueber den Spieler.
+## main.gd legt den Knoten beim Start an. Das Laden wartet nie darauf: eigener Faden (net/holen.gd), nach FRIST Sekunden ist Schluss, ohne Internet passiert nichts. Geschickt wird nichts ueber den Spieler.
 ##   Fassung.neueste            "" = nichts Neueres bekannt, sonst z. B. "0.2.3"  ·  Fassung.meine() -> "0.2.2"  ·  neu_da(version) kommt hoechstens einmal
 ##   Fassung.streit(andere)     ein Satz, wenn zwei verschiedene Fassungen zusammen fahren wollen (andere = Paket.PROTO des anderen, 0 = sagt es nicht, also alt)
 ##   Fassung.oeffne_launcher()  startet den Launcher und beendet das Spiel (er kann es sonst nicht erneuern); findet es keinen, geht die Seite zum Laden auf
 ## Der Hinweis selbst ist ui/neuversion.gd. Startet der Launcher das Spiel, haengt er --launcher=PFAD an: Dann ist der Pfad bekannt (user://launcher.txt), und der Hinweis kommt beim Start nicht noch einmal.
 signal neu_da(version: String)
-const Paket := preload("res://scripts/net/paket.gd")
+const Paket := preload("res://scripts/net/paket.gd"); const Holen := preload("res://scripts/net/holen.gd")
 const ADRESSE := "https://github.com/georghatzmann-bit/vanity-/releases/download/zweitakt/manifest.json"          ## basis/fest aus installer/paket.json
 const SEITE := "https://github.com/georghatzmann-bit/vanity-/releases/tag/zweitakt"                                ## seite aus installer/paket.json
 const NAME := "ZWEITAKT-Launcher.exe"
@@ -16,7 +16,7 @@ const NEU := "Neue Version da. Bitte im Launcher aktualisieren."
 const ALT := "Dein Freund hat eine ältere Version. Er muss sie im Launcher aktualisieren."
 static var neueste := ""
 var ergebnis := ""                               ## Tests und Protokoll: "" laeuft noch | "neu" | "gleich" | "nichts"
-var _h: HTTPRequest; var _gezeigt := false; var _t := 0.0
+var _h: Holen; var _gezeigt := false; var _t := 0.0
 
 static func meine() -> String: return str(ProjectSettings.get_setting("application/config/version", "0"))
 ## Ist a neuer als b? "0.2.10" ist neuer als "0.2.9", "0.3" neuer als "0.2.9"
@@ -37,7 +37,7 @@ func _ready() -> void:
 	frage(wo if wo != "" else ADRESSE)
 func frage(adresse: String) -> void:
 	ergebnis = ""; if is_instance_valid(_h): _h.queue_free()
-	_h = HTTPRequest.new(); _h.use_threads = true; _h.timeout = FRIST; _h.max_redirects = 6; _h.body_size_limit = 2 << 20; add_child(_h); _h.request_completed.connect(_antwort)
+	_h = Holen.new(); _h.frist = FRIST; _h.umwege = 6; _h.grenze = 2 << 20; add_child(_h); _h.request_completed.connect(_antwort)
 	if _h.request(adresse + "?t=%x" % (Time.get_ticks_usec() ^ randi()), ["User-Agent: ZWEITAKT", "Cache-Control: no-cache"]) != OK: _fertig("nichts")
 func _antwort(r: int, code: int, _kopf: PackedStringArray, b: PackedByteArray) -> void:
 	var v := lies(b.get_string_from_utf8()) if r == HTTPRequest.RESULT_SUCCESS and code == 200 else ""

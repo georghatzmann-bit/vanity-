@@ -339,6 +339,7 @@ func signal_state(idx: int, dir: Variant = null) -> int:
 	var g := int(a.g)
 	if g == 2: var t2 := fposmod(_amp_t, 11.0); return GRUEN if t2 < 5.0 else (GELB if t2 < 6.5 else (ROT if t2 < 10.2 else ROTGELB))
 	var t := fposmod(_amp_t + float(a.get("k", 0)) * 21.0, 62.0)
+	if g == 3: return GRUEN if t < 45.0 else (GELB if t < 48.0 else (ROT if t < 61.0 else ROTGELB))   # Fussgaengerampel: Strasse hat meist Gruen
 	if g == 0: return GRUEN if t < 31.0 else (GELB if t < 34.0 else (ROT if t < 61.0 else ROTGELB))
 	return ROT if t < 36.0 else (ROTGELB if t < 37.0 else (GRUEN if t < 55.0 else (GELB if t < 58.0 else ROT)))
 func signals() -> Array:
@@ -362,6 +363,11 @@ func _ampel_schritt(dt: float) -> void:
 	for t in o.buf.size() / 16:
 		var i := int(o.buf[t * 16 + 13]); var b: int = [1, 3, 4, 2][signal_state(i)]
 		if int(o.buf[t * 16 + 12]) != b: o.buf[t * 16 + 12] = float(b); _dirty[o.i] = true
+	var fu: Art = art.get("fussampel")
+	if fu:
+		for t in fu.buf.size() / 16:
+			var b2 := 4 if signal_state(int(fu.buf[t * 16 + 13])) == ROT else 1
+			if int(fu.buf[t * 16 + 12]) != b2: fu.buf[t * 16 + 12] = float(b2); _dirty[fu.i] = true
 
 # ------------------------------------------------------------------ Physik
 func _mitte() -> Vector3: var p := Game.ich(); return p.global_position if p and is_instance_valid(p) and p.is_inside_tree() else _cam

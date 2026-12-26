@@ -22,7 +22,7 @@ const KRAFT := {rumpf = 190.0, hals = 42.0, schulter = 70.0, ellbogen = 48.0, hu
 const SCHLAFF := {rumpf = 9.0, hals = 2.6, schulter = 2.6, ellbogen = 1.5, huefte = 6.0, knie = 3.5, fuss = 1.6}          ## Nm, die auch ein schlaffes Gelenk noch bremst
 ## Diese Glieder duerfen nicht durcheinander hindurch (Nummern oben)
 const STOSSEN := [[4, 0], [4, 1], [4, 2], [4, 7], [4, 9], [4, 6], [6, 0], [6, 1], [6, 2], [6, 7], [6, 9], [7, 9], [8, 10], [8, 9], [10, 7], [11, 12], [11, 10], [12, 8]]
-var r: Node3D; var koerper: Array[RigidBody3D] = []; var gelenke: Array[Generic6DOFJoint3D] = []; var art := ""; var ziel := Vector3.INF; var moped: RigidBody3D
+var r: Node3D; var koerper: Array[RigidBody3D] = []; var gelenke: Array[Generic6DOFJoint3D] = []; var art := ""; var ziel := Vector3.INF; var ziel_v := Vector3.ZERO; var moped: RigidBody3D
 var alter := 0.0; var spannung := .5; var getroffen := false; var aufprall := 0.0                  ## aufprall: Tempo des ersten Aufschlags am Boden (m/s), 0 = noch in der Luft
 signal schlag(ort: Vector3, wucht: float)
 var _ja: Array[Quaternion] = []; var _jb: Array[Quaternion] = []; var _rel0: Array[Quaternion] = []          ## Gelenkachsen im Eltern- und im Kindkoerper; Anfangshaltung
@@ -33,7 +33,7 @@ static var _posen := {}                      ## Bauplan -> Name -> 13 Drehungen 
 
 func los(rider: Node3D, tempo: Vector3, plan := {}) -> void:
 	r = rider; name = "Sturzpuppe"; art = str(plan.get("art", "")); moped = plan.get("moped"); top_level = true; process_physics_priority = 5
-	var T: Transform3D = r.global_transform; var bq := T.basis.orthonormalized().get_rotation_quaternion(); r._fk(); var zR: Array[Quaternion] = r.R.duplicate(); var zP: PackedVector3Array = r.P.duplicate(); var zL: Array[Quaternion] = r.L.duplicate(); var zw: Vector3 = r.wurzel
+	var T: Transform3D = r.global_transform; T.origin += plan.get("versatz", Vector3.ZERO) as Vector3; var bq := T.basis.orthonormalized().get_rotation_quaternion(); r._fk(); var zR: Array[Quaternion] = r.R.duplicate(); var zP: PackedVector3Array = r.P.duplicate(); var zL: Array[Quaternion] = r.L.duplicate(); var zw: Vector3 = r.wurzel
 	if not _posen.has(r.kind): _posen[r.kind] = _haltungen()
 	var mitte: Array[Quaternion] = _posen[r.kind].mitte; _stelle(mitte); _bauen(T.origin + Vector3(0, 500, 0)); r.L = zL; r.wurzel = zw; r._fk()
 	# in die echte Haltung setzen und mit dem eigenen Schwung loslassen
@@ -269,7 +269,11 @@ func _waechter(dt: float) -> void:
 	_p_alt[0] = koerper[0].global_position; var schnell := koerper[1].linear_velocity.length_squared() > 64.0
 	for i in (12 if schnell else 2): _davor(1 + (Engine.get_physics_frames() + i * (1 if schnell else 6)) % 12)
 	if ziel != Vector3.INF: _hin(dt)
-## Mitspieler: Er liegt bei allen ungefaehr da, wo er bei sich liegt. Beim Rutschen zieht es ihn sacht hin, ist er ganz woanders (durch den Boden, andere Strassenseite), springt er einmal
+## Mitspieler: Er rutscht und liegt bei allen da, wo er es bei sich tut. Der Rumpf folgt dem gemeldeten Ort sacht (Tempo angleichen, nicht versetzen), Arme und Beine bleiben frei. Ist er ganz woanders (durch den Boden, andere Strassenseite), springt er einmal
 func _hin(dt: float) -> void:
-	var z := ziel - koerper[0].global_position; if z.length() > 9.0 or absf(z.y) > 2.5 and getroffen: for k in koerper: k.global_position += z + Vector3.UP * .1; k.reset_physics_interpolation()
-	elif getroffen and tempo().length() > .5: z.y = 0.0; var zu := (z * 2.5).limit_length(5.0) * dt * 3.0; for k in koerper: k.linear_velocity += zu
+	var z := ziel - koerper[0].global_position; if z.length() > 9.0 or absf(z.y) > 2.5 and getroffen:
+		for k in koerper: k.global_position += z + Vector3.UP * .1; k.linear_velocity = ziel_v; k.reset_physics_interpolation()
+		return
+	var soll := (ziel_v + z * 3.0).limit_length(ziel_v.length() + 5.0); var dv := (soll - tempo()) * (1.0 - exp(-dt * 6.0)); dv.y = 0.0
+	if _ruhig and z.length() < .35 or tempo().length() < .3 and z.length() < .25: return
+	for k in koerper: k.linear_velocity += dv

@@ -21,12 +21,13 @@ def tafel(neu):
 def eintrag(t):
     k=t['k'];e=dict(slot=t['slot'],bikes=t['mopeds'],netz=t['id'])
     if len(t['mopeds'])>1 and not k.get('gleich'):e['bikes']={b:t['id'] if i==0 else t['id']+'_'+b for i,b in enumerate(t['mopeds'])}
-    for x in('farbe','aus'):
+    for x in('farbe','aus','mit'):
         if k.get(x):e[x]=k[x]
     r={t['id']:e}
     for i,f in k.get('farben',{}).items():r[i]={**e,'farbe':f}
     return r
 if __name__=='__main__':
+    if A.get('schreiben'):tafel(Z.EINTRAG)
     nur=A.get('nur','').split(',') if A.get('nur') else list(Z.TEILE)
     for i in nur:
         t=Z.TEILE[i]

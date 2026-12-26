@@ -96,7 +96,7 @@ func _zaun() -> void:
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; root.scaling_3d_scale = float(a.get("skala", ".67")); var weg := 0.0; var je := int(a.get("anzahl", "12")) + 6; var neu: Shader = pr._mat.netz.shader
 	for i in je * (2 if a.has("vergleich") else 1):                       # --vergleich=alter.gdshader: dieselbe Fahrt noch einmal mit dem alten Netz (Bilder alt_*.png)
 		if i == je: weg = 0.0; var sh := Shader.new(); sh.code = FileAccess.get_file_as_string(str(a.vergleich)); pr._mat.netz.shader = sh
-		weg += 32.0 / 3.6 * root.get_process_delta_time(); var p := p0 + lang * weg + Vector3.UP * 1.9; cam.look_at_from_position(p, p + lang * 10.0 - Vector3.UP * 1.2); await RenderingServer.frame_post_draw
+		weg += 32.0 / 3.6 * root.get_process_delta_time(); var p := p0 + lang * weg + Vector3.UP * 1.9; cam.look_at_from_position(p, p + (lang * 10.0).rotated(Vector3.UP, deg_to_rad(float(a.get("blick", "0"))) * signf(lang.cross(quer).y) * -1.0) - Vector3.UP * 1.2); await RenderingServer.frame_post_draw
 		if i % je >= 6: root.get_texture().get_image().save_png("%s/%s_%02d.png" % [str(a.get("bilder", "/tmp")), "neu" if i < je else "alt", i % je - 6])
 	pr._mat.netz.shader = neu
 ## Bewegungsvektoren aus dem Bildpuffer auszaehlen: wie viele Bildpunkte tragen eine Bewegung, wie weit hoechstens (in Bildbreiten)

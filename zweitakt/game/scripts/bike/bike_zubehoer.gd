@@ -1,6 +1,7 @@
 extends RefCounted
 ## Zubehoer nach echten Vorbildern (gebaut von blender/teile_zubehoer.py): schraubt einzelne Teile aus assets/models/mopeds/zub/<netz>.glb ans Moped.
 ## Wird nur von bike_visual.gd gerufen. Tabelle: data/zubehoer_modelle.json (schreibt teile_zubehoer.py)
+##   teil_id -> {wie = Variante, felge = [farbe, metall, rauheit]} = Serienteil in anderer Farbe, ohne eigenes Netz; mit = Serienknoten, die dazu sichtbar bleiben
 ##   teil_id -> {slot, bikes = [..] oder {moped: netz}, netz, farbe = "#rrggbb" oder [farbe, metall, rauheit], aus = [Namensanfaenge von Serienknoten, die verschwinden]}
 ## In der GLB stehen leere Knoten mit den Namen der Moped-Knoten (frame, steer, wheel_f ...) und darin die Stuecke <slot>__<netz>[__..] samt Marken.
 ## Nach dem ersten Einbau sind die Stuecke gewoehnliche Varianten des Modells (visual.kn), alles Weitere macht bike_visual.gd wie immer.
@@ -31,11 +32,12 @@ static func _szene(n: String) -> PackedScene:
 static func vorladen(bike: String, slot: String) -> void:
 	var t := tabelle()
 	for id: String in t:
-		var e := eintrag(bike, slot, id); if e.is_empty(): continue
+		var e := eintrag(bike, slot, id); if not e.has("netz"): continue
 		var p := ORT + netz(bike, e) + ".glb"; if not _netze.has(netz(bike, e)) and ResourceLoader.exists(p): ResourceLoader.load_threaded_request(p)
 
 ## Baut das Teil ein (einmal je Modell). Die Knoten heissen danach <slot>__<teil_id>[__..], auch wenn sich mehrere Farben ein Netz teilen. false = Datei fehlt
 static func einbauen(v: Node3D, slot: String, id: String, e: Dictionary) -> bool:
+	if not e.has("netz"): return e.has("wie")                               # nur eine andere Farbe eines Serienteils
 	var kn: Dictionary = v.kn; var n := netz(str(v.bike), e)
 	for k: String in kn: if k == slot + "__" + id or k.begins_with(slot + "__" + id + "__"): return true
 	var ps := _szene(n); if ps == null: return false

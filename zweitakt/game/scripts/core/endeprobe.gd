@@ -18,7 +18,9 @@ func _process(_d: float) -> void:
 func _warte(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
 func _bis(c: Callable, s: float) -> bool:
 	var e := Time.get_ticks_msec() + int(s * 1000.0)
-	while not c.call(): if Time.get_ticks_msec() > e: print("[Ende] FEHLER: %s kam nicht zustande" % _lage); return false; else: await get_tree().process_frame
+	while not c.call():
+		if Time.get_ticks_msec() > e: print("[Ende] FEHLER: %s kam nicht zustande" % _lage); return false
+		await get_tree().process_frame
 	return true
 func _los() -> void:
 	await get_tree().process_frame
@@ -27,14 +29,14 @@ func _los() -> void:
 	if _lage == "menue": _zu(); return
 	var net: Node = main.mod.get("net")
 	if _lage in ["wirt", "gast"]:
-		net.upnp_an = Startklar.arg("--mit-upnp"); net.treff_an = not Startklar.arg("--ohne-treff"); if Startklar.wert("--router") == "stumm": net.upnp_an = true; load("res://scripts/net/upnp.gd").stumm = 20000          # Router antwortet beim Suchen und beim Loeschen ewig nicht
+		net.upnp_an = Startklar.arg("--mit-upnp"); net.treff_an = not Startklar.arg("--ohne-treff"); if Startklar.wert("--router") == "stumm": net.upnp_an = true; (load("res://scripts/net/upnp.gd") as GDScript).stumm = 20000          # Router antwortet beim Suchen und beim Loeschen ewig nicht
 		if not Game.has_save(): Game.start_new()
 		var ok: bool = await net.host() if _lage == "wirt" else await net.join(Startklar.wert("--code")); if not ok: print("[Ende] FEHLER: online geht nicht"); _zu(); return
 		if _lage == "wirt": print("[Ende] code ", net.codes().map(func(c: Dictionary) -> String: return str(c.code)))
 		await main._begin(false)
 	else: ui.los(ui.start_new)
 	if not await _bis(func() -> bool: return ui.im_spiel and is_instance_valid(Game.player), 60.0): _zu(); return
-	Game.state.erase("frisch"); Input.action_press("gas"); await _warte(float(Startklar.wert("--weiter", "1.5"))); if Startklar.wert("--router") == "stumm": load("res://scripts/net/upnp.gd").nachbau(net)
+	Game.state.erase("frisch"); Input.action_press("gas"); await _warte(float(Startklar.wert("--weiter", "1.5")))
 	match _lage:
 		"pause": Input.action_release("gas"); ui.pause(); await _warte(.3)
 		"handy": Input.action_release("gas"); ui.open_phone(); await _warte(.3)

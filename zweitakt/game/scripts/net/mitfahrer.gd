@@ -110,7 +110,12 @@ func _durchlaessig() -> bool:
 func _sturz(f: Node3D) -> void:
 	if not _lag: f.ragdoll(false); return
 	var B := st.transform.basis.orthonormalized(); var vor := st.velocity; for x in _tv: if x.length() > vor.length(): vor = x
-	var art := Crash.art_fern(st.velocity, w.dreht, vor, B); var ab := Crash.abwurf(art, 3.0, st.velocity, w.dreht, vor, B, B * Vector3(0, .5, .2)); f.ragdoll(true, ab.v, {w = ab.w, art = art})
+	var v := st.velocity; var dr: Vector3 = w.dreht; var Bn := B
+	if letzt.get("crashed", false): v = letzt.velocity; Bn = Basis(letzt.rot as Quaternion); if (letzt.angular as Vector3).length() > dr.length(): dr = letzt.angular          # das juengste Paket weiss schon, wie es liegt
+	var art := Crash.art_fern(v, dr, vor, Bn)
+	var ab := Crash.abwurf(art, 3.0, st.velocity, dr, vor, Bn, B * Vector3(0, .5, .2)); var zu := Vector3.ZERO
+	if letzt.get("crashed", false): zu = (letzt.pos as Vector3) - st.transform.origin; zu = zu.limit_length(4.0) if zu.dot(vor) < 0.0 else Vector3.ZERO          # das Bild war schon durch die Mauer durch: er stuerzt davor
+	f.ragdoll(true, ab.v, {w = ab.w, art = art, versatz = zu})
 func _zeige(dt: float) -> void:
 	var kam := get_viewport().get_camera_3d() if is_inside_tree() else null; var o := st.transform.origin; var e := kam.global_position.distance_to(o) if kam else 0.0          # bis zum Moped
 	# er = der Mensch, zu Fuss vielleicht ganz woanders

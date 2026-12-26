@@ -161,3 +161,6 @@ def wort(p,a,d,R,s,text,h,m='dekorw',oben=.34,tiefe=.4,font=FB,links=False):
 def raupe(b,s,r,k=1.):
     """geschuppte Rundnaht, sparsam vernetzt"""
     n=max(14,min(34,int(round(2*math.pi*r/7.5))))*2;a=np.arange(n+1)*2*math.pi/n;R=np.where(np.arange(n+1)%2,1.1,1.8)*k;return tube(np.stack([r*np.cos(a),r*np.sin(a),0*a],1),R,4,caps=None,exakt=True).xf(b.M(s),b.p(s))
+
+EINTRAG={}                                                                             # Teile ohne eigenes Netz: id -> Tabelleneintrag
+def ohne_netz(slot,id_,bikes,**k):EINTRAG[id_]=dict(slot=slot,bikes=[bikes] if isinstance(bikes,str) else list(bikes),**k)

@@ -8,7 +8,7 @@ import sys,os,json,gzip,math,subprocess,numpy as np,cv2
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));sys.path.insert(0,R+'/blender')
 import baeume as B
 S=os.environ.get('ZT_DATA','/tmp/claude-0/s/774785565310/scratchpad');TMP=B.TMP
-ASSET=R+'/game/assets/models/natur';BAKED=R+'/game/baked/natur'
+ASSET=R+'/game/assets/models/natur';BAKED=os.environ.get('ZT_NATUR_NACH',R+'/game/baked/natur')      # Probe daneben: ZT_NATUR_NACH=<ordner>
 l2s,s2l,nz=B.l2s,B.s2l,B.nz
 
 # ---------------------------------------------------------------- Mipmaps
@@ -160,14 +160,16 @@ def standort():
     """gemeinsame Rasterkarten 1 m (Zeile 0 = Nord): Zwischenstand auf Platte"""
     global _ST
     if _ST:return _ST
-    f=TMP+'/work/standort.npz';src=[S+'/boden/net.pkl',S+'/boden/fields.npz',S+'/boden/tex/tint.png']
+    f=TMP+'/work/standort.npz';src=[S+'/boden/net.pkl',S+'/boden/fields.npz',S+'/boden/tex/tint.png',R+'/game/data/buildings_meta.json',R+'/daten/ausstattung.json']
     if os.path.exists(f) and all(not os.path.exists(q) or os.path.getmtime(q)<os.path.getmtime(f) for q in src):_ST=dict(np.load(f));return _ST
     reg=flaechen();c2=np.zeros((H*2,W*2),np.uint8);rd=np.zeros((H*2,W*2),np.uint8)
     for k,g in reg:
         fill(c2,g,1,2)
         if k in(1,2,4,5,7):fill(rd,g,1,2)
+    for x,z,l,b,w,_ in json.load(open(R+'/daten/ausstattung.json'))['becken']:cv2.fillPoly(c2,[rings(cv2.boxPoints(((x,z),(l+.5,b+.5),w)),2)],1,cv2.LINE_8,4)      # im Schwimmbecken waechst nichts
     b2=np.zeros((H*2,W*2),np.uint8)
     for b in jload('buildings_meta.json'):
+        if not b['p']:continue          # abgerissen
         p=b['p'];p=p if isinstance(p[0][0],(int,float)) else p[0];cv2.fillPoly(b2,[rings(p,2)],1,cv2.LINE_8,4)
     def sdf(m):   # + = Abstand ausserhalb, - = innen (m), auf 1 m gemittelt
         o=cv2.distanceTransform(1-m,cv2.DIST_L2,5)-cv2.distanceTransform(m,cv2.DIST_L2,5);return (cv2.resize(o,(W,H),interpolation=cv2.INTER_AREA)/2).astype(np.float32)
@@ -236,6 +238,7 @@ def baeume_(which):
     if len(G):
         gx,gz=G[:,0].copy(),G[:,1].copy();gx,gz,g1=raus(gx,gz,D['hart'],.45,3.);gx,gz,g2=raus(gx,gz,D['haus'],1.3,3.);g=g1&g2&~freiflaeche(gx,gz,1.2)&(np.abs(gx)<W/2-1)&(np.abs(gz)<H/2-1);x,z,h,con=np.r_[x,gx[g]],np.r_[z,gz[g]],np.r_[h,G[g,2]],np.r_[con,np.zeros(g.sum(),bool)];zus=np.r_[np.full(n,-1.),G[g,3]];n=len(x)
     else:zus=np.full(n,-1.)
+    x,z=neben_linien(D,x,z)
     # 2) Merkmale
     T=cKDTree(np.c_[x,z]);dd,_=T.query(np.c_[x,z],k=5);nn=dd[:,1:].mean(1);nn[:len(nn0)]=nn0;cnt=np.array([len(q) for q in T.query_ball_point(np.c_[x,z],20)]);forst=bil(D['forst'],x,z);ort=bil(D['ort'],x,z);wie=at(D['wiese'],x,z)>0
     ro=lambda s,k:vnoise(x,z,s,k);u=rng.random(n);st=np.clip(ro(55,1)*.75+ro(17,2)*.45-.1,0,1);wald=forst>.60;rand=~wald&(forst>.30);stadt=~wald&(ort>.22);k=np.empty(n,object);k[:]=''
@@ -279,6 +282,16 @@ def baeume_(which):
     # FESTE REGEL (tools/freiflaechen.py): kein Stamm in der Fahrspur, .5 m Rand
     import freiflaechen;r=np.array([META[K[q]['i']]['r'] for q in A['k']],float)*A['sy'].astype(float);fest=(r>.05)&(~A['b']|(A['k']=='stumpf'));ab=freiflaechen.Fahrspur().abstand(shapely.points(A['x'].astype(float),A['z'].astype(float)),1.6)
     r=np.maximum(r,.07);fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};schreiben(A,META,K,D)
+def neben_linien(D,x,z,ab=1.1):
+    """kein Stamm in einer belegten Mauer, einem Zaun oder einer Hecke: auf derselben Seite danebenruecken, bei Gleichstand weg von der Fahrbahn"""
+    G=[shapely.LineString(q[2]) for q in json.load(open(R+'/daten/ausstattung.json'))['linien']];P=shapely.points(x,z);i,k=shapely.STRtree(G).query(P,predicate='dwithin',distance=.9);x,z=x.copy(),z.copy();n=0
+    for i,k in zip(i,k):
+        q=shapely.Point(x[i],z[i]);l=G[k];u=l.project(q);a,b,c=[l.interpolate(min(max(v,0.),l.length)) for v in(u-.3,u+.3,u)];t=np.array([b.x-a.x,b.y-a.y]);t/=max(np.hypot(*t),1e-6);r=np.array([-t[1],t[0]]);s=(x[i]-c.x)*r[0]+(z[i]-c.y)*r[1]
+        if abs(s)>=.9:continue
+        for v in((1,-1) if s>0 else (-1,1)) if abs(s)>.15 else sorted((1,-1),key=lambda v:-float(bil(D['hart'],np.array([c.x+r[0]*v*1.5]),np.array([c.y+r[1]*v*1.5]))[0])):
+            e=np.array([c.x,c.y])+r*v*ab
+            if bil(D['fahr'],e[:1],e[1:])[0]>.4 and bil(D['haus'],e[:1],e[1:])[0]>.6:x[i],z[i]=e;n+=1;break
+    print('Staemme neben Mauer, Zaun oder Hecke gerueckt',n);return x,z
 def hecken(D,K,rng,krone=None):
     b=gzip.open(S+'/old/public/data/bushes.bin.gz').read();m=len(b)//5;x=np.frombuffer(b,'<u2',m)/20.-W/2;z=np.frombuffer(b,'<u2',m,2*m)/16.-H/2;h=np.frombuffer(b,'u1',m,4*m)/50.;x,z=x.copy(),z.copy()
     if krone is not None:      # niedriges Gartengruen, das in der Buschliste fehlt (0,8-2,6 m hoch, gruen im Luftbild)
@@ -292,10 +305,10 @@ def hecken(D,K,rng,krone=None):
     for i,q in enumerate(nb):
         if len(q)<4:continue
         Q=P[q];c=Q.mean(0);w,v=np.linalg.eigh(np.cov((Q-c).T));ang[i]=math.atan2(v[1,1],v[0,1]);lin[i]=1-w[0]/max(w[1],1e-6);d=v[:,1];t=(P[i]-c)@d;p=c+d*t;cx[i],cz[i]=p;hh[i]=np.percentile(h[q],70)
-    hedge=(lin>.74)&(hh>.7)&(hh<2.7);o=np.argsort(-lin*hedge-.001*hh);dead=np.zeros(m,bool);keep=[];C=np.c_[cx,cz];TC=cKDTree(C)
+    hedge=np.zeros(m,bool);o=np.argsort(-lin*hedge-.001*hh);dead=np.zeros(m,bool);keep=[];C=np.c_[cx,cz];TC=cKDTree(C)
     for i in o:
         if dead[i]:continue
-        keep.append(i);r=1.75 if hedge[i] else max(1.35,min(2.4,hh[i]*1.0))
+        keep.append(i);r=max(2.3,min(3.2,hh[i]*1.5)) if lin[i]>.74 and hh[i]<2.7 else max(1.5,min(2.4,hh[i]))      # gemessenes Gruen in Reihe ist noch keine Hecke: lockere Straeucher
         for j in TC.query_ball_point(C[i],r):dead[j]=True
     i=np.array(keep);x,z,h,a,hd=cx[i],cz[i],hh[i],ang[i],hedge[i];x,z,o1=raus(x,z,D['hart'],.45,2.2);x,z,o2=raus(x,z,D['haus'],.55,1.8);ok=o1&o2&(bil(D['hart'],x,z)>.2);x,z,h,a,hd=[q[ok] for q in(x,z,h,a,hd)];n=len(x)
     # Heckenart je Grundstueck (Rauschzellen), Buesche gemischt
@@ -307,8 +320,29 @@ def hecken(D,K,rng,krone=None):
     # Buesche stehen nicht auf dem Gehweg: vom Rand wegruecken und so breit lassen, wie Platz ist
     x2,z2,_=raus(x,z,D['hart'],1.15,1.6);m=~hd&(bil(D['haus'],x2,z2)>.9);x=np.where(m,x2,x);z=np.where(m,z2,z)
     pl=np.clip((bil(D['hart'],x,z)+.30)/(.80*np.array([K[q]['w'] for q in k])),.40,9.);sy=np.where(hd,sy,np.minimum(sy,np.maximum(.45,sy*np.sqrt(np.minimum(1.,pl/sx)))));sx=np.where(hd,sx,np.minimum(sx,pl))
-    x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[q[~weg] for q in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)];n=len(x);print('Heckenluecken',int(weg.sum()),'Hecken',int(hd.sum()),'Buesche',int((~hd).sum()))
-    return dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5)+rng.normal(0,.05,n),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2+fd,0,1),li=np.clip(.5+rng.normal(0,.10,n)+fh,0,1),sh=np.ones(n),b=np.ones(n,bool))
+    x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[q[~weg] for q in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)]
+    # echte Hecken und Strauchreihen: nur Abschnitte aus daten/ausstattung.json, Lage und Hoehe gemessen oder vom Foto
+    E=beleghecken(D,K,rng);d,_=cKDTree(np.c_[E['x'],E['z']]).query(np.c_[x,z]);q=d>1.7;x,z,h,a,hd,v,u,k,sy,sx,fd,fh=[w[q] for w in(x,z,h,a,hd,v,u,k,sy,sx,fd,fh)];n=len(x);print('Buesche',n,'Hecken und Strauchreihen mit Beleg',len(E['x']))
+    B=dict(k=k,x=x,z=z,sy=sy,sx=sx,yaw=np.where(hd,-a+math.pi*(u>.5)+rng.normal(0,.05,n),rng.uniform(0,6.283,n)),hue=np.clip(.5+rng.normal(0,.13,n)+(v-.5)*.2+fd,0,1),li=np.clip(.5+rng.normal(0,.10,n)+fh,0,1),sh=np.ones(n),b=np.ones(n,bool))
+    return {q:np.concatenate([B[q],E[q]]) for q in B}
+def beleghecken(D,K,rng):
+    """Heckenstuecke (2,3 m, alle 1,75 m) genau auf den belegten Linien, Hoehe laut Liste; 'strauchreihe' = einzelne Straeucher in Reihe"""
+    A=json.load(open(R+'/daten/ausstattung.json'))['linien'];O=[]
+    for nr,(art,h,P) in enumerate(A):
+        P=np.array(P,float);hecke='hecke' in art
+        if not hecke and art!='strauchreihe':continue
+        h=h or 1.5;typ=('hecke_thuja','hecke_liguster','hecke_hain')[2 if h>2. else 1 if h<1.3 else nr%2]      # Art unbekannt: hohe Hecken laubig, niedrige Liguster
+        if '+' in art:                                             # hinter dem Zaun oder der Mauer: 0,45 m auf die Grundstuecksseite (weg von der Fahrbahn)
+            d=np.gradient(P,axis=0);d/=np.hypot(*d.T)[:,None];nn=np.c_[-d[:,1],d[:,0]]*.45;m0,m1=[float(bil(D['hart'],(P+s*nn)[:,0],(P+s*nn)[:,1]).mean()) for s in(1,-1)];P=P+(nn if m0>=m1 else -nn)
+        for p,q in zip(P,P[1:]):
+            l=np.hypot(*(q-p))
+            if l<.3:continue
+            sp=1.75 if hecke else 1.9;c=max(1,int(round(l/sp)));w=math.atan2(q[1]-p[1],q[0]-p[0])
+            for i in range(c):
+                e=p+(q-p)*(i+.5)/c
+                if hecke:sx=l/c/1.75;O.append((typ,*e,np.clip(h/K[typ]['h'],.4,1.7)*rng.uniform(.96,1.04),np.clip(sx,.75,1.15),-w+math.pi*(i%2)))
+                else:t=('busch_hasel','busch_wild','busch_rund')[int(rng.integers(3))];s=np.clip(h/K[t]['h'],.4,1.5)*rng.uniform(.85,1.1);e=e+rng.uniform(-.2,.2,2);O.append((t,*e,s,s*rng.uniform(.95,1.2),rng.uniform(0,6.283)))
+    n=len(O);f=lambda i:np.array([o[i] for o in O],float);return dict(k=np.array([o[0] for o in O],object),x=f(1),z=f(2),sy=f(3),sx=f(4),yaw=f(5),hue=np.clip(.5+rng.normal(0,.07,n),0,1),li=np.clip(.5+rng.normal(0,.06,n),0,1),sh=np.ones(n),b=np.ones(n,bool))
 def unterholz(D,K,rng,tx,tz,th):
     """Waldmantel (dichtes Gebuesch am Rand) und lockerer Unterwuchs im Inneren"""
     w=D['wald']>.5;w=nd.binary_opening(w,structure=np.ones((3,3)),iterations=8);di=cv2.distanceTransform(w.astype(np.uint8),cv2.DIST_L2,5);do=cv2.distanceTransform((~w).astype(np.uint8),cv2.DIST_L2,5);P=[]

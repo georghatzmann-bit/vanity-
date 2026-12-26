@@ -66,7 +66,7 @@ void fragment() {
 			EMISSION = COLOR.rgb * scheinwerfer * kegel * pow(max(dot(zk, -d), 0.0), 24.0) * 9.0 / (1.0 + l * l * 0.0012); ROUGHNESS = 0.22;
 		} else { // Ampel
 			float bit = k < 4.5 ? 1.0 : (k < 5.5 ? 2.0 : 4.0); float an = step(0.5, mod(floor(v_inst.r / bit + 0.01), 2.0));
-			a = COLOR.rgb * 0.06 + 0.012; EMISSION = COLOR.rgb * an * mix(7.0, 5.0, nacht) + COLOR.rgb * 0.01; ROUGHNESS = 0.18;
+			a = COLOR.rgb * 0.06 + 0.012; EMISSION = COLOR.rgb * an * mix(1.8, 1.5, nacht) + COLOR.rgb * 0.01; ROUGHNESS = 0.18;
 		}
 	}
 	ALBEDO = a;

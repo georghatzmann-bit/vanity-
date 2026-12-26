@@ -194,6 +194,7 @@ static func _haeuser(c: Vector2i) -> PackedInt32Array:
 	if _haus_gitter.is_empty():
 		var bs: Array = _geo().buildings
 		for i in bs.size():
+			if int(bs[i].f) == 1800: continue      # Bruecken stehen auch in den Hausdaten: darunter und darauf darf man halten
 			var k := Vector2i((Vector2(bs[i].c[0], bs[i].c[1]) / 40.0).floor())
 			if not _haus_gitter.has(k): _haus_gitter[k] = PackedInt32Array()
 			_haus_gitter[k].append(i)

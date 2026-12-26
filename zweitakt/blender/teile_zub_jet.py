@@ -150,3 +150,5 @@ def _(B):
     o=auslass(p,a,d,L,M,15,10,'titan',70);wort(p,a,d,41.,96,'TITAN',19,'dekorw',oben=.30)
     halter(p,None,'titan');klemme(p,D,.30,(140,-512,300),'titan');z=topfhalter(p,a,d,M,39.6,L*.46,'carbon');p.add(tube([z,(120,-566,361)],6,12),'titan');p+=bolt(8,typ='inbus').xf(aim((1,0,0)),(122,-566,361))
     B.an('swingarm',p);B.mk('fx_exhaust','swingarm',o,d)
+
+import teile_zub_jet2

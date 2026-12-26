@@ -43,6 +43,10 @@ var crashed := false
 var body_x := 0.0                       ## Fahrer-Gewicht seitlich -1..1
 var body_z := 0.0                       ## Fahrer-Gewicht laengs, + = nach hinten
 var hocke := 0.0                        ## Springen: 1 = tief in den Federn, -1 = gerade abgedrueckt, ganz gestreckt
+var kunst := ""                         ## laeuft gerade: "wheelie" | "scrape" | "stoppie" | "drift" | "burnout" | "sprung" | "" (kunst.gd). Wird nicht uebertragen
+var kunst_m := 0.0                      ## Meter davon. Bleibt nach dem Ende stehen, bis das naechste anfaengt
+var kunst_s := 0.0                      ## Sekunden davon
+var kunst_rekord := false               ## gerade weiter (Burnout: laenger) als je zuvor
 var trick := ""                         ## "", "superman", "nohander", "tabletop" ...
 var elektro := false                    ## E Ride: dann gelten akku, fahrstufe und spann, Drehzahl und Gang sagen nichts
 var stufenlos := false                  ## Roller mit Riemen (vario.gd): kein Gang, keine Kupplung, die Drehzahl zaehlt wie sonst

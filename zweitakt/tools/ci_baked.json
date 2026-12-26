@@ -1,31 +1,31 @@
 {
 "buildings_dachatlas.res": [
 1,
-5029421
+5070918
 ],
 "buildings_fern.res": [
 1,
-10734280
+10754412
 ],
 "buildings_lage.res": [
 1,
-6266958
+6521148
 ],
 "buildings_nah0.res": [
 1,
-8526164
+8270370
 ],
 "buildings_nah1.res": [
 1,
-7952720
+9106893
 ],
 "buildings_nah2.res": [
 1,
-8035078
+7549156
 ],
 "buildings_nah3.res": [
 1,
-7820243
+8381479
 ],
 "buildings_raeume.res": [
 1,
@@ -33,7 +33,7 @@
 ],
 "buildings_schilder.res": [
 1,
-154874
+111898
 ],
 "buildings_teile.res": [
 1,
@@ -189,15 +189,15 @@
 ],
 "leben/netz.bin": [
 1,
-1170328
+1170828
 ],
 "leben/netz.json": [
 1,
-255387
+255393
 ],
 "leben/parkend.bin": [
 1,
-41920
+40620
 ],
 "natur/belegung.bin": [
 1,
@@ -205,7 +205,7 @@
 ],
 "natur/fern.bin": [
 1,
-11721792
+11623680
 ],
 "natur/fern_index.bin": [
 1,
@@ -213,11 +213,11 @@
 ],
 "natur/haube.json": [
 1,
-336
+328
 ],
 "natur/haube_*.res": [
-42,
-2573585
+41,
+2606409
 ],
 "natur/hoehe.res": [
 1,
@@ -225,23 +225,23 @@
 ],
 "natur/karte.res": [
 1,
-23906755
+24013944
 ],
 "natur/kloetze.bin": [
 1,
-26488
+26824
 ],
 "natur/nah.bin": [
 1,
-21797056
+21692288
 ],
 "natur/nah_index.bin": [
 1,
-928804
+895860
 ],
 "natur/staemme.bin": [
 1,
-1068292
+1069204
 ],
 "ortho_array.dds": [
 1,
@@ -249,10 +249,10 @@
 ],
 "props.bin": [
 1,
-2674472
+682992
 ],
 "props.json": [
 1,
-4931
+4019
 ]
 }

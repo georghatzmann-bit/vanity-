@@ -6,9 +6,9 @@ const Fassung := preload("res://scripts/net/fassung.gd")
 var _los: B.Knopf; var _hin: Label; var _online := false; var _v: VBoxContainer
 func hinweise() -> Array: return [["ui_accept", "Auswählen"], ["ui_cancel", "Zurück" if _online else "Allein spielen"]]
 func bauen() -> void:
-	grundriss(); inhalt.add_child(B.fuell()); _v = B.spalte(16); _v.size_flags_horizontal = SIZE_SHRINK_CENTER; _v.custom_minimum_size.x = 980; inhalt.add_child(_v); inhalt.add_child(B.fuell())
+	grundriss(); inhalt.add_child(B.fuell()); _v = B.spalte(14); _v.size_flags_horizontal = SIZE_SHRINK_CENTER; _v.custom_minimum_size.x = 980; inhalt.add_child(_v); inhalt.add_child(B.fuell())
 func auf(d: Dictionary) -> void:
-	_online = d.get("online") == true; _v.add_child(Stil.label("Neue Version da.", "titel")); _v.add_child(Stil.label("Bitte im Launcher aktualisieren.", "titel2"))
+	_online = d.get("online") == true; _v.add_child(Stil.label("Neue Version da.", "riesig")); _v.add_child(Stil.label("Bitte im Launcher aktualisieren.", "titel2"))
 	var nr := "Du hast %s, neu ist %s." % [Fassung.meine(), Fassung.neueste] if Fassung.neueste != "" else ""
 	_hin = Stil.label((nr + (" Online geht es nur, wenn alle die neueste Version haben." if _online else " Dein Spielstand bleibt.")).strip_edges(), "text", Stil.TEXT2, true); _hin.custom_minimum_size = Vector2(980, 56); _v.add_child(_hin); _v.add_child(B.luft(10))
 	var r := B.reihe(14); _v.add_child(r); _los = B.Knopf.new("Launcher öffnen", "haupt", "laden" if Sym.gibt("laden") else "los"); _los.pressed.connect(_launcher); r.add_child(_los)

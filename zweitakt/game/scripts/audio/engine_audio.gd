@@ -283,12 +283,12 @@ func _anlassen(st: RefCounted, dt: float) -> void:
 		var gas: bool = st.throttle > .4 and _seq > .45
 		if not gas and _seq < 1.28: return
 		_seq_n = 2; rpm = 1500.0 if gas else 4700.0; _seq = maxf(_seq, 1.28); _start_db = 0.0
-	_gain = minf(1.0, _gain + dt * (6.0 if st.throttle > .4 else 2.6)); var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic if _one.playing else null
+	_gain = minf(1.0, _gain + dt * (6.0 if st.throttle > .4 else 3.4)); var pb := _one.get_stream_playback() as AudioStreamPlaybackPolyphonic if _one.playing else null
 	if st.throttle > .4 and _start >= 0 and pb:
 		_start_db += dt * 150.0; pb.set_stream_volume(_start, float(Sfx.def("jet_anlasser")[0]) + ANLASSER_DB - _start_db)
 		if _start_db > 45.0: pb.stop_stream(_start); _start = -1
-	rpm = lerpf(rpm, maxf(st.rpm, 900.0), 1.0 - exp(-dt * (30.0 if st.throttle > .15 else 3.4)))
-	if _seq > 2.6 or st.throttle > .4 and _start < 0: _seq = -1.0; _start = -1
+	if _seq > 1.52 or st.throttle > .15: rpm = lerpf(rpm, maxf(st.rpm, 900.0), 1.0 - exp(-dt * (30.0 if st.throttle > .15 else 2.8)))      # erst wenn die Aufnahme ausklingt, faellt er ins Standgas
+	if _seq > 3.1 or st.throttle > .4 and _start < 0: _seq = -1.0; _start = -1
 
 # --- Mischung -------------------------------------------------------------------------------------------------------------
 func _mix(st: RefCounted, dt: float, cam: Camera3D, d: float) -> void:

@@ -196,7 +196,9 @@ func _im_modell(n: Node3D) -> Transform3D:
 func _variante(slot: String, teil: Variant) -> String:
 	var v := ""; var id := str(teil); var g := get_node_or_null("/root/Game") if is_inside_tree() else (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Game")
 	if not Zub.eintrag(bike, slot, id).is_empty(): return id
-	if g and id != "": v = str(g.part(id).get("visual", ""))
+	if g and id != "":
+		v = str(g.part(id).get("visual", "")); var wie := str(g.part(id).get("wie", ""))
+		if wie != "" and not _gibt(slot, v): v = wie                          # Teil ohne eigenes Modell: sieht aus wie das ähnlichste vorhandene
 	if v == "" and id != "" and _gibt(slot, id): v = id                     # Vorschau: direkt der Variantenname
 	return v if v != "" else _grund(slot)
 
@@ -224,13 +226,13 @@ func zeige(slot: String, v: String) -> void:
 	if not zub.is_empty():
 		if not Zub.einbauen(self, slot, v, zub): v = _grund(slot)
 		elif slot == "daempfer": _daempfer_messen(v)
-	varianten[slot] = v; var netz := v
+	varianten[slot] = v; var netz := str(zub.get("wie", v))
 	if slot == "felgen" and v in ["schwarz", "gold"]: netz = "stock"
 	if slot == "unterlicht": netz = "ohne" if v == "ohne" else "led"
 	for k: String in kn:
 		if not k.begins_with(slot + "__"): continue
 		var q := k.split("__"); if q.size() == 3 and slot == "daempfer": continue
-		(kn[k] as Node3D).visible = q[1] == netz
+		(kn[k] as Node3D).visible = q[1] == netz or zub.has("mit") and k in zub.mit
 	if slot in ["kennzeichen", "kotfluegel"] and kn.has("kennzeichen__stock__arm"): (kn["kennzeichen__stock__arm"] as Node3D).visible = varianten.get("kennzeichen", "stock") == "stock" and (varianten.get("kotfluegel", "stock") != "stock" or bike in DIGITAL)   # Halter braucht am kurzen Blech einen Ausleger
 	if slot in ["ruecklicht", "blinker"] and kn.has("heckbock"): (kn["heckbock"] as Node3D).visible = varianten.get("ruecklicht", "stock") == "stock" or varianten.get("blinker", "stock") == "stock"   # Haltearme unter der Bank: ohne Ruecklicht und Blinker ist das Heck ganz frei
 	match slot:
@@ -305,6 +307,7 @@ func _felge_faerben() -> void:
 			if f.s > .12 or f.v < .5: p[0] = f; p[1] = .35 if f.v > .2 else .0; p[2] = .25
 			elif f.v > .87 and v == "stock": p[0] = f; p[1] = .0; p[2] = .24             # weiss lackierte Stahlraeder (SR50)
 			elif v == "alu": p[2] = .27; p[0] = Color(.82, .82, .83)
+	var zf: Variant = Zub.eintrag(bike, "felgen", v).get("felge"); if zf: p = PALETTE[9].duplicate(); p[0] = Color.from_string(str(zf[0]), Color.WHITE); p[1] = float(zf[1]); p[2] = float(zf[2])      # Serienrad in anderer Farbe
 	aus[9] = p; var s: Array = PALETTE[8].duplicate(); s[0] = _col(_farben.get("sitz", "#171717"), "#171717"); (s[0] as Color).a = 1.0; aus[8] = s
 	for k: Array in [["rahmen", 4], ["motor", 1], ["feder", 10]]:            # freiwillige Farben: Rahmen, Motorgehaeuse, Federn
 		if str(_farben.get(k[0], "")) == "": continue

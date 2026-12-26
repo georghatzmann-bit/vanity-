@@ -16,9 +16,13 @@ const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kett
 const NEUE := {
 	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88r", "bt_ver_28", "bt_aus_88", "bt_zue_innen", "bt_mem_carbon", "bt_kup_verst", "bt_rit_13"]],
 	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]],
-	jet = [[], ["jt_dro_offen", "jt_aus_street", "jt_ver_17", "jt_gew_4"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid", "jt_zue_offen", "jt_mem_big", "jt_var_renn", "jt_fed_hart"]],
-	ninja = [[], ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], ["ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer", "ni_krm_sport", "ni_rit_15"]]}
-const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0], ninja = [18.0, 122.0], jet = [17.5, 115.0]}
+	jet = [[], ["jt_dro_offen", "jt_aus_street", "jt_ver_17", "jt_gew_4"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid", "jt_zue_offen", "jt_mem_big", "jt_var_renn", "jt_fed_hart"],
+		["jt_dro_offen", "jt_zyl_evo", "jt_kw_hpc", "jt_zue_innen", "jt_ver_24", "jt_mem_v", "jt_luf_carbon", "jt_aus_evo", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_gross", "jt_fed_wandler", "jt_pri_renn", "jt_kue_gross"],      # die Reihe "voellig uebertrieben"
+		["jt_dro_offen", "jt_zyl_95", "jt_kw_renn", "jt_zue_prog", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_aus_95", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_giga", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"]],
+	ninja = [[], ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], ["ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer", "ni_krm_sport", "ni_rit_15"],
+		["ni_zyl_183", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_verst", "ni_ver_46", "ni_kup_anti", "ni_get_quick", "ni_kra_50"],
+		["ni_zyl_450", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_rit_17"]]}
+const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0], ninja = [66.0, 200.0], jet = [33.0, 150.0]}      # hoeher als bis 0.2.1: Auftraggeber wollte am 26.12. je Fahrzeug eine Reihe "voellig uebertrieben" (95er Rennmotor, 450er Cross-Motor)
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
 	alt = ["zyl_75", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
@@ -113,7 +117,7 @@ func p_schema() -> void:
 		for k: String in m.base: if not Motor.DEF.has(k): bad.append("%s: Wert %s" % [bk, k])
 		for s: String in slots:
 			var t: Dictionary = nach_id.get(m.stock.get(s, ""), {})
-			if not m.stock.has(s) and im_slot(s, bk).is_empty() and (NEUE.has(bk) or s in ["drossel", "akku", "kettenrad", "variomatik", "gewichte", "gegenfeder", "riemen"]): continue                 # so ein Teil hat dieses Moped nicht
+			if not m.stock.has(s) and im_slot(s, bk).is_empty() and (NEUE.has(bk) or s in ["drossel", "akku", "kettenrad", "variomatik", "gewichte", "gegenfeder", "riemen", "kuehlung", "motordeckel", "schwinge", "faltenbalg", "armaturen", "tankdeckel", "seitendeckel", "staender", "endtopf", "controller", "motor", "ladegeraet"]): continue                 # so ein Teil hat dieses Moped nicht
 			if t.is_empty() or t.slot != s or not passt(t, bk): bad.append("%s/%s Serie falsch" % [bk, s])
 			elif float(t.price) > 0.0 or int(t.level) != 0 or not (t.needs as Array).is_empty(): bad.append("%s/%s Serie kostet oder braucht etwas" % [bk, s])
 			if not NEUE.has(bk) and im_slot(s, bk).size() < 2 and s not in ["buegel", "verkleidung", "kotfluegel"]: bad.append("%s/%s keine Auswahl" % [bk, s])

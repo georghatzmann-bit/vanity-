@@ -199,7 +199,7 @@ func _lade_stand() -> Dictionary:
 static func _zahl(x: Variant) -> bool: return (x is float or x is int) and is_finite(float(x))
 static func _passt(x: Variant, muster: Variant) -> bool: return _zahl(x) if muster is float or muster is int else typeof(x) == typeof(muster)
 ## Teile, die es seit 0.2.1 nicht mehr gibt: [Name, Kaufpreis aus 0.2]. Wer sie hatte, bekommt den ganzen Kaufpreis zurueck, am Moped sitzt wieder das Serienteil. Beim Losfahren steht es einmal da (_erstattung)
-const ENTFALLEN := {ext_rakete = ["Rakete", 9000], ext_duese = ["Mini-Strahltriebwerk", 14500], ext_sprung = ["Hüpf-Zylinder", 1600], spo_riesig = ["Riesen-Heckflügel", 320], er_dro_80 = ["Freischaltung 80 km/h", 90], er_dro_offen = ["offene Freischaltung", 250]}
+const ENTFALLEN := {ext_rakete = ["Rakete", 9000], ext_duese = ["Mini-Strahltriebwerk", 14500], ext_sprung = ["Hüpf-Zylinder", 1600], spo_riesig = ["Riesen-Heckflügel", 320], er_dro_80 = ["Freischaltung 80 km/h", 90], er_dro_offen = ["offene Freischaltung", 250], dek_fahne = ["Fahne", 22], dek_fuchs = ["Fuchsschwanz", 15], dek_wuerfel = ["Plüschwürfel", 18]}
 ## Mit den echten Werten (Dezember) bekam der alte Motor eigene Zylinder, Ritzel und Getriebe. Was dort nicht mehr passt, wird zum Nachfolger, im Regal und am Moped: {Moped: {alt: neu}}. Kostet nichts
 const _ALTER_MOTOR := {zyl_60 = "zyl_63", zyl_70 = "zyl_75", zyl_77 = "zyl_75", zyl_70r = "zyl_75", zyl_90 = "zyl_75", rit_14 = "rit_a14", rit_15 = "rit_a14", ver_28 = "ver_24", aus_doppel = "aus_titan"}
 const NACHFOLGER := {s50 = _ALTER_MOTOR, star = _ALTER_MOTOR, habicht = {zyl_60 = "zyl_63", zyl_70 = "zyl_75", zyl_77 = "zyl_75", zyl_70r = "zyl_75", zyl_90 = "zyl_75", rit_13 = "rit_h13", rit_15 = "rit_h13", get_4 = "get_4h", ver_28 = "ver_24", aus_doppel = "aus_titan"},
@@ -254,31 +254,54 @@ func _heile(s: Dictionary) -> Dictionary:
 
 func _load(path: String, def: Dictionary) -> Dictionary:
 	sichern_fertig()
-	if not FileAccess.file_exists(path): return def
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var p := path; if not FileAccess.file_exists(p): p = path + ".tmp"; if not FileAccess.file_exists(p): return def          # genau zwischen Loeschen und Umbenennen ausgegangen: der neue Stand liegt fertig daneben
+	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
 	if not d is Dictionary: return def
 	for k in def: if not d.has(k): d[k] = def[k]
 	return d
 ## Speichern haelt nie ein Bild auf: save() merkt nur vor, im naechsten Bild entsteht eine Abschrift, Text und Datei macht ein Nebenfaden.
-var _vorgemerkt := {}; var _faden := -1
+var _vorgemerkt := {}; var _faden := -1; static var _nr := 0
 func _store(path: String, d: Dictionary) -> void:
-	if is_inside_tree() and get_tree().get_script() != null: _schreibe(path, d); return          # Pruefstaende lesen die Datei sofort wieder
+	if is_inside_tree() and get_tree().get_script() != null: _nr += 1; _schreibe(path, d, _nr); return          # Pruefstaende lesen die Datei sofort wieder
 	_vorgemerkt[path] = d
 func _process(_dt: float) -> void:
 	if _faden >= 0:
 		if not WorkerThreadPool.is_task_completed(_faden): return
 		WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
 	if _vorgemerkt.is_empty(): return
-	var path: String = _vorgemerkt.keys()[0]; var d: Dictionary = (_vorgemerkt[path] as Dictionary).duplicate(true); _vorgemerkt.erase(path)
-	_faden = WorkerThreadPool.add_task(_schreibe.bind(path, d), false, "Speichern")
-## Alles Vorgemerkte jetzt auf die Platte (Beenden, Einlesen)
-func sichern_fertig() -> void:
-	if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
-	for path: String in _vorgemerkt: _schreibe(path, _vorgemerkt[path])
-	_vorgemerkt.clear()
-func _exit_tree() -> void: sichern_fertig()
-static func _schreibe(path: String, d: Dictionary) -> void:
-	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE); if f == null: return
-	var ganz := f.store_string(JSON.stringify(d)) and f.get_error() == OK; f.close(); if not ganz: return          # Platte voll: lieber der alte Stand als ein halber
-	if path == SAVE and FileAccess.file_exists(SAVE): DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE), ProjectSettings.globalize_path(SICHERUNG))
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+	var path: String = _vorgemerkt.keys()[0]; var d: Dictionary = (_vorgemerkt[path] as Dictionary).duplicate(true); _vorgemerkt.erase(path); _unterwegs = [path, d]
+	_nr += 1; _faden = WorkerThreadPool.add_task(_schreibe.bind(path, d, _nr), false, "Speichern")
+var _unterwegs := []
+## Alles Vorgemerkte jetzt auf die Platte (Beenden, Einlesen). Wartet nicht auf die Hintergrundaufgaben: Beim Laden der Stadt sind die belegt, und ein Auftrag, der dort noch ansteht,
+## wird hier einfach selbst erledigt (kommt er spaeter doch dran, sieht er an der Nummer, dass es schon etwas Neueres gibt).
+func sichern_fertig() -> bool:
+	var gut := true
+	if _faden >= 0 and not _vorgemerkt.has(_unterwegs[0]) and not WorkerThreadPool.is_task_completed(_faden): _nr += 1; gut = _schreibe(_unterwegs[0], _unterwegs[1], _nr)
+	for path: String in _vorgemerkt: _nr += 1; gut = _schreibe(path, _vorgemerkt[path], _nr) and gut
+	_vorgemerkt.clear(); return gut
+func _exit_tree() -> void:
+	sichern_fertig(); if _faden >= 0: WorkerThreadPool.wait_for_task_completion(_faden); _faden = -1
+## Erst ganz in eine Zwischendatei, die wird zurueckgelesen und verglichen, dann bekommt sie den richtigen Namen. Geht mittendrin das Licht aus, gibt es immer noch einen ganzen Stand:
+## die alte Datei, die Sicherung oder die fertige Zwischendatei (_load, _lade_stand). Haelt ein Virenscanner die Datei kurz fest, geht es ein paar Versuche spaeter.
+static var _sperre := Mutex.new(); static var _letzte := {}
+static func _schreibe(path: String, d: Dictionary, nr := 0) -> bool:
+	var t := JSON.stringify(d); _sperre.lock(); var gut := true
+	if nr == 0 or nr >= int(_letzte.get(path, 0)):
+		_letzte[path] = maxi(nr, int(_letzte.get(path, 0))); gut = _datei(path + ".tmp", t)
+		if gut:                                                          # Platte voll: lieber der alte Stand als ein halber
+			if path == SAVE and FileAccess.file_exists(SAVE): _um(SAVE, SICHERUNG)
+			gut = _um(path + ".tmp", path) or _datei(path, t)
+	_sperre.unlock(); if not gut: printerr("Speichern hat nicht geklappt: ", path)
+	return gut
+static func _datei(p: String, t: String) -> bool:
+	for i in 4:
+		var f := FileAccess.open(p, FileAccess.WRITE)
+		if f: var ganz := f.store_string(t) and f.get_error() == OK; f.close(); if ganz and FileAccess.get_file_as_string(p) == t: return true
+		OS.delay_msec(10)
+	return false
+static func _um(von: String, nach: String) -> bool:
+	var a := ProjectSettings.globalize_path(von); var b := ProjectSettings.globalize_path(nach)
+	for i in 10:
+		if DirAccess.rename_absolute(a, b) == OK: return true
+		OS.delay_msec(15)
+	return false

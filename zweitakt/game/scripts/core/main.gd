@@ -228,5 +228,4 @@ func _begin(fresh: bool) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if bike: _remember(); Game.save()
-		Game.save_settings(); Startklar.ort(""); get_tree().quit()
+		(load("res://scripts/core/schluss.gd") as GDScript).los(self)          # sichern, Fenster weg, Tschuess, Ende: unter 1,5 s, egal was gerade laeuft
