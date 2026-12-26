@@ -138,7 +138,8 @@ func t_preise() -> void:
 	var v: Variant = b.get("verschleiss")
 	if v:
 		if v.has_method("an"): v.an(game.config())
-		v.schaden("reifen", .6, "Test"); game.state.spaet_nacht = {}; game.state.money = 3000; var O: Array = s.nachtangebote().filter(func(a: Dictionary) -> bool: return a.id == "olaf_heil"); ok("Olaf bietet: alles heil", O.size() == 1, "" if O.is_empty() else "%d statt %d" % [O[0].preis, O[0].alt])
+		# 0.2.2: gemacht wird erst, was unter 45 % ist (Teile halten jetzt viel laenger), darum der groessere Schaden
+		v.schaden("reifen", .9, "Test"); game.state.spaet_nacht = {}; game.state.money = 3000; var O: Array = s.nachtangebote().filter(func(a: Dictionary) -> bool: return a.id == "olaf_heil"); ok("Olaf bietet: alles heil", O.size() == 1, "" if O.is_empty() else "%d statt %d" % [O[0].preis, O[0].alt])
 		if not O.is_empty(): s.annehmen("olaf_heil"); await bis(func() -> bool: return not H._offen.is_valid(), 30.0); ok("alles heil und bezahlt", v.zustand("reifen") > .97 and int(game.state.money) == 3000 - int(O[0].preis), "%.2f, %d" % [v.zustand("reifen"), int(game.state.money)])
 	else: print("   ohne Verschleiss-Modul")
 	ok("Lohn mit Rabatt", s.lohn("zylinder", 100.0) <= 92 and s.lohn("zylinder", 100.0) >= 65, str(s.lohn("zylinder", 100.0))); s._stunde = 15.0; ok("Lohn am Tag", s.lohn("zylinder", 100.0) <= 100, str(s.lohn("zylinder", 100.0)))

@@ -20,7 +20,7 @@ void vertex() {
 	float d = distance(root, cam_pos.xz); float sicht = smoothstep(ring.x, ring.y, d) * (1.0 - smoothstep(ring.z, ring.w, d));
 	vec4 k = stand(root); int art = int(k.g * 255.0 / 16.0 + 0.5); float rm = rand_m(root); bool frucht = art >= 4 && art <= 10;
 	float D = k.b * dichte; float H = 0.0, w = 0.006, lean = 0.4, steif = 1.0; vec3 fu = vec3(0.05), sp = vec3(0.1); float typ = 0.0, y0 = 0.0, durch = 1.0; float dirz = h3 * 6.2831853; vec2 dir = vec2(cos(dirz), sin(dirz));
-	if (art == 0 || rm < 0.02 || sicht < 0.004) { VERTEX = vec3(root.x, -900.0, root.y); }
+	if (art == 0 || rm < 0.02 || sicht < 0.004) { VERTEX = vec3(root.x, -900.0, root.y); farbe = vec3(0.0); hv = vec4(0.0); seite = vec3(1.0, 0.0, 0.0); }
 	else {
 		if (frucht) {     // Saatreihen in Bearbeitungsrichtung
 			float a = k.a * 3.14159265; vec2 e = vec2(cos(a), sin(a)), n = vec2(-e.y, e.x); float r = art == 7 ? 0.75 : (art == 6 ? 0.30 : 0.15); vec2 g = vec2(dot(root, e), dot(root, n)); float ry = floor(g.y / r + 0.5) * r;
@@ -64,12 +64,16 @@ void vertex() {
 		farbe = mix(fu, sp, kopf) * (0.82 + 0.36 * h1) * tief * mix(1.0, 0.65, dk.z * 0.4); farbe *= 1.0 + 0.22 * (g - 0.4) * tl; hv = vec4(t, s, typ, durch * tief);
 		// in der Ferne in den Bodenton uebergehen
 		if (!frucht) farbe = mix(farbe, ton * (0.95 + 0.25 * t), smoothstep(30.0, 95.0, d) * 0.8);
+		// Halm ohne Hoehe: ganz weg. Sonst bleibt ein Dreieck ohne Flaeche stehen, und beim Ueberblenden darueber wird die Farbe ungueltig (NaN). Ein einziger solcher Punkt
+		// in der Aufnahme von moped_sonde.gd machte Lack, Helm und Jacke fuer Sekunden schwarz und gestreift (dev/test_nan.gd)
+		if (H < 0.002) VERTEX = vec3(root.x, -900.0, root.y);
 	}
 	zuf = h1;
 }
 
 void fragment() {
-	float s = hv.y, t = hv.x; vec3 c = farbe;
+	if (!(dot(abs(farbe), vec3(1.0)) + dot(abs(hv), vec4(1.0)) + dot(abs(seite), vec3(1.0)) + dot(abs(NORMAL), vec3(1.0)) < 100.0)) discard;      // Splitter von der Kante gesehen: ungueltige Werte nie ausgeben
+	float s = hv.y, t = hv.x; vec3 c = max(farbe, vec3(0.0));
 	if (hv.z > 2.5 && hv.z < 3.5 && t > 0.42) {      // Rapsblueten: lockere Traube
 		vec2 g = vec2(s * 2.2, t * 7.0); vec2 f = fract(g + zuf * 9.0) - 0.5; if (dot(f, f) > 0.20) discard; c *= 0.8 + 0.5 * (0.25 - dot(f, f)) * 4.0; }
 	else if (hv.z > 1.5 && hv.z < 2.5 && t > 0.45) {  // Gerste: Grannen

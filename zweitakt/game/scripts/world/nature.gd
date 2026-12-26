@@ -13,6 +13,7 @@ const BAK := "res://baked/natur/"
 const NCX := 96
 const NCZ := 128
 const ZELLE := 32.0
+const GRAS_EBENE := 1 << 12            ## Halme und Blumen: eigene Ebene, damit bike/moped_sonde.gd sie nicht mit aufnimmt
 const PRESETS := {
 	niedrig = {l0 = 16.0, l1 = 48.0, l2 = 80.0, sch0 = 0.0, sch1 = 45.0, busch = 180.0, gras = 0.28, gn = 7.0, gm = 24.0, gf = 48.0, blumen = 14.0, haube = 1200.0},
 	mittel = {l0 = 25.0, l1 = 75.0, l2 = 115.0, sch0 = 22.0, sch1 = 80.0, busch = 300.0, gras = 0.5, gn = 9.0, gm = 28.0, gf = 70.0, blumen = 22.0, haube = 2000.0},
@@ -350,7 +351,7 @@ func _gras(cam: Vector3) -> void:
 			if bl == 0: continue
 			var q: MeshInstance3D
 			if R.frei.size(): q = R.frei.pop_back()
-			else: q = MeshInstance3D.new(); q.material_override = R.mat; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(q)
+			else: q = MeshInstance3D.new(); q.material_override = R.mat; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; q.layers = GRAS_EBENE; add_child(q)
 			q.mesh = R.netz if bl & 8 or not R.has("licht") else R.licht
 			var h := Geo.height(k.x * g + s, k.y * g + s); q.position = Vector3(k.x * g, h, k.y * g); q.custom_aabb = AABB(Vector3(-1, -g * .45 - 1.0, -1), Vector3(g + 2, g * .9 + 4.0, g + 2)); q.visible = true; R.da[k] = q
 		if not weit: return

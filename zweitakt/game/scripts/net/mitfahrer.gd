@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 	echt = _echt; _echt = 0.0; _nah(); w.lauf(jetzt, echt); w.fuelle(st, echt)
 	if w.neu_gesetzt or w._rest.length_squared() > 6.0: _frisch = maxf(_frisch, .6)                       # weit daneben: beim Aufholen darf es niemanden rammen
 	st.transform = Transform3D(Basis(w.dreh), w.ort); if halle == 2: st.transform = lage; st.velocity = lage_v; st.airborne = false; st.crashed = false
-	var v := (st.velocity as Vector3).dot(-st.transform.basis.z); var s := echt * .001; st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * s / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * s / .29, TAU)
+	var v := (st.velocity as Vector3).dot(Vector3.UP.cross(st.transform.basis.x).normalized()); var s := echt * .001; st.speed = v; st.wheel_f = fposmod(st.wheel_f - v * s / .29, TAU); st.wheel_r = fposmod(st.wheel_r - (v + st.spin_r) * s / .29, TAU)
 	_frisch = maxf(0.0, _frisch - s); visible = (alter < 8.0 or fehlt) and _stufe < 3 and not Game.in_menu and halle != 1; _verkehr((alter < 8.0 or fehlt) and not unten); if fuss: fuss.lauf(s)
 	_zeige(s)
 ## Die Autos auf diesem Rechner sehen ihn (life/verkehr.gd liest die Gruppe "mitspieler"): Sie bremsen und fahren nicht durch ihn hindurch

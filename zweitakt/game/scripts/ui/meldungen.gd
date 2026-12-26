@@ -45,9 +45,11 @@ func _stelle() -> void:
 ## Beim Fahren am linken Rand; im Menue schmal in der Kopfzeile; sonst frei oben rechts
 func _setze(k: ToastKarte) -> void:
 	var fahrt: bool = ui == null or ui.im_spiel and ui.oberster() == null
-	if fahrt: k.form(0, 700.0); k.position = Vector2(0, OBEN)
+	if fahrt: k.form(0, _breit()); k.position = Vector2(0, OBEN)
 	elif _im_kopf: var b := minf(_platz.size.x - 20.0, 760.0); k.form(1, b); k.position = Vector2(_platz.get_center().x - k.size.x * .5, clampf(_platz.get_center().y - k.size.y * .5, 6.0, maxf(6.0, size.y - k.size.y - 6.0)))
 	else: k.form(1, 620.0); k.position = Vector2(size.x - 64.0 - k.size.x, OBEN)
+## Nicht breiter, als dass oben in der Mitte noch Platz fuer Wheelie, Meter und Sekunden ist
+func _breit() -> float: return clampf(size.x * .5 - 240.0, 480.0, 610.0)
 func _ordne() -> void: _stelle(); _sagt.size = Vector2(minf(1040, size.x - 2.0 * 540.0), 200); _sagt.position = Vector2((size.x - _sagt.size.x) * .5, size.y - 200 - 124)
 func leeren() -> void: B.leeren(_liste); B.leeren(_sagt); B.leeren(_mitte); _warte.clear(); _halt.clear(); _menue = false; _letzt = ""; _ordne()
 
@@ -71,7 +73,7 @@ func _weiter() -> void:
 	if _warte.is_empty() or _besetzt() or not is_inside_tree(): return
 	var w := _naechste(); _warte.erase(w); _toast_neu(w[0], w[1], w[2], w[3])
 func _toast_neu(titel: String, text: String, art: String, rest := 0.0) -> void:
-	_letzt = titel + "|" + text; var k := ToastKarte.new(titel, text, art); k.set_meta("was", [titel, text, art]); _liste.add_child(k); _setze(k); Stil.herein(k, Vector2(-k.size.x * .7, 0) if k.am_rand else Vector2(0, -16), 0.0, Stil.MITTEL)
+	_stelle(); _letzt = titel + "|" + text; var k := ToastKarte.new(titel, text, art); k.set_meta("was", [titel, text, art]); _liste.add_child(k); _setze(k); Stil.herein(k, Vector2(-k.size.x * .7, 0) if k.am_rand else Vector2(0, -16), 0.0, Stil.MITTEL)
 	k.lebt(rest if rest > 0.0 else clampf(2.4 + (titel.length() + text.length()) * .036, 3.2, 6.5) * (1.0 if _warte.is_empty() else .8)); k.vorbei.connect(func() -> void: _raus(k, _liste))
 func _raus(k: Control, _von: Control) -> void:
 	k.set_process(false); Stil.hinaus(k, Vector2(-k.size.x * .7, 0) if k.get("am_rand") != false else Vector2(0, -16), .12, false); await get_tree().create_timer(.2, true, false, true).timeout
@@ -122,7 +124,7 @@ class Satz extends Control:
 
 # ------------------------------------------------------------------ Wichtiges: geht vor, steht am selben Platz
 func balken(titel: String, text: String, _f := Color.WHITE, _sym := "", sek := 4.0, gut := false) -> void:
-	_vor(); var q := ToastKarte.new(titel, text, "epic" if gut else ""); q.form(0, 700.0); _zeige_mitte(q, sek)
+	_vor(); var q := ToastKarte.new(titel, text, "epic" if gut else ""); q.form(0, _breit()); _zeige_mitte(q, sek)
 ## Was gerade dasteht, macht Platz und kommt danach wieder, wenn es noch kaum zu lesen war
 func _vor() -> void:
 	for k: Node in _liste.get_children(): if k is ToastKarte and k.zeit > k.ges * .5: _warte.push_front(k.get_meta("was") + [0.0])
@@ -152,7 +154,7 @@ func abrechnung(l: Dictionary) -> void:
 func zeige(q: Control, sek := 6.0) -> void: _vor(); _zeige_mitte(q, sek)
 ## Heller Zettel vom linken Rand. d: titel, vor (Saetze ueber der Liste), sterne 0..5, zeilen [{l, r, rot, ich}], saetze (darunter), schilder [[Text, Farbe]], neben (klein rechts unten)
 class Zettel extends Control:
-	var d := {}; var br := 640.0; var vor := []; var nach := []; const X := 64.0; var am_rand := true; var titel := ""
+	var d := {}; var br := 610.0; var vor := []; var nach := []; const X := 64.0; var am_rand := true; var titel := ""
 	func _init(was: Dictionary) -> void:
 		d = was; titel = str(d.get("titel", "")); mouse_filter = Control.MOUSE_FILTER_IGNORE; for s: String in d.get("vor", []): vor.append_array(Z.zeilen(s, Stil.satz(), 32, 470.0, 3))
 		for s: String in d.get("saetze", []): nach.append_array(Z.zeilen(s, Stil.satz(), 28, 460.0, 2))

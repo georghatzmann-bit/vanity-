@@ -2,7 +2,7 @@ extends SceneTree
 ## Bilder der Fahranzeige ueber echten Spielbildern. tools/run.sh 1920x1080 --script res://dev/ui_hud_studio.gd -- --out=/pfad/ --grund=/ordner/ [--nur=fahren,wheelie,...] [--klein]   (--klein = JPG halb so gross)
 ## Eine Szene = eine Funktion s_name; der Hintergrund heisst HG[name] (fahren, wheelie, zufuss, polizei ... im Ordner --grund)
 const Z := preload("res://scripts/ui/zeichnen.gd")
-const HG := {rekord = "wheelie_ende", trick2 = "wheelie", wheelie = "wheelie", stoppie = "wheelie", flicken = "zufuss", zone = "zufuss", sturz = "zufuss", polizei = "polizei", jagd = "polizei", geld = "polizei"}
+const HG := {moped = "zufuss", rekord = "wheelie_ende", trick2 = "wheelie", wheelie = "wheelie", stoppie = "wheelie", flicken = "zufuss", zone = "zufuss", sturz = "zufuss", polizei = "polizei", jagd = "polizei", geld = "polizei"}
 var b: RefCounted; var a := {}; var out := ""; var r: TextureRect; var st: RefCounted
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
@@ -64,3 +64,19 @@ func s_mission() -> void:
 	var x: CanvasLayer = load("res://scripts/missions/anzeige.gd").new(); x.m = Mi.new(); root.add_child(x); await b.bilder(2); x.zahl("2"); await knips("zahl", .3); x.zahl("LOS"); await knips("los", .3); await b.warte(1.0); x.ansage("Einmal rund um Heimsheim", "Rennen, 2,4 km"); await knips("ansage", .7); await b.warte(3.2)
 	x.zwischen(41.32, -.84, "Platz 2"); await knips("zwischen", .5); x.ergebnis({ok = true, titel = "Einmal rund um Heimsheim", text = "In 1:24,3 im Ziel, Platz 1.", medaille = 3, geld = 60, rekord = true, best = 84.3, nochmal = "", neu = "Panoramastraße"}); await knips("gold", .6)
 	x.ergebnis({ok = false, titel = "Weg hier!", text = "Die Polizei hat dich erwischt.", medaille = 0, geld = 0, rekord = false, best = 91.2, nochmal = "Anhalten, dann F: Nochmal", neu = ""}); await knips("verloren", .6); x.free()
+## F-Hinweis neben dem Moped: unsichtbares Moped und Figur dort, wo sie auf dem Hintergrundbild stehen. Danach Moped am rechten Rand, dann ganz nah
+class Fussgang extends Node3D:
+	var aktiv := true; var nahe := true; var zustand := 0; var st: RefCounted; var b: Node3D; var wo := Vector3(-.75, 1.62, 0)
+	func kopf() -> Vector3: return wo
+	func schild() -> Dictionary: return {}
+	func hinweis() -> Dictionary: return {text = "Aufsteigen", taste = "interagieren"}
+func s_moped() -> void:
+	b.ui.schliesse_alle(); var c := Camera3D.new(); c.fov = 55.0; c.position = Vector3(0, 1.75, 4.1); c.rotation.x = -.16; root.add_child(c); c.make_current(); var m := Node3D.new(); root.add_child(m); m.position = Vector3(0, 0, .2); m.rotation.y = .5; var f := Fussgang.new(); f.b = m; f.st = st; root.add_child(f); f.wo = Vector3(-.62, 1.62, .1); b.g.fuss = f; fahr(0, 0, 0)
+	await knips("moped", .8); m.position.x = 1.75; f.wo.x = .9; await knips("moped_rand", .8); m.position = Vector3(.2, 0, 2.1); f.wo = Vector3(-.7, 1.62, 2.1); await knips("moped_nah", .8); b.g.fuss = null; f.free(); m.free(); c.free()
+class Marke extends Node3D:
+	var kraft := 1.0; var ziel := true; var radius := 4.0; var hoehe := 1.2; var fuell := 0.0; var gut := 0.0
+func s_pfeil() -> void:
+	var p: Node3D = b.g.player; var c := Camera3D.new(); c.fov = 60.0; root.add_child(c); c.global_position = p.global_position + Vector3(0, 1.8, 4); c.make_current(); var m := Marke.new(); root.add_child(m); m.add_to_group("weltmarken"); m.global_position = p.global_position + Vector3(-6, 0, -70); load("res://scripts/ui/zielpfeil.gd").sicher(self)
+	await knips("pfeil", 1.0); m.global_position = p.global_position + Vector3(60, 0, 40); await knips("pfeil_seite", 1.0); m.global_position = p.global_position + Vector3(0, 0, -2.5); m.fuell = .6; await knips("pfeil_da", 1.0); m.free(); c.free()
+func s_foto() -> void:
+	b.ui.hud.visible = false; var f: CanvasLayer = load("res://scripts/ui/foto_tafel.gd").new(); root.add_child(f); f.werte = "Zoom 40°   Unschärfe 35 %   Schärfe 3,9 m"; await knips("foto", .3); f.free(); b.ui.hud.visible = true

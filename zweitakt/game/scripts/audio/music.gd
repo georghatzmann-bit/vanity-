@@ -79,7 +79,7 @@ func _zeige_schild(sek: float) -> void:
 	const B := preload("res://scripts/ui/bausteine.gd")
 	if _schild: _schild.queue_free()
 	_schild = CanvasLayer.new(); _schild.layer = 60; add_child(_schild); _schild_t = sek; var w := Control.new(); w.theme = B.Stil.thema(); w.set_anchors_preset(Control.PRESET_FULL_RECT); w.mouse_filter = Control.MOUSE_FILTER_IGNORE; _schild.add_child(w)
-	var k := B.Flaeche.new(12, Color(.058, .066, .082, .88)); k.innen_rand(18, 10); k.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); k.grow_horizontal = Control.GROW_DIRECTION_BOTH; k.offset_top = 28; w.add_child(k); var r := B.reihe(12); k.add_child(r)
+	var k := B.Flaeche.new(0, B.Stil.RUSS); k.innen_rand(18, 10); k.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); k.grow_horizontal = Control.GROW_DIRECTION_BOTH; k.offset_top = 28; w.add_child(k); var r := B.reihe(12); k.add_child(r)
 	var aus := Sfx.stumm("vol_music"); r.add_child(B.Lautsprecher.new(aus)); r.add_child(B.Stil.label("Musik aus" if aus else "Musik an", "fett")); r.add_child(B.Taste.new("musik", "anschalten" if aus else "ausschalten", 26))
 func _schild_lauf(dt: float) -> void:
 	var ui := get_tree().get_first_node_in_group("ui"); var laedt: bool = ui != null and ui.get("_laden") != null and is_instance_valid(ui._laden) and not ui._laden.fertig

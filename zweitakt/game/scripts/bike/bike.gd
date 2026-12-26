@@ -521,6 +521,7 @@ func _controls(dt: float) -> void:
 		var weg := signf(_B.x.dot(crash.wand_n)); if u * weg < 0.3: u = weg * 0.3
 	_flott = _flink * lerpf(1.0, 0.88, smoothstep(20.0, 29.0, tv)) * (1.6 if crash.wand_t < 0.35 else 1.0)
 	lenk.taste(dt, u, _flott * (1.0 + S_LANGSAM * (1.0 - smoothstep(3.0, 7.0, tv))) * lerpf(1.0, 0.70, _einr)); _druck = lenk.druck; _in_steer = lenk.anteil
+	lenk.stark = smoothstep(0.9, 1.3, kraft)
 	if lenk.gas < 1.0 and assist > 0.2: _gas = minf(_gas, lenk.gas)
 	# Gewicht: Koerper geht beim Wheelie und Stoppie von selbst mit, die Lehn-Tasten sind nur Zugabe
 	_held = gz > 0.35

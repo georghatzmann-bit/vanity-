@@ -607,7 +607,7 @@ func _foto_bild(dt: float) -> void:
 	var b := Basis.from_euler(_f_dreh, EULER_ORDER_YXZ); _f_v = _f_v.lerp(b * w * (9.0 if Input.is_physical_key_pressed(KEY_SHIFT) else (.5 if Input.is_physical_key_pressed(KEY_CTRL) else 2.4)), 1.0 - exp(-dt * 7.0)); _f_pos += _f_v * dt
 	var o := bike.global_position; if _f_pos.distance_to(o) > 60.0: _f_pos = o + (_f_pos - o).normalized() * 60.0
 	_f_pos.y = maxf(_f_pos.y, _boden(_f_pos) + .06) if absf(_boden(_f_pos) - _f_pos.y) < 6.0 else _f_pos.y; cam.global_transform = Transform3D(b, _f_pos); cam.fov = _f_fov; cam.near = .03; _f_fokus = _fokus() if _f_auto else _f_fokus; _tiefe(_f_fokus + .5 + _f_fokus * .08, .6 + _f_fokus * 1.1, maxf(_f_fokus * .72 - .35, .02), _f_fokus * .3, _f_blende * .16)
-	_f_weg -= dt; if _f_ui: _f_ui.visible = _f_weg > 0.0; _f_zeile.text = "Blickwinkel %d°    Unschärfe %d %%    Schärfe %s m%s" % [roundi(_f_fov), roundi(_f_blende * 100.0), ("%.1f" % _f_fokus).replace(".", ","), "" if _f_auto else "  (fest)"]
+	_f_weg -= dt; if _f_ui: _f_ui.visible = _f_weg > 0.0; _f_ui.werte = "Zoom %d°   Unschärfe %d %%   Schärfe %s m%s" % [roundi(_f_fov), roundi(_f_blende * 100.0), ("%.1f" % _f_fokus).replace(".", ","), "" if _f_auto else ", fest"]
 func _fokus() -> float:
 	var a := bike.global_position + Vector3.UP * .75; var l := (a - _f_pos); var d := l.normalized().dot(-cam.global_basis.z); if d > cos(deg_to_rad(_f_fov * .55)): return maxf(l.length(), .3)
 	var w := bike.get_world_3d(); if w == null or w.direct_space_state == null: return _f_fokus
@@ -623,10 +623,7 @@ func _bild_speichern() -> void:
 	var k := WorkerThreadPool.add_task(im.save_png.bind(pf), false, "Foto")                         # PNG packen dauert, je nach Bildgroesse, eine Viertelsekunde und mehr: im Hintergrund
 	while not WorkerThreadPool.is_task_completed(k): await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(k); _f_packt = false
-	foto_gemacht.emit(pf); Events.toast.emit("Foto gespeichert", ProjectSettings.globalize_path(pf), "ok")
+	foto_gemacht.emit(pf); Events.toast.emit("Foto gespeichert", "Es liegt im Ordner „fotos“ bei deinem Spielstand.", "ok")
 func _ui_bauen() -> void:
-	_f_ui = CanvasLayer.new(); _f_ui.layer = 40; add_child(_f_ui); var pa := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(.055, .06, .07, .82); sb.set_corner_radius_all(14); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 14; sb.content_margin_bottom = 14; sb.border_color = Color(1, 1, 1, .08); sb.set_border_width_all(1); pa.add_theme_stylebox_override("panel", sb)
-	pa.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 28); pa.grow_horizontal = Control.GROW_DIRECTION_BOTH; pa.grow_vertical = Control.GROW_DIRECTION_BEGIN; _f_ui.add_child(pa); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); pa.add_child(v)
-	for z: Array in [["Fotomodus", 20, Color(1, 1, 1)], ["", 14, Color(1, .74, .30)], ["Maus: umsehen   ·   W A S D: fliegen   ·   E / Q: hoch, runter   ·   Shift: schneller   ·   X / Y: kippen", 14, Color(.80, .82, .86)], ["Mausrad: Zoom   ·   F: Unschärfe   ·   Rechtsklick: Schärfe festhalten   ·   Linksklick: Foto   ·   Tab: Hilfe aus   ·   P: zurück", 14, Color(.80, .82, .86)]]:
-		var l := Label.new(); l.text = z[0]; l.add_theme_font_size_override("font_size", z[1]); l.add_theme_color_override("font_color", z[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l); if z[1] == 14 and z[0] == "": _f_zeile = l
+	_f_ui = (load("res://scripts/ui/foto_tafel.gd") as GDScript).new(); add_child(_f_ui)          # Aussehen: ui/foto_tafel.gd
 	_f_weg = 8.0

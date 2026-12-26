@@ -322,7 +322,7 @@ class Reiter extends Control:
 	func _init(n: Array = [], gr := 24) -> void: namen = n; g = gr; custom_minimum_size = Vector2(0, g * 2.1); mouse_filter = Control.MOUSE_FILTER_STOP; mouse_exited.connect(func() -> void: _maus = -1; queue_redraw()); _messen(); set_process(false)
 	func _messen() -> void:
 		_r.clear(); var x := Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 0), 26) + 22.0
-		for n: String in namen: var b := Z.breite(n, Stil.liste(), g); _r.append(Rect2(x, 0, b, custom_minimum_size.y)); x += b + 44
+		for n: String in namen: var b := Z.breite(n, Stil.liste(), g); _r.append(Rect2(x, 0, b, custom_minimum_size.y)); x += b + g * 1.83
 		custom_minimum_size.x = x + Z.kappenbreite(Z.taste_name("blaettern").get_slice(" ", 2), 26) - 14; if i < _r.size() and _b == 0.0: _x = _r[i].position.x; _b = _r[i].size.x
 		queue_redraw()
 	func setze(n: int, melden := true) -> void:

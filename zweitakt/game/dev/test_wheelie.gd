@@ -308,11 +308,11 @@ func pad(i: int, an: bool) -> void: var e := InputEventJoypadButton.new(); e.but
 ## Echte Kupplung: Anfahren mit gehaltenem Gewicht, im Stand einschalten, Gas im Leerlauf. Dazu: Der Wheelie aus dem Stand zaehlt ohne Luecke
 func t_echt() -> void:
 	horche(); crash_frei(); game.player = b
-	for bk in ["s51", "star", "schwalbe", "sr50"]:
+	for bk in ["s51", "star", "schwalbe", "sr50"]:                # 0.2.2 Teil F: Serie braucht rund 0,6 s gezogene Kupplung, bis die Drehzahl reicht (vorher 0,5 s, dem Star mit 3,4 PS fehlte das letzte Stueck)
 		for halt in [0.5, 4.0]:
 			mount("serie", bk, 0.6, false); b.motor.echt = true; await place(0, 0); b.motor.echt = true; b.motor.gear = 1; b.drive = {kupplung = 1.0}; await warte(0.3); var m := {p = 0.0, sturz = false, luecken = 0, an = false, boden = 0.0}
 			await sim(4.5, func(t):
-				b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.5 else 0.0, hinten = 1.0 if t >= 0.5 and t < 0.5 + halt else 0.0}; m.p = maxf(m.p, b.st.pitch); m.sturz = m.sturz or b.st.crashed
+				b.drive = {gas = 1.0, kupplung = 1.0 if t < 0.65 else 0.0, hinten = 1.0 if t >= 0.65 and t < 0.65 + halt else 0.0}; m.p = maxf(m.p, b.st.pitch); m.sturz = m.sturz or b.st.crashed
 				if b.wf.contact: m.boden = t
 				if m.an and not b.st.wheelie and t - m.boden > 0.12 and b.st.pitch > 0.15: m.luecken += 1
 				m.an = b.st.wheelie; return b.st.crashed)

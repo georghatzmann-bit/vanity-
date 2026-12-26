@@ -1,11 +1,11 @@
 extends SceneTree
 ## Hitze, Klemmer und Fresser mit echter Physik (bike.gd, waerme.gd, verschleiss.gd).
-##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_hitze.gd -- [--only=burnout,fahrt,klemmer,gasweg,sturz,aus] [--bike=s51,ninja] [--stufe=serie,voll] [--verlauf]
+##   cd game && godot --headless --fixed-fps 60 --path . --script res://dev/test_hitze.gd -- [--only=burnout,fahrt,klemmer,gasweg,sturz,aus] [--bike=s51,ninja] [--stufe=serie,start,voll] [--verlauf]
 const Bike := preload("res://scripts/bike/bike.gd")
 const V := preload("res://scripts/bike/verschleiss.gd")
 const Eingabe := preload("res://scripts/core/input_setup.gd")
 const VOLL := {s51 = ["zyl_90", "kol_schmiede", "kw_renn", "ver_28", "luf_race", "aus_reso2", "krm_36", "kup_renn", "get_5r", "zue_race", "ket_race", "rei_semi"],
-	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], jet = ["jt_dro_offen", "jt_mem_big", "jt_var_renn", "jt_kup_sport"], ninja = ["ni_luf_dauer"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_90"], habicht = []}
+	beta = ["bt_zyl_88r", "bt_dro_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], jet = ["jt_dro_offen", "jt_zyl_95", "jt_aus_95", "jt_ver_21", "jt_kw_renn", "jt_zue_innen", "jt_kup_renn", "jt_var_gross", "jt_rie_breit", "jt_kue_gross"], ninja = ["ni_zyl_450", "ni_kup_renn", "ni_ecu_race", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_luf_dauer"], eride = ["er_akk_gross"], sr50 = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], schwalbe = ["zyl_90", "kol_schmiede", "ver_28", "aus_reso2", "zue_race"], star = ["zyl_75", "kw_verst"], habicht = []}
 var TICK := 1.0 / Engine.physics_ticks_per_second
 var args := {}; var checks := 0; var fails := 0; var game: Node; var ev: Node; var world: Node3D; var b: RigidBody3D; var v: Node3D; var rufe := []; var brueche := []
 
@@ -25,6 +25,7 @@ func sim(sek: float, drive := {}, jeder := Callable()) -> void:
 	for i in int(sek / TICK): await physics_frame; if jeder.is_valid(): jeder.call()
 func frisch(bike := "s51", teile := [], setup := {}) -> void:
 	game.state = game.new_state(); game.state.money = 500; var c: Dictionary = game.stock_config(bike); for id: String in teile: if not V.katalogteil(id).is_empty(): c.parts[V.katalogteil(id).slot] = id
+	if teile == ["start"]: c = game.start_config(bike)                        # so steht das Startmoped in der Garage (Jetforce: 70 ccm, 15 PS)
 	if not setup.is_empty(): c.setup = setup
 	game.state.bikes[bike] = c; game.state.current = bike; game.settings.assist = 0.6; game.settings.auto_shift = true; b.setup(c); b.motor.auto = true; b.assist = 0.6; b.wet = 0.0; b.klemmer = 0.0; b.waerme.anteil = 0.6
 	if b.st.crashed: b.reset_upright()
@@ -41,7 +42,7 @@ func t_burnout() -> void:
 	for bk: String in mopeds():
 		if not game.catalog.bikes.has(bk): continue
 		for st: String in stufen():
-			await frisch(bk, VOLL.get(bk, []) if st == "voll" else []); var t := 0.0; var warm := -1.0; var klemmt := []; var z := ""; var lauf := []; var naechst := 0.0; var weg := b.global_position; var frisch_ := true; var dreht := 0.0
+			await frisch(bk, VOLL.get(bk, []) if st == "voll" else ["start"] if st == "start" else []); var t := 0.0; var warm := -1.0; var klemmt := []; var z := ""; var lauf := []; var naechst := 0.0; var weg := b.global_position; var frisch_ := true; var dreht := 0.0
 			while t < 420.0 and brueche.is_empty() and klemmt.size() < 6:
 				if b.klemmer > 0.0: klemmt.append(t); await sim(b.klemmer + 0.7, {gas = 0.0}); b.waerme.anteil = maxf(b.waerme.anteil, 0.6); frisch_ = true; continue
 				await brenn(1.0, frisch_); frisch_ = false; t += 1.0; dreht += 1.0 if b.st.spin_r > 2.0 else 0.0
@@ -57,7 +58,7 @@ func t_fahrt() -> void:
 	for bk: String in mopeds():
 		if not game.catalog.bikes.has(bk): continue
 		for st: String in stufen():
-			await frisch(bk, VOLL.get(bk, []) if st == "voll" else []); var hoch := [0.0, 0.0]; var stadt := 0.0
+			await frisch(bk, VOLL.get(bk, []) if st == "voll" else ["start"] if st == "start" else []); var hoch := [0.0, 0.0]; var stadt := 0.0
 			for i in 9: await sim(8.0, {gas = 1.0}, func() -> void: hoch[0] = maxf(hoch[0], b.hitze)); await sim(2.5, {bremse = 1.0}); await sim(1.0)
 			stadt = b.waerme.grad(); b.teleport(Vector3.ZERO, 0.0); await sim(200.0, {gas = 1.0}, func() -> void: hoch[1] = maxf(hoch[1], b.hitze))
 			ok("%s %s wird beim Fahren nicht heiss" % [bk, st], hoch[0] < 0.9 and hoch[1] < 0.9, "Stadt %.2f (%.0f Grad), Vollgas %.2f (%.0f Grad) bei %.0f km/h" % [hoch[0], stadt, hoch[1], b.waerme.grad(), b.st.speed * 3.6])

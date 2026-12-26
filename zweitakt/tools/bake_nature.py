@@ -281,7 +281,17 @@ def baeume_(which):
     A={q:np.concatenate([np.asarray(p[q]) for p in L]) for q in L[0]};A['b'][:n]=busch;fm=freiflaeche(A['x'].astype(float),A['z'].astype(float),.5);print('auf Freiflaechen entfernt',int(fm.sum()));A={q:v[~fm] for q,v in A.items()}
     # FESTE REGEL (tools/freiflaechen.py): kein Stamm in der Fahrspur, .5 m Rand
     import freiflaechen;r=np.array([META[K[q]['i']]['r'] for q in A['k']],float)*A['sy'].astype(float);fest=(r>.05)&(~A['b']|(A['k']=='stumpf'));ab=freiflaechen.Fahrspur().abstand(shapely.points(A['x'].astype(float),A['z'].astype(float)),1.6)
-    r=np.maximum(r,.07);fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};schreiben(A,META,K,D)
+    r=np.maximum(r,.07);fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);schreiben(A,META,K,D)
+def fahrbahn_frei(A,K,D):
+    """FESTE REGEL: Hecken und Buesche stehen nie auf der Fahrbahn (die belegten Linien sind bis 1,5 m ungenau, die Strassenbreite kommt aus der Klasse): bis 1,8 m neben den Rand ruecken, sonst weglassen"""
+    CL=pickle.load(open(S+'/boden/net.pkl','rb'))['CL'];x,z=A['x'].astype(float),A['z'].astype(float);he=np.array(['hecke' in q for q in A['k']]);w=np.where(he,.45,.38*np.array([K[q]['w'] for q in A['k']]))*A['sx'].astype(float);P=shapely.points(x,z)
+    i=shapely.STRtree(P).query(CL,predicate='dwithin',distance=1.2);i=i[(he|A['b'].astype(bool))[i]];d=shapely.distance(P[i],CL);r=CL.boundary;weg=np.zeros(len(x),bool);n=0;x2,z2=x.copy(),z.copy()
+    for j,e in zip(i,d):
+        if e>=w[j]:continue
+        q=r.interpolate(r.project(P[j]));v=np.array([x[j]-q.x,z[j]-q.y]);l=np.hypot(*v);v=v/l if l>.02 else np.array([1.,0.]);v=-v if e<=0 else v;t=np.array([q.x,q.y])+v*(w[j]+.1);o=l+w[j]+.1 if e<=0 else w[j]+.1-l
+        if o<=1.8 and CL.distance(shapely.Point(t))>=w[j]*.9 and bil(D['haus'],t[:1],t[1:])[0]>.25:x2[j],z2[j]=t;n+=1
+        else:weg[j]=True
+    print('Hecken und Buesche von der Fahrbahn: gerueckt',n,'weggelassen',int(weg.sum()));A['x']=x2.astype(A['x'].dtype);A['z']=z2.astype(A['z'].dtype);return {q:v[~weg] for q,v in A.items()}
 def neben_linien(D,x,z,ab=1.1):
     """kein Stamm in einer belegten Mauer, einem Zaun oder einer Hecke: auf derselben Seite danebenruecken, bei Gleichstand weg von der Fahrbahn"""
     G=[shapely.LineString(q[2]) for q in json.load(open(R+'/daten/ausstattung.json'))['linien']];P=shapely.points(x,z);i,k=shapely.STRtree(G).query(P,predicate='dwithin',distance=.9);x,z=x.copy(),z.copy();n=0

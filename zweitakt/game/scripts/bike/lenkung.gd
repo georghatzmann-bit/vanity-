@@ -31,6 +31,7 @@ var RAST_F := 0.20; var RAST_D := 0.35   ## so viel dreht die Taste in der Raste
 var ZAPPEL := 0.45; var ZAPPEL_T := 0.5  ## wer auf gerader Strasse immer schneller links, rechts, links tippt, schaukelt sich selbst auf: dann wirken kurze Tipper nur noch so viel, bis es wieder ruhig ist (1/s, so schnell vergeht das). Halten wirkt wie immer
 var ZU_SCHNELL := 0.40                   ## s halten, dann nimmt der Fahrer Gas weg, wenn die Kurve es braucht
 var BREMST := 2.0                        ## m/s2: so sanft wird sie dabei langsamer
+var stark := 0.0                         ## 0..1, setzt bike.gd: der Motor reisst das Vorderrad allein hoch (E Ride, grosse Umbauten). Da ist man in einer Sekunde viel zu schnell fuer die Ecke, darum hilft er frueher und kraeftiger (gemessen: E Ride kommt damit nicht mehr von der Strasse ab)
 
 var art: Dictionary = ARTEN.normal
 var druck := 0.0                         ## -1..1: wie weit die Taste schon wirkt
@@ -97,8 +98,8 @@ func takt(dt: float, v: float, rmax: float, rn: float, flott: float, einrad: flo
 	_h = move_toward(_h, an, dt / (0.08 if an < _h or _heim else WEG_T)); blick = _h * hz; z += blick
 	var wn := W_NASE * lerpf(1.0, 0.5, einrad); var q := feder(gier, gier_d, z, wn, dt); gier = q.x; gier_d = q.y
 	# zu schnell fuer die Ecke und die Taste bleibt gedrueckt: der Fahrer nimmt Gas weg
-	var eng := smoothstep(ZU_SCHNELL, ZU_SCHNELL + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
-	bremst = BREMST * eng; gas = 1.0 - eng
+	var zs := lerpf(ZU_SCHNELL, 0.28, stark); var eng := smoothstep(zs, zs + 0.5, halt) * smoothstep(0.85, 1.0, absf(druck) / STUFE) * smoothstep(5.0, 6.5, v) * (1.0 - einrad)
+	bremst = BREMST * (1.0 + 0.6 * stark) * eng; gas = 1.0 - eng
 
 func _rollt(v: float) -> float: return minf(deg_to_rad(AUSROLL), AUSROLL_AY / maxf(v, 1.0))
 

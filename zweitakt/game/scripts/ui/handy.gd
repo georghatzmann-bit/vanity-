@@ -50,7 +50,11 @@ class Zeile extends T2.Posten:
 		elif farbe.a > 0.0: draw_circle(Vector2(x + 16, m), 15, farbe, true, -1, true); x += 48
 		elif symbol != "": Sym.male(self, symbol, Vector2(x + 18, m), 30, Color(tx, g)); x += 54
 		if kopfzeile or pfeil: Sym.male(self, ("pfeil_o" if offen else "pfeil_u") if kopfzeile else "pfeil_r", Vector2(re - 9, m), 20, leise); re -= 30
-		if rechts != "": re -= Z.schreibe(self, rechts, Vector2(re, m + 9), Stil.schmal(), 27, Color(rechts_farbe.lerp(Stil.RUSS, e), g), 2) + 14
+		if rechts != "":
+			var rf := Color(rechts_farbe.lerp(Stil.RUSS, e), g); var vz := rechts.left(1) in ["+", "-"]; re -= Z.schreibe(self, rechts.substr(1) if vz else rechts, Vector2(re, m + 9), Stil.schmal(), 27, rf, 2)
+			if vz: draw_rect(Rect2(re - 15, m - 2, 11, 3), rf); re -= 17          # Plus und Minus der Zahlenschrift sind zu klein
+			if rechts.left(1) == "+": draw_rect(Rect2(re + 6, m - 6, 3, 11), rf)
+			re -= 14
 		if marke != "": re -= Z.schreibe(self, marke, Vector2(re, m + 8), Stil.satz(), 22, marke_farbe.lerp(Stil.RUSS, e), 2) + 14
 		var hat := unter != "" or balken >= 0.0; Z.schreibe(self, titel, Vector2(x, m - 4 if hat else m + 9), Stil.satz(), 26, Color(tx, g), 0, re - x)
 		if unter != "": Z.schreibe(self, unter, Vector2(x, m + 22), Stil.satz_leise(), 21, Color(unter_farbe.lerp(Color(Stil.RUSS, .78), e), g), 0, re - x)
@@ -64,10 +68,10 @@ class Schwer extends Control:
 
 func hinweise() -> Array: return [["ui_accept", "Wählen"], ["ui_cancel", "Zurück"]] + ([["blaettern", "Bereich"]] if TABS.has(app) else [])
 func bauen() -> void:
-	var g := grundriss(); var r := B.reihe(28); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.size_flags_vertical = SIZE_EXPAND_FILL; g.add_child(r); _g = Geraet.new(); _g.custom_minimum_size.x = 620; r.add_child(_g); var v := B.spalte(12); _g.add_child(v); _kopf = B.reihe(12); v.add_child(_kopf); _reiterplatz = B.rand(0, 0, 0, 0); v.add_child(_reiterplatz)
+	var g := grundriss(); var r := B.reihe(28); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.size_flags_vertical = SIZE_EXPAND_FILL; g.add_child(r); _g = Geraet.new(); _g.custom_minimum_size.x = 690; r.add_child(_g); var v := B.spalte(12); _g.add_child(v); _kopf = B.reihe(12); v.add_child(_kopf); _reiterplatz = B.rand(0, 0, 0, 0); v.add_child(_reiterplatz)
 	_rolle = B.rolle(); v.add_child(_rolle); var m := B.rand(0, 2, 10, 8); m.size_flags_horizontal = SIZE_EXPAND_FILL; _rolle.add_child(m); _l = B.spalte(8); m.add_child(_l)
 	_d = B.Glas.new(26); _d.custom_minimum_size.x = 640; r.add_child(_d); var dv := B.spalte(14); _d.add_child(dv); _dr = B.rolle(); dv.add_child(_dr); var dm := B.rand(0, 0, 10, 0); dm.size_flags_horizontal = SIZE_EXPAND_FILL; _dr.add_child(dm); _dv = B.spalte(12); dm.add_child(_dv); _text = Stil.label("", "fett", Stil.AKZENT, true); _text.custom_minimum_size.x = 588; _text.visible = false; dv.add_child(_text); _du = B.spalte(10); dv.add_child(_du)
-	_l.child_entered_tree.connect(_fest.bind(544.0)); _dv.child_entered_tree.connect(_fest.bind(576.0)); _du.child_entered_tree.connect(_fest.bind(588.0)); _fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; g.add_child(_fuss); fuss_neu()
+	_l.child_entered_tree.connect(_fest.bind(614.0)); _dv.child_entered_tree.connect(_fest.bind(576.0)); _du.child_entered_tree.connect(_fest.bind(588.0)); _fuss = B.reihe(28); _fuss.custom_minimum_size.y = 32; g.add_child(_fuss); fuss_neu()
 static func _fest(n: Node, b: float) -> void:
 	if n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF: n.custom_minimum_size.x = b
 	elif n is HBoxContainer: for c in n.get_children(): if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF: c.custom_minimum_size.x = b - 34.0
@@ -146,7 +150,7 @@ func _zeige(a: String, neu := true) -> void:
 	if a == "": _start()
 	else:
 		var i := APPS.filter(func(x: Array) -> bool: return x[0] == a)[0] as Array; var k := B.Knopf.new("", "leise", "pfeil_l"); k.accessibility_name = "Zurück"; k.pressed.connect(zurueck); k.focus_mode = FOCUS_NONE; _kopf.add_child(k); var t := Stil.label(i[1], "titel2"); t.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(t); _kopf.add_child(B.fuell()); var g := Stil.label(Stil.geld(int(Game.state.get("money", 0))), "zahl2", Stil.TEXT); g.size_flags_vertical = SIZE_SHRINK_CENTER; _kopf.add_child(g)
-		if TABS.has(a): _reiter = B.Reiter.new(TABS[a], 24); _reiterplatz.add_child(_reiter); _reiter.setze(int(_tab.get(a, 0)), false); _reiter.gewechselt.connect(func(n: int) -> void: _tab[a] = n; _zeige(a))
+		if TABS.has(a): _reiter = B.Reiter.new(TABS[a], 20); _reiterplatz.add_child(_reiter); _reiter.setze(int(_tab.get(a, 0)), false); _reiter.gewechselt.connect(func(n: int) -> void: _tab[a] = n; _zeige(a))
 		if not Api.da(): _nichts("Starte erst ein Spiel. Dann ist hier mehr los.")
 		else: call("_a_" + a)
 	if erster(_l) == null: var zk := B.Knopf.new("Zur Startseite", "normal", "handy"); zk.size_flags_horizontal = SIZE_SHRINK_BEGIN; zk.pressed.connect(zurueck); _l.add_child(zk)
@@ -313,7 +317,7 @@ func _a_konto() -> void:
 	for q: Dictionary in (k.liste as Array).slice(0, 40): var p := _posten("b:%d" % i, "", q.text, "Tag %d, %s Uhr" % [int(q.t), Stil.uhr(q.h)], Stil.plus(int(q.betrag)), null, _bilanz.bind(k), 58); p.rechts_farbe = Stil.gut() if int(q.betrag) > 0 else Stil.TEXT; i += 1
 	if i == 0: _l.add_child(Stil.label("Noch keine Buchungen.", "text", Stil.TEXT2, true)); _bilanz(k)
 func _bilanz(k: Dictionary) -> void:
-	_dv.add_child(Stil.label("Kontostand", "leise")); _dv.add_child(Stil.label(Stil.geld(int(k.stand)), "riesig", Stil.AKZENT)); _dv.add_child(T2.zeile("Heute eingenommen", Stil.plus(int(k.heute.ein)), Stil.gut())); _dv.add_child(T2.zeile("Heute ausgegeben", Stil.geld(-int(k.heute.aus)))); _dv.add_child(B.trenner()); _dv.add_child(Stil.label("Seit dem ersten Tag", "kopf")); var a: Dictionary = k.gesamt.arten; var l: Array = a.keys(); l.sort_custom(func(x: String, y: String) -> bool: return absi(int(a[x])) > absi(int(a[y]))); var gr := 1.0
+	_dv.add_child(Stil.label("Kontostand", "leise")); _dv.add_child(Stil.label(Stil.geld(int(k.stand)), "riesig")); _dv.add_child(T2.zeile("Heute eingenommen", Stil.plus(int(k.heute.ein)), Stil.gut())); _dv.add_child(T2.zeile("Heute ausgegeben", Stil.geld(-int(k.heute.aus)))); _dv.add_child(B.trenner()); _dv.add_child(Stil.label("Seit dem ersten Tag", "kopf")); var a: Dictionary = k.gesamt.arten; var l: Array = a.keys(); l.sort_custom(func(x: String, y: String) -> bool: return absi(int(a[x])) > absi(int(a[y]))); var gr := 1.0
 	for n: String in l.slice(0, 7): gr = maxf(gr, absf(float(a[n])))
 	for n: String in l.slice(0, 7): _dv.add_child(T2.zeile(KM_ART.get(n, str(n).capitalize()), Stil.plus(int(a[n])), Stil.gut() if int(a[n]) > 0 else Stil.TEXT)); _dv.add_child(_balken(absf(float(a[n])) / gr, 5))
 func _a_mopeds() -> void:

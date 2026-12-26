@@ -79,7 +79,9 @@ namespace ZweitaktSetup.Test
         [Fact]
         public void Ausdauer_WartetAufsNetz()
         {
-            using var u = new Umfeld(); var s = Stopwatch.StartNew(); u.S.Antwort = (n, k) => n.EndsWith(".bin") && s.ElapsedMilliseconds < 1200 ? 500 : 200; var e = u.E(); e.Ausdauer = true; u.Los(e: e); Heil(u); Assert.Contains(u.Melder, f => f.Wartet && f.Text.Contains("Keine Verbindung"));
+            // Der Ausfall endet nach 24 Absagen, nicht nach einer Uhrzeit: Auf einem langsamen Rechner war die alte Frist (1,2 s ab Testbeginn) vorbei, bevor das Laden ueberhaupt anfing.
+            // 24 Absagen auf 4 Leitungen heisst: mindestens eine Leitung wurde 6-mal abgewiesen, also oefter, als es ohne Ausdauer Versuche gibt (4 Pausen)
+            using var u = new Umfeld(); int nein = 0; u.S.Antwort = (n, k) => n.EndsWith(".bin") && Interlocked.Increment(ref nein) <= 24 ? 500 : 200; var e = u.E(); e.Ausdauer = true; u.Los(e: e); Heil(u); Assert.True(nein > 24, "Absagen: " + nein); Assert.Contains(u.Melder, f => f.Wartet && f.Text.Contains("Keine Verbindung"));
         }
 
         [Fact]

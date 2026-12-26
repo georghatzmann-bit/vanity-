@@ -7,7 +7,9 @@ func ok(w: String, an: bool, i := "") -> void:
 	else: schlecht += 1; print("  FEHLER ", w, "   ", i)
 func _run() -> void:
 	b = load("res://dev/ui_buehne.gd").new(self); h = b.ui.hud; T = h.tipps; b.ui.show_menu(); await b.bilder(4)
-	await _erste_fahrt(); await _bedarf(); await _echt(); await _meldungen(); b.zurueck(); print("test_tipps: %d gut, %d Fehler" % [gut, schlecht]); quit(1 if schlecht else 0)
+	if not "--meldungen" in OS.get_cmdline_user_args(): await _erste_fahrt(); await _bedarf(); await _echt()
+	else: b.ui.start_game()          # --meldungen: nur der zweite Teil
+	await _meldungen(); b.zurueck(); print("test_tipps: %d gut, %d Fehler" % [gut, schlecht]); quit(1 if schlecht else 0)
 func frisch(gelernt: Array, neu := false) -> void:
 	for x: String in ["gas", "bremse", "links", "rechts", "kupplung", "reset", "kamera", "handbremse", "springen"]: Input.action_release(x)
 	b.g.settings.gelernt = gelernt; b.g.settings.tipps = "selten"; h.auftrag = {}; h.ziel = Vector2.INF; h._za = 0.0; h._tat = {}; h._defekt = []; h._stunde = 15.0; var st: RefCounted = b.p.st; st.speed = 0.0; st.wheelie = false; st.stoppie = false; st.automatik = true; st.crashed = false; st.headlight = true; st.elektro = false; T.neu_start(neu); gesehen = []
@@ -41,7 +43,8 @@ func _echt() -> void:
 	b.ev.zone_entered.emit("werkstatt", {}); await b.warte(.6); ok("Start vor der Werkstatt: Gas geht vor", T.a > .9 and h._za <= .01, "%.2f %.2f" % [T.a, h._za]); Input.action_press("gas"); b.p.st.speed = 3.0; await b.warte(1.6); Input.action_release("gas"); b.p.st.speed = 0.0; await b.warte(1.2); ok("Dann die Werkstatt-Taste, Tipp wartet", h._za > .9 and T.a <= .01, "%.2f %.2f %s" % [h._za, T.a, T.id])
 	b.ev.zone_left.emit("werkstatt"); await b.warte(1.4); ok("Weg von der Werkstatt: Lenken", T.id == "lenken" and T.a > .9, "%s %.2f" % [T.id, T.a])
 	for q: Array in [[Vector2i(1920, 1080), 1.0], [Vector2i(1280, 720), 1.3], [Vector2i(1024, 768), 1.0], [Vector2i(3440, 1440), 1.0]]:
-		root.size = q[0]; b.g.settings.ui_skala = q[1]; b.ui.Einst.skala(self); for k: String in T.TEXT: T.id = k; T._t = 0.0; T._fertig = false; T.a = 1.0; b.g.settings.gelernt = []; await b.bilder(2); var l: Array = h.flaechen; var r: Rect2 = l.back(); ok("Tipp %s passt %s" % [k, q[0]], Rect2(Vector2.ZERO, h.size).encloses(r) and not r.intersects(h.mini.get_rect()) and not r.intersects(h.tacho.get_rect().grow(-14)), str(r))
+		root.size = q[0]; b.g.settings.ui_skala = q[1]; b.ui.Einst.skala(self); await b.bilder(3); h.set_process(false)          # still stehen lassen: auf einem vollen Rechner waere der Tipp sonst nach einem Bild schon wieder weg
+		for k: String in T.TEXT: T.id = k; T._t = 0.0; T._fertig = false; T.a = 1.0; T.bild.modulate.a = 1.0; b.g.settings.gelernt = []; h._z.queue_redraw(); T.bild.queue_redraw(); await b.bilder(2); var l: Array = h.flaechen; var r: Rect2 = l.back(); ok("Tipp %s passt %s" % [k, q[0]], Rect2(Vector2.ZERO, h.size).encloses(r) and not r.intersects(h.mini.get_rect()) and not r.intersects(h.tacho.get_rect().grow(-14)), str(r))
 	root.size = Vector2i(1920, 1080); b.g.settings.ui_skala = 1.0; b.ui.Einst.skala(self); T.neu_start(false); b.g.settings.gelernt = ["gas", "lenken", "bremse", "kupplung"]
 
 # ------------------------------------------------------------------ Meldungen in Menues
@@ -59,8 +62,8 @@ func _sichtbar(c: Control) -> Rect2:                                  ## ohne da
 	return r
 func _meldungen() -> void:
 	print("== Meldungen"); var m: Control = b.ui.meldungen; b.ui.schliesse_alle(); m.leeren(); await b.bilder(3)
-	b.ev.toast.emit("Döner für die Nachtschicht", "Angenommen. Der Weg ist auf der Karte.", "info"); b.ev.toast.emit("Zweite", "Noch eine.", "ok"); b.ev.toast.emit("Dritte", "Wartet.", "ok"); await b.warte(.4); ok("Beim Fahren zwei rechts oben", m._liste.get_child_count() == 2 and m._liste.position.x > 1400.0, str(m._liste.position))
-	b.ui.pause(); await b.warte(.5); ok("Pause: nichts verdeckt", m._liste.get_child_count() == 0 and m._halt.size() == 3 and int(m._mehr.get_meta("zahl", 0)) == 0, "%d %d" % [m._liste.get_child_count(), m._halt.size()]); b.ui.zurueck(); await b.warte(.4); ok("Nach der Pause wieder da", m._liste.get_child_count() == 2 and m._liste.position.x > 1400.0 and m._liste.get_child(0).get_meta("was")[0] == "Döner für die Nachtschicht", str(m._liste.get_child_count()))
+	b.ev.toast.emit("Döner für die Nachtschicht", "Angenommen. Der Weg ist auf der Karte.", "info"); b.ev.toast.emit("Zweite", "Noch eine.", "ok"); b.ev.toast.emit("Dritte", "Wartet.", "ok"); await b.warte(.4); ok("Beim Fahren eine oben links, zwei warten", m._liste.get_child_count() == 1 and m._warte.size() == 2 and m._liste.get_child(0).position.x < 1.0, "%d %d" % [m._liste.get_child_count(), m._warte.size()])          # seit 0.2.2 (Entwurf A): nie zwei Meldungen zugleich
+	b.ui.pause(); await b.warte(.5); ok("Pause: nichts verdeckt", m._liste.get_child_count() == 0 and m._halt.size() == 3, "%d %d" % [m._liste.get_child_count(), m._halt.size()]); b.ui.zurueck(); await b.warte(.4); ok("Nach der Pause wieder da", m._liste.get_child_count() == 1 and m._warte.size() == 2 and m._liste.get_child(0).position.x < 1.0 and m._liste.get_child(0).get_meta("was")[0] == "Döner für die Nachtschicht", str(m._liste.get_child_count()))
 	m.balken("GEBLITZT", "71 statt 50 km/h", Color.RED, "kamera"); await b.bilder(2); b.ui.pause(); await b.bilder(3); ok("Balken weicht der Pause", not m._mitte.get_child(0).visible); b.ui.zurueck(); await b.bilder(3); ok("und kommt wieder", m._mitte.get_child(0).visible); m.leeren()
 	for q: Array in [[Vector2i(1920, 1080), 1.0], [Vector2i(1280, 720), 1.0], [Vector2i(1920, 1080), 1.3], [Vector2i(2560, 1080), 1.0], [Vector2i(1024, 768), 1.0]]:
 		root.size = q[0]; b.g.settings.ui_skala = q[1]; b.ui.Einst.skala(self); await b.bilder(3)
@@ -69,6 +72,6 @@ func _meldungen() -> void:
 			await b.warte(.35); b.ev.toast.emit("Geht gerade nicht", "Dafür brauchst du erst die neue Zündung. Die gibt es beim Händler in der Stadt.", "warn"); b.ev.toast.emit("Noch etwas", "Zweite Meldung.", "ok"); await b.warte(.4); var k: Rect2 = m._liste.get_child(0).get_global_rect() if m._liste.get_child_count() else Rect2(); var l := []; _blaetter(s, l); var zu := []
 			for c: Control in l: var r := _sichtbar(c); if c != s.kopf_frei and r.size.x > 8.0 and r.size.y > 8.0 and r.grow(-3).intersects(k): zu.append("%s %s %s" % [c.get("text") if c.get("text") else c.get_class(), c.get_script().resource_path.get_file() if c.get_script() else "", r])
 			var kopf: bool = s.kopf_frei != null; ok("%s %s x%.1f: Meldung da und im Bild" % [n, q[0], q[1]], k.size.x > 200.0 and Rect2(Vector2.ZERO, m.size).encloses(k), str(k)); ok("%s %s x%.1f: verdeckt nichts" % [n, q[0], q[1]], zu.is_empty(), "%s auf %s" % [k, str(zu.slice(0, 4))])
-			if kopf and q[0] == Vector2i(1920, 1080): ok("%s: eine Karte, Rest als Zahl" % n, m._liste.get_child_count() == 1 and m._warte.size() == 1)
+			if kopf and q[0] == Vector2i(1920, 1080): ok("%s: eine Karte, der Rest wartet" % n, m._liste.get_child_count() == 1 and m._warte.size() == 1)
 			b.ui.schliesse_alle(); m.leeren(); await b.bilder(3)
 	root.size = Vector2i(1920, 1080); b.g.settings.ui_skala = 1.0; b.ui.Einst.skala(self)

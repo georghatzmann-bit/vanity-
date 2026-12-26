@@ -198,7 +198,7 @@ func _ausruhen() -> void:
 	_ruhig = true
 	for n in range(1, 13):
 		var j := gelenke[n - 1]; for x: String in ["x", "y", "z"]: j.set("angular_motor_%s/target_velocity" % x, 0.0); j.set("angular_motor_%s/force_limit" % x, float(SCHLAFF[GLIEDER[n][5]]) * 1.5)
-	for k in koerper: k.angular_damp = 3.0; k.linear_damp = 1.0
+	for k in koerper: k.angular_damp = 10.0; k.linear_damp = 3.0          # wer liegt, zittert nicht nach
 ## Liegt das Becken vor dem Auto (true: er rutscht zurueck) oder schon drauf und drueber (weiter nach vorn hinunter)?
 func _vor_ihm(o: Vector3) -> bool:
 	var p := koerper[0].global_position; _sq.from = p; _sq.to = p + Vector3.DOWN * .7; _sq.collision_mask = 8; var t := get_world_3d().direct_space_state.intersect_ray(_sq); _sq.collision_mask = 3; return t.is_empty() and o != Vector3.ZERO

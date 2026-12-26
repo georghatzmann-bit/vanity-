@@ -8,7 +8,8 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	laut = "--laut" in OS.get_cmdline_user_args(); b = load("res://dev/ui_buehne.gd").new(self); b.stelle(-104, 690); await b.bilder(3); await b.warte(1.5)
 	if "--leistung" in OS.get_cmdline_user_args(): b.ui.start_game(); await b.warte(1.0); await _leistung(); b.zurueck(); quit(); return
-	await _start(); await _groessen(); await _hud(); await _modi(); await _tasten(); await _belegen(); await _werte(); await _reise(); await _kreislauf(); await _leistung()
+	var nur := PackedStringArray(); for x in OS.get_cmdline_user_args(): if x.begins_with("--nur="): nur = x.trim_prefix("--nur=").split(",")          # z. B. --nur=hud,modi: nur diese Teile
+	await _start(); for t: String in ["groessen", "hud", "modi", "tasten", "belegen", "werte", "reise", "kreislauf", "leistung"]: if nur.is_empty() or t in nur: await call("_" + t)
 	b.zurueck(); print("\n%d Pruefungen, %d Fehler" % [checks, fails]); quit(mini(fails, 100))
 func ok(n: String, c: bool, info := "") -> void:
 	checks += 1; if not c: fails += 1
@@ -73,21 +74,22 @@ func _fokusse(n: Node, l: Array) -> void:
 func _hud() -> void:
 	print("== HUD"); var h: Control = b.ui.hud; b.p.st.speed = 14.0; b.p.verschleiss.l = [{gruppe = "zug", name = "Kette locker", stufe = 1}, {gruppe = "bremse", name = "Bremse hinten weg", stufe = 2}, {gruppe = "motor", name = "Kolben klemmt", stufe = 2}, {gruppe = "licht", name = "Licht aus", stufe = 1}]
 	for g: Vector2i in GROESSEN:
-		root.size = g; await b.bilder(3); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._limit = 50; b.ev.mission_updated.emit(b.auftrag()); b.ev.wanted_changed.emit(2); b.ev.wheelie_live.emit(120.0, 8.0, 40.0); b.ev.stunt.emit("wheelie", 900, "Wheelie"); b.ui.meldungen.leeren(); for i in 4: b.ev.toast.emit("Meldung %d" % i, "Ein ziemlich langer Text, damit zwei Zeilen daraus werden und es eng wird.", "info")
+		root.size = g; await b.bilder(3); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._limit = 50; b.ev.mission_updated.emit(b.auftrag()); b.ev.wanted_changed.emit(2); b.p.st.kunst = "wheelie"; b.p.st.kunst_m = 120.0; b.p.st.kunst_s = 8.0; b.ui.meldungen.leeren(); for i in 4: b.ev.toast.emit("Meldung %d" % i, "Ein ziemlich langer Text, damit zwei Zeilen daraus werden und es eng wird.", "info")
 		b.ev.say.emit("Bremsen-Benno", "Fahr langsamer, sonst fallen dir die Pommes runter! Und schau nach vorne, nicht zu mir.", 9.0); await b.warte(.5); h._strasse = "Karl-Friedrich-Goerdeler-Straße"; h._z.queue_redraw(); await b.bilder(2); var bild := Rect2(Vector2.ZERO, h.size)
 		var l: Array = h.flaechen.map(func(r: Rect2) -> Array: return ["Tafel", r]); l.append(["Minikarte", h.mini.get_rect()]); l.append(["Tacho", h.tacho.get_rect().grow(-14)]); for c: Control in b.ui.meldungen._liste.get_children(): l.append(["Meldung", c.get_global_rect()])
-		for c in b.ui.meldungen._sagt.get_children(): l.append(["Untertitel", c.get_child(0).get_global_rect()])
-		ok("HUD zeichnet %s" % g, l.size() >= 9, str(l.size()))
+		for c in b.ui.meldungen._sagt.get_children(): l.append(["Untertitel", c.get_global_rect()])          # seit 0.2.2 ohne Kasten: die Zeile selbst
+		ok("HUD zeichnet %s" % g, l.size() >= 8, str(l.map(func(q: Array) -> String: return q[0])))          # seit 0.2.2 steht immer nur EINE Meldung da (vorher zwei), darum 8 statt 9
 		for i in l.size():
 			ok("HUD %s ausserhalb: %s" % [g, l[i][0]], bild.grow(12).encloses(l[i][1]), str(l[i][1])); for k in i: ok("HUD %s ueberlappt: %s %s | %s %s" % [g, l[i][0], l[i][1], l[k][0], l[k][1]], not (l[i][1] as Rect2).grow(-2).intersects(l[k][1]))
 	b.ev.wanted_changed.emit(0); b.ev.mission_ended.emit({quelle = "test"}, true); b.ui.meldungen.leeren(); b.p.verschleiss.l = []; root.size = Vector2i(1920, 1080); await b.bilder(3); ok("Nichts gekuerzt", Z.zu_eng.is_empty(), str(Z.zu_eng.slice(0, 40)))
 ## Alle Anzeige-Arten mit allen Ereignissen, dazu die grossen Einblendungen
 func _modi() -> void:
-	print("== Anzeige-Arten"); var m: Control = b.ui.meldungen; b.ui.schliesse_alle(); await b.warte(.3)
+	print("== Anzeige-Arten"); b.p.st.kunst = "";          # Schreibung seit 0.2.2 normal statt in Grossbuchstaben (nacht_soll 4, Entwurf A)
+	var m: Control = b.ui.meldungen; b.ui.schliesse_alle(); await b.warte(.3)
 	for q: Array in [["wenig", false, false], ["aus", true, true], ["voll", true, true], ["voll", false, false]]:
 		b.g.settings.hud = q[0]; b.g.settings.ruhig = q[1]; b.g.settings.kontrast = q[2]; b.ui.Einst.anwenden(self, false); b.ev.police_seen.emit(.8); b.ev.wanted_changed.emit(1); b.ev.wheelie_live.emit(30.0, 2.0, 40.0); b.ev.mission_started.emit(b.auftrag()); b.p.verschleiss.tat = {id = "x", name = "Kette ab", text = "Kette auflegen", fortschritt = .4}; b.p.verschleiss.l = [{gruppe = "zug", name = "Kette ab", stufe = 2}]; b.ev.crash.emit(6.0, Vector3.ZERO); await b.warte(.4)
 		ok("HUD %s: Tacho" % q[0], b.ui.hud.tacho.visible == (q[0] != "aus")); ok("HUD %s: Minikarte" % q[0], b.ui.hud.mini.visible == (q[0] == "voll"))
-		b.ev.speed_camera.emit(71.0, 50.0, 70); await b.warte(.3); ok("Blitzer-Balken", m._mitte.get_child_count() == 1 and m._mitte.get_child(0).titel == "GEBLITZT"); b.ev.busted.emit(45); await b.bilder(2); ok("Kontrolle-Balken", m._mitte.get_child_count() == 1 and m._mitte.get_child(0).titel == "KONTROLLE"); b.ev.mission_ended.emit(b.auftrag(), false); await b.bilder(2); ok("Auftrag vorbei", m._mitte.get_child(0).titel == "NICHT GESCHAFFT" and b.ui.hud.auftrag.is_empty()); b.ev.respawned.emit(); b.ev.wanted_changed.emit(0); b.ev.police_seen.emit(0.0); b.p.verschleiss.tat = {}; b.p.verschleiss.l = []; m.leeren()
+		b.ev.speed_camera.emit(71.0, 50.0, 70); await b.warte(.3); ok("Blitzer-Balken", m._mitte.get_child_count() == 1 and m._mitte.get_child(0).titel == "Geblitzt"); b.ev.busted.emit(45); await b.bilder(2); ok("Kontrolle-Balken", m._mitte.get_child_count() == 1 and m._mitte.get_child(0).titel == "Kontrolle"); b.ev.mission_ended.emit(b.auftrag(), false); await b.bilder(2); ok("Auftrag vorbei", m._mitte.get_child(0).titel == "Nicht geschafft" and b.ui.hud.auftrag.is_empty()); b.ev.respawned.emit(); b.ev.wanted_changed.emit(0); b.ev.police_seen.emit(0.0); b.p.verschleiss.tat = {}; b.p.verschleiss.l = []; m.leeren()
 class Uhr extends Node:                                            ## misst vom Beginn des Bildes bis nach den Zeichenbefehlen
 	var t := 0; var n := 0; var a := 0
 	func _init() -> void: process_priority = 1 << 20; process_mode = Node.PROCESS_MODE_ALWAYS

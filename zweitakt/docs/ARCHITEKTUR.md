@@ -347,3 +347,10 @@ Aufträge können jederzeit mittendrin abbrechen. Darum gilt für jedes Modul:
 ### Bilder der Karte (Fotostrecke)
 - `tools/foto_orte.json`: 43 Orte aus Fahrerhöhe (x, z, Blick als Kompassgrad, Höhe, Uhrzeit, Wetter, Stufe). Neuer Ort = eine Zeile. Prüfen ohne Bild (50 s, 1 GB): `godot --headless --path game --script res://dev/karten_foto.gd -- --pruef --sys=ground,buildings,nature,landmarks,showroom,props,life`
 - Aufnehmen auf GitHub: Zeile `foto|1600x900|alle|45|--preset=hoch --glatt=smaa --voll` in `tools/film_auftrag.txt` (Schalter: Kopf von `game/dev/karten_foto.gd`). Je Ort ein Bild und eine JSON-Datei mit Dreiecken, Zeichenaufrufen und Speicher. Sonne, Wolken und parkende Autos stehen bei jedem Lauf gleich, damit man alt und neu vergleichen kann.
+
+## ERWEITERUNG 9 – Start, Fenster, Beenden (0.2.2)
+- **Beenden** (`core/schluss.gd`): „Beenden“, X und Alt+F4 laufen über `NOTIFICATION_WM_CLOSE_REQUEST` in `main.gd`. Speichern (Zwischendatei, zurückgelesen), Fenster weg, Freunden Tschüss (höchstens 0,65 s), dann hartes Ende. Die Stadt wird nicht abgebaut. Nie `get_tree().quit()` im Spiel benutzen, nie in `_exit_tree` etwas speichern, was sonst nirgends gesichert ist: `_exit_tree` läuft beim Beenden nicht mehr.
+- **Fenster und Maus** (`core/fokus.gd`): Fokus weg = Maus frei, Tasten los, allein Pause, Ton leiser, 30 Bilder. Wer die Maus selbst fangen will, fragt `Fokus.darf_fangen()`; am besten nur `ui.gd _maus()` ändert `Input.mouse_mode`.
+- **Laden** (`core/zeitlinie.gd`): `ZL.notiz("Name")` vor schwere Schritte, `await ZL.atmen(self)` dazwischen, Modelle mit `await ZL.hole(...)`. Jedes Bild über 250 ms steht als `[Bild]` mit Ursache im Protokoll. Vor einem Sprung der Kamera `await ground.vorladen(p)`.
+- **Zweimal gestartet** (`core/einmal.gd`): das zweite holt das erste nach vorn und geht zu.
+- Prüfen: `dev/test_ende.gd` (Lagen, `--hundert=N`), `dev/test_fokus.gd` (Xvfb), auf echtem Windows `tools/fenster_pruefung.ps1` (startet durch `tools/fenster_auftrag.txt`).

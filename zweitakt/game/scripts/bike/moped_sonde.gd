@@ -6,6 +6,7 @@ extends Node3D
 ## Das eigene Moped samt Fahrer liegt nur auf EBENE (nicht in der Aufnahme), Sonden wirken nur auf EBENE.
 ## Einbau: bike_visual.gd legt den Knoten an, sobald das Modell zum Spieler gehoert.
 const EBENE := 1 << 11
+const GRAS := 1 << 12                                            ## Halme (world/nature.gd GRAS_EBENE): in der Spiegelung nie zu sehen, kosten aber sechsmal Zeichnen je Aufnahme
 const STUFE := {mittel = [70.0, 3.2, 14.0, 9.0], hoch = [110.0, 2.2, 9.0, 6.0], ultra = [180.0, 1.3, 6.0, 4.0]}   ## Sicht m, Mindestabstand s, Weg m, LOD-Grobheit
 const HALB := Vector3(60, 34, 60); const RAND := 7.0            ## halbe Kastengroesse; das Moped sitzt RAND m ueber der Unterkante: Gewicht = (RAND / blend_distance)^2
 const MITTE_H := .75                                             ## Aufnahmepunkt ueber der Strasse
@@ -18,7 +19,7 @@ func _ready() -> void:
 	top_level = true; global_transform = Transform3D(); process_priority = 50
 	for i in 2:
 		var s := ReflectionProbe.new(); s.name = "Sonde%s" % ["B", "A"][i]; s.size = HALB * (2.0 if i == 0 else 1.96); s.update_mode = ReflectionProbe.UPDATE_ONCE; s.enable_shadows = false; s.box_projection = false; s.interior = false
-		s.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; s.cull_mask = 0xFFFFF & ~EBENE; s.reflection_mask = EBENE; s.blend_distance = 0.0 if i == 0 else HALB.y; s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; s.visible = false; add_child(s); _p.append(s)
+		s.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; s.cull_mask = 0xFFFFF & ~EBENE & ~GRAS; s.reflection_mask = EBENE; s.blend_distance = 0.0 if i == 0 else HALB.y; s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; s.visible = false; add_child(s); _p.append(s)
 	_spiel = get_node_or_null("/root/Game"); var ev := get_node_or_null("/root/Events")                   # nicht ueber die Namen: Pruefskripte laden diese Datei, bevor es sie gibt
 	if ev: ev.graphics_changed.connect(_stufe); ev.weather_changed.connect(func(_k: String) -> void: _neu = true)
 	_stufe(str(_spiel.settings.get("preset", "hoch")) if _spiel else "hoch")

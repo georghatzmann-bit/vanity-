@@ -24,7 +24,7 @@ static func los(main: Node) -> void:
 	var th := Thread.new(); th.start(g.sichern_fertig); while th.is_alive() and _ms() < 150: OS.delay_msec(1)
 	if th.is_alive(): _fenster_weg()
 	th.wait_to_finish(); S.ort(""); _sicher = true; z.append(_ms())
-	_fenster_weg(); z.append(_ms())
+	_fenster_weg(); z.append(_weg_ms)
 	var net: Node = main.mod.get("net")
 	if net and net.has_method("abschied"): net.abschied(); while _ms() < z[1] + GRUSS and not net.abschied_fertig(): OS.delay_msec(4)
 	z.append(_ms()); print("[Ende] zeiten gesichert %d, Fenster weg %d, fertig %d ms" % [z[0], z[1], z[2]]); _aus()
@@ -36,10 +36,10 @@ static func _wache() -> void:
 	while _ms() < (HART if _sicher else SCHREIBEN): OS.delay_msec(10)
 	print("[Ende] zeiten: der Waechter macht Schluss nach %d ms (gesichert: %s)" % [_ms(), _sicher]); _aus()
 
-static var _weg := false
+static var _weg := false; static var _weg_ms := 0
 ## Das Hauptfenster laesst sich in Godot nicht verstecken. Ein winziger Ausschnitt ausserhalb des Bilds macht es sofort unsichtbar (Windows zeichnet nur den Ausschnitt), das
 ## Minimieren gibt dem naechsten Fenster den Fokus.
 static func _fenster_weg() -> void:
 	if _weg: return
-	_weg = true; AudioServer.set_bus_mute(0, true); if DisplayServer.get_name() == "headless": return
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; DisplayServer.window_set_mouse_passthrough(PackedVector2Array([Vector2(-9, -9), Vector2(-8, -9), Vector2(-8, -8)])); DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	_weg = true; _weg_ms = _ms(); AudioServer.set_bus_mute(0, true); if DisplayServer.get_name() == "headless": return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; DisplayServer.window_set_mouse_passthrough(PackedVector2Array([Vector2(-9, -9), Vector2(-8, -9), Vector2(-8, -8)])); DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED); _weg_ms = _ms()

@@ -197,7 +197,7 @@ func _strasse_malen() -> void:
 		else: _z.draw_circle(m, r, Color(Color("#c8102e"), a), true, -1, true); _z.draw_circle(m, r * .76, Color(1, 1, 1, a), true, -1, true); Z.schreibe(_z, str(_limit), m + Vector2(0, r * .29), Stil.satz(), int(r * (.86 if _limit < 100 else .70)), Color(Stil.RUSS, a), 1)
 		x += 84
 	else: x += 8
-	var b := Z.auf_bild(_z, _strasse, Vector2(x, y), Stil.satz(), 34, Color(Stil.PAPIER, a), 0, 420.0); flaechen.append(Rect2(Mini.G.x + 6.0, y - 44, x + b - Mini.G.x - 6.0, 60))
+	var mb := clampf(size.x - x - Tacho.BREIT - RAND - 60.0, 300.0, 560.0); var b := Z.auf_bild(_z, _strasse, Vector2(x, y), Stil.satz(), Z.passend(_strasse, Stil.satz(), 34, mb, 24), Color(Stil.PAPIER, a), 0, mb); flaechen.append(Rect2(Mini.G.x + 6.0, y - 44, x + b - Mini.G.x - 6.0, 60))
 ## Kaputtes ueber dem Tempo. Fast kaputt: sechs Sekunden lang ein Satz. Ganz kaputt: rotes Schild, bis es heil ist
 func _defekte() -> void:
 	if _defekt.is_empty() or not tacho.visible: return

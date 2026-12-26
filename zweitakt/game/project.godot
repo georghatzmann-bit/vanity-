@@ -52,6 +52,7 @@ renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="vulkan"
 rendering_device/fallback_to_d3d12=true
 rendering_device/fallback_to_opengl3=true
+rendering_device/pipeline_cache/save_chunk_size_mb=1.0
 textures/vram_compression/import_s3tc_bptc=true
 anti_aliasing/quality/use_taa=false
 lights_and_shadows/directional_shadow/size=4096
