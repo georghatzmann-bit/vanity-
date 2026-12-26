@@ -13,6 +13,7 @@ for g in "$@"; do
   tools/bake_all.sh $w || { echo "--- letzte Zeilen aller Protokolle"; tail -n 30 "$ZT_LOG"/*.log | tail -120; exit 1; }
   # Natur und Kleinkram lesen die Bodenhoehe mit eingeschnittenen Strassen aus boden/fields.npz. bake_ground.py legt sie nur noch als f/T.npy ab; ohne die Datei
   # nehmen beide still das grobe 2-m-Gelaende (am Strassenrand bis zu mehreren Dezimetern daneben)
-  if [ "$g" = boden ]; then python3 -c "import numpy as np,sys; b=sys.argv[1]+'/boden/'; np.savez(b+'fields.npz', T=np.load(b+'f/T.npy'))" "$ZT_RAW"; fi
+  # gras_hoehe.py schreibt dazu G = Hoehe der fertigen Bodennetze, darauf stehen Halme und Blumen
+  if [ "$g" = boden ]; then python3 tools/gras_hoehe.py "$ZT_RAW"; fi
   python3 tools/ci_pruefen.py baked "$g"
 done

@@ -1,5 +1,56 @@
-{"_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg.",
+{
+ "_": "Grosse Ortsbaeume, die auf Fotos klar zu sehen sind, in der Baumliste aber fehlen oder an der falschen Stelle standen. x, z = Stamm (Spielkoordinaten), h = Hoehe in m, r = Halbmesser der Krone in m (Oberflaechenmodell). tools/bake_nature.py setzt sie genau hier hin und laesst gemessene Baeume im Umkreis von 4 m weg. 'weg' = [x, z, Umkreis]: Baum steht heute nicht mehr. 'kiefer' = [x, z, Umkreis]: im Wald stehen dort laut Foto Kiefern.",
  "baeume": [
-  {"x": -86.4, "z": 880.6, "h": 10.6, "r": 5.2, "art": "linde_g", "beleg": "Foto Strasse an der Kirche und Bewuchshoehe 2020"},
-  {"x": -93.7, "z": 889.8, "h": 9.0, "r": 3.4, "art": "linde_m", "beleg": "Bewuchshoehe 2020, Luftbild"}
- ]}
+  {
+   "x": -86.0,
+   "z": 879.6,
+   "h": 12.0,
+   "r": 5.9,
+   "art": "linde_g",
+   "beleg": "Foto Strasse an der Kirche, Bewuchshoehe 2020"
+  },
+  {
+   "x": -68.3,
+   "z": 821.6,
+   "h": 11.6,
+   "r": 5.4,
+   "art": "linde_g",
+   "beleg": "Foto Schlosshof, Bewuchshoehe 2020, Luftbild 2026"
+  },
+  {
+   "x": -59.2,
+   "z": 821.4,
+   "h": 10.8,
+   "r": 4.4,
+   "art": "linde_g",
+   "beleg": "Foto Schlosshof (Baum im Beet), Bewuchshoehe 2020, Luftbild 2026"
+  },
+  {
+   "x": -130.7,
+   "z": 288.9,
+   "h": 16.5,
+   "r": 3.6,
+   "art": "fichte_2",
+   "beleg": "Foto Kreisel an der Nordtangente, Bewuchshoehe 2020 (schmale, spitze Krone)"
+  }
+ ],
+ "weg": [
+  [
+   -93.7,
+   889.8,
+   2.5
+  ],
+  [
+   -57.6,
+   822.0,
+   3.0
+  ]
+ ],
+ "kiefer": [
+  [
+   832,
+   -1145,
+   90
+  ]
+ ]
+}

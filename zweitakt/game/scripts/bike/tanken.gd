@@ -58,9 +58,9 @@ func los(a: Dictionary) -> bool:
 	bild.start(z.gang, m, id, s, d, self); if not "tanken" in z.halt: z.halt.append("tanken")
 	z._f_nehmen(); _gehe(P.HIN, bild.platz()); z._gelernt(); return true
 static func ding_saeule(st: RefCounted, seite: float) -> Dictionary:
-	var dir := Vector3(0, -sin(Saeule.KNICK), -cos(Saeule.KNICK)); return {art = "pistole", knoten = st.pistole, halter = st.halter, weg = st.x.basis.z * .09 + Vector3.UP * .03, knick = Saeule.KNICK, neigung = .40, punkt = Saeule.SPITZE - dir * Saeule.TIEF, roll = 1.30, trage = [Vector3(.16, 1.04, -.36), Vector3(.82, -.20, .50)], anzeige = st.x * Vector3(0, 1.3, .3)}
+	var dir := Vector3(0, -sin(Saeule.KNICK), -cos(Saeule.KNICK)); return {art = "pistole", knoten = st.pistole, halter = st.halter, weg = st.x.basis.z * .09 + Vector3.UP * .03, knick = Saeule.KNICK, neigung = .40, punkt = Saeule.SPITZE - dir * Saeule.TIEF, roll = 1.30, trage = [Vector3(.16, 1.04, -.36), Vector3(.93, -.20, .28)], anzeige = st.x * Vector3(0, 1.3, .3)}
 static func ding_kanister(k: Node3D, _m: Node3D) -> Dictionary:
-	var w := .30; var dir := Vector3(0, sin(w), -cos(w)); return {art = "kanister", knoten = k, halter = k.global_transform, weg = Vector3.UP * .06, knick = -w, neigung = .72, punkt = Vector3(0, -.005, -.285) - dir * .04, griff = Vector3(0, -.004, 0), roll = 1.45, trage = [Vector3(.29, .76, -.06), Vector3(.10, .0, 1.0)], beuge = .62, hocke = .72, hoch = 1.0}
+	var w := .30; var dir := Vector3(0, sin(w), -cos(w)); return {art = "kanister", knoten = k, halter = k.global_transform, weg = Vector3.UP * .06, knick = -w, neigung = .72, punkt = Vector3(0, -.005, -.285) - dir * .04, griff = Vector3(0, -.004, 0), roll = 1.45, trage = [Vector3(.27, .86, -.06), Vector3(.10, .0, 1.0)], beuge = .70, quer = 36.0, hocke = .80, zeit = 1.9, hoch = 1.0}
 
 # ================================================================ Ablauf
 func _physics_process(dt: float) -> void:
@@ -124,7 +124,7 @@ func _lauf(dt: float) -> bool:
 	if not letzte: if w < .30: _weg.remove_at(0)
 	if letzte and w < .34 or _weg_t > _max_t:
 		var zi: Vector3 = _weg.back(); var k := minf(dt * (.85 if _weg_t < _max_t else 1.6), Vector2(zi.x - z.global_position.x, zi.z - z.global_position.z).length()); var h := Vector3(zi.x - z.global_position.x, 0, zi.z - z.global_position.z); z.global_position += h.normalized() * k if h.length() > .001 else Vector3.ZERO
-		var gz := _ziel.basis.get_euler().y; var dg := wrapf(gz - z.gier, -PI, PI); z.gier = wrapf(z.gier + clampf(dg * 7.0, -4.2, 4.2) * dt, -PI, PI); z.tempo = 0.0; return h.length() < .02 and absf(dg) < .05
+		var gz := _ziel.basis.get_euler().y; var dg := wrapf(gz - z.gier, -PI, PI); z.gier = wrapf(z.gier + clampf(dg * 7.0, -4.2, 4.2) * dt, -PI, PI); z.tempo = 0.0; return absf(dg) < .05 and (h.length() < .02 or h.length() < .12 and _weg_t > _max_t * .7) or _weg_t > _max_t + 1.5          # drueckt ihn die Verkleidung ein paar Zentimeter weg, reicht der Arm trotzdem
 	if w > .01: var r := Vector2(d.x, d.z).normalized() * (clampf(w * 1.5, .55, 1.0) if letzte else 1.0); z.fern = {weg = r}
 	return false
 
@@ -134,7 +134,10 @@ func _tankt(dt: float, f: bool) -> void:
 	var darf := geld / (pr * 100.0) - liter if not kan else INF; fliesst = f and not _voll and not _geld_aus and _los_t > .15; _schub = move_toward(_schub, 1.0 if fliesst else 0.0, dt * (2.6 if fliesst else 9.0)); bild.fliesst = fliesst
 	if fliesst:
 		_pause = 0.0; var q := (Tank.liter(id) / FUELL_S if not kan else KANISTER_L / 7.0) * _schub * (1.0 if rest > .25 or kan else .55) * dt; var h := minf(q, minf(rest, darf)); liter += h; t.fuellen(z.b, h / Tank.liter(id)); if not kan: _druck_t += dt
-		if rest - h <= .0005: _voll = true; t.inhalt = 1.0 if not kan else t.inhalt; if kan: kanister.leer = true
+		if rest - h <= .0005:
+			_voll = true
+			if kan: kanister.leer = true
+			else: t.inhalt = 1.0
 		elif darf - h <= .00005: _geld_aus = true; Events.toast.emit("Mehr Geld hast du nicht", "%s Liter für %s. Das reicht für rund %d Minuten." % [_k(liter), _euro(), maxi(1, roundi(t.minuten()))], "info")
 		if _voll or _geld_aus: fliesst = false; bild.fliesst = false; if not kan: _spiele("tank_klack")
 	else: _pause += dt

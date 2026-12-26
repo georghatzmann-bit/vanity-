@@ -12,21 +12,21 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); out = a[1]; DirAccess.make_dir_recursive_absolute(out); var art := a[2] if a.size() > 2 else "alle"; var se := float(a[3]) if a.size() > 3 and a[3].is_valid_float() else 1.0
 	g = root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); g.settings.stufe_auto = false; load("res://scripts/core/input_setup.gd").setup(); g.in_menu = false; var w := Welt.new(); root.add_child(w); w.sys = {ground = Boden.new()}; w.add_child(w.sys.ground); g.world = w
-	L = load("res://scripts/world/landmarks.gd").new(); w.add_child(L); L._materialien(); for x in a: if x.begins_with("--aus="): L.quelle = x.trim_prefix("--aus=")
-	for m: Dictionary in L.TABELLE: if str(m.modell) == "3616": ResourceLoader.load_threaded_request(L.DIR + "3616.glb"); L._setzen(m)
-	if "leer" in a: _kahl()
-	L._stufe("hoch"); L._zeit(14.0); RenderingServer.global_shader_parameter_set("night", 0.0)
+	if "leer" in a: await _kahl()
+	else:
+		L = load("res://scripts/world/landmarks.gd").new(); w.add_child(L); L._materialien(); for x in a: if x.begins_with("--aus="): L.quelle = x.trim_prefix("--aus=")
+		for m: Dictionary in L.TABELLE: if str(m.modell) == "3616": ResourceLoader.load_threaded_request(L.DIR + "3616.glb"); L._setzen(m)
+		L._stufe("hoch"); L._zeit(14.0); RenderingServer.global_shader_parameter_set("night", 0.0)
+	RenderingServer.directional_shadow_atlas_set_size(2048, true); root.msaa_3d = Viewport.MSAA_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; root.use_taa = false
 	var so := DirectionalLight3D.new(); root.add_child(so); so.look_at_from_position(Vector3.ZERO, Vector3(-.75, -.55, .35)); so.light_energy = 1.5; so.shadow_enabled = true; so.directional_shadow_max_distance = 25.0
-	var we := WorldEnvironment.new(); var e := Environment.new(); var sk := Sky.new(); var pm := ProceduralSkyMaterial.new(); pm.sky_top_color = Color(.35, .52, .78); pm.sky_horizon_color = Color(.80, .85, .9); pm.ground_horizon_color = Color(.62, .66, .66); pm.ground_bottom_color = Color(.42, .42, .40); sk.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sk; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.45; e.ambient_light_energy = 1.3; we.environment = e; root.add_child(we)
+	var we := WorldEnvironment.new(); var e := Environment.new(); var sk := Sky.new(); var pm := ProceduralSkyMaterial.new(); pm.sky_top_color = Color(.35, .52, .78); pm.sky_horizon_color = Color(.80, .85, .9); pm.ground_horizon_color = Color(.62, .66, .66); pm.ground_bottom_color = Color(.42, .42, .40); sk.sky_material = pm; sk.radiance_size = Sky.RADIANCE_SIZE_64; e.background_mode = Environment.BG_SKY; e.sky = sk; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.45; e.ambient_light_energy = 1.3; we.environment = e; root.add_child(we)
 	cam = Camera3D.new(); cam.near = .05; root.add_child(cam); cam.make_current(); g.camera = cam
 	for id in a[0].split(","): await fahre(id, art, se)
 	quit()
 ## Nur Boden, Inselkante und graue Saeulen statt des Hauses: zum Pruefen der Bewegung, viel schneller
 func _kahl() -> void:
-	for n: Node in L.find_children("*", "MeshInstance3D", true, false): if not (str(n.name).begins_with("pistole") or n.get_parent().name == &"zapfsaeulen"): n.queue_free()
-	for n: Node in L.find_children("*", "ReflectionProbe", true, false): n.queue_free()
-	for n: Node in L.find_children("*", "Light3D", true, false): n.queue_free()
-	var kiste := func(x: Transform3D, m: Vector3, c: Color) -> void: var q := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = m; q.mesh = b; var ma := StandardMaterial3D.new(); ma.albedo_color = c; ma.roughness = .9; q.material_override = ma; root.add_child(q); q.global_transform = x
+	var zs: Node3D = load("res://scripts/world/zapfsaeule.gd").new(); root.add_child(zs); await process_frame
+	var kiste := func(x: Transform3D, m: Vector3, c: Color) -> void: var q := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = m; q.mesh = b; var ma := StandardMaterial3D.new(); ma.albedo_color = c; ma.roughness = .9; q.material_override = ma; root.add_child(q); q.global_transform = x; var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = m; cs.shape = bx; sb.add_child(cs); root.add_child(sb); sb.global_transform = x
 	var s: RefCounted = get_first_node_in_group("zapfsaeulen").stelle(8); var o: Transform3D = s.x; kiste.call(Transform3D(o.basis, Vector3(o.origin.x, 57.0 + .067 - .5, o.origin.z)), Vector3(40, 1, 40), Color(.34, .34, .33)); kiste.call(o.translated_local(Vector3(0, -.09, 0)), Vector3(5.2, .18, 1.8), Color(.62, .61, .58)); kiste.call(o.translated_local(Vector3(0, 1.0, 0)), Vector3(1.2, 2.0, .56), Color(.86, .87, .88)); kiste.call(o.translated_local(Vector3(.46, 1.07, .32)), Vector3(.12, .22, .08), Color(.12, .12, .13))
 func fahre(id: String, art: String, se: float) -> void:
 	if f: f.queue_free(); bike.queue_free(); await process_frame; await process_frame

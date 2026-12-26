@@ -23,7 +23,8 @@ class Ctx:
         P=[];K=[];C=[]
         for k,g,c in s.n['reg']:
             for p in bg.geoms(g):
-                if p.geom_type=='Polygon' and p.area>.3:P.append(p);K.append(k);C.append(c)
+                # Fahrbahn: auch kleinste Stuecke, sonst laeuft der Randstein um die Luecke herum (spitze Zacken)
+                if p.geom_type=='Polygon' and p.area>(.004 if c else .3):P.append(p);K.append(k);C.append(c)
         s.P,s.K,s.C=P,np.array(K),np.array(C);s.PT=shapely.STRtree(P)
         s.low=s.n['low'];s.lowt=cKDTree(s.low[:,:2])
         ch=s.n['ch'];s.ch=ch
@@ -119,7 +120,7 @@ def tile(c,col,row):
     for i in pi:
         q=c.P[i].intersection(bx)
         for p in c.bg.geoms(q):
-            if p.geom_type=='Polygon' and p.area>.02:pr.append((p,int(c.K[i]),bool(c.C[i])))
+            if p.geom_type=='Polygon' and p.area>(.002 if c.C[i] else .02):pr.append((p,int(c.K[i]),bool(c.C[i])))
     lines=[];
     for p,k,cr in pr:lines+=[r for r in [p.exterior,*p.interiors]]
     R=unary_union([p for p,_,_ in pr]) if pr else Polygon()

@@ -7,10 +7,10 @@ func t_kratz() -> void:
 	if id == "s51": for x: String in TEILE: c.parts[game.part(x).slot] = x
 	game.settings.assist = .6; b.setup(c); b.assist = .6; b.motor.auto = true
 	var ne := deg_to_rad(float(args.get("neig", "0"))); if ne != 0.0: _box(Vector3(30, 1, 600), Vector3(200, 20.0 - 0.5, 0), Vector3(ne, 0, 0))
-	if args.has("kante"): var kh := float(args.kante); var kz := 3000.0 - float(args.get("bei", "24")); _box(Vector3(30, 1, 400), Vector3(0, kh - 0.5, kz - 200.0))
+	if args.has("kante"): var kh := float(args.kante); var kz := 3000.0 - float(args.get("bei", "24")); _box(Vector3(30, 1, 400), Vector3(0, kh - 0.5, kz - 200.0) if kh > 0.0 else Vector3(0, -kh - 0.5, kz + 200.0))      # negativ = Bordstein hinunter: der Start liegt auf dem Gehweg
 	for i in 30: await process_frame
 	var o := {vy = 0.0, hoch = 0.0, luft = 0, tief = 0.0, unten = 999.0, wechsel = 0}; var wv := 0
-	await place(200.0 if ne != 0.0 else 0.0, 250.0 if ne != 0.0 else 3000.0, 0.0, 20.0 - 250.0 * tan(ne) + .1 if ne != 0.0 else 0.0); launch(float(args.get("v", "16")) / 3.6); var n := 0; var y0 := 0.0
+	await place(200.0 if ne != 0.0 else 0.0, 250.0 if ne != 0.0 else 3000.0, 0.0, 20.0 - 250.0 * tan(ne) + .1 if ne != 0.0 else maxf(-float(args.get("kante", "0")), 0.0)); launch(float(args.get("v", "16")) / 3.6); var n := 0; var y0 := 0.0
 	var ab := float(args.get("ab", "90")); var m := int(args.get("n", "70"))
 	while n < m:
 		await physics_frame; var t: float = Engine.get_physics_frames() / 60.0; if y0 == 0.0: y0 = t

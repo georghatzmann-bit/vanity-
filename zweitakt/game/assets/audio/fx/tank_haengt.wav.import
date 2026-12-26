@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://c7gcjo31m1n32"
+path="res://.godot/imported/tank_haengt.wav-31d8404fb1c3139b79006333b4d8e009.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_haengt.wav"
+dest_files=["res://.godot/imported/tank_haengt.wav-31d8404fb1c3139b79006333b4d8e009.sample"]
 
 [params]
 

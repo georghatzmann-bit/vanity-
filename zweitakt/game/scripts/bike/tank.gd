@@ -9,14 +9,15 @@ extends RefCounted
 const DATEI := "res://data/sprit.json"
 const MISCH := 2700.0                       ## s, voller Tank bei gemischter Fahrt (45 min)
 const RESERVE := 0.15
-const F_LEER := 0.10                         ## Leerlauf. fluss() = 1 ist gemischte Fahrt
-const F_DREH := 0.30
-const F_GAS := 1.18
+const F_SOCKEL := 0.58                       ## fluss() = 1 ist gemischte Fahrt. Echte Form nach Drehzahl und Gas auf einem Sockel: ohne ihn hielte ein Tank gemuetlich 100 Minuten und bei Vollgas 35 (gemessen), verlangt sind 60 und 30
+const F_DREH := 0.24
+const F_GAS := 0.91
+const F_STAND := 0.40                        ## Leerlauf im Stehen, gegen den Sockel
 const MEHR := 0.35                           ## getunt: (PS / PS Serie) hoch das ...
 const MEHR_MAX := 1.40
 static var _d := {}; static var _ps := {}
-var id := ""; var inhalt := 1.0; var reserve := false; var leer := false; var eigen := false; var mehr := 1.0
-var stottert := 0.0                          ## s, so lange fehlt noch Benzin (Reserve: bis der Hahn umgelegt ist)
+var id := ""; var inhalt := 1.0; var reserve := false; var leer := false; var eigen := false; var mehr := 1.0; var _lauf := 1.0          ## _lauf: Abgleich je Moped (sprit.json "lauf"), Riemen und 125er drehen anders
+var _ein := {}; var stottert := 0.0                          ## s, so lange fehlt noch Benzin (Reserve: bis der Hahn umgelegt ist)
 var _greift := 0.0; var _merk := 0.0; var _alt := -1.0; var _geht_aus := 0.0; var _spuckt := false; var _warn := false; var _neu := true; var _offen: Array = []          ## Meldung, die wartet, bis der Schaden ausgeredet hat
 
 static func daten() -> Dictionary:
@@ -42,10 +43,10 @@ static func stand(i: String) -> float:
 static func aus() -> bool: var g := _spiel(); return g != null and g.regel("tanken") == false
 
 func setup(b: Node) -> void:
-	var neu := str(b.cfg.get("bike", "s51")); if eigen and neu == id: _schreib()
+	var neu := str(b.cfg.get("bike", "s51")); if eigen and neu == id and is_same(_ein, eintrag(id)): _schreib()          # sonst schriebe ein neues Spiel den alten Tank fort
 	id = neu; eigen = not bool(b.cfg.get("leihe", false)) and not b.remote and not eintrag(id).is_empty()
-	var e := eintrag(id) if eigen else {}; inhalt = clampf(float(e.get("tank", 1.0)), 0.0, 1.0); reserve = bool(e.get("reserve", false)) and inhalt <= RESERVE
-	leer = inhalt <= 0.0; stottert = 0.0; _greift = 0.0; _geht_aus = 0.0; _alt = inhalt; _warn = reserve; _neu = true
+	_ein = eintrag(id); var e := _ein if eigen else {}; inhalt = clampf(float(e.get("tank", 1.0)), 0.0, 1.0); reserve = bool(e.get("reserve", false)) and inhalt <= RESERVE
+	leer = inhalt <= 0.0; stottert = 0.0; _greift = 0.0; _geht_aus = 0.0; _alt = inhalt; _warn = reserve; _neu = true; _lauf = float(_m(id).get("lauf", 1.0))
 	mehr = clampf(pow(maxf(float(b.motor.ps_peak), 0.1) / _serie(id), MEHR), 1.0, MEHR_MAX); _zeigen(b)
 static func _serie(i: String) -> float:
 	if not _ps.has(i):
@@ -56,7 +57,8 @@ func _zeigen(b: Node) -> void: b.st.tank = inhalt; b.st.reserve = reserve
 func _schreib() -> void: var e := eintrag(id); if eigen and not e.is_empty(): e.tank = snappedf(inhalt, 0.00001); e.reserve = reserve; _alt = float(e.tank)
 
 ## Verbrauch gegen die gemischte Fahrt: 1 = genau die
-static func fluss(gas: float, dreh: float) -> float: return F_LEER + clampf(dreh, 0.0, 1.1) * (F_DREH + F_GAS * clampf(gas, 0.0, 1.0))
+static func fluss(gas: float, dreh: float) -> float:
+	var g := clampf(gas, 0.0, 1.0); return F_SOCKEL * (F_STAND if g < 0.03 and dreh < 0.32 else 1.0) + clampf(dreh, 0.0, 1.1) * (F_DREH + F_GAS * g)
 ## Fahrzeit bis leer bei gemischter Fahrt
 func minuten() -> float: return inhalt * MISCH / 60.0 / mehr
 static func minuten_von(i: String) -> float: var s := stand(i); return 999.0 if s < 0.0 or aus() else s * MISCH / 60.0
@@ -75,7 +77,7 @@ func takt(b: Node, dt: float) -> void:
 		if not eigen: inhalt = 1.0
 		reserve = reserve and inhalt <= RESERVE; _zeigen(b); return
 	if _neu: _neu = false; leer = inhalt <= 0.0
-	if b.st.engine_on and not m.aus and b.input_enabled or not b.drive.is_empty() and b.st.engine_on: inhalt = maxf(inhalt - fluss(m.throttle, m.rpm() / maxf(float(b.p.n_max), 1.0)) * mehr * dt / MISCH, 0.0)
+	if b.st.engine_on and not m.aus and b.input_enabled or not b.drive.is_empty() and b.st.engine_on: inhalt = maxf(inhalt - _lauf * fluss(m.throttle, m.rpm() / maxf(float(b.p.n_max), 1.0)) * mehr * dt / MISCH, 0.0)
 	if inhalt <= 0.0 and not leer: _versiegt(b, dt)
 	elif inhalt <= RESERVE and not reserve and (stottert > 0.0 or not is_instance_valid(b.verschleiss) or not b.verschleiss.redet()): _auf_reserve(b, dt)
 	if leer: m.tot = true; b._liegt = true

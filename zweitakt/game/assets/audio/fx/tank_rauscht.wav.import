@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://c8pfuomswnni"
+path="res://.godot/imported/tank_rauscht.wav-e39ffd8134a28fe0822c76ebdddeee60.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_rauscht.wav"
+dest_files=["res://.godot/imported/tank_rauscht.wav-e39ffd8134a28fe0822c76ebdddeee60.sample"]
 
 [params]
 

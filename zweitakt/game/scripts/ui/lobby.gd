@@ -185,7 +185,7 @@ func _fokus_da(z: Node, wer: String) -> void:
 # ------------------------------------------------------------------ Mehr: Seltenes
 func _b_mehr() -> void:
 	if fr:
-		var u := B.schalter("Unsichtbar", "", bool(fr.unsichtbar), func(x: Variant) -> void: fr.setze_unsichtbar(bool(x))); u.still = true; u.custom_minimum_size.x = 580; u.size_flags_horizontal = SIZE_SHRINK_BEGIN; _oben.add_child(u); _start = u; _oben.add_child(_satz_label("Deine Freunde sehen dann nicht, dass du fährst.", "satz_leise", null, 580)); _oben.add_child(B.luft(24))
+		var u := B.schalter("Unsichtbar", "", bool(fr.unsichtbar), func(x: Variant) -> void: fr.setze_unsichtbar(bool(x))); u.still = true; u.bund = true; u.custom_minimum_size.x = 580; u.size_flags_horizontal = SIZE_SHRINK_BEGIN; _oben.add_child(u); _start = u; _oben.add_child(_satz_label("Deine Freunde sehen dann nicht, dass du fährst.", "satz_leise", null, 580)); _oben.add_child(B.luft(24))
 	_oben.add_child(Stil.label("Langer Code oder Adresse", "satz")); _oben.add_child(B.luft(6)); var e := _eingabe("z. B. 192.168.178.20", 40, "Langer Code oder Adresse"); e.custom_minimum_size.x = 440; e.size_flags_horizontal = SIZE_SHRINK_BEGIN; _oben.add_child(e); var w := _satz_label("Nur für den Notfall, etwa mit Radmin VPN.", "satz_leise", null, 520); w.custom_minimum_size.y = 40; w.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _oben.add_child(w); var k := _zeile("Beitreten", func() -> void: _join(e.text), 40); k.disabled = true; k.focus_mode = FOCUS_NONE
 	e.text_changed.connect(func(t: String) -> void: var q: Dictionary = Code.lies(t); k.disabled = not q.ok or net == null; k.focus_mode = FOCUS_NONE if k.disabled else FOCUS_ALL; k.queue_redraw(); w.text = "Passt." if q.ok else ("Nur für den Notfall, etwa mit Radmin VPN." if t.length() < 5 else str(q.grund))); e.text_submitted.connect(func(t: String) -> void: if not k.disabled: _join(t))
 	_oben.add_child(B.luft(22)); var l: Array = fr.liste() if fr else []; var v := _rolle(_oben, 520); v.add_theme_constant_override("separation", 0); if l.size(): v.add_child(Stil.label("Freund löschen", "satz_leise"))
@@ -281,7 +281,7 @@ func _b_regeln() -> void:
 	if darf: _stunts = B.Knopf.new("Nur Stunts", "normal"); _stunts.size_flags_horizontal = SIZE_SHRINK_BEGIN; _stunts.pressed.connect(_vorlage.bind("stunts")); m.add_child(_stunts); m.add_child(B.luft(8))
 	for f: Array in Regeln.FELDER:
 		var k: String = f[0]; var z := B.auswahl(f[1], "", r.get(k), f[2], func(v: Variant) -> void: _setze(k, v)); if not darf: z.gesperrt = _satz(k, r.get(k))
-		z.bund = true; m.add_child(z); _zeilen[k] = z
+		z.bund = true; z.feld_max = 300.0; m.add_child(z); _zeilen[k] = z
 	if darf:
 		m.add_child(B.auswahl("Wie viele Leute", "", int(ru.max), range(2, Regeln.MAX + 1).map(func(i: int) -> Array: return [i, "%d Leute" % i]), func(x: Variant) -> void: _runde_setze("max", int(x)))); m.add_child(B.schalter("Nur mit Code", "Die Runde steht dann in keiner Liste, auch nicht bei deinen Freunden.", bool(ru.privat), func(x: Variant) -> void: _runde_setze("privat", bool(x))))
 		m.add_child(B.luft(10)); m.add_child(Stil.label("Name der Runde", "satz_leise")); _rname = _eingabe("Runde von %s" % str(Game.settings.get("name", "Fahrer")), 24, "Name der Runde"); _rname.text = str(ru.name); m.add_child(_rname)
@@ -336,10 +336,11 @@ func _zeige_leute() -> void:
 	var fok := _fokus_wer(_leute); B.leeren(_leute); (_leute.get_meta("zahl") as Label).text = "%d von %d" % [net.players.size(), int(_runde().max)]
 	for nr: int in net.players:
 		var q: Dictionary = net.players[nr]; var bike := str(q.cfg.get("bike", "")); var weg_: bool = q.get("fehlt", false); var r := B.reihe(18); r.custom_minimum_size.y = 78; var bi := TextureRect.new(); bi.custom_minimum_size = Vector2(122, 76); bi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bi.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; bi.mouse_filter = MOUSE_FILTER_IGNORE; if ResourceLoader.exists(MOPED % bike): bi.texture = load(MOPED % bike)
-		bi.modulate = Color(.4, .4, .4) if weg_ else Color.WHITE; r.add_child(bi); r.add_child(Farbe.new(q.farbe)); var tv := B.spalte(-4); tv.size_flags_horizontal = SIZE_EXPAND_FILL; tv.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(tv); var t := Stil.label(q.name, "liste"); t.add_theme_font_size_override("font_size", 32); t.clip_text = true; t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; tv.add_child(t)
+		bi.modulate = Color(.4, .4, .4) if weg_ else Color.WHITE; r.add_child(bi); r.add_child(Farbe.new(q.farbe)); var tv := B.spalte(-4); tv.size_flags_horizontal = SIZE_EXPAND_FILL; tv.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(tv); var t := Stil.label(q.name, "liste"); t.add_theme_font_size_override("font_size", Z.passend(q.name, Stil.liste(), 32, 296.0, 22)); t.clip_text = true; t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; tv.add_child(t)
 		var w: Array = ["gleich wieder da"] if weg_ else [str(Game.catalog.get("bikes", {}).get(bike, {}).get("name", ""))]; if q.ich: w.append("das bist du")
 		if q.gastgeber: w.append("hat aufgemacht")
 		if fr and not q.ich and str(fr.lage(nr)) == "freund": w.append("Freund")
+		if fr and not q.ich and str(fr.lage(nr)) == "fragt": w = ["will dein Freund sein"]
 		var mo := Stil.label(", ".join(w), "satz_leise"); mo.clip_text = true; tv.add_child(mo); if fr and not q.ich: _freund_knoepfe(r, nr, q)
 		if not q.ich: var le := L.Leitung.new(_guete(nr)); r.add_child(le)
 		if net.gastgeber and not q.ich and net.has_method("wirf_raus"): var x := B.Knopf.new("Raus", "leise"); x.size_flags_vertical = SIZE_SHRINK_CENTER; x.set_meta("wer", "raus%d" % nr); x.accessibility_name = "%s herausnehmen" % q.name; x.pressed.connect(func() -> void: ui.frage("%s herausnehmen?" % q.name, "Er oder sie fährt danach allein weiter.", [["Herausnehmen", "gefahr", func() -> void: net.wirf_raus(nr)], ["Dabei lassen", "normal", Callable()]])); r.add_child(x)
@@ -350,7 +351,7 @@ func _freund_knoepfe(r: Control, nr: int, q: Dictionary) -> void:
 	match str(fr.lage(nr)):
 		"gefragt": r.add_child(_mittig(Stil.label("wartet auf Ja", "satz_leise")))
 		"fragt":
-			r.add_child(_mittig(Stil.label("Freund?", "satz"))); var j := B.Knopf.new("Ja", "haupt"); j.size_flags_vertical = SIZE_SHRINK_CENTER; j.set_meta("wer", "ja%d" % nr); j.accessibility_name = "%s als Freund annehmen" % q.name; j.pressed.connect(func() -> void: fr.will(nr)); r.add_child(j); var n := B.Knopf.new("Nein", "leise"); n.size_flags_vertical = SIZE_SHRINK_CENTER; n.set_meta("wer", "nein%d" % nr); n.pressed.connect(func() -> void: fr.nein(nr)); r.add_child(n)
+			var j := B.Knopf.new("Ja", "haupt"); j.size_flags_vertical = SIZE_SHRINK_CENTER; j.set_meta("wer", "ja%d" % nr); j.accessibility_name = "%s als Freund annehmen" % q.name; j.pressed.connect(func() -> void: fr.will(nr)); r.add_child(j); var n := B.Knopf.new("Nein", "leise"); n.size_flags_vertical = SIZE_SHRINK_CENTER; n.set_meta("wer", "nein%d" % nr); n.pressed.connect(func() -> void: fr.nein(nr)); r.add_child(n)
 		"": var w := B.Knopf.new("Freund werden", "normal"); w.size_flags_vertical = SIZE_SHRINK_CENTER; w.set_meta("wer", "ja%d" % nr); w.accessibility_name = "Mit %s Freund werden" % q.name; w.pressed.connect(func() -> void: fr.will(nr); _sage("%s bekommt jetzt die Frage. Bei Ja steht %s immer in deiner Liste." % [q.name, q.name], Stil.TEXT)); r.add_child(w)
 
 # ------------------------------------------------------------------ Verbunden: Rennen und Spiele
@@ -367,7 +368,7 @@ func _kurs_zeile(c: Control) -> void:
 	var z: Control = c.get_node_or_null("Kurs")
 	if z == null:
 		var o := []; for id: String in Kurse.ids(): o.append([id, str(Kurse.info(id).name)])
-		z = B.auswahl("Strecke", "", _kurs, o, func(x: String) -> void: _kurs = x; _kurs_zeile(c)); z.name = "Kurs"; c.add_child(z); c.move_child(z, c.get_node("Text").get_index())
+		z = B.auswahl("Strecke", "", _kurs, o, func(x: String) -> void: _kurs = x; _kurs_zeile(c)); z.name = "Kurs"; z.bund = true; c.add_child(z); c.move_child(z, c.get_node("Text").get_index())
 	z.visible = _modus == "rennen"; var wt: Label = c.get_node_or_null("Text"); if wt: wt.text = str(Kurse.info(_kurs).text) if _modus == "rennen" else ""
 func _starte() -> void:
 	if _modus == "frei": net.beende_modus(); ui.schliesse_alle(); return

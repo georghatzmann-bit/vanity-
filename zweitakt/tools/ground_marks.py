@@ -186,6 +186,7 @@ def build(c):
         for a_,b_,c_,d_ in q['striche']:m.band([[a_,b_],[c_,d_]],.12,'B',.4)
     # ---- einzeln belegte Markierungen (Strassenfotos)
     for x,z,dx,dz in gn.BELEGT['marken']['zahl30']:m.stamp([x,z],[dx,dz],4.6,1.9,4,'A',.35)
+    for q_,w_,st_,lu_ in gn.BELEGT['marken']['linie']:m.band(q_,w_,'B',.35,(st_,lu_) if st_ else None)
     for a_,b_,w_ in gn.BELEGT['marken']['furt']:
         a_,b_=np.array(a_,float),np.array(b_,float);r_=(b_-a_)/np.hypot(*(b_-a_));r_=np.array([-r_[1],r_[0]])*w_/2
         for sd in(1,-1):m.band([a_+r_*sd,b_+r_*sd],.25,'B',.3,(.5,.35))

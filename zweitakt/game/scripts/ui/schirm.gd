@@ -49,11 +49,19 @@ func spaltenbild(titel := "", breit := 640.0, grund := false) -> VBoxContainer:
 	_sp_links = B.spalte(0); _sp_links.custom_minimum_size.x = breit - RAND - 8; r.add_child(_sp_links); if titel != "": _sp_links.add_child(Stil.label(titel, "titel")); _sp_links.add_child(B.luft(22))
 	sp_zeilen = B.spalte(0); _sp_links.add_child(sp_zeilen); _sp_links.add_child(B.fuell()); sp_unten = B.spalte(4); _sp_links.add_child(sp_unten)
 	var v := B.spalte(16); v.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(v); sp_rechts = B.spalte(16); sp_rechts.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(sp_rechts); inhalt = sp_rechts
-	_fuss = B.reihe(32); _fuss.alignment = BoxContainer.ALIGNMENT_END; _fuss.custom_minimum_size.y = 34; v.add_child(_fuss); _fuss_bild = not grund; fuss_neu(); resized.connect(_passe); _passe.call_deferred(); return sp_zeilen
+	_fuss = B.reihe(32); _fuss.alignment = BoxContainer.ALIGNMENT_END; _fuss.custom_minimum_size.y = 34; v.add_child(_fuss); _fuss_bild = not grund; fuss_neu(); fussplatz(); resized.connect(_passe); _passe.call_deferred(); return sp_zeilen
+## Meldungen im Menue stehen unten im Streifen der Tasten, rechts neben der Spalte. Solange eine da ist, sind die Tasten weg: so verdeckt sie nie etwas
+class Fussplatz extends Control:
+	var s: Control                                                             ## der Bildschirm (schirm.gd)
+	func _process(_dt: float) -> void:
+		var x: float = s.spalte.breit if s.spalte else 0.0; position = Vector2(x, s.size.y - 90.0); size = Vector2(s.size.x - x - 24.0, 90.0)
+		var m: Node = s.ui.get("meldungen") if s.ui else null; var da: bool = m != null and s.ui.oberster() == s and m._liste.get_child_count() > 0
+		if s._fuss: for c: Node in s._fuss.get_children(): (c as Control).visible = not da
+func fussplatz() -> void: var f := Fussplatz.new(); f.s = self; f.mouse_filter = MOUSE_FILTER_IGNORE; add_child(f); kopf_frei = f
 ## Eine Zeile in der Spalte. Der helle Balken endet genau an der schraegen Kante
 func punkt(t: String, tu: Callable, g := 42) -> B.MenueZeile: var m := B.MenueZeile.new(t, "", g); m.spalte = spalte; m.size_flags_horizontal = SIZE_SHRINK_BEGIN; m.pressed.connect(tu); sp_zeilen.add_child(m); return m
 func _passe_spalte() -> void:
-	var eng := size.y < 950.0; aussen.add_theme_constant_override("margin_left", RAND); aussen.add_theme_constant_override("margin_top", 34 if eng else 48); aussen.add_theme_constant_override("margin_bottom", 28 if eng else 40)
+	var eng := size.y < 950.0; aussen.add_theme_constant_override("margin_left", RAND); aussen.add_theme_constant_override("margin_top", 34 if eng else 48); aussen.add_theme_constant_override("margin_bottom", 36 if eng else 40)
 	aussen.add_theme_constant_override("margin_right", maxi(RAND, int(size.x - spalte.breit - 48.0 - sp_breit)))
 func _passe() -> void:
 	if spalte: _passe_spalte(); return

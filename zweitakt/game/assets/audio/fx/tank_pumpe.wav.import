@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://kt3doehwhhoy"
+path="res://.godot/imported/tank_pumpe.wav-1b69c03a6a54c99303029fb2b4912982.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_pumpe.wav"
+dest_files=["res://.godot/imported/tank_pumpe.wav-1b69c03a6a54c99303029fb2b4912982.sample"]
 
 [params]
 

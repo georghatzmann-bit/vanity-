@@ -122,13 +122,14 @@ func _werte() -> void:
 	print("== Einstellungen durchschalten"); var u: Node = b.ui
 	for i in [0, 1, 3, 4, 5]:
 		var s: Control = u.oeffne("einstellungen", {reiter = i}); s.mehr(true); await b.bilder(2); var z: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("typ") != null)
-		for c: Control in z:
-			if not is_instance_valid(c) or not c.is_inside_tree(): continue
-			c.grab_focus(); var vor: Variant = c.wert; var t: String = c.titel; await taste(KEY_RIGHT)
-			# 0.2.2: Manche Zeilen (Grafik, Voreinstellung) bauen die Seite danach neu auf. Dann zaehlt die neue Zeile mit demselben Namen
-			if not is_instance_valid(c): var n: Array = s._liste.get_children().filter(func(x: Node) -> bool: return x.get("titel") == t); ok("Zeile nach dem Umbau wieder da: %s" % t, n.size() == 1 and n[0].wert != vor, str(vor)); continue
-			if c.wert == vor: await taste(KEY_LEFT)
-			ok("Zeile reagiert: %s" % t, not is_instance_valid(c) or c.wert != vor or c.typ == "aktion", str(vor))
+		# 0.2.2: Manche Zeilen (Grafik, Voreinstellung) bauen die Seite danach neu auf. Darum jedes Mal neu nach dem Namen suchen; so kommen auch die Zeilen danach dran
+		var such := func(t: String) -> Control: var l: Array = s._liste.get_children().filter(func(x: Node) -> bool: return not x.is_queued_for_deletion() and x.get("typ") != null and x.get("titel") == t); return l[0] if l.size() == 1 else null
+		for t: String in z.map(func(q: Node) -> String: return q.titel):
+			var c: Control = such.call(t); if c == null or not c.is_visible_in_tree() or c.disabled or c.gesperrt != "": continue
+			c.grab_focus(); var vor: Variant = c.wert; var typ: String = c.typ; await taste(KEY_RIGHT); c = such.call(t)
+			if typ == "aktion": s.mehr(true); await b.bilder(2); continue          # "Weniger" klappt die Seite zu: wieder auf, damit die Zeilen danach drankommen
+			if c and c.wert == vor: await taste(KEY_LEFT); c = such.call(t)
+			ok("Zeile reagiert: %s" % t, c != null and c.wert != vor, str(vor))
 		u.schliesse_alle(); await b.warte(.3)
 	b.g.settings = b.g.default_settings(); u.Einst.ergaenzen(); u.Einst.anwenden(self, false)
 func _reise() -> void:

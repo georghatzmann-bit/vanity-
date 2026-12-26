@@ -250,11 +250,15 @@ def scheune():
     o=(-39.27,30.8,803.35);b=Bau(o);r=random.Random(12);W=lambda x,z:np.array([x-o[0],-(z-o[2])]);PU=srgb('#ece6d8');RO=srgb('#a8705f');HO=srgb('#6b4a30')
     SW,SO,NO,NW=W(-64.57,812.85),W(-30.05,810.2),W(-31.4,795.4),W(-65.85,797.75);ZT=10.7;ZF=19.55;lw=lambda u,z,w=1.,h=1.35:dict(u=u,z=z,w=w,h=h,art='barock',cs=RO,nz=3)
     tor=lambda u,g_:dict(u=u,z=g_,w=3.3,h=3.9,form='k',st=.28)
-    LS=float(np.hypot(*(SO-SW)));gz=lambda p:float(hoehe(p[0]+o[0],-p[1]+o[2]))-o[1]
+    # Platzseite nach dem Foto vom Schlosshof (heutiger Zustand): links ein Doppelfenster mit gruengrauen Laeden, drei hohe Rundbogen mit Glas und aufgeklappten Holztoren,
+    # oben eine Reihe kleiner Luken mit Holzklappe, sonst glatte weisse Wand. Keine grossen Sprossenfenster
+    LS=float(np.hypot(*(SO-SW)));gz=lambda p:float(hoehe(p[0]+o[0],-p[1]+o[2]))-o[1];LAD=srgb('#8f9a84');DU=srgb('#4d3626')
+    luke=lambda u,z,w=.62,h=.78:dict(u=u,z=z,w=w,h=h,luke=1)
     Fs=[];tore=[]
-    for u in(5.,15.5,26.):
-        g_=gz(SW+unit(SO-SW)*u)-.03;f=tor(u,g_);Fs.append(f);tore.append(f)
-    Fs+=[lw(u,z) for z in(7.3,) for u in np.linspace(2.2,LS-2.2,11)]+[lw(u,3.7,1.,1.4) for u in(1.6,8.8,11.6,19.,22.4,29.6,32.6)]
+    for u in(8.7,15.4,24.0):
+        g_=gz(SW+unit(SO-SW)*u)-.03;f=dict(tor(u,g_),h=4.35);Fs.append(f);tore.append(f)
+    Lu=[luke(u,7.75) for u in np.arange(7.2,LS-1.2,2.95)]+[luke(u,gz(SW+unit(SO-SW)*u)+1.75,.55,.85) for u in(12.1,19.7,28.6)]
+    Fs+=Lu+[dict(u=u,z=4.15,w=.98,h=1.5,art='barock',cs=RO,nz=3,band=.10) for u in(3.05,4.2)]
     Fn=[lw(u,z) for z in(3.9,7.3) for u in np.linspace(2.4,LS-2.4,9)]
     fassade(b,SW,SO,-1.8,ZT,'putz',Fs,r,PU,.3,'putz',PU);fassade(b,NO,NW,-1.8,ZT,'putz',Fn,r,PU,.3)
     zk=16.9;WO=float(np.hypot(*(NO-SO)));s=(ZF-ZT)/(WO/2);yk=(zk-ZT)/s;gi=[(WO-yk,zk),(yk,zk)]
@@ -262,27 +266,29 @@ def scheune():
     fassade(b,SO,NO,-1.8,ZT,'putz',Fg,r,PU,.3,giebel=gi);W2=float(np.hypot(*(SW-NW)));fassade(b,NW,SW,-1.8,ZT,'putz',[dict(f) for f in Fg],r,PU,.3,giebel=[(W2-yk,zk),(yk,zk)])
     with b.at(frame((*SW,0),(*(SO-SW),0))):
         for f in tore:
-            rahmen(b,ring(f),.32,-.07,.14,'sandstein',RO,False);R_=ring(f);P=Polygon(R_);z=f['z'];n=14
-            if f is tore[1]:                                             # Mitteltor verglast (Buecherei)
-                scheibe(b,R_,.22,r);
-                for i in range(1,5):x=f['u']-1.65+i*.66;b.box(x-.03,x+.03,.12,.22,z,z+f['h']-.35 if i in(1,4) else z+f['h']-.05,'lack',ANT)
-                b.box(f['u']-1.65,f['u']+1.65,.12,.22,z+2.25,z+2.32,'lack',ANT)
-            else:
+            rahmen(b,ring(f),.20,-.03,.14,'sandstein',RO,False);R_=ring(f);z=f['z'];scheibe(b,R_,.22,r);u=f['u'];k=z+2.35
+            for x in(-1.62,-.58,.58,1.62):b.box(u+x-.035,u+x+.035,.12,.23,z,z+(f['h']-.42 if abs(x)>1. else f['h']-.06),'lack',ANT)
+            b.box(u-1.65,u+1.65,.12,.23,k,k+.07,'lack',ANT);b.box(u-1.65,u+1.65,.12,.23,z,z+.10,'lack',ANT)
+            for x in(-.10,.10):b.box(u+x-.012,u+x+.012,.08,.12,z+.9,z+1.35,'metall',srgb('#c9ccce'))
+            for s_ in(-1,1):                                                   # Torfluegel, offen an die Wand geklappt, oben der Bogen
+                X=lambda t:u+s_*(1.86+t);n=6
                 for i in range(n):
-                    a=f['u']-1.65+3.3*i/n;q=P.intersection(sbox(a+.005,z,a+3.3/n-.005,z+9));k=r.uniform(.8,1.15)
-                    for g_ in geoms(q):
-                        with b.at(T(0,.18,0)):b.platte(g_,.05,'holz_alt',[v*k for v in HO],rueck=False)
-                for s_ in(-1,1):
-                    for zz in(z+.6,z+2.3):b.box(f['u']+s_*1.6,f['u']+s_*.2,.155,.18,zz-.05,zz+.05,'lack_matt',EI,bev=.006)
-            tafel(b,'l_buecherei',f['u']-1.6,f['u']+1.6,z+4.35,z+4.87,-.05) if f is tore[1] else None
+                    a_,e_=1.62*i/n+.006,1.62*(i+1)/n-.006;h1=f['h']-.92*((a_+e_)/2/1.62)**2-.05;q=r.uniform(.78,1.15);x0,x1=sorted((X(a_),X(e_)));b.box(x0,x1,-.12,-.05,z+.06,z+h1,'holz_alt',[v*q for v in DU],bev=.008)
+                for zz in(z+.55,z+3.0):x0,x1=sorted((X(.03),X(1.58)));b.box(x0,x1,-.05,.0,zz-.07,zz+.07,'holz_alt',[v*.8 for v in DU]);b.box(x0,x1,-.135,-.118,zz-.03,zz+.03,'lack_matt',EI)
+            if f is tore[1]:tafel(b,'l_buecherei',u-1.0,u+1.0,k+.28,k+.60,.10)
+        for f in Lu:                                                         # Luken: Sandsteinrahmen, dunkle Scheibe, Holzklappe steht nach rechts offen
+            rahmen(b,ring(f),.10,-.02,.12,'sandstein',RO);scheibe(b,ring(f),.16,r);u,z,w,h=f['u'],f['z'],f['w'],f['h'];x=u+w/2+.10
+            for i in range(3):q=r.uniform(.85,1.1);b.box(x+w*i/3+.004,x+w*(i+1)/3-.004,-.075,-.035,z-.02,z+h+.02,'holz_alt',[v*q for v in DU])
+            for zz in(z+.14,z+h-.14):b.box(x-.03,x+w-.03,-.09,-.074,zz-.022,zz+.022,'lack_matt',EI)
+        for u,s_ in((3.05,-1),(4.2,1)):x=u+s_*(.49+.10+.27);b.box(x-.25,x+.25,-.075,-.03,4.13,5.67,'laden_gruen' if 0 else 'lack_matt',LAD,bev=.01);[b.box(x-.20,x+.20,-.088,-.074,zz,zz+.035,'lack_matt',[v*.82 for v in LAD]) for zz in np.arange(4.24,5.55,.09)]
         b.box(-.05,LS+.05,-.05,.02,-1.8,-.1,'sandstein',RO,ohne='Yz') if 0 else None
-        for x in(10.2,20.8):b.zug(rund([V(x,0,3.7),V(x,-.4,3.8),V(x,-.4,3.6)],.12),.016,'lack',EI,6);b.dreh([(.085,-.38),(.13,-.12),(.15,-.10),(.04,0),(0,.03)],'lack',EI,6,(x,-.4,3.6),eckig=True);b.dreh([(.088,-.36),(.124,-.14)],'leucht_nacht',srgb('#ffc98a'),6,(x,-.4,3.602),eckig=True);b.licht((x,-.7,3.3),'#ffbf7a',10,1.8,name='laterne')
+        for x in(11.0,21.6):b.zug(rund([V(x,0,3.7),V(x,-.4,3.8),V(x,-.4,3.6)],.12),.016,'lack',EI,6);b.dreh([(.085,-.38),(.13,-.12),(.15,-.10),(.04,0),(0,.03)],'lack',EI,6,(x,-.4,3.6),eckig=True);b.dreh([(.088,-.36),(.124,-.14)],'leucht_nacht',srgb('#ffc98a'),6,(x,-.4,3.602),eckig=True);b.licht((x,-.7,3.3),'#ffbf7a',10,1.8,name='laterne')
     ex=unit(SO-SW);LL=(LS+float(np.hypot(*(NO-NW))))/2;M=frame((*SW,0),(*ex,0))
     with b.at(M):
         u=.6;e=ZT-u*s;g_=.4;W_=(WO+W2)/2;hk=(ZF-zk)/1.25
         def se(x,y,z):return (x,y,z)
         x0,x1=-g_,LL+g_;S1=[(x0,-u,e),(x1,-u,e),(x1,yk,zk),(x1-hk,W_/2,ZF),(x0+hk,W_/2,ZF),(x0,yk,zk)];S2=[(x1,W_+u,e),(x0,W_+u,e),(x0,W_-yk,zk),(x0+hk,W_/2,ZF),(x1-hk,W_/2,ZF),(x1,W_-yk,zk)]
-        dach(b,[S1],.14,'biber',(1.12,1.0,.94));dach(b,[S2],.14,'biber',(.85,.8,.8));dach(b,[[(x1,yk,zk),(x1,W_-yk,zk),(x1-hk,W_/2,ZF)],[(x0,W_-yk,zk),(x0,yk,zk),(x0+hk,W_/2,ZF)]],.14)
+        dach(b,[S1],.14,'biber',(1.0,1.10,1.06));dach(b,[S2],.14,'biber',(.86,.90,.90));dach(b,[[(x1,yk,zk),(x1,W_-yk,zk),(x1-hk,W_/2,ZF)],[(x0,W_-yk,zk),(x0,yk,zk),(x0+hk,W_/2,ZF)]],.14)
         saum(b,[(x0,-u,e),(x1,-u,e),(x1,yk,zk),(x1,W_-yk,zk),(x1,W_+u,e),(x0,W_+u,e),(x0,W_-yk,zk),(x0,yk,zk),(x0,-u,e)],.2);first(b,(x0+hk,W_/2,ZF),(x1-hk,W_/2,ZF),.14)
         for a,q in(((x1,yk,zk),(x1-hk,W_/2,ZF)),((x1,W_-yk,zk),(x1-hk,W_/2,ZF)),((x0,yk,zk),(x0+hk,W_/2,ZF)),((x0,W_-yk,zk),(x0+hk,W_/2,ZF))):first(b,a,q,.12)
         rinne(b,(x0,-u-.06,e),(x1,-u-.06,e),fall=((.03,-.6,.6),(.97,-.6,.6)))

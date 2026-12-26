@@ -34,7 +34,7 @@ func hinweise() -> Array: return [["links_rechts", "Ändern"], ["blaettern", "Be
 func bauen() -> void:
 	spaltenbild("Einstellungen", 640.0, true); _reiter = Rubriken.new(REITER, spalte, 40); sp_zeilen.add_child(_reiter); _reiter.gewechselt.connect(_zeige); _reiter.hinein.connect(func() -> void: var z := erster(_liste); if z: z.grab_focus())
 	_rolle = B.rolle(); sp_rechts.add_child(_rolle); var m := B.rand(0, 0, 14, 12); m.size_flags_horizontal = SIZE_EXPAND_FILL; _rolle.add_child(m); _liste = B.spalte(2); m.add_child(_liste)
-	_satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size.y = 76; _satz.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sp_rechts.add_child(_satz)
+	_satz = Stil.label("", "satz", null, true); _satz.custom_minimum_size.y = 76; _satz.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; var sr := B.rand(20, 0, 0, 0); sr.add_child(_satz); sp_rechts.add_child(sr)          # buendig mit der Schrift der Zeilen
 func _enter_tree() -> void: get_viewport().gui_focus_changed.connect(_satz_neu)
 func _exit_tree() -> void: get_viewport().gui_focus_changed.disconnect(_satz_neu)
 ## Unten steht immer nur, was die gewaehlte Zeile tut. Auf der linken Seite: der Stand der Dinge in diesem Kapitel

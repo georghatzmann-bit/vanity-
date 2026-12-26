@@ -380,6 +380,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 		if absf(f) < .003: break
 		var g := -.42 if i == 0 or absf(N - alt) < 1e-4 else clampf((f - fa) / (N - alt), -.60, -.18); fa = f; alt = N; N = clampf(N - clampf(f / g, -.25, .25), -.40, 1.55)
 	_lang = _weich(_lang, N, dt, 16.0); N = _lang - _n.x * (1.0 - _tuck * .4) + _rueck * .05; N = lerpf(N, .05, nh * (1.0 - su))
+	_hahn_t = maxf(_hahn_t - dt, 0.0); var hk := smoothstep(0.0, .42, HAHN_S - _hahn_t) * smoothstep(0.0, .42, _hahn_t) * (1.0 - nh) * (1.0 - su) if _hahn_t > 0.0 else 0.0; N += hk * HB.x; roll += hk * HB.y; yaw += hk * HB.z
 	_oberkoerper(h, N, roll, yaw, bn)
 	var halt := 1.0 - smoothstep(0.0, .9, nh)                                          # freihaendig: Korrektur weich aus- und einblenden, sonst ruckt der Kopf
 	var N0 := N
@@ -392,6 +393,7 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 	# --- Kopf: Blick in die Kurve, bleibt gegen den Horizont aufrecht
 	var kn: float = -minf(float(st.pitch), 1.75) * .55 + .03 + _tuck * .10 + sin(_t * .9) * .008; var ky := _schau * .85 - _rueck * 1.65; var kr: float = -float(st.lean) * KOPF_AUFRECHT + sin(_t * .7) * .01
 	if tempo < .5: ky += sin(_t * .43) * .22 * (1.0 if sin(_t * .19) > .2 else .15)
+	if hk > 0.0: ky += .16 * hk; kn += .30 * hk          # kurzer Blick nach unten links
 	_kopf(lerpf(ky, 0.0, su), lerpf(kn, .35, su), kr)
 	# --- Arme
 	var ho := _tuck * .3 + _steh * .55 + _sto * .3
@@ -412,6 +414,9 @@ func _ziel_fahrer(st: RefCounted, dt: float) -> void:
 			ziel = ziel.lerp(z2, e); vor = vor.slerp(v2.normalized(), e); qx = qx.lerp(q2, e); gr_ = f2 if e > .4 else "locker"; pol = pol.lerp(Vector3(sg, -.6, .2), e)
 		if nh > .01:
 			var o := nh * (1.0 - su); ziel = ziel.lerp(sch + Vector3(sg * .46, .26 + .03 * sin(_t * 8.0 + sg), .06), o) + Vector3(sg * .12, .10, .1) * sin(PI * o); vor = vor.slerp(Vector3(sg * .62, .78, .05).normalized(), o); qx = qx.lerp(Vector3(0, .2, 1.0), o); pol = pol.lerp(Vector3(sg * .3, -.7, .7), o); gr_ = "offen" if o > .3 else gr_
+		if s == "l" and hk > .001:
+			var z3 := _hahn_o + Vector3(-.035, .02, .015); var w3 := z3 - sch; var dr := smoothstep(.55, .85, HAHN_S - _hahn_t); if w3.length() > .97 * al: z3 = sch + w3.normalized() * .97 * al
+			hahn_ab = minf(hahn_ab, z3.distance_to(_hahn_o)); ziel = ziel.lerp(z3, hk) + Vector3(-.07, .03, .02) * sin(PI * hk); vor = vor.slerp(Vector3(.42, -.86, -.28 + .30 * dr).normalized(), hk); qx = qx.lerp(Vector3(.10, .30 - .5 * dr, 1.0), hk); pol = pol.lerp(Vector3(-1.0, .1, .5), hk); gr_ = "umarmung" if hk > .8 else "locker"
 		_fing_ist[s].ziel = gr_
 		if gr_ == "hebel": _hebel(s, _kup if s == "l" else _br)
 		_hand(s, ziel, vor, qx, pol)
@@ -643,6 +648,11 @@ func _gesicht(dt: float) -> void:
 	var zi: Vector2 = _hand_x.get("ziel", Vector2.ZERO); var ist: Vector2 = _hand_x.get("ist", Vector2.ZERO); ist = ist.lerp(zi, 1.0 - exp(-dt * 26.0)); _hand_x["ist"] = ist
 	if mats.has("auge"): (mats.auge as ShaderMaterial).set_shader_parameter("blick", ist)
 
+## Reserve (bike/tank.gd): die linke Hand geht vom Lenker hinunter an den Benzinhahn, dreht ihn und kommt zurueck. ort: Lage am Moped
+func hahn(ort: Vector3) -> void: if not _puppe: _hahn_o = ort; _hahn_t = HAHN_S; hahn_ab = INF
+const HAHN_S := 1.35
+const HB := Vector3(.86, -.35, .32)          ## so weit beugt er sich dafuer: nach vorn, zur Seite, gedreht
+var _hahn_t := 0.0; var _hahn_o := Vector3.ZERO; var hahn_ab := INF          ## hahn_ab: m zwischen Hand und Hahn (Pruefstand)
 func emote(n: String) -> void:
 	if not EMOTE_ZEIT.has(n) or _puppe: return
 	_emo = n; _emo_t = EMOTE_ZEIT[n]

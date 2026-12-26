@@ -55,7 +55,9 @@ class Spalte extends Control:
 	## rechte Kante auf dieser Hoehe
 	func kante(y: float) -> float: return breit - y * Stil.SCHRAEGE
 	## so breit darf ein Element sein, damit es genau an der Kante endet
-	func bis(c: Control) -> float: var t := c.get_global_transform(); var o := t.origin / maxf(.01, t.get_scale().x); return kante(o.y - get_global_transform().origin.y) - o.x
+	func bis(c: Control) -> float:
+		if not c.is_transform_notification_enabled(): c.set_notify_transform(true)          ## rutscht es, malt es sich neu (Druck)
+		var t := c.get_global_transform(); var o := t.origin / maxf(.01, t.get_scale().x); return kante(o.y - get_global_transform().origin.y) - o.x
 
 # ------------------------------------------------------------------ Knoepfe
 ## Gemeinsame Grundlage: weicher Uebergang h (0..1) fuer Fokus/Hover, Maus holt den Fokus (nur EIN Element leuchtet)
@@ -68,6 +70,7 @@ class Druck extends Button:
 	func _maus() -> void:
 		_wach(); if not folgt_maus or disabled or focus_mode == Control.FOCUS_NONE or not is_inside_tree(): return
 		var o := get_viewport().gui_get_focus_owner(); if not o is LineEdit and o != self: grab_focus()
+	func _notification(w: int) -> void: if w == NOTIFICATION_TRANSFORM_CHANGED: queue_redraw()
 	func _wach() -> void: set_process(true)
 	func aktiv() -> bool: return not disabled and (has_focus() or is_hovered())
 	func _process(dt: float) -> void:
@@ -119,7 +122,7 @@ class MenueZeile extends Druck:
 		var e := weich(); var an := e > .45; var f := Stil.titel() if an else Stil.liste(); var y := size.y * .5 + gross * .345
 		if e > .003 or hier:
 			var o := get_global_transform().origin / maxf(.01, get_global_transform().get_scale().x); var x0 := -o.x if bis_rand else -18.0; var ende := breit_bis if breit_bis > 0.0 else Z.breite(titel, Stil.titel(), gross) + 30.0 + size.y * Stil.SCHRAEGE
-			if spalte: ende = spalte.kante(o.y - spalte.get_global_transform().origin.y) - o.x
+			if spalte: ende = spalte.bis(self)
 			if hier and e < 1.0: Z.balken(self, Rect2(x0, 0, ende - x0, size.y), Stil.FLAECHE3)
 			if e > .003: Z.balken(self, Rect2(x0, 0, lerpf(0.0, ende - x0, e), size.y), Color(Stil.PAPIER, minf(1.0, e * 3.0)))
 		var fa := Stil.TEXT3 if disabled else (Stil.RUSS if an else Stil.TEXT)
@@ -173,6 +176,7 @@ class Zeile extends Druck:
 	var _zieht := false; var _lauf := 0.0; var _da := -1.0
 	var mit_ton := false; var stumm := false: set = _s                          ## Lautstaerkeregler: Lautsprecher links vom Regler schaltet stumm
 	var bund := false                                                          ## Schrift beginnt genau an der linken Kante, der Balken 18 davor
+	var feld_max := 430.0                                                      ## so breit darf der Wert rechts werden: kleiner = mehr Platz fuer den Satz
 	var flach := false; var _rad_ms := -9999; static var _rolle_ms := -9999
 	var still := false                                                         ## ohne Satz unter dem Namen: den zeigt der Bildschirm an einer Stelle (satz() der Zeile, die gerade dran ist)
 	func satz() -> String: return gesperrt if gesperrt != "" else _satz()
@@ -211,7 +215,7 @@ class Zeile extends Druck:
 		elif mit_ton and not _maus_links(): stumm = not stumm; stumm_neu.emit(stumm)
 		elif typ == "auswahl" and not _maus_links(): aendere(1)
 	func _maus_links() -> bool: return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	func _feld() -> Rect2: var b := clampf(size.x * (.72 if mit_ton and size.x < 700.0 else .42), 210.0, 430.0); return Rect2(size.x - b - 20, 0, b, size.y)
+	func _feld() -> Rect2: var b := clampf(size.x * (.72 if mit_ton and size.x < 700.0 else .42), 210.0, feld_max); return Rect2(size.x - b - 20, 0, b, size.y)
 	func _gui_input(e: InputEvent) -> void:
 		if typ in ["regler", "auswahl", "schalter"]:
 			if e.is_action_pressed("ui_left", true): aendere(-1); accept_event(); return

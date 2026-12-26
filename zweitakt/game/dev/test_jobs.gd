@@ -652,9 +652,11 @@ func _netto(z: Array) -> void:
 			v.free()
 		else: rep = 60.0 + lv * 40.0
 		var ein_l: float = 36.0 * (q.Lieferung * .42 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * .06 + q.Schrott * .10 + q.Crew * .16) + q.Tagesaufgaben * 1.25 * .6 + W.rate(lv + 1) * 3.0 * float(lv >= 1); var ein_i: float = 36.0 * (q.Lieferung / 1.15 * .26 + q.Kunden * .16 + q.Wracks * .10 + q.Wetten * 1.5 * .16 + q.Schrott * .10 + q.Crew * .22) + q.Tagesaufgaben * 1.25 * .6
-		var nl := ein_l - stunde_papier - bl - rep; var ni := ein_i - bi - rep
-		print("   %d %-20s ein %5.0f | %5.0f   Papiere %4.0f | 0   Bussgeld %4.0f | %4.0f   Reparatur %4.0f   bleibt %5.0f | %5.0f   Teil %5d € = %s h" % [lv + 1, W.STUFEN[lv].name, ein_l, ein_i, stunde_papier, bl, bi, rep, nl, ni, mitte, W.komma(mitte / nl)])
-		netto.append(nl)
+		# Tanken (seit 0.2.2, bike/tank.gd): 45 der 60 Minuten rollt das Moped, das ist genau ein voller Tank; getunt braucht es mehr. Dazu je Stunde 2 Minuten an der Saeule
+		var TK: GDScript = load("res://scripts/bike/tank.gd"); var sprit: float = TK.voll_preis("s51") * [1.0, 1.05, 1.12, 1.2, 1.3][lv] + ein_l / 60.0 * 2.0 * .6
+		var nl := ein_l - stunde_papier - bl - rep - sprit; var ni := ein_i - bi - rep - sprit
+		print("   %d %-20s ein %5.0f | %5.0f   Papiere %4.0f | 0   Bussgeld %4.0f | %4.0f   Reparatur %4.0f   Benzin %3.0f   bleibt %5.0f | %5.0f   Teil %5d € = %s h" % [lv + 1, W.STUFEN[lv].name, ein_l, ein_i, stunde_papier, bl, bi, rep, sprit, nl, ni, mitte, W.komma(mitte / nl)])
+		netto.append(nl); ok("Stufe %d: Tanken bleibt Kleingeld" % (lv + 1), sprit < ein_l * .16, "%d %% der Einnahmen, ein voller Tank %.0f €" % [roundi(sprit / ein_l * 100.0), TK.voll_preis("s51")])
 		ok("Stufe %d: legal und illegal lohnen sich beide" % (lv + 1), ni > nl * .72 and ni < nl * 1.2, "illegal bringt %d %% von legal" % roundi(ni / nl * 100.0)); ok("Stufe %d: Kosten fressen den Lohn nicht auf" % (lv + 1), nl > ein_l * .7 and ni > ein_i * .6, "%d %% | %d %% bleiben" % [roundi(nl / ein_l * 100.0), roundi(ni / ein_i * 100.0)])
 	var schnell := []; var zeile := []
 	for id: String in ALT: var s: int = clampi(int(W.teil(id).level), 1, 5) - 1; var h: float = W.teil_neu(id) / netto[s]; var h0: float = ALT[id] / float(ALT_NETTO[s]); zeile.append("%s %s->%s" % [id, W.komma(h0), W.komma(h)]); if h < h0 * 1.05: schnell.append(id)

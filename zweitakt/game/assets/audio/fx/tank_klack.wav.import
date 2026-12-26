@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://cpxpye0xg0koo"
+path="res://.godot/imported/tank_klack.wav-a69166dabd145ef0fe524e42072dec3b.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_klack.wav"
+dest_files=["res://.godot/imported/tank_klack.wav-a69166dabd145ef0fe524e42072dec3b.sample"]
 
 [params]
 

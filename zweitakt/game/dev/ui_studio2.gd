@@ -29,17 +29,20 @@ func b_garage(n: String, m := "s51") -> void:
 	var g: Node = b.g; if not g.state.bikes.has(m): g.state.bikes[m] = g.stock_config(m); g.state.owned[m] = {}
 	var i := int(n.right(1)); var q: Array = GARAGE[m]; g.state.money = 740; g.state.current = m; var c: Dictionary = g.state.bikes[m]; if q[2] != "": g.state.owned[m][q[2]] = true
 	if i == 7: c.zustand = {kette = .31, reifen = .62, bremsen = .74, riemen = .4}
+	var Raum: GDScript = load("res://scripts/ui/raum3d.gd"); Raum._merke(Raum._datei(m))
+	for id: String in q:
+		for p: String in Raum._dateien(m, str(g.part(id).get("slot", "")), id): Raum._teile_da[p] = load(p)          # Software-Grafik haengt sich beim Laden im Nebenfaden manchmal auf: hier vorher laden
 	var s := await _auf("garage", {moped = m, seite = {1: "Laden", 3: "Laden", 4: "Laden", 7: "Pflege", 8: "Prüfstand", 9: "Laden"}.get(i, "Werkstatt")}); var U: GDScript = load("res://scripts/ui/umbau.gd")
 	match i:
 		1: s._zum_teil(q[0])
-		2: s._gruppe_an(q[1]); if q[2] != "": s._platz_an(U.teil(q[2]).slot); await _voll(s); s._waehle(q[2])
+		2: s._gruppe_an(q[1]); if q[2] != "": s._platz_an(U.teil(q[2]).slot); await _voll(s); s._finde("t:" + q[2]).grab_focus()
 		4: s._such.text = {s51 = "auspuff", eride = "kette", jet = "vario"}[m]; s._suche(s._such.text)
 		5: s._gruppe_an("lack"); s._platz_an("farbe"); await _voll(s); s._bereich_an("lack"); s._probier("colors", "lack", "#1f4f9c"); s._probier("colors", "finish", "metallic")
 		6: s._gruppe_an("profi")
 		9: s._gruppe_an(q[3]); await _voll(s); if s.offen == "" and not s._ware(s._slots()[0]).is_empty(): s._platz_an(s._slots()[0]); await _voll(s)
-	if i == 9: var l: Array = s._ware(s.offen); if not l.is_empty(): s._waehle(q[4] if q[4] in l else l[0])
-	await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 9000: await process_frame
-	if s._rtask >= 0: while s._rtask >= 0: await process_frame
+	if i == 9: var l: Array = s._ware(s.offen); if not l.is_empty(): s._finde("t:" + (q[4] if q[4] in l else l[0])).grab_focus()
+	await _voll(s); var t := Time.get_ticks_msec(); while not s.ruhig() and Time.get_ticks_msec() - t < 90000: await process_frame
+	while s._rtask >= 0 and Time.get_ticks_msec() - t < 120000: await process_frame
 	await knips(n, 1.6); await _zu(); g.state.current = "s51"
 
 func b_dealer(n: String) -> void:

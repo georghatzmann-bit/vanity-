@@ -146,7 +146,7 @@ class Farbfeld extends "res://scripts/ui/bausteine.gd".Druck:
 	var farbe := Color.WHITE; var an := false; var titel := ""
 	func _init(f := Color.WHITE, n := "", g := 54.0) -> void: super(); farbe = f; titel = n; tooltip_text = n; accessibility_name = n; custom_minimum_size = Vector2(g, g)
 	func _draw() -> void:
-		var e := weich(); var r := Rect2(3, 2.0 - 2.0 * e, size.x - 12, size.y - 12); if farbe.get_luminance() < .02 or e > .45: Z.schraege(self, r.grow(2), Stil.FLAECHE3 if e < .45 else Stil.PAPIER)
+		var e := weich(); var r := Rect2(3, 2.0 - 2.0 * e, size.x - 12, size.y - 12); if farbe.get_luminance() < .09 or e > .45: Z.schraege(self, r.grow(2), Stil.FLAECHE3 if e < .45 else Stil.PAPIER)
 		Z.schraege(self, r, farbe)
 		if an or e > .01: Z.schraege(self, Rect2(1, size.y - 6, size.x - 8, 5), Color(Stil.PAPIER, 1.0 if an else e))
 		if an: Sym.male(self, "haken", r.get_center() + Vector2(3, 0), minf(22.0, r.size.x * .7), Color.BLACK if farbe.get_luminance() > .45 else Color.WHITE)

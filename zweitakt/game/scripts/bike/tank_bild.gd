@@ -6,6 +6,8 @@ extends RefCounted
 const Saeule := preload("res://scripts/world/zapfsaeule.gd")
 const Tank := preload("res://scripts/bike/tank.gd")
 enum P {AUS, HIN, AUF, SAEULE, NIMMT, MOPED, STECKT, TANKT, RAUS, ZURUECK, HAENGT, WIEDER, ZU}
+static var QUER := -20.0;          ## Grad, so weit zeigt der Griff vom Heck weg zum Fahrer (je Moped "quer" in sprit.json)
+static var POL := Vector3(.25, -.8, .5); var gelenk := 0.0          ## gelenk: Grad, so weit ist das Handgelenk der Pistolenhand geknickt (Pruefstand)
 const D_BANK := .85; const D_DECKEL := 1.75; const D_NIMMT := 1.25; const D_STECKT := 1.20
 var gang: RefCounted; var moped: Node3D; var id := ""; var seite := -1.0; var ding: Dictionary = {}; var phase := P.AUS; var t := 0.0; var fliesst := false; var fehler := 0.0      ## fehler: m, so weit ist die Hand vom Griff weg (Pruefstand)
 var _st: Dictionary = {}; var _deckel: MeshInstance3D; var _ring: MeshInstance3D; var _bank: Array = []; var _bk := -1.0; var _beug := 0.0; var _hock := 0.0; var _r := {}; var _zeit := 0.0; var _druck := 0.0
@@ -23,10 +25,11 @@ func setze(p: int) -> void: if p != phase: phase = p as P; t = 0.0
 func dauer(p: int) -> float:
 	match p:
 		P.AUF, P.ZU: return D_DECKEL + (D_BANK if _st.has("bank") else 0.0)
-		P.NIMMT, P.HAENGT: return D_NIMMT
+		P.NIMMT, P.HAENGT: return D_NIMMT * float(ding.get("zeit", 1.0))
 		P.STECKT, P.RAUS: return D_STECKT
 	return 0.0
 func fertig() -> bool: return t >= dauer(phase)
+func _nimmt_u() -> float: var u := t / float(ding.get("zeit", 1.0)); return u if phase == P.NIMMT else maxf(D_NIMMT - u, 0.0)          # Nehmen und Zurueckhaengen: derselbe Weg, einmal rueckwaerts
 
 # ---------------------------------------------------------------- Lagen
 func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
@@ -41,7 +44,7 @@ func hand_p() -> String: return "r" if seite < 0.0 else "l"
 func _hand_d() -> String: return "l" if seite < 0.0 else "r"
 ## Lage der Pistole im Stutzen, vor = so weit noch draussen
 func fuell(vor_ := 0.0) -> Transform3D:
-	var h := (_heck() * .80 + _quer() * .60).normalized(); var ta := float(_st.get("neigung", ding.neigung)); var d := (-_n() * cos(ta) - h * sin(ta)).normalized(); var b := (h - d * h.dot(d)).normalized(); var be: float = ding.knick
+	var qw := deg_to_rad(float(ding.get("quer", _st.get("quer", QUER)))); var h := (_heck() * cos(qw) + _quer() * sin(qw)).normalized(); var ta := float(_st.get("neigung", ding.neigung)); var d := (-_n() * cos(ta) - h * sin(ta)).normalized(); var b := (h - d * h.dot(d)).normalized(); var be: float = ding.knick
 	var z := -cos(be) * d + sin(be) * b; var y := -sin(be) * d - cos(be) * b; var bs := Basis(y.cross(z), y, z).orthonormalized(); return Transform3D(bs, stutzen() - bs * (ding.punkt as Vector3) - d * vor_)
 ## So traegt er sie vor sich her: Rohr nach innen und etwas hoch, damit nichts tropft
 func _trage() -> Transform3D:
@@ -55,7 +58,7 @@ func _rel(roll: float) -> Transform3D:
 func _am_deckel(o: Vector3, n: Vector3, dreh: float) -> Transform3D:
 	var g := 1.0 if _hand_d() == "r" else -1.0; var la := -_quer(); la = (la - n * la.dot(n)).normalized().rotated(n, dreh); var qu := g * la.cross(n); return Transform3D(Basis(la, qu, la.cross(qu)), o - la * .012 + n * .004)
 func _schau() -> float: var a: Vector3 = gang.lage().affine_inverse() * (ding.get("anzeige", stutzen()) as Vector3); return clampf(atan2(-a.x, -a.z), -1.5, 1.5)          # Blick zur Anzeige der Saeule
-func _pol(s: String) -> Vector3: var g := 1.0 if s == "r" else -1.0; return Vector3(g * .85, -.55, .35)
+func _pol(s: String) -> Vector3: var g := 1.0 if s == "r" else -1.0; return Vector3(g * POL.x, POL.y, POL.z)          # Ellbogen am Koerper: der Unterarm kommt von hinten an den Griff, sonst faltet sich das Handgelenk
 func _s(a: float, b: float, x: float) -> float: return smoothstep(a, b, x)
 
 # ---------------------------------------------------------------- vor dem Bild: Handziele
@@ -64,7 +67,9 @@ func vor(dt: float) -> void:
 	t += dt; _zeit += dt; var g := {}; var hp := hand_p(); var hd := _hand_d(); var am := phase in [P.AUF, P.STECKT, P.TANKT, P.RAUS, P.ZU]; var o := stutzen(); var hoch: float = o.y - float(gang.ort.y)
 	var bs := clampf(1.32 - hoch, .22, .62) if am else 0.0; var hs := clampf((.84 - hoch) * 1.5, 0.0, .5) if am else 0.0
 	if am and float(ding.get("hoch", 0.0)) > 0.0 and phase != P.AUF and phase != P.ZU: bs *= .35; hs *= .3
-	if phase == P.NIMMT or phase == P.HAENGT: bs = float(ding.get("beuge", .12)); hs = float(ding.get("hocke", 0.0)) * _s(0.0, .4, t if phase == P.NIMMT else D_NIMMT - t) * (1.0 - _s(.6, 1.2, t if phase == P.NIMMT else D_NIMMT - t)); if hs > 0.0: bs *= hs / float(ding.hocke)
+	if phase == P.NIMMT or phase == P.HAENGT:
+		bs = float(ding.get("beuge", .12))
+		if ding.has("hocke"): var u := _nimmt_u(); var h := _s(0.0, .24, u) * (1.0 - (_s(.62, 1.15, u) if phase == P.NIMMT else _s(.95, 1.25, u))); hs = float(ding.hocke) * h; bs *= h          # der Kanister steht am Boden: in die Knie, greifen, aufstehen
 	_beug = lerpf(_beug, bs, 1.0 - exp(-dt * 5.0)); _hock = lerpf(_hock, hs, 1.0 - exp(-dt * 7.0)); gang.beuge = _beug; gang.hocke = _hock
 	if am: var l: Vector3 = gang.lage().affine_inverse() * o; var gu := 1.0 if phase == P.TANKT and fmod(t, 5.2) > 3.6 else 0.0; gang.blick = Vector2(atan2(-l.x, -l.z) * (1.0 - gu) + gu * _schau(), lerpf(-.5, .05, gu))
 	if _deckel.visible and _st.art == "deckel" and phase not in [P.AUF, P.ZU]: g[hd] = {k = 0.0, f = "umarmung", x = Transform3D.IDENTITY}          # Deckel liegt in der Hand
@@ -72,7 +77,7 @@ func vor(dt: float) -> void:
 		P.AUF: _auf(t, g)
 		P.ZU: _auf(maxf(dauer(P.ZU) - t, 0.0), g)
 		P.NIMMT, P.HAENGT:
-			var u := t if phase == P.NIMMT else maxf(D_NIMMT - t, 0.0); var e := _s(.55, D_NIMMT, u); var x: Transform3D = (ding.halter as Transform3D).interpolate_with(_trage(), e); x.origin += (ding.weg as Vector3) * sin(PI * e)
+			var u := _nimmt_u(); var e := _s(.55, D_NIMMT, u); var x: Transform3D = (ding.halter as Transform3D).interpolate_with(_trage(), e); x.origin += (ding.weg as Vector3) * sin(PI * e)
 			g[hp] = {x = _am_griff(x, lerpf(ding.roll, .62, e)), k = _s(0.0, .46, u), f = "offen" if u < .36 else "lenker", pol = _pol(hp)}; _r = {x = x, fest = u < .55, roll = lerpf(ding.roll, .62, e)}
 		P.MOPED, P.ZURUECK: var x := _trage(); g[hp] = {x = _am_griff(x, .62), k = 1.0, f = "lenker", pol = _pol(hp)}; _r = {x = x, fest = false, roll = .62}
 		P.STECKT, P.RAUS:
@@ -124,6 +129,7 @@ func nach() -> void:
 	if _ring.visible: _ring.global_transform = _lage_n(stutzen(), _n())
 	fehler = 0.0; if not _r.has("x") or not is_instance_valid(ding.knoten): return
 	var x: Transform3D = _r.x; var h: Transform3D = gang.hand_welt(hand_p()); var soll := _am_griff(x, _r.roll); if gang.greif.has(hand_p()) and float(gang.greif[hand_p()].k) > .98: fehler = h.origin.distance_to(soll.origin)
+	var r: Node3D = gang.r; gelenk = rad_to_deg((gang.lage().basis * ((r.P[r.bi["hand_" + hand_p()]] as Vector3) - (r.P[r.bi["lowerarm_" + hand_p()]] as Vector3))).angle_to(h.basis.x))
 	ding.knoten.global_transform = x if _r.fest or fehler < .004 else h * _rel(_r.roll).affine_inverse()
 func _an_hand(s: String) -> void:
 	var h: Transform3D = gang.hand_welt(s); var g := 1.0 if s == "r" else -1.0; var n := h.basis.z * -g; var z := h.basis.y; _deckel.global_transform = Transform3D(Basis(n.cross(z), n, z), h.origin + h.basis.x * .012 - n * .004)

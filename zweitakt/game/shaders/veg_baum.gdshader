@@ -18,11 +18,13 @@ varying flat vec2 lay;
 varying vec3 wpos;
 
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root.xz, cam_pos.xz); inst = INSTANCE_CUSTOM; vc = COLOR; lay = UV2;
+	vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root.xz, cam_pos.xz); inst = INSTANCE_CUSTOM; float licht = floor(inst.z) * 0.1; inst.z = fract(inst.z); vc = COLOR; lay = UV2;
 	fade = vec2(1.0 - smoothstep(lod.x, lod.y, d), 1.0 - smoothstep(lod.z, lod.w, d));
 	if (fade.x >= 0.999 || fade.y <= 0.001) { VERTEX = root; }
 	else {
 		float hs = length(MODEL_MATRIX[1].xyz), h = max(VERTEX.y - root.y, 0.0), t = TIME + inst.z * 17.0;
+		// Aufgeastet: ueber Gehweg und Strasse haengt kein Laub unter der lichten Hoehe (dm im ganzen Teil der Phase, tools/bake_nature.py kronen_frei). Alles neben dem Stamm wird nach oben zusammengeschoben
+		if (licht > 0.1) { float q = smoothstep(0.35, 1.1, distance(VERTEX.xz, root.xz)), z1 = licht * 2.1; if (h < z1) { float n = mix(h, licht + h * (z1 - licht) / z1, max(q, step(0.5, lay.y))); VERTEX.y += n - h; h = n; } }
 		vec2 w = wind.xz; float g = veg_gust(root.xz), s = length(w) * (0.35 + 1.15 * g);
 		vec2 dir = w / max(length(w), 0.001);
 		// Stamm biegt sich, Aeste schwingen, Blaetter zittern
@@ -66,14 +68,20 @@ void fragment() {
 		float zw = mix(0.34, 1.12, smoothstep(0.10, 0.92, n.b)); zw = mix(zw, 0.86, fm);      // Tiefe im Zweig selbst: Blaetter hinten/unten im Zweig liegen dunkler (sonst wirken grosse Karten flach)
 		float ao = min(vc.r * zw, 1.0) * mix(1.0, inst.w, 0.35) ; ao = mix(ao, min((0.50 + 0.76 * vc.r) * (0.46 + 1.1 * kl), 1.0), kern); float v = (0.86 + 0.28 * vc.g) * (0.44 + 1.12 * fk);
 		vec3 al3 = c.rgb * v * (0.72 + 0.56 * inst.y); al3 *= mix(vec3(1.0), vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45), 1.0);
-		ALBEDO = al3 * mix(0.55, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.20, wetness); METALLIC = 0.0;
+		// Unter der Krone ist es dunkel, aber nie schwarz: Blaetter lassen Licht durch
+		ALBEDO = al3 * mix(0.62, 1.0, ao); AO = 0.24 + 0.76 * ao; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = mix(0.68, 0.34, wetness); SPECULAR = mix(0.12, 0.20, wetness); METALLIC = 0.0;
 		BACKLIGHT = al3 * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);
 	} else {
 		vec3 c = texture(bark_a, vec3(UV, lay.x)).rgb; vec3 n = texture(bark_n, vec3(UV, lay.x)).rgb; vec2 nxy = (n.xy * 2.0 - 1.0) * 1.25;
 		if (!FRONT_FACING) N = -N;
+		// Grosse Struktur, die auch aus 10 bis 60 m zu sehen ist (die Rindentextur ist dort laengst glattgemittelt): Laengsrisse, Flecken, Flechten. Sonst sehen Staemme aus wie Betonpfosten
+		float buche = step(abs(lay.x - 2.0), 0.4), hell = max(buche, step(abs(lay.x - 5.0), 0.4)); vec2 u1 = vec2(UV.x * 11.0, UV.y * 1.6);
+		float ri = veg_noise(u1) * 0.62 + veg_noise(u1 * 2.3 + 17.0) * 0.38, fl = veg_noise(vec2(UV.x * 3.0 + 5.0, UV.y * 1.9 + inst.z * 9.0)), fl2 = veg_noise(vec2(UV.x * 6.0, UV.y * 4.3) + 31.0);
+		c *= mix(mix(0.46, 1.12, smoothstep(0.25, 0.70, ri)), 0.90, hell); nxy.x += (veg_noise(u1 + vec2(0.35, 0.0)) - veg_noise(u1 - vec2(0.35, 0.0))) * 0.9 * (1.0 - hell);
+		c = mix(c, vec3(0.085, 0.088, 0.072), buche * 0.55); c *= mix(1.0, 0.55 + 0.75 * smoothstep(0.22, 0.75, fl * 0.65 + fl2 * 0.35), mix(0.55, 1.0, buche)); c = mix(c, c * vec3(1.35, 1.40, 1.22), smoothstep(0.66, 0.80, fl2) * 0.5 * (1.0 - step(abs(lay.x - 8.0), 0.4)));
 		vec3 T = veg_nz(TANGENT), B = veg_nz(BINORMAL); NORMAL = veg_nz(N * sqrt(max(1.0 - dot(nxy, nxy), 0.12)) + T * nxy.x + B * nxy.y);
 		// Moos am Stammfuss und auf der Wetterseite, dunkler Erdansatz
-		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float m = smoothstep(0.55, 0.9, veg_noise(wpos.xz * 3.0 + wpos.y * 1.7) * 0.6 + 0.35 * wn.y + 0.25 * -wn.x + 0.35 * (1.0 - vc.r)) * 0.55;
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; float m = smoothstep(0.55, 0.9, veg_noise(wpos.xz * 3.0 + wpos.y * 1.7) * 0.6 + 0.35 * wn.y + 0.25 * -wn.x + 0.35 * (1.0 - vc.r) + 0.10 * buche) * 0.62;
 		c = mix(c, vec3(0.055, 0.075, 0.022) * (0.6 + n.b), m); c *= 0.80 + 0.4 * inst.y;
 		ALBEDO = c * mix(1.0, 0.55, wetness); AO = n.b * vc.r * inst.w; AO_LIGHT_AFFECT = 0.5; ROUGHNESS = mix(0.93, 0.5, wetness); SPECULAR = 0.3; BACKLIGHT = vec3(0.0);
 	}

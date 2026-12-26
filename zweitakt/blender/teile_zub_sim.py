@@ -16,14 +16,23 @@ def _(B):spiegel_enden(B,36.,'rot',-1.)
 def _(B):
     """zwei gefraeste Spiegel an Schellen: schmaler sechseckiger Kopf, runder Arm"""
     spiegel_paar(B,fillet([(-58,-8),(-44,24),(34,30),(62,16),(60,-14),(-34,-27)],[8,9,9,7,9,9],20,True),[(0,0,0),(6,6,40),(26,8,96)],(74,-4,132),'rot','schwarz',5.,tief=16.)
-def handschutz(B,schale,zu=True,hoch=84.):
-    """Handschuetzer: Alubuegel vom Lenkerende um die Hand, davor eine gewoelbte Schale"""
+def handschutz(B,schale,zu=True,hoch=92.):
+    """Handschuetzer: gewoelbte Schale mit runder Kontur vor der Hand, Wulst am Rand; geschlossen mit Alubuegel bis zum Lenkerende"""
+    from scipy.interpolate import CubicSpline
     for s,g in(('l',-1),('r',1)):
-        a,d,L=griff_achse(B,s);f=unit(V3([0,1.,0])-d*d[1]);u=np.cross(d,f)*g;u=u if u[2]>0 else -u;e=a+d*(L+9);i=a-d*46;q=[i+f*14,i+f*46,a+f*74+d*8,a+f*80+d*(L*.6),e+f*52,e+f*4]
-        p=P((band([q[1],q[2],q[3],q[4],q[5]] if zu else q[1:4],15,5,u,26),'alu',None));t=[q[1]+f*6,q[2]+f*6,q[3]+f*6,q[4]+f*7-d*2];p.add(band(t,hoch,2.6,u,30),schale);p.add(band([x+u*(hoch/2+5)-f*9 for x in t],2.4,18,u,30),schale)
+        a,d,L=griff_achse(B,s);f=unit(V3([0,1.,0])-d*d[1]);u=np.cross(d,f)*g;u=u if u[2]>0 else -u;e=a+d*(L+9);i=a-d*46;q=[i+f*10,i+f*48,a+f*76+d*6,a+f*84+d*(L*.55),e+f*56-d*2]
+        K=CubicSpline([0,.24,.5,.78,1.],V3(q),axis=0);n1,n2=33,13;Q=np.zeros((n1,n2,3));T=np.linspace(.16,1,n1)
+        for k,t in enumerate(T):
+            w=(t-.16)/.84;hh=hoch*(.50+.50*math.sin(min(w*1.5,1)*math.pi/2))*min(1.,math.sqrt(max(1-((w-.80)/.205)**2,.0)) if w>.80 else 1.)*min(1.,math.sqrt(max(1-((.10-w)/.105)**2,0)) if w<.10 else 1.);hh=max(hh,9.);c=K(t);ta=unit(K(t,1));n=np.cross(ta,u);n=unit(n if n@f>-.2 and (n@f>0 or n@d>0) else -n)
+            for m,v in enumerate(np.linspace(-1,1,n2)):Q[k,m]=c+u*(hh*(.54*v+.06))+n*(7-13*v*v)
+        p=P()
+        for off in(0,1):
+            G=grid(Q+(f*-2.4 if off else 0));no=np.cross(G.V[G.T[:,1]]-G.V[G.T[:,0]],G.V[G.T[:,2]]-G.V[G.T[:,0]]);p.add(G if ((no@f).sum()>0)==(off==0) else G.flip(),schale)
+        rd=np.concatenate([Q[0],Q[1:,-1],Q[-1,::-1][1:],Q[::-1,0][1:-1]])-f*1.2;p.add(tube(np.r_[rd,rd[:1]],2.2,8),schale)
+        p.add(band([K(t)-f*6 for t in np.linspace(0,1 if zu else .62,14)]+([e+f*4] if zu else []),14,5.,u,26),'alu' if zu else 'schwarz')
         if zu:p.add(rev([(0,0),(12,0),(13,1),(13,9),(12,10),(0,10)],26).xf(aim(d),e-d*5),'schwarz');p+=bolt(6,typ='inbus').xf(aim(d),e+d*5)
-        p.add(tube([i+f*46,i+f*2],6,14),'schwarz');p.add(rev([(11.5,-7),(17,-7),(17.6,-6),(17.6,6),(17,7),(11.5,7)],30).xf(aim(d),i),'schwarz')
-        for k in(q[2],q[3]):p+=bolt(6,typ='inbus').xf(aim(f),k+f*8)
+        p.add(tube([i+f*44,i+f*2],6,14),'schwarz');p.add(rev([(11.5,-7),(17,-7),(17.6,-6),(17.6,6),(17,7),(11.5,7)],30).xf(aim(d),i),'schwarz')
+        for t in(.34,.60):p+=bolt(6,typ='inbus').xf(aim(f),K(t)+f*6.4)
         B.an('steer',p,'__'+s)
 @teil('griffe','bt_gri_schutz','beta',farbe=['#eeeeea',0.,.4],mit=['griffe__stock'])
 def _(B):handschutz(B,'rot')
@@ -36,7 +45,11 @@ def _(B):
     """gefraester Handyhalter: Platte mit vier Krallen, Kugelgelenk, Schelle; Handy steckt drin und zeigt eine Karte"""
     o=V3(HANDY[B.bike],float);auge=B.ort('cam_fp') if 'cam_fp' in B.M else o+V3([0,-420,420]);n=unit(auge*V3([.35,1,1])+o*V3([.65,0,0])-o);r=unit(np.cross((0,1.,0),n));r=r if r[0]>0 else -r;u=np.cross(n,r);M=np.stack([r,u,n],1);p=P()
     k=fillet([(-34,-52),(-20,-58),(20,-58),(34,-52),(24,-20),(24,20),(34,52),(20,58),(-20,58),(-34,52),(-24,20),(-24,-20)],[5,5,5,5,12,12,5,5,5,5,12,12],20,True);p.add(ext(ccw(k),-9,-4,1.4,[rr(18,30,6,(0,0)),circle(5,16,(0,36)),circle(5,16,(0,-36))],k=2).xf(M,o),'rot')
-    p.add(ext(rrect(73,150,10),-4,4.6,2.2,k=3).xf(M,o),'schwarz');p.add(ext(rrect(69,146,8),4.5,5.1,.2,k=1).xf(M,o),'glas')
+    p.add(ext(rrect(73,150,10),-4,4.6,2.2,k=3).xf(M,o),'schwarz');p.add(ext(rrect(69,146,8),4.5,5.1,.2,k=1).xf(M,o),'lack3' if False else 'schwarz')
+    for q,b,m in(([(-32,-40),(-6,-26),(6,4),(33,18)],2.4,'dekorw'),([(-20,-66),(-8,-26),(-24,20),(-14,62)],1.8,'dekorw'),([(6,4),(20,-30),(33,-44)],1.6,'dekorw'),([(-24,20),(8,34),(33,36)],1.6,'dekorw'),([(-12,-60),(-7,-26),(5,5),(8,33),(26,60)],4.6,'blinker')):  # Karte mit Route
+        for a,c in zip(q[:-1],q[1:]):
+            a,c=V3(a,float),V3(c,float);w=unit(c-a);k_=V3([-w[1],w[0]])*b/2;h_=5.45 if m=='blinker' else 5.3;p.add(ext(ccw([a-k_-w*b*.4,c-k_+w*b*.4,c+k_+w*b*.4,a+k_-w*b*.4]),5.,h_,.05,k=1).xf(M,o),m)
+    p.add(rev([(0,5.),(4.6,5.),(4.6,5.8),(0,5.9)],20).xf(M,o+M@V3([-7,-26,0])),'licht_hinten')
     for x in(-1,1):
         for y in(-44,44):p.add(ext(rrect(8,22,3),-8,8.4,1.4,k=1).xf(M,o+M@V3([x*41,y,0])),'rot');p.add(ext(rrect(6,20,2.4),6,9.4,1.2,k=1).xf(M,o+M@V3([x*37.4,y,0])),'gummi')
     z=B.ort('griffe__stock__l')*V3([0,.0,0])+V3([o[0],o[1]+(8 if B.bike!='ninja' else -6),o[2]-44]);p.add(rev([(0,-9),(9,-9),(12,-6),(12,3),(8,8),(0,9)],24).xf(M,o-n*17),'schwarz');p.add(tube([o-n*24,z+V3([0,0,14]),z],6,14,fil=8),'schwarz');p.add(tube([z-V3([10,0,0]),z+V3([10,0,0])],16.,28),'rot');p+=bolt(5,typ='inbus').xf(aim(n),o-n*4+u*0) if False else P()
@@ -120,10 +133,16 @@ def _(B):bank_muster(B,'waben')
 @teil('sitzbank','sit_karo',S5E,farbe=['#b9bcc0',0.,.6])
 def _(B):bank_muster(B,'karo')
 def bank_rippen(B,mitte=60.,mats=('sitz',)):
-    V=alle_punkte(B.M['sitzbank__stock'],mats);z0=np.percentile(V[:,2],35)
-    def f(W):
-        X=W.copy();b=np.interp(W[:,1],[V[:,1].min(),V[:,1].max()],[z0,z0]);k=np.clip((W[:,2]-b)/40,0,1);X[:,2]+=k*(1.2+2.6*np.clip(np.sin(W[:,1]*2*math.pi/44.)*1.6,-1,1));return X
-    B.an('frame',kopie(B,'sitzbank__stock',xf=f,teilen=lambda C,m:np.where((abs(C[:,0])<mitte)&(C[:,2]>z0+16),'rot','gummi') if m in mats else np.full(len(C),m,object)))
+    """Bezug mit farbiger Mittelbahn und aufgesetzten Querrippen"""
+    V=alle_punkte(B.M['sitzbank__stock'],mats);yy=np.arange(V[:,1].min(),V[:,1].max(),14.);oz=V3([V[(abs(V[:,1]-y)<16)&(abs(V[:,0])<mitte+8)][:,2].max(initial=-1) for y in yy]);yy,oz=yy[oz>0],oz[oz>0];ob=lambda y:np.interp(y,yy,oz);y0,y1=V[:,1].min()+34,V[:,1].max()-30
+    p=kopie(B,'sitzbank__stock',teilen=lambda C,m:np.where((abs(C[:,0])<mitte)&(C[:,2]>ob(C[:,1])-13),'rot','gummi') if m in mats else np.full(len(C),m,object));D=np.concatenate([g.V[g.T] for g,m,_ in p.it if m in('rot','gummi')])
+    for k in range(int((y1-y0)/26)+1):
+        y=y0+k*26;q=[]
+        for x in np.linspace(-mitte+4,mitte-4,9):
+            z=strahl(D,(x,y,1300),(0,0,-1))
+            if z is not None:q.append(z+V3([0,0,.8]))
+        if len(q)==9 and max(abs(np.diff([a[2] for a in q])))<9:p.add(tube(q,3.4,8),'rot')
+    B.an('frame',p)
 @teil('sitzbank','sit_enduro',S5E,farbe=['#26262a',0.,.8])
 def _(B):bank_rippen(B)
 @teil('sitzbank','er_sit_rippen',['eride','beta'],farbe=['#1f63d6',0.,.7])
@@ -140,13 +159,13 @@ def lampe_mitte(B):
 @teil('scheinwerfer','lic_kugel',S5E)
 def _(B):
     """schwarze Kugellampe mit H4-Einsatz: runde Schale, Chromring, gewoelbtes Glas, zwei Laschen zur Gabel"""
-    c,r=lampe_mitte(B);R=max(r+8,68.);o=c+V3([0,-6,0]);A=aim((0,1,0),(0,0,1));t=np.linspace(0,math.pi/2,12);p=P((rev([(max(R*math.sin(a),0),-R*1.02*math.cos(a)) for a in t]+[(R,4)],52).xf(A,o),'schwarz',None))
+    c,r=lampe_mitte(B);R=max(r+2,62.);o=c+V3([0,-6,0]);A=aim((0,1,0),(0,0,1));t=np.linspace(0,math.pi/2,12);p=P((rev([(max(R*math.sin(a),0),-R*1.02*math.cos(a)) for a in t]+[(R,4)],52).xf(A,o),'schwarz',None))
     p.add(rev([(R-7,3),(R+1,3),(R+3,5),(R+3,11),(R,15),(R-5,16),(R-7,14)],56).xf(A,o),'chrom');p.add(rev([(5,-24),(R*.45,-16),(R*.75,-4),(R-7,10)],44).xf(A,o),'spiegel');p.add(rev([(R-6,13),(R*.72,18),(R*.36,21.5),(0,22.5)],44).xf(A,o),'glas');p.add(rev([(8,-22),(8,2),(6,5),(0,6)],20).xf(A,o),'licht_vorn')
     x,g_=88.,1
     for g in(1,-1):p.add(band([o+V3([g*(R-2),-4,0]),o+V3([g*(R+9),-4,0]),o+V3([g*(R+13),-66,-4])],26,3,(0,0,1),6),'schwarz');p+=bolt(8,typ='inbus').xf(aim((g,0,0)),o+V3([g*(R+1),-4,0]))
     for z in(-9,9):p.add(tube([o+V3([-R-10,-66,z*2]),o+V3([R+10,-66,z*2])],4,10),'schwarz')
     B.an('steer',p)
-@teil('scheinwerfer','fa_lic_gitter',S5E,mit=['scheinwerfer__stock'])
+@teil('scheinwerfer','fa_lic_gitter',['s51','s50'],mit=['scheinwerfer__stock'])
 def _(B):
     """Lampengitter: Ring mit fuenf Staeben, drei Klammern"""
     c,r=lampe_mitte(B);o=c+V3([0,8,0]);R=r+3;p=P();q=np.c_[R*np.cos(np.linspace(0,2*math.pi,49)),np.zeros(49),R*np.sin(np.linspace(0,2*math.pi,49))]+o;p.add(tube(q,3.,10),'schwarz')
@@ -155,7 +174,7 @@ def _(B):
     for a in(90,210,330):w=rad(a);d=V3([math.cos(w),0,math.sin(w)]);p.add(band([o+d*(R+1),o+d*(R+3)-V3([0,22,0])],12,2,np.cross(d,(0,1,0)),2),'schwarz')
     B.an('steer',p)
 @teil('scheinwerfer','lic_ring',S5E,farbe=['#7a2bd0',.8,.26])
-def _(B):B.an('steer',kopie(B,'scheinwerfer__stock',{'chrom':'rot'}))
+def _(B):B.an('steer',kopie(B,'scheinwerfer__stock',{'chrom':'rot','rot':'licht_hinten'}))
 @teil('scheinwerfer','er_lic_s2',['eride','beta','s51e'],mit=['scheinwerfer__stock'])
 def _(B):
     """zwei kleine Zusatzstrahler unter dem Scheinwerfer"""
@@ -244,16 +263,16 @@ def _(B):
     for g in(1,-1):
         X=np.linspace(0,1,15);Z_=np.linspace(0,1,17);Q=np.zeros((17,15,3))
         for i,v in enumerate(Z_):
-            z=330+v*400;b=150+38*math.sin(min(v*1.15,1)*math.pi)**.8-26*v;x0=62+22*v
+            z=330+v*335;b=150+38*math.sin(min(v*1.15,1)*math.pi)**.8-26*v;x0=62+22*v
             for j,u in enumerate(X):Q[i,j]=(g*(x0+u*b),232-(z-330)*.20-52*u*u-10*math.sin(v*math.pi)*0,z)
         a=np.concatenate([Q[0],Q[1:,-1],Q[-1,::-1][1:],Q[::-1,0][1:-1]])
         for s in(0,1):
             G=grid(Q+V3([0,s*2.4,0]));n=np.cross(G.V[G.T[:,1]]-G.V[G.T[:,0]],G.V[G.T[:,2]]-G.V[G.T[:,0]])[:,1].sum();p.add(G if (n>0)==(s==1) else G.flip(),'lack')
         p.add(tube(np.r_[a+V3([0,1.2,0]),a[:1]+V3([0,1.2,0])],3.2,8),'schwarz')
-        for z in(400,640):y=232-(z-330)*.20;p.add(band([(g*26,y-34,z),(g*60,y-12,z),(g*96,y-7,z)],22,3,(0,0,1),8),'schwarz');p+=bolt(8,typ='inbus').xf(aim((0,1,0)),(g*88,y-1,z))
+        for z in(400,600):y=232-(z-330)*.20;p.add(band([(g*26,y-34,z),(g*60,y-12,z),(g*96,y-7,z)],22,3,(0,0,1),8),'schwarz');p+=bolt(8,typ='inbus').xf(aim((0,1,0)),(g*88,y-1,z))
     B.an('frame',p)
 # ---------------------------------------------------------------- Schildhalter
-KEN=dict(s51=((0,-958,446),12,(0,-884,556)),s50=((0,-958,446),12,(0,-884,556)),s51e=((0,-958,446),12,(0,-884,556)),schwalbe=((0,-972,322),10,(0,-930,398)),star=((0,-972,322),10,(0,-930,398)),habicht=((0,-972,322),10,(0,-930,398)),beta=((0,-968,800),24,(0,-900,898)),eride=((0,-880,770),24,(0,-812,868)))
+KEN=dict(s51=((0,-958,446),12,(0,-884,556)),s50=((0,-958,446),12,(0,-884,556)),s51e=((0,-958,446),12,(0,-884,556)),schwalbe=((0,-972,322),10,(0,-930,398)),star=((0,-972,322),10,(0,-930,398)),habicht=((0,-972,322),10,(0,-930,398)),beta=((0,-950,836),24,(0,-868,923)),eride=((0,-880,770),24,(0,-812,868)))
 @teil('kennzeichen','ken_klein',S5E+VOGEL)
 def _(B):o,w,b=KEN[B.bike];B.an('frame',ken_flach(B,o,w,b,breit=98,hoch=112))
 @teil('kennzeichen','ken_carbon',S5E+VOGEL)
@@ -282,7 +301,7 @@ for i,(t1,t2,f) in dict(er_akk_chi60=('72 V','60 Ah',['#2b7de0',.2,.35]),er_akk_
         """groesserer Akku: farbiger Deckelrahmen und Schild mit Spannung auf beiden Seiten"""
         D=dreiecke(B,['frame','akku__stock']);p=P()
         for g in(1,-1):
-            t=strahl(D,(g*400,60,676),(-g,0,0));t=t if t is not None else V3([g*66,60,676]);k=strahl(D,(g*400,60,716),(-g,0,0));k=k if k is not None else t+V3([0,0,40]);u=unit(V3([k[0]-t[0],0,40.])) if abs(k[0]-t[0])<14 else V3([0,0,1.]);r=V3([0,float(g),0]);n=np.cross(r,u);n=n if n[0]*g>0 else -n;R=np.stack([r,u,n],1);o=t+n*1.
+            t=strahl(D,(g*400,92,640),(-g,0,0));t=t if t is not None else V3([g*66,92,640]);k=strahl(D,(g*400,92,680),(-g,0,0));k=k if k is not None else t+V3([0,0,40]);u=unit(V3([k[0]-t[0],0,40.])) if abs(k[0]-t[0])<14 else V3([0,0,1.]);r=V3([0,float(g),0]);n=np.cross(r,u);n=n if n[0]*g>0 else -n;R=np.stack([r,u,n],1);o=t+n*1.
             p.add(ext(rrect(92,58,7),0,3.4,1,k=1).xf(R,o),'rot');p.add(ext(rrect(86,52,5),3.3,3.9,.2,k=1).xf(R,o),'schwarz');p.add(text_geo(t1,FB,23,.5,.4,0,True,seg=3).xf(R,o+n*3.9+u*9),'dekorw');p.add(text_geo(t2,FB,14,.5,.4,0,True,seg=3).xf(R,o+n*3.9-u*14),'rot')
         B.an('frame',p)
 def emotor(B,R,rippen,text=None):
@@ -293,8 +312,8 @@ def emotor(B,R,rippen,text=None):
         p.add(rev([(R*.56,15),(R*.56,18),(R*.50,20),(0,20)],48).xf(M,o),'gefraest')
         for i in range(6):p+=bolt(5,typ='inbus',washer=False).xf(M,o+M@V3([*pol(R*.42,60*i),20.]))
     B.an('frame',p)
-MOT=(-14.,338.)
-for i,f,R,k in(('er_mot_deckel',['#a02bd0',.8,.26],58.,0),('er_mot_xlb',['#1445b8',.7,.3],64.,18),('er_mot_tm40',['#c5c8cc',.95,.3],68.,24),('er_mot_ryuga',['#c79a3c',.85,.28],70.,30),('er_mot_ryuga81',['#b01216',.75,.28],74.,36)):
+MOT=(-21.,359.)
+for i,f,R,k in(('er_mot_deckel',['#a02bd0',.8,.26],62.,0),('er_mot_xlb',['#1445b8',.7,.3],64.,18),('er_mot_tm40',['#c5c8cc',.95,.3],68.,24),('er_mot_ryuga',['#c79a3c',.85,.28],69.,30),('er_mot_ryuga81',['#b01216',.75,.28],71.,36)):
     @teil('motor',i,'eride',farbe=f)
     def _(B,R=R,k=k):emotor(B,R,k)
 @teil('kuehlung','er_kue_lamellen','eride',farbe=['#c5c8cc',.95,.3])
@@ -308,7 +327,7 @@ def _(B):
     z=462.;y=vorderrohr(B,z)+6;p=P();R=np.stack([(-1,0,0),(0,0,1),(0,1,0)],1).astype(float)
     for x in(-34,34):
         p.add(ext(rrect(64,64,7),0,24,1.6,[circle(28,40)],k=1).xf(R,(x,y,z)),'schwarz');p.add(rev([(0,3),(11,3),(11,20),(9,21.5),(0,21.5)],24).xf(R,(x,y,z)),'schwarz')
-        for i in range(7):w=360/7*i;p.add(ext(ccw([pol(10,w),pol(27,w+6),pol(27,w+34),pol(10,w+26)]),10,13,.6,k=1).xf(R@rotm((0,1,0),0),(x,y,z)),'plastik')
+        for i in range(7):w=360/7*i;p.add(ext(ccw([pol(10,w),pol(27,w+6),pol(27,w+34),pol(10,w+26)]),12,15,.6,k=1).xf(R,(x,y,z)),'alu')
         for a in(-27,27):
             for b in(-27,27):p+=bolt(4,typ='inbus').xf(aim((0,1,0)),(x+a,y+24,z+b))
     B.an('frame',p)
@@ -318,14 +337,15 @@ for i,f in dict(er_sch_bash=['#c5c8cc',.95,.3],er_sch_bash_bunt=['#7a2bd0',.8,.2
     @teil('buegel',i,'eride',farbe=f)
     def _(B):
         """Unterfahrschutz: gekantetes Alublech mit Langloechern und Senkschrauben"""
-        D=dreiecke(B,'frame');q=[]
-        for y in(-120,-40,40,120,200):
-            t=strahl(D,(0,y,60),(0,0,1));t2=strahl(D,(50,y,60),(0,0,1));z=min([k[2] for k in(t,t2) if k is not None and k[2]<340] or [250]);q.append((y,z))
-        z=min(k[1] for k in q)-5;p=P();Pf=[(0,-138,z+34),(0,-112,z),(0,176,z),(0,268,z+78),(0,286,z+150)];p.add(band(Pf,168,3.2,(1,0,0),26),'rot')
-        for y in(-70,10,90,150):
-            for x in(-46,0,46):p.add(ext(rrect(30,12,5.9),-.5,.6,.2,k=1).xf(np.stack([(-1,0,0),(0,1,0),(0,0,-1)],1).astype(float),(x,y,z-1.6)),'schwarz')
-        for x in(-70,70):
-            for y in(-90,140):p+=bolt(6,typ='inbus').xf(aim((0,0,-1)),(x,y,z-1.8))
+        D=dreiecke(B,['frame','akku__stock']);C=V3([0,60,470]);Q=[]
+        for w in range(-122,-26,8):
+            d=V3([0,math.cos(rad(w)),math.sin(rad(w))]);t=[strahl(D,C+d*600+V3([x,0,0]),-d) for x in(-45,0,45)];Q.append(C+d*(max(float((k-C)@d) for k in t if k is not None)+7))
+        Q=[(Q[max(i-1,0)]+Q[i]*2+Q[min(i+1,len(Q)-1)])/4+unit(Q[i]-C)*2 for i in range(len(Q))];p=P((band(Q,166,3.2,(1,0,0),14),'rot',None))
+        for i in(2,4,6,8):
+            t=unit(Q[i+1]-Q[i-1]);n=unit(np.cross((1.,0,0),t));n=n if n@(Q[i]-C)>0 else -n;R=np.stack([(1,0,0),np.cross(n,(1.,0,0)),n],1)
+            for x in(-46,0,46):p.add(ext(rrect(30,11,5.4),1.2,2.1,.2,k=1).xf(R,Q[i]+V3([x,0,0])),'schwarz')
+            if i in(2,8):
+                for x in(-72,72):p+=bolt(6,typ='inbus').xf(aim(n),Q[i]+V3([x,0,0])+n*1.6)
         B.an('frame',p)
 def tafel_vorn(B,o,b,h,n_,neig,eltern='steer',m='dekorw'):
     a=rad(neig);n=V3([0,math.cos(a),math.sin(a)]);u=V3([0,-math.sin(a),math.cos(a)]);R=np.stack([(-1,0,0),u,n],1);o=V3(o,float);U=fillet([(-b*.36,-h/2),(b*.36,-h/2),(b/2,-h*.1),(b/2,h*.36),(b*.40,h/2),(-b*.40,h/2),(-b/2,h*.36),(-b/2,-h*.1)],[16,16,30,18,16,16,18,30],16,True);p=P((ext(ccw(U),-1.6,1.6,1,k=2).xf(R,o),m,None));p.add(text_geo(n_,FB,h*.52,.5,.4,0,True,seg=5).xf(R,o+n*1.7),'schwarz')
@@ -334,16 +354,21 @@ def tafel_vorn(B,o,b,h,n_,neig,eltern='steer',m='dekorw'):
     p.add(band([o-n*3+u*20,o-n*30+u*24,o-n*44+u*10],30,3,(1,0,0),10),'schwarz');return p
 @teil('verkleidung','er_num_tafel','eride')
 def _(B):
-    V=alle_punkte(B.M['steer'],('schwarz','plastik','kasten','lack'));t=strahl(dreiecke(B,'steer'),(0,800,890),(0,-1,0));y=t[1] if t is not None else 440.;B.an('steer',tafel_vorn(B,(0,y+12,868),196,214,'96',14))
+    V=alle_punkte(B.M['steer'],('schwarz','plastik','kasten','lack'));t=strahl(dreiecke(B,'steer'),(0,800,890),(0,-1,0));y=t[1] if t is not None else 440.;B.an('steer',tafel_vorn(B,(0,y+22,858),190,206,'96',14))
 @teil('blinker','er_bli_kit','eride')
 def _(B):
     for q,sg in(('l',-1),('r',1)):blinker_an(B,'__v'+q,B.ort('anb_blinker_v'+q),(sg,0,0),1,78,20,'steer');blinker_an(B,'__h'+q,B.ort('anb_blinker_h'+q)+V3([0,-190,18]),(sg,-.15,0),-1,78,20)
 @teil('gepaeck','er_gep_heck','eride')
 def _(B):
     """Alutraeger hinter der Sitzbank"""
-    p=P((tube([(-62,-586,926),(-62,-820,960),(62,-820,960),(62,-586,926)],7,16,fil=34),'schwarz',None))
-    for y in(-640,-700,-760):p.add(ext(rrect(124,16,4),-2,2,.8,k=1).xf(rotm((1,0,0),-8),(0,y,926+(-586-y)*.145)),'schwarz')
-    for g in(1,-1):p.add(tube([(g*62,-720,944),(g*52,-640,880),(g*46,-560,846)],6,14,fil=20),'schwarz');p+=bolt(8,typ='inbus').xf(aim((g,0,0)),(g*52,-562,847))
+    D=dreiecke(B,[n for n in B.M if n.startswith(('sitzbank__stock','kotfluegel__stock','frame','ruecklicht__stock'))]);h=lambda x,y:(lambda t:float(t[2]) if t is not None else None)(strahl(D,(x,y,1300),(0,0,-1)));a,b=-560.,-790.;za,zb=[(h(0,y) or 930)+34 for y in(a,b)]
+    zz=lambda y:za+(zb-za)*(y-a)/(b-a);p=P((tube([(-58,a,za),(-58,b,zb),(58,b,zb),(58,a,za),(-58,a,za)],6.5,16,fil=30),'schwarz',None))
+    for y in(-610,-665,-720):p.add(ext(rrect(114,16,4),-2,2,.8,k=1).xf(rotm((1,0,0),math.degrees(math.atan2(zb-za,b-a))+(180 if False else 0)),(0,y,zz(y))),'schwarz')
+    for y in(-590,-750):
+        for x in(-34,34):
+            q=h(x,y)
+            if q:p.add(tube([(x,y,zz(y)),(x,y,q-2)],5.5,14),'schwarz');p.add(rev([(0,0),(13,0),(13,3),(6,5)],24).xf(t=(x,y,q-1)),'gefraest')
+        p.add(ext(rrect(114,16,4),-2,2,.8,k=1).xf(t=(0,y,zz(y))),'schwarz')
     B.an('frame',p)
 def farbe_kopie(B,n,e,st,**k):B.an(e,kopie(B,n,st,**k),'__'+n.split('__')[-1] if n.count('__')>1 else '')
 for i,f in dict(er_gab_ferro=['#c08a24',.9,.26],er_gab_formula=['#2a2a2e',.7,.3]).items():
@@ -354,7 +379,7 @@ for i,m,q,z in(('er_dae_schwinge','eride','lack','gefraest'),('er_schw_carbon','
     def _(B,q=q,z=z):
         n=B.M['swingarm'];k=q if q and any(d['mat']==q for d in n.surf) else max([d for d in n.surf if d['mat'] in('stahl','schwarz','gabelalu','lack','gefraest')],key=lambda d:len(d['T']) if d['mat']!='gummi' else 0)['mat'];B.an('swingarm',kopie(B,'swingarm',{k:z},nur=(k,),dick=.6))
 @teil('lenker','er_len_70','eride',farbe=ROT)
-def _(B):B.an('steer',kopie(B,'lenker__stock',{'schwarz':'rot'}))
+def _(B):B.an('steer',kopie(B,'lenker__stock',{'rot':'licht_hinten'},teilen=lambda C,m:np.where(abs(C[:,0])<212,'rot',m) if m in('plastik','bruenier') else np.full(len(C),{'rot':'licht_hinten'}.get(m,m),object)))
 # ---------------------------------------------------------------- Bremsen E Ride und Beta
 def bremse(B,R,Rk,win,kolben,wellen,stern,xv,m='rot',loch=((9,24,2.8,0.),(17,24,2.8,7.5))):
     o=B.ort('wheel_f');rg=R-34;q=scheibe(R,0,wellen,5. if wellen else 0.,[(R-a,k,r,v) for a,k,r,v in loch],4.4,ring=rg,m='edelstahl',stern=(stern,30,12,6.),nr=rg+1,mast='gefraest');ansatz(q,0,3,6,42);B.an('wheel_f',ans_rad(q,o+V3([xv,0,0])),'__rv')
@@ -393,15 +418,20 @@ def _(B):plastik(B,'rot')
 @teil('gabel','bt_gab_usd','beta',farbe=['#c08a24',.9,.26])
 def _(B):B.an('steer',kopie(B,'gabel__stock__o',{'chrom':'rot'},dick=1.6),'__o');B.an('fork_lower',kopie(B,'gabel__stock__u'),'__u')
 @teil('lenker','bt_len_cross','beta',farbe=['#c79a3c',.85,.27])
-def _(B):B.an('steer',kopie(B,'lenker__stock',{'alu':'rot','schwarz':'rot'}))
+def _(B):B.an('steer',kopie(B,'lenker__stock',teilen=lambda C,m:np.where(abs(C[:,0])<205,'rot',m) if m in('alu','schwarz') else np.full(len(C),{'rot':'licht_hinten'}.get(m,m),object)))
 def auspuff_neu(B,st):B.an('frame',kopie(B,'auspuff__stock',st));B.mk('fx_exhaust','frame',B.ort('fx_exhaust'),(0,-1,.1))
 @teil('auspuff','bt_aus_95','beta')
-def _(B):auspuff_neu(B,{'stahl':'titan','grauguss':'titan','bruenier':'titan','schwarz':'carbon','plastik':'carbon'})
+def _(B):auspuff_neu(B,{'stahl':'titan','grauguss':'titan','bruenier':'titan','schwarz':'carbon','plastik':'carbon','kasten':'carbon'})
 @teil('auspuff','bt_aus_tief','beta',farbe=['#b01216',.7,.3])
-def _(B):auspuff_neu(B,{'schwarz':'rot','plastik':'rot'})
+def _(B):auspuff_neu(B,{'kasten':'rot'})
 @teil('scheinwerfer','bt_lic_cross','beta')
 def _(B):
     """Startnummer-Maske mit kleiner Lampe"""
     c,r=lampe_mitte(B);p=tafel_vorn(B,(0,c[1]-10,c[2]+44),226,250,'50',16);p+=strahler(92,40,34,2).xf(rotm((1,0,0),-6),(0,c[1]+20,c[2]-26));B.an('steer',p)
 @teil('kotfluegel','bt_kot_sm','beta')
 def _(B):B.an('steer',kopie(B,'kotfluegel__stock__v',None,[((0,-1,0),-790.)]),'__v')
+@teil('griffe','gri_hell',VOGEL,farbe=['#b4b4ab',0.,.7])
+def _(B):
+    for s in'lr':B.an('steer',kopie(B,'griffe__stock__'+s,{'gummi':'rot'}),'__'+s)
+@teil('spiegel','spi_muschel',S5E+VOGEL,farbe=['#d9dce0',1.,.12])
+def _(B):spiegel_paar(B,circle(48,44),[(0,0,0),(4,4,46),(20,8,120)],(46,-4,158),'rot','chrom',5.,tief=24.)

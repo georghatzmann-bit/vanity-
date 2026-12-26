@@ -192,6 +192,7 @@
   },
   "beta": {
    "liter": 6.5,
+   "lauf": 0.94,
    "sorte": "gemisch",
    "hahn": [
     -0.06,
@@ -216,6 +217,7 @@
   },
   "jet": {
    "liter": 7.2,
+   "lauf": 0.89,
    "sorte": "gemisch",
    "stutzen": {
     "o": [
@@ -231,11 +233,14 @@
     "r": 0.04,
     "h": 0.01,
     "art": "klappe",
+    "quer": 25,
+    "abstand": 0.52,
     "gelenk": -1
    }
   },
   "ninja": {
    "liter": 11.0,
+   "lauf": 1.06,
    "sorte": "e5",
    "stutzen": {
     "o": [

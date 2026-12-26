@@ -2,6 +2,7 @@ extends SceneTree
 ## TANKEN (bike/tank.gd, bike/tanken.gd, bike/tank_bild.gd, world/zapfsaeule.gd) ohne Bild, mit echtem Moped, echter Physik und der echten Esso-Kollision.
 ##   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 60 --path . --script res://dev/test_tanken.gd -- [--teil=reichweite,reserve,ablauf,geld,kanister,stand,regel,netz] [--moped=s51,ninja]
 ## reichweite: 3 Fahrweisen je Moped, hochgerechnet auf den vollen Tank (Vorgabe: gemischt 45 min, gemuetlich bis 60, Dauervollgas ab 30)
+## netz: zwei Freunde tanken zugleich an anderen Saeulen, gespeist mit den Nachrichten des eigenen Ablaufs (geprueft wie auf der Leitung); ihre Hand, Pistole und Anzeige muessen genauso stimmen
 ## ablauf: an der Saeule von beiden Seiten; Hand am Griff (hoechstens 15 mm daneben), Pistole im Stutzen, Volltanken 12 bis 15 s, F laesst danach aufsteigen
 const Tank := preload("res://scripts/bike/tank.gd"); const TB := preload("res://scripts/bike/tank_bild.gd")
 const ALLE := ["s51", "s50", "schwalbe", "star", "habicht", "s51e", "sr50", "beta", "jet", "ninja"]
@@ -25,7 +26,7 @@ func _run() -> void:
 	g = root.get_node("Game"); g.state = g.new_state(); g.settings = g.default_settings(); load("res://scripts/core/input_setup.gd").setup(); g.in_menu = false; seed(3); w = Welt.new(); root.add_child(w); var bo := Boden.new(); w.sys = {ground = bo}; w.add_child(bo); g.world = w
 	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(4000, 2, 4000); cs.shape = bx; sb.add_child(cs); sb.position.y = -1; root.add_child(sb)
 	root.get_node("Events").toast.connect(func(a: String, b: String, _k: String) -> void: meld.append(a + ": " + b))
-	for t in str(arg.get("teil", "reichweite,reserve,ablauf,geld,kanister,stand,regel")).split(","): print("== ", t); await call("t_" + t)
+	for t in str(arg.get("teil", "reichweite,reserve,hahn,ablauf,geld,kanister,stand,regel,netz")).split(","): print("== ", t); await call("t_" + t)
 	print("ERGEBNIS tanken: %d Pruefungen, %d Fehler" % [checks, fails]); quit(1 if fails else 0)
 func mopeds() -> Array: return str(arg.moped).split(",") if arg.has("moped") else ALLE
 func moped(id: String, p := Vector3(0, .05, 0), gier := 0.0, tank := 1.0) -> void:
@@ -42,19 +43,29 @@ func fahre(sek: float, soll: float, voll := false) -> float:          # Minuten,
 func t_reichweite() -> void:
 	for id: String in mopeds():
 		await moped(id); Input.action_press(&"gas", 1.0); await takte(240); var lang := await fahre(20.0, 30.0 / 3.6); var voll := await fahre(20.0, 99.0, true); var misch := 0.0; var s := 0.0
-		for soll: float in [50.0, 30.0, 50.0, 8.0, 60.0, 30.0]: var m := await fahre(8.0, soll / 3.6); misch += 8.0 / 60.0 / m; s += 8.0 / 60.0
-		var gem := s / misch; ok("%-9s" % id, gem > 40.0 and gem < 51.0 and voll > 27.0 and voll < 36.0 and lang > 50.0 and lang < 72.0, "gemischt %.0f min, 30 km/h %.0f min, Vollgas %.0f min  |  %.1f l, voll %.2f €" % [gem, lang, voll, Tank.liter(id), Tank.voll_preis(id)])
+		for soll: float in ([50.0, 30.0, 50.0, 8.0, 60.0, 30.0] if id != "ninja" else [50.0, 70.0, 30.0, 95.0, 8.0, 70.0]):          # die 125er faehrt gemischt auch ueber Land
+			var m := await fahre(8.0, soll / 3.6); misch += 8.0 / 60.0 / m; s += 8.0 / 60.0
+		var gem := s / misch; ok("%-9s" % id, gem > 40.0 and gem < 51.0 and voll > 27.0 and voll < 36.0 and lang > 47.0 and lang < 62.0, "gemischt %.0f min, 30 km/h %.0f min, Vollgas %.0f min  |  %.1f l, voll %.2f €" % [gem, lang, voll, Tank.liter(id), Tank.voll_preis(id)])
 		if id == "s51":
 			for a: StringName in [&"gas"]: Input.action_release(a)
-			var stand: float = bike.tank.inhalt; bike.motor.aus = true; await takte(120); ok("Motor aus: kein Verbrauch", is_equal_approx(stand, bike.tank.inhalt)); g.in_menu = true
-			bike.input_enabled = false; bike.motor.aus = false; await takte(60); ok("Menue: kein Verbrauch", is_equal_approx(stand, bike.tank.inhalt)); bike.input_enabled = true; g.in_menu = false
+			var stand: float = bike.tank.inhalt; Input.action_press(&"bremse", 1.0); await bis(900, func() -> bool: return bike.st.speed < .1); Input.action_release(&"bremse"); await ab(); await takte(60); stand = bike.tank.inhalt; await takte(120); ok("Motor aus: kein Verbrauch", not bike.st.engine_on and is_equal_approx(stand, bike.tank.inhalt)); g.in_menu = true
+			bike.input_enabled = false; bike.motor.aus = false; await takte(2); stand = bike.tank.inhalt; await takte(60); ok("Menue: kein Verbrauch", is_equal_approx(stand, bike.tank.inhalt)); bike.input_enabled = true; g.in_menu = false
 func t_reserve() -> void:
 	for id: String in ["s51", "ninja"]:
 		await moped(id, Vector3(0, .05, 0), 0.0, .1503); Input.action_press(&"gas", .6); var min_ps := false; var r := await bis(60 * 25, func() -> bool: return bike.st.reserve); ok(id + ": Reserve kommt", r, "bei %.3f" % bike.st.tank); await takte(80)
-		ok(id + ": Meldung mit Minuten und Esso", meld.any(func(m: String) -> bool: return m.begins_with("Reserve") and "Esso" in m), str(meld.slice(-1))); ok(id + ": Motor laeuft weiter", bike.st.engine_on); ok(id + ": rund 7 Minuten Rest", absf(bike.tank.minuten() - 6.75) < .4, "%.1f min" % bike.tank.minuten())
+		ok(id + ": Meldung mit Minuten und Esso", meld.any(func(m: String) -> bool: return m.begins_with("Reserve") and "Esso" in m), str(meld.slice(-1))); ok(id + ": Motor laeuft weiter", bike.st.engine_on); if id == "s51": ok("s51: Hand war am Benzinhahn", bike.rider.hahn_ab < .06, "%.0f mm" % (bike.rider.hahn_ab * 1000.0))
+		ok(id + ": rund 7 Minuten Rest", absf(bike.tank.minuten() - 6.75) < .4, "%.1f min" % bike.tank.minuten())
 		bike.tank.inhalt = .0008; var leer := await bis(60 * 25, func() -> bool: return bike.tank.leer); ok(id + ": laeuft leer, Motor aus", leer and not bike.st.engine_on, "%.1f km/h beim Ausgehen" % (bike.st.speed * 3.6)); await takte(20); ok(id + ": Meldung leer", meld.any(func(m: String) -> bool: return m.begins_with("Tank leer")))
 		var v0: float = bike.st.speed; await takte(60); ok(id + ": rollt aus", bike.st.speed > .5 and bike.st.speed < v0, "%.1f -> %.1f km/h" % [v0 * 3.6, bike.st.speed * 3.6]); Input.action_release(&"gas"); await bis(60 * 40, func() -> bool: return bike.st.speed < .3); Input.action_press(&"gas", 1.0); await takte(240); ok(id + ": schieben geht", bike.st.speed > .6 and bike.st.speed < 3.0 and not bike.st.engine_on, "%.1f km/h" % (bike.st.speed * 3.6))
 		Input.action_release(&"gas"); await takte(90); bike.tank.fuellen(bike, .3); Input.action_press(&"gas", 1.0); var an := await bis(240, func() -> bool: return bike.st.engine_on and bike.st.speed > 3.0); ok(id + ": nach dem Tanken springt er an", an and not bike.st.reserve, "%.1f km/h" % (bike.st.speed * 3.6)); Input.action_release(&"gas")
+
+## Griff an den Benzinhahn in der Fahrt: die linke Hand kommt wirklich hin (gemessen am Knochen, Handmitte 8 cm davor) und ist nach 1,4 s zurueck am Lenker
+func t_hahn() -> void:
+	for id: String in mopeds():
+		if not Tank._m(id).has("hahn"): continue
+		await moped(id); Input.action_press(&"gas", .4); await takte(150); var h: Array = Tank._m(id).hahn; var o := Vector3(h[0], h[1], h[2]); var r: Node3D = bike.rider; r.hahn(o); var nah := INF; var knochen: int = r.skel.find_bone("hand_l"); for i in 100:
+			await process_frame; nah = minf(nah, (bike.visual.global_transform.affine_inverse() * r.skel.global_transform * r.skel.get_bone_global_pose(knochen).origin).distance_to(o))
+		ok(id + ": Hand am Hahn", r.hahn_ab < .075 and nah < .20, "Ziel %.0f mm, Handgelenk %.0f mm davor" % [r.hahn_ab * 1000.0, nah * 1000.0]); Input.action_release(&"gas")
 
 # ---------------------------------------------------------------- Saeule
 var L: Node3D
@@ -79,7 +90,7 @@ func durch(halten: Callable) -> Dictionary:
 	f.tanken.fern_f = false; e.zeit = t / 60.0; return e
 func t_ablauf() -> void:
 	for id: String in mopeds():
-		for ri: float in [1.0, -1.0]:
+		for ri: float in ([1.0, -1.0] if not arg.has("seite") else [float(str(arg.seite))]):
 			g.state.money = 100; await an_saeule(id, 8, .02, ri); if ri > 0.0: ok(id + ": Hinweis im Sattel", str(f.hinweis().get("text", "")) == "Absteigen und tanken", str(f.hinweis()))
 			var geld := int(g.state.money); if not await ab(): ok(id + " steigt ab", false); continue
 			if ri > 0.0: ok(id + ": Hinweis zu Fuss", str(f.hinweis().get("text", "")) == "Tanken", str(f.hinweis()))
@@ -105,3 +116,27 @@ func t_stand() -> void:
 func t_regel() -> void:
 	await moped("s51", Vector3(0, .05, 0), 0.0, .3); g.setze_runde(g.eigene_regeln().merged({tanken = false}, true), true); Input.action_press(&"gas", 1.0); await takte(300); ok("Regel aus: kein Verbrauch, kein Kanister", absf(bike.tank.inhalt - .3) < .0001 and f.tanken.kanister_geht() != "" and Tank.aus()); bike.tank.inhalt = 0.0; bike.tank.leer = true; await takte(120); ok("Regel aus: auch ein leerer Tank faehrt", bike.st.engine_on and bike.st.speed > 1.0)
 	g.setze_runde({}); Input.action_release(&"gas"); await takte(5); ok("allein immer an", not Tank.aus()); var R: GDScript = load("res://scripts/net/regeln.gd"); for v: String in ["entspannt", "stunts", "normal", "hart"]: ok("Vorlage " + v, R.VORLAGEN[v].regeln.tanken == (v in ["normal", "hart"]) if R.VORLAGEN[v].has("regeln") else R.VORLAGEN[v].get("tanken") == (v in ["normal", "hart"]))
+func freund(nr: int, id: String, st: RefCounted) -> Dictionary:
+	var m: Node3D = load("res://scripts/net/mitfahrer.gd").new(); m.auch_ohne_bild = true; root.add_child(m); m.setup(nr, "Freund %d" % nr, Color.RED, g.stock_config(id)); var z: RefCounted = load("res://scripts/bike/bike_state.gd").new(); return {knoten = m, st = st, z = z, id = id, fehler = 0.0, wo = 0, spitze = 0.0, phasen = {}, besetzt = false, text = "", seil = 0.0}
+func t_netz() -> void:
+	var F: GDScript = load("res://scripts/net/mitfuss.gd"); var Pa: GDScript = load("res://scripts/net/paket.gd"); g.state.money = 100; await an_saeule("s51", 8, .72); var sa: Node3D = await esso(); var ich: RefCounted = sa.stelle(8); var kam := Camera3D.new(); root.add_child(kam); kam.make_current(); kam.global_position = ich.x * Vector3(0, 2.0, 6.0)
+	var fr := [freund(2, "s51", sa.stelle(2)), freund(3, "ninja", sa.stelle(12))]; for e: Dictionary in fr: e.st.zeige(0.0, 0.0, "", 0.0)
+	await bis(1200, func() -> bool: return fr.all(func(e: Dictionary) -> bool: return is_instance_valid(e.knoten.n) and is_instance_valid(e.knoten.n.rider))); await ab(); ok("ich tanke", f.tanken.druck()); var s := 0; var t := 0; var n0: Vector3 = fr[0].st.x.origin
+	while t < 60 * 60:
+		var k: Dictionary = f.tanken.netz(); if t % 6 == 0:
+			for e: Dictionary in fr:
+				var w_: Transform3D = (e.st.x as Transform3D) * (ich.x as Transform3D).affine_inverse(); var p := w_ * f.global_position; var gi: float = f.gier + w_.basis.get_euler().y; s += 1; var kk := k.duplicate(); if not kk.is_empty() and int(kk.n) >= 0: kk.n = e.st.nr
+				e.z.transform = w_ * bike.st.transform; e.knoten.paket(Pa.entpacke(Pa.packe(e.z, {}, Time.get_ticks_msec()))); var d := {t = "fuss", nr = e.knoten.id, s = s, a = 1, x = p.x, y = p.y, z = p.z, g = gi, v = f.gang.v, l = 0, u = 0, b = 0.0}; if not kk.is_empty(): d.k = kk
+				F.an_spieler(e, F.sauber(bytes_to_var(var_to_bytes(d)), e.knoten.id))
+		f.tanken.fern_f = true; await physics_frame; await process_frame; t += 1
+		for e: Dictionary in fr:
+			var mt: RefCounted = e.knoten.fuss.tankt if e.knoten.fuss else null; if mt == null or mt.bild == null: continue
+			var b: RefCounted = mt.bild; var ph := int(b.phase); e.phasen[ph] = true; if b.t > .5 and b.fehler > e.fehler: e.fehler = b.fehler; e.wo = ph
+			if ph == TB.P.TANKT and b.t > .5: e.spitze = maxf(e.spitze, ((b.ding.knoten as Node3D).global_transform * (b.ding.punkt as Vector3)).distance_to(b.stutzen())); e.besetzt = not e.st.frei and sa.naechste(e.knoten.n.global_position, true) != e.st.nr; e.seil = maxf(e.seil, e.st.seil.p[25].distance_to(e.st.pistole.global_transform * Vector3(0, -.004, .150)))
+		if t % 300 == 0 and arg.has("laut"): print("  t ", t, " k ", k, " | ", fr.map(func(e: Dictionary) -> Array: return [is_instance_valid(e.knoten.n), e.knoten.visible, e.knoten.fuss != null and e.knoten.fuss.an, e.knoten.fuss.tankt._k if e.knoten.fuss and e.knoten.fuss.tankt else "-"]))
+		if k.is_empty() and t > 200 and t % 6 == 2: break          # die letzte Nachricht (fertig) ist noch hinausgegangen
+	for i in 5: await physics_frame
+	for e: Dictionary in fr: ok("Freund mit %s tankt sichtbar" % e.id, e.phasen.size() >= 11 and e.fehler < .02 and e.spitze < .004 and e.seil < .03 and e.besetzt and e.st.frei and e.st.pistole.global_position.distance_to(e.st.halter.origin) < .001 and e.knoten.fuss.tankt.bild == null, "Phasen %d, Hand %.0f mm (Phase %d), Rohr %.0f mm, Schlauch %.0f mm, Saeule besetzt %s, danach frei %s" % [e.phasen.size(), e.fehler * 1000.0, e.wo, e.spitze * 1000.0, e.seil * 1000.0, e.besetzt, e.st.frei])
+	ok("kaputte Nachricht wird verworfen", F.sauber({t = "fuss", s = 1, a = 1, x = 0, y = 0, z = 0, g = 0, v = 0, l = 0, u = 0, b = 0, k = {p = "x"}}, 2).get("k", {1: 1}).is_empty())
+	var tw := freund(4, "s51", sa.stelle(2)); tw.knoten.queue_free(); for e: Dictionary in fr: e.knoten.queue_free()
+	await takte(5); ok("geht einer weg, ist seine Saeule frei", sa.stelle(2).frei and n0 != Vector3.ZERO); kam.queue_free()

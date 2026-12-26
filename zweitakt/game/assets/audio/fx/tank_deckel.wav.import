@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://d0qk0uue7ahji"
+path="res://.godot/imported/tank_deckel.wav-32058be92debc92de13a74989471ea3f.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_deckel.wav"
+dest_files=["res://.godot/imported/tank_deckel.wav-32058be92debc92de13a74989471ea3f.sample"]
 
 [params]
 

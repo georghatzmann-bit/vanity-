@@ -17,11 +17,12 @@ void fragment() {
 	float sp = .42, ro, ao = 1.0;
 	// ---- Grundmischung: warmes Grau mit hellem Splitt (Strassenfotos 2020), Nebenstrassen aelter und heller
 	float old = clamp(.24 + age * .60 + (lo.b - .5) * .7 - smoothstep(2.6, 3.8, hw) * .14 * car, 0.0, 1.0); old = mix(old, .35, hwy);
-	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.072, .070, .069), vec3(.130, .125, .118), old); tgt = mix(tgt, mix(vec3(.140, .130, .118), vec3(.112, .104, .096), age), geh); tgt = mix(tgt, vec3(.122, .103, .096), rot); tgt *= mix(1.0, lum / .095, .40);
+	float lum = clamp(dot(tint, vec3(.3, .6, .1)) * .60, .055, .15); vec3 tgt = mix(vec3(.072, .070, .069), vec3(.130, .125, .118), old); tgt = mix(tgt, mix(vec3(.176, .168, .156), vec3(.140, .133, .124), age), geh);   // Gehweg-Asphalt: aelter, heller, feiner als die Fahrbahn
+	float korn = mix(1.0, .62, geh); tgt = mix(tgt, vec3(.122, .103, .096), rot); tgt *= mix(1.0, lum / .095, .40);
 	float mb = smoothstep(.3, .7, old + (c1.b - .5) * .6); vec3 alb; vec2 dn; float hh; Lay a;
-	if (mb < .5) { a = lay_g(p, 9, .70, px, py); alb = recolor(a, 9, tgt); } else { a = lay_g(p, 10, .78, px, py); alb = recolor(a, 10, tgt); }
+	if (mb < .5) { a = lay_g(p, 9, .70 * korn, px, py); alb = recolor(a, 9, tgt); } else { a = lay_g(p, 10, .78 * korn, px, py); alb = recolor(a, 10, tgt); }
 	dn = a.n; ro = a.r; ao = a.o; hh = a.h; float mbk = abs(mb - .5) * 2.0;
-	if (mbk < .30 && len < 60.0) { Lay b; vec3 q; if (mb < .5) { b = lay_g(p, 10, .78, px, py); q = recolor(b, 10, tgt); } else { b = lay_g(p, 9, .70, px, py); q = recolor(b, 9, tgt); } float w = .5 * (1.0 - mbk / .30) * (1.0 - smoothstep(40.0, 60.0, len)); alb = mix(alb, q, w); dn = mix(dn, b.n, w); ro = mix(ro, b.r, w); hh = mix(hh, b.h, w); }
+	if (mbk < .30 && len < 60.0) { Lay b; vec3 q; if (mb < .5) { b = lay_g(p, 10, .78 * korn, px, py); q = recolor(b, 10, tgt); } else { b = lay_g(p, 9, .70 * korn, px, py); q = recolor(b, 9, tgt); } float w = .5 * (1.0 - mbk / .30) * (1.0 - smoothstep(40.0, 60.0, len)); alb = mix(alb, q, w); dn = mix(dn, b.n, w); ro = mix(ro, b.r, w); hh = mix(hh, b.h, w); }
 	alb = max(mix(tgt, alb, 1.0 + .20 * nearf), tgt * .25); alb *= .84 + .32 * (lo.b * .5 + c1.b * .5);
 	// Netzrisse in alten Belaegen
 	float al = smoothstep(.70, .86, old * .5 + lo.a * .3 + lo.b * .32) * (1.0 - hwy) * (1.0 - geh * .6) * .7 * nearf;
@@ -40,6 +41,7 @@ void fragment() {
 		if (ab.x < .30) { pm = 1.0; pnew = .55 + ab.y * .5; float r = abs(fract(s / 37.0) - .5) * 37.0; seam = smoothstep(18.45 - fw, 18.47, r); }
 		vec2 hc = vec2(floor(s / 13.0), side); vec2 h = hash22(hc); if (h.x < .42) flick(abs(q.x - (hc.x + .2 + .6 * h.y) * 13.0) - (.30 + .35 * hash12(hc + 7.0)), h.y * .8, fw, pm, seam, pnew);
 		vec2 g = hash22(vec2(floor(s / 88.0), side + 9.0)); if (g.x < .34) flick(abs(q.y - .55 - g.y * .4) - .19, .25 + g.y * .4, fw, pm, seam, pnew);
+		seam = max(seam, (1.0 - smoothstep(.008, .018 + fw, abs(fract((s + side * .37) / 7.5) - .5) * 7.5)) * .8);          // Querfugen alle 7,5 m
 		pm *= ganz; seam *= ganz;
 	} else {
 		float on = (1.0 - smoothstep(.02, .12, jf)) * step(typ, .7) * (1.0 - hwy * .6) * ganz;

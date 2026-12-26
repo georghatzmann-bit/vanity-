@@ -61,7 +61,7 @@ func _bild(q: String) -> void:
 		rig.cam.make_current()
 	for c in schicht.get_children(): c.free()
 	if not a.has("ohne_hud"):
-		var u: Control = load("res://scripts/ui/tacho.gd").new(300.0); schicht.add_child(u); u.position = root.get_visible_rect().size - Vector2(300 + 28 - 6, 300 + 28 - 14)
+		var u: Control = load("res://scripts/ui/tacho.gd").new(); schicht.add_child(u); u.position = root.get_visible_rect().size - Vector2(64 + u.BREIT, 56 + u.HOCH)
 		for i in 60: u.aktualisiere(halter, 1.0 / 60.0)
 	if halter.rider: halter.rider.visible = t[3] != "glas"
 	root.disable_3d = false

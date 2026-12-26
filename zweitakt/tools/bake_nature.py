@@ -116,12 +116,17 @@ def texturen(which):
             d=np.load(f);a=d['a'].astype(np.float32);J.append(dict(kind='tex',array=False,w=a.shape[1],h=a.shape[0],files=[raw('gras',mips(d['col'].astype(np.float32),a,(2,4)))],out='res://assets/models/natur/gras_farbe.res'))
     godot(J)
 
+def profil(P,u2):
+    """Halbmesser des Laubs je 0,5 m Hoehe von 0 bis 8 m (97 von 100 Blattpunkten). kronen_frei() braucht das, um Gehweg und Strasse freizuhalten"""
+    L=P[u2[:,1]>.5];r=np.hypot(L[:,0],L[:,2]);o=[]
+    for y in np.arange(0,8,.5):m=(L[:,1]>=y)&(L[:,1]<y+.5);o.append(round(float(np.percentile(r[m],97)),2) if m.sum()>8 else 0.)
+    return o
 def modelle(which):
     J=[];os.makedirs(ASSET+'/netze',exist_ok=True);meta=[]
     for i,n in enumerate(B.arten()):
         f=f'{TMP}/mesh/{n}.npz'
         if not os.path.exists(f):print('Netz fehlt',n);continue
-        d=np.load(f);m=json.loads(str(d['meta']));l=0;m|=dict(name=n,i=i,tri=[]);P=d['p0'];m['w']=float(np.abs(P[:,[0,2]]).max());m['top']=float(P[:,1].max())
+        d=np.load(f);m=json.loads(str(d['meta']));l=0;m|=dict(name=n,i=i,tri=[]);P=d['p0'];m['w']=float(np.abs(P[:,[0,2]]).max());m['top']=float(P[:,1].max());m['prof']=profil(P,d['u20'])
         while f'p{l}' in d:
             q=f'{TMP}/pack/m_{n}_{l}.bin';os.makedirs(TMP+'/pack',exist_ok=True);p=d[f'p{l}'];c=d[f'c{l}'].astype(np.float32)/255
             open(q,'wb').write(p.tobytes()+d[f'n{l}'].tobytes()+d[f't{l}'].tobytes()+d[f'uv{l}'].tobytes()+d[f'u2{l}'].tobytes()+c.astype(np.float32).tobytes()+d[f'f{l}'].astype(np.int32).tobytes())
@@ -259,7 +264,9 @@ def baeume_(which):
     T=cKDTree(np.c_[x,z]);dd,_=T.query(np.c_[x,z],k=5);nn=dd[:,1:].mean(1);nn[:len(nn0)]=nn0;cnt=np.array([len(q) for q in T.query_ball_point(np.c_[x,z],20)]);forst=bil(D['forst'],x,z);ort=bil(D['ort'],x,z);wie=at(D['wiese'],x,z)>0
     ro=lambda s,k:vnoise(x,z,s,k);u=rng.random(n);st=np.clip(ro(55,1)*.75+ro(17,2)*.45-.1,0,1);wald=forst>.60;rand=~wald&(forst>.30);stadt=~wald&(ort>.22);k=np.empty(n,object);k[:]=''
     # Baeume mit genauer Stelle von Fotos (daten/baeume_fest.json) ersetzen gemessene in ihrer Naehe
-    Fb=json.load(open(FEST))['baeume'];FX=np.array([(q['x'],q['z'],q['h'],q['r']) for q in Fb],float);q=cKDTree(FX[:,:2]).query(np.c_[x,z])[0]<4.;x,z=np.where(q,1e5,x),z      # weit weg, unten entfernt
+    FJ=json.load(open(FEST));Fb=FJ['baeume'];FX=np.array([(q['x'],q['z'],q['h'],q['r']) for q in Fb],float);q=cKDTree(FX[:,:2]).query(np.c_[x,z])[0]<4.
+    for a,c,e in FJ.get('weg',[]):q|=np.hypot(x-a,z-c)<e
+    x,z=np.where(q,1e5,x),z      # weit weg, unten entfernt
     kb=kronenbreite(D,x,z);breit=stadt&(h>5.5)&(kb>3.3)&~(con&(h>8))
     def pick(m,opts):
         """opts: [(Gewicht,Name)] ; Gewichte duerfen Felder sein"""
@@ -268,6 +275,7 @@ def baeume_(which):
         w=np.stack([np.broadcast_to(np.asarray(a,float),(n,))[i] if np.ndim(a) else np.full(len(i),float(a)) for a,_ in opts],1);c=np.cumsum(w,1);c/=c[:,-1:];j=(u[i,None]>c).sum(1);k[i]=np.array([q for _,q in opts],object)[np.minimum(j,len(opts)-1)]
     # Wald: Bestaende wechseln ueber Rauschfelder (Buche/Eiche, Fichte, Kiefer, wenig Laerche)
     fi=np.clip((st-.35)*2.2,0.05,1);ki=np.clip((.62-st)*2.2,0.05,1);la=np.clip((ro(40,3)-.72)*4,0,.5)
+    for a,c,e in FJ.get('kiefer',[]):pick((np.hypot(x-a,z-c)<e)&(forst>.30)&(h>=9)&(np.random.default_rng(91).random(n)<.62),[(.7,'kiefer_1'),(.3,'kiefer_2')])      # Kiefern laut Foto
     pick(wald&con&(h>=16),[(fi*.62,'fichte_1'),(fi*.38,'fichte_2'),(ki*.7,'kiefer_1'),(ki*.3,'kiefer_2'),(la,'laerche')]);pick(wald&con&(h>=10),[(.55,'fichte_2'),(.25,'kiefer_2'),(.2,'fichte_3')]);pick(wald&con,[(1,'fichte_3')])
     ei=np.clip((ro(48,4)-.35)*2,.05,1);pick(wald&(h>=17),[(.36,'buche_w1'),(.30,'buche_w2'),(ei*.34,'eiche_w'),(.05,'ahorn_g'),(.03,'birke_1')]);pick(wald&(h>=10),[(.30,'buche_w2'),(.22,'buche_r'),(.2,'eiche_w'),(.14,'birke_1'),(.14,'ahorn_g')]);pick(wald&(h>=5.5),[(.35,'birke_2'),(.35,'ahorn_m'),(.3,'kirsche_2')]);pick(wald,[(1,'jung')])
     # Waldrand/Feldgehoelz: tief beastete Randbaeume
@@ -310,7 +318,7 @@ def baeume_(which):
     for st in(.4,.8,1.2,1.6):
         if not len(i):break
         a,b_=bil(gx,A['x'][i],A['z'][i]),bil(gz,A['x'][i],A['z'][i]);l=np.hypot(a,b_)+1e-6;xn,zn=A['x'][i]+a/l*st,A['z'][i]+b_/l*st;d=FS.abstand(shapely.points(xn,zn),1.6);g=(d>=r[i]+.5)&(bil(D['haus'],xn,zn)>.9);A['x'][i[g]],A['z'][i[g]],ab[i[g]]=xn[g],zn[g],d[g];i=i[~g]
-    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);schreiben(A,META,K,D)
+    fm=fest&(ab<r+.5);print('Staemme in der Fahrspur entfernt',int(fm.sum()),'davon auf der Fahrbahn',int((fest&(ab<=r)).sum()));A={q:v[~fm] for q,v in A.items()};A=fahrbahn_frei(A,K,D);A=kronen_frei(A,K,D);schreiben(A,META,K,D)
 def fahrbahn_frei(A,K,D):
     """FESTE REGEL: Hecken und Buesche stehen nie auf der Fahrbahn (die belegten Linien sind bis 1,5 m ungenau, die Strassenbreite kommt aus der Klasse): bis 1,8 m neben den Rand ruecken, sonst weglassen"""
     CL=pickle.load(open(S+'/boden/net.pkl','rb'))['CL'];x,z=A['x'].astype(float),A['z'].astype(float);he=np.array(['hecke' in q for q in A['k']]);w=np.where(he,.45,.38*np.array([K[q]['w'] for q in A['k']]))*A['sx'].astype(float);P=shapely.points(x,z)
@@ -321,6 +329,25 @@ def fahrbahn_frei(A,K,D):
         if o<=1.8 and CL.distance(shapely.Point(t))>=w[j]*.9 and bil(D['haus'],t[:1],t[1:])[0]>.25:x2[j],z2[j]=t;n+=1
         else:weg[j]=True
     print('Hecken und Buesche von der Fahrbahn: gerueckt',n,'weggelassen',int(weg.sum()));A['x']=x2.astype(A['x'].dtype);A['z']=z2.astype(A['z'].dtype);return {q:v[~weg] for q,v in A.items()}
+LAUB=('linde','ahorn','buche','eiche','birke','apfel','kirsch','jung')
+def kronen_frei(A,K,D):
+    """Wie in echt: ueber der Fahrbahn haengt unter 4,2 m kein Ast, ueber Gehweg und Platz keiner unter 2,6 m. Laubbaeume werden aufgeastet (lichte Hoehe in dm im ganzen Teil der Phase,
+    shaders/veg_baum.gdshader hebt die unteren Aeste), Buesche und tief beastete Fichten ruecken weg oder werden schmaler; was dann nur noch ein Rest waere, faellt weg"""
+    k=A['k'];n=len(k);x,z=A['x'].astype(float).copy(),A['z'].astype(float).copy();sx,sy=A['sx'].astype(float).copy(),A['sy'].astype(float).copy();h=np.array([K[q]['h'] for q in k])*sy
+    PR=np.array([K[q]['prof'] for q in k]);laub=np.array([q.startswith(LAUB) for q in k]);he=np.array(['hecke' in q for q in k]);bu=np.array([q[:4]=='busc' for q in k]);na=np.array([q.startswith(('fichte','laerche','kiefer')) for q in k])
+    def unter(m):      # groesster Halbmesser des Laubs unterhalb von m Metern
+        o=np.zeros(n)
+        for i in range(16):o=np.maximum(o,np.where(i*.5*sy<m,PR[:,i],0))
+        return o*sx
+    df,dw=bil(D['fahr'],x,z),bil(D['hart'],x,z);platz=dw<.3
+    c4,c2=laub&(unter(4.2)>df+.2),laub&((unter(2.6)>dw+.1)|platz);c=np.where(c4,4.2,np.where(c2,2.6,0.));c=np.where(c>0,np.minimum(c,np.where(h>6,.40,.34)*h),0.)
+    # Kleine Baeume koennen nicht hoch genug aufgeastet werden: Krone schmaler
+    q=laub&(c>0)&(c<np.where(c4,3.4,2.2));gr=np.maximum(np.where(c4,df+.35,99.),.9);u=unter(4.2);f=np.where(q&(u>gr),np.clip(gr/np.maximum(u,.1),.55,1.),1.);sx*=f
+    # Buesche und Nadelbaeume: erst bis 1,6 m wegruecken, dann schmaler
+    m=(bu|na)&(bil(D['forst'],x,z)<.6);r=unter(3.);e=m&(r>dw+.05);x1,z1,_=raus(x[e],z[e],D['hart'],0.,.1);g=nd.gaussian_filter(D['hart'],1.);gz,gx=np.gradient(g);a,b=bil(gx,x1,z1),bil(gz,x1,z1);l=np.hypot(a,b)+1e-6;st=np.clip(r[e]-dw[e],0,1.6);xn,zn=x1+a/l*st,z1+b/l*st
+    gut=(bil(D['haus'],xn,zn)>np.where(na[e],1.6,.9))&(bil(D['hart'],xn,zn)>dw[e]);i=np.nonzero(e)[0];x[i[gut]],z[i[gut]]=xn[gut],zn[gut];dw=bil(D['hart'],x,z);f=np.where(m,np.clip((dw+.05)/np.maximum(r,.1),.05,1.),1.);sx*=f;sy=np.where(bu,sy*np.sqrt(np.maximum(f,.3)),sy)
+    weg=(bu&(f<.34))|(na&(f<.42));print('Kronen: ueber Fahrbahn aufgeastet',int((c4&(c>0)).sum()),'ueber Gehweg',int((c2&~c4&(c>0)).sum()),'| Buesche und Nadelbaeume gerueckt',int(gut.sum()),'schmaler',int((f<.98).sum()),'weg',int(weg.sum()))
+    A['x'],A['z'],A['sx'],A['sy']=x.astype(A['x'].dtype),z.astype(A['z'].dtype),sx,sy;A['licht']=np.round(c*10);return {q:v[~weg] for q,v in A.items()}
 def neben_linien(D,x,z,ab=1.1):
     """kein Stamm in einer belegten Mauer, einem Zaun oder einer Hecke: auf derselben Seite danebenruecken, bei Gleichstand weg von der Fahrbahn"""
     G=[shapely.LineString(q[2]) for q in json.load(open(R+'/daten/ausstattung.json'))['linien']];P=shapely.points(x,z);i,k=shapely.STRtree(G).query(P,predicate='dwithin',distance=.9);x,z=x.copy(),z.copy();n=0
@@ -428,7 +455,7 @@ def schreiben(A,META,K,D):
     """-> nah.bin (Instanzen nach 32-m-Zelle/Art), fern.bin (256-m-Kacheln), nah.json/Indexfelder"""
     n=len(A['x']);ki=np.array([K[q]['i'] for q in A['k']],np.int32);x,z=A['x'],A['z'];y=bil(D['hoehe'],x,z)-.03;c,s_=np.cos(A['yaw']),np.sin(A['yaw']);sx,sy=A['sx'],A['sy']
     # leichte Schiefstellung, Baeume wachsen lotrecht
-    B=np.zeros((n,16),np.float32);B[:,0]=c*sx;B[:,2]=s_*sx;B[:,3]=x;B[:,5]=sy;B[:,7]=y;B[:,8]=-s_*sx;B[:,10]=c*sx;B[:,11]=z;ph=(np.abs(x*.37+z*.71)%1);B[:,12]=A['hue'];B[:,13]=A['li'];B[:,14]=ph;B[:,15]=A['sh']
+    B=np.zeros((n,16),np.float32);B[:,0]=c*sx;B[:,2]=s_*sx;B[:,3]=x;B[:,5]=sy;B[:,7]=y;B[:,8]=-s_*sx;B[:,10]=c*sx;B[:,11]=z;ph=(np.abs(x*.37+z*.71)%1)*.98+A['licht'];B[:,12]=A['hue'];B[:,13]=A['li'];B[:,14]=ph;B[:,15]=A['sh']
     cx=np.clip(((x+W/2)//32).astype(int),0,95);cz=np.clip(((z+H/2)//32).astype(int),0,127);cell=cz*96+cx;o=np.lexsort((ki,cell));B,ki,cell,b=B[o],ki[o],cell[o],A['b'][o];key=cell.astype(np.int64)*64+ki;u,i0,cn=np.unique(key,return_index=True,return_counts=True)
     idx=np.stack([u//64,u%64,i0,cn],1).astype(np.int32);st=np.zeros(96*128+1,np.int32);np.add.at(st,(u//64)+1,1);st=np.cumsum(st).astype(np.int32)
     open(BAKED+'/nah.bin','wb').write(B.tobytes());open(BAKED+'/nah_index.bin','wb').write(st.tobytes()+idx.tobytes())
@@ -529,7 +556,9 @@ def karte(which):
     # Wuchshoehe: gross- und kleinraeumig, feuchte Senken hoeher, maehwiesen kurz
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32);hv=.55*vnoise(xx,yy,47,51)+.45*vnoise(xx,yy,11,52);hv=np.clip((hv-.5)*1.6+.5,0,1);hv=np.where(pflege&~fe,hv*np.where(kl==2,.30,.55),hv);hv=np.where(fe,.35+.3*hv,hv);hv=np.where(fe,row/255.,hv)
     rg=lambda a:np.clip(a*255+.5,0,255).astype(np.uint8);K=np.dstack([np.clip(128+hart*32,0,255).astype(np.uint8),kl*16,rg(di),rg(hv)])
-    T=np.clip(D['hoehe']+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
+    # Halme stehen auf dem Bodennetz, nicht auf dem Hoehenraster (tools/gras_hoehe.py)
+    import gras_hoehe;f1=S+'/boden/fields.npz';q=np.load(f1) if os.path.exists(f1) else {};gh=q['G'].astype(np.float32) if 'G' in q else gras_hoehe.grashoehe(S+'/boden',D['hoehe']);gh=D['hoehe'] if gh is None else gh;print('Grashoehe aus','Bodennetz' if gh is not D['hoehe'] else 'Hoehenraster')
+    T=np.clip(gh+20,0,200)/200*65535;gb=lambda a,f:raw(f,a.tobytes());jobs=[dict(kind='roh',file=gb(K,'karte'),w=W,h=H,fmt='rgba8',out='res://baked/natur/karte.res'),dict(kind='roh',file=gb(T.astype(np.uint16),'hoehe'),w=W,h=H,fmt='r16',out='res://baked/natur/hoehe.res')]
     # 4-m-Belegung fuer die CPU: Bit0 Gras/Wiese, Bit1 Feldfrucht mit Halmen, Bit2 Wald, Bit3 dichter Bestand (volles Halmnetz)
     b=lambda m:cv2.resize(m.astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA) if False else m.reshape(H//4,4,W//4,4).any((1,3)).astype(np.uint8);hd=(di>.08)&(hart>-.2);Z=b(hd&np.isin(kl,(1,2,11)))|b(hd&np.isin(kl,(4,5,6,7,8,10)))<<1|b(hd&(kl==3))<<2|b((di>.40)&(hart>-.2)&(kl!=3)&(kl!=0)&(kl!=9))<<3;open(BAKED+'/belegung.bin','wb').write(Z.tobytes());print('Belegung Gras %.2f Feld %.2f Wald %.2f'%tuple(((Z>>i)&1).mean() for i in range(3)))
     pal=np.array([[40,40,40],[120,200,80],[70,140,50],[60,50,30],[230,190,80],[240,215,130],[250,230,20],[30,90,40],[200,180,130],[120,80,50],[110,170,70],[150,190,90]],np.uint8);v=pal[kl];v[hart<0]=[150,150,160];cv2.imwrite(TMP+'/klassen.jpg',cv2.resize(v,(W*3//8,H*3//8),interpolation=cv2.INTER_AREA)[:,:,::-1])

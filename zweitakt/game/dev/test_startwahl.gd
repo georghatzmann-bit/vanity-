@@ -125,7 +125,7 @@ func _blaetter(n: Node, l: Array) -> void:
 		if c is Button or c is Label and c.text != "" and c.modulate.a > .01 or c.get("namen") is Array or c.has_method("neu"): l.append(c)
 		else: _blaetter(c, l)
 func _bilder(a: Dictionary) -> void:
-	DirAccess.make_dir_recursive_absolute(a.bilder); g.settings.preset = a.get("stufe", "mittel"); g.leer()
+	DirAccess.make_dir_recursive_absolute(a.bilder); g.settings.preset = a.get("stufe", "mittel"); g.leer(); root.scaling_3d_scale = float(a.get("skala3d", "1"))          # --stufe=niedrig --skala3d=.5: grob, aber auf einem vollen Rechner in Minuten fertig
 	for q: String in str(a.moped).split(",") if a.has("moped") else PackedStringArray(_ids()):          # beta, beta@1280x720, beta@1280x720@alt (Spielstand aus 0.1)
 		var t := q.split("@"); var alt := t.has("alt"); var w := "%dx%d" % [root.size.x, root.size.y] if t.size() < 2 or t[1] == "alt" else t[1]; var k := w.split("x"); root.size = Vector2i(int(k[0]), int(k[1]))
 		if alt: _stand01()

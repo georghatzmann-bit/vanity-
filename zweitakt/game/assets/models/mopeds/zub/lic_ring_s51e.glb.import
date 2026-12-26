@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://xh3tkd5nip76"
-path="res://.godot/imported/jt_aus_titan.glb-879a748f2d6a75366e24b407b75a1423.scn"
+uid="uid://cu35aejeophcc"
+path="res://.godot/imported/lic_ring_s51e.glb-b8489b09acdc01b567e9c6eb7fca741c.scn"
 
 [deps]
 
-source_file="res://assets/models/mopeds/zub/jt_aus_titan.glb"
-dest_files=["res://.godot/imported/jt_aus_titan.glb-879a748f2d6a75366e24b407b75a1423.scn"]
+source_file="res://assets/models/mopeds/zub/lic_ring_s51e.glb"
+dest_files=["res://.godot/imported/lic_ring_s51e.glb-b8489b09acdc01b567e9c6eb7fca741c.scn"]
 
 [params]
 

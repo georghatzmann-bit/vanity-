@@ -591,8 +591,13 @@ def planken():
     n=0;zur=lambda M:(lambda b:CH[b[1]]['p'][b[2]]-M if b else np.array([0,1.]))(kette_bei(*M,('motorway','motorway_link','secondary','tertiary'),60))
     for a,h,P in m['lines']:
         if a=='guard_rail':n+=modul('planke',P,4.,zur,luecke=lambda M,A,B:im_kern(M) or im_kern(A) or im_kern(B))
-        if a=='cable_barrier':n+=modul('seilsperre',P,2.5)
+        # Seilsperren gibt es bei uns nur an der Autobahn. Im Ort und an der Nordtangente sind es auf den Fotos Schutzplanken aus Blech
+        if a=='cable_barrier':n+=modul('seilsperre',P,2.5) if any(kette_bei(*q,('motorway','motorway_link'),40) for q in P) else modul('planke',P,4.,zur)
         if a=='jersey_barrier':n+=modul('betonwand',P,4.,luecke=lambda M,A,B:im_kern(M))
+    for art,h,P in AUS['linien']:      # laut Foto: Planke am Strassenrand, dahinter alle rund 25 m ein Leitpfosten
+        if art!='schutzplanke':continue
+        n+=modul('planke',P,4.,zur);l=LineString(P)
+        for u in np.arange(6.,l.length-2,25.):a,b=l.interpolate(u),l.interpolate(u+.5);t=np.array([b.x-a.x,b.y-a.y])/.5;f=zur(np.array([a.x,a.y]));q=np.array([-t[1],t[0]]);q=q if q@f<0 else -q;put('leitpfosten',a.x+q[0]*.45,a.y+q[1]*.45,yawf(*(-t)))
     # Mittelstreifen und Aussenrand der A8, soweit nicht kartiert
     GR=[LineString(P) for a,h,P in m['lines'] if a in('guard_rail','cable_barrier','jersey_barrier')];GRU=unary_union(GR).buffer(3.5) if GR else Polygon();lk=unary_union([LineString(c['p']) for c in CH if c['k']=='motorway_link']).buffer(9)
     for c in CH:
@@ -618,7 +623,7 @@ def zaeune():
     def setze(b,P,h,y=0.):
         t=b[0];v=modul(t,P,b[1],cu=(*lin(b[2]),0) if len(b)>2 else (0,0,0,0),luecke=lu,y=y,hoch=max(.3,min(7.,h/MOD[t]['aabb'][4])));n[t]+=v
     for art,h,P in AUS['linien']:
-        T=[t for t in art.split('+') if t not in('hecke','strauchreihe')];l=LineString(P).length
+        T=[t for t in art.split('+') if t not in('hecke','strauchreihe','schutzplanke')];l=LineString(P).length
         if not T:continue
         if art=='zaun':setze(('zaun_masche',2.5) if l>60 or (h or 0)>1.5 else ('zaun_stab',2.5),P,h or 1.4)
         elif art=='mauer':setze(('mauer_stein',2.) if ALT.buffer(120).contains(Point(P[0])) and (h or 1)<3 else ('mauer_beton',2.),P,h or 1.)

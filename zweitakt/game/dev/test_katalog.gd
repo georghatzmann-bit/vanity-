@@ -8,21 +8,21 @@ const LOOK := ["design", "deko", "unterlicht", "hupe"]                 ## hier z
 ## Echte Eckdaten der Serie: [PS, Drehzahl, Nm]  (Werksangaben, siehe "daten" im Katalog)
 const SERIE := {s51 = [3.7, 5500], s51e = [3.7, 5500], sr50 = [3.7, 5500], schwalbe = [3.7, 5500], s50 = [3.6, 5500], star = [3.4, 6500], habicht = [3.4, 5750]}
 ## Hoechstens so viel ist glaubwuerdig: [PS ohne Turbo, PS mit Turbo, km/h ohne Extra]
-const GRENZE := {s51 = [62, 90, 205], s51e = [62, 90, 200], sr50 = [62, 90, 205], schwalbe = [62, 90, 200], s50 = [24, 36, 130], habicht = [24, 36, 140], star = [24, 36, 140]}      # der alte Motor geht nur bis 75 cm³
+const GRENZE := {s51 = [62, 90, 205], s51e = [62, 90, 200], sr50 = [62, 90, 205], schwalbe = [62, 90, 200], s50 = [32, 49, 150], habicht = [32, 49, 150], star = [32, 49, 150]}      # der alte Motor geht nur bis 75 cm³ (24 PS); seit 26.12. gibt es als Reihe "voellig uebertrieben" den ganzen S51-Motor mit 70, 90 und 110 cm³ dafuer (Auftrag, bis 31 PS)
 ## Je Eigenschaft: +1 mehr ist besser, -1 weniger ist besser. Alles andere ist Geschmack und wird nicht verglichen.
 const RICHTUNG := {n_welle = 1, nm_welle = 1, n_zuend = 1, kupplung_nm = 1, kette_nm = 1, schaltzeit = -1, grip = 1, grip_off = 1, grip_nass = 1, rollwid = -1, bremse_v = 1, bremse_h = 1, masse = -1, cda = -1, wendig = 1, bequem = 1, rad_traeg = -1,
 	fw_v = 1, fw_h = 1, licht = 1, spiegel = 1, laden = 1, stil = 1, polizei = -1, schutz = 1, schraeg = 1, ab_h = 1, ab_v = 1, flammen = 1, kuehl = 1, hitze = -1, sprung_v = 1, nitro_x = 1, nitro_s = 1, rakete_n = 1, duese_n = 1, turbo_x = 1, zug_v = 1, zug_h = 1, prog = 1}
 ## Mopeds mit eigenen Teilen: Aufbauten zum Vergleichen und Grenzen [PS, km/h]
 const NEUE := {
 	beta = [[], ["bt_dro_offen", "bt_aus_renn", "bt_ver_19"], ["bt_dro_offen", "bt_zyl_70", "bt_ver_21", "bt_aus_renn", "bt_zue_offen", "bt_luf_sport", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88", "bt_ver_28", "bt_aus_88", "bt_zue_offen", "bt_luf_sport", "bt_mem_carbon", "bt_kup_verst"], ["bt_dro_offen", "bt_zyl_88r", "bt_ver_28", "bt_aus_88", "bt_zue_innen", "bt_mem_carbon", "bt_kup_verst", "bt_rit_13"]],
-	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"]],
+	eride = [[], ["er_kra_52", "er_akk_gross"], ["er_kra_48"], ["er_con_tc500", "er_mot_deckel"], ["er_con_x9000", "er_kue_lamellen", "er_mot_ryuga", "er_akk_pouch"], ["er_con_aetos", "er_kue_wasser", "er_mot_ryuga81", "er_pri_kette", "er_akk_96"]],      # ein staerkerer Akku lohnt sich erst mit staerkerem Controller
 	jet = [[], ["jt_dro_offen", "jt_aus_street", "jt_ver_17", "jt_gew_4"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid"], ["jt_dro_offen", "jt_zyl_70", "jt_ver_21", "jt_aus_renn", "jt_kup_sport", "jt_gew_29", "jt_rie_aramid", "jt_zue_offen", "jt_mem_big", "jt_var_renn", "jt_fed_hart"],
 		["jt_dro_offen", "jt_zyl_evo", "jt_kw_hpc", "jt_zue_innen", "jt_ver_24", "jt_mem_v", "jt_luf_carbon", "jt_aus_evo", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_gross", "jt_fed_wandler", "jt_pri_renn", "jt_kue_gross"],      # die Reihe "voellig uebertrieben"
 		["jt_dro_offen", "jt_zyl_95", "jt_kw_renn", "jt_zue_prog", "jt_ver_28", "jt_mem_doppel", "jt_luf_carbon", "jt_aus_95", "jt_kup_renn", "jt_gew_24", "jt_rie_breit", "jt_var_giga", "jt_fed_cnc", "jt_pri_renn2", "jt_kue_gross"]],
 	ninja = [[], ["ni_aus_ohne", "bli_ohne", "ni_spi_fluegel", "ni_sit_hoecker"], ["ni_aus_sport", "ni_ecu_kit", "ni_luf_dauer", "ni_krm_sport", "ni_rit_15"],
 		["ni_zyl_183", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_verst", "ni_ver_46", "ni_kup_anti", "ni_get_quick", "ni_kra_50"],
 		["ni_zyl_450", "ni_ecu_race", "ni_luf_race", "ni_krm_renn", "ni_aus_titan", "ni_kpf_port", "ni_kol_schmiede", "ni_kw_renn", "ni_ver_46", "ni_kup_renn", "ni_get_renn", "ni_kra_36", "ni_kue_gross", "ni_ket_renn", "ni_schw_alu", "ni_rit_17"]]}
-const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [36.0, 140.0], ninja = [66.0, 200.0], jet = [33.0, 150.0]}      # hoeher als bis 0.2.1: Auftraggeber wollte am 26.12. je Fahrzeug eine Reihe "voellig uebertrieben" (95er Rennmotor, 450er Cross-Motor)
+const NEUE_GRENZE := {beta = [28.0, 128.0], eride = [90.0, 175.0], ninja = [66.0, 200.0], jet = [33.0, 150.0]}      # hoeher als bis 0.2.1: Auftraggeber wollte am 26.12. je Fahrzeug eine Reihe "voellig uebertrieben" (95er Rennmotor, 450er Cross-Motor)
 const HALB := {
 	neu = ["zyl_70", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"],
 	alt = ["zyl_75", "ver_21", "luf_sport", "aus_reso", "krm_32", "zue_vape", "kol_einring", "kup_5", "kw_verst", "mem_gfk", "geh_ueber", "ket_verst", "bre_scheibe", "rei_sport"]}
@@ -189,7 +189,7 @@ func p_voraussetzung() -> void:
 ## Beta und E Ride: jedes Teil bringt etwas, keins ist billiger und rundum besser, und alles bleibt glaubwuerdig
 func p_neue() -> void:
 	for bk: String in NEUE:
-		var bauten: Array = NEUE[bk].map(func(l): return bau(bk, l)); var leer := []; var dom := []; var ps := 0.0; var v := 0.0; var merk := func(c: Dictionary) -> Dictionary: var m := merkmale(c); var p := Motor.params(c); m["=akku"] = float(p.akku_wh); m["=stil"] = float(p.stil); return m
+		var bauten: Array = NEUE[bk].map(func(l): return bau(bk, l)); var leer := []; var dom := []; var ps := 0.0; var v := 0.0; var merk := func(c: Dictionary) -> Dictionary: var m := merkmale(c); var p := Motor.params(c); m["=akku"] = float(p.akku_wh); m["=laden"] = float(p.lade_x); m["=stil"] = float(p.stil); return m
 		for s: Dictionary in game.catalog.slots:
 			if s.id in LOOK or im_slot(s.id, bk).size() < 2: continue
 			var m := {}; for t: Dictionary in im_slot(s.id, bk): m[t.id] = bauten.map(func(c): return merk.call(mit(c, t.id)))
@@ -468,7 +468,8 @@ func p_fahren() -> void:
 				b.drive = {gas = clampf((v / 3.6 - b._v.length()) * 0.8, 0, 1), lenk = 1.0 if t > 0.3 else 0.0}; if t > 1.8: o.l += b.st.lean; o.r += -b._w.y; o.n += 1
 				return b.st.crashed)
 			var lean := deg(o.l / maxf(o.n, 1)); var rad: float = b._v.length() / maxf(o.r / maxf(o.n, 1), 0.01)
-			ok("%s: Kurve mit %d" % [bk, v], lean > 34 and lean < 52 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
+			# seit 26.12. lenkt er ruhig: voll eingeschlagen rund 34 Grad (scripts/bike/lenkung.gd), vorher bis 45. Darum ab 30 statt ab 34
+			ok("%s: Kurve mit %d" % [bk, v], lean > 30 and lean < 52 and rad < v * v / 90.0 and not b.st.crashed, "Schraeglage %.0f°, Radius %.1f m" % [lean, rad])
 
 func p_wheelie() -> void:
 	for bk in mopeds:

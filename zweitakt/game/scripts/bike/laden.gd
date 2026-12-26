@@ -5,7 +5,7 @@ extends Node
 ## LESEN  laedt(id)      SIGNAL  voll(id)
 signal voll(id: String)
 const ORTE := ["werkstatt", "spaet_tor", "haendler", "tankstelle"]
-const JE_S := 0.04; const TAKT := 0.25                                   ## leer bis voll: 25 Sekunden
+const JE_S := 0.04; const TAKT := 0.25                                   ## leer bis voll: 25 Sekunden, mit einem schnellen Ladegeraet (Teil, mods.lade_x) die Haelfte oder ein Viertel
 var _zonen := {}; var _t := 0.0; var _an := false; var _voll := {}
 
 func _init() -> void: name = "laden"; add_to_group("laden"); process_mode = Node.PROCESS_MODE_ALWAYS
@@ -22,6 +22,9 @@ func _steckt(id: String) -> bool:
 func laedt(id: String) -> bool:
 	var b: Variant = Game.state.get("bikes"); if not b is Dictionary or not b.get(id) is Dictionary or not Game.elektrisch(id): return false
 	return float(b[id].get("akku", 1.0)) < 1.0 and _steckt(id)
+func tempo(e: Dictionary) -> float:                      ## 1.0 = Seriengeraet
+	var t: Variant = e.get("parts"); var m: Variant = Game.part(str(t.get("ladegeraet", ""))).get("mods") if t is Dictionary else null
+	return clampf(float(m.get("lade_x", 1.0)), 1.0, 10.0) if m is Dictionary else 1.0
 
 func _process(dt: float) -> void:
 	_t += dt; if _t < TAKT: return
@@ -29,7 +32,7 @@ func _process(dt: float) -> void:
 	for id: String in Game.state.bikes:
 		if not Game.elektrisch(id): continue
 		var e: Dictionary = Game.state.bikes[id]; var a := clampf(float(e.get("akku", 1.0)), 0.0, 1.0); var l := laedt(id)
-		if l: e.akku = minf(1.0, a + JE_S * d)
+		if l: e.akku = minf(1.0, a + JE_S * tempo(e) * d)
 		if id != _mein(): continue
 		var st := _st(); if st: st.laedt = l; if l and not Game.player.can_process(): st.akku = float(e.akku)
 		if l and not _an and a < 0.95: Events.toast.emit("Akku lädt", "Geht von selbst. Fahr los, wann du willst.", "ok"); _voll[id] = false

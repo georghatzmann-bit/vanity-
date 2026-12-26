@@ -33,7 +33,7 @@ var raum: Node3D; var eco: Node; var jobs: Node; var frei := false              
 var klicks := 0                           ## gezaehlt fuer den Test: vom Oeffnen bis zum gekauften Teil hoechstens 4
 var filter := {}; var suche := ""
 var _reiter: B.Reiter; var _sp: B.Spalte; var _titel: Label; var _unter: Label; var _lr: ScrollContainer; var _ll: VBoxContainer; var _konto: Label; var _such: LineEdit; var _filter: HBoxContainer; var _text: Label
-var _tafel: Tafel; var _tv: VBoxContainer; var _t_name: Label; var _t_satz: Label; var _t_balken: VBoxContainer; var _t_zeilen: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _tu: HBoxContainer; var _t_preis: Label; var _tun_: B.Tun; var _tb := []
+var _band: Band; var _leiste: Leiste; var _tafel: Tafel; var _tv: VBoxContainer; var _t_name: Label; var _t_satz: Label; var _t_balken: VBoxContainer; var _t_zeilen: VBoxContainer; var _rr: ScrollContainer; var _rv: VBoxContainer; var _tu: HBoxContainer; var _t_preis: Label; var _tun_: B.Tun; var _tb := []
 var _haupt := Callable(); var _tb_breit := TAFEL; var _seiten: Array = SEITEN; var _vor := {}; var _vorschau := ""; var _vt := 0.0; var _pannen: Node; var _mt := 0.0; var _maus := false; var _mischen := false; var _ziel: Control; var _spaet: Node
 var _warte: Array = []; var _task := -1; var _paket := {}; var _naechst := {}; var _rtask := -1; var _rpaket := {}; var _rat := {}; var _besitz_ := {}; var _zuletzt := ""
 var _kurve: T2.Kurve; var _lauf := -1.0; var _ton: Node3D; var _st: RefCounted; var _gegen := "serie"; var _pflegt := -1.0; var _pflege_id := ""
@@ -70,6 +70,17 @@ class Tafel extends Control:
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_STOP; resized.connect(queue_redraw)
 	func _has_point(p: Vector2) -> bool: return p.x >= (size.y - p.y) * Stil.SCHRAEGE
 	func _draw() -> void: Z.viereck(self, Rect2(0, 0, size.x + 2, size.y), Stil.RUSS, size.y * Stil.SCHRAEGE, 0.0)
+## Fester Streifen oben hinter den Reitern: verbindet Spalte und Tafel, damit die Worte nie auf Lampe oder Tank stehen
+class Band extends Control:
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
+	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Stil.RUSS)
+## Wo man in einer langen Liste steht: schmaler Strich ganz links
+class Leiste extends Control:
+	var rolle: ScrollContainer
+	func _init(r: ScrollContainer) -> void: rolle = r; mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := r.get_v_scroll_bar(); v.changed.connect(queue_redraw); v.value_changed.connect(func(_x: float) -> void: queue_redraw())
+	func _draw() -> void:
+		var v := rolle.get_v_scroll_bar(); if v.max_value <= v.page + 1.0: return
+		draw_rect(Rect2(0, 0, 4, size.y), Stil.FLAECHE2); draw_rect(Rect2(0, size.y * v.value / v.max_value, 4, size.y * v.page / v.max_value), Stil.TEXT3)
 ## An oder aus: ein Wort auf einer schraegen Flaeche
 class Wort extends B.Druck:
 	var titel := ""; var an := false: set = _s
@@ -87,10 +98,10 @@ func bauen() -> void:
 	eco = get_tree().get_first_node_in_group("economy"); jobs = get_tree().get_first_node_in_group("jobs"); frei = not Game.has_save() and not ui.im_spiel; moped = str(Game.state.get("current", "s51"))
 	if eco == null: eco = load("res://scripts/career/economy.gd").new(); add_child(eco); eco.process_mode = Node.PROCESS_MODE_DISABLED
 	load("res://scripts/bike/verschleiss.gd").set("pflege_seite", true)            # ab jetzt gibt es die Pflegeseite: vergessene Pflege darf man merken
-	_sp = B.Spalte.new(SPALTE); add_child(_sp); _titel = Stil.label("", "titel"); add_child(_titel); _unter = Stil.label("", "satz", Stil.TEXT2, true); _unter.add_theme_font_size_override("font_size", 25); add_child(_unter)
+	_band = Band.new(); add_child(_band); _sp = B.Spalte.new(SPALTE); add_child(_sp); _titel = Stil.label("", "titel"); add_child(_titel); _unter = Stil.label("", "satz", Stil.TEXT2, true); _unter.add_theme_font_size_override("font_size", 25); add_child(_unter)
 	_such = LineEdit.new(); _such.placeholder_text = "Teil suchen"; _such.clear_button_enabled = true; _such.custom_minimum_size = Vector2(300, 46); add_child(_such); _such.text_changed.connect(_suche); _such.text_submitted.connect(func(_t: String) -> void: _ziel = _erste_zeile())
 	_filter = B.reihe(4); add_child(_filter); for f: Array in FILTER: var w := Wort.new(f[1], false); w.pressed.connect(_filter_an.bind(f[0], w)); _filter.add_child(w)
-	_lr = B.rolle(); add_child(_lr); _ll = B.spalte(0); _ll.size_flags_horizontal = SIZE_EXPAND_FILL; _lr.add_child(_ll); _lr.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: for c in _ll.get_children(): c.queue_redraw())
+	_lr = B.rolle(); _lr.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; add_child(_lr); _leiste = Leiste.new(_lr); add_child(_leiste); _ll = B.spalte(0); _ll.size_flags_horizontal = SIZE_EXPAND_FILL; _lr.add_child(_ll); _lr.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: for c in _ll.get_children(): c.queue_redraw())
 	_konto = Stil.label(Stil.geld(int(Game.state.get("money", 0))), "titel2"); add_child(_konto); _geld = _konto; Events.money_changed.connect(_geld_neu)
 	_text = Stil.label("", "titel2", Stil.TEXT, true); _text.add_theme_font_size_override("font_size", 32); _text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _text.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _text.add_theme_constant_override("outline_size", 10); _text.add_theme_color_override("font_outline_color", Color(Stil.NACHT, .9)); add_child(_text)
 	_fuss = B.reihe(28); _fuss_bild = true; add_child(_fuss); fuss_neu()
@@ -101,15 +112,22 @@ func bauen() -> void:
 	_reiter = B.Reiter.new(SEITEN, 24); _reiter.gewechselt.connect(_wechsel); add_child(_reiter); resized.connect(_ordne); _tafel_aus(); _ordne()
 ## Umbrechende Texte gleich in der richtigen Breite messen, sonst springt die Tafel beim Aufbauen
 func _fest(n: Node) -> void: if n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF: n.custom_minimum_size.x = _tb_breit - 12.0
+func fuss_neu() -> void: super(); _fuss_passt()
+## Fusszeile nur so lang, wie zwischen Spalte und Tafel Platz ist
+func _fuss_passt() -> void:
+	var platz := (_tafel.position.x if _tafel and _tafel.visible else size.x) - _fuss.position.x - 24.0; for c: Control in _fuss.get_children(): platz -= c.get_combined_minimum_size().x + 28.0; c.visible = platz > -28.0
 func _ordne() -> void:
 	if _reiter == null: return
 	for l: Label in [_t_name, _t_satz]: l.custom_minimum_size.x = _tb_breit
+	var eng := size.y < 900.0; _tv.add_theme_constant_override("separation", 4 if eng else 8); _t_zeilen.add_theme_constant_override("separation", 4 if eng else 8); _t_balken.add_theme_constant_override("separation", 2 if eng else 6)          # grosse Schrift auf kleinem Bild
 	var w := size.x; var h := size.y; var sch := Stil.SCHRAEGE; var x0 := w - 64.0 - _tb_breit; var laden: bool = _such.visible
 	_titel.position = Vector2(64, 40); _unter.position = Vector2(64, 112); _unter.size = Vector2(SPALTE - 64 - 150 * sch - 34, 64); var y := 190.0 if _unter.text != "" else 128.0
 	if laden: _such.position = Vector2(64, y); _such.size = Vector2(SPALTE - (y + 46) * sch - 64 - 24, 46); _filter.position = Vector2(64, y + 58); y += 112.0
-	_lr.position = Vector2(0, y); _lr.size = Vector2(SPALTE, h - y - 122.0); _konto.position = Vector2(64, h - 104.0)
+	_lr.position = Vector2(0, y); _lr.size = Vector2(SPALTE, h - y - 136.0); _konto.position = Vector2(64, h - 104.0)
 	var xl := x0 - 30.0 - (h - 150.0) * sch; _tafel.position = Vector2(xl, 0); _tafel.size = Vector2(w - xl, h); _tv.position = Vector2(x0, OBEN); _tv.size = Vector2(_tb_breit, h - OBEN - 140.0); _tu.position = Vector2(x0 - 130.0, h - 56.0 - 68.0); _tu.size = Vector2(_tb_breit + 130.0, 68)
-	_reiter.position = Vector2(SPALTE - 60 * sch + 26.0, 36); _fuss.position = Vector2(SPALTE - (h - 70) * sch + 30.0, h - 84.0); var mi := _mitte(); _text.size = Vector2(minf(mi.y - mi.x - 40.0, 700.0), 120); _text.position = Vector2((mi.x + mi.y) * .5 - _text.size.x * .5, h - 250.0)
+	_band.position = Vector2(SPALTE - 100.0 * sch, 0); _band.size = Vector2(w - _band.position.x, 100); _leiste.position = Vector2(26, y); _leiste.size = Vector2(4, _lr.size.y)
+	var rg := 24 if w > 1650.0 else 20; if _reiter.g != rg: _reiter.g = rg; _reiter._b = 0.0; _reiter._messen(); _reiter.reset_size()
+	_reiter.position = Vector2(SPALTE - 60 * sch + 26.0, 26); _fuss.position = Vector2(SPALTE - (h - 70) * sch + 30.0, h - 84.0); _fuss_passt(); var mi := _mitte(); _text.size = Vector2(minf(mi.y - mi.x - 40.0, 700.0), 120); _text.position = Vector2((mi.x + mi.y) * .5 - _text.size.x * .5, h - 250.0)
 	if raum: raum.versatz = _versatz()
 ## Freier Streifen zwischen Spalte und Tafel, auf halber Hoehe
 func _mitte() -> Vector2: var sch := size.y * .5 * Stil.SCHRAEGE; return Vector2(SPALTE - sch, size.x - 64.0 - _tb_breit - 30.0 + 150.0 * Stil.SCHRAEGE - sch if _tafel.visible else size.x)
@@ -118,7 +136,7 @@ func auf(d: Dictionary) -> void:
 	if d.has("moped") and Game.state.bikes.has(d.moped): moped = d.moped
 	_spaet = Raum.finde("spaetschicht"); if _spaet and not (_spaet.has_method("platz") and _spaet.has_method("open")): _spaet = null
 	raum = Raum.new(); raum.auf(self, "spaet" if _spaet and _spaet.has_method("drin") and _spaet.drin() else "studio"); move_child(raum, 0); raum.weite = 1.0          # im Keller der Spaetschicht nur, wenn man wirklich dort ist: sonst ruhiger, dunkler Raum
-	U.bereit(_bike()); var s := str(d.get("seite", "Werkstatt")); if ALT.has(s): gruppe = ALT[s][1]; s = ALT[s][0]
+	_aufraeumen(); U.bereit(_bike()); var s := str(d.get("seite", "Werkstatt")); if ALT.has(s): gruppe = ALT[s][1]; s = ALT[s][0]
 	if d.has("gruppe"): gruppe = str(d.gruppe)
 	if d.has("teil") and not U.teil(str(d.teil)).is_empty(): d = d.duplicate(); d.slot = U.teil(d.teil).slot
 	if d.has("slot"): offen = str(d.slot); gruppe = _gruppe_von(offen); if not s in ["Laden"]: s = "Laden" if not d.has("seite") else "Werkstatt"
@@ -126,8 +144,13 @@ func auf(d: Dictionary) -> void:
 	var i := maxi(SEITEN.find(s), 0); _reiter.i = i; _reiter._b = 0.0; _reiter.neu(); _seite(SEITEN[i], "t:" + str(d.teil) if d.has("teil") else "")
 	Stil.herein(_lr, Vector2(-30, 0)); Stil.herein(_reiter, Vector2(0, -10), .02)
 func zu() -> void:
-	_warte.clear(); _ton_weg(); _rpaket.aus = true; for t: int in [_task, _rtask]: if t >= 0: WorkerThreadPool.wait_for_task_completion(t)
-	_task = -1; _rtask = -1; if raum: raum.zu(); raum = null
+	_warte.clear(); _ton_weg(); _rpaket.aus = true; _paket.aus = true; for t: int in [_task, _rtask]: if t >= 0: _rest.append(t)
+	_aufraeumen(); _task = -1; _rtask = -1; if raum: raum.zu(); raum = null
+## Rechnungen, die beim Schliessen noch liefen. Nie im Hauptfaden darauf warten: Haengt gerade ein Modell beim Laden, stuende sonst das ganze Spiel
+static var _rest: Array = []
+static func _aufraeumen() -> void:
+	for t: int in _rest.duplicate():
+		if WorkerThreadPool.is_task_completed(t): WorkerThreadPool.wait_for_task_completion(t); _rest.erase(t)
 func wieder() -> void: _alles_neu()
 func blaettern(d: int) -> void: if not _such.has_focus(): _reiter.blaettern(d)
 func taste(e: InputEvent) -> bool:
@@ -207,6 +230,11 @@ func _pan() -> Node:
 	if p is Node and p.has_method("reparieren_alles"): _pannen = p
 	else: _pannen = load("res://scripts/bike/verschleiss.gd").new(); _pannen.process_mode = Node.PROCESS_MODE_DISABLED; add_child(_pannen)
 	return _pannen
+## Moped, das noch nie gefahren wurde (frisch vom Haendler): Heft fuer Verschleiss, Pflege und Ersatzteile anlegen, sonst laesst sich dafuer nichts kaufen und nichts pflegen
+func _heft() -> void:
+	var c: Variant = Game.state.bikes.get(moped); if frei or not c is Dictionary or c.get("pannen") is Dictionary and c.pannen.has("ersatz"): return
+	var v: Node = load("res://scripts/bike/verschleiss.gd").new(); v.process_mode = Node.PROCESS_MODE_DISABLED; v.stumm = true; add_child(v); if v.has_method("_binde"): v._binde(c)
+	v.queue_free()
 func _schaden_an() -> bool: return kunde == "" and str(_pan().modus()) != "aus"
 func _defekte() -> Array: return _pan().defekte(moped) if _schaden_an() else []
 static func _wt(k: Array, x: float) -> String: return (Stil.komma(x, k[3]) if k[3] > 0 else str(roundi(x))) + " " + k[2]
@@ -411,7 +439,7 @@ func _teil_worte(id: String, ist: Dictionary) -> void:
 		var mit: Array = U.kette(c, [id], _habe).filter(func(i: String) -> bool: return i != id); if not mit.is_empty(): _satz("Wird gleich mit eingebaut: %s." % U.und(_namen(mit))); n += 1
 		var nicht: Dictionary = ist.get("nicht", {}); var rat: Array = ist.get("rat", [])
 		if not nicht.is_empty(): _satz(nicht.satz, "schlecht"); n += 1; if nicht.teil != "" and kunde == "": var k := _knopf(_t_zeilen, "Zeig mir: " + U.name_von(nicht.teil), "normal", _zum_teil.bind(nicht.teil)); k.set_meta("zeig", nicht.teil)
-		elif not rat.is_empty() and kunde == "" and n < 2: _satz("Dazu passt gut: %s." % U.und(_namen(rat.slice(0, 2)))); n += 1; var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(rat[0]).slot), "normal", _zum_teil.bind(rat[0])); k.set_meta("zeig", rat[0])
+		elif not rat.is_empty() and kunde == "" and n < 2 and (hab or U.lager(id) > 0 and preis <= geld): _satz("Dazu passt gut: %s." % U.und(_namen(rat.slice(0, 2)))); n += 1; var k := _knopf(_t_zeilen, "Zeig mir: " + U.slot_name(U.teil(rat[0]).slot), "normal", _zum_teil.bind(rat[0])); k.set_meta("zeig", rat[0])
 		if n < 2: var weg: Array = ist.get("faellt", []); if not weg.is_empty(): _satz("Dafür kommt ab: %s." % U.und(_namen(weg)))
 	# --- der eine Knopf
 	if frei: _tun(""); _satz("Starte zuerst ein Spiel, dann kannst du umbauen."); return
@@ -439,7 +467,7 @@ func _schl(id: String) -> int: var c := _cfg(); return hash([c.get("bike"), c.ge
 func _rechne_an(id: String) -> void:
 	var p := {k = _schl(id), id = id, cfg = _cfg().duplicate(true), hab = _besitz().duplicate(), a = _stat(_cfg())}
 	if _task >= 0: _naechst = p
-	else: _paket = p; _task = WorkerThreadPool.add_task(_rechne.bind(p))
+	else: _paket = p; _task = WorkerThreadPool.add_task(_rechne.bind(p), true)
 static func _rechne(p: Dictionary) -> void:
 	_nebenfaden()
 	var hab := func(i: String) -> bool: return p.hab.has(i)
@@ -447,7 +475,7 @@ static func _rechne(p: Dictionary) -> void:
 func _gerechnet() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task); _task = -1; var p := _paket; _paket = {}; if _fertig.size() > 600: _fertig.clear()
 	_stats[p.h] = p.b; _fertig[p.k] = {b = p.b, rat = p.rat, nicht = p.nicht, faellt = p.faellt}
-	if not _naechst.is_empty(): _paket = _naechst; _naechst = {}; _task = WorkerThreadPool.add_task(_rechne.bind(_paket))
+	if not _naechst.is_empty(): _paket = _naechst; _naechst = {}; _task = WorkerThreadPool.add_task(_rechne.bind(_paket), true)
 	if p.id == teil and _schl(teil) == p.k: _teil_werte(teil, _fertig[p.k]); _teil_worte(teil, _fertig[p.k])
 ## Moped mit dem gewaehlten Teil zeigen. Erst wenn die Auswahl kurz ruht und das Modell geladen ist
 func _vorschau_zeigen() -> void:
@@ -464,7 +492,7 @@ func _rat_zeile() -> void:
 	var k := _rat_schl(); if _raete.has(k): _rat = _raete[k]; _rat_bauen(); return
 	_rat = {}; _rat_bauen(); if _rtask >= 0: return
 	var da := {}; for s: String in U.RAT_PLAETZE: for id: String in U.passende(s, _bike()): da[id] = U.lager(id)
-	_rpaket = {k = k, cfg = _cfg().duplicate(true), hab = _besitz().duplicate(), da = da, geld = _geld_da(), rabatt = _rabatt()}; _rtask = WorkerThreadPool.add_task(_rat_rechne.bind(_rpaket))
+	_rpaket = {k = k, cfg = _cfg().duplicate(true), hab = _besitz().duplicate(), da = da, geld = _geld_da(), rabatt = _rabatt()}; _rtask = WorkerThreadPool.add_task(_rat_rechne.bind(_rpaket), true)          # true = nicht hinter ladenden Modellen anstehen
 ## engine.gd _catalog() holt sich den Knoten "Game" aus dem Baum. Nur gelesen, deshalb hier erlaubt. Kann weg, sobald engine.gd den Katalog selbst merkt (Bitte steht in n_fahren.md)
 static func _nebenfaden() -> void: if OS.get_thread_caller_id() != OS.get_main_thread_id(): Thread.set_thread_safety_checks_enabled(false)
 static func _rat_rechne(p: Dictionary) -> void: _nebenfaden(); var se := {bike = p.cfg.bike, parts = Game.catalog.bikes[p.cfg.bike].stock}; p.serie = [_stat_schl(se), Dyno.stats(se)]; p.erg = U.vorschlag(p.cfg, p.hab, p.da, p.geld, p.rabatt, p)
@@ -715,7 +743,7 @@ static func _rep_preis(t: Dictionary) -> int: return int(t.selbst) if t.geht_sel
 static func _rep_noetig(t: Dictionary) -> bool: return not t.defekt.is_empty() or float(t.zustand) < .8
 func _rep_liste() -> Array: return _pan().teile(moped).filter(func(t: Dictionary) -> bool: return not U.teil(_drin(t.slot)).is_empty() or not t.defekt.is_empty()) if _schaden_an() else []
 func _pflege() -> void:
-	_tafel_aus(); raum.blick("ganz"); if not _schaden_an(): _kopf_links("Pflege", ""); _t_leer("Dein Moped geht nicht kaputt. Das hast du in den Einstellungen so gewählt."); return
+	_heft(); _tafel_aus(); raum.blick("ganz"); if not _schaden_an(): _kopf_links("Pflege", ""); _t_leer("Dein Moped geht nicht kaputt. Das hast du in den Einstellungen so gewählt."); return
 	var l := _rep_liste(); var tun := l.filter(_rep_noetig); var kaputt := l.filter(func(t: Dictionary) -> bool: return not t.defekt.is_empty()).size(); var preis := 0; for t: Dictionary in tun: preis += _rep_preis(t)
 	var pf: Array = _pan().pflege(moped) if _pan().has_method("pflege") else []; var faellig := pf.filter(func(x: Dictionary) -> bool: return int(x.stand) > 0)
 	_kopf_links("Pflege", "%d Teile sind kaputt." % kaputt if kaputt > 1 else "Ein Teil ist kaputt." if kaputt == 1 else "Nichts kaputt, aber etwas ist fällig." if not faellig.is_empty() or not tun.is_empty() else "Alles in Ordnung.")
@@ -766,7 +794,7 @@ func _pflege_schritt(dt: float) -> void:
 # ------------------------------------------------------------------ Laden: Pflege und Ersatzteile
 func _ersatz_laden(k: String) -> void: klicks += 1; gruppe = "ersatz"; offen = ""; teil = ""; _reiter.setze(_seiten.find("Laden"), false); _seite("Laden", "e:" + k)
 func _ersatz() -> void:
-	_kopf_links("Pflege und Ersatzteile", "Alles, was sich abnutzt."); offen = ""; var ver: GDScript = load("res://scripts/bike/verschleiss.gd"); var m: Dictionary = ver.daten().mittel; var braucht := {}
+	_heft(); _kopf_links("Pflege und Ersatzteile", "Alles, was sich abnutzt."); offen = ""; var ver: GDScript = load("res://scripts/bike/verschleiss.gd"); var m: Dictionary = ver.daten().mittel; var braucht := {}
 	for x: Dictionary in _pan().pflege(moped): if str(x.mittel) != "": braucht[x.mittel] = true
 	for k: String in m: if braucht.has(k): _wahl(Zeile.new(m[k][0], "Du hast noch %d Mal" % _pan().mittel(k) if _pan().mittel(k) > 0 else "Ist leer", Stil.geld(int(m[k][1])), 30), "e:mittel:" + k, _mittel_info.bind(k, m[k]))
 	for t: Dictionary in _rep_liste():

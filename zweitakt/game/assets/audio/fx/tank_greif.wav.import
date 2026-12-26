@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://bw0b6ax7pwyx0"
+path="res://.godot/imported/tank_greif.wav-98ee93c253e7707773f75e9033c03206.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_greif.wav"
+dest_files=["res://.godot/imported/tank_greif.wav-98ee93c253e7707773f75e9033c03206.sample"]
 
 [params]
 

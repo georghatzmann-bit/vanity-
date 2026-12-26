@@ -41,6 +41,6 @@ void fragment() {
 	NORMAL = veg_nz((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float ao = n.b * mix(1.0, inst.w, 0.45); float leaf = smoothstep(0.0, 0.02, c.g - c.r * 0.93);
 	vec3 col = c.rgb * (0.72 + 0.56 * inst.y) * vec3(1.0 + (inst.x - 0.5) * 0.55, 1.0, 1.0 - (inst.x - 0.5) * 0.45);
-	ALBEDO = col * mix(0.62, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.80; ROUGHNESS = mix(0.72, 0.4, wetness); SPECULAR = mix(0.10, 0.35, wetness); BACKLIGHT = leaf * col * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);
+	ALBEDO = col * mix(0.66, 1.0, ao); AO = 0.24 + 0.76 * ao; AO_LIGHT_AFFECT = 0.80; ROUGHNESS = mix(0.72, 0.4, wetness); SPECULAR = mix(0.10, 0.35, wetness); BACKLIGHT = leaf * col * vec3(1.35, 1.45, 0.55) * (0.35 + 0.65 * ao);
 }
 #include "res://shaders/veg_lichtfn.gdshaderinc"

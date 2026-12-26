@@ -171,7 +171,7 @@ func funken(slot: String) -> void:
 	add_child(p); p.global_position = ort(slot); p.emitting = true; p.finished.connect(p.queue_free)
 	var l := OmniLight3D.new(); l.light_color = Color(1, .7, .35); l.light_energy = 2.2; l.omni_range = 1.6; add_child(l); l.global_position = p.global_position + Vector3(0, .1, 0); var t := l.create_tween(); t.tween_property(l, "light_energy", 0.0, .28); t.tween_callback(l.queue_free)
 
-# ------------------------------------------------------------------ Eigenes Studio: dunkle Halle, Betonboden, Lichtbaender
+# ------------------------------------------------------------------ Eigenes Studio (0.2.2: ruhig und dunkel, ohne orange Lichtbaender, damit nur das Moped leuchtet): dunkle Halle, Betonboden
 static func _textur(n: String, scala: float, farbe := Color.WHITE, rau := 1.0, tri := true) -> StandardMaterial3D:
 	var k := "%s/%s/%s" % [n, scala, farbe]; if _mat.has(k): return _mat[k]
 	var m := StandardMaterial3D.new(); m.albedo_color = farbe; m.roughness = rau; m.uv1_triplanar = tri; m.uv1_world_triplanar = false; m.uv1_scale = Vector3.ONE * scala; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -180,21 +180,20 @@ static func _textur(n: String, scala: float, farbe := Color.WHITE, rau := 1.0, t
 func _kiste(g: Vector3, p: Vector3, m: Material, schatten := true) -> MeshInstance3D:
 	var b := BoxMesh.new(); b.size = g; b.material = m; var i := MeshInstance3D.new(); i.mesh = b; i.position = p; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if schatten else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
 func _studio() -> void:
-	var beton := _textur("concrete_slab_wall", .22, Color(.36, .375, .40), .95); var boden := _textur("concrete_wall_008", .30, Color(.20, .21, .225), .62); var stahl := StandardMaterial3D.new(); stahl.albedo_color = Color("#1a1d22"); stahl.metallic = .85; stahl.roughness = .38
+	var beton := _textur("concrete_slab_wall", .22, Color(.115, .118, .112), .95); var boden := _textur("concrete_wall_008", .30, Color(.13, .134, .13), .62); var stahl := StandardMaterial3D.new(); stahl.albedo_color = Color("#1a1d22"); stahl.metallic = .85; stahl.roughness = .38
 	var gummi := StandardMaterial3D.new(); gummi.albedo_color = Color("#15171a"); gummi.roughness = .88
 	_kiste(Vector3(16, .2, 16), Vector3(0, -.171, 0), boden, false); _kiste(Vector3(16, 6, .3), Vector3(0, 2.6, -7.2), beton, false); _kiste(Vector3(16, 6, .3), Vector3(0, 2.6, 7.2), beton, false); _kiste(Vector3(.3, 6, 16), Vector3(-7.2, 2.6, 0), beton, false); _kiste(Vector3(.3, 6, 16), Vector3(7.2, 2.6, 0), beton, false)
 	_kiste(Vector3(16, .2, 16), Vector3(0, 5.0, 0), gummi, false)
-	# flache Hebebuehne mit Riffelgummi, darunter ein warmer Lichtsaum
+	# flache Hebebuehne mit Riffelgummi, darunter ein schmaler Rand
 	var z := CylinderMesh.new(); z.top_radius = 1.52; z.bottom_radius = 1.56; z.height = .07; z.radial_segments = 96; z.material = stahl; var zi := MeshInstance3D.new(); zi.mesh = z; zi.position.y = -.037; add_child(zi)
 	var r := CylinderMesh.new(); r.top_radius = 1.42; r.bottom_radius = 1.42; r.height = .006; r.radial_segments = 96; r.material = gummi; var ri := MeshInstance3D.new(); ri.mesh = r; ri.position.y = -.003; add_child(ri)
-	var saum := StandardMaterial3D.new(); saum.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; saum.albedo_color = Color(1.0, .56, .10) * 1.15; var t := TorusMesh.new(); t.inner_radius = 1.545; t.outer_radius = 1.562; t.rings = 96; t.ring_segments = 8; t.material = saum; var ti := MeshInstance3D.new(); ti.mesh = t; ti.position.y = -.066; ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ti)
+	var saum := StandardMaterial3D.new(); saum.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; saum.albedo_color = Color("#3a3a33"); var t := TorusMesh.new(); t.inner_radius = 1.545; t.outer_radius = 1.562; t.rings = 96; t.ring_segments = 8; t.material = saum; var ti := MeshInstance3D.new(); ti.mesh = t; ti.position.y = -.066; ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ti)
 	var hell := StandardMaterial3D.new(); hell.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hell.albedo_color = Color(1.0, .97, .92) * 1.7
 	for x: float in [-2.6, 0.0, 2.6]: _kiste(Vector3(.14, .05, 5.6), Vector3(x, 4.55, 0), hell, false); _kiste(Vector3(.26, .10, 5.8), Vector3(x, 4.62, 0), stahl, false)
-	for e: Array in [[Vector3(-7.0, .06, 0), Vector3(.05, .035, 13.6)], [Vector3(7.0, .06, 0), Vector3(.05, .035, 13.6)], [Vector3(0, .06, -7.0), Vector3(13.6, .035, .05)], [Vector3(0, .06, 7.0), Vector3(13.6, .035, .05)]]: _kiste(e[1], e[0], saum, false)
 	# Hauptlicht mit weichem Schatten, Kantenlicht kalt, Aufhellung, je Wand ein Streiflicht
 	for l: Array in [[Vector3(2.4, 4.2, -2.6), Vector3(0, .4, 0), Color(1, .955, .89), 11.0, 46.0, true, .34], [Vector3(-3.0, 3.6, 2.8), Vector3(0, .5, 0), Color(.72, .84, 1), 7.0, 44.0, true, .22], [Vector3(-3.4, 1.7, -2.6), Vector3(0, .45, 0), Color(.86, .92, 1), 3.2, 56.0, false, .5], [Vector3(2.9, 1.5, 3.2), Vector3(0, .5, 0), Color(1, .94, .86), 3.2, 56.0, false, .5]]:
 		var s := SpotLight3D.new(); s.light_color = l[2]; s.light_energy = l[3]; s.spot_angle = l[4]; s.spot_range = 11.0; s.spot_attenuation = 1.3; s.spot_angle_attenuation = .8; s.shadow_enabled = l[5]; s.light_size = l[6]; s.shadow_bias = .02; s.shadow_normal_bias = .8; add_child(s); s.look_at_from_position(global_position + l[0], global_position + l[1])
-	for w: Vector3 in [Vector3(-6.4, .3, -3), Vector3(-6.4, .3, 3), Vector3(6.4, .3, -3), Vector3(6.4, .3, 3), Vector3(-3, .3, -6.4), Vector3(3, .3, -6.4), Vector3(-3, .3, 6.4), Vector3(3, .3, 6.4)]: var o := OmniLight3D.new(); o.light_color = Color(1, .70, .36); o.light_energy = 1.5; o.omni_range = 5.0; o.position = w; add_child(o)
+	for w: Vector3 in [Vector3(-6.4, .3, -3), Vector3(-6.4, .3, 3), Vector3(6.4, .3, -3), Vector3(6.4, .3, 3), Vector3(-3, .3, -6.4), Vector3(3, .3, -6.4), Vector3(-3, .3, 6.4), Vector3(3, .3, 6.4)]: var o := OmniLight3D.new(); o.light_color = Color(.93, .95, 1); o.light_energy = .8; o.omni_range = 5.0; o.position = w; add_child(o)
 	if str(Game.settings.get("preset", "hoch")) != "niedrig": var so := ReflectionProbe.new(); so.size = Vector3(14.8, 5.2, 14.8); so.position.y = 2.3; so.origin_offset = Vector3(0, -1.2, 0); so.box_projection = true; so.interior = true; so.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; so.update_mode = ReflectionProbe.UPDATE_ONCE; so.intensity = .55; so.max_distance = 30.0; add_child(so)
 ## Lichtzelt als Spiegelbild: Chrom braucht helle Flaechen, sonst bleibt es schwarz
 static func _spiegel() -> Sky:
@@ -205,7 +204,7 @@ static func _spiegel() -> Sky:
 		for x in w:
 			var u := (x + .5) / w; var c := g; if hoch > .60 and hoch < .93: var s := absf(fposmod(u * 6.0, 1.0) - .5); c += Color(1.0, .97, .92) * 1.7 * smoothstep(.5, .36, s) * smoothstep(.60, .66, hoch) * smoothstep(.93, .87, hoch)
 			var a := absf(fposmod(u - .12, .5) - .25); if hoch > .05 and hoch < .42: c += Color(.80, .88, 1.0) * .60 * smoothstep(.075, .045, a) * smoothstep(.05, .10, hoch) * smoothstep(.42, .36, hoch)
-			if absf(hoch - .02) < .012: c += Color(1.0, .60, .16) * .7
+			if absf(hoch - .02) < .012: c += Color(.90, .93, 1.0) * .45
 			i.set_pixel(x, y, c)
 	i.generate_mipmaps(); var p := PanoramaSkyMaterial.new(); p.panorama = ImageTexture.create_from_image(i); _himmel = Sky.new(); _himmel.sky_material = p; _himmel.radiance_size = Sky.RADIANCE_SIZE_256; return _himmel
 func _umgebung() -> Environment:

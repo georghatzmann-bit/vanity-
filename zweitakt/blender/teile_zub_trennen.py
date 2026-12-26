@@ -13,6 +13,8 @@ import teile_zub_lib as Z
 PLAN=dict(
  jet=[('lenker__stock','armaturen__stock',lambda a,b,m:a[1]>200 and a[2]>1000 and(a[0]>160 or b[0]<-160)),
       ('frame','kennzeichen__stock',lambda a,b,m:a[0]>=-56 and b[0]<=56 and a[1]<-765 and b[1]<-695 and a[2]>=615 and b[2]<765)],
+ # Beta: der Lappen unter dem Ruecklicht ist der serienmaessige Schildtraeger (wie bei der E Ride '__arm': verschwindet mit jedem anderen Halter)
+ beta=[('frame','kennzeichen__stock__arm',lambda a,b,m:a[1]>=-985 and b[1]<=-840 and a[2]>=800 and b[2]<=935)],
  ninja=[('steer','armaturen__stock',lambda a,b,m:a[1]>375 and a[2]<933 and b[2]<933 and(a[0]>159 or b[0]<-159))])
 def lies(p):
     f=open(p,'rb').read();n=struct.unpack('<I',f[12:16])[0];return json.loads(f[20:20+n]),bytearray(f[28+n:])

@@ -2,6 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://weqggfgs22ne"
+path="res://.godot/imported/tank_steckt.wav-8178b73de8b55190962777e9e88ad76a.sample"
+
+[deps]
+
+source_file="res://assets/audio/fx/tank_steckt.wav"
+dest_files=["res://.godot/imported/tank_steckt.wav-8178b73de8b55190962777e9e88ad76a.sample"]
 
 [params]
 

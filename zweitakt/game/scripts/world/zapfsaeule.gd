@@ -43,7 +43,10 @@ class Seil extends MeshInstance3D:
 			for i in N - 1:
 				var d := p[i + 1] - p[i]; var w := d.length(); if w < 1e-5: continue
 				d *= (w - l) / w * .5; p[i] += d; p[i + 1] -= d
-			for i in range(2, N - 3): var m := (p[i - 1] + p[i + 1]) * .5; p[i] = p[i].lerp(m, .10)          # Gummi knickt nicht
+			for i in N - 3:          # Gummi knickt nicht: engster Bogen rund 15 cm Halbmesser
+				var d := p[i + 3] - p[i]; var w := d.length(); if w > l * 2.62 or w < 1e-5: continue
+				d *= (l * 2.62 - w) / w * .25; p[i] -= d; p[i + 3] += d; var m := (p[i] + p[i + 3]) * .5; var z := (p[i + 1] + p[i + 2]) * .5; var r := (m - z) * .06; p[i + 1] += r; p[i + 2] += r
+			for i in range(2, N - 3): var m := (p[i - 1] + p[i + 1]) * .5; p[i] = p[i].lerp(m, .10)
 			if k % 3 == 2: _hindernis()
 		p[0] = a; p[N - 1] = e
 	func _hindernis() -> void:
